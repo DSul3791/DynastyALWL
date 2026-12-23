@@ -283,6 +283,14 @@ func _init() -> void:
 	check(not games._offers.has(5) and dlg.items.copper + int(dlg.town.staff["tomas"]["purse"]) == 100 and dlg.items.notices.size() == heard + 1, "he joins: the game is played, no copper made or lost, the table hears it")
 	games._townsman_join(dlg, 7, 5, 5, "tomas")
 	check(dlg.items.copper + int(dlg.town.staff["tomas"]["purse"]) == 100, "the offer is gone: a second ask moves nothing")
+	dlg.items.force = 1   # the player throws 2: the townsman wins or ties
+	dlg.items.copper = 50
+	dlg.town.staff["tomas"]["purse"] = 50
+	games._offers[5] = {"key": "p_a", "peer": 7, "name": "Ada", "stake": 5, "until": Time.get_ticks_msec() + 60000}
+	games._townsman_join(dlg, 7, 5, 5, "tomas")
+	var pr: int = int(dlg.town.staff["tomas"]["purse"])
+	check((dlg.items.copper == 45 and pr == 55) or (dlg.items.copper == 50 and pr == 50), "a throw of 2: he takes both stakes into his purse, or a tie (copper %d, purse %d)" % [dlg.items.copper, pr])
+	dlg.items.force = 10
 	dlg.town.evening_seats = {}
 	games._offers[5] = {"key": "p_a", "peer": 7, "name": "Ada", "stake": 5, "until": Time.get_ticks_msec() + 60000}
 	check(games._townsman(dlg, 5, 5) == "", "not seated this evening: not offered")

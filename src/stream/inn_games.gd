@@ -220,12 +220,7 @@ func _townsman(dlg, id: int, stake: int) -> String:
 
 	for held in dlg.town.evening_seats.values():
 		for npc_id in (held as Dictionary).values():
-			var npc: Dictionary = dlg.npcs.npcs.get(str(npc_id), {})
-
-			if npc.is_empty() or int(dlg.inn_cards.purse(dlg, str(npc_id))) < stake:
-				continue
-
-			var d: float = Vector2(npc["pos"].x - spot.x, npc["pos"].z - spot.z).length()
+			var d: float = _townsman_m(dlg, spot, stake, str(npc_id))
 
 			if d <= best_d:
 				best_d = d
@@ -234,13 +229,29 @@ func _townsman(dlg, id: int, stake: int) -> String:
 	return best
 
 
+# How far townsman npc_id is from the table at `spot`, or INF when he cannot cover `stake`.
+func _townsman_m(dlg, spot: Vector3, stake: int, npc_id: String) -> float:
+	var npc: Dictionary = dlg.npcs.npcs.get(npc_id, {})
+
+	if npc.is_empty() or int(dlg.inn_cards.purse(dlg, npc_id)) < stake:
+		return INF
+
+	return Vector2(npc["pos"].x - spot.x, npc["pos"].z - spot.z).length()
+
+
 # The townsman takes the player's open offer: both stakes, both throw, the high total takes both. The player's throw goes through luck.
 func _townsman_join(dlg, peer: int, id: int, stake: int, npc_id: String) -> void:
 	var items = dlg.items
 	var offer: Dictionary = _offers.get(id, {})
 
-	if offer.is_empty() or str(offer["key"]) != str(items.key_of(peer)) or int(offer["stake"]) != stake or _townsman(dlg, id, stake) != npc_id:
+	if offer.is_empty() or str(offer["key"]) != str(items.key_of(peer)) or int(offer["stake"]) != stake:
 		_end(dlg, peer, id, "That offer is gone.")
+		return
+
+	var spot: Variant = items.item_pos_of(id)
+
+	if spot == null or not dlg.inn_cards.seated(dlg, npc_id) or _townsman_m(dlg, spot, stake, npc_id) > float(cfg().get("npc_m", 6.0)):
+		_show(dlg, peer, id)   # he left or cannot cover it now: the page again (the offer stays open)
 		return
 
 	if not items.take_coins(peer, stake):
