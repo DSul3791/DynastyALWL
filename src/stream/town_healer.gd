@@ -8,6 +8,9 @@ extends RefCounted
 # - On the cure the town funds pay pay_copper, split by the doses each player gave; empty funds pay nothing. The curer gains temple standing
 #   once a game day. Nobody gets help: well after alone_days game days. Nobody dies of it.
 # - The temple keeper (town_temple.gd "sick") answers "Is anyone sick?" with list_text. Sickness starts once the temple stands.
+# - Slice 2: Inspect on a sick person shows "(sick: fever)" and, from Cooking 24, the cure (the roster's sick tag, server_npcs.gd roster,
+#   client npc_inspect.gd). The board's Notices say who tended whom, and name a new town healer (town_family.gd add_news). The keeper
+#   greets a healer (Cooking 74 and 10 cures in that town) before the list.
 # Saved in the town: t.sick = {npc id: {"kind", "day", "dose": {character key: points}, "last_s"}}, t.healer_book = {character key: cures}.
 
 const CFG_PATH := "res://data/npcs/healer.json"
@@ -45,6 +48,7 @@ func sick_kind(npc_id: String) -> String:
 	if not row.is_empty() and town._day(town._now()) - int(row.get("day", 0)) >= int(cfg.get("alone_days", 3)):
 		(t["sick"] as Dictionary).erase(npc_id)   # well alone on time, also when no wage day came between (days off)
 		town._dirty = true
+		sync_tags(t)
 		return ""
 
 	return str(row.get("kind", ""))
@@ -90,21 +94,58 @@ func day(t: Dictionary) -> void:
 		t["sick"] = sick
 
 	town._dirty = true
+	sync_tags(t)
 
 
-# The keeper's answer to "Is anyone sick?": who, where and what they need.
-func list_text(t: Dictionary) -> String:
+# What Inspect shows on each town staff member: "tag|cure or cure" while sick, else "". Kept on the walking NPC (server_npcs.gd roster row 8);
+# every client hears the roster again only when a tag changed (a few times a game day at most). After a server restart the tags come back
+# at the next game day (shortcut: no tag for up to one game day after a restart).
+func sync_tags(t: Dictionary) -> void:
+	if town.get("npcs") == null or town.npcs == null:
+		return
+
 	var sick: Dictionary = t.get("sick", {})
+	var changed: bool = false
+
+	for id in t.get("staff", []):
+		var npc: Dictionary = (town.npcs.npcs as Dictionary).get(str(id), {})
+
+		if npc.is_empty():
+			continue
+
+		var tag: String = ""
+
+		if sick.has(str(id)):
+			var kind: Dictionary = cfg.get("kinds", {}).get(str(sick[str(id)].get("kind", "")), {})
+			tag = "%s|%s" % [str(kind.get("tag", "")), " or ".join(_cure_names(kind))]
+
+		if str(npc.get("sick", "")) != tag:
+			npc["sick"] = tag
+			changed = true
+
+	if changed and town.get("roster_changed") != null and (town.roster_changed as Callable).is_valid():
+		town.roster_changed.call()
+
+
+func _cure_names(kind: Dictionary) -> Array:
+	return (kind.get("cures", []) as Array).map(func(c): return town.items.table.name_of(town.items.table.number_of(str(c))) if town.items != null else str(c))
+
+
+# The keeper's answer to "Is anyone sick?": who, where and what they need. A healer (`peer`) is greeted first.
+func list_text(t: Dictionary, peer: int = -1) -> String:
+	var sick: Dictionary = t.get("sick", {})
+	var hello: String = healer_greeting(peer, t) if peer >= 0 else ""
+	var first: String = "" if hello == "" else hello + "\n"
 
 	if sick.is_empty():
-		return str(cfg.get("say_list_none", "Nobody is sick today."))
+		return first + str(cfg.get("say_list_none", "Nobody is sick today."))
 
-	var lines: Array = [str(cfg.get("say_list_head", "These people are sick:"))]
+	var lines: Array = [first + str(cfg.get("say_list_head", "These people are sick:"))]
 
 	for id in sick:
 		var rec: Dictionary = town.staff.get(str(id), {})
 		var kind: Dictionary = cfg.get("kinds", {}).get(str(sick[id]["kind"]), {})
-		var cures: Array = (kind.get("cures", []) as Array).map(func(c): return town.items.table.name_of(town.items.table.number_of(str(c))) if town.items != null else str(c))
+		var cures: Array = _cure_names(kind)
 		lines.append("%s the %s has %s. Bring %s." % [str(rec.get("name", id)), str(rec.get("role", "worker")).replace("_", " "), str(kind.get("name", "")), " or ".join(cures)])
 
 	return "\n".join(lines)
@@ -112,13 +153,14 @@ func list_text(t: Dictionary) -> String:
 
 # The keeper's greeting to a healer: "" for anyone else.
 func healer_greeting(peer: int, t: Dictionary) -> String:
+	return str(cfg.get("say_healer", "")) if is_healer(peer, t) else ""
+
+
+# The healer title: Cooking 74 and 10 cures in this town (healer.json title).
+func is_healer(peer: int, t: Dictionary) -> bool:
 	var key: String = str(town.items.key_of(peer)) if town.items != null else ""
 	var title: Dictionary = cfg.get("title", {})
-
-	if key == "" or int(t.get("healer_book", {}).get(key, 0)) < int(title.get("cures", 10)) or town.items.working_level(peer, "cooking") < float(title.get("cooking", 74)):
-		return ""
-
-	return str(cfg.get("say_healer", ""))
+	return key != "" and int(t.get("healer_book", {}).get(key, 0)) >= int(title.get("cures", 10)) and town.items.working_level(peer, "cooking") >= float(title.get("cooking", 74))
 
 
 # Talk with a sick person (server_dialogue.gd sick_talk). choice < 0 opens: they say what they need, with a choice per cure in the pack,
@@ -249,13 +291,28 @@ func _cure(peer: int, t: Dictionary, npc_id: String, row: Dictionary, total: int
 		t["temple_book"] = temple_book
 		items.add_group_rep(peer, "temple:" + str(t["id"]), int(cfg.get("rep_temple", 1)))
 
-	town._log(t, "a healer made %s well" % str(town.staff.get(npc_id, {}).get("name", npc_id)))
+	var person: String = str(town.staff.get(npc_id, {}).get("name", npc_id))
+	town._log(t, "a healer made %s well" % person)
 	town._dirty = true
+	sync_tags(t)
+	var me: String = str(items._shown_name(peer)) if items.has_method("_shown_name") else "A traveller"
+	_news(t, str(cfg.get("news_tended", "%s tended %s.")) % [me, person])
+
+	if is_healer(peer, t) and not (t.get("healer_named", {}) as Dictionary).has(key_me):   # once: the board names the new town healer
+		var named: Dictionary = t.get("healer_named", {})
+		named[key_me] = true
+		t["healer_named"] = named
+		_news(t, str(cfg.get("news_healer", "%s is the town healer.")) % me)
 
 	if paid_here > 0:
 		return str(cfg.get("say_cured", "")) % items._coin_words(paid_here)
 
 	return str(cfg.get("say_cured_free", ""))
+
+
+func _news(t: Dictionary, text: String) -> void:
+	if town.get("family") != null:
+		town.family.add_news(t, text)   # the job board's Notices (town_board.gd), newest first
 
 
 # The peers playing this character now (one, or none when they left before the cure).

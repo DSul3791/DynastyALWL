@@ -4,6 +4,7 @@ extends SceneTree
 # kind takes, doses by Cooking, the gap between doses, the split pay from the town funds, empty funds, getting well alone, the keeper's list.
 #   godot --headless --path . --script res://src/worldgen/tools/test_town_healer.gd
 
+const NpcInspect := preload("res://src/client/npc_inspect.gd")
 const Healer := preload("res://src/stream/town_healer.gd")
 
 var failures: int = 0
@@ -67,7 +68,22 @@ class FakeItems:
 		return "%d copper" % copper
 
 
+class FakeNpcs:
+	var npcs: Dictionary = {}
+
+
+class FakeFamily:
+	var news: Array = []
+
+	func add_news(_t: Dictionary, text: String) -> void:
+		news.append(text)
+
+
 class FakeTown:
+	var npcs = FakeNpcs.new()
+	var family = FakeFamily.new()
+	var rosters: int = 0
+	var roster_changed: Callable = func() -> void: rosters += 1
 	var staff: Dictionary = {}
 	var towns: Array = []
 	var items = FakeItems.new()
@@ -101,6 +117,7 @@ func _init() -> void:
 		var id: String = "npc%d" % i
 		town.staff[id] = {"id": id, "town": "t1", "name": "Person %d" % i, "role": "worker" if i > 0 else "temple_keeper"}
 		t["staff"].append(id)
+		town.npcs.npcs[id] = {"id": id}
 
 	var healer := Healer.new(town)
 	check(not healer.cfg.is_empty(), "healer.json loads")
@@ -114,7 +131,16 @@ func _init() -> void:
 	check(healer.list_text(t).contains("Bring"), "the keeper's list says what to bring")
 
 	var who: String = str((t["sick"] as Dictionary).keys()[0])
+	check(town.rosters == 1 and str(town.npcs.npcs[who].get("sick", "")).contains("|"), "new sickness tags the walking NPC once and resends the roster")
 	t["sick"][who]["kind"] = "fever"
+	healer.sync_tags(t)
+	check(str(town.npcs.npcs[who]["sick"]) == "fever|Willow bark tea", "the tag says the kind and the cure (%s)" % str(town.npcs.npcs[who]["sick"]))
+	var rosters_now: int = town.rosters
+	healer.sync_tags(t)
+	check(town.rosters == rosters_now, "no change, no roster resend")
+	check(NpcInspect.line("Bera", "fever|Willow bark tea", 10.0) == "Bera\n(sick: fever)", "Inspect below Cooking 24: the kind only")
+	check(NpcInspect.line("Bera", "fever|Willow bark tea", 24.0).ends_with("Cure: Willow bark tea"), "Inspect from Cooking 24 names the cure")
+	check(NpcInspect.line("Bera", "", 80.0) == "Bera", "Inspect on a well person: the name only")
 	check(healer.talk(1, who, -1)["text"].contains(str(healer.cfg["say_none"])), "with nothing that helps, the person says so")
 	town.items.pack[1] = {"willow_bark_tea": 1}
 	check(healer.talk(1, who, 1)["text"] == "" and int(town.items.pack[1]["willow_bark_tea"]) == 1, "a tea that came after the talk opened is not given by Goodbye (the list shown is kept)")
@@ -137,6 +163,8 @@ func _init() -> void:
 	check(said.contains("6 copper"), "the second dose cures; the pay splits 12 between two healers (%s)" % said)
 	check(int(town.items.coins.get(1, 0)) == 6 and int(town.items.coins.get(2, 0)) == 6 and int(t["funds_copper"]) == 88, "each healer got 6 copper from the town funds")
 	check(healer.sick_kind(who) == "", "the person is well")
+	check(str(town.npcs.npcs[who]["sick"]) == "", "the cure clears the Inspect tag")
+	check(town.family.news.size() == 1 and str(town.family.news[0]).ends_with("tended %s." % str(town.staff[who]["name"])), "the board's Notices say who tended whom (%s)" % str(town.family.news))
 	check(int(town.items.temple_rep.get(2, 0)) == 1 and int(town.items.rep.get("1|" + who, 0)) == 1, "the curer gains temple standing; each dose gave standing with the person")
 	check(town.items.practised == 2, "each dose practised Cooking")
 
@@ -147,6 +175,23 @@ func _init() -> void:
 	town.items.pack[1]["bandage"] = 1
 	said = healer.give(1, other, "bandage")
 	check(said == str(healer.cfg["say_cured_free"]), "at Cooking 49 one bandage cures; empty funds pay nothing (%s)" % said)
+
+	t["healer_book"] = {"ada": 9}
+	town.items.cooking[1] = 74
+	check(healer.list_text(t, 1).begins_with(str(healer.cfg["say_healer"])) == false, "9 cures: no healer greeting yet")
+	var third: String = "npc7"
+	t["sick"][third] = {"kind": "wound", "day": int(town.now_s / 86400.0), "dose": {}, "last_s": -1.0e9}
+	town.items.pack[1]["bandage"] = 1
+	healer.give(1, third, "bandage")
+	check(healer.list_text(t, 1).begins_with(str(healer.cfg["say_healer"])), "Cooking 74 and 10 cures: the keeper greets the healer")
+	check(str(town.family.news.back()).ends_with("is the town healer."), "the board names the new town healer once")
+	var count: int = town.family.news.size()
+	t["sick"][third] = {"kind": "wound", "day": int(town.now_s / 86400.0), "dose": {}, "last_s": -1.0e9}
+	town.items.pack[1]["bandage"] = 1
+	healer.give(1, third, "bandage")
+	check(town.family.news.size() == count + 1, "the healer line is not said again")
+	healer.peer_left(1)
+	check(healer._offers.is_empty() and healer._pass.is_empty(), "a player who leaves leaves no talk state")
 
 	healer.roll = func() -> float: return 0.99   # nobody new falls sick
 	t["sick"]["npc5"] = {"kind": "stomach", "day": 0, "dose": {}, "last_s": -1.0e9}
