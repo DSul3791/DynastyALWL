@@ -2827,6 +2827,23 @@ func _test_tool_care() -> void:
 	body["pos"] = Vector3(50.0, 10.0, 0.5)
 	go = town._store_walk(t, w, body)
 	check(bool(go.get("work", false)) and not w.has("store_due") and town.tools_of(w, "axe") == 2 and (t["tool_store"] as Array).is_empty(), "at the forge he takes the smith's copper axe")
+	# Two workers away from the forge, one axe in the store: one walks for it; the other takes nothing from afar.
+	var w2: Dictionary = {"id": "tc_w2", "town": "tc", "role": "worker", "name": "Cy", "tools": [{"id": "stone_axe", "class": "axe", "uses": 900.0}]}
+	town.staff["tc_w2"] = w2
+	(t["staff"] as Array).append("tc_w2")
+	town.npcs.npcs["tc_w2"] = {"id": "tc_w2", "pos": Vector3(0.0, 10.0, 6.0)}
+	body["pos"] = Vector3(0.0, 10.0, 0.0)
+	w["tools"] = (w["tools"] as Array).filter(func(tool): return str(tool["class"]) != "axe") + [{"id": "stone_axe", "class": "axe", "uses": 900.0}]
+	t["tool_store"] = [{"id": "copper_axe", "class": "axe", "uses": 1800.0}]
+	w.erase("store_due")
+	town._check_tools(t, w)
+	town._check_tools(t, w2)
+	check(w.has("store_due") and (t["tool_store"] as Array).size() == 1 and not (w2["tools"] as Array).any(func(tool): return str(tool["id"]) == "copper_axe"),
+		"one axe, two workers away: Ann walks for it; Cy takes nothing from afar (store %d)" % (t["tool_store"] as Array).size())
+	town.npcs.npcs.erase("tc_w2")
+	town.staff.erase("tc_w2")
+	(t["staff"] as Array).erase("tc_w2")
+	w.erase("store_due")
 	town.npcs.npcs.erase("tc_w")
 	# Two unarmed guards, one mace in the store: one walks for it; the other is no claim on it and Tom buys his at the stalls. The one who finds
 	# the store empty on arrival does not ask Tom for a buy.

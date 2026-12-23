@@ -2578,7 +2578,7 @@ func _check_tools(t: Dictionary, rec: Dictionary, _reserve: int = 0) -> void:   
 				rec["store_due"] = _day(_now())   # one for him in the store (not one another worker walks for): he fetches it before work (_store_walk)
 				break
 
-			var made: Dictionary = _from_smithy(t, cls)
+			var made: Dictionary = _from_smithy(t, cls) if near else {}   # the store's tools are taken at the forge only (another walks for this one)
 
 			if not made.is_empty():
 				(rec["tools"] as Array).append(made)   # the town's own works first (TOWN_ECONOMY.md town works rule 3)
@@ -2937,9 +2937,13 @@ func _store_walk(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 	if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > float(cfg.get("tools", {}).get("store_reach_m", 3.0)) - 0.5:
 		var since: float = float(rec.get("store_from", _now()))
+
+		if _day(since) != _day(_now()):
+			since = _now()   # a walk cut off on an earlier day (his shift ended, a fight, sickness): the time starts again
+
 		rec["store_from"] = since
 
-		if _now() - since > float(cfg.get("tools", {}).get("store_walk_s", 1800.0)):
+		if _now() - since > float(cfg.get("tools", {}).get("store_walk_s", 14400.0)):
 			_log(t, "%s could not reach the smithy's store; he works on with what he has" % str(rec.get("name", rec.get("id", ""))))
 			rec.erase("store_due")   # the forge out of reach: he gives up for today, as Tom's round (walk_s)
 			rec.erase("store_from")
@@ -3187,7 +3191,7 @@ func _smith_work(t: Dictionary, job: Dictionary) -> void:
 		_log(t, "the smith made a %s for the guards" % weapon)
 
 		for id in t["staff"]:   # straight to a guard who has none, not at the next pay
-			if str(staff.get(str(id), {}).get("role", "")) == "guard" and str(staff[str(id)].get("weapon", "")) == "":
+			if str(staff.get(str(id), {}).get("role", "")) == "guard" and str(staff[str(id)].get("weapon", "")) == "" and not staff[str(id)].has("store_due"):
 				_arm_guard(t, staff[str(id)], 0, true)   # from the store only: no buy
 				break
 
