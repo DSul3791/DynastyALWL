@@ -4658,6 +4658,24 @@ func _fisher_plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary
 	var yard_at: Vector3 = _goods_spot(t["yard"], 0) if t.has("yard") else Vector3.INF
 
 	if traps.size() < spots.size() and int(rec.get("trap_fail_day", -1)) < _day(_now()):
+		if int(rec.get("kits", 0)) <= 0 and bool(rec.get("trap_goods", false)):   # NPC same rules: the trap's goods in hand, made at a bench (a workbench recipe)
+			var bench: Vector3 = _bench_seat(t, rec) if t.has("centre") else yard_at
+
+			if _fisher_far(npc, bench):
+				return {"goal": _via_road(rec, npc, bench), "mps": 1.3}
+
+			if not rec.has("trap_until"):
+				rec["trap_until"] = _now() + float(cfg.get("fisher", {}).get("make_s", 1200.0))
+				_dirty = true
+			elif _now() >= float(rec["trap_until"]):
+				rec.erase("trap_until")
+				rec.erase("trap_goods")
+				rec["kits"] = int(rec.get("kits", 0)) + 1
+				_dirty = true
+				_log(t, "%s made a fish trap at the bench" % str(rec.get("name", "")))
+
+			return {"face": bench, "work": true}
+
 		if int(rec.get("kits", 0)) <= 0 and yard_at != Vector3.INF:
 			if _fisher_far(npc, yard_at):
 				return {"goal": _via_road(rec, npc, yard_at), "mps": 1.3}
@@ -4696,7 +4714,13 @@ func _fisher_plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary
 		if _fisher_far(npc, smoker):
 			return {"goal": _via_road(rec, npc, smoker), "mps": 1.3}
 
-		_fisher_smoke(t, rec)
+		if not rec.has("smoke_until"):   # NPC same rules: the smoker's recipe time, each fish (fisher.smoke_s)
+			rec["smoke_until"] = _now() + float(cfg.get("fisher", {}).get("smoke_s", 300.0)) * float(mini(_fisher_fish(rec), int(rec.get("salt", 0))))
+			_dirty = true
+		elif _now() >= float(rec["smoke_until"]):
+			rec.erase("smoke_until")
+			_fisher_smoke(t, rec)
+
 		return {"face": smoker, "work": true}
 
 	if not (rec.get("catch", {}) as Dictionary).is_empty() and yard_at != Vector3.INF:
@@ -4713,7 +4737,8 @@ func _fisher_far(npc: Dictionary, at: Vector3) -> bool:
 	return Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > float(cfg.get("fisher", {}).get("stand_m", 2.0))
 
 
-# At the yard: one trap (fisher.trap_kit's recipe: its twine, else twisted from plant fibre) from the yard's goods, into his hands (rec.kits).
+# At the yard: one trap's goods (fisher.trap_kit's recipe: its twine, else twisted from plant fibre) from the yard's goods, into his hands
+# (rec.trap_goods); he makes it at a bench in fisher.make_s (_fisher_plan).
 # Short of the goods, he tries again the next day.
 func _fisher_make(t: Dictionary, rec: Dictionary) -> void:
 	var needs: Array = items.crew_recipe(str(cfg.get("fisher", {}).get("trap_kit", "fish_trap"))).get("needs", [])
@@ -4732,9 +4757,8 @@ func _fisher_make(t: Dictionary, rec: Dictionary) -> void:
 		if str(need[0]) == "twine" and n < int(need[1]):
 			_yard_take(t, "plant_fibre", (int(need[1]) - n) * _twine_fibre())   # he twists the rest from fibre
 
-	rec["kits"] = int(rec.get("kits", 0)) + 1
+	rec["trap_goods"] = true   # in his hands: he makes the trap at a bench (_fisher_plan)
 	_dirty = true
-	_log(t, "%s made a fish trap at the yard" % str(rec.get("name", "")))
 
 
 # At the shore: the trap in his hands goes in at spot `sp` (the player's placing rules). Refused (the water there is too shallow, something

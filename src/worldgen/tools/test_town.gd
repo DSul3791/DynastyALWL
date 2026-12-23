@@ -2027,6 +2027,13 @@ func _test_fisher() -> void:
 
 	for k in 2:
 		npc["pos"] = yard_at
+		town._fisher_plan(t, rec, npc)   # the trap's goods into his hands
+		town._fisher_plan(t, rec, npc)   # at the bench (no town centre here: by the yard) he starts it
+
+		if k == 0:
+			check(int(rec.get("kits", 0)) == 0 and bool(rec.get("trap_goods", false)) and rec.has("trap_until"), "NPC same rules: the trap is not made at once; he makes it at the bench (%s)" % str(rec.get("trap_until")))
+
+		clock += float(town.cfg["fisher"].get("make_s", 1200.0))
 		town._fisher_plan(t, rec, npc)
 		check(int(rec.get("kits", 0)) == 1 and town._fisher_plan(t, rec, npc).has("goal"), "at the yard he makes a trap, then walks to the shore")
 		npc["pos"] = Vector3(float(spots[k][2]), 10.0, float(spots[k][3]))
@@ -2050,6 +2057,9 @@ func _test_fisher() -> void:
 		"at the yard: the crab goes on the piles; he keeps the perch and takes the one sea salt for the smoker (%s)" % str(rec["catch"]))
 	npc["pos"] = fi.traps[777]
 	town._fisher_plan(t, rec, npc)
+	check(not rec["catch"].has("smoked_fish") and rec.has("smoke_until"), "NPC same rules: smoking takes the smoker's time; nothing smoked at once")
+	clock += float(town.cfg["fisher"].get("smoke_s", 300.0))
+	town._fisher_plan(t, rec, npc)
 	check(int(rec["catch"].get("smoked_fish", 0)) == 1 and int(rec["catch"].get("perch", 0)) == 1 and int(rec["salt"]) == 0, "at the smoker one perch and the salt make smoked fish (%s)" % str(rec["catch"]))
 	npc["pos"] = yard_at
 	town._fisher_plan(t, rec, npc)
@@ -2060,6 +2070,9 @@ func _test_fisher() -> void:
 	fi.stores[9]["stick"] = 10
 	fi.stores[9]["plant_fibre"] = 12
 	rec.erase("trap_fail_day")
+	town._fisher_plan(t, rec, npc)
+	town._fisher_plan(t, rec, npc)
+	clock += float(town.cfg["fisher"].get("make_s", 1200.0))
 	town._fisher_plan(t, rec, npc)
 	fi.refuse = true
 	npc["pos"] = Vector3(float(spots[0][2]), 10.0, float(spots[0][3]))
