@@ -86,16 +86,20 @@ var _clock: Dictionary = MotionBuffer.clock_new()   # the rows' clock (protocol 
 
 func on_look(peer: int, char_name: String, body: String, code: String, worn: PackedInt32Array) -> void:
 	var before: Dictionary = _looks.get(peer, {})
-	_looks[peer] = {"name": char_name, "body": body, "code": code, "worn": worn}
+	var split: int = char_name.find("\n")   # the server sends the trade title as a second line (R-SKILLS-TITLES)
+	var title: String = char_name.substr(split + 1).strip_edges() if split >= 0 else ""
+	char_name = char_name.left(split) if split >= 0 else char_name
+	_looks[peer] = {"name": char_name, "body": body, "code": code, "worn": worn, "title": title}
 	var genome: Dictionary = BodyGenerator.decode(code) if code != "" else {}
 	DynastyBodyScript.warm([body if BodyModels.pickable(body) else BodyModels.DEFAULT], [str(genome.get("hair_model", HairModels.NONE))])   # on loader threads, before the body is made
 
 	if not _bodies.has(peer):
 		return
 
-	if str(before.get("body", "")) != body or str(before.get("code", "")) != code or str(before.get("name", "")) != char_name:
+	if str(before.get("body", "")) != body or str(before.get("code", "")) != code:
 		_drop(peer)   # a new look: made again at the next rows
 	else:
+		_name_label(_bodies[peer]["label"] as Label3D, peer)   # a new name or title: the same body, the label written again
 		_dress(_bodies[peer])
 
 
@@ -441,6 +445,7 @@ func _animate(b: Dictionary, velocity: Vector3, step: float) -> void:
 	rig.set_meta("lie_rest", lie_rest(b, step))   # lying: asleep or on a bed the sleep pose, else the crawl (avatar_driver.gd)
 	rig.set_meta("bow_pose", arm_pose(b))   # the bow raised or drawn (162): both arms in the aim (dynasty_body.gd _bow_aim)   # the arm carries it up in front (dynasty_body.gd _torch_carry), as held_item.gd torch_in_left
 	var clip: String = AvatarDriver.clip_for(rig, stance, flat, node.global_transform.basis, true, pace, rig.current(), carrying, step)
+	rig.position.y = -float(StanceScript.SHAPE_HEIGHT[StanceScript.STAND]) * 0.5 + AvatarDriver.swim_lift(rig, swimming, step)   # head just above the water, any body size (R-PLAYER-SWIM-REST)
 	var hook: String = AvatarDriver.hook_clip(rig, {"swimming": swimming, "asleep": (state & ASLEEP) != 0, "stance": stance, "drink_stamp": 1 + (int(b.get("more", 0)) >> MORE_MEAL_SHIFT)}, pace, step)
 
 	if hook != "":
@@ -1056,12 +1061,13 @@ func _make(peer: int, at: Vector3, yaw: float) -> Dictionary:
 	root.add_child(rig)
 	var label: Label3D = Label3D.new()
 	label.name = "Name"
-	label.text = _name_of(peer)
 	label.font_size = 48
 	label.pixel_size = 0.008
 	label.no_depth_test = false
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position = Vector3(0.0, NAME_HEIGHT_M + rig.position.y, 0.0)   # over the head, from the feet as an NPC's name
+	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM   # a title line grows the label up, never down over the head
+	label.position = Vector3(0.0, NAME_HEIGHT_M - 0.5 * 48 * 0.008 + rig.position.y, 0.0)   # over the head, from the feet as an NPC's name (bottom-aligned, lowered about half a line: a lone name stays near where it was)
+	_name_label(label, peer)
 	label.modulate = Color(0.85, 0.95, 1.0)   # a little bluer than an NPC's name
 	label.outline_size = 8
 	root.add_child(label)
@@ -1101,6 +1107,12 @@ func _drop(peer: int) -> void:
 	if _bodies.has(peer):
 		(_bodies[peer]["node"] as Node3D).queue_free()
 		_bodies.erase(peer)
+
+
+# The name, and under it the trade title when there is one (R-SKILLS-TITLES).
+func _name_label(label: Label3D, peer: int) -> void:
+	var title: String = str(_looks.get(peer, {}).get("title", ""))
+	label.text = _name_of(peer) + ("\n" + title if title != "" else "")
 
 
 func _name_of(peer: int) -> String:

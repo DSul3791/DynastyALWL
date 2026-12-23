@@ -14,11 +14,18 @@ const PURSE_EMPTY_SAY := "I've bought all I can for now. Come back in a little w
 
 var items                       # ServerItems
 var npcs                        # ServerNpcs
+var named_beasts                # ServerNamedBeasts: a guard's named beast bounties (server_named_beasts.gd; set by the server, tests may leave it null)
+var beasts                      # ServerBeasts: a beast master's pen animals (stock items with beast_of), handed over on a buy
 var send_shop: Callable         # (peer, npc id, title, stock ids, buy_milli, sell_milli, buys kinds, demand ids, demand_milli, stock counts, supply_milli, trader purse)
 var game_seconds: Callable      # () -> game clock seconds (restocking runs on game days); unset: the real clock x 24
 var now: Callable               # () -> seconds; tests set it
 var refuse: Callable            # (peer, npc id, strict) -> "" or what a goblin tribe member says instead of trading (server_tribes.gd refuse; may be invalid)
 var dealt: Callable             # (peer, npc id) after a completed purchase or sale (server_tribes.gd note_deal: standing with the tribe; may be invalid)
+# A town's warehouse keeper (shop row "warehouse": true, server_town.gd): his list is the warehouse itself (Dave 22 Dec 2026: "he will have a
+# complete list of whats in the warehouse with prices"; players buy town goods from him, never take them). All three are set by the town.
+var warehouse: Callable         # (npc id) -> {item id: units he sells now}
+var warehouse_take: Callable    # (npc id, item id, n) -> units taken out of the warehouse
+var warehouse_paid: Callable    # (npc id, copper) the price goes into the town's funds
 var _shops: Dictionary = {}
 var _bounties: Dictionary = {}  # data/npcs/bounties.json: daily jobs from NPCs who do not trade (Edda's bounties)
 var _sold: Dictionary = {}      # "npc|item" -> [sales (float), time] the trader's weariness of that item
@@ -75,7 +82,8 @@ func _game_s() -> float:
 
 # Out of season, stored fruit is dearer both ways (TradePrices.season_mult): the season at the trader's own place (Dave: nothing goes by spawn).
 func _season_mult(entry: Dictionary, npc_id: String) -> float:
-	return TradePrices.season_mult(entry, items._season_of(_post_of(npc_id)), float(_cfg().get("off_season", 1.0)))
+	return TradePrices.season_mult(entry, items._season_of(_post_of(npc_id)), float(_cfg().get("off_season", 1.0))) \
+			* TradePrices.festival_mult(entry, float(items.game_seconds.call()) if items.game_seconds.is_valid() else 0.0)   # G9 the Harvest Festival
 
 
 func _stock_cfg() -> Dictionary:
@@ -88,6 +96,12 @@ func _rule(npc_id: String, item_id: String) -> Array:
 	var rule: Array = rules.get(item_id, [])
 	var c: Dictionary = _stock_cfg()
 	var r: Array = [float(rule[0]), float(rule[1])] if rule.size() == 2 else [float(c.get("default_max", 8)), float(c.get("default_per_day", 3))]
+
+	if (_shops.get(npc_id, {}).get("no_refill", {}) as Dictionary).has(item_id):
+		return [r[0], 0.0]   # a row the town makes (T5): no restock from nothing, only what shelf_add puts on it
+
+	if items != null and items.table.entry(item_id).has("beast_of"):
+		return r   # live animals in a pen: her own 2 or 3 (Dave 20 Dec 2026), no shelf_min floor
 	# Dave 5 Dec 2026 (R-TRADE-SHELF-MIN): "just give him like 4 of each item for now and he can replenish as he needs".
 	return [maxf(r[0], float(c.get("shelf_min", 0))), maxf(r[1], float(c.get("shelf_min_per_day", 0)))]
 
@@ -104,11 +118,16 @@ func _refresh(npc_id: String) -> Dictionary:
 		var stock: Dictionary = {}
 
 		for id in _shops[npc_id].get("stock", []):
-			stock[str(id)] = _rule(npc_id, str(id))[0]
+			stock[str(id)] = float(_shops[npc_id].get("start", {}).get(str(id), _rule(npc_id, str(id))[0]))   # start: a shelf not full at first sight
 
 		_state[npc_id] = {"stock": stock, "purse": _purse_cap(npc_id), "t": now_s}
 
 	var st: Dictionary = _state[npc_id]
+
+	for id in _shops[npc_id].get("stock", []):   # town audit 23 Dec 2026: an item added to shops.json after the world began had no shelf row, so it showed 0 for ever
+		if not (st["stock"] as Dictionary).has(str(id)):
+			st["stock"][str(id)] = float(_shops[npc_id].get("start", {}).get(str(id), _rule(npc_id, str(id))[0]))
+
 	var days: float = maxf((now_s - float(st["t"])) / 86400.0, 0.0)
 
 	if days > 0.0:
@@ -116,7 +135,9 @@ func _refresh(npc_id: String) -> Dictionary:
 			var rule: Array = _rule(npc_id, str(id))
 			st["stock"][id] = minf(float(st["stock"][id]) + rule[1] * days, rule[0])
 
-		st["purse"] = minf(float(st["purse"]) + float(_shops[npc_id].get("purse_regen_per_day", _stock_cfg().get("purse_regen_default", 100))) * days, _purse_cap(npc_id))
+		# The coin floor (town plan "Money", Dave 19 Dec 2026): purse_cap is a floor. A purse under it refills to it; coin over it stays until he spends it.
+		if float(st["purse"]) < _purse_cap(npc_id):
+			st["purse"] = minf(float(st["purse"]) + float(_shops[npc_id].get("purse_regen_per_day", _stock_cfg().get("purse_regen_default", 100))) * days, _purse_cap(npc_id))
 		var bought: Dictionary = st.get("bought", {})
 
 		for id in bought.keys():   # a buy_rules item: his daily want comes back per_day units a game day
@@ -422,6 +443,172 @@ func buy_room(npc_id: String, item_id: String) -> int:
 	return maxi(int(floor(float(rule.get("per_day", 0)) - float(_refresh(npc_id).get("bought", {}).get(item_id, 0.0)) + 0.0001)), 0)
 
 
+# The vendor buy limit for town goods (town economy E7, docs/design/TOWN_ECONOMY.md "Vendor buy limit for town goods"; Dave 19 Dec 2026):
+# the town and the players sell into the same purse, so a trader spends on town goods only the coin above his floor (purse_cap) plus
+# coins.json stock.town_refill_share of his daily refill, a game day. The rest of the floor stays for the players. Copper he may still
+# spend on town goods today.
+func town_budget(npc_id: String) -> int:
+	if not has_shop(npc_id):
+		return 0
+
+	var st: Dictionary = _refresh(npc_id)
+
+	if int(st.get("town_day", -1)) != _day():
+		st["town_day"] = _day()
+		st["town_floor_spent"] = 0.0
+
+	var above: float = maxf(float(st["purse"]) - _purse_cap(npc_id), 0.0)
+	var regen: float = float(_shops[npc_id].get("purse_regen_per_day", _stock_cfg().get("purse_regen_default", 100)))
+	var floor_part: float = maxf(regen * float(_stock_cfg().get("town_refill_share", 0.5)) - float(st["town_floor_spent"]), 0.0)
+	return int(floor(minf(above + floor_part, float(st["purse"])) + 0.0001))
+
+
+# True when the trader buys this kind of good at all (shops.json "buys"): the town sale keeps to the same list as a player's.
+func town_buys(npc_id: String, item_id: String) -> bool:
+	var kinds: Array = _shops.get(npc_id, {}).get("buys", [])
+	var entry: Dictionary = items.table.entry(item_id) if items != null and items.table != null else {}
+	return kinds.is_empty() or kinds.has("all") or entry.is_empty() or kinds.has(String(entry.get("kind", ""))) or kinds.has(item_id)
+
+
+# Books `paid` copper of town goods against the trader's town budget: coin above his floor goes first, then the floor share.
+func _note_town_spend(npc_id: String, above_before: float, paid: int) -> void:
+	var st: Dictionary = _refresh(npc_id)
+	st["town_floor_spent"] = float(st.get("town_floor_spent", 0.0)) + maxf(float(paid) - above_before, 0.0)
+
+
+# A town manager sells town goods to a trader (server_town.gd, Dave 19 Dec 2026: "the town manager can sell stuff to the vendors to help keep
+# them stocked and to put money in the town coffers"): by the item's sale lot, as a player sells (TOWN_ECONOMY.md F2/E1, Dave 19 Dec 2026:
+# stone by the lot of 60), at the price a trader pays anyone for a lot (value x coins.json sell_share: the item value is the wholesale price),
+# at least 1 copper a lot, whole lots only. Town economy E7: only kinds he buys (town_buys), and no more than his town budget (town_budget)
+# and his buy room. No demand drop. A good on his shelf goes on it, up to its shelf size. Returns [count sold, copper paid].
+func town_sell(npc_id: String, item_id: String, count: int) -> Array:
+	if not has_shop(npc_id) or count <= 0 or items == null:
+		return [0, 0]
+
+	if not town_buys(npc_id, item_id):
+		return [0, 0]
+
+	var budget: int = town_budget(npc_id)
+	var st: Dictionary = _refresh(npc_id)
+	var above_before: float = maxf(float(st["purse"]) - _purse_cap(npc_id), 0.0)
+	var terms: Array = TradePrices.sell_terms(items.table.entry(item_id), _buy_rule(npc_id, item_id))
+	var lot: int = int(terms[0])
+	var each_lot: int = TradePrices.lot_to_get(int(terms[1]), float(items._coins_cfg.get("sell_share", 0.5)))
+
+	if each_lot <= 0:
+		return [0, 0]
+
+	var lots: int = mini(mini(floori(float(count) / float(lot)), floori(float(budget) / float(each_lot))), floori(float(buy_room(npc_id, item_id)) / float(lot)))
+	var sold: int = lots * lot
+
+	if lots <= 0:
+		return [0, 0]
+
+	st["purse"] = float(st["purse"]) - float(lots * each_lot)
+	_note_town_spend(npc_id, above_before, lots * each_lot)
+
+	if (st["stock"] as Dictionary).has(item_id):
+		st["stock"][item_id] = minf(float(st["stock"][item_id]) + float(sold), float(_rule(npc_id, item_id)[0]))
+
+	if not _buy_rule(npc_id, item_id).is_empty():
+		var bought: Dictionary = st.get("bought", {})
+		bought[item_id] = float(bought.get(item_id, 0.0)) + float(sold)
+		st["bought"] = bought
+
+	save()
+	return [sold, lots * each_lot]
+
+
+# Coin paid to a trader for a service with no goods (a town worker's meals, server_town.gd): it goes into his purse (no upper limit: the coin floor).
+func pay_in(npc_id: String, copper: int) -> void:
+	if not has_shop(npc_id) or copper <= 0:
+		return
+
+	var st: Dictionary = _refresh(npc_id)
+	st["purse"] = float(st["purse"]) + float(copper)
+	save()
+
+
+# The tools of one class (items.json tool_class: axe, hoe, pickaxe) on the traders' shelves, for a town that buys its workers' tools
+# (server_town.gd tool rule, design plan stage 6): [[trader, item id, copper, durability, value]], the most valuable (highest tier) first, the cheapest first among equal tools. The price is
+# the shelf price a player pays at the base markup (no reputation or charisma), with the shelf's supply.
+func town_tool_offers(tool_class: String) -> Array:
+	var out: Array = []
+
+	if items == null or items.table == null:
+		return out
+
+	for npc_id in traders():
+		for id in _shops[npc_id].get("stock", []):
+			var row: Dictionary = items.table.entry(str(id))
+
+			if String(row.get("tool_class", "")) != tool_class or stock_of(npc_id, str(id)) < 1:
+				continue
+
+			var price: int = price_to_pay(TradePrices.shelf_value(row, _season_mult(row, npc_id)), float(_cfg().get("sell_markup", 1.3)) * supply(npc_id, str(id)))
+			out.append([str(npc_id), str(id), price, int(row.get("durability", 0)), int(row.get("value", 0))])
+
+	if items.stalls != null:
+		out.append_array(items.stalls.tool_offers(tool_class))   # players' sales stalls in a town (R-TRADE-SALES-STALL)
+
+	out.sort_custom(func(a, b): return int(a[4]) > int(b[4]) or (int(a[4]) == int(b[4]) and int(a[2]) < int(b[2])))   # equal tools: the cheapest first
+	return out
+
+
+# Lots of one item on the traders' shelves for a town site (server_town.gd stage 8): [[trader, item id, copper a lot, units a lot]], the cheapest
+# lot for a unit first. The price is the shelf price at the base markup with the shelf's supply, as town_tool_offers.
+func town_item_offers(item_id: String) -> Array:
+	var out: Array = []
+
+	if items == null or items.table == null:
+		return out
+
+	var row: Dictionary = items.table.entry(item_id)
+
+	for npc_id in traders():
+		var lot: int = TradePrices.shelf_lot(row)
+
+		if not (_shops[npc_id].get("stock", []) as Array).has(item_id) or stock_of(npc_id, item_id) < lot:
+			continue
+
+		out.append([str(npc_id), item_id, price_to_pay(TradePrices.shelf_value(row, _season_mult(row, npc_id)), float(_cfg().get("sell_markup", 1.3)) * supply(npc_id, item_id)), lot])
+
+	if items.stalls != null:
+		out.append_array(items.stalls.item_offers(item_id))   # players' sales stalls in a town (R-TRADE-SALES-STALL)
+
+	out.sort_custom(func(a, b): return float(a[2]) / float(a[3]) < float(b[2]) / float(b[3]))
+	return out
+
+
+# Whether any trader keeps item_id on his shelf list (sold out for now or not): the town's sites leave out a good no one keeps (server_town._no_source).
+func town_item_stocked(item_id: String) -> bool:
+	for npc_id in traders():
+		if (_shops[npc_id].get("stock", []) as Array).has(item_id):
+			return true
+
+	return false
+
+
+# The town buys `count` units off the shelf at `copper` (an offer from town_tool_offers or town_item_offers): the coin goes into his purse.
+# False when he has fewer left.
+func town_buy(npc_id: String, item_id: String, copper: int, count: int = 1) -> bool:
+	if npc_id.begins_with("stall:"):
+		return items != null and items.stalls != null and bool(items.stalls.npc_buy(npc_id, item_id, copper, count))   # a player's sales stall: the coin goes into its till
+
+	if not has_shop(npc_id) or stock_of(npc_id, item_id) < count:
+		return false
+
+	var st: Dictionary = _refresh(npc_id)
+	st["stock"][item_id] = float(st["stock"][item_id]) - float(count)
+	st["purse"] = float(st["purse"]) + float(copper)
+	save()
+	return true
+
+
+func traders() -> Array:
+	return _shops.keys().filter(func(id): return has_shop(str(id)) and not _is_warehouse(str(id)))   # the town never buys from or sells to its own warehouse
+
+
 func stock_of(npc_id: String, item_id: String) -> int:
 	return int(floor(float(_refresh(npc_id)["stock"].get(item_id, 0.0)) + 0.0001))
 
@@ -432,14 +619,108 @@ func purse_of(npc_id: String) -> int:
 
 # What the player pays moves with supply: a full shelf is cheaper, an empty one dearer.
 func supply(npc_id: String, item_id: String) -> float:
+	if _is_warehouse(npc_id):
+		return 1.0   # the town's own price: no cheap full shelf, so a buy from him never sells on at a profit
+
 	var c: Dictionary = _stock_cfg()
 	var rule: Array = _rule(npc_id, item_id)
 	var fill: float = float(_refresh(npc_id)["stock"].get(item_id, 0.0)) / maxf(rule[0], 1.0)
 	return clampf(1.0 + (0.5 - fill) * float(c.get("supply_strength", 0.3)), float(c.get("supply_min", 0.85)), float(c.get("supply_max", 1.2)))
 
 
+# A shop that is not in shops.json, given at run time (a town's innkeeper: town.json inn_staff.shop). Its shelf and purse are kept like any
+# trader's (_refresh, trade_state.json).
+func add_shop(npc_id: String, row: Dictionary) -> void:
+	if not row.is_empty():
+		_shops[npc_id] = row.duplicate(true)
+
+
+# T5 inn rows (Town_Trades_Design.md 7.2): the refill switch of one shelf row. Off: the row restocks only from goods made in town
+# (shelf_add). The shelf is brought up to date first, so the time before the switch restocks at the old rate.
+func set_refill(npc_id: String, item_id: String, on: bool) -> void:
+	if not has_shop(npc_id):
+		return
+
+	_refresh(npc_id)
+	var off: Dictionary = _shops[npc_id].get("no_refill", {})
+
+	if on:
+		off.erase(item_id)
+	else:
+		off[item_id] = true
+
+	_shops[npc_id]["no_refill"] = off
+
+
+# Whole units the shelf row still takes before it is full (0 for no shop or a row it does not stock).
+func shelf_room(npc_id: String, item_id: String) -> int:
+	if not has_shop(npc_id) or not (_shops[npc_id].get("stock", []) as Array).has(item_id):
+		return 0
+
+	return maxi(floori(_rule(npc_id, item_id)[0] - float(_refresh(npc_id)["stock"].get(item_id, 0.0))), 0)
+
+
+# Puts up to n made units on the shelf row, up to its most; returns how many went on.
+func shelf_add(npc_id: String, item_id: String, n: int) -> int:
+	var put: int = mini(n, shelf_room(npc_id, item_id))
+
+	if put > 0:
+		var st: Dictionary = _refresh(npc_id)
+		st["stock"][item_id] = float(st["stock"].get(item_id, 0.0)) + float(put)
+
+	return put
+
+
+# Takes up to n whole units of item_id off the shelf (a town staff member's drink at the inn, TownEvening); returns how many came off.
+func shelf_take(npc_id: String, item_id: String, n: int) -> int:
+	if not has_shop(npc_id) or n <= 0:
+		return 0
+
+	var st: Dictionary = _refresh(npc_id)
+	var take: int = mini(n, maxi(floori(float(st["stock"].get(item_id, 0.0)) + 0.0001), 0))
+
+	if take > 0:
+		st["stock"][item_id] = float(st["stock"][item_id]) - float(take)
+
+	return take
+
+
+# The most the shelf row of item_id holds (0 for no shop or a row it does not stock).
+func shelf_most(npc_id: String, item_id: String) -> int:
+	if not has_shop(npc_id) or not (_shops[npc_id].get("stock", []) as Array).has(item_id):
+		return 0
+
+	return int(_rule(npc_id, item_id)[0])
+
+
 func has_shop(npc_id: String) -> bool:
 	return typeof(_shops.get(npc_id, null)) == TYPE_DICTIONARY
+
+
+func _is_warehouse(npc_id: String) -> bool:
+	return has_shop(npc_id) and bool(_shops[npc_id].get("warehouse", false))
+
+
+# A warehouse keeper's list and shelf from the warehouse now. A kind once listed stays on the list (at 0 when none is for sale), so the
+# window's row numbers never shift under an open window.
+func _sync_warehouse(npc_id: String) -> void:
+	if not _is_warehouse(npc_id) or not warehouse.is_valid():
+		return
+
+	var held: Dictionary = warehouse.call(npc_id)
+	var list: Array = _shops[npc_id].get("stock", [])
+	var add: Array = held.keys()
+	add.sort()
+
+	for id in add:
+		if not list.has(str(id)):
+			list.append(str(id))
+
+	_shops[npc_id]["stock"] = list
+	var st: Dictionary = _refresh(npc_id)
+
+	for id in list:
+		st["stock"][str(id)] = float(maxi(int(held.get(id, 0)), 0))
 
 
 func _cfg() -> Dictionary:
@@ -449,18 +730,14 @@ func _cfg() -> Dictionary:
 # What the player pays per unit of value (>= min_sell) and what the trader pays per unit of value (<= max_buy), as multiples.
 func multipliers(peer: int, npc_id: String) -> Dictionary:
 	var c: Dictionary = _cfg()
-	var rank_index: int = 0
-	var ranks: Array = items._rep_cfg.get("ranks", [])
-	var word: String = items.rank_of(items.rep_points(peer, npc_id))
-
-	for i in ranks.size():
-		if str(ranks[i]["name"]) == word:
-			rank_index = i
-
+	var rank_index: int = items.rank_step(items.rep_points(peer, npc_id))   # ranks from Stranger: Trusted +3, Hated -2 (G7 slice 2: dislike costs at the counter)
 	var charisma: float = Attributes.offset(float(items.attributes_of(peer).get("charisma", Attributes.NEUTRAL)))   # attributes are 0 to 100, 50 average: the steps are per 5 points
 	var shift: float = float(rank_index) * float(c.get("rep_step", 0.04)) + charisma * float(c.get("charisma_step", 0.01)) + Attributes.offset(items.luck_of(peer)) * float(c.get("luck_strength", 0.04)) * float(c.get("luck_share", 0.25))
 	var sell: float = maxf(float(c.get("sell_markup", 1.3)) - shift, float(c.get("min_sell", 1.05)))
 	var buy: float = minf(float(c.get("buy_discount", 0.55)) + shift, float(c.get("max_buy", 0.9)))
+	var port: float = float(_shops.get(npc_id, {}).get("port_mult", 1.0))   # G12 port factor (shops.json): goods brought over the sea fetch more
+	if port > 1.0:   # but never above the cheapest any shelf charges (min_sell x supply_min), so no buy-at-Hob, sell-at-port loop (trade_prices.gd)
+		buy = maxf(buy, minf(buy * port, float(c.get("min_sell", 1.05)) * float(_stock_cfg().get("supply_min", 0.85)) - 0.0125))
 	return {"pay": sell, "get": buy, "shift": shift}
 
 
@@ -496,6 +773,8 @@ func price_to_get(value: int, mult: float, life: float = 1.0) -> int:
 func open(peer: int, npc_id: String) -> bool:
 	if not has_shop(npc_id) or not _near(peer, npc_id) or not send_shop.is_valid():
 		return false
+
+	_sync_warehouse(npc_id)
 
 	var no: String = str(refuse.call(peer, npc_id, true)) if refuse.is_valid() else ""
 
@@ -562,11 +841,19 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 	if no != "":
 		return no   # a goblin tribe turned on this player, or the trader went into its cave, with the window still open
 
-	count = clampi(count, 1, 999)
+	count = clampi(count, 1, 999 if kind == 0 else 65535)   # a buy: at most 999 a click; a sale: "All" sells the whole stack (stacks reach 10,000)
 	var inv = items.inventory_of(peer)
 
 	if inv == null:
 		return ""
+
+	var town_goods: bool = _is_warehouse(npc_id)
+
+	if town_goods:
+		if kind != 0:
+			return "He only sells the town's goods."
+
+		_sync_warehouse(npc_id)
 
 	var m: Dictionary = multipliers(peer, npc_id)
 	var shop: Dictionary = _shops[npc_id]
@@ -593,8 +880,17 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 		if shelf <= 0:
 			return "He has none left."
 
+		var beast: bool = row.has("beast_of") and beasts != null   # a live animal from the pen: one at a time, never into the pack
 		count = mini(count, shelf)
-		count = mini(count, items._fit(peer, inv, number, count))
+
+		if beast:
+			count = 1
+			var why: String = beasts.check_buy(peer, npc_id, str(ids[a]))
+
+			if why != "":
+				return why
+		else:
+			count = mini(count, items._fit(peer, inv, number, count))
 
 		if count <= 0:
 			return "You cannot carry any more."
@@ -604,18 +900,38 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 		if items.coins_of(peer) < cost:
 			return "You cannot afford that."
 
+		if town_goods:   # the goods come out of the warehouse, in person at his desk; fewer there than his list said: only those
+			count = int(warehouse_take.call(npc_id, str(ids[a]), count)) if warehouse_take.is_valid() else 0
+
+			if count <= 0:
+				return "He has none left."
+
+			cost = TradePrices.total_to_pay(each, shelf_lot, count)
+
 		items.take_coins(peer, cost)
 		var st: Dictionary = _refresh(npc_id)
 		st["stock"][str(ids[a])] = float(st["stock"][str(ids[a])]) - float(count)
-		st["purse"] = minf(float(st["purse"]) + float(cost), _purse_cap(npc_id))   # the coin goes into his till
+
+		if town_goods:
+			if warehouse_paid.is_valid():
+				warehouse_paid.call(npc_id, cost)   # the town's coin, not a till
+		else:
+			st["purse"] = float(st["purse"]) + float(cost)   # the coin goes into his till (no upper limit: the coin floor)
+
 		save()
-		items._gain_source = "trade"
-		items.give(peer, number, count)
-		items._gain_source = items.SRC_PICKUP
+		if beast:
+			beasts.give(peer, npc_id, str(ids[a]))
+		else:
+			items._gain_source = "trade"
+			items.give(peer, number, count)
+			items._gain_source = items.SRC_PICKUP
 		items._goal_event(peer, "bought")   # ADD-19: a purchase from a trader's shelf
 
 		if dealt.is_valid():
 			dealt.call(peer, npc_id)
+		if beast:
+			return "Bought the %s for %s. It follows you to your Food bowl." % [items.table.sentence_name(number), items._coin_words(cost)]
+
 		return "Bought %d %s for %s." % [count, items.table.sentence_name(number), items._coin_words(cost)]
 
 	if a < 0 or a >= inv.slot_count or inv.numbers[a] == 0:
@@ -628,7 +944,7 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 	var entry: Dictionary = items.table.entry(items.table.id_of(number2))
 	var kinds: Array = shop.get("buys", [])
 
-	if not kinds.has("all") and not kinds.has(str(entry.get("kind", ""))):
+	if not kinds.has("all") and not kinds.has(str(entry.get("kind", ""))) and not kinds.has(items.table.id_of(number2)):   # a kind, or one item id
 		return "The trader does not buy that."
 
 	if inv.inst_of(a).has("bag"):   # a sale ends the item, so a bag that holds anything is refused, never sold with its contents (master s3.9 rule 3)
@@ -736,6 +1052,9 @@ func _sell_extras(peer: int, npc_id: String, inv) -> String:
 	var kept: int = 0   # kinds he took only part of, or none, because his purse ran dry or he had his fill: the rest stays in the pack
 
 	for slot in range(inv.slot_count):
+		if slot >= inv.slot_count:
+			break   # a sale emptied the end of a grown pack and trim() gave those slots back (test_trade_action_fuzz)
+
 		if inv.numbers[slot] == 0 or inv.is_fav(slot):   # QA #174: a favourite is never swept
 			continue
 
@@ -749,12 +1068,13 @@ func _sell_extras(peer: int, npc_id: String, inv) -> String:
 			continue
 
 		var number_before: int = inv.counts[slot]
-		var said: String = deal(peer, npc_id, 1, slot, 999)
+		var said: String = deal(peer, npc_id, 1, slot, 65535)
+		var gone: bool = slot >= inv.slot_count or inv.numbers[slot] == 0   # sold out, the slot maybe given back by trim()
 
-		if said != "" and (inv.numbers[slot] == 0 or inv.counts[slot] < number_before):
+		if said != "" and (gone or inv.counts[slot] < number_before):
 			sold += 1
 
-			if inv.numbers[slot] != 0 and inv.counts[slot] >= int(TradePrices.sell_terms(entry, _buy_rule(npc_id, items.table.id_of(inv.numbers[slot])), SmithingRules.value_mult(inv.inst_of(slot)))[0]):
+			if not gone and inv.counts[slot] >= int(TradePrices.sell_terms(entry, _buy_rule(npc_id, items.table.id_of(inv.numbers[slot])), SmithingRules.value_mult(inv.inst_of(slot)))[0]):
 				kept += 1   # a whole lot or more is still there: he stopped short
 		elif said == PURSE_EMPTY_SAY or said.contains("Come back in a little while"):
 			refused = said
@@ -800,6 +1120,6 @@ func _repair_deal(peer: int, npc_id: String, inv, slot: int, pay_mult: float) ->
 	items._send_changes(peer, inv, before)
 	items._dirty = true
 	var st: Dictionary = _refresh(npc_id)
-	st["purse"] = minf(float(st["purse"]) + float(cost), _purse_cap(npc_id))
+	st["purse"] = float(st["purse"]) + float(cost)   # no upper limit (the coin floor)
 	save()
 	return "%s Your %s is as good as new for %s." % [str(_cfg().get("repair", {}).get("say_done", "Mended.")), name_of, items._coin_words(cost)]

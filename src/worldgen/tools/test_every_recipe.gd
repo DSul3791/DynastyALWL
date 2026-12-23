@@ -30,9 +30,9 @@ var next_peer: int = 100
 
 # Refusals that are the piece's own placing rule, not a break: it needs a frame this bare yard has not got (a door its doorway, a roof panel
 # its wall tops). Printed as SKIP with the rule, never counted.
-const FRAME_RULES := ["A door goes in a doorway", "A roof panel rests", "A roof corner goes", "A gable end stands"]
+const FRAME_RULES := ["A door goes in a doorway", "A metal window goes in a window", "A roof panel rests", "A roof corner goes", "A gable end stands", "A triangle roof goes", "Shutters hang on a window"]
 var skipped: int = 0
-const SKIP_MOST := 81   # the skips at b1ad56f0 (52 frame pieces, the one jar), the 14 Roof inside corners and the 14 Gables (5 Dec 2026), frame pieces like the outside corners: more is a new refusal hiding behind a rule, so it fails (gate review S2)
+const SKIP_MOST := 101   # the 2 Window shutters (22 Dec 2026, they hang on a window), the 14 Triangle roofs (20 Dec 2026, they need a triangle foundation and posts), the skips at b1ad56f0 (52 frame pieces, the one jar), the 14 Roof inside corners and the 14 Gables (5 Dec 2026), the 2 Metal windows and 2 Glass roofs (18 Dec 2026), frame pieces like the outside corners: more is a new refusal hiding behind a rule, so it fails (gate review S2)
 
 
 func check(ok: bool, what: String, peer: int = 0) -> void:
@@ -279,6 +279,8 @@ func build_one(number: int, bp: Dictionary) -> void:
 		lay_fire(at)
 	elif kind == "mine_shaft":   # a mine shaft goes into the ground (server_mines.place refuses one wholly in the air over this flat yard)
 		at.y -= 1.0
+	elif str(items._structures.get(kind, {}).get("attach_to", "")) == "table":   # a Large bowl sits on a table top: a table stands here first
+		items.place_piece(peer, "table_kit", at)
 	var trees_were: Array = [items.trees_near, items.tree_info]
 
 	if items._structures.get(kind, {}).has("on_tree"):   # a sap tap goes against a standing birch or maple; this yard has no trees, so one stands beside it here
@@ -383,7 +385,7 @@ func _init() -> void:
 	for n in items._blueprints:
 		var bp: Dictionary = items._blueprints[n]
 
-		if bool(bp.get("locked", false)) or bool(bp.get("retired", false)) or not bool(bp.get("known", true)):   # known false: not offered
+		if bool(bp.get("locked", false)) or bool(bp.get("retired", false)) or not bool(bp.get("known", true)) or bool(bp.get("plan_only", false)):   # known false: not offered; plan_only: only a saved plan sets it down (test_plan_pipes)
 			continue
 
 		if only != "" and not only.split(",").has(str(bp.get("id", ""))):

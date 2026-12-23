@@ -32,6 +32,7 @@ const ACTIONS := [
 	["lie", "Lie down (toggle; hold to sleep)", "Stances", CONTEXT_WORLD, KEY_Z, false, false, true],
 	["interact", "Interact: gather, drink, talk, open (hold for the long action)", "Actions", CONTEXT_WORLD, KEY_E, false, false, true],
 	["open", "Open a chest, fire store or station", "Actions", CONTEXT_WORLD, KEY_F, false, false, false],
+	["name_store", "Name a container you or your clan own (look at it, or with it open)", "Actions", CONTEXT_WORLD, KEY_N, false, false, false],   # Dave 22 Dec 2026, QA #146
 	["put_down_log", "Put down a log from your shoulder", "Actions", CONTEXT_WORLD, KEY_Q, false, false, false],
 	["turn_piece", "Building: turn the piece you are placing", "Actions", CONTEXT_WORLD, KEY_R, false, false, false],
 	["snap_toggle", "Building: snap on / off (free placement)", "Actions", CONTEXT_WORLD, KEY_V, false, false, false],
@@ -81,6 +82,7 @@ const ACTIONS := [
 	["admin_rabbit", "Admin: put a rabbit where you aim", "Admin and debug", CONTEXT_WORLD, KEY_R, true, true, false],
 	["admin_dig", "Admin: dig a hole where you aim", "Admin and debug", CONTEXT_WORLD, KEY_X, true, true, false],
 	["admin_spyglass", "Admin: spyglass (toggle; wheel zooms)", "Admin and debug", CONTEXT_WORLD, KEY_L, true, true, false],
+	["admin_town", "Admin: plant a town flag, or set the town hall, where you aim", "Admin and debug", CONTEXT_WORLD, KEY_T, true, true, false],
 	["jitter_test", "Float jitter test", "Admin and debug", CONTEXT_WORLD, KEY_J, true, true, false],
 	["gpu_probe", "GPU probe", "Admin and debug", CONTEXT_WORLD, KEY_P, true, true, false],
 	# Dave 5 Nov 2026 (every river and lake vanished while flying): fly down (Ctrl) + fly faster (Shift) + forward (W) is Ctrl+Shift+W, which hid all the

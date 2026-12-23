@@ -241,21 +241,37 @@ func _init() -> void:
 	give(items, "stone", 30)
 	give(items, "stick", 30)
 	give(items, "plant_fibre", 400)
-	# (the 50 craft cap needs more than 25 axes; one queue call takes at most 20, so the cap is no longer reachable with axes)
+	# (the 50 craft cap needs more than 25 axes; one queue call takes at most 20, so axes never reach it; 20 Fiber tunics do, and then fewer are queued)
 	queue(items, 2, 8)
 	check(entries(items).size() == 2 and int(entries(items)[0][1]) == 16, "8 axes (16 twine + 8 axes = 24 crafts) are allowed")
 
-	# carry limit: a light character cannot carry the made twine
+	# carry limit: made parts no heavier than what they are made from never add to the load (Dave 21 Dec 2026, Fiber clothing "Im missing the
+	# twine" with a heavy pack), so even a character over the limit queues the twine from its fibre.
 	items = fresh("user://test_auto_craft")
 	items.vitals_of(1)["weight"] = 0.5
-	give(items, "stone", 1)
+	give(items, "stone", 20)
 	give(items, "stick", 1)
 	give(items, "plant_fibre", 6)
 	queue(items, 2, 1)
-	check(entries(items).is_empty() and count(items, "plant_fibre") == 6, "made parts that would not fit under the carry limit: nothing is queued (%d entries)" % entries(items).size())
-	items.vitals_of(1)["weight"] = 120.0
+	check(entries(items).size() == 2, "over the carry limit, the twine made from the pack's fibre still queues (%d entries)" % entries(items).size())
+
+	# A chain refused with its own reason (the queue full) says only that, never a wrong "I'm missing the twine" (Dave 21 Dec 2026).
+	items = fresh("user://test_auto_craft_full")
+	var full_said: Array = []
+	var full_thought: Array = []
+	items.send_notice = func(_p, text): full_said.append(str(text))
+	items.send_thought = func(_p, _i, text, _k): full_thought.append(str(text))
+	give(items, "stone", 1)
+	give(items, "stick", 1)
+	give(items, "plant_fibre", 6)
+
+	items._queue_of(1)   # the queue is made on first use
+
+	while entries(items).size() < ItemsScript.CRAFT_QUEUE_ENTRIES - 1 and entries(items).size() < 100:
+		entries(items).append([1, 1, []])   # a twine row stands in for a long queue; nothing ticks here
+
 	queue(items, 2, 1)
-	check(entries(items).size() == 2, "the same craft queues for a character who can carry it")
+	check(entries(items).size() == ItemsScript.CRAFT_QUEUE_ENTRIES - 1 and full_said == ["The crafting queue is full"] and full_thought.is_empty(), "a chain that does not fit the queue says so, and no missing thought (%s, %s)" % [str(full_said), str(full_thought)])
 
 	# save and reload in the middle of the queue: the queue comes back whole and finishes
 	items = fresh("user://test_auto_craft")
@@ -334,6 +350,17 @@ func _init() -> void:
 	give(lock_it, "twine", 4)
 	queue(lock_it, 398, 1)   # recipes.json claw_necklace (the Fish trap, 390, went live on 23 Nov 2026)
 	check(entries(lock_it).is_empty() and said.size() == 1 and said[0].begins_with("Nobody knows how to make"), "a locked recipe says why it cannot be made, once (%s)" % str(said))
+
+	# Asked for more than the stock makes (Dave 21 Dec 2026, "Im missing the twine" with lots of fibre): 5 Fiber tunics with fibre for 2 queue
+	# the twine and 2 tunics, as the plain path does, with "You only have enough for 2".
+	var tunic_it = fresh("user://test_auto_craft_tunic")
+	var tunic_said: Array = []
+	tunic_it.send_notice = func(_p, text): tunic_said.append(str(text))
+	give(tunic_it, "plant_fibre", 44)   # a tunic is 16 fibre and 2 twine (6 fibre): 22 each
+	var tunic: int = 811   # recipes.json fibre_tunic
+	queue(tunic_it, tunic, 5)
+	var tunic_rows: Array = entries(tunic_it).map(func(e): return [int(e[0]), int(e[1])])
+	check(tunic_rows == [[1, 4], [tunic, 2]] and count(tunic_it, "plant_fibre") == 0 and tunic_said.has("You only have enough for 2"), "5 tunics with fibre for 2: twine x4 then 2 tunics (%s, %s)" % [str(tunic_rows), str(tunic_said)])
 
 	print("auto craft tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

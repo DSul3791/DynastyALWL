@@ -428,6 +428,32 @@ func _init() -> void:
 	items._pickup(1, items.inventory_of(1), logs[0])
 	check(not items._items[logs[0]].has("skid") and not items._items[logs[1]].has("skid") and not horse.has("skid") and items._items.has(logs[0]), "E on a hooked log lets the bundle go, and nothing is picked up")
 	check(taming.act(1, "skid", horse_id, "unbridle").begins_with("You take the logging bridle off") and items.inventory_of(1).count_of(items.table.number_of("logging_bridle")) == 1, "the bridle comes off back into the pack")
+	# G1 riding slice 1: a Riding saddle and a Leather - Bridle go on as one set, come off as one, never with a logging bridle, and drop
+	# beside the horse when it goes wild.
+	var saddle_n: int = items.table.number_of("riding_saddle")
+	var rein_n: int = items.table.number_of("leather_bridle")
+	check(taming.act(1, "ride", horse_id, "saddle").begins_with("You need a Riding saddle and a Leather - Bridle"), "no tack in the pack, no saddle")
+	items.inventory_of(1).add(saddle_n, 1)
+	items.inventory_of(1).add(rein_n, 1)
+	check(taming.act(1, "ride", horse_id, "saddle") == "It wears the saddle and bridle." and items.inventory_of(1).count_of(saddle_n) == 0 and items.inventory_of(1).count_of(rein_n) == 0 and bool(horse.get("saddled", false)) and bool(taming.state(bowl)["tame"]["horse"].get("saddle", false)), "the saddle and bridle go on from the pack")
+	check(taming.act(1, "skid", horse_id, "bridle").begins_with("Take the saddle off"), "no logging bridle over a saddle")
+	check(taming.act(1, "ride", horse_id, "unsaddle").begins_with("You take the saddle and bridle off") and items.inventory_of(1).count_of(saddle_n) == 1 and items.inventory_of(1).count_of(rein_n) == 1 and not horse.has("saddled"), "both come off back into the pack")
+	check(taming.act(1, "skid", horse_id, "bridle") == "It wears the logging bridle." and taming.act(1, "ride", horse_id, "saddle").begins_with("Take the logging bridle off"), "no saddle over a logging bridle")
+	taming.act(1, "skid", horse_id, "unbridle")
+	taming.act(1, "ride", horse_id, "saddle")
+	var tack_before: int = items._items.size()
+	taming.untie(horse)
+	var tack_found: Array = []
+
+	for tid in items._items:
+		if int(items._items[tid].get("number", 0)) in [saddle_n, rein_n] and flat(items._items[tid]["pos"], horse["pos"]) < 1.5:
+			tack_found.append(int(items._items[tid]["number"]))
+
+	check(items._items.size() == tack_before + 2 and tack_found.has(saddle_n) and tack_found.has(rein_n) and not horse.has("saddled"), "a saddled horse gone wild drops its saddle and bridle beside it (%s)" % str(tack_found))
+	var bowl_before: int = items._items.size()
+	taming.bowl_gone(bowl, items._items[bowl])   # its record still says saddled, and no animal of it is about
+	check(items._items.size() == bowl_before + 2, "a Food bowl that goes drops the riding tack its record kept (%d new)" % (items._items.size() - bowl_before))
+	taming.state(bowl)["tame"]["horse"].erase("saddle")
 
 	for lid in logs:
 		items._items.erase(lid)
@@ -454,7 +480,7 @@ func _init() -> void:
 	# Tamed again, its tamer's blow makes it wild (the first chicken and the deer taken away: the nearest one with food comes first).
 	animals.animals.erase(hen)
 	animals.animals.erase(deer)
-	box.add(items.table.number_of("wheat"), 3)
+	box.add(items.table.number_of("wheat"), 1000)   # a few handfuls of grain at real weight (taming.json meal_kg)
 	var hen2: int = animals.spawn("chicken", 8.0, 2.0)
 	walk_to_eat(items, animals, hen2)
 	check(animals.animals.has(hen2) and animals.animals[hen2].has("tamed_by"), "a second chicken tamed on wheat")

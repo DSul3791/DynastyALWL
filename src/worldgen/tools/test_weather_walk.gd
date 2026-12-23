@@ -162,6 +162,9 @@ func _init() -> void:
 	f._items[905] = {"number": stick, "count": 1, "pos": PEAK + Vector3(0.0, 0.0, 3.0), "left": 1.0e9}
 	f._items[906] = {"number": stick, "count": 1, "pos": COAST + Vector3(0.0, 0.0, 3.0), "left": 1.0e9}
 	f._wood_tick(60.0)
+
+	while not f._wood_job.is_empty():   # the pass is spread over frames (wet_wood.budget_ms): finished at once here
+		f._wood_tick(0.0)
 	check(f.table.wet_units(stick) > 0 and int(f._items[905].get("wear", 0)) == 0, "a stick lying on the snowy peak stays dry")
 	check(int(f._items[906].get("wear", 0)) == f.table.wet_units(stick), "the same stick at the rainy coast is soaked")
 	f._items.erase(905)

@@ -12,7 +12,7 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 - 5 Dec 2026, asked whether night and torches should change what animals and bandits see: "Yes. using a torch makes you very visible." (R-ANIMAL-EYES-LIGHT.)
 
 ## Decisions
-None recorded here yet; the standing rulings are listed below.
+- 19 Dec 2026: every animal you can tame or catch has a price; harder to tame and care for, or more exotic, costs more (Dave: yes to the formula). Prices: [Town economy](../TOWN_ECONOMY.md), Tame and live animals, and the workbook's Tame animals sheet.
 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.

@@ -1,4 +1,5 @@
 extends Node
+const TOWN_BOARD_LABEL := "Town job board"   # the job board sign's name (town.json board.label)
 const PieceLook := preload("res://src/client/piece_look.gd")
 const BuildStamp := preload("res://src/shared/build_stamp.gd")
 const RecipeFilter := preload("res://src/client/recipe_filter.gd")
@@ -344,6 +345,22 @@ var _queue_box: VBoxContainer
 var _queue_head_button: Button
 var _queue_next_msec: int = 0
 var _world: Dictionary = {}        # id -> {node, number, count, pos}
+# The rows near a point, for the checks that run every frame or five times a second (the E prompt's probes, the held light, items rolled aside
+# by walking): each walked every world row, and a grown town has thousands. Every row is kept in the CLOSE_CELL_M ground cells its spot is in,
+# widened by how far its reached part can be from its spot (a pipe run, a felled trunk, a log pile, a roof panel: _close_pad), so a check walks
+# only the rows of the cells round its own reach. A row reached further than CLOSE_LONG_M from its spot (a log pile of hundreds of logs) is in
+# _close_long instead, which every check walks. A row added, moved, drawn again or forgotten here keeps the cells up to date;
+# any other change of the row count builds them again. Only used from CLOSE_MIN_ROWS rows.
+const CLOSE_CELL_M := 4.0     # ground cell side
+const CLOSE_LONG_M := 32.0    # widest filing in cells (a pipe run of PipeRules.MAX_RUN_M from its middle); a row reached further is in _close_long
+const CLOSE_MIN_ROWS := 400   # fewer rows: every check walks all of them, as before (a camp; the look tests)
+var close_off: bool = false   # tests: walk every row, to compare
+var _close: Dictionary = {}         # Vector2i cell -> {id: true}
+var _close_cells: Dictionary = {}   # id -> Array of the cells it is kept in
+var _close_long: Dictionary = {}    # id -> true: rows reached further than CLOSE_LONG_M from their spot, walked by every check
+var _close_size: int = -1     # _world.size() when the cells were last up to date
+var world_serial: int = 0     # counts the _world changes (a row added, drawn again, moved, forgotten, or a station's fire): terrain_client walks the rows for its grass clearings and world sounds only after a change
+var _lit_ids: Dictionary = {}   # id -> true: the rows with a light (fires, lanterns, forges), for _update_fire_lights
 var ladders: Dictionary = {}       # id -> {pos, yaw} of every placed ladder (state 31), for ladder_climb.gd
 var _prompt_next_msec: int = 0
 var _notice_until_msec: int = 0
@@ -376,6 +393,7 @@ func setup(terrain_net, hud_layer: CanvasLayer, world_root: Node3D, player_posit
 	net.autoload_info_received.connect(_on_autoload_info)
 	net.chest_lock_received.connect(_storage_ui.on_lock)
 	net.storage_view_received.connect(_storage_ui.on_view)
+	net.stall_list_received.connect(_storage_ui.on_stall)   # a sales stall's goods and prices (R-TRADE-SALES-STALL)
 	net.food_effects_received.connect(_food_ui.on_effects)
 	net.food_ask_received.connect(_food_ui.on_ask)
 	net.craft_stock_received.connect(_on_craft_stock)
@@ -1308,6 +1326,16 @@ func _probe_structure_for(id: int) -> Dictionary:
 	if _is_chest(state) and _world[id].has("rope"):   # a trap on a rope (R-FISH-TRAP-ROPE): E at its float hauls it up to check, empty and bait it
 		return {"prompt": "Press E to haul up the trap by its rope (hold E to take it up)", "tap": func(): _ask_open(id), "hold": take_down}
 
+	if str(_world[id].get("label", "")) == TOWN_BOARD_LABEL and not _is_chest(state):   # the town's job board (Work Bulletin, town_board.gd): E opens its page of jobs in the talk window
+		return {"prompt": "Press E to read the town's job board", "tap": func(): net.npc_talk.rpc_id(1, "board:%d" % id, -1)}
+
+	if _is_chest(state) and bool(_structure_by_state(state).get("stall", false)):   # R-TRADE-SALES-STALL: the server opens the store for its owner, the sale list for anyone else
+		var stall_name: String = str(_world[id].get("label", ""))
+		return {"prompt": "Press E to see what %s sells (hold E to take it down)" % (stall_name if stall_name != "" else "the stall"), "tap": func(): _ask_open(id), "hold": take_down}
+
+	if _is_chest(state) and bool(_structure_by_state(state).get("take_only", false)) and str(_structure_by_state(state).get("kit", "x")) == "":   # an old mine chest (G5): opened, never taken down
+		return {"prompt": "Press E to open", "tap": func(): _ask_open(id)}
+
 	if _is_chest(state):
 		var label: String = str(_world[id].get("label", ""))   # QA #146: a named container says its name
 		return {"prompt": ("Press E to open %s (hold E to take it down)" % label) if label != "" else "Press E to open (hold E to take it down)", "tap": func(): _ask_open(id), "hold": take_down}
@@ -1318,7 +1346,7 @@ func _probe_structure_for(id: int) -> Dictionary:
 	if str(_structure_by_state(state).get("use", "")) == "door":   # a door in a doorway (BUGLIST-002) or a fence gate: a shut one has blocks_walk; the empty frame has no use and falls through to "take down"
 		var noun: String = "door" if str(_structure_by_state(state).get("piece_kind", "")) == "door" else "gate"   # a gate was offered only "take down" before (Dave 5 Dec 2026)
 
-		if str(_structure_by_state(state).get("item", "")) == "window_shutters":   # QA #173: hung on the wall, they never block the way; the open row's look ends in _open
+		if str(_structure_by_state(state).get("attach_to", "")) == PlacementRules.SHUTTERS_ATTACH:   # QA #173: hung on the wall, they never block the way; the open row's look ends in _open
 			return {"prompt": "Press E to %s the shutters (hold E to take them down)" % ("shut" if str(_structure_by_state(state).get("look", "")).ends_with("_open") else "open"), "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 		return {"prompt": ("Press E to close the %s" if not bool(_structure_by_state(state).get("blocks_walk", false)) else "Press E to open the %s") % noun, "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 
@@ -1864,7 +1892,7 @@ func _container_near() -> int:
 	var here: Vector3 = _player_position.call()
 	var ids: Array = []
 
-	for id in _world:
+	for id in _rows_near(here, PIECE_REACH_M):
 		var state: int = int(_world[id]["state"])
 		var is_station: bool = str(_structure_by_state(state).get("station", "")) != ""
 
@@ -1891,6 +1919,30 @@ func press_f(now_ms: int) -> void:
 			_on_notice("F again to put the log down")
 		_:
 			open_container()
+
+
+# N (Dave 22 Dec 2026, QA #146: "press E or F to open N to name only if you own it. or your clan"): with a container open the cursor goes to
+# its name box; else the storage beside you opens with the cursor there. The server's chest_info says if this player may name it.
+func name_key() -> void:
+	if chest_mode:
+		chest_tab = true   # a station window on its Craft tab: the store's tab holds the name box
+		_show_tab()
+
+		if not _container_part.focus_name():
+			_on_notice(_no_name_note())
+		return
+
+	var best: int = _container_near()
+
+	if best == 0 or not _is_chest(int(_world[best]["state"])):
+		return
+
+	_ask_open(best)
+	_name_after_open = true
+
+
+func _no_name_note() -> String:
+	return "Only the owner or their clan can name this." if chest_id >= 0 and _world.has(chest_id) and _is_chest(int(_world[chest_id]["state"])) else "You can't name this one."   # a worn pack or a fire's store has no name
 
 
 func open_container() -> bool:
@@ -2002,6 +2054,8 @@ func admin_give_test_set() -> void:
 
 # Smoke filling a closed room (QA #172; the server's rules in src/shared/room_smoke.gd): a fire row's extra "room" is its room's smoke, 1..4.
 var _smoky_fires: Dictionary = {}   # world id -> room smoke 1..4, for the fires whose room holds smoke
+var _fireplaces: Dictionary = {}    # world id -> true, the fireplaces drawn: their chimneys are fitted again when a roof near them changes
+var _chimney_refit_queued: bool = false
 var _smoky_walls: Dictionary = {}   # world id -> the wall rows round that fire (RoomSmoke.wall_row), taken when its smoke step changes
 const RoomSmoke := preload("res://src/shared/room_smoke.gd")
 
@@ -2103,6 +2157,7 @@ func _process_body(_delta: float) -> void:
 	_roll_tick(_delta, now)
 	_glide_tick(_delta)
 	_snap_tick(now)
+	_tilt_tick(now)
 	_hold_e_check()
 	_tear_tick(now, KeyBindings.held("interact"))
 	_auto_pickup_tick(now)
@@ -2186,7 +2241,7 @@ func _nearest_struct(skip_fires: bool = false) -> int:
 	var here: Vector3 = _player_position.call()
 	var ids: Array = []
 
-	for id in _world:
+	for id in _rows_near(here, PIECE_REACH_M):
 		if (skip_fires and int(_world[id]["state"]) in StructureLook.CAMPFIRE_STATES) or _world[id].get("camp", false):
 			continue   # Edda and Hob's fire is never offered
 
@@ -2267,13 +2322,14 @@ func reach_pos(id: int, here: Vector3) -> Vector3:
 		if bool(def.get("fish_trap", false)):
 			return Interact.trap_reach_point(row["pos"], here, Interact.rope_of(def))   # worked by its rope from a boat over it (TODO F1); a trap on a rope at any depth
 
-		return PlacementRules.roof_panel_closest(def, row["pos"], float(row.get("yaw", 0.0)), here + Vector3(0.0, Interact.EYE_UP_M, 0.0)) if str(def.get("piece_kind", "")) == "roof_panel" else row["pos"]
+		return PlacementRules.roof_panel_closest(def, row["pos"], float(row.get("yaw", 0.0)), here + Vector3(0.0, Interact.EYE_UP_M, 0.0)) if str(def.get("piece_kind", "")) in ["roof_panel", PlacementRules.ROOF_TRI_KIND] else row["pos"]
 
 	var e: Array = PipeRules.ends(row["pos"], float(row.get("yaw", 0.0)), float(row.get("pitch", 0.0)), float(row["len"]))
 	return PipeRules.closest_on(e[0], e[1], here)
 
 
-# A doorway frame with a door in it shares the door's spot: the door is the one E works (the frame is taken down after the door).
+# A doorway frame with a door in it shares the door's spot: the door is the one E works (the frame is taken down after the door). A window wall
+# with a Metal window in it is the same.
 func _unframed(ids: Array) -> Array:
 	var out: Array = []
 
@@ -2281,9 +2337,9 @@ func _unframed(ids: Array) -> Array:
 		var def: Dictionary = _structure_by_state(int(_world[id]["state"]))
 		var holds_door: bool = false
 
-		if str(def.get("opening", "")) != "" and str(def.get("piece_kind", "")) != "door":
+		if (str(def.get("opening", "")) != "" or str(def.get("glazing", "")) != "") and not PlacementRules.in_frame(def):   # a Metal window in a window wall too
 			for other in ids:
-				holds_door = holds_door or (str(_structure_by_state(int(_world[other]["state"])).get("piece_kind", "")) == "door" and (_world[other]["pos"] as Vector3).distance_to(_world[id]["pos"]) < PlacementRules.DOOR_TAKEN_M)
+				holds_door = holds_door or (PlacementRules.in_frame(_structure_by_state(int(_world[other]["state"]))) and (_world[other]["pos"] as Vector3).distance_to(_world[id]["pos"]) < PlacementRules.DOOR_TAKEN_M)
 
 		if not holds_door:
 			out.append(id)
@@ -2351,7 +2407,7 @@ func _reticle_item() -> int:
 	var ids: Array = []
 	var points: Array = []
 
-	for id in _world:
+	for id in _rows_near(here, PIECE_REACH_M):
 		var spot: Vector3 = item_spot(id, here) if _world[id]["state"] == 0 else Vector3.ZERO
 
 		if _world[id]["state"] == 0 and here.distance_to(spot) <= PIECE_REACH_M and in_view(spot):
@@ -2370,7 +2426,7 @@ func _nearest_fire() -> int:
 	var here: Vector3 = _player_position.call()
 	var ids: Array = []
 
-	for id in _world:
+	for id in _rows_near(here, PIECE_REACH_M):
 		if _world[id]["state"] in StructureLook.CAMPFIRE_STATES and not _world[id].get("camp", false) and here.distance_to(_world[id]["pos"]) <= PIECE_REACH_M:
 			ids.append(id)
 
@@ -2391,7 +2447,7 @@ func _nearest(view_only: bool = false) -> Array:
 	var best: Array = [0, 0, 0]
 	var best_d: float = Interact.reach_m()
 
-	for id in _world:
+	for id in _rows_near(here, Interact.reach_m()):
 		if _world[id]["state"] != 0:
 			continue
 
@@ -2430,7 +2486,7 @@ func carcass_near(point: Vector3) -> int:
 	var best: int = 0
 	var best_d: float = 3.2
 
-	for id in _world:
+	for id in _rows_near(point, 3.2):
 		var entry: Dictionary = _world[id]
 
 		if entry["state"] == CARCASS_STATE and is_instance_valid(entry["node"]):
@@ -2449,7 +2505,7 @@ func loose_log_near(point: Vector3) -> int:
 	var best: int = 0
 	var best_d2: float = 2.25
 
-	for id in _world:
+	for id in _rows_near(point, 1.5):
 		var entry: Dictionary = _world[id]
 
 		if int(entry["state"]) != 0 or not entry.has("number") or int(entry["number"]) == 0:
@@ -2472,7 +2528,7 @@ func loose_log_near(point: Vector3) -> int:
 
 # The id of a stump within reach of a point (the axe struck near it), 0 when none: the axe chops it up (server_items.gd _chop_stump).
 func stump_near(point: Vector3) -> int:
-	for id in _world:
+	for id in _rows_near(point, 6.0):   # a big tree's stump: radius + 0.9 m, up to about 5.3 m (an everember's butt is 4.4 m)
 		var entry: Dictionary = _world[id]
 
 		if int(entry["state"]) == 4 and is_instance_valid(entry["node"]):
@@ -2671,7 +2727,7 @@ func _update_fire_lights() -> void:
 	var here: Vector3 = _player_position.call()
 	var lit: Array = []
 
-	for id in _world:
+	for id in (_world if close_off or _world.size() < CLOSE_MIN_ROWS or _close_size != _world.size() else _lit_ids):   # the lit rows only, in a grown town whose rows are all noted
 		var entry: Dictionary = _world[id]
 		var light = entry["light"]
 
@@ -2710,7 +2766,7 @@ func _flicker_flames() -> void:
 
 # Is a fire light that is switched on within `radius` of the point?
 func fire_light_near(point: Vector3, radius: float) -> bool:
-	for id in _world:
+	for id in _rows_near(point, radius):
 		var light: Light3D = _world[id]["light"]
 
 		if light != null and light.visible and not light.has_meta("ember") and point.distance_to(_world[id]["pos"]) <= radius:   # glowing coals do not stand in for a torch light
@@ -3023,6 +3079,7 @@ func _glide(id: int, to: Vector3, yaw_deg: float) -> void:
 	_world[id]["pos"] = to
 	_world[id]["yaw"] = yaw_deg
 	_gliding[id] = true
+	_close_note(id)   # a cart pulled into the near rows
 
 
 # Loose logs the server's physics moved (protocol 125): each glides to its new spot and pose (lying_logs.gd).
@@ -3032,6 +3089,7 @@ func _on_logs_moved(ids: PackedInt32Array, positions: PackedVector3Array, poses:
 			_world[ids[i]]["pos"] = positions[i]
 			_world[ids[i]]["pose"] = poses[i]
 			_gliding[ids[i]] = true
+			_close_note(ids[i])
 
 
 # A loose log's drawn centre and turn: the point under its middle lifted by its radius, the pose [rot_y, pitch, spin] (lying_logs.gd).
@@ -3067,15 +3125,128 @@ func _glide_tick(delta: float) -> void:
 
 		var loose: bool = int(_world[id]["state"]) == 0   # a loose item rests 12 cm over its ground point, as _snap_loose puts it
 		var target: Vector3 = _world[id]["pos"] + (Vector3(0.0, 0.12, 0.0) if loose else Vector3.ZERO)
-		node.position = node.position.lerp(target, share)
-		node.rotation.y = lerp_angle(node.rotation.y, deg_to_rad(float(_world[id]["yaw"])), share)
+		var turned: bool = true
+		var cart: int = 0 if loose else _cart_under(id)
 
-		if node.position.distance_to(target) < 0.01:
+		if cart != 0:   # a crate riding on a cart leans with it, about the cart's middle (the server places it on a level cart)
+			var c: Dictionary = _world[cart]
+			var level: Quaternion = Quaternion(Vector3.UP, deg_to_rad(float(c["yaw"])))
+			var lean: Quaternion = c.get("tilt_q", level)
+			target = c["pos"] + lean * (level.inverse() * (target - c["pos"]))
+			var aim: Quaternion = lean * level.inverse() * Quaternion(Vector3.UP, deg_to_rad(float(_world[id]["yaw"])))
+			node.quaternion = node.quaternion.slerp(aim, share)
+			turned = node.quaternion.angle_to(aim) < 0.01
+
+		node.position = node.position.lerp(target, share)
+
+		if _is_vehicle(id):   # a cart, sleigh or wagon leans with the ground under it (Dave 21 Dec 2026); its load leans with it
+			var tilt: Quaternion = _vehicle_turn(id, node)
+			_world[id]["tilt_q"] = tilt
+			node.quaternion = node.quaternion.slerp(tilt, share)
+			turned = node.quaternion.angle_to(tilt) < 0.01
+
+			for rider in _world[id].get("riders", []):
+				if _world.has(rider) and _world[rider].get("node") is Node3D:
+					_gliding[rider] = true
+		elif cart == 0 and _world[id].has("cart"):   # a crate that rode a cart, set down: level again
+			var flat: Quaternion = Quaternion(Vector3.UP, deg_to_rad(float(_world[id]["yaw"])))
+			node.quaternion = node.quaternion.slerp(flat, share)
+			turned = node.quaternion.angle_to(flat) < 0.01
+		elif cart == 0:
+			node.rotation.y = lerp_angle(node.rotation.y, deg_to_rad(float(_world[id]["yaw"])), share)
+
+		if node.position.distance_to(target) < 0.01 and turned:
 			node.position = target
 			_gliding.erase(id)
 
 			if loose:
 				_snap_loose(id)   # onto the drawn ground, which can differ a little from the server's height
+
+
+# A cart, sleigh or wagon (structures.json "vehicle") leans with the ground (Dave 21 Dec 2026: "they look strange locked to horizontal"): its turn
+# from the drawn ground under its four corners, as caravan_wagons.gd sets a camp wagon down. Its own solids and anything riding on it are not ground.
+# A corner with no ground found (not loaded yet, over water) counts at the cart's own height; the probe starts 1.2 m up, inside a riding crate (a ray
+# from inside a solid does not hit it), so slopes past about 35 degrees read flatter. IDENTITY for anything else.
+func _vehicle_turn(id: int, node: Node3D) -> Quaternion:
+	if not _is_vehicle(id) or not node.is_inside_tree():
+		return Quaternion.IDENTITY
+
+	var def: Dictionary = _structure_by_state(int(_world[id]["state"]))
+	var width: float = float(def.get("footprint_x", 1.2))
+	var length: float = float(def.get("footprint_z", 2.0))
+	var turn: Basis = Basis(Vector3.UP, deg_to_rad(float(_world[id]["yaw"])))
+	var at: Vector3 = _world[id]["pos"]
+	var skip: Array[RID] = []
+
+	var own: Array[Node] = node.find_children("*", "CollisionObject3D", true, false)
+	own.append(node)
+
+	for rider in _world[id].get("riders", []):   # a leaning cart moves a crate's top under a corner ray: the load is not ground either
+		if _world.has(rider) and _world[rider].get("node") is Node3D:
+			own.append_array((_world[rider]["node"] as Node3D).find_children("*", "CollisionObject3D", true, false))
+			own.append(_world[rider]["node"])   # the node itself can be the solid
+
+	for solid in own:
+		if solid is CollisionObject3D:
+			skip.append((solid as CollisionObject3D).get_rid())
+
+	var space: PhysicsDirectSpaceState3D = node.get_world_3d().direct_space_state
+	var h: Array = []
+	var missed: bool = false
+
+	for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:   # left/right (x), back/front (z)
+		var foot: Vector3 = at + turn * Vector3(corner.x * width * 0.5, 0.0, corner.y * length * 0.4)
+		var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(foot + Vector3(0.0, 1.2, 0.0), foot - Vector3(0.0, 2.5, 0.0))   # from under a riding crate's top
+		query.exclude = skip
+		var hit: Dictionary = space.intersect_ray(query)
+		h.append(float(hit["position"].y) if not hit.is_empty() else at.y)
+		missed = missed or hit.is_empty()
+
+	if missed:
+		_tilt_retry[id] = true   # its ground is not built yet (joined or streamed in next to it): _tilt_tick asks again each second
+	else:
+		_tilt_retry.erase(id)
+
+	var pitch: float = atan2(((h[2] + h[3]) - (h[0] + h[1])) * 0.5, length * 0.8)   # +z end higher: the nose up about x
+	var roll: float = atan2(((h[1] + h[3]) - (h[0] + h[2])) * 0.5, width)            # +x side higher: a roll about the length (z)
+	return (turn * Basis(Vector3.RIGHT, -pitch) * Basis(Vector3.BACK, roll)).get_rotation_quaternion()
+
+
+# The cart a crate rides on (its row's "on"), found once: the nearest vehicle within 3 m (as _cart_near), which then lists it in its "riders"
+# so its lean reaches the crate. 0 for none.
+func _cart_under(id: int) -> int:
+	if not bool(_world[id].get("on", false)):
+		return 0
+
+	var known: int = int(_world[id].get("cart", 0))
+
+	if known != 0 and _is_vehicle(known) and (_world[known]["pos"] as Vector3).distance_to(_world[id]["pos"]) <= 3.0:
+		if not (_world[known].get("riders", []) as Array).has(id):   # a redrawn cart row starts with no riders
+			_world[known]["riders"] = (_world[known].get("riders", []) as Array) + [id]
+
+		return known
+
+	var best: int = 0
+	var best_d: float = 3.0
+
+	for other in _world:
+		if not _structure_by_state(int(_world[other].get("state", -1))).get("vehicle", {}).get("crate_spots", []).is_empty():   # a sled has no crate bed
+			var d: float = (_world[other]["pos"] as Vector3).distance_to(_world[id]["pos"])
+
+			if d <= best_d:
+				best = other
+				best_d = d
+
+	_world[id]["cart"] = best
+
+	if best != 0 and not (_world[best].get("riders", []) as Array).has(id):
+		_world[best]["riders"] = (_world[best].get("riders", []) as Array) + [id]
+
+	return best
+
+
+func _is_vehicle(id: int) -> bool:
+	return _world.has(id) and _structure_by_state(int(_world[id].get("state", -1))).has("vehicle")
 
 
 # The purse as words, richest coin first: "2 silver, 3 bronze, 4 copper" (copper = items.json value unit; Dave, playtest 12 Nov 2026 TEST-002:
@@ -3690,6 +3861,7 @@ func _eat_hold_tick(now: int) -> void:
 # Asks the server to open a container. The server also pushes fresh contents while it is open (a fire eating wood); a push that arrives when
 # no window is open and none was asked for in the last 2 s is ignored, so closing the window is not undone.
 var _open_asked_msec: int = -100000
+var _name_after_open: bool = false   # N opened it: the name box takes the cursor when the server's chest_info comes (name_key)
 var _craft_first: bool = false   # the window being asked for is a station's: it opens on the Craft tab, its store one tab away
 
 
@@ -3705,6 +3877,10 @@ func _note_saw(id: int, row: Array) -> void:
 func _note_store(id: int, row: Array) -> void:
 	if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("fill"):
 		var lit_now: bool = bool(row[5].get("lit", false))
+
+		if bool(_world[id].get("lit", false)) != lit_now or int(_world[id].get("forge", -1)) != int(row[5].get("forge", -1)) or int(_world[id].get("bellows", 0)) != int(row[5].get("bellows", 0)):
+			world_serial += 1   # its fire lit, put out or worked: the fire sounds look again (fire_sounds.station_fire)
+
 		var redrawn: bool = _world[id].has("lit") and bool(_world[id]["lit"]) != lit_now   # lit or put out: this model goes and the new one takes the bellows
 		_world[id]["fill"] = int(row[5]["fill"])
 		_world[id]["lit"] = lit_now
@@ -3738,6 +3914,7 @@ func _fill_note(id: int) -> String:
 func _ask_open(id: int, craft_first: bool = false) -> void:
 	_open_asked_msec = Time.get_ticks_msec()
 	_craft_first = craft_first
+	_name_after_open = false
 	net.inventory_action.rpc_id(1, Net.ACT_CHEST_OPEN, id, 0, 0, Vector3.ZERO)
 
 
@@ -3930,16 +4107,25 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 
 		if _world.has(id):
 			_world[id]["count"] = row[2]
+
+			if _world[id].get("log_pile", false):
+				_close_note(id)   # a longer or shorter run: filed again
 			var t_a: int = Time.get_ticks_usec()
+			var was_pile: bool = bool(_world[id].get("pile", false))
 			_refresh_pile(id)
+
+			if bool(_world[id].get("pile", false)) != was_pile:
+				world_serial += 1   # a stone heap made or gone: terrain_client presses the grass round it
 			prof["pile"] = int(prof.get("pile", 0)) + Time.get_ticks_usec() - t_a
 
 			if _world[id].get("log", false) and state == 0 and not _falling.has(id) and ((row[3] as Vector3).distance_to(_world[id]["pos"]) > 0.05 or _row_pose(row) != _world[id].get("pose", Vector3.ZERO)):
 				_world[id]["pos"] = row[3]      # a log moved (the world sync after logs_moved, or instead of a lost one): it glides there
 				_world[id]["pose"] = _row_pose(row)
 				_gliding[id] = true
+				_close_note(id)
 			elif int(_world[id]["state"]) == 0 and state == 0 and not _gliding.has(id) and not _world[id].get("log", false) and (row[3] as Vector3).distance_to(_world[id]["pos"]) > 0.05:
 				_world[id]["pos"] = row[3]      # the server let it down onto the ground (after a dig): draw it there
+				_close_note(id)
 				(_world[id]["node"] as Node3D).position = row[3] + Vector3(0.0, 0.12, 0.0)
 				var t_b: int = Time.get_ticks_usec()
 				_snap_loose(id)
@@ -4018,6 +4204,14 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			if row.size() > 5 and (row[5] as Dictionary).has("pitch"):
 				node.rotation.z = deg_to_rad(float(row[5]["pitch"]))   # a pipe run tilts along its own axis (PipeRules.axis_of: Y then Z, Godot's YXZ order)
 			_root.add_child(node)
+
+			if _structure_by_state(state).has("vehicle") or (row.size() > 5 and bool((row[5] as Dictionary).get("on", false))):
+				_gliding[id] = true   # a cart leans with its ground (_vehicle_turn; _tilt_tick asks again while the ground is not in), a crate on it with the cart
+
+				if _structure_by_state(state).has("vehicle"):   # a crate row drawn before its cart's finds its cart now
+					for other in _world:
+						if bool(_world[other].get("on", false)) and (_world[other]["pos"] as Vector3).distance_to(_world[id]["pos"]) <= 3.0:
+							_gliding[other] = true
 			var roof_key: int = -1
 			var site_extra: Variant = (row[5] as Dictionary).get("site") if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else null
 
@@ -4029,6 +4223,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 
 				if not roof_box.is_empty():
 					roof_key = cover_index.add_roof(roof_box)
+					_queue_chimney_refit()
 
 			var fixture_light: Light3D = null
 
@@ -4053,11 +4248,17 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 					(fixture_light as SpotLight3D).spot_range = light_m
 
 			_world[id] = {"node": node, "number": row[1], "count": 1, "pos": row[3], "state": state, "light": fixture_light, "roof": roof_key, "yaw": rad_to_deg(yaw), "on": row.size() > 5 and bool((row[5] as Dictionary).get("on", false)), "label": str((row[5] as Dictionary).get("label", "")) if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else ""}
+			_close_note(id)
 			_note_first_shown(int(row[1]), state)
+
+			if site_extra == null and StructureLook.look_of(state) == "fireplace":
+				_fireplaces[id] = true
+				_fit_chimney(id)   # up past the highest roof or ceiling over it (Dave 19 Dec 2026)
 
 			if row.size() > 5 and (row[5] as Dictionary).has("len"):
 				_world[id]["len"] = float(row[5]["len"])   # a pipe run (PLUMBING_DESIGN s9): its ends are PipeRules.ends(pos, yaw, pitch, len)
 				_world[id]["pitch"] = float(row[5].get("pitch", 0.0))
+				_close_note(id)   # filed again, widened along its run
 
 			if row.size() > 5 and (row[5] as Dictionary).has("left"):
 				_world[id]["pitch"] = float(row[5].get("pitch", 0.0))   # a mine shaft (server_mines.extra_of): its tilt, share left to dig, done
@@ -4112,6 +4313,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			node.position = row[3]
 			_root.add_child(node)
 			_world[id] = {"node": node, "number": 0, "count": 1, "pos": row[3], "state": state, "light": null, "extra": extra}
+			_close_note(id)
 			_note_first_shown(0, state)
 			continue
 
@@ -4167,12 +4369,14 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 
 		_root.add_child(node)
 		_world[id] = {"node": node, "number": row[1], "count": row[2], "pos": row[3], "state": state, "light": light}
+		_close_note(id)
 		_note_first_shown(int(row[1]), state)
 
 		if state == 0 and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("trunk_m"):
 			_world[id]["trunk_m"] = float(row[5]["trunk_m"])   # a Felled trunk: item_spot finds the nearest point of it, a saw cut draws it again
 			_world[id]["trunk_yaw"] = float(row[5].get("rot_y", 0.0))
 			_world[id]["girth"] = float(row[5].get("girth", 1.0))
+			_close_note(id)   # filed again, widened along its length
 
 		if natural:
 			_world[id]["natural"] = true   # dressed by _dress_natural: _snap_loose keeps its own height over the ground
@@ -4185,6 +4389,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			_world[id]["log_pile"] = true   # a log pile (LogPile): lies still along its first log's turn, drawn by _refresh_pile
 			_world[id]["pile_yaw"] = _row_pose(row).x
 			_world[id]["girth"] = float(row[5].get("girth", 1.0)) if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else 1.0
+			_close_note(id)   # filed again, widened along the pile
 		elif state == 0 and _is_log(int(row[1])):
 			_world[id]["log"] = true
 			_world[id]["pose"] = _row_pose(row)
@@ -4276,6 +4481,8 @@ const SNAP_DOWN_M := 8.0             # and an item that hangs this far above the
 const SNAP_TRIES := 60               # looked at again each second this many times: the collision ground under a fresh dig or fill is rebuilt a moment later; a far chunk's collision can take longer than 10 s (QA #28: a loose stone 5 m from the player still lay 0.45 m under the drawn ground at its server height)
 var _snap_next_msec: int = 0
 var _unsnapped: Dictionary = {}      # world item id -> tries left
+var _tilt_retry: Dictionary = {}     # cart id -> true while a corner of it found no ground (_vehicle_turn)
+var _tilt_next_msec: int = 0
 
 
 func _snap_loose(id: int, tries: int = SNAP_TRIES) -> void:
@@ -4356,6 +4563,20 @@ func _snap_tick(now: int) -> void:
 			_unsnapped.erase(id)
 		else:
 			_snap_loose(id, left)
+
+
+# Once a second, a cart whose ground was not in yet leans again (_vehicle_turn); a corner over water or a cliff edge keeps asking, four rays a second.
+func _tilt_tick(now: int) -> void:
+	if _tilt_retry.is_empty() or now < _tilt_next_msec:
+		return
+
+	_tilt_next_msec = now + 1000
+
+	for id in _tilt_retry.keys():
+		if _world.has(id) and _world[id].get("node") is Node3D:
+			_gliding[id] = true
+		else:
+			_tilt_retry.erase(id)
 
 
 # A heap of six or more stones (or soil, clay, sand, gravel) is drawn as one pile built from its count (PileLook); fewer are single items.
@@ -4453,7 +4674,7 @@ func structure_id_near(point: Vector3, reach: float = 3.5, skip_sites: bool = fa
 	var best: int = 0
 	var best_d: float = reach
 
-	for id in _world:
+	for id in _rows_near(point, reach):
 		if _world[id].has("yaw") and int(_world[id]["state"]) >= 5 and not (skip_sites and _world[id].get("site") != null):
 			var d: float = (_world[id]["pos"] as Vector3).distance_to(point)
 
@@ -4474,7 +4695,7 @@ func structure_id_near(point: Vector3, reach: float = 3.5, skip_sites: bool = fa
 func site_on_ray(from: Vector3, dir: Vector3, reach: float, solid_m: float = INF) -> int:
 	var rows: Array = []
 
-	for id in _world:
+	for id in _rows_near(from, reach + 6.0):
 		if _world[id].get("site") != null and _world[id].has("yaw") and (_world[id]["pos"] as Vector3).distance_to(from) <= reach + 6.0:
 			rows.append([int(id), site_shapes(int(id))])
 
@@ -4501,11 +4722,21 @@ func solid_ahead_m(from: Vector3, dir: Vector3, reach: float) -> float:
 const SITE_BEHIND_M := 0.5   # a blueprint set against a finished wall: the wall's face stands at most this in front of the ghost's own face
 
 # Returns the site and how far along the ray it is met: [id, metres], [0, INF] for none.
+# A small site set inside a bigger one (a door blueprint in a doorway blueprint, shutters in a window) wins over it when the ray meets it inside
+# the bigger one's box: the doorway's drawn box covers its opening, so the door in it could never be aimed at (Dave 18 Dec 2026, 13758).
+const SITE_NEST_SHARE := 0.5   # the inner site's boxes hold at most this share of the outer one's volume
+
 static func pick_site_meet(rows: Array, from: Vector3, dir: Vector3, reach: float, solid_m: float = INF) -> Array:
 	var best: int = 0
 	var best_m: float = minf(reach, solid_m + SITE_BEHIND_M)
+	var best_row: Array = []
+	var met: Array = []   # [id, metres, row, volume] of every site the ray meets in reach
 
 	for row in rows:
+		var row_m: float = minf(reach, solid_m + SITE_BEHIND_M)
+		var row_hit: bool = false
+		var volume: float = 0.0
+
 		for shape in row[1]:
 			var xform: Transform3D = shape[0]
 			var box: AABB = shape[1]
@@ -4513,6 +4744,7 @@ static func pick_site_meet(rows: Array, from: Vector3, dir: Vector3, reach: floa
 			var local_from: Vector3 = back * from
 			var local_dir: Vector3 = back.basis * dir
 			var hit: Variant = null
+			volume += box.get_volume() * absf(xform.basis.determinant())
 
 			if box.has_point(local_from):
 				hit = box.intersects_ray(local_from + local_dir * 1000.0, -local_dir)   # where the ray leaves the box
@@ -4524,11 +4756,41 @@ static func pick_site_meet(rows: Array, from: Vector3, dir: Vector3, reach: floa
 
 			var meet_m: float = from.distance_to(xform * (hit as Vector3))
 
-			if meet_m <= best_m:
-				best_m = meet_m
-				best = int(row[0])
+			if meet_m <= row_m:
+				row_m = meet_m
+				row_hit = true
 
-	return [best, best_m if best != 0 else INF]
+		if not row_hit:
+			continue
+
+		met.append([int(row[0]), row_m, row, volume])
+
+		if row_m <= best_m:
+			best_m = row_m
+			best = int(row[0])
+			best_row = [row, volume]
+
+	if best == 0:
+		return [0, INF]
+
+	var inner: int = best
+	var inner_m: float = best_m
+	var inner_volume: float = float(best_row[1])
+
+	for entry in met:
+		if int(entry[0]) == best or float(entry[3]) > inner_volume * SITE_NEST_SHARE:
+			continue
+
+		var at: Vector3 = from + dir.normalized() * float(entry[1])
+
+		for shape in (best_row[0] as Array)[1]:
+			if (shape[1] as AABB).has_point((shape[0] as Transform3D).affine_inverse() * at):
+				inner = int(entry[0])
+				inner_m = float(entry[1])
+				inner_volume = float(entry[3])
+				break
+
+	return [inner, inner_m]
 
 
 # Dave 5 Dec 2026: "when looking at a door it only wants to give me the hold E to take it down and rarely it will say press E to open or close. it
@@ -4559,7 +4821,7 @@ func door_on_ray(from: Vector3, dir: Vector3, reach: float) -> Array:
 	var frames: Array = []
 	var walls: Array = []   # a plain wall (or an empty doorway's frame) between the eyes and a door hides it: no door through a wall
 
-	for id in _world:
+	for id in _rows_near(here, PIECE_REACH_M + 2.0):
 		if not _world[id].has("yaw") or int(_world[id]["state"]) < 5 or _world[id].get("site") != null or here.distance_to(_world[id]["pos"]) > PIECE_REACH_M + 2.0:
 			continue
 
@@ -4684,6 +4946,13 @@ func structure_rows() -> Array:
 			var def: Dictionary = _structure_by_state(int(_world[id]["state"]))
 			rows.append({"pos": _world[id]["pos"], "state": int(_world[id]["state"]), "yaw": float(_world[id]["yaw"]), "piece": bool(def.get("piece", false))})
 
+			if _world[id].has("len"):
+				rows[-1]["len"] = float(_world[id]["len"])   # a pipe run: a saved plan keeps its length and slope (Dave 19 Dec 2026)
+				rows[-1]["pitch"] = float(_world[id].get("pitch", 0.0))
+
+			if str(def.get("hand_laid", "")) == "fitting":
+				rows[-1]["fit"] = true   # a tap on a pipe end
+
 	return rows
 
 
@@ -4701,7 +4970,7 @@ func foundation_rows() -> Array:
 		# log, stone or brick piece, or anything on a thatch or wooden foundation, did not snap where the server put it).
 		var def: Dictionary = _structure_by_state(state)
 
-		if bool(def.get("foundation", false)) or bool(def.get("piece", false)) or (def.has("raft") and _world[id].get("site") == null):   # a raft's deck is a floor (server_items._foundation_rows)
+		if bool(def.get("foundation", false)) or bool(def.get("piece", false)) or str(def.get("attach_to", "")) == PlacementRules.SHUTTERS_ATTACH or (def.has("raft") and _world[id].get("site") == null):   # a raft's deck is a floor (server_items._foundation_rows)
 			rows.append({"pos": _world[id]["pos"], "state": state, "yaw": _world[id]["yaw"]})
 
 	return rows
@@ -5892,7 +6161,7 @@ func _roll_tick(delta: float, now: int) -> void:
 		_roll_last_msec = now
 
 		if _roll_speed > 0.5 and _roll_speed < 15.0:
-			for id in _world:
+			for id in _rows_near(here, ROLL_TRIGGER_M):
 				var entry: Dictionary = _world[id]
 
 				if int(entry["state"]) != 0 or entry.get("log", false) or entry.get("pile", false) or int(entry["count"]) > 5 or _rolling.has(id) or _gliding.has(id) or _falling.has(id) or (entry["node"] as Node3D).has_meta("rest_dy"):   # an item model (rest_dy) is made lying as it should and is not kicked over (Lane A pictures 12 Dec 2026: boots soles up); a log is a body in the server's physics (pushed by walking into it, walker_logs); a falling piece is moved by _swing_down
@@ -5935,7 +6204,130 @@ func _roll_tick(delta: float, now: int) -> void:
 			_rolling.erase(id)
 
 
+# The world rows to walk for a check at `point` that reaches `reach` metres: the near rows when they hold every row that can be within reach,
+# else every row. Either way a Dictionary of id -> row or true, walked by its keys.
+func _rows_near(point: Vector3, reach: float) -> Dictionary:
+	if close_off or _world.size() < CLOSE_MIN_ROWS:
+		return _world
+
+	if _close_size != _world.size():
+		_close_build()
+
+	var lo: Vector2i = _close_cell(point.x - reach, point.z - reach)
+	var hi: Vector2i = _close_cell(point.x + reach, point.z + reach)
+
+	if (hi.x - lo.x + 1) * (hi.y - lo.y + 1) > 400:
+		return _world   # a reach this wide: every row
+
+	var out: Dictionary = _close_long.duplicate()
+
+	for x in range(lo.x, hi.x + 1):
+		for z in range(lo.y, hi.y + 1):
+			var cell: Variant = _close.get(Vector2i(x, z))
+
+			if cell != null:
+				out.merge(cell)
+
+	return out
+
+
+static func _close_cell(x: float, z: float) -> Vector2i:
+	return Vector2i(floori(x / CLOSE_CELL_M), floori(z / CLOSE_CELL_M))
+
+
+# Every row into its cells again, and the lit rows noted (a row count changed without _close_note).
+func _close_build() -> void:
+	_close.clear()
+	_close_cells.clear()
+	_close_long.clear()
+	_lit_ids.clear()
+	_close_size = 0   # built: _close_note files each row
+
+	for id in _world:
+		_close_note(id)
+
+	_close_size = _world.size()
+
+
+# How far across the ground a row's reached part can be from its spot (reach_pos, item_spot).
+func _close_pad(entry: Dictionary) -> float:
+	if entry.get("log_pile", false):   # LogPile.nearest: anywhere along its run, which has no length limit
+		var r: float = LyingLogs.LOG_R * float(entry.get("girth", 1.0))
+		return LogPile.span(int(entry.get("count", 1)), r).y + r
+
+	if entry.has("trunk_m"):
+		return float(entry["trunk_m"]) * 0.5 + 0.5
+
+	if entry.has("len"):
+		return CLOSE_LONG_M   # a pipe run from its middle (PipeRules.MAX_RUN_M)
+
+	if int(entry.get("state", 0)) >= 5:
+		var def: Dictionary = _structure_by_state(int(entry["state"]))
+
+		if str(def.get("piece_kind", "")) in ["roof_panel", PlacementRules.ROOF_TRI_KIND]:   # PlacementRules.roof_panel_closest: up the slope and along the eave
+			return maxf(float(def.get("run_m", PlacementRules.ROOF_PANEL_WIDTH_M)) * 0.5 + float(def.get("half_x", 1.0)), float(def.get("footprint_x", 4.0))) + 0.5
+
+	return 0.0
+
+
+# A row added, drawn again or moved: filed in the cells round its spot, and in the lit rows when it has a light.
+func _close_note(id: int) -> void:
+	world_serial += 1
+	var entry: Dictionary = _world[id]
+
+	if entry.get("light") != null:
+		_lit_ids[id] = true
+	else:
+		_lit_ids.erase(id)
+
+	if _close_size < 0:
+		return   # not built yet
+
+	_close_unfile(id)
+	var pos: Vector3 = entry["pos"]
+	var pad: float = _close_pad(entry)
+
+	if pad > CLOSE_LONG_M:
+		_close_long[id] = true
+	else:
+		_close_file(id, pos, pad)
+
+	if _close_size == _world.size() - 1 or _close_size == _world.size():
+		_close_size = _world.size()   # this row was the only change (a row made in a test by hand leaves it behind: built again)
+
+
+func _close_file(id: int, pos: Vector3, pad: float) -> void:
+	var lo: Vector2i = _close_cell(pos.x - pad, pos.z - pad)
+	var hi: Vector2i = _close_cell(pos.x + pad, pos.z + pad)
+	var cells: Array = []
+
+	for x in range(lo.x, hi.x + 1):
+		for z in range(lo.y, hi.y + 1):
+			var key: Vector2i = Vector2i(x, z)
+
+			if not _close.has(key):
+				_close[key] = {}
+
+			_close[key][id] = true
+			cells.append(key)
+
+	_close_cells[id] = cells
+
+
+func _close_unfile(id: int) -> void:
+	for key in _close_cells.get(id, []):
+		var cell: Dictionary = _close.get(key, {})
+		cell.erase(id)
+
+		if cell.is_empty():
+			_close.erase(key)
+
+	_close_cells.erase(id)
+	_close_long.erase(id)
+
+
 func _forget(id: int) -> void:
+	world_serial += 1
 	_rolling.erase(id)
 	_falling.erase(id)
 	_unsnapped.erase(id)
@@ -5974,11 +6366,19 @@ func _forget(id: int) -> void:
 
 	if int(entry.get("roof", -1)) >= 0 and cover_index != null:
 		cover_index.remove_roof(int(entry["roof"]))
+		_queue_chimney_refit()
 
 	entry["node"].queue_free()
+	var in_step: bool = _close_size == _world.size()
 	_world.erase(id)
+	_close_unfile(id)
+	_lit_ids.erase(id)
+
+	if in_step:
+		_close_size = _world.size()
 	_smoky_fires.erase(id)
 	_smoky_walls.erase(id)
+	_fireplaces.erase(id)
 	ladders.erase(id)
 
 
@@ -6099,6 +6499,12 @@ func _on_chest_info(id: int, keep_out: bool, may_set: bool) -> void:
 	if chest_mode:
 		_container_part.refresh()   # the lock on the plate and the tick follow the server's answer
 
+		if _name_after_open:
+			_name_after_open = false
+
+			if not _container_part.focus_name():
+				_on_notice(_no_name_note())
+
 
 # The open container's "keep out" tick (the owner only; the server checks and answers with chest_info).
 # QA #146 (protocol 192): the owner names the open container; empty text clears the name. Shown at once here; the server's row follows.
@@ -6215,6 +6621,8 @@ func _on_favourites(flags: PackedByteArray) -> void:
 
 	for i in mini(flags.size(), inventory.slot_count):
 		inventory.set_fav(i, flags[i] == 1)
+
+	_queue_refresh()   # the blue box shows at once: a toggle changes no slot, so nothing else redraws
 
 
 # A bulk button's answer as a parchment toast, and each container that took something glows warm a moment (look doc section 9).
@@ -6754,6 +7162,20 @@ func _lit_structure_near(pos: Vector3, kind: String, r: float) -> bool:
 	return false
 
 
+# Whether a Glass ceiling or Glass roof panel stands within FarmRules.GLASS_REACH_M of `pos` on the ground plan (a greenhouse: the server's
+# _under_glass). Display only: the hoe's plant list opens a month early there.
+func under_glass(pos: Vector3) -> bool:
+	var states: Array = FarmRules.GLASS_KINDS.map(func(k): return int(_structures_cfg.get(k, {}).get("state", -2)))
+
+	for id in _placed():
+		var at: Vector3 = _world[id]["pos"]
+
+		if states.has(int(_world[id]["state"])) and Vector2(at.x - pos.x, at.z - pos.z).length() <= FarmRules.GLASS_REACH_M:
+			return true
+
+	return false
+
+
 # A Campfire pot hangs on its fire at the fire's own spot (PlacementRules.pot_spot); the 0.3 m is _station_near_now's.
 const POT_ON_FIRE_M := 0.3
 
@@ -7141,12 +7563,79 @@ func _fireplace_smoke(node: Node3D, state: int) -> void:
 		return
 
 	var plume: GPUParticles3D = BuildingLook.forge_smoke(BuildingLook.KILN_SMOKE_TIER)
+	plume.name = "ChimneySmoke"
 	plume.position = Vector3(0.0, PieceLook.FIREPLACE_CHIMNEY_TOP_M + 0.2, _fireplace_chimney_z(state))
 	node.add_child(plume)
 	var tall: GPUParticles3D = BuildingLook._tall_smoke_plume(BuildingLook.KILN_SMOKE_TIER)
 	tall.name = "ForgeTall"
 	tall.position = plume.position
 	node.add_child(tall)
+
+
+# The Oven's smoke (Dave 19 Dec 2026: "an oven can be used as a stove"; until its model has a stovepipe, "have the smoke start 2 feet up and 2 feet
+# behind it so it pretends it has a chimney"): a small wisp OVEN_SMOKE_UP_M over the model's top and OVEN_SMOKE_BACK_M behind its back (the
+# mouth faces +Z), so in a house it rises outside the wall it stands against. The oven's coals always show, so the wisp always rises.
+const OVEN_SMOKE_UP_M := 0.6
+const OVEN_SMOKE_BACK_M := 0.6
+
+
+func _oven_smoke(model: Node3D) -> void:
+	var box: AABB = _bounds_in(model, model)
+	var plume: GPUParticles3D = BuildingLook.forge_smoke(BuildingLook.KILN_SMOKE_TIER)
+	plume.name = "OvenSmoke"
+	plume.position = Vector3(0.0, box.end.y + OVEN_SMOKE_UP_M, box.position.z - OVEN_SMOKE_BACK_M)
+	model.add_child(plume)
+
+
+# A fireplace's chimney fitted to the roofs and ceilings over it (Dave 19 Dec 2026: the stack repeats sections until it is above the highest
+# one, PieceLook.fireplace_chimney_top): the stack drawn again at that height and a lit fireplace's smoke moved to its top.
+func _fit_chimney(id: int) -> void:
+	var entry: Dictionary = _world.get(id, {})
+	var node: Node3D = entry.get("node") as Node3D
+
+	if node == null or cover_index == null or not node.is_inside_tree():
+		return
+
+	var state: int = int(entry["state"])
+	var z: float = _fireplace_chimney_z(state)
+	var foot: Vector3 = node.global_transform * Vector3(0.0, 0.0, z)
+	var reach: float = PieceLook.FIREPLACE_ROOF_REACH_M
+	var above_y: float = foot.y + PieceLook.FIREPLACE_CHIMNEY_FROM_M   # roofs below the stack's foot (a lean-to beside it) do not count
+	var highest: float = -INF
+
+	for d: Vector2 in [Vector2.ZERO, Vector2(reach, 0.0), Vector2(-reach, 0.0), Vector2(0.0, reach), Vector2(0.0, -reach)]:
+		highest = maxf(highest, cover_index.highest_roof_over(foot.x + d.x, foot.z + d.y, above_y))
+
+	var top: float = PieceLook.fireplace_chimney_top(highest - foot.y)
+	var stack: Node = node.get_node_or_null("Chimney")
+
+	if stack != null and absf(float(stack.get_meta("top_m", PieceLook.FIREPLACE_CHIMNEY_TOP_M)) - top) < 0.01:
+		return
+
+	PieceLook.fireplace_chimney(node, z, top)
+	node.get_node("Chimney").set_meta("top_m", top)
+
+	for smoke_name: String in ["ChimneySmoke", "ForgeTall"]:
+		var smoke: Node3D = node.get_node_or_null(smoke_name) as Node3D
+
+		if smoke != null:
+			smoke.position.y = top + 0.2
+
+
+# Roofs come and go in batches (a world sync, a house taken down): the fireplaces are fitted again once, after the batch.
+func _queue_chimney_refit() -> void:
+	if _chimney_refit_queued or _fireplaces.is_empty():
+		return
+
+	_chimney_refit_queued = true
+	call_deferred("_refit_chimneys")
+
+
+func _refit_chimneys() -> void:
+	_chimney_refit_queued = false
+
+	for id: int in _fireplaces.keys():
+		_fit_chimney(id)
 
 
 # Where the fireplace's chimney stands across its depth: model_files.json "chimney_z" when it is drawn from its model, else the code look's.
@@ -7176,6 +7665,9 @@ func _model_for_state(state: int, extra: Dictionary = {}) -> Node3D:
 
 	if look == "fireplace":   # its own chimney up through a 1-storey roof (Dave 18 Dec 2026), on the code look and the model alike
 		PieceLook.fireplace_chimney(model, _fireplace_chimney_z(state))
+
+	if look == "oven" and not extra.has("ghost") and not extra.has("site"):
+		_oven_smoke(model)
 
 	_add_embers(model, state, extra)
 	_dress_load_logs(model)
@@ -8162,9 +8654,7 @@ func _build_bars_row() -> VBoxContainer:
 		if stat == "Temperature":
 			_temp_label = value      # the body temperature reads here; the air is its tooltip
 		else:
-			var unit: String = " %" if stat in ["Exertion", "Food", "Water"] else ""
-			value.text = "0" + unit
-			bar.value_changed.connect(func(v: float) -> void: value.text = "%d%s" % [int(round(v)), unit])
+			value.text = "0" + (" %" if stat in ["Exertion", "Food", "Water"] else "")   # _set_stat writes it with the bar
 
 		row.add_child(cell)
 		_panel_bars[stat] = bar
@@ -8350,17 +8840,25 @@ func _raw_sick_hours(item_id: String) -> float:
 func world_item_name_near(point: Vector3, r: float) -> String:
 	var best: float = r
 	var label: String = ""
+	var best_id: int = -1
 
 	for id in _world:
 		var d: float = point.distance_to(_world[id]["pos"])
 
 		if d < best and int(_world[id]["number"]) > 0:
 			best = d
+			best_id = id
 			var number: int = int(_world[id]["number"])
 			if int(_world[id]["state"]) == CARCASS_STATE:   # named for the animal it was (Dave 25 Nov 2026: "it should say Dead WhateverAnimalItwas")
 				label = CarcassLook.dead_name(str(_world[id].get("sp", "")))
 			else:
 				label = "Your remains" if StructureLook.look_of(int(_world[id]["state"])) == "remains" else _fire_label(_world[id], number)
+
+	var crop: String = bed_crop(best_id, point) if best_id >= 0 else ""
+
+	if crop != "" and _crop_cfg().get(crop, null) is Dictionary:   # a garden crop: its name and how to get the most from it (Dave 18 Dec 2026)
+		var def: Dictionary = _crop_cfg()[crop]
+		label += "\n%s\n%s" % [str(def.get("name", crop)), FarmRules.best_results_hint(def)]
 
 	return label
 
@@ -8586,9 +9084,9 @@ func _update_panel_bars() -> void:
 		return
 
 	var threshold: float = maxf(float(_exertion_cfg.get("faint_at", 1.4)), 0.1)
-	_panel_bars["Health"].value = float(health)
-	_panel_bars["Exertion"].value = clampf(strain / threshold, 0.0, 1.0) * 100.0
-	_panel_bars["Energy"].value = float(energy)
+	_set_stat("Health", float(health))
+	_set_stat("Exertion", clampf(strain / threshold, 0.0, 1.0) * 100.0)
+	_set_stat("Energy", float(energy))
 	_panel_bars["Temperature"].value = float(warmth)
 	if _temp_label != null and is_instance_valid(_temp_label):
 		_temp_label.text = DisplaySettingsScript.temp_text(float(warmth))
@@ -8596,8 +9094,18 @@ func _update_panel_bars() -> void:
 
 	if _sick_label != null and is_instance_valid(_sick_label):
 		_sick_label.text = ("Health: ill, about %d h left" % sick_hours) if sick_hours > 0 else ""
-	_panel_bars["Food"].value = float(hunger)
-	_panel_bars["Water"].value = float(thirst)
+	_set_stat("Food", float(hunger))
+	_set_stat("Water", float(thirst))
+
+
+# A You column stat: its bar and its number together. The number was written from the bar's value_changed, but a Range sends that only
+# inside the tree, so a value set before the bars were in the tree left the number at 0 under a full bar (Lane A pictures, 22 Dec 2026).
+func _set_stat(stat: String, v: float) -> void:
+	(_panel_bars[stat] as ProgressBar).value = v
+	var value: Label = _panel_values[stat]
+
+	if is_instance_valid(value):
+		value.text = "%d%s" % [int(round(v)), " %" if stat in ["Exertion", "Food", "Water"] else ""]
 
 
 func _style(control: Control, size: int) -> void:
@@ -8616,6 +9124,7 @@ func _build_panel() -> void:
 	_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_frame = InventoryFrameScript.new()
 	_panel.add_child(_frame)
+	_panel.visibility_changed.connect(func() -> void: UiScale.set_hotbar_cap(1.0 if _panel.is_visible_in_tree() else INF))   # the hotbar group fits under the panels
 
 	if not bulk_event.is_valid():
 		bulk_event = _bulk_look
@@ -8672,6 +9181,7 @@ func _build_panel() -> void:
 	_frame.craft_column.add_child(_craft_root)
 	_panel.set_meta(&"ui_own_text", true)   # sizes its own text by the text size (ui_scale.gd)
 	_layer.add_child(_panel)
+	_panel.visibility_changed.emit()   # built shown: set_visible(true) on the first open is no change, so no signal would set the hotbar cap
 
 	# The hotbar strip stays on top of the window's backdrop, in its place, so it can be read and dropped on with the window up (section 9).
 	if hotbar_strip != null and hotbar_strip._row != null and is_instance_valid(hotbar_strip._row) and hotbar_strip._row.get_parent() == _layer:
@@ -8843,6 +9353,10 @@ func quick_key(event: InputEventKey) -> bool:
 
 		return true
 
+	if KeyBindings.matches(event, "name_store") and chest_mode:
+		name_key()
+		return true
+
 	if KeyBindings.matches(event, "transfer_item"):
 		if chest_mode and _chest_hover.size() == 2:
 			_container_part.on_slot(bool(_chest_hover[0]), int(_chest_hover[1]))
@@ -8935,7 +9449,8 @@ func _item_label(number: int) -> String:
 func inst_label(number: int, item_inst: Dictionary) -> String:
 	var craft: int = int(item_inst.get("craft", 0))
 	var qual: int = int(item_inst.get("qual", 0))   # R-ITEM-CRAFT-QUALITY: shown in percent
-	return ("Tempered " if int(item_inst.get("temper", 0)) == 1 else "") + _item_label(number) + (" +%d" % craft if craft > 0 else "") + (" %+d%%" % qual if qual != 0 else "")
+	var cook: int = int(item_inst.get("cook", 0))   # G2: a better cook's dish, its food effect lasts this much longer
+	return ("Superb " if SmithingRules.is_superb(item_inst) else "") + ("Tempered " if int(item_inst.get("temper", 0)) == 1 else "") + _item_label(number) + (" +%d" % craft if craft > 0 else "") + (" %+d%%" % qual if qual != 0 else "") + (" (lasts +%d%%)" % cook if cook > 0 else "")
 
 
 # The instance lines of a tooltip: the edge's sharpness, and each filled magical slot; empty slots stay hidden (master s2.9 item 1).
@@ -9013,7 +9528,9 @@ func _tooltip(number: int, count: int, fill_ml: int = 0, item_inst: Dictionary =
 			var held: int = (item_inst.get("bag", []) as Array).filter(func(row: Array) -> bool: return int(row[0]) != 0).size()
 			text += " Holds %d slots of its own (%d in use); open it from the Tab screen or its gear well. Its load still counts toward what you can carry." % [BagRules.slots_of(table, number), held]
 
-	if _raw_sick_hours(table.id_of(number)) > 0.0:
+	if table.id_of(number) == "crab_apples" or table.id_of(number).begins_with("unripe_"):
+		text += "\nEaten raw it upsets your stomach for a few hours."   # sour fruit (server_items._raw_sickness)
+	elif _raw_sick_hours(table.id_of(number)) > 0.0:
 		text += "\nEaten raw it ruins your health for a day. Cook it at a fire first."
 
 	if kcal > 0:
@@ -9039,7 +9556,8 @@ func _tooltip(number: int, count: int, fill_ml: int = 0, item_inst: Dictionary =
 		text += "\n%s (%d%% fresh). Spoils; keep it in a chest, in the cold or dry it." % [_freshness_word(f).capitalize(), int(f * 100.0)]
 
 	if int(entry.get("value", 0)) > 0 and str(entry.get("kind", "")) != "coin":
-		text += "\nWorth about %s" % coin_text(int(entry["value"]) * count) + (" (%s each)" % coin_text(int(entry["value"])) if count > 1 else "")
+		var each: int = int(round(float(entry["value"]) * SmithingRules.value_mult(item_inst)))   # a crafted piece's quality and craft level (G8)
+		text += "\nWorth about %s" % coin_text(each * count) + (" (%s each)" % coin_text(each) if count > 1 else "")
 
 	text += "\nKeys: Split (%s), Drop (%s, Shift+%s drops one), Use (%s)" % [KeyBindings.label("split_item"), KeyBindings.label("drop_item"), KeyBindings.label("drop_item"), KeyBindings.label("use_item")]   # QA #50: dropping one was there, unsaid
 
@@ -10270,4 +10788,5 @@ func run_chop_test(client) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
+		UiScale.hotbar_cap = INF   # a scene reload with the window open: the next session's hotbar takes the full UI size
 		PieceLook.finish_prewarm()     # the pictures worker started by the prewarm never outlives the view

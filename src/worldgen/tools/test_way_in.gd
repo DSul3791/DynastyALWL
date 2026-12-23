@@ -69,6 +69,8 @@ func _initialize() -> void:
 	check(InstanceLock.should_ask(PackedStringArray(), "Windows") and not InstanceLock.should_ask(PackedStringArray(["--test"]), "Windows") and not InstanceLock.should_ask(PackedStringArray(), "headless"), "asked in a real window only, never in tests or headless")
 	var launcher_src: String = FileAccess.get_file_as_string("res://scenes/launcher.gd")
 	check(launcher_src.contains("not OS.get_cmdline_user_args().has(\"--to-servers\") and InstanceLock.other_copy() > 0"), "a restart of this copy (Back to servers) is never asked about")
+	var back_src: String = client_src.substr(client_src.find("func _back_to_servers("), 1600)
+	check(back_src.contains("if JoinAddress.client_only():") and back_src.find("change_scene_to_file(\"res://scenes/launcher.tscn\")") < back_src.find("set_restart_on_exit"), "the testers' game goes back to the server page in the same window, never by a restart (QA #183)")
 
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)

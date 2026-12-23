@@ -39,6 +39,10 @@ extends Node
 #                       (--shot-wait is only the most it waits); the item is given as soon as the pack arrives and held as soon as it is in
 #                       it; the settle ends once the voxel engine has no work left and the
 #                       item is drawn in the hand (--shot-settle is only the most it waits). One "shot runner: timing" line per picture says where the time went.
+#   --shot-plan=NAME    a saved hammer plan (user://building_plans.json, or --shot-plan-file=PATH) set down as blueprint sites at --shot-plan-at=X,Z, turned
+#                       --shot-plan-yaw=DEG (0: its front faces +Z, south): a hammer is given, then every piece is sent as the hammer's plan placing sends it, and the
+#                       shots wait 12 s for the sites; --shot-plan-rel=DX,DZ sets the anchor DX, DZ metres from the first shot's spot instead; a plan file of
+#                       one plan ({"name", "pieces"}) is taken whatever the name; each piece and what the server said is printed (the office plan thread, 18 Dec 2026)
 #   --shot-angles="name:deg:dist;..."  with a third-person shot: one picture per entry, all in one start, the camera deg round the body from its front
 #                       (0 front, 90 its left, -90 its right, 180 behind) dist m away (under 2 m it aims at the held item); frames <name>_<angle>.png
 #
@@ -129,6 +133,23 @@ var give_count: int = 1
 var _stance_msec: int = 0
 var stance_index: int = -1      # --shot-stance=stand|crouch|sit|lie: holds that stance for the whole run (third-person body poses; the stance script is client.stance)
 var _given: bool = false
+var plan_name: String = ""          # --shot-plan=NAME: a saved plan placed before the shots
+var plan_file: String = "user://building_plans.json"
+var plan_at: Vector2 = Vector2.ZERO
+var plan_yaw: float = 0.0
+var _plan_sent: Array = []         # the placements sent: [{bp, pos, yaw}], checked against the world's sites before the shots
+var _plan_notices: Dictionary = {}  # server notice text -> how many times it came while the plan went in
+var _plan_reported: bool = false
+var _plan_seen: int = -1           # sites plus refusals last counted: the report waits until it stops changing (a 642-piece plan answers for longer than 12 s)
+var _plan_quiet_msec: int = 0
+var _plan_refusals: Array = []      # each refusal's text, in the order the server sent them (it answers the pieces in order)
+const PLAN_QUIET_MSEC := 12000
+var plan_clear: bool = false        # --shot-plan-clear: move the plan (and the camera with it) to the nearest spot with no tree or structure in its footprint and flat ground
+var plan_rel: bool = false          # --shot-plan-rel=DX,DZ: plan_at is metres from the first shot's spot
+var _plan_state: int = 0            # 0 not started, 1 hammer given, 2 moved by --shot-plan-clear and waiting, 3 anchor sent and waiting, 4 all sent
+var _plan_pending: Array = []       # the pieces to send once the server knows the moved body (state 2)
+const PLAN_MOVE_WAIT_MS := 8000     # after a --shot-plan-clear move: the server must have the new position before the pieces go, or they are "Too far to place that"
+var _plan_msec: int = 0
 var drop_it: bool = false      # --shot-drop: then drop all of it onto the ground 2.2 m ahead (a real drop)
 var _dropped: bool = false
 var _drop_msec: int = 0
@@ -333,6 +354,19 @@ func setup(owner_client, args: Array) -> void:
 			print("shot runner: fell mode ", fell_mode)
 		elif argument.begins_with("--shot-stance="):
 			stance_index = ["stand", "crouch", "sit", "lie"].find(argument.trim_prefix("--shot-stance="))
+		elif argument.begins_with("--shot-plan-file="):
+			plan_file = argument.trim_prefix("--shot-plan-file=")
+		elif argument.begins_with("--shot-plan-at="):
+			plan_at = Vector2(float(argument.trim_prefix("--shot-plan-at=").get_slice(",", 0)), float(argument.trim_prefix("--shot-plan-at=").get_slice(",", 1)))
+		elif argument == "--shot-plan-clear":
+			plan_clear = true
+		elif argument.begins_with("--shot-plan-rel="):
+			plan_rel = true
+			plan_at = Vector2(float(argument.trim_prefix("--shot-plan-rel=").get_slice(",", 0)), float(argument.trim_prefix("--shot-plan-rel=").get_slice(",", 1)))
+		elif argument.begins_with("--shot-plan-yaw="):
+			plan_yaw = float(argument.trim_prefix("--shot-plan-yaw="))
+		elif argument.begins_with("--shot-plan="):
+			plan_name = argument.trim_prefix("--shot-plan=")
 		elif argument.begins_with("--shot-give="):
 			give_item = argument.trim_prefix("--shot-give=")
 
@@ -897,6 +931,16 @@ func _process(delta: float) -> void:
 
 	if _animals_t != 0 and now - _animals_t < 6000:
 		return
+
+	if plan_name != "" and _plan_state < 4:
+		_place_plan(now)
+		return
+
+	if plan_name != "" and not _plan_reported and not _plan_quiet(now):
+		return
+
+	if plan_name != "" and not _plan_reported:
+		_report_plan()
 
 	if not showroom_rows.is_empty() and _showroom_t == 0:
 		_show_showroom(now)
@@ -2383,6 +2427,9 @@ func _collision_below(p: Vector3) -> bool:
 
 # --shot-ready=held: the item is in the hand, drawn (a holdable item mounts a model within a frame or two of being selected).
 func _held_ready() -> bool:
+	if client.held != null and client.held.off_holding and client.held._off_model != null and client.held._off_model.visible:
+		return give_item == "" or _selected   # a lantern or torch goes in the left hand: no right-hand model (Lane A on #2756)
+
 	if client.held == null or client.held._model == null or not client.held._mounted:
 		return false
 
@@ -2408,6 +2455,257 @@ const READY_IDLE_MS := 500
 
 
 # from_y: where the ray starts going down (the sky by default; the ground guard starts just above the camera, so in a cave it finds the floor).
+# --shot-plan: a hammer, then the saved plan's pieces sent as held_item._plan_step sends them (ACT_PLACE_BLUEPRINT + PLAN_PLACE_FLAG), all at once
+# (the line is reliable and in order, so the server takes them one after another as it would 0.15 s apart). The anchor stands on the ground at plan_at.
+func _place_plan(now: int) -> void:
+	if client.items.inventory == null or now - client.connected_msec < 8000:
+		return
+
+	if _plan_state == 0:
+		client.items.net.inventory_action.rpc_id(1, Net.ACT_ADMIN_GIVE, client.items.table.number_of("iron_hammer"), 0, 1, Vector3.ZERO)
+		_plan_state = 1
+		_plan_msec = now
+		return
+
+	if _plan_state == 2:
+		if now - _plan_msec >= PLAN_MOVE_WAIT_MS:
+			_send_plan(_plan_pending)
+
+		return
+
+	if _plan_state == 3:
+		_send_plan_rest(now)
+		return
+
+	if plan_rel and not shots.is_empty():
+		plan_at += Vector2(float((shots[0]["pos"] as Vector3).x), float((shots[0]["pos"] as Vector3).z))
+		plan_rel = false
+
+	var ground: float = _ground(plan_at.x, plan_at.y)
+
+	if now - _plan_msec < 3000 or is_nan(ground):
+		return
+
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(plan_file))
+	var plan: Dictionary = {}
+
+	if typeof(parsed) == TYPE_DICTIONARY and (parsed as Dictionary).has("pieces"):
+		plan = parsed   # a file of one plan ({"name", "pieces"}): --shot-plan names nothing then
+
+	for p in (parsed as Dictionary).get("plans", []) if typeof(parsed) == TYPE_DICTIONARY else []:
+		if str(p.get("name", "")) == plan_name:
+			plan = p
+
+	_plan_state = 4
+	_plan_msec = now
+
+	if plan.is_empty():
+		print("shot runner: plan FAIL no plan named %s in %s" % [plan_name, plan_file])
+		return
+
+	var PlansScript = load("res://src/client/building_plans.gd")
+	var moved: Vector2 = Vector2.ZERO
+
+	if plan_clear:
+		moved = _clear_plan_spot(PlansScript.placements(plan, Vector3(plan_at.x, ground, plan_at.y), plan_yaw))
+
+		if moved != Vector2.ZERO:   # the plan and the camera move together, so every view keeps its framing
+			plan_at += moved
+			ground = _ground(plan_at.x, plan_at.y)
+			client.body.global_position += Vector3(moved.x, 0.0, moved.y)
+
+			for shot in shots:
+				shot["pos"] = (shot["pos"] as Vector3) + Vector3(moved.x, 0.0, moved.y)
+
+	var pieces: Array = PlansScript.placements(plan, Vector3(plan_at.x, ground, plan_at.y), plan_yaw)
+	print("shot runner: plan %s: anchor at %s, turned %.0f" % [plan_name, str(Vector3(plan_at.x, ground, plan_at.y)), plan_yaw])
+
+	if moved != Vector2.ZERO:   # the body moved with the plan: wait for the server to have it there
+		_plan_pending = pieces
+		_plan_state = 2
+		return
+
+	_send_plan(pieces)
+
+
+# The plan's pieces sent as held_item._plan_step sends them. The anchor goes first (state 3); the rest follow once its site stands (_send_plan_rest).
+func _send_plan(pieces: Array) -> void:
+	_plan_state = 3
+	_plan_msec = Time.get_ticks_msec()
+	_plan_sent = pieces
+	client.items.net.notice_received.connect(func(text: String) -> void:
+		_plan_notices[text] = int(_plan_notices.get(text, 0)) + 1
+		if not text.begins_with("Blueprint down"):   # the server's word for a placed site is no refusal
+			_plan_refusals.append(text))
+	_send_plan_piece(pieces[0])
+
+
+# The anchor's site stands (or PLAN_ANCHOR_WAIT_MS passed): every other piece is moved up or down by the anchor's site's height less the height
+# sent, then all are sent at once (state 4). The game's ghost sends the anchor already snapped, so there the two agree; here the anchor's height is
+# the ground at its middle, which a foundation on a slope does not stand at (Lane A 19 Dec 2026: 0.35 m low, so loft walls took the wall top or the
+# ceiling top by turns, the roof rings differed 0.12 m and a ridge corner fell to the loft floor).
+const PLAN_ANCHOR_WAIT_MS := 5000
+
+
+func _send_plan_rest(now: int) -> void:
+	var anchor: Vector3 = _plan_sent[0]["pos"]
+	var site_y: float = NAN
+
+	for wid in client.items._world:
+		var row: Dictionary = client.items._world[wid]
+
+		if row.get("site") != null and Vector2((row["pos"] as Vector3).x - anchor.x, (row["pos"] as Vector3).z - anchor.z).length() < 0.7:
+			site_y = (row["pos"] as Vector3).y
+
+	if is_nan(site_y) and now - _plan_msec < PLAN_ANCHOR_WAIT_MS:
+		return
+
+	var dy: float = 0.0 if is_nan(site_y) else site_y - anchor.y
+	_plan_state = 4
+	_plan_msec = now
+
+	for index in range(1, _plan_sent.size()):
+		_plan_sent[index]["pos"] = (_plan_sent[index]["pos"] as Vector3) + Vector3(0.0, dy, 0.0)
+		_send_plan_piece(_plan_sent[index])
+
+	_plan_sent[0]["pos"] = anchor + Vector3(0.0, dy, 0.0)
+	print("shot runner: plan %s: %d pieces sent, %.2f m %s the anchor's site%s" % [plan_name, _plan_sent.size(), absf(dy), "up to" if dy >= 0.0 else "down to", " (no site: none moved)" if is_nan(site_y) else ""])
+
+
+func _send_plan_piece(piece: Dictionary) -> void:
+	var Rules = load("res://src/shared/placement_rules.gd")
+
+	if piece.has("yaw_f"):   # a pipe run or a tap, as held_item._plan_step sends it (Net.ACT_PLAN_PIPE)
+		var code: int = int(round(float(piece["len"]) * 1000.0)) + 100000 * int(round((float(piece["pitch"]) + 90.0) * 100.0))
+		client.items.net.inventory_action.rpc_id(1, Net.ACT_PLAN_PIPE, int(piece["bp"]), code, int(round(float(piece["yaw_f"]) * 100.0)) % 36000, piece["pos"])
+		return
+
+	client.items.net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, int(piece["bp"]), int(piece.get("lift", 0)) + Rules.PLAN_PLACE_FLAG, int(piece["yaw"]), piece["pos"])
+
+
+# --shot-plan-clear: the plan's footprint (its pieces' spread, 7.5 m more each side) is tried where it was asked, then on rings 6 m apart out to
+# 60 m: the first spot whose box from 1.5 m to 12 m above the ground meets no tree trunk or other solid (the ground itself left out) and whose
+# ground varies under 1 m across it (a 5 x 5 grid of points). Gives the move in metres (x, z); zero when the asked spot is clear or none is.
+const PLAN_CLEAR_RING_M := 6.0
+const PLAN_CLEAR_MAX_M := 60.0
+const PLAN_CLEAR_RISE_M := 1.0
+const PLAN_CLEAR_GRID := 5
+
+
+func _clear_plan_spot(pieces: Array) -> Vector2:
+	var low := Vector2(INF, INF)
+	var high := Vector2(-INF, -INF)
+
+	for piece in pieces:
+		var at: Vector3 = piece["pos"]
+		low = Vector2(minf(low.x, at.x), minf(low.y, at.z))
+		high = Vector2(maxf(high.x, at.x), maxf(high.y, at.z))
+
+	var middle: Vector2 = (low + high) * 0.5
+	var half: Vector2 = (high - low) * 0.5 + Vector2(7.5, 7.5)
+	var space: PhysicsDirectSpaceState3D = client.body.get_world_3d().direct_space_state
+	var box := BoxShape3D.new()
+	box.size = Vector3(half.x * 2.0, 10.5, half.y * 2.0)
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = box
+	query.exclude = [client.body.get_rid()]
+	var ring: float = 0.0
+
+	while ring <= PLAN_CLEAR_MAX_M:
+		var steps: int = 1 if ring == 0.0 else int(ceil(TAU * ring / PLAN_CLEAR_RING_M))
+
+		for step in steps:
+			var turn: float = TAU * float(step) / float(steps)
+			var move := Vector2(sin(turn), cos(turn)) * ring
+			var at: Vector2 = middle + move
+			var heights: Array = []
+
+			for gx in PLAN_CLEAR_GRID:   # a 5 x 5 grid: 5 points missed a falling back corner (Lane A 19 Dec 2026, barn foundation refused)
+				for gz in PLAN_CLEAR_GRID:
+					var u: float = -1.0 + 2.0 * float(gx) / float(PLAN_CLEAR_GRID - 1)
+					var v: float = -1.0 + 2.0 * float(gz) / float(PLAN_CLEAR_GRID - 1)
+					heights.append(_ground(at.x + u * half.x, at.y + v * half.y))
+
+			if heights.any(func(h): return is_nan(h)) or heights.max() - heights.min() > PLAN_CLEAR_RISE_M:
+				continue
+
+			query.transform = Transform3D(Basis.IDENTITY, Vector3(at.x, float(heights.max()) + 1.5 + 5.25, at.y))
+			var hits: Array = space.intersect_shape(query, 8)
+
+			if hits.is_empty():
+				if ring > 0.0:
+					print("shot runner: plan moved %.0f m to a clear, flat spot (anchor %.1f,%.1f)" % [ring, plan_at.x + move.x, plan_at.y + move.y])
+
+				return move
+
+		ring += PLAN_CLEAR_RING_M
+
+	print("shot runner: plan WARN no clear, flat spot within %.0f m; placed where asked" % PLAN_CLEAR_MAX_M)
+	return Vector2.ZERO
+
+
+# Before the shots: one line with how many of the plan's pieces stand as sites (a site within 0.7 m of where the piece was sent; the server
+# re-snaps each), one line per piece with none (its index in the plan, blueprint number, spot), and one line per server notice with its count.
+# Whether the server has stopped answering the plan: no new site and no new refusal for PLAN_QUIET_MSEC (counted every half second).
+func _plan_quiet(now: int) -> bool:
+	if now - _plan_quiet_msec < 500 and _plan_seen >= 0:
+		return false
+
+	var seen: int = 0
+
+	for text in _plan_notices:   # every notice, "Blueprint down" too: the first sites can reach the client more than 12 s after the pieces go (Lane A 19 Dec 2026)
+		seen += int(_plan_notices[text])
+
+	for wid in client.items._world:
+		if client.items._world[wid].get("site") != null:
+			seen += 1
+
+	if seen != _plan_seen:
+		_plan_seen = seen
+		_plan_quiet_msec = now
+		return false
+
+	return now - _plan_quiet_msec >= PLAN_QUIET_MSEC and now - _plan_msec >= PLAN_QUIET_MSEC
+
+
+func _report_plan() -> void:
+	_plan_reported = true
+	var sites: Array = []
+
+	for wid in client.items._world:
+		if client.items._world[wid].get("site") != null:
+			sites.append(client.items._world[wid]["pos"])
+
+	var missing: Array = []
+
+	for index in _plan_sent.size():   # one site to one piece: a door and its doorway, a window and its glass, stand at one spot (Lane A 19 Dec 2026: 167 counted for 164 placed)
+		var at: Vector3 = _plan_sent[index]["pos"]
+		var nearest: int = -1
+
+		for n in sites.size():
+			if (sites[n] as Vector3).distance_to(at) < 0.7 and (nearest < 0 or (sites[n] as Vector3).distance_to(at) < (sites[nearest] as Vector3).distance_to(at)):
+				nearest = n
+
+		if nearest < 0:
+			missing.append(index)
+		else:
+			sites.remove_at(nearest)
+
+	print("shot runner: plan placed %d of %d pieces as sites" % [_plan_sent.size() - missing.size(), _plan_sent.size()])
+
+	var paired: bool = missing.size() == _plan_refusals.size()   # one refusal to each missing piece, both in send order: then each refusal names its piece
+
+	for k in missing.size():
+		var index: int = int(missing[k])
+		print("shot runner: plan MISSING piece %d bp %d at %s yaw %d%s" % [index, int(_plan_sent[index]["bp"]), str(_plan_sent[index]["pos"]), int(_plan_sent[index]["yaw"]), (": " + str(_plan_refusals[k])) if paired else ""])
+
+	if not paired:
+		print("shot runner: plan %d refusals for %d missing pieces: not paired by number" % [_plan_refusals.size(), missing.size()])
+
+	for text in _plan_notices:
+		print("shot runner: plan notice x%d: %s" % [int(_plan_notices[text]), text])
+
+
 func _ground(x: float, z: float, from_y: float = 1500.0) -> float:
 	var tool = client.terrain.get_voxel_tool()
 	tool.channel = VoxelBuffer.CHANNEL_SDF

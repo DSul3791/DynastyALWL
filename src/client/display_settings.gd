@@ -41,6 +41,7 @@ var idle_minutes: int = 60               # Esc > Settings > Display, Idle timeou
 var damage_numbers: bool = true         # Esc > Settings > Gameplay, Damage numbers: floating text where a hit lands (Dave 2 Nov 2026, on by default)
 static var fahrenheit: bool = false      # Esc > Settings > Gameplay, Temperature: show body temperature in C or F (Dave 2 Nov 2026, saved; static so every screen reads it)
 static var reduce_motion: bool = false   # Esc > Settings > Gameplay, Reduce motion: the inventory's eases, fly-to-slot and shimmer become instant (look doc section 11; static so every slot reads it)
+static var map_hidden: PackedStringArray = PackedStringArray()   # Esc > Settings > Auto-map: the landmark kinds (data/map.json auto_map) the Map page leaves off (R-MAP-AUTO; static so the Map page reads it)
 var mouse_look: float = 1.0              # Esc > Settings > Gameplay, Mouse sensitivity: times the base turn rate (MOUSE_LOOK_MIN to MOUSE_LOOK_MAX)
 const MOUSE_LOOK_MIN := 0.1
 const MOUSE_LOOK_MAX := 3.0
@@ -79,6 +80,8 @@ func load_saved() -> void:
 	idle_minutes = clampi(SettingsRead.whole(file, "display", "idle_minutes", 60), 60, 120)
 	fahrenheit = SettingsRead.flag(file, "display", "fahrenheit", false)
 	reduce_motion = SettingsRead.flag(file, "display", "reduce_motion", false)
+	var hidden: Variant = file.get_value("display", "map_hidden", PackedStringArray())
+	map_hidden = PackedStringArray(hidden) if hidden is PackedStringArray or hidden is Array else PackedStringArray()
 	mouse_look = clampf(SettingsRead.number(file, "display", "mouse_look", 1.0), MOUSE_LOOK_MIN, MOUSE_LOOK_MAX)
 	# Saved choices from before the six-way list: 2 weight and 3 value were highest first; they map to descending.
 	var saved_sort: int = SettingsRead.whole(file, "display", "sort", 0)
@@ -105,6 +108,7 @@ func save() -> void:
 	file.set_value("display", "damage_numbers", damage_numbers)
 	file.set_value("display", "fahrenheit", fahrenheit)
 	file.set_value("display", "reduce_motion", reduce_motion)
+	file.set_value("display", "map_hidden", map_hidden)
 	file.set_value("display", "mouse_look", clampf(mouse_look, MOUSE_LOOK_MIN, MOUSE_LOOK_MAX))
 	file.set_value("display", "sort", sort_index)
 	file.set_value("display", "sort_version", 2)
@@ -153,6 +157,7 @@ func reset() -> void:
 	damage_numbers = true
 	idle_minutes = 60
 	reduce_motion = false
+	map_hidden = PackedStringArray()
 
 
 # True when the game runs inside the editor's Game tab: the editor owns that window, so a script
@@ -233,3 +238,17 @@ func apply(window: Window, keep_current: bool = false) -> void:
 	var title: Vector2i = window.position - window.get_position_with_decorations()   # the client area's offset inside the frame (title bar, border)
 	@warning_ignore("integer_division")
 	window.position = title + Vector2i(maxi(screen.position.x, screen.position.x + (screen.size.x - outer.x) / 2), maxi(screen.position.y, screen.position.y + (screen.size.y - outer.y) / 2))
+
+
+# The Auto-map switch for one landmark kind (R-MAP-AUTO): true = drawn on the Map page.
+static func map_shows(kind: String) -> bool:
+	return not map_hidden.has(kind.get_slice(":", 0))
+
+
+static func set_map_shows(kind: String, on: bool) -> void:
+	var at: int = map_hidden.find(kind)
+
+	if on and at >= 0:
+		map_hidden.remove_at(at)
+	elif not on and at < 0:
+		map_hidden.append(kind)

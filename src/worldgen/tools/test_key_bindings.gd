@@ -70,7 +70,7 @@ func _write(saved: Dictionary) -> void:
 # ADMIN_KEYBINDINGS_POLICY.md: the default chord of every Admin and debug action.
 func _admin_defaults() -> void:
 	var table: Dictionary = {"fly": KEY_G, "quality": KEY_F2, "debug_details": KEY_F3, "sound_panel": KEY_F5, "hud_text": KEY_F4, "spring_up": KEY_EQUAL, "spring_down": KEY_MINUS,
-		"starter_items": KEY_BRACKETRIGHT, "admin_npc": KEY_N, "admin_rabbit": KEY_R, "admin_dig": KEY_X, "admin_spyglass": KEY_L, "jitter_test": KEY_J, "gpu_probe": KEY_P,
+		"starter_items": KEY_BRACKETRIGHT, "admin_npc": KEY_N, "admin_rabbit": KEY_R, "admin_dig": KEY_X, "admin_spyglass": KEY_L, "admin_town": KEY_T, "jitter_test": KEY_J, "gpu_probe": KEY_P,
 		"water_hide": KEY_F7, "water_debug": KEY_F8}
 	var seen: Dictionary = {}
 	var count: int = 0

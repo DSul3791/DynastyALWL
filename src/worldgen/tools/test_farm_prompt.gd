@@ -63,6 +63,8 @@ func _init() -> void:
 	check(not FarmRules.plantable_now(crops, "wheat_seeds", "seed", "summer") and FarmRules.plantable_now(crops, "wheat_seeds", "seed", "spring"), "plantable_now: wheat in spring, not in summer")
 	check(FarmRules.plantable_now(crops, "carrot_seeds", "seed", "summer"), "plantable_now: carrots in summer")
 	check(FarmRules.plantable_now(crops, "hazel_bush", "bush", "autumn"), "plantable_now: a bush in autumn")
+	check(FarmRules.plantable_under_glass(crops, "wheat_seeds", "seed", "winter", "spring") and not FarmRules.plantable_under_glass(crops, "wheat_seeds", "seed", "winter", "winter"), "greenhouse: wheat sows at winter's end, not mid-winter")
+	check(FarmRules.glass_winter("winter", "winter", "winter") and not FarmRules.glass_winter("winter", "autumn", "winter") and not FarmRules.glass_winter("winter", "winter", "spring"), "greenhouse: only the middle of the winter stops growth")
 	var winter_any: bool = false
 
 	for crop in crops:

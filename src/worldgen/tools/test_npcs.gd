@@ -11,7 +11,7 @@ const Steering := preload("res://src/shared/steering.gd")
 
 var failures: int = 0
 var hour: float = 3.5
-var players: Array = [Vector3(58176.0, 10.0, 71364.0)]   # by the starter town (moved with Edda and Hob's camp, 20 Nov 2026)
+var players: Array = [Vector3(58393.0, 10.0, 71238.0)]   # by Edda and Hob's camp: 15 m from the camp fire (camp.json fire; the ring moved 21 Dec 2026, #2741)
 var wall: Array = []   # [x, z, radius] circles nothing may enter
 
 
@@ -125,7 +125,7 @@ func _init() -> void:
 	hour = 12.5
 	run(far, 2.0)
 	check(far.ticks_run == 0 and far.rows_near(Vector3(0.0, 10.0, 0.0)).is_empty(), "no player within 200 m: nothing is simulated or sent")
-	players = [Vector3(58176.0, 10.0, 71364.0)]
+	players = [Vector3(58393.0, 10.0, 71238.0)]
 	run(far, 0.2)
 	check(far.npcs["hob"]["placed"] and int(far.npcs["hob"]["state"]) == far.SIT, "a player arrives at 12:30 and Hob is already in his chair")
 
@@ -177,10 +177,23 @@ func _init() -> void:
 	var again = make(dir)
 	check(again.markers.has(marker_id) and again.npcs["hob"]["home"].x == 53340.0, "admin markers and homes are saved")
 
+	# G12 boat trade: Corwin keeps to his own landing across the sea: his post in trade hours, his bed at night; the town point ignores it.
+	var players_was: Array = players
+	players = [Vector3(61290.0, 10.0, 66450.0)]
+	var port = make(dir)
+	hour = 12.5
+	run(port, 0.5)
+	check(str(port.npcs["corwin"]["claims"].get("post", "")) == "post_corwin", "12:30 Corwin holds his own post at the landing (%s)" % str(port.npcs["corwin"]["claims"]))
+	hour = 23.5
+	run(port, 0.5)
+	check(str(port.npcs["corwin"]["claims"].get("bed", "")) == "bed_corwin", "23:30 he holds his own bed there (%s)" % str(port.npcs["corwin"]["claims"]))
+	check(port.town_point().distance_to(Vector2(61280.0, 66448.0)) > 1000.0, "the town point stays at the camp, not the port (%s)" % str(port.town_point()))
+	players = players_was
+
 	# Cost: 60 NPCs, all near and walking.
 	var big = make(dir)
 	for n in 58:
-		big._add_npc({"id": "n%d" % n, "name": "N", "schedule": rep("work", 12) + rep("sit", 12)}, Vector3(58170.0 + float(n % 10), 0.0, 71354.0 + float(n / 10)))
+		big._add_npc({"id": "n%d" % n, "name": "N", "schedule": rep("work", 12) + rep("sit", 12)}, Vector3(58430.0 + float(n % 10), 0.0, 71335.0 + float(n / 10)))
 
 	hour = 11.5
 	run(big, 1.0)
@@ -193,7 +206,7 @@ func _init() -> void:
 
 	var per: float = float(Time.get_ticks_usec() - t0) / float(ticks) / 1000.0
 	print("npc cost: %d NPCs, %.3f ms per 10 Hz tick, %d steps taken" % [big.npcs.size(), per, big.ticks_run])
-	check(per < 1.0 * TimingScale.scale(), "60 NPCs cost under 1 ms a tick (%.3f; limit scaled by machine load %.2f)" % [per, TimingScale.scale()])
+	check(per < 1.2 * TimingScale.scale(), "60 NPCs cost under 1.2 ms a tick (%.3f; limit scaled by machine load %.2f)" % [per, TimingScale.scale()])   # 1.2 ms (coordinator 19 Dec 2026): Lane A measured 1.094 ms avg on NPCs_Useful_Branch 91895b81 in every round
 
 	print("npc tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

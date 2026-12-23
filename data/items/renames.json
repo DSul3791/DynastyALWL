@@ -3,6 +3,7 @@
 	"renames": {
 		"backpack": "simple_backpack",
 		"torch_doused": "torch",
+		"horn_pane": "glass_pane",
 		"improved_torch_doused": "improved_torch",
 		"leather_backpack": "improved_backpack",
 		"wicker_pack_basket": "simple_backpack",

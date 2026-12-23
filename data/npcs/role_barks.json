@@ -1,5 +1,5 @@
 {
-	"note": "Bark pools by NPC role (npcs.json 'role'). A bark kind an NPC's own dialogue file lacks is taken from its role pool, then from 'default'. 'asleep' is what a sleeping NPC mumbles when someone talks to them (the talk does not open). Lines keep to short sentences for the voice.",
+	"note": "Bark pools by NPC role (npcs.json 'role'). A bark kind an NPC's own dialogue file lacks is taken from its role pool, then from 'default'. 'asleep' is what a sleeping NPC mumbles when someone talks to them (the talk does not open). Lines keep to short sentences for the voice. A rank kind (greeting_disliked) in any pool is preferred over every plain kind (static_provider bark).",
 	"roles": {
 		"default": {
 			"greeting": [
@@ -29,6 +29,24 @@
 				"Mmh... later... let me sleep.",
 				"Zzz... what... not now.",
 				"Come back in the morning."
+			],
+			"greeting_disliked": [
+				"What do you want?",
+				"Oh. You again.",
+				"Make it quick."
+			],
+			"farewell_disliked": [
+				"Go, then.",
+				"Off with you."
+			],
+			"greeting_hated": [
+				"Keep your distance.",
+				"I have nothing to say to you.",
+				"You are not welcome here."
+			],
+			"farewell_hated": [
+				"Get out of my sight.",
+				"Do not come back."
 			]
 		},
 		"shopkeeper": {
@@ -44,7 +62,7 @@
 			],
 			"info": [
 				"Stone and sticks fetch fair coin.",
-				"Ask me about tools."
+				"Ask what I sell. I have tools."
 			],
 			"asleep": [
 				"The shop is shut... come back at dawn.",

@@ -107,17 +107,18 @@ var goblin_den_paths: Array = []   # per goblin den (parallel to goblin_dens): P
 var goblin_den_mouths: PackedVector2Array = PackedVector2Array()   # world x, z of the mouth of each cave that has a goblin den: where its goblin group comes out (server_animals lair_mouths)
 var mines: Array = []                  # the tile's abandoned mines (MineSites.plan), in the baked caves' form; carved, scattered and dressed with them
 var camp_caves: Array = []             # the goblin camps' own caves on this tile (CampCaves.plan, goblin_tribes.json camp "dig"), in the same form
-var animal_den_mouths: Dictionary = {}   # species ("bear", "wolf", "fox") -> PackedVector2Array of the world x, z of each cave mouth it dens in (animal_den_species); server_animals cave_den_mouths
+var animal_den_mouths: Dictionary = {}   # species ("bear", "wolf", "fox"; "mine": an abandoned mine's guardian walk, _add_mine_guard_walk) -> PackedVector2Array of the world x, z of each cave mouth it dens in (animal_den_species); server_animals cave_den_mouths
 var animal_den_paths: Dictionary = {}    # species -> Array parallel to animal_den_mouths: PackedVector3Array from the doorstep (ground outside; y is the mouth floor, the server sets the ground) along the cave floor to the den node; empty when the den is not joined (Dave 15 Dec 2026: animals go inside caves)
 var cave_dens: PackedVector3Array = PackedVector3Array()   # every cave den: its node's floor point (world m), for den sounds (Sound thread #211)
 # Cave dressing (Dave 4 Nov 2026; bake: tile_sites._dress_cave; drawn by Kathreen's client view). Flat lists:
 var cave_bones: PackedFloat32Array = PackedFloat32Array()        # 5 floats each: x, y, z, kind (0 animal, 1 human, 2 goblin litter, 3 goblin fire, 4 den droppings, 5 den bedding, 6 mine timber set, 7 mine post, 8 fallen set), yaw
 var cave_formations: PackedFloat32Array = PackedFloat32Array()   # 6 floats each: x, y, z, kind (0 stalagmite, 1 stalactite), height_m, radius_m (a stalactite's y is its root on the roof)
 # Loose stones and boulders on cave floors (Dave 4 Nov 2026: "they should be riddled with rocks and collectable stones"): 5 floats each, x, y (the floor),
-# z, kind (0 stone, 1 boulder, 2 a mine's leftover item), boulder radius m (kind 2: the item's index in MineSites.LEFTOVERS). Laid out by the server's item scatter (server_items._lay_out_cave_items) through cave_scatter_in.
+# z, kind (0 stone, 1 boulder, 2 a mine's leftover item, 3 a bear cave's old remains), boulder radius m (kind 2: the item's index in MineSites.LEFTOVERS; kind 3: unused, the server picks the heirloom by the spot). Laid out by the server's item scatter (server_items._lay_out_cave_items) through cave_scatter_in.
 var cave_scatter: PackedFloat32Array = PackedFloat32Array()
 var _cave_scatter_cells: Dictionary = {}   # Vector2i scatter cell -> PackedInt32Array of entry numbers, built for _cave_scatter_cell_m
 var _cave_scatter_cell_m: float = 0.0
+var cave_finds: PackedVector3Array = PackedVector3Array()   # G5 slice 3: the floor spot of each bear cave's old remains (its den walk's end); laid after every cave's scatter (kind 3 rows)
 var _cave_sources: Array = []           # the tile's baked caves and its mines, kept so the scatter is worked out only when the server first asks (the client never does)
 var _cave_scatter_built: bool = false
 const CAVE_STONE_EVERY_M := 2.5     # one loose stone per this many metres of passage
@@ -331,6 +332,70 @@ func _load_sim_water(path: String) -> void:
 			# Dave 2 Nov 2026 (a river broken into pools with dry steps between): on a riffle the settled river runs fast and a few cm thin, under the 12 cm
 			# draw line, so only the pools were drawn. A painted river cell is always drawn, at least RIVER_FILM_M deep; the liquid sheet shows it as one ribbon.
 			sim_levels[k] = heights[k] + maxf(depth[k], RIVER_FILM_M)
+
+	_settle_lakes_to_lip()
+
+
+# A lake never stands over its rim (Dave 18 Dec 2026, TODO "Lakes stand over their lip", world_audit --lakes: 15 of 143 lakes stood 0.30 to
+# 0.64 m over the dry ground at their rim, the sheet folding down past it): "if the lake isn't suppose to flow into a river ... the water
+# source needs to be set lower. whatever makes it right." The lip is the lowest dry ground beside a lake (joined lake-class wet samples).
+# A settled lake's dry shore can stand up to WetMeters under its level (water too thin to draw), so only a lake more than LAKE_OVER_M over
+# its lip spills; it is lowered to LAKE_LIP_TO_M over the lip (the lip stays dry and the sheet meets the rim), and samples left thinner
+# than WetMeters turn dry. Water leaving by a river is wet, so it is no lip; ground under the sea is never a lip. Done at load on the settled water, so the kept world's tiles are right without a new bake, the same on the
+# server and every client. The ground is not touched.
+const LAKE_CLASS := 2
+const LAKE_OVER_M := 0.2
+const LAKE_LIP_TO_M := 0.1
+
+
+func _settle_lakes_to_lip() -> void:
+	var n: int = samples
+
+	if water_class.size() != n * n or sim_levels.size() != n * n:
+		return
+
+	var seen: PackedByteArray = PackedByteArray()
+	seen.resize(n * n)
+
+	for start in range(n * n):
+		if seen[start] or water_class[start] != LAKE_CLASS or is_nan(sim_levels[start]):
+			continue
+
+		var members: PackedInt32Array = PackedInt32Array([start])
+		seen[start] = 1
+		var head: int = 0
+		var top: float = -INF
+		var lip: float = INF
+
+		while head < members.size():
+			var k: int = members[head]
+			head += 1
+			top = maxf(top, sim_levels[k])
+			var i: int = k % n
+			@warning_ignore("integer_division")
+			var j: int = k / n
+
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if i + d.x < 0 or j + d.y < 0 or i + d.x >= n or j + d.y >= n:
+					continue
+
+				var m: int = (j + d.y) * n + i + d.x
+
+				if is_nan(sim_levels[m]):
+					if heights[m] > 0.0:
+						lip = minf(lip, heights[m])
+				elif not seen[m] and water_class[m] == LAKE_CLASS:
+					seen[m] = 1
+					members.append(m)
+
+		if lip == INF or top <= lip + LAKE_OVER_M:
+			continue
+
+		var level: float = lip + LAKE_LIP_TO_M
+
+		for k in members:
+			if sim_levels[k] > level:
+				sim_levels[k] = level if level - heights[k] >= WetMeters else NAN
 
 
 func set_sim(levels: PackedFloat32Array, falls: PackedFloat32Array) -> void:
@@ -1257,9 +1322,49 @@ func _add_animal_den(cave: Dictionary, mouth_node: int) -> void:
 		var bones_at: Vector3 = a.lerp(b, 0.8) - side
 		cave_bones.append_array(PackedFloat32Array([bones_at.x, bones_at.y, bones_at.z, 0.0, yaw + 2.1]))
 
+	# A bear cave whose den is joined to its mouth holds old remains with an heirloom at the den (G5 slice 3); a human skull among the bones
+	# near the mouth tells a player from outside (cave_bones kind 1, the old human bones look).
+	if sp == "bear" and walk.size() >= 2:
+		cave_finds.append(walk[walk.size() - 1])
+		var skull_at: Vector3 = a.lerp(b, 0.4) - side   # nearer the mouth than the other bones (0.8): seen from the doorstep
+		cave_bones.append_array(PackedFloat32Array([skull_at.x, skull_at.y, skull_at.z, 1.0, yaw + 0.6]))
+
 	if den >= 0:
 		var dn: Array = nodes[den]
 		cave_bones.append_array(PackedFloat32Array([float(dn[0]), float(dn[1]) - 0.5 * float(dn[4]), float(dn[2]), DEN_SIGN_BEDDING, yaw + 1.3]))
+
+
+# An abandoned mine's guardian walk (docs/TODO.md G5 slice 2; server_mine_guards.gd), under the key "mine" in animal_den_mouths and
+# animal_den_paths (server only; no species is called "mine", so no top-up spawn reads it): the doorstep outside the mouth, the mouth's floor,
+# the floor path from the open cut's end (node 1; node 0 hangs 3 m out over the hillside) to the passage node off the hoard's room, then the
+# room's floor where the old chest stands. No walk when the hoard node is not joined to the mouth.
+func _add_mine_guard_walk(cave: Dictionary) -> void:
+	var nodes: Array = cave.get("nodes", [])
+	var at: Array = cave.get("hoard_at", [])
+
+	if nodes.size() < 2 or at.size() != 3 or (cave.get("mouth", []) as Array).size() != 3:
+		return
+
+	var floor_path: PackedVector3Array = cave_floor_path(cave, 1, int(cave.get("hoard_node", -1)))
+
+	if floor_path.is_empty():
+		return
+
+	var mouth: Vector3 = Vector3(float(cave["mouth"][0]), float(cave["mouth"][1]), float(cave["mouth"][2]))
+	var door: Vector2 = den_doorstep(Vector2(mouth.x, mouth.z), Vector2(floor_path[0].x, floor_path[0].z))
+	var walk: PackedVector3Array = PackedVector3Array([Vector3(door.x, mouth.y, door.y), mouth])
+	walk.append_array(floor_path)
+	var hoard: Vector3 = Vector3(float(at[0]), float(at[1]), float(at[2]))
+
+	if hoard.distance_to(walk[walk.size() - 1]) > 0.1:
+		walk.append(hoard)
+
+	var listed: PackedVector2Array = animal_den_mouths.get("mine", PackedVector2Array())
+	listed.append(door)
+	animal_den_mouths["mine"] = listed   # a packed array is copied on read, so it goes back in
+	var paths: Array = animal_den_paths.get("mine", [])
+	paths.append(walk)
+	animal_den_paths["mine"] = paths
 
 
 # Where the server puts a den's animals: on the ground just outside the mouth's cut (world audit 23 Nov 2026: at the mouth itself 8 of 10 new
@@ -1331,6 +1436,7 @@ func _load_caves(list: Array) -> void:
 	cave_scatter = PackedFloat32Array()
 	_cave_scatter_cells = {}
 	_cave_sources = []
+	cave_finds = PackedVector3Array()
 	_cave_scatter_built = false
 	_cave_water_cells = {}
 
@@ -1398,6 +1504,8 @@ func _load_caves(list: Array) -> void:
 			for k in GOBLIN_LITTER_PILES:
 				var turn: float = TAU * float(k) / float(GOBLIN_LITTER_PILES) + 0.7
 				cave_bones.append_array(PackedFloat32Array([goblin_spot.x + cos(turn) * GOBLIN_LITTER_RING_M, goblin_spot.y, goblin_spot.z + sin(turn) * GOBLIN_LITTER_RING_M, 2.0, fposmod(turn * 2.3, TAU)]))
+		elif str(cave.get("cave_kind", "")) == "mine":
+			_add_mine_guard_walk(cave)
 		elif not nodes.is_empty():
 			_add_animal_den(cave, mouth_node)
 
@@ -1610,6 +1718,9 @@ func build_cave_scatter(surface: Callable = Callable()) -> void:
 
 	for cave in _cave_sources:
 		_scatter_cave(cave)
+
+	for find in cave_finds:   # after every cave's rows, so each cell's earlier rows keep their numbers (the server's item keys)
+		cave_scatter.append_array(PackedFloat32Array([find.x, find.y, find.z, 3.0, 0.0]))
 
 	_seat_cave_scatter(surface)
 

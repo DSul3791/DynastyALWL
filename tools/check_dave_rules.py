@@ -39,6 +39,8 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-SEA-LOG-RAFT": ["test_rafts"],
     "R-SEA-OUTRIGGED-CANOE": ["test_canoe"],
     "R-BUILD-ROOF-65": ["test_roof_panels"],
+    "R-BUILD-GLASS-WINDOWS": ["test_metal_windows"],
+    "R-BUILD-WINDOW-SHUTTERS": ["test_window_shutters"],
     "R-BUILD-WALL-SIZES": ["test_roof_panels", "test_placement_rules", "test_build_holds", "test_blueprints", "test_paid_cost", "test_building_wear", "test_walls_4m_load", "test_building_plans"],
     "R-BUILD-ROOF-INSIDE-CORNER": ["test_roof_panels"],
     "R-BUILD-WALL-COSTS": ["test_blueprints"],
@@ -101,7 +103,10 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUNT-BIRD-BAIT": ["test_trap_catch_up"],
     "R-HUNT-PIT-KITS": ["test_pit_trap"],
     "R-RES-MINE-SHAFTS": ["test_mine_shaft"],
+    "R-NPC-TOWN-GATHERER": ["test_town"],
     "R-RES-LOG-PILES": ["test_log_piles"],
+    "R-NPC-TOWN-STORES": ["test_log_piles", "test_trade", "test_town"],
+    "R-NPC-TOWN-DAYS-OFF": ["test_town"],
     "R-RES-COPPER-TIN": ["test_resource_landscape", "test_copper_rocks"],
     "R-PLAYER-CRAWL": ["test_crawl", "test_crawl_server", "test_animal_senses", "test_remote_players"],
     "R-CLOTH-STEALTH-GEAR": ["test_stealth_gear"],
@@ -131,6 +136,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-COMFORT": ["test_comfort"],
     "R-TRADE-BUYS-ALL": ["test_trade_buy_rules"],
     "R-TRADE-SHELF-MIN": ["test_trade"],
+    "R-TRADE-BEAST-MASTER": ["test_beasts"],
     "R-BUILD-FISH-TRAP-WATER": ["test_placement_rules"],
     "R-BUILD-IN-WATER": ["test_placement_rules", "test_placement_notices"],
     "R-BUILD-SAWMILL-BASE": ["test_placement_rules"],
@@ -1210,6 +1216,20 @@ def wall_costs():
         check("R-BUILD-WALL-COSTS", got == {k: v * mult for k, v in rustic.items()}, f"{kind} costs {mult}x the Rustic wall (42 Copper nails or better, 12 Planks): {got}")
 
 
+def barn_doors():
+    """R-BUILD-BARN-DOORS: a Rustic - Barn doorway (a 4 m wall piece) and Rustic - Barn doors, like the double doors only larger, a medium barn door
+    (about 10 to 12 ft) that a horse and the Small wagon drive through."""
+    rows = data("data/items/structures.json")["structures"]
+    bps = data("data/items/blueprints.json")["blueprints"]
+    src = open("src/client/piece_look.gd", encoding="utf-8").read()
+    w = float(re.search(r"const BARN_GAP_W := ([0-9.]+)", src).group(1))
+    h = float(re.search(r"const BARN_GAP_H := ([0-9.]+)", src).group(1))
+    wagon = rows["small_wagon"]
+    check("R-BUILD-BARN-DOORS", rows["log_barn_doorway"]["opening"] == "barn" and float(rows["log_barn_doorway"]["footprint_x"]) == 4.0 and rows["rustic_barn_door"]["opening"] == "barn", "a 4 m barn doorway frame and barn doors that fit only it")
+    check("R-BUILD-BARN-DOORS", all(bps[k].get("known") and int(bps[k].get("hammer", 1)) == 1 for k in ("log_barn_doorway", "rustic_barn_door")), "both are known hammer blueprints")
+    check("R-BUILD-BARN-DOORS", 3.0 <= w <= 3.7 and 3.0 <= h <= 3.7 and w >= float(wagon.get("footprint_x", 1.4)) + 1.0, f"a medium barn door opening ({w} x {h} m: 10 to 12 ft), wide enough for the Small wagon")
+
+
 def tent():
     """R-BUILD-TENT: a Tent, a camp shelter like the Lean-to, built with the hammer from materials (no kit), tall enough to stand on a bed inside."""
     row = data("data/items/structures.json")["structures"].get("tent", {})
@@ -1363,6 +1383,19 @@ def trade_shelf_min():
     check("R-TRADE-SHELF-MIN", not low and "simple_backpack" in hob["stock"], f"Hob's own rows hold at least 4 and he sells the Simple backpack (below 4: {low})")
     trade = data("data/items/coins.json")["trade"]
     check("R-TRADE-SHELF-MIN", float(trade["min_sell"]) > float(trade["max_buy"]), "the floor changes no price: his asking floor stays above his paying cap (min_sell > max_buy)")
+
+
+def beast_master():
+    """R-TRADE-BEAST-MASTER: one vendor is a beast master with her own work animals and 2 or 3 tame animals for sale in her pen."""
+    shop = data("data/npcs/shops.json")["wren"]
+    items = data("data/items/items.json")["items"]
+    kinds = data("data/animals/taming.json")["kinds"]
+    beasts = [i for i in shop["stock"] if "beast_of" in items.get(i, {})]
+    start = sum(float(shop.get("start", {}).get(i, shop["stock_rules"][i][0])) for i in beasts)
+    check("R-TRADE-BEAST-MASTER", "pen" in shop and 2 <= start <= 3, f"Wren's pen holds 2 or 3 animals for sale at first sight ({start})")
+    check("R-TRADE-BEAST-MASTER", all(items[i]["beast_of"] in kinds and int(items[i].get("value", 0)) > 0 for i in beasts), f"every animal she sells can be tame and has a price ({beasts})")
+    carts = [w for w in data("data/npcs/camp.json")["caravan"]["wagons"] if "wren" in w["owners"]]
+    check("R-TRADE-BEAST-MASTER", bool(carts) and int(carts[0].get("draft_n", 0)) >= 1, "she has her own work animals at her cart")
 
 
 def pit_kits():
@@ -1591,6 +1624,7 @@ def craft_quality():
     server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     check("R-ITEM-CRAFT-QUALITY", set(c.get("roll_kinds", [])) == {"tool", "weapon"} and c.get("roll_points") == [[0, -50, -50], [24, -10, 10], [100, 50, 100]] and 'entry.get("protect"' in rules, "tools, weapons and armour roll -50 % at skill 0, -10 to +10 % at 24, +50 to +100 % at 100 (Dave 11 Dec)")
     check("R-ITEM-CRAFT-QUALITY", server.count("SmithingRules.qual_mult(") >= 3 and "qual_mult(item_inst)))" in rules, "the bonus raises damage, armour and slower dulling")
+    check("R-ITEM-CRAFT-QUALITY", c.get("qual_value") == 0.75 and 'float(c.get("qual_value", 0.0)) * float(item_inst.get("qual", 0)) / 100.0' in rules, "people pay the bonus % x 0.75 (Dave 22 Dec)")
 
 
 def sawmill_wheel():
@@ -1871,6 +1905,83 @@ def saw_metal():
     check("R-ITEM-SAW-METAL", "stone_saw" not in goals, "no starter goal asks for a stone saw")
 
 
+def name_storage():
+    """R-UI-NAME-STORAGE (Dave 22 Dec 2026, QA #146): N names a storage container, looking at it or with it open; owner or clan only."""
+    keys = (ROOT / "src/client/key_bindings.gd").read_text()
+    view = (ROOT / "src/client/inventory_view.gd").read_text()
+    client = (ROOT / "scenes/terrain_client/terrain_client.gd").read_text()
+    server = (ROOT / "src/stream/server_items.gd").read_text()
+    check("R-UI-NAME-STORAGE", '["name_store",' in keys and "KEY_N, false, false, false]" in keys, "N is the name key")
+    check("R-UI-NAME-STORAGE", "items.name_key()" in client and 'matches(event, "name_store") and chest_mode' in view, "N works looking at a container and with it open")
+    ns = server[server.index("func name_store("):]
+    check("R-UI-NAME-STORAGE", "_same_side(" in ns[:ns.index("\nfunc ", 10)], "the server lets only the owner or their clan name it")
+
+
+def skill_titles():
+    """R-SKILLS-TITLES (Dave 22 Dec 2026): a passed training in a trade skill gives a title under the player's name."""
+    skills = data("data/items/skills.json")["skills"]
+    web = (ROOT / "src/shared/skill_web.gd").read_text()
+    players = (ROOT / "src/stream/server_players.gd").read_text()
+    server = (ROOT / "scenes/terrain_server/terrain_server.gd").read_text()
+    titled = [k for k, v in skills.items() if v.get("title")]
+    check("R-SKILLS-TITLES", len(titled) == 11 and "woodcutting" in titled and "swordplay" not in titled, "the trade skills carry a title noun (skills.json title)")
+    check("R-SKILLS-TITLES", 'const TITLE_RANKS := ["", "Expert ", "Master "]' in web and "static func title(" in web, "one, two, three trainings: Woodsman, Expert Woodsman, Master Woodsman")
+    check("R-SKILLS-TITLES", "players.title_of = items.title_of" in server and "items.retitle = players.retitle" in server and 'title_of.call(peer)' in players, "the server sends the title under the name and again when it changes")
+
+
+def favourites():
+    """R-UI-FAVOURITE (Dave 22 Dec 2026, QA #174): Ctrl+left click marks a favourite, a blue box shows it, on the pack and the hotbar."""
+    grid = (ROOT / "src/client/ui/inventory/pack_grid.gd").read_text()
+    bar = (ROOT / "src/client/hotbar_strip.gd").read_text()
+    slot = (ROOT / "src/client/ui/inventory/item_slot.gd").read_text()
+    view = (ROOT / "src/client/inventory_view.gd").read_text()
+    check("R-UI-FAVOURITE", grid.count("Input.is_key_pressed(KEY_CTRL)") >= 2 and bar.count("Input.is_key_pressed(KEY_CTRL)") >= 2, "Ctrl+click and a quick second Ctrl+click toggle a favourite on the pack and the hotbar, never use the item")
+    check("R-UI-FAVOURITE", "FAV_BLUE" in slot and "draw_rect(Rect2(Vector2.ONE * line * 0.5, s - Vector2.ONE * line), FAV_BLUE, false, line)" in slot, "a favourite slot has a blue box round it")
+    check("R-UI-FAVOURITE", "set_favourite(" in bar, "the hotbar shows the box too")
+    fav = view[view.index("func _on_favourites"):]
+    check("R-UI-FAVOURITE", "_queue_refresh()" in fav[:fav.index("\nfunc ", 10)], "the box shows as soon as the server answers")
+
+
+def lanterns():
+    """R-ITEM-NO-HORN-PANES and R-ITEM-HAND-LANTERNS (Dave 20 Dec 2026): no horn panes; hand lanterns all metal, candle dim and out in the rain, oil bright and lit in the rain, sold by Durgrim.
+    R-ITEM-LANTERN-HOLD (Dave 21 Dec 2026): held by the ring, the arm out forward with a slight bend at the elbow (Godot: test_fp_lantern_arm)."""
+    items = data("data/items/items.json")["items"]
+    recipes = data("data/items/recipes.json")["recipes"]
+    bps = data("data/items/blueprints.json")["blueprints"]
+    check("R-ITEM-NO-HORN-PANES", items["horn_pane"].get("retired") is True and recipes["horn_pane"].get("retired") is True, "the Horn pane and its recipe are retired")
+    named = [k for k, r in list(recipes.items()) + list(bps.items()) if isinstance(r, dict) and not r.get("retired") and "horn_pane" in json.dumps(r.get("needs", r.get("cost", [])))]
+    check("R-ITEM-NO-HORN-PANES", not named, f"no live recipe or blueprint takes a horn pane ({named})")
+    check("R-ITEM-NO-HORN-PANES", data("data/items/renames.json")["renames"].get("horn_pane") == "glass_pane", "a saved horn pane loads as a glass pane")
+    hand = {k: recipes[k] for k in ("wooden_lantern", "iron_lantern")}
+    check("R-ITEM-HAND-LANTERNS", all(n[0] not in ("glass_pane", "horn_pane", "lumber", "plank") for r in hand.values() for n in r["needs"]), "the hand lanterns are all metal: no glass, horn or wood")
+    candle, oil = items["wooden_lantern"], items["iron_lantern"]
+    check("R-ITEM-HAND-LANTERNS", candle["fuel"] == "candle" and oil["fuel"] == "lamp_oil", "one lantern burns candles, the other lamp oil")
+    check("R-ITEM-HAND-LANTERNS", not candle.get("rain_douses") and not oil.get("rain_douses"), "both hand lanterns stay lit in the rain")
+    check("R-ITEM-HAND-LANTERNS", oil["light_m"] >= 2 * candle["light_m"] and oil.get("light_energy", 0) > candle.get("light_energy", 0), "the oil lantern is much brighter than the candle lantern")
+    stock = data("data/npcs/shops.json")["durgrim"]["stock"]
+    check("R-ITEM-HAND-LANTERNS", all(k in stock for k in ("wooden_lantern", "iron_lantern", "candle", "lamp_oil")), "Durgrim sells both lanterns, candles and lamp oil")
+    held = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
+    vec = lambda name: [float(x) for x in re.search(r"const " + name + r" := Vector3\(([^)]*)\)", held).group(1).split(",")]
+    sh, wr = vec("LANTERN_FP_SHOULDER"), vec("LANTERN_FP_WRIST")
+    out = sum((a - b) ** 2 for a, b in zip(sh, wr)) ** 0.5 / (0.55 * 0.85)   # of the first-person arm's reach (ragdoll_body.gd 0.29 + 0.26, ARMS_SCALE)
+    check("R-ITEM-LANTERN-HOLD", 0.85 <= out <= 0.98 and wr[2] - sh[2] < -0.3, f"first person, the lantern arm is out forward with a slight bend ({out:.2f} of full reach)")
+    ring = vec("LANTERN_FP_REST")
+    fp_scale = float(re.search(r"const LANTERN_FP_SCALE := ([0-9.]+)", held).group(1))
+    check("R-ITEM-LANTERN-HOLD", ring[0] < -0.15 and 0.0 < ring[1] - 0.22 * fp_scale < 0.2 * -ring[2], "first person, the lantern is on the left, its body a little above eye level")
+    check("R-ITEM-LANTERN-HOLD", "set_bone_pose_rotation(int(_ids[2]), Quaternion.IDENTITY)" in (ROOT / "src/client/character/fp_lantern_arm.gd").read_text(encoding="utf-8"), "the hand is in line with the forearm, the ring in its fist")
+
+
+def sales_stall():
+    """R-TRADE-SALES-STALL (Dave 21 Dec 2026): a player's sales stall with a large store, an awning look, built with the hammer; owner-only store,
+    customer sale list and town buying in src/stream/server_stalls.gd (Godot: test_sales_stall)."""
+    st = data("data/items/structures.json")["structures"]["sales_stall"]
+    bp = data("data/items/blueprints.json")["blueprints"]["sales_stall"]
+    check("R-TRADE-SALES-STALL", st.get("stall") is True and int(st.get("slots", 0)) >= 60 and not st.get("lockable"), "the stall is a store of 60 slots or more, flagged stall, not code-locked")
+    check("R-TRADE-SALES-STALL", bp["structure"] == "sales_stall" and bp.get("known") and int(bp.get("hammer", 0)) == 1, "anyone builds it with a hammer")
+    look = (ROOT / "src/client/look_table.gd").read_text(encoding="utf-8")
+    check("R-TRADE-SALES-STALL", '"sales_stall": {"builder": "sales_stall"' in look, "it has its own look (counter, shelved back wall, canvas awning)")
+
+
 def item_purpose():
     """R-ITEM-PURPOSE: the materials retired 5 Dec 2026 for having no purpose (no plant: Dave "keep all the plants") stay retired and are no longer gathered, dropped or made."""
     gone = ["fine_leather", "charcoal_wood", "cherry_wood", "everember_needles", "everember_sap", "everember_wood", "gum", "hearthwood_logs",
@@ -1995,6 +2106,19 @@ def room_smoke():
     check("R-BUILD-ROOM-SMOKE", "maxf(float(v[\"health\"]) - RoomSmoke.HARM_HP, 1.0)" in body and 'think(peer, "smoke")' in body, "smoke hurts down to 1 health, never past it, and the inner voice warns")
 
 
+def glass_windows():
+    """R-BUILD-GLASS-WINDOWS: glass panes fired from sand with air (bellows or windmill); one Metal window goes into a window wall's opening or lays a Glass ceiling."""
+    cfg = data("data/items/structures.json")
+    job = cfg["smelting"]["jobs"].get("glass", {})
+    makers = [k for k, r in cfg["structures"].items() if "glass" in r.get("smelt", {}).get("jobs", [])]
+    check("R-BUILD-GLASS-WINDOWS", job.get("bellows") is True and job.get("out", [""])[0] == "glass_pane" and job.get("in", [[""]])[0][0] == "sand" and sorted(makers) == ["improved_smelter", "large_forge"], f"glass panes are fired from sand with air, in the Improved and Advanced smelters ({makers})")
+    bps = data("data/items/blueprints.json")["blueprints"]
+    placed = {k: bps.get(k, {}).get("cost") for k in ("metal_window_2x4", "metal_window_2x2", "glass_ceiling", "glass_roof", "glass_roof_65")}
+    check("R-BUILD-GLASS-WINDOWS", all(c == [["metal_window", 1]] for c in placed.values()) and all(cfg["structures"][k].get("attach_to") == "window" for k in ("metal_window_2x4", "metal_window_2x2")) and cfg["structures"]["glass_ceiling"].get("piece_kind") == "floor" and all(cfg["structures"][k].get("piece_kind") == "roof_panel" for k in ("glass_roof", "glass_roof_65")), f"one Metal window sets a window's glass, a Glass ceiling or a Glass roof 45 or 65 ({placed})")
+    recipe = data("data/items/recipes.json")["recipes"].get("metal_window", {})
+    check("R-BUILD-GLASS-WINDOWS", sorted(n[0] for n in recipe.get("needs", [])) == ["glass_pane", "iron_window_frame"], "a Metal window is an Iron window frame and Glass panes")
+
+
 def fireplace_chimney():
     """R-BUILD-FIREPLACE-FIRE: no chimney build piece; the fireplace's own chimney clears a 1-storey 45 degree roof and its smoke leaves from the top."""
     rows = data("data/items/structures.json")["structures"]
@@ -2002,6 +2126,44 @@ def fireplace_chimney():
     look = (ROOT / "src/client/piece_look.gd").read_text(encoding="utf-8")
     top = float(look.split("const FIREPLACE_CHIMNEY_TOP_M := ", 1)[1].split("\n", 1)[0])
     check("R-BUILD-FIREPLACE-FIRE", top >= 8.5, f"the fireplace chimney top ({top} m) clears an 8 m wide house's 45 degree ridge (8 m)")
+    view = (ROOT / "src/client/inventory_view.gd").read_text(encoding="utf-8")
+    check("R-BUILD-FIREPLACE-FIRE", "static func fireplace_chimney_top(" in look and "_fit_chimney(id)" in view and "_queue_chimney_refit()" in view, "the chimney grows past the highest roof or ceiling over it, and again when a roof near it changes (19 Dec 2026)")
+
+
+def town_build_order():
+    """R-NPC-TOWN-BUILD-ORDER (Dave 22 Dec 2026): what a town works needs is built before it; the build order ladder in town.json, and a saved
+    town's build orders take the new prios on load."""
+    works = data("data/npcs/town.json")["works"]
+    p = {w: int(works[w]["prio"]) for w in ("wagon", "town_hall", "inn", "sawmill", "blacksmith", "kiln", "smelter", "pavilion", "warehouse", "blacksmithy", "improved_smelter", "gatherer_shop", "hunter_shop", "butcher_shop", "baker_shop", "temple", "job_board")}
+    ladder = p["wagon"] < p["town_hall"] - 5 and p["inn"] < p["sawmill"] < p["warehouse"] - 5 < p["warehouse"] < p["blacksmith"] - 5 < p["blacksmith"] < p["kiln"] < p["smelter"] < p["pavilion"] - 5 \
+        and p["pavilion"] < p["blacksmithy"] < p["improved_smelter"] < p["gatherer_shop"] - 5 < p["gatherer_shop"] < p["hunter_shop"] < p["butcher_shop"] < p["baker_shop"] < p["temple"] - 5 < p["temple"] < 500 and p["baker_shop"] < p["job_board"] - 5 < p["job_board"] < 500   # the temple (G6) unlocks nothing: after the trades, before logging
+    farm = data("data/npcs/town.json")["farm"]
+    ladder = ladder and p["improved_smelter"] < int(farm["prio"]) - 5 and all(w in p for w in farm["after_works"])   # the farm's field after the works it needs (trade stage T3a)
+    if "farmhouse" in works:   # the farmstead (T3c, T3e): the farmhouse, its barn, then the fence and root cellar
+        ladder = ladder and int(farm["prio"]) < int(works["farmhouse"]["prio"]) < int(works["barn"]["prio"]) < int(farm["farmstead"]["prio"])
+    src = (ROOT / "src/stream/server_town.gd").read_text(encoding="utf-8")
+    check("R-NPC-TOWN-BUILD-ORDER", ladder and "_works_prio(t, job)" in src, f"wagon, hall, inn, sawmill, warehouse, smithy, kiln, smelter, pavilion, iron tier, trade shops, temple, job board ({p})")
+
+
+def town_stores():
+    """R-NPC-TOWN-STORES (Dave 22 Dec 2026): players may not take from town stores; the warehouse keeper sells the warehouse's goods."""
+    items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    trade = (ROOT / "src/stream/server_trade.gd").read_text(encoding="utf-8")
+    talk = data("data/npcs/town_talk.json")["roles"]["keeper"]["nodes"]
+    shop = data("data/npcs/town.json")["works"]["warehouse"].get("shop", {})
+    check("R-NPC-TOWN-STORES", "if _town_owned(it) and str(it[\"by\"]) != key_of(peer):" in items and "and not _town_owned(it)   # a town's pile is never a player's stock" in items and "if _town_store(it):" in items,
+          "E, crafting and building stock and containers refuse a town's piles and stores")
+    check("R-NPC-TOWN-STORES", bool(shop.get("warehouse")) and any(e.get("open_shop") for e in talk.get("sell", {}).get("effects", [])) and "warehouse_paid.call(npc_id, cost)" in trade,
+          "the keeper's \"What do you have for sale?\" opens the warehouse list; the coin goes to the town")
+
+
+def town_days_off():
+    """R-NPC-TOWN-DAYS-OFF (Dave 22 Dec 2026): on days off only the inn, the temples and the guards work; every town shop is closed."""
+    town = data("data/npcs/town.json")
+    server = (ROOT / "scenes/terrain_server/terrain_server.gd").read_text(encoding="utf-8")
+    check("R-NPC-TOWN-DAYS-OFF", sorted(town.get("days_off_work", [])) == ["guard", "innkeeper", "temple_keeper"] and bool(town.get("days_off")),
+          "town.json days_off_work is the inn, the temple keeper and the guards (%s)" % sorted(town.get("days_off_work", [])))
+    check("R-NPC-TOWN-DAYS-OFF", "town_work.trade_closed(str(npc_id))" in server, "the trade refusal asks ServerTown.trade_closed, so a town shop does not trade on a day off")
 
 
 def main():
@@ -2009,12 +2171,12 @@ def main():
              "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
              "R-FLORA-WITNESS-GLOW": witness_glow, "R-PLAYER-CRAWL": stealth, "R-HUNT-DEAD-NAME": dead_names, "R-HUNT-SIGN-SOUND": sign_sound, "R-CORE-PASS-OUT": pass_out,
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-STRIDE": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-TEAM-LESSONS": lessons_block, "R-ITEM-IRON-LOOK": iron_look,
-             "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-FLORA-SOFTWOOD-HILLS": softwood_hills, "R-BUILD-ROOF-COVER-DOWN": roof_cover_down, "R-BUILD-BLUEPRINT-ORDER": blueprint_order, "R-BUILD-STAIR-TOP": stair_top, "R-BUILD-SNAP-TOGGLE": snap_toggle, "R-BUILD-ROOM-SMOKE": room_smoke, "R-BUILD-FIREPLACE-FIRE": fireplace_chimney, "R-BUILD-SAVED-PLANS": saved_plans, "R-BUILD-TIER-MATERIALS": tier_materials, "R-FARM-PLANT-NO-LIMIT": plant_no_limit, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
+             "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-FLORA-SOFTWOOD-HILLS": softwood_hills, "R-BUILD-ROOF-COVER-DOWN": roof_cover_down, "R-BUILD-BLUEPRINT-ORDER": blueprint_order, "R-BUILD-STAIR-TOP": stair_top, "R-BUILD-SNAP-TOGGLE": snap_toggle, "R-BUILD-ROOM-SMOKE": room_smoke, "R-BUILD-GLASS-WINDOWS": glass_windows, "R-BUILD-FIREPLACE-FIRE": fireplace_chimney, "R-BUILD-SAVED-PLANS": saved_plans, "R-BUILD-TIER-MATERIALS": tier_materials, "R-FARM-PLANT-NO-LIMIT": plant_no_limit, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SKILLS-ATHLETICS": athletics_physical, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-IN-WATER": build_in_water, "R-BUILD-SAWMILL-BASE": sawmill_base, "R-BUILD-FOUNDATION-SLOPE": foundation_slope, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-ITEM-DECONSTRUCT": deconstruct, "R-UI-SCALE": ui_scale, "R-UI-NO-ADMIN-KEYS": no_admin_keys, "R-BUILD-KNIFE-SMALL": knife_small, "R-BUILD-BARREL-HAMMER": barrel_hammer, "R-UI-SCREENSHOTS": screenshots, "R-ITEM-PICKUP-100": pickup_100, "R-CREATURE-DRAGON-TALK": dragon_talk, "R-COMFORT-REST": comfort_rest, "R-NPC-CAMP-WAGONS": camp_wagons, "R-FISH-RIVER-NET": river_net, "R-FISH-TRAP-ROPE": trap_rope, "R-FISH-TRAP-SHELLFISH": trap_shellfish, "R-BUILD-WALL-SIZES": wall_sizes, "R-ITEM-CRAFT-QUALITY": craft_quality, "R-CRAFT-SAWMILL-WHEEL": sawmill_wheel, "R-ANIMAL-LOG-SKID": log_skid, "R-FARM-BLUEBERRY": blueberry_bush, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-BARN-DOORS": barn_doors, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-TRADE-BEAST-MASTER": beast_master, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-IN-WATER": build_in_water, "R-BUILD-SAWMILL-BASE": sawmill_base, "R-BUILD-FOUNDATION-SLOPE": foundation_slope, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-ITEM-DECONSTRUCT": deconstruct, "R-UI-SCALE": ui_scale, "R-UI-NO-ADMIN-KEYS": no_admin_keys, "R-BUILD-KNIFE-SMALL": knife_small, "R-BUILD-BARREL-HAMMER": barrel_hammer, "R-UI-SCREENSHOTS": screenshots, "R-ITEM-PICKUP-100": pickup_100, "R-CREATURE-DRAGON-TALK": dragon_talk, "R-COMFORT-REST": comfort_rest, "R-NPC-CAMP-WAGONS": camp_wagons, "R-NPC-TOWN-BUILD-ORDER": town_build_order, "R-NPC-TOWN-STORES": town_stores, "R-NPC-TOWN-DAYS-OFF": town_days_off, "R-FISH-RIVER-NET": river_net, "R-FISH-TRAP-ROPE": trap_rope, "R-FISH-TRAP-SHELLFISH": trap_shellfish, "R-BUILD-WALL-SIZES": wall_sizes, "R-ITEM-CRAFT-QUALITY": craft_quality, "R-CRAFT-SAWMILL-WHEEL": sawmill_wheel, "R-ANIMAL-LOG-SKID": log_skid, "R-FARM-BLUEBERRY": blueberry_bush, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
-             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
+             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose, "R-ITEM-NO-HORN-PANES": lanterns, "R-ITEM-HAND-LANTERNS": lanterns, "R-UI-FAVOURITE": favourites, "R-UI-NAME-STORAGE": name_storage, "R-SKILLS-TITLES": skill_titles, "R-TRADE-SALES-STALL": sales_stall,
              "R-ASSET-NO-REMAKE": no_remake, "R-CHAR-STYLES": player_styles, "R-CHAR-HAIR-STYLES": hair_any_body, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-COMBAT-SWORD": sword, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-CTRL-PICKUP-RETICLE": pickup_reticle, "R-CTRL-GATHER-FROM-VIEW": gather_from_view, "R-HAUL-NO-BREAKAWAY": haul_no_breakaway, "R-BUILD-ROOF-65": roofs,
              "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-HUD-INNER-VOICE-HINTS": inner_voice_hints, "R-HUD-INNER-VOICE-MISSING": inner_voice_missing, "R-HUD-RED-TEXT": red_text, "R-PLAYER-NAME-HIDE": name_hide, "R-CTRL-TRANSFER-HOTBAR": hotbar_transfer, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear,
              "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore, "R-MAP-NO-GPS": no_gps, "R-MAP-BARK-SHARE": bark_share, "R-PLAYER-SWIM-REST": swim_rest, "R-HUD-ANGLE-INSPECT": angle_inspect, "R-PACK-INSTALL-FOLDER": install_folder, "R-SEA-LOG-RAFT": log_raft, "R-SEA-OUTRIGGED-CANOE": outrigged_canoe}

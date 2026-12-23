@@ -49,8 +49,45 @@ func _init() -> void:
 	check(not trade.open(1, "stranger"), "an NPC without a shop has no window")   # Edda has a stall since 5 Dec 2026 (R-SKILLS-TRAINERS)
 	var pay: int = int(opened[0][2])
 	var got: int = int(opened[0][3])
-	check(pay == 1300 and got == 550, "a plain stranger pays 130 percent and is paid 55 percent (%d, %d)" % [pay, got])
+	check(pay == 1200 and got == 550, "a plain stranger pays 120 percent and is paid 55 percent (%d, %d)" % [pay, got])
 	check(pay > got and got <= 900 and pay >= 1050, "buying always costs more than selling back")
+
+	# G12 boat trade (fun-stuff/G12_BOAT_TRADE_PLAN.md): Corwin's landing has no shelf and pays port_mult more than Hob, but never up to the
+	# cheapest any shelf charges (min_sell x supply_min), so nothing bought at Hob sells at the port at a gain.
+	npcs["npcs"]["corwin"] = {"dormant": false, "placed": true, "pos": Vector3(1.0, 10.0, 1.0)}
+	opened.clear()
+	check(trade.open(1, "corwin") and opened.size() == 1 and opened[0][1].size() == 0, "Corwin's landing opens with nothing on its shelf")
+
+	if FileAccess.get_file_as_string("res://src/stream/server_trade.gd").contains("port_mult"):
+		check(opened.size() == 1 and int(opened[0][3]) == 715, "a stranger is paid 1.3 x 55 percent at the port (%s)" % str(opened[0][3] if opened.size() > 0 else "-"))
+		var shelf_min: float = float(trade._cfg().get("min_sell", 1.05)) * float(trade._stock_cfg().get("supply_min", 0.85))
+		var cha0: int = int(items.attributes_of(1).get("charisma", 50))
+		items.add_rep(1, "corwin", 100)
+		items._characters["tradekey0001"]["luck"] = 100
+		items.set_attribute(1, "charisma", 100)
+		var top: Dictionary = trade.multipliers(1, "corwin")
+		check(float(top["get"]) < shelf_min and float(top["get"]) > 0.55 * 1.3, "at the best standing the port pays more, but under the cheapest shelf price (%.4f < %.4f)" % [top["get"], shelf_min])
+		items.add_rep(1, "corwin", -100)
+		items._characters["tradekey0001"]["luck"] = 50
+		items.set_attribute(1, "charisma", cha0)
+	else:
+		print("SKIP the port price checks: server_trade.gd has no port_mult yet (lane2/g12/server_trade_port_mult.patch, its owner applies it)")
+
+	opened.clear()
+
+	# Coins on the ground (a beaten goblin band's loot, TODO.md G4): E puts them in the purse, never the pack, and the pile is gone.
+	var coin: int = items.table.number_of("coin_copper")
+	items.drop_in_world(coin, 40, Vector3(0.5, 10.0, 0.0))
+	var pile: int = -1
+
+	for gid in items._items:
+		if int(items._items[gid].get("number", 0)) == coin:
+			pile = int(gid)
+
+	var purse_before: int = items.coins_of(1)
+	items._pickup(1, items.inventory_of(1), pile)
+	check(pile != -1 and items.coins_of(1) == purse_before + 40 and items.inventory_of(1).count_of(coin) == 0 and not items._items.has(pile), "picked up, ground coins go into the purse (%d copper), not the pack" % items.coins_of(1))
+	items._characters["tradekey0001"]["purse"] = {}
 
 	# Buying and selling with coins.
 	var axe: int = items.table.number_of("stone_axe")
@@ -60,7 +97,7 @@ func _init() -> void:
 	check(items.purse_of(1) == {"coin_silver": 1} and items.coins_of(1) == 100, "opening Hob's window changes them into the fewest coins (%s)" % str(items.purse_of(1)))
 	var idx: int = (opened[0][1] as PackedStringArray).find("stone_axe")
 	var said: String = trade.deal(1, "hob", 0, idx, 1)
-	check(items.inventory_of(1).count_of(axe) == 1 and items.coins_of(1) == 100 - 23, "an axe (value 20) costs 23 copper (130 percent, full shelf 85 percent) (%d left, %s)" % [items.coins_of(1), said])
+	check(items.inventory_of(1).count_of(axe) == 1 and items.coins_of(1) == 100 - 12, "an axe (value 11) costs 12 copper (120 percent, full shelf 85 percent) (%d left, %s)" % [items.coins_of(1), said])
 	var purse_then: int = items.coins_of(1)
 	items.take_coins(1, items.coins_of(1) - 10)
 	purse_then = items.coins_of(1)
@@ -68,7 +105,7 @@ func _init() -> void:
 	var slot: int = items.inventory_of(1).numbers.find(axe)
 	var before_coins: int = items.coins_of(1)
 	trade.deal(1, "hob", 1, slot, 1)
-	check(items.coins_of(1) == before_coins + 11 and items.inventory_of(1).count_of(axe) >= 0, "selling an axe back pays 11 copper (55 percent of 20) (%d to %d)" % [before_coins, items.coins_of(1)])
+	check(items.coins_of(1) == before_coins + 6 and items.inventory_of(1).count_of(axe) >= 0, "selling an axe back pays 6 copper (55 percent of 11) (%d to %d)" % [before_coins, items.coins_of(1)])
 	check(trade.deal(1, "hob", 1, 29, 1) == "", "an empty slot sells nothing")
 
 	# "Would you like to buy my extra stuff?" (kind 3): materials sold, tools, coins and valuables kept.
@@ -156,7 +193,14 @@ func _init() -> void:
 	var said3: String = trade.deal(1, "hob", 1, items.inventory_of(1).numbers.find(items.table.number_of("stone_axe")), 1)
 	check(items.coins_of(1) == coins_a and said3 != "", "with 3 copper in his purse he cannot buy an axe (%s)" % said3)
 	gclock[0] += 86400.0 * 5.0
-	check(trade.purse_of("hob") >= 300, "his purse refills over game days (%d)" % trade.purse_of("hob"))
+	check(trade.purse_of("hob") == 300, "his purse refills over game days to its floor (%d)" % trade.purse_of("hob"))
+	trade._state["hob"]["purse"] = 450.0
+	gclock[0] += 86400.0 * 2.0
+	check(trade.purse_of("hob") == 450, "coin over the floor stays: no cap, no refill (%d)" % trade.purse_of("hob"))
+	trade._state["hob"]["purse"] = 300.0
+	var town_deal: Array = trade.town_sell("hob", "stone", 130)
+	check(town_deal == [120, 2] and trade.purse_of("hob") == 298, "the town sells stone by the lot of 60, as a player does: 120 of 130 for 2 copper (%s)" % str(town_deal))
+	trade._state["hob"]["purse"] = 300.0
 
 	# Repairs: a smith mends worn tools for coin; iron tools need a forge when mended by hand.
 	var inv_r = items.inventory_of(1)
@@ -217,8 +261,51 @@ func _init() -> void:
 	check(away_msg.begins_with("You are too far from"), "out of talk range the deal says so instead of nothing (%s)" % away_msg)
 	npcs["npcs"]["hob"]["pos"] = Vector3(1.0, 10.0, 0.0)
 
+	# A town's warehouse keeper (Dave 22 Dec 2026): his list is the warehouse; a buy takes the goods out of it and pays the town, not a till.
+	var held: Dictionary = {"copper_ingot": 5, "flint": 0}
+	var town_paid: Array = [0]
+	trade.warehouse = func(_npc): return held.duplicate()
+	trade.warehouse_take = func(_npc, item, n):
+		var took: int = mini(n, int(held.get(item, 0)))
+		held[item] = int(held.get(item, 0)) - took
+		return took
+	trade.warehouse_paid = func(_npc, copper): town_paid[0] += copper
+	trade.add_shop("keep1", {"title": "The town's warehouse", "stock": [], "buys": [], "warehouse": true, "purse_cap": 0})
+	npcs["npcs"]["keep1"] = {"dormant": false, "placed": true, "pos": Vector3(1.0, 10.0, 0.0)}
+	opened.clear()
+	check(trade.open(1, "keep1") and opened.size() == 1 and Array(opened[0][1]) == ["copper_ingot", "flint"] and Array(opened[0][4]) == [5, 0], "the keeper's window lists every good the warehouse holds, with what he sells (%s)" % str(opened[0] if opened.size() > 0 else []))
+	check(not trade.traders().has("keep1") and trade.town_item_offers("copper_ingot").filter(func(o): return str(o[0]) == "keep1").is_empty(), "the town never buys from its own warehouse")
+	check(is_equal_approx(trade.supply("keep1", "copper_ingot"), 1.0), "his price has no supply factor")
+	items.add_coins(1, 500)
+	var ingot: int = items.table.number_of("copper_ingot")
+	var ingots_before: int = items.inventory_of(1).count_of(ingot)
+	var keep_coins: int = items.coins_of(1)
+	var bought_said: String = trade.deal(1, "keep1", 0, 0, 3)
+	check(items.inventory_of(1).count_of(ingot) == ingots_before + 3 and int(held["copper_ingot"]) == 2, "3 copper ingots go from the warehouse into the pack (%s)" % bought_said)
+	check(keep_coins - items.coins_of(1) == town_paid[0] and town_paid[0] > 0 and trade.purse_of("keep1") == 0, "the price goes into the town's funds, not a till (%d)" % town_paid[0])
+	held["copper_ingot"] = 1   # the town used some since the window opened
+	trade.deal(1, "keep1", 0, 0, 3)
+	check(items.inventory_of(1).count_of(ingot) == ingots_before + 4 and int(held["copper_ingot"]) == 0, "he sells only what the warehouse holds now")
+	check(trade.deal(1, "keep1", 0, 1, 1) == "He has none left.", "a good the town keeps all of is listed but not sold")
+	check(trade.deal(1, "keep1", 1, items.inventory_of(1).numbers.find(ingot), 1) == "He only sells the town's goods.", "he buys nothing")
+	held["tin_ingot"] = 2
+	trade.open(1, "keep1")
+	check(Array(opened[-1][1]) == ["copper_ingot", "flint", "tin_ingot"], "a new good joins the end of the list, so the rows never shift")
+
+	# T5 inn rows (Town_Trades_Design.md 7.2): a row the town makes stops refilling from nothing; made goods fill it up to its most.
+	trade.add_shop("inn_x", {"stock": ["fruit_juice"], "stock_rules": {"fruit_juice": [10, 6]}})
+	trade._refresh("inn_x")["stock"]["fruit_juice"] = 2.0
+	trade.set_refill("inn_x", "fruit_juice", false)
+	gclock[0] += 86400.0
+	check(trade.stock_of("inn_x", "fruit_juice") == 2 and trade.shelf_room("inn_x", "fruit_juice") == 8, "refill off: a game day adds nothing; room for 8")
+	check(trade.shelf_add("inn_x", "fruit_juice", 20) == 8 and trade.stock_of("inn_x", "fruit_juice") == 10 and trade.shelf_room("inn_x", "stone") == 0, "made goods fill the row to its most, no more")
+	trade._refresh("inn_x")["stock"]["fruit_juice"] = 2.0
+	trade.set_refill("inn_x", "fruit_juice", true)
+	gclock[0] += 86400.0
+	check(trade.stock_of("inn_x", "fruit_juice") == 8, "refill on again: 6 a game day (%d)" % trade.stock_of("inn_x", "fruit_juice"))
+
 	# Persistence: shelf and purse survive a restart.
-	trade._state["hob"]["stock"]["stone"] = 7.0
+	trade._refresh("hob")["stock"]["stone"] = 7.0   # brought up to date first: the T5 block above moved the game clock
 	trade.save()
 	var trade2 = TradeScript.new()
 	trade2.items = items
@@ -226,5 +313,7 @@ func _init() -> void:
 	trade2.game_seconds = trade.game_seconds
 	trade2.setup(dir)
 	check(trade2.stock_of("hob", "stone") == 7, "the shelf is kept across a restart")
+	(trade2._state["hob"]["stock"] as Dictionary).erase("wooden_shovel")   # a world saved before shops.json listed it (town audit 23 Dec 2026)
+	check(trade2.stock_of("hob", "wooden_shovel") >= 4, "an item added to his list after the world began fills his shelf (%d)" % trade2.stock_of("hob", "wooden_shovel"))
 	print("trade: %d failures" % failures)
 	quit(failures)

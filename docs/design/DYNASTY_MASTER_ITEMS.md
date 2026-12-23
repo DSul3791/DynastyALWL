@@ -735,8 +735,8 @@ Generated from dev `7f8aabf4`. 889 rows; next free item number 896. Status count
 | 557 | `spyglass` | Wooden - Spyglass | t1 | workbench L3 | KEEP | A wooden tube with a crystal lens. Hold it and right-click to see three times closer. |
 | 560 | `iron_hammer` | Iron - Hammer | iron t3 | Legacy data: `brick_forge L2` | UPDATE | **APPROVED: metal break/repair rule (s2.2).** A forged iron head on a short haft. Hold it to place big builds from blueprints. |
 | 561 | `steel_hammer` | Steel - Hammer | steel t3 | Legacy data: `brick_forge L3` | FUTURE | **APPROVED: metal break/repair rule (s2.2) when live.** A forged steel head on a short haft. Hold it to place big builds from blueprints. |
-| 668 | `wooden_lantern` | Wooden - Lantern |  | workbench L1 | KEEP | A plank lantern with horn panes. Takes a candle; does not go out in the rain. |
-| 669 | `iron_lantern` | Iron - Lantern |  | Legacy data: `brick_forge L2` | KEEP | An iron lantern with horn panes. Burns lamp oil; does not go out in the rain. |
+| 668 | `wooden_lantern` | Tin - Candle lantern |  | forge L1 | KEEP | A punched tin lantern with a cone hood and a door. Burns a candle: a dim light. The tin keeps the rain off it. (R-ITEM-HAND-LANTERNS) |
+| 669 | `iron_lantern` | Iron - Oil lantern |  | Legacy data: `brick_forge L2` | KEEP | An iron lantern with a hood and shutters, no glass. Burns lamp oil: a bright light that stays lit in the rain. (R-ITEM-HAND-LANTERNS) |
 | 798 | `bronze_chisel` | Bronze - Chisel | bronze t2 | forge | UPDATE | **APPROVED: metal break/repair rule (s2.2).** A solid cast bronze chisel. Squares and carves stone at a stonecutter's bench. |
 | 799 | `iron_chisel` | Iron - Chisel | iron t3 | Legacy data: `brick_forge L2` | UPDATE | **APPROVED: metal break/repair rule (s2.2).** An iron chisel. Keeps its edge on stone far longer than bronze. |
 | 800 | `steel_chisel` | Steel - Chisel | steel t4 | Legacy data: `brick_forge L3` | FUTURE | **APPROVED: metal break/repair rule (s2.2) when live.** A steel chisel. Cuts the hardest stone cleanly. |
@@ -937,7 +937,7 @@ Already retired (9; numbers never reused): 213 `wooden_shovel_medium` Medium woo
 | 554 | `fuel` | Fuel |  |  | KEEP | Charcoal or coal: what a forge burns to smelt. |
 | 555 | `pitch` | Pitch |  |  | KEEP | Resin, pine tar or animal fat: what a torch head burns. |
 | 556 | `crystal_lens` | Crystal lens |  |  | KEEP | Clear quartz worn smooth into a lens. A rare find when digging rock or gravel. |
-| 666 | `horn_pane` | Horn pane |  | workbench L1 | KEEP | A thin pane of scraped horn. Lets lantern light through. |
+| 666 | `horn_pane` | Horn pane |  | — | RETIRED | Retired 20 Dec 2026 (R-ITEM-NO-HORN-PANES): lanterns and the cold frame take Glass pane. |
 | 667 | `lamp_oil` | Lamp oil |  | campfire_pot | KEEP | Oil from herring, linseed or walnuts. Burns three game days in an iron lantern. |
 | 730 | `clay_pipe` | Clay pipe |  | campfire | RETIRE | **Retired 14 Nov 2026 (Dave: "I don't think clay plumbing would make sense. We should remove clay plumbing altogether.").** A saved one loads as Clay (renames.json); its campfire recipe is retired. |
 | 757 | `horn` | Horn |  |  | KEEP | A hollow horn from a goat, sheep or ox. Pressed thin it lets light through; carved, it holds a drink. |

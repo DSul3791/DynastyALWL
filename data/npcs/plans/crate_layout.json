@@ -1,0 +1,428 @@
+{
+ "plan": "Warehouse (rustic)",
+ "note": "Building space: x across (west -, east +), z along (front +z, the anchor's foundation centre at x -4, z 8); plan dx = x + 4, dz = z - 8. Aisle x -2..2, drive-through front to back. Groups are the thread's picks, open to Dave: 7 crates a group, 8 groups.",
+ "aisle": {
+  "x": [
+   -2,
+   2
+  ],
+  "doors_z": [
+   10,
+   -10
+  ],
+  "unload_spots": [
+   [
+    0,
+    6
+   ],
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    -6
+   ]
+  ]
+ },
+ "desk": {
+  "x": 5.4,
+  "z": 0,
+  "yaw": 90,
+  "view_m": 16
+ },
+ "crates": [
+  {
+   "side": "w",
+   "row": "wall",
+   "x": -5.35,
+   "z": -8.8,
+   "group": "stone"
+  },
+  {
+   "side": "w",
+   "row": "wall",
+   "x": -5.35,
+   "z": -7.7,
+   "group": "stone"
+  },
+  {
+   "side": "w",
+   "row": "wall",
+   "x": -5.35,
+   "z": -6.6,
+   "group": "stone"
+  },
+  {
+   "side": "w",
+   "row": "wall",
+   "x": -5.35,
+   "z": -5.5,
+   "group": "stone"
+  },
+  {
+   "side": "w",
+   "row": "wall",
+   "x": -5.35,
+   "z": -4.4,
+   "group": "stone"
+  },
+  {
+   "side": "w",
+   "row": "wall",
+   "x": -5.35,
+   "z": -3.3,
+   "group": "stone"
+  },
+  {
+   "side": "w",
+   "row": "wall",
+   "x": -5.35,
+   "z": -2.2,
+   "group": "stone"
+  },
+  {
+   "side": "w",
+   "row": "wall",
+   "x": -5.35,
+   "z": 2.2,
+   "group": "ore"
+  },
+  {
+   "side": "w",
+   "row": "wall",
+   "x": -5.35,
+   "z": 3.3,
+   "group": "ore"
+  },
+  {
+   "side": "w",
+   "row": "wall",
+   "x": -5.35,
+   "z": 4.4,
+   "group": "ore"
+  },
+  {
+   "side": "w",
+   "row": "wall",
+   "x": -5.35,
+   "z": 5.5,
+   "group": "ore"
+  },
+  {
+   "side": "w",
+   "row": "wall",
+   "x": -5.35,
+   "z": 6.6,
+   "group": "ore"
+  },
+  {
+   "side": "w",
+   "row": "wall",
+   "x": -5.35,
+   "z": 7.7,
+   "group": "ore"
+  },
+  {
+   "side": "w",
+   "row": "wall",
+   "x": -5.35,
+   "z": 8.8,
+   "group": "ore"
+  },
+  {
+   "side": "w",
+   "row": "inner",
+   "x": -2.9,
+   "z": -8.8,
+   "group": "tools"
+  },
+  {
+   "side": "w",
+   "row": "inner",
+   "x": -2.9,
+   "z": -7.7,
+   "group": "tools"
+  },
+  {
+   "side": "w",
+   "row": "inner",
+   "x": -2.9,
+   "z": -6.6,
+   "group": "tools"
+  },
+  {
+   "side": "w",
+   "row": "inner",
+   "x": -2.9,
+   "z": -5.5,
+   "group": "tools"
+  },
+  {
+   "side": "w",
+   "row": "inner",
+   "x": -2.9,
+   "z": -4.4,
+   "group": "tools"
+  },
+  {
+   "side": "w",
+   "row": "inner",
+   "x": -2.9,
+   "z": -3.3,
+   "group": "tools"
+  },
+  {
+   "side": "w",
+   "row": "inner",
+   "x": -2.9,
+   "z": -2.2,
+   "group": "tools"
+  },
+  {
+   "side": "w",
+   "row": "inner",
+   "x": -2.9,
+   "z": 2.2,
+   "group": "metal"
+  },
+  {
+   "side": "w",
+   "row": "inner",
+   "x": -2.9,
+   "z": 3.3,
+   "group": "metal"
+  },
+  {
+   "side": "w",
+   "row": "inner",
+   "x": -2.9,
+   "z": 4.4,
+   "group": "metal"
+  },
+  {
+   "side": "w",
+   "row": "inner",
+   "x": -2.9,
+   "z": 5.5,
+   "group": "metal"
+  },
+  {
+   "side": "w",
+   "row": "inner",
+   "x": -2.9,
+   "z": 6.6,
+   "group": "metal"
+  },
+  {
+   "side": "w",
+   "row": "inner",
+   "x": -2.9,
+   "z": 7.7,
+   "group": "metal"
+  },
+  {
+   "side": "w",
+   "row": "inner",
+   "x": -2.9,
+   "z": 8.8,
+   "group": "metal"
+  },
+  {
+   "side": "e",
+   "row": "wall",
+   "x": 5.35,
+   "z": -8.8,
+   "group": "food"
+  },
+  {
+   "side": "e",
+   "row": "wall",
+   "x": 5.35,
+   "z": -7.7,
+   "group": "food"
+  },
+  {
+   "side": "e",
+   "row": "wall",
+   "x": 5.35,
+   "z": -6.6,
+   "group": "food"
+  },
+  {
+   "side": "e",
+   "row": "wall",
+   "x": 5.35,
+   "z": -5.5,
+   "group": "food"
+  },
+  {
+   "side": "e",
+   "row": "wall",
+   "x": 5.35,
+   "z": -4.4,
+   "group": "food"
+  },
+  {
+   "side": "e",
+   "row": "wall",
+   "x": 5.35,
+   "z": -3.3,
+   "group": "food"
+  },
+  {
+   "side": "e",
+   "row": "wall",
+   "x": 5.35,
+   "z": -2.2,
+   "group": "food"
+  },
+  {
+   "side": "e",
+   "row": "wall",
+   "x": 5.35,
+   "z": 2.2,
+   "group": "wood"
+  },
+  {
+   "side": "e",
+   "row": "wall",
+   "x": 5.35,
+   "z": 3.3,
+   "group": "wood"
+  },
+  {
+   "side": "e",
+   "row": "wall",
+   "x": 5.35,
+   "z": 4.4,
+   "group": "wood"
+  },
+  {
+   "side": "e",
+   "row": "wall",
+   "x": 5.35,
+   "z": 5.5,
+   "group": "wood"
+  },
+  {
+   "side": "e",
+   "row": "wall",
+   "x": 5.35,
+   "z": 6.6,
+   "group": "wood"
+  },
+  {
+   "side": "e",
+   "row": "wall",
+   "x": 5.35,
+   "z": 7.7,
+   "group": "wood"
+  },
+  {
+   "side": "e",
+   "row": "wall",
+   "x": 5.35,
+   "z": 8.8,
+   "group": "wood"
+  },
+  {
+   "side": "e",
+   "row": "inner",
+   "x": 2.9,
+   "z": -8.8,
+   "group": "other"
+  },
+  {
+   "side": "e",
+   "row": "inner",
+   "x": 2.9,
+   "z": -7.7,
+   "group": "other"
+  },
+  {
+   "side": "e",
+   "row": "inner",
+   "x": 2.9,
+   "z": -6.6,
+   "group": "other"
+  },
+  {
+   "side": "e",
+   "row": "inner",
+   "x": 2.9,
+   "z": -5.5,
+   "group": "other"
+  },
+  {
+   "side": "e",
+   "row": "inner",
+   "x": 2.9,
+   "z": -4.4,
+   "group": "other"
+  },
+  {
+   "side": "e",
+   "row": "inner",
+   "x": 2.9,
+   "z": -3.3,
+   "group": "other"
+  },
+  {
+   "side": "e",
+   "row": "inner",
+   "x": 2.9,
+   "z": -2.2,
+   "group": "other"
+  },
+  {
+   "side": "e",
+   "row": "inner",
+   "x": 2.9,
+   "z": 2.2,
+   "group": "hides and cloth"
+  },
+  {
+   "side": "e",
+   "row": "inner",
+   "x": 2.9,
+   "z": 3.3,
+   "group": "hides and cloth"
+  },
+  {
+   "side": "e",
+   "row": "inner",
+   "x": 2.9,
+   "z": 4.4,
+   "group": "hides and cloth"
+  },
+  {
+   "side": "e",
+   "row": "inner",
+   "x": 2.9,
+   "z": 5.5,
+   "group": "hides and cloth"
+  },
+  {
+   "side": "e",
+   "row": "inner",
+   "x": 2.9,
+   "z": 6.6,
+   "group": "hides and cloth"
+  },
+  {
+   "side": "e",
+   "row": "inner",
+   "x": 2.9,
+   "z": 7.7,
+   "group": "hides and cloth"
+  },
+  {
+   "side": "e",
+   "row": "inner",
+   "x": 2.9,
+   "z": 8.8,
+   "group": "hides and cloth"
+  }
+ ]
+}

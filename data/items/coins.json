@@ -1,5 +1,5 @@
 {
-	"note": "Money (Dave 2026-10-21). Coins never lie in the pack as stacks: they live in the purse (characters.json `purse`, {coin id: count}: the coins as held, protocol 123) and the purse is shown gold, silver, bronze, copper. Coins keep the denomination they came in (goal and trade pay come as copper); only a trader changes the purse into the fewest coins, when a trader's talk or trade window opens (Dave 14 Nov 2026). A payment uses the cheapest coins first; a broken coin's change comes back as the fewest coins. Ladder: 1 bronze = 10 copper, 1 silver = 10 bronze, 1 gold = 10 silver. The `value` of every item in items.json is in COPPER, so a stone axe (20) is two bronze and an iron pickaxe (120) is a silver and two bronze. Giving an item named coin_* (dialogue give_item, rewards, admin give) pays into the purse and shows in the 'you got' feed as that coin. Price anchors and wages are in items/COINS.md.",
+	"note": "Money (Dave 2026-10-21). Coins never lie in the pack as stacks: they live in the purse (characters.json `purse`, {coin id: count}: the coins as held, protocol 123) and the purse is shown gold, silver, bronze, copper. Coins keep the denomination they came in (goal and trade pay come as copper); only a trader changes the purse into the fewest coins, when a trader's talk or trade window opens (Dave 14 Nov 2026). A payment uses the cheapest coins first; a broken coin's change comes back as the fewest coins. Ladder: 1 bronze = 10 copper, 1 silver = 10 bronze, 1 gold = 10 silver. The `value` of every item in items.json is in COPPER, so an item worth 20 is two bronze and one worth 120 is a silver and two bronze. Giving an item named coin_* (dialogue give_item, rewards, admin give) pays into the purse and shows in the 'you got' feed as that coin. Price anchors and wages are in items/COINS.md.",
 	"ladder": [
 		{
 			"id": "coin_gold",
@@ -24,10 +24,12 @@
 	],
 	"weight_per_coin_kg": 0.0,
 	"max_copper": 100000000,
-	"sell_share": 0.5,
+	"sell_share": 1.0,
+	"sell_share_note": "What a trader pays the town manager for town goods, x the item value (server_trade.gd town_sell). Town economy (Dave 19 Dec 2026, docs/design/TOWN_ECONOMY.md): items.json value is the wholesale price W, and the town sells at W (was 0.5). A player still gets buy_discount 0.55.",
 	"trade": {
 		"note": "Shop trading (Dave 2026-10-21): traders sell at a markup over an item's value and buy at a discount. Your standing with that trader moves both: shift = rep_rank_index x rep_step + charisma x charisma_step + luck x luck_strength x luck_share (luck_strength is the 0.04 per point of the luck system). The trader charges value x (sell_markup - shift), never under min_sell, and pays value x (buy_discount + shift), never over max_buy, so buying never costs less than selling back (min_sell > max_buy). Prices are rounded (charged up, paid down) and a paid price is at least 1 copper for anything worth a copper or more. A damaged tool is paid for in proportion to its remaining life; rotten food and worthless things are not bought.",
-		"sell_markup": 1.3,
+		"sell_markup": 1.2,
+		"sell_markup_note": "Dave 19 Dec 2026 (town economy Q5, docs/design/TOWN_ECONOMY.md): shops mark up 20% over the wholesale value (was 1.3).",
 		"buy_discount": 0.55,
 		"off_season": 1.5,
 		"off_season_note": "Dave 2 Dec 2026: \"if someone has stored fruit and will sell it off season he might pay a little more but he will sell it for more also\". A row with \"seasons\" (berries, gathered.json) is worth this many times its value out of those seasons, both ways: a bowl of raspberries out of summer pays about 3 copper and costs about 7.",
@@ -44,7 +46,7 @@
 			"recover_per_min": 4.0
 		},
 		"stock": {
-			"note": "Trader stock (build 576): each stocked item has a maximum and a restock rate per game day (a game day is one real hour); shops.json stock_rules [max, per_day] overrides default_max and default_per_day. Supply moves the price you pay: a full shelf is cheaper by strength x 0.5, an empty one dearer by strength x 0.5, kept between min and max. Items you sell that the trader stocks go back on the shelf. A trader can only pay out its purse: purse_cap_default and purse_regen_default per game day, shops.json purse_cap and purse_regen_per_day override.",
+			"note": "Trader stock (build 576): each stocked item has a maximum and a restock rate per game day (a game day is one real hour); shops.json stock_rules [max, per_day] overrides default_max and default_per_day. Supply moves the price you pay: a full shelf is cheaper by strength x 0.5, an empty one dearer by strength x 0.5, kept between min and max. Items you sell that the trader stocks go back on the shelf. A trader can only pay out its purse: purse_cap_default and purse_regen_default per game day, shops.json purse_cap and purse_regen_per_day override. The purse cap is a FLOOR (Dave 19 Dec 2026, town plan Money: vendor coin floor): a purse under it refills to it; coin over it (player buys, repairs) stays until the trader spends it; no upper limit.",
 			"default_max": 8,
 			"default_per_day": 3,
 			"shelf_min": 4,
@@ -54,7 +56,9 @@
 			"supply_min": 0.85,
 			"supply_max": 1.2,
 			"purse_cap_default": 300,
-			"purse_regen_default": 100
+			"purse_regen_default": 100,
+			"town_refill_share": 0.5,
+			"town_refill_share_note": "Town economy E7 (Dave 19 Dec 2026, docs/design/TOWN_ECONOMY.md, Vendor buy limit for town goods): a trader spends on town goods only the coin above his floor plus this share of his daily refill, a game day; the rest of the floor stays for the players (server_trade.gd town_budget)."
 		},
 		"repair": {
 			"rate": 0.4,

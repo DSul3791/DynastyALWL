@@ -5,6 +5,7 @@ extends SceneTree
 #   godot --headless --path . --script res://src/worldgen/tools/test_placed_clearing.gd
 
 const GrassScript := preload("res://src/client/grass_view.gd")
+const StructureLook := preload("res://src/shared/structure_look.gd")
 
 var failures: int = 0
 
@@ -113,5 +114,26 @@ func _init() -> void:
 	check(is_equal_approx(s0, 1.0) and is_equal_approx(s_start, 1.0), "full density from the player out to the start of the fade")
 	check(s_mid < 1.0 and s_mid > s_end and is_equal_approx(s_end, grass.far_share), "the share falls smoothly to far_share at the edge (%f, %f)" % [s_mid, s_end])
 	check(is_equal_approx(grass._far_share(100.0 * 0.8, 2), grass.tall_far_share), "tall grass is gone by 80 percent of the radius")
+	# Every piece set on the ground keeps the grass out of its own footprint (Dave 21 Dec 2026, a Log bench with grass through it): a piece that does
+	# not clear the 3 m circle has its structures.json footprint for terrain_client _sync_cleared to lay bare patches over.
+	check(not StructureLook.clears_grass(123) and StructureLook.foot_of(123).is_equal_approx(Vector2(1.2, 0.45)), "a Log bench clears just its 1.2 x 0.45 m footprint (%s)" % str(StructureLook.foot_of(123)))
+	var bench_0: Array = StructureLook.foot_patches(Vector3(10.0, 2.0, 20.0), 0.0, StructureLook.foot_of(123))
+	var bench_90: Array = StructureLook.foot_patches(Vector3(10.0, 2.0, 20.0), 90.0, StructureLook.foot_of(123))
+	check(bench_0.size() == 2 and is_equal_approx(absf(bench_0[0].x - 10.0), 0.4) and is_equal_approx(bench_0[0].z, 20.0), "a Log bench lays 2 patches 0.4 m either side along its length (%s)" % str(bench_0))
+	check(bench_90.size() == 2 and is_equal_approx(bench_90[0].x, 10.0) and is_equal_approx(absf(bench_90[0].z - 20.0), 0.4), "turned 90 degrees, along z (%s)" % str(bench_90))
+	# With the pad the terrain client adds (0.5 m past each edge), a bench lays 3 x 2 patches, out to 1.1 m across it with the 0.6 m bare round each.
+	var padded: Array = StructureLook.foot_patches(Vector3(10.0, 2.0, 20.0), 0.0, StructureLook.foot_of(123) + Vector2(1.0, 1.0))
+	check(padded.size() == 6, "a padded Log bench lays 6 patches (%s)" % str(padded))
+	# set_bare changes only the patches that came or went (Lane A #2751: a town at work rebuilt every bucket ten times a second).
+	var pa: Vector3 = Vector3(50.0, 0.0, 50.0)
+	var pb: Vector3 = Vector3(60.0, 0.0, 50.0)
+	grass.set_bare([pa, pb])
+	check(grass._bare_at(50.2, 50.0) and grass._bare_at(60.2, 50.0), "both patches bare")
+	grass.set_bare([pb])
+	check(not grass._bare_at(50.2, 50.0) and grass._bare_at(60.2, 50.0) and not grass.bare.has(Vector2i(25, 25)), "a patch taken away leaves its buckets; the other stays")
+	grass.set_bare([], [pb])
+	check(grass._bare_at(62.0, 50.0) and not grass._bare_at(64.0, 50.0), "the same spot as a road's patch is bare out to ROAD_BARE_M")
+	grass.set_bare([])
+	check(grass.bare.is_empty() and grass.bare_spots.is_empty(), "no patch: no bucket")
 	print("test_placed_clearing: ", "PASS" if failures == 0 else "%d failures" % failures)
 	quit(1 if failures > 0 else 0)

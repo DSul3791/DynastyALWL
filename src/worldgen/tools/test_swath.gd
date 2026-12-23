@@ -75,13 +75,15 @@ func _init() -> void:
 
 	give("bronze_sickle", 1)
 	var sickle: int = HeldTool.slot_of(items, "sickle")
-	var wheat_yield: int = int(items._crop_table()["wheat"]["yields"][0][1])
+	var wheat_row: Array = items._crop_table()["wheat"]["yields"][0]   # [sheaf, least, most]: about 9 in 10 of the dots grow (Dave 18 Dec 2026)
+	var wheat_yield: int = int(wheat_row[1])
+	var wheat_most: int = int(wheat_row[wheat_row.size() - 1])
 	var wear_before: int = items.inventory_of(1).wear[sickle]
 	notes.clear()
 	var swing_t0: int = Time.get_ticks_msec()
 	var swing: Dictionary = items.swath_swing(1, sickle)
 	check(not swing.is_empty() and int(swing["crops"]) == 2 and str(swing["tool"]) == "sickle", "a sickle swing reaps the two ripe grain crops in its circle (%s)" % str(swing))
-	check(count("wheat") == wheat_yield, "at the full yield (%d of %d)" % [count("wheat"), wheat_yield])
+	check(count("wheat_sheaf") >= wheat_yield and count("wheat_sheaf") <= wheat_most, "at the full yield (%d of %d to %d)" % [count("wheat_sheaf"), wheat_yield, wheat_most])
 	check(not has_crop(1.0, 0.0) and not has_crop(-1.0, 0.5) and has_crop(0.0, 2.5), "the wheat and rye within 1.5 m are cut, the wheat 2.5 m away is not")
 	check(has_crop(-0.5, 0.0) and has_crop(0.0, -1.0), "unripe barley and a ripe carrot are left standing")
 	check(items.inventory_of(1).wear[sickle] - wear_before == 1, "the swing wears the sickle once for the whole circle (%d)" % (items.inventory_of(1).wear[sickle] - wear_before))
@@ -95,18 +97,18 @@ func _init() -> void:
 	give("bronze_scythe", 1)
 	var scythe: int = HeldTool.slot_of(items, "scythe")
 	items._swath_ms.clear()
-	var before: int = count("wheat")
+	var before: int = count("wheat_sheaf")
 	var sickle_wear: int = items.inventory_of(1).wear[sickle]
 	var scythe_wear: int = items.inventory_of(1).wear[scythe]
 	swing = items.swath_swing(1, scythe)
-	check(not swing.is_empty() and str(swing["tool"]) == "scythe" and not has_crop(0.0, 2.5) and count("wheat") - before == wheat_yield, "a scythe swing reaps the ripe wheat 2.5 m away at the full yield")
+	check(not swing.is_empty() and str(swing["tool"]) == "scythe" and not has_crop(0.0, 2.5) and count("wheat_sheaf") - before >= wheat_yield and count("wheat_sheaf") - before <= wheat_most, "a scythe swing reaps the ripe wheat 2.5 m away at the full yield")
 	check(items.inventory_of(1).wear[scythe] - scythe_wear == 1 and items.inventory_of(1).wear[sickle] == sickle_wear, "it wears the scythe in hand once and not the sickle on the hotbar")
 
 	# Every tier has a yield factor, the new copper ones too.
 	for material in ["copper", "bronze", "iron", "steel"]:
 		check(float((cfg["yield"] as Dictionary).get(material, 0.0)) > 1.0, "%s gathers more than the hand" % material)
 
-	for crop_item in ["wheat", "wheat_seeds", "rye", "rye_seeds", "worm"]:   # the harvests above took pack slots: the tools below must land on the hotbar
+	for crop_item in ["wheat_sheaf", "wheat_seeds", "rye_sheaf", "rye_seeds", "straw", "worm"]:   # the harvests above took pack slots: the tools below must land on the hotbar
 		items.inventory_of(1).remove(items.table.number_of(crop_item), count(crop_item))
 
 	# Every sickle and scythe in items.json swings at its material's factor (the Copper ones too, once they are in the catalog).

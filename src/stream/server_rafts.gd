@@ -38,6 +38,9 @@ var _step_in: float = 0.0
 var _rode: Dictionary = {}      # raft world id -> the ids that rode on it last step (_riders_now)
 var _look_in: Dictionary = {}   # raft world id -> steps until the cells near are read again for new riders
 const RIDER_LOOK_STEPS := 5     # every second at step_s 0.2 (what is set on a sailing deck is caught at once: _checked)
+var _wash_in: Dictionary = {}  # raft world id -> seconds of rough sea under way toward the next wash (G12 boat trade: storm cargo loss; not saved)
+var _warned: Dictionary = {}   # raft world id -> true once its people were told the sea is rough this trip (not saved)
+var _washes: Dictionary = {}    # raft world id -> waves that broke over it so far (turns which stack the next one takes; not saved)
 var _checked: Dictionary = {}   # raft world id -> the first world id made since it last looked for riders: new ids are checked every move
 
 
@@ -198,6 +201,7 @@ func _take(peer: int, id: int) -> void:
 	captain_of[id] = peer
 	raft_of[peer] = id
 	_live(id)
+	host._goal_event(peer, "raft_steered", str(it["struct"]["kind"]))   # the goal "Take the tiller of your boat"
 
 	if host.send_raft_captain.is_valid():
 		host.send_raft_captain.call(peer, id)
@@ -407,6 +411,9 @@ func tick(delta: float) -> void:
 			_rode.erase(id)
 			_look_in.erase(id)
 			_checked.erase(id)
+			_wash_in.erase(id)
+			_warned.erase(id)
+			_washes.erase(id)
 			continue
 
 		step(int(id), dt)
@@ -420,6 +427,9 @@ func tick(delta: float) -> void:
 			_rode.erase(id)
 			_look_in.erase(id)
 			_checked.erase(id)
+			_wash_in.erase(id)
+			_warned.erase(id)
+			_washes.erase(id)
 
 
 # One step of `dt` seconds for raft `id`: ease the speed toward what the wind gives, steer, and move unless the water ahead is too shallow.
@@ -441,6 +451,12 @@ func step(id: int, dt: float) -> void:
 
 	if bool(st["anchor"]):
 		rec["speed"] = 0.0
+		_warned.erase(id)   # at anchor the sea takes nothing (the wave timer only stands still); the next trip warns again
+		return
+
+	_rough(id, it, c, w, rec, dt)
+
+	if not host._items.has(id):
 		return
 
 	var turns: Array = c.get("turn_dps", [2.0, 12.0])
@@ -536,6 +552,9 @@ func break_up(id: int, why: String) -> void:
 	_rode.erase(id)
 	_look_in.erase(id)
 	_checked.erase(id)
+	_wash_in.erase(id)
+	_warned.erase(id)
+	_washes.erase(id)
 	host._wear_ids.erase(id)
 	host._wear_told.erase(id)
 	host._wear_retry.erase(id)
@@ -581,6 +600,126 @@ func break_up(id: int, why: String) -> void:
 		host._say(owner, ("Your %s broke apart. Half its materials washed up on the nearest shore." if shore != it["pos"] else "Your %s broke apart. Half its materials sank where it was.") % boat)
 
 	host.save_soon([id])
+
+
+# G12 boat trade (fun-stuff/G12_BOAT_TRADE_PLAN.md, Claude's picks open to Dave): under way on the sea in storm waves (Weather.wave_size at or
+# over wash.from_waves), with someone aboard, every wash.every_s a wave takes wash.share of one stack from each open store on the boat. At
+# anchor, aground, on a river or lake, or with nobody aboard (a disconnect, a restart) nothing is lost. Nobody is hurt (R-CORE-NO-DEATH).
+func _rough(id: int, it: Dictionary, c: Dictionary, w: Dictionary, rec: Dictionary, dt: float) -> void:
+	var cfg: Dictionary = c.get("wash", {})
+	var pos: Vector3 = it["pos"]
+
+	if cfg.is_empty() or Weather.wave_size(w) < float(cfg.get("from_waves", 0.5)):
+		_wash_in.erase(id)   # calm: the next storm starts a fresh minute
+		_warned.erase(id)
+		return
+
+	if bool(rec.get("aground", false)) or not _on_sea(pos) or not _manned(id, it):
+		return   # the minute stands still (dropping the anchor and lifting it again never restarts it)
+
+	if not _warned.has(id):
+		_warned[id] = true
+		_tell_aboard(id, it, "The sea is rough. Waves are breaking over the deck. Drop the anchor (X) to ride it out.")
+
+	_wash_in[id] = float(_wash_in.get(id, 0.0)) + dt
+
+	if float(_wash_in[id]) >= float(cfg.get("every_s", 60.0)):
+		_wash_in[id] = 0.0
+		wash_over(id, it, float(cfg.get("share", 0.25)))
+
+
+func _on_sea(pos: Vector3) -> bool:
+	return host.water_kind_at.is_valid() and str((host.water_kind_at.call(pos.x, pos.z) as Dictionary).get("kind", "")).begins_with("sea")
+
+
+# A captain at the tiller or a player on the deck.
+func _manned(id: int, it: Dictionary) -> bool:
+	if captain_of.has(id):
+		return true
+
+	for peer in host._peer_pos:
+		if on_deck(int(peer), it):
+			return true
+
+	return false
+
+
+# The captain, everyone on the deck and the owner if online are told `text`.
+func _tell_aboard(id: int, it: Dictionary, text: String) -> void:
+	var told: Array = []
+
+	if captain_of.has(id):
+		told.append(int(captain_of[id]))
+
+	for peer in host._peer_pos:
+		if not told.has(int(peer)) and on_deck(int(peer), it):
+			told.append(int(peer))
+
+	for peer in host._peer_key:
+		if str(host._peer_key[peer]) == str(it["struct"].get("owner", "")) and not told.has(int(peer)):
+			told.append(int(peer))
+
+	for peer in told:
+		host._say(peer, text)
+
+
+# One wave over the deck: from each open store on the boat (its own store and the chests standing on its deck) ceil(share) of one stack
+# goes into the sea. A bag that holds things is skipped (the wave takes loose goods). -> [[number, count], ...] lost. Public for the tests.
+# shortcut: every store on a boat is open to the sea (no covered hold); revisit in G12 slice 2.
+func wash_over(id: int, it: Dictionary, share: float) -> Array:
+	var uids: Array = [int(it["struct"].get("uid", 0))]
+	var holders: Array = [id]   # the world id of the piece each store belongs to (for _push_box)
+	var deck: Array = riders_of(id, it)
+
+	for rider in _rode.get(id, []):   # a rider that moved with it since the sync grid was filed (as break_up)
+		if not deck.has(rider) and host._items.has(rider) and _on_deck_at(it, host._items[rider]["pos"], 0.1):
+			deck.append(rider)
+
+	for rider in deck:
+		var o: Dictionary = host._items[rider]
+
+		if o.has("struct"):
+			uids.append(int(o["struct"].get("uid", 0)))
+			holders.append(int(rider))
+
+	var lost: Array = []
+	var turn: int = int(_washes.get(id, 0))
+
+	for i in uids.size():
+		var box = host._chests.get(uids[i])
+
+		if box == null:
+			continue
+
+		var filled: Array = []
+
+		for slot in box.slot_count:
+			if box.numbers[slot] != 0 and box.counts[slot] > 0 and (box.inst_of(slot).get("bag", []) as Array).is_empty():
+				filled.append(slot)
+
+		if filled.is_empty():
+			continue
+
+		var slot: int = filled[turn % filled.size()]
+		var got: Dictionary = box.take_from_slot(slot, int(ceil(float(box.counts[slot]) * share)))
+
+		if int(got["count"]) > 0:
+			lost.append([int(got["number"]), int(got["count"])])
+			host._push_box(int(holders[i]), box)
+
+	_washes[id] = turn + 1
+
+	if lost.is_empty():
+		return lost
+
+	host.save_soon([id])
+	var words: Array = []
+
+	for pair in lost:
+		words.append("%d %s" % [int(pair[1]), host.table.name_of(int(pair[0]))])
+
+	_tell_aboard(id, it, "A wave broke over the deck: %s washed overboard." % ", ".join(words))
+	return lost
 
 
 # Everything in store `uid` (if there is one) dropped whole at `at`, never despawning; the store goes with its owner piece.

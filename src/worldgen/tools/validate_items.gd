@@ -14,7 +14,7 @@ const DATA := "res://data/items/"
 # Items the code itself hands out (a carcass is made when an animal dies; felling a trunk, the admin give, placing a fire) and so need no drop entry.
 # Names of items and recipes are plain nouns (Dave 2026-10-20): "Basic torch", "Stone axe", never "Carve a ..." or "Make a ...".
 const VERB_FIRST_WORDS := ["make", "carve", "chisel", "bind", "craft", "build", "tie", "knap", "twist", "weave", "split", "place", "roast", "cook", "dig", "cut", "sharpen", "light", "pick", "gather", "get", "use", "create", "forge", "fashion", "shape", "stack", "lay", "set", "form"]
-const CODE_SOURCES := ["stone", "stick", "bark", "leaves", "seed_bundle", "firewood", "driftwood", "sea_water", "wooden_lantern_dark", "iron_lantern_dark", "felled_trunk", "bee_smoker", "wild_beehive", "honey"]   # a lantern goes dark under water or when its fuel burns out (buildables plan B4); a Bee smoker is lit from its dark form, a Wild beehive taken from a tree, Honey made in a Wooden beehive (server_items.gd, Dave 18 Dec 2026)
+const CODE_SOURCES := ["stone", "stick", "bark", "leaves", "seed_bundle", "firewood", "driftwood", "sea_water", "wooden_lantern_dark", "iron_lantern_dark", "felled_trunk", "bee_smoker", "wild_beehive", "honey", "beeswax"]   # a lantern goes dark under water or when its fuel burns out (buildables plan B4); a Bee smoker is lit from its dark form, a Wild beehive taken from a tree, Honey and Beeswax made in a Wooden beehive (server_items.gd, Dave 18 Dec 2026, QA #147)
 
 const MAX_INGREDIENTS := 6   # the craft screen lists every ingredient in a scrolling detail area and the server crafts any count (test_server_items); raise further here only
 
@@ -78,7 +78,7 @@ func _check_name(name: String, where: String) -> void:
 	if first in VERB_FIRST_WORDS or first in ["a", "an", "the"]:
 		fail("%s: name '%s' starts with a verb or an article (names are plain nouns)" % [where, name])
 
-	if words.size() - words.count("-") > 4:   # the "-" of a tier name ("Crude - Double arched door") is not a word (Dave 13 Nov 2026)
+	if words.size() - words.count("-") - words.count("&") > 4:   # the "-" of a tier name ("Crude - Double arched door") is not a word (Dave 13 Nov 2026); nor the "&" of "Porridge & Nuts & Berries" (Dave 18 Dec 2026)
 		fail("%s: name '%s' is longer than four words" % [where, name])
 
 	if words[0].substr(0, 1) != words[0].substr(0, 1).to_upper():
@@ -442,6 +442,12 @@ func _init() -> void:
 		if day_item != "":
 			want_item.call(day_item, "drops.json fruit_tree.%s.day_item" % key)
 			obtainable[day_item] = true   # the Night plum: picked by day its fruit is this item (server_items._gather_fruit_tree)
+
+		var unripe_item: String = String((drops.get("fruit_tree", {}) as Dictionary).get(key, {}).get("unripe", ""))
+
+		if unripe_item != "":
+			want_item.call(unripe_item, "drops.json fruit_tree.%s.unripe" % key)
+			obtainable[unripe_item] = true   # picked too early its fruit is this item (server_items._gather_fruit_tree, GatherRules.unripe)
 
 	for group in ["by_species", "by_kind"]:
 		for key in drops.get(group, {}):
@@ -1217,7 +1223,8 @@ func _init() -> void:
 
 		# "legacy": true keeps a live item that is no longer made, for the saves that hold one (W-12 used it for the Stone - Pickaxe until 23 Nov 2026).
 		# A retired row is kept only for its number (mango, orange and lemon, D-TODO-7 21 Nov 2026): it needs no source.
-		if not obtainable.has(id) and not String(id).ends_with("_kit") and not is_future and not renamed_away.has(id) and not bool(entry.get("legacy", false)) and not bool(entry.get("retired", false)):
+		# A beast_of row is a live animal sold only from the beast master's pen (server_beasts.gd, R-TRADE-BEAST-MASTER): no pack ever holds it.
+		if not obtainable.has(id) and not entry.has("beast_of") and not String(id).ends_with("_kit") and not is_future and not renamed_away.has(id) and not bool(entry.get("legacy", false)) and not bool(entry.get("retired", false)):
 			fail("core item '%s' is not gatherable, not craftable and not marked \"future\": true" % id)
 		elif obtainable.has(id) and is_future:
 			warn("core item '%s' is marked future but can be obtained" % id)

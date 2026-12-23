@@ -376,7 +376,7 @@ func spawn(sp: String, x: float, z: float, over_cap: bool = false) -> int:
 		if traits and def.has("young"):
 			share = float(def["young"].get("share", 0.0)) if _young_season(def) else 0.0
 
-		animals[id]["protective"] = share > 0.0 and not _spawning_young and rng.randf() < share   # luck-exempt: whether this animal has young with it
+		animals[id]["protective"] = share > 0.0 and not _spawning_young and rng.randf() < share and not (over_cap and def.has("young"))   # luck-exempt: whether this animal has young with it; one put down (a companion made again, Hob's horses, a trap's live catch) brings no wild young (animals audit 2-6); a kind with no young keeps its protective share
 		animals[id]["cool"] = 0.0
 
 		if traits and def.has("young") and bool(animals[id]["protective"]):
@@ -616,10 +616,17 @@ func _drop_blood(a: Dictionary) -> void:
 func burrows_near(point: Vector3) -> PackedVector3Array:
 	var radius: float = float(cfg.get("send_radius_m", 120.0))
 	var found: Array = []
+	var spots: Array = []
 
-	for id in animals:
-		var b: Vector3 = animals[id].get("burrow", Vector3.INF)
+	if _in_pass:   # a send pass: the burrows filed by cell (begin_send_pass), in the cells round the point
+		for cx in range(floori((point.x - radius) / PASS_CELL_M), floori((point.x + radius) / PASS_CELL_M) + 1):
+			for cz in range(floori((point.z - radius) / PASS_CELL_M), floori((point.z + radius) / PASS_CELL_M) + 1):
+				spots.append_array(_pass_burrows.get(Vector2i(cx, cz), []))
+	else:
+		for id in animals:
+			spots.append(animals[id].get("burrow", Vector3.INF))
 
+	for b in spots:
 		if b == Vector3.INF:
 			continue
 
@@ -666,6 +673,22 @@ func nests_near(point: Vector3, reach: float) -> Array:
 	return out
 
 
+# The kept nest answers a ground edit at `centre` could change: each square's answer holds the nests within send_radius_m of its middle, and a
+# nest reads its ground up to NEST_SLOPE_LOOK_M from its spot. Only those squares are worked out again; the others stay (a town crew edits the
+# ground every few ticks, and clearing every square made each player's nests be worked out again 4 times a second).
+const NEST_SLOPE_LOOK_M := 3.0   # _nest_in_cell's slope look
+const NEST_KEEP_MS := 60000      # every kept answer is worked out again at least this often
+var _nest_cleared_ms: int = 0
+
+func _forget_nests_near(centre: Vector3, radius: float) -> void:
+	var step: float = float(cfg.get("nests", {}).get("send_cell_m", 24.0))
+	var reach: float = float(cfg.get("send_radius_m", 120.0)) + radius + NEST_SLOPE_LOOK_M + 0.5
+
+	for key in _nest_send_cache.keys():
+		if Vector2((float(key.x) + 0.5) * step - centre.x, (float(key.y) + 0.5) * step - centre.z).length() <= reach:
+			_nest_send_cache.erase(key)
+
+
 # Nest spots for the client (protocol 91, MikeW 4 Nov): every grouse and songbird nest within send_radius_m of a point, as
 # [PackedVector3Array positions, PackedByteArray kinds (0 grouse, 1 songbird)]. The answer only depends on the point's
 # nest_send_cell_m square, so it is worked out once per square and kept (the spots never move).
@@ -677,6 +700,10 @@ var _nest_pending: bool = false    # set by nests_near when some cell's tree cro
 func nest_spots_near(point: Vector3) -> Array:
 	var step: float = float(cfg.get("nests", {}).get("send_cell_m", 24.0))
 	var key: Vector2i = Vector2i(int(floor(point.x / step)), int(floor(point.z / step)))
+
+	if Time.get_ticks_msec() - _nest_cleared_ms > NEST_KEEP_MS:
+		_nest_send_cache.clear()   # water that moved in after an edit (a dug channel filling) is seen within a minute
+		_nest_cleared_ms = Time.get_ticks_msec()
 
 	if _nest_send_cache.has(key):
 		return _nest_send_cache[key]
@@ -730,9 +757,9 @@ func _nest_in_cell(kind: String, cx: int, cz: int, cell: float, ncfg: Dictionary
 
 	var steep: float = 0.0
 
-	for d in [Vector2(3.0, 0.0), Vector2(0.0, 3.0)]:
+	for d in [Vector2(NEST_SLOPE_LOOK_M, 0.0), Vector2(0.0, NEST_SLOPE_LOOK_M)]:
 		var other: float = float(ground_height.call(x + d.x, z + d.y))
-		steep = maxf(steep, absf(other - y) / 3.0 if not is_nan(other) else 9.0)
+		steep = maxf(steep, absf(other - y) / NEST_SLOPE_LOOK_M if not is_nan(other) else 9.0)
 
 	if steep > float(ncfg.get("slope_max", 0.5)):
 		return null
@@ -923,17 +950,19 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 	a["flee_mark"] = a["pos"]   # its progress is checked from here (a line behind it across water is given a way out after FLEE_CHECK_M)
 	a["flee_path"] = 0.0
 	a.erase("bay")
+	a.erase("cornered")   # hurt, it runs: no longer cornered, fire keeps it off again
 	return false
 
 
 # The animal a jab from `origin` along `dir` reaches: the nearest body (its middle less body_m) within reach and about 35 degrees of the aim; 0 for none.
-func target_along(origin: Vector3, dir: Vector3, reach: float, seen_ms: int = -1, present_ms: int = -1) -> int:
+# skip_peer: that player's own companions are passed over, so a blow past their dog reaches the wolf behind it (animals audit 2-4).
+func target_along(origin: Vector3, dir: Vector3, reach: float, seen_ms: int = -1, present_ms: int = -1, skip_peer: int = -1) -> int:
 	var flat: Vector2 = Vector2(dir.x, dir.z).normalized()
 	var best: int = 0
 	var best_d: float = reach
 
 	for id in animals:
-		if animals[id]["state"] == HIDDEN:
+		if animals[id]["state"] == HIDDEN or _own_companion(animals[id], skip_peer):
 			continue
 
 		var at: Vector3 = pos_at(animals[id], judged_ms(animals[id], seen_ms, present_ms))   # where the player saw it (protocol 155)
@@ -1035,14 +1064,14 @@ func moved_since(id: int, seen_ms: int, present_ms: int) -> Vector3:
 
 # The first animal whose chest sphere the segment from -> to passes through (a flying arrow): {"id", "at"} or {} when none. Hidden animals are skipped.
 # `seen_ms` and `present_ms` (judged_ms): each animal is taken where the shooter's screen showed it then; "point" is moved onto the body now.
-func target_on_segment(from: Vector3, to: Vector3, radius: float, chest_m: float, seen_ms: int = -1, present_ms: int = -1) -> Dictionary:
+func target_on_segment(from: Vector3, to: Vector3, radius: float, chest_m: float, seen_ms: int = -1, present_ms: int = -1, skip_peer: int = -1) -> Dictionary:
 	var best: Dictionary = {}
 	var best_t: float = INF
 	var seg: Vector3 = to - from
 	var len2: float = maxf(seg.length_squared(), 0.000001)
 
 	for id in animals:
-		if int(animals[id]["state"]) == HIDDEN:
+		if int(animals[id]["state"]) == HIDDEN or _own_companion(animals[id], skip_peer):
 			continue
 
 		var body: Vector3 = pos_at(animals[id], judged_ms(animals[id], seen_ms, present_ms))
@@ -1056,6 +1085,11 @@ func target_on_segment(from: Vector3, to: Vector3, radius: float, chest_m: float
 			best["zone"] = hit_zone(int(id), best["point"])
 
 	return best
+
+
+# True for a companion of player `peer` (-1: nobody's): their own blows and arrows pass it by.
+func _own_companion(a: Dictionary, peer: int) -> bool:
+	return peer >= 0 and companions != null and companions.owned_by(a, peer)
 
 
 # Where on the body a hit at `p` landed (hunt_feedback_server.md 3, MikeW's client rule): 1 head, 2 chest, 3 hip, 4 leg, 0 unknown. The body
@@ -1408,7 +1442,7 @@ func ground_changed(centre: Vector3, radius: float) -> void:
 	if not ground_height.is_valid():
 		return
 
-	_nest_send_cache.clear()   # the nests are placed again on the ground as it is now: one dug under or filled over moves with it, or goes (a hole, water, a steep side)
+	_forget_nests_near(centre, radius)   # the nests round it are placed again on the ground as it is now: one dug under or filled over moves with it, or goes (a hole, water, a steep side)
 
 	for id in animals:
 		var a: Dictionary = animals[id]
@@ -1470,8 +1504,8 @@ func snare(id: int) -> bool:
 
 	var a: Dictionary = animals[id]
 
-	if a.has("companion_id") or a.has("pup_of") or a.has("orphan"):
-		return false   # a companion or a pup at a den steps over snares
+	if a.has("companion_id") or a.has("pup_of") or a.has("orphan") or a.has("hob") or a.has("penned"):
+		return false   # a companion or a pup at a den steps over snares; so does one tied to a place (a tame one at its Food bowl, a coop's or cage's animal, Hob's horses): the bowl or pen makes it again at once, so a catch would be a free one every time
 
 	if species_def(str(a["sp"])).has("flock"):
 		a["birds"] = int(a.get("birds", 8)) - 1
@@ -1497,8 +1531,8 @@ func hold(id: int, at: Vector3, c: Dictionary) -> bool:
 
 	var a: Dictionary = animals[id]
 
-	if a.has("companion_id") or a.has("pup_of") or a.has("orphan") or a.has("held") or species_def(str(a["sp"])).has("flock") or a.has("fly") or a.has("soar_ang"):
-		return false
+	if a.has("companion_id") or a.has("pup_of") or a.has("orphan") or a.has("held") or a.has("hob") or a.has("penned") or species_def(str(a["sp"])).has("flock") or a.has("fly") or a.has("soar_ang"):
+		return false   # hob: tied to a place (tame, coop, Hob's horses): no blow hurts it (damage), so held it could never die or leave the pit
 
 	a["held"] = {"at": Vector2(at.x, at.z), "m": float(c.get("hold_m", 0.35)), "lift": float(c.get("lift_m", 0.0)), "level": float(c.get("level_m", 1.2)),
 		"since": float(game_seconds.call()) if game_seconds.is_valid() else 0.0, "max": float(c.get("held_max_s", 86400.0)),
@@ -1585,6 +1619,7 @@ func _step_held(a: Dictionary, def: Dictionary, dt: float, near_d: float) -> voi
 		var st: int = int(a["state"])
 
 		if st == big_game.STRIKE or st == big_game.KICK or st == big_game.RECOVER:
+			a["cornered"] = true   # in a pit it has no way out: a torch does not stop its blow (Dave 22 Dec 2026); _calm clears it
 			big_game.step(a, dt)   # a blow wound up lands or misses; its recovery ends calm
 		else:
 			big_game._calm(a, defend)   # no warning or charge from a hole: it cannot get at anyone
@@ -1698,6 +1733,10 @@ func tick(delta: float) -> void:
 	# tick's AI budget runs out the rest wait for the next one (the rotating start keeps that fair).
 	for k in count:
 		var id: int = int(ids[(k + _tick_no * 7) % count])
+
+		if not animals.has(id):
+			continue   # taken out this tick by another's step (a tame animal's bite, a charge at a dog, an alligator's prey): no "Invalid access to key" that ends the whole tick
+
 		var a: Dictionary = animals[id]
 		a["acc"] += delta
 		sun_z = float(a["pos"].z)   # its periods by the sun of its own row
@@ -1746,7 +1785,7 @@ func tick(delta: float) -> void:
 			seen_d = near_d
 			seen_p = near_p
 
-		if near_d > despawn_m and not a.has("held") and not a.has("hob") and not a.has("bowl_home") and not (bandit_camps != null and a.has("camp") and bandit_camps.is_held(a)):   # a captive waits for his parked captor; a trapped animal stays in its trap
+		if near_d > despawn_m and not a.has("named") and not a.has("held") and not a.has("hob") and not a.has("bowl_home") and not (bandit_camps != null and a.has("camp") and bandit_camps.is_held(a)):   # a captive waits for his parked captor; a trapped animal stays in its trap
 			gone.append(id)
 			continue
 
@@ -1757,7 +1796,7 @@ func tick(delta: float) -> void:
 
 		# An animal whose hours are over (a songbird at night, a boar at noon: its activity chance is at most off_hours_chance) leaves once no player is close to it,
 		# and only where no player can see it go (coordinator 3 Dec 2026: a horse or bear 50 m off in open ground no longer winks out at dusk; it beds down until out of view).
-		if not kept and not trapped and not a.has("bowl_home") and near_d > float(cfg.get("off_hours_despawn_m", 80.0)) and hour_now.is_valid() and activity_chance(def_s) <= float(cfg.get("off_hours_chance", 0.05)) and not (bool(a.get("in_cave", false)) and winter_sleeper(def_s) and winter_x(def_s) <= 0.0) and _out_of_view_now(a, players):   # a bear asleep in its cave den for the winter stays there
+		if not kept and not trapped and not a.has("bowl_home") and not a.has("named") and near_d > float(cfg.get("off_hours_despawn_m", 80.0)) and hour_now.is_valid() and activity_chance(def_s) <= float(cfg.get("off_hours_chance", 0.05)) and not (bool(a.get("in_cave", false)) and winter_sleeper(def_s) and winter_x(def_s) <= 0.0) and _out_of_view_now(a, players):   # a bear asleep in its cave den for the winter stays there
 			gone.append(id)
 			continue
 
@@ -1832,7 +1871,7 @@ func tick(delta: float) -> void:
 			trails.note(id, str(a["sp"]), a["pos"])
 
 		# Last, as it may take the animal out of the world: a set trap it walked up to (Dave 22 Nov 2026: traps cost nothing until an animal comes by).
-		if snare_pass.is_valid() and animals.has(id) and a["pos"] != was and not a.has("held") and int(a.get("state", 0)) != HIDDEN and not bool(a.get("in_cave", false)) and not a.has("fly") and not bool(a.get("perched", false)) and not a.has("soar_ang"):   # a circling flier or swimmer (soar) never walks into a trap
+		if snare_pass.is_valid() and animals.has(id) and a["pos"] != was and not a.has("held") and not a.has("hob") and not a.has("penned") and int(a.get("state", 0)) != HIDDEN and not bool(a.get("in_cave", false)) and not a.has("fly") and not bool(a.get("perched", false)) and not a.has("soar_ang"):   # a circling flier or swimmer (soar) never walks into a trap
 			snare_pass.call(id, str(a["sp"]), was, a["pos"])
 
 	sun_z = NAN   # the steps are done: what follows goes by the starter row's sun unless it says its own
@@ -1842,6 +1881,9 @@ func tick(delta: float) -> void:
 	_storm_ahead = storm_all
 
 	for id in gone:
+		if not animals.has(id):
+			continue   # taken out after it was marked (as in the step loop above)
+
 		if trails != null:
 			trails.forget(id)
 
@@ -2468,7 +2510,8 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 			# corner_m, turned at bay (Dave 25 Nov 2026: he chased a bear down on foot; the test's black bear ran 10 m/s where it runs 13).
 			var pinned: bool = not r["moved"] and not r["arrived"]
 
-			# Big game cornered (it cannot get away and the player is right there) stands and fights: warn first, always.
+			# Big game cornered (it cannot get away and the player is right there) stands and fights: warn first, always. One blocked step
+			# (a tree in open ground) is not a corner, so fire still stops this one; a real corner (no way out) is _flee_target's.
 			if def.has("defend") and pinned and not a.has("hob") and near_d <= float(def["defend"].get("corner_m", 7.0)) and big_game.warn(a, near_p, float(def["defend"].get("corner_warn_s", 1.2)), bool(def["defend"].get("trapped_fights", false))):
 				return
 
@@ -2648,7 +2691,12 @@ func _runs_on_hurt(a: Dictionary, def: Dictionary, speed: float, dt: float, grou
 # the same model look the client drew it with (animal_view _make_model), its row number says whether it was young, and its heading which
 # way it lay. server_items.make_carcass keeps these on the dead body, so it is drawn as that animal every time it comes into view.
 static func dead_body_of(a: Dictionary) -> Dictionary:
-	return {"look": int(a.get("id", 0)), "num": int(a.get("num", 0)), "heading": float(a.get("heading", 0.0))}
+	var body: Dictionary = {"look": int(a.get("id", 0)), "num": int(a.get("num", 0)), "heading": float(a.get("heading", 0.0))}
+
+	if a.has("named"):
+		body["named"] = str(a["named"])   # a named beast (server_named_beasts.gd died); the server takes it off before the carcass
+
+	return body
 
 
 # A wounded animal bleeds: it runs, rests and finally dies where it stands, at the end of its trail. True when it died.
@@ -2663,6 +2711,9 @@ func bleed(a: Dictionary, dt: float) -> bool:
 		return false
 
 	animals.erase(a["id"])
+
+	if a.has("held") and trap_freed.is_valid():
+		trap_freed.call(int(a["held"]["trap"]), false)   # as a killing blow (damage): a net it bled to death in hangs empty, E lowers and sets it
 
 	if a.has("loot"):
 		_drop_carried(a)   # what it carried falls where it died
@@ -3896,12 +3947,14 @@ const PASS_CELL_M := 64.0
 var _in_pass: bool = false
 var _pass_rows: Dictionary = {}   # animal id -> its row, this pass
 var _pass_grid: Dictionary = {}   # Vector2i cell -> [animal ids], this pass
+var _pass_burrows: Dictionary = {}   # Vector2i cell -> [burrow positions], this pass (burrows_near: no walk of every animal per player)
 
 
 func begin_send_pass() -> void:
 	_in_pass = true
 	_pass_rows = {}
 	_pass_grid = {}
+	_pass_burrows = {}
 
 	for id in animals:
 		var pos: Vector3 = animals[id]["pos"]
@@ -3911,12 +3964,22 @@ func begin_send_pass() -> void:
 			_pass_grid[cell] = []
 
 		_pass_grid[cell].append(id)
+		var b: Vector3 = animals[id].get("burrow", Vector3.INF)
+
+		if b != Vector3.INF:
+			var b_cell: Vector2i = Vector2i(floori(b.x / PASS_CELL_M), floori(b.z / PASS_CELL_M))
+
+			if not _pass_burrows.has(b_cell):
+				_pass_burrows[b_cell] = []
+
+			_pass_burrows[b_cell].append(b)
 
 
 func end_send_pass() -> void:
 	_in_pass = false
 	_pass_rows = {}
 	_pass_grid = {}
+	_pass_burrows = {}
 
 
 # The ids in the grid cells that touch the square round `point` of half-side `radius` (rows_near still checks each distance).
@@ -3986,6 +4049,9 @@ func rows_near(point: Vector3, radius_m: float = -1.0, cap: int = -1, far_too: b
 
 			if planned != null:
 				row.append(planned)
+
+			if bool(a.get("saddled", false)):
+				row.append(true)   # protocol 194: a tame horse wearing a riding saddle (server_taming _ride_act): a bool, the row's only one, before the health share
 
 			if a.has("hp_max") and float(a["hp"]) < float(a["hp_max"]):
 				row.append(maxf(snappedf(float(a["hp"]) / maxf(float(a["hp_max"]), 0.01), 0.1), 0.1))   # hurt: its health share, always the last field and a float
@@ -4102,6 +4168,7 @@ func _bolt(a: Dictionary, from: Vector3, def: Dictionary) -> void:
 	a.erase("come_in")   # scared off, it does not walk back in to the player it ran from
 	a.erase("startle")   # whatever sent it off (the stare's end, an alarm, a wound), the stare is over
 	a.erase("bay")
+	a.erase("cornered")   # running again: it has a way out
 	a.erase("bedded")   # pushed from its bed it runs on (gap 8)
 
 	if def.has("flight") and flight != null:
@@ -4164,12 +4231,20 @@ func _flee_target(a: Dictionary, from: Vector3, away: Vector2, def: Dictionary, 
 			# (Dave 25 Nov 2026: a bear "should have run away unless it was starving or trapped").
 			var trap: Dictionary = def.get("defend", {})
 
-			if bool(trap.get("trapped_fights", false)) and Vector2(from.x - a["pos"].x, from.z - a["pos"].z).length() <= float(trap.get("corner_m", 7.0)) and big_game.warn(a, from, float(trap.get("corner_warn_s", 1.2)), true):
+			# Any animal that may fight does too (Dave 22 Dec 2026: backed into a corner it turns aggressive, a torch or not). The corner is
+			# measured to the nearest player (`from` can be a fire). Hob's horses never turn on anyone.
+			var fights: bool = bool(trap.get("trapped_fights", false))
+			var foe: Dictionary = big_game._nearest(a["pos"]) if not trap.is_empty() and not a.has("hob") else {}
+
+			if foe.is_empty() and fights and not a.has("hob"):
+				foe = {"pos": from}   # no player list (tests, a tool): a bear still turns on what it fled, as before
+
+			if not foe.is_empty() and (fights or may_attack(a)) and Vector2(foe["pos"].x - a["pos"].x, foe["pos"].z - a["pos"].z).length() <= float(trap.get("corner_m", 7.0)) and big_game.cornered(a, func(): return big_game.warn(a, foe["pos"], float(trap.get("corner_warn_s", 1.2)), fights)):
 				return
 
 			# Any other kind with nowhere to go and the player on it lashes out once to get free, then runs (gap 3: a cornered deer strikes
-			# with its fore hooves, a kangaroo kicks); one that may fight warns first, as it always has.
-			if not trap.is_empty() and big_game.break_away(a, from):
+			# with its fore hooves, a kangaroo kicks); one that may fight warns first, as it always has. Cornered: a torch does not stop it.
+			if not trap.is_empty() and not a.has("hob") and big_game.cornered(a, func(): return big_game.break_away(a, from)):
 				return
 
 			a["state"] = ALERT   # cornered: it stands at bay facing the threat, not spinning (_at_bay), then tries again
@@ -6038,6 +6113,22 @@ func _thunder_tick(players: Array) -> void:
 
 
 # What a thief carried falls where it is: gear taken off remains keeps its wear and quality ([number, count, {"wear", "inst"}]).
+# On shutdown a thief's loot is in no save, so a restart never loses it (animals audit 2-5): a goblin's goes on its den pile
+# (hoard life, as when it gets home), any other's falls where it stands.
+func drop_all_loot() -> void:
+	for id in animals:
+		var a: Dictionary = animals[id]
+
+		if not a.has("loot"):
+			continue
+
+		if goblins != null and species_def(str(a["sp"])).has("den_life"):
+			goblins.stash(a)
+		else:
+			_drop_carried(a)
+			a.erase("loot")
+
+
 func _drop_carried(a: Dictionary) -> void:
 	var loot: Array = a["loot"]
 

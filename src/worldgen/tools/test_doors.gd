@@ -17,8 +17,9 @@ const Net := preload("res://src/stream/terrain_net.gd")
 
 const TIERS := ["crude", "rustic", "refined", "sturdy", "superior", "engineered", "fortified"]
 const OPENINGS := ["single", "double", "single_arched", "double_arched"]
-const OPENING_WIDTH := {"single": 1.0, "double": 2.0, "single_arched": 1.0, "double_arched": 2.0}
-const FRAME_WIDTH := {"single": 2.0, "double": 4.0, "single_arched": 2.0, "double_arched": 4.0}
+const OPENING_WIDTH := {"single": 1.0, "double": 2.0, "single_arched": 1.0, "double_arched": 2.0, "barn": 3.2}
+const FRAME_WIDTH := {"single": 2.0, "double": 4.0, "single_arched": 2.0, "double_arched": 4.0, "barn": 4.0}
+const ALL_OPENINGS := ["single", "double", "single_arched", "double_arched", "barn"]   # the four of every tier and the Rustic barn doors (R-BUILD-BARN-DOORS)
 const LEGACY := {"thatch_doorway_open": "thatch_doorway", "log_doorway_open": "log_doorway", "door_open": "doorway_section", "stone_doorway_open": "stone_doorway",
 	"brick_doorway_open": "brick_doorway", "engineered_doorway_open": "engineered_doorway", "fortified_doorway_open": "fortified_doorway",
 	"double_doorway_open": "double_doorway",
@@ -81,7 +82,7 @@ func _frame_for(frames: Dictionary, opening: String) -> String:
 
 func _data_checks(structures: Dictionary) -> void:
 	var doors: Dictionary = _shut_doors(structures)
-	check(doors.size() == 28, "there are 28 doors: 7 tiers x 4 openings (%d)" % doors.size())
+	check(doors.size() == 29, "there are 29 doors: 7 tiers x 4 openings and the Rustic barn doors (%d)" % doors.size())
 	var grid: Dictionary = {}
 	var states: Dictionary = {}
 
@@ -107,14 +108,14 @@ func _data_checks(structures: Dictionary) -> void:
 			check(grid.has("%s/%s" % [tier, shape]), "a %s %s door exists" % [tier, shape])
 
 	var frames: Dictionary = _frames(structures)
-	check(frames.size() >= 28, "there are doorway frames for all four openings and seven tiers (%d)" % frames.size())
+	check(frames.size() >= 29, "there are doorway frames for all four openings and seven tiers, and the barn doorway (%d)" % frames.size())
 
 	for kind in frames:
 		var row: Dictionary = frames[kind]
 		check(not row.has("use") and not row.has("toggle") and not bool(row.get("blocks_walk", false)) and str(row.get("piece_kind", "")) == "wall", "%s: an empty frame, no door, no use, never solid" % kind)
 		check(float(row.get("footprint_x", 0.0)) == float(FRAME_WIDTH.get(str(row["opening"]), -1.0)), "%s: %s frame, %.0f m piece" % [kind, row["opening"], float(row.get("footprint_x", 0.0))])
 
-	for shape in OPENINGS:
+	for shape in ALL_OPENINGS:
 		check(_frame_for(frames, shape) != "", "a frame with a %s opening exists" % shape)
 
 	for old in LEGACY:
@@ -133,7 +134,7 @@ func _rule_checks(cfg: Dictionary) -> void:
 	var frames: Dictionary = _frames(structures)
 	var at: Vector3 = Vector3(300.0, 10.0, 300.0)
 
-	for shape in OPENINGS:
+	for shape in ALL_OPENINGS:
 		var frame_kind: String = _frame_for(frames, shape)
 		var door_kind: String = ""
 
@@ -162,7 +163,7 @@ func _rule_checks(cfg: Dictionary) -> void:
 
 		check(Rules.blocked(cfg, kit, at, rows + [{"pos": at + Vector3(6.0, 0.0, 0.0), "state": int(structures[door_kind]["state"]), "yaw": 0.0}]) == "", "%s: a door in another doorway does not take this one" % door_kind)
 
-		for other in OPENINGS:
+		for other in ALL_OPENINGS:
 			if other == shape:
 				continue
 
@@ -374,6 +375,21 @@ func _server_checks(cfg: Dictionary) -> void:
 	items.action(1, Net.ACT_PICKUP, frame_id, 0, 0, Vector3.ZERO)
 	check(_find(items, "thatch_doorway", mix) != 0 and said.size() > 0 and str(said[-1]) == "Take the door out first.", "a doorway still a site with a door in it will not come down either (%s)" % (str(said[-1]) if said.size() > 0 else "nothing said"))
 	items._items[frame_id]["struct"].erase("site")
+
+	# Both blueprints, as a saved building plan lays them (Dave 18 Dec 2026, 13758): the door site in the doorway site comes down, then the doorway.
+	var plan_spot: Vector3 = Vector3(120.0, 10.0, 400.0)
+	_stand(items, plan_spot)
+	items.place_piece(1, "thatch_doorway_kit", plan_spot, 0)
+	_hang(items, "crude_door", plan_spot)
+	var plan_frame: int = _find(items, "thatch_doorway", plan_spot)
+	var plan_door: int = _find(items, "crude_door", plan_spot)
+	check(plan_frame != 0 and plan_door != 0, "a doorway and its door for the plan case")
+	items._items[plan_frame]["struct"]["site"] = {"bp": 32, "have": {}}
+	items._items[plan_door]["struct"]["site"] = {"bp": int(items._blueprint_of_kit["crude_door"]), "have": {}}
+	items.action(1, Net.ACT_PICKUP, plan_door, 0, 0, Vector3.ZERO)
+	check(_find(items, "crude_door", plan_spot) == 0 and _find(items, "thatch_doorway", plan_spot) != 0, "a door blueprint in a doorway blueprint comes down; the doorway stays")
+	items.action(1, Net.ACT_PICKUP, plan_frame, 0, 0, Vector3.ZERO)
+	check(_find(items, "thatch_doorway", plan_spot) == 0, "then the empty doorway blueprint comes down too")
 
 	var cases: Array = [["fortified_door_open", "thatch_doorway", mix]]
 

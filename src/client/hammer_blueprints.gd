@@ -30,7 +30,7 @@ const PLANS_TAB := "Saved plans"
 
 const DEFAULT_MODE := "repair"           # Dave 10 Nov 2026: a hammer first taken in hand (and after a game start) is on Repair, the first line of its list
 var tool: String = "hammer"              # whose list: "hammer" (every row without a "tool", with Repair, Save and plans) or "knife" (the rows with "tool": "knife")
-var mode: String = DEFAULT_MODE          # "place" (blueprints and saved plans), "save" (left click saves the building you aim at) or "repair" (left click repairs the piece you aim at)
+var mode: String = DEFAULT_MODE          # "place" (blueprints and saved plans), "save" (left click saves the building you aim at), "clear" (left click takes down the blueprints joined to the one you aim at) or "repair" (left click repairs the piece you aim at)
 var plan_picked: int = -1                # index of the saved plan chosen, -1 for none (picked then holds the plan's anchor blueprint)
 var plans = BuildingPlans.new()
 
@@ -152,8 +152,8 @@ func rows(hammer_tier: int) -> Array:
 	var out: Array = []
 
 	for row in _book:
-		if str(row["tool"]) != tool or (tool == "hammer" and int(row.get("hammer", 1)) > hammer_tier):
-			continue
+		if str(row["tool"]) != tool or (tool == "hammer" and int(row.get("hammer", 1)) > hammer_tier) or bool(row.get("plan_only", false)):
+			continue   # plan_only: a pipe run or tap blueprint, set down only by a saved plan (the hand lays pipes)
 
 		var parts: PackedStringArray = []
 		var needs: Array = []
@@ -289,7 +289,7 @@ func save_plan_near(structure_rows: Array, near: Vector3) -> Dictionary:
 		return {"ok": false, "why": "full"}
 
 	plans.save_file(_plans_path)
-	return {"ok": true, "name": str(plans.plans[index]["name"]), "pieces": plans.plans[index]["pieces"].size(), "skipped": int(found["skipped"])}
+	return {"ok": true, "name": str(plans.plans[index]["name"]), "pieces": plans.plans[index]["pieces"].size(), "skipped": int(found["skipped"]), "cut": bool(found.get("cut", false))}
 
 
 # The fixed lines above the list: what the tool does with no blueprint picked, and for the hammer "Save building plan".
@@ -298,7 +298,7 @@ func actions() -> Array:
 	if tool != "hammer":
 		return [{"kind": "repair", "name": "Knife", "text": "dress a kill, cut bark and carve. Pick a blueprint below to set down a shelf, tool rack or basket: it takes what it needs from your pack, the ground and your containers all around you", "can": true}]
 
-	return [{"kind": "repair", "name": "Hammer/Repair Tool", "text": "repair structures, place blueprints or harvest stones and ores. Left click a worn piece: it is mended from materials on the ground nearby, in containers or in your pack. Left click a blueprint: it takes what it still needs from your pack, the ground and your containers all around you. Left click a boulder: break stone and ore from it", "can": true}, {"kind": "save", "name": "Save building plan", "text": "then left click a building to keep all of it as a plan", "can": true}]
+	return [{"kind": "repair", "name": "Hammer/Repair Tool", "text": "repair structures, place blueprints or harvest stones and ores. Left click a worn piece: it is mended from materials on the ground nearby, in containers or in your pack. Left click a blueprint: it takes what it still needs from your pack, the ground and your containers all around you. Left click a boulder: break stone and ore from it", "can": true}, {"kind": "save", "name": "Save building plan", "text": "then left click a building to keep all of it as a plan", "can": true}, {"kind": "clear", "name": "Remove blueprints", "text": "then left click a blueprint, near or up to 40 m away: it and every blueprint of yours joined to it are taken down. You get back what was put in. Built pieces stay", "can": true}]
 
 
 # Whether a row is listed now: with words in the search box every group is searched (by the catalog name and the name as shown), else only the
@@ -350,7 +350,7 @@ static func _ordered_groups(groups: Array) -> Array:
 func pick(entry: Dictionary) -> void:
 	plan_picked = -1
 
-	if entry["kind"] == "save" or entry["kind"] == "repair":
+	if entry["kind"] in ["save", "repair", "clear"]:
 		mode = str(entry["kind"])
 		picked = 0
 	elif entry["kind"] == "plan":
@@ -737,10 +737,10 @@ func detail_text() -> String:
 		var plan: Dictionary = plans.plans[int(entry["index"])]
 		return "[b]%s[/b]\n\n%s\n\nDelete: remove this plan" % [str(plan["name"]), plan_text(plan)]
 
-	if kind == "repair" or kind == "save":
+	if kind in ["repair", "save", "clear"]:
 		return "[b]%s[/b]\n\n%s" % [str(entry["name"]), str(entry["text"]).left(1).to_upper() + str(entry["text"]).substr(1)]
 
-	var now: String = "Repair" if mode == "repair" else ("Save building plan" if mode == "save" else (str(plans.plans[plan_picked]["name"]) if plan_picked >= 0 and plan_picked < plans.plans.size() else display_name(name_of(picked))))
+	var now: String = "Repair" if mode == "repair" else ("Save building plan" if mode == "save" else "Remove blueprints" if mode == "clear" else (str(plans.plans[plan_picked]["name"]) if plan_picked >= 0 and plan_picked < plans.plans.size() else display_name(name_of(picked))))
 	return "[b]Now: %s[/b]\n\nPoint at a row to see what it needs. Type to search every group." % now
 
 

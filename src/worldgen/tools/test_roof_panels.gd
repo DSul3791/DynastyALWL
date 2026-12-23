@@ -131,7 +131,7 @@ func _snap_checks(cfg: Dictionary) -> void:
 	var wall_state: int = int(cfg["structures"]["wall_section"]["state"])
 	var top: Vector3 = Vector3(300.0, 14.3, 300.0)
 	var wall: Array = [{"pos": Vector3(300.0, 10.3, 300.0), "state": wall_state, "yaw": 0.0}]
-	var cursor: Vector3 = Vector3(300.1, 13.6, 300.1)
+	var cursor: Vector3 = Vector3(300.1, 14.3, 300.1)   # at the wall top's height, so the wheel decides (_hang_checks: aimed well below it a panel hangs)
 
 	for slope in KITS:
 		var kit: String = KITS[slope]
@@ -152,13 +152,14 @@ func _snap_checks(cfg: Dictionary) -> void:
 
 		var fell: Array = Rules.snap(cfg, kit, cursor, 0, wall, 1)
 		check(Rules.snap(cfg, kit, fell[0], int(fell[1]), wall, 0)[0] == fell[0], "%d degrees: a falling panel's middle sent with mode 0 (a replayed building plan) is still that falling panel" % slope)
+		check(Rules.snap(cfg, kit, fell[0] + Vector3(0.0, -0.2, 0.0), int(fell[1]), wall, 0)[0] == fell[0], "%d degrees: and so is one 0.2 m low (a plan set down on uneven ground, Dave 19 Dec 2026 town hall porch roof)" % slope)
 		var along: Array = Rules.snap(cfg, kit, cursor, 90, wall, 0)
 		check(not bool(along[2]), "%d degrees: looking along the wall top there is no edge across the facing, so it is not placed on one" % slope)
 
 	# Two walls 2 m apart: a panel from one reaches the other, and its own answer does not jump to the other wall.
 	var two: Array = wall + [{"pos": Vector3(300.0, 10.3, 298.0), "state": wall_state, "yaw": 0.0}]
 	var def45: Dictionary = Rules.structure_of_kit(cfg, "thatch_roof_kit")
-	var span: Array = Rules.snap(cfg, "thatch_roof_kit", Vector3(300.0, 13.6, 300.2), 0, two, 0)
+	var span: Array = Rules.snap(cfg, "thatch_roof_kit", Vector3(300.0, 14.3, 300.2), 0, two, 0)
 	check(Rules.snap(cfg, "thatch_roof_kit", span[0], 0, two, 0)[0] == span[0] and _near(_anchored_end(def45, span, 0), top), "between two walls the panel stays on the wall it was set on")
 
 	# A ceiling's edge: the 2 m floor piece's top edge.
@@ -176,7 +177,7 @@ func _snap_checks(cfg: Dictionary) -> void:
 	check(bool(steeper[2]) and _near(_anchored_end(def65, steeper, 0), high_end) and (steeper[0] as Vector3).z < 298.0, "a Roof 65 panel goes on up from the 45's high end (%s)" % str(steeper))
 	var ridge: Array = Rules.snap(cfg, "thatch_roof_kit", Vector3(300.0, 16.1, 298.2), 180, panel_rows, 1)
 	check(bool(ridge[2]) and _near(_anchored_end(def45, ridge, 1), high_end) and (ridge[0] as Vector3).z < 298.0 and (ridge[0] as Vector3).y < high_end.y, "facing back and falling, a panel on the high end is the ridge's other side (%s)" % str(ridge))
-	var under: Array = Rules.snap(cfg, "thatch_roof_kit", Vector3(300.0, 13.6, 300.3), 0, panel_rows, 0)
+	var under: Array = Rules.snap(cfg, "thatch_roof_kit", Vector3(300.0, 14.5, 300.3), 0, panel_rows, 0)
 	check(under[0] == first[0], "the wall top's own panel is taken: another on it is the same spot")
 	check(Rules.blocked(cfg, "thatch_roof_kit", first[0], panel_rows) == "close", "and the ghost says close, like the server")
 
@@ -208,10 +209,10 @@ func _server_checks() -> void:
 	check(_count(items, "wall_section") == 1, "a wall stands (its top is 4 m up)")
 	items.place_piece(1, "thatch_roof_kit", Vector3(203.0, 10.0, 205.0), 0)
 	check(_count(items, "thatch_roof") == 0 and said.size() > 0 and str(said[-1]).contains("rests on"), "a panel with nothing to rest on is refused, saying so (%s)" % (str(said[-1]) if said.size() > 0 else "nothing said"))
-	items.place_piece(1, "thatch_roof_kit", Vector3(200.0, 13.6, 200.1), 0, 0)
+	items.place_piece(1, "thatch_roof_kit", Vector3(200.0, 14.3, 200.1), 0, 0)
 	var rising: Array = _rows(items, "thatch_roof")
 	check(rising.size() == 1 and _near(rising[0], Vector3(200.0, 15.0, 199.0)), "a 45 panel rises from the wall top (%s)" % str(rising))
-	items.place_piece(1, "thatch_roof_kit", Vector3(200.0, 13.6, 200.1), 0, 0)
+	items.place_piece(1, "thatch_roof_kit", Vector3(200.0, 14.3, 200.1), 0, 0)
 	check(_count(items, "thatch_roof") == 1, "a second on the same spot is refused")
 	items.ground_height = func(_x, _z): return 13.4   # ground just under the wall top (14.0): a falling Roof 65's low end (13.07) is under it
 	items.place_piece(1, "thatch_roof_65", Vector3(200.0, 13.6, 200.1), 0, 1)
@@ -315,7 +316,7 @@ func _tier_checks(cfg: Dictionary) -> void:
 	var wall_state: int = int(cfg["structures"]["wall_section"]["state"])
 	var top: Vector3 = Vector3(300.0, 14.3, 300.0)
 	var wall: Array = [{"pos": Vector3(300.0, 10.3, 300.0), "state": wall_state, "yaw": 0.0}]
-	var cursor: Vector3 = Vector3(300.1, 13.6, 300.1)
+	var cursor: Vector3 = Vector3(300.1, 14.3, 300.1)   # at the wall top's height, so the wheel decides (_hang_checks: aimed well below it a panel hangs)
 
 	for id in TIERS:
 		var tier: String = TIERS[id][0]
@@ -374,7 +375,7 @@ func _tier_checks(cfg: Dictionary) -> void:
 		var rise_65: float = Rules.roof_panel_rise(cfg["structures"][id + "_65"])
 		server.report_position(1, Vector3(x, 10.0, 402.0))
 		server.place_piece(1, "wall_section_kit", Vector3(x, 10.0, 400.0), 0)
-		server.place_piece(1, kit45, Vector3(x, 13.6, 400.1), 0, 0)
+		server.place_piece(1, kit45, Vector3(x, 14.3, 400.1), 0, 0)
 		var rising: Array = _rows(server, id)
 		check(rising.size() == 1 and _near(rising[0], Vector3(x, 15.0, 399.0)), "%s: placed, it rises from the wall top (%s)" % [id, str(rising)])
 		server.report_position(1, Vector3(x, 12.0, 402.0))   # stand higher: the 45 panel's high end is 6 m up
@@ -638,7 +639,7 @@ func _reshape_checks(cfg: Dictionary) -> void:
 	server.peer_connected_hello(1, "roofpanelkey5")
 	server.report_position(1, Vector3(700.0, 10.0, 702.0))
 	server.place_piece(1, "wall_section_kit", Vector3(700.0, 10.0, 700.0), 0)
-	server.place_piece(1, "thatch_roof_65", Vector3(700.0, 13.6, 700.1), 0, 0)
+	server.place_piece(1, "thatch_roof_65", Vector3(700.0, 14.3, 700.1), 0, 0)
 	var now: Array = _rows(server, "thatch_roof_65")
 	check(now.size() == 1 and _near(now[0], Vector3(700.0, 14.0 + n, 699.0)), "a Roof 65 rises from the wall top at the lower slope (%s)" % str(now))
 
@@ -914,6 +915,8 @@ func _run() -> void:
 	_server_checks()
 	_tier_checks(cfg)
 	_hip_checks(cfg)
+	_eave_checks(cfg)
+	_hang_checks(cfg)
 	_valley_checks(cfg)
 	_reshape_checks(cfg)
 	_gable_checks(cfg)
@@ -927,3 +930,39 @@ func _run() -> void:
 
 	print("test_roof_panels: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
+
+
+# A roof corner under the eaves (Dave 19 Dec 2026, the barn): where two panels fall outward from the wall tops at a building's corner, the corner
+# square outside it takes a corner of their slope, its middle half its rise under the wall tops, its faces rising back to the building.
+func _eave_checks(cfg: Dictionary) -> void:
+	var wall_state: int = int(cfg["structures"]["wall_section"]["state"])
+	var walls: Array = [{"pos": Vector3(300.0, 10.3, 300.0), "state": wall_state, "yaw": 0.0}, {"pos": Vector3(299.0, 10.3, 301.0), "state": wall_state, "yaw": 90.0}]
+	var def: Dictionary = Rules.structure_of_kit(cfg, "thatch_roof_corner_kit")
+
+	for panel_kind in ["thatch_roof", "thatch_roof_65"]:
+		var r: float = Rules.roof_panel_rise(cfg["structures"][panel_kind]) * 0.5
+		var state: int = int(cfg["structures"][panel_kind]["state"])
+		var a: Dictionary = {"pos": Vector3(300.0, 14.3 - r, 299.0), "state": state, "yaw": 180.0}   # falls -z off the yaw 0 wall
+		var b: Dictionary = {"pos": Vector3(298.0, 14.3 - r, 301.0), "state": state, "yaw": 270.0}   # falls -x off the yaw 90 wall
+		var want: String = "thatch_roof_corner" if panel_kind == "thatch_roof" else "thatch_roof_corner_65"
+		var picked: Array = Rules.roof_hip_pick(cfg, def, Vector3(298.1, 13.4, 299.1), 0, walls + [a, b])
+		check(picked.size() == 3 and str(picked[2]) == want and _near(picked[0], Vector3(298.0, 14.3 - r, 299.0)) and int(picked[1]) == 180, "%s: an eave corner between two falling panels (%s)" % [panel_kind, str(picked)])
+		check(_near(Rules.roof_hip_pick(cfg, def, picked[0], 0, walls + [a, b])[0], picked[0]), "%s: the eave corner snaps to itself" % panel_kind)
+		check(Rules.roof_hip_pick(cfg, def, Vector3(298.1, 13.4, 299.1), 0, walls + [a]).is_empty(), "%s: one falling panel alone gives no eave corner" % panel_kind)
+
+
+# A panel hangs down from an edge when aimed well under it (Dave 19 Dec 2026: "they should also be able to hang down and connect on the top side"),
+# whatever the wheel: a Roof 45 eave aimed at its own middle outside the wall, 1 m under the wall top, hangs from the wall top, not from a ceiling edge.
+func _hang_checks(cfg: Dictionary) -> void:
+	var wall_state: int = int(cfg["structures"]["wall_section"]["state"])
+	var wall: Array = [{"pos": Vector3(300.0, 10.3, 300.0), "state": wall_state, "yaw": 0.0}]
+	var def45: Dictionary = Rules.structure_of_kit(cfg, "thatch_roof_kit")
+	var top: Vector3 = Vector3(300.0, 14.3, 300.0)
+	var hung: Array = Rules.snap(cfg, "thatch_roof_kit", Vector3(300.0, 13.4, 301.1), 0, wall, 0)
+	check(bool(hung[2]) and _near(_anchored_end(def45, hung, 1), top) and _near(hung[0], Vector3(300.0, 13.3, 301.0)), "wheel on rising, aimed under the wall top outside: it hangs from the wall top (%s)" % str(hung))
+	var risen: Array = Rules.snap(cfg, "thatch_roof_kit", Vector3(300.0, 15.2, 299.1), 0, wall, 1)
+	check(bool(risen[2]) and _near(_anchored_end(def45, risen, 0), top), "wheel on hanging, aimed over the wall top: it rises from it (%s)" % str(risen))
+	# The loft: a ceiling at the wall's foot level inside, 0.1 m off the plan's exact spot (a foundation seated a little lower): still the wall top.
+	var loft: Array = wall + [{"pos": Vector3(300.0, 10.3, 299.0), "state": int(cfg["structures"]["floor_section"]["state"]), "yaw": 0.0}]
+	var eave: Array = Rules.snap(cfg, "thatch_roof_kit", Vector3(300.0, 13.2, 301.0), 0, loft, 0)
+	check(bool(eave[2]) and _near(_anchored_end(def45, eave, 1), top), "an eave sent a little off its spot hangs from the wall top, not from the loft floor's edge (%s)" % str(eave))

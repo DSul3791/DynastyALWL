@@ -273,7 +273,7 @@ func use(peer: int, id: int, it: Dictionary, def: Dictionary, choice: int = 0) -
 		if bool(def["smelt"].get("wind", false)):
 			host._say(peer, "It is lit. %s" % ("Its windmill turns: it smelts the ore in it." if _wind_turns(def, it["pos"]) else "The wind is too weak to turn its windmill: it waits."))
 		elif bool(def["smelt"].get("bellows", false)):
-			host._say(peer, "It is lit: it smelts the ore in it. Press E to work the bellows (iron needs them).")
+			host._say(peer, "It is lit: it smelts the ore in it. Press E to work the bellows (iron and glass need them).")
 		else:
 			host._say(peer, "It is lit: it smelts the ore in it; the ingots drop in front.")
 

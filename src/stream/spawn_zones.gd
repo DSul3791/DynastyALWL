@@ -29,7 +29,7 @@ static func counts(entry: Dictionary) -> bool:
 		return false
 
 	var row: Dictionary = entry["struct"]
-	return not bool(row.get("transient", false)) and str(row.get("kind", "")) != "remains" and not row.has("on") and not TRAP_KINDS.has(str(row.get("kind", "")))   # "on": a crate riding a cart
+	return not bool(row.get("transient", false)) and not ["remains", "old_chest", "old_remains"].has(str(row.get("kind", ""))) and not row.has("on") and not TRAP_KINDS.has(str(row.get("kind", "")))   # "on": a crate riding a cart
 
 
 func add(id: int, x: float, z: float) -> void:

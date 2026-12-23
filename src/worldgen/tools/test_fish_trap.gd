@@ -208,6 +208,13 @@ func _init() -> void:
 	items._chest_of(1, trap_id)   # E: the hours since it was last looked at are fished now
 	check(_fish_in(box) == 0 and items.fish_stock(trap_cell) == 10, "a full trap catches no more")
 
+	# A town fisher's trap (Town trades T6): a player cannot open it (the town's catch is the fisher's, as the town snares).
+	var owner_was: String = str(items._items[trap_id]["struct"].get("owner", ""))
+	items._items[trap_id]["struct"]["owner"] = "town:town_1"
+	said.clear()
+	check(items._chest_of(1, trap_id) == null and said.has("This is a town fish trap. The town fisher checks it."), "a town fish trap does not open to a player (%s)" % str(said))
+	items._items[trap_id]["struct"]["owner"] = owner_was
+
 	# Bait: hour_chance 0 and bait_chance 1, so only a baited trap catches, and the catch eats the bait.
 	_empty(box)
 	cfg["trap"]["hour_chance"] = 0.0

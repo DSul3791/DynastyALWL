@@ -146,3 +146,15 @@ Wall 2x2 and Wall 2x1 for the seven tiers, in this order (Crude 2x2, Crude 2x1, 
 
 ## New wall sizes, PR 2 (Dave 13 to 14 Dec 2026, R-BUILD-WALL-SIZES, `design/newWallPlan.md` section 8 item 2)
 Window 2x2, Pillar 2 m and Pillar 1 m for the seven tiers, in this order for each tier (Crude, Rustic, Refined, Sturdy, Superior, Engineered, Fortified): items 1712-1732 (`thatch_window_2x2`, `thatch_pillar_2m`, `thatch_pillar_1m`, `log_window_2x2` ... `fortified_pillar_1m`; items.json and gathered.json next_number 1733), blueprints 444-464 (next_number 465), structure states 569-589. No recipe, no kit: the hammer builds them. Next free: item 1733, blueprint 465, structure state 590. PR 3 (the saved-world load step) takes no number; the save header gets the flags `walls_4m` and `walls_4m_notes`, and a structure row gets a 26th column `paid_cost`.
+
+## Square timber beams (Dave 19 Dec 2026, R-BUILD-BEAMS)
+Items 1771-1778, blueprints 477-484, structure states 601-608, in this order: `log_beam_2m`, `log_upright_beam_2m`, `log_beam_4m`, `log_upright_beam_4m`, `log_beam_8m`, `log_upright_beam_8m`, `log_beam_12m`, `log_upright_beam_12m` (items.json and gathered.json next_number 1779, blueprints next_number 485). No recipe, no kit: the hammer builds them. Next free: item 1779, blueprint 485, structure state 609.
+
+## Triangle foundations and ceilings (Dave 19 Dec 2026, R-BUILD-TRIANGLES)
+Items 1779-1791, blueprints 485-497, structure states 609-621, in this order: `thatch_triangle_foundation`, `log_triangle_foundation`, `wood_triangle_foundation`, `stone_triangle_foundation`, `brick_triangle_foundation`, `engineered_triangle_foundation`, `fortified_triangle_foundation`, `log_triangle_ceiling`, `wood_triangle_ceiling`, `stone_triangle_ceiling`, `brick_triangle_ceiling`, `engineered_triangle_ceiling`, `fortified_triangle_ceiling` (items.json and gathered.json next_number 1792, blueprints next_number 498). No recipe, no kit: the hammer builds them. Next free: item 1792, blueprint 498, structure state 622.
+
+## Triangle roofs (Dave 20 Dec 2026, R-BUILD-TRIANGLES)
+Items 1797-1810, blueprints 498-511, structure states 622-635, in this order, Roof 45 then Roof 65 for each tier: `thatch_triangle_roof`, `thatch_triangle_roof_65`, `log_triangle_roof`, `log_triangle_roof_65`, `wood_triangle_roof`, `wood_triangle_roof_65`, `stone_triangle_roof`, `stone_triangle_roof_65`, `brick_triangle_roof`, `brick_triangle_roof_65`, `engineered_triangle_roof`, `engineered_triangle_roof_65`, `fortified_triangle_roof`, `fortified_triangle_roof_65` (items 1792-1796 are the beast master's animals; items.json and gathered.json next_number 1811, blueprints next_number 512). No recipe, no kit: the hammer builds them. Next free: item 1811, blueprint 512, structure state 636.
+
+## Barn doorway and barn doors (Dave 20 Dec 2026, R-BUILD-BARN-DOORS)
+Items 1811-1812, blueprints 512-513, structure states 636-638: `log_barn_doorway` (item 1811, blueprint 512, state 636), `rustic_barn_door` (item 1812, blueprint 513, states 637 shut and 638 open).

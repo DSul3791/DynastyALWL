@@ -4,8 +4,9 @@ extends SceneTree
 # real seed; a planting spot takes a pinch, crops.json sow_seeds), and a server restart after every stage: nothing lost, nothing doubled.
 #   1. gather wild seed from tall grass: hundreds of seeds, one pack slot, a few grams;
 #   2. till a 2 x 2 patch with the hoe and sow it in one Plant grid click: four pinches taken, the player told how many;
-#   3. grow it through wet days to ripe; 4. harvest with the sickle: grain, straw and plenty of seed back;
-#   5. replant the patch from the harvest; 6. store the grain and seed in a Storage barrel; 7. grind flour at a quern;
+#   3. grow it through wet days to ripe; 4. harvest with the sickle: sheaves and straw; 4b. thresh the sheaves by hand into grain
+#   (grain loop, Dave 18 Dec 2026: real grain, one a plant); 5. replant the patch from the grain, one grain a plant;
+#   6. store the grain in a Storage barrel; 7. grind flour at a quern;
 #   and a restart between each, comparing the pack, the barrel and the beds before and after.
 #   godot --headless --path . --script res://src/worldgen/tools/test_farm_loop.gd
 
@@ -53,6 +54,12 @@ func make():
 
 func n(id: String) -> int:
 	return items.table.number_of(id)
+
+
+# Grain sown in one spot: one grain a plant (crops.json plant_m, FarmRules.sow_count; Dave 18 Dec 2026).
+func pinch_grain() -> int:
+	var side: int = roundi(1.0 / float(items._crop_table()["wheat"]["plant_m"]))
+	return side * side
 
 
 func count(id: String) -> int:
@@ -223,51 +230,80 @@ func _init() -> void:
 	check(ripe == 4, "after its grow days with rain the four beds are ripe (%d)" % ripe)
 	restart("ripe")
 
-	# 4. Harvest with the sickle in the pack: grain, straw and seed back by the pinch.
-	var grain_before: int = count("wheat")
+	# 4. Harvest with the sickle in the pack: sheaves and straw, no loose seed (grain loop, Dave 18 Dec 2026).
+	var sheaf_before: int = count("wheat_sheaf")
 	var straw_before: int = count("straw")
 	seed_before = count("wheat_seeds")
-	var back: Array = items._crop_table()["wheat"]["seeds_back"][1]
 
 	for bed in patch_beds():
 		items.harvest(1, items.inventory_of(1), bed)
 
+	var sheaves: int = count("wheat_sheaf") - sheaf_before
 	check(items._crops.is_empty(), "the four beds are harvested")
-	check(count("wheat") - grain_before == 4 * int(items._crop_table()["wheat"]["yields"][0][1]), "the full grain (%d)" % (count("wheat") - grain_before))
+	var row: Array = items._crop_table()["wheat"]["yields"][0]
+	check(sheaves >= 4 * int(row[1]) and sheaves <= 4 * int(row[row.size() - 1]), "the full sheaves, one a plant, about 9 in 10 of the grain sown (%d)" % sheaves)
 	check(count("straw") > straw_before, "and straw (%d)" % (count("straw") - straw_before))
-	var seed_back: int = count("wheat_seeds") - seed_before
-	check(seed_back >= int(4.0 * float(back[0]) * 2.0 / 3.0) and seed_back <= int(4.0 * float(back[1]) * 1.5), "and plenty of seed back: %d (%d to %d a bed)" % [seed_back, int(back[0]), int(back[1])])
-	check(seed_back >= 12 * pinch("wheat"), "enough to sow the patch three times over (%d spots)" % int(float(seed_back) / float(pinch("wheat"))))
+	check(count("wheat_seeds") == seed_before, "and no loose seed: the grain is the seed")
 	restart("harvested")
 
-	# 5. Replant from the harvest.
-	seed_before = count("wheat_seeds")
+	# 4b. Thresh the sheaves by hand into grain.
+	var recipes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/recipes.json"))["recipes"]
+	var thresh: int = int(recipes["thresh_wheat"]["number"])
+	var grain_before: int = count("wheat")
+	var per_craft: int = int(recipes["thresh_wheat"]["needs"][0][1])
+	var all_crafts: int = floori(float(sheaves) / float(per_craft))
+	var crafts: int = all_crafts
+
+	while crafts > 0:   # the queue takes at most 20 at once (CRAFT_QUEUE_MAX_COUNT)
+		var batch: int = mini(crafts, 20)
+		items._last_queue_act.clear()
+		items.action(1, Net.ACT_CRAFT_QUEUE, thresh, 0, batch, CraftHand.at(items, 1, thresh))
+
+		for i in batch + 2:
+			items._craft_tick(float(recipes["thresh_wheat"]["craft_s"]) + 0.5)
+
+		crafts -= batch
+
+	var grain: int = count("wheat") - grain_before
+	var threshed: int = all_crafts * per_craft
+	check(count("wheat_sheaf") - sheaf_before == sheaves - threshed and grain == all_crafts * int(recipes["thresh_wheat"]["gives"][1]), "threshing gives the grain (%d from %d sheaves)" % [grain, threshed])
+	check(grain >= 4 * 4 * pinch_grain(), "at least four times the grain sown: the patch again and more to eat (%d spots)" % int(float(grain) / float(pinch_grain())))
+	restart("threshed")
+
+	# 5. Replant from the harvest's grain.
+	var grain_left: int = count("wheat")
 	items._last_dig.clear()
 	items.inventory_of(1).wear[hoe] = 0
-	check(items.plant_grid(1, items.inventory_of(1), hoe, n("wheat_seeds"), 202, Vector3(0.0, 10.0, 0.0)) == 4 and seed_before - count("wheat_seeds") == 4 * pinch("wheat"), "the harvest's seed sows the patch again")
+	check(items.plant_grid(1, items.inventory_of(1), hoe, n("wheat"), 202, Vector3(0.0, 10.0, 0.0)) == 4 and grain_left - count("wheat") == 4 * pinch_grain(), "the harvest's grain sows the patch again, one grain a plant")
 	restart("replanted")
 
-	# 6. Store the grain and the seed in a Storage barrel.
+	# 6. Store the grain in a Storage barrel, keeping enough for the quern.
+	var flour_need: int = int(recipes["flour_from_wheat"]["needs"][0][1])
 	var barrel: int = items.dev_place("storage_barrel@3,0,0")
 	items._items[barrel]["pos"] = Vector3(3.0, 10.0, 0.0)
 	items.report_position(1, Vector3(2.0, 10.0, 0.0))
-	var seeds_now: int = count("wheat_seeds")
 	var grain_now: int = count("wheat")
-	items.action(1, Net.ACT_CHEST_PUT, items.inventory_of(1).numbers.find(n("wheat_seeds")), barrel, seeds_now, Vector3.ZERO)
-	items.action(1, Net.ACT_CHEST_PUT, items.inventory_of(1).numbers.find(n("wheat")), barrel, grain_now - 3, Vector3.ZERO)
+	var to_store: int = grain_now - flour_need
+
+	for k in 8:   # a put moves one pack slot (a stack of 10,000 at most): one put a slot until the rest is stored
+		var moving: int = mini(to_store - (grain_now - count("wheat")), int(items.inventory_of(1).counts[items.inventory_of(1).numbers.find(n("wheat"))]))
+
+		if moving <= 0:
+			break
+
+		items.action(1, Net.ACT_CHEST_PUT, items.inventory_of(1).numbers.find(n("wheat")), barrel, moving, Vector3.ZERO)
+
 	var box: Dictionary = snapshot(barrel)["box"]
-	check(int(box.get("wheat_seeds", 0)) == seeds_now and count("wheat_seeds") == 0, "all %d seeds go into the barrel in one move" % seeds_now)
-	check(int(box.get("wheat", 0)) == grain_now - 3 and count("wheat") == 3, "the grain too, keeping 3 for the quern")
+	check(int(box.get("wheat", 0)) == grain_now - flour_need and count("wheat") == flour_need, "the grain goes into the barrel, keeping %d for the quern" % flour_need)
 	restart("stored", barrel)
 
 	# 7. Grind flour at a quern from the kept grain.
 	var quern: int = items.dev_place("quern@1,0,1")
 	items._items[quern]["pos"] = Vector3(1.0, 10.0, 1.0)
-	var recipes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/recipes.json"))["recipes"]
 	var flour_recipe: int = int(recipes["flour_from_wheat"]["number"])
 	items.action(1, Net.ACT_CRAFT_QUEUE, flour_recipe, 0, 1, CraftHand.at(items, 1, flour_recipe))
 	items._craft_tick(float(recipes["flour_from_wheat"]["craft_s"]) + 1.0)
-	check(count("flour") == int(recipes["flour_from_wheat"]["gives"][1]) and count("wheat") == 0, "the quern grinds the three grain into flour (%d flour)" % count("flour"))
+	check(count("flour") == int(recipes["flour_from_wheat"]["gives"][1]) and count("wheat") == 0, "the quern grinds the kept grain into flour (%d flour)" % count("flour"))
 	restart("ground", barrel)
 
 	print("test_farm_loop: ", "FAIL (%d)" % failures if failures > 0 else "ok")

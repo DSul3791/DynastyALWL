@@ -25,7 +25,7 @@ func near(a: Vector3, b: Vector3) -> bool:
 
 func _init() -> void:
 	var rows: Array = [
-		{"pos": Vector3(100.0, 10.3, 104.0), "state": 50, "yaw": 90.0, "piece": true},   # a log wall, a step above the floor
+		{"pos": Vector3(100.0, 10.3, 101.0), "state": 50, "yaw": 90.0, "piece": true},   # a log wall on the floor's edge, a step above it (footprints touch)
 		{"pos": Vector3(100.0, 10.0, 100.0), "state": 51, "yaw": 90.0, "piece": true},   # a log floor: the lowest, so the anchor
 		{"pos": Vector3(300.0, 10.0, 300.0), "state": 50, "yaw": 0.0, "piece": true},    # another house far away: not part of it
 		{"pos": Vector3(102.0, 10.0, 102.0), "state": 200, "yaw": 0.0, "piece": true},    # a Clay bloomery beside it (retired, Mission 001; the Large forge has a blueprint now): no blueprint, counted as skipped
@@ -38,9 +38,13 @@ func _init() -> void:
 	var plan: Dictionary = found["plan"]
 	check(int(plan["pieces"][0]["bp"]) == 17 and float(plan["pieces"][0]["dy"]) == 0.0, "the lowest piece is the anchor and comes first")
 	var back: Array = Plans.placements(plan, Vector3(100.0, 10.0, 100.0), 90.0)
-	check(near(back[1]["pos"], Vector3(100.0, 10.3, 104.0)) and int(back[1]["yaw"]) == 90 and int(back[0]["yaw"]) == 90, "placed where it stood, it lands where it stood")
+	check(near(back[1]["pos"], Vector3(100.0, 10.3, 101.0)) and int(back[1]["yaw"]) == 90 and int(back[0]["yaw"]) == 90, "placed where it stood, it lands where it stood")
 	var moved: Array = Plans.placements(plan, Vector3(50.0, 20.0, 60.0), 180.0)
-	check(near(moved[1]["pos"], Vector3(54.0, 20.3, 60.0)) and int(moved[1]["yaw"]) == 180, "set down turned half way round from yaw 90, the wall that was 4 m one way is 4 m the other (%s)" % str(moved[1]["pos"]))
+	check(near(moved[1]["pos"], Vector3(51.0, 20.3, 60.0)) and int(moved[1]["yaw"]) == 180, "set down turned half way round from yaw 90, the wall that was 1 m one way is 1 m the other (%s)" % str(moved[1]["pos"]))
+	check(not back[0].has("lift"), "a captured plan carries no lift: its anchor stands where the wheel puts it")
+	var raised: Dictionary = {"name": "Raised", "pieces": [{"bp": 55, "dx": 0.0, "dy": 0.0, "dz": 0.0, "yaw": 0.0, "lift": 3}, {"bp": 16, "dx": 1.0, "dy": 0.6, "dz": 2.0, "yaw": 0.0}]}
+	var up: Array = Plans.placements(raised, Vector3(0.0, 5.0, 0.0), 0.0)
+	check(int(up[0].get("lift", 0)) == 3 and not up[1].has("lift"), "a raised plan's anchor keeps its own lift steps (Dave 19 Dec 2026, town hall: foundations 0.6 m up)")
 
 	var table = ItemTableScript.load_default()
 	var pack = InventoryScript.new(table)
@@ -129,5 +133,69 @@ func _init() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(two_path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(old_path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+	# Client audit 22 Dec 2026: "Save building plan" kept at most 160 pieces and joined anything within 6 m, so a town hall (642 pieces) or an
+	# inn lost most of itself, and a house beside another took both. Each town preset, stood up as it is built, with a copy of itself 1.5 m
+	# away, is saved whole and alone.
+	var cfg: Dictionary = PlacementRules.load_config()
+	var state_of: Dictionary = {}
+	var bp_state: Dictionary = list.bp_of_state()
+
+	for st in bp_state:
+		if not state_of.has(int(bp_state[st])):
+			state_of[int(bp_state[st])] = int(st)
+
+	for preset in ["house", "barn", "temple", "warehouse", "blacksmith_shop", "town_hall", "inn"]:
+		var plan_p: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/plans/%s.json" % preset))
+		var lo_x: float = INF
+		var hi_x: float = -INF
+
+		for spot in Plans.placements(plan_p, Vector3.ZERO, 0.0):   # the building's footprints from side to side
+			var def_p: Dictionary = PlacementRules.structure_of_state(cfg, int(state_of.get(int(spot["bp"]), -1)))
+
+			for local in PlacementRules.corners_of(def_p) if not def_p.is_empty() else [Vector2.ZERO]:
+				var corner: Vector2 = PlacementRules.world_of({"pos": spot["pos"], "yaw": float(spot["yaw"])}, local)
+				lo_x = minf(lo_x, corner.x)
+				hi_x = maxf(hi_x, corner.x)
+
+		var town_rows: Array = []
+		var listed_n: int = 0
+
+		for copy in 2:
+			var at: Vector3 = Vector3(1000.0 + float(copy) * (hi_x - lo_x + 1.5), 20.0, 1000.0)   # the copy's nearest footprint 1.5 m off this one's
+
+			for spot in Plans.placements(plan_p, at, 0.0):
+				if not state_of.has(int(spot["bp"])):
+					continue
+
+				var one: Dictionary = {"pos": spot["pos"], "state": int(state_of[int(spot["bp"])]), "yaw": float(spot["yaw"]), "piece": true}
+
+				if spot.has("len"):
+					one["len"] = float(spot["len"])
+
+				town_rows.append(one)
+				listed_n += 1 if copy == 0 else 0
+
+		var got_p: Dictionary = Plans.capture(town_rows, bp_state, Vector3(1000.0, 20.0, 1000.0), cfg)
+		var n_got: int = (got_p["plan"]["pieces"] as Array).size() if not got_p.is_empty() else 0
+		check(n_got == listed_n and not bool(got_p.get("cut", true)), "%s (%d pieces) is saved whole, without its neighbour 1.5 m away (%d saved)" % [preset, listed_n, n_got])
+
+	var too_wide: Array = []
+
+	for st in bp_state:
+		var def_w: Dictionary = PlacementRules.structure_of_state(cfg, int(st))
+
+		if 0.5 * Vector2(float(def_w.get("footprint_x", 0.0)), float(def_w.get("footprint_z", 0.0))).length() > Plans.REACH_MAX_M:
+			too_wide.append(str(def_w.get("kind", st)))
+
+	check(too_wide.is_empty(), "every piece a plan can hold reaches at most REACH_MAX_M from its middle, so the search finds its neighbours (%s)" % str(too_wide))
+
+	var big: Array = []
+
+	for i in Plans.MAX_PIECES + 20:
+		big.append({"pos": Vector3(float(i) * 2.0, 0.0, 0.0), "state": 50, "yaw": 0.0, "piece": true})   # no footprint known for a test state: the middle rule
+
+	var long_one: Dictionary = Plans.capture(big, {50: 16}, Vector3.ZERO, {"structures": {}})
+	check(bool(long_one.get("cut", false)) and (long_one["plan"]["pieces"] as Array).size() == Plans.MAX_PIECES, "a building past MAX_PIECES keeps MAX_PIECES and says it was cut")
 	print("test_building_plans: %d fail" % failures)
 	quit(1 if failures > 0 else 0)

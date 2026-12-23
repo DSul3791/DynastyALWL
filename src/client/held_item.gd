@@ -31,6 +31,7 @@ const SurveyLine := preload("res://src/shared/survey_line.gd")
 const StructureLookScript := preload("res://src/shared/structure_look.gd")
 const ArmsView := preload("res://src/client/character/arms_view.gd")
 const DynastyArmsScript := preload("res://src/client/character/dynasty_arms.gd")
+const FpLanternArm := preload("res://src/client/character/fp_lantern_arm.gd")
 
 const HOTBAR_FILE := "user://hotbar.txt"      # the chosen hotbar key is remembered between sessions
 const REST := Vector3(0.38, -0.32, -0.55)       # model offset from the camera
@@ -139,7 +140,11 @@ var held_slot: int:                       # that key's pack slot (InventoryView.
 var holding: bool = true                  # false after the held slot's key is pressed again: hands empty
 const HOTBAR_SLOTS := 10
 var aiming: bool = false
-const LANTERN_BAIL_M := 0.18             # basic_look.gd "lantern": the bail's top is this far above the look's middle; the fist holds the bail, the lantern hangs below
+const LANTERN_FP_REST := Vector3(-0.27, 0.16, -0.40)      # first person: where the lantern's ring is held, camera-local: in the left fist, held up so its body is on the left a little above eye level (Dave 21 Dec 2026)
+const LANTERN_FP_SHOULDER := Vector3(-0.38, 0.0, 0.08)   # first person, a lantern held: the left shoulder here, camera-local, out to the side and just behind the eye, so the upper arm stays out of view and the forearm comes in at the left edge at mid height (Lane A on #2756: nearer, the upper arm filled the left edge; lower, a thick forearm came up from the corner)
+const LANTERN_FP_WRIST := Vector3(-0.29, 0.13, -0.32)      # and the wrist here: 0.43 m from the shoulder, of the 0.47 m arm, so the arm is out forward and up with a slight bend at the elbow, the fist (the ring) at LANTERN_FP_REST
+const LANTERN_FP_SCALE := 0.4     # first person, the held lantern is drawn this size (Lane A on #2756: full size at arm's length it filled 40 percent of the screen's height; the arm cannot hold it farther out)
+const LANTERN_BAIL_M := 0.22             # basic_look.gd "lantern": the top ring is this far above the look's middle; the fist holds the ring, the lantern hangs below
 const TORCH_PLACE_M := 3.0                # how far the crosshair reaches to stick a torch in the ground or on a wall
 var off_key: int = -1                     # the hotbar key carried in the left hand (items with "offhand": true: torch, shield), -1 for none
 var off_slot: int:                        # that key's pack slot, -1 when it is empty or none
@@ -161,6 +166,7 @@ var _ground_below: Callable
 var held_light_budget: Callable          # () -> true when the held light may be on beside a nearby fire light (not at Low)
 var _model: Node3D
 var _arms                                 # first-person arms (Ragdoll.new(true)) on the camera; the held tool sits in its right hand
+var _lantern_arm                          # fp_lantern_arm.gd under the arms' skeleton: the left hand reaches the carried lantern's ring
 var _stop_t: float = 0.0                  # hit stop left, seconds
 var _shoulder_log: MeshInstance3D          # the log across the shoulder (set_shoulder)
 var _shoulder_log_two: MeshInstance3D      # the second log beside it
@@ -183,6 +189,7 @@ var _bow_cfg: Dictionary = {}               # data/items/bow.json, read on the f
 var _draw_t: float = -1.0                 # the bow up and drawing (Dave 10 Nov 2026: right mouse held): seconds since it went up, -1 when it is down
 var _aim_dir: Vector3 = Vector3.ZERO      # where the drawn bow points now: the middle of the view, which the sway and the pull turn (bow_view_turn)
 var _reticle = null                       # BowReticle: the cross while the bow is up
+var npc_aim_rows: Callable = Callable()      # () -> [position, ...] of the people drawn near (npc_view); set by the client scene (G7 slice 2: a blow at a townsperson)
 var animal_aim_rows: Callable = Callable()   # () -> [[position, heading, body_m], ...] of the animals drawn near; set by the client scene (aim assist)
 var rig_drawing: bool = false              # the shot runner's --shot-draw (look rig only): the bow is held up and drawing as if right were held, so the crosshair, sway and loosed arrows can be pictured
 var rig_keep_dark: bool = false            # the shot runner (look rig only), given a dark torch or lantern without --shot-lit: selecting it does not light it
@@ -221,7 +228,7 @@ var _blueprint_ok: bool = false
 var _ghost_on_base: bool = false           # the ghost is snapped to a base: a piece on a foundation, or a foundation beside another (the wheel does not lift it)
 var _placement: Dictionary = {}              # structures.json: footprints, gaps, caps (shared with the server's rules)
 var blueprint_state: String = ""            # what the ghost shows now: "open", "covered", "far", or a red reason of PlacementRules.reason_text / blocked(): "close", "overlap", "bed", "camp", "steep", "float", "water", "shallow", "onwater", "nofire", "notable", "taken", "nodoorway", "mismatch", "wheel_*" (tests read it)
-var _door_shape: String = ""                # the opening of the doorway a door's ghost is aimed at ("" for any other piece or no doorway): the words of "mismatch" and "taken"
+var _door_shape: String = ""                # the opening of the doorway a door's ghost is aimed at, or the glazing of a Metal window's window ("" for any other piece or no frame): the words of "mismatch" and "taken"
 var _blueprint_shape: Vector2 = Vector2(-1.0, -1.0)
 var _blueprint_next_msec: int = 0
 var blueprints = HammerBlueprints.new()      # the hammer's blueprint list (right click with a hammer in hand); the picked one is placed from the pack's materials, no kit item
@@ -294,6 +301,13 @@ func setup(inventory_view, terrain_net, camera: Camera3D, world_root: Node3D, hu
 	_arms.rotation_degrees.x = ARMS_PITCH_DEG
 	camera.add_child(_arms)
 	_arms.play("idle")
+	_lantern_arm = FpLanternArm.new()   # first person: the left hand holds a carried lantern out where the eye sees it
+	_lantern_arm.name = "LanternArm"
+	_arms.skeleton.add_child(_lantern_arm)
+	_lantern_arm.camera = camera
+	_lantern_arm.rest = LANTERN_FP_WRIST
+	_lantern_arm.pole_local = Vector3(-1.0, -0.6, 0.2)   # the elbow out to the left and down, so it stays off the view
+	_lantern_arm.shoulder_local = LANTERN_FP_SHOULDER
 
 	if not _arms.has_meta("own_hands"):    # Dave's hands have fingers of their own
 		_make_fist(_arms.hand_mount_r, Vector3(0.0, 0.0, -0.02))     # a closed hand, so the handle goes into a fist
@@ -416,14 +430,15 @@ func _relight_on_press(slot: int, quiet: bool = false) -> void:
 	if quiet or rig_keep_dark:
 		return   # the same key again puts the torch away; the look rig pictures a dark one as it is
 
-	# A lantern (buildables plan B4) burns behind its horn panes, so only water stops it lighting; a torch needs to be out of the rain too. Out of fuel, the
-	# server loads a candle or lamp oil from the pack, or says there is none.
+	# A hand lantern (buildables plan B4) has its flame shut in under the hood, so only water stops it lighting (Dave 20 Dec 2026: the oil lantern
+	# stays lit in the rain, and the candle lantern's tin keeps the rain off too). A torch (items.json rain_douses) needs to be out of the rain too. Out of fuel, the server loads a candle or lamp oil
+	# from the pack, or says there is none.
 	var lit_row: Dictionary = _inv.table.entry(relit)
 	var wet: String = str(light_block_fn.call()) if light_block_fn.is_valid() else ""
 
 	if wet == "water" or (wet == "rain" and bool(lit_row.get("rain_douses", false))):
 		if FlameRules.flame_word(lit_row) == "lantern":
-			_inv._on_notice("It is too wet to light the lantern. Get out of the water first.")
+			_inv._on_notice("It is too wet to light the lantern. Get out of the water first." if wet == "water" else "The rain is too heavy to light the lantern. Get under cover.")
 		else:
 			_inv._on_notice("It is too wet to light the torch. Get out of the water and the rain, or into a cave or under cover.")
 
@@ -658,7 +673,25 @@ func _save_plan_here() -> void:
 	if int(saved["skipped"]) > 0:
 		text += " (%d pieces a hammer does not place are left out)" % int(saved["skipped"])
 
+	if bool(saved.get("cut", false)):
+		text += ". The building is bigger than %d pieces: only the part nearest your aim is kept" % int(blueprints.plans.MAX_PIECES)
+
 	_inv._on_notice(text)
+
+
+# "Remove blueprints" (Dave 18 Dec 2026): the blueprint under the crosshair, up to the plan reach (the upper floor seen from the ground), goes to
+# the server, which takes it down with every blueprint of the player's own joined to it (server_items._clear_sites).
+func _clear_sites_here() -> void:
+	var from: Vector3 = _camera.global_position
+	var aim: Vector3 = -_camera.global_transform.basis.z
+	var hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + aim * PlacementRules.PLAN_REACH_M))
+	var id: int = _inv.site_on_ray(from, aim, PlacementRules.PLAN_REACH_M, from.distance_to(hit["position"]) if not hit.is_empty() else INF)
+
+	if id == 0:
+		_inv._on_notice("Aim at a blueprint")
+		return
+
+	_net.inventory_action.rpc_id(1, Net.ACT_CLEAR_SITES, id, 0, 0, Vector3.ZERO)
 
 
 # A saved plan placed: the anchor goes where the ghost is and the other pieces follow, one every PLAN_STEP_MSEC so nothing stalls a frame and
@@ -680,7 +713,7 @@ func _start_plan_place() -> void:
 		_inv._on_notice("%s holds only pieces a knife builds now. Pick them from the knife's list" % plan["name"])
 		return
 
-	_plan_queue[0]["lift"] = lift_steps
+	_plan_queue[0]["lift"] = clampi(int(_plan_queue[0].get("lift", 0)) + lift_steps, 0, PlacementRules.LIFT_MAX_STEPS)   # the plan's own lift (a raised building), plus the wheel
 	_inv._on_notice("Placing %s: %d pieces%s" % [plan["name"], _plan_queue.size(), " (%d left out: a knife builds them now)" % left_out if left_out > 0 else ""])
 
 
@@ -695,6 +728,12 @@ func _plan_step() -> void:
 
 	_plan_next_msec = now + PLAN_STEP_MSEC
 	var piece: Dictionary = _plan_queue.pop_front()
+
+	if piece.has("yaw_f"):   # a pipe run or a tap (Dave 19 Dec 2026): its length, slope and exact turn packed as Net.ACT_PLAN_PIPE reads them
+		var code: int = int(round(float(piece["len"]) * 1000.0)) + 100000 * int(round((float(piece["pitch"]) + 90.0) * 100.0))
+		_net.inventory_action.rpc_id(1, Net.ACT_PLAN_PIPE, int(piece["bp"]), code, int(round(float(piece["yaw_f"]) * 100.0)) % 36000, piece["pos"])
+		return
+
 	_net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, int(piece["bp"]), int(piece.get("lift", 0)) + PlacementRules.PLAN_PLACE_FLAG, int(piece["yaw"]), piece["pos"])   # the far pieces of a building are in reach (R-BUILD-SAVED-PLANS)
 
 
@@ -763,6 +802,9 @@ func turn_step(kit: String) -> int:
 
 	if kind == PlacementRules.ROOF_PANEL_KIND:
 		return 180
+
+	if kind == PlacementRules.ROOF_TRI_KIND:
+		return 120   # a triangle roof's low side goes to the next side of its triangle
 
 	return PlacementRules.FENCE_TURN_DEG if kind == PlacementRules.FENCE_KIND else 90
 
@@ -1227,6 +1269,31 @@ signal blow_landing(id: int, at: Vector3)   # a blow this screen sees land on an
 var _paced_ms: int = -100000   # when the last blow went that the server takes (it keeps the same clock: a blow inside recover_ms is dropped and does not restart it)
 
 
+# True when a drawn person stands in front within the held item's reach (as _animal_aimed; the server judges whom it hits and what it
+# costs: ServerNpcs.npc_along, ServerItems.town_harm). No predicted hit: a person's blow shows nothing ahead of the server.
+func _person_aimed() -> bool:
+	var bare: bool = held_number() == 0
+
+	if not npc_aim_rows.is_valid() or _camera == null or carrying_log or (not bare and _inv.is_broken(held_slot)):
+		return false
+
+	if _melee_cfg.is_empty():
+		_melee_cfg = MeleeRules.load_config()
+
+	var reach: float = float((_melee_cfg.get("bare_hand", {}) as Dictionary).get("reach_m", 1.8)) if bare else float(MeleeRules.blow(_inv.table.entry(held_id()), _melee_cfg)["reach_m"])
+	var eye: Vector3 = _camera.global_position
+	var look: Vector3 = -_camera.global_transform.basis.z
+	var flat: Vector2 = Vector2(look.x, look.z).normalized()
+
+	for at in npc_aim_rows.call():
+		var to: Vector2 = Vector2((at as Vector3).x - eye.x, (at as Vector3).z - eye.z)
+
+		if to.length() <= reach and (to.length() < 0.6 or to.normalized().dot(flat) > 0.82) and absf((at as Vector3).y - eye.y) < 3.5:
+			return true
+
+	return false
+
+
 # One blow at the animal in front with whatever is in hand: the server checks the item, the reach and the pace, and answers a hit with hit_number.
 func _melee_strike() -> void:
 	var seen: Array = seen_ms.call() if seen_ms.is_valid() else [0, 0]   # protocol 155: the blow is judged where this screen showed the animals
@@ -1542,7 +1609,7 @@ func mouse_button(button: int, pressed: bool) -> bool:
 
 	# A left click at an animal in reach strikes it with whatever is in hand (Dave 19 Nov 2026). The axe and pick strike at the impact of their
 	# swing (_strike); a spear jabs and a bow shoots as before; placing a piece or a blueprint, the hoe's list and the build screen keep their click.
-	if button == MOUSE_BUTTON_LEFT and pressed and not _is_axe() and not _is_spear() and not _is_bow() and not _blueprinting() and not _is_placeable() and not _pipe_hand() and not _hoe_menu_open and not blueprints.is_open and not _animal_aimed().is_empty():
+	if button == MOUSE_BUTTON_LEFT and pressed and not _is_axe() and not _is_spear() and not _is_bow() and not _blueprinting() and not _is_placeable() and not _pipe_hand() and not _hoe_menu_open and not blueprints.is_open and (not _animal_aimed().is_empty() or (_person_aimed() and not (_hammer_tier() > 0 and blueprints.mode in ["save", "repair", "clear"]))):   # a hammer repairing near a worker mends, it does not strike
 		_arm_play("use", 0.6)
 		_melee_strike()
 		return true
@@ -1550,13 +1617,15 @@ func mouse_button(button: int, pressed: bool) -> bool:
 	if _pipe_hand():
 		return _pipe_click(button, pressed)
 
-	if holding and _hammer_tier() > 0 and (blueprints.mode == "save" or blueprints.mode == "repair"):
+	if holding and _hammer_tier() > 0 and blueprints.mode in ["save", "repair", "clear"]:
 		if button == MOUSE_BUTTON_LEFT and pressed:
 			if blueprints.mode == "repair" and _boulder_aimed():   # Hammer/Repair Tool (Dave 15 Nov 2026): a boulder in reach is struck for stone and ore, never repaired
 				if _swing_t < 0.0:
 					_start_swing()
 			elif blueprints.mode == "repair":
 				_repair_here()
+			elif blueprints.mode == "clear":
+				_clear_sites_here()
 			else:
 				_save_plan_here()
 
@@ -2214,7 +2283,8 @@ func _pose_bow(state: String, draw: float, _delta: float) -> void:
 		if handle and not _fist_placed and _arms.has_method("fist_in_mount") and _arms.fist_in_mount() != Vector3.ZERO:
 			_arms.hand_mount_r.remove_child(_model)
 			_mount_model()
-		_arms.set_grip(bow and _first_person, (bow or handle) and _first_person, handle and not bow)   # Dave's hands close round the bow's grip and hook the string, and the right hand round a tool's handle (dynasty_arms.gd "grip", QA #139)
+		var ring_held: bool = _lantern_arm != null and _lantern_arm.lantern != null   # the left fist closed round a carried lantern's ring (Lane A on #2756: open over it)
+		_arms.set_grip((bow or ring_held) and _first_person, (bow or handle) and _first_person, handle and not bow)   # Dave's hands close round the bow's grip and hook the string, and the right hand round a tool's handle (dynasty_arms.gd "grip", QA #139)
 
 	if not bow:
 		return
@@ -2487,6 +2557,57 @@ func _over_tree(kit: String) -> bool:
 	return _tree_look_over
 
 
+# A saved plan's ghost (Dave 18 Dec 2026: the Office plan lost its front walls with no message; a tree and high ground refused pieces and the
+# ones above them had nothing to stand on): every piece is checked where it would go, as the server checks it, for a tree trunk through it
+# (PlacementRules.over_trunk) and, for a foundation, ground too far above or below (off_ground). Gives [pieces blocked, first piece's state].
+# Looked at again only when the ghost moves PLAN_LOOK_M, turns, or the plan or the trees change.
+const PLAN_LOOK_M := 0.25
+var _plan_look_key: Vector4 = Vector4.INF
+var _plan_look_plan: int = -1
+var _plan_look_version: int = -1
+var _plan_look: Array = [0, ""]
+var _plan_blocked_n: int = 0
+
+
+func _plan_blocked() -> Array:
+	var at: Vector3 = _blueprint_at
+	var key: Vector4 = Vector4(at.x, at.y, at.z, float(_blueprint_yaw))
+	var version: int = int(trunks_version.call()) if trunks_version.is_valid() else 0
+
+	if _plan_look_key.is_finite() and Vector3(key.x, key.y, key.z).distance_to(Vector3(_plan_look_key.x, _plan_look_key.y, _plan_look_key.z)) < PLAN_LOOK_M and key.w == _plan_look_key.w and blueprints.plan_picked == _plan_look_plan and version == _plan_look_version:
+		return _plan_look
+
+	_plan_look_key = key
+	_plan_look_plan = blueprints.plan_picked
+	_plan_look_version = version
+	var count: int = 0
+	var first: String = ""
+
+	for piece in blueprints.placements_of(blueprints.plan_picked, at, float(_blueprint_yaw)):
+		var kit: String = blueprints.kit_of(int(piece["bp"]))
+
+		if kit == "":
+			continue
+
+		var spot: Vector3 = piece["pos"]
+		var why: String = ""
+
+		if trunks_round.is_valid() and PlacementRules.over_trunk(_placement, kit, spot, deg_to_rad(float(piece["yaw"])), trunks_round.call(spot, PlacementRules.footprint_reach(_placement, kit))):
+			why = "tree"
+		elif bool(PlacementRules.structure_of_kit(_placement, kit).get("foundation", false)):
+			var terrain: float = _terrain_y(spot.x, spot.z, spot.y, 14.0)
+
+			if not is_nan(terrain):
+				why = PlacementRules.off_ground(_placement, kit, spot.y, terrain, false, false)
+
+		if why != "":
+			count += 1
+			first = why if first == "" else first
+
+	_plan_look = [count, first]
+	return _plan_look
+
+
 # The placement ghost for a held campfire: a ring on the ground where it would go, yellow in the open
 # and green under a tree's crown (Dave, 2026-10-20: fires under cover survive rain, open ones go out).
 # A left click on a red ghost says why it will not go down (Dave 5 Nov 2026: every placement that fails tells you the reason).
@@ -2677,11 +2798,11 @@ func _update_blueprint() -> void:
 	if bool(PlacementRules.structure_of_kit(_placement, kit).get("foundation", false)) and not bool(on_grid[2]):
 		_blueprint_at.y += float(lift_steps) * PlacementRules.LIFT_STEP_M
 	_blueprint.global_position = _blueprint_at
-	_blueprint.rotation.y = deg_to_rad(float(_blueprint_yaw)) if PlacementRules.structure_of_kit(_placement, kit).get("piece", false) or PlacementRules.structure_of_kit(_placement, kit).get("floor_grid", false) else _camera.global_rotation.y + deg_to_rad(float(build_turn))
+	_blueprint.rotation.y = deg_to_rad(float(_blueprint_yaw)) if PlacementRules.structure_of_kit(_placement, kit).get("piece", false) or PlacementRules.structure_of_kit(_placement, kit).get("floor_grid", false) or PlacementRules.in_frame(PlacementRules.structure_of_kit(_placement, kit)) else _camera.global_rotation.y + deg_to_rad(float(build_turn))   # Window shutters (not a piece) take the window's turn too
 	var on_base: bool = bool(on_grid[2])
 	_ghost_on_base = on_base
 	blueprint_state = PlacementRules.blocked(_placement, kit, _blueprint_at, _inv.placement_rows(), float(_blueprint_yaw))   # every fire and structure, at the turn it goes down at, as the server checks them
-	_door_shape = str(PlacementRules.doorway_fit(_placement, PlacementRules.structure_of_kit(_placement, kit), _blueprint_at, _inv.foundation_rows())["opening"]) if attach == PlacementRules.DOOR_ATTACH else ""
+	_door_shape = str(PlacementRules.doorway_fit(_placement, PlacementRules.structure_of_kit(_placement, kit), _blueprint_at, _inv.foundation_rows())["opening"]) if attach in [PlacementRules.DOOR_ATTACH, PlacementRules.WINDOW_ATTACH, PlacementRules.SHUTTERS_ATTACH] else ""
 
 	if attach == "table" and not on_base:
 		blueprint_state = "notable"   # a Serving Platter only goes on a table top (catalog phase 8)
@@ -2711,6 +2832,9 @@ func _update_blueprint() -> void:
 			var ground_probe: Callable = func(x: float, z: float) -> float: return _terrain_y(x, z, panel_at.y, 14.0)   # the terrain alone, as the server reads it (a 65 panel's low end can hang 10 m up)
 			blueprint_state = "buried" if PlacementRules.roof_panel_buried(_placement, kit, _blueprint_at, _blueprint_yaw, ground_probe) else ""
 
+	if not on_base and str(PlacementRules.structure_of_kit(_placement, kit).get("piece_kind", "")) == PlacementRules.ROOF_TRI_KIND:
+		blueprint_state = "notri"   # a triangle roof rests only over a triangle foundation on its supports (the server says the same)
+
 	if on_base and blueprint_state == "" and str(PlacementRules.structure_of_kit(_placement, kit).get("piece_kind", "")) == PlacementRules.PILLAR_KIND:
 		blueprint_state = "pillar_buried" if PlacementRules.pillar_buried(_placement, kit, _blueprint_at, _terrain_y(_blueprint_at.x, _blueprint_at.z, _blueprint_at.y, 14.0)) else ""   # a hung pillar goes into the ground by half its length at most
 
@@ -2724,6 +2848,12 @@ func _update_blueprint() -> void:
 
 			if not is_nan(middle):
 				_blueprint.global_position.y = PlacementRules.seated_ground(_placement, kit, _blueprint_at, deg_to_rad(float(_blueprint_yaw)), probe, middle)
+
+		if blueprint_state == "" and bool(PlacementRules.structure_of_kit(_placement, kit).get("foundation", false)):   # shown at the middle of its ground's high and low, as the server sets it (R-BUILD-FOUNDATION-LEVEL)
+			var level_y: float = PlacementRules.foundation_ground_y(_placement, kit, _blueprint_at, deg_to_rad(float(_blueprint_yaw)), probe)
+
+			if not is_nan(level_y):
+				_blueprint.global_position.y = level_y + float(lift_steps) * PlacementRules.LIFT_STEP_M
 
 		if blueprint_state == "" and PlacementRules.structure_of_kit(_placement, kit).has("needs_base_lift_m"):   # shown on its own foundation, as the server sets it
 			var base_y: float = PlacementRules.own_base_y(_placement, kit, _blueprint_at, deg_to_rad(float(_blueprint_yaw)), probe)
@@ -2775,6 +2905,15 @@ func _update_blueprint() -> void:
 	if blueprint_state == "":
 		var covered: bool = footprint != Vector2.ZERO or (_cover_at.is_valid() and _cover_at.call(_blueprint_at))
 		blueprint_state = "covered" if covered else "open"
+
+	_plan_blocked_n = 0
+
+	if (blueprint_state == "open" or blueprint_state == "covered") and blueprints.plan_picked >= 0:
+		var plan_check: Array = _plan_blocked()
+
+		if int(plan_check[0]) > 0:
+			_plan_blocked_n = int(plan_check[0])
+			blueprint_state = str(plan_check[1])   # the first piece's reason: the server would refuse it and leave the pieces on it unsupported
 
 	# The server refuses a spot more than PLACE_REACH_M (6 m) from the player's feet; the ghost's ray starts at the camera, which in third person
 	# is behind the body, so a green ghost could still be refused with "Too far to place that".
@@ -3006,7 +3145,7 @@ func _water_piece_state(kit: String) -> String:
 # The blow lands: what is in reach decides the sound. (Chopping trees and digging stone come with
 # tree-fall and the harvest of ground; for now the axe only swings and sounds.)
 func _strike() -> void:
-	if not _animal_aimed().is_empty():   # an animal in front takes the blow (Dave 19 Nov 2026: the axe did nothing to a pig)
+	if not _animal_aimed().is_empty() or _person_aimed():   # an animal (Dave 19 Nov 2026: the axe did nothing to a pig) or a person in front takes the blow
 		_melee_strike()
 		return
 
@@ -3251,6 +3390,7 @@ var garden_pick: String = ""             # Plant: the item id picked to plant (s
 var _hoe_menu_page: String = "modes"     # "modes" (HOE_MODES) or "garden" (what can be planted: the pack and the stock in reach)
 var _garden_rows: Array = []             # the plant list as shown: [{"id", "kind"}]
 var _hoe_menu_grey: Array = []           # per shown row: true when it cannot be planted now (out of season, or winter), drawn dim and not picked
+var glass_season_ahead: Callable = Callable()   # -> the season a month ahead where the player stands under glass, "" when not under glass (terrain_client)
 var season_now: Callable = Callable()    # -> "spring" | "summer" | "autumn" | "winter" (terrain_client: the season where the player stands, from the synced game clock); none: every row open
 var _hoe_menu_open: bool = false
 var _hoe_menu_index: int = 0
@@ -3521,6 +3661,11 @@ func _garden_row_open(n: int) -> bool:
 
 	if season == "" or n < 0 or n >= _garden_rows.size():
 		return true
+
+	var ahead: String = str(glass_season_ahead.call()) if glass_season_ahead.is_valid() else ""
+
+	if ahead != "":
+		return FarmRules.plantable_under_glass(_inv.crop_table(), str(_garden_rows[n]["id"]), str(_garden_rows[n]["kind"]), season, ahead)   # the server lets a greenhouse bed sow a month early
 
 	return FarmRules.plantable_now(_inv.crop_table(), str(_garden_rows[n]["id"]), str(_garden_rows[n]["kind"]), season)
 
@@ -4319,6 +4464,9 @@ func _caption() -> String:
 	if _blueprinting():
 		var text: String = "%s blueprint" % blueprints.name_of(blueprints.picked) if blueprints.plan_picked < 0 else "%s (%d pieces)" % [blueprints.plans.plans[blueprints.plan_picked]["name"], blueprints.plans.plans[blueprints.plan_picked]["pieces"].size()]
 
+		if _reason() != "" and _plan_blocked_n > 0:
+			return text + "   (red: %d piece%s blocked: %s)" % [_plan_blocked_n, "" if _plan_blocked_n == 1 else "s", _reason()]
+
 		if _reason() != "":
 			return text + "   (red: %s)" % _reason()
 
@@ -4337,6 +4485,9 @@ func _caption() -> String:
 
 	if _hammer_tier() > 0 and blueprints.mode == "save":
 		return "Save building plan: left click a building to keep it; right click: the menu"
+
+	if _hammer_tier() > 0 and blueprints.mode == "clear":
+		return "Remove blueprints: left click a blueprint to take it down with every blueprint of yours joined to it; right click: the menu"
 
 	if _is_placeable() and _reason() != "":
 		return "Red: %s" % _reason()
@@ -4693,11 +4844,17 @@ func _show_off_model(delta: float) -> void:
 
 	if flicker != null:
 		flicker.visible = rig_lit or not held_light_budget.is_valid() or held_light_budget.call() or not _inv.fire_light_near(_camera.global_position, 8.0)
-		# A lantern's flame is behind horn: it barely flickers.
-		flicker.light_energy = (1.6 + 0.06 * sin(float(Time.get_ticks_msec()) * 0.011)) if lantern else FlameRules.TORCH_LIGHT_ENERGY + FlameRules.TORCH_LIGHT_FLICKER * sin(float(Time.get_ticks_msec()) * 0.017)
+		# A lantern's flame is shut in its hood: it barely flickers. Its strength is the row's light_energy (candle dim, oil bright; Dave 20 Dec 2026).
+		flicker.light_energy = (_lantern_energy(_left_id()) + 0.06 * sin(float(Time.get_ticks_msec()) * 0.011)) if lantern else FlameRules.TORCH_LIGHT_ENERGY + FlameRules.TORCH_LIGHT_FLICKER * sin(float(Time.get_ticks_msec()) * 0.017)
 
 	if lantern:
 		_hang_lantern()
+
+	if _lantern_arm != null:
+		# First person: the left arm is out forward (LANTERN_FP_SHOULDER to LANTERN_FP_WRIST), its fist round the ring, the elbow a little down and out;
+		# the lantern then hangs from that fist. Put away (a bow drawn) or third person: the clip's arm.
+		var held_fp: bool = lantern and _first_person and _off_model.visible and _off_model.get_parent() == _camera
+		_lantern_arm.lantern = _off_model if held_fp else null
 
 	if _off_class() == "torch" and not _first_person and _avatar_rig != null and _off_model.get_parent() == _avatar_rig.hand_mount_l:
 		_stand_torch_upright()
@@ -4716,7 +4873,7 @@ func _lantern_in_left() -> bool:
 
 
 # A lantern hangs straight down from the fist by its bail whatever the hand's angle (first person and third): the model sits at the hand mount, upright in
-# the world. In first person without arms it stays at its rest spot by the camera.
+# the world. In first person it is held out at LANTERN_FP_REST by the camera (_mount_off_model), still upright.
 func _hang_lantern() -> void:
 	if not _off_model.is_inside_tree():
 		return
@@ -4724,7 +4881,7 @@ func _hang_lantern() -> void:
 	if _off_model.get_parent() != _camera:
 		_off_model.position = Vector3.ZERO
 
-	_off_model.global_basis = Basis.IDENTITY
+	_off_model.global_basis = Basis.IDENTITY.scaled(Vector3.ONE * (LANTERN_FP_SCALE if _off_model.get_parent() == _camera else 1.0))   # first person drawn smaller, as the tools are (ARMS_SCALE)
 	var fist: Node3D = _off_model.get_node_or_null(THIRD_FIST_NAME) as Node3D
 
 	if fist != null and fist.visible:
@@ -4781,9 +4938,11 @@ func _mount_off_model() -> void:
 	elif _arms != null:
 		mount = _arms.hand_mount_l
 
-	if mount == null:
+	if mount == null or (_first_person and _lantern_in_left()):
+		# First person, a lantern is held out low on the left where the eye sees it (Lane A on #2727, 20 Dec 2026: hung from the arms' hand it was below
+		# the view looking ahead). Its ring is the model's origin, so the ring sits LANTERN_FP_REST and the body hangs under it, upright (_hang_lantern).
 		_camera.add_child(_off_model)
-		_off_rest = Vector3(-0.35, -0.3, -0.55)
+		_off_rest = LANTERN_FP_REST if _lantern_in_left() else Vector3(-0.35, -0.3, -0.55)
 		_off_model.position = _off_rest
 		return
 
@@ -5107,7 +5266,8 @@ func _make_other_model() -> Node3D:
 
 
 # A lantern in the left hand (buildables plan B4): its look (basic_look.gd "lantern", Kathleen's) hanging from the bail, which is the model's origin. While it
-# burns its horn panes glow warm and it gives one light of the item's light_m (items.json: 8 m wooden, 14 m iron); a lantern that is out is the look alone.
+# burns it gives one light of the item's light_m and light_energy (items.json: candle 6 m dim, oil 18 m bright; Dave 20 Dec
+# 2026: "The candle ones would be dim, but the oil ones would be much brighter"); a lantern that is out is the look alone.
 func _make_lantern_model(id: String) -> Node3D:
 	var row: Dictionary = _inv.table.entry(id)
 	var lantern: Node3D = Node3D.new()
@@ -5120,33 +5280,59 @@ func _make_lantern_model(id: String) -> Node3D:
 	if not bool(row.get("flame", false)):
 		return lantern
 
-	# The candle or oil flame seen through the horn: a thin warm shell just outside the look's horn box (0.15 x 0.17 x 0.15), the frame standing proud of it.
-	var horn_glow: MeshInstance3D = MeshInstance3D.new()
-	var shell: BoxMesh = BoxMesh.new()
-	shell.size = Vector3(0.152, 0.172, 0.152)
+	# All metal, no glass (Dave 20 Dec 2026, the Paul Revere lantern): the flame shows only as warm points at the punched holes (basic_look lantern_holes).
+	var point: BoxMesh = BoxMesh.new()
+	point.size = BasicLook.LANTERN_HOLE
 	var glow: StandardMaterial3D = StandardMaterial3D.new()
-	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.albedo_color = Color(1.0, 0.65, 0.15, 0.45)
+	glow.albedo_color = Color(1.0, 0.75, 0.3)
 	glow.emission_enabled = true
 	glow.emission = Color(1.0, 0.65, 0.15)
-	glow.emission_energy_multiplier = 0.6
-	shell.material = glow
-	horn_glow.mesh = shell
-	horn_glow.position = body.position
-	horn_glow.layers = 2
-	horn_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	lantern.add_child(horn_glow)
+	glow.emission_energy_multiplier = 1.2
+	point.material = glow
+
+	var spots: Array = BasicLook.lantern_holes()
+	var many: MultiMesh = MultiMesh.new()   # one node and one draw for all the holes (other players carry lanterns too)
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = point
+	many.instance_count = spots.size()
+
+	for k in spots.size():
+		many.set_instance_transform(k, (spots[k] as Transform3D).translated_local(Vector3(0.0, 0.0, 0.0015)))   # 1.5 mm out from the look's own hole: no surface fight (Lane A on #2727)
+
+	var holes: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	holes.multimesh = many
+	holes.position = body.position
+	holes.layers = 2
+	holes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lantern.add_child(holes)
+
 	var light: OmniLight3D = OmniLight3D.new()
 	light.name = "Light"
 	light.light_color = Color(1.0, 0.65, 0.3)
 	light.omni_range = float(row.get("light_m", 8.0))
+	light.light_energy = _lantern_energy(id)
 	light.shadow_enabled = false
-	light.light_cull_mask = 0xFFFFFFFD
+	light.light_cull_mask = 0xFFFFFFFD & ~FpLanternArm.ARM_LAYER   # nor the first-person arms (Lane A on #2756: a few cm under the fist the bright flame burnt the arm white)
 	light.position = body.position
 	lantern.add_child(light)
 	FireWeather.register(light, 1.0, true)   # reach and halo follow fog and snow, as a torch's; in the hand it never lights the volumetric fog
+	var hand_light: OmniLight3D = OmniLight3D.new()   # a faint warm light for the first-person arms alone, so the fist holding it is not black (Lane A on #2756)
+	hand_light.name = "HandLight"
+	hand_light.light_color = light.light_color
+	hand_light.omni_range = FlameRules.TORCH_HAND_RANGE_M
+	hand_light.light_energy = 0.15   # Lane A on #2756: stronger, right under the fist, the hand burnt white
+	hand_light.shadow_enabled = false
+	hand_light.light_volumetric_fog_energy = 0.0
+	hand_light.light_cull_mask = FpLanternArm.ARM_LAYER
+	hand_light.position = Vector3(0.0, -LANTERN_BAIL_M, 0.0)   # at the flame, so the fist is lit from below and the arm along its length
+	lantern.add_child(hand_light)
 	return lantern
+
+
+# A burning lantern's light strength: items.json light_energy (candle 1.0, oil 2.2), else the old 1.6.
+func _lantern_energy(id: String) -> float:
+	return float(_inv.table.entry(id).get("light_energy", 1.6))
 
 
 # A Bee smoker in the left hand (Dave 18 Dec 2026, wild bees): its pot look; lit (tool_class "smoker"), grey smoke puffs from its spout. No light.

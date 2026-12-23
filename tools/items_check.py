@@ -67,6 +67,7 @@ UNITS = [
     ("dishes", "src/worldgen/tools/test_dishes.gd"),
     ("economy", "src/worldgen/tools/test_economy_guard.gd"),
     ("npc routines", "src/worldgen/tools/test_npc_routines.gd"),
+    ("towns", "src/worldgen/tools/test_town.gd"),
     ("horses", "src/worldgen/tools/test_horses.gd"),
     ("ai_contract", "src/worldgen/tools/test_ai_contract.gd"),
     ("block_roundtrip", "src/worldgen/tools/test_block_roundtrip.gd"),

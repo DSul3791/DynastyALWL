@@ -3,7 +3,8 @@ extends RefCounted
 # The character-discovered charcoal Map (docs/design/PLAYER_CARTOGRAPHY_MAP_DESIGN.md, WP-MAP; numbers in data/map.json, all provisional).
 # Server-owned and per character: a sparse record of the map cells a character has surveyed by walking near them, each with what was
 # seen there (ground height, water, trees) and q, the character's Mapping skill when it was seen. Only a character's own surveyed cells
-# ever leave the server, to that character's own connections; nothing about unvisited ground is sent, save the game trails of the 256 m
+# ever leave the server, to that character's own connections; nothing about unvisited ground is sent, save the landmarks seen within
+# marks_radius_m of a survey (R-MAP-AUTO: they may sit just past the surveyed cells, in a block on this map) and the game trails of the 256 m
 # trail blocks the character was near (protocol 152), which it was already sent for its grass and which the Map draws only on surveyed cells. A skill gain alone changes no
 # cell: a cell is redrawn at the new skill only when the character comes back to it (improve_min_levels). Mapping practice comes only
 # from cells never seen before. Saved per character in <store>/maps/, apart from characters.json (server_items owns that file).
@@ -47,6 +48,13 @@ var bark_map_inst: Callable   # (peer, slot) -> the instance data of the Bark ma
 var name_of: Callable         # (peer) -> the player's name, kept on a Bark map as who drew it
 var tell: Callable            # (peer, text) -> one line to the player
 var _pages_sent: Dictionary = {}  # peer -> {"<map id> <block>": true}: the page blocks sent on this connection (a drawn copy never changes)
+# Treasure maps (TODO.md G11, slice 1): a ruin ghost's dug-up pot may hold an old Bark map with an X; the first holder to dig at the X finds copper.
+var observe_ground: Callable  # (x, z) -> [ground height m, water] from the terrain tile alone, or [] while it is not loaded (no flora gate: no trees drawn)
+var spot_ok: Callable         # (x, z) -> true where a chest can lie: loaded dry ground, no building, no cave mouth near; unset: always
+var chance: Callable          # (peer, p) -> bool, the luck-nudged roll (server_items.roll_chance)
+var amount: Callable          # (peer, lo, hi) -> int, the luck-nudged amount (server_items.roll_amount)
+var pay: Callable             # (peer, copper) -> the chest's copper goes into the purse
+var _rng := RandomNumberGenerator.new()   # luck-exempt: where a treasure lies (world layout no player's luck takes part in)
 const DRAWN := "drawn:"       # the record key of a Bark map's drawn copy, "drawn:<16 hex>"; saved in maps/ like a character's map
 
 const KEPT_KINDS := ["fishing"]  # marks a survey never takes off: they come from what the character did there (note_catch), not from what is seen
@@ -248,7 +256,7 @@ func survey(peer: int, pos: Vector3) -> int:
 
 # What the character sees round `pos` goes on its map: every mark (but KEPT_KINDS) within `reach` and every path cell whose centre is within
 # `path_reach` is replaced by what is there now, so a campfire put out, a rock broken to its last stone or a path dug up leaves the map, and a
-# new one comes on. Only ground this character has surveyed carries marks. One mark stands for its kind and label within data/map.json
+# new one comes on. Only blocks this character has surveyed in carry marks (a mark may sit in a cell not yet surveyed, R-MAP-AUTO). One mark stands for its kind and label within data/map.json
 # merge_m (a bog iron field, a stand of apple trees): a mark already there is kept, not doubled. Nothing changes while the ground there is
 # not loaded (landmarks_near gives null).
 func look_round(peer: int, pos: Vector3, reach: float, path_reach: float = -1.0) -> void:
@@ -319,7 +327,7 @@ func look_round(peer: int, pos: Vector3, reach: float, path_reach: float = -1.0)
 				row["ver"] = int(row["ver"]) + 1
 				rec["dirty"] = true
 
-	# Marks: the ones within reach that nothing seen now stands for go; what is seen and not yet marked comes on, in a surveyed cell only.
+	# Marks: the ones within reach that nothing seen now stands for go; what is seen and not yet marked comes on, in any cell of a block on this map.
 	var lo_b: Vector2i = _block_of(_cell_of(pos.x - reach - merge, pos.z - reach - merge))
 	var hi_b: Vector2i = _block_of(_cell_of(pos.x + reach + merge, pos.z + reach + merge))
 	var existing: Array = []   # [block, mark key, row]
@@ -371,7 +379,7 @@ func look_round(peer: int, pos: Vector3, reach: float, path_reach: float = -1.0)
 				break
 
 		if not marked:
-			marked = not _add_mark(rec, row).is_empty()
+			marked = not _add_mark(rec, row, true).is_empty()
 
 			if marked:
 				existing.append([_block_of(_cell_of(at.x, at.y)), _mark_key(row), row])
@@ -391,13 +399,15 @@ static func _mark_key(row: Array) -> String:
 	return "%s@%d,%d" % [str(row[0]), int(round(float(row[1]))), int(round(float(row[2])))]
 
 
-# Puts a mark in the block of its spot when that cell is surveyed: [its block], or [] with nothing added.
-func _add_mark(rec: Dictionary, row: Array) -> Array:
+# Puts a mark in the block of its spot when that cell is surveyed: [its block], or [] with nothing added. any_cell (the look round, Dave 23 Nov
+# 2026 R-MAP-AUTO: "automap it for you as you run within 50m-100m of it"): a cell not surveyed yet takes it too, when its 512 m block is already
+# on this map (the survey reaches survey_radius_m 40 m, the marks marks_radius_m 60 m); no block is ever made for a mark alone.
+func _add_mark(rec: Dictionary, row: Array, any_cell: bool = false) -> Array:
 	var cell: Vector2i = _cell_of(float(row[1]), float(row[2]))
 	var block: Vector2i = _block_of(cell)
 	var brow: Dictionary = rec["blocks"].get(block, {})
 
-	if brow.is_empty() or not brow["cells"].has(_index_of(cell, block)):
+	if brow.is_empty() or (not any_cell and not brow["cells"].has(_index_of(cell, block))):
 		return []
 
 	if not brow.has("marks"):
@@ -752,9 +762,8 @@ func draw(peer: int, key: String, x: float, z: float) -> bool:
 
 		for mk in brow.get("marks", {}):
 			var mark: Array = brow["marks"][mk]
-			var at_cell: Vector2i = _cell_of(float(mark[1]), float(mark[2]))
 
-			if row["cells"].has(_index_of(at_cell, block)):
+			if area.has_point(Vector2(float(mark[1]), float(mark[2]))):   # by its spot, as the pins: a mark may sit in a cell not surveyed (R-MAP-AUTO)
 				row["marks"][mk] = mark.duplicate()
 
 		copy["blocks"][block] = row
@@ -783,6 +792,9 @@ func draw(peer: int, key: String, x: float, z: float) -> bool:
 
 	if give_bark_map.is_valid():
 		give_bark_map.call(peer, {"map": map_id, "by": by.left(32)})
+
+	if goal_event.is_valid():
+		goal_event.call(peer, "bark_map_drawn")   # the goal "Make a Bark map"
 
 	_say(peer, "You draw that part of your map on the bark in charcoal: a Bark map. Give it or sell it; whoever uses it gets it in their map book.")
 	return true
@@ -815,6 +827,10 @@ func read(peer: int, key: String, slot: int) -> bool:
 
 	pages.append([map_id, str(inst.get("by", ""))])
 	rec["pages"] = pages
+	var chest: Array = _record(DRAWN + map_id).get("treasure", [])
+
+	if chest.size() == 3 and not bool(chest[2]) and not (rec.get("hunts", []) as Array).has(map_id):
+		rec["hunts"] = (rec.get("hunts", []) as Array) + [map_id]   # kept after a merge or a page taken out: the chest is dug by whoever learned the X
 	_pages_changed(rec)
 	_say(peer, "You study the map of %s. It is page %d of your map book now (M, then the arrow keys)." % [_by_text(str(inst.get("by", ""))), pages.size() + 1])
 	return true
@@ -868,6 +884,103 @@ func merge_into(rec: Dictionary, map_id: String) -> void:
 
 	rec["pins_ver"] = int(rec.get("pins_ver", 0)) + 1
 	rec["dirty"] = true
+
+
+# A ruin ghost's dug-up pot (server_ruins.dug, `from` = the pot) holds an old treasure map at data/map.json treasure.map_chance: a Bark map
+# whose page is the ground round the pot and a spot treasure.from_m away, coarse (Mapping 1, no trees, so merged it never overwrites a
+# better drawing), with a "Ruin" mark at the pot and an "X" where the chest lies. No spot on loaded dry ground: no map. True when given.
+func make_treasure(peer: int, from: Vector3) -> bool:
+	var t: Dictionary = cfg.get("treasure", {})
+	var span: Array = t.get("from_m", [150.0, 400.0])
+
+	if t.is_empty() or not observe_ground.is_valid() or not give_bark_map.is_valid():
+		return false
+
+	if chance.is_valid() and not bool(chance.call(peer, float(t.get("map_chance", 0.5)))):
+		return false
+
+	var spot: Vector2 = Vector2(INF, INF)
+
+	for _try in int(t.get("tries", 16)):
+		var angle: float = _rng.randf() * TAU   # luck-exempt: where the chest lies is world layout
+		var at: Vector2 = Vector2(from.x, from.z) + Vector2.from_angle(angle) * _rng.randf_range(float(span[0]), float(span[1]))   # luck-exempt: as above
+		var seen: Array = observe_ground.call(at.x, at.y)
+
+		if seen.size() >= 2 and int(seen[1]) == Codec.WATER_NONE and (not spot_ok.is_valid() or bool(spot_ok.call(at.x, at.y))):
+			spot = at
+			break
+
+	if not spot.is_finite():
+		return false
+
+	var half: float = float(cfg.get("bark_map_m", 512.0)) * 0.5
+	var mid: Vector2 = (Vector2(from.x, from.z) + spot) * 0.5
+	var size: float = _cell_m()
+	var lo: Vector2i = _cell_of(mid.x - half, mid.y - half)
+	var hi: Vector2i = _cell_of(mid.x + half, mid.y + half)
+	var copy: Dictionary = {"blocks": {}, "tally": 0, "dirty": true, "pins": [[1, from.x, from.z, "Ruin"], [2, spot.x, spot.y, "X"]], "pin_next": 3,
+		"treasure": [spot.x, spot.y, false]}
+
+	for cz in range(lo.y, hi.y):
+		for cx in range(lo.x, hi.x):
+			var centre: Vector2 = Vector2((float(cx) + 0.5) * size, (float(cz) + 0.5) * size)
+			var seen: Array = observe_ground.call(centre.x, centre.y)
+
+			if seen.size() < 2:
+				continue   # not loaded: a hole in the old map
+
+			var cell: Vector2i = Vector2i(cx, cz)
+			var block: Vector2i = _block_of(cell)
+
+			if not copy["blocks"].has(block):
+				copy["blocks"][block] = {"cells": {}, "ver": 1, "water_ok": true, "marks": {}, "paths": {}}
+
+			copy["blocks"][block]["cells"][_index_of(cell, block)] = [1, float(seen[0]), int(seen[1]), 0]
+
+	var map_id: String = "%08x%08x" % [_rng.randi(), _rng.randi()]   # luck-exempt: a name
+	_records[DRAWN + map_id] = copy
+	_save_one(DRAWN + map_id)
+
+	if not bool(copy["dirty"]):
+		_records.erase(DRAWN + map_id)   # saved: loaded again when someone reads it
+
+	give_bark_map.call(peer, {"map": map_id, "by": "an old hand"})
+	_say(peer, "An old map lies in the pot, scratched on bark, with an X on it. Use it to put it in your map book (M).")
+	return true
+
+
+# A shovel dig at `at` (server_items dug_at): the first character who read a treasure map and digs within treasure.find_m of its X finds
+# the chest. The find is saved before the copper is paid, so a crash cannot leave it to be dug again.
+func dug(peer: int, at: Vector3) -> void:
+	var rec: Dictionary = _record(str(_peer_key.get(peer, "")))
+	var hunts: Array = rec.get("hunts", [])
+	var reach: float = float(cfg.get("treasure", {}).get("find_m", 3.0))
+
+	for map_id in hunts.duplicate():
+		var page: Dictionary = _record(DRAWN + str(map_id))
+		var chest: Array = page.get("treasure", [])
+
+		if chest.size() != 3 or Vector2(at.x, at.z).distance_to(Vector2(float(chest[0]), float(chest[1]))) > reach:
+			continue
+
+		hunts.erase(map_id)
+		rec["dirty"] = true
+
+		if bool(chest[2]):
+			_say(peer, "Someone has dug here before you. The hole is empty.")
+			return
+
+		chest[2] = true
+		page["dirty"] = true
+		_save_one(DRAWN + str(map_id))
+		var span: Array = cfg["treasure"].get("copper", [60, 150])
+		var copper: int = int(amount.call(peer, int(span[0]), int(span[1]))) if amount.is_valid() else int(span[0])
+
+		if pay.is_valid():
+			pay.call(peer, copper)
+
+		_say(peer, "You dig up an old iron-bound box: %d copper." % copper)
+		return
 
 
 func _pages_changed(rec: Dictionary) -> void:
@@ -1089,7 +1202,7 @@ func _save_one(key: String) -> void:
 
 	file.store_string(JSON.stringify({"version": int(cfg.get("version", 1)), "tally": int(rec.get("tally", 0)), "blocks": rows, "trails": trail_rows,
 		"marks": mark_rows, "paths": path_rows, "fish": rec.get("fish", {}), "water_ok": water_ok, "water_seen": water_seen,
-		"pins": rec.get("pins", []), "pin_next": int(rec.get("pin_next", 1)), "pages": rec.get("pages", [])}))
+		"pins": rec.get("pins", []), "pin_next": int(rec.get("pin_next", 1)), "pages": rec.get("pages", []), "hunts": rec.get("hunts", []), "treasure": rec.get("treasure", [])}))
 	file.close()
 
 	if DirAccess.rename_absolute(path + ".tmp", path) == OK:
@@ -1202,6 +1315,18 @@ func _load(key: String) -> Dictionary:
 				rec["pages"].append([str(row[0]), str(row[1]).left(32)])
 
 	rec["pin_next"] = next_id   # a "pin_on" saved by dev builds before R-MAP-NO-GPS is ignored
+	rec["hunts"] = []   # treasure maps (G11) this character has read and not yet dug up
+
+	if typeof(parsed.get("hunts", [])) == TYPE_ARRAY:
+		for map_id in parsed.get("hunts", []):
+			if str(map_id).length() == 16 and str(map_id).is_valid_hex_number():
+				rec["hunts"].append(str(map_id))
+
+	var chest: Variant = parsed.get("treasure", [])
+
+	if typeof(chest) == TYPE_ARRAY and chest.size() == 3:
+		rec["treasure"] = [float(chest[0]), float(chest[1]), bool(chest[2])]   # a treasure map's drawn copy: where its chest lies, found or not
+
 	return rec
 
 

@@ -11,10 +11,16 @@ var _fails: int = 0
 var _checked: int = 0
 
 
+# A drawn body with only what swim_lift reads: a head mount `head_m` over its feet.
+class FakeBody extends Node3D:
+	var head_mount: Node3D
+
+
 func _initialize() -> void:
 	_check_clips()
 	_check_speed_scale()
 	_check_tilt()
+	await _check_swim_lift()
 	_check_compiles()
 	print("checked %d cases, %d differences" % [_checked, _fails])
 	quit(1 if _fails > 0 else 0)
@@ -104,3 +110,38 @@ func _check_compiles() -> void:
 	_same(script != null and script.can_instantiate(), "scenes/terrain_client/terrain_client.gd compiles")
 	var hold: GDScript = load("res://src/client/held_item.gd") as GDScript
 	_same(hold != null and hold.can_instantiate(), "src/client/held_item.gd compiles")
+
+
+# R-PLAYER-SWIM-REST (Dave 21 Dec 2026): a dwarf and a tall body both swim with the head mount just above the water at the float line.
+func _swim_head_over_water(head_m: float) -> float:
+	var capsule: Node3D = Node3D.new()
+	root.add_child(capsule)
+	var body := FakeBody.new()
+	body.head_mount = Node3D.new()
+	body.head_mount.position.y = head_m
+	body.add_child(body.head_mount)
+	capsule.add_child(body)
+	await process_frame
+	var lift: float = 0.0
+
+	for _i in range(120):   # two seconds at 60 frames
+		body.position.y = -0.9
+		lift = Driver.swim_lift(body, true, 1.0 / 60.0)
+		body.position.y = -0.9 + lift
+
+	var head_y: float = capsule.to_local(body.head_mount.global_position).y
+	body.position.y = -0.9
+	var out_lift: float = 0.0
+
+	for _i in range(120):
+		out_lift = Driver.swim_lift(body, false, 1.0 / 60.0)
+
+	_same(absf(out_lift) < 0.01, "out of the water the lift goes back to 0 (%.3f)" % out_lift)
+	capsule.queue_free()
+	return head_y - (Driver.SwimRules.BODY_HEIGHT_M * 0.5 - Driver.SwimRules.HEAD_ABOVE_M)
+
+
+func _check_swim_lift() -> void:
+	for head_m in [1.17, 1.25, 1.62, 1.75]:   # dwarf 1.32 m and 1.42 m, human 1.8 m, elf 1.88 m: head mount about 0.13-0.15 m under the crown
+		var over: float = await _swim_head_over_water(head_m)
+		_same(absf(over - Driver.SWIM_HEAD_ABOVE_WATER_M) < 0.01, "head mount %.2f m up: %.3f m over the water at the float line" % [head_m, over])

@@ -6,7 +6,7 @@ extends RefCounted
 # blueprint sites included, and a campfire. PROVISIONAL (For Dave, SV-3).
 
 const HALF_WIDTH_M := 1.0                      # the road's half width (server_items ROAD_HALF_WIDTH_M): a building this near the line is in the way
-const NOT_BUILDINGS := ["remains", "carcass"]  # structure kinds that are left-overs, not buildings
+const NOT_BUILDINGS := ["remains", "carcass", "old_chest", "old_remains"]  # structure kinds that are left-overs, not buildings
 const FIRE_FOOT_M := 1.2                       # a campfire's footprint across
 
 

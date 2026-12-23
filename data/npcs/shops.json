@@ -1,11 +1,15 @@
 {
-	"note": "Shops (Dave 2026-10-21). An NPC with an entry here can trade: a dialogue effect {\"open_shop\": true} opens the trade window. stock: items the trader sells (unlimited for now); buys: item kinds the trader will buy from the player, or \"all\"; title: the window title. Prices come from items.json value (copper) and data/items/coins.json trade. stock_rules: item id -> [most on the shelf, restock per game day]; purse_cap and purse_regen_per_day: the coin the trader can pay out (copper) and how fast it refills (data/items/coins.json trade.stock has the defaults). Every shelf holds at least trade.stock shelf_min (4) and refills at least shelf_min_per_day (2) a game day, whatever its rule says (Dave 5 Dec 2026, R-TRADE-SHELF-MIN: \"just give him like 4 of each item for now and he can replenish as he needs\").",
+	"note": "Shops (Dave 2026-10-21). An NPC with an entry here can trade: a dialogue effect {\"open_shop\": true} opens the trade window. stock: items the trader sells (unlimited for now); buys: item kinds the trader will buy from the player, or \"all\"; title: the window title. Prices come from items.json value (copper) and data/items/coins.json trade. stock_rules: item id -> [most on the shelf, restock per game day]; purse_cap and purse_regen_per_day: the coin the trader can pay out (copper) and how fast it refills (the cap is a floor: a purse under it refills to it; coin over it stays, no upper limit; Dave 19 Dec 2026 town plan) (data/items/coins.json trade.stock has the defaults). Every shelf holds at least trade.stock shelf_min (4) and refills at least shelf_min_per_day (2) a game day, whatever its rule says (Dave 5 Dec 2026, R-TRADE-SHELF-MIN: \"just give him like 4 of each item for now and he can replenish as he needs\").",
 	"hob": {
 		"title": "Hob's stall",
 		"stock": [
+			"fibre_sandals",
+			"leather_shoes",
 			"stone_axe",
 			"stone_knife",
 			"wooden_shovel",
+			"stone_pickaxe",
+			"wooden_hoe",
 			"torch",
 			"twine",
 			"rope",
@@ -20,7 +24,8 @@
 			"stick",
 			"raspberries",
 			"blueberries",
-			"cherries"
+			"cherries",
+			"clay"
 		],
 		"buys": [
 			"material",
@@ -36,6 +41,18 @@
 		],
 		"buys_note": "Dave 3 Dec 2026 (R-TRADE-BUYS-ALL): Hob makes a deal for anything in the pack, so he buys every kind but coins, and every item has a price (gathered yields: tools/price_gathered.py). Water and rotten food are worth nothing. Berries go by the bowl (Dave 2 Dec 2026): 250 small berries or 20 cherries to a bowl, he pays about 2 copper a bowl and sells one for about 5 (gathered.json value 4, sell_lot, lot_name bowl).",
 		"stock_rules": {
+			"fibre_sandals": [
+				4,
+				2
+			],
+			"leather_shoes": [
+				2,
+				1
+			],
+			"clay": [
+				40,
+				20
+			],
 			"raspberries": [
 				500,
 				250
@@ -73,6 +90,14 @@
 				2
 			],
 			"wooden_shovel": [
+				4,
+				2
+			],
+			"stone_pickaxe": [
+				4,
+				2
+			],
+			"wooden_hoe": [
 				4,
 				2
 			],
@@ -130,9 +155,9 @@
 				{"kind": "forage", "needs": [["plant_fibre", 30], ["thatch", 60]], "pay": 8},
 				{"kind": "forage", "needs": [["blackberries", 25], ["leaves", 20]], "pay": 8},
 				{"kind": "forage", "needs": [["fiddleheads", 40], ["bark", 10]], "pay": 9},
-				{"kind": "forage", "needs": [["blueberries", 25], ["stick", 20]], "pay": 8},
+				{"kind": "forage", "needs": [["blueberries", 25], ["bark", 10]], "pay": 8},
 				{"kind": "forage", "needs": [["chanterelles", 6], ["wild_garlic_bulbs", 15]], "pay": 10},
-				{"kind": "forage", "needs": [["clay", 20], ["stone", 20]], "pay": 8},
+				{"kind": "forage", "needs": [["flint", 10], ["leaves", 20]], "pay": 8},
 				{"kind": "hunt", "needs": [["raw_meat", 6], ["hide", 1]], "pay": 14, "how": "Hunt a deer or rabbits, then work the carcass with a knife."},
 				{"kind": "hunt", "needs": [["trout", 3]], "pay": 12, "how": "Trout swim in brooks and rivers. Spear them where the water is shallow."},
 				{"kind": "hunt", "needs": [["hide", 3]], "pay": 12, "how": "Deer, boar, wolves, foxes and rabbits give hide. Work the carcass with a knife."},
@@ -144,10 +169,10 @@
 				{"kind": "make", "needs": [["copper_ingot", 2]], "pay": 40, "how": "Smelt copper ore with charcoal in a Primitive smelter."}
 			]
 		},
-		"buy_rules_note": "Dave 2 Nov 2026 (QA sal-lumber-vs-picking, C): Hob buys only a few boards a day, about two or three boards per copper (hardwood 2, softwood and plain 3; a beam 1 copper). per_day refills over a game day. Mission 001 (master s4 item 3): the species boards and beams are retired, so the rules are Plank (3 per copper) and Hardwood board (2 per copper).",
+		"buy_rules_note": "Dave 2 Nov 2026 (QA sal-lumber-vs-picking, C): Hob buys only a few boards a day, about two or three boards per copper (hardwood 2, softwood and plain 3; a beam 1 copper). per_day refills over a game day. Mission 001 (master s4 item 3): the species boards and beams are retired, so the rules are Plank (3 per copper) and Hardwood board (2 per copper). Town economy E2 (Dave 19 Dec 2026, Q1: wood priced from the labour cost, docs/design/TOWN_ECONOMY.md): Plank and Hardwood board keep only the daily limit; the lot and its value come from items.json (Plank 2 copper each, Hardwood board 6 a lot of 3), so Hob pays about 1 copper a plank.",
 		"buy_rules": {
-			"lumber": {"lot": 3, "lot_value": 1, "per_day": 30},
-			"hardwood_board": {"lot": 2, "lot_value": 1, "per_day": 30},
+			"lumber": {"per_day": 30},
+			"hardwood_board": {"per_day": 30},
 			"rough_plank": {"lot": 3, "lot_value": 1, "per_day": 30}
 		}
 	},
@@ -164,10 +189,22 @@
 		"purse_cap": 120,
 		"purse_regen_per_day": 40
 	},
+	"corwin": {
+		"note": "G12 boat trade (fun-stuff/G12_BOAT_TRADE_PLAN.md, Claude's picks open to Dave): Corwin, port factor on the island north of the camp. He sells nothing and buys every kind Hob buys, under Hob's daily caps. port_mult raises what he pays (server_trade.gd multipliers), never to or above the cheapest any shelf charges (min_sell x supply_min), so nothing bought at Hob sells here at a gain at top standing. Purse twice Hob's.",
+		"title": "Corwin's landing",
+		"stock": [],
+		"buys": ["material", "food", "tool", "container", "medicine", "clothing", "placeable", "weapon", "gear", "structure"],
+		"port_mult": 1.3,
+		"purse_cap": 600,
+		"purse_regen_per_day": 200,
+		"buy_rules": {"lumber": {"per_day": 30}, "hardwood_board": {"per_day": 30}, "rough_plank": {"lot": 3, "lot_value": 1, "per_day": 30}}
+	},
 	"cadoc": {
 		"note": "Cadoc of the trainers' caravan (Dave 5 Dec 2026: \"they are all also vendors. so they each sell stuff related to what they do\"). Goods of the trade, items already in the game. PROVISIONAL stock and limits.",
 		"title": "Cadoc's hunting gear",
 		"stock": [
+			"hide_boots",
+			"wooden_snowshoes",
 			"wooden_bow",
 			"wooden_arrow",
 			"stone_arrow",
@@ -189,6 +226,14 @@
 			"gear"
 		],
 		"stock_rules": {
+			"hide_boots": [
+				2,
+				1
+			],
+			"wooden_snowshoes": [
+				2,
+				1
+			],
 			"wooden_bow": [
 				2,
 				1
@@ -324,6 +369,7 @@
 		"note": "Marga of the trainers' caravan (Dave 5 Dec 2026: \"they are all also vendors. so they each sell stuff related to what they do\"). Goods of the trade, items already in the game. PROVISIONAL stock and limits.",
 		"title": "Marga's kitchen",
 		"stock": [
+			"energy_bar",
 			"flour",
 			"salt",
 			"trail_bread",
@@ -342,6 +388,10 @@
 			"material"
 		],
 		"stock_rules": {
+			"energy_bar": [
+				12,
+				6
+			],
 			"flour": [
 				20,
 				10
@@ -403,18 +453,30 @@
 			"stone_shovel",
 			"candle",
 			"wooden_lantern",
+			"iron_lantern",
+			"lamp_oil",
 			"coal",
 			"charcoal",
 			"copper_ore",
 			"tin_ore",
 			"copper_ingot",
-			"tin_ingot"
+			"tin_ingot",
+			"nails",
+			"iron_ingot"
 		],
 		"buys": [
 			"material",
 			"tool"
 		],
 		"stock_rules": {
+			"nails": [
+				150,
+				60
+			],
+			"iron_ingot": [
+				8,
+				4
+			],
 			"stone_pickaxe": [
 				3,
 				1
@@ -434,6 +496,14 @@
 			"wooden_lantern": [
 				3,
 				1
+			],
+			"iron_lantern": [
+				2,
+				1
+			],
+			"lamp_oil": [
+				20,
+				10
 			],
 			"coal": [
 				30,
@@ -467,6 +537,7 @@
 		"note": "Kesska of the trainers' caravan (Dave 5 Dec 2026: \"they are all also vendors. so they each sell stuff related to what they do\"). Goods of the trade, items already in the game. PROVISIONAL stock and limits.",
 		"title": "Kesska's herb baskets",
 		"stock": [
+			"nettle_tea",
 			"mushrooms",
 			"dried_mushrooms",
 			"nuts",
@@ -484,6 +555,10 @@
 			"medicine"
 		],
 		"stock_rules": {
+			"nettle_tea": [
+				8,
+				4
+			],
 			"mushrooms": [
 				40,
 				20
@@ -538,13 +613,18 @@
 			"firewood",
 			"log",
 			"rough_plank",
-			"bark_shingle"
+			"bark_shingle",
+			"water_wheel"
 		],
 		"buys": [
 			"material",
 			"tool"
 		],
 		"stock_rules": {
+			"water_wheel": [
+				4,
+				2
+			],
 			"copper_axe": [
 				1,
 				1
@@ -578,64 +658,75 @@
 		"purse_regen_per_day": 70
 	},
 	"wren": {
-		"note": "Wren of the trainers' caravan (Dave 5 Dec 2026: \"they are all also vendors. so they each sell stuff related to what they do\"). Goods of the trade, items already in the game. PROVISIONAL stock and limits.",
-		"title": "Wren's cart",
+		"note": "Wren the beast master (Dave 20 Dec 2026: \"convert one of the Vendors into a beast master that buys and sells animals. They will usually have their own work animals and 2 or 3 for sale\"). Before, Wren of the trainers' caravan sold runner's goods (shoes, waterskins, bandages, nut cakes, rope, nettle tea): those moved to Hob, Cadoc, Marga and Kesska; she still trains athletics. A stock item with beast_of (items.json) is a live animal grazing in her pen (server_beasts.gd): its shelf is the number in the pen, with no shelf_min floor; bought, that animal is made tame to the buyer's own Food bowl (one of each kind a bowl, the taming rule) and follows them; a player sells her a tame animal of those kinds led within pen.sell_m of her (dialogue \"I have an animal to sell.\"), and it joins the pen. start: the shelf at first sight when not full (sheep and goats come only from players). buys: item ids here too, not only kinds. pen: its centre (her pony cart), keep_m the grazing circle, spawn_m where one is made. Her own work animal is the pony at her cart (camp.json caravan pony_cart). The pick of Wren (a household of one with her own cart), the animals, prices and numbers are Claude's, PROVISIONAL.",
+		"title": "Wren's animals",
 		"stock": [
-			"fibre_sandals",
-			"leather_shoes",
-			"hide_boots",
-			"wooden_snowshoes",
-			"waterskin",
-			"bandage",
-			"energy_bar",
-			"rope",
-			"nettle_tea"
+			"beast_horse",
+			"beast_donkey",
+			"beast_cow",
+			"beast_sheep",
+			"beast_goat",
+			"live_chicken",
+			"live_rooster",
+			"live_rabbit"
 		],
+		"start": {
+			"beast_sheep": 0,
+			"beast_goat": 0
+		},
 		"buys": [
-			"clothing",
-			"food",
-			"medicine"
+			"live_chicken",
+			"live_rooster",
+			"live_rabbit",
+			"live_pheasant",
+			"live_pheasant_cock",
+			"live_grouse",
+			"live_grouse_cock"
 		],
 		"stock_rules": {
-			"fibre_sandals": [
-				4,
-				2
+			"beast_horse": [
+				1,
+				0.34
 			],
-			"leather_shoes": [
-				2,
-				1
+			"beast_donkey": [
+				1,
+				0.34
 			],
-			"hide_boots": [
-				2,
-				1
+			"beast_cow": [
+				1,
+				0.34
 			],
-			"wooden_snowshoes": [
-				2,
-				1
+			"beast_sheep": [
+				1,
+				0
 			],
-			"waterskin": [
-				4,
-				2
+			"beast_goat": [
+				1,
+				0
 			],
-			"bandage": [
-				8,
-				4
-			],
-			"energy_bar": [
-				12,
-				6
-			],
-			"rope": [
+			"live_chicken": [
 				6,
-				3
+				2
 			],
-			"nettle_tea": [
-				8,
-				4
+			"live_rooster": [
+				2,
+				1
+			],
+			"live_rabbit": [
+				4,
+				2
 			]
 		},
-		"purse_cap": 200,
-		"purse_regen_per_day": 70
+		"pen": {
+			"x": 58408.44,
+			"z": 71364.15,
+			"keep_m": 14.0,
+			"spawn_m": 9.0,
+			"sell_m": 12.0,
+			"wake_m": 300.0
+		},
+		"purse_cap": 400,
+		"purse_regen_per_day": 120
 	},
 	"edda": {
 		"note": "Edda, the Weapons Trainer (coordinator for Dave 5 Dec 2026: every trainer is a vendor; starter and low weapons only, nothing that skips the smithing progression). PROVISIONAL.",

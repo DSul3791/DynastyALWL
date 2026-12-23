@@ -5,6 +5,12 @@ extends RefCounted
 
 const PieceLookScript := preload("res://src/client/piece_look.gd")
 
+# A Window 2x4 (Dave 18 Dec 2026: "the window is too high. it should be at human viewable level ... in the lower half of the 4x2 like it was a 2x2"):
+# the 2.4 m window look stretched to 3.0 m (its opening 0.9 to 1.7 m becomes 1.125 to 2.125 m) under a 1 m band; its model files the same way
+# (model_files.json: the window file 3.0 m tall, the tier's Wall 2x1 file above it).
+const WINDOW_LOOK_M := 3.0
+const WINDOW_HOLE := [1.125, 2.125]
+
 const LOOKS := {
 	"wall": {"builder": "wall", "args": [], "tall": ["wood", 2.0]},
 	"floor": {"builder": "floor_piece", "args": []},
@@ -23,7 +29,7 @@ const LOOKS := {
 	"fallow_block": {"builder": "fallow_soil", "args": [10.0]},
 	"irrigation_trench": {"builder": "irrigation_trench", "args": []},
 	"rock_pile": {"builder": "rock_pile", "args": []},
-	"window_wall": {"builder": "window_wall", "args": [], "tall": ["wood", 2.0]},
+	"window_wall": {"builder": "window_wall", "args": [], "low_tall": ["wood", 2.0]},
 	"doorway_section": {"builder": "plank_frame", "args": ["single"], "tall": ["wood", 2.0]},
 	"log_wall": {"builder": "log_wall", "args": [false], "tall": ["log", 2.0]},
 	"brace_short": {"builder": "brace", "args": [1.5]},
@@ -73,18 +79,27 @@ const LOOKS := {
 	"fireplace": {"builder": "fireplace", "args": []},
 	"flower_pot": {"builder": "flower_pot", "args": []},
 	"antler_mount": {"builder": "antler_mount", "args": []},
-	"window_shutters": {"builder": "window_shutters", "args": [false]},
-	"window_shutters_open": {"builder": "window_shutters", "args": [true]},
+	"fish_mount": {"builder": "fish_mount", "args": []},
+	"window_shutters": {"builder": "window_shutters", "args": [false, 1.125, 2.125]},
+	"window_shutters_open": {"builder": "window_shutters", "args": [true, 1.125, 2.125]},
+	"window_shutters_2x2": {"builder": "window_shutters", "args": [false, 0.75, 1.417]},   # on a Window 2x2's opening, as metal_window_2x2
+	"window_shutters_2x2_open": {"builder": "window_shutters", "args": [true, 0.75, 1.417]},
+	"metal_window_2x4": {"builder": "metal_window", "args": WINDOW_HOLE},  # Dave 18 Dec 2026: in a Window 2x4's opening, 1.125 to 2.125 m up (WINDOW_LOOK_M)
+	"metal_window_2x2": {"builder": "metal_window", "args": [0.75, 1.417]},  # in a Window 2x2's opening (drawn 2.0 / 2.4 tall)
+	"glass_ceiling": {"builder": "glass_ceiling", "args": []},
+	"glass_roof": {"builder": "glass_panel", "args": [45.0]},
+	"glass_roof_65": {"builder": "glass_panel", "args": [26.565]},
 	"log_foundation": {"builder": "log_foundation", "args": []},
 	"brick_foundation": {"builder": "brick_foundation", "args": []},
 	"log_doorway": {"builder": "log_frame", "args": ["single"], "tall": ["log", 2.0]},
 	"stone_doorway": {"builder": "masonry_frame", "args": ["stone", "single"], "tall": ["stone", 2.0]},
 	"brick_doorway": {"builder": "masonry_frame", "args": ["brick", "single"], "tall": ["brick", 2.0]},
-	"thatch_window": {"builder": "thatch_window", "args": [], "tall": ["thatch", 2.0]},
-	"log_window": {"builder": "log_window", "args": [], "tall": ["log", 2.0]},
-	"stone_window": {"builder": "stone_window", "args": [], "tall": ["stone", 2.0]},
-	"brick_window": {"builder": "brick_window", "args": [], "tall": ["brick", 2.0]},
+	"thatch_window": {"builder": "thatch_window", "args": [], "low_tall": ["thatch", 2.0]},
+	"log_window": {"builder": "log_window", "args": [], "low_tall": ["log", 2.0]},
+	"stone_window": {"builder": "stone_window", "args": [], "low_tall": ["stone", 2.0]},
+	"brick_window": {"builder": "brick_window", "args": [], "low_tall": ["brick", 2.0]},
 	"log_stairs": {"builder": "tier_stairs", "args": ["log"]},
+	"log_steps": {"builder": "log_steps", "args": []},
 	"stone_stairs": {"builder": "tier_stairs", "args": ["stone"]},
 	"brick_stairs": {"builder": "tier_stairs", "args": ["brick"]},
 	"wooden_railing": {"builder": "railing", "args": ["wood"]},
@@ -147,6 +162,7 @@ const LOOKS := {
 	"iron_chair": {"builder": "iron_chair", "args": []},
 	"stone_workbench": {"builder": "stone_workbench", "args": []},
 	"wooden_shelf": {"builder": "shelf", "args": []},
+	"sales_stall": {"builder": "sales_stall", "args": []},   # Dave 21 Dec 2026 (R-TRADE-SALES-STALL): a fair stall with an awning
 	"wooden_cupboard": {"builder": "cupboard", "args": []},
 	"wooden_barrel": {"builder": "barrel", "args": []},
 	"wooden_hanging_lantern": {"builder": "hanging_lantern", "args": ["wood"]},
@@ -267,7 +283,7 @@ const LOOKS := {
 	"engineered_foundation": {"builder": "concrete_foundation", "args": [false]},
 	"engineered_wall": {"builder": "concrete_wall", "args": [false], "tall": ["engineered", 2.0]},
 	"engineered_doorway": {"builder": "concrete_frame", "args": [false, "single"], "tall": ["engineered", 2.0]},
-	"engineered_window": {"builder": "engineered_window", "args": [], "tall": ["engineered", 2.0]},
+	"engineered_window": {"builder": "engineered_window", "args": [], "low_tall": ["engineered", 2.0]},
 	"engineered_pillar": {"builder": "concrete_pillar", "args": [false], "stretch": [2.6, 4.0]},
 	"engineered_stairs": {"builder": "tier_stairs", "args": ["concrete"]},
 	"engineered_floor": {"builder": "tier_floor", "args": ["concrete"]},
@@ -332,6 +348,41 @@ const LOOKS := {
 	"log_window_2x2": {"builder": "log_window", "args": [], "stretch": [2.4, 2.0]},
 	"log_pillar_2m": {"builder": "pillar", "args": ["log"], "stretch": [2.6, 2.0]},
 	"log_pillar_1m": {"builder": "pillar", "args": ["log"], "stretch": [2.6, 1.0]},
+	"log_beam_2m": {"builder": "timber_beam", "args": [2.0, false]},
+	"log_upright_beam_2m": {"builder": "timber_beam", "args": [2.0, true]},
+	"log_beam_4m": {"builder": "timber_beam", "args": [4.0, false]},
+	"log_upright_beam_4m": {"builder": "timber_beam", "args": [4.0, true]},
+	"log_beam_8m": {"builder": "timber_beam", "args": [8.0, false]},
+	"log_upright_beam_8m": {"builder": "timber_beam", "args": [8.0, true]},
+	"log_beam_12m": {"builder": "timber_beam", "args": [12.0, false]},
+	"log_upright_beam_12m": {"builder": "timber_beam", "args": [12.0, true]},
+	"thatch_triangle_foundation": {"builder": "tri_foundation", "args": ["thatch"]},
+	"log_triangle_foundation": {"builder": "tri_foundation", "args": ["log"]},
+	"wood_triangle_foundation": {"builder": "tri_foundation", "args": ["wood"]},
+	"stone_triangle_foundation": {"builder": "tri_foundation", "args": ["stone"]},
+	"brick_triangle_foundation": {"builder": "tri_foundation", "args": ["brick"]},
+	"engineered_triangle_foundation": {"builder": "tri_foundation", "args": ["engineered"]},
+	"fortified_triangle_foundation": {"builder": "tri_foundation", "args": ["fortified"]},
+	"log_triangle_ceiling": {"builder": "tri_ceiling", "args": ["log"]},
+	"wood_triangle_ceiling": {"builder": "tri_ceiling", "args": ["wood"]},
+	"stone_triangle_ceiling": {"builder": "tri_ceiling", "args": ["stone"]},
+	"brick_triangle_ceiling": {"builder": "tri_ceiling", "args": ["brick"]},
+	"engineered_triangle_ceiling": {"builder": "tri_ceiling", "args": ["engineered"]},
+	"fortified_triangle_ceiling": {"builder": "tri_ceiling", "args": ["fortified"]},
+	"thatch_triangle_roof": {"builder": "tri_roof", "args": ["thatch", 45.0]},
+	"thatch_triangle_roof_65": {"builder": "tri_roof", "args": ["thatch", 26.565]},
+	"log_triangle_roof": {"builder": "tri_roof", "args": ["log", 45.0]},
+	"log_triangle_roof_65": {"builder": "tri_roof", "args": ["log", 26.565]},
+	"wood_triangle_roof": {"builder": "tri_roof", "args": ["wood", 45.0]},
+	"wood_triangle_roof_65": {"builder": "tri_roof", "args": ["wood", 26.565]},
+	"stone_triangle_roof": {"builder": "tri_roof", "args": ["stone", 45.0]},
+	"stone_triangle_roof_65": {"builder": "tri_roof", "args": ["stone", 26.565]},
+	"brick_triangle_roof": {"builder": "tri_roof", "args": ["brick", 45.0]},
+	"brick_triangle_roof_65": {"builder": "tri_roof", "args": ["brick", 26.565]},
+	"engineered_triangle_roof": {"builder": "tri_roof", "args": ["engineered", 45.0]},
+	"engineered_triangle_roof_65": {"builder": "tri_roof", "args": ["engineered", 26.565]},
+	"fortified_triangle_roof": {"builder": "tri_roof", "args": ["fortified", 45.0]},
+	"fortified_triangle_roof_65": {"builder": "tri_roof", "args": ["fortified", 26.565]},
 	"wooden_window_2x2": {"builder": "window_wall", "args": [], "stretch": [2.4, 2.0]},
 	"wooden_pillar_2m": {"builder": "pillar", "args": ["wood"], "stretch": [2.6, 2.0]},
 	"wooden_pillar_1m": {"builder": "pillar", "args": ["wood"], "stretch": [2.6, 1.0]},
@@ -357,7 +408,7 @@ const LOOKS := {
 	"engineered_fence": {"builder": "fence", "args": ["brick"]},
 	"engineered_gate": {"builder": "gate", "args": ["brick", false]},
 	"engineered_gate_open": {"builder": "gate", "args": ["brick", true]},
-	"fortified_window": {"builder": "concrete_gap", "args": [true, 0.9, 1.7], "tall": ["fortified", 2.0]},
+	"fortified_window": {"builder": "concrete_gap", "args": [true, 0.9, 1.7], "low_tall": ["fortified", 2.0]},
 	"fortified_floor": {"builder": "tier_floor", "args": ["concrete"]},
 	"fortified_stairs": {"builder": "tier_stairs", "args": ["concrete"]},
 	"fortified_fence": {"builder": "fence", "args": ["brick"]},
@@ -372,6 +423,7 @@ const LOOKS := {
 	"fortified_chicken_coop": {"builder": "chicken_coop", "args": ["fortified", 2.6458, 1.5]},
 	"fodder_trough": {"builder": "fodder_trough", "args": []},
 	"food_bowl": {"builder": "food_bowl", "args": []},
+	"large_bowl": {"builder": "large_bowl", "args": []},
 	"rabbit_cage": {"builder": "rabbit_cage", "args": []},
 	"wooden_beehive": {"builder": "wooden_beehive", "args": []},
 	"wicker_bird_cage": {"builder": "bird_cage", "args": ["wicker"]},
@@ -397,6 +449,7 @@ const LOOKS := {
 	"thatch_arched_doorway": {"builder": "thatch_frame", "args": ["single_arched"], "tall": ["thatch", 2.0]},
 	"thatch_double_arched_doorway": {"builder": "thatch_frame", "args": ["double_arched"], "tall": ["thatch", 4.0]},
 	"log_double_doorway": {"builder": "log_frame", "args": ["double"], "tall": ["log", 4.0]},
+	"log_barn_doorway": {"builder": "log_barn_frame", "args": []},   # Dave 20 Dec 2026 (warehouse): built 4 m tall, no band
 	"log_arched_doorway": {"builder": "log_frame", "args": ["single_arched"], "tall": ["log", 2.0]},
 	"log_double_arched_doorway": {"builder": "log_frame", "args": ["double_arched"], "tall": ["log", 4.0]},
 	"wood_arched_doorway": {"builder": "plank_frame", "args": ["single_arched"], "tall": ["wood", 2.0]},
@@ -426,6 +479,8 @@ const LOOKS := {
 	"rustic_door_open": {"builder": "door_look", "args": ["rustic", "single", true]},
 	"rustic_double_door": {"builder": "door_look", "args": ["rustic", "double", false]},
 	"rustic_double_door_open": {"builder": "door_look", "args": ["rustic", "double", true]},
+	"rustic_barn_door": {"builder": "barn_door_look", "args": [false]},
+	"rustic_barn_door_open": {"builder": "barn_door_look", "args": [true]},
 	"rustic_arched_door": {"builder": "door_look", "args": ["rustic", "single_arched", false]},
 	"rustic_arched_door_open": {"builder": "door_look", "args": ["rustic", "single_arched", true]},
 	"rustic_double_arched_door": {"builder": "door_look", "args": ["rustic", "double_arched", false]},
@@ -501,6 +556,10 @@ static func build(look: String) -> Node3D:
 
 	var entry: Dictionary = LOOKS[look]
 	var model: Node3D = _builders.callv(str(entry["builder"]), entry["args"])
+
+	if entry.has("low_tall"):   # a Window 2x4 (Dave 18 Dec 2026, eye level): the 2.4 m look stretched to WINDOW_LOOK_M and a band over it, [tier, width]
+		var low: Node3D = _builders.callv("stretched", [model, 2.4, WINDOW_LOOK_M])
+		return _builders.callv("tall", [low, str(entry["low_tall"][0]), float(entry["low_tall"][1]), WINDOW_LOOK_M])
 
 	if entry.has("tall"):   # a wall, doorway or window grown to one storey (newWallPlan.md, D2): the 2.4 m look and a band over it, [tier, width]
 		return _builders.callv("tall", [model, str(entry["tall"][0]), float(entry["tall"][1])])

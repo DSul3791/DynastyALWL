@@ -108,7 +108,7 @@ func tap() -> void:
 	var found: Array = _reticle_first(_candidates(Interact.reach_m(), true))
 
 	# The reticle on a plant: E acts on that plant alone, as its prompt says (_hint), and says why when it cannot be picked.
-	if not found.is_empty() and _items.reticle_index([found[0]["pos"] + AIM_UP]) == 0 and not _is_nothing(found[0]):
+	if not found.is_empty() and _items.reticle_index([_aim_of(found[0])]) == 0 and not _is_nothing(found[0]):
 		if found[0]["ok"]:
 			_pick(found[0])
 		else:
@@ -205,7 +205,7 @@ func _hint() -> String:
 	# Dave 2026-10-22: the text shows only while looking straight at it within the prompt reach (plant_aimed); E still works without it.
 	for c in found:
 		if c["ok"] or not _is_nothing(c):
-			_items.plant_point = c["pos"] + AIM_UP
+			_items.plant_point = _aim_of(c)
 			_items.plant_aimed = _items.aimed_at(_items.plant_point)
 			return _prompt_for(c)
 
@@ -243,17 +243,22 @@ func product_name_at(point: Vector3) -> String:
 
 
 # Inspect's second line for a plant that gives a harvest (Dave 14 Dec 2026: "inspect is suppose to tell you if you can harvest a plant or not"):
-# a berry bush, ground berry or fruit tree. "" for a plant with nothing to pick (an oak, a fern).
-const RIPE_LINE := "Ripe: can pick"
+# a berry bush, ground berry or fruit tree. "" for a plant with nothing to pick (an oak, a fern). Dave 19 Dec 2026: "should just say Ripe Cherries or
+# Ripe Pears or Ripe apples. or unrippened if its too early": `product` is the fruit's item name; `unripe_now` a fruit tree in its unripe season.
+const RIPE_LINE := "Ripe %s"
+const UNRIPE_LINE := "Unripened %s"
 const OUT_OF_SEASON_LINE := "Out of season"
 const PICKED_LINE := "Picked: nothing left this season"
 
 
-static func harvest_state(in_season_now: bool, left: int) -> String:
-	if not in_season_now:
+static func harvest_state(in_season_now: bool, left: int, product: String, unripe_now: bool = false) -> String:
+	if not in_season_now and not unripe_now:
 		return OUT_OF_SEASON_LINE
 
-	return RIPE_LINE if left != 0 else PICKED_LINE
+	if left == 0:
+		return PICKED_LINE
+
+	return (UNRIPE_LINE if unripe_now else RIPE_LINE) % product
 
 
 # `species`: the species Inspect named (the trunk's own when a trunk was hit); a different plant found near the point says nothing.
@@ -274,7 +279,11 @@ func harvest_state_at(point: Vector3, species: int = -1) -> String:
 		return ""
 
 	var season: String = _season()
-	var ripe: bool = GatherRules.in_season(row, season) and (berry.is_empty() or not GatherRules.harvest_row(_drops, name, season).is_empty())
+	var now_row: Dictionary = GatherRules.harvest_row(_drops, name, season)
+	var ripe: bool = GatherRules.in_season(row, season) and (berry.is_empty() or not now_row.is_empty())
+	var unripe_now: bool = not ripe and str(tree_cfg.get("unripe", "")) != "" and GatherRules.unripe(row, season)
+	var product_id: String = str((berry if now_row.is_empty() else now_row).get("item", ""))
+	var product: String = _items.table.name_of(_items.table.number_of(product_id)) if _items != null and _items.table != null else product_id
 	var left: int = -1   # -1: some left (a bush not picked bare)
 
 	if not tree_cfg.is_empty():
@@ -285,7 +294,7 @@ func harvest_state_at(point: Vector3, species: int = -1) -> String:
 	elif _client.flora.is_stripped(chunk, id):
 		left = 0
 
-	return harvest_state(ripe, left)
+	return harvest_state(ripe, left, product, unripe_now)
 
 
 func _season() -> String:
@@ -313,11 +322,29 @@ func _prompt_for(c: Dictionary) -> String:
 const AIM_UP := Vector3(0.0, 0.6, 0.0)   # a plant is aimed at this far above its root, the spot _hint offers the E contest (plant_point)
 
 
+# The spot a plant is aimed at. A fruit tree (Dave 21 Dec 2026: "I have to look at the bottom of the tree to get the press e to pick prompt")
+# is aimed anywhere up its height: the point on its trunk line level with where the view crosses it, from AIM_UP up to its top.
+func _aim_of(c: Dictionary) -> Vector3:
+	if not _items.view_direction.is_valid():
+		return c["pos"] + AIM_UP
+
+	return aim_point(c["pos"], float(c.get("tall", 0.0)), _client.body.global_position + Vector3(0.0, 1.6, 0.0), _items.view_direction.call())
+
+
+static func aim_point(root: Vector3, tall: float, eye: Vector3, forward: Vector3) -> Vector3:
+	if tall <= AIM_UP.y:
+		return root + AIM_UP
+
+	var flat: float = Vector2(forward.x, forward.z).length()
+	var y: float = eye.y if flat < 0.01 else eye.y + forward.y * Vector2(root.x - eye.x, root.z - eye.z).length() / flat
+	return Vector3(root.x, clampf(y, root.y + AIM_UP.y, root.y + tall), root.z)
+
+
 func _reticle_first(found: Array) -> Array:
 	var points: Array = []
 
 	for c in found:
-		points.append(c["pos"] + AIM_UP)
+		points.append(_aim_of(c))
 
 	var aimed: int = _items.reticle_index(points)
 
@@ -356,12 +383,12 @@ func _candidates(radius: float, view_only: bool = false) -> Array:
 			if d > radius:
 				continue
 
-			if view_only and not _items.in_view(p):
-				continue
-
 			var id: int = held["ids"][n]
 			var species: Dictionary = _client.flora._species.get(id >> 16, {})
 			var kind: int = int(species.get("kind", 0))
+
+			if view_only and not _items.in_view(_aim_of({"pos": p, "tall": float(held["heights"][n]) if kind == 0 else 0.0})):   # a tree is in view where its aim spot is (looking up into it)
+				continue
 
 			var row: Dictionary = _flora_by_id.get(id >> 16, {})
 
@@ -382,20 +409,27 @@ func _candidates(radius: float, view_only: bool = false) -> Array:
 			verdict = GatherRules.check(row, "shrub" if kind == 1 else "plant", _drops, season, has_tool, exists)
 			var berry: bool = not GatherRules.harvest_row(_drops, str(row.get("name", ""))).is_empty()
 			var left: int = -1
+			var unripe_item: String = ""
 
 			if kind == 0:
 				# A fruit tree: what is left is the species store (the shared formula) less what the server says was taken; nothing left means no prompt.
 				var cfg: Dictionary = (_drops.get("fruit_tree", {}) as Dictionary).get(str(row.get("name", "")), {})
 				left = GatherRules.fruit_max(cfg, row, id, float(held["heights"][n])) - int((_client.flora.fruit_taken.get(chunk, {}) as Dictionary).get(id, 0))
 
-				if left <= 0 or not GatherRules.in_season(row, season):
+				if GatherRules.unripe(row, season):
+					unripe_item = str(cfg.get("unripe", ""))   # too early: the unripe fruit can be picked (server_items._gather_fruit_tree)
+
+				if left <= 0 or not (GatherRules.in_season(row, season) or unripe_item != ""):
 					continue
+
+				if unripe_item != "":
+					verdict = {"ok": true, "reason": ""}
 
 			# A berry bush already picked this season stays standing, bare: it says so instead of offering a pick.
 			if berry and verdict["ok"] and _client.flora.is_stripped(chunk, id):
 				verdict = {"ok": false, "reason": "nothing left to pick this season"}
 
-			out.append({"d": d, "pos": p, "chunk": chunk, "id": id, "key": key, "name": name, "ok": verdict["ok"], "reason": verdict["reason"], "berry": berry, "left": left, "item": str(GatherRules.harvest_row(_drops, str(row.get("name", "")), season).get("item", ""))})
+			out.append({"d": d, "pos": p, "chunk": chunk, "id": id, "key": key, "name": name, "ok": verdict["ok"], "reason": verdict["reason"], "berry": berry, "left": left, "tall": float(held["heights"][n]) if kind == 0 else 0.0, "item": unripe_item if unripe_item != "" else str(GatherRules.harvest_row(_drops, str(row.get("name", "")), season).get("item", ""))})
 
 	out.sort_custom(func(a, b): return a["d"] < b["d"])
 	return out

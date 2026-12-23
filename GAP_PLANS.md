@@ -21,6 +21,6 @@ Each plan: the data already in the branch, the data still to add, the code the c
 2. No "sow" action: the hoe only paths and digs the ground (server_items.gd `_hoe_ready`). Needs a Tilled bed: hoe on the ground makes a bed cell; a seed item used on a bed plants it.
 3. No growth state: a planted crop is a world item with a plant time; ripeness = game days since sowing (crops.json `grow_days`) and rain/water. No plant stage models yet (Kathleen).
 4. No watering: a Bucket or Clay jug filled by the water-gather action (WATER_GATHER_SPEC.md) waters a bed; rain counts as watering.
-5. Harvest: E on a ripe crop gives `yields`, sickle speeds grain (tool_to_harvest), and returns seeds (`seeds_back`); the bed is empty again.
+5. Harvest: E on a ripe crop gives `yields`, sickle speeds grain (tool_to_harvest), and returns seeds (`seeds_back`; grains: sheaves to thresh, R-FARM-GRAIN-LOOP); the bed is empty again.
 6. Straw and bedding, flour and bread already exist, so the food chain after harvest works in data (Flour -> Flatbread, Trail bread, Honey loaf).
 **Code:** tilled bed structure and sow action, growth timer saved with world items, water, harvest. Tests: test_server_items (sow, grow a game day, ripe, harvest, seeds back), save_compat (bed and crop saved).

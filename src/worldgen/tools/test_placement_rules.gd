@@ -157,6 +157,15 @@ func _init() -> void:
 	var on_side: Array = Rules.snap(cfg, "wall_section_kit", Vector3(47.9, 10.0, 49.4), 0, base_rows)
 	check(bool(on_side[2]) and int(on_side[1]) == 90, "a wall at the side anchor turns to run along that side (%s)" % str(on_side))
 	check(bool(Rules.snap(cfg, "floor_section_kit", Vector3(50.9, 10.0, 49.2), 0, base_rows)[2]), "a floor snaps onto the foundation")
+	var rack_rows: Array = base_rows + [{"pos": Vector3(50.0, 10.3, 50.0), "state": 573}]   # a 2 m pillar on the foundation's middle (Dave 19 Dec 2026: a barrel rack)
+	var on_pillar: Array = Rules.snap(cfg, "floor_section_kit", Vector3(51.0, 12.2, 51.0), 0, rack_rows)
+	check(bool(on_pillar[2]) and is_equal_approx(on_pillar[0].y, 12.3), "a ceiling cell lies on a 2 m pillar at its corner (%s)" % str(on_pillar))
+	check(is_equal_approx(Rules.snap(cfg, "floor_section_kit", Vector3(51.0, 10.2, 51.0), 0, rack_rows)[0].y, 10.3), "aimed low, the same cell still lies on the foundation")
+	var ground_pillar: Array = [{"pos": Vector3(70.0, 10.0, 70.0), "state": 573}]   # a 2 m pillar on bare ground is a foundation for a ceiling (Dave 19 Dec 2026: "pillars dont need foundations")
+	var on_ground_pillar: Array = Rules.snap(cfg, "floor_section_kit", Vector3(69.2, 11.8, 69.1), 0, ground_pillar)
+	check(bool(on_ground_pillar[2]) and on_ground_pillar[0] == Vector3(69.0, 12.0, 69.0), "a ceiling cell lies on a ground pillar's top with no foundation (%s)" % str(on_ground_pillar))
+	var rack_built: Array = ground_pillar + [{"pos": Vector3(69.0, 12.0, 69.0), "state": 51}]
+	check(Rules.snap(cfg, "floor_section_kit", Vector3(69.2, 11.8, 69.1), 0, rack_built)[0] != Vector3(69.0, 12.0, 69.0), "a cell already laid there is not offered again")
 	check(not bool(Rules.snap(cfg, "wall_section_kit", Vector3(60.0, 10.0, 60.0), 0, base_rows)[2]), "far from the foundation a wall uses the plain grid")
 	var beside_rows: Array = [{"pos": Vector3(50.0, 11.0, 50.0), "state": 25, "yaw": 0.0}]
 	var next_to: Array = Rules.snap(cfg, "foundation_section_kit", Vector3(53.1, 10.0, 50.3), 0, beside_rows)
@@ -550,6 +559,10 @@ func _init() -> void:
 	_stair_top_more_checks(cfg)
 	_snap_off_checks(cfg)
 	_fence_checks(cfg)
+	_barn_checks(cfg)
+	_beam_checks(cfg)
+	_triangle_checks(cfg)
+	_tri_roof_checks(cfg)
 	_railing_checks(cfg)
 	_wall_top_checks(cfg)
 	_hung_wall_checks(cfg)
@@ -724,6 +737,8 @@ func _stair_top_checks(cfg: Dictionary) -> void:
 	var wall: int = int(cfg["structures"]["wall_section"]["state"])
 	var room: Array = [{"pos": Vector3(300.0, 10.0, 300.0), "state": slab, "yaw": 0.0}, {"pos": Vector3(300.0, 14.3, 297.0), "state": ceiling, "yaw": 0.0}]
 	var up: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(300.2, 10.3, 300.6), 0, room)
+	var crane: Array = Rules.snap(cfg, "fireplace_cooking_crane", Vector3(300.2, 14.5, 297.2), 0, room)
+	check(absf((crane[0] as Vector3).y - 14.42) < 0.01 and bool(crane[2]), "a fireplace cooking crane stands on an upper floor (town hall plan): %s" % str(crane))
 	check(bool(up[2]) and int(up[1]) == 0 and (up[0] as Vector3).is_equal_approx(Vector3(300.0, 10.3, 300.0)), "a flight on a foundation puts its top end on the ceiling edge above (%s)" % str(up))
 	var again: Array = Rules.snap(cfg, "stairs_wood_kit", up[0], int(up[1]), room)
 	check((again[0] as Vector3).is_equal_approx(up[0]) and int(again[1]) == int(up[1]), "snapped again where it stands, it stays (the server snaps the ghost's spot again) (%s)" % str(again))
@@ -738,6 +753,13 @@ func _stair_top_checks(cfg: Dictionary) -> void:
 	check(Rules.snap(cfg, "stairs_wood_kit", Vector3(400.3, 11.5, 400.4), 0, deck)[0].is_equal_approx(Vector3(400.3, 11.5, 400.4)), "more than 0.6 m off the landing's height, the flight does not snap to it")
 	var side: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(403.3, 10.0, 397.2), 90, deck)
 	check(int(side[1]) == 90 and (side[0] as Vector3).is_equal_approx(Vector3(403.0, 10.0, 397.0)), "turned a quarter, it climbs to the ceiling's side edge (%s)" % str(side))
+	# Rustic - Steps (Dave 19 Dec 2026, town hall: "the stairs arent even"): the top is flush with the landing whatever the ground under the foot.
+	var porch: Array = [{"pos": Vector3(800.0, 10.3, 800.0), "state": int(cfg["structures"]["log_foundation"]["state"]), "yaw": 0.0}]
+	var steps: Array = Rules.snap(cfg, "log_steps", Vector3(800.9, 10.1, 802.6), 0, porch)
+	check(bool(steps[2]) and int(steps[1]) == 0 and (steps[0] as Vector3).is_equal_approx(Vector3(801.0, 10.0, 802.6)), "steps from the ground: the top end on the lifted foundation's edge, flush with its top (%s)" % str(steps))
+	var low: Array = Rules.snap(cfg, "log_steps", Vector3(800.9, 9.7, 802.6), 0, porch)
+	check((low[0] as Vector3).is_equal_approx(steps[0]), "on lower ground the steps stand at the same height (%s)" % str(low))
+	check((Rules.snap(cfg, "log_steps", steps[0], int(steps[1]), porch)[0] as Vector3).is_equal_approx(steps[0]), "and the server's snap of that spot keeps it")
 
 	var walled: Array = [{"pos": Vector3(500.0, 14.3, 497.0), "state": ceiling, "yaw": 0.0}, {"pos": Vector3(500.0, 10.3, 498.0), "state": wall, "yaw": 0.0}]
 	var outside: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(500.1, 10.3, 500.5), 0, walled)
@@ -912,3 +934,103 @@ func _first_foundation_checks(cfg: Dictionary, items) -> void:
 	items._items[990001]["pos"] = at + Vector3(2.6, 0.3, -1.5).rotated(Vector3.UP, turn)
 	check(not items._stands_on(slab, slab_def), "a pillar just off the turned slab's side does not")
 	items._items.erase(990001)
+
+
+# The barn (Dave 19 Dec 2026): a fence or gate on a foundation stands on its edge like a wall; a hanging lantern hangs on a post at the aimed height.
+func _barn_checks(cfg: Dictionary) -> void:
+	var found: Array = [{"pos": Vector3(300.0, 10.0, 300.0), "state": int(cfg["structures"]["log_foundation"]["state"]), "yaw": 0.0}]
+	var gate: Array = Rules.snap(cfg, "log_gate_kit", Vector3(300.9, 10.3, 302.1), 0, found)
+	check((gate[0] as Vector3).is_equal_approx(Vector3(301.0, 10.3, 302.0)) and int(gate[1]) == 0 and bool(gate[2]), "a gate aimed at a foundation's edge stands on it like a wall (%s)" % str(gate))
+	var side: Array = Rules.snap(cfg, "log_fence_kit", Vector3(302.1, 10.3, 300.8), 90, found)
+	check((side[0] as Vector3).is_equal_approx(Vector3(302.0, 10.3, 301.0)) and int(side[1]) == 90 and bool(side[2]), "a fence on the side edge turns with it (%s)" % str(side))
+	var post: Array = [{"pos": Vector3(300.0, 10.3, 300.0), "state": int(cfg["structures"]["log_pillar"]["state"]), "yaw": 0.0}]
+	var hung: Array = Rules.snap(cfg, "wooden_hanging_lantern_kit", Vector3(300.3, 12.5, 300.0), 0, post)
+	check((hung[0] as Vector3).is_equal_approx(Vector3(300.4, 12.5, 300.0)) and bool(hung[2]), "a hanging lantern aimed beside a post hangs on it at the aimed height (%s)" % str(hung))
+	check(Rules.blocked(cfg, "wooden_hanging_lantern_kit", hung[0], post) == "", "the post does not keep it off")
+	check(not bool(Rules.snap(cfg, "wooden_hanging_lantern_kit", Vector3(300.3, 14.1, 300.0), 0, post)[2]), "not above the post's top")
+	check(not bool(Rules.snap(cfg, "wooden_hanging_lantern_kit", Vector3(301.0, 12.5, 300.0), 0, post)[2]), "not a metre off the post")
+
+
+# Square timber beams (Dave 19 Dec 2026): a flat beam lies with one end on a post's top, toward the cursor's side, and keeps its spot on a re-snap;
+# an upright beam is a pillar; a pillar hangs under a flat beam's end; with nothing to rest on, a flat beam lies on the ground.
+func _beam_checks(cfg: Dictionary) -> void:
+	var post: Dictionary = {"pos": Vector3(300.0, 10.3, 300.0), "state": int(cfg["structures"]["log_pillar"]["state"]), "yaw": 0.0}
+	var laid: Array = Rules.snap(cfg, "log_beam_4m", Vector3(301.0, 14.2, 300.1), 0, [post])
+	check((laid[0] as Vector3).is_equal_approx(Vector3(302.0, 14.3, 300.0)) and int(laid[1]) == 0 and bool(laid[2]), "a 4 m beam aimed past a post's top lies on it toward the cursor (%s)" % str(laid))
+	var again: Array = Rules.snap(cfg, "log_beam_4m", laid[0], 0, [post])
+	check((again[0] as Vector3).is_equal_approx(laid[0]) and bool(again[2]), "a re-snap at the beam's own middle keeps it (%s)" % str(again))
+	var turned: Array = Rules.snap(cfg, "log_beam_4m", Vector3(300.0, 14.2, 299.0), 90, [post])
+	check((turned[0] as Vector3).is_equal_approx(Vector3(300.0, 14.3, 298.0)) and int(turned[1]) == 90 and bool(turned[2]), "turned a quarter, it runs the other way (%s)" % str(turned))
+	var beam: Dictionary = {"pos": laid[0], "state": int(cfg["structures"]["log_beam_4m"]["state"]), "yaw": 0.0}
+	check(not bool(Rules.snap(cfg, "log_beam_4m", Vector3(301.0, 14.2, 300.1), 0, [post, beam])[2]) or not (Rules.snap(cfg, "log_beam_4m", Vector3(301.0, 14.2, 300.1), 0, [post, beam])[0] as Vector3).is_equal_approx(laid[0]), "a second beam never lies in the same spot")
+	var hung: Array = Rules.snap(cfg, "log_pillar_2m", Vector3(304.0, 13.0, 300.0), 0, [post, beam])
+	check((hung[0] as Vector3).is_equal_approx(Vector3(304.0, 12.3, 300.0)) and bool(hung[2]), "a pillar hangs under the beam's free end (%s)" % str(hung))
+	var found: Dictionary = {"pos": Vector3(300.0, 10.0, 300.0), "state": int(cfg["structures"]["log_foundation"]["state"]), "yaw": 0.0}
+	var upright: Array = Rules.snap(cfg, "log_upright_beam_8m", Vector3(300.2, 10.3, 300.1), 0, [found])
+	check(Vector2(upright[0].x, upright[0].z).is_equal_approx(Vector2(300.0, 300.0)) and bool(upright[2]), "an upright beam stands on a foundation point like a pillar (%s)" % str(upright))
+	check(not bool(Rules.snap(cfg, "log_beam_12m", Vector3(320.0, 10.0, 320.0), 0, [post])[2]), "with nothing near, a flat beam lies on the ground")
+
+
+# Triangle foundations and ceilings (Dave 19 Dec 2026, R-BUILD-TRIANGLES): equilateral, the square's side (4 m, ceilings 2 m). A triangle meets a square
+# foundation's side and another triangle's side; a square meets a triangle's side; walls stand on its sides, pillars on its corners, a triangle ceiling
+# on its four cells and beside a square ceiling; only the ground under the triangle itself holds a station.
+func _triangle_checks(cfg: Dictionary) -> void:
+	var r: float = 4.0 / (2.0 * sqrt(3.0))
+	var square: Dictionary = {"pos": Vector3(300.0, 10.0, 300.0), "state": int(cfg["structures"]["log_foundation"]["state"]), "yaw": 0.0}
+	var t1: Array = Rules.snap(cfg, "log_triangle_foundation", Vector3(300.0, 10.0, 303.2), 0, [square])
+	check((t1[0] as Vector3).is_equal_approx(Vector3(300.0, 10.0, 302.0 + r)) and int(t1[1]) == 180 and bool(t1[2]), "a triangle meets a square foundation's side, its point away (%s)" % str(t1))
+	var tri: Dictionary = {"pos": t1[0], "state": int(cfg["structures"]["log_triangle_foundation"]["state"]), "yaw": 180.0}
+	var side: Vector2 = Vector2(cos(deg_to_rad(30.0)), 0.5)
+	var t2: Array = Rules.snap(cfg, "stone_triangle_foundation", Vector3(302.0, 10.0, 304.3), 0, [square, tri])
+	var t2_at: Vector3 = tri["pos"] + Vector3(side.x, 0.0, side.y) * 2.0 * r
+	check((t2[0] as Vector3).is_equal_approx(t2_at) and int(t2[1]) == 240 and bool(t2[2]), "a triangle of another tier meets a triangle's side (%s, want %s)" % [str(t2), str(t2_at)])
+	var sq2: Array = Rules.snap(cfg, "log_foundation_kit", tri["pos"] + Vector3(side.x, 0.0, side.y) * (r + 2.0), 0, [tri])
+	check((sq2[0] as Vector3).is_equal_approx(tri["pos"] + Vector3(side.x, 0.0, side.y) * (r + 2.0)) and int(sq2[1]) == 60 and bool(sq2[2]), "a square meets a triangle's side, turned with it (%s)" % str(sq2))
+	var wall: Array = Rules.snap(cfg, "log_wall_kit", Vector3(298.5, 10.3, 302.9), 0, [square, tri])
+	check((wall[0] as Vector3).distance_to(Vector3(298.5, 10.3, tri["pos"].z - 0.2887)) < 0.01 and int(wall[1]) == 300 and bool(wall[2]), "a wall stands on a triangle's slanted side, along it (%s)" % str(wall))
+	var corner: Array = Rules.snap(cfg, "log_pillar_2m", Vector3(300.0, 10.3, tri["pos"].z + 2.25), 0, [square, tri])
+	check((corner[0] as Vector3).distance_to(Vector3(300.0, 10.3, tri["pos"].z + 2.0 * r)) < 0.01 and bool(corner[2]), "a pillar stands on the triangle's point (%s)" % str(corner))
+	var inside: Array = Rules.snap(cfg, "log_triangle_foundation", Vector3(300.0, 10.0, 300.9), 0, [square, tri])
+	check(not (bool(inside[2]) and Vector2(inside[0].x - 300.0, inside[0].z - 300.0).length() < 1.9), "a triangle is never offered inside the square beside it (%s)" % str(inside))
+	var cell: Array = Rules.snap(cfg, "log_triangle_ceiling", tri["pos"] + Vector3(0.0, 0.3, 0.0), 0, [square, tri])
+	check((cell[0] as Vector3).is_equal_approx(tri["pos"] + Vector3(0.0, 0.3, 0.0)) and int(cell[1]) == 0 and bool(cell[2]), "a triangle ceiling takes the middle cell, turned point to point (%s)" % str(cell))
+	check(not bool(Rules.snap(cfg, "log_floor_kit", tri["pos"] + Vector3(0.0, 0.3, 0.0), 0, [tri])[2]), "a square ceiling has no cell on a triangle foundation")
+	check(absf(Rules.foundation_top(cfg, tri["pos"], [tri]) - 10.3) < 0.001, "the triangle's middle is on its top")
+	check(is_nan(Rules.foundation_top(cfg, Vector3(301.5, 10.3, tri["pos"].z + 1.35), [tri])), "a spot in its box but off the triangle is not on it")
+	var low: Dictionary = {"pos": Vector3(310.0, 10.0, 300.0), "state": int(cfg["structures"]["log_foundation"]["state"]), "yaw": 0.0}
+	var deck: Dictionary = {"pos": Vector3(310.0, 14.0, 300.0), "state": int(cfg["structures"]["log_floor"]["state"]), "yaw": 0.0}
+	var beside: Array = Rules.snap(cfg, "log_triangle_ceiling", Vector3(310.0, 14.0, 301.6), 0, [low, deck])
+	check((beside[0] as Vector3).is_equal_approx(Vector3(310.0, 14.0, 301.0 + 1.0 / sqrt(3.0))) and int(beside[1]) == 180 and bool(beside[2]), "a triangle ceiling lies beside a square ceiling's side (%s)" % str(beside))
+
+
+# Triangle roofs (Dave 20 Dec 2026, R-BUILD-TRIANGLES): over a 4 m triangle foundation, the eave on pillar or wall tops along one side.
+func _tri_roof_checks(cfg: Dictionary) -> void:
+	var r: float = 4.0 / (2.0 * sqrt(3.0))
+	var base: Dictionary = {"pos": Vector3(400.0, 10.0, 400.0), "state": int(cfg["structures"]["stone_triangle_foundation"]["state"]), "yaw": 0.0}
+	var post_l: Dictionary = {"pos": Vector3(398.0, 10.3, 400.0 + r), "state": int(cfg["structures"]["stone_pillar"]["state"]), "yaw": 0.0}
+	var post_r: Dictionary = {"pos": Vector3(402.0, 10.3, 400.0 + r), "state": int(cfg["structures"]["stone_pillar"]["state"]), "yaw": 0.0}
+	var roof: Array = Rules.snap(cfg, "stone_triangle_roof", Vector3(400.3, 11.0, 399.6), 20, [base, post_l, post_r])
+	check((roof[0] as Vector3).is_equal_approx(Vector3(400.0, 14.3, 400.0)) and int(roof[1]) == 0 and bool(roof[2]), "a triangle roof lies over the triangle, its eave on the two post tops (%s)" % str(roof))
+	var again: Array = Rules.snap(cfg, "stone_triangle_roof", roof[0], int(roof[1]), [base, post_l, post_r])
+	check((again[0] as Vector3).is_equal_approx(roof[0]) and int(again[1]) == int(roof[1]), "a triangle roof snaps to itself where it stands (%s)" % str(again))
+	check(not bool(Rules.snap(cfg, "stone_triangle_roof", roof[0], 0, [base, post_l])[2]), "one post holds no triangle roof")
+	check(not bool(Rules.snap(cfg, "stone_triangle_roof", Vector3(400.0, 11.0, 400.0), 0, [base])[2]), "a triangle roof never lies on the deck")
+	var wall: Dictionary = {"pos": Vector3(399.0, 10.3, 400.0 + r), "state": int(cfg["structures"]["log_wall"]["state"]), "yaw": 0.0}
+	var on_wall: Array = Rules.snap(cfg, "log_triangle_roof_65", Vector3(400.0, 13.0, 400.0), 0, [base, wall])
+	check(bool(on_wall[2]) and absf((on_wall[0] as Vector3).y - (10.3 + float(cfg["structures"]["log_wall"].get("height_m", Rules.WALL_HEIGHT_M)))) < 0.001, "a triangle roof lies on a wall top along a side (%s)" % str(on_wall))
+	check(Rules.blocked(cfg, "stone_triangle_roof", roof[0], [base, post_l, post_r, {"pos": roof[0], "state": int(cfg["structures"]["stone_triangle_roof"]["state"]), "yaw": 0.0}], 0.0) == "close", "one triangle roof to a triangle")
+	# A pavilion (Dave 20 Dec 2026): six triangles round a middle, posts on the six outer corners; each roof rises from its outer side to the middle.
+	var mid: Vector3 = Vector3(420.0, 10.0, 420.0)
+	var hex: Array = []
+
+	for k in 6:
+		var th: float = deg_to_rad(60.0 * k)
+		hex.append({"pos": mid + Vector3(sin(th), 0.0, cos(th)) * 2.0 * r, "state": int(cfg["structures"]["stone_triangle_foundation"]["state"]), "yaw": fposmod(60.0 * k + 120.0, 360.0)})   # a base turned a third: the posts pick the side
+		var ph: float = deg_to_rad(60.0 * k + 30.0)
+		hex.append({"pos": mid + Vector3(sin(ph) * 4.0, 0.3, cos(ph) * 4.0), "state": int(cfg["structures"]["stone_pillar"]["state"]), "yaw": 0.0})
+
+	for k in 6:
+		var th: float = deg_to_rad(60.0 * k)
+		var want: Vector3 = mid + Vector3(sin(th) * 2.0 * r, 4.3, cos(th) * 2.0 * r)
+		var got: Array = Rules.snap(cfg, "stone_triangle_roof", want, 60 * k, hex)
+		check(bool(got[2]) and (got[0] as Vector3).distance_to(want) < 0.01 and int(got[1]) == 60 * k, "pavilion roof %d lies on its outer posts, rising to the middle (%s)" % [k, str(got)])

@@ -2,7 +2,7 @@ extends SceneTree
 
 # A new player starts dry and the town stands clear of trees (Sonny, 31 Oct 2026). Guide's pictures showed a dark water-like plane at the spawn and the NPC Edda inside a fir:
 # the spawn (x, z from terrain_server SPAWN_OVERRIDE) must lie on land at least 2 m above any settled water level within 12 cells (8 m each) and at least 5 m from a wet cell; no
-# tree or shrub (real flora placer) within 2 m of the spawn or 1.5 m of any NPC marker; and the NPC town within 40 m of the spawn (the level spawn pad) (markers).
+# tree or shrub (real flora placer) within 2 m of the spawn or 1.5 m of any NPC marker; and the NPC town within 65 m of the camp (markers; the camp moved to the palm beach 19 Dec 2026, the spawn stays; since 21 Dec 2026 the vendors' wagon ring round one fire, which has no camp tree).
 #   godot --headless --path . --script res://src/worldgen/tools/test_spawn_dry.gd
 
 const GeneratorScript := preload("res://src/worldgen/runtime/terrain_generator.gd")
@@ -11,6 +11,7 @@ const TileHeightScript := preload("res://src/worldgen/tile/tile_height.gd")
 const TableSetScript := preload("res://src/worldgen/tables/table_set.gd")
 const ServerScript := preload("res://scenes/terrain_server/terrain_server.gd")
 const PlacerScript := preload("res://src/worldgen/runtime/flora_placer.gd")
+const NpcCamp := preload("res://src/shared/npc_camp.gd")
 
 
 var failures: int = 0
@@ -68,32 +69,43 @@ func _init() -> void:
 
 	var blockers: PackedVector2Array = PackedVector2Array()
 	var markers: Array = (JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/markers.json")) as Dictionary)["markers"]
-	var lo: Vector2i = placer.chunk_of(spawn.x - 60.0, spawn.y - 60.0)
-	var hi: Vector2i = placer.chunk_of(spawn.x + 60.0, spawn.y + 60.0)
+	var camp: Vector2 = NpcCamp.tree_spot()   # the town's markers stand round Edda and Hob's camp (moved to the palm beach 19 Dec 2026), not the spawn
+	var seen: Dictionary = {}
 
-	for ci in range(lo.x, hi.x + 1):
-		for cj in range(lo.y, hi.y + 1):
-			var made: Dictionary = placer.chunk_items(Vector2i(ci, cj))
+	for centre: Vector2 in [spawn, camp]:
+		var lo: Vector2i = placer.chunk_of(centre.x - 60.0, centre.y - 60.0)
+		var hi: Vector2i = placer.chunk_of(centre.x + 60.0, centre.y + 60.0)
 
-			for n in range(made["ids"].size()):
-				if str(kinds.get(str(placer.species_of(made["ids"][n]).get("name", "?")), "")) != "plant":
-					blockers.append(Vector2((made["positions"][n] as Vector3).x, (made["positions"][n] as Vector3).z))
+		for ci in range(lo.x, hi.x + 1):
+			for cj in range(lo.y, hi.y + 1):
+				if seen.has(Vector2i(ci, cj)):
+					continue
+
+				seen[Vector2i(ci, cj)] = true
+				var made: Dictionary = placer.chunk_items(Vector2i(ci, cj))
+
+				for n in range(made["ids"].size()):
+					if str(kinds.get(str(placer.species_of(made["ids"][n]).get("name", "?")), "")) != "plant":
+						blockers.append(Vector2((made["positions"][n] as Vector3).x, (made["positions"][n] as Vector3).z))
 
 	_check(_nearest(blockers, spawn) >= 2.0, "no tree or shrub within 2 m of the spawn (%.1f m)" % _nearest(blockers, spawn))
 	var worst: float = 1e9
 	var farthest: float = 0.0
 
 	for m in markers:
+		if bool(m.get("port", false)):
+			continue   # a port's markers stand far from the camp on purpose (G12 boat trade: Corwin's landing); island_checks --markers checks their ground
+
 		var at: Vector2 = Vector2(float(m["x"]), float(m["z"]))
 		var d: float = _nearest(blockers, at)
 		worst = minf(worst, d)
-		farthest = maxf(farthest, at.distance_to(spawn))
+		farthest = maxf(farthest, at.distance_to(camp))
 
 		if d < 1.5:
 			_check(false, "marker %s stands %.1f m from a tree or shrub (a marker must not be inside a flora collider)" % [m["id"], d])
 
 	_check(worst >= 1.5, "every one of %d NPC markers is at least 1.5 m from a tree or shrub (nearest %.1f m)" % [markers.size(), worst])
-	_check(farthest <= 40.0, "the NPC town lies within 40 m (the level pad) of the spawn (farthest marker %.0f m)" % farthest)
+	_check(farthest <= 65.0, "the NPC town lies within 65 m of the vendors' camp fire (farthest marker %.0f m)" % farthest)   # 50 m round the old camp tree; the wagon ring round one fire (Dave 21 Dec 2026, #2741 moved it whole) reaches 62 m to the square
 	print("%d failures" % failures)
 	quit(1 if failures > 0 else 0)
 

@@ -23,7 +23,7 @@ All camp round Hob's tree with Hob and Edda. Five wagons are parked in a ring, o
 | Durgrim Ashbellow, Kesska's husband | dwarf | Miner (Mining, Digging) | iron-banded ore wagon (2 oxen), shared with Kesska | stone and copper picks, shovel, candles, lantern, coal, charcoal, copper and tin ore and ingots |
 | Kesska Ashbellow | dragon kind | Forager | (shares Durgrim's) | mushrooms, nuts, berries, teas, herb salve, carrot and turnip seeds |
 | Ithren Vael | elf | Woodsman (Woodcutting) | timber wagon with a moss-roofed cabin (2 horses) | copper axe and saw, wedges, firewood, logs, planks, bark shingles |
-| Wren Halloway | human, light brown-skinned | Athletics (Jumping) | red pony cart (1 pony) | sandals, shoes, boots, snowshoes, waterskin, bandages, nut cakes, rope, nettle tea |
+| Wren Halloway, the beast master (R-TRADE-BEAST-MASTER, 20 Dec 2026) | human, light brown-skinned | Athletics (Jumping) | red pony cart (2 ponies, her work animals) | tame horse, donkey, cow (sheep, goats when players sell them) from her pen; live hens, roosters, rabbits; buys tame animals and live birds and rabbits. Her old runner's goods went to Hob (sandals, shoes), Cadoc (boots, snowshoes), Marga (nut cakes), Kesska (nettle tea) |
 | Hob | human | Craftsman (Crafting) | his own wagon | (as before) |
 
 - **Sheets:** `data/npcs/npcs.json` "sheet" holds each trainer's kind, attributes (0 to 100, 50 an ordinary person) and own skills. The game does not read them yet.

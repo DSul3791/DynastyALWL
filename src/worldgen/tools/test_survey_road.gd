@@ -25,6 +25,8 @@ func _init() -> void:
 	_line_rules()
 	_server_road()
 	_dug_ground()
+	_crew_log()
+	_crew_mine()
 	print("survey road tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -260,6 +262,86 @@ func _dug_ground() -> void:
 			trodden.append(it["pos"].y)
 
 	check(trodden.size() == 1 and absf(float(trodden[0]) - 8.02) < 0.01, "a trodden patch lies on the dug ground (%s)" % str(trodden))
+
+
+# A town logger (server_town.gd, plan stage 4): the nearest tree to the road it may cut comes down first, away from the road, in logs the
+# crew picks up; a tree it may not cut stays; with none left it says so.
+func _crew_log() -> void:
+	var dir: String = "user://test_survey_road_log_%d" % Time.get_ticks_usec()
+	DirAccess.make_dir_recursive_absolute(dir)
+	var m = _make(dir)
+	var standing: Dictionary = {21: Vector3(50.0, 10.0, 12.0), 22: Vector3(60.0, 10.0, -6.0), 23: Vector3(40.0, 10.0, 3.0)}   # 23 nearest, but a food tree
+	var names: Dictionary = {21: "oak", 22: "spruce", 23: "beech"}
+	m.tree_info = func(_c, id): return {"name": names[id], "position": standing[id], "height": 14.0, "trunk": 0.3, "id": id} if standing.has(id) else {}
+	m.cut_tree = func(_c, id): return standing.erase(id)
+	m.trees_along = func(_a, _b, _reach, _near, done):
+		if done.has("all"):
+			return []
+
+		done["all"] = true
+		return standing.keys().map(func(id): return [Vector2i.ZERO, id, standing[id].x / 100.0])
+	var seg: Dictionary = {"a": Vector3(0.0, 10.0, 0.0), "b": Vector3(100.0, 10.0, 0.0)}
+	var may: Callable = func(info): return str(info["name"]) != "beech"
+	check(m.crew_log_fell(seg, 40.0, may).has("listed") and standing.size() == 3, "the first step only lists the trees round the piece")
+	var first: Dictionary = m.crew_log_fell(seg, 40.0, may)
+	check(not first.is_empty() and is_equal_approx(first["pos"].z, -6.0) and not standing.has(22), "the nearest tree it may cut comes down first (%s)" % str(first.get("pos")))
+	check(not m._items.values().any(func(it): return it.has("rot_y") and it["pos"].z < 1.0) and m.crew_log_drop(seg) and not m.crew_log_drop(seg), "its logs come down on the next step, once")
+	var far_side: bool = m._items.values().all(func(it): return not it.has("rot_y") or it["pos"].z < 1.0)
+	var taken: Array = m.crew_take_logs(Vector3(60.0, 10.0, -6.0), 17.0, 60)
+	check(not taken.is_empty() and far_side, "its logs lie away from the road and the crew takes them (%s)" % str(taken))
+	check(m.crew_pick_litter(seg, 40.0, 100) == [[0, 0]], "the cleanup's first step takes out the stumps (a step of its own)")
+	var litter: Array = m.crew_pick_litter(seg, 40.0, 100)
+	check(not litter.is_empty() and m._items.values().all(func(it): return it.has("rot_y")) and m.crew_pick_litter(seg, 40.0, 100).is_empty(), "then the crown and stump pieces are picked up, the logs left (%s)" % str(litter))
+	check(m.crew_plant_tree("oak_seed", Vector2(30.0, 20.0)) and not m.crew_plant_tree("stick", Vector2(34.0, 20.0)), "a logger plants a tree seed, not a stick")
+	var second: Dictionary = m.crew_log_fell(seg, 40.0, may)
+	check(not second.is_empty() and is_equal_approx(second["pos"].z, 12.0), "then the next nearest")
+	check(m.crew_log_fell(seg, 40.0, may).is_empty() and standing.has(23), "the food tree stays; no tree left")
+
+
+# The town's miners (server_town.gd stage 5): the rock nearest the road piece gives its stones, a river iron rock (ore_only) all iron, and a
+# rock with no stone left goes. No rock is looked for while the ground round the piece is not laid out.
+func _crew_mine() -> void:
+	var dir: String = "user://test_survey_road_mine_%d" % Time.get_ticks_usec()
+	DirAccess.make_dir_recursive_absolute(dir)
+	var m = _make(dir)
+	var seg: Dictionary = {"a": Vector3(0.0, 10.0, 0.0), "b": Vector3(25.0, 10.0, 0.0)}
+	var near_id: int = m._next_id
+	m._items[near_id] = {"number": 0, "count": 3, "pos": Vector3(10.0, 10.0, 6.0), "left": 1.0e9, "scatter": 990001, "boulder": {"radius": 0.5, "total": 3}}
+	m._items[near_id + 1] = {"number": 0, "count": 4, "pos": Vector3(12.0, 10.0, -20.0), "left": 1.0e9, "scatter": 990002, "boulder": {"radius": 0.5, "total": 4, "ore": "iron", "ore_only": true}}
+	m._next_id += 2
+	m._cells_done.clear()
+	m.ground_ready = func(_x, _z): return false
+	check(m.crew_mine(seg, 30.0, 2, 0.3).has("wait") and int(m._items[near_id]["count"]) == 3 and m._cells_done.is_empty(), "ground tiles not in memory: the miner waits")
+	m.ground_ready = func(_x, _z): return true
+	check(m.crew_mine(seg, 30.0, 2, 0.3).has("wait") and m._cells_done.size() == 1, "with no player near, the miner lays out one cell round the piece a call")
+	m._peer_pos.clear()
+	m._scatter_around_players()
+	check(m._cells_done.size() == 1, "and that cell is kept with no player near (a miner uses it)")
+
+	for id in m._items.keys():
+		if m._items[id].has("boulder") and id != near_id and id != near_id + 1:
+			m._items.erase(id)   # rocks the laid cell brought: this test counts only its own two
+
+	for cx in range(-3, 3):
+		for cz in range(-3, 3):
+			m._cells_done[Vector2i(cx, cz)] = true
+
+	var stone: int = m.table.number_of("stone")
+	var flint: int = m.table.number_of("flint")
+	var first: Dictionary = m.crew_mine(seg, 30.0, 2, 0.3)
+	var got: int = 0
+
+	for row in first.get("goods", []):
+		if int(row[0]) == stone or int(row[0]) == flint:
+			got += int(row[1])
+
+	check(got == 2 and int(m._items[near_id]["count"]) == 1, "the nearest rock gives two stones (%s)" % str(first))
+	m.crew_mine(seg, 30.0, 2, 0.3)
+	check(not m._items.has(near_id) and int(m._boulder_left[990001]) == 0, "the last stone out: the rock is gone")
+	var iron: Dictionary = m.crew_mine(seg, 30.0, 4, 0.3)
+	var iron_n: int = m.table.number_of(str(m._ore_item_of("iron")))
+	check(iron_n > 0 and iron.get("goods", []) == [[iron_n, 4]], "a river iron rock gives iron only (%s)" % str(iron))
+	check(m.crew_mine(seg, 30.0, 2, 0.3).is_empty(), "no rock left within reach")
 
 
 func _make(dir: String):

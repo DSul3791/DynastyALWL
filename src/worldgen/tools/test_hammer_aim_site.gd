@@ -147,6 +147,7 @@ func _initialize() -> void:   # not _init: the drawn ghost below needs the scene
 
 	view.free()
 	_ghost_on_site_checks()
+	_nested_site_checks()
 	print("%d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -169,3 +170,18 @@ func _ghost_on_site_checks() -> void:
 	check(bool(on_top[2]) and absf((on_top[0] as Vector3).y - 4.3) < 0.01, "a ceiling aimed at a blueprint wall's top goes on the wall top (%s)" % str(on_top))
 	var on_ground: Array = Rules.snap(cfg, "floor_section_kit", Vector3(101.0, 0.0, 99.0), 0, rows)
 	check(absf((on_ground[0] as Vector3).y - 4.3) > 1.0, "aimed at the ground behind it, as before the fix, it does not (%s)" % str(on_ground))
+
+
+# A door blueprint inside a doorway blueprint (Dave 18 Dec 2026, live 13758: "I cannot target the door blueprint to remove it. it just keeps saying
+# doorway"): the doorway's drawn box covers its opening and is met first, so the door inside it wins when the ray meets it there.
+func _nested_site_checks() -> void:
+	var doorway: Array = [1, [[Transform3D(Basis(), Vector3.ZERO), AABB(Vector3(-2.0, 0.0, -0.15), Vector3(4.0, 4.0, 0.3)).grow(0.05)]]]
+	var door: Array = [2, [[Transform3D(Basis(), Vector3.ZERO), AABB(Vector3(-0.5, 0.0, -0.03), Vector3(1.0, 2.1, 0.06)).grow(0.05)]]]
+	var eye: Vector3 = Vector3(0.0, 1.6, 3.0)
+	check(int(ViewScript.pick_site_meet([doorway, door], eye, Vector3(0.0, 0.0, -1.0), 5.0)[0]) == 2, "aimed at the door in a doorway blueprint: the door")
+	check(int(ViewScript.pick_site_meet([door, doorway], eye, Vector3(0.0, 0.0, -1.0), 5.0)[0]) == 2, "the same in either row order")
+	check(int(ViewScript.pick_site_meet([doorway, door], Vector3(1.5, 1.6, 3.0), Vector3(0.0, 0.0, -1.0), 5.0)[0]) == 1, "aimed at the wall beside the door: the doorway")
+	check(int(ViewScript.pick_site_meet([doorway, door], eye + Vector3(0.0, 1.5, 0.0), Vector3(0.0, 0.0, -1.0), 5.0)[0]) == 1, "aimed over the door: the doorway")
+	var wall: Array = [3, [[Transform3D(Basis(), Vector3.ZERO), AABB(Vector3(-2.0, 0.0, -0.125), Vector3(4.0, 4.0, 0.25))]]]
+	var floor_row: Array = [4, [[Transform3D(Basis(), Vector3(0.0, 0.0, -2.0)), AABB(Vector3(-2.0, -0.2, -2.0), Vector3(4.0, 0.2, 4.0))]]]
+	check(int(ViewScript.pick_site_meet([wall, floor_row], Vector3(0.0, 1.6, 3.0), (Vector3(0.0, 0.05, 0.0) - Vector3(0.0, 1.6, 3.0)).normalized(), 5.0)[0]) == 3, "a wall's foot aimed at: the wall, not the floor behind it")

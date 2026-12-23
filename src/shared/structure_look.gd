@@ -62,6 +62,31 @@ static func tile_of(state: int) -> Vector2:
 	return table().get(state, {}).get("tile", Vector2.ZERO)
 
 
+# The footprint (x, z) in metres of a placed piece (structures.json footprint_x/z, 1 m when unlisted).
+static func foot_of(state: int) -> Vector2:
+	return table().get(state, {}).get("foot", Vector2(1.0, 1.0))
+
+
+# The bare grass patches over a footprint (x, z) at pos turned by yaw degrees: 0.8 m apart, kept 0.2 m in from the edges (terrain_client _sync_cleared).
+static func foot_patches(pos: Vector3, yaw: float, tile: Vector2) -> Array:
+	var out: Array = []
+	var turn: Basis = Basis(Vector3.UP, deg_to_rad(yaw))
+	var nx: int = maxi(int(ceil(tile.x / 0.8)) - 1, 0)
+	var nz: int = maxi(int(ceil(tile.y / 0.8)) - 1, 0)
+
+	for iz in range(nz + 1):
+		for ix in range(nx + 1):
+			var local: Vector3 = Vector3((float(ix) / maxf(float(nx), 1.0) - 0.5) * (tile.x - 0.4) if nx > 0 else 0.0, 0.0, (float(iz) / maxf(float(nz), 1.0) - 0.5) * (tile.y - 0.4) if nz > 0 else 0.0)
+			var at_tile: Vector3 = pos + turn * local
+			out.append(Vector3(snappedf(at_tile.x, 0.01), pos.y, snappedf(at_tile.z, 0.01)))
+
+	return out
+
+
+static func piece_kind_of(state: int) -> String:
+	return str(table().get(state, {}).get("piece_kind", ""))
+
+
 # The survey line's question for a placed piece of this state (SurveyLine.is_building): its footprint (x, z) when it is a building in a road's way,
 # Vector2.ZERO when it is not (a path, a tilled bed, remains, a carcass, a state structures.json does not list). A campfire is one, SurveyLine.FIRE_FOOT_M across.
 static func survey_foot(state: int) -> Vector2:
@@ -70,7 +95,7 @@ static func survey_foot(state: int) -> Vector2:
 
 	var row: Dictionary = table().get(state, {})
 
-	if not row.has("kind") or bool(row.get("walkover", false)) or str(row["kind"]) in ["remains", "carcass"]:
+	if not row.has("kind") or bool(row.get("walkover", false)) or str(row["kind"]) in ["remains", "carcass", "old_chest", "old_remains"]:
 		return Vector2.ZERO
 
 	return row["foot"]

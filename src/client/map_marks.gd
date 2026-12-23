@@ -48,9 +48,19 @@ static func _draw_kind(canvas: CanvasItem, base: String, at: Vector2, ink: Color
 			_rock(canvas, at, ink)
 		"ruin":
 			_ruin(canvas, at, ink)
+		"mine":
+			_mine(canvas, at, ink)
 		_:
 			canvas.draw_arc(at, 5.0, 0.0, TAU, 14, ink, 1.4, true)
 			canvas.draw_line(at + Vector2(-3, -3), at + Vector2(3, 3), ink, 1.2, true)
+
+
+# A town mine at a found vein (server_town mine_marks_near): two crossed picks.
+static func _mine(canvas: CanvasItem, at: Vector2, ink: Color) -> void:
+	_hand(canvas, at, [Vector2(-5, 5), Vector2(5, -5)], ink)
+	_hand(canvas, at, [Vector2(5, 5), Vector2(-5, -5)], ink)
+	_hand(canvas, at, [Vector2(1, -7), Vector2(5, -5), Vector2(7, -1)], ink)
+	_hand(canvas, at, [Vector2(-1, -7), Vector2(-5, -5), Vector2(-7, -1)], ink)
 
 
 # A shaken polyline: each point moved a little by its place (the same every frame).

@@ -70,6 +70,7 @@ func _init() -> void:
 	check(bare_target < 60.0 and bare_target > 40.0, "undressed on a 9 C winter day the body heads for the cold side (%.0f)" % bare_target)
 	check(dressed_target > 90.0, "fully dressed it stays warm (%.0f)" % dressed_target)
 	items._warmth_cfg["bare_comfort_c"] = items._warmth_cfg["comfort_c"]
+	items._warmth_cfg["winter_chill"] = {}   # these checks compare a bare body in hard cold; the winter chill would hold both sides at its floor (checked in test_warmth)
 	weather = {"temp_c": 20.0, "wind": 0.0, "rain": 0.0, "snow": 0.0}
 
 	weather = {"temp_c": -3.0, "wind": 0.6, "rain": 0.0, "snow": 0.0}
@@ -219,5 +220,101 @@ func _init() -> void:
 	again.peer_connected_hello(1, "warm-key-00001")
 	check(float(again.vitals_of(1)["warmth"]) == 100.0, "an older save without warmth reads warm")
 
+	_hot_ground_checks(again)
+	_winter_chill_checks(again)
+	_cold_hunger_checks(again)
 	print("warmth tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+# Hot ground (coordinator decision, 19 Dec 2026, TODO Other work 15): hot desert sand on a hot day dries you faster; a cactus pricks, never below the floor.
+func _hot_ground_checks(items) -> void:
+	items.report_position(1, Vector3(10.0, 0.0, 10.0))
+	var cfg: Dictionary = items._warmth_cfg["hot_ground"]
+	items._zone_sent[1] = 2   # hot desert
+	items._feels_c[1] = 35.0
+	check(is_equal_approx(items._hot_sand_x(1), float(cfg["sand_thirst_x"])), "hot desert sand on a hot day: thirst x%.2f" % items._hot_sand_x(1))
+	items._feels_c[1] = 22.0
+	check(items._hot_sand_x(1) == 1.0, "a mild day on the sand: no change")
+	items._feels_c[1] = 35.0
+	items._zone_sent[1] = 8
+	check(items._hot_sand_x(1) == 1.0, "a hot day off the sand: no change")
+	items._zone_sent[1] = 2
+	var v: Dictionary = items._vitals["warm-key-00001"]
+	v["health"] = 50.0
+	items.flora_near = func(names, _at, _r): return (names as Array).has("cactus")
+	items._cactus_tick(1, v, float(cfg["prick_every_s"]) + 0.1)
+	check(is_equal_approx(float(v["health"]), 50.0 - float(cfg["prick_hp"])), "beside a cactus: a prick (%.1f)" % float(v["health"]))
+	v["health"] = float(cfg["prick_floor_hp"]) + 0.5
+	items._cactus_tick(1, v, float(cfg["prick_every_s"]) + 0.1)
+	check(is_equal_approx(float(v["health"]), float(cfg["prick_floor_hp"])), "never below the floor (%.1f)" % float(v["health"]))
+	v["health"] = 50.0
+	items._cactus_seen.clear()
+	items.flora_near = func(_names, _at, _r): return false
+	items._cactus_tick(1, v, 10.0)
+	check(float(v["health"]) == 50.0, "no cactus near: no prick")
+	items.flora_near = Callable()
+
+
+func _winter_chill_checks(items) -> void:
+	var cfg: Dictionary = items._warmth_cfg["winter_chill"]
+	var line: float = float(items._warmth_cfg["cold_hunger"]["winter_insulation"])
+	check(items.winter_chill_x(0.3, float(cfg["from_c"]) + 1.0) == 1.0, "mild air: no winter chill")
+	check(items.winter_chill_x(line, -10.0) == 1.0, "good winter clothing: no winter chill")
+	check(is_equal_approx(items.winter_chill_x(0.0, float(cfg["full_c"]) - 1.0), float(cfg["max_x"])), "bare in winter cold: the whole chill")
+	var light: float = items.winter_chill_x(line * 0.5, float(cfg["full_c"]) - 1.0)
+	check(light > 1.0 and light < float(cfg["max_x"]), "half-dressed: part of it (x%.2f)" % light)
+
+	# Through the target: light clothes in still air at -3 C now reach the getting-cold line; winter clothes do not.
+	weather = {"temp_c": -3.0, "wind": 0.0, "rain": 0.0, "snow": 0.0}
+	items.insulation_of = func(_p): return 0.3
+	var light_target: float = items.warmth_target(1)
+	items.insulation_of = func(_p): return line
+	var winter_target: float = items.warmth_target(1)
+	items.insulation_of = Callable()
+	check(light_target < float(items._warmth_cfg["cold_at"]), "light clothes on a -3 C winter day head for the cold (%.0f)" % light_target)
+	check(winter_target > float(items._warmth_cfg["cold_clear"]), "winter clothes keep warm there (%.0f)" % winter_target)
+	items.insulation_of = func(_p): return 0.0
+	var bare_target: float = items.warmth_target(1)
+	items.insulation_of = Callable()
+	check(is_equal_approx(bare_target, float(cfg["floor_warmth"])), "bare there: the chill alone stops at its floor, not 0 (%.0f)" % bare_target)
+	weather = {"temp_c": -20.0, "wind": 0.0, "rain": 0.0, "snow": 0.0}
+	items.insulation_of = func(_p): return 0.0
+	var deep_target: float = items.warmth_target(1)
+	items.insulation_of = Callable()
+	check(deep_target < float(cfg["floor_warmth"]), "bare in deep cold the old rule still goes under the floor (%.0f)" % deep_target)
+	weather = {"temp_c": 20.0, "wind": 0.0, "rain": 0.0, "snow": 0.0}
+
+
+# R-SURV-COLD-HUNGER (Dave 22 Dec 2026): food drops a little faster in the cold, unless the outfit is good winter clothing (warmth.json cold_hunger).
+func _cold_hunger_checks(items) -> void:
+	var cfg: Dictionary = items._warmth_cfg["cold_hunger"]
+	var top: float = float(cfg["max_x"])
+	var v: Dictionary = {"warmth": 100.0}
+	items.insulation_of = func(_p): return 0.3
+	check(items.cold_hunger_x(1, v) == 1.0, "warm: food at the usual rate")
+	v["warmth"] = float(items._warmth_cfg["cold_at"])
+	check(is_equal_approx(items.cold_hunger_x(1, v), top), "getting cold in light clothes: food x%.2f" % items.cold_hunger_x(1, v))
+	v["warmth"] = 70.0
+	var half: float = items.cold_hunger_x(1, v)
+	check(half > 1.0 and half < top, "a little cold: a little faster (x%.2f)" % half)
+	items.insulation_of = func(_p): return float(cfg["winter_insulation"])
+	v["warmth"] = float(items._warmth_cfg["cold_at"])
+	check(items.cold_hunger_x(1, v) == 1.0, "good winter clothing: food at the usual rate in the cold")
+	items.insulation_of = Callable()
+
+	# Through the vitals tick: the same game time in the cold burns more food than in the warm.
+	var vit: Dictionary = items._vitals["warm-key-00001"]
+	var fed_from: float = 1500.0
+	vit["fed"] = fed_from
+	vit["warmth"] = 100.0
+	items._vitals_tick(60.0, [1])
+	var warm_burn: float = fed_from - float(vit["fed"])
+	vit["fed"] = fed_from
+	vit["warmth"] = float(items._warmth_cfg["cold_at"])
+	items.insulation_of = func(_p): return 0.3
+	items._vitals_tick(60.0, [1])
+	items.insulation_of = Callable()
+	var cold_burn: float = fed_from - float(vit["fed"])
+	check(warm_burn > 0.0 and cold_burn > warm_burn * 1.1, "the cold burns more food in the same time (%.1f against %.1f kcal)" % [cold_burn, warm_burn])
+

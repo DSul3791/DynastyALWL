@@ -177,6 +177,10 @@ func _grab(peer: int, id: int) -> void:
 		host._say(peer, "Someone else has the handle." if int(pulls[id]["peer"]) != peer else "You already have the handle.")
 		return
 
+	if cart["struct"].has("town"):
+		host._say(peer, "It is the town's wagon: its driver takes it out.")   # server_town.gd wagon hauler (the town's horse is hitched to it)
+		return
+
 	if host.shoulder_of(peer) != "":
 		host._say(peer, "Put your log down first (Q).")
 		return
@@ -332,6 +336,10 @@ func _follow(peer: int, id: int) -> void:
 		host._goal_event(peer, "handcart_hauled")
 
 	_note_pace(id, cart, v, _rise(to, heading))
+
+	if float(rec["share"]) > 0.0 and not rec.has("load_hauled"):
+		rec["load_hauled"] = true   # logging goals (docs/TODO.md L2): once a grab, any load (its own store or a crate) moved; what = the vehicle kind, so the logging goal names the Log sleigh
+		host._goal_event(peer, "load_hauled", str(cart["struct"].get("kind", "")))
 
 
 # Hitching (QA #127 idea, Dave 10 Dec 2026: "for right now we just wanna be able to hitch one horse to one waggon or to a Sleigh or a donkey",

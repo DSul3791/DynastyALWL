@@ -99,6 +99,7 @@ const HeldItemScript := preload("res://src/client/held_item.gd")
 const GameClockScript := preload("res://src/shared/game_clock.gd")
 const InstanceLockScript := preload("res://src/client/instance_lock.gd")
 const WeatherScript := preload("res://src/shared/weather.gd")
+const FarmRulesScript := preload("res://src/shared/farm_rules.gd")   # greenhouse month (MONTH_S)
 const DrinkRules := preload("res://src/shared/drink_rules.gd")
 const ClimateScript := preload("res://src/shared/climate.gd")
 const DayCycleScript := preload("res://src/client/day_cycle.gd")
@@ -457,7 +458,9 @@ var _merge_step: int = 0
 var test_faint: bool = false           # --faint: the scripted over-exertion, faint and waking run (breath_sounds.demo)
 var test_load_all_sounds: bool = false # --load-all-sounds: load every sound file once and report the memory (job 52 audit)
 var _fire_sync_left: float = 0.0
-var _tree_sync_left: float = 0.0
+const SOUND_ROWS_MAX_MSEC := 2000
+var _sound_rows_serial: int = -1   # inventory_view world_serial when the world sounds last walked the rows
+var _sound_rows_msec: int = 0
 var _item_sync_left: float = 0.0
 var test_levels: bool = false
 var test_placed: bool = false
@@ -1420,9 +1423,28 @@ func _server_label() -> String:
 	return ServerListScript.shown_name(rows[index]) if index >= 0 else "%s:%d" % [_host, _port]
 
 
-# Back to the server pick page: the game starts again on that page (the cleanest way out of a half-made join; nothing is saved here).
+# Back to the server pick page (nothing is saved here). The testers' game changes scene, as the death screen does: the exported Windows game
+# kills its own process at a quit (_end_now), so a restart on exit never ran and Cancel closed the game (QA #183, build 13758).
+# Other builds start the game again on that page (the cleanest way out of a half-made join).
 func _back_to_servers() -> void:
 	_telemetry.event("JOIN: back to the server pick page")
+
+	if JoinAddress.client_only():
+		if link != null:
+			link.close()
+		if multiplayer.multiplayer_peer != null:
+			multiplayer.multiplayer_peer.close()   # the server sees a disconnect now
+		multiplayer.multiplayer_peer = null
+		if Engine.has_meta("server_picked"):
+			Engine.remove_meta("server_picked")
+		if Engine.has_meta("continue_join"):
+			Engine.remove_meta("continue_join")
+		Engine.set_meta("title_done", true)
+		get_tree().paused = false
+		AudioServer.set_bus_mute(0, false)   # the lost-connection notice mutes it
+		get_tree().change_scene_to_file("res://scenes/launcher.tscn")
+		return
+
 	var user_args: Array = []
 
 	for argument in OS.get_cmdline_user_args():
@@ -1883,7 +1905,7 @@ func _welcome_body(info: Dictionary) -> void:
 	add_child(tame_tags)
 	tame_tags.drawn = func() -> Array: return _animal_view_node.call("drawn_positions")
 	tame_tags.on_name = func(id: int, text: String) -> void: net.animal_act.rpc_id(1, NetScript.ANIMAL_NAME, id, text)
-	tame_tags.on_act = func(id: int, kind: String, text: String) -> void: net.animal_act.rpc_id(1, {"order": NetScript.ANIMAL_ORDER, "posture": NetScript.ANIMAL_POSTURE, "feed": NetScript.ANIMAL_FEED, "attack": NetScript.ANIMAL_ATTACK, "hitch": NetScript.ANIMAL_HITCH, "skid": NetScript.ANIMAL_SKID}[kind], id, text)
+	tame_tags.on_act = func(id: int, kind: String, text: String) -> void: net.animal_act.rpc_id(1, {"order": NetScript.ANIMAL_ORDER, "posture": NetScript.ANIMAL_POSTURE, "feed": NetScript.ANIMAL_FEED, "attack": NetScript.ANIMAL_ATTACK, "hitch": NetScript.ANIMAL_HITCH, "skid": NetScript.ANIMAL_SKID, "ride": NetScript.ANIMAL_RIDE}[kind], id, text)
 	npc_view.goblin_called.connect(func(at: Vector3, mood: String, who: Node3D) -> void: sound.creatures.call_at("goblin", at, mood, who))   # a camp goblin squaring up to a weapon (Dave 20 Nov 2026: "make angry sounds")
 	npc_view.goblin_maker = animal_view.make_goblin   # goblin tribe members wear the wild goblin's model (data/creatures/goblin_tribes.json)
 	hob_wagon = HobWagonScript.new()   # Hob's wagon behind the camp tree (Dave 1 Dec 2026, data/npcs/camp.json "wagon")
@@ -2046,6 +2068,7 @@ func _welcome_body(info: Dictionary) -> void:
 	dialogue_view.setup(net, items, npc_view, layer, func(): return body.global_position)
 	dialogue_view.animal_view = _animal_view_node   # the dragons that talk (R-CREATURE-DRAGON-TALK)
 	dialogue_view.season_now = func(): return season_here()   # the season by the trader (the player stands within talking range) prices stored fruit
+	dialogue_view.game_seconds = func() -> float: return game_clock.seconds   # the Harvest Festival day prices food as the server does (G9)
 	Probe.stop("welcome: dialogue view", tq_dialogue)
 	var tq_voice: int = Probe.start()
 	var npc_voice: Node = NpcVoiceScript.new()
@@ -2204,8 +2227,10 @@ func _welcome_body(info: Dictionary) -> void:
 	held.trunks_version = func() -> int: return flora.canopy_version
 	held.report_now = send_position_now   # a fresh position report just before each blow (server_items strike_origin)
 	held.seen_ms = animal_view.seen_server_ms if animal_view != null else Callable()   # a blow is judged where the animals were drawn (protocol 155)
+	held.glass_season_ahead = func(): return WeatherScript.season_at(game_clock.seconds + FarmRulesScript.MONTH_S, _anchor.z, float(world.get("tile_size_m", 15360)), int(world.get("equator_row", 0))) if items.under_glass(_anchor) else ""   # under glass a seed goes in a month early (Dave 19 Dec 2026)
 	held.season_now = func(): return season_here()   # the hoe's plant list greys out what is out of season: the season where the player stands, as the server sows by the bed's (season_at; the server's own clock, synced at the welcome)
 	held.animal_aim_rows = func() -> Array: return _animal_view_node.aim_rows(camera.global_position, 80.0) if _animal_view_node != null else []   # the bow's aim assist
+	held.npc_aim_rows = func() -> Array: return (_npc_view.get("_bodies") as Dictionary).values().map(func(b): return (b["node"] as Node3D).global_position) if _npc_view != null else []   # a blow at a person (G7 slice 2)
 	held.blow_landing.connect(func(id: int, at: Vector3) -> void:   # the player's own blow shows as it lands (animal_view.predict_hit)
 		if _animal_view_node != null and _animal_view_node.predict_hit(id) and sound != null:
 			sound.spear.hit("flesh", at, 1.0)
@@ -2594,6 +2619,9 @@ func _edit_area_loaded(tool: VoxelTool, center: Vector3, radius: float) -> bool:
 # Applies the experiment switches (Esc > Advanced); also at start.
 func _apply_switches() -> void:
 	_cleared_key = -1      # the clearing and the log strip are worked out again
+	_bare_key = -1
+	_lying_key = -1
+	_plant_key = -1
 	grass.set_trails_on(_switches.on("trails"))
 	var talking: bool = _switches.on("speech")
 
@@ -2643,12 +2671,18 @@ func _stamp_walkers(now: int) -> void:
 # sticks, stumps, boulders, remains and carcasses do not count). Updated when the set changes.
 const PLACED_CLEARING := "res://data/look/placed_clearing.json"
 const CLEARING_NOT := [0, 2, 4, 10]   # loose items and stumps; every other state asks structures.json "clears_grass" (StructureLook)
+const FOOT_CLEAR_NOT := [11, 12, 19, 550, 552]   # remains and a carcass: not set down by anyone; a Log raft and an Outrigged canoe float and move
+var _foot_patches: Dictionary = {}   # id -> [[state, pos, yaw], bare patches] (_sync_cleared)
 const StructureLook := preload("res://src/shared/structure_look.gd")
 const LyingLogs := preload("res://src/shared/lying_logs.gd")
 var wet_gap_override: float = -1.0     # look rig (--shot-wet=GAP): pretend this many metres of rock lie between the tunnel ceiling and the water; -1 = the real drip view
 var cavein_death                      # the cave-in death sequence (src/client/cavein_death.gd), made at the first one
 var showroom                          # the admin showroom at spawn (src/client/showroom.gd), shown while Admin mode is on
 var _cleared_key: int = 0
+var _bare_key: int = 0
+var _lying_key: int = 0
+var _plant_key: int = 0
+const FOOT_PAD_M := 0.5   # a footprint piece keeps the grass this far past each edge (_sync_cleared)
 var _burrow_spots: Array = []      # burrow mound spots from the server (burrow_view draws them), kept bare of grass
 
 
@@ -2682,7 +2716,9 @@ func _sync_cleared() -> void:
 	var lying: Array = []
 	var paths: Array = []      # trodden path patches: left out of the grass cells (set_bare), pressed out of the plants like a log
 	var roads: Array = []      # a surveyed road's patches: the same, 2 m out past the road's edges (Dave 17 Nov 2026)
-	var key: int = 0
+	var key: int = 0          # the round clearings (spots)
+	var key_lying: int = 0    # trunks, stumps, loose logs, boulders
+	var key_bare: int = 0     # path, road, heap, burrow and footprint patches
 
 	if showroom == null and world.has("spawn"):
 		showroom = ShowroomScript.new()
@@ -2704,7 +2740,93 @@ func _sync_cleared() -> void:
 			spots.append(spot)
 			key = key ^ hash(Vector2(spot.x, spot.z))
 
+	var rows: Array = _cleared_rows()   # the world rows' share (spots, lying, paths, roads and their keys), walked again only when a row changed
+	spots.append_array(rows[0])
+	lying.append_array(rows[1])
+	paths.append_array(rows[2])
+	roads.append_array(rows[3])
+	key = key ^ int(rows[4])
+	key_lying = key_lying ^ int(rows[5])
+	key_bare = key_bare ^ int(rows[6])
+
+	for mound in _burrow_spots:      # rabbit burrow mounds are 0.13 m high: no grass stands through them (same bare patch as a path)
+		paths.append(mound)
+		key_bare = key_bare ^ hash(Vector2(mound.x, mound.z))
+
+	for bog_id in items.bogs:      # a bog iron stain (Dave 19 Nov 2026: obvious to find): no grass or small plant stands on it
+		var bog_at: Vector3 = items.bogs[bog_id]["pos"]
+		spots.append(Vector3(snappedf(bog_at.x, 0.01), bog_at.y, snappedf(bog_at.z, 0.01)))
+		key = key ^ hash(Vector2(bog_at.x, bog_at.z)) ^ int(bog_id)
+
+	for boulder_id in items._boulders:
+		var boulder: Dictionary = items._boulders[boulder_id]
+		var rock_r: float = float(boulder.get("now", boulder.get("radius", 0.5)))
+		lying.append(LyingLogs.round_segment(boulder["pos"], rock_r))
+		key_lying = key_lying ^ hash(Vector2(boulder["pos"].x, boulder["pos"].z)) ^ int(boulder_id) ^ int(rock_r * 100.0)
+
+	# Each list is handed over only when it changed (Lane A #2751: a town at work moved its logs and stones all day, and every change laid out
+	# the clearings, the bare patches and the trunks again, 10-21 ms each time).
+	var radius: float = float(_cleared_cfg.get("radius_m", 3.0))
+
+	if key != _cleared_key:
+		_cleared_key = key
+		grass.set_cleared(spots, radius, float(_cleared_cfg.get("edge_m", 1.0)))
+		flora.set_cleared(spots, radius)
+
+	if key_bare != _bare_key:
+		_bare_key = key_bare
+		grass.set_bare(paths, roads)
+
+	if key_lying != _lying_key:
+		_lying_key = key_lying
+		grass.set_trunks(lying, float(_cleared_cfg.get("trunk_margin_m", 0.3)), float(_cleared_cfg.get("trunk_squash", 0.15)))
+
+	if key_lying ^ key_bare != _plant_key:
+		_plant_key = key_lying ^ key_bare
+		var plant_lying: Array = lying.duplicate()
+
+		for patch in paths:
+			plant_lying.append(LyingLogs.round_segment(patch, 0.6))
+
+		for patch in roads:
+			plant_lying.append(LyingLogs.round_segment(patch, grass.ROAD_BARE_M))
+
+		flora.set_trunks(plant_lying, float(_cleared_cfg.get("trunk_margin_m", 0.3)))
+
+
+# The world rows' share of _sync_cleared: [spots, lying, paths, roads, key, key_lying, key_bare]. Lane A GPU probe (22 Dec 2026, a placed town of
+# about 1,500 pieces): this walk ran ten times a second over every row, with each piece's footprint patches laid out again, and it was the
+# biggest share of the "sound" piece (2.4 ms a frame) and of the worst frame each second. The rows change only when one is added, drawn again,
+# moved or forgotten (inventory_view world_serial), so the walk runs again then, while a log rolls or falls, when a switch changes, and at
+# least every CLEARED_ROWS_MAX_MSEC (a row field this misses is caught up then).
+const CLEARED_ROWS_MAX_MSEC := 5000
+var _cleared_rows_cache: Array = []
+var _cleared_rows_serial: int = -1
+var _cleared_rows_msec: int = 0
+var _cleared_rows_switches: int = -1
+
+
+func _cleared_rows() -> Array:
+	var switches: int = int(_switches.on("clearing")) + 2 * int(_switches.on("log_grass"))
+	var now: int = Time.get_ticks_msec()
+
+	if not _cleared_rows_cache.is_empty() and _cleared_rows_serial == items.world_serial and _cleared_rows_switches == switches \
+			and items._gliding.is_empty() and items._falling.is_empty() and now - _cleared_rows_msec < CLEARED_ROWS_MAX_MSEC:
+		return _cleared_rows_cache
+
+	# A log still rolling or falling keeps its old segment (or none) in this walk: the next call walks again, so the grass follows it once it lies.
+	_cleared_rows_serial = items.world_serial if items._gliding.is_empty() and items._falling.is_empty() else -1
+	_cleared_rows_switches = switches
+	_cleared_rows_msec = now
+	var spots: Array = []
+	var lying: Array = []
+	var paths: Array = []
+	var roads: Array = []
+	var key: int = 0
+	var key_lying: int = 0
+	var key_bare: int = 0
 	var segs_now: Dictionary = {}
+	var feet_now: Dictionary = {}   # id -> [[state, pos, yaw], its bare patches]
 
 	for id in items._world:
 		var row: Dictionary = items._world[id]
@@ -2714,7 +2836,7 @@ func _sync_cleared() -> void:
 			var stump_at: Vector3 = row["pos"]
 			var stump_r: float = float(row.get("extra", {}).get("radius", 0.3))
 			lying.append(LyingLogs.round_segment(stump_at, stump_r * 0.95))
-			key = key ^ hash(Vector2(stump_at.x, stump_at.z)) ^ int(id)
+			key_lying = key_lying ^ hash(Vector2(stump_at.x, stump_at.z)) ^ int(id)
 			continue
 
 		if int(row.get("state", 0)) == 0 and _switches.on("log_grass") and row.get("node") is Node3D:
@@ -2738,7 +2860,7 @@ func _sync_cleared() -> void:
 
 				segs_now[id] = seg
 				lying.append(seg)
-				key = key ^ hash(Vector2(seg[0], seg[1])) ^ int(id)
+				key_lying = key_lying ^ hash(Vector2(seg[0], seg[1])) ^ int(id)
 				continue
 
 		if int(row.get("state", 0)) == 0 and bool(row.get("pile", false)) and items.table.id_of(int(row.get("number", 0))) == "stone":
@@ -2747,75 +2869,56 @@ func _sync_cleared() -> void:
 
 			for offset: Vector2 in HEAP_BARE_OFFSETS:   # five path patches: about 3.5 to 4 m of short ground round it (grass_view BARE_M and BARE_EDGE_M)
 				paths.append(Vector3(snappedf(heap_at.x + offset.x, 0.01), heap_at.y, snappedf(heap_at.z + offset.y, 0.01)))
-			key = key ^ hash(Vector2(heap_at.x, heap_at.z)) ^ int(id)
+			key_bare = key_bare ^ hash(Vector2(heap_at.x, heap_at.z)) ^ int(id)
 			continue
 
 		if int(row.get("state", 0)) == 32:
 			# A trodden hoe path (Dave 2 Nov 2026): a round patch, so the grass is pressed out of its brown middle only, not cleared 5 m round like a bench.
 			var path_at: Vector3 = row["pos"]
 			(roads if bool(row.get("road", false)) else paths).append(Vector3(snappedf(path_at.x, 0.01), path_at.y, snappedf(path_at.z, 0.01)))
-			key = key ^ hash(Vector2(path_at.x, path_at.z)) ^ int(id)
+			key_bare = key_bare ^ hash(Vector2(path_at.x, path_at.z)) ^ int(id)
 			continue
 
-		if int(row.get("state", 0)) in CLEARING_NOT or not StructureLook.clears_grass(int(row.get("state", 0))) or not _switches.on("clearing"):
+		var state: int = int(row.get("state", 0))
+
+		if state in CLEARING_NOT or state in FOOT_CLEAR_NOT or not _switches.on("clearing") or not StructureLook.table().has(state):
 			continue
 
 		var pos: Vector3 = row["pos"]
-		var tile: Vector2 = StructureLook.tile_of(int(row.get("state", 0)))
+		var tile: Vector2 = StructureLook.tile_of(state)
+
+		if not StructureLook.clears_grass(state):
+			# Every other piece set on the ground keeps the grass out of its own footprint (Dave 21 Dec 2026: "the bench seats and anything placed on
+			# the ground ever should supress the grass"), the way a floor tile does; the 3 m round clearing stays for the clears_grass ones. A roof is
+			# not on the ground.
+			if StructureLook.piece_kind_of(state).begins_with("roof"):
+				continue
+
+			tile = StructureLook.foot_of(state) + Vector2(FOOT_PAD_M, FOOT_PAD_M) * 2.0   # the cards round it lean in: kept off a little past its edges (Lane A #2751 picture)
 
 		if tile != Vector2.ZERO:
-			# A floor tile clears only its own footprint: bare patches 0.8 m apart across it, turned with the piece (paths use the same bare list).
-			var turn: Basis = Basis(Vector3.UP, deg_to_rad(float(row.get("yaw", 0.0))))
-			var nx: int = maxi(int(ceil(tile.x / 0.8)) - 1, 0)
-			var nz: int = maxi(int(ceil(tile.y / 0.8)) - 1, 0)
+			# A floor tile (or any piece above) clears only its own footprint: bare patches 0.8 m apart across it, turned with the piece (paths use the
+			# same bare list). The patches of a piece are kept by id while it does not move, so a village is not laid out again every 0.1 s.
+			var yaw: float = float(row.get("yaw", 0.0))
+			var foot_key: Array = [state, pos, yaw]
+			var kept: Array = _foot_patches.get(id, [])
 
-			for iz in range(nz + 1):
-				for ix in range(nx + 1):
-					var local: Vector3 = Vector3((float(ix) / maxf(float(nx), 1.0) - 0.5) * (tile.x - 0.4) if nx > 0 else 0.0, 0.0, (float(iz) / maxf(float(nz), 1.0) - 0.5) * (tile.y - 0.4) if nz > 0 else 0.0)
-					var at_tile: Vector3 = pos + turn * local
-					paths.append(Vector3(snappedf(at_tile.x, 0.01), pos.y, snappedf(at_tile.z, 0.01)))
+			if kept.is_empty() or kept[0] != foot_key:
+				kept = [foot_key, StructureLook.foot_patches(pos, yaw, tile)]
 
-			key = key ^ hash(Vector2(pos.x, pos.z)) ^ int(id) ^ int(float(row.get("yaw", 0.0)))
+			feet_now[id] = kept
+			paths.append_array(kept[1])
+			key_bare = key_bare ^ hash(Vector2(pos.x, pos.z)) ^ int(id) ^ int(yaw) ^ state
 			continue
 
 		spots.append(Vector3(snappedf(pos.x, 0.01), pos.y, snappedf(pos.z, 0.01)))
 		key = key ^ hash(Vector2(pos.x, pos.z)) ^ int(id)
 
 	_loose_segs = segs_now
+	_foot_patches = feet_now
 
-	for mound in _burrow_spots:      # rabbit burrow mounds are 0.13 m high: no grass stands through them (same bare patch as a path)
-		paths.append(mound)
-		key = key ^ hash(Vector2(mound.x, mound.z))
-
-	for bog_id in items.bogs:      # a bog iron stain (Dave 19 Nov 2026: obvious to find): no grass or small plant stands on it
-		var bog_at: Vector3 = items.bogs[bog_id]["pos"]
-		spots.append(Vector3(snappedf(bog_at.x, 0.01), bog_at.y, snappedf(bog_at.z, 0.01)))
-		key = key ^ hash(Vector2(bog_at.x, bog_at.z)) ^ int(bog_id)
-
-	for boulder_id in items._boulders:
-		var boulder: Dictionary = items._boulders[boulder_id]
-		var rock_r: float = float(boulder.get("now", boulder.get("radius", 0.5)))
-		lying.append(LyingLogs.round_segment(boulder["pos"], rock_r))
-		key = key ^ hash(Vector2(boulder["pos"].x, boulder["pos"].z)) ^ int(boulder_id) ^ int(rock_r * 100.0)
-
-	if key == _cleared_key:
-		return
-
-	_cleared_key = key
-	var radius: float = float(_cleared_cfg.get("radius_m", 3.0))
-	grass.set_cleared(spots, radius, float(_cleared_cfg.get("edge_m", 1.0)))
-	grass.set_trunks(lying, float(_cleared_cfg.get("trunk_margin_m", 0.3)), float(_cleared_cfg.get("trunk_squash", 0.15)))
-	grass.set_bare(paths, roads)
-	var plant_lying: Array = lying.duplicate()
-
-	for patch in paths:
-		plant_lying.append(LyingLogs.round_segment(patch, 0.6))
-
-	for patch in roads:
-		plant_lying.append(LyingLogs.round_segment(patch, grass.ROAD_BARE_M))
-
-	flora.set_cleared(spots, radius)
-	flora.set_trunks(plant_lying, float(_cleared_cfg.get("trunk_margin_m", 0.3)))
+	_cleared_rows_cache = [spots, lying, paths, roads, key, key_lying, key_bare]
+	return _cleared_rows_cache
 
 
 # Water within a stride of the feet or a step or two ahead (where you look, flat): what the E-to-drink prompt needs.
@@ -3276,6 +3379,8 @@ func _on_start_at(spot: Vector3) -> void:
 	_telemetry.event("JOIN: resuming at %s (from %s)" % [str(spot.round()), str(body.global_position.round())])
 	body.global_position = spot + Vector3(0.0, 1.0, 0.0)
 	body.velocity = Vector3.ZERO
+	_anchor = body.global_position   # the weather and the snow seed use the resumed spot at once, not the spawn
+	_snow_seeded = false   # the lying snow is worked out again for the spot resumed at (_update_weather)
 	_was_waiting = true   # set down like a first arrival once there is ground (_arrive_on_ground): a spot left in mid-air is not a fall
 	_resume_feet_y = spot.y - ArrivalScript.BODY_HALF_M   # QA #95: a low roof over the spot left is not its floor (ArrivalScript.floor_below)
 
@@ -3575,6 +3680,9 @@ func season_here() -> String:
 	return _drink_season if _drink_season != "" else game_clock.season()   # starter-calendar: only before the first weather step
 
 
+var _snow_seeded: bool = false   # lying snow worked out once at the join (_update_weather)
+
+
 func _update_weather() -> void:
 	var now: int = Time.get_ticks_msec()
 
@@ -3654,6 +3762,11 @@ func _update_weather() -> void:
 		weather_look.puddles.set_ice_from(game_clock.seconds, group, _anchor.y, _ice_row, _eq_row)      # puddles freeze by the same rule, shallow (every 10 s)
 
 	if sound_tests.weather_at < 0 and sound != null and sound.weather != null:
+		if not _snow_seeded and _anchor_set and not sound.weather.forced:   # the anchor is the player's spot, not the world origin
+			_snow_seeded = true   # a joining client starts with the snow the last LIE_LOOKBACK_H game hours left, not bare ground (R-WORLD-SNOW, 22 Dec 2026)
+			sound.weather.ground_snow = WeatherScript.lying_snow_at(int(world.get("master_seed", 0)), game_clock.seconds, group, _anchor.y, _row_f_here, _eq_row,
+				WeatherScript.weather_spot(_anchor.x, _anchor.z, tile_m), _wet_share)
+
 		sound.weather.apply_state(weather)
 
 	if sound != null and sound.occlusion != null and sound.occlusion.outdoors:     # --sound-outdoors (sound_outdoors_design.md)
@@ -4307,6 +4420,18 @@ func _admin_rabbit() -> void:
 
 	if not hit.is_empty():
 		net.admin_place.rpc_id(1, "animal", hit["position"], "rabbit")
+
+
+# Ctrl+Shift+T (admin, Dave 19 Dec 2026): plant a town flag where the crosshair meets the ground (up to 80 m away); inside a town with no
+# hall, set the town hall there and hire the first staff. The server checks the admin key and answers with a notice.
+func _admin_town() -> void:
+	var origin: Vector3 = camera.global_position
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(origin, origin - camera.global_transform.basis.z * 80.0)
+	query.exclude = [body.get_rid()]
+	var hit: Dictionary = body.get_world_3d().direct_space_state.intersect_ray(query)
+
+	if not hit.is_empty():
+		net.admin_place.rpc_id(1, "town", hit["position"], "")
 
 
 func _thousands(value: int) -> String:
@@ -5328,6 +5453,7 @@ func _on_ground_reset(tiles_stamp: String, starter_stamp: String) -> void:
 
 	if sound != null:
 		sound.trees.forget()
+		_sound_rows_serial = -1   # the tree sounds start their settle time again at the next watch (they walk the rows only after a change)
 
 	if _cave_streams != null:
 		_cave_streams.clear()   # the server sends each tile's list again with the first water asked there
@@ -5942,6 +6068,8 @@ func _update_view(delta: float) -> void:
 	if not _seat.is_empty() and stance.stance == StanceScript.SIT:
 		_avatar.position.y += _seat_lift()   # hips on the seat whatever the clip's own hips height (Dave 7 Nov 2026: the body sank through the chair)
 
+	_avatar.position.y += AvatarDriver.swim_lift(_avatar, swimming, delta)   # head just above the water, any body size (R-PLAYER-SWIM-REST)
+
 	if _avatar.visible:
 		var pace: float = Vector2(body.velocity.x, body.velocity.z).length() if debug_pace < 0.0 else debug_pace
 		# Clip, playback speed and slope tilt come from src/client/character/avatar_driver.gd (moved there unchanged).
@@ -6365,6 +6493,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_go_to_npc()
 		elif KeyBindings.matches(event, "admin_rabbit"):
 			_admin_rabbit()
+		elif KeyBindings.matches(event, "admin_town") and is_admin_here:
+			_admin_town()
 		elif KeyBindings.matches(event, "admin_spyglass"):
 			_toggle_spyglass()
 		elif KeyBindings.matches(event, "photo"):
@@ -6445,6 +6575,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif KeyBindings.matches(event, "snap_toggle") and items != null and not items.open:
 			if held != null:
 				held.toggle_snap()   # a piece picked or held: V turns snapping off or on (free placement, R-BUILD-SNAP-TOGGLE)
+		elif KeyBindings.matches(event, "name_store") and items != null and not items.open and not flying:
+			items.name_key()   # N names the container beside you (QA #146)
 		elif KeyBindings.matches(event, "open"):
 			if items != null and not flying:
 				items.press_f(Time.get_ticks_msec())   # F opens the chest beside you (Dave 2026-10-22; fly is Ctrl+Shift+G); with a log on the shoulder and nothing to open, F twice puts the log down
@@ -6529,6 +6661,7 @@ func _step_player(delta: float) -> void:
 
 		var cleared_t0: int = Time.get_ticks_usec()
 		_sync_cleared()
+		Probe.stop("sound: grass clearing", cleared_t0)   # Probe.start() is Time.get_ticks_usec()
 		var cleared_ms: float = float(Time.get_ticks_usec() - cleared_t0) / 1000.0
 
 		if cleared_ms > 10.0:
@@ -6538,20 +6671,25 @@ func _step_player(delta: float) -> void:
 
 	if _fire_sync_left <= 0.0 and items != null:
 		_fire_sync_left = 0.25
-
-		if not test_fire and not test_fire_world and not sound.fire.manual_active():
-			sound.fire.sync_world(items._world, _cover_here)
-
 		sound.placed.quiet = _world_loading()
 		sound.workshop.quiet = sound.placed.quiet
-		sound.placed.watch_world(items._world, body.global_position)
-		sound.placed.watch_open(items._world, body.global_position)
+		var tw: int = Probe.start()
 
-	_tree_sync_left -= delta
+		# The rows are walked only after a change (inventory_view world_serial; a walk of a whole town four times a second, see _cleared_rows):
+		# a fire's cover (the trees round it, loaded as the player walks) is looked at again at least every SOUND_ROWS_MAX_MSEC.
+		var changed: bool = _sound_rows_serial != items.world_serial
 
-	if _tree_sync_left <= 0.0 and items != null:
-		_tree_sync_left = 0.25
-		sound.trees.watch(items._world)
+		if (changed or Time.get_ticks_msec() - _sound_rows_msec >= SOUND_ROWS_MAX_MSEC) and not test_fire and not test_fire_world and not sound.fire.manual_active():
+			_sound_rows_msec = Time.get_ticks_msec()
+			sound.fire.sync_world(items._world, _cover_here)
+
+		if changed:
+			_sound_rows_serial = items.world_serial
+			sound.placed.watch_world(items._world, body.global_position)
+			sound.placed.watch_open(items._world, body.global_position)
+			sound.trees.watch(items._world)
+
+		Probe.stop("sound: world rows", tw)
 
 	Probe.stop("sound", ts)
 

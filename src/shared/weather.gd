@@ -125,8 +125,26 @@ const STORM_WARM_C := [4.5, 8.5]           # sea-level air (C) with the snow lay
 # Snowfall (Dave 16 Dec 2026 play test: "I am also surprised there is no snow for the winter"): rain falls as snow while the snow layer's
 # air (air plus snow_bias_c) is under SNOW_FALL_C. Was 0.5: on the start coast only about 1 winter front in 10 fell as snow. At 4.5
 # about half the winter fronts snow, and about 1 in 8 in autumn and spring (hourly walk of seeds 777, 12345, 4242 in a Python copy).
-# The plain air is then under about 9.7 C (snow_bias_c -5.16): the start island is warm by Dave's C2 pick, snow is the game's choice. Ice keeps 0 C.
+# The plain air is then under about 9.7 C (snow_bias_c -5.16; up to 13.7 C at midwinter with winter_snow_c below): the start island is warm by Dave's C2 pick, snow is the game's choice. Ice keeps 0 C.
 const SNOW_FALL_C := 4.5
+# Lying snow (Dave 22 Dec 2026, R-WORLD-SNOW: "winter needs much more snow. many days had little or no snow on the ground"): 0 bare .. 1 lies,
+# in game hours. It settles while snow falls and melts by the snow layer's air (snow_c): slowly up to LIE_MELT_C, faster up to LIE_MELT_FAST_C.
+# Was 6 game hours to go below 1 C and under an hour from 8 C (weather_sounds.gd before 22 Dec), so a winter day's thaw took every snowfall.
+# Now it lies for days in a cold spell and a mild winter afternoon only wears it down. A client that joins starts from the last LIE_LOOKBACK_H
+# game hours of the same weather (lying_snow_at), not bare ground. Claude's picks, open to Dave's change.
+const LIE_RISE_H := 0.4          # bare to full cover while it snows (the old 60 real seconds)
+const LIE_STAY_H := 96.0         # bare from full at or below LIE_MELT_C
+const LIE_MELT_H := 6.0          # bare from full at LIE_MELT_FAST_C and above
+const LIE_MELT_C := 3.0
+const LIE_MELT_FAST_C := 11.0
+const LIE_LOOKBACK_H := 96       # as long as full cover takes to melt in the cold (LIE_STAY_H): any older snow is gone
+# Winter snow (Dave 22 Dec 2026, R-WORLD-SNOW: "winter needs much more snow"): with the lying snow above, the start coast still had snow on
+# the ground on only about half its winter days, and about as many winter hours of rain as of snow. In winter the snow layer's air
+# (snowing, snow_c, the thunderstorm's warm line) is colder by winter_snow_c: WINTER_SNOW_C at midwinter, half of it at the start and
+# end of winter, nothing from mid spring to mid autumn, so summer and the shoulder seasons keep their snow. Ice on still water
+# (snow_air_c) is not changed. Claude's pick, open to Dave's change.
+const WINTER_SNOW_C := 4.0
+const WINTER_SNOW_MID := 0.875   # midwinter as a year phase (winter is 0.75 to 1.0)
 const STORM_PEAK := 0.85                   # the storm level at neutral spirit
 # Sea waves (Dave 6 Dec 2026: "During storms there should be bigger waves"): 0 for the everyday swell, 1 for storm waves; the wind
 # alone gives up to WAVE_WIND_SHARE. The sea plane's swell grows to 1 + WAVE_STORM_X times (water_material.gd sea_waves).
@@ -337,6 +355,38 @@ static func air_c(game_s: float, group: String, altitude_m: float = 0.0, seed_va
 	return Climate.air_c(climate, year_phase_at(game_s, row, equator_row), hour_of(game_s), altitude_m) + Climate.spell_c(climate, seed_value, game_s)
 
 
+# How much colder the snow layer's air is at this year phase (C): WINTER_SNOW_C at midwinter (phase 0.875), half that where winter
+# starts and ends, none from the middle of spring to the middle of autumn.
+static func winter_snow_c(phase: float) -> float:
+	var c: float = cos(TAU * (phase - WINTER_SNOW_MID))
+	return WINTER_SNOW_C * c * c if c > 0.0 else 0.0
+
+
+# Game hours for full lying snow to melt at this snow air (C).
+static func lying_melt_h(snow_c: float) -> float:
+	return lerpf(LIE_STAY_H, LIE_MELT_H, smoothstep(LIE_MELT_C, LIE_MELT_FAST_C, snow_c))
+
+
+# Lying snow after `hours` game hours: up while snow falls, down by lying_melt_h otherwise.
+static func lying_step(lying: float, snowing: bool, snow_c: float, hours: float) -> float:
+	if snowing:
+		return move_toward(lying, 1.0, hours / LIE_RISE_H)
+
+	return move_toward(lying, 0.0, hours / lying_melt_h(snow_c))
+
+
+# The lying snow at `game_s` for a client that has just come: the last LIE_LOOKBACK_H game hours of this spot's weather, an hour a step
+# (state's arguments; "snowing" as the client's sounds read it, snow over 0.1).
+static func lying_snow_at(seed_value: int, game_s: float, group: String, altitude_m: float, row: float, equator_row: int, spot: Vector2, wet_scale: float) -> float:
+	var lying: float = 0.0
+
+	for back in range(LIE_LOOKBACK_H, 0, -1):
+		var w: Dictionary = state(seed_value, game_s - float(back) * 3600.0, group, altitude_m, 0.0, row, equator_row, spot, wet_scale)
+		lying = lying_step(lying, float(w["snow"]) > 0.1, float(w["snow_c"]), 1.0)
+
+	return lying
+
+
 # The air the snow and ice layer reads (C): air_c plus the island's snow_bias_c (climate.gd; OVERNIGHT_DECISIONS_8NOV.md row 21). Ice on
 # still water and whether rain falls as snow use it; everything else reads air_c.
 static func snow_air_c(game_s: float, group: String, altitude_m: float = 0.0, seed_value: int = 0, row: float = NAN, equator_row: int = 0) -> float:
@@ -379,6 +429,7 @@ static func state(seed_value: int, game_s: float, group: String, altitude_m: flo
 	row = Climate.row_or_zone(row, group)
 	var snow_bias: float = Climate.snow_bias_c(Climate.of_row(row, equator_row))   # the snow layer's offset at this latitude
 	var phase: float = year_phase_at(game_s, row, equator_row)
+	snow_bias -= winter_snow_c(phase)   # deep winter: the snow layer's air is colder (WINTER_SNOW_C)
 	var latitude_deg: float = Climate.latitude_of_row(row, equator_row)
 	var temp: float = air_c(game_s, group, altitude_m, seed_value, row, equator_row)
 	# Wetter in autumn and winter, a little drier in high summer; the latitude's wetness times the ground's (wet_scale).

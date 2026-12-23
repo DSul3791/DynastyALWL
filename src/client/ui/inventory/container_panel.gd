@@ -25,6 +25,7 @@ var _name_box: LineEdit   # QA #146: the owner names the container (Enter sets i
 var _lock: Control        # the lock beside the tick while the container is kept out
 var opened_bag: int = 0   # the item number of the worn bag the screen last showed (0 for a chest), so a bag swapped in its place is asked for again
 var _code_lock: Button    # the owner's code-lock controls for a lockable chest or crate (catalog phase 9; storage_dialogs.gd)
+var _prices: Button       # the owner's price window for a sales stall (R-TRADE-SALES-STALL; storage_dialogs.gd)
 var _grid: GridContainer  # the container's wells, one per slot of chest_inv (a body's remains can hold a pack that grew past 30)
 var _parts: Label         # a Smelter's parts under its wells: which slots are the fuel hopper, the ore input and the rack (master s2.7)
 var _scroll: ScrollContainer   # the wells' scroll
@@ -139,6 +140,17 @@ func build() -> void:
 	_code_lock.pressed.connect(func() -> void: view._storage_ui.open_owner(view.chest_id))
 	_code_lock.visible = false
 	bar.add_child(_code_lock)
+	_prices = Button.new()   # R-TRADE-SALES-STALL: the owner's price window for a sales stall
+	_prices.text = "Prices"
+	_prices.tooltip_text = "Set what each item in the stall sells for"
+	_prices.flat = true
+	_prices.add_theme_font_override("font", ArtKit.font("garamond_semibold"))
+	_prices.add_theme_font_size_override("font_size", view._px(18))
+	_prices.add_theme_color_override("font_color", ArtKit.CREAM)
+	_prices.add_theme_color_override("font_hover_color", ArtKit.HEADING)
+	_prices.pressed.connect(func() -> void: view._storage_ui.open_prices(view.chest_id))
+	_prices.visible = false
+	bar.add_child(_prices)
 
 	# The grid: the pack's wells, 6 across with 10 px gaps; a big container scrolls (the wheel; no bar, it would not fit the 650 px).
 	var scroll: ScrollContainer = ScrollContainer.new()
@@ -441,6 +453,9 @@ func _refresh_look(capacity: int, fire: bool) -> void:
 		_code_lock.visible = not fire and storage_ui != null and storage_ui.may_manage(view.chest_id)
 		_code_lock.text = "Locked" if storage_ui != null and bool(storage_ui.lock_state.get("locked", false)) else "Lock"
 
+	if is_instance_valid(_prices):
+		_prices.visible = storage_ui != null and storage_ui.is_my_stall(view.chest_id)
+
 	if is_instance_valid(_parts):
 		_parts.text = smelter_parts()
 		_parts.visible = _parts.text != ""
@@ -453,6 +468,18 @@ func _refresh_look(capacity: int, fire: bool) -> void:
 		InventoryLook.show_stack(view, slot, number, view.chest_inv.counts[i], view.chest_inv.wear[i], tip, view.chest_inv.max_durability(i), true)
 
 	_fit_compact()
+
+
+# N: the cursor goes to the name box (QA #146). False when this player may not name it (not the owner or their clan) or it is a fire.
+func focus_name() -> bool:
+	refresh()
+
+	if not is_instance_valid(_name_box) or not _name_box.visible:
+		return false
+
+	_name_box.grab_focus()
+	_name_box.select_all()
+	return true
 
 
 # A Smelter's parts in words (structures.json "smelt"), "" for any other container: its first slots are the fuel hopper, the next the ore

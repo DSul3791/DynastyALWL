@@ -1,0 +1,1430 @@
+{
+	"note": "Town staff talk (Dave 21 Dec 2026: \"they all should have something simple. Saying Hello Friend. maybe some simple scripts for their roles\"). server_town.gd _add_talk builds each staff NPC's tree from its role; {name} and {town} are filled in. Thread's words, open to Dave.",
+	"roles": {
+		"manager": {
+			"barks": {
+				"greeting": [
+					"Hello, friend. Welcome to {town}.",
+					"Good day, friend. Business is good."
+				],
+				"farewell": [
+					"Goodbye, friend.",
+					"Safe roads, friend."
+				],
+				"cooldown": [
+					"Later, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "What do you do here?",
+							"goto": "about"
+						},
+						{
+							"text": "Any advice?",
+							"goto": "advice"
+						},
+						{
+							"text": "I want to make amends.",
+							"goto": "amends",
+							"if": {
+								"amends_owed": true
+							}
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"about": {
+					"text": "I am {name}. I run {town}. I pay the workers and sell our goods to the traders.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"advice": {
+					"text": [
+						"The traders buy our stone tools each morning.",
+						"Roads first. Then we build."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				},
+				"amends": {
+					"text": "Amends, then.",
+					"choices": [
+						{
+							"text": "Pay.",
+							"goto": "paid"
+						},
+						{
+							"text": "Not now.",
+							"goto": "post"
+						}
+					],
+					"effects": [
+						{
+							"amends": "quote"
+						}
+					]
+				},
+				"paid": {
+					"text": "Paid.",
+					"effects": [
+						{
+							"amends": "pay"
+						}
+					],
+					"choices": [
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
+				}
+			}
+		},
+		"planner": {
+			"barks": {
+				"greeting": [
+					"Hello, friend. Mind the stakes.",
+					"Good day, friend. The town grows a little each day."
+				],
+				"farewell": [
+					"Goodbye, friend.",
+					"Safe roads, friend."
+				],
+				"cooldown": [
+					"Later, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "What do you do here?",
+							"goto": "about"
+						},
+						{
+							"text": "Any advice?",
+							"goto": "advice"
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"about": {
+					"text": "I am {name}, the planner. I pick where the roads, the yard and the buildings go.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"advice": {
+					"text": [
+						"The roads shape the town.",
+						"The yard goes on the mountain side."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
+				}
+			}
+		},
+		"worker": {
+			"barks": {
+				"greeting": [
+					"Hello, friend.",
+					"Good day, friend. Busy day."
+				],
+				"farewell": [
+					"Goodbye, friend.",
+					"Safe roads, friend."
+				],
+				"cooldown": [
+					"Later, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "What do you do here?",
+							"goto": "about"
+						},
+						{
+							"text": "Any advice?",
+							"goto": "advice"
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"about": {
+					"text": "I work for {town}. I make tools, clear trees and build the roads.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"advice": {
+					"text": [
+						"A sharp axe saves a long day.",
+						"We get paid for what we bring in."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
+				}
+			}
+		},
+		"miner": {
+			"barks": {
+				"greeting": [
+					"Hello, friend. Watch for falling rock.",
+					"Good day, friend."
+				],
+				"farewell": [
+					"Goodbye, friend.",
+					"Safe roads, friend."
+				],
+				"cooldown": [
+					"Later, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "What do you do here?",
+							"goto": "about"
+						},
+						{
+							"text": "Any advice?",
+							"goto": "advice"
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"about": {
+					"text": "I dig stone and ore for {town}.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"advice": {
+					"text": [
+						"Good stone is hard to find. Good ore is harder.",
+						"A better pickaxe means better pay."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
+				}
+			}
+		},
+		"sawyer": {
+			"barks": {
+				"greeting": [
+					"Hello, friend. Mind the blade.",
+					"Good day, friend."
+				],
+				"farewell": [
+					"Goodbye, friend.",
+					"Safe roads, friend."
+				],
+				"cooldown": [
+					"Later, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "What do you do here?",
+							"goto": "about"
+						},
+						{
+							"text": "Any advice?",
+							"goto": "advice"
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"about": {
+					"text": "I saw logs into lumber at the town sawmill.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"advice": {
+					"text": [
+						"Dry logs saw clean.",
+						"The builders always want more lumber."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
+				}
+			}
+		},
+		"carter": {
+			"barks": {
+				"greeting": [
+					"Hello, friend. The horse is calm today.",
+					"Good day, friend."
+				],
+				"farewell": [
+					"Goodbye, friend.",
+					"Safe roads, friend."
+				],
+				"cooldown": [
+					"Later, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "What do you do here?",
+							"goto": "about"
+						},
+						{
+							"text": "Any advice?",
+							"goto": "advice"
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"about": {
+					"text": "I drive the town wagon. I bring stone and ore from the digs to the yard.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"advice": {
+					"text": [
+						"Keep to the right side of the road.",
+						"One wagon, many trips."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
+				}
+			}
+		},
+		"smith": {
+			"barks": {
+				"greeting": [
+					"Hello, friend. Stand back from the forge.",
+					"Good day, friend."
+				],
+				"farewell": [
+					"Goodbye, friend.",
+					"Safe roads, friend."
+				],
+				"cooldown": [
+					"Later, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "What do you do here?",
+							"goto": "about"
+						},
+						{
+							"text": "Any advice?",
+							"goto": "advice"
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"about": {
+					"text": "I am the town smith. I make nails, hinges and tools.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"advice": {
+					"text": [
+						"Copper first, then bronze, then iron.",
+						"The town makes what it can. Tom buys the rest."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
+				}
+			}
+		},
+		"keeper": {
+			"barks": {
+				"greeting": [
+					"Hello, friend. Do not touch the crates.",
+					"Good day, friend."
+				],
+				"farewell": [
+					"Goodbye, friend.",
+					"Safe roads, friend."
+				],
+				"cooldown": [
+					"Later, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "What do you have for sale?",
+							"goto": "sell"
+						},
+						{
+							"text": "What do you do here?",
+							"goto": "about"
+						},
+						{
+							"text": "Any advice?",
+							"goto": "advice"
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"sell": {
+					"text": "Here is all we hold, with prices. The town keeps what it needs for its own work.",
+					"effects": [
+						{
+							"open_shop": true
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"about": {
+					"text": "I keep the warehouse. Every good goes in its own crate.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"advice": {
+					"text": [
+						"Small goods inside. Logs and bulk outside.",
+						"A tidy store is a fast store."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
+				}
+			}
+		},
+		"guard": {
+			"barks": {
+				"greeting": [
+					"Hello, friend. Keep out of trouble.",
+					"Good day, friend. All quiet."
+				],
+				"farewell": [
+					"Goodbye, friend.",
+					"Safe roads, friend."
+				],
+				"cooldown": [
+					"Later, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "What do you do here?",
+							"goto": "about"
+						},
+						{
+							"text": "Any advice?",
+							"goto": "advice"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"about": {
+					"text": "I keep the peace and walk the roads of {town}.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"advice": {
+					"text": [
+						"Walk the roads. Stay safe.",
+						"Call out if you see goblins."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				}
+			}
+		},
+		"innkeeper": {
+			"barks": {
+				"greeting": [
+					"Welcome to the inn, friend. Come in and sit down.",
+					"Good to see you, friend. Hungry?"
+				],
+				"farewell": [
+					"Goodbye, friend.",
+					"Come back any time. We never close."
+				],
+				"cooldown": [
+					"Later, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "Something to eat, please.",
+							"goto": "food"
+						},
+						{
+							"text": "A room for the night.",
+							"goto": "room"
+						},
+						{
+							"text": "Who is here tonight?",
+							"goto": "who"
+						},
+						{
+							"text": "Any news?",
+							"goto": "news"
+						},
+						{
+							"text": "A game of dice?",
+							"goto": "dice"
+						},
+						{
+							"text": "I brought a dish for the feast.",
+							"goto": "feast"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"feast": {
+					"text": "Bring any food for the table, and take a hot plate.",
+					"effects": [
+						{
+							"inn_feast": true
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"dice": {
+					"text": "Two dice each, the high total wins. Name your stake.",
+					"choices": [
+						{
+							"text": "1 copper.",
+							"goto": "dice_1"
+						},
+						{
+							"text": "5 copper.",
+							"goto": "dice_5"
+						},
+						{
+							"text": "10 copper.",
+							"goto": "dice_10"
+						},
+						{
+							"text": "Who won at the tables this week?",
+							"goto": "week"
+						},
+						{
+							"text": "Not now.",
+							"goto": "post"
+						}
+					]
+				},
+				"dice_1": {
+					"text": "Come back with 1 copper for the stake, friend.",
+					"effects": [
+						{
+							"inn_dice": 1
+						}
+					],
+					"choices": [
+						{
+							"text": "Again.",
+							"goto": "dice_1"
+						},
+						{
+							"text": "Another stake.",
+							"goto": "dice"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"dice_5": {
+					"text": "Come back with 5 copper for the stake, friend.",
+					"effects": [
+						{
+							"inn_dice": 5
+						}
+					],
+					"choices": [
+						{
+							"text": "Again.",
+							"goto": "dice_5"
+						},
+						{
+							"text": "Another stake.",
+							"goto": "dice"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"dice_10": {
+					"text": "Come back with 10 copper for the stake, friend.",
+					"effects": [
+						{
+							"inn_dice": 10
+						}
+					],
+					"choices": [
+						{
+							"text": "Again.",
+							"goto": "dice_10"
+						},
+						{
+							"text": "Another stake.",
+							"goto": "dice"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"news": {
+					"text": "No news today.",
+					"effects": [
+						{
+							"inn_rumour": true
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"food": {
+					"text": [
+						"Stew, bread, pie and tea. All hot.",
+						"Sit anywhere. Pick something."
+					],
+					"effects": [
+						{
+							"open_shop": true
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"room": {
+					"text": "A bed for the night.",
+					"effects": [
+						{
+							"inn_room": true
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"who": {
+					"text": [
+						"The town folk eat here after work. Sit with them, they like to talk.",
+						"We take turns. One of us is always here, day and night."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				},
+				"week": {
+					"text": "No one has won at the tables this week.",
+					"effects": [
+						{
+							"inn_week": true
+						}
+					],
+					"choices": [
+						{
+							"text": "A game, then.",
+							"goto": "dice"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				}
+			}
+		},
+		"farmer": {
+			"barks": {
+				"greeting": [
+					"Good day. Mind the rows.",
+					"Hello, friend."
+				],
+				"farewell": [
+					"Goodbye, friend.",
+					"Good harvest to you."
+				],
+				"cooldown": [
+					"Later, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "What do you do here?",
+							"goto": "about"
+						},
+						{
+							"text": "Any advice?",
+							"goto": "advice"
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"about": {
+					"text": "I farm the town's field for {town}. Roots and grain go to the town's store.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"advice": {
+					"text": [
+						"Sow each crop in its season. Turnips grow in most of them.",
+						"Cut grain with a sickle. By hand you lose half.",
+						"Keep seed back from every harvest for the next sowing."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
+				}
+			}
+		},
+		"temple_keeper": {
+			"barks": {
+				"greeting": [
+					"Welcome, friend. Sit, if you like. Nobody asks anything of you here.",
+					"Hello, friend. Be safe, be kind, be generous."
+				],
+				"farewell": [
+					"Go well, friend.",
+					"Be safe out there, friend."
+				],
+				"cooldown": [
+					"Peace, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "What is this place?",
+							"goto": "about"
+						},
+						{
+							"text": "I am hungry.",
+							"goto": "meal"
+						},
+						{
+							"text": "Can I talk to you about something?",
+							"goto": "talk"
+						},
+						{
+							"text": "Is anyone sick?",
+							"goto": "sick"
+						},
+						{
+							"text": "Give 5 copper to the temple.",
+							"goto": "give"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"about": {
+					"text": [
+						"The temple of {town}. It belongs to no god and to everyone. We keep three rules: be safe, be kind, be generous.",
+						"A quiet place. We feed the hungry and listen to the troubled. We ask for nothing."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"meal": {
+					"text": "Then eat.",
+					"effects": [
+						{
+							"temple": "meal"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"sick": {
+					"text": "Let me see.",
+					"effects": [
+						{
+							"temple": "sick"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"give": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"temple": "give"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"talk": {
+					"text": [
+						"Of course. Sit. What does your inner voice tell you?",
+						"I am here to listen, not to judge. Say it in your own words."
+					],
+					"choices": [
+						{
+							"text": "I feel I am not worth much.",
+							"goto": "worth"
+						},
+						{
+							"text": "I do not know what to do next.",
+							"goto": "next"
+						},
+						{
+							"text": "How can I help others?",
+							"goto": "help"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						}
+					]
+				},
+				"worth": {
+					"text": [
+						"Every person has worth. Look at what you did today, not at what you did not do.",
+						"You came here and you asked. That takes courage. Be as kind to yourself as you are to a friend."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"next": {
+					"text": [
+						"Ask yourself: what is one small thing I can do today? Do that. Then ask again tomorrow.",
+						"Make yourself safe first. Then eat, then rest. A clear head finds the way."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"help": {
+					"text": [
+						"Help your neighbour. Share food, share a fire, share what you know.",
+						"Be generous with what you have. Even a kind word is a gift."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				}
+			}
+		}
+	}
+}

@@ -13,6 +13,7 @@ extends SceneTree
 
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")
+const CarryRules := preload("res://src/shared/carry_rules.gd")
 const DIR := "user://test_chicken_coop"
 const KEY := "coop-key-00000001"
 
@@ -68,6 +69,10 @@ func lay_coop(items, at: Vector3, kind: String) -> int:
 func box_of(items, id: int):
 	return items._chests[int(items._items[id]["struct"]["uid"])]
 
+# Wheat by real weight (Dave 18 Dec 2026, R-FARM-GRAIN-LOOP: a grain is 45 mg): the grains that weigh `kg`.
+func grain(items, kg: float) -> int:
+	return ceili(kg / CarryRules.weight_of("wheat", items._carry_cfg))
+
 
 func _init() -> void:
 	var items = make(true)
@@ -120,11 +125,11 @@ func _init() -> void:
 	check(coops.hens(coop) == 5, "a Crude coop keeps 5 hens; the rest wait in it")
 	box.remove(hen, 5)
 
-	# Fed: one wheat (0.2 kg) feeds two hens (0.12 kg a day each) about 20 game hours; they lay into the coop (a sure egg each hour here).
+	# Fed: 0.2 kg of wheat feeds two hens (0.12 kg a day each) about 20 game hours; they lay into the coop (a sure egg each hour here).
 	coops.cfg["lay"]["live_chicken"] = ["egg", 24.0]
 	var muck_day: float = float(coops.cfg["manure"]["per_day"])
 	coops.cfg["manure"]["per_day"] = 12.0   # half a Manure an hour each, so 20 fed hours of 2 hens leave about 20
-	box.add(wheat, 1)
+	box.add(wheat, grain(items, 0.2))
 	coops.catch_up(coop)   # its hours start now
 	clock[0] += 24.0 * 3600.0
 	check(coops.catch_up(coop), "a day later its hours are worked out")

@@ -13,6 +13,7 @@ const FIRST_TIME_MS := 1000.0   # R-CORE-FIRST-TIME (Dave 1 Dec 2026): a first-t
 const SLICE_MS := 25.0    # one frame's slice of the recipe pass: its 4 ms budget plus the one step that ran over it (David4 14 Nov before the split: 53 to 60 ms)
 
 const InventoryViewScript := preload("res://src/client/inventory_view.gd")
+const UiScale := preload("res://src/client/ui/ui_scale.gd")
 const InventoryScript := preload("res://src/shared/inventory.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const RecipeTableScript := preload("res://src/shared/recipe_table.gd")
@@ -56,9 +57,16 @@ func _initialize() -> void:
 	_stock_pack(view)
 	_lay_out_camp(view)
 
+	view.health = 87   # set before the window is built: the You column's bars are not in the tree yet (checked below)
+	view.hunger = 98
 	var t0: int = Time.get_ticks_usec()
 	view._build_panel()
 	line("build panel (first open only)", ms_since(t0), "(includes the body model's first load, which the game warms at start)")
+	# The You column's numbers match their bars, also for values set before the bars were in the tree (a Range sends value_changed
+	# only inside the tree: Lane A pictures 22 Dec 2026 showed Health 0 and Food 0 % under full bars).
+	check(view._panel_values["Health"].text == "87" and int(view._panel_bars["Health"].value) == 87, "the You column's Health number is its bar's (%s)" % view._panel_values["Health"].text)
+	check(view._panel_values["Food"].text == "98 %", "the You column's Food number is its bar's (%s)" % view._panel_values["Food"].text)
+	check(view._panel_values["Energy"].text == "%d" % view.energy, "the You column's Energy number is set (%s)" % view._panel_values["Energy"].text)
 	view._structure_by_state(-1)   # one-time loads the game has done long before the player opens the window (structures.json, fonts, the card)
 	view._recipe_part._refresh_detail()
 
@@ -69,6 +77,7 @@ func _initialize() -> void:
 		var open_ms: float = ms_since(t0)
 		line("toggle open, %s" % which, open_ms, "(the window is up)")
 		check(view.open and view._panel.visible, "the window is open")
+		check(UiScale.hotbar_cap == 1.0, "the window open (%s open): the hotbar group is held at its own size under the panels" % which)
 		check(view._recipe_part.running(), "the recipe list is still being worked out when the window is up (%s open)" % which)
 
 		if which != "first":
@@ -83,6 +92,7 @@ func _initialize() -> void:
 	check(view._recipe_part.running(), "a pass runs right after the open")
 	view.toggle()
 	check(not view.open and not view._recipe_part.running(), "shutting the window at once drops the running pass")
+	check(UiScale.hotbar_cap == INF, "the window shut: the hotbar group takes the full UI size again")
 	view.toggle()
 	await _catch_up(view, "settled", true)
 	t0 = Time.get_ticks_usec()

@@ -22,6 +22,21 @@ static func sell_terms(entry: Dictionary, rule: Dictionary, value_mult: float = 
 	return [lot, value]
 
 
+# The Harvest Festival (G9, data/creatures/world_events.json harvest): on its game day of the year the value multiple of food (kinds) is
+# harvest.mult, both what a trader pays and what he asks; 1.0 on any other day or for anything else. One sum on the server and in the window.
+static var _harvest: Dictionary = {}
+
+static func festival_mult(entry: Dictionary, game_s: float) -> float:
+	if _harvest.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/creatures/world_events.json"))
+		_harvest = parsed.get("harvest", {"day_of_year": -1}) if parsed is Dictionary else {"day_of_year": -1}
+
+	if int(fposmod(game_s / 86400.0, 365.0)) != int(_harvest.get("day_of_year", -1)) or not (_harvest.get("kinds", []) as Array).has(str(entry.get("kind", ""))):   # starter-calendar: the festival is one island-wide calendar date, not a season by place (open to Dave)
+		return 1.0
+
+	return float(_harvest.get("mult", 1.0))
+
+
 # The value multiple of `entry` in `season`: out of its own season (the row's "seasons", berries) stored fruit is worth `off_mult` times
 # its value, both what the trader pays and what he asks (Dave 2 Dec 2026: "if someone has stored fruit and will sell it off season he might
 # pay a little more but he will sell it for more also"; coins.json trade.off_season). 1.0 for anything without seasons.
@@ -66,15 +81,23 @@ static func lot_to_get(value: int, mult: float, life: float = 1.0) -> int:
 # (Dave 24 Nov 2026: the sell-all line said "about 9 silver" and the purse held far less). Each lot sold lowers the next one's price by
 # `drop` of the base, from `base_demand` down to `floor_d` (coins.json trade.demand); a lot's copper is paid with its last unit; and the trader
 # stops once the next price would take more than `till`, his purse. -> [units bought, copper paid]: units he cannot pay for stay with the seller.
+# The lots' prices are added as fractions and the deal is rounded down once; under a copper it is 1 from half a copper (audit 22 Dec 2026: rounding each lot up to
+# 1 copper paid 50 copper for 50 Rivets at any demand, so demand never fell for cheap goods sold one at a time).
 static func sale(value: int, lot: int, count: int, get_mult: float, base_demand: float, drop: float, floor_d: float, life: float, till: int) -> Array:
-	var total: int = 0
+	var total: float = 0.0
 	var paid_for: int = 0
 	lot = maxi(lot, 1)
 
-	for k in count:
-		var each_k: int = lot_to_get(value, get_mult * maxf(base_demand - drop * float(floori(float(k) / float(lot))), floor_d), life)   # demand falls a lot at a time
+	if value <= 0 or life <= 0.0 or till < 1:
+		return [0, 0]
 
-		if each_k <= 0 or total + each_k > till:
+	for k in count:
+		var each_k: float = float(value) * get_mult * maxf(base_demand - drop * float(floori(float(k) / float(lot))), floor_d) * life   # demand falls a lot at a time
+
+		if lot > 1:   # a sell_lot good (stone, clay: Dave's first-day wage) pays at least 1 copper a whole lot; single goods round once per deal (review of #2887)
+			each_k = float(lot_to_get(value, get_mult * maxf(base_demand - drop * float(floori(float(k) / float(lot))), floor_d), life))
+
+		if floori(total + each_k + 0.0001) > till:
 			break
 
 		if (k + 1) % lot == 0:   # the lot's copper is paid with its last unit
@@ -82,4 +105,10 @@ static func sale(value: int, lot: int, count: int, get_mult: float, base_demand:
 
 		paid_for += 1
 
-	return [paid_for - paid_for % lot, total]
+	var units: int = paid_for - paid_for % lot
+	var copper: int = floori(total + 0.0001)
+
+	if units > 0 and copper == 0:   # a deal worth under a copper: 1 from half a copper up, else he does not buy (one Rivet a click is no loop)
+		return [units, 1] if total >= 0.5 else [0, 0]
+
+	return [units, copper]

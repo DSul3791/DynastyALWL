@@ -258,6 +258,16 @@ func ops_in_blocks(blocks: Array) -> Array:
 	return list
 
 
+# The log's centres and radii as they are now, oldest first: [PackedVector3Array, PackedFloat32Array]. duplicate() shares the data until
+# the log is written (copy on write), so this costs the same at any log size; edits() makes one Array per edit (a join's catch-up read the
+# whole log with it).
+func spheres() -> Array:
+	_mutex.lock()
+	var out: Array = [_centres.duplicate(), _radii.duplicate()]
+	_mutex.unlock()
+	return out
+
+
 # Every operation, oldest first, as [kind, centre, radius] (the water thread replays them at start).
 func edits() -> Array:
 	var list: Array = []
@@ -271,13 +281,32 @@ func edits() -> Array:
 
 
 # The operations whose sphere comes within `radius` of a point, oldest first, as [kind, centre, radius] (tree support, job 85).
+# Read through the blocks round the point (_by_block) when they are fewer than the operations: a scan of every edit in the world cost a town
+# landing step 100-200 ms (Lane A #2740: thousands of road, yard and landing edits). Two spheres that touch share a point, and every block an
+# operation touches holds it, so the blocks round the point find them all.
 func edits_near(point: Vector3, radius: float) -> Array:
 	var list: Array = []
+	var span: int = int(ceil((radius + MAX_RADIUS_M + 2.0) * 2.0 / float(BLOCK_SIZE))) + 1
 	_mutex.lock()
 
-	for n in range(count):
-		if _centres[n].distance_to(point) <= radius + _radii[n]:
+	if span * span * span < count:
+		var seqs: Dictionary = {}
+
+		for block in blocks_of(point, radius + MAX_RADIUS_M):
+			if _by_block.has(block):
+				for n in _by_block[block]:
+					if not seqs.has(n) and _centres[n].distance_to(point) <= radius + _radii[n]:
+						seqs[n] = true
+
+		var order: Array = seqs.keys()
+		order.sort()   # oldest first, as the scan gives them
+
+		for n in order:
 			list.append([int(_kinds[n]), _centres[n], _radii[n]])
+	else:
+		for n in range(count):
+			if _centres[n].distance_to(point) <= radius + _radii[n]:
+				list.append([int(_kinds[n]), _centres[n], _radii[n]])
 
 	_mutex.unlock()
 	return list
@@ -298,10 +327,12 @@ func apply_range(buffer: VoxelBuffer, block: Vector3i, from_seq: int, to_seq: in
 		return
 
 	var list: PackedInt32Array = (_by_block[block] as PackedInt32Array).duplicate()
-	var kinds: PackedByteArray = _kinds
-	var materials: PackedInt32Array = _materials
-	var centres: PackedVector3Array = _centres
-	var radii: PackedFloat32Array = _radii
+	# Copies (shared until the log is written): a packed array is held by reference, so the main thread's _append could grow the
+	# arrays read below while this worker reads them after the lock is let go.
+	var kinds: PackedByteArray = _kinds.duplicate()
+	var materials: PackedInt32Array = _materials.duplicate()
+	var centres: PackedVector3Array = _centres.duplicate()
+	var radii: PackedFloat32Array = _radii.duplicate()
 	_mutex.unlock()
 	var origin: Vector3 = Vector3(block * BLOCK_SIZE)
 

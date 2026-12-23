@@ -316,7 +316,7 @@ func _open_generated() -> VoxelStreamSQLite:
 # file's version row. One read here, on the main thread before any worker runs, opens the file and its first connection alone.
 func _warm(stream: VoxelStreamSQLite) -> void:
 	var scratch: VoxelBuffer = Layout.make_buffer(BLOCK_SIZE)
-	_cache_load(stream, scratch, Vector3i(0, 0, 0), 0)
+	_cache_load(stream, scratch, Vector3i(0, 0, 0), 0, true)   # waits: this read must open the file
 
 
 # Deletes generated ground files of other generations (best effort).
@@ -411,34 +411,45 @@ func edits_since(tile: Vector2i, since: int) -> Dictionary:
 		out["whole"] = true
 		return out
 
-	var on_tile: Array = []   # [centre, radius] of the tile's edits, oldest first
+	# The newest edits on the tile, read from the end of the log back and only as many as are sent: the whole log was copied and read
+	# before (the server stopped for every player at each join, longer as the world aged and town crews levelled ground).
+	var newest: Array = []   # [centre, radius] of the tile's edits, newest first
+	var keep: int = wanted + CATCH_UP_SPARE
 	# An edit's blocks reach at most this far from its centre (GroundOps.blocks_of), so one farther from the tile cannot lie on it.
 	var margin: float = GroundOps.MAX_RADIUS_M + 2.0 + float(BLOCK_SIZE)
 	var lo: Vector2 = Vector2(float(tile.x), float(tile.y)) * generator.tile_size_m - Vector2.ONE * margin
 	var hi: Vector2 = Vector2(float(tile.x + 1), float(tile.y + 1)) * generator.tile_size_m + Vector2.ONE * margin
 	var seam_lo: float = generator.world_min_m + margin
 	var seam_hi: float = generator.world_min_m + generator.period_m - margin
+	var saved: Array = ops.spheres()
+	var centres: PackedVector3Array = saved[0]
+	var radii: PackedFloat32Array = saved[1]
 
-	for edit in ops.edits():
-		var wx: float = generator.wrap_x((edit[1] as Vector3).x)
-		var wz: float = generator.wrap_x((edit[1] as Vector3).z)
+	for n in range(centres.size() - 1, -1, -1):
+		var centre: Vector3 = centres[n]
+		var wx: float = generator.wrap_x(centre.x)
+		var wz: float = generator.wrap_x(centre.z)
 		var near_seam: bool = wx < seam_lo or wx > seam_hi or wz < seam_lo or wz > seam_hi   # checked in full: its blocks may wrap onto the tile
 
 		if not near_seam and (wx < lo.x or wx > hi.x or wz < lo.y or wz > hi.y):
 			continue
 
-		for block in GroundOps.blocks_of(edit[1], float(edit[2])):
+		for block in GroundOps.blocks_of(centre, radii[n]):
 			if generator.tile_of(float(block.x * BLOCK_SIZE), float(block.z * BLOCK_SIZE)) == tile:
-				on_tile.append([edit[1], edit[2]])
+				newest.append([centre, radii[n]])
 				break
 
-	if wanted > on_tile.size():
+		if newest.size() >= keep:
+			break
+
+	if wanted > newest.size():
 		out["whole"] = true
 		return out
 
 	var spheres: PackedFloat32Array = PackedFloat32Array()
+	newest.reverse()   # oldest first, as they were made
 
-	for edit in on_tile.slice(maxi(0, on_tile.size() - wanted - CATCH_UP_SPARE)):
+	for edit in newest:
 		spheres.append_array(PackedFloat32Array([edit[0].x, edit[0].y, edit[0].z, edit[1]]))
 
 	out["spheres"] = spheres
@@ -530,18 +541,33 @@ func _load_edit(buffer: VoxelBuffer, block: Vector3i, lod: int) -> int:
 # The generated-ground cache, one call at a time (robot play test 23 Nov 2026: "ERROR: database is locked" twice at load_block). The SQLite
 # stream gives each worker thread its own connection; a read on one while another thread's save was writing the stream's cached blocks out
 # waited about a second in SQLite, then failed, and the worker made the block again. With every call taken in turn under one lock, a read
-# waits at most for one write-out (tens of ms) and never fails (test_block_store_lock).
-func _cache_load(cache: VoxelStreamSQLite, buffer: VoxelBuffer, block: Vector3i, lod: int) -> int:
-	_cache_db_mutex.lock()
+# waits at most for one write-out and never fails (test_block_store_lock). A write-out takes as long as the disk needs: a read beside one
+# waited 849 ms in 1 Lane A round of 4 (19 Dec 2026). Workers wait for it. The server frame also reads here (any_open: bog silting, stuck
+# rescue, /unstuck) and never waits: while the lock is busy its read finds nothing, so the block is generated again, and its save is skipped.
+func _cache_load(cache: VoxelStreamSQLite, buffer: VoxelBuffer, block: Vector3i, lod: int, wait: bool = false) -> int:
+	if not _cache_lock(wait):
+		return VoxelStream.RESULT_BLOCK_NOT_FOUND
+
 	var result: int = cache.load_voxel_block(buffer, block, lod)
 	_cache_db_mutex.unlock()
 	return result
 
 
 func _cache_save(cache: VoxelStreamSQLite, buffer: VoxelBuffer, block: Vector3i, lod: int) -> void:
-	_cache_db_mutex.lock()
+	if not _cache_lock(false):
+		return
+
 	cache.save_voxel_block(buffer, block, lod)
 	_cache_db_mutex.unlock()
+
+
+# Takes the cache lock: a worker (or `wait`) waits for it, the server frame only takes it when it is free (_cache_load).
+func _cache_lock(wait: bool) -> bool:
+	if not wait and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		return _cache_db_mutex.try_lock()
+
+	_cache_db_mutex.lock()
+	return true
 
 
 func _load_base(buffer: VoxelBuffer, block: Vector3i, lod: int, trace = null) -> void:
@@ -754,7 +780,7 @@ func dump_cell(x: float, y: float, z: float) -> String:
 	lines.append("server: freshly generated: " + _cell_text(fresh, local))
 	var cached: VoxelBuffer = Layout.make_buffer(BLOCK_SIZE)
 
-	if _cache_load(_cache_now(), cached, block, 0) == VoxelStream.RESULT_BLOCK_FOUND:
+	if _cache_load(_cache_now(), cached, block, 0, true) == VoxelStream.RESULT_BLOCK_FOUND:   # waits: a debug report must not say "no copy" while a worker holds the lock
 		lines.append("server: generated-ground cache: " + _cell_text(cached, local) + ("" if _is_sane(cached, block, 0) else "   <-- FAILS THE SANITY CHECK"))
 	else:
 		lines.append("server: generated-ground cache: no copy of this block")

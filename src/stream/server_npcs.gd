@@ -17,6 +17,8 @@ const POINT := 6                # a ruin's ghost pointing where its thing lies (
 const TRIBES_PATH := "res://data/creatures/goblin_tribes.json"   # goblin tribe members (server_tribes.gd): NPCs at their own camp spots
 const OWN := "own"              # a tribe member's one package and marker kind: it stands at its own spot all day (data/creatures/goblin_tribes.json)
 const OWN_PACKAGE := {"marker": OWN, "state": "stand"}
+const TOWN := "town"            # a hired town NPC's one package (server_town.gd plan decides where it goes and what it does)
+const TOWN_PACKAGE := {"marker": "", "state": "stand"}
 const HURT_BIT := 16            # protocol 175: added to a row's state while the NPC is hurt (npc_view.gd: it limps, slower, with blood on it)
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
 
@@ -29,6 +31,7 @@ var rain_at: Callable           # (pos) -> rain strength 0..1 over that spot (te
 var wary: Callable              # (npc record) -> ServerTribes.avoid's answer for a tribe member: back off, hide, hold or watch (may be invalid)
 var back_off_mps: float = 2.4   # how fast a tribe member backs away (goblin_tribes.json back_off_mps)
 var chores: Callable            # (npc record, now seconds) -> ServerTribes.chore_plan's answer: where a tribe member goes or what it does (may be invalid)
+var town_plan: Callable         # (npc record) -> ServerTown.plan's answer for a hired town NPC, in the same shape as chores (may be invalid)
 var flee_mps: float = 4.0       # how fast a tribe member runs for the cave mouth from a character who struck one (goblin_tribes.json flee_mps)
 var calm_s: float = 30.0        # how long members wait in the mouth after the angry character has gone before they come out (calm_s)
 var accel_mps2: float = 1.5     # how quickly a tribe member speeds up and slows down (accel_mps2): no stop or start in one step
@@ -215,6 +218,9 @@ func package_of(npc: Dictionary, hour: float) -> String:
 	if str(npc.get("tribe", "")) != "":
 		return OWN   # a tribe member keeps its camp spot, AI or not
 
+	if npc.has("town"):
+		return TOWN   # a hired town NPC follows its town's plan (server_town.gd), AI or not
+
 	if npc.has("ghost") or npc.has("beast"):
 		return ""   # a ruin's ghost stands in its ruin (server_ruins.gd moves it while it leads), AI or not; a dragon goes where server_animals moves it
 
@@ -241,6 +247,9 @@ func package_of(npc: Dictionary, hour: float) -> String:
 
 # A package by name (data/npcs/npcs.json packages); OWN is a tribe member's own spot.
 func _package(name: String) -> Dictionary:
+	if name == TOWN:
+		return TOWN_PACKAGE
+
 	return OWN_PACKAGE if name == OWN else cfg.get("packages", {}).get(name, {})
 
 
@@ -264,9 +273,9 @@ func tick(delta: float) -> void:
 		for p in players:
 			near_d = minf(near_d, Vector2(p.x - at.x, p.z - at.z).length())
 
-		if near_d > active_r:
+		if near_d > active_r and not bool(npc.get("town", false)):
 			npc["dormant"] = true
-			continue
+			continue   # a hired town worker never sleeps here: it walks to its work and works with no player near (coordinator 19 Dec 2026, Lane A #2706)
 
 		if npc["dormant"]:
 			_activate(npc, hour)
@@ -349,7 +358,16 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 	if pkg.is_empty():
 		return
 
+	var defence: Dictionary = cfg.get("camp_defence", {})   # every NPC heals (a hit townsperson too, G7 slice 2), not only the camp's fighters
+	npc["hp"] = minf(float(npc.get("hp", 100.0)) + float(defence.get("heal_per_s", 0.03)) * dt, float(defence.get("hp", 100.0)))
 	var tribe: bool = str(npc.get("tribe", "")) != ""
+
+	if npc.has("town"):   # its town's plan, never the starter camp's defence (that would send it running to Hob's tree)
+		if str(npc.get("role", "")) == "guard" and not bool(npc.get("away", false)) and _guard_fight(npc, dt):
+			return   # a town guard on duty meets a foe near him (thread pick, open to Dave)
+
+		_step_chore(npc, town_plan.call(npc) if town_plan.is_valid() else {}, dt)
+		return
 
 	if not tribe and not npc.has("ghost") and _defend(npc, dt):
 		npc.erase("inside")   # out of its wagon to fight or to the tree, and seen (R-NPC-CAMP-WAGONS); it goes back in after
@@ -574,6 +592,51 @@ func hit_npc(id: String, amount: float) -> void:
 		npcs[id]["hp"] = maxf(float(npcs[id].get("hp", 100.0)) - amount, 1.0)
 
 
+# The NPC a melee blow from `origin` along `dir` reaches first within `reach` (as ServerTribes.member_along), "" for none; only ids `accept`
+# answers true for (G7 slice 2: a townsperson). Dormant, unplaced, hidden, away and inside (asleep in a wagon) NPCs are not there.
+func npc_along(origin: Vector3, dir: Vector3, reach: float, accept: Callable) -> String:
+	var flat: Vector2 = Vector2(dir.x, dir.z).normalized()
+	var best: String = ""
+	var best_d: float = reach
+
+	for id in npcs:
+		var npc: Dictionary = npcs[id]
+
+		if bool(npc.get("dormant", false)) or not bool(npc.get("placed", true)) or bool(npc.get("hidden", false)) or bool(npc.get("away", false)) or bool(npc.get("inside", false)):
+			continue
+
+		var to: Vector2 = Vector2(npc["pos"].x - origin.x, npc["pos"].z - origin.z)
+		var d: float = to.length()
+
+		if d <= best_d and (d < 0.6 or to.normalized().dot(flat) > 0.82) and absf(npc["pos"].y - origin.y) < 3.5 and bool(accept.call(str(id))):
+			best_d = d
+			best = str(id)
+
+	return best
+
+
+# A blow on a townsperson at `at` (ServerItems.town_harm, G7 slice 3): for `seconds` every on-duty town guard within camp_defence raid_m
+# of it comes and stands off it, facing it (_guard_fight; foe id -1: he never strikes a player). The newest spot in reach wins.
+var _warns: Array = []   # [{pos, until}] of recent blows
+
+
+func warn(at: Vector3, seconds: float = 30.0) -> void:
+	_warns = _warns.filter(func(w): return float(w["until"]) > _t)
+	_warns.append({"pos": at, "until": _t + seconds})
+
+	for npc in npcs.values():
+		if str(npc.get("role", "")) == "guard":
+			npc["look_t"] = 0.0   # heard at once
+
+
+func _warn_near(at: Vector3, reach: float) -> Dictionary:
+	for i in range(_warns.size() - 1, -1, -1):
+		if float(_warns[i]["until"]) > _t and _flat(_warns[i]["pos"], at) <= reach:
+			return _warns[i]
+
+	return {}
+
+
 # THE raid entry point (R-NPC-CAMP-LIFE): something that means harm to the camp is coming from `centre` (the roving goblin bands'
 # raiders.on_raid passes its band's centre and the peer it hunts). For alarm_s every camp NPC within alarm_m of it takes up the defence:
 # the fighters form their line alarm_out_m out from the camp tree toward it and the others go to the tree, until a real foe comes in reach
@@ -596,8 +659,6 @@ func _defend(npc: Dictionary, dt: float) -> bool:
 
 	if d.is_empty():
 		return false
-
-	npc["hp"] = minf(float(npc.get("hp", 100.0)) + float(d.get("heal_per_s", 0.03)) * dt, float(d.get("hp", 100.0)))
 
 	if not threats.is_valid() and _t >= _alarm_until:
 		return false
@@ -657,6 +718,62 @@ func _defend(npc: Dictionary, dt: float) -> bool:
 	npc["state"] = WALK if step["moved"] and not step["arrived"] else GUARD
 
 	if int(foe["id"]) != -1 and foe_d <= float(d.get("reach_m", 3.0)):
+		hit_npc(str(npc["id"]), float(d.get("foe_dps", 4.0)) * dt)
+		npc["blow_t"] = float(npc.get("blow_t", 0.0)) + dt
+
+		if float(npc["blow_t"]) >= float(d.get("strike_s", 1.6)):
+			npc["blow_t"] = 0.0
+
+			if strike.is_valid():
+				strike.call(foe["id"], float(d.get("damage", 15.0)))
+
+	return true
+
+
+# A town guard on duty (town.json guards; Dave 20 Dec 2026: guards keep the peace): a hostile kind (camp_defence.hostile) within raid_m of
+# him, or a called raid (on_raid) within alarm_m, and he goes to stand_m off it, facing it, and strikes as a camp fighter does (never below 1
+# hp). True when that decided his step. No camp tree: he stands his ground, he does not fall back.
+func _guard_fight(npc: Dictionary, dt: float) -> bool:
+	var d: Dictionary = cfg.get("camp_defence", {})
+
+	if d.is_empty():
+		return false
+
+	npc["look_t"] = float(npc.get("look_t", 0.0)) - dt
+
+	if float(npc["look_t"]) <= 0.0:
+		npc["look_t"] = float(d.get("look_s", 0.5))
+		npc["foe"] = {}
+
+		for th in (threats.call(npc["pos"], float(d.get("raid_m", 25.0))) if threats.is_valid() else []):
+			if (d.get("hostile", []) as Array).has(str(th["sp"])) and (npc["foe"].is_empty() or _flat(th["pos"], npc["pos"]) < _flat(npc["foe"]["pos"], npc["pos"])):
+				npc["foe"] = th
+
+		if npc["foe"].is_empty() and _t < _alarm_until and _flat(_alarm, npc["pos"]) <= float(d.get("alarm_m", 80.0)):
+			npc["foe"] = {"id": -1, "sp": "raid", "pos": _alarm}
+
+		var w: Dictionary = _warn_near(npc["pos"], float(d.get("raid_m", 25.0))) if npc["foe"].is_empty() else {}
+
+		if not w.is_empty():
+			npc["foe"] = {"id": -1, "sp": "warn", "pos": w["pos"]}   # a blow on a townsperson: he comes and faces it, never strikes (G7 slice 3)
+
+	var foe: Dictionary = npc.get("foe", {})
+
+	if foe.is_empty():
+		npc.erase("raid")
+		return false
+
+	npc["raid"] = true
+	var away: Vector3 = npc["pos"] - foe["pos"]
+	away.y = 0.0
+	away = away.normalized() if away.length() > 0.1 else Vector3(1.0, 0.0, 0.0)
+	var spot: Vector3 = foe["pos"] + away * float(d.get("stand_m", 1.6))
+	var step: Dictionary = Steering.step(npc["pos"], spot, _walk_mps(npc) * 1.5, dt, ground_height, blocked, 0.5, npc["heading"])
+	npc["pos"] = step["pos"]
+	npc["heading"] = _facing(npc["pos"], foe["pos"], npc["heading"])
+	npc["state"] = WALK if step["moved"] and not step["arrived"] else GUARD
+
+	if int(foe["id"]) != -1 and _flat(foe["pos"], npc["pos"]) <= float(d.get("reach_m", 3.0)):
 		hit_npc(str(npc["id"]), float(d.get("foe_dps", 4.0)) * dt)
 		npc["blow_t"] = float(npc.get("blow_t", 0.0)) + dt
 
@@ -737,28 +854,83 @@ func _step_wary(npc: Dictionary, w: Dictionary, dt: float) -> bool:
 func _step_chore(npc: Dictionary, plan: Dictionary, dt: float) -> void:
 	npc["away"] = bool(plan.get("away", false))
 
+	if plan.has("floor_y"):   # a town worker inside the inn: its floor, the stairs rising under him (server_town._floor_y)
+		npc["floor_y"] = float(plan["floor_y"])
+
+		if not npc.has("floor_gh"):
+			npc["floor_gh"] = func(_x, _z): return float(npc.get("floor_y", 0.0))
+
+		npc["pos"].y = float(plan["floor_y"])
+	elif npc.has("floor_y"):
+		npc.erase("floor_y")
+		npc["pos"].y = float(ground_height.call(npc["pos"].x, npc["pos"].z))   # out of the door: back on the ground (gate review #2799: a 0.6 m drop was refused, he stood stuck)
+
 	if npc["away"]:
 		npc["speed"] = 0.0
 		npc["state"] = STAND
 		return
 
 	if plan.has("goal"):
-		_move(npc, plan["goal"], float(plan.get("mps", 1.1)), dt, Vector3.INF)
+		_chore_walk(npc, plan["goal"], float(plan.get("mps", 1.1)), dt)
 		return
 
+	npc.erase("detour")
+	npc.erase("goal_was")
 	_halt(npc, dt)
-	npc["state"] = WORK if bool(plan.get("work", false)) else STAND
+	npc["state"] = SLEEP if bool(plan.get("sleep", false)) else (SIT if bool(plan.get("sit", false)) else (WORK if bool(plan.get("work", false)) else STAND))   # a town worker camping at night, or on a bench making tools (server_town.gd plan)
 	var look: Vector3 = npc.get("look", Vector3.INF)
 	_turn_to(npc, look if look != Vector3.INF else plan.get("face", Vector3.INF), dt)   # nervous: anyone inside watch_m is watched, even over a chore
 
 
 # One eased step toward `goal` at up to `top` m/s: the speed rises and falls by accel_mps2 (and slows into the stop), the heading turns at
 # most turn_dps toward the way it walks, or toward `look` (backing off, it keeps facing the player). Steering.step's answer.
+# A chore walk (town workers): Steering tries only up to 90 degrees off the line, so a building or a bank round the walker boxes it in (Lane A
+# #2738: the sawyer stood all night at the sawmill, 283 m from the camp). No step nearer the goal for detour_after_s: it walks to a point
+# detour_m to one side and back (the other side the next time), then on to the goal. It walks round; it never jumps (Dave: no teleporting).
+func _chore_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
+	var detour: Vector3 = npc.get("detour", Vector3.INF)
+	var r: Dictionary = _move(npc, detour if detour != Vector3.INF else goal, top, dt, Vector3.INF)
+	var d: float = Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).length()
+
+	if d < 0.5:
+		return   # there
+
+	if detour != Vector3.INF:
+		npc["detour_s"] = float(npc.get("detour_s", 0.0)) + dt
+
+		if r["arrived"] or float(npc["detour_s"]) > float(cfg.get("detour_s", 20.0)):
+			npc.erase("detour")   # at the side point (or long enough on the way): the goal again
+			npc["best_d"] = d
+			npc["slow_s"] = 0.0
+
+		return
+
+	if d < float(npc.get("best_d", INF)) - 0.5 or str(npc.get("goal_was", "")) != str(goal):
+		npc["best_d"] = d   # nearer the goal (or a new goal): on its way
+		npc["slow_s"] = 0.0
+		npc["goal_was"] = str(goal)
+		return
+
+	npc["slow_s"] = float(npc.get("slow_s", 0.0)) + dt
+
+	if float(npc["slow_s"]) < float(cfg.get("detour_after_s", 6.0)):
+		return
+
+	npc["sides"] = int(npc.get("sides", 0)) + 1
+	var m: float = float(cfg.get("detour_m", 8.0)) * (1.0 + floorf((float(npc["sides"]) - 1.0) / 2.0))   # each pair of tries goes wider
+	var line: Vector2 = Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).normalized()
+	var side: Vector2 = line.orthogonal() * (m if int(npc["sides"]) % 2 == 1 else -m)
+	var to: Vector2 = Vector2(npc["pos"].x, npc["pos"].z) + side - line * m * 0.5
+	npc["detour"] = Vector3(to.x, npc["pos"].y, to.y)
+	npc["detour_s"] = 0.0
+	npc["slow_s"] = 0.0
+
+
 func _move(npc: Dictionary, goal: Vector3, top: float, dt: float, look: Vector3) -> Dictionary:
 	var left: float = Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).length()
 	var speed: float = move_toward(float(npc.get("speed", 0.0)), minf(top, left * 1.5 + 0.3), accel_mps2 * dt)
 	npc["speed"] = speed
-	var r: Dictionary = Steering.step(npc["pos"], goal, maxf(speed, 0.1), dt, ground_height, blocked, float(cfg.get("arrive_m", 0.4)), npc["heading"])
+	var r: Dictionary = Steering.step(npc["pos"], goal, maxf(speed, 0.1), dt, npc["floor_gh"] if npc.has("floor_y") else ground_height, blocked, float(cfg.get("arrive_m", 0.4)), npc["heading"])   # inside a town building: its floor (floor_y)
 
 	if r["moved"]:
 		npc["pos"] = r["pos"]
@@ -797,7 +969,9 @@ func roster() -> Array:
 	var rows: Array = []
 
 	for id in npcs:
-		rows.append([id, npcs[id]["name"], npcs[id]["role"], npcs[id]["outfit"]])
+		var hold: Array = npcs[id].get("hold", [])   # a town worker's tool in hand (server_town.gd _hold_for): item id, tool class
+		rows.append([id, npcs[id]["name"], npcs[id]["role"], npcs[id]["outfit"], str(hold[0]) if hold.size() > 1 else "", str(hold[1]) if hold.size() > 1 else "",
+			str(npcs[id].get("body", "")), str(npcs[id].get("hair", ""))])   # body and hair: a town NPC's own (npcs.json NPCs: "", the client reads npcs.json)
 
 	return rows
 
@@ -825,6 +999,35 @@ func rows_near(point: Vector3, leave_out: Dictionary = {}) -> Array:
 func add_ghost(id: String, name: String, home: Vector3, look: int = -1) -> void:
 	_add_npc({"id": id, "name": name, "role": "ghost", "voice": "", "outfit": "ghost" if look < 0 else "ghost:%d" % look}, home)
 	npcs[id]["ghost"] = true
+
+
+# A hired town NPC (server_town.gd, Dave 19 Dec 2026): no schedule of its own; its town's plan moves it. Saved by the town, not here.
+func add_town_npc(id: String, name: String, role: String, outfit: String, home: Vector3, body: String = "", hair: String = "") -> void:
+	_add_npc({"id": id, "name": name, "role": role, "voice": "", "outfit": outfit}, home)
+	npcs[id]["town"] = true
+	npcs[id]["body"] = body   # "" = Body A; a town woman's body and hair (server_town.gd _hire), sent in the roster (npc_view.gd on_roster)
+	npcs[id]["hair"] = hair
+
+
+# A beach vendor who moves into a town as its tradesperson (Town_Trades_Design.md 3.3, Dave 22 Dec 2026): it keeps its name, look, voice,
+# talk, trainer role and shop; from now on its town's plan moves it, not its camp schedule. false: no such NPC.
+func make_town_npc(id: String, home: Vector3) -> bool:
+	if not npcs.has(id):
+		return false
+
+	npcs[id]["town"] = true
+	npcs[id]["home"] = home   # where it comes in when no player has woken it yet (a beach NPC has none: it stood at its marker)
+	return true
+
+
+# The admin town reset: a vendor who had moved into a town goes back to the beach camp (its marker places it again, as at boot).
+func release_town_npc(id: String) -> void:
+	if not npcs.has(id):
+		return
+
+	npcs[id].erase("town")
+	npcs[id]["home"] = Vector3.INF
+	npcs[id]["placed"] = false
 
 
 # A creature that talks (the dragons, Dave 11 Dec 2026, R-CREATURE-DRAGON-TALK; animals.json "talker"): an NPC with no schedule and no body of
@@ -888,7 +1091,7 @@ func _save_admin() -> void:
 	var homes: Array = []
 
 	for id in npcs:
-		if npcs[id]["home"] != Vector3.INF and not npcs[id].has("ghost"):   # a ghost is laid again with its ruin
+		if npcs[id]["home"] != Vector3.INF and not npcs[id].has("ghost") and not npcs[id].has("town"):   # a ghost is laid again with its ruin; a town NPC with its town
 			homes.append({"id": id, "x": npcs[id]["home"].x, "z": npcs[id]["home"].z})
 
 	ItemsScript._write_file(_dir + "/npc_admin.json", JSON.stringify({"version": 1, "markers": rows, "npc_homes": homes}), false)   # whole to a .tmp, then moved over

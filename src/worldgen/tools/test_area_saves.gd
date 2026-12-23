@@ -415,6 +415,28 @@ func _init() -> void:
 	ev_trade.items = ev_back
 	ev_trade.save()
 	check(ev_back._event_save, "a trade brings the world save forward (the player's pack and coins)")
+
+	# A periodic save keeps an unchanged item's copy (a busy town area deep-copied every item at every save: #2768, 318 ms); a change copies it again.
+	var kid: int = -1
+
+	for id in ev_back._items:
+		if not ev_back._items[id].has("tree") and not ev_back._items[id].has("scatter") and not ev_back._items[id].has("struct"):
+			kid = int(id)
+
+	check(kid >= 0, "a loose item to copy")
+
+	if kid < 0:
+		wipe()
+		print("Test done: %d pass, %d fail" % [passes, failures])
+		quit(1)
+		return
+
+	var kept_first: Dictionary = ev_back._area_copy(kid)
+	check(is_same(ev_back._area_copy(kid), kept_first), "an unchanged item's save copy is kept and used again")
+	ev_back._items[kid]["count"] = int(ev_back._items[kid]["count"]) + 1
+	var kept_new: Dictionary = ev_back._area_copy(kid)
+	check(not is_same(kept_new, kept_first) and int(kept_new["count"]) == int(ev_back._items[kid]["count"]) and int(kept_first["count"]) == int(kept_new["count"]) - 1,
+		"a changed item is copied again; the old copy is left as it was")
 	wipe()
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)

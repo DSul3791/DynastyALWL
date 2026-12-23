@@ -431,7 +431,7 @@ PALETTE = {
     "_planks": (184, 140, 92), "_frame": (128, 90, 54), "_roof": (138, 98, 62), "_log": (122, 88, 56), "_logs": (122, 88, 56), "_stone": (168, 160, 148),
     "_blocks": (168, 160, 148), "_flag": (182, 174, 160), "_mortar": (206, 196, 176), "_bricks": (170, 82, 54), "_brick": (170, 82, 54), "_tile": (186, 98, 62),
     "_slate": (104, 108, 112), "_thatch": (214, 182, 104), "_clay": (176, 132, 92), "_daub": (196, 172, 130), "_pot": (58, 52, 48), "_earth": (120, 92, 62),
-    "_tar": (40, 38, 36), "_steel": (176, 182, 190), "_iron": (88, 88, 96), "_horn": (222, 178, 104), "_soil": (92, 66, 44), "_water": (86, 132, 150),
+    "_tar": (40, 38, 36), "_steel": (176, 182, 190), "_iron": (88, 88, 96), "_glass": (200, 224, 230), "_soil": (92, 66, 44), "_water": (86, 132, 150),
     "_concrete": (176, 174, 166),
     "_cedar": (163, 99, 54), "_cedar_dark": (74, 46, 23), "_fine": (140, 99, 59),   # piece_look.gd CEDAR, CEDAR_DARK, FINE (#2259, 5 Dec 2026)
 }
@@ -560,7 +560,7 @@ def _noop(*_):
 
 _planks, _frame, _roof, _earth, _stone, _tar, _steel, _log, _thatch, _clay, _pot = (_mat(n) for n in ("_planks", "_frame", "_roof", "_earth", "_stone", "_tar", "_steel", "_log", "_thatch", "_clay", "_pot"))
 _blocks, _bricks, _logs, _daub, _brick, _slate, _tile, _flag, _mortar = (_mat(n) for n in ("_blocks", "_bricks", "_logs", "_daub", "_brick", "_slate", "_tile", "_flag", "_mortar"))
-_iron, _horn, _soil = _mat("_iron"), _mat("_horn"), _mat("_soil")
+_iron, _glass, _soil = _mat("_iron"), _mat("_glass"), _mat("_soil")
 _concrete = _mat("_concrete")
 _cedar, _cedar_dark, _fine = (_mat(n) for n in ("_cedar", "_cedar_dark", "_fine"))
 
@@ -574,7 +574,7 @@ RUNTIME = {
     "_box": _box, "_box_rot": _box_rot, "_solid": _solid, "_cyl": _cyl, "_dome": _dome, "_torus_at": _torus_at, "_rod": _rod, "_log_mesh": _log_mesh,
     "_log_at": _log_at, "_log_along": _log_along, "_tone_mat": _tone_mat, "_materials": _noop, "_tier_materials": _noop,
     "_wood_mat": lambda kind: _tones.setdefault("wood_" + kind, Material(Color(*WOODS[kind]), "_wood_" + kind)), "_brass_mat": lambda: _tones.setdefault("brass", Material(Color(0.76, 0.6, 0.26), "_brass")), "_copper_mat": lambda: _tones.setdefault("copper", Material(Color(0.72, 0.45, 0.2), "_copper")),
-    "_iron_mat": lambda: _iron, "_horn_mat": lambda: _horn, "_soil_mat": lambda: _soil, "_still_water": lambda: _mat("_water"), "brick_skin": lambda: _bricks,
+    "_iron_mat": lambda: _iron, "_glass_mat": lambda: _glass, "_glass": _glass, "_soil_mat": lambda: _soil, "_still_water": lambda: _mat("_water"), "brick_skin": lambda: _bricks,
     "_planks": _planks, "_frame": _frame, "_roof": _roof, "_earth": _earth, "_stone": _stone, "_tar": _tar, "_steel": _steel, "_log": _log,
     "_thatch": _thatch, "_clay": _clay, "_pot": _pot, "_blocks": _blocks, "_bricks": _bricks, "_logs": _logs, "_daub": _daub, "_brick": _brick,
     "_slate": _slate, "_tile": _tile, "_flag": _flag, "_mortar": _mortar, "_concrete": _concrete, "_cedar": _cedar, "_cedar_dark": _cedar_dark, "_fine": _fine, "_it": lambda v: range(v) if isinstance(v, int) else v,
@@ -786,7 +786,7 @@ def _load():
     table = {}
     text = open(LOOK_TABLE, encoding="utf-8").read()
 
-    for m in re.finditer(r'^\t"(\w+)": \{"builder": "(\w+)", "args": \[(.*?)\]\}', text, re.M):
+    for m in re.finditer(r'^\t"(\w+)": \{"builder": "(\w+)", "args": \[(.*?)\](?:, "\w+": [^\n]*)?\}', text, re.M):
         table[m.group(1)] = (m.group(2), eval("[" + _expr(m.group(3)) + "]", space))
 
     _table = table

@@ -71,6 +71,15 @@ const ART_OVERRIDES := {
 	"figs": {"shape": "fruit", "color": "#5a3a4a", "size": 0.7},
 	"olives": {"shape": "fruit", "color": "#6a7a3a", "size": 0.4},
 	"pomegranates": {"shape": "fruit", "color": "#b02a2a", "size": 1.0},
+	"unripe_apples": {"shape": "fruit", "color": "#a77a77", "size": 1.0},     # the ripe apple_autumn look, muted like tree_builder _unripe_finish
+	"unripe_pears": {"shape": "fruit", "color": "#d1c9a7", "size": 1.05},     # the ripe pear_autumn look, muted like tree_builder _unripe_finish
+	"unripe_cherries": {"shape": "fruit", "color": "#9c6e74", "size": 0.5},     # the ripe sour_cherries look, muted like tree_builder _unripe_finish
+	"unripe_plums": {"shape": "fruit", "color": "#857585", "size": 0.7},     # the ripe plums look, muted like tree_builder _unripe_finish
+	"unripe_quinces": {"shape": "fruit", "color": "#d6cea0", "size": 1.2},     # the ripe quince look, muted like tree_builder _unripe_finish
+	"unripe_medlars": {"shape": "fruit", "color": "#9c9284", "size": 0.8},     # the ripe medlar look, muted like tree_builder _unripe_finish
+	"unripe_figs": {"shape": "fruit", "color": "#887e83", "size": 0.7},     # the ripe figs look, muted like tree_builder _unripe_finish
+	"unripe_olives": {"shape": "fruit", "color": "#9ea38e", "size": 0.4},     # the ripe olives look, muted like tree_builder _unripe_finish
+	"unripe_pomegranates": {"shape": "fruit", "color": "#a77a7a", "size": 1.0},     # the ripe pomegranates look, muted like tree_builder _unripe_finish
 	"mangoes": {"shape": "fruit", "color": "#e8a030", "size": 1.2},
 	"oranges": {"shape": "fruit", "color": "#e88a20", "size": 1.0},
 	"lemons": {"shape": "fruit", "color": "#e8d838", "size": 0.9},
@@ -112,10 +121,10 @@ const ART_OVERRIDES := {
 	"copper_axe": {"shape": "axe", "color": "#b87333", "size": 1.6, "bits": ["copper"]},   # the axe look in copper (TIER_METAL)
 	"bronze_hammer": {"shape": "hammer", "color": "#b5803a", "size": 1.0, "bits": ["bronze", "forged"]},
 	"iron_hammer": {"shape": "hammer", "color": "#6c6f75", "size": 1.0, "bits": ["iron", "forged"]},
-	"wooden_lantern": {"shape": "lantern", "color": "#5a3e22", "size": 1.0},
-	"iron_lantern": {"shape": "lantern", "color": "#3f4045", "size": 1.0, "bits": ["metal"]},
-	"wooden_lantern_dark": {"shape": "lantern", "color": "#5a3e22", "size": 1.0, "bits": ["dark"]},   # the same lantern gone out (buildables plan B4): water or burned-out fuel
-	"iron_lantern_dark": {"shape": "lantern", "color": "#3f4045", "size": 1.0, "bits": ["metal", "dark"]},
+	"wooden_lantern": {"shape": "lantern", "color": "#d2d4cc", "size": 1.0},   # the Tin - Candle lantern (id kept for saves): bright tin sheet
+	"iron_lantern": {"shape": "lantern", "color": "#2c2d30", "size": 1.0, "bits": ["metal"]},
+	"wooden_lantern_dark": {"shape": "lantern", "color": "#d2d4cc", "size": 1.0, "bits": ["dark"]},   # the same lantern gone out (buildables plan B4): water or burned-out fuel
+	"iron_lantern_dark": {"shape": "lantern", "color": "#2c2d30", "size": 1.0, "bits": ["metal", "dark"]},
 	"horn_pane": {"shape": "pane", "color": "#d6ad6a", "size": 1.0},
 	"lamp_oil": {"shape": "bottle", "color": "#9a7a32", "size": 1.0},
 	"steel_hammer": {"shape": "hammer", "color": "#9aa3ad", "size": 1.0, "bits": ["steel", "forged"]},
@@ -2591,31 +2600,29 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			if bits.has("lit"):
 				_sph(parts, 0.012, Vector3(1.9, 0.8, 0.8), Vector3(0.14, 0.0, 0.0), Color(1.0, 0.75, 0.2), true)
 		"lantern":
-			# A carried lantern (buildables plan B4): a frame round four horn panes (warm, half see-through horn; no glass yet), a base, a pointed cap and a bail
-			# handle over it; a candle stub (wood) or an oil cup (bits "metal": an iron frame) inside. Upright along y, about 0.3 m with the bail.
-			var unlit: bool = bits.has("dark")   # gone out (3 Dec 2026 audit: drawn as the lit one): soot-darkened horn, the candle burnt to a stub with a black wick
-			var horn: Color = Color(0.36, 0.27, 0.16) if unlit else Color(0.86, 0.68, 0.4)   # gone out: dull brown horn, no candle behind it
-			_box(parts, Vector3(0.15, 0.17, 0.15), Vector3(0.0, 0.0, 0.0), horn)
-			for x in [-0.075, 0.075]:
-				for z in [-0.075, 0.075]:
-					_box(parts, Vector3(0.018, 0.19, 0.018), Vector3(x, 0.0, z), color)
-					if bits.has("metal"):
-						_metal(parts, 0.6, 0.5)
-			for y in [-0.095, 0.095]:
-				_box(parts, Vector3(0.17, 0.018, 0.17), Vector3(0.0, y, 0.0), color)
-				if bits.has("metal"):
-					_metal(parts, 0.6, 0.5)
-			_frustum(parts, 0.11, 0.02, 0.06, Vector3(0.0, 0.13, 0.0), color.darkened(0.5 if unlit else 0.1))
-			_torus_v(parts, 0.07, 0.006, Vector3(0.0, 0.17, 0.0), color.darkened(0.2))
-			_cyl(parts, 0.02, 0.025 if unlit else 0.05, Vector3(0.0, -0.072 if unlit else -0.06, 0.0), Vector3.ZERO, Color(0.85, 0.8, 0.65) if not bits.has("metal") else color.darkened(0.3))
+			# A carried lantern (buildables plan B4), all metal with no glass (Dave 20 Dec 2026: "simple, hooded lanterns that are all metal and don't have any
+			# glass. They can have shutters"; "they were called Paul Revere lanterns"): a pierced sheet-metal drum, a cone hood with a ring on top, a door
+			# (the shutter) on the front and a base plate; the fist holds the ring. Tin, or iron (bits "metal"). Upright along y, about 0.3 m.
+			# Lit, the punched holes show the flame as warm points; gone out (bits "dark"), the holes are black and the hood sooty.
+			var unlit: bool = bits.has("dark")
+			_cyl(parts, LANTERN_DRUM_R, 0.17, Vector3(0.0, 0.0, 0.0), Vector3.ZERO, color)   # the pierced drum
+			_metal(parts, 0.7, 0.6 if bits.has("metal") else 0.25)   # iron dark and metallic; tin pale and duller, so the two differ at night (Lane A on #2727)
+			var hole: Color = Color(0.05, 0.04, 0.035) if unlit else Color(1.0, 0.55, 0.1)   # lit: deep orange, so it shows on pale tin too
+
+			for spot in (lantern_holes() if unlit else []):   # lit, held_item.gd draws the glowing holes; a look hole under them won over the glow (Lane A on #2727)
+				var punched: BoxMesh = BoxMesh.new()
+				punched.size = LANTERN_HOLE
+				parts.append([punched, spot, hole])
+
+			_box(parts, Vector3(0.07, 0.13, 0.008), Vector3(0.0, 0.0, 0.079), color.darkened(0.15))   # the door: the shutter on the front
+			_box(parts, Vector3(0.006, 0.13, 0.012), Vector3(-0.036, 0.0, 0.08), color.darkened(0.4))   # its hinge
+			_box(parts, Vector3(0.012, 0.012, 0.014), Vector3(0.03, 0.0, 0.086), color.darkened(0.4))   # its latch
+			_cyl(parts, 0.08, 0.01, Vector3(0.0, -0.09, 0.0), Vector3.ZERO, color.darkened(0.2))   # the base plate
+			_frustum(parts, 0.08, 0.012, 0.1, Vector3(0.0, 0.135, 0.0), color.darkened(0.5 if unlit else 0.1))   # the tall cone hood, pierced too
+			_torus_v(parts, 0.025, 0.004, Vector3(0.0, 0.2, 0.0), color.darkened(0.2))   # the ring to carry or hang it
 
 			if unlit:
-				_box(parts, Vector3(0.006, 0.02, 0.006), Vector3(0.0, -0.05, 0.0), Color(0.04, 0.035, 0.03))
-				_box(parts, Vector3(0.152, 0.035, 0.152), Vector3(0.0, 0.065, 0.0), Color(0.05, 0.04, 0.035))   # a band of soot under the cap
-
-				for k in 4:   # soot streaks running down each pane from the band
-					var face: Vector3 = Vector3(sin(float(k) * PI * 0.5), 0.0, cos(float(k) * PI * 0.5))
-					_box(parts, Vector3(0.03 + 0.02 * absf(face.z), 0.07, 0.03 + 0.02 * absf(face.x)), face * 0.068 + Vector3(0.02 * float(k % 2) - 0.01, 0.02, 0.0), Color(0.09, 0.07, 0.05))
+				_cyl(parts, 0.077, 0.03, Vector3(0.0, 0.07, 0.0), Vector3.ZERO, Color(0.06, 0.05, 0.04))   # a band of soot under the hood
 		"pane":
 			# A horn pane (buildables plan B4): a thin scraped plate of horn, warm and cloudy, a little curled, with a darker rim.
 			_box(parts, Vector3(0.12, 0.004, 0.16), Vector3(0.0, 0.0, 0.0), color)
@@ -4403,6 +4410,48 @@ static func _box(parts: Array, dims: Vector3, at: Vector3, color: Color) -> void
 	var box: BoxMesh = BoxMesh.new()
 	box.size = dims
 	parts.append([box, Transform3D(Basis.IDENTITY, at), color])
+
+
+# The punched holes of a carried lantern (shape "lantern"), each a thin square lying flat on the metal (Lane A on #2727: cubes stood out like lumps): on
+# the drum's eight flat sides (CylinderMesh corners at 0, 45, 90 ... degrees, so a side's middle is at 22.5 + 45 k, LANTERN_DRUM_R x cos 22.5 out), two
+# columns a side in three staggered rings, the two sides behind the door left plain; and one ring on the cone hood's ten sides, tipped up with its slope.
+# Each is the hole's place and turn, its +Z out of the metal. held_item.gd lights the same spots while it burns.
+const LANTERN_DRUM_R := 0.075
+const LANTERN_HOLE := Vector3(0.012, 0.012, 0.002)
+
+
+static func lantern_holes() -> Array:
+	var out: Array = []
+	var flat: float = LANTERN_DRUM_R * cos(PI / 8.0) + 0.0005
+
+	for side in 8:
+		var turn: float = PI / 8.0 + float(side) * PI / 4.0
+
+		if side == 0 or side == 7:
+			continue   # the door's two sides
+
+		var face: Basis = Basis(Vector3.UP, turn)
+
+		for ring in 3:
+			var across: float = 0.014 if ring % 2 == 0 else -0.014
+
+			for col: float in [-1.0, 1.0]:
+				var x: float = across * col if ring != 1 else 0.0
+
+				if ring == 1 and col > 0.0:
+					continue   # the middle ring one hole a side, between the others
+
+				out.append(Transform3D(face, face * Vector3(x, -0.05 + 0.05 * float(ring), flat)))
+
+	var hood: Basis
+	var slope: float = atan2(0.068, 0.1)   # the hood: 0.08 to 0.012 across over 0.1 up
+
+	for side in 10:
+		var turn: float = PI / 10.0 + float(side) * PI / 5.0
+		hood = Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, -slope)
+		out.append(Transform3D(hood, Vector3(sin(turn), 0.0, cos(turn)) * (0.063 * cos(PI / 10.0) + 0.0005) + Vector3(0.0, 0.11, 0.0)))
+
+	return out
 
 
 # A round cylinder along X with its colour given as sRGB (like a StandardMaterial3D albedo), 16 sides.

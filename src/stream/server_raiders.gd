@@ -39,6 +39,9 @@ var _next: int = -1
 var _check_acc: float = 0.0
 var _clock: float = 0.0
 var _last_raid: Dictionary = {}   # peer -> _clock when a band last came for them
+var town_targets: Callable        # () -> [{id, pos (the founding stone), funds}]: the towns a band may raid (ServerTown.raid_targets; may be unset)
+var town_raid_end: Callable       # (town id, "won" or "lost", band size, where the band broke, its den): a town raid is over (ServerTown.raid_end)
+var _last_town_raid: Dictionary = {}   # town id -> _clock when a band last came for it
 
 
 func cfgr() -> Dictionary:
@@ -113,6 +116,210 @@ func _maybe_band(infos: Array) -> void:
 		if spawn_band(at.x, at.z, peer, 0, key) != 0:
 			_last_raid[peer] = _clock
 			return
+
+	_maybe_town_band(infos)
+
+
+# Goblin raids on the town (TODO.md G4; Dave 22 Dec 2026: "start on the new fun stuff ... you make all decisions for me"): at night a town
+# whose funds hold town_raid.wealth_min, with a player within near_m of its stone, draws raid_chance a check (raid_gap_s between); the band
+# is band_size[0] + funds / wealth_per_goblin strong, at most band_max. It comes out of a den as for a player (den_for) and goes for an
+# unlit spot by the town (_town_info). Thread picks, open to Dave.
+func _maybe_town_band(infos: Array) -> void:
+	var trc: Dictionary = cfgr().get("town_raid", {})
+
+	if trc.is_empty() or not town_targets.is_valid():
+		return
+
+	var feet: Array = infos.map(func(i): return i["pos"])
+
+	for town in town_targets.call():
+		var id: String = str(town["id"])
+		var pos: Vector3 = town["pos"]
+		var funds: int = int(town.get("funds", 0))
+
+		if funds < int(trc.get("wealth_min", 600)) or _clock - float(_last_town_raid.get(id, -1.0e9)) < float(trc.get("raid_gap_s", 7200.0)):
+			continue
+
+		if not _player_near(pos, float(trc.get("near_m", 120.0)), infos) or _band_near(pos, float(cfgr().get("apart_m", 400.0))):
+			continue
+
+		if host.rng.randf() >= float(trc.get("raid_chance", 0.05)):   # luck-exempt: whether a band comes for the town tonight, not a player outcome
+			continue
+
+		var key: String = den_for(pos)
+
+		if key == "":
+			continue
+
+		var at: Vector3 = dens[key]["pos"]
+
+		if lit(at, infos) or host.in_any_view(at, "goblin", feet):
+			continue
+
+		var span: Array = cfgr().get("band_size", [3, 7])
+		var n: int = mini(int(span[0]) + floori(float(funds) / maxf(float(trc.get("wealth_per_goblin", 400.0)), 1.0)), int(trc.get("band_max", 10)))
+		var bid: int = spawn_band(at.x, at.z, 0, n, key)
+
+		if bid != 0:
+			_last_town_raid[id] = _clock
+			bands[bid]["town"] = id
+			bands[bid]["town_pos"] = pos
+			bands[bid]["size"] = bands[bid]["ids"].size()
+			bands[bid]["wall"] = town.get("wall", {})   # the town wall (town_walls.gd raid_info): {} with none
+			print("raiders: the band goes for the town %s (funds %d)" % [id, funds])
+			return
+
+
+func _player_near(p: Vector3, m: float, infos: Array) -> bool:
+	for info in infos:
+		if _flat(info["pos"], p) <= m:
+			return true
+
+	return false
+
+
+# What a town band goes for: the first spot out from the town's stone toward its den that no light reaches (the town fire lights the stone,
+# and a band never steps into a light), or an unlit player within take_player_m of that spot (so the blows land on a defender). {} when no
+# player is within near_m of the town any more: the band calls the raid off.
+func _town_info(band: Dictionary, infos: Array) -> Dictionary:
+	var trc: Dictionary = cfgr().get("town_raid", {})
+	var stone: Vector3 = band["town_pos"]
+
+	if not _player_near(stone, float(trc.get("near_m", 120.0)), infos):
+		return {}
+
+	if float(band.get("aim_t", 0.0)) <= _clock:   # the spot again every aim_s (a fire lit or put out)
+		band["aim_t"] = _clock + float(trc.get("aim_s", 5.0))
+		var den: Vector3 = dens.get(str(band.get("den", "")), {}).get("pos", stone + Vector3(1.0, 0.0, 0.0))
+		var out: Vector2 = Vector2(den.x - stone.x, den.z - stone.z)
+		out = out.normalized() if out.length() > 0.1 else Vector2.RIGHT
+		var d: float = _light_edge(stone) + float(cfgr().get("ring_m", 3.0))
+		var aim: Vector3 = stone + Vector3(out.x, 0.0, out.y) * d
+
+		for _k in 10:
+			if not lit(aim, infos):
+				break
+
+			d += 3.0
+			aim = stone + Vector3(out.x, 0.0, out.y) * d
+
+		band["aim"] = aim
+
+	var spot: Vector3 = band.get("aim", stone)
+	var wall: Dictionary = band.get("wall", {})
+	var walled: bool = not wall.is_empty() and not bool(band.get("got_in", false))
+
+	if walled:
+		spot = _gate_aim(band, spot)
+
+	var best: Dictionary = {}
+
+	for info in infos:
+		if walled and _inside(wall, info["pos"]):
+			continue   # behind the wall: out of their reach (the gate takes the blows)
+
+		if _flat(info["pos"], spot) <= float(trc.get("take_player_m", 25.0)) and not lit(info["pos"], infos) and (best.is_empty() or _flat(info["pos"], spot) < _flat(best["pos"], spot)):
+			best = info
+
+	return best if not best.is_empty() else {"peer": 0, "pos": spot}
+
+
+# The town wall (TODO.md G4 slice 2, town_walls.gd): a band outside it goes for the gate nearest its den. Open: through it, to the spot
+# inside. Shut: its outer face, which it batters (_raid_step, band "gate"). No gate left standing: the spot inside.
+func _gate_aim(band: Dictionary, inside_spot: Vector3) -> Vector3:
+	var wall: Dictionary = band["wall"]
+	var gs: Array = (wall["gates"] as Callable).call() if wall.get("gates") is Callable and (wall["gates"] as Callable).is_valid() else []
+	var den: Vector3 = dens.get(str(band.get("den", "")), {}).get("pos", band["town_pos"])
+	var best: Dictionary = {}
+
+	for g in gs:
+		if best.is_empty() or _flat(g["pos"], den) < _flat(best["pos"], den):
+			best = g
+
+	band.erase("gate")
+
+	if best.is_empty():
+		return inside_spot
+
+	if not bool(best["shut"]):
+		return best["pos"] - Vector3(best["out"].x, 0.0, best["out"].y) * 2.5   # open: just inside it, through, then they are in (got_in)
+
+	band["gate"] = int(best["id"])
+	return best["pos"] + Vector3(best["out"].x, 0.0, best["out"].y) * 1.0
+
+
+func _inside(wall: Dictionary, p: Vector3) -> bool:
+	return not wall.is_empty() and _flat(p, wall["c"]) < float(wall["r"])
+
+
+# A goblin inside the town wall on its way out: to the nearest open gate, through it and on; a shut one it batters open (a player shut it
+# behind them). Any other goal as it was.
+func _out_gate(m: Dictionary, goal: Vector3) -> Vector3:
+	var band: Dictionary = bands.get(int(m.get("pack", 0)), {})
+	var wall: Dictionary = band.get("wall", {})
+
+	if wall.is_empty():
+		return goal
+
+	var d: float = _flat(m["pos"], wall["c"])
+
+	if bool(m.get("gone_out", false)) or not bool(band.get("got_in", false)) or not (wall.get("gates") is Callable) or not (wall["gates"] as Callable).is_valid() \
+			or d >= float(wall["r"]) + 2.5 or (d >= float(wall["r"]) and not m.has("in_wall")):
+		if m.has("in_wall") and d >= float(wall["r"]) + 2.5:
+			m["gone_out"] = true   # out past the wall: home from here
+
+		return _round_wall(wall, m["pos"], goal) if d >= float(wall["r"]) else goal
+
+	m["in_wall"] = true   # inside, or in the gateway on its way out
+
+	var near: Dictionary = {}
+
+	for g in (wall["gates"] as Callable).call():
+		if near.is_empty() or (bool(near["shut"]) and not bool(g["shut"])) or (bool(near["shut"]) == bool(g["shut"]) and _flat(g["pos"], m["pos"]) < _flat(near["pos"], m["pos"])):
+			near = g
+
+	if near.is_empty():
+		return goal
+
+	var out: Vector3 = Vector3(near["out"].x, 0.0, near["out"].y)
+
+	if bool(near["shut"]) and _flat(near["pos"], m["pos"]) <= 1.6 and wall.get("hit") is Callable and _clock >= float(band.get("bash_t", 0.0)):
+		band["bash_t"] = _clock + float(cfgr().get("lunge_every_s", 1.6))   # one blow a lunge's time, as from outside
+		(wall["hit"] as Callable).call(int(near["id"]))
+
+	if _flat(near["pos"], m["pos"]) > 3.0:
+		return near["pos"] - out * 1.0   # to the gate's inner face
+
+	return near["pos"] + out * 4.0   # through it
+
+
+# Outside a town wall on the way home: a den on the far side is reached round the wall, not through it (back in at the open gate).
+func _round_wall(wall: Dictionary, p: Vector3, goal: Vector3) -> Vector3:
+	var c: Vector3 = wall["c"]
+	var r: float = float(wall["r"]) + 4.0
+	var a: Vector2 = Vector2(p.x - c.x, p.z - c.z)
+	var to: Vector2 = Vector2(goal.x - p.x, goal.z - p.z)
+
+	if Geometry2D.get_closest_point_to_segment(Vector2.ZERO, a, a + to).length() > r - 2.0:
+		return goal   # its way home does not cross the town
+
+	var turn: float = clampf(wrapf(Vector2(goal.x - c.x, goal.z - c.z).angle() - a.angle(), -PI, PI), -0.5, 0.5)
+	var at: Vector2 = Vector2.from_angle(a.angle() + turn) * maxf(r, a.length())
+	return Vector3(c.x + at.x, goal.y, c.z + at.y)
+
+
+# A town raid is over (the band all gone): nothing when it never broke cover; won when it was routed or at least half of it was killed or
+# hurt; held when the town has a wall and no goblin got inside it (town_walls.gd: no loss, no loot); lost otherwise (it raided and went
+# home with its strength). ServerTown pays the loot or takes the loss (town_raid_end).
+func _town_end(band: Dictionary) -> void:
+	if not bool(band.get("raided", false)) or not town_raid_end.is_valid():
+		return
+
+	var n: int = maxi(int(band.get("size", 1)), 1)
+	var won: bool = str(band["phase"]) == "rout" or bool(band.get("routed", false)) or int(band["kills"]) + int(band.get("hurt", 0)) >= ceili(float(n) * 0.5)
+	var den: Vector3 = dens.get(str(band.get("den", "")), {}).get("pos", band.get("broke_at", band["town_pos"]))
+	var held: bool = not (band.get("wall", {}) as Dictionary).is_empty() and not bool(band.get("got_in", false))
+	town_raid_end.call(str(band["town"]), "won" if won else ("held" if held else "lost"), n, band.get("broke_at", band["town_pos"]), den)
 
 
 # The den a band comes out of for a player at `p`: a free den already known den_m from them, else the nearest free goblin cave mouth there
@@ -280,6 +487,11 @@ func spawn_band(x: float, z: float, target: int, count: int = 0, den_key: String
 # A hurt band goblin flees into the night (silently: Dave 12 Dec 2026, footsteps only);
 # it is out of the band for good. What it carried it dropped already (ServerAnimals.damage).
 func on_hit(a: Dictionary) -> void:
+	var bid: int = int(a.get("pack", 0))
+
+	if bands.has(bid) and not bool(a.get("fleeing", false)):
+		bands[bid]["hurt"] = int(bands[bid].get("hurt", 0)) + 1   # a town raid's outcome counts them (_town_end)
+
 	a["fleeing"] = true
 	a["state"] = FLEE
 
@@ -294,12 +506,16 @@ func on_death(_id: int, a: Dictionary) -> void:
 	var band: Dictionary = bands[bid]
 	band["kills"] = int(band["kills"]) + 1
 
-	if int(band["kills"]) >= int(cfgr().get("kill_break", 2)):
+	if bool(a.get("fleeing", false)):
+		band["hurt"] = maxi(int(band.get("hurt", 0)) - 1, 0)   # hurt, then killed: counted once (_town_end)
+
+	if int(band["kills"]) >= int(cfgr().get("kill_break", 2)) and str(band["phase"]) != "rout":
 		_rout(band)
 
 
 func _rout(band: Dictionary) -> void:
 	band["phase"] = "rout"
+	band["routed"] = true
 	_quiet(band)
 
 	for m in _members(band):
@@ -353,11 +569,14 @@ func _think(band: Dictionary, dt: float, infos: Array) -> void:
 		if band["phase"] != "leave" or int(band["kills"]) > 0:
 			_quiet(band)   # all killed or run off hurt (a band that only went home is not beaten)
 
+		if band.has("town"):
+			_town_end(band)   # once, here: the band is gone
+
 		bands.erase(band["id"])
 		return
 
 	var r: Dictionary = cfgr()
-	var info: Dictionary = _info_of(infos, int(band["target"]))
+	var info: Dictionary = _town_info(band, infos) if band.has("town") else _info_of(infos, int(band["target"]))
 	var feet: Array = infos.map(func(i): return i["pos"])
 	var now_ms: int = Time.get_ticks_msec()
 	band["timer"] = float(band["timer"]) - dt
@@ -369,8 +588,12 @@ func _think(band: Dictionary, dt: float, infos: Array) -> void:
 	if band["phase"] == "out" and not info.is_empty() and _flat(_centre(members), info["pos"]) <= float(r.get("creep_m", 70.0)):
 		_set_phase(band, "creep", float(r.get("creep_s", 240.0)))
 
-	var p: Vector3 = info["pos"] if not info.is_empty() else members[0]["pos"]
+	var p: Vector3 = info["pos"] if not info.is_empty() else band.get("town_pos", members[0]["pos"])   # no target: they run from where it was (a town's stone), home
 	var active: Array = members.filter(func(m): return not bool(m.get("fleeing", false)))
+
+	if not (band.get("wall", {}) as Dictionary).is_empty() and not bool(band.get("got_in", false)) and active.any(func(m): return _inside(band["wall"], m["pos"])):
+		band["got_in"] = true   # inside the town wall: the raid goes on as at an open town
+		band["aim_t"] = 0.0
 
 	if band["phase"] in ["creep", "raid", "skulk", "jeer"] and not active.is_empty():
 		var c: Vector3 = _centre(active)
@@ -402,7 +625,7 @@ func _think(band: Dictionary, dt: float, infos: Array) -> void:
 			m.erase("steal_at")
 			m.erase("lunge")
 			m.erase("linger")
-			_flee(m, p, dt, infos, feet)
+			_flee(m, band["town_pos"] if not (band.get("wall", {}) as Dictionary).is_empty() else p, dt, infos, feet)   # at a town wall: away from the town, not into it from its gate
 			host.wolves.pace(m, now_ms)
 			continue
 
@@ -434,11 +657,18 @@ func _set_phase(band: Dictionary, phase: String, s: float) -> void:
 	band["phase"] = phase
 	band["timer"] = s
 
-	if phase == "raid":
+	if band.has("town") and phase in ["raid", "jeer", "skulk"]:
+		band["timer"] = maxf(s, float(cfgr().get("town_raid", {}).get("hold_s", 180.0)))   # a town takes longer to rob: time for the guards and players to come
+
+	if phase == "raid" or (phase == "jeer" and band.has("town")):   # at a town the jeering at the light's edge raises the alarm too
 		var ms: Array = _members(band)
 
-		if on_raid.is_valid() and not ms.is_empty():
-			on_raid.call(_centre(ms), int(band["target"]))
+		if not ms.is_empty():
+			band["raided"] = true
+			band["broke_at"] = _centre(ms)
+
+			if on_raid.is_valid():
+				on_raid.call(band["broke_at"], int(band["target"]))
 
 
 # One raid step: the band circles the target, jumping about; one at a time lunges in for a blow and springs back.
@@ -476,11 +706,17 @@ func _raid_step(band: Dictionary, m: Dictionary, k: int, n: int, info: Dictionar
 
 		if gap > float(r.get("strike_m", 14.0)):
 			m.erase("lunge")   # the player ran off: back to its place, another takes a turn
-		elif gap <= float(r.get("reach_m", 1.6)) and not host.blow_blocked(m["pos"], p):
+		elif gap <= float(r.get("reach_m", 1.6)) and ((int(info.get("peer", 0)) != 0 and absf(m["pos"].y - p.y) > float(r.get("reach_up_m", 2.0))) or host.blow_blocked(m["pos"], p)):
+			m.erase("lunge")   # in reach but the blow cannot land (a player on a deck or rock high over it, or a wall): it springs back, the next takes a turn (animals audit 2-9)
+		elif gap <= float(r.get("reach_m", 1.6)):
 			m["linger"] = float(r.get("linger_s", 1.2))
 
-			if host.wolves.hurt_player.is_valid():
-				var said: String = str(host.wolves.hurt_player.call(int(band["target"]), float(r.get("damage", 5.0)), false, "goblins", m["pos"]))
+			if int(info.get("peer", 0)) == 0 and band.has("gate") and (band["wall"].get("hit") is Callable):
+				if bool((band["wall"]["hit"] as Callable).call(int(band["gate"]))):   # the town wall's gate takes the blow; forced open: in they go
+					band.erase("gate")
+					band["aim_t"] = 0.0
+			elif host.wolves.hurt_player.is_valid() and int(info.get("peer", 0)) != 0:   # a town band at its spot with no player there: no blow
+				var said: String = str(host.wolves.hurt_player.call(int(info["peer"]), float(r.get("damage", 5.0)), false, "goblins", m["pos"]))
 
 				if said == "maimed":
 					band["phase"] = "leave"   # they have had their fun: off into the night with what they took
@@ -525,6 +761,10 @@ func _step_steal(m: Dictionary, dt: float, infos: Array) -> bool:
 	m["state"] = SNEAK
 
 	if _walk(m, job[1], float(cfgr().get("run_mps", 4.5)), dt, infos) or Vector2(job[1].x - m["pos"].x, job[1].z - m["pos"].z).length() <= 1.2:
+		if host.wall_between(m["pos"], job[1]):
+			m.erase("steal_at")   # stopped at a wall with the thing just behind it: never taken through the wall (animals audit 2-7)
+			return false
+
 		var got: Array = host.goblins.take_one.call(job[0])
 		m.erase("steal_at")
 
@@ -546,6 +786,7 @@ func _flee(m: Dictionary, from: Vector3, dt: float, infos: Array, feet: Array) -
 		away = away.normalized() if away.length() > 0.1 else Vector2.RIGHT
 		goal = m["pos"] + Vector3(away.x, 0.0, away.y) * 20.0
 
+	goal = _out_gate(m, goal)   # inside a town wall: out through a gate
 	m["state"] = FLEE if bool(m.get("fleeing", false)) else HOP
 	var speed: float = float(r.get("flee_mps", 6.0)) if bool(m.get("fleeing", false)) else float(r.get("run_mps", 4.5))
 	_walk(m, goal, speed, dt, infos)

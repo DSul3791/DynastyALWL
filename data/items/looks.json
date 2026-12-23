@@ -1902,9 +1902,29 @@
    "color": "#5a9a5a",
    "size": 1.0
   },
+  "glass_pane": {
+   "shape": "board",
+   "color": "#b8d8e0",
+   "size": 0.5
+  },
+  "iron_window_frame": {
+   "shape": "beams",
+   "color": "#44464a",
+   "size": 1.0
+  },
+  "metal_window": {
+   "shape": "board",
+   "color": "#7f9aa3",
+   "size": 1.1
+  },
   "honey": {
    "shape": "bottle",
    "color": "#e0a020",
+   "size": 0.8
+  },
+  "beeswax": {
+   "shape": "chunk",
+   "color": "#e8c050",
    "size": 0.8
   },
   "wild_beehive": {
@@ -2830,6 +2850,26 @@
    "color": "#8a8a8a",
    "size": 1.0
   },
+  "wheat_sheaf": {
+   "shape": "bundle",
+   "color": "#d9b85c",
+   "size": 1.0
+  },
+  "barley_sheaf": {
+   "shape": "bundle",
+   "color": "#cfb46a",
+   "size": 1.0
+  },
+  "oat_sheaf": {
+   "shape": "bundle",
+   "color": "#c9b98a",
+   "size": 1.0
+  },
+  "rye_sheaf": {
+   "shape": "bundle",
+   "color": "#b39a5e",
+   "size": 1.0
+  },
   "oats": {
    "shape": "chunk",
    "color": "#8a8a8a",
@@ -2893,6 +2933,16 @@
   "oat_porridge": {
    "shape": "chunk",
    "color": "#8a8a8a",
+   "size": 1.0
+  },
+  "oat_porridge_berries": {
+   "shape": "chunk",
+   "color": "#9a6a7a",
+   "size": 1.0
+  },
+  "oat_porridge_nuts_berries": {
+   "shape": "chunk",
+   "color": "#8a6a5a",
    "size": 1.0
   },
   "barley_broth": {
@@ -5682,6 +5732,31 @@
    "color": "#c9a06a",
    "size": 0.75
   },
+  "beast_horse": {
+   "shape": "hide",
+   "color": "#5c3319",
+   "size": 1.2
+  },
+  "beast_donkey": {
+   "shape": "hide",
+   "color": "#7d7468",
+   "size": 1.2
+  },
+  "beast_cow": {
+   "shape": "hide",
+   "color": "#6b4a33",
+   "size": 1.2
+  },
+  "beast_sheep": {
+   "shape": "hide",
+   "color": "#d8d2c4",
+   "size": 1.2
+  },
+  "beast_goat": {
+   "shape": "hide",
+   "color": "#8f7a5e",
+   "size": 1.2
+  },
   "live_rooster": {
    "shape": "hide",
    "color": "#a8461c",
@@ -5765,6 +5840,51 @@
   "roast_crab": {
    "shape": "chunk",
    "color": "#8a8a8a",
+   "size": 1.0
+  },
+  "unripe_apples": {
+   "shape": "fruit",
+   "color": "#a77a77",
+   "size": 1.0
+  },
+  "unripe_pears": {
+   "shape": "fruit",
+   "color": "#d1c9a7",
+   "size": 1.05
+  },
+  "unripe_cherries": {
+   "shape": "fruit",
+   "color": "#9c6e74",
+   "size": 0.5
+  },
+  "unripe_plums": {
+   "shape": "fruit",
+   "color": "#857585",
+   "size": 0.7
+  },
+  "unripe_quinces": {
+   "shape": "fruit",
+   "color": "#d6cea0",
+   "size": 1.2
+  },
+  "unripe_medlars": {
+   "shape": "fruit",
+   "color": "#9c9284",
+   "size": 0.8
+  },
+  "unripe_figs": {
+   "shape": "fruit",
+   "color": "#887e83",
+   "size": 0.7
+  },
+  "unripe_olives": {
+   "shape": "fruit",
+   "color": "#9ea38e",
+   "size": 0.4
+  },
+  "unripe_pomegranates": {
+   "shape": "fruit",
+   "color": "#a77a7a",
    "size": 1.0
   }
  }

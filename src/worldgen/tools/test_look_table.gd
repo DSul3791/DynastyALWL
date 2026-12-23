@@ -6,7 +6,7 @@ extends SceneTree
 
 const LookTable := preload("res://src/client/look_table.gd")
 const NEAR_TRIANGLES := 300
-const BIG := {"rock_pile": 900, "rough_bed": 1300, "log_wall": 1500, "saw_mill": 1500, "water_wheel": 800, "woodworking_table": 600, "foundation": 600, "clay_hearth": 600, "oven": 450, "thatch_floor": 300, "thatch_doorway": 400, "log_seat": 400, "wool_rug": 950, "hide_rug": 520, "straw_bed": 400, "feather_bed": 500, "canopy_bed": 1150, "chandelier": 600, "flower_pot": 720, "mortar_pestle": 400, "snare_trap": 5000, "river_net_set": 400, "quality_fish_trap_rope": 400}   # the comfort furniture (Kathleen, 2026-10-31); the Mortar and pestle station draws the loose item's bowl and pestle (MP-5, 372 triangles); the Simple snare is Dave's mesh cut to 5,000 (tools/items/prepare_item_model.py); the River net, 4 m long, about 350 (R-FISH-RIVER-NET); the Quality fish trap with its rope and float, about 340 (R-FISH-TRAP-ROPE)
+const BIG := {"rock_pile": 900, "rough_bed": 1300, "log_wall": 1500, "saw_mill": 1500, "water_wheel": 800, "woodworking_table": 600, "foundation": 600, "clay_hearth": 600, "oven": 450, "thatch_floor": 300, "thatch_doorway": 400, "log_seat": 400, "wool_rug": 950, "hide_rug": 520, "straw_bed": 400, "feather_bed": 500, "canopy_bed": 1150, "chandelier": 600, "flower_pot": 720, "mortar_pestle": 400, "snare_trap": 5000, "river_net_set": 400, "quality_fish_trap_rope": 400, "sales_stall": 600}   # the comfort furniture (Kathleen, 2026-10-31); the Mortar and pestle station draws the loose item's bowl and pestle (MP-5, 372 triangles); the Simple snare is Dave's mesh cut to 5,000 (tools/items/prepare_item_model.py); the River net, 4 m long, about 350 (R-FISH-RIVER-NET); the Quality fish trap with its rope and float, about 340 (R-FISH-TRAP-ROPE); the Sales stall, Dave's picture, 43 boxes (516, R-TRADE-SALES-STALL)
 # Buildables B1a (Kathleen, 10 Nov 2026): each new piece gets the cap of the piece it matches. The log foundation the stone foundation's (600); the thatch
 # window the thatch doorway's (400); the log doorway and window are log courses split either side of a gap, so nearly
 # twice a log wall's logs (log_wall itself 1500), 800; the stone and brick doorways and windows are masonry_wall with jamb blocks or a brick arch,
@@ -35,12 +35,13 @@ const FORTIFIED := {"fortified_doorway": 450}
 # a ring of voussoirs, bent sticks or timbers round the curve (measured with tools/look_runtime.py at 252 to 1056). A door is one parametric builder: a single leaf
 # 180 to 744 triangles, a double leaf pair twice that (Fortified double arched 1488); the open look is the same leaf swung.
 const DOOR_FRAMES := {"thatch_double_doorway": 400, "thatch_arched_doorway": 700, "thatch_double_arched_doorway": 700,
-	"log_double_doorway": 800, "log_arched_doorway": 1150, "log_double_arched_doorway": 1150,
+	"log_double_doorway": 800, "log_barn_doorway": 1500, "log_arched_doorway": 1150, "log_double_arched_doorway": 1150,
 	"double_doorway": 450, "wood_arched_doorway": 550, "wood_double_arched_doorway": 550,
 	"stone_double_doorway": 450, "stone_arched_doorway": 800, "stone_double_arched_doorway": 800,
 	"brick_double_doorway": 500, "brick_arched_doorway": 700, "brick_double_arched_doorway": 700,
 	"engineered_arched_doorway": 500, "engineered_double_arched_doorway": 550,
 	"fortified_arched_doorway": 800, "fortified_double_arched_doorway": 850}
+# The Rustic - Barn doorway (Dave 20 Dec 2026): 13 courses, 24 logs either side of and over its 3.2 m gap: log_wall's cap (1500).
 # Wall 2x2 and Wall 2x1 (Dave 13 Dec 2026, newWallPlan.md): the built look is the tier wall's look cut to 2 m or 1 m, so the log ones get log_wall's cap
 # (1500; Lane B measured 396). The model files draw fewer (196 and 122 triangles, tools/cut_wall_models.py).
 const WALL_FILLERS := {"log_wall_2x2": 1500, "log_wall_2x1": 1500}
@@ -80,10 +81,10 @@ func _cap(look: String) -> int:
 		return 600
 
 	if ("_door" in look) and not ("doorway" in look):      # a door (shut or open): one leaf, or two for a double
-		return DOOR_DOUBLE if "double" in look else DOOR_SINGLE
+		return DOOR_DOUBLE if "double" in look or "barn" in look else DOOR_SINGLE   # the barn doors: two leaves
 
 	var base: int = int(BIG.get(look, B1A.get(look, B1B_B6.get(look, FORTIFIED.get(look, DOOR_FRAMES.get(look, WALL_FILLERS.get(look, STAIRS_4M.get(look, WINDOWS_2X2.get(look, NEAR_TRIANGLES)))))))))
-	return base + (TALL_BAND_TRIANGLES if (LookTable.LOOKS[look] as Dictionary).has("tall") else 0)
+	return base + (TALL_BAND_TRIANGLES if (LookTable.LOOKS[look] as Dictionary).has("tall") or (LookTable.LOOKS[look] as Dictionary).has("low_tall") else 0)
 
 
 func _init() -> void:

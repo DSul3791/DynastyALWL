@@ -161,10 +161,35 @@ func _init() -> void:
 	# Crops near a hive yield more; crops far off do not.
 	check(is_equal_approx(items._hive_yield_x(Vector3(210.0, 0.0, 210.0)), float(row.get("crop_yield_x", 1.25))), "a crop within 30 m of a Wooden beehive yields more")
 	check(is_equal_approx(items._hive_yield_x(Vector3(260.0, 0.0, 260.0)), 1.0), "a crop past 30 m of a Wooden beehive yields the same")
+	var wheat_def: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/crops.json"))["crops"]["wheat"]
+	var roll_rng := RandomNumberGenerator.new()
+	var near_least: int = 1000000
+	var far_most: int = 0
+
+	for k in 20:   # Dave 18 Dec 2026: one grain plant gives 60 to 375, the lower half with no bees, the upper half with bees
+		roll_rng.seed = k
+		near_least = mini(near_least, items._grain_sheaves(wheat_def, roll_rng, Vector3(210.0, 0.0, 210.0)))
+		far_most = maxi(far_most, items._grain_sheaves(wheat_def, roll_rng, Vector3(260.0, 0.0, 260.0)))
+
+	check(near_least >= 124 and far_most <= 126, "grain near a Wooden beehive rolls the upper half (%d sheaves or more), far from one the lower half (%d at most)" % [near_least, far_most])
 
 	# The store fills to honey_max and no more.
 	open_after(items, box, 240.0)
 	check(honey_in(items, box) == int(row.get("honey_max", 40)), "a Wooden beehive stops at %d Honey" % int(row.get("honey_max", 40)))
+
+	# Beeswax comes with the honey: 40 Honey at 0.25 = 10 Beeswax (QA #147).
+	var wax: int = items._chests[int(items._items[box]["struct"]["uid"])].count_of(items.table.number_of("beeswax"))
+	check(wax == floori(40.0 * float(row.get("wax_per_honey", 0.0))), "a Wooden beehive makes Beeswax with its Honey (got %d)" % wax)
+	var candle: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/recipes.json"))["recipes"].get("beeswax_candle", {})
+	check(str((candle.get("gives", [""]) as Array)[0]) == "candle", "Beeswax makes Candles")
+
+	# Seasons: autumn half pace, winter none.
+	var fall: int = lay(items, Vector3(-200.0, 10.0, -200.0), "wooden_beehive")
+	items.season_at = func(_p): return "autumn"
+	check(open_after(items, fall, 8.0) == 1, "a Wooden beehive makes 1 Honey in 8 game hours in autumn (got %d)" % honey_in(items, fall))
+	items.season_at = func(_p): return "winter"
+	check(open_after(items, fall, 8.0) == 1, "a Wooden beehive makes no Honey in winter (got %d)" % honey_in(items, fall))
+	items.season_at = Callable()
 
 	# The swarm: chases, gives up past give_up_m, or under water.
 	var bees = BeesScript.new()

@@ -55,7 +55,7 @@ func _init() -> void:
 	npcs.hour_now = func(): return hour[0]
 	npcs.ground_height = func(_x, _z): return 10.0
 	npcs.rain_now = func(): return rain[0]
-	npcs.player_positions = func(): return [Vector3(58150.0, 10.0, 71310.0)]   # near the town (moved with Edda and Hob's camp to the starter town, 20 Nov 2026)
+	npcs.player_positions = func(): return [Vector3(58437.0, 10.0, 71278.0)]   # near the camp (moved with Edda and Hob's camp to the palm beach, 19 Dec 2026)
 	npcs.setup("")
 	var hob: Dictionary = npcs.npcs["hob"]
 	hob["schedule"] = (hob["schedule"] as Array).map(func(p): return "work" if str(p) == "trade" else p)   # a townsperson at outdoor work (Hob himself trades under the camp tree)
