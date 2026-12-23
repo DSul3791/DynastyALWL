@@ -872,6 +872,8 @@ func raid_end(id: String, result: String, n: int) -> int:
 		return walls.held(t, n)   # the town wall held: nothing lost, nothing left behind (town_walls.gd)
 
 	if result == "won":
+		if items != null:
+			walls.defence.thank(t, n, true)   # Defend the town: Tom thanks the defenders (town_defence.gd); no world in some tests
 		_log(t, "the guards and the folk drove off a band of %d goblins; they left loot behind" % n)
 		return n * int(rc.get("loot_per_goblin", 5))
 

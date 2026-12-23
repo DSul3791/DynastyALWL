@@ -1357,6 +1357,7 @@ func _ready() -> void:
 	town_work.caravan.tell = func(cv_peer, cv_text): items._say(cv_peer, cv_text)
 	town_work.caravan.mark = func(cv_peers, cv_on): bandits.wagon_guards(cv_peers, cv_on)
 	town_work.caravan.name_of = players.name_of
+	town_work.walls.defence.name_of = players.name_of   # Defend the town: the news names defenders by shown name (town_defence.gd)
 	bandits.pay_bounty = func(bandit_peer, bandit_copper):   # the guard pays for a tied bandit (stage 5); the goal "Bring a bandit to Edda"
 		items.add_coins(bandit_peer, bandit_copper, "trade")
 		items._goal_event(bandit_peer, "bandit_bounty")
