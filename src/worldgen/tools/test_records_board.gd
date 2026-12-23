@@ -94,7 +94,7 @@ func _init() -> void:
 	said.clear()
 	items.make_carcass("bear", HERE + Vector3(4.0, 0.0, 4.0), 1, {"named": "Ironhide"})
 	var told: Array = said.filter(func(row): return str(row[1]) == "Ann killed Ironhide the bear.")
-	check(told.size() == 2, "3a. Ann's kill of Ironhide is told to both players (%s)" % str(said))
+	check(told.size() == 1 and int(told[0][0]) == 2, "3a. Ann's kill of Ironhide is told to Bo; Ann keeps the guard's line (%s)" % str(said))
 	items.make_carcass("bear", HERE + Vector3(-4.0, 0.0, 4.0), 1, {"named": "mine_guard:abc"})
 	items.make_carcass("wolf", HERE + Vector3(-4.0, 0.0, -4.0), -1, {"named": "Old Greyjaw"})
 	check(items.trophies.slain.size() == 1, "3b. no row for a mine guardian or a kill with no player (%s)" % str(items.trophies.slain))

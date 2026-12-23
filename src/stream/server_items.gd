@@ -4981,7 +4981,11 @@ func make_carcass(species: String, pos: Vector3, hunter: int = -1, body: Diction
 	var beast: String = str(body.get("named", ""))
 
 	if hunter >= 0 and beast != "" and not beast.contains(":") and str(_peer_key.get(hunter, "")) != "":   # G10 slice 4: on the town board's records, told to all
-		_say_all(trophies.slain_kill(str(_peer_key[hunter]), _shown_name(hunter), beast, species.replace("_", " "), _game_day()))
+		var slain_line: String = trophies.slain_kill(str(_peer_key[hunter]), _shown_name(hunter), beast, species.replace("_", " "), _game_day())
+
+		for other in _peer_key.keys():
+			if int(other) != hunter:
+				_say(int(other), slain_line)   # not the killer: his notice keeps "... is dead. Tell the guard." (server_named_beasts died, said just before)
 		_dirty = true
 
 	if body.has("look"):
