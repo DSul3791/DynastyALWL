@@ -7757,7 +7757,7 @@ func crew_clear_trees(seg: Dictionary, t: float) -> int:
 
 # A town logger's next tree (server_town.gd, design plan "Logging on Mountain Rd"): of the standing placer trees within `reach` of the line
 # seg["a"] to seg["b"] that `may_cut` allows (tree_info -> bool), the one nearest the line (ties: nearer to a, the town's end), felled away
-# from the line in its logs, as a road fells a tree. Planted trees are not placer trees, so a player's tree is never cut. A flora chunk not
+# from the line, by his axe blows, and comes down as a player's tree does (crew_log_drop). Planted trees are not placer trees, so a player's tree is never cut. A flora chunk not
 # made yet is listed on a later call. Returns {"pos", "height"} of the tree, {"listed": true} when this call listed new trees or looked at CREW_LOG_LOOKS trees and felled none,
 # or {} when no tree is left in the chunks listed so far.
 const CREW_FELL_SKILL := 0.5   # a town logger's woodcutting share for the fall's aim (thread pick, open to Dave: a journeyman; town staff have no skills yet)
@@ -7856,7 +7856,8 @@ func _crew_log_down(seg: Dictionary, chunk, tree_id: int, info: Dictionary) -> D
 	if side.dot(at - a) < 0.0:
 		side = -side   # it falls away from the road
 
-	seg["drop"] = [info, side, side.dot(at - a), chunk]   # it comes down on the next step (crew_log_drop): fell and lay in one step took up to 103 ms (Lane A #2706)
+	var aim: Vector2 = _fell_aim_skill(info["position"], side, CREW_FELL_SKILL, hash([info["position"], Time.get_ticks_usec()]))   # away from the road, off by his skill and the wind
+	seg["drop"] = [info, aim, side.dot(at - a), chunk]   # it comes down on the next step (crew_log_drop): fell and lay in one step took up to 103 ms (Lane A #2706)
 	return {"pos": info["position"], "height": float(info["height"])}
 
 
@@ -7887,11 +7888,9 @@ func crew_log_drop(seg: Dictionary) -> bool:
 	seg.erase("drop")
 	var first_new: int = _next_id
 
-	if drop.size() > 3:   # as a player's tree (NPC same rules, Dave 23 Dec 2026): its stump stays, it falls the way he aims it (away from the road,
-		# off by his skill, pushed by the wind) and comes down in logs that hurt what they land on and roll (_fell_record, _land_fall)
-		seg["falling"] = _fell_record(drop[3], drop[0], _fell_aim_skill(drop[0]["position"], drop[1], CREW_FELL_SKILL, hash([drop[0]["position"], Time.get_ticks_usec()])))
-	else:
-		_road_drop(drop[0], drop[1], float(drop[2]))
+	# As a player's tree (NPC same rules, Dave 23 Dec 2026): its stump stays, it falls the way he aimed it (drop[1], chosen at the last blow, so
+	# the ground check above covers where it lands) and comes down in logs that hurt what they land on and roll (_fell_record, _land_fall).
+	seg["falling"] = _fell_record(drop[3], drop[0], drop[1])
 	_road_fresh.append_array(range(first_new, _next_id))
 	var litter: Array = seg.get("litter", [])   # the crown's and the stump's pieces, for the cleanup (crew_pick_litter)
 	seg["litter"] = litter
@@ -7922,7 +7921,7 @@ func _list_grown(seg: Dictionary, a: Vector2, b: Vector2, reach: float) -> void:
 
 
 # A town logger's cleanup (Dave 21 Dec 2026: "clean up all the branches sticks seeds and leaves"). The first call breaks up the stumps left
-# standing within `reach` of the piece's line (a player's felling leaves one; a town felling takes it out with the tree). Then up to `most` of the
+# standing within `reach` of the piece's line (a felling leaves one, a player's or a town logger's). Then up to `most` of the
 # loose pieces the felling left (seg["litter"], crew_log_drop) are picked up. Returns [[item number, count], ...]; [] when none is left.
 func crew_pick_litter(seg: Dictionary, reach: float, most: int) -> Array:
 	var litter: Array = seg.get("litter", [])
