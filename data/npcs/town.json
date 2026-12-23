@@ -32,7 +32,7 @@
 	"yard_patch_m": 4.0,
 	"road_station_m": 0.7,
 	"road_steps_per_hour": 40.0,
-	"logging": {"stand_m": 3.0, "stand_note": "A logger stands stand_m off the tree he chops, on the road side; the tree falls away from the road, so away from him (NPC same rules, Dave 23 Dec 2026: a falling tree hurts an NPC under it).", "blows_a_step": 3.0, "strip_m": 120.0, "look_m": 4.0, "pile_out_m": 4.5, "row_m": 4.0, "pile_logs": 200, "take_extra_m": 3.0, "logs_a_tree": 60, "empty_tries": 3, "prio": 500, "cycle": true, "litter_a_step": 4, "plant_a_step": 4, "plant_grid_m": 4.0, "plant_off_road_m": 6.0, "regrow_days": 6.0},
+	"logging": {"stand_m": 3.0, "stand_note": "A logger stands stand_m off the tree he chops, on the road side; the tree is aimed away from the road, so away from him; a clumsy fall (drops.json felling.aim) can still hit him, as a player (NPC same rules, Dave 23 Dec 2026: a falling tree hurts an NPC under it).", "blows_a_step": 3.0, "strip_m": 120.0, "look_m": 4.0, "pile_out_m": 4.5, "row_m": 4.0, "pile_logs": 200, "take_extra_m": 3.0, "logs_a_tree": 60, "empty_tries": 3, "prio": 500, "cycle": true, "litter_a_step": 4, "plant_a_step": 4, "plant_grid_m": 4.0, "plant_off_road_m": 6.0, "regrow_days": 6.0},
 	"log_steps_per_hour": 6.0,
 	"mining": {"reach_m": 30.0, "pack": 20, "empty_tries": 3, "prio": 600, "area_pieces": 8, "extend_pieces": 8, "max_areas": 6},
 	"mine_steps_per_hour": 30.0,

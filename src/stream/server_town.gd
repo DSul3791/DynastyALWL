@@ -9185,7 +9185,7 @@ func work_spot(rec: Dictionary) -> Vector3:
 		var p0: Array = job["at"] if job.has("at") else job["a"]   # by the last tree felled, or at the piece's town end
 		at = Vector2(float(p0[0]), float(p0[1]))
 
-		if str(job["kind"]) == "log" and job.has("at") and job.has("a") and job.has("b"):
+		if str(job["kind"]) == "log" and str(job.get("phase", "fell")) == "fell" and job.has("at") and job.has("a") and job.has("b"):
 			var safe: Vector2 = _fell_stand(at, Vector2(float(job["a"][0]), float(job["a"][1])), Vector2(float(job["b"][0]), float(job["b"][1])), int(rec["slot"]))
 
 			if safe.is_finite():
@@ -9220,9 +9220,10 @@ func work_spot(rec: Dictionary) -> Vector3:
 	return _v3(at + off)
 
 
-# Where a logger stands at the tree at `tree`: on the road's side of it (the line a-b), fell.stand_m off, each slot a little apart sideways.
-# The tree falls away from the road (crew_log_fell), so away from him, as a player's tree falls away from the player (NPC same rules,
-# Dave 23 Dec 2026: a falling tree hurts an NPC under it). INF for a tree on the line itself (no side: the usual spot).
+# Where a logger stands at the tree at `tree`: on the road's side of it (the line a-b), logging.stand_m off, each slot a little apart sideways.
+# The tree is aimed away from the road (crew_log_fell), so away from him, as a player's tree is aimed away from the player (NPC same rules,
+# Dave 23 Dec 2026: a falling tree hurts an NPC under it). A clumsy fall (drops.json felling.aim) can still go any way and hit him, as a
+# player. INF for a tree on the line itself (no side: the usual spot).
 func _fell_stand(tree: Vector2, a: Vector2, b: Vector2, slot: int) -> Vector2:
 	var run: Vector2 = b - a
 	var on: Vector2 = a if run.length_squared() < 1e-6 else a + run * clampf((tree - a).dot(run) / run.length_squared(), 0.0, 1.0)
