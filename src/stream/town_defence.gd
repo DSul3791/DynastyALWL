@@ -182,8 +182,9 @@ func thank(t: Dictionary, n: int, won: bool) -> int:
 
 	var online: Dictionary = {}
 
-	for peer in town.items.peer_ids():
-		online[str(town.items.key_of(int(peer)))] = int(peer)
+	if town.items != null:   # no item server (tests, early start): nobody on line is paid
+		for peer in town.items.peer_ids():
+			online[str(town.items.key_of(int(peer)))] = int(peer)
 
 	var rows: Dictionary = {}
 
