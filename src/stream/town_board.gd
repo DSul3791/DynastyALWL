@@ -28,6 +28,9 @@ var _named: Dictionary = {}   # sign id -> true: named this run (the name is not
 var _family = null   # the town's news lines (town_family.gd): ServerTown's own `family` when it has one, else this board's own reader
 
 
+var contests = null   # the town contests (server_contests.gd; NEW_LOOPS.md idea 2): an entry on the board while one is open, its results in the notices
+
+
 func _init(host) -> void:
 	_host = weakref(host)
 
@@ -521,6 +524,11 @@ func talk(peer: int, id: String, choice: int) -> void:
 			_say(peer, id, "You took the job. %s" % str(_crews().get(str(cj["crew"]), {}).get("text", "")), ["Back to the board"], false)
 			return
 
+	if choice == 0 and str(entry.get("kind", "")) == "contest" and contests != null:
+		_say(peer, id, contests.enter(peer, t), ["Back to the board"], false)
+		page["list"][int(page["at"])] = {"kind": "said"}   # the next press ("Back to the board") goes back to the list, never enters again
+		return
+
 	if choice == 0 and str(entry.get("kind", "")) == "word" and not _taken(t, entry, peer):
 		var job: Dictionary = _job(t, str(entry["job"]))
 
@@ -571,6 +579,9 @@ func _entries(t: Dictionary) -> Array:
 		if out.size() < room and not _stale(j, today):
 			out.append({"kind": str(j["kind"]), "job": str(j["id"])})
 
+	if contests != null and contests.open_for_entry(t):
+		out.append({"kind": "contest"})
+
 	out.append({"kind": "notices"})
 	return out
 
@@ -587,6 +598,9 @@ func notices(t: Dictionary, peer: int) -> Array:
 
 	if tame != "":
 		out.append(tame)
+
+	if contests != null:
+		out.append_array(contests.notice_lines(t))   # the open contest and the last results
 
 	for w in ["temple", "inn"]:
 		if str(t.get(w, {}).get("state", "")) == "built" and _bc().get("posters", {}).has(w):
@@ -651,6 +665,9 @@ func _label(t: Dictionary, e: Dictionary) -> String:
 	if kind == "crew":
 		return str(_crews().get(str(_job(t, str(e["job"])).get("crew", "")), {}).get("title", "Help a town crew today"))
 
+	if kind == "contest":
+		return "Town contest"
+
 	return "Notices"
 
 
@@ -663,6 +680,10 @@ func _show_entry(peer: int, t: Dictionary, page: Dictionary) -> void:
 		page["list"] = _entries(t)
 		page["at"] = -1
 		_show_list(peer, t, page)
+		return
+
+	if kind == "contest" and contests != null:
+		_say(peer, id, " ".join(contests.notice_lines(t)), ["Enter the contest (%d copper)" % contests.fee(), "Back to the board"], false)
 		return
 
 	if kind == "deliver":
