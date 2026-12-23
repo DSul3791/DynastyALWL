@@ -1,0 +1,64 @@
+extends SceneTree
+
+# A broke town has a way back (town founding review S5, 23 Dec 2026; src/stream/server_town.gd _crew_can_go_unpaid, _broke_crew): on a pay
+# day with no coin, Tom, Pax and the workers make the morning's stone tools unpaid, and take no other order; miners and guards stay home.
+#   godot --headless --path . --script res://src/worldgen/tools/test_town_broke_crew.gd
+
+const TownScript := preload("res://src/stream/server_town.gd")
+const DIR := "user://test_town_broke_crew"
+const DAY := 86400.0
+
+var failures: int = 0
+var clock: float = 0.0
+
+
+func check(ok: bool, what: String) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+
+	if not ok:
+		failures += 1
+
+
+func _init() -> void:
+	DirAccess.make_dir_recursive_absolute(DIR)
+
+	for f in ["town.json", "town.json.prev", "town.json.tmp"]:
+		DirAccess.remove_absolute(DIR.path_join(f))
+
+	clock = 300.0 * DAY + 9.0 * 3600.0
+	var town = TownScript.new()
+	town.game_seconds = func(): return clock
+	town.ground_height = func(_x, _z): return 10.0
+	town.setup(DIR)
+	var today: int = town._day(clock)
+	var t: Dictionary = {"id": "bk", "name": "Ashby", "staff": ["bk_w", "bk_m", "bk_tom"], "funds_copper": 0, "log": [], "hall": null, "x": 0.0, "z": 0.0, "startup": true,
+		"jobs": [{"id": "bk_road1", "kind": "road", "name": "Sea Lane", "state": "open", "workers": [], "after": [], "prio": 100},
+			{"id": "bk_tools", "kind": "tools", "name": "stone tools to sell", "state": "open", "workers": [], "after": [], "prio": -10, "picks_made": 0}]}
+	town.towns = [t]
+	town.staff = {"bk_w": {"id": "bk_w", "town": "bk", "name": "Ivo", "role": "worker", "wage_copper": 20, "paid_day": today - 1},
+		"bk_m": {"id": "bk_m", "town": "bk", "name": "Dag", "role": "miner", "wage_copper": 20, "paid_day": today - 1},
+		"bk_tom": {"id": "bk_tom", "town": "bk", "name": "Tom", "role": "manager", "wage_copper": 27, "paid_day": today - 1}}
+	var w: Dictionary = town.staff["bk_w"]
+	var m: Dictionary = town.staff["bk_m"]
+	check(town._crew_can_go_unpaid(t, w) and town._crew_can_go_unpaid(t, town.staff["bk_tom"]) and not town._crew_can_go_unpaid(t, m), "workers and Tom work unpaid; a miner does not")
+	t.erase("startup")
+	check(not town._crew_can_go_unpaid(t, w), "a town with no startup orders: no unpaid work")
+	t["startup"] = true
+	town.cfg["startup"]["broke_crew"] = false
+	check(not town._crew_can_go_unpaid(t, w), "switched off in town.json: no unpaid work")
+	town.cfg["startup"]["broke_crew"] = true
+	check(not town._working_today(w), "unpaid and not marked: he stays home")
+	w["broke_day"] = today
+	check(town._broke_crew(w) and town._working_today(w), "marked today: he works")
+	var got: Dictionary = town.take_order(w)
+	check(str(got.get("kind", "")) == "tools", "his order is the stone tools (%s)" % str(got.get("id", "")))
+	t["jobs"][1]["state"] = "done"
+	t["jobs"][1]["workers"] = []
+	got = town.take_order(w)
+	check(got.is_empty() and (t["jobs"][0]["workers"] as Array).is_empty(), "the tools done for the day: no road order for an unpaid worker (%s)" % str(got.get("id", "")))
+	clock += DAY
+	check(not town._broke_crew(w), "the mark is for one day")
+	w["paid_day"] = town._day(clock)
+	check(town._working_today(w) and not town._broke_crew(w), "paid again: a normal day")
+	print("test_town_broke_crew: %d failures" % failures)
+	quit(1 if failures > 0 else 0)
