@@ -194,6 +194,16 @@ func _initialize() -> void:
 	if view.open:
 		view.toggle()
 
+	# 8. QA #187: a water container in the pack with room shows the fill prompt at open water once thirst is full (terrain_client "drink").
+	var jug_inv = InventoryScript.pack(view.table)
+	view.inventory = jug_inv
+	check(not view.pack_container_has_room(), "no water container in the pack: nothing to fill")
+	jug_inv.numbers[5] = view.table.number_of("clay_jug")
+	jug_inv.counts[5] = 1
+	check(view.pack_container_has_room(), "an empty Clay jug in the pack has room")
+	jug_inv.wear[5] = int(view.table.entry("clay_jug").get("capacity_ml", 0))
+	check(not view.pack_container_has_room(), "a full Clay jug has no room")
+
 	view.free()
 	print("pack click eat: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
