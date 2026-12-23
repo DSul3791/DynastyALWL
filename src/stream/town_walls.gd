@@ -92,7 +92,7 @@ func tick(t: Dictionary) -> void:
 		ring = fresh
 		town._dirty = true
 
-	_gates_tick(ring)
+	_gates_tick(t, ring)
 
 
 # --- The ring ---
@@ -279,19 +279,19 @@ func _lay(t: Dictionary, ring: Dictionary) -> void:
 
 # --- The gates ---
 
-func _night() -> bool:
+func _night(t: Dictionary) -> bool:   # the town's own shift (its latitude's sunrise and sunset, #2907)
 	var hour: float = fposmod(town._now(), town.DAY_S) / 3600.0
-	var hours: Array = town.shift_hours()
+	var hours: Array = town.shift_hours(t)
 	return hour < float(hours[0]) or hour >= float(hours[1])
 
 
 # The guards shut the gates at the end of the shift and open them at its start: each built gate once a turn (a gate built during the turn
 # too); a player's E after that is left alone. Blows on a gate are forgotten at dawn.
-func _gates_tick(ring: Dictionary) -> void:
+func _gates_tick(t: Dictionary, ring: Dictionary) -> void:
 	if (ring.get("gates", []) as Array).is_empty():
 		return
 
-	var night: bool = _night()
+	var night: bool = _night(t)
 
 	if not ring.has("night") or bool(ring["night"]) != night:
 		ring["night"] = night
