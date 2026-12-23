@@ -503,10 +503,10 @@ func _init() -> void:
 	check(not taming.rider_of.has(1) and not horse.has("rider"), "a horse gone wild has no rider")
 
 	taming.state(bowl)["tame"]["horse"]["bridle"] = true   # a Logging bridle on (animals audit 3-3): kept only with the bowl's record
-	var skid_before: int = items._items.size()
-	taming.bowl_gone(bowl, items._items[bowl])
 	var logging_n: int = items.table.number_of("logging_bridle")
-	check(items._items.size() == skid_before + 1 and items._items.values().any(func(it): return int(it.get("number", 0)) == logging_n), "a Food bowl that goes drops the Logging bridle its record kept")
+	var skid_before: int = items._items.values().filter(func(it): return int(it.get("number", 0)) == logging_n).size()   # counts Logging bridles only (a riding saddle drops too)
+	taming.bowl_gone(bowl, items._items[bowl])
+	check(items._items.values().filter(func(it): return int(it.get("number", 0)) == logging_n).size() == skid_before + 1, "a Food bowl that goes drops the Logging bridle its record kept")
 	taming.state(bowl)["tame"]["horse"].erase("bridle")
 
 	for lid in logs:
