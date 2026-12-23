@@ -358,6 +358,8 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 	if pkg.is_empty():
 		return
 
+	var defence: Dictionary = cfg.get("camp_defence", {})   # every NPC heals (a hit townsperson too, G7 slice 2), not only the camp's fighters
+	npc["hp"] = minf(float(npc.get("hp", 100.0)) + float(defence.get("heal_per_s", 0.03)) * dt, float(defence.get("hp", 100.0)))
 	var tribe: bool = str(npc.get("tribe", "")) != ""
 
 	if npc.has("town"):   # its town's plan, never the starter camp's defence (that would send it running to Hob's tree)
@@ -590,6 +592,51 @@ func hit_npc(id: String, amount: float) -> void:
 		npcs[id]["hp"] = maxf(float(npcs[id].get("hp", 100.0)) - amount, 1.0)
 
 
+# The NPC a melee blow from `origin` along `dir` reaches first within `reach` (as ServerTribes.member_along), "" for none; only ids `accept`
+# answers true for (G7 slice 2: a townsperson). Dormant, unplaced, hidden, away and inside (asleep in a wagon) NPCs are not there.
+func npc_along(origin: Vector3, dir: Vector3, reach: float, accept: Callable) -> String:
+	var flat: Vector2 = Vector2(dir.x, dir.z).normalized()
+	var best: String = ""
+	var best_d: float = reach
+
+	for id in npcs:
+		var npc: Dictionary = npcs[id]
+
+		if bool(npc.get("dormant", false)) or not bool(npc.get("placed", true)) or bool(npc.get("hidden", false)) or bool(npc.get("away", false)) or bool(npc.get("inside", false)):
+			continue
+
+		var to: Vector2 = Vector2(npc["pos"].x - origin.x, npc["pos"].z - origin.z)
+		var d: float = to.length()
+
+		if d <= best_d and (d < 0.6 or to.normalized().dot(flat) > 0.82) and absf(npc["pos"].y - origin.y) < 3.5 and bool(accept.call(str(id))):
+			best_d = d
+			best = str(id)
+
+	return best
+
+
+# A blow on a townsperson at `at` (ServerItems.town_harm, G7 slice 3): for `seconds` every on-duty town guard within camp_defence raid_m
+# of it comes and stands off it, facing it (_guard_fight; foe id -1: he never strikes a player). The newest spot in reach wins.
+var _warns: Array = []   # [{pos, until}] of recent blows
+
+
+func warn(at: Vector3, seconds: float = 30.0) -> void:
+	_warns = _warns.filter(func(w): return float(w["until"]) > _t)
+	_warns.append({"pos": at, "until": _t + seconds})
+
+	for npc in npcs.values():
+		if str(npc.get("role", "")) == "guard":
+			npc["look_t"] = 0.0   # heard at once
+
+
+func _warn_near(at: Vector3, reach: float) -> Dictionary:
+	for i in range(_warns.size() - 1, -1, -1):
+		if float(_warns[i]["until"]) > _t and _flat(_warns[i]["pos"], at) <= reach:
+			return _warns[i]
+
+	return {}
+
+
 # THE raid entry point (R-NPC-CAMP-LIFE): something that means harm to the camp is coming from `centre` (the roving goblin bands'
 # raiders.on_raid passes its band's centre and the peer it hunts). For alarm_s every camp NPC within alarm_m of it takes up the defence:
 # the fighters form their line alarm_out_m out from the camp tree toward it and the others go to the tree, until a real foe comes in reach
@@ -612,8 +659,6 @@ func _defend(npc: Dictionary, dt: float) -> bool:
 
 	if d.is_empty():
 		return false
-
-	npc["hp"] = minf(float(npc.get("hp", 100.0)) + float(d.get("heal_per_s", 0.03)) * dt, float(d.get("hp", 100.0)))
 
 	if not threats.is_valid() and _t >= _alarm_until:
 		return false
@@ -694,7 +739,6 @@ func _guard_fight(npc: Dictionary, dt: float) -> bool:
 	if d.is_empty():
 		return false
 
-	npc["hp"] = minf(float(npc.get("hp", 100.0)) + float(d.get("heal_per_s", 0.03)) * dt, float(d.get("hp", 100.0)))
 	npc["look_t"] = float(npc.get("look_t", 0.0)) - dt
 
 	if float(npc["look_t"]) <= 0.0:
@@ -707,6 +751,11 @@ func _guard_fight(npc: Dictionary, dt: float) -> bool:
 
 		if npc["foe"].is_empty() and _t < _alarm_until and _flat(_alarm, npc["pos"]) <= float(d.get("alarm_m", 80.0)):
 			npc["foe"] = {"id": -1, "sp": "raid", "pos": _alarm}
+
+		var w: Dictionary = _warn_near(npc["pos"], float(d.get("raid_m", 25.0))) if npc["foe"].is_empty() else {}
+
+		if not w.is_empty():
+			npc["foe"] = {"id": -1, "sp": "warn", "pos": w["pos"]}   # a blow on a townsperson: he comes and faces it, never strikes (G7 slice 3)
 
 	var foe: Dictionary = npc.get("foe", {})
 
@@ -922,7 +971,8 @@ func roster() -> Array:
 	for id in npcs:
 		var hold: Array = npcs[id].get("hold", [])   # a town worker's tool in hand (server_town.gd _hold_for): item id, tool class
 		rows.append([id, npcs[id]["name"], npcs[id]["role"], npcs[id]["outfit"], str(hold[0]) if hold.size() > 1 else "", str(hold[1]) if hold.size() > 1 else "",
-			str(npcs[id].get("body", "")), str(npcs[id].get("hair", ""))])   # body and hair: a town NPC's own (npcs.json NPCs: "", the client reads npcs.json)
+			str(npcs[id].get("body", "")), str(npcs[id].get("hair", "")),   # body and hair: a town NPC's own (npcs.json NPCs: "", the client reads npcs.json)
+			str(npcs[id].get("sick", ""))])   # "tag|cures" while sick, for Inspect (town_healer.gd sync_tags; client npc_inspect.gd)
 
 	return rows
 

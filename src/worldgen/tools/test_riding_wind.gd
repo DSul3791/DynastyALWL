@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Horse wind (G1 riding 2, fun-stuff/G1_RIDING_2_PLAN.md rules 1-6, 19-20; taming.json ride.wind; protocol 197). A ridden horse that
+# Horse wind (G1 riding 2, fun-stuff/G1_RIDING_2_PLAN.md rules 1-6, 19-20; taming.json ride.wind; protocol 200). A ridden horse that
 # canters loses its wind in 180 s (a donkey in 360 s); the rider is told once when it tires, and at 0 it is blown: ride_wind(false) and the
 # client's pace gives the walk. Standing it gets its wind back (at 30: ride_wind(true)); a hungry one has at most 50; not ridden it rests.
 # Blown and standing it is drawn head low (HUNCH). Riding in the saddle that covers ground practises Riding, and the Riding factor lowers

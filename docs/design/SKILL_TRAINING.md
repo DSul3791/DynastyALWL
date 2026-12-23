@@ -58,3 +58,14 @@ Every skill falls under a trainer type, each with three ranks: a **Trainer** ope
 - **Data:** `data/npcs/trainers.json` (ranks, types with names, skills and lesson line, and which NPC is which trainer with its price). Adding a trainer is a row there plus two choices in the NPC's dialogue file (condition `trainer` "ready" to `lessons`, "not_ready" to a `not_ready` node); `static_provider.gd` makes the `lessons` and `teach_<skill>` nodes. `src/shared/trainers.gd` reads and checks the file (each taught skill in one type, no general skill taught, no lesson lifting another type's skill); the Journal and character screen name the trainers from it.
 - **Not built:** Expert and Master trainers and any new trainer NPC (who and where are Dave's choice; the town proposal has a hunter, Tam, and a fisher, Bran). Hob also teaching Tracking (Dave 23 Nov 2026) is not built: Tracking now sits with the Hunter.
 - Tests: `src/worldgen/tools/test_skills.gd`.
+
+## Mentors (built 22 Dec 2026, not yet played; picks open to Dave)
+- Coordinator for Dave, 22 Dec 2026. Plan: /mnt/project-files/design/MENTOR_PLAN.md (Plan Method v1.1, 18 passes).
+- A player who practises a skill within 8 m of another online character learns faster when that character practised the same skill in the last 60 s and reads at least the apprentice's class cap + `teacher_margin` (10). Example: a Basic apprentice (cap 25) needs a mentor at 35 or more.
+- Effect: x1.5 practice, and the gain counts 2/3 toward the day cap. Only the best mentor counts. Parent skills get the x1.5 too, at the full day-cap count.
+- The mentor gets a fifth of what the same work would teach them, in the same skill, by their own food, rest, day cap and slow-down.
+- No boost close to the gate (from cap - `slow_last`), and none for the body skills (the Athleticism family with Fighting).
+- A mentor never trains. Trainers keep the gates at 24, 49 and 74 (R-SKILLS). A Master-class apprentice (cap 100) can never have a mentor (110 needed).
+- One notice each, "You learn from watching Kel work." and "Ben learns from your work.", at most once per 10 real minutes per pair.
+- No button, no saved data, no protocol change. Code: `src/stream/server_mentors.gd`, hook in `server_items.practice()`, `SkillWeb.gain` `cap_share`. Test: `test_mentors.gd`.
+- Open: an alt account can be the apprentice of its owner's main character (the mentor's own day cap bounds the share).
