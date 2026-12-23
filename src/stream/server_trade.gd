@@ -189,6 +189,57 @@ func orders_today(npc_id: String) -> Array:
 	return picked
 
 
+# Town audit 2 T4 (23 Dec 2026): an NPC pays no more for goods than the going rate on a shelf. The going rate is the least any player can
+# ever pay for `count` of the item on any trader's shelf that lists it (best buy factor min_sell x supply_min, that trader's season).
+# Returns [copper, trader id], or [-1, ""] when no trader sells the item.
+func market_cost(item_id: String, count: int) -> Array:
+	var row: Dictionary = items.table.entry(item_id)
+
+	if row.is_empty() or row.has("beast_of"):
+		return [-1, ""]
+
+	var cheapest: float = float(_cfg().get("min_sell", 1.05)) * float(_stock_cfg().get("supply_min", 0.85))
+	var best: Array = [-1, ""]
+
+	for npc_id in _shops:
+		if not has_shop(str(npc_id)) or not (_shops[npc_id].get("stock", []) as Array).has(item_id):
+			continue   # a note line in shops.json is not a shop
+
+		var cost: int = TradePrices.total_to_pay(price_to_pay(TradePrices.shelf_value(row, _season_mult(row, str(npc_id))), cheapest), TradePrices.shelf_lot(row), count)
+
+		if int(best[0]) < 0 or cost < int(best[0]):
+			best = [cost, str(npc_id)]
+
+	return best
+
+
+# An order's pay today: its listed pay, or the going rate of its goods when every need is on some trader's shelf and that is less.
+# Returns [copper, trader id of the cheapest shelf when the going rate set the pay, else ""].
+func order_pay(order: Dictionary) -> Array:
+	var listed: int = int(order.get("pay", 0))
+	var total: int = 0
+	var seller: String = ""
+
+	for need in order.get("needs", []):
+		var m: Array = market_cost(str(need[0]), int(need[1]))
+
+		if int(m[0]) < 0:
+			return [listed, ""]   # work no shelf sells: the full pay
+
+		total += int(m[0])
+		seller = str(m[1]) if seller == "" else seller
+
+	return [total, seller] if total < listed else [listed, ""]
+
+
+func _order_why(seller: String) -> String:
+	if seller == "":
+		return ""
+
+	var name: String = str(npcs.npcs[seller].get("name", seller)) if npcs != null and npcs.npcs.has(seller) else "A trader"
+	return "%s sells those, so I pay what the shelf asks." % name
+
+
 # Asked for today's jobs: every offered order the pack holds is taken and paid (once a day each); the rest are said with how to get them.
 # One line per order, for the player's notices.
 func wanted_order(peer: int, npc_id: String) -> Array:
@@ -208,7 +259,9 @@ func wanted_order(peer: int, npc_id: String) -> Array:
 
 	for index in today:
 		var order: Dictionary = cfg["orders"][index]
-		var pay: int = int(order.get("pay", 0))
+		var priced: Array = order_pay(order)
+		var pay: int = int(priced[0])
+		var why: String = _order_why(str(priced[1]))
 
 		if done.has(index):
 			continue
@@ -224,7 +277,7 @@ func wanted_order(peer: int, npc_id: String) -> Array:
 				short = true
 
 		if short:
-			lines.append(("I want %s. I pay %s. %s" % [" and ".join(words), items._coin_words(pay), str(order.get("how", ""))]).strip_edges())
+			lines.append(("I want %s. I pay %s. %s %s" % [" and ".join(words), items._coin_words(pay), why, str(order.get("how", ""))]).strip_edges().replace("  ", " "))
 			continue
 
 		for need in order["needs"]:
