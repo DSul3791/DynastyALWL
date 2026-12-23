@@ -211,7 +211,7 @@ A worker always has two of the main tool for the job. The hotbar counts as the i
 
 **Built (stage 6 tool rule, not yet played):**
 - A new hire brings two stone axes and two wooden hoes (worker) or two stone pickaxes (miner). Thread pick, open to Dave. Hob sells stone pickaxes and wooden hoes (#2712).
-- Each work step takes uses off one tool (`town.json` `tools.uses_a_step`): about 200 axe blows and 300 pickaxe blows a work day. At 0 uses the tool breaks.
+- Each work step takes uses off one tool (`town.json` `tools.uses_a_step`): about 200 axe blows and 300 pickaxe blows a work day. A road or path wears the hoe by the finished station instead (`tools.uses_a_station`, 0.25): the player's hoe road wears 1 every 4 stations (NPC same rules, Dave 23 Dec 2026). At 0 uses the tool breaks.
 - At the wage pay the manager buys the missing tools: the highest tier on a trader's shelf that the funds pay for. The town log records each buy.
 - Workers make their own stone tools (Dave 20 Dec 2026). Tom never buys a stone tool. No better tool for sale, or not enough money: the worker takes the recipe's stone from the yard, gathers sticks and plant fibre for twine on the way to work, and makes a stone axe, wooden hoe or stone pickaxe. Thread pick, open to Dave: the plant picking is not drawn yet (no plant picked bare, no leftover thatch or straw dropped).
 - A worker with no tool for his job makes his own stone tool at once, not at the next dawn (Dave 21 Dec 2026).

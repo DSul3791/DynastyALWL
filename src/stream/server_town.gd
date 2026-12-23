@@ -3363,7 +3363,7 @@ func _pile_take(t: Dictionary, item: String, n: int) -> int:
 
 
 # One work step wears the main tool of one of the order's workers, in turn.
-func _wear(t: Dictionary, job: Dictionary) -> void:
+func _wear(t: Dictionary, job: Dictionary, uses: float = -1.0) -> void:   # uses: this wear, else tools.uses_a_step of the job kind
 	var cls: String = _tool_class(str(job["kind"]))
 	var ws: Array = job.get("workers", [])
 
@@ -3377,7 +3377,7 @@ func _wear(t: Dictionary, job: Dictionary) -> void:
 		if str(tool["class"]) != cls or float(tool["uses"]) <= 0.0:
 			continue
 
-		tool["uses"] = float(tool["uses"]) - float(cfg.get("tools", {}).get("uses_a_step", {}).get(str(job["kind"]), 1.0))
+		tool["uses"] = float(tool["uses"]) - (uses if uses >= 0.0 else float(cfg.get("tools", {}).get("uses_a_step", {}).get(str(job["kind"]), 1.0)))
 
 		if float(tool["uses"]) <= 0.0:
 			(rec["tools"] as Array).erase(tool)
@@ -8901,6 +8901,7 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 		if bool(items.crew_road_station(seg, floori(float(job["i"]) / float(lanes.size())))) or int(job["tries"]) >= int(cfg.get("station_tries", 6)):
 			job["i"] = int(job["i"]) + 1   # the station is done (one tree or one ground edit a step), or ground that will not take more: the next
 			job["tries"] = 0
+			_wear(t, job, float(cfg.get("tools", {}).get("uses_a_station", {}).get(str(job["kind"]), 0.0)))   # the hoe wears by the station, as a player's road (NPC same rules, Dave 23 Dec 2026)
 
 		if int(job["i"]) >= int(job["n"]) * lanes.size() and (seg.get("trees", []) as Array).is_empty():
 			return _finish(t, job, _built_said(t, job))

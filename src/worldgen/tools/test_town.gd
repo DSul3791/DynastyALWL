@@ -2936,6 +2936,13 @@ func _init() -> void:
 	check(town.tools_of(w, "axe") == 1 and town.has_tool(w, "log"), "one log step (3 uses) breaks an axe at 3 uses; the second axe works")
 	town._wear(town.towns[0], cut)
 	check(not town.has_tool(w, "log") and town.has_tool(w, "haul") and town.has_tool(w, "road"), "both axes broken: no log order; haul and road orders still")
+	# NPC same rules (Dave 23 Dec 2026): a road wears the hoe by the station, as a player's hoe road (1 use every 4 stations), not by the step.
+	var hoe_was: float = float((w["tools"] as Array).filter(func(tool): return str(tool["class"]) == "hoe")[0]["uses"])
+	var road_cut: Dictionary = {"kind": "road", "workers": ["town_1_npc3"]}
+	town._wear(town.towns[0], road_cut)
+	town._wear(town.towns[0], road_cut, float(town.cfg["tools"]["uses_a_station"]["road"]))
+	check(is_equal_approx(float((w["tools"] as Array).filter(func(tool): return str(tool["class"]) == "hoe")[0]["uses"]), hoe_was - 0.25),
+		"a road step wears no hoe; a finished station wears 0.25 of it (%s)" % str(w["tools"]))
 	kitchen.offers = {"axe": [["ithren", "copper_axe", 55, 1800, 42], ["hob", "stone_axe", 14, 900, 11]]}
 	var funds_was: int = int(town.towns[0]["funds_copper"])
 	w["purse"] = 60
