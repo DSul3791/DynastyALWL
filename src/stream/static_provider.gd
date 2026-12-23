@@ -97,6 +97,11 @@ func test(cond: Dictionary, ctx: Dictionary) -> bool:
 		elif key == "min_rep":
 			if int(ctx.get("rep", 0)) < int(want):
 				return false
+		elif key == "amends_owed":   # true: the player owes this NPC's town amends (G7 slice 3, town_standing.gd); false: owes none
+			var owes: Callable = ctx.get("amends_owed", Callable())
+
+			if (owes.is_valid() and bool(owes.call())) != bool(want):
+				return false
 		elif key == "rank":
 			var reached: Callable = ctx.get("rank_reached", Callable())
 

@@ -33,6 +33,13 @@
 							"goto": "advice"
 						},
 						{
+							"text": "I want to make amends.",
+							"goto": "amends",
+							"if": {
+								"amends_owed": true
+							}
+						},
+						{
 							"text": "A game at the table?",
 							"if": {
 								"hour_between": [
@@ -80,6 +87,38 @@
 				"bye": {
 					"text": "$farewell",
 					"end": true
+				},
+				"amends": {
+					"text": "Amends, then.",
+					"choices": [
+						{
+							"text": "Pay.",
+							"goto": "paid"
+						},
+						{
+							"text": "Not now.",
+							"goto": "post"
+						}
+					],
+					"effects": [
+						{
+							"amends": "quote"
+						}
+					]
+				},
+				"paid": {
+					"text": "Paid.",
+					"effects": [
+						{
+							"amends": "pay"
+						}
+					],
+					"choices": [
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				},
 				"table_game": {
 					"text": "A game? Sit down, friend.",

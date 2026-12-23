@@ -26,6 +26,8 @@ var npcs                    # ServerNpcs
 var provider                # the Router (a DialogueProvider) in front of the static provider and, later, an AI provider
 var router
 var trade                    # ServerTrade: {"open_shop": true} opens the NPC's shop
+var amends: Callable         # (peer, npc id, what) -> what the town manager says: {"amends": "quote"} names the price, {"amends": "pay"} pays it (TownStanding.amends, G7 slice 3)
+var amends_owed: Callable    # (peer, npc id) -> true while the player owes this NPC's town amends (condition amends_owed)
 var inn_room: Callable       # (peer, npc id) -> what the innkeeper says: {"inn_room": true} rents a bed at the town's inn (ServerTown.inn_room)
 var temple: Callable         # (peer, npc id, what) -> what the temple keeper says: {"temple": "meal" or "give"} (town_temple.gd talk)
 var sick_talk: Callable      # (peer, npc id, choice) -> {"text", "choices", "end"} while that town person is sick, else {} (town_healer.gd talk)
@@ -172,7 +174,8 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 		"has_item": func(id: String, n: int) -> bool: return items.count_fill_for(peer, id) >= n, "recent": _recent.get("%s|%s" % [key, npc_id], []), "rest_key": npc_id,
 		"can_train": func(skill: String, max_level: int, cost_id: String, cost_n: int) -> bool: return items.npc_train(peer, skill, max_level, cost_id, items.price_for(peer, npc_id, cost_n), true) == "",
 		"not_ready": func(skill: String, max_level: int) -> bool: return items.npc_train(peer, skill, max_level, "", 0, true) == SkillWeb.NOT_READY,
-		"trainer": func() -> String: return trainer_state(peer, npc_id), "napping": bool(npc.get("napping", false))}
+		"trainer": func() -> String: return trainer_state(peer, npc_id), "napping": bool(npc.get("napping", false)),
+		"amends_owed": func() -> bool: return amends_owed.is_valid() and bool(amends_owed.call(peer, npc_id))}
 	var line: Dictionary = {}
 
 	if int(npc["state"]) == npcs.SLEEP:
@@ -300,6 +303,9 @@ func _apply(peer: int, key: String, npc_id: String, effects: Array) -> void:
 		elif e.has("open_shop"):
 			if trade != null:
 				trade.open(peer, npc_id)
+		elif e.has("amends"):
+			if amends.is_valid():
+				_line_over = str(amends.call(peer, npc_id, str(e["amends"])))   # the manager says the price, or what came of it, in place of the node's text
 		elif e.has("inn_room"):
 			if inn_room.is_valid():
 				_line_over = str(inn_room.call(peer, npc_id))   # the innkeeper says what came of it in place of the node's text

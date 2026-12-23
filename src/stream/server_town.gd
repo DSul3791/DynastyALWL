@@ -910,7 +910,7 @@ func stand_spot(rec: Dictionary) -> Vector3:
 
 func on_shift(seconds: float, t: Dictionary = {}) -> bool:
 	var hour: float = fposmod(seconds, DAY_S) / 3600.0
-	var hours: Array = shift_hours()
+	var hours: Array = shift_hours(t)
 
 	if hour < float(hours[0]) or hour >= float(hours[1]):
 		return false
@@ -924,18 +924,19 @@ func _day_off_shift(rec: Dictionary) -> bool:
 		return false
 
 	var hour: float = fposmod(_now(), DAY_S) / 3600.0
-	var hours: Array = shift_hours()
+	var hours: Array = shift_hours(town_of(str(rec.get("town", ""))))
 	return hour >= float(hours[0]) and hour < float(hours[1])
 
 
 # The work shift, [start hour, end hour] (Dave 21 Dec 2026: "Workers only work from an hour after sun up until an hour before sundown"):
 # sunrise + work_sun_margin_h to sunset - work_sun_margin_h (sunset is as far after noon as sunrise is before it), so the shift follows the
 # seasons. No sun (tests): work_hours.
-func shift_hours() -> Array:
+func shift_hours(t: Dictionary = {}) -> Array:
 	if not sunrise_now.is_valid() or not cfg.has("work_sun_margin_h"):
 		return cfg.get("work_hours", [7, 18])
 
-	var rise: float = float(sunrise_now.call(NAN))
+	var z: float = float(t["centre"]["stone"][1]) if t.has("centre") else (float(t["z"]) if t.has("z") else NAN)   # the town's own sun (survival audit 22 Dec 2026: a town north of the equator kept the southern starter's sun, half a year out)
+	var rise: float = clampf(float(sunrise_now.call(z)), 4.0, 8.0)   # a polar day or night still gives a working shift
 	var margin: float = float(cfg["work_sun_margin_h"])
 	return [rise + margin, 24.0 - rise - margin]
 
@@ -961,7 +962,7 @@ func _meal_now(rec: Dictionary, seconds: float) -> String:
 		return ""
 
 	var hour: float = fposmod(seconds, DAY_S) / 3600.0
-	var shift: Array = shift_hours()   # breakfast the hour before the shift, dinner day.dinner_h hours after it
+	var shift: Array = shift_hours(town_of(str(rec.get("town", ""))))   # breakfast the hour before the shift, dinner day.dinner_h hours after it
 	var breakfast: Array = [float(shift[0]) - 1.0, float(shift[0])]
 	var dinner: Array = [float(shift[1]), float(shift[1]) + float(cfg.get("day", {}).get("dinner_h", 4.0))]
 
@@ -1083,7 +1084,8 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 
 	if not on_shift(_now(), town_of(str(rec["town"]))) and not _day_off_shift(rec):
 		var hour_now: float = fposmod(_now(), DAY_S) / 3600.0
-		var daylight: bool = hour_now >= float(shift_hours()[0]) and hour_now < float(shift_hours()[1])   # a day off (Dave 21 Dec 2026: they all slept on into the day)
+		var sh: Array = shift_hours(town_of(str(rec["town"])))
+		var daylight: bool = hour_now >= float(sh[0]) and hour_now < float(sh[1])   # a day off (Dave 21 Dec 2026: they all slept on into the day)
 
 		var t_home: Dictionary = town_of(str(rec["town"]))
 		var meal: String = _meal_now(rec, _now())
@@ -1260,7 +1262,7 @@ func _hold_for(rec: Dictionary, order: Dictionary) -> Array:
 func _guard_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 	var t: Dictionary = town_of(str(rec["town"]))
 	var hour: float = fposmod(_now(), DAY_S) / 3600.0
-	var hours: Array = shift_hours()
+	var hours: Array = shift_hours(t)
 	var day: bool = hour >= float(hours[0]) and hour < float(hours[1])
 	var k: int = _guard_index(t, str(rec["id"]))
 
@@ -2394,7 +2396,7 @@ func _credit_value(job: Dictionary, item: String, count: int) -> void:
 
 # The steps of this order kind in a stone-pace worker-day: the town's measure, else pay.pace_start of the full day at the step rate.
 func _pace(t: Dictionary, kind: String) -> float:
-	var wh: Array = shift_hours()
+	var wh: Array = shift_hours(t)
 	var full: float = float(cfg.get(kind + "_steps_per_hour", 30.0)) * maxf(float(wh[1]) - float(wh[0]), 1.0)
 	return maxf(float(t.get("pace", {}).get(kind, full * float(cfg.get("pay", {}).get("pace_start", 0.25)))), 1.0)
 
@@ -7117,7 +7119,7 @@ func _tools_over(t: Dictionary, job: Dictionary) -> bool:
 	if int(job.get("picks_made", 0)) < int(sc.get("crew_picks", 3)):
 		return false
 
-	if int(job.get("sold_day", 0)) < int(sc.get("sell_day_most", 30)) and hour < float(shift_hours()[0]) + float(sc.get("tools_hours", 3.0)):
+	if int(job.get("sold_day", 0)) < int(sc.get("sell_day_most", 30)) and hour < float(shift_hours(t)[0]) + float(sc.get("tools_hours", 3.0)):
 		return false
 
 	job["sold_day"] = 0
