@@ -337,7 +337,7 @@ Fishing from a boat (TODO F1, 13 Dec 2026, thread's picks; the same for the Outr
 - A visible anchor model.
 - Larger boats and sailing ships.
 - Pirates and sea battles.
-- Storm damage from waves.
+- Storm damage from waves. Update 22 Dec 2026 (G12 boat trade slice 1, docs/TODO.md G12): the hull still takes no storm damage, but storm waves under way on the sea now wash cargo overboard (server_rafts.gd _rough, structures.json raft wash).
 
 ## 11. Assumptions (open to Dave's change)
 

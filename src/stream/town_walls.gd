@@ -11,6 +11,7 @@ extends RefCounted
 # Read by src/stream/server_town.gd (member `walls`).
 
 const CFG_PATH := "res://data/npcs/town_walls.json"
+const TownDefence := preload("res://src/stream/town_defence.gd")   # Defend the town: players brace and mend a battered gate, Tom thanks them
 
 static var _cfg_cache: Dictionary = {}
 
@@ -20,8 +21,12 @@ var town:   # ServerTown
 		return _host.get_ref()
 
 
+var defence = null   # TownDefence
+
+
 func _init(host) -> void:
 	_host = weakref(host)
+	defence = TownDefence.new(host, self)
 
 
 func cfg() -> Dictionary:
@@ -61,7 +66,7 @@ func tick(t: Dictionary) -> void:
 		return
 
 	if not t.has("wall_ring"):
-		if not due(t) or _today() < int(t.get("wall_day", 0)):
+		if not due(t):
 			return
 
 		t["wall_ring"] = plan(t)
@@ -332,10 +337,12 @@ func hit_gate(t: Dictionary, id: int) -> bool:
 		return true
 
 	var blows: Dictionary = t["wall_ring"].get("blows", {})
-	blows[str(id)] = int(blows.get(str(id), 0)) + 1
+	var g: Array = gates(t).filter(func(row): return int(row["id"]) == id)
+	var add: float = defence.blow(t, g[0], float(blows.get(str(id), 0.0))) if not g.is_empty() else 1.0   # players bracing it count it less; a mend takes blows off
+	blows[str(id)] = maxf(float(blows.get(str(id), 0.0)) + add, 0.0)
 	t["wall_ring"]["blows"] = blows
 
-	if int(blows[str(id)]) < int(cfg().get("gate_blows", 24)):
+	if float(blows[str(id)]) < float(cfg().get("gate_blows", 24)):
 		return false
 
 	blows.erase(str(id))
@@ -348,8 +355,8 @@ func hit_gate(t: Dictionary, id: int) -> bool:
 # For a town band (ServerTown.raid_targets "wall"): {} with no built gate; else the ring (c, r: inside is nearer than r) and Callables for
 # its gates (gates()) and a blow on one (hit(id) -> true when it stands open).
 func raid_info(t: Dictionary) -> Dictionary:
-	if not t.has("wall_ring") or gates(t).is_empty():
-		return {}
+	if str(t.get("wall_ring", {}).get("state", "")) != "built" or gates(t).is_empty():
+		return {}   # a ring still building (its gates come first) is no wall yet
 
 	var id: String = str(t["id"])
 	var me = self
@@ -363,6 +370,7 @@ func raid_info(t: Dictionary) -> Dictionary:
 func held(t: Dictionary, n: int) -> int:
 	town._dirty = true
 	town._log(t, "a band of %d goblins battered the town wall and went off with nothing; the wall held" % n)
+	defence.thank(t, n, false)   # Tom thanks the defenders from the town funds (not loot on the ground: nothing to return)
 	return 0
 
 

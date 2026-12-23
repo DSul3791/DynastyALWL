@@ -22,6 +22,7 @@ Category design document (Dave, 5 Dec 2026: "start a document for Seafaring"; R-
 - 13 Dec 2026: the second boat is the Outrigged Canoe. Design: [OutriggedCanoe.md](../OutriggedCanoe.md), approved by him 13 Dec 2026.
 - 13 Dec 2026: rafts and canoes are built on the beach or on the water near the beach. Bigger boats and ships need a shipyard workstation sized to the ship: Small, Medium and Large shipyards. Not designed yet.
 - Pirates and sea battles are ideas he is tracking, not go-aheads to build.
+- 22 Dec 2026 (G12 boat trade slice 1, Claude's picks for Dave under his "you make all decisions", open to his change; docs/TODO.md G12): a port factor, Corwin, on the island north of the camp pays x1.3 for goods (capped under the cheapest shelf price); storm waves under way on the sea wash cargo overboard; at anchor nothing is lost.
 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
@@ -39,7 +40,7 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 4. Can a boat or its traps be stolen or sunk, and what is lost when it is (the game does not want you dead, R-CORE-NO-DEATH)?
 
 ## What the game has today
-- **No boats, rafts, canoes or oars** (no such item in `data/items/items.json`). Players swim; Ctrl dives in water (R-COMBAT-DODGE line). Sea water is salty and not drinkable (R-WATER-SEA). The sea floor is real terrain, ready for diving and wrecks later (R-WORLD-SEA-FLOOR).
+- **Boats:** the log raft and the Outrigged Canoe (Decisions); no oars. Players swim; Ctrl dives in water (R-COMBAT-DODGE line). Sea water is salty and not drinkable (R-WATER-SEA). The sea floor is real terrain, ready for diving and wrecks later (R-WORLD-SEA-FLOOR).
 - **Fishing**: rods, spears and fish traps in the shallows (R-FISH-SHALLOWS, R-BUILD-FISH-TRAP-WATER); tiered rods and traps are being built by the thread "Add tiered fishing rods and fish traps".
 - **At sea**: alligators fish out into the sea from river mouths (R-ANIMAL-ALLIGATOR); sea fog ([fog_pools_and_sea_fog.md](../fog_pools_and_sea_fog.md)).
 - **Thieves on land**: bandits take tolls and rob ([Bandit camps](../BANDIT_CAMPS.md), R-BANDIT-TOLL-ON); goblins steal ([goblin_stealing_design.md](../goblin_stealing_design.md)). Pirates could follow these patterns.

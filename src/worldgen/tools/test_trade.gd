@@ -52,6 +52,29 @@ func _init() -> void:
 	check(pay == 1200 and got == 550, "a plain stranger pays 120 percent and is paid 55 percent (%d, %d)" % [pay, got])
 	check(pay > got and got <= 900 and pay >= 1050, "buying always costs more than selling back")
 
+	# G12 boat trade (fun-stuff/G12_BOAT_TRADE_PLAN.md): Corwin's landing has no shelf and pays port_mult more than Hob, but never up to the
+	# cheapest any shelf charges (min_sell x supply_min), so nothing bought at Hob sells at the port at a gain.
+	npcs["npcs"]["corwin"] = {"dormant": false, "placed": true, "pos": Vector3(1.0, 10.0, 1.0)}
+	opened.clear()
+	check(trade.open(1, "corwin") and opened.size() == 1 and opened[0][1].size() == 0, "Corwin's landing opens with nothing on its shelf")
+
+	if FileAccess.get_file_as_string("res://src/stream/server_trade.gd").contains("port_mult"):
+		check(opened.size() == 1 and int(opened[0][3]) == 715, "a stranger is paid 1.3 x 55 percent at the port (%s)" % str(opened[0][3] if opened.size() > 0 else "-"))
+		var shelf_min: float = float(trade._cfg().get("min_sell", 1.05)) * float(trade._stock_cfg().get("supply_min", 0.85))
+		var cha0: int = int(items.attributes_of(1).get("charisma", 50))
+		items.add_rep(1, "corwin", 100)
+		items._characters["tradekey0001"]["luck"] = 100
+		items.set_attribute(1, "charisma", 100)
+		var top: Dictionary = trade.multipliers(1, "corwin")
+		check(float(top["get"]) < shelf_min and float(top["get"]) > 0.55 * 1.3, "at the best standing the port pays more, but under the cheapest shelf price (%.4f < %.4f)" % [top["get"], shelf_min])
+		items.add_rep(1, "corwin", -100)
+		items._characters["tradekey0001"]["luck"] = 50
+		items.set_attribute(1, "charisma", cha0)
+	else:
+		print("SKIP the port price checks: server_trade.gd has no port_mult yet (lane2/g12/server_trade_port_mult.patch, its owner applies it)")
+
+	opened.clear()
+
 	# Coins on the ground (a beaten goblin band's loot, TODO.md G4): E puts them in the purse, never the pack, and the pile is gone.
 	var coin: int = items.table.number_of("coin_copper")
 	items.drop_in_world(coin, 40, Vector3(0.5, 10.0, 0.0))

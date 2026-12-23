@@ -725,18 +725,14 @@ func _cfg() -> Dictionary:
 # What the player pays per unit of value (>= min_sell) and what the trader pays per unit of value (<= max_buy), as multiples.
 func multipliers(peer: int, npc_id: String) -> Dictionary:
 	var c: Dictionary = _cfg()
-	var rank_index: int = 0
-	var ranks: Array = items._rep_cfg.get("ranks", [])
-	var word: String = items.rank_of(items.rep_points(peer, npc_id))
-
-	for i in ranks.size():
-		if str(ranks[i]["name"]) == word:
-			rank_index = i
-
+	var rank_index: int = items.rank_step(items.rep_points(peer, npc_id))   # ranks from Stranger: Trusted +3, Hated -2 (G7 slice 2: dislike costs at the counter)
 	var charisma: float = Attributes.offset(float(items.attributes_of(peer).get("charisma", Attributes.NEUTRAL)))   # attributes are 0 to 100, 50 average: the steps are per 5 points
 	var shift: float = float(rank_index) * float(c.get("rep_step", 0.04)) + charisma * float(c.get("charisma_step", 0.01)) + Attributes.offset(items.luck_of(peer)) * float(c.get("luck_strength", 0.04)) * float(c.get("luck_share", 0.25))
 	var sell: float = maxf(float(c.get("sell_markup", 1.3)) - shift, float(c.get("min_sell", 1.05)))
 	var buy: float = minf(float(c.get("buy_discount", 0.55)) + shift, float(c.get("max_buy", 0.9)))
+	var port: float = float(_shops.get(npc_id, {}).get("port_mult", 1.0))   # G12 port factor (shops.json): goods brought over the sea fetch more
+	if port > 1.0:   # but never above the cheapest any shelf charges (min_sell x supply_min), so no buy-at-Hob, sell-at-port loop (trade_prices.gd)
+		buy = maxf(buy, minf(buy * port, float(c.get("min_sell", 1.05)) * float(_stock_cfg().get("supply_min", 0.85)) - 0.0125))
 	return {"pay": sell, "get": buy, "shift": shift}
 
 
@@ -840,7 +836,7 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 	if no != "":
 		return no   # a goblin tribe turned on this player, or the trader went into its cave, with the window still open
 
-	count = clampi(count, 1, 999)
+	count = clampi(count, 1, 999 if kind == 0 else 65535)   # a buy: at most 999 a click; a sale: "All" sells the whole stack (stacks reach 10,000)
 	var inv = items.inventory_of(peer)
 
 	if inv == null:
@@ -1051,6 +1047,9 @@ func _sell_extras(peer: int, npc_id: String, inv) -> String:
 	var kept: int = 0   # kinds he took only part of, or none, because his purse ran dry or he had his fill: the rest stays in the pack
 
 	for slot in range(inv.slot_count):
+		if slot >= inv.slot_count:
+			break   # a sale emptied the end of a grown pack and trim() gave those slots back (test_trade_action_fuzz)
+
 		if inv.numbers[slot] == 0 or inv.is_fav(slot):   # QA #174: a favourite is never swept
 			continue
 
@@ -1064,12 +1063,13 @@ func _sell_extras(peer: int, npc_id: String, inv) -> String:
 			continue
 
 		var number_before: int = inv.counts[slot]
-		var said: String = deal(peer, npc_id, 1, slot, 999)
+		var said: String = deal(peer, npc_id, 1, slot, 65535)
+		var gone: bool = slot >= inv.slot_count or inv.numbers[slot] == 0   # sold out, the slot maybe given back by trim()
 
-		if said != "" and (inv.numbers[slot] == 0 or inv.counts[slot] < number_before):
+		if said != "" and (gone or inv.counts[slot] < number_before):
 			sold += 1
 
-			if inv.numbers[slot] != 0 and inv.counts[slot] >= int(TradePrices.sell_terms(entry, _buy_rule(npc_id, items.table.id_of(inv.numbers[slot])), SmithingRules.value_mult(inv.inst_of(slot)))[0]):
+			if not gone and inv.counts[slot] >= int(TradePrices.sell_terms(entry, _buy_rule(npc_id, items.table.id_of(inv.numbers[slot])), SmithingRules.value_mult(inv.inst_of(slot)))[0]):
 				kept += 1   # a whole lot or more is still there: he stopped short
 		elif said == PURSE_EMPTY_SAY or said.contains("Come back in a little while"):
 			refused = said
