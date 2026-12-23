@@ -97,7 +97,7 @@ func _init() -> void:
 	check(bool(a.get("in_cave", false)) and (a["pos"] as Vector3).distance_to(HOARD) <= 3.1, "made at midday it lies at the hoard (%s)" % str(a.get("pos")))
 	var first: int = int(a.get("id", 0))
 
-	# G5 slice 3: in its den room a guardian ignores fire (a cornered bear); a plain den bear there leaves a torch bearer alone (R-ANIMAL-FIRE).
+	# In its den room a bear is cornered and ignores fire (Dave 22 Dec 2026): the guardian, and a plain den bear too.
 	var hurts: Array = [0]
 	animals.big_game.player_info = func(): return [{"peer": 1, "pos": (a["pos"] as Vector3) + Vector3(1.0, 0.0, 0.0)}]
 	animals.big_game.hurt_player = func(_peer, _amount, _lethal, _cause, _from):
@@ -121,7 +121,7 @@ func _init() -> void:
 		animals._step(a, 0.25, INF, Vector3.INF, INF, Vector3.INF)
 		warned = warned or int(a["state"]) == animals.WARN or int(a["state"]) == animals.big_game.CHARGE
 
-	check(not warned, "a plain den bear there leaves the torch bearer alone")
+	check(warned, "a plain den bear cornered there does the same")
 	a["named"] = plain_name
 	animals._fire_cache = []
 	animals.big_game.player_info = func(): return []

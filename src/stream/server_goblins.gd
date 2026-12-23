@@ -681,9 +681,10 @@ func _step_cave(a: Dictionary, def: Dictionary, dt: float) -> void:
 
 	# A bear or fox in its cave (R-ANIMAL-CAVES): fire keeps it off a player, as outside (R-ANIMAL-FIRE). A player in a fire's or torch's
 	# light is left alone; a warning or lunge at them stops. Cornered (Dave 22 Dec 2026: "if an animal is backed into a corner it will become
-	# more aggressive and this could override its fear of your torch"): a mine or cave guardian (server_mine_guards.gd) in its own den room,
-	# within den_m of the den, defends it, light or not. Other cornered animals: a follow-up.
-	var cornered: bool = str(a.get("named", "")).begins_with("mine_guard:") and float(a["cave_at"]) >= length - float(def.get("den", {}).get("den_m", 12.0))
+	# more aggressive and this could override its fear of your torch"): in its den room (within den_m of the den, the cave's dead end, the
+	# player between it and the only way out) a grown animal that defends itself fights on, light or not: a plain den bear, a fox, and a
+	# mine or cave guardian (server_mine_guards.gd). Young never fight. Outside, big_game.cornered does the same for an animal with no way out.
+	var cornered: bool = not defend.is_empty() and not a.has("mother") and float(a["cave_at"]) >= length - float(def.get("den", {}).get("den_m", 12.0))
 
 	if not def.has("den_life") and not near.is_empty() and not cornered and host._fire_guard(near["pos"]) != Vector3.INF:
 		near = {}
