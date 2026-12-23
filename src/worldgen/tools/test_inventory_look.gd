@@ -44,6 +44,7 @@ class FakeView:
 	var stock: Dictionary = {1: 2, 2: 3}
 	var craft_entries: Array = []
 	var _craft_head_end_msec: int = 0
+	var _craft_wait: int = 0
 
 	func stock_fill(number: int) -> int:
 		return int(stock.get(number, 0))

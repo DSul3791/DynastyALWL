@@ -38529,29 +38529,34 @@ func _craft_tick(spent: float) -> void:
 			if _run_one_behind(peer, queue):
 				continue   # a craft that can be made here goes first; the waiting one keeps its place and its time
 
-			if not queue.has("wait"):
-				_set_wait(peer, queue, CRAFT_WAIT_AWAY)   # the reason below replaces it within 8 s
+			var speak: bool = Time.get_ticks_msec() - int(_station_said.get(peer, -100000)) > 8000
 
-			if Time.get_ticks_msec() - int(_station_said.get(peer, -100000)) > 8000:
-				_station_said[peer] = Time.get_ticks_msec()
+			if speak or not queue.has("wait"):   # the true reason at once (no stand-in), then again with each notice; the scans are not run every tick
+				var why: int = CRAFT_WAIT_AWAY
+				var line: String = ""
+
 				if _broken_station_near(peer, str(recipe["station"]), int(recipe.get("station_level", 1))):
-					_set_wait(peer, queue, CRAFT_WAIT_REPAIR)
-					_say(peer, "Needs repair")   # the smithy wore out under the queue: the craft waits, nothing is lost
+					why = CRAFT_WAIT_REPAIR
+					line = "Needs repair"   # the smithy wore out under the queue: the craft waits, nothing is lost
 				else:
 					var station_name: String = _station_name(str(recipe["station"]))
 					var waiting: int = _variant_of(head)
 					if _unfuelled_smithy_near(peer, str(recipe["station"])):
-						_set_wait(peer, queue, CRAFT_WAIT_FUEL)
-						_say(peer, "The %s has no fuel: put Coal or Charcoal in its fuel slot (its first slot)" % station_name)
+						why = CRAFT_WAIT_FUEL
+						line = "The %s has no fuel: put Coal or Charcoal in its fuel slot (its first slot)" % station_name
 					elif str(recipe["station"]).begins_with("campfire") and _unlit_fire_near(peer, str(recipe["station"])):
-						_set_wait(peer, queue, CRAFT_WAIT_FIRE)
-						_say(peer, "The fire is out: light it again and the craft goes on")   # beside a cold fire, "go back to the fire" tells the player nothing
+						why = CRAFT_WAIT_FIRE
+						line = "The fire is out: light it again and the craft goes on"   # beside a cold fire, "go back to the fire" tells the player nothing
 					elif waiting != 0:
-						_set_wait(peer, queue, CRAFT_WAIT_AWAY)
-						_say(peer, "Your %s %s waits: go back to the %s" % [SmithingRules.label(waiting), str(recipe.get("name", "craft")), station_name])   # a Tempered or +1/+2 craft names the item it waits for
+						line = "Your %s %s waits: go back to the %s" % [SmithingRules.label(waiting), str(recipe.get("name", "craft")), station_name]   # a Tempered or +1/+2 craft names the item it waits for
 					else:
-						_set_wait(peer, queue, CRAFT_WAIT_AWAY)
-						_say(peer, "Your craft waits: go back to the %s" % station_name)
+						line = "Your craft waits: go back to the %s" % station_name
+
+				_set_wait(peer, queue, why)
+
+				if speak:
+					_station_said[peer] = Time.get_ticks_msec()
+					_say(peer, line)
 
 			continue
 

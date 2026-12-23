@@ -10,6 +10,9 @@ extends SceneTree
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const CraftQueuePart := preload("res://src/client/ui/inventory/craft_queue.gd")
+const InventoryViewScript := preload("res://src/client/inventory_view.gd")
+const InventoryLook := preload("res://src/client/ui/inventory/inventory_look.gd")
+const SmithingRules := preload("res://src/shared/smithing_rules.gd")
 const DIR := "user://test_craft_wait"
 const HERE := Vector3(5.0, 10.0, 0.0)
 
@@ -97,8 +100,14 @@ func _init() -> void:
 	check(sent.size() == sends, "a craft that still waits sends nothing more (%d new)" % (sent.size() - sends))
 
 	var part = CraftQueuePart.new(self)
-	_view_wait = -last_left()
+	var view = InventoryViewScript.new()   # the real handler reads the wire value (part 06)
+	view._queue_part = NoRebuild.new(view)
+	view._on_craft_queue(sent[-1][0], last_left())
+	_view_wait = int(view._craft_wait)
+	check(_view_wait == items.CRAFT_WAIT_FUEL and view._craft_head_end_msec <= Time.get_ticks_msec(), "the client view reads the reason from the negative time left (%d)" % _view_wait)
 	check(part.queue_text(0).contains("waiting: no fuel"), "the client shows \"%s\"" % part.queue_text(0))
+	check(InventoryLook.craft_fraction(self) == 0.0, "a waiting craft shows an empty ring, not a full one")
+	view.free()
 
 	box.add(items.table.number_of("charcoal"), 5, 0, {}, 0)
 	items._craft_tick(1.0)
@@ -110,6 +119,26 @@ func _init() -> void:
 	items._station_said.erase(1)
 	items._craft_tick(1.0)
 	check(last_left() == -items.CRAFT_WAIT_AWAY, "away from the smithy: the queue says why it waits (left_ms %d)" % last_left())
+
+	# 3. C7: a Tempered craft beside a Master smithy with no fuel says so, not "cannot be made".
+	items.report_position(1, HERE)
+	var master: int = items.dev_place("master_forge@5.0,-3.0,0")
+	var master_it: Dictionary = items._items[master]
+	master_it["struct"]["owner"] = key
+	master_it["struct"]["fuel_left"] = 0.0
+	var tempered: int = SmithingRules.code(true, 0)
+	var knife: Dictionary = items.recipes.recipe(items.recipes.number_of("steel_knife")) if items.recipes.has_method("number_of") else {}
+
+	for number in items.recipes.numbers():
+		if str(items.recipes.recipe(int(number)).get("gives", ["", 0])[0]) == str(items.table.number_of("steel_knife")) or int(items.recipes.recipe(int(number)).get("gives", [0, 0])[0]) == items.table.number_of("steel_knife"):
+			knife = items.recipes.recipe(int(number))
+
+	for need in SmithingRules.scaled_needs(knife["needs"], tempered):
+		items.give(1, int(need[0]), int(need[1]))
+
+	said.clear()
+	items._queue_craft(1, items.inventory_of(1), int(knife["number"]), 1, tempered)
+	check(said.any(func(t): return str(t).contains("has no fuel: put Coal or Charcoal")), "a Tempered craft at a Master smithy with no fuel names the fuel (%s)" % str(said))
 
 	print("craft wait: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
@@ -126,3 +155,9 @@ var _craft_wait: int:
 	get: return _view_wait
 @warning_ignore("unused_private_class_variable")
 var _craft_head_end_msec: int = 0
+
+
+# Stands in for the view's queue part: _on_craft_queue only asks it to rebuild.
+class NoRebuild extends CraftQueuePart:
+	func rebuild() -> void:
+		pass
