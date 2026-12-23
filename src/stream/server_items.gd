@@ -1973,7 +1973,10 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 	elif kind == Net.ACT_FILL:
 		_fill(peer, inv, at, a)
 	elif kind == Net.ACT_GATHER_EDGE:
-		gather_edge(peer, inv)
+		if b == SNOWBALL_PACK:
+			pack_snowball(peer, inv)   # b = 1: pack a snowball on snow (winter life plan, SNOWBALL_PLAN.md)
+		else:
+			gather_edge(peer, inv)
 	elif kind == Net.ACT_SET_SPAWN:
 		set_spawn_bed(peer, a)
 	elif kind == Net.ACT_PUSH_LOG:
@@ -5090,17 +5093,20 @@ func _throw(peer: int, inv, slot: int, direction: Vector3) -> void:
 	if str(table.entry(table.id_of(inv.numbers[slot])).get("kind", "")) != "weapon":
 		return
 
+	var throw_entry: Dictionary = table.entry(table.id_of(inv.numbers[slot]))
+
 	if _is_broken(inv, slot):
 		return
 
 	_last_throw[peer] = now
 	var number: int = inv.numbers[slot]
+	var speed: float = float(throw_entry.get("throw_speed", THROW_SPEED))   # a snowball is a hand throw, slower than a spear
 	var spent: int = inv.wear[slot] + 1
 	var thrown: Dictionary = inv.take_from_slot(slot, 1)
-	_flights.append({"number": number, "wear": spent, "inst": thrown["inst"], "peer": peer, "pos": _peer_pos[peer] + Vector3(0.0, EYE_HEIGHT, 0.0), "vel": direction.normalized() * THROW_SPEED, "age": 0.0, "lag": shot_lag(peer, now)})
+	_flights.append({"number": number, "wear": spent, "inst": thrown["inst"], "peer": peer, "pos": _peer_pos[peer] + Vector3(0.0, EYE_HEIGHT, 0.0), "vel": direction.normalized() * speed, "age": 0.0, "lag": shot_lag(peer, now)})
 
 	if send_flight.is_valid():
-		send_flight.call(peer, number, _peer_pos[peer] + Vector3(0.0, EYE_HEIGHT, 0.0), direction.normalized() * THROW_SPEED, false)
+		send_flight.call(peer, number, _peer_pos[peer] + Vector3(0.0, EYE_HEIGHT, 0.0), direction.normalized() * speed, false)
 
 
 # How far behind the server the shooter's screen showed the animals when it shot or threw (ACT_SEEN just before): [ms behind for a seen
@@ -5372,6 +5378,14 @@ func _fly(delta: float) -> void:
 		# A thrown spear or javelin hits the first animal on its path for the weapon's throw_damage (MikeW, 3 Nov: it flew
 		# through them, so a new player could not hunt with the first weapon they make) and drops where it struck.
 		var throw_damage: float = float(table.entry(table.id_of(int(flight["number"]))).get("throw_damage", 0.0))
+
+		if flight.has("peer") and _is_snowball(int(flight["number"])):
+			var struck: int = _snowball_struck(int(flight["peer"]), from, flight["pos"])
+
+			if struck != 0:
+				_snowball_hit(int(flight["peer"]), struck)
+				_flights.erase(flight)   # it bursts on the player: no item left
+				continue
 
 		if throw_damage > 0.0 and hit_animal_path.is_valid() and flight.has("peer"):
 			var hit: Dictionary = hit_animal_path.call(int(flight["peer"]), from, flight["pos"], throw_damage, flight.get("lag", []))
@@ -6087,6 +6101,9 @@ func _roll_send() -> void:
 # A thrown weapon lands as a pickup, unless the throw broke a disposable one (the Javelin): that one is gone (master s2.2 rule 2).
 func _land_thrown(flight: Dictionary, at: Vector3) -> void:
 	var entry: Dictionary = table.entry(table.id_of(int(flight["number"])))
+
+	if _is_snowball(int(flight["number"])):
+		return   # a snowball bursts where it lands: no item on the ground (SNOWBALL_PLAN.md)
 	var most: int = SmithingRules.max_of(entry, flight.get("inst", {}))
 
 	if SmithingRules.disposable(entry) and int(flight.get("wear", 0)) >= most:
@@ -30401,6 +30418,107 @@ func _drop_free_crafts(peer: int) -> void:
 
 
 # --- Gather from the sea edge (WATER_GATHER_SPEC.md; Tyler 31 Oct 2026) ---
+# Snowballs (winter life plan, /mnt/project-files/design/SNOWBALL_PLAN.md, 23 Dec 2026; Claude's picks open to Dave's change): a toy for winter.
+# ACT_GATHER_EDGE with b = SNOWBALL_PACK packs one in an empty hand where it is winter (the client shows the prompt only on lying snow); a
+# thrown snowball does no damage: it bursts on the first other player on its path, who gets a little wetter (SNOWBALL_SOAK, never past
+# SNOWBALL_SOAK_CAP from snowballs), or where it lands (no ground item; the landing alarms animals as a spear's). Snowballs melt
+# SNOWBALL_MELT_MS after the last one packed unless the air the player feels is below 0 C; a player who left or rejoined finds them melted.
+# Packing and hits train nothing. shortcut: the server checks the season at the place, not the lying snow (a toy, nothing to gain).
+const SNOWBALL_PACK := 1
+const SNOWBALL_PACK_MS := 1500
+const SNOWBALL_SOAK := 0.05
+const SNOWBALL_SOAK_CAP := 0.3
+const SNOWBALL_MELT_MS := 600000
+const SNOWBALL_HIT_M := 0.45         # a body's reach round its middle line (capsule radius 0.35 plus a snowball)
+var _snow_packed: Dictionary = {}    # peer -> msec of the last snowball packed (melt clock)
+var _snow_melt_next: int = 0
+
+
+func _is_snowball(number: int) -> bool:
+	return str(table.entry(table.id_of(number)).get("weapon_class", "")) == "snowball"
+
+
+func pack_snowball(peer: int, inv) -> bool:
+	if not _peer_pos.has(peer) or inv == null:
+		return false
+
+	var now: int = Time.get_ticks_msec()
+
+	if now - int(_snow_packed.get(peer, -100000)) < SNOWBALL_PACK_MS:
+		return false   # packing takes a moment
+
+	if _season_of(_peer_pos[peer]) != "winter":
+		_say(peer, "There is no snow here to pack.")
+		return false
+
+	var ball: int = table.number_of("snowball")
+
+	if ball <= 0 or _fit(peer, inv, ball, 1) <= 0:
+		_say(peer, "Too heavy to carry any more")
+		return false
+
+	give(peer, ball, 1)
+	_snow_packed[peer] = now
+	_dirty = true
+	return true
+
+
+# The first other player whose body (feet + 0.2 .. 1.7 m) the step from..to passes within SNOWBALL_HIT_M of; 0 for none.
+func _snowball_struck(thrower: int, from: Vector3, to: Vector3) -> int:
+	var best: int = 0
+	var best_d: float = INF
+
+	for other in _peer_pos:
+		if int(other) == thrower:
+			continue
+
+		var feet: Vector3 = _peer_pos[other]
+		var pts: PackedVector3Array = Geometry3D.get_closest_points_between_segments(from, to, feet + Vector3(0.0, 0.2, 0.0), feet + Vector3(0.0, 1.7, 0.0))
+
+		if pts[0].distance_to(pts[1]) <= SNOWBALL_HIT_M and from.distance_to(pts[0]) < best_d:
+			best = int(other)
+			best_d = from.distance_to(pts[0])
+
+	return best
+
+
+func _snowball_hit(thrower: int, target: int) -> void:
+	var soak: float = float(_soak.get(target, 0.0))
+	_soak[target] = maxf(soak, minf(soak + SNOWBALL_SOAK, SNOWBALL_SOAK_CAP))   # a pile-on never makes anyone dangerously cold
+	_say(target, "Hit by a snowball from %s." % _snowball_name(thrower))
+	_say(thrower, "You hit %s with a snowball." % _snowball_name(target))
+
+
+func _snowball_name(peer: int) -> String:
+	return str(maker_name.call(peer)) if maker_name.is_valid() else "someone"
+
+
+# Each 10 s: snowballs packed more than SNOWBALL_MELT_MS ago melt where the player feels 0 C or more (a rejoin has no pack time: melted).
+func _melt_snowballs() -> void:
+	var now: int = Time.get_ticks_msec()
+
+	if now < _snow_melt_next:
+		return
+
+	_snow_melt_next = now + 10000
+	var ball: int = table.number_of("snowball")
+
+	if ball <= 0:
+		return
+
+	for peer in _peer_pos:
+		var inv = inventory_of(int(peer))
+
+		if inv == null or now - int(_snow_packed.get(peer, -SNOWBALL_MELT_MS - 1)) <= SNOWBALL_MELT_MS or float(_feels_c.get(peer, 10.0)) < 0.0:
+			continue
+
+		var held: int = inv.count_of(ball)
+
+		if held > 0 and inv.remove(ball, held):
+			_say(int(peer), "Your snowballs melted.")
+			_dirty = true
+
+
 # ACT_GATHER_EDGE: with a container shore_nodes.json lists (bucket, clay jug, clay pot, waterskin) in the pack and the sea within reach, one `sea_water`; otherwise the tide-line node of the cell the player stands in
 # (data/items/shore_nodes.json), the same node every time that game day, used up until the next. `water_kind` is set by the server scene (position -> "sea_shallow", "river", ...;
 # unset: no sea anywhere). Fresh water into a container is the existing drink action (_drink_water).
@@ -34249,6 +34367,7 @@ func _slow_tick(spent: float, t0: int, traps: bool = true) -> void:
 	_tick_ids = _tick_index()
 	_rot(spent)
 	_slow_mark("rot", t0)
+	_melt_snowballs()   # at most once in 10 s
 	_fires(spent)
 	_slow_mark("fires", t0)
 	_craft_tick(spent)

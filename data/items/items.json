@@ -3460,6 +3460,7 @@
 			],
 			"value": 87
 		},
+		"snowball": {"number": 1816, "name": "Snowball", "description": "Packed snow. Throw it at a friend: it does no harm, only a little wet. It melts in warm air.", "kind": "weapon", "weapon_class": "snowball", "stack": 10, "damage": 0.0, "throw_damage": 0.0, "throw_speed": 14.0, "look_alikes": [], "value": 0, "note": "Winter life plan (SNOWBALL_PLAN.md, 23 Dec 2026): packed with E on snow (ACT_GATHER_EDGE b 1); melts 10 real min after packing unless the air is below 0 C; no damage, soak +0.05 to 0.3."},
 		"javelin": {"number": 295, "name": "Javelin", "description": "A flint-tipped throwing spear. Hits harder than a wooden or stone spear when you throw it.", "kind": "weapon", "weapon_class": "javelin", "tier": 2, "stack": 1, "unstackable": true, "damage": 4.0, "throw_damage": 9.0, "durability": 120, "look_alikes": [], "value": 2, "damage_mode": "piercing"},
 		"obsidian_knife": { "retired": true,
 			"number": 296,

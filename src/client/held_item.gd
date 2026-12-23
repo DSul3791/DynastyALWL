@@ -1804,6 +1804,13 @@ func mouse_button(button: int, pressed: bool) -> bool:
 
 		return button == MOUSE_BUTTON_LEFT
 
+	# A snowball (SNOWBALL_PLAN.md, 23 Dec 2026): left click throws it where the crosshair is; no aim hold, no jab.
+	if holding and str(_inv.table.entry(held_id()).get("weapon_class", "")) == "snowball":
+		if button == MOUSE_BUTTON_LEFT and pressed:
+			_throw()
+
+		return button == MOUSE_BUTTON_LEFT
+
 	if not _is_spear():
 		aiming = false
 		return false
