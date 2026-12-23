@@ -9953,6 +9953,13 @@ func _put_back(t: Dictionary, kind: String, number: int, n: int, goods: bool) ->
 # smelter stood, then iron ingots and glass panes the sites waited for): once the smithy stands, Tom sells only what a pile holds over keep_ore
 # of an ore a smelter uses, of what a smelter makes (ingots, glass), or of a part a smith makes. 0: not such a good.
 func _keep_ore(t: Dictionary, item: String) -> int:
+	var hc: Dictionary = cfg.get("hauling", {})
+
+	if bool(t.get("carting", false)) and int(t.get("sleighs", 0)) < int(hc.get("sleighs", 1)):   # the log sleigh's goods stay in town until it is made
+		for g in hc.get("sleigh_goods", []):
+			if str(g[0]) == item or (str(g[0]) == "twine" and item == "plant_fibre"):
+				return int(g[1]) * (_twine_fibre() if item == "plant_fibre" else 1)
+
 	if (cfg.get("fisher", {}).get("keep", []) as Array).has(item):
 		return int(cfg.get("keep_ore", 200))   # the larder's fish and the tanner's bark stay in town (T6)
 
