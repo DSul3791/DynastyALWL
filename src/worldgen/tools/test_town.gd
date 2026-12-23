@@ -2618,6 +2618,16 @@ class ToolItems extends FakeItems:
 		return {"copper_axe": {"needs": [["copper_ingot", 2], ["stick", 1]], "gives": 1}, "iron_axe": {"needs": [["iron_ingot", 2], ["stick", 1]], "gives": 1}}.get(item, {})
 
 
+# One baker's make with its walks (NPC same rules: she fetches her inputs and a fire log, and carries the bread to the yard), the walks at once.
+func _bake_round(town, t: Dictionary, job: Dictionary) -> void:
+	for _i in 12:
+		town._step_job(t, job)
+
+		if not job.has("go") and (job.get("smith_fetch", {}) as Dictionary).is_empty() and (job.get("made", {}) as Dictionary).is_empty() \
+			and (job.get("hold", {}) as Dictionary).values().all(func(v): return int(v) <= 0):
+			return
+
+
 # One smith make with its walks (NPC same rules, Dave 23 Dec 2026: he fetches his inputs and lays what he made in person), the walks taken at once.
 func _smith_round(town, t: Dictionary, job: Dictionary) -> void:
 	for _i in 12:
@@ -2789,22 +2799,26 @@ func _test_bake() -> void:
 	var job: Dictionary = jobs[0]
 	check(town._trade_stations().has("baker_quern") and town._trade_stations().has("baker_oven"), "the baker's stations are works rows laid by her shop")
 	town._yard_goods(t, "70", 6)
-	town._step_job(t, job)
+	_bake_round(town, t, job)
 	check(town._yard_count(t, "flour") == 0 and town._yard_count(t, "seed_bundle") == 6, "no station built yet: nothing made")
 	t["works"] = ["baker_shop", "baker_quern", "baker_table", "baker_hearth"]
+	fi.item_pos[int(t["yard"]["piles"]["70"])] = Vector3(49990.0, 10.0, 5000.0)
 	town._step_job(t, job)
+	check(str(job.get("go", {}).get("item", "")) == "seed_bundle" and town._yard_count(t, "seed_bundle") == 6, "NPC same rules: she walks to the seed pile; the seeds stay there until she stands at it (%s)" % str(job.get("go", {})))
+	fi.item_pos.erase(int(t["yard"]["piles"]["70"]))
+	_bake_round(town, t, job)
 	check(town._yard_count(t, "flour") == 1 and town._yard_count(t, "seed_bundle") == 3, "the quern: 3 seed bundles make 1 flour")
-	town._step_job(t, job)
+	_bake_round(town, t, job)
 	check(town._yard_count(t, "unbaked_flatbread") == 2 and town._yard_count(t, "flour") == 0, "the table: the flour and well water make 2 dough (unbaked flatbread)")
-	town._step_job(t, job)
+	_bake_round(town, t, job)
 	check(town._yard_count(t, "flatbread") == 0 and town._yard_count(t, "unbaked_flatbread") == 2, "no yard log, no spare stick: the hearth stays cold, the dough waits (review #2828)")
 	t["bake_fuel"] = 2   # the fire left from a log: two more batches
-	town._step_job(t, job)
+	_bake_round(town, t, job)
 	check(town._yard_count(t, "flatbread") == 2 and town._yard_count(t, "unbaked_flatbread") == 0, "the clay hearth: 2 flatbread on the larder piles")
-	town._step_job(t, job)
-	town._step_job(t, job)
-	town._step_job(t, job)
-	town._step_job(t, job)
+	_bake_round(town, t, job)
+	_bake_round(town, t, job)
+	_bake_round(town, t, job)
+	_bake_round(town, t, job)
 	check(town._yard_count(t, "flatbread") == 4 and town._yard_count(t, "seed_bundle") == 0 and int(t["bake_fuel"]) == 0, "the last seeds baked too, each hearth batch burning one of the log's batches (%d flatbread)" % town._yard_count(t, "flatbread"))
 	check(str(job.get("needs", [])) == str([["flour", 1]]), "no seeds or flour left: flour on Tom's buy list, nothing she makes herself (%s)" % str(job.get("needs", [])))
 	var w: Dictionary = {"id": "bk_w", "town": "bk", "role": "worker", "purse": 0}

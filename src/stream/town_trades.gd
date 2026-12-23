@@ -210,26 +210,35 @@ static func station_up(town, t: Dictionary, station: String) -> bool:
 	return false
 
 
-# Fuel for one fire bake (review #2828): the baker's fire left from its last log (t.bake_fuel batches), else one yard log
-# (trades.bake_log_batches batches), else one spare camp stick (one batch). False: no fuel, nothing taken.
-static func _bake_fuel_take(town, t: Dictionary) -> bool:
+# Fuel for one fire bake (review #2828): the baker's fire left from its last log (t.bake_fuel batches), else the log she carried in
+# (job.hold "log", trades.bake_log_batches batches), else one spare camp stick (one batch). False: no fuel, nothing taken.
+static func _bake_fuel_take(town, t: Dictionary, job: Dictionary) -> bool:
 	if int(t.get("bake_fuel", 0)) > 0:
 		t["bake_fuel"] = int(t["bake_fuel"]) - 1
 		return true
 
-	var kind: String = town._inn_yard_log(t)
+	var hold: Dictionary = job.get("hold", {})
 
-	if kind != "" and int((town.items.crew_pile_take(int(t["yard"]["piles"][kind]), str(t["id"]), 1) as Array)[1]) > 0:
+	if int(hold.get("log", 0)) > 0:
+		hold["log"] = int(hold["log"]) - 1
 		t["bake_fuel"] = int(town.cfg.get("trades", {}).get("bake_log_batches", 4)) - 1
 		return true
 
 	return town._camp_has(t, "stick") > town._sticks_kept(t) and town._camp_take(t, "stick", 1) > 0
 
 
+# NPC same rules (Dave 23 Dec 2026: no goods out of the air): the baker works only from what she holds (job "hold"). Her inputs, and a yard
+# log for a cold hearth or oven, are fetched in person (job "smith_fetch", the smith's carry: server_town _smith_go, _smith_arrive); what she
+# makes she carries to its goods pile on the yard. shortcut: a spare camp stick for the fire is still taken from the camp from afar.
 static func bake_step(town, t: Dictionary, job: Dictionary) -> bool:
+	if job.has("go"):   # at the spot she walked to
+		town._smith_arrive(t, job)
+		return false
+
 	var tc: Dictionary = town.cfg.get("trades", {})
 	var free: Array = tc.get("free", ["water"])
 	var wanted: Array = []
+	var hold: Dictionary = job.get("hold", {})
 
 	for rid in tc.get("bake", []):
 		var r: Dictionary = recipe(str(rid))
@@ -243,31 +252,54 @@ static func bake_step(town, t: Dictionary, job: Dictionary) -> bool:
 			continue   # enough of it on the larder piles
 
 		var short: bool = false
+		var away: Dictionary = {}
 
 		for need in r["needs"]:
 			var nid: String = str(need[0])
 
-			if not free.has(nid) and int(job.get("stock", {}).get(nid, 0)) + town._yard_count(t, nid) < int(need[1]):
+			if free.has(nid):
+				continue
+
+			var held: int = int(hold.get(nid, 0))
+
+			if held + int(job.get("stock", {}).get(nid, 0)) + town._yard_count(t, nid) < int(need[1]):
 				short = true
 
 				if (tc.get("bake_buy", []) as Array).has(nid) and not wanted.any(func(w): return str(w[0]) == nid):
 					wanted.append([nid, int(need[1])])   # Tom buys only bake_buy (flour, when no seeds are left); the rest she makes, or waits for the gatherer and the butcher
+			elif held < int(need[1]):
+				away[nid] = int(need[1]) - held
 
 		if short:
 			continue
 
 		var fire: bool = (tc.get("bake_fires", ["clay_hearth", "oven"]) as Array).has(str(r.get("station", "")))
+		var log_in: bool = int(t.get("bake_fuel", 0)) > 0 or int(hold.get("log", 0)) > 0
 
-		if fire and not _bake_fuel_take(town, t):
-			continue   # the hearth and the oven burn yard logs (design 8: "All: the fires burn yard logs"); none: no fire bake
+		if fire and not log_in:
+			if not town._smith_spot(t, job, "log").is_empty():
+				away["log"] = 1   # a yard log for the fire, carried in
+			elif not (town._camp_has(t, "stick") > town._sticks_kept(t)):
+				continue   # no yard log, no spare stick: no fire bake (design 8: "All: the fires burn yard logs")
+
+		if not away.is_empty():
+			job["smith_fetch"] = away
+			job.erase("needs")
+			town._smith_go(t, job)
+			return false
+
+		if fire and not _bake_fuel_take(town, t, job):
+			continue
 
 		for need in r["needs"]:
 			if not free.has(str(need[0])):
-				town._smith_take(t, job, str(need[0]), int(need[1]))
+				hold[str(need[0])] = int(hold.get(str(need[0]), 0)) - int(need[1])
 
-		town._yard_goods(t, str(town.items.town_item_number(item)), int(r["gives"][1]))
+		job["hold"] = hold
+		town._smith_out(job, item, int(r["gives"][1]))
 		t["baked"] = int(t.get("baked", 0)) + int(r["gives"][1])
 		job.erase("needs")
+		town._smith_go(t, job)   # to the yard with it
 		return false
 
 	job["needs"] = wanted
