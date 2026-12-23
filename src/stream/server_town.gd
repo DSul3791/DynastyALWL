@@ -9184,6 +9184,12 @@ func work_spot(rec: Dictionary) -> Vector3:
 	elif str(job["kind"]) in ["log", "mine"]:
 		var p0: Array = job["at"] if job.has("at") else job["a"]   # by the last tree felled, or at the piece's town end
 		at = Vector2(float(p0[0]), float(p0[1]))
+
+		if str(job["kind"]) == "log" and job.has("at") and job.has("a") and job.has("b"):
+			var safe: Vector2 = _fell_stand(at, Vector2(float(job["a"][0]), float(job["a"][1])), Vector2(float(job["b"][0]), float(job["b"][1])), int(rec["slot"]))
+
+			if safe.is_finite():
+				return _v3(safe)
 	elif str(job["kind"]) == "haul":
 		var stop: Array = job["stops"][mini(int(job["i"]), (job["stops"] as Array).size() - 1)]
 		at = Vector2(float(stop[0]), float(stop[1]))
@@ -9212,6 +9218,22 @@ func work_spot(rec: Dictionary) -> Vector3:
 
 	var off: Vector2 = Vector2.from_angle(float(int(rec["slot"])) * 2.1) * 2.5
 	return _v3(at + off)
+
+
+# Where a logger stands at the tree at `tree`: on the road's side of it (the line a-b), fell.stand_m off, each slot a little apart sideways.
+# The tree falls away from the road (crew_log_fell), so away from him, as a player's tree falls away from the player (NPC same rules,
+# Dave 23 Dec 2026: a falling tree hurts an NPC under it). INF for a tree on the line itself (no side: the usual spot).
+func _fell_stand(tree: Vector2, a: Vector2, b: Vector2, slot: int) -> Vector2:
+	var run: Vector2 = b - a
+	var on: Vector2 = a if run.length_squared() < 1e-6 else a + run * clampf((tree - a).dot(run) / run.length_squared(), 0.0, 1.0)
+	var back: Vector2 = on - tree
+
+	if back.length() < 0.5:
+		return Vector2.INF
+
+	back = back.normalized()
+	var stand_m: float = float(cfg.get("logging", {}).get("stand_m", 3.0))
+	return tree + back * stand_m + back.orthogonal() * float(posmod(slot, 3) - 1) * 1.2
 
 
 # The crews' work since the last step: each paid worker on shift adds its share (town.json rates, per game hour), done a little at a time.

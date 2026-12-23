@@ -1161,8 +1161,8 @@ func _ready() -> void:
 		for id in npcs.npcs:
 			var npc: Dictionary = npcs.npcs[id]
 
-			if bool(npc.get("dormant", false)) or not bool(npc.get("placed", true)) or bool(npc.get("hidden", false)) or bool(npc.get("away", false)) or bool(npc.get("inside", false)):
-				continue   # as ServerNpcs.rows_near: not standing in the world
+			if bool(npc.get("dormant", false)) or not bool(npc.get("placed", true)) or bool(npc.get("hidden", false)) or bool(npc.get("away", false)) or bool(npc.get("inside", false)) or npc.has("ghost"):
+				continue   # as ServerNpcs.rows_near: not standing in the world; a ruin's ghost has no body
 
 			if Vector2(npc["pos"].x - point.x, npc["pos"].z - point.z).length() <= radius:
 				found.append([str(id), npc["pos"], float(npc.get("hp", 100.0))])

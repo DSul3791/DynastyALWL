@@ -567,6 +567,11 @@ func _test_routines() -> void:
 	town._wear(t, lj2)
 	town._step_job(t, lj2)
 	check(int(lj2.get("felled", 0)) == felled_was + 1 and not lj2.has("chop"), "the next step fells it")
+	# The logger stands on the road side of the tree (the tree falls away from the road): a falling tree hurts an NPC under it (NPC same rules).
+	var stand: Vector2 = town._fell_stand(Vector2(110.0, 8.0), Vector2(100.0, 0.0), Vector2(150.0, 0.0), 1)
+	var stand0: Vector2 = town._fell_stand(Vector2(110.0, 8.0), Vector2(100.0, 0.0), Vector2(150.0, 0.0), 0)
+	check(stand.is_equal_approx(Vector2(110.0, 5.0)) and stand0.y < 8.0 and absf(stand0.x - 110.0) <= 1.3, "the logger stands 3 m off the tree, between it and the road (%s, %s)" % [str(stand), str(stand0)])
+	check(not town._fell_stand(Vector2(120.0, 0.2), Vector2(100.0, 0.0), Vector2(150.0, 0.0), 0).is_finite(), "a tree on the line: no side, the usual spot")
 	# NPC same rules (Dave 23 Dec 2026): a clearing row's tree takes a player's axe blows too, struck with the axe of the worker whose turn it is.
 	town.staff["rt_v"] = {"id": "rt_v", "town": "rt", "role": "worker", "name": "Vic", "tools": []}
 	var cj: Dictionary = {"id": "rt_clear9", "kind": "clear", "name": "a test clearing", "rect": {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 4.0, "half_w": 4.0},
