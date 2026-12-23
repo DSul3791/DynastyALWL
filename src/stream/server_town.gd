@@ -6000,24 +6000,30 @@ func _yard_has(t: Dictionary, item: String) -> bool:
 	return false
 
 
-# The sawyer's step (NPC same rules, Dave 23 Dec 2026: no goods out of the air): he walks to the yard's log piles, takes one log, carries it
-# to the mill, saws it there (works.sawmill.lumber_a_log, the Sawmill's lumber recipe yield) and carries the lumber back to the yard's goods
-# piles, where he takes the next log. No log in the yard: he waits at the mill (with lumber in hand he still takes it back).
+# The sawyer's step (NPC same rules, Dave 23 Dec 2026: no goods out of the air): he walks to a yard log pile, takes one log of that pile's kind,
+# carries it to the mill and saws it there (works.sawmill.lumber_a_log, the Sawmill's lumber recipe yield); with lumber in hand he walks to the
+# yard's goods end first and lays it there, then on to a log pile for the next log. No log in the yard and no lumber in hand: he waits at the mill.
+# Each log is two steps and two walks (saw_steps_per_hour 10: at most 5 logs a game hour, fewer the farther the mill).
 func _saw_step(t: Dictionary, job: Dictionary) -> bool:
 	var y: Dictionary = t.get("yard", {})
 	var yield_n: int = int(cfg.get("works", {}).get("sawmill", {}).get("lumber_a_log", 6))
+	var go: Dictionary = job.get("go", {})
+	job.erase("go")
 
-	if job.has("go"):   # at the yard (work_spot): the lumber down, the next log up
-		job.erase("go")
-
+	if str(go.get("to", "")) == "goods":   # at the goods end: the lumber down, then on to a log pile
 		if int(job.get("lumber", 0)) > 0:
 			_yard_goods(t, str(items.town_item_number("lumber")), int(job["lumber"]))
 			job["lumber"] = 0
 
-		for kind in y.get("pile_order", []):
-			if int(items.crew_pile_take(int(y["piles"].get(kind, -1)), str(t["id"]), 1)[1]) > 0:
-				job["log"] = 1   # carried to the mill (work_spot is the mill again)
-				break
+		_saw_go_pile(t, job)
+		_dirty = true
+		return false
+
+	if str(go.get("to", "")) == "pile":   # at that pile: one log of its kind (none left: back to the mill empty-handed)
+		var kind: String = str(go.get("kind", ""))
+
+		if int(items.crew_pile_take(int(y.get("piles", {}).get(kind, -1)), str(t["id"]), 1)[1]) > 0:
+			job["log"] = 1
 
 		_dirty = true
 		return false
@@ -6027,22 +6033,28 @@ func _saw_step(t: Dictionary, job: Dictionary) -> bool:
 		job["lumber"] = int(job.get("lumber", 0)) + yield_n
 		t["lumber_sawn"] = int(t.get("lumber_sawn", 0)) + yield_n
 
-	var order: Array = y.get("pile_order", [])
-	var to: Vector3 = Vector3.INF
-
-	for k in order.size():   # the nearest pile end that has a log, else the goods end for the lumber
-		if int(items.crew_pile_count(int(y["piles"].get(order[k], -1)), str(t["id"]))) > 0:
-			to = _pile_spot(y, k)
-			break
-
-	if to == Vector3.INF and int(job.get("lumber", 0)) > 0 and y.has("half_l"):
-		to = _goods_spot(y, 0)
-
-	if to != Vector3.INF:
-		job["go"] = {"at": [to.x, to.y, to.z]}
+	if int(job.get("lumber", 0)) > 0 and y.has("half_l"):
+		var g: Vector3 = _goods_spot(y, 0)
+		job["go"] = {"to": "goods", "at": [g.x, g.y, g.z]}
 		_dirty = true
+	else:
+		_saw_go_pile(t, job)
 
 	return false
+
+
+# Sends the sawyer to the first yard log pile (pile_order) that holds a log; none: no walk.
+func _saw_go_pile(t: Dictionary, job: Dictionary) -> void:
+	var y: Dictionary = t.get("yard", {})
+	var order: Array = y.get("pile_order", [])
+
+	for k in order.size():
+		if int(items.crew_pile_count(int(y["piles"].get(order[k], -1)), str(t["id"]))) > 0:
+			var p: Vector3 = _pile_spot(y, k)
+			job["go"] = {"to": "pile", "kind": str(order[k]), "at": [p.x, p.y, p.z]}
+			_dirty = true
+			return
+
 
 # One miner's step: stones (now and then flint or ore) off the rock nearest the road piece into the job's pack. A full pack, or no rock left
 # with a part pack, goes to the yard (work_spot; plan() lays it on the piles on arrival). No rock and an empty pack empty_tries times: done.
@@ -9018,10 +9030,10 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 				_wear(t, job)
 				_credit(t, job)
 				var sig: int = _job_sig(job)
-				var went: bool = job.has("go")
+				var went: String = str(job.get("go", ""))
 				var finished: bool = _step_job(t, job)
 
-				if str(job.get("kind", "")) in ["build", "yard", "lot", "drop", "saw"] and job.has("go") != went:
+				if str(job.get("kind", "")) in ["build", "yard", "lot", "drop", "saw"] and str(job.get("go", "")) != went:
 					job["acc"] = 0.0   # the builders walk now (to the pile, or back to the site): no more steps until they stand there
 					job["step_s"] = _now()   # a trip is work: Tom's crew check does not call them back for it
 					break

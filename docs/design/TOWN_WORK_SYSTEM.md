@@ -544,8 +544,8 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 - After the haul orders, Pax looks at spots round River Rd's end (rings 3 to 90 m, a spot every 3 m) and tries those over water at 8 turns, one try a tick. The game's own placement rules must take the Sawmill blueprint: its wheel over running water. No spot: the town log says so, and Pax looks again after 3 days. The builders and the sawyer stand on the nearest dry bank.
 - The site is a real hammer blueprint site. The workers build it: lumber sawn by hand from yard logs (6 a log, the "Planks by hand" rate), stone and other goods from the yard's goods piles.
 - Tom buys the rest after the wages and the tools, from the funds above the wages kept back (one day; before the first yard sale, the pay days left of 6, x 1.3), the cheapest lot first. With nothing to build with, the order waits until Tom's next buy.
-- When the sawmill stands, the town hires a sawyer (wage 60). The sawyer walks to the yard's log piles, carries one log to the mill, saws it there into 6 lumber (the Sawmill recipe's yield) and carries the lumber back to the yard's goods piles, where he takes the next log (NPC same rules, Dave 23 Dec 2026). Tom sells it with the other goods.
-- Thread picks, open to Dave: no saw needed for the hand-sawn lumber; the sawyer's rate (10 logs a game hour).
+- When the sawmill stands, the town hires a sawyer (wage 60). The sawyer walks to the yard's log piles, carries one log to the mill, saws it there into 6 lumber (the Sawmill recipe's yield), carries the lumber to the yard's goods end and then walks on to a log pile for the next log (NPC same rules, Dave 23 Dec 2026). Each log is two steps and two walks: at most 5 logs a game hour, fewer the farther the mill. Tom sells it with the other goods.
+- Thread picks, open to Dave: no saw needed for the hand-sawn lumber; the sawyer's rate (saw_steps_per_hour 10: each log is two steps and two walks, so at most 5 logs a game hour).
 - Durgrim sells nails and iron ingots, Ithren the water wheel, Hob clay (#2715).
 - Not yet: the smithy. The warehouse.
 

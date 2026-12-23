@@ -3616,14 +3616,24 @@ func _init() -> void:
 	# The sawyer carries in person (NPC same rules, Dave 23 Dec 2026): to the yard's log pile, a log back to the mill, sawn there, the lumber back to the yard.
 	var saw_job: Dictionary = {"id": "sj_test", "kind": "saw", "at": [0.0, 0.0]}
 	var log_pile: int = int(st["yard"]["piles"]["7"])
+	var lumber_n: int = int(st["yard"]["piles"]["27"])
 	scan_town._saw_step(st, saw_job)
-	check(saw_job.has("go") and int(wet.piles[log_pile]) == 3 and int(st.get("lumber_sawn", 0)) == 0, "at the mill with no log: he walks to the yard's log pile first (%s)" % str(saw_job.get("go", {})))
+	check(str(saw_job.get("go", {}).get("to", "")) == "pile" and int(wet.piles[log_pile]) == 3 and int(st.get("lumber_sawn", 0)) == 0, "at the mill with no log: he walks to the yard's log pile first (%s)" % str(saw_job.get("go", {})))
 	scan_town._saw_step(st, saw_job)
 	check(not saw_job.has("go") and int(saw_job.get("log", 0)) == 1 and int(wet.piles[log_pile]) == 2, "at the pile he takes one log and carries it to the mill")
 	scan_town._saw_step(st, saw_job)
-	check(int(st.get("lumber_sawn", 0)) == 6 and int(saw_job.get("lumber", 0)) == 6 and saw_job.has("go") and int(wet.piles[int(st["yard"]["piles"]["27"])]) == 0, "at the mill he saws it into 6 lumber and carries them back")
+	var goods_end: Vector3 = scan_town._goods_spot(st["yard"], 0)
+	check(int(st.get("lumber_sawn", 0)) == 6 and int(saw_job.get("lumber", 0)) == 6 and str(saw_job.get("go", {}).get("to", "")) == "goods"
+		and Vector2(float(saw_job["go"]["at"][0]), float(saw_job["go"]["at"][2])).distance_to(Vector2(goods_end.x, goods_end.z)) < 0.01 and int(wet.piles[lumber_n]) == 0,
+		"at the mill he saws it into 6 lumber and carries them to the yard's goods end")
 	scan_town._saw_step(st, saw_job)
-	check(int(wet.piles[int(st["yard"]["piles"]["27"])]) == 6 and int(saw_job.get("lumber", 0)) == 0 and int(wet.piles[log_pile]) == 1 and int(saw_job.get("log", 0)) == 1, "at the yard the 6 lumber go on the goods piles and he takes the next log")
+	check(int(wet.piles[lumber_n]) == 6 and int(saw_job.get("lumber", 0)) == 0 and str(saw_job.get("go", {}).get("to", "")) == "pile" and int(wet.piles[log_pile]) == 2,
+		"at the goods end the 6 lumber go down; then he walks on to the log pile (no log taken from afar)")
+	wet.piles[log_pile] = 0   # someone took the logs while he walked
+	scan_town._saw_step(st, saw_job)
+	check(int(saw_job.get("log", 0)) == 0 and not saw_job.has("go"), "the pile emptied on the way: no log, back to the mill")
+	scan_town._saw_step(st, saw_job)
+	check(not saw_job.has("go"), "no log in the yard and no lumber in hand: he waits at the mill")
 	wet.piles[log_pile] = 2   # the next log back on the pile: the checks below count the yard as before
 	check(TownScript._job_role("saw") == "sawyer" and TownScript._job_role("mine") == "miner" and TownScript._job_role("build") == "worker", "the sawyer saws, the workers build")
 
