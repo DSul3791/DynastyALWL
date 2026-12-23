@@ -932,7 +932,7 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 	# hunter it runs from (server_big_game.provoke).
 	var defend: Dictionary = species_def(a["sp"]).get("defend", {})
 
-	if not defend.is_empty():
+	if not defend.is_empty() and not a.has("held"):   # one held in a pit or net strikes from the hold (_step_held); a provoke there only calmed it (animals audit 3)
 		for info in (big_game.player_info.call() if big_game.player_info.is_valid() else []):
 			if int(info["peer"]) == source_peer and Vector2(info["pos"].x - a["pos"].x, info["pos"].z - a["pos"].z).length() <= float(defend.get("provoked_m", 10.0)):
 				# trapped_fights (the bears, Dave 25 Nov 2026): even a shy one, chased down and hurt this close, turns and fights.
@@ -2207,6 +2207,9 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 			if a.has("fly"):
 				return   # alarmed into the air
 
+			if big_game.handles(a):
+				return   # cornered, it turned to fight (animals audit 3)
+
 	# A player who has come between a mother and her young (near one of them) is attacked at once, unless the player is in a fire's or a
 	# torch's light: fire keeps everything away from the players (Dave 25 Nov 2026; it was "torch or not").
 	if def.has("defend") and def.has("young") and seen_p != Vector3.INF and _fire_guard(seen_p) == Vector3.INF:
@@ -2287,6 +2290,9 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 			return
 
 		_bolt(a, seen_p, def)
+
+		if big_game.handles(a):
+			return   # cornered, it turned to fight (warn or break away): its wind-up must not be walked off below (animals audit 3)
 
 		# The sentinel (the first to notice) alarms the herd: each mate follows after a short random moment.
 		_alarm_herd(a, def)

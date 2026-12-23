@@ -119,6 +119,11 @@ func _init() -> void:
 	var bear: int = a.spawn("black_bear", NET.x - 2.0, NET.z, true)
 	traps.on_pass(bear, "black_bear", Vector3(NET.x - 2.0, 10.0, NET.z), Vector3(NET.x - 0.3, 10.0, NET.z))
 	check(a.animals[bear].has("held"), "a black bear is caught")
+	# Stabbed from close by while held (animals audit 3-7): no provoke from the hold (it only calmed it 25 s), so it can strike back.
+	player = Vector3(NET.x - 0.3 + 1.5, 10.0, NET.z)
+	a.damage(bear, 1.0, 1, "spear")
+	a.tick(0.1)
+	check(a.animals.has(bear) and float(a.animals[bear].get("cool", 0.0)) <= 0.0, "stabbed in the net, it is not calmed for its cool-down (cool %.1f)" % float(a.animals[bear].get("cool", 0.0)))
 	player = Vector3(60.0, 10.0, 30.0)
 
 	for n in int(float(c["tear_s"]["black_bear"]) * 10.0 * 0.5):
