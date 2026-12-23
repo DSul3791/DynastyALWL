@@ -504,7 +504,7 @@
 			"description": "Twine or plant fiber twisted thick, strong enough to haul and to lash a frame.",
 			"kind": "material",
 			"stack": 10000,
-			"value": 15,
+			"value": 6,
 			"look_alikes": []
 		},
 		"stone_shovel": {
@@ -2450,7 +2450,7 @@
 			"kind": "material",
 			"stack": 10000,
 			"look_alikes": [],
-			"value": 4
+			"value": 1
 		},
 		"mortar": {
 			"number": 210,
@@ -3367,7 +3367,7 @@
 			"kind": "material",
 			"stack": 10000,
 			"look_alikes": [],
-			"value": 2
+			"value": 1
 		},
 		"copper_ingot": {
 			"number": 287,
@@ -7636,7 +7636,7 @@
 				"doused_item": "iron_lantern_dark",
 				"unstackable": true,
 				"look_alikes": [],
-				"value": 71
+				"value": 38
 			},
 			"iron_lantern_dark": {
 				"number": 893,
@@ -7649,7 +7649,7 @@
 				"unstackable": true,
 				"relit_item": "iron_lantern",
 				"look_alikes": [],
-				"value": 50
+				"value": 34
 			},
 			"wooden_hanging_lantern_kit": {
 				"number": 670,
@@ -9057,7 +9057,7 @@
 					]
 				],
 				"look_alikes": [],
-				"value": 50,
+				"value": 41,
 				"edge": true,
 				"repair_station": "brick_forge"
 			},
