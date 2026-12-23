@@ -33,6 +33,23 @@
 							"goto": "advice"
 						},
 						{
+							"text": "I want to make amends.",
+							"goto": "amends",
+							"if": {
+								"amends_owed": true
+							}
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
+						},
+						{
 							"text": "Goodbye.",
 							"goto": "bye"
 						}
@@ -70,6 +87,47 @@
 				"bye": {
 					"text": "$farewell",
 					"end": true
+				},
+				"amends": {
+					"text": "Amends, then.",
+					"choices": [
+						{
+							"text": "Pay.",
+							"goto": "paid"
+						},
+						{
+							"text": "Not now.",
+							"goto": "post"
+						}
+					],
+					"effects": [
+						{
+							"amends": "quote"
+						}
+					]
+				},
+				"paid": {
+					"text": "Paid.",
+					"effects": [
+						{
+							"amends": "pay"
+						}
+					],
+					"choices": [
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -103,6 +161,16 @@
 						{
 							"text": "Any advice?",
 							"goto": "advice"
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
 						},
 						{
 							"text": "Goodbye.",
@@ -142,6 +210,15 @@
 				"bye": {
 					"text": "$farewell",
 					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -175,6 +252,16 @@
 						{
 							"text": "Any advice?",
 							"goto": "advice"
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
 						},
 						{
 							"text": "Goodbye.",
@@ -214,6 +301,15 @@
 				"bye": {
 					"text": "$farewell",
 					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -247,6 +343,16 @@
 						{
 							"text": "Any advice?",
 							"goto": "advice"
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
 						},
 						{
 							"text": "Goodbye.",
@@ -286,6 +392,15 @@
 				"bye": {
 					"text": "$farewell",
 					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -319,6 +434,16 @@
 						{
 							"text": "Any advice?",
 							"goto": "advice"
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
 						},
 						{
 							"text": "Goodbye.",
@@ -358,6 +483,15 @@
 				"bye": {
 					"text": "$farewell",
 					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -391,6 +525,16 @@
 						{
 							"text": "Any advice?",
 							"goto": "advice"
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
 						},
 						{
 							"text": "Goodbye.",
@@ -430,6 +574,15 @@
 				"bye": {
 					"text": "$farewell",
 					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -463,6 +616,16 @@
 						{
 							"text": "Any advice?",
 							"goto": "advice"
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
 						},
 						{
 							"text": "Goodbye.",
@@ -502,6 +665,15 @@
 				"bye": {
 					"text": "$farewell",
 					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -539,6 +711,16 @@
 						{
 							"text": "Any advice?",
 							"goto": "advice"
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
 						},
 						{
 							"text": "Goodbye.",
@@ -595,6 +777,15 @@
 				},
 				"bye": {
 					"text": "$farewell",
+					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
 					"end": true
 				}
 			}
@@ -711,6 +902,135 @@
 							"goto": "news"
 						},
 						{
+							"text": "A game of dice?",
+							"goto": "dice"
+						},
+						{
+							"text": "I brought a dish for the feast.",
+							"goto": "feast"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"feast": {
+					"text": "Bring any food for the table, and take a hot plate.",
+					"effects": [
+						{
+							"inn_feast": true
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"dice": {
+					"text": "Two dice each, the high total wins. Name your stake.",
+					"choices": [
+						{
+							"text": "1 copper.",
+							"goto": "dice_1"
+						},
+						{
+							"text": "5 copper.",
+							"goto": "dice_5"
+						},
+						{
+							"text": "10 copper.",
+							"goto": "dice_10"
+						},
+						{
+							"text": "Who won at the tables this week?",
+							"goto": "week"
+						},
+						{
+							"text": "Not now.",
+							"goto": "post"
+						}
+					]
+				},
+				"dice_1": {
+					"text": "Come back with 1 copper for the stake, friend.",
+					"effects": [
+						{
+							"inn_dice": 1
+						}
+					],
+					"choices": [
+						{
+							"text": "Again.",
+							"goto": "dice_1"
+						},
+						{
+							"text": "Another stake.",
+							"goto": "dice"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"dice_5": {
+					"text": "Come back with 5 copper for the stake, friend.",
+					"effects": [
+						{
+							"inn_dice": 5
+						}
+					],
+					"choices": [
+						{
+							"text": "Again.",
+							"goto": "dice_5"
+						},
+						{
+							"text": "Another stake.",
+							"goto": "dice"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"dice_10": {
+					"text": "Come back with 10 copper for the stake, friend.",
+					"effects": [
+						{
+							"inn_dice": 10
+						}
+					],
+					"choices": [
+						{
+							"text": "Again.",
+							"goto": "dice_10"
+						},
+						{
+							"text": "Another stake.",
+							"goto": "dice"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
 							"text": "Goodbye.",
 							"goto": "bye"
 						}
@@ -792,6 +1112,28 @@
 				"bye": {
 					"text": "$farewell",
 					"end": true
+				},
+				"week": {
+					"text": "No one has won at the tables this week.",
+					"effects": [
+						{
+							"inn_week": true
+						}
+					],
+					"choices": [
+						{
+							"text": "A game, then.",
+							"goto": "dice"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
@@ -825,6 +1167,16 @@
 						{
 							"text": "Any advice?",
 							"goto": "advice"
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
 						},
 						{
 							"text": "Goodbye.",
@@ -865,6 +1217,15 @@
 				"bye": {
 					"text": "$farewell",
 					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -904,6 +1265,10 @@
 							"goto": "talk"
 						},
 						{
+							"text": "Is anyone sick?",
+							"goto": "sick"
+						},
+						{
 							"text": "Give 5 copper to the temple.",
 							"goto": "give"
 						},
@@ -934,6 +1299,24 @@
 					"effects": [
 						{
 							"temple": "meal"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"sick": {
+					"text": "Let me see.",
+					"effects": [
+						{
+							"temple": "sick"
 						}
 					],
 					"choices": [

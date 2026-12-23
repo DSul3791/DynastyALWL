@@ -177,6 +177,19 @@ func _init() -> void:
 	var again = make(dir)
 	check(again.markers.has(marker_id) and again.npcs["hob"]["home"].x == 53340.0, "admin markers and homes are saved")
 
+	# G12 boat trade: Corwin keeps to his own landing across the sea: his post in trade hours, his bed at night; the town point ignores it.
+	var players_was: Array = players
+	players = [Vector3(61290.0, 10.0, 66450.0)]
+	var port = make(dir)
+	hour = 12.5
+	run(port, 0.5)
+	check(str(port.npcs["corwin"]["claims"].get("post", "")) == "post_corwin", "12:30 Corwin holds his own post at the landing (%s)" % str(port.npcs["corwin"]["claims"]))
+	hour = 23.5
+	run(port, 0.5)
+	check(str(port.npcs["corwin"]["claims"].get("bed", "")) == "bed_corwin", "23:30 he holds his own bed there (%s)" % str(port.npcs["corwin"]["claims"]))
+	check(port.town_point().distance_to(Vector2(61280.0, 66448.0)) > 1000.0, "the town point stays at the camp, not the port (%s)" % str(port.town_point()))
+	players = players_was
+
 	# Cost: 60 NPCs, all near and walking.
 	var big = make(dir)
 	for n in 58:

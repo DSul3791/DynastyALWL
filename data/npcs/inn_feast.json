@@ -1,0 +1,12 @@
+{
+	"note": "Midwinter Feast (22 Dec 2026, plan /mnt/project-files/design/MIDWINTER_FEAST_PLAN.md; coordinator picks, open to Dave): on game days of the year start_day .. start_day + days - 1 (counted from 0; the HUD counts from 1) the innkeeper takes one food from a player's pack for the feast table once a game day and gives a hot plate back. The dish goes on the inn kitchen's shelf when it stocks that item and has room. Players within hear_m hear who brought what. src/stream/inn_feast.gd.",
+	"start_day": 312,
+	"days": 24,
+	"plate": [["hearty_pottage", 1], ["herbal_tea", 1]],
+	"hear_m": 15,
+	"line_off": "The feast table is laid at Midwinter, days %d to %d on the calendar. Come back then.",
+	"line_had": "You had your plate today, friend. Come back tomorrow.",
+	"line_no_food": "Bring any food for the table, and take a hot plate.",
+	"line_thanks": "Thank you! Here is your plate: hot pottage and a mug of tea. Sit by the fire.",
+	"line_heard": "%s brings %s to the feast table."
+}

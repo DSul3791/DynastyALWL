@@ -9,6 +9,7 @@
 # No protocol change: the beast looks like any of its kind (shortcut: a name tag and a bigger model need a protocol bump, slice 2).
 extends RefCounted
 
+const MineGuardsScript := preload("res://src/stream/server_mine_guards.gd")
 const TICK_S := 2.0   # real seconds between looks
 const SPOT_TRIES := 12
 const COMPASS := ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"]   # +x east, +z south (server_bandits.gd)
@@ -17,6 +18,7 @@ var trade      # ServerTrade: _bounties (bounties.json), _state["_jobs"] (saved 
 var animals    # ServerAnimals
 var rng := RandomNumberGenerator.new()   # luck-exempt: where a named beast's spot is
 var _next_s: float = 0.0
+var mine_guards = MineGuardsScript.new()   # abandoned mines' guardians (docs/TODO.md G5 slice 2), ticked and told of deaths from here
 
 
 func cfg(npc_id: String) -> Dictionary:
@@ -52,6 +54,9 @@ func tick() -> void:
 		return
 
 	_next_s = now_s + TICK_S
+	mine_guards.trade = trade
+	mine_guards.animals = animals
+	mine_guards.tick()
 
 	for npc_id in trade._bounties:
 		if not cfg(str(npc_id)).is_empty():
@@ -205,6 +210,12 @@ func died(peer: int, body: Dictionary) -> void:
 	var name: String = str(body.get("named", ""))
 
 	if name == "":
+		return
+
+	if name.begins_with("mine_guard:"):
+		mine_guards.trade = trade
+		mine_guards.animals = animals
+		mine_guards.died(peer, body)   # an abandoned mine's guardian (server_mine_guards.gd)
 		return
 
 	for npc_id in trade._bounties:

@@ -12,8 +12,10 @@ extends RefCounted
 const PlacementRules := preload("res://src/shared/placement_rules.gd")
 
 const PATH := "user://building_plans.json"
-const LINK_M := 6.0          # pieces closer than this to a member belong to the same structure (a wall is about 4 m wide)
-const MAX_PIECES := 160
+const LINK_M := 6.0          # a row with no footprint (a pipe run, a tap, a state not in structures.json): its middle this close to a member's joins
+const TOUCH_M := 0.3         # two footprints this close (or overlapping) touch: the same building. A neighbour a step away is not part of it
+const STOREY_LINK_M := 5.5   # and their heights this close: a wall on its foundation, a roof on its wall, the next storey (4 m walls; a 45-degree roof panel sits 5.0 m over its wall: 0.5 m spare for float error)
+const MAX_PIECES := 1000     # was 160: a town hall or a large house lost its far pieces with no word (client audit 22 Dec 2026). A plan of 1000 is about 80 KB
 const SEED_REACH_M := 4.5    # the piece nearest the aim must be this close
 const MAX_PLANS := 40
 const FILE_VERSION := 3      # 2: Roof 65 rises 1.0 m a row (26.565 degrees); a version 1 plan is taken to be saved at 25 degrees (newWallPlan.md section 7 item 10). 3: the walls are 4 m, a plan of 2.4 m walls is lifted
@@ -143,8 +145,9 @@ func add(plan: Dictionary) -> int:
 
 # rows: [{"pos": Vector3, "state": int, "yaw": degrees}] for every structure standing; bp_of_state: state number -> blueprint number for the
 # structures a hammer can place. Returns {} when nothing placeable is near `near`, else {"plan": plan, "skipped": pieces of the building
-# that no blueprint makes (kit pieces), they are left out}.
-static func capture(rows: Array, bp_of_state: Dictionary, near: Vector3) -> Dictionary:
+# that no blueprint makes (kit pieces), they are left out, "cut": the building had more than MAX_PIECES}. Only the aimed building is kept: pieces
+# join when their footprints touch (_touch), so a shed or a house beside it is not part of the plan. `cfg`: structures.json (PlacementRules.load_config).
+static func capture(rows: Array, bp_of_state: Dictionary, near: Vector3, cfg: Dictionary = {}) -> Dictionary:
 	var usable: Array = []
 	var others: Array = []
 
@@ -167,21 +170,11 @@ static func capture(rows: Array, bp_of_state: Dictionary, near: Vector3) -> Dict
 	if start.is_empty():
 		return {}
 
-	var members: Array = [start]
-	var grew: bool = true
+	var members: Array = _joined(usable, usable.find(start), cfg if not cfg.is_empty() else PlacementRules.load_config())
+	var cut: bool = members.size() > MAX_PIECES   # more of the building than a plan holds: the pieces nearest the aimed one are kept, and the save says so
 
-	while grew and members.size() < MAX_PIECES:
-		grew = false
-
-		for row in usable:
-			if members.has(row) or members.size() >= MAX_PIECES:
-				continue
-
-			for member in members:
-				if (member["pos"] as Vector3).distance_to(row["pos"]) <= LINK_M:
-					members.append(row)
-					grew = true
-					break
+	if cut:
+		members.resize(MAX_PIECES)
 
 	# The anchor is the lowest piece (a foundation), the nearest to the aim when level.
 	var anchor: Dictionary = members[0]
@@ -216,14 +209,141 @@ static func capture(rows: Array, bp_of_state: Dictionary, near: Vector3) -> Dict
 	pieces.append_array(rest)
 
 	var skipped: int = 0
+	var box: AABB = AABB(members[0]["pos"], Vector3.ZERO)
+
+	for member in members:
+		box = box.expand(member["pos"])
+
+	box = box.grow(LINK_M)
 
 	for row in others:
+		if not box.has_point(row["pos"]):
+			continue   # far from the building: no member is within LINK_M (a town has thousands of rows)
+
 		for member in members:
 			if (member["pos"] as Vector3).distance_to(row["pos"]) <= LINK_M and bool(row.get("piece", false)):
 				skipped += 1
 				break
 
-	return {"plan": {"name": "", "pieces": pieces}, "skipped": skipped}
+	return {"plan": {"name": "", "pieces": pieces}, "skipped": skipped, "cut": cut}
+
+
+# The rows of `usable` joined to usable[first] through touching pieces, the first first, then outward (breadth first: a cut keeps the nearest).
+# A grid of BUCKET_M cells keeps it to the pieces nearby (a town has thousands of rows).
+const BUCKET_M := 8.0
+const REACH_MAX_M := 6.5   # the farthest a footprint corner lies from its middle (a 12 m beam: 6 m) or a row with none joins (LINK_M 6 m)
+
+
+static func _joined(usable: Array, first: int, cfg: Dictionary) -> Array:
+	var buckets: Dictionary = {}
+	var at_pos: PackedVector3Array = PackedVector3Array()   # the rows' spots read once (a town has thousands of rows; Dictionary reads are the slow part)
+
+	for i in usable.size():
+		var p: Vector3 = usable[i]["pos"]
+		at_pos.append(p)
+		var cell: Vector2i = Vector2i(floori(p.x / BUCKET_M), floori(p.z / BUCKET_M))
+
+		if not buckets.has(cell):
+			buckets[cell] = PackedInt32Array()
+
+		buckets[cell].append(i)
+
+	var shapes: Dictionary = {}   # row index -> _shape, made only for the rows near the building
+	var seen: Dictionary = {first: true}
+	var order: Array = [first]
+	var at: int = 0
+	var span: int = ceili((2.0 * REACH_MAX_M + TOUCH_M) / BUCKET_M)
+	var tall: float = maxf(STOREY_LINK_M, LINK_M)
+
+	while at < order.size():
+		var i: int = order[at]
+		at += 1
+		var here: Vector3 = at_pos[i]
+		var cell: Vector2i = Vector2i(floori(here.x / BUCKET_M), floori(here.z / BUCKET_M))
+
+		if not shapes.has(i):
+			shapes[i] = _shape(usable[i], cfg)
+
+		var near_m: float = float(shapes[i]["reach"]) + REACH_MAX_M + TOUCH_M   # no row past this can touch row i
+
+		for cx in range(cell.x - span, cell.x + span + 1):
+			for cz in range(cell.y - span, cell.y + span + 1):
+				for j in buckets.get(Vector2i(cx, cz), PackedInt32Array()):
+					var there: Vector3 = at_pos[j]
+
+					if absf(there.y - here.y) > tall or absf(there.x - here.x) > near_m or absf(there.z - here.z) > near_m or seen.has(j):
+						continue
+
+					if not shapes.has(j):
+						shapes[j] = _shape(usable[j], cfg)
+
+					if _touch(usable[i], shapes[i], usable[j], shapes[j]):
+						seen[j] = true
+						order.append(j)
+
+	return order.map(func(k: int) -> Dictionary: return usable[k])
+
+
+# A row's footprint on the ground as world corners, and how far they reach from its middle. {"corners": []} when it has none to go by.
+static func _shape(row: Dictionary, cfg: Dictionary) -> Dictionary:
+	var def: Dictionary = PlacementRules.structure_of_state(cfg, int(row["state"]))
+
+	if def.is_empty() or row.has("len") or bool(row.get("fit", false)) or not (def.has("footprint_x") or def.has("footprint_z")):
+		return {"corners": [], "reach": LINK_M}   # a pipe run's length is not its footprint: the middle rule
+
+	var corners: Array = []
+	var reach: float = 0.0
+
+	var locals: Array = PlacementRules.corners_of(def)
+	locals.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.angle() < q.angle())   # round the edge in order: corners_of lists a box's corners row by row
+
+	for local in locals:
+		corners.append(PlacementRules.world_of(row, local))
+		reach = maxf(reach, (local as Vector2).length())
+
+	return {"corners": corners, "reach": reach}
+
+
+# Two rows of one building: heights within a storey, and footprints that touch (no axis of either separates them by more than TOUCH_M).
+# A row with no footprint joins by its middle (LINK_M), as every row did before 22 Dec 2026.
+static func _touch(a: Dictionary, sa: Dictionary, b: Dictionary, sb: Dictionary) -> bool:
+	if (sa["corners"] as Array).is_empty() or (sb["corners"] as Array).is_empty():
+		return (a["pos"] as Vector3).distance_to(b["pos"]) <= LINK_M
+
+	if absf(float(a["pos"].y) - float(b["pos"].y)) > STOREY_LINK_M:
+		return false
+
+	var flat: Vector2 = Vector2(float(a["pos"].x) - float(b["pos"].x), float(a["pos"].z) - float(b["pos"].z))
+	var reach_ab: float = float(sa["reach"]) + float(sb["reach"]) + TOUCH_M
+
+	if flat.length_squared() > reach_ab * reach_ab:
+		return false   # the circles round both footprints do not meet: the cheap test first (an inn has hundreds of pieces nearby)
+
+	for poly in [sa["corners"], sb["corners"]]:
+		for k in (poly as Array).size():
+			var edge: Vector2 = (poly[(k + 1) % poly.size()] as Vector2) - (poly[k] as Vector2)
+
+			if edge.length_squared() < 0.0001:
+				continue
+
+			var axis: Vector2 = Vector2(-edge.y, edge.x).normalized()
+			var lo_a: float = INF
+			var hi_a: float = -INF
+			var lo_b: float = INF
+			var hi_b: float = -INF
+
+			for p in sa["corners"]:
+				lo_a = minf(lo_a, axis.dot(p))
+				hi_a = maxf(hi_a, axis.dot(p))
+
+			for p in sb["corners"]:
+				lo_b = minf(lo_b, axis.dot(p))
+				hi_b = maxf(hi_b, axis.dot(p))
+
+			if lo_b - hi_a > TOUCH_M or lo_a - hi_b > TOUCH_M:
+				return false
+
+	return true
 
 
 # Where each piece goes when the anchor is set at `at`, turned `yaw_deg`: [{"bp", "pos", "yaw"}], the anchor first, then upward.

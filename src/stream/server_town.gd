@@ -16,10 +16,16 @@ const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file
 const TownGrowth := preload("res://src/stream/town_growth.gd")   # growth stages, side streets, house lots
 const TownTrades := preload("res://src/stream/town_trades.gd")   # the trades: vendors move in, purse with overdraft, ledger (Town_Trades_Design.md T2)
 const TownTemple := preload("res://src/stream/town_temple.gd")   # the town temple, its keeper and her talk (G6)
+const TownCaravan := preload("res://src/stream/town_caravan.gd")   # Caravan guard: the ore wagon watched by bandits
+const TownHealer := preload("res://src/stream/town_healer.gd")   # the healer's rounds: sick staff, their cures (HEALER_PLAN.md)
 const TownBoard := preload("res://src/stream/town_board.gd")   # the Work Bulletin: the town's job board, its page and its jobs
+const TownFamily := preload("res://src/stream/town_family.gd")   # NPC families: houses paid off from savings, town news (H1)
+const TownWalls := preload("res://src/stream/town_walls.gd")   # the town wall and its gates (G4 slice 2)
 const SurveyLine := preload("res://src/shared/survey_line.gd")   # the log section's planting grid: distance from the road
 const HuntScript := preload("res://src/stream/town_hunt.gd")   # the town hunter (Town trades design T4a)
 const ButcherScript := preload("res://src/stream/town_butcher.gd")   # the town butcher (Town trades design T4b)
+const TownEvening := preload("res://src/stream/town_evening.gd")   # the evening out at the inn, free seats, a drink (G3 plan stage E1)
+const FreeTime := preload("res://src/stream/town_free_time.gd")   # off-shift inn or fire, by traits (R0, NPC_AI_TALK_PLAN)
 const CFG_PATH := "res://data/npcs/town.json"
 const TALK_PATH := "res://data/npcs/town_talk.json"   # the staff's talk by role (Dave 21 Dec 2026: "Hello Friend", simple scripts for their roles)
 const FLORA_PATH := "res://data/tables/flora.json"   # the tree species: what the loggers may cut (_may_cut)
@@ -29,7 +35,11 @@ const DAY_S := 86400.0
 var cfg: Dictionary = {}
 var growth = TownGrowth.new(self)   # Tom's stage check and Pax's side streets (town_growth.gd)
 var temple = TownTemple.new(self)   # the town temple (town_temple.gd)
+var healer = TownHealer.new(self)   # the healer's rounds (town_healer.gd)
 var board = TownBoard.new(self)   # the town's job board (town_board.gd)
+var caravan = TownCaravan.new(self)   # the ore wagon's guard job and its bandit toll (town_caravan.gd)
+var family = TownFamily.new(self)   # NPC families (town_family.gd)
+var walls = TownWalls.new(self)   # the town wall and its gates (town_walls.gd)
 var store_dir: String = ""
 var towns: Array = []                # [{id, name, x, z, reserve_m, radius_m, founded_by, founded_s, founded_unix, funds_copper, hall, staff, paid_day, log}]
 var _at_stalls: bool = false          # Tom stands at the vendors' stalls on his round: _arm_guard buys there (buy_in_person)
@@ -56,9 +66,15 @@ var _work_s: float = -1.0            # game seconds of the last work step
 var _dirty: bool = false
 var _roster_due: bool = false        # a worker's held tool changed (plan): the roster goes to every client at the next tick
 var _roster_ms: int = -1000000       # Time.get_ticks_msec() of the last roster push for held tools
+var _in_set: bool = false   # town.json is written by the world save's file set (_load; building audit finding 17)
 var _saved_ms: int = -1000000   # Time.get_ticks_msec() of the last save (_save_soon)
 var _done_map: Dictionary = {}     # order id -> done, for one take_order call (_done)
 var dev_mine: String = ""      # testing only (--dev-town-mine[=adit|pit]): each town with a yard opens a mine at the nearest vein once the resources load
+var _in_take: bool = false         # inside take_order: _roads_done and the carts out are read once a call (_board_memo)
+var _board_memo: Dictionary = {}   # "roads" / "carts" -> the answer, for one take_order call (a mature board: each land order scanned the whole board)
+var _holders: Dictionary = {}      # town id -> {worker id -> the order he holds}, for one _work pass (order_of; _at_work read the board per worker)
+var evening_seats: Dictionary = {}   # town id -> {seat index: staff id}: the inn seats held this evening (TownEvening; not saved)
+var free_time = FreeTime.new(self)   # R0: which place an off-shift staff member picks (data/npcs/free_time.json)
 var _find_frame: int = -1       # the process frame of the last gather search (one search a frame, all towns: _gather_hand)
 
 
@@ -585,6 +601,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 			placed = _place_plan(t, w)   # a lot that is still being levelled lets the next building's step run (Lane A #2724)
 
 	board.tick(t)   # the job board's sign carries its name (after a restart too)
+	walls.tick(t)   # the town wall: laid once the town is rich enough to draw a raid; its gates shut at night (town_walls.gd)
 	# The trade shops (Dave 22 Dec 2026: each trade gets a shop; Town_Trades_Design.md): the works rows with "trade", in prio order, each laid
 	# out once the smithy (then the shop before it) is laid out, beside the warehouse (near_lot). Built by the ladder.
 	var before: String = "blacksmith"
@@ -836,7 +853,7 @@ func raid_targets() -> Array:
 		if t.has("centre"):
 			var x: float = float(t["centre"]["stone"][0])
 			var z: float = float(t["centre"]["stone"][1])
-			out.append({"id": str(t["id"]), "pos": Vector3(x, float(ground_height.call(x, z)) if ground_height.is_valid() else 0.0, z), "funds": int(t.get("funds_copper", 0))})
+			out.append({"id": str(t["id"]), "pos": Vector3(x, float(ground_height.call(x, z)) if ground_height.is_valid() else 0.0, z), "funds": int(t.get("funds_copper", 0)), "wall": walls.raid_info(t)})
 
 	return out
 
@@ -853,7 +870,12 @@ func raid_end(id: String, result: String, n: int) -> int:
 
 	_dirty = true
 
+	if result == "held":
+		return walls.held(t, n)   # the town wall held: nothing lost, nothing left behind (town_walls.gd)
+
 	if result == "won":
+		if items != null:
+			walls.defence.thank(t, n, true)   # Defend the town: Tom thanks the defenders (town_defence.gd); no world in some tests
 		_log(t, "the guards and the folk drove off a band of %d goblins; they left loot behind" % n)
 		return n * int(rc.get("loot_per_goblin", 5))
 
@@ -890,7 +912,7 @@ func stand_spot(rec: Dictionary) -> Vector3:
 
 func on_shift(seconds: float, t: Dictionary = {}) -> bool:
 	var hour: float = fposmod(seconds, DAY_S) / 3600.0
-	var hours: Array = shift_hours()
+	var hours: Array = shift_hours(t)
 
 	if hour < float(hours[0]) or hour >= float(hours[1]):
 		return false
@@ -898,14 +920,25 @@ func on_shift(seconds: float, t: Dictionary = {}) -> bool:
 	return _work_day(seconds, t)
 
 
+# A day-off role (days_off_work: the temple keeper; the inn and the guards keep their own plans) works the usual shift hours on a day off too.
+func _day_off_shift(rec: Dictionary) -> bool:
+	if not str(rec.get("role", "")) in cfg.get("days_off_work", []):
+		return false
+
+	var hour: float = fposmod(_now(), DAY_S) / 3600.0
+	var hours: Array = shift_hours(town_of(str(rec.get("town", ""))))
+	return hour >= float(hours[0]) and hour < float(hours[1])
+
+
 # The work shift, [start hour, end hour] (Dave 21 Dec 2026: "Workers only work from an hour after sun up until an hour before sundown"):
 # sunrise + work_sun_margin_h to sunset - work_sun_margin_h (sunset is as far after noon as sunrise is before it), so the shift follows the
 # seasons. No sun (tests): work_hours.
-func shift_hours() -> Array:
+func shift_hours(t: Dictionary = {}) -> Array:
 	if not sunrise_now.is_valid() or not cfg.has("work_sun_margin_h"):
 		return cfg.get("work_hours", [7, 18])
 
-	var rise: float = float(sunrise_now.call(NAN))
+	var z: float = float(t["centre"]["stone"][1]) if t.has("centre") else (float(t["z"]) if t.has("z") else NAN)   # the town's own sun (survival audit 22 Dec 2026: a town north of the equator kept the southern starter's sun, half a year out)
+	var rise: float = clampf(float(sunrise_now.call(z)), 4.0, 8.0)   # a polar day or night still gives a working shift
 	var margin: float = float(cfg["work_sun_margin_h"])
 	return [rise + margin, 24.0 - rise - margin]
 
@@ -914,7 +947,13 @@ func shift_hours() -> Array:
 # day 1 is the day the flag went in, days_off are the week's days counted from 0 there. No town: the world's own day count.
 func _work_day(seconds: float, t: Dictionary = {}) -> bool:
 	var day: int = _day(seconds) - (_day(float(t["founded_s"])) if t.has("founded_s") and bool(cfg.get("week_from_founding", true)) else 0)
-	return not (cfg.get("days_off", []) as Array).map(func(d): return int(d)).has(posmod(day, int(cfg.get("week_days", 7))))   # JSON numbers are floats: [5.0, 6.0].has(5) is false (Lane A #2709: the town had no days off)
+	var week_day: int = posmod(day, int(cfg.get("week_days", 7)))
+
+	for d in cfg.get("days_off", []):
+		if int(d) == week_day:
+			return false   # JSON numbers are floats: compared as ints (Lane A #2709: [5.0, 6.0].has(5) is false, the town had no days off)
+
+	return true
 
 
 # The worker day (design plan stage 6, "Worker day cycle"): on a work day the staff eat breakfast (day.breakfast hours) before the shift and
@@ -925,7 +964,7 @@ func _meal_now(rec: Dictionary, seconds: float) -> String:
 		return ""
 
 	var hour: float = fposmod(seconds, DAY_S) / 3600.0
-	var shift: Array = shift_hours()   # breakfast the hour before the shift, dinner day.dinner_h hours after it
+	var shift: Array = shift_hours(town_of(str(rec.get("town", ""))))   # breakfast the hour before the shift, dinner day.dinner_h hours after it
 	var breakfast: Array = [float(shift[0]) - 1.0, float(shift[0])]
 	var dinner: Array = [float(shift[1]), float(shift[1]) + float(cfg.get("day", {}).get("dinner_h", 4.0))]
 
@@ -993,7 +1032,8 @@ func fire_spot(rec: Dictionary) -> Vector3:
 		return stand_spot(rec)
 
 	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
-	var seat: Vector2 = stone + Vector2.from_angle(float(int(rec["slot"])) * TAU / 9.0) * float(cfg.get("day", {}).get("fire_ring_m", 4.0))
+	var slot: int = int(rec["slot"])
+	var seat: Vector2 = stone + Vector2.from_angle((float(slot % 9) + 0.5 * float(floori(slot / 9.0))) * TAU / 9.0) * (float(cfg.get("day", {}).get("fire_ring_m", 4.0)) + 1.2 * float(floori(slot / 9.0)))   # nine a ring; the next ring 1.2 m out, turned half a seat
 	return _v3(seat)
 
 
@@ -1014,7 +1054,7 @@ func plan(npc: Dictionary) -> Dictionary:
 	if not is_nan(fy):
 		out["floor_y"] = fy   # inside the inn: he walks on its floor, not the ground under it (server_npcs)
 
-	if str(npc.get("hold", [])) != str(npc["want_hold"]):
+	if npc.get("hold", []) != npc["want_hold"]:
 		npc["hold"] = npc["want_hold"]
 		_roster_due = true   # every client hears the roster again (tick, at most every roster_push_s)
 
@@ -1027,36 +1067,58 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 	if rec.is_empty():
 		return {"away": true}
 
+	if healer.sick_kind(str(npc["id"])) != "":   # sick: on their bed, awake, so a healer can talk to them (town_healer.gd)
+		var t_sick: Dictionary = town_of(str(rec["town"]))
+		TownEvening.leave_seat(self, t_sick, str(rec["id"]))   # an inn seat held this evening is let go
+		var rest: Dictionary = _night(t_sick, rec, npc) if str(t_sick.get("inn", {}).get("state", "")) == "built" or not t_sick.has("centre") else _camp_night(t_sick, rec, npc)   # no inn yet: their camp bed round the founding stone, never away
+
+		if bool(rest.get("sleep", false)):
+			rest.erase("sleep")
+			rest["sit"] = true
+
+		return rest
+
 	if str(rec["role"]) == "guard":
 		return _guard_plan(rec, npc)
 
 	if str(rec["role"]) == "innkeeper":
 		return _innkeeper_plan(rec, npc)
 
-	if not on_shift(_now(), town_of(str(rec["town"]))):
+	if not on_shift(_now(), town_of(str(rec["town"]))) and not _day_off_shift(rec):
 		var camp: Dictionary = _front_camp(town_of(str(rec["town"])), rec, npc)
 
 		if not camp.is_empty():
 			return camp   # a far front: the work week at its camp
 
 		var hour_now: float = fposmod(_now(), DAY_S) / 3600.0
-		var daylight: bool = hour_now >= float(shift_hours()[0]) and hour_now < float(shift_hours()[1])   # a day off (Dave 21 Dec 2026: they all slept on into the day)
+		var sh: Array = shift_hours(town_of(str(rec["town"])))
+		var daylight: bool = hour_now >= float(sh[0]) and hour_now < float(sh[1])   # a day off (Dave 21 Dec 2026: they all slept on into the day)
 
-		if _meal_now(rec, _now()) == "" and not daylight:
-			var t_home: Dictionary = town_of(str(rec["town"]))
+		var t_home: Dictionary = town_of(str(rec["town"]))
+		var meal: String = _meal_now(rec, _now())
+		var evening: bool = TownEvening.out_now(self, t_home, rec) if cfg.has("evening") else meal == "dinner"   # an hour or two out after work (Dave 22 Dec 2026)
+		var inn_built: bool = str(t_home.get("inn", {}).get("state", "")) == "built"
+		var block: String = "%d:%s" % [_day(_now()), "evening" if evening else ("day" if daylight else meal)]
+		var to_fire: bool = inn_built and t_home.has("centre") and (evening or daylight) and meal != "breakfast" and free_time.pick(rec, block, ["inn", "fire"]) == "fire"   # R0: shy or civic staff may keep to the fire
+		var inn_seat: Array = TownEvening.take_seat(self, t_home, rec, npc["pos"]) if (evening or daylight or meal == "breakfast") and inn_built and not to_fire else []
 
-			if str(t_home.get("inn", {}).get("state", "")) == "built" or not t_home.has("centre"):
+		if to_fire:
+			TownEvening.leave_seat(self, t_home, str(rec["id"]))
+
+		if not (evening or daylight or meal == "breakfast") or (inn_built and inn_seat.is_empty() and not to_fire):   # bed time, or the inn has no free seat: home
+			TownEvening.leave_seat(self, t_home, str(rec["id"]))
+
+			if inn_built or not t_home.has("centre"):
 				var pack: Dictionary = _camp_pack_up(t_home, rec, npc) if t_home.has("centre") else {}
 				return pack if not pack.is_empty() else _night(t_home, rec, npc)   # off shift: asleep at home, else in the inn
 
 			return _camp_night(t_home, rec, npc)   # no inn yet: they camp round the founding stone
 
-		var inn_seat: Array = _inn_seat(rec)
-
-		if not inn_seat.is_empty():   # once the inn stands, meals and days off are spent at its tables, where players meet them (inn_staff.tables)
+		if not inn_seat.is_empty():   # once the inn stands, meals, evenings and days off are spent at its tables: the nearest free seat
 			if Vector2(inn_seat[0].x - npc["pos"].x, inn_seat[0].z - npc["pos"].z).length() > 0.6:
 				return {"goal": _via_road(rec, npc, inn_seat[0]), "mps": 1.3}
 
+			TownEvening.sat_down(self, t_home, rec)
 			return {"face": inn_seat[1], "sit": true}
 
 		var seat: Vector3 = fire_spot(rec)
@@ -1067,9 +1129,13 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		if Vector2(seat.x - npc["pos"].x, seat.z - npc["pos"].z).length() > 0.6:
 			return {"goal": _via_road(rec, npc, seat), "mps": 1.3}
 
+		TownEvening.sat_down(self, t_home, rec, false)   # no inn yet, or a fire pick (R0): the evening at the town fire, no drink from the inn shelf
 		var tt: Dictionary = town_of(str(rec["town"]))
 		var mid: Vector2 = Vector2(float(tt["centre"]["stone"][0]), float(tt["centre"]["stone"][1])) if tt.has("centre") else Vector2(float(tt["x"]), float(tt["z"]))
 		return {"face": Vector3(mid.x, seat.y, mid.y), "work": false}   # a meal at the fire, or a day off spent awake by it
+
+	if not evening_seats.is_empty():
+		TownEvening.leave_seat(self, town_of(str(rec["town"])), str(rec["id"]))   # on shift: the inn seat is free again
 
 	if str(rec["role"]) == "fisher" and paid_today(str(rec["id"])):   # unpaid on a short-funds day: no trap round (as the order roles)
 		return _fisher_plan(town_of(str(rec["town"])), rec, npc)   # his trap round (T6), not the order board
@@ -1203,11 +1269,19 @@ func _hold_for(rec: Dictionary, order: Dictionary) -> Array:
 func _guard_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 	var t: Dictionary = town_of(str(rec["town"]))
 	var hour: float = fposmod(_now(), DAY_S) / 3600.0
-	var hours: Array = shift_hours()
+	var hours: Array = shift_hours(t)
 	var day: bool = hour >= float(hours[0]) and hour < float(hours[1])
 	var k: int = _guard_index(t, str(rec["id"]))
 
-	var paid: bool = int(rec.get("paid_day", -1)) >= _day(_now()) - (1 if hour < float(hours[0]) else 0)   # the night after midnight belongs to the day he was paid (wages come at 7:00)
+	var pay_day: int = _day(_now()) - (1 if hour < float(hours[0]) else 0)   # the night after midnight belongs to the day he was paid (wages come at 7:00)
+
+	for _i in int(cfg.get("week_days", 7)):   # no wages on a day off, but the guards work it (Dave 22 Dec 2026): the last work day's pay holds
+		if _work_day((float(pay_day) + 0.5) * DAY_S, t):
+			break
+
+		pay_day -= 1
+
+	var paid: bool = int(rec.get("paid_day", -1)) >= pay_day
 
 	if t.is_empty() or not t.has("centre"):
 		return {"away": true}
@@ -1337,6 +1411,9 @@ func _innkeeper_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 		return {"away": true}
 
 	if not inn_shift_now(t, str(rec["id"]), _now()):
+		if _home_of(t, str(rec["id"])) != "":
+			return _night(t, rec, npc)   # NPC families H2: a married innkeeper sleeps at home and walks to the inn for the shift
+
 		var rest: Vector3 = _inn_spot(t, ic.get("rest_at", [0.0, 0.0]))   # off shift he walks off to the stairs (the rooms upstairs), then is away there
 
 		if Vector2(rest.x - npc["pos"].x, rest.z - npc["pos"].z).length() > 0.8 and Vector2(counter.x - npc["pos"].x, counter.z - npc["pos"].z).length() < 20.0:
@@ -1753,16 +1830,13 @@ func _spot_in(t: Dictionary, w: String, local: Array) -> Vector3:
 	return base + Vector3(float(local[0]), dy, float(local[1])).rotated(Vector3.UP, deg_to_rad(float(b.get("yaw", 0.0))))
 
 
-# A staff member's seat at the inn's tables, by slot: [seat, the table's middle to face], or [] before the inn stands. Four seats a table
-# (inn_staff.tables: each table's middle in the plan's frame, the benches 0.65 m either side, two places 0.3 m apart on each).
-func _inn_seat(rec: Dictionary) -> Array:
+# Seat `slot` of the inn's tables (four a table, in table order): [seat, the table's middle to face], or [] (no such table, no inn site).
+func seat_spot(t: Dictionary, slot: int) -> Array:
 	var tables: Array = cfg.get("inn_staff", {}).get("tables", [])
-	var t: Dictionary = town_of(str(rec.get("town", "")))
 
-	if tables.is_empty() or str(t.get("inn", {}).get("state", "")) != "built":
+	if slot < 0 or (slot >> 2) >= tables.size():
 		return []
 
-	var slot: int = posmod(int(rec.get("slot", 0)), tables.size() * 4)
 	var table: Array = tables[slot >> 2]
 	var k: int = slot % 4
 	var seat: Vector3 = _inn_spot(t, [float(table[0]) + (0.3 if k % 2 == 0 else -0.3), float(table[1]) + (0.65 if k < 2 else -0.65)])
@@ -1982,7 +2056,9 @@ func tick(_delta: float) -> void:
 			t["paydays"] = int(t["paydays"]) + 1   # pay days since the founding (_buy_reserve); an old town has none
 		TownTrades.ledger_day(self, t, today - 1)
 		TownTrades.stock_shelves(self, t)   # the moved vendors' shelves: town-made goods only   # the trades ledger: a row a tradesperson for the day worked
+		healer.day(t)   # the long sick get well alone; new sickness up to the town's most (town_healer.gd), before the day's wage line
 		_log(t, "day %d wages paid; funds %d copper%s" % [today, int(t["funds_copper"]), "; unpaid: " + ", ".join(unpaid) if not unpaid.is_empty() else ""])
+		family.pay_day(t)   # a house paid off from savings, before the tool and shop step (town_family.gd)
 		_reopen_tools(t)
 		_routines(t)
 		_vein_day(t, _ore_need(t))   # Tom: mine a found vein or not (ore vein plan stage 1)
@@ -1997,7 +2073,7 @@ func tick(_delta: float) -> void:
 			if paid_today(str(id)):
 				_check_tools(t, staff[str(id)], reserve)
 				if bool(cfg.get("buy_in_person", true)) and str(staff[str(id)].get("role", "")) in ["worker", "miner"]:
-					if _savings(staff[str(id)]) >= int(cfg.get("pay", {}).get("shop_min", 40)):
+					if _savings(staff[str(id)]) >= int(cfg.get("pay", {}).get("shop_min", 40)) and not family.saving(t, staff[str(id)]):   # an enterprising owner saves for the house
 						staff[str(id)]["shop_due"] = today   # he walks to the vendors' stalls to spend it (_shop_walk)
 				else:
 					_spend_savings(t, staff[str(id)])
@@ -2059,6 +2135,7 @@ func _pay_inn(t: Dictionary, rec: Dictionary) -> void:
 
 			if int(hh["owed"]) <= 0:
 				_log(t, "%s's house is paid off" % str(staff.get(str(hh["ids"][0]), {}).get("name", "")))
+				family.paid_by_days(t, hh)   # the board's Notices say so (town_family.gd)
 
 		return
 
@@ -2340,7 +2417,7 @@ func _credit_value(job: Dictionary, item: String, count: int) -> void:
 
 # The steps of this order kind in a stone-pace worker-day: the town's measure, else pay.pace_start of the full day at the step rate.
 func _pace(t: Dictionary, kind: String) -> float:
-	var wh: Array = shift_hours()
+	var wh: Array = shift_hours(t)
 	var full: float = float(cfg.get(kind + "_steps_per_hour", 30.0)) * maxf(float(wh[1]) - float(wh[0]), 1.0)
 	return maxf(float(t.get("pace", {}).get(kind, full * float(cfg.get("pay", {}).get("pace_start", 0.25)))), 1.0)
 
@@ -3035,6 +3112,20 @@ func _wear(t: Dictionary, job: Dictionary) -> void:
 
 func paid_today(id: String) -> bool:
 	return int(staff.get(id, {}).get("paid_day", -1)) >= _day(_now())
+
+
+# Days off (Dave 22 Dec 2026: "on days off the stalls are closed", "only the inn, the temples and the guards work on days off"): on a town's
+# day off its staff do not trade, except the roles in days_off_work. What the staff member says instead, or "" (open, or not town staff).
+func trade_closed(npc_id: String) -> String:
+	var rec: Dictionary = staff.get(npc_id, {})
+
+	if not rec.is_empty() and healer.sick_kind(npc_id) != "":
+		return "I am sick in bed. Come back when I am well."
+
+	if rec.is_empty() or str(rec.get("role", "")) in cfg.get("days_off_work", []) or _work_day(_now(), town_of(str(rec.get("town", "")))):
+		return ""
+
+	return str(cfg.get("say_day_off", "The shop is closed today. Come back on a work day."))
 
 
 # --- Pax's plan: the storage yard and the road to it (Dave 19 Dec 2026: at the edge of the town, on the road toward the mountains) ---
@@ -5200,8 +5291,8 @@ func _warehouse_spots(t: Dictionary, wc: Dictionary, stone: Vector2, mids: Array
 # Pax places the house blueprint, the builders build it; the worker pays a town mortgage from the wages, less a day than an inn night) ---
 
 # Once a tick, after the town's buildings: the open house's plan (one site try, not in a tick that tried another), else the next house when
-# the inn is near full (houses.start_free beds or fewer). The most senior staff with no home gets it (hired first; not houses.skip_roles),
-# with the most senior homeless staff of the other sex as partner; a staff of the other sex joins a single owner first. Funds first.
+# the inn is near full (houses.start_free beds or fewer). NPC families H2 (town_family.gd): an empty built house goes first; then a new house
+# goes to the most senior couple with no home, else the most senior single (hired first; not houses.skip_roles unless married). Funds first.
 func _houses_step(t: Dictionary, placed: bool) -> void:
 	var hc: Dictionary = cfg.get("houses", {})
 
@@ -5243,35 +5334,23 @@ func _houses_step(t: Dictionary, placed: bool) -> void:
 	for sid in t.get("staff", []):
 		var rec: Dictionary = staff.get(str(sid), {})
 
-		if not rec.is_empty() and not (hc.get("skip_roles", []) as Array).has(str(rec.get("role", ""))) and not homes.values().any(func(h): return (h["ids"] as Array).has(str(sid))):
+		if not rec.is_empty() and not family.skips_house(t, rec) and not homes.values().any(func(h): return (h["ids"] as Array).has(str(sid))):   # a married innkeeper gets a house
 			homeless.append(rec)
 
 	if homeless.is_empty():
 		return
 
 	homeless.sort_custom(func(a, b): return float(a.get("hired_s", 0.0)) < float(b.get("hired_s", 0.0)))
-	var first: Dictionary = homeless[0]
 
-	for rec in homeless:   # the most senior homeless of the other sex joins a single owner (gate review #2807: not only the first)
-		for w in homes:
-			var ids: Array = homes[w]["ids"]
-
-			if ids.size() == 1 and _sex(staff.get(str(ids[0]), {})) != _sex(rec):
-				ids.append(str(rec["id"]))
-				_log(t, "%s moves in with %s" % [str(rec.get("name", "")), str(staff.get(str(ids[0]), {}).get("name", ""))])
-				_dirty = true
-				return
-
-	if homes.size() >= int(hc.get("max", 0)) or int(t["funds_copper"]) < _wages_a_day(t) * int(hc.get("funds_days", 5)):
+	if family.take_empty(t, homeless):   # NPC families H2: an empty built house goes first
 		return
 
-	var pair: Array = [str(first["id"])]
+	var pair: Array = family.next_household(t, homeless)   # the senior couple with no house, else the senior single (no strangers paired)
 
-	for rec in homeless:
-		if _sex(rec) != _sex(first):
-			pair.append(str(rec["id"]))
-			break
+	if pair.is_empty() or homes.size() >= int(hc.get("max", 0)) or int(t["funds_copper"]) < _wages_a_day(t) * int(hc.get("funds_days", 5)):
+		return
 
+	var first: Dictionary = staff.get(pair[0], {})
 	var w: String = "house_%d" % (homes.size() + 1)
 	homes[w] = {"ids": pair, "owed": int(hc.get("price_copper", 600))}
 	t["homes"] = homes
@@ -5341,7 +5420,7 @@ func _home_of(t: Dictionary, id: String) -> String:
 
 
 func _sex(rec: Dictionary) -> String:
-	return str(rec.get("sex", "f" if is_woman(rec) else "m"))   # the women's body (town men and women, is_woman); "sex" set only by tests
+	return str(rec.get("sex", "f" if is_woman(rec) else "m"))   # "sex": set by family.fill (NPC families H2; a moved-in vendor from family.json); else the women's body (is_woman)
 
 # Whether a corner or an edge middle of the lot comes within r of a road or path piece.
 func _lot_on_road(t: Dictionary, rect: Dictionary, r: float) -> bool:
@@ -6456,6 +6535,9 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 
 	if bool(job.get("full", false)):
 		dest = _yard_unload_spot(t["yard"])
+
+		if caravan.step(t, job, cart):
+			return {"work": false}   # bandits stop the wagon on its way home (town_caravan.gd)
 	else:
 		d = _drop_of(t, int(job.get("site", 0)))
 
@@ -6481,6 +6563,11 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 			else:
 				dest = Vector2(float(d["spots"][k][0]), float(d["spots"][k][1]))
 
+			var home: Vector2 = Vector2(float(w["home"][0]), float(w["home"][1]))
+
+			if cargo.is_empty() and Vector2(cart.x, cart.z).distance_to(home) <= 30.0 and caravan.hold(t, Vector2(float(d["lane"][0]), float(d["lane"][1])), home, cart):
+				return {"work": false}   # a watched trip: the carter waits at the yard for a guard (town_caravan.gd)
+
 	if Vector2(dest.x - me.x, dest.y - me.z).length() > float(wc.get("reach_m", 2.5)):
 		if _wagon_yields(t, job, wid, cart, dest):
 			return {"work": false}   # another wagon close ahead, with the right of way: he holds the horse
@@ -6490,6 +6577,7 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 		return {"goal": _v3(way), "mps": float(wc.get("drive_mps", 1.6))}
 
 	if bool(job.get("full", false)):
+		caravan.home(t, job)   # the guards are paid by the trip's end, before the load is counted
 		_wagon_unload(t, job)
 		job.erase("full")
 		job.erase("site")
@@ -7485,11 +7573,17 @@ func _claimable(t: Dictionary, job: Dictionary) -> bool:
 		if not (job["workers"] as Array).is_empty():
 			return false
 
+		if _in_take and _board_memo.has("carts"):
+			return int(_board_memo["carts"]) < int(t.get("sleighs", 0))
+
 		var out: int = 0
 
 		for j in t.get("jobs", []):
 			if str(j.get("kind", "")) == "cart" and not (j.get("workers", []) as Array).is_empty():
 				out += 1
+
+		if _in_take:
+			_board_memo["carts"] = out
 
 		return out < int(t.get("sleighs", 0))
 
@@ -7746,7 +7840,7 @@ func _tools_over(t: Dictionary, job: Dictionary) -> bool:
 	if int(job.get("picks_made", 0)) < int(sc.get("crew_picks", 3)):
 		return false
 
-	if int(job.get("sold_day", 0)) < int(sc.get("sell_day_most", 30)) and hour < float(shift_hours()[0]) + float(sc.get("tools_hours", 3.0)):
+	if int(job.get("sold_day", 0)) < int(sc.get("sell_day_most", 30)) and hour < float(shift_hours(t)[0]) + float(sc.get("tools_hours", 3.0)):
 		return false
 
 	job["sold_day"] = 0
@@ -8536,11 +8630,20 @@ func _roads_done(t: Dictionary) -> bool:
 	if t.has("roads_todo"):
 		return false   # Pax is still planning the main roads
 
+	if _in_take and _board_memo.has("roads"):
+		return bool(_board_memo["roads"])
+
+	var done: bool = true
+
 	for j in t.get("jobs", []):
 		if str(j.get("kind", "")) in ["road", "path"] and str(j.get("state", "")) != "done" and not bool(j.get("spur", false)) and not bool(j.get("street", false)):
-			return false   # a spur (a mine's road; Lane A #2768: 36 days of town work waited on it) or a side street (town_growth.gd, R-NPC-TOWN-BUILD-ORDER) never holds the land orders
+			done = false   # a spur (a mine's road; Lane A #2768: 36 days of town work waited on it) or a side street (town_growth.gd, R-NPC-TOWN-BUILD-ORDER) never holds the land orders
+			break
 
-	return true
+	if _in_take:
+		_board_memo["roads"] = done
+
+	return done
 
 
 # The order this worker holds, or the one it takes now: the free order with the lowest prio (the one it held yesterday first), else it helps
@@ -8552,7 +8655,11 @@ func take_order(rec: Dictionary) -> Dictionary:
 	for job in tt.get("jobs", []):
 		_done_map[str(job.get("id", ""))] = str(job.get("state", "")) == "done"   # each NPC plans up to 10 times a second: the board's done list once a call
 
+	_in_take = true
+	_board_memo = {}
 	var got: Dictionary = _take_order(rec)
+	_in_take = false
+	_board_memo = {}
 	_done_map = {}
 	return got
 
@@ -8569,6 +8676,9 @@ func _take_order(rec: Dictionary) -> Dictionary:
 
 	for job in t.get("jobs", []):
 		_order_ready(job)
+
+		if str(job["state"]) == "done" and not (job["workers"] as Array).has(id):
+			continue   # a done order he is not on changes nothing below (a grown board is mostly done orders: Lane B #2765 3.3 ms a call)
 
 		var miner_builds: bool = bool(t.get("miners_build", false)) and str(rec.get("role", "")) == "miner"   # the digs are backed up (_miners_switch)
 
@@ -8645,6 +8755,7 @@ func _take_order(rec: Dictionary) -> Dictionary:
 func _put_down(t: Dictionary, job: Dictionary, id: String, why: String) -> void:
 	(job["workers"] as Array).erase(id)
 	_dirty = true
+	_board_memo.erase("carts")   # one hand fewer on a sleigh: counted again
 
 	if (job["workers"] as Array).is_empty() and str(job.get("state", "")) in ["claimed", "working"]:
 		job["state"] = "stopped"
@@ -8653,6 +8764,9 @@ func _put_down(t: Dictionary, job: Dictionary, id: String, why: String) -> void:
 
 # The order a worker holds now ({} with none).
 func order_of(rec: Dictionary) -> Dictionary:
+	if _holders.has(str(rec["town"])):
+		return (_holders[str(rec["town"])] as Dictionary).get(str(rec["id"]), {})
+
 	for job in town_of(str(rec["town"])).get("jobs", []):
 		if (job.get("workers", []) as Array).has(str(rec["id"])) and str(job.get("state", "")) != "done":
 			return job
@@ -9022,6 +9136,19 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 	if dt_h <= 0.0 or items == null:
 		return
 
+	_holders = {}
+
+	for t in (working if not working.is_empty() else towns):   # who holds which order, one board read a town (order_of, as it reads it)
+		var held: Dictionary = {}
+
+		for job in t.get("jobs", []):
+			if str(job.get("state", "")) != "done":
+				for id in job.get("workers", []):
+					if not held.has(str(id)):
+						held[str(id)] = job
+
+		_holders[str(t["id"])] = held
+
 	for t in (working if not working.is_empty() else towns):
 		for job in t.get("jobs", []):
 			if str(job.get("state", "")) != "working":
@@ -9035,6 +9162,8 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 
 			if hands > 0.0:
 				job["acc"] = minf(float(job.get("acc", 0.0)) + dt_h * float(hands) * float(cfg.get(str(job["kind"]) + "_steps_per_hour", 30.0)), 2.0 * float(cfg.get("steps_a_tick", 4)))   # no long backlog
+
+	_holders = {}   # the steps below change the board
 
 	# The steps due, until work_ms_per_tick is spent (at least one): the rest stay in "acc" for the next ticks (Lane A 19 Dec 2026: several
 	# road stations and logger steps in one tick stopped the server up to 0.1 s).
@@ -10436,6 +10565,7 @@ func reset_all() -> int:
 
 	towns = []
 	staff = {}
+	evening_seats.clear()   # town ids are given again: no old staff holds a seat in the new town
 
 	if items != null and items.has_method("clear_group_rep"):
 		items.clear_group_rep()   # G7: the next town planted reuses the ids
@@ -10456,6 +10586,10 @@ func reset_all() -> int:
 func save() -> void:
 	_dirty = false
 	_saved_ms = Time.get_ticks_msec()
+
+	if _in_set:
+		items._dirty = true   # written by the world's next save, in its file set (set_extras), with the piles it took from
+		return
 
 	if store_dir != "":
 		# Compact (no indent): a busy town's file was about 202 KB on disk for about 120 KB of data, all tabs and line breaks. A pretty older
@@ -10493,13 +10627,26 @@ func _load() -> void:
 	if store_dir == "":
 		return
 
-	var path: String = store_dir + "/" + FILE
-	ItemsScript.restore_missing(path)
+	var parsed: Variant = null
 
-	if not FileAccess.file_exists(path):
-		return
+	if items != null and typeof(items) == TYPE_OBJECT and items.has_method("read_set_file") and str(items.get("_dir")) == store_dir:
+		# town.json joins the world save's file set (building audit finding 17, 22 Dec 2026): a hard stop never keeps a wagon load or a pile
+		# take from one save and the world piles from another. Read the way the set reads its files (a save that never finished: its .prev).
+		parsed = items.read_set_file(FILE, 1)
 
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if parsed == null and FileAccess.file_exists(store_dir + "/" + FILE):
+			DirAccess.copy_absolute(store_dir + "/" + FILE, store_dir + "/" + FILE + ".bad")   # damaged or from a newer server: kept aside before the set writes over it
+
+		_in_set = true
+		items.set_extras[FILE] = func(): return {"version": 1, "towns": towns, "staff": staff}   # the set copies it on the main thread (_write_atomic)
+	else:
+		var path: String = store_dir + "/" + FILE
+		ItemsScript.restore_missing(path)
+
+		if not FileAccess.file_exists(path):
+			return
+
+		parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
 
 	if not parsed is Dictionary:
 		return

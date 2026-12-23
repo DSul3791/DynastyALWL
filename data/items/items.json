@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1815,
+	"next_number": 1816,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -504,7 +504,7 @@
 			"description": "Twine or plant fiber twisted thick, strong enough to haul and to lash a frame.",
 			"kind": "material",
 			"stack": 10000,
-			"value": 15,
+			"value": 6,
 			"look_alikes": []
 		},
 		"stone_shovel": {
@@ -2450,7 +2450,7 @@
 			"kind": "material",
 			"stack": 10000,
 			"look_alikes": [],
-			"value": 4
+			"value": 1
 		},
 		"mortar": {
 			"number": 210,
@@ -3367,7 +3367,7 @@
 			"kind": "material",
 			"stack": 10000,
 			"look_alikes": [],
-			"value": 2
+			"value": 1
 		},
 		"copper_ingot": {
 			"number": 287,
@@ -7636,7 +7636,7 @@
 				"doused_item": "iron_lantern_dark",
 				"unstackable": true,
 				"look_alikes": [],
-				"value": 71
+				"value": 38
 			},
 			"iron_lantern_dark": {
 				"number": 893,
@@ -7649,7 +7649,7 @@
 				"unstackable": true,
 				"relit_item": "iron_lantern",
 				"look_alikes": [],
-				"value": 50
+				"value": 34
 			},
 			"wooden_hanging_lantern_kit": {
 				"number": 670,
@@ -8953,6 +8953,16 @@
 				"look_alikes": [],
 				"note": "Placed piece: row states 640 (shut) and 641 (open), as window_shutters for a Window 2x2 (blueprint 515). Take-down refunds its cost."
 			},
+			"fish_mount": {
+				"number": 1815,
+				"name": "Fish mount",
+				"description": "A board for the wall that holds one fish. The fish keeps and shows its weight.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 643, hung with the hammer (blueprint 516), snug on a wall (TODO G10 slice 2). A one-fish store (structures.json trophy): never spoils, no crafting stock, no Autoload, comfort only when full. Take-down refunds its cost."
+			},
 			"tusk_mount_kit": {
 				"number": 792,
 				"retired": true,
@@ -9047,7 +9057,7 @@
 					]
 				],
 				"look_alikes": [],
-				"value": 50,
+				"value": 41,
 				"edge": true,
 				"repair_station": "brick_forge"
 			},

@@ -57,9 +57,16 @@ func _initialize() -> void:
 	_stock_pack(view)
 	_lay_out_camp(view)
 
+	view.health = 87   # set before the window is built: the You column's bars are not in the tree yet (checked below)
+	view.hunger = 98
 	var t0: int = Time.get_ticks_usec()
 	view._build_panel()
 	line("build panel (first open only)", ms_since(t0), "(includes the body model's first load, which the game warms at start)")
+	# The You column's numbers match their bars, also for values set before the bars were in the tree (a Range sends value_changed
+	# only inside the tree: Lane A pictures 22 Dec 2026 showed Health 0 and Food 0 % under full bars).
+	check(view._panel_values["Health"].text == "87" and int(view._panel_bars["Health"].value) == 87, "the You column's Health number is its bar's (%s)" % view._panel_values["Health"].text)
+	check(view._panel_values["Food"].text == "98 %", "the You column's Food number is its bar's (%s)" % view._panel_values["Food"].text)
+	check(view._panel_values["Energy"].text == "%d" % view.energy, "the You column's Energy number is set (%s)" % view._panel_values["Energy"].text)
 	view._structure_by_state(-1)   # one-time loads the game has done long before the player opens the window (structures.json, fonts, the card)
 	view._recipe_part._refresh_detail()
 
