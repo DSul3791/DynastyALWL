@@ -169,7 +169,7 @@ func refresh() -> void:
 	station = view.station_use() if view.has_method("station_use") else {}
 	_fit_slots()
 
-	if not (view.is_inside_tree() and view.get_viewport().gui_is_dragging()):   # client audit 23 Dec 2026: a re-sort under a drag moved the target; the drop's own slot message sorts again
+	if not (view.is_inside_tree() and view.get_viewport().gui_is_dragging()):   # client audit 23 Dec 2026: a re-sort under a drag moved the target; the next refresh sorts again
 		arrange_slots()
 
 	if view._weight_label != null:
