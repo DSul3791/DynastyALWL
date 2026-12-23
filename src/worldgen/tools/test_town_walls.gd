@@ -161,6 +161,10 @@ func _init() -> void:
 	walls.tick(t)
 	check(not t["wall_ring"].has("ladders"), "no sawmill yet (the Ladder costs lumber): no ladders")
 	t["works"] = ["sawmill"]
+	walls.tick(t)
+	walls.tick(t)
+	check(str(t["wall_ring"].get("ladders", {}).get("state", "")) == "laying", "with a sawmill: Pax lays the ladders a few a tick")
+	t["wall_ring"] = JSON.parse_string(JSON.stringify(t["wall_ring"]))   # a save and reload while laying: ints come back as floats
 
 	for _k in 20:
 		walls.tick(t)
@@ -186,8 +190,14 @@ func _init() -> void:
 
 	check(by_gate, "two Ladders inside the wall, one each side of the gate (%s)" % str(lids))
 	t["town_ladders"]["state"] = "built"
+	t["works"].append("town_ladders")   # as ServerTown._build_step does at the end of an order
 	walls.tick(t)
-	check(str(t["wall_ring"]["ladders"]["state"]) == "built", "the order done: the ladders stand")
+	check(str(t["wall_ring"]["ladders"]["state"]) == "built" and not t["works"].has("town_ladders"), "the order done: the ladders stand, and they count as no building for the next stage")
+	var lot_ring: Dictionary = t["wall_ring"].duplicate(true)
+	var near: Array = walls.ladder_spots(t, lot_ring)
+	t["jobs"].append({"id": "town_9_test_lot", "kind": "lot", "rect": {"x": float(near[0][0]), "z": float(near[0][1]), "dir": 0.0, "half_l": 1.5, "half_w": 1.5}})
+	check(near.size() == 2 and walls.ladder_spots(t, lot_ring).size() == 1, "a wall spot inside a lot has no wall piece: no ladder there")
+	t["jobs"].pop_back()
 	t["wall_ring"]["ladders"]["state"] = "build"
 	t["town_ladders"] = {"state": "site"}
 	walls.tick(t)

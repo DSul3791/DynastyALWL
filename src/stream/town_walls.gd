@@ -308,6 +308,7 @@ func _ladders(t: Dictionary, ring: Dictionary) -> void:
 		_lay_ladders(t, ring, lad, lc)
 	elif str(lad["state"]) == "build" and state == "built":
 		lad["state"] = "built"
+		(t.get("works", []) as Array).erase("town_ladders")   # ladders are no building: they do not count toward the town's next stage (town_growth.gd)
 		town._dirty = true
 	elif str(lad["state"]) == "build" and state == "site":   # the order's sites were taken down: laid again later
 		t.erase("town_ladders")
@@ -346,6 +347,9 @@ func _lay_ladders(t: Dictionary, ring: Dictionary, lad: Dictionary, lc: Dictiona
 	var sites: Array = lad["sites"]
 	var left: int = maxi(int(cfg().get("lay_a_tick", 6)), 1)
 
+	if not todo.is_empty():
+		town.items.crew_batch(true, town._v3(Vector2(float(ring["c"][0]), float(ring["c"][1]))), float(ring["r_mid"]) + 10.0)   # the rows near the ring read once
+
 	while left > 0 and not todo.is_empty():
 		var sp: Array = todo.pop_front()
 		left -= 1
@@ -354,6 +358,7 @@ func _lay_ladders(t: Dictionary, ring: Dictionary, lad: Dictionary, lc: Dictiona
 		if got.has("id"):
 			sites.append([int(got["id"]), snappedf(float(sp[0]), 0.1), snappedf(float(sp[1]), 0.1), snappedf(float(got["y"]), 0.1)])
 
+	town.items.crew_batch(false)
 	town._dirty = true
 
 	if not todo.is_empty():
@@ -369,7 +374,7 @@ func _lay_ladders(t: Dictionary, ring: Dictionary, lad: Dictionary, lc: Dictiona
 	lad["sites"] = []
 	lad["state"] = "build"
 	t["town_ladders"] = {"state": "build", "id": int(first[0]), "home": [first[1], first[2]], "at": [first[1], first[2]]}
-	t["jobs"].append({"id": "%s_town_ladders_build" % t["id"], "kind": "build", "works": "town_ladders", "name": "the wall ladders", "site": int(first[0]), "at": [first[1], first[2]],
+	t["jobs"].append({"id": "%s_town_ladders_build" % t["id"], "kind": "build", "works": "town_ladders", "name": "the ladder work by the gates", "site": int(first[0]), "at": [first[1], first[2]],
 		"sites": sites, "y": float(first[3]), "built_n": 0, "prio": int(lc.get("prio", 498)), "after": [], "stock": {}, "spare": {}})
 	town._order_ready(t["jobs"].back())
 	town._log(t, "Pax: %d ladders inside the wall by the gates, to shoot over it; the workers build them" % (sites.size() + 1))
