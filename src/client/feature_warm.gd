@@ -57,6 +57,7 @@ var _models_read: int = 0
 var _models_done: bool = false
 var _models_msec: int = 0
 var _model_since: int = 0              # when the file now read was asked for
+var _model_copy: Node                  # the last model copy drawn by the warm (one at a time)
 var _npc_done: bool = false            # the stand-in NPC body is made (or cannot be: no body file, headless)
 var _npc_view: Node3D                  # a stand-in NPC view: its _ready starts the NPC body and hair files
 var _box: MeshInstance3D
@@ -162,7 +163,7 @@ func _process(_delta: float) -> void:
 	if _next_file >= _files.size():
 		FreezeWatchScript.printer.line("Terrain client: feature warm: all %d recorded materials drawn (%d on their own mesh format)" % [_files.size(), _shaped])
 		_materials_done = true
-		visible = false
+		visible = is_instance_valid(_model_copy)   # a copy added this frame must still be drawn once
 		return
 
 	if took < 100:
@@ -240,7 +241,13 @@ func _model_step() -> void:
 				var t_copy: int = Time.get_ticks_msec()
 				var copy: Node = packed.instantiate()
 
+				if is_instance_valid(_model_copy):
+					_model_copy.queue_free()   # its pipelines are built; one copy at a time keeps the warm frames cheap
+
+				_model_copy = null
+
 				if copy is Node3D:
+					_model_copy = copy
 					(copy as Node3D).position = Vector3(-1.5 + 1.5 * float(_models_read % 3), -0.5, -5.0)
 					add_child(copy)
 					visible = true   # drawn at least once: the next file is asked for next frame
