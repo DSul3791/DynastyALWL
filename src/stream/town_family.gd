@@ -82,11 +82,15 @@ func age(rec: Dictionary) -> int:
 
 # The stage name of an age: the first family.json stages row whose limit is above it.
 func stage(years: int) -> String:
-	for row in cfg.get("stages", [[18, "child"], [30, "young adult"], [50, "adult"], [999, "elder"]]):
+	for row in _stages():
 		if years < int(row[0]):
 			return str(row[1])
 
 	return "elder"
+
+
+func _stages() -> Array:
+	return cfg.get("stages", [[18, "child"], [30, "young adult"], [50, "adult"], [999, "elder"]])
 
 
 # The talk window header: "Bryn Miller, 27, young adult" (a vendor: the full name only).
@@ -96,11 +100,11 @@ func said_name(t: Dictionary, rec: Dictionary) -> String:
 	return full_name(rec) if years < 0 else "%s, %d, %s" % [full_name(rec), years, stage(years)]
 
 
-# Sets the NPC's said_name (server_dialogue.gd _say sends it as the speaker). ServerTown calls this as it adds the NPC; pay days refresh it.
+# Sets the NPC's said_name (not a moved-in vendor: it keeps its own name) (server_dialogue.gd _say sends it as the speaker). ServerTown calls this as it adds the NPC; pay days refresh it.
 func tag(t: Dictionary, rec: Dictionary) -> void:
 	var npcs = town.npcs
 
-	if not t.is_empty() and npcs != null and npcs.npcs.has(str(rec.get("id", ""))):
+	if not t.is_empty() and not rec.has("vendor") and npcs != null and npcs.npcs.has(str(rec.get("id", ""))):
 		npcs.npcs[str(rec["id"])]["said_name"] = said_name(t, rec)
 
 
@@ -112,10 +116,17 @@ func ages_day(t: Dictionary) -> void:
 		if rec.is_empty():
 			continue
 
+		fill(t, rec)
 		tag(t, rec)
 		var years: int = age(rec)
 
-		if years <= int(rec.get("age_said", years)):
+		if years < 0:
+			continue
+
+		if not rec.has("age_said"):   # a record that came with its own born_day (F2 births): from now on
+			rec["age_said"] = years
+
+		if years <= int(rec["age_said"]):
 			continue
 
 		var said: int = int(rec.get("age_said", years))
@@ -163,7 +174,7 @@ func ages_said(t: Dictionary) -> String:
 
 	var parts: Array = []
 
-	for row in cfg.get("stages", []):
+	for row in _stages():
 		if counts.has(str(row[1])):
 			parts.append("%d %s" % [int(counts[str(row[1])]), str(row[1])])
 
