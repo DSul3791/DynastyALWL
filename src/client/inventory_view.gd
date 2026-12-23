@@ -1,5 +1,6 @@
 extends Node
 const TOWN_BOARD_LABEL := "Town job board"   # the job board sign's name (town.json board.label)
+const TOWN_NOTICE_LABEL := "Town notice"   # the town notice sign's name (town_notice.gd LABEL)
 const PieceLook := preload("res://src/client/piece_look.gd")
 const BuildStamp := preload("res://src/shared/build_stamp.gd")
 const RecipeFilter := preload("res://src/client/recipe_filter.gd")
@@ -1328,6 +1329,9 @@ func _probe_structure_for(id: int) -> Dictionary:
 
 	if str(_world[id].get("label", "")) == TOWN_BOARD_LABEL and not _is_chest(state):   # the town's job board (Work Bulletin, town_board.gd): E opens its page of jobs in the talk window
 		return {"prompt": "Press E to read the town's job board", "tap": func(): net.npc_talk.rpc_id(1, "board:%d" % id, -1)}
+
+	if str(_world[id].get("label", "")) == TOWN_NOTICE_LABEL and not _is_chest(state):   # the town notice by the founding stone (town_notice.gd): E reads it in the talk window
+		return {"prompt": "Press E to read the town notice", "tap": func(): net.npc_talk.rpc_id(1, "notice:%d" % id, -1)}
 
 	if _is_chest(state) and bool(_structure_by_state(state).get("stall", false)):   # R-TRADE-SALES-STALL: the server opens the store for its owner, the sale list for anyone else
 		var stall_name: String = str(_world[id].get("label", ""))
