@@ -297,6 +297,7 @@ CODE_USES = {
     "copper_drip_head": "laid from the hand (PLUMBING_DESIGN s9)",
     "agate": "sold", "amethyst": "sold", "garnet": "sold", "gold_nugget": "sold", "silver_ore": "sold",   # sell-only finds (#1469)
     "claw": "sold", "soap": "sold",
+    "snowball": "thrown at other players for fun (server_items.gd pack_snowball, SNOWBALL_PLAN.md)",
     "suet_cake": "bird food left in a Food bowl (data/animals/taming.json foods.seed, server_taming.gd)",
     "felled_trunk": "a saw cuts 8 ft and 12 ft logs off it where it lies (server_items._saw_trunk, QA #106)",
     "seeds": "bird taming food (data/animals/taming.json foods.seed) and coop feed (coops.json poultry)",
