@@ -1,0 +1,80 @@
+{
+  "build": 15023,
+  "date": "2026-12-23",
+  "new_features": [
+    "Towns grow on their own: staff farm, hunt, fish, bake, smith and trade; buy from the warehouse keeper.",
+    "Work Bulletin board in town: delivery, word, logging and mining jobs for coin.",
+    "Sales stall: fill it, set your prices; other players and town folk buy from it.",
+    "Wren the beast master sells and buys tame animals. Make a saddle and bridle (riding comes later).",
+    "Town reputation: how townsfolk greet you, and their prices, follow what you do.",
+    "Inn life: dice with the innkeeper and other players, rumours, rooms and evenings.",
+    "Winter: snow lies for days, cold weakens you without winter clothes, hot dishes warm you.",
+    "Old mines hold hoard chests guarded by bears; treasure maps lead to buried copper.",
+    "Trophies, a Fish mount, named beast bounties, skill titles, player level and missions.",
+    "Grain loop, greenhouses, beeswax candles, glass, timber beams, barn doors and triangle pieces."
+  ],
+  "fixes": [
+    {
+      "by": "*Dev",
+      "what": "Some lakes stood over their rim.",
+      "how": "Lakes settle to their lip."
+    },
+    {
+      "by": "MadTrell",
+      "what": "Cancel at the password box crashed the game.",
+      "how": "Cancel goes back to the server page."
+    },
+    {
+      "by": "*Dev",
+      "what": "Short bodies swam with the head under water.",
+      "how": "Your head stays just above the water for every body size."
+    },
+    {
+      "by": "*Dev",
+      "what": "Grass grew through pieces set on the ground.",
+      "how": "Grass stays out of every piece's footprint."
+    },
+    {
+      "by": "*Dev",
+      "what": "A chimney did not clear a higher roof.",
+      "how": "The chimney grows past the highest roof or ceiling over it."
+    },
+    {
+      "by": "*Dev",
+      "what": "Vendors lost coin above their purse limit.",
+      "how": "Coin above the limit stays."
+    },
+    {
+      "by": "*Dev",
+      "what": "New trader goods did not show on kept worlds.",
+      "how": "Hob sells the pickaxe and hoe on every world."
+    },
+    {
+      "by": "*Dev",
+      "what": "The server paused when players joined.",
+      "how": "These pauses are gone."
+    }
+  ],
+  "ideas": [
+    {
+      "by": "slayervegeta",
+      "what": "Greenhouses.",
+      "how": "Glass ceilings and metal windows make a greenhouse."
+    },
+    {
+      "by": "TINY",
+      "what": "Beeswax and honey by season.",
+      "how": "Beehives give beeswax for candles."
+    },
+    {
+      "by": "QA #173",
+      "what": "Working window shutters.",
+      "how": "Shutters open and close."
+    },
+    {
+      "by": "QA #174",
+      "what": "Ctrl + left click for favourites.",
+      "how": "A blue box marks a favourite."
+    }
+  ]
+}
