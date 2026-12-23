@@ -615,6 +615,28 @@ func npc_along(origin: Vector3, dir: Vector3, reach: float, accept: Callable) ->
 	return best
 
 
+# A blow on a townsperson at `at` (ServerItems.town_harm, G7 slice 3): for `seconds` every on-duty town guard within camp_defence raid_m
+# of it comes and stands off it, facing it (_guard_fight; foe id -1: he never strikes a player). The newest spot in reach wins.
+var _warns: Array = []   # [{pos, until}] of recent blows
+
+
+func warn(at: Vector3, seconds: float = 30.0) -> void:
+	_warns = _warns.filter(func(w): return float(w["until"]) > _t)
+	_warns.append({"pos": at, "until": _t + seconds})
+
+	for npc in npcs.values():
+		if str(npc.get("role", "")) == "guard":
+			npc["look_t"] = 0.0   # heard at once
+
+
+func _warn_near(at: Vector3, reach: float) -> Dictionary:
+	for i in range(_warns.size() - 1, -1, -1):
+		if float(_warns[i]["until"]) > _t and _flat(_warns[i]["pos"], at) <= reach:
+			return _warns[i]
+
+	return {}
+
+
 # THE raid entry point (R-NPC-CAMP-LIFE): something that means harm to the camp is coming from `centre` (the roving goblin bands'
 # raiders.on_raid passes its band's centre and the peer it hunts). For alarm_s every camp NPC within alarm_m of it takes up the defence:
 # the fighters form their line alarm_out_m out from the camp tree toward it and the others go to the tree, until a real foe comes in reach
@@ -729,6 +751,11 @@ func _guard_fight(npc: Dictionary, dt: float) -> bool:
 
 		if npc["foe"].is_empty() and _t < _alarm_until and _flat(_alarm, npc["pos"]) <= float(d.get("alarm_m", 80.0)):
 			npc["foe"] = {"id": -1, "sp": "raid", "pos": _alarm}
+
+		var w: Dictionary = _warn_near(npc["pos"], float(d.get("raid_m", 25.0))) if npc["foe"].is_empty() else {}
+
+		if not w.is_empty():
+			npc["foe"] = {"id": -1, "sp": "warn", "pos": w["pos"]}   # a blow on a townsperson: he comes and faces it, never strikes (G7 slice 3)
 
 	var foe: Dictionary = npc.get("foe", {})
 
