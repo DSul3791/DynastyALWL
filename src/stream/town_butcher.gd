@@ -263,6 +263,64 @@ func _take(t: Dictionary, item: String, n: int) -> int:
 	return got
 
 
+# What of `n` the yard (and the town's twine kit) gives now: taken. The rest the piles by the fire can give goes on `camp` as rows to fetch
+# there in person (NPC same rules, Dave 23 Dec 2026: nothing taken from afar): a raw good from its pile, twine as plant fibre to twist.
+func _take_yard(t: Dictionary, item: String, n: int, camp: Array, tag: String) -> int:
+	var got: int = town._yard_take(t, item, n)
+
+	if got < n and item == "twine":
+		var kit: Dictionary = t.get("kit", {})
+		var k: int = mini(int(kit.get("twine", 0)), n - got)
+		kit["twine"] = int(kit.get("twine", 0)) - k
+		t["kit"] = kit
+		got += k
+
+		var twists: int = mini(n - got, floori(float(town._camp_has(t, "plant_fibre")) / float(town._twine_fibre())))
+
+		if twists > 0:
+			camp.append([tag, "twine", "plant_fibre", twists * town._twine_fibre()])
+	elif got < n and town.RAW.has(item) and town._camp_has(t, item) > 0:
+		camp.append([tag, item, item, mini(n - got, town._camp_has(t, item))])
+
+	return got
+
+
+# At the piles by the fire: the job's camp rows taken in person, one pile at a time. {} when none is left; false when a pile ran short.
+func _camp_fetch(t: Dictionary, rec: Dictionary, b: Dictionary, npc: Dictionary) -> Variant:
+	var job: Dictionary = b["job"]
+	var camp: Array = job.get("camp", [])
+
+	while not camp.is_empty():
+		var row: Array = camp[0]
+		var at: Vector3 = town._camp_pile_spot(t, str(row[2]))
+
+		if _far(npc, at, 2.0):
+			return {"goal": town._via_road(rec, npc, at), "mps": 1.3}
+
+		var got: int = town._camp_take(t, str(row[2]), int(row[3]))
+		camp.pop_front()
+		town._dirty = true
+
+		if got < int(row[3]):
+			if got > 0:
+				town._camp_put(t, str(row[2]), got)   # a short pile: what he took goes back on it
+
+			return false
+
+		var n: int = got if str(row[1]) == str(row[2]) else floori(float(got) / float(town._twine_fibre()))   # twine twisted from the fibre
+
+		if str(row[0]) == "job":
+			var took: Dictionary = job["took"]
+			took[str(row[1])] = int(took.get(str(row[1]), 0)) + n
+
+	if bool(job.get("bucket_due", false)):
+		job.erase("bucket_due")
+		b["bucket"] = true
+		town._log(t, "the butcher made his bucket")
+
+	return {}
+
+
 # The raw meat jerky and smoked meat can take now (station, fuel, salt in stock, under the keep; the salt shared between them): it stays raw.
 func meat_wanted(t: Dictionary) -> int:
 	var n: int = 0
@@ -302,32 +360,39 @@ func start_recipe(t: Dictionary, b: Dictionary) -> void:
 	var sets: int = int(nx["sets"])
 	var sea: int = 0
 	var took: Dictionary = {}
+	var camp: Array = []   # [for, need item, pile item, count]: what the piles by the fire give, fetched there in person (make_step)
 
 	for need in r.get("needs", []):
 		if str(need[0]) == "sea_water":
 			sea = int(need[1]) * sets
 			continue
 
-		took[str(need[0])] = _take(t, str(need[0]), int(need[1]) * sets)
+		took[str(need[0])] = _take_yard(t, str(need[0]), int(need[1]) * sets, camp, "job")
 
-	if sea > 0 and not bool(b.get("bucket", false)):
+	var bucket_due: bool = sea > 0 and not bool(b.get("bucket", false))
+	var bucket_took: Dictionary = {}
+
+	if bucket_due:
 		for need in _recipe(str(town.cfg.get("butcher", {}).get("bucket_recipe", "bucket"))).get("needs", []):
-			_take(t, str(need[0]), int(need[1]))
-
-		b["bucket"] = true   # his own bucket, made from the town's goods (no goods out of the air)
-		town._log(t, "the butcher made his bucket")
+			bucket_took[str(need[0])] = _take_yard(t, str(need[0]), int(need[1]), camp, "bucket")   # his own bucket, made from the town's goods (no goods out of the air)
 
 	if str(row.get("fuel", "")) != "":
 		took[str(row["fuel"])] = int(took.get(str(row["fuel"]), 0)) + town._yard_take(t, str(row["fuel"]), 1)
 
-	b["job"] = {"recipe": str(row["recipe"]), "work": str(row.get("work", "")), "sets": sets, "sea": sea, "filled": 0, "took": took,
+	b["job"] = {"recipe": str(row["recipe"]), "work": str(row.get("work", "")), "sets": sets, "sea": sea, "filled": 0, "took": took, "camp": camp, "bucket_due": bucket_due, "bucket_took": bucket_took,
 		"give_up": town._now() + float(town.cfg.get("butcher", {}).get("job_most_s", 14400.0)), "day": town._day(town._now())}   # day: a job started at the shift's last tick gets a new give-up the next morning
 	town._dirty = true
 
 
 # The job ends without its product (its station or the sea gone, its recipe retired, or past job_most_s): what he took goes back to the yard.
 func _cancel_job(t: Dictionary, b: Dictionary, why: String) -> void:
-	var took: Dictionary = b.get("job", {}).get("took", {})
+	var took: Dictionary = (b.get("job", {}).get("took", {}) as Dictionary).duplicate()
+
+	if bool(b.get("job", {}).get("bucket_due", false)):   # the bucket not made yet: its goods go back too
+		var bt: Dictionary = b["job"].get("bucket_took", {})
+
+		for id in bt:
+			took[id] = int(took.get(id, 0)) + int(bt[id])
 
 	for id in took:
 		if int(took[id]) > 0:
@@ -364,6 +429,22 @@ func make_step(t: Dictionary, rec: Dictionary, b: Dictionary, npc: Dictionary) -
 		_cancel_job(t, b, "it took too long")
 		return {}
 
+	var at: Vector3 = station_spot(t, str(job.get("work", "")))
+
+	if at == Vector3.INF:
+		_cancel_job(t, b, "its station is gone")
+		return {}
+
+	if not (job.get("camp", []) as Array).is_empty() or bool(job.get("bucket_due", false)):
+		var fetch: Variant = _camp_fetch(t, rec, b, npc)
+
+		if fetch is bool:
+			_cancel_job(t, b, "the goods by the fire ran short")
+			return {}
+
+		if not (fetch as Dictionary).is_empty():
+			return fetch
+
 	if int(job.get("filled", 0)) < int(job.get("sea", 0)):
 		var sea: Vector3 = sea_spot(t)
 
@@ -383,12 +464,6 @@ func make_step(t: Dictionary, rec: Dictionary, b: Dictionary, npc: Dictionary) -
 
 		town._dirty = true
 		return {"work": true}
-
-	var at: Vector3 = station_spot(t, str(job.get("work", "")))
-
-	if at == Vector3.INF:
-		_cancel_job(t, b, "its station is gone")
-		return {}
 
 	if _far(npc, at, 1.2):
 		return {"goal": town._via_road(rec, npc, at), "mps": 1.3}

@@ -2616,13 +2616,12 @@ func _test_butcher_make(town, t: Dictionary, rec: Dictionary, npc: Dictionary, f
 	check(not b.has("job") and int(b["pack"].get("tallow", 0)) == 4, "4 sets of 2 fat: 4 tallow (%s)" % str(b["pack"]))
 	npc["pos"] = yard
 	town.butcher.plan(t, rec, npc)
-	check(str(b.get("job", {}).get("recipe", "")) == "tallow_candle" and int(b["job"]["sets"]) == 4 and town._yard_count(t, "tallow") == 0 and town._camp_has(t, "plant_fibre") == 7, "the 4 tallow on the yard, then candles: 4 sets of 1 tallow and 1 plant fibre off the camp pile (%s)" % str(b.get("job", {})))
+	check(str(b.get("job", {}).get("recipe", "")) == "tallow_candle" and int(b["job"]["sets"]) == 4 and town._yard_count(t, "tallow") == 0 and town._camp_has(t, "plant_fibre") == 11 and (b["job"]["camp"] as Array) == [["job", "plant_fibre", "plant_fibre", 4]],
+		"the 4 tallow on the yard, then candles: 4 sets of 1 tallow; the 4 plant fibre he fetches at the pile by the fire, not from afar (%s)" % str(b.get("job", {})))
 	t["butcher_shop"]["state"] = "build"
 	town.butcher.plan(t, rec, npc)
 	t["butcher_shop"]["state"] = "built"
-	check(not b.has("job") and town._yard_count(t, "tallow") == 4 and town._camp_has(t, "plant_fibre") == 7, "the shop taken down mid-job: the tallow goes back to the yard (%d); the fibre with it, to the yard" % town._yard_count(t, "tallow"))
-	town._yard_take(t, "plant_fibre", 4)
-	town._camp_put(t, "plant_fibre", 4)
+	check(not b.has("job") and town._yard_count(t, "tallow") == 4 and town._camp_has(t, "plant_fibre") == 11, "the shop taken down mid-job: the tallow goes back to the yard (%d); the fibre was never taken" % town._yard_count(t, "tallow"))
 	b.erase("job")
 	town._yard_goods(t, "98", 40)   # candles at their keep
 	town._yard_goods(t, "97", 20)   # tallow at its keep
@@ -2630,8 +2629,12 @@ func _test_butcher_make(town, t: Dictionary, rec: Dictionary, npc: Dictionary, f
 	t["places"] = {"sea": [20300.0, 5000.0, 300.0]}
 	check(str(town.butcher.next_recipe(t, b).get("row", {}).get("recipe", "")) == "sea_salt", "tallow and candles at their keep: sea salt next")
 	town.butcher.plan(t, rec, npc)
-	check(bool(b.get("bucket", false)) and town._yard_count(t, "lumber") == 0 and town._camp_has(t, "plant_fibre") == 5 and int(b["job"]["sea"]) == 10, "his own bucket made from the yard's 6 lumber and 2 twine twisted from 6 fibre, then 5 sets: 10 sea water to fill (%s)" % str(b.get("job", {})))
+	check(not bool(b.get("bucket", false)) and town._yard_count(t, "lumber") == 0 and town._camp_has(t, "plant_fibre") == 11 and int(b["job"]["sea"]) == 10, "the bucket's 6 lumber off the yard; its twine still to fetch; 5 sets: 10 sea water to fill (%s)" % str(b.get("job", {})))
 	p = town.butcher.plan(t, rec, npc)
+	check(p.has("goal") and (p["goal"] as Vector3).distance_to(town._camp_pile_spot(t, "plant_fibre")) < 0.01, "to the fibre pile by the fire for the bucket's twine (%s)" % str(p))
+	npc["pos"] = p["goal"]
+	p = town.butcher.plan(t, rec, npc)
+	check(bool(b.get("bucket", false)) and town._camp_has(t, "plant_fibre") == 5, "at the pile: 2 twine twisted from 6 fibre; his own bucket made")
 	check(p.has("goal") and absf((p["goal"] as Vector3).x - 20297.0) < 0.01, "to the sea edge, 3 m back from the sea place (%s)" % str(p))
 	npc["pos"] = p["goal"]
 	town.butcher.plan(t, rec, npc)
