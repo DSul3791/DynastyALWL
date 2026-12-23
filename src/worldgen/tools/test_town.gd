@@ -2623,7 +2623,7 @@ func _smith_round(town, t: Dictionary, job: Dictionary) -> void:
 	for _i in 12:
 		town._smith_step(t, job)
 
-		if not job.has("go") and (job.get("fetch", {}) as Dictionary).is_empty() and (job.get("made", {}) as Dictionary).is_empty() \
+		if not job.has("go") and (job.get("smith_fetch", {}) as Dictionary).is_empty() and (job.get("made", {}) as Dictionary).is_empty() \
 			and (job.get("hold", {}) as Dictionary).values().all(func(v): return int(v) <= 0):
 			return
 
@@ -3915,8 +3915,16 @@ func _init() -> void:
 	(st["jobs"] as Array).append(nail_job)
 	wet.site_need = {"copper_nails": 150}
 	check(scan_town._smith_parts_wanted(st) == ["copper_nails"] and scan_town._town_makes(st, "copper_nails") and scan_town._town_makes(st, "copper_ingot") and scan_town._town_makes(st, "charcoal"), "the site waits for 150 copper nails; the town makes nails, copper ingots and charcoal")
+	wet.item_pos[int(st["yard"]["piles"]["7"])] = Vector3(7.0, 0.0, 7.0)
+	scan_town._smith_step(st, smith_job)
+	check(str(smith_job.get("go", {}).get("item", "")) == "log" and int(wet.piles[int(st["yard"]["piles"]["7"])]) == 3, "no fuel: the smith walks to the yard's log pile for a log; the log stays there until he stands at it")
+	scan_town._smith_step(st, smith_job)
+	scan_town._smith_step(st, smith_job)
+	check(int((smith_job.get("made", {}) as Dictionary).get("charcoal", 0)) == 100 and scan_town._yard_count(st, "charcoal") == 0 and smith_job.has("go"),
+		"he burns it to 100 charcoal at the kiln and carries it: nothing on the yard before he lays it")
 	_smith_round(scan_town, st, smith_job)
-	check(scan_town._yard_count(st, "charcoal") == 100 and int(wet.piles[int(st["yard"]["piles"]["7"])]) == 2, "no fuel: the smith burns a yard log to 100 charcoal in the kiln")
+	check(scan_town._yard_count(st, "charcoal") == 100 and int(wet.piles[int(st["yard"]["piles"]["7"])]) == 2, "at the yard's goods end the 100 charcoal go down")
+	wet.item_pos.erase(int(st["yard"]["piles"]["7"]))
 	_smith_round(scan_town, st, smith_job)
 	check(scan_town._yard_count(st, "copper_ingot") == 4 and scan_town._yard_count(st, "copper_ore") == 6 and scan_town._yard_count(st, "charcoal") == 96, "he smelts 4 copper ore into 4 ingots with 4 charcoal")
 	_smith_round(scan_town, st, smith_job)
@@ -3974,13 +3982,14 @@ func _init() -> void:
 	wet.piles[int(st["yard"]["piles"]["42"])] = 40   # copper ingots in hand: the copper smelt waits
 	var smelt_needs: Array = []
 	wet.item_pos[int(st["yard"]["piles"]["45"])] = Vector3(5.0, 0.0, 5.0)
-	check(scan_town._smelt_step(st, smith_job, smelt_needs) and (smith_job.get("fetch", {}) as Dictionary).has("iron_ore") and scan_town._yard_count(st, "iron_ore") == 8,
-		"NPC same rules: the iron ore is on the yard's pile, not in his hands: a fetch, nothing smelted yet")
+	check(scan_town._smelt_step(st, smith_job, smelt_needs) and (smith_job.get("smith_fetch", {}) as Dictionary).has("iron_ore") and not smith_job.has("fetch") and scan_town._yard_count(st, "iron_ore") == 8,
+		"NPC same rules: the iron ore is on the yard's pile, not in his hands: a fetch (not the camp gatherer's \"fetch\" key), nothing smelted yet")
 	scan_town._smith_go(st, smith_job)
 	check(str(smith_job.get("go", {}).get("item", "")) == "iron_ore" and is_equal_approx(float(smith_job["go"]["at"][0]), 5.0) and scan_town._yard_count(st, "iron_ore") == 8,
 		"he walks to the ore pile; the ore stays there until he stands at it (%s)" % str(smith_job.get("go", {})))
 	check(_smelt_round(scan_town, st, smith_job, smelt_needs) and scan_town._yard_count(st, "iron_ingot") == 8 and scan_town._yard_count(st, "iron_ore") == 0, "he smelts the miners' 8 iron ore into 8 iron ingots")
 	check(_smelt_round(scan_town, st, smith_job, smelt_needs) and scan_town._yard_count(st, "glass_pane") == 2, "then fires 8 sand into 2 glass panes (4 a pane)")
+	wet.item_pos.erase(int(st["yard"]["piles"]["45"]))
 	(st["jobs"] as Array).append(nail_job)
 	wet.site_need = {"hinges": 20}
 	check(scan_town._smith_parts_wanted(st) == ["hinges"], "a site waits for 20 iron hinges: the smith wants them (Lane A #2728: the Improved smithy's list was not read)")
