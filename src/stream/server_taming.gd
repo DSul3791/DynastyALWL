@@ -28,6 +28,7 @@ var bowls: Dictionary = {}        # world id -> true: every bowl built (note, fr
 var kept: Dictionary = {}         # world id -> {kind: animal id}: the tame ones walking about it
 var lured: Dictionary = {}        # world id -> animal id walking up to it to eat
 var visitors: Dictionary = {}     # world id -> {kind: animal id}: the one of each kind being won that stays about it (bowl_home)
+const NAMED_TAG_M := 30.0   # G16 slice 2a: a named beast's name shows within this of a player (plan fun-stuff/G16_S2_NAME_TAG_PLAN.md; no farther than the eye finds it)
 var tagged: Dictionary = {}       # animal id -> [share 0..100 (100 tame, waiting to greet; -1 tame, no number), name, kind name, sex, level, owner key, order, posture]
 
 # Commands (slice 2, Dave 10 Dec 2026: hold E on a tame animal you control opens a list; "come, stay, attack, backup"; postures "passive,
@@ -849,6 +850,18 @@ func tags_for(peer: int, at: Vector3) -> Array:
 
 		var r: Array = tagged[aid]
 		out.append([int(aid), int(r[0]), str(r[1]), str(r[2]), str(r[3]), int(r[4]), is_owner(animals.animals[aid], key), str(r[6]), str(r[7])])
+
+	for aid in animals.animals:   # G16 slice 2a: a named beast near shows its name (share 0: named, not tame; an older client draws share > 0 only)
+		var a: Dictionary = animals.animals[aid]
+		var named: String = str(a.get("named", ""))
+
+		if named == "" or named.begins_with("mine_guard:") or tagged.has(aid):   # a mine guardian has no name for players
+			continue
+
+		var q: Vector3 = a["pos"]
+
+		if Vector2(q.x - at.x, q.z - at.z).length() <= NAMED_TAG_M:
+			out.append([int(aid), 0, named, str(animals.species_def(str(a["sp"])).get("name", a["sp"])), "", int(a.get("level", 0)), false, "", ""])
 
 	return out
 

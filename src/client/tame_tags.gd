@@ -20,6 +20,8 @@ const COMMANDS := [
 ]
 
 const LIFT_M := 1.6               # the number this far over the animal's feet
+const NAMED_LIFT_M := 0.3         # a named beast's name this much higher (a bear's back is higher than a hen's)
+const NAMED_RED := Color(0.9, 0.2, 0.15)   # a named beast: danger, not the green of tame
 const PICK_DEG := 12.0            # E and inspection take the tagged animal within this angle of the look
 const RED := Color(0.95, 0.15, 0.1)
 const ORANGE := Color(1.0, 0.55, 0.05)
@@ -80,14 +82,14 @@ func _process(_delta: float) -> void:
 			at[int(row[0])] = row[1]
 
 	for id in _labels.keys():
-		if not tags.has(id) or not at.has(id) or int(tags[id][0]) <= 0:
+		if not tags.has(id) or not at.has(id) or not _shows(tags[id]):
 			(_labels[id] as Label3D).queue_free()
 			_labels.erase(id)
 
 	for id in tags:
 		var share: int = int(tags[id][0])
 
-		if share <= 0 or not at.has(id):
+		if not _shows(tags[id]) or not at.has(id):
 			continue
 
 		if not _labels.has(id):
@@ -100,9 +102,22 @@ func _process(_delta: float) -> void:
 			_labels[id] = label
 
 		var l: Label3D = _labels[id]
-		l.text = str(share)
-		l.modulate = colour(share)
-		l.global_position = (at[id] as Vector3) + Vector3(0.0, LIFT_M, 0.0)
+
+		if share == 0:   # G16 slice 2a: a named beast (server_taming tags_for), its name in red
+			l.text = str(tags[id][1])
+			l.modulate = NAMED_RED
+			l.font_size = 48
+			l.global_position = (at[id] as Vector3) + Vector3(0.0, LIFT_M + NAMED_LIFT_M, 0.0)
+		else:
+			l.text = str(share)
+			l.modulate = colour(share)
+			l.font_size = 64
+			l.global_position = (at[id] as Vector3) + Vector3(0.0, LIFT_M, 0.0)
+
+
+# A row draws a label: a trust number (share 1..100), or a named beast's name (share 0 with a name).
+static func _shows(row: Array) -> bool:
+	return int(row[0]) > 0 or (int(row[0]) == 0 and str(row[1]) != "")
 
 
 # The tame animal (share -1 or 100) nearest the look within reach_m, or -1.

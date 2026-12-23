@@ -99,6 +99,16 @@ func _init() -> void:
 	check(str(a.get("named", "")) == "Old Greyjaw" and int(a.get("level", 0)) == top + 5, "a player 100 m off: it is made, level %d (top %d + 5)" % [int(a.get("level", 0)), top])
 	check(is_equal_approx(float(a.get("hp", 0.0)), 30.0 * animals.level_x(a, "hp")), "its health from the wolf's base health x its level (%.1f)" % float(a.get("hp", 0.0)))
 
+	# G16 slice 2a: its name shows to a player near (a share-0 tags row), not to one far, and never for a mine guardian.
+	items.taming.animals = animals
+	var tag_at: Vector3 = a.get("pos", Vector3.ZERO)
+	var near_rows: Array = items.taming.tags_for(1, tag_at + Vector3(20.0, 0.0, 0.0)).filter(func(r): return int(r[0]) == id)
+	check(near_rows.size() == 1 and int(near_rows[0][1]) == 0 and str(near_rows[0][2]) == "Old Greyjaw" and not bool(near_rows[0][6]), "20 m off: its name row, share 0, not the player's (%s)" % str(near_rows))
+	check(items.taming.tags_for(1, tag_at + Vector3(45.0, 0.0, 0.0)).filter(func(r): return int(r[0]) == id).is_empty(), "45 m off: no name row")
+	a["named"] = "mine_guard:test"
+	check(items.taming.tags_for(1, tag_at).filter(func(r): return int(r[0]) == id).is_empty(), "a mine guardian shows no name")
+	a["named"] = "Old Greyjaw"
+
 	# The player walks 5 km off: an ordinary wolf there is taken off, the named one stays.
 	var plain: int = animals.spawn("wolf", spot.x + 20.0, spot.y)
 	players[0] = Vector3(spot.x + 5000.0, 10.0, spot.y)
