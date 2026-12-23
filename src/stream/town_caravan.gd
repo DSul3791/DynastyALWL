@@ -22,6 +22,7 @@ var stash: Callable   # (cell [x, y], pieces [{"id", "count"}]) -> void: server_
 var pos_of: Callable  # (peer) -> Vector3, INF when not on line
 var pay: Callable     # (peer, copper) -> bool: coins into the player's purse
 var tell: Callable    # (peer, text) -> void
+var name_of: Callable   # (peer) -> the player's shown name (server_players.name_of); never the character key
 var mark: Callable    # (peers Array, on bool) -> void: server_bandits.wagon_guards (no toll of their own while with the wagon)
 
 var _host: WeakRef   # ServerTown holds this helper: a weak link back, so the two never keep each other alive
@@ -132,7 +133,13 @@ func hold(t: Dictionary, site: Vector2, yard: Vector2, cart: Vector3) -> bool:
 
 
 # A player takes the posted guard job (the Work Bulletin). The answer to show him.
-func take(t: Dictionary, peer: int, key: String, name: String) -> String:
+func take(t: Dictionary, peer: int, key: String, name: String = "") -> String:
+	if name == "":
+		name = str(name_of.call(peer)) if name_of.is_valid() else ""
+
+	if name == "":
+		name = "a guard"   # the shown name only: a character key is never written to the log
+
 	var c: Dictionary = t.get("caravan", {})
 
 	if c.is_empty() or str(c["state"]) != "posted":

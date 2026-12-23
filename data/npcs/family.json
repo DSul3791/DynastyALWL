@@ -3,5 +3,13 @@
 	"save_from": 70,
 	"news_days": 168,
 	"news_max": 8,
-	"family_names": ["Miller", "Cole", "Thatcher", "Fletcher", "Cooper", "Wright", "Mason", "Fisher", "Baker", "Carter", "Tanner", "Weaver", "Hayward", "Brook", "Ashby", "Hollin", "Marsh", "Rowan", "Underhill", "Fenwick", "Holt", "Ford", "Hartley", "Wren", "Stone", "Barrow", "Kettle", "Moss", "Ridley", "Thorne"]
+	"family_names": ["Miller", "Cole", "Thatcher", "Fletcher", "Cooper", "Wright", "Mason", "Fisher", "Baker", "Carter", "Tanner", "Weaver", "Hayward", "Brook", "Ashby", "Hollin", "Marsh", "Rowan", "Underhill", "Fenwick", "Holt", "Ford", "Hartley", "Wren", "Stone", "Barrow", "Kettle", "Moss", "Ridley", "Thorne"],
+	"note2": "Slice H2 couples (plan 5.2, 5.3): a single with stay_days game days in the town takes one best match each pay day: score = 100 - the sociability gap + near_bonus (same house, both at the inn, or the same role) + (the average compassion - 50); a score of match_from or more weds on a roll of (score - match_from) / chance_div (score 70: 4% a pay). Same-sex: the single also looks at its own sex on a same_sex roll a pay. wants: 0 to 2 children, +1 when the couple's average compassion and sociability is warm_from or more. vendor_sex: the sex of each beach vendor who may move into a town (npcs.json bodies name a model). Thread picks, open to Dave.",
+	"stay_days": 7,
+	"match_from": 50,
+	"chance_div": 500,
+	"near_bonus": 20,
+	"same_sex": 0.1,
+	"warm_from": 60,
+	"vendor_sex": {"marga": "f", "kesska": "f"}
 }

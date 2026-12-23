@@ -115,7 +115,7 @@ func dragon_sighting() -> int:
 	return told
 
 
-# G9 the Harvest Festival (world_events.json harvest): on its day of the year, from the first hour the server sees, every player online hears
+# G9 the Harvest Festival (world_events.json harvest): on its day of the year, from the first hour with a player online, every player online hears
 # the line; once a game year. The prices are TradePrices.festival_mult.
 func _harvest_festival(day: int) -> void:
 	var hv: Dictionary = cfg.get("harvest", {})
@@ -124,9 +124,14 @@ func _harvest_festival(day: int) -> void:
 	if hv.is_empty() or posmod(day, 365) != int(hv.get("day_of_year", -1)) or year == told_year or not peer_positions.is_valid() or not say.is_valid():   # starter-calendar: the festival is one island-wide calendar date, not a season by place (open to Dave)
 		return
 
+	var online: Variant = peer_positions.call()
+
+	if online.is_empty():
+		return   # survival audit 22 Dec 2026: nobody online at the day's first hour used up the year's line; the next hour of the day tries again
+
 	told_year = year
 
-	for peer in peer_positions.call():
+	for peer in online:
 		say.call(int(peer), str(hv.get("line", "Today is the Harvest Festival!")))
 
 	if save_soon.is_valid():

@@ -10,6 +10,9 @@ const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file
 const SkillWeb := preload("res://src/shared/skill_web.gd")   # NOT_READY: a trainer's "not ready yet"
 const BanditsScript := preload("res://src/stream/server_bandits.gd")   # way_words: "about 1.5 km north" (inn_rumour)
 const InnGamesScript := preload("res://src/stream/inn_games.gd")   # dice between players at a table ("dice:<table id>" pages)
+const InnFeastScript := preload("res://src/stream/inn_feast.gd")   # the Midwinter Feast at the inn (effect inn_feast)
+const InnWeekScript := preload("res://src/stream/inn_week.gd")   # the week's winners at the inn's tables (effect inn_week)
+const InnCardsScript := preload("res://src/stream/inn_cards.gd")   # Twenty-one and dice with a townsman seated at the inn (effect table_game)
 
 const TALK_RANGE_M := 4.5
 const PACE_MSEC := 250
@@ -25,12 +28,18 @@ var router
 var trade                    # ServerTrade: {"open_shop": true} opens the NPC's shop
 var inn_room: Callable       # (peer, npc id) -> what the innkeeper says: {"inn_room": true} rents a bed at the town's inn (ServerTown.inn_room)
 var temple: Callable         # (peer, npc id, what) -> what the temple keeper says: {"temple": "meal" or "give"} (town_temple.gd talk)
+var sick_talk: Callable      # (peer, npc id, choice) -> {"text", "choices", "end"} while that town person is sick, else {} (town_healer.gd talk)
 var board_talk: Callable     # (peer, "board:<sign id>", choice): the town job board's page (town_board.gd talk); it sends its own lines
 var board_effect: Callable   # (peer, npc id, what) -> what a staff member says: {"board": "deliver" or "word"} (town_board.gd effect)
 var _line_over: String = ""  # an effect's own answer, said in place of the node's text (_apply)
 var _rumours: Dictionary = {}   # town.json inn_staff.rumours, read once (inn_rumour)
 var dice_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # the inn's dice (inn_dice); a test seeds it
+var inn_feast = InnFeastScript.new()   # the Midwinter Feast: a dish for the table, a hot plate back (inn_feast.gd)
 var inn_games = InnGamesScript.new()   # dice between players at a table: its own pages in the talk window (inn_games.gd)
+var inn_week = InnWeekScript.new()   # the week's winners at the tables, saved in dice_week.json (inn_week.gd)
+var inn_cards = InnCardsScript.new()   # table games with a seated townsman: its own pages in his talk window (inn_cards.gd)
+var town = null             # ServerTown (evening seats, staff purses) for inn_cards; terrain_server wires it, may be null
+var _own_page: bool = false   # an effect sent its own page (table_game): the node line is not sent
 var _dice_games: Dictionary = {}   # player key -> [game day, games played that day] (inn_dice; not saved)
 var hour_now: Callable
 var send_say: Callable      # (peer, npc_id, name, text, voice_id, choices PackedStringArray, ends bool)
@@ -49,6 +58,7 @@ var _last_msec: Dictionary = {}
 
 func setup(store_dir: String) -> void:
 	_dir = store_dir
+	inn_week.setup(_dir)
 	static_provider = StaticProvider.new()
 	static_provider.load_dir()
 	router = Router.new()
@@ -96,10 +106,16 @@ func clear_flag(key: String, npc_id: String, flag: String) -> void:
 		_save()
 
 
+# The server closes: open table-game hands are played out before the pack and the town are saved (terrain_server _exit_tree).
+func settle_tables() -> void:
+	inn_cards.settle_all(self)
+
+
 func peer_left(peer: int) -> void:
 	_sessions.erase(peer)
 	_last_msec.erase(peer)
 	inn_games.peer_left(peer)
+	inn_cards.walked_off(self, peer)
 
 
 # A talk request: choice -1 opens, otherwise the index of a choice in the line last shown. Anything out of range, too fast, for
@@ -124,8 +140,9 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 	var npc: Dictionary = npcs.npcs[npc_id]
 
 	if npc["dormant"] or not npc["placed"] or bool(npc.get("away", false)) or (npc.has("ghost") and bool(npc.get("hidden", false))) or Vector2(npc["pos"].x - at.x, npc["pos"].z - at.z).length() > float(npc.get("talk_m", TALK_RANGE_M)):   # a ghost by day is not there; a dragon is talked to from beside its great body
-		var was_talking: bool = choice >= 0 and str(_sessions.get(peer, {}).get("npc", "")) == npc_id
+		var was_talking: bool = choice >= 0 and (str(_sessions.get(peer, {}).get("npc", "")) == npc_id or inn_cards.active(peer, npc_id))
 		_sessions.erase(peer)
+		inn_cards.walked_off(self, peer)   # an open hand is played out as "Stand"
 
 		if was_talking:   # the NPC walked off (town staff keep their rounds) or the player was moved: say so and end the talk, never a dead window
 			_say(peer, npc, "%s is too far away to hear you." % str(npc["name"]), str(npc["voice"]), [], true)
@@ -138,6 +155,11 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 		return
 
 	_last_msec[peer] = now
+
+	if inn_cards.takes(self, peer, npc_id, choice):   # a choice on a table game page (an old hand with someone else is settled first)
+		inn_cards.pick(self, peer, npc_id, choice)
+		return
+
 	var no: String = str(refuse.call(peer, npc_id, true)) if refuse.is_valid() else ""
 
 	if no != "":   # a goblin tribe member that will not talk now (angry, hidden, a weapon on show, rushed): it says why, and the talk ends
@@ -165,6 +187,17 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 
 		return
 
+	var sick: Dictionary = sick_talk.call(peer, npc_id, choice) if sick_talk.is_valid() else {}
+
+	if not sick.is_empty():   # a sick town person says what they need; a choice gives that cure (the healer's rounds)
+		if bool(sick["end"]):
+			_sessions.erase(peer)
+		else:
+			_sessions[peer] = {"npc": npc_id, "node": "sick", "map": []}
+
+		_say(peer, npc, str(sick["text"]), str(npc["voice"]), sick["choices"], bool(sick["end"]))
+		return
+
 	if choice < 0:
 		line = provider.open(npc_id, ctx)
 		items.note_talked(peer, npc_id)   # camp goals: a conversation with this NPC began (talked)
@@ -190,7 +223,13 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 		return
 
 	_line_over = ""
+	_own_page = false
 	_apply(peer, key, npc_id, line.get("effects", []))
+
+	if _own_page:   # table_game sent its own page in this talk window
+		_own_page = false
+		_sessions.erase(peer)
+		return
 
 	if _line_over != "":
 		line["text"] = _line_over
@@ -276,6 +315,13 @@ func _apply(peer: int, key: String, npc_id: String, effects: Array) -> void:
 
 				if heard != "":
 					_line_over = heard   # else the node's own "No news today."
+		elif e.has("inn_week"):   # G17 slice 3c: the innkeeper names the week's winners at the tables (inn_week.gd)
+			_line_over = inn_week.board_line()
+		elif e.has("table_game"):   # G17 slice 3b: Twenty-one or dice with a townsman seated at the inn (inn_cards.gd)
+			inn_cards.open(self, peer, key, npc_id)
+			_own_page = true
+		elif e.has("inn_feast"):   # the Midwinter Feast: the innkeeper takes a dish and gives a hot plate (inn_feast.gd)
+			_line_over = inn_feast.serve(self, peer, key, npc_id)
 		elif e.has("inn_dice"):   # G17 inn life slice 2: a game of dice with the innkeeper for a copper stake (inn_dice)
 			_line_over = inn_dice(peer, key, clampi(int(e["inn_dice"]), 1, MAX_STAKE))
 		elif e.has("wanted_order"):   # today's jobs (shops.json or bounties.json wanted_orders): fill those the pack holds, hear the rest
@@ -424,6 +470,7 @@ func inn_dice(peer: int, key: String, stake: int) -> String:
 
 	if a > b:
 		items.add_coins(peer, stake * 2, "reward")
+		inn_week.note_win(items, peer, stake)
 		return throws + " You win %d copper. Well thrown!" % stake
 
 	if a == b:
