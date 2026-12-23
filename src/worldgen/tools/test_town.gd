@@ -2609,8 +2609,8 @@ func _test_tool_care() -> void:
 	var town = _make()[0]
 	var fi := ToolItems.new()
 	town.items = fi
-	fi.stores = {5: {"copper_ingot": 1}, 6: {"iron_ingot": 0}}
-	var t: Dictionary = {"id": "tc", "staff": ["tc_w"], "jobs": [], "log": [], "funds_copper": 0, "works": ["blacksmith"], "crates": {"copper_ingot": 5, "iron_ingot": 6}}
+	fi.stores = {5: {"copper_ingot": 1}, 6: {"iron_ingot": 0}, 9: {"stick": 20}}
+	var t: Dictionary = {"id": "tc", "staff": ["tc_w"], "jobs": [], "log": [], "funds_copper": 0, "works": ["blacksmith"], "crates": {"copper_ingot": 5, "iron_ingot": 6, "stick": 9}}
 	town.towns = [t]
 	var w: Dictionary = {"id": "tc_w", "town": "tc", "role": "worker", "name": "Ann"}
 	town.staff = {"tc_w": w}
@@ -2628,7 +2628,7 @@ func _test_tool_care() -> void:
 	town._smith_step(t, job)
 	var store: Array = t.get("tool_store", [])
 	check(bin.is_empty() and store.size() == 1 and is_equal_approx(float(store[0]["uses"]), 1800.0) and int(fi.stores[5]["copper_ingot"]) == 0 and int(t.get("tools_mended", 0)) == 1,
-		"the smith mends it with the warehouse's copper ingot (the stick free): full uses, into the store (%s)" % str(store))
+		"the smith mends it with the warehouse's copper ingot and a stick: full uses, into the store (%s)" % str(store))
 	t["works"] = ["blacksmith", "blacksmithy"]
 	t["tool_store"] = []
 	w["tools"] = (w["tools"] as Array).filter(func(tool): return str(tool["class"]) != "axe")
@@ -3645,6 +3645,8 @@ func _init() -> void:
 
 	check(ssteps == 3 and (st["works"] as Array).has("blacksmith") and str(st["blacksmith"]["state"]) == "built", "the smithy stands (%d steps)" % ssteps)
 	scan_town._start_smith(st)
+	st["camp_piles"] = {"stick": 950}   # the sticks the smith gathered by hand (NPC same rules, Dave 23 Dec 2026)
+	wet.piles[950] = 20
 	var smith_job: Dictionary = (st["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "smith")[0]
 	var hand: Dictionary = scan_town._hire_role(st, "worker")
 	hand["tools"] = []
@@ -3960,9 +3962,13 @@ func _init() -> void:
 	check(scan_town._no_source(ht, [["bronze_ingot", 4]]) == "tin_ingot" and scan_town._no_source(ht, [["horn_pane", 1]]) == "horn_pane", "bronze ingots are made from copper and tin ingots (part_recipes): no tin on a shelf list, no bronze")
 	mill_trade.stocked = ["iron_ingot", "copper_ingot", "tin_ingot"]
 	check(scan_town._no_source(ht, [["bronze_ingot", 4], ["stick", 3]]) == "", "with tin on a shelf list the bronze has a source")
+	check(scan_town._build_take(ht, stuck, "stick", 5) == 0 and str(stuck.get("fetch", "")) == "stick", "no sticks by the fire: none from nothing; a worker goes for them (Dave 23 Dec 2026)")
+	stuck.erase("fetch")
 	wet.site_need = {"stick": 5}
+	ht["camp_piles"] = {"stick": 951}
+	wet.piles[951] = 5
 	scan_town._step_job(ht, stuck)
-	check(int(wet.site_need["stick"]) == 0, "the workers gather the sticks at no cost")
+	check(int(wet.site_need["stick"]) == 0 and int(wet.piles[951]) == 0, "the 5 sticks the workers gathered come off their pile by the fire")
 	wet.site_need = {}
 
 	# One wagon (Dave 20 Dec 2026): with 3 days of hauling backed up at the digs the miners build; below a day they mine again.

@@ -2858,8 +2858,8 @@ func _tools_wanted(t: Dictionary) -> Dictionary:
 # 3. with the smelter: smelt_a_step ore off the yard's piles into ingots (works.smelter.smelt: 1 ore and 1 fuel an ingot, as the smelter's jobs)
 #    while the yard holds fewer than keep_ingots of them;
 # 4. with the kiln: one yard log to charcoal (works.kiln.charcoal_a_log) while the yard holds fewer than keep_charcoal.
-# His ingots, fuel and the rest come off the yard's piles, then his order's stock (Tom buys them, _buy_for_builds); the sticks he cuts himself
-# (thread pick, open to Dave: no cost). Nothing to do with what he has: the order lists what he lacks for Tom ("needs") and waits for the day.
+# His ingots, fuel and the rest come off the yard's piles, then his order's stock (Tom buys them, _buy_for_builds); the sticks he gathers
+# himself onto the pile by the fire (gather_goods, _gather_hand; NPC same rules, Dave 23 Dec 2026). Nothing to do with what he has: the order lists what he lacks for Tom ("needs") and waits for the day.
 func _smith_step(t: Dictionary, job: Dictionary) -> bool:
 	var want: Dictionary = _tools_wanted(t)
 	var needs: Array = []
@@ -3000,7 +3000,7 @@ func _can_mend(t: Dictionary, station: String) -> bool:
 
 
 # The smith mends the first handed-in tool he has the repair costs for (as the player's repair: items.json repair at its station; the sticks
-# are free, works.blacksmith.free): its uses go back to its durability and it goes into the tool store. What he lacks goes on `needs` for Tom.
+# he gathers himself, gather_goods): its uses go back to its durability and it goes into the tool store. What he lacks goes on `needs` for Tom.
 func _mend_step(t: Dictionary, job: Dictionary, needs: Array) -> bool:
 	var bin: Array = t.get("tool_repair", [])
 
@@ -3130,29 +3130,26 @@ func _town_makes(t: Dictionary, item: String) -> bool:
 # One craft of recipe r (times `times` for the needs list) from the smith's stock and the yard's piles: true when made (its needs taken). Short:
 # what he lacks goes on `needs` for Tom (not a part he makes himself: that he makes first, _smith_parts_wanted).
 func _smith_craft(t: Dictionary, job: Dictionary, r: Dictionary, needs: Array, times: int) -> bool:
-	var free: Array = cfg.get("works", {}).get("blacksmith", {}).get("free", ["stick"])
 	var short: bool = false
 
 	for need in r["needs"]:
 		var nid: String = str(need[0])
-
-		if free.has(nid):
-			continue
-
-		var have: int = int(job.get("stock", {}).get(nid, 0)) + _yard_count(t, nid)
+		var by_hand: bool = _hand_gathered(job, nid)
+		var have: int = int(job.get("stock", {}).get(nid, 0)) + _yard_count(t, nid) + (_camp_count(t, nid) if by_hand else 0)
 
 		if have < int(need[1]):
 			short = true
 
-			if not _smith_makes(t, nid):
+			if by_hand and t.has("centre"):
+				job["fetch"] = nid   # he goes for the sticks himself (_gather_hand; NPC same rules, Dave 23 Dec 2026)
+			elif not _smith_makes(t, nid):
 				needs.append([nid, int(need[1]) * maxi(times, 1) - _yard_count(t, nid)])   # T2 review: Tom takes the order's stock off himself (_buy_for_builds)
 
 	if short:
 		return false
 
 	for need in r["needs"]:
-		if not free.has(str(need[0])):
-			_smith_take(t, job, str(need[0]), int(need[1]))
+		_smith_take(t, job, str(need[0]), int(need[1]))
 
 	return true
 
@@ -3166,7 +3163,10 @@ func _smith_take(t: Dictionary, job: Dictionary, item: String, n: int) -> void:
 		stock[item] = int(stock[item]) - from_stock
 
 	job["stock"] = stock
-	_yard_take(t, item, n - from_stock)
+	var rest: int = n - from_stock - _yard_take(t, item, n - from_stock)
+
+	if rest > 0:
+		_camp_take(t, item, rest)   # the sticks he gathered, off their pile by the fire
 
 
 # The smith's parts the building sites wait for, a part he makes from (the bronze for bronze nails) before it: each order's site, its waiting
@@ -4911,11 +4911,16 @@ static func _next_site(job: Dictionary, r: Array) -> void:
 
 # Up to `want` of `item` for the site from town stock: spare, what Tom bought, the yard's goods pile of that item (the sawyer's lumber too),
 # lumber sawn by hand from one yard log (the "Planks by hand" rate works.sawmill.lumber_a_log), then a part the workers make (_build_make).
-# A good the workers gather at no cost: free_goods, and for the camp (Lane A #2738: it waited on "16 stone still to buy") camp.gather, the
-# loose stone round the centre.
+# A good the town does not buy: free_goods, the hand-gathered goods (_hand_gathered) and the farmer's own.
 func _gathered(job: Dictionary, item: String) -> bool:
-	return (cfg.get("free_goods", []) as Array).has(item) or (bool(job.get("camp", false)) and (cfg.get("camp", {}).get("gather", []) as Array).has(item)) \
+	return (cfg.get("free_goods", []) as Array).has(item) or _hand_gathered(job, item) \
 		or (str(job.get("kind", "")) == "farm" and (cfg.get("farm", {}).get("bees", {}).get("gather", []) as Array).has(item))   # the farmer's own bark and fibre (T3d)
+
+
+# A good a worker gathers by hand in the world, as a player does, onto its pile by the town fire (_gather_hand): gather_goods (sticks, straw,
+# plant fibre: NPC same rules, Dave 23 Dec 2026: no goods from nothing), and for the camp (Lane A #2738) camp.gather, the loose stone.
+func _hand_gathered(job: Dictionary, item: String) -> bool:
+	return (cfg.get("gather_goods", []) as Array).has(item) or (bool(job.get("camp", false)) and (cfg.get("camp", {}).get("gather", []) as Array).has(item))
 
 
 func _build_take(t: Dictionary, job: Dictionary, item: String, want: int, depth: int = 0) -> int:
@@ -4941,19 +4946,19 @@ func _build_take(t: Dictionary, job: Dictionary, item: String, want: int, depth:
 			if got > 0:
 				return got
 
-	if bool(job.get("camp", false)) and (cfg.get("camp", {}).get("gather", []) as Array).has(item) and items.has_method("crew_gather_find"):
-		var got_here: int = _camp_take(t, item, want)   # off the piles by the fire (Dave 21 Dec 2026: no goods out of the air)
+	if _hand_gathered(job, item):
+		var got_here: int = _camp_take(t, item, want)   # off the piles by the fire (Dave 21 Dec 2026: no goods out of the air; 23 Dec: same rules)
 
 		if got_here <= 0 and str(job.get("none", "")) == item:
 			job.erase("none")   # none within gather_m: the site waits (blocked for the day) as for a good nobody sells
-		elif got_here <= 0:
-			job["fetch"] = item   # the camp's worker goes for it (_gather_hand)
+		elif got_here <= 0 and t.has("centre"):
+			job["fetch"] = item   # a worker on the order goes for it (_gather_hand)
 			_dirty = true
 
 		return got_here
 
 	if _gathered(job, item):
-		return want   # gathered by the workers at no cost (thread pick, open to Dave: sticks, straw, twine; for the camp also loose stone)
+		return want   # free_goods: only sand now, until the miners' sand pits (NPC_SAME_RULES_AUDIT.md row 23); the farmer's own bark and fibre
 
 	if item.begins_with("log_"):   # one kind of log (oak for hardwood boards) off the yard's pile of that kind
 		for kind in y.get("pile_order", []):
@@ -7617,6 +7622,11 @@ func _sticks_kept(t: Dictionary) -> int:
 func _camp_has(t: Dictionary, item: String) -> int:
 	var pile: int = int(t.get("camp_piles", {}).get(item, -1))
 	return items.crew_pile_count(pile, str(t["id"])) if pile >= 0 and items != null else 0
+
+
+func _camp_count(t: Dictionary, item: String) -> int:
+	var pile: int = int(t.get("camp_piles", {}).get(item, -1))
+	return maxi(int(items.crew_pile_count(pile, str(t["id"]))), 0) if pile >= 0 and items != null else 0
 
 
 func _camp_take(t: Dictionary, item: String, n: int) -> int:
