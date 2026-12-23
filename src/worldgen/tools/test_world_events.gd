@@ -30,6 +30,37 @@ class RowAnimals extends FakeAnimals:
 	var row_of: Callable = func(pos: Vector3) -> int: return floori(pos.z / 15360.0)
 
 
+class FakeTable extends RefCounted:
+	func number_of(id: String) -> int:
+		return 1517 if id == "iron_chunk" else 0
+
+
+class FakeItems extends RefCounted:
+	var table := FakeTable.new()
+	var dry: bool = false   # false: every spot is sea
+	var lake: bool = false  # true: dry ground, but under a lake
+	var dropped: Array = []   # [number, count, position, lifetime]
+	var ground_height: Callable
+	var water_depth_at: Callable
+
+	func _init() -> void:
+		ground_height = _ground
+		water_depth_at = _water
+
+	func _ground(_x: float, _z: float) -> float:
+		return 12.0 if dry else -4.0
+
+	var water_asks: int = 0
+
+	func _water(_at: Vector3) -> float:
+		water_asks += 1
+		return 1.5 if lake else 0.0
+
+	func drop_in_world(number: int, count: int, position: Vector3, _wear: int = 0, lifetime_s: float = 0.0) -> bool:
+		dropped.append([number, count, position, lifetime_s])
+		return true
+
+
 func _init() -> void:
 	var ev = EventsScript.new()
 	ev.setup()
@@ -199,5 +230,66 @@ func _init() -> void:
 	clock[0] = 38.0 * day + 9.0 * 3600.0   # week 5, day 3
 	pd2.tick()
 	check(pd2.visiting("odran") and heard4.size() == 4, "the next week: back, told again")
+	# G15 slice 3: the falling star. Night hours of days 5 and 6 of the week, at the first with a player online; dry land 400..900 m from one
+	# player; 6..10 Iron chunks in 3 piles, 7 game days; the way to every player; once a week, saved.
+	var st = EventsScript.new()
+	st.setup()
+	st.rng.seed = 7
+	var fi: FakeItems = FakeItems.new()
+	st.items = fi
+	st.game_seconds = func(): return clock[0]
+	var heard5: Array = []
+	var online: Dictionary = {1: Vector3(1000.0, 10.0, 1000.0), 2: Vector3(3000.0, 10.0, 1000.0)}
+	st.peer_positions = func(): return online
+	st.say = func(peer, text): heard5.append([int(peer), str(text)])
+	clock[0] = 33.0 * day + 12.0 * 3600.0   # week 4, day 5, noon
+	st.tick()
+	check(fi.dropped.is_empty() and heard5.is_empty(), "day time on its day: no star")
+	clock[0] = 33.0 * day + 20.0 * 3600.0
+	st.tick()
+	check(fi.dropped.is_empty() and heard5.is_empty() and st.told_star != 4, "20:00 but only sea round the player: no star, the week stays open")
+	fi.dry = true
+	fi.lake = true
+	clock[0] = 33.0 * day + 21.0 * 3600.0
+	st.tick()
+	check(fi.dropped.is_empty() and st.told_star != 4, "never into a lake or a river")
+	check(fi.water_asks >= 12, "the lake spots were looked at and refused (%d)" % fi.water_asks)
+	fi.lake = false
+	clock[0] = 33.0 * day + 22.0 * 3600.0
+	st.tick()
+	var total: int = 0
+	var centre: Vector3 = fi.dropped[0][2] if fi.dropped.size() > 0 else Vector3.ZERO
+	var near_one: bool = false
+
+	for d in fi.dropped:
+		total += int(d[1])
+
+	for peer in online:
+		var dist: float = Vector2(centre.x - online[peer].x, centre.z - online[peer].z).length()
+		near_one = near_one or (dist >= 400.0 and dist <= 900.0)
+
+	check(fi.dropped.size() == 3 and total >= 6 and total <= 10 and fi.dropped.all(func(d): return int(d[0]) == 1517 and is_equal_approx(float(d[3]), 25200.0) and Vector2(d[2].x - centre.x, d[2].z - centre.z).length() <= 6.01 and is_equal_approx(d[2].y, 12.0)), "22:00 on dry land: 6..10 Iron chunks in 3 piles up to 6 m apart, on the ground, 7 game days (%s)" % str(fi.dropped))
+	check(near_one, "the star falls 400..900 m from one player online")
+	var star_line: String = str(st.cfg.get("star", {}).get("line", ""))
+	check(heard5.size() == 2 and heard5.all(func(h): return str(h[1]).begins_with(star_line.split("%")[0]) and str(h[1]).contains(" km ")), "every player online hears it with the way from each (%s)" % str(heard5))
+	check(st.told_star == 4 and st.star.size() == 3, "the week is told and the spot kept")
+	var st2 = EventsScript.new()
+	st2.setup()
+	st2.load_state(JSON.parse_string(JSON.stringify(st.save_state())))
+	st2.items = fi
+	st2.game_seconds = st.game_seconds
+	st2.peer_positions = st.peer_positions
+	st2.say = st.say
+	clock[0] = 34.0 * day + 21.0 * 3600.0   # week 4, day 6, night
+	st2.tick()
+	check(fi.dropped.size() == 3 and heard5.size() == 2 and st2.told_star == 4 and st2.star.size() == 3 and is_equal_approx(float(st2.star[0]), float(st.star[0])) and is_equal_approx(float(st2.star[2]), float(st.star[2])), "once a week, also after a restart (%d %d %d %s %s)" % [fi.dropped.size(), heard5.size(), st2.told_star, str(st2.star), str(st.star)])
+	online.clear()
+	clock[0] = 40.0 * day + 21.0 * 3600.0   # week 5, day 5, night: nobody online
+	st2.tick()
+	check(fi.dropped.size() == 3 and st2.told_star == 4, "nobody online: no star")
+	online[1] = Vector3(1000.0, 10.0, 1000.0)
+	clock[0] = 41.0 * day + 3.0 * 3600.0   # week 5, day 6, 03:00: still the night
+	st2.tick()
+	check(fi.dropped.size() == 6 and heard5.size() == 3 and st2.told_star == 5, "the first night hour with a player online: the star falls")
 	print("world events: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
