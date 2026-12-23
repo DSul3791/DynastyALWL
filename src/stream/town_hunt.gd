@@ -367,7 +367,10 @@ func _at_pit(t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Vec
 					var by: Vector3 = at + Vector3(LEFT_OFF_M, 0.0, 0.0)
 					var pile: int = int(town.items.crew_pile_goods(-1, by, int(n), int(part[1]) - fit, str(t["id"])))
 					var left: Array = h.get("left", [])
-					left.append([pile, int(n), snappedf(by.x, 0.1), snappedf(by.z, 0.1)])
+					var row: Array = [pile, int(n), snappedf(by.x, 0.1), snappedf(by.z, 0.1)]
+
+					if not left.has(row):   # a second overflow of the same part joins its pile
+						left.append(row)
 					h["left"] = left
 
 			h["pack"] = pack
