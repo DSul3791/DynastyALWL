@@ -114,10 +114,11 @@ var cave_dens: PackedVector3Array = PackedVector3Array()   # every cave den: its
 var cave_bones: PackedFloat32Array = PackedFloat32Array()        # 5 floats each: x, y, z, kind (0 animal, 1 human, 2 goblin litter, 3 goblin fire, 4 den droppings, 5 den bedding, 6 mine timber set, 7 mine post, 8 fallen set), yaw
 var cave_formations: PackedFloat32Array = PackedFloat32Array()   # 6 floats each: x, y, z, kind (0 stalagmite, 1 stalactite), height_m, radius_m (a stalactite's y is its root on the roof)
 # Loose stones and boulders on cave floors (Dave 4 Nov 2026: "they should be riddled with rocks and collectable stones"): 5 floats each, x, y (the floor),
-# z, kind (0 stone, 1 boulder, 2 a mine's leftover item), boulder radius m (kind 2: the item's index in MineSites.LEFTOVERS). Laid out by the server's item scatter (server_items._lay_out_cave_items) through cave_scatter_in.
+# z, kind (0 stone, 1 boulder, 2 a mine's leftover item, 3 a bear cave's old remains), boulder radius m (kind 2: the item's index in MineSites.LEFTOVERS; kind 3: unused, the server picks the heirloom by the spot). Laid out by the server's item scatter (server_items._lay_out_cave_items) through cave_scatter_in.
 var cave_scatter: PackedFloat32Array = PackedFloat32Array()
 var _cave_scatter_cells: Dictionary = {}   # Vector2i scatter cell -> PackedInt32Array of entry numbers, built for _cave_scatter_cell_m
 var _cave_scatter_cell_m: float = 0.0
+var cave_finds: PackedVector3Array = PackedVector3Array()   # G5 slice 3: the floor spot of each bear cave's old remains (its den walk's end); laid after every cave's scatter (kind 3 rows)
 var _cave_sources: Array = []           # the tile's baked caves and its mines, kept so the scatter is worked out only when the server first asks (the client never does)
 var _cave_scatter_built: bool = false
 const CAVE_STONE_EVERY_M := 2.5     # one loose stone per this many metres of passage
@@ -1321,6 +1322,13 @@ func _add_animal_den(cave: Dictionary, mouth_node: int) -> void:
 		var bones_at: Vector3 = a.lerp(b, 0.8) - side
 		cave_bones.append_array(PackedFloat32Array([bones_at.x, bones_at.y, bones_at.z, 0.0, yaw + 2.1]))
 
+	# A bear cave whose den is joined to its mouth holds old remains with an heirloom at the den (G5 slice 3); a human skull among the bones
+	# near the mouth tells a player from outside (cave_bones kind 1, the old human bones look).
+	if sp == "bear" and walk.size() >= 2:
+		cave_finds.append(walk[walk.size() - 1])
+		var skull_at: Vector3 = a.lerp(b, 0.4) - side   # nearer the mouth than the other bones (0.8): seen from the doorstep
+		cave_bones.append_array(PackedFloat32Array([skull_at.x, skull_at.y, skull_at.z, 1.0, yaw + 0.6]))
+
 	if den >= 0:
 		var dn: Array = nodes[den]
 		cave_bones.append_array(PackedFloat32Array([float(dn[0]), float(dn[1]) - 0.5 * float(dn[4]), float(dn[2]), DEN_SIGN_BEDDING, yaw + 1.3]))
@@ -1428,6 +1436,7 @@ func _load_caves(list: Array) -> void:
 	cave_scatter = PackedFloat32Array()
 	_cave_scatter_cells = {}
 	_cave_sources = []
+	cave_finds = PackedVector3Array()
 	_cave_scatter_built = false
 	_cave_water_cells = {}
 
@@ -1709,6 +1718,9 @@ func build_cave_scatter(surface: Callable = Callable()) -> void:
 
 	for cave in _cave_sources:
 		_scatter_cave(cave)
+
+	for find in cave_finds:   # after every cave's rows, so each cell's earlier rows keep their numbers (the server's item keys)
+		cave_scatter.append_array(PackedFloat32Array([find.x, find.y, find.z, 3.0, 0.0]))
 
 	_seat_cave_scatter(surface)
 
