@@ -89,6 +89,32 @@ func _init() -> void:
 	check(not CreatureSounds.KINDS.has("goblin_raider") and not CreatureSounds.PAIN.has("goblin_raider") and sounds.mood_for("goblin_raider", 2) == "", "no voice: no chatter, cry or scream (Dave 12 Dec 2026)")
 	sounds.free()
 
+	# 1b. A blow comes after a wind-up in reach (animals audit 4: it landed before the player's screen showed the lunge): a player who steps
+	# out of reach during it is not hit; one who stays is.
+	blows.clear()
+	var wa = make()
+	player(0.0, 0.0)
+	var wbid: int = wa.raiders.spawn_band(60.0, 0.0, 1, 5)
+	var winder: Dictionary = {}
+
+	for _k in 1200:
+		wa.raiders.tick(0.05)
+
+		for m in members(wa, wbid):
+			if m.has("wind"):
+				winder = m
+
+		if not winder.is_empty():
+			break
+
+	check(not winder.is_empty() and blows.is_empty(), "a goblin in reach winds up before its blow (%d blows before)" % blows.size())
+	players[0]["pos"] = Vector3(players[0]["pos"].x + (players[0]["pos"].x - winder.get("pos", Vector3.ZERO).x) * 3.0, GROUND, players[0]["pos"].z + (players[0]["pos"].z - winder.get("pos", Vector3.ZERO).z) * 3.0)
+	run(wa, 0.7, 0.05)
+	check(blows.is_empty(), "stepping out of reach during the wind-up: no blow (%d)" % blows.size())
+	run(wa, 20.0, 0.05)
+	check(blows.size() > 0, "standing in reach, the blows still land (%d)" % blows.size())
+	blows.clear()
+
 	# 2. A hurt one flees; two killed and the rest run; out of sight they are gone.
 	var one: Dictionary = members(a, bid)[0]
 	a.damage(int(one["id"]), 3.0, 1)
