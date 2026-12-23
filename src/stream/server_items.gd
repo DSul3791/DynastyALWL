@@ -5271,8 +5271,11 @@ func _arrow_fly(delta: float) -> void:
 			var at: Vector3 = to
 			var stuck: bool = false
 
+			var wall_t: float = _arrow_piece(from, to)
+			var reach_to: Vector3 = from.lerp(to, wall_t) if wall_t >= 0.0 else to   # no animal is hit beyond a wall
+
 			if hit_animal_path.is_valid():
-				var hit: Dictionary = hit_animal_path.call(int(ar["peer"]), from, to, float(ar["damage"]), ar.get("lag", []))
+				var hit: Dictionary = hit_animal_path.call(int(ar["peer"]), from, reach_to, float(ar["damage"]), ar.get("lag", []))
 
 				if not hit.is_empty():
 					landed = true
@@ -5283,6 +5286,11 @@ func _arrow_fly(delta: float) -> void:
 					hit_number(int(ar["peer"]), at, float(ar["damage"]))
 
 			var at_foot: bool = false
+
+			if not landed and wall_t >= 0.0:   # a wall on the way: the arrow drops at its foot, on the shooter's side
+				landed = true
+				at_foot = true
+				at = from.lerp(to, maxf(wall_t - ARROW_PIECE_STEP_M / maxf(from.distance_to(to), 0.01), 0.0))
 
 			if not landed and trunks_near.is_valid():   # a tree trunk on the way: the arrow sticks in it (Dave 10 Nov 2026); a sling stone drops at its foot
 				var into: float = _arrow_trunk(from, to)
@@ -5339,6 +5347,40 @@ func _arrow_fly(delta: float) -> void:
 					_say(int(ar["peer"]), str(_bow.cfg.get("say_lost", "")))
 
 
+# The share 0..1 along from -> to where a flight first meets a solid built piece (a wall, a shut door, a fence, a station) below its top, or -1
+# (animals audit 2-3: arrows and thrown spears flew through walls). A piece's top is its height_m over its base (1.0 when the row has none), so an
+# arrow shot over a fence or a workbench flies on; a wall stops it. The pieces are the walkers' footprints (structure_grid.gd).
+const ARROW_PIECE_STEP_M := 0.2   # finer than the thinnest wall (structure_grid STEP_M)
+
+
+func _arrow_piece(from: Vector3, to: Vector3) -> float:
+	var flat: float = Vector2(to.x - from.x, to.z - from.z).length()
+	var rects: Array = _grid.rects_near((from.x + to.x) * 0.5, (from.z + to.z) * 0.5, flat * 0.5 + 1.0, _items) if _grid != null else []
+
+	if rects.is_empty():
+		return -1.0
+
+	var steps: int = maxi(1, int(ceil(flat / ARROW_PIECE_STEP_M)))
+
+	for i in range(steps + 1):
+		var t: float = float(i) / float(steps)
+		var p: Vector3 = from.lerp(to, t)
+
+		for rect in rects:
+			var dx: float = p.x - float(rect["x"])
+			var dz: float = p.z - float(rect["z"])
+
+			if absf(dx * float(rect["cos"]) - dz * float(rect["sin"])) > float(rect["hx"]) or absf(dx * float(rect["sin"]) + dz * float(rect["cos"])) > float(rect["hz"]):
+				continue
+
+			var base: float = float(_items[int(rect["id"])]["pos"].y)
+
+			if p.y >= base - 0.5 and p.y <= base + float(_structures.get(str(rect["kind"]), {}).get("height_m", 1.0)):
+				return t
+
+	return -1.0
+
+
 # The share 0..1 along from -> to where the flight first meets a standing trunk, or -1 (BowAim.segment_trunk on each trunk near the segment).
 const ARROW_TRUNK_SEARCH_M := 2.0   # an ordinary trunk collider and a little over; wider trunks (tree_trunks.gd SEARCH_TRUNK_M) are found by their own radius (terrain_server _cached_trees)
 
@@ -5381,6 +5423,11 @@ func _fly(delta: float) -> void:
 		# through them, so a new player could not hunt with the first weapon they make) and drops where it struck.
 		var throw_damage: float = float(table.entry(table.id_of(int(flight["number"]))).get("throw_damage", 0.0))
 
+		var wall_t: float = _arrow_piece(from, flight["pos"])
+
+		if wall_t >= 0.0:   # a wall on the way (animals audit 2-3): no animal beyond it is hit, and the throw drops at its foot
+			flight["pos"] = from.lerp(flight["pos"], maxf(wall_t - ARROW_PIECE_STEP_M / maxf(from.distance_to(flight["pos"]), 0.01), 0.0))
+
 		if throw_damage > 0.0 and hit_animal_path.is_valid() and flight.has("peer"):
 			var hit: Dictionary = hit_animal_path.call(int(flight["peer"]), from, flight["pos"], throw_damage, flight.get("lag", []))
 
@@ -5395,12 +5442,12 @@ func _fly(delta: float) -> void:
 		var knows: bool = ground_height.is_valid() or ground_now.is_valid()
 		var down: Vector3 = _landing(from, flight["pos"]) if knows else Vector3.INF
 
-		if down.x != INF or flight["age"] >= THROW_MAX_S:
+		if down.x != INF or flight["age"] >= THROW_MAX_S or wall_t >= 0.0:
 			var spot: Vector3 = down if down.x != INF else flight["pos"]
 
-			if down.x == INF and knows:   # out of time in the air: not under the ground
+			if down.x == INF and knows:   # out of time in the air: not under the ground; stopped by a wall: down at its foot
 				var ground: float = _ground_under(spot)
-				spot.y = maxf(ground, spot.y) if not is_nan(ground) else spot.y
+				spot.y = (ground if wall_t >= 0.0 else maxf(ground, spot.y)) if not is_nan(ground) else spot.y
 
 			if animal_alarm.is_valid():
 				if _bow == null:
