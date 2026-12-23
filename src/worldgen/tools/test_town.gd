@@ -2351,10 +2351,20 @@ func _test_hunt() -> void:
 	rec["paid_day"] = town._day(town._now())
 	var npc: Dictionary = {"id": id, "pos": town._bench_seat(t, rec)}
 	var p: Dictionary = town.hunt.plan(t, rec, npc)
-	check(p.get("work", false) and int(t["kit"]["twine"]) == 3 and fi.piles[1] == 2, "at the bench he makes a snare from 3 twine and 2 sticks (%s, %s)" % [str(p), str(t["kit"])])
+	check(p.has("goal") and int(t["kit"]["twine"]) == 3 and fi.piles[1] == 4 and town.hunt._fetch_for(rec["hunt"]) == "snare",
+		"NPC same rules: the snare's 3 twine off the kit; to the stick pile by the fire for its 2 sticks, not from afar (%s, %s)" % [str(p), str(t["kit"])])
+	npc["pos"] = town._camp_pile_spot(t, "stick")
+	p = town.hunt.plan(t, rec, npc)
+	check(fi.piles[1] == 2 and rec["hunt"].has("make_until") and p.has("goal"), "at the pile he takes the 2 sticks, then to the bench (%s)" % str(p))
+	npc["pos"] = town._bench_seat(t, rec)
+	p = town.hunt.plan(t, rec, npc)
+	check(p.get("work", false), "at the bench he makes the snare")
 	clock += 1300.0
 	town.hunt.plan(t, rec, npc)
 	town.hunt.plan(t, rec, npc)
+	npc["pos"] = town._camp_pile_spot(t, "stick")
+	town.hunt.plan(t, rec, npc)
+	npc["pos"] = town._bench_seat(t, rec)
 	clock += 1300.0
 	town.hunt.plan(t, rec, npc)
 	check(int(rec["hunt"]["held"]) == 2 and int(t["kit"]["twine"]) == 0, "two snares made; no stock for more (%s)" % str(rec["hunt"]))
@@ -2419,9 +2429,12 @@ func _test_hunt_pits() -> void:
 	town.hunt.plan(t, rec, npc)
 	var h: Dictionary = rec["hunt"]
 	check(h["line"] == [[20300.0, 5000.0, 0]] and h["pits"] == [[20400.0, 5000.0, 0, 0.0]], "one snare spot, one pit spot on the deer run, 15 m apart (%s, %s)" % [str(h["line"]), str(h.get("pits"))])
+	npc["pos"] = town._camp_pile_spot(t, "stick")
+	town.hunt.plan(t, rec, npc)
+	npc["pos"] = town._bench_seat(t, rec)
 	clock += 1300.0
 	town.hunt.plan(t, rec, npc)
-	check(int(h.get("held", 0)) == 1, "the snare made first")
+	check(int(h.get("held", 0)) == 1, "the snare made first (its sticks fetched at the pile)")
 	var p: Dictionary = town.hunt.plan(t, rec, npc)
 	check(p.has("goal") and int(t["kit"]["twine"]) == 10, "then to the forest floor by the pit for its leaves (%s)" % str(p))
 
@@ -2430,6 +2443,14 @@ func _test_hunt_pits() -> void:
 		town.hunt.plan(t, rec, npc)
 
 	check(int(h.get("leaves", 0)) >= 2000 or h.has("pit_until"), "2000 leaves picked by hand (%s)" % str(h.get("leaves")))
+	npc["pos"] = town._bench_seat(t, rec)
+	p = town.hunt.plan(t, rec, npc)
+	check(p.has("goal") and int(fi.piles[1]) == 33 and town.hunt._fetch_for(h) == "pit", "the kit's twine off the kit; to the stick pile for 33 sticks (%s)" % str(p))
+	npc["pos"] = town._camp_pile_spot(t, "stick")
+	p = town.hunt.plan(t, rec, npc)
+	check(int(fi.piles[1]) == 0 and int(fi.piles[2]) == 3 and p.has("goal"), "the sticks taken at their pile; then to the stone pile")
+	npc["pos"] = town._camp_pile_spot(t, "stone")
+	town.hunt.plan(t, rec, npc)
 	npc["pos"] = town._bench_seat(t, rec)
 	town.hunt.plan(t, rec, npc)
 	check(h.has("pit_until") and int(t["kit"]["twine"]) == 0 and int(fi.piles[1]) == 0 and int(fi.piles[2]) == 1 and str(rec.get("knife", "")) == "stone_knife",
@@ -2470,6 +2491,18 @@ func _test_hunt_pits() -> void:
 	if stones < 2:
 		town.hunt._at_pit(t, rec, h, h["pits"][0], Vector3(20400.0, 10.0, 5000.0))
 		check(int(h["pits"][0][2]) == cover and int(h["pit_kits"]) == kits_was and not rec.has("knife"), "no knife and no stone for one: the body stays in the pit; no second cover over it")
+
+	fi.piles[2] = int(fi.piles[2]) + 2
+	fi.piles[1] = int(fi.piles[1]) + 1
+	npc["pos"] = town._bench_seat(t, rec)
+	var kp: Dictionary = town.hunt._make_pit(t, rec, npc, h, town.cfg["hunt"])
+	check(kp.has("goal") and town.hunt._fetch_for(h) == "knife" and not rec.has("knife"), "a body in his pit, no knife: to the piles by the fire for a stone knife's goods (%s)" % str(kp))
+	npc["pos"] = town._camp_pile_spot(t, "stone")
+	town.hunt._make_pit(t, rec, npc, h, town.cfg["hunt"])
+	npc["pos"] = town._camp_pile_spot(t, "stick")
+	kp = town.hunt._make_pit(t, rec, npc, h, town.cfg["hunt"])
+	check(kp.is_empty() and str(rec.get("knife", "")) == "stone_knife" and not h.has("fetch") and not h.has("pit_until") and int(h["pit_kits"]) == kits_was,
+		"his stone knife made from 2 stones and 1 stick taken at their piles; no pit kit made")
 
 	rec["knife"] = knife_was
 	h["pit_kits"] = 0

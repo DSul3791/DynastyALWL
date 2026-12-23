@@ -170,16 +170,22 @@ func _make_snares(t: Dictionary, rec: Dictionary, npc: Dictionary, h: Dictionary
 	var set_n: int = (h["line"] as Array).filter(func(s): return int(s[2]) > 0).size()
 	var want: int = mini(int(hc.get("snares", 6)), maxi((h["line"] as Array).size(), 0)) - set_n - int(h.get("held", 0))
 
-	if want <= 0 and not h.has("make_until"):
-		return {}
+	if (want <= 0 and not h.has("make_until") and _fetch_for(h) != "snare") or (_fetch_for(h) != "" and _fetch_for(h) != "snare"):
+		return {}   # enough, or the goods for another make are being fetched
 
 	if not h.has("make_until"):
-		for item in SNARE_NEEDS:
-			if _have(t, item) < int(SNARE_NEEDS[item]):
-				return {}   # no stock: the line goes on with what he has
+		if _fetch_for(h) == "":
+			for item in SNARE_NEEDS:
+				if _have(t, item) < int(SNARE_NEEDS[item]):
+					return {}   # no stock: the line goes on with what he has
 
-		for item in SNARE_NEEDS:
-			_take(t, item, int(SNARE_NEEDS[item]))
+		var got: Variant = _fetch(t, rec, npc, h, SNARE_NEEDS, "snare")
+
+		if got is Dictionary:
+			return got   # to the piles by the fire
+
+		if not bool(got):
+			return {}   # a pile ran short: the line goes on with what he has
 
 		h["make_until"] = town._now() + float(hc.get("make_s", 1200.0))
 		town._dirty = true
@@ -197,6 +203,67 @@ func _make_snares(t: Dictionary, rec: Dictionary, npc: Dictionary, h: Dictionary
 	return {"work": true}
 
 
+# What make (snare, pit, knife) the goods being fetched are for: "" none.
+func _fetch_for(h: Dictionary) -> String:
+	return str(h.get("fetch", {}).get("for", ""))
+
+
+# The goods `needs` taken in person (NPC same rules, Dave 23 Dec 2026: nothing from afar): twine from the town's kit at once, the rest at the
+# piles by the fire (twine twisted there from plant fibre), one pile at a time. A walk goal while he goes; true when all are in hand; false
+# when a pile ran short (what he took goes back). Call _have first: the stock is checked when the fetch starts, not again.
+func _fetch(t: Dictionary, rec: Dictionary, npc: Dictionary, h: Dictionary, needs: Dictionary, what: String) -> Variant:
+	if not h.has("fetch"):
+		var rows: Array = []
+		var kit: Dictionary = t.get("kit", {})
+		var from_kit: int = 0
+
+		for item in needs:
+			var n: int = int(needs[item])
+			var pile: String = str(item)
+
+			if pile == "twine":
+				from_kit = mini(int(kit.get("twine", 0)), n)
+				kit["twine"] = int(kit.get("twine", 0)) - from_kit
+				t["kit"] = kit
+				n = (n - from_kit) * town._twine_fibre()
+				pile = "plant_fibre"
+
+			if n > 0:
+				rows.append([pile, n])
+
+		h["fetch"] = {"for": what, "rows": rows, "got": [], "kit": from_kit}
+		town._dirty = true
+
+	var f: Dictionary = h["fetch"]
+
+	while not (f["rows"] as Array).is_empty():
+		var row: Array = f["rows"][0]
+		var at: Vector3 = town._camp_pile_spot(t, str(row[0]))
+
+		if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > 2.0:
+			return {"goal": town._via_road(rec, npc, at), "mps": 1.3}
+
+		var took: int = town._camp_take(t, str(row[0]), int(row[1]))
+		(f["rows"] as Array).pop_front()
+		(f["got"] as Array).append([str(row[0]), took])
+		town._dirty = true
+
+		if took < int(row[1]):
+			for g in f["got"]:   # short: all he took goes back on its pile, the kit's twine back to the kit
+				if int(g[1]) > 0:
+					town._camp_put(t, str(g[0]), int(g[1]))
+
+			var kit2: Dictionary = t.get("kit", {})
+			kit2["twine"] = int(kit2.get("twine", 0)) + int(f["kit"])
+			t["kit"] = kit2
+			h.erase("fetch")
+			town._log(t, "%s found the pile by the fire short of %s" % [str(rec.get("name", "")), str(row[0]).replace("_", " ")])
+			return false
+
+	h.erase("fetch")
+	return true
+
+
 # A raw good on its camp pile; twine from the town's kit, or twisted at the bench from the fibre pile (recipes.json twine: 3 plant fibre).
 func _have(t: Dictionary, item: String) -> int:
 	if town.RAW.has(item):
@@ -204,20 +271,6 @@ func _have(t: Dictionary, item: String) -> int:
 
 	var n: int = int(t.get("kit", {}).get(item, 0))
 	return n + floori(float(town._camp_has(t, "plant_fibre")) / float(town._twine_fibre())) if item == "twine" else n
-
-
-func _take(t: Dictionary, item: String, n: int) -> void:
-	if town.RAW.has(item):
-		town._camp_take(t, item, n)
-		return
-
-	var kit: Dictionary = t.get("kit", {})
-	var got: int = mini(int(kit.get(item, 0)), n)
-	kit[item] = int(kit.get(item, 0)) - got
-	t["kit"] = kit
-
-	if item == "twine" and got < n:
-		town._camp_take(t, "plant_fibre", (n - got) * town._twine_fibre())
 
 
 # The snare line: the most worn trail cells (hunt.trail_min and over, as traps.json on_trail_min) outside the town circle (radius_m) and within hunt.day_m of the
@@ -286,14 +339,8 @@ func _at_pit(t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Vec
 
 		return
 
-	if int(spot[2]) > 0 and not rec.has("knife") and _have(t, "stone") >= int(KNIFE_NEEDS["stone"]) and _have(t, "stick") >= int(KNIFE_NEEDS["stick"]):
-		for item in KNIFE_NEEDS:   # his worn-out knife: a new stone knife by hand before he takes a body out
-			_take(t, item, int(KNIFE_NEEDS[item]))
-
-		rec["knife"] = "stone_knife"
-
 	if int(spot[2]) > 0 and not rec.has("knife"):
-		return   # NPC same rules: no knife in hand, the body stays in the pit (and no second cover over a set one)
+		return   # NPC same rules: no knife in hand, the body stays in the pit (and no second cover over a set one); he makes one in town (_make_pit)
 
 	if int(spot[2]) > 0:
 		var look: Dictionary = town.items.crew_pit_check(int(spot[2]), Vector3(at.x, float(spot[3]), at.z))
@@ -334,33 +381,46 @@ func _make_pit(t: Dictionary, rec: Dictionary, npc: Dictionary, h: Dictionary, h
 	var pits: Array = h.get("pits", [])
 	var want: bool = pits.any(func(p): return int(p[2]) <= 0 and (p as Array).size() < 5) and int(h.get("pit_kits", 0)) <= 0   # not for a spot still to look at
 
-	if not want and not h.has("pit_until"):
+	var knife_only: bool = _fetch_for(h) == "knife" or (not want and not rec.has("knife") and pits.any(func(p): return int(p[2]) > 0))   # a set pit, no knife: a stone knife by hand first
+	var mine: bool = _fetch_for(h) == "pit" or _fetch_for(h) == "knife"
+
+	if (not want and not knife_only and not h.has("pit_until") and not mine) or (_fetch_for(h) != "" and not mine):
 		return {}
 
 	if not h.has("pit_until"):
-		var needs: Dictionary = PIT_NEEDS.duplicate()
+		var needs: Dictionary = {} if knife_only else PIT_NEEDS.duplicate()
 
 		if not rec.has("knife"):
 			for item in KNIFE_NEEDS:
 				needs[item] = int(needs.get(item, 0)) + int(KNIFE_NEEDS[item])
 
-		needs["stone"] = int(needs.get("stone", 0)) + 1   # the shovel recipe keeps a stone: one more on the pile, not taken
+		if not mine:
+			var keep: Dictionary = needs.duplicate()
 
-		for item in needs:
-			if _have(t, item) < int(needs[item]):
-				return {}
+			if not knife_only:
+				keep["stone"] = int(keep.get("stone", 0)) + 1   # the shovel recipe keeps a stone: one more on the pile, not taken
 
-		if int(h.get("leaves", 0)) < PIT_LEAVES:
-			return _pick_leaves(rec, npc, h, pits, hc)
+			for item in keep:
+				if _have(t, item) < int(keep[item]):
+					return {}
 
-		for item in PIT_NEEDS:
-			_take(t, item, int(PIT_NEEDS[item]))
+			if not knife_only and int(h.get("leaves", 0)) < PIT_LEAVES:
+				return _pick_leaves(rec, npc, h, pits, hc)
+
+		var got: Variant = _fetch(t, rec, npc, h, needs, "knife" if knife_only else "pit")
+
+		if got is Dictionary:
+			return got   # to the piles by the fire
+
+		if not bool(got):
+			return {}   # a pile ran short
 
 		if not rec.has("knife"):
-			for item in KNIFE_NEEDS:
-				_take(t, item, int(KNIFE_NEEDS[item]))
-
 			rec["knife"] = "stone_knife"   # his own, kept: the kit and the dressing need it
+
+		if knife_only:
+			town._log(t, "%s made a stone knife by the fire" % str(rec.get("name", "")))
+			return {}
 
 		h["leaves"] = int(h["leaves"]) - PIT_LEAVES
 		h["pit_until"] = town._now() + float(hc.get("pit_make_s", 3600.0))
