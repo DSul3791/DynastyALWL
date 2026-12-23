@@ -18,6 +18,7 @@ const TownTrades := preload("res://src/stream/town_trades.gd")   # the trades: v
 const TownTemple := preload("res://src/stream/town_temple.gd")   # the town temple, its keeper and her talk (G6)
 const TownCaravan := preload("res://src/stream/town_caravan.gd")   # Caravan guard: the ore wagon watched by bandits
 const TownBoard := preload("res://src/stream/town_board.gd")   # the Work Bulletin: the town's job board, its page and its jobs
+const TownFamily := preload("res://src/stream/town_family.gd")   # NPC families: houses paid off from savings, town news (H1)
 const SurveyLine := preload("res://src/shared/survey_line.gd")   # the log section's planting grid: distance from the road
 const HuntScript := preload("res://src/stream/town_hunt.gd")   # the town hunter (Town trades design T4a)
 const ButcherScript := preload("res://src/stream/town_butcher.gd")   # the town butcher (Town trades design T4b)
@@ -33,6 +34,7 @@ var growth = TownGrowth.new(self)   # Tom's stage check and Pax's side streets (
 var temple = TownTemple.new(self)   # the town temple (town_temple.gd)
 var board = TownBoard.new(self)   # the town's job board (town_board.gd)
 var caravan = TownCaravan.new(self)   # the ore wagon's guard job and its bandit toll (town_caravan.gd)
+var family = TownFamily.new(self)   # NPC families (town_family.gd)
 var store_dir: String = ""
 var towns: Array = []                # [{id, name, x, z, reserve_m, radius_m, founded_by, founded_s, founded_unix, funds_copper, hall, staff, paid_day, log}]
 var _at_stalls: bool = false          # Tom stands at the vendors' stalls on his round: _arm_guard buys there (buy_in_person)
@@ -2006,6 +2008,7 @@ func tick(_delta: float) -> void:
 		TownTrades.ledger_day(self, t, today - 1)
 		TownTrades.stock_shelves(self, t)   # the moved vendors' shelves: town-made goods only   # the trades ledger: a row a tradesperson for the day worked
 		_log(t, "day %d wages paid; funds %d copper%s" % [today, int(t["funds_copper"]), "; unpaid: " + ", ".join(unpaid) if not unpaid.is_empty() else ""])
+		family.pay_day(t)   # a house paid off from savings, before the tool and shop step (town_family.gd)
 		_reopen_tools(t)
 		_routines(t)
 		_vein_day(t, _ore_need(t))   # Tom: mine a found vein or not (ore vein plan stage 1)
@@ -2020,7 +2023,7 @@ func tick(_delta: float) -> void:
 			if paid_today(str(id)):
 				_check_tools(t, staff[str(id)], reserve)
 				if bool(cfg.get("buy_in_person", true)) and str(staff[str(id)].get("role", "")) in ["worker", "miner"]:
-					if _savings(staff[str(id)]) >= int(cfg.get("pay", {}).get("shop_min", 40)):
+					if _savings(staff[str(id)]) >= int(cfg.get("pay", {}).get("shop_min", 40)) and not family.saving(t, staff[str(id)]):   # an enterprising owner saves for the house
 						staff[str(id)]["shop_due"] = today   # he walks to the vendors' stalls to spend it (_shop_walk)
 				else:
 					_spend_savings(t, staff[str(id)])
@@ -2082,6 +2085,7 @@ func _pay_inn(t: Dictionary, rec: Dictionary) -> void:
 
 			if int(hh["owed"]) <= 0:
 				_log(t, "%s's house is paid off" % str(staff.get(str(hh["ids"][0]), {}).get("name", "")))
+				family.paid_by_days(t, hh)   # the board's Notices say so (town_family.gd)
 
 		return
 
