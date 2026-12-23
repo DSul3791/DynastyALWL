@@ -138,5 +138,19 @@ func _initialize() -> void:
 	w._step_young(wfawn, 0.1)
 	check(wfawn.has("hiding"), "a fawn lies still while its mother warns")
 
+	# 6. A fawn killed in one blow rouses its mother at the hunter (animals audit 3-9); one already charging presses home, no bluff.
+	var k = make()
+	var km: Dictionary = mother(k, "deer")
+	var kfawn_id: int = k._young_of(km)[0]
+	players = [{"peer": 1, "pos": k.animals[kfawn_id]["pos"] + Vector3(1.0, 0.0, 0.0), "stance": 0, "hp": 1.0}]
+	k.damage(kfawn_id, float(k.animals[kfawn_id]["hp"]) + 1.0, 1, "spear")
+	check(not k.animals.has(kfawn_id) and k.big_game.handles(km), "her fawn killed in one blow, the mother turns on the hunter (state %d)" % int(km["state"]))
+	var kfawn2: Array = k._young_of(km)
+
+	if not kfawn2.is_empty():
+		km["bluff"] = true
+		k.damage(kfawn2[0], float(k.animals[kfawn2[0]]["hp"]) + 1.0, 1, "spear")
+		check(not bool(km.get("bluff", false)) and bool(km.get("no_bluff", false)), "already at the hunter when another is killed: no bluff, she presses home")
+
 	print("test_mothers: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
 	quit(1 if failures > 0 else 0)

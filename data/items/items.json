@@ -37,6 +37,7 @@
 		},
 		"log": {
 			"number": 4,
+			"winter_mult": 1.5,
 			"name": "Log",
 			"description": "A heavy length of trunk. Saw it into wooden blocks, planks or boards.",
 			"kind": "material",
@@ -302,7 +303,7 @@
 			"value": 6,
 			"sell_lot": 3
 		},
-		"firewood": {"number": 26, "name": "Firewood", "description": "Split wood, half a metre long. Small trees break into it, and an axe splits a wooden block into it.", "kind": "material", "pile": {"shape": "logs", "handful": 100, "color": [0.42, 0.28, 0.18], "len": 0.64, "radius": 0.104, "min": 2}, "stack": 10000, "look_alikes": [], "value": 6, "sell_lot": 3},
+		"firewood": {"number": 26, "winter_mult": 1.5, "name": "Firewood", "description": "Split wood, half a metre long. Small trees break into it, and an axe splits a wooden block into it.", "kind": "material", "pile": {"shape": "logs", "handful": 100, "color": [0.42, 0.28, 0.18], "len": 0.64, "radius": 0.104, "min": 2}, "stack": 10000, "look_alikes": [], "value": 6, "sell_lot": 3},
 		"lumber": {
 			"number": 27,
 			"name": "Plank",
@@ -504,7 +505,7 @@
 			"description": "Twine or plant fiber twisted thick, strong enough to haul and to lash a frame.",
 			"kind": "material",
 			"stack": 10000,
-			"value": 15,
+			"value": 6,
 			"look_alikes": []
 		},
 		"stone_shovel": {
@@ -2450,7 +2451,7 @@
 			"kind": "material",
 			"stack": 10000,
 			"look_alikes": [],
-			"value": 4
+			"value": 1
 		},
 		"mortar": {
 			"number": 210,
@@ -3367,7 +3368,7 @@
 			"kind": "material",
 			"stack": 10000,
 			"look_alikes": [],
-			"value": 2
+			"value": 1
 		},
 		"copper_ingot": {
 			"number": 287,
@@ -7636,7 +7637,7 @@
 				"doused_item": "iron_lantern_dark",
 				"unstackable": true,
 				"look_alikes": [],
-				"value": 71
+				"value": 38
 			},
 			"iron_lantern_dark": {
 				"number": 893,
@@ -7649,7 +7650,7 @@
 				"unstackable": true,
 				"relit_item": "iron_lantern",
 				"look_alikes": [],
-				"value": 50
+				"value": 34
 			},
 			"wooden_hanging_lantern_kit": {
 				"number": 670,
@@ -9057,7 +9058,7 @@
 					]
 				],
 				"look_alikes": [],
-				"value": 50,
+				"value": 41,
 				"edge": true,
 				"repair_station": "brick_forge"
 			},
