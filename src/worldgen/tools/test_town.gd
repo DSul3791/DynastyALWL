@@ -1886,6 +1886,10 @@ func _test_raids() -> void:
 	check(town.raid_end("rz", "won", 6) == 6 * int(rc["loot_per_goblin"]) and int(t["funds_copper"]) == 1000 and str(t["log"].back()[2]).contains("drove off"), "a won raid: loot, no loss")
 	var take: int = mini(floori(1000.0 * float(rc["loss_share"])), int(rc["loss_max"]))
 	check(town.raid_end("rz", "lost", 6) == take and int(t["funds_copper"]) == 1000 - take and str(t["log"].back()[2]).contains("got away"), "a lost raid: the town loses %d copper" % take)
+	var funds_before: int = int(t["funds_copper"])
+	var logs_before: int = (t["log"] as Array).size()
+	check(town.raid_end("rz", "held", 6) == 0 and int(t["funds_copper"]) == funds_before and (t["log"] as Array).size() > logs_before and str(t["log"].back()[2]).contains("held"),
+		"the town wall held (G4): no loot, no loss, a log line (%s)" % str(t["log"].back()))
 
 
 # Ore vein plan stage 1 (Dave 21 Dec 2026): a miner finds a vein by a rock he breaks; Tom mines it only when its metal is short short_days days
