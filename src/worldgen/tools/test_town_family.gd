@@ -48,6 +48,12 @@ class GiftItems:
 	var table = GiftTable.new()
 	var inv = GiftInv.new()
 	var reps: Array = []
+	var piled: Dictionary = {}
+	var _dirty: bool = false
+
+	func crew_pile_goods(pile: int, _at: Vector3, number: int, count: int, _town: String) -> int:
+		piled[number] = int(piled.get(number, 0)) + count
+		return pile if pile >= 0 else 900
 
 	func inventory_of(_peer: int):
 		return inv
@@ -586,6 +592,11 @@ func _f3(town, fam) -> void:
 	var ev: Dictionary = fam.gift_event(t, sela)
 	check(str(ev.get("key", "")) == "birth_fm_p2" and str(ev.get("child", "")) == "Nell", "the newest event is Nell's birth (%s)" % str(ev))
 	check(fam.gift_event(t, odo).is_empty(), "no event for a single")
+	t["people"]["fm_p2"]["born_day"] = day0 - 72
+	check(fam.gift_event(t, sela).is_empty(), "72 game days after the birth (and the wedding 100 days ago): no event")
+	t["people"]["fm_p2"]["born_day"] = day0 - 71
+	check(str(fam.gift_event(t, sela).get("key", "")) == "birth_fm_p2", "71 days after: still the birth")
+	t["people"]["fm_p2"]["born_day"] = day0 - 10
 
 	var gi: GiftItems = GiftItems.new()
 	var items0 = town.items
@@ -594,12 +605,15 @@ func _f3(town, fam) -> void:
 	gi.inv.counts = [5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 2]
 	check(fam.effect(1, "fm_o", "gift") == "Thank you, but there is nothing to mark now." and int(gi.inv.counts[10]) == 3, "no event: nothing taken")
 	check(fam.effect(1, "fm_s", "talk").begins_with("I am Sela Cole, 26."), "effect talk says the family line")
+	check(fam.effect(1, "fm_s", "gift") == "Thank you, but we have nowhere to keep it yet." and int(gi.inv.counts[10]) == 3, "no yard yet: nothing taken")
+	t["yard"] = {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 10.0, "half_w": 10.0, "piles": {}, "goods": []}
 	var said: String = fam.effect(1, "fm_s", "gift")
 	check(said == "Thank you, that is kind." and int(gi.inv.counts[10]) == 2 and gi.reps.is_empty(), "berries (2 copper): taken, thanks only (%s)" % said)
 	gi.inv.numbers[10] = 0
 	gi.inv.counts[10] = 0
 	said = fam.effect(1, "fm_s", "gift")
 	check(said == "For Nell? Thank you, Mara. We will not forget it." and gi.reps == [[1, "fm_s", 1]] and int(gi.inv.counts[11]) == 1, "bread (6 copper): one step (%s)" % said)
+	check(int(gi.piled.get(1, 0)) == 1 and int(gi.piled.get(2, 0)) == 1 and gi._dirty, "the gifts go to the town larder piles (%s)" % str(gi.piled))
 	said = fam.effect(1, "fm_b", "gift")
 	check(said == "Thank you, that is kind." and gi.reps.size() == 1, "the same character for the same event: thanks only")
 	gi.inv.numbers[11] = 1
@@ -615,4 +629,8 @@ func _f3(town, fam) -> void:
 	(t["homes"]["house_1"]["ids"] as Array).append("fm_p2")
 	var said2: String = fam.homes_said(t)
 	check(said2.contains("Miller: Bryn 27, Sela 26, Nell 0 (house_1, owed 412)"), "the household line (%s)" % said2)
+	# Old gift lists go after gift_days.
+	t["gifts"]["birth_gone"] = ["key9"]
+	fam._prune_gifts(t, day0)
+	check(t["gifts"].has("birth_fm_p2") and not t["gifts"].has("birth_gone"), "an event gone or too old drops its gift list")
 	town.towns.erase(t)

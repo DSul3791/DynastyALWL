@@ -617,6 +617,7 @@ func day_step(t: Dictionary, today: int) -> void:
 
 	t["family_day"] = today
 	child_beds_step(t, today)
+	_prune_gifts(t, today)
 
 
 func _mother_father(t: Dictionary, c: Dictionary) -> Array:
@@ -1025,6 +1026,9 @@ func gift(t: Dictionary, rec: Dictionary, peer: int) -> String:
 	if items == null:
 		return str(lines.get("no_food", "You have no food to give."))
 
+	if not t.has("yard"):
+		return str(lines.get("no_yard", "Thank you, but we have nowhere to keep it yet."))   # gate review F3: never a gift lost
+
 	var inv = items.inventory_of(peer)
 	var slot: int = InnFeast.new().food_slot(items, inv)
 
@@ -1039,8 +1043,10 @@ func gift(t: Dictionary, rec: Dictionary, peer: int) -> String:
 	if int(took.get("count", 0)) < 1 or number == 0:
 		return str(lines.get("no_food", "You have no food to give."))
 
-	if t.has("yard"):
-		town._yard_goods(t, str(number), 1)   # it feeds the town (the larder piles)
+	town._yard_goods(t, str(number), 1)   # it feeds the town (the larder piles)
+
+	if "_dirty" in items:
+		items._dirty = true   # the pack changed: saved with the next save
 
 	var key: String = str(items.key_of(peer))
 	var gifts: Dictionary = t.get("gifts", {})
@@ -1067,8 +1073,12 @@ func gift(t: Dictionary, rec: Dictionary, peer: int) -> String:
 func household_lines(t: Dictionary) -> String:
 	var out: Array = []
 
-	for w in _sorted(t.get("homes", {})):
+	var order: Array = (t.get("homes", {}) as Dictionary).keys()
+	order.sort_custom(func(a, b): return str(a).naturalnocasecmp_to(str(b)) < 0)   # house_2 before house_10
+
+	for w in order:
 		if out.size() >= int(cfg.get("report_households", 12)):
+			out.append("and %d more" % (order.size() - out.size()))
 			break
 
 		var hh: Dictionary = t["homes"][w]
@@ -1089,3 +1099,19 @@ func household_lines(t: Dictionary) -> String:
 			out.append("%s: %s (%s, owed %d)" % [fam_name, ", ".join(who), w, int(hh.get("owed", 0))])
 
 	return "" if out.is_empty() else "\n" + "\n".join(out)
+
+
+# Gift lists of events older than gift_days go (gate review F3: t.gifts only grew).
+func _prune_gifts(t: Dictionary, today: int) -> void:
+	var gifts: Dictionary = t.get("gifts", {})
+
+	for k in gifts.keys():
+		var day: int = -999999
+
+		if str(k).begins_with("wed_"):
+			day = int(t.get("couples", {}).get(str(k).trim_prefix("wed_"), {}).get("wed_day", -999999))
+		elif str(k).begins_with("birth_"):
+			day = int(t.get("people", {}).get(str(k).trim_prefix("birth_"), {}).get("born_day", -999999))
+
+		if today - day >= int(cfg.get("gift_days", 72)):
+			gifts.erase(k)

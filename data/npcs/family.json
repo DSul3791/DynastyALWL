@@ -37,7 +37,7 @@
 	"gift_min": 5,
 	"rep_a_gift": 1,
 	"report_households": 12,
-	"lines": {"none": "No family of my own yet.", "expecting": "We are expecting a child.", "no_event": "Thank you, but there is nothing to mark now.", "no_food": "You have no food to give.", "small": "Thank you, that is kind.", "thanks_child": "For %s? Thank you, %s. We will not forget it.", "thanks_wed": "For our wedding? Thank you, %s. We will not forget it."},
+	"lines": {"none": "No family of my own yet.", "expecting": "We are expecting a child.", "no_event": "Thank you, but there is nothing to mark now.", "no_food": "You have no food to give.", "no_yard": "Thank you, but we have nowhere to keep it yet.", "small": "Thank you, that is kind.", "thanks_child": "For %s? Thank you, %s. We will not forget it.", "thanks_wed": "For our wedding? Thank you, %s. We will not forget it."},
 	"child_names_boys": ["Tam", "Will", "Ned", "Hal", "Rob", "Jory", "Pip", "Owen", "Davy", "Kit", "Ben", "Col", "Wat", "Hob", "Jem", "Rafe", "Tod", "Alec", "Simon", "Edric", "Garth", "Luke", "Martin", "Nick", "Piers", "Roger", "Toby", "Walter", "Adam", "Giles"],
 	"child_names_girls": ["Nell", "Mab", "Joan", "Alys", "Bess", "Kate", "Meg", "Rose", "Tilda", "Wenna", "Ada", "Beth", "Cora", "Elin", "Fen", "Gwen", "Hild", "Isa", "Lena", "Maud", "Nan", "Orla", "Pru", "Sib", "Tess", "Una", "Viv", "Wyn", "Agnes", "Edith"]
 }
