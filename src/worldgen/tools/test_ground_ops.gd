@@ -165,10 +165,23 @@ func _init() -> void:
 		var at := Vector3(brng.randf_range(-2.0, 42.0), brng.randf_range(9.0, 14.0), brng.randf_range(-2.0, 42.0))
 		var old_col: Array = landing.edits_near(Vector3(at.x, at.y - 12.0, at.z), 12.0).filter(func(op): return (op[1].x - at.x) * (op[1].x - at.x) + (op[1].z - at.z) * (op[1].z - at.z) <= (float(op[2]) + 0.001) * (float(op[2]) + 0.001))
 		var new_col: Array = landing.edits_column(at)
-		col_same += 1 if str(old_col) == str(new_col) else 0
+		col_same += 1 if old_col == new_col else 0
 		col_met += 1 if not new_col.is_empty() else 0
 
-	_check(col_same == 300 and col_met > 100, "the column read gives the same edits, in order, as the 12 m ball read (%d of 300 same, %d with edits; %d edits)" % [col_same, col_met, landing.count])
+	# The same across blocks up and down: edits from -40 to 40 m high, up to 3 m wide, looks from high above to deep down.
+	var tall = GroundOps.new()
+
+	for i in 4000:
+		tall.add(brng.randi_range(0, 1), 0, Vector3(brng.randf_range(-20.0, 20.0), brng.randf_range(-40.0, 40.0), brng.randf_range(-20.0, 20.0)), brng.randf_range(0.5, 3.0))
+
+	for i in 300:
+		var at := Vector3(brng.randf_range(-22.0, 22.0), brng.randf_range(-30.0, 50.0), brng.randf_range(-22.0, 22.0))
+		var old_col: Array = tall.edits_near(Vector3(at.x, at.y - 12.0, at.z), 12.0).filter(func(op): return (op[1].x - at.x) * (op[1].x - at.x) + (op[1].z - at.z) * (op[1].z - at.z) <= (float(op[2]) + 0.001) * (float(op[2]) + 0.001))
+		var new_col: Array = tall.edits_column(at)
+		col_same += 1 if old_col == new_col else 0
+		col_met += 1 if not new_col.is_empty() else 0
+
+	_check(col_same == 600 and col_met > 250, "the column read gives the same edits, in order, as the 12 m ball read, at a landing and across blocks up and down (%d of 600 same, %d with edits; %d + %d edits)" % [col_same, col_met, landing.count, tall.count])
 
 	print("ground ops: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
