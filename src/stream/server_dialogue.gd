@@ -26,6 +26,7 @@ var router
 var trade                    # ServerTrade: {"open_shop": true} opens the NPC's shop
 var inn_room: Callable       # (peer, npc id) -> what the innkeeper says: {"inn_room": true} rents a bed at the town's inn (ServerTown.inn_room)
 var temple: Callable         # (peer, npc id, what) -> what the temple keeper says: {"temple": "meal" or "give"} (town_temple.gd talk)
+var sick_talk: Callable      # (peer, npc id, choice) -> {"text", "choices", "end"} while that town person is sick, else {} (town_healer.gd talk)
 var board_talk: Callable     # (peer, "board:<sign id>", choice): the town job board's page (town_board.gd talk); it sends its own lines
 var board_effect: Callable   # (peer, npc id, what) -> what a staff member says: {"board": "deliver" or "word"} (town_board.gd effect)
 var _line_over: String = ""  # an effect's own answer, said in place of the node's text (_apply)
@@ -165,6 +166,17 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 				_recent["%s|%s" % [key, npc_id]] = ctx["recent"]
 				_say(peer, npc, str(mumble["text"]), str(mumble.get("voice_id", npc_id)), [], true)
 
+		return
+
+	var sick: Dictionary = sick_talk.call(peer, npc_id, choice) if sick_talk.is_valid() else {}
+
+	if not sick.is_empty():   # a sick town person says what they need; a choice gives that cure (the healer's rounds)
+		if bool(sick["end"]):
+			_sessions.erase(peer)
+		else:
+			_sessions[peer] = {"npc": npc_id, "node": "sick", "map": []}
+
+		_say(peer, npc, str(sick["text"]), str(npc["voice"]), sick["choices"], bool(sick["end"]))
 		return
 
 	if choice < 0:

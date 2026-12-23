@@ -407,6 +407,13 @@ func _test_startup() -> void:
 	check(town._camp_pack_up(t, sleeper, {"pos": bed_at}).has("work") and (t["camp_rolls"] as Dictionary).is_empty() and town._camp_pack_up(t, sleeper, {"pos": bed_at}).is_empty(), "the inn stands: he rolls it up, then goes to the inn")
 	t.erase("inn")
 	town.towns.append(t)
+	sleeper["role"] = "worker"
+	town.staff["su_w1"] = sleeper
+	t["sick"] = {"su_w1": {"kind": "fever", "day": town._day(town._now()), "dose": {}, "last_s": -1.0e9}}
+	var sick_plan: Dictionary = town._plan_of({"id": "su_w1", "pos": bed_at})
+	check(bool(sick_plan.get("sit", false)) and not sick_plan.has("sleep") and not sick_plan.has("away"), "a sick worker in a town with no inn sits awake on his camp bed, never away (healer's rounds) (%s)" % str(sick_plan))
+	t.erase("sick")
+	town.staff.erase("su_w1")
 	var hand: Dictionary = {"id": "w1", "town": "su", "role": "worker"}
 	var first: Dictionary = town.take_order(hand)
 	var again: Dictionary = town.take_order(hand)
