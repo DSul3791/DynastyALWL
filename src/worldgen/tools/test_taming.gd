@@ -248,6 +248,12 @@ func _init() -> void:
 	check(drank and bird["pos"].x > pond_x - 3.0, "a thirsty tame one walks to water within 10 m and drinks its fill")
 	animals.water_level = Callable()
 	check(taming.act(1, "order", hen, "home") == "Henrietta goes back to its bowl." and float(bird["hob_m"]) == 30.0 and flat(bird["hob"], items._items[bowl]["pos"]) < 0.01, "Go back to its bowl")
+	# Animals audit 3-1: one sent home (order home) far from its bowl (a sleigh horse unhitched 500 m off) is kept while a player is near it, not taken away.
+	var stay_at: Vector3 = bird["pos"]
+	bird["pos"] = items._items[bowl]["pos"] + Vector3(200.0, 0.0, 0.0)
+	taming.tick(1.1, [bird["pos"] + Vector3(3.0, 0.0, 0.0)])   # the only player is beside it, 200 m from the bowl
+	check(animals.animals.has(hen), "200 m from its bowl with its owner beside it: it is kept, not taken away")
+	bird["pos"] = stay_at
 	items.report_held(1, 0)
 
 	# Slice 3. Hungry (its bowl empty, not fed by hand today): it will not take orders, and goes to stand by an owner who carries its food.
@@ -273,6 +279,12 @@ func _init() -> void:
 	items.report_held(1, bag)
 	check(bag > 0 and taming.act(1, "feed", hen, "") == "Henrietta eats from your hand." and not taming.hungry(bird), "a Feedbag in hand: it eats from the food in the pack and is no longer hungry")
 	items.report_held(1, 0)
+	# Animals audit 3-2: a meal from its bowl feeds it for the day (the bowl's last meal eaten, it was "too hungry" all day).
+	taming.state(bowl)["tame"]["chicken"].erase("fed_day")
+	box.add(suet, 1)
+	clock[0] += DAY
+	taming.catch_up(bowl)
+	check(box.count_of(suet) == 0 and not taming.hungry(bird), "it ate the bowl's last meal: fed, it listens all day")
 	box.add(suet, suet_had)
 	# Attack my target: the animal its owner last struck; it runs at it and bites.
 	var foe: int = animals.spawn("deer", bird["pos"].x + 8.0, bird["pos"].z)
@@ -489,6 +501,13 @@ func _init() -> void:
 	check(taming.act(1, "ride", horse_id, "mount").begins_with("You ride"), "back in the saddle")
 	taming.untie(horse)
 	check(not taming.rider_of.has(1) and not horse.has("rider"), "a horse gone wild has no rider")
+
+	taming.state(bowl)["tame"]["horse"]["bridle"] = true   # a Logging bridle on (animals audit 3-3): kept only with the bowl's record
+	var skid_before: int = items._items.size()
+	taming.bowl_gone(bowl, items._items[bowl])
+	var logging_n: int = items.table.number_of("logging_bridle")
+	check(items._items.size() == skid_before + 1 and items._items.values().any(func(it): return int(it.get("number", 0)) == logging_n), "a Food bowl that goes drops the Logging bridle its record kept")
+	taming.state(bowl)["tame"]["horse"].erase("bridle")
 
 	for lid in logs:
 		items._items.erase(lid)
