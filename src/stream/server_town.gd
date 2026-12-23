@@ -3384,7 +3384,7 @@ func _smith_work(t: Dictionary, job: Dictionary) -> void:
 		_log(t, "the smith made a %s for the guards" % weapon)
 
 		for id in t["staff"]:   # straight to a guard who has none, not at the next pay
-			if str(staff.get(str(id), {}).get("role", "")) == "guard" and str(staff[str(id)].get("weapon", "")) == "" and not staff[str(id)].has("store_due"):
+			if str(staff.get(str(id), {}).get("role", "")) == "guard" and str(staff[str(id)].get("weapon", "")) == "" and not staff[str(id)].has("store_due") and _guard_buy_of(t, staff[str(id)]) == "":
 				_arm_guard(t, staff[str(id)], 0, true)   # from the store only: no buy
 				break
 
