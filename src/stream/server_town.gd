@@ -2878,7 +2878,8 @@ func _smith_step(t: Dictionary, job: Dictionary) -> bool:
 			if r.is_empty():
 				continue
 
-			if _smith_part_first(t, job, r, needs if k == 0 else []):
+			if _smith_part_first(t, job, r, needs if k == 0 else [], int(want[cls])):
+				job.erase("needs")
 				return false   # this step made the bronze for it; the tool is the next step
 
 			if not _smith_craft(t, job, r, needs if k == 0 else [], int(want[cls])):
@@ -2889,7 +2890,12 @@ func _smith_step(t: Dictionary, job: Dictionary) -> bool:
 			store.append({"id": item, "class": cls, "uses": float(tool.get("uses", 0))})
 			t["tool_store"] = store
 			t["tools_made"] = int(t.get("tools_made", 0)) + 1
-			job.erase("needs")
+
+			if k == 0 or needs.is_empty():
+				job.erase("needs")
+			else:
+				job["needs"] = needs   # a lower tier made from what is on hand: Tom still buys for the best one (the tin for bronze)
+
 			_log(t, "the smith made a %s (%d in the store)" % [item, store.size()])
 			return false
 
@@ -2959,8 +2965,8 @@ func _smith_tool_ids(t: Dictionary, cls: String) -> Array:
 
 
 # A part of the smith's own in tool recipe `r` (the bronze for a bronze pick) that he lacks: one batch of it, by its recipe, into his
-# order's stock. True when he made it. What the part needs and nobody holds goes on `needs` (Tom's buy list).
-func _smith_part_first(t: Dictionary, job: Dictionary, r: Dictionary, needs: Array) -> bool:
+# order's stock. True when he made it. What the part needs and nobody holds goes on `needs` (Tom's buy list), for `times` of recipe `r`.
+func _smith_part_first(t: Dictionary, job: Dictionary, r: Dictionary, needs: Array, times: int = 1) -> bool:
 	for need in r.get("needs", []):
 		var nid: String = str(need[0])
 
@@ -2969,7 +2975,7 @@ func _smith_part_first(t: Dictionary, job: Dictionary, r: Dictionary, needs: Arr
 
 		var part: Dictionary = _part_recipe(nid)
 
-		if part.is_empty() or not _smith_craft(t, job, part, needs, 1):
+		if part.is_empty() or not _smith_craft(t, job, part, needs, ceili(float(int(need[1]) * maxi(times, 1)) / float(maxi(int(part["gives"]), 1)))):
 			return false
 
 		var stock: Dictionary = job.get("stock", {})
@@ -3037,7 +3043,15 @@ func _mend_step(t: Dictionary, job: Dictionary, needs: Array) -> bool:
 	for k in bin.size():
 		var info: Dictionary = items.town_tool(str(bin[k]["id"]))
 
-		if not _can_mend(t, str(info.get("station", ""))) or not _smith_craft(t, job, {"needs": info.get("repair", [])}, needs, 1):
+		var fix: Dictionary = {"needs": info.get("repair", [])}
+
+		if not _can_mend(t, str(info.get("station", ""))):
+			continue
+
+		if _smith_part_first(t, job, fix, needs):
+			return true   # the bronze for a bronze tool's mend first; the mend is the next step
+
+		if not _smith_craft(t, job, fix, needs, 1):
 			continue
 
 		var tool: Dictionary = bin[k]

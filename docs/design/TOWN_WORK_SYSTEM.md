@@ -236,7 +236,7 @@ A worker always has two of the main tool for the job. The hotbar counts as the i
 
 **Built (T2 tool making, 22 Dec 2026, not yet played):**
 - Shovels. Lot, yard and drop-off work wears the shovel (`tools.main`). A new hire brings two wooden shovels. A worker from an older save makes his own at the next job or pay.
-- The smith makes the axe, pickaxe, hoe and shovel (`works.blacksmith.tools`, copper). The sickle is set there too; he makes it once an order uses it. With the Improved smithy he makes the iron tier first (`works.blacksmithy.tools`). Tom buys the inputs for the best tier only. A lower tier is made from what is on hand.
+- The smith makes the axe, pickaxe, hoe and shovel (`works.blacksmith.tools`, copper). The pick is bronze first (`works.blacksmith.tools_better`, from his own bronze): iron ore needs a bronze or better pick, for NPCs as for players (Dave 23 Dec 2026). The sickle is set there too; he makes it once an order uses it. With the Improved smithy he makes the iron tier first (`works.blacksmithy.tools`). Tom buys the inputs for the best tier only. A lower tier is made from what is on hand.
 - His inputs come from his order's stock, then the warehouse crates, then the yard piles (`_yard_take`).
 - Mending (R-ITEM-COPPER-TOOLS). At the pay a worker hands in his most worn tool that has repair costs, at or under 25% of its durability (`tools.repair_at`). He keeps one to work with. The smith mends it before he makes new tools: the items.json repair cost (1 copper ingot; sticks are free), full uses, into the tool store. Iron tools need the Improved smithy (`tools.repair_works`). Stone and wooden tools are never mended.
 - The farmer's sickle reaps grain (tools.main "reap", trade stage T3a). The town gatherer uses it too ("forage").

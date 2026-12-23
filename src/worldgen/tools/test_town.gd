@@ -2596,11 +2596,13 @@ func _test_inn_rows() -> void:
 class ToolItems extends FakeItems:
 	func town_tool(item: String) -> Dictionary:
 		var r: Array = {"copper_axe": ["axe", 1800, [["copper_ingot", 1], ["stick", 1]], "forge"], "iron_axe": ["axe", 3750, [["iron_ingot", 1], ["stick", 1]], "brick_forge"],
+			"bronze_pickaxe": ["pick", 2400, [["bronze_ingot", 1], ["stick", 1]], "forge"],
 			"stone_axe": ["axe", 900, [], ""]}.get(item, ["", 0, [], ""])
 		return {"class": r[0], "uses": r[1], "repair": r[2], "station": r[3]}
 
 	func crew_recipe(item: String) -> Dictionary:
-		return {"copper_axe": {"needs": [["copper_ingot", 2], ["stick", 1]], "gives": 1}, "iron_axe": {"needs": [["iron_ingot", 2], ["stick", 1]], "gives": 1}}.get(item, {})
+		return {"copper_axe": {"needs": [["copper_ingot", 2], ["stick", 1]], "gives": 1}, "iron_axe": {"needs": [["iron_ingot", 2], ["stick", 1]], "gives": 1},
+			"bronze_pickaxe": {"needs": [["bronze_ingot", 3], ["stick", 2]], "gives": 1}}.get(item, {})
 
 
 # T2 tool making (TODO.md "Town runs itself"): workers dig with shovels; a worn copper tool goes to the smith, who mends it from the
@@ -2647,16 +2649,29 @@ func _test_tool_care() -> void:
 	t["crates"]["tin_ingot"] = 7
 	fi.stores[7] = {"tin_ingot": 1}
 	fi.stores[5]["copper_ingot"] = 3
+	var mi: Dictionary = {"id": "tc_m", "town": "tc", "role": "miner", "name": "Ivo", "tools": []}
+	town.staff["tc_m"] = mi
+	t["staff"].append("tc_m")
 	var pj: Dictionary = {"id": "tc_smith2", "kind": "smith", "stock": {}, "workers": []}
+	town._smith_step(t, pj)
+	check(int(pj["stock"].get("bronze_ingot", 0)) == 4 and int(fi.stores[5]["copper_ingot"]) == 0 and int(fi.stores[7]["tin_ingot"]) == 0 and (t["tool_store"] as Array).size() == 2,
+		"a miner with no pick: the smith first makes the bronze for a bronze pick, 3 copper + 1 tin -> 4 (%s)" % str(pj["stock"]))
+	town._smith_step(t, pj)
+	ids = (t["tool_store"] as Array).map(func(tool): return str(tool["id"]))
+	check(ids.has("bronze_pickaxe") and int(pj["stock"]["bronze_ingot"]) == 1, "then the bronze pick from 3 of them (%s)" % str(ids))
+	pj["stock"]["bronze_ingot"] = 0
+	fi.stores[5]["copper_ingot"] = 3
+	fi.stores[7]["tin_ingot"] = 1
+	t["tool_repair"] = [{"id": "bronze_pickaxe", "class": "pick", "uses": 10.0}]
+	town._smith_step(t, pj)
+	town._smith_step(t, pj)
+	check((t["tool_repair"] as Array).is_empty() and int(t.get("tools_mended", 0)) == 2 and int(pj["stock"]["bronze_ingot"]) == 3,
+		"a worn bronze pick: the smith makes bronze, then mends it with one (%s)" % str(pj["stock"]))
 	var pick_needs: Array = []
-	var bronze_pick: Dictionary = {"needs": [["bronze_ingot", 3], ["stick", 2]], "gives": 1}
-	check(town._smith_part_first(t, pj, bronze_pick, pick_needs) and int(pj["stock"].get("bronze_ingot", 0)) == 4 and int(fi.stores[5]["copper_ingot"]) == 0 and int(fi.stores[7]["tin_ingot"]) == 0,
-		"the smith makes the bronze for a bronze pick first: 3 copper + 1 tin -> 4 bronze in his stock (%s)" % str(pj["stock"]))
-	check(not town._smith_part_first(t, pj, bronze_pick, pick_needs) and town._smith_craft(t, pj, bronze_pick, pick_needs, 1) and int(pj["stock"]["bronze_ingot"]) == 1,
-		"then the pick takes 3 of them (%s)" % str(pj["stock"]))
 	var none_job: Dictionary = {"id": "tc_smith3", "kind": "smith", "stock": {}, "workers": []}
-	check(not town._smith_part_first(t, none_job, bronze_pick, pick_needs) and pick_needs.map(func(n): return str(n[0])).has("copper_ingot"),
-		"no copper or tin: no bronze; Tom's list gets the copper ingots (%s)" % str(pick_needs))
+	check(not town._smith_part_first(t, none_job, {"needs": [["bronze_ingot", 3], ["stick", 2]], "gives": 1}, pick_needs, 2)
+		and pick_needs.any(func(n): return str(n[0]) == "copper_ingot" and int(n[1]) == 6),
+		"no copper or tin: no bronze; Tom's list gets the copper for 2 picks (%s)" % str(pick_needs))
 
 # Town trades T2a (Town_Trades_Design.md; Dave 22 Dec 2026: the beach vendors move into town; unlimited overdraft; a trades ledger): Kesska
 # moves in once the gatherer's shop stands, keeps her NPC; her purse goes below zero; the ledger row, the report and town_ledger.csv.
