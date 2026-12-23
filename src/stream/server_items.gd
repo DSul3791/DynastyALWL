@@ -24550,6 +24550,9 @@ func hurt_player(peer: int, amount: float, lethal: bool, cause: String, floor_hp
 	if _cold_out.has(peer) or bool(_strain.get(peer, {}).get("rescued", false)) or respawn_safe(peer):
 		return "hurt"   # just back (respawn_safe), or passed out from cold or water: nothing hurts them until they are up again, the wake after the rescue included (coordinator 27 Nov 2026)
 
+	if from != NO_FROM and cause != "bees" and player_attacked.is_valid():
+		player_attacked.call(peer, from)   # G7 slice 4: a Friend of the town calls its guards (TownStanding.defends)
+
 	var guard: float = shield_share(peer, from)   # a raised shield takes its share of a blow from the front first, and wears by it
 
 	if guard > 0.0:
@@ -25163,7 +25166,11 @@ func set_rep_own(peer: int, key: String, points: int) -> void:
 	if typeof(_characters[ck].get("rep_day", null)) != TYPE_DICTIONARY:
 		_characters[ck]["rep_day"] = {}
 
+	var rank_before: String = rank_of(int(_characters[ck]["rep"].get(key, 0)))
 	_characters[ck]["rep"][key] = points
+
+	if key.begins_with("town:") and town_rank_changed.is_valid() and rank_of(points) != rank_before:
+		town_rank_changed.call(peer, key.substr(5), rank_of(points))   # G7 slice 4: every way the town standing moves (deeds, board jobs, defence, amends)
 
 	if points < 0:
 		_characters[ck]["rep_day"][key] = _game_day()
@@ -25281,6 +25288,8 @@ func add_rep(peer: int, npc_id: String, points: int, town_always: bool = false) 
 
 
 var npc_name: Callable   # (npc id) -> display name, wired by the server
+var player_attacked: Callable   # (peer, where the blow came from) when something hurts a player with a known origin (hurt_player; G7 slice 4 guards)
+var town_rank_changed: Callable   # (peer, town id, new rank) when a deed moves the player's town standing to another rank (G7 slice 4)
 var harm_seen: Callable   # (where the player stands) when a blow on a townsperson cost standing: the town's guards come (ServerNpcs.warn); set by the server
 var _harm_last: Dictionary = {}   # "<character key>|<npc id>" -> game seconds of the last blow that cost standing (in memory: a restart forgives one)
 
