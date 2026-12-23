@@ -3580,22 +3580,22 @@ func _init() -> void:
 	check(scan_town._step_job(st, bj) and (st.get("works", []) as Array).has("sawmill") and str(st["sawmill"]["state"]) == "built", "the nails go in and the sawmill stands")
 	check(wet.goods_laid.size() == laid_before + 1 and int(wet.goods_laid.back()[1]) == 4 and int(bj["stock"].get("stone", 0)) == 0, "the 4 stones left over go on the yard's goods piles")
 	# Carry limits b and c (23 Dec 2026): a part made at the site gets its input carried from the yard; what is left over is carried back.
-	var works_was: Array = (st.get("works", []) as Array).duplicate()
+	var carry_works_was: Array = (st.get("works", []) as Array).duplicate()
 	st["works"] = []
 	st["carry_w"] = {"state": "build"}
-	var cj: Dictionary = {"id": "cj", "kind": "build", "works": "carry_w", "site": 1, "sites": [], "at": [0.0, 0.0], "stock": {"iron_ingot": 1}, "spare": {"lumber": 3}, "state": "working", "workers": []}
+	var carry_job: Dictionary = {"id": "carry_job", "kind": "build", "works": "carry_w", "site": 1, "sites": [], "at": [0.0, 0.0], "stock": {"iron_ingot": 1}, "spare": {"lumber": 3}, "state": "working", "workers": []}
 	wet.site_need = {"iron_band": 2}
-	scan_town._step_job(st, cj)
-	check(str(cj.get("go", {}).get("item", "")) == "iron_ingot", "an iron band made at the site: they walk to the yard for its bought iron ingot first (%s)" % str(cj.get("go", {})))
-	scan_town._step_job(st, cj)
-	check(int(cj["load"].get("iron_ingot", 0)) == 1 and int(cj["stock"]["iron_ingot"]) == 0, "at the yard they take the ingot")
-	scan_town._step_job(st, cj)
-	check(int(wet.site_need["iron_band"]) == 0 and int(cj["load"]["iron_ingot"]) == 0, "back at the site: 2 bands made from the carried ingot go in")
+	scan_town._step_job(st, carry_job)
+	check(str(carry_job.get("go", {}).get("item", "")) == "iron_ingot", "an iron band made at the site: they walk to the yard for its bought iron ingot first (%s)" % str(carry_job.get("go", {})))
+	scan_town._step_job(st, carry_job)
+	check(int(carry_job["load"].get("iron_ingot", 0)) == 1 and int(carry_job["stock"]["iron_ingot"]) == 0, "at the yard they take the ingot")
+	scan_town._step_job(st, carry_job)
+	check(int(wet.site_need["iron_band"]) == 0 and int(carry_job["load"]["iron_ingot"]) == 0, "back at the site: 2 bands made from the carried ingot go in")
 	var laid_cj: int = wet.goods_laid.size()
-	check(not scan_town._step_job(st, cj) and bool(cj.get("go", {}).get("back", false)) and wet.goods_laid.size() == laid_cj, "built, with 3 lumber left over: they carry it back to the yard first")
-	check(scan_town._step_job(st, cj) and wet.goods_laid.size() == laid_cj + 1 and int(wet.goods_laid.back()[1]) == 3, "at the yard the 3 lumber go on the goods piles, and the order ends")
+	check(not scan_town._step_job(st, carry_job) and bool(carry_job.get("go", {}).get("back", false)) and wet.goods_laid.size() == laid_cj, "built, with 3 lumber left over: they carry it back to the yard first")
+	check(scan_town._step_job(st, carry_job) and wet.goods_laid.size() == laid_cj + 1 and int(wet.goods_laid.back()[1]) == 3, "at the yard the 3 lumber go on the goods piles, and the order ends")
 	st.erase("carry_w")
-	st["works"] = works_was
+	st["works"] = carry_works_was
 	scan_town._saw_step(st, {})
 	check(int(st.get("lumber_sawn", 0)) == 6 and (st["yard"]["goods"] as Array).has("27") and int(wet.piles[int(st["yard"]["piles"]["7"])]) == 2, "the sawyer saws a yard log into 6 lumber on the yard's goods piles")
 	check(TownScript._job_role("saw") == "sawyer" and TownScript._job_role("mine") == "miner" and TownScript._job_role("build") == "worker", "the sawyer saws, the workers build")
