@@ -950,6 +950,7 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 	a["flee_mark"] = a["pos"]   # its progress is checked from here (a line behind it across water is given a way out after FLEE_CHECK_M)
 	a["flee_path"] = 0.0
 	a.erase("bay")
+	a.erase("cornered")   # hurt, it runs: no longer cornered, fire keeps it off again
 	return false
 
 
@@ -1612,6 +1613,7 @@ func _step_held(a: Dictionary, def: Dictionary, dt: float, near_d: float) -> voi
 		var st: int = int(a["state"])
 
 		if st == big_game.STRIKE or st == big_game.KICK or st == big_game.RECOVER:
+			a["cornered"] = true   # in a pit it has no way out: a torch does not stop its blow (Dave 22 Dec 2026); _calm clears it
 			big_game.step(a, dt)   # a blow wound up lands or misses; its recovery ends calm
 		else:
 			big_game._calm(a, defend)   # no warning or charge from a hole: it cannot get at anyone
@@ -2502,7 +2504,8 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 			# corner_m, turned at bay (Dave 25 Nov 2026: he chased a bear down on foot; the test's black bear ran 10 m/s where it runs 13).
 			var pinned: bool = not r["moved"] and not r["arrived"]
 
-			# Big game cornered (it cannot get away and the player is right there) stands and fights: warn first, always.
+			# Big game cornered (it cannot get away and the player is right there) stands and fights: warn first, always. One blocked step
+			# (a tree in open ground) is not a corner, so fire still stops this one; a real corner (no way out) is _flee_target's.
 			if def.has("defend") and pinned and not a.has("hob") and near_d <= float(def["defend"].get("corner_m", 7.0)) and big_game.warn(a, near_p, float(def["defend"].get("corner_warn_s", 1.2)), bool(def["defend"].get("trapped_fights", false))):
 				return
 
@@ -4159,6 +4162,7 @@ func _bolt(a: Dictionary, from: Vector3, def: Dictionary) -> void:
 	a.erase("come_in")   # scared off, it does not walk back in to the player it ran from
 	a.erase("startle")   # whatever sent it off (the stare's end, an alarm, a wound), the stare is over
 	a.erase("bay")
+	a.erase("cornered")   # running again: it has a way out
 	a.erase("bedded")   # pushed from its bed it runs on (gap 8)
 
 	if def.has("flight") and flight != null:
@@ -4221,12 +4225,20 @@ func _flee_target(a: Dictionary, from: Vector3, away: Vector2, def: Dictionary, 
 			# (Dave 25 Nov 2026: a bear "should have run away unless it was starving or trapped").
 			var trap: Dictionary = def.get("defend", {})
 
-			if bool(trap.get("trapped_fights", false)) and Vector2(from.x - a["pos"].x, from.z - a["pos"].z).length() <= float(trap.get("corner_m", 7.0)) and big_game.warn(a, from, float(trap.get("corner_warn_s", 1.2)), true):
+			# Any animal that may fight does too (Dave 22 Dec 2026: backed into a corner it turns aggressive, a torch or not). The corner is
+			# measured to the nearest player (`from` can be a fire). Hob's horses never turn on anyone.
+			var fights: bool = bool(trap.get("trapped_fights", false))
+			var foe: Dictionary = big_game._nearest(a["pos"]) if not trap.is_empty() and not a.has("hob") else {}
+
+			if foe.is_empty() and fights and not a.has("hob"):
+				foe = {"pos": from}   # no player list (tests, a tool): a bear still turns on what it fled, as before
+
+			if not foe.is_empty() and (fights or may_attack(a)) and Vector2(foe["pos"].x - a["pos"].x, foe["pos"].z - a["pos"].z).length() <= float(trap.get("corner_m", 7.0)) and big_game.cornered(a, func(): return big_game.warn(a, foe["pos"], float(trap.get("corner_warn_s", 1.2)), fights)):
 				return
 
 			# Any other kind with nowhere to go and the player on it lashes out once to get free, then runs (gap 3: a cornered deer strikes
-			# with its fore hooves, a kangaroo kicks); one that may fight warns first, as it always has.
-			if not trap.is_empty() and big_game.break_away(a, from):
+			# with its fore hooves, a kangaroo kicks); one that may fight warns first, as it always has. Cornered: a torch does not stop it.
+			if not trap.is_empty() and not a.has("hob") and big_game.cornered(a, func(): return big_game.break_away(a, from)):
 				return
 
 			a["state"] = ALERT   # cornered: it stands at bay facing the threat, not spinning (_at_bay), then tries again
