@@ -2698,11 +2698,11 @@ static func _write_item_job(job: Dictionary, written: Array = []) -> void:
 	DirAccess.make_dir_recursive_absolute(dir + "/" + AREA_DIR)
 
 	for key in job["areas"]:
-		var rows: Array = [[], [], {}]
+		var rows: Array = [[], [], {}, {}]
 
 		for id in job["areas"][key]:
 			if items.has(id):
-				_world_item_row(items[id], id, kinds, job["tilt_y"], rows[0], rows[1], rows[2])
+				_world_item_row(items[id], id, kinds, job["tilt_y"], rows[0], rows[1], rows[2], rows[3])
 
 		if not (rows[0] as Array).is_empty():
 			areas[key] = rows
@@ -2712,7 +2712,7 @@ static func _write_item_job(job: Dictionary, written: Array = []) -> void:
 			listed[key] = int(sums[key])   # not dirty: its file stands as written
 
 	for key in areas:
-		var body: String = JSON.stringify({"items": areas[key][0], "world_rows": areas[key][1], "by_rows": areas[key][2]})
+		var body: String = JSON.stringify({"items": areas[key][0], "world_rows": areas[key][1], "by_rows": areas[key][2], "id_rows": areas[key][3]})
 		var path: String = "%s/%s/%s.json" % [dir, AREA_DIR, key]
 
 		if not _write_file(path, "{\"version\":%d,\"gen\":%d,%s" % [VERSION, gen, body.substr(1)]):
@@ -3096,12 +3096,15 @@ func _reindex_save() -> void:
 
 # Appends a world item's row to `items` (and its index to `world_rows` when the server put it down, and who dropped a loose one to `by_rows`),
 # or nothing for what is never saved.
-static func _world_item_row(it: Dictionary, id, kinds: Dictionary, tilt_y: Dictionary, items: Array, world_rows: Array, by_rows: Dictionary) -> void:
+static func _world_item_row(it: Dictionary, id, kinds: Dictionary, tilt_y: Dictionary, items: Array, world_rows: Array, by_rows: Dictionary, id_rows: Dictionary = {}) -> void:
 	if it.has("scatter") or it.has("tree") or it.has("showroom") or (it.has("fire") and it["fire"].has("camp")):
 		return   # the showroom is never saved: an admin fills it again after a restart; the camp fire is laid again at every start (_camp_fire_tick)
 
 	if it.has("struct") and bool(it["struct"].get("transient", false)) and not _kept_transient(it["struct"]):
 		return
+
+	if town_key(str(it["struct"].get("owner", "")) if it.has("struct") else str(it.get("by", ""))):
+		id_rows[str(items.size())] = int(id)   # a town's piece or pile keeps its world id over a restart: town.json names it by id (audit 22 Dec 2026)
 
 	if it.has("struct"):
 		items.append([int(it["number"]), 1, it["pos"].x, it["pos"].y, it["pos"].z, float(it["left"]) if FALLOW_KINDS.has(str(it["struct"]["kind"])) else 1.0e9, int((kinds.get(str(it["struct"]["kind"]), [5, ""]) as Array)[0]), float(it["struct"]["yaw"]), int(it.get("wear", 0)), str(it["struct"]["kind"]), int(it["struct"].get("uid", 0)), str(it["struct"].get("owner", "")), float(it["struct"].get("born", it["struct"].get("seq", 0.0))), bool(it["struct"].get("cave", false)), int(it["struct"].get("coins", 0)), JSON.stringify(it["struct"]["site"]) if it["struct"].has("site") else "", 1 if bool(it["struct"].get("keep_out", false)) else 0, JSON.stringify(it["struct"]["lock"]) if it["struct"].has("lock") else "", int(it["struct"].get("on", 0)), int(it["struct"].get("spot", 0)), 1 if bool(it["struct"].get("road", false)) else 0, JSON.stringify({"pitch": snappedf(float(it["struct"]["pitch"]), 0.001), "len": snappedf(float(it["struct"]["len"]), 0.001), "paid": int(it["struct"].get("paid", 1))}) if it["struct"].has("len") else "", int(it["struct"].get("autoload", 0)), JSON.stringify(it["struct"]["kinds"]) if it["struct"].has("kinds") else ""])
@@ -13013,6 +13016,7 @@ func _load_world_items() -> void:
 		var all_rows: Array = []
 		var all_world: Array = []
 		var all_by: Dictionary = {}
+		var all_ids: Dictionary = {}
 
 		_load_row_area = []
 
@@ -13033,11 +13037,20 @@ func _load_world_items() -> void:
 				for n in by_area:
 					all_by[str(base + int(n))] = str(by_area[n])
 
+			var id_area: Variant = area.get("id_rows", null)   # added 22 Dec 2026: the town's pieces and piles keep their ids
+
+			if typeof(id_area) == TYPE_DICTIONARY:
+				for n in id_area:
+					all_ids[str(base + int(n))] = int(id_area[n])
+			elif not (area.get("items", []) as Array).is_empty():
+				_area_recovered[str(key)] = true   # an older file: written again at the first save, with its town ids
+
 			all_rows.append_array(area.get("items", []))
 
 		parsed["items"] = all_rows
 		parsed["world_rows"] = all_world
 		parsed["by_rows"] = all_by
+		parsed["id_rows"] = all_ids
 
 	_next_id = int(parsed.get("next_id", 1))
 	_still_valid = false   # the loaded records are filed at the next full sync
@@ -13110,6 +13123,8 @@ func _load_world_items() -> void:
 		world_rows[int(n)] = true
 
 	var by_rows: Dictionary = parsed.get("by_rows", {}) if typeof(parsed.get("by_rows", {})) == TYPE_DICTIONARY else {}   # who dropped each loose item (added 23 Nov 2026)
+	var id_rows: Dictionary = parsed.get("id_rows", {}) if typeof(parsed.get("id_rows", {})) == TYPE_DICTIONARY else {}   # a town's piece or pile: its saved world id (22 Dec 2026)
+	var header_next: int = _next_id
 
 	for row in parsed["items"]:
 		row_n += 1
@@ -13268,10 +13283,10 @@ func _load_world_items() -> void:
 					entry["struct"]["look"] = int(body["look"])
 					entry["struct"]["num"] = int(body.get("num", 0))
 
-			_load_row_of[_next_id] = row_n
-			_items[_next_id] = entry
-			_grid_add(_next_id, entry)
-			_next_id += 1
+			var cid: int = _load_id(id_rows, row_n, header_next)
+			_load_row_of[cid] = row_n
+			_items[cid] = entry
+			_grid_add(cid, entry)
 			continue
 
 		if row.size() > 8:
@@ -13376,10 +13391,10 @@ func _load_world_items() -> void:
 		if by_rows.has(str(row_n)):
 			entry["by"] = str(by_rows[str(row_n)])
 
-		_load_row_of[_next_id] = row_n
-		_items[_next_id] = entry
-		_zone_add(_next_id)   # a saved fire still blocks spawning round it
-		_next_id += 1
+		var lid: int = _load_id(id_rows, row_n, header_next)
+		_load_row_of[lid] = row_n
+		_items[lid] = entry
+		_zone_add(lid)   # a saved fire still blocks spawning round it
 
 	for spot in ground_spill:
 		for item_row in spot[1]:
@@ -13638,6 +13653,19 @@ func _clear_retired_pieces() -> void:
 
 			for pair in _kinds_back(str(item_id), int(give_back[item_id]), kinds):   # what went in (_note_kinds); a 9257 piece: a group's lowest member
 				drop_in_world(int(pair[0]), int(pair[1]), at, 0, CLEARED_LIFETIME_S)   # it waits for its owner, however long they are away
+
+
+# The id a loaded row takes: its saved id (a town's piece or pile, id_rows) when that id is below the header's next_id and still free, else the
+# next new one. A world id changed at every load before (Lane A #2785: the town built a new wagon after each restart; audit 22 Dec 2026: the
+# town's yard piles, crates, building sites, stations, fire and traps all read 0 or "gone" after a restart).
+func _load_id(id_rows: Dictionary, row_n: int, header_next: int) -> int:
+	var kept: int = int(id_rows.get(str(row_n), 0))
+
+	if kept > 0 and kept < header_next and not _items.has(kept):
+		return kept
+
+	_next_id += 1
+	return _next_id - 1
 
 
 # An area file of the gen the header names. A save that wrote the area but not the header (a crash between) left the gen before in .prev.
