@@ -46,5 +46,9 @@
 		"points": -2,
 		"every_game_h": 1.0
 	},
-	"dislike_note": "R-SOCIAL-REPUTATION (TODO.md G7, slice 2, Claude's picks open to Dave): own points and town standing may fall to min_points (goblin tribes stay at 0 or more). Ranks run lowest first: Hated -10 or less, Disliked -3 to -9, Stranger -2 to 1. A melee blow or punch on a townsperson (harm): harm.points off the NPC's own view and off the town standing, once every_game_h game hours for each NPC; the NPC is hurt (limps) but never killed. Shares of a negative standing round toward 0. Trade: each rank below Stranger moves the prices one rep_step against the player (coins.json trade). Disliked and Hated get cold greetings (role_barks.json default greeting_disliked and the like)."
+	"dislike_note": "R-SOCIAL-REPUTATION (TODO.md G7, slice 2, Claude's picks open to Dave): own points and town standing may fall to min_points (goblin tribes stay at 0 or more). Ranks run lowest first: Hated -10 or less, Disliked -3 to -9, Stranger -2 to 1. A melee blow or punch on a townsperson (harm): harm.points off the NPC's own view and off the town standing, once every_game_h game hours for each NPC; the NPC is hurt (limps) but never killed. Shares of a negative standing round toward 0. Trade: each rank below Stranger moves the prices one rep_step against the player (coins.json trade). Disliked and Hated get cold greetings (role_barks.json default greeting_disliked and the like).",
+	"heal_per_day": 1,
+	"amends_copper": 3,
+	"guard_warn_s": 30.0,
+	"slice3_note": "R-SOCIAL-REPUTATION (TODO.md G7 slice 3, fun-stuff/G7_SLICE3_PLAN.md; Claude's picks open to Dave): a negative standing heals heal_per_day toward 0 each game day; positive ones never fade. A Hated view: that town's people refuse trade and name the manager. Amends at the town manager: amends_copper for each point below the mark, over the town standing (mark -1) and each own view in that town (mark -2); paying lifts each to its mark, so every view there is a Stranger again and the copper goes to the town funds. A blow on a townsperson: on-duty guards within 25 m come and face it for guard_warn_s seconds; a guard never strikes a player."
 }
