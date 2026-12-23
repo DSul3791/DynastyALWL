@@ -94,6 +94,9 @@ static func sale(value: int, lot: int, count: int, get_mult: float, base_demand:
 	for k in count:
 		var each_k: float = float(value) * get_mult * maxf(base_demand - drop * float(floori(float(k) / float(lot))), floor_d) * life   # demand falls a lot at a time
 
+		if lot > 1:   # a sell_lot good (stone, clay: Dave's first-day wage) pays at least 1 copper a whole lot; single goods round once per deal (review of #2887)
+			each_k = float(lot_to_get(value, get_mult * maxf(base_demand - drop * float(floori(float(k) / float(lot))), floor_d), life))
+
 		if floori(total + each_k + 0.0001) > till:
 			break
 

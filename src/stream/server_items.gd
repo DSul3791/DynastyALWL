@@ -39208,7 +39208,7 @@ func _eat(peer: int, inv, slot: int, choice: int = 0, platter: int = 0) -> void:
 	# The bite counts at what it will feed (stale food feeds less); the room left in the stomach is free (review 3 of #2887).
 	var bite: float = float(VitalsRules.eaten_kcal(kcal, table.freshness(inv.numbers[slot], inv.wear[slot]))) if kcal > 0 else 0.0
 
-	if kcal > 0 and heal <= 0 and over > 0.0 and float(v["fed"]) + bite > cap and over + float(v["fed"]) + bite > limit:
+	if kcal > 0 and heal <= 0 and ((over > 0.0 and float(v["fed"]) + bite > cap and over + float(v["fed"]) + bite > limit) or float(v["fed"]) >= limit - 1.0):   # fed past the limit (an older record): refused as before
 		_say(peer, "You cannot eat another bite.")
 		return
 
