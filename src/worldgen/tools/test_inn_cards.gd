@@ -36,6 +36,12 @@ class FakeItems:
 
 	var day: int = 1
 	var strength: int = 50
+	var set_extras: Dictionary = {}
+	var saved_set: Variant = null   # what read_set_file gives (the last save's inn_hands.json)
+	var _dirty: bool = false
+
+	func read_set_file(_name: String, _version: int) -> Variant:
+		return saved_set
 
 	func _game_day() -> int:
 		return day
@@ -352,6 +358,29 @@ func _init() -> void:
 	cards.pick(dlg, 7, "tomas", choice_of(dlg, "5 copper."))
 	check(str(dlg.last()[0]).contains("Neither arm moves") and dlg.items.copper + int(dlg.town.staff["tomas"]["purse"]) == 200, "equal pulls: neither arm moves, each stake back: %s" % str(dlg.last()[0]))
 	cards.cfg()["pull_die"] = 40
+
+	# Restart audit R1: an open hand is in the save; after a crash the next start calls it off and gives each stake back.
+	dlg.items.strength = 50
+	dlg.items.force = 0
+	dlg.items.copper = 50
+	dlg.town.staff["tomas"]["purse"] = 50
+	cards.open(dlg, 7, "p_a", "tomas")
+	cards.pick(dlg, 7, "tomas", choice_of(dlg, "Twenty-one."))
+	cards.pick(dlg, 7, "tomas", choice_of(dlg, "5 copper."))
+	var state: Dictionary = cards.save_state()
+	check(state["open"] == [["p_a", "tomas", 5]] and dlg.items.copper == 45 and int(dlg.town.staff["tomas"]["purse"]) == 45, "an open hand is in the save with its stake")
+	var after = InnCardsScript.new()   # the server after a crash: the pack and the purse as saved, stakes out
+	dlg.items.saved_set = JSON.parse_string(JSON.stringify(state))   # through JSON, as the file is read
+	dlg.items.set_extras = {}
+	after.in_save_set(dlg.items)
+	check(dlg.items.set_extras.has("inn_hands.json") and (after.save_state()["owed"] as Dictionary).get("p_a", 0) == 5, "on load the open hand is called off and held: %s" % str(after.save_state()))
+	after.pay_owed(dlg, 7, "p_a")
+	check(dlg.items.copper == 50 and int(dlg.town.staff["tomas"]["purse"]) == 50 and str(dlg.items.notices[-1]).contains("kept 5 copper"), "at the next talk each stake goes back and the player is told")
+	after.pay_owed(dlg, 7, "p_a")
+	check(dlg.items.copper == 50 and int(dlg.town.staff["tomas"]["purse"]) == 50 and (after.save_state()["owed"] as Dictionary).is_empty(), "paid once only")
+	cards.walked_off(dlg, 7)   # the first server's open hand, so later checks start clean
+	dlg.items.copper = 50
+	dlg.town.staff["tomas"]["purse"] = 50
 
 	# Good night ends the talk.
 	cards.open(dlg, 7, "p_a", "tomas")

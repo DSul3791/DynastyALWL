@@ -11,13 +11,18 @@ extends RefCounted
 # - Dice: two dice each, the high total takes both stakes (as the innkeeper's dice), the player's throw through luck.
 # The townsman stakes from his own purse (town.staff[id].purse): short of the stake, he says so. No hand cap: his purse and his bedtime end
 # the games (coordinator 22 Dec 2026). A hand left open is played out as "Stand" when the player walks off, leaves the game, the server
-# closes, or after hand_s seconds (no timer: settled on the next talk or when the player leaves). ServerDialogue owns this; `dlg.town` is the ServerTown (terrain_server wires it). Nothing saved.
+# closes, or after hand_s seconds (no timer: settled on the next talk or when the player leaves). ServerDialogue owns this; `dlg.town` is the ServerTown (terrain_server wires it).
+# Restart audit R1 (coordinator pick 23 Dec 2026): open hands are written in the world save set (inn_hands.json, set_extras), with the packs
+# and town.json. On load each saved open hand is called off: the townsman's stake goes back to his purse and the player's is held and paid
+# at that character's next talk (the player is not online at load). The take stays at the deal: a pack emptied mid-hand cannot dodge a bust.
 
 const PACE_MSEC := 250
 
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()   # cards and dice; the player's through luck, the townsman's luck-exempt
 var _cfg: Dictionary = {}
 var _bouts: Dictionary = {}   # npc id -> [game day, arm-wrestling bouts that day] (slice 4: his arm tires; not saved)
+var _owed: Dictionary = {}       # player key -> copper held from hands called off at load, paid at the next talk (pay_owed)
+var _owed_npc: Dictionary = {}   # npc id -> copper for his purse from hands called off at load, paid once the town is there
 var _games: Dictionary = {}   # peer -> {"npc", "key", "phase" ("pick", "stake", "hand"), "game" ("cards"/"dice"), "stake", "mine": [cards], "at" msec, "acts"}
 
 
@@ -29,6 +34,53 @@ func cfg() -> Dictionary:
 			_cfg = parsed.get("cards", {})
 
 	return _cfg
+
+
+# Joins the world save set (call after setup, with the items loaded): open hands from the last save are called off (see the header).
+func in_save_set(items) -> void:
+	var saved: Variant = items.read_set_file("inn_hands.json", 1)
+
+	if typeof(saved) == TYPE_DICTIONARY:
+		for key in saved.get("owed", {}):
+			_owed[str(key)] = int(_owed.get(str(key), 0)) + int(saved["owed"][key])
+
+		for npc_id in saved.get("owed_npc", {}):
+			_owed_npc[str(npc_id)] = int(_owed_npc.get(str(npc_id), 0)) + int(saved["owed_npc"][npc_id])
+
+		for row in saved.get("open", []):   # [player key, npc id, stake]
+			_owed[str(row[0])] = int(_owed.get(str(row[0]), 0)) + int(row[2])
+			_owed_npc[str(row[1])] = int(_owed_npc.get(str(row[1]), 0)) + int(row[2])
+
+	items.set_extras["inn_hands.json"] = save_state
+
+
+func save_state() -> Dictionary:
+	var open: Array = []
+
+	for peer in _games:
+		var g: Dictionary = _games[peer]
+
+		if str(g.get("phase", "")) == "hand":
+			open.append([str(g.get("key", "")), str(g["npc"]), int(g.get("stake", 0))])
+
+	return {"version": 1, "open": open, "owed": _owed.duplicate(), "owed_npc": _owed_npc.duplicate()}
+
+
+# Pays what hands called off at load hold: this player's stakes (by character key) and the townsmen's, once the town is there.
+func pay_owed(dlg, peer: int, key: String) -> void:
+	if _owed.has(key):
+		var copper: int = int(_owed[key])
+		_owed.erase(key)
+		dlg.items.add_coins(peer, copper, "reward")
+		dlg.items._say(peer, "The inn kept %d copper for you from a game left open. Here it is." % copper)
+		dlg.items._dirty = true
+
+	if not _owed_npc.is_empty() and dlg.town != null:
+		for npc_id in _owed_npc.keys():
+			if dlg.town.staff.has(npc_id):
+				_pay_npc(dlg, str(npc_id), int(_owed_npc[npc_id]))
+
+			_owed_npc.erase(npc_id)   # a townsman no longer on the staff: his stake has no purse to go back to
 
 
 func active(peer: int, npc_id: String) -> bool:

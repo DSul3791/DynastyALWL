@@ -61,6 +61,9 @@ var _last_msec: Dictionary = {}
 func setup(store_dir: String) -> void:
 	_dir = store_dir
 	inn_week.setup(_dir)
+
+	if items != null and items.has_method("read_set_file") and _dir != "":
+		inn_cards.in_save_set(items)   # open table hands are saved with the packs; those from before a crash are called off (restart audit R1)
 	static_provider = StaticProvider.new()
 	static_provider.load_dir()
 	router = Router.new()
@@ -135,6 +138,9 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 
 	var key: String = items.key_of(peer)
 	var at: Variant = items.position_of(peer)
+
+	if key != "":
+		inn_cards.pay_owed(self, peer, key)   # stakes held from a table game a crash left open (restart audit R1)
 
 	if key == "" or at == null or not npcs.npcs.has(npc_id):
 		return
