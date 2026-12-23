@@ -4569,7 +4569,8 @@ static func _job_role(kind: String) -> String:
 # and sets it at the next trap spot; (2) a trap not looked at today: he walks to its shore spot and takes the catch out (the trap's hours
 # are rolled as when a player opens it); (3) at the town smoker (t.fisher_smoker, laid by the stage that builds the shop's shed), each fish
 # with one sea salt from the yard becomes smoked fish; (4) the rest to the yard's goods piles (the town larder). Thread picks, open to Dave:
-# the trap is made at the yard (no workbench walk yet), smoking takes no time, no bait. ---
+# the trap's goods are taken at the yard and the trap made at a bench in fisher.make_s; each fish smoked in fisher.smoke_s (NPC same rules,
+# Dave 23 Dec 2026); no bait. ---
 
 # Trap spots in the fresh water River Rd leads to (places.fresh): rings round it, fisher.depth_m deep at the spot itself (items.water_depth_at,
 # else the water kind's cell depth), fisher.spacing_m apart, each with a dry shore spot within fisher.shore_m where the fisher stands.
@@ -4647,8 +4648,8 @@ func _dry_beside(kind_at: Callable, at: Vector2, reach: float) -> Vector2:
 	return Vector2.INF
 
 
-# The fisher's shift, the first he can do, each in person: (1) a trap short: with no trap in hand he walks to the yard and makes one there from
-# its goods; with one he walks to the next free spot's shore and sets it; (2) a trap not looked at today: he walks to its shore and takes the
+# The fisher's shift, the first he can do, each in person: (1) a trap short: with no trap in hand he walks to the yard for its goods and makes
+# it at a bench; with one he walks to the next free spot's shore and sets it; (2) a trap not looked at today: he walks to its shore and takes the
 # catch; (3) with fish and salt in hand, at the town smoker he smokes them; (4) with a catch, at the yard he takes salt for the fish (when the
 # town has a smoker) and puts down the rest.
 func _fisher_plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
@@ -4840,6 +4841,7 @@ func _fisher_smoke(t: Dictionary, rec: Dictionary) -> void:
 # At the yard: with a town smoker he keeps the fish and takes a sea salt for each that the yard has; the rest of the basket goes onto the
 # goods piles (all of it when there is no smoker or no salt).
 func _fisher_drop(t: Dictionary, rec: Dictionary, smoker: bool) -> void:
+	rec.erase("smoke_until")   # a smoke left unfinished (the smoker gone) starts again from the beginning
 	var salt_id: String = str(cfg.get("fisher", {}).get("salt", "sea_salt"))
 	var keep_fish: bool = smoker and int(rec.get("salt", 0)) == 0 and _fisher_fish(rec) > 0 and _yard_count(t, salt_id) > 0
 
