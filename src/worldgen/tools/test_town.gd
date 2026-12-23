@@ -2603,6 +2603,25 @@ class ToolItems extends FakeItems:
 		return {"copper_axe": {"needs": [["copper_ingot", 2], ["stick", 1]], "gives": 1}, "iron_axe": {"needs": [["iron_ingot", 2], ["stick", 1]], "gives": 1}}.get(item, {})
 
 
+# Twine for a site is made from plant fibre the workers gathered, by its recipe (NPC same rules, Dave 23 Dec 2026).
+func town_twine_test(scan_town, ht: Dictionary, job: Dictionary) -> void:
+	var wet = scan_town.items
+	scan_town.cfg["part_recipes"]["twine"] = {"needs": [["plant_fibre", 3]], "gives": 1}
+	ht["camp_piles"] = {"plant_fibre": 952}
+	wet.piles[952] = 3
+	var got: int = 0
+
+	for _n in 6:
+		got = scan_town._build_take(ht, job, "twine", 1)
+
+		if got > 0:
+			break
+
+	check(got == 1 and int(wet.piles[952]) == 0, "a site's twine: made from 3 fibre off the pile by the fire (%d)" % got)
+	scan_town.cfg["part_recipes"].erase("twine")
+	ht.erase("camp_piles")
+
+
 # T2 tool making (TODO.md "Town runs itself"): workers dig with shovels; a worn copper tool goes to the smith, who mends it from the
 # warehouse stock (Dave 5 Dec 2026: stone tools are never mended); with the Improved smithy he makes the iron tier when he has the ingots.
 func _test_tool_care() -> void:
@@ -2639,6 +2658,18 @@ func _test_tool_care() -> void:
 	var ids: Array = (t["tool_store"] as Array).map(func(tool): return str(tool["id"]))
 	check(ids == ["iron_axe", "copper_axe"] and int(fi.stores[6]["iron_ingot"]) == 0 and int(fi.stores[5]["copper_ingot"]) == 0,
 		"with the Improved smithy: an iron axe from the iron ingots, then a copper axe when the iron is gone (%s)" % str(ids))
+	# NPC same rules (Dave 23 Dec 2026): no free sticks. None in stock or by the fire: he goes for them; none in reach today: he waits.
+	t["centre"] = {"stone": [0.0, 0.0]}
+	fi.stores[9]["stick"] = 0
+	fi.stores[5]["copper_ingot"] = 2
+	var sj: Dictionary = {"id": "tc_smith4", "kind": "smith", "stock": {}, "workers": []}
+	var axe_r: Dictionary = {"needs": [["copper_ingot", 2], ["stick", 1]], "gives": 1}
+	var s_needs: Array = []
+	check(not town._smith_craft(t, sj, axe_r, s_needs, 1) and str(sj.get("fetch", "")) == "stick" and s_needs.is_empty(), "no sticks: the smith goes to gather them (%s)" % str(sj))
+	sj.erase("fetch")
+	sj["none_day"] = {"stick": town._day(town._now())}
+	check(not town._smith_craft(t, sj, axe_r, s_needs, 1) and not sj.has("fetch") and str(s_needs).contains("stick"), "none in reach today: he waits for the day (%s)" % str(s_needs))
+	t.erase("centre")
 
 # Town trades T2a (Town_Trades_Design.md; Dave 22 Dec 2026: the beach vendors move into town; unlimited overdraft; a trades ledger): Kesska
 # moves in once the gatherer's shop stands, keeps her NPC; her purse goes below zero; the ledger row, the report and town_ledger.csv.
@@ -3944,7 +3975,7 @@ func _init() -> void:
 	ht.erase("blacksmith")
 	ht.erase("smelter")
 	# A site that needs a good sold out for now (iron ingots: the smith test left copper ingots on the yard) waits; the next site goes on only if
-	# it is no higher than layer_m over it (Lane A #2724: sites sent to the back let roofs go in before the walls under them). Sticks are free.
+	# it is no higher than layer_m over it (Lane A #2724: sites sent to the back let roofs go in before the walls under them). Sticks are gathered by hand.
 	mill_trade.stocked = ["iron_ingot", "copper_ingot"]
 	var stuck: Dictionary = {"id": "stuck_build", "kind": "build", "works": "inn", "name": "the inn", "state": "working", "site": 1, "y": 0.0, "sites": [[2, 0.0, 0.0, 0.0], [3, 0.0, 0.0, 5.0]], "at": [0.0, 0.0], "stock": {}, "spare": {}, "prio": 435, "after": [], "workers": []}
 	wet.site_need = {"iron_ingot": 1}
@@ -3962,6 +3993,7 @@ func _init() -> void:
 	check(scan_town._no_source(ht, [["bronze_ingot", 4]]) == "tin_ingot" and scan_town._no_source(ht, [["horn_pane", 1]]) == "horn_pane", "bronze ingots are made from copper and tin ingots (part_recipes): no tin on a shelf list, no bronze")
 	mill_trade.stocked = ["iron_ingot", "copper_ingot", "tin_ingot"]
 	check(scan_town._no_source(ht, [["bronze_ingot", 4], ["stick", 3]]) == "", "with tin on a shelf list the bronze has a source")
+	ht.erase("camp_piles")
 	check(scan_town._build_take(ht, stuck, "stick", 5) == 0 and str(stuck.get("fetch", "")) == "stick", "no sticks by the fire: none from nothing; a worker goes for them (Dave 23 Dec 2026)")
 	stuck.erase("fetch")
 	wet.site_need = {"stick": 5}
@@ -3969,6 +4001,7 @@ func _init() -> void:
 	wet.piles[951] = 5
 	scan_town._step_job(ht, stuck)
 	check(int(wet.site_need["stick"]) == 0 and int(wet.piles[951]) == 0, "the 5 sticks the workers gathered come off their pile by the fire")
+	town_twine_test(scan_town, ht, stuck)
 	wet.site_need = {}
 
 	# One wagon (Dave 20 Dec 2026): with 3 days of hauling backed up at the digs the miners build; below a day they mine again.

@@ -298,6 +298,7 @@ func _bees(town, items, t: Dictionary, job: Dictionary, f: Dictionary) -> void:
 	job["stock"]["clay_pot"] = 1   # the pot from the town's clay (here in his stock)
 	job["stock"]["lumber"] = 2   # 2 held (left from a sawn log), 2 more from the town's stock: no endless take (review #1)
 	town.cfg["free_goods"] = (town.cfg.get("free_goods", []) as Array) + ["lumber"]   # this town has no yard: its lumber stands in for the yard's
+	job["stock"]["twine"] = 10   # twine is made from fibre by its recipe now (NPC same rules, Dave 23 Dec 2026): his own, made before
 	var farmer: Dictionary = town.staff["town_9_npc9"]
 	check(town._farm_bees(t, job, f) and town.tools_of(farmer, "smoker") == 1, "he makes a Bee smoker (pot, bark, twine)")
 	check(town._farm_bees(t, job, f) and str(job.get("bee_go", "")) == "hive" and absf(float(job["spot"][0]) - hive_at.x) < 0.1, "he walks to the wild hive in reach, not the high one")

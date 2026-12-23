@@ -3135,13 +3135,15 @@ func _smith_craft(t: Dictionary, job: Dictionary, r: Dictionary, needs: Array, t
 	for need in r["needs"]:
 		var nid: String = str(need[0])
 		var by_hand: bool = _hand_gathered(job, nid)
-		var have: int = int(job.get("stock", {}).get(nid, 0)) + _yard_count(t, nid) + (_camp_count(t, nid) if by_hand else 0)
+		var have: int = int(job.get("stock", {}).get(nid, 0)) + _yard_count(t, nid) + (maxi(_camp_has(t, nid), 0) if by_hand else 0)
 
 		if have < int(need[1]):
 			short = true
 
-			if by_hand and t.has("centre"):
+			if by_hand and t.has("centre") and not _none_today(job, nid):
 				job["fetch"] = nid   # he goes for the sticks himself (_gather_hand; NPC same rules, Dave 23 Dec 2026)
+			elif by_hand:
+				needs.append([nid, int(need[1])])   # none in reach today: he waits for the day (Tom buys no gathered goods)
 			elif not _smith_makes(t, nid):
 				needs.append([nid, int(need[1]) * maxi(times, 1) - _yard_count(t, nid)])   # T2 review: Tom takes the order's stock off himself (_buy_for_builds)
 
@@ -4919,8 +4921,17 @@ func _gathered(job: Dictionary, item: String) -> bool:
 
 # A good a worker gathers by hand in the world, as a player does, onto its pile by the town fire (_gather_hand): gather_goods (sticks, straw,
 # plant fibre: NPC same rules, Dave 23 Dec 2026: no goods from nothing), and for the camp (Lane A #2738) camp.gather, the loose stone.
+# The farmer's own bark and fibre (farm.bees.gather) keep their path until the farming row (NPC_SAME_RULES_AUDIT.md in the project files).
 func _hand_gathered(job: Dictionary, item: String) -> bool:
+	if str(job.get("kind", "")) == "farm" and (cfg.get("farm", {}).get("bees", {}).get("gather", []) as Array).has(item):
+		return false
+
 	return (cfg.get("gather_goods", []) as Array).has(item) or (bool(job.get("camp", false)) and (cfg.get("camp", {}).get("gather", []) as Array).has(item))
+
+
+# Whether a worker on `job` found no `item` within reach today (_gather_hand): then nobody is sent again until tomorrow.
+func _none_today(job: Dictionary, item: String) -> bool:
+	return int(job.get("none_day", {}).get(item, -1)) >= _day(_now())
 
 
 func _build_take(t: Dictionary, job: Dictionary, item: String, want: int, depth: int = 0) -> int:
@@ -4951,14 +4962,14 @@ func _build_take(t: Dictionary, job: Dictionary, item: String, want: int, depth:
 
 		if got_here <= 0 and str(job.get("none", "")) == item:
 			job.erase("none")   # none within gather_m: the site waits (blocked for the day) as for a good nobody sells
-		elif got_here <= 0 and t.has("centre"):
+		elif got_here <= 0 and t.has("centre") and not _none_today(job, item):
 			job["fetch"] = item   # a worker on the order goes for it (_gather_hand)
 			_dirty = true
 
 		return got_here
 
 	if _gathered(job, item):
-		return want   # free_goods: only sand now, until the miners' sand pits (NPC_SAME_RULES_AUDIT.md row 23); the farmer's own bark and fibre
+		return want   # free_goods: only sand now, until the miners' sand pits; the farmer's own bark and fibre (later rows, NPC_SAME_RULES_AUDIT.md in the project files)
 
 	if item.begins_with("log_"):   # one kind of log (oak for hardwood boards) off the yard's pile of that kind
 		for kind in y.get("pile_order", []):
@@ -7605,7 +7616,7 @@ func _tool_have(t: Dictionary, item: String) -> int:
 func _camp_pile_spot(t: Dictionary, item: String) -> Vector3:
 	var mid: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
 	var n_b: int = maxi(int(cfg.get("camp", {}).get("benches", 4)), 1)
-	var k: int = maxi(RAW.find(item), 0)
+	var k: int = maxi((RAW + ["straw"]).find(item), 0)
 	var a: float = TAU * (float(k) + 0.5) / float(n_b) + 0.4   # half way between bench k and bench k + 1
 	return _v3(mid + Vector2.from_angle(a) * float(cfg.get("startup", {}).get("pile_m", 6.0)))
 
@@ -7622,11 +7633,6 @@ func _sticks_kept(t: Dictionary) -> int:
 func _camp_has(t: Dictionary, item: String) -> int:
 	var pile: int = int(t.get("camp_piles", {}).get(item, -1))
 	return items.crew_pile_count(pile, str(t["id"])) if pile >= 0 and items != null else 0
-
-
-func _camp_count(t: Dictionary, item: String) -> int:
-	var pile: int = int(t.get("camp_piles", {}).get(item, -1))
-	return maxi(int(items.crew_pile_count(pile, str(t["id"]))), 0) if pile >= 0 and items != null else 0
 
 
 func _camp_take(t: Dictionary, item: String, n: int) -> int:
@@ -7748,11 +7754,11 @@ func _tools_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictionar
 	return {"sit": true, "work": true, "face": Vector3(mid.x, seat.y, mid.y)}   # on the bench, making tools
 
 
-# How far from the centre a worker looks for what he gathers: startup.gather_m, but for the town fire's fuel startup.fuel_gather_m
+# How far from the centre a worker looks for what he gathers: startup.gather_m for the first tools, else startup.fuel_gather_m
 # (coordinator 22 Dec 2026, cloud town sim: the sticks within 60 m were gone by the first evening and the fire waited, unfed).
 func _gather_reach(job: Dictionary) -> float:
 	var sc: Dictionary = cfg.get("startup", {})
-	return float(sc.get("fuel_gather_m", 150.0)) if str(job.get("kind", "")) == "fuel" else float(sc.get("gather_m", 60.0))
+	return float(sc.get("gather_m", 60.0)) if str(job.get("kind", "")) == "tools" else float(sc.get("fuel_gather_m", 150.0))   # sites and the smith too (23 Dec 2026)
 
 
 # One gathering trip of a worker on `job`: find the nearest `want` near the fire (one search a frame), walk to it, take it, carry it to its pile
@@ -7786,6 +7792,9 @@ func _gather_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 
 		if found.is_empty():
 			job["none"] = want
+			var none_day: Dictionary = job.get("none_day", {})
+			none_day[want] = _day(_now())   # not sent for it again today (a site waiting on two goods, the smith's sticks)
+			job["none_day"] = none_day
 			job.erase("fetch")
 			return {}
 
