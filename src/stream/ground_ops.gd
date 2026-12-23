@@ -312,6 +312,48 @@ func edits_near(point: Vector3, radius: float) -> Array:
 	return list
 
 
+# The operations a fall straight down the column at (from.x, from.z) can meet, oldest first, as [kind, centre, radius]: exactly the ones of
+# edits_near(middle, depth / 2) (middle = from lowered depth / 2) whose sphere reaches the column, as terrain_generator.floor_below keeps them.
+# Reads only the blocks along the column, not every block of the ball (audit perf #2, 23 Dec 2026: a busy landing's look read ~270 edits for ~8;
+# 0.75 ms -> 0.33 ms a look, the same list).
+func edits_column(from: Vector3, depth: float = 24.0) -> Array:
+	var half: float = depth * 0.5
+	var middle: Vector3 = Vector3(from.x, from.y - half, from.z)
+	var low: Vector3i = Vector3i((Vector3(from.x - MAX_RADIUS_M - 2.0, from.y - depth - MAX_RADIUS_M - 2.0, from.z - MAX_RADIUS_M - 2.0) / float(BLOCK_SIZE)).floor())
+	var high: Vector3i = Vector3i((Vector3(from.x + MAX_RADIUS_M + 2.0, from.y + MAX_RADIUS_M + 2.0, from.z + MAX_RADIUS_M + 2.0) / float(BLOCK_SIZE)).floor())
+	var seen: Dictionary = {}
+	var seqs: Array = []
+	_mutex.lock()
+
+	for bz in range(low.z, high.z + 1):
+		for by in range(low.y, high.y + 1):
+			for bx in range(low.x, high.x + 1):
+				var block: Vector3i = Vector3i(bx, by, bz)
+
+				if not _by_block.has(block):
+					continue
+
+				for n in _by_block[block]:
+					if seen.has(n):
+						continue
+
+					seen[n] = true
+					var c: Vector3 = _centres[n]
+					var r: float = _radii[n] + 0.001   # floor_below's column test
+
+					if (c.x - from.x) * (c.x - from.x) + (c.z - from.z) * (c.z - from.z) <= r * r and c.distance_to(middle) <= half + _radii[n]:
+						seqs.append(n)
+
+	seqs.sort()   # oldest first: the order decides a dig against a fill
+	var list: Array = []
+
+	for n in seqs:
+		list.append([int(_kinds[n]), _centres[n], _radii[n]])
+
+	_mutex.unlock()
+	return list
+
+
 # Applies the block's operations, oldest first, to `buffer` (the generated block).
 func apply(buffer: VoxelBuffer, block: Vector3i) -> void:
 	apply_range(buffer, block, 0, 1 << 30)

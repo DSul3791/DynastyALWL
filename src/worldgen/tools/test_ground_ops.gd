@@ -150,5 +150,25 @@ func _init() -> void:
 	changed = sim.fill(Vector3(32.0, 9.0, 32.0), 3.0, Vector2.ZERO)
 	_check(changed > 0 and sim.ground[4 * n + 4] > 10.0, "a saved fill raises the water's ground")
 
+	# Audit perf #2: the column read gives exactly the edits floor_below keeps from the 12 m ball, oldest first, at a busy landing.
+	var landing = GroundOps.new()
+	var brng := RandomNumberGenerator.new()
+	brng.seed = 11
+
+	for i in 5000:
+		landing.add(brng.randi_range(0, 1), 0, Vector3(brng.randf_range(0.0, 40.0), brng.randf_range(8.0, 11.0), brng.randf_range(0.0, 40.0)), brng.randf_range(0.6, 2.0))
+
+	var col_same: int = 0
+	var col_met: int = 0
+
+	for i in 300:
+		var at := Vector3(brng.randf_range(-2.0, 42.0), brng.randf_range(9.0, 14.0), brng.randf_range(-2.0, 42.0))
+		var old_col: Array = landing.edits_near(Vector3(at.x, at.y - 12.0, at.z), 12.0).filter(func(op): return (op[1].x - at.x) * (op[1].x - at.x) + (op[1].z - at.z) * (op[1].z - at.z) <= (float(op[2]) + 0.001) * (float(op[2]) + 0.001))
+		var new_col: Array = landing.edits_column(at)
+		col_same += 1 if str(old_col) == str(new_col) else 0
+		col_met += 1 if not new_col.is_empty() else 0
+
+	_check(col_same == 300 and col_met > 100, "the column read gives the same edits, in order, as the 12 m ball read (%d of 300 same, %d with edits; %d edits)" % [col_same, col_met, landing.count])
+
 	print("ground ops: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
