@@ -433,6 +433,15 @@ func _init() -> void:
 	var cm: Array = members(tw, cb)
 	check(cm.size() >= 3, "a band at the walled town (%d)" % cm.size())
 
+	if cm.size() >= 4:   # a wind-up at a player who then goes behind the wall: the target is the gate now; the wound-up blow is dropped
+		var wm: Dictionary = cm[3]
+		wm["lunge"] = true
+		wm["wind"] = 0.3
+		wm.erase("linger")
+		tw.raiders._raid_step(tw.raiders.bands[cb], wm, 3, cm.size(), {"peer": 0, "pos": (wm["pos"] as Vector3) + Vector3(3.0, 0.0, 0.0)}, 0.1, players)   # within strike_m, out of reach
+		check(not wm.has("wind"), "a wind-up at a player does not carry over to a blow on the gate")
+		wm.erase("lunge")
+
 	if cm.size() >= 3:
 		tw.damage(int(cm[0]["id"]), 3.0, 4)
 		check(credits == [[4, false]], "a hurt goblin: a hit for the player who hurt it (%s)" % str(credits))

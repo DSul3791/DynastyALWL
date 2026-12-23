@@ -644,6 +644,9 @@ func _think(band: Dictionary, dt: float, infos: Array) -> void:
 			host.wolves.pace(m, now_ms)
 			continue
 
+		if str(band["phase"]) != "raid":
+			m.erase("wind")   # a wind-up does not carry over to the next raid
+
 		match str(band["phase"]):
 			"out":
 				m["state"] = SNEAK   # a quiet walk in a little herd
@@ -712,6 +715,9 @@ func _raid_step(band: Dictionary, m: Dictionary, k: int, n: int, info: Dictionar
 	if bool(m.get("lunge", false)):
 		m["state"] = ATTACK
 		var at_player: bool = int(info.get("peer", 0)) != 0
+
+		if not at_player:
+			m.erase("wind")   # the target turned into the gate (the player went behind the wall or away): no blow wound up at him lands on it
 
 		if m.has("wind"):   # wound up in reach: it stands, facing the player, so the blow can be seen coming and stepped from or parried
 			m["moving"] = false
