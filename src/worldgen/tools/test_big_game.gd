@@ -357,5 +357,15 @@ func _init() -> void:
 	check(int(hf.animals[hid].get("foe_peer", 0)) == 2, "a chase takes the runner as its foe")
 	players = []
 
+	# A warning at a foe already past calm_m (a dog noticed far off, animals audit 3-8) is refused: no warning, no cool-down, so a player who
+	# then walks up is still warned.
+	var far = make()
+	players = [player(60.0, 0.0)]
+	var boar: int = far.spawn("boar", 0.0, 0.0)
+	var calm_m: float = float(far.species_def("boar")["defend"].get("calm_m", 32.0))
+	far.animals[boar]["cool"] = 0.0
+	check(not far.big_game.warn(far.animals[boar], Vector3(calm_m + 4.0, 10.0, 0.0), -1.0, true) and float(far.animals[boar].get("cool", 0.0)) <= 0.0, "no warning at a foe past calm_m, and no cool-down from it")
+	check(far.big_game.warn(far.animals[boar], Vector3(5.0, 10.0, 0.0), -1.0, true) and int(far.animals[boar]["state"]) == far.big_game.WARN, "a foe 5 m off is still warned")
+
 	print("big game: %d failures" % failures)
 	quit(failures)
