@@ -324,6 +324,7 @@ func line_spots(t: Dictionary) -> Array:
 func _at_pit(t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Vector3) -> void:
 	var hc: Dictionary = town.cfg.get("hunt", {})
 	rec["earned"] = float(rec.get("earned", 0.0)) + float(hc.get("spot_copper", 1.0))
+	_pick_left(t, rec, h, at)
 
 	if spot.size() > 4:   # a spot to look at: the runs round him are worked out now (_runs_known); a deer run near it keeps it, else it goes
 		var run: float = float(town.items.run_distance.call(at.x, at.z, 1))
@@ -349,9 +350,22 @@ func _at_pit(t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Vec
 			var pack: Dictionary = h.get("pack", {})
 			knife_blows(town, rec, int(_row(str(look["species"])).get("blows", 4)), _knife_speed)
 
-			for part in dress(str(look["species"])):
+			var cc: Dictionary = _carry_cfg()
+			var carried: float = _pack_kg(pack, cc)
+
+			for part in dress(str(look["species"])):   # NPC same rules: into his pack only what his carry limit allows (as a player's _take_in)
 				var n: String = str(town.items.town_item_number(str(part[0])))
-				pack[n] = int(pack.get(n, 0)) + int(part[1])
+				var fit: int = CarryRules.fit_count(str(part[0]), int(part[1]), carried, _body_kg(rec), cc)
+				carried += float(fit) * CarryRules.weight_of(str(part[0]), cc)
+
+				if fit > 0:
+					pack[n] = int(pack.get(n, 0)) + fit
+
+				if fit < int(part[1]):   # the rest laid on a pile by the pit (a player's drops at his feet); he takes it on a later visit
+					var pile: int = int(town.items.crew_pile_goods(-1, at, int(n), int(part[1]) - fit, str(t["id"])))
+					var left: Array = h.get("left", [])
+					left.append([pile, int(n), snappedf(at.x, 0.1), snappedf(at.z, 0.1)])
+					h["left"] = left
 
 			h["pack"] = pack
 			h["caught"] = int(h.get("caught", 0)) + 1
@@ -372,6 +386,62 @@ func _at_pit(t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Vec
 		spot[2] = int(placed["id"])
 		spot[3] = snappedf(at.y, 0.01)   # the rim: the ground before the dig
 		h["pit_kits"] = int(h["pit_kits"]) - 1
+
+
+# The carry figures (weights.json), read once.
+var _carry: Dictionary = {}
+
+
+func _carry_cfg() -> Dictionary:
+	if _carry.is_empty():
+		_carry = CarryRules.load_config()
+
+	return _carry
+
+
+# The body weight his carry limit is worked out from: a staff member has no vitals row, so the player's default body (75 kg, thread pick).
+func _body_kg(rec: Dictionary) -> float:
+	return float(rec.get("weight", 75.0))
+
+
+# Kilograms in his pack (item number -> count).
+func _pack_kg(pack: Dictionary, cc: Dictionary) -> float:
+	var kg: float = 0.0
+
+	for n in pack:
+		kg += float(pack[n]) * CarryRules.weight_of(str(town.items.town_item_id(int(n))), cc)
+
+	return kg
+
+
+# At a spot: the parts he left on a pile there (too heavy for his pack then) into his pack, as far as his carry limit allows. A pile gone
+# (taken, rotted) drops off his list.
+func _pick_left(t: Dictionary, rec: Dictionary, h: Dictionary, at: Vector3) -> void:
+	var left: Array = h.get("left", [])
+
+	if left.is_empty():
+		return
+
+	var cc: Dictionary = _carry_cfg()
+	var pack: Dictionary = h.get("pack", {})
+
+	for row in left.duplicate():
+		if Vector2(float(row[2]) - at.x, float(row[3]) - at.z).length() > 2.0:
+			continue
+
+		var id: String = str(town.items.town_item_id(int(row[1])))
+		var fit: int = CarryRules.fit_count(id, int(town.items.crew_pile_count(int(row[0]), str(t["id"]))), _pack_kg(pack, cc), _body_kg(rec), cc)
+		var got: int = int(town.items.crew_pile_take(int(row[0]), str(t["id"]), fit)[1]) if fit > 0 else 0
+
+		if got > 0:
+			pack[str(int(row[1]))] = int(pack.get(str(int(row[1])), 0)) + got
+
+		if int(town.items.crew_pile_count(int(row[0]), str(t["id"]))) <= 0:
+			left.erase(row)
+
+	h["pack"] = pack
+	h["left"] = left
+	town._dirty = true
 
 
 # A spiked pit trap to make when a pit has no cover and none is in his hands: first the leaves, picked by hand off the forest floor near the
