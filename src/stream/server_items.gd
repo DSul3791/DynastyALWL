@@ -4876,6 +4876,11 @@ func make_carcass(species: String, pos: Vector3, hunter: int = -1, body: Diction
 
 	var ground: float = _ground_under(pos + Vector3(0.0, 0.3, 0.0))   # the ground the animal fell on, a pit's floor or a fill's top too
 	var spot: Vector3 = Vector3(pos.x, ground if not is_nan(ground) else pos.y, pos.z)
+	var surface: float = float(water_level_at.call(spot)) if water_level_at.is_valid() else NAN
+
+	if not is_nan(surface) and surface > spot.y and not spot.y < _ground_top(spot.x, spot.z) - 0.05:   # not in a tunnel under the lake: the water above is not its
+		spot.y = surface   # killed in water (a duck on a lake, a swimming deer): it floats there, not on the bed out of reach
+
 	var id: int = _next_id
 	_next_id += 1
 	_items[id] = {"number": table.number_of("carcass"), "count": 1, "pos": spot, "left": CARCASS_LIFE_S, "struct": {"kind": "carcass", "yaw": float(hash(id) % 360), "species": species, "blows": 0, "transient": true}}
@@ -10273,8 +10278,10 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		_say(peer, PlacementRules.reason_text(NpcCamp.keep_reason(at)).left(1).to_upper() + PlacementRules.reason_text(NpcCamp.keep_reason(at)).substr(1) + ".")   # the ghost's own rule (PlacementRules.blocked)
 		return
 
-	if _others_near(peer, str(_structure_of_kit(kit_id).get("kind", "")), at) != "":
-		_say(peer, OTHERS_NEAR_SAY)   # R-BUILD-CLAN-OWN; the ghost asks the same (_wheel_ask)
+	var near_why: String = _others_near(peer, str(_structure_of_kit(kit_id).get("kind", "")), at)
+
+	if near_why != "":
+		_say(peer, near_why)   # R-BUILD-CLAN-OWN, or another clan's land (G13); the ghost asks the same (_wheel_ask)
 		return
 
 	var on_grid: Array = PlacementRules.snap(_structures_cfg, kit_id, at, yaw_deg, _foundation_rows(), clampi(lift_steps, 0, 1), free)   # lift_steps is also a roof panel's rise (0) or fall (1) from where it rests
@@ -22681,6 +22688,9 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 		_reject(peer, 3)
 	elif kind == Net.ACT_CHEST_MOVE:
 		_box_move(peer, id, chest, a, target)
+	elif (kind == Net.ACT_CHEST_PUT or kind == Net.ACT_CHEST_TAKE) and _trophy_not_yours(peer, id):
+		_say(peer, "That trophy is not yours to take down." if kind == Net.ACT_CHEST_TAKE else "That trophy board is not yours.")   # coordinator for Dave, 22 Dec 2026: a trophy on your wall is yours (and your clan's)
+		_reject(peer, 3)
 	elif kind == Net.ACT_CHEST_PUT:
 		_box_put(peer, inv, id, chest, a, count, target)
 	elif kind == Net.ACT_CHEST_TAKE:
@@ -22742,6 +22752,7 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 		_send_autoload_info(peer, id)
 		_send_lock_info(peer, id)   # a lockable container: its lock as this player sees it (the owner's lock controls)
 		_say_cold_store(peer, id)
+		_say_trophy(peer, id)
 
 		if id >= 0 and stalls.is_stall(_items.get(id, {})):
 			stalls.send(peer, id)   # the owner's price list (R-TRADE-SALES-STALL)
@@ -27416,8 +27427,8 @@ func cold_store_c(pos: Vector3) -> float:
 func _say_cold_store(peer: int, id: int) -> void:
 	var it: Dictionary = _items.get(id, {})
 
-	if it.is_empty() or not it.has("struct") or not _is_cold_store(str(it["struct"]["kind"]), it["pos"]):
-		return
+	if it.is_empty() or not it.has("struct") or not _is_cold_store(str(it["struct"]["kind"]), it["pos"]) or bool(_structures.get(str(it["struct"]["kind"]), {}).get("trophy", false)):
+		return   # a trophy mount's fish never spoils anywhere: no cellar line
 
 	var cold_c: float = cold_store_c(it["pos"])
 
@@ -27586,6 +27597,9 @@ func _spoil_tick(spent: float) -> void:
 
 	for uid in _chests:
 		var kind: String = str(kind_of_uid.get(uid, "chest"))
+
+		if bool(_structures.get(kind, {}).get("trophy", false)):
+			continue   # a trophy mount (Fish mount, G10 slice 2): its fish never spoils, in a cellar too
 
 		# A cold store (root cellar, item_system.md D1) keeps the ground's year-round temperature, so the season does not reach it: its rate
 		# follows that temperature alone. Cellars at the same temperature share one running fraction.
@@ -28138,6 +28152,25 @@ func _same_side(owner: String, key: String) -> bool:
 # same (_wheel_ask), so it is red where this refuses. Thread's pick, open to Dave: 10 m.
 var others_near_m: float = 10.0   # tests of worlds saved before the rule set 0
 const OTHERS_NEAR_SAY := "That is too close to another player's building. Build farther away, or join their clan."
+var land_why: Callable   # (key, Vector3) -> String: why another clan's land refuses a permanent thing here (server_clans.land_why, G13); unset: no land
+
+
+# True when something owned by a player outside key's clan stands within r of centre (a clan claims land only where nobody else's things stand, G13).
+func others_in(key: String, centre: Vector3, r: float) -> bool:
+	for id in _ids_near(centre, r):
+		var it: Dictionary = _items.get(id, {})
+
+		if it.is_empty() or not it.has("struct") or Vector2((it["pos"] as Vector3).x - centre.x, (it["pos"] as Vector3).z - centre.z).length() > r:
+			continue
+
+		var owner: String = str(it["struct"].get("owner", ""))
+
+		if owner == "" or owner.begins_with("town_") or owner.begins_with("town:") or _same_side(owner, key):
+			continue   # a town's own things (roadside log piles) do not stop a claim; the claim keeps clear of the town circle itself
+
+		return true
+
+	return false
 
 
 func _is_permanent(kind: String) -> bool:
@@ -28146,10 +28179,14 @@ func _is_permanent(kind: String) -> bool:
 
 
 func _others_near(peer: int, kind: String, spot: Vector3) -> String:
-	if kind == "" or others_near_m <= 0.0 or not _is_permanent(kind) or (admin_mode_on.is_valid() and bool(admin_mode_on.call(peer))):
+	if kind == "" or not _is_permanent(kind) or (admin_mode_on.is_valid() and bool(admin_mode_on.call(peer))):
 		return ""
 
 	var key: String = str(_peer_key.get(peer, ""))
+	var land: String = str(land_why.call(key, spot)) if land_why.is_valid() and peer != CREW_PEER else ""   # another clan's land (G13); a town crew builds the town
+
+	if land != "" or others_near_m <= 0.0:
+		return land
 
 	for id in _ids_near(spot, others_near_m):
 		var it: Dictionary = _items.get(id, {})
@@ -30196,6 +30233,32 @@ func _fish_land(peer: int, inv, _slot: int, state: Dictionary) -> void:
 
 
 var contest_fish: Callable   # (peer, grams, Vector3): a fish caught by hand, for a town fishing match (server_contests.fish_caught)
+
+
+# On opening a trophy mount (structures.json "trophy", G10 slice 2): the fish in it and its weight, and the island record mark when it is the record.
+func _say_trophy(peer: int, id: int) -> void:
+	var it: Dictionary = _items.get(id, {})
+
+	if not bool(_structures.get(str(it.get("struct", {}).get("kind", "")), {}).get("trophy", false)):
+		return
+
+	var box = _chests.get(int(it["struct"].get("uid", -1)))
+
+	for a in (box.slot_count if box != null else 0):
+		if box.numbers[a] != 0:
+			var species: String = table.id_of(box.numbers[a])
+			var grams: int = int(box.inst_of(a).get("g", 0))
+			var record: bool = grams > 0 and int((trophies.fish_best.get(species, [0]) as Array)[0]) == grams
+			_say(peer, "On the board: %s%s." % [_fish_words(species, box.inst_of(a)), ", the island record" if record else ""])
+			return
+
+
+# Whether the fish on a trophy mount is another side's: only the mount's owner and their clan take it off (coordinator for Dave, 22 Dec 2026).
+func _trophy_not_yours(peer: int, id: int) -> bool:
+	var st: Dictionary = _items.get(id, {}).get("struct", {})
+	var owner: String = str(st.get("owner", ""))
+	var admin: bool = admin_mode_on.is_valid() and bool(admin_mode_on.call(peer))   # an admin in admin mode may clear it
+	return bool(_structures.get(str(st.get("kind", "")), {}).get("trophy", false)) and owner != "" and not admin and not _same_side(owner, str(_peer_key.get(peer, "")))
 
 
 # --- Island records (TODO G10 slice 1, data/items/trophies.json, server_trophies.gd) ---
@@ -34126,7 +34189,7 @@ func comfort_at(peer: int, force: bool = false) -> Dictionary:
 		elif it.has("struct"):
 			var skind: String = str(it["struct"].get("kind", ""))
 			var row: Dictionary = _structures.get(skind, {})
-			kind_id = str(row.get("comfort", skind))
+			kind_id = str(row.get("comfort", skind)) if not (bool(row.get("trophy", false)) and _struct_empty(id)) else ""   # an empty trophy mount is no decoration
 
 			if not _comfort_kind(kind_id).is_empty() and bool(_comfort_kind(kind_id).get("needs_lit", false)):
 				if kind_id == "clay_hearth":
@@ -36061,7 +36124,7 @@ func _is_storage(it: Dictionary) -> bool:
 		return false   # a worn-out smithy's store is shut to crafting stock, storage views, sites and stacking until it is repaired (master s2.2 item 9)
 
 	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
-	return int(def.get("slots", 0)) > 0 and not bool(def.get("take_only", false)) and str(def.get("use", "")) != "serve"   # a Serving Platter is a table display: no crafting stock, no storage views
+	return int(def.get("slots", 0)) > 0 and not bool(def.get("take_only", false)) and str(def.get("use", "")) != "serve" and not bool(def.get("trophy", false))   # a trophy mount (G10) keeps its fish; a Serving Platter is a table display: no crafting stock, no storage views
 
 
 # The containers a craft or a blueprint site may use: [[world id, inventory, distance, a station's store], ...], containers nearest first, then
