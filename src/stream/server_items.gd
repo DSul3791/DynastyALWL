@@ -27832,11 +27832,13 @@ func _spoil_tick(spent: float) -> void:
 	var kind_of_uid: Dictionary = {}
 	var pos_of_uid: Dictionary = {}
 	var riding: Array = []   # crates on a cart, found in the same pass (no second pass when none ride)
+	var id_of_uid: Dictionary = {}   # an open window on a chest whose food aged or rotted is sent again (client audit 23 Dec 2026)
 
 	for id in _items:
 		if _items[id].has("struct") and _items[id]["struct"].has("uid"):
 			kind_of_uid[int(_items[id]["struct"]["uid"])] = str(_items[id]["struct"]["kind"])
 			pos_of_uid[int(_items[id]["struct"]["uid"])] = _items[id]["pos"]
+			id_of_uid[int(_items[id]["struct"]["uid"])] = id
 
 			if _items[id]["struct"].has("on"):
 				riding.append(id)
@@ -27868,6 +27870,9 @@ func _spoil_tick(spent: float) -> void:
 
 		if units > 0 and _spoil_inventory(_chests[uid], units):
 			_dirty = true
+
+			if not _chest_viewer.is_empty() and id_of_uid.has(uid):
+				_push_box(int(id_of_uid[uid]), _chests[uid])
 
 	if _cold_of_uid.size() > _chests.size() + 64:
 		for uid in _cold_of_uid.keys():
