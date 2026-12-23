@@ -957,7 +957,7 @@ func _work_day(seconds: float, t: Dictionary = {}) -> bool:
 
 # The worker day (design plan stage 6, "Worker day cycle"): on a work day the staff eat breakfast (day.breakfast hours) before the shift and
 # dinner (day.dinner hours) after it, at the town fire. No inn and no fire yet: round the founding stone (else by the hall). Dinner only for
-# staff paid today: the unpaid stay home. "" when it is not a meal time for this record.
+# staff paid today (and the unpaid founding crew who worked the tools, S5): the other unpaid stay home. "" when it is not a meal time for this record.
 func _meal_now(rec: Dictionary, seconds: float) -> String:
 	if not _work_day(seconds, town_of(str(rec.get("town", "")))):
 		return ""
@@ -970,7 +970,7 @@ func _meal_now(rec: Dictionary, seconds: float) -> String:
 	if hour >= float(breakfast[0]) and hour < float(breakfast[1]):
 		return "breakfast"
 
-	if hour >= float(dinner[0]) and hour < float(dinner[1]) and paid_today(str(rec["id"])):
+	if hour >= float(dinner[0]) and hour < float(dinner[1]) and _working_today(rec):   # the unpaid founding crew (S5) eats at the fire too
 		return "dinner"
 
 	return ""
@@ -1172,13 +1172,13 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		if not shop.is_empty():
 			return shop   # to the vendors with his savings, before work
 
-	if str(rec["role"]) == "manager" and paid_today(str(rec["id"])):
+	if str(rec["role"]) == "manager" and _working_today(rec):
 		var sale: Dictionary = _sell_round(town_of(str(rec["town"])), rec, npc)
 
 		if not sale.is_empty():
 			return sale   # Tom carries the tools to the vendors
 
-	var order: Dictionary = take_order(rec) if str(rec["role"]) in ["worker", "miner", "sawyer", "carter", "smith", "manager", "planner", "farmer", "gatherer", "baker"] and paid_today(str(rec["id"])) else {}
+	var order: Dictionary = take_order(rec) if str(rec["role"]) in ["worker", "miner", "sawyer", "carter", "smith", "manager", "planner", "farmer", "gatherer", "baker"] and _working_today(rec) else {}
 
 	npc["want_hold"] = _hold_for(rec, order) if not order.is_empty() else []
 
@@ -2038,12 +2038,18 @@ func tick(_delta: float) -> void:
 			else:
 				unpaid.append(str(rec.get("name", id)))
 
+				if _crew_can_go_unpaid(t, rec):
+					rec["broke_day"] = today   # town founding review S5: the founding crew makes and sells stone tools today unpaid (_broke_crew)
+
 		if t.has("paydays"):
 			t["paydays"] = int(t["paydays"]) + 1   # pay days since the founding (_buy_reserve); an old town has none
 		TownTrades.ledger_day(self, t, today - 1)
 		TownTrades.stock_shelves(self, t)   # the moved vendors' shelves: town-made goods only   # the trades ledger: a row a tradesperson for the day worked
 		healer.day(t)   # the long sick get well alone; new sickness up to the town's most (town_healer.gd), before the day's wage line
 		_log(t, "day %d wages paid; funds %d copper%s" % [today, int(t["funds_copper"]), "; unpaid: " + ", ".join(unpaid) if not unpaid.is_empty() else ""])
+
+		if (t["staff"] as Array).any(func(sid): return _broke_crew(staff.get(str(sid), {}))):
+			_log(t, "Tom: no coin for wages; the founding crew makes stone tools to sell this morning, unpaid")
 		family.pay_day(t)   # a house paid off from savings, before the tool and shop step (town_family.gd)
 		_reopen_tools(t)
 		_routines(t)
@@ -3089,6 +3095,30 @@ func _wear(t: Dictionary, job: Dictionary) -> void:
 
 func paid_today(id: String) -> bool:
 	return int(staff.get(id, {}).get("paid_day", -1)) >= _day(_now())
+
+
+# Town founding review S5 (23 Dec 2026, F5: "a broke town has no way back"; plan /mnt/project-files/design/TOWN_BROKE_CREW_PLAN.md): on a pay
+# day with no coin for his wage, a staff member of startup.roles (Tom, Pax, the workers) works the morning's stone tools order unpaid, and Tom
+# sells them, so the funds come back. Only that order; when it ends for the day he goes home as the unpaid do. Thread pick, open to Dave.
+func _crew_can_go_unpaid(t: Dictionary, rec: Dictionary) -> bool:
+	if not bool(cfg.get("startup", {}).get("broke_crew", true)) or not t.has("startup"):
+		return false
+
+	return (cfg.get("startup", {}).get("roles", ["worker"]) as Array).has(str(rec.get("role", "")))
+
+
+func _broke_crew(rec: Dictionary) -> bool:
+	return not rec.is_empty() and int(rec.get("broke_day", -1)) >= _day(_now()) and not paid_today(str(rec.get("id", "")))
+
+
+# Paid today, or working the tools order unpaid (S5).
+func _working_today(rec: Dictionary) -> bool:
+	return paid_today(str(rec.get("id", ""))) or _broke_crew(rec)
+
+
+# A hand on this order's work: paid today, or the unpaid founding crew on the stone tools order only (S5).
+func _counts_as_hand(rec: Dictionary, job: Dictionary) -> bool:
+	return paid_today(str(rec.get("id", ""))) or (_broke_crew(rec) and str(job.get("kind", "")) == "tools")
 
 
 # Days off (Dave 22 Dec 2026: "on days off the stalls are closed", "only the inn, the temples and the guards work on days off"): on a town's
@@ -7960,10 +7990,13 @@ func _take_order(rec: Dictionary) -> Dictionary:
 		if str(job["state"]) == "done" and not (job["workers"] as Array).has(id):
 			continue   # a done order he is not on changes nothing below (a grown board is mostly done orders: Lane B #2765 3.3 ms a call)
 
+		if str(job.get("kind", "")) != "tools" and _broke_crew(rec):
+			continue   # unpaid today (S5): the stone tools order only
+
 		var miner_builds: bool = bool(t.get("miners_build", false)) and str(rec.get("role", "")) == "miner"   # the digs are backed up (_miners_switch)
 
 		if str(job.get("kind", "")) == "tools":   # the morning's tool making takes every hand, Tom and Pax too (Dave 21 Dec 2026)
-			if str(rec.get("role", "")) == "worker" and not (job["workers"] as Array).has(id) and (_camp_wants_hand(t) or _holds_camp(t, id)):
+			if str(rec.get("role", "")) == "worker" and not (job["workers"] as Array).has(id) and not _broke_crew(rec) and (_camp_wants_hand(t) or _holds_camp(t, id)):
 				continue   # the camp (or the fire's fuel) wants a worker first, or he holds it already: he keeps that (Lane A 21 Dec 2026)
 
 			if str(rec.get("role", "")) in (cfg.get("startup", {}).get("roles", ["worker"]) as Array) and _claimable(t, job):
@@ -8371,7 +8404,7 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 			var hands: float = 0.0
 
 			for id in job["workers"]:
-				if paid_today(str(id)) and has_tool(staff.get(str(id), {}), str(job["kind"])) and _at_work(staff.get(str(id), {}), job):
+				if _counts_as_hand(staff.get(str(id), {}), job) and has_tool(staff.get(str(id), {}), str(job["kind"])) and _at_work(staff.get(str(id), {}), job):
 					hands += _speed(staff.get(str(id), {}), str(job["kind"]))
 
 			if hands > 0.0:
@@ -8604,7 +8637,7 @@ func _sell(now: float, working: Array = []) -> void:   # working: the towns on s
 			if str(staff.get(str(id), {}).get("role", "")) == "manager":
 				manager = str(id)
 
-		if manager == "" or not paid_today(manager):
+		if manager == "" or not _working_today(staff.get(manager, {})):
 			continue
 
 		t["sold_day"] = _day(now)

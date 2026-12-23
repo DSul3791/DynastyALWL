@@ -2839,6 +2839,36 @@ func _init() -> void:
 	check(town.paid_today("town_1_npc1") and not town.paid_today("town_1_npc5"), "funds ran out: the first staff are paid, the last are not")
 	check(str(town.towns[0]["log"].back()[2]).contains("unpaid"), "the day's log names the unpaid")
 
+	# Town founding review S5: a broke town's founding crew (Tom, Pax, the workers) makes the morning's stone tools unpaid; a miner stays home.
+	var t_b: Dictionary = town.towns[0]
+	var t_snap: Dictionary = t_b.duplicate(true)   # this block's pay day must not change the checks after it: all put back at its end
+	var staff_snap: Dictionary = town.staff.duplicate(true)
+	town.cfg["startup"] = startup_cfg
+	t_b["startup"] = true
+	town.staff["town_1_m9"] = {"id": "town_1_m9", "town": "town_1", "name": "Dag", "role": "miner", "wage_copper": 20, "paid_day": -1, "slot": 9}
+	(t_b["staff"] as Array).append("town_1_m9")
+	t_b["funds_copper"] = 50
+	var was_b: float = clock
+	clock += DAY
+
+	while not town._work_day(clock, t_b):
+		clock += DAY
+
+	town.tick(1.0)
+	check(town._broke_crew(town.staff["town_1_npc5"]) and not town.paid_today("town_1_npc5") and not town._broke_crew(town.staff["town_1_m9"]), "broke: the unpaid worker makes tools; the unpaid miner stays home")
+	check(not town._broke_crew(town.staff["town_1_npc1"]), "Tom was paid: a normal day")
+	check((t_b["log"] as Array).any(func(r): return str(r[2]).contains("the founding crew makes stone tools")), "the town log says the crew works unpaid")
+	town.staff.erase("town_1_m9")
+	town.cfg.erase("startup")
+	t_b.clear()
+	t_b.merge(t_snap)
+
+	for sid in staff_snap:
+		(town.staff[sid] as Dictionary).clear()
+		(town.staff[sid] as Dictionary).merge(staff_snap[sid])
+
+	clock = was_b
+
 	var npc: Dictionary = npcs.npcs["town_1_npc3"]
 	check(not town.plan(npc).has("away"), "on shift: not away")
 	clock = floor(clock / DAY) * DAY + 22.0 * 3600.0
