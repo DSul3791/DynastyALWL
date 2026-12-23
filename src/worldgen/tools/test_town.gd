@@ -3613,8 +3613,18 @@ func _init() -> void:
 	wet.site_need = {}
 	st.erase("carry_w")
 	(st["works"] as Array).erase("carry_w")
-	scan_town._saw_step(st, {})
-	check(int(st.get("lumber_sawn", 0)) == 6 and (st["yard"]["goods"] as Array).has("27") and int(wet.piles[int(st["yard"]["piles"]["7"])]) == 2, "the sawyer saws a yard log into 6 lumber on the yard's goods piles")
+	# The sawyer carries in person (NPC same rules, Dave 23 Dec 2026): to the yard's log pile, a log back to the mill, sawn there, the lumber back to the yard.
+	var saw_job: Dictionary = {"id": "sj_test", "kind": "saw", "at": [0.0, 0.0]}
+	var log_pile: int = int(st["yard"]["piles"]["7"])
+	scan_town._saw_step(st, saw_job)
+	check(saw_job.has("go") and int(wet.piles[log_pile]) == 3 and int(st.get("lumber_sawn", 0)) == 0, "at the mill with no log: he walks to the yard's log pile first (%s)" % str(saw_job.get("go", {})))
+	scan_town._saw_step(st, saw_job)
+	check(not saw_job.has("go") and int(saw_job.get("log", 0)) == 1 and int(wet.piles[log_pile]) == 2, "at the pile he takes one log and carries it to the mill")
+	scan_town._saw_step(st, saw_job)
+	check(int(st.get("lumber_sawn", 0)) == 6 and int(saw_job.get("lumber", 0)) == 6 and saw_job.has("go") and int(wet.piles[int(st["yard"]["piles"]["27"])]) == 0, "at the mill he saws it into 6 lumber and carries them back")
+	scan_town._saw_step(st, saw_job)
+	check(int(wet.piles[int(st["yard"]["piles"]["27"])]) == 6 and int(saw_job.get("lumber", 0)) == 0 and int(wet.piles[log_pile]) == 1 and int(saw_job.get("log", 0)) == 1, "at the yard the 6 lumber go on the goods piles and he takes the next log")
+	wet.piles[log_pile] = 2   # the next log back on the pile: the checks below count the yard as before
 	check(TownScript._job_role("saw") == "sawyer" and TownScript._job_role("mine") == "miner" and TownScript._job_role("build") == "worker", "the sawyer saws, the workers build")
 
 	# The wagon hauler (Dave 20 Dec 2026): Pax lays the Small wagon in the yard; the workers make its parts from town stock (Tom buys the iron);
