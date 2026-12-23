@@ -1741,37 +1741,16 @@ func tick(delta: float) -> void:
 
 		_weather_for(a["pos"])   # its own sky: what it senses and does by (rain, snow, wind, fog, cold) is the weather where it stands
 
+		var def_s: Dictionary = species_def(a["sp"])
 		var near_d: float = INF
 		var near_p: Vector3 = Vector3.INF
-		var seen_d: float = INF   # the distance as the animal perceives it: wind, stance and cover stretch or shrink it
-		var seen_p: Vector3 = Vector3.INF
-		var def_s: Dictionary = species_def(a["sp"])
-		var reach_m: float = maxf(maxf(float(def_s.get("alert_m", 0.0)), float(def_s.get("spook_m", 14.0))), float(def_s.get("watch_m", 0.0))) * float(cfg.get("senses", {}).get("far_factor", 1.5))   # watch_m: a camp bandit's night watch
 
-		for pi in players.size():
-			var p: Vector3 = players[pi]
+		for p in players:
 			var d: float = Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length()
 
 			if d < near_d:
 				near_d = d
 				near_p = p
-
-			if d <= reach_m:
-				var stance_p: int = int(stances[pi]) if pi < stances.size() else 0
-				var noise_p: float = float(_noisy[pi]) if pi < _noisy.size() else 1.0
-				var heard_p: float = float(_heard[pi]) if pi < _heard.size() else 0.0
-				var sensed: float = d / _sense_factor(a, def_s, p, d, stance_p, noise_p, heard_p, pi)
-
-				if stance_p == 1 or stance_p == 3:
-					_sneak_check(a, def_s, p, d, sensed, noise_p, heard_p, pi)
-
-				if sensed < seen_d:
-					seen_d = sensed
-					seen_p = p
-
-		if seen_p == Vector3.INF:
-			seen_d = near_d
-			seen_p = near_p
 
 		if near_d > despawn_m and not a.has("named") and not a.has("held") and not a.has("hob") and not a.has("bowl_home") and not (bandit_camps != null and a.has("camp") and bandit_camps.is_held(a)):   # a captive waits for his parked captor; a trapped animal stays in its trap
 			gone.append(id)
@@ -1810,6 +1789,34 @@ func tick(delta: float) -> void:
 
 		if a["acc"] < 1.0 / hz:
 			continue
+
+		# The senses only for an animal that steps now: wind, stance, cover and sight cost ~0.3 ms a player, and most looked-at
+		# animals wait for their hz (perf audit 23 Dec 2026: ~25 sense passes a step with 8 players by a town).
+		var seen_d: float = INF   # the distance as the animal perceives it: wind, stance and cover stretch or shrink it
+		var seen_p: Vector3 = Vector3.INF
+		var reach_m: float = maxf(maxf(float(def_s.get("alert_m", 0.0)), float(def_s.get("spook_m", 14.0))), float(def_s.get("watch_m", 0.0))) * float(cfg.get("senses", {}).get("far_factor", 1.5))   # watch_m: a camp bandit's night watch
+
+		for pi in players.size():
+			var p: Vector3 = players[pi]
+			var d: float = Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length()
+
+			if d <= reach_m:
+				var stance_p: int = int(stances[pi]) if pi < stances.size() else 0
+				var noise_p: float = float(_noisy[pi]) if pi < _noisy.size() else 1.0
+				var heard_p: float = float(_heard[pi]) if pi < _heard.size() else 0.0
+				var sensed: float = d / _sense_factor(a, def_s, p, d, stance_p, noise_p, heard_p, pi)
+
+				if stance_p == 1 or stance_p == 3:
+					_sneak_check(a, def_s, p, d, sensed, noise_p, heard_p, pi)
+
+				if sensed < seen_d:
+					seen_d = sensed
+					seen_p = p
+
+		if seen_p == Vector3.INF:
+			seen_d = near_d
+			seen_p = near_p
+
 
 		var dt: float = minf(a["acc"], 1.0)
 		a["acc"] = 0.0
