@@ -4931,7 +4931,7 @@ func _hand_gathered(job: Dictionary, item: String) -> bool:
 
 # Whether a worker on `job` found no `item` within reach today (_gather_hand): then nobody is sent again until tomorrow.
 func _none_today(job: Dictionary, item: String) -> bool:
-	return int(job.get("none_day", {}).get(item, -1)) >= _day(_now())
+	return int(job.get("none_days", {}).get(item, -1)) >= _day(_now())
 
 
 func _build_take(t: Dictionary, job: Dictionary, item: String, want: int, depth: int = 0) -> int:
@@ -7792,9 +7792,9 @@ func _gather_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 
 		if found.is_empty():
 			job["none"] = want
-			var none_day: Dictionary = job.get("none_day", {})
-			none_day[want] = _day(_now())   # not sent for it again today (a site waiting on two goods, the smith's sticks)
-			job["none_day"] = none_day
+			var none_days: Dictionary = job.get("none_days", {})
+			none_days[want] = _day(_now())   # not sent for it again today (a site waiting on two goods, the smith's sticks)
+			job["none_days"] = none_days
 			job.erase("fetch")
 			return {}
 

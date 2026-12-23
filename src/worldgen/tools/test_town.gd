@@ -2667,7 +2667,7 @@ func _test_tool_care() -> void:
 	var s_needs: Array = []
 	check(not town._smith_craft(t, sj, axe_r, s_needs, 1) and str(sj.get("fetch", "")) == "stick" and s_needs.is_empty(), "no sticks: the smith goes to gather them (%s)" % str(sj))
 	sj.erase("fetch")
-	sj["none_day"] = {"stick": town._day(town._now())}
+	sj["none_days"] = {"stick": town._day(town._now())}
 	check(not town._smith_craft(t, sj, axe_r, s_needs, 1) and not sj.has("fetch") and str(s_needs).contains("stick"), "none in reach today: he waits for the day (%s)" % str(s_needs))
 	t.erase("centre")
 
@@ -3996,6 +3996,9 @@ func _init() -> void:
 	ht.erase("camp_piles")
 	check(scan_town._build_take(ht, stuck, "stick", 5) == 0 and str(stuck.get("fetch", "")) == "stick", "no sticks by the fire: none from nothing; a worker goes for them (Dave 23 Dec 2026)")
 	stuck.erase("fetch")
+	stuck["none_days"] = {"stick": scan_town._day(scan_town._now())}
+	check(scan_town._build_take(ht, stuck, "stick", 5) == 0 and not stuck.has("fetch"), "none in reach today: nobody is sent for sticks again today (no endless loop)")
+	stuck.erase("none_days")
 	wet.site_need = {"stick": 5}
 	ht["camp_piles"] = {"stick": 951}
 	wet.piles[951] = 5
