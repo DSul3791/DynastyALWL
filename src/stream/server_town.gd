@@ -4845,7 +4845,7 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 		return _finish(t, job, "%s stands" % str(job.get("name", "the sawmill")))
 
 	var bench_was: int = _bench_size(job)
-	var load: Dictionary = job.get("load", {})   # what the builders carried here from the yard or the warehouse (NPC same rules, Dave 23 Dec 2026)
+	var carried: Dictionary = job.get("load", {})   # what the builders carried here from the yard or the warehouse (NPC same rules, Dave 23 Dec 2026)
 	var go: Dictionary = job.get("go", {})
 
 	if not go.is_empty():   # the builders stand at the pile or crate now (_at_work, work_spot): they take a load and walk back
@@ -4853,8 +4853,8 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 		var took: int = _build_take(t, job, str(go["item"]), int(go["n"]))
 
 		if took > 0:
-			load[str(go["item"])] = int(load.get(str(go["item"]), 0)) + took
-			job["load"] = load
+			carried[str(go["item"])] = int(carried.get(str(go["item"]), 0)) + took
+			job["load"] = carried
 
 		return false
 
@@ -4863,9 +4863,9 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 		var want: int = mini(int(row[1]), int(sc.get("carry", 20)))
 		var got: int = 0
 
-		if int(load.get(item, 0)) > 0:
-			got = mini(int(load[item]), want)   # off the load they carried here
-			load[item] = int(load[item]) - got
+		if int(carried.get(item, 0)) > 0:
+			got = mini(int(carried[item]), want)   # off the load they carried here
+			carried[item] = int(carried[item]) - got
 		else:
 			var src: Vector3 = _fetch_spot(t, job, item)
 
