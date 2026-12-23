@@ -9360,11 +9360,30 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 
 		var look: int = int(job.get("look", 0))   # the row's ends and middle in turn, one a step: the flora chunks round each list their trees (trees_along)
 
-		if int(items.crew_clear_trees(row, [0.0, 0.5, 1.0][look])) > 0:
+		var blows: float = float(cfg.get("tools", {}).get("clear_blows_a_step", 3.0))
+		var ws: Array = job.get("workers", [])
+		var hand: Dictionary = {} if ws.is_empty() else staff.get(str(ws[int(job.get("wear_i", 0)) % ws.size()]), {})   # the worker the blow's _wear below wears
+		var axe: String = _hand_tool(hand, "clear")   # NPC same rules (Dave 23 Dec 2026): the row's trees take a player's axe blows, his own axe
+		var cut: int = int(items.crew_clear_trees(row, [0.0, 0.5, 1.0][look], axe if axe != "" else "no_axe", blows))
+
+		if cut < 0:
+			job["wear_i"] = int(job.get("wear_i", 0)) + 1   # no axe in his hands: no blow; the next worker's turn (Tom buys axes at the pay)
+			return false
+
+		if cut > 0 or row.has("chop"):
+			_wear(t, job, blows, "axe")   # each blow wears the axe one use, as a player's chop
+
+		if cut > 0:
+			job.erase("chop")
+
 			if str(job.get("kind", "")) == "clear":
 				_wake_smith(t)   # a felled log at the centre: the camp's benches may wait for one (Lane A #2738)
 
 			return false   # one tree a step
+
+		if row.has("chop"):
+			job["chop"] = float(row["chop"][2])   # the work on it so far: each blow is progress for Tom's crew check (S8)
+			return false   # the same tree next step
 
 		job["look"] = (look + 1) % 3
 

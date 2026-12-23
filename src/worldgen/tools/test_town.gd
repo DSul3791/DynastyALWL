@@ -33,7 +33,27 @@ class FakeItems:
 		stations += 1
 		return station_done
 
-	func crew_clear_trees(seg: Dictionary, _t: float) -> int:
+	var last_clear: Array = []   # [tool id, blows] of the last crew_clear_trees call
+	var clear_chop: int = 0   # calls that only chop (the tree still stands, seg.chop kept)
+	var clear_fell: int = 0   # calls that fell a tree after those
+
+	func crew_clear_trees(seg: Dictionary, _t: float, tool_id: String = "", blows: float = 0.0) -> int:
+		last_clear = [tool_id, blows]
+
+		if tool_id == "no_axe" and clear_chop + clear_fell > 0:
+			return -1   # as ServerItems: at a tree, a tool with no wood rate strikes no blow
+
+		if clear_chop > 0:
+			clear_chop -= 1
+			seg["chop"] = ["oak", 1, 3.0]
+			return 0
+
+		seg.erase("chop")
+
+		if clear_fell > 0:
+			clear_fell -= 1
+			return 1
+
 		seg["trees"] = []
 		rows += 1
 		return 0
@@ -547,6 +567,28 @@ func _test_routines() -> void:
 	town._wear(t, lj2)
 	town._step_job(t, lj2)
 	check(int(lj2.get("felled", 0)) == felled_was + 1 and not lj2.has("chop"), "the next step fells it")
+	# NPC same rules (Dave 23 Dec 2026): a clearing row's tree takes a player's axe blows too, struck with the axe of the worker whose turn it is.
+	town.staff["rt_v"] = {"id": "rt_v", "town": "rt", "role": "worker", "name": "Vic", "tools": []}
+	var cj: Dictionary = {"id": "rt_clear9", "kind": "clear", "name": "a test clearing", "rect": {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 4.0, "half_w": 4.0},
+		"rows": 2, "row": 0, "patches": [], "i": 0, "tries": 0, "prio": 1, "workers": ["rt_w", "rt_v"], "state": "working"}
+	var axe_rec: Dictionary = town.staff["rt_w"]["tools"][0]
+	var uses_was: float = float(axe_rec["uses"])
+	var clear_blows: float = float(town.cfg["tools"]["clear_blows_a_step"])
+	fi.clear_chop = 1
+	fi.clear_fell = 1
+	town._wear(t, cj)
+	town._step_job(t, cj)
+	check(fi.last_clear == ["copper_axe", clear_blows] and cj.has("chop") and is_equal_approx(float(axe_rec["uses"]), uses_was - clear_blows),
+		"a clearing step: Rolf's copper axe, %d blows, the tree still stands, the axe worn a use a blow (%s, %.0f uses)" % [int(clear_blows), str(fi.last_clear), float(axe_rec["uses"])])
+	town._wear(t, cj)
+	town._step_job(t, cj)
+	check(fi.last_clear[0] == "no_axe" and is_equal_approx(float(axe_rec["uses"]), uses_was - clear_blows) and int(cj["wear_i"]) == 2,
+		"Vic's turn: no axe, no blow, no wear; the turn goes on (%s)" % str(fi.last_clear))
+	town._wear(t, cj)
+	town._step_job(t, cj)
+	check(fi.last_clear[0] == "copper_axe" and not cj.has("chop") and int(cj["row"]) == 0 and is_equal_approx(float(axe_rec["uses"]), uses_was - 2.0 * clear_blows),
+		"Rolf's next blows fell it: the row stays for its next tree (%s)" % str(fi.last_clear))
+	town.staff.erase("rt_v")
 	town.staff.erase("rt_w")
 	t["jobs"][1]["state"] = "done"   # the second section done too
 	town._routines(t)
