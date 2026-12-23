@@ -4413,6 +4413,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		if state == 0 and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("hive"):
 			_world[id]["hive"] = true   # a wild hive on a tree trunk (wild bees, Dave 18 Dec 2026): it hangs where it is, never snapped down; bees about it
 			node.add_child(_hive_bees())
+			node.rotation.y = -float((row[5] as Dictionary).get("rot_y", 0.0))   # its back (-x, basic_look "comb_hive") on the bark: the server hangs it at Vector2.from_angle(rot_y) off the trunk, in x and z
 
 		if state == 0 and _is_log(int(row[1])) and int(row[2]) >= 2:
 			_world[id]["log_pile"] = true   # a log pile (LogPile): lies still along its first log's turn, drawn by _refresh_pile
