@@ -161,7 +161,7 @@ func _grow(s: Dictionary) -> void:
 
 				return
 
-			var own: bool = next.distance_to(Vector2(float(s["home"]["x"]), float(s["home"]["z"]))) <= float(s["home"]["r"]) + 40.0   # his own town's edge is no bar
+			var own: bool = next.distance_to(Vector2(float(s["home"]["x"]), float(s["home"]["z"]))) <= float(s["home"]["r"]) + 40.0   # his own town's ring is no bar (shortcut: no_go is skipped whole there; his end spot is always checked)
 
 			if (wet.is_valid() and bool(wet.call(next.x, next.y))) or (not own and no_go.is_valid() and bool(no_go.call(next.x, next.y))):
 				continue
@@ -347,7 +347,7 @@ func _out(s: Dictionary, peers: Array, dt: float) -> void:
 			dialogue.clear_flag(key, id, "with")
 			var home_d: float = Vector2(npc["pos"].x - float(s["home"]["x"]), npc["pos"].z - float(s["home"]["z"])).length()
 
-			if here and leader != 0 and p != leader and home_d >= _f("with_min_home_m", 100.0):
+			if here and leader != 0 and p != leader and home_d - float(s["home"]["r"]) >= _f("with_min_home_m", 100.0):   # out past the home's edge, not at it
 				s["with"][key] = true
 			elif here and say.is_valid():
 				say.call(p, "Somebody must lead him first, and far from home." if leader == 0 or p == leader else "Walk out to him from farther away to share the pay.")
@@ -564,15 +564,17 @@ func _where_line(s: Dictionary) -> String:
 
 # The innkeeper's "Any news?" (server_dialogue.gd inn_rumour asks here first): a man lost from this town comes before any rumour. "" = none.
 func word_at(key: String, post: Vector3) -> String:
+	var lines: Array = []
+
 	for s in searches.values():
 		if str(s["state"]) != "out" or str(s["home"].get("place", "camp")) == "camp":
 			continue
 
 		if Vector2(post.x - float(s["home"]["x"]), post.z - float(s["home"]["z"])).length() <= float(s["home"]["r"]) + 50.0:
 			s["asked"][key] = true
-			return _where_line(s)
+			lines.append(_where_line(s))   # two lost on a busy evening: both told
 
-	return ""
+	return " ".join(lines)
 
 
 # --- Tracking practice at the game-trail rate: each practice_s, practice_walk_m walked, within practice_near_m of a laid trail ---

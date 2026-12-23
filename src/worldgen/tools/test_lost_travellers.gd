@@ -220,7 +220,7 @@ func _init() -> void:
 	t2.npcs = npcs
 	t2.dialogue = talk
 	t2.homes = func() -> Array: return [{"id": "town_1", "x": 5000.0, "z": 0.0, "r": 200.0, "teller": "Maud", "place": "town", "rep": "town:town_1"}]
-	t2.online = func() -> Array: return [1]
+	t2.online = func() -> Array: return [1, 2]
 	t2.key_of = l.key_of
 	t2.name_of = l.name_of
 	t2.position_of = l.position_of
@@ -242,7 +242,15 @@ func _init() -> void:
 	check(str(s3.get("state", "")) == "out", "a man lost from a town: the route leaves the town's own ring (%s)" % str(s3.get("state", "")))
 	check(t2.word_at("ka", Vector3(5020.0, 0.0, 0.0)).contains("the town's") and s3.get("asked", {}).has("ka"), "the innkeeper tells the way first")
 	check(t2.word_at("ka", Vector3(0.0, 0.0, 0.0)) == "", "nothing at another place")
+	var man: Dictionary = npcs.npcs["lost_town_1_1"]
+	man["pos"] = Vector3(5210.0, 0.0, 0.0)
+	at[1] = Vector3(5215.0, 0.0, 0.0)
+	at[2] = Vector3(5205.0, 0.0, 0.0)
 	s3["leader"] = 1
+	s3["progress"] = 1.0e9
+	talk.set_flag("kb", "lost_town_1_1", "with")
+	t2.tick(0.2)
+	check(not s3["with"].has("kb"), "'I am with' at the town's edge counts for nothing")
 	t2._end(s3, [1], true)
 	check(reps.size() == 1 and str(reps[0][1]) == "town:town_1", "the town remembers who brought him home")
 
