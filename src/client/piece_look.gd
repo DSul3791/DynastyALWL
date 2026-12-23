@@ -2593,20 +2593,20 @@ static func show_head(node: Node3D, animal: String, named: bool) -> void:
 	head.visible = true
 
 
-# One head look group, facing out of the wall (+z) from the board's centre. Few segments: each head stays under 200 triangles.
+# One head look group, facing out of the wall (+z) from the board's centre. Few segments: with the board (36) each stays under 300 triangles.
 static func _head_shape(root: Node3D, group: String) -> void:
 	var fur: StandardMaterial3D = _tone_mat({"bear": Color(0.3, 0.2, 0.13), "tusked": Color(0.28, 0.22, 0.18), "short_snout": Color(0.62, 0.5, 0.36), "wolf": Color(0.45, 0.43, 0.4)}.get(group, Color(0.52, 0.38, 0.24)))
 	var dark: StandardMaterial3D = _tone_mat(Color(0.08, 0.07, 0.06))
 	var horn: StandardMaterial3D = _tone_mat(Color(0.68, 0.6, 0.45))
 	var snout_len: float = {"antlered": 0.2, "wide_antlered": 0.26, "tusked": 0.22, "bear": 0.14, "wolf": 0.2, "short_snout": 0.08}.get(group, 0.18)
 	var skull: float = {"wide_antlered": 0.26, "bear": 0.26, "short_snout": 0.16}.get(group, 0.2)
-	_oval(root, Vector3(0.22, 0.26, 0.16), Vector3(0.0, -0.02, 0.06), fur)                                     # the neck and cape
-	_oval(root, Vector3(skull, skull * 0.85, skull), Vector3(0.0, 0.04, 0.16), fur)                            # the skull
-	_oval(root, Vector3(skull * 0.5, skull * 0.45, snout_len * 1.6), Vector3(0.0, -0.01, 0.2 + snout_len * 0.6), fur)   # the snout
-	_oval(root, Vector3(0.04, 0.03, 0.03), Vector3(0.0, 0.0, 0.2 + snout_len * 1.4), dark, 4, 2)               # the nose
+	_oval(root, Vector3(0.22, 0.26, 0.16), Vector3(0.0, -0.02, 0.06), fur, 6, 2)                               # the neck and cape
+	_oval(root, Vector3(skull, skull * 0.85, skull), Vector3(0.0, 0.04, 0.16), fur, 6, 2)                      # the skull
+	_oval(root, Vector3(skull * 0.5, skull * 0.45, snout_len * 1.6), Vector3(0.0, -0.01, 0.2 + snout_len * 0.6), fur, 6, 2)   # the snout
+	_box(root, Vector3(0.04, 0.03, 0.03), Vector3(0.0, 0.0, 0.2 + snout_len * 1.4), dark)                     # the nose
 
 	for side in [-1.0, 1.0]:
-		_oval(root, Vector3(0.025, 0.025, 0.015), Vector3(side * skull * 0.32, 0.07, 0.16 + skull * 0.42), dark, 4, 2)   # an eye
+		_box(root, Vector3(0.025, 0.025, 0.015), Vector3(side * skull * 0.32, 0.07, 0.16 + skull * 0.42), dark)   # an eye
 
 		match group:
 			"antlered", "wide_antlered":

@@ -11,6 +11,8 @@ const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const InventoryScript := preload("res://src/shared/inventory.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
+const CarryRules := preload("res://src/shared/carry_rules.gd")
+const PieceLook := preload("res://src/client/piece_look.gd")
 
 const HERE := Vector3(0.0, 10.0, 0.0)
 
@@ -74,6 +76,18 @@ func head_of(peer: int) -> Dictionary:
 	var inv = items.inventory_of(peer)
 	var slot: int = inv.numbers.find(num("trophy_head"))
 	return inv.inst_of(slot) if slot >= 0 else {}
+
+
+func _triangles(node: Node) -> int:
+	var total: int = 0
+
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		total += floori(float((node as MeshInstance3D).mesh.get_faces().size()) / 3.0)
+
+	for child in node.get_children():
+		total += _triangles(child)
+
+	return total
 
 
 func mount_at(pos: Vector3, owner: String) -> int:
@@ -150,8 +164,7 @@ func _init() -> void:
 	check(InventoryScript.trophy_words(bear_head) == "Ironhide the bear. Taken by Ann on day 12" and int(bear_head.get("g", 0)) == 12000, "3c. Ironhide's head: %s" % InventoryScript.trophy_words(bear_head))
 
 	# 3b. Too heavy: a moose head on a loaded back lies at the carcass for good.
-	items.vitals_of(2)["weight"] = 5000.0
-	items.give(2, num("stone"), 2000)
+	items.vitals_of(2)["weight"] = 30.0   # a light body: about 21 kg to carry, under the moose head's 25
 	var moose: int = items.make_carcass("moose", HERE + Vector3(6.0, 0.0, -3.0), 2, {})
 	var moose_at: Vector3 = items._items[moose]["pos"]
 	cut(2, moose)
@@ -164,6 +177,9 @@ func _init() -> void:
 	check(lying >= 0 and float(items._items[lying].get("left", 0.0)) >= 1.0e9 and (items._items[lying]["pos"] as Vector3).distance_to(moose_at) < 2.0, "3d. a moose head too heavy to carry lies by the carcass and never despawns")
 
 	# 4. The Head mount: a head goes on, a stick does not; a stranger cannot put or take.
+	items.vitals_of(2)["weight"] = 5000.0
+	items.report_position(1, HERE + Vector3(0.0, 0.0, 1.0))
+	items.report_position(2, HERE + Vector3(0.8, 0.0, 1.0))
 	var board: int = mount_at(HERE + Vector3(0.6, 0.0, 0.0), "head-mount-key-01")
 	items.give(1, num("stick"), 1)
 	items.action(1, Net.ACT_CHEST_OPEN, board, 0, 0, Vector3.ZERO)
@@ -199,6 +215,17 @@ func _init() -> void:
 	items.action(1, Net.ACT_CHEST_TAKE, b.numbers.find(num("trophy_head")), board, 1, Vector3.ZERO)
 	check(held(board) == 0 and not (items.comfort_at(1, true)["items"] as Array).any(func(row): return str(row[0]) == "head_mount"), "6b. taken down by Ann: no comfort from the bare board")
 	check(int(items._sync_record(board, items._items[board])[1]) != sig_full, "7b. the row is sent again when the head comes off")
+
+	# 8. A weighed head in a bag counts its grams; every head look stays under the 300-triangle cap with its board.
+	var bag_row: Dictionary = {"bag": [[num("trophy_head"), 1, 0, 0, {"g": 25000}]]}
+	check(absf(CarryRules.bag_kg(bag_row, items.table, items._carry_cfg) - 25.0) < 0.01, "8a. a 25 kg head in a bag weighs 25 kg (%.2f)" % CarryRules.bag_kg(bag_row, items.table, items._carry_cfg))
+
+	for sp in ["deer", "moose", "boar", "bear", "wolf", "lynx"]:
+		var look: Node3D = PieceLook.head_mount()
+		PieceLook.show_head(look, sp, true)
+		var tris: int = _triangles(look)
+		check(tris <= 300, "8b. the %s head on its board: %d triangles" % [sp, tris])
+		look.free()
 
 	print("head mount: %d failure(s)" % failures)
 	quit(1 if failures > 0 else 0)
