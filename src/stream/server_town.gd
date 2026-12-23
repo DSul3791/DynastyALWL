@@ -9001,9 +9001,10 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 	if made == 0 or float(job["tries"]) >= float(cfg.get("patch_tries", 12)):
 		# A patch left low for want of soil goes to the back of the list once: the cuts of the patches after it may pay for it. Soil still
 		# short after that: the low ground stays (shortcut: no carry of yard soil yet).
-		if bool(job.get("short", false)) and int(job.get("again", 0)) < int(job.get("first", patches.size())):
-			job["first"] = int(job.get("first", patches.size()))
-			job["again"] = int(job.get("again", 0)) + 1
+		var first: int = int(job.get("first", patches.size()))   # the patches before any went to the back
+
+		if bool(job.get("short", false)) and int(job["i"]) < first:
+			job["first"] = first
 			patches.append(p)
 
 		job.erase("short")
