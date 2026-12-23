@@ -11,6 +11,7 @@ const ItemTableScript := preload("res://src/shared/item_table.gd")
 const TradeScript := preload("res://src/stream/server_trade.gd")
 const AnimalsScript := preload("res://src/stream/server_animals.gd")
 const NamedScript := preload("res://src/stream/server_named_beasts.gd")
+const TameTagsScript := preload("res://src/client/tame_tags.gd")
 
 var failures: int = 0
 var game_s: float = 10.0 * 86400.0
@@ -108,6 +109,8 @@ func _init() -> void:
 	a["named"] = "mine_guard:test"
 	check(items.taming.tags_for(1, tag_at).filter(func(r): return int(r[0]) == id).is_empty(), "a mine guardian shows no name")
 	a["named"] = "Old Greyjaw"
+	check(TameTagsScript._shows((near_rows[0] as Array).slice(1)) if not near_rows.is_empty() else false, "the client draws the name row (tags keep a row without its id)")
+	check(not TameTagsScript._shows([0, "", "Wolf", "", 1, false, "", ""]) and TameTagsScript._shows([40, "", "Wolf", "", 1, false, "", ""]), "the client draws no nameless share-0 row, and a trust number as before")
 
 	# The player walks 5 km off: an ordinary wolf there is taken off, the named one stays.
 	var plain: int = animals.spawn("wolf", spot.x + 20.0, spot.y)
