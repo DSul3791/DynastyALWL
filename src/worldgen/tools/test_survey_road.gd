@@ -333,7 +333,7 @@ func _crew_clear() -> void:
 	check(m.crew_clear_trees(seg, 1.0, "stick", 3.0) == -1 and standing.has(31) and not seg.has("chop"), "a stick strikes no blow at the tree")
 	var c1: int = m.crew_clear_trees(seg, 1.0, "stone_axe", 3.0)
 	var c2: int = m.crew_clear_trees(seg, 1.0, "stone_axe", 3.0)
-	check(c1 == 0 and c2 == 0 and standing.has(31) and is_equal_approx(float(seg["chop"][2]), 6.0), "3 blows a call with a stone axe: still standing after 6 (%s)" % str(seg.get("chop")))
+	check(c1 == 0 and c2 == 0 and standing.has(31) and is_equal_approx(float(seg.get("chop", [0, 0, 0.0])[2]), 6.0), "3 blows a call with a stone axe: still standing after 6 (%s)" % str(seg.get("chop")))
 	check(m.crew_clear_trees(seg, 1.0, "stone_axe", 3.0) == 1 and not standing.has(31) and not seg.has("chop"), "the third call (9 blows of 7 needed) fells it")
 	standing[32] = Vector3(30.0, 10.0, -0.4)
 	var seg2: Dictionary = {"a": Vector3(0.0, 10.0, 0.0), "b": Vector3(100.0, 10.0, 0.0), "n": 2}
