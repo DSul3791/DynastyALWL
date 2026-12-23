@@ -483,6 +483,9 @@ func _advance(now: float) -> bool:
 		changed = true
 
 		if points_near(Vector2(float(site["x"]), float(site["z"])), now) < keep:
+			if not _captives_of(cell).is_empty():
+				continue   # a captive of this site is still held or led: it sleeps later, so he is not lost with the row
+
 			_take_away(cell)
 			_drop_stash(cell)
 			sites.erase(cell)
@@ -2181,11 +2184,11 @@ func _captive(a: Dictionary, dt: float) -> void:
 	a.erase("held_at")
 	a.erase("held_from")
 
-	if _now() - float(a["gave_up"]) >= float(c.get("escape_game_hours", 1.0)) * 3600.0:
-		_set_free(a, peer, "The bandit slipped his bonds and got away.")
-		return
+	if peer < 0:   # nobody leads him: his time to slip free runs (led, it does not: coordinator 22 Dec 2026, a camp is 1500 m+ from Edda)
+		if _now() - float(a["gave_up"]) >= float(c.get("escape_game_hours", 1.0)) * 3600.0:
+			_set_free(a, peer, "")
+			return
 
-	if peer < 0:
 		a["state"] = SIT
 		return
 
@@ -2200,6 +2203,8 @@ func _captive(a: Dictionary, dt: float) -> void:
 	if apart > float(c.get("lead_slack_m", 30.0)):
 		_set_free(a, peer if leader.x != INF else -1, "The bandit pulled free while you were too far ahead.")   # a captor who left is told nothing
 		return
+
+	a["gave_up"] = _now()   # led: a later untied wait starts its game hour from here
 
 	for guard in (guards_at.call() if guards_at.is_valid() else []):
 		if Vector2((guard as Vector3).x - a["pos"].x, (guard as Vector3).z - a["pos"].z).length() <= float(c.get("guard_m", 5.0)):
