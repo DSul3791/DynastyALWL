@@ -1250,7 +1250,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 # on a road or path the first worker holds the hoe and the others the axe (thread pick: the road steps clear trees and make ground in turn).
 func _hold_for(rec: Dictionary, order: Dictionary) -> Array:
 	var kind: String = str(order.get("kind", ""))
-	var cls: String = _tool_class(kind)
+	var cls: String = _tool_class(_tool_kind(rec, order))   # a miner on his mine's road holds his pick
 
 	if kind in ["road", "path"] and tools_of(rec, "axe") > 0:
 		var ws: Array = order.get("workers", [])
@@ -2247,7 +2247,19 @@ func tools_of(rec: Dictionary, cls: String) -> int:
 # The tool kind a worker uses on `job`: a mine's own road (mine_road) is laid by the miners with their picks too (Lane A #2768 runs 3-4: the
 # 28 road pieces to the copper mine stood open all run, every worker held a longer order, the miners stood idle, no shaft step came).
 func _tool_kind(rec: Dictionary, job: Dictionary) -> String:
-	return "mine" if bool(job.get("mine_road", false)) and str(rec.get("role", "")) == "miner" else str(job.get("kind", ""))
+	return "mine" if _is_mine_road(job) and str(rec.get("role", "")) == "miner" else str(job.get("kind", ""))
+
+
+# A piece of a mine's own road (_mine_road): the flag, or on an older save its id "<town>_mine<n>_<k>" on a spur road.
+static func _is_mine_road(job: Dictionary) -> bool:
+	if bool(job.get("mine_road", false)):
+		return true
+
+	if str(job.get("kind", "")) != "road" or not bool(job.get("spur", false)):
+		return false
+
+	var parts: PackedStringArray = str(job.get("id", "")).rsplit("_", true, 2)
+	return parts.size() == 3 and parts[1].begins_with("mine") and parts[1].trim_prefix("mine").is_valid_int() and parts[2].is_valid_int()
 
 
 func has_tool(rec: Dictionary, kind: String) -> bool:
@@ -2400,7 +2412,7 @@ func _credit(t: Dictionary, job: Dictionary) -> void:
 	for id in job.get("workers", []):
 		var rec: Dictionary = staff.get(str(id), {})
 
-		if _on_output(rec) and paid_today(str(id)) and has_tool(rec, kind):
+		if _on_output(rec) and paid_today(str(id)) and has_tool(rec, _tool_kind(rec, job)):   # a miner on his mine's road is paid with his pick
 			hands.append(rec)
 			sum += _speed(rec, kind)
 
@@ -8840,7 +8852,7 @@ func _take_order(rec: Dictionary) -> Dictionary:
 
 			continue
 
-		if _job_role(str(job.get("kind", ""))) != str(rec.get("role", "worker")) and not (miner_builds and str(job.get("kind", "")) == "build") and _tool_kind(rec, job) != "mine":
+		if _job_role(str(job.get("kind", ""))) != str(rec.get("role", "worker")) and not (miner_builds and str(job.get("kind", "")) == "build") and not (_is_mine_road(job) and str(rec.get("role", "")) == "miner"):
 			continue   # the miners mine, the sawyer saws; the other workers do the rest
 
 		if miner_builds and str(job.get("kind", "")) in ["mine", "shaft", "pit"] and not bool(job.get("deliver", false)):

@@ -2082,7 +2082,26 @@ func _test_shaft() -> void:
 	check(not roads.is_empty() and str(first.get("id", "")) == str(roads[0]["id"]) and town._tool_kind(rec, first) == "mine",
 		"a miner with only a pick lays his mine's road first (Lane A #2768 run 4: the road stood open, the miners idle) (%s)" % str(first.get("id", "")))
 	if not first.is_empty():
+		rec["paid_day"] = town._day(town._now())
+		first["workers"] = ["sh_m1"]
+		town._credit(t, first)
+		town._credit(t, first)
+		check(float(rec.get("earned", 0.0)) > 0.0, "he is paid by the piece on his mine's road (%s)" % str(rec.get("earned")))
 		town._put_down(t, first, "sh_m1", "test")
+	check(town._is_mine_road({"id": "sh_mine2_14", "kind": "road", "spur": true}) and not town._is_mine_road({"id": "sh_mountain_3", "kind": "road", "spur": true}) and not town._is_mine_road({"id": "sh_mine3", "kind": "mine"}),
+		"an older save's mine road piece is known by its id")
+	town.staff["sh_w1"] = {"id": "sh_w1", "town": "sh", "role": "worker", "name": "Will", "wage_copper": 20, "slot": 1, "tools": [{"class": "hoe", "id": "wooden_hoe", "uses": 100.0}]}
+	for r in roads:
+		r["state"] = "done"
+	s1["deliver"] = true
+	var wgot: Dictionary = town.take_order(town.staff["sh_w1"])
+	check(str(wgot.get("kind", "")) != "shaft", "a worker never takes a miner's order that carries a pack off (%s)" % str(wgot.get("id", "")))
+	if not wgot.is_empty():
+		town._put_down(t, wgot, "sh_w1", "test")
+	s1.erase("deliver")
+	for r in roads:
+		r["state"] = "open"
+	town.staff.erase("sh_w1")
 	s1["workers"] = ["sh_m1"]
 	town._shaft_step(t, s1)
 	check(str(s1["phase"]) == "timber" and fi.shaft_lays.size() == 1 and int(fi.shaft_lays[0][2]) == -12, "the miner lays section 1 out at its pitch")
