@@ -8948,6 +8948,7 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 
 				if str(job.get("kind", "")) in ["build", "yard", "lot", "drop"] and job.has("go") != went:
 					job["acc"] = 0.0   # the builders walk now (to the pile, or back to the site): no more steps until they stand there
+					job["step_s"] = _now()   # a trip is work: Tom's crew check does not call them back for it
 					break
 
 				if finished or _job_sig(job) != sig:
@@ -9090,24 +9091,24 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 		dug[str(soil["got"][0])] = int(dug.get(str(soil["got"][0]), 0)) + int(soil["got"][1])
 		job["dug"] = dug
 
-	if bool(soil.get("short", false)) and int(job["soil"]) <= 0 and t.has("yard"):
-		var src: Vector3 = _fetch_spot(t, job, "soil")
-
-		if src != Vector3.INF:   # no soil of its own: the crew walks to the yard's soil and carries a load back, as a player would
-			job["go"] = {"n": int(cfg.get("yard", {}).get("soil_carry", 20)), "at": [src.x, src.y, src.z]}
-			_dirty = true
-			return false
-
 	if made > 0 and _tool_class(str(job["kind"])) == "shovel":
 		_wear(t, job, float(made) * float(cfg.get("tools", {}).get("uses_an_edit", 0.25)))   # a player's Level stroke: up to 4 edits (LEVEL_MAX_OPS) for 1 wear
 	job["tries"] = float(job["tries"]) + maxf(float(made), 1.0) / float(maxi(int(cfg.get("level_ops", 4)), 1))   # in full steps of level_ops edits: a step cut short by crew_level's time takes as many edits from the patch as before
+
+	if bool(soil.get("short", false)) and (made == 0 or int(job["soil"]) <= 0) and t.has("yard"):
+		var src: Vector3 = _fetch_spot(t, job, "soil")
+
+		if src != Vector3.INF:   # too little soil for the next fill: the crew walks to the yard's soil and carries a load back, as a player would
+			job["go"] = {"n": int(cfg.get("yard", {}).get("soil_carry", 20)), "at": [src.x, src.y, src.z]}
+			_dirty = true
+			return false   # the patch stays: they fill on when back (patch_tries bounds the trips a patch)
 
 	if bool(soil.get("short", false)):
 		job["short"] = true   # this patch has low ground the crew had no soil for
 
 	if made == 0 or float(job["tries"]) >= float(cfg.get("patch_tries", 12)):
 		# A patch left low for want of soil goes to the back of the list once: the cuts of the patches after it may pay for it. Soil still
-		# short after that: the low ground stays (shortcut: no carry of yard soil yet).
+		# short after that, and none in the yard to carry: the low ground stays.
 		var first: int = int(job.get("first", patches.size()))   # the patches before any went to the back
 
 		if bool(job.get("short", false)) and int(job["i"]) < first:

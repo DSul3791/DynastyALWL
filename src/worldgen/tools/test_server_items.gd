@@ -1347,6 +1347,12 @@ func _init() -> void:
 	check(m.crew_level(Vector3(60.0, 10.2, 0.0), crew_spot, 10.2, 4, crew_soil) >= 1 and not digs.is_empty() and int(crew_soil["have"]) >= 1 and not bool(crew_soil["short"]), "a crew's cut adds the soil dug out (%d)" % int(crew_soil["have"]))
 	var crew_had: int = int(crew_soil["have"])
 	check(m.crew_level(Vector3(-60.0, 10.2, 0.0), crew_spot, 10.2, 4, crew_soil) >= 1 and fills.size() >= 1 and int(crew_soil["have"]) < crew_had, "then its fill spends that soil (%d of %d)" % [int(crew_soil["have"]), crew_had])
+	# A cut in sand gives sand, as a player's cut (_level_cut_item): it does not go into the crew's soil.
+	mat[0] = "sand"
+	var soil_was: int = int(crew_soil["have"])
+	check(m.crew_level(Vector3(60.0, 10.2, 0.0), crew_spot, 10.2, 4, crew_soil) >= 1 and int(crew_soil["have"]) == soil_was and crew_soil.has("got")
+		and int(crew_soil["got"][0]) == m.table.number_of("sand") and int(crew_soil["got"][1]) >= 1, "a crew's cut in sand gives sand, not soil (%s)" % str(crew_soil.get("got", [])))
+	mat[0] = "loam"
 	digs.clear()
 	fills.clear()
 	m.report_position(1, Vector3(5.0, 10.0, 0.0))

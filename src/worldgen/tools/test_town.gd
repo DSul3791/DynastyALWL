@@ -3015,6 +3015,16 @@ func _init() -> void:
 	check(not lv3.has("go") and int(lv3["soil"]) == 20 and int(lv_items.piles[900]) == 10, "at the pile they take a load of 20 soil and walk back to the patch (%d)" % int(lv3.get("soil", 0)))
 	lv_items.level_short = false
 	lv_items.item_pos.erase(900)
+	lv3["soil"] = 2   # a load's last 2 units: too few for the next fill
+	lv_items.piles[900] = 30
+	lv_items.item_pos[900] = Vector3(-12.0, 10.0, -8.0)
+	lv_items.level_short = true
+	town._step_job(lvt, lv3)
+	check(lv3.has("go") and int(lv3["i"]) == 0, "2 soil left and a fill it cannot pay: the crew goes for another load")
+	lv3.erase("go")
+	lv3["soil"] = 20
+	lv_items.level_short = false
+	lv_items.item_pos.erase(900)
 	# A cut in sand gives sand, as a player's: it cannot fill, so it goes to the yard at the end.
 	lv_items.level_got = [3, 4]
 	lv_items.level_made = 1
