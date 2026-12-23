@@ -2618,6 +2618,33 @@ class ToolItems extends FakeItems:
 		return {"copper_axe": {"needs": [["copper_ingot", 2], ["stick", 1]], "gives": 1}, "iron_axe": {"needs": [["iron_ingot", 2], ["stick", 1]], "gives": 1}}.get(item, {})
 
 
+# One smith make with its walks (NPC same rules, Dave 23 Dec 2026: he fetches his inputs and lays what he made in person), the walks taken at once.
+func _smith_round(town, t: Dictionary, job: Dictionary) -> void:
+	for _i in 12:
+		town._smith_step(t, job)
+
+		if not job.has("go") and (job.get("fetch", {}) as Dictionary).is_empty() and (job.get("made", {}) as Dictionary).is_empty() \
+			and (job.get("hold", {}) as Dictionary).values().all(func(v): return int(v) <= 0):
+			return
+
+
+# One smelt with its walks: the fetch of the ore and the fuel, the smelt at the smelter, the ingots laid at the yard's goods end.
+func _smelt_round(town, t: Dictionary, job: Dictionary, needs: Array) -> bool:
+	var did: bool = false
+
+	for _i in 2:
+		did = town._smelt_step(t, job, needs) or did
+		town._smith_go(t, job)
+
+		for _k in 6:
+			if not job.has("go"):
+				break
+
+			town._smith_arrive(t, job)
+
+	return did
+
+
 # T2 tool making (TODO.md "Town runs itself"): workers dig with shovels; a worn copper tool goes to the smith, who mends it from the
 # warehouse stock (Dave 5 Dec 2026: stone tools are never mended); with the Improved smithy he makes the iron tier when he has the ingots.
 func _test_tool_care() -> void:
@@ -2643,7 +2670,7 @@ func _test_tool_care() -> void:
 	town._hand_in(t, lone, "axe")
 	check(bin.size() == 1 and town.tools_of(lone, "axe") == 1, "his only axe: he works on with it")
 	var job: Dictionary = {"id": "tc_smith", "kind": "smith", "stock": {}, "workers": []}
-	town._smith_step(t, job)
+	_smith_round(town, t, job)
 	var store: Array = t.get("tool_store", [])
 	check(bin.is_empty() and store.size() == 1 and is_equal_approx(float(store[0]["uses"]), 1800.0) and int(fi.stores[5]["copper_ingot"]) == 0 and int(t.get("tools_mended", 0)) == 1,
 		"the smith mends it with the warehouse's copper ingot (the stick free): full uses, into the store (%s)" % str(store))
@@ -2652,8 +2679,8 @@ func _test_tool_care() -> void:
 	w["tools"] = (w["tools"] as Array).filter(func(tool): return str(tool["class"]) != "axe")
 	fi.stores[5]["copper_ingot"] = 2
 	fi.stores[6]["iron_ingot"] = 2
-	town._smith_step(t, job)
-	town._smith_step(t, job)
+	_smith_round(town, t, job)
+	_smith_round(town, t, job)
 	var ids: Array = (t["tool_store"] as Array).map(func(tool): return str(tool["id"]))
 	check(ids == ["iron_axe", "copper_axe"] and int(fi.stores[6]["iron_ingot"]) == 0 and int(fi.stores[5]["copper_ingot"]) == 0,
 		"with the Improved smithy: an iron axe from the iron ingots, then a copper axe when the iron is gone (%s)" % str(ids))
@@ -3849,7 +3876,7 @@ func _init() -> void:
 	var smith_job: Dictionary = (st["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "smith")[0]
 	var hand: Dictionary = scan_town._hire_role(st, "worker")
 	hand["tools"] = []
-	scan_town._step_job(st, smith_job)
+	_smith_round(scan_town, st, smith_job)
 	check(int(smith_job.get("blocked_day", -1)) >= 0 and not (smith_job.get("needs", []) as Array).is_empty(), "no ingots: the smith lists them for Tom and waits (%s)" % str(smith_job.get("needs")))
 	mill_trade.item_offers = {"copper_ingot": [["durgrim", "copper_ingot", 15, 1]]}
 	st["funds_copper"] = 200
@@ -3857,7 +3884,7 @@ func _init() -> void:
 	check(int(st["funds_copper"]) == 80 and int(smith_job["stock"]["copper_ingot"]) == 8 and not smith_job.has("blocked_day"), "Tom buys 8 copper ingots for 2 axes and 2 hoes (funds %d)" % int(st["funds_copper"]))
 
 	for _n in 5:
-		scan_town._step_job(st, smith_job)
+		_smith_round(scan_town, st, smith_job)
 
 	check(int(st.get("tools_made", 0)) == 4 and (st["tool_store"] as Array).size() == 4 and int(smith_job["stock"]["copper_ingot"]) == 0, "the smith makes the 4 tools the worker misses, no more (%d)" % int(st.get("tools_made", 0)))
 	mill_trade.offers = {"axe": [["hob", "stone_axe", 20, 900, 11]], "hoe": [["hob", "wooden_hoe", 20, 2025, 8]]}
@@ -3888,14 +3915,14 @@ func _init() -> void:
 	(st["jobs"] as Array).append(nail_job)
 	wet.site_need = {"copper_nails": 150}
 	check(scan_town._smith_parts_wanted(st) == ["copper_nails"] and scan_town._town_makes(st, "copper_nails") and scan_town._town_makes(st, "copper_ingot") and scan_town._town_makes(st, "charcoal"), "the site waits for 150 copper nails; the town makes nails, copper ingots and charcoal")
-	scan_town._step_job(st, smith_job)
+	_smith_round(scan_town, st, smith_job)
 	check(scan_town._yard_count(st, "charcoal") == 100 and int(wet.piles[int(st["yard"]["piles"]["7"])]) == 2, "no fuel: the smith burns a yard log to 100 charcoal in the kiln")
-	scan_town._step_job(st, smith_job)
+	_smith_round(scan_town, st, smith_job)
 	check(scan_town._yard_count(st, "copper_ingot") == 4 and scan_town._yard_count(st, "copper_ore") == 6 and scan_town._yard_count(st, "charcoal") == 96, "he smelts 4 copper ore into 4 ingots with 4 charcoal")
-	scan_town._step_job(st, smith_job)
-	scan_town._step_job(st, smith_job)
+	_smith_round(scan_town, st, smith_job)
+	_smith_round(scan_town, st, smith_job)
 	check(scan_town._yard_count(st, "copper_nails") == 200 and scan_town._yard_count(st, "copper_ingot") == 2, "he makes 2 batches of 100 copper nails for the 150 the site needs")
-	scan_town._step_job(st, smith_job)
+	_smith_round(scan_town, st, smith_job)
 	check(scan_town._yard_count(st, "copper_nails") == 200 and scan_town._yard_count(st, "copper_ingot") == 6, "enough nails: he smelts again while the yard holds under 20 ingots")
 	check(scan_town._build_make(st, nail_job, "copper_nails", 0) == 0, "with a smith the site workers make no nails themselves")
 	smith_job["needs"] = [["copper_ingot", 10]]
@@ -3946,14 +3973,20 @@ func _init() -> void:
 	scan_town._yard_goods(st, "43", 100)
 	wet.piles[int(st["yard"]["piles"]["42"])] = 40   # copper ingots in hand: the copper smelt waits
 	var smelt_needs: Array = []
-	check(scan_town._smelt_step(st, smith_job, smelt_needs) and scan_town._yard_count(st, "iron_ingot") == 8 and scan_town._yard_count(st, "iron_ore") == 0, "he smelts the miners' 8 iron ore into 8 iron ingots")
-	check(scan_town._smelt_step(st, smith_job, smelt_needs) and scan_town._yard_count(st, "glass_pane") == 2, "then fires 8 sand into 2 glass panes (4 a pane)")
+	wet.item_pos[int(st["yard"]["piles"]["45"])] = Vector3(5.0, 0.0, 5.0)
+	check(scan_town._smelt_step(st, smith_job, smelt_needs) and (smith_job.get("fetch", {}) as Dictionary).has("iron_ore") and scan_town._yard_count(st, "iron_ore") == 8,
+		"NPC same rules: the iron ore is on the yard's pile, not in his hands: a fetch, nothing smelted yet")
+	scan_town._smith_go(st, smith_job)
+	check(str(smith_job.get("go", {}).get("item", "")) == "iron_ore" and is_equal_approx(float(smith_job["go"]["at"][0]), 5.0) and scan_town._yard_count(st, "iron_ore") == 8,
+		"he walks to the ore pile; the ore stays there until he stands at it (%s)" % str(smith_job.get("go", {})))
+	check(_smelt_round(scan_town, st, smith_job, smelt_needs) and scan_town._yard_count(st, "iron_ingot") == 8 and scan_town._yard_count(st, "iron_ore") == 0, "he smelts the miners' 8 iron ore into 8 iron ingots")
+	check(_smelt_round(scan_town, st, smith_job, smelt_needs) and scan_town._yard_count(st, "glass_pane") == 2, "then fires 8 sand into 2 glass panes (4 a pane)")
 	(st["jobs"] as Array).append(nail_job)
 	wet.site_need = {"hinges": 20}
 	check(scan_town._smith_parts_wanted(st) == ["hinges"], "a site waits for 20 iron hinges: the smith wants them (Lane A #2728: the Improved smithy's list was not read)")
 	smith_job["needs"] = []
 	smith_job.erase("blocked_day")
-	scan_town._step_job(st, smith_job)
+	_smith_round(scan_town, st, smith_job)
 	check(scan_town._yard_count(st, "hinges") == 20 and scan_town._yard_count(st, "iron_ingot") == 7, "he makes 20 iron hinges from 1 iron ingot")
 	check(scan_town._keep_ore(st, "iron_ingot") == 200 and scan_town._keep_ore(st, "glass_pane") == 200 and scan_town._keep_ore(st, "hinges") == 200, "Tom keeps the ingots, glass and smith parts off his sales too")
 	(st["jobs"] as Array).erase(nail_job)
