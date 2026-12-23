@@ -1,6 +1,8 @@
 {
 	"note": "Old rules Dave replaced. Each phrase must not appear in an active file (tools/check_rulings.py): when a ruling in docs/RULINGS.md replaces an older one, add the older rule's telltale phrase here and remove it from every active file in the same PR. Lower case; matched without case.",
 	"retired": [
+		{"phrase": "no den, mother or pup exception", "replaced_by": "R-ANIMAL-FIRE", "since": "2026-12-22"},
+		{"phrase": "the den, mother and pup-den exceptions are removed", "replaced_by": "R-ANIMAL-FIRE", "since": "2026-12-22"},
 		{"phrase": "the sell value moves by half the rolled quality", "replaced_by": "R-ITEM-CRAFT-QUALITY", "since": "2026-12-22"},
 		{"phrase": "a saved plan still needs them all", "replaced_by": "R-BUILD-SAVED-PLANS", "since": "2026-12-17"},
 		{"phrase": "a bronze chisel (as the barrel)", "replaced_by": "R-BUILD-BARREL-HAMMER", "since": "2026-12-16"},

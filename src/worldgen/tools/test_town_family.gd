@@ -3,6 +3,9 @@ extends SceneTree
 # NPC families slice H1 (plan /mnt/project-files/design/NPC_FAMILIES_PLAN.md v5; town_family.gd, data/npcs/family.json): a house owner
 # with the owed sum in the purse pays it off by his enterprising; an enterprising worker who owes keeps his copper unless a tool is
 # missing; the town news lines reach the board's Notices and leave after news_days; the family fields roll the same on every load.
+# Slice H2: sex on every record (Marga reads as a woman), the match score and kin bar, weddings by the pay-day roll (no vendors, no new
+# hires), each wedding move case, the house order (an empty built house first, the couple first), a married innkeeper's house, couples
+# paying off together, and _home_of after each move. (The H1 staff are hired in the far future: no match in the H1 checks.)
 #   godot --headless --path . --script res://src/worldgen/tools/test_town_family.gd
 
 const TownScript := preload("res://src/stream/server_town.gd")
@@ -27,10 +30,10 @@ func _init() -> void:
 	var fam = TownFamily.new(town)
 	check(int(fam.cfg.get("save_from", 0)) == 70 and (fam.cfg.get("family_names", []) as Array).size() >= 20, "family.json loads")
 
-	town.staff["fa_npc1"] = {"id": "fa_npc1", "town": "fa", "name": "Bryn", "role": "worker", "slot": 0, "purse": 700, "enterprising": 100}
-	town.staff["fa_npc2"] = {"id": "fa_npc2", "town": "fa", "name": "Sela", "role": "worker", "slot": 1, "purse": 700, "enterprising": 0, "body": "body_2"}
-	town.staff["fa_npc3"] = {"id": "fa_npc3", "town": "fa", "name": "Odo", "role": "worker", "slot": 2, "purse": 100, "enterprising": 100}
-	town.staff["fa_npc4"] = {"id": "fa_npc4", "town": "fa", "name": "Ida", "role": "worker", "slot": 3, "purse": 900, "enterprising": 100, "body": "body_2"}
+	town.staff["fa_npc1"] = {"id": "fa_npc1", "town": "fa", "hired_s": 1e12, "name": "Bryn", "role": "worker", "slot": 0, "purse": 700, "enterprising": 100}
+	town.staff["fa_npc2"] = {"id": "fa_npc2", "town": "fa", "hired_s": 1e12, "name": "Sela", "role": "worker", "slot": 1, "purse": 700, "enterprising": 0, "body": "body_2"}
+	town.staff["fa_npc3"] = {"id": "fa_npc3", "town": "fa", "hired_s": 1e12, "name": "Odo", "role": "worker", "slot": 2, "purse": 100, "enterprising": 100}
+	town.staff["fa_npc4"] = {"id": "fa_npc4", "town": "fa", "hired_s": 1e12, "name": "Ida", "role": "worker", "slot": 3, "purse": 900, "enterprising": 100, "body": "body_2"}
 	var t: Dictionary = {"id": "fa", "name": "Family Town", "founded_unix": 1234, "staff": ["fa_npc1", "fa_npc2", "fa_npc3", "fa_npc4"], "log": [], "funds_copper": 50,
 		"homes": {"house_1": {"ids": ["fa_npc1"], "owed": 600}, "house_2": {"ids": ["fa_npc2"], "owed": 600}, "house_3": {"ids": ["fa_npc3"], "owed": 600},
 			"house_4": {"ids": ["fa_npc4"], "owed": 600}},
@@ -132,5 +135,155 @@ func _init() -> void:
 	check(seen.size() >= 12, "40 records get many family names (%d)" % seen.size())
 	check(sum > 30 * 40 and sum < 70 * 40, "enterprising sits near the middle on average (%.1f)" % (sum / 40.0))
 
+	_h2(town, fam)
 	print("test_town_family: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
+
+
+func _staff(town, id: String, name: String, extra: Dictionary) -> Dictionary:
+	var rec: Dictionary = {"id": id, "town": "fc", "name": name, "role": "worker", "slot": 0, "purse": 0, "hired_s": 0.0,
+		"traits": {"sociability": 50, "compassion": 50}}
+	rec.merge(extra, true)
+	town.staff[id] = rec
+	return rec
+
+
+func _h2(town, fam) -> void:
+	# Sex on every record: from the body; a moved-in vendor from family.json vendor_sex.
+	var men: Dictionary = _staff(town, "fc_m", "Bryn", {})
+	var wom: Dictionary = _staff(town, "fc_w", "Sela", {"body": "body_2"})
+	var marga: Dictionary = _staff(town, "marga", "Marga", {"vendor": true})
+	var odd: Dictionary = _staff(town, "fc_v", "Vend", {"vendor": true})
+	var t: Dictionary = {"id": "fc", "founded_unix": 77, "staff": [], "log": [], "funds_copper": 0, "homes": {}}
+
+	for r in [men, wom, marga, odd]:
+		fam.fill(t, r)
+
+	check(str(men["sex"]) == "m" and str(wom["sex"]) == "f" and town._sex(marga) == "f" and town._sex(odd) == "m", "sex on every record; Marga reads as a woman")
+
+	# Score and kin bar.
+	var a: Dictionary = _staff(town, "fc_a", "Ann", {"body": "b", "role": "baker", "traits": {"sociability": 80, "compassion": 70}})
+	var b: Dictionary = _staff(town, "fc_b", "Bo", {"role": "worker", "traits": {"sociability": 60, "compassion": 50}})
+	t["homes"] = {"house_1": {"ids": ["fc_a"], "owed": 600}}
+	check(fam.score(t, a, b) == 90, "score apart: 100 - 20 + (60 - 50) = 90 (%d)" % fam.score(t, a, b))
+	t["homes"]["house_1"]["ids"].append("fc_b")
+	check(fam.score(t, a, b) == 110, "score in one house: +20 (%d)" % fam.score(t, a, b))
+	t["homes"] = {}
+	check(fam.score(t, a, b) == 110, "both at the inn: +20")
+	check(fam.kin({"id": "x", "parents": ["p"]}, {"id": "y", "parents": ["p", "q"]}) and fam.kin({"id": "x", "parents": ["y"]}, {"id": "y"})
+		and not fam.kin(a, b), "kin: a shared parent or parent and child; no parents, no kin")
+
+	# Weddings by the pay-day roll: Ann and Bo (score 110: 12% a pay) wed in time; Marga (a vendor) and a new hire never do.
+	_staff(town, "fc_new", "Newt", {"hired_s": 1e12, "traits": {"sociability": 80, "compassion": 100}})
+	t["staff"] = ["fc_a", "fc_b", "marga", "fc_new"]
+	var day0: int = town._day(town._now())
+
+	for d in 200:
+		fam.match_day(t, day0 + d)
+
+		if not t.get("couples", {}).is_empty():
+			break
+
+	var couple: Dictionary = t.get("couples", {}).values()[0] if not t.get("couples", {}).is_empty() else {}
+	check(not couple.is_empty() and (couple["ids"] as Array).has("fc_a") and (couple["ids"] as Array).has("fc_b") and int(couple["wants"]) >= 0 and int(couple["wants"]) <= 2,
+		"Ann and Bo marry by the roll (%s)" % str(t.get("couples", {})))
+	check(fam.spouse_of(t, "fc_a") == "fc_b" and not fam.married(t, "marga") and not fam.married(t, "fc_new"), "no vendor or new hire marries")
+	var said: String = "%s and %s marry." % [fam.full_name(town.staff[str(couple.get("ids", ["", ""])[0])]), fam.full_name(town.staff[str(couple.get("ids", ["", ""])[1])])] if not couple.is_empty() else "?"
+	check(fam.news_lines(t).has(said) and str(t["log"]).contains("marry"), "the wedding is in the news and the log (%s)" % str(fam.news_lines(t)))
+	var again: int = t["couples"].size()
+
+	for d in 50:
+		fam.match_day(t, day0 + 300 + d)
+
+	check(t["couples"].size() == again, "married people do not marry again")
+
+	# Wedding move cases.
+	var s: Dictionary = {}
+
+	for n in 8:
+		s[n] = _staff(town, "fd_%d" % n, "P%d" % n, {"hired_s": float(n)})
+
+	var u: Dictionary = {"id": "fd", "founded_unix": 5, "staff": s.values().map(func(r): return r["id"]), "log": [], "funds_copper": 0,
+		"homes": {"house_1": {"ids": ["fd_0"], "owed": 600}, "house_2": {"ids": ["fd_2"], "owed": 600}, "house_3": {"ids": ["fd_3"], "owed": 250},
+			"house_4": {"ids": ["fd_5", "fd_6"], "owed": 600}},
+		"house_1": {"state": "built"}, "house_2": {"state": "built"}, "house_3": {"state": "built"}, "house_4": {"state": "built"}}
+	town.towns = [u]
+	check(town._home_of(u, "fd_1") == "", "fd_1 has no home yet")
+	fam.wedding(u, "fd_0", "fd_1")
+	check(u["homes"]["house_1"]["ids"] == ["fd_0", "fd_1"] and town._home_of(u, "fd_1") == "house_1", "one has a house with a free bed: the other moves in")
+	fam.wedding(u, "fd_3", "fd_2")
+	check(u["homes"]["house_2"]["ids"] == ["fd_2", "fd_3"] and (u["homes"]["house_3"]["ids"] as Array).is_empty() and int(u["homes"]["house_3"]["owed"]) == 250
+		and town._home_of(u, "fd_3") == "house_2", "both own: the senior spouse's house; the other returns to the town with its owed sum (%s)" % str(u["homes"]))
+	fam.wedding(u, "fd_5", "fd_7")
+	check(u["homes"]["house_4"]["ids"] == ["fd_6"] and town._home_of(u, "fd_5") == "" and town._home_of(u, "fd_7") == "",
+		"the house is full (an old housemate): the couple goes to the inn; the housemate keeps it (%s)" % str(u["homes"]["house_4"]))
+
+	u["homes"]["house_4"]["ids"] = ["fd_5", "fd_6"]   # the move alone (fd_5 is wed already in this test)
+	fam._wedding_move(u, "fd_6", "fd_5")
+	check(u["homes"]["house_4"]["ids"] == ["fd_5", "fd_6"], "old housemates who marry stay in their house")
+	u["homes"]["house_4"]["ids"] = ["fd_6"]
+
+	# House order: the empty built house first, to the couple before a more senior single.
+	var homeless: Array = [s[4], s[5], s[7]]
+	check(fam.next_household(u, homeless) == ["fd_5", "fd_7"], "the couple goes before the senior single")
+	check(fam.take_empty(u, homeless) and u["homes"]["house_3"]["ids"] == ["fd_5", "fd_7"] and town._home_of(u, "fd_7") == "house_3", "the empty built house goes to them")
+	check(not fam.take_empty(u, [s[4]]), "no empty house left")
+	check(fam.next_household(u, [s[4]]) == ["fd_4"], "then the senior single")
+
+	# A married innkeeper gets a house; a single one does not.
+	s[4]["role"] = "innkeeper"
+	check(fam.skips_house(u, s[4]), "a single innkeeper sleeps at the inn")
+	u["couples"]["c_x"] = {"ids": ["fd_4", "zz"], "wed_day": 0, "wants": 0}
+	check(not fam.skips_house(u, s[4]), "a married innkeeper gets a house")
+
+	# A couple pays off together: both purses, the higher enterprising; the news names both.
+	s[0]["purse"] = 400
+	s[0]["enterprising"] = 0
+	s[1]["purse"] = 300
+	s[1]["enterprising"] = 100
+	u["homes"]["house_2"]["owed"] = 0
+	u["homes"]["house_3"]["owed"] = 0
+	u["homes"]["house_4"]["owed"] = 0
+	fam.pay_day(u)
+	check(int(u["homes"]["house_1"]["owed"]) == 0 and int(s[0]["purse"]) == 0 and int(s[1]["purse"]) == 100 and int(u["funds_copper"]) == 600,
+		"the couple pays 600 from 400 + 300, the larger purse first (%d, %d)" % [int(s[0]["purse"]), int(s[1]["purse"])])
+	check(str(fam.news_lines(u)[0]).ends_with("paid off their house."), "the news line names the couple (%s)" % str(fam.news_lines(u)))
+	s[1]["tools"] = []
+	u["homes"]["house_1"]["owed"] = 100
+	s[1]["enterprising"] = 100
+
+	for cls in town._role_classes("worker"):
+		s[1]["tools"].append({"id": "x_" + str(cls), "class": str(cls), "uses": 100.0})
+
+	check(fam.saving(u, s[1]), "the owner's spouse saves for the house too")
+
+	# Gate review H2: a spouse's debt is not wiped by a payoff; the other purse must hold it all.
+	s[0]["purse"] = 700
+	s[1]["purse"] = -100
+	u["homes"]["house_1"]["owed"] = 600
+	s[0]["enterprising"] = 100
+	var funds0: int = int(u["funds_copper"])
+	fam.pay_day(u)
+	check(int(s[0]["purse"]) == 100 and int(s[1]["purse"]) == -100 and int(u["funds_copper"]) == funds0 + 600, "a purse in debt keeps its debt (%d, %d)" % [int(s[0]["purse"]), int(s[1]["purse"])])
+
+	# Plan 5.2 gate: two who neither live together nor do the same work never match.
+	var v: Dictionary = {"id": "fg", "founded_unix": 3, "staff": ["fg_a", "fg_b"], "log": [], "funds_copper": 0, "homes": {"house_1": {"ids": ["fg_a"], "owed": 600}}, "house_1": {"state": "built"}}
+	_staff(town, "fg_a", "Far", {"role": "baker", "traits": {"sociability": 50, "compassion": 100}})
+	_staff(town, "fg_b", "Away", {"body": "b", "role": "worker", "traits": {"sociability": 50, "compassion": 100}})
+
+	for d in 300:
+		fam.match_day(v, d)
+
+	check(v.get("couples", {}).is_empty(), "a housed baker and a worker at the inn never marry")
+
+	# Cost: 50 singles match in well under a frame.
+	var big: Dictionary = {"id": "fe", "founded_unix": 9, "staff": [], "log": [], "funds_copper": 0, "homes": {}}
+
+	for n in 50:
+		_staff(town, "fe_%d" % n, "Q%d" % n, {"body": "b"} if n % 2 == 0 else {}).merge({"traits": {"sociability": n * 2, "compassion": 100 - n}}, true)
+		big["staff"].append("fe_%d" % n)
+
+	var t0: int = Time.get_ticks_usec()
+	fam.match_day(big, 999)
+	var us: int = Time.get_ticks_usec() - t0
+	check(us < 50000, "50 singles match in %d us" % us)
