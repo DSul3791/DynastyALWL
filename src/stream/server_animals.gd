@@ -881,7 +881,7 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 			_drop_carried(a)
 
 		if a.has("raider") and raiders != null:
-			raiders.on_death(id, a)   # a couple killed and the band loses heart
+			raiders.on_death(id, a, source_peer)   # a couple killed and the band loses heart; the killer gets the kill (Defend the town)
 		elif a.has("pack") and wolves != null:
 			wolves.on_death(id, a["pack"])
 

@@ -414,7 +414,7 @@ func _init() -> void:
 		check(credits.size() == 1, "a second wound on the fleeing goblin earns nothing more (no farming) (%s)" % str(credits))
 		tw.damage(int(cm[0]["id"]), 100.0, 4)
 		check(credits.size() == 2 and credits[1] == [4, true], "hurt, then killed: a kill for him too (%s)" % str(credits))
-		tw.raiders.on_death(int(cm[1]["id"]), cm[1], 5)
+		tw.damage(int(cm[1]["id"]), 100.0, 5)   # one blow (server_animals.damage passes the killer)
 		check(credits.size() == 3 and credits[2] == [5, true], "killed at one blow: the killer gets it (%s)" % str(credits))
 
 	print("test_goblin_raiders: ", "PASS" if failures == 0 else "%d FAILURES" % failures)

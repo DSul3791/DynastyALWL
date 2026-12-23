@@ -221,6 +221,7 @@ func thank(t: Dictionary, n: int, won: bool) -> int:
 	var paid: int = 0
 	var names: Array = []
 	var held: Dictionary = t.get("defenders", {})
+	var shown_of: Dictionary = t.get("defender_names", {})   # key -> shown name, for the board (never the key itself on show)
 
 	for key in rows:
 		var peer: int = int(rows[key][1])
@@ -237,13 +238,32 @@ func thank(t: Dictionary, n: int, won: bool) -> int:
 		town.items.add_rep(peer, "town:%s" % str(t["id"]), 2 if pts >= float(dc.get("star_pts", 5.0)) else 1)
 		town.items._say(peer, line)
 		var shown: String = str(name_of.call(peer)) if name_of.is_valid() else ""
+
+		if shown != "":
+			shown_of[key] = shown
 		names.append((shown if shown != "" else "a defender") + (" (%s)" % title if title != "" else ""))
 
 	t["defenders"] = held
+	t["defender_names"] = shown_of
 	t["funds_copper"] = int(t["funds_copper"]) - paid
 	town._dirty = true
 	town._log(t, "%s %s the wall against %d goblins; the town thanks them with %d copper" % [", ".join(names), "defended" if won else "held", n, paid])
 	return paid
+
+
+# The job board's Notices (town_board.gd notices): the board_top defenders by raids held, by shown name (one with no shown name is left out).
+func board_lines(t: Dictionary) -> Array:
+	var held: Dictionary = t.get("defenders", {})
+	var shown_of: Dictionary = t.get("defender_names", {})
+	var keys: Array = held.keys().filter(func(k): return str(shown_of.get(k, "")) != "")
+	keys.sort_custom(func(a, b): return int(held[a]) > int(held[b]) or (int(held[a]) == int(held[b]) and str(shown_of[a]) < str(shown_of[b])))
+	var rows: Array = []
+
+	for k in keys.slice(0, int(cfg().get("board_top", 3))):
+		var title: String = _title(int(held[k]))
+		rows.append("%s%s, %d %s" % [str(shown_of[k]), (" (%s)" % title) if title != "" else "", int(held[k]), "raid" if int(held[k]) == 1 else "raids"])
+
+	return [] if rows.is_empty() else ["Defenders of the wall: " + "; ".join(rows) + "."]
 
 
 # The title for this many raids held: [[raids, title]] in titles, the highest reached; "" below the first.
