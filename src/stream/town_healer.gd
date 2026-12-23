@@ -89,6 +89,7 @@ func day(t: Dictionary) -> void:
 		var kind: String = str(kinds[mini(floori(_roll() * kinds.size()), kinds.size() - 1)])
 		sick[str(id)] = {"kind": kind, "day": today, "dose": {}, "last_s": -1.0e9}
 		town._log(t, "%s is sick with %s" % [str(town.staff[str(id)].get("name", id)), str(cfg["kinds"][kind].get("name", kind))])
+		_news(t, str(cfg.get("news_sick", "%s is sick with %s.")) % [str(town.staff[str(id)].get("name", id)), str(cfg["kinds"][kind].get("name", kind))])
 
 	if not sick.is_empty() or t.has("sick"):
 		t["sick"] = sick

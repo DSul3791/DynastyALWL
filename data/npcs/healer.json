@@ -25,6 +25,7 @@
 	"say_list_none": "Nobody is sick today, thank the stars.",
 	"say_list_head": "These people are sick:",
 	"say_healer": "Welcome, healer. The town is glad of you.",
+	"news_sick": "%s is sick with %s.",
 	"news_tended": "%s tended %s.",
 	"news_healer": "%s is the town healer.",
 	"inspect_cure_cooking": 24
