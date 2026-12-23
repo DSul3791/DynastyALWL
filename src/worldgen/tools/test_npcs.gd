@@ -196,6 +196,8 @@ func _init() -> void:
 	cart.visiting = func(id): return id == "odran" and here[0]
 	players = [Vector3(58400.0, 10.0, 71240.0)]
 	hour = 9.0
+	cart.tick(0.01)
+	check(bool(cart.npcs["odran"].get("away", false)) and not cart.rows_near(Vector3(58400.0, 10.0, 71240.0)).any(func(r): return str(r[0]) == "odran"), "off his day: away from the first tick (activation)")
 	run(cart, 0.5)
 	check(bool(cart.npcs["odran"].get("away", false)) and not cart.rows_near(Vector3(58400.0, 10.0, 71240.0)).any(func(r): return str(r[0]) == "odran"), "off his day: away, not sent")
 	here[0] = true

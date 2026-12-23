@@ -338,7 +338,7 @@ func _activate(npc: Dictionary, hour: float) -> void:
 	npc.erase("chore")   # a tribe member woken by a player comes in at its own spot and starts its round afresh
 	npc.erase("fleeing")
 	npc.erase("flee_by")
-	npc["away"] = false
+	npc["away"] = bool(npc.get("visitor", false)) and not (visiting.is_valid() and bool(visiting.call(str(npc["id"]))))   # a travelling merchant off his day is away from his first moment (G15 slice 2)
 	npc["speed"] = 0.0
 
 
