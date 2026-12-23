@@ -26,6 +26,12 @@ class FakeItems:
 	func _game_day() -> int:
 		return day
 
+	func key_of(_peer: int) -> String:
+		return "p_test"
+
+	func _shown_name(_peer: int) -> String:
+		return "Tester"
+
 	func roll_amount(_peer: int, rng: RandomNumberGenerator, lo: int, hi: int) -> int:
 		return hi if lucky else rng.randi_range(lo, hi)
 

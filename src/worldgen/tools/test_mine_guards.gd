@@ -96,6 +96,35 @@ func _init() -> void:
 	check(str(a.get("sp", "")) == "bear" and int(a.get("level", 0)) == top + 5, "a player 100 m off: a bear guards the mine, level %d (top %d + 5)" % [int(a.get("level", 0)), top])
 	check(bool(a.get("in_cave", false)) and (a["pos"] as Vector3).distance_to(HOARD) <= 3.1, "made at midday it lies at the hoard (%s)" % str(a.get("pos")))
 	var first: int = int(a.get("id", 0))
+
+	# G5 slice 3: in its den room a guardian ignores fire (a cornered bear); a plain den bear there leaves a torch bearer alone (R-ANIMAL-FIRE).
+	var hurts: Array = [0]
+	animals.big_game.player_info = func(): return [{"peer": 1, "pos": (a["pos"] as Vector3) + Vector3(1.0, 0.0, 0.0)}]
+	animals.big_game.hurt_player = func(_peer, _amount, _lethal, _cause, _from):
+		hurts[0] += 1
+		return "hurt"
+	animals._fire_cache = [[a["pos"], 50.0]]
+	var warned: bool = false
+
+	for _n in 40:
+		animals._step(a, 0.25, INF, Vector3.INF, INF, Vector3.INF)
+		warned = warned or int(a["state"]) == animals.WARN or int(a["state"]) == animals.big_game.CHARGE
+
+	check(warned, "a torch bearer beside the guardian in its den room is warned and charged")
+	var plain_name: String = str(a["named"])
+	a.erase("named")
+	animals.goblins._calm(a, animals.species_def("bear"))
+	a["cool"] = 0.0   # _calm sets a 25 s cool-down; without this no warning could come, fire or not
+	warned = false
+
+	for _n in 40:
+		animals._step(a, 0.25, INF, Vector3.INF, INF, Vector3.INF)
+		warned = warned or int(a["state"]) == animals.WARN or int(a["state"]) == animals.big_game.CHARGE
+
+	check(not warned, "a plain den bear there leaves the torch bearer alone")
+	a["named"] = plain_name
+	animals._fire_cache = []
+	animals.big_game.player_info = func(): return []
 	guards.tick()
 	check(animals.animals.values().filter(func(b): return str(b.get("named", "")) == "mine_guard:500,0").size() == 1, "one guardian per mine")
 
@@ -162,6 +191,33 @@ func _init() -> void:
 	tame["tamed_by"] = "guardkey00001"
 	trade2.named_beasts.mine_guards.tick()
 	check(not tame.has("named") and animals.animals.has(int(tame["id"])), "a tamed guardian is an ordinary bear now")
+
+	# G5 slice 3: a bear cave's door (tile animal_den_paths["bear"]): an ordinary bear holding the den becomes its guardian, no second bear.
+	var cave_door := Vector2(900.0, 0.0)
+	var cave_walk := PackedVector3Array([Vector3(cave_door.x, 10.0, cave_door.y), Vector3(906.0, 9.5, 0.0), Vector3(914.0, 9.0, 0.0), Vector3(914.0, 9.0, 10.0)])
+	animals.cave_den_mouths = func(_x, _z, sp): return PackedVector2Array([DOOR]) if sp == "mine" else (PackedVector2Array([cave_door]) if sp == "bear" else PackedVector2Array())
+	animals.cave_den_path = func(x, z, sp): return walk if sp == "mine" and Vector2(x, z).distance_to(DOOR) <= 1.0 else (cave_walk if sp == "bear" and Vector2(x, z).distance_to(cave_door) <= 1.0 else PackedVector3Array())
+	var plain: int = animals.spawn("bear", cave_door.x, cave_door.y)
+	players[0] = Vector3(800.0, 10.0, 0.0)
+	trade2.named_beasts.mine_guards.tick()
+	var cave_guard: Dictionary = animals.animals.get(plain, {})
+	check(str(cave_guard.get("named", "")) == "mine_guard:cave:900,0" and int(cave_guard.get("level", 0)) == animals.level_span(cave_door.x, cave_door.y).y + 5, "the bear holding a bear cave's den becomes its guardian (%s)" % str(cave_guard.get("named", "")))
+	check(animals.animals.values().filter(func(b): return str(b.get("sp", "")) == "bear" and not b.has("mother") and Vector2(b["pos"].x, b["pos"].z).distance_to(cave_door) < 40.0).size() == 1, "no second grown bear at that den")
+	animals.animals.erase(plain)
+	trade2.named_beasts.died(1, {"named": "mine_guard:cave:900,0"})
+	check(said.has("You killed the bear that guarded this cave."), "its killer is told it guarded the cave")
+	players[0] = Vector3(820.0, 10.0, 0.0)
+	trade2.named_beasts.mine_guards.tick()
+	check(animals.animals.values().filter(func(b): return str(b.get("named", "")) == "mine_guard:cave:900,0").is_empty(), "killed: that cave rests")
+
+	# A bear cave with no bear in it: a new bear is made as its guardian; the first cave's rest does not stop it.
+	var door2 := Vector2(1200.0, 0.0)
+	var walk2 := PackedVector3Array([Vector3(door2.x, 10.0, door2.y), Vector3(1206.0, 9.5, 0.0), Vector3(1214.0, 9.0, 0.0)])
+	animals.cave_den_mouths = func(_x, _z, sp): return PackedVector2Array([door2]) if sp == "bear" else PackedVector2Array()
+	animals.cave_den_path = func(x, z, sp): return walk2 if sp == "bear" and Vector2(x, z).distance_to(door2) <= 1.0 else PackedVector3Array()
+	players[0] = Vector3(1100.0, 10.0, 0.0)
+	trade2.named_beasts.mine_guards.tick()
+	check(animals.animals.values().filter(func(b): return str(b.get("named", "")) == "mine_guard:cave:1200,0").size() == 1, "an empty bear cave gets a new guardian")
 
 	print("test_mine_guards: %s" % ("PASS" if failures == 0 else "%d FAILED" % failures))
 	quit(0 if failures == 0 else 1)
