@@ -170,6 +170,14 @@ func _init() -> void:
 		var y: float = float((items._items[id]["pos"] as Vector3).y) if items._items.has(id) else NAN
 		check(absf(y - float(row[3])) <= 0.1, "a deer killed %s lies on that ground: y %.2f, ground %.2f" % [row[0], y, float(row[3])])
 
+	# Killed in water (animal audit finding 4): the carcass floats at the surface; in a tunnel under that water it stays on the tunnel floor.
+	items.water_level_at = func(_p: Vector3) -> float: return 12.0
+	var floated: int = items.make_carcass("deer", Vector3(MOUND.x, mound_top, MOUND.z))
+	var under: int = items.make_carcass("deer", Vector3(TUNNEL.x, tunnel_floor + 0.25, TUNNEL.z))
+	check(absf(float((items._items[floated]["pos"] as Vector3).y) - 12.0) <= 0.01 and absf(float((items._items[under]["pos"] as Vector3).y) - tunnel_floor) <= 0.1,
+		"a deer killed in water floats at the surface; one killed in a tunnel under it lies on the tunnel floor (%s / %s)" % [str(items._items[floated]["pos"]), str(items._items[under]["pos"])])
+	items.water_level_at = Callable()
+
 	# A thrown stone: where it comes down and where it lies (in the tunnel let go 1 m over its floor).
 	for row in [["into the pit", PIT, pit_floor], ["onto the mound", MOUND, mound_top]]:
 		var got: Array = throw_onto(items, Vector3(row[1].x, float(row[2]), row[1].z))

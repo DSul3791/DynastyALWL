@@ -10,6 +10,7 @@ const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file
 const SkillWeb := preload("res://src/shared/skill_web.gd")   # NOT_READY: a trainer's "not ready yet"
 const BanditsScript := preload("res://src/stream/server_bandits.gd")   # way_words: "about 1.5 km north" (inn_rumour)
 const InnGamesScript := preload("res://src/stream/inn_games.gd")   # dice between players at a table ("dice:<table id>" pages)
+const InnFeastScript := preload("res://src/stream/inn_feast.gd")   # the Midwinter Feast at the inn (effect inn_feast)
 
 const TALK_RANGE_M := 4.5
 const PACE_MSEC := 250
@@ -31,6 +32,7 @@ var board_effect: Callable   # (peer, npc id, what) -> what a staff member says:
 var _line_over: String = ""  # an effect's own answer, said in place of the node's text (_apply)
 var _rumours: Dictionary = {}   # town.json inn_staff.rumours, read once (inn_rumour)
 var dice_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # the inn's dice (inn_dice); a test seeds it
+var inn_feast = InnFeastScript.new()   # the Midwinter Feast: a dish for the table, a hot plate back (inn_feast.gd)
 var inn_games = InnGamesScript.new()   # dice between players at a table: its own pages in the talk window (inn_games.gd)
 var _dice_games: Dictionary = {}   # player key -> [game day, games played that day] (inn_dice; not saved)
 var hour_now: Callable
@@ -288,6 +290,8 @@ func _apply(peer: int, key: String, npc_id: String, effects: Array) -> void:
 
 				if heard != "":
 					_line_over = heard   # else the node's own "No news today."
+		elif e.has("inn_feast"):   # the Midwinter Feast: the innkeeper takes a dish and gives a hot plate (inn_feast.gd)
+			_line_over = inn_feast.serve(self, peer, key, npc_id)
 		elif e.has("inn_dice"):   # G17 inn life slice 2: a game of dice with the innkeeper for a copper stake (inn_dice)
 			_line_over = inn_dice(peer, key, clampi(int(e["inn_dice"]), 1, MAX_STAKE))
 		elif e.has("wanted_order"):   # today's jobs (shops.json or bounties.json wanted_orders): fill those the pack holds, hear the rest
