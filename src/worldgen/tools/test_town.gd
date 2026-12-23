@@ -2630,6 +2630,14 @@ func _test_butcher_make(town, t: Dictionary, rec: Dictionary, npc: Dictionary, f
 	check(str(town.butcher.next_recipe(t, b).get("row", {}).get("recipe", "")) == "sea_salt", "tallow and candles at their keep: sea salt next")
 	town.butcher.plan(t, rec, npc)
 	check(not bool(b.get("bucket", false)) and town._yard_count(t, "lumber") == 0 and town._camp_has(t, "plant_fibre") == 11 and int(b["job"]["sea"]) == 10, "the bucket's 6 lumber off the yard; its twine still to fetch; 5 sets: 10 sea water to fill (%s)" % str(b.get("job", {})))
+	town._camp_take(t, "plant_fibre", 7)   # the pile runs short (4 left, the bucket wants 6)
+	npc["pos"] = town._camp_pile_spot(t, "plant_fibre")
+	town.butcher.plan(t, rec, npc)
+	check(not b.has("job") and not bool(b.get("bucket", false)) and town._yard_count(t, "lumber") == 6 and town._camp_has(t, "plant_fibre") == 4,
+		"the fibre pile short: the job ends, the 4 fibre stay on the pile, the 6 lumber go back to the yard")
+	town._camp_put(t, "plant_fibre", 7)
+	npc["pos"] = yard
+	town.butcher.plan(t, rec, npc)
 	p = town.butcher.plan(t, rec, npc)
 	check(p.has("goal") and (p["goal"] as Vector3).distance_to(town._camp_pile_spot(t, "plant_fibre")) < 0.01, "to the fibre pile by the fire for the bucket's twine (%s)" % str(p))
 	npc["pos"] = p["goal"]

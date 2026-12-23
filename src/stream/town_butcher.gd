@@ -247,18 +247,7 @@ func _take(t: Dictionary, item: String, n: int) -> int:
 	var got: int = town._yard_take(t, item, n)
 
 	if got < n and town.RAW.has(item):
-		got += town._camp_take(t, item, n - got)
-
-	if got < n and item == "twine":
-		var kit: Dictionary = t.get("kit", {})
-		var k: int = mini(int(kit.get("twine", 0)), n - got)
-		kit["twine"] = int(kit.get("twine", 0)) - k
-		t["kit"] = kit
-		got += k
-
-		if got < n:
-			var twists: int = mini(n - got, floori(float(town._camp_has(t, "plant_fibre")) / float(town._twine_fibre())))
-			got += floori(float(town._camp_take(t, "plant_fibre", twists * town._twine_fibre())) / float(town._twine_fibre()))
+		got += town._camp_take(t, item, n - got)   # shortcut: his knife's stone and stick from afar (the only caller)
 
 	return got
 
@@ -309,9 +298,9 @@ func _camp_fetch(t: Dictionary, rec: Dictionary, b: Dictionary, npc: Dictionary)
 
 		var n: int = got if str(row[1]) == str(row[2]) else floori(float(got) / float(town._twine_fibre()))   # twine twisted from the fibre
 
-		if str(row[0]) == "job":
-			var took: Dictionary = job["took"]
-			took[str(row[1])] = int(took.get(str(row[1]), 0)) + n
+		var into: Dictionary = job["took"] if str(row[0]) == "job" else job.get("bucket_took", {})
+		into[str(row[1])] = int(into.get(str(row[1]), 0)) + n   # recorded: a cancel gives it back
+		job["bucket_took" if str(row[0]) != "job" else "took"] = into
 
 	if bool(job.get("bucket_due", false)):
 		job.erase("bucket_due")
