@@ -4157,6 +4157,9 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 
 		var it: Dictionary = _items[id]
 
+		if not it.has("boulder") and Vector2(it["pos"].x - centre.x, it["pos"].z - centre.z).length() > radius + 1.5 + _log_half():
+			continue   # the wide reach is for boulders' skirts only: anything else this far off is neither loose here nor a log over the edit (perf audit 22 Dec 2026)
+
 		if it.has("boulder") and (int(it["scatter"]) & CAVE_KEY) == 0:
 			_settle_skirt(int(id), centre, radius)   # its broken rock round it comes down too, chunk by chunk (also round a rock already broken up)
 
@@ -6975,6 +6978,13 @@ var _level_skipped: bool = false   # the last _level_ground left a spot under a 
 
 # `targets` and `radii` (a garden: till_garden), when given, are each spot's own height and sphere size.
 func _level_ground(at: Vector3, spots: Array, target: float, edits: Array, targets: Array = [], radii: Array = [], pay: Callable = Callable(), max_ops: int = LEVEL_MAX_OPS, can_pay: Callable = Callable(), gain: Callable = Callable()) -> int:
+	_logs.hold_refresh()   # the log ground is built again once for the whole stroke, not once an edit (perf audit 22 Dec 2026)
+	var worked: int = _level_stroke(at, spots, target, edits, targets, radii, pay, max_ops, can_pay, gain)
+	_logs.release_refresh()
+	return worked
+
+
+func _level_stroke(at: Vector3, spots: Array, target: float, edits: Array, targets: Array, radii: Array, pay: Callable, max_ops: int, can_pay: Callable, gain: Callable) -> int:
 	var worked: int = 0
 	var refused: int = 0
 	var skip: Dictionary = {}   # spots whose fill was not paid for, this stroke
