@@ -1439,7 +1439,8 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 
 	_tools_now(rec)
 
-	if str(rec["role"]) in TOOL_ROLES and rec.has("own_fetch") and town_of(str(rec["town"])).has("centre") and items != null and items.has_method("crew_gather_find"):
+	if str(rec["role"]) in TOOL_ROLES and (rec.has("own_fetch") or (rec.get("own_kit", {}).get("trips", {}) as Dictionary).has(str(rec["id"]))) \
+			and town_of(str(rec["town"])).has("centre") and items != null and items.has_method("crew_gather_find"):
 		var own: Dictionary = _own_gather(town_of(str(rec["town"])), rec, npc)
 
 		if not own.is_empty():
@@ -2622,8 +2623,11 @@ func _check_tools(t: Dictionary, rec: Dictionary, _reserve: int = 0) -> void:   
 				_log(t, "%s has %d %s of %d: none for sale or no money" % [str(rec["name"]), tools_of(rec, cls), cls, int(cfg.get("tools", {}).get("keep", 2))])
 				break
 
-			if not _make_own(t, rec, cls, str(start[cls])):
-				break   # short of the goods: he gathers them first (_own_gather)
+			var lack: String = _make_own(t, rec, cls, str(start[cls]))
+
+			if lack != "":
+				_own_want(t, rec, lack)   # short of the goods: he gathers them first (_own_gather)
+				break
 
 	_dirty = true
 
@@ -2637,16 +2641,17 @@ func _tools_now(rec: Dictionary) -> void:
 	var start: Dictionary = cfg.get("tools", {}).get("start", {})
 
 	for cls in _role_classes(str(rec["role"])):
-		if tools_of(rec, cls) == 0 and str(start.get(cls, "")) != "" and _make_own(town_of(str(rec["town"])), rec, cls, str(start[cls])):
-			_dirty = true
+		if tools_of(rec, cls) == 0 and str(start.get(cls, "")) != "":
+			var t_own: Dictionary = town_of(str(rec["town"]))
+			_own_want(t_own, rec, _make_own(t_own, rec, cls, str(start[cls])))   # short: he gathers it first (_own_gather)
 
 
 # Dave 20 Dec 2026: "workers can make their own stone tools". No better tool for sale or no money: the worker makes the stone tool (tools.start)
 # by its recipe from the stone, sticks and twine (twisted from plant fibre, recipes.json: 3) on the yard's goods piles and the gathered piles by
-# the fire. NPC same rules (Dave 23 Dec 2026: no free materials): short of one, he makes none; he gathers it by hand first (rec.own_fetch,
-# _own_gather: a stone, stick or plant fibre round the centre, onto its pile by the fire), then makes the tool. Tom never buys one.
+# the fire. NPC same rules (Dave 23 Dec 2026: no free materials): short of one, he makes none. Returns "" when made, else the good he is short
+# of; the callers send him to gather it by hand (_own_want, _own_gather). Tom never buys one.
 # shortcut: he takes the goods off their piles from afar and makes the tool at once (no bench, no craft time).
-func _make_own(t: Dictionary, rec: Dictionary, cls: String, tool_id: String) -> bool:
+func _make_own(t: Dictionary, rec: Dictionary, cls: String, tool_id: String) -> String:
 	var took: Array = []
 	var stock: Dictionary = t.get("tool_stock", {})
 
@@ -2654,7 +2659,8 @@ func _make_own(t: Dictionary, rec: Dictionary, cls: String, tool_id: String) -> 
 		stock[tool_id] = int(stock[tool_id]) - 1
 		(rec["tools"] as Array).append({"id": tool_id, "class": cls, "uses": float(cfg.get("tools", {}).get("start", {}).get(cls + "_uses", 0))})
 		_log(t, "%s took a %s the crew made" % [str(rec["name"]), tool_id])
-		return true
+		_dirty = true
+		return ""
 
 	var needs: Array = items.crew_recipe(tool_id).get("needs", []) if items != null else []
 	var camp: bool = t.has("centre")
@@ -2667,14 +2673,7 @@ func _make_own(t: Dictionary, rec: Dictionary, cls: String, tool_id: String) -> 
 			have += floori(float(_yard_count(t, "plant_fibre") + (_camp_has(t, "plant_fibre") if camp else 0)) / float(_twine_fibre()))
 
 		if have < int(need[1]):
-			var short: String = "plant_fibre" if item == "twine" else item
-
-			if camp and RAW.has(short) and int(rec.get("own_none_day", -1)) < _day(_now()) and str(rec.get("own_fetch", "")) != short:
-				rec["own_fetch"] = short   # he gathers it by hand before he makes the tool
-				_log(t, "%s has no %s to make %s %s: %s gathers it" % [str(rec["name"]), item, "her" if is_woman(rec) else "his", tool_id, "she" if is_woman(rec) else "he"])
-				_dirty = true
-
-			return false
+			return "plant_fibre" if item == "twine" else item
 
 	for need in needs:
 		var item: String = str(need[0])
@@ -2693,33 +2692,66 @@ func _make_own(t: Dictionary, rec: Dictionary, cls: String, tool_id: String) -> 
 			took.append("%d %s" % [n, item])
 
 	(rec["tools"] as Array).append({"id": tool_id, "class": cls, "uses": float(cfg.get("tools", {}).get("start", {}).get(cls + "_uses", 0))})
-	rec.erase("own_fetch")
+	_dirty = true
 	_log(t, "%s made %s own %s%s" % [str(rec["name"]), "her" if is_woman(rec) else "his", tool_id, (" (took %s)" % ", ".join(took)) if not took.is_empty() else ""])
-	return true
+	return ""
 
 
-# A worker short of a stone tool's goods (rec.own_fetch) gathers one load of it by hand round the centre and drops it on its pile by the fire
-# (_gather_hand, as the camp's workers); _tools_now then makes the tool. None within reach: he stops for the day (rec.own_none_day).
+# The first good worker `rec` is short of for a stone tool below tools.keep (each class he can, he makes now): "" when none is short.
+func _own_short(t: Dictionary, rec: Dictionary) -> String:
+	var start: Dictionary = cfg.get("tools", {}).get("start", {})
+	var short: String = ""
+
+	for cls in _role_classes(str(rec["role"])):
+		while short == "" and tools_of(rec, cls) < int(cfg.get("tools", {}).get("keep", 2)) and str(start.get(cls, "")) != "":
+			var lack: String = _make_own(t, rec, cls, str(start[cls]))
+
+			if lack != "":
+				short = lack
+
+	return short
+
+
+# A good a worker is short of for his stone tool: he goes to gather it by hand (rec.own_fetch), if it is one he can gather (a stone, a stick,
+# plant fibre) round the town's centre and none was out of reach today. Otherwise he waits for the town's stock (logged once a day).
+func _own_want(t: Dictionary, rec: Dictionary, lack: String) -> void:
+	if lack == "" or rec.has("own_fetch"):
+		return
+
+	if t.has("centre") and RAW.has(lack) and int(rec.get("own_none_day", -1)) < _day(_now()):
+		rec["own_fetch"] = lack
+		_dirty = true
+	elif int(rec.get("own_wait_day", -1)) < _day(_now()):
+		rec["own_wait_day"] = _day(_now())
+		_log(t, "%s has no %s for a stone tool and cannot gather it today" % [str(rec["name"]), lack])
+
+
+# A worker short of a stone tool's goods (rec.own_fetch) gathers it by hand, one load a trip, round the centre out to startup.fuel_gather_m,
+# onto its pile by the fire (_gather_hand, as the camp's workers). Between loads he makes every stone tool he can (_own_short); the first
+# good still short is the next trip's. None within reach: he stops for the day (rec.own_none_day). {} when he has nothing to gather.
 func _own_gather(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 	var kit: Dictionary = rec.get("own_kit", {})
+	kit["reach_m"] = float(cfg.get("startup", {}).get("fuel_gather_m", 150.0))   # sticks near the centre go fast (coordinator 22 Dec 2026)
 	rec["own_kit"] = kit
 	var on_trip: bool = (kit.get("trips", {}) as Dictionary).has(str(rec["id"]))
+	var want: String = ""
 
-	if not on_trip:   # between loads: the tools he can make now from the piles (up to tools.keep), before he goes for more
-		var start: Dictionary = cfg.get("tools", {}).get("start", {})
-
-		for cls in _role_classes(str(rec["role"])):
-			while tools_of(rec, cls) < int(cfg.get("tools", {}).get("keep", 2)) and str(start.get(cls, "")) != "" and rec.has("own_fetch"):
-				if not _make_own(t, rec, cls, str(start[cls])):
-					break
+	if not on_trip:
+		var was: String = str(rec.get("own_fetch", ""))
+		rec.erase("own_fetch")
+		_own_want(t, rec, _own_short(t, rec))
 
 		if not rec.has("own_fetch"):
-			return {}   # made: on to work
+			return {}   # made, or nothing he can gather: on to work
 
-	var want: String = str(rec.get("own_fetch", ""))
-	var trip: Dictionary = _gather_hand(t, rec, npc, kit, "" if on_trip else want)
+		want = str(rec["own_fetch"])
 
-	if str(kit.get("none", "")) == want:
+		if want != was:
+			_log(t, "%s goes to gather %s for %s stone tools" % [str(rec["name"]), want, "her" if is_woman(rec) else "his"])
+
+	var trip: Dictionary = _gather_hand(t, rec, npc, kit, want)
+
+	if want != "" and str(kit.get("none", "")) == want:
 		kit.erase("none")
 		rec.erase("own_fetch")
 		rec["own_none_day"] = _day(_now())
@@ -8325,6 +8357,9 @@ func _tools_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictionar
 # How far from the centre a worker looks for what he gathers: startup.gather_m, but for the town fire's fuel startup.fuel_gather_m
 # (coordinator 22 Dec 2026, cloud town sim: the sticks within 60 m were gone by the first evening and the fire waited, unfed).
 func _gather_reach(job: Dictionary) -> float:
+	if job.has("reach_m"):
+		return float(job["reach_m"])   # its own reach (a worker's own stone tool goods, _own_gather)
+
 	var sc: Dictionary = cfg.get("startup", {})
 	return float(sc.get("fuel_gather_m", 150.0)) if str(job.get("kind", "")) == "fuel" else float(sc.get("gather_m", 60.0))
 

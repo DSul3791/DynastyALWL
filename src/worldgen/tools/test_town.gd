@@ -732,6 +732,42 @@ func _test_gather() -> void:
 
 
 # A town walker in a pocket open away from its goal walks out and round it (Lane A #2738: the sawyer stood all night at the sawmill), never jumps.
+	# NPC same rules (Dave 23 Dec 2026: no free materials): a worker with no stone axe and no goods for one gathers a stone, a stick and plant
+	# fibre by hand onto the piles by the fire, makes his two stone axes (1 stone, 1 stick, 2 twine of 3 fibre each), then gathers no more.
+	var own_town = _make()[0]
+	var own_items: FakeGather = FakeGather.new()
+	own_town.items = own_items
+
+	for k in 12:
+		var own_kind: String = ["stone", "stick", "plant_fibre"][k % 3]
+		own_items.loose[100 + k] = [own_kind, Vector3(20.0 + float(k), 10.0, 5.0), 3 if own_kind == "plant_fibre" else 1]
+
+	var ot: Dictionary = {"id": "ow", "centre": {"stone": [0.0, 0.0]}, "jobs": [], "log": [], "funds_copper": 0, "staff": ["ow_w"], "kit": {}}
+	own_town.towns.append(ot)
+	var orec: Dictionary = {"id": "ow_w", "town": "ow", "role": "worker", "name": "Ola", "slot": 0}
+	own_town.staff["ow_w"] = orec
+	own_town._start_tools(orec)
+	orec["tools"] = (orec["tools"] as Array).filter(func(tool): return str(tool["class"]) != "axe")
+	var onpc: Dictionary = {"id": "ow_w", "pos": Vector3(0.0, 10.0, 0.0)}
+	own_town._tools_now(orec)
+	check(str(orec.get("own_fetch", "")) == "stone" and own_town.tools_of(orec, "axe") == 0, "no axe and no goods: he makes none and goes to gather stone first (%s)" % str(orec.get("own_fetch")))
+	var trips_n: int = 0
+
+	for _n in 300:
+		own_town._find_frame = -1
+		var op: Dictionary = own_town._own_gather(ot, orec, onpc)
+
+		if op.has("goal"):
+			onpc["pos"] = op["goal"]
+		elif op.is_empty():
+			break
+
+		trips_n += 1
+
+	var left_n: int = own_items.loose.size()
+	check(own_town.tools_of(orec, "axe") == 2 and not orec.has("own_fetch"), "he gathered by hand and made his two stone axes (%d axes, %d passes)" % [own_town.tools_of(orec, "axe"), trips_n])
+	check(own_town._own_gather(ot, orec, onpc).is_empty() and own_items.loose.size() == left_n, "with his axes made he gathers no more")
+
 func _test_walk_round() -> void:
 	var npcs = NpcsScript.new()
 	npcs.setup("")
@@ -3286,7 +3322,7 @@ func _init() -> void:
 	kit_items.stores[92] = {"stick": 0}
 	kit_items.stores[93] = {"twine": 0}
 	var axes_was: int = town.tools_of(w, "axe")
-	check(not town._make_own(town.towns[0], w, "axe", "stone_axe") and town.tools_of(w, "axe") == axes_was, "no stone, stick or twine in stock: he makes no stone axe")
+	check(town._make_own(town.towns[0], w, "axe", "stone_axe") == "stone" and town.tools_of(w, "axe") == axes_was, "no stone, stick or twine in stock: he makes no stone axe; stone is the first good short")
 	kit_items.stores[91] = {"stone": 9}
 	kit_items.stores[92] = {"stick": 9}
 	kit_items.stores[93] = {"twine": 18}
