@@ -2875,7 +2875,13 @@ func _smith_step(t: Dictionary, job: Dictionary) -> bool:
 			var item: String = str(ids[k])
 			var r: Dictionary = items.crew_recipe(item)
 
-			if r.is_empty() or not _smith_craft(t, job, r, needs if k == 0 else [], int(want[cls])):
+			if r.is_empty():
+				continue
+
+			if _smith_part_first(t, job, r, needs if k == 0 else []):
+				return false   # this step made the bronze for it; the tool is the next step
+
+			if not _smith_craft(t, job, r, needs if k == 0 else [], int(want[cls])):
 				continue   # Tom buys for the best tier only; a lower tier is made from what is on hand
 
 			var tool: Dictionary = items.town_tool(item)
@@ -2938,17 +2944,41 @@ func _smith_step(t: Dictionary, job: Dictionary) -> bool:
 
 
 # The tools of class `cls` the town's smiths make now, the best tier first: works.blacksmithy.tools (iron) once the Improved smithy stands,
-# then works.blacksmith.tools (copper).
+# then works.blacksmith.tools_better (bronze, from the smith's own bronze), then works.blacksmith.tools (copper). NPC same rules (Dave
+# 23 Dec 2026): iron ore needs a bronze or better pick, as a player's, so the smithy makes bronze picks.
 func _smith_tool_ids(t: Dictionary, cls: String) -> Array:
 	var out: Array = []
 
-	for w in ["blacksmithy", "blacksmith"]:
-		var item: String = str(cfg.get("works", {}).get(w, {}).get("tools", {}).get(cls, ""))
+	for wk in [["blacksmithy", "tools"], ["blacksmith", "tools_better"], ["blacksmith", "tools"]]:
+		var item: String = str(cfg.get("works", {}).get(wk[0], {}).get(wk[1], {}).get(cls, ""))
 
-		if item != "" and (t.get("works", []) as Array).has(w):
+		if item != "" and (t.get("works", []) as Array).has(wk[0]) and not out.has(item):
 			out.append(item)
 
 	return out
+
+
+# A part of the smith's own in tool recipe `r` (the bronze for a bronze pick) that he lacks: one batch of it, by its recipe, into his
+# order's stock. True when he made it. What the part needs and nobody holds goes on `needs` (Tom's buy list).
+func _smith_part_first(t: Dictionary, job: Dictionary, r: Dictionary, needs: Array) -> bool:
+	for need in r.get("needs", []):
+		var nid: String = str(need[0])
+
+		if not _smith_makes(t, nid) or int(job.get("stock", {}).get(nid, 0)) + _yard_count(t, nid) >= int(need[1]):
+			continue
+
+		var part: Dictionary = _part_recipe(nid)
+
+		if part.is_empty() or not _smith_craft(t, job, part, needs, 1):
+			return false
+
+		var stock: Dictionary = job.get("stock", {})
+		stock[nid] = int(stock.get(nid, 0)) + int(part["gives"])
+		job["stock"] = stock
+		_log(t, "the smith made %d %s for a tool" % [int(part["gives"]), nid])
+		return true
+
+	return false
 
 
 # T2 tool care (Dave 5 Dec 2026: a copper or better tool is mended at the smithy; a stone or wooden tool is "held together with twine", it

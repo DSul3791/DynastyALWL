@@ -2640,6 +2640,24 @@ func _test_tool_care() -> void:
 	check(ids == ["iron_axe", "copper_axe"] and int(fi.stores[6]["iron_ingot"]) == 0 and int(fi.stores[5]["copper_ingot"]) == 0,
 		"with the Improved smithy: an iron axe from the iron ingots, then a copper axe when the iron is gone (%s)" % str(ids))
 
+	# NPC same rules (Dave 23 Dec 2026): iron ore needs a bronze or better pick, so the smithy makes bronze picks from its own bronze.
+	check(town._smith_tool_ids(t, "pick") == ["iron_pickaxe", "bronze_pickaxe", "copper_pickaxe"] and town._smith_tool_ids({"works": ["blacksmith"]}, "pick") == ["bronze_pickaxe", "copper_pickaxe"],
+		"picks: iron (Improved smithy), then bronze, then copper (%s)" % str(town._smith_tool_ids(t, "pick")))
+	t["works"] = ["blacksmith"]
+	t["crates"]["tin_ingot"] = 7
+	fi.stores[7] = {"tin_ingot": 1}
+	fi.stores[5]["copper_ingot"] = 3
+	var pj: Dictionary = {"id": "tc_smith2", "kind": "smith", "stock": {}, "workers": []}
+	var pick_needs: Array = []
+	var bronze_pick: Dictionary = {"needs": [["bronze_ingot", 3], ["stick", 2]], "gives": 1}
+	check(town._smith_part_first(t, pj, bronze_pick, pick_needs) and int(pj["stock"].get("bronze_ingot", 0)) == 4 and int(fi.stores[5]["copper_ingot"]) == 0 and int(fi.stores[7]["tin_ingot"]) == 0,
+		"the smith makes the bronze for a bronze pick first: 3 copper + 1 tin -> 4 bronze in his stock (%s)" % str(pj["stock"]))
+	check(not town._smith_part_first(t, pj, bronze_pick, pick_needs) and town._smith_craft(t, pj, bronze_pick, pick_needs, 1) and int(pj["stock"]["bronze_ingot"]) == 1,
+		"then the pick takes 3 of them (%s)" % str(pj["stock"]))
+	var none_job: Dictionary = {"id": "tc_smith3", "kind": "smith", "stock": {}, "workers": []}
+	check(not town._smith_part_first(t, none_job, bronze_pick, pick_needs) and pick_needs.map(func(n): return str(n[0])).has("copper_ingot"),
+		"no copper or tin: no bronze; Tom's list gets the copper ingots (%s)" % str(pick_needs))
+
 # Town trades T2a (Town_Trades_Design.md; Dave 22 Dec 2026: the beach vendors move into town; unlimited overdraft; a trades ledger): Kesska
 # moves in once the gatherer's shop stands, keeps her NPC; her purse goes below zero; the ledger row, the report and town_ledger.csv.
 func _test_trades() -> void:
