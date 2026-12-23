@@ -1048,6 +1048,7 @@ func _init() -> void:
 	items.inventory_of(1).add(compost_no, 1)
 	check(items.compost_bed(1, items.inventory_of(1), bed) and bool(items._crops[key]["compost"]) and items.inventory_of(1).count_of(compost_no) == 0, "compost on the bed is taken and marks the crop")
 	check(not items.compost_bed(1, items.inventory_of(1), bed), "a composted crop takes no more")
+	_compost_checks()
 	days(10)
 	check(absf(float(items._crops[key]["age"]) - (1.0 + 12.0)) < 0.01, "with compost each day is 1.2 days of growth (age %.1f after 11 days)" % float(items._crops[key]["age"]))
 	items._crops[key]["compost"] = false
@@ -1196,3 +1197,72 @@ func _init() -> void:
 	check(again._crops.has(key) and again.crop_stage(again._crops[key]) == stage_saved and float(again._crops[key]["age"]) == float(items._crops[key]["age"]), "and its age and stage (%d) are the same after the restart" % stage_saved)
 	print("farming: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+# Survival audit N2 (23 Dec 2026, plan fun-stuff/N2_COMPOST_BED_PLAN.md): E with compost or bonemeal in hand feeds every growing crop of the bed in
+# reach, nearest first, one item a square metre; never a ripe crop, never from out of reach, never a town field, never with another item in hand.
+func _compost_checks() -> void:
+	var inv = items.inventory_of(1)
+	var was_at: Vector3 = items._peer_pos[1]
+	var plot: int = 920090
+	var spot: Vector3 = Vector3(300.5, 10.0, 300.5)
+	items._items[plot] = {"number": items.table.number_of("large_garden_plot"), "count": 1, "pos": spot, "left": 1.0e9, "struct": {"kind": "large_garden_plot", "yaw": 0.0}}
+	items._zone_add(plot)
+	var cells: Array = items._bed_cells(items._items[plot])
+
+	for c in cells:
+		items._crops[items._bed_key(c)] = {"crop": "barley", "sown": 0, "age": 1.0, "wet": 0, "day": 0, "compost": false}
+
+	items._crops[items._bed_key(cells[8])]["age"] = 500.0   # ripe: skipped
+	items._crops[items._bed_key(cells[8])]["wet"] = 500
+	var compost_no: int = items.table.number_of("compost")
+	var bone_no: int = items.table.number_of("bonemeal")
+	inv.add(compost_no, 5)
+	var slot: int = inv.numbers.find(compost_no)
+	items.report_position(1, Vector3(310.0, 10.0, 300.5))
+	notes.clear()
+	check(not items.compost_bed(1, inv, plot, slot) and notes.has("Too far from the bed to feed it."), "out of reach: refused (%s)" % str(notes))
+	items.report_position(1, Vector3(298.0, 10.0, 299.5))   # by the west edge
+	notes.clear()
+	check(items.compost_bed(1, inv, plot, slot) and inv.count_of(compost_no) == 0 and notes.has("You feed 5 crops with compost. They grow faster and give more."), "five compost feed the five nearest growing crops (%s)" % str(notes))
+	var fed: Array = cells.filter(func(c): return bool(items._crops[items._bed_key(c)]["compost"]))
+	check(fed.size() == 5 and fed.all(func(c): return c.x < 301.0) and not bool(items._crops[items._bed_key(cells[8])]["compost"]), "the nearest five are fed, the ripe one is not")
+	var stick: int = items.table.number_of("stick")
+	inv.add(stick, 1)
+	notes.clear()
+	check(not items.compost_bed(1, inv, plot, inv.numbers.find(stick)) and notes.has("That does not feed a bed. Hold compost or bonemeal."), "another item in hand does not feed (%s)" % str(notes))
+	inv.add(bone_no, 10)
+	notes.clear()
+	check(items.compost_bed(1, inv, plot, inv.numbers.find(bone_no)) and inv.count_of(bone_no) == 7 and notes.has("You feed 3 crops with bonemeal. They grow faster and give more."), "bonemeal feeds the rest in reach, one each (%s)" % str(notes))
+	notes.clear()
+	check(not items.compost_bed(1, inv, plot, inv.numbers.find(bone_no)) and inv.count_of(bone_no) == 7 and notes.has("Every crop here in reach is fed already or ripe."), "all fed: nothing taken (%s)" % str(notes))
+
+	# A town field is refused; a fed bush is fed for one picking only.
+	items._items[plot]["struct"]["owner"] = "town_1"
+
+	for c in cells:
+		items._crops[items._bed_key(c)]["compost"] = false
+
+	notes.clear()
+	check(not items.compost_bed(1, inv, plot, inv.numbers.find(bone_no)) and inv.count_of(bone_no) == 7 and notes.has(items.TOWN_FIELD_SAY), "a town field is not fed (%s)" % str(notes))
+	items._items[plot]["struct"].erase("owner")
+
+	for c in cells:
+		items._crops.erase(items._bed_key(c))
+
+	var bush_key: String = items._bed_key(cells[0])
+	items._crops[bush_key] = {"crop": "hazel", "sown": 0, "age": 1.0, "wet": 0, "day": 0, "compost": false}
+	check(items.compost_bed(1, inv, plot, inv.numbers.find(bone_no)) and bool(items._crops[bush_key]["compost"]), "a hazel bush is fed")
+	items._crops[bush_key]["age"] = 5000.0
+	items._crops[bush_key]["wet"] = 5000
+	items.harvest(1, inv, plot)
+	check(items._crops.has(bush_key) and not bool(items._crops[bush_key]["compost"]), "picked, the bush is no longer fed: it can be fed for the next picking")
+	items._crops.erase(bush_key)
+	items._items.erase(plot)
+	inv.remove(bone_no, inv.count_of(bone_no))
+
+	for got in ["hazelnuts", "hazel_seed", "worm"]:   # the bush's picking: out of the pack, so later harvests have room
+		if items.table.number_of(got) > 0:
+			inv.remove(items.table.number_of(got), inv.count_of(items.table.number_of(got)))
+	inv.remove(stick, 1)
+	items.report_position(1, was_at)

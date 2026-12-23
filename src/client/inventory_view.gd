@@ -1576,7 +1576,9 @@ func _crop_cfg() -> Dictionary:
 func _bed_interaction(id: int, def: Dictionary, take_down: Callable) -> Dictionary:
 	var row: Dictionary = _world[id]
 	var water_slot: int = held_container_slot() if held_container_has_water() else -1
-	var plan: Dictionary = FarmRules.bed_action(_crop_cfg(), str(row.get("crop", "")), int(row.get("stage", 0)), water_slot, int(row.get("moist", -1)), _moist_cfg)
+	var feed_slot: int = held_feed_slot()
+	var plan: Dictionary = FarmRules.bed_action(_crop_cfg(), str(row.get("crop", "")), int(row.get("stage", 0)), water_slot, int(row.get("moist", -1)), _moist_cfg, feed_slot,
+		table.name_of(inventory.numbers[feed_slot]) if feed_slot >= 0 else "")
 	var found: Dictionary = {"prompt": plan["prompt"], "tap": func(): _bed_tap(id, plan)}
 
 	if str(def.get("kit", "")) != "":
@@ -1592,6 +1594,8 @@ func _bed_tap(id: int, plan: Dictionary) -> void:
 			net.inventory_action.rpc_id(1, Net.ACT_HARVEST, id, 0, 0, Vector3.ZERO)
 		"water":
 			net.inventory_action.rpc_id(1, Net.ACT_WATER_BED, id, int(plan["b"]), 0, Vector3.ZERO)   # b: the container in hand, which the server draws the water from
+		"feed":
+			net.inventory_action.rpc_id(1, Net.ACT_COMPOST_BED, id, int(plan["b"]), 0, Vector3.ZERO)   # b: the compost or bonemeal in hand (survival audit N2)
 		_:
 			show_notice(str(plan["prompt"]))
 
@@ -3577,6 +3581,12 @@ func container_cap(slot: int) -> int:
 		return 0
 
 	return int(table.entry(table.id_of(inventory.numbers[slot])).get("capacity_ml", 0))
+
+
+# The pack slot of the compost or bonemeal in hand (it feeds a bed: survival audit N2), or -1.
+func held_feed_slot() -> int:
+	var slot: int = int(held_slot_now.call()) if held_slot_now.is_valid() else -1
+	return slot if slot >= 0 and slot < inventory.slot_count and inventory.numbers[slot] != 0 and str(table.id_of(inventory.numbers[slot])) in FarmRules.FEED_ITEMS else -1
 
 
 # The pack slot of the container in hand, or -1.

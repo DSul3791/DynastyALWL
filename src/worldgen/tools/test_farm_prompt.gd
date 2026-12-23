@@ -46,6 +46,11 @@ func _init() -> void:
 	plan = FarmRules.bed_action(crops, "", -1, -1, 80, moist_cfg)
 	check(plan["act"] == "none" and plan["prompt"] == "A tilled bed (soil 80% wet): hold the hoe, right click and choose Plant to sow it", "an empty bed says its soil (%s)" % plan["prompt"])
 	check(FarmRules.soil_words(-1, moist_cfg) == "", "a row without moisture says nothing of the soil")
+	# Survival audit N2: compost or bonemeal in hand feeds a growing crop; a ripe one still harvests.
+	plan = FarmRules.bed_action(crops, "chamomile", 1, -1, 45, moist_cfg, 6, "Compost")
+	check(plan["act"] == "feed" and plan["b"] == 6 and plan["prompt"] == "Press E to feed the chamomile with compost (young, soil 45% damp)", "compost in hand feeds a growing crop (%s)" % plan["prompt"])
+	plan = FarmRules.bed_action(crops, "flax", 3, -1, -1, {}, 6, "Compost")
+	check(plan["act"] == "harvest", "a ripe crop is harvested, not fed")
 
 	# Ripe: harvest (b unused), and say a sickle gives the full yield only where the crop needs one.
 	plan = FarmRules.bed_action(crops, "flax", 3, 4)
