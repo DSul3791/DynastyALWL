@@ -922,11 +922,14 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 		wolves.on_hit(a)   # a wolf does not bolt: its pack decides
 		return false
 
+	if a.has("held"):
+		return false   # held in a pit or net it cannot run: it keeps any blow wound up and strikes from the hold (_step_held); no provoke (animals audit 3-7)
+
 	# Wounded big game with the hunter close stands and fights (after a short warning, or at once if it was already warning); a distant
 	# hunter it runs from (server_big_game.provoke).
 	var defend: Dictionary = species_def(a["sp"]).get("defend", {})
 
-	if not defend.is_empty() and not a.has("held"):   # one held in a pit or net strikes from the hold (_step_held); a provoke there only calmed it (animals audit 3)
+	if not defend.is_empty():
 		for info in (big_game.player_info.call() if big_game.player_info.is_valid() else []):
 			if int(info["peer"]) == source_peer and Vector2(info["pos"].x - a["pos"].x, info["pos"].z - a["pos"].z).length() <= float(defend.get("provoked_m", 10.0)):
 				# trapped_fights (the bears, Dave 25 Nov 2026): even a shy one, chased down and hurt this close, turns and fights.
@@ -1100,6 +1103,7 @@ func _young_hurt(a: Dictionary, source_peer: int) -> void:
 		if int(info["peer"]) == source_peer and Vector2(info["pos"].x - m["pos"].x, info["pos"].z - m["pos"].z).length() <= reach:
 			if big_game.handles(m):
 				m["no_bluff"] = true
+				m["bluff"] = false   # a bluff charge already on presses home
 				m.erase("mother_bluff")
 			else:
 				big_game.warn(m, info["pos"], float(species_def(m["sp"])["young"].get("warn_s", 0.6)), true)
@@ -2311,11 +2315,11 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 
 		_bolt(a, seen_p, def)
 
-		if big_game.handles(a):
-			return   # cornered, it turned to fight (warn or break away): its wind-up must not be walked off below (animals audit 3)
-
 		# The sentinel (the first to notice) alarms the herd: each mate follows after a short random moment.
 		_alarm_herd(a, def)
+
+		if big_game.handles(a):
+			return   # cornered, it turned to fight (warn or break away): its wind-up must not be walked off below (animals audit 3-6)
 
 		if bool(a.get("bay", false)):
 			return   # cornered: at bay from now (_at_bay), not bolted again below

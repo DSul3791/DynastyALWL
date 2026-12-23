@@ -124,6 +124,11 @@ func _init() -> void:
 	a.damage(bear, 1.0, 1, "spear")
 	a.tick(0.1)
 	check(a.animals.has(bear) and float(a.animals[bear].get("cool", 0.0)) <= 0.0, "stabbed in the net, it is not calmed for its cool-down (cool %.1f)" % float(a.animals[bear].get("cool", 0.0)))
+	var was_state: int = int(a.animals[bear]["state"])
+	a.animals[bear]["state"] = a.big_game.STRIKE   # a blow wound up in the hold
+	a.damage(bear, 1.0, 1, "spear")
+	check(a.animals.has(bear) and int(a.animals[bear]["state"]) == a.big_game.STRIKE and a.animals[bear].has("held"), "stabbed mid-blow in the net, it keeps its blow (state %d)" % int(a.animals[bear]["state"]))
+	a.animals[bear]["state"] = was_state
 	player = Vector3(60.0, 10.0, 30.0)
 
 	for n in int(float(c["tear_s"]["black_bear"]) * 10.0 * 0.5):
