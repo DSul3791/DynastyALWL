@@ -70,6 +70,7 @@ const TrailsScript := preload("res://src/stream/server_trails.gd")
 const RangesScript := preload("res://src/stream/server_ranges.gd")
 const BanditsScript := preload("res://src/stream/server_bandits.gd")
 const WorldEventsScript := preload("res://src/stream/server_world_events.gd")
+const LostScript := preload("res://src/stream/server_lost.gd")
 const ClansScript := preload("res://src/stream/server_clans.gd")   # clans and chat (Dave 2 Dec 2026, protocol 172)
 const HobHorsesScript := preload("res://src/stream/server_hob_horses.gd")   # Hob's two horses by the camp (Dave 1 Dec 2026)
 const BeastsScript := preload("res://src/stream/server_beasts.gd")   # the beast master's pen animals for sale (Dave 20 Dec 2026)
@@ -144,6 +145,7 @@ var trails                             # ServerTrails: worn game trails the anim
 var ranges                             # ServerRanges: animal places and the trails between them (docs/design/ANIMAL_ROUTINES_TRAILS_TRAPPING.md)
 var bandits                            # ServerBandits: bandit camp sites woken by road traffic (docs/design/BANDIT_CAMPS.md)
 var world_events                       # ServerWorldEvents: the week's world event (docs/TODO.md G15)
+var lost                               # ServerLost: lost travellers led home from the starter camp and from towns with an inn (LOST_TRAVELLERS_PLAN.md)
 var clans                              # ServerClans: clans and the Public, Clan and Near chat (protocol 172), clans.json
 var hob_horses                         # ServerHobHorses: Hob's two horses, made while a player is near the camp
 var beast_master                       # ServerBeasts: the beast master's animals for sale, made while a player is near her pen
@@ -1462,6 +1464,60 @@ func _ready() -> void:
 	ruins.goal_event = func(ruin_peer, ruin_event): items._goal_event(ruin_peer, ruin_event)
 	ruins.setup(store_dir)
 	dialogue.ruins = ruins
+	lost = LostScript.new()   # lost travellers (server_lost.gd): Edda tells, boot prints lead out, a player leads him home
+	lost.setup()
+	lost.npcs = npcs
+	lost.dialogue = dialogue
+	lost.homes = func() -> Array:   # the starter camp (Edda tells), and each town whose inn stands with its keeper (slice 2: he tells)
+		var camp: Array = NpcCampScript.area_circles()
+		var out: Array = [] if camp.is_empty() else [{"id": "camp", "x": (camp[0] as Vector3).x, "z": (camp[0] as Vector3).y, "r": (camp[0] as Vector3).z, "teller": "Edda", "place": "camp"}]
+
+		for lt in (town_work.towns if town_work != null else []):
+			if str(lt.get("inn", {}).get("state", "")) != "built":
+				continue
+
+			for lsid in lt.get("staff", []):
+				var lrec: Dictionary = town_work.staff.get(str(lsid), {})
+
+				if str(lrec.get("role", "")) == "innkeeper":
+					out.append({"id": str(lt["id"]), "x": float(lt["x"]), "z": float(lt["z"]), "r": float(lt.get("radius_m", 200.0)), "teller": str(lrec.get("name", "The innkeeper")), "place": "town", "rep": "town:%s" % str(lt["id"])})
+					break
+
+		return out
+	lost.rep_step = func(lost_peer, lost_rep: String) -> void: items.add_rep(lost_peer, lost_rep, 1)
+	dialogue.lost_word = lost.word_at   # the innkeeper's "Any news?" tells a lost man first
+	lost.online = func() -> Array: return items._peer_key.keys()
+	lost.key_of = items.key_of
+	lost.name_of = func(lost_peer) -> String: return clans._display(items.key_of(lost_peer))   # the clan name book (NAMELESS when unknown), as the clans chat
+	lost.position_of = items.position_of
+	lost.say = func(lost_peer, lost_text): items._say(lost_peer, lost_text)
+	lost.add_coins = func(lost_peer, lost_copper): items.add_coins(lost_peer, lost_copper, "pickup")   # new copper, as a ghost's cache
+	lost.practice = func(lost_peer, lost_action): items.practice(lost_peer, lost_action)
+	lost.ground_ready = bandits.ground_ready
+	lost.prefetch = func(lx, lz): generator.prefetch_tile(lx, lz)
+	lost.height = bandits.ground_height
+	lost.wet = func(lx, lz) -> bool:
+		var lw: Array = _water_at(Vector3(lx, 0.0, lz))
+		return not is_nan(lw[0]) and float(lw[0]) > float(lw[1])
+	lost.no_go = func(lx, lz) -> bool:   # no town, no cave mouth, nowhere within 300 m of goblins or bandits (clan land joins when G13 lands)
+		var here: Vector2 = Vector2(lx, lz)
+
+		for lt in (town_work.towns if town_work != null else []):
+			if here.distance_to(Vector2(float(lt.get("x", 0.0)), float(lt.get("z", 0.0)))) <= float(lt.get("radius_m", 200.0)) + 30.0:
+				return true
+
+		for lc in tribes.camp_spots():
+			if here.distance_to(lc) <= 300.0:
+				return true
+
+		for lcell in bandits.sites:
+			if here.distance_to(Vector2(float(bandits.sites[lcell].get("x", 0.0)), float(bandits.sites[lcell].get("z", 0.0)))) <= 300.0:
+				return true
+
+		return _cave_mouth_near(lx, lz, 12.0)
+	lost.lay_marks = items.lay_marks
+	lost.clear_marks = items.clear_marks
+	lost.roster_changed = func(): net.npc_roster.rpc(npcs.roster())   # his name changes each search
 	ruins.treasure_map = map_knowledge.make_treasure
 	map_knowledge.spot_ok = func(tx: float, tz: float) -> bool:   # a chest's X (G11): ground readable, dry, no building or cave mouth near
 		return bool(ruins.ground_ready.call(tx, tz)) and not bool(ruins.in_water.call(tx, tz)) \
@@ -2221,6 +2277,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	players.forget(peer_id)
 	cues.forget(peer_id)
 	clans.forget_peer(peer_id)
+	lost.forget_peer(peer_id)
 
 	if fish_signs != null:
 		fish_signs.forget(peer_id)
@@ -4388,6 +4445,8 @@ func _process(delta: float) -> void:
 	items.taming.tick(delta, items.peer_positions())
 	_events.mark("ruins")
 	ruins.tick(delta, items.peer_positions())
+	_events.mark("lost")
+	lost.tick(delta)
 	_events.mark("sightings")
 	_sighting_tick(delta)
 	_events.mark("map knowledge")

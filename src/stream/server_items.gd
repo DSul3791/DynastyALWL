@@ -152,6 +152,7 @@ const RAIN_PUTS_OUT := 0.2               # open fires go out when the rain is at
 const RAIN_LIGHT_GRACE_S := 6.0             # an open fire lit in the rain burns this long before the rain puts it out (Dave 5 Nov 2026)
 const COVER_RECHECK_S := 30.0
 
+var _lost_marks: Dictionary = {}   # key -> world ids of a lost traveller's print marks (lay_marks; never saved)
 var table
 var recipes
 # Set by the server scene: how to talk to one peer.
@@ -10826,7 +10827,7 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 			break
 
 	for id in _items:   # no count of fires in an area (Dave 10 Dec 2026, R-BUILD-NO-COUNT-CAPS)
-		if _items[id].has("fire"):
+		if _items[id].has("fire") and not _items[id]["fire"].has("marks"):   # boot prints (a bandit's or a lost traveller's mark) are no fire
 			if _items[id]["pos"].distance_to(spot) < _fire_gap_m:
 				_say(peer, "Too close to another fire.")
 				return
@@ -11369,6 +11370,9 @@ func _expire_items(spent: float) -> void:
 func _fire_extra(it: Dictionary) -> Dictionary:
 	if it["fire"].has("camp"):
 		if it["fire"].has("tracks"):
+			if it["fire"].has("lost"):
+				return {"camp": 2, "marks": true, "lost": true, "tracks": it["fire"]["tracks"]}   # a lost traveller's prints (lay_marks): the client draws them as trail signs, seen by Tracking
+
 			return {"camp": 2, "marks": true, "tracks": it["fire"]["tracks"]}   # a bandit camp's boot prints leading off the road (a mark, no pit drawn)
 
 		if str(it["fire"]["camp"]) == "star":
@@ -12031,6 +12035,31 @@ func lay_bandit_camp(key: String, fire: Vector3, lean_tos: Array, old_ids: Array
 
 	_lit_valid = false
 	return ids
+
+
+# A lost traveller's boot prints (server_lost.gd, LOST_TRAVELLERS_PLAN.md): marks that hold only prints, as a bandit camp's road mark (no pit
+# drawn, never saved: fire.camp). rows: [[anchor Vector3, [[dx, dy, dz, yaw deg], ...]], ...]. Laid again over the key's last laying.
+func lay_marks(key: String, rows: Array) -> void:
+	clear_marks(key)
+	var ids: Array = []
+
+	for row in rows:
+		if not (row is Array) or (row as Array).size() < 2 or not (row[0] is Vector3) or not (row[1] is Array):
+			continue
+
+		_items[_next_id] = {"number": table.number_of("campfire_kit"), "count": 1, "pos": row[0], "left": 1.0e9,
+			"fire": {"state": FIRE_STATE_COLD, "burn_left": 0.0, "camp": key, "marks": true, "lost": true, "tracks": (row[1] as Array).slice(0, BANDIT_TRACKS_MAX), "covered": true, "recheck": COVER_RECHECK_S}}
+		_zone_add(_next_id)
+		ids.append(_next_id)
+		_next_id += 1
+
+	_lost_marks[key] = ids
+	_lit_valid = false
+
+
+func clear_marks(key: String) -> void:
+	clear_bandit_camp(key, _lost_marks.get(key, []))
+	_lost_marks.erase(key)
 
 
 # Takes away what is laid of a bandit camp (only pieces still marked with its key: an id reused since is left alone).
@@ -24134,7 +24163,7 @@ func _note_shelter(peer: int) -> void:
 
 	if id < 0:
 		for fire_id in _items:
-			if _items[fire_id].has("fire") and _items[fire_id]["pos"].distance_to(_peer_pos[peer]) <= SHELTER_NOTE_M:
+			if _items[fire_id].has("fire") and not _items[fire_id]["fire"].has("marks") and _items[fire_id]["pos"].distance_to(_peer_pos[peer]) <= SHELTER_NOTE_M:
 				_record_rest(str(_peer_key[peer]), _items[fire_id]["pos"], "fire")
 				break
 

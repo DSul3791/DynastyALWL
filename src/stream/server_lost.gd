@@ -18,7 +18,8 @@ var cfg: Dictionary = {}
 var names: Array = []
 var npcs                       # ServerNpcs (its npcs table, _add_npc, _chore_walk, blocked)
 var dialogue                   # ServerDialogue (add_tree, flags_of, clear_flag)
-var homes: Callable            # () -> [{"id", "x", "z", "r", "teller"}]: the places people get lost from (slice 1: the starter camp)
+var homes: Callable            # () -> [{"id", "x", "z", "r", "teller", "place", "rep"}]: the starter camp, and each town with an inn (slice 2)
+var rep_step: Callable         # (peer, rep key): one step of standing ("town:<id>"; a home with no "rep" gives none)
 var online: Callable           # () -> peers in the game
 var key_of: Callable           # (peer) -> character key
 var name_of: Callable          # (peer) -> the name other players see
@@ -163,7 +164,9 @@ func _grow(s: Dictionary) -> void:
 
 				return
 
-			if (wet.is_valid() and bool(wet.call(next.x, next.y))) or (no_go.is_valid() and bool(no_go.call(next.x, next.y))):
+			var own: bool = next.distance_to(Vector2(float(s["home"]["x"]), float(s["home"]["z"]))) <= float(s["home"]["r"]) + 40.0   # his own town's ring is no bar (shortcut: no_go is skipped whole there; his end spot is always checked)
+
+			if (wet.is_valid() and bool(wet.call(next.x, next.y))) or (not own and no_go.is_valid() and bool(no_go.call(next.x, next.y))):
 				continue
 
 			var rise: float = absf((float(height.call(next.x, next.y)) if height.is_valid() else 0.0) - y0) / step
@@ -347,7 +350,7 @@ func _out(s: Dictionary, peers: Array, dt: float) -> void:
 			dialogue.clear_flag(key, id, "with")
 			var home_d: float = Vector2(npc["pos"].x - float(s["home"]["x"]), npc["pos"].z - float(s["home"]["z"])).length()
 
-			if here and leader != 0 and p != leader and home_d >= _f("with_min_home_m", 100.0):
+			if here and leader != 0 and p != leader and home_d - float(s["home"]["r"]) >= _f("with_min_home_m", 100.0):   # out past the home's edge, not at it
 				s["with"][key] = true
 			elif here and say.is_valid():
 				say.call(p, "Somebody must lead him first, and far from home." if leader == 0 or p == leader else "Walk out to him from farther away to share the pay.")
@@ -487,6 +490,9 @@ func _end(s: Dictionary, peers: Array, home: bool) -> void:
 
 			_tell(p, s, "Thank you. Here is %d copper for your trouble." % share)
 
+			if rep_step.is_valid() and str(s["home"].get("rep", "")) != "":
+				rep_step.call(p, str(s["home"]["rep"]))   # the town remembers who brought its man home
+
 		line = "%s: %s is home. %s brought him." % [teller, s["name"], _name(leader)]
 		s["asked"][str(key_of.call(leader)) if key_of.is_valid() else ""] = true
 
@@ -548,11 +554,30 @@ func _hear_edda(peers: Array) -> void:
 			told = true
 
 			if say.is_valid():
-				var way: String = COMPASS[posmod(roundi(float(s["bearing"]) / (PI / 4.0)), 8)]
-				say.call(p, "Edda: %s left by the %s side. Look for boot prints at the camp's %s edge." % [s["name"], way, way])
+				say.call(p, "Edda: " + _where_line(s))
 
 		if not told and say.is_valid():
 			say.call(p, "Edda: Nobody is missing now.")
+
+
+func _where_line(s: Dictionary) -> String:
+	var way: String = COMPASS[posmod(roundi(float(s["bearing"]) / (PI / 4.0)), 8)]
+	return "%s left by the %s side. Look for boot prints at the %s's %s edge." % [s["name"], way, str(s["home"].get("place", "camp")), way]
+
+
+# The innkeeper's "Any news?" (server_dialogue.gd inn_rumour asks here first): a man lost from this town comes before any rumour. "" = none.
+func word_at(key: String, post: Vector3) -> String:
+	var lines: Array = []
+
+	for s in searches.values():
+		if str(s["state"]) != "out" or str(s["home"].get("place", "camp")) == "camp":
+			continue
+
+		if Vector2(post.x - float(s["home"]["x"]), post.z - float(s["home"]["z"])).length() <= float(s["home"]["r"]) + 50.0:
+			s["asked"][key] = true
+			lines.append(_where_line(s))   # two lost on a busy evening: both told
+
+	return " ".join(lines)
 
 
 # --- Tracking practice at the game-trail rate: each practice_s, practice_walk_m walked, within practice_near_m of a laid trail ---

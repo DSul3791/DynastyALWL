@@ -35,6 +35,7 @@ var temple: Callable         # (peer, npc id, what) -> what the temple keeper sa
 var sick_talk: Callable      # (peer, npc id, choice) -> {"text", "choices", "end"} while that town person is sick, else {} (town_healer.gd talk)
 var board_talk: Callable     # (peer, "board:<sign id>", choice): the town job board's page (town_board.gd talk); it sends its own lines
 var board_effect: Callable   # (peer, npc id, what) -> what a staff member says: {"board": "deliver" or "word"} (town_board.gd effect)
+var lost_word: Callable      # (key, post) -> a man lost from this town, said first at the inn (server_lost.gd word_at); "" = none
 var _line_over: String = ""  # an effect's own answer, said in place of the node's text (_apply)
 var _rumours: Dictionary = {}   # town.json inn_staff.rumours, read once (inn_rumour)
 var dice_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # the inn's dice (inn_dice); a test seeds it
@@ -408,6 +409,11 @@ func _save() -> void:
 # the nearest ruin. The day's one is (game day + the key's hash) mod how many are known, so each day moves on to the next. Nothing is saved
 # (the bandit camp is left out: naming one claims its site, server_bandits.gd point_out). "" = no news.
 func inn_rumour(key: String, post: Vector3) -> String:
+	var lost: String = str(lost_word.call(key, post)) if lost_word.is_valid() else ""
+
+	if lost != "":
+		return lost   # a lost traveller (LOST_TRAVELLERS_PLAN.md slice 2) comes before any rumour
+
 	var cfg: Dictionary = _rumour_cfg()
 	var known: Array = []
 

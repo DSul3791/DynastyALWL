@@ -211,6 +211,49 @@ func _init() -> void:
 	check(said(2, "found his way back by himself"), "unled, the search ends at the time limit")
 	check(purse[2] == share, "nobody is paid when he finds his own way")
 
+	# Slice 2, a town with an inn: the route leaves the town's own ring; the innkeeper tells the way; the town remembers the rescuer.
+	var reps: Array = []
+	var t2 = LostScript.new()
+	t2.setup()
+	t2.cfg["gap_s"] = 10.0
+	t2.rng.seed = 11
+	t2.npcs = npcs
+	t2.dialogue = talk
+	t2.homes = func() -> Array: return [{"id": "town_1", "x": 5000.0, "z": 0.0, "r": 200.0, "teller": "Maud", "place": "town", "rep": "town:town_1"}]
+	t2.online = func() -> Array: return [1, 2]
+	t2.key_of = l.key_of
+	t2.name_of = l.name_of
+	t2.position_of = l.position_of
+	t2.say = l.say
+	t2.add_coins = l.add_coins
+	t2.rep_step = func(peer, rep_key: String) -> void: reps.append([peer, rep_key])
+	t2.ground_ready = l.ground_ready
+	t2.height = l.height
+	t2.wet = l.wet
+	t2.no_go = func(x, z) -> bool: return Vector2(float(x) - 5000.0, float(z)).length() <= 230.0   # the town's own ring
+	t2.lay_marks = l.lay_marks
+	t2.clear_marks = l.clear_marks
+	at[1] = Vector3(5010.0, 0.0, 0.0)
+
+	for _n in 100:
+		t2.tick(0.2)
+
+	var s3: Dictionary = t2.searches.get("lost_town_1_1", {})
+	check(str(s3.get("state", "")) == "out", "a man lost from a town: the route leaves the town's own ring (%s)" % str(s3.get("state", "")))
+	check(t2.word_at("ka", Vector3(5020.0, 0.0, 0.0)).contains("the town's") and s3.get("asked", {}).has("ka"), "the innkeeper tells the way first")
+	check(t2.word_at("ka", Vector3(0.0, 0.0, 0.0)) == "", "nothing at another place")
+	var man: Dictionary = npcs.npcs["lost_town_1_1"]
+	man["pos"] = Vector3(5210.0, 0.0, 0.0)
+	at[1] = Vector3(5215.0, 0.0, 0.0)
+	at[2] = Vector3(5205.0, 0.0, 0.0)
+	s3["leader"] = 1
+	s3["progress"] = 1.0e9
+	talk.set_flag("kb", "lost_town_1_1", "with")
+	t2.tick(0.2)
+	check(not s3["with"].has("kb"), "'I am with' at the town's edge counts for nothing")
+	t2._end(s3, [1], true)
+	check(reps.size() == 1 and str(reps[0][1]) == "town:town_1", "the town remembers who brought him home")
+
 	# The client (slice 1b): a mark's prints become boot signs, seen within the Tracking reach; gone with the mark.
 	var signs = TrailSignsScript.new()
 	signs.set_boots(7, [[Vector3(10.0, 0.0, 0.0), 0.0], [Vector3(40.0, 0.0, 0.0), 90.0]])

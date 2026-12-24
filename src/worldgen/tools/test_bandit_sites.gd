@@ -730,6 +730,17 @@ func _warning_items() -> void:
 	check(items._items.has(int(camp[0])), "another camp's key takes nothing")
 	items.clear_bandit_camp("6,6", camp + [999])
 	check(not items._items.has(int(camp[0])) and not items._items.has(int(camp[1])) and items._items.has(999), "only the camp's own pieces are taken away")
+	# A lost traveller's prints (server_lost.gd, lay_marks): marks like the bandit road mark, sent with "lost", never saved, cleared by key.
+	items.lay_marks("lost_1", [[road, print_marks], [road + Vector3(30.0, 0.0, 0.0), print_marks.slice(0, 3)]])
+	var lost_ids: Array = items._lost_marks.get("lost_1", [])
+	var lost_extra: Dictionary = items._fire_extra(items._items[int(lost_ids[0])]) if lost_ids.size() == 2 else {}
+	check(lost_ids.size() == 2 and bool(lost_extra.get("lost", false)) and bool(lost_extra.get("marks", false)) and (lost_extra.get("tracks", []) as Array).size() == ItemScript.BANDIT_TRACKS_MAX
+		and ItemScript._not_in_area(items._items[int(lost_ids[0])]), "a lost traveller's marks: sent with lost and their prints, never saved")
+	items.lay_marks("lost_1", [[road, print_marks.slice(0, 2)]])
+	check(not items._items.has(int(lost_ids[0])) and not items._items.has(int(lost_ids[1])) and (items._lost_marks["lost_1"] as Array).size() == 1, "laid again: the old marks go")
+	var last_mark: int = int(items._lost_marks["lost_1"][0])
+	items.clear_marks("lost_1")
+	check(not items._items.has(last_mark) and not items._lost_marks.has("lost_1"), "cleared by key")
 
 	# The client draws the prints under the pit, one mesh for them all.
 	var look: Node3D = TrackLookScript.make(print_marks.slice(0, 3))
