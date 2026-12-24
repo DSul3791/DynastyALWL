@@ -23,6 +23,10 @@ extends RefCounted
 # charges child food (a yard food item, else child_food_copper from the larger parent purse to the town kitchen). A household deep in debt
 # is in relief: its mortgage pauses and the funds above the buy reserve feed its children; nobody starves, and relief stops births.
 # Children are t.people records (no wage, no NPC until F4) and count as residents (town_growth.gd).
+# Slice F3 (plan /mnt/project-files/design/F3_FAMILY_TALK_GIFTS_PLAN.md; coordinator yes 23 Dec 2026): "Your family?" in each staff talk
+# (effect(peer, npc id, "talk"): family_line), "Give a gift" (effect "gift": the first food in the pack, by the feast rule, within gift_days
+# of the NPC's wedding or a child's birth; gift_min copper of value gives rep_a_gift with the NPC once per character and event; the food goes
+# to the town larder), and one report line a household.
 # Data: data/npcs/family.json. Numbers are the thread's picks, open to Dave.
 
 const DATA := "res://data/npcs/family.json"
@@ -613,6 +617,7 @@ func day_step(t: Dictionary, today: int) -> void:
 
 	t["family_day"] = today
 	child_beds_step(t, today)
+	_prune_gifts(t, today)
 
 
 func _mother_father(t: Dictionary, c: Dictionary) -> Array:
@@ -853,7 +858,7 @@ func homes_said(t: Dictionary) -> String:
 		if int(resident(t, str(id)).get("due_day", 0)) > 0:
 			due += 1
 
-	return "\nHouseholds: %d houses, %d couples, %d children, %d expecting." % [homes.size(), couples, kids, due]
+	return "\nHouseholds: %d houses, %d couples, %d children, %d expecting." % [homes.size(), couples, kids, due] + household_lines(t)
 
 
 # --- Slice F2c: child beds for a house laid before F2 (plan F2 rule 3). ---
@@ -939,3 +944,187 @@ func child_beds_step(t: Dictionary, today: int) -> void:
 func _house_family_name(t: Dictionary, hh: Dictionary) -> String:
 	var ids: Array = hh.get("ids", [])
 	return str(resident(t, str(ids[0])).get("family_name", "")) if not ids.is_empty() else ""
+
+
+# --- Slice F3: family talk, gifts, household lines (plan F3_FAMILY_TALK_GIFTS_PLAN.md). ---
+
+const InnFeast := preload("res://src/stream/inn_feast.gd")
+
+
+# The dialogue effect {"family": what} (server_dialogue.gd): what the NPC says.
+func effect(peer: int, npc_id: String, what: String) -> String:
+	var rec: Dictionary = town.staff.get(npc_id, {})
+	var t: Dictionary = town.town_of(str(rec.get("town", ""))) if not rec.is_empty() else {}
+
+	if t.is_empty() or rec.has("vendor"):
+		return str(_lines().get("none", "No family of my own yet."))
+
+	return gift(t, rec, peer) if what == "gift" else family_line(t, rec)
+
+
+func _lines() -> Dictionary:
+	return cfg.get("lines", {})
+
+
+# "I am Sela Miller, 26. My husband Bryn works the roads. Our son Tam is 1." Each part only when true.
+func family_line(t: Dictionary, rec: Dictionary) -> String:
+	fill(t, rec)
+	var parts: Array = []
+	var years: int = age(rec)
+	parts.append("I am %s%s." % [full_name(rec), ", %d" % years if years >= 0 else ""])
+	var mate_id: String = spouse_of(t, str(rec["id"]))
+	var mate: Dictionary = resident(t, mate_id) if mate_id != "" else {}
+
+	if not mate.is_empty():
+		var words: String = str(cfg.get("role_words", {}).get(str(mate.get("role", "")), cfg.get("role_words", {}).get("", "works for the town")))
+		parts.append("My %s %s %s." % ["wife" if town._sex(mate) == "f" else "husband", str(mate.get("name", "")), words])
+
+	var kids: Array = (t.get("people", {}) as Dictionary).values().filter(func(p): return (p.get("parents", []) as Array).has(str(rec["id"])))
+	kids.sort_custom(func(a, b): return int(a.get("born_day", 0)) < int(b.get("born_day", 0)))
+
+	if kids.size() == 1:
+		var k: Dictionary = kids[0]
+		parts.append("Our %s %s is %d." % ["daughter" if str(k.get("sex", "")) == "f" else "son", str(k.get("name", "")), maxi(age(k), 0)] if age(k) >= 1
+			else "We have a baby %s, %s." % ["daughter" if str(k.get("sex", "")) == "f" else "son", str(k.get("name", ""))])
+	elif kids.size() > 1:
+		var names: Array = kids.map(func(k): return "%s, %d" % [str(k.get("name", "")), maxi(age(k), 0)])
+		parts.append("Our children are %s and %s." % [", ".join(names.slice(0, names.size() - 1)), names.back()])
+
+	var mother: Dictionary = rec if town._sex(rec) == "f" else mate
+
+	if int(mother.get("due_day", 0)) > 0:
+		parts.append(str(_lines().get("expecting", "We are expecting a child.")))
+
+	if mate.is_empty() and kids.is_empty():
+		parts.append(str(_lines().get("none", "No family of my own yet.")))
+
+	return " ".join(parts)
+
+
+# The NPC's newest event within gift_days: {key, child} ({} when none). A wedding: key "wed_<cid>"; a birth: "birth_<pid>".
+func gift_event(t: Dictionary, rec: Dictionary) -> Dictionary:
+	var today: int = town._day(town._now())
+	var days: int = int(cfg.get("gift_days", 72))
+	var best: Dictionary = {}
+	var best_day: int = -1
+	var id: String = str(rec.get("id", ""))
+
+	for cid in _sorted(t.get("couples", {})):
+		var c: Dictionary = t["couples"][cid]
+
+		if (c.get("ids", []) as Array).has(id) and today - int(c.get("wed_day", -9999)) < days and int(c.get("wed_day", -1)) > best_day:
+			best_day = int(c["wed_day"])
+			best = {"key": "wed_%s" % cid, "child": ""}
+
+	for pid in _sorted(t.get("people", {})):
+		var p: Dictionary = t["people"][pid]
+
+		if (p.get("parents", []) as Array).has(id) and today - int(p.get("born_day", -9999)) < days and int(p.get("born_day", -1)) >= best_day:
+			best_day = int(p["born_day"])
+			best = {"key": "birth_%s" % pid, "child": str(p.get("name", ""))}
+
+	return best
+
+
+# "Give a gift": the first food in the pack (the feast rule). gift_min copper of value or more, first gift of this character for this
+# event: rep_a_gift with the NPC (ServerItems.add_rep: the level weight and the town's share). The food goes to the town larder.
+func gift(t: Dictionary, rec: Dictionary, peer: int) -> String:
+	var lines: Dictionary = _lines()
+	var ev: Dictionary = gift_event(t, rec)
+	var items = town.items
+
+	if ev.is_empty():
+		return str(lines.get("no_event", "Thank you, but there is nothing to mark now."))
+
+	if items == null:
+		return str(lines.get("no_food", "You have no food to give."))
+
+	if not t.has("yard"):
+		return str(lines.get("no_yard", "Thank you, but we have nowhere to keep it yet."))   # gate review F3: never a gift lost
+
+	var inv = items.inventory_of(peer)
+	var slot: int = InnFeast.new().food_slot(items, inv)
+
+	if slot < 0:
+		return str(lines.get("no_food", "You have no food to give."))
+
+	var before: Array = items._snapshot(inv)
+	var took: Dictionary = inv.take_from_slot(slot, 1)
+	items._send_changes(peer, inv, before)
+	var number: int = int(took.get("number", 0))
+
+	if int(took.get("count", 0)) < 1 or number == 0:
+		return str(lines.get("no_food", "You have no food to give."))
+
+	town._yard_goods(t, str(number), 1)   # it feeds the town (the larder piles)
+
+	if "_dirty" in items:
+		items._dirty = true   # the pack changed: saved with the next save
+
+	var key: String = str(items.key_of(peer))
+	var gifts: Dictionary = t.get("gifts", {})
+	var givers: Array = gifts.get(str(ev["key"]), [])
+	var worth: float = float(town.board.unit_value(items.table.id_of(number))) if town.board != null else 0.0
+	town._dirty = true
+
+	if worth < float(cfg.get("gift_min", 5)) or givers.has(key):
+		return str(lines.get("small", "Thank you, that is kind."))
+
+	givers.append(key)
+	gifts[str(ev["key"])] = givers
+	t["gifts"] = gifts
+	items.add_rep(peer, str(rec["id"]), int(cfg.get("rep_a_gift", 1)))
+	var who: String = str(items._shown_name(peer))
+
+	if str(ev["child"]) != "":
+		return str(lines.get("thanks_child", "For %s? Thank you, %s. We will not forget it.")) % [str(ev["child"]), who]
+
+	return str(lines.get("thanks_wed", "For our wedding? Thank you, %s. We will not forget it.")) % who
+
+
+# The households for the admin report: "Miller: Bryn 27, Sela 26, Tam 1 (house_3, owed 412)", at most report_households.
+func household_lines(t: Dictionary) -> String:
+	var out: Array = []
+
+	var order: Array = (t.get("homes", {}) as Dictionary).keys()
+	order.sort_custom(func(a, b): return str(a).naturalnocasecmp_to(str(b)) < 0)   # house_2 before house_10
+
+	for w in order:
+		if out.size() >= int(cfg.get("report_households", 12)):
+			out.append("and %d more" % (order.size() - out.size()))
+			break
+
+		var hh: Dictionary = t["homes"][w]
+		var who: Array = []
+		var fam_name: String = ""
+
+		for id in hh.get("ids", []):
+			var r: Dictionary = resident(t, str(id))
+
+			if r.is_empty():
+				continue
+
+			fill(t, r)
+			fam_name = fam_name if fam_name != "" else str(r.get("family_name", ""))
+			who.append("%s %d" % [str(r.get("name", "")), maxi(age(r), 0)] if age(r) >= 0 else str(r.get("name", "")))
+
+		if not who.is_empty():
+			out.append("%s: %s (%s, owed %d)" % [fam_name, ", ".join(who), w, int(hh.get("owed", 0))])
+
+	return "" if out.is_empty() else "\n" + "\n".join(out)
+
+
+# Gift lists of events older than gift_days go (gate review F3: t.gifts only grew).
+func _prune_gifts(t: Dictionary, today: int) -> void:
+	var gifts: Dictionary = t.get("gifts", {})
+
+	for k in gifts.keys():
+		var day: int = -999999
+
+		if str(k).begins_with("wed_"):
+			day = int(t.get("couples", {}).get(str(k).trim_prefix("wed_"), {}).get("wed_day", -999999))
+		elif str(k).begins_with("birth_"):
+			day = int(t.get("people", {}).get(str(k).trim_prefix("birth_"), {}).get("born_day", -999999))
+
+		if today - day >= int(cfg.get("gift_days", 72)):
+			gifts.erase(k)

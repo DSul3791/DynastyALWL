@@ -9,12 +9,69 @@ extends SceneTree
 # vendors with no age, the news at a stage change or a round age (each once, none for an old save's first fill), the report line.
 # Slice F2: old houses keep 2 beds and family houses get child beds; each conception gate blocks; the month chance by age; a birth (record,
 # bed, name, news); child food from the purse (the yard path is test_town's); relief pauses births, no copper moves, one short line; a
-# 3-game-year run keeps the funds whole. (The H1 staff are hired in the far future: no match in the H1 checks.)
+# 3-game-year run keeps the funds whole. Slice F3: the family line (single, couple, children, a baby, expecting), the gift window, one step
+# per character and event, a cheap gift, no food, the larder gets the gift, the household report lines. (The H1 staff are hired in the far future: no match in the H1 checks.)
 #   godot --headless --path . --script res://src/worldgen/tools/test_town_family.gd
 
 const TownScript := preload("res://src/stream/server_town.gd")
 const TownFamily := preload("res://src/stream/town_family.gd")
 const DAY := 86400.0
+
+
+class GiftTable:
+	func entry(item: String) -> Dictionary:
+		return {"bread": {"kind": "food", "value": 6}, "berries": {"kind": "food", "value": 2, "sell_lot": 1}, "stone": {"kind": "material", "value": 1}}.get(item, {})
+
+	func id_of(n: int) -> String:
+		return {1: "bread", 2: "berries", 3: "stone"}.get(n, "")
+
+
+class GiftInv:
+	var numbers: Array = []
+	var counts: Array = []
+
+	func maturing_at(_i: int) -> bool:
+		return false
+
+	func take_from_slot(i: int, n: int) -> Dictionary:
+		var got: int = mini(n, int(counts[i]))
+		counts[i] = int(counts[i]) - got
+		var num: int = int(numbers[i])
+
+		if int(counts[i]) <= 0:
+			numbers[i] = 0
+
+		return {"number": num, "count": got}
+
+
+class GiftItems:
+	var table = GiftTable.new()
+	var inv = GiftInv.new()
+	var reps: Array = []
+	var piled: Dictionary = {}
+	var _dirty: bool = false
+
+	func crew_pile_goods(pile: int, _at: Vector3, number: int, count: int, _town: String) -> int:
+		piled[number] = int(piled.get(number, 0)) + count
+		return pile if pile >= 0 else 900
+
+	func inventory_of(_peer: int):
+		return inv
+
+	func _snapshot(_inv) -> Array:
+		return []
+
+	func _send_changes(_peer: int, _inv, _before: Array) -> void:
+		pass
+
+	func key_of(peer: int) -> String:
+		return "key%d" % peer
+
+	func _shown_name(peer: int) -> String:
+		return "Mara" if peer == 1 else "Jon"
+
+	func add_rep(peer: int, npc_id: String, points: int) -> void:
+		reps.append([peer, npc_id, points])
 
 var failures: int = 0
 var clock: float = 100.0 * DAY + 7.0 * 3600.0
@@ -142,6 +199,7 @@ func _init() -> void:
 	_h2(town, fam)
 	_f1(town, fam)
 	_f2(town, fam)
+	_f3(town, fam)
 	print("test_town_family: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -510,3 +568,71 @@ func _f2(town, fam) -> void:
 	check(not fam.relief(t, "house_1"), "the household stays out of relief")
 	check(us < 2000000, "3 game years of days in %d us" % us)
 	print("F2: 3 years -> %d children, purses %d/%d, %d us" % [fam.children_of(t, "c1").size(), int(men["purse"]), int(wom["purse"]), us])
+
+
+func _f3(town, fam) -> void:
+	var day0: int = int(floor(clock / DAY))
+	var bryn: Dictionary = _staff(town, "fm_b", "Bryn", {"sex": "m", "role": "worker", "hired_s": clock, "town": "fm", "born_day": day0 - 27 * 365, "family_name": "Miller"})
+	var sela: Dictionary = _staff(town, "fm_s", "Sela", {"sex": "f", "body": "b", "role": "smith", "hired_s": clock, "town": "fm", "born_day": day0 - 26 * 365 - 10, "family_name": "Cole"})
+	var odo: Dictionary = _staff(town, "fm_o", "Odo", {"sex": "m", "role": "miner", "hired_s": clock, "town": "fm", "born_day": day0 - 40 * 365, "family_name": "Fenwick"})
+	var t: Dictionary = {"id": "fm", "name": "Gift Town", "founded_unix": 3, "staff": ["fm_b", "fm_s", "fm_o"], "log": [], "funds_copper": 0, "family_day": day0,
+		"homes": {"house_1": {"ids": ["fm_b", "fm_s"], "owed": 412, "plan": "family"}}, "house_1": {"state": "built"},
+		"couples": {"c1": {"ids": ["fm_b", "fm_s"], "wed_day": day0 - 100, "wants": 2}}}
+	town.towns.append(t)
+	check(fam.family_line(t, odo) == "I am Odo Fenwick, 40. No family of my own yet.", "a single's line (%s)" % fam.family_line(t, odo))
+	check(fam.family_line(t, sela) == "I am Sela Cole, 26. My husband Bryn works the roads.", "a wife's line (%s)" % fam.family_line(t, sela))
+	sela["due_day"] = day0 + 100
+	check(fam.family_line(t, bryn) == "I am Bryn Miller, 27. My wife Sela works the forge. We are expecting a child.", "expecting (%s)" % fam.family_line(t, bryn))
+	sela["due_day"] = 0
+	t["people"] = {"fm_p1": {"id": "fm_p1", "name": "Tam", "sex": "m", "born_day": day0 - 4 * 365, "parents": ["fm_s", "fm_b"], "couple": "c1"},
+		"fm_p2": {"id": "fm_p2", "name": "Nell", "sex": "f", "born_day": day0 - 10, "parents": ["fm_s", "fm_b"], "couple": "c1"}}
+	check(fam.family_line(t, bryn).ends_with("Our children are Tam, 4 and Nell, 0."), "two children (%s)" % fam.family_line(t, bryn))
+	t["people"].erase("fm_p1")
+	check(fam.family_line(t, bryn).ends_with("We have a baby daughter, Nell."), "a baby (%s)" % fam.family_line(t, bryn))
+
+	# The gift window: the newest event (the birth 10 days ago).
+	var ev: Dictionary = fam.gift_event(t, sela)
+	check(str(ev.get("key", "")) == "birth_fm_p2" and str(ev.get("child", "")) == "Nell", "the newest event is Nell's birth (%s)" % str(ev))
+	check(fam.gift_event(t, odo).is_empty(), "no event for a single")
+	t["people"]["fm_p2"]["born_day"] = day0 - 72
+	check(fam.gift_event(t, sela).is_empty(), "72 game days after the birth (and the wedding 100 days ago): no event")
+	t["people"]["fm_p2"]["born_day"] = day0 - 71
+	check(str(fam.gift_event(t, sela).get("key", "")) == "birth_fm_p2", "71 days after: still the birth")
+	t["people"]["fm_p2"]["born_day"] = day0 - 10
+
+	var gi: GiftItems = GiftItems.new()
+	var items0 = town.items
+	town.items = gi
+	gi.inv.numbers = [3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1]
+	gi.inv.counts = [5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 2]
+	check(fam.effect(1, "fm_o", "gift") == "Thank you, but there is nothing to mark now." and int(gi.inv.counts[10]) == 3, "no event: nothing taken")
+	check(fam.effect(1, "fm_s", "talk").begins_with("I am Sela Cole, 26."), "effect talk says the family line")
+	check(fam.effect(1, "fm_s", "gift") == "Thank you, but we have nowhere to keep it yet." and int(gi.inv.counts[10]) == 3, "no yard yet: nothing taken")
+	t["yard"] = {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 10.0, "half_w": 10.0, "piles": {}, "goods": []}
+	var said: String = fam.effect(1, "fm_s", "gift")
+	check(said == "Thank you, that is kind." and int(gi.inv.counts[10]) == 2 and gi.reps.is_empty(), "berries (2 copper): taken, thanks only (%s)" % said)
+	gi.inv.numbers[10] = 0
+	gi.inv.counts[10] = 0
+	said = fam.effect(1, "fm_s", "gift")
+	check(said == "For Nell? Thank you, Mara. We will not forget it." and gi.reps == [[1, "fm_s", 1]] and int(gi.inv.counts[11]) == 1, "bread (6 copper): one step (%s)" % said)
+	check(int(gi.piled.get(1, 0)) == 1 and int(gi.piled.get(2, 0)) == 1 and gi._dirty, "the gifts go to the town larder piles (%s)" % str(gi.piled))
+	said = fam.effect(1, "fm_b", "gift")
+	check(said == "Thank you, that is kind." and gi.reps.size() == 1, "the same character for the same event: thanks only")
+	gi.inv.numbers[11] = 1
+	gi.inv.counts[11] = 1
+	said = fam.effect(2, "fm_b", "gift")
+	check(said == "For Nell? Thank you, Jon. We will not forget it." and gi.reps.size() == 2, "a friend gives too and gets the step")
+	gi.inv.numbers = [3]
+	gi.inv.counts = [5]
+	check(fam.effect(1, "fm_s", "gift") == "You have no food to give." and int(gi.inv.counts[0]) == 5, "no food: nothing taken")
+	town.items = items0
+
+	# The household report lines.
+	(t["homes"]["house_1"]["ids"] as Array).append("fm_p2")
+	var said2: String = fam.homes_said(t)
+	check(said2.contains("Miller: Bryn 27, Sela 26, Nell 0 (house_1, owed 412)"), "the household line (%s)" % said2)
+	# Old gift lists go after gift_days.
+	t["gifts"]["birth_gone"] = ["key9"]
+	fam._prune_gifts(t, day0)
+	check(t["gifts"].has("birth_fm_p2") and not t["gifts"].has("birth_gone"), "an event gone or too old drops its gift list")
+	town.towns.erase(t)
