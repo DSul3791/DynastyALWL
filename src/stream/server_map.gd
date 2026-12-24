@@ -933,7 +933,7 @@ func wall_add(key: String, wall_id: int) -> bool:
 
 # A snapshot of the wall map of frame `wall_id` becomes a page of this character's map book, called "the map of <by>". A copy made before from
 # the same frame is replaced in its place. "" when done, else why not.
-func wall_copy(peer: int, key: String, wall_id: int, by: String) -> String:
+func wall_copy(_peer: int, key: String, wall_id: int, by: String) -> String:
 	var wall: Dictionary = _record(WALL + str(wall_id))
 
 	if wall.get("blocks", {}).is_empty():

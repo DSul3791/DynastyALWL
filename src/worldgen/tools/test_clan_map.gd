@@ -151,7 +151,7 @@ func _init() -> void:
 	var ok_again: String = again.wall_copy(1, "ann", 7, "the Oakhands clan")
 	check(ok_again == "" and (again._record("ann")["pages"] as Array).size() == 1, "after a load, copy again still replaces the page (%s)" % ok_again)
 	again._records.clear()
-	again.prune_walls(func(id): return false)
+	again.prune_walls(func(_id): return false)
 	check(again._record("wall:7").get("blocks", {}).is_empty(), "the frame is gone: its wall map goes too")
 
 	# Slice 2: what a player near the frame is sent (the picture and Look closely).
