@@ -107,6 +107,11 @@ func test(cond: Dictionary, ctx: Dictionary) -> bool:
 
 			if (ready.is_valid() and bool(ready.call())) != bool(want):
 				return false
+		elif key == "admin":   # true: the player's key is a server admin (admin.json): Tom's ledger and work list (town_admin_talk.gd, Dave 24 Dec 2026)
+			var is_admin: Callable = ctx.get("admin", Callable())
+
+			if (is_admin.is_valid() and bool(is_admin.call())) != bool(want):
+				return false
 		elif key == "rank":
 			var reached: Callable = ctx.get("rank_reached", Callable())
 

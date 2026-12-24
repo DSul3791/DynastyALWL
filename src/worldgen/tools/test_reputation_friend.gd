@@ -74,6 +74,8 @@ func _init() -> void:
 	var talk = StaticProvider.new()
 	check(talk.test({"friend_gift_ready": true}, {"friend_gift_ready": func() -> bool: return true}), "ready: the choice shows")
 	check(not talk.test({"friend_gift_ready": true}, {}), "no hook: hidden")
+	check(not talk.test({"friend_gift_ready": true, "amends_owed": false}, {"friend_gift_ready": func() -> bool: return true, "amends_owed": func() -> bool: return true}),
+		"a Friend who owes amends: no gift choice (it never shows beside the amends choice, so Tom's first page stays at 9)")
 
 	# Guards: only for a Friend of the town, and they fight the real foe.
 	check(not TownStanding.defends(items, 1, town), "town standing below Friend: no call")

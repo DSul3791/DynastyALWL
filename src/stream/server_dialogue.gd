@@ -63,6 +63,9 @@ var _last_msec: Dictionary = {}
 func setup(store_dir: String) -> void:
 	_dir = store_dir
 	inn_week.setup(_dir)
+
+	if items != null and items.has_method("read_set_file") and _dir != "":
+		inn_cards.in_save_set(items)   # open table hands are saved with the packs; those from before a crash are called off (restart audit R1)
 	static_provider = StaticProvider.new()
 	static_provider.load_dir()
 	router = Router.new()
@@ -138,6 +141,9 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 	var key: String = items.key_of(peer)
 	var at: Variant = items.position_of(peer)
 
+	if key != "":
+		inn_cards.pay_owed(self, peer, key)   # stakes held from a table game a crash left open (restart audit R1)
+
 	if key == "" or at == null or not npcs.npcs.has(npc_id):
 		return
 
@@ -178,7 +184,8 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 		"not_ready": func(skill: String, max_level: int) -> bool: return items.npc_train(peer, skill, max_level, "", 0, true) == SkillWeb.NOT_READY,
 		"trainer": func() -> String: return trainer_state(peer, npc_id), "napping": bool(npc.get("napping", false)),
 		"amends_owed": func() -> bool: return amends_owed.is_valid() and bool(amends_owed.call(peer, npc_id)),
-		"friend_gift_ready": func() -> bool: return friend_gift_ready.is_valid() and bool(friend_gift_ready.call(peer, npc_id))}
+		"friend_gift_ready": func() -> bool: return friend_gift_ready.is_valid() and bool(friend_gift_ready.call(peer, npc_id)),
+		"admin": func() -> bool: return _admin(peer)}
 	var line: Dictionary = {}
 
 	if int(npc["state"]) == npcs.SLEEP:
@@ -247,6 +254,12 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 		_sessions[peer] = {"npc": npc_id, "node": line["node"], "map": line["map"]}
 
 	_say(peer, npc, str(line["text"]), str(line.get("voice_id", npc_id)), line["choices"], bool(line["end"]))
+
+
+# Whether the peer's key is a server admin (ServerItems.admin_ok, admin.json): condition admin (Tom's ledger and work list, town_admin_talk.gd).
+func _admin(peer: int) -> bool:
+	var ok: Variant = items.get("admin_ok") if items != null else null
+	return ok is Callable and (ok as Callable).is_valid() and bool((ok as Callable).call(peer))
 
 
 # A trainer NPC's lessons for this player (data/npcs/trainers.json): "ready" when one of its type's skills can be trained now (paid for too),

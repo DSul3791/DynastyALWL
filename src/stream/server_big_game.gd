@@ -113,6 +113,9 @@ func warn(a: Dictionary, at: Vector3, warn_s: float = -1.0, forced: bool = false
 	if def.is_empty() or float(a.get("cool", 0.0)) > 0.0 or handles(a) or not host.may_attack(a, forced):
 		return false
 
+	if Vector2(at.x - a["pos"].x, at.z - a["pos"].z).length() > float(def.get("calm_m", 32.0)):
+		return false   # already past calm_m (a dog noticed far off): the warning would end at once and its cool-down shut out a real foe for 30 s (animals audit 3-8)
+
 	_start_warn(a, at, warn_s if warn_s > 0.0 else float(def.get("warn_s", 2.2)), forced)
 	return true
 
