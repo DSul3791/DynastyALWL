@@ -9350,6 +9350,104 @@ func crew_hive_collect(id: int, town_id: String) -> Array:
 	return out
 
 
+# --- G14 slice 3, the hired garden hand's water (plan /mnt/project-files/design/G14_S3_GARDEN_WATER_PLAN.md): the player's pour, for a bed
+# owned by `owner` only. ---
+
+# The nearest point within r of `at` where fresh open water can be reached from the bank (DrinkRules, as a player drinks or fills there; no sea
+# water: salt kills a crop), on rings 4 m apart, 16 ways round. Vector3.INF for none.
+func crew_fresh_water_near(at: Vector3, r: float) -> Vector3:
+	if not drink_water_near.is_valid() and not water_near.is_valid():
+		return Vector3.INF
+
+	var ring: float = 0.0
+
+	while ring <= r:
+		for k in (1 if ring == 0.0 else 16):
+			var a: float = float(k) * TAU / 16.0
+			var p: Vector3 = at + Vector3(cos(a), 0.0, sin(a)) * ring
+			var gh: float = float(ground_height.call(p.x, p.z)) if ground_height.is_valid() else NAN
+			p.y = at.y if is_nan(gh) else gh
+
+			if _drink_water_near(p, 2.0) and not (water_kind_at.is_valid() and str((water_kind_at.call(p.x, p.z) as Dictionary).get("kind", "")).begins_with("sea")):
+				return p
+
+		ring += 4.0
+
+	return Vector3.INF
+
+
+# A bed of `owner` with a crop: [its moisture %, the damp line % (crops.json wet_min_pct: below it a day grows dry_growth)]; [] for none.
+func crew_bed_water(id: int, owner: String) -> Array:
+	var bed: Dictionary = _crew_block(id, owner)
+
+	if bed.is_empty() or _cell_key(bed, Vector3.ZERO, "crop") == "":
+		return []
+
+	return [plot_moisture(bed["pos"]), float(_moisture_cfg.get("wet_min_pct", 25.0))]
+
+
+# Pours up to `ml` (at most crops.json pour_ml, never more than the soil has room for) on a bed of `owner` with a crop, as water_bed. -> mL poured.
+func crew_water_bed(id: int, ml: int, owner: String) -> int:
+	var bed: Dictionary = _crew_block(id, owner)
+
+	if bed.is_empty() or ml <= 0 or _cell_key(bed, Vector3.ZERO, "crop") == "":
+		return 0
+
+	var pct: float = plot_moisture(bed["pos"])
+	var per_pct: float = _plot_litres_per_pct(str(bed["struct"]["kind"]))
+
+	if pct >= WET_THROUGH_PCT:
+		return 0
+
+	var room_ml: int = int(ceil((100.0 - pct) * per_pct * 1000.0))
+	var poured: int = mini(mini(maxi(int(_moisture_cfg.get("pour_ml", 8000)), 1), room_ml), ml)
+	_plot_water[_bed_key(bed["pos"])] = [PlotWater.pour(pct, float(poured) / 1000.0, per_pct), float(game_seconds.call()) if game_seconds.is_valid() else 0.0]
+	_water_dirty = _water_dirty or not _water_kind.is_empty()
+	_dirty = true
+	return poured
+
+
+# Takes one item_id out of the built store with its own slot data (review #3057: a crafted bucket keeps its quality and maker; the water in it
+# stays its wear). -> [item id, inst, wear], [] when none.
+func crew_store_take_one(id: int, item_id: String) -> Array:
+	var box = _crew_box(id)
+	var number: int = table.number_of(item_id)
+	var taken: Array = []
+
+	if box == null or number <= 0 or not bool(box.remove(number, 1, taken)) or taken.is_empty():
+		return []
+
+	_dirty = true
+	save_soon([id])
+	_push_box(id, box)
+	return [item_id, (taken[0][1] as Dictionary).duplicate(true), int(taken[0][2])]
+
+
+# Puts an item taken by crew_store_take_one back into the built store, as it was. -> true when it went in.
+func crew_store_put_one(id: int, row: Array) -> bool:
+	var box = _crew_box(id)
+	var number: int = table.number_of(str(row[0])) if row.size() >= 3 else 0
+
+	if box == null or number <= 0 or int(box.add(number, 1, int(row[2]), row[1] as Dictionary)) > 0:
+		return false
+
+	_dirty = true
+	save_soon([id])
+	_push_box(id, box)
+	return true
+
+
+# Lays an item taken by crew_store_take_one on the ground, as it was, kept for `by` (a "hire:<key>" pile owner).
+func crew_drop_one(row: Array, at: Vector3, by: String) -> bool:
+	var number: int = table.number_of(str(row[0])) if row.size() >= 3 else 0
+	return number > 0 and drop_in_world(number, 1, at, int(row[2]), 0.0, NAN, NAN, by, row[1] as Dictionary)
+
+
+# The water a container item holds when full (items.json capacity_ml), 0 for none.
+func crew_container_ml(item_id: String) -> int:
+	return _container_cap(table.number_of(item_id))
+
+
 # Whether seed_id can be sown at `at` now (its season there; as _sow_refusal, under glass a month earlier).
 func crew_sowable_now(seed_id: String, at: Vector3) -> bool:
 	return FarmRules.plantable_now(_crop_table(), seed_id, "seed", _season_of(at)) \
