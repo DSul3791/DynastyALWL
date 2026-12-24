@@ -225,6 +225,14 @@ func _crew_check(t: Dictionary, now: float) -> void:
 	_dirty = true
 
 
+const DIG_WEAR_KINDS := ["shaft", "pit"]   # orders whose steps are not all blows (lay, timber, pack off, finish): their tool wears only on a dig, as a player's (#3018 review)
+
+
+# Whether _work wears the order's tool at each step: not for DIG_WEAR_KINDS, which wear in their own step on a dig.
+static func _wears_a_step(job: Dictionary) -> bool:
+	return not str(job.get("kind", "")) in DIG_WEAR_KINDS
+
+
 # The order's progress fields, as one number (S8 gap 1): a step that changes none of them did nothing. Left out: the step counters and the
 # waits (acc, tries, wait_ms, wait_said, step_s), who holds it, and long lists (their size only: a site list shrinks as sites stand).
 const SIG_SKIP := ["acc", "tries", "wait_ms", "wait_said", "step_s", "workers", "hitched", "last", "chk", "fails", "fails_day", "blow_tool"]
@@ -7353,6 +7361,9 @@ func _shaft_step(t: Dictionary, job: Dictionary) -> bool:
 
 	var dug: Dictionary = items.crew_shaft_dig(int(job["site"]), int(job["k"]), _pick_material(job))
 
+	if dug.has("goods") and not dug.has("open"):
+		_wear(t, job)   # the dig was a blow: only it wears the pick (a wait, a refusal or open ground does not, as a player's)
+
 	if dug.has("wait"):
 		_ground_wait(t, job)
 		return false
@@ -7391,10 +7402,17 @@ func _shaft_face(job: Dictionary) -> Vector2:
 
 
 # The best pick material among the order's miners ("stone" when none is known).
-func _pick_material(job: Dictionary) -> String:   # the pick this step's blow is struck with (the one _wear wore), as a player's own pick (review of the ore refresh)
-	var tool_id: String = _blow_tool_id(job)
+func _pick_material(job: Dictionary) -> String:   # the pick this step's blow is struck with (the one _wear wears after the dig), as a player's own pick (review of the ore refresh)
+	var tool_id: String = _next_tool(job)
 	var m: String = items.crew_tool_material(tool_id) if tool_id != "" else ""
 	return m if m != "" else "stone"
+
+
+# The tool a shaft or pit step's dig is struck with: the first unbroken one of its class held by the worker whose turn _wear takes next.
+func _next_tool(job: Dictionary) -> String:
+	var ws: Array = job.get("workers", [])
+	var rec: Dictionary = {} if ws.is_empty() else staff.get(str(ws[int(job.get("wear_i", 0)) % ws.size()]), {})
+	return _hand_tool(rec, _tool_kind(rec, job))
 
 
 # Whether any of the town's miners holds a pick that takes `metal`'s ore.
@@ -7626,7 +7644,11 @@ func _pit_step(t: Dictionary, job: Dictionary) -> bool:
 	var p: Vector2 = _pit_point(job, int(job["k"]))
 	var layer_m: float = float(job.get("layer_m", cfg.get("pit", {}).get("layer_m", 2.0)))
 	var y: float = _ground_at(p) - float(job["layer"]) * layer_m - layer_m * 0.5
-	var dug: Dictionary = items.crew_pit_dig(Vector3(p.x, y, p.y), _pick_material(job), int(cfg.get("dig_pits", {}).get("digs_a_sphere", 3)) if job.has("dig") else 0)   # a dig pit: shovel digs (server_mines takes no ore with a shovel)
+	var tier: int = items.crew_tool_tier(_next_tool(job)) if job.has("dig") else 1   # the shovel's tier adds to the soil yield, as a player's (digging.json tier_extra)
+	var dug: Dictionary = items.crew_pit_dig(Vector3(p.x, y, p.y), _pick_material(job), int(cfg.get("dig_pits", {}).get("digs_a_sphere", 3)) if job.has("dig") else 0, tier)   # a dig pit: shovel digs (server_mines takes no ore with a shovel)
+
+	if dug.has("goods") and not dug.has("open"):
+		_wear(t, job)   # the dig was a blow: only it wears the pick or shovel (a wait, a refusal or open ground does not, as a player's)
 
 	if dug.has("wait"):
 		_ground_wait(t, job)
@@ -10763,7 +10785,9 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 				stepped = true
 				_dirty = true   # saved when work was done, never every frame
 				job["acc"] = float(job["acc"]) - 1.0
-				_wear(t, job)
+				if _wears_a_step(job):
+					_wear(t, job)   # a shaft or pit wears its tool in its step, only on a dig
+
 				_credit(t, job)
 				var sig: int = _job_sig(job)
 				var went: String = str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", ""))
