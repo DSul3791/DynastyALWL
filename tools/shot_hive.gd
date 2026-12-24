@@ -16,7 +16,7 @@ const BasicLook := preload("res://src/client/basic_look.gd")
 
 const SIZE := Vector2i(1280, 720)
 const DROP_SCALE := 1.8    # inventory_view BASIC_DROP_SCALE
-const LIFT_M := 0.16       # inventory_view: row pos + 0.12, then _dress_item + 0.04
+const LIFT_M := -0.54      # inventory_view: row pos + 0.12, then _dress_item + 0.04, then down HIVE_HANG_M 0.7 for a hung hive
 const OFF_BARK_M := 0.12   # server_items._hive_row
 
 
@@ -104,7 +104,7 @@ func _init() -> void:
 		wanted += 1
 		var deg: float = deg_to_rad(float(bits[1]))
 		var look: Vector3 = outward.rotated(Vector3.UP, deg)
-		var aim: Vector3 = hive.position + Vector3(0.0, 0.42, 0.0)   # the middle of the combs (comb_hive rises about 0.85 m from its origin)
+		var aim: Vector3 = hive.position + Vector3(0.0, 0.31, 0.0)   # the middle of the combs
 		cam.global_position = Vector3(aim.x, 0.0, aim.z) + look * float(bits[2]) + Vector3(0.0, float(bits[3]), 0.0)
 		cam.look_at(aim, Vector3.UP)
 		await process_frame

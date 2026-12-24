@@ -3184,7 +3184,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			var long: Array = [0.30, 0.38, 0.44, 0.48, 0.42, 0.35, 0.28]
 			var deep: Array = [0.10, 0.12, 0.135, 0.14, 0.135, 0.12, 0.10]
 			var back: float = -0.067
-			var top: float = 0.475   # the longest comb's round end at the mesh origin, so a dropped or knocked-down hive lies on the ground (review 24 Dec: two thirds buried); hung, it reaches up from the row's spot
+			var top: float = 0.41   # the longest comb's round end at y -0.07, so a dropped hive (rested 0.12 m over the ground at the 1.8 scale) lies on the ground (review 24 Dec: two thirds buried); hung, inventory_view lowers it by HIVE_HANG_M round the row spot
 			for k in 7:
 				var z: float = (float(k) - 3.0) * 0.026
 				var x1: float = back + float(deep[k])
