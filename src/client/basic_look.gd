@@ -3184,14 +3184,14 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			var long: Array = [0.30, 0.38, 0.44, 0.48, 0.42, 0.35, 0.28]
 			var deep: Array = [0.10, 0.12, 0.135, 0.14, 0.135, 0.12, 0.10]
 			var back: float = -0.067
-			var top: float = 0.1
+			var top: float = 0.475   # the longest comb's round end at the mesh origin, so a dropped or knocked-down hive lies on the ground (review 24 Dec: two thirds buried); hung, it reaches up from the row's spot
 			for k in 7:
 				var z: float = (float(k) - 3.0) * 0.026
 				var x1: float = back + float(deep[k])
 				var bottom: float = top - float(long[k])
 				var wax: Color = Color.html(combs[k]).srgb_to_linear()
 				_tongue(parts, back, x1, top, bottom, z, 0.016, wax)
-				_tongue(parts, back + 0.004, x1 - 0.004, bottom + (x1 - back) * 0.55, bottom + 0.004, z, 0.018, Color.html("#f6eccc").srgb_to_linear())   # the fresh white lower end
+				_tongue(parts, back + 0.004, x1 - 0.004, bottom + (x1 - back) * 0.55, bottom + 0.004, z, 0.02, Color.html("#f6eccc").srgb_to_linear())   # the fresh white lower end
 			_box(parts, Vector3(0.022, 0.012, 0.17), Vector3(back + 0.011, top + 0.004, 0.0), Color.html("#5a3a1a").srgb_to_linear())   # the propolis seam on the bark, no wider than the combs
 			for k in 44:
 				var outer: bool = k % 4 != 3
@@ -4776,7 +4776,7 @@ static func _tongue(parts: Array, x0: float, x1: float, top: float, bottom: floa
 		st.add_vertex(Vector3(p.x, p.y, z + h))
 		st.add_vertex(Vector3(p.x, p.y, z - h))
 		st.add_vertex(Vector3(q.x, q.y, z - h))
-	parts.append([st.commit(), Transform3D.IDENTITY, color])
+	parts.append([st.commit_to_arrays(), Transform3D.IDENTITY, color])   # arrays, not a mesh: no upload and read-back per comb
 
 
 # A thin flat midrib bar for a leaf blade, along the leaf's local +X.
@@ -4846,11 +4846,11 @@ static func _surface_arrays(parts: Array, size: float) -> Array:
 	var indices: PackedInt32Array = PackedInt32Array()
 
 	for part in parts:
-		var arrays: Array = (part[0] as ArrayMesh).surface_get_arrays(0) if part[0] is ArrayMesh else (part[0] as PrimitiveMesh).get_mesh_arrays()
+		var arrays: Array = part[0] if part[0] is Array else ((part[0] as ArrayMesh).surface_get_arrays(0) if part[0] is ArrayMesh else (part[0] as PrimitiveMesh).get_mesh_arrays())   # an Array part is surface arrays already (_tongue)
 
 		# A part the renderer handed back no vertices for (the quick-key test, #772: a Nil vertex array) is left out, not a script error.
 		if arrays.size() < Mesh.ARRAY_MAX or not (arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array):
-			push_warning("basic_look: %s: a %s part came back without vertices (%d arrays); left out this time" % [_building, str(part[0].get_class()), arrays.size()])
+			push_warning("basic_look: %s: a %s part came back without vertices (%d arrays); left out this time" % [_building, ("Array" if part[0] is Array else str(part[0].get_class())), arrays.size()])
 			_short = true
 			continue
 
