@@ -104,6 +104,7 @@ E5. **Map, bridge and boat goals.** Done 22 Dec 2026 (round 2, thread "Build app
 14. **Housekeeping.** Do not delete anything without permission.
     - Old Lane A clones `testlane_a4` and `testlane_a6` are on Dave's PC (`E:\Software\godotDev`). **Dave only**: delete them, or let Lane A delete them.
 15. **Hot ground.** Done (coordinator decision, 19 Dec 2026): on hot desert sand on a hot day thirst runs 1.25x faster, and a cactus within 1 m pricks for 2 health every 3 s, never below 10 (warmth.json hot_ground). Not yet played. (Old W6.)
+16. **Shop-open lines name goods no longer sold.** Durgrim says "Picks, shovels, lamps and ore." (`data/npcs/dialogue/durgrim.json:83`), and Ithren says "Axes, saws, wedges and timber." (`ithren.json:83`). After #3007 Durgrim sells no shovel and Ithren sells no wedge, because `stone_shovel` and `stone_wedge` are retired. Change both lines, and remake their voice clips (`assets/audio/npc_voice/manifest.json`). Small fault (coordinator 24 Dec 2026): not urgent.
 
 ## Town runs itself (after the open mechanical work)
 
