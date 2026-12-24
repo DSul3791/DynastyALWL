@@ -42,9 +42,9 @@ Seeds (Dave 23 Nov 2026: "typical seeds weigh 5-7mg so you really need to fix th
 | 36 leaves | 0.7 |
 | 36 nettles | 0.7 |
 | 24 bark | 3.6 |
-| 100 berries | 0.5 |
+| 100 raspberries (2 g each) | 0.2 |
 | 12 stones | 12.0 |
-| **Total** | **26.8** |
+| **Total** | **26.5** |
 
 That is 64 percent of the free load, so a few dozen of each early gatherable does not slow the player. One thatch plant now weighs 0.4 to 1.2 kg instead of 3 to 9.
 
