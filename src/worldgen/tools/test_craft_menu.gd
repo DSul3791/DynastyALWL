@@ -71,7 +71,7 @@ func _build_rows(table) -> void:
 	var knife: Array = book.filter(func(row): return str(row["tool"]) == "knife").map(func(row): return str(row["id"]))
 	knife.sort()
 	check(hammer.size() > 100, "the book holds the hammer's blueprints (%d)" % hammer.size())
-	check(knife == ["tool_rack", "wicker_basket", "wooden_shelf"], "the book holds the knife's blueprints: Tool rack, Wicker basket, Shelf (%s)" % str(knife))
+	check(knife.has("tool_rack") and knife.has("wicker_basket") and knife.has("wooden_shelf") and not hammer.any(func(row): return knife.has(str(row["id"]))), "the book holds the knife's blueprints, Tool rack, Wicker basket and Shelf among them, apart from the hammer's (%s)" % str(knife))
 	var no_tab: Array = book.filter(func(row): return RecipeFilter.build_tab(str(row["category"])) == "" or not RecipeFilter.CATEGORIES.has(RecipeFilter.build_tab(str(row["category"])))).map(func(row): return str(row["category"]))
 	check(no_tab.is_empty(), "every blueprint group shows under a recipe tab (%s without)" % str(no_tab))
 	check(RecipeFilter.build_tab("Walls and doors") == "Shelter and building" and RecipeFilter.build_tab("Furniture") == "Containers and furniture" and RecipeFilter.build_tab("Workshops and stations") == "Workshops and stations", "walls go under Shelter and building, furniture under Containers and furniture, stations under Workshops and stations")

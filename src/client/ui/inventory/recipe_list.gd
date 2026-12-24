@@ -634,6 +634,11 @@ func _builds_step(t0: int) -> bool:
 
 	_build_key = str(_pass["build_key"])
 	_pass.erase("build_rows")
+
+	if not _picked_build.is_empty() and not _build_buttons.has(str(_picked_build.get("id", ""))):
+		_picked_build = {}   # a tab or a search took its row away: the recipe card comes back (town review should-fix)
+		_refresh_detail()
+
 	return true
 
 
@@ -685,7 +690,7 @@ func select_build(row: Dictionary) -> void:
 	_refresh_detail()
 
 
-# Which hammer a blueprint needs, in words: "Any hammer" for hammer 1, else the lowest-tier hammer that is strong enough ("Needs a Bronze hammer or better").
+# Which hammer a blueprint needs, in words (the same tier rule as the server's _hammers_for: a hammer's "tier" against the blueprint's "hammer"): "Any hammer" for hammer 1, else the lowest-tier hammer that is strong enough ("Needs a Bronze hammer or better").
 func hammer_words(level: int) -> String:
 	if level <= 1:
 		return "Any hammer"
