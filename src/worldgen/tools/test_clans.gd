@@ -327,8 +327,15 @@ func upkeep_tests() -> void:
 	playing = [1, 2, 3]
 	at = {1: Vector3(1000.0, 0.0, 0.0), 2: Vector3(1005.0, 0.0, 0.0), 3: Vector3(1200.0, 0.0, 0.0)}
 	u.now_s = func() -> float: return unix
-	u.others_in = func(_key: String, _centre: Vector3, _r: float) -> bool: return false
+	var asked_r: Array = [0.0]
+	u.others_in = func(_key: String, _centre: Vector3, r: float) -> bool:
+		asked_r[0] = r
+		return false
 	u.camp_near = func(_spot: Vector3, _reach: float) -> bool: return false
+	var paid_in: Array = []
+	u.town_pay_in = func(x: float, _z: float, copper: int, _line: String) -> String:
+		paid_in.append(copper)
+		return "Ashford" if x < 1100.0 else ""
 	u.take_coins = func(_peer: int, copper: int) -> bool:
 		if copper > purse:
 			return false
@@ -345,12 +352,14 @@ func upkeep_tests() -> void:
 	var elm: String = u._member_of["ka"]
 	act(u, 1, Net.CLAN_CLAIM)
 	check(int(pages[1]["land"][6]) == 7 and int(pages[1]["land"][7]) == 2, "a new claim is paid 7 days; 30 m land costs 2 copper a day")
+	check(is_equal_approx(float(asked_r[0]), 40.0), "a claim keeps land_clear_m 10 m from other players' things too (30 + 10 asked, %.1f)" % float(asked_r[0]))
 	purse = 5
 	act(u, 2, Net.CLAN_PAY, "", "7")
 	check(purse == 5 and last_said(2).contains("14 copper"), "Bob cannot pay 7 days with 5 copper")
 	purse = 100
 	act(u, 2, Net.CLAN_PAY, "", "7")
 	check(purse == 86 and int(pages[2]["land"][6]) == 14, "a member who is not an elder pays 7 days for 14 copper")
+	check(paid_in == [14] and last_said(2).contains("goes to Ashford"), "land on a town's reserved land pays its upkeep into that town's funds, and the clan hears where")
 	act(u, 2, Net.CLAN_PAY, "", "30")
 	check(purse == 54 and int(pages[2]["land"][6]) == 30, "paid ahead 30 days at most: only 16 more days are taken")
 	unix += 31.0 * 86400.0

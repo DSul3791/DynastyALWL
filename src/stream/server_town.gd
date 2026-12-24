@@ -1240,6 +1240,28 @@ func town_of(id: String) -> Dictionary:
 	return {}
 
 
+# G13 clan land upkeep (server_clans PAY, slice 4 item 4): land that lies on a town's reserved land pays its upkeep into that town's funds.
+# The nearest town whose reserve_m holds x, z takes the copper; its name comes back, "" when no town's land holds it.
+func pay_in(x: float, z: float, copper: int, line: String) -> String:
+	var best: Dictionary = {}
+	var best_d: float = INF
+
+	for t in towns:
+		var d: float = Vector2(x - float(t["x"]), z - float(t["z"])).length()
+
+		if d <= float(t.get("reserve_m", 0.0)) and d < best_d:
+			best = t
+			best_d = d
+
+	if best.is_empty() or copper <= 0:
+		return ""
+
+	best["funds_copper"] = int(best.get("funds_copper", 0)) + copper
+	_log(best, line)
+	_dirty = true
+	return str(best.get("name", ""))
+
+
 # A staff member's own place by the hall: its role's offset, workers side by side.
 func stand_spot(rec: Dictionary) -> Vector3:
 	var t: Dictionary = town_of(str(rec["town"]))

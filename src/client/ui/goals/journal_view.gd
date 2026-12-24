@@ -549,8 +549,8 @@ func _show_clan() -> void:
 			_right.add_child(_text("Upkeep: %d copper a day. Paid for %d more days." % [int(land[7]), int(land[6])] if int(land[6]) > 0 else "Upkeep: %d copper a day. It is not paid: others may build on the land." % int(land[7]), 20, ArtKit.CREAM if int(land[6]) > 0 else ArtKit.GOLD_BRIGHT))
 			var pay: HBoxContainer = HBoxContainer.new()
 			pay.add_theme_constant_override("separation", 30)
-			pay.add_child(_one_line(_link("Pay 1 day", func() -> void: _clan_do(Net.CLAN_PAY, "", "1"))))
 			pay.add_child(_one_line(_link("Pay 7 days", func() -> void: _clan_do(Net.CLAN_PAY, "", "7"))))
+			pay.add_child(_one_line(_link("Pay up to 30 days", func() -> void: _clan_do(Net.CLAN_PAY, "", "30"))))   # 30 = land_most_days: the server pays only the days left to it (plan pass 4)
 			_right.add_child(pay)
 
 		if elder and bool(land[2]):

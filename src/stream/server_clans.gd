@@ -63,6 +63,7 @@ var town_near: Callable         # (x, z, reach_m) -> bool: a town's built circle
 var others_in: Callable         # (key, Vector3 centre, r) -> bool: something owned by a player outside key's clan stands within r (server_items)
 var take_coins: Callable       # (peer, copper) -> bool: takes copper out of the player's purse, all or nothing (server_items.take_coins)
 var cover_at: Callable         # (Vector3) -> float: 1.5 or more under a built roof or in a cave (terrain_server _cover_at); unset: halls are not checked
+var town_pay_in: Callable      # (x, z, copper, line) -> String: a town whose reserved land holds x, z takes the copper into its funds and its name comes back; "" none (server_town.pay_in)
 var roofed: Callable           # (peer) -> bool: the player stands under a built roof (server_items cover_at); unset: never (no hall)
 var camp_near: Callable = func(at: Vector3, reach_m: float) -> bool: return Vector2(at.x, at.z).distance_to(NpcCamp.tree_spot()) <= reach_m or NpcCamp.within_keep(at)
 
@@ -296,13 +297,14 @@ func act(peer: int, kind: int, who: String, text: String) -> void:
 				return
 
 			land["paid_to"] = maxf(float(land.get("paid_to", now)), now) + days * DAY_S
+			var town: String = str(town_pay_in.call(float(land["x"]), float(land["z"]), cost, "%s paid %d copper of land upkeep" % [str(mine["name"]), cost])) if town_pay_in.is_valid() else ""   # land on a town's reserved land pays that town (slice 4 item 4)
 			land.erase("unkept")
 
 			if float(land["paid_to"]) - now > WARN_DAYS * DAY_S:
 				land.erase("warned")
 
 			_dirty = true
-			_tell_clan(id, CLAN, "", "%s paid %d copper: the clan's land is kept %s more." % [_name(peer), cost, _days(days)])
+			_tell_clan(id, CLAN, "", "%s paid %d copper: the clan's land is kept %s more.%s" % [_name(peer), cost, _days(days), " The copper goes to %s, whose land it lies on." % town if town != "" else ""])
 		HALL:
 			var at: Variant = position_of.call(peer)
 			var land: Dictionary = mine.get("land", {})
@@ -373,8 +375,8 @@ func _circle_why(key: String, id: String, spot: Vector3, r: float) -> String:
 	if camp_near.is_valid() and bool(camp_near.call(spot, float(cfg["land_camp_m"]))):
 		return "That is too close to a camp. Claim land at least %d m from the traders' camp and outside every camp's ground, so new players have room to build." % int(cfg["land_camp_m"])
 
-	if others_in.is_valid() and bool(others_in.call(key, spot, r)):
-		return "Someone outside the clan has things on this land. Claim land where only your clan's things stand."
+	if others_in.is_valid() and bool(others_in.call(key, spot, r + float(cfg.get("land_clear_m", 10.0)))):   # a neighbour keeps room round their things (plan pass 2)
+		return "Someone outside the clan has things on this land or within %d m of it. Claim land where only your clan's things stand." % int(cfg.get("land_clear_m", 10.0))
 
 	return ""
 
@@ -393,7 +395,7 @@ func land_why(key: String, spot: Vector3) -> String:
 		if town_near.is_valid() and bool(town_near.call(spot.x, spot.z, 0.0)):
 			return ""
 
-		return "This is the land of the clan %s. Only its members build here." % clans[id]["name"]
+		return "This is the land of the clan %s. Only its members build here. Ask one of them to invite you." % clans[id]["name"]
 
 	return ""
 

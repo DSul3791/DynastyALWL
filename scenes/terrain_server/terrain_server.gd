@@ -580,6 +580,7 @@ func _ready() -> void:
 	clans.roofed = func(peer: int) -> bool: return items._peer_pos.has(peer) and items.cover_at.is_valid() and float(items.cover_at.call(items._peer_pos[peer])) >= 1.5   # a clan hall stands under a built roof (G13 slice 2)
 	clans.take_coins = items.take_coins   # a member pays the clan land's upkeep from their purse (G13 slice 3)
 	clans.cover_at = _cover_at   # a clan hall's roof is checked each real hour (G13 slice 4)
+	clans.town_pay_in = func(x: float, z: float, copper: int, line: String) -> String: return town_work.pay_in(x, z, copper, line) if town_work != null else ""   # upkeep of land on a town's reserve goes to that town (G13 slice 4)
 	clans.town_near = func(x: float, z: float, reach_m: float) -> bool:   # town_work is made later in _ready: read when a claim or a build asks
 		if town_work == null:
 			return false
