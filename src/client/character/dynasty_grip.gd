@@ -29,6 +29,7 @@ var _axes: Array = [-1, -1]      # each hand bone's own axis that runs along the
 var _thick: Array = [-1, -1]     # and the one that runs through the palm (back of the hand to the palm)
 var _fist_mesh: MeshInstance3D   # the body mesh whose "fist_r" / "fist_l" shapes (dynasty_shapes.gd FISTS) close the fingers (QA #63, #193)
 var _fist_shapes: Array = [-1, -1]
+var runs: int = 0               # how many times the modifier has run (test_hand_grip reads it)
 
 
 # The hand bone's scale for a closed share `c` (0 open, 1 closed): shorter along `along`, thicker along `thick`.
@@ -61,6 +62,7 @@ static func holds(mount: Node3D) -> bool:
 
 
 func _process_modification_with_delta(delta: float) -> void:
+	runs += 1
 	var s: Skeleton3D = get_skeleton()
 
 	if s == null or body == null or not is_instance_valid(body):
