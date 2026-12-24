@@ -294,6 +294,8 @@ var skill_rows: Array = []                  # [[skill index, working level, rust
 const InnerSettingsScript := preload("res://src/client/inner_voice_settings.gd")
 var inner_settings = InnerSettingsScript.new()   # Esc > Settings > Inner voice: hints and dialogue switches (inner_voice_settings.gd)
 var thought_event: Callable = Callable()     # (line id, kind) when the inner voice speaks: Sounds plays inner_voice/<line id>.ogg if it exists
+var thoughts_held: bool = false              # QA #208: true while the Joining window shows; inner voice lines wait and play once the player has landed
+var _held_thoughts: Array = []               # [line id, text, kind] held while thoughts_held
 var _thought_label: Label
 var _thought_until_msec: int = 0
 var worn: PackedInt32Array = PackedInt32Array()   # item number per worn position (clothing.json worn, "slot:layer"), 0 = nothing (protocols 40, 107)
@@ -8800,11 +8802,32 @@ func _on_thought(line_id: String, text: String, kind: String) -> void:
 	if not inner_settings.allows(kind):
 		return      # the player switched this kind of line off (the symptom message itself is not a line of the voice)
 
+	if thoughts_held:
+		_held_thoughts.append([line_id, text, kind])   # QA #208: not under the Joining window; release_thoughts plays it on landing
+		return
+
 	_thought_label.text = "(%s)" % KeyBindings.localize(text)   # hints from the server name the default keys ("press E to drink"): show the bound ones (#319)
 	_thought_until_msec = Time.get_ticks_msec() + 5500
 
 	if thought_event.is_valid():
 		thought_event.call(line_id, kind)
+
+
+# The player has landed (the Joining window closed): the held inner voice lines play now, one every THOUGHT_GAP_S, with their subtitles.
+const THOUGHT_GAP_S := 6.0
+
+func release_thoughts() -> void:
+	thoughts_held = false
+	var lines: Array = _held_thoughts
+	_held_thoughts = []
+
+	for i in lines.size():
+		var row: Array = lines[i]
+
+		if i == 0:
+			_on_thought(str(row[0]), str(row[1]), str(row[2]))
+		else:
+			get_tree().create_timer(THOUGHT_GAP_S * i).timeout.connect(_on_thought.bind(str(row[0]), str(row[1]), str(row[2])))   # a bound method, not a lambda: a view freed within the gap (the player left) is skipped, not an error
 
 
 # A skill's working level (0..100, the server's working_level) from the last skills message; 0 when it has never been practised.
