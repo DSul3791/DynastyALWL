@@ -17,6 +17,7 @@ const PACE_MSEC := 250
 const FLAG := "board_word"
 const MAX_CHOICES := 9   # the client's talk window (dialogue_view.gd MAX_CHOICES)
 const TALK_PATH := "res://data/npcs/town_talk.json"   # as ServerTown.TALK_PATH
+const TownAdminTalk := preload("res://src/stream/town_admin_talk.gd")   # Tom's ledger and work list pages (effect hands them over)
 const TownYardBuy := preload("res://src/stream/town_yard_buy.gd")   # Tom buys logs and stone at the yard from day 1 (town founding review S4)
 
 var _host: WeakRef   # ServerTown holds this helper: a weak link back, so the two never keep each other alive
@@ -203,6 +204,9 @@ func add_choices(role: String, tree: Dictionary) -> void:
 
 # A staff member's board effect (ServerDialogue {"board": what}): what she or he says back.
 func effect(peer: int, npc_id: String, what: String) -> String:
+	if TownAdminTalk.handles(what):
+		return town.admin_talk.effect(peer, npc_id, what)   # Tom's ledger and work list pages for an admin (town_admin_talk.gd)
+
 	var rec: Dictionary = town.staff.get(npc_id, {})
 	var t: Dictionary = town.town_of(str(rec.get("town", "")))
 
