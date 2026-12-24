@@ -8902,6 +8902,22 @@ func crew_trap_set(item_id: String, at: Vector3, town_id: String) -> Dictionary:
 	return {"why": _crew_said if _crew_said != "" else "refused"}
 
 
+# The hunter takes up a set town trap `id` of town `town_id` by hand, as a player's take-down (_take_down: the kit back, the piece out of the
+# world; a pit trap that dug its pit gives no kit, its shovel used up). Town audit 22 Dec 2026 #4: a snare or pit inside the circle after the
+# town grows. The kit's number; 0 when it was taken up with no kit back; -1 when it is gone or not that town's trap.
+func crew_trap_take(id: int, town_id: String) -> int:
+	var it: Dictionary = _items.get(id, {})
+
+	if not _traps.is_snare(it) or str(it["struct"].get("owner", "")) != "town:" + town_id:
+		return -1
+
+	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
+	var kit: int = 0 if bool(it["struct"].get("dug", false)) else table.number_of(str(def.get("kit", "")))
+	_road_near.append(it["pos"])   # the players near it see it go
+	_remove_struct(id, it, def)
+	return maxi(kit, 0)
+
+
 # The hunter's check of a set town snare: the come-back roll for the time since the last look (as a player who comes back), then its whole
 # catch taken (the snare set again where it stands). The whole item's number, 0 for no catch, -1 when the snare is gone (taken or broken).
 func crew_snare_check(id: int) -> int:
@@ -34485,8 +34501,8 @@ func _sow_cell(peer: int, bed: Dictionary, key: String, crop_id: String) -> void
 # Water from the pack's containers on the bed (GOALS-REPAIR GA-04, A-3; garden moisture, Dave 19 Nov 2026): each pour is up to a bucket (crops.json
 # moisture pour_ml, 8 L) and never more than the soil has room for; its litres become moisture over the bed's store (PlotWater.pour, the same litres as
 # piped water: a 1 m bed's 8 L bucket is 32 percent, a 2 x 2 plot's 8). There is no daily limit: a soil wet through takes no more. The water comes
-# first from the container in hand (`held`, the pack slot the client names, -1 for none: when named it must hold a filled container, else the pour is
-# refused), then from the pack's other containers. Every refusal says why (a notice) and takes nothing.
+# from the container in hand only (`held`, the pack slot the client names: it must hold a filled container, else the pour is refused; QA #213), or with
+# none named (-1) from the pack's containers. Every refusal says why (a notice) and takes nothing; a pour says how many litres went in.
 func water_bed(peer: int, inv, bed_id: int, held: int = -1) -> bool:
 	var bed: Dictionary = _bed_at(bed_id)
 
@@ -34513,7 +34529,8 @@ func water_bed(peer: int, inv, bed_id: int, held: int = -1) -> bool:
 		return false
 
 	var room_ml: int = int(ceil((100.0 - pct) * per_pct * 1000.0))
-	var ml: int = mini(mini(maxi(int(_moisture_cfg.get("pour_ml", 8000)), 1), room_ml), inv.liquid_ml())
+	var have_ml: int = mini(inv.wear[held], _container_cap(inv.numbers[held])) if held >= 0 else inv.liquid_ml()   # QA #213: a container in hand pours only itself; the pack's other water stays
+	var ml: int = mini(mini(maxi(int(_moisture_cfg.get("pour_ml", 8000)), 1), room_ml), have_ml)
 
 	if ml <= 0:
 		if inv.count_of(table.number_of("sea_water")) > 0:
@@ -34524,7 +34541,10 @@ func water_bed(peer: int, inv, bed_id: int, held: int = -1) -> bool:
 		return false
 
 	inv.drain_liquid(ml, held)
-	_plot_water[_bed_key(bed["pos"])] = [PlotWater.pour(pct, float(ml) / 1000.0, per_pct), float(game_seconds.call()) if game_seconds.is_valid() else 0.0]
+	var now_pct: float = PlotWater.pour(pct, float(ml) / 1000.0, per_pct)
+	_plot_water[_bed_key(bed["pos"])] = [now_pct, float(game_seconds.call()) if game_seconds.is_valid() else 0.0]
+	var litres: Callable = func(x: int) -> String: return String.num(float(x) / 1000.0, 0 if x % 1000 == 0 else 1)   # 2000 -> "2", 12500 -> "12.5"
+	_say(peer, "You pour %s L of water. The soil is now %d%% wet (it holds %s L)." % [litres.call(ml), int(floor(now_pct)), litres.call(roundi(100.0 * per_pct * 1000.0))])   # QA #213: says how much went in, so a small jug emptied on a dry bed makes sense
 	_water_dirty = _water_dirty or not _water_kind.is_empty()   # a piped plot's room changed
 	_dirty = true
 	return true

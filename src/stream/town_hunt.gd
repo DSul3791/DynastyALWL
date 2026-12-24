@@ -39,6 +39,7 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 		h["i"] = 0
 		town._dirty = true
 
+	_regrown(t, h, hc)   # the town grew: his spots inside it leave the line (before `pits` is read)
 	var pits: Array = h.get("pits", [])   # [[x, z, cover id or 0, rim y], ...] on deer runs (T4c)
 	var pits_want: int = int(hc.get("pits", 1)) + (1 if float(rec.get("skills", {}).get("tracking", 0.0)) >= float(hc.get("track_more_pit", 30.0)) else 0)
 
@@ -47,6 +48,11 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 		h["pits"] = pits
 		h["pits_day"] = town._day(town._now())
 		town._dirty = true
+
+	var taking: Dictionary = _take_up(t, rec, npc, h)
+
+	if not taking.is_empty():
+		return taking
 
 	var making: Dictionary = _make_snares(t, rec, npc, h, hc)
 
@@ -92,6 +98,89 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 		h["round_day"] = town._day(town._now())
 		h["pits"] = pits.filter(func(p): return (p as Array).size() < 5 or int(p[4]) != 2)
 
+	town._dirty = true
+	return {"work": true}
+
+
+# The town grew (radius_m, town audit 22 Dec 2026 #4): his snare and pit spots inside the new circle leave his line. A set trap there goes on
+# his take-up list (h.up); new snare spots outside the circle fill the line again (line_spots, apart_m from the snares and pits he keeps); the pits are
+# looked for again by plan's own pit step.
+func _regrown(t: Dictionary, h: Dictionary, hc: Dictionary) -> void:
+	var r: float = float(t.get("radius_m", town.cfg.get("radius_m", 200.0)))
+
+	if not t.has("centre") or is_equal_approx(float(h.get("line_r", -1.0)), r):
+		return
+
+	h["line_r"] = r
+	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+	var up: Array = h.get("up", [])
+	var inside: Callable = func(q): return Vector2(float(q[0]), float(q[1])).distance_to(stone) < r
+	var gone: int = 0
+
+	for key in ["line", "pits"]:
+		var kept: Array = []
+
+		for s in h.get(key, []):
+			if not inside.call(s):
+				kept.append(s)
+				continue
+
+			gone += 1
+
+			if int(s[2]) > 0:
+				up.append([s[0], s[1], s[2], key])
+
+		h[key] = kept
+
+	if gone == 0:
+		return
+
+	h["up"] = up
+	h["i"] = 0
+	h["pits_day"] = -1
+	var line: Array = h["line"]
+
+	for s in line_spots(t):
+		if line.size() >= int(hc.get("snares", 6)):
+			break
+
+		if not (line + (h["pits"] as Array)).any(func(q): return Vector2(float(q[0]), float(q[1])).distance_to(Vector2(float(s[0]), float(s[1]))) < float(hc.get("apart_m", 15.0))):
+			line.append(s)
+
+	town._log(t, "The town grew: %d trap spots are inside it now; the hunter takes up the traps there" % gone)
+	town._dirty = true
+
+
+# His take-up list (_regrown), in person: he walks to each trap, takes a snare's catch first (as on his round), then takes the trap up by hand
+# (ServerItems.crew_trap_take, a player's take-down). A snare or a cover set over an old hole goes back to his hands; a cover that dug its pit gives none, as for a player.
+func _take_up(t: Dictionary, rec: Dictionary, npc: Dictionary, h: Dictionary) -> Dictionary:
+	var up: Array = h.get("up", [])
+
+	if up.is_empty() or town.items == null:
+		return {}
+
+	var s: Array = up[0]
+	var at: Vector3 = town._v3(Vector2(float(s[0]), float(s[1])))
+
+	if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > 1.5:
+		return {"goal": town._via_road(rec, npc, at), "mps": 1.6}
+
+	_pick_left(t, rec, h, at)   # what he left on a pile here goes with him
+
+	if str(s[3]) == "line":
+		var got: int = town.items.crew_snare_check(int(s[2]))
+
+		if got > 0:
+			_carry_or_leave(t, rec, h, str(town.items.town_item_id(got)), got, 1, at)
+			h["caught"] = int(h.get("caught", 0)) + 1
+			rec["earned"] = float(rec.get("earned", 0.0)) + float(town.cfg.get("hunt", {}).get("catch_copper", 4.0))   # pay by output, as on his round
+			town._log(t, "%s took a %s from a snare" % [str(rec.get("name", "")), str(town.items.town_item_id(got)).replace("_", " ")])
+
+	if int(town.items.crew_trap_take(int(s[2]), str(t["id"]))) > 0:
+		var k: String = "held" if str(s[3]) == "line" else "pit_kits"
+		h[k] = int(h.get(k, 0)) + 1   # the snare, or a pit cover set over an old hole (not dug), back in his hands
+
+	up.remove_at(0)
 	town._dirty = true
 	return {"work": true}
 
