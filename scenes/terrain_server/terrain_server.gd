@@ -1116,9 +1116,9 @@ func _ready() -> void:
 
 		if animals.last_dead.has("named") and trade != null and trade.named_beasts != null:
 			trade.named_beasts.died(peer, animals.last_dead)   # a named beast: its killer is owed Edda's pay (server_named_beasts.gd)
-			animals.last_dead.erase("named")
 
-		items.make_carcass(sp, pos, peer, animals.last_dead)   # the animal's own look lies there (server_animals dead_body_of)
+		items.make_carcass(sp, pos, peer, animals.last_dead)   # the animal's own look lies there (server_animals dead_body_of); a player's kill of a named beast names its head (G10 slice 3)
+		animals.last_dead.erase("named")
 		items.trophy_kill(peer, sp)   # island hunting records (G10)
 		animals.last_dead = {}
 	@warning_ignore("confusable_local_declaration")
@@ -1303,6 +1303,7 @@ func _ready() -> void:
 	dialogue.temple = town_work.temple.talk   # the temple keeper's meal and gifts (town_temple.gd)
 	dialogue.board_talk = town_work.board.talk   # the town job board's page (town_board.gd; town audit 23 Dec 2026: lost in merge a36407023)
 	dialogue.board_effect = town_work.board.effect   # board jobs handed in to staff
+	dialogue.family = town_work.family.effect   # NPC families F3: "Your family?" and "Give a gift" (town_family.gd)
 	dialogue.sick_talk = town_work.healer.talk   # a sick town person and their cures (town_healer.gd)
 	town_work.add_talk_all()   # the town staff's talk by role (Dave 21 Dec 2026)
 	clans.town_name = func(peer: int, raw: String) -> String: return town_work.rename(str(items.key_of(peer)), items.position_of(peer), raw, admin.is_admin(items.key_of(peer)))   # "/townname" in chat (town founding review S6)

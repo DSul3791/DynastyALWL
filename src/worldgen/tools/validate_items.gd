@@ -780,6 +780,11 @@ func _init() -> void:
 			want_item.call(String(row[0]), "carcass.json %s" % species_id)
 			obtainable[String(row[0])] = true
 
+	# Trophy heads (G10 slice 3): the last knife blow on the carcass of a trophies.json "heads" species gives one (server_items _give_head).
+	for species_id in _read("trophies.json").get("heads", {}):
+		if _read("carcass.json").get("species", {}).has(species_id):
+			obtainable["trophy_head"] = true
+
 	# Trapping (Dave 25 Nov 2026): E on a trap holding its catch gives the whole animal (traps.json whole_items); each names an item whose
 	# carcass_of is that species, which has a carcass.json row (laid down it is that carcass again).
 	var traps_parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/traps.json"))

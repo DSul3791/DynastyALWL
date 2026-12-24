@@ -8954,6 +8954,27 @@
 				"look_alikes": [],
 				"note": "Placed piece: row states 640 (shut) and 641 (open), as window_shutters for a Window 2x2 (blueprint 515). Take-down refunds its cost."
 			},
+			"trophy_head": {
+				"number": 1824,
+				"name": "Trophy head",
+				"description": "The head of a big game animal you hunted. Hang it on a Head mount.",
+				"kind": "material",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"value": 8,
+				"note": "G10 slice 3: one from the last knife blow on a trophy species' carcass (trophies.json heads). Instance trophy [animal, hunter, named beast, kill day] and g (its real weight). Never spoils."
+			},
+			"head_mount": {
+				"number": 1825,
+				"name": "Head mount",
+				"description": "A board for the wall that holds one hunted head. Visitors see who took it.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 645, hung with the hammer (blueprint 517), snug on a wall (TODO G10 slice 3). A one-head trophy store as the Fish mount. Take-down refunds its cost."
+			},
 			"fish_mount": {
 				"number": 1815,
 				"name": "Fish mount",

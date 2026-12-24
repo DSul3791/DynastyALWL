@@ -77,6 +77,10 @@
 					"text": "I am {name}. I run {town}. I pay the workers and sell our goods to the traders.",
 					"choices": [
 						{
+							"text": "Your family?",
+							"goto": "family"
+						},
+						{
 							"text": "Anything else?",
 							"goto": "post"
 						},
@@ -168,6 +172,46 @@
 							"goto": "bye"
 						}
 					]
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
@@ -239,6 +283,10 @@
 					"text": "I am {name}, the planner. I pick where the roads, the yard and the buildings go.",
 					"choices": [
 						{
+							"text": "Your family?",
+							"goto": "family"
+						},
+						{
 							"text": "Anything else?",
 							"goto": "post"
 						},
@@ -285,6 +333,46 @@
 						}
 					],
 					"end": true
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
@@ -356,6 +444,10 @@
 					"text": "I work for {town}. I make tools, clear trees and build the roads.",
 					"choices": [
 						{
+							"text": "Your family?",
+							"goto": "family"
+						},
+						{
 							"text": "Anything else?",
 							"goto": "post"
 						},
@@ -402,6 +494,46 @@
 						}
 					],
 					"end": true
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
@@ -473,6 +605,10 @@
 					"text": "I dig stone and ore for {town}.",
 					"choices": [
 						{
+							"text": "Your family?",
+							"goto": "family"
+						},
+						{
 							"text": "Anything else?",
 							"goto": "post"
 						},
@@ -519,6 +655,46 @@
 						}
 					],
 					"end": true
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
@@ -590,6 +766,10 @@
 					"text": "I saw logs into lumber at the town sawmill.",
 					"choices": [
 						{
+							"text": "Your family?",
+							"goto": "family"
+						},
+						{
 							"text": "Anything else?",
 							"goto": "post"
 						},
@@ -636,6 +816,46 @@
 						}
 					],
 					"end": true
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
@@ -707,6 +927,10 @@
 					"text": "I drive the town wagon. I bring stone and ore from the digs to the yard.",
 					"choices": [
 						{
+							"text": "Your family?",
+							"goto": "family"
+						},
+						{
 							"text": "Anything else?",
 							"goto": "post"
 						},
@@ -753,6 +977,46 @@
 						}
 					],
 					"end": true
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
@@ -824,6 +1088,10 @@
 					"text": "I am the town smith. I make nails, hinges and tools.",
 					"choices": [
 						{
+							"text": "Your family?",
+							"goto": "family"
+						},
+						{
 							"text": "Anything else?",
 							"goto": "post"
 						},
@@ -870,6 +1138,46 @@
 						}
 					],
 					"end": true
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
@@ -963,6 +1271,10 @@
 					"text": "I keep the warehouse. Every good goes in its own crate.",
 					"choices": [
 						{
+							"text": "Your family?",
+							"goto": "family"
+						},
+						{
 							"text": "Anything else?",
 							"goto": "post"
 						},
@@ -1012,6 +1324,46 @@
 				},
 				"funds": {
 					"text": "Thin, friend. The town cannot pay wages. The crew works unpaid. Buy from my crates or bring the job board's wants: every copper goes to the town.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
 					"choices": [
 						{
 							"text": "Anything else?",
@@ -1083,6 +1435,10 @@
 					"text": "I keep the peace and walk the roads of {town}.",
 					"choices": [
 						{
+							"text": "Your family?",
+							"goto": "family"
+						},
+						{
 							"text": "Anything else?",
 							"goto": "post"
 						},
@@ -1120,6 +1476,46 @@
 						}
 					],
 					"end": true
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
@@ -1323,6 +1719,10 @@
 					],
 					"choices": [
 						{
+							"text": "Your family?",
+							"goto": "family"
+						},
+						{
 							"text": "Anything else?",
 							"goto": "post"
 						},
@@ -1421,6 +1821,46 @@
 						}
 					],
 					"end": true
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
@@ -1492,6 +1932,10 @@
 					"text": "I farm the town's field for {town}. Roots and grain go to the town's store.",
 					"choices": [
 						{
+							"text": "Your family?",
+							"goto": "family"
+						},
+						{
 							"text": "Anything else?",
 							"goto": "post"
 						},
@@ -1539,6 +1983,46 @@
 						}
 					],
 					"end": true
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
@@ -1614,6 +2098,10 @@
 						"A quiet place. We feed the hungry and listen to the troubled. We ask for nothing."
 					],
 					"choices": [
+						{
+							"text": "Your family?",
+							"goto": "family"
+						},
 						{
 							"text": "Anything else?",
 							"goto": "post"
@@ -1762,6 +2250,46 @@
 						}
 					],
 					"end": true
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		}
