@@ -1249,7 +1249,7 @@ func _test_houses() -> void:
 	funds = int(t["funds_copper"])
 	town._pay_inn(t, ann)
 	check(town.family.relief(t, "house_1") and int(t["homes"]["house_1"]["owed"]) == 597 and int(t["funds_copper"]) == funds, "in relief the mortgage pauses: nothing owed is paid (#3030 review)")
-	town.staff[tom]["purse"] = tom_purse
+	town.staff[tom]["purse"] = tom_purse0
 	ann["purse"] = purse - 3
 	# NPC families F2c: an old house whose couple wants children gets the family plan's child beds as an order; when it stands, 4 beds.
 	t["homes"]["house_1"]["plan"] = "old"
