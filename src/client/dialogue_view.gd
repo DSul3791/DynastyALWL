@@ -8,6 +8,7 @@ const SmithingRules := preload("res://src/shared/smithing_rules.gd")
 const TradePrices := preload("res://src/shared/trade_prices.gd")   # the server's own price sums (server_trade.gd)
 const KeyBindings := preload("res://src/client/key_bindings.gd")
 const ArtKit := preload("res://src/client/ui/art_kit.gd")
+const TownBook := preload("res://src/client/town_book.gd")   # Tom's ledger book over the talk (protocol 207)
 const FONT_PX := 20
 const MAX_CHOICES := 9   # keys 1 to 9; Hob's list reaches 8 with quests open, and a sixth answer used to be cut off
 
@@ -59,6 +60,7 @@ var _choices: VBoxContainer = null
 var _npc_id: String = ""
 var _count: int = 0
 var _ends: bool = false
+var _book = TownBook.new()   # Tom's ledger: shown in place of the talk window until Back or Close
 
 
 func setup(net_ref, items_ref, npc_view_ref, layer: CanvasLayer, player_pos: Callable) -> void:
@@ -72,6 +74,7 @@ func setup(net_ref, items_ref, npc_view_ref, layer: CanvasLayer, player_pos: Cal
 	net.inventory_slots_received.connect(func(_b): _refresh_shop())
 	net.inventory_full_received.connect(func(_b): _refresh_shop())   # a sale that shrinks the pack comes as the whole pack (protocol 116)
 	net.notice_received.connect(_on_notice)
+	net.town_book_received.connect(_on_book)
 	items.register_interactable("npc", 25, _probe)
 	items.dialogue_key = _key
 	items.dialogue_close = close
@@ -148,6 +151,25 @@ func _build(layer: CanvasLayer) -> void:
 	box.add_child(_extras_button)
 	layer.add_child(_panel)
 	_build_shop(layer)
+	_book.build(layer, (ArtKit.HOTBAR_TRAY.position.y - 12.0) / 1080.0)
+	_book.on_back = _book_back
+	_book.on_close = close
+	_book.name_of = func(id: String) -> String: return items.table.name_of(items.table.number_of(id)) if items.table.has_id(id) else ""
+
+
+func _book_back() -> void:
+	_book.hide()
+	_panel.visible = items.dialogue_open and _npc_id != ""
+
+
+# Tom's ledger (town_book, protocol 207): the book opens over the talk; Tom's line waits behind it (Back shows it).
+func _on_book(pages: Dictionary) -> void:
+	_panel.visible = false
+	_book.open(pages, "Close (%s)" % KeyBindings.label("interact"))
+
+	if not items.dialogue_open:
+		items.dialogue_open = true
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func _on_say(npc_id: String, npc_name: String, text: String, voice_id: String, choices: PackedStringArray, ends: bool) -> void:
@@ -194,7 +216,7 @@ func _on_say(npc_id: String, npc_name: String, text: String, voice_id: String, c
 	if _extras_button != null:
 		_extras_button.visible = _trader_ids.has(npc_id)
 
-	_panel.visible = true
+	_panel.visible = not _book.is_open()   # the ledger book stays on top; Back shows this line
 
 	if not items.dialogue_open:
 		items.dialogue_open = true
@@ -211,6 +233,12 @@ func _choose(index: int) -> void:
 
 
 func _key(event: InputEventKey) -> bool:
+	if _book.is_open():
+		if KeyBindings.matches(event, "interact") or event.keycode == KEY_ESCAPE:
+			close()
+
+		return true
+
 	if _shop_panel != null and _shop_panel.visible:
 		if KeyBindings.matches(event, "interact") or event.keycode == KEY_ESCAPE:
 			close()
@@ -236,6 +264,7 @@ func close() -> void:
 		_shop_panel.visible = false
 
 	_shop_npc = ""
+	_book.hide()
 
 	if _shop_reply != null:
 		_shop_reply.text = ""
