@@ -2393,6 +2393,16 @@ func _test_hunt() -> void:
 	town.hunt.plan(t, rec, npc)
 	check((rec["hunt"]["pack"] as Dictionary).is_empty() and (t["yard"]["goods"] as Array).has("88"), "the catch is on the yard's goods pile (%s)" % str(t["yard"]))
 	check(not town.run_watch.has(id), "back by the town: the runs round him are no longer worked out for him")
+	# NPC same rules: a catch too heavy for his pack waits on a pile by the snare; he takes it on his next visit there.
+	fi.snares[first] = 88
+	rec["weight"] = 1.0   # a 0.7 kg carry limit: the catch does not fit
+	var sn_at: Vector3 = Vector3(20300.0, 10.0, 5100.0)
+	town.hunt._at_spot(t, rec, rec["hunt"], rec["hunt"]["line"][0], sn_at)
+	check(not (rec["hunt"]["pack"] as Dictionary).has("88") and (rec["hunt"].get("left", []) as Array).size() == 1, "a catch too heavy for him: on a pile by the snare (%s)" % str(rec["hunt"].get("left")))
+	rec.erase("weight")
+	town.hunt._at_spot(t, rec, rec["hunt"], rec["hunt"]["line"][0], sn_at)
+	check(int(rec["hunt"]["pack"].get("88", 0)) == 1 and (rec["hunt"].get("left", []) as Array).is_empty(), "the next visit: he carries it")
+	rec["hunt"]["pack"] = {}
 	fi.run_distance = func(_x, _z, _kind): return INF   # far from any player: the runs there not worked out yet
 	clock += DAY
 	rec["paid_day"] = town._day(town._now())
@@ -2645,6 +2655,18 @@ func _test_butcher() -> void:
 		pack.merge(held)
 		npc["pos"] = Vector3(20030.0, 10.0, 5030.0)
 
+	# NPC same rules: his next stone knife from 2 stones and a stick he takes at their piles by the fire, not from afar.
+	town._camp_put(t, "stone", 2)
+	town._camp_put(t, "stick", 1)
+	var kn: Dictionary = town.butcher.plan(t, rec, npc)
+	check(kn.has("goal") and not rec.has("knife") and town._camp_has(t, "stone") == 2, "no knife, stone and a stick by the fire: he walks to the stone pile (%s)" % str(kn))
+	npc["pos"] = town._camp_pile_spot(t, "stone")
+	town.butcher.plan(t, rec, npc)
+	npc["pos"] = town._camp_pile_spot(t, "stick")
+	kn = town.butcher.plan(t, rec, npc)
+	check(str(rec.get("knife", "")) == "stone_knife" and town._camp_has(t, "stone") == 0 and town._camp_has(t, "stick") == 0 and kn.has("goal"),
+		"at the piles: 2 stones and a stick taken, the stone knife made; then to his shop (%s)" % str(kn))
+	npc["pos"] = Vector3(20030.0, 10.0, 5030.0)
 	rec["knife"] = b_knife
 	(rec["butcher"]["hands"] as Array).clear()
 	var raw: int = int(pack["raw_meat"])

@@ -94,14 +94,13 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 func _at_spot(t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Vector3) -> void:
 	var hc: Dictionary = town.cfg.get("hunt", {})
 	rec["earned"] = float(rec.get("earned", 0.0)) + float(hc.get("spot_copper", 1.0))   # pay by output: each spot of the round worked
+	_pick_left(t, rec, h, at)
 
 	if int(spot[2]) > 0:
 		var got: int = town.items.crew_snare_check(int(spot[2]))
 
 		if got > 0:
-			var pack: Dictionary = h.get("pack", {})
-			pack[str(got)] = int(pack.get(str(got), 0)) + 1
-			h["pack"] = pack
+			_carry_or_leave(t, rec, h, str(town.items.town_item_id(got)), got, 1, at)   # a catch too heavy for his pack waits on a pile by the snare
 			h["caught"] = int(h.get("caught", 0)) + 1
 			rec["earned"] = float(rec.get("earned", 0.0)) + float(hc.get("catch_copper", 4.0))
 			town._log(t, "%s took a %s from a snare" % [str(rec.get("name", "")), str(town.items.town_item_id(got)).replace("_", " ")])
@@ -349,31 +348,11 @@ func _at_pit(t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Vec
 		var look: Dictionary = town.items.crew_pit_check(int(spot[2]), Vector3(at.x, float(spot[3]), at.z))
 
 		if str(look.get("species", "")) != "":
-			var pack: Dictionary = h.get("pack", {})
 			knife_blows(town, rec, int(_row(str(look["species"])).get("blows", 4)), _knife_speed)
 
-			var cc: Dictionary = _carry_cfg()
-			var carried: float = _pack_kg(pack, cc)
+			for part in dress(str(look["species"])):
+				_carry_or_leave(t, rec, h, str(part[0]), int(town.items.town_item_number(str(part[0]))), int(part[1]), at)
 
-			for part in dress(str(look["species"])):   # NPC same rules: into his pack only what his carry limit allows (as a player's _take_in)
-				var n: String = str(town.items.town_item_number(str(part[0])))
-				var fit: int = CarryRules.fit_count(str(part[0]), int(part[1]), carried, _body_kg(rec), cc)
-				carried += float(fit) * CarryRules.weight_of(str(part[0]), cc)
-
-				if fit > 0:
-					pack[n] = int(pack.get(n, 0)) + fit
-
-				if fit < int(part[1]):   # the rest laid on a pile by the pit (a player's drops at his feet); he takes it on a later visit
-					var by: Vector3 = at + Vector3(LEFT_OFF_M, 0.0, 0.0)
-					var pile: int = int(town.items.crew_pile_goods(-1, by, int(n), int(part[1]) - fit, str(t["id"])))
-					var left: Array = h.get("left", [])
-					var row: Array = [pile, int(n), snappedf(by.x, 0.1), snappedf(by.z, 0.1)]
-
-					if not left.has(row):   # a second overflow of the same part joins its pile
-						left.append(row)
-					h["left"] = left
-
-			h["pack"] = pack
 			h["caught"] = int(h.get("caught", 0)) + 1
 			rec["earned"] = float(rec.get("earned", 0.0)) + float(hc.get("pit_copper", 12.0))
 			town._log(t, "%s dressed a %s from a pit" % [str(rec.get("name", "")), str(look["species"]).replace("_", " ")])
@@ -408,6 +387,34 @@ func _carry_cfg() -> Dictionary:
 # The body weight his carry limit is worked out from: a staff member has no vitals row, so the player's default body (75 kg, thread pick).
 func _body_kg(rec: Dictionary) -> float:
 	return float(rec.get("weight", 75.0))
+
+
+# `count` of `item` into his pack as far as a player's carry limit allows (as a player's _take_in, NPC same rules); the rest laid on a pile
+# LEFT_OFF_M off the spot (a player's drops at his feet), listed in h.left, taken on a later visit (_pick_left). -> how many went in.
+func _carry_or_leave(t: Dictionary, rec: Dictionary, h: Dictionary, item: String, number: int, count: int, at: Vector3) -> int:
+	var cc: Dictionary = _carry_cfg()
+	var pack: Dictionary = h.get("pack", {})
+	var n: String = str(number)
+	var fit: int = CarryRules.fit_count(item, count, _pack_kg(pack, cc), _body_kg(rec), cc)
+
+	if fit > 0:
+		pack[n] = int(pack.get(n, 0)) + fit
+
+	h["pack"] = pack
+
+	if fit < count:
+		var by: Vector3 = at + Vector3(LEFT_OFF_M, 0.0, 0.0)
+		var pile: int = int(town.items.crew_pile_goods(-1, by, int(n), count - fit, str(t["id"])))
+		var left: Array = h.get("left", [])
+		var row: Array = [pile, int(n), snappedf(by.x, 0.1), snappedf(by.z, 0.1)]
+
+		if not left.has(row):   # a second overflow of the same item joins its pile
+			left.append(row)
+
+		h["left"] = left
+
+	town._dirty = true
+	return fit
 
 
 # Kilograms in his pack (item number -> count).

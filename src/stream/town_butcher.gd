@@ -36,10 +36,15 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 			if not rec.has("knife") and not bool(rec.get("knife_kit", false)):
 				rec["knife"] = "stone_knife"   # his own stone knife, the kit a hire brings (as the workers' stone tools, _start_tools)
 				rec["knife_kit"] = true
-			elif not rec.has("knife") and _count(t, "stone") >= 2 and _count(t, "stick") >= 1:
-				_take(t, "stone", 2)   # shortcut: his next stone knife by hand from the town's stock (recipes.json stone_knife), from afar
-				_take(t, "stick", 1)
-				rec["knife"] = "stone_knife"
+			elif not rec.has("knife") and (town.hunt._fetch_for(b) == "knife" or (town.hunt._have(t, "stone") >= 2 and town.hunt._have(t, "stick") >= 1)):
+				var got: Variant = town.hunt._fetch(t, rec, npc, b, TownHunt.KNIFE_NEEDS, "knife")   # his next stone knife by hand (recipes.json stone_knife): the goods taken at the piles by the fire in person
+
+				if got is Dictionary:
+					return got
+
+				if bool(got):
+					rec["knife"] = "stone_knife"
+					town._log(t, "%s made a stone knife by the fire" % str(rec.get("name", "")))
 
 			if not rec.has("knife"):   # no knife and nothing to make one from: the whole game waits in his hands
 				if not pack.is_empty() and t.has("yard"):   # what he dressed before goes to the yard, carried in person (it does not wait with him)
@@ -241,15 +246,6 @@ func _count(t: Dictionary, item: String) -> int:
 		n += int(t.get("kit", {}).get("twine", 0)) + floori(float(town._camp_has(t, "plant_fibre")) / float(town._twine_fibre()))
 
 	return n
-
-
-func _take(t: Dictionary, item: String, n: int) -> int:
-	var got: int = town._yard_take(t, item, n)
-
-	if got < n and town.RAW.has(item):
-		got += town._camp_take(t, item, n - got)   # shortcut: his knife's stone and stick from afar (the only caller)
-
-	return got
 
 
 # What of `n` the yard (and the town's twine kit) gives now: taken. The rest the piles by the fire can give goes on `camp` as rows to fetch
