@@ -5704,18 +5704,35 @@ func _init() -> void:
 # Pax's rock survey (R-NPC-TOWN-ROADS; TOWN_PLAN_REVIEW.md problem 4): rings out from the flag, the first boulder is the rock road's end
 # (Quarry Rd), nearer than the high ground; a probe whose ground is not laid out waits; a probe in water is skipped.
 class RockItems extends FakeItems:
-	var rock: Vector3 = Vector3(0.0, 10.0, 340.0)
+	var rocks: Array = [[Vector3(0.0, 10.0, 100.0), 1], [Vector3(0.0, 10.0, 340.0), 8]]   # [pos, boulders round it]: a lone boulder, a field
 	var waits: int = 2
 	var probes: int = 0
 
-	func crew_mine_find(seg: Dictionary, reach: float, _tool_id: String) -> Dictionary:
+	func crew_rock_field(at: Vector3, reach: float, _cluster_m: float, min_n: int, _from: Vector3) -> Dictionary:
 		if waits > 0:
 			waits -= 1
 			return {"wait": true}
 
 		probes += 1
-		var at: Vector3 = seg["a"]
-		return {"pos": rock, "id": 1} if Vector2(at.x - rock.x, at.z - rock.z).length() <= reach else {}
+
+		for r in rocks:
+			var p: Vector3 = r[0]
+
+			if int(r[1]) >= min_n and Vector2(at.x - p.x, at.z - p.z).length() <= reach:
+				return {"pos": p, "n": int(r[1])}
+
+		return {}
+
+
+# R-NPC-TOWN-ROADS (Dave 24 Dec 2026) and review #3072: Pax's rock survey finds the nearest rock field (6+ boulders), not a lone boulder; it
+# stops at the high ground's distance (the nearest stone source wins) and at quarry.max_m.
+func _rock_run(town, t: Dictionary) -> int:
+	var ticks: int = 0
+
+	while not town._rock_seek(t) and ticks < 5000:
+		ticks += 1
+
+	return ticks
 
 
 func _test_rock_seek() -> void:
@@ -5725,24 +5742,21 @@ func _test_rock_seek() -> void:
 	town.items = ri
 	town.water_depth = func(p: Vector3): return 2.0 if p.x < -150.0 else 0.0   # water west of x = -150: no probes there
 	var t: Dictionary = {"id": "rk", "name": "Rock Town", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {"mountain": [2000.0, 0.0, 2000.0]}, "roads_todo": ["mountain"]}
-	var ticks: int = 0
-
-	while not town._rock_seek(t) and ticks < 2000:
-		ticks += 1
-
+	var ticks: int = _rock_run(town, t)
 	var rock: Array = t["places"].get("rock", [])
-	check(rock.size() == 3 and absf(float(rock[1]) - 340.0) < 0.1 and bool(t.get("rock_done", false)), "Pax finds the boulders 340 m out, nearer than the high ground 2 km away (%s, %d ticks)" % [str(rock), ticks])
+	check(rock.size() == 3 and absf(float(rock[1]) - 340.0) < 0.1 and bool(t.get("rock_done", false)), "Pax passes the lone boulder at 100 m and finds the rock field 340 m out (%s, %d ticks)" % [str(rock), ticks])
 	check(ri.probes > 6 and ri.waits == 0, "probes ring by ring after the ground was laid out (%d probes)" % ri.probes)
 	t["roads"] = [{"name": "Quarry Rd", "to": "mountain", "heading": Vector2(0.0, 340.0).angle(), "points": []}]
 	check(str(town._mountain_road(t).get("name", "")) == "Quarry Rd" and str(town.cfg["roads"]["names"].get("quarry", "")) == "Quarry Rd", "the rock road is Quarry Rd; the miners' road is that road")
-	var t2: Dictionary = {"id": "rk2", "name": "No Rock", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {"mountain": [2000.0, 0.0, 2000.0]}}
-	ri.rock = Vector3(5000.0, 10.0, 5000.0)
-	ticks = 0
-
-	while not town._rock_seek(t2) and ticks < 5000:
-		ticks += 1
-
-	check(not t2["places"].has("rock") and bool(t2.get("rock_done", false)), "no boulders within 1.5 km: the rock road goes to the high ground (%d ticks)" % ticks)
+	ri.rocks = [[Vector3(0.0, 10.0, 900.0), 8]]
+	ri.probes = 0
+	var t2: Dictionary = {"id": "rk2", "name": "Hill Town", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {"mountain": [300.0, 0.0, 300.0]}}
+	ticks = _rock_run(town, t2)
+	check(not t2["places"].has("rock") and bool(t2.get("rock_done", false)) and ri.probes < 200, "the high ground at 300 m is nearer than the field at 900 m: no rock field, the road goes to the high ground (%d probes)" % ri.probes)
+	ri.rocks = [[Vector3(0.0, 10.0, 1200.0), 8]]
+	var t3: Dictionary = {"id": "rk3", "name": "No Rock", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {"mountain": [2000.0, 0.0, 2000.0]}}
+	ticks = _rock_run(town, t3)
+	check(not t3["places"].has("rock") and bool(t3.get("rock_done", false)) and ticks < 5000, "no rock field within quarry.max_m (1000 m): the rock road goes to the high ground (%d ticks)" % ticks)
 
 # R-NPC-TOWN-ROADS (Dave 24 Dec 2026) and review #3064: a road from a river bank moves out to 15 m from the water and keeps it; a live town's
 # road pieces take ROAD_ORDER's rank; each main road piece gets one haul order to the yard.

@@ -4536,15 +4536,17 @@ func plan_centre(t: Dictionary) -> void:
 # square/circle"; "its ok to have pax survey the potential road first"; coordinator pick: the rock road goes to the NEAREST stone source even
 # when a mountain exists; TOWN_PLAN_REVIEW.md problem 4). Before the second main road, Pax looks out from the flag in rings quarry.ring_m
 # apart up to quarry.max_m, a probe every quarry.probe_m round each ring, nearest ring first: a probe asks the world for a boulder within
-# quarry.field_m (crew_mine_find, which lays the scatter cells there as for a miner; a cell not laid yet makes him wait). The first boulder
-# found is places.rock and the road there is Quarry Rd (roads.names.quarry). None out to max_m: the high ground (places.mountain) as before.
-# One probe a tick. A probe in water is skipped. Dig sites (clay, sand) as a fallback: a later slice. ---
+# quarry.field_m for a rock field: quarry.field_min boulders or more within quarry.cluster_m of one boulder (review of #3072: one boulder
+# is not a quarry; crew_rock_field lays the scatter cells there as for a miner; a cell not laid yet makes him wait). The first field's
+# boulder nearest the flag is places.rock and the road there is Quarry Rd (roads.names.quarry). The survey stops when its ring passes the
+# high ground (places.mountain), so the nearest stone source wins, and at max_m: then the high ground as before. One probe a tick. A probe
+# in water is skipped. Dig sites (clay, sand) as a fallback: a later slice. ---
 
 func _rock_seek(t: Dictionary) -> bool:
 	var qc: Dictionary = cfg.get("quarry", {})
 	var places: Dictionary = t.get("places", {})
 
-	if qc.is_empty() or items == null or not items.has_method("crew_mine_find") or places.has("rock") or bool(t.get("rock_done", false)):
+	if qc.is_empty() or items == null or not items.has_method("crew_rock_field") or places.has("rock") or bool(t.get("rock_done", false)):
 		return true
 
 	var run: Dictionary = t.get("rock_run", {"ring": 1, "k": 0})
@@ -4554,14 +4556,20 @@ func _rock_seek(t: Dictionary) -> bool:
 	if r > float(qc.get("max_m", 1500.0)):
 		t["rock_done"] = true
 		t.erase("rock_run")
-		_log(t, "Pax found no boulders within %d m; the rock road goes to the high ground" % int(qc.get("max_m", 1500.0)))
+		_log(t, "Pax found no rock field within %d m; the rock road goes to the high ground" % int(qc.get("max_m", 1500.0)))
+		return true
+
+	if places.has("mountain") and r - float(qc.get("field_m", 40.0)) > float(places["mountain"][2]):
+		t["rock_done"] = true
+		t.erase("rock_run")
+		_log(t, "Pax found no rock field nearer than the high ground (%d m); the rock road goes there" % int(places["mountain"][2]))
 		return true
 
 	var n: int = maxi(ceili(TAU * r / float(qc.get("probe_m", 150.0))), 6)
 	var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))
 	var at: Vector2 = from + Vector2.from_angle(TAU * float(run["k"]) / float(n)) * r
 	var wet: bool = water_depth.is_valid() and float(water_depth.call(_v3(at))) > 0.05
-	var found: Dictionary = {} if wet else items.crew_mine_find({"a": _v3(at), "b": _v3(at)}, float(qc.get("field_m", 40.0)), str(qc.get("tool", "stone_pickaxe")))
+	var found: Dictionary = {} if wet else items.crew_rock_field(_v3(at), float(qc.get("field_m", 40.0)), float(qc.get("cluster_m", 16.0)), int(qc.get("field_min", 6)), _v3(from))
 
 	if found.has("wait"):
 		t["rock_run"] = run
@@ -4573,7 +4581,7 @@ func _rock_seek(t: Dictionary) -> bool:
 		t["places"] = places
 		t["rock_done"] = true
 		t.erase("rock_run")
-		_log(t, "Pax found boulders %d m out at %d, %d: the rock road goes there (Quarry Rd)" % [int(places["rock"][2]), int(p.x), int(p.z)])
+		_log(t, "Pax found a rock field (%d boulders) %d m out at %d, %d: the rock road goes there (Quarry Rd)" % [int(found.get("n", 0)), int(places["rock"][2]), int(p.x), int(p.z)])
 		_dirty = true
 		return true
 
