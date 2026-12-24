@@ -1006,6 +1006,21 @@ func bark_checks() -> void:
 	var own_before: int = m.blocks_of(keys[92]).size()
 	m.save()
 
+	# Drawn copy cleanup: a copy no saved file names goes at a start once DRAWN_KEEP_S old; one a map book page names stays.
+	bark[91] = 1
+	check(m.pin_act(91, Net.MAP_DRAW, 0, 100.0, 100.0, "") and given.size() == 3, "a second Bark map is drawn")
+	var lost: String = str(given[2][1]["map"])   # its item is never saved: as if it burnt or was lost before a save
+	var kept: String = str(inst["map"])
+	var index: Dictionary = m._drawn_index()
+	check(index.has(kept) and index.has(lost), "each drawn copy is in the index (%s)" % str(index.keys()))
+	check(m.sweep_drawn(dir) == 0 and FileAccess.file_exists(m._path_of(MapScript.DRAWN + lost)), "a new unnamed copy is kept (a crash before the item save)")
+	index[kept] = 0
+	index[lost] = 0
+	m._write_drawn_index(index)
+	check(m.sweep_drawn(dir) == 1, "one old unnamed copy is deleted")
+	check(not FileAccess.file_exists(m._path_of(MapScript.DRAWN + lost)) and not m._drawn_index().has(lost), "the unnamed copy's file and index line are gone")
+	check(FileAccess.file_exists(m._path_of(MapScript.DRAWN + kept)) and m._drawn_index().has(kept), "a copy a map book page names stays")
+
 	# The book is saved with the character's map.
 	var again = make(dir)
 	again.tell = m.tell
