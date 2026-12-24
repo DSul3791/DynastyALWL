@@ -193,21 +193,6 @@ static func said(town, t: Dictionary) -> String:
 static var _recipe_rows: Dictionary = {}
 
 
-# Whether the baker can make `item` herself from the town's stock now (the miller's work, NPC same rules: flour from the farm's threshed grain at
-# her quern, flour_from_* in trades.bake): a bake recipe that gives it, its station built, its needs on the yard. Then Tom does not buy it.
-static func _can_mill(town, t: Dictionary, tc: Dictionary, item: String) -> bool:
-	for rid in tc.get("bake", []):
-		var r: Dictionary = recipe(str(rid))
-
-		if r.is_empty() or str(r["gives"][0]) != item or not station_up(town, t, str(r.get("station", ""))):
-			continue
-
-		if (r["needs"] as Array).all(func(need): return (tc.get("free", ["water"]) as Array).has(str(need[0])) or town._yard_count(t, str(need[0])) >= int(need[1])):
-			return true
-
-	return false
-
-
 static func recipe(id: String) -> Dictionary:
 	if _recipe_rows.is_empty() and FileAccess.file_exists("res://data/items/recipes.json"):
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/recipes.json"))
@@ -281,7 +266,7 @@ static func bake_step(town, t: Dictionary, job: Dictionary) -> bool:
 			if held + int(job.get("stock", {}).get(nid, 0)) + town._yard_count(t, nid) < int(need[1]):
 				short = true
 
-				if (tc.get("bake_buy", []) as Array).has(nid) and not wanted.any(func(w): return str(w[0]) == nid) and not _can_mill(town, t, tc, nid):
+				if (tc.get("bake_buy", []) as Array).has(nid) and not wanted.any(func(w): return str(w[0]) == nid):
 					wanted.append([nid, int(need[1])])   # Tom buys only bake_buy (flour, when no seeds are left); the rest she makes, or waits for the gatherer and the butcher
 			elif held < int(need[1]):
 				away[nid] = int(need[1]) - held

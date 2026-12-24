@@ -3373,10 +3373,11 @@ func _test_bake() -> void:
 	# NPC same rules (the town miller): the farm's threshed wheat on the yard: she mills it at her quern (flour_from_wheat), so Tom buys no flour.
 	var tc: Dictionary = town.cfg["trades"]
 	check((tc["bake"] as Array).find("flour_from_wheat") >= 0 and (tc["bake"] as Array).find("flour_from_wheat") < (tc["bake"] as Array).find("prep_flatbread"), "milling comes before the doughs in her bake list")
-	check(not TownTrades._can_mill(town, t, tc, "flour"), "no grain on the yard: she cannot mill; flour stays on Tom's list")
 	town._yard_goods(t, "74", 5500)
-	check(TownTrades._can_mill(town, t, tc, "flour"), "5500 wheat on the yard (one flour's worth): she can mill, so Tom does not buy flour")
-	town._yard_take(t, "wheat", 5500)
+	_bake_round(town, t, job)
+	check(town._yard_count(t, "flour") == 1 and town._yard_count(t, "wheat") == 0 and not str(job.get("needs", [])).contains("flour"),
+		"5500 wheat on the yard (one flour's worth): she fetches it, mills 1 flour at her quern and lays it on the yard; flour is off Tom's list (%s)" % str(job.get("needs", [])))
+	town._yard_take(t, "flour", 1)
 	town._yard_goods(t, "72", 2)   # 2 more dough; the hearth is cold, a log on a yard pile
 	var log_pile: int = fi.crew_pile_goods(-1, Vector3(49975.0, 10.0, 5000.0), 7, 1, "bk")
 	t["yard"]["piles"]["7"] = log_pile
@@ -3432,24 +3433,24 @@ func _test_bake() -> void:
 	TownRestock.plan(town, t, rec, marga, counter)
 	check(int(shelf.shelf.get("salt", 0)) == 5, "back at her counter the salt goes on the shelf (%s)" % str(shelf.shelf))
 	check(TownRestock.plan(town, t, rec, marga, counter).is_empty(), "a full shelf: no more trips today")
-	# Warehouse goods (same rules): the yard's piles have no trail bread, the crates 30. She walks to its crate and takes it there.
+	# Warehouse goods (same rules): the yard's piles have no trail bread, the crates 23. She walks to its crate and takes it there.
 	var crate_at: Vector3 = Vector3(50030.0, 10.0, 5010.0)
-	fi.stores[50] = {"trail_bread": 30}
+	fi.stores[50] = {"trail_bread": 23}
 	fi.item_pos[50] = crate_at
 	t["crates"] = {"trail_bread": 50}
 	rec.erase("restock_day")
 	var to_crate: Dictionary = TownRestock.plan(town, t, rec, marga, counter)
-	check(to_crate.has("goal") and Vector2(to_crate["goal"].x - crate_at.x, to_crate["goal"].z - crate_at.z).length() < 0.1 and int(fi.stores[50]["trail_bread"]) == 30,
+	check(to_crate.has("goal") and Vector2(to_crate["goal"].x - crate_at.x, to_crate["goal"].z - crate_at.z).length() < 0.1 and int(fi.stores[50]["trail_bread"]) == 23,
 		"crate stock: she walks to the trail bread's crate; nothing is taken from afar (%s)" % str(to_crate))
 	marga["pos"] = crate_at
 	TownRestock.plan(town, t, rec, marga, counter)
-	check(int(fi.stores[50]["trail_bread"]) == 25 and int(rec.get("restock", {}).get("got", {}).get("trail_bread", 0)) == 5, "at the crate she takes 5 (the shelf's room; 20 of the town's 30 kept)")
+	check(int(fi.stores[50]["trail_bread"]) == 20 and int(rec.get("restock", {}).get("got", {}).get("trail_bread", 0)) == 3, "at the crate she takes 3: the town keeps 20 of its 23 (shelf_keep binds, not the room of 5)")
 	TownRestock.plan(town, t, rec, marga, counter)
 	var crate_back: Dictionary = TownRestock.plan(town, t, rec, marga, counter)
 	check(crate_back.has("goal") and Vector2(crate_back["goal"].x - counter.x, crate_back["goal"].z - counter.z).length() < 0.1, "then back to her shop (%s)" % str(crate_back))
 	marga["pos"] = counter
 	TownRestock.plan(town, t, rec, marga, counter)
-	check(int(shelf.shelf.get("trail_bread", 0)) == 5, "the 5 trail bread go on her shelf (%s)" % str(shelf.shelf))
+	check(int(shelf.shelf.get("trail_bread", 0)) == 3, "the 3 trail bread go on her shelf (%s)" % str(shelf.shelf))
 	shelf.off.clear()
 	town._shelves_set.clear()
 	town._shelves_first(t)

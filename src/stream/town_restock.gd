@@ -184,6 +184,8 @@ static func _walk(town, t: Dictionary, rec: Dictionary, npc: Dictionary, rs: Dic
 
 		if (rs.get("got", {}) as Dictionary).is_empty():
 			rec.erase("restock")   # nothing carried: tomorrow he picks afresh (shortcut: the same cheapest seller again; reach keeps a far one out)
+		elif str(rs.get("state", "")) != "back":
+			rs["state"] = "back"   # goods in hand from an earlier crate or stall: tomorrow he takes them to his shop (review: no daily retry of a far crate)
 
 		town._dirty = true
 		return {}
