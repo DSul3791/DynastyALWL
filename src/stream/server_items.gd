@@ -603,6 +603,8 @@ var animal_put: Callable             # (species, at) -> the id of an animal of t
 var animal_hold: Callable            # (animal id, at, trap numbers) -> bool: a pit trap takes it alive, held in the hole (server_animals.hold; set by the server)
 var animal_clear: Callable           # (animal id, at, half width) -> bool: an animal too big for a pit stumbles on out past its edge, not held (server_animals.stumble_out; set by the server)
 var crush_animal: Callable           # (animal id, share of its health taken): a falling boulder lands on it or strikes it (_boulder_fell; set by the server)
+var npcs_near: Callable              # (point, radius) -> [[npc id, position, hp], ...]: the NPCs standing round a point (set by the server); a falling tree or boulder hurts them
+var hurt_npc: Callable               # (npc id, amount): an NPC loses health, never under 1 (ServerNpcs.hit_npc; set by the server)
 var trail_strength: Callable         # (x, z) -> how worn the game trail is there, 0 to 1 (set by the server)
 var trail_cells: Callable           # (centre Vector2, r, min strength) -> [[Vector2, strength]], the most worn first (ServerTrails.worn_cells; set by the server)
 var run_distance: Callable           # (x, z, kind) -> metres to the nearest trail between animal places of that kind (-1 any), INF only when none is found and ground that could hold a nearer one is not worked out, 10 when no trail is nearer (server_ranges.gd route_distance)
@@ -4364,8 +4366,9 @@ func _settle_skirt(id: int, centre: Vector3, radius: float) -> void:
 
 # A boulder dug under came down from `from` to `to` (boulders step 2, BoulderFall): whoever and whatever it lands on is crushed, dead, even
 # with nothing else killing (Dave 27 Nov 2026, R-RES-BOULDER-HARM, his own exception to R-CORE-NO-DEATH); its side striking someone as it
-# comes down leaves them at BoulderFall.GLANCE_HP, and from a big drop knocks them out (the strain faint, as a long fall). Only the players
-# and the animals round it are looked at.
+# comes down leaves them at BoulderFall.GLANCE_HP, and from a big drop knocks them out (the strain faint, as a long fall). The players, the
+# NPCs and the animals round it are looked at. An NPC (NPC same rules, Dave 23 Dec 2026) is left at 1 health crushed, GLANCE_HP struck.
+# shortcut: an NPC is never killed (ServerNpcs.hit_npc keeps 1) and not knocked out.
 func _boulder_fell(from: Vector3, to: Vector3, r: float) -> void:
 	var drop: float = from.y - to.y
 
@@ -4396,6 +4399,14 @@ func _boulder_fell(from: Vector3, to: Vector3, r: float) -> void:
 			_asleep.erase(peer)
 
 		_sync_vitals(peer, true)
+
+	if npcs_near.is_valid() and hurt_npc.is_valid():
+		for row in npcs_near.call(to, r + BoulderFall.GLANCE_M + 1.0):
+			var npc_hit: int = BoulderFall.hit(r, from, to, BOULDER_TOP_SHARE, row[1])
+			var left: float = 1.0 if npc_hit == BoulderFall.CRUSHED else BoulderFall.GLANCE_HP
+
+			if npc_hit != BoulderFall.NONE and float(row[2]) > left:
+				hurt_npc.call(str(row[0]), float(row[2]) - left)
 
 	if not animals_near.is_valid() or not crush_animal.is_valid():
 		return
@@ -17171,7 +17182,7 @@ func _fall_tick(spent: float) -> void:
 
 
 # A felled tree hits the ground: the stump stops being "fresh" (a client that sees it from now on plays no fall), the pieces stop falling, whatever stands under
-# the trunk's line is hurt (drops.json felling.crush: a player loses health, the first animal along it is struck), and its logs become bodies in the log physics
+# the trunk's line is hurt (drops.json felling.crush: a player or an NPC loses health, the first animal along it is struck), and its logs become bodies in the log physics
 # (_wake_log): one that came down on something (a rock, a stump, a standing tree, a wall, another loose log) is pushed off it and rolls the way physics says.
 func _land_fall(stump_id: int, fall: Dictionary) -> void:
 	var crush: Dictionary = (_drops.get("felling", {}) as Dictionary).get("crush", {})
@@ -17209,6 +17220,14 @@ func _land_fall(stump_id: int, fall: Dictionary) -> void:
 
 		if hurt > 0.0 and Vector2(at.x - on_line.x, at.z - on_line.z).length() <= reach and absf(at.y - on_line.y) <= float(crush.get("height_m", 2.5)):
 			_crushed(int(peer), hurt)
+
+	if hurt > 0.0 and npcs_near.is_valid() and hurt_npc.is_valid():   # NPC same rules (Dave 23 Dec 2026): an NPC under the trunk is hurt as a player
+		for row in npcs_near.call(hinge.lerp(tip, 0.5), float(fall["length"]) * 0.5 + reach):
+			var npc_at: Vector3 = row[1]
+			var npc_on: Vector3 = hinge.lerp(tip, _seg_t(Vector2(hinge.x, hinge.z), Vector2(tip.x, tip.z), Vector2(npc_at.x, npc_at.z)))
+
+			if Vector2(npc_at.x - npc_on.x, npc_at.z - npc_on.z).length() <= reach and absf(npc_at.y - npc_on.y) <= float(crush.get("height_m", 2.5)):
+				hurt_npc.call(str(row[0]), hurt)
 
 	if hit_animal_path.is_valid() and float(crush.get("animal", 0.0)) > 0.0:
 		hit_animal_path.call(fall["peer"] if fall["peer"] != null else 0, hinge + Vector3(0.0, 0.5, 0.0), tip + Vector3(0.0, 0.5, 0.0), float(crush.get("animal", 0.0)) * (0.3 if bool(fall["small"]) else 1.0), [])
