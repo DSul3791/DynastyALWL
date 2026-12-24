@@ -139,6 +139,7 @@ func _init() -> void:
 
 	# 4. A raid on the wall (review #2896: a ring still building is no wall, though its gate stands).
 	check(str(t["wall_ring"]["state"]) != "built" and walls.raid_info(t).is_empty(), "the ring not built yet: no wall for a band")
+	check(walls.gate_post(t, 1).is_empty(), "the ring not built yet: no gate post for a night guard")
 	t["wall_ring"]["state"] = "built"   # its build order done
 	var info: Dictionary = walls.raid_info(t)
 	check(not info.is_empty() and absf(float(info["r"]) - (r_mid - 0.7)) < 0.01 and (info["gates"] as Callable).call().size() == 1, "the raid info: the ring and its gate")
@@ -159,6 +160,16 @@ func _init() -> void:
 	t["town_wall"]["state"] = "built"
 	walls.tick(t)
 	check(str(t["wall_ring"]["state"]) == "built", "the order done: the wall stands")
+	# 5b. Gate guards at night (g4-walls/GATE_GUARDS_PLAN.md): one built gate, so night guards 1 and 3 share it, side by side.
+	var gate0: Dictionary = walls.gates(t)[0]
+	var out0: Vector2 = (gate0["out"] as Vector2).normalized()
+	var post1: Dictionary = walls.gate_post(t, 1)
+	var p1: Vector2 = Vector2(post1["pos"].x, post1["pos"].z)
+	var gp: Vector2 = Vector2(gate0["pos"].x, gate0["pos"].z)
+	check(is_equal_approx(p1.distance_to(gp), 3.0) and (p1 - gp).dot(out0) < 0.0, "the night guard stands 3 m inside the gate (%s, gate %s)" % [str(p1), str(gp)])
+	check((Vector2(post1["face"].x, post1["face"].z) - p1).normalized().dot(out0) > 0.99, "and faces out through it")
+	var p3: Vector2 = Vector2(walls.gate_post(t, 3)["pos"].x, walls.gate_post(t, 3)["pos"].z)
+	check(is_equal_approx(p3.distance_to(p1), 1.5), "a second night guard at the same gate stands 1.5 m to the side")
 
 	# 6. Ladders by the gates (Defend the town slice 2).
 	walls.tick(t)

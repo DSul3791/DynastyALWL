@@ -1681,6 +1681,14 @@ func _guard_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
 	var stops: Array = _patrol_stops(t, stone) if day else []
 
+	var gate: Dictionary = {} if day else walls.gate_post(t, k)
+
+	if not gate.is_empty():   # night, the wall built: inside a gate, facing out (gate guards plan, town_walls.gd gate_post)
+		if Vector2(gate["pos"].x - npc["pos"].x, gate["pos"].z - npc["pos"].z).length() > 0.8:
+			return {"goal": _via_road(rec, npc, gate["pos"]), "mps": 1.3}
+
+		return {"face": gate["face"], "work": false}
+
 	if stops.is_empty():   # night, or no finished road yet: by the stone, a few metres out by turn
 		var post: Vector3 = _v3(stone + Vector2.from_angle(float(k) * TAU / 4.0) * float(cfg.get("guards", {}).get("post_m", 6.0)))
 
