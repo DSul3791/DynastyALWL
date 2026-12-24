@@ -2770,6 +2770,11 @@
    "color": "#8a8a8a",
    "size": 1.0
   },
+  "snowball": {
+   "shape": "chunk",
+   "color": "#f2f4f8",
+   "size": 1.0
+  },
   "egg": {
    "shape": "chunk",
    "color": "#8a8a8a",

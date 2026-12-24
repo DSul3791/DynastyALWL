@@ -2256,6 +2256,11 @@ func _welcome_body(info: Dictionary) -> void:
 	items.register_interactable("gather_edge", 34, func():
 		var text: String = _shore_prompt()
 		return {"prompt": text, "tap": _shore_tap} if text != "" else {})
+	# Snowballs (SNOWBALL_PLAN.md, 23 Dec 2026; the server half is ACT_GATHER_EDGE b 1): on lying snow, out in the open, with an empty hand,
+	# E packs one (a snowball in hand packs more). Priority 48: the last fallback, so it hides no other E action (a plant, a print, a sign).
+	items.register_interactable("snowball", 48, func():
+		var snow: float = float(sound.weather.ground_snow) if sound != null and sound.weather != null else 0.0
+		return {"prompt": "Press E to pack a snowball", "tap": func(): net.inventory_action.rpc_id(1, NetScript.ACT_GATHER_EDGE, 0, 1, 0, body.global_position)} if body != null and snow >= 0.5 and held != null and (held.held_id() == "" or held.held_id() == "snowball") and float(sound.weather.roofed) < 0.5 else {})
 	items.register_interactable("drink_held", 36, func():
 		return {"prompt": "Press E to drink", "tap": func(): items.eat_slot(items.held_container_slot())} if items.thirst < 100 and items.held_container_has_water() else {})
 	# Reading a trail sign (hunting thread, 23 Nov 2026): the sign the reticle is on within read_m; E tells what it is, and with more Tracking
