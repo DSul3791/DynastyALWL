@@ -27,22 +27,34 @@ Pass: Y is in the run record; the base head at the cut-off equals Y.
 
 **A2. Ask Dave the world choice.** Owner: coordinator (decision card). Time: Dave.
 Do: ask Keep or Fresh. For Keep, list the keep-world risks of the range (protocol, terrain version, flora layout, camp area).
-Pass: Dave's pick and his message id are in the run record. Fresh = ground pack needed (B7). Keep = no ground pack.
+Pass: Dave's pick and his message id are in the run record. Fresh = ground pack needed (A4). Keep = no ground pack.
 
 **A3. Check the machines.** Owner: gate owner, by message to each lane. Time: 10 min.
 Do: Lane A: `docker info` succeeds (if not, start Docker Desktop and wait up to 3 min); `Get-PSDrive C` shows 25 GB free, plus about 10 GB more for a Fresh world (thread's estimate; old `proof*`, `release_*` and `ground_*` folders are ours to delete). Lane B: online and idle.
 Pass: both lanes answer; Docker runs; C: has the space. (Build 15208: a Docker Desktop crash emptied the build cache and cost 1 hour.)
 
+**A4. Ground pack (Fresh world).** Owner: Lane A. Time: about 1 hour from an empty folder; less when the last pack is reused. Build it at Y, before the gate (`MAIN_GATE.md`, "Before the gate (not in the hour)"): it uses nearly every processor thread, so it must end before B5 and B6 start. P and main add only history files, which are not pack inputs, so a pack from Y fits build N. Build it again on P only when a red fix (rule 8) changes the pack's inputs (`flora_layout.gd`, `flora_placer.gd`, `server_flora.gd`, `src/stream/flora_pack.gd` SOURCES, `data/tables/*.json`, `worlds/base_world`). A Keep world installs no pack, so a Keep release skips this step (thread's reading of `MAIN_GATE.md`, which predates Keep worlds).
+Do, in PowerShell on Dave's PC (`godot_lane_a.exe` is a window program: only `Start-Process -Wait` waits for it and gives its exit code):
+1. Own clone: `git clone --reference C:\DynastyLane\clone https://github.com/DSul3791/DynastyALWL.git C:\DynastyBuild\ground_<N>`, then `git checkout --detach Y` in it. Never import the release clone of D1: an import changes tracked files, and `make_release.ps1` stops on a changed tree.
+2. Reuse (optional): when the range does not change `TERRAIN_VERSION`, `src/worldgen/tile` or `worlds/base_world/tiles`, copy the last release's `C:\DynastyBuild\ground_pack_<old>` to `C:\DynastyBuild\ground_pack_<N>`. The prebuild skips the blocks already there and rebuilds the plants that changed. Otherwise start with an empty folder.
+3. Import (the clone has no class cache yet; one retry is allowed):
+   `$p = Start-Process -FilePath C:\DynastyLane\godot\godot_lane_a.exe -ArgumentList '--headless --path C:\DynastyBuild\ground_<N> --import --log-file C:\DynastyBuild\ground_<N>_import.log' -Wait -PassThru -NoNewWindow; $p.ExitCode`
+4. Build:
+   `$p = Start-Process -FilePath C:\DynastyLane\godot\godot_lane_a.exe -ArgumentList '--headless --path C:\DynastyBuild\ground_<N> --log-file C:\DynastyBuild\ground_<N>_build.log --script res://src/worldgen/tools/prebuild_ground.gd -- --tiles=3_4 --out=C:/DynastyBuild/ground_pack_<N>' -Wait -PassThru -NoNewWindow; $p.ExitCode`
+5. Install check, on a throwaway store: run `res://src/worldgen/tools/install_ground.gd -- --pack=C:/DynastyBuild/ground_pack_<N> --store=C:/DynastyBuild/ground_check_<N>`, then `res://src/worldgen/tools/check_ground_pack.gd -- --store=C:/DynastyBuild/ground_check_<N>`, each the same way as step 4. Delete `ground_check_<N>` after.
+Pass: import exit 0; build exit 0 and `prebuild_ground: DONE` in its log; `install_ground: DONE`; `check_ground_pack: PASS`. Record the folder `C:\DynastyBuild\ground_pack_<N>`. Thread's reading: these commands follow `make_release.ps1` and `SERVER.md`; the first run on the PC confirms them.
+(Build 15208: the box used `-Ground Prebuild`, which needs a console Godot that Dave's PC does not have, and the release clone was never imported.)
+
 ## B. Promotion and gate (about 1 hour, R-RELEASE-GATE-HOUR, `MAIN_GATE.md`)
 **B1. Make the promotion branch.** Owner: gate owner. Time: 20 min.
-Do: start at Y. `git merge -X ours origin/main`. Keep `deploy/testersite/history/next.json` as the empty `"build": "next"` row. Work out N: count of main (the live build) + GitHub compare `main...Y` `ahead_by` + 2 (the promotion merge and the main merge). Add `deploy/testersite/history/<N>.json` with `new_features` (one line per new thing a player can try, 120 characters or less, no bug fixes, R-RELEASE-NEW-FEATURES) and `fixes` (`by`, `what`, `how` for each fixed report, as in `next.json`). Run `tools/make_history_page.py`, `tools/make_wiki.py`, `tools/test_tester_site.py`, `tools/check_player_text.py`, `tools/merge_check.py`, `tools/export_check.py`. Push P.
+Do: start at Y. `git merge -X ours origin/main`. Work out N: count of main (the live build) + GitHub compare `main...Y` `ahead_by` + 2 (the promotion merge and the main merge; proven 23 Dec 2026). The history files go INTO the promotion merge commit (`git commit --amend`), never in a commit of their own: an extra commit moves N. History: make `deploy/testersite/history/<N>.json` and move into it every line of `next.json` that no earlier `history/*.json` on main holds, in all three lists: `new_features` (one line per new thing a player can try, 120 characters or less, no bug fixes, R-RELEASE-NEW-FEATURES), `fixes` (`by`, `what`, `how`) and `ideas`. Then leave `next.json` as the empty `"build": "next"` row. Run `tools/make_history_page.py`, `tools/make_wiki.py`, `tools/test_tester_site.py`, `tools/check_player_text.py`, `tools/merge_check.py`, `tools/export_check.py`, amend their output into the same commit, then push P once.
 Pass: all checks clear.
 
 **B2. Confirm N before the gate starts.** Owner: Lane A. Time: 5 min.
 Do: `git rev-list --count P` in a full clone. N = that count + 1.
-Pass: N in `<N>.json` equals Lane A's count + 1. If not, amend `<N>.json` (never an extra commit: it moves N) and push. Start B3-B7 only on the final P.
+Pass: N in `<N>.json` equals Lane A's count + 1. If not: never force-push; make a new promotion branch with the right N and tell the coordinator. Start B3-B6 only then.
 
-**B3. Review and promotion PR.** Owner: independent reviewer; gate owner opens the PR to `main`. Time: 30 min, side by side with B4-B7.
+**B3. Review and promotion PR.** Owner: independent reviewer; gate owner opens the PR to `main`. Time: 30 min, side by side with B4-B6.
 Pass: review PASS recorded on the PR; CI green on P. Do not merge yet.
 
 **B4. Lane B gate.** Owner: Lane B. Time: 45-70 min.
@@ -56,18 +68,6 @@ Pass: each test `N pass, 0 fail`, 0 SCRIPT ERROR; Low run p95 <= 33 ms.
 **B6. Lane A proof build.** Owner: Lane A. Time: 60-90 min.
 Do: fresh clone `C:\DynastyLane\proof<k>` at P, `make_release.ps1`, `release_first_run.ps1`, the pck check. Never merge main before the proof passes (Dave 6 Dec 2026, "no dont shortcut"; coordinator's note). Only Dave can waive it, for one release.
 Pass: `release_first_run: ok`, "Models pack mounted", "JOIN: ground ready", 0 LFS pointer texts in `Dynasty.pck` and `Dynasty_models.pck`.
-
-**B7. Ground pack (Fresh world only).** Owner: Lane A. Time: about 1 hour from an empty folder; less when the last pack is reused. Start it on the final P, side by side with B4-B6 (`MAIN_GATE.md`: prebuilt before the gate is done). Main = P plus a merge commit with the same files, so a pack from P fits build N.
-Do, in PowerShell on Dave's PC (`godot_lane_a.exe` is a window program: only `Start-Process -Wait` waits for it and gives its exit code):
-1. Own clone: `git clone --reference C:\DynastyLane\clone https://github.com/DSul3791/DynastyALWL.git C:\DynastyBuild\ground_<N>`, then `git fetch` the promotion branch and `git checkout --detach P` in it. Never import the release clone of D1: an import changes tracked files, and `make_release.ps1` stops on a changed tree.
-2. Reuse (optional): when the range does not change `TERRAIN_VERSION` or `src/worldgen/tile`, copy the last release's `C:\DynastyBuild\ground_pack_<old>` to `C:\DynastyBuild\ground_pack_<N>`. The prebuild skips the blocks already there and rebuilds the plants that changed. Otherwise start with an empty folder.
-3. Import (the clone has no class cache yet; one retry is allowed):
-   `$p = Start-Process -FilePath C:\DynastyLane\godot\godot_lane_a.exe -ArgumentList '--headless --path C:\DynastyBuild\ground_<N> --import --log-file C:\DynastyBuild\ground_<N>_import.log' -Wait -PassThru -NoNewWindow; $p.ExitCode`
-4. Build:
-   `$p = Start-Process -FilePath C:\DynastyLane\godot\godot_lane_a.exe -ArgumentList '--headless --path C:\DynastyBuild\ground_<N> --log-file C:\DynastyBuild\ground_<N>_build.log --script res://src/worldgen/tools/prebuild_ground.gd -- --tiles=3_4 --out=C:/DynastyBuild/ground_pack_<N>' -Wait -PassThru -NoNewWindow; $p.ExitCode`
-5. Install check, on a throwaway store: run `res://src/worldgen/tools/install_ground.gd -- --pack=C:/DynastyBuild/ground_pack_<N> --store=C:/DynastyBuild/ground_check_<N>`, then `res://src/worldgen/tools/check_ground_pack.gd -- --store=C:/DynastyBuild/ground_check_<N>`, each the same way as step 4. Delete `ground_check_<N>` after.
-Pass: import exit 0; build exit 0 and `prebuild_ground: DONE` in its log; `install_ground: DONE`; `check_ground_pack: PASS`. Record the folder `C:\DynastyBuild\ground_pack_<N>`. Thread's reading: these commands follow `make_release.ps1` and `SERVER.md`; the first run on the PC confirms them.
-(Build 15208: the box used `-Ground Prebuild`, which needs a console Godot that Dave's PC does not have, and the release clone was never imported.)
 
 ## C. Main
 **C1. Ask Dave for main.** Owner: coordinator. Time: Dave.
@@ -91,10 +91,10 @@ Pass: HEAD = main SHA, count = N, `release_first_run: ok`, "Models pack mounted"
 **E1. Write the box.** Owner: gate owner. Time: 10 min.
 Do: `/mnt/project-files/release/DEPLOY_<N>.md`, one box: download `tools/deploy_release.ps1` from main at its full SHA (raw.githubusercontent.com), run it with `-DryRun`, and run it for real only when the dry run exits 0. Arguments: `-Build <N> -World <Fresh|Keep> -InstallerSha256 <D1> -ServerSha256 <D1>`. Fresh adds `-Ground Use -GroundPack C:\DynastyBuild\ground_pack_<N>`.
 Never `-Ground Prebuild`.
-Pass: the hashes equal D1's; a Fresh box names the pack folder that B7 passed.
+Pass: the hashes equal D1's; a Fresh box names the pack folder that A4 passed.
 
 **E2. Check before sending.** Owner: gate owner, then coordinator. Time: 5 min.
-Pass, all true: main SHA in the URL = C2; N = D1 count; Fresh: B7 passed; Keep: `C:\DynastyBuild\release_<N>` exists (the dry run reads the camp area from it); no Lane A job runs in `C:\DynastyBuild`.
+Pass, all true: main SHA in the URL = C2; N = D1 count; Fresh: A4 passed; Keep: `C:\DynastyBuild\release_<N>` exists (the dry run reads the camp area from it); no Lane A job runs in `C:\DynastyBuild`.
 
 **E3. Give Dave the box.** Owner: coordinator. Time: Dave (about 15-40 minutes for the box to run).
 Do: the box, the models pack size and SHA-256, the after-deploy checks (F1), and the choices list. Halifax time.

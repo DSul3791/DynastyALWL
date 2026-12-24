@@ -123,8 +123,8 @@ if ($withGround -and $Ground -eq "Prebuild") {
 		if ($LASTEXITCODE -ne 0) { Stop-Here "prebuild_ground failed (exit $LASTEXITCODE); run it again and it goes on where it stopped" }
 	}
 }
-if ($withGround -and -not $DryRun -and -not (Test-Path -LiteralPath (Join-Path $GroundPack "generated_g1.sqlite"))) { Stop-Here "no prebuilt ground in $GroundPack (Lane A builds it first: docs/DEPLOY_CHECKLIST.md B7; or -Ground Skip)" }
-if ($withGround -and $Ground -eq "Use" -and -not (Test-Path -LiteralPath (Join-Path $GroundPack "generated_g1.sqlite"))) { Stop-Here "no prebuilt ground in $GroundPack (Lane A builds it first: docs/DEPLOY_CHECKLIST.md B7; or -Ground Skip)" }
+if ($withGround -and -not $DryRun -and -not (Test-Path -LiteralPath (Join-Path $GroundPack "generated_g1.sqlite"))) { Stop-Here "no prebuilt ground in $GroundPack (Lane A builds it first: docs/DEPLOY_CHECKLIST.md A4; or -Ground Skip)" }
+if ($withGround -and $Ground -eq "Use" -and -not (Test-Path -LiteralPath (Join-Path $GroundPack "generated_g1.sqlite"))) { Stop-Here "no prebuilt ground in $GroundPack (Lane A builds it first: docs/DEPLOY_CHECKLIST.md A4; or -Ground Skip)" }
 
 # Bytes the copy needs on the server, plus room for docker load (about the tar again).
 $needGB = [math]::Ceiling(((Get-ChildItem -LiteralPath $site -Recurse -File | Measure-Object Length -Sum).Sum + 2 * (Get-Item -LiteralPath $tar).Length) / 1GB)
