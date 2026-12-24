@@ -4,7 +4,7 @@ extends RefCounted
 # An admin plants a town flag where they aim (Ctrl+Shift+T). The flag reserves land out to a grand city (reserve_m), so no two town
 # circles ever overlap (Design_Ideas_Unapproved.md "Towns cannot overlap"). Planting hires the manager (Tom) at the flag; the manager then
 # hires the planner (Pax), and after him the workers, hire_after_h game hours apart (Dave: marker -> manager -> planner -> 3 workers).
-# A second press inside the town sets the town hall where they aim. Each hire is a saved record with role-weighted traits and skills that
+# Pax sets the town hall at his own hall site once he has the centre (Dave 24 Dec 2026); an admin press before that sets it where they aim. Each hire is a saved record with role-weighted traits and skills that
 # never reroll. Wages come from the town funds at each dawn; staff nobody could pay do not work that day.
 # Job board (plan stage 1): once the planner is hired and the hall is set, Pax sets orders (road, yard, haul). Each order has a state
 # (open, claimed, working, stopped, done), its workers and its work front (i, row): a paid worker on shift takes the open order with the
@@ -123,10 +123,7 @@ func admin_act(key: String, pos: Vector3) -> String:
 		return plant(key, pos)
 
 	if t["hall"] == null:
-		if t.has("centre") and Vector2(pos.x - float(t["centre"]["hall_site"][0]), pos.z - float(t["centre"]["hall_site"][1])).length() > float(cfg.get("hall_reach_m", 60.0)):
-			return "%s: Pax picked the hall site at %d, %d (%s). Build the town hall there, then press again at it." % [t["name"], int(t["centre"]["hall_site"][0]), int(t["centre"]["hall_site"][1]), _centre_said(t).trim_suffix(";")]
-
-		return set_hall(t, pos)
+		return set_hall(t, pos)   # an admin press before Pax has his centre: the hall where they aim (staff stand spots, yard survey; the hall plan still goes on centre.hall_site); after it Pax has set the hall himself (_pax_sets_hall)
 
 	if bool(t.get("survey_failed", false)):
 		t.erase("survey_failed")   # a failed yard survey is tried again at the next step
@@ -414,7 +411,19 @@ func plant(key: String, pos: Vector3) -> String:
 	if roster_changed.is_valid():
 		roster_changed.call()
 
-	return "Town flag planted: %s. Circle %d m, land reserved %d m. %s is hired as manager; he hires the planner and the workers. Once Pax is hired (one game hour), press again to see where he wants the town hall." % [t["name"], int(t["radius_m"]), int(reserve), str(manager.get("name", "Nobody"))]
+	return "Town flag planted: %s. Circle %d m, land reserved %d m. %s is hired as manager; he hires the planner and the workers. Pax picks the town hall site when he has scanned the land (a press before that sets the hall where you aim; after it, a press gives the town report)." % [t["name"], int(t["radius_m"]), int(reserve), str(manager.get("name", "Nobody"))]
+
+
+# Dave 24 Dec 2026 (cmsg_01CXrz1MQazDDtx9aw4upYFpXbdAiavMHVe31mGSrnGp1u): "the town planner [decides] where town hall goes". Once Pax has
+# his centre (plan_centre: the hall site on the mountain side of the square) and no hall is set, he sets it there: the same set_hall as the
+# admin press (staff stand spots, the yard survey). An admin-set hall is never moved. Plan: /mnt/project-files/design/TOWN_PLANNER_HALL_SITE_PLAN.md.
+func _pax_sets_hall(t: Dictionary) -> void:
+	var site: Array = t["centre"]["hall_site"]
+	set_hall(t, Vector3(float(site[0]), 0.0, float(site[1])))
+
+	if t["hall"] != null:
+		_log(t, "Pax set the town hall at %d, %d" % [int(float(site[0])), int(float(site[1]))])
+		_dirty = true
 
 
 func set_hall(t: Dictionary, pos: Vector3) -> String:
@@ -713,6 +722,9 @@ func _hire_next(t: Dictionary, now: float) -> void:
 			_scan_some(t)
 	elif plan_next_road(t):   # then one main road a tick, then the logging
 		_dirty = true
+
+	if t["hall"] == null and t.has("centre") and (t["centre"] as Dictionary).has("hall_site") and _has_role(t, "planner"):
+		_pax_sets_hall(t)   # the town planner picks the hall site (Dave 24 Dec 2026); no admin press needed
 
 	if t.has("centre") and not t.has("startup") and cfg.has("startup"):
 		_plan_startup(t)   # the first days' orders (Dave 21 Dec 2026): stone tools to sell, then the centre cleared
