@@ -2707,7 +2707,7 @@ func _pay_inn(t: Dictionary, rec: Dictionary) -> void:
 			due = 0
 
 		if due > 0 and _on_account(rec):
-			due = _account_take(t, rec, due)   # the mortgage off his town account: credit, no coin moves
+			due = _account_take(t, rec, due, false)   # the mortgage off his town account: credit, no coin moves; a shortfall stays on the house (review #3068: counted once)
 
 		elif due > 0:   # every resident pays (gate review #2807: Tom and Pax lived free); a wage covers it after meals
 			rec["purse"] = int(rec.get("purse", 0)) - due
@@ -4283,29 +4283,29 @@ func _account_day(t: Dictionary, rec: Dictionary, wage: int) -> void:
 	_dirty = true
 
 
-# Takes up to n off his account (never below zero): what it took; the rest is the town's cost.
-func _account_take(t: Dictionary, rec: Dictionary, n: int) -> int:
+# Takes up to n off his account (never below zero): what it took; the rest is the town's cost (cost false: the caller keeps the rest owed).
+func _account_take(t: Dictionary, rec: Dictionary, n: int, cost: bool = true) -> int:
 	var took: int = mini(maxi(int(rec.get("account_copper", 0)), 0), n)
 	rec["account_copper"] = int(rec.get("account_copper", 0)) - took
 	rec["account_out"] = int(rec.get("account_out", 0)) + took
-	t["town_cost"] = int(t.get("town_cost", 0)) + (n - took)
+	if cost:
+		t["town_cost"] = int(t.get("town_cost", 0)) + (n - took)
+
 	return took
 
 
-# The day's meals from the meal vendor, paid in coin from the funds (an outside buy): false when there is no kitchen or no coin.
+# The day's meals from the meal vendor: her kitchen in this town (on account, no coin), else her beach shop paid in coin from the funds (an
+# outside buy). False when there is no kitchen or no coin for the beach shop.
 func _outside_meals(t: Dictionary, rec: Dictionary, meals: int) -> bool:
 	var vendor: String = str(cfg.get("day", {}).get("meal_vendor", "marga"))
 
-	if meals <= 0 or int(t.get("funds_copper", 0)) < meals:
+	if meals <= 0:
 		return false
 
 	if staff.has(vendor):
-		if str(staff[vendor].get("town", "")) == str(rec.get("town", "")):
-			return true   # she cooks in this town as its baker: her kitchen is the town's, no coin leaves
+		return str(staff[vendor].get("town", "")) == str(rec.get("town", ""))   # she cooks in this town as its baker: the town's kitchen, on account, no coin (review #3068); in another town: no kitchen here
 
-		return false   # she moved into another town: no kitchen here
-
-	if trade == null or not trade.has_shop(vendor):
+	if int(t.get("funds_copper", 0)) < meals or trade == null or not trade.has_shop(vendor):
 		return false
 
 	t["funds_copper"] = int(t["funds_copper"]) - meals
