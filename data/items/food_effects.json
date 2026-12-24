@@ -64,6 +64,8 @@
 		"cheese_onion_bread": {"group": "bread", "tier": 3},
 		"hedgerow_cordial": {"group": "beverage", "tier": 2},
 		"rose_honey_cake": {"group": "dessert", "tier": 3},
+		"garden_salad": {"group": "fruit_veg", "tier": 2},
+		"candied_angelica": {"group": "dessert", "tier": 2},
 		"barley_broth": {"group": "bread", "tier": 2, "hot": true},
 		"rye_flatbread": {"group": "bread", "tier": 2},
 		"pea_soup": {"group": "fruit_veg", "tier": 2, "hot": true},
