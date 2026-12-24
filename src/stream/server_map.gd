@@ -58,6 +58,7 @@ var _rng := RandomNumberGenerator.new()   # luck-exempt: where a treasure lies (
 const DRAWN := "drawn:"       # the record key of a Bark map's drawn copy, "drawn:<16 hex>"; saved in maps/ like a character's map
 const DRAWN_INDEX := "drawn_index.json"   # in maps/: drawn copy id -> unix time made (a copy's file name is a hash, so only this names them)
 const DRAWN_KEEP_S := 7 * 86400   # a drawn copy no save names is deleted at a start only once this old (a crash before the next item save keeps it)
+var _hex16: RegEx = null   # _unnamed_in: finds the 16-hex copy ids a saved file names
 
 const KEPT_KINDS := ["fishing"]  # marks a survey never takes off: they come from what the character did there (note_catch), not from what is seen
 
@@ -1207,9 +1208,14 @@ func sweep_drawn(store_dir: String) -> int:
 
 
 # The ids of `ids` that no .json file (or its .tmp/.prev copy) under `dir` and its folders names; the index itself does not count.
+# shortcut: the sweep reads every .json file under the store once a start (one RegEx pass a file, review 24 Dec); fine while the store's
+# JSON is a few hundred MB.
 func _unnamed_in(dir: String, ids: Array) -> Array:
 	var left: Array = ids.duplicate()
 	var own: String = _dir.path_join(DRAWN_INDEX)
+
+	if _hex16 == null:
+		_hex16 = RegEx.create_from_string("(?<![0-9a-f])[0-9a-f]{16}(?![0-9a-f])")   # a copy id as saves write it ("map": "<16 hex>")
 
 	for file in DirAccess.get_files_at(dir):
 		var path: String = dir.path_join(file)
@@ -1217,7 +1223,7 @@ func _unnamed_in(dir: String, ids: Array) -> Array:
 		if left.is_empty():
 			return left
 
-		if path == own or not file.contains(".json"):   # .json, .json.tmp, .json.prev: an older copy may be the one that loads
+		if path == own or path == own + ".tmp" or not file.contains(".json"):   # .json, .json.tmp, .json.prev: an older copy may be the one that loads
 			continue
 
 		var text: String = FileAccess.get_file_as_string(path)
@@ -1225,7 +1231,12 @@ func _unnamed_in(dir: String, ids: Array) -> Array:
 		if text == "" and FileAccess.get_open_error() != OK:
 			return []   # a file that could not be read may name any of them: delete nothing this start
 
-		left = left.filter(func(id) -> bool: return not text.contains(str(id)))
+		var named: Dictionary = {}
+
+		for found in _hex16.search_all(text):   # one pass over the file, whatever the number of ids (review 24 Dec: not one scan an id)
+			named[found.get_string()] = true
+
+		left = left.filter(func(id) -> bool: return not named.has(str(id)))
 
 	for sub in DirAccess.get_directories_at(dir):
 		if left.is_empty():
