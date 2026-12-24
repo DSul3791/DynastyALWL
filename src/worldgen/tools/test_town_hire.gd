@@ -689,6 +689,21 @@ func _init() -> void:
 	ft["hire_piles"] = []
 	town.staff["hw_1"]["paid_day"] = town._day(town._now())
 	check(town.hire.talk(2, "hw_1", "hpay_3").begins_with("No piles are kept for you"), "no kept piles: nothing to pay for")
+	var birch: int = int(items.table.number_of("log_birch"))
+	var pine: int = int(items.table.number_of("log_spruce"))
+	items.piles = [[720, Vector3(420.0, 10.0, 400.0), oak, 1, "hire:finn"], [721, Vector3(425.0, 10.0, 400.0), birch, 1, "hire:finn"], [722, Vector3(430.0, 10.0, 400.0), pine, 1, "hire:finn"]]
+	ft["hire_piles"] = [[720, "hire:finn", town._now(), 420.0, 10.0, 400.0, oak], [721, "hire:finn", town._now(), 425.0, 10.0, 400.0, birch], [722, "hire:finn", town._now(), 430.0, 10.0, 400.0, pine]]
+	town.staff["hw_1"]["paid_day"] = town._day(town._now())
+	items.said.clear()
+	town.hire.talk(2, "hw_1", "hpay_3")
+	town.hire.talk(2, "hw_1", "haul")
+	var h3: int = 0
+	while town.hire.hired(town.staff["hw_1"]) and h3 < 30:
+		var hs3: Vector2 = town.hire._spot(town.staff["hw_1"]["hired"])
+		npcs.npcs["hw_1"]["pos"] = Vector3(hs3.x, 10.0, hs3.y)
+		town.hire.work(1.0 / 60.0)
+		h3 += 1
+	check(birch > 0 and pine > 0 and not town.hire.hired(town.staff["hw_1"]) and h3 <= 12 and items.said.any(func(x): return str(x[1]).contains("All your piles in reach")), "3 log kinds: the third drop pile (4.5 m out) is not hauled again; done in %d steps" % h3)
 
 	town.staff["hw_0"]["paid_day"] = town._day(town._now())   # the clock moved on in sections 6 to 9
 	town.hire.talk(1, "hw_0", "pay_25")

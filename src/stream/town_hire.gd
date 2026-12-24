@@ -782,11 +782,15 @@ func _haul_most(number: int) -> int:
 
 
 # Her kept piles (t.hire_piles by "hire:<key>": slice 1 logs, slice 4 goods) that he may haul to `spot`.
-func _haul_rows(t: Dictionary, key: String, spot: Vector3, skip: Array) -> Array:
+# Never his own drop piles (review #3061 must-fix: a third kind lies 4.5 m out, past haul_skip_m): hire.dest, by id or place (ids change on restart).
+func _haul_rows(t: Dictionary, key: String, spot: Vector3, skip: Array, dest: Dictionary = {}) -> Array:
 	var out: Array = []
 
 	for p in t.get("hire_piles", []):
 		if (p as Array).size() < 7 or str(p[1]) != "hire:" + key or skip.has(int(p[0])):
+			continue
+
+		if dest.values().any(func(v): return int(v[0]) == int(p[0]) or ((v as Array).size() >= 5 and Vector2(float(p[3]) - float(v[3]), float(p[5]) - float(v[4])).length() < 2.0)):
 			continue
 
 		var d: float = Vector2(float(p[3]) - spot.x, float(p[5]) - spot.z).length()
@@ -876,7 +880,7 @@ func haul_step(t: Dictionary, rec: Dictionary) -> void:
 	if trip.is_empty():
 		var bad: Array = (hire.get("bad", []) as Array).map(func(b): return int(b))   # ids load as floats (review #3060)
 		hire["bad"] = bad
-		var rows: Array = _haul_rows(t, str(hire["key"]), spot, bad)
+		var rows: Array = _haul_rows(t, str(hire["key"]), spot, bad, hire.get("dest", {}))
 
 		if rows.is_empty():
 			end(rec, "All your piles in reach are here. I go back to town.")
@@ -920,7 +924,7 @@ func _haul_lay(rec: Dictionary, spot: Vector3) -> void:
 	var row: Array = dest.get(str(number), [-1, dest.values().filter(func(v): return bool(v[2]) == log_kind).size(), log_kind])   # [pile id, slot on its side, a log]
 	var at: Vector3 = spot + Vector3((1.5 if log_kind else -1.5) * float(int(row[1]) + 1), 0.0, 0.0)
 	var pid: int = int(town.items.crew_pile_logs(int(row[0]), at, number, int(carried[1]), 0.0, by)) if log_kind else int(town.items.crew_pile_goods(int(row[0]), at, number, int(carried[1]), by))
-	dest[str(number)] = [pid, int(row[1]), log_kind]
+	dest[str(number)] = [pid, int(row[1]), log_kind, snappedf(at.x, 0.01), snappedf(at.z, 0.01)]   # [pile id, slot, a log, x, z]
 	hire["dest"] = dest
 	_keep_pile(rec, pid, by, at, number)
 	hire["moved"] = int(hire.get("moved", 0)) + int(carried[1])
