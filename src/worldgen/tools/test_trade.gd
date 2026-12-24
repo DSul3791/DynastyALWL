@@ -66,7 +66,8 @@ func _init() -> void:
 	npcs["npcs"].erase("odran")
 	npcs["npcs"]["corwin"] = {"dormant": false, "placed": true, "pos": Vector3(1.0, 10.0, 1.0)}
 	opened.clear()
-	check(trade.open(1, "corwin") and opened.size() == 1 and opened[0][1].size() == 0, "Corwin's landing opens with nothing on its shelf")
+	check(trade.open(1, "corwin") and opened.size() == 1 and opened[0][1].size() == 5, "Corwin's landing opens with its five southern goods (G12 slice 2: lemons, oranges, dried figs, olives, tar)")
+	check(opened.size() == 1 and int(opened[0][2]) > got, "Corwin sells at a shelf price over what Hob pays: no buy-at-the-port, sell-at-Hob loop (%s > %d)" % [str(opened[0][2]) if opened.size() > 0 else "-", got])
 
 	if FileAccess.get_file_as_string("res://src/stream/server_trade.gd").contains("port_mult"):
 		check(opened.size() == 1 and int(opened[0][3]) == 715, "a stranger is paid 1.3 x 55 percent at the port (%s)" % str(opened[0][3] if opened.size() > 0 else "-"))
