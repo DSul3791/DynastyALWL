@@ -63,6 +63,7 @@ var sunrise_now: Callable            # (z) -> today's sunrise hour there (weathe
 var _spots: Dictionary = {}          # "<town>_<work>_<try>" -> _plan_spot's answer, kept while its lot is levelled (not saved)
 var trade                            # ServerTrade: the manager sells the town's goods to the traders (town_sell)
 var _route_cross: Array = []         # the crossings of the last _route call: [{"k": piece index, "a", "b", "span", "deep", "flow"}]
+var _detour_left: int = 0            # the cells the running _route call may still look at in its way-round searches (_detour)
 var items                            # ServerItems: the crews' road stations, tree clearing and levelling (crew_road_station, crew_clear_trees, crew_level)
 var water_depth: Callable            # (Vector3) -> metres of water there (may be invalid)
 var _bed_rows: Dictionary = {}       # plan file -> its beds [x, z, dy] (_plan_beds, read once)
@@ -9382,6 +9383,7 @@ static func _pile_rot(along: Vector2, out: Vector2) -> float:
 func _route(a: Vector2, b: Vector2, to_water: bool, crossings: bool = false) -> Array:
 	var rc: Dictionary = cfg.get("roads", {})
 	_route_cross = []
+	_detour_left = int(rc.get("detour_cells", 2000))
 	var step: float = float(rc.get("step_m", 25.0))
 	var out: Array = [a]
 	var at: Vector2 = a
@@ -9461,36 +9463,31 @@ func _route(a: Vector2, b: Vector2, to_water: bool, crossings: bool = false) -> 
 
 
 # A way round the water from `at` to `b` on dry ground (review #3073: the route with the fewest crossings wins): A* on a grid of step_m
-# cells from `at` (8 neighbours; a cell is dry and keeps water_clear_m from the water, looked at on 8 headings; the cells by `at`, and by
-# `b` for a water road, are excepted), only inside the ellipse where the way is at most roads.detour_x times the straight line, at most
-# roads.detour_cells cells looked at (the tick's cost). A step's cost: its length, x 2 over the 1 in max_slope_in slope. The points after
-# `at` up to `b`, or [] (no way round: the road crosses).
+# cells from `at` (8 neighbours, a binary heap; a cell is dry and keeps water_clear_m from the water, looked at on 8 headings; a step is dry
+# every 5 m along, so a narrow stream does not slip through; the cells by `at`, and by `b` for a water road, are excepted), only inside the
+# ellipse where the way is at most roads.detour_x times the straight line. One _route call looks at roads.detour_cells cells at most in
+# all its searches (_detour_left: the tick's cost). A step's cost: its length, x 2 over the 1 in max_slope_in slope. The points after `at`
+# up to `b`, or [] (no way round: the road crosses).
 func _detour(at: Vector2, b: Vector2, to_water: bool) -> Array:
 	var rc: Dictionary = cfg.get("roads", {})
 	var step: float = float(rc.get("step_m", 25.0))
 	var clear: float = float(rc.get("water_clear_m", 15.0))
 	var most: float = at.distance_to(b) * float(rc.get("detour_x", 2.0)) + step
-	var cells_most: int = int(rc.get("detour_cells", 2000))
 	var slope_most: float = 1.0 / float(rc.get("max_slope_in", 8.0))
 	var ok: Dictionary = {}     # Vector2i -> bool (dry and clear of the water)
 	var cost: Dictionary = {Vector2i.ZERO: 0.0}
 	var came: Dictionary = {}
-	var open: Array = [Vector2i.ZERO]
-	var looked: int = 0
+	var shut: Dictionary = {}   # cells taken off the heap
+	var heap: Array = []        # [f, Vector2i], the lowest f first (_heap_push, _heap_pop)
+	_heap_push(heap, at.distance_to(b), Vector2i.ZERO)
 
-	while not open.is_empty() and looked < cells_most:
-		var bi: int = 0
-		var bf: float = INF
+	while not heap.is_empty() and _detour_left > 0:
+		var c: Vector2i = _heap_pop(heap)
 
-		for i in open.size():
-			var f: float = float(cost[open[i]]) + (at + Vector2(open[i]) * step).distance_to(b)
+		if shut.has(c):
+			continue
 
-			if f < bf:
-				bf = f
-				bi = i
-
-		var c: Vector2i = open[bi]
-		open.remove_at(bi)
+		shut[c] = true
 		var cp: Vector2 = at + Vector2(c) * step
 
 		if cp.distance_to(b) <= step:
@@ -9510,7 +9507,7 @@ func _detour(at: Vector2, b: Vector2, to_water: bool) -> Array:
 			for dz in [-1, 0, 1]:
 				var n: Vector2i = c + Vector2i(dx, dz)
 
-				if dx == 0 and dz == 0:
+				if (dx == 0 and dz == 0) or shut.has(n):
 					continue
 
 				var np: Vector2 = at + Vector2(n) * step
@@ -9519,7 +9516,7 @@ func _detour(at: Vector2, b: Vector2, to_water: bool) -> Array:
 					continue
 
 				if not ok.has(n):
-					looked += 1
+					_detour_left -= 1
 					var free: bool = not _wet(np)
 					var by_end: bool = np.distance_to(at) <= clear + step or (to_water and np.distance_to(b) <= clear + step)
 
@@ -9529,7 +9526,7 @@ func _detour(at: Vector2, b: Vector2, to_water: bool) -> Array:
 
 					ok[n] = free
 
-				if not bool(ok[n]):
+				if not bool(ok[n]) or not _dry_way(cp, np):
 					continue
 
 				var seg_m: float = cp.distance_to(np)
@@ -9539,11 +9536,68 @@ func _detour(at: Vector2, b: Vector2, to_water: bool) -> Array:
 				if not cost.has(n) or g < float(cost[n]):
 					cost[n] = g
 					came[n] = c
-
-					if not open.has(n):
-						open.append(n)
+					_heap_push(heap, g + np.distance_to(b), n)
 
 	return []
+
+
+# Dry every 5 m from a to b (the ends are looked at by the caller).
+func _dry_way(a: Vector2, b: Vector2) -> bool:
+	var n: int = maxi(ceili(a.distance_to(b) / 5.0), 1)
+
+	for i in range(1, n):
+		if _wet(a.lerp(b, float(i) / float(n))):
+			return false
+
+	return true
+
+
+# A binary min-heap of [f, value] pairs in an Array (_detour).
+static func _heap_push(heap: Array, f: float, v: Variant) -> void:
+	heap.append([f, v])
+	var i: int = heap.size() - 1
+
+	while i > 0:
+		var up: int = (i - 1) >> 1
+
+		if float(heap[up][0]) <= f:
+			break
+
+		var tmp: Array = heap[up]
+		heap[up] = heap[i]
+		heap[i] = tmp
+		i = up
+
+
+static func _heap_pop(heap: Array) -> Variant:
+	var top: Variant = heap[0][1]
+	var last: Array = heap.pop_back()
+
+	if heap.is_empty():
+		return top
+
+	heap[0] = last
+	var i: int = 0
+
+	while true:
+		var l: int = i * 2 + 1
+		var m: int = i
+
+		if l < heap.size() and float(heap[l][0]) < float(heap[m][0]):
+			m = l
+
+		if l + 1 < heap.size() and float(heap[l + 1][0]) < float(heap[m][0]):
+			m = l + 1
+
+		if m == i:
+			break
+
+		var tmp: Array = heap[m]
+		heap[m] = heap[i]
+		heap[i] = tmp
+		i = m
+
+	return top
 
 
 # The best crossing of the water ahead of `at` toward `b` (R-NPC-TOWN-ROADS: "only cross at the nearest shallowest shortest crossing"). Pax
