@@ -62,6 +62,7 @@ var _talk: Dictionary = {}           # role -> talk tree (town_talk.json), read 
 var sunrise_now: Callable            # (z) -> today's sunrise hour there (weather.gd sunrise_hour; NAN z: the starter row); invalid: work_hours
 var _spots: Dictionary = {}          # "<town>_<work>_<try>" -> _plan_spot's answer, kept while its lot is levelled (not saved)
 var trade                            # ServerTrade: the manager sells the town's goods to the traders (town_sell)
+var _route_cross: Array = []         # the crossings of the last _route call: [{"k": piece index, "a", "b", "span", "deep", "flow"}]
 var items                            # ServerItems: the crews' road stations, tree clearing and levelling (crew_road_station, crew_clear_trees, crew_level)
 var water_depth: Callable            # (Vector3) -> metres of water there (may be invalid)
 var _bed_rows: Dictionary = {}       # plan file -> its beds [x, z, dy] (_plan_beds, read once)
@@ -4646,8 +4647,14 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 		return false
 
 	var name: String = str(rc.get("names", {}).get("quarry" if key == "mountain" and t.get("places", {}).has("rock") else key, key))
-	var points: Array = _route(from + (to - from).normalized() * half, to, key != "mountain")
+	var points: Array = _route(from + (to - from).normalized() * half, to, key != "mountain", true)
+	var cross: Dictionary = {}   # piece index -> the crossing there (_crossing)
+
+	for c in _route_cross:
+		cross[int(c["k"])] = c
+
 	roads.append({"name": name, "to": key, "heading": heading, "points": points.map(func(p): return [snappedf(p.x, 0.1), snappedf(p.y, 0.1)])})
+	var bridge_ids: Array = []   # the road past a bridge waits for it (its builders cross on it)
 	var section: int = 0
 	var start: int = 0
 	var per: int = maxi(int(round(float(rc.get("section_m", 50.0)) / float(rc.get("step_m", 25.0)))), 1)
@@ -4658,8 +4665,14 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 		for k in range(start, stop):   # one order per straight piece; the section shares one prio so its pieces go together
 			var a: Vector2 = points[k]
 			var b: Vector2 = points[k + 1]
+
+			if cross.has(k):
+				jobs.append(_bridge_order(t, "%s_%s_%d" % [t["id"], key, k + 1], name, a, b, cross[k], rank * 100 + section, path_ids + bridge_ids + (["%s_%s_%d" % [t["id"], key, k]] if k > 0 else [])))
+				bridge_ids.append(str(jobs.back()["id"]))
+				continue
+
 			jobs.append({"id": "%s_%s_%d" % [t["id"], key, k + 1], "kind": "road", "name": "%s section %d" % [name, section + 1], "a": [a.x, a.y], "b": [b.x, b.y],
-				"n": int(ceil(a.distance_to(b) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": rank * 100 + section, "after": path_ids, "lanes": rc.get("lanes_m", [0.0])})
+				"n": int(ceil(a.distance_to(b) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": rank * 100 + section, "after": path_ids + bridge_ids, "lanes": rc.get("lanes_m", [0.0])})
 
 			if _far_piece(t, jobs.back()):
 				jobs.back()["prio"] = int(jobs.back()["prio"]) + int(rc.get("far_prio", 700))   # past the town: after the yard, hall, logging and mining
@@ -4671,6 +4684,127 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 
 	_road_hauls(t)
 	return true
+
+
+# A river crossing's bridge order (R-NPC-TOWN-ROADS, Dave 24 Dec 2026: "preferably they build a bridge to cover the river"; plan
+# design/TOWN_ROADS_BRIDGES_PLAN.md D2 in the project files). The players' bridge blueprint: rustic logs when the water is slow enough for
+# them (roads.cross_log_flow), else sturdy stone; the shortest deck (5, 10 or 20 m) that reaches the far bank; one 2 m bridge, so the road
+# narrows to one lane there (coordinator pick). Its site goes down when the order starts (_bridge_place), as a player's hammer lays it; the
+# builders then carry its materials from the yard and hammer it as any town site (_build_step). Prio: the road piece's (a far one after the
+# town's work, as #3063).
+func _bridge_order(t: Dictionary, id: String, road_name: String, a: Vector2, b: Vector2, c: Dictionary, prio: int, after: Array) -> Dictionary:
+	var rc: Dictionary = cfg.get("roads", {})
+	var length: float = a.distance_to(b)
+	var deck: int = 5 if length <= 5.0 else (10 if length <= 10.0 else 20)
+	var tier: String = "rustic_log_bridge" if float(c.get("flow", 0.0)) <= float(rc.get("cross_log_flow", 3.0)) else "sturdy_stone_bridge"
+	var dir: Vector2 = (b - a).normalized()
+	var job: Dictionary = {"id": id, "kind": "build", "bridge": true, "works": "bridge", "name": "%s bridge" % road_name, "site": -1, "a": [a.x, a.y], "b": [b.x, b.y],
+		"at": [a.x, a.y], "bp": "%s_%d" % [tier, deck], "yaw": posmod(int(round(rad_to_deg(atan2(-dir.x, -dir.y)) / 15.0) * 15), 360), "span": snappedf(float(c.get("span", 0.0)), 0.1),
+		"prio": prio, "after": after, "tries": 0}
+
+	if _far_piece(t, {"kind": "road", "a": job["a"]}):
+		job["prio"] = prio + int(rc.get("far_prio", 700))
+
+	_order_ready(job)
+	return job
+
+
+# A saved town's main road that ended at a shore short of its place (planned before crossings, R-NPC-TOWN-ROADS): once, Pax plans on from
+# its last point with crossings (_route), the bridge orders and the road pieces past them (plan D5). One road a morning.
+func _extend_crossing(t: Dictionary) -> void:
+	var places: Dictionary = t.get("places", {})
+	var step: float = float(cfg.get("roads", {}).get("step_m", 25.0))
+
+	if t.has("roads_todo"):
+		return
+
+	for road in t.get("roads", []):
+		var key: String = str(road.get("to", ""))
+
+		if bool(road.get("cross_tried", false)) or not places.has(key) or (road.get("points", []) as Array).size() < 2:
+			continue
+
+		road["cross_tried"] = true
+		_dirty = true
+		var pts: Array = road["points"]
+		var last: Vector2 = Vector2(float(pts.back()[0]), float(pts.back()[1]))
+		var to: Vector2 = Vector2(float(places[key][0]), float(places[key][1]))
+
+		if last.distance_to(to) <= step * 3.0:
+			continue   # it reached its place
+
+		var more: Array = _route(last, to, key != "mountain", true)
+
+		if _route_cross.is_empty() or more.size() < 2:
+			continue
+
+		var cross: Dictionary = {}
+
+		for c in _route_cross:
+			cross[int(c["k"])] = c
+
+		var rank: int = ROAD_ORDER.find(key) + 1
+		var base: int = pts.size() - 1   # the new pieces' numbers go on from the road's last
+		var after: Array = ["%s_%s_%d" % [t["id"], key, base]]
+		var rc: Dictionary = cfg.get("roads", {})
+
+		for k in more.size() - 1:
+			var a: Vector2 = more[k]
+			var b: Vector2 = more[k + 1]
+			var id: String = "%s_%s_%d" % [t["id"], key, base + k + 1]
+			var prio: int = rank * 100 + mini(99, floori(float(base + k) / 2.0))
+
+			if cross.has(k):
+				t["jobs"].append(_bridge_order(t, id, str(road["name"]), a, b, cross[k], prio, after.duplicate()))
+			else:
+				t["jobs"].append({"id": id, "kind": "road", "name": "%s section %d" % [str(road["name"]), floori(float(base + k) / 2.0) + 1], "a": [a.x, a.y], "b": [b.x, b.y],
+					"n": int(ceil(a.distance_to(b) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": prio, "after": after.duplicate(), "lanes": rc.get("lanes_m", [0.0])})
+
+				if _far_piece(t, t["jobs"].back()):
+					t["jobs"].back()["prio"] = prio + int(rc.get("far_prio", 700))
+
+				_order_ready(t["jobs"].back())
+
+			after = [id]   # each piece after the one before it (the bridge first)
+			pts.append([snappedf(b.x, 0.1), snappedf(b.y, 0.1)])
+
+		_log(t, "Pax: %s goes on over the water (%d crossing%s)" % [str(road["name"]), _route_cross.size(), "" if _route_cross.size() == 1 else "s"])
+		_road_hauls(t)
+		return   # one road a morning
+
+
+# The bridge order's site, laid when the order is first worked: the same placing a player's hammer does (crew_place_site: server_items _place,
+# server_bridges.place, its ramps from the ground). Refused: logged, tried again the next day; after roads.cross_tries refusals the bridge is
+# given up, its road past it parked (the crew cannot reach it). True when the order ends.
+func _bridge_place(t: Dictionary, job: Dictionary) -> bool:
+	if int(job.get("blocked_day", -1)) >= _day(_now()):
+		return false
+
+	var at: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
+	var got: Dictionary = items.crew_place_site(str(job["bp"]), _v3(at), int(job["yaw"]), str(t["id"]))
+
+	if got.has("id"):
+		job["site"] = int(got["id"])
+		job["site_kind"] = items.crew_bp_kind(str(job["bp"]))
+		var g: Vector3 = _v3(at)
+		job["site_pos"] = [g.x, g.y, g.z]
+		_log(t, "Pax laid %s over the water (%s, %.0f m of water)" % [str(job["name"]), str(job["bp"]), float(job.get("span", 0.0))])
+		_dirty = true
+		return false
+
+	job["tries"] = int(job.get("tries", 0)) + 1
+	job["blocked_day"] = _day(_now())
+	_log(t, "Pax could not lay %s: %s" % [str(job["name"]), str(got.get("why", "refused"))])
+
+	if int(job["tries"]) < int(cfg.get("roads", {}).get("cross_tries", 3)):
+		return false
+
+	for other in t.get("jobs", []):
+		if (other.get("after", []) as Array).has(str(job["id"])) and str(other.get("kind", "")) == "road" and str(other.get("state", "")) != "done":
+			other["parked"] = true
+			other["state"] = "done"
+
+	return _finish(t, job, "%s given up: the crossing would not take a bridge" % str(job["name"]))
 
 
 # Dave's play test 24 Dec 2026 (live 15208): "they piled the logs up all over the place where ever they laid. they did not bring them to a
@@ -5770,6 +5904,11 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 
 		return _finish(t, job, "%s: the left-out sites are done for now" % str(job.get("name", "the building")))
 
+	if need.is_empty() and bool(job.get("bridge", false)):
+		job["site"] = -1   # a bridge site taken down: Pax lays it again (_bridge_place)
+		job.erase("site_kind")
+		return false
+
 	if need.is_empty():
 		if w in ["sawmill", "farm_fence", "root_cellar"]:
 			t.erase(w)   # the site was taken down: Pax looks again (the farm's fence and root cellar are laid by _farmstead_tick, T3c)
@@ -5794,13 +5933,15 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 		job.erase("go")   # at the yard with it (or nothing to carry back)
 		var works: Array = t.get("works", [])
 
-		if not works.has(w):
+		if not works.has(w) and not bool(job.get("bridge", false)):   # a road's bridge is not a town works (one order a crossing)
 			works.append(w)
 
 		t["works"] = works
-		t[w]["state"] = "built"
 
-		if not (job.get("left_out", []) as Array).is_empty():
+		if t.get(w) is Dictionary:
+			t[w]["state"] = "built"
+
+		if not (job.get("left_out", []) as Array).is_empty() and t.get(w) is Dictionary:
 			t[w]["left_out"] = job["left_out"]   # sites still to fill when the town can get their goods (a later stage)
 
 		for store in ["stock", "spare", "load"]:   # what is left over (a lot of 20 clay for a need of 10) goes on the yard's goods piles, for the next order
@@ -9112,6 +9253,7 @@ func _routines(t: Dictionary) -> void:
 	var open: bool = false
 	_rerank_roads(t)
 	_far_roads_later(t)
+	_extend_crossing(t)
 	_road_hauls(t)
 
 	for job in t.get("jobs", []):
@@ -9225,8 +9367,9 @@ static func _pile_rot(along: Vector2, out: Vector2) -> float:
 # A road's way from a to b in step_m pieces: each step turns up to turn_deg either side of the straight line to take the gentlest ground
 # (slope over 1 in max_slope_in counts double), never into water but at the end of a road to the water; it stops where the water starts,
 # or within one step of b. At most reach_m / step_m steps.
-func _route(a: Vector2, b: Vector2, to_water: bool) -> Array:
+func _route(a: Vector2, b: Vector2, to_water: bool, crossings: bool = false) -> Array:
 	var rc: Dictionary = cfg.get("roads", {})
+	_route_cross = []
 	var step: float = float(rc.get("step_m", 25.0))
 	var out: Array = [a]
 	var at: Vector2 = a
@@ -9269,12 +9412,109 @@ func _route(a: Vector2, b: Vector2, to_water: bool) -> Array:
 				best = next
 
 		if best == Vector2.INF:
-			break   # water ahead on every way: the road ends at the shore
+			# Water ahead on every way. R-NPC-TOWN-ROADS (Dave 24 Dec 2026; coordinator: a bridge at every river the route cannot go round):
+			# Pax looks for the best crossing (_crossing) and the road goes on past it; none (or a water road at its own shore): it ends here.
+			if not crossings or _route_cross.size() >= int(rc.get("cross_most", 6)) or (to_water and at.distance_to(b) <= step * 3.0):
+				break
+
+			var c: Dictionary = _crossing(at, b)
+
+			if c.is_empty():
+				break
+
+			if at.distance_to(c["a"]) > 0.5:
+				out.append(c["a"])
+
+			c["k"] = out.size() - 1   # piece k (out[k] to out[k + 1]) is the crossing
+			_route_cross.append(c)
+			out.append(c["b"])
+			at = c["b"]
+			continue
 
 		out.append(best)
 		at = best
 
 	return out
+
+
+# The best crossing of the water ahead of `at` toward `b` (R-NPC-TOWN-ROADS: "only cross at the nearest shallowest shortest crossing"). Pax
+# looks along the bank: on each heading within 90 degrees of the way to b (every 15), he walks out to the water, up to roads.cross_search_m;
+# from 2 m short of it (the near bank) he tries the headings within 45 degrees of the way on to b and measures the wet span (1 m steps). A
+# crossing holds a bridge: the span at most roads.cross_span_m (the 20 m deck less roads.cross_land_m of bank each side), the far bank dry for
+# water_clear_m, the water no faster than the stone bridge takes. Score: span + 2 x deepest + 0.2 x the walk along the bank; lowest wins.
+# {"a": near bank, "b": far bank, "span", "deep", "flow"} or {}.
+func _crossing(at: Vector2, b: Vector2) -> Dictionary:
+	var rc: Dictionary = cfg.get("roads", {})
+	var search: float = float(rc.get("cross_search_m", 150.0))
+	var span_most: float = float(rc.get("cross_span_m", 16.0))
+	var land: float = float(rc.get("cross_land_m", 2.0))
+	var clear: float = float(rc.get("water_clear_m", 15.0))
+	var flow_most: float = float(rc.get("cross_flow_max", 5.0))
+	var straight: float = (b - at).angle()
+	var best: Dictionary = {}
+	var best_score: float = INF
+
+	for i in range(-6, 7):
+		var dir: Vector2 = Vector2.from_angle(straight + deg_to_rad(15.0 * float(i)))
+		var shore: float = -1.0
+		var d: float = 1.0
+
+		while d <= search:
+			if _wet(at + dir * d):
+				shore = d
+				break
+
+			d += 1.0
+
+		if shore < 0.0:
+			continue
+
+		var near: Vector2 = at + dir * maxf(shore - land, 0.0)
+
+		for j in range(-3, 4):
+			var cdir: Vector2 = Vector2.from_angle(snappedf((b - near).angle(), deg_to_rad(15.0)) + deg_to_rad(15.0 * float(j)))   # on the bridge's 15 degree turns (BridgeRules.yaw_of_look)
+			var wet_from: float = -1.0
+			var wet_to: float = -1.0
+			var deep: float = 0.0
+			var flow: float = 0.0
+			var e: float = 0.0
+
+			while e <= land * 2.0 + span_most + 1.0:
+				var p: Vector2 = near + cdir * e
+
+				if _wet(p):
+					if wet_from < 0.0:
+						wet_from = e
+
+					deep = maxf(deep, float(water_depth.call(_v3(p))))
+
+					if items != null and "water_flow_at" in items and (items.water_flow_at as Callable).is_valid():
+						flow = maxf(flow, float(items.water_flow_at.call(_v3(p))))
+				elif wet_from >= 0.0:
+					wet_to = e
+					break
+
+				e += 1.0
+
+			if wet_from < 0.0 or wet_to < 0.0 or wet_to - wet_from > span_most or flow > flow_most:
+				continue
+
+			var far: Vector2 = near + cdir * (wet_to + land)
+			var dry: bool = true
+
+			for s in [clear / 3.0, clear * 2.0 / 3.0, clear]:
+				dry = dry and not _wet(far + cdir * s)
+
+			if not dry or near.distance_to(far) > float(rc.get("cross_deck_most", 20.0)):
+				continue
+
+			var score: float = (wet_to - wet_from) + 2.0 * deep + 0.2 * maxf(shore - land, 0.0)
+
+			if score < best_score:
+				best_score = score
+				best = {"a": near, "b": far, "span": wet_to - wet_from, "deep": deep, "flow": flow}
+
+	return best
 
 
 func _wet(p: Vector2) -> bool:
@@ -10553,7 +10793,7 @@ func _holds_camp(t: Dictionary, id: String) -> bool:
 # Roads first (Dave 21 Dec 2026: "the roads keep us from getting lost and allow us to shape and design the town. so roads first"): a land
 # order (cfg roads_first, the yard and lot levelling and the building sites) waits while any road or path order of the town is not done.
 func _waits_for_roads(t: Dictionary, job: Dictionary) -> bool:
-	return (cfg.get("roads_first", []) as Array).has(str(job.get("kind", ""))) and not bool(job.get("camp", false)) and not bool(job.get("dev_seed", false)) and not _roads_done(t)   # dev_seed: testing only (town_dev_seed.gd)
+	return (cfg.get("roads_first", []) as Array).has(str(job.get("kind", ""))) and not bool(job.get("camp", false)) and not bool(job.get("bridge", false)) and not bool(job.get("dev_seed", false)) and not _roads_done(t)   # dev_seed: testing only (town_dev_seed.gd)
 
 
 # True when Pax has planned the main roads and every road and path order of the town is done (spurs not counted).
@@ -11296,6 +11536,9 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 
 	if str(job["kind"]) == "cart":
 		return _cart_step(t, job)
+
+	if str(job["kind"]) == "build" and bool(job.get("bridge", false)) and int(job.get("site", -1)) < 0:
+		return _bridge_place(t, job)   # the bridge's site goes down first (R-NPC-TOWN-ROADS)
 
 	if str(job["kind"]) == "build":
 		return _build_step(t, job)

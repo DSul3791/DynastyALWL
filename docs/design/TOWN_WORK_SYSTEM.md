@@ -77,7 +77,7 @@ The town has two or three main roads. Each road goes from a town centre exit to 
 | 3 | Sea Lane | The nearest sea shore with dry sand | The nearest point where the ground goes under sea level |
 
 - A road keeps roads.water_clear_m (15 m) from the water's edge. On a shore it moves only away from the water. A water road's last piece to its shore is the exception.
-- A river crossing (planned): only at the nearest, shallowest and shortest place, with a bridge the town builds as a player does.
+- A river crossing: when water blocks every way round, the road crosses at the narrowest, shallowest place (`_route` crossings). It gets one bridge order: the players' bridge blueprint, Rustic logs when the flow is at most roads.cross_log_flow (3), else Sturdy stone; the shortest deck (5, 10 or 20 m) that spans it. One 2 m lane on the bridge (coordinator pick). Pax lays the site as a player's hammer does (crew_place_site); the builders carry and hammer it as any site. The road past it waits for the bridge. Water wider than a 20 m deck: no bridge, the road ends at the shore. After roads.cross_tries (3) refused placings, the bridge and the road past it are given up. A saved town's road that ended at a shore plans on over the water once (`_extend_crossing`).
 - Each main road piece gets a haul order: the logs its stations cleared go to the yard's long piles (Dave 24 Dec 2026).
 
 - When two destinations are in the same direction (less than 30 degrees apart), one road serves both. The town then has two main roads.
