@@ -1303,6 +1303,7 @@ func _ready() -> void:
 	dialogue.temple = town_work.temple.talk   # the temple keeper's meal and gifts (town_temple.gd)
 	dialogue.board_talk = town_work.board.talk   # the town job board's page (town_board.gd; town audit 23 Dec 2026: lost in merge a36407023)
 	dialogue.board_effect = town_work.board.effect   # board jobs handed in to staff
+	dialogue.family = town_work.family.effect   # NPC families F3: "Your family?" and "Give a gift" (town_family.gd)
 	dialogue.sick_talk = town_work.healer.talk   # a sick town person and their cures (town_healer.gd)
 	town_work.add_talk_all()   # the town staff's talk by role (Dave 21 Dec 2026)
 	clans.town_name = func(peer: int, raw: String) -> String: return town_work.rename(str(items.key_of(peer)), items.position_of(peer), raw, admin.is_admin(items.key_of(peer)))   # "/townname" in chat (town founding review S6)

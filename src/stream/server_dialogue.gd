@@ -36,6 +36,7 @@ var sick_talk: Callable      # (peer, npc id, choice) -> {"text", "choices", "en
 var board_talk: Callable     # (peer, "board:<sign id>", choice): the town job board's page (town_board.gd talk); it sends its own lines
 var board_effect: Callable   # (peer, npc id, what) -> what a staff member says: {"board": "deliver" or "word"} (town_board.gd effect)
 var lost_word: Callable      # (key, post) -> a man lost from this town, said first at the inn (server_lost.gd word_at); "" = none
+var family: Callable   # (peer, npc id, what) -> what a staff member says: {"family": "talk" or "gift"} (town_family.gd effect, NPC families F3)
 var _line_over: String = ""  # an effect's own answer, said in place of the node's text (_apply)
 var _rumours: Dictionary = {}   # town.json inn_staff.rumours, read once (inn_rumour)
 var dice_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # the inn's dice (inn_dice); a test seeds it
@@ -335,6 +336,9 @@ func _apply(peer: int, key: String, npc_id: String, effects: Array) -> void:
 		elif e.has("board"):
 			if board_effect.is_valid():
 				_line_over = str(board_effect.call(peer, npc_id, str(e["board"])))   # a board job handed in or a word brought
+		elif e.has("family"):
+			if family.is_valid():
+				_line_over = str(family.call(peer, npc_id, str(e["family"])))   # the NPC's family line, or a gift given (town_family.gd)
 		elif e.has("inn_rumour"):   # G17 inn life: the innkeeper's "Any news?" (inn_rumour)
 			if npcs.npcs.has(npc_id):
 				var heard: String = inn_rumour(key, npcs.npcs[npc_id]["pos"])
