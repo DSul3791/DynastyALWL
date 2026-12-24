@@ -8437,6 +8437,10 @@ const PICKUP_FILES := {
 	"stick": ["stick_forest_01_twig", "stick_forest_02_snap", "stick_forest_03_crooked"],
 	"driftwood": ["driftwood_01_bleached", "driftwood_02_forked", "driftwood_03_long"],
 }
+# QA #57 ("they look a little scatological"): three of the six loose-stone models are coloured tan, ochre and dark brown, and a smooth
+# brown oval in the grass read as dung. Those three keep their shapes but are drawn plain stone grey with the field stone's grain (rock_look.gd).
+const STONE_GREY_OVER := ["stone_smooth_02_tan_flat", "stone_smooth_03_dark_oval", "stone_rough_03_ochre"]
+const STONE_GREY := Color(0.5, 0.5, 0.49)
 const STONE_VIEW_M := 75.0
 const STICK_VIEW_M := 100.0
 # Dave 2026-10-21: big enough to stand out in the tall thick grass (about 0.9 m, nearly full cover). Stones come out about
@@ -8509,6 +8513,18 @@ func _pickup_group(group: String) -> Array:
 							lit.albedo_color = Color(bright, bright, bright)
 							lit.emission_enabled = true
 							lit.emission = PICKUP_GLOW
+
+							if file in STONE_GREY_OVER:
+								var grain: StandardMaterial3D = RockLook.material()
+								lit.vertex_color_use_as_albedo = false
+								lit.albedo_color = STONE_GREY
+								lit.albedo_texture = grain.albedo_texture
+								lit.normal_enabled = true
+								lit.normal_texture = grain.normal_texture
+								lit.normal_scale = grain.normal_scale
+								lit.uv1_triplanar = true
+								lit.uv1_scale = grain.uv1_scale * 4.0   # the model files are in real metres (10 to 15 cm across): a few grains a centimetre, as on a field stone
+
 							mesh.surface_set_material(surface, lit)
 
 					meshes.append(mesh)
