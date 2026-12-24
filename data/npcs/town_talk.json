@@ -1,5 +1,5 @@
 {
-	"note": "Town staff talk (Dave 21 Dec 2026: \"they all should have something simple. Saying Hello Friend. maybe some simple scripts for their roles\"). server_town.gd _add_talk builds each staff NPC's tree from its role; {name} and {town} are filled in. Thread's words, open to Dave. G7 slice 4: every role's post has \"How are you today?\" while a Friend has a gift today (friend_gift_ready) and owes no amends (so Tom's first page stays at the client's 9 choices; refresh 24 Dec 2026); the effect friend_gift gives it (town_standing.gd gift); greeting_friend and greeting_trusted are the warm words for a Friend or Trusted player.",
+	"note": "Town staff talk (Dave 21 Dec 2026: \"they all should have something simple. Saying Hello Friend. maybe some simple scripts for their roles\"). server_town.gd _add_talk builds each staff NPC's tree from its role; {name} and {town} are filled in. Thread's words, open to Dave. G7 slice 4: every role's post has \"How are you today?\" while a Friend has a gift today (friend_gift_ready) and, at Tom only, owes no amends (so his first page stays at the client's 9 choices; refresh 24 Dec 2026); the effect friend_gift gives it (town_standing.gd gift); greeting_friend and greeting_trusted are the warm words for a Friend or Trusted player.",
 	"roles": {
 		"manager": {
 			"barks": {
@@ -208,8 +208,7 @@
 							"text": "How are you today?",
 							"goto": "friend_gift",
 							"if": {
-								"friend_gift_ready": true,
-								"amends_owed": false
+								"friend_gift_ready": true
 							}
 						},
 						{
@@ -326,8 +325,7 @@
 							"text": "How are you today?",
 							"goto": "friend_gift",
 							"if": {
-								"friend_gift_ready": true,
-								"amends_owed": false
+								"friend_gift_ready": true
 							}
 						},
 						{
@@ -444,8 +442,7 @@
 							"text": "How are you today?",
 							"goto": "friend_gift",
 							"if": {
-								"friend_gift_ready": true,
-								"amends_owed": false
+								"friend_gift_ready": true
 							}
 						},
 						{
@@ -562,8 +559,7 @@
 							"text": "How are you today?",
 							"goto": "friend_gift",
 							"if": {
-								"friend_gift_ready": true,
-								"amends_owed": false
+								"friend_gift_ready": true
 							}
 						},
 						{
@@ -680,8 +676,7 @@
 							"text": "How are you today?",
 							"goto": "friend_gift",
 							"if": {
-								"friend_gift_ready": true,
-								"amends_owed": false
+								"friend_gift_ready": true
 							}
 						},
 						{
@@ -798,8 +793,7 @@
 							"text": "How are you today?",
 							"goto": "friend_gift",
 							"if": {
-								"friend_gift_ready": true,
-								"amends_owed": false
+								"friend_gift_ready": true
 							}
 						},
 						{
@@ -916,8 +910,7 @@
 							"text": "How are you today?",
 							"goto": "friend_gift",
 							"if": {
-								"friend_gift_ready": true,
-								"amends_owed": false
+								"friend_gift_ready": true
 							}
 						},
 						{
@@ -1069,8 +1062,7 @@
 							"text": "How are you today?",
 							"goto": "friend_gift",
 							"if": {
-								"friend_gift_ready": true,
-								"amends_owed": false
+								"friend_gift_ready": true
 							}
 						},
 						{
@@ -1168,8 +1160,7 @@
 							"text": "How are you today?",
 							"goto": "friend_gift",
 							"if": {
-								"friend_gift_ready": true,
-								"amends_owed": false
+								"friend_gift_ready": true
 							}
 						},
 						{
@@ -1470,8 +1461,7 @@
 							"text": "How are you today?",
 							"goto": "friend_gift",
 							"if": {
-								"friend_gift_ready": true,
-								"amends_owed": false
+								"friend_gift_ready": true
 							}
 						},
 						{
@@ -1589,8 +1579,7 @@
 							"text": "How are you today?",
 							"goto": "friend_gift",
 							"if": {
-								"friend_gift_ready": true,
-								"amends_owed": false
+								"friend_gift_ready": true
 							}
 						},
 						{
