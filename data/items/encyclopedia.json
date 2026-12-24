@@ -173,7 +173,10 @@
 			"how_to_get": [
 				"Picked from brinebell (summer)"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Shore greens",
+				"Used in Shore greens (pot)"
+			],
 			"obtainable_now": true
 		},
 		"burdock_roots": {
@@ -385,7 +388,9 @@
 			"how_to_get": [
 				"Picked from dandelion (spring/summer/autumn)"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Spring greens"
+			],
 			"obtainable_now": true
 		},
 		"dandelion_roots": {
@@ -720,7 +725,9 @@
 			"kind": "material",
 			"description": "White spring blossom of the hawthorn, sweet and faintly rank.",
 			"how_to_get": [],
-			"used_for": [],
+			"used_for": [
+				"Used in Hedgerow cordial"
+			],
 			"obtainable_now": true
 		},
 		"hazelnuts": {
@@ -1267,7 +1274,9 @@
 			"how_to_get": [
 				"Picked from wild rose in autumn"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Hedgerow cordial"
+			],
 			"obtainable_now": true
 		},
 		"rose_petals": {
@@ -1277,7 +1286,9 @@
 			"how_to_get": [
 				"Picked from wild rose in summer"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Unbaked rose honey cake"
+			],
 			"obtainable_now": true
 		},
 		"rosemary": {
@@ -1322,7 +1333,10 @@
 			"how_to_get": [
 				"Harvested from samphire"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Shore greens",
+				"Used in Shore greens (pot)"
+			],
 			"obtainable_now": true
 		},
 		"sap": {
@@ -1407,7 +1421,9 @@
 			"how_to_get": [
 				"Harvested from sorrel"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Spring greens"
+			],
 			"obtainable_now": true
 		},
 		"spines": {
@@ -1768,7 +1784,9 @@
 				"Used in Concrete",
 				"Used in Fish soup",
 				"Used in Fruit juice",
+				"Used in Garden stew",
 				"Used in Hag willow bark tea",
+				"Used in Hedgerow cordial",
 				"Used in Herb antidote",
 				"Used in Herbal tea",
 				"Used in Herbal tea (elderflower)",
@@ -1793,6 +1811,7 @@
 				"Used in Stewed strawberries",
 				"Used in Stomach tea",
 				"Used in Stomach tea (raspberry leaves)",
+				"Used in Unbaked cheese and onion bread",
 				"Used in Unbaked flatbread",
 				"Used in Unbaked rye flatbread",
 				"Used in Uncooked mushroom skewers (dried)",
@@ -1871,6 +1890,7 @@
 				"Used in Mussel stew (cooking pot)",
 				"Used in Rosemary joint",
 				"Used in Rosemary joint (grill)",
+				"Used in Spring greens",
 				"Used in Unbaked garlic flatbread",
 				"Used in Uncooked meat skewers",
 				"Used in Uncooked mushroom skewers",
@@ -3767,6 +3787,8 @@
 				"Used in Herb salve (arnica)",
 				"Used in Onion roast",
 				"Used in Roast beast",
+				"Used in Shore greens",
+				"Used in Shore greens (pot)",
 				"Used in St John's wort salve",
 				"Used in Suet cake",
 				"Used in Tallow",
@@ -5914,10 +5936,12 @@
 				"Used in Hearty pottage",
 				"Used in Hearty pottage (cooking pot)",
 				"Used in Unbaked apple pie",
+				"Used in Unbaked cheese and onion bread",
 				"Used in Unbaked fish pie",
 				"Used in Unbaked flatbread",
 				"Used in Unbaked garlic flatbread",
 				"Used in Unbaked honey loaf",
+				"Used in Unbaked rose honey cake",
 				"Used in Unbaked rye flatbread",
 				"Used in Unbaked venison pie",
 				"Used in Uncooked crab cakes",
@@ -6471,7 +6495,9 @@
 			"kind": "material",
 			"description": "A sweet orange root grown in a tilled bed.",
 			"how_to_get": [],
-			"used_for": [],
+			"used_for": [
+				"Used in Garden stew"
+			],
 			"obtainable_now": true
 		},
 		"potato": {
@@ -6490,6 +6516,7 @@
 			"description": "A round root, good in stew.",
 			"how_to_get": [],
 			"used_for": [
+				"Used in Garden stew",
 				"Used in Seal stew",
 				"Used in Seal stew (cooking pot)",
 				"Used in Turnip mash"
@@ -6897,7 +6924,8 @@
 			"used_for": [
 				"Used in Boiled egg",
 				"Used in Egg and nettle fry",
-				"Used in Herb omelette"
+				"Used in Herb omelette",
+				"Used in Unbaked rose honey cake"
 			],
 			"obtainable_now": true
 		},
@@ -7162,6 +7190,7 @@
 			"used_for": [
 				"Used in Cabbage stew",
 				"Used in Cabbage stew (cooking pot)",
+				"Used in Garden stew",
 				"Used in Sauerkraut"
 			],
 			"obtainable_now": true
@@ -7175,8 +7204,10 @@
 				"Used in Cabbage stew",
 				"Used in Cabbage stew (cooking pot)",
 				"Used in Cactus fry",
+				"Used in Garden stew",
 				"Used in Onion roast",
 				"Used in Pea soup",
+				"Used in Unbaked cheese and onion bread",
 				"Used in Unbaked fish pie"
 			],
 			"obtainable_now": true
