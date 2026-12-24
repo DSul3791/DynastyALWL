@@ -13,6 +13,8 @@ Fetch current `origin/dev` and read this file there before starting a scoped tas
 
 **Testing on Dave's PC**: R-TEAM-LANE-C-DRIVE (`TEST_GATES.md` "Environment constraints").
 
+**Every release and deploy**: follow `docs/DEPLOY_CHECKLIST.md` step by step, in order (Dave, 23 Dec 2026: a checklist and a rule "that forces the ai to follow it whenever we deploy"). Thread's reading: keep a run record; only Dave can skip a step, for one release.
+
 Use `docs/DOC_MAP.md` for topic designs and the current mission's state for scope. Report actual SHAs and observed results; short updates to Dave, durable evidence in task state. Historical records, handoffs and redirects are not rulebooks. `AGENTS.md` is intentionally omitted.
 
 ## Handling Dave's corrections
