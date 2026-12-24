@@ -8,6 +8,7 @@ extends RefCounted
 # - The work list: every order on the job board that is not done, low prio first (the order the workers take them), with its state, its
 #   hands and what it waits for; done orders are counted.
 # - ROWS_A_PAGE rows a page (the talk window has no scroll bar); "Next page." after the last page shows the first again.
+# - "The town ledger." also sends the four ledger pages (ServerTown.ledger_pages) as a book: send_book, shown by src/client/town_book.gd.
 # - Every page checks the key again (ServerItems.admin_ok; admin.json is read at server start).
 # Read by src/stream/server_town.gd. Numbers are the thread's picks, open to Dave.
 
@@ -21,6 +22,7 @@ var town:   # ServerTown
 	get:
 		return _host.get_ref()
 var _pages: Dictionary = {}   # peer -> {"what": "ledger" or "work", "page": index shown}
+var send_book: Callable   # (peer, pages Dictionary): Tom's ledger as a book (terrain_net town_book, protocol 207); invalid: text pages only
 
 
 func _init(host) -> void:
@@ -71,6 +73,12 @@ func effect(peer: int, npc_id: String, what: String) -> String:
 	var at: int = int(page.get("page", -1)) + 1 if what.ends_with("_next") and str(page.get("what", "")) == kind else 0
 	var head: String = ""
 	var rows: Array = []
+
+	if what == "ledger" and send_book.is_valid():   # the book opens over the talk; the text pages stay behind it
+		var book: Dictionary = town.ledger_pages(t)
+		book["town"] = str(t.get("name", "the town"))
+		book["day"] = town._day(town._now()) + 1
+		send_book.call(peer, book)
 
 	if kind == "ledger":
 		head = "The ledger of %s. Funds: %d copper." % [str(t.get("name", "the town")), int(t.get("funds_copper", 0))]

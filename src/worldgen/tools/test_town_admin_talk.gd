@@ -72,16 +72,23 @@ func _init() -> void:
 	# 2. No admin: no page, whatever is asked.
 	var items := FakeItems.new()
 	town.items = items
+	var sent: Array = []   # Tom's ledger book (protocol 207): [peer, pages] per send
+	town.admin_talk.send_book = func(peer: int, pages: Dictionary) -> void: sent.append([peer, pages])
 	check(town.board.effect(7, "ad_tom", "ledger") == AdminTalk.NOT_ADMIN, "not an admin: Tom shows nothing")
 	town.items = RefCounted.new()
 	check(town.board.effect(7, "ad_tom", "work") == AdminTalk.NOT_ADMIN, "no admin check on the server object: nothing shown")
 	town.items = items
 	items.admins = [7]
+	check(sent.is_empty(), "not an admin: no ledger book sent")
 
 	# 3. The ledger: the funds, the pay rows newest first.
 	var page: String = town.board.effect(7, "ad_tom", "ledger")
 	check(page.contains("Funds: 412 copper") and page.find("Day %d: Ivo, value 44" % today) >= 0 and page.find("Day %d: Ivo, value 44" % today) < page.find("Day %d: Ivo, value 30" % (today - 1))
 		and page.contains("(page 1 of 1)"), "the ledger: funds and the pay rows, newest day first (%s)" % page)
+	var book: Dictionary = sent[0][1] if sent.size() == 1 else {}
+	check(sent.size() == 1 and int(sent[0][0]) == 7 and str(book.get("town", "")) == "Ashby" and int(book.get("day", 0)) == today + 1
+		and int(book.get("accounts", {}).get("funds", 0)) == 412 and book.has("inventory") and book.has("buildings") and (book.get("staff", []) as Array).size() == 2,
+		"the ledger also sends the book: ledger_pages of the town, its name and today (%s)" % str(book.keys()))
 	t["ledger"] = []
 	check(town.board.effect(7, "ad_tom", "ledger").contains("No pay day yet."), "no pay day yet: said so")
 
@@ -98,6 +105,7 @@ func _init() -> void:
 	check(page.contains("(page 1 of 2)"), "Next after the last page: page 1 again")
 	page = town.board.effect(7, "ad_tom", "ledger_next")
 	check(page.contains("No pay day yet.") and str(town.admin_talk._pages[7]["what"]) == "ledger" and int(town.admin_talk._pages[7]["page"]) == 0, "Next on another list starts that list at page 1")
+	check(sent.size() == 2, "the book is sent for the ledger's first page only, not for Next page or the work list (%d sends)" % sent.size())
 	town.board.effect(7, "ad_tom", "work")
 	items.admins = []
 	check(town.board.effect(7, "ad_tom", "work_next") == AdminTalk.NOT_ADMIN and not town.admin_talk._pages.has(7), "a key taken out of admin.json: no next page")
