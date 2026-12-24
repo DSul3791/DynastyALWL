@@ -408,8 +408,16 @@ func _lock_box(key: String) -> CheckBox:
 	return lock
 
 
+# QA #56: the Dynasty bodies wear only the loincloth at creation and their dress() ignores the coat and shoes colours, so the Tunic and Boots rows changed nothing.
+# They show only on the old generated body, which paints them (generated_body.gd dress). The genome keeps both colours for that body and for old saves.
+const DYNASTY_HIDDEN_COLOURS := ["Tunic", "Boots"]
+
+
 func _build_colors(body: VBoxContainer) -> void:
 	for section in Logic.COLOR_SECTIONS:
+		if _use_dynasty() and DYNASTY_HIDDEN_COLOURS.has(section):
+			continue
+
 		for key in Logic.COLOR_SECTIONS[section]:
 			var row: HBoxContainer = HBoxContainer.new()
 			body.add_child(row)

@@ -237,6 +237,20 @@ func _init() -> void:
 		if retired_ids.has(ref):
 			fail("drops.json names the retired item %s" % ref)
 
+	# A trader's stock list is what the shop window offers (server_trade.gd), so a retired item there is still for sale (#3007).
+	var shops: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/shops.json"))
+
+	if typeof(shops) == TYPE_DICTIONARY:
+		for who in shops:
+			if typeof(shops[who]) == TYPE_DICTIONARY:
+				for sid in shops[who].get("stock", []):
+					if not all.has(str(sid)):
+						fail("shops.json: %s sells %s, which is no item" % [who, sid])
+					elif bool((all[str(sid)] as Dictionary).get("retired", false)):   # items.json and gathered.json (not retired_ids: words like "wood" would false-fail the scans above)
+						fail("shops.json: %s sells the retired item %s" % [who, sid])
+	else:
+		fail("data/npcs/shops.json is not valid JSON")
+
 	# A structure's "kit" is the id the code knows the piece by (placing, taking down, blueprint lookup, old saves),
 	# so it may name a retired kit item: since #292 no kit is crafted and the hammer blueprints build the pieces.
 	# Every other field of structures.json must name live items.
@@ -765,6 +779,11 @@ func _init() -> void:
 		for row in _read("carcass.json")["species"][species_id].get("parts", []):
 			want_item.call(String(row[0]), "carcass.json %s" % species_id)
 			obtainable[String(row[0])] = true
+
+	# Trophy heads (G10 slice 3): the last knife blow on the carcass of a trophies.json "heads" species gives one (server_items _give_head).
+	for species_id in _read("trophies.json").get("heads", {}):
+		if _read("carcass.json").get("species", {}).has(species_id):
+			obtainable["trophy_head"] = true
 
 	# Trapping (Dave 25 Nov 2026): E on a trap holding its catch gives the whole animal (traps.json whole_items); each names an item whose
 	# carcass_of is that species, which has a carcass.json row (laid down it is that carcass again).

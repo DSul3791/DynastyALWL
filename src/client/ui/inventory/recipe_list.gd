@@ -11,6 +11,7 @@ const DynastyTheme := preload("res://src/client/ui/dynasty_theme.gd")
 const ArtKit := preload("res://src/client/ui/art_kit.gd")
 const ItemSlot := preload("res://src/client/ui/inventory/item_slot.gd")
 const SmithingRules := preload("res://src/shared/smithing_rules.gd")
+const HammerBlueprints := preload("res://src/client/hammer_blueprints.gd")
 const TAB_PX := 48.0                       # the category tabs: a column of 48 px glyph tabs (redesign 4.3)
 const LIST_PX := 226.0                     # the recipe list's width (196 cut about 47 of 338 names at text scale 1.2; 226 cuts about 11, 9 Nov 2026)
 const CARD_ICON_PX := 96.0                 # the made item's well on the recipe card
@@ -113,6 +114,18 @@ var _waiting: Label              # "Looking over what you can make" while the ve
 var _all_by_name: Array = []     # every recipe, alphabetical by name (sorted once)
 var _admin_nodes: Array = []     # the Admin heading and kit rows at the foot of the list (Admin mode), made again at the end of each pass
 
+# What the hammer and the knife make, listed in the inventory Make list too (Dave 24 Dec 2026: "we need to add hammer items and knife items listed as
+# build with hammer or built with knife"; plan /mnt/project-files/fun-stuff/CRAFT_MENU_TOOL_ROWS_PLAN.md). After the recipe rows: a heading per tool,
+# then one dim row per blueprint with the tool line under its name. A click shows its card (costs as have / need and how to build it); a build row
+# never crafts. Station menus do not list them. The rows are made again only when the tab or the typed words change, a slice at a time, as recipe rows.
+# shortcut: the build rows sit after all the recipes, not in their alphabetical order.
+const BUILD_TOOLS := {"hammer": "Build with hammer", "knife": "Make with knife"}
+var _builds = null               # a HammerBlueprints with no screen: the blueprint book (loaded at the first list)
+var _build_nodes: Array = []     # the build headings and rows on screen
+var _build_buttons: Dictionary = {}   # blueprint id -> its row button
+var _build_key: String = ""      # the filter the build rows on screen were made for ("" = none made)
+var _picked_build: Dictionary = {}    # the build row whose card is shown; {} while a recipe's card is
+
 
 func running() -> bool:
 	return not _pass.is_empty()
@@ -125,6 +138,9 @@ func show_category(category: String) -> void:
 
 
 func refresh() -> void:
+	if view._station_screen != 0:
+		_picked_build = {}   # a station's menu lists no build rows, so it shows no build card
+
 	var typing: bool = view._recipe_search != null and view._recipe_search.text.strip_edges() != ""   # words typed search every tab, so none is lit
 
 	for tab_name in _category_buttons:
@@ -250,6 +266,9 @@ func step() -> void:
 		if Time.get_ticks_usec() - t0 > SLICE_USEC:
 			return
 
+	if not _builds_step(t0):
+		return
+
 	if int(_pass["cleared"]) != 2:
 		_pass["cleared"] = 2   # the last part, the selection and the Admin kits, gets a step of its own
 		return
@@ -274,6 +293,9 @@ func panel_gone() -> void:
 	stop()
 	_rows.clear()
 	_admin_nodes.clear()
+	_build_nodes.clear()
+	_build_buttons.clear()
+	_build_key = ""
 	_waiting = null
 	_quantity = null
 
@@ -312,10 +334,10 @@ func _finish_pass() -> void:
 
 
 # One recipe row (redesign 4.3): the made item's 32 px icon and its name; a recipe that needs a station you are not at has a second dim line,
-# "at camp bench" (short: the dim row already says it can't be made here). A line too long for the 226 px list ends in "...".
+# "Make at camp bench" (short: the dim row already says it can't be made here). A line too long for the 226 px list ends in "...".
 func _make_row(r: Dictionary, ready: bool, makeable: bool) -> Button:
 	var entry: Button = Button.new()
-	entry.text = str(r["name"]) + (("\nat %s" % view._station_label(r)) if not view._station_ok(r) and not ready else "")
+	entry.text = str(r["name"]) + (("\nMake at %s" % view._station_label(r)) if not view._station_ok(r) and not ready else "")   # Dave 24 Dec 2026: "Include stations", said as the tool rows are
 	entry.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	entry.clip_text = true
 	entry.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -346,7 +368,7 @@ func _row_tip(r: Dictionary, ready: bool, makeable: bool) -> String:
 
 # Look doc section 9: a makeable row has the gold bar on its left, the chosen one is lit; the others are dim and say what they still need.
 func _style_row(entry: Button, number: int, makeable: bool, ready: bool) -> void:
-	InventoryLook.style_recipe_row(entry, makeable, number == view._selected_recipe, InventoryLook.unit_of(view))
+	InventoryLook.style_recipe_row(entry, makeable, number == view._selected_recipe and _picked_build.is_empty(), InventoryLook.unit_of(view))
 
 	if ready:
 		InventoryLook.glow_recipe_row(entry, ItemSlot.glow_cfg(), InventoryLook.unit_of(view))
@@ -451,6 +473,9 @@ func row_clicked(number: int, shift: bool) -> void:
 func _select_recipe(number: int) -> void:
 	var was: int = view._selected_recipe
 	view._selected_recipe = number
+	var build_was: Dictionary = _picked_build
+	_picked_build = {}
+	_style_build(_build_buttons.get(str(build_was.get("id", "")), null), build_was)
 
 	for chosen in [was, number]:
 		var row: Dictionary = _rows.get(chosen, {})
@@ -464,7 +489,7 @@ func _select_recipe(number: int) -> void:
 
 # Queue the chosen recipe `quantity` times. The server takes the ingredients now and makes the crafts in order.
 func craft_selected(count: int = 0) -> void:
-	if view._selected_recipe == 0:
+	if view._selected_recipe == 0 or not _picked_build.is_empty():   # a build row's card crafts nothing
 		return
 
 	view._start_craft(view._selected_recipe, count if count > 0 else chosen_quantity(), chosen_variant())
@@ -535,6 +560,198 @@ func chosen_quantity() -> int:
 	return clampi(int(_quantity.value), 1, 20)
 
 
+# The blueprint book, loaded once (no screen and no saved plans: the build screen in held_item.gd keeps those).
+func build_book() -> Array:
+	if _builds == null:
+		_builds = HammerBlueprints.new()
+		_builds.setup(view.table, view.inventory, null, "")
+
+	return _builds.book()
+
+
+func _build_filter_key() -> String:
+	return "%d|%s|%s" % [int(view._station_screen), _recipe_category, view._recipe_search.text.strip_edges().to_lower() if view._recipe_search != null else ""]
+
+
+# The build rows the list shows now: none at a station; hammer rows first, then knife rows, each in the book's order; a search matches the shown
+# name ("Wall - Sturdy") and the catalog name ("Sturdy - Wall"), a tab shows the rows whose group maps to it (RecipeFilter.build_tab).
+func build_rows_wanted() -> Array:
+	if int(view._station_screen) != 0:
+		return []
+
+	var typed: String = view._recipe_search.text if view._recipe_search != null else ""
+	var out: Array = []
+
+	for tool in BUILD_TOOLS:
+		for row in build_book():
+			if str(row["tool"]) != str(tool) or bool(row.get("plan_only", false)):
+				continue   # plan_only: set down only by a saved plan (the build screen leaves it out too)
+
+			if typed.strip_edges() != "":
+				if not RecipeFilter.matches("%s %s" % [row["shown_name"], row["name"]], typed):
+					continue
+			elif _recipe_category != "" and RecipeFilter.build_tab(str(row["category"])) != _recipe_category:
+				continue
+
+			out.append(row)
+
+	return out
+
+
+# The pass's build part: when the filter changed, the old build rows go and the new ones are made, a slice at a time. True when done.
+# The key is set only once all are made, so a pass stopped half way has the next one start them again.
+func _builds_step(t0: int) -> bool:
+	var key: String = _build_filter_key()
+
+	if key == _build_key and not _pass.has("build_rows"):
+		return true
+
+	if not _pass.has("build_rows"):
+		_drop_builds()
+		_pass["build_rows"] = build_rows_wanted()
+		_pass["build_at"] = 0
+		_pass["build_key"] = key
+
+	var rows: Array = _pass["build_rows"]
+
+	while int(_pass["build_at"]) < rows.size():
+		var k: int = int(_pass["build_at"])
+		var row: Dictionary = rows[k]
+
+		if k == 0 or str(rows[k - 1]["tool"]) != str(row["tool"]):
+			var head: Control = _section(str(BUILD_TOOLS[str(row["tool"])]))
+			_build_nodes.append(head)
+			view._recipe_list.add_child(head)
+
+		var entry: Button = _make_build_row(row)
+		_build_nodes.append(entry)
+		_build_buttons[str(row["id"])] = entry
+		view._recipe_list.add_child(entry)
+		_pass["build_at"] = k + 1
+
+		if Time.get_ticks_usec() - t0 > SLICE_USEC:
+			return false
+
+	_build_key = str(_pass["build_key"])
+	_pass.erase("build_rows")
+
+	if not _picked_build.is_empty() and not _build_buttons.has(str(_picked_build.get("id", ""))):
+		_picked_build = {}   # a tab or a search took its row away: the recipe card comes back (town review should-fix)
+		_refresh_detail()
+
+	return true
+
+
+func _drop_builds() -> void:
+	for node in _build_nodes:
+		if is_instance_valid(node):
+			view._recipe_list.remove_child(node)
+			node.queue_free()
+
+	_build_nodes.clear()
+	_build_buttons.clear()
+	_build_key = ""
+
+
+# A build row: the kit's icon, the build screen's name and the tool line under it, as dim as a recipe away from its station (64 px).
+func _make_build_row(row: Dictionary) -> Button:
+	var entry: Button = Button.new()
+	entry.text = "%s\n%s" % [row["shown_name"], BUILD_TOOLS[str(row["tool"])]]
+	entry.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	entry.clip_text = true
+	entry.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	entry.icon = InventoryLook.icon_for(str(row.get("kit", "")))
+	entry.expand_icon = false
+	entry.add_theme_constant_override("icon_max_width", 32)
+	entry.custom_minimum_size = Vector2(0.0, 64.0)
+	entry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	view._style(entry, view.BODY_PX - 12)
+	_style_build(entry, row)
+	entry.pressed.connect(func(): select_build(row))
+	return entry
+
+
+func _style_build(entry, row: Dictionary) -> void:
+	if entry != null and is_instance_valid(entry):
+		InventoryLook.style_recipe_row(entry, false, not _picked_build.is_empty() and str(_picked_build.get("id", "")) == str(row.get("id", "")), InventoryLook.unit_of(view))
+
+
+# A click on a build row: its card replaces the recipe card (the recipe row is unlit); a click on a recipe row brings that back.
+func select_build(row: Dictionary) -> void:
+	var was: Dictionary = _picked_build
+	_picked_build = row
+	_style_build(_build_buttons.get(str(was.get("id", "")), null), was)
+	_style_build(_build_buttons.get(str(row["id"]), null), row)
+	var recipe_row: Dictionary = _rows.get(view._selected_recipe, {})
+
+	if not recipe_row.is_empty() and is_instance_valid(recipe_row["button"]):
+		_style_row(recipe_row["button"], view._selected_recipe, bool(recipe_row["makeable"]), bool(recipe_row["ready"]))
+
+	_refresh_detail()
+
+
+# Which hammer a blueprint needs, in words (the same tier rule as the server's _hammers_for: a hammer's "tier" against the blueprint's "hammer"): "Any hammer" for hammer 1, else the lowest-tier hammer that is strong enough ("Needs a Bronze hammer or better").
+func hammer_words(level: int) -> String:
+	if level <= 1:
+		return "Any hammer"
+
+	var best: String = ""
+	var best_tier: int = 1 << 30
+
+	for id in view.table.ids():
+		var entry: Dictionary = view.table.entry(str(id))
+
+		if str(entry.get("tool_class", "")) == "hammer" and not bool(entry.get("retired", false)) and int(entry.get("tier", 1)) >= level and int(entry.get("tier", 1)) < best_tier:
+			best_tier = int(entry.get("tier", 1))
+			best = str(id)
+
+	return "Needs a %s or better" % view.table.sentence_name(view.table.number_of(best)) if best != "" else "Needs a better hammer"
+
+
+# A build row's card: the kit in a lit well, its name, group and tool; Needs as have / need wells (the pack and the craft stock in reach, as the
+# build screen counts); then how to build it. No quantity box and no Craft button: the hammer or the knife builds it in the world.
+func _build_card(row: Dictionary) -> void:
+	var tool: String = str(row["tool"])
+	var head: HBoxContainer = HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	_detail.add_child(head)
+	var kit: int = view.table.number_of(str(row.get("kit", "")))
+
+	if kit != 0:
+		var icon_slot = InventoryLook.make_slot(view, -1)
+		icon_slot.set_unit(CARD_ICON_PX / ItemSlot.SLOT_PX)
+		icon_slot.focus_mode = Control.FOCUS_NONE
+		icon_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		InventoryLook.show_stack(view, icon_slot, kit, 1, 0, "")
+		icon_slot.set_marked(ItemSlot.MARK_GOLD)
+		head.add_child(icon_slot)
+
+	var names: VBoxContainer = VBoxContainer.new()
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	names.add_theme_constant_override("separation", 0)
+	head.add_child(names)
+	var heading: Label = _text(str(row["shown_name"]), 30, ArtKit.HEADING, "cinzel_bold")
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	names.add_child(heading)
+	names.add_child(_text(str(row.get("category", "")), 18, ArtKit.DIM))
+	names.add_child(_text(str(BUILD_TOOLS[tool]) + ("  ·  " + hammer_words(int(row.get("hammer", 1))) if tool == "hammer" else ""), 18, ArtKit.DIM))
+	_detail.add_child(_section("Needs"))
+	var wells: HFlowContainer = HFlowContainer.new()
+	wells.add_theme_constant_override("h_separation", 16)
+	wells.add_theme_constant_override("v_separation", 10)
+	_detail.add_child(wells)
+
+	for need in row.get("cost", []):
+		var number: int = view.table.number_of(str(need[0]))
+
+		if number != 0:
+			wells.add_child(_need_well(number, int(need[1]), view.stock_fill(number), false))
+
+	var how: Label = _text("Hold a %s and right click to open its build list. Pick %s there, then left click to place it." % [tool, row["shown_name"]], 18, ArtKit.CREAM)
+	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detail.add_child(how)
+
+
 # The Admin heading at the bottom of the list (Dave 2026-10-22): the building pieces to test plus the other placeables, free and unlocked. Click one to get it; put it in a quick key
 # and it is the usual placement blueprint (left click places one). Shown while Admin mode is on (Dave 11 Nov 2026), which only an admin on this server can switch on:
 # the client turns it off when the server says this player is not an admin (protocol admin_status, server/client split A5), and the server refuses the give anyway.
@@ -587,6 +804,11 @@ func _refresh_detail() -> void:
 		child.queue_free()
 
 	_quantity = null
+
+	if not _picked_build.is_empty():
+		_build_card(_picked_build)
+		return
+
 	var r: Dictionary = view.recipes.recipe(view._selected_recipe)
 
 	if r.is_empty():

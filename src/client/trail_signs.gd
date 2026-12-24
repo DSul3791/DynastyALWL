@@ -20,6 +20,8 @@ const PELLET_COLOR := Color(0.10, 0.075, 0.05)   # near-black fresh rabbit pelle
 const DEER_PELLET_COLOR := Color(0.17, 0.13, 0.09)
 const SCRAPE_COLOR := Color(0.30, 0.22, 0.14)
 const PRINT_COLOR := Color(0.20, 0.15, 0.10)
+const BOOT_STRETCH := Vector3(1.6, 1.0, 3.1)   # the deer hoof print (0.07 x 0.09 m) stretched to a boot sole (0.11 x 0.28 m, as track_look.gd)
+const BOOT_LIFT_M := 0.025   # over the leaf cards (3 cm with _fill's 1 cm), as the pellets lie over them
 const RUB_COLOR := Color(0.78, 0.68, 0.50)   # fresh wood under rubbed-off bark
 const NEAR_PAD_M := 40.0         # routes this far past the reach are worked out too (a route's print spacing starts at its home)
 const HEAP_PROBE_M := 0.6        # a heap's ground is the middle of three probes this far apart (a trunk or boulder under one is passed over)
@@ -36,6 +38,7 @@ var ground_height: Callable:       # (x, z) -> the ground's height there, NAN wh
 var wet: Callable                  # (x, z) -> water or wet ground within wet_m
 var trunks_near: Callable          # (point: Vector3, radius) -> [[root Vector3, trunk radius m, height m], ...] of the loaded standing trees (rubs)
 var routes: Dictionary = {}        # Vector2i block -> [[kind, PackedVector2Array], ...]
+var boots: Dictionary = {}         # world mark id -> [[Vector2 spot, ground angle], ...]: a lost traveller's boot prints (server_lost.gd), drawn as signs
 var shown: int = 0                 # sign instances drawn now (a lane reads it from the log)
 var _dirty: bool = false
 var _built_at: Vector3 = Vector3.INF
@@ -93,6 +96,27 @@ func _init() -> void:
 	cfg = parsed if typeof(parsed) == TYPE_DICTIONARY else {}
 
 
+# A lost traveller's boot prints (LOST_TRAVELLERS_PLAN.md slice 1b): the prints of one world mark, [[Vector3 world, yaw degrees], ...] as its
+# world row's tracks give them (the box's long side along yaw about UP); [] when the mark goes. Seen like any sign: within draw_m by Tracking,
+# with the halo from halo_from (R-HUNT-SIGNS), so a better tracker sees more of the trail ahead.
+func set_boots(mark_id: int, steps: Array) -> void:
+	if steps.is_empty():
+		if boots.erase(mark_id):
+			_dirty = true
+
+		return
+
+	var rows: Array = []
+
+	for p in steps:
+		if p is Array and (p as Array).size() >= 2 and p[0] is Vector3:
+			var yaw: float = deg_to_rad(float(p[1]))
+			rows.append([Vector2((p[0] as Vector3).x, (p[0] as Vector3).z), atan2(cos(yaw), sin(yaw))])
+
+	boots[mark_id] = rows
+	_dirty = true
+
+
 func set_routes(block_x: int, block_z: int, block_routes: Array) -> void:
 	var key: Vector2i = Vector2i(block_x, block_z)
 
@@ -148,6 +172,9 @@ func update(player: Vector3, tracking: int, loading: bool) -> void:
 
 		if reach > 0.0 and trunks_near.is_valid():
 			_signs.append_array(rubs_for(near, trunks_near, cfg))
+
+		if reach > 0.0:
+			_signs.append_array(boots_near(boots, Vector2(player.x, player.z), reach + NEAR_PAD_M))
 		_draw(player, tracking)
 		var now_patches: Array = patches_for(_signs, cfg)
 
@@ -176,6 +203,18 @@ static func patches_for(signs: Array, c: Dictionary) -> Array:
 	for s in signs:
 		if r.has(str(s[0])):
 			out.append([s[1], float(r[str(s[0])])])
+
+	return out
+
+
+# A lost traveller's boot prints within m of a spot, as signs ["boot", spot, ground angle, 1.0, Vector2.INF, ""].
+static func boots_near(by_mark: Dictionary, at: Vector2, m: float) -> Array:
+	var out: Array = []
+
+	for id in by_mark:
+		for row in by_mark[id]:
+			if (row[0] as Vector2).distance_to(at) <= m:
+				out.append(["boot", row[0], float(row[1]), 1.0, Vector2.INF, ""])
 
 	return out
 
@@ -648,6 +687,11 @@ func _lay(kind: String, spot: Vector2, yaw: float, rows: Dictionary) -> void:
 				for foot in [[ahead * 0.07 + ahead.orthogonal() * 0.035, 1.0], [ahead * 0.07 - ahead.orthogonal() * 0.035, 1.0], [-ahead * 0.04, 0.6], [-ahead * 0.11, 0.6]]:
 					var at2: Vector2 = mid + (foot[0] as Vector2)
 					(rows["hop"] as Array).append([Vector3(at2.x, y5, at2.y), yaw, float(foot[1])])
+		"boot":   # one boot print of a lost traveller (the deer prints' layer: a long flat print along the way he walked)
+			var yb: float = float(ground_height.call(spot.x, spot.y))   # the ground under the print itself (a heap's median would bury it on a slope)
+
+			if not is_nan(yb):
+				(rows["print"] as Array).append([Vector3(spot.x, yb + BOOT_LIFT_M, spot.y), yaw, BOOT_STRETCH])
 		"prints":
 			var span2: Array = cfg.get("prints", [4, 6])
 			var count2: int = int(span2[0]) + int(_h01(spot, 21) * float(int(span2[1]) - int(span2[0]) + 1))
@@ -800,8 +844,8 @@ func _spot(player: Vector3, level: int) -> void:
 		var spot: Vector2 = s[1]
 		var key: Vector2i = Vector2i(roundi(spot.x * 2.0), roundi(spot.y * 2.0))
 
-		if _spotted.has(key) or spot.distance_to(at) > near_m or not shows(str(s[0]), level, cfg):
-			continue
+		if str(s[0]) == "boot" or _spotted.has(key) or spot.distance_to(at) > near_m or not shows(str(s[0]), level, cfg):
+			continue   # a lost man's prints: no spot sound or sign practice (server_lost.gd trains Tracking along the trail)
 
 		var y: float = _heap_ground(spot)
 

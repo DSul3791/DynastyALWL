@@ -785,7 +785,7 @@ func draw(peer: int, key: String, x: float, z: float) -> bool:
 		_say(peer, "You need a piece of Bark in your pack to draw a map on.")
 		return false
 
-	var map_id: String = "%08x%08x" % [randi(), randi()]
+	var map_id: String = "%08x%08x" % [randi(), randi()]   # luck-exempt: a map id, not a roll
 	_records[DRAWN + map_id] = copy
 	_save_one(DRAWN + map_id)
 	_note_drawn(map_id)

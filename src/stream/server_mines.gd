@@ -413,7 +413,39 @@ func _vein_near(centre: Vector3) -> Array:
 	if host.resource_context == null:
 		return [INF, {}]
 
-	return MineShaft.vein_gap(host.resource_context.call("metal_veins_near", centre.x, centre.z, 6.0), centre, _vein_start)
+	var near: Array = MineShaft.vein_gap(host.resource_context.call("metal_veins_near", centre.x, centre.z, 6.0), centre, _vein_start)
+
+	if not host.resource_context.has_method("pods_near"):
+		return near
+
+	for p in host.resource_context.call("pods_near", centre.x, centre.z, 6.0):   # a deposit (ore vein stage 4): every vein rule holds in it
+		var gap: float = _pod_gap(p, centre)
+
+		if gap < float(near[0]):
+			near = [gap, p]
+
+	return near
+
+
+# How far `p` is from a deposit's surface (0 or less inside; INF when its middle's ground is not in memory): a flat oval slab, half-axes a and b
+# turned yaw, from top under the ground at its middle down thick metres.
+func _pod_gap(pod: Dictionary, p: Vector3) -> float:
+	var top: float = _vein_start({"id": int(pod["id"]), "x": pod["x"], "z": pod["z"], "top": pod["top"]})
+
+	if is_nan(top):
+		return INF
+
+	var rel: Vector2 = Vector2(p.x - float(pod["x"]), p.z - float(pod["z"])).rotated(-float(pod["yaw"]))
+	var a: float = float(pod["a"])
+	var b: float = float(pod["b"])
+	var across: float = (Vector2(rel.x / a, rel.y / b).length() - 1.0) * minf(a, b)   # about the metres to the oval's edge
+	var bottom: float = top - float(pod["thick"])
+	var up: float = p.y - top if p.y > top else (bottom - p.y if p.y < bottom else -minf(top - p.y, p.y - bottom))
+
+	if across > 0.0 and up > 0.0:
+		return Vector2(across, up).length()
+
+	return maxf(across, up)
 
 
 # True when a mine vein's ore reaches into the sphere at `centre` (ground that falls in leaves a vein standing for a pick: _collapse_floating).
@@ -546,3 +578,160 @@ func try_finish(peer: int, id: int) -> void:
 
 	host._dirty = true
 	host.save_soon([id])
+
+
+# --- A town's miners (ore vein plan stage 2, Dave 21 Dec 2026; server_town _shaft_step). They lay sections as a player's hammer does (the same
+# snap, ground, water, building and camp checks) and dig them on a fixed grid, one sphere a call. ---
+
+const CREW_PEER := -5   # server_items.CREW_PEER: the stand-in builder
+
+# Lays one section for town `town_id`: origin `at` (the floor's middle at its back end), turned yaw_deg, tilted pitch_deg (whole degrees), as a
+# blueprint site (its timbers by the builders). {"id": world id} or {"why": what refused it}.
+func crew_lay(at: Vector3, yaw_deg: int, pitch_deg: int, town_id: String) -> Dictionary:
+	var bp: Dictionary = {}
+
+	for n in host._blueprints:
+		if str(host._blueprints[n].get("structure", "")) == KIND:
+			bp = host._blueprints[n]
+
+	var notice: Callable = host.send_notice
+	host._crew_said = ""
+	host.send_notice = host._crew_hear
+	host._peer_pos[CREW_PEER] = at
+	host._peer_key[CREW_PEER] = town_id
+	var first: int = host._next_id
+	var was: bool = bool(host.free_build)
+	host.free_build = false
+	var refused: String = place(CREW_PEER, at, yaw_deg, pitch_deg + PITCH_OFFSET, bp, true)
+	host.free_build = was
+	host._peer_pos.erase(CREW_PEER)
+	host._peer_key.erase(CREW_PEER)
+	host.send_notice = notice
+
+	if refused != "" or not host._items.has(first):
+		return {"why": refused if refused != "" else "refused"}
+
+	host._items[first]["struct"]["town"] = town_id
+	host.save_soon([first])
+	return {"id": first}
+
+
+# The dig grid of a section: centres on its middle height, `across` columns and as many rows along as dig_r_m spheres need to cover it.
+func crew_grid_size() -> int:
+	var c: Dictionary = cfg()
+	return _grid_along(c) * 3
+
+
+func _grid_along(c: Dictionary) -> int:
+	return maxi(ceili(MineShaft.len_m(c) / (float(c.get("dig_r_m", 1.2)) * 1.33)), 2)
+
+
+# One dig of grid point k (along first, then across) of section `id` by a town miner whose pick is `material`. A vein's ore the pick takes comes up
+# (ore_per_dig); a pick too soft for it digs only up to the ore and leaves it standing; rock gives stone_per_dig, topsoil nothing. Returns
+# {"goods": {item number: count}} (empty when nothing came up), {"wait": true} while the ground or the veins there are not in memory, or
+# {"why": what refused it} for a dig the ground keeps (a protected spot).
+func crew_dig(id: int, k: int, material: String) -> Dictionary:
+	var it: Dictionary = host._items.get(id, {})
+
+	if not it.has("struct") or str(it["struct"].get("kind", "")) != KIND:
+		return {"why": "the section is gone"}
+
+	var c: Dictionary = cfg()
+	var st: Dictionary = it["struct"]
+	var r: float = minf(float(c.get("dig_r_m", 1.2)), MineShaft.h_m(c) * 0.5)
+	var along: int = _grid_along(c)
+	var i: int = k % along
+	var j: int = floori(float(k) / float(along))
+	var local: Vector3 = Vector3(MineShaft.len_m(c) * (float(i) + 0.5) / float(along), MineShaft.h_m(c) * 0.5, (float(j) - 1.0) * (MineShaft.w_m(c) * 0.5 - r))
+	var centre: Vector3 = MineShaft.to_world(it["pos"], float(st["yaw"]), float(st.get("pitch", 0.0)), local)
+	return _crew_dig_at(centre, r, material)
+
+
+# A town miner's dig of a pit (ore vein stage 4, server_town _pit_step): one sphere of dig_r_m at `centre`, as a shaft's grid dig. Ground already
+# open (air over a hollow) gives nothing and is no refusal; kept ground is a refusal, so the walkers' floor never drops below ground still there. `ground` > 0: a town dig pit (clay, dirt, worms; sand on a beach): its soil gives
+# the shovel's ground yield, `ground` shovel digs a sphere (server_items crew_ground_yield).
+func crew_pit_dig(centre: Vector3, material: String, ground: int = 0, tier: int = 1) -> Dictionary:
+	return _crew_dig_at(centre, float(cfg().get("dig_r_m", 1.2)), material, ground, tier)
+
+
+func _crew_dig_at(centre: Vector3, r: float, material: String, ground: int = 0, tier: int = 1) -> Dictionary:
+	if (host.ground_ready.is_valid() and not bool(host.ground_ready.call(centre.x, centre.z))) or not host._resources_ready():
+		return {"wait": true}
+
+	var held: Dictionary = {"tool_class": "shovel" if ground > 0 else "pick", "material": material}   # a dig pit is dug with a shovel: an ore vein's ore stays for a pick, as a player's shovel leaves it
+	var near: Array = _vein_near(centre)
+	var metal: String = str((near[1] as Dictionary).get("metal", ""))
+
+	if float(near[0]) < r and metal != "" and not _takes(metal, held):
+		r = float(near[0]) if float(near[0]) >= MIN_DIG_R_M else 0.0   # the ore stays standing for a harder pick
+
+	if r <= 0.0:
+		return {"goods": {}, "open": true}   # no blow struck: the tool does not wear
+
+	if host._edit_blocker(centre, r, false) != "":
+		return {"why": "%s stands there" % host._edit_blocker(centre, r, false)}
+
+	var dug: Variant = host.dig_ground.call(centre, r)
+
+	if typeof(dug) == TYPE_BOOL and not bool(dug):
+		var why: String = str(host.dig_refusal.call()) if host.dig_refusal.is_valid() else "the ground there is kept"
+
+		if why.contains("already open"):
+			return {"goods": {}, "open": true}   # a player's dig, a hollow or open air over a pit's slope: nothing to dig, the next grid point (gate review #3018)
+
+		return {"why": why}
+
+	var vc: Dictionary = (host._boulder_cfg.get("distribution", {}) as Dictionary).get("mine_veins", {})
+	var goods: Dictionary = {}
+	var top: float = float(host.ground_height.call(centre.x, centre.z)) if host.ground_height.is_valid() else NAN
+
+	if host._dig_back_fill(CREW_PEER, centre, maxi(ground, 1), goods) > 0:
+		pass   # ground a shovel filled back gives back what went into it, not fresh ore, stone or soil (as give_yield; #3018 review)
+	elif float(near[0]) < 0.5 * r and _takes(metal, held):
+		var row: Array = vc.get("ore_per_dig", [6, 10])
+		goods[host.table.number_of(host._ore_item_of(metal))] = host.roll_amount(CREW_PEER, host._fate_rng, int(row[0]), int(row[1]))   # the player's roll; the crew's luck is neutral
+	elif not is_nan(top) and top - centre.y >= float(vc.get("soil_m", 1.5)):
+		var row: Array = vc.get("stone_per_dig", [1, 2])
+		goods[host.table.number_of("stone")] = host.roll_amount(CREW_PEER, host._fate_rng, int(row[0]), int(row[1]))   # the player's roll; the crew's luck is neutral
+	elif ground > 0:
+		goods = host.crew_ground_yield(centre, ground, tier)
+
+	var up: Vector3 = centre + Vector3(0.0, host.DIG_DEPTH_M, 0.0)
+	host._fell_undermined(CREW_PEER, up)
+	host._break_undermined_stumps(up)
+	host.settle_loose_near(centre, r + host.DIG_DEPTH_M)
+	host._dirty = true
+	return {"goods": goods}
+
+
+# The grid is dug: the section is counted once, and cut to its shape and drawn timbered (try_finish) when its timbers are in. What a round dig
+# left in the corners counts as dug (the finish cuts it). True when it is done.
+func crew_finish(id: int) -> bool:
+	var it: Dictionary = host._items.get(id, {})
+
+	if not it.has("struct") or str(it["struct"].get("kind", "")) != KIND:
+		return false
+
+	if bool(it["struct"].get("done", false)):
+		return true
+
+	count_left(id)
+	(it["struct"]["mine"] as Dictionary)["left"] = 0   # the corners: the finish cuts them square
+	var notice: Callable = host.send_notice
+	host.send_notice = host._crew_hear
+	try_finish(CREW_PEER, id)
+	host.send_notice = notice
+	return bool(it["struct"].get("done", false))
+
+
+# The town's finished sections as rows for an NPC's feet: {"pos", "yaw", "pitch"} of each done section of town `town_id`.
+func crew_done_rows(town_id: String) -> Array:
+	var out: Array = []
+
+	for id in host._items:
+		var it: Dictionary = host._items[id]
+
+		if it.has("struct") and str(it["struct"].get("kind", "")) == KIND and str(it["struct"].get("town", "")) == town_id and bool(it["struct"].get("done", false)):
+			out.append({"pos": it["pos"], "yaw": float(it["struct"]["yaw"]), "pitch": float(it["struct"].get("pitch", 0.0))})
+
+	return out

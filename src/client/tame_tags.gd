@@ -14,12 +14,14 @@ const COMMANDS := [
 	["Posture", [["Passive", "posture", "passive"], ["Defensive (defends me)", "posture", "defensive"], ["Aggressive (goes for threats)", "posture", "aggressive"]]],
 	["Hitching", [["Hitch to the sleigh or wagon I hold", "hitch", ""]]],
 	["Logging", [["Put on the logging bridle", "skid", "bridle"], ["Hook the nearest two logs", "skid", "attach"], ["Drop the logs", "skid", "drop"], ["Take off the logging bridle", "skid", "unbridle"]]],
-	["Riding", [["Put on the saddle and bridle", "ride", "saddle"], ["Take off the saddle and bridle", "ride", "unsaddle"]]],   # G1 riding slice 1 (server_taming _ride_act)
+	["Riding", [["Ride it", "ride", "mount"], ["Put on the saddle and bridle", "ride", "saddle"], ["Take off the saddle and bridle", "ride", "unsaddle"], ["Hang the saddlebags", "ride", "hang_bags"], ["Open the saddlebags", "ride", "open_bags"], ["Take off the saddlebags", "ride", "take_bags"]]],   # G1 riding (server_taming _ride_act; saddlebags: riding 2 S3)
 	["Food", [["Feed it the food in my hand", "feed", ""]]],
 	["Wool", [["Shear it (a sheep, with a knife in hand)", "feed", "shear"]]],   # TODO W4: server_taming.gd _shear, sent as a feed with "shear"
 ]
 
 const LIFT_M := 1.6               # the number this far over the animal's feet
+const NAMED_LIFT_M := 0.3         # a named beast's name this much higher (a bear's back is higher than a hen's)
+const NAMED_RED := Color(0.9, 0.2, 0.15)   # a named beast: danger, not the green of tame
 const PICK_DEG := 12.0            # E and inspection take the tagged animal within this angle of the look
 const RED := Color(0.95, 0.15, 0.1)
 const ORANGE := Color(1.0, 0.55, 0.05)
@@ -27,7 +29,7 @@ const YELLOW := Color(1.0, 0.92, 0.1)
 const GREEN := Color(0.25, 1.0, 0.2)   # neon green: tame
 
 var tags: Dictionary = {}         # animal id -> [share, name, kind name, sex, level, mine]
-var drawn: Callable               # () -> [[id, position], ...] of the animals drawn (animal_view.drawn_positions)
+var drawn: Callable               # () -> [[id, position, rider], ...] of the animals drawn (animal_view.drawn_positions)
 var on_name: Callable             # (animal id, name): the Submit button
 var on_act: Callable              # (animal id, kind "order" / "posture" / "feed", text): a pick in the command list
 var _labels: Dictionary = {}      # animal id -> Label3D
@@ -77,17 +79,18 @@ func _process(_delta: float) -> void:
 
 	if drawn.is_valid():
 		for row in drawn.call():
-			at[int(row[0])] = row[1]
+			if (row as Array).size() < 3 or int(row[2]) == 0:   # a ridden animal shows no number: it would float at its rider's hip (Lane B pictures on #2842)
+				at[int(row[0])] = row[1]
 
 	for id in _labels.keys():
-		if not tags.has(id) or not at.has(id) or int(tags[id][0]) <= 0:
+		if not tags.has(id) or not at.has(id) or not _shows(tags[id]):
 			(_labels[id] as Label3D).queue_free()
 			_labels.erase(id)
 
 	for id in tags:
 		var share: int = int(tags[id][0])
 
-		if share <= 0 or not at.has(id):
+		if not _shows(tags[id]) or not at.has(id):
 			continue
 
 		if not _labels.has(id):
@@ -100,9 +103,22 @@ func _process(_delta: float) -> void:
 			_labels[id] = label
 
 		var l: Label3D = _labels[id]
-		l.text = str(share)
-		l.modulate = colour(share)
-		l.global_position = (at[id] as Vector3) + Vector3(0.0, LIFT_M, 0.0)
+
+		if share == 0:   # G16 slice 2a: a named beast (server_taming tags_for), its name in red
+			l.text = str(tags[id][1])
+			l.modulate = NAMED_RED
+			l.font_size = 48
+			l.global_position = (at[id] as Vector3) + Vector3(0.0, LIFT_M + NAMED_LIFT_M, 0.0)
+		else:
+			l.text = str(share)
+			l.modulate = colour(share)
+			l.font_size = 64
+			l.global_position = (at[id] as Vector3) + Vector3(0.0, LIFT_M, 0.0)
+
+
+# A row draws a label: a trust number (share 1..100), or a named beast's name (share 0 with a name).
+static func _shows(row: Array) -> bool:
+	return int(row[0]) > 0 or (int(row[0]) == 0 and str(row[1]) != "")
 
 
 # The tame animal (share -1 or 100) nearest the look within reach_m, or -1.

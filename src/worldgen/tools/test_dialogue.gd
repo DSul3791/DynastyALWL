@@ -13,7 +13,7 @@ const StaticProvider := preload("res://src/stream/static_provider.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const Trainers := preload("res://src/shared/trainers.gd")
 
-const COND_KEYS := ["flag", "flag_not", "hour_between", "has_item", "can_train", "not_ready", "trainer", "min_rep", "rank", "napping"]
+const COND_KEYS := ["flag", "flag_not", "hour_between", "has_item", "can_train", "not_ready", "trainer", "min_rep", "rank", "napping", "admin"]
 const EFFECT_KEYS := ["set_flag", "clear_flag", "give_item", "take_item", "train_skill", "add_rep", "open_shop", "wanted_order", "bandit_camp", "goblin_camp", "night_watch", "thief_reward", "named_beast", "beast_sell", "ruin_place", "ghost_met", "ghost_lead", "records"]
 const BARKS := ["greeting", "farewell", "idle", "complaint", "cooldown"]
 
@@ -388,6 +388,19 @@ func _init() -> void:
 	for id in ["aurathrax", "argenthyra"]:
 		for kind in ["hello", "scold", "greeting", "farewell"]:
 			check(not talk.static_provider.trees[id]["barks"].get(kind, []).is_empty(), "%s has %s lines" % [id, kind])
+
+	# Condition admin (Tom's ledger and work list, Dave 24 Dec 2026): shown only when the hook says the player's key is a server admin;
+	# ServerDialogue reads ServerItems.admin_ok and is false when it is not set.
+	var gate = StaticProvider.new()
+	check(gate.test({"admin": true}, {"admin": func() -> bool: return true}), "admin: the choice shows")
+	check(not gate.test({"admin": true}, {"admin": func() -> bool: return false}), "not an admin: hidden")
+	check(not gate.test({"admin": true}, {}), "no admin hook: hidden")
+	var saved_ok: Callable = items.admin_ok
+	items.admin_ok = Callable()
+	check(not talk._admin(1), "no admin_ok on the server: not an admin")
+	items.admin_ok = func(_peer: int) -> bool: return true
+	check(talk._admin(1), "admin_ok says yes: an admin")
+	items.admin_ok = saved_ok
 
 	print("dialogue tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

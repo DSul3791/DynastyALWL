@@ -58,6 +58,7 @@ func _init() -> void:
 	for id in ["crab_apples", "wild_apples", "apple_early", "roast_forage"]:
 		check(table.has_id(id) and held.is_holdable(table.number_of(id)), "%s can be held and eaten" % id)
 
+	check(VitalsRules.edible("splint", cfg) and held.is_holdable(table.number_of("splint")), "a splint can be used (QA #212: the server sets the leg; the client must send Use)")
 	check(not held.is_holdable(table.number_of("stone")) and not held.is_holdable(0), "a stone and an empty slot are not offered")
 	print("edible offer: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
