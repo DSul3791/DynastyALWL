@@ -248,6 +248,38 @@ class Items:
 				return int(row[3])
 		return 0
 
+	# Slice 6 stand-in: rocks [id, pos, stones left]; a blow on the nearest within reach of the strip line breaks one stone.
+	var rocks: Array = []
+	var stone_number: int = 0
+
+	func crew_mine(seg: Dictionary, reach: float, tool_id: String) -> Dictionary:
+		if tool_id == "":
+			return {"no_tool": true}
+		var a: Vector2 = Vector2(seg["a"].x, seg["a"].z)
+		var b: Vector2 = Vector2(seg["b"].x, seg["b"].z)
+		for row in rocks:
+			var q: Vector2 = Vector2(row[1].x, row[1].z)
+			var near: Vector2 = Geometry2D.get_closest_point_to_segment(q, a, b)
+			if int(row[2]) > 0 and q.distance_to(near) <= reach:
+				row[2] = int(row[2]) - 1
+				return {"pos": row[1], "goods": [[stone_number, 1]], "ore": ""}
+		return {}
+
+	func crew_mine_find(seg: Dictionary, reach: float, tool_id: String) -> Dictionary:
+		if tool_id == "":
+			return {"no_tool": true}
+		var a: Vector2 = Vector2(seg["a"].x, seg["a"].z)
+		var b: Vector2 = Vector2(seg["b"].x, seg["b"].z)
+		var best: Array = []
+		var best_off: float = INF
+		for row in rocks:
+			var q: Vector2 = Vector2(row[1].x, row[1].z)
+			var off: float = q.distance_to(Geometry2D.get_closest_point_to_segment(q, a, b))
+			if int(row[2]) > 0 and off <= reach and off < best_off:
+				best = row
+				best_off = off
+		return {} if best.is_empty() else {"pos": best[1], "id": int(best[0])}
+
 	func crew_pile_release(id: int, at: Vector3, number: int, by: String) -> bool:
 		released.append([id, by, at, number])
 		return true
@@ -705,7 +737,68 @@ func _init() -> void:
 		h3 += 1
 	check(birch > 0 and pine > 0 and not town.hire.hired(town.staff["hw_1"]) and h3 <= 12 and items.said.any(func(x): return str(x[1]).contains("All your piles in reach")), "3 log kinds: the third drop pile (4.5 m out) is not hauled again; done in %d steps" % h3)
 
-	town.staff["hw_0"]["paid_day"] = town._day(town._now())   # the clock moved on in sections 6 to 9
+	# 10. Slice 6 (G14_S6_MINE_HIRE_PLAN.md): hire a town miner.
+	clock[0] = _work_morning(clock[0])
+	for i in 3:
+		var mid_id: String = "hm_%d" % i
+		town.staff[mid_id] = {"id": mid_id, "town": "town_3", "name": "Brann%d" % i, "role": "miner", "paid_day": town._day(town._now()), "tools": [{"class": "pick", "id": "copper_pickaxe", "uses": 100.0}]}
+		t["staff"].append(mid_id)
+		npcs.npcs[mid_id] = {"pos": Vector3(5.0, 10.0, 5.0)}
+	items.stone_number = int(items.table.number_of("stone"))
+	items.coins[2] = 100
+	items.goods = []
+	items.said.clear()
+	t["hire_piles"] = []
+	if town.hire.hired(town.staff["hw_1"]):
+		town.hire.end(town.staff["hw_1"], "")
+	check(town.hire.talk(2, "hw_1", "mask") == "I have no pick. Ask a miner.", "a worker has no pick: he names a miner")
+	check(town.hire.talk(2, "hm_0", "mask").contains("3 hours for 6 copper") and town.hire.talk(2, "hm_0", "mask").contains("11 hours for 20 copper"), "the miner's price: his time")
+	check(town.hire.talk(2, "hm_0", "pay_25").contains("nothing else") and town.hire.talk(2, "hm_0", "mpay_5") == "I can't.", "a miner takes only the mine order, on the listed hours")
+	check(town.hire.talk(2, "hm_0", "mpay_11").begins_with("Done") and int(items.coins[2]) == 80, "finn pays 20 for a work day")
+	check(town.hire._may_hire("newkey", town.staff["hm_1"], t).contains("free hands are out"), "3 miners: only 1 may be lent (the miners are counted)")
+	items._peer_pos[2] = Vector3(500.0, 10.0, 500.0)   # yaw 0: the strip runs to (500, 480)
+	items.rocks = [[800, Vector3(500.0, 10.0, 490.0), 3], [801, Vector3(530.0, 10.0, 490.0), 5], [803, Vector3(502.0, 10.0, 485.0), 2]]
+	check(town.hire.talk(2, "hm_0", "mine").contains("I break the rocks here"), "mine here")
+	var first_at: Array = town.staff["hm_0"]["hired"]["at"]
+	check(Vector2(float(first_at[0]), float(first_at[1])).distance_to(Vector2(500.0, 500.0)) < 0.2, "he walks to the strip's start first (%s)" % str(first_at))
+	npcs.npcs["hm_0"]["pos"] = Vector3(5.0, 10.0, 5.0)
+	town.hire.work(1.0 / 15.0)
+	check(int(items.rocks[0][2]) == 3 and not town.staff["hm_0"]["hired"].has("rock"), "not at the strip: no look, no blow")
+	npcs.npcs["hm_0"]["pos"] = Vector3(500.0, 10.0, 500.0)
+	town.hire.work(1.0 / 15.0)
+	var rock_at: Array = town.staff["hm_0"]["hired"].get("rock", [])
+	check(rock_at.size() == 3 and absf(float(rock_at[2]) - 490.0) < 0.1 and int(items.rocks[0][2]) == 3, "at the strip's start he finds the nearest rock (10 m off) and strikes nothing yet")
+	town.hire.work(1.0 / 15.0)
+	check(int(items.rocks[0][2]) == 3, "the rock 10 m away: no blow from afar; he walks to it first")
+	var far_hit_ok: bool = true
+	for k in 40:
+		if not town.staff["hm_0"]["hired"].has("strip"):
+			break   # no rock left: he follows her now
+		var ms: Vector2 = town.hire._spot(town.staff["hm_0"]["hired"])
+		npcs.npcs["hm_0"]["pos"] = Vector3(ms.x, 10.0, ms.y)
+		var far_was: int = int(items.rocks[2][2])
+		town.hire.work(1.0 / 15.0)
+		if int(items.rocks[2][2]) < far_was and ms.distance_to(Vector2(502.0, 485.0)) > 2.0:
+			far_hit_ok = false
+	var mined_n: int = items.goods.filter(func(g): return str(g[4]) == "hire:finn" and int(g[2]) == items.stone_number and Vector2(g[1].x, g[1].z).distance_to(Vector2(500.0, 490.0)) < 2.0).reduce(func(a, g): return a + int(g[3]), 0)
+	check(mined_n == 3 and int(items.rocks[0][2]) == 0 and int(items.rocks[1][2]) == 5, "3 stones broken from the first rock, on her piles by it; the rock 30 m off the strip is left (%d)" % mined_n)
+	check(int(items.rocks[2][2]) == 0 and far_hit_ok, "the rock 15 m along: struck only once he stands at it")
+	check(float(town.staff["hm_0"]["tools"][0]["uses"]) == 95.0, "his pick wore a use a blow, none on a look (%s)" % str(town.staff["hm_0"]["tools"][0]["uses"]))
+	check((t["hire_piles"] as Array).size() >= 1 and str(t["hire_piles"][0][1]) == "hire:finn", "her stone piles are kept for her (slice 5 can haul them)")
+	check(str(town.staff["hm_0"]["hired"]["mode"]) == "follow" and items.said.any(func(x): return str(x[1]).contains("No rock left here")), "no rock left: he says so and follows")
+	var c3: int = int(items.coins[2])
+	check(town.hire.talk(2, "hm_0", "home").contains("hours I did not work") and int(items.coins[2]) > c3, "'Go back': the hours not worked paid back")
+	town.hire.talk(2, "hm_0", "mpay_3")
+	town.hire.talk(2, "hm_0", "mine")
+	items.rocks = [[802, Vector3(500.0, 10.0, 492.0), 9]]
+	items.said.clear()
+	town.staff["hm_0"]["hired"]["work_h"] = 3.0
+	town.hire.work(1.0 / 15.0)
+	check(not town.hire.hired(town.staff["hm_0"]) and items.said.any(func(x): return str(x[1]).contains("hours you paid are used")), "his paid mining hours used: he stops")
+	town.staff["hm_0"]["tools"][0]["uses"] = 0.0
+	check(town.hire.talk(2, "hm_0", "mpay_3").contains("pick is broken"), "a miner with a broken pick is not hired")
+
+	town.staff["hw_0"]["paid_day"] = town._day(town._now())   # the clock moved on in sections 6 to 10
 	town.hire.talk(1, "hw_0", "pay_25")
 	town._dirty = true
 	town.save()

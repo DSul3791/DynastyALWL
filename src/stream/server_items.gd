@@ -8065,13 +8065,25 @@ func crew_plant_tree(item_id: String, at: Vector2) -> bool:
 # is passed over. The rock shrinks and goes as a mined one does. The town wears his tool a blow (server_town _wear, tools.uses_a_step).
 # Returns {"pos", "goods": [[item number, count], ...], "ore"} ("goods" empty while the blow has not broken a piece off), {"wait": true}
 # while the ground round the piece is not laid out, {"no_tool": true} for a tool that does not break rock, or {} with no rock near.
-func crew_mine(seg: Dictionary, reach: float, tool_id: String) -> Dictionary:
+# NPC same rules (coordinator 24 Dec 2026, review #3062): the rock crew_mine would strike, found and not struck, so the miner walks to it first
+# and then strikes it where he stands (crew_mine on that rock's own spot). {"pos", "id"}, {"wait": true}, {"no_tool": true} or {} as crew_mine.
+func crew_mine_find(seg: Dictionary, reach: float, tool_id: String) -> Dictionary:
 	var held: Dictionary = table.entry(tool_id) if tool_id != "" else {}
-	var rate: float = _rock_rate(held)
 
-	if rate <= 0.0:
+	if _rock_rate(held) <= 0.0:
 		return {"no_tool": true}
 
+	var best: int = _crew_rock(seg, reach, held)
+
+	if best == -2:
+		return {"wait": true}
+
+	return {} if best < 0 else {"pos": _items[best]["pos"], "id": best}
+
+
+# The rock nearest the piece (seg["a"] to seg["b"]) within `reach` that the tool may break: its world id, -1 for none, -2 while the ground
+# round the piece is not laid out (crew_mine, crew_mine_find).
+func _crew_rock(seg: Dictionary, reach: float, held: Dictionary) -> int:
 	var a: Vector2 = Vector2(seg["a"].x, seg["a"].z)
 	var b: Vector2 = Vector2(seg["b"].x, seg["b"].z)
 	var cell_m: float = float(_drops.get("ground_scatter", {}).get("cell_m", 32.0))
@@ -8082,7 +8094,7 @@ func crew_mine(seg: Dictionary, reach: float, tool_id: String) -> Dictionary:
 	# round the piece a miner holds are laid out here, one a call, and kept (_crew_cells) while miners use them. A cell whose ground tiles are
 	# not in memory yet is asked for (on a worker thread) and the miner waits: it never calls a piece empty that was not laid out.
 	if _crew_lay_cells(lo, hi, cell_m):
-		return {"wait": true}
+		return -2
 
 	var best: int = -1
 	var best_off: float = INF
@@ -8099,6 +8111,21 @@ func crew_mine(seg: Dictionary, reach: float, tool_id: String) -> Dictionary:
 		if off <= reach and off < best_off:
 			best = id
 			best_off = off
+
+	return best
+
+
+func crew_mine(seg: Dictionary, reach: float, tool_id: String) -> Dictionary:
+	var held: Dictionary = table.entry(tool_id) if tool_id != "" else {}
+	var rate: float = _rock_rate(held)
+
+	if rate <= 0.0:
+		return {"no_tool": true}
+
+	var best: int = _crew_rock(seg, reach, held)
+
+	if best == -2:
+		return {"wait": true}
 
 	if best < 0:
 		return {}

@@ -1041,6 +1041,14 @@
 							"goto": "advice"
 						},
 						{
+							"text": "Will you work for me?",
+							"goto": "hire_ask"
+						},
+						{
+							"text": "I have orders for you.",
+							"goto": "hire_orders"
+						},
+						{
 							"text": "A game at the table?",
 							"if": {
 								"hour_between": [
@@ -1138,6 +1146,139 @@
 					"effects": [
 						{
 							"family": "gift"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_ask": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "mask"
+						}
+					],
+					"choices": [
+						{
+							"text": "Three hours.",
+							"goto": "hire_mpay_3"
+						},
+						{
+							"text": "A work day.",
+							"goto": "hire_mpay_11"
+						},
+						{
+							"text": "Not now.",
+							"goto": "post"
+						}
+					]
+				},
+				"hire_mpay_3": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "mpay_3"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_mpay_11": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "mpay_11"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_orders": {
+					"text": "Yes?",
+					"choices": [
+						{
+							"text": "Follow me.",
+							"goto": "hire_follow"
+						},
+						{
+							"text": "Mine here.",
+							"goto": "hire_mine"
+						},
+						{
+							"text": "Go back to town.",
+							"goto": "hire_home"
+						},
+						{
+							"text": "Never mind.",
+							"goto": "post"
+						}
+					]
+				},
+				"hire_follow": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "follow"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_mine": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "mine"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_home": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "home"
 						}
 					],
 					"choices": [
