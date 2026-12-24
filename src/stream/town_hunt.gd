@@ -390,8 +390,8 @@ func _body_kg(rec: Dictionary) -> float:
 
 
 # `count` of `item` into his pack as far as a player's carry limit allows (as a player's _take_in, NPC same rules); the rest laid on a pile
-# LEFT_OFF_M off the spot (a player's drops at his feet), listed in h.left, taken on a later visit (_pick_left). -> how many went in.
-func _carry_or_leave(t: Dictionary, rec: Dictionary, h: Dictionary, item: String, number: int, count: int, at: Vector3) -> int:
+# LEFT_OFF_M off the spot (a player's drops at his feet), listed in h.left, taken on a later visit (_pick_left).
+func _carry_or_leave(t: Dictionary, rec: Dictionary, h: Dictionary, item: String, number: int, count: int, at: Vector3) -> void:
 	var cc: Dictionary = _carry_cfg()
 	var pack: Dictionary = h.get("pack", {})
 	var n: String = str(number)
@@ -414,7 +414,6 @@ func _carry_or_leave(t: Dictionary, rec: Dictionary, h: Dictionary, item: String
 		h["left"] = left
 
 	town._dirty = true
-	return fit
 
 
 # Kilograms in his pack (item number -> count).

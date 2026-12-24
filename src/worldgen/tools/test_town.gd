@@ -2667,6 +2667,15 @@ func _test_butcher() -> void:
 	check(str(rec.get("knife", "")) == "stone_knife" and town._camp_has(t, "stone") == 0 and town._camp_has(t, "stick") == 0 and kn.has("goal"),
 		"at the piles: 2 stones and a stick taken, the stone knife made; then to his shop (%s)" % str(kn))
 	npc["pos"] = Vector3(20030.0, 10.0, 5030.0)
+	rec.erase("knife")
+	town._yard_goods(t, "3", 2)
+	town._yard_goods(t, "60", 1)
+	kn = town.butcher.plan(t, rec, npc)
+	check(kn.has("goal") and not rec.has("knife"), "none by the fire, stone and a stick on the yard: he walks to the yard (%s)" % str(kn))
+	npc["pos"] = Vector3(20050.0, 10.0, 5000.0)
+	town.butcher.plan(t, rec, npc)
+	check(str(rec.get("knife", "")) == "stone_knife" and town._yard_count(t, "stone") == 0 and town._yard_count(t, "stick") == 0, "at the yard: the stone knife made from its goods")
+	npc["pos"] = Vector3(20030.0, 10.0, 5030.0)
 	rec["knife"] = b_knife
 	(rec["butcher"]["hands"] as Array).clear()
 	var raw: int = int(pack["raw_meat"])

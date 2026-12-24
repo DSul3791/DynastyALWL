@@ -45,6 +45,16 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 				if bool(got):
 					rec["knife"] = "stone_knife"
 					town._log(t, "%s made a stone knife by the fire" % str(rec.get("name", "")))
+			elif not rec.has("knife") and t.has("yard") and town._yard_count(t, "stone") >= 2 and town._yard_count(t, "stick") >= 1:
+				var yd: Vector3 = town._v3(Vector2(float(t["yard"]["x"]), float(t["yard"]["z"])))   # or from the yard's goods, taken there in person
+
+				if _far(npc, yd, 4.0):
+					return {"goal": town._via_road(rec, npc, yd), "mps": 1.3}
+
+				town._yard_take(t, "stone", 2)
+				town._yard_take(t, "stick", 1)
+				rec["knife"] = "stone_knife"
+				town._log(t, "%s made a stone knife at the yard" % str(rec.get("name", "")))
 
 			if not rec.has("knife"):   # no knife and nothing to make one from: the whole game waits in his hands
 				if not pack.is_empty() and t.has("yard"):   # what he dressed before goes to the yard, carried in person (it does not wait with him)
