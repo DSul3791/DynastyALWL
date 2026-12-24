@@ -57,14 +57,15 @@ func _init() -> void:
 	var tree: Dictionary = town.dialogue.trees.get("ad_tom", {})
 	var post: Array = tree.get("nodes", {}).get("post", {}).get("choices", [])
 	var texts: Array = post.map(func(c): return str(c["text"]))
-	var ledger_c: Array = post.filter(func(c): return str(c["text"]) == "Show me the town ledger.")
-	check(texts.find("Show me the town ledger.") >= 0 and texts.find("Show me the work list.") == texts.find("Show me the town ledger.") + 1 and str(texts.back()) == "Goodbye.",
-		"Tom's first page: the ledger and the work list, before Goodbye (%s)" % ", ".join(texts))
-	check(not ledger_c.is_empty() and ledger_c[0].get("if", {}) == {"admin": true}, "the choices show only for an admin (condition admin)")
+	var books_c: Array = post.filter(func(c): return str(c["text"]) == "Show me the town books.")
+	check(texts.find("Show me the town books.") == texts.size() - 2 and str(texts.back()) == "Goodbye.", "Tom's first page: one admin choice, before Goodbye (%s)" % ", ".join(texts))
+	check(not books_c.is_empty() and books_c[0].get("if", {}) == {"admin": true} and str(books_c[0]["goto"]) == "admin_books", "it shows only for an admin (condition admin)")
 	var nodes: Dictionary = tree.get("nodes", {})
+	check(nodes.has("admin_books") and str(nodes["admin_books"]["choices"][0]["goto"]) == "admin_ledger" and str(nodes["admin_books"]["choices"][1]["goto"]) == "admin_work"
+		and str(nodes["admin_books"]["choices"][2]["goto"]) == "post", "the books page: the ledger, the work list, Back")
 	check(nodes.has("admin_ledger") and (nodes["admin_ledger"]["effects"] as Array).has({"board": "ledger"}) and (nodes["admin_work_next"]["effects"] as Array).has({"board": "work_next"})
-		and str(nodes["admin_work"]["choices"][0]["goto"]) == "admin_work_next" and str(nodes["admin_work"]["choices"][1]["goto"]) == "post",
-		"the page nodes: the board effect, Next page, Back")
+		and str(nodes["admin_work"]["choices"][0]["goto"]) == "admin_work_next" and str(nodes["admin_work"]["choices"][1]["goto"]) == "admin_books",
+		"the page nodes: the board effect, Next page, Back to the books")
 	var wpost: Array = town.dialogue.trees.get("ad_w", {}).get("nodes", {}).get("post", {}).get("choices", [])
 	check(not wpost.any(func(c): return str(c["text"]).begins_with("Show me")), "a worker has no such choices")
 

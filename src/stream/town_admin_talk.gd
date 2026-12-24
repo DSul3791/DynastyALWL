@@ -1,7 +1,7 @@
 extends RefCounted
 # Tom shows an admin the town's books (Dave 24 Dec 2026: "as an admin when I talk to Tom the town manager he should give me the option to
 # look at the town ledger. and the town work list"). Plan: TOM_LEDGER_WORKLIST_PLAN.md in the project files (design/).
-# - Tom's first talk page gets "Show me the town ledger." and "Show me the work list.", only for an admin key (dialogue condition
+# - Tom's first talk page gets "Show me the town books." (then "The town ledger." or "The work list."), only for an admin key (dialogue condition
 #   {"admin": true}: ServerItems.admin_ok, the server's admin.json). The page text comes from the existing {"board": what} effect
 #   (town_board.gd effect hands what it does not know to effect here), so the dialogue server needs no new effect.
 # - The ledger: the funds, the pay ledger rows (newest day first) and the trades ledger sums, as in the admin town report.
@@ -27,7 +27,7 @@ func _init(host) -> void:
 	_host = weakref(host)
 
 
-# The admin choices on Tom's first page (before "Goodbye."), and their page nodes. Shown only when the condition admin holds.
+# The admin choice on Tom's first page (before "Goodbye."), the books page and the page nodes. Shown only when the condition admin holds.
 func add_choices(role: String, tree: Dictionary) -> void:
 	var node: Dictionary = tree.get("nodes", {}).get("post", {})
 
@@ -35,15 +35,16 @@ func add_choices(role: String, tree: Dictionary) -> void:
 		return
 
 	var choices: Array = node.get("choices", [])
-	var at: int = maxi(choices.size() - 1, 0)   # note: with every choice on (amends, table game, board word, funds) Tom's page holds 9, the talk window's MAX_CHOICES
-	choices.insert(at, {"text": "Show me the work list.", "goto": "admin_work", "if": {"admin": true}})
-	choices.insert(at, {"text": "Show me the town ledger.", "goto": "admin_ledger", "if": {"admin": true}})
+	var at: int = maxi(choices.size() - 1, 0)   # one choice on the first page (the talk window holds MAX_CHOICES 9; Tom's page is near it), the two books behind it
+	choices.insert(at, {"text": "Show me the town books.", "goto": "admin_books", "if": {"admin": true}})
 	node["choices"] = choices
+	tree["nodes"]["admin_books"] = {"text": "Which book?", "choices": [{"text": "The town ledger.", "goto": "admin_ledger"}, {"text": "The work list.", "goto": "admin_work"},
+		{"text": "Back.", "goto": "post"}]}
 
 	for what in ["ledger", "work"]:
 		for next in [false, true]:
 			tree["nodes"]["admin_%s%s" % [what, "_next" if next else ""]] = {"text": "Here.", "effects": [{"board": what + ("_next" if next else "")}],
-				"choices": [{"text": "Next page.", "goto": "admin_%s_next" % what}, {"text": "Back.", "goto": "post"}, {"text": "Goodbye.", "goto": "bye"}]}
+				"choices": [{"text": "Next page.", "goto": "admin_%s_next" % what}, {"text": "Back.", "goto": "admin_books"}, {"text": "Goodbye.", "goto": "bye"}]}
 
 
 # Whether this effect is one of these pages ({"board": what} for town_board.gd effect).
