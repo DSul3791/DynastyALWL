@@ -706,7 +706,7 @@ func _beds_free(t: Dictionary) -> int:
 # and the funds hold cfg[key].hire_days of wages.
 func _hire_trade(t: Dictionary, role: String, key: String) -> void:
 	var hc: Dictionary = cfg.get(key, {})
-	var ready: bool = not hc.is_empty() and not _has_role(t, role) and int(t.get("funds_copper", 0)) >= _wages_a_day(t) * int(hc.get("hire_days", 3))
+	var ready: bool = not hc.is_empty() and not _has_role(t, role) and int(t.get("funds_copper", 0)) >= _wages_a_day(t) * int(hc.get("hire_days", 3)) and _larder_holds(t)
 
 	for w in hc.get("after_works", []):
 		ready = ready and (t.get("works", []) as Array).has(str(w))
@@ -716,6 +716,17 @@ func _hire_trade(t: Dictionary, role: String, key: String) -> void:
 
 	if not _hire_role(t, role).is_empty() and roster_changed.is_valid():
 		roster_changed.call()
+
+
+# Dave 24 Dec 2026 (TOWN_PLAN_REVIEW.md problem 9 step 4): before a trade is hired, the larder holds forage.trade_larder_days of meals for
+# the whole staff (forage.meal_items each a day). No forage block: no check.
+func _larder_holds(t: Dictionary) -> bool:
+	var fc: Dictionary = cfg.get("forage", {})
+
+	if fc.is_empty():
+		return true
+
+	return _larder_count(t) >= int(fc.get("meal_items", 4)) * (t.get("staff", []) as Array).size() * int(fc.get("trade_larder_days", 3))
 
 
 # Hires the first not yet hired row of this role ({} when all are hired).
@@ -2572,9 +2583,12 @@ func tick(_delta: float) -> void:
 		for id in t["staff"]:
 			var rec: Dictionary = staff.get(str(id), {})
 			var wage: int = _wage_due(rec)
+			var on_account: bool = _on_account(rec)
 
-			if int(t["funds_copper"]) >= wage:
-				t["funds_copper"] = int(t["funds_copper"]) - wage
+			if on_account or int(t["funds_copper"]) >= wage:
+				if not on_account:
+					t["funds_copper"] = int(t["funds_copper"]) - wage
+
 				rec["paid_day"] = today
 				rec["earned"] = float(rec.get("earned", 0.0)) - float(wage - int(cfg["pay"].get("base_copper", 16))) if _on_output(rec) else 0.0
 				rec["last_wage"] = wage
@@ -2583,8 +2597,11 @@ func tick(_delta: float) -> void:
 					var base: int = int(cfg["pay"].get("base_copper", 16))
 					(t["ledger"] as Array).append([today - 1, str(rec.get("name", id)), floori(float(rec.get("value_day", 0.0))), base, wage - base])
 					rec["value_day"] = 0.0
-				_buy_meals(rec, wage)
-				_pay_inn(t, rec)
+				if on_account:
+					_account_day(t, rec, wage)   # the town account (Dave 24 Dec 2026): the wage is credit; meals and bed come off it
+				else:
+					_buy_meals(rec, wage)
+					_pay_inn(t, rec)
 			else:
 				unpaid.append(str(rec.get("name", id)))
 
@@ -2606,6 +2623,7 @@ func tick(_delta: float) -> void:
 
 		_debt_notice(t, broke)
 		_pay_owed(t)
+		_cash_outs(t)   # town account cash-outs from the coin above the reserve
 		family.pay_day(t)   # a house paid off from savings, before the tool and shop step (town_family.gd)
 		_reopen_tools(t)
 		_routines(t)
@@ -2680,9 +2698,14 @@ func _pay_inn(t: Dictionary, rec: Dictionary) -> void:
 		if due > 0 and family.relief(t, home):   # NPC families F2: a household in relief pauses its mortgage
 			due = 0
 
-		if due > 0:   # every resident pays (gate review #2807: Tom and Pax lived free); a wage covers it after meals
+		if due > 0 and _on_account(rec):
+			due = _account_take(t, rec, due, false)   # the mortgage off his town account: credit, no coin moves; a shortfall stays on the house (review #3068: counted once)
+
+		elif due > 0:   # every resident pays (gate review #2807: Tom and Pax lived free); a wage covers it after meals
 			rec["purse"] = int(rec.get("purse", 0)) - due
 			t["funds_copper"] = int(t["funds_copper"]) + due
+
+		if due > 0:
 			hh["owed"] = int(hh["owed"]) - due
 
 			if int(hh["owed"]) <= 0:
@@ -2692,6 +2715,10 @@ func _pay_inn(t: Dictionary, rec: Dictionary) -> void:
 		return
 
 	if not _on_output(rec) or not (t.get("works", []) as Array).has("inn") or night <= 0:
+		return
+
+	if _on_account(rec):
+		_account_take(t, rec, night)   # the inn night off his town account (the town owns the inn): no coin moves
 		return
 
 	rec["purse"] = int(rec.get("purse", 0)) - night
@@ -4212,6 +4239,97 @@ func _pay_owed(t: Dictionary) -> void:
 
 func _broke_crew(rec: Dictionary) -> bool:
 	return not rec.is_empty() and int(rec.get("broke_day", -1)) >= _day(_now()) and not paid_today(str(rec.get("id", "")))
+
+
+# --- The town account (Dave 24 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFpUj91UJz4pQqDZjj1wCmdLg; TOWN_PLAN_REVIEW.md problem 1, slice 1, picks
+# D1 and Q6-Q7). pay.account true: each staff member's wage goes into his town account (rec account_copper, credit in Tom's ledger) each
+# work day; no coin moves. His meals (the larder at the town price day.meals_copper; Marga's kitchen only when the larder is empty, paid
+# in coin from the funds) and his bed (the inn night, the house mortgage) come off the account. The account never goes below zero (Q7): the
+# town feeds and beds its people, and the part he cannot cover is the town's cost (t.town_cost). Cash-out (D1): a staff member whose
+# account holds pay.cashout_min and whose purse is below pay.shop_min asks Tom for coin to buy what the town does not sell; Tom pays up to
+# one day's wage a day, only from the funds above the tools reserve, the largest account first. No interest (Q6). Tradespeople keep their
+# purse and overdraft (TownTrades); the foragers on a wage (gatherers with no shop) are on the account. Wages owed from #3064 (owed_copper) move onto the account. The coin box now gets coin from sales and
+# pays only outside buys and cash-outs. ---
+
+func _on_account(rec: Dictionary) -> bool:
+	var yard_hand: bool = str(rec.get("role", "")) == "gatherer" and not rec.has("vendor") and not rec.has("shop")   # a forager on a wage, not the shop's tradesperson
+	return bool(cfg.get("pay", {}).get("account", false)) and not rec.is_empty() and (yard_hand or not TownTrades.is_trade(self, rec))
+
+
+# The day's wage onto the account, then the day's meals and the bed off it.
+func _account_day(t: Dictionary, rec: Dictionary, wage: int) -> void:
+	rec["account_copper"] = int(rec.get("account_copper", 0)) + wage + int(rec.get("owed_copper", 0))
+	rec.erase("owed_copper")
+	rec["account_in"] = int(rec.get("account_in", 0)) + wage   # the wages credited since he was hired (the ledger's accounts page, later slice)
+	var dc: Dictionary = cfg.get("day", {})
+	var meals: int = int(dc.get("meals_copper", 16))
+
+	if _larder_eat(t):
+		_account_take(t, rec, meals)   # the town's own food at the town price: credit back to the town
+	elif _outside_meals(t, rec, meals):
+		_account_take(t, rec, meals)   # Marga's kitchen, paid in coin by the town for him
+	else:
+		t["unfed_days"] = int(t.get("unfed_days", 0)) + 1   # no larder food and no coin for the kitchen
+
+	_pay_inn(t, rec)
+	_dirty = true
+
+
+# Takes up to n off his account (never below zero): what it took; the rest is the town's cost (cost false: the caller keeps the rest owed).
+func _account_take(t: Dictionary, rec: Dictionary, n: int, cost: bool = true) -> int:
+	var took: int = mini(maxi(int(rec.get("account_copper", 0)), 0), n)
+	rec["account_copper"] = int(rec.get("account_copper", 0)) - took
+	rec["account_out"] = int(rec.get("account_out", 0)) + took
+	if cost:
+		t["town_cost"] = int(t.get("town_cost", 0)) + (n - took)
+
+	return took
+
+
+# The day's meals from the meal vendor: her kitchen in this town (on account, no coin), else her beach shop paid in coin from the funds (an
+# outside buy). False when there is no kitchen or no coin for the beach shop.
+func _outside_meals(t: Dictionary, rec: Dictionary, meals: int) -> bool:
+	var vendor: String = str(cfg.get("day", {}).get("meal_vendor", "marga"))
+
+	if meals <= 0:
+		return false
+
+	if staff.has(vendor):
+		return str(staff[vendor].get("town", "")) == str(rec.get("town", ""))   # she cooks in this town as its baker: the town's kitchen, on account, no coin (review #3068); in another town: no kitchen here
+
+	if int(t.get("funds_copper", 0)) < meals or trade == null or not trade.has_shop(vendor):
+		return false
+
+	t["funds_copper"] = int(t["funds_copper"]) - meals
+	trade.pay_in(vendor, meals)
+	return true
+
+
+# A staff member on the account asks for a cash-out: pay.cashout_min or more on the account and a purse below pay.shop_min.
+func _asks_cash_out(rec: Dictionary) -> bool:
+	var pc: Dictionary = cfg.get("pay", {})
+	return _on_account(rec) and int(rec.get("account_copper", 0)) >= int(pc.get("cashout_min", 40)) and _savings(rec) < int(pc.get("shop_min", 40))
+
+
+# Cash-outs (D1) on a pay day: coin from the funds above the tools reserve, at most one day's wage each, the largest account first.
+func _cash_outs(t: Dictionary) -> void:
+	var spare: int = int(t.get("funds_copper", 0)) - _buy_reserve(t)
+	var ask: Array = (t.get("staff", []) as Array).filter(func(id): return _asks_cash_out(staff.get(str(id), {})))
+	ask.sort_custom(func(x, y): return int(staff[str(x)]["account_copper"]) > int(staff[str(y)]["account_copper"]))
+
+	for id in ask:
+		if spare <= 0:
+			return
+
+		var rec: Dictionary = staff[str(id)]
+		var pay: int = mini(mini(int(rec["account_copper"]), spare), maxi(_wage_due(rec), 1))
+		rec["account_copper"] = int(rec["account_copper"]) - pay
+		rec["cashed_out"] = int(rec.get("cashed_out", 0)) + pay
+		rec["purse"] = int(rec.get("purse", 0)) + pay
+		t["funds_copper"] = int(t["funds_copper"]) - pay
+		spare -= pay
+		_log(t, "%s cashed out %d copper from the town account (%d left)" % [str(rec.get("name", id)), pay, int(rec["account_copper"])])
+		_dirty = true
 
 
 # Paid today, or working on with his wage owed (_crew_can_go_unpaid).
@@ -9987,10 +10105,21 @@ func _larder_foods() -> Array:
 # The meal copper that stays in town for one staff member's day: when the larder holds forage.meal_items, they are eaten (the fullest pile
 # first) and all but buy_share of `meals` goes to the funds. 0: no larder food, all to the meal vendor as before.
 func _larder_meals(t: Dictionary, meals: int) -> int:
+	if meals <= 0 or not _larder_eat(t):
+		return 0
+
+	var home: int = meals - ceili(float(meals) * float(cfg.get("buy_share", 0.2)))
+	t["funds_copper"] = int(t["funds_copper"]) + home
+	return home
+
+
+# One staff member's day of meals off the larder (forage.meal_items, the camp piles first, then the fullest yard pile): false when the larder
+# holds too little.
+func _larder_eat(t: Dictionary) -> bool:
 	var need: int = int(cfg.get("forage", {}).get("meal_items", 0))
 
-	if t.is_empty() or meals <= 0 or need <= 0 or _larder_count(t) < need:
-		return 0
+	if t.is_empty() or need <= 0 or _larder_count(t) < need:
+		return false
 
 	while need > 0:
 		var best: String = ""
@@ -10012,11 +10141,9 @@ func _larder_meals(t: Dictionary, meals: int) -> int:
 
 		need -= took
 
-	var home: int = meals - ceili(float(meals) * float(cfg.get("buy_share", 0.2)))
-	t["funds_copper"] = int(t["funds_copper"]) + home
 	t["larder_meals"] = int(t.get("larder_meals", 0)) + 1
 	_dirty = true
-	return home
+	return true
 
 
 # The gatherer's plan on his forage order (Dave 22 Dec 2026: "gatherers probably use hand wagons to walk around and gather up sticks, rocks, ores,

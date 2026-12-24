@@ -6,10 +6,12 @@
   NATIVE  a const/var/class_name named like a native Godot class (TileData shadows the engine class)
   FUNCDUP the same function name defined twice in a file
   PACKED  .max()/.min() called on a variable typed Packed*Array (only Array has them; Godot: "Cannot find member max")
+  LAMBDA  an inline lambda (func(...): body) whose body runs on to the next line outside its own brackets (Godot: "Expected
+          closing ')' after call arguments"; #3068 cash-out filter, 24 Dec 2026)
   SHADOW  a local named like a member var (warning only, counted by local_check)
 
 Usage: tools/parse_scan.py [paths...]     (default: every .gd under src, scenes, tools)
-Exit 1 when any DUP, CLASH, NATIVE, FUNCDUP or PACKED is found. SHADOW is listed with --shadow.
+Exit 1 when any DUP, CLASH, NATIVE, FUNCDUP, PACKED or LAMBDA is found. SHADOW is listed with --shadow.
 It reads text only, so it can miss things (inline lambdas, multi-line expressions); a hit is worth a look, no hit is not a proof.
 """
 import os
@@ -34,6 +36,63 @@ DECL = re.compile(r"^(\t*)(var|const)\s+(\w+)")
 FUNC = re.compile(r"^(\t*)(static\s+)?func\s+(\w+)\s*\(([^)]*)")
 MEMBER = re.compile(r"^(var|const|signal|enum)\s+(\w+)")
 CLASSN = re.compile(r"^class_name\s+(\w+)")
+
+
+LAMBDA_START = re.compile(r"\bfunc\s*\([^)]*\)\s*(->\s*\w+\s*)?:")
+
+
+def _code_only(text):
+    """The line with its string literals blanked and its comment cut."""
+    out = []
+    quote = ""
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        if quote:
+            if ch == "\\":
+                i += 2
+                continue
+            if ch == quote:
+                quote = ""
+            out.append(" ")
+        elif ch in "\"'":
+            quote = ch
+            out.append(" ")
+        elif ch == "#":
+            break
+        else:
+            out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def lambda_runs_on(text):
+    """True when an inline lambda with a body on this line is still open at the line end: its own brackets closed (depth 0), the
+    enclosing call's bracket not closed. A body inside its own open brackets (depth > 0) may continue; a closed enclosing bracket
+    (depth < 0), a comma at depth 0 or a trailing backslash ends or carries the lambda correctly."""
+    code = _code_only(text)
+    for m in LAMBDA_START.finditer(code):
+        rest = code[m.end():]
+        if not rest.strip():
+            continue   # a block lambda: its body is on the next lines, indented
+        depth = 0
+        closed = False
+        if rest.rstrip().endswith("\\"):
+            continue   # an explicit line continuation
+        for ch in rest:
+            if ch == "," and depth == 0:
+                closed = True   # the next argument or entry: the lambda ended here
+                break
+            if ch in "([{":
+                depth += 1
+            elif ch in ")]}":
+                depth -= 1
+                if depth < 0:
+                    closed = True
+                    break
+        if not closed and depth == 0 and code.count("(") + code.count("[") + code.count("{") > code.count(")") + code.count("]") + code.count("}"):
+            return True
+    return False
 
 
 def scan(path, shadow):
@@ -106,6 +165,10 @@ def scan(path, shadow):
                 elif shadow and name in members:
                     problems.append((path, n, "SHADOW", "%s shadows the member at line %d" % (name, members[name])))
             stack[-1][1][name] = n
+
+    for n, text in enumerate(lines, 1):
+        if lambda_runs_on(text):
+            problems.append((path, n, "LAMBDA", "an inline lambda's body goes on to the next line with no brackets of its own: bracket the whole body or use a named function"))
 
     packed = set(re.findall(r"\b(?:var|const)\s+(\w+)\s*:\s*Packed\w+Array", "\n".join(lines)))
     packed |= set(re.findall(r"\b(\w+)\s*:\s*Packed\w+Array\s*[,)]", "\n".join(lines)))
