@@ -16386,8 +16386,8 @@ func _hit_boulder(peer: int, inv, id: int, held_slot: int, chunk: int = -1) -> v
 
 # The rules of one blow on a boulder, for a player (_hit_boulder) and a town miner (crew_mine) alike (Dave 23 Dec 2026: "NPCs are subject to
 # the same rules and physics ... using the same tools"; mining: "pick type and quality effects as well"). `held` is the tool's items.json entry;
-# `rock_at` the rock's place (flint near water), `struck_at` the spot struck (ore in plain rock by its metal's field).
-func _blow_rules(info: Dictionary, rock_at: Vector3, struck_at: Vector3, held: Dictionary) -> Dictionary:
+# `rock_pos` the rock's place (flint near water), `struck_at` the spot struck (ore in plain rock by its metal's field).
+func _blow_rules(info: Dictionary, rock_pos: Vector3, struck_at: Vector3, held: Dictionary) -> Dictionary:
 	var ore_cfg: Dictionary = _boulder_cfg.get("ore", {})
 	# tool_classes (boulders.json ore): a pick or, since the Stone Pickaxe retired (TREE_WOOD_TOOLS_DESIGN.md W-12), a hammer takes ore; pick_only ores (iron) want a pick.
 	var held_class: String = str(held.get("tool_class", ""))
@@ -16400,7 +16400,7 @@ func _blow_rules(info: Dictionary, rock_at: Vector3, struck_at: Vector3, held: D
 	var flint_n: int = table.number_of(str(flint_cfg.get("item", "flint"))) if not flint_cfg.is_empty() else 0
 	var flint_p: float = float(flint_cfg.get("chance", 0.0))
 
-	if flint_n > 0 and water_near.is_valid() and bool(water_near.call(rock_at, float(flint_cfg.get("water_reach_m", 6.0)))):
+	if flint_n > 0 and water_near.is_valid() and bool(water_near.call(rock_pos, float(flint_cfg.get("water_reach_m", 6.0)))):
 		flint_p = float(flint_cfg.get("near_water_chance", flint_p))
 
 	var stone_kg: float = stone_kg_of()
