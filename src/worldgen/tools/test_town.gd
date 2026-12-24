@@ -3143,6 +3143,9 @@ func _init() -> void:
 		"with no press, Pax sets the hall at his hall site and plans the yard (%s)" % str(t4["hall"]))
 	check((t4["log"] as Array).any(func(row): return str(row).contains("Pax set the town hall at")), "the town log names Pax's hall")
 	check(again[0].admin_act("admin", Vector3(11000.0, 0.0, 1000.0)).contains("staff"), "a press at the town now gives its report")
+	t4["hall"] = null   # an old save: Pax had his centre, the hall was never pressed
+	again[0].tick(1.0)
+	check(t4["hall"] != null and is_equal_approx(float(t4["hall"]["x"]), float(t4["centre"]["hall_site"][0])), "an old save with a centre and no hall: Pax sets the hall on the next tick (%s)" % str(t4["hall"]))
 
 	# Pax's map scan (plan stage 2): the sea 400 m west, a river 2 m deep 300 m south, the ground rising east to the mountains.
 	var scan_town = TownScript.new()
