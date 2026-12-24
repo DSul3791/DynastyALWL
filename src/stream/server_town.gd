@@ -20,6 +20,7 @@ const TownTemple := preload("res://src/stream/town_temple.gd")   # the town temp
 const TownCaravan := preload("res://src/stream/town_caravan.gd")   # Caravan guard: the ore wagon watched by bandits
 const TownHealer := preload("res://src/stream/town_healer.gd")   # the healer's rounds: sick staff, their cures (HEALER_PLAN.md)
 const TownBoard := preload("res://src/stream/town_board.gd")   # the Work Bulletin: the town's job board, its page and its jobs
+const TownNotice := preload("res://src/stream/town_notice.gd")   # the town notice every player reads (founding review F3)
 const TownAdminTalk := preload("res://src/stream/town_admin_talk.gd")   # Tom shows an admin the ledger and the work list
 const TownFamily := preload("res://src/stream/town_family.gd")   # NPC families: houses paid off from savings, town news (H1)
 const TownWalls := preload("res://src/stream/town_walls.gd")   # the town wall and its gates (G4 slice 2)
@@ -1132,11 +1133,18 @@ func _add_talk(rec: Dictionary) -> void:
 	var filled: Dictionary = _fill_talk(tree, str(rec.get("name", "")), str(t.get("name", "the town")))
 	filled["npc"] = str(rec["id"])
 	board.add_choices(str(rec.get("role", "")), filled)   # "I bring word from the job board." (and the keeper's hand-in)
-	admin_talk.add_choices(str(rec.get("role", "")), filled)   # Tom: "Show me the town ledger." and "Show me the work list.", an admin only
+	TownNotice.add_choices(str(rec.get("role", "")), filled)   # Pax: "What is the town working on?" (F3); Tom's follows "What does the town need?"
+	admin_talk.add_choices(str(rec.get("role", "")), filled)   # Tom: "Show me the town books." (the ledger and the work list), an admin only
 	var post: Dictionary = filled.get("nodes", {}).get("post", {})
 
 	if bool(t.get("in_debt", false)) and filled.get("nodes", {}).has("funds") and post.has("choices"):   # a town in debt: Tom and the keeper say so (S5)
-		(post["choices"] as Array).insert(maxi((post["choices"] as Array).size() - 1, 0), {"text": "How is %s doing?" % str(t.get("name", "the town")), "goto": "funds"})
+		var ask: Dictionary = {"text": "How is %s doing?" % str(t.get("name", "the town")), "goto": "funds"}
+		var need: Dictionary = filled.get("nodes", {}).get("yard_need", {})
+
+		if need.has("choices"):   # Tom: after "What does the town need?" (his first page is at the client's 9 choices)
+			need["choices"] = [ask] + (need["choices"] as Array)   # a new array: yard_give shares the old one
+		else:
+			(post["choices"] as Array).insert(maxi((post["choices"] as Array).size() - 1, 0), ask)
 	dialogue.add_tree(str(rec["id"]), filled)
 
 

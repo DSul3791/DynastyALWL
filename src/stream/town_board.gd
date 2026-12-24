@@ -17,6 +17,7 @@ const PACE_MSEC := 250
 const FLAG := "board_word"
 const MAX_CHOICES := 9   # the client's talk window (dialogue_view.gd MAX_CHOICES)
 const TALK_PATH := "res://data/npcs/town_talk.json"   # as ServerTown.TALK_PATH
+const TownNotice := preload("res://src/stream/town_notice.gd")   # the town notice (F3): on the Notices page after the news, and Tom's and Pax's answer
 const TownAdminTalk := preload("res://src/stream/town_admin_talk.gd")   # Tom's ledger and work list pages (effect hands them over)
 const TownYardBuy := preload("res://src/stream/town_yard_buy.gd")   # Tom buys logs and stone at the yard from day 1 (town founding review S4)
 
@@ -212,6 +213,9 @@ func effect(peer: int, npc_id: String, what: String) -> String:
 
 	if t.is_empty() or town.items == null:
 		return "Not now, friend."
+
+	if what == "notice":
+		return "\n".join(TownNotice.lines(town, t))   # "What is the town working on?" (F3)
 
 	if what == "deliver":
 		return _deliver(peer, t, npc_id)
@@ -603,7 +607,7 @@ func _entries(t: Dictionary) -> Array:
 # The notices, as one text: the town's news (town_family.gd t.news: houses paid off, later weddings and births), newest first; Hob's and
 # Edda's work, the tame-horse buyer when her pen has room, the posters of built buildings.
 func notices(t: Dictionary, peer: int) -> Array:
-	var out: Array = _news(t)
+	var out: Array = _news(t) + TownNotice.lines(town, t)   # the news, then the town notice (F3: every player reads what the town does and needs)
 
 	for row in _bc().get("listed", []):
 		out.append(str(row.get("text", "")))
