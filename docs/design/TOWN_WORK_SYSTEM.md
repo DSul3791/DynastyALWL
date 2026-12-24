@@ -374,7 +374,7 @@ Workers put the logs in long piles beside Mountain Rd. Anyone with a wagon and h
 
 **Built (stage 7 hauling, not yet played):**
 - Once the yard is ready, Pax puts one haul order on each logging piece. It starts after that piece's logging.
-- The workers make one log sleigh from 4 of the town's logs. The sticks and twine still cost nothing: a later NPC same-rules row (Dave 23 Dec 2026). No trader sells a sleigh.
+- The workers make one log sleigh from 4 of the town's logs. It also takes the player's 12 sticks and 8 twine (hauling.sleigh_goods; NPC same rules, Dave 23 Dec 2026). No trader sells a sleigh.
 - One worker drags each sleigh. The worker loads 7 logs (a log sleigh holds 7) off the roadside piles and lays them on the yard's piles.
 - Not yet: the sleigh is not drawn; the logs move with the worker. No wagon or horse.
 - The manager sells logs from the storage yard to the vendors (as now: up to 20 a day).
@@ -567,10 +567,10 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 
 **Built (stage 8 part 3, the smithy, not yet played; TOWN_ECONOMY.md town works, Dave 19 Dec 2026: the town's own blacksmith and sawmill):**
 - When the sawmill stands, Pax lays the Primitive smithy blueprint in the yard, beside the wagon's place. The workers build it: logs and stone from the yard, clay bought by Tom.
-- When it stands, Tom hires the smith (skilled wage 60). The smith makes the copper tools the workers and miners miss (axe, pickaxe, hoe), one a step, from copper ingots Tom buys. The tools go into the town's tool store.
+- When it stands, Tom hires the smith (skilled wage 60). The smith makes the copper tools the workers and miners miss (axe, pickaxe, hoe), one a step, from the town's own ingots only (the miners' ore, smelted at the town smelter; Tom buys no ingots for tools, Dave 23 Dec 2026). The tools go into the town's tool store.
 - At the wage pay each worker takes from the store first (TOWN_ECONOMY.md town works rule 3). With a smithy, Tom buys a trader's tool only for a worker who has none of that tool.
 - With the smithy and the sawmill, Tom sells only the month's share (the sale rule).
-- Thread picks, open to Dave: the Primitive smithy (the copper tools only); the smith gathers his own sticks by hand (Dave 23 Dec 2026); no smelter yet, so Tom buys the ingots.
+- Thread picks, open to Dave: the Primitive smithy (the copper tools only); the smith gathers his own sticks by hand (Dave 23 Dec 2026); no tools until the town smelts its own ingots.
 - Not yet: the warehouse.
 
 **Built (town buildings from blueprints, not yet played; Dave 20 Dec 2026: the town hall and the inn are the first two buildings; the pavilion over the founding stone; every town building is a blueprint):**

@@ -3152,25 +3152,27 @@ func _test_tool_care() -> void:
 	var mi: Dictionary = {"id": "tc_m", "town": "tc", "role": "miner", "name": "Ivo", "tools": []}
 	town.staff["tc_m"] = mi
 	t["staff"].append("tc_m")
+	fi.stores[9]["stick"] = 10   # sticks back in the warehouse after the no-stick checks above
+	var store_n: int = (t["tool_store"] as Array).size()
 	var pj: Dictionary = {"id": "tc_smith2", "kind": "smith", "stock": {}, "workers": []}
-	town._smith_step(t, pj)
-	check(int(pj["stock"].get("bronze_ingot", 0)) == 4 and int(fi.stores[5]["copper_ingot"]) == 0 and int(fi.stores[7]["tin_ingot"]) == 0 and (t["tool_store"] as Array).size() == 2,
+	_smith_round(town, t, pj)
+	check(int(pj["stock"].get("bronze_ingot", 0)) == 4 and int(fi.stores[5]["copper_ingot"]) == 0 and int(fi.stores[7]["tin_ingot"]) == 0 and (t["tool_store"] as Array).size() == store_n,
 		"a miner with no pick: the smith first makes the bronze for a bronze pick, 3 copper + 1 tin -> 4 (%s)" % str(pj["stock"]))
-	town._smith_step(t, pj)
+	_smith_round(town, t, pj)
 	ids = (t["tool_store"] as Array).map(func(tool): return str(tool["id"]))
 	check(ids.has("bronze_pickaxe") and int(pj["stock"]["bronze_ingot"]) == 1, "then the bronze pick from 3 of them (%s)" % str(ids))
 	pj["stock"]["bronze_ingot"] = 0
 	fi.stores[5]["copper_ingot"] = 3
 	fi.stores[7]["tin_ingot"] = 1
 	t["tool_repair"] = [{"id": "bronze_pickaxe", "class": "pick", "uses": 10.0}]
-	town._smith_step(t, pj)
-	town._smith_step(t, pj)
+	_smith_round(town, t, pj)
+	_smith_round(town, t, pj)
 	check((t["tool_repair"] as Array).is_empty() and int(t.get("tools_mended", 0)) == 2 and int(pj["stock"]["bronze_ingot"]) == 3,
 		"a worn bronze pick: the smith makes bronze, then mends it with one (%s)" % str(pj["stock"]))
 	t["tool_repair"] = []
 	t["tool_store"] = []
 	var none_job: Dictionary = {"id": "tc_smith3", "kind": "smith", "stock": {}, "workers": []}
-	town._smith_step(t, none_job)
+	_smith_round(town, t, none_job)
 	check(not str(none_job.get("needs", [])).contains("copper_ingot") and not str(none_job.get("needs", [])).contains("tin_ingot") and int(t.get("tools_made", 0)) == 3,
 		"no copper or tin in town: no pick, and Tom buys none for it (Dave 23 Dec 2026: the miners' ore only) (%s)" % str(none_job.get("needs", [])))
 

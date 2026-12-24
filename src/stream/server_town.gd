@@ -3227,7 +3227,8 @@ func _tools_wanted(t: Dictionary) -> Dictionary:
 # stock but not in his hands is a fetch (job "smith_fetch"; "fetch" is the camp gatherer's key): he walks to the spot of each (Tom's stock at the yard's goods end, the warehouse crate,
 # the yard's goods pile, a log pile) and takes it there. What he makes (job "made") he carries to the yard's goods end and lays it there.
 # The tools and weapons go into the town's stores as before.
-# shortcut: a hand-gathered input (gather_goods: sticks) is taken off its pile by the fire at the make, with no walk, as the builders take theirs.
+# shortcut: a hand-gathered input (gather_goods: sticks) is taken at the make with no walk, from his stock, a crate, a yard pile or the pile
+# by the fire, as the builders take theirs (_build_take).
 # shortcut: inputs he fetched for a recipe that is no longer wanted (the ingots reached keep_ingots meanwhile) stay in his hands until a
 # recipe uses them; Tom, the builders and the keeper do not see them. Each make is a fetch walk, the make and a lay walk, so the smith
 # makes about a third as much an hour as before (smith_steps_per_hour 4 unchanged).
@@ -3390,7 +3391,7 @@ func _smith_work(t: Dictionary, job: Dictionary) -> void:
 
 			if _smith_part_first(t, job, r, []):
 				job.erase("needs")
-				return false   # this step made the bronze for it; the tool is the next step
+				return   # this step made the bronze for it; the tool is the next step
 
 			if not _smith_craft(t, job, r, [], 1):
 				continue   # the best tier he has the town's own metal for (Dave 23 Dec 2026: the miners' copper and tin, smelted here; Tom buys none)
@@ -3454,8 +3455,8 @@ func _smith_work(t: Dictionary, job: Dictionary) -> void:
 
 	job["needs"] = needs
 
-	if not needs.is_empty():
-		job["blocked_day"] = _day(_now())   # nothing to make it from until Tom's next buy
+	if not needs.is_empty() and str(job.get("fetch", "")) == "":
+		job["blocked_day"] = _day(_now())   # nothing to make it from until Tom's next buy (not while he is out gathering sticks)
 
 	return
 
@@ -3481,7 +3482,7 @@ func _smith_part_first(t: Dictionary, job: Dictionary, r: Dictionary, needs: Arr
 	for need in r.get("needs", []):
 		var nid: String = str(need[0])
 
-		if not _smith_makes(t, nid) or int(job.get("stock", {}).get(nid, 0)) + _yard_count(t, nid) >= int(need[1]):
+		if not _smith_makes(t, nid) or int(job.get("hold", {}).get(nid, 0)) + int(job.get("stock", {}).get(nid, 0)) + _yard_count(t, nid) >= int(need[1]):
 			continue
 
 		var part: Dictionary = _part_recipe(nid)
@@ -10712,6 +10713,15 @@ func _farm_bees(t: Dictionary, job: Dictionary, f: Dictionary) -> bool:
 		var sp: Dictionary = _smith_spot(t, {}, item)   # NPC same rules: fetched in person from its place (a crate or a goods pile)
 
 		if sp.is_empty():
+			var made: int = _build_take(t, job, item, int(row[1]) - have)   # none in store: a part made by its recipe (twine from gathered fibre), as the smoker's fill
+
+			if made > 0:
+				job["stock"][item] = have + made
+				return true
+
+			if str(job.get("fetch", "")) != "":
+				return true   # he is out gathering its fibre (_gather_hand)
+
 			job["bee_day"] = today
 			_log(t, "the farmer waits for %s to build a beehive" % item)
 			return false
