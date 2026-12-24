@@ -77,6 +77,12 @@ class Items:
 		piles.append([piles.size() + 500, at, number, count, by])
 		return piles.size() + 499
 
+	var released: Array = []
+
+	func crew_pile_release(id: int, by: String) -> bool:
+		released.append([id, by])
+		return true
+
 
 class Npcs:
 	var npcs: Dictionary = {}
@@ -105,7 +111,7 @@ func _init() -> void:
 	var npcs := Npcs.new()
 	town.npcs = npcs
 	var hc: Dictionary = town.cfg.get("hire", {})
-	check(int(hc.get("log_copper", 0)) == 3 and hc.get("orders", []) == [25, 50], "the hire numbers load (3 a log, orders 25 and 50)")
+	check(int(hc.get("log_copper", 0)) == 3 and (hc.get("orders", []) as Array).map(func(n): return int(n)) == [25, 50], "the hire numbers load (3 a log, orders 25 and 50)")
 
 	var day: int = town._day(town._now())
 	var t: Dictionary = {"id": "town_3", "name": "Ashford", "x": 0.0, "z": 0.0, "reserve_m": 1500.0, "log": [], "staff": [], "works": [], "jobs": [], "funds_copper": 500, "founded_by": "founder"}
@@ -206,6 +212,13 @@ func _init() -> void:
 	town.hire.talk(1, "hw_0", "home")
 	check(int(t["funds_copper"]) == 0 and items.said.any(func(x): return str(x[1]).contains("only 30 copper of the 75")), "funds short: 30 of 75 back, and a line says so")
 	t["funds_copper"] = 500
+
+	# 4c. Her piles go public after hire.pile_days game days.
+	check((t.get("hire_piles", []) as Array).size() == 7 and items.released.is_empty(), "her 7 piles are listed as kept")
+	clock[0] += float(hc.get("pile_days", 3)) * DAY + 60.0
+	town.hire.work(0.01)
+	check(items.released.size() == 7 and str(items.released[0][1]) == "hire:ola" and (t.get("hire_piles", []) as Array).is_empty(), "after 3 game days her piles are common piles")
+	town.staff["hw_0"]["paid_day"] = town._day(town._now())
 
 	# 5. Following a hirer off line: after away_h game hours the contract ends; the time limit; save and reload.
 	town.hire.talk(1, "hw_0", "pay_25")

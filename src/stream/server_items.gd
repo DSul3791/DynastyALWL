@@ -8681,6 +8681,19 @@ static func _town_store(it: Dictionary) -> bool:
 	return it.has("struct") and town_key(str(it["struct"].get("owner", "")))
 
 
+# G14 (town_hire.gd): a hired worker's pile goes public after hire.pile_days game days (review #3051 recheck nit 2): its keeper mark comes off
+# when the pile is still the one laid for `by`. False when it is gone or was taken over.
+func crew_pile_release(id: int, by: String) -> bool:
+	var it: Dictionary = _items.get(id, {})
+
+	if it.is_empty() or str(it.get("by", "")) != by:
+		return false
+
+	it.erase("by")
+	_dirty = true
+	return true
+
+
 # G14 hired worker (town_hire.gd): true when a placed thing (a structure) that a player other than `key` owns stands within `r` of `at`
 # (a town's own buildings do not count).
 func crew_others_build_near(at: Vector3, r: float, key: String) -> bool:

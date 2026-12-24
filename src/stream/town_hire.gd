@@ -223,6 +223,7 @@ func _spot(hire: Dictionary) -> Vector2:
 func work(dt_h: float) -> void:
 	for t in town.towns:
 		_pay_credit(t)
+		_release_piles(t)
 
 	for id in town.staff.keys():
 		var rec: Dictionary = town.staff[id]
@@ -333,9 +334,39 @@ func _pile(rec: Dictionary, at: Vector3, height: float) -> void:
 	# shortcut: crew_take_logs takes every loose log with no owner within the tree height + take_extra_m, as the town loggers do; a neighbour's
 	# loose logs lying in that circle go on her pile too (review #3051 nit 2). A fall-line test would close it.
 	for row in town.items.crew_take_logs(at, height + float(lc.get("take_extra_m", 3.0)), int(lc.get("logs_a_tree", 60))):
-		town.items.crew_pile_logs(-1, town._v3(Vector2(at.x, at.z) + along.orthogonal() * 1.5 * float(slot)), int(row[0]), int(row[1]), town._pile_rot(along, along.orthogonal()), "hire:" + str(hire["key"]))   # by "hire:<her key>" (server_items HIRE_BY): kept for her alone, as a town keeps its piles (_keeper); others hear "Those logs were cut for another player."
+		var pid: int = town.items.crew_pile_logs(-1, town._v3(Vector2(at.x, at.z) + along.orthogonal() * 1.5 * float(slot)), int(row[0]), int(row[1]), town._pile_rot(along, along.orthogonal()), "hire:" + str(hire["key"]))   # by "hire:<her key>" (server_items HIRE_BY): kept for her alone, as a town keeps its piles (_keeper); others hear "Those logs were cut for another player."
 		hire["cut"] = int(hire["cut"]) + int(row[1])
+		_keep_pile(rec, pid, "hire:" + str(hire["key"]))
 		slot += 1
+
+
+# A hire pile is kept for the hirer hire.pile_days game days, then it is a common pile (review #3051 recheck nit 2: a hirer who never comes
+# back leaves no pile kept for ever). The list is saved with the town (t.hire_piles [[pile id, by, laid seconds], ...]).
+func _keep_pile(rec: Dictionary, pid: int, by: String) -> void:
+	var t: Dictionary = town.town_of(str(rec.get("town", "")))
+
+	if pid < 0 or t.is_empty():
+		return
+
+	var piles: Array = t.get("hire_piles", [])
+
+	for p in piles:
+		if int(p[0]) == pid:
+			return
+
+	piles.append([pid, by, town._now()])
+	t["hire_piles"] = piles
+
+
+func _release_piles(t: Dictionary) -> void:
+	var piles: Array = t.get("hire_piles", [])
+	var keep_s: float = float(_hc().get("pile_days", 3)) * town.DAY_S
+
+	for p in piles.duplicate():
+		if town._now() - float(p[2]) >= keep_s:
+			town.items.crew_pile_release(int(p[0]), str(p[1]))
+			piles.erase(p)
+			town._dirty = true
 
 
 func _seg_of(rec: Dictionary) -> Dictionary:
