@@ -431,6 +431,7 @@ func inn_rumour(key: String, post: Vector3) -> String:
 		known.append(_ore_rumour(cfg, str(metal), post))
 
 	known.append(_ruin_rumour(post))
+	known.append(_board_rumour(cfg, post))   # G17 quest hints: an open job on this town's board takes its turn with the rest
 	known = known.filter(func(line): return line != "")
 
 	if known.is_empty():
@@ -462,6 +463,34 @@ func _ore_rumour(cfg: Dictionary, metal: String, post: Vector3) -> String:
 		return ""
 
 	return str(cfg.get("ore_line", "Miners at the bar say there is %s ore %s.")) % [metal, BanditsScript.way_words(here, best)]
+
+
+# G17 inn life, quest hints (24 Dec 2026, plan /mnt/project-files/fun-stuff/G17_QUEST_HINTS_PLAN.md): the first open job on the job board
+# of the town whose circle (radius_m + board_near_m) holds the inn (town_board.gd: its page order and its own label), as one rumour. "" when
+# there is no town, board or job (the camp inn has none).
+func _board_rumour(cfg: Dictionary, post: Vector3) -> String:
+	if town == null or town.get("board") == null or town.get("towns") == null:
+		return ""
+
+	var here: Vector2 = Vector2(post.x, post.z)
+	var best: Dictionary = {}
+	var best_d: float = INF
+
+	for t in town.towns:   # the inn's own town: the nearest town whose circle holds it (review: never just the first town)
+		var d: float = Vector2(float(t.get("x", 0.0)), float(t.get("z", 0.0))).distance_to(here)
+
+		if d <= float(t.get("radius_m", 200.0)) + float(cfg.get("board_near_m", 50.0)) and d < best_d:
+			best = t
+			best_d = d
+
+	if best.is_empty():
+		return ""
+
+	for e in town.board._entries(best):
+		if str(e.get("kind", "")) != "notices" and str(e.get("kind", "")) != "contest":
+			return str(cfg.get("board_line", "Folk say the town's job board has work: %s.")) % str(town.board._label(best, e))
+
+	return ""
 
 
 func _ruin_rumour(post: Vector3) -> String:
