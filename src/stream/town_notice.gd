@@ -29,15 +29,15 @@ static func lines(town, t: Dictionary) -> Array:
 		if first.is_empty() or _prio(job) < _prio(first):
 			first = job
 
-	builds.sort_custom(func(x, y): return _prio(x) < _prio(y))
+	builds.sort_custom(func(x, y): return _stuck(town, x) < _stuck(town, y) or (_stuck(town, x) == _stuck(town, y) and _prio(x) < _prio(y)))   # a parked or held building after the ones going up
 
 	if not builds.is_empty():
-		out.append("Building now: %s%s." % [str(builds[0].get("name", "a building")), _pieces(builds[0])])
+		out.append("Building now: %s%s." % [_name(builds[0]), _pieces(builds[0])])
 
 		if builds.size() > 1:
-			out.append("Next: %s." % str(builds[1].get("name", "a building")))
+			out.append("Next: %s." % _name(builds[1]))
 	elif not first.is_empty():
-		out.append("Work now: %s." % str(first.get("name", first.get("kind", "the town's orders"))))
+		out.append("Work now: %s." % _name(first))
 	else:
 		out.append("Work now: the town's first orders.")
 
@@ -56,7 +56,7 @@ static func lines(town, t: Dictionary) -> Array:
 
 			for job in t.get("jobs", []):
 				if str(job.get("id", "")) == str(row[2]):
-					jname = str(job.get("name", jname))
+					jname = _name(job)
 					break
 
 			out.append("Last callback: Tom called %s back from %s: %s (day %d, %d:00)." % [str(row[4]), jname, str(row[7]), int(row[0]) + 1, int(row[1])])
@@ -69,9 +69,21 @@ static func _pieces(job: Dictionary) -> String:
 	if not job.has("sites"):
 		return ""
 
-	var left: int = (job.get("sites", []) as Array).size() + (job.get("waiting", []) as Array).size() + (1 if job.has("site") else 0)
+	var back: bool = typeof(job.get("go")) == TYPE_DICTIONARY and bool(job["go"].get("back", false))   # the last piece built, its leftovers carried back: site is still set
+	var left: int = (job.get("sites", []) as Array).size() + (job.get("waiting", []) as Array).size() + (1 if job.has("site") and not back else 0)
 	var built: int = int(job.get("built_n", 0))
 	return " (%d of %d pieces)" % [built, built + left]
+
+
+# An order's name for players: its name, else words for the orders that have none (the storage yard's road, the yard, the haul).
+static func _name(job: Dictionary) -> String:
+	var kind: String = str(job.get("kind", ""))
+	return str(job.get("name", {"road": "the road to the storage yard", "yard": "the storage yard", "haul": "hauling logs to the yard", "build": "a building"}.get(kind, kind.replace("_", " "))))
+
+
+# 1 for an order parked or held today (ServerTown's crew check), else 0.
+static func _stuck(town, job: Dictionary) -> int:
+	return 1 if bool(job.get("parked", false)) or int(job.get("day_hold", -1)) >= town._day(town._now()) else 0
 
 
 static func _prio(job: Dictionary) -> int:

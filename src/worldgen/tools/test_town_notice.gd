@@ -55,6 +55,18 @@ func _init() -> void:
 	t["jobs"].append({"id": "nt_mill", "kind": "build", "name": "the sawmill", "state": "open", "workers": [], "prio": 400, "site": 3})
 	check(str(Notice.lines(town, t)[1]) == "Building now: the sawmill.", "a one-site building: no piece count, low prio first")
 	t["jobs"].pop_back()
+	t["jobs"][1]["go"] = {"back": true}   # the last piece built, leftovers carried back: the site is not counted again
+	t["jobs"][1]["sites"] = []
+	t["jobs"][1]["built_n"] = 6
+	check(str(Notice.lines(town, t)[1]) == "Building now: the town hall (6 of 6 pieces).", "leftovers carried back: no extra piece (%s)" % str(Notice.lines(town, t)[1]))
+	t["jobs"][1].erase("go")
+	t["jobs"][1]["sites"] = [[6], [7], [8]]
+	t["jobs"][1]["built_n"] = 2
+	t["jobs"][1]["parked"] = true
+	check(str(Notice.lines(town, t)[1]).begins_with("Building now: the inn") and str(Notice.lines(town, t)[2]) == "Next: the town hall.", "a parked building goes after the one going up (%s)" % str(Notice.lines(town, t)))
+	t["jobs"][1].erase("parked")
+	var road_only: Dictionary = {"id": "nt", "name": "Riverholt", "jobs": [{"id": "nt_road1", "kind": "road", "prio": 401}], "staff": [], "works": []}
+	check(str(Notice.lines(town, road_only)[1]) == "Work now: the road to the storage yard.", "an order with no name: words for it")
 
 	# 3. The last callback: today's or yesterday's, never older; no funds or ledger in the notice.
 	t["checks"] = [[today, 9, "nt_inn_build", "build", "Bran", 10.0, 20.0, "no progress in an hour"]]
