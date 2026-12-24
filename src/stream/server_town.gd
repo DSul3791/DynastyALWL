@@ -199,7 +199,7 @@ func _crew_check(t: Dictionary, now: float) -> void:
 	t["check_s"] = now
 	var today: int = _day(now)
 	_unpark(t, today)
-	var skip: Array = cc.get("skip_kinds", ["tools", "wagon", "fuel", "forage", "farm", "hunt", "fish"])
+	var skip: Array = cc.get("skip_kinds", ["tools", "wagon", "fuel", "forage", "farm", "hunt", "fish", "gather"])
 
 	for id in t.get("staff", []):
 		var rec: Dictionary = staff.get(str(id), {})
@@ -1623,6 +1623,14 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 	if not order.is_empty() and str(order.get("kind", "")) != "forage" and home_t.has("centre") and items != null and items.has_method("crew_gather_find"):
 		if str(order.get("kind", "")) == "tools":
 			return _tools_hand(home_t, rec, npc, order)   # out for stone, sticks and plant fibre, or at a bench making tools
+
+		if str(order.get("kind", "")) == "gather" and not order.has("fetch") and not (order.get("trips", {}) as Dictionary).has(str(rec["id"])):
+			order["fetch"] = _gather_pick(home_t, order)   # the shortest ground good under its quota; "" = none left today
+
+			if str(order["fetch"]) == "":
+				order.erase("fetch")
+				order["day_hold"] = _day(_now())   # nothing to gather today: the order waits for tomorrow's count
+				_dirty = true
 
 		if order.has("fetch") or (order.get("trips", {}) as Dictionary).has(str(rec["id"])):
 			var trip_plan: Dictionary = _gather_hand(home_t, rec, npc, order, str(order.get("fetch", "")))
@@ -9163,6 +9171,7 @@ func _routines(t: Dictionary) -> void:
 	_rerank_roads(t)
 	_far_roads_later(t)
 	_road_hauls(t)
+	_quota_day(t)   # Tom's morning count, the quotas and the day's mode (Dave 24 Dec 2026)
 
 	for job in t.get("jobs", []):
 		if str(job.get("kind", "")) != "log":
@@ -9461,6 +9470,9 @@ func _claimable(t: Dictionary, job: Dictionary) -> bool:
 
 	if bool(job.get("parked", false)) or int(job.get("day_hold", -1)) >= _day(_now()):
 		return false   # Tom's crew check (S8): held for today after check_fails failed checks, or parked after park_days held days
+
+	if _quota_held(t, job):
+		return false   # the wood is at its quota (gather or builders' day), or a builders' day holds the gathering
 
 	if str(job.get("kind", "")) == "haul" and not t.has("yard"):
 		return false   # the logs go to the yard: none set yet
@@ -10010,6 +10022,151 @@ func _gather_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 	return {"work": true}
 
 
+# --- Quotas and the day's mode (Dave 24 Dec 2026: "there has to become a point where the town recognizes they have too much wood ... wood
+# quota ... gathering ... builders for the day"; TOWN_PLAN_REVIEW.md problem 6, pick D3: computed). Each pay-day morning (_routines) Tom
+# (later the warehouse keeper) counts the town's stock of each quota.a_day good: logs on the yard and the loggers' roadside piles; the other
+# goods on the yard, in the crates and on the piles by the fire. A good's quota = what the next quota.next_builds open build orders still
+# need of it (their sites' needs, parts as raw goods, lumber as logs) + quota.days days of quota.a_day. t.inventory = {good: [have, quota]}.
+# The day's mode (t.quota_mode): "work" while the logs are under quota; "gather" when the logs are at quota: the log orders wait and the
+# workers take the gather order (sticks, straw, plant fibre, stones, the shortest first, by hand onto the piles by the fire: _gather_hand,
+# NPC same rules); "build" when the logs and every gathered good are at quota and a build order is open: a builders' day, the log and
+# gather orders wait and every worker takes the build orders. Logs over quota go on Tom's daily sale on top of sell_logs_a_day. ---
+
+func _quota_day(t: Dictionary) -> void:
+	var qc: Dictionary = cfg.get("quota", {})
+
+	if qc.is_empty() or items == null or not t.has("yard"):
+		return
+
+	var need: Dictionary = _builds_need(t, int(qc.get("next_builds", 3)))
+	var inv: Dictionary = {}
+	var short: Array = []
+
+	for item in (qc.get("a_day", {}) as Dictionary):
+		var have: int = _log_stock(t) if str(item) == "log" else _yard_count(t, str(item)) + _camp_has(t, str(item))
+		var quota: int = int(need.get(str(item), 0)) + int(qc.get("days", 7)) * int(qc["a_day"][item])
+		inv[str(item)] = [have, quota]
+
+		if have < quota:
+			short.append(str(item))
+
+	var logs_full: bool = not short.has("log")
+	var builds_open: bool = not _next_builds(t, 1).is_empty()
+	var mode: String = "work" if not logs_full else ("build" if short.is_empty() and builds_open else "gather")
+	t["inventory"] = inv
+	t["quota_day"] = _day(_now())
+
+	if mode != str(t.get("quota_mode", "work")):
+		_log(t, "Tom's count: %s; %s" % [", ".join(inv.keys().map(func(k): return "%s %d/%d" % [k, int(inv[k][0]), int(inv[k][1])])),
+			{"work": "the loggers cut again", "gather": "wood at its quota: the loggers gather ground goods", "build": "all at quota: a builders' day"}[mode]])
+
+	t["quota_mode"] = mode
+
+	if mode == "gather":
+		_open_gather(t)
+
+	_dirty = true
+
+
+# The open build orders by prio, at most n (the camp's own and the done ones not counted).
+func _next_builds(t: Dictionary, n: int) -> Array:
+	var open: Array = (t.get("jobs", []) as Array).filter(func(j): return str(j.get("kind", "")) == "build" and str(j.get("state", "")) != "done" and not bool(j.get("camp", false)))
+	open.sort_custom(func(a, b): return int(a.get("prio", 0)) < int(b.get("prio", 0)))
+	return open.slice(0, n)
+
+
+# What the next n build orders still need, as raw goods (parts by their recipes, lumber as logs).
+func _builds_need(t: Dictionary, n: int) -> Dictionary:
+	var out: Dictionary = {}
+	var per_log: int = maxi(int(cfg.get("works", {}).get("sawmill", {}).get("lumber_a_log", 6)), 1)
+
+	for job in _next_builds(t, n):
+		var ids: Array = [int(job.get("site", -1))]
+
+		for r in (job.get("sites", []) as Array).slice(0, int(cfg.get("works", {}).get(str(job.get("works", "")), {}).get("look_ahead", 20))):
+			ids.append(int(r[0]))
+
+		for id in ids:
+			if id < 0:
+				continue
+
+			for row in items.crew_site_needs(id).get("needs", []):
+				_raw_needs(str(row[0]), int(row[1]), out, 0, t)
+
+	if out.has("lumber"):
+		out["log"] = int(out.get("log", 0)) + ceili(float(out["lumber"]) / float(per_log))
+
+	return out
+
+
+# The logs the town holds: the yard's log piles and the loggers' roadside piles.
+func _log_stock(t: Dictionary) -> int:
+	var n: int = 0
+	var y: Dictionary = t.get("yard", {})
+
+	for kind in y.get("pile_order", []):
+		n += maxi(int(items.crew_pile_count(int(y.get("piles", {}).get(kind, -1)), str(t["id"]))), 0)
+
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) == "log":
+			for id in (job.get("piles", {}) as Dictionary).values():
+				n += maxi(int(items.crew_pile_count(int(id), str(t["id"]))), 0)
+
+	return n
+
+
+# The stock of a good over its quota at the last count (0 before a count).
+func _over_quota(t: Dictionary, item: String) -> int:
+	var row: Array = t.get("inventory", {}).get(item, [])
+	return maxi(int(row[0]) - int(row[1]), 0) if row.size() >= 2 else 0
+
+
+# True when the day's mode holds this order: logging in a gather or builders' day; the gather order in a builders' day or the work mode.
+func _quota_held(t: Dictionary, job: Dictionary) -> bool:
+	var mode: String = str(t.get("quota_mode", "work"))
+	var kind: String = str(job.get("kind", ""))
+	return (kind == "log" and mode != "work") or (kind == "gather" and mode != "gather")
+
+
+# The gather order (one a town), opened or reopened for a gather day at the centre.
+func _open_gather(t: Dictionary) -> void:
+	if not t.has("centre"):
+		return
+
+	for job in t.get("jobs", []):
+		if str(job.get("id", "")) == "%s_gather" % t["id"]:
+			job["state"] = "open" if str(job.get("state", "")) == "done" else str(job["state"])
+			job.erase("day_hold")
+			return
+
+	var mid: Array = t["centre"]["stone"]
+	(t["jobs"] as Array).append({"id": "%s_gather" % t["id"], "kind": "gather", "name": "gathering ground goods", "at": [float(mid[0]), float(mid[1])],
+		"prio": int(cfg.get("quota", {}).get("gather_prio", 500)), "state": "open", "workers": [], "after": []})
+	_order_ready((t["jobs"] as Array).back())
+
+
+# The ground good the gather order goes for next: the one furthest under its quota (by share), not found today; "" when all are at quota.
+func _gather_pick(t: Dictionary, job: Dictionary) -> String:
+	var inv: Dictionary = t.get("inventory", {})
+	var best: String = ""
+	var best_share: float = 1.0
+
+	for item in cfg.get("quota", {}).get("gather", []):
+		var row: Array = inv.get(str(item), [])
+
+		if row.size() < 2 or int(row[1]) <= 0 or _none_today(job, str(item)):
+			continue
+
+		var have: int = _yard_count(t, str(item)) + _camp_has(t, str(item))   # the piles now, not the morning's count
+		var share: float = float(have) / float(row[1])
+
+		if share < best_share:
+			best = str(item)
+			best_share = share
+
+	return best
+
+
 # --- The town's food (Dave 22 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFpH8WQCpxKjB5TVWin2T6eNb: "everything required to make the town run itself and grow
 # and to build an economy must get built ... resource gathering"). Tom hires forage.day1 gatherers once the centre is set (Dave 24 Dec
 # 2026: foragers first; food to the camp larder until the yard is done), and Pax lays the handcart in the done yard. On shift he gathers (_forage_hand): food plants in season (picked as a
@@ -10492,7 +10649,7 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 		if Vector2(at_yard.x - npc["pos"].x, at_yard.z - npc["pos"].z).length() > near_m + 1.0:
 			return {"goal": _via_road(rec, npc, at_yard), "mps": 1.6}
 
-		walk["lot"] = _load_lot(t, y.get("pile_order", []), false, int(cfg.get("sell_logs_a_day", 20))) + _load_lot(t, y.get("goods", []), true, int(cfg.get("sell_goods_a_day", 60)))
+		walk["lot"] = _load_lot(t, y.get("pile_order", []), false, int(cfg.get("sell_logs_a_day", 20)) + _over_quota(t, "log")) + _load_lot(t, y.get("goods", []), true, int(cfg.get("sell_goods_a_day", 60)))
 		walk["yard"] = false
 		_dirty = true
 		return {"work": true}   # he loads the lot
@@ -11132,7 +11289,7 @@ func work_spot(rec: Dictionary) -> Vector3:
 		at = Vector2(g.x, g.z)
 	elif str(job["kind"]) in ["build", "saw", "smith", "bake"] and job.has("go"):
 		return Vector3(float(job["go"]["at"][0]), float(job["go"]["at"][1]), float(job["go"]["at"][2]))   # out to the pile or crate for the next load
-	elif str(job["kind"]) in ["build", "saw", "smith", "fuel", "forage", "bake"]:
+	elif str(job["kind"]) in ["build", "saw", "smith", "fuel", "forage", "bake", "gather"]:
 		at = Vector2(float(job["at"][0]), float(job["at"][1]))
 	elif str(job["kind"]) == "farm":
 		var fa: Array = job.get("spot", job["at"])   # the field cell the farmer works now (_farm_step), else the field's middle
@@ -11362,8 +11519,8 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 	if str(job["kind"]) == "saw":
 		return _saw_step(t, job)
 
-	if str(job["kind"]) in ["wagon", "forage"]:
-		return false   # the carter's and the gatherer's work is their plan (_drive, _forage_hand), not steps
+	if str(job["kind"]) in ["wagon", "forage", "gather"]:
+		return false   # the carter's and the gatherer's work is their plan (_drive, _forage_hand, _gather_hand), not steps
 
 	if str(job["kind"]) == "smith":
 		return _smith_step(t, job)
