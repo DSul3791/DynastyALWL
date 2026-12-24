@@ -30,6 +30,7 @@ var where: Callable                 # () -> Vector3, the body's position
 var tracking: Callable              # () -> the character's Tracking level: at knowledge.trails_tracking and up the game trails are drawn
 var pin_act: Callable               # (kind, id, x, z, text) -> net.map_pin_act (Net.PIN_*): the server changes the marks and sends them back
 var editable: bool = true           # false on a Bark map's page of the map book: its marks are the drawer's, not to change (protocol 191)
+var show_you: bool = true           # false on a clan wall map (R-MAP-CLAN-WALL): no "you" stamp, which would cover the clan's own marks at the hall
 var bark_window: bool = false       # the Bark map window is out: a click on the paper moves it (R-MAP-BARK-SHARE)
 var window_at: Vector2 = Vector2.ZERO   # the window's centre, world x/z
 var _centre_on_data: bool = false   # a Bark map page: the page centres on its own ground once its blocks come, not on the reader
@@ -307,7 +308,8 @@ func _draw() -> void:
 
 	# Where you are: a little solid black person (Dave 23 Nov 2026: "a stamp of a little person"; "it needs to be simple and obvious"; "like a
 	# little all black gingerbread shape"), the same size at every zoom, last on the page so nothing covers it.
-	_draw_person(middle + (_world_to_sketch(player_at) - centre) * zoom, 1.3)
+	if show_you:
+		_draw_person(middle + (_world_to_sketch(player_at) - centre) * zoom, 1.3)
 
 	if bark_window:
 		# The Bark map window: the fixed square a Bark map holds, a charcoal frame with its name on top.
@@ -355,6 +357,9 @@ const LEGEND_ROW := 20.0
 func _draw_legend() -> void:
 	var font: Font = get_theme_default_font()
 	var rows: Array = [["you", "You"], ["pin", "Your mark"], ["snare_trap", "Snare"], ["bird_trap_set", "Stick trap"], ["pit_trap_set", "Pit trap"], ["net_trap_set", "Net trap"]]
+
+	if not show_you:
+		rows.pop_front()   # a wall map draws no person mark, so the legend lists no "You" (coordinator picture check 24 Dec)
 
 	if _trails_on:
 		rows.append(["trail", "Game trail"])

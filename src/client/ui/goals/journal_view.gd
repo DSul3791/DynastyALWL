@@ -62,6 +62,9 @@ var clan_note: String = ""                               # the server's last cla
 var _clan_name: LineEdit
 var _map_page: MapPageScript                            # made at the first look and kept
 var map_at: int = 0                                     # the map book page shown: 0 your own map, 1.. a Bark map read (protocol 191)
+var wall_map = null                                     # Look closely (protocol 202, R-MAP-CLAN-WALL): the clan wall map shown in place of the book, read only
+var wall_title: String = ""
+var wall_at: Vector3 = Vector3.ZERO                     # where its frame hangs: the page opens there
 var skill_sort: String = SkillTable.NAME                # the Skills table's column, and which way (view only)
 var skill_descending: bool = false
 var skill_selected: String = ""                         # the skill whose details show
@@ -125,11 +128,20 @@ func show_page(which: String) -> void:
 	_show()
 
 
+# Look closely at a Clan map on the wall (protocol 202): the Map shows that wall map, read only, from its frame.
+func show_wall(store, title: String, at: Vector3) -> void:
+	wall_map = store
+	wall_title = title
+	wall_at = at
+	show_page(MAP)
+
+
 func close() -> void:
 	if not open:
 		return
 
 	open = false
+	wall_map = null   # the next M opens your own map book
 
 	if _root != null and is_instance_valid(_root):
 		_root.visible = false
@@ -675,11 +687,23 @@ func _show_map() -> void:
 	map_at = clampi(map_at, 0, pages.size())
 	var shown = map_knowledge if map_at == 0 else pages[map_at - 1][2]
 
+	if wall_map != null:
+		shown = wall_map
+
 	if _map_page.knowledge != shown:
 		_map_page.knowledge = shown
 		_map_page.bark_window = false
 
-	_map_page.editable = map_at == 0
+	_map_page.editable = map_at == 0 and wall_map == null
+	_map_page.show_you = wall_map == null   # Look closely: the wall map's own marks, no "you" stamp over the hall
+
+	if wall_map != null:
+		_map_page.follow = false
+		_map_page.centre = _map_page._world_to_sketch(wall_at)   # the wall map opens on its frame, wherever its land lies
+		_whole.add_child(_wall_row())
+		_whole.add_child(_map_page)
+		_whole.add_child(_text("Wheel  Zoom      Drag  Move      " + _keys_line([["journal", "Index"], ["goals", "Goals"]]), 18, ArtKit.DIM))
+		return
 
 	if map_at == 0:
 		_map_page.follow = true   # each opening starts on where you stand
@@ -736,6 +760,22 @@ func _map_book_row(pages: Array) -> HBoxContainer:
 	return row
 
 
+# The line over a clan wall map (Look closely): its name, and the way back to your own map book.
+func _wall_row() -> HBoxContainer:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	var label: Label = _text("%s (on the wall)" % wall_title, 22, ArtKit.HEADING)
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	row.add_child(label)
+	var gap: Control = Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(gap)
+	row.add_child(_one_line(_link("Back to my map", func() -> void:
+		wall_map = null
+		_show())))
+	return row
+
+
 func _page_act(kind: int, id: int, at: Vector2 = Vector2.ZERO) -> void:
 	if map_pin_act.is_valid():
 		map_pin_act.call(kind, id, at.x, at.y, "")
@@ -743,6 +783,9 @@ func _page_act(kind: int, id: int, at: Vector2 = Vector2.ZERO) -> void:
 
 # Turns the map book a page (the arrow keys or the < > beside the page name); no turning past either end.
 func turn_map(step: int) -> void:
+	if wall_map != null:
+		return   # the wall map is one sheet: no pages to turn (Back to my map leaves it)
+
 	var count: int = map_knowledge.pages.size() + 1 if map_knowledge != null else 1
 	var at: int = clampi(map_at + step, 0, count - 1)
 
