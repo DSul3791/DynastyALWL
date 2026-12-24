@@ -268,7 +268,7 @@ func _falling_star(hours: int) -> bool:
 		return false
 
 	var peers: Array = where.keys()
-	var p: Vector3 = where[peers[rng.randi_range(0, peers.size() - 1)]]   # luck-exempt: where a falling star lands is a world roll, no player draws it
+	var p: Vector3 = where[peers[rng.randi_range(0, peers.size() - 1)]]   # luck-exempt: which player the star falls near is a world roll, no player draws it
 	var spot: Vector3 = Vector3.INF
 
 	for i in int(c.get("tries", 12)):
@@ -290,7 +290,7 @@ func _falling_star(hours: int) -> bool:
 	if spot == Vector3.INF:
 		return false   # no dry land found: try again next hour
 
-	var left: int = rng.randi_range(int(c.get("chunks_min", 6)), int(c.get("chunks_max", 10)))   # luck-exempt: where a falling star lands is a world roll, no player draws it
+	var left: int = rng.randi_range(int(c.get("chunks_min", 6)), int(c.get("chunks_max", 10)))   # luck-exempt: how many chunks a falling star leaves is a world roll, no player draws it
 	var piles: int = maxi(int(c.get("piles", 3)), 1)
 
 	for i in piles:
