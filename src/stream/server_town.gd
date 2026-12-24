@@ -2665,15 +2665,18 @@ func _tool_class(kind: String) -> String:
 	return str(cfg.get("tools", {}).get("main", {}).get(kind, ""))
 
 
-# The tool classes a role works with: the miners the pickaxe (class pick) and the hammer, the other workers the axe, the hoe (roads), the
+# The tool classes a role works with: the miners the pickaxe (class pick), the shovel (dig pits), the hammer and, last, the hoe (their mine's road); the other workers the axe, the hoe (roads), the
 # shovel (lots, the yard, the drop-off sites; T2) and the hammer (building sites; NPC same rules, Dave 23 Dec 2026).
 func _role_classes(role: String) -> Array:
 	var out: Array = []
 	var main: Dictionary = cfg.get("tools", {}).get("main", {})
 
 	for kind in main:
-		if (_job_role(str(kind)) == role or (role in ["miner", "farmer"] and str(kind) == "build") or (role == "miner" and str(kind) == "road")) and not out.has(str(main[kind])):   # the miners lay their mine's road with a hoe in hand, as a player
+		if (_job_role(str(kind)) == role or (role in ["miner", "farmer"] and str(kind) == "build")) and not out.has(str(main[kind])):
 			out.append(str(main[kind]))   # the miners build too when the digs are backed up (Dave 20 Dec 2026, _miners_switch): their own hammer; the farmer builds his beehives (NPC same rules: a hammer in hand)
+
+	if role == "miner" and str(main.get("road", "")) != "" and not out.has(str(main["road"])):
+		out.append(str(main["road"]))   # last (the pick is bought first): the miners lay their mine's road with a hoe in hand, as a player
 
 	return out
 
@@ -2730,8 +2733,8 @@ func _hand_tool(rec: Dictionary, kind: String) -> String:
 
 
 # True when the record can do an order of this kind: it needs no tool, or the worker has one that is not broken.
-# The tool kind a worker uses on `job`: a mine's own road (mine_road) is laid by the miners with their picks too (Lane A #2768 runs 3-4: the
-# 28 road pieces to the copper mine stood open all run, every worker held a longer order, the miners stood idle, no shaft step came).
+# The tool kind a worker uses on `job`: its kind, but "dig" (the shovel) for a dig pit's layer. A mine's own road is laid by the miners too
+# (Lane A #2768 runs 3-4: its pieces stood open, the miners idle), with a hoe in hand as a player (NPC same rules; _role_classes).
 func _tool_kind(_rec: Dictionary, job: Dictionary) -> String:   # a dig pit's layer is dug with a shovel, as a player digs soil and sand (NPC same rules; review of the ore refresh)
 	return "dig" if str(job.get("kind", "")) == "pit" and job.has("dig") else str(job.get("kind", ""))
 
@@ -7611,7 +7614,7 @@ func _pit_step(t: Dictionary, job: Dictionary) -> bool:
 	var p: Vector2 = _pit_point(job, int(job["k"]))
 	var layer_m: float = float(job.get("layer_m", cfg.get("pit", {}).get("layer_m", 2.0)))
 	var y: float = _ground_at(p) - float(job["layer"]) * layer_m - layer_m * 0.5
-	var dug: Dictionary = items.crew_pit_dig(Vector3(p.x, y, p.y), _pick_material(job), int(cfg.get("dig_pits", {}).get("digs_a_sphere", 3)) if job.has("dig") else 0)
+	var dug: Dictionary = items.crew_pit_dig(Vector3(p.x, y, p.y), _pick_material(job), int(cfg.get("dig_pits", {}).get("digs_a_sphere", 3)) if job.has("dig") else 0)   # a dig pit: shovel digs (server_mines takes no ore with a shovel)
 
 	if dug.has("wait"):
 		_ground_wait(t, job)

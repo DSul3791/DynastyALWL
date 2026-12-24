@@ -658,7 +658,7 @@ func _crew_dig_at(centre: Vector3, r: float, material: String, open: bool, groun
 	if (host.ground_ready.is_valid() and not bool(host.ground_ready.call(centre.x, centre.z))) or not host._resources_ready():
 		return {"wait": true}
 
-	var held: Dictionary = {"tool_class": "pick", "material": material}
+	var held: Dictionary = {"tool_class": "shovel" if ground > 0 else "pick", "material": material}   # a dig pit is dug with a shovel: an ore vein's ore stays for a pick, as a player's shovel leaves it
 	var near: Array = _vein_near(centre)
 	var metal: String = str((near[1] as Dictionary).get("metal", ""))
 
