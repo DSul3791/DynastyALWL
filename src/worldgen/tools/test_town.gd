@@ -1239,6 +1239,39 @@ func _test_houses() -> void:
 	var purse: int = int(ann.get("purse", 0))
 	town._pay_inn(t, ann)
 	check(int(t["funds_copper"]) == funds + 3 and int(t["homes"]["house_1"]["owed"]) == 597 and int(ann.get("purse", 0)) == purse - 3, "at home she pays the mortgage, 3 copper a day, not the inn's 5")
+	# NPC families F2c: an old house whose couple wants children gets the family plan's child beds as an order; when it stands, 4 beds.
+	t["homes"]["house_1"]["plan"] = "old"
+	t["couples"]["c_tom_ann"]["wants"] = 2
+	town.staff[tom]["sex"] = "m"
+	ann["sex"] = "f"
+	check(town.family.house_beds(t, "house_1") == 2 and town.family.extra_pieces().size() == 2, "an old house has 2 beds; the family plan adds 2")
+	var items0 = town.items
+	var no_items: FakeItems = FakeItems.new()
+	no_items.piece_refuse = 99
+	town.items = no_items
+	town.family.child_beds_step(t, 10)
+	check(not t["homes"]["house_1"].has("beds_order") and int(t["homes"]["house_1"].get("beds_retry", 0)) == 17, "refused beds: the house waits 7 days (%s)" % str(t["homes"]["house_1"]))
+	t["homes"]["house_1"].erase("beds_retry")
+	var bed_items: FakeItems = FakeItems.new()
+	bed_items.piece_refuse = 0
+	town.items = bed_items
+	town.family.child_beds_step(t, 10)
+	check(bed_items.piece_calls.size() == 2 and (bed_items.piece_calls[0][1] as Vector3).is_equal_approx(Vector3(102.0, 14.42, 199.0)), "the beds go in the house's frame (%s)" % str(bed_items.piece_calls))
+	var beds_job: Array = (t["jobs"] as Array).filter(func(j): return str(j["id"]) == "hs_beds_house_1_build")
+	check(str(t["homes"]["house_1"].get("beds_order", "")) == "beds_house_1" and str(t.get("beds_house_1", {}).get("state", "")) == "build" and beds_job.size() == 1,
+		"Pax lays the child beds as a build order (%s)" % str(t["log"].back()))
+	town.family.child_beds_step(t, 10)
+	check((t["jobs"] as Array).filter(func(j): return str(j["id"]).contains("beds_house")).size() == 1, "one order at a time")
+	check(int(beds_job[0]["prio"]) == int(town.cfg["houses"]["works"]["prio"]) + 1 if not beds_job.is_empty() else false, "the order comes after new houses")
+	t["beds_house_1"]["state"] = "built"
+	t["works"].append("beds_house_1")
+	town.family.child_beds_step(t, 11)
+	check(str(t["homes"]["house_1"]["plan"]) == "family" and not t.has("beds_house_1") and not (t["works"] as Array).has("beds_house_1") and town.family.house_beds(t, "house_1") == 4,
+		"the beds stand: a family house of 4 beds, the order gone from the works")
+	check((town._home_bed(t, ann, "house_1")[0] as Vector3).is_equal_approx(Vector3(100.6, 14.42, 201.3)), "the adults keep their beds")
+	t["jobs"] = (t["jobs"] as Array).filter(func(j): return not str(j["id"]).contains("beds_house"))
+	t["couples"]["c_tom_ann"]["wants"] = 0
+	town.items = items0
 	t.erase("house_check_h")
 	town._houses_step(t, false)
 	check(t["homes"].has("house_2") and t["homes"]["house_2"]["ids"] == [pax], "the next most senior gets the next house, alone (%s)" % str(t["homes"]))

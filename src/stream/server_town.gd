@@ -172,7 +172,7 @@ func admin_act(key: String, pos: Vector3) -> String:
 		var hands: int = int(counts[kind]["workers"])
 		lines.append("%s %s%s" % [kind, " ".join(parts), " (%d on it)" % hands if hands > 0 else ""])
 
-	return "%s: %s%d staff, funds %d copper. Stage %s, circle %d m, land reserved %d m. Orders: %s.%s" % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), growth.stage_said(t), int(t["radius_m"]), int(t["reserve_m"]), "; ".join(lines) if not lines.is_empty() else "none yet", _ledger(t) + TownTrades.said(self, t) + _finds_said(t) + _checks_said(t)]
+	return "%s: %s%d staff, funds %d copper. Stage %s, circle %d m, land reserved %d m. Orders: %s.%s" % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), growth.stage_said(t), int(t["radius_m"]), int(t["reserve_m"]), "; ".join(lines) if not lines.is_empty() else "none yet", _ledger(t) + TownTrades.said(self, t) + _finds_said(t) + _checks_said(t) + family.ages_said(t) + family.homes_said(t)]
 
 
 # --- Tom checks the crew (town founding review S8; Dave 23 Dec 2026: "maybe once every game hour he checks to see if they are doing whatever
@@ -1104,6 +1104,7 @@ func _add_to_npcs(rec: Dictionary) -> void:
 
 	npcs.add_town_npc(str(rec["id"]), str(rec["name"]), str(rec["role"]), str(rec["outfit"]), stand_spot(rec), str(rec.get("body", "")), str(rec.get("hair", "")))
 	_add_talk(rec)
+	family.tag(town_of(str(rec.get("town", ""))), rec)   # NPC families F1: the talk header "Bryn Miller, 27, young adult" (town_family.gd said_name)
 
 
 # Every staff NPC's talk (after the dialogue server is set up; a hire adds its own).
@@ -1416,14 +1417,16 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 
 		return rest
 
-	if str(rec["role"]) == "guard":
+	var leave: bool = family.on_leave(rec)   # NPC families F2c: a mother on leave keeps a day off, a guard or innkeeper too (the other shift covers)
+
+	if str(rec["role"]) == "guard" and not leave:
 		return _guard_plan(rec, npc)
 
-	if str(rec["role"]) == "innkeeper":
+	if str(rec["role"]) == "innkeeper" and not leave:
 		return _innkeeper_plan(rec, npc)
 
-	if not on_shift(_now(), town_of(str(rec["town"]))) and not _day_off_shift(rec):
-		var camp: Dictionary = _front_camp(town_of(str(rec["town"])), rec, npc)
+	if (not on_shift(_now(), town_of(str(rec["town"]))) and not _day_off_shift(rec)) or leave:   # NPC families F2: a mother on leave keeps a day off
+		var camp: Dictionary = _front_camp(town_of(str(rec["town"])), rec, npc) if not leave else {}
 
 		if not camp.is_empty():
 			return camp   # a far front: the work week at its camp
@@ -1834,7 +1837,7 @@ func feed_inn_rows(t: Dictionary) -> void:
 	var cook: bool = false
 
 	for id in keepers:
-		if inn_shift_now(t, str(id), _now()) and (_at_counter(t, str(id)) or not (staff.get(str(id), {}).get("inn_cook", {}) as Dictionary).is_empty()):
+		if inn_shift_now(t, str(id), _now()) and not family.on_leave(staff.get(str(id), {})) and (_at_counter(t, str(id)) or not (staff.get(str(id), {}).get("inn_cook", {}) as Dictionary).is_empty()):   # NPC families F2c: a keeper on leave cooks nothing
 			cook = true   # an innkeeper on shift in the inn (at his counter or at a station in the kitchen)
 
 	var due: Dictionary = {}
@@ -2108,7 +2111,7 @@ func _inn_bed(t: Dictionary, rec: Dictionary) -> Array:
 
 # Resident rec's bed in house w: the owner the plan's first bed, the partner the next.
 func _home_bed(t: Dictionary, rec: Dictionary, w: String) -> Array:
-	var beds: Array = _plan_beds(str(cfg.get("houses", {}).get("works", {}).get("plan", "")))
+	var beds: Array = _plan_beds(family.plan_path(t, w))   # NPC families F2: each house's own plan (an old house 2 beds, a family house child beds too)
 	var ids: Array = t.get("homes", {}).get(w, {}).get("ids", [])
 
 	if beds.is_empty() or _spot_in(t, w, [0.0, 0.0]) == Vector3.INF:
@@ -2614,6 +2617,9 @@ func _pay_inn(t: Dictionary, rec: Dictionary) -> void:
 	if home != "":   # at home: the mortgage instead (houses.day_copper, less than the inn night), until the house is paid
 		var hh: Dictionary = t["homes"][home]
 		var due: int = mini(int(cfg.get("houses", {}).get("day_copper", 3)), int(hh.get("owed", 0)))
+
+		if due > 0 and family.relief(t, home):   # NPC families F2: a household in relief pauses its mortgage
+			due = 0
 
 		if due > 0:   # every resident pays (gate review #2807: Tom and Pax lived free); a wage covers it after meals
 			rec["purse"] = int(rec.get("purse", 0)) - due
@@ -6286,6 +6292,39 @@ func _place_plan(t: Dictionary, w: String) -> bool:   # true when it laid or tri
 		"prio": int(wc.get("prio", 430)), "after": [], "stock": {}, "spare": {}})
 	_order_ready(t["jobs"].back())
 	_log(t, "Pax: %s laid out, %d sites%s; the workers build it from the ground up" % [what, sites.size() + 1, " (%d pieces refused: %s)" % [int(b["refused"]), str(b.get("why", ""))] if int(b["refused"]) > 0 else ""])
+	return true
+
+
+# NPC families F2c (town_family.gd child_beds_step): Pax lays extra plan pieces (the family plan's child beds) in built house w's own frame,
+# and the workers build them as an order of works key `key` (t[key]: build, then built). False when no piece goes there.
+func lay_extra(t: Dictionary, key: String, w: String, pieces: Array, what: String) -> bool:
+	var b: Dictionary = t.get(w, {})
+
+	if items == null or pieces.is_empty() or not b.has("anchor"):
+		return false
+
+	var base: Vector3 = Vector3(float(b["anchor"][0]), float(b["anchor"][1]), float(b["anchor"][2]))
+	var turn: float = deg_to_rad(float(b.get("yaw", 0.0)))
+	var sites: Array = []
+
+	for piece in pieces:
+		var at: Vector3 = base + Vector3(float(piece["dx"]), float(piece["dy"]), float(piece["dz"])).rotated(Vector3.UP, turn)
+		var got: Dictionary = items.crew_place_piece(int(piece["bp"]), at, int(round(fposmod(float(piece["yaw"]) + float(b.get("yaw", 0.0)), 360.0))) % 360, int(piece.get("lift", 0)), str(t["id"]))
+
+		if got.has("id"):
+			sites.append([int(got["id"]), snappedf(at.x, 0.1), snappedf(at.z, 0.1), snappedf(float(got["y"]), 0.1)])
+
+	if sites.is_empty():
+		_log(t, "Pax: %s do not go in" % what)
+		return false
+
+	var first: Array = sites.pop_front()
+	t[key] = {"state": "build", "id": int(first[0])}
+	t["jobs"].append({"id": "%s_%s_build" % [t["id"], key], "kind": "build", "works": key, "name": what, "site": int(first[0]), "at": [first[1], first[2]], "sites": sites,
+		"y": first[3], "built_n": 0, "prio": int(cfg.get("houses", {}).get("works", {}).get("prio", 470)) + 1, "after": [], "stock": {}, "spare": {}})
+	_order_ready(t["jobs"].back())
+	_log(t, "Pax lays out %s; the workers build them" % what)
+	_dirty = true
 	return true
 
 
