@@ -43,7 +43,7 @@ var healer = TownHealer.new(self)   # the healer's rounds (town_healer.gd)
 var board = TownBoard.new(self)   # the town's job board (town_board.gd)
 var admin_talk = TownAdminTalk.new(self)   # Tom's ledger and work list pages for an admin (town_admin_talk.gd; Dave 24 Dec 2026)
 var dev_seed = TownDevSeed.new(self)   # testing only (town_dev_seed.gd)
-var dev_hamlet: bool = false   # testing only (--dev-town-hamlet, terrain_server): each new town becomes a hamlet with a real hall and inn (town_dev_seed.gd)
+var dev_hamlet: bool = false   # testing only (--dev-town-hamlet, terrain_server): each settlement (new or saved) becomes a hamlet with a real hall and inn (town_dev_seed.gd)
 var caravan = TownCaravan.new(self)   # the ore wagon's guard job and its bandit toll (town_caravan.gd)
 var family = TownFamily.new(self)   # NPC families (town_family.gd)
 var walls = TownWalls.new(self)   # the town wall and its gates (town_walls.gd)
@@ -2460,7 +2460,6 @@ func tick(_delta: float) -> void:
 	for t in towns:
 		if plan_now:
 			_hire_next(t, now)
-
 			if dev_hamlet:
 				dev_seed.tick(t)   # testing only
 		feed_inn_rows(t)   # the inn keeps no days off

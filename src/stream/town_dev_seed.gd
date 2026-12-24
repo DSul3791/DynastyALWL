@@ -63,8 +63,10 @@ func _fill(t: Dictionary, w: String) -> void:
 
 	var ids: Array = [int(job["site"])]
 
-	for s in job.get("sites", []):
-		ids.append(int(s[0]))
+	for store in ["sites", "waiting", "left_out"]:   # builders who claimed it after the roads were done may have set sites aside (review)
+		if job.get(store) is Array:
+			for s in job[store]:
+				ids.append(int(s[0]))
 
 	var until: int = Time.get_ticks_usec() + int(FILL_MS * 1000.0)
 
@@ -79,7 +81,11 @@ func _fill(t: Dictionary, w: String) -> void:
 
 	for id in ids:
 		if town.items.crew_site_needs(id).has("needs"):
-			return   # a site still short (a refused add): looked at again next tick
+			if not job.has("dev_short"):
+				job["dev_short"] = true
+				town._log(t, "Dev seed: a site of %s takes no more goods (%s); tried again each tick" % [str(job.get("name", w)), str(town.items.crew_site_needs(id)["needs"])])
+
+			return
 
 	var works: Array = t.get("works", [])
 
