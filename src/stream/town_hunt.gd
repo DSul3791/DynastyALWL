@@ -39,6 +39,7 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 		h["i"] = 0
 		town._dirty = true
 
+	_regrown(t, h, hc)   # the town grew: his spots inside it leave the line (before `pits` is read)
 	var pits: Array = h.get("pits", [])   # [[x, z, cover id or 0, rim y], ...] on deer runs (T4c)
 	var pits_want: int = int(hc.get("pits", 1)) + (1 if float(rec.get("skills", {}).get("tracking", 0.0)) >= float(hc.get("track_more_pit", 30.0)) else 0)
 
@@ -48,7 +49,6 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 		h["pits_day"] = town._day(town._now())
 		town._dirty = true
 
-	_regrown(t, h, hc)
 	var taking: Dictionary = _take_up(t, rec, npc, h)
 
 	if not taking.is_empty():
@@ -146,7 +146,7 @@ func _regrown(t: Dictionary, h: Dictionary, hc: Dictionary) -> void:
 
 
 # His take-up list (_regrown), in person: he walks to each trap, takes a snare's catch first (as on his round), then takes the trap up by hand
-# (ServerItems.crew_trap_take, a player's take-down). A snare's kit goes back to his hands for the new line; a dug pit's cover gives none.
+# (ServerItems.crew_trap_take, a player's take-down). A snare or a cover set over an old hole goes back to his hands; a cover that dug its pit gives none, as for a player.
 func _take_up(t: Dictionary, rec: Dictionary, npc: Dictionary, h: Dictionary) -> Dictionary:
 	var up: Array = h.get("up", [])
 
@@ -159,15 +159,20 @@ func _take_up(t: Dictionary, rec: Dictionary, npc: Dictionary, h: Dictionary) ->
 	if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > 1.5:
 		return {"goal": town._via_road(rec, npc, at), "mps": 1.6}
 
+	_pick_left(t, rec, h, at)   # what he left on a pile here goes with him
+
 	if str(s[3]) == "line":
 		var got: int = town.items.crew_snare_check(int(s[2]))
 
 		if got > 0:
 			_carry_or_leave(t, rec, h, str(town.items.town_item_id(got)), got, 1, at)
 			h["caught"] = int(h.get("caught", 0)) + 1
+			rec["earned"] = float(rec.get("earned", 0.0)) + float(town.cfg.get("hunt", {}).get("catch_copper", 4.0))   # pay by output, as on his round
+			town._log(t, "%s took a %s from a snare" % [str(rec.get("name", "")), str(town.items.town_item_id(got)).replace("_", " ")])
 
-	if int(town.items.crew_trap_take(int(s[2]), str(t["id"]))) > 0 and str(s[3]) == "line":
-		h["held"] = int(h.get("held", 0)) + 1   # the snare back in his hands
+	if int(town.items.crew_trap_take(int(s[2]), str(t["id"]))) > 0:
+		var k: String = "held" if str(s[3]) == "line" else "pit_kits"
+		h[k] = int(h.get(k, 0)) + 1   # the snare, or a pit cover set over an old hole (not dug), back in his hands
 
 	up.remove_at(0)
 	town._dirty = true

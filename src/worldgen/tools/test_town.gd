@@ -2470,6 +2470,17 @@ func _test_hunt() -> void:
 		"at the snare he takes its catch, then takes it up by hand: the snare back in his hands (%s)" % str(lh))
 	town.hunt.plan(t, rec, npc)
 	check((lh.get("up", []) as Array).is_empty() and is_equal_approx(float(lh["line_r"]), 350.0), "the same circle: nothing more to take up")
+	fi.snares[900] = 0   # a pit cover he set over an old hole (not dug): its kit comes back, as for a player
+	lh["pits"] = [[20010.0, 5400.0, 900, 10.0]]
+	var kits0: int = int(lh.get("pit_kits", 0))
+	var held1: int = int(lh["held"])
+	t["radius_m"] = 450.0
+	npc["pos"] = Vector3(20000.0, 10.0, 5400.0)
+	town.hunt.plan(t, rec, npc)
+	npc["pos"] = Vector3(20010.0, 10.0, 5400.0)
+	town.hunt.plan(t, rec, npc)
+	check(not fi.snares.has(900) and int(lh["pit_kits"]) == kits0 + 1 and int(lh["held"]) == held1 + 1 and (lh["pits"] as Array).is_empty(),
+		"the circle grows again: the snare and the pit cover inside it taken up in person; both kits back in his hands (%s)" % str(lh))
 	npcs.npcs.erase(id)
 
 
