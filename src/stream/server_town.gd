@@ -10713,14 +10713,11 @@ func _farm_bees(t: Dictionary, job: Dictionary, f: Dictionary) -> bool:
 		var sp: Dictionary = _smith_spot(t, {}, item)   # NPC same rules: fetched in person from its place (a crate or a goods pile)
 
 		if sp.is_empty():
-			var made: int = _build_take(t, job, item, int(row[1]) - have)   # none in store: a part made by its recipe (twine from gathered fibre), as the smoker's fill
+			var made: int = _build_make(t, job, item, 0)   # none in store: a part made by its recipe (twine from his own fibre, farm.bees.gather)
 
 			if made > 0:
 				job["stock"][item] = have + made
 				return true
-
-			if str(job.get("fetch", "")) != "":
-				return true   # he is out gathering its fibre (_gather_hand)
 
 			job["bee_day"] = today
 			_log(t, "the farmer waits for %s to build a beehive" % item)
