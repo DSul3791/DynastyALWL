@@ -456,7 +456,6 @@
 		"stock": [
 			"stone_pickaxe",
 			"copper_pickaxe",
-			"stone_shovel",
 			"candle",
 			"wooden_lantern",
 			"iron_lantern",
@@ -489,10 +488,6 @@
 			],
 			"copper_pickaxe": [
 				1,
-				1
-			],
-			"stone_shovel": [
-				3,
 				1
 			],
 			"candle": [
@@ -615,10 +610,8 @@
 		"stock": [
 			"copper_axe",
 			"copper_saw",
-			"stone_wedge",
 			"firewood",
 			"log",
-			"rough_plank",
 			"bark_shingle",
 			"water_wheel"
 		],
@@ -639,10 +632,6 @@
 				1,
 				1
 			],
-			"stone_wedge": [
-				4,
-				2
-			],
 			"firewood": [
 				40,
 				20
@@ -650,10 +639,6 @@
 			"log": [
 				10,
 				5
-			],
-			"rough_plank": [
-				20,
-				10
 			],
 			"bark_shingle": [
 				40,
