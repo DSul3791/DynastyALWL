@@ -506,6 +506,14 @@
 							"goto": "hire_garden_ask"
 						},
 						{
+							"text": "Bring stones.",
+							"goto": "hire_bring_ask_stone"
+						},
+						{
+							"text": "Bring sticks.",
+							"goto": "hire_bring_ask_stick"
+						},
+						{
 							"text": "Not now.",
 							"goto": "post"
 						}
@@ -605,6 +613,122 @@
 						}
 					]
 				},
+				"hire_bring_ask_stone": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "bask_stone"
+						}
+					],
+					"choices": [
+						{
+							"text": "Twenty.",
+							"goto": "hire_bpay_stone_20"
+						},
+						{
+							"text": "Fifty.",
+							"goto": "hire_bpay_stone_50"
+						},
+						{
+							"text": "Not now.",
+							"goto": "post"
+						}
+					]
+				},
+				"hire_bpay_stone_20": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "bpay_stone_20"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_bpay_stone_50": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "bpay_stone_50"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_bring_ask_stick": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "bask_stick"
+						}
+					],
+					"choices": [
+						{
+							"text": "Twenty.",
+							"goto": "hire_bpay_stick_20"
+						},
+						{
+							"text": "Fifty.",
+							"goto": "hire_bpay_stick_50"
+						},
+						{
+							"text": "Not now.",
+							"goto": "post"
+						}
+					]
+				},
+				"hire_bpay_stick_20": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "bpay_stick_20"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_bpay_stick_50": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "bpay_stick_50"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
 				"hire_orders": {
 					"text": "Yes?",
 					"choices": [
@@ -619,6 +743,10 @@
 						{
 							"text": "Work my garden here.",
 							"goto": "hire_garden"
+						},
+						{
+							"text": "Bring them here.",
+							"goto": "hire_bring"
 						},
 						{
 							"text": "Go back to town.",
@@ -671,6 +799,24 @@
 					"effects": [
 						{
 							"hire": "garden"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_bring": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "bring"
 						}
 					],
 					"choices": [
