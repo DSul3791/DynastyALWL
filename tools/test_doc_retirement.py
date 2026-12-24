@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory(prefix='document-retirement-') as folder:
     (root/dr.MANIFEST).write_text(json.dumps(data));git('checkout','-b','cleanup');git('add','.');git('commit','-m','retire')
     git('checkout','dev');date='2026-11-01T12:00:00Z';env=dict(os.environ,GIT_COMMITTER_DATE=date)
     git('merge','--no-ff','cleanup','-m','integrate retirement',env=env)
-    integrated=git('rev-parse','HEAD');git('update-ref','refs/remotes/origin/dev',integrated)
+    integrated=git('rev-parse','HEAD');git('update-ref','refs/remotes/origin/NPCs_Useful_Branch',integrated)
     b=data['batches'][0];b.update(retirement_commit=integrated,retired_at=date,expires_at='2026-11-08T12:00:00Z',retirement_pr=17)
     proof={'17':{'merged':True,'base':{'ref':'dev'},'merge_commit_sha':integrated,'merged_at':date}}
     now=datetime(2026,11,9,tzinfo=timezone.utc)
@@ -46,6 +46,8 @@ with tempfile.TemporaryDirectory(prefix='document-retirement-') as folder:
     check('nonintegration commit rejected',data,False,mutate=lambda d:d['batches'][0].update(retirement_commit=source))
     check('unknown recovery source rejected',data,False,mutate=lambda d:d['batches'][0].update(source_commit='0'*40))
     check('commit timestamps alone cannot prove integration',data,False,proof_override={},contains='GitHub dev integration')
+    check('an integration into the new base NPCs_Useful_Branch proves it too',data,deleted=[original],proof_override={'17':dict(proof['17'],base={'ref':'NPCs_Useful_Branch'})})
+    check('an integration into another branch does not',data,False,proof_override={'17':dict(proof['17'],base={'ref':'feature'})},contains='GitHub dev integration')
     check('changed recovery receipt rejected',data,False,previous=data,mutate=lambda d:d['batches'][0]['entries'][0].update(reason='rewritten'))
     before=now;now=datetime(2026,11,3,tzinfo=timezone.utc)
     check('premature deletion rejected',data,False,[original]);check('future expiry valid during recovery',data)
