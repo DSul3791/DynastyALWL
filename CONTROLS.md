@@ -53,7 +53,7 @@ The single complete list of every input (keyboard, mouse, held versus tap, conte
 | Ctrl+Shift+N | Admin: stand next to the nearest NPC that is drawn (they are sent within 120 m), then press E to talk |
 | Ctrl+Shift+L | Admin: spyglass up or down. The wheel zooms 2x to 40x and the mouse slows to match; the animal at the centre dot shows its name, level, health and what it is doing; animals are sent out to 300 m while it is up. Esc also lowers it |
 | 1 to 9 (in a talk panel) | Pick the numbered answer |
-| Ctrl+Shift+T | Admin: plant a town flag where the crosshair meets the ground (up to 80 m away). The flag reserves 1,500 m of land and starts a 200 m town circle. Press again inside the town to set the town hall there and hire the manager (Tom), the planner (Pax) and three workers |
+| Ctrl+Shift+T | Admin: plant a town flag where the crosshair meets the ground (up to 80 m away). The flag reserves 1,500 m of land and starts a 200 m town circle. The flag hires the manager (Tom); he hires the planner (Pax) and the workers. Pax sets the town hall himself when he has scanned the land. A press inside the town before that sets the hall where you aim; after it, a press shows the town report |
 | Ctrl+Shift+X | Admin: dig a 2 m hole where the crosshair meets the ground (up to 80 m away). Water flows into holes that open toward it (testing digging against the water) |
 | Ctrl+Shift+F2 | Admin and debug: cycle quality: Low, Medium, High, Ultra (Low is the minimum machine) |
 | Ctrl+Shift+F4 | Admin and debug: all the overlay text on the screen (build, fps, position, last sound, debug lines) on or off; remembered between runs (default on). The server link bars at the top left stay. |
