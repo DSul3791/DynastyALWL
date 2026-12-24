@@ -2621,7 +2621,7 @@ func _test_ledger_pages() -> void:
 		and bl.has([str(town.cfg["works"]["sawmill"].get("name", "sawmill")), "planned", 0, 0]), "the buildings page; the town list's sawmill with no order yet: planned (%s)" % str(bl))
 	check((p.get("staff", []) as Array).size() == 1 and str(p["staff"][0][0]) == "Ivo" and str(p["staff"][0][3]) == "camp" and int(p["staff"][0][4]) == 30, "the staff page (%s)" % str(p.get("staff")))
 	var said: String = town._ledger_said(t)
-	check(said.contains("Tom's ledger, accounts: funds 412") and said.contains("sale | 20 log | hob | +60") and said.contains("the town hall | under construction | 1 of 4"), "the town report shows the pages")
+	check(said.contains("Tom's ledger, accounts: funds 427") and said.contains("sale | 20 log | hob | +60") and said.contains("the town hall | under construction | 1 of 4"), "the town report shows the pages (funds 427 after the tool sale) (%s)" % said)
 
 
 # Quotas and the day's mode (Dave 24 Dec 2026: wood quota, then gathering, then a builders' day; TOWN_PLAN_REVIEW.md problem 6).
