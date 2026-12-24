@@ -21,6 +21,7 @@ const TownCaravan := preload("res://src/stream/town_caravan.gd")   # Caravan gua
 const TownHealer := preload("res://src/stream/town_healer.gd")   # the healer's rounds: sick staff, their cures (HEALER_PLAN.md)
 const TownBoard := preload("res://src/stream/town_board.gd")   # the Work Bulletin: the town's job board, its page and its jobs
 const TownNotice := preload("res://src/stream/town_notice.gd")   # the town notice every player reads (founding review F3)
+const TownAdminTalk := preload("res://src/stream/town_admin_talk.gd")   # Tom shows an admin the ledger and the work list
 const TownFamily := preload("res://src/stream/town_family.gd")   # NPC families: houses paid off from savings, town news (H1)
 const TownWalls := preload("res://src/stream/town_walls.gd")   # the town wall and its gates (G4 slice 2)
 const SurveyLine := preload("res://src/shared/survey_line.gd")   # the log section's planting grid: distance from the road
@@ -39,6 +40,7 @@ var growth = TownGrowth.new(self)   # Tom's stage check and Pax's side streets (
 var temple = TownTemple.new(self)   # the town temple (town_temple.gd)
 var healer = TownHealer.new(self)   # the healer's rounds (town_healer.gd)
 var board = TownBoard.new(self)   # the town's job board (town_board.gd)
+var admin_talk = TownAdminTalk.new(self)   # Tom's ledger and work list pages for an admin (town_admin_talk.gd; Dave 24 Dec 2026)
 var caravan = TownCaravan.new(self)   # the ore wagon's guard job and its bandit toll (town_caravan.gd)
 var family = TownFamily.new(self)   # NPC families (town_family.gd)
 var walls = TownWalls.new(self)   # the town wall and its gates (town_walls.gd)
@@ -97,7 +99,12 @@ func setup(dir: String) -> void:
 	cfg = parsed if parsed is Dictionary else {}
 
 	if cfg.has("houses") and cfg.has("works"):   # the houses' works rows, house_1 .. house_<max> (one plan, one order each)
-		for n in range(1, int(cfg["houses"].get("max", 0)) + 1):
+		var most: int = int(cfg["houses"].get("max", 0))
+
+		for s in cfg.get("expand", {}).get("stages", []):   # growth past the hamlet: a stage may allow more houses (gate review: house_13 had no row)
+			most = maxi(most, int(s.get("houses", 0)))
+
+		for n in range(1, most + 1):
 			cfg["works"]["house_%d" % n] = cfg["houses"].get("works", {})
 
 	_load()
@@ -591,6 +598,7 @@ func _grow_staff(t: Dictionary) -> void:
 	t["free_orders"] = free
 
 	if _beds_free(t) <= 0:
+		growth.settled(t)   # no free bed today: the settler wait starts again
 		return
 
 	for role in free:
@@ -616,6 +624,34 @@ func _grow_staff(t: Dictionary) -> void:
 			roster_changed.call()
 
 		return
+
+	_settler_hire(t)
+
+
+# Growth past the hamlet (TOWN_GROWTH_PAST_HAMLET_PLAN.md rule 7): no backlog hire today, but a bed was free on expand.settler_days pay days
+# and the next stage needs residents: Tom hires one worker for the room alone, when the funds hold growth.hire_days of wages with him.
+func _settler_hire(t: Dictionary) -> void:
+	if not growth.settler_due(t, _beds_free(t) > 0):
+		return
+
+	var rows: Array = _rows_of("worker")
+
+	if rows.is_empty():
+		return
+
+	var row: Dictionary = (rows.back() as Dictionary).duplicate()
+	row.erase("name")   # a new face
+
+	if int(t["funds_copper"]) < (_wages_paid_a_day(t) + _day_wage(row)) * int(cfg.get("growth", {}).get("hire_days", 5)):
+		return
+
+	var rec: Dictionary = _hire(t, row)
+	t["last_hire_s"] = _now()
+	growth.settled(t)
+	_log(t, "Tom hired %s: a free bed, and the town needs residents (%d of %d)" % [str(rec.get("name", "")), growth.residents(t), growth.residents_needed(t)])
+
+	if roster_changed.is_valid():
+		roster_changed.call()
 
 
 # A day's pay of a staff row as paid (gate review #2798): on output, base_copper and about piece_day_copper of pieces; else its wage.
@@ -1098,10 +1134,17 @@ func _add_talk(rec: Dictionary) -> void:
 	filled["npc"] = str(rec["id"])
 	board.add_choices(str(rec.get("role", "")), filled)   # "I bring word from the job board." (and the keeper's hand-in)
 	TownNotice.add_choices(str(rec.get("role", "")), filled)   # Tom and Pax: "What is the town working on?" (F3)
+	admin_talk.add_choices(str(rec.get("role", "")), filled)   # Tom: "Show me the town ledger." and "Show me the work list.", an admin only
 	var post: Dictionary = filled.get("nodes", {}).get("post", {})
 
 	if bool(t.get("in_debt", false)) and filled.get("nodes", {}).has("funds") and post.has("choices"):   # a town in debt: Tom and the keeper say so (S5)
-		(post["choices"] as Array).insert(maxi((post["choices"] as Array).size() - 1, 0), {"text": "How is %s doing?" % str(t.get("name", "the town")), "goto": "funds"})
+		var ask: Dictionary = {"text": "How is %s doing?" % str(t.get("name", "the town")), "goto": "funds"}
+		var need: Dictionary = filled.get("nodes", {}).get("yard_need", {})
+
+		if need.has("choices"):   # Tom: after "What does the town need?" (his first page is at the client's 9 choices)
+			need["choices"] = [ask] + (need["choices"] as Array)   # a new array: yard_give shares the old one
+		else:
+			(post["choices"] as Array).insert(maxi((post["choices"] as Array).size() - 1, 0), ask)
 	dialogue.add_tree(str(rec["id"]), filled)
 
 
@@ -6463,7 +6506,7 @@ func _houses_step(t: Dictionary, placed: bool) -> void:
 
 	var pair: Array = family.next_household(t, homeless)   # the senior couple with no house, else the senior single (no strangers paired)
 
-	if pair.is_empty() or homes.size() >= int(hc.get("max", 0)) or int(t["funds_copper"]) < _wages_a_day(t) * int(hc.get("funds_days", 5)):
+	if pair.is_empty() or homes.size() >= growth.houses_max(t) or int(t["funds_copper"]) < _wages_a_day(t) * int(hc.get("funds_days", 5)):
 		return
 
 	var first: Dictionary = staff.get(pair[0], {})

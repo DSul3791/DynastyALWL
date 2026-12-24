@@ -97,8 +97,14 @@ static func add_choices(role: String, tree: Dictionary) -> void:
 	if not (role in ["manager", "planner"]) or node.is_empty():
 		return
 
-	var choices: Array = node.get("choices", [])
-	choices.insert(maxi(choices.size() - 1, 0), {"text": CHOICE, "goto": "town_notice"})
-	node["choices"] = choices
+	var need: Dictionary = tree.get("nodes", {}).get("yard_need", {})
+
+	if role == "manager" and need.has("choices"):   # Tom's first page is full (the client shows MAX_CHOICES 9): his notice follows "What does the town need?"
+		need["choices"] = [{"text": CHOICE, "goto": "town_notice"}] + (need["choices"] as Array)   # a new array: yard_give shares the old one
+	else:
+		var choices: Array = node.get("choices", [])
+		choices.insert(maxi(choices.size() - 1, 0), {"text": CHOICE, "goto": "town_notice"})
+		node["choices"] = choices
+
 	tree["nodes"]["town_notice"] = {"text": "Here is how we stand.", "effects": [{"board": "notice"}],
 		"choices": [{"text": "Anything else?", "goto": "post"}, {"text": "Goodbye.", "goto": "bye"}]}

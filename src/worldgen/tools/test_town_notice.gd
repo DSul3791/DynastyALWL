@@ -89,10 +89,14 @@ func _init() -> void:
 	for id in ["nt_tom", "nt_pax", "nt_w"]:
 		town._add_talk(town.staff[id])
 
-	for id in ["nt_tom", "nt_pax"]:
-		var post: Array = town.dialogue.trees[id]["nodes"]["post"]["choices"]
-		check(str(post[post.size() - 2]["text"]) == Notice.CHOICE and str(post.back()["text"]) == "Goodbye." and not post[post.size() - 2].has("if")
-			and (town.dialogue.trees[id]["nodes"]["town_notice"]["effects"] as Array).has({"board": "notice"}), "%s: the choice before Goodbye, for every player" % id)
+	var pax_post: Array = town.dialogue.trees["nt_pax"]["nodes"]["post"]["choices"]
+	check(str(pax_post[pax_post.size() - 2]["text"]) == Notice.CHOICE and str(pax_post.back()["text"]) == "Goodbye." and not pax_post[pax_post.size() - 2].has("if")
+		and (town.dialogue.trees["nt_pax"]["nodes"]["town_notice"]["effects"] as Array).has({"board": "notice"}), "Pax: the choice before Goodbye, for every player")
+	var tom_nodes: Dictionary = town.dialogue.trees["nt_tom"]["nodes"]
+	var tom_has := func(node: String) -> bool: return (tom_nodes.get(node, {}).get("choices", []) as Array).any(func(c): return str(c["text"]) == Notice.CHOICE)
+	check(tom_nodes.has("yard_need") and str(tom_nodes["yard_need"]["choices"][0]["text"]) == Notice.CHOICE and not tom_nodes["yard_need"]["choices"][0].has("if")
+		and not tom_has.call("post") and not tom_has.call("yard_give") and (tom_nodes["town_notice"]["effects"] as Array).has({"board": "notice"}),
+		"Tom: the choice after \"What does the town need?\" (his first page is at the client's 9), not on yard_give")
 
 	check(not (town.dialogue.trees["nt_w"]["nodes"]["post"]["choices"] as Array).any(func(c): return str(c["text"]) == Notice.CHOICE), "a worker: no such choice")
 	town.items = RefCounted.new()

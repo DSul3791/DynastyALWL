@@ -88,7 +88,11 @@ func _init() -> void:
 
 
 func _asks_funds(tree: Dictionary) -> bool:
-	return (tree.get("nodes", {}).get("post", {}).get("choices", []) as Array).any(func(c): return str(c.get("goto", "")) == "funds")
+	for node in ["post", "yard_need"]:   # Tom asks it after "What does the town need?" (his first page is at the client's 9 choices)
+		if (tree.get("nodes", {}).get(node, {}).get("choices", []) as Array).any(func(c): return str(c.get("goto", "")) == "funds"):
+			return true
+
+	return false
 
 
 class TreeSink:   # a dialogue server that keeps the trees added
