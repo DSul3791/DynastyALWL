@@ -145,7 +145,7 @@ var trails                             # ServerTrails: worn game trails the anim
 var ranges                             # ServerRanges: animal places and the trails between them (docs/design/ANIMAL_ROUTINES_TRAILS_TRAPPING.md)
 var bandits                            # ServerBandits: bandit camp sites woken by road traffic (docs/design/BANDIT_CAMPS.md)
 var world_events                       # ServerWorldEvents: the week's world event (docs/TODO.md G15)
-var lost                               # ServerLost: lost travellers led home from the starter camp (LOST_TRAVELLERS_PLAN.md)
+var lost                               # ServerLost: lost travellers led home from the starter camp and from towns with an inn (LOST_TRAVELLERS_PLAN.md)
 var clans                              # ServerClans: clans and the Public, Clan and Near chat (protocol 172), clans.json
 var hob_horses                         # ServerHobHorses: Hob's two horses, made while a player is near the camp
 var beast_master                       # ServerBeasts: the beast master's animals for sale, made while a player is near her pen
@@ -1471,7 +1471,7 @@ func _ready() -> void:
 	dialogue.lost_word = lost.word_at   # the innkeeper's "Any news?" tells a lost man first
 	lost.online = func() -> Array: return items._peer_key.keys()
 	lost.key_of = items.key_of
-	lost.name_of = func(lost_peer) -> String: return clans._display(items.key_of(lost_peer))
+	lost.name_of = func(lost_peer) -> String: return clans._display(items.key_of(lost_peer))   # the clan name book (NAMELESS when unknown), as the clans chat
 	lost.position_of = items.position_of
 	lost.say = func(lost_peer, lost_text): items._say(lost_peer, lost_text)
 	lost.add_coins = func(lost_peer, lost_copper): items.add_coins(lost_peer, lost_copper, "pickup")   # new copper, as a ghost's cache
@@ -4428,6 +4428,7 @@ func _process(delta: float) -> void:
 	items.taming.tick(delta, items.peer_positions())
 	_events.mark("ruins")
 	ruins.tick(delta, items.peer_positions())
+	_events.mark("lost")
 	lost.tick(delta)
 	_events.mark("sightings")
 	_sighting_tick(delta)
