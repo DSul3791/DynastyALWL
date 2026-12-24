@@ -3032,7 +3032,7 @@ func _store_claims(t: Dictionary, rec: Dictionary, cls: String) -> int:
 
 		if cls == "":
 			n += 1 if str(other.get("role", "")) == "guard" else 0
-		elif str(other.get("role", "")) in TOOL_ROLES and tools_of(other, cls) < int(cfg.get("tools", {}).get("keep", 2)):
+		elif cls in _role_classes(str(other.get("role", ""))) and tools_of(other, cls) < int(cfg.get("tools", {}).get("keep", 2)):   # only a role that uses that class (a miner is no claim on an axe)
 			n += 1
 
 	return n
