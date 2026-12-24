@@ -31,6 +31,7 @@ var rain_at: Callable           # (pos) -> rain strength 0..1 over that spot (te
 var wary: Callable              # (npc record) -> ServerTribes.avoid's answer for a tribe member: back off, hide, hold or watch (may be invalid)
 var back_off_mps: float = 2.4   # how fast a tribe member backs away (goblin_tribes.json back_off_mps)
 var chores: Callable            # (npc record, now seconds) -> ServerTribes.chore_plan's answer: where a tribe member goes or what it does (may be invalid)
+var visiting: Callable          # (npc id) -> bool: a `visitor` NPC (npcs.json) is here now (server_world_events.visiting, G15 slice 2); not set: never here
 var town_plan: Callable         # (npc record) -> ServerTown.plan's answer for a hired town NPC, in the same shape as chores (may be invalid)
 var flee_mps: float = 4.0       # how fast a tribe member runs for the cave mouth from a character who struck one (goblin_tribes.json flee_mps)
 var calm_s: float = 30.0        # how long members wait in the mouth after the angry character has gone before they come out (calm_s)
@@ -136,6 +137,9 @@ func _add_npc(row: Dictionary, home: Vector3) -> void:
 	npcs[id] = {"id": id, "name": str(row.get("name", id)), "role": str(row.get("role", "")), "voice": str(row.get("voice", id)), "outfit": str(row.get("outfit", "")),
 		"schedule": row.get("schedule", []), "jitter_h": jitter / 60.0, "pos": Vector3.ZERO, "heading": 0.0, "state": STAND, "package": "", "claims": {},
 		"dormant": true, "placed": false, "home": home, "acc": 0.0, "stuck": 0, "hp": float(cfg.get("camp_defence", {}).get("hp", 100.0))}
+
+	if bool(row.get("visitor", false)):
+		npcs[id]["visitor"] = true   # G15 slice 2: the travelling merchant, away but on his visit (_step)
 
 
 # The goblin tribes' members (data/creatures/goblin_tribes.json, Dave 19 Nov 2026): each an NPC with its own spot (a marker of kind OWN only it
@@ -334,7 +338,7 @@ func _activate(npc: Dictionary, hour: float) -> void:
 	npc.erase("chore")   # a tribe member woken by a player comes in at its own spot and starts its round afresh
 	npc.erase("fleeing")
 	npc.erase("flee_by")
-	npc["away"] = false
+	npc["away"] = bool(npc.get("visitor", false)) and not (visiting.is_valid() and bool(visiting.call(str(npc["id"]))))   # a travelling merchant off his day is away from his first moment (G15 slice 2)
 	npc["speed"] = 0.0
 
 
@@ -357,6 +361,23 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 
 	if pkg.is_empty():
 		return
+
+	if bool(npc.get("visitor", false)):   # G15 slice 2: off on his road (not drawn, no talk) but on his visit; he comes and goes at his post
+		var here: bool = visiting.is_valid() and bool(visiting.call(str(npc["id"])))
+
+		if not here:
+			npc["away"] = true
+			npc["speed"] = 0.0
+			npc["state"] = STAND
+			return
+
+		if bool(npc.get("away", false)):
+			npc["away"] = false
+			var post: String = _claim(npc, str(pkg.get("marker", "")))
+
+			if post != "":
+				npc["pos"] = _marker_pos(markers[post])   # his cart is at his post when he is seen: no walk in from the road
+				npc["heading"] = deg_to_rad(markers[post]["yaw"])
 
 	var defence: Dictionary = cfg.get("camp_defence", {})   # every NPC heals (a hit townsperson too, G7 slice 2), not only the camp's fighters
 	npc["hp"] = minf(float(npc.get("hp", 100.0)) + float(defence.get("heal_per_s", 0.03)) * dt, float(defence.get("hp", 100.0)))
@@ -633,13 +654,14 @@ func npc_along(origin: Vector3, dir: Vector3, reach: float, accept: Callable) ->
 
 
 # A blow on a townsperson at `at` (ServerItems.town_harm, G7 slice 3): for `seconds` every on-duty town guard within camp_defence raid_m
-# of it comes and stands off it, facing it (_guard_fight; foe id -1: he never strikes a player). The newest spot in reach wins.
+# of it comes and stands off it, facing it (_guard_fight; foe id -1: he never strikes a player). The newest spot in reach wins. A real foe
+# within raid_m of the guard always comes first, so a guard called to an attack on a Friend (G7 slice 4) fights the animal once near it.
 var _warns: Array = []   # [{pos, until}] of recent blows
 
 
-func warn(at: Vector3, seconds: float = 30.0) -> void:
+func warn(at: Vector3, seconds: float = 30.0, reach: float = 0.0) -> void:
 	_warns = _warns.filter(func(w): return float(w["until"]) > _t)
-	_warns.append({"pos": at, "until": _t + seconds})
+	_warns.append({"pos": at, "until": _t + seconds, "reach": reach})   # reach 0: camp_defence raid_m; G7 slice 4: a Friend of the town calls from defend_m
 
 	for npc in npcs.values():
 		if str(npc.get("role", "")) == "guard":
@@ -648,7 +670,7 @@ func warn(at: Vector3, seconds: float = 30.0) -> void:
 
 func _warn_near(at: Vector3, reach: float) -> Dictionary:
 	for i in range(_warns.size() - 1, -1, -1):
-		if float(_warns[i]["until"]) > _t and _flat(_warns[i]["pos"], at) <= reach:
+		if float(_warns[i]["until"]) > _t and _flat(_warns[i]["pos"], at) <= maxf(reach, float(_warns[i].get("reach", 0.0))):
 			return _warns[i]
 
 	return {}

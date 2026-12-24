@@ -721,7 +721,7 @@ func town_buy(npc_id: String, item_id: String, copper: int, count: int = 1) -> b
 
 
 func traders() -> Array:
-	return _shops.keys().filter(func(id): return has_shop(str(id)) and not _is_warehouse(str(id)))   # the town never buys from or sells to its own warehouse
+	return _shops.keys().filter(func(id): return has_shop(str(id)) and not _is_warehouse(str(id)) and not (npcs != null and bool(npcs.npcs.get(str(id), {}).get("visitor", false))))   # the town never buys from or sells to its own warehouse, nor the travelling merchant (G15 slice 2: he is away most days)
 
 
 func stock_of(npc_id: String, item_id: String) -> int:
@@ -976,7 +976,7 @@ func _near(peer: int, npc_id: String) -> bool:
 		return false
 
 	var npc: Dictionary = npcs.npcs[npc_id]
-	return not npc["dormant"] and npc["placed"] and Vector2(npc["pos"].x - at.x, npc["pos"].z - at.z).length() <= TALK_RANGE_M
+	return not npc["dormant"] and npc["placed"] and not bool(npc.get("away", false)) and Vector2(npc["pos"].x - at.x, npc["pos"].z - at.z).length() <= TALK_RANGE_M   # away (the travelling merchant off his hours): no deal through a window left open
 
 
 # kind 0 buy: a = index into the shop's stock list as opened; kind 1 sell: a = pack slot. Returns a short text for the player.

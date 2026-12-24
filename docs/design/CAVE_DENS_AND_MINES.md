@@ -51,7 +51,7 @@
 ## Stage 3: old mine hoards (built 22 Dec 2026, docs/TODO.md G5 slice 1, not yet played)
 - Each mine holds an old chest (structures.json `old_chest`) 1.2 m from the worn pickaxe at its far end, on cave floor. It is laid once, with the mine's cave scatter, as a saved piece, and found again there after a restart (`server_items._hoard_lay`).
 - Take only: nothing goes in, nobody owns it, it has no lock and it is never taken down.
-- `old_chest.hoard`: copper and tin ingots and ore (no higher tier, as the leftovers), and 40 to 120 copper that goes to the purse of whoever opens it first. It fills again `refill_days` (7) game days after that first opening. Records: world_items.json `hoards`.
+- `old_chest.hoard`: copper and tin ingots and ore (no higher tier, as the leftovers), plus rare finds at a chance each fill (G5 slice 4: silver ore, garnet, amethyst, gold nugget; a loot row's 4th value), and 40 to 120 copper that goes to the purse of whoever opens it first. It fills again `refill_days` (7) game days after that first opening. Records: world_items.json `hoards`.
 - **Test:** `src/worldgen/tools/test_mine_hoards.gd`.
 
 ## Stage 4: mine guardians (built 22 Dec 2026, docs/TODO.md G5 slice 2, not yet played; picks open to Dave)

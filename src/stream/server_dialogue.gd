@@ -28,11 +28,14 @@ var router
 var trade                    # ServerTrade: {"open_shop": true} opens the NPC's shop
 var amends: Callable         # (peer, npc id, what) -> what the town manager says: {"amends": "quote"} names the price, {"amends": "pay"} pays it (TownStanding.amends, G7 slice 3)
 var amends_owed: Callable    # (peer, npc id) -> true while the player owes this NPC's town amends (condition amends_owed)
+var friend_gift: Callable    # (peer, npc id) -> what a Friend says: {"friend_gift": true} gives the day's gift (TownStanding.gift, G7 slice 4)
+var friend_gift_ready: Callable   # (peer, npc id) -> true while that Friend has a gift for the player today (condition friend_gift_ready)
 var inn_room: Callable       # (peer, npc id) -> what the innkeeper says: {"inn_room": true} rents a bed at the town's inn (ServerTown.inn_room)
 var temple: Callable         # (peer, npc id, what) -> what the temple keeper says: {"temple": "meal" or "give"} (town_temple.gd talk)
 var sick_talk: Callable      # (peer, npc id, choice) -> {"text", "choices", "end"} while that town person is sick, else {} (town_healer.gd talk)
 var board_talk: Callable     # (peer, "board:<sign id>", choice): the town job board's page (town_board.gd talk); it sends its own lines
 var board_effect: Callable   # (peer, npc id, what) -> what a staff member says: {"board": "deliver" or "word"} (town_board.gd effect)
+var lost_word: Callable      # (key, post) -> a man lost from this town, said first at the inn (server_lost.gd word_at); "" = none
 var _line_over: String = ""  # an effect's own answer, said in place of the node's text (_apply)
 var _rumours: Dictionary = {}   # town.json inn_staff.rumours, read once (inn_rumour)
 var dice_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # the inn's dice (inn_dice); a test seeds it
@@ -61,6 +64,9 @@ var _last_msec: Dictionary = {}
 func setup(store_dir: String) -> void:
 	_dir = store_dir
 	inn_week.setup(_dir)
+
+	if items != null and items.has_method("read_set_file") and _dir != "":
+		inn_cards.in_save_set(items)   # open table hands are saved with the packs; those from before a crash are called off (restart audit R1)
 	static_provider = StaticProvider.new()
 	static_provider.load_dir()
 	router = Router.new()
@@ -136,6 +142,9 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 	var key: String = items.key_of(peer)
 	var at: Variant = items.position_of(peer)
 
+	if key != "":
+		inn_cards.pay_owed(self, peer, key)   # stakes held from a table game a crash left open (restart audit R1)
+
 	if key == "" or at == null or not npcs.npcs.has(npc_id):
 		return
 
@@ -175,7 +184,9 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 		"can_train": func(skill: String, max_level: int, cost_id: String, cost_n: int) -> bool: return items.npc_train(peer, skill, max_level, cost_id, items.price_for(peer, npc_id, cost_n), true) == "",
 		"not_ready": func(skill: String, max_level: int) -> bool: return items.npc_train(peer, skill, max_level, "", 0, true) == SkillWeb.NOT_READY,
 		"trainer": func() -> String: return trainer_state(peer, npc_id), "napping": bool(npc.get("napping", false)),
-		"amends_owed": func() -> bool: return amends_owed.is_valid() and bool(amends_owed.call(peer, npc_id))}
+		"amends_owed": func() -> bool: return amends_owed.is_valid() and bool(amends_owed.call(peer, npc_id)),
+		"friend_gift_ready": func() -> bool: return friend_gift_ready.is_valid() and bool(friend_gift_ready.call(peer, npc_id)),
+		"admin": func() -> bool: return _admin(peer)}
 	var line: Dictionary = {}
 
 	if int(npc["state"]) == npcs.SLEEP:
@@ -246,6 +257,12 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 	_say(peer, npc, str(line["text"]), str(line.get("voice_id", npc_id)), line["choices"], bool(line["end"]))
 
 
+# Whether the peer's key is a server admin (ServerItems.admin_ok, admin.json): condition admin (Tom's ledger and work list, town_admin_talk.gd).
+func _admin(peer: int) -> bool:
+	var ok: Variant = items.get("admin_ok") if items != null else null
+	return ok is Callable and (ok as Callable).is_valid() and bool((ok as Callable).call(peer))
+
+
 # A trainer NPC's lessons for this player (data/npcs/trainers.json): "ready" when one of its type's skills can be trained now (paid for too),
 # "not_ready" when none can and one waits on the player earning 24, 49 or 74 (Dave 3 Dec 2026: "you must reach 24"), "" otherwise.
 func trainer_state(peer: int, npc_id: String) -> String:
@@ -279,7 +296,7 @@ func beast_say(peer: int, npc_id: String, kind: String) -> void:
 
 func _say(peer: int, npc: Dictionary, text: String, voice: String, choices: Array, ends: bool) -> void:
 	if send_say.is_valid():
-		send_say.call(peer, str(npc["id"]), str(npc["name"]), text, voice, PackedStringArray(choices), ends)
+		send_say.call(peer, str(npc["id"]), str(npc.get("said_name", npc["name"])), text, voice, PackedStringArray(choices), ends)   # said_name: a town NPC's "Bryn Miller, 27, young adult" (town_family.gd tag, NPC families F1)
 
 
 # The only things a line can do. Authored effects only; a provider that sends anything else is ignored.
@@ -306,6 +323,9 @@ func _apply(peer: int, key: String, npc_id: String, effects: Array) -> void:
 		elif e.has("amends"):
 			if amends.is_valid():
 				_line_over = str(amends.call(peer, npc_id, str(e["amends"])))   # the manager says the price, or what came of it, in place of the node's text
+		elif e.has("friend_gift"):
+			if friend_gift.is_valid():
+				_line_over = str(friend_gift.call(peer, npc_id))   # the Friend's answer, with or without the gift, in place of the node's text
 		elif e.has("inn_room"):
 			if inn_room.is_valid():
 				_line_over = str(inn_room.call(peer, npc_id))   # the innkeeper says what came of it in place of the node's text
@@ -389,6 +409,11 @@ func _save() -> void:
 # the nearest ruin. The day's one is (game day + the key's hash) mod how many are known, so each day moves on to the next. Nothing is saved
 # (the bandit camp is left out: naming one claims its site, server_bandits.gd point_out). "" = no news.
 func inn_rumour(key: String, post: Vector3) -> String:
+	var lost: String = str(lost_word.call(key, post)) if lost_word.is_valid() else ""
+
+	if lost != "":
+		return lost   # a lost traveller (LOST_TRAVELLERS_PLAN.md slice 2) comes before any rumour
+
 	var cfg: Dictionary = _rumour_cfg()
 	var known: Array = []
 

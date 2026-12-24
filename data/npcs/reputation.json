@@ -50,5 +50,10 @@
 	"heal_per_day": 1,
 	"amends_copper": 3,
 	"guard_warn_s": 30.0,
-	"slice3_note": "R-SOCIAL-REPUTATION (TODO.md G7 slice 3, fun-stuff/G7_SLICE3_PLAN.md; Claude's picks open to Dave): a negative standing heals heal_per_day toward 0 each game day; positive ones never fade. A Hated view: that town's people refuse trade and name the manager. Amends at the town manager: amends_copper for each point below the mark, over the town standing (mark -1) and each own view in that town (mark -2); paying lifts each to its mark, so every view there is a Stranger again and the copper goes to the town funds. A blow on a townsperson: on-duty guards within 25 m come and face it for guard_warn_s seconds; a guard never strikes a player."
+	"slice3_note": "R-SOCIAL-REPUTATION (TODO.md G7 slice 3, fun-stuff/G7_SLICE3_PLAN.md; Claude's picks open to Dave): a negative standing heals heal_per_day toward 0 each game day; positive ones never fade. A Hated view: that town's people refuse trade and name the manager. Amends at the town manager: amends_copper for each point below the mark, over the town standing (mark -1) and each own view in that town (mark -2); paying lifts each to its mark, so every view there is a Stranger again and the copper goes to the town funds. A blow on a townsperson: on-duty guards within 25 m come and face it for guard_warn_s seconds; a guard never strikes a player.",
+	"friend_gift": {"item": "trail_bread", "worth_copper": 3},
+	"defend_m": 60.0,
+	"defend_s": 25.0,
+	"trusted_say_m": 20.0,
+	"slice4_note": "R-SOCIAL-REPUTATION (TODO.md G7 slice 4, fun-stuff/G7_SLICE4_PLAN.md; Claude's picks open to Dave): Friend and Trusted town staff greet the player warmly (town_talk.json greeting_friend, greeting_trusted). A townsperson whose view is Friend or better, with at least 1 own point (a deed with that person), gives friend_gift.item once a game day on 'How are you today?'; the town pays worth_copper from its funds above one day of wages (else kind words only). A player whose town standing is Friend or better and who is attacked by something with a known origin (an animal, a raider; not bees) inside that town's land calls that town's on-duty guards within defend_m for defend_s seconds; they come and fight a real foe. Town standing Trusted: every player within trusted_say_m hears it."
 }
