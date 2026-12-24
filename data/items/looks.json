@@ -5909,6 +5909,11 @@
    "shape": "fruit",
    "color": "#a77a7a",
    "size": 1.0
+  },
+  "apples": {
+   "shape": "fruit",
+   "color": "#b8302a",
+   "size": 1.0
   }
  }
 }

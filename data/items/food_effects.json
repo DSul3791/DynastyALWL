@@ -30,7 +30,7 @@
 		"willow_bark_tea": {"group": "beverage", "tier": 1},
 		"roast_meat": {"group": "main", "tier": 1, "hearty": true},
 		"roast_fish": {"group": "main", "tier": 1},
-		"berry_compote": {"group": "dessert", "tier": 1},
+		"berry_compote": {"group": "dessert", "tier": 2},
 		"nut_paste": {"group": "dessert", "tier": 1},
 		"roast_roots": {"group": "fruit_veg", "tier": 1},
 		"acorn_mash": {"group": "bread", "tier": 1},

@@ -4536,7 +4536,7 @@
 			"description": "Oats simmered in water with a handful of berries stirred in.",
 			"kind": "food",
 			"stack": 10000,
-			"value": 22,
+			"value": 6,
 			"look_alikes": []
 		},
 		"oat_porridge_nuts_berries": {
@@ -4545,7 +4545,7 @@
 			"description": "Oats simmered in water with berries and crushed nuts.",
 			"kind": "food",
 			"stack": 10000,
-			"value": 24,
+			"value": 8,
 			"look_alikes": []
 		},
 		"barley_broth": {
@@ -4744,7 +4744,8 @@
 			"description": "Berries dried by the fire. Sweet and long lasting.",
 			"kind": "food",
 			"stack": 10000,
-			"value": 10,
+			"value": 4,
+			"sell_lot": 100,
 			"look_alikes": []
 		},
 		"sauerkraut": {
@@ -5190,8 +5191,8 @@
 			"look_alikes": []
 		},
 		"berry_jam": {"number": 1829, "name": "Berry jam", "description": "Berries boiled down with nectar. Keeps through winter in a crock.", "kind": "food", "stack": 10000, "value": 9, "look_alikes": []},
-		"berry_pie": {"number": 1830, "name": "Berry pie", "description": "Berries baked in a flour crust with fat. Sweet and filling.", "kind": "food", "stack": 10000, "value": 25, "look_alikes": []},
-		"berry_tart": {"number": 1831, "name": "Berry tart", "description": "An open crust of flour and fat, filled with berries and baked.", "kind": "food", "stack": 10000, "value": 16, "look_alikes": []},
+		"berry_pie": {"number": 1830, "name": "Berry pie", "description": "Berries baked in a flour crust with fat. Sweet and filling.", "kind": "food", "stack": 10000, "value": 22, "look_alikes": []},
+		"berry_tart": {"number": 1831, "name": "Berry tart", "description": "An open crust of flour and fat, filled with berries and baked.", "kind": "food", "stack": 10000, "value": 14, "look_alikes": []},
 		"apples": {"number": 1832, "name": "Apples", "description": "Any apple: early, summer, autumn, keeping, cooking, wild or crab apples.", "kind": "material", "stack": 10000, "look_alikes": [], "value": 2, "note": "An ingredient group (wood_species.json ingredient_groups): a recipe asking for it takes any member. Never given itself."},
 		"plum_jam": {
 			"number": 453,
@@ -6304,7 +6305,8 @@
 				"kind": "material",
 				"stack": 10000,
 				"look_alikes": [],
-				"value": 2,
+				"value": 4,
+				"sell_lot": 250,
 				"note": "An ingredient group (wood_species.json ingredient_groups): a recipe asking for it takes any member. Never given itself."
 			},
 			"fuel": {"number": 554, "name": "Fuel", "description": "Charcoal or coal: what a forge burns to smelt.", "kind": "material", "stack": 10000, "look_alikes": [], "value": 0.15, "note": "An ingredient group (wood_species.json ingredient_groups): a recipe asking for it takes any member. Never given itself."},

@@ -1312,7 +1312,8 @@
 		"ploughmans_board": 0.8,
 		"clay_griddle": 2.0,
 		"campfire_roasting_spit": 1.0,
-		"iron_grill_grate": 3.0
+		"iron_grill_grate": 3.0,
+		"apples": 0.15
 	},
 	"by_suffix": {
 		"berries": 0.005,
