@@ -528,12 +528,15 @@ func talk(peer: int, id: String, choice: int) -> void:
 		return
 
 	var entry: Dictionary = list[int(page["at"])]
+	var acts: Array = page.get("acts", [])
+	var take: bool = choice >= 0 and choice < acts.size() and str(acts[choice]) == "take"   # audit M7: act only on the choice this page showed
+	page["acts"] = ["back"]
 
-	if choice == 0 and str(entry.get("kind", "")) == "guard" and not town.caravan.offer(t).is_empty() and int(town.caravan.offer(t)["left"]) > 0:
+	if take and str(entry.get("kind", "")) == "guard" and not town.caravan.offer(t).is_empty() and int(town.caravan.offer(t)["left"]) > 0:
 		_say(peer, id, town.caravan.take(t, peer, str(town.items.key_of(peer))), ["Back to the board"], false)   # the log shows his shown name, never the key
 		return
 
-	if choice == 0 and str(entry.get("kind", "")) == "crew" and not _taken(t, entry, peer):
+	if take and str(entry.get("kind", "")) == "crew" and not _taken(t, entry, peer):
 		var cj: Dictionary = _job(t, str(entry["job"]))
 
 		if not cj.is_empty():
@@ -542,12 +545,12 @@ func talk(peer: int, id: String, choice: int) -> void:
 			_say(peer, id, "You took the job. %s" % str(_crews().get(str(cj["crew"]), {}).get("text", "")), ["Back to the board"], false)
 			return
 
-	if choice == 0 and str(entry.get("kind", "")) == "contest" and contests != null:
+	if take and str(entry.get("kind", "")) == "contest" and contests != null:
 		_say(peer, id, contests.enter(peer, t), ["Back to the board"], false)
 		page["list"][int(page["at"])] = {"kind": "said"}   # the next press ("Back to the board") goes back to the list, never enters again
 		return
 
-	if choice == 0 and str(entry.get("kind", "")) == "word" and not _taken(t, entry, peer):
+	if take and str(entry.get("kind", "")) == "word" and not _taken(t, entry, peer):
 		var job: Dictionary = _job(t, str(entry["job"]))
 
 		if not job.is_empty():
@@ -693,6 +696,7 @@ func _show_entry(peer: int, t: Dictionary, page: Dictionary) -> void:
 	var e: Dictionary = page["list"][int(page["at"])]
 	var kind: String = str(e["kind"])
 	var id: String = str(page["id"])
+	page["acts"] = ["back"]   # audit M7: what each shown choice does; a page with only "Back to the board" takes nothing
 
 	if (kind in ["deliver", "word", "crew"] and _job(t, str(e["job"])).is_empty()) or (kind == "guard" and town.caravan.offer(t).is_empty()):   # the job ended while the page was open: the list again, as it is now
 		page["list"] = _entries(t)
@@ -701,6 +705,7 @@ func _show_entry(peer: int, t: Dictionary, page: Dictionary) -> void:
 		return
 
 	if kind == "contest" and contests != null:
+		page["acts"] = ["take", "back"]
 		_say(peer, id, " ".join(contests.notice_lines(t)), ["Enter the contest (%d copper)" % contests.fee(), "Back to the board"], false)
 		return
 
@@ -714,6 +719,7 @@ func _show_entry(peer: int, t: Dictionary, page: Dictionary) -> void:
 		var o: Dictionary = town.caravan.offer(t)
 		var text: String = "Bandits watch the road near %d, %d. Walk beside the ore wagon from the yard to the drop-off site and home. Pay: %d copper, at the yard. Guards: %s." % [
 			int(o["near"][0]), int(o["near"][1]), int(o["pay"]), ", ".join(o["names"]) if not (o["names"] as Array).is_empty() else "none yet"]
+		page["acts"] = ["take", "back"] if int(o["left"]) > 0 else ["back"]
 		_say(peer, id, text, ["Take this job", "Back to the board"] if int(o["left"]) > 0 else ["Back to the board"], false)
 	elif kind == "word":
 		var j: Dictionary = _job(t, str(e["job"]))
@@ -721,6 +727,7 @@ func _show_entry(peer: int, t: Dictionary, page: Dictionary) -> void:
 		if _taken(t, e, peer):
 			_say(peer, id, "You took this job. Find %s and tell them %s." % [_who(j), str(j.get("text", ""))], ["Back to the board"], false)
 		else:
+			page["acts"] = ["take", "back"]
 			_say(peer, id, "Find %s and tell them %s. Pay: %d copper." % [_who(j), str(j.get("text", "")), int(j.get("reward", 0))], ["Take this job", "Back to the board"], false)
 	elif kind == "crew":
 		var j: Dictionary = _job(t, str(e["job"]))
@@ -731,6 +738,7 @@ func _show_entry(peer: int, t: Dictionary, page: Dictionary) -> void:
 		if _taken(t, e, peer):
 			_say(peer, id, "You took this job. " + text, ["Back to the board"], false)
 		else:
+			page["acts"] = ["take", "back"]
 			_say(peer, id, text, ["Take this job", "Back to the board"], false)
 	else:
 		var lines: Array = notices(t, peer)

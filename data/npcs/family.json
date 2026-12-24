@@ -11,5 +11,9 @@
 	"near_bonus": 20,
 	"same_sex": 0.1,
 	"warm_from": 60,
-	"vendor_sex": {"marga": "f", "kesska": "f"}
+	"vendor_sex": {"marga": "f", "kesska": "f"},
+	"note3": "Slice F1 ages (plan /mnt/project-files/design/F1_NPC_AGES_PLAN.md): born_day = the hire day - age_at_hire years (a roll in the range) - a day in the year, from the record's own seed. stages: [limit, name], the first row whose limit is above the age (the life-stages names, PR #2777). A news line at a stage change, or at each age_news_every years. Moved-in vendors do not age. Thread picks, open to Dave.",
+	"age_at_hire": [20, 30],
+	"stages": [[18, "child"], [30, "young adult"], [50, "adult"], [999, "elder"]],
+	"age_news_every": 10
 }
