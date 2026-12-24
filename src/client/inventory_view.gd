@@ -8492,48 +8492,57 @@ func _pickup_group(group: String) -> Array:
 		var meshes: Array = []
 
 		for file in PICKUP_FILES[group]:
-			var packed: Variant = _pickup_file(PICKUP_DIR + file + ".glb") if ResourceLoader.exists(PICKUP_DIR + file + ".glb") else null
+			var mesh: Mesh = pickup_mesh(group, file)
 
-			if packed is PackedScene:
-				var instance: Node = packed.instantiate()
-				var found: Array = instance.find_children("*", "MeshInstance3D", true, false)
-
-				if not found.is_empty():
-					var mesh: Mesh = (found[0] as MeshInstance3D).mesh
-
-					for surface in mesh.get_surface_count():
-						var base: Material = mesh.surface_get_material(surface)
-
-						if base is StandardMaterial3D:
-							var lit: StandardMaterial3D = base.duplicate()
-							# The glb material does not use the mesh's vertex colours on its own, so every stone drew as flat white (with the glow below): the "white sphere" in the rig
-							# pictures. Vertex colours are switched on (Kathleen, 2026-10-30), which is what the tint and the brightness here were meant to multiply into.
-							lit.vertex_color_use_as_albedo = true
-							var bright: float = 1.05 if group == "stick" else (1.0 if group == "driftwood" else PICKUP_BRIGHT)   # the mesh colours are already stone grey, bark brown and bleached wood
-							lit.albedo_color = Color(bright, bright, bright)
-							lit.emission_enabled = true
-							lit.emission = PICKUP_GLOW
-
-							if file in STONE_GREY_OVER:
-								var grain: StandardMaterial3D = RockLook.material()
-								lit.vertex_color_use_as_albedo = false
-								lit.albedo_color = STONE_GREY
-								lit.albedo_texture = grain.albedo_texture
-								lit.normal_enabled = true
-								lit.normal_texture = grain.normal_texture
-								lit.normal_scale = grain.normal_scale
-								lit.uv1_triplanar = true
-								lit.uv1_scale = grain.uv1_scale * 4.0   # the model files are in real metres (10 to 15 cm across): a few grains a centimetre, as on a field stone
-
-							mesh.surface_set_material(surface, lit)
-
-					meshes.append(mesh)
-
-				instance.free()
+			if mesh != null:
+				meshes.append(mesh)
 
 		_pickup_meshes[group] = meshes if meshes.size() == 3 else []
 
 	return _pickup_meshes[group]
+
+
+# One natural pickup model's mesh, dressed as the world draws it, or null (the file is missing). Static, so tools/shot_pickup_stones.gd
+# draws the same stones without a client. grey_over false keeps a model's own colours (the picture before QA #57).
+static func pickup_mesh(group: String, file: String, grey_over: bool = true) -> Mesh:
+	var packed: Variant = _pickup_file(PICKUP_DIR + file + ".glb") if ResourceLoader.exists(PICKUP_DIR + file + ".glb") else null
+
+	if not packed is PackedScene:
+		return null
+
+	var instance: Node = (packed as PackedScene).instantiate()
+	var found: Array = instance.find_children("*", "MeshInstance3D", true, false)
+	var mesh: Mesh = null if found.is_empty() else (found[0] as MeshInstance3D).mesh
+
+	if mesh != null:
+		for surface in mesh.get_surface_count():
+			var base: Material = mesh.surface_get_material(surface)
+
+			if base is StandardMaterial3D:
+				var lit: StandardMaterial3D = base.duplicate()
+				# The glb material does not use the mesh's vertex colours on its own, so every stone drew as flat white (with the glow below): the "white sphere" in the rig
+				# pictures. Vertex colours are switched on (Kathleen, 2026-10-30), which is what the tint and the brightness here were meant to multiply into.
+				lit.vertex_color_use_as_albedo = true
+				var bright: float = 1.05 if group == "stick" else (1.0 if group == "driftwood" else PICKUP_BRIGHT)   # the mesh colours are already stone grey, bark brown and bleached wood
+				lit.albedo_color = Color(bright, bright, bright)
+				lit.emission_enabled = true
+				lit.emission = PICKUP_GLOW
+
+				if grey_over and file in STONE_GREY_OVER:
+					var grain: StandardMaterial3D = RockLook.material()
+					lit.vertex_color_use_as_albedo = false
+					lit.albedo_color = STONE_GREY
+					lit.albedo_texture = grain.albedo_texture
+					lit.normal_enabled = true
+					lit.normal_texture = grain.normal_texture
+					lit.normal_scale = grain.normal_scale
+					lit.uv1_triplanar = true
+					lit.uv1_scale = grain.uv1_scale * 4.0   # the model files are in real metres (10 to 15 cm across): a few grains a centimetre, as on a field stone
+
+				mesh.surface_set_material(surface, lit)
+
+	instance.free()
+	return mesh
 
 
 # The real mesh for a loose stone or stick, or null (any other item, or the files are missing).
