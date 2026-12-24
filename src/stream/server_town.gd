@@ -21,6 +21,7 @@ const TownCaravan := preload("res://src/stream/town_caravan.gd")   # Caravan gua
 const TownHealer := preload("res://src/stream/town_healer.gd")   # the healer's rounds: sick staff, their cures (HEALER_PLAN.md)
 const TownBoard := preload("res://src/stream/town_board.gd")   # the Work Bulletin: the town's job board, its page and its jobs
 const TownNotice := preload("res://src/stream/town_notice.gd")   # the town notice every player reads (founding review F3)
+const TownDevSeed := preload("res://src/stream/town_dev_seed.gd")   # testing only: --dev-town-hamlet (Lane A growth job G4)
 const TownAdminTalk := preload("res://src/stream/town_admin_talk.gd")   # Tom shows an admin the ledger and the work list
 const TownFamily := preload("res://src/stream/town_family.gd")   # NPC families: houses paid off from savings, town news (H1)
 const TownWalls := preload("res://src/stream/town_walls.gd")   # the town wall and its gates (G4 slice 2)
@@ -41,6 +42,8 @@ var temple = TownTemple.new(self)   # the town temple (town_temple.gd)
 var healer = TownHealer.new(self)   # the healer's rounds (town_healer.gd)
 var board = TownBoard.new(self)   # the town's job board (town_board.gd)
 var admin_talk = TownAdminTalk.new(self)   # Tom's ledger and work list pages for an admin (town_admin_talk.gd; Dave 24 Dec 2026)
+var dev_seed = TownDevSeed.new(self)   # testing only (town_dev_seed.gd)
+var dev_hamlet: bool = false   # testing only (--dev-town-hamlet, terrain_server): each settlement (new or saved) becomes a hamlet with a real hall and inn (town_dev_seed.gd)
 var caravan = TownCaravan.new(self)   # the ore wagon's guard job and its bandit toll (town_caravan.gd)
 var family = TownFamily.new(self)   # NPC families (town_family.gd)
 var walls = TownWalls.new(self)   # the town wall and its gates (town_walls.gd)
@@ -2457,6 +2460,8 @@ func tick(_delta: float) -> void:
 	for t in towns:
 		if plan_now:
 			_hire_next(t, now)
+			if dev_hamlet:
+				dev_seed.tick(t)   # testing only
 		feed_inn_rows(t)   # the inn keeps no days off
 
 		_shelves_first(t)
@@ -9245,7 +9250,7 @@ func _holds_camp(t: Dictionary, id: String) -> bool:
 # Roads first (Dave 21 Dec 2026: "the roads keep us from getting lost and allow us to shape and design the town. so roads first"): a land
 # order (cfg roads_first, the yard and lot levelling and the building sites) waits while any road or path order of the town is not done.
 func _waits_for_roads(t: Dictionary, job: Dictionary) -> bool:
-	return (cfg.get("roads_first", []) as Array).has(str(job.get("kind", ""))) and not bool(job.get("camp", false)) and not _roads_done(t)
+	return (cfg.get("roads_first", []) as Array).has(str(job.get("kind", ""))) and not bool(job.get("camp", false)) and not bool(job.get("dev_seed", false)) and not _roads_done(t)   # dev_seed: testing only (town_dev_seed.gd)
 
 
 # True when Pax has planned the main roads and every road and path order of the town is done.
