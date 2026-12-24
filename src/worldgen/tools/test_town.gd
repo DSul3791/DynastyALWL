@@ -1373,6 +1373,16 @@ func _test_growth() -> void:
 	town._grow_staff(t)
 	town._grow_staff(t)
 	check((t["staff"] as Array).size() == staff_n + 1, "no funds: no settler")
+	var works_was: Array = (t.get("works", []) as Array).duplicate()
+	var camp_was: Dictionary = (town.cfg.get("camp", {}) as Dictionary).duplicate(true)
+	t["works"] = works_was.filter(func(w): return str(w) != "inn")   # the camp's beds, none free
+	town.cfg["camp"] = camp_was.duplicate(true)
+	town.cfg["camp"]["beds"] = 0
+	t["settler_wait"] = 1
+	town._grow_staff(t)
+	check(not t.has("settler_wait"), "no free bed on a pay day: the settler wait starts again")
+	t["works"] = works_was
+	town.cfg["camp"] = camp_was
 
 
 # The temple keeper's talk calls (ServerItems key_of, take_coins, give_to, add_rep), with a purse of `coins` copper.
