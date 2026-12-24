@@ -1400,9 +1400,28 @@ func cover(groups: Array) -> void:
 		dress(DEFAULT_SKIN, Color.WHITE, Color.WHITE)      # a new mesh drops the skin colour override (_set_widths); put it back
 
 
+# dynasty_grip.gd: a hand holds a tool, so the body needs the shaped mesh for its fist shapes (dynasty_shapes.gd FISTS, QA #63, #193) even with every width at 0,
+# no hair and nothing worn. Once on, the shaped mesh stays (as after a width slider).
+var wants_fist: bool = false
+
+
+func need_fist() -> void:
+	if wants_fist:
+		return
+
+	wants_fist = true
+
+	if body_mesh != null and body_mesh.mesh != null and not body_mesh.mesh.has_meta(Shapes.SHAPED_KEY):
+		var was: Mesh = body_mesh.mesh
+		_set_widths(genome)
+
+		if body_mesh.mesh != was:
+			dress(DEFAULT_SKIN, Color.WHITE, Color.WHITE)      # a new mesh drops the skin colour override (_set_widths); put it back
+
+
 # The width sliders (dynasty_shapes.gd): the shared shaped mesh is put on this body the first time a width is not 0, then each slider is a blend shape weight.
 func _set_widths(g: Dictionary) -> void:
-	var any: bool = not _covered.is_empty() or _worn_hair(g) != HairModels.NONE      # worn hair needs the shaped mesh's head measure (hair_fit.gd)
+	var any: bool = not _covered.is_empty() or _worn_hair(g) != HairModels.NONE or wants_fist      # worn hair needs the shaped mesh's head measure (hair_fit.gd); a held tool its fist shape (QA #63)
 
 	for key in Shapes.NAMES:
 		if absf(Shapes.shape_weight(g, key)) > 0.001:

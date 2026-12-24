@@ -4931,6 +4931,9 @@ func _stand_torch_upright() -> void:
 
 
 # The same for any torch `model` in `rig`'s left hand (another player's too: player_view.gd).
+const STOOD_META := "stood_upright"   # stand_torch marks the torch: it does not lie along the hand, so the hand does not close on it
+
+
 static func stand_torch(model: Node3D, rig: Node3D) -> bool:
 	var skel: Node3D = rig.get("skeleton") as Node3D if rig != null else null
 	var mount: Node3D = rig.get("hand_mount_l") as Node3D if rig != null else null
@@ -4953,6 +4956,7 @@ static func stand_torch(model: Node3D, rig: Node3D) -> bool:
 	var upright: Basis = Basis(across, shaft, across.cross(shaft).normalized())
 	var grip: float = float(model.get_meta("grip_y", GRIP_ALONG_Y["torch"])) * THIRD_CHOKE
 	model.global_transform = Transform3D(upright, mount.global_position + shaft * grip)
+	model.set_meta(STOOD_META, true)   # held upright off the hand's own line: the fingers stay open (dynasty_grip.gd holds; laptop check of QA #63, 24 Dec 2026)
 	var fist: Node3D = model.get_node_or_null(THIRD_FIST_NAME) as Node3D
 
 	if fist != null:

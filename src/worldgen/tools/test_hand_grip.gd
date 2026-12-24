@@ -1,7 +1,8 @@
 extends SceneTree
 
-# A held tool on the open hand (BugsList 177, R-PLAYER-HELD-HAND, dynasty_grip.gd): Dave's body has no finger bones, so while a hand mount holds something drawn the
+# A held tool in the hand (BugsList 177, R-PLAYER-HELD-HAND, dynasty_grip.gd): Dave's body has no finger bones, so while a hand mount holds something drawn the
 # hand is drawn as it is (CLOSED_LENGTH 1.0), the mount keeps the tool's size and turn, and the old ball fist is not drawn. A body without the modifier keeps the ball.
+# QA #63, #193: the fingers close round the handle (the body mesh's fist shapes, dynasty_shapes.gd FISTS) and open again when nothing is held.
 #   godot --headless --path . --script res://src/worldgen/tools/test_hand_grip.gd
 
 const Grip := preload("res://src/client/character/dynasty_grip.gd")
@@ -97,8 +98,7 @@ func _initialize() -> void:
 	fist.visible = true
 	check(fist.mesh == null, "on Dave's body the ball fist is not drawn: his own hand closes")
 
-	for _i in 30:
-		await process_frame
+	await _ease_done()   # the hand eases closed over Grip.EASE_S of real time; headless frames can be far shorter than that
 
 	var closed_grip: float = hand_mount.global_position.distance_to(wrist.global_position)
 	check(absf(closed_grip - open_grip) < 0.005, "holding a knife the grip stays where the fingers meet the palm: %.3f m from the wrist, open %.3f m" % [closed_grip, open_grip])
@@ -108,6 +108,29 @@ func _initialize() -> void:
 	(hand_mount.get_parent() as BoneAttachment3D).on_skeleton_update()
 	var early_scale: Vector3 = hand_mount.global_basis.get_scale()
 	check(early_scale.distance_to(early_open) < 0.02, "read before the modifiers, the closed mount's scale %s is the open one's %s: a spear placed then is not squashed" % [str(early_scale), str(early_open)])
+	# QA #63, #193: the fingers close round the handle (dynasty_shapes.gd FISTS), and the fist shape bends the fingers toward the palm, the thumb kept.
+	var body_mesh: MeshInstance3D = avatar.get("body_mesh")
+	var fist_r: int = body_mesh.find_blend_shape_by_name("fist_r")
+	check(fist_r >= 0 and body_mesh.find_blend_shape_by_name("fist_l") >= 0, "the body mesh has the fist shapes while a tool is held")
+
+	if fist_r >= 0:
+		check(body_mesh.get_blend_shape_value(fist_r) > 0.99, "holding the knife the right fist is closed (%.2f)" % body_mesh.get_blend_shape_value(fist_r))
+		var am: ArrayMesh = body_mesh.mesh as ArrayMesh
+		var base: PackedVector3Array = am.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var shaped: PackedVector3Array = am.surface_get_blend_shape_arrays(0)[fist_r][Mesh.ARRAY_VERTEX]
+		var moved: int = 0
+		var far: float = 0.0
+
+		for v in range(base.size()):
+			var d: float = base[v].distance_to(shaped[v])
+
+			if d > 1e-5:
+				moved += 1
+				far = maxf(far, d)
+
+		print("fist_r moves %d of %d vertices, at most %.4f mesh units" % [moved, base.size(), far])
+		check(moved > 50 and moved * 10 < base.size(), "the right fist moves only the fingers (%d of %d vertices)" % [moved, base.size()])
+
 	tool.queue_free()
 
 	# The left hand closes on a torch's grip the same way.
@@ -121,14 +144,23 @@ func _initialize() -> void:
 	var left_closed: float = left_mount.global_position.distance_to(left_wrist.global_position)
 	check(absf(left_closed - left_open) < 0.005, "the left hand the same: its grip %.3f m from the wrist, open %.3f m" % [left_closed, left_open])
 	torch.queue_free()
-
-	for _i in 30:
-		await process_frame
+	await _ease_done()
 
 	var again: float = hand_mount.global_position.distance_to(wrist.global_position)
 	check(absf(again - open_grip) < 0.005, "with nothing held the hand opens again: the grip %.3f m from the wrist, open %.3f m" % [again, open_grip])
+	var open_mesh: MeshInstance3D = avatar.get("body_mesh")
+	var open_fist: int = open_mesh.find_blend_shape_by_name("fist_r")
+	check(open_fist < 0 or open_mesh.get_blend_shape_value(open_fist) < 0.01, "and the fingers open again")
 	avatar.queue_free()
 	_done()
+
+
+# Frames and real time both: the grip eases by each frame's delta, so wait past EASE_S, then a few frames more for the skeleton to take it.
+func _ease_done() -> void:
+	await create_timer(Grip.EASE_S * 3.0).timeout
+
+	for _i in 5:
+		await process_frame
 
 
 func _done() -> void:

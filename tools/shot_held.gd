@@ -168,6 +168,20 @@ func _shoot(vp: SubViewport, avatar: Node3D, model: Node3D, out: String, prefix:
 	vp.add_child(cam)
 	cam.current = true
 	await create_timer(0.4).timeout   # the clip blends in and the hand bone carries the model to its pose
+
+	if GripScript.closes and tool_class != "":   # QA #63: a plain body takes the shaped mesh with the fist shapes from a worker; wait for it (at most 20 s)
+		var body_mesh: MeshInstance3D = avatar.get("body_mesh") as MeshInstance3D
+		var waited: float = 0.0
+
+		while waited < 20.0 and (body_mesh == null or body_mesh.find_blend_shape_by_name("fist_r") < 0):
+			await create_timer(0.25).timeout
+			waited += 0.25
+			body_mesh = avatar.get("body_mesh") as MeshInstance3D
+
+		await create_timer(0.3).timeout   # the fist eases closed (dynasty_grip.gd EASE_S)
+		var fist_r: int = body_mesh.find_blend_shape_by_name("fist_r") if body_mesh != null else -1
+		print("shot held: fist_r %s after %.2f s" % ["%.2f" % body_mesh.get_blend_shape_value(fist_r) if fist_r >= 0 else "missing", waited])
+
 	var saved: int = 0
 	var wanted: int = 0
 
