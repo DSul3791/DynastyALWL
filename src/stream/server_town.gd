@@ -19,6 +19,7 @@ const TownTemple := preload("res://src/stream/town_temple.gd")   # the town temp
 const TownCaravan := preload("res://src/stream/town_caravan.gd")   # Caravan guard: the ore wagon watched by bandits
 const TownHealer := preload("res://src/stream/town_healer.gd")   # the healer's rounds: sick staff, their cures (HEALER_PLAN.md)
 const TownBoard := preload("res://src/stream/town_board.gd")   # the Work Bulletin: the town's job board, its page and its jobs
+const TownAdminTalk := preload("res://src/stream/town_admin_talk.gd")   # Tom shows an admin the ledger and the work list
 const TownFamily := preload("res://src/stream/town_family.gd")   # NPC families: houses paid off from savings, town news (H1)
 const TownWalls := preload("res://src/stream/town_walls.gd")   # the town wall and its gates (G4 slice 2)
 const SurveyLine := preload("res://src/shared/survey_line.gd")   # the log section's planting grid: distance from the road
@@ -37,6 +38,7 @@ var growth = TownGrowth.new(self)   # Tom's stage check and Pax's side streets (
 var temple = TownTemple.new(self)   # the town temple (town_temple.gd)
 var healer = TownHealer.new(self)   # the healer's rounds (town_healer.gd)
 var board = TownBoard.new(self)   # the town's job board (town_board.gd)
+var admin_talk = TownAdminTalk.new(self)   # Tom's ledger and work list pages for an admin (town_admin_talk.gd; Dave 24 Dec 2026)
 var caravan = TownCaravan.new(self)   # the ore wagon's guard job and its bandit toll (town_caravan.gd)
 var family = TownFamily.new(self)   # NPC families (town_family.gd)
 var walls = TownWalls.new(self)   # the town wall and its gates (town_walls.gd)
@@ -1094,6 +1096,7 @@ func _add_talk(rec: Dictionary) -> void:
 	var filled: Dictionary = _fill_talk(tree, str(rec.get("name", "")), str(t.get("name", "the town")))
 	filled["npc"] = str(rec["id"])
 	board.add_choices(str(rec.get("role", "")), filled)   # "I bring word from the job board." (and the keeper's hand-in)
+	admin_talk.add_choices(str(rec.get("role", "")), filled)   # Tom: "Show me the town ledger." and "Show me the work list.", an admin only
 	var post: Dictionary = filled.get("nodes", {}).get("post", {})
 
 	if bool(t.get("in_debt", false)) and filled.get("nodes", {}).has("funds") and post.has("choices"):   # a town in debt: Tom and the keeper say so (S5)

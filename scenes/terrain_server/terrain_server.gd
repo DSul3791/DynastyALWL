@@ -2197,6 +2197,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	dialogue.peer_left(peer_id)
 	if town_work != null:
 		town_work.board.peer_left(peer_id)   # its page state for this peer
+		town_work.admin_talk.peer_left(peer_id)   # Tom's ledger and work list page for this peer
 		town_work.healer.peer_left(peer_id)   # its open cure offers for this peer (restart audit 23 Dec 2026: never called)
 	if talkers != null:
 		talkers.peer_left(peer_id)
