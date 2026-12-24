@@ -253,7 +253,7 @@ func _marks(route: PackedVector2Array) -> Array:
 	var spots: int = maxi(int(_f("mark_spots", 15.0)), 1)
 
 	for first in range(0, route.size(), spots):
-		var a: Vector2 = route[mini(first + spots / 2, route.size() - 1)]   # the middle: every print within 100 m of its mark (server_items NEAR_M)
+		var a: Vector2 = route[mini(first + floori(spots / 2.0), route.size() - 1)]   # the middle: every print within 100 m of its mark (server_items NEAR_M)
 		var anchor: Vector3 = Vector3(a.x, float(height.call(a.x, a.y)) if height.is_valid() else 0.0, a.y)
 		var tracks: Array = []
 
@@ -476,7 +476,7 @@ func _end(s: Dictionary, peers: Array, home: bool) -> void:
 			if p != leader and s["with"].has(key) and not npc.is_empty() and _near(p, npc["pos"], _f("share_m", 40.0)):
 				payees.append(p)
 
-		var share: int = maxi(int(s["pay"]) / payees.size(), 1)
+		var share: int = maxi(floori(float(s["pay"]) / float(payees.size())), 1)
 
 		for p in payees:
 			if add_coins.is_valid():

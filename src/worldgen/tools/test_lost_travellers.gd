@@ -181,7 +181,7 @@ func _init() -> void:
 		l.tick(0.2)
 
 	check(str(s["state"]) != "out", "he reaches home (from %.0f m, now %.0f m)" % [start_d, Vector2(npc["pos"].x, npc["pos"].z).length()])
-	var share: int = int(s["pay"]) / 2
+	var share: int = floori(float(s["pay"]) / 2.0)
 	check(int(purse[1]) == share and int(purse[2]) == share, "Ana and Bo each get half the pay (%d, %d of %d)" % [int(purse[1]), int(purse[2]), int(s["pay"])])
 	check(said(1, "is home. Ana brought him"), "those who asked hear he is home")
 	check(not marks.has("lost_camp_1"), "the prints are taken away")
