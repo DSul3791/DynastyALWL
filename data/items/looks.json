@@ -1928,9 +1928,9 @@
    "size": 0.8
   },
   "wild_beehive": {
-   "shape": "mound",
+   "shape": "comb_hive",
    "color": "#c8963a",
-   "size": 1.6
+   "size": 1.0
   },
   "bee_smoker": {
    "shape": "pot",
