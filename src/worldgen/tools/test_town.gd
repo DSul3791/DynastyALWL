@@ -3243,6 +3243,31 @@ func _test_bake() -> void:
 	check(not bool(shelf.off.get("flour", true)) and not bool(shelf.off.get("trail_bread", true)), "the admin reset: her shelves refill from nothing again (review #2832) (%s)" % str(shelf.off))
 
 
+# NPC same rules (Dave 23 Dec 2026): a boulder's crush knocks an NPC out as a player's faint (ServerNpcs.knock_out): it lies there, no plan
+# runs and it does not move, then it wakes and stands.
+func _test_knock_out() -> void:
+	var made: Array = _make()
+	var npcs = made[1]
+	var planned: Array = [0]
+	npcs.town_plan = func(_npc) -> Dictionary:
+		planned[0] += 1
+		return {"away": true}   # off at work out of sight: no walk to check here
+	var npc: Dictionary = {"id": "ko", "pos": Vector3(0.0, 10.0, 0.0), "heading": 0.0, "state": 0, "package": "town", "placed": true, "dormant": false, "acc": 0.0,
+		"town": "kt", "hp": 100.0, "schedule": []}
+	npcs.npcs["ko"] = npc
+	npcs.knock_out("ko", 20.0)
+	npcs._step(npc, 12.0, 5.0)
+	check(int(npc["state"]) == npcs.SLEEP and planned[0] == 0 and npc["pos"] == Vector3(0.0, 10.0, 0.0) and is_equal_approx(float(npc["out_s"]), 15.0),
+		"knocked out: he lies there, no plan, no step (%s)" % str(npc))
+	npcs.knock_out("ko", 5.0)
+	check(is_equal_approx(float(npc["out_s"]), 15.0), "a shorter knock-out does not cut the one under way")
+	npcs._step(npc, 12.0, 16.0)
+	check(not npc.has("out_s") and int(npc["state"]) == npcs.STAND and planned[0] == 0, "he wakes and stands")
+	npcs._step(npc, 12.0, 0.5)
+	check(planned[0] == 1, "awake: his town plan runs again")
+	npcs.npcs.erase("ko")
+
+
 func _make() -> Array:
 	var npcs = NpcsScript.new()
 	npcs.setup("")
@@ -4722,6 +4747,7 @@ func _init() -> void:
 	_test_butcher()
 	_test_inn_rows()
 	_test_tool_care()
+	_test_knock_out()
 	_test_tanner()
 	_test_start_funds()
 	_test_raids()

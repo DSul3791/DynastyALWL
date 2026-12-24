@@ -1168,7 +1168,9 @@ func _ready() -> void:
 				found.append([str(id), npc["pos"], float(npc.get("hp", 100.0))])
 
 		return found
-	items.hurt_npc = func(id: String, amount: float) -> void: npcs.hit_npc(id, amount)
+	items.hurt_npc = func(id: String, amount: float, out_s: float) -> void:
+		npcs.hit_npc(id, amount)
+		npcs.knock_out(id, out_s)   # a boulder's crush or big-drop glance knocks it out as a player (NPC same rules)
 	animals.snare_pass = func(id, sp, from, to): items.animal_passed(id, sp, from, to)
 	items.trail_strength = func(x, z): return trails.strength_at(x, z)
 	items.trail_cells = func(c, r, lo): return trails.worn_cells(c, r, lo)   # the town hunter's snare line (server_town T4a)
