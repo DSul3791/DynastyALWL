@@ -53,6 +53,7 @@ var send_say: Callable      # (peer, npc_id, name, text, voice_id, choices Packe
 var refuse: Callable        # (peer, npc id, strict) -> "" or what a goblin tribe member says instead of talking (server_tribes.gd refuse; may be invalid)
 var bandit_camp: Callable   # (Vector3 the NPC's post) -> where the nearest bandit camp is, in words (server_bandits.gd where_line; may be invalid)
 var goblin_camp: Callable   # (Vector3 the NPC's post) -> where the goblin camps and the nearest wild goblin cave are, in words (server_tribes.gd where_line; may be invalid)
+var hire_talk: Callable     # (peer, npc id, what) -> what a town worker says to {"hire": "ask", "pay_25", "pay_50", "follow", "cut" or "home"} (town_hire.gd talk, G14; may be invalid)
 var ruins = null            # ServerRuins: where the nearest ruin is (effect ruin_place), a ghost met (ghost_met) and leading (ghost_lead); may be null
 var static_provider         # the static provider: a ruin's ghost gets its talk tree here (add_tree)
 
@@ -393,6 +394,9 @@ func _apply(peer: int, key: String, npc_id: String, effects: Array) -> void:
 		elif e.has("ghost_lead"):   # the ghost glides to where its thing is buried, this player following
 			if ruins != null:
 				ruins.lead(peer, npc_id)
+		elif e.has("hire"):   # G14: hire a town worker by the log, and his orders; his line replaces the node's text
+			if hire_talk.is_valid():
+				_line_over = str(hire_talk.call(peer, npc_id, str(e["hire"])))
 		elif e.has("records"):   # Tobin or Cadoc tells the island records (G10) in place of the node's text
 			_line_over = str(items.trophy_lines(str(e["records"])))
 		elif e.has("add_rep"):

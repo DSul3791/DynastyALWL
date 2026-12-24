@@ -18,6 +18,7 @@ const DIR := "user://test_bridges"
 var passes: int = 0
 var failures: int = 0
 var said: Array = []
+var land_asked: Array = []   # every spot a bridge asked clan land about (G13)
 
 
 func check(ok: bool, what: String) -> void:
@@ -187,9 +188,19 @@ func _server() -> void:
 	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bp["number"]), 0, 0, Vector3(0.0, 10.0, -20.0))
 	check(_bridges(items).is_empty() and said.size() > 0 and str(said[-1]).contains("far"), "aimed 20 m off: too far (%s)" % str(said))
 
+	# Another clan's land (G13 clan land): refused with the land's words.
+	said.clear()
+	items.land_why = func(_key: String, _spot: Vector3) -> String: return "This is the land of the clan Oak Hall. Only its members build here."
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bp["number"]), 0, 0, Vector3(0.0, 10.0, -1.0))
+	check(_bridges(items).is_empty() and said.size() > 0 and str(said[-1]).contains("Oak Hall"), "on another clan's land: refused with the clan's name (%s)" % str(said))
+	items.land_why = func(_key: String, spot: Vector3) -> String:
+		land_asked.append(spot)
+		return ""
+
 	# Placed from the near end, looking north: a site whose ramps the server worked out.
 	said.clear()
 	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bp["number"]), 0, 0, Vector3(0.0, 10.0, -1.0))
+	items.land_why = Callable()
 	var ids: Array = _bridges(items)
 	check(ids.size() == 1, "placed with the hammer (%s)" % str(said))
 
@@ -198,6 +209,15 @@ func _server() -> void:
 
 	var id: int = ids[0]
 	var it: Dictionary = items._items[id]
+	var fwd: Vector3 = BridgeRules.forward(float(it["struct"]["yaw"]))
+	var ramp_a: Vector3 = Vector3(0.0, 10.0, -1.0) - fwd * float(it["struct"]["bridge"]["ra"])
+	var ramp_b: Vector3 = Vector3(0.0, 10.0, -1.0) + fwd * (BridgeRules.deck_m(_cfg()) + float(it["struct"]["bridge"]["rb"]))
+	var gaps_ok: bool = land_asked.size() >= 3
+
+	for i in range(2, land_asked.size()):
+		gaps_ok = gaps_ok and (land_asked[i] as Vector3).distance_to(land_asked[i - 1]) <= 5.01
+
+	check(gaps_ok and (land_asked[1] as Vector3).distance_to(ramp_a) < 0.01 and (land_asked[-1] as Vector3).distance_to(ramp_b) < 0.01, "clan land is asked every 5 m from ramp end to ramp end (%s)" % str(land_asked))
 	check((it["pos"] as Vector3).is_equal_approx(Vector3(0.0, 10.3, -3.5)) and it["struct"].has("site"), "a blueprint site with its deck's middle 2.5 m out and on the bank (%s)" % str(it["pos"]))
 	var extra: Dictionary = items._struct_extra(it)
 	check(is_equal_approx(float(extra.get("ra", -1.0)), float(it["struct"]["bridge"]["ra"])) and float(extra.get("rb", -1.0)) > 2.7, "its row sends both ramp lengths (%s)" % str(extra))

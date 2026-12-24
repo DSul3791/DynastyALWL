@@ -24,6 +24,7 @@ const TownNotice := preload("res://src/stream/town_notice.gd")   # the town noti
 const TownDevSeed := preload("res://src/stream/town_dev_seed.gd")   # testing only: --dev-town-hamlet (Lane A growth job G4)
 const TownAdminTalk := preload("res://src/stream/town_admin_talk.gd")   # Tom shows an admin the ledger and the work list
 const TownFamily := preload("res://src/stream/town_family.gd")   # NPC families: houses paid off from savings, town news (H1)
+const TownHire := preload("res://src/stream/town_hire.gd")   # G14: players hire a town worker (town_hire.gd)
 const TownWalls := preload("res://src/stream/town_walls.gd")   # the town wall and its gates (G4 slice 2)
 const SurveyLine := preload("res://src/shared/survey_line.gd")   # the log section's planting grid: distance from the road
 const HuntScript := preload("res://src/stream/town_hunt.gd")   # the town hunter (Town trades design T4a)
@@ -46,6 +47,7 @@ var dev_seed = TownDevSeed.new(self)   # testing only (town_dev_seed.gd)
 var dev_hamlet: bool = false   # testing only (--dev-town-hamlet, terrain_server): each settlement (new or saved) becomes a hamlet with a real hall and inn (town_dev_seed.gd)
 var caravan = TownCaravan.new(self)   # the ore wagon's guard job and its bandit toll (town_caravan.gd)
 var family = TownFamily.new(self)   # NPC families (town_family.gd)
+var hire = TownHire.new(self)   # G14: a worker a player hired (town_hire.gd)
 var walls = TownWalls.new(self)   # the town wall and its gates (town_walls.gd)
 var store_dir: String = ""
 var towns: Array = []                # [{id, name, x, z, reserve_m, radius_m, founded_by, founded_s, founded_unix, funds_copper, hall, staff, paid_day, log}]
@@ -619,7 +621,7 @@ func _grow_staff(t: Dictionary) -> void:
 	for role in free:
 		var rows: Array = _rows_of(role)
 
-		if rows.is_empty() or not _has_role(t, role) or mini(int(free[role]), int(was.get(role, 0))) - _role_count(t, role) < int(gc.get("backlog", 3)):
+		if rows.is_empty() or not _has_role(t, role) or mini(int(free[role]), int(was.get(role, 0))) - (_role_count(t, role) - hire.hired_count(t, role)) < int(gc.get("backlog", 3)):   # G14: a hired worker takes no town order
 			continue   # orders beyond the hands (gate review #2798: off shift no order is held, so "nobody holds it" counted them all). The first miners come with the mining stage (_hire_next)
 
 		if role == "miner" and t.has("miners_build"):
@@ -1240,6 +1242,37 @@ func town_of(id: String) -> Dictionary:
 	return {}
 
 
+# G13 clan land: true when at lies on a clan's kept land outside every town circle (server_clans.land_why for a town, wired by terrain_server).
+# Pax skips such spots in his site searches before a costly look; a crew placement there is refused as a player's would be (_others_near).
+var clan_land: Callable   # (Vector3) -> String: why a town may not build at the spot ("" free); unset: no clan land
+
+
+func _on_clan_land(at: Vector2) -> bool:
+	return clan_land.is_valid() and str(clan_land.call(_v3(at))) != ""
+
+
+# G13 clan land upkeep (server_clans PAY, slice 4 item 4): land that lies on a town's reserved land pays its upkeep into that town's funds.
+# The nearest town whose reserve_m holds x, z takes the copper; its name comes back, "" when no town's land holds it.
+func pay_in(x: float, z: float, copper: int, line: String) -> String:
+	var best: Dictionary = {}
+	var best_d: float = INF
+
+	for t in towns:
+		var d: float = Vector2(x - float(t["x"]), z - float(t["z"])).length()
+
+		if d <= float(t.get("reserve_m", 0.0)) and d < best_d:
+			best = t
+			best_d = d
+
+	if best.is_empty() or copper <= 0:
+		return ""
+
+	best["funds_copper"] = int(best.get("funds_copper", 0)) + copper
+	_log(best, line)
+	_dirty = true
+	return str(best.get("name", ""))
+
+
 # A staff member's own place by the hall: its role's offset, workers side by side.
 func stand_spot(rec: Dictionary) -> Vector3:
 	var t: Dictionary = town_of(str(rec["town"]))
@@ -1485,6 +1518,9 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 
 	if not evening_seats.is_empty():
 		TownEvening.leave_seat(self, town_of(str(rec["town"])), str(rec["id"]))   # on shift: the inn seat is free again
+
+	if hire.hired(rec) and not rec.has("store_due"):
+		return hire.plan(town_of(str(rec["town"])), rec, npc)   # G14: he works for the player who hired him, not the order board (a tool fetch first)
 
 	if rec.has("vendor") and paid_today(str(rec["id"])):   # a vendor who moved into the town stocks her shop's shelf in person (town_restock.gd)
 		var t_shop: Dictionary = town_of(str(rec["town"]))
@@ -5463,7 +5499,7 @@ func _seek_sawmill(t: Dictionary) -> void:
 		var ai: int = int(st.get("a", 0))
 		var yi: int = int(st.get("y", 0))
 		var at: Vector2 = end + Vector2.from_angle(TAU * float(ai) / float(n_a)) * r
-		var wet: bool = not water_depth.is_valid() or float(water_depth.call(_v3(at))) >= float(sc.get("wet_m", 0.3))
+		var wet: bool = (not water_depth.is_valid() or float(water_depth.call(_v3(at))) >= float(sc.get("wet_m", 0.3))) and not _on_clan_land(at)   # a clan's paid land: Pax looks on (G13)
 
 		if wet:
 			if tries > 0 and Time.get_ticks_usec() >= stop_at:
@@ -10288,8 +10324,8 @@ func take_order(rec: Dictionary) -> Dictionary:
 func _take_order(rec: Dictionary) -> Dictionary:
 	var t: Dictionary = town_of(str(rec["town"]))
 
-	if t.is_empty():
-		return {}
+	if t.is_empty() or hire.hired(rec):
+		return {}   # G14: a worker a player hired takes no town order
 
 	var id: String = str(rec["id"])
 	var free: Dictionary = {}
@@ -10790,6 +10826,7 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 	if dt_h <= 0.0 or items == null:
 		return
 
+	hire.work(dt_h)   # G14: the hired workers' felling, at each tree
 	_holders = {}
 
 	for t in (working if not working.is_empty() else towns):   # who holds which order, one board read a town (order_of, as it reads it)
