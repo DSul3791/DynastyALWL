@@ -70,3 +70,62 @@ static func amends(items, peer: int, town: Dictionary, what: String = "pay") -> 
 	town["funds_copper"] = int(town.get("funds_copper", 0)) + cost
 	items.sync_reputation(peer)
 	return "The town accepts your amends: %d copper. Start again, and keep the peace." % cost
+
+
+# --- G7 slice 4: the town on a good player's side (plan fun-stuff/G7_SLICE4_PLAN.md) ---
+# The gift book lives in the town row (t.friend_gifts: character key -> {npc id: game day}), so it saves with the towns.
+
+const GIFT_SAY := "Good, thanks to friends like you. Here, take this. For the road."
+const NO_GIFT_SAY := "Good, thank you. Times are lean in town, but it is good to see you."
+const GIVEN_SAY := "Still well, friend. Come and see me tomorrow."
+
+
+# True while this townsperson's view of the player is Friend or better, the player did a deed with this person (own points 1 or more:
+# a town standing alone does not make every townsperson give), and it gave the player nothing today.
+static func gift_ready(items, peer: int, npc_id: String, town: Dictionary, today: int) -> bool:
+	if town.is_empty() or items.rep_town_of(npc_id) == "" or items._rep_own(peer, npc_id) < 1 or not items.rank_reached(items.rep_points(peer, npc_id), "Friend"):
+		return false
+
+	return int(town.get("friend_gifts", {}).get(items.key_of(peer), {}).get(npc_id, -1)) != today
+
+
+# "How are you today?" to a Friend: one friend_gift.item a game day, paid by the town from its funds at worth_copper. The funds keep
+# `keep` copper (a day of wages, as the job board's word job): below it, kind words only.
+static func gift(items, peer: int, npc_id: String, town: Dictionary, today: int, keep: int = 0) -> String:
+	if not gift_ready(items, peer, npc_id, town, today):
+		return GIVEN_SAY
+
+	var cfg: Dictionary = items._rep_cfg.get("friend_gift", {})
+	var worth: int = int(cfg.get("worth_copper", 3))
+	var book: Dictionary = town.get("friend_gifts", {})
+	var row: Dictionary = book.get(items.key_of(peer), {})
+	row[npc_id] = today
+	book[items.key_of(peer)] = row
+	town["friend_gifts"] = book
+
+	if int(town.get("funds_copper", 0)) - worth < keep:
+		return NO_GIFT_SAY
+
+	town["funds_copper"] = int(town["funds_copper"]) - worth
+	items.give_to(peer, str(cfg.get("item", "trail_bread")), 1)
+	return GIFT_SAY
+
+
+# True when the town at the attack (a ServerTown towns row, {} outside every town) should send its guards: the player's standing
+# with that town is Friend or better.
+static func defends(items, peer: int, town: Dictionary) -> bool:
+	return not town.is_empty() and items.rank_reached(items._rep_own(peer, "town:" + str(town.get("id", ""))), "Friend")
+
+
+# The town standing reached Trusted: every player within trusted_say_m hears it, the player too.
+static func trusted_say(items, peer: int, rank: String, town_name: String) -> void:
+	if rank != "Trusted":
+		return
+
+	var at: Variant = items.position_of(peer)
+
+	if at == null:
+		return
+
+	for p in items.peers_near(at, float(items._rep_cfg.get("trusted_say_m", 20.0))):
+		items._say(int(p), "%s is now Trusted in %s." % [items._shown_name(peer), town_name])

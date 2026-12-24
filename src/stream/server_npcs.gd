@@ -654,13 +654,14 @@ func npc_along(origin: Vector3, dir: Vector3, reach: float, accept: Callable) ->
 
 
 # A blow on a townsperson at `at` (ServerItems.town_harm, G7 slice 3): for `seconds` every on-duty town guard within camp_defence raid_m
-# of it comes and stands off it, facing it (_guard_fight; foe id -1: he never strikes a player). The newest spot in reach wins.
+# of it comes and stands off it, facing it (_guard_fight; foe id -1: he never strikes a player). The newest spot in reach wins. A real foe
+# within raid_m of the guard always comes first, so a guard called to an attack on a Friend (G7 slice 4) fights the animal once near it.
 var _warns: Array = []   # [{pos, until}] of recent blows
 
 
-func warn(at: Vector3, seconds: float = 30.0) -> void:
+func warn(at: Vector3, seconds: float = 30.0, reach: float = 0.0) -> void:
 	_warns = _warns.filter(func(w): return float(w["until"]) > _t)
-	_warns.append({"pos": at, "until": _t + seconds})
+	_warns.append({"pos": at, "until": _t + seconds, "reach": reach})   # reach 0: camp_defence raid_m; G7 slice 4: a Friend of the town calls from defend_m
 
 	for npc in npcs.values():
 		if str(npc.get("role", "")) == "guard":
@@ -669,7 +670,7 @@ func warn(at: Vector3, seconds: float = 30.0) -> void:
 
 func _warn_near(at: Vector3, reach: float) -> Dictionary:
 	for i in range(_warns.size() - 1, -1, -1):
-		if float(_warns[i]["until"]) > _t and _flat(_warns[i]["pos"], at) <= reach:
+		if float(_warns[i]["until"]) > _t and _flat(_warns[i]["pos"], at) <= maxf(reach, float(_warns[i].get("reach", 0.0))):
 			return _warns[i]
 
 	return {}
