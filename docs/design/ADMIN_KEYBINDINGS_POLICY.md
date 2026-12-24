@@ -24,7 +24,7 @@ Normal gameplay shortcuts are **J** → Journal Index, **G** → Journal Goals a
 | `admin_rabbit` | **Ctrl+Shift+R** |  |
 | `admin_dig` | **Ctrl+Shift+X** |  |
 | `admin_spyglass` | **Ctrl+Shift+L** |  |
-| `admin_town` | **Ctrl+Shift+T** | Town flag, then town hall (Dave 19 Dec 2026) |
+| `admin_town` | **Ctrl+Shift+T** | Town flag (Dave 19 Dec 2026); the hall before Pax picks it, then the town report (Dave 24 Dec 2026: Pax picks the hall site) |
 | `jitter_test` | **Ctrl+Shift+J** | Releases plain J for the Journal Index |
 | `gpu_probe` | **Ctrl+Shift+P** | Move from Ctrl+Shift+G, now reserved for Fly |
 | `water_hide` | **Ctrl+Shift+F7** | Already compliant; preserve |
