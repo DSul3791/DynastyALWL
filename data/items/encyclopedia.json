@@ -346,7 +346,6 @@
 				"Harvested from wild apple"
 			],
 			"used_for": [
-				"Used in Baked apples",
 				"Used in Fruit leather"
 			],
 			"obtainable_now": true
@@ -740,7 +739,6 @@
 				"Harvested from hazel"
 			],
 			"used_for": [
-				"Used in Hazelnut butter",
 				"Used in Nut paste",
 				"Used in Roasted hazelnuts",
 				"Used in Unbaked trail bread"
@@ -1789,7 +1787,6 @@
 				"Used in Chamomile tea (duskmallow)",
 				"Used in Concrete",
 				"Used in Fish soup",
-				"Used in Fruit juice",
 				"Used in Garden stew",
 				"Used in Hag willow bark tea",
 				"Used in Hedgerow cordial",
@@ -3790,6 +3787,7 @@
 			"used_for": [
 				"Used in Baked potato",
 				"Used in Berry pie",
+				"Used in Berry tart",
 				"Used in Egg and nettle fry",
 				"Used in Hearty pottage",
 				"Used in Hearty pottage (cooking pot)",
@@ -4404,9 +4402,9 @@
 		"baked_apples": {
 			"name": "Baked apples",
 			"kind": "food",
-			"description": "Crab apples baked sweet in the oven.",
+			"description": "Apples baked sweet in the oven.",
 			"how_to_get": [
-				"Make at the Oven: 3 Crab apples, 1 Honey. Makes 2."
+				"Make at the Oven: 3 Apples, 1 Honey. Makes 2."
 			],
 			"used_for": [
 				"Used in Dessert platter"
@@ -5948,6 +5946,7 @@
 			"used_for": [
 				"Used in Banana fritter batter",
 				"Used in Berry pie",
+				"Used in Berry tart",
 				"Used in Hearty pottage",
 				"Used in Hearty pottage (cooking pot)",
 				"Used in Unbaked apple pie",
@@ -7597,9 +7596,9 @@
 		"hazelnut_butter": {
 			"name": "Hazelnut butter",
 			"kind": "food",
-			"description": "Hazelnuts ground to a rich paste.",
+			"description": "Roasted hazelnuts ground fine on the quern to a rich paste.",
 			"how_to_get": [
-				"Make at the Campfire pot: 3 Hazelnuts."
+				"Make at the Hand mill: 3 Roasted hazelnuts."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -11824,9 +11823,9 @@
 		"fruit_juice": {
 			"name": "Fruit juice",
 			"kind": "food",
-			"description": "Fresh fruit crushed with a little water. Quenches thirst and gives a little strength.",
+			"description": "Fresh fruit crushed and pressed. Quenches thirst and gives a little strength.",
 			"how_to_get": [
-				"Make at the Food preparation table: 3 Fruit, 1 Water."
+				"Make at the Food preparation table: 3 Fruit."
 			],
 			"used_for": [],
 			"obtainable_now": true

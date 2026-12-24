@@ -120,7 +120,7 @@
 		{
 			"id": "fruit_store",
 			"title": "Store food for winter",
-			"hint": "A winter lasts 91 days and you eat about 2,500 kcal a day: about 2,000 apples' worth. Pick fruit in season (July to November) and dry, smoke or salt what will not keep, then open your food store with F and put food in until 1,000 are stored. Later a Storage barrel holds the most. Keeping apples, winter pears and dried or smoked food last into spring; cherries and plums do not.",
+			"hint": "A winter lasts 91 days and you eat about 2,500 kcal a day: as much food as about two thousand apples. Pick fruit in season (July to November) and dry, smoke or salt what will not keep, then open your food store with F and put food in until 1,000 are stored. Later a Storage barrel holds the most. Keeping apples, winter pears and dried or smoked food last into spring; cherries and plums do not.",
 			"after": [
 				"food_basket",
 				"berries"
