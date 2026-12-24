@@ -103,6 +103,7 @@ func setup(dir: String) -> void:
 	store_dir = dir
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(CFG_PATH)) if FileAccess.file_exists(CFG_PATH) else null
 	cfg = parsed if parsed is Dictionary else {}
+	_apply_town_list()
 
 	if cfg.has("houses") and cfg.has("works"):   # the houses' works rows, house_1 .. house_<max> (one plan, one order each)
 		var most: int = int(cfg["houses"].get("max", 0))
@@ -114,6 +115,23 @@ func setup(dir: String) -> void:
 			cfg["works"]["house_%d" % n] = cfg["houses"].get("works", {})
 
 	_load()
+
+
+# The starter-town list (Dave 24 Dec 2026, TOWN_PLAN_REVIEW.md problem 8, pick D4; coordinator 24 Dec: Dave's R-NPC-TOWN-BUILD-ORDER ladder kept
+# for its 8 works, the gatherer's shop right after the warehouse): town_list.rows [works, prio, trigger, why] in build order. Each row's prio
+# becomes its works' prio ("houses": houses.works, "farm": the farm block), so the ladder is read from one list.
+func _apply_town_list() -> void:
+	for row in cfg.get("town_list", {}).get("rows", []):
+		var w: String = str(row[0])
+
+		if w == "houses" and cfg.has("houses"):
+			var hw: Dictionary = cfg["houses"].get("works", {})
+			hw["prio"] = int(row[1])
+			cfg["houses"]["works"] = hw
+		elif w == "farm" and cfg.has("farm"):
+			cfg["farm"]["prio"] = int(row[1])
+		elif cfg.get("works", {}).has(w):
+			cfg["works"][w]["prio"] = int(row[1])
 
 
 func _now() -> float:
@@ -548,6 +566,14 @@ func _ledger_buildings(t: Dictionary) -> Array:
 				status = "leased"
 
 		rows.append([str(job.get("name", job.get("id", ""))), status, all - left, all])
+
+	var seen: Array = (t.get("jobs", []) as Array).map(func(j): return str(j.get("works", "")))
+
+	for row in cfg.get("town_list", {}).get("rows", []):   # the starter list's works with no order yet: planned
+		var w: String = str(row[0])
+
+		if cfg.get("works", {}).has(w) and not seen.has(w) and not (t.get("works", []) as Array).has(w):
+			rows.append([str(cfg["works"][w].get("name", w)), "planned", 0, 0])
 
 	for road in t.get("roads", []):
 		if not road is Dictionary:

@@ -2568,6 +2568,24 @@ class ForageItems extends FakeGather:
 		return []
 
 
+# The starter-town list (Dave 24 Dec 2026, TOWN_PLAN_REVIEW.md problem 8; coordinator picks): the ladder read from town_list.
+func _test_town_list() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var rows: Array = town.cfg.get("town_list", {}).get("rows", [])
+	var rising: bool = rows.size() >= 10
+
+	for i in range(1, rows.size()):
+		rising = rising and int(rows[i][1]) > int(rows[i - 1][1])
+
+	check(rising, "the town list's prios rise down the list (%d rows)" % rows.size())
+	var names: Array = rows.map(func(r): return str(r[0]))
+	check(names.slice(0, 9) == ["town_hall", "inn", "sawmill", "warehouse", "gatherer_shop", "blacksmith", "kiln", "smelter", "pavilion"],
+		"Dave's ladder kept; the gatherer's shop right after the warehouse (%s)" % str(names.slice(0, 9)))
+	check(int(town.cfg["works"]["gatherer_shop"]["prio"]) == 451 and int(town.cfg["works"]["blacksmith"]["prio"]) == 457 and int(town.cfg["works"]["warehouse"]["prio"]) == 445 and int(town.cfg["houses"]["works"]["prio"]) == 470
+		and int(town.cfg["works"].get("house_1", {}).get("prio", 0)) == 470 and int(town.cfg["farm"]["prio"]) == 485, "each row's prio is its works' prio at load")
+
+
 # Tom's ledger, the data side (Dave 24 Dec 2026; TOWN_PLAN_REVIEW.md problem 7): four pages as rows, and the text in the town report.
 func _test_ledger_pages() -> void:
 	var made: Array = _make()
@@ -2598,7 +2616,9 @@ func _test_ledger_pages() -> void:
 	t["funds_copper"] = 427   # a tool sold for 15 with no book row
 	town._book_balance(t)
 	check((t["book"] as Array).size() == 2 and (t["book"][1] as Array).slice(1) == ["other", "", 0, "", 15], "one other row of +15 balances the book (review #3070) (%s)" % str(t["book"]))
-	check((p.get("buildings", []) as Array) == [["the town hall", "under construction", 1, 4], ["the inn", "planned", 0, 1], ["River Rd", "under construction", 1, 2]], "the buildings page (%s)" % str(p.get("buildings")))
+	var bl: Array = p.get("buildings", [])
+	check(bl.slice(0, 2) == [["the town hall", "under construction", 1, 4], ["the inn", "planned", 0, 1]] and bl.back() == ["River Rd", "under construction", 1, 2]
+		and bl.has([str(town.cfg["works"]["sawmill"].get("name", "sawmill")), "planned", 0, 0]), "the buildings page; the town list's sawmill with no order yet: planned (%s)" % str(bl))
 	check((p.get("staff", []) as Array).size() == 1 and str(p["staff"][0][0]) == "Ivo" and str(p["staff"][0][3]) == "camp" and int(p["staff"][0][4]) == 30, "the staff page (%s)" % str(p.get("staff")))
 	var said: String = town._ledger_said(t)
 	check(said.contains("Tom's ledger, accounts: funds 427") and said.contains("sale | 20 log | hob | +60") and said.contains("the town hall | under construction | 1 of 4"), "the town report shows the pages (funds 427 after the tool sale) (%s)" % said)
@@ -5758,6 +5778,7 @@ func _init() -> void:
 	_test_forage_day1()
 	_test_quota()
 	_test_ledger_pages()
+	_test_town_list()
 	_test_trade_quarter()
 	_test_trades()
 	_test_bake()
