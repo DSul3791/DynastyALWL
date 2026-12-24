@@ -104,7 +104,7 @@ E5. **Map, bridge and boat goals.** Done 22 Dec 2026 (round 2, thread "Build app
 14. **Housekeeping.** Do not delete anything without permission.
     - Old Lane A clones `testlane_a4` and `testlane_a6` are on Dave's PC (`E:\Software\godotDev`). **Dave only**: delete them, or let Lane A delete them.
 15. **Hot ground.** Done (coordinator decision, 19 Dec 2026): on hot desert sand on a hot day thirst runs 1.25x faster, and a cactus within 1 m pricks for 2 health every 3 s, never below 10 (warmth.json hot_ground). Not yet played. (Old W6.)
-16. **Shop-open lines name goods no longer sold.** Done 24 Dec 2026: Durgrim says "Picks, lamps, ore and ingots." and Ithren "Axes, saws, logs and firewood." (their stock after #3007); both voice clips remade with Kokoro, the old two removed.
+16. **Shop-open lines name goods no longer sold.** Done 24 Dec 2026: Durgrim says "Picks, lamps, ore and ingots." and Ithren "Axes, saws, logs and firewood." (their stock after #3007); both voice clips remade with Kokoro.
 
 ## Town runs itself (after the open mechanical work)
 
