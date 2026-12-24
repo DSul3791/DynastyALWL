@@ -22,6 +22,10 @@ extends RefCounted
 # line), sows each again from its own returned seed in season, and carries the crops to her store at hire.carry_kg. A full store: he keeps
 # the carry and waits. The contract ends after its days or by "Go back to town" (whole days not begun are paid back); carry that does not fit
 # goes on goods piles by the store, kept for her as the log piles. Bed and store ids are never saved (they change over a restart).
+# Slice 3 (plan /mnt/project-files/design/G14_S3_GARDEN_WATER_PLAN.md): he also waters. With no ripe crop to pick and nothing to carry, he takes
+# a water container (hire.water_containers) from her store, fills it at fresh open water within hire.water_m of the garden (found once, saved by
+# place), and pours it on her driest bed below the damp line (crops.json wet_min_pct) until it is damp, as a player pours. The container goes
+# back to her store at the end.
 # Read by src/stream/server_town.gd.
 
 var _host: WeakRef   # ServerTown holds this helper: a weak link back, so the two never keep each other alive
@@ -289,11 +293,16 @@ func _garden_here(peer: int, key: String, rec: Dictionary) -> String:
 	hire["garden"] = [snappedf(at.x, 0.1), snappedf(at.z, 0.1)]
 	hire["store"] = [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01)]
 
-	for k in ["at", "deliver", "full"]:
+	for k in ["at", "deliver", "full", "wgo", "wbed", "water", "no_water"]:
 		hire.erase(k)
 
+	var w: Vector3 = town.items.crew_fresh_water_near(at, float(_hc().get("water_m", 60.0)))
+
+	if w != Vector3.INF:
+		hire["water"] = [snappedf(w.x, 0.1), snappedf(w.z, 0.1)]
+
 	town._dirty = true
-	return "I work your %d %s here and put the crops in your chest." % [beds.size(), "bed" if beds.size() == 1 else "beds"]
+	return "I work your %d %s here and put the crops in your chest.%s" % [beds.size(), "bed" if beds.size() == 1 else "beds", " I water them from the water nearby when they are dry." if w != Vector3.INF else ""]
 
 
 # The tool classes he has, not broken.
@@ -438,6 +447,9 @@ func garden_step(t: Dictionary, rec: Dictionary) -> void:
 	for wcls in worn:
 		town._wear(t, {"kind": "farm", "workers": [str(rec["id"])]}, 1.0, str(wcls))
 
+	if done > 0 or next != Vector2.INF or not (hire["carry"] as Array).is_empty():
+		hire.erase("wgo")   # ripe crops first (slice 3 rule 5): a water errand starts again after them
+
 	if done > 0:
 		town._dirty = true
 
@@ -451,6 +463,100 @@ func garden_step(t: Dictionary, rec: Dictionary) -> void:
 		town._dirty = true
 	elif not (hire["carry"] as Array).is_empty():
 		_to_store(hire)
+	else:
+		_water_step(rec, garden)
+
+
+# Slice 3: one watering step, at his spot. wgo: "get" (at her store: take a container), "fill" (at the water), "pour" (at bed wbed).
+func _water_step(rec: Dictionary, garden: Vector3) -> void:
+	var hire: Dictionary = rec["hired"]
+	var key: String = str(hire["key"])
+	var go: String = str(hire.get("wgo", ""))
+
+	if go == "get":
+		var box: int = _store(key, Vector3(float(hire["store"][0]), float(hire["store"][1]), float(hire["store"][2])), 1.5)
+
+		for item in _hc().get("water_containers", ["bucket"]):
+			if box >= 0 and int(town.items.crew_store_take(box, str(item), 1)) == 1:
+				hire["vessel"] = str(item)
+				hire["ml"] = 0
+				break
+
+		hire.erase("wgo")
+		hire.erase("at")
+
+		if not hire.has("vessel") and not bool(hire.get("said_vessel", false)):
+			hire["said_vessel"] = true
+			_say(rec, "Put a bucket in your chest and I water your beds too.")
+
+		town._dirty = true
+		return
+
+	if go == "fill":
+		hire["ml"] = int(town.items.crew_container_ml(str(hire["vessel"])))
+		hire.erase("wgo")
+		hire.erase("at")
+		town._dirty = true
+		return
+
+	if go == "pour":
+		var target: Vector2 = Vector2(float(hire["wbed"][0]), float(hire["wbed"][1]))
+
+		for bed in _beds(key, garden, float(_hc().get("garden_m", 12.0))):
+			if Vector2(bed[1].x, bed[1].z).distance_to(target) < 0.5:
+				hire["ml"] = maxi(int(hire.get("ml", 0)) - int(town.items.crew_water_bed(int(bed[0]), int(hire.get("ml", 0)), key)), 0)
+				break
+
+		hire.erase("wgo")
+		hire.erase("at")
+		town._dirty = true
+		return
+
+	# Not on an errand: the next one, if a bed is dry.
+	var dry: Array = _driest_dry(key, garden)
+
+	if dry.is_empty():
+		return
+
+	if not hire.has("water"):
+		if not bool(hire.get("no_water", false)):
+			hire["no_water"] = true
+			_say(rec, "No fresh water near your garden. The rain must water it.")
+
+		return
+
+	if not hire.has("vessel"):
+		if not bool(hire.get("said_vessel", false)):
+			hire["wgo"] = "get"
+			hire["at"] = [float(hire["store"][0]), float(hire["store"][2])]
+			town._dirty = true
+
+		return
+
+	if int(hire.get("ml", 0)) <= 0:
+		hire["wgo"] = "fill"
+		hire["at"] = [float(hire["water"][0]), float(hire["water"][1])]
+	else:
+		hire["wgo"] = "pour"
+		hire["wbed"] = [snappedf(dry[1].x, 0.1), snappedf(dry[1].z, 0.1)]
+		hire["at"] = hire["wbed"].duplicate()
+
+	town._dirty = true
+
+
+# Her driest bed with a crop below the damp line: [world id, position], [] for none.
+func _driest_dry(key: String, garden: Vector3) -> Array:
+	var best: Array = []
+	var low: float = INF
+
+	for bed in _beds(key, garden, float(_hc().get("garden_m", 12.0))):
+		var wet: Array = town.items.crew_bed_water(int(bed[0]), key)
+
+		if wet.size() >= 2 and float(wet[0]) < float(wet[1]) and float(wet[0]) < low:
+			low = float(wet[0])
+			best = bed
+
+	return best
 
 
 func _to_store(hire: Dictionary) -> void:
@@ -462,6 +568,10 @@ func _to_store(hire: Dictionary) -> void:
 # At the contract's end: the carry into her store; what does not fit onto goods piles by it, kept for her (as the log piles: t.hire_piles).
 func _garden_leave(rec: Dictionary) -> void:
 	var hire: Dictionary = rec["hired"]
+
+	if hire.has("vessel"):
+		_carry_add(hire, str(hire["vessel"]), 1)   # slice 3: her container goes back with the crops
+		hire.erase("vessel")
 
 	if (hire.get("carry", []) as Array).is_empty() or not hire.has("store"):
 		return

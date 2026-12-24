@@ -148,6 +148,36 @@ class Items:
 	func crew_item_kg(item_id: String) -> float:
 		return 0.1 if item_id.ends_with("_seeds") else 0.2
 
+	var water_at: Vector3 = Vector3.INF   # slice 3: crew_fresh_water_near's answer
+	var moist: Dictionary = {}            # bed id -> moisture % (a bed in it has a crop); 1 L = 1 %
+
+	func crew_fresh_water_near(_at: Vector3, _r: float) -> Vector3:
+		return water_at
+
+	func crew_bed_water(id: int, owner: String) -> Array:
+		var b: Array = _bed(id)
+		return [] if b.is_empty() or str(b[2]) != owner or not moist.has(id) else [float(moist[id]), 25.0]
+
+	func crew_water_bed(id: int, ml: int, owner: String) -> int:
+		var b: Array = _bed(id)
+		if b.is_empty() or str(b[2]) != owner or not moist.has(id):
+			return 0
+		var poured: int = mini(ml, 8000)
+		moist[id] = float(moist[id]) + float(poured) / 1000.0
+		return poured
+
+	func crew_container_ml(item_id: String) -> int:
+		return 8000 if item_id == "bucket" else 0
+
+	func crew_store_take(id: int, item_id: String, count: int) -> int:
+		for b in stores:
+			if int(b[0]) == id:
+				var n: int = mini(count, int(b[5].get(item_id, 0)))
+				b[5][item_id] = int(b[5].get(item_id, 0)) - n
+				b[4] = int(b[4]) + n
+				return n
+		return 0
+
 	func crew_store_add(id: int, item_id: String, count: int) -> int:
 		for b in stores:
 			if int(b[0]) == id:
@@ -386,6 +416,46 @@ func _init() -> void:
 	town.hire.talk(2, "hw_1", "gpay_1")
 	check(JSON.parse_string(JSON.stringify(town.staff["hw_1"]["hired"])) != null and not str(town.staff["hw_1"]["hired"]).contains("Object"), "the garden contract is plain values")
 	town.hire.end(town.staff["hw_1"], "")
+
+	# 7. Slice 3 (G14_S3_GARDEN_WATER_PLAN.md): he waters her dry beds with her bucket from fresh water.
+	items.beds = [[74, "small_garden_plot", "finn", Vector3(300.0, 10.0, 300.0), [["carrot", 1, Vector3(300.0, 10.0, 300.0)]]], [75, "small_garden_plot", "finn", Vector3(303.0, 10.0, 300.0), [["carrot", 1, Vector3(303.0, 10.0, 300.0)]]], [76, "small_garden_plot", "ola", Vector3(301.0, 10.0, 302.0), [["carrot", 1, Vector3(301.0, 10.0, 302.0)]]]]
+	items.moist = {74: 10.0, 75: 20.0, 76: 5.0}
+	items.stores = [[80, "chest", "finn", Vector3(304.0, 10.0, 296.0), 50, {}]]
+	items.goods.clear()
+	items.said.clear()
+	town.staff["hw_1"]["paid_day"] = town._day(town._now())
+	town.hire.talk(2, "hw_1", "gpay_1")
+	check(not town.hire.talk(2, "hw_1", "garden").contains("water"), "no fresh water near: he does not offer to water")
+	for k in 4:
+		var ws: Vector2 = town.hire._spot(town.staff["hw_1"]["hired"])
+		npcs.npcs["hw_1"]["pos"] = Vector3(ws.x, 10.0, ws.y)
+		town.hire.work(1.0 / 30.0)
+	check(items.said.filter(func(x): return str(x[1]).contains("No fresh water")).size() == 1 and float(items.moist[74]) == 10.0, "no water: one line, no watering")
+	items.water_at = Vector3(320.0, 10.0, 300.0)
+	check(town.hire.talk(2, "hw_1", "garden").contains("I water them"), "fresh water near: he says he waters")
+	for k in 6:
+		var ws: Vector2 = town.hire._spot(town.staff["hw_1"]["hired"])
+		npcs.npcs["hw_1"]["pos"] = Vector3(ws.x, 10.0, ws.y)
+		town.hire.work(1.0 / 30.0)
+	check(items.said.filter(func(x): return str(x[1]).contains("Put a bucket")).size() == 1 and float(items.moist[74]) == 10.0, "no bucket in his chest: one line, no watering")
+	town.hire.end(town.staff["hw_1"], "")
+	town.staff["hw_1"]["paid_day"] = town._day(town._now())
+	items.stores[0][5]["bucket"] = 1
+	items.said.clear()
+	town.hire.talk(2, "hw_1", "gpay_1")
+	town.hire.talk(2, "hw_1", "garden")
+	var went_water: bool = false
+	for k in 30:
+		var ws: Vector2 = town.hire._spot(town.staff["hw_1"]["hired"])
+		went_water = went_water or ws.distance_to(Vector2(320.0, 300.0)) < 0.5
+		npcs.npcs["hw_1"]["pos"] = Vector3(ws.x, 10.0, ws.y)
+		town.hire.work(1.0 / 30.0)
+		if k == 3:
+			check(int(items.stores[0][5].get("bucket", 0)) == 0 and str(town.staff["hw_1"]["hired"].get("vessel", "")) == "bucket", "he takes the bucket from the chest")
+	check(went_water and float(items.moist[74]) >= 25.0 and float(items.moist[75]) >= 25.0 and float(items.moist[74]) < 33.0, "he fills at the water and pours until each dry bed is damp, driest first (%s)" % str(items.moist))
+	check(float(items.moist[76]) == 5.0, "ola's dry bed beside his is left")
+	town.hire.end(town.staff["hw_1"], "")
+	check(int(items.stores[0][5].get("bucket", 0)) == 1, "at the end the bucket goes back in the chest")
 
 	town.hire.talk(1, "hw_0", "pay_25")
 	town._dirty = true
