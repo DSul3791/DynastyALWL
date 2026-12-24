@@ -126,6 +126,8 @@ The planner keeps one job board per town. Workers take orders from the board. Th
 
 ### Build order (Dave 22 Dec 2026, R-NPC-TOWN-BUILD-ORDER)
 
+**Starter-town list (Dave 24 Dec 2026, TOWN_PLAN_REVIEW.md problem 8; coordinator picks 24 Dec 2026):** town.json `town_list.rows` holds the ladder in build order, one row per works: [works, prio, trigger, why]. At load each row's prio becomes its works' prio (`houses`: houses.works; `farm`: the farm block); the prios rise down the list. Order: hall, inn, sawmill, warehouse, gatherer's shop (its lot needs the warehouse lot), smithy, kiln, smelter, pavilion (Dave's 22 Dec ladder kept), handcart, houses, farm, hunter, butcher, baker, tanner, temple, job board. Before these come the foragers and camp (day 1), the centre paths, the yard and the first 200 m of the main roads. Each works' lot order runs at its prio - 5, so the list keeps 5 between a works and the next (gatherer's shop 451, smithy 457, kiln 458, smelter 459, pavilion 465, handcart 466). Tom's ledger lists a row with no order yet as planned. Needs-driven rows come later.
+
 Dave: "make sure things are built in the correct order from now on". The rule and the ladder below are the thread's reading of his words (open to his change). A worker takes the free order with the lowest prio each morning. A low prio number is built first.
 
 **Rule:**
@@ -449,8 +451,22 @@ The town funds pay for all town work. The manager keeps the funds.
 
 **Other rules:**
 
-- No money at shift start: the unpaid staff stay home. Work stops until the funds come back.
+- The town account (Dave 24 Dec 2026; TOWN_PLAN_REVIEW.md problem 1, picks D1, Q6, Q7; town.json `pay.account`): each staff wage goes into the staff member's town account each work day. No coin moves. Meals (the larder at `day.meals_copper`; Marga only when the larder is empty, paid in coin from the funds) and the bed (inn night, mortgage) come off the account. The account never goes below zero; the rest is the town's cost (`town_cost`). Cash-out: a staff member with `pay.cashout_min` on the account and a purse below `pay.shop_min` asks Tom. Tom pays up to one day's wage a day, only from the funds above the tools reserve, the largest account first. No interest. Tradespeople with a shop keep their purse and overdraft; the foragers on a wage are on the account. So work never stops for coin. The funds get coin from sales and pay only outside buys and cash-outs. The "Worker wage out" row above is now credit, not coin.
+- Trades wait for food (TOWN_PLAN_REVIEW.md problem 9 step 4): Tom hires a trade (`_hire_trade`) only when the larder holds `forage.trade_larder_days` (3) days of meals for the whole staff.
+- `pay.account` false (fallback): with no coin at the pay, the staff work on and the town owes the wage (`owed_copper`, #3064).
 - Later: the town takes paid jobs from players. Later: players found towns with money and materials.
+
+## Quotas and the day's mode
+
+Dave 24 Dec 2026: a wood quota, then gathering, then a builders' day (TOWN_PLAN_REVIEW.md problem 6, pick D3: computed). town.json `quota`.
+
+1. Each pay-day morning Tom counts each `quota.a_day` good. Logs: the yard's log piles and the loggers' roadside piles. Other goods: the yard, the crates and the piles by the fire. The count is `t.inventory` (good: [have, quota]).
+2. A good's quota = what the next `quota.next_builds` (3) open build orders still need of it (parts as raw goods, lumber as logs) + `quota.days` (7) x `quota.a_day`.
+3. Logs under quota: work as before.
+4. Logs at quota: the log orders wait. The workers take the gather order: `quota.gather` goods (sticks, loose stones, leaves, straw, plant fibre; Dave 24 Dec 2026: rocks and leaves too) by hand onto the yard's goods piles, the good furthest under quota first. Seeds wait for the seed slice.
+4a. When the mode holds an order, its workers put it down and take another. No count before the yard is done.
+5. Logs and every good at quota, with a build order open: a builders' day. The log and gather orders wait; the workers take the build orders.
+6. Logs over quota go on Tom's daily sale, on top of `sell_logs_a_day`.
 
 ## Town economy and town shops
 

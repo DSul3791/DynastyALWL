@@ -582,11 +582,13 @@ func _town_by_board(id: String) -> Dictionary:
 	return {}
 
 
-# The page's entries in order: the jobs (crew, word, delivery; at most page_jobs and room for the rest), then one Notices entry (the
-# listed givers, the tame-horse buyer, the posters) when there are any.
+# The page's entries in order: the jobs (crew, word, delivery; at most page_jobs and room for the rest), the contest, the island records
+# (G10 slice 4, while there are any), then one Notices entry (the listed givers, the tame-horse buyer, the posters).
 func _entries(t: Dictionary) -> Array:
 	var out: Array = []
-	var room: int = mini(int(_bc().get("page_jobs", 6)), MAX_CHOICES - 2)   # the talk window shows MAX_CHOICES: Notices and Leave keep theirs
+	var contest: bool = contests != null and contests.open_for_entry(t)
+	var records: bool = _records() != ""
+	var room: int = mini(int(_bc().get("page_jobs", 6)), MAX_CHOICES - 2 - int(contest) - int(records))   # the talk window shows MAX_CHOICES: contest, records, Notices and Leave keep theirs
 	var order: Array = ["crew", "word", "deliver"]
 	var jobs: Array = (_book(t)["jobs"] as Array).duplicate()
 	jobs.sort_custom(func(a, b): return order.find(str(a["kind"])) < order.find(str(b["kind"])))
@@ -600,8 +602,11 @@ func _entries(t: Dictionary) -> Array:
 		if out.size() < room and not _stale(j, today):
 			out.append({"kind": str(j["kind"]), "job": str(j["id"])})
 
-	if contests != null and contests.open_for_entry(t):
+	if contest:
 		out.append({"kind": "contest"})
+
+	if records:
+		out.append({"kind": "records"})
 
 	out.append({"kind": "notices"})
 	return out
@@ -611,6 +616,9 @@ func _entries(t: Dictionary) -> Array:
 # Edda's work, the tame-horse buyer when her pen has room, the posters of built buildings.
 func notices(t: Dictionary, peer: int) -> Array:
 	var out: Array = _news(t) + TownNotice.lines(town, t)   # the news, then the town notice (F3: every player reads what the town does and needs)
+
+	if town.get("items") != null and town.items != null and town.items.has_method("trophy_news"):
+		out.append_array(town.items.trophy_news())   # new island records of the last notice_days game days (G10 slice 4)
 
 	for row in _bc().get("listed", []):
 		out.append(str(row.get("text", "")))
@@ -631,6 +639,11 @@ func notices(t: Dictionary, peer: int) -> Array:
 			out.append(str(_bc()["posters"][w]).replace("{town}", str(t.get("name", "the town"))))
 
 	return out
+
+
+# The island records page (server_items.trophy_page, G10 slice 4): "" while there are none.
+func _records() -> String:
+	return str(town.items.trophy_page()) if town.get("items") != null and town.items != null and town.items.has_method("trophy_page") else ""
 
 
 func _news(t: Dictionary) -> Array:
@@ -669,7 +682,7 @@ func _show_list(peer: int, t: Dictionary, page: Dictionary) -> void:
 		labels.append(_label(t, e))
 
 	labels.append("Leave")
-	var jobs: int = (page["list"] as Array).filter(func(e): return str(e["kind"]) != "notices").size()
+	var jobs: int = (page["list"] as Array).filter(func(e): return not str(e["kind"]) in ["notices", "records"]).size()
 	_say(peer, str(page["id"]), "The job board of %s. %s" % [str(t.get("name", "the town")), "Pick a job to read it." if jobs > 0 else "No town jobs today. Read the notices."], labels, false)
 
 
@@ -692,6 +705,9 @@ func _label(t: Dictionary, e: Dictionary) -> String:
 	if kind == "contest":
 		return "Town contest"
 
+	if kind == "records":
+		return str(_bc().get("records_label", "Island records"))
+
 	return "Notices"
 
 
@@ -705,6 +721,11 @@ func _show_entry(peer: int, t: Dictionary, page: Dictionary) -> void:
 		page["list"] = _entries(t)
 		page["at"] = -1
 		_show_list(peer, t, page)
+		return
+
+	if kind == "records":
+		var text: String = _records()
+		_say(peer, id, text if text != "" else str(_bc().get("records_none", "No island records yet.")), ["Back to the board"], false)
 		return
 
 	if kind == "contest" and contests != null:

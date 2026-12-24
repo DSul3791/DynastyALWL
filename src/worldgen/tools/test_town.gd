@@ -491,6 +491,7 @@ func _walk(town, npcs, ids: Array) -> void:
 
 
 var startup_cfg: Dictionary = {}
+var quota_cfg: Dictionary = {}   # town.json quota, taken out in _make (_test_quota)
 var forage_cfg: Dictionary = {}   # town.json forage, taken out in _make (the food gatherer has its own test, _test_forage)
 
 
@@ -2567,6 +2568,116 @@ class ForageItems extends FakeGather:
 		return []
 
 
+# The starter-town list (Dave 24 Dec 2026, TOWN_PLAN_REVIEW.md problem 8; coordinator picks): the ladder read from town_list.
+func _test_town_list() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var rows: Array = town.cfg.get("town_list", {}).get("rows", [])
+	var rising: bool = rows.size() >= 10
+
+	for i in range(1, rows.size()):
+		rising = rising and int(rows[i][1]) > int(rows[i - 1][1])
+
+	check(rising, "the town list's prios rise down the list (%d rows)" % rows.size())
+	var names: Array = rows.map(func(r): return str(r[0]))
+	check(names.slice(0, 9) == ["town_hall", "inn", "sawmill", "warehouse", "gatherer_shop", "blacksmith", "kiln", "smelter", "pavilion"],
+		"Dave's ladder kept; the gatherer's shop right after the warehouse (%s)" % str(names.slice(0, 9)))
+	check(int(town.cfg["works"]["gatherer_shop"]["prio"]) == 451 and int(town.cfg["works"]["blacksmith"]["prio"]) == 457 and int(town.cfg["works"]["warehouse"]["prio"]) == 445 and int(town.cfg["houses"]["works"]["prio"]) == 470
+		and int(town.cfg["works"].get("house_1", {}).get("prio", 0)) == 470 and int(town.cfg["farm"]["prio"]) == 485, "each row's prio is its works' prio at load")
+
+
+# Tom's ledger, the data side (Dave 24 Dec 2026; TOWN_PLAN_REVIEW.md problem 7): four pages as rows, and the text in the town report.
+func _test_ledger_pages() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var lf: FakeItems = FakeItems.new()
+	town.items = lf
+	lf.piles = {905: 4}
+	town.cfg["pay"]["account"] = true
+	var t: Dictionary = {"camp_piles": {"twine": 905}, "id": "lg", "name": "Ledger Town", "x": 20000.0, "z": 5000.0, "staff": ["lg_w"], "log": [], "funds_copper": 412, "town_cost": 14, "works": [], "founded_unix": 1, "hall": null,
+		"inventory": {"log": [40, 16], "stick": [3, 21], "straw": [20, 18]},
+		"jobs": [{"id": "lg_hall", "kind": "build", "name": "the town hall", "state": "working", "workers": [], "after": [], "prio": 300, "site": 77, "sites": [[78], [79]], "all_sites": 4, "works": "hall"},
+			{"id": "lg_inn", "kind": "build", "name": "the inn", "state": "open", "workers": [], "after": [], "prio": 310, "site": -1, "sites": []},
+			{"id": "lg_fresh_1", "kind": "road", "name": "River Rd 1", "state": "done", "workers": [], "after": []},
+			{"id": "lg_fresh_2", "kind": "road", "name": "River Rd 2", "state": "open", "workers": [], "after": []}],
+		"roads": [{"name": "River Rd", "to": "fresh", "points": []}]}
+	town.towns = [t]
+	town.staff = {"lg_w": {"id": "lg_w", "town": "lg", "name": "Ivo", "role": "worker", "account_copper": 30, "account_in": 63, "account_out": 21, "cashed_out": 12}}
+	town._book(t, "sale", "log", 20, "hob", 60)
+	var p: Dictionary = town.ledger_pages(t)
+	var a: Dictionary = p.get("accounts", {})
+	check(int(a.get("funds", 0)) == 412 and int(a.get("accounts_total", 0)) == 30 and int(a.get("town_cost", 0)) == 14 and (a.get("book", []) as Array).size() == 1
+		and (a["book"][0] as Array).slice(1) == ["sale", "log", 20, "hob", 60] and (a.get("staff", []) as Array) == [["Ivo", "worker", 30, 63, 21, 12]], "the accounts page: funds, the coin row, the staff account (%s)" % str(a))
+	check((p.get("inventory", []) as Array) == [["log", 40, 16, "over"], ["stick", 3, 21, "short"], ["straw", 20, 18, "enough"], ["twine", 4, -1, ""]],
+		"the inventory page: short, enough, over; the twine by the fire with no quota (%s)" % str(p.get("inventory")))
+	check(int((a.get("totals", {}) as Dictionary).get("sale", 0)) == 60, "totals since the founding: sales 60")
+	town._book_balance(t)
+	check((t["book"] as Array).size() == 1, "the book balances to the funds: no other row")
+	t["funds_copper"] = 427   # a tool sold for 15 with no book row
+	town._book_balance(t)
+	check((t["book"] as Array).size() == 2 and (t["book"][1] as Array).slice(1) == ["other", "", 0, "", 15], "one other row of +15 balances the book (review #3070) (%s)" % str(t["book"]))
+	var bl: Array = p.get("buildings", [])
+	check(bl.slice(0, 2) == [["the town hall", "under construction", 1, 4], ["the inn", "planned", 0, 1]] and bl.back() == ["River Rd", "under construction", 1, 2]
+		and bl.has([str(town.cfg["works"]["sawmill"].get("name", "sawmill")), "planned", 0, 0]), "the buildings page; the town list's sawmill with no order yet: planned (%s)" % str(bl))
+	check((p.get("staff", []) as Array).size() == 1 and str(p["staff"][0][0]) == "Ivo" and str(p["staff"][0][3]) == "camp" and int(p["staff"][0][4]) == 30, "the staff page (%s)" % str(p.get("staff")))
+	var said: String = town._ledger_said(t)
+	check(said.contains("Tom's ledger, accounts: funds 427") and said.contains("sale | 20 log | hob | +60") and said.contains("the town hall | under construction | 1 of 4"), "the town report shows the pages (funds 427 after the tool sale) (%s)" % said)
+
+
+# Quotas and the day's mode (Dave 24 Dec 2026: wood quota, then gathering, then a builders' day; TOWN_PLAN_REVIEW.md problem 6).
+func _test_quota() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var fi: FakeItems = FakeItems.new()
+	town.items = fi
+	town.cfg["quota"] = quota_cfg.duplicate(true)
+	town.cfg["quota"]["a_day"] = {"log": 2, "stick": 3}
+	town.cfg["quota"]["gather"] = ["stick"]
+	town.cfg["quota"]["days"] = 7
+	var t: Dictionary = {"id": "qt", "name": "Quota Town", "x": 20000.0, "z": 5000.0, "staff": [], "log": [], "funds_copper": 0, "works": [], "founded_unix": 1, "hall": null,
+		"centre": {"stone": [20000.0, 5000.0], "dir": 0.0},
+		"yard": {"x": 19980.0, "z": 5000.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": ["60"], "piles": {"7": 901, "60": 902}, "pile_order": ["7"]},
+		"jobs": [{"id": "qt_log1", "kind": "log", "state": "open", "workers": [], "after": [], "prio": 500, "piles": {"a": 903}},
+			{"id": "qt_hall", "kind": "build", "state": "open", "workers": [], "after": [], "prio": 300, "site": 77, "sites": [], "works": "hall"},
+			{"id": "qt_yard1", "kind": "yard", "state": "done", "workers": [], "after": []}]}
+	town.towns = [t]
+	fi.site_need = {"lumber": 12}   # the hall still needs 12 lumber: 2 logs
+	fi.piles = {901: 5, 902: 0, 903: 3}
+	check(town._log_stock(t) == 8, "logs: 5 on the yard + 3 on the roadside pile")
+	check(int(town._builds_need(t, 3).get("log", 0)) == 2, "12 lumber still needed: 2 logs (6 a log)")
+	town._quota_day(t)
+	check(str(t.get("quota_mode", "")) == "work" and (t["inventory"]["log"] as Array) == [8, 16] and (t["inventory"]["stick"] as Array) == [0, 21],
+		"logs 8 of 16 (2 for the hall + 7 days x 2): the loggers work (%s)" % str(t["inventory"]))
+	check(not town._quota_held(t, t["jobs"][0]), "the log order is not held")
+	t["jobs"][0]["workers"] = ["qt_w"]   # a logger on the log order
+	fi.piles[901] = 20
+	town._quota_day(t)
+	var gather: Dictionary = (t["jobs"] as Array).filter(func(j): return str(j["id"]) == "qt_gather").front() if (t["jobs"] as Array).any(func(j): return str(j["id"]) == "qt_gather") else {}
+	check(str(t["quota_mode"]) == "gather" and town._quota_held(t, t["jobs"][0]) and not gather.is_empty() and not town._quota_held(t, gather),
+		"logs 23 of 16: the log order waits, the gather order opens")
+	check((t["jobs"][0]["workers"] as Array).is_empty(), "the mode changed: the logger puts the log order down (review #3069)")
+	town.staff["qt_w"] = {"id": "qt_w", "town": "qt", "name": "Ivo", "role": "worker", "paid_day": town._day(town._now())}
+	t["jobs"][0]["workers"] = ["qt_w"]
+	var took: Dictionary = town.take_order(town.staff["qt_w"])
+	check(not (t["jobs"][0]["workers"] as Array).has("qt_w") and str(took.get("id", "")) != "qt_log1", "a held log order in his hands: he puts it down and takes another (%s)" % str(took.get("id", "")))
+	for j in t["jobs"]:
+		(j["workers"] as Array).erase("qt_w")
+	check(town._gather_pick(t, gather) == "stick", "the gather order goes for sticks (0 of 21)")
+	check(town._over_quota(t, "log") == 7, "7 logs over quota go on Tom's sale")
+	fi.piles[902] = 21
+	town._quota_day(t)
+	check(str(t["quota_mode"]) == "build" and town._quota_held(t, t["jobs"][0]) and town._quota_held(t, gather) and not town._quota_held(t, t["jobs"][1]),
+		"all at quota with the hall open: a builders' day (log and gather wait, the build does not)")
+	check(town._gather_pick(t, gather) == "", "nothing under quota: nothing to gather")
+	t["jobs"][1]["state"] = "done"
+	town._quota_day(t)
+	check(str(t["quota_mode"]) == "gather", "no build open: no builders' day; the wood stays held")
+	fi.piles[901] = 1
+	fi.piles[903] = 0
+	town._quota_day(t)
+	check(str(t["quota_mode"]) == "work" and not town._quota_held(t, t["jobs"][0]) and town._quota_held(t, gather), "logs under quota again: the loggers cut, the gather order waits")
+
+
 # Foragers from day 1 (Dave 24 Dec 2026, TOWN_PLAN_REVIEW.md problem 9): two foragers before the yard, food only, to the camp larder by the
 # fire; meals from the camp piles first; the order moves to the yard once it is done.
 func _test_forage_day1() -> void:
@@ -4162,6 +4273,9 @@ func _make() -> Array:
 
 	forage_cfg = town.cfg.get("forage", {})
 	town.cfg.erase("forage")   # no food gatherer hired in the other checks (their staff and wage counts); _test_forage puts it back
+	town.cfg["pay"]["account"] = false   # cash wages in these checks (funds counts); the town account: test_town_account.gd
+	quota_cfg = town.cfg.get("quota", {})
+	town.cfg.erase("quota")   # no quota holds in the other checks (their logging); _test_quota puts it back
 	town.cfg["week_from_founding"] = false   # these checks count days off on the world's days; _test_week checks the town's own week
 	return [town, npcs]
 
@@ -5662,6 +5776,9 @@ func _init() -> void:
 	_test_plan_gate()
 	_test_forage()
 	_test_forage_day1()
+	_test_quota()
+	_test_ledger_pages()
+	_test_town_list()
 	_test_trade_quarter()
 	_test_trades()
 	_test_bake()
