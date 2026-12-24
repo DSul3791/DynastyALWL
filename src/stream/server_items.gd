@@ -8672,6 +8672,21 @@ static func _town_store(it: Dictionary) -> bool:
 	return it.has("struct") and town_key(str(it["struct"].get("owner", "")))
 
 
+# G14 hired worker (town_hire.gd): true when a placed thing (a structure) that a player other than `key` owns stands within `r` of `at`
+# (a town's own buildings do not count).
+func crew_others_build_near(at: Vector3, r: float, key: String) -> bool:
+	for id in _ids_near(at, r):
+		var it: Dictionary = _items.get(id, {})
+
+		if it.has("struct") and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= r:
+			var owner: String = str(it["struct"].get("owner", ""))
+
+			if owner != "" and owner != key and not town_key(owner):
+				return true
+
+	return false
+
+
 # How many a town's pile holds (0: gone or not the town's).
 func crew_pile_count(pile_id: int, town_id: String) -> int:
 	if not _items.has(pile_id) or str(_items[pile_id].get("by", "")) != town_id:
