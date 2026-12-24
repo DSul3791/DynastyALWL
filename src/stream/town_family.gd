@@ -866,9 +866,12 @@ func extra_pieces() -> Array:
 	return fam.slice(old.size()) if not old.is_empty() and fam.size() > old.size() else []
 
 
-# True while an order for child beds order `key` is not done (its rest order after a bed was left out for want of goods). A bed left out
-# with no order yet does not hold the next house: it counts as built, as a refused bed piece does (the shortcut below).
+# True while child beds order `key` still has a bed left out for want of goods (t[key].left_out) or an order for its works not done (the
+# rest order that builds it). The house becomes a family house only when its beds stand.
 func _beds_owed(t: Dictionary, key: String) -> bool:
+	if not ((t.get(key, {}) as Dictionary).get("left_out", []) as Array).is_empty():
+		return true   # a bed left out for want of goods: the order stays until _reopen_left_out builds it (#3030 review: only beds that stand count)
+
 	for job in t.get("jobs", []):
 		if str(job.get("works", "")) == key and str(job.get("state", "")) != "done":
 			return true

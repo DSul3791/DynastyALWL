@@ -1220,6 +1220,10 @@ func _test_houses() -> void:
 	town._houses_step(t, false)
 	check(t.get("homes", {}).has("house_1") and t["homes"]["house_1"]["ids"] == [tom, str(ann["id"])] and str(t["house_1"]["state"]) == "site" and int(t["homes"]["house_1"]["owed"]) == 600
 		and str(t["log"].back()).contains("next house"), "the inn is full: the most senior couple gets the first house (%s)" % str(t.get("homes", {})))
+	t["house_1"]["state"] = "build"   # laid and placed before the town's first F2 day
+	town.family.homes_fill(t)
+	check(str(t["homes"]["house_1"]["plan"]) == "family", "a house made now is a family house, even when placed before the town's first F2 day (#3030 review)")
+	t["house_1"]["state"] = "site"
 	var mids: Array = []
 	var yaws: Array = []
 	town._house_spots(t, town.cfg["houses"], Vector2.ZERO, mids, yaws)
@@ -1239,6 +1243,14 @@ func _test_houses() -> void:
 	var purse: int = int(ann.get("purse", 0))
 	town._pay_inn(t, ann)
 	check(int(t["funds_copper"]) == funds + 3 and int(t["homes"]["house_1"]["owed"]) == 597 and int(ann.get("purse", 0)) == purse - 3, "at home she pays the mortgage, 3 copper a day, not the inn's 5")
+	var tom_purse: int = int(town.staff[tom].get("purse", 0))
+	town.staff[tom]["purse"] = -1000
+	ann["purse"] = -1000   # deep in debt: the household is in relief (NPC families F2)
+	funds = int(t["funds_copper"])
+	town._pay_inn(t, ann)
+	check(town.family.relief(t, "house_1") and int(t["homes"]["house_1"]["owed"]) == 597 and int(t["funds_copper"]) == funds, "in relief the mortgage pauses: nothing owed is paid (#3030 review)")
+	town.staff[tom]["purse"] = tom_purse
+	ann["purse"] = purse - 3
 	# NPC families F2c: an old house whose couple wants children gets the family plan's child beds as an order; when it stands, 4 beds.
 	t["homes"]["house_1"]["plan"] = "old"
 	t["couples"]["c_tom_ann"]["wants"] = 2

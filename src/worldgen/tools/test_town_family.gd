@@ -376,8 +376,9 @@ func _f1(town, fam) -> void:
 func _f2(town, fam) -> void:
 	town.cfg["houses"]["works"]["plan"] = "res://data/npcs/plans/house_family.json"
 	town.cfg["houses"]["plan_old"] = "res://data/npcs/plans/house.json"
-	check(fam._beds_owed({"jobs": [{"works": "beds_h1", "state": "open"}]}, "beds_h1") and not fam._beds_owed({"jobs": [{"works": "beds_h1", "state": "done"}]}, "beds_h1"),
-		"a child beds order with its rest order still open stays; with it done it can end (review of the F2 refresh)")
+	check(fam._beds_owed({"jobs": [{"works": "beds_h1", "state": "open"}]}, "beds_h1") and not fam._beds_owed({"jobs": [{"works": "beds_h1", "state": "done"}]}, "beds_h1")
+		and fam._beds_owed({"jobs": [], "beds_h1": {"state": "built", "left_out": [[1, 0.0, 0.0, 0.0, "linen"]]}}, "beds_h1"),
+		"a child beds order stays while a bed is left out or its rest order is open; with it done it can end (#3030 review)")
 	var day0: int = int(floor(clock / DAY))
 	var men: Dictionary = _staff(town, "fk_m", "Bryn", {"sex": "m", "last_wage": 25, "purse": 50, "hired_s": clock, "traits": {"sociability": 60, "compassion": 40}})
 	var wom: Dictionary = _staff(town, "fk_w", "Sela", {"sex": "f", "body": "b", "last_wage": 25, "purse": 50, "hired_s": clock, "traits": {"sociability": 40, "compassion": 80}})
