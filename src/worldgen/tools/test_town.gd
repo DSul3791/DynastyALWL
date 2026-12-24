@@ -2831,6 +2831,8 @@ func _init() -> void:
 	check(town.admin_act("admin", Vector3(3500.0, 0.0, 1000.0)).begins_with("No town flag"), "a flag whose land would overlap is refused")
 	check(town.towns.size() == 1, "still one town")
 	check(town.set_hall(town.towns[0], Vector3(1300.0, 0.0, 1000.0)).begins_with("The town hall must stand"), "hall outside the circle refused")
+	var early_hall: String = town.admin_act("admin", Vector3(1020.0, 0.0, 1010.0))
+	check(early_hall.contains("Pax plans the work when the manager has hired him") and town.towns[0]["hall"] != null, "the admin override: a press before Pax has his centre sets the hall at once: %s" % early_hall)
 	clock += 1800.0
 	town.tick(1.0)
 	check(town.staff.size() == 1, "no planner after half an hour")
@@ -2845,11 +2847,8 @@ func _init() -> void:
 	check(women.all(func(r): return str(r["body"]) == "body_2" and str(r["hair"]) != "" and not (town.cfg["worker_names"] as Array).has(str(r["name"]))), "a woman: Body B, her own hair, a woman's name")
 	var her_row: Array = npcs.roster().filter(func(row): return str(row[0]) == str(women[0]["id"]))[0]
 	check(her_row.size() >= 8 and str(her_row[6]) == "body_2" and str(her_row[7]) == str(women[0]["hair"]), "the roster sends her body and hair %s" % str(her_row))
-	check((town.towns[0]["jobs"] as Array).size() == 4 and not town.towns[0].has("yard"), "before the hall: Pax's four centre path orders only")
-	var far_said: String = town.admin_act("admin", Vector3(1150.0, 0.0, 1000.0))
-	check(far_said.contains("Pax picked the hall site at 1034, 1000") and town.towns[0]["hall"] == null, "a press far from Pax's hall site shows the site: %s" % far_said)
-	var said: String = town.admin_act("admin", Vector3(1020.0, 0.0, 1010.0))
-	check(said.contains("town hall set") and said.contains("Pax put the storage yard"), "the hall is set and Pax plans: %s" % said)
+	check(town.towns[0].has("centre") and town.towns[0].has("yard") and is_equal_approx(float(town.towns[0]["hall"]["x"]), 1020.0) and is_equal_approx(float(town.towns[0]["hall"]["z"]), 1010.0),
+		"Pax plans the yard for the admin's hall and never moves it (%s)" % str(town.towns[0]["hall"]))
 	check(npcs.npcs.size() >= 5 and npcs.npcs.has("town_1_npc1"), "staff walk as NPCs")
 	var tom: Dictionary = town.staff["town_1_npc1"]
 	check((tom["traits"] as Dictionary).size() == 7, "seven traits stored")
@@ -3192,6 +3191,21 @@ func _init() -> void:
 	again[0].tick(1.0)   # Tom hires Pax; Pax scans
 	again[0].tick(1.0)   # the tick after: the centre, then the survey for the hall already set
 	check(t3.has("centre") and t3.has("yard") and (t3["jobs"] as Array).size() == 7, "Pax plans the tick after Tom hires him")
+
+	# The town planner picks the hall site (Dave 24 Dec 2026): no admin press after the flag. Pax sets the hall at his centre's hall site.
+	var auto_said: String = again[0].admin_act("admin", Vector3(11000.0, 0.0, 1000.0))
+	var t4: Dictionary = again[0].towns[2]
+	check(auto_said.contains("Pax picks the town hall site") and t4["hall"] == null, "the flag notice: Pax picks the hall site (%s)" % auto_said)
+	clock += 3600.0
+	again[0].tick(1.0)   # Tom hires Pax; Pax scans
+	again[0].tick(1.0)   # the centre, then Pax sets the hall at its hall site and plans the yard
+	check(t4.has("centre") and t4["hall"] != null and is_equal_approx(float(t4["hall"]["x"]), float(t4["centre"]["hall_site"][0])) and is_equal_approx(float(t4["hall"]["z"]), float(t4["centre"]["hall_site"][1])) and t4.has("yard"),
+		"with no press, Pax sets the hall at his hall site and plans the yard (%s)" % str(t4["hall"]))
+	check((t4["log"] as Array).any(func(row): return str(row).contains("Pax set the town hall at")), "the town log names Pax's hall")
+	check(again[0].admin_act("admin", Vector3(11000.0, 0.0, 1000.0)).contains("staff"), "a press at the town now gives its report")
+	t4["hall"] = null   # an old save: Pax had his centre, the hall was never pressed
+	again[0].tick(1.0)
+	check(t4["hall"] != null and is_equal_approx(float(t4["hall"]["x"]), float(t4["centre"]["hall_site"][0])), "an old save with a centre and no hall: Pax sets the hall on the next tick (%s)" % str(t4["hall"]))
 
 	# Pax's map scan (plan stage 2): the sea 400 m west, a river 2 m deep 300 m south, the ground rising east to the mountains.
 	var scan_town = TownScript.new()
