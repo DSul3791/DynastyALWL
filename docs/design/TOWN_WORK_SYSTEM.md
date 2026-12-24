@@ -126,6 +126,8 @@ The planner keeps one job board per town. Workers take orders from the board. Th
 
 ### Build order (Dave 22 Dec 2026, R-NPC-TOWN-BUILD-ORDER)
 
+**Starter-town list (Dave 24 Dec 2026, TOWN_PLAN_REVIEW.md problem 8; coordinator picks 24 Dec 2026):** town.json `town_list.rows` holds the ladder in build order, one row per works: [works, prio, trigger, why]. At load each row's prio becomes its works' prio (`houses`: houses.works; `farm`: the farm block); the prios rise down the list. Order: hall, inn, sawmill, warehouse, gatherer's shop (its lot needs the warehouse lot), smithy, kiln, smelter, pavilion (Dave's 22 Dec ladder kept), handcart, houses, farm, hunter, butcher, baker, tanner, temple, job board. Before these come the foragers and camp (day 1), the centre paths, the yard and the first 200 m of the main roads. Tom's ledger lists a row with no order yet as planned. Needs-driven rows come later.
+
 Dave: "make sure things are built in the correct order from now on". The rule and the ladder below are the thread's reading of his words (open to his change). A worker takes the free order with the lowest prio each morning. A low prio number is built first.
 
 **Rule:**
