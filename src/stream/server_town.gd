@@ -7464,8 +7464,8 @@ func _keep_warehouse(t: Dictionary) -> void:
 	var keeper: String = ""
 
 	for id in t["staff"]:
-		if str(staff.get(str(id), {}).get("role", "")) == "keeper" and paid_today(str(id)):
-			keeper = str(id)
+		if str(staff.get(str(id), {}).get("role", "")) == "keeper" and paid_today(str(id)) and not (npcs != null and float((npcs.npcs as Dictionary).get(str(id), {}).get("out_s", 0.0)) > 0.0):
+			keeper = str(id)   # a knocked-out keeper sorts nothing until he wakes
 
 	if keeper == "":
 		return
