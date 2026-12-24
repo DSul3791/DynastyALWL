@@ -384,7 +384,7 @@ func _crew_mine() -> void:
 		if int(row[0]) == stone or int(row[0]) == flint:
 			got += int(row[1])
 
-	check(got >= 2 and got <= 3 and int(m._items[near_id]["count"]) == 3 - got, "the nearest rock gives a bronze pick's two stones a blow (a lucky third now and then) (%s)" % str(first))
+	check(got >= 2 and got <= 3 and int(m._items.get(near_id, {}).get("count", 0)) == 3 - got, "the nearest rock gives a bronze pick's two stones a blow (a lucky third now and then: then the rock is spent and gone) (%s)" % str(first))
 
 	for _i in 3:
 		if m._items.has(near_id):
