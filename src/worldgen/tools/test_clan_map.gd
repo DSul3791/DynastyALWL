@@ -88,8 +88,9 @@ func _init() -> void:
 	_press(cm, 2, 0)
 	check(int(wall["blocks"][Vector2i(0, 0)]["cells"][0][0]) == 60 and (wall["pins"] as Array).size() == 2, "Bob's sharper drawing wins; his new mark joins")
 	_own(map, "ann", 10, [])
-	_press(cm, 2, 0)
-	check(int(wall["blocks"][Vector2i(0, 0)]["cells"][0][0]) == 60, "a rougher drawing never replaces a better one")
+	charcoal[1] = 1
+	_press(cm, 1, 0)
+	check(int(wall["blocks"][Vector2i(0, 0)]["cells"][0][0]) == 60 and int(charcoal[1]) == 0, "Ann's rougher drawing never replaces Bob's better one")
 
 	# Copy: one page; again replaces it; a full book refuses.
 	line = _press(cm, 1, 1)
