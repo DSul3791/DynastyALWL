@@ -413,17 +413,42 @@ func _ledger(t: Dictionary) -> String:
 # --- Tom's ledger (Dave 24 Dec 2026: "a ledger kept by tom... accounts page... town inventory page"; "a page listing all the building with a
 # status column"; TOWN_PLAN_REVIEW.md problem 7, slice 4). The data side: ledger_pages(t) gives four pages as plain rows, for the admin
 # town report now (_ledger_said) and for the client book in the hall later (dice thread; format in design/TOM_LEDGER_DATA.md in the project
-# files). t.book holds the coin rows (sales, buys, outside meals, cash-outs) for pay.ledger_days days. ---
+# files). t.book holds the coin rows (sales, buys, outside meals, cash-outs, and one daily "other" row so the book balances to the funds) for
+# pay.book_days days; t.book_totals the sums by kind since the founding. ---
 
 func _book(t: Dictionary, kind: String, item: String, n: int, who: String, copper: int) -> void:
+	if not t.has("book_funds"):
+		t["book_funds"] = int(t.get("funds_copper", 0)) - copper   # the first row: the book starts from the funds before it
+
 	var rows: Array = t.get("book", [])
 	rows.append([_day(_now()), kind, item, n, who, copper])
-	var days: int = int(cfg.get("pay", {}).get("ledger_days", 3))
+	var days: int = int(cfg.get("pay", {}).get("book_days", 7))
 
 	while rows.size() > 0 and int(rows[0][0]) < _day(_now()) - days:
 		rows.pop_front()
 
 	t["book"] = rows
+	t["book_run"] = int(t.get("book_run", 0)) + copper
+	var totals: Dictionary = t.get("book_totals", {})
+	totals[kind] = int(totals.get(kind, 0)) + copper   # totals since the founding (or since the book began)
+	t["book_totals"] = totals
+
+
+# Each pay day before the wages: one "other" row for every coin change the book has no row for (tool sales, the trades' goods, inn rooms,
+# player crew hires, cash wages, ...), so the book always balances to the change in funds (review #3070).
+func _book_balance(t: Dictionary) -> void:
+	if not t.has("book_funds"):
+		t["book_funds"] = int(t.get("funds_copper", 0))
+		t["book_run"] = 0
+		return
+
+	var other: int = int(t.get("funds_copper", 0)) - int(t["book_funds"]) - int(t.get("book_run", 0))
+
+	if other != 0:
+		_book(t, "other", "", 0, "", other)
+
+	t["book_funds"] = int(t.get("funds_copper", 0))
+	t["book_run"] = 0
 
 
 # The four pages. accounts: {"funds", "town_cost", "accounts_total", "book": [[day, kind, item, n, who, copper]], "staff": [[name, role,
@@ -451,14 +476,46 @@ func ledger_pages(t: Dictionary) -> Dictionary:
 		people.append([str(rec.get("name", id)), str(rec.get("role", "")), str(job.get("name", "")), str(cfg.get("works", {}).get(home, {}).get("name", home)) if home != "" else ("inn" if (t.get("works", []) as Array).has("inn") else "camp"), bal])
 
 	var inv: Array = []
+	var counted: Dictionary = t.get("inventory", {})
+	var over: float = float(cfg.get("quota", {}).get("over_x", 1.5))
 
-	for good in t.get("inventory", {}):
-		var row: Array = t["inventory"][good]
-		var over: float = float(cfg.get("quota", {}).get("over_x", 1.5))
+	for good in counted:   # the quota goods first, from the morning count
+		var row: Array = counted[good]
 		inv.append([str(good), int(row[0]), int(row[1]), "short" if int(row[0]) < int(row[1]) else ("over" if float(row[0]) > float(row[1]) * over else "enough")])
 
-	return {"accounts": {"funds": int(t.get("funds_copper", 0)), "town_cost": int(t.get("town_cost", 0)), "accounts_total": total, "book": (t.get("book", []) as Array).duplicate(), "staff": accts},
+	var stock: Dictionary = _stock_now(t)   # then every other pile and crate, now, with no quota (review #3070)
+	var names: Array = stock.keys()
+	names.sort()
+
+	for good in names:
+		if not counted.has(good) and int(stock[good]) > 0:
+			inv.append([str(good), int(stock[good]), -1, ""])
+
+	return {"accounts": {"funds": int(t.get("funds_copper", 0)), "town_cost": int(t.get("town_cost", 0)), "accounts_total": total, "book": (t.get("book", []) as Array).duplicate(),
+			"totals": (t.get("book_totals", {}) as Dictionary).duplicate(), "staff": accts},
 		"inventory": inv, "buildings": _ledger_buildings(t), "staff": people}
+
+
+# Every good the town holds now, by item id: the yard's goods piles and log piles (each log kind), the warehouse crates, the piles by the fire.
+func _stock_now(t: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+
+	if items == null:
+		return out
+
+	var y: Dictionary = t.get("yard", {})
+
+	for kind in (y.get("goods", []) as Array) + (y.get("pile_order", []) as Array):
+		var item: String = items.town_item_id(int(kind))
+		out[item] = int(out.get(item, 0)) + maxi(int(items.crew_pile_count(int(y.get("piles", {}).get(kind, -1)), str(t["id"]))), 0)
+
+	for item in t.get("crates", {}):
+		out[str(item)] = int(out.get(str(item), 0)) + _crate_count(t, str(item))
+
+	for item in t.get("camp_piles", {}):
+		out[str(item)] = int(out.get(str(item), 0)) + _camp_has(t, str(item))
+
+	return out
 
 
 # The buildings page (Dave 24 Dec 2026 statuses: planned, blueprinted, under construction, built, leased, owned, mortgaged, damaged,
@@ -513,11 +570,14 @@ func _ledger_said(t: Dictionary) -> String:
 	for r in a["book"]:
 		out += "\n  day %d | %s | %d %s | %s | %+d" % [int(r[0]) + 1, str(r[1]), int(r[3]), str(r[2]), str(r[4]), int(r[5])]
 
+	if not (a["totals"] as Dictionary).is_empty():
+		out += "\n  Since the founding: " + ", ".join((a["totals"] as Dictionary).keys().map(func(k): return "%s %+d" % [str(k), int(a["totals"][k])]))
+
 	if not (a["staff"] as Array).is_empty():
 		out += "\n  Accounts (Name | Role | Balance | Credited | Spent | Cashed out): " + "; ".join((a["staff"] as Array).map(func(r): return "%s | %s | %d | %d | %d | %d" % r))
 
 	if not (p["inventory"] as Array).is_empty():
-		out += "\nTom's ledger, inventory (Good | Have | Quota | State): " + "; ".join((p["inventory"] as Array).map(func(r): return "%s | %d | %d | %s" % r))
+		out += "\nTom's ledger, inventory (Good | Have | Quota | State): " + "; ".join((p["inventory"] as Array).map(func(r): return ("%s | %d | %d | %s" % r) if int(r[2]) >= 0 else "%s | %d | - | -" % [r[0], r[1]]))
 
 	if not (p["buildings"] as Array).is_empty():
 		out += "\nTom's ledger, buildings (Name | Status | Steps): " + "; ".join((p["buildings"] as Array).map(func(r): return "%s | %s | %d of %d" % r))
@@ -2698,6 +2758,7 @@ func tick(_delta: float) -> void:
 		if int(t["paid_day"]) >= today:
 			continue
 
+		_book_balance(t)   # Tom's ledger: the day's coin the book has no row for
 		t["paid_day"] = today
 		_measure_pace(t)
 		var unpaid: Array = []
