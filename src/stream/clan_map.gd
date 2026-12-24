@@ -7,6 +7,7 @@ extends RefCounted
 
 const PREFIX := "clanmap:"
 const NEAR_M := 4.0          # as the town job board: in reach of the frame
+const FORGET_M := 35.0       # past this the server forgets what it sent a player (wall_map_view.gd forgets the wall map at 40 m)
 const VIEW_M := 25.0         # slice 2: a player this near the frame is sent its wall map (the picture on the sheet; plan: within 25 m)
 const PACE_MSEC := 300       # one press at a time
 const ADD := "Add my map (1 Charcoal)"

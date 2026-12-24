@@ -185,6 +185,16 @@ func _init() -> void:
 	check(view.wall_updates_for(5, 9).size() == 1, "another player gets it all from the start")
 	view.forget_peer(4)
 	check(view.wall_updates_for(4, 9).size() == 1, "a new connection gets it all again")
+	view.cfg["send_per_pass"] = 4
+	view.wall_updates_for(4, 9)
+	view.wall_updates_for(4, 9)
+	view.wall_add("ann", 9)
+	got = view.wall_updates_for(4, 9)
+	check(got.size() == 1 and str(got[0][0]) == "pins", "an add with nothing new: no block sent again, only the marks (%s)" % str(got))
+	view.wall_forget(4, 9)
+	check(view.wall_updates_for(4, 9).filter(func(r): return str(r[0]) == "block").size() == 2, "wall_forget: the player far away gets every block again when back")
+	view.wall_forget(77, 9)   # a peer never sent anything: no fault
+	view.cfg["send_per_pass"] = 1
 
 	# A wall copy page that is merged or taken out leaves no drawn copy behind.
 	view.cfg["send_per_pass"] = 4
