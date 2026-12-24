@@ -623,6 +623,9 @@ func notices(t: Dictionary, peer: int) -> Array:
 	if contests != null:
 		out.append_array(contests.notice_lines(t))   # the open contest and the last results
 
+	if town.get("walls") != null and town.walls.get("defence") != null:
+		out.append_array(town.walls.defence.board_lines(t))   # the top defenders of the wall by raids held (town_defence.gd, Defend the town)
+
 	for w in ["temple", "inn"]:
 		if str(t.get(w, {}).get("state", "")) == "built" and _bc().get("posters", {}).has(w):
 			out.append(str(_bc()["posters"][w]).replace("{town}", str(t.get("name", "the town"))))
