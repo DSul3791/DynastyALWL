@@ -109,7 +109,7 @@ func _init() -> void:
 	hv.tick()
 	clock[0] = (365.0 + 259.0) * day + 4.0 * 3600.0
 	hv.tick()
-	check(heard2.size() == 2 and str(heard2[0][1]) == "Today is the Harvest Festival! Food fetches a quarter more at every trader until midnight." and hv.told_year == 1, "the festival day: every player hears it once (%s)" % str(heard2))
+	check(heard2.size() == 2 and str(heard2[0][1]) == "Today is the Harvest Festival! Food fetches more at every trader until midnight." and hv.told_year == 1, "the festival day: every player hears it once (%s)" % str(heard2))
 	var hv2 = EventsScript.new()
 	hv2.load_state(JSON.parse_string(JSON.stringify(hv.save_state())))
 	check(hv2.told_year == 1, "the festival year told is saved")
