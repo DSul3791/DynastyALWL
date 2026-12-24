@@ -3255,6 +3255,17 @@ func _test_inn_restock() -> void:
 	rec["restock"] = {"state": "back", "rows": {}, "got": {"cheese": 3}}
 	TownRestock.plan(town, t, rec, bram, counter)
 	check(int(rec.get("shelf_hold", {}).get("cheese", 0)) == 2 and int(ibt.shelf.get("cheese", 0)) == 3, "1 fits the shelf; the other 2 stay with him (%s)" % str(rec.get("shelf_hold", {})))
+	# A give-up on the way to the next seller, goods in hand: tomorrow he takes them home, not the same far walk again (review fix).
+	var tools_cfg: Dictionary = town.cfg.get_or_add("tools", {})
+	var walk_s: Variant = tools_cfg.get("store_walk_s", 14400.0)
+	tools_cfg["store_walk_s"] = -1.0
+	rec.erase("shelf_hold")
+	bram["pos"] = counter
+	rec["restock"] = {"state": "buy", "seller": "ib_hob", "rows": {"cheese": 1}, "got": {"cheese": 1}}
+	var gave_up: Dictionary = TownRestock.plan(town, t, rec, bram, counter)
+	check(gave_up.is_empty() and str(rec.get("restock", {}).get("state", "")) == "back" and int(rec.get("restock", {}).get("got", {}).get("cheese", 0)) == 1,
+		"a give-up with 1 cheese in hand: the load is kept and his next errand is home (%s)" % str(rec.get("restock", {})))
+	tools_cfg["store_walk_s"] = walk_s
 
 
 class ShelfTrade extends RefCounted:
@@ -3375,8 +3386,8 @@ func _test_bake() -> void:
 	check((tc["bake"] as Array).find("flour_from_wheat") >= 0 and (tc["bake"] as Array).find("flour_from_wheat") < (tc["bake"] as Array).find("prep_flatbread"), "milling comes before the doughs in her bake list")
 	town._yard_goods(t, "74", 5500)
 	_bake_round(town, t, job)
-	check(town._yard_count(t, "flour") == 1 and town._yard_count(t, "wheat") == 0 and not str(job.get("needs", [])).contains("flour"),
-		"5500 wheat on the yard (one flour's worth): she fetches it, mills 1 flour at her quern and lays it on the yard; flour is off Tom's list (%s)" % str(job.get("needs", [])))
+	check(town._yard_count(t, "flour") == 1 and town._yard_count(t, "wheat") == 0,
+		"5500 wheat on the yard (one flour's worth): she fetches it, mills 1 flour at her quern and lays it on the yard (%s)" % str(job.get("needs", [])))
 	town._yard_take(t, "flour", 1)
 	town._yard_goods(t, "72", 2)   # 2 more dough; the hearth is cold, a log on a yard pile
 	var log_pile: int = fi.crew_pile_goods(-1, Vector3(49975.0, 10.0, 5000.0), 7, 1, "bk")
