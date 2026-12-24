@@ -8,10 +8,11 @@ extends RefCounted
 #   cheapest outside seller in reach (a vendor not in the town; never the warehouse), buys with his shop's purse at the seller's shelf price
 #   (the coin goes into the seller's purse), walks back and puts it on the shelf.
 # Static functions; `town` is the ServerTown node, `t` its town record, `rec` the shopkeeper's staff record (his shop id is rec.id).
-# rec.restock: {"state": "yard"|"buy"|"back", "rows": {item: count}, "got": {item: count}, "seller": id, "from": s, "skip": day}.
+# rec.restock: {"state": "yard"|"crate"|"buy"|"back", "rows": {item: count}, "got": {item: count}, "seller": id, "from": s, "skip": day}.
 # rec.shelf_hold: {item: count} he carries that did not fit the shelf (it filled meanwhile); it goes on with his next load.
-# Shortcuts: the load is not drawn; players' sales stalls are not visited (their stall has no walk spot here yet); only the yard's piles
-# are taken from (the warehouse crates wait for a walk to the warehouse).
+# - Warehouse goods: when the yard's piles have none to spare, rows the warehouse crates hold above trades.shelf_keep (the town's whole
+#   stock counts): he walks to each good's crate in the warehouse and takes it there (as a player opens a chest at reach).
+# Shortcuts: the load is not drawn; players' sales stalls are not visited (their stall has no walk spot here yet).
 
 const CarryRules := preload("res://src/shared/carry_rules.gd")
 const TownTrades := preload("res://src/stream/town_trades.gd")
@@ -72,6 +73,8 @@ static func plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary, counter:
 	match str(rs["state"]):
 		"yard":
 			return _at_yard(town, t, rec, npc, rs)
+		"crate":
+			return _at_crate(town, t, rec, npc, rs)
 		"buy":
 			return _at_seller(town, t, rec, npc, rs)
 
@@ -84,6 +87,7 @@ static func _pick(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dict
 	var id: String = str(rec["id"])
 	var keep: int = int(town.cfg.get("trades", {}).get("shelf_keep", 20))
 	var yard_rows: Dictionary = {}
+	var crate_rows: Dictionary = {}
 	var buy_rows: Array = []
 	var hold: Dictionary = rec.get("shelf_hold", {})
 
@@ -94,14 +98,20 @@ static func _pick(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dict
 			continue
 
 		var held: int = town._pile_count(t, str(item)) if t.get("yard", {}).has("half_l") else 0
+		var spare: int = town._yard_count(t, str(item)) - keep   # the town keeps shelf_keep over the piles and the crates together
 
-		if held - keep > 0 and t.get("yard", {}).has("half_l"):
-			yard_rows[str(item)] = mini(held - keep, room)
+		if spare > 0 and held > 0 and t.get("yard", {}).has("half_l"):
+			yard_rows[str(item)] = mini(mini(held, spare), room)
+		elif spare > 0 and town._crate_count(t, str(item)) > 0:
+			crate_rows[str(item)] = mini(mini(town._crate_count(t, str(item)), spare), room)
 		elif town._yard_count(t, str(item)) <= 0 and not _town_makes(town, t, rec, str(item)) and trade.stock_of(id, str(item)) * 2 < trade.shelf_most(id, str(item)):
 			buy_rows.append(str(item))
 
 	if not yard_rows.is_empty():
 		return {"state": "yard", "rows": yard_rows, "got": {}}
+
+	if not crate_rows.is_empty():
+		return {"state": "crate", "rows": crate_rows, "got": {}}
 
 	if not town.on_shift(town._now(), t):
 		return {}   # the sellers' stalls open in the work hours of a work day (Dave 22 Dec 2026: "on days off the stalls are closed"): the night innkeeper buys nothing
@@ -219,7 +229,7 @@ static func _at_yard(town, t: Dictionary, rec: Dictionary, npc: Dictionary, rs: 
 	var keep: int = int(town.cfg.get("trades", {}).get("shelf_keep", 20))
 
 	for item in rs["rows"]:
-		var n: int = _fits(town, rec, got, str(item), mini(int(rs["rows"][item]), town._pile_count(t, str(item)) - keep))   # the yard may have been used meanwhile: shelf_keep stays
+		var n: int = _fits(town, rec, got, str(item), mini(mini(int(rs["rows"][item]), town._pile_count(t, str(item))), town._yard_count(t, str(item)) - keep))   # the yard may have been used meanwhile: shelf_keep stays
 		var took: int = town._pile_take(t, str(item), n) if n > 0 else 0
 
 		if took > 0:
@@ -228,6 +238,46 @@ static func _at_yard(town, t: Dictionary, rec: Dictionary, npc: Dictionary, rs: 
 	rs["state"] = "back"
 	town._dirty = true
 	return {"work": true, "face": at}
+
+
+# Walks to each row's crate in the warehouse in turn and takes it there (rows done go to rs.done). A crate gone: that row is dropped.
+static func _at_crate(town, t: Dictionary, rec: Dictionary, npc: Dictionary, rs: Dictionary) -> Dictionary:
+	var done: Array = rs.get("done", [])
+	var keep: int = int(town.cfg.get("trades", {}).get("shelf_keep", 20))
+	var reach: float = float(town.cfg.get("tools", {}).get("store_reach_m", 3.0)) - 0.5
+
+	for item in rs["rows"]:
+		if done.has(str(item)):
+			continue
+
+		var crate: int = town._crate_of(t, str(item), false) if t.has("crates") else -1
+		var at: Vector3 = town.items.crew_item_pos(crate) if crate >= 0 else Vector3.INF
+
+		if at == Vector3.INF:
+			done.append(str(item))
+			continue
+
+		if not _near(npc, at, reach):
+			rs["done"] = done
+			return _walk(town, t, rec, npc, rs, at, "the warehouse")
+
+		rs.erase("from")
+		var got: Dictionary = rs["got"]
+		var n: int = _fits(town, rec, got, str(item), mini(mini(int(rs["rows"][item]), town._crate_count(t, str(item))), town._yard_count(t, str(item)) - keep))
+		var took: int = town._crate_take(t, str(item), n) if n > 0 else 0
+
+		if took > 0:
+			got[str(item)] = int(got.get(str(item), 0)) + took
+
+		done.append(str(item))
+		rs["done"] = done
+		town._dirty = true
+		return {"work": true, "face": at}   # one crate a tick, as a player at a chest
+
+	rs.erase("done")
+	rs["state"] = "back"
+	town._dirty = true
+	return {}
 
 
 static func _at_seller(town, t: Dictionary, rec: Dictionary, npc: Dictionary, rs: Dictionary) -> Dictionary:
