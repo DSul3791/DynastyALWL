@@ -11370,6 +11370,9 @@ func _fire_extra(it: Dictionary) -> Dictionary:
 		if it["fire"].has("tracks"):
 			return {"camp": 2, "marks": true, "tracks": it["fire"]["tracks"]}   # a bandit camp's boot prints leading off the road (a mark, no pit drawn)
 
+		if str(it["fire"]["camp"]) == "star":
+			return {"camp": 3}   # G15 slice 3: the falling star's fire (the client names it "Fallen star")
+
 		return {"camp": 2 if typeof(it["fire"]["camp"]) == TYPE_STRING else 1}   # a camp fire (1 Edda and Hob's or a goblin tribe's, 2 a bandit camp's): the client offers nothing on it and shows no burn time (PROTOCOL.md, world-item rows)
 
 	var extra: Dictionary = {"burn": snappedf(float(it["fire"]["burn_left"]), 0.1)}
@@ -11907,6 +11910,10 @@ func _camp_refuses(peer: int, it: Dictionary) -> bool:
 	if not it.get("fire", {}).has("camp"):
 		return false
 
+	if str(it["fire"]["camp"]) == "star":
+		_say(peer, "The fallen star still burns. It goes out when the last piece is taken.")   # G15 slice 3: the falling star's fire
+		return true
+
 	if typeof(it["fire"]["camp"]) == TYPE_STRING:
 		_say(peer, "That is the bandits' fire. It is not yours to tend.")   # a bandit camp's fire: "camp" holds its site key
 		return true
@@ -12033,6 +12040,40 @@ func clear_bandit_camp(key: String, ids: Array) -> void:
 		if str(old.get("struct", {}).get("bandit", "")) == key or str(old.get("fire", {}).get("camp", "")) == key:
 			_items.erase(int(id))
 			_lit_valid = false
+
+
+# G15 slice 3 the falling star (server_world_events.gd _star_glow): the impact burns and smokes, seen from far at night, while a piece lies there.
+# A camp fire record (camp "star", as Edda and Hob's or a bandit camp's): never saved, no wood, nobody tends, takes or puts it out (_camp_refuses).
+# clear_bandit_camp("star", [id]) takes it away. -> its world id.
+func lay_star_glow(at: Vector3) -> int:
+	var id: int = _next_id
+	_items[_next_id] = {"number": table.number_of("campfire_kit"), "count": 1, "pos": at, "left": 1.0e9,
+		"fire": {"state": FIRE_STATE_BONFIRE, "burn_left": 1.0e9, "camp": "star", "covered": true, "recheck": COVER_RECHECK_S}}
+	_zone_add(_next_id)
+	_next_id += 1
+	_lit_valid = false
+	return id
+
+
+# True while the falling star's fire laid as id is there (a world reset or a restart takes it: it is laid again).
+func star_glow_there(id: int) -> bool:
+	return _items.has(id) and str(_items[id].get("fire", {}).get("camp", "")) == "star"
+
+
+# How many of item number lie loose on the ground within r of at (piles and single items; not in a chest, a structure or a fire).
+func count_near(number: int, at: Vector3, r: float) -> int:
+	var n: int = 0
+
+	for id in _ids_near(at, r):
+		var it: Dictionary = _items.get(id, {})
+
+		if it.is_empty() or int(it.get("number", 0)) != number or it.has("struct") or it.has("fire") or it.has("scatter"):
+			continue
+
+		if Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= r:
+			n += int(it.get("count", 1))
+
+	return n
 
 
 # True while every piece of a laid bandit camp still stands (a world reset takes its fire: the camp is laid again).
@@ -16679,7 +16720,7 @@ func _hoard_spot(pick: Vector3) -> Vector3:
 
 
 # Fills hoard `id` anew from its structure row's hoard (old_chest, old_remains): what is left in it goes, the loot and copper of this fill (by
-# the hoard key and fill count) come in, and at the row's heirloom chance one heirloom piece (HeirloomRules: tier by the place, G5 slice 3).
+# the hoard key and fill count; a row with a 4th value is in the fill only at that chance) come in, and at the row's heirloom chance one heirloom piece (HeirloomRules: tier by the place, G5 slice 3).
 func _hoard_fill(id: int) -> void:
 	var uid: int = int(_items.get(id, {}).get("struct", {}).get("uid", -1))
 	var hkey: String = str(uid)
@@ -16699,7 +16740,11 @@ func _hoard_fill(id: int) -> void:
 	var n: int = 0
 
 	for row in h.get("loot", []):
-		var count: int = int(row[1]) + posmod(hash("%s:%d:%d" % [hkey, fills, n]), int(row[2]) - int(row[1]) + 1)   # luck-exempt: a seeded world hoard, the same for every player
+		var count: int = int(row[1]) + posmod(hash([hkey, fills, n]), int(row[2]) - int(row[1]) + 1)   # luck-exempt: a seeded world hoard, the same for every player
+
+		if row.size() > 3 and float(posmod(hash([hkey, fills, n, "chance"]), 1000)) >= 1000.0 * float(row[3]):
+			count = 0   # G5 slice 4: a rare find (4th value = its chance this fill; luck-exempt, the same for every player; an Array hash, so the rows roll apart: a String hash of near keys is not)
+
 		n += 1
 
 		if count > 0 and table.number_of(str(row[0])) > 0:
@@ -16714,7 +16759,7 @@ func _hoard_fill(id: int) -> void:
 			box.add(heir_number, 1, 0, SmithingRules.with_quality(table.entry(str(heir[0])), {}, int(heir[1])))
 
 	var coins: Array = h.get("coins", [0, 0])
-	rec["coins"] = int(coins[0]) + posmod(hash("%s:%d:coins" % [hkey, fills]), int(coins[1]) - int(coins[0]) + 1)   # luck-exempt: the same
+	rec["coins"] = int(coins[0]) + posmod(hash([hkey, fills, "coins"]), int(coins[1]) - int(coins[0]) + 1)   # luck-exempt: the same
 	rec["fills"] = fills + 1
 	rec.erase("opened")
 	_hoards[hkey] = rec
@@ -28891,7 +28936,9 @@ func campfires() -> Array:
 		var camp: Variant = (fire as Dictionary).get("camp")
 		var kind: String = "campfire"
 
-		if typeof(camp) == TYPE_STRING:
+		if str(camp) == "star":
+			continue   # G15 slice 3: the falling star's fire is nobody's camp
+		elif typeof(camp) == TYPE_STRING:
 			kind = "bandit"
 		elif typeof(camp) == TYPE_INT:
 			kind = "town" if int(camp) < NpcCamp.town_fires() and town_first else "goblin"   # Edda and Hob's, or a caravan household's (R-WORLD-VENDOR-SHELTER)

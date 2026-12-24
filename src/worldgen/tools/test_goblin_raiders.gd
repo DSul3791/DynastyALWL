@@ -394,6 +394,28 @@ func _init() -> void:
 		run(tw, 900.0)
 		check(not tw.raiders.bands.has(wb) and ends.size() == 1 and str(ends[0][1]) == ("held" if case == "held" else "lost"), "%s: the end is %s (%s)" % [case, "held" if case == "held" else "lost", str(ends)])
 
+	# 11. Defend the town: a player's hit or kill on a goblin of the band at a walled town goes to the town (raid_info "credit").
+	var credits: Array = []
+	wall["credit"] = func(peer: int, kill: bool) -> void: credits.append([peer, kill])
+	gate["shut"] = true
+	force_at[0] = 1000000
+	hour = 0.0
+	tw.raiders._last_town_raid.clear()
+	tw.raiders.dens.clear()
+	tw.raiders._maybe_town_band(players)
+	var cb: int = tw.raiders.bands.keys()[0] if not tw.raiders.bands.is_empty() else 0
+	var cm: Array = members(tw, cb)
+	check(cm.size() >= 3, "a band at the walled town (%d)" % cm.size())
+
+	if cm.size() >= 3:
+		tw.damage(int(cm[0]["id"]), 3.0, 4)
+		check(credits == [[4, false]], "a hurt goblin: a hit for the player who hurt it (%s)" % str(credits))
+		tw.damage(int(cm[0]["id"]), 0.5, 4)
+		check(credits.size() == 1, "a second wound on the fleeing goblin earns nothing more (no farming) (%s)" % str(credits))
+		tw.damage(int(cm[0]["id"]), 100.0, 4)
+		check(credits.size() == 2 and credits[1] == [4, true], "hurt, then killed: a kill for him too (%s)" % str(credits))
+		tw.raiders.on_death(int(cm[1]["id"]), cm[1], 5)
+		check(credits.size() == 3 and credits[2] == [5, true], "killed at one blow: the killer gets it (%s)" % str(credits))
 
 	print("test_goblin_raiders: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
 	quit(1 if failures > 0 else 0)

@@ -54,6 +54,16 @@ func _init() -> void:
 
 	# G12 boat trade (fun-stuff/G12_BOAT_TRADE_PLAN.md): Corwin's landing has no shelf and pays port_mult more than Hob, but never up to the
 	# cheapest any shelf charges (min_sell x supply_min), so nothing bought at Hob sells at the port at a gain.
+	# G15 slice 2: the travelling merchant. The town never trades with him; away, his window deals nothing.
+	npcs["npcs"]["odran"] = {"dormant": false, "placed": true, "pos": Vector3(1.0, 10.0, 1.0), "visitor": true, "away": true}
+	check(not trade.traders().has("odran") and trade.traders().has("hob"), "the town never trades with the travelling merchant (%s)" % str(trade.traders()))
+	check(not trade.open(1, "odran"), "away: his window does not open")
+	npcs["npcs"]["odran"]["away"] = false
+	opened.clear()
+	check(trade.open(1, "odran") and opened.size() == 1, "on his visit: his window opens")
+	npcs["npcs"]["odran"]["away"] = true
+	check(not trade.deal(1, "odran", 0, 0, 1).is_empty() and trade.stock_of("odran", "cabbage_seeds") >= 4, "away after dusk: a buy through the open window is refused")
+	npcs["npcs"].erase("odran")
 	npcs["npcs"]["corwin"] = {"dormant": false, "placed": true, "pos": Vector3(1.0, 10.0, 1.0)}
 	opened.clear()
 	check(trade.open(1, "corwin") and opened.size() == 1 and opened[0][1].size() == 0, "Corwin's landing opens with nothing on its shelf")

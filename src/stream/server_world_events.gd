@@ -17,6 +17,12 @@ var peer_positions: Callable      # () -> {peer: Vector3}, the players online
 var say: Callable                 # (peer, text): a line to one player
 var told_week: int = -1           # the last game week whose event happened (or passed)
 var told_year: int = -1           # the last game year whose Harvest Festival was told (G9)
+var items                         # ServerItems (G15 slice 3 falling star): ground_height, water_depth_at, table, drop_in_world; unset: no star falls
+var told_star: int = -1           # G15 slice 3: the last game week whose star fell (saved: never twice after a restart)
+var star: Array = []              # G15 slice 3: [x, z, game hour] of the last fall (saved; for a later map mark or tests)
+var star_fire: int = -1           # G15 slice 3: the world id of the fire at the last fall (not saved: a camp fire record is never saved; laid again)
+var rng := RandomNumberGenerator.new()   # the star's spot and pieces (tests seed it)
+var told_pedlar: int = -1        # G15 slice 2: the last game week whose pedlar arrival line was told (saved: never twice after a restart)
 var told_lines: Dictionary = {}   # season line day_of_year (String) -> the last game year it was told (G9 winter warning)
 var last_seen: Dictionary = {}    # dragon species -> [x, z, game hour]: where and when one lived at an hourly look (saved)
 var save_soon: Callable           # () -> void: ask the items save set for a save soon (a week told is never told twice after a hard stop)
@@ -42,6 +48,9 @@ func tick() -> void:
 	_look_for_dragons()
 	_harvest_festival(floori(hours / 24.0))
 	_season_lines(floori(hours / 24.0))
+	_pedlar_arrives(hours)
+	if not _falling_star(hours):
+		_star_glow(hours)
 	var week_days: int = maxi(int(cfg.get("week_days", 7)), 1)
 	var day: int = floori(hours / 24.0)
 	var week: int = floori(float(day) / float(week_days))
@@ -186,13 +195,177 @@ func _season_here(game_s: float, pos: Variant) -> String:
 	return Weather.season_of(game_s)   # starter-calendar: tests and a server with no animals
 
 
+# G15 slice 2 (plan fun-stuff/G15_S2_PEDLAR_PLAN.md, Claude's picks open to Dave): the travelling merchant visits the camp on day
+# pedlar.day of each game week, game hours pedlar.from to pedlar.to. server_npcs asks this for a `visitor` NPC (away outside it).
+func visiting(npc_id: String) -> bool:
+	var p: Dictionary = cfg.get("pedlar", {})
+
+	if npc_id != str(p.get("npc", "")) or not game_seconds.is_valid():
+		return false
+
+	return pedlar_window(float(game_seconds.call()))
+
+
+func pedlar_window(game_s: float) -> bool:
+	var p: Dictionary = cfg.get("pedlar", {})
+	var hours: int = floori(game_s / 3600.0)
+	var hour: int = posmod(hours, 24)
+	var day: int = floori(hours / 24.0)
+	return posmod(day, maxi(int(cfg.get("week_days", 7)), 1)) == int(p.get("day", 3)) and hour >= int(p.get("from", 8)) and hour < int(p.get("to", 20))
+
+
+# At the start of his visit (once a game week, any hour of it after a restart), every player online hears the arrival line.
+func _pedlar_arrives(hours: int) -> void:
+	var p: Dictionary = cfg.get("pedlar", {})
+
+	if p.is_empty() or not pedlar_window(float(hours) * 3600.0):
+		return
+
+	var week: int = floori(floori(hours / 24.0) / float(maxi(int(cfg.get("week_days", 7)), 1)))
+
+	if week == told_pedlar:
+		return
+
+	told_pedlar = week
+
+	if peer_positions.is_valid() and say.is_valid():
+		for peer in peer_positions.call():
+			say.call(int(peer), str(p.get("line", "")))
+
+	if save_soon.is_valid():
+		save_soon.call()
+
+
+# G15 slice 3 the falling star (world_events.json star; fun-stuff/G15_S3_FALLING_STAR_PLAN.md): once a game week, at the first night hour of
+# star.days with a player online, a star falls star.min_m..star.max_m from one player online (picked at random) on dry land. Every player online
+# hears star.line with the way from each. The server lays star.chunks_min..chunks_max of star.item (meteorite iron, an Iron chunk works as an
+# Iron ingot) in star.piles piles up to star.spread_m apart (a piece over water lies with the first); they lie star.lifetime_s as world content. A fire burns at the spot while a piece lies there (_star_glow). No dry spot in star.tries tries: try again next hour.
+# Nobody online all night: the week passes. -> true when a star fell this hour.
+func _falling_star(hours: int) -> bool:
+	var c: Dictionary = cfg.get("star", {})
+
+	if c.is_empty() or items == null or not peer_positions.is_valid():
+		return false
+
+	var week_days: int = maxi(int(cfg.get("week_days", 7)), 1)
+	var day: int = floori(hours / 24.0)
+	var hour: int = posmod(hours, 24)
+
+	if floori(float(day) / float(week_days)) == told_star or not (c.get("days", []) as Array).any(func(d): return int(d) == posmod(day, week_days)):   # JSON numbers are floats
+		return false
+
+	if hour < int(c.get("from", 20)) and hour > int(c.get("to", 4)):
+		return false   # day time: a falling star is seen only at night
+
+	var where: Dictionary = peer_positions.call()
+
+	if where.is_empty():
+		return false
+
+	var number: int = int(items.table.number_of(str(c.get("item", "iron_chunk"))))
+
+	if number <= 0:
+		return false
+
+	var peers: Array = where.keys()
+	var p: Vector3 = where[peers[rng.randi_range(0, peers.size() - 1)]]
+	var spot: Vector3 = Vector3.INF
+
+	for i in int(c.get("tries", 12)):
+		var bearing: float = rng.randf() * TAU
+		var dist: float = rng.randf_range(float(c.get("min_m", 400.0)), float(c.get("max_m", 900.0)))
+		var x: float = p.x + cos(bearing) * dist
+		var z: float = p.z + sin(bearing) * dist
+		var y: float = float(items.ground_height.call(x, z)) if items.ground_height.is_valid() else 0.0
+
+		if y < float(c.get("land_m", 0.5)):
+			continue   # the sea, or the beach at the tide line
+
+		if items.water_depth_at.is_valid() and float(items.water_depth_at.call(Vector3(x, y, z))) > 0.05:
+			continue   # a lake or a river
+
+		spot = Vector3(x, y, z)
+		break
+
+	if spot == Vector3.INF:
+		return false   # no dry land found: try again next hour
+
+	var left: int = rng.randi_range(int(c.get("chunks_min", 6)), int(c.get("chunks_max", 10)))
+	var piles: int = maxi(int(c.get("piles", 3)), 1)
+
+	for i in piles:
+		var n: int = left if i == piles - 1 else ceili(float(left) / float(piles - i))
+		var off: Vector2 = Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(1.5, float(c.get("spread_m", 6.0)))   # never in the fire at the spot
+		var y: float = float(items.ground_height.call(spot.x + off.x, spot.z + off.y)) if items.ground_height.is_valid() else spot.y
+
+		if y < float(c.get("land_m", 0.5)) or (items.water_depth_at.is_valid() and float(items.water_depth_at.call(Vector3(spot.x + off.x, y, spot.z + off.y))) > 0.05):
+			off = Vector2(1.5, 0.0)   # this piece would land in water: it lies 1.5 m east of the fire
+			y = spot.y
+
+		items.drop_world_made(number, n, Vector3(spot.x + off.x, y, spot.z + off.y), float(c.get("lifetime_s", 25200.0)))   # world content: never merged into a player's pile, kept by a world reset
+		left -= n
+
+	if star_fire >= 0 and items.has_method("clear_bandit_camp"):
+		items.clear_bandit_camp("star", [star_fire])   # the last fall's fire still burns: the new fall takes over (review G15 S3)
+
+	star_fire = -1
+	told_star = floori(float(day) / float(week_days))
+	star = [snappedf(spot.x, 0.1), snappedf(spot.z, 0.1), float(hours)]
+
+	if say.is_valid():
+		for peer in where:
+			var at: Vector3 = where[peer]
+			say.call(int(peer), str(c.get("line", "A falling star lit the sky. It fell %s of you.")) % BanditsScript.way_words(Vector2(at.x, at.z), Vector2(spot.x, spot.z)))
+
+	_star_glow(hours)
+
+	if save_soon.is_valid():
+		save_soon.call()
+
+	return true
+
+
+# Each game hour after a fall: the impact burns and smokes (seen from far at night) while a piece of the star lies there (coordinator pick
+# 23 Dec 2026 for the find risk). No piece left there: the fire goes out and the fall is over. The pieces age out after star.lifetime_s (real seconds, 150 a game hour): the fire goes out then too. Needs ServerItems
+# lay_star_glow / star_glow_there / count_near (else: no fire).
+func _star_glow(hours: int) -> void:
+	if star.size() != 3 or items == null or not items.has_method("lay_star_glow"):
+		return
+
+	var c: Dictionary = cfg.get("star", {})
+	var at := Vector3(float(star[0]), 0.0, float(star[1]))
+
+	if items.get("ground_ready") is Callable and (items.ground_ready as Callable).is_valid() and not bool(items.ground_ready.call(at.x, at.z)):
+		return   # the ground there is read in the background: look again next hour (never a read on the main thread)
+
+	at.y = float(items.ground_height.call(at.x, at.z)) if items.ground_height.is_valid() else 0.0
+	var over: bool = float(hours) - float(star[2]) >= float(c.get("lifetime_s", 25200.0)) / 150.0   # the pieces aged out
+	over = over or int(items.count_near(int(items.table.number_of(str(c.get("item", "iron_chunk")))), at, float(c.get("spread_m", 6.0)) + 2.0)) <= 0   # all world items are in memory: the last piece taken
+	var there: bool = star_fire >= 0 and bool(items.star_glow_there(star_fire))
+
+	if over:
+		if there:
+			items.clear_bandit_camp("star", [star_fire])
+
+		star_fire = -1
+		star = []   # the fall is over: no more looks
+
+		if save_soon.is_valid():
+			save_soon.call()
+	elif not there:
+		star_fire = int(items.lay_star_glow(at))
+
+
 func save_state() -> Dictionary:
-	return {"version": VERSION, "told_week": told_week, "told_year": told_year, "told_lines": told_lines.duplicate(), "last_seen": last_seen.duplicate(true)}
+	return {"version": VERSION, "told_week": told_week, "told_year": told_year, "told_pedlar": told_pedlar, "told_star": told_star, "star": star.duplicate(), "told_lines": told_lines.duplicate(), "last_seen": last_seen.duplicate(true)}
 
 
 func load_state(parsed: Variant) -> void:
 	told_week = int(parsed.get("told_week", -1)) if parsed is Dictionary else -1
 	told_year = int(parsed.get("told_year", -1)) if parsed is Dictionary else -1
+	told_pedlar = int(parsed.get("told_pedlar", -1)) if parsed is Dictionary else -1
+	told_star = int(parsed.get("told_star", -1)) if parsed is Dictionary else -1
+	star = (parsed["star"] as Array).duplicate() if parsed is Dictionary and parsed.get("star") is Array and (parsed["star"] as Array).size() == 3 else []
 	told_lines = {}
 
 	if parsed is Dictionary and parsed.get("told_lines") is Dictionary:

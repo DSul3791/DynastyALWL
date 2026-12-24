@@ -40,6 +40,9 @@ func _init() -> void:
 			check(int(wanted[kind]) <= int(places.get(kind, 0)), "hour %d: %d NPCs want %s and there are %d places" % [hour, wanted[kind], kind, places.get(kind, 0)])
 
 	for npc in cfg["npcs"]:
+		if bool(npc.get("visitor", false)):
+			continue   # G15 slice 2: the travelling merchant sleeps on his road (away), not at the camp
+
 		var sleep: int = 0
 
 		for pkg in npc["schedule"]:

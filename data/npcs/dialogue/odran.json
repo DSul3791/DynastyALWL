@@ -1,0 +1,21 @@
+{
+	"npc": "odran",
+	"note": "Odran, travelling merchant (G15 slice 2, fun-stuff/G15_S2_PEDLAR_PLAN.md). He comes to the camp one day a game week (data/creatures/world_events.json pedlar) and sells goods from over the sea (shops.json odran); he buys nothing. See hob.json for the format. Claude's lines, open to Dave.",
+	"barks": {
+		"greeting": ["Seeds, honey, linen, glass. Have a look.", "Back again? So am I.", "Come see what the boat brought."],
+		"farewell": ["Same day next week.", "Safe roads.", "I will keep a packet back for you."],
+		"idle": ["The cart wheel squeaks again.", "Long road from the landing.", "Fair weather for a market."],
+		"complaint": ["My feet ache from the road. Later.", "Not now. The mule kicked me.", "Too much dust today. Come back soon.", "Bad sleep in the cart. Not now.", "No haggling today. I am not well.", "Fever. Keep your distance.", "My head pounds like a cart on stones.", "Not now. I ate a bad pie."],
+		"cooldown": ["One thing at a time.", "Slow down. I am still counting."],
+		"info": ["I come every seventh day, from morning to dusk.", "Seed for a garden is the best thing I sell."]
+	},
+	"roots": [{"if": {"flag": "met"}, "node": "again"}, {"node": "first"}],
+	"nodes": {
+		"first": {"text": ["Odran. I carry goods from over the sea to this camp, one day a week. Seeds, honey, linen, glass panes. I sell goods. I do not buy them."], "effects": [{"set_flag": "met"}], "choices": [{"text": "Show me your goods.", "goto": "wares"}, {"text": "Where do you come from?", "goto": "from"}, {"text": "When do you come by?", "goto": "when"}, {"text": "Goodbye.", "goto": "bye"}]},
+		"again": {"text": "$greeting", "choices": [{"text": "Show me your goods.", "goto": "wares"}, {"text": "Where do you come from?", "goto": "from"}, {"text": "When do you come by?", "goto": "when"}, {"text": "Goodbye.", "goto": "bye"}]},
+		"wares": {"text": ["Here. A few of each: the cart is small.", "Take your pick before the others do."], "effects": [{"open_shop": true}], "choices": [{"text": "Anything else?", "goto": "again"}, {"text": "Goodbye.", "goto": "bye"}]},
+		"from": {"text": ["The boats land goods on the coast. I buy there and walk them here.", "From the landings, where the ships come in. Some of these goods are not made on this island."], "choices": [{"text": "Anything else?", "goto": "again"}, {"text": "Goodbye.", "goto": "bye"}]},
+		"when": {"text": ["Every seventh day, from morning to dusk. Then I take the road again."], "choices": [{"text": "Anything else?", "goto": "again"}, {"text": "Goodbye.", "goto": "bye"}]},
+		"bye": {"text": "$farewell", "end": true}
+	}
+}

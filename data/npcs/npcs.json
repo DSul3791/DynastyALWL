@@ -119,6 +119,17 @@
 			]
 		},
 		{
+			"id": "odran",
+			"busy": ["use", "crouch", "idle"],
+			"name": "Odran",
+			"role": "shopkeeper",
+			"voice": "odran",
+			"outfit": "merchant",
+			"visitor": true,
+			"note": "G15 slice 2 travelling merchant (fun-stuff/G15_S2_PEDLAR_PLAN.md, Claude's picks open to Dave): a pedlar with goods from over the sea. visitor: away (not drawn, no talk) but on his visit, day pedlar.day of each game week from pedlar.from to pedlar.to (data/creatures/world_events.json; server_world_events.visiting). Sells only (shops.json odran).",
+			"schedule": ["trade", "trade", "trade", "trade", "trade", "trade", "trade", "trade", "trade", "trade", "trade", "trade", "trade", "trade", "trade", "trade", "trade", "trade", "trade", "trade", "trade", "trade", "trade", "trade"]
+		},
+		{
 			"id": "corwin",
 			"busy": ["use", "crouch", "idle"],
 			"name": "Corwin",
