@@ -6,6 +6,9 @@ extends SceneTree
 #   godot --headless --path . --script res://src/worldgen/tools/test_world_events.gd
 
 const EventsScript := preload("res://src/stream/server_world_events.gd")
+const BanditsScript := preload("res://src/stream/server_bandits.gd")
+const ItemsScript := preload("res://src/stream/server_items.gd")
+const ItemTableScript := preload("res://src/shared/item_table.gd")
 const TradePricesScript := preload("res://src/shared/trade_prices.gd")
 
 var failures: int = 0
@@ -28,6 +31,65 @@ class FakeAnimals extends RefCounted:
 class RowAnimals extends FakeAnimals:
 	var equator_row: int = 0
 	var row_of: Callable = func(pos: Vector3) -> int: return floori(pos.z / 15360.0)
+
+
+class FakeTable extends RefCounted:
+	func number_of(id: String) -> int:
+		return 1517 if id == "iron_chunk" else 0
+
+
+class FakeItems extends RefCounted:
+	var table := FakeTable.new()
+	var dry: bool = false   # false: every spot is sea
+	var lake: bool = false  # true: dry ground, but under a lake
+	var dropped: Array = []   # [number, count, position, lifetime]
+	var ground_height: Callable
+	var water_depth_at: Callable
+
+	func _init() -> void:
+		ground_height = _ground
+		water_depth_at = _water
+
+	func _ground(_x: float, _z: float) -> float:
+		return 12.0 if dry else -4.0
+
+	var water_asks: int = 0
+
+	func _water(_at: Vector3) -> float:
+		water_asks += 1
+		return 1.5 if lake else 0.0
+
+	var fires: Dictionary = {}   # world id -> position
+	var next_fire: int = 900
+	var left_near: int = -1      # count_near answer; -1: the sum of what was dropped
+
+	func lay_star_glow(at: Vector3) -> int:
+		next_fire += 1
+		fires[next_fire] = at
+		return next_fire
+
+	func star_glow_there(id: int) -> bool:
+		return fires.has(id)
+
+	func clear_bandit_camp(key: String, ids: Array) -> void:
+		if key == "star":
+			for id in ids:
+				fires.erase(id)
+
+	func count_near(number: int, _at: Vector3, _r: float) -> int:
+		if left_near >= 0:
+			return left_near
+
+		var n: int = 0
+
+		for d in dropped:
+			n += int(d[1]) if int(d[0]) == number else 0
+
+		return n
+
+	func drop_world_made(number: int, count: int, position: Vector3, lifetime_s: float = 0.0) -> bool:
+		dropped.append([number, count, position, lifetime_s])
+		return true
 
 
 func _init() -> void:
@@ -199,5 +261,139 @@ func _init() -> void:
 	clock[0] = 38.0 * day + 9.0 * 3600.0   # week 5, day 3
 	pd2.tick()
 	check(pd2.visiting("odran") and heard4.size() == 4, "the next week: back, told again")
+	# G15 slice 3: the falling star. Night hours of days 5 and 6 of the week, at the first with a player online; dry land 400..900 m from one
+	# player; 6..10 Iron chunks in 3 piles, 7 game days; the way to every player; once a week, saved.
+	var st = EventsScript.new()
+	st.setup()
+	st.rng.seed = 7
+	var fi: FakeItems = FakeItems.new()
+	st.items = fi
+	st.game_seconds = func(): return clock[0]
+	var heard5: Array = []
+	var online: Dictionary = {1: Vector3(1000.0, 10.0, 1000.0), 2: Vector3(3000.0, 10.0, 1000.0)}
+	st.peer_positions = func(): return online
+	st.say = func(peer, text): heard5.append([int(peer), str(text)])
+	fi.dry = true
+
+	for at in [[32.0, 21.0], [33.0, 5.0], [33.0, 12.0], [33.0, 19.0]]:   # day 4 night; day 5 at 05:00, noon, 19:00
+		clock[0] = float(at[0]) * day + float(at[1]) * 3600.0
+		st.tick()
+
+	check(fi.dropped.is_empty() and heard5.is_empty(), "never on another day of the week, nor by day on its day (05:00, noon, 19:00)")
+	fi.dry = false
+	clock[0] = 33.0 * day + 20.0 * 3600.0
+	st.tick()
+	check(fi.dropped.is_empty() and heard5.is_empty() and st.told_star != 4, "20:00 but only sea round the player: no star, the week stays open")
+	fi.dry = true
+	fi.lake = true
+	clock[0] = 33.0 * day + 21.0 * 3600.0
+	st.tick()
+	check(fi.dropped.is_empty() and st.told_star != 4, "never into a lake or a river")
+	check(fi.water_asks >= 12, "the lake spots were looked at and refused (%d)" % fi.water_asks)
+	fi.lake = false
+	clock[0] = 33.0 * day + 22.0 * 3600.0
+	st.tick()
+	var total: int = 0
+	var centre: Vector3 = Vector3(float(st.star[0]), 12.0, float(st.star[1])) if st.star.size() == 3 else Vector3.ZERO   # the spot (the fire); the pieces lie round it
+	var near_one: bool = false
+
+	for d in fi.dropped:
+		total += int(d[1])
+
+	for peer in online:
+		var dist: float = Vector2(centre.x - online[peer].x, centre.z - online[peer].z).length()
+		near_one = near_one or (dist >= 400.0 and dist <= 900.0)
+
+	check(fi.dropped.size() == 3 and total >= 6 and total <= 10 and fi.dropped.all(func(d): return int(d[0]) == 1517 and is_equal_approx(float(d[3]), 25200.0) and Vector2(d[2].x - centre.x, d[2].z - centre.z).length() <= 6.01 and is_equal_approx(d[2].y, 12.0)), "22:00 on dry land: 6..10 Iron chunks in 3 piles up to 6 m apart, on the ground, 7 game days (%s)" % str(fi.dropped))
+	check(near_one, "the star falls 400..900 m from one player online")
+	var star_line: String = str(st.cfg.get("star", {}).get("line", ""))
+	var ways_ok: bool = heard5.size() == 2
+
+	for h in heard5:
+		var at: Vector3 = online[int(h[0])]
+		ways_ok = ways_ok and str(h[1]) == star_line % BanditsScript.way_words(Vector2(at.x, at.z), Vector2(centre.x, centre.z))
+
+	check(ways_ok and str(heard5[0][1]) != str(heard5[1][1]), "every player online hears it with the way from that player (%s)" % str(heard5))
+	check(st.told_star == 4 and st.star.size() == 3, "the week is told and the spot kept")
+	check(fi.fires.size() == 1 and Vector2(fi.fires.values()[0].x - centre.x, fi.fires.values()[0].z - centre.z).length() < 0.2, "a fire burns at the impact (seen from far at night)")
+	var st2 = EventsScript.new()
+	st2.setup()
+	st2.load_state(JSON.parse_string(JSON.stringify(st.save_state())))
+	st2.items = fi
+	st2.game_seconds = st.game_seconds
+	st2.peer_positions = st.peer_positions
+	st2.say = st.say
+	clock[0] = 34.0 * day + 21.0 * 3600.0   # week 4, day 6, night
+	st2.tick()
+	check(fi.dropped.size() == 3 and heard5.size() == 2 and st2.told_star == 4 and st2.star.size() == 3 and is_equal_approx(float(st2.star[0]), float(st.star[0])) and is_equal_approx(float(st2.star[2]), float(st.star[2])), "once a week, also after a restart (%d %d %d %s %s)" % [fi.dropped.size(), heard5.size(), st2.told_star, str(st2.star), str(st.star)])
+	check(fi.fires.size() == 2 and st2.star_fire > 0 and fi.fires.has(st2.star_fire), "after a restart the fire is laid again (the old one was not saved)")
+	fi.fires.erase(st.star_fire)
+	var old_online: Dictionary = online.duplicate()
+	online.clear()
+	online[1] = Vector3(centre.x + 100.0, 10.0, centre.z)
+	clock[0] = 34.0 * day + 22.0 * 3600.0
+	st2.tick()
+	check(fi.fires.size() == 1 and st2.star.size() == 3, "a player 100 m off, pieces left: the fire burns on")
+	fi.left_near = 0
+	online[1] = Vector3(centre.x + 900.0, 10.0, centre.z)
+	clock[0] = 34.0 * day + 23.0 * 3600.0
+	st2.tick()
+	check(fi.fires.is_empty() and st2.star.is_empty() and st2.star_fire == -1, "the last piece taken (the player gone again): the fire goes out, the fall is over")
+	online.clear()   # nobody online: no new fall in week 5 from st3
+	var st3 = EventsScript.new()
+	st3.setup()
+	st3.load_state(JSON.parse_string(JSON.stringify(st.save_state())))
+	st3.items = fi
+	st3.game_seconds = st.game_seconds
+	st3.peer_positions = st.peer_positions
+	fi.left_near = -1   # pieces still lie there: only the age ends the fall
+	clock[0] = st3.star[2] * 3600.0 + 1.0 * 3600.0
+	st3.tick()
+	check(fi.fires.size() == 1 and fi.fires.has(st3.star_fire), "an hour after the fall, pieces left: the fire burns")
+	clock[0] = st3.star[2] * 3600.0 + 168.0 * 3600.0
+	st3.tick()
+	check(fi.fires.is_empty() and st3.star.is_empty(), "7 game days on (the pieces age out): no fire, the fall is over")
+	fi.left_near = -1
+	for k in old_online:
+		online[k] = old_online[k]
+	online.clear()
+	clock[0] = 40.0 * day + 21.0 * 3600.0   # week 5, day 5, night: nobody online
+	st2.tick()
+	check(fi.dropped.size() == 3 and st2.told_star == 4, "nobody online: no star")
+	online[1] = Vector3(1000.0, 10.0, 1000.0)
+	clock[0] = 41.0 * day + 3.0 * 3600.0   # week 5, day 6, 03:00: still the night
+	st2.tick()
+	check(fi.dropped.size() == 6 and heard5.size() == 3 and st2.told_star == 5, "the first night hour with a player online: the star falls")
+	check(fi.dropped.slice(3).all(func(d): return Vector2(d[2].x - st2.star[0], d[2].z - st2.star[1]).length() >= 1.49), "no piece lies in the fire (1.5 m or more from the spot)")
+	# A new fall while the last one still burns: the old fire goes out, the new one is lit.
+	var old_fire: int = st2.star_fire
+	fi.left_near = -1
+	clock[0] = 47.0 * day + 21.0 * 3600.0   # week 6, day 5
+	st2.tick()
+	check(fi.dropped.size() == 9 and not fi.fires.has(old_fire) and fi.fires.size() == 1 and fi.fires.has(st2.star_fire), "a new fall: the last fire goes out, the new one burns (%s)" % str(fi.fires))
+
+	# The ServerItems side (owner patch G15_S3_server_items_glow.patch): checked only once it is in.
+	var real = ItemsScript.new()
+
+	if real.has_method("lay_star_glow"):
+		DirAccess.make_dir_recursive_absolute("user://world_events_star")
+		real.send_full = func(_p, _b): pass
+		real.send_slots = func(_p, _b): pass
+		real.send_world_items = func(_p, _a, _r): pass
+		real.send_vitals = func(_p, _h, _he, _w, _t, _l, _f): pass
+		real.send_notice = func(_p, _t): pass
+		real.send_reject = func(_p, _r): pass
+		real.ground_height = func(_x, _z): return 10.0
+		real.setup(ItemTableScript.load_default(), "user://world_events_star")
+		var chunk: int = real.table.number_of("iron_chunk")
+		var spot := Vector3(500.0, 10.0, 500.0)
+		var fire_id: int = real.lay_star_glow(spot)
+		real.drop_world_made(chunk, 4, spot + Vector3(2.0, 0.0, 0.0), 25200.0)
+		real.drop_world_made(chunk, 3, spot + Vector3(-4.0, 0.0, 1.0), 25200.0)
+		check(real.star_glow_there(fire_id) and int(real._fire_extra(real._items[fire_id]).get("camp", 0)) == 3, "the star's fire: a camp fire row with camp 3")
+		check(real.count_near(chunk, spot, 8.0) == 7 and real.count_near(chunk, spot + Vector3(100.0, 0.0, 0.0), 8.0) == 0, "count_near counts the pieces round the spot only")
+		check(not real.campfires().any(func(f): return (f[0] as Vector3).distance_to(spot) < 0.5), "the cave rescue never names the star's fire a camp")
+		real.clear_bandit_camp("star", [fire_id])
+		check(not real.star_glow_there(fire_id), "clear_bandit_camp takes the star's fire away")
 	print("world events: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
