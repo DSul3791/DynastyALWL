@@ -16386,7 +16386,7 @@ func _hit_boulder(peer: int, inv, id: int, held_slot: int, chunk: int = -1) -> v
 
 # The rules of one blow on a boulder, for a player (_hit_boulder) and a town miner (crew_mine) alike (Dave 23 Dec 2026: "NPCs are subject to
 # the same rules and physics ... using the same tools"; mining: "pick type and quality effects as well"). `held` is the tool's items.json entry;
-# `rock_at` the rock's place (flint near water), `struck_at` the spot struck (ore in plain rock by its metal's field).
+# `rock_pos` the rock's place (flint near water), `struck_at` the spot struck (ore in plain rock by its metal's field).
 func _blow_rules(info: Dictionary, rock_pos: Vector3, struck_at: Vector3, held: Dictionary) -> Dictionary:
 	var ore_cfg: Dictionary = _boulder_cfg.get("ore", {})
 	# tool_classes (boulders.json ore): a pick or, since the Stone Pickaxe retired (TREE_WOOD_TOOLS_DESIGN.md W-12), a hammer takes ore; pick_only ores (iron) want a pick.
