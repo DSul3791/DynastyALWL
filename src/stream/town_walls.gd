@@ -429,6 +429,31 @@ func gates(t: Dictionary) -> Array:
 	return out
 
 
+# Where night guard k stands once the wall is built (plan design/GATE_GUARDS_PLAN.md): night guard j = k / 2 takes gate j mod the gates,
+# gate_guard.in_m inside it and side_m to the side (beside the cart path; the next guard at the same gate on the other side, then 2 x side_m
+# ...); he faces out through the gate.
+# {pos, face}, or {} when the ring is not built or has no built gate (then the old post by the founding stone).
+func gate_post(t: Dictionary, k: int) -> Dictionary:
+	if str(t.get("wall_ring", {}).get("state", "")) != "built":
+		return {}
+
+	var gs: Array = gates(t)
+
+	if gs.is_empty():
+		return {}
+
+	var gc: Dictionary = cfg().get("gate_guard", {})
+	var j: int = int(k / 2.0)
+	var g: Dictionary = gs[j % gs.size()]
+	var out: Vector2 = (g["out"] as Vector2).normalized()
+	var at: Vector2 = Vector2((g["pos"] as Vector3).x, (g["pos"] as Vector3).z) - out * float(gc.get("in_m", 3.0))
+	var nth: int = int(j / float(gs.size()))   # 0 the first guard at this gate, 1 the next ...
+	var side: float = float(int(nth / 2.0) + 1) * (1.0 if nth % 2 == 0 else -1.0)   # +1, -1, +2, -2 ...
+	at += out.orthogonal() * float(gc.get("side_m", 1.5)) * side
+
+	return {"pos": town._v3(at), "face": town._v3(at + out * 10.0)}
+
+
 # A goblin's blow on a shut gate: gate_blows of them force it open. True when the gate stands open now.
 func hit_gate(t: Dictionary, id: int) -> bool:
 	if t.is_empty() or not t.has("wall_ring") or town.items.crew_gate(id, -1) != 1:

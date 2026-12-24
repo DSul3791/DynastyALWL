@@ -139,6 +139,7 @@ func _init() -> void:
 
 	# 4. A raid on the wall (review #2896: a ring still building is no wall, though its gate stands).
 	check(str(t["wall_ring"]["state"]) != "built" and walls.raid_info(t).is_empty(), "the ring not built yet: no wall for a band")
+	check(walls.gate_post(t, 1).is_empty(), "the ring not built yet: no gate post for a night guard")
 	t["wall_ring"]["state"] = "built"   # its build order done
 	var info: Dictionary = walls.raid_info(t)
 	check(not info.is_empty() and absf(float(info["r"]) - (r_mid - 0.7)) < 0.01 and (info["gates"] as Callable).call().size() == 1, "the raid info: the ring and its gate")
@@ -159,6 +160,25 @@ func _init() -> void:
 	t["town_wall"]["state"] = "built"
 	walls.tick(t)
 	check(str(t["wall_ring"]["state"]) == "built", "the order done: the wall stands")
+	# 5b. Gate guards at night (design/GATE_GUARDS_PLAN.md): 2 m inside, 1.5 m beside the cart path, facing out.
+	var gate0: Dictionary = walls.gates(t)[0]
+	var out0: Vector2 = (gate0["out"] as Vector2).normalized()
+	var gp: Vector2 = Vector2(gate0["pos"].x, gate0["pos"].z)
+	var post1: Dictionary = walls.gate_post(t, 1)
+	var p1: Vector2 = Vector2(post1["pos"].x, post1["pos"].z)
+	check(is_equal_approx((gp - p1).dot(out0), 2.0) and is_equal_approx(absf((p1 - gp).dot(out0.orthogonal())), 1.5), "the night guard stands 2 m inside the gate, 1.5 m to the side (%s, gate %s)" % [str(p1), str(gp)])
+	check((Vector2(post1["face"].x, post1["face"].z) - p1).normalized().dot(out0) > 0.99, "and faces out through it")
+	var p3: Vector2 = Vector2(walls.gate_post(t, 3)["pos"].x, walls.gate_post(t, 3)["pos"].z)
+	check(is_equal_approx(p3.distance_to(p1), 3.0) and is_equal_approx((gp - p3).dot(out0), 2.0), "one gate: the second night guard stands on the other side of the cart path")
+	var p5: Vector2 = Vector2(walls.gate_post(t, 5)["pos"].x, walls.gate_post(t, 5)["pos"].z)
+	check(is_equal_approx((p5 - gp).dot(out0.orthogonal()), 2.0 * (p1 - gp).dot(out0.orthogonal())), "the third: on the first side, 3 m out")
+	var gate_rows: Array = t["wall_ring"]["gates"]
+	var rc: Vector2 = Vector2(float(t["wall_ring"]["c"][0]), float(t["wall_ring"]["c"][1]))
+	var gp2: Vector2 = rc * 2.0 - gp   # a second gate across the ring (the same gate piece stands in for it)
+	gate_rows.append([gate_rows[0][0], gp2.x, gp2.y, -float(gate_rows[0][3]), -float(gate_rows[0][4])])
+	var q3: Vector2 = Vector2(walls.gate_post(t, 3)["pos"].x, walls.gate_post(t, 3)["pos"].z)
+	check(walls.gates(t).size() == 2 and q3.distance_to(gp2) < 3.0 and Vector2(walls.gate_post(t, 1)["pos"].x, walls.gate_post(t, 1)["pos"].z).distance_to(gp) < 3.0, "two gates: night guards 1 and 3 take one gate each (%s)" % str(q3))
+	gate_rows.pop_back()
 
 	# 6. Ladders by the gates (Defend the town slice 2).
 	walls.tick(t)
