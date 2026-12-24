@@ -43,11 +43,11 @@ func _init() -> void:
 	# 1. The hall first, roads or not; its lot goes ahead of the roads.
 	town.dev_seed.tick(t)
 	check(str(t.get("town_hall", {}).get("state", "")) == "site" and not t.has("inn"), "the hall is laid out first, before the roads are done")
-	var lot: Dictionary = {"id": "ds_town_hall_lot0", "kind": "lot", "state": "open", "workers": []}
+	var lot: Dictionary = {"id": "ds_town_hall_lot0", "kind": "lot", "state": "open", "workers": [], "prio": 425}
 	t["jobs"].append(lot)
 	check(town._waits_for_roads(t, lot), "a plain lot waits for the roads")
 	town.dev_seed.tick(t)
-	check(bool(lot.get("dev_seed", false)) and not town._waits_for_roads(t, lot), "the seed's lot does not wait for the roads")
+	check(bool(lot.get("dev_seed", false)) and not town._waits_for_roads(t, lot) and int(lot["prio"]) < 0, "the seed's lot does not wait for the roads, and goes before the centre paths (prio below 0)")
 
 	# 2. Laid out (normal flow): every site filled, the hall stands, then the inn is laid out.
 	items.needs = {1: {"log": 3}, 2: {"stone": 2}, 4: {"stick": 1}}

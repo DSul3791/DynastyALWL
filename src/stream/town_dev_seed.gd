@@ -12,6 +12,7 @@ extends RefCounted
 
 const WORKS := ["town_hall", "inn"]
 const FILL_MS := 4.0   # site fills a tick (as works[w].place_ms)
+const LOT_PRIO := -1   # the seeded lots first: the lowest prio wins (take_order), and the centre paths have prio 0; the camp and tools orders are taken before any prio
 const FUNDS_DAYS := 5   # days of wages in the funds when the town becomes a hamlet (as growth.hire_days)
 
 var _host: WeakRef
@@ -40,6 +41,8 @@ func tick(t: Dictionary) -> void:
 		for job in t.get("jobs", []):
 			if str(job.get("id", "")).begins_with("%s_%s_lot" % [t["id"], w]) and not job.has("dev_seed"):
 				job["dev_seed"] = true   # its lot is cleared and levelled before the roads are done
+				job["prio"] = LOT_PRIO   # and before the paths and roads (Lane A #3016 smoke 2: the lot stood open while the crew laid paths)
+				town._dirty = true
 
 		if str(t.get(w, {}).get("state", "")) == "build":
 			_fill(t, w)
