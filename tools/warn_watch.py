@@ -10,7 +10,7 @@ first-parent commit since START that touched the file, newest first, back to the
 count is gone). Flags 1 and 2 warn; the 3rd blocks. A key, password or private file blocks on first sight: Dave, 25 Nov 2026,
 "passwords and keys shouldn't ever be in the code."
 shortcut: a problem moved to another file or renamed starts again at flag 1; the same text twice in one file shares one count.
-    python3 tools/warn_watch.py [BASE]          BASE defaults to $MERGE_CHECK_BASE, else origin/dev
+    python3 tools/warn_watch.py [BASE]          BASE defaults to $MERGE_CHECK_BASE, else origin/NPCs_Useful_Branch
 """
 import importlib.util, os, pathlib, sys
 
@@ -93,7 +93,7 @@ def watch(base):
 
 
 def main(argv):
-    base = argv[1] if len(argv) > 1 else os.environ.get("MERGE_CHECK_BASE") or "origin/dev"
+    base = argv[1] if len(argv) > 1 else os.environ.get("MERGE_CHECK_BASE") or "origin/NPCs_Useful_Branch"
     try:
         return 1 if watch(base) else 0
     except RuntimeError as e:   # a check that cannot read the history or the diff must not pass
