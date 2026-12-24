@@ -55,8 +55,29 @@ func _init() -> void:
 	check(int(w["account_copper"]) == before - int(town.cfg["pay"].get("inn_night_copper", 5)) and int(t["funds_copper"]) == 0 and int(w.get("purse", 0)) == 0,
 		"the inn night off the account (%d -> %d); no coin" % [before, int(w["account_copper"])])
 
+	# Marga cooks in this town: the meals come on account with no coin in the funds (review #3068).
+	town.staff["marga"] = {"id": "marga", "town": "ac", "name": "Marga", "role": "baker", "vendor": true}
+	m["account_copper"] = 20
+	t["funds_copper"] = 0
+	t["unfed_days"] = 0
+	town._account_day(t, m, 21)
+	check(int(m["account_copper"]) == 20 + 21 - int(town.cfg["day"].get("meals_copper", 16)) - int(town.cfg["pay"].get("inn_night_copper", 5)) and int(t.get("unfed_days", 0)) == 0 and int(t["funds_copper"]) == 0,
+		"Marga's kitchen in town, funds 0: meals and the inn night on account (%d), nobody unfed" % int(m["account_copper"]))
+	town.staff.erase("marga")
+
+	# A mortgage he cannot cover stays on the house, not on the town's cost (review #3068: counted once).
+	t["homes"] = {"house_1": {"ids": ["ac_m"], "owed": 100}}
+	t["house_1"] = {"state": "built"}
+	m["account_copper"] = 1
+	t["town_cost"] = 0
+	town._pay_inn(t, m)
+	check(int(t["homes"]["house_1"]["owed"]) == 99 and int(t.get("town_cost", 0)) == 0 and int(m["account_copper"]) == 0, "mortgage 3 with 1 on the account: the house owes 99, no town cost (%s)" % str(t["homes"]["house_1"]))
+	t.erase("homes")
+	t.erase("house_1")
+
 	# Never below zero (Q7): the rest is the town's cost.
 	m["account_copper"] = 2
+	t["town_cost"] = 0
 	var took: int = town._account_take(t, m, 16)
 	check(took == 2 and int(m["account_copper"]) == 0 and int(t.get("town_cost", 0)) == 14, "an account of 2 pays 2 of 16; 14 is the town's cost")
 
