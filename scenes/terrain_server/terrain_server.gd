@@ -836,6 +836,7 @@ func _ready() -> void:
 	town_work.roster_changed = func(): net.npc_roster.rpc(npcs.roster())   # new staff: every client hears the roster again (rare: once per hiring)
 	npcs.town_plan = func(npc): return town_work.plan(npc)
 	town_work.setup(store_dir)
+	town_work.dev_hamlet = OS.get_cmdline_user_args().has("--dev-town-hamlet")   # testing only (Lane A growth job G4): each new town becomes a hamlet with a real hall and inn (town_dev_seed.gd)
 	tribes = TribesScript.new()
 	tribes.items = items
 	tribes.npcs = npcs
