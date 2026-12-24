@@ -4437,6 +4437,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		if state != 0 and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("camp"):
 			_world[id]["camp"] = true   # Edda and Hob's fire (PROTOCOL.md, world-item rows): no prompt, no store, no burn time
 			_world[id]["bandits"] = int((row[5] as Dictionary)["camp"]) == 2   # a bandit camp's fire (docs/design/BANDIT_CAMPS.md)
+			_world[id]["star"] = int((row[5] as Dictionary)["camp"]) == 3   # G15 slice 3: the fire where a star fell
 			_world[id]["marks"] = bool((row[5] as Dictionary).get("marks", false))   # its boot prints off the road (stage 3), no fire
 
 		prof["loose_mesh"] = int(prof.get("loose_mesh", 0)) + Time.get_ticks_usec() - t_d
@@ -8915,6 +8916,9 @@ func _fire_label(entry: Dictionary, number: int) -> String:
 
 	if entry.get("bandits", false):
 		return "Bandits' campfire"
+
+	if entry.get("star", false):
+		return "Fallen star"
 
 	if entry.get("camp", false):   # a camp fire (Edda and Hob's, or a goblin tribe's): named for whose it is
 		var whose: String = NpcCamp.owner_near(entry.get("pos", Vector3.ZERO))

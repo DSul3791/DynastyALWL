@@ -60,6 +60,12 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 	var stops: Array = (h["line"] as Array) + pits   # the snares, then the pits
 
+	if (h["line"] as Array).is_empty() and int(h.get("round_day", -1)) != town._day(town._now()):
+		var scouting: Dictionary = _scout(t, rec, npc, h, hc, pits_want)   # no worn trail near the town: he goes out to find the game trails (then his round)
+
+		if not scouting.is_empty():
+			return scouting
+
 	if int(h.get("round_day", -1)) == town._day(town._now()) or stops.is_empty():
 		return _home(t, rec, npc, h)   # the round is done today (or no trail to hunt): the catch to the yard, then by the town
 
@@ -135,6 +141,118 @@ func _runs_known(h: Dictionary, at: Vector3, hc: Dictionary, kind: int = -1) -> 
 
 	h.erase("runs_wait")
 	return true
+
+
+# Scouting (Lane A #2815: no worn grass near the town, so no line and the hunter stood all day). No worn trail cell: he walks out to a scout
+# point (hunt.scout_m past the town circle, at most day_m from the stone, one of 8 headings in turn; a wet point or one not reached in
+# hunt.scout_walk_s is passed over), the animal runs round him worked out
+# (run_watch), and takes his snare spots from the rabbit runs (kind 0) and his pit spots from the deer runs (kind 1) within hunt.look_m.
+# Nothing there: the next heading; hunt.scout_tries a day, then home. {} when he is not scouting.
+func _scout(t: Dictionary, rec: Dictionary, npc: Dictionary, h: Dictionary, hc: Dictionary, pits_want: int) -> Dictionary:
+	if not t.has("centre") or town.items == null or not ("run_points" in town.items) or not (town.items.run_points as Callable).is_valid():
+		return {}
+
+	var today: int = town._day(town._now())
+
+	if int(h.get("scout_day", -1)) != today:
+		h["scout_day"] = today
+		h["scout_n"] = 0
+		h.erase("scout_at")
+
+	if int(h["scout_n"]) >= int(hc.get("scout_tries", 3)):
+		return {}
+
+	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+	var r_out: float = float(t.get("radius_m", town.cfg.get("radius_m", 200.0)))
+	var day_m: float = float(hc.get("day_m", 600.0))
+
+	if r_out >= day_m:
+		return {}   # the town circle reaches a day's walk: nowhere outside it within a day (Dave 22 Dec 2026: no more than a day away)
+
+	if not h.has("scout_at"):
+		var k: int = int(h.get("scout_k", 0))
+		h["scout_k"] = k + 1
+		var p: Vector2 = stone + Vector2.from_angle(TAU * float(posmod(k, 8)) / 8.0) * minf(r_out + float(hc.get("scout_m", 150.0)), day_m)
+		h.erase("runs_wait")   # a wait left from another spot does not count here
+
+		if _wet(p):
+			h["scout_n"] = int(h["scout_n"]) + 1   # water there: the next heading
+			return {"work": true}
+
+		h["scout_at"] = [snappedf(p.x, 0.1), snappedf(p.y, 0.1)]
+		h["scout_until"] = town._now() + float(hc.get("scout_walk_s", 3600.0))
+		town._dirty = true
+
+	var at: Vector3 = town._v3(Vector2(float(h["scout_at"][0]), float(h["scout_at"][1])))
+	town.run_watch[str(rec["id"])] = npc["pos"]   # the runs round him worked out as he goes
+
+	if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > 3.0:
+		if town._now() > float(h.get("scout_until", INF)):
+			h["scout_n"] = int(h["scout_n"]) + 1   # not reached in time (a cliff, a bog): the next heading
+			h.erase("scout_at")
+			town._dirty = true
+			return {"work": true}
+
+		return {"goal": town._via_road(rec, npc, at), "mps": 1.6}
+
+	if not _runs_known(h, at, hc):
+		return {"work": true}   # he looks round for signs
+
+	var look: float = float(hc.get("look_m", 120.0))
+	var near: Vector2 = Vector2(at.x, at.z)
+	var keep: Callable = func(q: Vector2, taken: Array) -> bool:
+		return q.distance_to(stone) >= r_out and q.distance_to(stone) <= day_m and not town._near_road(t, q, float(hc.get("clear_m", 20.0))) \
+			and not taken.any(func(o): return Vector2(float(o[0]), float(o[1])).distance_to(q) < float(hc.get("apart_m", 15.0)))
+	var line: Array = []
+
+	for q in town.items.run_points.call(near, look, 0):
+		if line.size() < int(hc.get("snares", 6)) and keep.call(q, line):
+			line.append([snappedf(q.x, 0.1), snappedf(q.y, 0.1), 0])
+
+	var pits: Array = h.get("pits", [])
+	var want: int = pits_want - pits.size()   # the extra pit at Tracking hunt.track_more_pit too
+
+	for q in town.items.run_points.call(near, look, 1):
+		if want > 0 and keep.call(q, line + pits + (h.get("no_run", []) as Array)):
+			pits.append([snappedf(q.x, 0.1), snappedf(q.y, 0.1), 0, 0.0])
+			want -= 1
+
+	_track(rec, at, hc)   # reading the runs trains Tracking
+	h["scout_n"] = int(h["scout_n"]) + 1
+	h.erase("scout_at")
+	h["pits"] = pits
+	town._dirty = true
+
+	if not line.is_empty():
+		h["line"] = _ordered(line, stone)
+		h["i"] = 0
+		town._log(t, "%s found game trails %d m out: %d snare spots%s" % [str(rec.get("name", "")), int(near.distance_to(stone)), line.size(), ", a pit spot" if not pits.is_empty() else ""])
+
+	return {"work": true}
+
+
+# The spots in round order: the nearest to the stone first, then each the nearest to the last (as line_spots).
+func _ordered(spots: Array, from: Vector2) -> Array:
+	var left: Array = spots.duplicate()
+	var out: Array = []
+
+	while not left.is_empty():
+		var k: int = 0
+
+		for j in left.size():
+			if Vector2(float(left[j][0]), float(left[j][1])).distance_to(from) < Vector2(float(left[k][0]), float(left[k][1])).distance_to(from):
+				k = j
+
+		from = Vector2(float(left[k][0]), float(left[k][1]))
+		out.append(left[k])
+		left.remove_at(k)
+
+	return out
+
+
+# Whether point p is in water (items.water_depth_at; none known: dry).
+func _wet(p: Vector2) -> bool:
+	return "water_depth_at" in town.items and (town.items.water_depth_at as Callable).is_valid() and float(town.items.water_depth_at.call(town._v3(p))) > 0.0
 
 
 # The round is done: to the yard with the pack (its catch on the goods piles), then by the town for the rest of the shift.
@@ -643,7 +761,7 @@ func dress(species: String) -> Array:
 	var out: Array = []
 
 	for part in _row(species).get("parts", []):
-		var n: int = _rng.randi_range(int(part[1]), int(part[2]))
+		var n: int = _rng.randi_range(int(part[1]), int(part[2]))   # luck-exempt: an NPC\'s own work, no player takes part
 
 		if n > 0:
 			out.append([str(part[0]), n])

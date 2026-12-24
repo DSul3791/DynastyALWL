@@ -87,6 +87,9 @@ func _init() -> void:
 	dlg.ruins.line = "I know of no ruins within a day's walk."
 	rc.deposits = []
 	check(dlg.inn_rumour("player_x", Vector3.ZERO) == "", "nothing known: no rumour (the node's own \"No news today.\")")
+	dlg.lost_word = func(_key: String, _post: Vector3) -> String: return "Aldo left by the east side."
+	check(dlg.inn_rumour("player_x", Vector3.ZERO) == "Aldo left by the east side.", "a man lost from the town comes before any rumour (server_lost.gd word_at)")
+	dlg.lost_word = Callable()
 
 	rc.deposits = [{"metal": "copper", "x": 1000.0, "z": 0.0}]
 	dlg._line_over = ""

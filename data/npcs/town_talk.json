@@ -1,5 +1,5 @@
 {
-	"note": "Town staff talk (Dave 21 Dec 2026: \"they all should have something simple. Saying Hello Friend. maybe some simple scripts for their roles\"). server_town.gd _add_talk builds each staff NPC's tree from its role; {name} and {town} are filled in. Thread's words, open to Dave.",
+	"note": "Town staff talk (Dave 21 Dec 2026: \"they all should have something simple. Saying Hello Friend. maybe some simple scripts for their roles\"). server_town.gd _add_talk builds each staff NPC's tree from its role; {name} and {town} are filled in. Thread's words, open to Dave. G7 slice 4: every role's post has \"How are you today?\" while a Friend has a gift today (friend_gift_ready) and, at Tom only, owes no amends (so his first page stays at the client's 9 choices; refresh 24 Dec 2026); the effect friend_gift gives it (town_standing.gd gift); greeting_friend and greeting_trusted are the warm words for a Friend or Trusted player.",
 	"roles": {
 		"manager": {
 			"barks": {
@@ -13,6 +13,16 @@
 				],
 				"cooldown": [
 					"Later, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -24,6 +34,14 @@
 				"post": {
 					"text": "$greeting",
 					"choices": [
+						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true,
+								"amends_owed": false
+							}
+						},
 						{
 							"text": "What do you do here?",
 							"goto": "about"
@@ -129,6 +147,15 @@
 					],
 					"end": true
 				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
+					"end": true
+				},
 				"funds": {
 					"text": "The chest is empty, friend. No wages today. The crew works unpaid, and I sell our stone tools to the traders. A few good days and we pay again.",
 					"choices": [
@@ -156,6 +183,16 @@
 				],
 				"cooldown": [
 					"Later, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -167,6 +204,13 @@
 				"post": {
 					"text": "$greeting",
 					"choices": [
+						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true
+							}
+						},
 						{
 							"text": "What do you do here?",
 							"goto": "about"
@@ -232,6 +276,15 @@
 						}
 					],
 					"end": true
+				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -247,6 +300,16 @@
 				],
 				"cooldown": [
 					"Later, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -258,6 +321,13 @@
 				"post": {
 					"text": "$greeting",
 					"choices": [
+						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true
+							}
+						},
 						{
 							"text": "What do you do here?",
 							"goto": "about"
@@ -323,6 +393,15 @@
 						}
 					],
 					"end": true
+				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -338,6 +417,16 @@
 				],
 				"cooldown": [
 					"Later, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -349,6 +438,13 @@
 				"post": {
 					"text": "$greeting",
 					"choices": [
+						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true
+							}
+						},
 						{
 							"text": "What do you do here?",
 							"goto": "about"
@@ -414,6 +510,15 @@
 						}
 					],
 					"end": true
+				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -429,6 +534,16 @@
 				],
 				"cooldown": [
 					"Later, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -440,6 +555,13 @@
 				"post": {
 					"text": "$greeting",
 					"choices": [
+						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true
+							}
+						},
 						{
 							"text": "What do you do here?",
 							"goto": "about"
@@ -505,6 +627,15 @@
 						}
 					],
 					"end": true
+				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -520,6 +651,16 @@
 				],
 				"cooldown": [
 					"Later, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -531,6 +672,13 @@
 				"post": {
 					"text": "$greeting",
 					"choices": [
+						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true
+							}
+						},
 						{
 							"text": "What do you do here?",
 							"goto": "about"
@@ -596,6 +744,15 @@
 						}
 					],
 					"end": true
+				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -611,6 +768,16 @@
 				],
 				"cooldown": [
 					"Later, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -622,6 +789,13 @@
 				"post": {
 					"text": "$greeting",
 					"choices": [
+						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true
+							}
+						},
 						{
 							"text": "What do you do here?",
 							"goto": "about"
@@ -687,6 +861,15 @@
 						}
 					],
 					"end": true
+				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -702,6 +885,16 @@
 				],
 				"cooldown": [
 					"Later, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -713,6 +906,13 @@
 				"post": {
 					"text": "$greeting",
 					"choices": [
+						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true
+							}
+						},
 						{
 							"text": "What do you have for sale?",
 							"goto": "sell"
@@ -801,6 +1001,15 @@
 					],
 					"end": true
 				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
+					"end": true
+				},
 				"funds": {
 					"text": "Thin, friend. The town cannot pay wages. The crew works unpaid. Buy from my crates or bring the job board's wants: every copper goes to the town.",
 					"choices": [
@@ -828,6 +1037,16 @@
 				],
 				"cooldown": [
 					"Later, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -839,6 +1058,13 @@
 				"post": {
 					"text": "$greeting",
 					"choices": [
+						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true
+							}
+						},
 						{
 							"text": "What do you do here?",
 							"goto": "about"
@@ -885,6 +1111,15 @@
 				"bye": {
 					"text": "$farewell",
 					"end": true
+				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -900,6 +1135,16 @@
 				],
 				"cooldown": [
 					"Later, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -911,6 +1156,13 @@
 				"post": {
 					"text": "$greeting",
 					"choices": [
+						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true
+							}
+						},
 						{
 							"text": "Something to eat, please.",
 							"goto": "food"
@@ -1160,6 +1412,15 @@
 							"goto": "bye"
 						}
 					]
+				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -1175,6 +1436,16 @@
 				],
 				"cooldown": [
 					"Later, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -1186,6 +1457,13 @@
 				"post": {
 					"text": "$greeting",
 					"choices": [
+						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true
+							}
+						},
 						{
 							"text": "What do you do here?",
 							"goto": "about"
@@ -1252,6 +1530,15 @@
 						}
 					],
 					"end": true
+				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -1267,6 +1554,16 @@
 				],
 				"cooldown": [
 					"Peace, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -1278,6 +1575,13 @@
 				"post": {
 					"text": "$greeting",
 					"choices": [
+						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true
+							}
+						},
 						{
 							"text": "What is this place?",
 							"goto": "about"
@@ -1448,6 +1752,15 @@
 				},
 				"bye": {
 					"text": "$farewell",
+					"end": true
+				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
 					"end": true
 				}
 			}

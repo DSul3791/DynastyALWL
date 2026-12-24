@@ -102,6 +102,16 @@ func test(cond: Dictionary, ctx: Dictionary) -> bool:
 
 			if (owes.is_valid() and bool(owes.call())) != bool(want):
 				return false
+		elif key == "friend_gift_ready":   # true: this Friend has a gift for the player today (G7 slice 4, town_standing.gd gift_ready)
+			var ready: Callable = ctx.get("friend_gift_ready", Callable())
+
+			if (ready.is_valid() and bool(ready.call())) != bool(want):
+				return false
+		elif key == "admin":   # true: the player's key is a server admin (admin.json): Tom's ledger and work list (town_admin_talk.gd, Dave 24 Dec 2026)
+			var is_admin: Callable = ctx.get("admin", Callable())
+
+			if (is_admin.is_valid() and bool(is_admin.call())) != bool(want):
+				return false
 		elif key == "rank":
 			var reached: Callable = ctx.get("rank_reached", Callable())
 

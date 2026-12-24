@@ -152,6 +152,7 @@ const RAIN_PUTS_OUT := 0.2               # open fires go out when the rain is at
 const RAIN_LIGHT_GRACE_S := 6.0             # an open fire lit in the rain burns this long before the rain puts it out (Dave 5 Nov 2026)
 const COVER_RECHECK_S := 30.0
 
+var _lost_marks: Dictionary = {}   # key -> world ids of a lost traveller's print marks (lay_marks; never saved)
 var table
 var recipes
 # Set by the server scene: how to talk to one peer.
@@ -244,7 +245,7 @@ var water_near: Callable         # (position, reach in metres) -> true when wate
 var drink_water_near: Callable   # (a player's position, reach) -> as water_near, and the water no more than DrinkRules.REACH_DROP_M below the feet (unset: water_near)
 var hurt_heard: Callable          # (peer, health lost): an attack landed on a player (hurt_player), for the others' ears (server_action_cues.gd)
 var parried: Callable             # (peer, from): a blow turned aside whole by a sword's parry (hurt_player), for the parrying player's ears
-var parry_roll: Callable = func() -> float: return randf()   # the parry's chance roll, 0 to 1 (tests answer a fixed value)
+var parry_roll: Callable = func() -> float: return randf()   # luck-exempt: the parry's raw draw, 0 to 1, which luck then nudges in hurt_player (tests answer a fixed value)
 var water_source: Callable       # (position, reach in metres) -> Array of DrinkRules rows within reach (springs, brooks, lakes, salt); vitals.json thirst.sources (docs/design/drinking_water_design.md)
 var send_chest: Callable        # (peer, world id, bytes) a chest's contents to the player who opened it
 var maker_name: Callable         # (peer) -> the character's name, for a crafted piece's maker (QA #170); unset: none
@@ -608,6 +609,7 @@ var hurt_npc: Callable               # (npc id, amount, out_s; all three always 
 var trail_strength: Callable         # (x, z) -> how worn the game trail is there, 0 to 1 (set by the server)
 var trail_cells: Callable           # (centre Vector2, r, min strength) -> [[Vector2, strength]], the most worn first (ServerTrails.worn_cells; set by the server)
 var run_distance: Callable           # (x, z, kind) -> metres to the nearest trail between animal places of that kind (-1 any), INF only when none is found and ground that could hold a nearer one is not worked out, 10 when no trail is nearer (server_ranges.gd route_distance)
+var run_points: Callable             # (centre Vector2, r, kind) -> [Vector2] on the animal trails of that kind in worked-out ground, nearest first (server_ranges.gd route_points; the town hunter scouts)
 var fox_near: Callable              # (x, z, m) -> a fox earth lies within m, in worked-out ground (server_ranges.gd fox_near; stage 2b)
 var species_active: Callable         # (species) -> 0..1, how active that species is now (server_animals.activity_chance)
 var species_active_at: Callable      # (species, game hour, ground z or NAN) -> 0..1, how active it is at that hour by that row's sun: a snare's time away, worked out when a player comes back
@@ -4877,7 +4879,7 @@ func _parry_share(peer: int, from: Vector3) -> float:
 		practice(peer, "rapier_master_move")
 		mult = skill_effect_mult(peer, "rapier_parry_move")
 
-	if Time.get_ticks_msec() - int(_block_since.get(peer, -100000)) <= PARRY_WINDOW_MS and float(parry_roll.call()) < minf(PARRY_CHANCE * mult, PARRY_CHANCE_MAX):
+	if Time.get_ticks_msec() - int(_block_since.get(peer, -100000)) <= PARRY_WINDOW_MS and LuckScript.chance(float(parry_roll.call()), minf(PARRY_CHANCE * mult, PARRY_CHANCE_MAX), luck_of(peer), _luck_strength()):   # the parrying player's luck (job 77: luck applies to all rolls)
 		return 1.0
 
 	return minf(PARRY_SHARE * mult, PARRY_MAX)
@@ -10825,7 +10827,7 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 			break
 
 	for id in _items:   # no count of fires in an area (Dave 10 Dec 2026, R-BUILD-NO-COUNT-CAPS)
-		if _items[id].has("fire"):
+		if _items[id].has("fire") and not _items[id]["fire"].has("marks"):   # boot prints (a bandit's or a lost traveller's mark) are no fire
 			if _items[id]["pos"].distance_to(spot) < _fire_gap_m:
 				_say(peer, "Too close to another fire.")
 				return
@@ -11368,7 +11370,13 @@ func _expire_items(spent: float) -> void:
 func _fire_extra(it: Dictionary) -> Dictionary:
 	if it["fire"].has("camp"):
 		if it["fire"].has("tracks"):
+			if it["fire"].has("lost"):
+				return {"camp": 2, "marks": true, "lost": true, "tracks": it["fire"]["tracks"]}   # a lost traveller's prints (lay_marks): the client draws them as trail signs, seen by Tracking
+
 			return {"camp": 2, "marks": true, "tracks": it["fire"]["tracks"]}   # a bandit camp's boot prints leading off the road (a mark, no pit drawn)
+
+		if str(it["fire"]["camp"]) == "star":
+			return {"camp": 3}   # G15 slice 3: the falling star's fire (the client names it "Fallen star")
 
 		return {"camp": 2 if typeof(it["fire"]["camp"]) == TYPE_STRING else 1}   # a camp fire (1 Edda and Hob's or a goblin tribe's, 2 a bandit camp's): the client offers nothing on it and shows no burn time (PROTOCOL.md, world-item rows)
 
@@ -11907,6 +11915,10 @@ func _camp_refuses(peer: int, it: Dictionary) -> bool:
 	if not it.get("fire", {}).has("camp"):
 		return false
 
+	if str(it["fire"]["camp"]) == "star":
+		_say(peer, "The fallen star still burns. It goes out when the last piece is taken.")   # G15 slice 3: the falling star's fire
+		return true
+
 	if typeof(it["fire"]["camp"]) == TYPE_STRING:
 		_say(peer, "That is the bandits' fire. It is not yours to tend.")   # a bandit camp's fire: "camp" holds its site key
 		return true
@@ -12025,6 +12037,31 @@ func lay_bandit_camp(key: String, fire: Vector3, lean_tos: Array, old_ids: Array
 	return ids
 
 
+# A lost traveller's boot prints (server_lost.gd, LOST_TRAVELLERS_PLAN.md): marks that hold only prints, as a bandit camp's road mark (no pit
+# drawn, never saved: fire.camp). rows: [[anchor Vector3, [[dx, dy, dz, yaw deg], ...]], ...]. Laid again over the key's last laying.
+func lay_marks(key: String, rows: Array) -> void:
+	clear_marks(key)
+	var ids: Array = []
+
+	for row in rows:
+		if not (row is Array) or (row as Array).size() < 2 or not (row[0] is Vector3) or not (row[1] is Array):
+			continue
+
+		_items[_next_id] = {"number": table.number_of("campfire_kit"), "count": 1, "pos": row[0], "left": 1.0e9,
+			"fire": {"state": FIRE_STATE_COLD, "burn_left": 0.0, "camp": key, "marks": true, "lost": true, "tracks": (row[1] as Array).slice(0, BANDIT_TRACKS_MAX), "covered": true, "recheck": COVER_RECHECK_S}}
+		_zone_add(_next_id)
+		ids.append(_next_id)
+		_next_id += 1
+
+	_lost_marks[key] = ids
+	_lit_valid = false
+
+
+func clear_marks(key: String) -> void:
+	clear_bandit_camp(key, _lost_marks.get(key, []))
+	_lost_marks.erase(key)
+
+
 # Takes away what is laid of a bandit camp (only pieces still marked with its key: an id reused since is left alone).
 func clear_bandit_camp(key: String, ids: Array) -> void:
 	for id in ids:
@@ -12033,6 +12070,40 @@ func clear_bandit_camp(key: String, ids: Array) -> void:
 		if str(old.get("struct", {}).get("bandit", "")) == key or str(old.get("fire", {}).get("camp", "")) == key:
 			_items.erase(int(id))
 			_lit_valid = false
+
+
+# G15 slice 3 the falling star (server_world_events.gd _star_glow): the impact burns and smokes, seen from far at night, while a piece lies there.
+# A camp fire record (camp "star", as Edda and Hob's or a bandit camp's): never saved, no wood, nobody tends, takes or puts it out (_camp_refuses).
+# clear_bandit_camp("star", [id]) takes it away. -> its world id.
+func lay_star_glow(at: Vector3) -> int:
+	var id: int = _next_id
+	_items[_next_id] = {"number": table.number_of("campfire_kit"), "count": 1, "pos": at, "left": 1.0e9,
+		"fire": {"state": FIRE_STATE_BONFIRE, "burn_left": 1.0e9, "camp": "star", "covered": true, "recheck": COVER_RECHECK_S}}
+	_zone_add(_next_id)
+	_next_id += 1
+	_lit_valid = false
+	return id
+
+
+# True while the falling star's fire laid as id is there (a world reset or a restart takes it: it is laid again).
+func star_glow_there(id: int) -> bool:
+	return _items.has(id) and str(_items[id].get("fire", {}).get("camp", "")) == "star"
+
+
+# How many of item number lie loose on the ground within r of at (piles and single items; not in a chest, a structure or a fire).
+func count_near(number: int, at: Vector3, r: float) -> int:
+	var n: int = 0
+
+	for id in _ids_near(at, r):
+		var it: Dictionary = _items.get(id, {})
+
+		if it.is_empty() or int(it.get("number", 0)) != number or it.has("struct") or it.has("fire") or it.has("scatter"):
+			continue
+
+		if Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= r:
+			n += int(it.get("count", 1))
+
+	return n
 
 
 # True while every piece of a laid bandit camp still stands (a world reset takes its fire: the camp is laid again).
@@ -16679,7 +16750,7 @@ func _hoard_spot(pick: Vector3) -> Vector3:
 
 
 # Fills hoard `id` anew from its structure row's hoard (old_chest, old_remains): what is left in it goes, the loot and copper of this fill (by
-# the hoard key and fill count) come in, and at the row's heirloom chance one heirloom piece (HeirloomRules: tier by the place, G5 slice 3).
+# the hoard key and fill count; a row with a 4th value is in the fill only at that chance) come in, and at the row's heirloom chance one heirloom piece (HeirloomRules: tier by the place, G5 slice 3).
 func _hoard_fill(id: int) -> void:
 	var uid: int = int(_items.get(id, {}).get("struct", {}).get("uid", -1))
 	var hkey: String = str(uid)
@@ -16699,7 +16770,11 @@ func _hoard_fill(id: int) -> void:
 	var n: int = 0
 
 	for row in h.get("loot", []):
-		var count: int = int(row[1]) + posmod(hash("%s:%d:%d" % [hkey, fills, n]), int(row[2]) - int(row[1]) + 1)   # luck-exempt: a seeded world hoard, the same for every player
+		var count: int = int(row[1]) + posmod(hash([hkey, fills, n]), int(row[2]) - int(row[1]) + 1)   # luck-exempt: a seeded world hoard, the same for every player
+
+		if row.size() > 3 and float(posmod(hash([hkey, fills, n, "chance"]), 1000)) >= 1000.0 * float(row[3]):
+			count = 0   # G5 slice 4: a rare find (4th value = its chance this fill; luck-exempt, the same for every player; an Array hash, so the rows roll apart: a String hash of near keys is not)
+
 		n += 1
 
 		if count > 0 and table.number_of(str(row[0])) > 0:
@@ -16714,7 +16789,7 @@ func _hoard_fill(id: int) -> void:
 			box.add(heir_number, 1, 0, SmithingRules.with_quality(table.entry(str(heir[0])), {}, int(heir[1])))
 
 	var coins: Array = h.get("coins", [0, 0])
-	rec["coins"] = int(coins[0]) + posmod(hash("%s:%d:coins" % [hkey, fills]), int(coins[1]) - int(coins[0]) + 1)   # luck-exempt: the same
+	rec["coins"] = int(coins[0]) + posmod(hash([hkey, fills, "coins"]), int(coins[1]) - int(coins[0]) + 1)   # luck-exempt: the same
 	rec["fills"] = fills + 1
 	rec.erase("opened")
 	_hoards[hkey] = rec
@@ -24088,7 +24163,7 @@ func _note_shelter(peer: int) -> void:
 
 	if id < 0:
 		for fire_id in _items:
-			if _items[fire_id].has("fire") and _items[fire_id]["pos"].distance_to(_peer_pos[peer]) <= SHELTER_NOTE_M:
+			if _items[fire_id].has("fire") and not _items[fire_id]["fire"].has("marks") and _items[fire_id]["pos"].distance_to(_peer_pos[peer]) <= SHELTER_NOTE_M:
 				_record_rest(str(_peer_key[peer]), _items[fire_id]["pos"], "fire")
 				break
 
@@ -28891,7 +28966,9 @@ func campfires() -> Array:
 		var camp: Variant = (fire as Dictionary).get("camp")
 		var kind: String = "campfire"
 
-		if typeof(camp) == TYPE_STRING:
+		if str(camp) == "star":
+			continue   # G15 slice 3: the falling star's fire is nobody's camp
+		elif typeof(camp) == TYPE_STRING:
 			kind = "bandit"
 		elif typeof(camp) == TYPE_INT:
 			kind = "town" if int(camp) < NpcCamp.town_fires() and town_first else "goblin"   # Edda and Hob's, or a caravan household's (R-WORLD-VENDOR-SHELTER)
@@ -29974,7 +30051,7 @@ func _gear_loses(gear: Dictionary, species: String, peer: int = -1) -> bool:
 	if hold >= 1.0:
 		return false
 
-	return not fate(peer, "fish", hold) if peer >= 0 else _fate_rng.randf() >= hold   # luck-exempt for a trap: nobody stands at it
+	return not fate(peer, "fish", hold) if peer >= 0 else _fate_rng.randf() >= hold   # luck-exempt: for a trap nobody stands at it
 
 
 func _fish_chance(peer: int, _cell: Vector2i, bait: bool, hit: Dictionary = {}) -> float:
@@ -34539,7 +34616,7 @@ func _harvest_rows(peer: int, key: String, crop: Dictionary, def: Dictionary, fu
 	rng.seed = hash(key) ^ int(crop["sown"]) ^ int(float(crop.get("picked_at", 0.0)) * 1000.0)   # each picking rolls anew
 	var out: Array = []
 	var glass_yield: bool = _under_glass(_bed_key_pos(key))
-	var grain_sheaves: int = _grain_sheaves(def, rng, _bed_key_pos(key)) if def.has("grain_per_plant") else -1   # a grain: each plant's own roll, bees or not (R-FARM-GRAIN-LOOP)
+	var grain_sheaves: int = _grain_sheaves(def, rng, _bed_key_pos(key), peer) if def.has("grain_per_plant") else -1   # a grain: each plant's own roll, bees or not (R-FARM-GRAIN-LOOP)
 
 	for row in def.get("yields", []):
 		var whole: int = roll_amount(peer, rng, int(row[1]), int(row[2])) if (row as Array).size() > 2 else int(row[1])   # a bush's own yield, 1500 to 6000 (R-FARM-BLUEBERRY)
@@ -34572,16 +34649,17 @@ func _harvest_rows(peer: int, key: String, crop: Dictionary, def: Dictionary, fu
 const GRAIN_PER_SHEAF := 100
 const GRAIN_COME_UP := 0.9
 
-func _grain_sheaves(def: Dictionary, rng: RandomNumberGenerator, at: Vector3) -> int:
+func _grain_sheaves(def: Dictionary, rng: RandomNumberGenerator, at: Vector3, peer: int = -1) -> int:   # peer: the harvester, for luck (-1 neutral)
 	var side: int = maxi(roundi(1.0 / float(def.get("plant_m", def.get("dot_m", 1.0)))), 1)
-	var plants: int = int(floor(float(side * side) * GRAIN_COME_UP + rng.randf()))   # 57.6 comes up as 57 or 58
+	var come_up: float = float(side * side) * GRAIN_COME_UP
+	var plants: int = int(floor(come_up)) + (1 if roll_chance(peer, rng, come_up - floor(come_up)) else 0)   # 57.6 comes up as 57 or 58 (the harvester's luck)
 	var span: Array = def["grain_per_plant"]
 	var mid: int = int(span[0]) + int(floor(float(int(span[1]) - int(span[0])) / 2.0))
 	var bees: bool = _hive_yield_x(at) > 1.0
 	var grain: int = 0
 
 	for p in plants:
-		grain += rng.randi_range(mid + 1, int(span[1])) if bees else rng.randi_range(int(span[0]), mid)
+		grain += roll_amount(peer, rng, mid + 1, int(span[1])) if bees else roll_amount(peer, rng, int(span[0]), mid)   # the harvester's luck (an unknown peer, the town farmer, is neutral)
 
 	return maxi(roundi(float(grain) / float(GRAIN_PER_SHEAF)), 1)
 
@@ -38977,7 +39055,7 @@ func _craft_tick(spent: float) -> void:
 
 			if not sealed and variant == 0:   # R-ITEM-CRAFT-QUALITY: a finished tool, weapon or armour piece rolls a bonus in percent in SmithingRules.roll_range of the Crafting skill, below zero for a beginner (a Master smithy +1/+2 or Tempered craft keeps its own fixed bonus)
 				var made_entry: Dictionary = table.entry(table.id_of(made_n))
-				var rolled: int = SmithingRules.quality_roll(made_entry, made_count, working_level(peer, "crafting"), func(lo, hi): return _quality_rng.randi_range(lo, hi))
+				var rolled: int = SmithingRules.quality_roll(made_entry, made_count, working_level(peer, "crafting"), func(lo, hi): return _quality_rng.randi_range(lo, hi))   # luck-exempt: R-ITEM-CRAFT-QUALITY's own stream (see _quality_rng)
 
 				if SmithingRules.rolls(made_entry, made_count) and maker_name.is_valid() and str(maker_name.call(peer)) != "":
 					made_inst = made_inst.duplicate()
