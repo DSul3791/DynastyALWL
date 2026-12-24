@@ -23,7 +23,7 @@ TODO G13: "A clan claims land, builds a hall and pays upkeep. Exists: clans and 
    - the circle comes within a town's built circle (`radius_m`);
    - the centre is within 200 m of the traders' camp tree (`land_camp_m`) or in a camp keep (caravan wagons too), so new players always have land to build on;
    - something owned by a player outside the clan stands in the circle: any owned structure (a tent, a bed, a chest, a building piece). A laid fire has no owner, so it does not refuse a claim.
-5. On clan land, only clan members place a permanent thing (the R-BUILD-PLACE-FREE list: building pieces, foundations, stations, smelters and forges, mine shafts, bridges). A player outside the clan is told "This is the land of the clan <name>. Only its members build here." An admin in admin mode may. A town crew may.
+5. On clan land, only clan members place a permanent thing (the R-BUILD-PLACE-FREE list: building pieces, foundations, stations, smelters and forges, mine shafts, bridges). A player outside the clan is told "This is the land of the clan <name>. Only its members build here." An admin in admin mode may. A town crew may not (24 Dec review pick): Pax skips clan land in his site search.
 6. A town's built circle that grows over clan land ends the protection there. The town's own rules hold.
 7. Fires, furniture, chests and other free things stay free everywhere (R-BUILD-PLACE-FREE).
 8. Things of a removed member stay where they are. Clan mates own each other's things already (R-BUILD-CLAN-OWN).

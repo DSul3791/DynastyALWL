@@ -4061,6 +4061,9 @@ func _test_land_pay_in() -> void:
 	town.towns.append({"id": "town_7", "name": "Ashford", "x": 0.0, "z": 0.0, "reserve_m": 1500.0, "radius_m": 200.0, "funds_copper": 10, "log": [], "staff": [], "jobs": [], "works": []})
 	check(town.pay_in(900.0, 0.0, 6, "Oak Hall paid 6 copper of land upkeep") == "Ashford" and int(town.towns[-1]["funds_copper"]) == 16, "clan land on a town's reserve pays its upkeep into the funds")
 	check(town.pay_in(5000.0, 0.0, 6, "x") == "" and int(town.towns[-1]["funds_copper"]) == 16, "land outside every reserve pays no town")
+	check(not town._on_clan_land(Vector2(900.0, 0.0)), "no clan land wired: every spot is free")
+	town.clan_land = func(at: Vector3) -> String: return "This is the land of the clan Oak Hall." if Vector2(at.x - 900.0, at.z).length() <= 30.0 else ""
+	check(town._on_clan_land(Vector2(910.0, 0.0)) and not town._on_clan_land(Vector2(950.0, 0.0)), "Pax sees a clan's land and skips it in his site search")
 
 
 func _make() -> Array:

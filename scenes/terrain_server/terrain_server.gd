@@ -851,6 +851,7 @@ func _ready() -> void:
 	town_work.ground_height = func(x, z): return generator.surface_height(x, z)
 	town_work.npcs = npcs
 	town_work.items = items
+	town_work.clan_land = func(at: Vector3) -> String: return clans.land_why("", at) if clans != null else ""   # a clan's paid land is safe from town builds (G13)
 
 	for arg in OS.get_cmdline_user_args():   # testing only (Lane A): a mine at the nearest vein or deposit (server_town._dev_force_mine)
 		if arg == "--dev-town-mine" or arg.begins_with("--dev-town-mine="):
