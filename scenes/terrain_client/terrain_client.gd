@@ -591,6 +591,7 @@ var _bake_alert_at: Vector3 = Vector3.ZERO   # where the player stood when the f
 var _bake_done_note: String = ""          # the bake's own finished message, shown once the ground reloads
 var idle_timeout = IdleTimeoutScript.new()   # the game closes after the idle minutes of Esc > Settings > Gameplay without input (idle_timeout.gd)
 const HitNumbersScript := preload("res://src/client/hit_numbers.gd")
+const WallMapViewScript := preload("res://src/client/wall_map_view.gd")   # the picture on a Clan map frame (R-MAP-CLAN-WALL slice 2)
 var display = DisplaySettingsScript.new()   # saved window, VSync and quality choices
 var quality: int = 2                  # index into QUALITY_NAMES; High is the default
 var _flora_view_full: PackedFloat32Array = PackedFloat32Array()
@@ -2124,6 +2125,18 @@ func _welcome_body(info: Dictionary) -> void:
 			sound.landing.land_at(at, drop_m))   # and their landing from a fall, where their feet came down
 	Probe.stop("welcome: player view", tw_players)
 	items.journal.map_knowledge = map_knowledge   # the Journal's Map page draws what this character surveyed (protocol 120)
+	# Clan maps on the wall (protocol 202, R-MAP-CLAN-WALL slice 2): the picture on the frame, and Look closely opens the Map on it.
+	var wall_view: Node = WallMapViewScript.new()
+	wall_view.name = "WallMapView"
+	wall_view.knowledge = map_knowledge
+	wall_view.frame_node = func(id: int) -> Variant: return items._world.get(id, {}).get("node")
+	wall_view.where = items._player_position
+	add_child(wall_view)
+	net.map_wall_received.connect(map_knowledge.set_wall_pins)
+	net.map_wall_open_received.connect(func(id: int, title: String) -> void:
+		var node: Variant = items._world.get(id, {}).get("node")
+		var hang: Vector3 = (node as Node3D).global_position if node is Node3D and is_instance_valid(node) else items._player_position.call()
+		items.journal.show_wall(map_knowledge.wall_of(id, true), title, hang))
 	Probe.stop("welcome: items view", tq_items_view)
 	# The 4 Nov freeze watch said the welcome was stuck 1.5 s "after welcome: items view" and before "welcome: held item": these three pieces were not timed.
 	var tq_dialogue: int = Probe.start()
