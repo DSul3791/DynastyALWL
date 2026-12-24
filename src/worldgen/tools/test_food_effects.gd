@@ -132,12 +132,13 @@ func _init() -> void:
 	check(absf(items.food_mult(1, "exhaustion_mult") - 0.90) < 0.0001 and absf(items.food_mult(1, "regen_mult") - 1.10) < 0.0001, "bread: energy drain x0.90; the hearty stew's x1.10 regeneration beats the roots' x1.05 (the larger, not the product)")
 	asks.clear()
 	items.vitals_of(1)["energy"] = 50.0
-	check(not eat("berry_compote") and asks.size() == 1 and Array(asks[0][2]) == [gi("main"), gi("bread"), gi("fruit_veg")], "a fourth group (Dessert) asks which of the three to replace")
+	# Baked apples: a tier 1 dessert (Berry compote is tier 2 since it takes water too, R-FOOD-REAL-DISHES).
+	check(not eat("baked_apples") and asks.size() == 1 and Array(asks[0][2]) == [gi("main"), gi("bread"), gi("fruit_veg")], "a fourth group (Dessert) asks which of the three to replace")
 	check(eat("plums") and live().size() == 3, "a raw plum has no profile: eaten, no slot touched, no question")
-	check(eat("berry_compote", FoodEffects.DECLINE) and live().size() == 3 and not live().has("dessert") and items.energy_of(1) == 50.0, "declined: calories only, no energy, the three stay")
-	check(eat("berry_compote", gi("bread")) and live().has("dessert") and not live().has("bread"), "answered: the Dessert replaces Bread and grains")
+	check(eat("baked_apples", FoodEffects.DECLINE) and live().size() == 3 and not live().has("dessert") and items.energy_of(1) == 50.0, "declined: calories only, no energy, the three stay")
+	check(eat("baked_apples", gi("bread")) and live().has("dessert") and not live().has("bread"), "answered: the Dessert replaces Bread and grains")
 	check(items.energy_of(1) == 58.0, "a tier 1 dessert newly in its slot gives +8 energy at once (%.0f)" % items.energy_of(1))
-	check(eat("berry_compote") and items.energy_of(1) == 58.0, "a second dessert while the first runs refreshes it with no energy")
+	check(eat("baked_apples") and items.energy_of(1) == 58.0, "a second dessert while the first runs refreshes it with no energy")
 
 	# The dessert penalty: finite and on its own visible timer.
 	check(absf(items.fitness_xp_mult(1) - 1.10) < 0.0001, "Fitness XP = +15 % stew - 5 % dessert = +10 %")
@@ -150,8 +151,8 @@ func _init() -> void:
 		if int(row[0]) == gi("dessert"):
 			dessert_row = row
 
-	check(not dessert_row.is_empty() and int(dessert_row[3]) == 3 and int(dessert_row[1]) == items.table.number_of("berry_compote"), "the HUD row shows the dessert with its real minutes left (1 game hour = 3 min rounded up)")
-	check(FoodEffects.describe("dessert", 1, "berry_compote", cfg) == "XP -5 %", "and its effect reads 'XP -5 %'")
+	check(not dessert_row.is_empty() and int(dessert_row[3]) == 3 and int(dessert_row[1]) == items.table.number_of("baked_apples"), "the HUD row shows the dessert with its real minutes left (1 game hour = 3 min rounded up)")
+	check(FoodEffects.describe("dessert", 1, "baked_apples", cfg) == "XP -5 %", "and its effect reads 'XP -5 %'")
 	clock[0] += 3601.0
 	check(not live().has("dessert") and absf(items.fitness_xp_mult(1) - 1.15) < 0.0001, "after 1 game hour the penalty is gone while the 6 h stew still runs")
 
@@ -159,7 +160,7 @@ func _init() -> void:
 	items._characters[KEY]["comfort"] = 10.0   # the comfort meter full (it replaced the Rested buff, 23 Nov 2026)
 	var rested_mult: float = float(items.rested_tier(1).get("skill_gain_mult", 1.0))
 	check(rested_mult > 1.0 and absf(items.skill_xp_mult(1) - rested_mult) < 0.0001, "skill XP with Rested and a Fitness meal: Rested only (x%.2f)" % rested_mult)
-	eat("berry_compote", gi("fruit_veg"))
+	eat("baked_apples", gi("fruit_veg"))
 	check(absf(items.skill_xp_mult(1) - (rested_mult - 0.05)) < 0.0001, "Rested plus a dessert: x%.2f, one sum" % (rested_mult - 0.05))
 	check(absf(FoodEffects.skill_mult({"main": {"id": "feast_board_test", "t": 3, "until": 1.0e12}}, 0.0, {"caps": {"skill": 0.25}, "groups": cfg["groups"], "foods": {"feast_board_test": {"group": "main", "tier": 3, "xp": "all"}}}, 1.2) - 1.25) < 0.0001, "an all-skill +10 % with Rested +20 % is capped at +25 %")
 	items._characters[KEY]["comfort"] = 0.0
@@ -295,7 +296,7 @@ func _init() -> void:
 	again.report_position(2, Vector3(0.0, 10.0, 0.0))
 	again._characters[KEY]["food"] = {}
 	again.vitals_of(2)["energy"] = 40.0
-	var cake: int = again.table.number_of("berry_compote")
+	var cake: int = again.table.number_of("baked_apples")   # a tier 1 dessert
 
 	for n in 2:
 		again.action(2, Net.ACT_ADMIN_GIVE, cake, 0, 1, Vector3.ZERO)
