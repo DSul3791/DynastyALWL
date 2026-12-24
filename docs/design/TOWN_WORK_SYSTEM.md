@@ -73,7 +73,7 @@ The town has two or three main roads. Each road goes from a town centre exit to 
 | Order | Road | Destination | How the planner finds it |
 | --- | --- | --- | --- |
 | 1 | River Rd | The nearest fresh water deep enough to fish in | The nearest river or lake cell with water depth 1.5 m or more |
-| 2 | Quarry Rd (Mountain Rd when no boulders are found) | The nearest stone source: the nearest boulders, else the mountain foot | Pax's rock survey (town.json `quarry`): rings `ring_m` apart out to `max_m` from the flag, a probe every `probe_m`, nearest ring first, one probe a tick; the first boulder within `field_m` of a probe is `places.rock`. None: the nearest ground mountain_rise_m above the flag. Dig sites (clay, sand) as a fallback: later |
+| 2 | Quarry Rd (Mountain Rd when no boulders are found) | The nearest stone source: the nearest boulders, else the mountain foot | Pax's rock survey (town.json `quarry`): rings `ring_m` apart out to `max_m` from the flag, a probe every `probe_m`, nearest ring first, one probe a tick. A hit is a rock field: `field_min` (6) boulders or more within `cluster_m` (16 m) of one boulder, within `field_m` of a probe; its boulder nearest the flag is `places.rock`. The survey stops when the ring passes the high ground (the nearest stone source wins) or at `max_m` (1000 m). None: the nearest ground mountain_rise_m above the flag. Dig sites (clay, sand) as a fallback: later |
 | 3 | Sea Lane | The nearest sea shore with dry sand | The nearest point where the ground goes under sea level |
 
 - A road keeps roads.water_clear_m (15 m) from the water's edge. On a shore it moves only away from the water. A water road's last piece to its shore is the exception.
