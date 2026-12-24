@@ -14,6 +14,9 @@ extends RefCounted
 
 const TownTrades := preload("res://src/stream/town_trades.gd")
 const DAY_S := 86400.0
+const InnFeast := preload("res://src/stream/inn_feast.gd")   # the Midwinter Feast days: everyone stays out late (MIDWINTER_FEAST_PLAN.md 3.4)
+
+static var _feast = null   # one InnFeast for the feast dates: its file is read once, not on each call
 
 
 static func _cfg(town) -> Dictionary:
@@ -21,16 +24,16 @@ static func _cfg(town) -> Dictionary:
 
 
 # Game hours since the shift's end, or -1 outside the evening (before the shift's end, or evening.out_max_h after it).
-static func since_end(town) -> float:
+static func since_end(town, t: Dictionary = {}) -> float:
 	var hour: float = fposmod(town._now(), DAY_S) / 3600.0
-	var since: float = hour - float(town.shift_hours()[1])
+	var since: float = hour - float(town.shift_hours(t)[1])   # the town's own sun
 	return since if since >= 0.0 and since < float(_cfg(town).get("out_max_h", 4.0)) else -1.0
 
 
 # True while this staff member is out for the evening: in the window, paid today on a work day (the unpaid stay home, as before), and not
 # yet past the end of the stay that began when they sat down.
 static func out_now(town, t: Dictionary, rec: Dictionary) -> bool:
-	if since_end(town) < 0.0:
+	if since_end(town, t) < 0.0:
 		return false
 
 	if town._work_day(town._now(), t) and not town.paid_today(str(rec["id"])):
@@ -44,6 +47,12 @@ static func out_now(town, t: Dictionary, rec: Dictionary) -> bool:
 
 # The extra hours after the meal this game day: 0, 1 or 2 by the sociability trait (20 to 80 from _rolled). evening.odds: [[below, [p0, p1, p2]], ...].
 static func extra_hours(town, rec: Dictionary, day: int) -> int:
+	if _feast == null:
+		_feast = InnFeast.new()
+
+	if _feast.feast_day(day):
+		return 2   # the Midwinter Feast: the inn is full; the stay still ends at the window's end (sat_down)
+
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash([str(rec.get("id", "")), day])
 	var social: int = int(rec.get("traits", {}).get("sociability", 50))
@@ -54,7 +63,7 @@ static func extra_hours(town, rec: Dictionary, day: int) -> int:
 			odds = row[1]
 			break
 
-	var r: float = rng.randf()
+	var r: float = rng.randf()   # luck-exempt: an NPC's evening, no player takes part
 	var acc: float = 0.0
 
 	for i in odds.size():
@@ -67,8 +76,8 @@ static func extra_hours(town, rec: Dictionary, day: int) -> int:
 
 
 # First seat of the evening: the stay is set (the meal plus the extra hours, never past the window's end) and the drink bought.
-static func sat_down(town, t: Dictionary, rec: Dictionary) -> void:
-	var since: float = since_end(town)
+static func sat_down(town, t: Dictionary, rec: Dictionary, at_inn: bool = true) -> void:   # at_inn false: at the town fire (no inn drink)
+	var since: float = since_end(town, t)
 	var day: int = town._day(town._now())
 
 	if since < 0.0 or int(rec.get("out_day", -1)) == day:
@@ -80,14 +89,19 @@ static func sat_down(town, t: Dictionary, rec: Dictionary) -> void:
 	rec["out_until"] = minf(town._now() + hours * 3600.0, latest)
 	town._dirty = true
 
-	if str(t.get("inn", {}).get("state", "")) == "built":
+	if at_inn and str(t.get("inn", {}).get("state", "")) == "built":
 		drink(town, t, rec)
 
 
-# The innkeeper on shift now ("" when none).
+# The innkeeper on shift now ("" when none). A keeper on leave (NPC families F2, family.on_leave) is at home: no drinks from her.
 static func _keeper_now(town, t: Dictionary) -> String:
+	var fam = town.get("family")
+	var leave_check: bool = fam != null and fam.has_method("on_leave")
+
 	for sid in t.get("staff", []):
-		if str(town.staff.get(str(sid), {}).get("role", "")) == "innkeeper" and town.inn_shift_now(t, str(sid), town._now()):
+		var rec: Dictionary = town.staff.get(str(sid), {})
+
+		if str(rec.get("role", "")) == "innkeeper" and town.inn_shift_now(t, str(sid), town._now()) and not (leave_check and fam.on_leave(rec)):
 			return str(sid)
 
 	return ""

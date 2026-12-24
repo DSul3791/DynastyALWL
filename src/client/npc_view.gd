@@ -1,6 +1,7 @@
 extends Node3D
 
 const FrameProbe := preload("res://src/debug/frame_probe.gd")
+const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 
 # Classic NPCs on the client (protocol 45). Each is the player's rounded ragdoll (ragdoll_body.gd), dressed in a coat, trousers
 # and shoes by outfit with a small colour variation per NPC, a name above, and the clips idle / walk / jog / run / sit / lie chosen
@@ -9,6 +10,9 @@ const FrameProbe := preload("res://src/debug/frame_probe.gd")
 # to 15 m, every 2nd frame to 40 m, every 4th to 70 m, a held pose beyond. At most MAX_DRAWN are drawn (the nearest).
 
 const MAX_DRAWN := 20
+const EDGE_SLACK_M := 5.0   # a drawn body gives its slot to a nearer row only when it is this much farther (no churn at the edge)
+const MAKE_BUDGET_US := 8000   # on_rows makes new bodies for at most this long (at least 1 a call); the rest wait in _waiting, one a frame.
+                               # The camp's first rows made every body in one poll: a 657 ms join frame (camp_dusk, 22 Dec 2026).
 const STAND := 0
 const WALK := 1
 const SIT := 2
@@ -82,6 +86,8 @@ signal goblin_called(at: Vector3, mood: String, body: Node3D)   # a camp goblin 
 var goblin_maker: Callable       # (variant, look_seed) -> Node3D or null: a goblin tribe member's body (AnimalView.make_goblin), set by the client
 var _gap: float = 0.25           # recent seconds between rows, for MotionBuffer
 var _rows_at: float = -1.0       # when the last rows came
+var make_budget_us: int = MAKE_BUDGET_US   # 0 = no limit (tests that check every body after one call)
+var _waiting: Dictionary = {}    # id -> its last row: over this call's make budget, made one a frame in _process (nearest the camera first)
 
 
 func _exit_tree() -> void:
@@ -129,7 +135,8 @@ func on_roster(rows: Array) -> void:
 	_town_looks.clear()   # a town id comes again after a reset or on another server: never keep an old row's body
 
 	for row in rows:
-		roster[str(row[0])] = {"name": str(row[1]), "role": str(row[2]), "outfit": str(row[3]), "hold": str(row[4]) if row.size() > 5 else "", "hold_class": str(row[5]) if row.size() > 5 else ""}
+		roster[str(row[0])] = {"name": str(row[1]), "role": str(row[2]), "outfit": str(row[3]), "hold": str(row[4]) if row.size() > 5 else "", "hold_class": str(row[5]) if row.size() > 5 else "",
+			"sick": str(row[8]) if row.size() > 8 else ""}   # "tag|cures" while sick (the healer's rounds; npc_inspect.gd)
 
 		if row.size() > 7 and str(row[6]) != "":   # a town woman (Dave 20 Dec 2026: "even men/women"): her body and hair, as npcs.json gives the camp's
 			_town_looks[str(row[0])] = {"body": str(row[6]), "hair": str(row[7]), "busy": ["idle"]}
@@ -143,8 +150,13 @@ func on_rows(rows: Array) -> void:
 		_gap = lerpf(_gap, clampf(now_s - _rows_at, 0.05, 0.5), 0.2)
 
 	_rows_at = now_s
+	rows = _nearest_first(rows)
+	var make_from: int = Time.get_ticks_usec()
+	var made: int = 0
+	_waiting.clear()   # these rows replace the last ones: an id no longer sent is not made
 
-	for row in rows:
+	for rank in rows.size():
+		var row: Array = rows[rank]
 		var id: String = str(row[0])
 		seen[id] = true
 
@@ -153,13 +165,15 @@ func on_rows(rows: Array) -> void:
 			_fading.erase(id)
 
 		if not _bodies.has(id):
-			if _bodies.size() >= MAX_DRAWN or (not BodyModels.pickable(_body_model(id)) and not DynastyBodyScript.ready_to_make(_body_model(id))):
+			if rank >= MAX_DRAWN or _bodies.size() >= MAX_DRAWN or (not BodyModels.pickable(_body_model(id)) and not DynastyBodyScript.ready_to_make(_body_model(id))):
 				continue   # its own body still loading: it is drawn once its file is read, never by the main thread waiting for it
 
-			var node: Node3D = _make_body(id)
-			node.position = row[1]
-			add_child(node)
-			_bodies[id] = {"node": node, "target": row[1], "heading": float(row[2]), "state": int(row[3]) & ~HURT_BIT, "samples": [], "fade": 0.0}
+			if made > 0 and make_budget_us > 0 and Time.get_ticks_usec() - make_from > make_budget_us:
+				_waiting[id] = row   # this call's time to make bodies is used: _process makes it in a later frame
+				continue
+
+			made += 1
+			_add_body(id, row)
 
 		_bodies[id]["target"] = row[1]
 		_bodies[id]["heading"] = float(row[2])
@@ -175,6 +189,102 @@ func on_rows(rows: Array) -> void:
 				_bodies[id]["node"].queue_free()
 
 			_bodies.erase(id)
+
+
+# The rows nearest the camera first, and room made for them (busy town audit 23 Dec 2026: the server sends every NPC within 120 m unsorted,
+# and the first MAX_DRAWN rows took the slots, so one next to the player could go undrawn). A drawn body outside the nearest MAX_DRAWN is
+# freed only when a nearer row needs its slot and the body is EDGE_SLACK_M farther than that row: one at the edge is not freed and made again every send.
+func _nearest_first(rows: Array) -> Array:
+	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+
+	if camera == null or rows.size() <= 1:
+		return rows
+
+	var eye: Vector3 = camera.global_position
+	var sorted: Array = rows.duplicate()
+	sorted.sort_custom(func(x, y): return _flat_d2(x[1], eye) < _flat_d2(y[1], eye))
+	var wanted: Dictionary = {}
+	var needs: Array = []   # flat distances of the nearest rows with no body, nearest first
+
+	for i in mini(sorted.size(), MAX_DRAWN):
+		var id: String = str(sorted[i][0])
+		wanted[id] = true
+
+		if not _bodies.has(id):
+			needs.append(sqrt(_flat_d2(sorted[i][1], eye)))
+
+	var room: int = MAX_DRAWN - _bodies.size()
+
+	if needs.size() <= room:
+		return sorted
+
+	var spare: Array = []   # [flat distance, id] of drawn bodies outside the nearest, farthest first
+
+	for id in _bodies:
+		if not wanted.has(id):
+			spare.append([sqrt(_flat_d2((_bodies[id]["node"] as Node3D).position, eye)), id])
+
+	spare.sort_custom(func(x, y): return float(x[0]) > float(y[0]))
+	var freed: int = 0
+
+	for need_m in needs.slice(maxi(room, 0)):   # the free slots go to the nearest needs (on_rows makes in this order); these need a freed one
+		if freed >= spare.size() or float(spare[freed][0]) <= float(need_m) + EDGE_SLACK_M:
+			break   # no drawn body clearly farther: nothing swaps at the edge
+
+		var id: String = str(spare[freed][1])
+		(_bodies[id]["node"] as Node3D).queue_free()   # a ghost too: sent again, a faded ghost would take its slot back (on_rows)
+		_bodies.erase(id)
+		freed += 1
+
+	return sorted
+
+
+static func _flat_d2(at: Vector3, eye: Vector3) -> float:
+	return Vector2(at.x - eye.x, at.z - eye.z).length_squared()
+
+
+# A new body for `id` at its row's place, drawn from the next frame.
+func _add_body(id: String, row: Array) -> void:
+	var t0: int = Time.get_ticks_msec()
+	var node: Node3D = _make_body(id)
+
+	if Time.get_ticks_msec() - t0 >= 100:   # the join's first NPC (#2791 Lane A: "npcs 941"): which body, so a slow one can be found
+		FreezeWatchScript.printer.line("NPC view: the body of %s (%s) took %d ms to make" % [id, _body_model(id), Time.get_ticks_msec() - t0])
+	node.position = row[1]
+	add_child(node)
+	_bodies[id] = {"node": node, "target": row[1], "heading": float(row[2]), "state": int(row[3]) & ~HURT_BIT, "samples": [], "fade": 0.0}
+
+
+# One waiting body a frame (see MAKE_BUDGET_US), the one nearest the camera first.
+func _make_waiting() -> void:
+	if _waiting.is_empty():
+		return
+
+	if _bodies.size() >= MAX_DRAWN:
+		_waiting.clear()
+		return
+
+	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	var eye: Vector3 = camera.global_position if camera != null else Vector3.ZERO
+	var pick: String = ""
+	var pick_d: float = INF
+
+	for id in _waiting:
+		var d: float = eye.distance_squared_to(_waiting[id][1])
+
+		if d < pick_d:
+			pick_d = d
+			pick = id
+
+	var row: Array = _waiting[pick]
+	_waiting.erase(pick)
+
+	if _bodies.has(pick):
+		return
+
+	_add_body(pick, row)
+	_bodies[pick]["hurt"] = (int(row[3]) & HURT_BIT) != 0
+	MotionBuffer.push(_bodies[pick]["samples"], row[1], float(row[2]), _rows_at, _gap)   # stamped when its row came, as on_rows does
 
 
 # Every body within `reach` (flat) of `point`, nearest first, as nearest() gives one: [{"id", "name", "pos"}].
@@ -234,12 +344,13 @@ func drawn_count() -> int:
 func _process(delta: float) -> void:
 	var t: int = FrameProbe.start()
 	DynastyBodyScript.pump()
+	_make_waiting()
 	_process_body(delta)
 	FrameProbe.stop("npcs", t)
 
 
 # A ghost's look: every mesh of its body drawn with its one cold blue see-through material (GHOST_SHADER), no shadow; `fade` 0..1 of GHOST_ALPHA.
-static func ghost_look(root: Node3D, fade: float) -> void:
+static func ghost_look(root: Node3D, fade: float, meshes: bool = true) -> void:
 	var mat: ShaderMaterial = root.get_meta("ghost_mat") if root.has_meta("ghost_mat") else null
 
 	if mat == null:
@@ -250,6 +361,9 @@ static func ghost_look(root: Node3D, fade: float) -> void:
 
 	mat.set_shader_parameter("fade", GHOST_ALPHA * clampf(fade, 0.0, 1.0))
 	mat.set_shader_parameter("feet_y", root.global_position.y if root.is_inside_tree() else root.position.y)
+
+	if not meshes:
+		return   # a frame's fade: the meshes have the material (given when made and at the once-a-second dress check)
 
 	for mesh in root.find_children("*", "MeshInstance3D", true, false):
 		if (mesh as MeshInstance3D).material_override != mat:
@@ -265,7 +379,7 @@ func _process_body(delta: float) -> void:
 			_fading[id]["node"].queue_free()
 			_fading.erase(id)
 		else:
-			ghost_look(_fading[id]["node"], float(_fading[id]["fade"]))
+			ghost_look(_fading[id]["node"], float(_fading[id]["fade"]), false)
 
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	var eye: Vector3 = camera.global_position if camera != null else Vector3.ZERO
@@ -284,7 +398,7 @@ func _process_body(delta: float) -> void:
 			if float(body.get("fade", 1.0)) < 1.0:
 				body["fade"] = minf(float(body.get("fade", 0.0)) + delta / GHOST_IN_S, 1.0)
 
-			ghost_look(node, float(body["fade"]))   # its feet move with it: the fade toward them follows
+			ghost_look(node, float(body["fade"]), false)   # its feet move with it: the fade toward them follows
 			_ghost_point(node, body, delta)
 
 		var before: Vector3 = node.position

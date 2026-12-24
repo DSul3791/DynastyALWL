@@ -107,6 +107,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-RES-LOG-PILES": ["test_log_piles"],
     "R-NPC-TOWN-STORES": ["test_log_piles", "test_trade", "test_town"],
     "R-NPC-TOWN-DAYS-OFF": ["test_town"],
+    "R-NPC-SAME-RULES": ["test_town", "test_town_founding_items"],
     "R-RES-COPPER-TIN": ["test_resource_landscape", "test_copper_rocks"],
     "R-PLAYER-CRAWL": ["test_crawl", "test_crawl_server", "test_animal_senses", "test_remote_players"],
     "R-CLOTH-STEALTH-GEAR": ["test_stealth_gear"],
@@ -283,6 +284,14 @@ def seeds():
     for iid in found:
         check("R-ITEM-WEIGHTS", iid in by_id, f"{iid} has its own real-world weight (not the default)")
         check("R-ITEM-WEIGHTS", float(by_id.get(iid, 0.0)) <= 1.0, f"{iid} weighs no more than a coconut ({by_id.get(iid)} kg)")
+
+
+def berry_weights():
+    """R-ITEM-BERRY-WEIGHTS: a blueberry weighs 0.5 g; a raspberry and the berries built like it (blackberry, cloudberry) 2 g."""
+    by_id = data("data/items/weights.json")["by_id"]
+    check("R-ITEM-BERRY-WEIGHTS", abs(float(by_id.get("blueberries", 0)) - 0.0005) < 1e-9, f"a blueberry weighs 0.5 g ({by_id.get('blueberries')} kg)")
+    for iid in ("raspberries", "blackberries", "cloudberries"):
+        check("R-ITEM-BERRY-WEIGHTS", abs(float(by_id.get(iid, 0)) - 0.002) < 1e-9, f"one of {iid} weighs 2 g ({by_id.get(iid)} kg)")
 
 
 def names_and_storage():
@@ -1381,6 +1390,11 @@ def trade_shelf_min():
     hob = data("data/npcs/shops.json")["hob"]
     low = sorted(i for i, r in hob.get("stock_rules", {}).items() if int(r[0]) < 4)
     check("R-TRADE-SHELF-MIN", not low and "simple_backpack" in hob["stock"], f"Hob's own rows hold at least 4 and he sells the Simple backpack (below 4: {low})")
+    items = data("data/items/items.json")
+    items = items.get("items", items)
+    live = {i for i, r in items.items() if isinstance(r, dict) and not r.get("retired")} | {i for i, r in data("data/items/gathered.json").get("items", {}).items() if isinstance(r, dict) and not r.get("retired")}
+    dead = sorted(f"{k}:{i}" for k, v in data("data/npcs/shops.json").items() if isinstance(v, dict) for i in v.get("stock", []) if i not in live)
+    check("R-TRADE-SHELF-MIN", not dead, f"every item a trader stocks is a live item, not retired or missing (#3007; found: {dead})")
     trade = data("data/items/coins.json")["trade"]
     check("R-TRADE-SHELF-MIN", float(trade["min_sell"]) > float(trade["max_buy"]), "the floor changes no price: his asking floor stays above his paying cap (min_sell > max_buy)")
 
@@ -2167,7 +2181,7 @@ def town_days_off():
 
 
 def main():
-    steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds,
+    steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds, "R-ITEM-BERRY-WEIGHTS": berry_weights,
              "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
              "R-FLORA-WITNESS-GLOW": witness_glow, "R-PLAYER-CRAWL": stealth, "R-HUNT-DEAD-NAME": dead_names, "R-HUNT-SIGN-SOUND": sign_sound, "R-CORE-PASS-OUT": pass_out,
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-STRIDE": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-TEAM-LESSONS": lessons_block, "R-ITEM-IRON-LOOK": iron_look,

@@ -3,5 +3,24 @@
 	"stakes": [1, 5, 10],
 	"offer_s": 60,
 	"table_m": 4.5,
-	"hear_m": 15
+	"hear_m": 15,
+	"npc_m": 6,
+	"cards": {
+		"note": "Slice 3b (src/stream/inn_cards.gd): Twenty-one and dice with a townsman seated at the inn in the evening (TownEvening). Cards 1 to 10; over bust loses at once; the townsman draws to npc_stand. His stake comes from his purse. A hand left hand_s seconds is played out as Stand. Arm wrestling (slice 4): strength + a pull 1 to pull_die each side; his strength is role_strength[role] + a fixed -10..+10 from his id; bouts_per_evening bouts a townsman a game day. Coordinator picks, open to Dave.",
+		"stakes": [1, 5, 10],
+		"bust": 21,
+		"npc_stand": 16,
+		"hand_s": 60,
+		"line_pick": "A game? Twenty-one with the cards, dice, or arm wrestling?",
+		"line_cards": "Twenty-one. Cards 1 to 10. Nearest 21 wins; over 21 loses. Your stake?",
+		"line_dice": "Two dice each. High total takes both stakes. Your stake?",
+		"line_not_seated": "I am not at the table now. Find me at the inn in the evening.",
+		"line_short": "I am short of coin tonight, friend.",
+		"line_bye": "Good night, friend.",
+		"line_arm": "Arm wrestling. Your strength and mine, elbows on the table. Your stake?",
+		"line_arm_tired": "My arm is done for tonight, friend.",
+		"pull_die": 40,
+		"bouts_per_evening": 3,
+		"role_strength": {"miner": 62, "smith": 62, "sawyer": 60, "carter": 56, "farmer": 55, "worker": 54, "keeper": 48, "planner": 45, "manager": 44}
+	}
 }

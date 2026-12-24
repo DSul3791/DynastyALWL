@@ -1027,9 +1027,18 @@ func set_water_look(on: bool, turbid: Vector2, foam_supply: float) -> void:
 		_tell_liquid_mud()
 
 
+# The files setup reads that need no flora node: the trunk collider table and the owner-made bush models. terrain_client reads them before
+# it connects, behind the Joining window, so the welcome's flora setup finds them read (#2791). Safe to call again.
+static func warm_files() -> void:
+	TreeTrunks.warm()
+	load_owner_bushes()
+
+
 func setup(tables, tile_rules: Dictionary) -> void:
+	var t_files: int = Probe.start()
 	TreeTrunks.warm()   # the trunk collider table, read here on the main thread before any chunk plan runs on a worker
 	_load_far()
+	Probe.stop("flora setup: trunk table and far file", t_files)
 	for argument in OS.get_cmdline_args() + OS.get_cmdline_user_args():
 		if argument.begins_with("--flora-season="):
 			season_override = argument.trim_prefix("--flora-season=")
@@ -1047,6 +1056,7 @@ func setup(tables, tile_rules: Dictionary) -> void:
 	var near: Dictionary = rules.get("near_m", {})
 	near_m[0] = float(near.get("tree", near_m[0]))
 	near_m[1] = float(near.get("shrub", near_m[1]))
+	var t_materials: int = Probe.start()
 	_make_tree_materials()
 	_trunk_material = StandardMaterial3D.new()
 	_trunk_material.albedo_color = Color(0.32, 0.24, 0.16)
@@ -1061,9 +1071,13 @@ func setup(tables, tile_rules: Dictionary) -> void:
 	_fall_material = WaterFallsScript.make_fall_material()
 	_splash_material = WaterFallsScript.make_splash_material()
 	_foam_material = WaterFallsScript.make_foam_material()
-
+	Probe.stop("flora setup: materials", t_materials)
+	var t_rows: int = Probe.start()
 	_setup_queue = tables.get_entries("flora").filter(func(entry): return not entry.get("retired", false) and not entry.get("future", false))
+	Probe.stop("flora setup: species rows", t_rows)
+	var t_bushes: int = Probe.start()
 	load_owner_bushes()
+	Probe.stop("flora setup: owner bushes", t_bushes)
 	_setup_entries = _setup_queue.duplicate()
 	_setup_total = _setup_queue.size()
 	_models_task_id = WorkerThreadPool.add_task(_models_task.bind(_setup_queue.duplicate()), false, "flora models")
@@ -3378,7 +3392,13 @@ func _plan(items: Dictionary, level: int, masks: Dictionary = {}) -> Dictionary:
 		if season != "" and info["kind"] == KIND_PLANT and GatherRules.hidden_out_of_season(info["season_row"], season, fruiting.has(str(_slugs.get(species_id, "")))):
 			continue
 
-		var bare: bool = (items.get("stripped", {}) as Dictionary).has(int(ids[n])) and fruiting.has(str(_slugs.get(species_id, "")))
+		var picked: bool = (items.get("stripped", {}) as Dictionary).has(int(ids[n]))
+
+		# A picked mushroom is gone until its next season (#195): it has no bare build to draw.
+		if picked and info["kind"] == KIND_PLANT and str(info["season_row"]["shape"]) == "mushroom":
+			continue
+
+		var bare: bool = picked and fruiting.has(str(_slugs.get(species_id, "")))
 		var key: Array = [species_id, int(floor(p.x / part_size)), int(floor(p.z / part_size)), variant, is_near, bare]
 
 		# Trees only for now: a tree chunk is re-planned whenever one of its 64 m cells changes model tier, so the distance stays close enough;

@@ -33,6 +33,7 @@ const WaterAreas := preload("res://src/shared/water_areas.gd")
 const FineWaterSend := preload("res://src/shared/fine_water_send.gd")
 const RowParts := preload("res://src/shared/row_parts.gd")   # unreliable rows in parts that each fit one packet (protocol 171)
 const AnimalContact := preload("res://src/shared/animal_contact.gd")   # a blow reaches an animal's body, not its middle (hit_animal)
+const TownStanding := preload("res://src/stream/town_standing.gd")   # G7 slice 3: refuse a Hated player, amends at the manager
 const SelfTimeoutScript := preload("res://src/shared/self_timeout.gd")
 const EventLogScript := preload("res://src/shared/event_log.gd")
 const IceMoatScript := preload("res://src/shared/ice_moat.gd")
@@ -309,6 +310,15 @@ var _clock_saved_msec: int = 0
 
 
 var _refused_start: bool = false   # a save file exists but could not be read: the server quits at once and saves nothing
+
+
+# An animal a camp fighter or a town guard strikes (npcs.threats): one that may attack, never a player's companion, stray or orphan pup
+# (server_companions handles), nor a bandit who gave up (a captive led in). Animal audit 2-1, 22 Dec 2026.
+static func npc_threat(herd, a: Dictionary) -> bool:
+	if a.has("gave_up") or a.has("companion_id") or (herd.companions != null and herd.companions.handles(a)):
+		return false
+
+	return bool(herd.may_attack(a))
 
 
 func _ready() -> void:
@@ -787,6 +797,8 @@ func _ready() -> void:
 	items.reset_terrain_edits = _reset_terrain_edits
 	items.restore_flora = func() -> void: flora.restore_all()
 	items.floor_below = _floor_below
+	items.floor_ops_near = func(c: Vector3, r: float) -> Array: return store.ops.edits_near(c, r)   # settle_loose_near reads the edits round a dig once for all its loose items
+	items.floor_below_ops = func(p: Vector3, ops: Array) -> float: return generator.floor_below(p, ops)
 	items.cave_floor = generator.cave_floor_at
 	items.edits_near = func(point, radius): return store.ops.edits_near(point, radius)   # the hoe's levelling reads the ground through the saved digs and fills
 	items.water_flow_at = _water_flow_at
@@ -883,7 +895,7 @@ func _ready() -> void:
 	animals.player_positions = npcs.player_positions
 	# Camp defence (R-NPC-CAMP-LIFE): the camp NPCs see every animal near that may attack (wild goblins, bandits, wolves, bears; never a tamed one) and strike it.
 	npcs.threats = func(point: Vector3, radius: float) -> Array:
-		return animals.list_near(point, radius).filter(func(t): return animals.animals.has(t["id"]) and animals.may_attack(animals.animals[t["id"]]))
+		return animals.list_near(point, radius).filter(func(t): return animals.animals.has(t["id"]) and npc_threat(animals, animals.animals[t["id"]]))
 	npcs.strike = func(id, amount: float) -> void: animals.damage(int(id), amount)
 	animals.wall_ms = Callable(Time, "get_ticks_msec")   # a step never runs more than the wall clock gave it (server_animals tick: no jump after a stall)
 	animals.player_stances = func(): return items.peer_stances()
@@ -1112,7 +1124,7 @@ func _ready() -> void:
 		var now: int = Time.get_ticks_msec()   # lag (server_items.shot_lag): the animals are taken where the shooter sees them at this moment
 		var seen_at: int = now - int(lag[0]) if lag.size() == 2 else -1
 		var present_at: int = now - int(lag[1]) if lag.size() == 2 and int(lag[1]) >= 0 else -1
-		var found: Dictionary = animals.target_on_segment(from, to, 0.6, 0.5, seen_at, present_at)
+		var found: Dictionary = animals.target_on_segment(from, to, 0.6, 0.5, seen_at, present_at, int(shooter))
 
 		if found.is_empty():
 			return {}
@@ -1143,6 +1155,22 @@ func _ready() -> void:
 	items.crush_animal = func(id: int, share: float) -> void:   # a falling boulder (server_items _boulder_fell): share 1 kills
 		if animals.animals.has(id):
 			animals.damage(id, maxf(float(animals.animals[id]["hp"]) * share, 0.01), -1, "boulder")
+	items.npcs_near = func(point: Vector3, radius: float) -> Array:   # a falling tree or boulder (server_items _land_fall, _boulder_fell): NPC same rules (Dave 23 Dec 2026)
+		var found: Array = []
+
+		for id in npcs.npcs:
+			var npc: Dictionary = npcs.npcs[id]
+
+			if bool(npc.get("dormant", false)) or not bool(npc.get("placed", true)) or bool(npc.get("hidden", false)) or bool(npc.get("away", false)) or bool(npc.get("inside", false)) or npc.has("ghost"):
+				continue   # as ServerNpcs.rows_near: not standing in the world; a ruin's ghost has no body
+
+			if Vector2(npc["pos"].x - point.x, npc["pos"].z - point.z).length() <= radius:
+				found.append([str(id), npc["pos"], float(npc.get("hp", 100.0))])
+
+		return found
+	items.hurt_npc = func(id: String, amount: float, out_s: float) -> void:
+		npcs.hit_npc(id, amount)
+		npcs.knock_out(id, out_s)   # a boulder's crush or big-drop glance knocks it out as a player (NPC same rules)
 	animals.snare_pass = func(id, sp, from, to): items.animal_passed(id, sp, from, to)
 	items.trail_strength = func(x, z): return trails.strength_at(x, z)
 	items.trail_cells = func(c, r, lo): return trails.worn_cells(c, r, lo)   # the town hunter's snare line (server_town T4a)
@@ -1158,7 +1186,7 @@ func _ready() -> void:
 			member = ""   # a tribe member behind a wall is out of reach of the blow, as an animal is (server_animals.target_along)
 
 		var seen: Array = items.strike_seen.get(peer, [-1, -1])   # protocol 155: judged where the player saw the animals, at most rewind_max_ms back
-		var target: int = animals.target_along(origin, dir, reach, int(seen[0]), int(seen[1]))
+		var target: int = animals.target_along(origin, dir, reach, int(seen[0]), int(seen[1]), int(peer))
 		var member_d: float = Vector2(npcs.npcs[member]["pos"].x - origin.x, npcs.npcs[member]["pos"].z - origin.z).length() if member != "" else INF
 		var animal_d: float = Vector2(animals.animals[target]["pos"].x - origin.x, animals.animals[target]["pos"].z - origin.z).length() - AnimalContact.body_m(str(animals.animals[target]["sp"])) if target != 0 else INF   # to its body, as target_along
 
@@ -1189,7 +1217,7 @@ func _ready() -> void:
 		var points: Array = []
 
 		for way in ways:
-			var target: int = animals.target_along(origin, way, reach, int(seen[0]), int(seen[1]))
+			var target: int = animals.target_along(origin, way, reach, int(seen[0]), int(seen[1]), int(peer), struck)   # one struck already is passed over: the next in the arc (animals audit 4)
 
 			if target == 0 or struck.has(target) or not animals.animals.has(target):
 				continue
@@ -1223,6 +1251,7 @@ func _ready() -> void:
 	@warning_ignore("confusable_local_declaration")
 	trade.refuse = func(peer, npc_id, strict):   # a goblin tribe member may refuse (angry, hidden, a weapon on show, rushed); a town shop is closed on a day off
 		var no: String = str(tribes.refuse(peer, npc_id, strict))
+		no = no if no != "" else TownStanding.refuse_line(items, peer, str(npc_id))   # a Hated player: that town's people send them to the manager (G7 slice 3)
 		return no if no != "" else town_work.trade_closed(str(npc_id))
 	trade.dealt = tribes.note_deal   # a deal with a member earns standing with its tribe
 	@warning_ignore("confusable_local_declaration")
@@ -1242,10 +1271,18 @@ func _ready() -> void:
 	dialogue.refuse = tribes.refuse
 	dialogue.setup(store_dir)
 	town_work.dialogue = dialogue
+	town_work.plan_every_ms = 50   # Tom's and Pax's planning at 20 Hz, not every frame (perf audit 22 Dec 2026: ~1 ms a town a frame)
+	dialogue.amends = func(peer, npc_id, what): return TownStanding.amends(items, peer, town_work.town_of(items.rep_town_of(str(npc_id))), str(what))   # G7 slice 3: amends at the town manager
+	dialogue.amends_owed = func(peer, npc_id): return TownStanding.price(items, peer, items.rep_town_of(str(npc_id))) > 0
+	items.harm_seen = func(at: Vector3): npcs.warn(at, float(items._rep_cfg.get("guard_warn_s", 30.0)))   # the town's guards come to a blow on a townsperson
 	dialogue.inn_room = town_work.inn_room   # the innkeeper rents a bed at the inn (Dave 21 Dec 2026)
+	dialogue.town = town_work   # table games with a townsman seated at the inn: his seat and purse (inn_cards.gd, G17 slice 3b)
 	dialogue.temple = town_work.temple.talk   # the temple keeper's meal and gifts (town_temple.gd)
+	dialogue.board_talk = town_work.board.talk   # the town job board's page (town_board.gd; town audit 23 Dec 2026: lost in merge a36407023)
+	dialogue.board_effect = town_work.board.effect   # board jobs handed in to staff
 	dialogue.sick_talk = town_work.healer.talk   # a sick town person and their cures (town_healer.gd)
 	town_work.add_talk_all()   # the town staff's talk by role (Dave 21 Dec 2026)
+	clans.town_name = func(peer: int, raw: String) -> String: return town_work.rename(str(items.key_of(peer)), items.position_of(peer), raw, admin.is_admin(items.key_of(peer)))   # "/townname" in chat (town founding review S6)
 
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--npc-ai="):
@@ -1298,6 +1335,8 @@ func _ready() -> void:
 	items.coops.animals = animals   # chicken coops (Dave 2 Dec 2026): their hens walk about them as chickens
 	items.coops.ground_ready = func(x, z): return generator.tile_cached(x, z)
 	items.taming.animals = animals   # Food bowls (Dave 2 Dec 2026): taming by feeding
+	items.taming.send_riding = func(peer, id): net.riding.rpc_id(peer, id)   # G1 riding (protocol 195)
+	items.taming.send_ride_wind = func(peer, ok): net.ride_wind.rpc_id(peer, ok)   # G1 riding 2 (protocol 197): blown / wind back
 	items.taming.ground_ready = func(x, z): return generator.tile_cached(x, z)
 	animals.taming = items.taming
 	talkers = TalkersScript.new()   # the dragons that talk (R-CREATURE-DRAGON-TALK)
@@ -1335,6 +1374,19 @@ func _ready() -> void:
 	bandits.flush_world = func(): items.save()
 	animals.big_game.struck = func(struck_animal, struck_peer, struck_result): bandits.struck(struck_animal, struck_peer, struck_result)   # a landed charge (it changes nothing about the blow)
 	bandits.goal_event = func(bandit_peer, bandit_event): items._goal_event(bandit_peer, bandit_event)   # the goals "Take a bandit from his camp at night" and "Pay a bandit's toll"
+	town_work.caravan.watch = func(cv_a, cv_b, cv_reach): return bandits.wagon_watch(cv_a, cv_b, cv_reach)   # Caravan guard (town_caravan.gd)
+	town_work.caravan.toll = func(cv_peer, cv_cell, cv_copper, cv_done): return bandits.wagon_toll(cv_peer, cv_cell, cv_copper, cv_done)
+	town_work.caravan.stash = func(cv_cell, cv_pieces): bandits.wagon_stash(cv_cell, cv_pieces)
+	town_work.caravan.pos_of = func(cv_peer):
+		var cv_at: Variant = items.position_of(cv_peer)
+		return cv_at if cv_at is Vector3 else Vector3.INF
+	town_work.caravan.pay = func(cv_peer, cv_copper):
+		items.add_coins(cv_peer, cv_copper, "trade")
+		return true
+	town_work.caravan.tell = func(cv_peer, cv_text): items._say(cv_peer, cv_text)
+	town_work.caravan.mark = func(cv_peers, cv_on): bandits.wagon_guards(cv_peers, cv_on)
+	town_work.caravan.name_of = players.name_of
+	town_work.walls.defence.name_of = players.name_of   # Defend the town: the news names defenders by shown name (town_defence.gd)
 	bandits.pay_bounty = func(bandit_peer, bandit_copper):   # the guard pays for a tied bandit (stage 5); the goal "Bring a bandit to Edda"
 		items.add_coins(bandit_peer, bandit_copper, "trade")
 		items._goal_event(bandit_peer, "bandit_bounty")
@@ -2159,6 +2211,10 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_holes_sent.erase(peer_id)
 	_far_fires_sent.erase(peer_id)
 	dialogue.peer_left(peer_id)
+	if town_work != null:
+		town_work.board.peer_left(peer_id)   # its page state for this peer
+		town_work.admin_talk.peer_left(peer_id)   # Tom's ledger and work list page for this peer
+		town_work.healer.peer_left(peer_id)   # its open cure offers for this peer (restart audit 23 Dec 2026: never called)
 	if talkers != null:
 		talkers.peer_left(peer_id)
 	items.peer_left(peer_id)
@@ -3983,7 +4039,8 @@ func _bury_find(center: Vector3, radius: float) -> Array:
 				var id: int = all["ids"][n]
 				var species: Dictionary = flora.placer._by_id.get(id >> 16, {})
 
-				if species.is_empty() or int(species["kind"]) == PlacerScript.KIND_TREE:
+				# A sapling (under SAPLING_M, no trunk) goes as a plant does in a dig or fill (QA #197); a taller tree left in the air by a cut falls (server_items _fell_floating).
+				if species.is_empty() or (int(species["kind"]) == PlacerScript.KIND_TREE and float(all["heights"][n]) >= PlacerScript.SAPLING_M):
 					continue
 
 				var at: Vector3 = all["positions"][n]
@@ -4212,7 +4269,7 @@ func _on_admin_place(peer: int, kind: String, pos: Vector3, arg: String) -> void
 	elif kind == "carcass":
 		items.make_carcass(arg, pos)
 	elif kind == "town":
-		net.notice.rpc_id(peer, town_work.admin_act(items.key_of(peer), pos))   # Ctrl+Shift+T: plant a town flag, or set the town hall and hire the staff
+		net.notice.rpc_id(peer, town_work.admin_act(items.key_of(peer), pos))   # Ctrl+Shift+T: plant a town flag; before Pax picks the hall site, set the hall; else the town report
 
 
 # A small file written whole and taken away again: a read-only store, or one with no room for a save, stops the start with a clear line
@@ -4939,6 +4996,15 @@ func _exit_tree() -> void:
 	if map_knowledge != null:
 		map_knowledge.save()
 
+	if items != null and animals != null:
+		animals.drop_all_loot()   # a thief's loot is in no save: a goblin's goes on its den pile, any other's falls where it stands (animals audit 2-5)
+
+	if dialogue != null:
+		dialogue.settle_tables()   # open table-game hands are played out before the pack and the town purses are saved (inn_cards.gd)
+
+	if town_work != null:
+		town_work.save()   # towns and their staff (town.json): before the world's last save, which writes it in its file set (#2901)
+
 	if items != null:
 		items.note_spots_on_close()   # players still in: where they stand now, not the last 10 s note
 		items.save()
@@ -4966,9 +5032,6 @@ func _exit_tree() -> void:
 
 	if animals != null and animals.companions != null:
 		animals.companions.save()   # companions (companions.json)
-
-	if town_work != null:
-		town_work.save()   # towns and their staff (town.json)
 
 	if animals != null and animals.wolves != null:
 		animals.wolves.save_dens()   # wolf dens (wolf_dens.json)

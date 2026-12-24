@@ -11,6 +11,7 @@ const Attributes := preload("res://src/shared/attributes.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file and restore_missing: whole-file saves (a hard stop never tears one)
 const TALK_RANGE_M := 4.5
 const PURSE_EMPTY_SAY := "I've bought all I can for now. Come back in a little while."   # Dave's words, playtest 12 Nov 2026 (TEST-003)
+const PRICE_MOVED_SAY := "The prices changed. Look at the new prices."   # multiplayer audit M3: the window is sent again (terrain_server trade_requested)
 
 var items                       # ServerItems
 var npcs                        # ServerNpcs
@@ -123,6 +124,11 @@ func _refresh(npc_id: String) -> Dictionary:
 		_state[npc_id] = {"stock": stock, "purse": _purse_cap(npc_id), "t": now_s}
 
 	var st: Dictionary = _state[npc_id]
+
+	for id in _shops[npc_id].get("stock", []):   # town audit 23 Dec 2026: an item added to shops.json after the world began had no shelf row, so it showed 0 for ever
+		if not (st["stock"] as Dictionary).has(str(id)):
+			st["stock"][str(id)] = float(_shops[npc_id].get("start", {}).get(str(id), _rule(npc_id, str(id))[0]))
+
 	var days: float = maxf((now_s - float(st["t"])) / 86400.0, 0.0)
 
 	if days > 0.0:
@@ -183,6 +189,70 @@ func orders_today(npc_id: String) -> Array:
 	return picked
 
 
+# Town audit 2 T4 (23 Dec 2026): an NPC pays no more for goods than the going rate on a shelf. The going rate is the least any player can
+# ever pay for `count` of the item on any trader's shelf that lists it (best buy factor min_sell x supply_min, that trader's season).
+# Returns [copper, trader id], or [-1, ""] when no trader sells the item.
+func market_cost(item_id: String, count: int) -> Array:
+	var row: Dictionary = items.table.entry(item_id)
+
+	if row.is_empty() or row.has("beast_of"):
+		return [-1, ""]
+
+	var cheapest: float = float(_cfg().get("min_sell", 1.05)) * float(_stock_cfg().get("supply_min", 0.85))
+	var best: Array = [-1, ""]
+
+	for npc_id in _shops:
+		if not has_shop(str(npc_id)):
+			continue   # a note line in shops.json is not a shop
+
+		var mult: float = cheapest
+
+		if _is_warehouse(str(npc_id)):   # the town's keeper lists all it holds, at 0 while it keeps them: a shelf only when he has them to sell, at the town's price
+			_sync_warehouse(str(npc_id))
+
+			if stock_of(str(npc_id), item_id) < count:
+				continue
+
+			mult = float(_cfg().get("min_sell", 1.05))
+
+		if not (_shops[npc_id].get("stock", []) as Array).has(item_id):
+			continue
+
+		var cost: int = TradePrices.total_to_pay(price_to_pay(TradePrices.shelf_value(row, _season_mult(row, str(npc_id))), mult), TradePrices.shelf_lot(row), count)
+
+		if int(best[0]) < 0 or cost < int(best[0]):
+			best = [cost, str(npc_id)]
+
+	return best
+
+
+# An order's pay today: its listed pay, or the going rate of its goods when every need is on some trader's shelf and that is less.
+# Returns [copper, trader id of the cheapest shelf when the going rate set the pay, else ""].
+func order_pay(order: Dictionary) -> Array:
+	var listed: int = int(order.get("pay", 0))
+	var total: int = 0
+	var seller: String = ""
+
+	for need in order.get("needs", []):
+		var m: Array = market_cost(str(need[0]), int(need[1]))
+
+		if int(m[0]) < 0:
+			return [listed, ""]   # work no shelf sells: the full pay
+
+		total += int(m[0])
+		seller = str(m[1]) if seller == "" else seller
+
+	return [total, seller] if total < listed else [listed, ""]
+
+
+func _order_why(seller: String) -> String:
+	if seller == "":
+		return ""
+
+	var name: String = str(npcs.npcs[seller].get("name", seller)) if npcs != null and npcs.npcs.has(seller) else "A trader"
+	return "%s sells those, so I pay no more than the cheapest shelf price." % name
+
+
 # Asked for today's jobs: every offered order the pack holds is taken and paid (once a day each); the rest are said with how to get them.
 # One line per order, for the player's notices.
 func wanted_order(peer: int, npc_id: String) -> Array:
@@ -202,7 +272,9 @@ func wanted_order(peer: int, npc_id: String) -> Array:
 
 	for index in today:
 		var order: Dictionary = cfg["orders"][index]
-		var pay: int = int(order.get("pay", 0))
+		var priced: Array = order_pay(order)
+		var pay: int = int(priced[0])
+		var why: String = _order_why(str(priced[1]))
 
 		if done.has(index):
 			continue
@@ -218,7 +290,7 @@ func wanted_order(peer: int, npc_id: String) -> Array:
 				short = true
 
 		if short:
-			lines.append(("I want %s. I pay %s. %s" % [" and ".join(words), items._coin_words(pay), str(order.get("how", ""))]).strip_edges())
+			lines.append(("I want %s. I pay %s. %s %s" % [" and ".join(words), items._coin_words(pay), why, str(order.get("how", ""))]).strip_edges().replace("  ", " "))
 			continue
 
 		for need in order["needs"]:
@@ -254,6 +326,7 @@ const WATCH_TICK_S := 2.0
 var _watch: Dictionary = {}       # peer -> {"npc", "key", "night", "last": game s, "kept": game s on post, "away": _clock() first seen off post (0 on post), "kills"}
 var _watched: Dictionary = {}     # "npc|character key" -> the night (game day of its dusk) of the last watch taken
 var _watch_next_s: float = 0.0
+var _watch_off: Dictionary = {}   # character key -> its watch, kept while the player is out of the game (multiplayer audit M4, 23 Dec 2026): it goes on, or is paid, when the key is back
 
 
 func _watch_cfg(npc_id: String) -> Dictionary:
@@ -303,7 +376,7 @@ func start_watch(peer: int, npc_id: String) -> String:
 func watch_tick() -> void:
 	var now_s: float = _clock()
 
-	if _watch.is_empty() or now_s < _watch_next_s:
+	if (_watch.is_empty() and _watch_off.is_empty()) or now_s < _watch_next_s:
 		return
 
 	_watch_next_s = now_s + WATCH_TICK_S
@@ -313,7 +386,8 @@ func watch_tick() -> void:
 		var cfg: Dictionary = _watch_cfg(str(w["npc"]))
 
 		if not items._peer_pos.has(peer) or str(items._peer_key.get(peer, "")) != str(w["key"]):
-			_watch.erase(peer)   # left the game: the watch is dropped
+			_watch.erase(peer)   # left the game, or the character came back on a new connection: the watch waits by key (below)
+			_watch_off[str(w["key"])] = w
 			continue
 
 		var g: float = _game_s()
@@ -339,6 +413,36 @@ func watch_tick() -> void:
 
 		if _night_of(cfg) != int(w["night"]):   # dawn
 			_watch_end(peer, str(cfg.get("say_dawn", "Dawn. The watch is over.")), true)
+
+	_watch_back()
+
+
+# A watcher back in the game (a rejoin moves the key to a new peer): the watch goes on from now, the time away not kept;
+# if dawn came while they were away, the hours kept are paid and it ends.
+func _watch_back() -> void:
+	for key in _watch_off.keys():
+		var peer: int = -1
+
+		for p in items._peer_key:
+			if str(items._peer_key[p]) == str(key) and items._peer_pos.has(p):
+				peer = int(p)
+				break
+
+		if peer < 0 or _watch.has(peer):
+			continue
+
+		var w: Dictionary = _watch_off[key]
+		_watch_off.erase(key)
+		var cfg: Dictionary = _watch_cfg(str(w["npc"]))
+		w["last"] = _game_s()
+		w["away"] = 0.0
+		_watch[peer] = w
+
+		if _night_of(cfg) != int(w["night"]):
+			_watch_end(peer, str(cfg.get("say_dawn_away", "Dawn came while you were away.")), false)
+		else:
+			var name: String = str(npcs.npcs[str(w["npc"])]["name"]) if npcs != null and npcs.npcs.has(str(w["npc"])) else "The guard"
+			items._say(peer, "%s: %s" % [name, str(cfg.get("say_back_on", "You are back on watch. Stay near me until dawn."))])
 
 
 func _watch_end(peer: int, said: String, dawn: bool) -> void:
@@ -524,6 +628,22 @@ func pay_in(npc_id: String, copper: int) -> void:
 	save()
 
 
+# Coin out of a trader's purse for a buy of his own (a town shopkeeper who restocks his shelf in person, town_restock.gd): false when
+# the purse holds less.
+func pay_out(npc_id: String, copper: int) -> bool:
+	if not has_shop(npc_id) or copper < 0:
+		return false
+
+	var st: Dictionary = _refresh(npc_id)
+
+	if float(st["purse"]) < float(copper):
+		return false
+
+	st["purse"] = float(st["purse"]) - float(copper)
+	save()
+	return true
+
+
 # The tools of one class (items.json tool_class: axe, hoe, pickaxe) on the traders' shelves, for a town that buys its workers' tools
 # (server_town.gd tool rule, design plan stage 6): [[trader, item id, copper, durability, value]], the most valuable (highest tier) first, the cheapest first among equal tools. The price is
 # the shelf price a player pays at the base markup (no reputation or charisma), with the shelf's supply.
@@ -631,18 +751,19 @@ func add_shop(npc_id: String, row: Dictionary) -> void:
 
 
 # T5 inn rows (Town_Trades_Design.md 7.2): the refill switch of one shelf row. Off: the row restocks only from goods made in town
-# (shelf_add). The shelf is brought up to date first, so the time before the switch restocks at the old rate.
+# (shelf_add). Switched on: the shelf is brought up to date first, so the time before restocks at the old rate (none). Switched off: no refill for
+# the time before either, so a restart (switches not saved) grants nothing.
 func set_refill(npc_id: String, item_id: String, on: bool) -> void:
 	if not has_shop(npc_id):
 		return
 
-	_refresh(npc_id)
 	var off: Dictionary = _shops[npc_id].get("no_refill", {})
 
 	if on:
+		_refresh(npc_id)   # the time before restocks at the old rate (none)
 		off.erase(item_id)
 	else:
-		off[item_id] = true
+		off[item_id] = true   # no look first: the time since the last look gets no refill either, for every row switched off (a restart sets the unsaved switches again)
 
 	_shops[npc_id]["no_refill"] = off
 
@@ -730,6 +851,9 @@ func multipliers(peer: int, npc_id: String) -> Dictionary:
 	var shift: float = float(rank_index) * float(c.get("rep_step", 0.04)) + charisma * float(c.get("charisma_step", 0.01)) + Attributes.offset(items.luck_of(peer)) * float(c.get("luck_strength", 0.04)) * float(c.get("luck_share", 0.25))
 	var sell: float = maxf(float(c.get("sell_markup", 1.3)) - shift, float(c.get("min_sell", 1.05)))
 	var buy: float = minf(float(c.get("buy_discount", 0.55)) + shift, float(c.get("max_buy", 0.9)))
+	var port: float = float(_shops.get(npc_id, {}).get("port_mult", 1.0))   # G12 port factor (shops.json): goods brought over the sea fetch more
+	if port > 1.0:   # but never above the cheapest any shelf charges (min_sell x supply_min), so no buy-at-Hob, sell-at-port loop (trade_prices.gd)
+		buy = maxf(buy, minf(buy * port, float(c.get("min_sell", 1.05)) * float(_stock_cfg().get("supply_min", 0.85)) - 0.0125))
 	return {"pay": sell, "get": buy, "shift": shift}
 
 
@@ -807,7 +931,42 @@ func open(peer: int, npc_id: String) -> bool:
 		supply_milli.append(int(round(supply(npc_id, id) * 1000.0)))
 
 	send_shop.call(peer, npc_id, str(shop.get("title", "Trade")), ids, int(round(float(m["pay"]) * 1000.0)), int(round(float(m["get"]) * 1000.0)), kinds, tired_ids, tired, counts, supply_milli, purse_of(npc_id))
+	var shown_supply: Dictionary = {}
+	var shown_demand: Dictionary = {}
+
+	for i in ids.size():
+		shown_supply[ids[i]] = float(supply_milli[i]) / 1000.0
+
+	for i in tired_ids.size():
+		shown_demand[tired_ids[i]] = float(tired[i]) / 1000.0
+
+	for p in _shown.keys():
+		if not items._peer_pos.has(p):
+			_shown.erase(p)   # left the game
+
+	_shown[peer] = {"npc": npc_id, "pay": float(m["pay"]), "get": float(m["get"]), "supply": shown_supply, "demand": shown_demand}
 	return true
+
+
+# Multiplayer audit M3 (23 Dec 2026): another player's deal can move the price after this window was sent. A deal goes on at
+# today's price, unless that price is worse for the player than the window showed by more than PRICE_MOVED (then the window is sent again).
+const PRICE_MOVED := 0.10
+var _shown: Dictionary = {}   # peer -> {"npc", "pay", "get", "supply": {id: shown supply}, "demand": {id: shown demand, 1.0 when not listed}}
+
+
+func _price_moved(peer: int, npc_id: String, item_id: String, mult_now: float, buy: bool) -> bool:
+	var s: Dictionary = _shown.get(peer, {})
+
+	if str(s.get("npc", "")) != npc_id:
+		return false   # no window seen for this trader (a test, or a deal from the server itself)
+
+	if buy:
+		if not (s["supply"] as Dictionary).has(item_id):
+			return false
+
+		return mult_now > float(s["pay"]) * float(s["supply"][item_id]) * (1.0 + PRICE_MOVED)
+
+	return mult_now < float(s["get"]) * float((s["demand"] as Dictionary).get(item_id, 1.0)) * (1.0 - PRICE_MOVED)
 
 
 func _near(peer: int, npc_id: String) -> bool:
@@ -821,7 +980,18 @@ func _near(peer: int, npc_id: String) -> bool:
 
 
 # kind 0 buy: a = index into the shop's stock list as opened; kind 1 sell: a = pack slot. Returns a short text for the player.
+# After a deal of the player's own the window they saw is out of date by that deal: the check waits for the window sent after it.
 func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
+	var coins: int = items.coins_of(peer) if items != null else 0
+	var said: String = _deal(peer, npc_id, kind, a, count)
+
+	if items != null and items.coins_of(peer) != coins:
+		_shown.erase(peer)
+
+	return said
+
+
+func _deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 	if not has_shop(npc_id):
 		return ""
 
@@ -833,7 +1003,7 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 	if no != "":
 		return no   # a goblin tribe turned on this player, or the trader went into its cave, with the window still open
 
-	count = clampi(count, 1, 999)
+	count = clampi(count, 1, 999 if kind == 0 else 65535)   # a buy: at most 999 a click; a sale: "All" sells the whole stack (stacks reach 10,000)
 	var inv = items.inventory_of(peer)
 
 	if inv == null:
@@ -866,6 +1036,9 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 		var number: int = items.table.number_of(str(ids[a]))
 		var row: Dictionary = items.table.entry(str(ids[a]))
 		var each: int = price_to_pay(TradePrices.shelf_value(row, _season_mult(row, npc_id)), float(m["pay"]) * supply(npc_id, str(ids[a])))   # a lot's price (one unit for most goods)
+		if _price_moved(peer, npc_id, str(ids[a]), float(m["pay"]) * supply(npc_id, str(ids[a])), true):
+			return PRICE_MOVED_SAY
+
 		var shelf_lot: int = TradePrices.shelf_lot(row)   # cheap goods are sold by the lot, as he buys them (coordinator ruling for Dave, 23 Nov 2026)
 		var shelf: int = stock_of(npc_id, str(ids[a]))
 
@@ -974,6 +1147,10 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 		if count <= 0:
 			return _lot_say(entry, number2, lot, brule.is_empty())
 	var base_demand: float = demand(npc_id, item_id)
+
+	if _price_moved(peer, npc_id, item_id, float(m["get"]) * base_demand, false):
+		return PRICE_MOVED_SAY
+
 	var drop: float = float(_cfg().get("demand", {}).get("drop_per_sale", 0.03))
 	var floor_d: float = float(_cfg().get("demand", {}).get("floor", 0.3))
 
@@ -1041,9 +1218,13 @@ func _sell_extras(peer: int, npc_id: String, inv) -> String:
 	var before_coins: int = items.coins_of(peer)
 	var sold: int = 0
 	var refused: String = ""
+	var moved: bool = false
 	var kept: int = 0   # kinds he took only part of, or none, because his purse ran dry or he had his fill: the rest stays in the pack
 
 	for slot in range(inv.slot_count):
+		if slot >= inv.slot_count:
+			break   # a sale emptied the end of a grown pack and trim() gave those slots back (test_trade_action_fuzz)
+
 		if inv.numbers[slot] == 0 or inv.is_fav(slot):   # QA #174: a favourite is never swept
 			continue
 
@@ -1057,21 +1238,29 @@ func _sell_extras(peer: int, npc_id: String, inv) -> String:
 			continue
 
 		var number_before: int = inv.counts[slot]
-		var said: String = deal(peer, npc_id, 1, slot, 999)
+		var swept_id: String = items.table.id_of(inv.numbers[slot])
+		var said: String = _deal(peer, npc_id, 1, slot, 65535)   # not deal(): the window seen still holds for the next stacks
+		var gone: bool = slot >= inv.slot_count or inv.numbers[slot] == 0   # sold out, the slot maybe given back by trim()
 
-		if said != "" and (inv.numbers[slot] == 0 or inv.counts[slot] < number_before):
+		if said != "" and (gone or inv.counts[slot] < number_before):
 			sold += 1
 
-			if inv.numbers[slot] != 0 and inv.counts[slot] >= int(TradePrices.sell_terms(entry, _buy_rule(npc_id, items.table.id_of(inv.numbers[slot])), SmithingRules.value_mult(inv.inst_of(slot)))[0]):
+			if str(_shown.get(peer, {}).get("npc", "")) == npc_id:
+				_shown[peer]["demand"][swept_id] = demand(npc_id, swept_id)   # this sweep's own sale is not a price change for the next stack of that item
+
+			if not gone and inv.counts[slot] >= int(TradePrices.sell_terms(entry, _buy_rule(npc_id, items.table.id_of(inv.numbers[slot])), SmithingRules.value_mult(inv.inst_of(slot)))[0]):
 				kept += 1   # a whole lot or more is still there: he stopped short
 		elif said == PURSE_EMPTY_SAY or said.contains("Come back in a little while"):
 			refused = said
 			kept += 1
+		elif said == PRICE_MOVED_SAY:   # M3: that stack's price fell since the window; it stays
+			moved = true
 
 	if sold == 0:   # a spent purse or a day's limit is said as itself, not as "nothing to sell" (TEST-003)
-		return refused if refused != "" else "You have no extra stuff he will buy."
+		return PRICE_MOVED_SAY if moved else (refused if refused != "" else "You have no extra stuff he will buy.")
 
 	var rest: String = "" if kept == 0 else " He could not take it all (his purse, or he has his fill), so the rest stays in your pack."
+	rest += " Some prices changed, so those stay in your pack." if moved else ""
 	return "Sold %d kinds of extra stuff for %s.%s" % [sold, items._coin_words(items.coins_of(peer) - before_coins), rest]
 
 

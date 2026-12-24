@@ -1101,7 +1101,7 @@ func check_away(id: int) -> bool:
 		return false   # right beside something built: the birds keep away
 
 	var kinds: Variant = c.get("away_species", "rabbit")   # a list (the bird trap's pheasant and grouse): one of them, picked now
-	var sp: String = str(kinds[randi() % (kinds as Array).size()]) if kinds is Array else str(kinds)
+	var sp: String = str(kinds[randi() % (kinds as Array).size()]) if kinds is Array else str(kinds)   # luck-exempt: which bird kind, neither better nor worse for the player
 	var on_run: float = float(st.get("run", 0.0))   # noted while someone was near (the places round it are only worked out then)
 
 	if on_run <= 0.0:

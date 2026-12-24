@@ -97,6 +97,16 @@ func test(cond: Dictionary, ctx: Dictionary) -> bool:
 		elif key == "min_rep":
 			if int(ctx.get("rep", 0)) < int(want):
 				return false
+		elif key == "amends_owed":   # true: the player owes this NPC's town amends (G7 slice 3, town_standing.gd); false: owes none
+			var owes: Callable = ctx.get("amends_owed", Callable())
+
+			if (owes.is_valid() and bool(owes.call())) != bool(want):
+				return false
+		elif key == "admin":   # true: the player's key is a server admin (admin.json): Tom's ledger and work list (town_admin_talk.gd, Dave 24 Dec 2026)
+			var is_admin: Callable = ctx.get("admin", Callable())
+
+			if (is_admin.is_valid() and bool(is_admin.call())) != bool(want):
+				return false
 		elif key == "rank":
 			var reached: Callable = ctx.get("rank_reached", Callable())
 

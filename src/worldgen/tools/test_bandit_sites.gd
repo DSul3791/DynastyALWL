@@ -663,6 +663,11 @@ func _warnings_stages() -> void:
 	quiet._members[q_cell] = {lookout_id: {"level": 1, "pos": Vector3(q_spot.x, 50.0, q_spot.y), "horse": false}}
 	cleared.clear()
 	clock[0] += days * 4.0
+	animals.animals[lookout_id]["gave_up"] = clock[0]   # the lookout gave up and is held: the site waits
+	quiet.tick()
+	check(quiet.sites.has(q_cell) and animals.animals.has(lookout_id), "a quiet road, a captive still held: the site does not sleep yet")
+	animals.animals[lookout_id].erase("gave_up")
+	clock[0] += float(quiet.cfg["check_s"])
 	quiet.tick()
 	check(not quiet.sites.has(q_cell) and cleared == [["%d,%d" % [q_cell.x, q_cell.y], [77]]] and not animals.animals.has(lookout_id), "a quiet road puts the site to sleep, its pit and lookout gone (%s)" % str(cleared))
 	check(quiet.refusal(q_cell, q_spot, clock[0]) == "quiet road", "it sleeps like any candidate (%s)" % quiet.refusal(q_cell, q_spot, clock[0]))
@@ -817,7 +822,7 @@ func _clearing_camp() -> void:
 	animals.damage(low_id, 0.5, 7)
 	check(low.has("gave_up") and dropped.size() == 1, "badly hurt still: one more blow and he gives up again, with no second weapon")
 
-	# Escaping after a game hour.
+	# Led, his time to slip free does not run (coordinator 22 Dec 2026: a camp is 1500 m+ from Edda); not led, he slips free after a game hour.
 	b.bind(low_id, 7)
 	players[0]["pos"] = low["pos"] + Vector3(1.0, 0.0, 0.0)
 	clock[0] += float(c["escape_game_hours"]) * 3600.0 - 10.0
@@ -826,7 +831,17 @@ func _clearing_camp() -> void:
 	said.clear()
 	clock[0] += 20.0
 	b.step(low, 0.25)
-	check(not low.has("bound_by") and said.any(func(t): return str(t).contains("got away")), "after a game hour he slips his bonds")
+	check(low.has("bound_by") and said.is_empty(), "led by his captor, he is still tied after a game hour (%s)" % str(said))
+	clock[0] += float(c["escape_game_hours"]) * 3600.0 * 3.0
+	b.step(low, 0.25)
+	check(low.has("bound_by"), "and after four game hours of leading")
+	b._set_free(low, -1, "")
+	animals.damage(low_id, 0.5, 7)
+	check(low.has("gave_up") and not low.has("bound_by"), "beaten again, he gives up and is not tied")
+	said.clear()
+	clock[0] += float(c["escape_game_hours"]) * 3600.0 + 10.0
+	b.step(low, 0.25)
+	check(not low.has("gave_up"), "not tied and not led: after a game hour he gets up and goes")
 
 	# His captor's line drops (parked): he waits, tied where he stands, however far off they were parked, up to a game day (below); his time
 	# to slip free runs again only once they are back (coordinator's ruling, 23 Nov 2026).
@@ -862,7 +877,8 @@ func _clearing_camp() -> void:
 	check(low.has("bound_by") and not low.has("held_at"), "the captor back: still his captive, the time away not counted")
 	clock[0] += float(c["escape_game_hours"]) * 3600.0 + 10.0
 	b.step(low, 0.25)
-	check(not low.has("bound_by"), "and after a game hour more with them back, he slips his bonds as ever")
+	check(low.has("bound_by"), "and a game hour more with them back, leading him: still tied")
+	b._set_free(low, -1, "")
 
 	# A captor away a whole game day (one real hour): he waits no longer and goes free (coordinator, 19 Dec 2026, TODO Other work 9).
 	animals.damage(low_id, 0.5, 7)

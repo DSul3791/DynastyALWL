@@ -40,6 +40,7 @@ var send_chat: Callable         # (peer, channel, from name, text)
 var send_page: Callable         # (peer, page Dictionary)
 var goal_event: Callable        # (peer, event)
 var unstuck: Callable           # (peer): the line "/unstuck" (server_items.unstuck, R-PLAYER-UNSTUCK); never said aloud
+var town_name: Callable         # (peer, name) -> what the player is told: the line "/townname <name>" (ServerTown.rename); never said aloud
 var now_ms: Callable = func() -> int: return Time.get_ticks_msec()
 
 var clans: Dictionary = {}      # clan id -> {"name", "members": {key: {"elder": bool, "n": join order}}, "invited": {key: inviter name}, "votes": {target key: {voter key: bool}}}
@@ -78,6 +79,14 @@ func say(peer: int, channel: int, raw: String) -> void:
 	if text.to_lower() in ["/unstuck", "/stuck"]:
 		if unstuck.is_valid():
 			unstuck.call(peer)
+
+		return
+
+	if text.to_lower() == "/townname" or text.to_lower().begins_with("/townname "):   # town founding review S6: name the town you stand in
+		var said: String = str(town_name.call(peer, text.substr(9).strip_edges())) if town_name.is_valid() else ""
+
+		if said != "":
+			send_chat.call(peer, channel, "", said)
 
 		return
 
