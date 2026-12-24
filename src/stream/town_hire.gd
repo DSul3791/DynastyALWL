@@ -28,7 +28,7 @@ extends RefCounted
 # back to her store at the end.
 # Slice 4 (plan /mnt/project-files/design/G14_S4_SICKLE_GATHER_PLAN.md): a ripe crop that needs a tool class he lacks (a sickle for grain)
 # sends him to her store for the best such tool there (hire.reap_tools); her tool keeps its inst and gains a use of wear each harvest step,
-# stops at its durability, and goes back at the end. And "Bring stones / sticks": hire.gather_copper a piece, an order of hire.gather_orders,
+# stops at its durability, and goes back at the end. And "Bring stones / sticks": his time (hire.garden_day_copper a work day, by the game hour; review #3060), an order of hire.gather_orders,
 # paid up front; "Bring them here" from where she stands: armfuls (startup.carry) of the world's own loose stones or sticks within
 # hire.gather_m (crew_gather_find / crew_gather_take, as the town gatherers), each walked to a pile at her spot kept for her.
 # Read by src/stream/server_town.gd.
@@ -95,12 +95,10 @@ func talk(peer: int, npc_id: String, what: String) -> String:
 
 	if what.begins_with("bask_"):
 		var item: String = what.trim_prefix("bask_")
-		var gp: int = int((_hc().get("gather_copper", {}) as Dictionary).get(item, 0))
-
-		if gp <= 0:
+		if not _gather_item(item):
 			return "I can't."
 
-		return "I bring %s for %d copper each: %s. I pick up the loose %s on the ground near where you show me and put them on a pile there that is yours. Your coins go to the town." % [_plural(item), gp, " or ".join(_gather_orders().map(func(n): return "%d for %d copper" % [n, n * gp])), _plural(item)]
+		return "I bring %s for my time, %d copper a work day: %s. You pay before; the hours I do not use are paid back. I pick up the loose %s on the ground near where you show me and put them on a pile there that is yours. Your coins go to the town." % [_plural(item), int(_hc().get("garden_day_copper", 20)), " or ".join(_gather_orders().map(func(n): return "%d take about %d hours, %d copper" % [n, _gather_hours(item, n), _gather_cost(item, n)])), _plural(item)]
 
 	if what.begins_with("bpay_"):
 		var parts: PackedStringArray = what.trim_prefix("bpay_").split("_")
@@ -147,7 +145,7 @@ func talk(peer: int, npc_id: String, what: String) -> String:
 		if _gather(rec):
 			var item: String = str(rec["hired"]["item"])
 			end(rec, "")
-			return "Then I go back to the town's work. The %s I did not bring are paid back." % _plural(item)
+			return "Then I go back to the town's work. The hours I did not work for the %s are paid back." % _plural(item)
 
 		end(rec, "")
 		return "Then I go back to the town's work. The logs I did not cut are paid back."
@@ -170,7 +168,7 @@ func _pay(peer: int, key: String, rec: Dictionary, logs: int, price: int) -> Str
 	var mine: bool = hired(rec)
 
 	if mine and (_garden(rec) or _gather(rec)):
-		return "I work for you on another order. Send me back to town first."
+		return ("I work your garden on another order." if _garden(rec) else "I bring %s for you on another order." % _plural(str(rec["hired"]["item"]))) + " Send me back to town first."   # Lane B #3060: the garden words stay
 
 	var cost: int = logs * price
 
@@ -714,15 +712,32 @@ func _gather(rec: Dictionary) -> bool:
 	return hired(rec) and str(rec["hired"].get("kind", "")) == "gather"
 
 
+func _gather_item(item: String) -> bool:
+	return (_hc().get("gather_items", ["stone", "stick"]) as Array).has(item)
+
+
+# His time is the price (review #3060: a stone lot of 60 is worth 1 copper): the town wage by the game hour of a work day.
+func _hour_copper() -> float:
+	var wh: Array = town.cfg.get("work_hours", [7, 18])
+	return float(_hc().get("garden_day_copper", 20)) / maxf(float(wh[1]) - float(wh[0]), 1.0)
+
+
+# A fair guess of the hours an order takes: hire.gather_trip_h a trip, an armful (startup.carry) a trip; 1 at least.
+func _gather_hours(item: String, n: int) -> int:
+	return maxi(ceili(ceilf(float(n) / float(maxi(town._carry_most(item), 1))) * float(_hc().get("gather_trip_h", 0.5))), 1)
+
+
+func _gather_cost(item: String, n: int) -> int:
+	return ceili(float(_gather_hours(item, n)) * _hour_copper())
+
+
 func _plural(item: String) -> String:
 	return {"stone": "stones", "stick": "sticks"}.get(item, item)
 
 
 func _pay_gather(peer: int, key: String, rec: Dictionary, item: String, n: int) -> String:
 	var t: Dictionary = town.town_of(str(rec.get("town", "")))
-	var gp: int = int((_hc().get("gather_copper", {}) as Dictionary).get(item, 0))
-
-	if t.is_empty() or gp <= 0 or not _gather_orders().has(n):
+	if t.is_empty() or not _gather_item(item) or not _gather_orders().has(n):
 		return "I can't."
 
 	var why: String = _may_hire(key, rec, t)
@@ -733,7 +748,7 @@ func _pay_gather(peer: int, key: String, rec: Dictionary, item: String, n: int) 
 	if hired(rec):
 		return "I work for you on another order. Finish it first, or send me back to town."
 
-	var cost: int = n * gp
+	var cost: int = _gather_cost(item, n)
 
 	if not town.items.take_coins(peer, cost):
 		return "That is %d copper for %d %s." % [cost, n, _plural(item)]
@@ -745,7 +760,7 @@ func _pay_gather(peer: int, key: String, rec: Dictionary, item: String, n: int) 
 		if (job.get("workers", []) as Array).has(id):
 			town._put_down(t, job, id, "hired by a player")
 
-	rec["hired"] = {"key": key, "kind": "gather", "item": item, "ordered": n, "got": 0, "paid": cost, "mode": "follow", "since": town._now(), "bad": []}
+	rec["hired"] = {"key": key, "kind": "gather", "item": item, "ordered": n, "got": 0, "hours": _gather_hours(item, n), "work_h": 0.0, "paid": cost, "mode": "follow", "since": town._now(), "bad": []}
 	town._log(t, "%s is hired by a player to bring %d %s (%d copper to the funds)" % [str(rec.get("name", "")), n, _plural(item), cost])
 	town._dirty = true
 	return "Done. I follow you. Show me where you want them."
@@ -800,7 +815,9 @@ func gather_step(rec: Dictionary) -> void:
 	var trip: Dictionary = hire.get("trip", {})
 
 	if trip.is_empty():
-		var found: Dictionary = town.items.crew_gather_find(spot, float(_hc().get("gather_m", 60.0)), item, hire.get("bad", []))
+		var bad: Array = (hire.get("bad", []) as Array).map(func(b): return b if b is String else int(b))   # review #3060 nit: ids load as floats
+		hire["bad"] = bad
+		var found: Dictionary = town.items.crew_gather_find(spot, float(_hc().get("gather_m", 60.0)), item, bad)
 
 		if found.has("wait"):
 			return
@@ -828,7 +845,7 @@ func gather_step(rec: Dictionary) -> void:
 		return
 
 	var what: Dictionary = {"plant": [Vector2i(int(trip["plant"][0]), int(trip["plant"][1])), int(trip["plant"][2])], "name": str(trip["name"]), "kind": item} if trip.has("plant") else {"id": int(trip["id"])}
-	var n: int = int(town.items.crew_gather_take(what, town._carry_most(item)))
+	var n: int = int(town.items.crew_gather_take(what, mini(town._carry_most(item), int(hire["ordered"]) - int(hire["got"]))))   # review #3060 nit: no more than the order
 	hire.erase("trip")
 	hire.erase("at")
 
@@ -943,7 +960,7 @@ func work(dt_h: float) -> void:
 			continue
 
 		if not _garden(rec) and town._now() - float(hire.get("since", town._now())) > float(_hc().get("days", 3)) * town.DAY_S:
-			end(rec, "My time for you is up. I go back to the town's work. The logs I did not cut are paid back.")
+			end(rec, "My time for you is up. I go back to the town's work. " + ("The hours I did not work are paid back." if _gather(rec) else "The logs I did not cut are paid back."))
 			continue
 
 		if not (str(hire.get("mode", "")) in ["cut", "garden", "gather"]) and _peer_of(str(hire.get("key", ""))) < 0:   # following a hirer who went off line
@@ -963,6 +980,11 @@ func work(dt_h: float) -> void:
 
 		if gathering:
 			_trip_timeout(hire)
+			hire["work_h"] = float(hire.get("work_h", 0.0)) + dt_h   # his paid time runs while he works the order on shift
+
+			if float(hire["work_h"]) >= float(hire.get("hours", 1)):
+				end(rec, "The hours you paid are used. %d of your %d %s are brought. I go back to town." % [int(hire["got"]), int(hire["ordered"]), _plural(str(hire["item"]))])
+				continue
 
 		if town.npcs == null or not (town.npcs.npcs as Dictionary).has(str(id)):
 			continue
@@ -1122,14 +1144,15 @@ func end(rec: Dictionary, say: String) -> void:
 
 	var begun: int = floori((town._now() - float(hire.get("since", town._now()))) / town.DAY_S) + 1   # a garden: the whole days not begun are paid back, on every end (review #3056)
 	var gather: bool = str(hire.get("kind", "")) == "gather"
-	var back: int = clampi(maxi(int(hire.get("days", 0)) - begun, 0) * int(_hc().get("garden_day_copper", 20)) if garden else int(hire.get("paid", 0)) - mini(int(hire.get("got" if gather else "cut", 0)), int(hire.get("ordered", 0))) * (int((_hc().get("gather_copper", {}) as Dictionary).get(str(hire.get("item", "")), 0)) if gather else int(_hc().get("log_copper", 3))), 0, int(hire.get("paid", 0)))
+	var used: int = ceili(minf(float(hire.get("work_h", 0.0)), float(hire.get("hours", 0))) * _hour_copper())   # a gather order: the hours he worked
+	var back: int = clampi(maxi(int(hire.get("days", 0)) - begun, 0) * int(_hc().get("garden_day_copper", 20)) if garden else (int(hire.get("paid", 0)) - used if gather else int(hire.get("paid", 0)) - mini(int(hire.get("cut", 0)), int(hire.get("ordered", 0))) * int(_hc().get("log_copper", 3))), 0, int(hire.get("paid", 0)))
 
 	if back > 0 and not t.is_empty():
 		var owed: int = back
 		back = mini(back, maxi(int(t.get("funds_copper", 0)), 0))
 
 		if back < owed:
-			_say(rec, "The town has only %d copper of the %d it owes you for the %s." % [back, owed, "days not begun" if garden else ("%s not brought" % _plural(str(hire.get("item", ""))) if gather else "logs not cut")])   # review #3051 nit 3: a short refund is said
+			_say(rec, "The town has only %d copper of the %d it owes you for the %s." % [back, owed, "days not begun" if garden else ("hours not worked" if gather else "logs not cut")])   # review #3051 nit 3: a short refund is said
 			town._log(t, "paid back only %d of %d copper to a hirer (funds short)" % [back, owed])
 
 		t["funds_copper"] = int(t.get("funds_copper", 0)) - back

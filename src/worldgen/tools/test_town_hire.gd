@@ -539,9 +539,14 @@ func _init() -> void:
 
 	town.staff["hw_1"]["paid_day"] = town._day(town._now())
 	items.said.clear()
-	check(town.hire.talk(2, "hw_1", "bask_stone").contains("1 copper each") and town.hire.talk(2, "hw_1", "bask_stone").contains("20 for 20 copper"), "he says the stone price and orders")
+	var c20: int = town.hire._gather_cost("stone", 20)
+	var c50: int = town.hire._gather_cost("stone", 50)
+	var hour_c: float = town.hire._hour_copper()
+	check(town.hire._gather_hours("stone", 20) == 3 and town.hire._gather_hours("stick", 20) == 2 and c20 <= 10 and c50 <= 20, "priced by his time: 20 stones about 3 hours (%d copper), 50 about 7 (%d copper)" % [c20, c50])
+	check(town.hire.talk(2, "hw_1", "bask_stone").contains("20 take about 3 hours, %d copper" % c20) and town.hire.talk(2, "hw_1", "bask_stone").contains("20 copper a work day"), "he says his wage and the orders")
 	check(town.hire.talk(2, "hw_1", "bpay_stone_30") == "I can't." and town.hire.talk(2, "hw_1", "bpay_gold_20") == "I can't.", "an order or item not on the list: refused")
-	check(town.hire.talk(2, "hw_1", "bpay_stone_20").begins_with("Done") and int(items.coins[2]) == 500 - 20 - 20, "finn pays 20 for 20 stones")
+	var c0: int = int(items.coins[2])
+	check(town.hire.talk(2, "hw_1", "bpay_stone_20").begins_with("Done") and int(items.coins[2]) == c0 - c20, "finn pays %d for 20 stones" % c20)
 	check(town.hire.talk(2, "hw_1", "garden").contains("another order") and town.hire.talk(2, "hw_1", "gpay_1").contains("another order"), "a gather order does not mix with garden work")
 	items._peer_pos[2] = Vector3(400.0, 10.0, 400.0)
 	items.built_near = true
@@ -559,7 +564,8 @@ func _init() -> void:
 	var piled: int = items.goods.reduce(func(acc, g): return acc + int(g[3]), 0)
 	check(not town.hire.hired(town.staff["hw_1"]) and piled == 20 and items.goods.all(func(g): return str(g[4]) == "hire:finn" and Vector2(g[1].x, g[1].z).distance_to(Vector2(400.0, 400.0)) < 0.5), "20 stones in armfuls of 4, each walked to her pile at the spot, kept for him (%d in %d steps)" % [piled, gsteps])
 	check(int(items.scatter[2][2]) == 8 and items.said.any(func(x): return str(x[1]).contains("20 stones are brought")), "the far heap (70 m) is left; he says the order is done")
-	check(int(items.coins[2]) == 460, "the order filled: no refund")
+	check(int(items.coins[2]) == c0 - ceili(float(gsteps) / 60.0 * hour_c), "the order filled: the hours not worked are paid back (%d copper kept)" % (c0 - int(items.coins[2])))
+	var c1: int = int(items.coins[2])
 	town.staff["hw_1"]["paid_day"] = town._day(town._now())
 	town.hire.talk(2, "hw_1", "bpay_stone_50")
 	town.hire.talk(2, "hw_1", "bring")
@@ -568,7 +574,25 @@ func _init() -> void:
 		npcs.npcs["hw_1"]["pos"] = Vector3(gs3.x, 10.0, gs3.y)
 		town.hire.work(1.0 / 60.0)
 	var got_now: int = int(town.staff["hw_1"]["hired"]["got"])
-	check(town.hire.talk(2, "hw_1", "home").contains("stones I did not bring") and int(items.coins[2]) == 460 - 50 + (50 - got_now), "'Go back' after %d stones: the rest paid back" % got_now)
+	check(town.hire.talk(2, "hw_1", "home").contains("hours I did not work") and int(items.coins[2]) == c1 - ceili(4.0 / 60.0 * hour_c), "'Go back' after %d stones: the hours not worked paid back" % got_now)
+	town.staff["hw_1"]["paid_day"] = town._day(town._now())
+	items.scatter = [[620, Vector3(410.0, 10.0, 400.0), 8]]
+	town.hire.talk(2, "hw_1", "bpay_stick_20")
+	check(town.hire.hired(town.staff["hw_1"]) and str(town.staff["hw_1"]["hired"]["item"]) == "stick" and int(town.staff["hw_1"]["hired"]["paid"]) == town.hire._gather_cost("stick", 20), "sticks can be ordered")
+	town.hire.end(town.staff["hw_1"], "")
+	town.staff["hw_1"]["paid_day"] = town._day(town._now())
+	town.hire.talk(2, "hw_1", "bpay_stone_20")
+	town.hire.talk(2, "hw_1", "bring")
+	town.staff["hw_1"]["hired"]["got"] = 18
+	town.staff["hw_1"]["hired"]["bad"] = [999.0]
+	for k in 2:   # a find, then a take
+		npcs.npcs["hw_1"]["pos"] = Vector3(town.hire._spot(town.staff["hw_1"]["hired"]).x, 10.0, town.hire._spot(town.staff["hw_1"]["hired"]).y)
+		town.hire.work(1.0 / 30.0)
+	check(int(items.scatter[0][2]) == 6 and town.staff["hw_1"]["hired"]["bad"][0] is int, "at 18 of 20 he takes an armful of 2, not 4; skipped ids are ints after a load (%s)" % str(items.scatter))
+	items.said.clear()
+	town.staff["hw_1"]["hired"]["work_h"] = float(town.staff["hw_1"]["hired"]["hours"])
+	town.hire.work(1.0 / 60.0)
+	check(not town.hire.hired(town.staff["hw_1"]) and items.said.any(func(x): return str(x[1]).contains("hours you paid are used")), "his paid hours used: he stops and goes back")
 	town.staff["hw_1"]["paid_day"] = town._day(town._now())
 	items.scatter = [[610, Vector3(420.0, 10.0, 400.0), 8]]
 	town.hire.talk(2, "hw_1", "bpay_stone_20")
