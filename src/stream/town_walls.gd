@@ -431,7 +431,7 @@ func gates(t: Dictionary) -> Array:
 
 # Where night guard k stands once the wall is built (plan design/GATE_GUARDS_PLAN.md): night guard j = k / 2 takes gate j mod the gates,
 # gate_guard.in_m inside it and side_m to the side (beside the cart path; the next guard at the same gate on the other side, then 2 x side_m
-# ...); he faces out through the gate.
+# ...); he faces out through the gate. The first two stand within defence.brace_m 3 of the gate and brace it; a third (3.6 m) is the back-up.
 # {pos, face}, or {} when the ring is not built or has no built gate (then the old post by the founding stone).
 func gate_post(t: Dictionary, k: int) -> Dictionary:
 	if str(t.get("wall_ring", {}).get("state", "")) != "built":
