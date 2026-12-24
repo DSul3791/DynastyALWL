@@ -12,6 +12,7 @@ var hunt_lead: Dictionary = {}    # species -> [key, shown name, count, game day
 var told_day: Dictionary = {}     # species -> the game day a hunt leader of it was last told to all
 var slain: Array = []             # named beasts a player killed (G10 slice 4), oldest first: [name, species, key, shown name, game day]; slain_max kept
 var recent: Array = []            # the record lines told to all, oldest first: [game day, line]; recent_max kept, for the town board's Notices
+var big: Dictionary = {}          # G10 slice 5: species -> [kg, key, shown name, game day], the biggest animal of each size species a player's own blow killed
 
 
 func _init() -> void:
@@ -29,12 +30,13 @@ func load_state(saved: Variant) -> void:
 	told_day = saved.get("told", {}) if typeof(saved.get("told", {})) == TYPE_DICTIONARY else {}
 	slain = saved.get("slain", []) if typeof(saved.get("slain", [])) == TYPE_ARRAY else []   # a save from before slice 4 has none: empty
 	recent = saved.get("recent", []) if typeof(saved.get("recent", [])) == TYPE_ARRAY else []
+	big = saved.get("big", {}) if typeof(saved.get("big", {})) == TYPE_DICTIONARY else {}   # a save from before slice 5 has none: empty
 
 
 func save_state() -> Dictionary:
 	# Still version 1: server_items reads trophies.json at version 1 and a newer version stops the load; the new lists are only added keys.
 	return {"version": 1, "fish": fish_best.duplicate(true), "kills": kills.duplicate(true), "lead": hunt_lead.duplicate(true), "told": told_day.duplicate(),
-		"slain": slain.duplicate(true), "recent": recent.duplicate(true)}
+		"slain": slain.duplicate(true), "recent": recent.duplicate(true), "big": big.duplicate(true)}
 
 
 # A fish a player caught by hand. Returns the line for every player when it is a new record, else "".
@@ -90,6 +92,21 @@ func slain_kill(key: String, shown: String, beast: String, kind: String, day: in
 	return _told(day, str(cfg.get("say_slain", "%s killed %s the %s.")) % [shown, beast, kind])
 
 
+# G10 slice 5: a player's own kill of a size species, `kg` its weight. Returns the line for every player when it is the biggest of its kind
+# so far, else "". A tie keeps the first.
+func big_kill(key: String, shown: String, species: String, kind: String, kg: int, day: int) -> String:
+	if key == "" or kg <= 0 or not (cfg.get("size", {}).get("species", []) as Array).has(species):
+		return ""
+
+	var best: Array = big.get(species, [])
+
+	if not best.is_empty() and kg <= int(best[0]):
+		return ""
+
+	big[species] = [kg, key, shown, day]
+	return _told(day, str(cfg.get("say_big", "%s took a %s of %d kg, the biggest on the island.")) % [shown, kind, kg])
+
+
 func _told(day: int, line: String) -> String:
 	recent.append([day, line])
 
@@ -101,7 +118,7 @@ func _told(day: int, line: String) -> String:
 
 # True when the town board has something to show: a fish record, a hunt leader at hunt_min kills or more, or a named beast slain.
 func has_records() -> bool:
-	if not fish_best.is_empty() or not slain.is_empty():
+	if not fish_best.is_empty() or not slain.is_empty() or not big.is_empty():
 		return true
 
 	for sp in hunt_lead:
@@ -133,6 +150,9 @@ func lines(kind: String, name_of: Callable, most: int = 0) -> String:
 	if kind == "slain":
 		for i in slain.size():
 			rows.append([i, str(cfg.get("slain_row", "%s the %s, by %s on day %d")) % [str(slain[i][0]), str(slain[i][1]), str(slain[i][3]), int(slain[i][4])]])
+	elif kind == "big":
+		for sp in big:
+			rows.append([int(big[sp][0]), "%s: %d kg, %s" % [str(name_of.call(str(sp))).capitalize(), int(big[sp][0]), str(big[sp][2])]])
 	elif kind == "fish":
 		for sp in fish_best:
 			rows.append([int(fish_best[sp][0]), "%s: %s, %s" % [str(name_of.call(str(sp))).capitalize(), _kg(int(fish_best[sp][0])), str(fish_best[sp][2])]])

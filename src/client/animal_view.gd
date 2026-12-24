@@ -512,6 +512,16 @@ func kind_of(id: int) -> String:
 	return str(_bodies.get(id, {}).get("kind", ""))
 
 
+# The animal's own size (protocol 208, G10 slice 5; server_animals rows_near): one int 0..255 after the fixed six fields, the row's only int
+# there (carry_rules.gd size_byte); 1.0 when the row has none (every animal but a wild adult of a size species).
+static func size_of_row(row: Array) -> float:
+	for i in range(6, row.size()):
+		if row[i] is int:
+			return CarryRules.size_of_byte(int(row[i]))
+
+	return 1.0
+
+
 # A tame horse wearing a riding saddle (protocol 194, server_animals rows_near): the row carries a bool true, its only bool field.
 static func saddled_row(row: Array) -> bool:
 	for i in range(6, row.size()):
@@ -535,6 +545,7 @@ static func plan_of(row: Array) -> Variant:
 # "bite", "hit" and "die" roles (models.json) are copies that do not loop. While one plays (up to cap_s), _animate_model leaves the clip
 # alone, then blends back to the state's own clip. False when the model has no clip for the role.
 const ONCE_ROLES := ["bite", "hit", "die", "strike", "strike2", "kick", "scold"]
+const CarryRules := preload("res://src/shared/carry_rules.gd")
 const HIT_STILL_MPS := 1.0     # a standing hit clip plays only on a body slower than this
 const HIT_MAX_S := 0.9         # a hit clip is cut here: the animal is back in its state's clip within a second
 const BITE_MAX_S := 1.2
@@ -775,6 +786,7 @@ func dead_body(species: String, look: int, num: int, at: Vector3) -> Node3D:
 
 	if fallen != null:
 		root.tree_entered.connect(_take_in.bind(root, fallen), CONNECT_ONE_SHOT)
+		root.set_meta("fallen_in", true)   # the body that fell, already drawn at its own size (G10 slice 5: inventory_view does not scale it again)
 		return root
 
 	var number: int = -1
@@ -1182,6 +1194,11 @@ func on_rows(rows: Array, server_ms: int, part: int = 0, parts: int = 1) -> void
 
 			if young and not node.has_meta("young_model"):
 				node.scale = Vector3.ONE * YOUNG_SCALE
+
+			var size_f: float = size_of_row(row)
+
+			if size_f != 1.0:
+				node.scale *= pow(size_f, 1.0 / 3.0)   # G10 slice 5 (protocol 208): a 15 % heavier animal is 5 % taller; the root, not the model's own scale
 
 			var t_add: int = FrameProbe.start()
 			add_child(node)

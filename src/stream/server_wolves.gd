@@ -93,6 +93,7 @@ func spawn_pack(x: float, z: float, over_cap: bool = false) -> int:   # over_cap
 		var id: int = host.spawn("wolf", x + cos(angle) * 4.0, z + sin(angle) * 4.0, over_cap)
 
 		if id != 0:
+			host.apply_size(id)   # G10 slice 5: each grown wolf its own size (pups are made by _spawn_pup and keep 1)
 			host.animals[id]["pack"] = pid
 			pack["ids"].append(id)
 

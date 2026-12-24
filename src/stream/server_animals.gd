@@ -144,6 +144,10 @@ var come_in_on: bool = true        # new animals made out of sight walk in (_com
 var blood: Array = []              # drops [position Vector3, born msec] a wounded animal left, oldest first
 var _next_id: int = 1
 var _spawning_young: bool = false
+const CarryRules := preload("res://src/shared/carry_rules.gd")
+const TROPHIES_PATH := "res://data/items/trophies.json"
+var _size_species = null           # G10 slice 5: trophies.json size.species, read once (size_species)
+var _size_rng: RandomNumberGenerator = null   # G10 slice 5: the size rolls draw from their own generator, so the shared rng sequence (seeded tests, test_wolves) is unchanged
 const YOUNG_NUM := 100             # a young animal is sent as its species number + 100 (a calf, cub, fawn, piglet or foal: the client draws it smaller)
 const HIGH_NUM := 240              # species numbered 240 and up (bee_swarm, the big sea life) are never young: 100 to 239 is a young one (animal_view.gd is_young)
 var _spawn_acc: float = 0.0
@@ -393,6 +397,35 @@ func spawn(sp: String, x: float, z: float, over_cap: bool = false) -> int:
 		animals[id]["starving"] = _born_starving(def)
 
 	return id
+
+
+# G10 slice 5 (trophies.json "size"): a wild adult of a size species gets its own size, once, where the wild ones are made (the herd and
+# single spawns, the places' groups, a wolf pack). Its health follows it. Young, pups, companions, tame and penned animals, named beasts and
+# mine guardians are made elsewhere or marked after the spawn, and keep 1 (no "size" key).
+func apply_size(id: int) -> void:
+	if not animals.has(id):
+		return
+
+	var a: Dictionary = animals[id]
+
+	if is_young(int(a["num"])) or a.has("mother") or not size_species().has(str(a["sp"])):
+		return
+
+	if _size_rng == null:
+		_size_rng = RandomNumberGenerator.new()
+		_size_rng.seed = rng.seed ^ 0x51ED   # from the server's seed (reading it does not move rng): a seeded run stays the same run
+
+	var f: float = CarryRules.size_factor(_size_rng.randf(), _size_rng.randf())   # luck-exempt: how big a wild animal is born (two rolls averaged)
+	a["size"] = f
+	a["hp"] = float(a["hp"]) * f
+
+
+func size_species() -> Array:
+	if _size_species == null:
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(TROPHIES_PATH)) if FileAccess.file_exists(TROPHIES_PATH) else null
+		_size_species = parsed.get("size", {}).get("species", []) if typeof(parsed) == TYPE_DICTIONARY else []
+
+	return _size_species
 
 
 # True where no animal may be made (no_spawn_m round anything a player put down). Asked for every member's own spot, not only a group's centre.
@@ -894,6 +927,10 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 
 		if died.is_valid():
 			last_dead = dead_body_of(a)
+
+			if _kind == "trap":
+				last_dead["trap"] = true   # G10 slice 5: a spiked pit's kill (its owner the killer) sets no size record and no kill count
+
 			died.call(a["sp"], a["pos"], source_peer)
 
 		return true
@@ -2736,6 +2773,9 @@ static func dead_body_of(a: Dictionary) -> Dictionary:
 	if a.has("named"):
 		body["named"] = str(a["named"])   # a named beast (server_named_beasts.gd died); the server takes it off before the carcass
 
+	if a.has("size"):
+		body["size"] = float(a["size"])   # G10 slice 5: its carcass, meat and head follow its size (server_items make_carcass)
+
 	return body
 
 
@@ -3184,7 +3224,9 @@ func _top_up(players: Array, only: int) -> void:
 			var come: Vector3 = _come_in_spot(def, p, x, z)
 
 			if herd.is_empty():
-				_come_in(spawn(sp, x, z), come)
+				var single: int = spawn(sp, x, z)
+				apply_size(single)   # G10 slice 5
+				_come_in(single, come)
 				continue
 
 			var members: int = clampi(rng.randi_range(int(herd[0]), int(herd[1])), 1, maxi(per_player - all_near, 1))   # luck-exempt: how many deer in a herd
@@ -3204,6 +3246,7 @@ func _top_up(players: Array, only: int) -> void:
 				var id: int = spawn(sp, hx, hz)
 
 				if id != 0:
+					apply_size(id)   # G10 slice 5
 					animals[id]["herd"] = hid
 					_herds[hid].append(id)
 					_come_in(id, come)   # the leader walks the herd in; the rest keep their places round it (_group_target)
@@ -4097,6 +4140,9 @@ func rows_near(point: Vector3, radius_m: float = -1.0, cap: int = -1, far_too: b
 
 			if bool(a.get("saddled", false)):
 				row.append(true)   # protocol 194: a tame horse wearing a riding saddle (server_taming _ride_act): a bool, the row's only one, before the health share
+
+			if a.has("size"):
+				row.append(CarryRules.size_byte(float(a["size"])))   # protocol 208 (G10 slice 5): its size, one int 0..255, the row's only int after the fixed six; before the health share
 
 			if a.has("hp_max") and float(a["hp"]) < float(a["hp_max"]):
 				row.append(maxf(snappedf(float(a["hp"]) / maxf(float(a["hp_max"]), 0.01), 0.1), 0.1))   # hurt: its health share, always the last field and a float
@@ -5841,6 +5887,7 @@ func _place_spawn(sp: String, def: Dictionary, p: Vector3, players: Array, room:
 			if id == 0:
 				continue
 
+			apply_size(id)   # G10 slice 5
 			animals[id]["place"] = {"id": str(place["id"]), "route": route}
 
 			if not bool(place.get("drawn", true)):

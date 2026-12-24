@@ -1151,7 +1151,7 @@ func _ready() -> void:
 
 		items.make_carcass(sp, pos, peer, animals.last_dead)   # the animal's own look lies there (server_animals dead_body_of); a player's kill of a named beast names its head (G10 slice 3)
 		animals.last_dead.erase("named")
-		items.trophy_kill(peer, sp)   # island hunting records (G10)
+		items.trophy_kill(peer, sp, animals.last_dead)   # island hunting records (G10); the body: its size and a trap kill (slice 5)
 		animals.last_dead = {}
 	@warning_ignore("confusable_local_declaration")
 	animals.send_hit = func(peer, id, zone, at): net.animal_hit.rpc_id(peer, id, zone, at)

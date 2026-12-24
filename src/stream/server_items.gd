@@ -2861,7 +2861,7 @@ func _save_copy(id: int) -> Dictionary:
 			kept["look"] = int(st["look"])   # the animal's own look (make_carcass body): the same model after a restart
 			kept["num"] = int(st.get("num", 0))
 
-		for k in ["by", "day", "named"]:   # a trophy species' hunter, kill day and named-beast name (G10 slice 3)
+		for k in ["by", "day", "named", "size"]:   # a trophy species' hunter, kill day and named-beast name (G10 slice 3); its size (slice 5)
 			if st.has(k):
 				kept[k] = st[k]
 
@@ -4991,6 +4991,9 @@ func make_carcass(species: String, pos: Vector3, hunter: int = -1, body: Diction
 				_say(int(other), slain_line)   # not the killer: his notice keeps "... is dead. Tell the guard." (server_named_beasts died, said just before)
 		_dirty = true
 
+	if float(body.get("size", 1.0)) != 1.0:
+		_items[id]["struct"]["size"] = clampf(float(body["size"]), 0.5, 1.5)   # G10 slice 5: the animal's own size; its parts, head and drawn body follow it
+
 	if body.has("look"):
 		_items[id]["struct"]["look"] = int(body["look"])
 		_items[id]["struct"]["num"] = int(body.get("num", 0))
@@ -5010,6 +5013,9 @@ func _struct_extra(it: Dictionary) -> Dictionary:
 	if it["struct"].has("look"):
 		extra["look"] = int(it["struct"]["look"])   # a carcass: the animal's own look and row number (make_carcass body)
 		extra["num"] = int(it["struct"].get("num", 0))
+
+	if it["struct"].has("size") and str(it["struct"].get("kind", "")) == "carcass":
+		extra["size"] = snappedf(float(it["struct"]["size"]), 0.001)   # G10 slice 5: the body lies drawn at its own size (animal_view dead_body)
 
 	if _whole_catch(it):
 		extra["whole"] = true
@@ -5171,8 +5177,11 @@ func _process_carcass(peer: int, inv, id: int, held_slot: int) -> void:   # held
 		rng.seed = hash(id) ^ 0x2f6b
 		st["parts"] = []
 
+		var f: float = float(st.get("size", 1.0))   # G10 slice 5: a big animal gives more of each part, a small one less (never none of a part)
+
 		for row in _carcass_cfg.get("species", {}).get(str(st["species"]), {}).get("parts", []):
-			var rolled: int = roll_amount(peer, rng, int(row[1]), int(row[2]))
+			var span: Vector2i = CarryRules.size_part_range(int(row[1]), int(row[2]), f)
+			var rolled: int = roll_amount(peer, rng, span.x, span.y)
 			st["parts"].append([str(row[0]), maxi(int(round(float(rolled) * skill_factor(peer, "dress_carcass"))), 1) if rolled > 0 else 0])
 
 	var left_blows: int = maxi(blows_total - int(st["blows"]), 1)
@@ -14034,6 +14043,9 @@ func _load_world_items() -> void:
 				if body.has("look"):
 					entry["struct"]["look"] = int(body["look"])
 					entry["struct"]["num"] = int(body.get("num", 0))
+
+				if typeof(body.get("size", null)) in [TYPE_FLOAT, TYPE_INT] and float(body["size"]) != 1.0:
+					entry["struct"]["size"] = clampf(float(body["size"]), 0.5, 1.5)   # G10 slice 5: its size kept over a restart
 
 				for k in ["by", "named"]:   # a trophy species' hunter and named-beast name (G10 slice 3)
 					if typeof(body.get(k, null)) == TYPE_STRING and str(body[k]) != "":
@@ -31459,7 +31471,14 @@ func _give_head(peer: int, inv, st: Dictionary, at: Vector3) -> void:
 	if row.is_empty() or number <= 0:
 		return
 
-	var head_inst: Dictionary = {"trophy": [str(st["species"]), str(st.get("by", "")), str(st.get("named", "")), int(st.get("day", _game_day()))], "g": maxi(int(round(float(row.get("kg", 3.0)) * 1000.0)), 1)}
+	var head_inst: Dictionary = {"trophy": [str(st["species"]), str(st.get("by", "")), str(st.get("named", "")), int(st.get("day", _game_day()))], "g": maxi(int(round(float(row.get("kg", 3.0)) * float(st.get("size", 1.0)) * 1000.0)), 1)}   # G10 slice 5: a big animal's head is heavier
+
+	if st.has("size"):   # G10 slice 5: the animal's own weight on the head's words, and "big" from size.big_at
+		head_inst["kg"] = animal_kg(str(st["species"]), float(st["size"]))
+
+		if float(st["size"]) >= float(trophies.cfg.get("size", {}).get("big_at", 1.10)):
+			head_inst["big"] = 1
+
 	var before: Array = _snapshot(inv)
 
 	if _fit(peer, inv, number, 1, head_inst) >= 1 and inv.add(number, 1, 0, head_inst) == 0:
@@ -31507,17 +31526,34 @@ func _trophy_fish(peer: int, species: String, fish_inst: Dictionary) -> void:
 
 
 # A kill by a player (animals.died with a peer): a new leader of its kind is told to everyone (trophies.json hunt_min, once a game day).
-func trophy_kill(peer: int, species: String) -> void:
-	if peer < 0 or not _carcass_cfg.get("species", {}).has(species):
+# body (server_animals last_dead, slice 5): a spiked pit's kill ("trap") counts for nothing; a player's own kill of a size species may set the
+# biggest-game record, at its carcass weight (carcass.json size_kg x its size).
+func trophy_kill(peer: int, species: String, body: Dictionary = {}) -> void:
+	if peer < 0 or not _carcass_cfg.get("species", {}).has(species) or bool(body.get("trap", false)):
 		return
 
 	_say_all(trophies.kill(str(_peer_key.get(peer, "")), _shown_name(peer), species, species.replace("_", " "), _game_day()))   # "the island's top wolf hunter": no plural needed
+
+	if body.has("size"):
+		_say_all(trophies.big_kill(str(_peer_key.get(peer, "")), _shown_name(peer), species, species.replace("_", " "), animal_kg(species, float(body["size"])), _game_day()))
+
 	_dirty = true
+
+
+# G10 slice 5: an animal's live weight in whole kg, its species' carcass.json size_kg times its size factor.
+func animal_kg(species: String, size: float) -> int:
+	return roundi(float(_carcass_cfg.get("species", {}).get(species, {}).get("size_kg", 0.0)) * size)
 
 
 # What Tobin ("fish") or Cadoc ("hunt") says for the dialogue effect "records".
 func trophy_lines(kind: String, most: int = 0) -> String:
-	return trophies.lines(kind, func(sp: String) -> String: return table.sentence_name(table.number_of(sp)) if table.number_of(sp) > 0 else sp.replace("_", " "), most)
+	var name_of: Callable = func(sp: String) -> String: return table.sentence_name(table.number_of(sp)) if table.number_of(sp) > 0 else sp.replace("_", " ")
+	var text: String = trophies.lines(kind, name_of, most)
+
+	if kind == "hunt" and most <= 0 and not trophies.big.is_empty():
+		text += "\n\n" + trophies.lines("big", name_of)   # G10 slice 5: Cadoc also tells the biggest game
+
+	return text
 
 
 # The town board's "Island records" page (G10 slice 4): the fish, hunt and slain parts that have rows, records_lines each; "" with none.
@@ -31527,7 +31563,7 @@ func trophy_page() -> String:
 
 	var parts: PackedStringArray = PackedStringArray()
 
-	for kind in ["fish", "hunt", "slain"]:
+	for kind in ["fish", "hunt", "big", "slain"]:
 		var part: String = trophy_lines(kind, int(trophies.cfg.get("records_lines", 5)))
 
 		if part != "":
