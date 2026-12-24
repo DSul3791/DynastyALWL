@@ -49,7 +49,7 @@ func _init() -> void:
 		check(str(p.get("group", "")) == str(NEW[id][0]) and int(p.get("tier", 0)) == mini(tier, tiers), "%s: group %s, tier %d from %d kinds (%s)" % [id, NEW[id][0], mini(tier, tiers), kinds, str(p)])
 		check(bool(p.get("hot", false)) == (id == "garden_stew"), "%s: hot only for the stew" % id)
 		var cook: Dictionary = recipes.get("cook_" + id, {})
-		check(str(cook.get("station", "")) == str(NEW[id][1]) and cook.get("gives", [])[0] == id, "%s: cooked at %s (%s)" % [id, NEW[id][1], str(cook.get("station", ""))])
+		check(str(cook.get("station", "")) == str(NEW[id][1]) and (cook.get("gives", [""]) as Array)[0] == id, "%s: cooked at %s (%s)" % [id, NEW[id][1], str(cook.get("station", ""))])
 		var cost: float = 0.0
 
 		for need in d.get("needs", []):
