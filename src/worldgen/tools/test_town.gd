@@ -176,7 +176,7 @@ class FakeItems:
 	func crew_pit_dig(centre: Vector3, _material: String, ground: int = 0) -> Dictionary:
 		pit_digs.append(centre)
 		pit_ground.append(ground)
-		return {"goods": {50: 2, 51: 1}} if ground > 0 else {"goods": {41: 1}}
+		return {"goods": {50: 2, 62: 1}} if ground > 0 else {"goods": {41: 1}}
 
 	func crew_tool_material(item_id: String) -> String:
 		return item_id.get_slice("_", 0)
@@ -2246,9 +2246,11 @@ func _test_shaft() -> void:
 	check(town._job_role("shaft") == "miner", "the miners take the shaft orders")
 	var rec: Dictionary = town.staff["sh_m1"]
 	rec["tools"] = [{"class": "pick", "id": "stone_pickaxe", "uses": 100.0}]
+	check(town._role_classes("miner").has("hoe") and town._role_classes("miner").has("shovel"), "the miners keep a hoe (their mine's road) and a shovel (dig pits), as a player needs them")
+	rec["tools"].append({"class": "hoe", "id": "wooden_hoe", "uses": 100.0})
 	var first: Dictionary = town.take_order(rec)
-	check(not roads.is_empty() and str(first.get("id", "")) == str(roads[0]["id"]) and town._tool_kind(rec, first) == "mine",
-		"a miner with only a pick lays his mine's road first (Lane A #2768 run 4: the road stood open, the miners idle) (%s)" % str(first.get("id", "")))
+	check(not roads.is_empty() and str(first.get("id", "")) == str(roads[0]["id"]) and town._tool_kind(rec, first) == "road",
+		"a miner with a hoe lays his mine's road first (Lane A #2768 run 4: the road stood open, the miners idle) (%s)" % str(first.get("id", "")))
 	if not first.is_empty():
 		rec["paid_day"] = town._day(town._now())
 		first["workers"] = ["sh_m1"]

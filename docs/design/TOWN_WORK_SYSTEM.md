@@ -397,11 +397,13 @@ Dave, 22 Dec 2026 (R-RES-TOWN-DIG-PITS): "the miners can always start a simple o
 
 1. Once a game day, at the wage pay, Pax looks at each kind in town.json "dig_pits" (clay, sand).
 2. He lays a pit of that kind only when a miner is on the staff, no pit of that kind is open, and the yard holds fewer than "keep" of it.
-3. Spot: the first ring point round the yard (sand: round the sea place first) on that kind's own ground. Clay ground first, then loam, forest humus, silt or alluvium (clay lies under them). The whole outline with its ramp is dry, off the roads, the yard and the building lots, and apart from other pits. No building lot is laid over a pit later. A tile not in memory is skipped that day.
+3. Spot: the first ring point round the yard (sand: round the sea place, then the fresh water, first) on that kind's own ground. Clay ground first, then loam, forest humus, silt or alluvium (clay lies under them). The whole outline with its ramp is dry, off the roads, the yard and the building lots, and apart from other pits. No building lot is laid over a pit later. A tile not in memory is skipped that day.
 4. The pit is the ore pit (stage 4) at a small size: clay 8 x 6 m, 3 m deep in two layers; sand 6 x 4 m, 1 m deep. It gets a road and a drop-off site when it is away from a road.
 5. Each dig gives the player's shovel yield of that ground (digging.json yield, under and finds), 3 shovel digs a sphere: soil, clay, a worm now and then; stone deeper down; sand on the beach.
 6. The miners carry the goods to the yard like the ore. Sand is no longer a free good. While a pit is open the town makes that good, so Tom buys only buy_share (20%) from outside sellers.
-7. Thread picks, open to Dave: sizes, keep, the pick as the dig tool (no shovel), 3 digs a sphere.
+7. The miners dig a pit with a shovel in hand, 3 shovel digs a sphere, the shovel worn once a dig, as a player's (NPC same rules, Dave 23 Dec 2026). They lay their mine's road with a hoe, as a player.
+8. With no sandy ground by the sea, the fresh water or the yard, the town has no sand: mortar and glass sites wait (left out) until it has some. No trader sells sand.
+9. Thread picks, open to Dave: sizes, keep, 3 digs a sphere.
 
 ## Log piles and pickup
 

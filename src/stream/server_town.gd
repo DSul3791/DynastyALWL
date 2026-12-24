@@ -1599,7 +1599,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 # on a road or path the first worker holds the hoe and the others the axe (thread pick: the road steps clear trees and make ground in turn).
 func _hold_for(rec: Dictionary, order: Dictionary) -> Array:
 	var kind: String = str(order.get("kind", ""))
-	var cls: String = _tool_class(_tool_kind(rec, order))   # a miner on his mine's road holds his pick
+	var cls: String = _tool_class(_tool_kind(rec, order))   # a dig pit: the shovel
 
 	if kind in ["road", "path"] and tools_of(rec, "axe") > 0:
 		var ws: Array = order.get("workers", [])
@@ -2672,7 +2672,7 @@ func _role_classes(role: String) -> Array:
 	var main: Dictionary = cfg.get("tools", {}).get("main", {})
 
 	for kind in main:
-		if (_job_role(str(kind)) == role or (role in ["miner", "farmer"] and str(kind) == "build")) and not out.has(str(main[kind])):
+		if (_job_role(str(kind)) == role or (role in ["miner", "farmer"] and str(kind) == "build") or (role == "miner" and str(kind) == "road")) and not out.has(str(main[kind])):   # the miners lay their mine's road with a hoe in hand, as a player
 			out.append(str(main[kind]))   # the miners build too when the digs are backed up (Dave 20 Dec 2026, _miners_switch): their own hammer; the farmer builds his beehives (NPC same rules: a hammer in hand)
 
 	return out
@@ -2732,8 +2732,8 @@ func _hand_tool(rec: Dictionary, kind: String) -> String:
 # True when the record can do an order of this kind: it needs no tool, or the worker has one that is not broken.
 # The tool kind a worker uses on `job`: a mine's own road (mine_road) is laid by the miners with their picks too (Lane A #2768 runs 3-4: the
 # 28 road pieces to the copper mine stood open all run, every worker held a longer order, the miners stood idle, no shaft step came).
-func _tool_kind(rec: Dictionary, job: Dictionary) -> String:
-	return "mine" if _is_mine_road(job) and str(rec.get("role", "")) == "miner" else str(job.get("kind", ""))
+func _tool_kind(_rec: Dictionary, job: Dictionary) -> String:   # a dig pit's layer is dug with a shovel, as a player digs soil and sand (NPC same rules; review of the ore refresh)
+	return "dig" if str(job.get("kind", "")) == "pit" and job.has("dig") else str(job.get("kind", ""))
 
 
 # A piece of a mine's own road (_mine_road): the flag, or on an older save its id "<town>_mine<n>_<k>" on a spur road.
@@ -3016,7 +3016,7 @@ func _credit(t: Dictionary, job: Dictionary) -> void:
 	for id in job.get("workers", []):
 		var rec: Dictionary = staff.get(str(id), {})
 
-		if _on_output(rec) and paid_today(str(id)) and has_tool(rec, _tool_kind(rec, job)):   # a miner on his mine's road is paid with his pick
+		if _on_output(rec) and paid_today(str(id)) and has_tool(rec, _tool_kind(rec, job)):   # a dig pit's miner is paid with his shovel
 			hands.append(rec)
 			sum += _speed(rec, kind)
 
@@ -4051,13 +4051,17 @@ func _pile_take(t: Dictionary, item: String, n: int) -> int:
 func _wear(t: Dictionary, job: Dictionary, uses: float = -1.0, tool_cls: String = "") -> void:   # uses: this wear, else tools.uses_a_step of the job kind; tool_cls: another class than the kind's main tool (the farmer's sickle)
 	job.erase("blow_tool")   # only this step's wear names the blow's tool
 	var ws: Array = job.get("workers", [])
-	var amount: float = uses if uses >= 0.0 else float(cfg.get("tools", {}).get("uses_a_step", {}).get(str(job["kind"]), 1.0))
 
-	if ws.is_empty() or amount <= 0.0:
-		return   # no wear this step (a road wears by the station): the turn stays with the same worker
+	if ws.is_empty():
+		return
 
 	var rec: Dictionary = staff.get(str(ws[int(job.get("wear_i", 0)) % ws.size()]), {})
-	var cls: String = tool_cls if tool_cls != "" else _tool_class(_tool_kind(rec, job))   # a miner on his mine's road wears his pick
+	var amount: float = uses if uses >= 0.0 else float(cfg.get("tools", {}).get("uses_a_step", {}).get(_tool_kind(rec, job), 1.0))
+
+	if amount <= 0.0:
+		return   # no wear this step (a road wears by the station): the turn stays with the same worker
+
+	var cls: String = tool_cls if tool_cls != "" else _tool_class(_tool_kind(rec, job))   # a dig pit wears the shovel
 
 	if cls == "":
 		return   # no tool for this kind: the turn stays with the same worker
@@ -5088,7 +5092,7 @@ func _unload(t: Dictionary, job: Dictionary) -> void:
 # rest bought by Tom from the traders after the wages and tools), then a town sawyer saws yard logs into lumber on the yard's goods piles.
 
 static func _job_role(kind: String) -> String:
-	return str({"mine": "miner", "shaft": "miner", "pit": "miner", "saw": "sawyer", "wagon": "carter", "smith": "smith", "farm": "farmer", "reap": "farmer", "forage": "gatherer", "bake": "baker"}.get(kind, "worker"))
+	return str({"mine": "miner", "shaft": "miner", "pit": "miner", "dig": "miner", "saw": "sawyer", "wagon": "carter", "smith": "smith", "farm": "farmer", "reap": "farmer", "forage": "gatherer", "bake": "baker"}.get(kind, "worker"))
 
 
 # --- The town fisher (Town_Trades_Design.md v1.21 T6, s8 "Fisher": "Makes fish traps at his workbench. Sets them in River Rd's water. Checks
@@ -7372,16 +7376,10 @@ func _shaft_face(job: Dictionary) -> Vector2:
 
 
 # The best pick material among the order's miners ("stone" when none is known).
-func _pick_material(job: Dictionary) -> String:
-	var best: String = "stone"
-
-	for id in job.get("workers", []):
-		for tool in staff.get(str(id), {}).get("tools", []):
-			if str(tool.get("class", "")) == "pick" and float(tool.get("uses", 0.0)) > 0.0:
-				var m: String = items.crew_tool_material(str(tool.get("id", "")))
-				best = m if m != "" and (best == "stone" or m in ["bronze", "iron", "steel"]) else best
-
-	return best
+func _pick_material(job: Dictionary) -> String:   # the pick this step's blow is struck with (the one _wear wore), as a player's own pick (review of the ore refresh)
+	var tool_id: String = _blow_tool_id(job)
+	var m: String = items.crew_tool_material(tool_id) if tool_id != "" else ""
+	return m if m != "" else "stone"
 
 
 # Whether any of the town's miners holds a pick that takes `metal`'s ore.
@@ -7737,9 +7735,12 @@ func _dig_spot(t: Dictionary, kind: String) -> Dictionary:
 	var rings: Array = pc.get("rings_m", [60.0, 600.0, 20.0])
 	var froms: Array = [Vector2(float(t["yard"]["x"]), float(t["yard"]["z"]))]
 
-	if pc.has("from") and t.get("places", {}).has(str(pc["from"])):
-		var sea: Array = t["places"][str(pc["from"])]
-		froms.push_front(Vector2(float(sea[0]), float(sea[1])))   # sand: the beach by the sea place before any sandy ground by the yard
+	var places: Array = pc.get("from", []) if pc.get("from", []) is Array else [pc["from"]]
+
+	for k in range(places.size() - 1, -1, -1):   # sand: the beach by the sea place, then the fresh water's banks, before any sandy ground by the yard
+		if t.get("places", {}).has(str(places[k])):
+			var at: Array = t["places"][str(places[k])]
+			froms.push_front(Vector2(float(at[0]), float(at[1])))
 
 	for from in froms:
 		for tier in tiers:
@@ -10750,10 +10751,11 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 				_wear(t, job)
 				_credit(t, job)
 				var sig: int = _job_sig(job)
-				var went: String = str(job.get("go", "")) + str(job.get("spot", ""))
+				var went: String = str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", ""))
 				var finished: bool = _step_job(t, job)
 
-				if str(job.get("kind", "")) in ["build", "yard", "lot", "drop", "saw", "smith", "farm", "bake"] and str(job.get("go", "")) + str(job.get("spot", "")) != went:
+				if str(job.get("kind", "")) in ["build", "yard", "lot", "drop", "saw", "smith", "farm", "bake", "shaft"] \
+						and str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", "")) != went:   # shaft: off for the timbers, or back with them
 					job["acc"] = 0.0   # the builders walk now (to the pile, or back to the site): no more steps until they stand there
 					job["step_s"] = _now()   # a trip is work: Tom's crew check does not call them back for it
 					break
