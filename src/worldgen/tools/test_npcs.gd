@@ -190,6 +190,28 @@ func _init() -> void:
 	check(port.town_point().distance_to(Vector2(61280.0, 66448.0)) > 1000.0, "the town point stays at the camp, not the port (%s)" % str(port.town_point()))
 	players = players_was
 
+	# G15 slice 2: Odran the pedlar is away (not drawn) but on his visit; then at his post in the camp ring.
+	var here: Array = [false]
+	var cart = make(dir)
+	cart.visiting = func(id): return id == "odran" and here[0]
+	players = [Vector3(58400.0, 10.0, 71240.0)]
+	hour = 9.0
+	cart.tick(0.01)
+	check(bool(cart.npcs["odran"].get("away", false)) and not cart.rows_near(Vector3(58400.0, 10.0, 71240.0)).any(func(r): return str(r[0]) == "odran"), "off his day: away from the first tick (activation)")
+	run(cart, 0.5)
+	check(bool(cart.npcs["odran"].get("away", false)) and not cart.rows_near(Vector3(58400.0, 10.0, 71240.0)).any(func(r): return str(r[0]) == "odran"), "off his day: away, not sent")
+	here[0] = true
+	run(cart, 0.5)
+	var odran_at: Vector3 = cart.npcs["odran"]["pos"]
+	check(not bool(cart.npcs["odran"].get("away", false)) and Vector2(odran_at.x - 58400.0, odran_at.z - 71237.0).length() < 1.0 and cart.rows_near(Vector3(58400.0, 10.0, 71240.0)).any(func(r): return str(r[0]) == "odran"), "his day: at his post in the camp ring, sent (%s)" % str(odran_at))
+	here[0] = false
+	run(cart, 0.5)
+	check(bool(cart.npcs["odran"].get("away", false)), "after dusk: away again")
+	var lone = make(dir)
+	run(lone, 0.5)
+	check(bool(lone.npcs["odran"].get("away", false)), "no visiting hook: he never comes")
+	players = players_was
+
 	# Cost: 60 NPCs, all near and walking.
 	var big = make(dir)
 	for n in 58:

@@ -1322,6 +1322,7 @@ func _ready() -> void:
 	world_events.say = func(peer, text): items._say(peer, text)
 	world_events.save_soon = func(): items.save_soon()
 	world_events.load_state(items.read_set_file(WorldEventsScript.FILE, WorldEventsScript.VERSION))
+	npcs.visiting = func(id): return world_events.visiting(str(id))   # G15 slice 2: Odran the travelling merchant is at the camp only on his visit
 	items.set_extras[WorldEventsScript.FILE] = world_events.save_state   # in the whole save set, so a restart never tells a week twice
 	hob_horses = HobHorsesScript.new()
 	hob_horses.animals = animals

@@ -164,5 +164,40 @@ func _init() -> void:
 	clock[0] = (365.0 + 274.0) * day + 1.0 * 3600.0
 	wl2.tick()
 	check(heard3.size() == 4 and str(heard3[2][1]).begins_with("Winter has come."), "the first whole day of winter: every player in winter hears it, none across the equator")
+
+	# G15 slice 2: the pedlar visits on day 3 of the week, 8 to 20; the arrival line once a week, saved.
+	var pd = EventsScript.new()
+	pd.setup()
+	pd.animals = RowAnimals.new()
+	pd.game_seconds = func(): return clock[0]
+	var heard4: Array = []
+	pd.peer_positions = func(): return {1: Vector3.ZERO, 2: Vector3(100.0, 0.0, 0.0)}
+	pd.say = func(peer, text): heard4.append([int(peer), str(text)])
+	var pedlar_line: String = str(pd.cfg.get("pedlar", {}).get("line", ""))
+	clock[0] = 31.0 * day + 7.0 * 3600.0   # week 4, day 3, 07:00
+	pd.tick()
+	check(not pd.visiting("odran") and heard4.is_empty(), "07:00 on his day: not here yet, no line")
+	clock[0] = 31.0 * day + 8.0 * 3600.0
+	pd.tick()
+	check(pd.visiting("odran") and not pd.visiting("hob") and heard4.size() == 2 and heard4.all(func(h): return str(h[1]) == pedlar_line and pedlar_line.contains("Odran")), "08:00: he is here, every player online hears it (%s)" % str(heard4))
+	clock[0] = 31.0 * day + 12.0 * 3600.0
+	pd.tick()
+	var pd2 = EventsScript.new()
+	pd2.setup()
+	pd2.animals = RowAnimals.new()
+	pd2.load_state(JSON.parse_string(JSON.stringify(pd.save_state())))
+	pd2.game_seconds = func(): return clock[0]
+	pd2.peer_positions = pd.peer_positions
+	pd2.say = pd.say
+	clock[0] = 31.0 * day + 13.0 * 3600.0
+	pd2.tick()
+	check(heard4.size() == 2 and pd2.told_pedlar == 4, "told once a week, also after a restart (%d)" % heard4.size())
+	clock[0] = 31.0 * day + 20.0 * 3600.0
+	check(not pd2.visiting("odran"), "20:00: gone")
+	clock[0] = 32.0 * day + 10.0 * 3600.0
+	check(not pd2.visiting("odran"), "the next day: gone")
+	clock[0] = 38.0 * day + 9.0 * 3600.0   # week 5, day 3
+	pd2.tick()
+	check(pd2.visiting("odran") and heard4.size() == 4, "the next week: back, told again")
 	print("world events: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
