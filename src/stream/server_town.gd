@@ -1242,6 +1242,37 @@ func town_of(id: String) -> Dictionary:
 	return {}
 
 
+# G13 clan land: true when at lies on a clan's kept land outside every town circle (server_clans.land_why for a town, wired by terrain_server).
+# Pax skips such spots in his site searches before a costly look; a crew placement there is refused as a player's would be (_others_near).
+var clan_land: Callable   # (Vector3) -> String: why a town may not build at the spot ("" free); unset: no clan land
+
+
+func _on_clan_land(at: Vector2) -> bool:
+	return clan_land.is_valid() and str(clan_land.call(_v3(at))) != ""
+
+
+# G13 clan land upkeep (server_clans PAY, slice 4 item 4): land that lies on a town's reserved land pays its upkeep into that town's funds.
+# The nearest town whose reserve_m holds x, z takes the copper; its name comes back, "" when no town's land holds it.
+func pay_in(x: float, z: float, copper: int, line: String) -> String:
+	var best: Dictionary = {}
+	var best_d: float = INF
+
+	for t in towns:
+		var d: float = Vector2(x - float(t["x"]), z - float(t["z"])).length()
+
+		if d <= float(t.get("reserve_m", 0.0)) and d < best_d:
+			best = t
+			best_d = d
+
+	if best.is_empty() or copper <= 0:
+		return ""
+
+	best["funds_copper"] = int(best.get("funds_copper", 0)) + copper
+	_log(best, line)
+	_dirty = true
+	return str(best.get("name", ""))
+
+
 # A staff member's own place by the hall: its role's offset, workers side by side.
 func stand_spot(rec: Dictionary) -> Vector3:
 	var t: Dictionary = town_of(str(rec["town"]))
@@ -5468,7 +5499,7 @@ func _seek_sawmill(t: Dictionary) -> void:
 		var ai: int = int(st.get("a", 0))
 		var yi: int = int(st.get("y", 0))
 		var at: Vector2 = end + Vector2.from_angle(TAU * float(ai) / float(n_a)) * r
-		var wet: bool = not water_depth.is_valid() or float(water_depth.call(_v3(at))) >= float(sc.get("wet_m", 0.3))
+		var wet: bool = (not water_depth.is_valid() or float(water_depth.call(_v3(at))) >= float(sc.get("wet_m", 0.3))) and not _on_clan_land(at)   # a clan's paid land: Pax looks on (G13)
 
 		if wet:
 			if tries > 0 and Time.get_ticks_usec() >= stop_at:

@@ -29163,7 +29163,7 @@ func _others_near(peer: int, kind: String, spot: Vector3) -> String:
 		return ""
 
 	var key: String = str(_peer_key.get(peer, ""))
-	var land: String = str(land_why.call(key, spot)) if land_why.is_valid() and peer != CREW_PEER else ""   # another clan's land (G13); a town crew builds the town
+	var land: String = str(land_why.call(key, spot)) if land_why.is_valid() else ""   # another clan's land (G13); a town crew too (G13 review pick: a clan's paid land is safe from town builds; inside a town's built circle the land has no protection)
 
 	if land != "" or others_near_m <= 0.0:
 		return land

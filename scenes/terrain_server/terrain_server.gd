@@ -575,6 +575,21 @@ func _ready() -> void:
 	net.look_reported.connect(func(peer_id: int, _n: String, _b: String, _c: String) -> void: clans.joined(peer_id))   # after set_look: the name is known
 	clans.unstuck = items.unstuck   # "/unstuck" in chat (R-PLAYER-UNSTUCK)
 	items.same_clan = clans.same_clan   # a clan mate may build round you (R-BUILD-NO-WALL-IN)
+	items.land_why = clans.land_why   # another clan's land (G13 clan land)
+	clans.others_in = items.others_in   # a claim holds no other player's things
+	clans.roofed = func(peer: int) -> bool: return items._peer_pos.has(peer) and _built_roof(items._peer_pos[peer])   # a clan hall stands under a built roof, never a cave or dug tunnel (G13 slice 2, review)
+	clans.take_coins = items.take_coins   # a member pays the clan land's upkeep from their purse (G13 slice 3)
+	clans.cover_at = func(point: Vector3) -> float: return 2.0 if _built_roof(point) else 0.0   # a clan hall's built roof is checked each real hour (G13 slice 4)
+	clans.town_pay_in = func(x: float, z: float, copper: int, line: String) -> String: return town_work.pay_in(x, z, copper, line) if town_work != null else ""   # upkeep of land on a town's reserve goes to that town (G13 slice 4)
+	clans.town_near = func(x: float, z: float, reach_m: float) -> bool:   # town_work is made later in _ready: read when a claim or a build asks
+		if town_work == null:
+			return false
+
+		for t in town_work.towns:
+			if Vector2(x - float(t["x"]), z - float(t["z"])).length() <= float(t["radius_m"]) + reach_m:
+				return true
+
+		return false
 	net.chat_said.connect(clans.say)
 	net.clan_acted.connect(clans.act)
 	@warning_ignore("confusable_local_declaration")
@@ -836,6 +851,7 @@ func _ready() -> void:
 	town_work.ground_height = func(x, z): return generator.surface_height(x, z)
 	town_work.npcs = npcs
 	town_work.items = items
+	town_work.clan_land = func(at: Vector3) -> String: return clans.land_why("", at) if clans != null else ""   # a clan's paid land is safe from town builds (G13)
 
 	for arg in OS.get_cmdline_user_args():   # testing only (Lane A): a mine at the nearest vein or deposit (server_town._dev_force_mine)
 		if arg == "--dev-town-mine" or arg.begins_with("--dev-town-mine="):
@@ -2888,6 +2904,13 @@ func _cover_at(point: Vector3) -> float:
 		return 2.0   # under a built roof or in a cave: also shelter from the wind
 
 	return 1.0 if flora.covered(point) else 0.0
+
+
+# A built roof over the point (a structure roof in the cover index), not a cave or a dug tunnel: a clan hall (G13 review). _cover_at first, so the
+# chunks round the point are warmed for the index.
+func _built_roof(point: Vector3) -> bool:
+	_cover_at(point)
+	return flora.roofed(point)
 
 
 var _cover_warming: Dictionary = {}   # chunk -> true while a worker thread makes it for the cover index

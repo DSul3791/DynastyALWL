@@ -4,5 +4,16 @@
 	"max_chars": 200,
 	"gap_s": 0.5,
 	"clan_name_min": 3,
-	"clan_name_max": 24
+	"clan_name_max": 24,
+	"land_note": "Clan land (TODO G13, docs/design/CLAN_LAND.md; Claude's picks, open to Dave). land_r_m: a claim's radius round the elder. land_camp_m: no claim with its centre this near the traders' camp. land_gap_s: real seconds between a clan's claim and its next claim. land_lapse_days: land with no member in the game for this many real days is given up. land_hall_r_m: the land's radius once the clan has a hall (slice 2). land_upkeep and land_hall_upkeep: copper a real day for 30 m and for the hall's land; land_paid_days: paid days a new claim comes with; land_most_days: the most days paid ahead (slice 3). land_clear_m: a claim also keeps this far from other players' things (the R-BUILD-PLACE-FREE 10 m). Upkeep on a town's reserved land goes to that town's funds.",
+	"land_r_m": 30.0,
+	"land_camp_m": 200.0,
+	"land_gap_s": 300.0,
+	"land_lapse_days": 30.0,
+	"land_hall_r_m": 60.0,
+	"land_upkeep": 2,
+	"land_hall_upkeep": 6,
+	"land_paid_days": 7,
+	"land_most_days": 30,
+	"land_clear_m": 10.0
 }

@@ -128,6 +128,18 @@ func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionar
 		host._say(peer, refused)
 		return refused
 
+	var on_vein: bool = float(_vein_near(middle)[0]) <= LAND_VEIN_M   # a shaft into a vein or deposit passes clan land (G13 review: a claim never locks an ore vein)
+
+	for p in [origin, middle]:   # near another player's building, or on another clan's land (R-BUILD-PLACE-FREE, G13), as every other piece
+		var near: String = host._others_near(peer, KIND, p)
+
+		if near != "" and on_vein and host.land_why.is_valid() and near == str(host.land_why.call(host.key_of(peer), p)):
+			continue   # only the land refused it: the vein is open to all (the 10 m rule round another's building still holds)
+
+		if near != "":
+			host._say(peer, near)
+			return near
+
 	var full: int = _solid_now(c, origin, yaw, pitch)
 
 	if full <= 0 and host.ground_height.is_valid():
@@ -409,6 +421,9 @@ func _takes(metal: String, held: Dictionary) -> bool:
 
 
 # [metres to the nearest mine vein's surface (0 or less inside; INF none), its row].
+const LAND_VEIN_M := 3.0   # a shaft whose middle is this near a vein or deposit counts as on it for clan land (G13)
+
+
 func _vein_near(centre: Vector3) -> Array:
 	if host.resource_context == null:
 		return [INF, {}]

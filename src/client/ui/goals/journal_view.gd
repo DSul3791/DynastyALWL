@@ -537,6 +537,33 @@ func _show_clan() -> void:
 			var tag: String = str(other[0])
 			_right.add_child(_link("Invite %s" % other[1], func() -> void: _clan_do(Net.CLAN_INVITE, tag)))
 
+	_right.add_child(_section("Clan land"))   # G13 slice 1: [radius m, who claimed it, you stand on it]
+	var land: Array = clan.get("land", [])
+
+	if land.size() >= 3:
+		_right.add_child(_text("%s claimed a circle of %d m for the clan. Only clan members build there.%s" % [land[1], int(land[0]), " You stand on it now." if bool(land[2]) else ""], 22, ArtKit.CREAM))
+
+		_right.add_child(_text("The clan's hall is made." if land.size() >= 6 and bool(land[5]) else "No hall yet. An elder makes it from under a roof on the land; the land then grows.", 20, ArtKit.DIM))
+
+		if land.size() >= 8:   # [6] days paid ahead, [7] copper a day (slice 3)
+			_right.add_child(_text("Upkeep: %d copper a day. Paid for %d more days." % [int(land[7]), int(land[6])] if int(land[6]) > 0 else "Upkeep: %d copper a day. It is not paid: others may build on the land." % int(land[7]), 20, ArtKit.CREAM if int(land[6]) > 0 else ArtKit.GOLD_BRIGHT))
+			var pay: HBoxContainer = HBoxContainer.new()
+			pay.add_theme_constant_override("separation", 30)
+			pay.add_child(_one_line(_link("Pay 7 days", func() -> void: _clan_do(Net.CLAN_PAY, "", "7"))))
+			pay.add_child(_one_line(_link("Pay up to 30 days", func() -> void: _clan_do(Net.CLAN_PAY, "", "30"))))   # 30 = land_most_days: the server pays only the days left to it (plan pass 4)
+			_right.add_child(pay)
+
+		if elder and bool(land[2]):
+			_right.add_child(_link("Make this our hall" if land.size() < 6 or not bool(land[5]) else "Move the hall here", func() -> void: _clan_do(Net.CLAN_HALL)))
+
+		if elder:
+			_right.add_child(_link("Give up the land", func() -> void: _clan_do(Net.CLAN_UNCLAIM)))
+	else:
+		_right.add_child(_text("The clan has no land. An elder claims the circle round where they stand; then only clan members build there.", 22, ArtKit.DIM if not elder else ArtKit.CREAM))
+
+		if elder:
+			_right.add_child(_link("Claim land here", func() -> void: _clan_do(Net.CLAN_CLAIM)))
+
 	_right.add_child(_section("Leave"))
 	_right.add_child(_link("Leave the clan", func() -> void: _clan_do(Net.CLAN_LEAVE)))
 
@@ -677,6 +704,7 @@ func _show_map() -> void:
 			if map_pin_act.is_valid():
 				map_pin_act.call(kind, id, x, z, text)
 		_map_page.turn_book = turn_map
+		_map_page.clan_land = func() -> Array: return [clan.get("land", []), str(clan.get("clan", ""))]   # G13: the clan's land on the map
 
 		if map_knowledge != null:
 			map_knowledge.pages_changed.connect(func() -> void:
