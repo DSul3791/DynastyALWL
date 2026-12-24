@@ -336,13 +336,14 @@ func _pile(rec: Dictionary, at: Vector3, height: float) -> void:
 	for row in town.items.crew_take_logs(at, height + float(lc.get("take_extra_m", 3.0)), int(lc.get("logs_a_tree", 60))):
 		var pid: int = town.items.crew_pile_logs(-1, town._v3(Vector2(at.x, at.z) + along.orthogonal() * 1.5 * float(slot)), int(row[0]), int(row[1]), town._pile_rot(along, along.orthogonal()), "hire:" + str(hire["key"]))   # by "hire:<her key>" (server_items HIRE_BY): kept for her alone, as a town keeps its piles (_keeper); others hear "Those logs were cut for another player."
 		hire["cut"] = int(hire["cut"]) + int(row[1])
-		_keep_pile(rec, pid, "hire:" + str(hire["key"]))
+		_keep_pile(rec, pid, "hire:" + str(hire["key"]), town._v3(Vector2(at.x, at.z) + along.orthogonal() * 1.5 * float(slot)), int(row[0]))
 		slot += 1
 
 
 # A hire pile is kept for the hirer hire.pile_days game days, then it is a common pile (review #3051 recheck nit 2: a hirer who never comes
-# back leaves no pile kept for ever). The list is saved with the town (t.hire_piles [[pile id, by, laid seconds], ...]).
-func _keep_pile(rec: Dictionary, pid: int, by: String) -> void:
+# back leaves no pile kept for ever). The list is saved with the town (t.hire_piles [[pile id, by, laid seconds, x, y, z, log number], ...]):
+# the place and kind find the pile again after a restart, when its world id changed (review #3051 recheck 2).
+func _keep_pile(rec: Dictionary, pid: int, by: String, at: Vector3, number: int) -> void:
 	var t: Dictionary = town.town_of(str(rec.get("town", "")))
 
 	if pid < 0 or t.is_empty():
@@ -354,7 +355,7 @@ func _keep_pile(rec: Dictionary, pid: int, by: String) -> void:
 		if int(p[0]) == pid:
 			return
 
-	piles.append([pid, by, town._now()])
+	piles.append([pid, by, town._now(), snappedf(at.x, 0.01), snappedf(at.y, 0.01), snappedf(at.z, 0.01), number])
 	t["hire_piles"] = piles
 
 
@@ -364,7 +365,9 @@ func _release_piles(t: Dictionary) -> void:
 
 	for p in piles.duplicate():
 		if town._now() - float(p[2]) >= keep_s:
-			town.items.crew_pile_release(int(p[0]), str(p[1]))
+			if p.size() >= 7:
+				town.items.crew_pile_release(int(p[0]), Vector3(float(p[3]), float(p[4]), float(p[5])), int(p[6]), str(p[1]))
+
 			piles.erase(p)
 			town._dirty = true
 

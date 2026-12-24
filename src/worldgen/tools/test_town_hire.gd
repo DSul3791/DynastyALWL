@@ -79,8 +79,8 @@ class Items:
 
 	var released: Array = []
 
-	func crew_pile_release(id: int, by: String) -> bool:
-		released.append([id, by])
+	func crew_pile_release(id: int, at: Vector3, number: int, by: String) -> bool:
+		released.append([id, by, at, number])
 		return true
 
 
@@ -217,7 +217,7 @@ func _init() -> void:
 	check((t.get("hire_piles", []) as Array).size() == 7 and items.released.is_empty(), "her 7 piles are listed as kept")
 	clock[0] += float(hc.get("pile_days", 3)) * DAY + 60.0
 	town.hire.work(0.01)
-	check(items.released.size() == 7 and str(items.released[0][1]) == "hire:ola" and (t.get("hire_piles", []) as Array).is_empty(), "after 3 game days her piles are common piles")
+	check(items.released.size() == 7 and str(items.released[0][1]) == "hire:ola" and int(items.released[0][3]) == 4 and Vector2(items.released[0][2].x, items.released[0][2].z).distance_to(Vector2(100.0, 96.0)) < 0.1 and (t.get("hire_piles", []) as Array).is_empty(), "after 3 game days her piles are common piles")
 	town.staff["hw_0"]["paid_day"] = town._day(town._now())
 
 	# 5. Following a hirer off line: after away_h game hours the contract ends; the time limit; save and reload.

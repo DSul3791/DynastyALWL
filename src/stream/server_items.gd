@@ -8682,11 +8682,12 @@ static func _town_store(it: Dictionary) -> bool:
 
 
 # G14 (town_hire.gd): a hired worker's pile goes public after hire.pile_days game days (review #3051 recheck nit 2): its keeper mark comes off
-# when the pile is still the one laid for `by`. False when it is gone or was taken over.
-func crew_pile_release(id: int, by: String) -> bool:
-	var it: Dictionary = _items.get(id, {})
+# when the pile is still the one laid for `by`. Found by its id, else by its place and log kind (world ids change over a restart, as the town
+# loggers' piles are found again: crew_pile_find). False when it is gone or was taken over.
+func crew_pile_release(id: int, at: Vector3, number: int, by: String) -> bool:
+	var it: Dictionary = _items.get(crew_pile_find(id, at, number, by), {})
 
-	if it.is_empty() or str(it.get("by", "")) != by:
+	if it.is_empty():
 		return false
 
 	it.erase("by")
