@@ -604,7 +604,7 @@ var animal_hold: Callable            # (animal id, at, trap numbers) -> bool: a 
 var animal_clear: Callable           # (animal id, at, half width) -> bool: an animal too big for a pit stumbles on out past its edge, not held (server_animals.stumble_out; set by the server)
 var crush_animal: Callable           # (animal id, share of its health taken): a falling boulder lands on it or strikes it (_boulder_fell; set by the server)
 var npcs_near: Callable              # (point, radius) -> [[npc id, position, hp], ...]: the NPCs standing round a point (set by the server); a falling tree or boulder hurts them
-var hurt_npc: Callable               # (npc id, amount): an NPC loses health, never under 1 (ServerNpcs.hit_npc; set by the server)
+var hurt_npc: Callable               # (npc id, amount, out_s; all three always passed): an NPC loses health, never under 1 (ServerNpcs.hit_npc), and lies knocked out out_s seconds (ServerNpcs.knock_out; set by the server)
 var trail_strength: Callable         # (x, z) -> how worn the game trail is there, 0 to 1 (set by the server)
 var trail_cells: Callable           # (centre Vector2, r, min strength) -> [[Vector2, strength]], the most worn first (ServerTrails.worn_cells; set by the server)
 var run_distance: Callable           # (x, z, kind) -> metres to the nearest trail between animal places of that kind (-1 any), INF only when none is found and ground that could hold a nearer one is not worked out, 10 when no trail is nearer (server_ranges.gd route_distance)
@@ -4367,8 +4367,8 @@ func _settle_skirt(id: int, centre: Vector3, radius: float) -> void:
 # A boulder dug under came down from `from` to `to` (boulders step 2, BoulderFall): whoever and whatever it lands on is crushed, dead, even
 # with nothing else killing (Dave 27 Nov 2026, R-RES-BOULDER-HARM, his own exception to R-CORE-NO-DEATH); its side striking someone as it
 # comes down leaves them at BoulderFall.GLANCE_HP, and from a big drop knocks them out (the strain faint, as a long fall). The players, the
-# NPCs and the animals round it are looked at. An NPC (NPC same rules, Dave 23 Dec 2026) is left at 1 health crushed, GLANCE_HP struck.
-# shortcut: an NPC is never killed (ServerNpcs.hit_npc keeps 1) and not knocked out.
+# NPCs and the animals round it are looked at. An NPC (NPC same rules, Dave 23 Dec 2026) is left at 1 health crushed, GLANCE_HP struck, and
+# knocked out as a player (crushed, or struck from GLANCE_FAINT_M). shortcut: an NPC is never killed (ServerNpcs.hit_npc keeps 1).
 func _boulder_fell(from: Vector3, to: Vector3, r: float) -> void:
 	var drop: float = from.y - to.y
 
@@ -4405,8 +4405,9 @@ func _boulder_fell(from: Vector3, to: Vector3, r: float) -> void:
 			var npc_hit: int = BoulderFall.hit(r, from, to, BOULDER_TOP_SHARE, row[1])
 			var left: float = 1.0 if npc_hit == BoulderFall.CRUSHED else BoulderFall.GLANCE_HP
 
-			if npc_hit != BoulderFall.NONE and float(row[2]) > left:
-				hurt_npc.call(str(row[0]), float(row[2]) - left)
+			if npc_hit != BoulderFall.NONE:   # knocked out as a player is (the strain faint, then waking): crushed, or struck from a big drop
+				var out_s: float = float(_exertion_cfg.get("faint_s", 8.0)) + float(_exertion_cfg.get("wake_s", 12.0)) if npc_hit == BoulderFall.CRUSHED or drop >= BoulderFall.GLANCE_FAINT_M else 0.0
+				hurt_npc.call(str(row[0]), maxf(float(row[2]) - left, 0.0), out_s)
 
 	if not animals_near.is_valid() or not crush_animal.is_valid():
 		return
@@ -17227,7 +17228,7 @@ func _land_fall(stump_id: int, fall: Dictionary) -> void:
 			var npc_on: Vector3 = hinge.lerp(tip, _seg_t(Vector2(hinge.x, hinge.z), Vector2(tip.x, tip.z), Vector2(npc_at.x, npc_at.z)))
 
 			if Vector2(npc_at.x - npc_on.x, npc_at.z - npc_on.z).length() <= reach and absf(npc_at.y - npc_on.y) <= float(crush.get("height_m", 2.5)):
-				hurt_npc.call(str(row[0]), hurt)
+				hurt_npc.call(str(row[0]), hurt, 0.0)   # a player under a tree is hurt, not knocked out
 
 	if hit_animal_path.is_valid() and float(crush.get("animal", 0.0)) > 0.0:
 		hit_animal_path.call(fall["peer"] if fall["peer"] != null else 0, hinge + Vector3(0.0, 0.5, 0.0), tip + Vector3(0.0, 0.5, 0.0), float(crush.get("animal", 0.0)) * (0.3 if bool(fall["small"]) else 1.0), [])
