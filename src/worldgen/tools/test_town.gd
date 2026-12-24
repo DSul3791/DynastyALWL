@@ -142,6 +142,9 @@ class FakeItems:
 		rock_stones -= n
 		return {"pos": Vector3(20100.0, 30.0, 5005.0), "goods": [[3, n]]}
 
+	func crew_mine_find(_seg: Dictionary, _reach: float, _tool_id: String) -> Dictionary:
+		return {} if rock_stones <= 0 else {"pos": Vector3(20100.0, 30.0, 5005.0), "id": 1}
+
 	var veins: Array = []   # mine vein rows (resource_context metal_veins) near every rock
 
 	func crew_veins_near(_pos: Vector3, _reach: float) -> Array:
@@ -2356,7 +2359,7 @@ func _test_shaft() -> void:
 		town._shaft_step(t, s1)
 	check(fi.shaft_digs == 6 and int(s1["k"]) == 6 and int(s1["pack"].get("41", 0)) == 6 and int(s1["pack"].get("3", 0)) == 3, "the grid: 6 digs, 6 copper ore and 3 stone (%s)" % str(s1["pack"]))
 	check(float(rec["tools"][0]["uses"]) < 100.0, "  and each dig wears it (%s)" % str(rec["tools"][0]))
-	check(not town._wears_a_step(s1) and not town._wears_a_step({"kind": "pit"}) and town._wears_a_step({"kind": "log"}), "  and the work tick does not wear it again at each step (only the dig does)")
+	check(not town._wears_a_step(s1) and not town._wears_a_step({"kind": "pit"}) and not town._wears_a_step({"kind": "mine"}) and town._wears_a_step({"kind": "log"}), "  and the work tick does not wear it again at each step (only the dig does)")
 	town._shaft_step(t, s1)
 	check(bool(s1.get("deliver", false)) and fi.shaft_done.is_empty(), "the pack goes off before the section is finished")
 	s1.erase("deliver")
@@ -4720,10 +4723,13 @@ func _init() -> void:
 	wet.rock_stones = 30
 	mj["state"] = "working"
 
+	scan_town._step_job(st, mj)
+	check(wet.rock_stones == 30 and mj.get("rock", []) == [20100.0, 30.0, 5005.0] and mj.get("at", []) == [20100.0, 5005.0], "the first step finds the rock and sends him to it: no blow from afar (review #3062)")
+
 	for _n in 10:
 		scan_town._step_job(st, mj)
 
-	check(bool(mj.get("deliver", false)) and str(mj["state"]) == "claimed" and int(mj["pack"]["3"]) == 20, "ten steps fill a pack of 20; the miner takes it to the yard (%s)" % str(mj["pack"]))
+	check(bool(mj.get("deliver", false)) and str(mj["state"]) == "claimed" and int(mj["pack"]["3"]) == 20, "ten blows at the rock fill a pack of 20; the miner takes it to the yard (%s)" % str(mj["pack"]))
 	scan_town._step_job(st, mj)
 	check(int(mj["pack"]["3"]) == 20 and wet.rock_stones == 10, "no more stones while the pack goes to the yard")
 	scan_town._deliver(st, mj)
@@ -4738,7 +4744,7 @@ func _init() -> void:
 			scan_town._deliver(st, mj)
 			mj["state"] = "working"
 
-	check(bool(mj.get("done", false)) and int(st["goods_piled"]) == 30 and mine_steps == 8, "the last 10 stones to the yard, then three empty looks end the piece (%d steps)" % mine_steps)
+	check(bool(mj.get("done", false)) and int(st["goods_piled"]) == 30 and mine_steps == 9, "the last 10 stones to the yard, the spent rock let go, then three empty looks end the piece (%d steps)" % mine_steps)
 	var goods_sale: FakeTrade = FakeTrade.new()
 	scan_town.trade = goods_sale
 	scan_town.cfg["sell_to"] = ["hob"]

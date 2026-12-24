@@ -230,7 +230,7 @@ func _crew_check(t: Dictionary, now: float) -> void:
 	_dirty = true
 
 
-const DIG_WEAR_KINDS := ["shaft", "pit"]   # orders whose steps are not all blows (lay, timber, pack off, finish): their tool wears only on a dig, as a player's (#3018 review)
+const DIG_WEAR_KINDS := ["shaft", "pit", "mine"]   # orders whose steps are not all blows (lay, timber, pack off, finish): their tool wears only on a dig, as a player's (#3018 review)
 
 
 # Whether _work wears the order's tool at each step: not for DIG_WEAR_KINDS, which wear in their own step on a dig.
@@ -6923,9 +6923,30 @@ func _mine_step(t: Dictionary, job: Dictionary) -> bool:
 		return false   # the pack is on its way to the yard (more steps of this tick wait)
 
 	var mc: Dictionary = cfg.get("mining", {})
-	var pack: Dictionary = job.get("pack", {})
 	var tool_id: String = _blow_tool_id(job)
-	var got: Dictionary = items.crew_mine(_seg(job), float(mc.get("reach_m", 30.0)), tool_id)   # one blow with the miner's own pick, by the player's rules (Dave 23 Dec 2026)
+
+	# NPC same rules (coordinator 24 Dec 2026, review #3062): no blow from afar. A step with no rock chosen looks for the nearest rock within
+	# mining.reach_m of the piece (crew_mine_find) and sends the miner to it (job.at: work_spot; _at_work counts his steps only there); the
+	# next steps strike that rock where he stands (crew_mine within mining.hit_m of it). The pick wears only on a blow (DIG_WEAR_KINDS).
+	if not job.has("rock"):
+		var found: Dictionary = items.crew_mine_find(_seg(job), float(mc.get("reach_m", 30.0)), tool_id)
+
+		if found.has("pos"):
+			job["rock"] = [found["pos"].x, found["pos"].y, found["pos"].z]
+			job["at"] = [found["pos"].x, found["pos"].z]
+			job.erase("wait_ms")
+			job["empty"] = 0
+			return false
+
+		if found.has("wait"):
+			_ground_wait(t, job)
+			return false
+
+		job.erase("wait_ms")
+		return _mine_empty(t, job, mc) if not found.has("no_tool") else false
+
+	var rock: Vector3 = Vector3(float(job["rock"][0]), float(job["rock"][1]), float(job["rock"][2]))
+	var got: Dictionary = items.crew_mine({"a": rock, "b": rock}, float(mc.get("hit_m", 0.5)), tool_id)   # one blow with the miner's own pick, by the player's rules (Dave 23 Dec 2026)
 
 	if got.has("wait"):
 		_ground_wait(t, job)
@@ -6937,18 +6958,11 @@ func _mine_step(t: Dictionary, job: Dictionary) -> bool:
 		return false   # no tool that breaks rock (a hand counts only with a pick, so this is rare)
 
 	if got.is_empty():
-		if not pack.is_empty():
-			_pack_off(t, job)
-			return false
-
-		job["empty"] = int(job.get("empty", 0)) + 1
-
-		if int(job["empty"]) >= int(mc.get("empty_tries", 3)):
-			return _finish(t, job, "%s done: no rock left near the road" % str(job.get("name", "mining")))
-
+		job.erase("rock")   # that rock is gone: the next step looks for another
 		return false
 
 	job["empty"] = 0
+	_wear(t, job)   # the blow landed: only it wears the pick
 
 	if (got.get("goods", []) as Array).is_empty():
 		return false   # the blow cracked the rock but broke nothing off yet (a soft pick: the fraction carries over)
@@ -6958,6 +6972,20 @@ func _mine_step(t: Dictionary, job: Dictionary) -> bool:
 
 	if _pack_total(job) >= _pack_size(job):
 		_pack_off(t, job)
+
+	return false
+
+
+# No rock near the piece: a full pack goes to the yard first; mining.empty_tries looks with none end the piece.
+func _mine_empty(t: Dictionary, job: Dictionary, mc: Dictionary) -> bool:
+	if not (job.get("pack", {}) as Dictionary).is_empty():
+		_pack_off(t, job)
+		return false
+
+	job["empty"] = int(job.get("empty", 0)) + 1
+
+	if int(job["empty"]) >= int(mc.get("empty_tries", 3)):
+		return _finish(t, job, "%s done: no rock left near the road" % str(job.get("name", "mining")))
 
 	return false
 
@@ -10923,11 +10951,11 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 
 				_credit(t, job)
 				var sig: int = _job_sig(job)
-				var went: String = str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", ""))
+				var went: String = str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", "")) + str(job.get("rock", ""))
 				var finished: bool = _step_job(t, job)
 
-				if str(job.get("kind", "")) in ["build", "yard", "lot", "drop", "saw", "smith", "farm", "bake", "shaft"] \
-						and str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", "")) != went:   # shaft: off for the timbers, or back with them
+				if str(job.get("kind", "")) in ["build", "yard", "lot", "drop", "saw", "smith", "farm", "bake", "shaft", "mine"] \
+						and str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", "")) + str(job.get("rock", "")) != went:   # shaft: off for the timbers, or back with them; mine: to the next rock
 					job["acc"] = 0.0   # the builders walk now (to the pile, or back to the site): no more steps until they stand there
 					job["step_s"] = _now()   # a trip is work: Tom's crew check does not call them back for it
 					break

@@ -373,6 +373,9 @@ func _crew_mine() -> void:
 
 	var stone: int = m.table.number_of("stone")
 	var flint: int = m.table.number_of("flint")
+	var look: Dictionary = m.crew_mine_find(seg, 30.0, "bronze_pickaxe")
+	check(int(look.get("id", -1)) == near_id and look.get("pos") == m._items[near_id]["pos"] and int(m._items[near_id]["count"]) == 3 and m.crew_mine_find(seg, 30.0, "").has("no_tool"),
+		"crew_mine_find names the rock crew_mine would strike and strikes nothing (review #3062: the miner walks to it first)")
 	var axe: Dictionary = m.crew_mine(seg, 30.0, "stone_axe")
 	check(m.crew_mine(seg, 30.0, "").has("no_tool") and not axe.has("no_tool") and axe.has("pos"), "no tool: no blow; an axe breaks rock at its own rate (%s)" % str(axe))
 	m._items[near_id]["count"] = 3
