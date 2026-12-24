@@ -36,7 +36,7 @@ static func out_now(town, t: Dictionary, rec: Dictionary) -> bool:
 	if since_end(town, t) < 0.0:
 		return false
 
-	if town._work_day(town._now(), t) and not town.paid_today(str(rec["id"])):
+	if town._work_day(town._now(), t) and not town._working_today(rec):
 		return false
 
 	if int(rec.get("out_day", -1)) == town._day(town._now()) and rec.has("out_until"):

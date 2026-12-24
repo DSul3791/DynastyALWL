@@ -4159,9 +4159,9 @@ func _init() -> void:
 		clock += DAY
 
 	town.tick(1.0)
-	check(town._broke_crew(town.staff["town_1_npc5"]) and not town.paid_today("town_1_npc5") and not town._broke_crew(town.staff["town_1_m9"]), "broke: the unpaid worker makes tools; the unpaid miner stays home")
+	check(town._broke_crew(town.staff["town_1_npc5"]) and not town.paid_today("town_1_npc5") and town._broke_crew(town.staff["town_1_m9"]) and int(town.staff["town_1_m9"].get("owed_copper", 0)) == 20, "broke: the unpaid worker and miner work on; the town owes the wage (Dave 24 Dec 2026)")
 	check(not town._broke_crew(town.staff["town_1_npc1"]), "Tom was paid: a normal day")
-	check((t_b["log"] as Array).any(func(r): return str(r[2]).contains("the founding crew makes stone tools")), "the town log says the crew works unpaid")
+	check((t_b["log"] as Array).any(func(r): return str(r[2]).contains("the crew works on today")), "the town log says the crew works on unpaid")
 	town.staff.erase("town_1_m9")
 	town.cfg.erase("startup")
 	t_b.clear()
@@ -4570,9 +4570,9 @@ func _init() -> void:
 	var centre: Dictionary = scan_town.towns[0]["centre"]
 	check(centre["stone"] == [20000.0, 5000.0] and float(centre["well"][0]) < 20000.0 - 5.0, "the founding stone holds the exact centre; the well stands off it, away from the hall (%s)" % str(centre["well"]))
 
-	# The main roads (plan stage 3): Sea Lane, River Rd, Mountain Rd, in that order, after the centre's paths; the sea road stops at the shore.
+	# The main roads (plan stage 3): River Rd, Mountain Rd, Sea Lane, in that order (Dave 24 Dec 2026: the fresh water and the rock first), after the centre's paths; the sea road stops at the shore.
 	var st: Dictionary = scan_town.towns[0]
-	check((st["roads"] as Array).map(func(r): return str(r["name"])) == ["Sea Lane", "River Rd", "Mountain Rd"], "three main roads, named, in order (%s)" % str((st["roads"] as Array).map(func(r): return str(r["name"]))))
+	check((st["roads"] as Array).map(func(r): return str(r["name"])) == ["River Rd", "Mountain Rd", "Sea Lane"], "three main roads, named, in order: fresh water, mountain, sea (%s)" % str((st["roads"] as Array).map(func(r): return str(r["name"]))))
 	var pl: Dictionary = st["places"]
 	var targets: Dictionary = {"Sea Lane": Vector2(float(pl["sea"][0]), float(pl["sea"][1])), "River Rd": Vector2(float(pl["fresh"][0]), float(pl["fresh"][1])), "Mountain Rd": Vector2(float(pl["mountain"][0]), float(pl["mountain"][1]))}
 
@@ -4584,13 +4584,19 @@ func _init() -> void:
 
 	var sea_dry: bool = true
 
-	for p in st["roads"][0]["points"]:
+	for p in st["roads"][2]["points"]:
 		sea_dry = sea_dry and float(p[0]) >= 19600.0
 
 	check(sea_dry, "Sea Lane never runs into the sea")
+	var shore_clear: bool = true
+
+	for p in (st["roads"][2]["points"] as Array).slice(0, -2):
+		shore_clear = shore_clear and float(p[0]) >= 19600.0 + 15.0
+
+	check(shore_clear, "Sea Lane keeps 15 m from the water till its last piece to the shore (Dave 24 Dec 2026)")
 	var road_jobs: Array = (st["jobs"] as Array).filter(func(j): return str(j["kind"]) == "road")
-	check(not road_jobs.is_empty() and int(road_jobs[0]["prio"]) == 100 and (road_jobs[0]["after"] as Array).size() == 12, "road orders wait for the twelve roundabout paths; Sea Lane's first section first")
-	check(str(road_jobs.back()["name"]).begins_with("Mountain Rd") and int(road_jobs.back()["prio"]) >= 300, "Mountain Rd's sections come last")
+	check(not road_jobs.is_empty() and int(road_jobs[0]["prio"]) == 100 and (road_jobs[0]["after"] as Array).size() == 12, "road orders wait for the twelve roundabout paths; River Rd's first section first")
+	check(str(road_jobs.back()["name"]).begins_with("Sea Lane") and int(road_jobs.back()["prio"]) >= 300, "Sea Lane's sections come last")
 	var far_jobs: Array = road_jobs.filter(func(j): return scan_town._far_piece(st, j))
 	var waited: Array = (st["jobs"] as Array).filter(func(j): return str(j["kind"]) in ["log", "mine"]).reduce(func(acc, j): return acc + (j["after"] as Array).map(func(x): return str(x)), [])
 	var sea_far: Array = far_jobs.filter(func(j): return str(j["name"]).begins_with("Sea Lane") and not waited.has(str(j["id"])))
@@ -4612,7 +4618,7 @@ func _init() -> void:
 	# Logging on Mountain Rd (plan stage 4): one log order per road piece, the town's end first, each after its own road piece; the haul waits
 	# for the yard only. A logger fells a tree and piles its logs by the road; a piece with no tree left is done.
 	var log_jobs: Array = (st["jobs"] as Array).filter(func(j): return str(j["kind"]) == "log")
-	var mountain_pieces: int = (st["roads"][2]["points"] as Array).size() - 1
+	var mountain_pieces: int = (st["roads"][1]["points"] as Array).size() - 1
 	check(log_jobs.size() == mountain_pieces and int(log_jobs[0]["prio"]) == 500 and log_jobs[0]["after"] == ["%s_mountain_1" % st["id"]] and str(log_jobs[0]["name"]).begins_with("Mountain Rd"), "one log order per Mountain Rd piece, after its road piece (%d of %d)" % [log_jobs.size(), mountain_pieces])
 	wet.trees_left = 2
 	var lj: Dictionary = log_jobs[0]
@@ -5327,7 +5333,7 @@ func _init() -> void:
 	var g2: Dictionary = scan_town._hire_role(st, "guard")
 	check(str(g1.get("role", "")) == "guard" and scan_town._role_count(st, "guard") == 2 and scan_town._guard_index(st, str(g1["id"])) == 0 and scan_town._guard_index(st, str(g2["id"])) == 1, "two guards hired: the first takes the day shift, the second the night")
 	var g_stone: Vector2 = Vector2(float(st["centre"]["stone"][0]), float(st["centre"]["stone"][1]))
-	var mountain_end: Array = (st["roads"][2]["points"] as Array).back()
+	var mountain_end: Array = (scan_town._mountain_road(st)["points"] as Array).back()
 
 	for job in st["jobs"]:
 		if str(job.get("kind", "")) == "road" and str(job["id"]).begins_with("%s_mountain_" % st["id"]):

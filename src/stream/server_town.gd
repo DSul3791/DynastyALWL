@@ -230,6 +230,9 @@ func _crew_check(t: Dictionary, now: float) -> void:
 	_dirty = true
 
 
+# Dave 24 Dec 2026: "the Fresh water road and the road to the nearest boulders/dig site becomes the priority after the town square/circle"
+# (was Sea Lane, River Rd, Mountain Rd, Dave 19 Dec 2026). Road prio rank: this order.
+const ROAD_ORDER := ["fresh", "mountain", "sea"]
 const DIG_WEAR_KINDS := ["shaft", "pit"]   # orders whose steps are not all blows (lay, timber, pack off, finish): their tool wears only on a dig, as a player's (#3018 review)
 
 
@@ -1522,25 +1525,25 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 	if hire.hired(rec) and not rec.has("store_due"):
 		return hire.plan(town_of(str(rec["town"])), rec, npc)   # G14: he works for the player who hired him, not the order board (a tool fetch first)
 
-	if rec.has("vendor") and paid_today(str(rec["id"])):   # a vendor who moved into the town stocks her shop's shelf in person (town_restock.gd)
+	if rec.has("vendor") and _working_today(rec):   # a vendor who moved into the town stocks her shop's shelf in person (town_restock.gd)
 		var t_shop: Dictionary = town_of(str(rec["town"]))
 		var stocking_v: Dictionary = TownRestock.plan(self, t_shop, rec, npc)   # her shop counter is looked up only when there is work
 
 		if not stocking_v.is_empty():
 			return stocking_v
 
-	if str(rec["role"]) == "fisher" and paid_today(str(rec["id"])):   # unpaid on a short-funds day: no trap round (as the order roles)
+	if str(rec["role"]) == "fisher" and _working_today(rec):   # unpaid on a short-funds day: no trap round (as the order roles)
 		return _fisher_plan(town_of(str(rec["town"])), rec, npc)   # his trap round (T6), not the order board
 
 	var spot: Vector3 = stand_spot(rec)
 
-	if str(rec["role"]) == "hunter" and paid_today(str(rec["id"])):
+	if str(rec["role"]) == "hunter" and _working_today(rec):
 		var hunting: Dictionary = hunt.plan(town_of(str(rec["town"])), rec, npc)
 
 		if not hunting.is_empty():
 			return hunting   # his snare line (town_hunt.gd)
 
-	if str(rec["role"]) == "butcher" and paid_today(str(rec["id"])):
+	if str(rec["role"]) == "butcher" and _working_today(rec):
 		var cutting: Dictionary = butcher.plan(town_of(str(rec["town"])), rec, npc)
 
 		if not cutting.is_empty():
@@ -1556,7 +1559,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 	if spot == Vector3.INF:
 		return {}
 
-	if str(rec["role"]) in TOOL_ROLES and rec.has("store_due") and paid_today(str(rec["id"])):
+	if str(rec["role"]) in TOOL_ROLES and rec.has("store_due") and _working_today(rec):
 		var fetch: Dictionary = _store_walk(town_of(str(rec["town"])), rec, npc)
 
 		if not fetch.is_empty():
@@ -1571,7 +1574,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		if not own.is_empty():
 			return own   # out for a stone, a stick or plant fibre for his own stone tool, before work
 
-	if str(rec["role"]) == "tanner" and paid_today(str(rec["id"])):
+	if str(rec["role"]) == "tanner" and _working_today(rec):
 		var tan_step: Dictionary = _tanner_plan(town_of(str(rec["town"])), rec, npc)
 
 		if not tan_step.is_empty():
@@ -2584,7 +2587,8 @@ func tick(_delta: float) -> void:
 				unpaid.append(str(rec.get("name", id)))
 
 				if _crew_can_go_unpaid(t, rec):
-					rec["broke_day"] = today   # town founding review S5: the founding crew makes and sells stone tools today unpaid (_broke_crew)
+					rec["broke_day"] = today   # Dave 24 Dec 2026: "they should never be without jobs": he works on today, his wage owed (_broke_crew)
+					rec["owed_copper"] = int(rec.get("owed_copper", 0)) + wage
 
 		if t.has("paydays"):
 			t["paydays"] = int(t["paydays"]) + 1   # pay days since the founding (_buy_reserve); an old town has none
@@ -2596,9 +2600,10 @@ func tick(_delta: float) -> void:
 		var broke: bool = (t["staff"] as Array).any(func(sid): return _broke_crew(staff.get(str(sid), {})))
 
 		if broke:
-			_log(t, "Tom: no coin for wages; the founding crew makes stone tools to sell this morning, unpaid")
+			_log(t, "Tom: no coin for wages; the crew works on today and the town owes the wages")
 
 		_debt_notice(t, broke)
+		_pay_owed(t)
 		family.pay_day(t)   # a house paid off from savings, before the tool and shop step (town_family.gd)
 		_reopen_tools(t)
 		_routines(t)
@@ -3082,7 +3087,7 @@ func _credit(t: Dictionary, job: Dictionary) -> void:
 	for id in job.get("workers", []):
 		var rec: Dictionary = staff.get(str(id), {})
 
-		if _on_output(rec) and paid_today(str(id)) and has_tool(rec, _tool_kind(rec, job)):   # a dig pit's miner is paid with his shovel
+		if _on_output(rec) and _working_today(rec) and has_tool(rec, _tool_kind(rec, job)):   # a dig pit's miner is paid with his shovel
 			hands.append(rec)
 			sum += _speed(rec, kind)
 
@@ -4174,25 +4179,47 @@ func _debt_notice(t: Dictionary, in_debt: bool) -> void:
 	_dirty = true
 
 
-func _crew_can_go_unpaid(t: Dictionary, rec: Dictionary) -> bool:
-	if not bool(cfg.get("startup", {}).get("broke_crew", true)) or not t.has("startup"):
-		return false
+# Dave's play test 24 Dec 2026 (live 15208: "everyone is standing around doing nothing"; "they should never be without jobs"): on a pay day
+# with no coin for his wage, every staff member works on (all his orders and rounds, not only the stone tools), and the town owes him that
+# wage (rec owed_copper, paid back by _pay_owed). startup.broke_crew false: the old rule (the unpaid stay home). The town account plan
+# (Dave 24 Dec 2026) replaces this with an account later.
+func _crew_can_go_unpaid(_t: Dictionary, _rec: Dictionary) -> bool:
+	return bool(cfg.get("startup", {}).get("broke_crew", true))
 
-	return (cfg.get("startup", {}).get("roles", ["worker"]) as Array).has(str(rec.get("role", "")))
+
+# The wages owed (_crew_can_go_unpaid) paid back on a pay day from the funds above the tools reserve (_buy_reserve), the oldest debt first
+# (the most owed), at most pay.owed_days_a_day of his wage a day, so the funds never fall to nothing.
+func _pay_owed(t: Dictionary) -> void:
+	var spare: int = int(t.get("funds_copper", 0)) - _buy_reserve(t)
+	var owed: Array = (t.get("staff", []) as Array).filter(func(id): return int(staff.get(str(id), {}).get("owed_copper", 0)) > 0)
+	owed.sort_custom(func(x, y): return int(staff[str(x)]["owed_copper"]) > int(staff[str(y)]["owed_copper"]))
+
+	for id in owed:
+		if spare <= 0:
+			return
+
+		var rec: Dictionary = staff[str(id)]
+		var pay: int = mini(mini(int(rec["owed_copper"]), spare), maxi(_wage_due(rec), 1) * int(cfg.get("pay", {}).get("owed_days_a_day", 1)))
+		rec["owed_copper"] = int(rec["owed_copper"]) - pay
+		rec["purse"] = int(rec.get("purse", 0)) + pay
+		t["funds_copper"] = int(t["funds_copper"]) - pay
+		spare -= pay
+		_log(t, "Tom paid %s %d copper of the wages owed (%d still owed)" % [str(rec.get("name", id)), pay, int(rec["owed_copper"])])
+		_dirty = true
 
 
 func _broke_crew(rec: Dictionary) -> bool:
 	return not rec.is_empty() and int(rec.get("broke_day", -1)) >= _day(_now()) and not paid_today(str(rec.get("id", "")))
 
 
-# Paid today, or working the tools order unpaid (S5).
+# Paid today, or working on with his wage owed (_crew_can_go_unpaid).
 func _working_today(rec: Dictionary) -> bool:
 	return paid_today(str(rec.get("id", ""))) or _broke_crew(rec)
 
 
-# A hand on this order's work: paid today, or the unpaid founding crew on the stone tools order only (S5).
-func _counts_as_hand(rec: Dictionary, job: Dictionary) -> bool:
-	return paid_today(str(rec.get("id", ""))) or (_broke_crew(rec) and str(job.get("kind", "")) == "tools")
+# A hand on this order's work: paid today, or working on with his wage owed (Dave 24 Dec 2026: never without a job).
+func _counts_as_hand(rec: Dictionary, _job: Dictionary) -> bool:
+	return _working_today(rec)
 
 
 # Days off (Dave 22 Dec 2026: "on days off the stalls are closed", "only the inn, the temples and the guards work on days off"): on a town's
@@ -4500,7 +4527,7 @@ func plan_centre(t: Dictionary) -> void:
 	t["jobs"] = jobs
 	_log(t, "Pax: %s; %s centre, well at %d, %d; hall site at %d, %d" % [_places_said(places), layout, int(well.x), int(well.y), int(hall.x), int(hall.y)])
 	t["roads"] = []
-	t["roads_todo"] = ["sea", "fresh", "mountain"]   # plan_next_road: one a tick, then the logging
+	t["roads_todo"] = ROAD_ORDER.duplicate()   # plan_next_road: one a tick, then the logging
 
 
 # --- The main roads (design plan stage 3) ---
@@ -4535,7 +4562,7 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 	var roads: Array = t.get("roads", [])
 	t["roads"] = roads
 	var jobs: Array = t["jobs"]
-	var rank: int = ["sea", "fresh", "mountain"].find(key) + 1
+	var rank: int = ROAD_ORDER.find(key) + 1
 	var path_ids: Array = jobs.filter(func(j): return str(j["kind"]) == "path").map(func(j): return str(j["id"]))
 
 	if not places.has(key):
@@ -4577,7 +4604,52 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 		section += 1
 		start = stop
 
+	_road_hauls(t)
 	return true
+
+
+# Dave's play test 24 Dec 2026 (live 15208): "they piled the logs up all over the place where ever they laid. they did not bring them to a
+# central storage yard and build long log piles". A main road station drops each tree it clears beside the road (server_items _road_drop),
+# and no order carried them on. Now each main road piece gets a haul order, after the piece and the yard: the haulers walk its stops (every
+# 5 m along, roads.haul_side_m out each side) and lay the logs on the yard's long piles (_haul_step, _yard_logs), as the yard road's haul
+# does. A piece past the town (_far_piece) is hauled after the town's own work. A saved town gets them the next morning (_routines).
+func _road_hauls(t: Dictionary) -> void:
+	var rc: Dictionary = cfg.get("roads", {})
+	var jobs: Array = t.get("jobs", [])
+	var have: Dictionary = {}
+
+	for job in jobs:
+		if str(job.get("kind", "")) == "haul":
+			have[str(job["id"])] = true
+
+	var add: Array = []
+
+	for job in jobs:
+		if str(job.get("kind", "")) != "road" or not job.has("lanes") or bool(job.get("street", false)) or bool(job.get("spur", false)) or have.has(str(job["id"]) + "_haul"):
+			continue
+
+		var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
+		var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
+		var side: Vector2 = (b - a).normalized().orthogonal()
+		var stops: Array = []
+		var d: float = 0.0
+
+		while d <= a.distance_to(b):
+			for off in rc.get("haul_side_m", [-6.0, 6.0]):
+				var at: Vector2 = a.move_toward(b, d) + side * float(off)
+				stops.append([snappedf(at.x, 0.1), snappedf(at.y, 0.1)])
+
+			d += 5.0
+
+		var prio: int = int(rc.get("haul_prio", 404)) + (int(rc.get("far_prio", 700)) if _far_piece(t, job) else 0)
+		add.append({"id": str(job["id"]) + "_haul", "kind": "haul", "name": "%s logs to the yard" % str(job.get("name", "road")), "stops": stops, "i": 0, "prio": prio,
+			"after": [str(job["id"]), "%s_yard1" % t["id"]]})
+		_order_ready(add.back())
+
+	if not add.is_empty():
+		jobs.append_array(add)
+		t["jobs"] = jobs
+		_dirty = true
 
 
 # --- Logging on Mountain Rd (design plan stage 4) ---
@@ -4952,7 +5024,7 @@ func _extend_road(t: Dictionary, road: Dictionary, n: int) -> int:
 	var at: Vector2 = Vector2(float(points[-1][0]), float(points[-1][1]))
 	var heading: float = (at - Vector2(float(points[-2][0]), float(points[-2][1]))).angle()
 	var jobs: Array = t["jobs"]
-	var rank: int = ["sea", "fresh", "mountain"].find(str(road["to"])) + 1
+	var rank: int = ROAD_ORDER.find(str(road["to"])) + 1
 	var added: int = 0
 
 	for _n in n:
@@ -8658,7 +8730,7 @@ func _keep_warehouse(t: Dictionary) -> void:
 	var keeper: String = ""
 
 	for id in t["staff"]:
-		if str(staff.get(str(id), {}).get("role", "")) == "keeper" and paid_today(str(id)) and not family.on_leave(staff.get(str(id), {})) and not (npcs != null and float((npcs.npcs as Dictionary).get(str(id), {}).get("out_s", 0.0)) > 0.0):
+		if str(staff.get(str(id), {}).get("role", "")) == "keeper" and _working_today(staff.get(str(id), {})) and not family.on_leave(staff.get(str(id), {})) and not (npcs != null and float((npcs.npcs as Dictionary).get(str(id), {}).get("out_s", 0.0)) > 0.0):
 			keeper = str(id)   # a knocked-out keeper sorts nothing until he wakes
 
 	if keeper == "":
@@ -8945,6 +9017,7 @@ func _routines(t: Dictionary) -> void:
 	var now: float = _now()
 	var open: bool = false
 	_far_roads_later(t)
+	_road_hauls(t)
 
 	for job in t.get("jobs", []):
 		if str(job.get("kind", "")) != "log":
@@ -9063,6 +9136,7 @@ func _route(a: Vector2, b: Vector2, to_water: bool) -> Array:
 	var out: Array = [a]
 	var at: Vector2 = a
 	var limit: int = int(float(cfg.get("scan", {}).get("reach_m", 2500.0)) * 1.5 / step)
+	var clear: float = float(rc.get("water_clear_m", 15.0))
 
 	for _n in limit:
 		if at.distance_to(b) <= step:
@@ -9075,6 +9149,7 @@ func _route(a: Vector2, b: Vector2, to_water: bool) -> Array:
 		var best: Vector2 = Vector2.INF
 		var best_cost: float = INF
 		var y0: float = float(ground_height.call(at.x, at.y)) if ground_height.is_valid() else 0.0
+		var at_shore: bool = _near_water(at, clear)
 
 		for k in range(-3, 4):
 			var turn: float = deg_to_rad(float(rc.get("turn_deg", 30.0))) * float(k) / 3.0
@@ -9082,6 +9157,9 @@ func _route(a: Vector2, b: Vector2, to_water: bool) -> Array:
 
 			if _wet(next):
 				continue
+
+			if not at_shore and not (to_water and next.distance_to(b) <= clear + step) and _near_water(next, clear):
+				continue   # Dave 24 Dec 2026: a road keeps roads.water_clear_m from the water's edge (a water road's last piece to its shore excepted)
 
 			var rise: float = absf((float(ground_height.call(next.x, next.y)) if ground_height.is_valid() else 0.0) - y0) / step
 			var cost: float = rise * (2.0 if rise > 1.0 / float(rc.get("max_slope_in", 8.0)) else 1.0) + absf(turn) * 0.05
@@ -9102,6 +9180,20 @@ func _route(a: Vector2, b: Vector2, to_water: bool) -> Array:
 
 func _wet(p: Vector2) -> bool:
 	return water_depth.is_valid() and float(water_depth.call(_v3(p))) > 0.05
+
+
+# Water within `r` of p (8 headings at r and at half r). A road point on the shore already (the town by a river) may go on along it only away
+# from the water (_route: at_shore).
+func _near_water(p: Vector2, r: float) -> bool:
+	if not water_depth.is_valid() or r <= 0.0:
+		return false
+
+	for k in 8:
+		for part in [0.5, 1.0]:
+			if _wet(p + Vector2.from_angle(TAU * float(k) / 8.0) * r * float(part)):
+				return true
+
+	return false
 
 
 # The centre's path ring: the square's four sides, the roundabout's circle in 12 straight pieces, or the courtyard's long rectangle (along mdir).
@@ -10383,9 +10475,6 @@ func _take_order(rec: Dictionary) -> Dictionary:
 
 		if str(job["state"]) == "done" and not (job["workers"] as Array).has(id):
 			continue   # a done order he is not on changes nothing below (a grown board is mostly done orders: Lane B #2765 3.3 ms a call)
-
-		if str(job.get("kind", "")) != "tools" and _broke_crew(rec):
-			continue   # unpaid today (S5): the stone tools order only
 
 		var miner_builds: bool = bool(t.get("miners_build", false)) and str(rec.get("role", "")) == "miner"   # the digs are backed up (_miners_switch)
 
