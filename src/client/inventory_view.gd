@@ -7563,6 +7563,10 @@ var dead_body: Callable            # (kind, look, num, at) -> Node3D or null (te
 func _make_carcass(extra: Dictionary) -> Node3D:
 	var species: String = str(extra.get("sp", ""))
 	var body: Node3D = dead_body.call(species, int(extra.get("look", -1)), int(extra.get("num", 0)), extra.get("at", Vector3.INF)) if dead_body.is_valid() and species != "" else null
+
+	if body != null and float(extra.get("size", 1.0)) != 1.0 and not body.has_meta("fallen_in"):
+		body.scale *= pow(float(extra["size"]), 1.0 / 3.0)   # G10 slice 5: the animal lies at its own size (a body that fell in view is drawn so already)
+
 	return body if body != null else CarcassLook.build(species)
 
 

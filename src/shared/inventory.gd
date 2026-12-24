@@ -601,6 +601,12 @@ static func clean_inst(raw: Variant, in_bag: bool = false) -> Dictionary:
 	if typeof(trophy) == TYPE_ARRAY and (trophy as Array).size() == 4:   # a Trophy head (G10 slice 3): [animal, hunter, named beast, kill day]
 		out["trophy"] = [str(trophy[0]).left(32), str(trophy[1]).left(32), str(trophy[2]).left(32), int(trophy[3]) if typeof(trophy[3]) in [TYPE_INT, TYPE_FLOAT] else 0]
 
+		if _whole(raw, "kg", 0) > 0:
+			out["kg"] = mini(_whole(raw, "kg", 0), 2000)   # G10 slice 5: the animal's live weight in kg
+
+		if _whole(raw, "big", 0) == 1:
+			out["big"] = 1   # G10 slice 5: a big one of its kind (trophies.json size.big_at)
+
 	if _whole(raw, "out", 0) == 1:
 		out["out"] = 1   # a torch that went out (flame_rules.gd is_out; Dave 16 Nov 2026: it stays the same torch)
 
@@ -644,7 +650,15 @@ static func trophy_words(item_inst: Dictionary) -> String:
 		return ""
 
 	var animal: String = str(t[0]).replace("_", " ")
+
+	if int(item_inst.get("big", 0)) == 1 and str(t[2]) == "":
+		animal = "big " + animal   # G10 slice 5: "A big deer (91 kg)"
+
 	var words: String = ("%s the %s" % [str(t[2]), animal]) if str(t[2]) != "" else ("%s %s" % ["An" if "aeiou".contains(animal.left(1)) else "A", animal])
+
+	if int(item_inst.get("kg", 0)) > 0:
+		words += " (%d kg)" % int(item_inst["kg"])
+
 	return words if str(t[1]) == "" else "%s. Taken by %s on day %d" % [words, str(t[1]), int(t[3])]
 
 
