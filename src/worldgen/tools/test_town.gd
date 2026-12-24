@@ -2609,7 +2609,8 @@ func _test_quota() -> void:
 		"centre": {"stone": [20000.0, 5000.0], "dir": 0.0},
 		"yard": {"x": 19980.0, "z": 5000.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": ["60"], "piles": {"7": 901, "60": 902}, "pile_order": ["7"]},
 		"jobs": [{"id": "qt_log1", "kind": "log", "state": "open", "workers": [], "after": [], "prio": 500, "piles": {"a": 903}},
-			{"id": "qt_hall", "kind": "build", "state": "open", "workers": [], "after": [], "prio": 300, "site": 77, "sites": [], "works": "hall"}]}
+			{"id": "qt_hall", "kind": "build", "state": "open", "workers": [], "after": [], "prio": 300, "site": 77, "sites": [], "works": "hall"},
+			{"id": "qt_yard1", "kind": "yard", "state": "done", "workers": [], "after": []}]}
 	town.towns = [t]
 	fi.site_need = {"lumber": 12}   # the hall still needs 12 lumber: 2 logs
 	fi.piles = {901: 5, 902: 0, 903: 3}
@@ -2619,11 +2620,19 @@ func _test_quota() -> void:
 	check(str(t.get("quota_mode", "")) == "work" and (t["inventory"]["log"] as Array) == [8, 16] and (t["inventory"]["stick"] as Array) == [0, 21],
 		"logs 8 of 16 (2 for the hall + 7 days x 2): the loggers work (%s)" % str(t["inventory"]))
 	check(not town._quota_held(t, t["jobs"][0]), "the log order is not held")
+	t["jobs"][0]["workers"] = ["qt_w"]   # a logger on the log order
 	fi.piles[901] = 20
 	town._quota_day(t)
 	var gather: Dictionary = (t["jobs"] as Array).filter(func(j): return str(j["id"]) == "qt_gather").front() if (t["jobs"] as Array).any(func(j): return str(j["id"]) == "qt_gather") else {}
 	check(str(t["quota_mode"]) == "gather" and town._quota_held(t, t["jobs"][0]) and not gather.is_empty() and not town._quota_held(t, gather),
 		"logs 23 of 16: the log order waits, the gather order opens")
+	check((t["jobs"][0]["workers"] as Array).is_empty(), "the mode changed: the logger puts the log order down (review #3069)")
+	town.staff["qt_w"] = {"id": "qt_w", "town": "qt", "name": "Ivo", "role": "worker", "paid_day": town._day(town._now())}
+	t["jobs"][0]["workers"] = ["qt_w"]
+	var took: Dictionary = town.take_order(town.staff["qt_w"])
+	check(not (t["jobs"][0]["workers"] as Array).has("qt_w") and str(took.get("id", "")) != "qt_log1", "a held log order in his hands: he puts it down and takes another (%s)" % str(took.get("id", "")))
+	for j in t["jobs"]:
+		(j["workers"] as Array).erase("qt_w")
 	check(town._gather_pick(t, gather) == "stick", "the gather order goes for sticks (0 of 21)")
 	check(town._over_quota(t, "log") == 7, "7 logs over quota go on Tom's sale")
 	fi.piles[902] = 21

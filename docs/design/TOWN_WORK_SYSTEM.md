@@ -461,10 +461,10 @@ Dave 24 Dec 2026: a wood quota, then gathering, then a builders' day (TOWN_PLAN_
 1. Each pay-day morning Tom counts each `quota.a_day` good. Logs: the yard's log piles and the loggers' roadside piles. Other goods: the yard, the crates and the piles by the fire. The count is `t.inventory` (good: [have, quota]).
 2. A good's quota = what the next `quota.next_builds` (3) open build orders still need of it (parts as raw goods, lumber as logs) + `quota.days` (7) x `quota.a_day`.
 3. Logs under quota: work as before.
-4. Logs at quota: the log orders wait. The workers take the gather order: `quota.gather` goods by hand onto the piles by the fire, the good furthest under quota first.
+4. Logs at quota: the log orders wait. The workers take the gather order: `quota.gather` goods (sticks, loose stones, leaves, straw, plant fibre; Dave 24 Dec 2026: rocks and leaves too) by hand onto the yard's goods piles, the good furthest under quota first. Seeds wait for the seed slice.
+4a. When the mode holds an order, its workers put it down and take another. No count before the yard is done.
 5. Logs and every good at quota, with a build order open: a builders' day. The log and gather orders wait; the workers take the build orders.
 6. Logs over quota go on Tom's daily sale, on top of `sell_logs_a_day`.
-7. Stone is the miners' work and has no quota yet.
 
 ## Town economy and town shops
 
