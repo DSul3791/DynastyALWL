@@ -9638,7 +9638,13 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 # True when the worker stands at his work spot (Dave 21 Dec 2026: "stuff was getting built without anyone going near it"): only a worker within
 # work_near_m of it adds steps. No NPC or no spot (tests, the wagon): true.
 func _at_work(rec: Dictionary, job: Dictionary) -> bool:
-	if rec.is_empty() or npcs == null or not (npcs.npcs as Dictionary).has(str(rec.get("id", ""))) or bool(job.get("deliver", false)):
+	if rec.is_empty() or npcs == null or not (npcs.npcs as Dictionary).has(str(rec.get("id", ""))):
+		return true
+
+	if float(npcs.npcs[str(rec["id"])].get("out_s", 0.0)) > 0.0:
+		return false   # knocked out (ServerNpcs.knock_out): he lies there and adds no work (NPC same rules)
+
+	if bool(job.get("deliver", false)):
 		return true
 
 	var spot: Vector3 = work_spot(rec)

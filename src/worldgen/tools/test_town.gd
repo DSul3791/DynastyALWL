@@ -3261,6 +3261,8 @@ func _test_knock_out() -> void:
 		"knocked out: he lies there, no plan, no step (%s)" % str(npc))
 	npcs.knock_out("ko", 5.0)
 	check(is_equal_approx(float(npc["out_s"]), 15.0), "a shorter knock-out does not cut the one under way")
+	var town = made[0]
+	check(not town._at_work({"id": "ko"}, {"deliver": true}), "knocked out: he adds no work, not even a delivery")
 	npcs._step(npc, 12.0, 16.0)
 	check(not npc.has("out_s") and int(npc["state"]) == npcs.STAND and planned[0] == 0, "he wakes and stands")
 	npcs._step(npc, 12.0, 0.5)

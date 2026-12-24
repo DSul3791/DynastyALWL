@@ -84,7 +84,7 @@ func _init() -> void:
 	check(float(items.vitals_of(3)["health"]) > 90.0 and float(items.vitals_of(4)["health"]) > 90.0, "the one clear of it and the one on top are unhurt")
 	check(npc_hurt.size() == 2 and npc_hurt[0] == ["n_under", 99.0] and npc_hurt[1][0] == "n_edge" and is_equal_approx(float(npc_hurt[1][1]), 100.0 - BoulderFall.GLANCE_HP),
 		"an NPC under it is left at 1 health, one at its edge at low health, one clear of it unhurt (%s)" % str(npc_hurt))
-	check(float(npc_out.get("n_under", 0.0)) >= 20.0 and not npc_out.has("n_clear"), "the NPC under it is knocked out as a player (faint_s + wake_s), one clear of it not (%s)" % str(npc_out))
+	check(float(npc_out.get("n_under", 0.0)) >= 20.0 and float(npc_out.get("n_edge", 0.0)) >= 20.0 and not npc_out.has("n_clear"), "the NPC under it is knocked out as a player (faint_s + wake_s), one clear of it not (%s)" % str(npc_out))
 	check(crushed.size() == 1 and int(crushed[0][0]) == 7 and is_equal_approx(float(crushed[0][1]), 1.0), "the deer under it is killed, the one off to the side left alone (%s)" % str(crushed))
 
 	# A small settle (20 cm) hurts nobody.
