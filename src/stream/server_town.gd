@@ -4534,7 +4534,6 @@ func _asks_cash_out(rec: Dictionary) -> bool:
 
 # Cash-outs (D1) on a pay day: coin from the funds above the tools reserve, at most one day's wage each, the largest account first.
 func _cash_outs(t: Dictionary) -> void:
-	var pc: Dictionary = cfg.get("pay", {})
 	var spare: int = int(t.get("funds_copper", 0)) - _buy_reserve(t)
 	var ask: Array = (t.get("staff", []) as Array).filter(func(id): return _asks_cash_out(staff.get(str(id), {})))
 	ask.sort_custom(func(x, y): return int(staff[str(x)]["account_copper"]) > int(staff[str(y)]["account_copper"]))
