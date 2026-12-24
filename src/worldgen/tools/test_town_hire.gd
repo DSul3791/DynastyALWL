@@ -131,18 +131,18 @@ class Items:
 	func crew_crop_seeds(crop: String) -> Array:
 		return [crop + "_seeds"]
 
-	func crew_sow_count(_seed: String) -> int:
+	func crew_sow_count(_sow_id: String) -> int:
 		return 15
 
-	func crew_sowable_now(_seed: String, _at: Vector3) -> bool:
+	func crew_sowable_now(_sow_id: String, _at: Vector3) -> bool:
 		return season_ok
 
-	func crew_sow(id: int, cell: int, seed: String, owner: String) -> String:
+	func crew_sow(id: int, cell: int, sow_id: String, owner: String) -> String:
 		var b: Array = _bed(id)
 		if b.is_empty() or str(b[2]) != owner:
 			return "Not the town's field."
-		b[4][cell] = [seed.trim_suffix("_seeds"), 0, b[4][cell][2]]
-		sown.append([id, cell, seed])
+		b[4][cell] = [sow_id.trim_suffix("_seeds"), 0, b[4][cell][2]]
+		sown.append([id, cell, sow_id])
 		return ""
 
 	func crew_item_kg(item_id: String) -> float:
@@ -387,6 +387,7 @@ func _init() -> void:
 	check(JSON.parse_string(JSON.stringify(town.staff["hw_1"]["hired"])) != null and not str(town.staff["hw_1"]["hired"]).contains("Object"), "the garden contract is plain values")
 	town.hire.end(town.staff["hw_1"], "")
 
+	town.staff["hw_0"]["paid_day"] = town._day(town._now())   # the clock moved on in sections 6 and 7
 	town.hire.talk(1, "hw_0", "pay_25")
 	town._dirty = true
 	town.save()
