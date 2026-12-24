@@ -3245,6 +3245,16 @@ func _test_inn_restock() -> void:
 	clock += 7.0 * 3600.0
 	var noon_go: Dictionary = TownRestock.plan(town, t, rec, bram, counter)
 	check(noon_go.has("goal") and Vector2(noon_go["goal"].x - stall.x, noon_go["goal"].z - stall.z).length() < 0.1, "noon the same day: the early look did not use up the day; he walks to the stall (%s)" % str(noon_go))
+	rec.erase("restock")
+	rec.erase("restock_day")
+	rec["shelf_hold"] = {"cheese": 3}
+	TownRestock.plan(town, t, rec, bram, counter)   # noon, room for 4, he holds 3
+	check(int(rec.get("restock", {}).get("rows", {}).get("cheese", 0)) == 1 and int(rec.get("restock", {}).get("got", {}).get("cheese", 0)) == 3 and not rec.has("shelf_hold"),
+		"the held cheese goes with the load; he buys only what still fits (%s)" % str(rec.get("restock", {})))
+	ibt.room["cheese"] = 1
+	rec["restock"] = {"state": "back", "rows": {}, "got": {"cheese": 3}}
+	TownRestock.plan(town, t, rec, bram, counter)
+	check(int(rec.get("shelf_hold", {}).get("cheese", 0)) == 2 and int(ibt.shelf.get("cheese", 0)) == 3, "1 fits the shelf; the other 2 stay with him (%s)" % str(rec.get("shelf_hold", {})))
 
 
 class ShelfTrade extends RefCounted:
