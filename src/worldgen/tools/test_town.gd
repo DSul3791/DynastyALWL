@@ -2610,10 +2610,10 @@ func _test_forage_day1() -> void:
 	check(town._forage_hand(t, rec, npc, job).has("goal"), "he walks to the camp larder")
 	npc["pos"] = spot
 	town._forage_hand(t, rec, npc, job)
-	check(town._camp_count(t, "raspberries") == 12 and town._larder_count(t) == 12 and not t.has("yard"), "the food lies on the camp larder by the fire: the larder holds 12")
+	check(town._camp_has(t, "raspberries") == 12 and town._larder_count(t) == 12 and not t.has("yard"), "the food lies on the camp larder by the fire: the larder holds 12")
 	var w: Dictionary = {"id": "fd_w", "town": "fd", "role": "worker", "purse": 0}
 	town._buy_meals(w, 21)
-	check(town._camp_count(t, "raspberries") == 8 and int(t["funds_copper"]) > 0, "the day's meals from the camp larder: 4 items; the meal copper stays in town (funds %d)" % int(t["funds_copper"]))
+	check(town._camp_has(t, "raspberries") == 8 and int(t["funds_copper"]) > 0, "the day's meals from the camp larder: 4 items; the meal copper stays in town (funds %d)" % int(t["funds_copper"]))
 	# The yard is done: the order moves there, and new food goes to the yard's piles; the camp piles are eaten first.
 	t["yard"] = {"x": 19980.0, "z": 5000.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": [], "piles": {}}
 	t["jobs"].append({"id": "fd_yard1", "kind": "yard", "state": "done", "at": [19980.0, 5000.0]})
@@ -2637,9 +2637,9 @@ func _test_forage_day1() -> void:
 
 	npc["pos"] = town._goods_spot(t["yard"], 0)
 	town._forage_hand(t, rec, npc, job)
-	check(town._yard_count(t, "potato") == 20 and town._camp_count(t, "potato") == 0, "after the yard, the food goes to the yard's piles (yard potatoes %d)" % town._yard_count(t, "potato"))
+	check(town._yard_count(t, "potato") == 20 and town._camp_has(t, "potato") == 0, "after the yard, the food goes to the yard's piles (yard potatoes %d)" % town._yard_count(t, "potato"))
 	town._buy_meals(w, 21)
-	check(town._camp_count(t, "raspberries") == 4 and town._yard_count(t, "potato") == 20, "the camp piles are eaten first (raspberries %d, potatoes %d)" % [town._camp_count(t, "raspberries"), town._yard_count(t, "potato")])
+	check(town._camp_has(t, "raspberries") == 4 and town._yard_count(t, "potato") == 20, "the camp piles are eaten first (raspberries %d, potatoes %d)" % [town._camp_has(t, "raspberries"), town._yard_count(t, "potato")])
 
 
 # The town's gatherer (Dave 22 Dec 2026: the town gathers its own resources; "gatherers probably use hand wagons to walk around and gather up

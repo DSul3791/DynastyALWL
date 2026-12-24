@@ -9645,6 +9645,15 @@ func _tool_have(t: Dictionary, item: String) -> int:
 
 # Where the gathered `item` lies by the town fire: a pile of its own, between two benches (thread pick: pile_m out from the stone).
 func _camp_pile_spot(t: Dictionary, item: String) -> Vector3:
+	if not (RAW + ["straw"]).has(item):   # food (and the wild seeds of a pick): the camp larder's arc, one pile a kind (foragers from day 1)
+		var foods: Array = t.get("camp_foods", [])
+
+		if not foods.has(item):
+			foods.append(item)
+
+		t["camp_foods"] = foods
+		return _camp_larder_spot(t, foods.find(item))
+
 	var mid: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
 	var n_b: int = maxi(int(cfg.get("camp", {}).get("benches", 4)), 1)
 	var k: int = maxi((RAW + ["straw"]).find(item), 0)
@@ -9947,8 +9956,8 @@ func _forage_home(t: Dictionary) -> void:
 
 # --- The camp larder (Dave 24 Dec 2026, TOWN_PLAN_REVIEW.md problem 9: foragers from day 1, "a larder pile by the fire"). Before the yard
 # is done, the foragers lay their food on piles by the camp fire: an arc forage.larder_m from the founding stone, on the side away from the
-# hall and the well, one pile a kind, forage.larder_gap_m apart. The staff meals take from these piles first, then from the yard's larder.
-# The piles stay when the yard is done; the staff eat them first, and no new food goes there. ---
+# hall and the well, one pile a kind, forage.larder_gap_m apart (camp_piles, as the tools goods; _camp_pile_spot). The staff meals take from
+# these piles first, then from the yard's larder. The piles stay when the yard is done; the staff eat them first, and no new food goes there. ---
 
 func _camp_larder_spot(t: Dictionary, k: int) -> Vector3:
 	var fc: Dictionary = cfg.get("forage", {})
@@ -9960,47 +9969,12 @@ func _camp_larder_spot(t: Dictionary, k: int) -> Vector3:
 	return _v3(stone + Vector2.from_angle(a) * r)
 
 
-func _camp_goods(t: Dictionary, kind: String, count: int) -> void:
-	var cl: Dictionary = t.get("camp_larder", {"piles": {}, "goods": []})
-	var goods: Array = cl["goods"]
-
-	if not goods.has(kind):
-		goods.append(kind)
-
-	cl["piles"][kind] = items.crew_pile_goods(int(cl["piles"].get(kind, -1)), _camp_larder_spot(t, goods.find(kind)), int(kind), count, str(t["id"]))
-	t["camp_larder"] = cl
-	t["goods_piled"] = int(t.get("goods_piled", 0)) + count
-
-
-func _camp_count(t: Dictionary, item: String) -> int:
-	var cl: Dictionary = t.get("camp_larder", {})
-
-	for kind in cl.get("goods", []):
-		if items.town_item_id(int(kind)) == item:
-			return int(items.crew_pile_count(int(cl["piles"].get(kind, -1)), str(t["id"])))
-
-	return 0
-
-
-func _camp_take(t: Dictionary, item: String, n: int) -> int:
-	var cl: Dictionary = t.get("camp_larder", {})
-
-	if n <= 0:
-		return 0
-
-	for kind in cl.get("goods", []):
-		if items.town_item_id(int(kind)) == item:
-			return int(items.crew_pile_take(int(cl["piles"].get(kind, -1)), str(t["id"]), n)[1])
-
-	return 0
-
-
 # Food on the larder: the camp larder's piles and the yard's food piles.
 func _larder_count(t: Dictionary) -> int:
 	var n: int = 0
 
 	for item in _larder_foods():
-		n += _yard_count(t, str(item)) + _camp_count(t, str(item))
+		n += _yard_count(t, str(item)) + _camp_has(t, str(item))
 
 	return n
 
@@ -10023,7 +9997,7 @@ func _larder_meals(t: Dictionary, meals: int) -> int:
 		var camp: bool = false
 
 		for item in _larder_foods():   # the camp larder's piles first (the older food), then the yard's
-			if _camp_count(t, str(item)) > 0 and (not camp or _camp_count(t, str(item)) > _camp_count(t, best)):
+			if _camp_has(t, str(item)) > 0 and (not camp or _camp_has(t, str(item)) > _camp_has(t, best)):
 				best = str(item)
 				camp = true
 
@@ -10085,7 +10059,7 @@ func _forage_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 			if at_yard:
 				_yard_goods(t, str(items.town_item_number(str(item))), int(bag[item]))   # on the yard's goods piles: food on the larder piles
 			else:
-				_camp_goods(t, str(items.town_item_number(str(item))), int(bag[item]))   # on the camp larder by the fire
+				_camp_put(t, str(item), int(bag[item]))   # on the camp larder by the fire
 
 			n += int(bag[item])
 
