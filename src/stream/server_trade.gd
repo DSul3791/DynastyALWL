@@ -82,9 +82,11 @@ func _game_s() -> float:
 
 
 # Out of season, stored fruit is dearer both ways (TradePrices.season_mult): the season at the trader's own place (Dave: nothing goes by spawn).
-func _season_mult(entry: Dictionary, npc_id: String) -> float:
+# `get_mult` > 0: the multiple for what he PAYS at that pay multiple (the festival raise capped below the cheapest shelf, TradePrices.festival_get_mult).
+func _season_mult(entry: Dictionary, npc_id: String, get_mult: float = 0.0) -> float:
+	var gs: float = float(items.game_seconds.call()) if items.game_seconds.is_valid() else 0.0
 	return TradePrices.season_mult(entry, items._season_of(_post_of(npc_id)), float(_cfg().get("off_season", 1.0))) \
-			* TradePrices.festival_mult(entry, float(items.game_seconds.call()) if items.game_seconds.is_valid() else 0.0)   # G9 the Harvest Festival
+			* (TradePrices.festival_get_mult(entry, gs, get_mult) if get_mult > 0.0 else TradePrices.festival_mult(entry, gs))   # G9 the Harvest Festival
 
 
 func _stock_cfg() -> Dictionary:
@@ -1129,7 +1131,7 @@ func _deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 	count = mini(count, inv.counts[a])
 	var item_id: String = items.table.id_of(number2)
 	var brule: Dictionary = _buy_rule(npc_id, item_id)
-	var terms: Array = TradePrices.sell_terms(entry, brule, SmithingRules.value_mult(inv.inst_of(a)) * _season_mult(entry, npc_id))   # craftsmanship raises it (master s2.9 item 3); a lot (Dave 1 Nov: sell_lot, one price per lot, a single stone pays nothing) or his own buy rule
+	var terms: Array = TradePrices.sell_terms(entry, brule, SmithingRules.value_mult(inv.inst_of(a)) * _season_mult(entry, npc_id, float(m["get"])))   # craftsmanship raises it (master s2.9 item 3); a lot (Dave 1 Nov: sell_lot, one price per lot, a single stone pays nothing) or his own buy rule
 	var lot: int = int(terms[0])
 	var value: int = int(terms[1])
 
