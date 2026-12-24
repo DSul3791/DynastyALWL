@@ -19,6 +19,8 @@ extends RefCounted
 
 const DAY_S := 86400.0
 const CarryRules := preload("res://src/shared/carry_rules.gd")
+const RideRules := preload("res://src/shared/ride_rules.gd")
+const BagRules := preload("res://src/shared/bag_rules.gd")
 
 var host = null                   # ServerItems
 var animals = null                # ServerAnimals (terrain_server sets it)
@@ -28,6 +30,7 @@ var bowls: Dictionary = {}        # world id -> true: every bowl built (note, fr
 var kept: Dictionary = {}         # world id -> {kind: animal id}: the tame ones walking about it
 var lured: Dictionary = {}        # world id -> animal id walking up to it to eat
 var visitors: Dictionary = {}     # world id -> {kind: animal id}: the one of each kind being won that stays about it (bowl_home)
+const NAMED_TAG_M := 30.0   # G16 slice 2a: a named beast's name shows within this of a player (plan fun-stuff/G16_S2_NAME_TAG_PLAN.md; no farther than the eye finds it)
 var tagged: Dictionary = {}       # animal id -> [share 0..100 (100 tame, waiting to greet; -1 tame, no number), name, kind name, sex, level, owner key, order, posture]
 
 # Commands (slice 2, Dave 10 Dec 2026: hold E on a tame animal you control opens a list; "come, stay, attack, backup"; postures "passive,
@@ -37,6 +40,11 @@ const POSTURES := ["passive", "defensive", "aggressive"]
 var _wait: float = 0.0
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var last_hit: Dictionary = {}     # peer -> [animal id, msec]: the animal that player last struck ("Attack my target")
+var rider_of: Dictionary = {}     # peer -> the animal id they ride (G1 riding slice 2; a["rider"] is the peer), never saved: a restart leaves them on foot
+var send_riding: Callable         # (peer, animal id or 0): the riding rpc (terrain_server), sent on mount and dismount
+var clock_ms: Callable           # () -> int msec for horse wind (tests drive it); unset: Time.get_ticks_msec
+var bag_animal: Dictionary = {}   # peer -> the animal whose saddlebags they opened last (G1 riding 2 S3), never saved
+var send_ride_wind: Callable      # (peer, may canter): the ride_wind rpc (protocol 200, G1 riding 2), sent on mount and when the animal is blown or has its wind back
 
 
 func _init() -> void:
@@ -225,6 +233,8 @@ func _wagons_near(id: int, at: Vector3) -> Array:
 func forget(id: int, sp: String) -> void:
 	var t: Dictionary = state(id)
 	var was: Dictionary = t["tame"].get(sp, {})
+	var gone_aid: int = int(kept.get(id, {}).get(sp, 0))
+	_drop_bags(was, animals.animals[gone_aid]["pos"] if animals != null and animals.animals.has(gone_aid) else (host._items[id]["pos"] if host._items.has(id) else Vector3.INF), id)   # G1 riding 2 S3: never lost
 	t["trust"].erase(sp)
 	t["tame"].erase(sp)
 	host._dirty = true
@@ -236,7 +246,7 @@ func forget(id: int, sp: String) -> void:
 	if animals != null and animals.animals.has(aid):
 		untie(animals.animals[aid])
 	elif bool(was.get("saddle", false)) and host._items.has(id):
-		_drop_tack({"saddled": true, "pos": host._items[id]["pos"]})   # not about just now: its saddle and bridle drop at the bowl
+		_drop_tack({"saddled": true, "saddle_kind": saddle_kind_of(was), "pos": host._items[id]["pos"]})   # not about just now: its saddle and bridle drop at the bowl
 
 	if kept.has(id):
 		kept[id].erase(sp)
@@ -251,6 +261,8 @@ func tick(delta: float, players: Array) -> void:
 
 	if _wait > 0.0 or host == null:
 		return
+
+	_check_riders()
 
 	_wait = 1.0
 	var now_tags: Dictionary = {}
@@ -484,6 +496,11 @@ func tether(a: Dictionary, id: int, at: Vector3, by: String) -> void:
 
 func untie(a: Dictionary) -> void:
 	unhook(a)   # gone wild or let go: its logs stay where they lie
+
+	if a.has("rider"):
+		dismount(int(a["rider"]), "")
+	if a.has("tame_bowl"):
+		_drop_bags(state(int(a["tame_bowl"]))["tame"].get(str(a["sp"]), {}), a["pos"], int(a["tame_bowl"]))   # its saddlebags too, with what they hold
 	_drop_tack(a)   # and its saddle and bridle drop beside it
 
 	if a.has("wild_temper"):
@@ -532,6 +549,7 @@ func _keep(id: int, it: Dictionary) -> void:
 
 			if bool(t["tame"][sp].get("saddle", false)):
 				animals.animals[made]["saddled"] = true   # made again (a restart, a visit): still saddled
+				animals.animals[made]["saddle_kind"] = saddle_kind_of(t["tame"][sp])
 			have[sp] = made
 
 	kept[id] = have
@@ -850,6 +868,18 @@ func tags_for(peer: int, at: Vector3) -> Array:
 		var r: Array = tagged[aid]
 		out.append([int(aid), int(r[0]), str(r[1]), str(r[2]), str(r[3]), int(r[4]), is_owner(animals.animals[aid], key), str(r[6]), str(r[7])])
 
+	for aid in animals.animals:   # G16 slice 2a: a named beast near shows its name (share 0: named, not tame; an older client draws share > 0 only)
+		var a: Dictionary = animals.animals[aid]
+		var named: String = str(a.get("named", ""))
+
+		if named == "" or named.begins_with("mine_guard:") or tagged.has(aid):   # a mine guardian has no name for players
+			continue
+
+		var q: Vector3 = a["pos"]
+
+		if Vector2(q.x - at.x, q.z - at.z).length() <= NAMED_TAG_M:
+			out.append([int(aid), 0, named, str(animals.species_def(str(a["sp"])).get("name", a["sp"])), "", int(a.get("level", 0)), false, "", ""])
+
 	return out
 
 
@@ -895,6 +925,9 @@ func name_animal(peer: int, aid: int, text: String) -> String:
 
 # animal_act ORDER / POSTURE / FEED (protocol 177) from `peer` on tame animal `aid`. Returns what the player is told ("" nothing).
 func act(peer: int, kind: String, aid: int, text: String) -> String:
+	if kind == "ride" and text == "open_bags":
+		bag_animal.erase(peer)   # a refused open never leaves an older animal's saddlebags to open in its place (the client asks right after)
+
 	if animals == null or not animals.animals.has(aid):
 		return ""
 
@@ -906,7 +939,10 @@ func act(peer: int, kind: String, aid: int, text: String) -> String:
 	var rec: Dictionary = state(int(a["tame_bowl"]))["tame"].get(str(a["sp"]), {})
 	var who: String = str(rec.get("name", "")) if str(rec.get("name", "")) != "" else "It"
 
-	if (kind in ["order", "attack", "hitch"] or (kind == "skid" and text == "attach")) and hungry(a):
+	if a.has("rider") and kind in ["order", "attack", "hitch", "skid"]:
+		return "%s has a rider." % who   # get off first (G1 riding)
+
+	if (kind in ["order", "attack", "hitch"] or (kind == "skid" and text == "attach") or (kind == "ride" and text == "mount")) and hungry(a):
 		return "%s is too hungry to listen." % who   # restless and not listening (Dave)
 
 	if kind == "attack":
@@ -1049,7 +1085,6 @@ func _ride_act(peer: int, a: Dictionary, rec: Dictionary, who: String, text: Str
 	if p == Vector3.INF or Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length() > float(cfg.get("name_reach_m", 5.0)):
 		return "Get closer to %s." % it_name
 
-	var saddle: int = host.table.number_of(str(rc.get("saddle", "riding_saddle")))
 	var bridle: int = host.table.number_of(str(rc.get("bridle", "leather_bridle")))
 	var inv = host.inventory_of(peer)
 
@@ -1060,27 +1095,51 @@ func _ride_act(peer: int, a: Dictionary, rec: Dictionary, who: String, text: Str
 		if bool(rec.get("bridle", false)):
 			return "Take the logging bridle off %s first." % it_name
 
-		if inv == null or inv.count_of(saddle) <= 0 or inv.count_of(bridle) <= 0:
-			return "You need a Riding saddle and a Leather - Bridle in your pack."
+		var kind: String = _saddle_in_pack(peer, inv)
+
+		if kind == "" or inv.count_of(bridle) <= 0:
+			return "You need a saddle and a Leather - Bridle in your pack."
+
+		var saddle: int = host.table.number_of(kind)
 
 		var before: Array = host._snapshot(inv)
 		inv.remove(saddle, 1)
 		inv.remove(bridle, 1)
 		host._send_changes(peer, inv, before)
-		rec["saddle"] = true
+		rec["saddle"] = true   # stays a bool: many places read it with bool()
+		rec["saddle_kind"] = kind   # G1 riding 2 S2: which saddle (missing in old saves = the Riding saddle)
 		a["saddled"] = true   # the row shows it (server_animals rows_near); the record keeps it over a restart (_keep)
+		a["saddle_kind"] = kind
 		host._dirty = true
 		return "%s wears the saddle and bridle." % who
 
+	if text == "mount":
+		return _mount(peer, a, rec, who)
+
+	if text in ["hang_bags", "take_bags", "open_bags"]:
+		return _bags_act(peer, a, rec, who, text)
+
+	if text == "dismount":
+		return "" if dismount(peer, "") else "You are not riding."
+
 	if text == "unsaddle":
+		if a.has("rider"):
+			return "%s has a rider." % who
+
 		if not bool(rec.get("saddle", false)):
 			return "%s wears no saddle." % who
 
+		if rec.has("bags"):
+			return "Take the saddlebags off first."
+
+		var off: String = saddle_kind_of(rec)
 		rec.erase("saddle")
+		rec.erase("saddle_kind")
 		a.erase("saddled")
+		a.erase("saddle_kind")
 		host._dirty = true
-		host.give(peer, saddle, 1)
-		host.give(peer, bridle, 1)
+		give_tack(peer, host.table.number_of(off))
+		give_tack(peer, bridle)
 		return "You take the saddle and bridle off %s." % it_name
 
 	return ""
@@ -1098,9 +1157,468 @@ func bowl_gone(id: int, it: Dictionary) -> void:
 		if bool(tame[sp].get("bridle", false)):
 			_drop_logging_bridle(animals.animals[aid]["pos"] if about else it["pos"])   # the record goes with the bowl (animals audit 3-3)
 
-		if bool(tame[sp].get("saddle", false)) and not about:
-			_drop_tack({"saddled": true, "pos": it["pos"]})
+		_drop_bags(tame[sp], animals.animals[aid]["pos"] if about else it["pos"])   # G1 riding 2 S3: the saddlebags, with what they hold
 
+		if bool(tame[sp].get("saddle", false)) and not about:
+			_drop_tack({"saddled": true, "saddle_kind": saddle_kind_of(tame[sp]), "pos": it["pos"]})
+
+
+# G1 riding 2 S2 (fun-stuff/G1_RIDING_2_PLAN.md rules 7-12; taming.json ride.saddles): the saddle a bowl record or a live animal wears,
+# by item id. A record saved before S2 has no saddle_kind: it wears a Riding saddle.
+func saddle_kind_of(rec: Dictionary) -> String:
+	return str(rec.get("saddle_kind", cfg.get("ride", {}).get("saddle", "riding_saddle")))
+
+
+# The saddle that goes on: the one in the player's hand if it is a saddle, else the first in ride.saddles order that the pack holds. "" none.
+func _saddle_in_pack(peer: int, inv) -> String:
+	if inv == null:
+		return ""
+
+	var kinds: Array = (cfg.get("ride", {}).get("saddles", {"riding_saddle": {}}) as Dictionary).keys().filter(func(k): return str(k) != "note")
+	var held: int = int(host.held_number(peer)) if host.has_method("held_number") else 0
+
+	for k in kinds:
+		if held != 0 and host.table.number_of(str(k)) == held:
+			return str(k)
+
+	for k in kinds:
+		if inv.count_of(host.table.number_of(str(k))) > 0:
+			return str(k)
+
+	return ""
+
+
+# Tack is never lost (rule 16): one piece to the player's pack; with no room give() drops it at their feet, and _keep_drops makes it stay.
+func give_tack(peer: int, number: int, item_inst: Dictionary = {}) -> void:
+	var was: bool = host._keep_drops
+	host._keep_drops = true
+	host.give(peer, number, 1, item_inst)
+	host._keep_drops = was
+
+
+# G1 riding 2 S3 saddlebags (fun-stuff/G1_RIDING_2_PLAN.md rules 13-18; taming.json ride.saddlebags). The bag hangs on the bowl's record
+# (rec.bags = the bag's instance data, its contents in "bag" as in a pack). text: hang_bags, take_bags, open_bags. Each move takes from one
+# place before it writes the other, in one server call (no copy).
+func _bags_act(peer: int, a: Dictionary, rec: Dictionary, who: String, text: String) -> String:
+	var bc: Dictionary = cfg.get("ride", {}).get("saddlebags", {})
+	var number: int = host.table.number_of(str(bc.get("item", "leather_saddlebags")))
+	var it_name: String = "it" if who == "It" else who
+	var p: Vector3 = host._peer_pos.get(peer, Vector3.INF)
+
+	if p == Vector3.INF or Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length() > float(bc.get("reach_m", 2.5)):
+		return "Stand right beside %s." % it_name
+
+	if rider_of.has(peer):
+		return "Get off first."
+
+	if text == "hang_bags":
+		if rec.has("bags"):
+			return "%s has saddlebags on." % who
+
+		if not bool(rec.get("saddle", false)):
+			return "Put a saddle on %s first." % it_name
+
+		if not (bc.get("hang_on", ["riding_saddle", "travellers_saddle"]) as Array).has(saddle_kind_of(rec)):
+			return "Saddlebags do not hang on a War saddle."
+
+		var inv = host.inventory_of(peer)
+		var slot: int = Array(inv.numbers).find(number) if inv != null else -1
+
+		if slot < 0:
+			return "You need Leather - Saddlebags in your pack."
+
+		var bag_inst: Dictionary = (inv.inst[slot] as Dictionary).duplicate(true) if inv.inst[slot] is Dictionary else {}
+		var before: Array = host._snapshot(inv)
+		inv.clear_slot(slot)
+		host._send_changes(peer, inv, before)
+		rec["bags"] = bag_inst
+		_note_bowl(int(a["tame_bowl"]))
+		return "The saddlebags hang on %s." % it_name
+
+	if not rec.has("bags"):
+		return "%s has no saddlebags." % who
+
+	if text == "take_bags":
+		if host.chest_viewer_of_bags(int(a["id"]), peer):
+			return "Someone is in the saddlebags."
+
+		var inv2 = host.inventory_of(peer)
+		var bag_inst2: Dictionary = rec["bags"]
+
+		if inv2 == null or int(host._fit(peer, inv2, number, 1, bag_inst2)) < 1:
+			return "No room in your pack."
+
+		rec.erase("bags")
+		_note_bowl(int(a["tame_bowl"]))
+		give_tack(peer, number, bag_inst2)
+		return "You take the saddlebags off %s." % it_name
+
+	bag_animal[peer] = int(a["id"])   # open_bags: the client asks for container SADDLEBAG_ID next (server_items _chest_of)
+	return ""
+
+
+# The saddlebags `peer` opened (SADDLEBAG_ID), as an inventory of their slots, or null: the animal is gone or not tame, the player is not its
+# owner or a clan mate, is out of reach, rides, or another player has them open (rule 15). Checked on every open, put and take.
+func saddlebag_box(peer: int):
+	var aid: int = int(bag_animal.get(peer, 0))
+	var a: Dictionary = animals.animals.get(aid, {}) if animals != null else {}
+
+	if a.is_empty() or not a.has("tame_bowl") or not is_owner(a, host.key_of(peer)) or rider_of.has(peer):
+		return null
+
+	var rec: Dictionary = state(int(a["tame_bowl"]))["tame"].get(str(a["sp"]), {})
+	var p: Vector3 = host._peer_pos.get(peer, Vector3.INF)
+
+	if not rec.has("bags") or p == Vector3.INF or Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length() > float(cfg.get("ride", {}).get("saddlebags", {}).get("reach_m", 2.5)):
+		return null
+
+	if host.chest_viewer_of_bags(aid, peer):
+		host._say(peer, "Someone is in the saddlebags.")
+		return null
+
+	return BagRules.open(host.table, saddlebags_number(), rec["bags"])
+
+
+# Writes an edited saddlebag inventory back on its record (server_items _end_bag_edit).
+func saddlebag_store(peer: int, bag) -> void:
+	var a: Dictionary = animals.animals.get(int(bag_animal.get(peer, 0)), {}) if animals != null else {}
+
+	if a.is_empty() or not a.has("tame_bowl"):
+		return
+
+	var rec: Dictionary = state(int(a["tame_bowl"]))["tame"].get(str(a["sp"]), {})
+
+	if rec.has("bags"):
+		var stored: Dictionary = BagRules.store(bag, rec["bags"])
+
+		if stored != rec["bags"]:
+			rec["bags"] = stored
+			_note_bowl(int(a["tame_bowl"]))
+
+
+func saddlebags_number() -> int:
+	return host.table.number_of(str(cfg.get("ride", {}).get("saddlebags", {}).get("item", "leather_saddlebags")))
+
+
+# The saddlebags on a record drop at `at` with what they hold, and never despawn (tack is never lost). Vector3.INF: nowhere known, kept.
+func _drop_bags(rec: Dictionary, at: Vector3, bowl: int = 0) -> void:
+	if not rec.has("bags") or at == Vector3.INF:
+		return
+
+	var inst: Dictionary = rec["bags"]
+	rec.erase("bags")
+	host.drop_in_world(saddlebags_number(), 1, at + Vector3(0.0, 0.0, -0.6), 0, host.CLEARED_LIFETIME_S, NAN, NAN, "", inst)
+	_note_bowl(bowl)
+
+
+# A bowl's record changed (saddlebags hung, taken, edited, dropped or aged): its area is written with the next save, as the pack is, so a hard
+# stop never keeps the bags in two places or in none.
+func _note_bowl(bowl: int) -> void:
+	host._dirty = true
+
+	if host._items.has(bowl):
+		host._save_note(bowl)
+
+
+# Every record's saddlebags age their food as a pack does at the bowl (rule 18; server_items spoil pass). units_at: (place, at) -> units.
+func spoil_saddlebags(units_at: Callable) -> bool:
+	var any: bool = false
+
+	for id in bowls:
+		if not host._items.has(id) or not host._items[id].get("struct", {}).has("taming"):
+			continue
+
+		var tame: Dictionary = host._items[id]["struct"]["taming"].get("tame", {})
+
+		for sp in tame:
+			if tame[sp].has("bags"):
+				var holder: Array = []
+				var units: int = int(units_at.call("pack", host._items[id]["pos"]))
+
+				if units > 0 and host._spoil_bag(saddlebags_number(), tame[sp]["bags"], units, holder):
+					tame[sp]["bags"] = holder[0]
+					_note_bowl(int(id))
+					any = true
+
+	return any
+
+
+# A rule of the saddle `a` wears (ride.saddles[kind][key]), `default` when it has none.
+func saddle_rule(a: Dictionary, key: String, default: Variant) -> Variant:
+	return (cfg.get("ride", {}).get("saddles", {}) as Dictionary).get(saddle_kind_of(a), {}).get(key, default)
+
+
+# Riding (G1 slice 2; PLAN.md rules 1, 4, 6): a saddled tame horse or donkey of yours carries you. Its order becomes "stay", so it never walks
+# home or is lost far from its bowl while ridden, and stands where you got off. The rider's client moves the body at the animal's pace and
+# the animal follows the rider's reported spot (ridden_step).
+func _mount(peer: int, a: Dictionary, rec: Dictionary, who: String) -> String:
+	if not bool(rec.get("saddle", false)):
+		return "Put the saddle and bridle on %s first." % ("it" if who == "It" else who)
+
+	if a.has("rider"):
+		return "%s has a rider." % who
+
+	if a.has("hitched") or a.has("skid"):
+		return "%s is working." % who
+
+	if rider_of.has(peer) or host._rafts.raft_of.has(peer) or int(host._carts.puller_of.get(peer, 0)) != 0 or host.shoulder_count(peer) > 0:
+		return "Your hands are full."
+
+	if Vector2(host._peer_pos.get(peer, Vector3.INF).x - a["pos"].x, host._peer_pos.get(peer, Vector3.INF).z - a["pos"].z).length() > float(cfg.get("ride", {}).get("mount_m", 2.5)) or absf(host._peer_pos.get(peer, Vector3.INF).y - 0.9 - float(a["pos"].y)) > 1.0:
+		return "Stand right beside %s." % ("it" if who == "It" else who)   # no long snap onto it (R-CORE: no teleporting or sliding)
+
+	a["rider"] = peer
+	a["rider_hp"] = float(a.get("hp", 0.0))
+	a["state"] = 0   # GRAZE: standing or walking under its rider, never lying, drinking or hunched
+	for k in ["drinking", "tame_drink", "bedded", "hunch", "sheltered", "greet_peer", "beg_peer", "attack_id"]:
+		a.erase(k)
+	rider_of[peer] = int(a["id"])
+	_order(a, "stay", peer)
+	_send_riding(peer, int(a["id"]))
+	_rest_wind(a)
+	_send_wind(peer, not bool(a.get("blown", false)))   # every mount: a client that rejoined with a stale flag is put right
+	host.goal_event_of_key(host.key_of(peer), "animal_ridden", str(a["sp"]))   # the goal "Ride a horse or donkey" (G1 riding 2 S4)
+	return "You ride %s." % ("it" if who == "It" else who)
+
+
+# Gets `peer` off the animal they ride: it stays where it is, saddled. why: what they are told ("" none). True when they were riding.
+func dismount(peer: int, why: String) -> bool:
+	if not rider_of.has(peer):
+		return false
+
+	var aid: int = int(rider_of[peer])
+	rider_of.erase(peer)
+
+	if animals != null and animals.animals.has(aid):
+		var a: Dictionary = animals.animals[aid]
+		a.erase("rider")
+		a.erase("rider_hp")
+		a.erase("wind_at")
+		a["wind_ms"] = _ms()   # it rests from here (_rest_wind at the next mount)
+		a["moving"] = false
+
+		if a.has("tame_bowl"):
+			_order(a, "stay", peer)   # stands where you got off
+
+	_send_riding(peer, 0)
+
+	if why != "":
+		host._say(peer, why)
+
+	return true
+
+
+# The look rig's ride (ACT_ADMIN_RIDE, admin only, --shot-ride): a `sp` spawned at `at`, tamed to `peer` at a new Food bowl beside it by
+# the real _tame, fed today, given a Riding saddle and a Leather - Bridle, saddled and mounted by the real _ride_act. Returns what happened.
+func admin_ride(peer: int, at: Vector3, sp: String) -> String:
+	if animals == null:
+		return "admin ride: no animals"
+
+	animals._spawning_young = true   # one grown animal, no young along (as _keep)
+	var aid: int = int(animals.spawn(sp, at.x, at.z, true))
+	animals._spawning_young = false
+
+	if aid == 0 or not animals.animals.has(aid):
+		return "admin ride: no %s spawned at %s" % [sp, str(at)]
+
+	var bowl: int = host._next_id
+	host._next_id += 1
+	var uid: int = host._next_uid
+	host._next_uid += 1
+	host._chests[uid] = host._new_store("food_bowl")
+	var bowl_at: Vector3 = at + Vector3(28.0, 0.0, 0.0)
+	var bowl_y: float = float(host.ground_height.call(bowl_at.x, bowl_at.z)) if host.ground_height.is_valid() else NAN
+	bowl_at.y = bowl_y if not is_nan(bowl_y) else at.y   # on the ground there, not at the rider's height
+	var entry: Dictionary = {"number": host.table.number_of("food_bowl"), "count": 1, "pos": bowl_at, "left": 1.0e9, "struct": {"kind": "food_bowl", "yaw": 0.0, "owner": host.key_of(peer), "uid": uid}}
+	host._items[bowl] = entry   # 28 m off: out of the riding pictures (Lane B on #2842 took the bowl at 3 m for a loose saddle), inside its 30 m roam
+	host._grid_add(bowl, entry)   # notes the feeder
+	var a: Dictionary = animals.animals[aid]
+	_tame(bowl, a, host.key_of(peer))
+	var rec: Dictionary = state(bowl)["tame"].get(sp, {})
+	rec["fed_day"] = _today()
+	host.give(peer, host.table.number_of(str(cfg.get("ride", {}).get("saddle", "riding_saddle"))), 1)
+	host.give(peer, host.table.number_of(str(cfg.get("ride", {}).get("bridle", "leather_bridle"))), 1)
+	var saddled: String = _ride_act(peer, a, rec, "It", "saddle")
+	var mounted: String = _ride_act(peer, a, rec, "It", "mount")
+	return "admin ride: %s %d at %s: %s / %s" % [sp, aid, str(a["pos"]), saddled, mounted]
+
+
+# Horse wind (G1 riding 2; fun-stuff/G1_RIDING_2_PLAN.md rules 1-6, 19-20; taming.json ride.wind). A ridden animal has wind 0..100. Once a
+# second (_check_riders) the server measures the ground it covered: above canter_over x its walk pace it canters and loses 100 / canter_s
+# (/ the rider's Riding factor); standing it gains stand_gain, walking walk_gain. At 0 it is blown: ride_wind(false), and the client's pace
+# (RideRules) gives the walk until back_at. The client moves the rider, so a changed client could canter on: that is logged, as on foot.
+func _wind_step(peer: int, a: Dictionary) -> void:
+	var wc: Dictionary = cfg.get("ride", {}).get("wind", {})
+	var sp: String = str(a["sp"])
+	var at: Vector3 = a["pos"]
+	var now: int = _ms()
+	var was: Vector3 = a.get("wind_at", at)
+	var dt: float = clampf(float(now - int(a.get("wind_t", now - 1000))) / 1000.0, 0.5, 3.0)   # the real time since the last check (a server hitch is not a canter)
+	a["wind_at"] = at
+	a["wind_t"] = now
+	var d: float = Vector2(at.x - was.x, at.z - was.z).length()
+	var pace: Array = RideRules.PACE.get(sp, RideRules.PACE["horse"])
+	var wind: float = float(a.get("wind", 100.0))
+	var cantering: bool = d > float(pace[0]) * float(wc.get("canter_over", 1.25)) * dt
+
+	if cantering:
+		var skill: float = maxf(float(host.skill_factor(peer, "ride")), 1.0) if host.has_method("skill_factor") else 1.0
+		wind -= 100.0 / maxf(float(wc.get("canter_s", {}).get(sp, 180.0)), 1.0) * dt / skill * float(saddle_rule(a, "wind_cost", 1.0))   # Traveller's x0.75, War x1.15
+	elif d < float(wc.get("stand_m", 0.5)) * dt:
+		wind += float(wc.get("stand_gain", 2.0)) * dt
+	else:
+		wind += float(wc.get("walk_gain", 1.0)) * dt
+
+	wind = clampf(wind, 0.0, float(wc.get("hungry_max", 50.0)) if hungry(a) else 100.0)
+	a["wind"] = wind
+	var noun: String = "donkey" if sp == "donkey" else "horse"
+
+	if wind >= float(wc.get("back_at", 30.0)):
+		a.erase("tired_said")
+	elif wind <= float(wc.get("tired_at", 20.0)) and wind > 0.0 and not a.has("tired_said") and not bool(a.get("blown", false)):
+		a["tired_said"] = true
+		host._say(peer, str(wc.get("say_tired", "Your %s is tiring.")) % noun)
+
+	if wind <= 0.0 and not bool(a.get("blown", false)):
+		a["blown"] = true
+		a["blown_ms"] = now   # the rider's client hears of it a moment later: no log in the first 2 s
+		a["tired_said"] = true
+		_send_wind(peer, false)
+		host._say(peer, str(wc.get("say_blown", "Your %s is blown. It can only walk.")) % noun)
+	elif bool(a.get("blown", false)) and wind >= float(wc.get("back_at", 30.0)):
+		a.erase("blown")
+		a.erase("blown_logged")
+		_send_wind(peer, true)
+		host._say(peer, str(wc.get("say_back", "Your %s has its wind back.")) % noun)
+	elif bool(a.get("blown", false)) and cantering and not a.has("blown_logged") and now - int(a.get("blown_ms", 0)) > 2000:
+		a["blown_logged"] = true
+		print("[ride] peer %d cantered a blown %s (%.1f m in %.1f s)" % [peer, sp, d, dt])   # log only (the client moves the rider; speed_watch logs above 13.5 m/s only)
+
+	_ride_practice(peer, a, minf(d, float(pace[1]) * float(wc.get("km_cap", 1.5)) * dt), dt)
+
+
+# Riding practice (skills.json system.riding): every every_s seconds in the saddle that covered min_m is one practice of actions.ride.
+func _ride_practice(peer: int, a: Dictionary, d: float, dt: float) -> void:
+	var rs: Dictionary = host._skills_cfg.get("system", {}).get("riding", {}) if "_skills_cfg" in host else {}
+	a["ride_s"] = float(a.get("ride_s", 0.0)) + dt
+	a["ride_m"] = float(a.get("ride_m", 0.0)) + d
+	_ride_km(peer, a, d)
+
+	if float(a["ride_s"]) < float(rs.get("every_s", 20.0)):
+		return
+
+	if float(a["ride_m"]) >= float(rs.get("min_m", 20.0)) and host.has_method("practice"):
+		host.practice(peer, "ride")
+
+	a["ride_s"] = 0.0
+	a["ride_m"] = 0.0
+
+
+# G1 riding 2 S4: the goal event ride_km once for each whole km ridden (the Mission "Ride far"). `d` is capped already (km_cap x canter
+# pace a second), so an admin move or a lag catch-up never counts. The part km stays on the animal for the next ride.
+func _ride_km(peer: int, a: Dictionary, d: float) -> void:
+	a["km_m"] = float(a.get("km_m", 0.0)) + d
+
+	while float(a["km_m"]) >= 1000.0:
+		a["km_m"] = float(a["km_m"]) - 1000.0
+
+		if host.has_method("_goal_event"):
+			host._goal_event(peer, "ride_km", str(a.get("sp", "")))
+
+
+# At mount: an animal nobody rode rested at stand_gain a second since it was got off (no tick runs for animals nobody rides).
+func _rest_wind(a: Dictionary) -> void:
+	var wc: Dictionary = cfg.get("ride", {}).get("wind", {})
+
+	if a.has("wind_ms"):
+		var rested: float = float(_ms() - int(a["wind_ms"])) / 1000.0
+		a["wind"] = minf(float(a.get("wind", 100.0)) + rested * float(wc.get("stand_gain", 2.0)), 100.0)
+		a.erase("wind_ms")
+
+	if float(a.get("wind", 100.0)) >= float(wc.get("back_at", 30.0)):
+		a.erase("blown")
+
+	a.erase("blown_logged")
+	a["wind_at"] = a["pos"]   # the first check measures from the mount, not from nothing
+	a["wind_t"] = _ms()
+
+
+func _ms() -> int:
+	return int(clock_ms.call()) if clock_ms.is_valid() else Time.get_ticks_msec()
+
+
+func _send_wind(peer: int, ok: bool) -> void:
+	if send_ride_wind.is_valid():
+		send_ride_wind.call(peer, ok)
+
+
+# A rider who left the game: off, with nothing sent to them (server_items peer_left).
+func rider_left(peer: int) -> void:
+	var keep: Callable = send_riding
+	send_riding = Callable()
+	dismount(peer, "")
+	send_riding = keep
+
+
+func _send_riding(peer: int, aid: int) -> void:
+	if send_riding.is_valid():
+		send_riding.call(peer, aid)
+
+
+const FEET_BELOW_MIDDLE_M := 0.9   # a reported player position is the standing body's middle (stance.gd SHAPE_HEIGHT STAND / 2)
+
+
+# Each tick (server_animals): a ridden animal stands on the ground under its rider's reported spot and faces the way the rider's body faces
+# (players' yaw: rotation.y, a node faces -Z). No AI step. Too far from it (a respawn, an admin move): the rider is off.
+func ridden_step(a: Dictionary) -> void:
+	var peer: int = int(a["rider"])
+	var p: Vector3 = host._peer_pos.get(peer, Vector3.INF)
+	a["acc"] = 0.0
+
+	if p == Vector3.INF or Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length() > float(cfg.get("ride", {}).get("leave_m", 15.0)):
+		dismount(peer, "")
+		return
+
+	var was: Vector3 = a["pos"]
+	a["pos"] = Vector3(p.x, p.y - FEET_BELOW_MIDDLE_M, p.z)   # the rider's feet: on a floor or a bridge as on the ground
+	a["heading"] = -float(host.yaw_of.call(peer)) - PI * 0.5 if host.yaw_of.is_valid() else float(a["heading"])
+	var moved: bool = Vector2(p.x - was.x, p.z - was.z).length() > 0.01
+
+	if moved:
+		a["moved_ms"] = Time.get_ticks_msec()
+
+	a["moving"] = moved
+
+
+# Once a second: riders who left, fainted or were knocked down, whose animal is gone, wild, struck or in deep water, get off (PLAN.md rule 5).
+func _check_riders() -> void:
+	var rc: Dictionary = cfg.get("ride", {})
+
+	for peer in rider_of.keys():
+		var aid: int = int(rider_of[peer])
+		var a: Dictionary = animals.animals.get(aid, {}) if animals != null else {}
+
+		if a.is_empty() or not a.has("tame_bowl") or int(a.get("rider", 0)) != int(peer) or not host._peer_key.has(peer):
+			dismount(peer, "")
+			continue
+
+		if int(host._strain.get(peer, {}).get("state", 0)) >= 2 or host.knock.down(peer):
+			dismount(peer, "You fall off.")
+			continue
+
+		if float(a.get("hp", 0.0)) < float(a.get("rider_hp", 0.0)) - 0.01 and not bool(saddle_rule(a, "keeps_on_hit", false)):
+			dismount(peer, "It shies and throws you off.")   # a War saddle holds its rider fast
+			continue
+
+		a["rider_hp"] = float(a.get("hp", 0.0))   # healed since: the next hit counts from here
+		_wind_step(peer, a)
+
+		var deep: float = float(rc.get("deep_m", {}).get(str(a["sp"]), 1.0))
+		var depth: float = float(host.water_depth_at.call(a["pos"])) if host.water_depth_at.is_valid() else 0.0
+		var gy: float = float(host.ground_height.call(a["pos"].x, a["pos"].z)) if host.ground_height.is_valid() else NAN
+
+		if depth > deep and (is_nan(gy) or float(a["pos"].y) < gy + depth - 0.2):   # in the water, not on a bridge or a deck over it
+			dismount(peer, "The water is too deep to ride.")
 
 # A Logging bridle drops at `at` and never despawns (Vector3.INF: nowhere known, nothing drops).
 func _drop_logging_bridle(at: Vector3) -> void:
@@ -1117,8 +1635,10 @@ func _drop_tack(a: Dictionary) -> void:
 		return
 
 	var rc: Dictionary = cfg.get("ride", {})
+	var kind: String = saddle_kind_of(a)
 	a.erase("saddled")
-	host.drop_in_world(host.table.number_of(str(rc.get("saddle", "riding_saddle"))), 1, a["pos"] + Vector3(0.6, 0.0, 0.0), 0, host.CLEARED_LIFETIME_S)   # never despawns
+	a.erase("saddle_kind")
+	host.drop_in_world(host.table.number_of(kind), 1, a["pos"] + Vector3(0.6, 0.0, 0.0), 0, host.CLEARED_LIFETIME_S)   # never despawns
 	host.drop_in_world(host.table.number_of(str(rc.get("bridle", "leather_bridle"))), 1, a["pos"] + Vector3(-0.6, 0.0, 0.0), 0, host.CLEARED_LIFETIME_S)
 	host._dirty = true
 

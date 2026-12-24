@@ -1,4 +1,5 @@
 extends Node
+const RideRules := preload("res://src/shared/ride_rules.gd")
 const TOWN_BOARD_LABEL := "Town job board"   # the job board sign's name (town.json board.label)
 const PieceLook := preload("res://src/client/piece_look.gd")
 const BuildStamp := preload("res://src/shared/build_stamp.gd")
@@ -63,6 +64,7 @@ const YOUNG_BUSH_SCALE := 0.5   # Dave 11 Dec 2026: a blueberry's first summer, 
 const TrackLook := preload("res://src/client/track_look.gd")   # boot prints to a bandit camp's pit
 const KEY_FILE := "user://player_key.txt"
 const STUCK_ARROW_BACK_M := 0.22         # an arrow stuck in a tree: its middle this far (model metres) back from the hit along its flight, the point just in the bark
+const HIVE_HANG_M := 0.7              # a wild hive on its trunk is drawn this much lower than a loose look, so its combs hang round the row spot (review of #2969, 24 Dec 2026)
 const BASIC_DROP_SCALE := 1.8           # loose items with a stage-one look (basic_look.gd) are drawn this much bigger so they show in the grass
 const BIG_MODEL_M := 0.45                # a loose item model longer than this is drawn at its real size, not BASIC_DROP_SCALE (saddles, wheels, armour)
 const MAX_FIRE_LIGHTS := 32             # Dave 18 Nov 2026: a fire always lights its ground, at any distance; was 1 to 3 by quality, so a fire went dark once 3 nearer lights (fires, lanterns, lit stations) took the slots. Shadowless omnis, culled by the engine off screen
@@ -343,6 +345,7 @@ var plant_hint: String = ""            # set by the harvest prompt (harvest.gd)
 var _crafting: int = 0                # recipe at the head of the server's queue (0 none); the work sounds follow it
 var craft_entries: Array = []          # the server's crafting queue: [[recipe, crafts left], ...], head first
 var _craft_head_end_msec: int = 0      # when the head craft finishes (from the server's time left)
+var _craft_wait: int = 0               # why the head craft waits (server_items CRAFT_WAIT_*; 0 = it runs): craft_queue.gd shows it in place of the countdown
 var _queue_box: VBoxContainer
 var _queue_head_button: Button
 var _queue_next_msec: int = 0
@@ -401,6 +404,11 @@ func setup(terrain_net, hud_layer: CanvasLayer, world_root: Node3D, player_posit
 	net.craft_stock_received.connect(_on_craft_stock)
 	net.cart_pull_received.connect(func(id: int, pace_dms: int): pulling_id = id; pull_pace_mps = float(pace_dms) / 10.0)
 	net.raft_captain_received.connect(func(id: int): captain_raft_id = id)
+	net.riding_received.connect(func(id: int):
+		riding_id = id
+		if id == 0:
+			RideRules.blown = false)   # G1 riding (protocol 199): terrain_client rides it; off the animal, nothing is blown
+	net.ride_wind_received.connect(func(ok: bool): RideRules.blown = not ok)   # G1 riding 2 (protocol 200): a blown animal only walks (RideRules.pace)
 	net.sharpening_received.connect(func(how: int, slot: int): sharpen_how = how; sharpen_slot = slot)
 	net.items_moved_received.connect(_on_items_moved)
 	net.logs_moved_received.connect(_on_logs_moved)
@@ -714,6 +722,9 @@ func register_interactable(interactable_name: String, priority: int, probe: Call
 func current_interaction() -> Dictionary:
 	if captain_raft_id != 0:   # at the tiller: E only lets go (LOG_RAFT.md 5.3)
 		return {"kind": "structure", "prompt": "Press E to let go of the tiller (W and S: sail, A and D: steer, X: anchor)", "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_RAFT, 0, RAFT_LEAVE, 0, Vector3.ZERO)}
+
+	if riding_id != 0:   # in the saddle: E only gets off (G1 riding, PLAN.md rule 6)
+		return {"kind": "structure", "prompt": "Press E to get off (W: walk, Shift: canter, A and D: turn)", "tap": func(): net.animal_act.rpc_id(1, Net.ANIMAL_RIDE, riding_id, "dismount")}
 
 	if pulling_id != 0:   # both hands on the handle: E only lets go (catalog Phase 10)
 		return {"kind": "structure", "prompt": "Press E to let go of the %s" % str(_structure_by_state(int(_world.get(pulling_id, {}).get("state", -1))).get("vehicle", {}).get("noun", "cart")), "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_CART, 0, CART_RELEASE, 0, Vector3.ZERO)}
@@ -3050,6 +3061,7 @@ const GLIDE_RATE := 10.0  # per second: a moved cart covers most of the way to i
 var pulling_id: int = 0          # cart_pull: the cart this player holds the handle of, 0 none
 var raft_ids: Dictionary = {}    # world id -> true: the Log rafts this client has been sent (gone ones are dropped where they are read)
 var captain_raft_id: int = 0     # raft_captain: the Log raft whose tiller this player holds, 0 none (terrain_client sails it)
+var riding_id: int = 0           # riding (protocol 199): the animal this player rides, 0 none (terrain_client rides it, animal_view draws it under the body)
 var pull_pace_mps: float = 0.0   # and its pace: the walk is capped there (terrain_client)
 var _gliding: Dictionary = {}    # world id -> true while its node is still on the way to its place
 var sharpen_how: int = 0         # sharpening (protocol 186): the player's own sharpening job, 0 none, 1 whetstone, 2 grindstone (status strip, sound)
@@ -3578,6 +3590,15 @@ func held_container_slot() -> int:
 func held_container_has_room() -> bool:
 	var slot: int = held_container_slot()
 	return slot >= 0 and inventory.wear[slot] < container_cap(slot)
+
+
+# A water container anywhere in the pack with room (QA #187: at open water, once you have drunk your fill, the server fills it).
+func pack_container_has_room() -> bool:
+	for slot in inventory.slot_count:
+		if container_cap(slot) > inventory.wear[slot]:
+			return true
+
+	return false
 
 
 func held_container_has_water() -> bool:
@@ -4392,7 +4413,11 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 
 		if state == 0 and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("hive"):
 			_world[id]["hive"] = true   # a wild hive on a tree trunk (wild bees, Dave 18 Dec 2026): it hangs where it is, never snapped down; bees about it
-			node.add_child(_hive_bees())
+			var bees: Node3D = _hive_bees()
+			bees.position.y = 0.2   # about the combs' middle (comb_hive rises from its origin)
+			node.add_child(bees)
+			node.rotation.y = -float((row[5] as Dictionary).get("rot_y", 0.0))   # its back (-x, basic_look "comb_hive") on the bark: the server hangs it at Vector2.from_angle(rot_y) off the trunk, in x and z
+			node.position.y -= HIVE_HANG_M   # the combs rise from the mesh origin (so a dropped hive lies on the ground); hung, they hang round the row spot, where E aims
 
 		if state == 0 and _is_log(int(row[1])) and int(row[2]) >= 2:
 			_world[id]["log_pile"] = true   # a log pile (LogPile): lies still along its first log's turn, drawn by _refresh_pile
@@ -6173,7 +6198,7 @@ func _roll_tick(delta: float, now: int) -> void:
 			for id in _rows_near(here, ROLL_TRIGGER_M):
 				var entry: Dictionary = _world[id]
 
-				if int(entry["state"]) != 0 or entry.get("log", false) or entry.get("pile", false) or int(entry["count"]) > 5 or _rolling.has(id) or _gliding.has(id) or _falling.has(id) or (entry["node"] as Node3D).has_meta("rest_dy"):   # an item model (rest_dy) is made lying as it should and is not kicked over (Lane A pictures 12 Dec 2026: boots soles up); a log is a body in the server's physics (pushed by walking into it, walker_logs); a falling piece is moved by _swing_down
+				if int(entry["state"]) != 0 or entry.get("log", false) or entry.get("pile", false) or int(entry["count"]) > 5 or _rolling.has(id) or _gliding.has(id) or _falling.has(id) or entry.has("hive") or (entry["node"] as Node3D).has_meta("rest_dy"):   # an item model (rest_dy) is made lying as it should and is not kicked over (Lane A pictures 12 Dec 2026: boots soles up); a log is a body in the server's physics (pushed by walking into it, walker_logs); a falling piece is moved by _swing_down
 					continue
 
 				var apart: Vector2 = Vector2(entry["pos"].x - here.x, entry["pos"].z - here.z)
@@ -9413,6 +9438,10 @@ func _start_craft(number: int, count: int = 1, variant: int = 0) -> void:
 	if not _can_craft(number):
 		return
 
+	if riding_id != 0:   # both hands on the reins (G1 riding): get off first
+		_on_notice("You cannot craft in the saddle. Press E to get off first.")
+		return
+
 	for item in recipes.recipe(number).get("identify", []):
 		if knowledge != null and not knowledge.is_known("i%d" % item):
 			_on_notice("You are not sure what %s really is. Press %s for inspection mode and hover it before you use it." % [table.sentence_name(item), KeyBindings.shown_key("inspect")])
@@ -9436,7 +9465,8 @@ func report_fall(drop_m: float, _severity: float = 0.0) -> void:
 func _on_craft_queue(entries: Array, left_ms: int) -> void:
 	craft_entries = entries
 	_crafting = int(entries[0][0]) if not entries.is_empty() else 0
-	_craft_head_end_msec = Time.get_ticks_msec() + left_ms
+	_craft_wait = -left_ms if left_ms < 0 else 0   # a negative time names why the head waits (client audit 23 Dec 2026 C5)
+	_craft_head_end_msec = Time.get_ticks_msec() + maxi(left_ms, 0)
 	_queue_part.rebuild()
 
 

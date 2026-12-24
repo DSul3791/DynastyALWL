@@ -1160,6 +1160,22 @@ func _ready() -> void:
 	items.crush_animal = func(id: int, share: float) -> void:   # a falling boulder (server_items _boulder_fell): share 1 kills
 		if animals.animals.has(id):
 			animals.damage(id, maxf(float(animals.animals[id]["hp"]) * share, 0.01), -1, "boulder")
+	items.npcs_near = func(point: Vector3, radius: float) -> Array:   # a falling tree or boulder (server_items _land_fall, _boulder_fell): NPC same rules (Dave 23 Dec 2026)
+		var found: Array = []
+
+		for id in npcs.npcs:
+			var npc: Dictionary = npcs.npcs[id]
+
+			if bool(npc.get("dormant", false)) or not bool(npc.get("placed", true)) or bool(npc.get("hidden", false)) or bool(npc.get("away", false)) or bool(npc.get("inside", false)) or npc.has("ghost"):
+				continue   # as ServerNpcs.rows_near: not standing in the world; a ruin's ghost has no body
+
+			if Vector2(npc["pos"].x - point.x, npc["pos"].z - point.z).length() <= radius:
+				found.append([str(id), npc["pos"], float(npc.get("hp", 100.0))])
+
+		return found
+	items.hurt_npc = func(id: String, amount: float, out_s: float) -> void:
+		npcs.hit_npc(id, amount)
+		npcs.knock_out(id, out_s)   # a boulder's crush or big-drop glance knocks it out as a player (NPC same rules)
 	animals.snare_pass = func(id, sp, from, to): items.animal_passed(id, sp, from, to)
 	items.trail_strength = func(x, z): return trails.strength_at(x, z)
 	items.trail_cells = func(c, r, lo): return trails.worn_cells(c, r, lo)   # the town hunter's snare line (server_town T4a)
@@ -1324,6 +1340,8 @@ func _ready() -> void:
 	items.coops.animals = animals   # chicken coops (Dave 2 Dec 2026): their hens walk about them as chickens
 	items.coops.ground_ready = func(x, z): return generator.tile_cached(x, z)
 	items.taming.animals = animals   # Food bowls (Dave 2 Dec 2026): taming by feeding
+	items.taming.send_riding = func(peer, id): net.riding.rpc_id(peer, id)   # G1 riding (protocol 195)
+	items.taming.send_ride_wind = func(peer, ok): net.ride_wind.rpc_id(peer, ok)   # G1 riding 2 (protocol 197): blown / wind back
 	items.taming.ground_ready = func(x, z): return generator.tile_cached(x, z)
 	animals.taming = items.taming
 	talkers = TalkersScript.new()   # the dragons that talk (R-CREATURE-DRAGON-TALK)
@@ -2200,6 +2218,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	dialogue.peer_left(peer_id)
 	if town_work != null:
 		town_work.board.peer_left(peer_id)   # its page state for this peer
+		town_work.admin_talk.peer_left(peer_id)   # Tom's ledger and work list page for this peer
 		town_work.healer.peer_left(peer_id)   # its open cure offers for this peer (restart audit 23 Dec 2026: never called)
 	if talkers != null:
 		talkers.peer_left(peer_id)
@@ -4025,7 +4044,8 @@ func _bury_find(center: Vector3, radius: float) -> Array:
 				var id: int = all["ids"][n]
 				var species: Dictionary = flora.placer._by_id.get(id >> 16, {})
 
-				if species.is_empty() or int(species["kind"]) == PlacerScript.KIND_TREE:
+				# A sapling (under SAPLING_M, no trunk) goes as a plant does in a dig or fill (QA #197); a taller tree left in the air by a cut falls (server_items _fell_floating).
+				if species.is_empty() or (int(species["kind"]) == PlacerScript.KIND_TREE and float(all["heights"][n]) >= PlacerScript.SAPLING_M):
 					continue
 
 				var at: Vector3 = all["positions"][n]
@@ -4254,7 +4274,7 @@ func _on_admin_place(peer: int, kind: String, pos: Vector3, arg: String) -> void
 	elif kind == "carcass":
 		items.make_carcass(arg, pos)
 	elif kind == "town":
-		net.notice.rpc_id(peer, town_work.admin_act(items.key_of(peer), pos))   # Ctrl+Shift+T: plant a town flag, or set the town hall and hire the staff
+		net.notice.rpc_id(peer, town_work.admin_act(items.key_of(peer), pos))   # Ctrl+Shift+T: plant a town flag; before Pax picks the hall site, set the hall; else the town report
 
 
 # A small file written whole and taken away again: a read-only store, or one with no room for a save, stops the start with a clear line

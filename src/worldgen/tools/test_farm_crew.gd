@@ -81,10 +81,11 @@ func _init() -> void:
 	var lot: Dictionary = t["jobs"][0]
 	var job: Dictionary = t["jobs"][1]
 	check(str(lot["kind"]) == "lot" and int(lot["prio"]) == 480 and str(job["kind"]) == "farm" and (job["after"] as Array).has(str(lot["id"])), "the field's lot first (prio 480), the farm after it")
-	check(TownScript._job_role("farm") == "farmer" and town._role_classes("farmer").has("hoe") and town._role_classes("farmer").has("sickle"), "the farm is the farmer's; his tools are the hoe and the sickle")
+	check(TownScript._job_role("farm") == "farmer" and town._role_classes("farmer").has("hoe") and town._role_classes("farmer").has("sickle")
+		and town._role_classes("farmer").has("hammer"), "the farm is the farmer's; his tools are the hoe, the sickle and a hammer for his beehives (NPC same rules)")
 
 	# 2. Till: one block a step, the town's own.
-	town.staff["town_9_npc9"] = {"id": "town_9_npc9", "role": "farmer", "tools": [{"id": "copper_sickle", "class": "sickle", "uses": 1100.0}, {"id": "wooden_hoe", "class": "hoe", "uses": 2025.0}]}
+	town.staff["town_9_npc9"] = {"id": "town_9_npc9", "role": "farmer", "tools": [{"id": "copper_sickle", "class": "sickle", "uses": 1100.0}, {"id": "wooden_hoe", "class": "hoe", "uses": 2025.0}, {"id": "stone_hammer", "class": "hammer", "uses": 4350.0}]}
 	job["workers"] = ["town_9_npc9"]
 	job["stock"] = {"turnip_seeds": 3000, "wheat": 6400}
 	town._farm_step(t, job)
@@ -92,6 +93,8 @@ func _init() -> void:
 	var blocks: Array = farms[0]["blocks"]
 	check(blocks.size() == 2 and int(blocks[0]) != 0 and int(blocks[1]) != 0 and int(blocks[0]) != int(blocks[1]), "two blocks tilled (%s)" % str(blocks))
 	check(items.crew_cells(int(blocks[0]), "town_9").size() == 100 and items.crew_cells(int(blocks[0]), "town_10").is_empty(), "100 square metres each, owned by the town")
+	var hoe_left: float = float((town.staff["town_9_npc9"]["tools"] as Array).filter(func(tool): return str(tool["class"]) == "hoe")[0]["uses"])
+	check(is_equal_approx(hoe_left, 2023.0), "NPC same rules: each block till wears the hoe once, as a player's (%.1f of 2025 left)" % hoe_left)
 
 	# 3. Winter: nothing sown; spring: turnips on one block, wheat on the other.
 	town._farm_step(t, job)   # idle: no clay for a Bee smoker's pot (T3d), so the bees wait, and nothing to sow in winter
@@ -99,12 +102,33 @@ func _init() -> void:
 	season[0] = "spring"
 	job.erase("blocked_day")
 
-	for _n in 30:
+	var stand0: Vector2 = town._farm_stand(job)
+
+	for _w in 3:   # a walk first when no empty square metre is in reach, then the sowing
+		stand0 = town._farm_stand(job)
+		town._farm_step(t, job)
+
+		if int(job.get("sown", 0)) > 0:
+			break
+	var far_m: float = 0.0
+	var sown0: int = 0
+
+	for b in blocks:
+		for cell in items.crew_cells(int(b), "town_9"):
+			if str(cell[0]) != "":
+				sown0 += 1
+				far_m = maxf(far_m, Vector2(cell[2].x, cell[2].z).distance_to(stand0))
+
+	check(sown0 > 0 and sown0 <= 10 and far_m <= 4.5, "NPC same rules: he sows only within a player's reach of where he stands (%d sown, farthest %.1f m)" % [sown0, far_m])
+
+	for _n in 80:
 		town._farm_step(t, job)
 
 	check(int(job.get("sown", 0)) == 200, "spring: all 200 square metres sown (%d)" % int(job.get("sown", 0)))
 	check(str(farms[0]["last"].get("0", "")) == "turnip" and str(farms[0]["last"].get("1", "")) == "wheat", "turnips on one block, wheat on the other (%s)" % str(farms[0]["last"]))
 	check(int(job["stock"].get("turnip_seeds", 0)) == 0 and int(job["stock"].get("wheat", 0)) == 0, "the start seed is used (%s)" % str(job["stock"]))
+	var hoe_sown: float = float((town.staff["town_9_npc9"]["tools"] as Array).filter(func(tool): return str(tool["class"]) == "hoe")[0]["uses"])
+	check(hoe_sown < 2023.0 and hoe_sown >= 2023.0 - 40.0, "each sowing step wears the hoe once, as a player's Plant grid click (%.0f left)" % hoe_sown)
 
 	# 4. Grow with rain, then harvest, thresh, keep seed and carry.
 	rain[0] = 0.8
@@ -136,6 +160,9 @@ func _init() -> void:
 			break
 
 	check(int(job.get("harvested", 0)) == 200, "all 200 square metres harvested (%d)" % int(job.get("harvested", 0)))
+	var sickle_left: float = float((town.staff["town_9_npc9"]["tools"] as Array).filter(func(tool): return str(tool["class"]) == "sickle")[0]["uses"])
+
+	check(items.has_method("crew_harvest_tool") and sickle_left < 1100.0 and sickle_left >= 1100.0 - 60.0 and int(carried.get("worm", 0)) > 0, "the sickle wears one swing a harvest step; worms from the field, as a player's (%.0f left, %d worms)" % [sickle_left, int(carried.get("worm", 0))])
 	check(int(carried.get("turnip", 0)) > 0 and int(carried.get("straw", 0)) > 0, "turnips and straw carried to the yard (%s)" % str(carried))
 	check(int(carried.get("wheat_sheaf", 0)) == 0 and int(carried.get("wheat", 0)) > 0, "the sheaves are threshed by hand; the spare grain is carried (%d sheaves)" % int(carried.get("wheat_sheaf", 0)))
 	check(int(job["stock"].get("turnip_seeds", 0)) >= 3000 and int(job["stock"].get("wheat", 0)) >= 6400, "seed and grain kept for the next sowing (%s)" % str(job["stock"]))
@@ -151,7 +178,7 @@ func _init() -> void:
 	check(pick.size() == 2 and str(pick[0]) == "wheat", "autumn after turnips: wheat, not carrots out of season (%s)" % str(pick))
 	var fresh: Dictionary = {"id": "town_9_npc10", "role": "farmer"}
 	town._start_tools(fresh)
-	check(town.tools_of(fresh, "hoe") == 2 and town.tools_of(fresh, "sickle") == 0 and (fresh["tools"] as Array).size() == 2, "a new farmer brings two hoes; no stone sickle (retired): the smith makes his")
+	check(town.tools_of(fresh, "hoe") == 2 and town.tools_of(fresh, "sickle") == 0 and town.tools_of(fresh, "hammer") == 2 and (fresh["tools"] as Array).size() == 4, "a new farmer brings two hoes and two stone hammers; no stone sickle (retired): the smith makes his")
 	_bees(town, items, t, job, farms[0])
 	_money(town, items, t, job)
 	_farmstead(town, items, t, job)
@@ -298,10 +325,23 @@ func _bees(town, items, t: Dictionary, job: Dictionary, f: Dictionary) -> void:
 	job["stock"]["clay_pot"] = 1   # the pot from the town's clay (here in his stock)
 	job["stock"]["lumber"] = 2   # 2 held (left from a sawn log), 2 more from the town's stock: no endless take (review #1)
 	town.cfg["free_goods"] = (town.cfg.get("free_goods", []) as Array) + ["lumber"]   # this town has no yard: its lumber stands in for the yard's
+	job["stock"]["twine"] = 10   # twine is made from fibre by its recipe now (NPC same rules, Dave 23 Dec 2026): his own, made before
 	var farmer: Dictionary = town.staff["town_9_npc9"]
 	check(town._farm_bees(t, job, f) and town.tools_of(farmer, "smoker") == 1, "he makes a Bee smoker (pot, bark, twine)")
 	check(town._farm_bees(t, job, f) and str(job.get("bee_go", "")) == "hive" and absf(float(job["spot"][0]) - hive_at.x) < 0.1, "he walks to the wild hive in reach, not the high one")
 	check(town._farm_bees(t, job, f) and int(job["stock"].get("wild_beehive", 0)) == 1 and not items._items.has(ids[0]) and items._items.has(ids[1]), "he smokes it calm and takes it")
+	var hammers: Array = (farmer["tools"] as Array).filter(func(tool): return str(tool["class"]) == "hammer")
+
+	for tool in hammers:
+		(farmer["tools"] as Array).erase(tool)
+
+	check(not town._farm_bees(t, job, f) and str(t["log"].back()).contains("no hammer") and int(job.get("bee_day", -1)) == town._day(clock[0]), "NPC same rules: no hammer in hand, no beehive")
+	(farmer["tools"] as Array).append_array(hammers)
+	job.erase("bee_day")
+	town.cfg["free_goods"] = (town.cfg["free_goods"] as Array).filter(func(g): return str(g) != "lumber")
+	check(not town._farm_bees(t, job, f) and str(t["log"].back()).contains("waits for lumber") and int(job["stock"].get("lumber", 0)) == 2, "no lumber in any town store: he waits; none out of the air (%s)" % str(t["log"].back()))
+	town.cfg["free_goods"] = (town.cfg.get("free_goods", []) as Array) + ["lumber"]
+	job.erase("bee_day")
 	town._farm_bees(t, job, f)   # to the field's edge
 	check(town._farm_bees(t, job, f) and (f.get("hives", []) as Array).size() == 1, "a Wooden beehive stands by the field (%s)" % str(t["log"].back()))
 	var hive: int = int(f["hives"][0])

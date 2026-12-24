@@ -70,6 +70,9 @@ const CLIP_MAP := {
 	# Sitting ON a seat (E on a chair, stool, log seat or bench; Dave 5 Nov 2026 "we need a sitting on a chair action"): the same chair clip held on its first frame
 	# (_hold_first), not turned into the ground sit. Its hips are 0.51 m up, about 0.28 m behind the feet, hands on the thighs: the seats are all 0.45 m high (piece_look.gd).
 	"sit_chair": ["Chair_Sit_Idle_M", 0.0, -1.0, true, 1.0],
+	# In the saddle (G1 riding; Lane A on #2842: the chair clip sat side-saddle with one knee drawn up): the chair clip's first frame with both
+	# legs aimed astride (_ride_aim), the same on each side.
+	"ride": ["Chair_Sit_Idle_M", 0.0, -1.0, true, 1.0],
 	"lie": ["Sleep_Normally", 0.0, -1.0, true, 1.0],     # lying at rest only: on a bed, asleep or fainted (avatar_driver.gd lie_rest)
 	# The stealthy crawl, lying off a bed (Dave, QA #10, 25 Nov 2026). Dave's set has no low belly crawl and no prone idle; both glbs hold only Crawl_Backward and
 	# Crawl_and_Look_Back, both on hands and knees. Checked offline (bone positions from the files, tools/clip_slide.py): Crawl_Backward's hands and left knee barely move
@@ -178,6 +181,21 @@ static func warm(models: Array = [], hairs: Array = []) -> void:
 				FreezeWatchScript.printer.line("dynasty body: %s read on the main thread (headless) in %d ms" % [path.get_file(), Time.get_ticks_msec() - t0])
 		elif ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			ResourceLoader.load_threaded_request(path, "", false)   # one loader task per file (sub-threads: the join hang below)
+
+			if not _warmed.has(path):
+				_warmed.append(path)
+
+
+static var _warmed: Array[String] = []   # the files warm() asked loader threads for
+
+
+# True while a file warm() asked for is still being read (feature_warm.gd makes its stand-in NPC body after them, so it never waits on one).
+static func warm_busy() -> bool:
+	for path in _warmed:
+		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return true
+
+	return false
 
 
 # The NPCs' own bodies (the trainers', the ghosts') are not warmed with the rest: every one of them read at once on loader threads, with
@@ -653,6 +671,9 @@ static func _make_library(own: Dictionary, skel: Skeleton3D, swap: Dictionary = 
 			_ground_sit(made, own.get("Idle", made), skel)
 		elif game_name == "sit_chair":
 			_hold_first(made)
+		elif game_name == "ride":
+			_hold_first(made)
+			_ride_aim(made, skel)
 		elif game_name == "fall" or game_name == "idle" or game_name == "carry_idle":
 			_hold_first(made, false)   # held whole, head too: the air pose; Idle's first frame (QA #15)
 
@@ -1047,6 +1068,51 @@ static func _sit_aim(anim: Animation, skel: Skeleton3D) -> void:
 		_aim_bone(anim, skel, chain, side + "ForeArm", elbow_dir)
 		var elbow: Vector3 = shoulder + elbow_dir * upper
 		_aim_bone(anim, skel, chain + [side + "ForeArm"], side + "Hand", (shoulder + along * reach - elbow).normalized())
+
+
+# Astride (G1 riding): each thigh out, a little down and forward round the animal's barrel, each shin down, a little out and back, the feet
+# under the knees; the two sides mirror each other. Skeleton space: left +X, up +Y, front +Z (as _sit_aim). The thigh puts the knee about
+# 0.29 m out from the middle and 0.12 m under the hips (Lane B pictures on #2842, 23 Dec: at 0.22 m out and 0.17 m down the thighs sank into
+# a donkey's back and the knees did not show out), clear of a barrel about 0.55 m across.
+const RIDE_THIGH_DIR := Vector3(0.9, -0.3, 0.4)
+const RIDE_SHIN_DIR := Vector3(0.1, -0.95, -0.28)
+const RIDE_FOOT_DIR := Vector3(0.05, -0.35, 0.94)    # the foot level and forward, as in a stirrup
+const RIDE_HAND_AT := Vector3(0.12, 0.22, 0.32)      # each hand on the reins: metres from the hips joint (x out, mirrored), over the pommel
+const RIDE_ELBOW_POLE := Vector3(0.6, -0.4, -1.0)    # elbows down and back by the body (x mirrored)
+
+
+static func _ride_aim(anim: Animation, skel: Skeleton3D) -> void:
+	if skel == null:
+		return
+
+	for side in ["Left", "Right"]:
+		var s: float = 1.0 if side == "Left" else -1.0
+		_aim_bone(anim, skel, ["Hips", side + "UpLeg"], side + "Leg", Vector3(RIDE_THIGH_DIR.x * s, RIDE_THIGH_DIR.y, RIDE_THIGH_DIR.z))
+		_aim_bone(anim, skel, ["Hips", side + "UpLeg", side + "Leg"], side + "Foot", Vector3(RIDE_SHIN_DIR.x * s, RIDE_SHIN_DIR.y, RIDE_SHIN_DIR.z))
+		_aim_bone(anim, skel, ["Hips", side + "UpLeg", side + "Leg", side + "Foot"], side + "ToeBase", Vector3(RIDE_FOOT_DIR.x * s, RIDE_FOOT_DIR.y, RIDE_FOOT_DIR.z))
+
+	var hips: Vector3 = _joint(anim, skel, ["Hips"])
+
+	for side in ["Left", "Right"]:
+		var s: float = 1.0 if side == "Left" else -1.0
+		_reach(anim, skel, side, hips + Vector3(RIDE_HAND_AT.x * s, RIDE_HAND_AT.y, RIDE_HAND_AT.z) * 100.0, Vector3(RIDE_ELBOW_POLE.x * s, RIDE_ELBOW_POLE.y, RIDE_ELBOW_POLE.z))   # the skeleton is in centimetres
+
+
+# Two-bone IK: the arm on `side` reaches `hand_at` (skeleton space, first key), its elbow bent toward `pole` (as _sit_aim's hands on the knees).
+static func _reach(anim: Animation, skel: Skeleton3D, side: String, hand_at: Vector3, pole: Vector3) -> void:
+	var chain: Array = ["Hips", "Spine", "Spine1", "Spine2", side + "Shoulder", side + "Arm"]
+	var shoulder: Vector3 = _joint(anim, skel, chain)
+	var upper: float = _offset(anim, skel, side + "ForeArm").length()
+	var lower: float = _offset(anim, skel, side + "Hand").length()
+	var to_hand: Vector3 = hand_at - shoulder
+	var reach: float = minf(to_hand.length(), upper + lower - 0.01)
+	var along: Vector3 = to_hand.normalized()
+	var bend: float = acos(clampf((upper * upper + reach * reach - lower * lower) / (2.0 * upper * maxf(reach, 0.01)), -1.0, 1.0))
+	var out: Vector3 = (pole - along * pole.dot(along)).normalized()
+	var elbow_dir: Vector3 = along * cos(bend) + out * sin(bend)
+	_aim_bone(anim, skel, chain, side + "ForeArm", elbow_dir)
+	var elbow: Vector3 = shoulder + elbow_dir * upper
+	_aim_bone(anim, skel, chain + [side + "ForeArm"], side + "Hand", (shoulder + along * reach - elbow).normalized())
 
 
 # The first key's rotation of a bone (identity when the clip has no track for it).
