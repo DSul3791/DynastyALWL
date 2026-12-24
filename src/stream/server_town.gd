@@ -2600,7 +2600,7 @@ func tick(_delta: float) -> void:
 		var broke: bool = (t["staff"] as Array).any(func(sid): return _broke_crew(staff.get(str(sid), {})))
 
 		if broke:
-			_log(t, "Tom: no coin for wages; the crew works on today and the town owes the wages")
+			_log(t, "Tom: no coin for wages; the unpaid crew works on today and the town owes the wages")
 
 		_debt_notice(t, broke)
 		_pay_owed(t)

@@ -4159,9 +4159,9 @@ func _init() -> void:
 		clock += DAY
 
 	town.tick(1.0)
-	check(town._broke_crew(town.staff["town_1_npc5"]) and not town.paid_today("town_1_npc5") and town._broke_crew(town.staff["town_1_m9"]) and int(town.staff["town_1_m9"].get("owed_copper", 0)) == 20, "broke: the unpaid worker and miner work on; the town owes the wage (Dave 24 Dec 2026)")
+	check(town._broke_crew(town.staff["town_1_npc5"]) and not town.paid_today("town_1_npc5") and town._broke_crew(town.staff["town_1_m9"]) and int(town.staff["town_1_m9"].get("owed_copper", 0)) == town._wage_due(town.staff["town_1_m9"]), "broke: the unpaid worker and miner work on; the town owes the wage (Dave 24 Dec 2026)")
 	check(not town._broke_crew(town.staff["town_1_npc1"]), "Tom was paid: a normal day")
-	check((t_b["log"] as Array).any(func(r): return str(r[2]).contains("the crew works on today")), "the town log says the crew works on unpaid")
+	check((t_b["log"] as Array).any(func(r): return str(r[2]).contains("the unpaid crew works on today")), "the town log says the crew works on unpaid")
 	town.staff.erase("town_1_m9")
 	town.cfg.erase("startup")
 	t_b.clear()
@@ -4195,6 +4195,9 @@ func _init() -> void:
 	check(breakfast.get("goal", Vector3.INF) == seat and seat.distance_to(Vector3(float(town.towns[0]["centre"]["stone"][0]), seat.y, float(town.towns[0]["centre"]["stone"][1]))) < 4.5, "6:30 AM: to breakfast round the founding stone (%s)" % str(breakfast))
 	npc["pos"] = seat
 	check(town.plan(npc).has("face"), "at the fire: eats, facing the stone")
+	for sid in town.staff:
+		town.staff[sid].erase("owed_copper")   # the wages owed from the short day above are settled here (their pay back: test_town_broke_crew)
+
 	var purse0: int = int(town.staff["town_1_npc3"].get("purse", 0))
 	clock = day0 + 7.0 * 3600.0
 	town.towns[0]["ledger"] = [[town._day(clock) - 4, "Old", 1, 21, 0], [town._day(clock) - 3, "Kept", 1, 21, 0]] + (town.towns[0].get("ledger", []) as Array).filter(func(row): return int(row[0]) >= town._day(clock) - 3)   # a row too old for the ledger's 3 days and one just inside them
