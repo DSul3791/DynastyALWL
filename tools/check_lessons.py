@@ -101,6 +101,18 @@ if exp.returncode != 0:
     fail("L4", "tools/export_check.py fails (a server-only script: fix with python3 tools/export_check.py --write):\n" + exp.stdout.strip()[-1500:] + exp.stderr.strip()[-300:])
 
 
+# L5. a release run off the deploy checklist (Dave 23 Dec 2026: "add a rule ... that forces the ai to follow it whenever we deploy"). Build 15208:
+# the box used -Ground Prebuild (needs a console Godot Dave's PC lacks) and the release clone was never imported. Keep the rule wired in.
+if not (ROOT / "docs" / "DEPLOY_CHECKLIST.md").is_file():
+    fail("L5", "docs/DEPLOY_CHECKLIST.md is missing (every release follows it)")
+for rel in ("CLAUDE.md", "docs/ai-team/MAIN_GATE.md"):
+    if "DEPLOY_CHECKLIST.md" not in (ROOT / rel).read_text(encoding="utf-8"):
+        fail("L5", "%s no longer names DEPLOY_CHECKLIST.md (the rule that every release follows it)" % rel)
+dep = ROOT / "tools" / "deploy_release.ps1"
+if dep.is_file() and not re.search(r'\[string\]\$Ground\s*=\s*"Use"', dep.read_text(encoding="utf-8-sig")):
+    fail("L5", "tools/deploy_release.ps1: -Ground default must stay \"Use\" (the ground pack is built by Lane A before the box)")
+
+
 if fails:
     print("\n".join(fails))
     print("check_lessons: %d known mistake(s); see docs/ai-team/LESSONS.md" % len(fails))
