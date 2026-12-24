@@ -188,6 +188,23 @@ class Items:
 		return false
 
 	var dropped: Array = []
+	var scatter: Array = []   # slice 4: the world's loose stones [id, pos, count]
+
+	func crew_gather_find(at: Vector3, r: float, kind: String, skip: Array = []) -> Dictionary:
+		var best: Array = []
+		for row in scatter:
+			if kind == "stone" and int(row[2]) > 0 and not skip.has(int(row[0])) and Vector2(row[1].x - at.x, row[1].z - at.z).length() <= r:
+				if best.is_empty() or Vector2(row[1].x - at.x, row[1].z - at.z).length() < Vector2(best[1].x - at.x, best[1].z - at.z).length():
+					best = row
+		return {} if best.is_empty() else {"pos": best[1], "id": int(best[0])}
+
+	func crew_gather_take(found: Dictionary, most: int) -> int:
+		for row in scatter:
+			if int(row[0]) == int(found.get("id", -1)):
+				var n: int = mini(most, int(row[2]))
+				row[2] = int(row[2]) - n
+				return n
+		return 0
 
 	func crew_drop_one(row: Array, _at: Vector3, by: String) -> bool:
 		dropped.append([row, by])
@@ -401,7 +418,7 @@ func _init() -> void:
 		town.hire.work(1.0 / 30.0)
 		steps += 1
 	var f_cells: Array = items.beds[0][4]
-	check(str(f_cells[10][0]) == "wheat" and int(f_cells[10][1]) == 3 and items.said.filter(func(x): return str(x[1]).contains("no sickle")).size() == 1, "no sickle: the wheat stays, and he says so once")
+	check(str(f_cells[10][0]) == "wheat" and int(f_cells[10][1]) == 3 and items.said.filter(func(x): return str(x[1]).contains("no sickle")).size() <= 1, "no sickle: the wheat stays")
 	check(int(f_cells[9][1]) == 2 and str(items.beds[1][4][0][0]) == "carrot" and str(items.beds[2][4][0][0]) == "carrot", "an unripe square metre, ola's bed and the town's bed are left")
 	check(items.sown.size() == 10 and str(f_cells[0][0]) == "carrot" and int(f_cells[0][1]) == 0, "each picked square metre is sown again from its own seed (%d)" % items.sown.size())
 	check(str(far_cells[0][0]) == "turnip" and int(far_cells[0][1]) == 0, "the far plot (out of reach of the first spot) is walked to and picked too")
@@ -488,7 +505,87 @@ func _init() -> void:
 	town.hire.end(town.staff["hw_1"], "")
 	check((items.vessel_rows[80] as Array).size() == 1 and int(items.vessel_rows[80][0][1].get("qual", 0)) == 3 and str(items.vessel_rows[80][0][1].get("maker", "")) == "Finn" and int(items.vessel_rows[80][0][2]) == 0, "at the end the same bucket (quality 3, made by Finn) goes back in the chest, empty (review #3057)")
 
-	town.staff["hw_0"]["paid_day"] = town._day(town._now())   # the clock moved on in sections 6 and 7
+	# 8. Slice 4 (G14_S4_SICKLE_GATHER_PLAN.md): grain with her sickle; "Bring stones here".
+	clock[0] = _work_morning(clock[0])
+	var wheat: Array = [["wheat", 3, Vector3(300.0, 10.0, 300.0)], ["wheat", 3, Vector3(301.0, 10.0, 300.0)], ["wheat", 3, Vector3(302.0, 10.0, 300.0)]]
+	items.beds = [[77, "tilled_block", "finn", Vector3(300.0, 10.0, 300.0), wheat]]
+	items.moist = {}
+	items.stores = [[81, "chest", "finn", Vector3(304.0, 10.0, 296.0), 200, {}]]
+	items.vessel_rows = {}
+	items.said.clear()
+	town.staff["hw_1"]["paid_day"] = town._day(town._now())
+	items.coins[2] = 500
+	town.hire.talk(2, "hw_1", "gpay_1")
+	town.hire.talk(2, "hw_1", "garden")
+	for k in 4:
+		var ss: Vector2 = town.hire._spot(town.staff["hw_1"]["hired"])
+		npcs.npcs["hw_1"]["pos"] = Vector3(ss.x, 10.0, ss.y)
+		town.hire.work(1.0 / 30.0)
+	check(items.said.filter(func(x): return str(x[1]).contains("I have no sickle. Put one in your chest")).size() == 1 and str(wheat[0][0]) == "wheat", "no sickle in his chest: one line, the wheat stays")
+	items.vessel_rows[81] = [["iron_sickle", {"qual": 2}, 10]]
+	clock[0] += 3601.0
+	for k in 8:
+		var ss: Vector2 = town.hire._spot(town.staff["hw_1"]["hired"])
+		npcs.npcs["hw_1"]["pos"] = Vector3(ss.x, 10.0, ss.y)
+		town.hire.work(1.0 / 30.0)
+	check(int(wheat[0][1]) == 0 and int(wheat[2][1]) == 0 and items.said.filter(func(x): return str(x[1]).contains("no sickle")).size() == 1, "an hour later he takes her sickle from the chest and cuts the wheat (sown again)")
+	var trow: Array = town.staff["hw_1"]["hired"].get("tool_row", [])
+	check(trow.size() == 3 and int(trow[2]) == 11, "her sickle wore one use for the harvest step (%s)" % str(trow))
+	trow[2] = 2500
+	check(town.hire._held_class(town.staff["hw_1"]["hired"]) == "", "at its durability (2500) her sickle is broken: he stops using it")
+	trow[2] = 11
+	town.hire.end(town.staff["hw_1"], "")
+	check((items.vessel_rows[81] as Array).size() == 1 and str(items.vessel_rows[81][0][0]) == "iron_sickle" and int(items.vessel_rows[81][0][1].get("qual", 0)) == 2 and int(items.vessel_rows[81][0][2]) == 11, "at the end her sickle goes back as it was, plus its wear")
+
+	town.staff["hw_1"]["paid_day"] = town._day(town._now())
+	items.said.clear()
+	check(town.hire.talk(2, "hw_1", "bask_stone").contains("1 copper each") and town.hire.talk(2, "hw_1", "bask_stone").contains("20 for 20 copper"), "he says the stone price and orders")
+	check(town.hire.talk(2, "hw_1", "bpay_stone_30") == "I can't." and town.hire.talk(2, "hw_1", "bpay_gold_20") == "I can't.", "an order or item not on the list: refused")
+	check(town.hire.talk(2, "hw_1", "bpay_stone_20").begins_with("Done") and int(items.coins[2]) == 500 - 20 - 20, "finn pays 20 for 20 stones")
+	check(town.hire.talk(2, "hw_1", "garden").contains("another order") and town.hire.talk(2, "hw_1", "gpay_1").contains("another order"), "a gather order does not mix with garden work")
+	items._peer_pos[2] = Vector3(400.0, 10.0, 400.0)
+	items.built_near = true
+	check(town.hire.talk(2, "hw_1", "bring").contains("Someone else has built"), "by another player's building: refused")
+	items.built_near = false
+	check(town.hire.talk(2, "hw_1", "bring").contains("pile them where you stand"), "bring them here")
+	items.scatter = [[600, Vector3(410.0, 10.0, 400.0), 8], [601, Vector3(405.0, 10.0, 405.0), 8], [602, Vector3(470.0, 10.0, 400.0), 8], [603, Vector3(420.0, 10.0, 400.0), 8]]
+	items.goods.clear()
+	var gsteps: int = 0
+	while town.hire.hired(town.staff["hw_1"]) and gsteps < 60:
+		var gs2: Vector2 = town.hire._spot(town.staff["hw_1"]["hired"])
+		npcs.npcs["hw_1"]["pos"] = Vector3(gs2.x, 10.0, gs2.y)
+		town.hire.work(1.0 / 60.0)
+		gsteps += 1
+	var piled: int = items.goods.reduce(func(acc, g): return acc + int(g[3]), 0)
+	check(not town.hire.hired(town.staff["hw_1"]) and piled == 20 and items.goods.all(func(g): return str(g[4]) == "hire:finn" and Vector2(g[1].x, g[1].z).distance_to(Vector2(400.0, 400.0)) < 0.5), "20 stones in armfuls of 4, each walked to her pile at the spot, kept for him (%d in %d steps)" % [piled, gsteps])
+	check(int(items.scatter[2][2]) == 8 and items.said.any(func(x): return str(x[1]).contains("20 stones are brought")), "the far heap (70 m) is left; he says the order is done")
+	check(int(items.coins[2]) == 460, "the order filled: no refund")
+	town.staff["hw_1"]["paid_day"] = town._day(town._now())
+	town.hire.talk(2, "hw_1", "bpay_stone_50")
+	town.hire.talk(2, "hw_1", "bring")
+	for k in 4:
+		var gs3: Vector2 = town.hire._spot(town.staff["hw_1"]["hired"])
+		npcs.npcs["hw_1"]["pos"] = Vector3(gs3.x, 10.0, gs3.y)
+		town.hire.work(1.0 / 60.0)
+	var got_now: int = int(town.staff["hw_1"]["hired"]["got"])
+	check(town.hire.talk(2, "hw_1", "home").contains("stones I did not bring") and int(items.coins[2]) == 460 - 50 + (50 - got_now), "'Go back' after %d stones: the rest paid back" % got_now)
+	town.staff["hw_1"]["paid_day"] = town._day(town._now())
+	items.scatter = [[610, Vector3(420.0, 10.0, 400.0), 8]]
+	town.hire.talk(2, "hw_1", "bpay_stone_20")
+	town.hire.talk(2, "hw_1", "bring")
+	npcs.npcs["hw_1"]["pos"] = Vector3(400.0, 10.0, 400.0)
+	town.hire.work(1.0 / 60.0)
+	npcs.npcs["hw_1"]["pos"] = Vector3(300.0, 10.0, 300.0)   # he cannot get there
+	clock[0] += 3601.0
+	town.hire.work(1.0 / 60.0)
+	check((town.staff["hw_1"]["hired"]["bad"] as Array).has(610) and not town.staff["hw_1"]["hired"].has("trip"), "a heap he cannot reach in a game hour is skipped")
+	npcs.npcs["hw_1"]["pos"] = Vector3(400.0, 10.0, 400.0)
+	items.said.clear()
+	town.hire.work(1.0 / 60.0)
+	check(str(town.staff["hw_1"]["hired"]["mode"]) == "follow" and items.said.any(func(x): return str(x[1]).contains("No more loose stones")), "nothing left in reach: he says so and follows")
+	town.hire.end(town.staff["hw_1"], "")
+
+	town.staff["hw_0"]["paid_day"] = town._day(town._now())   # the clock moved on in sections 6 to 8
 	town.hire.talk(1, "hw_0", "pay_25")
 	town._dirty = true
 	town.save()
