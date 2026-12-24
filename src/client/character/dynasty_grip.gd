@@ -27,9 +27,8 @@ var _mounts: Array = [null, null]
 var _open_written: Array = [false, false]
 var _axes: Array = [-1, -1]      # each hand bone's own axis that runs along the hand (wrist to fingers)
 var _thick: Array = [-1, -1]     # and the one that runs through the palm (back of the hand to the palm)
-var _fist_mesh: MeshInstance3D   # the body mesh whose "fist_r" / "fist_l" shapes (dynasty_shapes.gd FISTS) close the fingers (QA #63, #193)
+var _fist_mesh: Mesh   # the body mesh resource whose "fist_r" / "fist_l" shapes (dynasty_shapes.gd FISTS) close the fingers (QA #63, #193); the instance keeps, the resource changes
 var _fist_shapes: Array = [-1, -1]
-var runs: int = 0               # how many times the modifier has run (test_hand_grip reads it)
 
 
 # The hand bone's scale for a closed share `c` (0 open, 1 closed): shorter along `along`, thicker along `thick`.
@@ -62,7 +61,6 @@ static func holds(mount: Node3D) -> bool:
 
 
 func _process_modification_with_delta(delta: float) -> void:
-	runs += 1
 	var s: Skeleton3D = get_skeleton()
 
 	if s == null or body == null or not is_instance_valid(body):
@@ -106,8 +104,8 @@ func _set_fist(side: int, c: float) -> void:
 		body.call("need_fist")      # a plain body (no width, hair or worn piece) takes the shaped mesh, now or when the worker has made it
 		return
 
-	if mesh != _fist_mesh or int(_fist_shapes[side]) >= mesh.mesh.get_blend_shape_count():
-		_fist_mesh = mesh
+	if mesh.mesh != _fist_mesh:   # looked up again whenever the body puts on another mesh (the shaped mesh replaces the plain one in the same instance)
+		_fist_mesh = mesh.mesh
 		_fist_shapes = [mesh.find_blend_shape_by_name("fist_r"), mesh.find_blend_shape_by_name("fist_l")]
 
 	var i: int = int(_fist_shapes[side])

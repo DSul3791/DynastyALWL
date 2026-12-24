@@ -111,7 +111,6 @@ func _initialize() -> void:
 	# QA #63, #193: the fingers close round the handle (dynasty_shapes.gd FISTS), and the fist shape bends the fingers toward the palm, the thumb kept.
 	var body_mesh: MeshInstance3D = avatar.get("body_mesh")
 	var fist_r: int = body_mesh.find_blend_shape_by_name("fist_r")
-	print("grip state: runs %d, closed %s, hands %s, grips %s, mounts ok %s, holds %s, closes %s, fist shapes %s, fist mesh is the body mesh %s, fist_r %d" % [int(grip.runs), str(grip.closed), str(grip._hands), str(grip._grips), str(grip._mounts[0] == hand_mount), str(Grip.holds(hand_mount)), str(Grip.closes), str(grip._fist_shapes), str(grip._fist_mesh == body_mesh), fist_r])
 	check(fist_r >= 0 and body_mesh.find_blend_shape_by_name("fist_l") >= 0, "the body mesh has the fist shapes while a tool is held")
 
 	if fist_r >= 0:
