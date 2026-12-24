@@ -8437,6 +8437,10 @@ const PICKUP_FILES := {
 	"stick": ["stick_forest_01_twig", "stick_forest_02_snap", "stick_forest_03_crooked"],
 	"driftwood": ["driftwood_01_bleached", "driftwood_02_forked", "driftwood_03_long"],
 }
+# QA #57 ("they look a little scatological"): three of the six loose-stone models are coloured tan, ochre and dark brown, and a smooth
+# brown oval in the grass read as dung. Those three keep their shapes and their own light and dark blotches, turned grey (_greyed).
+const STONE_GREY_OVER := ["stone_smooth_02_tan_flat", "stone_smooth_03_dark_oval", "stone_rough_03_ochre"]
+const STONE_GREY := Color(0.5, 0.5, 0.49)
 const STONE_VIEW_M := 75.0
 const STICK_VIEW_M := 100.0
 # Dave 2026-10-21: big enough to stand out in the tall thick grass (about 0.9 m, nearly full cover). Stones come out about
@@ -8488,36 +8492,79 @@ func _pickup_group(group: String) -> Array:
 		var meshes: Array = []
 
 		for file in PICKUP_FILES[group]:
-			var packed: Variant = _pickup_file(PICKUP_DIR + file + ".glb") if ResourceLoader.exists(PICKUP_DIR + file + ".glb") else null
+			var mesh: Mesh = pickup_mesh(group, file)
 
-			if packed is PackedScene:
-				var instance: Node = packed.instantiate()
-				var found: Array = instance.find_children("*", "MeshInstance3D", true, false)
-
-				if not found.is_empty():
-					var mesh: Mesh = (found[0] as MeshInstance3D).mesh
-
-					for surface in mesh.get_surface_count():
-						var base: Material = mesh.surface_get_material(surface)
-
-						if base is StandardMaterial3D:
-							var lit: StandardMaterial3D = base.duplicate()
-							# The glb material does not use the mesh's vertex colours on its own, so every stone drew as flat white (with the glow below): the "white sphere" in the rig
-							# pictures. Vertex colours are switched on (Kathleen, 2026-10-30), which is what the tint and the brightness here were meant to multiply into.
-							lit.vertex_color_use_as_albedo = true
-							var bright: float = 1.05 if group == "stick" else (1.0 if group == "driftwood" else PICKUP_BRIGHT)   # the mesh colours are already stone grey, bark brown and bleached wood
-							lit.albedo_color = Color(bright, bright, bright)
-							lit.emission_enabled = true
-							lit.emission = PICKUP_GLOW
-							mesh.surface_set_material(surface, lit)
-
-					meshes.append(mesh)
-
-				instance.free()
+			if mesh != null:
+				meshes.append(mesh)
 
 		_pickup_meshes[group] = meshes if meshes.size() == 3 else []
 
 	return _pickup_meshes[group]
+
+
+# One natural pickup model's mesh, dressed as the world draws it, or null (the file is missing). Static, so tools/shot_pickup_stones.gd
+# draws the same stones without a client. grey_over false keeps a model's own colours (the picture before QA #57).
+static func pickup_mesh(group: String, file: String, grey_over: bool = true) -> Mesh:
+	var packed: Variant = _pickup_file(PICKUP_DIR + file + ".glb") if ResourceLoader.exists(PICKUP_DIR + file + ".glb") else null
+
+	if not packed is PackedScene:
+		return null
+
+	var instance: Node = (packed as PackedScene).instantiate()
+	var found: Array = instance.find_children("*", "MeshInstance3D", true, false)
+	var mesh: Mesh = null if found.is_empty() else (found[0] as MeshInstance3D).mesh
+
+	if mesh is ArrayMesh and grey_over and file in STONE_GREY_OVER:
+		mesh = _greyed(mesh as ArrayMesh)
+
+	if mesh != null:
+		for surface in mesh.get_surface_count():
+			var base: Material = mesh.surface_get_material(surface)
+
+			if base is StandardMaterial3D:
+				var lit: StandardMaterial3D = base.duplicate()
+				# The glb material does not use the mesh's vertex colours on its own, so every stone drew as flat white (with the glow below): the "white sphere" in the rig
+				# pictures. Vertex colours are switched on (Kathleen, 2026-10-30), which is what the tint and the brightness here were meant to multiply into.
+				lit.vertex_color_use_as_albedo = true
+				var bright: float = 1.05 if group == "stick" else (1.0 if group == "driftwood" else PICKUP_BRIGHT)   # the mesh colours are already stone grey, bark brown and bleached wood
+				lit.albedo_color = Color(bright, bright, bright)
+				lit.emission_enabled = true
+				lit.emission = PICKUP_GLOW
+
+				mesh.surface_set_material(surface, lit)
+
+	instance.free()
+	return mesh
+
+
+# A copy of a stone model with its vertex colours turned stone grey (QA #57): each vertex keeps its brightness against the model's own mean,
+# so the soft blotches and shading the other stones have stay, only the brown goes. (A triplanar grain texture streaked on the steep sides,
+# laptop check of #3052.)
+static func _greyed(source: ArrayMesh) -> ArrayMesh:
+	var out: ArrayMesh = ArrayMesh.new()
+
+	for surface in source.get_surface_count():
+		var arrays: Array = source.surface_get_arrays(surface)
+		var vertices: int = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] is PackedColorArray else PackedColorArray()
+		var mean: float = 0.0
+
+		for c in colours:
+			mean += c.get_luminance()
+
+		mean = mean / colours.size() if colours.size() == vertices and vertices > 0 else 0.0
+		var grey: PackedColorArray = PackedColorArray()
+		grey.resize(vertices)
+
+		for i in vertices:
+			var level: float = STONE_GREY.r * (colours[i].get_luminance() / mean if mean > 0.0 else 1.0)
+			grey[i] = Color(level, level, level * 0.98, 1.0)
+
+		arrays[Mesh.ARRAY_COLOR] = grey
+		out.add_surface_from_arrays(source.surface_get_primitive_type(surface), arrays)
+		out.surface_set_material(out.get_surface_count() - 1, source.surface_get_material(surface))
+
+	return out
 
 
 # The real mesh for a loose stone or stick, or null (any other item, or the files are missing).
