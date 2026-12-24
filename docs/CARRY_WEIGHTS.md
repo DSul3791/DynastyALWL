@@ -46,7 +46,7 @@ Seeds (Dave 23 Nov 2026: "typical seeds weigh 5-7mg so you really need to fix th
 | 12 stones | 12.0 |
 | **Total** | **26.5** |
 
-That is 64 percent of the free load, so a few dozen of each early gatherable does not slow the player. One thatch plant now weighs 0.4 to 1.2 kg instead of 3 to 9.
+That is 63 percent of the free load (26.5 of 42 kg), so a few dozen of each early gatherable does not slow the player. One thatch plant now weighs 0.4 to 1.2 kg instead of 3 to 9.
 
 ## Economy and kits
 - `tools/economy_first_day.py` uses prices and assumed picks per minute, not weights: no change. Lighter picks only mean a player can carry a whole trip to Hob, which the model already assumes.
