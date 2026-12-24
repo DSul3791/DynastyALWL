@@ -839,7 +839,14 @@ func read(peer: int, key: String, slot: int) -> bool:
 # The page's cells, landmarks, paths and marks join this character's own map: a cell it does not know, or knows from a lower Mapping
 # skill than the page's, takes the page's. No Mapping practice: nobody walked there.
 func merge_into(rec: Dictionary, map_id: String) -> void:
-	var page: Dictionary = _record(DRAWN + map_id)
+	_merge_rec(rec, _record(DRAWN + map_id), int(cfg.get("pins_max", 50)), false)
+
+
+# The core of a merge: `page`'s cells (the higher Mapping skill wins), landmarks, paths and marks join `rec`. Marks past `pins_cap`: a map book
+# merge stops there; a clan wall map (`wall` true) lets its oldest marks fall off and skips a mark it already has (same spot and name).
+func _merge_rec(rec: Dictionary, page: Dictionary, pins_cap: int, wall: bool) -> void:
+	if not rec.has("blocks"):
+		rec["blocks"] = {}
 
 	for block in page.get("blocks", {}):
 		var prow: Dictionary = page["blocks"][block]
@@ -875,7 +882,12 @@ func merge_into(rec: Dictionary, map_id: String) -> void:
 	var pins: Array = rec["pins"]
 
 	for pin in page.get("pins", []):
-		if pins.size() >= int(cfg.get("pins_max", 50)):
+		if wall and pins.any(func(p): return is_equal_approx(float(p[1]), float(pin[1])) and is_equal_approx(float(p[2]), float(pin[2])) and str(p[3]) == str(pin[3])):
+			continue   # added before: one mark on the sheet
+
+		if wall and pins.size() >= pins_cap:
+			pins.remove_at(0)   # the sheet is full: the oldest note gives way
+		elif pins.size() >= pins_cap:
 			break
 
 		var next_id: int = int(rec.get("pin_next", 1))
@@ -884,6 +896,129 @@ func merge_into(rec: Dictionary, map_id: String) -> void:
 
 	rec["pins_ver"] = int(rec.get("pins_ver", 0)) + 1
 	rec["dirty"] = true
+
+
+# --- Clan maps on the wall (QA #211, Dave 24 Dec 2026, R-MAP-CLAN-WALL; plan design/CLAN_MAP_PLAN.md) ---
+# The one clan exception to R-MAP-BARK-SHARE, in person at the frame: a wall map is a record "wall:<world item id>", saved in maps/ as a
+# drawn copy is. clan_map.gd checks who stands there and may use it; these only change the records. walls.json lists the frames that have one.
+
+const WALL := "wall:"
+
+
+# True when this character has mapped any ground (something to add to a wall map).
+func has_ground(key: String) -> bool:
+	return not _record(key).get("blocks", {}).is_empty()
+
+
+# The character's whole map joins the wall map of frame `wall_id` (the Bark map merge rule: the higher Mapping skill wins per cell). No
+# Mapping practice: nobody walked there.
+func wall_add(key: String, wall_id: int) -> bool:
+	var own: Dictionary = _record(key)
+
+	if own.get("blocks", {}).is_empty():
+		return false
+
+	var wall: Dictionary = _record(WALL + str(wall_id))
+	_merge_rec(wall, own, int(cfg.get("wall_pins_max", 100)), true)
+	wall["ver"] = int(wall.get("ver", 0)) + 1   # the frame's picture redraws (slice 2)
+	_note_wall(wall_id, true)
+	return true
+
+
+# A snapshot of the wall map of frame `wall_id` becomes a page of this character's map book, called "the map of <by>". A copy made before from
+# the same frame is replaced in its place. "" when done, else why not.
+func wall_copy(_peer: int, key: String, wall_id: int, by: String) -> String:
+	var wall: Dictionary = _record(WALL + str(wall_id))
+
+	if wall.get("blocks", {}).is_empty():
+		return "The clan map is still blank. Add your own map to it first."
+
+	var rec: Dictionary = _record(key)
+	var pages: Array = rec.get("pages", [])
+	var at: int = -1
+
+	for i in range(pages.size()):
+		if (pages[i] as Array).size() > 2 and str(pages[i][2]) == WALL + str(wall_id):
+			at = i
+
+	if at < 0 and pages.size() >= int(cfg.get("pages_max", 8)):
+		return "Your map book is full. Merge or take out a page first (M, arrow keys)."
+
+	var copy: Dictionary = {"blocks": {}, "tally": 0, "dirty": true, "pins": [], "pin_next": 1}
+
+	for block in wall["blocks"]:
+		var brow: Dictionary = wall["blocks"][block]
+		copy["blocks"][block] = {"cells": (brow["cells"] as Dictionary).duplicate(true), "ver": 1, "water_ok": true,
+			"marks": (brow.get("marks", {}) as Dictionary).duplicate(true), "paths": (brow.get("paths", {}) as Dictionary).duplicate(true)}
+
+	for pin in wall.get("pins", []):
+		copy["pins"].append([int(copy["pin_next"]), float(pin[1]), float(pin[2]), str(pin[3])])
+		copy["pin_next"] = int(copy["pin_next"]) + 1
+
+	var map_id: String = "%08x%08x" % [randi(), randi()]   # luck-exempt: a map id, not a roll
+	_records[DRAWN + map_id] = copy
+	_save_one(DRAWN + map_id)
+	var row: Array = [map_id, by.left(32), WALL + str(wall_id)]
+
+	if at >= 0:
+		var old: String = str(pages[at][0])
+		pages[at] = row
+		forget_key(DRAWN + old)   # nobody else reads a wall copy: it was made for this book
+
+		for other in _pages_sent:
+			for sent in (_pages_sent[other] as Dictionary).keys():
+				if str(sent).begins_with(old):
+					_pages_sent[other].erase(sent)
+	else:
+		pages.append(row)
+
+	rec["pages"] = pages
+	_pages_changed(rec)
+	return ""
+
+
+# The frame was taken down: its wall map goes with the bark sheet. Copies in map books stay.
+func wall_drop(wall_id: int) -> void:
+	forget_key(WALL + str(wall_id))
+	_note_wall(wall_id, false)
+
+
+# At the start, after the world items loaded: drops the wall maps of frames that are gone (`alive`: (world item id) -> true while it hangs).
+func prune_walls(alive: Callable) -> void:
+	for id in _walls().keys():
+		if not bool(alive.call(int(id))):
+			wall_drop(int(id))
+
+
+func _walls() -> Dictionary:
+	var path: String = _dir.path_join("walls.json") if _dir != "" else ""
+
+	if path == "" or not FileAccess.file_exists(path):
+		return {}
+
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
+
+
+func _note_wall(wall_id: int, on: bool) -> void:
+	if _dir == "":
+		return
+
+	var walls: Dictionary = _walls()
+
+	if walls.has(str(wall_id)) == on:
+		return
+
+	if on:
+		walls[str(wall_id)] = true
+	else:
+		walls.erase(str(wall_id))
+
+	var file: FileAccess = FileAccess.open(_dir.path_join("walls.json"), FileAccess.WRITE)
+
+	if file != null:
+		file.store_string(JSON.stringify(walls))
+		file.close()
 
 
 # A ruin ghost's dug-up pot (server_ruins.dug, `from` = the pot) holds an old treasure map at data/map.json treasure.map_chance: a Bark map
@@ -1312,7 +1447,12 @@ func _load(key: String) -> Dictionary:
 		for row in parsed.get("pages", []):
 			if typeof(row) == TYPE_ARRAY and row.size() >= 2 and str(row[0]).length() == 16 and str(row[0]).is_valid_hex_number() \
 					and rec["pages"].size() < int(cfg.get("pages_max", 8)):
-				rec["pages"].append([str(row[0]), str(row[1]).left(32)])
+				var page: Array = [str(row[0]), str(row[1]).left(32)]
+
+				if row.size() > 2 and str(row[2]).begins_with(WALL):
+					page.append(str(row[2]).left(48))   # a clan map copy keeps its wall: a new copy replaces it
+
+				rec["pages"].append(page)
 
 	rec["pin_next"] = next_id   # a "pin_on" saved by dev builds before R-MAP-NO-GPS is ignored
 	rec["hunts"] = []   # treasure maps (G11) this character has read and not yet dug up

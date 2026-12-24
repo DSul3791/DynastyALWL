@@ -2534,6 +2534,35 @@ static func fish_mount() -> Node3D:
 	return root
 
 
+# Clan map (QA #211, R-MAP-CLAN-WALL): a 2 x 1.5 m board frame flush on the wall (snug: the wall's face at z -0.07, as the Fish mount) round a
+# bark sheet drawn in charcoal. The "Sheet" mesh is the bark the wall map is drawn on (wall_map_view.gd sets its picture once it has one).
+static func clan_map() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var bark: StandardMaterial3D = _tone_mat(Color(0.74, 0.64, 0.48))
+	var ink: StandardMaterial3D = _tone_mat(Color(0.16, 0.14, 0.12))
+	var sheet: MeshInstance3D = MeshInstance3D.new()
+	var face: BoxMesh = BoxMesh.new()
+	face.size = Vector3(1.84, 1.34, 0.01)
+	sheet.mesh = face
+	sheet.material_override = bark
+	sheet.position = Vector3(0.0, 1.6, -0.05)
+	sheet.name = "Sheet"
+	root.add_child(sheet)
+	_box(root, Vector3(2.0, 0.08, 0.05), Vector3(0.0, 2.31, -0.045), _frame)    # the frame: top, bottom, left, right
+	_box(root, Vector3(2.0, 0.08, 0.05), Vector3(0.0, 0.89, -0.045), _frame)
+	_box(root, Vector3(0.08, 1.5, 0.05), Vector3(-0.96, 1.6, -0.045), _frame)
+	_box(root, Vector3(0.08, 1.5, 0.05), Vector3(0.96, 1.6, -0.045), _frame)
+	var lines: Node3D = Node3D.new()
+	lines.name = "Sketch"   # a few charcoal lines on a sheet with no picture yet (hidden when the wall map is drawn on it)
+	root.add_child(lines)
+	_box(lines, Vector3(1.1, 0.012, 0.004), Vector3(-0.15, 1.85, -0.043), ink)    # a coast
+	_box(lines, Vector3(0.012, 0.7, 0.004), Vector3(0.35, 1.45, -0.043), ink)     # a river
+	_box(lines, Vector3(0.5, 0.012, 0.004), Vector3(0.05, 1.3, -0.043), ink)      # a road
+	_box(lines, Vector3(0.05, 0.05, 0.004), Vector3(0.0, 1.6, -0.043), ink)       # the hall: where the frame hangs
+	return root
+
+
 # Head mount (TODO G10 slice 3): a shield board flush on the wall (snug: the wall's face at z -0.07, as the Fish mount). Its "Load" node holds
 # an empty "Head" node that show_head fills from the row extras (the head's animal, a named beast drawn larger).
 static func head_mount() -> Node3D:

@@ -75,6 +75,7 @@ const ClansScript := preload("res://src/stream/server_clans.gd")   # clans and c
 const HobHorsesScript := preload("res://src/stream/server_hob_horses.gd")   # Hob's two horses by the camp (Dave 1 Dec 2026)
 const BeastsScript := preload("res://src/stream/server_beasts.gd")   # the beast master's pen animals for sale (Dave 20 Dec 2026)
 const MapScript := preload("res://src/stream/server_map.gd")
+const ClanMapScript := preload("res://src/stream/clan_map.gd")   # the Clan map on the wall (QA #211, R-MAP-CLAN-WALL)
 const MapCodec := preload("res://src/shared/map_codec.gd")
 const IdentityScript := preload("res://src/stream/identity_provider.gd")
 const AdminScript := preload("res://src/stream/server_admin.gd")
@@ -149,6 +150,7 @@ var lost                               # ServerLost: lost travellers led home fr
 var clans                              # ServerClans: clans and the Public, Clan and Near chat (protocol 172), clans.json
 var hob_horses                         # ServerHobHorses: Hob's two horses, made while a player is near the camp
 var beast_master                       # ServerBeasts: the beast master's animals for sale, made while a player is near her pen
+var clan_maps                          # ClanMap: the frame's page, add and copy (clan_map.gd)
 var map_knowledge                      # ServerMap: what each character has surveyed for its charcoal Map (protocol 120)
 var animals                            # ServerAnimals: wildlife around the players (rabbits)
 var edited_ground                      # EditedGround: the ground with its digs and fills, for the animals
@@ -1042,6 +1044,20 @@ func _ready() -> void:
 	items.map_look = func(peer, at): map_knowledge.look_now(peer, at)
 	items.fish_caught = func(peer, at): map_knowledge.note_catch(peer, at)
 	items.forgot_key = func(key): map_knowledge.forget_key(key)
+	# The Clan map on the wall (QA #211, Dave 24 Dec 2026, R-MAP-CLAN-WALL): E opens its page ("clanmap:<id>", in the talk window).
+	clan_maps = ClanMapScript.new()
+	clan_maps.map = map_knowledge
+	clan_maps.frame_of = func(id: int) -> Dictionary:
+		var it: Dictionary = items._items.get(id, {})
+		if str(it.get("struct", {}).get("kind", "")) != "clan_map" or it["struct"].has("site"):   # a blueprint not yet built is no map
+			return {}
+		return {"pos": it["pos"], "owner": str(it["struct"].get("owner", ""))}
+	clan_maps.key_of = items.key_of
+	clan_maps.position_of = items.position_of
+	clan_maps.same_side = items._same_side
+	clan_maps.clan_name = func(key: String) -> String: return str(clans.clans.get(str(clans._member_of.get(key, "")), {}).get("name", ""))
+	clan_maps.take_charcoal = func(peer: int) -> bool: return items.take(peer, items.table.number_of("charcoal"), 1)
+	map_knowledge.prune_walls(func(id: int) -> bool: return not clan_maps.frame_of.call(id).is_empty())   # frames taken down while the server was off, or before a restart
 	animals.wolves.player_info = func(): return items.wolf_info()
 	animals.wolves.heard_of = func(peer): return animals.heard_x(cues.loud_of(peer))   # a pack hears loud work too (hearing-range pass)
 	# Every wild animal keeps out of a fire's or a torch's keep-off radius (Dave 6 Nov 2026). The fires come from _fire_spots, worked out from the world
@@ -1277,6 +1293,7 @@ func _ready() -> void:
 	dialogue.hour_now = func(): return game_clock.hour()
 	@warning_ignore("confusable_local_declaration")
 	dialogue.send_say = func(peer, id, npc_name, text, voice, choices, ends): net.npc_say.rpc_id(peer, id, npc_name, text, voice, choices, ends)
+	clan_maps.send_say = dialogue.send_say   # the Clan map's page uses the talk window too
 	dialogue.refuse = tribes.refuse
 	dialogue.setup(store_dir)
 	town_work.dialogue = dialogue
@@ -1694,7 +1711,9 @@ func _ready() -> void:
 	net.admin_place_requested.connect(_on_admin_place)
 	@warning_ignore("confusable_local_declaration")
 	net.npc_talk_requested.connect(func(peer, npc_id, choice):
-		if not bandits.toll_answer(peer, npc_id, choice):   # a bandit's toll (stage 4, only while robbery.enabled) answers in the talk window
+		if str(npc_id).begins_with(ClanMapScript.PREFIX):   # a Clan map on the wall, not a person (clan_map.gd)
+			clan_maps.talk(peer, str(npc_id), choice)
+		elif not bandits.toll_answer(peer, npc_id, choice):   # a bandit's toll (stage 4, only while robbery.enabled) answers in the talk window
 			dialogue.talk(peer, npc_id, choice))
 	net.surface_requested.connect(func(peer_id, x, z) -> void:
 		var t0: int = Time.get_ticks_usec()
@@ -2308,6 +2327,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_holes_sent.erase(peer_id)
 	_far_fires_sent.erase(peer_id)
 	dialogue.peer_left(peer_id)
+	clan_maps.peer_left(peer_id)
 	if town_work != null:
 		town_work.board.peer_left(peer_id)   # its page state for this peer
 		town_work.admin_talk.peer_left(peer_id)   # Tom's ledger and work list page for this peer

@@ -1344,6 +1344,9 @@ func _probe_structure_for(id: int) -> Dictionary:
 	if str(_world[id].get("label", "")) == TOWN_BOARD_LABEL and not _is_chest(state):   # the town's job board (Work Bulletin, town_board.gd): E opens its page of jobs in the talk window
 		return {"prompt": "Press E to read the town's job board", "tap": func(): net.npc_talk.rpc_id(1, "board:%d" % id, -1)}
 
+	if str(_structure_by_state(state).get("item", "")) == "clan_map":   # the Clan map on the wall (QA #211, clan_map.gd): E opens its page in the talk window
+		return {"prompt": "Press E for the clan map (hold E to take it down)", "tap": func(): net.npc_talk.rpc_id(1, "clanmap:%d" % id, -1), "hold": take_down}
+
 	if _is_chest(state) and bool(_structure_by_state(state).get("stall", false)):   # R-TRADE-SALES-STALL: the server opens the store for its owner, the sale list for anyone else
 		var stall_name: String = str(_world[id].get("label", ""))
 		return {"prompt": "Press E to see what %s sells (hold E to take it down)" % (stall_name if stall_name != "" else "the stall"), "tap": func(): _ask_open(id), "hold": take_down}
