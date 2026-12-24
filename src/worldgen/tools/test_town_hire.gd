@@ -265,6 +265,21 @@ class Items:
 				return {"pos": row[1], "goods": [[stone_number, 1]], "ore": ""}
 		return {}
 
+	func crew_mine_find(seg: Dictionary, reach: float, tool_id: String) -> Dictionary:
+		if tool_id == "":
+			return {"no_tool": true}
+		var a: Vector2 = Vector2(seg["a"].x, seg["a"].z)
+		var b: Vector2 = Vector2(seg["b"].x, seg["b"].z)
+		var best: Array = []
+		var best_off: float = INF
+		for row in rocks:
+			var q: Vector2 = Vector2(row[1].x, row[1].z)
+			var off: float = q.distance_to(Geometry2D.get_closest_point_to_segment(q, a, b))
+			if int(row[2]) > 0 and off <= reach and off < best_off:
+				best = row
+				best_off = off
+		return {} if best.is_empty() else {"pos": best[1], "id": int(best[0])}
+
 	func crew_pile_release(id: int, at: Vector3, number: int, by: String) -> bool:
 		released.append([id, by, at, number])
 		return true
@@ -742,20 +757,31 @@ func _init() -> void:
 	check(town.hire.talk(2, "hm_0", "mpay_11").begins_with("Done") and int(items.coins[2]) == 80, "finn pays 20 for a work day")
 	check(town.hire._may_hire("newkey", town.staff["hm_1"], t).contains("free hands are out"), "3 miners: only 1 may be lent (the miners are counted)")
 	items._peer_pos[2] = Vector3(500.0, 10.0, 500.0)   # yaw 0: the strip runs to (500, 480)
-	items.rocks = [[800, Vector3(500.0, 10.0, 490.0), 3], [801, Vector3(530.0, 10.0, 490.0), 5]]
+	items.rocks = [[800, Vector3(500.0, 10.0, 490.0), 3], [801, Vector3(530.0, 10.0, 490.0), 5], [803, Vector3(502.0, 10.0, 485.0), 2]]
 	check(town.hire.talk(2, "hm_0", "mine").contains("I break the rocks here"), "mine here")
 	var first_at: Array = town.staff["hm_0"]["hired"]["at"]
-	check(absf(Vector2(float(first_at[0]), float(first_at[1])).distance_to(Vector2(500.0, 500.0)) - 3.0) < 0.2 and absf(float(first_at[1]) - 500.0) < 0.2, "he walks to the strip's first station before any blow (%s)" % str(first_at))
+	check(Vector2(float(first_at[0]), float(first_at[1])).distance_to(Vector2(500.0, 500.0)) < 0.2, "he walks to the strip's start first (%s)" % str(first_at))
 	npcs.npcs["hm_0"]["pos"] = Vector3(5.0, 10.0, 5.0)
 	town.hire.work(1.0 / 15.0)
-	check(int(items.rocks[0][2]) == 3, "not at the station: no blow from afar")
+	check(int(items.rocks[0][2]) == 3 and not town.staff["hm_0"]["hired"].has("rock"), "not at the strip: no look, no blow")
+	npcs.npcs["hm_0"]["pos"] = Vector3(500.0, 10.0, 500.0)
+	town.hire.work(1.0 / 15.0)
+	var rock_at: Array = town.staff["hm_0"]["hired"].get("rock", [])
+	check(rock_at.size() == 3 and absf(float(rock_at[2]) - 490.0) < 0.1 and int(items.rocks[0][2]) == 3, "at the strip's start he finds the nearest rock (10 m off) and strikes nothing yet")
+	town.hire.work(1.0 / 15.0)
+	check(int(items.rocks[0][2]) == 3, "the rock 10 m away: no blow from afar; he walks to it first")
+	var far_hit_ok: bool = true
 	for k in 40:
 		var ms: Vector2 = town.hire._spot(town.staff["hm_0"]["hired"])
 		npcs.npcs["hm_0"]["pos"] = Vector3(ms.x, 10.0, ms.y)
+		var far_was: int = int(items.rocks[2][2])
 		town.hire.work(1.0 / 15.0)
+		if int(items.rocks[2][2]) < far_was and ms.distance_to(Vector2(502.0, 485.0)) > 2.0:
+			far_hit_ok = false
 	var mined_n: int = items.goods.filter(func(g): return str(g[4]) == "hire:finn" and int(g[2]) == items.stone_number and Vector2(g[1].x, g[1].z).distance_to(Vector2(500.0, 490.0)) < 2.0).reduce(func(a, g): return a + int(g[3]), 0)
-	check(mined_n == 3 and int(items.rocks[0][2]) == 0 and int(items.rocks[1][2]) == 5, "3 stones broken from the station within reach, on her piles by the rock; the rock 30 m off the strip is left (%d)" % mined_n)
-	check(float(town.staff["hm_0"]["tools"][0]["uses"]) == 97.0, "his pick wore a use a blow (%s)" % str(town.staff["hm_0"]["tools"][0]["uses"]))
+	check(mined_n == 3 and int(items.rocks[0][2]) == 0 and int(items.rocks[1][2]) == 5, "3 stones broken from the first rock, on her piles by it; the rock 30 m off the strip is left (%d)" % mined_n)
+	check(int(items.rocks[2][2]) == 0 and far_hit_ok, "the rock 15 m along: struck only once he stands at it")
+	check(float(town.staff["hm_0"]["tools"][0]["uses"]) == 95.0, "his pick wore a use a blow, none on a look (%s)" % str(town.staff["hm_0"]["tools"][0]["uses"]))
 	check((t["hire_piles"] as Array).size() >= 1 and str(t["hire_piles"][0][1]) == "hire:finn", "her stone piles are kept for her (slice 5 can haul them)")
 	check(str(town.staff["hm_0"]["hired"]["mode"]) == "follow" and items.said.any(func(x): return str(x[1]).contains("No rock left here")), "no rock left: he says so and follows")
 	var c3: int = int(items.coins[2])
