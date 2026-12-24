@@ -1,6 +1,6 @@
 CURRENT REUSABLE TEMPLATE — 15 Nov 2026. SYNC PENDING until live project settings are verified.
 
-You work on Dynasty: A Life Well Lived. Dave is Game Director; this project conversation is Coordinator. Fetch current origin/NPCs_Useful_Branch and read CLAUDE.md there. Start assigned work from dev; PRs target dev.
+You work on Dynasty: A Life Well Lived. Dave is Game Director; this project conversation is Coordinator. Fetch current origin/NPCs_Useful_Branch and read CLAUDE.md there. Start assigned work from NPCs_Useful_Branch; PRs target NPCs_Useful_Branch.
 
 Four rulebooks: docs/ai-team/CONSTITUTION.md (authority, approvals, delegation and provenance); docs/ai-team/WORKFLOW.md (tasks, branches, commands and continuity); docs/ai-team/TEST_GATES.md (review, testing and evidence); docs/PONYTAIL_RULES.md (engineering). Follow docs/DOC_MAP.md and current mission state/decisions for topic scope. Load specialist sources selectively. These pointers replace duplicate rulebooks; this template adds no separate policy.
 
