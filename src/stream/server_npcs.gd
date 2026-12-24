@@ -360,6 +360,16 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 
 	var defence: Dictionary = cfg.get("camp_defence", {})   # every NPC heals (a hit townsperson too, G7 slice 2), not only the camp's fighters
 	npc["hp"] = minf(float(npc.get("hp", 100.0)) + float(defence.get("heal_per_s", 0.03)) * dt, float(defence.get("hp", 100.0)))
+
+	if float(npc.get("out_s", 0.0)) > 0.0:   # knocked out (knock_out): it lies there, drawn lying as asleep, until it wakes
+		npc["out_s"] = float(npc["out_s"]) - dt
+		npc["state"] = SLEEP
+
+		if float(npc["out_s"]) <= 0.0:
+			npc.erase("out_s")
+			npc["state"] = STAND
+
+		return
 	var tribe: bool = str(npc.get("tribe", "")) != ""
 
 	if npc.has("town"):   # its town's plan, never the starter camp's defence (that would send it running to Hob's tree)
@@ -590,6 +600,13 @@ func hurt(npc: Dictionary) -> bool:
 func hit_npc(id: String, amount: float) -> void:
 	if npcs.has(id):
 		npcs[id]["hp"] = maxf(float(npcs[id].get("hp", 100.0)) - amount, 1.0)
+
+
+# Knocked out (NPC same rules, Dave 23 Dec 2026: as a player's faint, then waking): the NPC lies where it is for `seconds` (the longer of a
+# knock-out under way and this one); no plan runs and it does not move. Not killed: an NPC never dies (a limit; a crushed player can).
+func knock_out(id: String, seconds: float) -> void:
+	if npcs.has(id) and seconds > 0.0:
+		npcs[id]["out_s"] = maxf(float(npcs[id].get("out_s", 0.0)), seconds)
 
 
 # The NPC a melee blow from `origin` along `dir` reaches first within `reach` (as ServerTribes.member_along), "" for none; only ids `accept`

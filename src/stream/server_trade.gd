@@ -628,6 +628,22 @@ func pay_in(npc_id: String, copper: int) -> void:
 	save()
 
 
+# Coin out of a trader's purse for a buy of his own (a town shopkeeper who restocks his shelf in person, town_restock.gd): false when
+# the purse holds less.
+func pay_out(npc_id: String, copper: int) -> bool:
+	if not has_shop(npc_id) or copper < 0:
+		return false
+
+	var st: Dictionary = _refresh(npc_id)
+
+	if float(st["purse"]) < float(copper):
+		return false
+
+	st["purse"] = float(st["purse"]) - float(copper)
+	save()
+	return true
+
+
 # The tools of one class (items.json tool_class: axe, hoe, pickaxe) on the traders' shelves, for a town that buys its workers' tools
 # (server_town.gd tool rule, design plan stage 6): [[trader, item id, copper, durability, value]], the most valuable (highest tier) first, the cheapest first among equal tools. The price is
 # the shelf price a player pays at the base markup (no reputation or charisma), with the shelf's supply.
@@ -735,18 +751,19 @@ func add_shop(npc_id: String, row: Dictionary) -> void:
 
 
 # T5 inn rows (Town_Trades_Design.md 7.2): the refill switch of one shelf row. Off: the row restocks only from goods made in town
-# (shelf_add). The shelf is brought up to date first, so the time before the switch restocks at the old rate.
+# (shelf_add). Switched on: the shelf is brought up to date first, so the time before restocks at the old rate (none). Switched off: no refill for
+# the time before either, so a restart (switches not saved) grants nothing.
 func set_refill(npc_id: String, item_id: String, on: bool) -> void:
 	if not has_shop(npc_id):
 		return
 
-	_refresh(npc_id)
 	var off: Dictionary = _shops[npc_id].get("no_refill", {})
 
 	if on:
+		_refresh(npc_id)   # the time before restocks at the old rate (none)
 		off.erase(item_id)
 	else:
-		off[item_id] = true
+		off[item_id] = true   # no look first: the time since the last look gets no refill either, for every row switched off (a restart sets the unsaved switches again)
 
 	_shops[npc_id]["no_refill"] = off
 
