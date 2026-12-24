@@ -6,7 +6,10 @@ extends SceneTree
 # Slice H2: sex on every record (Marga reads as a woman), the match score and kin bar, weddings by the pay-day roll (no vendors, no new
 # hires), each wedding move case, the house order (an empty built house first, the couple first), a married innkeeper's house, couples
 # paying off together, and _home_of after each move. Slice F1: ages from the hire day (the same on reload), stage names, the talk header,
-# vendors with no age, the news at a stage change or a round age (each once, none for an old save's first fill), the report line. (The H1 staff are hired in the far future: no match in the H1 checks.)
+# vendors with no age, the news at a stage change or a round age (each once, none for an old save's first fill), the report line.
+# Slice F2: old houses keep 2 beds and family houses get child beds; each conception gate blocks; the month chance by age; a birth (record,
+# bed, name, news); child food from the purse (the yard path is test_town's); relief pauses births, no copper moves, one short line; a
+# 3-game-year run keeps the funds whole. (The H1 staff are hired in the far future: no match in the H1 checks.)
 #   godot --headless --path . --script res://src/worldgen/tools/test_town_family.gd
 
 const TownScript := preload("res://src/stream/server_town.gd")
@@ -138,6 +141,7 @@ func _init() -> void:
 
 	_h2(town, fam)
 	_f1(town, fam)
+	_f2(town, fam)
 	print("test_town_family: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -367,3 +371,143 @@ func _f1(town, fam) -> void:
 	var said: String = fam.ages_said(t)
 	check(said == "\nAges: 1 adult, 1 elder (oldest Bryn %s, 50)." % a["family_name"], "the report line (%s)" % said)
 	check(fam.ages_said({"staff": ["fh_v"]}) == "", "no line with no aged residents")
+
+
+func _f2(town, fam) -> void:
+	town.cfg["houses"]["works"]["plan"] = "res://data/npcs/plans/house_family.json"
+	town.cfg["houses"]["plan_old"] = "res://data/npcs/plans/house.json"
+	check(fam._beds_owed({"jobs": [{"works": "beds_h1", "state": "open"}]}, "beds_h1") and not fam._beds_owed({"jobs": [{"works": "beds_h1", "state": "done"}]}, "beds_h1")
+		and fam._beds_owed({"jobs": [], "beds_h1": {"state": "built", "left_out": [[1, 0.0, 0.0, 0.0, "linen"]]}}, "beds_h1"),
+		"a child beds order stays while a bed is left out or its rest order is open; with it done it can end (#3030 review)")
+	var day0: int = int(floor(clock / DAY))
+	var men: Dictionary = _staff(town, "fk_m", "Bryn", {"sex": "m", "last_wage": 25, "purse": 50, "hired_s": clock, "traits": {"sociability": 60, "compassion": 40}})
+	var wom: Dictionary = _staff(town, "fk_w", "Sela", {"sex": "f", "body": "b", "last_wage": 25, "purse": 50, "hired_s": clock, "traits": {"sociability": 40, "compassion": 80}})
+	var t: Dictionary = {"id": "fk", "founded_unix": 21, "staff": ["fk_m", "fk_w"], "log": [], "funds_copper": 1000, "paydays": 50,
+		"homes": {"house_1": {"ids": ["fk_m", "fk_w"], "owed": 0}, "house_2": {"ids": [], "owed": 0}}, "house_1": {"state": "site"}, "house_2": {"state": "built"},
+		"couples": {"c1": {"ids": ["fk_m", "fk_w"], "wed_day": day0, "wants": 2}}}
+	fam.fill(t, men)
+	fam.fill(t, wom)
+	check(int(wom["fertile_to"]) >= 45 and int(wom["fertile_to"]) <= 55 and not men.has("fertile_to"), "a woman's fertile_to is 45 to 55 (%d)" % int(wom["fertile_to"]))
+	fam.homes_fill(t)
+	check(str(t["homes"]["house_1"]["plan"]) == "family" and str(t["homes"]["house_2"]["plan"]) == "old", "a house laid before F2 keeps the old plan")
+	var t2: Dictionary = {"id": "fq", "family_day": 5, "homes": {"house_9": {"ids": []}}, "house_9": {"state": "built"}}
+	fam.homes_fill(t2)
+	check(str(t2["homes"]["house_9"]["plan"]) == "family", "a house laid and built after the first F2 day is a family house")
+	check(fam.house_beds(t, "house_1") == 4 and fam.house_beds(t, "house_2") == 2, "family house 4 beds, old house 2 (%d, %d)" % [fam.house_beds(t, "house_1"), fam.house_beds(t, "house_2")])
+	check(fam.adults_in(t, "house_1") == 2, "two adults in house_1")
+
+	# Each gate blocks.
+	wom["born_day"] = day0 - 25 * 365
+	men["born_day"] = day0 - 27 * 365
+	check(fam.conceive_block(t, "c1", day0) == "no built house", "a house still a site blocks")
+	t["house_1"]["state"] = "built"
+	check(fam.conceive_block(t, "c1", day0) == "", "a married couple in a built family house can conceive (%s)" % fam.conceive_block(t, "c1", day0))
+	t["homes"]["house_1"]["plan"] = "old"
+	check(fam.conceive_block(t, "c1", day0) == "no free child bed", "an old house has no child bed")
+	t["homes"]["house_1"]["plan"] = "family"
+	t["couples"]["c1"]["wants"] = 0
+	check(fam.conceive_block(t, "c1", day0) == "enough children", "wants 0 blocks")
+	t["couples"]["c1"]["wants"] = 2
+	wom["born_day"] = day0 - 56 * 365
+	check(fam.conceive_block(t, "c1", day0) == "mother's age", "a mother past fertile_to")
+	wom["born_day"] = day0 - 25 * 365
+	men["last_wage"] = 16
+	wom["last_wage"] = 16
+	check(fam.conceive_block(t, "c1", day0) == "short of money", "no surplus for child food")
+	men["last_wage"] = 25
+	wom["last_wage"] = 25
+	men["purse"] = -2000
+	check(fam.relief(t, "house_1") and fam.conceive_block(t, "c1", day0) == "short of money", "relief blocks births")
+	men["purse"] = 50
+	men["sex"] = "f"
+	check(fam.conceive_block(t, "c1", day0) == "same sex or gone", "a same-sex couple does not conceive")
+	men["sex"] = "m"
+
+	# The month chance by age.
+	check(is_equal_approx(fam.month_chance(25, 50, 30), 0.06) and is_equal_approx(fam.month_chance(40, 50, 30), 0.035), "month chance 6% at 25, 3.5% at 40")
+	check(is_equal_approx(fam.month_chance(46, 50, 30), 0.01) and fam.month_chance(50, 50, 30) == 0.0 and fam.month_chance(17, 50, 30) == 0.0, "1% at 46, 0 at fertile_to and under 18")
+	check(is_equal_approx(fam.month_chance(25, 50, 61), 0.03), "a father over 60 halves it")
+
+	# Conception and birth (a sure roll for the test).
+	fam.cfg["month_top"] = 1.0
+	fam.day_step(t, day0)
+	check(int(wom.get("due_day", 0)) == day0 + 274, "a sure roll: due in 274 days (%d)" % int(wom.get("due_day", 0)))
+	check(fam.conceive_block(t, "c1", day0 + 1) == "pregnant", "no second pregnancy")
+	clock += 250.0 * DAY
+	check(fam.on_leave(wom) and not fam.on_leave(men), "the mother is on leave in the last 30 days")
+	fam.day_step(t, day0 + 250)
+	check((t.get("people", {}) as Dictionary).is_empty(), "no birth before the due day")
+	clock += 24.0 * DAY
+	fam.day_step(t, day0 + 274)
+	var kids: Array = fam.children_of(t, "c1")
+	check(kids.size() == 1, "a child is born on the due day (%d)" % kids.size())
+	var kid: Dictionary = kids[0] if not kids.is_empty() else {}
+	check(str(kid.get("id", "")) == "fk_p1" and int(t.get("next_person", 0)) == 2 and str(kid.get("family_name", "")) == str(men["family_name"]), "the record (%s)" % str(kid))
+	check((t["homes"]["house_1"]["ids"] as Array).has("fk_p1") and fam.house_of(t, "fk_p1") == "house_1", "the child sleeps in the parents' house")
+	check(int(wom["due_day"]) == 0 and int(wom["last_birth_day"]) == day0 + 274, "the mother's due day is cleared")
+	var line: String = "Bryn and Sela %s have a %s, %s." % [men["family_name"], "daughter" if str(kid.get("sex", "")) == "f" else "son", str(kid.get("name", ""))]
+	check(str((t["news"] as Array).back()["text"]) == line, "the birth news (%s)" % str((t["news"] as Array).back()))
+	check((t["people"] as Dictionary).size() == 1, "the child is a t.people record (town_growth.gd residents counts t.people, PR #2930)")
+	check(fam.conceive_block(t, "c1", day0 + 300) == "a birth within a year", "a year between births")
+	for k in kid.get("traits", {}):
+		check(int(kid["traits"][k]) >= 0 and int(kid["traits"][k]) <= 100, "trait %s in range" % k)
+	check(fam.age(kid) == 0 and fam.stage(fam.age(kid)) == "child", "a newborn is 0, a child")
+	check(fam.adults_in(t, "house_1") == 2 and fam.house_beds(t, "house_1") == 4, "the child takes a child bed, not an adult bed")
+
+	# Child food: the purse pays 4 copper to the town kitchen when the yard has no food.
+	var purse0: int = int(men["purse"]) + int(wom["purse"])
+	var funds0: int = int(t["funds_copper"])
+	clock += 1.0 * DAY
+	fam.day_step(t, day0 + 275)
+	check(int(men["purse"]) + int(wom["purse"]) == purse0 - 4 and int(t["funds_copper"]) == funds0 + 4, "child food: 4 copper from a parent to the town")
+	# Relief: the funds above the reserve feed the child; no purse charge.
+	men["purse"] = -3000
+	purse0 = int(men["purse"]) + int(wom["purse"])
+	funds0 = int(t["funds_copper"])
+	fam.day_step(t, day0 + 276)
+	check(int(men["purse"]) + int(wom["purse"]) == purse0 and int(t["funds_copper"]) == funds0, "relief: the town kitchen feeds the child, no copper moves (%d)" % (int(t["funds_copper"]) - funds0))
+	t["funds_copper"] = 0
+	t["paydays"] = 0
+	var logs0: int = (t["log"] as Array).size()
+	fam.day_step(t, day0 + 277)
+	t["paydays"] = 50
+	check(str(t["log"]).contains("short of food"), "relief below the reserve: nobody is charged, a log line")
+	var shorts: int = (t["log"] as Array).slice(logs0).filter(func(l): return str(l).contains("short of food")).size()
+	check(shorts == 1, "the short line comes once (%d)" % shorts)
+	men["purse"] = 50
+	t["funds_copper"] = 1000
+
+	# Catch-up: at most catch_days a call; family_day set.
+	check(int(t["family_day"]) == day0 + 277, "family_day kept")
+	var far: Dictionary = {"id": "fz", "family_day": 10, "homes": {}, "couples": {}}
+	fam.day_step(far, 1000)
+	check(int(far["family_day"]) == 1000, "a long gap catches up at most catch_days and ends on today")
+	# A save and load (JSON floats) keeps the F2 state working.
+	var back: Dictionary = JSON.parse_string(JSON.stringify(t))
+	check(fam.children_of(back, "c1").size() == 1 and str(back["homes"]["house_1"]["plan"]) == "family" and int(back["family_day"]) == day0 + 277, "the F2 state reloads")
+	check(fam.homes_said(t).contains("1 children"), "report line (%s)" % fam.homes_said(t))
+
+	# F2c: a child beds order that stands makes a family house; one refused frees the house for a retry later.
+	var u: Dictionary = {"id": "fb", "homes": {"house_1": {"ids": ["fk_m"], "plan": "old", "beds_order": "beds_house_1"}}, "beds_house_1": {"state": "built"}, "works": ["beds_house_1"], "log": []}
+	fam.child_beds_step(u, 10)
+	check(str(u["homes"]["house_1"]["plan"]) == "family" and not u.has("beds_house_1") and (u["works"] as Array).is_empty() and str((u["news"] as Array).back()["text"]).contains("has child beds now"), "a standing order makes a family house")
+	u["homes"]["house_1"] = {"ids": ["fk_m"], "plan": "old", "beds_order": "beds_house_1"}
+	u["beds_house_1"] = {"state": "site"}
+	fam.child_beds_step(u, 10)
+	check(str(u["homes"]["house_1"]["plan"]) == "old" and not u["homes"]["house_1"].has("beds_order") and int(u["homes"]["house_1"]["beds_retry"]) == 17, "a refused order: retry in 7 days")
+
+	# 3 game years at the real chance: purses earn their wages, the funds never go below their start less relief; births stay within wants.
+	fam.cfg["month_top"] = 0.06
+	var start: int = day0 + 278
+	var t0: int = Time.get_ticks_usec()
+	for d in range(start, start + 3 * 365):
+		clock = float(d) * DAY + 7.0 * 3600.0
+		men["purse"] = int(men["purse"]) + 6   # each adult clears about 6 a day (plan 5.4)
+		wom["purse"] = int(wom["purse"]) + 6
+		fam.day_step(t, d)
+	var us: int = Time.get_ticks_usec() - t0
+	check(fam.children_of(t, "c1").size() <= 2, "births stop at wants (%d)" % fam.children_of(t, "c1").size())
+	check(int(t["funds_copper"]) >= 1000, "the funds are never drained by child food (%d)" % int(t["funds_copper"]))
+	check(not fam.relief(t, "house_1"), "the household stays out of relief")
+	check(us < 2000000, "3 game years of days in %d us" % us)
+	print("F2: 3 years -> %d children, purses %d/%d, %d us" % [fam.children_of(t, "c1").size(), int(men["purse"]), int(wom["purse"]), us])

@@ -17,6 +17,12 @@ extends RefCounted
 # gets `born_day` (game day) from its hire day, an age at hire of age_at_hire years and a day in the year, from its own seed, so an old save
 # gets the same age. stage() names it (family.json stages). tag() puts "Full Name, 27, young adult" in the NPC's said_name: the talk
 # window header (server_dialogue.gd _say). Each pay day refreshes it, and t.news tells a stage change or a round age (age_news_every).
+# Slice F2 (plan /mnt/project-files/design/F2_HOUSES_AND_BIRTHS_PLAN.md; coordinator yes 23 Dec 2026): houses and births. Each house records
+# its plan (homes[w].plan: "old" for a house laid before F2, 2 beds; else the family plan, adult_beds then child beds). day_step (from
+# pay_day, catching up each game day since the last) brings births due, rolls conception for each couple that passes every gate, and
+# charges child food (a yard food item, else child_food_copper from the larger parent purse to the town kitchen). A household deep in debt
+# is in relief: its mortgage pauses and the funds above the buy reserve feed its children; nobody starves, and relief stops births.
+# Children are t.people records (no wage, no NPC until F4) and count as residents (town_growth.gd).
 # Data: data/npcs/family.json. Numbers are the thread's picks, open to Dave.
 
 const DATA := "res://data/npcs/family.json"
@@ -58,6 +64,10 @@ func fill(t: Dictionary, rec: Dictionary) -> void:
 	if not rec.has("family_name"):
 		var names: Array = cfg.get("family_names", ["Smith"])
 		rec["family_name"] = str(names[_rng(t, id, "family_name").randi() % names.size()])   # luck-exempt: an NPC's name, no player roll
+
+	if not rec.has("fertile_to") and str(rec.get("sex", "")) == "f" and not rec.has("vendor"):   # F2: births end at 45 to 55
+		var span2: Array = cfg.get("fertile_to", [45, 55])
+		rec["fertile_to"] = _rng(t, id, "fertile_to").randi_range(int(span2[0]), int(span2[1]))   # luck-exempt: an NPC's body, no player roll
 
 	if not rec.has("born_day") and not rec.has("vendor"):   # F1: a moved-in vendor keeps the caravan rule (no age)
 		var span: Array = cfg.get("age_at_hire", [20, 30])
@@ -192,6 +202,7 @@ func pay_day(t: Dictionary) -> void:
 	var today: int = town._day(town._now())
 	_trim_news(t, today)
 	ages_day(t)
+	day_step(t, today)
 	match_day(t, today)
 	var homes: Dictionary = t.get("homes", {})
 
@@ -478,7 +489,7 @@ func _wedding_move(t: Dictionary, a_id: String, b_id: String) -> void:
 	for id in order:
 		var w: String = house_of(t, id)
 
-		if w != "" and (t["homes"][w]["ids"] as Array).size() < beds():
+		if w != "" and adults_in(t, w) < beds():
 			host = id
 			break
 
@@ -505,8 +516,7 @@ func _leave(t: Dictionary, id: String) -> void:
 
 # The adults' beds in a house (the plan's beds; 2 if the plan gives none).
 func beds() -> int:
-	var n: int = town._plan_beds(str(town.cfg.get("houses", {}).get("works", {}).get("plan", ""))).size()
-	return n if n > 0 else 2
+	return int(cfg.get("adult_beds", 2))   # F2: a house's first beds are the adults'; a family house has child beds after them
 
 
 # Whether the house rule skips this resident: a skip role (the innkeeper sleeps at the inn), unless married (plan 5.3).
@@ -550,3 +560,385 @@ func take_empty(t: Dictionary, homeless: Array) -> bool:
 			return true
 
 	return false
+
+
+# --- Slice F2: houses and births (plan F2_HOUSES_AND_BIRTHS_PLAN.md). ---
+
+# Adults (staff) living in house w; children (t.people) not counted.
+func adults_in(t: Dictionary, w: String) -> int:
+	return (t.get("homes", {}).get(w, {}).get("ids", []) as Array).filter(func(id): return town.staff.has(str(id))).size()
+
+
+# Each house's plan, once: at the town's first F2 day a house already laid keeps the old plan (2 beds); every other house, and every house
+# made later, is a family house (gate review F2: a house laid and levelled between two pay days is new, not old).
+func homes_fill(t: Dictionary) -> void:
+	var first: bool = not t.has("family_day")
+
+	for w in t.get("homes", {}):
+		var hh: Dictionary = t["homes"][w]
+
+		if not hh.has("plan"):
+			hh["plan"] = "old" if first and not str(t.get(w, {}).get("state", "site")) in ["", "site"] else "family"
+
+
+# The plan file of house w (ServerTown._home_bed reads its beds).
+func plan_path(t: Dictionary, w: String) -> String:
+	var hc: Dictionary = town.cfg.get("houses", {})
+
+	if str(t.get("homes", {}).get(w, {}).get("plan", "family")) == "old" and hc.has("plan_old"):
+		return str(hc["plan_old"])
+
+	return str(hc.get("works", {}).get("plan", ""))
+
+
+func house_beds(t: Dictionary, w: String) -> int:
+	return maxi(town._plan_beds(plan_path(t, w)).size(), beds())
+
+
+# The children of a couple (t.people with couple cid).
+func children_of(t: Dictionary, cid: String) -> Array:
+	return (t.get("people", {}) as Dictionary).values().filter(func(p): return str(p.get("couple", "")) == cid)
+
+
+# Every game day since the last (at most catch_days), in order: births due, conception rolls, child food.
+func day_step(t: Dictionary, today: int) -> void:
+	homes_fill(t)
+	var last: int = int(t.get("family_day", today - 1))
+	var from: int = maxi(last + 1, today - int(cfg.get("catch_days", 30)) + 1)
+
+	for d in range(from, today + 1):
+		_births(t, d)
+		_conceive(t, d)
+		_child_food(t)
+
+	t["family_day"] = today
+	child_beds_step(t, today)
+
+
+func _mother_father(t: Dictionary, c: Dictionary) -> Array:
+	var a: Dictionary = resident(t, str(c["ids"][0]))
+	var b: Dictionary = resident(t, str(c["ids"][1]))
+
+	if a.is_empty() or b.is_empty() or town._sex(a) == town._sex(b):
+		return []   # same-sex couples do not conceive (orphans go to them first, F7)
+
+	return [a, b] if town._sex(a) == "f" else [b, a]
+
+
+# The month chance by the mother's age: month_top to top_to, a straight line down to month_low at low_at, then month_low to fertile_to.
+func month_chance(mother_age: int, fertile_to: int, father_age: int) -> float:
+	var top: float = float(cfg.get("month_top", 0.06))
+	var low: float = float(cfg.get("month_low", 0.01))
+	var top_to: int = int(cfg.get("top_to", 35))
+	var low_at: int = int(cfg.get("low_at", 45))
+	var m: float = 0.0
+
+	if mother_age < 18 or mother_age >= fertile_to:
+		m = 0.0
+	elif mother_age <= top_to:
+		m = top
+	elif mother_age < low_at:
+		m = lerpf(top, low, float(mother_age - top_to) / float(low_at - top_to))
+	else:
+		m = low
+
+	return m * (0.5 if father_age > int(cfg.get("father_half_from", 60)) else 1.0)
+
+
+# Why couple cid cannot conceive today ("" = it can). Gates: plan F2 rule 12.
+func conceive_block(t: Dictionary, cid: String, d: int) -> String:
+	var c: Dictionary = t.get("couples", {}).get(cid, {})
+	var mf: Array = _mother_father(t, c)
+
+	if mf.is_empty():
+		return "same sex or gone"
+
+	var mother: Dictionary = mf[0]
+	fill(t, mother)
+	var w: String = house_of(t, str(mother["id"]))
+	var kids: int = children_of(t, cid).size()
+	var due: int = int(mother.get("due_day", 0))
+
+	if w == "" or str(t.get(w, {}).get("state", "")) != "built" or house_of(t, str(mf[1]["id"])) != w:
+		return "no built house"
+
+	if (t["homes"][w]["ids"] as Array).size() >= house_beds(t, w):
+		return "no free child bed"
+
+	if due > 0:
+		return "pregnant"
+
+	if kids >= int(c.get("wants", 0)):
+		return "enough children"
+
+	if age(mother) < 18 or age(mother) >= int(mother.get("fertile_to", 50)):
+		return "mother's age"
+
+	if mother.has("last_birth_day") and d - int(mother["last_birth_day"]) < YEAR_DAYS:
+		return "a birth within a year"
+
+	if relief(t, w) or surplus(t, w) < int(cfg.get("child_food_copper", 4)) * (kids + 1):
+		return "short of money"
+
+	return ""
+
+
+# The household's daily surplus before child food: each adult's last wage less meals and the mortgage while owed.
+func surplus(t: Dictionary, w: String) -> int:
+	var hh: Dictionary = t.get("homes", {}).get(w, {})
+	var day: Dictionary = town.cfg.get("day", {})
+	var sum: int = 0
+
+	for id in hh.get("ids", []):
+		if town.staff.has(str(id)):
+			sum += int(town.staff[str(id)].get("last_wage", 0)) - int(day.get("meals_copper", 16)) - (int(town.cfg.get("houses", {}).get("day_copper", 3)) if int(hh.get("owed", 0)) > 0 else 0)
+
+	return sum
+
+
+# Relief: the household's purses sum below relief_days days of its costs, in debt. Its mortgage pauses (ServerTown._pay_inn) and births stop.
+func relief(t: Dictionary, w: String) -> bool:
+	var hh: Dictionary = t.get("homes", {}).get(w, {})
+	var purses: int = 0
+	var cost: int = 0
+	var day: Dictionary = town.cfg.get("day", {})
+
+	for id in hh.get("ids", []):
+		if town.staff.has(str(id)):
+			purses += int(town.staff[str(id)].get("purse", 0))
+			cost += int(day.get("meals_copper", 16)) + int(town.cfg.get("houses", {}).get("day_copper", 3))
+		else:
+			cost += int(cfg.get("child_food_copper", 4))
+
+	return purses < -int(cfg.get("relief_days", 7)) * cost
+
+
+func _conceive(t: Dictionary, d: int) -> void:
+	for cid in _sorted(t.get("couples", {})):
+		if conceive_block(t, str(cid), d) != "":
+			continue
+
+		var mf: Array = _mother_father(t, t["couples"][cid])
+		var month: float = month_chance(age(mf[0]), int(mf[0].get("fertile_to", 50)), age(mf[1]))
+		var day_chance: float = 1.0 - pow(1.0 - month, 1.0 / 30.0)
+
+		if _rng(t, str(mf[0]["id"]), "conceive_%d" % d).randf() < day_chance:   # luck-exempt: an NPC's family, no player roll
+			mf[0]["due_day"] = d + int(cfg.get("carry_days", 274))
+			town._dirty = true
+
+
+# True while a mother is off shift: the last leave_before game days before the birth and leave_after days after it.
+func on_leave(rec: Dictionary) -> bool:
+	var today: int = town._day(town._now())
+	var due: int = int(rec.get("due_day", 0))
+
+	if due > 0 and today >= due - int(cfg.get("leave_before", 30)):
+		return true
+
+	return rec.has("last_birth_day") and today < int(rec["last_birth_day"]) + int(cfg.get("leave_after", 30))
+
+
+func _births(t: Dictionary, d: int) -> void:
+	for cid in _sorted(t.get("couples", {})):
+		var mf: Array = _mother_father(t, t["couples"][cid])
+
+		if mf.is_empty() or int(mf[0].get("due_day", 0)) <= 0 or d < int(mf[0]["due_day"]):
+			continue
+
+		birth(t, str(cid), d)
+
+
+# A child is born to couple cid on day d: a t.people record in the parents' house, its name, traits and news.
+func birth(t: Dictionary, cid: String, d: int) -> Dictionary:
+	var c: Dictionary = t["couples"][cid]
+	var mf: Array = _mother_father(t, c)
+	var mother: Dictionary = mf[0]
+	var father: Dictionary = mf[1]
+	var n: int = int(t.get("next_person", 1))
+	var pid: String = "%s_p%d" % [str(t.get("id", "")), n]
+	var rng: RandomNumberGenerator = _rng(t, pid, "birth")
+	var sex: String = "f" if rng.randf() < 0.5 else "m"   # luck-exempt: an NPC's birth, no player roll
+	var names: Array = (cfg.get("child_names_girls" if sex == "f" else "child_names_boys", ["Tam"]) as Array).duplicate()
+	var taken: Array = children_of(t, cid).map(func(p): return str(p.get("name", "")))
+	var free: Array = names.filter(func(x): return not taken.has(str(x)))
+	var name: String = str((free if not free.is_empty() else names)[rng.randi() % (free if not free.is_empty() else names).size()])   # luck-exempt: as above
+	var traits: Dictionary = {}
+
+	for k in _sorted(mother.get("traits", {})):
+		var mid: float = (float(mother["traits"].get(k, 50)) + float(father.get("traits", {}).get(k, 50))) * 0.5
+		traits[k] = clampi(int(round(mid + rng.randf_range(-15.0, 15.0))), 0, 100)   # luck-exempt: as above
+
+	var kid: Dictionary = {"id": pid, "town": str(t.get("id", "")), "name": name, "family_name": str(father.get("family_name", mother.get("family_name", ""))),
+		"sex": sex, "born_day": d, "age_said": 0, "traits": traits, "parents": [str(mother["id"]), str(father["id"])], "couple": cid, "purse": 0}
+
+	if not t.has("people"):
+		t["people"] = {}
+
+	t["people"][pid] = kid
+	t["next_person"] = n + 1
+	mother["due_day"] = 0
+	mother["last_birth_day"] = d
+	var w: String = house_of(t, str(mother["id"]))
+
+	if w != "":
+		(t["homes"][w]["ids"] as Array).append(pid)
+		town._home_maps.erase(str(t.get("id", "")))
+
+	var line: String = "%s and %s %s have a %s, %s" % [str(father.get("name", "")), str(mother.get("name", "")), kid["family_name"], "daughter" if sex == "f" else "son", name]
+	town._log(t, line)
+	add_news(t, line + ".")
+	town._dirty = true
+	return kid
+
+
+# Each child eats once a day: a town yard food item, else child_food_copper from the parent with the larger purse into the town kitchen
+# (the funds, as the larder meals). A household in relief eats at the town kitchen at no charge while the funds stand above the buy reserve
+# (no copper made or lost); below it, nothing is charged and the log says so once until the household is fed again.
+func _child_food(t: Dictionary) -> void:
+	var copper: int = int(cfg.get("child_food_copper", 4))
+
+	for pid in t.get("people", {}):
+		var kid: Dictionary = t["people"][pid]
+		var w: String = house_of(t, str(pid))
+
+		if t.has("yard") and _eat_yard(t):
+			continue
+
+		if w != "" and relief(t, w):
+			var hh: Dictionary = t["homes"][w]
+
+			if int(t.get("funds_copper", 0)) - copper >= town._buy_reserve(t):
+				hh.erase("short")   # the town kitchen feeds the child: no charge, no copper moves
+			elif not hh.has("short"):
+				hh["short"] = true
+				town._log(t, "the %s household is short of food" % str(kid.get("family_name", "")))
+			continue
+
+		var payers: Array = (kid.get("parents", []) as Array).map(func(id): return resident(t, str(id))).filter(func(r): return not r.is_empty())
+
+		if payers.is_empty():
+			continue
+
+		payers.sort_custom(func(a, b): return int(a.get("purse", 0)) > int(b.get("purse", 0)))
+		payers[0]["purse"] = int(payers[0].get("purse", 0)) - copper
+		t["funds_copper"] = int(t.get("funds_copper", 0)) + copper   # the town kitchen
+
+
+static func _sorted(d: Dictionary) -> Array:   # a fixed order after a save reload (gate review F2)
+	var keys: Array = d.keys()
+	keys.sort()
+	return keys
+
+
+func _eat_yard(t: Dictionary) -> bool:
+	for item in town._larder_foods():
+		if town._yard_count(t, str(item)) > 0 and town._yard_take(t, str(item), 1) > 0:
+			return true
+
+	return false
+
+
+# The admin town report's line: households, couples, children, pregnancies.
+func homes_said(t: Dictionary) -> String:
+	var homes: Dictionary = t.get("homes", {})
+
+	if homes.is_empty():
+		return ""
+
+	var couples: int = (t.get("couples", {}) as Dictionary).size()
+	var kids: int = (t.get("people", {}) as Dictionary).size()
+	var due: int = 0
+
+	for id in t.get("staff", []):
+		if int(resident(t, str(id)).get("due_day", 0)) > 0:
+			due += 1
+
+	return "\nHouseholds: %d houses, %d couples, %d children, %d expecting." % [homes.size(), couples, kids, due]
+
+
+# --- Slice F2c: child beds for a house laid before F2 (plan F2 rule 3). ---
+
+# The pieces the family plan adds to the old plan (the child beds), in the house's frame.
+func extra_pieces() -> Array:
+	var hc: Dictionary = town.cfg.get("houses", {})
+	var old: Array = town._plan_pieces(str(hc.get("plan_old", "")))
+	var fam: Array = town._plan_pieces(str(hc.get("works", {}).get("plan", "")))
+	return fam.slice(old.size()) if not old.is_empty() and fam.size() > old.size() else []
+
+
+# True while child beds order `key` still has a bed left out for want of goods (t[key].left_out) or an order for its works not done (the
+# rest order that builds it). The house becomes a family house only when its beds stand.
+func _beds_owed(t: Dictionary, key: String) -> bool:
+	if not ((t.get(key, {}) as Dictionary).get("left_out", []) as Array).is_empty():
+		return true   # a bed left out for want of goods: the order stays until _reopen_left_out builds it (#3030 review: only beds that stand count)
+
+	for job in t.get("jobs", []):
+		if str(job.get("works", "")) == key and str(job.get("state", "")) != "done":
+			return true
+
+	return false
+
+
+# One child beds order at a time: an old built house whose couple lives there and wants more children than it has gets the family plan's
+# extra beds, laid by Pax and built by the workers from the yard (ServerTown.lay_extra). When the order stands the house is a family house.
+func child_beds_step(t: Dictionary, today: int) -> void:
+	for w in _sorted(t.get("homes", {})):
+		var hh: Dictionary = t["homes"][w]
+		var key: String = str(hh.get("beds_order", ""))
+
+		if key == "":
+			continue
+
+		var state: String = str(t.get(key, {}).get("state", ""))
+
+		if state == "built" and _beds_owed(t, key):
+			return   # the rest order of a bed left out still builds: the key stays until it is done (review of the F2 refresh)
+
+		if state == "built":   # shortcut: a bed piece refused at laying still counts as built (one child then sleeps on the floor spot); re-order later if seen
+			hh["plan"] = "family"
+			hh.erase("beds_order")
+			(t.get("works", []) as Array).erase(key)   # an order, not a building of the town (the growth gate counts works)
+			t.erase(key)
+			add_news(t, "The %s house has child beds now." % _house_family_name(t, hh))
+			town._dirty = true
+		elif state in ["", "site"]:
+			hh.erase("beds_order")   # refused or gone: try again later
+			hh["beds_retry"] = today + int(cfg.get("beds_retry_days", 7))
+			(t.get("works", []) as Array).erase(key)
+			t.erase(key)
+			town._dirty = true
+
+		return   # one order at a time
+
+	if not town.has_method("lay_extra") or extra_pieces().is_empty():
+		return
+
+	for cid in _sorted(t.get("couples", {})):
+		var c: Dictionary = t["couples"][cid]
+		var w: String = house_of(t, str(c["ids"][0]))
+
+		if w == "" or house_of(t, str(c["ids"][1])) != w or _mother_father(t, c).is_empty():
+			continue
+
+		var hh: Dictionary = t["homes"][w]
+
+		if str(hh.get("plan", "")) != "old" or str(t.get(w, {}).get("state", "")) != "built" or not t.get(w, {}).has("anchor"):
+			continue
+
+		if children_of(t, str(cid)).size() >= int(c.get("wants", 0)) or today < int(hh.get("beds_retry", 0)):
+			continue
+
+		var key: String = "beds_" + w
+
+		if town.lay_extra(t, key, w, extra_pieces(), "child beds for %s" % w):
+			hh["beds_order"] = key
+		else:
+			hh["beds_retry"] = today + int(cfg.get("beds_retry_days", 7))   # gate review F2c: a refused house waits; the next one gets its turn
+
+		town._dirty = true
+		return
+
+
+func _house_family_name(t: Dictionary, hh: Dictionary) -> String:
+	var ids: Array = hh.get("ids", [])
+	return str(resident(t, str(ids[0])).get("family_name", "")) if not ids.is_empty() else ""
