@@ -104,6 +104,20 @@
 				}
 			]
 		},
+		"lost": {
+			"text": "Let me think who is out.",
+			"effects": [
+				{
+					"set_flag": "lost_ask"
+				}
+			],
+			"choices": [
+				{
+					"text": "Anything else?",
+					"goto": "post"
+				}
+			]
+		},
 		"dangers": {
 			"text": [
 				"Plenty. Ask, and I will tell you.",
@@ -121,6 +135,10 @@
 				{
 					"text": "Any old ruins about?",
 					"goto": "ruins"
+				},
+				{
+					"text": "Anyone lost out there?",
+					"goto": "lost"
 				},
 				{
 					"text": "Anything else?",
