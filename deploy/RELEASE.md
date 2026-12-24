@@ -1,5 +1,7 @@
 # Making a play-test release
 
+**The order of a release and its deploy: `docs/DEPLOY_CHECKLIST.md` (Dave 23 Dec 2026; follow it step by step).** This page explains the tools.
+
 Server/client split plan steps C1 to C3 (`/mnt/project-files/server-client-split/PLAN.md`). Dave, 22 Nov 2026: friends are waiting for an installer to play-test; make it work, looks do not matter.
 
 **Status: not yet run.** Nothing here has been built yet; the first run on Dave's PC is the test.

@@ -1,6 +1,8 @@
 # main promotion gate
 **Status: IN FORCE. Moved unchanged from `TEST_GATES.md` (27 Nov 2026); read only at a `main` promotion. Its limits change only with Dave's approval.** The dev rules (`TEST_GATES.md`) still apply to every PR in the candidate.
 
+**Order of a release: `../DEPLOY_CHECKLIST.md`.** Every release and deploy follows that checklist step by step, from the cut-off to the after-deploy checks (Dave, 23 Dec 2026). Only Dave can skip a step, for one release; the run record keeps his words.
+
 All required CI on exact proposed merge SHA green; required suite including correct voxel build and environment-specific tests completed; independent human/AI non-author review recorded; game launch/world load verified on PC (affected visuals are pictured and looked at on each PR); no known severe regressions; material contract/architecture changes are specifically approved; actual GitHub branch rules require checks/reviews. After merge verify new main exact SHA and tag. If GitHub 'merge queue' changes commit SHA, rerun/verify checks for the actual candidate per branch settings.
 
 ### Release gate: one hour (Dave, 4 Dec 2026: R-RELEASE-GATE-HOUR)
