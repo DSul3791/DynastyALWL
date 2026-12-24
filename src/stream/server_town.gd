@@ -4729,14 +4729,16 @@ func _extend_crossing(t: Dictionary) -> void:
 	for road in t.get("roads", []):
 		var key: String = str(road.get("to", ""))
 
-		if bool(road.get("cross_tried", false)) or not places.has(key) or (road.get("points", []) as Array).size() < 2:
+		var goal: String = "rock" if key == "mountain" and places.has("rock") else key   # the rock road goes to the rock field when found (#3072)
+
+		if bool(road.get("cross_tried", false)) or not places.has(goal) or (road.get("points", []) as Array).size() < 2:
 			continue
 
 		road["cross_tried"] = true
 		_dirty = true
 		var pts: Array = road["points"]
 		var last: Vector2 = Vector2(float(pts.back()[0]), float(pts.back()[1]))
-		var to: Vector2 = Vector2(float(places[key][0]), float(places[key][1]))
+		var to: Vector2 = Vector2(float(places[goal][0]), float(places[goal][1]))
 
 		if last.distance_to(to) <= step * 3.0:
 			continue   # it reached its place
@@ -4754,6 +4756,7 @@ func _extend_crossing(t: Dictionary) -> void:
 		var rank: int = ROAD_ORDER.find(key) + 1
 		var base: int = pts.size() - 1   # the new pieces' numbers go on from the road's last
 		var after: Array = ["%s_%s_%d" % [t["id"], key, base]]
+		var bridge_ids: Array = []   # every piece past a bridge waits for it, so a given-up bridge parks them all (review #3073)
 		var rc: Dictionary = cfg.get("roads", {})
 
 		for k in more.size() - 1:
@@ -4763,10 +4766,11 @@ func _extend_crossing(t: Dictionary) -> void:
 			var prio: int = rank * 100 + mini(99, floori(float(base + k) / 2.0))
 
 			if cross.has(k):
-				t["jobs"].append(_bridge_order(t, id, str(road["name"]), a, b, cross[k], prio, after.duplicate()))
+				t["jobs"].append(_bridge_order(t, id, str(road["name"]), a, b, cross[k], prio, after + bridge_ids))
+				bridge_ids.append(id)
 			else:
 				t["jobs"].append({"id": id, "kind": "road", "name": "%s section %d" % [str(road["name"]), floori(float(base + k) / 2.0) + 1], "a": [a.x, a.y], "b": [b.x, b.y],
-					"n": int(ceil(a.distance_to(b) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": prio, "after": after.duplicate(), "lanes": rc.get("lanes_m", [0.0])})
+					"n": int(ceil(a.distance_to(b) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": prio, "after": after + bridge_ids, "lanes": rc.get("lanes_m", [0.0])})
 
 				if _far_piece(t, t["jobs"].back()):
 					t["jobs"].back()["prio"] = prio + int(rc.get("far_prio", 700))
@@ -9422,7 +9426,18 @@ func _route(a: Vector2, b: Vector2, to_water: bool, crossings: bool = false) -> 
 		if best == Vector2.INF:
 			# Water ahead on every way. R-NPC-TOWN-ROADS (Dave 24 Dec 2026; coordinator: a bridge at every river the route cannot go round):
 			# Pax looks for the best crossing (_crossing) and the road goes on past it; none (or a water road at its own shore): it ends here.
-			if not crossings or _route_cross.size() >= int(rc.get("cross_most", 6)) or (to_water and at.distance_to(b) <= step * 3.0):
+			if not crossings or (to_water and at.distance_to(b) <= step * 3.0):
+				break
+
+			# Review #3073 (Dave: Pax surveys "to help avoid river crossings"; pick: the fewest crossings): first a way round on dry ground,
+			# no longer than roads.detour_x times the straight way (_detour). It goes all the way to b.
+			var way_round: Array = _detour(at, b, to_water)
+
+			if not way_round.is_empty():
+				out.append_array(way_round)
+				break
+
+			if _route_cross.size() >= int(rc.get("cross_most", 6)):
 				break
 
 			var c: Dictionary = _crossing(at, b)
@@ -9443,6 +9458,92 @@ func _route(a: Vector2, b: Vector2, to_water: bool, crossings: bool = false) -> 
 		at = best
 
 	return out
+
+
+# A way round the water from `at` to `b` on dry ground (review #3073: the route with the fewest crossings wins): A* on a grid of step_m
+# cells from `at` (8 neighbours; a cell is dry and keeps water_clear_m from the water, looked at on 8 headings; the cells by `at`, and by
+# `b` for a water road, are excepted), only inside the ellipse where the way is at most roads.detour_x times the straight line, at most
+# roads.detour_cells cells looked at (the tick's cost). A step's cost: its length, x 2 over the 1 in max_slope_in slope. The points after
+# `at` up to `b`, or [] (no way round: the road crosses).
+func _detour(at: Vector2, b: Vector2, to_water: bool) -> Array:
+	var rc: Dictionary = cfg.get("roads", {})
+	var step: float = float(rc.get("step_m", 25.0))
+	var clear: float = float(rc.get("water_clear_m", 15.0))
+	var most: float = at.distance_to(b) * float(rc.get("detour_x", 2.0)) + step
+	var cells_most: int = int(rc.get("detour_cells", 2000))
+	var slope_most: float = 1.0 / float(rc.get("max_slope_in", 8.0))
+	var ok: Dictionary = {}     # Vector2i -> bool (dry and clear of the water)
+	var cost: Dictionary = {Vector2i.ZERO: 0.0}
+	var came: Dictionary = {}
+	var open: Array = [Vector2i.ZERO]
+	var looked: int = 0
+
+	while not open.is_empty() and looked < cells_most:
+		var bi: int = 0
+		var bf: float = INF
+
+		for i in open.size():
+			var f: float = float(cost[open[i]]) + (at + Vector2(open[i]) * step).distance_to(b)
+
+			if f < bf:
+				bf = f
+				bi = i
+
+		var c: Vector2i = open[bi]
+		open.remove_at(bi)
+		var cp: Vector2 = at + Vector2(c) * step
+
+		if cp.distance_to(b) <= step:
+			var way: Array = [b]
+
+			while came.has(c):
+				c = came[c]
+
+				if c != Vector2i.ZERO:
+					way.push_front(at + Vector2(c) * step)
+
+			return way
+
+		var y0: float = float(ground_height.call(cp.x, cp.y)) if ground_height.is_valid() else 0.0
+
+		for dx in [-1, 0, 1]:
+			for dz in [-1, 0, 1]:
+				var n: Vector2i = c + Vector2i(dx, dz)
+
+				if dx == 0 and dz == 0:
+					continue
+
+				var np: Vector2 = at + Vector2(n) * step
+
+				if at.distance_to(np) + np.distance_to(b) > most:
+					continue
+
+				if not ok.has(n):
+					looked += 1
+					var free: bool = not _wet(np)
+					var by_end: bool = np.distance_to(at) <= clear + step or (to_water and np.distance_to(b) <= clear + step)
+
+					if free and not by_end:
+						for k in 8:
+							free = free and not _wet(np + Vector2.from_angle(TAU * float(k) / 8.0) * clear)
+
+					ok[n] = free
+
+				if not bool(ok[n]):
+					continue
+
+				var seg_m: float = cp.distance_to(np)
+				var rise: float = absf((float(ground_height.call(np.x, np.y)) if ground_height.is_valid() else 0.0) - y0) / seg_m
+				var g: float = float(cost[c]) + seg_m * (2.0 if rise > slope_most else 1.0)
+
+				if not cost.has(n) or g < float(cost[n]):
+					cost[n] = g
+					came[n] = c
+
+					if not open.has(n):
+						open.append(n)
+
+	return []
 
 
 # The best crossing of the water ahead of `at` toward `b` (R-NPC-TOWN-ROADS: "only cross at the nearest shallowest shortest crossing"). Pax

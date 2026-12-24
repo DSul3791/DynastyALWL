@@ -5828,6 +5828,34 @@ func _test_bridge_crossing() -> void:
 	town.water_depth = func(p: Vector3): return 2.0 if p.x >= 1100.0 and p.x < 1140.0 else 0.0
 	town._route(Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0), false, true)
 	check(town._route_cross.is_empty(), "a 40 m river takes no bridge: no crossing, the road ends at the shore")
+	# Review #3073 must-fix 1: a lake 60 m across with dry ground beside it: the road goes round it, no bridge.
+	town.water_depth = func(p: Vector3): return 2.0 if p.x >= 1100.0 and p.x < 1160.0 and p.z >= 4960.0 and p.z < 5040.0 else 0.0
+	var round_pts: Array = town._route(Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0), false, true)
+	var round_dry: bool = true
+
+	for i in range(1, round_pts.size()):
+		var q: Vector2 = round_pts[i]
+		round_dry = round_dry and not (q.x >= 1100.0 - 15.0 and q.x < 1160.0 + 15.0 and q.y >= 4960.0 - 15.0 and q.y < 5040.0 + 15.0)
+
+	check(town._route_cross.is_empty() and (round_pts.back() as Vector2).distance_to(Vector2(1300.0, 5000.0)) < 1.0 and round_dry,
+		"a lake with dry ground beside it: the road goes round it, 15 m off the water, with no bridge (%s)" % str(round_pts))
+	# Review #3073 must-fix 2: a saved road that ended at the shore plans on over the river; every piece past the bridge waits for it.
+	town.water_depth = func(p: Vector3): return 2.0 if p.x >= 1100.0 and p.x < 1110.0 else 0.0
+	var ts: Dictionary = {"id": "ex", "x": 1000.0, "z": 5000.0, "radius_m": 200.0, "jobs": [], "log": [], "places": {"fresh": [1400.0, 5000.0, 400.0]},
+		"roads": [{"name": "River Rd", "to": "fresh", "heading": 0.0, "points": [[1000.0, 5000.0], [1080.0, 5000.0]]}]}
+	town._extend_crossing(ts)
+	var bridge_id: String = ""
+	var past: int = 0
+	var all_wait: bool = true
+
+	for job in ts["jobs"]:
+		if bool(job.get("bridge", false)):
+			bridge_id = str(job["id"])
+		elif str(job.get("kind", "")) == "road" and bridge_id != "":
+			past += 1
+			all_wait = all_wait and (job["after"] as Array).has(bridge_id)
+
+	check(bridge_id != "" and past >= 2 and all_wait, "the saved road goes on over the river: a bridge, and every road piece past it waits for the bridge (%d pieces)" % past)
 
 
 # NPC same rules (Dave 23 Dec 2026): a miner's blow uses his own pick, the one _wear wears this step.
