@@ -4979,7 +4979,8 @@ func _repair_live(t: Dictionary) -> void:
 
 
 # After the live repair's rock survey (rock_fix): a rock field found and no road ending near it gets Quarry Rd (key "quarry", the rock road's
-# rank; the old rock road stays as it is, with its orders). The miners mine along it (_mountain_road gives Quarry Rd first).
+# rank; the old rock road stays as it is, with its orders). The miners mine along it (_mountain_road gives Quarry Rd first); the old road's
+# open mine orders move mining.fallback_add (100) later, so they wait behind Quarry Rd's (review #3074).
 func _quarry_fix(t: Dictionary) -> void:
 	t.erase("rock_fix")
 	_dirty = true
@@ -5005,6 +5006,12 @@ func _quarry_fix(t: Dictionary) -> void:
 
 	if t.has("mining"):
 		_plan_mining_on(t, road, 0)
+		var later: int = int(cfg.get("mining", {}).get("fallback_add", 100))
+
+		for job in t["jobs"]:   # review #3074: the miners work Quarry Rd first; the old rock road's open mine orders wait behind it as a fallback
+			if str(job.get("kind", "")) == "mine" and not str(job["id"]).begins_with("%s_quarrymine" % t["id"]) and str(job.get("state", "")) != "done" and not bool(job.get("fallback", false)):
+				job["prio"] = int(job["prio"]) + later
+				job["fallback"] = true
 
 
 func plan_next_road(t: Dictionary) -> bool:
