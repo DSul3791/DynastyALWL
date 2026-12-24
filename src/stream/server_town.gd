@@ -6603,7 +6603,7 @@ func _houses_step(t: Dictionary, placed: bool) -> void:
 
 	var first: Dictionary = staff.get(pair[0], {})
 	var w: String = "house_%d" % (homes.size() + 1)
-	homes[w] = {"ids": pair, "owed": int(hc.get("price_copper", 600))}
+	homes[w] = {"ids": pair, "owed": int(hc.get("price_copper", 600)), "plan": "family"}   # NPC families F2: laid from the family plan (works.plan), so a family house even before the town's first F2 day (#3030 review)
 	t["homes"] = homes
 	t[w] = {"state": "site", "try": int(t.get("house_try", 0))}
 	_log(t, "Tom: the inn is full; %s gets the next house%s, on a town mortgage of %d copper" % [str(first.get("name", "")),
