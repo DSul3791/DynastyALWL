@@ -56,6 +56,9 @@ var amount: Callable          # (peer, lo, hi) -> int, the luck-nudged amount (s
 var pay: Callable             # (peer, copper) -> the chest's copper goes into the purse
 var _rng := RandomNumberGenerator.new()   # luck-exempt: where a treasure lies (world layout no player's luck takes part in)
 const DRAWN := "drawn:"       # the record key of a Bark map's drawn copy, "drawn:<16 hex>"; saved in maps/ like a character's map
+const DRAWN_INDEX := "drawn_index.json"   # in maps/: drawn copy id -> unix time made (a copy's file name is a hash, so only this names them)
+const DRAWN_KEEP_S := 7 * 86400   # a drawn copy no save names is deleted at a start only once this old (a crash before the next item save keeps it)
+var _hex16: RegEx = null   # _unnamed_in: finds the 16-hex copy ids a saved file names
 
 const KEPT_KINDS := ["fishing"]  # marks a survey never takes off: they come from what the character did there (note_catch), not from what is seen
 
@@ -67,6 +70,7 @@ func setup(store_dir: String) -> void:
 
 	if _dir != "":
 		DirAccess.make_dir_recursive_absolute(_dir)
+		sweep_drawn(store_dir)
 
 
 func _per() -> int:
@@ -784,6 +788,7 @@ func draw(peer: int, key: String, x: float, z: float) -> bool:
 	var map_id: String = "%08x%08x" % [randi(), randi()]   # luck-exempt: a map id, not a roll
 	_records[DRAWN + map_id] = copy
 	_save_one(DRAWN + map_id)
+	_note_drawn(map_id)
 
 	if not bool(copy["dirty"]):
 		_records.erase(DRAWN + map_id)   # saved: loaded again when someone reads it
@@ -889,6 +894,16 @@ func _merge_rec(rec: Dictionary, page: Dictionary, pins_cap: int, wall: bool) ->
 			pins.remove_at(0)   # the sheet is full: the oldest note gives way
 		elif pins.size() >= pins_cap:
 			break
+
+		var same: bool = false
+
+		for mine in pins:   # client audit 23 Dec 2026: a mark already on the map (own marks drawn onto the bark, or a second merge) is not added twice
+			if str(mine[3]) == str(pin[3]) and Vector2(float(mine[1]) - float(pin[1]), float(mine[2]) - float(pin[2])).length() <= 1.0:
+				same = true
+				break
+
+		if same:
+			continue
 
 		var next_id: int = int(rec.get("pin_next", 1))
 		pins.append([next_id, float(pin[1]), float(pin[2]), str(pin[3])])
@@ -1075,6 +1090,7 @@ func make_treasure(peer: int, from: Vector3) -> bool:
 	var map_id: String = "%08x%08x" % [_rng.randi(), _rng.randi()]   # luck-exempt: a name
 	_records[DRAWN + map_id] = copy
 	_save_one(DRAWN + map_id)
+	_note_drawn(map_id)
 
 	if not bool(copy["dirty"]):
 		_records.erase(DRAWN + map_id)   # saved: loaded again when someone reads it
@@ -1269,6 +1285,101 @@ func forget_peer(peer: int) -> void:
 	for other in _records.keys():
 		if str(other).begins_with(DRAWN) and not still_read.has(other) and not bool(_records[other].get("dirty", false)):
 			_records.erase(other)
+
+
+# Drawn copy cleanup: a Bark map's drawn copy is a file in maps/ that only its Bark map items and map book pages name. Each new copy
+# goes in maps/drawn_index.json. At each start, a copy at least DRAWN_KEEP_S old whose id no saved .json file under the store names
+# (packs, chests, ground, shops, map books) is deleted. Text search: whatever system saves the item, an id still written anywhere keeps it.
+func _note_drawn(map_id: String) -> void:
+	if _dir == "":
+		return
+
+	var index: Dictionary = _drawn_index()
+	index[map_id] = int(Time.get_unix_time_from_system())
+	_write_drawn_index(index)
+
+
+func _drawn_index() -> Dictionary:
+	var path: String = _dir.path_join(DRAWN_INDEX) if _dir != "" else ""
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if path != "" and FileAccess.file_exists(path) else null
+	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
+
+
+func _write_drawn_index(index: Dictionary) -> void:
+	var path: String = _dir.path_join(DRAWN_INDEX)
+	var file: FileAccess = FileAccess.open(path + ".tmp", FileAccess.WRITE)
+
+	if file == null:
+		return
+
+	file.store_string(JSON.stringify(index))
+	file.close()
+	DirAccess.rename_absolute(path + ".tmp", path)
+
+
+# Returns the number of drawn copies deleted. Run once at setup, before any record loads.
+func sweep_drawn(store_dir: String) -> int:
+	var index: Dictionary = _drawn_index()
+	var now: int = int(Time.get_unix_time_from_system())
+	var old: Array = index.keys().filter(func(id) -> bool: return now - int(index[id]) >= DRAWN_KEEP_S)
+
+	if old.is_empty():
+		return 0
+
+	var unnamed: Array = _unnamed_in(store_dir, old)
+
+	for id in unnamed:
+		var path: String = _path_of(DRAWN + str(id))
+
+		if path != "" and FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+
+		index.erase(id)
+
+	if not unnamed.is_empty():
+		_write_drawn_index(index)
+
+	return unnamed.size()
+
+
+# The ids of `ids` that no .json file (or its .tmp/.prev copy) under `dir` and its folders names; the index itself does not count.
+# shortcut: the sweep reads every .json file under the store once a start (one RegEx pass a file, review 24 Dec); fine while the store's
+# JSON is a few hundred MB.
+func _unnamed_in(dir: String, ids: Array) -> Array:
+	var left: Array = ids.duplicate()
+	var own: String = _dir.path_join(DRAWN_INDEX)
+
+	if _hex16 == null:
+		_hex16 = RegEx.create_from_string("(?<![0-9a-f])[0-9a-f]{16}(?![0-9a-f])")   # a copy id as saves write it ("map": "<16 hex>")
+
+	for file in DirAccess.get_files_at(dir):
+		var path: String = dir.path_join(file)
+
+		if left.is_empty():
+			return left
+
+		if path == own or path == own + ".tmp" or not file.contains(".json"):   # .json, .json.tmp, .json.prev: an older copy may be the one that loads
+			continue
+
+		var text: String = FileAccess.get_file_as_string(path)
+
+		if text == "" and FileAccess.get_open_error() != OK:
+			return []   # a file that could not be read may name any of them: delete nothing this start
+
+		var named: Dictionary = {}
+
+		for found in _hex16.search_all(text):   # one pass over the file, whatever the number of ids (review 24 Dec: not one scan an id)
+			named[found.get_string()] = true
+
+		left = left.filter(func(id) -> bool: return not named.has(str(id)))
+
+	for sub in DirAccess.get_directories_at(dir):
+		if left.is_empty():
+			break
+
+		left = _unnamed_in(dir.path_join(sub), left)
+
+	return left
 
 
 # A deleted character (server_items.forget_key): its map goes with it.
