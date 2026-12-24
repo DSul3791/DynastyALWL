@@ -292,7 +292,7 @@ func beast_say(peer: int, npc_id: String, kind: String) -> void:
 
 func _say(peer: int, npc: Dictionary, text: String, voice: String, choices: Array, ends: bool) -> void:
 	if send_say.is_valid():
-		send_say.call(peer, str(npc["id"]), str(npc["name"]), text, voice, PackedStringArray(choices), ends)
+		send_say.call(peer, str(npc["id"]), str(npc.get("said_name", npc["name"])), text, voice, PackedStringArray(choices), ends)   # said_name: a town NPC's "Bryn Miller, 27, young adult" (town_family.gd tag, NPC families F1)
 
 
 # The only things a line can do. Authored effects only; a provider that sends anything else is ignored.
