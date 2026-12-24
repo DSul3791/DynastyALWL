@@ -238,7 +238,7 @@ A worker always has two of the main tool for the job. The hotbar counts as the i
 - Shovels. Lot, yard and drop-off work wears the shovel (`tools.main`). A new hire brings two wooden shovels. A worker from an older save makes his own at the next job or pay.
 - The smith makes the axe, pickaxe, hoe and shovel (`works.blacksmith.tools`, copper). The sickle is set there too; he makes it once an order uses it. With the Improved smithy he makes the iron tier first (`works.blacksmithy.tools`). Tom buys the inputs for the best tier only. A lower tier is made from what is on hand.
 - His inputs come from his order's stock, then the warehouse crates, then the yard piles (`_yard_take`).
-- Mending (R-ITEM-COPPER-TOOLS). At the pay a worker hands in his most worn tool that has repair costs, at or under 25% of its durability (`tools.repair_at`). He keeps one to work with. The smith mends it before he makes new tools: the items.json repair cost (1 copper ingot; sticks are free), full uses, into the tool store. Iron tools need the Improved smithy (`tools.repair_works`). Stone and wooden tools are never mended.
+- Mending (R-ITEM-COPPER-TOOLS). At the pay a worker hands in his most worn tool that has repair costs, at or under 25% of its durability (`tools.repair_at`). He keeps one to work with. The smith mends it before he makes new tools: the items.json repair cost (1 copper ingot and a stick he gathers himself), full uses, into the tool store. Iron tools need the Improved smithy (`tools.repair_works`). Stone and wooden tools are never mended.
 - The farmer's sickle reaps grain (tools.main "reap", trade stage T3a). The town gatherer uses it too ("forage").
 - NPC same rules for the farm (Dave 23 Dec 2026): the farmer sows and harvests only within a player's dig reach (`farm.reach_m` 4.5 m) of where he stands, then walks on. A block till wears the hoe once and a harvest step wears the sickle or scythe once (a player's till and swath swing); `uses_a_step.farm` is 0. The harvest gives worms as a player's does. He builds his beehives with a hammer in hand and fetches their lumber in person. Open: the smoker's plant fibre and the smoker's make still take from the town's stock from afar.
 
@@ -374,7 +374,7 @@ Workers put the logs in long piles beside Mountain Rd. Anyone with a wagon and h
 
 **Built (stage 7 hauling, not yet played):**
 - Once the yard is ready, Pax puts one haul order on each logging piece. It starts after that piece's logging.
-- The workers make one log sleigh from 4 of the town's logs. Thread pick, open to Dave: the sticks and twine cost nothing. No trader sells a sleigh.
+- The workers make one log sleigh from 4 of the town's logs. The sticks and twine still cost nothing: a later NPC same-rules row (Dave 23 Dec 2026). No trader sells a sleigh.
 - One worker drags each sleigh. The worker loads 7 logs (a log sleigh holds 7) off the roadside piles and lays them on the yard's piles.
 - Not yet: the sleigh is not drawn; the logs move with the worker. No wagon or horse.
 - The manager sells logs from the storage yard to the vendors (as now: up to 20 a day).
@@ -570,7 +570,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 - When it stands, Tom hires the smith (skilled wage 60). The smith makes the copper tools the workers and miners miss (axe, pickaxe, hoe), one a step, from copper ingots Tom buys. The tools go into the town's tool store.
 - At the wage pay each worker takes from the store first (TOWN_ECONOMY.md town works rule 3). With a smithy, Tom buys a trader's tool only for a worker who has none of that tool.
 - With the smithy and the sawmill, Tom sells only the month's share (the sale rule).
-- Thread picks, open to Dave: the Primitive smithy (the copper tools only); the smith cuts his own sticks; no smelter yet, so Tom buys the ingots.
+- Thread picks, open to Dave: the Primitive smithy (the copper tools only); the smith gathers his own sticks by hand (Dave 23 Dec 2026); no smelter yet, so Tom buys the ingots.
 - Not yet: the warehouse.
 
 **Built (town buildings from blueprints, not yet played; Dave 20 Dec 2026: the town hall and the inn are the first two buildings; the pavilion over the founding stone; every town building is a blueprint):**
@@ -580,7 +580,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 - A plan piece on a levelled lot starts no foundation levelling job of its own (Lane A #2724: those jobs dug and filled each other).
 - Pax puts the first piece on the ground. The other pieces follow at its height, as a player's plan places them, a few milliseconds of pieces a tick. A refused piece is logged and left out.
 - One build order fills the sites from the ground up, the lowest first, each as the sawmill's site. Tom buys for the next 20 sites at once.
-- Building goods (thread picks, open to Dave): sticks, straw and twine are gathered free (as the sleigh's). The workers make oak boards (from yard oak logs), cobblestone, mortar, bricks, horn panes, candles, copper and bronze nails and bronze hinges at the site from town stock, by the item's recipe; Tom buys the ingots and the rest. Sand is dug free. Stone shingles are made from yard stone. Bronze ingots are made from copper and tin ingots (3 and 1 to 4) until the town smelts its own.
+- Building goods (thread picks, open to Dave): workers gather sticks, straw and plant fibre by hand in the world onto piles by the town fire, as a player does; twine is made from the fibre by its recipe (NPC same rules, Dave 23 Dec 2026). The workers make oak boards (from yard oak logs), cobblestone, mortar, bricks, horn panes, candles, copper and bronze nails and bronze hinges at the site from town stock, by the item's recipe; Tom buys the ingots and the rest. Sand is dug free. Stone shingles are made from yard stone. Bronze ingots are made from copper and tin ingots (3 and 1 to 4) until the town smelts its own.
 - A site whose good is sold out for now waits. The next site goes on only if it is no more than 1 m higher than the lowest waiting site, so the building still goes up from the ground (Lane A #2724).
 - No part blocks a building (coordinator 20 Dec 2026, under the make-before-buy rule). A site whose good, or a good it is made from, is on no trader's shelf list and the town cannot make is left out. Pax logs it and keeps it in the building's `left_out` list for a later stage. No source now: metal windows (brick forge and smelter), iron hinges and nails (brick forge), horn and tallow (horn panes, candles), feathers, down, cloth and thatch.
 - Lots never overlap: Pax refuses a spot whose lot comes within 1 m of another building's lot (Lane A #2724: the smith's lot lay over the hall's, levelled 0.55 m apart). The pavilion's lot on the founding stone does not count.
