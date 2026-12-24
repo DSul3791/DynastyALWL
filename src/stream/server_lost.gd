@@ -121,7 +121,7 @@ func _start_if_due(home: Dictionary, peers: Array, dt: float) -> void:
 			bearing = float(s["bearing"]) + PI
 
 	var edge: Vector2 = Vector2(float(home["x"]), float(home["z"])) + Vector2.from_angle(bearing) * (float(home["r"]) + 2.0)
-	var goal_m: float = rng.randf_range(_f("min_m", 250.0), _f("max_m", 700.0))   # luck-exempt: how far he strays, no player outcome
+	var goal_m: float = rng.randf_range(_f("min_m", 250.0), _f("max_m", 700.0))   # luck-exempt: how far he strays (world layout, no player roll; the pay follows the walk)
 	var man: String = str(names[rng.randi() % names.size()])   # luck-exempt: his name
 	searches[id] = {"id": id, "home": home, "state": "route", "bearing": bearing, "want": bearing, "route": PackedVector2Array([edge]),
 		"goal_m": goal_m, "name": man, "started": _t,
