@@ -242,6 +242,23 @@
 					"goto": "dog"
 				},
 				{
+					"text": "Where could I sell for more?",
+					"goto": "port_news"
+				},
+				{
+					"text": "Anything else?",
+					"goto": "again"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"port_news": {
+			"text": "Corwin keeps a landing on the island to the north, over the sea. He pays more than I do, and he sells fruit and tar from the south. Take a boat, and drop anchor if a storm comes.",
+			"choices": [
+				{
 					"text": "Anything else?",
 					"goto": "again"
 				},

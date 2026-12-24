@@ -41,7 +41,7 @@ static func clear_spots() -> Array:
 
 	var ring_m: float = maxf(float(cfg().get("clear_m", 5.0)) - 2.0, 0.0)
 
-	for w in NpcCamp.caravan_wagons():
+	for w in NpcCamp.all_wagons():   # the far vendors' carts too (G12)
 		var at: Vector2 = Vector2(float(w["x"]), float(w["z"]))
 		_spots.append(Vector3(at.x, 0.0, at.y))
 
@@ -60,7 +60,7 @@ func update(player: Vector3) -> void:
 
 	_update_chairs(player, draw_m)
 
-	for w in NpcCamp.caravan_wagons():
+	for w in NpcCamp.all_wagons():   # the far vendors' carts too (G12)
 		var id: String = str(w["id"])
 		var d: float = Vector2(player.x, player.z).distance_to(Vector2(float(w["x"]), float(w["z"])))
 

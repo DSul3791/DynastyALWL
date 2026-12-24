@@ -1957,6 +1957,12 @@ func _map_landmarks(point: Vector3, radius: float) -> Variant:
 		for ruin_at in ruins.ruins_near(here, radius):
 			out.append(["ruin", ruin_at.x, ruin_at.y, "Ruin"])
 
+	for cart in NpcCampScript.port_carts():   # a far vendor's landing, on the map once seen (G12 slice 2; R-MAP-NO-GPS: never told, only seen)
+		var fire_at: Dictionary = cart.get("fire", {})
+
+		if fire_at.has("x") and str(cart.get("port_name", "")) != "" and Vector2(float(fire_at["x"]), float(fire_at["z"])).distance_to(here) <= radius:
+			out.append(["port", float(fire_at["x"]), float(fire_at["z"]), str(cart["port_name"])])
+
 	return out
 
 

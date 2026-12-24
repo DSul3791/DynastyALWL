@@ -50,9 +50,19 @@ static func _draw_kind(canvas: CanvasItem, base: String, at: Vector2, ink: Color
 			_ruin(canvas, at, ink)
 		"mine":
 			_mine(canvas, at, ink)
+		"port":
+			_anchor(canvas, at, ink)
 		_:
 			canvas.draw_arc(at, 5.0, 0.0, TAU, 14, ink, 1.4, true)
 			canvas.draw_line(at + Vector2(-3, -3), at + Vector2(3, 3), ink, 1.2, true)
+
+
+# A far vendor's landing (G12 slice 2, terrain_server _map_landmarks "port"): a ship's anchor, ring on top.
+static func _anchor(canvas: CanvasItem, at: Vector2, ink: Color) -> void:
+	canvas.draw_arc(at + Vector2(0, -6), 1.8, 0.0, TAU, 10, ink, 1.2, true)
+	_hand(canvas, at, [Vector2(0, -4), Vector2(0, 6)], ink)
+	_hand(canvas, at, [Vector2(-3, -2), Vector2(3, -2)], ink)
+	_hand(canvas, at, [Vector2(-6, 2), Vector2(-4, 5), Vector2(0, 6), Vector2(4, 5), Vector2(6, 2)], ink)
 
 
 # A town mine at a found vein (server_town mine_marks_near): two crossed picks.
