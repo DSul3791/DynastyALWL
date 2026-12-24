@@ -64,6 +64,7 @@ const YOUNG_BUSH_SCALE := 0.5   # Dave 11 Dec 2026: a blueberry's first summer, 
 const TrackLook := preload("res://src/client/track_look.gd")   # boot prints to a bandit camp's pit
 const KEY_FILE := "user://player_key.txt"
 const STUCK_ARROW_BACK_M := 0.22         # an arrow stuck in a tree: its middle this far (model metres) back from the hit along its flight, the point just in the bark
+const HIVE_HANG_M := 0.7              # a wild hive on its trunk is drawn this much lower than a loose look, so its combs hang round the row spot (review of #2969, 24 Dec 2026)
 const BASIC_DROP_SCALE := 1.8           # loose items with a stage-one look (basic_look.gd) are drawn this much bigger so they show in the grass
 const BIG_MODEL_M := 0.45                # a loose item model longer than this is drawn at its real size, not BASIC_DROP_SCALE (saddles, wheels, armour)
 const MAX_FIRE_LIGHTS := 32             # Dave 18 Nov 2026: a fire always lights its ground, at any distance; was 1 to 3 by quality, so a fire went dark once 3 nearer lights (fires, lanterns, lit stations) took the slots. Shadowless omnis, culled by the engine off screen
@@ -4412,8 +4413,11 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 
 		if state == 0 and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("hive"):
 			_world[id]["hive"] = true   # a wild hive on a tree trunk (wild bees, Dave 18 Dec 2026): it hangs where it is, never snapped down; bees about it
-			node.add_child(_hive_bees())
+			var bees: Node3D = _hive_bees()
+			bees.position.y = 0.2   # about the combs' middle (comb_hive rises from its origin)
+			node.add_child(bees)
 			node.rotation.y = -float((row[5] as Dictionary).get("rot_y", 0.0))   # its back (-x, basic_look "comb_hive") on the bark: the server hangs it at Vector2.from_angle(rot_y) off the trunk, in x and z
+			node.position.y -= HIVE_HANG_M   # the combs rise from the mesh origin (so a dropped hive lies on the ground); hung, they hang round the row spot, where E aims
 
 		if state == 0 and _is_log(int(row[1])) and int(row[2]) >= 2:
 			_world[id]["log_pile"] = true   # a log pile (LogPile): lies still along its first log's turn, drawn by _refresh_pile
@@ -6194,7 +6198,7 @@ func _roll_tick(delta: float, now: int) -> void:
 			for id in _rows_near(here, ROLL_TRIGGER_M):
 				var entry: Dictionary = _world[id]
 
-				if int(entry["state"]) != 0 or entry.get("log", false) or entry.get("pile", false) or int(entry["count"]) > 5 or _rolling.has(id) or _gliding.has(id) or _falling.has(id) or (entry["node"] as Node3D).has_meta("rest_dy"):   # an item model (rest_dy) is made lying as it should and is not kicked over (Lane A pictures 12 Dec 2026: boots soles up); a log is a body in the server's physics (pushed by walking into it, walker_logs); a falling piece is moved by _swing_down
+				if int(entry["state"]) != 0 or entry.get("log", false) or entry.get("pile", false) or int(entry["count"]) > 5 or _rolling.has(id) or _gliding.has(id) or _falling.has(id) or entry.has("hive") or (entry["node"] as Node3D).has_meta("rest_dy"):   # an item model (rest_dy) is made lying as it should and is not kicked over (Lane A pictures 12 Dec 2026: boots soles up); a log is a body in the server's physics (pushed by walking into it, walker_logs); a falling piece is moved by _swing_down
 					continue
 
 				var apart: Vector2 = Vector2(entry["pos"].x - here.x, entry["pos"].z - here.z)
