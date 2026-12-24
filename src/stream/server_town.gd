@@ -96,7 +96,12 @@ func setup(dir: String) -> void:
 	cfg = parsed if parsed is Dictionary else {}
 
 	if cfg.has("houses") and cfg.has("works"):   # the houses' works rows, house_1 .. house_<max> (one plan, one order each)
-		for n in range(1, int(cfg["houses"].get("max", 0)) + 1):
+		var most: int = int(cfg["houses"].get("max", 0))
+
+		for s in cfg.get("expand", {}).get("stages", []):   # growth past the hamlet: a stage may allow more houses (gate review: house_13 had no row)
+			most = maxi(most, int(s.get("houses", 0)))
+
+		for n in range(1, most + 1):
 			cfg["works"]["house_%d" % n] = cfg["houses"].get("works", {})
 
 	_load()
@@ -590,6 +595,7 @@ func _grow_staff(t: Dictionary) -> void:
 	t["free_orders"] = free
 
 	if _beds_free(t) <= 0:
+		growth.settled(t)   # no free bed today: the settler wait starts again
 		return
 
 	for role in free:
@@ -615,6 +621,34 @@ func _grow_staff(t: Dictionary) -> void:
 			roster_changed.call()
 
 		return
+
+	_settler_hire(t)
+
+
+# Growth past the hamlet (TOWN_GROWTH_PAST_HAMLET_PLAN.md rule 7): no backlog hire today, but a bed was free on expand.settler_days pay days
+# and the next stage needs residents: Tom hires one worker for the room alone, when the funds hold growth.hire_days of wages with him.
+func _settler_hire(t: Dictionary) -> void:
+	if not growth.settler_due(t, _beds_free(t) > 0):
+		return
+
+	var rows: Array = _rows_of("worker")
+
+	if rows.is_empty():
+		return
+
+	var row: Dictionary = (rows.back() as Dictionary).duplicate()
+	row.erase("name")   # a new face
+
+	if int(t["funds_copper"]) < (_wages_paid_a_day(t) + _day_wage(row)) * int(cfg.get("growth", {}).get("hire_days", 5)):
+		return
+
+	var rec: Dictionary = _hire(t, row)
+	t["last_hire_s"] = _now()
+	growth.settled(t)
+	_log(t, "Tom hired %s: a free bed, and the town needs residents (%d of %d)" % [str(rec.get("name", "")), growth.residents(t), growth.residents_needed(t)])
+
+	if roster_changed.is_valid():
+		roster_changed.call()
 
 
 # A day's pay of a staff row as paid (gate review #2798): on output, base_copper and about piece_day_copper of pieces; else its wage.
@@ -6461,7 +6495,7 @@ func _houses_step(t: Dictionary, placed: bool) -> void:
 
 	var pair: Array = family.next_household(t, homeless)   # the senior couple with no house, else the senior single (no strangers paired)
 
-	if pair.is_empty() or homes.size() >= int(hc.get("max", 0)) or int(t["funds_copper"]) < _wages_a_day(t) * int(hc.get("funds_days", 5)):
+	if pair.is_empty() or homes.size() >= growth.houses_max(t) or int(t["funds_copper"]) < _wages_a_day(t) * int(hc.get("funds_days", 5)):
 		return
 
 	var first: Dictionary = staff.get(pair[0], {})

@@ -1164,7 +1164,7 @@ func _test_houses() -> void:
 	var cal: Dictionary = town._hire(t, {"role": "worker", "wage_copper": 20, "name": "Cal"})
 	cal["sex"] = "m"
 	cal["hired_s"] = 3.5
-	town.cfg["houses"]["max"] = 2
+	town.cfg["expand"]["stages"][0]["houses"] = 2   # growth past the hamlet: the stage's house limit
 	t.erase("house_check_h")
 	town._houses_step(t, false)
 	check(t["homes"]["house_2"]["ids"] == [pax] and not t["homes"].has("house_3"), "at the house limit no one joins Pax: a house is for one single or one couple (%s)" % str(t["homes"]))
@@ -1353,6 +1353,26 @@ func _test_growth() -> void:
 	t["funds_copper"] = 5000
 	check(g.day(t) and g.stage_name(t) == "hamlet" and is_equal_approx(float(t["radius_m"]), 300.0) and str(t["log"].back()[2]).contains("now a hamlet"), "a hamlet: the circle grows to 300 m (%s; %s)" % [str(t.get("stage_short", "")), str(t["log"].back())])
 	check(not g.day(t) and str(t["stage_short"]).contains("100 residents") and town.admin_act("admin", Vector3(5.0, 0.0, 5.0)).contains("Stage hamlet (village needs 100 residents"), "the report names the stage and what the next one needs")
+	# Growth past the hamlet (TOWN_GROWTH_PAST_HAMLET_PLAN.md): families count; the house limit by stage; the settler hire.
+	t["people"] = {"gr_p1": {"id": "gr_p1"}, "gr_p2": {"id": "gr_p2"}}
+	check(g.residents(t) == 12 and g.short_of(t).contains("100 residents (12: 10 staff, 2 family)"), "the town's people count as residents (%s)" % g.short_of(t))
+	check(g.houses_max(t) == 25 and g.houses_max({"stage": 0}) == 12, "25 houses at the hamlet, 12 at the settlement")
+	check(town.cfg["works"].has("house_25") and not town.cfg["works"].has("house_26"), "works rows for every house a stage allows (house_25)")
+	t["founded_unix"] = 7
+	t["hall"] = {"x": 0.0, "z": 0.0}   # the fixture's hall as the town keeps it (set_hall)
+	town.staff["gr_pax"] = {"id": "gr_pax", "town": "gr", "name": "Pax", "role": "planner", "wage_copper": 23}
+	t["staff"].append("gr_pax")
+	var staff_n: int = (t["staff"] as Array).size()
+	town._grow_staff(t)
+	check((t["staff"] as Array).size() == staff_n, "a free bed on the first pay day only: no settler yet")
+	town._grow_staff(t)
+	check((t["staff"] as Array).size() == staff_n + 1 and not t.has("settler_wait") and str(t["log"].back()[2]).contains("a free bed"), "a free bed on two pay days: Tom hires a settler (%s)" % str(t["log"].back()))
+	town._grow_staff(t)
+	check((t["staff"] as Array).size() == staff_n + 1, "the next pay day: no second settler (the wait starts again)")
+	t["funds_copper"] = 0
+	town._grow_staff(t)
+	town._grow_staff(t)
+	check((t["staff"] as Array).size() == staff_n + 1, "no funds: no settler")
 
 
 # The temple keeper's talk calls (ServerItems key_of, take_coins, give_to, add_rep), with a purse of `coins` copper.
