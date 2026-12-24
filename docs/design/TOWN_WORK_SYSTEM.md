@@ -391,6 +391,18 @@ Dave, 22 Dec 2026: "everything required to make the town run itself and grow and
 9. Not yet: loose ore (ore lies in rocks: the miners' work) and seeds. Plants come from flora chunks already made near players; far from players he finds none.
 10. Thread picks, open to Dave: the kinds, the food list, the numbers, raw food as meals (no cook yet). The Gatherer trade of the trades design builds on this; the baker and the inn kitchen take from the same larder.
 
+## Dig pits: clay, dirt, worms and beach sand
+
+Dave, 22 Dec 2026 (R-RES-TOWN-DIG-PITS): "the miners can always start a simple open pit mine to gather clay, and rocks and dirt and worms. they can also establish a place to dig on the beach for sand. if needed."
+
+1. Once a game day, at the wage pay, Pax looks at each kind in town.json "dig_pits" (clay, sand).
+2. He lays a pit of that kind only when a miner is on the staff, no pit of that kind is open, and the yard holds fewer than "keep" of it.
+3. Spot: the first ring point round the yard (sand: round the sea place first) on that kind's own ground. Clay ground first, then loam, forest humus, silt or alluvium (clay lies under them). The whole outline with its ramp is dry, off the roads, the yard and the building lots, and apart from other pits. No building lot is laid over a pit later. A tile not in memory is skipped that day.
+4. The pit is the ore pit (stage 4) at a small size: clay 8 x 6 m, 3 m deep in two layers; sand 6 x 4 m, 1 m deep. It gets a road and a drop-off site when it is away from a road.
+5. Each dig gives the player's shovel yield of that ground (digging.json yield, under and finds), 3 shovel digs a sphere: soil, clay, a worm now and then; stone deeper down; sand on the beach.
+6. The miners carry the goods to the yard like the ore. Sand is no longer a free good. While a pit is open the town makes that good, so Tom buys only buy_share (20%) from outside sellers.
+7. Thread picks, open to Dave: sizes, keep, the pick as the dig tool (no shovel), 3 digs a sphere.
+
 ## Log piles and pickup
 
 Workers put the logs in long piles beside Mountain Rd. Anyone with a wagon and horse, or a sleigh, can pick them up later.
@@ -463,7 +475,7 @@ How it works now (`works.blacksmith.makes`, `works.smelter`, `works.kiln`, `buy_
 4. Copper (Dave 20 Dec 2026): the town's mining crew digs the copper on its normal mine orders. No extra road goes to a copper source. When the yard holds no copper ore, Tom buys copper ore from outside sellers for the smith. He buys copper ingots only when no seller offers ore.
 5. What he lacks goes on his order for Tom. For a good the town makes, Tom buys only `buy_share` (0.2) of the need, from outside sellers. When the ore runs out, the town no longer makes the ingot, so Tom buys all of it.
 6. Second tier (Dave 20 Dec 2026: "The second tier Forge and smelter can make iron stuff"): when the smelter and the kiln stand, and the funds hold 3 days of wages (`upgrade_days`), Pax lays the Improved smithy and then the Improved smelter on the shop's free foundations. The workers build them like the smelter. No guard check yet: the town has no guards.
-7. With the Improved smithy the smith also makes iron nails, iron hinges, iron window frames and metal windows. The Improved smelter smelts the miners' iron ore into iron ingots, and fires glass panes from sand (4 sand a pane; the workers dig the sand at no cost). Tom buys the iron ore the yard lacks, by the same rules as copper.
+7. With the Improved smithy the smith also makes iron nails, iron hinges, iron window frames and metal windows. The Improved smelter smelts the miners' iron ore into iron ingots, and fires glass panes from sand (4 sand a pane; the miners dig the sand at the beach, see "Dig pits"). Tom buys the iron ore the yard lacks, by the same rules as copper.
 7a. Once the smithy stands, Tom does not sell the ore the smelters use (copper, tin, iron), what the smelters make (ingots, glass) or the smiths' parts. He sells only what such a pile holds over 200 (`keep_ore`). The #2728 live run showed Tom selling the miners' iron ore before the Improved smelter stood.
 8. A plan building's sites that were left out (a good nobody sold and the town could not make) go back to the builders when one of their goods has a source. A site that still has no source is left out again. Pax checks the site's needs as they are now, so a changed cost (horn panes to glass) counts.
 8a. When a good reaches the yard, the waiting build orders try again at once, not the next day. Tom also keeps iron chunks (they work as iron ingots, `keep_goods`).

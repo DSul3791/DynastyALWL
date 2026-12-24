@@ -104,6 +104,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUNT-PIT-KITS": ["test_pit_trap"],
     "R-RES-MINE-SHAFTS": ["test_mine_shaft"],
     "R-NPC-TOWN-GATHERER": ["test_town"],
+    "R-RES-TOWN-DIG-PITS": ["test_town"],
     "R-RES-LOG-PILES": ["test_log_piles"],
     "R-NPC-TOWN-STORES": ["test_log_piles", "test_trade", "test_town"],
     "R-NPC-TOWN-DAYS-OFF": ["test_town"],
