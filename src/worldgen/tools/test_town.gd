@@ -1243,7 +1243,7 @@ func _test_houses() -> void:
 	var purse: int = int(ann.get("purse", 0))
 	town._pay_inn(t, ann)
 	check(int(t["funds_copper"]) == funds + 3 and int(t["homes"]["house_1"]["owed"]) == 597 and int(ann.get("purse", 0)) == purse - 3, "at home she pays the mortgage, 3 copper a day, not the inn's 5")
-	var tom_purse: int = int(town.staff[tom].get("purse", 0))
+	var tom_purse0: int = int(town.staff[tom].get("purse", 0))
 	town.staff[tom]["purse"] = -1000
 	ann["purse"] = -1000   # deep in debt: the household is in relief (NPC families F2)
 	funds = int(t["funds_copper"])
