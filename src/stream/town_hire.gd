@@ -15,6 +15,13 @@ extends RefCounted
 #   town"; the logs not cut are paid back from the town funds (a player not on line is paid when next on line: t.hire_credit).
 # The contract lives on his staff record (rec.hired, plain numbers: saved with the staff). The felling list is memory only (rebuilt after a
 # restart, as the town loggers'; shortcut: a restart between a fell and its logs loses that tree's logs, as for them).
+# Slice 2 (plan /mnt/project-files/design/G14_S2_FARM_HIRE_PLAN.md; thread picks, open to Dave): "Work my garden". hire.garden_day_copper a game
+# day, an order of one of hire.garden_days days, paid up front. "Work my garden here": her beds (owner = her key) and her nearest store (a
+# hire.garden_stores kind she owns) within hire.garden_m of where she stands. On the shift, at the town farmer's pace (farm_steps_per_hour,
+# farm.cells_a_step within farm.reach_m), he harvests her ripe square metres with his own tools (a crop whose tool he lacks is left, with one
+# line), sows each again from its own returned seed in season, and carries the crops to her store at hire.carry_kg. A full store: he keeps
+# the carry and waits. The contract ends after its days or by "Go back to town" (whole days not begun are paid back); carry that does not fit
+# goes on goods piles by the store, kept for her as the log piles. Bed and store ids are never saved (they change over a restart).
 # Read by src/stream/server_town.gd.
 
 var _host: WeakRef   # ServerTown holds this helper: a weak link back, so the two never keep each other alive
@@ -70,7 +77,17 @@ func talk(peer: int, npc_id: String, what: String) -> String:
 	var mine: bool = hired(rec) and str(rec["hired"].get("key", "")) == key
 	var price: int = int(_hc().get("log_copper", 3))
 
+	if what == "ask_garden":
+		var dp: int = int(_hc().get("garden_day_copper", 20))
+		return "I work a garden for %d copper a game day: %s. I pick what is ripe, sow it again from its own seed, and put the crops in your chest. Your coins go to the town." % [dp, " or ".join(_garden_days().map(func(n): return "%d %s for %d copper" % [n, "day" if n == 1 else "days", n * dp]))]
+
+	if what.begins_with("gpay_"):
+		return _pay_garden(peer, key, rec, int(what.trim_prefix("gpay_")))
+
 	if what == "ask":
+		if mine and _garden(rec):
+			return "I work your garden until my %d paid days are up." % int(rec["hired"]["days"])
+
 		if mine:
 			return "%d of your %d logs are cut. More logs are %d copper each." % [int(rec["hired"]["cut"]), int(rec["hired"]["ordered"]), price]
 
@@ -89,9 +106,19 @@ func talk(peer: int, npc_id: String, what: String) -> String:
 		return "I follow you."
 
 	if what == "cut":
-		return _cut_here(peer, key, rec)
+		return "I work your garden for these days, not trees." if _garden(rec) else _cut_here(peer, key, rec)
+
+	if what == "garden":
+		return _garden_here(peer, key, rec) if _garden(rec) else "I cut logs for you. Finish the logs first, or send me back to town."
 
 	if what == "home":
+		if _garden(rec):
+			var dp: int = int(_hc().get("garden_day_copper", 20))
+			var begun: int = floori((town._now() - float(rec["hired"].get("since", town._now()))) / town.DAY_S) + 1
+			rec["hired"]["back"] = maxi(int(rec["hired"]["days"]) - begun, 0) * dp
+			end(rec, "")
+			return "Then I go back to the town's work. The days I did not begin are paid back."
+
 		end(rec, "")
 		return "Then I go back to the town's work. The logs I did not cut are paid back."
 
@@ -105,24 +132,15 @@ func _pay(peer: int, key: String, rec: Dictionary, logs: int, price: int) -> Str
 	if t.is_empty() or not _orders().has(logs):
 		return "I can't."
 
-	if hired(rec) and str(rec["hired"].get("key", "")) != key:
-		return "I already work for someone else."
+	var why: String = _may_hire(key, rec, t)
+
+	if why != "":
+		return why
 
 	var mine: bool = hired(rec)
 
-	if not mine:
-		for other in town.staff.values():
-			if hired(other) and str(other["hired"].get("key", "")) == key:
-				return "You already have a worker: %s." % str(other.get("name", ""))
-
-		if hired_count(t, "worker") + 1 > floori(float(town._role_count(t, "worker")) * float(_hc().get("most_share", 0.5))):
-			return "All the free hands are out. Try tomorrow."
-
-		if not town.paid_today(id):
-			return "Tom did not pay me today. I can't work for you."
-
-		if str(t.get("founded_by", "")) == key:
-			return "You founded this town; its workers already work for it. Hire a hand from another town."   # no hire paid into funds the hirer runs (G14 plan review 2)
+	if mine and _garden(rec):
+		return "I work your garden for these days. Send me back to town first."
 
 	var cost: int = logs * price
 
@@ -146,6 +164,325 @@ func _pay(peer: int, key: String, rec: Dictionary, logs: int, price: int) -> Str
 	_segs.erase(id)
 	town._log(t, "%s is hired by a player for %d logs (%d copper to the funds)" % [str(rec.get("name", "")), logs, cost])
 	return "Done. I follow you. Tell me where to cut trees."
+
+
+# Why `key` may not hire `rec` now ("" when she may): someone else's man, one worker a player, the lend limit, unpaid today, her own town.
+func _may_hire(key: String, rec: Dictionary, t: Dictionary) -> String:
+	if hired(rec) and str(rec["hired"].get("key", "")) != key:
+		return "I already work for someone else."
+
+	if hired(rec):
+		return ""
+
+	for other in town.staff.values():
+		if hired(other) and str(other["hired"].get("key", "")) == key:
+			return "You already have a worker: %s." % str(other.get("name", ""))
+
+	if hired_count(t, "worker") + 1 > floori(float(town._role_count(t, "worker")) * float(_hc().get("most_share", 0.5))):
+		return "All the free hands are out. Try tomorrow."
+
+	if not town.paid_today(str(rec["id"])):
+		return "Tom did not pay me today. I can't work for you."
+
+	if str(t.get("founded_by", "")) == key:
+		return "You founded this town; its workers already work for it. Hire a hand from another town."   # no hire paid into funds the hirer runs (G14 plan review 2)
+
+	return ""
+
+
+# --- Slice 2: "Work my garden" (G14_S2_FARM_HIRE_PLAN.md) ---
+
+func _garden_days() -> Array:
+	return (_hc().get("garden_days", [1, 3]) as Array).map(func(n): return int(n))
+
+
+func _garden(rec: Dictionary) -> bool:
+	return hired(rec) and str(rec["hired"].get("kind", "")) == "garden"
+
+
+# Pays for `days` game days of garden work up front into the town funds.
+func _pay_garden(peer: int, key: String, rec: Dictionary, days: int) -> String:
+	var t: Dictionary = town.town_of(str(rec.get("town", "")))
+
+	if t.is_empty() or not _garden_days().has(days):
+		return "I can't."
+
+	var why: String = _may_hire(key, rec, t)
+
+	if why != "":
+		return why
+
+	if hired(rec):
+		return "I cut logs for you. Finish the logs first, or send me back to town." if not _garden(rec) else "I already work your garden. Send me back to town first, then hire me again."
+
+	var cost: int = days * int(_hc().get("garden_day_copper", 20))
+
+	if not town.items.take_coins(peer, cost):
+		return "That is %d copper for %d %s." % [cost, days, "day" if days == 1 else "days"]
+
+	t["funds_copper"] = int(t.get("funds_copper", 0)) + cost
+	var id: String = str(rec["id"])
+
+	for job in t.get("jobs", []):
+		if (job.get("workers", []) as Array).has(id):
+			town._put_down(t, job, id, "hired by a player")
+
+	rec["hired"] = {"key": key, "kind": "garden", "days": days, "paid": cost, "mode": "follow", "since": town._now(), "carry": []}
+	town._log(t, "%s is hired by a player to work a garden for %d days (%d copper to the funds)" % [str(rec.get("name", "")), days, cost])
+	town._dirty = true
+	return "Done. I follow you. Show me your garden and tell me to work it."
+
+
+# Her beds (any plot kind she owns: crew_cells answers only for its owner) within r of `at`: [[world id, position], ...].
+func _beds(key: String, at: Vector3, r: float) -> Array:
+	var out: Array = []
+
+	for kind in _hc().get("garden_beds", ["tilled_block", "tilled_bed"]):
+		for id in town.items.crew_find_kind(at, r, str(kind)):
+			if not town.items.crew_cells(int(id), key).is_empty():
+				out.append([int(id), town.items.crew_item_pos(int(id))])
+
+	return out
+
+
+# Her nearest built store within r of `at` (a hire.garden_stores kind she owns), -1 for none. `id` first while it still stands there.
+func _store(key: String, at: Vector3, r: float, id: int = -1) -> int:
+	var best: int = -1
+	var best_d: float = INF
+
+	for kind in _hc().get("garden_stores", ["chest"]):
+		var found: int = town.items.crew_refind(id, str(kind), key, at, r, 1)
+
+		if found >= 0:
+			var p: Vector3 = town.items.crew_item_pos(found)
+			var d: float = Vector2(p.x - at.x, p.z - at.z).length()
+
+			if d < best_d:
+				best = found
+				best_d = d
+
+	return best
+
+
+# "Work my garden here": her beds and store within hire.garden_m of where she stands, on the town's land.
+func _garden_here(peer: int, key: String, rec: Dictionary) -> String:
+	var t: Dictionary = town.town_of(str(rec.get("town", "")))
+	var at: Vector3 = town.items._peer_pos.get(peer, Vector3.INF)
+
+	if t.is_empty() or at == Vector3.INF:
+		return "Where?"
+
+	if Vector2(at.x - float(t.get("x", 0.0)), at.z - float(t.get("z", 0.0))).length() > float(t.get("reserve_m", 1500.0)):
+		return "That is too far from the town. I work on the town's land."
+
+	var r: float = float(_hc().get("garden_m", 12.0))
+	var beds: Array = _beds(key, at, r)
+
+	if beds.is_empty():
+		return "I see no beds of yours here."
+
+	var box: int = _store(key, at, r)
+
+	if box < 0:
+		return "Put a chest of yours by the beds for the crops."
+
+	var p: Vector3 = town.items.crew_item_pos(box)
+	var hire: Dictionary = rec["hired"]
+	hire["mode"] = "garden"
+	hire["garden"] = [snappedf(at.x, 0.1), snappedf(at.z, 0.1)]
+	hire["store"] = [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01)]
+
+	for k in ["at", "deliver", "full"]:
+		hire.erase(k)
+
+	town._dirty = true
+	return "I work your %d %s here and put the crops in your chest." % [beds.size(), "bed" if beds.size() == 1 else "beds"]
+
+
+# The tool classes he has, not broken.
+func _classes(rec: Dictionary) -> Array:
+	var out: Array = []
+
+	for tool in rec.get("tools", []):
+		if float(tool.get("uses", 0.0)) > 0.0 and not out.has(str(tool.get("class", ""))):
+			out.append(str(tool.get("class", "")))
+
+	return out
+
+
+func _can_pick(crop_id: String, classes: Array) -> bool:
+	var cls: String = str(town.items.crew_harvest_tool(crop_id))
+	return cls == "hand" or classes.has(cls) or (cls == "sickle" and classes.has("scythe"))
+
+
+func _carry_kg(hire: Dictionary) -> float:
+	var kg: float = 0.0
+
+	for row in hire.get("carry", []):
+		kg += float(town.items.crew_item_kg(str(row[0]))) * float(row[1])
+
+	return kg
+
+
+func _carry_add(hire: Dictionary, item_id: String, n: int) -> void:
+	for row in hire["carry"]:
+		if str(row[0]) == item_id:
+			row[1] = int(row[1]) + n
+			return
+
+	hire["carry"].append([item_id, n])
+
+
+func _carry_take(hire: Dictionary, item_id: String, n: int) -> bool:
+	for row in hire["carry"]:
+		if str(row[0]) == item_id and int(row[1]) >= n:
+			row[1] = int(row[1]) - n
+
+			if int(row[1]) <= 0:
+				hire["carry"].erase(row)
+
+			return true
+
+	return false
+
+
+# Puts his carry into her store: true when all of it went in.
+func _deliver(hire: Dictionary) -> bool:
+	var at: Vector3 = Vector3(float(hire["store"][0]), float(hire["store"][1]), float(hire["store"][2]))
+	var box: int = _store(str(hire["key"]), at, 1.5)
+
+	if box < 0:
+		return false
+
+	for row in hire["carry"].duplicate():
+		var put: int = int(town.items.crew_store_add(box, str(row[0]), int(row[1])))
+
+		if put > 0:
+			_carry_take(hire, str(row[0]), put)
+
+	return (hire["carry"] as Array).is_empty()
+
+
+# One garden step (work()): at the store, put the carry in; else harvest and sow again up to farm.cells_a_step ripe square metres within
+# farm.reach_m of where he stands; none there: the next ripe square metre is his new spot; none at all, or a full basket: to the store.
+func garden_step(t: Dictionary, rec: Dictionary) -> void:
+	var hire: Dictionary = rec["hired"]
+	var key: String = str(hire["key"])
+	var fc: Dictionary = town.cfg.get("farm", {})
+
+	if bool(hire.get("deliver", false)):
+		if _deliver(hire):
+			hire.erase("deliver")
+			hire.erase("full")
+			hire.erase("at")
+		elif not bool(hire.get("full", false)):
+			hire["full"] = true
+			_say(rec, "Your chest is full. I wait until it has room.")
+
+		return
+
+	var reach: float = float(fc.get("reach_m", 4.5))
+	var classes: Array = _classes(rec)
+	var here: Vector2 = _spot(hire)
+	var garden: Vector3 = town._v3(Vector2(float(hire["garden"][0]), float(hire["garden"][1])))
+	var next: Vector2 = Vector2.INF
+	var done: int = 0
+	var most: int = int(fc.get("cells_a_step", 10))
+	var worn: Array = []
+
+	for bed in _beds(key, garden, float(_hc().get("garden_m", 12.0))):
+		var cells: Array = town.items.crew_cells(int(bed[0]), key)
+
+		for i in cells.size():
+			var row: Array = cells[i]
+
+			if str(row[0]) == "" or int(row[1]) < 3:
+				continue
+
+			if not _can_pick(str(row[0]), classes):
+				if not bool(hire.get("said_tool", false)):
+					hire["said_tool"] = true
+					var need: String = str(town.items.crew_harvest_tool(str(row[0])))
+					_say(rec, "I have no %s. I leave the %s for you." % [need, "grain" if need == "sickle" else str(row[0]).replace("_", " ")])
+
+				continue
+
+			var cell: Vector3 = row[2]
+
+			if Vector2(cell.x, cell.z).distance_to(here) > reach:
+				if next == Vector2.INF:
+					next = Vector2(cell.x, cell.z)
+
+				continue
+
+			if done >= most:
+				continue
+
+			var crop: String = str(row[0])
+			var cls: String = str(town.items.crew_harvest_tool(crop))
+
+			for got in town.items.crew_harvest(int(bed[0]), i, classes, key):
+				_carry_add(hire, str(got[0]), int(got[1]))
+
+			if cls != "hand" and not worn.has(cls):
+				worn.append(cls)   # one wear a step for each tool used, as the town farmer's harvest step (a player's swath swing)
+
+			done += 1
+
+			for seed in town.items.crew_crop_seeds(crop):
+				var need_n: int = int(town.items.crew_sow_count(str(seed)))
+
+				if need_n > 0 and bool(town.items.crew_sowable_now(str(seed), cell)) and _carry_take(hire, str(seed), need_n):
+					if str(town.items.crew_sow(int(bed[0]), i, str(seed), key)) != "":
+						_carry_add(hire, str(seed), need_n)   # refused (the square metre is a bush that stays): the seed stays in the basket
+
+					break
+
+	for wcls in worn:
+		town._wear(t, {"kind": "farm", "workers": [str(rec["id"])]}, 1.0, str(wcls))
+
+	if done > 0:
+		town._dirty = true
+
+		if _carry_kg(hire) >= float(_hc().get("carry_kg", 20.0)):
+			_to_store(hire)
+
+		return
+
+	if next != Vector2.INF:
+		hire["at"] = [snappedf(next.x, 0.1), snappedf(next.y, 0.1)]
+		town._dirty = true
+	elif not (hire["carry"] as Array).is_empty():
+		_to_store(hire)
+
+
+func _to_store(hire: Dictionary) -> void:
+	hire["deliver"] = true
+	hire["at"] = [float(hire["store"][0]), float(hire["store"][2])]
+	town._dirty = true
+
+
+# At the contract's end: the carry into her store; what does not fit onto goods piles by it, kept for her (as the log piles: t.hire_piles).
+func _garden_leave(rec: Dictionary) -> void:
+	var hire: Dictionary = rec["hired"]
+
+	if (hire.get("carry", []) as Array).is_empty() or not hire.has("store"):
+		return
+
+	if _deliver(hire):
+		return
+
+	var at: Vector3 = Vector3(float(hire["store"][0]), float(hire["store"][1]), float(hire["store"][2])) + Vector3(1.2, 0.0, 0.0)
+	var by: String = "hire:" + str(hire["key"])
+
+	for row in hire["carry"]:
+		var number: int = int(town.items.table.number_of(str(row[0])))
+
+		if number > 0:
+			var pid: int = int(town.items.crew_pile_goods(-1, at, number, int(row[1]), by))
+			_keep_pile(rec, pid, by, at, number)
+
+	hire["carry"] = []
 
 
 # "Cut trees here": the strip from where the player stands, the way they face.
@@ -187,7 +524,7 @@ func plan(_t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 	var hire: Dictionary = rec["hired"]
 	var me: Vector2 = Vector2(npc["pos"].x, npc["pos"].z)
 
-	if str(hire.get("mode", "")) == "cut" and hire.has("strip"):
+	if (str(hire.get("mode", "")) == "cut" and hire.has("strip")) or (str(hire.get("mode", "")) == "garden" and hire.has("garden")):
 		var goal: Vector2 = _spot(hire)
 
 		if me.distance_to(goal) > float(_hc().get("work_near_m", 3.0)) * 0.8:
@@ -215,6 +552,9 @@ func _spot(hire: Dictionary) -> Vector2:
 	if hire.has("at"):
 		return Vector2(float(hire["at"][0]), float(hire["at"][1]))
 
+	if hire.has("garden"):
+		return Vector2(float(hire["garden"][0]), float(hire["garden"][1]))
+
 	return Vector2(float(hire["strip"][0]), float(hire["strip"][1]))
 
 
@@ -233,11 +573,15 @@ func work(dt_h: float) -> void:
 
 		var hire: Dictionary = rec["hired"]
 
-		if town._now() - float(hire.get("since", town._now())) > float(_hc().get("days", 3)) * town.DAY_S:
+		if _garden(rec) and town._now() - float(hire.get("since", town._now())) >= float(hire.get("days", 1)) * town.DAY_S:
+			end(rec, "My paid days are up. Your crops are in your chest. I go back to the town's work.")
+			continue
+
+		if not _garden(rec) and town._now() - float(hire.get("since", town._now())) > float(_hc().get("days", 3)) * town.DAY_S:
 			end(rec, "My time for you is up. I go back to the town's work. The logs I did not cut are paid back.")
 			continue
 
-		if str(hire.get("mode", "")) != "cut" and _peer_of(str(hire.get("key", ""))) < 0:   # following a hirer who went off line
+		if not (str(hire.get("mode", "")) in ["cut", "garden"]) and _peer_of(str(hire.get("key", ""))) < 0:   # following a hirer who went off line
 			hire["away_s"] = float(hire.get("away_s", town._now()))
 
 			if town._now() - float(hire["away_s"]) > float(_hc().get("away_h", 2.0)) * 3600.0:
@@ -246,7 +590,9 @@ func work(dt_h: float) -> void:
 
 		var t: Dictionary = town.town_of(str(rec.get("town", "")))
 
-		if str(hire.get("mode", "")) != "cut" or not hire.has("strip") or t.is_empty() or not town.on_shift(town._now(), t) or not town.has_tool(rec, "log"):
+		var gardening: bool = str(hire.get("mode", "")) == "garden" and hire.has("garden")
+
+		if t.is_empty() or not town.on_shift(town._now(), t) or not (gardening or (str(hire.get("mode", "")) == "cut" and hire.has("strip") and town.has_tool(rec, "log"))):
 			continue
 
 		if town.npcs == null or not (town.npcs.npcs as Dictionary).has(str(id)):
@@ -257,14 +603,19 @@ func work(dt_h: float) -> void:
 		if float(npc.get("out_s", 0.0)) > 0.0 or Vector2(npc["pos"].x, npc["pos"].z).distance_to(_spot(hire)) > float(_hc().get("work_near_m", 3.0)):
 			continue   # in person: no work while he walks or lies knocked out
 
-		hire["acc"] = minf(float(hire.get("acc", 0.0)) + dt_h * town._speed(rec, "log") * float(town.cfg.get("log_steps_per_hour", 6.0)), 2.0)
+		var pace: float = town._speed(rec, "farm") * float(town.cfg.get("farm_steps_per_hour", 30.0)) if gardening else town._speed(rec, "log") * float(town.cfg.get("log_steps_per_hour", 6.0))
+		hire["acc"] = minf(float(hire.get("acc", 0.0)) + dt_h * pace, 2.0)
 
 		if float(hire["acc"]) < 1.0:
 			continue
 
 		hire["acc"] = float(hire["acc"]) - 1.0
 		town._dirty = true
-		step(t, rec)
+
+		if gardening:
+			garden_step(t, rec)
+		else:
+			step(t, rec)
 		return   # one felling step a tick at most (a step can list a flora chunk or lay a tree's logs)
 
 
@@ -393,14 +744,19 @@ func end(rec: Dictionary, say: String) -> void:
 		_say(rec, say)
 
 	var t: Dictionary = town.town_of(str(rec.get("town", "")))
-	var back: int = clampi(int(hire.get("paid", 0)) - mini(int(hire.get("cut", 0)), int(hire.get("ordered", 0))) * int(_hc().get("log_copper", 3)), 0, int(hire.get("paid", 0)))
+	var garden: bool = str(hire.get("kind", "")) == "garden"
+
+	if garden:
+		_garden_leave(rec)
+
+	var back: int = clampi(int(hire.get("back", 0)) if garden else int(hire.get("paid", 0)) - mini(int(hire.get("cut", 0)), int(hire.get("ordered", 0))) * int(_hc().get("log_copper", 3)), 0, int(hire.get("paid", 0)))
 
 	if back > 0 and not t.is_empty():
 		var owed: int = back
 		back = mini(back, maxi(int(t.get("funds_copper", 0)), 0))
 
 		if back < owed:
-			_say(rec, "The town has only %d copper of the %d it owes you for the logs not cut." % [back, owed])   # review #3051 nit 3: a short refund is said
+			_say(rec, "The town has only %d copper of the %d it owes you for the %s." % [back, owed, "days not begun" if garden else "logs not cut"])   # review #3051 nit 3: a short refund is said
 			town._log(t, "paid back only %d of %d copper to a hirer (funds short)" % [back, owed])
 
 		t["funds_copper"] = int(t.get("funds_copper", 0)) - back
@@ -423,7 +779,7 @@ func _pay_credit(t: Dictionary) -> void:
 
 		if peer >= 0:
 			town.items.add_coins(peer, int(credit[key]), "hire")
-			town.items._say(peer, "%d copper back from %s for the logs not cut." % [int(credit[key]), str(t.get("name", "the town"))])
+			town.items._say(peer, "%d copper back from %s for the work not done." % [int(credit[key]), str(t.get("name", "the town"))])
 			credit.erase(key)
 			town._dirty = true
 
