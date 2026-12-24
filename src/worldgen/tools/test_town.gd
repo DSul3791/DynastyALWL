@@ -1519,6 +1519,13 @@ func _test_growth() -> void:
 	town._grow_staff(t)
 	town._grow_staff(t)
 	check((t["staff"] as Array).size() == staff_n + 1, "no funds: no settler")
+	# G4 sim 24 Dec 2026 (Lane A 8ae522ae): funds near 5 days of wages never let a settler come; a settler needs expand.settler_hire_days (3).
+	var worker_row: Dictionary = (town._rows_of("worker").back() as Dictionary)
+	var three_days: int = (town._wages_paid_a_day(t) + town._day_wage(worker_row)) * int(town.cfg["expand"].get("settler_hire_days", 0))
+	t["funds_copper"] = three_days + 1
+	t["settler_wait"] = 1
+	town._grow_staff(t)
+	check(int(town.cfg["expand"].get("settler_hire_days", 0)) == 3 and (t["staff"] as Array).size() == staff_n + 2, "funds for 3 days of wages (under 5): Tom hires a settler (%d copper)" % three_days)
 	var works_was: Array = (t.get("works", []) as Array).duplicate()
 	var camp_was: Dictionary = (town.cfg.get("camp", {}) as Dictionary).duplicate(true)
 	t["works"] = works_was.filter(func(w): return str(w) != "inn")   # the camp's beds, none free

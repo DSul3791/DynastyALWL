@@ -629,7 +629,7 @@ func _grow_staff(t: Dictionary) -> void:
 		row.erase("name")   # a new face: a name from worker_names
 
 		if int(t["funds_copper"]) < (_wages_paid_a_day(t) + _day_wage(row)) * int(gc.get("hire_days", 5)):
-			return
+			continue   # G4 sim 24 Dec: a return here also skipped the settler hire below, every pay day the backlog hire was short of funds
 
 		var rec: Dictionary = _hire(t, row)
 		t["last_hire_s"] = _now()
@@ -657,7 +657,7 @@ func _settler_hire(t: Dictionary) -> void:
 	var row: Dictionary = (rows.back() as Dictionary).duplicate()
 	row.erase("name")   # a new face
 
-	if int(t["funds_copper"]) < (_wages_paid_a_day(t) + _day_wage(row)) * int(cfg.get("growth", {}).get("hire_days", 5)):
+	if int(t["funds_copper"]) < (_wages_paid_a_day(t) + _day_wage(row)) * int(cfg.get("expand", {}).get("settler_hire_days", cfg.get("growth", {}).get("hire_days", 5))):
 		return
 
 	var rec: Dictionary = _hire(t, row)
