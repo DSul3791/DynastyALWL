@@ -2596,11 +2596,13 @@ func _test_inn_rows() -> void:
 class ToolItems extends FakeItems:
 	func town_tool(item: String) -> Dictionary:
 		var r: Array = {"copper_axe": ["axe", 1800, [["copper_ingot", 1], ["stick", 1]], "forge"], "iron_axe": ["axe", 3750, [["iron_ingot", 1], ["stick", 1]], "brick_forge"],
+			"bronze_pickaxe": ["pick", 2400, [["bronze_ingot", 1], ["stick", 1]], "forge"],
 			"stone_axe": ["axe", 900, [], ""]}.get(item, ["", 0, [], ""])
 		return {"class": r[0], "uses": r[1], "repair": r[2], "station": r[3]}
 
 	func crew_recipe(item: String) -> Dictionary:
-		return {"copper_axe": {"needs": [["copper_ingot", 2], ["stick", 1]], "gives": 1}, "iron_axe": {"needs": [["iron_ingot", 2], ["stick", 1]], "gives": 1}}.get(item, {})
+		return {"copper_axe": {"needs": [["copper_ingot", 2], ["stick", 1]], "gives": 1}, "iron_axe": {"needs": [["iron_ingot", 2], ["stick", 1]], "gives": 1},
+			"bronze_pickaxe": {"needs": [["bronze_ingot", 3], ["stick", 2]], "gives": 1}}.get(item, {})
 
 
 # T2 tool making (TODO.md "Town runs itself"): workers dig with shovels; a worn copper tool goes to the smith, who mends it from the
@@ -2639,6 +2641,38 @@ func _test_tool_care() -> void:
 	var ids: Array = (t["tool_store"] as Array).map(func(tool): return str(tool["id"]))
 	check(ids == ["iron_axe", "copper_axe"] and int(fi.stores[6]["iron_ingot"]) == 0 and int(fi.stores[5]["copper_ingot"]) == 0,
 		"with the Improved smithy: an iron axe from the iron ingots, then a copper axe when the iron is gone (%s)" % str(ids))
+
+	# NPC same rules (Dave 23 Dec 2026): iron ore needs a bronze or better pick, so the smithy makes bronze picks from its own bronze.
+	check(town._smith_tool_ids(t, "pick") == ["iron_pickaxe", "bronze_pickaxe", "copper_pickaxe"] and town._smith_tool_ids({"works": ["blacksmith"]}, "pick") == ["bronze_pickaxe", "copper_pickaxe"],
+		"picks: iron (Improved smithy), then bronze, then copper (%s)" % str(town._smith_tool_ids(t, "pick")))
+	t["works"] = ["blacksmith"]
+	t["crates"]["tin_ingot"] = 7
+	fi.stores[7] = {"tin_ingot": 1}
+	fi.stores[5]["copper_ingot"] = 3
+	var mi: Dictionary = {"id": "tc_m", "town": "tc", "role": "miner", "name": "Ivo", "tools": []}
+	town.staff["tc_m"] = mi
+	t["staff"].append("tc_m")
+	var pj: Dictionary = {"id": "tc_smith2", "kind": "smith", "stock": {}, "workers": []}
+	town._smith_step(t, pj)
+	check(int(pj["stock"].get("bronze_ingot", 0)) == 4 and int(fi.stores[5]["copper_ingot"]) == 0 and int(fi.stores[7]["tin_ingot"]) == 0 and (t["tool_store"] as Array).size() == 2,
+		"a miner with no pick: the smith first makes the bronze for a bronze pick, 3 copper + 1 tin -> 4 (%s)" % str(pj["stock"]))
+	town._smith_step(t, pj)
+	ids = (t["tool_store"] as Array).map(func(tool): return str(tool["id"]))
+	check(ids.has("bronze_pickaxe") and int(pj["stock"]["bronze_ingot"]) == 1, "then the bronze pick from 3 of them (%s)" % str(ids))
+	pj["stock"]["bronze_ingot"] = 0
+	fi.stores[5]["copper_ingot"] = 3
+	fi.stores[7]["tin_ingot"] = 1
+	t["tool_repair"] = [{"id": "bronze_pickaxe", "class": "pick", "uses": 10.0}]
+	town._smith_step(t, pj)
+	town._smith_step(t, pj)
+	check((t["tool_repair"] as Array).is_empty() and int(t.get("tools_mended", 0)) == 2 and int(pj["stock"]["bronze_ingot"]) == 3,
+		"a worn bronze pick: the smith makes bronze, then mends it with one (%s)" % str(pj["stock"]))
+	t["tool_repair"] = []
+	t["tool_store"] = []
+	var none_job: Dictionary = {"id": "tc_smith3", "kind": "smith", "stock": {}, "workers": []}
+	town._smith_step(t, none_job)
+	check(not str(none_job.get("needs", [])).contains("copper_ingot") and not str(none_job.get("needs", [])).contains("tin_ingot") and int(t.get("tools_made", 0)) == 3,
+		"no copper or tin in town: no pick, and Tom buys none for it (Dave 23 Dec 2026: the miners' ore only) (%s)" % str(none_job.get("needs", [])))
 
 # Town trades T2a (Town_Trades_Design.md; Dave 22 Dec 2026: the beach vendors move into town; unlimited overdraft; a trades ledger): Kesska
 # moves in once the gatherer's shop stands, keeps her NPC; her purse goes below zero; the ledger row, the report and town_ledger.csv.
@@ -3663,11 +3697,11 @@ func _init() -> void:
 	var hand: Dictionary = scan_town._hire_role(st, "worker")
 	hand["tools"] = []
 	scan_town._step_job(st, smith_job)
-	check(int(smith_job.get("blocked_day", -1)) >= 0 and not (smith_job.get("needs", []) as Array).is_empty(), "no ingots: the smith lists them for Tom and waits (%s)" % str(smith_job.get("needs")))
-	mill_trade.item_offers = {"copper_ingot": [["durgrim", "copper_ingot", 15, 1]]}
-	st["funds_copper"] = 200
-	scan_town._buy_for_builds(st, 0)
-	check(int(st["funds_copper"]) == 80 and int(smith_job["stock"]["copper_ingot"]) == 8 and not smith_job.has("blocked_day"), "Tom buys 8 copper ingots for 2 axes and 2 hoes (funds %d)" % int(st["funds_copper"]))
+	check(not str(smith_job.get("needs", [])).contains("copper_ingot") and int(st.get("tools_made", 0)) == 0,
+		"no ingots: no tool, and nothing on Tom's list for it (Dave 23 Dec 2026: tools from the miners' ore only) (%s)" % str(smith_job.get("needs")))
+	var stock_now: Dictionary = smith_job.get("stock", {})
+	stock_now["copper_ingot"] = 8   # the town smelter's ingots from the miners' ore
+	smith_job["stock"] = stock_now
 
 	for _n in 5:
 		scan_town._step_job(st, smith_job)
