@@ -42,7 +42,7 @@ static func top_speed(row: Dictionary) -> float:
 
 # A young animal comes as its species number + 100 (server_animals.gd YOUNG_NUM).
 static func species_of(num: int) -> int:
-	return num - 100 if num >= 100 else num
+	return num - 100 if num >= 100 and num < 240 else num   # 240 and up are species of their own, never young (server_animals.gd HIGH_NUM)
 
 
 static func now_ms() -> int:

@@ -145,6 +145,7 @@ var blood: Array = []              # drops [position Vector3, born msec] a wound
 var _next_id: int = 1
 var _spawning_young: bool = false
 const YOUNG_NUM := 100             # a young animal is sent as its species number + 100 (a calf, cub, fawn, piglet or foal: the client draws it smaller)
+const HIGH_NUM := 240              # species numbered 240 and up (bee_swarm, the big sea life) are never young: 100 to 239 is a young one (animal_view.gd is_young)
 var _spawn_acc: float = 0.0
 var _tick_no: int = 0
 var _top_idx: int = 0
@@ -325,6 +326,11 @@ func _gate_on_models() -> void:
 
 		if bool(def.get("needs_model", false)):
 			def["model"] = ResourceLoader.exists(str(models.get(sp, {}).get("scene", "")))
+
+
+# A row number is a young animal's (species + YOUNG_NUM) only from 100 to 239; 240 and up are species of their own (HIGH_NUM).
+static func is_young(num: int) -> bool:
+	return num >= YOUNG_NUM and num < HIGH_NUM
 
 
 # Admin and tests: put an animal down at once (x, z; the ground gives y). Returns its id or 0. over_cap: a player's own companion made
@@ -2276,7 +2282,7 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 	# they come, then the bolt) or running from them (FLEE; a chase that runs it down is trapped_fights' corner rule) has seen them coming and
 	# is not. Not into a fire's light. A cub, with its mother
 	# or orphaned (its number stays species + YOUNG_NUM), runs instead ("if its a baby it should run"; _step_young, the passive flight below).
-	if def.has("defend") and int(a["state"]) in [GRAZE, HOP] and seen_p != Vector3.INF and int(a.get("num", 0)) < YOUNG_NUM and seen_d <= float(def["defend"].get("close_fight_m", 0.0)) and _fire_guard(seen_p) == Vector3.INF:
+	if def.has("defend") and int(a["state"]) in [GRAZE, HOP] and seen_p != Vector3.INF and not is_young(int(a.get("num", 0))) and seen_d <= float(def["defend"].get("close_fight_m", 0.0)) and _fire_guard(seen_p) == Vector3.INF:
 		if big_game.warn(a, seen_p, float(def["defend"].get("threat_warn_s", 0.8)), true):
 			return
 
@@ -4193,7 +4199,7 @@ func info_of(id: int) -> Dictionary:
 
 	var a: Dictionary = animals[id]
 	var def: Dictionary = species_def(str(a["sp"]))
-	var out: Dictionary = {"name": str(def.get("name", a["sp"])), "young": int(a["num"]) >= YOUNG_NUM, "hp": snappedf(float(a["hp"]), 0.1),
+	var out: Dictionary = {"name": str(def.get("name", a["sp"])), "young": is_young(int(a["num"])), "hp": snappedf(float(a["hp"]), 0.1),
 		"hp_max": snappedf(float(a.get("hp_max", a["hp"])), 0.1), "state": _wire_state(a), "group": int(a.get("pack", a.get("herd", 0))), "pack": a.has("pack")}
 
 	if a.has("level"):

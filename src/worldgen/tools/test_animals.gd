@@ -52,6 +52,20 @@ func _init() -> void:
 	var players: Array = [Vector3(0.0, 10.0, 0.0)]
 	var a = make(players)
 	check(a.species_def("rabbit").size() > 0, "the rabbit is in data/animals/animals.json")
+	# Species numbers: 1 to 99 or 240 and up, each once; 100 to 239 is a young one (species + YOUNG_NUM), so a species there drew as a young deer
+	# (the sea life at 100 to 103, review of #3054).
+	var nums: Dictionary = {}
+	var bad: Array = []
+
+	for sp in a.cfg["species"]:
+		var n: int = int(a.cfg["species"][sp].get("number", 0))
+
+		if n <= 0 or (n >= a.YOUNG_NUM and n < a.HIGH_NUM) or nums.has(n):
+			bad.append("%s %d" % [sp, n])
+
+		nums[n] = true
+
+	check(bad.is_empty() and not AnimalsScript.is_young(244) and AnimalsScript.is_young(102) and not AnimalsScript.is_young(99), "every species number is below 100 or 240 and up, once (wrong: %s)" % str(bad))
 
 	# Spawning: the player's share appears out of sight, never near. Where each one appears is noted on the tick it appears: a group's
 	# leader drifts and its mates follow (_group_target), so a group's homes move after it appears; the rule is where it is made.
