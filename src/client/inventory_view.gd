@@ -8827,7 +8827,7 @@ func release_thoughts() -> void:
 		if i == 0:
 			_on_thought(str(row[0]), str(row[1]), str(row[2]))
 		else:
-			get_tree().create_timer(THOUGHT_GAP_S * i).timeout.connect(func(): _on_thought(str(row[0]), str(row[1]), str(row[2])))
+			get_tree().create_timer(THOUGHT_GAP_S * i).timeout.connect(_on_thought.bind(str(row[0]), str(row[1]), str(row[2])))   # a bound method, not a lambda: a view freed within the gap (the player left) is skipped, not an error
 
 
 # A skill's working level (0..100, the server's working_level) from the last skills message; 0 when it has never been practised.
