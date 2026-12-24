@@ -98,8 +98,7 @@ func _initialize() -> void:
 	fist.visible = true
 	check(fist.mesh == null, "on Dave's body the ball fist is not drawn: his own hand closes")
 
-	for _i in 30:
-		await process_frame
+	await _ease_done()   # the hand eases closed over Grip.EASE_S of real time; headless frames can be far shorter than that
 
 	var closed_grip: float = hand_mount.global_position.distance_to(wrist.global_position)
 	check(absf(closed_grip - open_grip) < 0.005, "holding a knife the grip stays where the fingers meet the palm: %.3f m from the wrist, open %.3f m" % [closed_grip, open_grip])
@@ -130,7 +129,7 @@ func _initialize() -> void:
 				far = maxf(far, d)
 
 		print("fist_r moves %d of %d vertices, at most %.4f mesh units" % [moved, base.size(), far])
-		check(moved > 50 and moved < base.size() / 10, "the right fist moves only the fingers (%d of %d vertices)" % [moved, base.size()])
+		check(moved > 50 and moved * 10 < base.size(), "the right fist moves only the fingers (%d of %d vertices)" % [moved, base.size()])
 
 	tool.queue_free()
 
@@ -145,9 +144,7 @@ func _initialize() -> void:
 	var left_closed: float = left_mount.global_position.distance_to(left_wrist.global_position)
 	check(absf(left_closed - left_open) < 0.005, "the left hand the same: its grip %.3f m from the wrist, open %.3f m" % [left_closed, left_open])
 	torch.queue_free()
-
-	for _i in 30:
-		await process_frame
+	await _ease_done()
 
 	var again: float = hand_mount.global_position.distance_to(wrist.global_position)
 	check(absf(again - open_grip) < 0.005, "with nothing held the hand opens again: the grip %.3f m from the wrist, open %.3f m" % [again, open_grip])
@@ -156,6 +153,14 @@ func _initialize() -> void:
 	check(open_fist < 0 or open_mesh.get_blend_shape_value(open_fist) < 0.01, "and the fingers open again")
 	avatar.queue_free()
 	_done()
+
+
+# Frames and real time both: the grip eases by each frame's delta, so wait past EASE_S, then a few frames more for the skeleton to take it.
+func _ease_done() -> void:
+	await create_timer(Grip.EASE_S * 3.0).timeout
+
+	for _i in 5:
+		await process_frame
 
 
 func _done() -> void:
