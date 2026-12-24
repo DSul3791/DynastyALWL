@@ -3235,6 +3235,10 @@ func _test_inn_restock() -> void:
 	ibt.purse["ib_k"] = 3
 	rec.erase("restock_day")
 	check(TownRestock.plan(town, t, rec, bram, counter).is_empty() and not rec.has("restock"), "a purse under the price: no trip for nothing")
+	ibt.purse["ib_k"] = 30
+	clock += 8.0 * 3600.0
+	rec.erase("restock_day")
+	check(TownRestock.plan(town, t, rec, bram, counter).is_empty() and int(ibt.purse["ib_k"]) == 30, "20:00, the night innkeeper's shift: the stalls are closed, so no buy")
 
 
 class ShelfTrade extends RefCounted:

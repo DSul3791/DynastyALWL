@@ -759,14 +759,11 @@ func set_refill(npc_id: String, item_id: String, on: bool) -> void:
 
 	var off: Dictionary = _shops[npc_id].get("no_refill", {})
 
-	if not on:
-		off[item_id] = true   # off first: the time since the last look gets no refill either (the switch is not saved: a restart sets it again)
-		_shops[npc_id]["no_refill"] = off
-
-	_refresh(npc_id)
-
 	if on:
+		_refresh(npc_id)   # the time before restocks at the old rate (none)
 		off.erase(item_id)
+	else:
+		off[item_id] = true   # no look first: the time since the last look gets no refill either, for every row switched off (a restart sets the unsaved switches again)
 
 	_shops[npc_id]["no_refill"] = off
 

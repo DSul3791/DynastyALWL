@@ -40,8 +40,8 @@ static func plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary, counter:
 	var rs: Dictionary = rec.get("restock", {})
 
 	if rs.is_empty():
-		if int(rec.get("restock_day", -1)) == today or not town.on_shift(town._now(), t):
-			return {}   # once a day, in the work hours (the sellers' stalls are open then)
+		if int(rec.get("restock_day", -1)) == today:
+			return {}   # once a day (the callers run this only in his shift: the vendor's work shift, the innkeeper's inn shift)
 
 		rec["restock_day"] = today
 		rs = _pick(town, t, rec, npc)
@@ -83,9 +83,10 @@ static func _pick(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dict
 	var keep: int = int(town.cfg.get("trades", {}).get("shelf_keep", 20))
 	var yard_rows: Dictionary = {}
 	var buy_rows: Array = []
+	var hold: Dictionary = rec.get("shelf_hold", {})
 
 	for item in trade._shops[id].get("stock", []):
-		var room: int = trade.shelf_room(id, str(item))
+		var room: int = trade.shelf_room(id, str(item)) - int(hold.get(str(item), 0))   # what he still carries goes on first
 
 		if room <= 0:
 			continue
@@ -94,14 +95,17 @@ static func _pick(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dict
 
 		if held - keep > 0 and t.get("yard", {}).has("half_l"):
 			yard_rows[str(item)] = mini(held - keep, room)
-		elif held <= 0 and not _town_makes(town, t, rec, str(item)) and trade.stock_of(id, str(item)) * 2 < trade.shelf_most(id, str(item)):
+		elif town._yard_count(t, str(item)) <= 0 and not _town_makes(town, t, rec, str(item)) and trade.stock_of(id, str(item)) * 2 < trade.shelf_most(id, str(item)):
 			buy_rows.append(str(item))
 
 	if not yard_rows.is_empty():
 		return {"state": "yard", "rows": yard_rows, "got": {}}
 
-	var walk_m: float = float(town.cfg.get("tools", {}).get("store_walk_s", 14400.0)) / GAME_S_A_REAL_S * 1.6 * 0.8
-	var reach: float = minf(float(town.cfg.get("startup", {}).get("sell_reach_m", 1500.0)), walk_m)   # no seller farther than the walk's give-up time covers (review)
+	if not town.on_shift(town._now(), t):
+		return {}   # the sellers' stalls open in the work hours of a work day (Dave 22 Dec 2026: "on days off the stalls are closed"): the night innkeeper buys nothing
+
+	var walk_m: float = float(town.cfg.get("tools", {}).get("store_walk_s", 14400.0)) / GAME_S_A_REAL_S * 1.6 * 0.5
+	var reach: float = minf(float(town.cfg.get("startup", {}).get("sell_reach_m", 1500.0)), walk_m)   # no seller farther than the walk's give-up time covers, on a road way up to twice the straight line (roads.detour_x 2)
 	var sellers: Array = town.cfg.get("sell_to", [])
 	var purse: int = int(trade.purse_of(id))
 
@@ -165,6 +169,10 @@ static func _walk(town, t: Dictionary, rec: Dictionary, npc: Dictionary, rs: Dic
 		town._log(t, "%s could not reach %s to stock the shelf; tries again tomorrow" % [str(rec.get("name", rec["id"])), why])
 		rs.erase("from")
 		rs["skip"] = town._day(town._now())
+
+		if (rs.get("got", {}) as Dictionary).is_empty():
+			rec.erase("restock")   # nothing carried: tomorrow he picks afresh (a seller out of reach is not tried for ever)
+
 		town._dirty = true
 		return {}
 
