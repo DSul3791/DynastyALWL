@@ -14,6 +14,7 @@ const NpcsScript := preload("res://src/stream/server_npcs.gd")
 const LogPile := preload("res://src/shared/log_pile.gd")
 const SurveyLine := preload("res://src/shared/survey_line.gd")
 const TownTrades := preload("res://src/stream/town_trades.gd")
+const TownRestock := preload("res://src/stream/town_restock.gd")
 const DialogueScript := preload("res://src/stream/server_dialogue.gd")   # the {"temple"} talk effect (_test_temple)
 const DIR := "user://test_town"
 const DAY := 86400.0
@@ -2812,6 +2813,10 @@ class InnTrade:
 	var room: Dictionary = {}   # item -> units the shelf still takes
 	var shelf: Dictionary = {}   # item -> units cooked onto it
 	var refill: Dictionary = {}   # item -> the last switch
+	var _shops: Dictionary = {"ir_k": {"stock": ["fruit_juice", "herbal_tea", "cheese"]}}
+
+	func has_shop(id: String) -> bool:
+		return _shops.has(id)
 
 	func set_refill(_npc_id: String, item: String, on: bool) -> void:
 		refill[item] = on
@@ -2828,7 +2833,8 @@ class InnTrade:
 
 # T5 inn rows from the trades (Town_Trades_Design.md 7.2): with a gatherer and fruit in the larder the juice row stops refilling from nothing
 # and the innkeeper cooks it in person (Dave's rule: NPCs act in person): he walks to the kitchen's preparation table, takes the warehouse's
-# berries there and works the recipe's craft time; a fire row also needs fuel; a row with no source or no cook keeps its refill.
+# berries there and works the recipe's craft time; a fire row also needs fuel. NPC same rules item 9: no row refills from nothing, with or
+# without a source or a cook.
 func _test_inn_rows() -> void:
 	var made: Array = _make()
 	var town = made[0]
@@ -2851,15 +2857,15 @@ func _test_inn_rows() -> void:
 	inn_tr.room = {"fruit_juice": 5, "herbal_tea": 5}
 	clock = 200.0 * DAY + 9.0 * 3600.0
 	town.feed_inn_rows(t)
-	check(bool(inn_tr.refill.get("fruit_juice", false)) and (t.get("inn_due", {}) as Dictionary).is_empty(), "no gatherer: the juice row refills from nothing; nothing due (%s)" % str(inn_tr.refill))
+	check(not bool(inn_tr.refill.get("fruit_juice", true)) and not bool(inn_tr.refill.get("cheese", true)) and (t.get("inn_due", {}) as Dictionary).is_empty(), "no gatherer: no row refills from nothing (juice, cheese); nothing due (%s)" % str(inn_tr.refill))
 	(t["staff"] as Array).append("ir_g")
 	town.staff["ir_g"] = {"id": "ir_g", "town": "ir", "role": "gatherer", "name": "Kess"}
 	town.feed_inn_rows(t)
 	check((t.get("inn_due", {}) as Dictionary).is_empty(), "the same game hour: no second look")
 	clock += 3600.0
 	town.feed_inn_rows(t)
-	check(not bool(inn_tr.refill["fruit_juice"]) and bool(inn_tr.refill["herbal_tea"]) and int(t["inn_due"].get("fruit_juice", 0)) == 2 and inn_tr.shelf.is_empty(),
-		"a gatherer and 6 berries: refill off, 2 juice due, nothing on the shelf yet; no herbs, so the tea refills (%s, %s)" % [str(inn_tr.refill), str(t["inn_due"])])
+	check(not bool(inn_tr.refill["fruit_juice"]) and not bool(inn_tr.refill["herbal_tea"]) and int(t["inn_due"].get("fruit_juice", 0)) == 2 and inn_tr.shelf.is_empty(),
+		"a gatherer and 6 berries: 2 juice due, nothing on the shelf yet; no herbs: the tea gets nothing and does not refill (%s, %s)" % [str(inn_tr.refill), str(t["inn_due"])])
 	var walk: Dictionary = town._innkeeper_plan(rec, hal)
 	check(walk.has("goal") and Vector2(walk["goal"].x - prep.x, walk["goal"].z - prep.z).length() < 0.1 and int(fi.stores[8]["raspberries"]) == 4, "he walks to the preparation table first; nothing taken at the counter (%s)" % str(walk))
 	hal["pos"] = prep
@@ -2880,12 +2886,12 @@ func _test_inn_rows() -> void:
 	hal["pos"] = counter
 	clock += 3600.0
 	town.feed_inn_rows(t)
-	check(bool(inn_tr.refill["fruit_juice"]), "no fruit left: the juice refills from nothing again")
+	check(not bool(inn_tr.refill["fruit_juice"]) and not t["inn_due"].has("fruit_juice"), "no fruit left: nothing due, and still no refill from nothing")
 	fi.stores[8]["raspberries"] = 3
 	hal["pos"] = Vector3.ZERO
 	clock += 3600.0
 	town.feed_inn_rows(t)
-	check(bool(inn_tr.refill["fruit_juice"]) and not t["inn_due"].has("fruit_juice") and int(fi.stores[8]["raspberries"]) == 3, "away from the inn he cooks nothing, and the juice row refills until he is back (no drained shelf)")
+	check(not bool(inn_tr.refill["fruit_juice"]) and not t["inn_due"].has("fruit_juice") and int(fi.stores[8]["raspberries"]) == 3, "away from the inn he cooks nothing, and the juice row does not refill from nothing")
 
 	# A fire row (the tea at the fireplace's cooking crane) needs fuel too.
 	fi.stores[8]["mint"] = 3
@@ -2893,7 +2899,7 @@ func _test_inn_rows() -> void:
 	hal["pos"] = counter
 	clock += 3600.0
 	town.feed_inn_rows(t)
-	check(bool(inn_tr.refill["herbal_tea"]) and not t["inn_due"].has("herbal_tea"), "mint but no fuel: the tea keeps its refill")
+	check(not bool(inn_tr.refill["herbal_tea"]) and not t["inn_due"].has("herbal_tea"), "mint but no fuel: no tea due, no refill from nothing")
 	t["inn"]["fuel_batches"] = 1
 	clock += 3600.0
 	town.feed_inn_rows(t)
@@ -3158,6 +3164,45 @@ class ShelfTrade extends RefCounted:
 		return put
 
 
+# The restock calls a town shopkeeper makes (town_restock.gd): Marga's shop and one outside seller, rs_hob.
+class RestockTrade extends ShelfTrade:
+	var purse: Dictionary = {"marga": 100, "rs_hob": 0}
+	var stock: Dictionary = {"rs_hob": {"salt": 9}}
+
+	func _init() -> void:
+		_shops = {"marga": {"stock": ["flour", "trail_bread", "salt"]}}
+
+	func pay_out(id: String, copper: int) -> bool:
+		if int(purse.get(id, 0)) < copper:
+			return false
+
+		purse[id] = int(purse[id]) - copper
+		return true
+
+	func pay_in(id: String, copper: int) -> void:
+		purse[id] = int(purse.get(id, 0)) + copper
+
+	func shelf_room(_id: String, item: String) -> int:
+		return maxi(5 - int(shelf.get(item, 0)), 0)
+
+	func shelf_most(_id: String, _item: String) -> int:
+		return 5
+
+	func stock_of(id: String, item: String) -> int:
+		return int(shelf.get(item, 0)) if id == "marga" else int(stock.get(id, {}).get(item, 0))
+
+	func town_item_offers(item: String) -> Array:
+		return [["rs_hob", item, 4, 1]] if stock_of("rs_hob", item) > 0 else []
+
+	func town_buy(id: String, item: String, copper: int, count: int = 1) -> bool:
+		if stock_of(id, item) < count:
+			return false
+
+		stock[id][item] = int(stock[id][item]) - count
+		purse[id] = int(purse.get(id, 0)) + copper
+		return true
+
+
 class BakeItems extends FakeItems:
 	func town_item_id(number: int) -> String:
 		return str({70: "seed_bundle", 71: "flour", 72: "unbaked_flatbread", 73: "flatbread"}.get(number, super.town_item_id(number)))
@@ -3228,13 +3273,43 @@ func _test_bake() -> void:
 	check(int(t["funds_copper"]) == funds + 16 and int(w["purse"]) == 5, "the meal copper goes to the town: Marga's kitchen is the town's now (funds +%d)" % (int(t["funds_copper"]) - funds))
 	check(town._outside_first([["marga", "flour", 3, 1], ["hob", "flour", 4, 1]]).map(func(o): return o[0]) == ["hob"] and town._outside_first([["marga", "flour", 3, 1]]).size() == 1,
 		"Tom buys from an outside seller first; from Marga's shop only when nobody else sells it (review #2832)")
-	# T2c: her shelf holds town-made goods only: no refill from nothing; the yard's flour above shelf_keep goes on it, up to its room.
-	var shelf: ShelfTrade = ShelfTrade.new()
+	# T2c and NPC same rules item 9: no row of her shelf refills from nothing. She carries the yard's flour above shelf_keep to her shop in
+	# person, and buys what the town lacks from an outside seller at his stall with her shop's purse (town_restock.gd).
+	var shelf: RestockTrade = RestockTrade.new()
 	town.trade = shelf
 	town._yard_goods(t, "71", 27)
 	TownTrades.stock_shelves(town, t)
-	check(bool(shelf.off.get("flour", false)) and not bool(shelf.off.get("trail_bread", true)) and int(shelf.shelf.get("flour", 0)) == 5 and town._yard_count(t, "flour") == 22,
-		"Marga's shelf: the flour the town holds stops refilling from nothing, 5 (its room) from the yard's 27, 20 kept; trail bread, which the town does not hold, refills as before (review #2832) (%s, %s, yard %d)" % [str(shelf.off), str(shelf.shelf), town._yard_count(t, "flour")])
+	check(bool(shelf.off.get("flour", false)) and bool(shelf.off.get("trail_bread", false)) and bool(shelf.off.get("salt", false)) and shelf.shelf.is_empty() and town._yard_count(t, "flour") == 27,
+		"Marga's shelf: no row refills from nothing; nothing moves from afar (%s, %s, yard %d)" % [str(shelf.off), str(shelf.shelf), town._yard_count(t, "flour")])
+	var marga: Dictionary = town.npcs.npcs.get("marga", {})
+	var counter: Vector3 = TownRestock.shop_counter(town, t, rec)
+	var goods_at: Vector3 = town._goods_spot(t["yard"], 0)
+	marga["pos"] = counter
+	var to_yard: Dictionary = TownRestock.plan(town, t, rec, marga, counter)
+	check(to_yard.has("goal") and Vector2(to_yard["goal"].x - goods_at.x, to_yard["goal"].z - goods_at.z).length() < 0.1 and town._yard_count(t, "flour") == 27,
+		"she walks to the yard's goods end for the spare flour; the yard keeps it until she is there (%s)" % str(to_yard))
+	marga["pos"] = goods_at
+	TownRestock.plan(town, t, rec, marga, counter)
+	check(town._yard_count(t, "flour") == 22 and shelf.shelf.is_empty() and int(rec.get("restock", {}).get("got", {}).get("flour", 0)) == 5,
+		"at the yard she takes 5 flour (the shelf's room), 20 kept; none on the shelf yet (%s)" % str(rec.get("restock", {})))
+	var to_shop: Dictionary = TownRestock.plan(town, t, rec, marga, counter)
+	check(to_shop.has("goal") and Vector2(to_shop["goal"].x - counter.x, to_shop["goal"].z - counter.z).length() < 0.1, "she carries it back to her shop (%s)" % str(to_shop))
+	marga["pos"] = counter
+	TownRestock.plan(town, t, rec, marga, counter)
+	check(int(shelf.shelf.get("flour", 0)) == 5 and not rec.has("restock"), "at her counter the 5 flour go on the shelf (%s)" % str(shelf.shelf))
+	town.npcs.npcs["rs_hob"] = {"id": "rs_hob", "pos": Vector3(50005.0, 10.0, 5060.0), "placed": true}
+	var stall: Vector3 = town._stall_of("rs_hob")
+	var to_stall: Dictionary = TownRestock.plan(town, t, rec, marga, counter)
+	check(to_stall.has("goal") and Vector2(to_stall["goal"].x - stall.x, to_stall["goal"].z - stall.z).length() < 0.1 and int(shelf.purse["marga"]) == 100,
+		"salt: no yard stock, no maker in town: she walks to the outside seller's stall; trail bread waits for her own baking (%s)" % str(to_stall))
+	marga["pos"] = stall
+	TownRestock.plan(town, t, rec, marga, counter)
+	check(int(shelf.purse["marga"]) == 80 and int(shelf.purse["rs_hob"]) == 20 and int(shelf.stock["rs_hob"]["salt"]) == 4 and not shelf.shelf.has("salt"),
+		"at the stall she buys 5 salt for 20 copper from her shop's purse; the coin goes to the seller (%s, %s)" % [str(shelf.purse), str(shelf.stock)])
+	marga["pos"] = counter
+	TownRestock.plan(town, t, rec, marga, counter)
+	check(int(shelf.shelf.get("salt", 0)) == 5, "back at her counter the salt goes on the shelf (%s)" % str(shelf.shelf))
+	check(TownRestock.plan(town, t, rec, marga, counter).is_empty(), "a full shelf: no more trips today")
 	shelf.off.clear()
 	town._shelves_set.clear()
 	town._shelves_first(t)

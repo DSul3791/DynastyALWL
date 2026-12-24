@@ -628,6 +628,22 @@ func pay_in(npc_id: String, copper: int) -> void:
 	save()
 
 
+# Coin out of a trader's purse for a buy of his own (a town shopkeeper who restocks his shelf in person, town_restock.gd): false when
+# the purse holds less.
+func pay_out(npc_id: String, copper: int) -> bool:
+	if not has_shop(npc_id) or copper < 0:
+		return false
+
+	var st: Dictionary = _refresh(npc_id)
+
+	if float(st["purse"]) < float(copper):
+		return false
+
+	st["purse"] = float(st["purse"]) - float(copper)
+	save()
+	return true
+
+
 # The tools of one class (items.json tool_class: axe, hoe, pickaxe) on the traders' shelves, for a town that buys its workers' tools
 # (server_town.gd tool rule, design plan stage 6): [[trader, item id, copper, durability, value]], the most valuable (highest tier) first, the cheapest first among equal tools. The price is
 # the shelf price a player pays at the base markup (no reputation or charisma), with the shelf's supply.

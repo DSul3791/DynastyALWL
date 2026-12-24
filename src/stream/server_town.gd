@@ -15,6 +15,7 @@ const NpcCamp := preload("res://src/shared/npc_camp.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file: whole-file writes
 const TownGrowth := preload("res://src/stream/town_growth.gd")   # growth stages, side streets, house lots
 const TownTrades := preload("res://src/stream/town_trades.gd")   # the trades: vendors move in, purse with overdraft, ledger (Town_Trades_Design.md T2)
+const TownRestock := preload("res://src/stream/town_restock.gd")   # town shopkeepers stock their shelves in person (NPC same rules item 9)
 const TownTemple := preload("res://src/stream/town_temple.gd")   # the town temple, its keeper and her talk (G6)
 const TownCaravan := preload("res://src/stream/town_caravan.gd")   # Caravan guard: the ore wagon watched by bandits
 const TownHealer := preload("res://src/stream/town_healer.gd")   # the healer's rounds: sick staff, their cures (HEALER_PLAN.md)
@@ -1404,6 +1405,13 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 	if not evening_seats.is_empty():
 		TownEvening.leave_seat(self, town_of(str(rec["town"])), str(rec["id"]))   # on shift: the inn seat is free again
 
+	if rec.has("vendor") and paid_today(str(rec["id"])):   # a vendor who moved into the town stocks her shop's shelf in person (town_restock.gd)
+		var t_shop: Dictionary = town_of(str(rec["town"]))
+		var stocking_v: Dictionary = TownRestock.plan(self, t_shop, rec, npc, TownRestock.shop_counter(self, t_shop, rec))
+
+		if not stocking_v.is_empty():
+			return stocking_v
+
 	if str(rec["role"]) == "fisher" and paid_today(str(rec["id"])):   # unpaid on a short-funds day: no trap round (as the order roles)
 		return _fisher_plan(town_of(str(rec["town"])), rec, npc)   # his trap round (T6), not the order board
 
@@ -1717,6 +1725,11 @@ func _innkeeper_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 	if not cooking.is_empty():
 		return cooking
 
+	var stocking: Dictionary = TownRestock.plan(self, t, rec, npc, counter)   # the shelf's rows the town does not cook: from the yard, or bought outside, in person
+
+	if not stocking.is_empty():
+		return stocking
+
 	if Vector2(counter.x - npc["pos"].x, counter.z - npc["pos"].z).length() > 0.6:
 		return {"goal": _via_road(rec, npc, counter), "mps": 1.3}
 
@@ -1755,12 +1768,15 @@ func feed_inn_rows(t: Dictionary) -> void:
 
 	var due: Dictionary = {}
 
+	for id in keepers:
+		if "_shops" in trade and trade.has_method("has_shop") and trade.has_shop(str(id)):
+			for item in trade._shops[str(id)].get("stock", []):
+				trade.set_refill(str(id), str(item), false)   # NPC same rules item 9: no row refills from nothing; cooked here, or carried in from the yard or bought outside by the innkeeper (town_restock.gd)
+
 	for item in rows:
 		var made: bool = cook and _role_count(t, str(rows[item].get("trade", ""))) > 0 and _inn_batch_ok(t, rows[item]["needs"]) \
 				and (str(rows[item].get("station", "fire")) != "fire" or _inn_fuel_ok(t))
 
-		for id in keepers:
-			trade.set_refill(str(id), str(item), not made)   # refill stays on until a cook is there (no drained shelf)
 
 		if made:
 			due[str(item)] = int(ic.get("rows_a_hour", 2))
