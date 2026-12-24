@@ -1,6 +1,8 @@
 {
 	"note": "Old rules Dave replaced. Each phrase must not appear in an active file (tools/check_rulings.py): when a ruling in docs/RULINGS.md replaces an older one, add the older rule's telltale phrase here and remove it from every active file in the same PR. Lower case; matched without case.",
 	"retired": [
+		{"phrase": "sea lane, river rd, mountain rd", "replaced_by": "R-NPC-TOWN-ROADS", "since": "2026-12-24"},
+		{"phrase": "sea lane, river rd and mountain rd", "replaced_by": "R-NPC-TOWN-ROADS", "since": "2026-12-24"},
 		{"phrase": "raspberry 4 g", "replaced_by": "R-ITEM-BERRY-WEIGHTS", "since": "2026-12-24"},
 		{"phrase": "a berry weighs 4 g", "replaced_by": "R-ITEM-BERRY-WEIGHTS", "since": "2026-12-24"},
 		{"phrase": "no den, mother or pup exception", "replaced_by": "R-ANIMAL-FIRE", "since": "2026-12-22"},

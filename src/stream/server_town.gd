@@ -230,8 +230,8 @@ func _crew_check(t: Dictionary, now: float) -> void:
 	_dirty = true
 
 
-# Dave 24 Dec 2026: "the Fresh water road and the road to the nearest boulders/dig site becomes the priority after the town square/circle"
-# (was Sea Lane, River Rd, Mountain Rd, Dave 19 Dec 2026). Road prio rank: this order.
+# R-NPC-TOWN-ROADS (Dave 24 Dec 2026): "the Fresh water road and the road to the nearest boulders/dig site becomes the priority after the town
+# square/circle". Road prio rank: this order (River Rd, Mountain Rd, then Sea Lane).
 const ROAD_ORDER := ["fresh", "mountain", "sea"]
 const DIG_WEAR_KINDS := ["shaft", "pit"]   # orders whose steps are not all blows (lay, timber, pack off, finish): their tool wears only on a dig, as a player's (#3018 review)
 
@@ -4532,7 +4532,7 @@ func plan_centre(t: Dictionary) -> void:
 
 # --- The main roads (design plan stage 3) ---
 
-# Sea Lane, River Rd and Mountain Rd, in that order (Dave 19 Dec 2026), each from the centre's edge toward its place, as road orders of
+# River Rd, Mountain Rd and Sea Lane, in ROAD_ORDER (R-NPC-TOWN-ROADS, Dave 24 Dec 2026), each from the centre's edge toward its place, as road orders of
 # section_m each (prio 100, 200, 300 + section: the nearest section first, the roads in order). A place within same_way_deg of an earlier
 # road's heading shares that road. t["roads"]: [{name, to, points}] for the street signs later.
 # The next main road on Pax's list (one a tick: a road's route is up to thousands of height reads); with the list done, the logging orders.
@@ -4553,7 +4553,7 @@ func plan_next_road(t: Dictionary) -> bool:
 	return true
 
 
-# One main road to the place `key` (sea, fresh, mountain: its rank 1 to 3); false when there is no such place or an earlier road serves it.
+# One main road to the place `key` (fresh, mountain, sea: its rank 1 to 3, ROAD_ORDER); false when there is no such place or an earlier road serves it.
 func _plan_road(t: Dictionary, key: String) -> bool:
 	var rc: Dictionary = cfg.get("roads", {})
 	var places: Dictionary = t.get("places", {})
@@ -9016,6 +9016,7 @@ func _plant_grid(t: Dictionary, job: Dictionary) -> Array:
 func _routines(t: Dictionary) -> void:
 	var now: float = _now()
 	var open: bool = false
+	_rerank_roads(t)
 	_far_roads_later(t)
 	_road_hauls(t)
 
@@ -9149,7 +9150,8 @@ func _route(a: Vector2, b: Vector2, to_water: bool) -> Array:
 		var best: Vector2 = Vector2.INF
 		var best_cost: float = INF
 		var y0: float = float(ground_height.call(at.x, at.y)) if ground_height.is_valid() else 0.0
-		var at_shore: bool = _near_water(at, clear)
+		var gap_at: float = _water_gap(at, clear)
+		var at_shore: bool = gap_at < clear
 
 		for k in range(-3, 4):
 			var turn: float = deg_to_rad(float(rc.get("turn_deg", 30.0))) * float(k) / 3.0
@@ -9158,8 +9160,11 @@ func _route(a: Vector2, b: Vector2, to_water: bool) -> Array:
 			if _wet(next):
 				continue
 
-			if not at_shore and not (to_water and next.distance_to(b) <= clear + step) and _near_water(next, clear):
-				continue   # Dave 24 Dec 2026: a road keeps roads.water_clear_m from the water's edge (a water road's last piece to its shore excepted)
+			if not (to_water and next.distance_to(b) <= clear + step):
+				var gap_next: float = _water_gap(next, clear)
+
+				if gap_next < clear and (not at_shore or gap_next <= gap_at):
+					continue   # Dave 24 Dec 2026: a road keeps roads.water_clear_m from the water's edge; on a shore it only moves away (review #3064); a water road's last piece to its shore excepted
 
 			var rise: float = absf((float(ground_height.call(next.x, next.y)) if ground_height.is_valid() else 0.0) - y0) / step
 			var cost: float = rise * (2.0 if rise > 1.0 / float(rc.get("max_slope_in", 8.0)) else 1.0) + absf(turn) * 0.05
@@ -9182,18 +9187,20 @@ func _wet(p: Vector2) -> bool:
 	return water_depth.is_valid() and float(water_depth.call(_v3(p))) > 0.05
 
 
-# Water within `r` of p (8 headings at r and at half r). A road point on the shore already (the town by a river) may go on along it only away
-# from the water (_route: at_shore).
-func _near_water(p: Vector2, r: float) -> bool:
+# How far the nearest water is from p, looked at on 8 headings at a quarter, half, three quarters and all of `r`; `r` + 1 with none that near.
+# A road point on a shore already (the town by a river) goes on only to a point farther from the water (_route: at_shore).
+func _water_gap(p: Vector2, r: float) -> float:
 	if not water_depth.is_valid() or r <= 0.0:
-		return false
+		return r + 1.0
 
-	for k in 8:
-		for part in [0.5, 1.0]:
+	var near: float = r + 1.0
+
+	for part in [0.25, 0.5, 0.75, 1.0]:
+		for k in 8:
 			if _wet(p + Vector2.from_angle(TAU * float(k) / 8.0) * r * float(part)):
-				return true
+				return r * float(part)
 
-	return false
+	return near
 
 
 # The centre's path ring: the square's four sides, the roundabout's circle in 12 straight pieces, or the courtyard's long rectangle (along mdir).
@@ -10414,6 +10421,36 @@ func _far_piece(t: Dictionary, job: Dictionary) -> bool:
 
 	var town_m: float = float(cfg.get("roads", {}).get("town_m", t.get("radius_m", cfg.get("radius_m", 200.0))))
 	return Vector2(float(job["a"][0]) - float(t.get("x", 0.0)), float(job["a"][1]) - float(t.get("z", 0.0))).length() > town_m
+
+
+# A live town's road pieces not yet built take the rank of ROAD_ORDER (Dave 24 Dec 2026: the fresh water and the rock roads first; review
+# #3064: Dave's running town planned Sea Lane first). A piece's id is "<town>_<key>_<n>"; its section stays (prio % 100). A far piece that a
+# log or mine order waits on is left to _far_roads_later.
+func _rerank_roads(t: Dictionary) -> void:
+	var add: int = int(cfg.get("roads", {}).get("far_prio", 700))
+	var head: String = str(t.get("id", "")) + "_"
+
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) != "road" or not job.has("lanes") or str(job.get("state", "")) == "done" or bool(job.get("street", false)) or bool(job.get("spur", false)):
+			continue
+
+		var id: String = str(job["id"])
+		var rank: int = ROAD_ORDER.find(id.trim_prefix(head).get_slice("_", 0)) + 1
+
+		if not id.begins_with(head) or rank <= 0:
+			continue
+
+		var prio: int = int(job["prio"])
+		var far: bool = _far_piece(t, job)
+
+		if far and prio < add:
+			continue   # just before a log or mine order (_far_roads_later)
+
+		var want: int = (add if far else 0) + rank * 100 + (prio - (add if far else 0)) % 100
+
+		if want != prio:
+			job["prio"] = want
+			_dirty = true
 
 
 # An older save's far road pieces keep their early prio: once a morning they move after the town's own work (_far_piece). A far piece that an

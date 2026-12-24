@@ -25,7 +25,7 @@ A town is founded with one marker. Its NPCs then plan, build and supply it by ga
 | Order | One task from the planner: a job, a work area and a target. |
 | Work front | The point where a job stopped. The worker starts there the next day. |
 | Town centre | The central area with the town well. |
-| Main road | A road from the town centre to a destination: Sea Lane, River Rd, Mountain Rd. |
+| Main road | A road from the town centre to a destination: River Rd, Mountain Rd, Sea Lane. |
 | Roadside pile | A long log pile beside a road, for pickup by wagon or sleigh. |
 | Main tool | The tool the job needs, for example the axe for logging. |
 
@@ -40,7 +40,7 @@ The manager and the planner work down this list. Each item starts only when the 
 5. The planner scans the map for three destinations: the sea, the nearest fresh water deep enough to fish in, and the nearest mountain area that can take a mine and a stone quarry.
 6. The planner selects the town hall site and the town centre layout. The planner lays the town hall blueprint (the Town hall (rustic) plan) on the site.
 7. The workers build the town centre paths.
-8. The workers build the main roads: Sea Lane, River Rd, Mountain Rd.
+8. The workers build the main roads: River Rd (fresh water) and Mountain Rd (rock) first, then Sea Lane (R-NPC-TOWN-ROADS).
 9. The workers start logging along Mountain Rd.
 10. The manager hires 3 more workers as miners. The miners mine along Mountain Rd (Mining on Mountain Rd).
 11. Every day: the manager sells the work yard goods to the vendors, as much as each vendor buys.
@@ -68,18 +68,22 @@ The planner selects one of three layouts from the ground at the centre. The sele
 
 ## Main roads and order
 
-The town has two or three main roads. Each road goes from a town centre exit to its destination. Workers build them in this sequence.
+The town has two or three main roads. Each road goes from a town centre exit to its destination. Workers build them in this sequence (R-NPC-TOWN-ROADS, Dave 24 Dec 2026: after the town square, the fresh water road and the road to the nearest boulders or dig site).
 
 | Order | Road | Destination | How the planner finds it |
 | --- | --- | --- | --- |
-| 1 | Sea Lane | The nearest sea shore with dry sand | The nearest point where the ground goes under sea level |
-| 2 | River Rd | The nearest fresh water deep enough to fish in | The nearest river or lake cell with water depth 1.5 m or more |
-| 3 | Mountain Rd | The first mine or quarry site | The direction with the highest mean ground, to the first rock outcrop or ore sign |
+| 1 | River Rd | The nearest fresh water deep enough to fish in | The nearest river or lake cell with water depth 1.5 m or more |
+| 2 | Mountain Rd | The nearest stone source: a rock field or the mountain foot | The mountain: the nearest ground mountain_rise_m above the flag. The rock field: planned (design/TOWN_ROADS_BRIDGES_PLAN.md in the project files) |
+| 3 | Sea Lane | The nearest sea shore with dry sand | The nearest point where the ground goes under sea level |
+
+- A road keeps roads.water_clear_m (15 m) from the water's edge. On a shore it moves only away from the water. A water road's last piece to its shore is the exception.
+- A river crossing (planned): only at the nearest, shallowest and shortest place, with a bridge the town builds as a player does.
+- Each main road piece gets a haul order: the logs its stations cleared go to the yard's long piles (Dave 24 Dec 2026).
 
 - When two destinations are in the same direction (less than 30 degrees apart), one road serves both. The town then has two main roads.
 - A road follows the easiest ground: it turns to keep its slope at 1 in 8 or less, and it goes round deep water.
 - A road goes past standing trees where it can. It cuts a tree only when no way round is within 10 m.
-- Each road gets its name now, for the street signs later: Sea Lane, River Rd, Mountain Rd.
+- Each road gets its name now, for the street signs later: River Rd, Mountain Rd, Sea Lane.
 - Mountain Rd is the main resource road. The first logging is on it (Logging on Mountain Rd).
 - Assumption: 1.5 m depth for fishing and the 1 in 8 slope are first picks.
 
@@ -110,7 +114,7 @@ The planner keeps one job board per town. Workers take orders from the board. Th
 - A worker takes the open order with the highest priority that matches the worker's job.
 - One worker owns one order. Two workers on the same road get two sections of it.
 - A worker with no order for their job takes a road or haul order. A worker never stands idle in work hours.
-- The planner opens orders in the sequence in this plan: centre paths, Sea Lane, River Rd, Mountain Rd, then logging.
+- The planner opens orders in the sequence in this plan: centre paths, River Rd, Mountain Rd, Sea Lane, then logging. A road piece past roads.town_m (200 m) from the flag goes after the town's own work (#3063). A worker never stands idle: on a day with no coin the staff work on and the town owes the wage (#3064).
 - The board and the work fronts are saved with the town. A restart continues the same work.
 
 **Who makes the orders (Dave, 20 Dec 2026: "We want it all to be game code as to how the workers work and then we will slowly replace the work orders with work orders made by Tom and [Pax] when we make them AI."):**
@@ -580,7 +584,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 | --- | --- | --- |
 | 1 | Priority list items 1 to 4: manager, then planner, then workers. Job board, order states, work fronts. | Current jobs become orders |
 | 2 | Map scan: sea, fresh water, mountain area. Town hall site, blueprint and town centre layout. Centre paths and the well spot. | Hoe road and level system, saved building plans |
-| 3 | Sea Lane, River Rd, Mountain Rd, in that order, with names. | Road crew code |
+| 3 | River Rd, Mountain Rd, Sea Lane, in that order, with names (R-NPC-TOWN-ROADS). | Road crew code |
 | 4 | Logging on Mountain Rd: tree rules, strips, roadside piles. | Tree felling, log piles |
 | 5 | 3 miners on Mountain Rd. Yard piles for each good. Daily sales of all yard goods. Vendor coin floor rule. | Rocks and ore, shops |
 | 6 | Day cycle: 2 meals, home or inn, travel on roads. Wage formula. Tool rule: the town buys two of the best tool from vendors and sales stands. | Shops, NPC schedules |

@@ -5608,10 +5608,48 @@ func _init() -> void:
 	_test_start_funds()
 	_test_raids()
 	_test_mine_hand_tool()
+	_test_road_rules()
 	_test_dig_pit()
 	_test_land_pay_in()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
+
+
+# R-NPC-TOWN-ROADS (Dave 24 Dec 2026) and review #3064: a road from a river bank moves out to 15 m from the water and keeps it; a live town's
+# road pieces take ROAD_ORDER's rank; each main road piece gets one haul order to the yard.
+func _test_road_rules() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	town.water_depth = func(p: Vector3): return 2.0 if p.x < 1000.0 else 0.0   # a river west of x = 1000, its bank running north
+	var pts: Array = town._route(Vector2(1003.0, 5000.0), Vector2(1030.0, 4000.0), false)
+	var out_ok: bool = pts.size() > 3
+	var reached: bool = false
+
+	for k in range(1, pts.size()):
+		var x: float = (pts[k] as Vector2).x
+		out_ok = out_ok and (x >= 1015.0 - 0.01 if reached else x > (pts[k - 1] as Vector2).x)
+		reached = reached or x >= 1015.0 - 0.01
+
+	check(out_ok and reached, "a road from the river bank moves away from the water first, then keeps 15 m from it (%s)" % str(pts.slice(0, 4)))
+	var t: Dictionary = {"id": "rr", "x": 0.0, "z": 0.0, "radius_m": 200.0, "jobs": [
+		{"id": "rr_sea_1", "kind": "road", "name": "Sea Lane section 1", "a": [50.0, 0.0], "b": [75.0, 0.0], "lanes": [-1.0, 1.0], "state": "open", "prio": 100, "after": [], "workers": []},
+		{"id": "rr_fresh_1", "kind": "road", "name": "River Rd section 1", "a": [0.0, 50.0], "b": [0.0, 75.0], "lanes": [-1.0, 1.0], "state": "open", "prio": 200, "after": [], "workers": []},
+		{"id": "rr_sea_9", "kind": "road", "name": "Sea Lane section 5", "a": [400.0, 0.0], "b": [425.0, 0.0], "lanes": [-1.0, 1.0], "state": "open", "prio": 804, "after": [], "workers": []},
+		{"id": "rr_mountain_2", "kind": "road", "name": "Mountain Rd section 1", "a": [-50.0, 0.0], "b": [-75.0, 0.0], "lanes": [-1.0, 1.0], "state": "done", "prio": 300, "after": [], "workers": []}]}
+	town._rerank_roads(t)
+	check(int(t["jobs"][0]["prio"]) == 300 and int(t["jobs"][1]["prio"]) == 100 and int(t["jobs"][2]["prio"]) == 1004 and int(t["jobs"][3]["prio"]) == 300,
+		"a live town's open road pieces take the new rank: River Rd 100, Sea Lane 300, a far Sea Lane piece 1004; a built piece is left (%s)" % str((t["jobs"] as Array).map(func(j): return j["prio"])))
+	town._road_hauls(t)
+	var hauls: Array = (t["jobs"] as Array).filter(func(j): return str(j["kind"]) == "haul")
+	var by_id: Dictionary = {}
+	for h in hauls:
+		by_id[str(h["id"])] = h
+	check(hauls.size() == 4 and by_id.has("rr_sea_1_haul") and by_id["rr_sea_1_haul"]["after"] == ["rr_sea_1", "rr_yard1"] and int(by_id["rr_sea_1_haul"]["prio"]) == 404 and int(by_id["rr_sea_9_haul"]["prio"]) == 1104,
+		"one haul order a main road piece, after the piece and the yard; a far piece's haul after the town's work (%d)" % hauls.size())
+	var stops: Array = by_id["rr_sea_1_haul"]["stops"]
+	check(stops.size() == 12 and absf(absf(float(stops[0][1])) - 6.0) < 0.01, "its stops every 5 m along the piece, 6 m out each side (%d)" % stops.size())
+	town._road_hauls(t)
+	check((t["jobs"] as Array).filter(func(j): return str(j["kind"]) == "haul").size() == 4, "a second call adds none")
 
 
 # NPC same rules (Dave 23 Dec 2026): a miner's blow uses his own pick, the one _wear wears this step.
