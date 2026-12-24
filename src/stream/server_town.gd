@@ -1248,7 +1248,7 @@ func stand_spot(rec: Dictionary) -> Vector3:
 
 	var base: Vector2 = Vector2(float(t["hall"]["x"]), float(t["hall"]["z"])) if t["hall"] != null else Vector2(float(t["x"]), float(t["z"]))   # by the flag until the hall is set
 	var off: Array = cfg.get("stand_offsets", {}).get(str(rec["role"]), [0.0, 4.0])
-	var side: float = (float(int(rec["slot"]) % 5) - 2.0) * 1.5 if str(rec["role"]) in ["worker", "miner", "sawyer"] else 0.0
+	var side: float = (float(int(rec.get("slot", 0)) % 5) - 2.0) * 1.5 if str(rec["role"]) in ["worker", "miner", "sawyer"] else 0.0
 	var x: float = base.x + float(off[0]) + side
 	var z: float = base.y + float(off[1])
 	return Vector3(x, float(ground_height.call(x, z)) if ground_height.is_valid() else 0.0, z)
@@ -1378,7 +1378,7 @@ func fire_spot(rec: Dictionary) -> Vector3:
 		return stand_spot(rec)
 
 	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
-	var slot: int = int(rec["slot"])
+	var slot: int = int(rec.get("slot", 0))
 	var seat: Vector2 = stone + Vector2.from_angle((float(slot % 9) + 0.5 * float(floori(slot / 9.0))) * TAU / 9.0) * (float(cfg.get("day", {}).get("fire_ring_m", 4.0)) + 1.2 * float(floori(slot / 9.0)))   # nine a ring; the next ring 1.2 m out, turned half a seat
 	return _v3(seat)
 
@@ -10684,7 +10684,7 @@ func work_spot(rec: Dictionary) -> Vector3:
 		at = Vector2(float(p0[0]), float(p0[1]))
 
 		if str(job["kind"]) == "log" and str(job.get("phase", "fell")) == "fell" and job.has("at") and job.has("a") and job.has("b"):
-			var safe: Vector2 = _fell_stand(at, Vector2(float(job["a"][0]), float(job["a"][1])), Vector2(float(job["b"][0]), float(job["b"][1])), int(rec["slot"]))
+			var safe: Vector2 = _fell_stand(at, Vector2(float(job["a"][0]), float(job["a"][1])), Vector2(float(job["b"][0]), float(job["b"][1])), int(rec.get("slot", 0)))   # a record with no slot (tests, an old save): slot 0
 
 			if safe.is_finite():
 				return _v3(safe)
@@ -10714,7 +10714,7 @@ func work_spot(rec: Dictionary) -> Vector3:
 	else:
 		return Vector3.INF
 
-	var off: Vector2 = Vector2.from_angle(float(int(rec["slot"])) * 2.1) * 2.5
+	var off: Vector2 = Vector2.from_angle(float(int(rec.get("slot", 0))) * 2.1) * 2.5
 	return _v3(at + off)
 
 
