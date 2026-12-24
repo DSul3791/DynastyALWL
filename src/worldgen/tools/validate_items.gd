@@ -244,7 +244,9 @@ func _init() -> void:
 		for who in shops:
 			if typeof(shops[who]) == TYPE_DICTIONARY:
 				for sid in shops[who].get("stock", []):
-					if retired_ids.has(str(sid)):
+					if not all.has(str(sid)):
+						fail("shops.json: %s sells %s, which is no item" % [who, sid])
+					elif bool((all[str(sid)] as Dictionary).get("retired", false)):   # items.json and gathered.json (not retired_ids: words like "wood" would false-fail the scans above)
 						fail("shops.json: %s sells the retired item %s" % [who, sid])
 	else:
 		fail("data/npcs/shops.json is not valid JSON")
