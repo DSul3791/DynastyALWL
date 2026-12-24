@@ -12,7 +12,7 @@ The weekly lessons loop adds new lines (`WORKFLOW.md`, "Lessons loop"). Keep eac
 - **L4. A new server-only script not in the export filter.** The client pack carries it and the base goes red. Seen: #2848, #2877 (merged red), #2860, #2888. Check: `tools/export_check.py` (fix with `--write`).
 
 ## Habits (no cheap check)
-- **H1. Run the change plan before the PR.** Run `python3 tools/tests_for_diff.py origin/dev <head>`. It lists the tests that read the changed data. Stale tests after a rule change were seen in #2421, #2422, #2474, #2485, #2603. A new data row with test counts not raised (test_blueprints next numbers, test_hammer_list, test_wood_phase4, test_town prios): #2661, #2683, #2700, #2774, #2880, #2841, #2859.
+- **H1. Run the change plan before the PR.** Run `python3 tools/tests_for_diff.py origin/NPCs_Useful_Branch <head>`. It lists the tests that read the changed data. Stale tests after a rule change were seen in #2421, #2422, #2474, #2485, #2603. A new data row with test counts not raised (test_blueprints next numbers, test_hammer_list, test_wood_phase4, test_town prios): #2661, #2683, #2700, #2774, #2880, #2841, #2859.
 - **H2. Build a new test's set-up the way the same test file already does.** Wrong fixtures were seen in #2458, #2545, #2616, #2630, #2718, #2806, #2883, #2913.
 - **H3. Do not push a PR head while a lane runs it.** Settle the change and the test choice first (R-TEAM-TESTS-FINISH). Seen: #2124, #2132.
 - **H4. Keep a new look under its triangle cap.** Lane B `test_look_table` catches it. Seen: #2436, #2469.
