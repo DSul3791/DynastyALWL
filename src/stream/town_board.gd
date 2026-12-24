@@ -17,6 +17,9 @@ const PACE_MSEC := 250
 const FLAG := "board_word"
 const MAX_CHOICES := 9   # the client's talk window (dialogue_view.gd MAX_CHOICES)
 const TALK_PATH := "res://data/npcs/town_talk.json"   # as ServerTown.TALK_PATH
+const TownNotice := preload("res://src/stream/town_notice.gd")   # the town notice (F3): on the Notices page after the news, and Tom's and Pax's answer
+const TownAdminTalk := preload("res://src/stream/town_admin_talk.gd")   # Tom's ledger and work list pages (effect hands them over)
+const TownYardBuy := preload("res://src/stream/town_yard_buy.gd")   # Tom buys logs and stone at the yard from day 1 (town founding review S4)
 
 var _host: WeakRef   # ServerTown holds this helper: a weak link back, so the two never keep each other alive
 var town:   # ServerTown
@@ -25,6 +28,11 @@ var town:   # ServerTown
 var _pages: Dictionary = {}   # peer -> {"id": board talk id, "t": town id, "list": [entries], "at": -1 (the list) or the entry shown}
 var _last: Dictionary = {}    # peer -> msec of the last request
 var _named: Dictionary = {}   # sign id -> true: named this run (the name is not saved for a sign, so it is set again after a restart)
+var _family = null   # the town's news lines (town_family.gd): ServerTown's own `family` when it has one, else this board's own reader
+
+
+var yard_buy = TownYardBuy.new(self)   # Tom's "What does the town need?" and "I brought logs and stone." (town_yard_buy.gd)
+var contests = null   # the town contests (server_contests.gd; NEW_LOOPS.md idea 2): an entry on the board while one is open, its results in the notices
 
 
 func _init(host) -> void:
@@ -141,9 +149,9 @@ func day(t: Dictionary) -> void:
 		if not who.is_empty() and not words.is_empty():
 			var rng := RandomNumberGenerator.new()
 			rng.seed = hash([str(t["id"]), today])
-			var rec: Dictionary = town.staff[str(who[rng.randi() % who.size()])]
+			var rec: Dictionary = town.staff[str(who[rng.randi() % who.size()])]   # luck-exempt: which townsperson posts the word, flavour only
 			open.append({"id": "w_%d" % today, "kind": "word", "npc": str(rec["id"]), "name": str(rec.get("name", "")), "role": str(rec.get("role", "")),
-				"text": str(words[rng.randi() % words.size()]), "reward": int(_bc().get("word_copper", 3)), "day": today, "takers": [], "paid": []})
+				"text": str(words[rng.randi() % words.size()]), "reward": int(_bc().get("word_copper", 3)), "day": today, "takers": [], "paid": []})   # luck-exempt: which words, flavour only (the reward is fixed)
 			book["word_day"] = today
 
 	town._dirty = true
@@ -183,6 +191,11 @@ func add_choices(role: String, tree: Dictionary) -> void:
 			tree["nodes"]["board_crew"] = {"text": "Let me see what you brought.", "effects": [{"board": "crew"}], "choices": after}
 			break
 
+	if role == "manager":
+		node["choices"] = choices
+		yard_buy.add_choices(tree)   # before "Goodbye." too
+		choices = node["choices"]
+
 	if role == "keeper":
 		choices.insert(at, {"text": "I have goods for a board job.", "goto": "board_deliver"})
 		tree["nodes"]["board_deliver"] = {"text": "Let me see.", "effects": [{"board": "deliver"}], "choices": after}
@@ -192,11 +205,17 @@ func add_choices(role: String, tree: Dictionary) -> void:
 
 # A staff member's board effect (ServerDialogue {"board": what}): what she or he says back.
 func effect(peer: int, npc_id: String, what: String) -> String:
+	if TownAdminTalk.handles(what):
+		return town.admin_talk.effect(peer, npc_id, what)   # Tom's ledger and work list pages for an admin (town_admin_talk.gd)
+
 	var rec: Dictionary = town.staff.get(npc_id, {})
 	var t: Dictionary = town.town_of(str(rec.get("town", "")))
 
 	if t.is_empty() or town.items == null:
 		return "Not now, friend."
+
+	if what == "notice":
+		return "\n".join(TownNotice.lines(town, t))   # "What is the town working on?" (F3)
 
 	if what == "deliver":
 		return _deliver(peer, t, npc_id)
@@ -206,6 +225,9 @@ func effect(peer: int, npc_id: String, what: String) -> String:
 
 	if what == "crew":
 		return _crew(peer, t, npc_id)
+
+	if what.begins_with("yard_") and str(rec.get("role", "")) == "manager":
+		return yard_buy.effect(peer, t, what)
 
 	return "Not now, friend."
 
@@ -485,6 +507,9 @@ func talk(peer: int, id: String, choice: int) -> void:
 	var page: Dictionary = _pages.get(peer, {})
 
 	if choice < 0 or page.is_empty() or str(page.get("id", "")) != id:
+		if town.get("caravan") != null:   # the member comes with the town hooks (caravan-guard/town_hooks.patch)
+			town.caravan.claim(t, peer, str(town.items.key_of(peer)))   # kept wagon-guard pay (town_caravan.gd)
+
 		page = {"id": id, "t": str(t["id"]), "list": _entries(t), "at": -1}
 		_pages[peer] = page
 		_show_list(peer, t, page)
@@ -504,6 +529,10 @@ func talk(peer: int, id: String, choice: int) -> void:
 
 	var entry: Dictionary = list[int(page["at"])]
 
+	if choice == 0 and str(entry.get("kind", "")) == "guard" and not town.caravan.offer(t).is_empty() and int(town.caravan.offer(t)["left"]) > 0:
+		_say(peer, id, town.caravan.take(t, peer, str(town.items.key_of(peer))), ["Back to the board"], false)   # the log shows his shown name, never the key
+		return
+
 	if choice == 0 and str(entry.get("kind", "")) == "crew" and not _taken(t, entry, peer):
 		var cj: Dictionary = _job(t, str(entry["job"]))
 
@@ -512,6 +541,11 @@ func talk(peer: int, id: String, choice: int) -> void:
 			town._dirty = true
 			_say(peer, id, "You took the job. %s" % str(_crews().get(str(cj["crew"]), {}).get("text", "")), ["Back to the board"], false)
 			return
+
+	if choice == 0 and str(entry.get("kind", "")) == "contest" and contests != null:
+		_say(peer, id, contests.enter(peer, t), ["Back to the board"], false)
+		page["list"][int(page["at"])] = {"kind": "said"}   # the next press ("Back to the board") goes back to the list, never enters again
+		return
 
 	if choice == 0 and str(entry.get("kind", "")) == "word" and not _taken(t, entry, peer):
 		var job: Dictionary = _job(t, str(entry["job"]))
@@ -556,17 +590,24 @@ func _entries(t: Dictionary) -> Array:
 
 	var today: int = town._day(town._now())
 
+	if town.get("caravan") != null and not town.caravan.offer(t).is_empty():
+		out.append({"kind": "guard"})   # Caravan guard (town_caravan.gd): the ore wagon's guard job, first
+
 	for j in jobs:
 		if out.size() < room and not _stale(j, today):
 			out.append({"kind": str(j["kind"]), "job": str(j["id"])})
+
+	if contests != null and contests.open_for_entry(t):
+		out.append({"kind": "contest"})
 
 	out.append({"kind": "notices"})
 	return out
 
 
-# The notices, as one text: Hob's and Edda's work, the tame-horse buyer when her pen has room, the posters of built buildings.
+# The notices, as one text: the town's news (town_family.gd t.news: houses paid off, later weddings and births), newest first; Hob's and
+# Edda's work, the tame-horse buyer when her pen has room, the posters of built buildings.
 func notices(t: Dictionary, peer: int) -> Array:
-	var out: Array = []
+	var out: Array = _news(t) + TownNotice.lines(town, t)   # the news, then the town notice (F3: every player reads what the town does and needs)
 
 	for row in _bc().get("listed", []):
 		out.append(str(row.get("text", "")))
@@ -576,11 +617,21 @@ func notices(t: Dictionary, peer: int) -> Array:
 	if tame != "":
 		out.append(tame)
 
+	if contests != null:
+		out.append_array(contests.notice_lines(t))   # the open contest and the last results
+
 	for w in ["temple", "inn"]:
 		if str(t.get(w, {}).get("state", "")) == "built" and _bc().get("posters", {}).has(w):
 			out.append(str(_bc()["posters"][w]).replace("{town}", str(t.get("name", "the town"))))
 
 	return out
+
+
+func _news(t: Dictionary) -> Array:
+	if _family == null:
+		_family = town.get("family") if town.get("family") != null else preload("res://src/stream/town_family.gd").new(town)
+
+	return _family.news_lines(t)
 
 
 # Dave 22 Dec 2026: "tame a horse for such and such for x amount reward". The beast master buys a tame horse led to her (server_beasts.sell):
@@ -623,11 +674,17 @@ func _label(t: Dictionary, e: Dictionary) -> String:
 		var j: Dictionary = _job(t, str(e["job"]))
 		return "Wanted: %d %s" % [int(j.get("want", 0)) - int(j.get("got", 0)), str(j.get("item", "")).replace("_", " ")]
 
+	if kind == "guard":
+		return "Guard the ore wagon (%d copper)" % int(town.caravan.offer(t).get("pay", 0))
+
 	if kind == "word":
 		return "Take word to %s" % _who(_job(t, str(e["job"])))
 
 	if kind == "crew":
 		return str(_crews().get(str(_job(t, str(e["job"])).get("crew", "")), {}).get("title", "Help a town crew today"))
+
+	if kind == "contest":
+		return "Town contest"
 
 	return "Notices"
 
@@ -637,10 +694,14 @@ func _show_entry(peer: int, t: Dictionary, page: Dictionary) -> void:
 	var kind: String = str(e["kind"])
 	var id: String = str(page["id"])
 
-	if kind in ["deliver", "word", "crew"] and _job(t, str(e["job"])).is_empty():   # the job ended while the page was open: the list again, as it is now
+	if (kind in ["deliver", "word", "crew"] and _job(t, str(e["job"])).is_empty()) or (kind == "guard" and town.caravan.offer(t).is_empty()):   # the job ended while the page was open: the list again, as it is now
 		page["list"] = _entries(t)
 		page["at"] = -1
 		_show_list(peer, t, page)
+		return
+
+	if kind == "contest" and contests != null:
+		_say(peer, id, " ".join(contests.notice_lines(t)), ["Enter the contest (%d copper)" % contests.fee(), "Back to the board"], false)
 		return
 
 	if kind == "deliver":
@@ -649,6 +710,11 @@ func _show_entry(peer: int, t: Dictionary, page: Dictionary) -> void:
 		var left: int = int(j.get("want", 0)) - int(j.get("got", 0))
 		_say(peer, id, "The town needs %d %s. Nobody sells it now. Pay: about %.1f copper each. Hand it in to the warehouse keeper." % [left, item.replace("_", " "),
 			unit_value(item) * float(_bc().get("pay_mult", 1.05))], ["Back to the board"], false)
+	elif kind == "guard":
+		var o: Dictionary = town.caravan.offer(t)
+		var text: String = "Bandits watch the road near %d, %d. Walk beside the ore wagon from the yard to the drop-off site and home. Pay: %d copper, at the yard. Guards: %s." % [
+			int(o["near"][0]), int(o["near"][1]), int(o["pay"]), ", ".join(o["names"]) if not (o["names"] as Array).is_empty() else "none yet"]
+		_say(peer, id, text, ["Take this job", "Back to the board"] if int(o["left"]) > 0 else ["Back to the board"], false)
 	elif kind == "word":
 		var j: Dictionary = _job(t, str(e["job"]))
 

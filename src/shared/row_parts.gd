@@ -13,7 +13,7 @@ extends RefCounted
 
 const BUDGET := 1200          # bytes of rows in one part: under ENet's 1392 with the RPC's own bytes (method, server ms, part, parts) on top
 const RESTART_MS := 10000     # a batch this far older than the newest is a restarted server's clock, not a late part
-const ROW_MAX := 140          # bytes of the biggest animal row today (six fields, a dog foe, a plan, a saddle flag, a health share): up to 8 always fit
+const ROW_MAX := 144          # bytes of the biggest animal row today (six fields, a dog foe, a plan, a rider, a saddle flag, a health share): up to 8 always fit
 
 
 static func split(rows: Array, budget: int = BUDGET) -> Array:

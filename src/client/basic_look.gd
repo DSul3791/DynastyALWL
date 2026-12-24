@@ -3173,6 +3173,39 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			_torus(parts, 0.1, 0.003, Vector3(0.0, 0.003, 0.0), color.lightened(0.18))
 			_sph(parts, 0.028, Vector3(1.3, 0.3, 1.0), Vector3(0.025, 0.006, 0.01), Color(0.56, 0.4, 0.23))
 			_root_seg(parts, 0.007, 0.009, Vector3(0.055, 0.008, 0.015), Vector3(0.19, 0.06, 0.05), Color(0.56, 0.4, 0.23))
+		"comb_hive":
+			# A wild honey bee nest on a trunk (Dave 23 Dec 2026, his photos of real open-air hives; it was a bowl of mash): seven flat wax combs hang
+			# side by side, each a round-ended tongue standing out from the bark, 4.5 cm apart with a dark gap between, the middle ones longest. At
+			# the 1.8 drop scale the nest is about a trunk wide (0.35 m), 0.25 m out from the bark and up to 0.85 m long. The back (-x) is on the
+			# bark (the server hangs the row 0.12 m off the trunk: 0.067 here). Pale new combs at the sides, amber old ones in the middle; each
+			# round lower end fresh white wax; bees cover most of the outer faces and the front edges. Lane A pictures 24 Dec: the first try was too
+			# small, its combs fused into one oval, the ends were pointed and the dark top read as a lid.
+			var combs: Array = ["#efdca0", "#e3bf62", "#c98e34", "#a8682a", "#c98e34", "#e3bf62", "#efdca0"]
+			var long: Array = [0.30, 0.38, 0.44, 0.48, 0.42, 0.35, 0.28]
+			var deep: Array = [0.10, 0.12, 0.135, 0.14, 0.135, 0.12, 0.10]
+			var back: float = -0.067
+			var top: float = 0.41   # the longest comb's round end at y -0.07, so a dropped hive (rested 0.12 m over the ground at the 1.8 scale) lies on the ground (review 24 Dec: two thirds buried); hung, inventory_view lowers it by HIVE_HANG_M round the row spot
+			for k in 7:
+				var z: float = (float(k) - 3.0) * 0.026
+				var x1: float = back + float(deep[k])
+				var bottom: float = top - float(long[k])
+				var wax: Color = Color.html(combs[k]).srgb_to_linear()
+				_tongue(parts, back, x1, top, bottom, z, 0.016, wax)
+				_tongue(parts, back + 0.004, x1 - 0.004, bottom + (x1 - back) * 0.55, bottom + 0.004, z, 0.02, Color.html("#f6eccc").srgb_to_linear())   # the fresh white lower end
+			_box(parts, Vector3(0.022, 0.012, 0.17), Vector3(back + 0.011, top + 0.004, 0.0), Color.html("#5a3a1a").srgb_to_linear())   # the propolis seam on the bark, no wider than the combs
+			for k in 44:
+				var outer: bool = k % 4 != 3
+				var u: float = fposmod(float(k) * 0.618034, 1.0)
+				var v: float = fposmod(float(k) * 0.381966 + 0.13, 1.0)
+				var at: Vector3
+				if outer:   # on an outer face, over its upper two thirds
+					var side: float = 1.0 if k % 2 == 0 else -1.0
+					at = Vector3(back + 0.015 + u * 0.08, top - 0.02 - v * 0.2, side * (3.0 * 0.026 + 0.01))
+				else:   # along the front edges
+					var ez: float = (u - 0.5) * 0.16
+					at = Vector3(back + 0.135 - 0.5 * absf(ez), top - 0.03 - v * 0.26, ez)   # on the front edge, which is nearer the bark at the sides
+				var bee: Color = Color.html("#3a2610") if k % 3 != 0 else Color.html("#6e4a16")
+				_sph(parts, 1.0, Vector3(0.016, 0.022, 0.009) if outer else Vector3(0.012, 0.022, 0.016), at, bee.srgb_to_linear(), true)   # the bee cluster
 		"mound":
 			_bowl(parts, Color(0.5, 0.34, 0.19))
 			_fill(parts, color, bits, true)
@@ -4712,6 +4745,40 @@ static func _sph(parts: Array, radius: float, scale_v: Vector3, at: Vector3, col
 	parts.append([sph, Transform3D(Basis.from_scale(scale_v), at), color])
 
 
+# A flat wax comb of a wild hive ("comb_hive"): a slab `thick` deep in z whose outline is a tongue: straight back edge on the bark at x0, front
+# edge at x1, straight top at `top`, and a round end at `bottom` (a half circle as wide as the comb), so no corner reads as a point.
+static func _tongue(parts: Array, x0: float, x1: float, top: float, bottom: float, z: float, thick: float, color: Color) -> void:
+	var r: float = (x1 - x0) * 0.5
+	var cy: float = minf(bottom + r, top)
+	var outline: PackedVector2Array = PackedVector2Array([Vector2(x0, top), Vector2(x1, top)])
+	for i in 13:
+		var a: float = PI * float(i) / 12.0
+		outline.append(Vector2(x0 + r + r * cos(a), cy - r * sin(a)))
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var h: float = thick * 0.5
+	var mid: Vector2 = Vector2(x0 + r, (top + cy) * 0.5)
+	for i in outline.size():
+		var p: Vector2 = outline[i]
+		var q: Vector2 = outline[(i + 1) % outline.size()]
+		st.set_normal(Vector3.BACK)   # Godot's front faces wind clockwise; the outline runs clockwise seen from +z
+		st.add_vertex(Vector3(mid.x, mid.y, z + h))
+		st.add_vertex(Vector3(p.x, p.y, z + h))
+		st.add_vertex(Vector3(q.x, q.y, z + h))
+		st.set_normal(Vector3.FORWARD)
+		st.add_vertex(Vector3(mid.x, mid.y, z - h))
+		st.add_vertex(Vector3(q.x, q.y, z - h))
+		st.add_vertex(Vector3(p.x, p.y, z - h))
+		st.set_normal(Vector3(p.y - q.y, q.x - p.x, 0.0).normalized())   # outward: the outline's left side
+		st.add_vertex(Vector3(p.x, p.y, z + h))
+		st.add_vertex(Vector3(q.x, q.y, z - h))
+		st.add_vertex(Vector3(q.x, q.y, z + h))
+		st.add_vertex(Vector3(p.x, p.y, z + h))
+		st.add_vertex(Vector3(p.x, p.y, z - h))
+		st.add_vertex(Vector3(q.x, q.y, z - h))
+	parts.append([st.commit_to_arrays(), Transform3D.IDENTITY, color])   # arrays, not a mesh: no upload and read-back per comb
+
+
 # A thin flat midrib bar for a leaf blade, along the leaf's local +X.
 static func _rib_mesh(blade: float) -> BoxMesh:
 	var rib: BoxMesh = BoxMesh.new()
@@ -4779,11 +4846,11 @@ static func _surface_arrays(parts: Array, size: float) -> Array:
 	var indices: PackedInt32Array = PackedInt32Array()
 
 	for part in parts:
-		var arrays: Array = (part[0] as ArrayMesh).surface_get_arrays(0) if part[0] is ArrayMesh else (part[0] as PrimitiveMesh).get_mesh_arrays()
+		var arrays: Array = part[0] if part[0] is Array else ((part[0] as ArrayMesh).surface_get_arrays(0) if part[0] is ArrayMesh else (part[0] as PrimitiveMesh).get_mesh_arrays())   # an Array part is surface arrays already (_tongue)
 
 		# A part the renderer handed back no vertices for (the quick-key test, #772: a Nil vertex array) is left out, not a script error.
 		if arrays.size() < Mesh.ARRAY_MAX or not (arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array):
-			push_warning("basic_look: %s: a %s part came back without vertices (%d arrays); left out this time" % [_building, str(part[0].get_class()), arrays.size()])
+			push_warning("basic_look: %s: a %s part came back without vertices (%d arrays); left out this time" % [_building, ("Array" if part[0] is Array else str(part[0].get_class())), arrays.size()])
 			_short = true
 			continue
 

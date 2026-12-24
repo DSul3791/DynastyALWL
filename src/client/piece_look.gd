@@ -2508,6 +2508,47 @@ static func antler_mount() -> Node3D:
 	return root
 
 
+# Fish mount (TODO G10 slice 2): an oval board flush on the wall (snug: the wall's face is 7 cm behind the origin, at z -0.07) with a peg. Its "Load"
+# node holds the fish, shown while the mount holds one (structures.json max_units 1, the server's fill; show_load), so one look serves empty and full.
+static func fish_mount() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var scales: StandardMaterial3D = _tone_mat(Color(0.5, 0.56, 0.46))
+	var belly: StandardMaterial3D = _tone_mat(Color(0.78, 0.76, 0.62))
+	_box(root, Vector3(0.6, 0.28, 0.03), Vector3(0.0, 1.6, -0.055), _planks)
+	_box(root, Vector3(0.64, 0.03, 0.035), Vector3(0.0, 1.755, -0.05), _frame)
+	_box(root, Vector3(0.64, 0.03, 0.035), Vector3(0.0, 1.445, -0.05), _frame)
+	_rod(root, Vector3(0.0, 1.6, -0.04), Vector3(0.0, 1.6, 0.0), 0.012, _frame)   # the peg the fish hangs on
+	var held: Node3D = Node3D.new()
+	held.name = "Load"
+	root.add_child(held)
+	var fish: Node3D = Node3D.new()
+	fish.name = "Fish"
+	fish.visible = false
+	held.add_child(fish)
+	_oval(fish, Vector3(0.4, 0.12, 0.06), Vector3(0.02, 1.6, -0.005), scales)          # the body, head to the right
+	_oval(fish, Vector3(0.3, 0.06, 0.05), Vector3(0.03, 1.575, 0.0), belly)             # the pale belly
+	_box(fish, Vector3(0.08, 0.13, 0.01), Vector3(-0.21, 1.6, -0.01), scales)          # the tail
+	_box(fish, Vector3(0.1, 0.03, 0.01), Vector3(0.0, 1.665, -0.01), scales)           # the back fin
+	_oval(fish, Vector3(0.022, 0.022, 0.012), Vector3(0.17, 1.61, 0.022), _frame, 4, 2)      # the eye
+	return root
+
+
+# A whole ellipsoid `size` across (x, y, z), centred at `at`. Few segments: the look's triangle cap (test_look_table, 300).
+static func _oval(parent: Node3D, size: Vector3, at: Vector3, material: StandardMaterial3D, segments: int = 8, rings: int = 3) -> void:
+	var mesh: MeshInstance3D = MeshInstance3D.new()
+	var shape: SphereMesh = SphereMesh.new()
+	shape.radius = 0.5
+	shape.height = 1.0
+	shape.radial_segments = segments
+	shape.rings = rings
+	mesh.mesh = shape
+	mesh.scale = size
+	mesh.position = at
+	mesh.material_override = material
+	parent.add_child(mesh)
+
+
 # --- Buildables B1a (buildables_plan.md, 10 Nov 2026): the missing foundations, doorways and windows of the live tiers. Same grid as the pieces they match:
 # foundations are the 4 m square, 2 m deep body of the stone foundation (top 0.3 m above the spot), doorways and windows are 2 m by 2.4 m wall pieces with a
 # one metre gap. Each tier keeps its own surfaces and joints (Kathleen's look vocabulary): log and thatch are lashed and crooked, stone has a timber lintel

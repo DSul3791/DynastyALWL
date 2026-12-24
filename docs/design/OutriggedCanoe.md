@@ -417,7 +417,7 @@ The same as the raft (**[RAFT 8]**): R-CORE-NO-DEATH, R-CORE-NO-GATEKEEPING, R-C
 - Paddling by players. A pole. Shunting (reversing the bow and the stern).
 - A visible anchor.
 - Sea creatures that attack boats, pirates, sea battles.
-- Storm damage from waves.
+- Storm damage from waves. Update 22 Dec 2026 (G12 boat trade slice 1, docs/TODO.md G12): the hull still takes no storm damage, but storm waves under way on the sea now wash cargo overboard (server_rafts.gd _rough, structures.json raft wash).
 - Capsizing. The float keeps it upright. **[C-15]**
 
 ## 11. Assumptions (open to Dave's change)
