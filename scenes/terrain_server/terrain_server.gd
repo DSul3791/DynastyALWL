@@ -1308,12 +1308,28 @@ func _ready() -> void:
 	dialogue.friend_gift_ready = func(peer, npc_id): return TownStanding.gift_ready(items, peer, str(npc_id), town_work.town_of(items.rep_town_of(str(npc_id))), town_work._day(town_work._now()))
 	dialogue.friend_gift = func(peer, npc_id):
 		var t: Dictionary = town_work.town_of(items.rep_town_of(str(npc_id)))
-		var said: String = TownStanding.gift(items, peer, str(npc_id), t, town_work._day(town_work._now()), town_work._wages_a_day(t) if not t.is_empty() else 0)
+		var said: String = TownStanding.gift(items, peer, str(npc_id), t, town_work._day(town_work._now()), town_work._wages_a_day(t) if not t.is_empty() else 0,
+			int(town_work.staff.get(str(npc_id), {}).get("traits", {}).get("generosity", 50)))   # G7 slice 6: generosity sets the count
 		town_work._dirty = true   # the gift book and the funds are in the town row
 		return said
 	items.player_attacked = func(peer, from: Vector3):
 		if TownStanding.defends(items, peer, town_work.town_at(from.x, from.z)):
 			npcs.warn(from, float(items._rep_cfg.get("defend_s", 15.0)), float(items._rep_cfg.get("defend_m", 60.0)))
+	# G7 slice 5 (fun-stuff/G7_SLICE5_PLAN.md): word gets round.
+	items.deed_done = func(peer, npc_id, points):
+		var key: String = str(npc_id)
+		var t: Dictionary = town_work.town_of(key.substr(5) if key.begins_with("town:") else items.rep_town_of(key))
+
+		if not t.is_empty():
+			TownStanding.note_deed(t, items.key_of(peer), "town" if key.begins_with("town:") else key, int(points) > 0, town_work._day(town_work._now()))
+			TownStanding.share_deed(items, t, peer, key, int(points), town_work.family.spouse_of(t, key), town_work._day(town_work._now()))   # G7 slice 6: the spouse hears of it
+			town_work._dirty = true
+	dialogue.news = func(peer, npc_id):
+		var t: Dictionary = town_work.town_of(items.rep_town_of(str(npc_id)))
+		var said: String = TownStanding.news_line(items, t, peer, str(npc_id), town_work._day(town_work._now()), town_work.family.spouse_of(t, str(npc_id)) if not t.is_empty() else "")
+		if said != "":
+			town_work._dirty = true
+		return said
 	items.town_rank_changed = func(peer, town_id, rank): TownStanding.trusted_say(items, peer, str(rank), str(town_work.town_of(str(town_id)).get("name", "the town")))
 	dialogue.inn_room = town_work.inn_room   # the innkeeper rents a bed at the inn (Dave 21 Dec 2026)
 	dialogue.town = town_work   # table games with a townsman seated at the inn: his seat and purse (inn_cards.gd, G17 slice 3b)

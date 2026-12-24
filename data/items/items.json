@@ -14524,6 +14524,8 @@
 		"cheese_onion_bread": {"number": 1821, "name": "Cheese and onion bread", "description": "A round loaf baked with cheese and onion.", "kind": "food", "stack": 10000, "value": 21, "look_alikes": []},
 		"hedgerow_cordial": {"number": 1822, "name": "Hedgerow cordial", "description": "A sweet drink of rose hips and hawthorn blossom.", "kind": "food", "stack": 10000, "value": 6, "look_alikes": []},
 		"rose_honey_cake": {"number": 1823, "name": "Rose honey cake", "description": "A sweet cake with rose petals and nectar. Quick energy.", "kind": "food", "stack": 10000, "value": 17, "look_alikes": []},
+		"garden_salad": {"number": 1827, "name": "Garden salad", "description": "Lettuce, carrot and onion cut together. No fire needed.", "kind": "food", "stack": 10000, "value": 12, "look_alikes": []},
+		"candied_angelica": {"number": 1828, "name": "Candied angelica", "description": "Angelica stems boiled in nectar until sweet. Keeps a long time.", "kind": "food", "stack": 10000, "value": 4, "look_alikes": []},
 		"clan_map": {"number": 1829, "name": "Clan map", "description": "A big frame with a bark sheet for a clan's map. Hang it on a wall.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "value": 60, "note": "Placed piece: row state 646, hung with the hammer (blueprint 518), snug on a wall (QA #211, Dave 24 Dec 2026, R-MAP-CLAN-WALL). E opens its page: the owner's clan adds their map (1 Charcoal) or copies it into their map book (clan_map.gd, server_map.gd wall_add, wall_copy). Take-down refunds its cost; the wall map goes with it."}
 	}
 }

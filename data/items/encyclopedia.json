@@ -48,7 +48,9 @@
 			"kind": "material",
 			"description": "Hollow green stems of angelica, sweet and sharp. Eaten fresh or candied.",
 			"how_to_get": [],
-			"used_for": [],
+			"used_for": [
+				"Used in Candied angelica"
+			],
 			"obtainable_now": true
 		},
 		"arnica_flowers": {
@@ -1779,6 +1781,7 @@
 				"Used in Boiled egg (grouse eggs)",
 				"Used in Boiled egg (pheasant eggs)",
 				"Used in Boiled fiddleheads",
+				"Used in Candied angelica",
 				"Used in Chamomile tea",
 				"Used in Chamomile tea (duskmallow)",
 				"Used in Concrete",
@@ -6498,6 +6501,7 @@
 			"description": "A sweet orange root grown in a tilled bed.",
 			"how_to_get": [],
 			"used_for": [
+				"Used in Garden salad",
 				"Used in Garden stew"
 			],
 			"obtainable_now": true
@@ -7206,6 +7210,7 @@
 				"Used in Cabbage stew",
 				"Used in Cabbage stew (cooking pot)",
 				"Used in Cactus fry",
+				"Used in Garden salad",
 				"Used in Garden stew",
 				"Used in Onion roast",
 				"Used in Pea soup",
@@ -7881,7 +7886,9 @@
 				"Grown from seed in a tilled bed",
 				"Picked from prickly lettuce"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Garden salad"
+			],
 			"obtainable_now": true
 		},
 		"radish_seeds": {

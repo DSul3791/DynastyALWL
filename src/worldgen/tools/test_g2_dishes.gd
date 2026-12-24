@@ -4,6 +4,8 @@ extends SceneTree
 # tiers of FOOD.md s3.16 (Fruit and vegetables T2 and T3, Bread T3, Dessert T3, an everyday Beverage T2). Data only: each dish has its
 # food_effects profile with the tier of its kinds count, a recipe at its station, inputs that exist, a look, and a value no higher than its
 # inputs x 1.25 (no buy-cook-sell copper loop). Only the stew is hot; the cordial also gives water.
+# Slice 3 (24 Dec 2026, plan G2_S3_LAST_FOODS_PLAN.md): Garden salad and Candied angelica give lettuce and angelica stems, the last raw foods
+# with food points, a dish.
 #   godot --headless --path . --script res://src/worldgen/tools/test_g2_dishes.gd
 
 const NEW := {
@@ -13,6 +15,8 @@ const NEW := {
 	"cheese_onion_bread": ["bread", "clay_hearth"],
 	"hedgerow_cordial": ["beverage", "campfire_pot"],
 	"rose_honey_cake": ["dessert", "oven"],
+	"garden_salad": ["fruit_veg", "food_preparation_table"],
+	"candied_angelica": ["dessert", "campfire_pot"],
 }
 
 var failures: int = 0
@@ -66,5 +70,14 @@ func _init() -> void:
 
 	check(int(vitals.get("drink", {}).get("by_id", {}).get("hedgerow_cordial", 0)) > 0, "the cordial gives water")
 	check(int(fx.get("foods", {}).get("cheese_onion_bread", {}).get("tier", 0)) == 3, "a second Bread T3")
+
+	for raw in ["lettuce", "angelica_stems"]:   # slice 3: every raw food with food points goes into some dish
+		var used: bool = false
+
+		for rid in recipes:
+			for need in recipes[rid].get("needs", []):
+				used = used or str(need[0]) == raw
+
+		check(int(vitals.get("food", {}).get("by_id", {}).get(raw, 0)) > 0 and used, "%s: a raw food that a dish uses" % raw)
 	print("g2 dishes tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
