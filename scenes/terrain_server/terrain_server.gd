@@ -1176,6 +1176,7 @@ func _ready() -> void:
 	items.trail_cells = func(c, r, lo): return trails.worn_cells(c, r, lo)   # the town hunter's snare line (server_town T4a)
 	items.run_distance = func(x, z, kind): return ranges.route_distance(x, z, kind)
 	items.fox_near = func(x, z, m): return ranges.fox_near(x, z, m)
+	items.run_points = func(c, r, kind): return ranges.route_points(c, r, kind)
 	items.species_active = func(sp): return animals.activity_chance(animals.species_def(sp))
 	items.species_active_at = func(sp, hour, z): return animals.activity_at(animals.species_def(sp), hour, z)   # by the sun of the snare's row
 	@warning_ignore("confusable_local_declaration")

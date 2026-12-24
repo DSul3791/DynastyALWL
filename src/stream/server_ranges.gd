@@ -915,6 +915,46 @@ func places_near(sp: String, at: Vector3, reach: float) -> Array:
 	return found.map(func(f): return f[1])
 
 
+# Points on the drawn trails of a kind (-1 any) within r of `centre`, step_m apart along each trail, in the blocks worked out (the town hunter
+# scouts for game trails where no worn grass shows, town_hunt.gd). Nearest first.
+func route_points(centre: Vector2, r: float, kind: int = -1, step_m: float = 8.0) -> Array:
+	var size: float = float(cfg.get("block_m", Codec.ROUTE_BLOCK_M))
+	var span: int = int(ceil(r / size))
+	var mid: Vector2i = block_of(centre.x, centre.y)
+	var out: Array = []
+
+	for dz in range(-span, span + 1):
+		for dx in range(-span, span + 1):
+			var key: Vector2i = mid + Vector2i(dx, dz)
+
+			if not is_ready(key):
+				continue
+
+			for place in blocks[key]["places"]:
+				if (kind >= 0 and int(place["kind"]) != kind) or not bool(place.get("drawn", true)) or settled(place):
+					continue
+
+				for pts in trails_of(place):
+					var left: float = 0.0
+
+					for i in range(1, (pts as PackedVector2Array).size()):
+						var a: Vector2 = pts[i - 1]
+						var seg: float = a.distance_to(pts[i])
+
+						while left <= seg:
+							var q: Vector2 = a.lerp(pts[i], left / maxf(seg, 0.001))
+
+							if q.distance_to(centre) <= r:
+								out.append(q)
+
+							left += step_m
+
+						left -= seg
+
+	out.sort_custom(func(x, y): return (x as Vector2).distance_to(centre) < (y as Vector2).distance_to(centre))
+	return out
+
+
 # Settled: a player has put something down (not a trap, spawn_zones.gd TRAP_KINDS) within no_spawn_m of the place's home or any out spot; the animals leave it.
 func settled(place: Dictionary) -> bool:
 	if not no_spawn.is_valid():
