@@ -40,10 +40,12 @@ static func plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary, counter:
 	var rs: Dictionary = rec.get("restock", {})
 
 	if rs.is_empty():
-		if int(rec.get("restock_day", -1)) == today:
-			return {}   # once a day (the callers run this only in his shift: the vendor's work shift, the innkeeper's inn shift)
+		var mark: int = today * 2 + int(town.on_shift(town._now(), t))
 
-		rec["restock_day"] = today
+		if int(rec.get("restock_day", -1)) == mark:
+			return {}   # one look while the stalls are closed and one while they are open, a day (the callers run this only in his shift)
+
+		rec["restock_day"] = mark
 		rs = _pick(town, t, rec, npc)
 		var hold: Dictionary = rec.get("shelf_hold", {})
 
@@ -116,7 +118,7 @@ static func _pick(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dict
 			if not sellers.has(seller) or town.staff.has(seller):
 				continue   # the outside sellers only (Tom's sell_to: the beach and caravan vendors), never one who moved into a town
 
-			if int(offer[3]) > trade.shelf_room(id, item) or int(offer[2]) > purse:
+			if int(offer[3]) > trade.shelf_room(id, item) - int(hold.get(item, 0)) or int(offer[2]) > purse:
 				continue   # a lot bigger than the shelf's room, or more than the purse holds: no trip for nothing
 
 			var at: Vector3 = town._stall_of(seller)
@@ -128,7 +130,7 @@ static func _pick(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dict
 
 			for other in buy_rows:   # everything this seller has that the shelf needs, in one trip
 				if trade.stock_of(seller, str(other)) > 0:
-					rows[str(other)] = trade.shelf_room(id, str(other))
+					rows[str(other)] = trade.shelf_room(id, str(other)) - int(hold.get(str(other), 0))
 
 			return {"state": "buy", "seller": seller, "rows": rows, "got": {}}
 
@@ -171,7 +173,7 @@ static func _walk(town, t: Dictionary, rec: Dictionary, npc: Dictionary, rs: Dic
 		rs["skip"] = town._day(town._now())
 
 		if (rs.get("got", {}) as Dictionary).is_empty():
-			rec.erase("restock")   # nothing carried: tomorrow he picks afresh (a seller out of reach is not tried for ever)
+			rec.erase("restock")   # nothing carried: tomorrow he picks afresh (shortcut: the same cheapest seller again; reach keeps a far one out)
 
 		town._dirty = true
 		return {}

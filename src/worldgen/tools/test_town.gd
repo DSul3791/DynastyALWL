@@ -3239,6 +3239,12 @@ func _test_inn_restock() -> void:
 	clock += 8.0 * 3600.0
 	rec.erase("restock_day")
 	check(TownRestock.plan(town, t, rec, bram, counter).is_empty() and int(ibt.purse["ib_k"]) == 30, "20:00, the night innkeeper's shift: the stalls are closed, so no buy")
+	clock = floorf(clock / DAY) * DAY + DAY
+	clock = _work_noon(town, t) - 7.0 * 3600.0   # 05:00 of the next work day: before the stalls open
+	check(TownRestock.plan(town, t, rec, bram, counter).is_empty(), "05:00: a look with the stalls closed buys nothing")
+	clock += 7.0 * 3600.0
+	var noon_go: Dictionary = TownRestock.plan(town, t, rec, bram, counter)
+	check(noon_go.has("goal") and Vector2(noon_go["goal"].x - stall.x, noon_go["goal"].z - stall.z).length() < 0.1, "noon the same day: the early look did not use up the day; he walks to the stall (%s)" % str(noon_go))
 
 
 class ShelfTrade extends RefCounted:
