@@ -31,6 +31,7 @@
 		"send_every_s": 5.0,
 		"athletics": {"every_s": 15.0, "min_effort": 0.1, "jump_up_mps": 2.5, "jump_max_mps": 20.0, "_note": "Dave 5 Dec 2026 (R-SKILLS-ATHLETICS): Athleticism gains from anything physical. Physical effort (server_items physical_effort_of: 0.4 a walk, 1 a run, tool work 0.6 to 0.9, swimming, crawling, carrying and pulling; not sickness, shivering or heat) adds up in effort seconds and every every_s of them is one practice of actions.exert (a run about every 15 s, a walk about every 37 s). A short job with no held effort adds its action's body_s (x its difficulty) to the same count; a finished building piece is actions.build; a jump (a position report rising at jump_up_mps or more) is actions.jump. Rates are the thread's picks, open to Dave's change: with the day cap an hour of walking and work lifts Athleticism from 1 to about 3, a running hour to about 5.5, and 24 takes roughly 10 to 15 hours of active play."},
 		"swimming": {"every_s": 12.0, "_note": "Dave 6 Dec 2026 (R-PLAYER-SWIM-REST): every every_s seconds in the water (swimming, floating or treading, awake) is one practice of actions.swim (server_items _train_swimming). Speed by the skill: data/movement.json swim. Rates are the thread's picks, open to Dave's change."},
+		"riding": {"every_s": 20.0, "min_m": 20.0, "_note": "G1 riding 2 (22 Dec 2026, coordinator for Dave; fun-stuff/G1_RIDING_2_PLAN.md rule 19): every every_s seconds of riding in which the animal moved at least min_m is one practice of actions.ride (server_taming _wind_step). Thread picks."},
 		"classes_note": "Dave 23 Nov 2026: every skill runs 1 to 100 in four classes. A class starts at its value; use rises inside it, a trainer opens the next (docs/design/SKILL_TRAINING.md). Each class after the first starts at step x its place.",
 		"classes": [
 			{"name": "Basic", "from": 1},
@@ -78,6 +79,7 @@
 		"exert": {"skill": "athletics", "effect": "toughness", "difficulty": 0.25},
 		"build": {"skill": "athletics", "effect": "toughness", "difficulty": 0.25},
 		"swim": {"skill": "swimming", "effect": "speed", "difficulty": 0.5},
+		"ride": {"skill": "riding", "effect": "toughness", "difficulty": 0.5},
 		"fall": {
 			"skill": "jumping",
 			"effect": "toughness"
@@ -688,6 +690,22 @@
 			"max_factor": 1.5,
 			"order": 11,
 			"_note": "Dave 6 Dec 2026 (R-PLAYER-SWIM-REST): \"swimming speed should be effected by swimming skill which increases as you swim. Even just treading water is swimming and counts.\" An Athleticism skill beside Jumping, open at 1 (R-SKILLS-OPEN). Practised by actions.swim (system.swimming.every_s). Its effect is the swim pace in data/movement.json swim (pace_mps, fast_mps from Swimming 1 to 100). Traits, max_factor and order are engineering defaults."
+		},
+		"riding": {
+			"name": "Riding",
+			"about": "Riding a horse or donkey: your seat, the pace, and sparing your animal.",
+			"raise": "Ride: every stretch in the saddle that covers ground counts.",
+			"helps": "Your horse or donkey tires less at a canter.",
+			"parents": {
+				"athletics": 1.0
+			},
+			"traits": {
+				"fitness": 0.5,
+				"strength": 0.5
+			},
+			"max_factor": 1.5,
+			"order": 13,
+			"_note": "G1 riding 2 (22 Dec 2026, coordinator for Dave; fun-stuff/G1_RIDING_2_PLAN.md rules 19-20). An Athleticism skill beside Swimming, open at 1 (R-SKILLS-OPEN). Practised by actions.ride (system.riding). Its effect: a canter costs wind / the Riding factor (server_taming _wind_step). Wren teaches it (trainers.json athletics). Traits, max_factor and order are engineering defaults."
 		}
 	},
 	"migration": {

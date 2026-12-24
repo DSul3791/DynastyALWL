@@ -340,6 +340,14 @@
 			"source": "flower_pot_kit"
 		},
 		{
+			"id": "head_mount",
+			"class": "decor",
+			"points": 1,
+			"needs_lit": false,
+			"status": "live",
+			"source": "head_mount (structure live, counts only with a head on it)"
+		},
+		{
 			"id": "fish_mount",
 			"class": "decor",
 			"points": 1,

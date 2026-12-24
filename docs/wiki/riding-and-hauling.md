@@ -16,6 +16,6 @@ Some loads are too much for your back. Sleighs and carts carry them, and later, 
 ## Horses
 - [now] Hob keeps two tame horses that graze near his wagon and run off if something attacks them, coming back later.
 - [now] Wild horses can be tamed by feeding, like any animal. See [Animals](animals).
-- [now] Make a Riding saddle and a Leather - Bridle at the Leatherworking table. Hold E on your tame horse or donkey and pick Riding to put them on or take them off. Riding it comes next.
+- [now] Make a Riding saddle and a Leather - Bridle at the Leatherworking table. Hold E on your tame horse or donkey and pick Riding to put them on, then Ride it. W walks, Shift canters, A and D turn, E or X gets off.
 - [coming] Other tack: halters, saddlebags, harness, yokes, horseshoes, blankets and barding.
 - [coming] Bigger carts and wagons pulled by horses or oxen, and a passenger sleigh.

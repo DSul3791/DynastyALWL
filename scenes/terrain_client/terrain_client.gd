@@ -66,6 +66,7 @@ const HobWagonScript := preload("res://src/client/hob_wagon.gd")
 const CaravanWagonsScript := preload("res://src/client/caravan_wagons.gd")
 const HEAP_BARE_OFFSETS: Array[Vector2] = [Vector2.ZERO, Vector2(0.8, 0.0), Vector2(-0.8, 0.0), Vector2(0.0, 0.8), Vector2(0.0, -0.8)]   # the grass pressed round a stone heap (QA #28): centre and four 0.8 m out
 const PlayerViewScript := preload("res://src/client/player_view.gd")
+const RideRules := preload("res://src/shared/ride_rules.gd")
 const GroundDebugScript := preload("res://src/client/ground_debug.gd")
 const ShowroomScript := preload("res://src/client/showroom.gd")
 const CaveinDeathScript := preload("res://src/client/cavein_death.gd")
@@ -91,6 +92,7 @@ const TrailCodec := preload("res://src/shared/trail_codec.gd")
 const MapKnowledgeScript := preload("res://src/client/map_knowledge.gd")
 const AnimalViewScript := preload("res://src/client/animal_view.gd")
 const TameTagsScript := preload("res://src/client/tame_tags.gd")
+const NpcInspect := preload("res://src/client/npc_inspect.gd")   # Inspect on a person: name, sick tag, cure (healer's rounds)
 const BurrowViewScript := preload("res://src/client/burrow_view.gd")
 const NestViewScript := preload("res://src/client/nest_view.gd")
 const FarSmokeScript := preload("res://src/client/far_smoke.gd")
@@ -1039,6 +1041,58 @@ func _ready() -> void:
 		if _remote and Engine.has_meta("continue_join"):
 			_connect_window.set_heading("Joining %s as %s" % [_server_label(), str(CharacterStoreScript.active().get("name", "your character"))])
 
+	_connect_after_warm()
+
+
+# The feature warm switches the renderer's features on one a frame (8 frames, behind the Joining window). A local server's welcome came at
+# frame 5, before TAA, the look, the sky and the wind cue were on; the game then switched them on in its first world frame, and every
+# surface's pipelines were built again in that frame (Lane A, #2772 picture join, 22 Dec 2026: "first draw frame 1 took 5338 ms",
+# 48 surface pipelines; feature warm stopped at frame 4). Waiting for the features only, the welcome still came before the recorded
+# materials were drawn (Lane A, #2791 613134a8: frame 1 1899 ms, 36 surface pipelines). The connection now starts once the features are on
+# and the recorded materials are drawn (feature_warm.gd warm_done), at most FEATURE_WAIT_MS later.
+const FEATURE_WAIT_MS := 15000
+
+
+func _connect_after_warm() -> void:
+	var since: int = Time.get_ticks_msec()
+
+	while is_instance_valid(_feature_warm) and not _feature_warm.warm_done() and Time.get_ticks_msec() - since < FEATURE_WAIT_MS:
+		await get_tree().process_frame
+
+		if not is_inside_tree() or quitting:
+			return   # Cancel or Back to servers while waiting: this scene is gone, nothing connects
+
+	var warmed: int = Time.get_ticks_msec() - since
+	FreezeWatchScript.printer.line("Terrain client: connecting after the feature warm: %d ms" % warmed)
+	started_msec += warmed   # the Joining window's wait and the retry window count from the connect, not from the warm (review of 8b53bd25)
+
+	if _wait_until_msec > 0:
+		_wait_until_msec += warmed
+	var t_flora: int = Time.get_ticks_msec()
+	FloraViewScript.warm_files()   # the flora files the welcome's flora setup reads (#2791: "flora setup" 2005 ms of the welcome)
+	FreezeWatchScript.printer.line("Terrain client: flora files read before the welcome: %d ms" % (Time.get_ticks_msec() - t_flora))
+	# _connect's early starts, one a frame and timed (#2791 Lane A febbeeb8 join 2: "FREEZE gap: 2420 ms" in the frame that ran them all and
+	# connected, the Joining window stopped). Each start is done once: _connect's own calls then do nothing.
+	for step in ["ground photos", "sound files"]:
+		await get_tree().process_frame
+
+		if not is_inside_tree() or quitting:
+			return
+
+		var t_step: int = Time.get_ticks_msec()
+
+		if step == "ground photos":
+			GroundMaterialScript.start_early(quality)
+		else:
+			SoundStageScript.prewarm()
+
+		FreezeWatchScript.printer.line("Terrain client: %s started before the connect: %d ms" % [step, Time.get_ticks_msec() - t_step])
+
+	await get_tree().process_frame
+
+	if not is_inside_tree() or quitting:
+		return
+
 	_connect()
 
 
@@ -1094,6 +1148,9 @@ func _update_connect_window() -> void:
 			_connect_window.close()
 			_connect_window = null
 			_load_quiet_until_msec = maxi(_load_quiet_until_msec, now + LOAD_QUIET_MS)
+
+			if items != null:
+				items.release_thoughts()   # QA #208: the narrator starts on landing, with subtitles, not during "Joining the game"
 			_offer_welcome()   # landed, also on the warm-cache first step that never logs "ground ready"
 			return
 
@@ -1905,7 +1962,11 @@ func _welcome_body(info: Dictionary) -> void:
 	add_child(tame_tags)
 	tame_tags.drawn = func() -> Array: return _animal_view_node.call("drawn_positions")
 	tame_tags.on_name = func(id: int, text: String) -> void: net.animal_act.rpc_id(1, NetScript.ANIMAL_NAME, id, text)
-	tame_tags.on_act = func(id: int, kind: String, text: String) -> void: net.animal_act.rpc_id(1, {"order": NetScript.ANIMAL_ORDER, "posture": NetScript.ANIMAL_POSTURE, "feed": NetScript.ANIMAL_FEED, "attack": NetScript.ANIMAL_ATTACK, "hitch": NetScript.ANIMAL_HITCH, "skid": NetScript.ANIMAL_SKID, "ride": NetScript.ANIMAL_RIDE}[kind], id, text)
+	tame_tags.on_act = func(id: int, kind: String, text: String) -> void:
+		net.animal_act.rpc_id(1, {"order": NetScript.ANIMAL_ORDER, "posture": NetScript.ANIMAL_POSTURE, "feed": NetScript.ANIMAL_FEED, "attack": NetScript.ANIMAL_ATTACK, "hitch": NetScript.ANIMAL_HITCH, "skid": NetScript.ANIMAL_SKID, "ride": NetScript.ANIMAL_RIDE}[kind], id, text)
+
+		if kind == "ride" and text == "open_bags":
+			items._ask_open(RideRules.SADDLEBAG_ID)   # G1 riding 2 S3: the server noted the animal; its saddlebags open as a container (protocol 201)
 	npc_view.goblin_called.connect(func(at: Vector3, mood: String, who: Node3D) -> void: sound.creatures.call_at("goblin", at, mood, who))   # a camp goblin squaring up to a weapon (Dave 20 Nov 2026: "make angry sounds")
 	npc_view.goblin_maker = animal_view.make_goblin   # goblin tribe members wear the wild goblin's model (data/creatures/goblin_tribes.json)
 	hob_wagon = HobWagonScript.new()   # Hob's wagon behind the camp tree (Dave 1 Dec 2026, data/npcs/camp.json "wagon")
@@ -2019,6 +2080,9 @@ func _welcome_body(info: Dictionary) -> void:
 	items.name = "Items"
 	add_child(items)   # its _ready prewarms the loose item meshes
 	items.set_rock_quality(quality)   # _apply_quality ran before the view existed
+	items.boot_marks = func(mark_id: int, mark_steps: Array) -> void:   # a lost traveller's boot prints: signs seen by Tracking (server_lost.gd)
+		if trail_signs != null:
+			trail_signs.set_boots(mark_id, mark_steps)
 	items.dead_body = func(kind: String, look: int, num: int, at: Vector3) -> Node3D: return _animal_view_node.dead_body(kind, look, num, at) if _animal_view_node != null else null   # a dead animal is its own model (animal_view dead_body)
 	Probe.stop("welcome: items view ready", tq_items_ready)
 	var tq_items_view: int = Probe.start()
@@ -2035,6 +2099,8 @@ func _welcome_body(info: Dictionary) -> void:
 	_player_view.name = "Players"
 	_player_view.table = items.table
 	_player_view.bed_near = items.bed_near   # another player lying on a bed is drawn asleep, not crawling
+	_player_view.seats = func() -> Dictionary: return _animal_view_node.rider_seats() if _animal_view_node != null else {}   # riders sit on their animals (G1 riding)
+	net.riding_received.connect(_on_riding)
 	add_child(_player_view)
 	net.player_look_received.connect(_player_view.on_look)
 	net.players_received.connect(_player_view.on_rows)
@@ -2137,6 +2203,7 @@ func _welcome_body(info: Dictionary) -> void:
 	items.fuel_event = func(): sound.itemfx.fuel_pressed()
 	items.reject_event = func(reason): sound.itemfx.reject(reason)
 	items.thought_event = func(line_id, kind): sound.inner.speak(line_id, kind)
+	items.thoughts_held = _connect_window != null   # QA #208: the inner voice waits until the player has landed
 	items.heart_bpm = func(): return sound.breath.bpm_now
 	items.view_direction = func(): return -camera.global_transform.basis.z
 	items.view_origin = func(): return camera.global_position   # where the reticle's line starts (a log set down onto the log it is on)
@@ -2160,10 +2227,13 @@ func _welcome_body(info: Dictionary) -> void:
 	items.register_interactable("drink", 35, func():
 		var water: Vector3 = _water_ahead_point()   # its point lets it compete for the reticle with a reed or plant beside it (current_interaction)
 
-		if not is_nan(water.x) and items.held_container_has_room():
+		# QA #187: drunk your fill (shown 100), a jug in the pack with room fills too (server_items _drink_water), at a record brook as well.
+		var room: bool = items.held_container_has_room() or (items.thirst >= 100 and items.pack_container_has_room())
+
+		if not is_nan(water.x) and room:
 			return {"kind": "water", "point": water, "prompt": "Press E to fill", "tap": items.drink}
 
-		if items.thirst >= 100:
+		if items.thirst >= 100 and not room:
 			return {}
 
 		if not is_nan(water.x):
@@ -2173,7 +2243,10 @@ func _welcome_body(info: Dictionary) -> void:
 		var source: String = _record_drink_here()
 
 		if source != "":
-			return {"prompt": "%s — Press E to drink" % source, "tap": items.drink}
+			return {"prompt": "%s — Press E to %s" % [source, "fill" if room else "drink"], "tap": items.drink}
+
+		if items.thirst >= 100:
+			return {}
 
 		# The sea (Dave 24 Nov 2026: "when you try to drink water from the ocean it should tell you that is too salty"): E asks, and the server
 		# answers that it is too salty (server_items _drink_water); there was no prompt and E did nothing.
@@ -2183,6 +2256,11 @@ func _welcome_body(info: Dictionary) -> void:
 	items.register_interactable("gather_edge", 34, func():
 		var text: String = _shore_prompt()
 		return {"prompt": text, "tap": _shore_tap} if text != "" else {})
+	# Snowballs (SNOWBALL_PLAN.md, 23 Dec 2026; the server half is ACT_GATHER_EDGE b 1): on lying snow, out in the open, with an empty hand,
+	# E packs one (a snowball in hand packs more). Priority 48: the last fallback, so it hides no other E action (a plant, a print, a sign).
+	items.register_interactable("snowball", 48, func():
+		var snow: float = float(sound.weather.ground_snow) if sound != null and sound.weather != null else 0.0
+		return {"prompt": "Press E to pack a snowball", "tap": func(): net.inventory_action.rpc_id(1, NetScript.ACT_GATHER_EDGE, 0, 1, 0, body.global_position)} if body != null and snow >= 0.5 and held != null and (held.held_id() == "" or held.held_id() == "snowball") and float(sound.weather.roofed) < 0.5 else {})
 	items.register_interactable("drink_held", 36, func():
 		return {"prompt": "Press E to drink", "tap": func(): items.eat_slot(items.held_container_slot())} if items.thirst < 100 and items.held_container_has_water() else {})
 	# Reading a trail sign (hunting thread, 23 Nov 2026): the sign the reticle is on within read_m; E tells what it is, and with more Tracking
@@ -3403,8 +3481,8 @@ func _on_step_to(spot: Vector3, yaw: float) -> void:
 
 # Tells the server this quit is on purpose, then lets the packet go out before the game closes.
 func _say_logout() -> void:
-	if multiplayer.multiplayer_peer != null and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and net != null:
-		net.logout.rpc_id(1)
+	if multiplayer.multiplayer_peer != null and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer) and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and net != null:
+		net.logout.rpc_id(1)   # not before the connect: the offline peer says CONNECTED (a close during the feature warm)
 		multiplayer.poll()
 
 
@@ -5661,6 +5739,11 @@ func _inspect_target() -> String:
 	if tame_id >= 0:
 		return TameTagsScript.inspect_text(tame_tags.tags[tame_id])   # a tame animal: its name, kind, sex, tamed (bait taming)
 
+	var person: String = NpcInspect.aimed(_npc_view, origin, direction, body.global_position, InteractRules.inspect_reach_m() + 1.0)
+
+	if person != "":
+		return NpcInspect.text(_npc_view, person, items.skill_level_of("cooking") if items != null else 0.0)   # a person: name, and sick with what (healer's rounds)
+
 	# Water has no collision: name it when the look crosses its surface before anything solid (Dave's QA list BUG-015, 3 Nov 2026: shallow
 	# water among reeds named nothing). A reed standing above the water is hit first and keeps its own name.
 	var water_m: float = _water_on_look(origin, direction, 30.0 if hit.is_empty() else origin.distance_to(hit["position"]))
@@ -6058,7 +6141,7 @@ func _update_view(delta: float) -> void:
 	if held != null:
 		held.set_avatar(_avatar)
 		held.set_first_person(_view_now <= 0.5)
-		held.carrying_log = items != null and (items.shoulder_id != "" or items.live_held() > 0)   # logs on the shoulder, or a live animal in hand: tools put away
+		held.carrying_log = items != null and (items.shoulder_id != "" or items.live_held() > 0 or items.riding_id != 0)   # logs on the shoulder, a live animal in hand, or the reins in hand (G1 riding): tools put away
 		held.set_shoulder(items != null and items.shoulder_id != "" and _view_now <= 0.5, CARRY_LOG_LENGTH_M, CARRY_LOG_RADIUS_M, LogLookScript.color_of(items.shoulder_id if items != null else ""), _second_log_color())
 	if _avatar.animation_player != null:
 		_avatar.animation_player.active = _avatar.visible      # no animation cost in first person
@@ -6067,6 +6150,14 @@ func _update_view(delta: float) -> void:
 
 	if not _seat.is_empty() and stance.stance == StanceScript.SIT:
 		_avatar.position.y += _seat_lift()   # hips on the seat whatever the clip's own hips height (Dave 7 Nov 2026: the body sank through the chair)
+
+	var riding_now: bool = items != null and items.riding_id != 0
+
+	if riding_now:
+		_avatar.position.y += RideRules.lift(_ride_kind())   # in the saddle (G1 riding)
+
+	if _animal_view_node != null:
+		_animal_view_node.set("ride_pin", {items.riding_id: [body.global_position - Vector3(0.0, float(StanceScript.SHAPE_HEIGHT[StanceScript.STAND]) * 0.5, 0.0), body.rotation.y]} if riding_now else {})
 
 	_avatar.position.y += AvatarDriver.swim_lift(_avatar, swimming, delta)   # head just above the water, any body size (R-PLAYER-SWIM-REST)
 
@@ -6079,6 +6170,9 @@ func _update_view(delta: float) -> void:
 
 		if not _seat.is_empty() and stance.stance == StanceScript.SIT and _avatar.animation_player != null and _avatar.animation_player.has_animation("sit_chair"):
 			clip = "sit_chair"   # on a seat, not the ground
+
+		if riding_now and RideRules.clip_for(_avatar.animation_player) != "":
+			clip = RideRules.clip_for(_avatar.animation_player)   # in the saddle, astride
 
 		if debug_clip != "":
 			clip = debug_clip
@@ -6521,6 +6615,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			net.step_water_rate.rpc_id(1, -1)
 		elif KeyBindings.matches(event, "put_down_log") and not flying and items != null and not items.open:
 			items.lay_down_shoulder()
+		elif (KeyBindings.matches(event, "sit") or KeyBindings.matches(event, "crouch")) and items != null and items.riding_id != 0:
+			net.animal_act.rpc_id(1, NetScript.ANIMAL_RIDE, items.riding_id, "dismount")   # X gets off (G1 riding); no crouching in the saddle
+		elif KeyBindings.matches(event, "lie") and items != null and items.riding_id != 0:
+			pass   # no lying down in the saddle (G1 riding review: Z laid the rider down on the horse)
 		elif KeyBindings.matches(event, "crouch") and not flying:
 			_set_stance(StanceScript.CROUCH, true)
 		elif KeyBindings.matches(event, "sit") and not flying:
@@ -6543,7 +6641,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_0 and held != null:
 			held.press_slot(9)
 		elif KeyBindings.matches(event, "interact") and items != null:
-			if not _name_tame():
+			if items.riding_id != 0 or not _name_tame():   # in the saddle E only gets off (G1 riding)
 				items.press_e()
 		elif KeyBindings.matches(event, "starter_items") and items != null:
 			if items.admin_craft:   # free items only while Admin mode is on (Dave 11 Nov 2026)
@@ -6999,7 +7097,9 @@ func _tame_hold_check() -> void:
 	if Time.get_ticks_msec() - int(_tame_e[1]) >= int(InventoryViewScript.HOLD_E_S * 1000.0):
 		var id: int = int(_tame_e[0])
 		_tame_e = []
-		tame_tags.ask_commands(id)
+
+		if items == null or items.riding_id == 0:   # no command list from the saddle
+			tame_tags.ask_commands(id)
 
 
 func _move_player(delta: float) -> void:
@@ -7083,6 +7183,17 @@ func _move_player(delta: float) -> void:
 			pace = minf(pace, strain_cap)
 		elif strain_cap < 0.0:
 			pace = 0.0   # fainted or waking: no control
+
+	# Riding (G1 slice 2, PLAN.md rules 3 and 6): W walks, Shift + W canters, S backs slowly; A and D turn the animal (never sideways).
+	if items != null and items.riding_id != 0 and not flying:
+		if input.x != 0.0:
+			body.rotation.y -= input.x * RideRules.TURN_RAD_S * delta
+
+		running = false
+		pace = RideRules.pace(_ride_kind(), -input.z, KeyBindings.held("run"))
+
+		if not (shot_run and _walk_dir != Vector3.ZERO):   # the look rig's ride (--shot-ride) walks it on along _walk_dir at run_speed
+			direction = body.global_transform.basis * Vector3(0.0, 0.0, signf(input.z))
 
 	var walked: bool = false   # this frame took the walk (or swim) branch: the motion audit judges only those
 
@@ -7173,7 +7284,7 @@ func _move_player(delta: float) -> void:
 		if not waiting_for_ground:
 			_ice_feel_shock(water, delta)
 
-		if not swimming and body.is_on_floor() and _move_held("jump") and strain_cap >= 0.0:
+		if not swimming and body.is_on_floor() and _move_held("jump") and strain_cap >= 0.0 and (items == null or items.riding_id == 0):   # no jumping in the saddle (G1 riding)
 			velocity.y = 7.0
 			feel.jump()
 			sound.footstep(body, 1, -3.0, "right")        # the push off the ground (job 61: a jump had no sound, only the landing)
@@ -7300,7 +7411,7 @@ func _show_tunnel_buttons() -> void:
 
 # On a placed ladder (ladder_climb.gd): W climbs, S descends, Space lets go. True while holding on (that frame does no walking).
 func _climb_ladder(delta: float, strain_cap: float) -> bool:
-	if items == null or strain_cap < 0.0 or (items.ladders.is_empty() and not ladder.climbing()) or (stance.stance == StanceScript.LIE and not ladder.climbing()):   # a crawler does not start up a ladder
+	if items == null or items.riding_id != 0 or strain_cap < 0.0 or (items.ladders.is_empty() and not ladder.climbing()) or (stance.stance == StanceScript.LIE and not ladder.climbing()):   # a crawler does not start up a ladder
 		ladder.let_go()
 		return false
 
@@ -7392,6 +7503,33 @@ func _deck_raft() -> int:
 			return int(id)
 
 	return 0
+
+
+# The animal this player rides (protocol 195): on mounting the body moves onto it as drawn (it then goes where the body goes); on getting off
+# the body steps 1 m to its left, off the animal.
+func _on_riding(id: int) -> void:
+	if id != 0:
+		if stance.stance != StanceScript.STAND:
+			_set_stance(StanceScript.STAND)   # a rider sits the saddle upright: mounting from a crouch does not keep the crouch (G1 riding review)
+
+		var pose: Array = _animal_view_node.pose_of(id) if _animal_view_node != null else []
+
+		if not pose.is_empty():
+			body.global_position = (pose[0] as Vector3) + Vector3(0.0, float(StanceScript.SHAPE_HEIGHT[StanceScript.STAND]) * 0.5 + 0.05, 0.0)
+			body.rotation.y = float(pose[1])
+
+		pitch = minf(pitch, RideRules.MOUNT_PITCH)   # look down over the mount's head and neck (Lane B on #2842: only its ear tips showed)
+		camera.rotation.x = pitch
+		body.velocity = Vector3.ZERO
+		return
+
+	body.move_and_collide(-body.global_transform.basis.x * 1.0)   # off its left side, stopped by a wall or a tree
+
+
+# The kind of the animal this player rides ("horse" when it is not drawn).
+func _ride_kind() -> String:
+	var kind: String = _animal_view_node.kind_of(items.riding_id) if _animal_view_node != null and items != null else ""
+	return kind if kind != "" else "horse"
 
 
 func _stand_at_tiller() -> void:
@@ -7659,6 +7797,11 @@ func _update_bob(delta: float) -> void:
 	_bob_amount = move_toward(_bob_amount, 1.0 if moving else 0.0, delta * 6.0)
 	var stride: int = 1 if pace > AvatarDriver.RUN_FROM else 0   # STEP_M, BOB_M, SWAY_M, SWAY_DEG: by the clip the pace plays (run above 5 m/s), so the steps follow the feet even when a runner is slowed
 	var gait: int = _gait()                  # the footstep tier
+	var ride_lift: float = RideRules.eye_lift(_ride_kind()) if items != null and items.riding_id != 0 else 0.0   # a seated eye over the saddle
+
+	if items != null and items.riding_id != 0:
+		moving = false   # in the saddle: no footsteps and no walking bob (the animal's hooves are its own sounds)
+		_bob_amount = 0.0
 
 	if moving and items != null and items.body_out():
 		moving = false   # passing out, fainted or waking: no footsteps, whatever the body is doing (Dave 25 Nov 2026, QA #19)
@@ -7676,7 +7819,7 @@ func _update_bob(delta: float) -> void:
 	var dip: float = 0.5 * (1.0 + cos(_bob_phase))            # 1 at a footfall, 0 mid-stride
 	var side: float = cos(_bob_phase * 0.5)                   # +1 left foot, -1 right foot
 	var careful: float = _ice_bob_scale()   # a flatter, careful walk on bare ice
-	camera.position.y = stance.eye_y - float(BOB_M[stride]) * dip * _bob_amount * feel.intensity * careful
+	camera.position.y = stance.eye_y - float(BOB_M[stride]) * dip * _bob_amount * feel.intensity * careful + ride_lift
 	camera.position.x = -float(SWAY_M[stride]) * side * _bob_amount * feel.intensity * careful
 	camera.rotation.z = deg_to_rad(float(SWAY_DEG[stride])) * side * _bob_amount * feel.intensity * careful
 	drip_view.step(delta)

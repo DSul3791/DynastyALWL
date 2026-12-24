@@ -14,6 +14,13 @@ const SEGMENTS := 12
 const RINGS := 7
 const SIZE := Vector3(0.22, 0.15, 0.19)      # the lump's half extents before the per-stone scale (as before)
 
+# Flat broken faces (QA #57): [outward normal, distance from the centre on the unit lump of radius 0.5]. Each cuts the lump where it reaches past that plane.
+const CUTS := [
+	[Vector3(0.62, 0.55, 0.56), 0.40],
+	[Vector3(-0.7, 0.2, -0.68), 0.41],
+	[Vector3(0.1, -0.35, -0.93), 0.42],
+]
+
 const PILE_SEGMENTS := 7       # the stones of a rock pile: a dozen of them share the pile's 900-triangle cap, so each is about 56 triangles (the old lump's count)
 const PILE_RINGS := 4
 static var _mesh_cache: ArrayMesh
@@ -103,6 +110,15 @@ static func _build(segments: int, rings: int) -> ArrayMesh:
 		var broad: float = _noise3(d * 1.4 + Vector3(3.1, 7.7, 1.3))
 		var knobs: float = _noise3(d * 3.6 + Vector3(9.2, 2.4, 5.6))
 		var r: float = 0.5 * (0.78 + 0.34 * broad + 0.12 * knobs)
+
+		# QA #57 ("they look a little scatological"): a smooth, all-round lump read as dung. A few flat broken faces (planes that cut the lump) make it read as stone.
+		for cut in CUTS:
+			var face: Vector3 = cut[0]
+			var along: float = d.dot(face)
+
+			if along > 0.0001:
+				r = minf(r, float(cut[1]) / along)
+
 		var p: Vector3 = d * r
 		lifted.append(Vector3(p.x * SIZE.x * 2.0, p.y * SIZE.y * 2.0, p.z * SIZE.z * 2.0))
 		tone.append(_noise3(d * 2.2 + Vector3(4.4, 0.7, 8.8)))
@@ -132,9 +148,9 @@ static func _build(segments: int, rings: int) -> ArrayMesh:
 		normals.append(n.normalized() if n.length() > 0.000001 else Vector3.UP)
 		var shade: float = clampf(0.62 + p.y * 1.6, 0.45, 0.88)
 		var k: float = tone[i]
-		# Warm sandy grey to cool blue-grey patches, a little darker in the hollows (low noise).
-		var stone: Color = Color(0.56, 0.52, 0.46).lerp(Color(0.46, 0.48, 0.5), smoothstep(0.35, 0.75, k)) * (0.88 + 0.24 * k)
-		colors.append(Color(stone.r * shade * 0.5, stone.g * shade * 0.5, stone.b * shade * 0.5))   # linear vertex colour: 1.45 drew near white in the sun (Lane A 2 Dec 2026), 0.5 is a mid grey on top, darker below, the cairn's grey
+		# Neutral grey to cool blue-grey patches, a little darker in the hollows (low noise). QA #57: the old warm sandy grey at 0.5 drew dark brown, so the warm end is now a plain grey.
+		var stone: Color = Color(0.53, 0.52, 0.5).lerp(Color(0.46, 0.48, 0.5), smoothstep(0.35, 0.75, k)) * (0.88 + 0.24 * k)
+		colors.append(Color(stone.r * shade * 0.58, stone.g * shade * 0.58, stone.b * shade * 0.58))   # linear vertex colour: 1.45 drew near white in the sun (Lane A 2 Dec 2026), 0.5 a dark mid grey; 0.58 a mid grey on top, darker below
 
 	var out: Array = []
 	out.resize(Mesh.ARRAY_MAX)

@@ -375,7 +375,7 @@ func _on_shop(npc_id: String, title: String, ids: PackedStringArray, pay_milli: 
 func _price_to_get(slot: int) -> Array:
 	var number: int = items.inventory.numbers[slot]
 	var entry: Dictionary = items.table.entry(items.table.id_of(number))
-	var terms: Array = TradePrices.sell_terms(entry, _shop_rules.get(items.table.id_of(number), {}), SmithingRules.value_mult(items.inventory.inst_of(slot)) * _season_mult(entry))   # craftsmanship raises it, as on the server
+	var terms: Array = TradePrices.sell_terms(entry, _shop_rules.get(items.table.id_of(number), {}), SmithingRules.value_mult(items.inventory.inst_of(slot)) * _season_mult(entry, _shop_get))   # craftsmanship raises it, as on the server
 	var value: int = int(terms[1])
 
 	if value <= 0 or not (_shop_buys.has("all") or _shop_buys.has(str(entry.get("kind", ""))) or _shop_buys.has(items.table.id_of(number))):   # a kind, or one item id
@@ -395,9 +395,11 @@ func _price_to_get(slot: int) -> Array:
 
 
 # Out of season, stored fruit is dearer both ways, as the server prices it (TradePrices.season_mult).
-func _season_mult(entry: Dictionary) -> float:
+# `get_mult` > 0: for what he pays, the festival raise capped below the cheapest shelf (TradePrices.festival_get_mult), as the server.
+func _season_mult(entry: Dictionary, get_mult: float = 0.0) -> float:
+	var gs: float = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
 	return TradePrices.season_mult(entry, str(season_now.call()) if season_now.is_valid() else "", _off_season) \
-			* TradePrices.festival_mult(entry, float(game_seconds.call()) if game_seconds.is_valid() else 0.0)   # G9 the Harvest Festival, as the server
+			* (TradePrices.festival_get_mult(entry, gs, get_mult) if get_mult > 0.0 else TradePrices.festival_mult(entry, gs))   # G9 the Harvest Festival, as the server
 
 
 # " each", " for 60" for goods sold by the lot, or " a bowl of 250" for a lot with a name (items.json lot_name: berries, Dave 2 Dec 2026).

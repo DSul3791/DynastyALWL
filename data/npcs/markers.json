@@ -256,6 +256,17 @@
 			"yaw": 60.0
 		},
 		{
+			"id": "post_odran",
+			"kind": "post",
+			"npc": "odran",
+			"clear": false,
+			"x": 58400.0,
+			"z": 71237.0,
+			"slots": 1,
+			"yaw": -90.0,
+			"note": "G15 slice 2: the travelling merchant's post on his visit day, in the camp ring between Ithren and Wren, facing the ring's middle."
+		},
+		{
 			"id": "post_wren",
 			"kind": "post",
 			"npc": "wren",

@@ -60,5 +60,10 @@ static func medicine(item_id: String, cfg: Dictionary) -> Dictionary:
 	return cfg.get("medicines", {}).get(item_id, {})
 
 
+# Does this item set a hurt leg (vitals.json limp "cure_items": the splint)? The server ends the limp in _eat.
+static func limp_cure(item_id: String, cfg: Dictionary) -> bool:
+	return (cfg.get("limp", {}).get("cure_items", []) as Array).has(item_id)
+
+
 static func edible(item_id: String, cfg: Dictionary) -> bool:
-	return not medicine(item_id, cfg).is_empty() or food_value(item_id, cfg) > 0 or heal_value(item_id, cfg) > 0 or drink_value(item_id, cfg) > 0 or not energy_aid(item_id, cfg).is_empty()
+	return not medicine(item_id, cfg).is_empty() or food_value(item_id, cfg) > 0 or heal_value(item_id, cfg) > 0 or drink_value(item_id, cfg) > 0 or not energy_aid(item_id, cfg).is_empty() or limp_cure(item_id, cfg)   # QA #212: without the limp cure the client never sent Use for a splint

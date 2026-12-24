@@ -31,6 +31,7 @@ var rain_at: Callable           # (pos) -> rain strength 0..1 over that spot (te
 var wary: Callable              # (npc record) -> ServerTribes.avoid's answer for a tribe member: back off, hide, hold or watch (may be invalid)
 var back_off_mps: float = 2.4   # how fast a tribe member backs away (goblin_tribes.json back_off_mps)
 var chores: Callable            # (npc record, now seconds) -> ServerTribes.chore_plan's answer: where a tribe member goes or what it does (may be invalid)
+var visiting: Callable          # (npc id) -> bool: a `visitor` NPC (npcs.json) is here now (server_world_events.visiting, G15 slice 2); not set: never here
 var town_plan: Callable         # (npc record) -> ServerTown.plan's answer for a hired town NPC, in the same shape as chores (may be invalid)
 var flee_mps: float = 4.0       # how fast a tribe member runs for the cave mouth from a character who struck one (goblin_tribes.json flee_mps)
 var calm_s: float = 30.0        # how long members wait in the mouth after the angry character has gone before they come out (calm_s)
@@ -136,6 +137,9 @@ func _add_npc(row: Dictionary, home: Vector3) -> void:
 	npcs[id] = {"id": id, "name": str(row.get("name", id)), "role": str(row.get("role", "")), "voice": str(row.get("voice", id)), "outfit": str(row.get("outfit", "")),
 		"schedule": row.get("schedule", []), "jitter_h": jitter / 60.0, "pos": Vector3.ZERO, "heading": 0.0, "state": STAND, "package": "", "claims": {},
 		"dormant": true, "placed": false, "home": home, "acc": 0.0, "stuck": 0, "hp": float(cfg.get("camp_defence", {}).get("hp", 100.0))}
+
+	if bool(row.get("visitor", false)):
+		npcs[id]["visitor"] = true   # G15 slice 2: the travelling merchant, away but on his visit (_step)
 
 
 # The goblin tribes' members (data/creatures/goblin_tribes.json, Dave 19 Nov 2026): each an NPC with its own spot (a marker of kind OWN only it
@@ -334,7 +338,7 @@ func _activate(npc: Dictionary, hour: float) -> void:
 	npc.erase("chore")   # a tribe member woken by a player comes in at its own spot and starts its round afresh
 	npc.erase("fleeing")
 	npc.erase("flee_by")
-	npc["away"] = false
+	npc["away"] = bool(npc.get("visitor", false)) and not (visiting.is_valid() and bool(visiting.call(str(npc["id"]))))   # a travelling merchant off his day is away from his first moment (G15 slice 2)
 	npc["speed"] = 0.0
 
 
@@ -358,8 +362,35 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 	if pkg.is_empty():
 		return
 
+	if bool(npc.get("visitor", false)):   # G15 slice 2: off on his road (not drawn, no talk) but on his visit; he comes and goes at his post
+		var here: bool = visiting.is_valid() and bool(visiting.call(str(npc["id"])))
+
+		if not here:
+			npc["away"] = true
+			npc["speed"] = 0.0
+			npc["state"] = STAND
+			return
+
+		if bool(npc.get("away", false)):
+			npc["away"] = false
+			var post: String = _claim(npc, str(pkg.get("marker", "")))
+
+			if post != "":
+				npc["pos"] = _marker_pos(markers[post])   # his cart is at his post when he is seen: no walk in from the road
+				npc["heading"] = deg_to_rad(markers[post]["yaw"])
+
 	var defence: Dictionary = cfg.get("camp_defence", {})   # every NPC heals (a hit townsperson too, G7 slice 2), not only the camp's fighters
 	npc["hp"] = minf(float(npc.get("hp", 100.0)) + float(defence.get("heal_per_s", 0.03)) * dt, float(defence.get("hp", 100.0)))
+
+	if float(npc.get("out_s", 0.0)) > 0.0:   # knocked out (knock_out): it lies there, drawn lying as asleep, until it wakes
+		npc["out_s"] = float(npc["out_s"]) - dt
+		npc["state"] = SLEEP
+
+		if float(npc["out_s"]) <= 0.0:
+			npc.erase("out_s")
+			npc["state"] = STAND
+
+		return
 	var tribe: bool = str(npc.get("tribe", "")) != ""
 
 	if npc.has("town"):   # its town's plan, never the starter camp's defence (that would send it running to Hob's tree)
@@ -499,8 +530,8 @@ func _pick_task(npc: Dictionary, marker_id: String, roam: float, first: bool) ->
 	var span: Array = life.get("busy_s", [40.0, 90.0])
 	var marker: Dictionary = markers[marker_id]
 	var home: Vector2 = Vector2(float(marker["x"]), float(marker["z"]))
-	var task: Dictionary = {"for": marker_id, "kind": "post", "pos": Vector3(home.x, 0.0, home.y), "heading": deg_to_rad(marker["yaw"]), "until": _t + randf_range(float(span[0]), float(span[1]))}
-	var roll: float = randf()
+	var task: Dictionary = {"for": marker_id, "kind": "post", "pos": Vector3(home.x, 0.0, home.y), "heading": deg_to_rad(marker["yaw"]), "until": _t + randf_range(float(span[0]), float(span[1]))}   # luck-exempt: camp NPC idle work, no player takes part
+	var roll: float = randf()   # luck-exempt: camp NPC idle work, no player takes part
 	var fire: Vector2 = Vector2(INF, INF)   # the nearest of the town's camp fires: Edda and Hob's, or the household's own (R-WORLD-VENDOR-SHELTER)
 	var fires: Array = NpcCamp.fires()
 
@@ -525,20 +556,20 @@ func _pick_task(npc: Dictionary, marker_id: String, roam: float, first: bool) ->
 	# storage: WORK facing it), at its draught animals (brushing, tending: WORK facing them), warming its hands or back at the fire (STAND), or a
 	# stretch and a look round, at the birds (STAND, a few steps from its post).
 	var wagon: Dictionary = NpcCamp.wagon_of(str(npc["id"]))
-	var pick: float = randf()
+	var pick: float = randf()   # luck-exempt: camp NPC idle work, no player takes part
 	var wagon_share: float = float(life.get("wagon_share", 0.35))
 	var draft_share: float = float(life.get("draft_share", 0.2))
 	var warm_share: float = float(life.get("warm_share", 0.25))
 
 	if not wagon.is_empty() and pick < wagon_share:
-		var door: Vector2 = NpcCamp.wagon_door(wagon) + Vector2.from_angle(randf() * TAU) * 0.4
+		var door: Vector2 = NpcCamp.wagon_door(wagon) + Vector2.from_angle(randf() * TAU) * 0.4   # luck-exempt: camp NPC idle work, no player takes part
 		task["kind"] = "task"
 		task["pos"] = Vector3(door.x, 0.0, door.y)
 		task["heading"] = (Vector2(float(wagon["x"]), float(wagon["z"])) - door).angle()
 		return task
 
 	if not wagon.is_empty() and not (wagon["draft"] as Array).is_empty() and pick < wagon_share + draft_share:
-		var flank: Vector2 = (wagon["draft"] as Array)[randi() % (wagon["draft"] as Array).size()]
+		var flank: Vector2 = (wagon["draft"] as Array)[randi() % (wagon["draft"] as Array).size()]   # luck-exempt: camp NPC idle work, no player takes part
 		task["kind"] = "task"
 		task["pos"] = Vector3(flank.x, 0.0, flank.y)
 		task["heading"] = _flank_heading(wagon, flank)
@@ -547,17 +578,17 @@ func _pick_task(npc: Dictionary, marker_id: String, roam: float, first: bool) ->
 	var own_fire: Vector2 = fire   # the fire nearest its post: Edda warms at the town fire, not at her household wagon's
 
 	if own_fire.is_finite() and own_fire.distance_to(home) <= float(life.get("seat_reach_m", 45.0)) and pick < wagon_share + draft_share + warm_share:
-		var round_at: float = randf() * TAU
+		var round_at: float = randf() * TAU   # luck-exempt: camp NPC idle work, no player takes part
 		var spot_at: Vector2 = own_fire + Vector2.from_angle(round_at) * float(life.get("warm_m", 1.4))
 		task["kind"] = "stand"
 		task["pos"] = Vector3(spot_at.x, 0.0, spot_at.y)
-		task["heading"] = (own_fire - spot_at).angle() + (PI if randf() < 0.4 else 0.0)   # hands to the fire, or its back
+		task["heading"] = (own_fire - spot_at).angle() + (PI if randf() < 0.4 else 0.0)   # hands to the fire, or its back   # luck-exempt: camp NPC idle work, no player takes part
 		return task
 
-	var spot: Vector2 = home + Vector2.from_angle(randf() * TAU) * randf_range(1.0, maxf(roam, 1.0))
+	var spot: Vector2 = home + Vector2.from_angle(randf() * TAU) * randf_range(1.0, maxf(roam, 1.0))   # luck-exempt: camp NPC idle work, no player takes part
 	task["kind"] = "stand"
 	task["pos"] = Vector3(spot.x, 0.0, spot.y)
-	task["heading"] = randf() * TAU
+	task["heading"] = randf() * TAU   # luck-exempt: camp NPC idle work, no player takes part
 	return task
 
 
@@ -592,6 +623,13 @@ func hit_npc(id: String, amount: float) -> void:
 		npcs[id]["hp"] = maxf(float(npcs[id].get("hp", 100.0)) - amount, 1.0)
 
 
+# Knocked out (NPC same rules, Dave 23 Dec 2026: as a player's faint, then waking): the NPC lies where it is for `seconds` (the longer of a
+# knock-out under way and this one); no plan runs and it does not move. Not killed: an NPC never dies (a limit; a crushed player can).
+func knock_out(id: String, seconds: float) -> void:
+	if npcs.has(id) and seconds > 0.0:
+		npcs[id]["out_s"] = maxf(float(npcs[id].get("out_s", 0.0)), seconds)
+
+
 # The NPC a melee blow from `origin` along `dir` reaches first within `reach` (as ServerTribes.member_along), "" for none; only ids `accept`
 # answers true for (G7 slice 2: a townsperson). Dormant, unplaced, hidden, away and inside (asleep in a wagon) NPCs are not there.
 func npc_along(origin: Vector3, dir: Vector3, reach: float, accept: Callable) -> String:
@@ -616,13 +654,14 @@ func npc_along(origin: Vector3, dir: Vector3, reach: float, accept: Callable) ->
 
 
 # A blow on a townsperson at `at` (ServerItems.town_harm, G7 slice 3): for `seconds` every on-duty town guard within camp_defence raid_m
-# of it comes and stands off it, facing it (_guard_fight; foe id -1: he never strikes a player). The newest spot in reach wins.
+# of it comes and stands off it, facing it (_guard_fight; foe id -1: he never strikes a player). The newest spot in reach wins. A real foe
+# within raid_m of the guard always comes first, so a guard called to an attack on a Friend (G7 slice 4) fights the animal once near it.
 var _warns: Array = []   # [{pos, until}] of recent blows
 
 
-func warn(at: Vector3, seconds: float = 30.0) -> void:
+func warn(at: Vector3, seconds: float = 30.0, reach: float = 0.0) -> void:
 	_warns = _warns.filter(func(w): return float(w["until"]) > _t)
-	_warns.append({"pos": at, "until": _t + seconds})
+	_warns.append({"pos": at, "until": _t + seconds, "reach": reach})   # reach 0: camp_defence raid_m; G7 slice 4: a Friend of the town calls from defend_m
 
 	for npc in npcs.values():
 		if str(npc.get("role", "")) == "guard":
@@ -631,7 +670,7 @@ func warn(at: Vector3, seconds: float = 30.0) -> void:
 
 func _warn_near(at: Vector3, reach: float) -> Dictionary:
 	for i in range(_warns.size() - 1, -1, -1):
-		if float(_warns[i]["until"]) > _t and _flat(_warns[i]["pos"], at) <= reach:
+		if float(_warns[i]["until"]) > _t and _flat(_warns[i]["pos"], at) <= maxf(reach, float(_warns[i].get("reach", 0.0))):
 			return _warns[i]
 
 	return {}
@@ -971,7 +1010,8 @@ func roster() -> Array:
 	for id in npcs:
 		var hold: Array = npcs[id].get("hold", [])   # a town worker's tool in hand (server_town.gd _hold_for): item id, tool class
 		rows.append([id, npcs[id]["name"], npcs[id]["role"], npcs[id]["outfit"], str(hold[0]) if hold.size() > 1 else "", str(hold[1]) if hold.size() > 1 else "",
-			str(npcs[id].get("body", "")), str(npcs[id].get("hair", ""))])   # body and hair: a town NPC's own (npcs.json NPCs: "", the client reads npcs.json)
+			str(npcs[id].get("body", "")), str(npcs[id].get("hair", "")),   # body and hair: a town NPC's own (npcs.json NPCs: "", the client reads npcs.json)
+			str(npcs[id].get("sick", ""))])   # "tag|cures" while sick, for Inspect (town_healer.gd sync_tags; client npc_inspect.gd)
 
 	return rows
 

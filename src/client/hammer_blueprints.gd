@@ -178,6 +178,12 @@ func _have(number: int) -> int:
 	return int(stock_count.call(number)) if stock_count.is_valid() else int(_pack.count_fill(number))
 
 
+# Every blueprint this client may show, for both tools, in list order (the inventory Make list shows them too: Dave 24 Dec 2026, recipe_list.gd).
+# Each row is blueprints.json's with "id", "tool", "kit", "state" and "shown_name" added; retired and unknown rows are not in it.
+func book() -> Array:
+	return _book
+
+
 func kit_of(number: int) -> String:
 	for row in _book:
 		if int(row["number"]) == number:

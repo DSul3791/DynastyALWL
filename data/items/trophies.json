@@ -7,5 +7,44 @@
 	"none_fish": "Nobody has landed anything worth telling yet.",
 	"none_hunt": "Nobody has hunted enough to brag about yet.",
 	"head_fish": "The biggest fish on the island:",
-	"head_hunt": "The island's best hunters:"
+	"head_hunt": "The island's best hunters:",
+	"heads_note": "G10 slice 3 (coordinator for Dave, 23 Dec 2026): the big game whose carcass gives a Trophy head on the last knife blow. look: the head's shape group on a Head mount (PieceLook.show_head); kg: the head's real weight (instance g). Thread picks, open to Dave.",
+	"heads": {
+		"deer": {
+			"look": "antlered",
+			"kg": 6
+		},
+		"reindeer": {
+			"look": "antlered",
+			"kg": 5
+		},
+		"elk": {
+			"look": "antlered",
+			"kg": 15
+		},
+		"moose": {
+			"look": "wide_antlered",
+			"kg": 25
+		},
+		"boar": {
+			"look": "tusked",
+			"kg": 6
+		},
+		"bear": {
+			"look": "bear",
+			"kg": 12
+		},
+		"black_bear": {
+			"look": "bear",
+			"kg": 9
+		},
+		"wolf": {
+			"look": "wolf",
+			"kg": 3
+		},
+		"lynx": {
+			"look": "short_snout",
+			"kg": 2
+		}
+	}
 }
