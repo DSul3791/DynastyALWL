@@ -4867,6 +4867,70 @@ func plan_centre(t: Dictionary) -> void:
 	t["roads_todo"] = ROAD_ORDER.duplicate()   # plan_next_road: one a tick, then the logging
 
 
+# --- Pax's rock survey (R-NPC-TOWN-ROADS, Dave 24 Dec 2026: "the road to the nearest boulders/dig site becomes the priority after the town
+# square/circle"; "its ok to have pax survey the potential road first"; coordinator pick: the rock road goes to the NEAREST stone source even
+# when a mountain exists; TOWN_PLAN_REVIEW.md problem 4). Before the second main road, Pax looks out from the flag in rings quarry.ring_m
+# apart up to quarry.max_m, a probe every quarry.probe_m round each ring, nearest ring first: a probe asks the world for a boulder within
+# quarry.field_m for a rock field: quarry.field_min boulders or more within quarry.cluster_m of one boulder (review of #3072: one boulder
+# is not a quarry; crew_rock_field lays the scatter cells there as for a miner; a cell not laid yet makes him wait). The first field's
+# boulder nearest the flag is places.rock and the road there is Quarry Rd (roads.names.quarry). The survey stops when its ring passes the
+# high ground (places.mountain), so the nearest stone source wins, and at max_m: then the high ground as before. One probe a tick. A probe
+# in water is skipped. Dig sites (clay, sand) as a fallback: a later slice. ---
+
+func _rock_seek(t: Dictionary) -> bool:
+	var qc: Dictionary = cfg.get("quarry", {})
+	var places: Dictionary = t.get("places", {})
+
+	if qc.is_empty() or items == null or not items.has_method("crew_rock_field") or places.has("rock") or bool(t.get("rock_done", false)):
+		return true
+
+	var run: Dictionary = t.get("rock_run", {"ring": 1, "k": 0})
+	var ring_m: float = float(qc.get("ring_m", 100.0))
+	var r: float = ring_m * float(run["ring"])
+
+	if r > float(qc.get("max_m", 1500.0)):
+		t["rock_done"] = true
+		t.erase("rock_run")
+		_log(t, "Pax found no rock field within %d m; the rock road goes to the high ground" % int(qc.get("max_m", 1500.0)))
+		return true
+
+	if places.has("mountain") and r - float(qc.get("field_m", 40.0)) > float(places["mountain"][2]):
+		t["rock_done"] = true
+		t.erase("rock_run")
+		_log(t, "Pax found no rock field nearer than the high ground (%d m); the rock road goes there" % int(places["mountain"][2]))
+		return true
+
+	var n: int = maxi(ceili(TAU * r / float(qc.get("probe_m", 150.0))), 6)
+	var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))
+	var at: Vector2 = from + Vector2.from_angle(TAU * float(run["k"]) / float(n)) * r
+	var wet: bool = water_depth.is_valid() and float(water_depth.call(_v3(at))) > 0.05
+	var found: Dictionary = {} if wet else items.crew_rock_field(_v3(at), float(qc.get("field_m", 40.0)), float(qc.get("cluster_m", 16.0)), int(qc.get("field_min", 6)), _v3(from))
+
+	if found.has("wait"):
+		t["rock_run"] = run
+		return false   # the ground there is being laid out: the same probe next tick
+
+	if found.has("pos"):
+		var p: Vector3 = found["pos"]
+		places["rock"] = [p.x, p.z, from.distance_to(Vector2(p.x, p.z))]
+		t["places"] = places
+		t["rock_done"] = true
+		t.erase("rock_run")
+		_log(t, "Pax found a rock field (%d boulders) %d m out at %d, %d: the rock road goes there (Quarry Rd)" % [int(found.get("n", 0)), int(places["rock"][2]), int(p.x), int(p.z)])
+		_dirty = true
+		return true
+
+	run["k"] = int(run["k"]) + 1
+
+	if int(run["k"]) >= n:
+		run["k"] = 0
+		run["ring"] = int(run["ring"]) + 1
+
+	t["rock_run"] = run
+	_dirty = true
+	return false
+
+
 # --- The main roads (design plan stage 3) ---
 
 # River Rd, Mountain Rd and Sea Lane, in ROAD_ORDER (R-NPC-TOWN-ROADS, Dave 24 Dec 2026), each from the centre's edge toward its place, as road orders of
@@ -4879,6 +4943,9 @@ func plan_next_road(t: Dictionary) -> bool:
 		return false
 
 	var todo: Array = t["roads_todo"]
+
+	if not todo.is_empty() and str(todo[0]) == "mountain" and not _rock_seek(t):
+		return false   # Pax still looks for the nearest boulders (R-NPC-TOWN-ROADS: the rock road goes to the nearest stone source)
 
 	while not todo.is_empty():
 		if _plan_road(t, str(todo.pop_front())):
@@ -4902,6 +4969,10 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 	var rank: int = ROAD_ORDER.find(key) + 1
 	var path_ids: Array = jobs.filter(func(j): return str(j["kind"]) == "path").map(func(j): return str(j["id"]))
 
+	if key == "mountain" and places.has("rock"):
+		places = places.duplicate()
+		places["mountain"] = places["rock"]   # Quarry Rd: to the nearest boulders Pax found, not to the high ground
+
 	if not places.has(key):
 		return false
 
@@ -4917,7 +4988,7 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 		_log(t, "Pax: the %s lies the same way as %s; that road serves both" % [key, shared])
 		return false
 
-	var name: String = str(rc.get("names", {}).get(key, key))
+	var name: String = str(rc.get("names", {}).get("quarry" if key == "mountain" and t.get("places", {}).has("rock") else key, key))
 	var points: Array = _route(from + (to - from).normalized() * half, to, key != "mountain")
 	roads.append({"name": name, "to": key, "heading": heading, "points": points.map(func(p): return [snappedf(p.x, 0.1), snappedf(p.y, 0.1)])})
 	var section: int = 0
@@ -5029,11 +5100,12 @@ func _plan_logging_on(t: Dictionary, road: Dictionary, tag: String, from: int = 
 func _mountain_road(t: Dictionary) -> Dictionary:
 	var places: Dictionary = t.get("places", {})
 
-	if not places.has("mountain"):
+	if not places.has("mountain") and not places.has("rock"):
 		return {}
 
 	var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))
-	var heading: float = (Vector2(float(places["mountain"][0]), float(places["mountain"][1])) - from).angle()
+	var target: Array = places["rock"] if places.has("rock") else places["mountain"]   # Quarry Rd when Pax found boulders
+	var heading: float = (Vector2(float(target[0]), float(target[1])) - from).angle()
 	var road: Dictionary = {}
 
 	for r in t.get("roads", []):
@@ -9637,8 +9709,8 @@ func _height_range(p: Vector2, r: float) -> Array:
 static func _places_said(places: Dictionary) -> String:
 	var said: Array = []
 
-	for key in ["sea", "fresh", "mountain"]:
-		said.append("%s %s" % [{"sea": "sea", "fresh": "fresh water", "mountain": "mountains"}[key], "%d m" % int(places[key][2]) if places.has(key) else "not found"])
+	for key in ["sea", "fresh", "mountain"] + (["rock"] if places.has("rock") else []):
+		said.append("%s %s" % [{"sea": "sea", "fresh": "fresh water", "mountain": "mountains", "rock": "boulders"}[key], "%d m" % int(places[key][2]) if places.has(key) else "not found"])
 
 	return ", ".join(said)
 
