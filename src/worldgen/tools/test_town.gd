@@ -6010,12 +6010,12 @@ func _test_bridge_crossing() -> void:
 	var past: int = 0
 	var all_wait: bool = true
 
-	for job in ts["jobs"]:
-		if bool(job.get("bridge", false)):
-			bridge_id = str(job["id"])
-		elif str(job.get("kind", "")) == "road" and bridge_id != "":
+	for jb in ts["jobs"]:
+		if bool(jb.get("bridge", false)):
+			bridge_id = str(jb["id"])
+		elif str(jb.get("kind", "")) == "road" and bridge_id != "":
 			past += 1
-			all_wait = all_wait and (job["after"] as Array).has(bridge_id)
+			all_wait = all_wait and (jb["after"] as Array).has(bridge_id)
 
 	check(bridge_id != "" and past >= 2 and all_wait, "the saved road goes on over the river: a bridge, and every road piece past it waits for the bridge (%d pieces)" % past)
 
