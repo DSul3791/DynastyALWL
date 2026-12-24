@@ -1354,6 +1354,7 @@ func _ready() -> void:
 	dialogue.board_talk = town_work.board.talk   # the town job board's page (town_board.gd; town audit 23 Dec 2026: lost in merge a36407023)
 	dialogue.hire_talk = town_work.hire.talk   # G14: players hire a town worker (town_hire.gd)
 	dialogue.board_effect = town_work.board.effect   # board jobs handed in to staff
+	town_work.admin_talk.send_book = func(peer, pages): net.town_book.rpc_id(peer, pages)   # Tom's ledger book for an admin (protocol 207, town_book.gd)
 	dialogue.family = town_work.family.effect   # NPC families F3: "Your family?" and "Give a gift" (town_family.gd)
 	dialogue.sick_talk = town_work.healer.talk   # a sick town person and their cures (town_healer.gd)
 	town_work.add_talk_all()   # the town staff's talk by role (Dave 21 Dec 2026)
