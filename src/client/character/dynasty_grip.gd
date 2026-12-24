@@ -16,6 +16,7 @@ const CLOSED_THICK := 1.0
 const EASE_S := 0.12
 const GRIP_BONE := "HandGrip"   # P + side + this: the bone under each hand that its mount hangs on (dynasty_body.gd _build_mounts)
 const FIST_NAME := "ThirdFist"   # held_item.gd THIRD_FIST_NAME
+const STOOD_META := "stood_upright"   # held_item.gd STOOD_META
 
 static var closes: bool = true   # false: the old ball fist instead (tools/shot_held.gd and body_pose_shot.gd --fist=ball, for before and after pictures)
 
@@ -51,7 +52,7 @@ static func holds(mount: Node3D) -> bool:
 		return false
 
 	for child in mount.get_children():
-		if child is Node3D and (child as Node3D).visible:
+		if child is Node3D and (child as Node3D).visible and not child.has_meta(STOOD_META):   # a torch stood upright (held_item.gd stand_torch) is off the hand's line: the fingers would close on air
 			var fist: Node3D = (child as Node3D).get_node_or_null(FIST_NAME) as Node3D
 
 			if fist != null and fist.visible:
