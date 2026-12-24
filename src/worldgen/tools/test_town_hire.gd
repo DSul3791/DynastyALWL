@@ -365,6 +365,16 @@ func _init() -> void:
 	check(town.hire.talk(2, "hw_1", "gpay_3").begins_with("Done") and int(items.coins[2]) == 80, "finn hires him for 3 days again")
 	check(town.hire.talk(2, "hw_1", "home").contains("days I did not begin") and int(items.coins[2]) == 120, "'Go back' on day 1: 2 whole days (40 copper) back")
 	town.staff["hw_1"]["paid_day"] = town._day(town._now())
+	town.hire.talk(2, "hw_1", "gpay_3")
+	items._peer_key.erase(2)
+	town.hire.work(0.01)
+	clock[0] += float(hc.get("away_h", 2.0)) * 3600.0 + 60.0
+	town.hire.work(0.01)
+	check(not town.hire.hired(town.staff["hw_1"]) and int(t.get("hire_credit", {}).get("finn", 0)) == 40, "a garden hire following a hirer off line ends after 2 game hours: the 2 days not begun (40 copper) wait for him (review #3056)")
+	items._peer_key[2] = "finn"
+	town.hire.work(0.01)
+	check(int(items.coins[2]) == 60 + 40, "back on line: he is paid the 40")
+	town.staff["hw_1"]["paid_day"] = town._day(town._now())
 	town.hire.talk(2, "hw_1", "gpay_1")
 	town.hire.talk(2, "hw_1", "garden")
 	town.staff["hw_1"]["hired"]["carry"] = [["carrot", 30]]

@@ -113,9 +113,6 @@ func talk(peer: int, npc_id: String, what: String) -> String:
 
 	if what == "home":
 		if _garden(rec):
-			var dp: int = int(_hc().get("garden_day_copper", 20))
-			var begun: int = floori((town._now() - float(rec["hired"].get("since", town._now()))) / town.DAY_S) + 1
-			rec["hired"]["back"] = maxi(int(rec["hired"]["days"]) - begun, 0) * dp
 			end(rec, "")
 			return "Then I go back to the town's work. The days I did not begin are paid back."
 
@@ -749,7 +746,8 @@ func end(rec: Dictionary, say: String) -> void:
 	if garden:
 		_garden_leave(rec)
 
-	var back: int = clampi(int(hire.get("back", 0)) if garden else int(hire.get("paid", 0)) - mini(int(hire.get("cut", 0)), int(hire.get("ordered", 0))) * int(_hc().get("log_copper", 3)), 0, int(hire.get("paid", 0)))
+	var begun: int = floori((town._now() - float(hire.get("since", town._now()))) / town.DAY_S) + 1   # a garden: the whole days not begun are paid back, on every end (review #3056)
+	var back: int = clampi(maxi(int(hire.get("days", 0)) - begun, 0) * int(_hc().get("garden_day_copper", 20)) if garden else int(hire.get("paid", 0)) - mini(int(hire.get("cut", 0)), int(hire.get("ordered", 0))) * int(_hc().get("log_copper", 3)), 0, int(hire.get("paid", 0)))
 
 	if back > 0 and not t.is_empty():
 		var owed: int = back
