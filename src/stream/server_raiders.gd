@@ -491,13 +491,14 @@ func on_hit(a: Dictionary) -> void:
 
 	if bands.has(bid) and not bool(a.get("fleeing", false)):
 		bands[bid]["hurt"] = int(bands[bid].get("hurt", 0)) + 1   # a town raid's outcome counts them (_town_end)
+		_credit(bands[bid], int(a.get("hurt_by", -1)), false)
 
 	a["fleeing"] = true
 	a["state"] = FLEE
 
 
-# A killed band goblin: kill_break of them and the rest lose heart and run.
-func on_death(_id: int, a: Dictionary) -> void:
+# A killed band goblin: kill_break of them and the rest lose heart and run. `peer` killed it (-1: the one who hurt it before, if any).
+func on_death(_id: int, a: Dictionary, peer: int = -1) -> void:
 	var bid: int = int(a.get("pack", 0))
 
 	if not bands.has(bid):
@@ -505,12 +506,21 @@ func on_death(_id: int, a: Dictionary) -> void:
 
 	var band: Dictionary = bands[bid]
 	band["kills"] = int(band["kills"]) + 1
+	_credit(band, peer if peer >= 0 else int(a.get("hurt_by", -1)), true)
 
 	if bool(a.get("fleeing", false)):
 		band["hurt"] = maxi(int(band.get("hurt", 0)) - 1, 0)   # hurt, then killed: counted once (_town_end)
 
 	if int(band["kills"]) >= int(cfgr().get("kill_break", 2)) and str(band["phase"]) != "rout":
 		_rout(band)
+
+
+# Defend the town (town_walls.gd raid_info "credit"): a player who hurt or killed a goblin of a band at a walled town gets the points.
+func _credit(band: Dictionary, peer: int, kill: bool) -> void:
+	var wall: Dictionary = band.get("wall", {})
+
+	if peer >= 0 and wall.get("credit") is Callable and (wall["credit"] as Callable).is_valid():
+		(wall["credit"] as Callable).call(peer, kill)
 
 
 func _rout(band: Dictionary) -> void:
@@ -624,6 +634,7 @@ func _think(band: Dictionary, dt: float, infos: Array) -> void:
 		if bool(m.get("fleeing", false)) or band["phase"] in ["leave", "rout"]:
 			m.erase("steal_at")
 			m.erase("lunge")
+			m.erase("wind")
 			m.erase("linger")
 			_flee(m, band["town_pos"] if not (band.get("wall", {}) as Dictionary).is_empty() else p, dt, infos, feet)   # at a town wall: away from the town, not into it from its gate
 			host.wolves.pace(m, now_ms)
@@ -632,6 +643,9 @@ func _think(band: Dictionary, dt: float, infos: Array) -> void:
 		if m.has("steal_at") and _step_steal(m, dt, infos):
 			host.wolves.pace(m, now_ms)
 			continue
+
+		if str(band["phase"]) != "raid":
+			m.erase("wind")   # a wind-up does not carry over to the next raid
 
 		match str(band["phase"]):
 			"out":
@@ -700,15 +714,42 @@ func _raid_step(band: Dictionary, m: Dictionary, k: int, n: int, info: Dictionar
 
 	if bool(m.get("lunge", false)):
 		m["state"] = ATTACK
-		_walk(m, p, float(r.get("run_mps", 4.5)) * 1.2, dt, infos)
+		var at_player: bool = int(info.get("peer", 0)) != 0
+
+		if not at_player:
+			m.erase("wind")   # the target turned into the gate (the player went behind the wall or away): no blow wound up at him lands on it
+
+		if m.has("wind"):   # wound up in reach: it stands, facing the player, so the blow can be seen coming and stepped from or parried
+			m["moving"] = false
+			m["heading"] = atan2(p.z - m["pos"].z, p.x - m["pos"].x)
+		else:
+			_walk(m, p, float(r.get("run_mps", 4.5)) * 1.2, dt, infos)
 
 		var gap: float = Vector2(m["pos"].x - p.x, m["pos"].z - p.z).length()
 
 		if gap > float(r.get("strike_m", 14.0)):
 			m.erase("lunge")   # the player ran off: back to its place, another takes a turn
-		elif gap <= float(r.get("reach_m", 1.6)) and ((int(info.get("peer", 0)) != 0 and absf(m["pos"].y - p.y) > float(r.get("reach_up_m", 2.0))) or host.blow_blocked(m["pos"], p)):
+			m.erase("wind")
+		elif gap <= float(r.get("reach_m", 1.6)) and ((at_player and absf(m["pos"].y - p.y) > float(r.get("reach_up_m", 2.0))) or host.blow_blocked(m["pos"], p)):
 			m.erase("lunge")   # in reach but the blow cannot land (a player on a deck or rock high over it, or a wall): it springs back, the next takes a turn (animals audit 2-9)
-		elif gap <= float(r.get("reach_m", 1.6)):
+			m.erase("wind")
+		elif gap <= float(r.get("reach_m", 1.6)) or m.has("wind"):
+			if at_player:   # a blow at a player comes after a wind-up (animals audit 4: it landed before the player's screen showed the lunge)
+				if not m.has("wind"):
+					m["wind"] = float(r.get("windup_s", 0.6))
+					return
+
+				m["wind"] = float(m["wind"]) - dt
+
+				if float(m["wind"]) > 0.0:
+					return
+
+				m.erase("wind")
+
+				if gap > float(r.get("reach_m", 1.6)):
+					m["linger"] = float(r.get("linger_s", 1.2))   # the player stepped out of reach: a miss, it springs back after
+					return
+
 			m["linger"] = float(r.get("linger_s", 1.2))
 
 			if int(info.get("peer", 0)) == 0 and band.has("gate") and (band["wall"].get("hit") is Callable):

@@ -97,6 +97,9 @@ func tick(t: Dictionary) -> void:
 		ring = fresh
 		town._dirty = true
 
+	if str(ring.get("state", "")) == "built":
+		_ladders(t, ring)
+
 	_gates_tick(t, ring)
 
 
@@ -282,6 +285,101 @@ func _lay(t: Dictionary, ring: Dictionary) -> void:
 	town._log(t, "Pax: a wall round the town, %d pieces and %d gates; the workers build it" % [sites.size() + 1, (ring["gates"] as Array).size()])
 
 
+# --- The ladders (Defend the town slice 2) ---
+
+# Once the ring is built and the town has a sawmill (the Ladder needs lumber), Pax lays a Ladder inside the ring against the wall piece on
+# each side of each gate: a player on it shoots over the Palisade. lay_a_tick spots a tick, then one build order (works "town_ladders").
+# State: ring.ladders {state "laying"/"build"/"wait", todo [[x, z, yaw]], sites, day}; the order's state in t.town_ladders.
+func _ladders(t: Dictionary, ring: Dictionary) -> void:
+	var lc: Dictionary = cfg().get("ladders", {})
+
+	if lc.is_empty() or not (t.get("works", []) as Array).has(str(lc.get("needs_works", "sawmill"))):
+		return
+
+	var lad: Dictionary = ring.get("ladders", {})
+	var state: String = str(t.get("town_ladders", {}).get("state", ""))
+
+	if lad.is_empty():
+		ring["ladders"] = {"state": "laying", "todo": ladder_spots(t, ring), "sites": []}
+		town._dirty = true
+		return
+
+	if str(lad["state"]) == "laying":
+		_lay_ladders(t, ring, lad, lc)
+	elif str(lad["state"]) == "build" and state == "built":
+		lad["state"] = "built"
+		(t.get("works", []) as Array).erase("town_ladders")   # ladders are no building: they do not count toward the town's next stage (town_growth.gd)
+		town._dirty = true
+	elif str(lad["state"]) == "build" and state == "site":   # the order's sites were taken down: laid again later
+		t.erase("town_ladders")
+		ring["ladders"] = {"state": "wait", "day": _today() + int(cfg().get("retry_days", 2))}
+		town._dirty = true
+	elif str(lad["state"]) == "wait" and _today() >= int(lad.get("day", 0)):
+		ring["ladders"] = {"state": "laying", "todo": ladder_spots(t, ring), "sites": []}   # shortcut: a ladder site left from the last try refuses its spot; revisit if ladders go missing
+		town._dirty = true
+
+
+# [x, z, yaw] for each Ladder: in_m inside the ring at the wall spots on each side of each gate (a spot in a lot has no wall piece: none).
+func ladder_spots(t: Dictionary, ring: Dictionary) -> Array:
+	var lc: Dictionary = cfg().get("ladders", {})
+	var c: Vector2 = Vector2(float(ring["c"][0]), float(ring["c"][1]))
+	var n: int = int(ring["n"])
+	var r_mid: float = float(ring["r_mid"])
+	var out: Array = []
+
+	for g in ring.get("gates", []):
+		var i: int = posmod(floori(fposmod((Vector2(float(g[1]), float(g[2])) - c).angle(), TAU) / TAU * float(n)), n)
+
+		for side in [-1, 1]:
+			var wall: Array = spot(c, r_mid, n, posmod(i + side, n))
+
+			if _in_a_lot(t, Vector2(float(wall[0]), float(wall[1]))):
+				continue
+
+			var sp: Array = spot(c, r_mid - float(lc.get("in_m", 0.4)), n, posmod(i + side, n))
+			out.append([float(sp[0]), float(sp[1]), int(sp[2])])
+
+	return out
+
+
+func _lay_ladders(t: Dictionary, ring: Dictionary, lad: Dictionary, lc: Dictionary) -> void:
+	var todo: Array = lad["todo"]
+	var sites: Array = lad["sites"]
+	var left: int = maxi(int(cfg().get("lay_a_tick", 6)), 1)
+
+	if not todo.is_empty():
+		town.items.crew_batch(true, town._v3(Vector2(float(ring["c"][0]), float(ring["c"][1]))), float(ring["r_mid"]) + 10.0)   # the rows near the ring read once
+
+	while left > 0 and not todo.is_empty():
+		var sp: Array = todo.pop_front()
+		left -= 1
+		var got: Dictionary = town.items.crew_place_free(str(lc.get("bp", "ladder")), town._v3(Vector2(float(sp[0]), float(sp[1]))), int(sp[2]), str(t["id"]))
+
+		if got.has("id"):
+			sites.append([int(got["id"]), snappedf(float(sp[0]), 0.1), snappedf(float(sp[1]), 0.1), snappedf(float(got["y"]), 0.1)])
+
+	town.items.crew_batch(false)
+	town._dirty = true
+
+	if not todo.is_empty():
+		return
+
+	lad.erase("todo")
+
+	if sites.is_empty():
+		ring["ladders"] = {"state": "wait", "day": _today() + int(cfg().get("retry_days", 2))}
+		return
+
+	var first: Array = sites.pop_front()
+	lad["sites"] = []
+	lad["state"] = "build"
+	t["town_ladders"] = {"state": "build", "id": int(first[0]), "home": [first[1], first[2]], "at": [first[1], first[2]]}
+	t["jobs"].append({"id": "%s_town_ladders_build" % t["id"], "kind": "build", "works": "town_ladders", "name": "the ladder work by the gates", "site": int(first[0]), "at": [first[1], first[2]],
+		"sites": sites, "y": float(first[3]), "built_n": 0, "prio": int(lc.get("prio", 498)), "after": [], "stock": {}, "spare": {}})
+	town._order_ready(t["jobs"].back())
+	town._log(t, "Pax: %d ladders inside the wall by the gates, to shoot over it; the workers build them" % (sites.size() + 1))
+
+
 # --- The gates ---
 
 func _night(t: Dictionary) -> bool:   # the town's own shift (its latitude's sunrise and sunset, #2907)
@@ -331,6 +429,31 @@ func gates(t: Dictionary) -> Array:
 	return out
 
 
+# Where night guard k stands once the wall is built (plan design/GATE_GUARDS_PLAN.md): night guard j = k / 2 takes gate j mod the gates,
+# gate_guard.in_m inside it and side_m to the side (beside the cart path; the next guard at the same gate on the other side, then 2 x side_m
+# ...); he faces out through the gate. The first two stand within defence.brace_m 3 of the gate and brace it; a third (3.6 m) is the back-up.
+# {pos, face}, or {} when the ring is not built or has no built gate (then the old post by the founding stone).
+func gate_post(t: Dictionary, k: int) -> Dictionary:
+	if str(t.get("wall_ring", {}).get("state", "")) != "built":
+		return {}
+
+	var gs: Array = gates(t)
+
+	if gs.is_empty():
+		return {}
+
+	var gc: Dictionary = cfg().get("gate_guard", {})
+	var j: int = int(k / 2.0)
+	var g: Dictionary = gs[j % gs.size()]
+	var out: Vector2 = (g["out"] as Vector2).normalized()
+	var at: Vector2 = Vector2((g["pos"] as Vector3).x, (g["pos"] as Vector3).z) - out * float(gc.get("in_m", 3.0))
+	var nth: int = int(j / float(gs.size()))   # 0 the first guard at this gate, 1 the next ...
+	var side: float = float(int(nth / 2.0) + 1) * (1.0 if nth % 2 == 0 else -1.0)   # +1, -1, +2, -2 ...
+	at += out.orthogonal() * float(gc.get("side_m", 1.5)) * side
+
+	return {"pos": town._v3(at), "face": town._v3(at + out * 10.0)}
+
+
 # A goblin's blow on a shut gate: gate_blows of them force it open. True when the gate stands open now.
 func hit_gate(t: Dictionary, id: int) -> bool:
 	if t.is_empty() or not t.has("wall_ring") or town.items.crew_gate(id, -1) != 1:
@@ -353,7 +476,7 @@ func hit_gate(t: Dictionary, id: int) -> bool:
 
 
 # For a town band (ServerTown.raid_targets "wall"): {} with no built gate; else the ring (c, r: inside is nearer than r) and Callables for
-# its gates (gates()) and a blow on one (hit(id) -> true when it stands open).
+# its gates (gates()), a blow on one (hit(id) -> true when it stands open) and a player's hit on a band goblin (credit(peer, kill)).
 func raid_info(t: Dictionary) -> Dictionary:
 	if str(t.get("wall_ring", {}).get("state", "")) != "built" or gates(t).is_empty():
 		return {}   # a ring still building (its gates come first) is no wall yet
@@ -363,7 +486,16 @@ func raid_info(t: Dictionary) -> Dictionary:
 	var ring: Dictionary = t["wall_ring"]
 	return {"c": town._v3(Vector2(float(ring["c"][0]), float(ring["c"][1]))), "r": float(ring["r_in"]),
 		"gates": func() -> Array: return me.gates(me.town.town_of(id)),
-		"hit": func(g: int) -> bool: return me.hit_gate(me.town.town_of(id), g)}
+		"hit": func(g: int) -> bool: return me.hit_gate(me.town.town_of(id), g),
+		"credit": func(peer: int, kill: bool) -> void: me._credit(id, peer, kill)}
+
+
+# A player hurt (or killed) a goblin of the band at this town: points for the thanks (town_defence.gd hit; server_raiders.gd _credit).
+func _credit(id: String, peer: int, kill: bool) -> void:
+	var t: Dictionary = town.town_of(id)
+
+	if not t.is_empty() and town.items != null:
+		defence.hit(t, peer, kill)
 
 
 # A town raid ended with no goblin inside the ring and the band not driven off (ServerTown.raid_end "held"): no loss, no loot.

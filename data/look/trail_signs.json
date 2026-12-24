@@ -4,7 +4,7 @@
 	"size_note": "Lane A 23 Nov: pellets, mounds and the faint halo were not seen at standing height. pellet_scale and mound_scale make them larger than true size (pellets 3x, mounds 1.3 to 1.8x) so a heap and a warren read at a glance.",
 	"pellet_scale": 3.0,
 	"patch_note": "Lane A 23 Nov: the latrines lay in knee-high grass. The grass round a latrine, droppings and a warren is pressed short and pale (grass_view run map), patch_m the radius; Pellets lie 6 cm up, over the leaf cards (3 cm), on a darker scratched patch; the glow is warm gold (pale vanished on the pale pressed ground). glow_emit and halo_emit give the spot glow and the Tracking halo a little light of their own so they show on litter and in shade.",
-	"patch_m": {"latrine": 0.7, "droppings": 0.6, "warren": 3.2},
+	"patch_m": {"latrine": 0.7, "droppings": 0.6, "warren": 3.2, "boot": 0.35},
 	"latrine_glow_m": 2.0,
 	"glow_emit": 0.9,
 	"halo_emit": 0.4,
@@ -65,6 +65,7 @@
 	"read_way_level": 10,
 	"read_habit_level": 25,
 	"read": {
+		"boot": {"what": "A man's boot prints, fresh today. Someone walked this way."},
 		"way": "The trail runs %s%s.",
 		"toward": {"grazing": "toward the grazing", "warren": "back to the warren", "feeding": "toward the feeding ground"},
 		"latrine": {"what": "A heap of small round pellets on scratched earth. Rabbits mark their run here.", "habit": "Rabbits come out along it from about sunset and are back underground after sunrise."},

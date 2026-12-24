@@ -56,6 +56,7 @@ var send_chat: Callable         # (peer, channel, from name, text)
 var send_page: Callable         # (peer, page Dictionary)
 var goal_event: Callable        # (peer, event)
 var unstuck: Callable           # (peer): the line "/unstuck" (server_items.unstuck, R-PLAYER-UNSTUCK); never said aloud
+var town_name: Callable         # (peer, name) -> what the player is told: the line "/townname <name>" (ServerTown.rename); never said aloud
 var now_ms: Callable = func() -> int: return Time.get_ticks_msec()
 var now_s: Callable = func() -> float: return Time.get_unix_time_from_system()   # real time, for land: it is saved
 var town_near: Callable         # (x, z, reach_m) -> bool: a town's built circle comes within reach_m of x, z (server_town); unset: no towns
@@ -107,6 +108,14 @@ func say(peer: int, channel: int, raw: String) -> void:
 	if text.to_lower() in ["/unstuck", "/stuck"]:
 		if unstuck.is_valid():
 			unstuck.call(peer)
+
+		return
+
+	if text.to_lower() == "/townname" or text.to_lower().begins_with("/townname "):   # town founding review S6: name the town you stand in
+		var said: String = str(town_name.call(peer, text.substr(9).strip_edges())) if town_name.is_valid() else ""
+
+		if said != "":
+			send_chat.call(peer, channel, "", said)
 
 		return
 

@@ -1,7 +1,8 @@
 extends SceneTree
 
 # G17 inn life, slice 1 (22 Dec 2026): the innkeeper's "Any news?" (town_talk.json innkeeper node "news", effect inn_rumour) tells one
-# rumour a game day: the nearest copper, tin or iron source within reach, or the nearest ruin (ServerDialogue.inn_rumour).
+# rumour a game day: the nearest copper, tin or iron source within reach, or the nearest ruin (ServerDialogue.inn_rumour). Quest hints
+# (24 Dec 2026): an open job on the inn's town job board takes its turn with them.
 #   godot --headless --path . --script res://src/worldgen/tools/test_inn_rumours.gd
 
 const DialogueScript := preload("res://src/stream/server_dialogue.gd")
@@ -47,6 +48,24 @@ class FakeRuins:
 		return line
 
 
+class FakeBoard:
+	extends RefCounted
+	var jobs: Array = []
+	var by_town: Dictionary = {}   # town id -> its own jobs (else `jobs`)
+
+	func _entries(t: Dictionary) -> Array:
+		return by_town.get(str(t.get("id", "")), jobs) + [{"kind": "notices"}]
+
+	func _label(_t: Dictionary, e: Dictionary) -> String:
+		return "Wanted: %d log" % int(e.get("want", 0))
+
+
+class FakeTown:
+	extends RefCounted
+	var towns: Array = [{"id": "t1", "x": 0.0, "z": 0.0, "radius_m": 200.0}]
+	var board: FakeBoard = FakeBoard.new()
+
+
 class FakeNpcs:
 	extends RefCounted
 	var npcs: Dictionary = {"inn_a": {"id": "inn_a", "pos": Vector3.ZERO}}
@@ -87,6 +106,22 @@ func _init() -> void:
 	dlg.ruins.line = "I know of no ruins within a day's walk."
 	rc.deposits = []
 	check(dlg.inn_rumour("player_x", Vector3.ZERO) == "", "nothing known: no rumour (the node's own \"No news today.\")")
+	dlg.lost_word = func(_key: String, _post: Vector3) -> String: return "Aldo left by the east side."
+	check(dlg.inn_rumour("player_x", Vector3.ZERO) == "Aldo left by the east side.", "a man lost from the town comes before any rumour (server_lost.gd word_at)")
+	dlg.lost_word = Callable()
+
+	# G17 quest hints: an open job on the town's job board is one of the rumours; the camp inn (no town near) and a board with no job give none.
+	var ft: FakeTown = FakeTown.new()
+	dlg.town = ft
+	check(dlg._board_rumour(cfg, Vector3.ZERO) == "", "a board with no job: no quest hint (only its notices)")
+	ft.board.jobs = [{"kind": "deliver", "job": "j1", "want": 20}]
+	check(dlg._board_rumour(cfg, Vector3.ZERO) == "Folk say the town's job board has work: Wanted: 20 log.", "an open board job is a quest hint: %s" % dlg._board_rumour(cfg, Vector3.ZERO))
+	check(dlg._board_rumour(cfg, Vector3(5000.0, 0.0, 0.0)) == "", "an inn outside every town's circle (the camp inn) names no board job")
+	check(dlg.inn_rumour("player_x", Vector3.ZERO) == "Folk say the town's job board has work: Wanted: 20 log.", "with no ore or ruin known, the board job is the rumour")
+	ft.towns.push_front({"id": "t0", "x": 150.0, "z": 0.0, "radius_m": 200.0})   # another town's circle also reaches the inn, but its centre is farther
+	ft.board.by_town = {"t0": [{"kind": "deliver", "job": "j0", "want": 5}]}
+	check(dlg._board_rumour(cfg, Vector3.ZERO).contains("Wanted: 20 log"), "two towns' circles reach the inn: the nearest town's board is named, not the first town's (%s)" % dlg._board_rumour(cfg, Vector3.ZERO))
+	dlg.town = null
 
 	rc.deposits = [{"metal": "copper", "x": 1000.0, "z": 0.0}]
 	dlg._line_over = ""

@@ -12,6 +12,7 @@ signal traps_changed
 signal trails_changed
 signal pins_changed
 signal pages_changed
+signal wall_changed(wall_id: int)
 
 const TRAP_KINDS := ["snare_trap", "bird_trap_set", "pit_trap_set", "net_trap_set"]   # the kinds the Map page has a mark for (data/animals/traps.json)
 
@@ -28,6 +29,7 @@ var pins_max: int = 50        # data/map.json pins_max (the server holds the rea
 var pin_name_max: int = 24
 var pages: Array = []         # [[map id, who drew it, MapKnowledge], ...]: the Bark maps read into the map book, after this own map (protocol 191)
 var bark_map_m: float = 512.0 # data/map.json bark_map_m: the side of the square a Bark map holds
+var walls: Dictionary = {}    # world item id -> MapKnowledge: the clan wall maps sent while near their frame (protocol 202, R-MAP-CLAN-WALL)
 var _steps: Dictionary = {}   # Vector2i trail block -> its surveyed steps (surveyed_trail_steps), dropped when its routes or a map block over it change
 
 
@@ -131,10 +133,30 @@ func page_of(map_id: String):
 
 # net.map_page_block_received: one block of a page; a block for a page not listed is dropped.
 func receive_page(map_id: String, block_x: int, block_z: int, bytes: PackedByteArray, block_marks: Array, block_paths: PackedInt32Array) -> void:
+	if map_id.begins_with("wall:") and map_id.substr(5).is_valid_int():   # a clan wall map's block (protocol 202), not a page of the book
+		var wall_id: int = int(map_id.substr(5))
+		wall_of(wall_id, true).receive(block_x, block_z, bytes, block_marks, block_paths)
+		wall_changed.emit(wall_id)
+		return
+
 	var held = page_of(map_id)
 
 	if held != null:
 		held.receive(block_x, block_z, bytes, block_marks, block_paths)
+
+
+# net.map_wall_received (protocol 202): the marks of clan wall map `wall_id`.
+func set_wall_pins(wall_id: int, rows: Array) -> void:
+	wall_of(wall_id, true).set_pins(rows)
+	wall_changed.emit(wall_id)
+
+
+# The clan wall map on frame `wall_id`, or null when none was sent (`make`: an empty one is made for it).
+func wall_of(wall_id: int, make: bool = false):
+	if not walls.has(wall_id) and make:
+		walls[wall_id] = get_script().new()
+
+	return walls.get(wall_id)
 
 
 # The mark with this id ([id, Vector2, name]), or [] when there is none.

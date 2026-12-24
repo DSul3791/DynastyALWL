@@ -2534,6 +2534,134 @@ static func fish_mount() -> Node3D:
 	return root
 
 
+# Clan map (QA #211, R-MAP-CLAN-WALL): a 2 x 1.5 m board frame flush on the wall (snug: the wall's face at z -0.07, as the Fish mount) round a
+# bark sheet drawn in charcoal. The "Sheet" mesh is the bark the wall map is drawn on (wall_map_view.gd sets its picture once it has one).
+static func clan_map() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var bark: StandardMaterial3D = _tone_mat(Color(0.74, 0.64, 0.48))
+	var ink: StandardMaterial3D = _tone_mat(Color(0.16, 0.14, 0.12))
+	var sheet: MeshInstance3D = MeshInstance3D.new()
+	var face: BoxMesh = BoxMesh.new()
+	face.size = Vector3(1.84, 1.34, 0.01)
+	sheet.mesh = face
+	sheet.material_override = bark
+	sheet.position = Vector3(0.0, 1.6, -0.05)
+	sheet.name = "Sheet"
+	root.add_child(sheet)
+	_box(root, Vector3(2.0, 0.08, 0.05), Vector3(0.0, 2.31, -0.045), _frame)    # the frame: top, bottom, left, right
+	_box(root, Vector3(2.0, 0.08, 0.05), Vector3(0.0, 0.89, -0.045), _frame)
+	_box(root, Vector3(0.08, 1.5, 0.05), Vector3(-0.96, 1.6, -0.045), _frame)
+	_box(root, Vector3(0.08, 1.5, 0.05), Vector3(0.96, 1.6, -0.045), _frame)
+	var lines: Node3D = Node3D.new()
+	lines.name = "Sketch"   # a few charcoal lines on a sheet with no picture yet (hidden when the wall map is drawn on it)
+	root.add_child(lines)
+	_box(lines, Vector3(1.1, 0.012, 0.004), Vector3(-0.15, 1.85, -0.043), ink)    # a coast
+	_box(lines, Vector3(0.012, 0.7, 0.004), Vector3(0.35, 1.45, -0.043), ink)     # a river
+	_box(lines, Vector3(0.5, 0.012, 0.004), Vector3(0.05, 1.3, -0.043), ink)      # a road
+	_box(lines, Vector3(0.05, 0.05, 0.004), Vector3(0.0, 1.6, -0.043), ink)       # the hall: where the frame hangs
+	return root
+
+
+# Head mount (TODO G10 slice 3): a shield board flush on the wall (snug: the wall's face at z -0.07, as the Fish mount). Its "Load" node holds
+# an empty "Head" node that show_head fills from the row extras (the head's animal, a named beast drawn larger).
+static func head_mount() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	_box(root, Vector3(0.5, 0.5, 0.03), Vector3(0.0, 1.7, -0.055), _planks)
+	_box(root, Vector3(0.36, 0.12, 0.03), Vector3(0.0, 1.4, -0.055), _planks)      # the shield's point
+	_box(root, Vector3(0.54, 0.04, 0.035), Vector3(0.0, 1.97, -0.05), _frame)
+	var held: Node3D = Node3D.new()
+	held.name = "Load"
+	root.add_child(held)
+	var head: Node3D = Node3D.new()
+	head.name = "Head"
+	head.visible = false
+	held.add_child(head)
+	return root
+
+
+const HEADS_PATH := "res://data/items/trophies.json"
+static var _head_looks: Dictionary = {}   # animal -> look group (trophies.json heads), read once
+
+
+# Draws a Head mount's head for `animal` (its trophies.json heads look group) under its Load/Head node, a named beast's 1.25 times larger;
+# an empty `animal` clears it. Drawn again only when the animal or the named flag changed (the node keeps the last as meta).
+static func show_head(node: Node3D, animal: String, named: bool) -> void:
+	var head: Node3D = node.get_node_or_null("Load/Head") as Node3D
+
+	if head == null:
+		return
+
+	var key: String = "%s|%s" % [animal, named]
+
+	if str(head.get_meta("head", "")) == key:
+		return
+
+	head.set_meta("head", key)
+
+	for child in head.get_children():
+		child.queue_free()
+
+	if _head_looks.is_empty() and FileAccess.file_exists(HEADS_PATH):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(HEADS_PATH))
+
+		for sp in (parsed.get("heads", {}) if typeof(parsed) == TYPE_DICTIONARY else {}):
+			_head_looks[str(sp)] = str(parsed["heads"][sp].get("look", "wolf"))
+
+	if animal == "":
+		return
+
+	_tier_materials()
+	var group: String = str(_head_looks.get(animal, "wolf"))
+	var shape: Node3D = Node3D.new()
+	shape.position = Vector3(0.0, 1.7, 0.0)
+	shape.scale = Vector3.ONE * (1.25 if named else 1.0)
+	head.add_child(shape)
+	_head_shape(shape, group)
+	head.visible = true
+
+
+# One head look group, facing out of the wall (+z) from the board's centre. Few segments: with the board (36) each stays under 300 triangles.
+static func _head_shape(root: Node3D, group: String) -> void:
+	var fur: StandardMaterial3D = _tone_mat({"bear": Color(0.3, 0.2, 0.13), "tusked": Color(0.28, 0.22, 0.18), "short_snout": Color(0.62, 0.5, 0.36), "wolf": Color(0.45, 0.43, 0.4)}.get(group, Color(0.52, 0.38, 0.24)))
+	var dark: StandardMaterial3D = _tone_mat(Color(0.08, 0.07, 0.06))
+	var horn: StandardMaterial3D = _tone_mat(Color(0.68, 0.6, 0.45))
+	var snout_len: float = {"antlered": 0.2, "wide_antlered": 0.26, "tusked": 0.22, "bear": 0.14, "wolf": 0.2, "short_snout": 0.08}.get(group, 0.18)
+	var skull: float = {"wide_antlered": 0.26, "bear": 0.26, "short_snout": 0.16}.get(group, 0.2)
+	_oval(root, Vector3(0.22, 0.26, 0.16), Vector3(0.0, -0.02, 0.06), fur, 6, 2)                               # the neck and cape
+	_oval(root, Vector3(skull, skull * 0.85, skull), Vector3(0.0, 0.04, 0.16), fur, 6, 2)                      # the skull
+	_oval(root, Vector3(skull * 0.5, skull * 0.45, snout_len * 1.6), Vector3(0.0, -0.01, 0.2 + snout_len * 0.6), fur, 6, 2)   # the snout
+	_box(root, Vector3(0.04, 0.03, 0.03), Vector3(0.0, 0.0, 0.2 + snout_len * 1.4), dark)                     # the nose
+
+	for side in [-1.0, 1.0]:
+		_box(root, Vector3(0.025, 0.025, 0.015), Vector3(side * skull * 0.32, 0.07, 0.16 + skull * 0.42), dark)   # an eye
+
+		match group:
+			"antlered", "wide_antlered":
+				var base: Vector3 = Vector3(side * 0.06, 0.14, 0.14)
+				var tip: Vector3 = base + Vector3(side * (0.5 if group == "wide_antlered" else 0.3), 0.36, -0.04)
+				_rod(root, base, tip, 0.022, horn)
+
+				if group == "wide_antlered":
+					_box(root, Vector3(0.3, 0.14, 0.02), base.lerp(tip, 0.7), horn)   # a moose's broad palm
+				else:
+					for k in 3:
+						var from: Vector3 = base.lerp(tip, 0.3 + 0.25 * float(k))
+						_rod(root, from, from + Vector3(side * 0.03, 0.12, 0.04), 0.012, horn)
+			"tusked":
+				var root_at: Vector3 = Vector3(side * 0.05, -0.04, 0.2 + snout_len)
+				_rod(root, root_at, root_at + Vector3(side * 0.04, 0.08, 0.03), 0.015, horn)   # a tusk
+				_box(root, Vector3(0.04, 0.06, 0.02), Vector3(side * 0.08, 0.14, 0.14), fur)   # an ear
+			"bear":
+				_oval(root, Vector3(0.07, 0.07, 0.03), Vector3(side * 0.1, 0.16, 0.12), fur, 6, 2)   # a round ear
+			_:
+				_rod(root, Vector3(side * 0.06, 0.1, 0.14), Vector3(side * 0.08, 0.22, 0.12), 0.05 if group == "wolf" else 0.04, fur)   # a pointed ear
+
+				if group == "short_snout":
+					_rod(root, Vector3(side * 0.08, 0.22, 0.12), Vector3(side * 0.08, 0.27, 0.12), 0.008, dark)   # a lynx's ear tuft
+
+
 # A whole ellipsoid `size` across (x, y, z), centred at `at`. Few segments: the look's triangle cap (test_look_table, 300).
 static func _oval(parent: Node3D, size: Vector3, at: Vector3, material: StandardMaterial3D, segments: int = 8, rings: int = 3) -> void:
 	var mesh: MeshInstance3D = MeshInstance3D.new()

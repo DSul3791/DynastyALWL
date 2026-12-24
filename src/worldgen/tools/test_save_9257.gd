@@ -15,7 +15,7 @@ const SkillWeb := preload("res://src/shared/skill_web.gd")
 const Rules := preload("res://src/shared/placement_rules.gd")
 const FIXTURE := "res://src/worldgen/tools/save_fixtures/build_9257"
 const DIR := "user://test_save_9257"
-const NEW_SKILLS := ["hand_to_hand", "spear", "stealth", "archery", "cooking", "swimming"]   # skills.json skills added since 9257
+const NEW_SKILLS := ["hand_to_hand", "spear", "stealth", "archery", "cooking", "swimming", "riding"]   # skills.json skills added since 9257
 
 var failures: int = 0
 

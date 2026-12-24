@@ -84,14 +84,14 @@ func blow(t: Dictionary, g: Dictionary, have: float) -> float:
 	var near: Array = _inside(t).filter(func(p): return Vector2(p[1].x, p[1].z).distance_to(gate) <= float(dc.get("brace_m", 3.0)))
 	near.sort_custom(func(a, b): return Vector2(a[1].x, a[1].z).distance_to(gate) < Vector2(b[1].x, b[1].z).distance_to(gate))
 	near = near.slice(0, int(dc.get("brace_max", 3)))
+	var guards: int = _guards_at(t, gate, int(dc.get("brace_max", 3)) - near.size())   # the town guards by the gate brace too, after the players (design/GATE_GUARDS_PLAN.md)
+	var counts: float = 1.0 / (1.0 + near.size() + guards)
 
 	if near.is_empty():
-		return 1.0
-
-	var counts: float = 1.0 / (1.0 + near.size())
+		return counts   # guards only: no points, no mend (weapon in hand, no hammer), nobody to tell
 
 	for p in near:
-		_add(rec, int(p[0]), (1.0 - counts) / near.size())
+		_add(rec, int(p[0]), (1.0 - counts) / (near.size() + guards))   # a player's per-head share of what the bracers save
 
 	var mended: float = 0.0
 	var now: float = town._now()
@@ -109,6 +109,32 @@ func blow(t: Dictionary, g: Dictionary, have: float) -> float:
 			town.items._say(int(p[0]), "The gate holds: %d of %d." % [maxi(int(have + counts - mended), 0), int(w.cfg().get("gate_blows", 24)) if w != null else 24])
 
 	return counts - mended
+
+
+# The town guards standing (not knocked out) within brace_m of the gate, at most room (the gate guards at night, town_walls.gd gate_post). A
+# guard braces as a player does (the same 1 / (1 + bracers)); he earns no thanks points (wages pay him).
+func _guards_at(t: Dictionary, gate: Vector2, room: int) -> int:
+	if room <= 0 or town.npcs == null:
+		return 0
+
+	var reach: float = float(cfg().get("brace_m", 3.0))
+	var ring: Dictionary = t.get("wall_ring", {})
+	var c: Vector2 = Vector2(float(ring.get("c", [0.0, 0.0])[0]), float(ring.get("c", [0.0, 0.0])[1]))
+	var r_in: float = float(ring.get("r_in", 0.0))
+	var n: int = 0
+
+	for sid in t.get("staff", []):
+		if str(town.staff.get(str(sid), {}).get("role", "")) != "guard" or not (town.npcs.npcs as Dictionary).has(str(sid)):
+			continue
+
+		var npc: Dictionary = town.npcs.npcs[str(sid)]
+
+		var at: Vector2 = Vector2(npc["pos"].x, npc["pos"].z)
+
+		if float(npc.get("out_s", 0.0)) <= 0.0 and at.distance_to(gate) <= reach and at.distance_to(c) < r_in:   # inside the ring, as players (_inside): one fighting outside does not brace
+			n += 1
+
+	return mini(n, room)
 
 
 # A bracer's mend: hammer in hand, a log in his pack, not in the last mend_s. The blows it takes off.
@@ -221,6 +247,7 @@ func thank(t: Dictionary, n: int, won: bool) -> int:
 	var paid: int = 0
 	var names: Array = []
 	var held: Dictionary = t.get("defenders", {})
+	var shown_of: Dictionary = t.get("defender_names", {})   # key -> shown name, for the board (never the key itself on show)
 
 	for key in rows:
 		var peer: int = int(rows[key][1])
@@ -237,13 +264,32 @@ func thank(t: Dictionary, n: int, won: bool) -> int:
 		town.items.add_rep(peer, "town:%s" % str(t["id"]), 2 if pts >= float(dc.get("star_pts", 5.0)) else 1)
 		town.items._say(peer, line)
 		var shown: String = str(name_of.call(peer)) if name_of.is_valid() else ""
+
+		if shown != "":
+			shown_of[key] = shown
 		names.append((shown if shown != "" else "a defender") + (" (%s)" % title if title != "" else ""))
 
 	t["defenders"] = held
+	t["defender_names"] = shown_of
 	t["funds_copper"] = int(t["funds_copper"]) - paid
 	town._dirty = true
 	town._log(t, "%s %s the wall against %d goblins; the town thanks them with %d copper" % [", ".join(names), "defended" if won else "held", n, paid])
 	return paid
+
+
+# The job board's Notices (town_board.gd notices): the board_top defenders by raids held, by shown name (one with no shown name is left out).
+func board_lines(t: Dictionary) -> Array:
+	var held: Dictionary = t.get("defenders", {})
+	var shown_of: Dictionary = t.get("defender_names", {})
+	var keys: Array = held.keys().filter(func(k): return str(shown_of.get(k, "")) != "")
+	keys.sort_custom(func(a, b): return int(held[a]) > int(held[b]) or (int(held[a]) == int(held[b]) and str(shown_of[a]) < str(shown_of[b])))
+	var rows: Array = []
+
+	for k in keys.slice(0, int(cfg().get("board_top", 3))):
+		var title: String = _title(int(held[k]))
+		rows.append("%s%s, %d %s" % [str(shown_of[k]), (" (%s)" % title) if title != "" else "", int(held[k]), "raid" if int(held[k]) == 1 else "raids"])
+
+	return [] if rows.is_empty() else ["Defenders of the wall: " + "; ".join(rows) + "."]
 
 
 # The title for this many raids held: [[raids, title]] in titles, the highest reached; "" below the first.

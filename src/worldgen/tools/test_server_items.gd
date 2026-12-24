@@ -740,6 +740,9 @@ func _init() -> void:
 	var made: int = f.inventory_of(1).count_of(f.table.number_of("roast_meat")) - roast_before
 	check(made == 1, "a lit fire roasts one raw meat (%d roast)" % made)
 	f._last_eat.clear()
+	f.vitals_of(1)["fed"] = 1000.0   # room in the stomach: the meals above used the overeat allowance (survival audit 22 Dec 2026)
+	f.vitals_of(1).erase("over_kcal")
+	f.vitals_of(1).erase("over_fed")
 
 	for sl in range(ck_inv.slot_count):
 		if ck_inv.numbers[sl] == meat_n:
@@ -1335,6 +1338,21 @@ func _init() -> void:
 
 	m.send_notice = Callable()
 	m.edits_near = Callable()
+	digs.clear()
+	fills.clear()
+	# A town crew's Level (NPC same rules, Dave 23 Dec 2026): a fill is paid from the crew's soil, a cut adds to it (the ground: 10.0, 10.4 past x 6.5).
+	var crew_soil: Dictionary = {"have": 0}
+	var crew_spot: Array = [Vector2.ZERO]
+	check(m.crew_level(Vector3(-60.0, 10.2, 0.0), crew_spot, 10.2, 4, crew_soil) == 0 and fills.is_empty() and bool(crew_soil["short"]), "a crew with no soil fills nothing and says it is short")
+	check(m.crew_level(Vector3(60.0, 10.2, 0.0), crew_spot, 10.2, 4, crew_soil) >= 1 and not digs.is_empty() and int(crew_soil["have"]) >= 1 and not bool(crew_soil["short"]), "a crew's cut adds the soil dug out (%d)" % int(crew_soil["have"]))
+	var crew_had: int = int(crew_soil["have"])
+	check(m.crew_level(Vector3(-60.0, 10.2, 0.0), crew_spot, 10.2, 4, crew_soil) >= 1 and fills.size() >= 1 and int(crew_soil["have"]) < crew_had, "then its fill spends that soil (%d of %d)" % [int(crew_soil["have"]), crew_had])
+	# A cut in sand gives sand, as a player's cut (_level_cut_item): it does not go into the crew's soil.
+	mat[0] = "sand"
+	var soil_was: int = int(crew_soil["have"])
+	check(m.crew_level(Vector3(60.0, 10.2, 0.0), crew_spot, 10.2, 4, crew_soil) >= 1 and int(crew_soil["have"]) == soil_was and crew_soil.has("got")
+		and int(crew_soil["got"][0]) == m.table.number_of("sand") and int(crew_soil["got"][1]) >= 1, "a crew's cut in sand gives sand, not soil (%s)" % str(crew_soil.get("got", [])))
+	mat[0] = "loam"
 	digs.clear()
 	fills.clear()
 	m.report_position(1, Vector3(5.0, 10.0, 0.0))

@@ -89,6 +89,32 @@ func _init() -> void:
 	check(not CreatureSounds.KINDS.has("goblin_raider") and not CreatureSounds.PAIN.has("goblin_raider") and sounds.mood_for("goblin_raider", 2) == "", "no voice: no chatter, cry or scream (Dave 12 Dec 2026)")
 	sounds.free()
 
+	# 1b. A blow comes after a wind-up in reach (animals audit 4: it landed before the player's screen showed the lunge): a player who steps
+	# out of reach during it is not hit; one who stays is.
+	blows.clear()
+	var wa = make()
+	player(0.0, 0.0)
+	var wbid: int = wa.raiders.spawn_band(60.0, 0.0, 1, 5)
+	var winder: Dictionary = {}
+
+	for _k in 1200:
+		wa.raiders.tick(0.05)
+
+		for m in members(wa, wbid):
+			if m.has("wind"):
+				winder = m
+
+		if not winder.is_empty():
+			break
+
+	check(not winder.is_empty() and blows.is_empty(), "a goblin in reach winds up before its blow (%d blows before)" % blows.size())
+	players[0]["pos"] = Vector3(players[0]["pos"].x + (players[0]["pos"].x - winder.get("pos", Vector3.ZERO).x) * 3.0, GROUND, players[0]["pos"].z + (players[0]["pos"].z - winder.get("pos", Vector3.ZERO).z) * 3.0)
+	run(wa, 0.7, 0.05)
+	check(blows.is_empty(), "stepping out of reach during the wind-up: no blow (%d)" % blows.size())
+	run(wa, 20.0, 0.05)
+	check(blows.size() > 0, "standing in reach, the blows still land (%d)" % blows.size())
+	blows.clear()
+
 	# 2. A hurt one flees; two killed and the rest run; out of sight they are gone.
 	var one: Dictionary = members(a, bid)[0]
 	a.damage(int(one["id"]), 3.0, 1)
@@ -394,6 +420,43 @@ func _init() -> void:
 		run(tw, 900.0)
 		check(not tw.raiders.bands.has(wb) and ends.size() == 1 and str(ends[0][1]) == ("held" if case == "held" else "lost"), "%s: the end is %s (%s)" % [case, "held" if case == "held" else "lost", str(ends)])
 
+	# 11. Defend the town: a player's hit or kill on a goblin of the band at a walled town goes to the town (raid_info "credit").
+	var credits: Array = []
+	wall["credit"] = func(peer: int, kill: bool) -> void: credits.append([peer, kill])
+	gate["shut"] = true
+	force_at[0] = 1000000
+	hour = 0.0
+	tw.raiders._last_town_raid.clear()
+	tw.raiders.dens.clear()
+	tw.raiders._maybe_town_band(players)
+	var cb: int = tw.raiders.bands.keys()[0] if not tw.raiders.bands.is_empty() else 0
+	var cm: Array = members(tw, cb)
+	check(cm.size() >= 3, "a band at the walled town (%d)" % cm.size())
+
+	if cm.size() >= 4:   # a wind-up at a player who then goes behind the wall: the target is the gate now; the wound-up blow is dropped
+		var wm: Dictionary = cm[3]
+		wm["lunge"] = true
+		wm["wind"] = 0.3
+		wm.erase("linger")
+		tw.raiders._raid_step(tw.raiders.bands[cb], wm, 3, cm.size(), {"peer": 0, "pos": (wm["pos"] as Vector3) + Vector3(3.0, 0.0, 0.0)}, 0.1, players)   # within strike_m, out of reach
+		check(not wm.has("wind"), "a wind-up at a player does not carry over to a blow on the gate")
+		wm.erase("lunge")
+
+	if cm.size() >= 3:
+		tw.damage(int(cm[0]["id"]), 3.0, 4)
+		check(credits == [[4, false]], "a hurt goblin: a hit for the player who hurt it (%s)" % str(credits))
+		tw.damage(int(cm[0]["id"]), 0.5, 4)
+		check(credits.size() == 1, "a second wound on the fleeing goblin earns nothing more (no farming) (%s)" % str(credits))
+		tw.damage(int(cm[0]["id"]), 100.0, 4)
+		check(credits.size() == 2 and credits[1] == [4, true], "hurt, then killed: a kill for him too (%s)" % str(credits))
+		tw.damage(int(cm[1]["id"]), 100.0, 5)   # one blow (server_animals.damage passes the killer)
+		check(credits.size() == 3 and credits[2] == [5, true], "killed at one blow: the killer gets it (%s)" % str(credits))
+		tw.damage(int(cm[2]["id"]), 1.0, 6)
+		var bled: Dictionary = cm[2]
+		bled["hp"] = 0.0001
+		bled["bleed"] = 10.0
+		tw.bleed(bled, 1.0)
+		check(credits.size() == 4 and credits[3] == [6, true], "hurt (the band already routed by two kills: no hit), then bled out: the one who hurt it gets the kill (%s)" % str(credits))
 
 	print("test_goblin_raiders: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
 	quit(1 if failures > 0 else 0)

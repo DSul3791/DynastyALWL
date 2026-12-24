@@ -35,6 +35,9 @@ extends Node
 #   --shot-sway         let the drawn bow's sway turn the camera as in play (terrain_client shot_sway): the rig's shot_lock otherwise holds the view still
 #   --shot-flora-gap=M  metres between the plants of a --flora row (default 1.5; trees 15); a --flora row also hides the NPCs
 #   --shot-nograss      hide the grass; --shot-right puts the third-person camera on the body's right (look rig)
+#   --shot-ride=horse   (or donkey; the server needs --open-admin) G1 riding: once landed, one is spawned 2 m ahead, tamed, saddled and mounted by
+#                       the real taming code (ACT_ADMIN_RIDE), then ridden RIDE_WALK_M on at its walk; the pictures follow. One spot per ride run. Side view:
+#                       look_rig.sh --cam right --dist 5. On a kept server each run leaves a tame animal and a Food bowl
 #   --shot-ready=held   a held-item picture (look rig --give/--item): no fixed waits. The first shot starts once the ground under the player is in
 #                       (--shot-wait is only the most it waits); the item is given as soon as the pack arrives and held as soon as it is in
 #                       it; the settle ends once the voxel engine has no work left and the
@@ -123,6 +126,10 @@ var skill_set: String = ""      # --shot-skill=SKILL:VALUE: an admin skill set 6
 var _skill_sent: bool = false
 var mine_shot: String = ""      # --shot-mine=open|done[-vein]: a Mine shaft section laid into the ground 1 m ahead once the body has landed, its roof under the ground at its far end (the rig's server is open admin), grass and plants hidden, the views on it; open (its green guide) or dug out with its timbers; -vein lays it along the nearest mine vein the client holds, beside it, its middle height on the line (the ore colour on its side wall)
 var _mine_sent: bool = false
+var ride_kind: String = ""      # --shot-ride=horse|donkey (G1 riding): spawned 2 m ahead, tamed, saddled and mounted by the real code, ridden RIDE_WALK_M on
+var _ride: Dictionary = {}      # the ride's progress: sent_msec, fwd, from (the spot it set off from)
+const RIDE_WALK_M := 6.0
+const RideRules := preload("res://src/shared/ride_rules.gd")
 const FX_ONLY_ON := {"splashes": "hard open ground (rock, gravel, sand; turf a tenth as much)", "worn_earth": "bare ground, not meadow turf", "grass_reach": "meadow turf", "side_projections": "slopes and rock faces"}   # looks the ground check can only judge where they show
 var ground_check: bool = false  # --shot-ground-check: each live ground look (wet, snow, cloud shadows, puddles, splashes, caustics, worn earth, the grass's reach, side projections, summit snow, bog rust, waterfall damp) set off and on in turn on the ground already drawn, the changed pixels counted: PASS proves it reaches every chunk (ground_material.gd GLOBALS)
 var _ground_check_set: bool = false
@@ -381,6 +388,8 @@ func setup(owner_client, args: Array) -> void:
 			no_grass = true
 		elif argument.begins_with("--shot-mine="):
 			mine_shot = argument.trim_prefix("--shot-mine=")
+		elif argument.begins_with("--shot-ride="):
+			ride_kind = argument.trim_prefix("--shot-ride=")
 			no_plants = true      # a subject shot: no lavender clump or bush in front of the mouth
 			no_grass = true
 		elif argument == "--shot-piece-views":
@@ -792,6 +801,52 @@ func _process(delta: float) -> void:
 			add_child(lamp)
 			lamp.global_position = mouth + flat * MINE_LEN_M * 0.5 + Vector3(0.0, 1.9, 0.0)
 			print("shot runner: mine shaft inside views at %s (along) and %s (side wall), a lamp at the middle" % [str(along_at), str(wall_at)])
+
+	if not admin_text and client.items != null and client.items.get("goal_placard") != null and (client.items.goal_placard as Control).visible:
+		(client.items.goal_placard as Control).visible = false   # a picture shows the scene, not a Goal Achieved placard (Lane A on #2842: it covered both ride shots)
+
+	if ride_kind != "" and not _ground_steady and not _ride.has("sent_msec") and not bool(_ride.get("done", false)) and now - client.connected_msec > 60000:
+		_ride["done"] = true
+		print("shot runner: WARN ride: no steady ground after 60 s, no ride asked for; pictures taken on foot")
+
+	if ride_kind != "" and _ground_steady and now - client.connected_msec > 10000 and not bool(_ride.get("done", false)):
+		var fwd: Vector3 = -client.body.global_transform.basis.z
+		fwd = Vector3(fwd.x, 0.0, fwd.z).normalized()
+
+		if not _ride.has("sent_msec"):
+			var at: Vector3 = client.body.global_position + fwd * 2.0
+			var gy: float = _ground(at.x, at.z)
+			at.y = client.body.global_position.y - BODY_HALF_HEIGHT if is_nan(gy) else gy
+			client.items.net.inventory_action.rpc_id(1, Net.ACT_ADMIN_RIDE, 1 if ride_kind == "donkey" else 0, 0, 0, at)
+			_ride = {"sent_msec": now, "fwd": fwd}
+			print("shot runner: ride: a %s asked for at %s" % [ride_kind, str(at)])
+			return
+
+		if client.items.riding_id == 0:
+			if now - int(_ride["sent_msec"]) < 10000:
+				return   # the server spawns, tames, saddles and mounts it; the riding rpc comes back
+
+			print("shot runner: WARN ride: not mounted (after 10 s, or thrown off on the way; is the server --open-admin?); pictures taken on foot")
+			client.shot_run = false
+			client._walk_dir = Vector3.ZERO
+			client.run_speed = 0.0
+			_ride["done"] = true
+		elif not _ride.has("from"):
+			_ride["from"] = client.body.global_position
+			client.flying = false
+			client._walk_dir = _ride["fwd"]
+			client.run_speed = RideRules.pace(ride_kind, 1.0, false)   # its walk
+			client.shot_run = true
+			print("shot runner: ride: mounted animal %d; riding %.0f m on" % [client.items.riding_id, RIDE_WALK_M])
+			return
+		elif Vector2(client.body.global_position.x - (_ride["from"] as Vector3).x, client.body.global_position.z - (_ride["from"] as Vector3).z).length() < RIDE_WALK_M and now - int(_ride["sent_msec"]) < 30000:
+			return
+		else:
+			client.shot_run = false
+			client._walk_dir = Vector3.ZERO
+			client.run_speed = 0.0
+			_ride["done"] = true
+			print("shot runner: ride: rode %.1f m; pictures next" % Vector2(client.body.global_position.x - (_ride["from"] as Vector3).x, client.body.global_position.z - (_ride["from"] as Vector3).z).length())
 
 	if ground_check and not _ground_check_set and _ground_steady and now - client.connected_msec > 10000:
 		_ground_check_set = true
@@ -2265,7 +2320,7 @@ func _side_view(walk: float) -> void:
 
 	# The rig's body flies (no floor), so the client's own pick was the air clip: legs mid-stride, "running on the spot" (Dave 17 Nov 2026). A body shot plays the
 	# clip a body on the ground would at that pace: standing still (walk 0) the idle, else the gait; a torch in the left hand keeps its carry pose.
-	if walk >= 0.0 and clip_name == "" and client._avatar != null:
+	if walk >= 0.0 and clip_name == "" and client._avatar != null and (client.items == null or client.items.riding_id == 0):   # a rider keeps the saddle clip (--shot-ride)
 		var carrying: bool = client.items != null and client.items.shoulder_id != ""
 		var clip: String = AvatarDriver.choose_clip(stance_index if stance_index >= 0 else StanceScript.STAND, walk, str(client._avatar.call("current")), carrying)
 		var player: AnimationPlayer = client._avatar.get("animation_player") as AnimationPlayer

@@ -596,6 +596,11 @@ static func clean_inst(raw: Variant, in_bag: bool = false) -> Dictionary:
 	if grams > 0:
 		out["g"] = mini(grams, 500000)   # a caught fish's own weight in grams (R-FISH-WEIGHT; carry_rules.gd fish_kg_delta)
 
+	var trophy: Variant = raw.get("trophy", [])
+
+	if typeof(trophy) == TYPE_ARRAY and (trophy as Array).size() == 4:   # a Trophy head (G10 slice 3): [animal, hunter, named beast, kill day]
+		out["trophy"] = [str(trophy[0]).left(32), str(trophy[1]).left(32), str(trophy[2]).left(32), int(trophy[3]) if typeof(trophy[3]) in [TYPE_INT, TYPE_FLOAT] else 0]
+
 	if _whole(raw, "out", 0) == 1:
 		out["out"] = 1   # a torch that went out (flame_rules.gd is_out; Dave 16 Nov 2026: it stays the same torch)
 
@@ -628,6 +633,19 @@ static func clean_inst(raw: Variant, in_bag: bool = false) -> Dictionary:
 			out["bag"] = rows
 
 	return out
+
+
+# A Trophy head's words (instance "trophy" [animal, hunter, named beast, kill day], G10 slice 3), for the open line and the tooltip:
+# "A deer. Taken by Ann on day 12", "Ironhide the bear. Taken by Ann on day 26", or with no hunter (a catch nobody killed) "A wolf".
+static func trophy_words(item_inst: Dictionary) -> String:
+	var t: Array = item_inst.get("trophy", [])
+
+	if t.size() != 4:
+		return ""
+
+	var animal: String = str(t[0]).replace("_", " ")
+	var words: String = ("%s the %s" % [str(t[2]), animal]) if str(t[2]) != "" else ("%s %s" % ["An" if "aeiou".contains(animal.left(1)) else "A", animal])
+	return words if str(t[1]) == "" else "%s. Taken by %s on day %d" % [words, str(t[1]), int(t[3])]
 
 
 # What an older save holds in a bag whose item no longer has bag slots (the Fibre - Backpack, Dave 1 Dec 2026: backpacks have no slots), as clean

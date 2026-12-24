@@ -115,7 +115,7 @@ func talk(peer: int, npc_id: String, what: String) -> String:
 	t["temple_book"] = book
 
 	if what == "sick":   # the healer's rounds (town_healer.gd): who is sick, where, and what they need
-		return town.healer.list_text(t) if town.get("healer") != null else "Nobody is sick today."
+		return town.healer.list_text(t, peer) if town.get("healer") != null else "Nobody is sick today."
 
 	if what == "meal":
 		var today: int = town._day(town._now())

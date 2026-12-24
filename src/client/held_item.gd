@@ -1174,6 +1174,14 @@ func _is_other_tool() -> bool:
 	return (kind in ["tool", "weapon", "container"] or is_arrow) and not _is_spear() and not _is_torch() and not _is_knife() and not _is_axe()
 
 
+const SNOWBALL_GAP_MS := 500   # the server's THROW_COOLDOWN_MS: a faster click draws no ball the server refuses
+var _snowball_msec: int = -100000
+
+
+func _is_snowball() -> bool:
+	return bool(_inv.table.entry(held_id()).get("snowball", false))
+
+
 func is_holdable(number: int) -> bool:
 	if number == 0:
 		return false
@@ -1181,7 +1189,7 @@ func is_holdable(number: int) -> bool:
 	var entry: Dictionary = _inv.table.entry(_inv.table.id_of(number))
 	# Food of ANY item kind can be held and eaten: the check is on THIS item (it used the currently held slot, so crab apples, a "material", could not be taken in hand
 	# unless something edible was already held: Dave, 31 Oct 2026).
-	return str(entry.get("kind", "")) in ["tool", "weapon", "placeable", "container"] or _inv.is_edible_item(number) or entry.has("pipe_m") or entry.has("fitting")   # a pipe, tap or drip head is laid from the hand
+	return str(entry.get("kind", "")) in ["tool", "weapon", "placeable", "container"] or _inv.is_edible_item(number) or entry.has("pipe_m") or entry.has("fitting") or bool(entry.get("snowball", false))   # a pipe, tap or drip head is laid from the hand
 
 
 # Food and small things with a stage-one look (data/items/looks.json) are carried in the palm, drawn as they lie on the ground.
@@ -1585,6 +1593,14 @@ func _placing_id() -> String:
 
 # A mouse button while playing. Returns true when it was used here.
 func mouse_button(button: int, pressed: bool) -> bool:
+	# A snowball (SNOWBALL_PLAN.md, 23 Dec 2026): left click throws it where the crosshair is; no aim hold, no jab, no strike.
+	if holding and _is_snowball():
+		if button == MOUSE_BUTTON_LEFT and pressed and Time.get_ticks_msec() - _snowball_msec >= SNOWBALL_GAP_MS:
+			_snowball_msec = Time.get_ticks_msec()
+			_throw()
+
+		return button == MOUSE_BUTTON_LEFT
+
 	if button == MOUSE_BUTTON_RIGHT and pressed and held_number() != 0 and _inv.edible_slot(held_slot):   # nothing to eat in a hand that steadies a log
 		_inv.eat_slot(held_slot)
 		return true
@@ -1856,18 +1872,34 @@ func _throw() -> void:
 	_arm_play("throw", 0.8)
 	var direction: Vector3 = -_camera.global_transform.basis.z
 	_send_seen()
+	var snowball: bool = _is_snowball()
+	var speed: float = float(_inv.table.entry(held_id()).get("throw_speed", THROW_SPEED))   # the server's speed for this item
 	_net.inventory_action.rpc_id(1, Net.ACT_THROW, held_slot, 0, 0, direction)
 	aiming = false
-	var node: Node3D = _make_spear_model()
+	var node: Node3D = _make_snowball_model() if snowball else _make_spear_model()
 	_root.add_child(node)
 	node.global_position = _camera.global_position + direction * 0.8
 	node.look_at(node.global_position + direction, Vector3.UP)
-	_flights.append({"node": node, "vel": direction * THROW_SPEED, "age": 0.0})
+	_flights.append({"node": node, "vel": direction * speed, "age": 0.0})
 
-	if _sound != null:
-		var landing: Vector3 = _predict_landing(node.global_position, direction * THROW_SPEED)
+	if _sound != null and not snowball:   # shortcut: a snowball flies silent until a soft throw clip exists
+		var landing: Vector3 = _predict_landing(node.global_position, direction * speed)
 		var material: String = "wood" if _tree_near.is_valid() and _tree_near.call(landing) else "soil"
-		_sound.spear.throw(node.global_position, landing, THROW_SPEED, material)
+		_sound.spear.throw(node.global_position, landing, speed, material)
+
+
+# A snowball in flight: a white ball, 8 cm across.
+func _make_snowball_model() -> Node3D:
+	var ball: MeshInstance3D = MeshInstance3D.new()
+	var mesh: SphereMesh = SphereMesh.new()
+	mesh.radius = 0.04
+	mesh.height = 0.08
+	var snow: StandardMaterial3D = StandardMaterial3D.new()
+	snow.albedo_color = Color(0.95, 0.96, 0.98)
+	snow.roughness = 1.0
+	mesh.material = snow
+	ball.mesh = mesh
+	return ball
 
 
 # The arrow seen leaving the bow and its thunk where it should come down: the server's flight (data/items/bow.json: power from the draw time,
@@ -1896,8 +1928,9 @@ func add_seen_flight(number: int, from: Vector3, velocity: Vector3, fire: bool) 
 		return
 
 	var id: String = _inv.table.id_of(number)
-	var arrow: bool = str(_inv.table.entry(id).get("kind", "")) != "weapon"
-	var node: Node3D = _make_arrow_model(number) if arrow else (look_tool_node(id) if BasicLook.has_look(id) and HELD_LOOK_TURN.has(str(BasicLook.entry(id).get("shape", ""))) else _make_arrow_model(number))
+	var snowball: bool = bool(_inv.table.entry(id).get("snowball", false))
+	var arrow: bool = str(_inv.table.entry(id).get("kind", "")) != "weapon" and not snowball
+	var node: Node3D = _make_snowball_model() if snowball else _make_arrow_model(number) if arrow else (look_tool_node(id) if BasicLook.has_look(id) and HELD_LOOK_TURN.has(str(BasicLook.entry(id).get("shape", ""))) else _make_arrow_model(number))
 	_root.add_child(node)
 	node.global_position = from + velocity.normalized() * 0.8
 
@@ -1913,12 +1946,12 @@ func add_seen_flight(number: int, from: Vector3, velocity: Vector3, fire: bool) 
 		glow.shadow_enabled = false
 		node.add_child(glow)
 
-	_flights.append({"node": node, "vel": velocity, "age": 0.0, "arrow": true})
+	_flights.append({"node": node, "vel": velocity, "age": 0.0, "arrow": not snowball})   # a snowball does not stick where it hits
 
 	# Heard as well as seen (23 Nov 2026, the coordinator's silent-sounds pass: another player's shot or throw made no sound): the bow's
 	# twang where it was loosed and the thunk where it comes down, or a thrown weapon's heave, its flight and its landing, as this
 	# player's own. A hit on an animal thuds through animal_hit for everyone already.
-	if _sound != null:
+	if _sound != null and not snowball:   # shortcut: a snowball flies silent until a soft throw clip exists
 		if arrow:
 			_sound.slots.play("bow_loose", from)
 			var landed: Array = _arrow_landing(node.global_position, velocity, SEEN_ARROW_RANGE_M)
@@ -4898,6 +4931,9 @@ func _stand_torch_upright() -> void:
 
 
 # The same for any torch `model` in `rig`'s left hand (another player's too: player_view.gd).
+const STOOD_META := "stood_upright"   # stand_torch marks the torch: it does not lie along the hand, so the hand does not close on it
+
+
 static func stand_torch(model: Node3D, rig: Node3D) -> bool:
 	var skel: Node3D = rig.get("skeleton") as Node3D if rig != null else null
 	var mount: Node3D = rig.get("hand_mount_l") as Node3D if rig != null else null
@@ -4920,6 +4956,7 @@ static func stand_torch(model: Node3D, rig: Node3D) -> bool:
 	var upright: Basis = Basis(across, shaft, across.cross(shaft).normalized())
 	var grip: float = float(model.get_meta("grip_y", GRIP_ALONG_Y["torch"])) * THIRD_CHOKE
 	model.global_transform = Transform3D(upright, mount.global_position + shaft * grip)
+	model.set_meta(STOOD_META, true)   # held upright off the hand's own line: the fingers stay open (dynasty_grip.gd holds; laptop check of QA #63, 24 Dec 2026)
 	var fist: Node3D = model.get_node_or_null(THIRD_FIST_NAME) as Node3D
 
 	if fist != null:

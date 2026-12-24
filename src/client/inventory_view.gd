@@ -1,4 +1,5 @@
 extends Node
+const RideRules := preload("res://src/shared/ride_rules.gd")
 const TOWN_BOARD_LABEL := "Town job board"   # the job board sign's name (town.json board.label)
 const PieceLook := preload("res://src/client/piece_look.gd")
 const BuildStamp := preload("res://src/shared/build_stamp.gd")
@@ -63,6 +64,7 @@ const YOUNG_BUSH_SCALE := 0.5   # Dave 11 Dec 2026: a blueberry's first summer, 
 const TrackLook := preload("res://src/client/track_look.gd")   # boot prints to a bandit camp's pit
 const KEY_FILE := "user://player_key.txt"
 const STUCK_ARROW_BACK_M := 0.22         # an arrow stuck in a tree: its middle this far (model metres) back from the hit along its flight, the point just in the bark
+const HIVE_HANG_M := 0.7              # a wild hive on its trunk is drawn this much lower than a loose look, so its combs hang round the row spot (review of #2969, 24 Dec 2026)
 const BASIC_DROP_SCALE := 1.8           # loose items with a stage-one look (basic_look.gd) are drawn this much bigger so they show in the grass
 const BIG_MODEL_M := 0.45                # a loose item model longer than this is drawn at its real size, not BASIC_DROP_SCALE (saddles, wheels, armour)
 const MAX_FIRE_LIGHTS := 32             # Dave 18 Nov 2026: a fire always lights its ground, at any distance; was 1 to 3 by quality, so a fire went dark once 3 nearer lights (fires, lanterns, lit stations) took the slots. Shadowless omnis, culled by the engine off screen
@@ -136,6 +138,8 @@ var cover_index                        # the client's Cover.Index: lean-to roofs
 var tool_event: Callable               # ("broke" | "repaired") when a tool in the pack wears out or is mended (sounds)
 var fill_event: Callable               # () when E at water put water into a container in the pack (the fill sound)
 var _block_next_msec: int = 0
+var boot_marks: Callable               # (mark id, [[Vector3, yaw degrees], ...]; [] when it goes): a lost traveller's boot prints to trail_signs
+var _world_lost: Dictionary = {}       # mark ids whose prints went to boot_marks
 var chest_event: Callable              # ("open" | "close" | "put" | "take", position) for the chest sounds
 var chest_mode: bool = false           # the panel on screen is a chest, not the pack and recipes
 var chest_inv                          # contents of the open chest (Inventory), from the server
@@ -290,6 +294,8 @@ var skill_rows: Array = []                  # [[skill index, working level, rust
 const InnerSettingsScript := preload("res://src/client/inner_voice_settings.gd")
 var inner_settings = InnerSettingsScript.new()   # Esc > Settings > Inner voice: hints and dialogue switches (inner_voice_settings.gd)
 var thought_event: Callable = Callable()     # (line id, kind) when the inner voice speaks: Sounds plays inner_voice/<line id>.ogg if it exists
+var thoughts_held: bool = false              # QA #208: true while the Joining window shows; inner voice lines wait and play once the player has landed
+var _held_thoughts: Array = []               # [line id, text, kind] held while thoughts_held
 var _thought_label: Label
 var _thought_until_msec: int = 0
 var worn: PackedInt32Array = PackedInt32Array()   # item number per worn position (clothing.json worn, "slot:layer"), 0 = nothing (protocols 40, 107)
@@ -341,6 +347,7 @@ var plant_hint: String = ""            # set by the harvest prompt (harvest.gd)
 var _crafting: int = 0                # recipe at the head of the server's queue (0 none); the work sounds follow it
 var craft_entries: Array = []          # the server's crafting queue: [[recipe, crafts left], ...], head first
 var _craft_head_end_msec: int = 0      # when the head craft finishes (from the server's time left)
+var _craft_wait: int = 0               # why the head craft waits (server_items CRAFT_WAIT_*; 0 = it runs): craft_queue.gd shows it in place of the countdown
 var _queue_box: VBoxContainer
 var _queue_head_button: Button
 var _queue_next_msec: int = 0
@@ -399,6 +406,11 @@ func setup(terrain_net, hud_layer: CanvasLayer, world_root: Node3D, player_posit
 	net.craft_stock_received.connect(_on_craft_stock)
 	net.cart_pull_received.connect(func(id: int, pace_dms: int): pulling_id = id; pull_pace_mps = float(pace_dms) / 10.0)
 	net.raft_captain_received.connect(func(id: int): captain_raft_id = id)
+	net.riding_received.connect(func(id: int):
+		riding_id = id
+		if id == 0:
+			RideRules.blown = false)   # G1 riding (protocol 199): terrain_client rides it; off the animal, nothing is blown
+	net.ride_wind_received.connect(func(ok: bool): RideRules.blown = not ok)   # G1 riding 2 (protocol 200): a blown animal only walks (RideRules.pace)
 	net.sharpening_received.connect(func(how: int, slot: int): sharpen_how = how; sharpen_slot = slot)
 	net.items_moved_received.connect(_on_items_moved)
 	net.logs_moved_received.connect(_on_logs_moved)
@@ -712,6 +724,9 @@ func register_interactable(interactable_name: String, priority: int, probe: Call
 func current_interaction() -> Dictionary:
 	if captain_raft_id != 0:   # at the tiller: E only lets go (LOG_RAFT.md 5.3)
 		return {"kind": "structure", "prompt": "Press E to let go of the tiller (W and S: sail, A and D: steer, X: anchor)", "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_RAFT, 0, RAFT_LEAVE, 0, Vector3.ZERO)}
+
+	if riding_id != 0:   # in the saddle: E only gets off (G1 riding, PLAN.md rule 6)
+		return {"kind": "structure", "prompt": "Press E to get off (W: walk, Shift: canter, A and D: turn)", "tap": func(): net.animal_act.rpc_id(1, Net.ANIMAL_RIDE, riding_id, "dismount")}
 
 	if pulling_id != 0:   # both hands on the handle: E only lets go (catalog Phase 10)
 		return {"kind": "structure", "prompt": "Press E to let go of the %s" % str(_structure_by_state(int(_world.get(pulling_id, {}).get("state", -1))).get("vehicle", {}).get("noun", "cart")), "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_CART, 0, CART_RELEASE, 0, Vector3.ZERO)}
@@ -1329,6 +1344,9 @@ func _probe_structure_for(id: int) -> Dictionary:
 	if str(_world[id].get("label", "")) == TOWN_BOARD_LABEL and not _is_chest(state):   # the town's job board (Work Bulletin, town_board.gd): E opens its page of jobs in the talk window
 		return {"prompt": "Press E to read the town's job board", "tap": func(): net.npc_talk.rpc_id(1, "board:%d" % id, -1)}
 
+	if str(_structure_by_state(state).get("item", "")) == "clan_map":   # the Clan map on the wall (QA #211, clan_map.gd): E opens its page in the talk window
+		return {"prompt": "Press E for the clan map (hold E to take it down)", "tap": func(): net.npc_talk.rpc_id(1, "clanmap:%d" % id, -1), "hold": take_down}
+
 	if _is_chest(state) and bool(_structure_by_state(state).get("stall", false)):   # R-TRADE-SALES-STALL: the server opens the store for its owner, the sale list for anyone else
 		var stall_name: String = str(_world[id].get("label", ""))
 		return {"prompt": "Press E to see what %s sells (hold E to take it down)" % (stall_name if stall_name != "" else "the stall"), "tap": func(): _ask_open(id), "hold": take_down}
@@ -1371,6 +1389,9 @@ func _probe_structure_for(id: int) -> Dictionary:
 				request_sleep(1)   # E on a bed lies down and sleeps, no Z hold (Dave 7 Dec 2026, QA #64); the server's own checks (rain, wet, rested) still say no
 
 		return bed
+
+	if str(station_def.get("comfort", "")).ends_with("table") and str(station_def.get("use", "")) == "":   # a table: E opens dice between players (inn_games.gd, G17 slice 3a), hold E takes it down
+		return {"prompt": "Press E for dice at this table (hold E to take it down)", "tap": func(): net.npc_talk.rpc_id(1, "dice:%d" % id, -1), "hold": take_down}
 
 	if str(station_def.get("use", "")) == "sit":   # a seat (docs/COMFORT_DESIGN.md 10.3; Dave 5 Nov 2026 "we need a sitting on a chair action"): E sits on it, hold E takes it down
 		if on_seat.is_valid() and bool(on_seat.call()):   # sitting already: E gets up (Dave 12 Dec 2026: "sit in the chair and stay there until I press E again")
@@ -3045,6 +3066,7 @@ const GLIDE_RATE := 10.0  # per second: a moved cart covers most of the way to i
 var pulling_id: int = 0          # cart_pull: the cart this player holds the handle of, 0 none
 var raft_ids: Dictionary = {}    # world id -> true: the Log rafts this client has been sent (gone ones are dropped where they are read)
 var captain_raft_id: int = 0     # raft_captain: the Log raft whose tiller this player holds, 0 none (terrain_client sails it)
+var riding_id: int = 0           # riding (protocol 199): the animal this player rides, 0 none (terrain_client rides it, animal_view draws it under the body)
 var pull_pace_mps: float = 0.0   # and its pace: the walk is capped there (terrain_client)
 var _gliding: Dictionary = {}    # world id -> true while its node is still on the way to its place
 var sharpen_how: int = 0         # sharpening (protocol 186): the player's own sharpening job, 0 none, 1 whetstone, 2 grindstone (status strip, sound)
@@ -3573,6 +3595,15 @@ func held_container_slot() -> int:
 func held_container_has_room() -> bool:
 	var slot: int = held_container_slot()
 	return slot >= 0 and inventory.wear[slot] < container_cap(slot)
+
+
+# A water container anywhere in the pack with room (QA #187: at open water, once you have drunk your fill, the server fills it).
+func pack_container_has_room() -> bool:
+	for slot in inventory.slot_count:
+		if container_cap(slot) > inventory.wear[slot]:
+			return true
+
+	return false
 
 
 func held_container_has_water() -> bool:
@@ -4175,6 +4206,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				_note_crop(id, row)
 				_note_bin(id, row, state)
 				_note_load(id, state)
+				_note_head(id, row, state)
 				var site_now: Variant = (row[5] as Dictionary).get("site") if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else null
 				var site_was: Variant = _world[id].get("site")
 
@@ -4292,6 +4324,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			_note_crop(id, row)
 			_note_bin(id, row, state)
 			_note_load(id, state)
+			_note_head(id, row, state)
 
 			if site_extra != null:
 				pass   # a site is walked through and climbed by nobody until it is finished
@@ -4360,7 +4393,11 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 
 			node.position = row[3]
 
-			if fire_extra.get("tracks") is Array:
+			if fire_extra.get("tracks") is Array and bool(fire_extra.get("lost", false)) and boot_marks.is_valid():   # a lost traveller's prints: trail_signs draws them, seen by Tracking (LOST_TRAVELLERS_PLAN.md)
+				var at: Vector3 = row[3]
+				boot_marks.call(id, (fire_extra["tracks"] as Array).filter(func(t): return t is Array and (t as Array).size() == 4).map(func(t): return [at + Vector3(float(t[0]), float(t[1]), float(t[2])), float(t[3])]))
+				_world_lost[id] = true
+			elif fire_extra.get("tracks") is Array:
 				node.add_child(TrackLook.make(fire_extra["tracks"]))
 			light = node.get_node_or_null("Light")
 
@@ -4383,7 +4420,11 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 
 		if state == 0 and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("hive"):
 			_world[id]["hive"] = true   # a wild hive on a tree trunk (wild bees, Dave 18 Dec 2026): it hangs where it is, never snapped down; bees about it
-			node.add_child(_hive_bees())
+			var bees: Node3D = _hive_bees()
+			bees.position.y = 0.2   # about the combs' middle (comb_hive rises from its origin)
+			node.add_child(bees)
+			node.rotation.y = -float((row[5] as Dictionary).get("rot_y", 0.0))   # its back (-x, basic_look "comb_hive") on the bark: the server hangs it at Vector2.from_angle(rot_y) off the trunk, in x and z
+			node.position.y -= HIVE_HANG_M   # the combs rise from the mesh origin (so a dropped hive lies on the ground); hung, they hang round the row spot, where E aims
 
 		if state == 0 and _is_log(int(row[1])) and int(row[2]) >= 2:
 			_world[id]["log_pile"] = true   # a log pile (LogPile): lies still along its first log's turn, drawn by _refresh_pile
@@ -4403,6 +4444,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		if state != 0 and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("camp"):
 			_world[id]["camp"] = true   # Edda and Hob's fire (PROTOCOL.md, world-item rows): no prompt, no store, no burn time
 			_world[id]["bandits"] = int((row[5] as Dictionary)["camp"]) == 2   # a bandit camp's fire (docs/design/BANDIT_CAMPS.md)
+			_world[id]["star"] = int((row[5] as Dictionary)["camp"]) == 3   # G15 slice 3: the fire where a star fell
 			_world[id]["marks"] = bool((row[5] as Dictionary).get("marks", false))   # its boot prints off the road (stage 3), no fire
 
 		prof["loose_mesh"] = int(prof.get("loose_mesh", 0)) + Time.get_ticks_usec() - t_d
@@ -4984,6 +5026,16 @@ func _note_platter(id: int, row: Array, state: int) -> void:
 	var extra: Dictionary = row[5] if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else {}
 	_world[id]["board"] = int(extra.get("board", 0))
 	_world[id]["portions"] = int(extra.get("portions", 0))
+
+
+# A Head mount's head (G10 slice 3): the row extras sp (its animal) and named draw it under the look's Load node; a changed head is drawn again.
+func _note_head(id: int, row: Array, state: int) -> void:
+	var node: Variant = _world.get(id, {}).get("node")
+
+	if not (node is Node3D) or not bool(_structure_by_state(state).get("trophy", false)) or row.size() <= 5 or typeof(row[5]) != TYPE_DICTIONARY:
+		return
+
+	PieceLook.show_head(node, str(row[5].get("sp", "")), bool(row[5].get("named", false)))
 
 
 # The Log sleigh's load (structures.json max_units, Dave 4 Dec 2026, R-HAUL-SLEIGHS): as many of its logs shown as the server's fill says it holds.
@@ -6164,7 +6216,7 @@ func _roll_tick(delta: float, now: int) -> void:
 			for id in _rows_near(here, ROLL_TRIGGER_M):
 				var entry: Dictionary = _world[id]
 
-				if int(entry["state"]) != 0 or entry.get("log", false) or entry.get("pile", false) or int(entry["count"]) > 5 or _rolling.has(id) or _gliding.has(id) or _falling.has(id) or (entry["node"] as Node3D).has_meta("rest_dy"):   # an item model (rest_dy) is made lying as it should and is not kicked over (Lane A pictures 12 Dec 2026: boots soles up); a log is a body in the server's physics (pushed by walking into it, walker_logs); a falling piece is moved by _swing_down
+				if int(entry["state"]) != 0 or entry.get("log", false) or entry.get("pile", false) or int(entry["count"]) > 5 or _rolling.has(id) or _gliding.has(id) or _falling.has(id) or entry.has("hive") or (entry["node"] as Node3D).has_meta("rest_dy"):   # an item model (rest_dy) is made lying as it should and is not kicked over (Lane A pictures 12 Dec 2026: boots soles up); a log is a body in the server's physics (pushed by walking into it, walker_logs); a falling piece is moved by _swing_down
 					continue
 
 				var apart: Vector2 = Vector2(entry["pos"].x - here.x, entry["pos"].z - here.z)
@@ -6369,6 +6421,10 @@ func _forget(id: int) -> void:
 		_queue_chimney_refit()
 
 	entry["node"].queue_free()
+
+	if _world_lost.erase(id) and boot_marks.is_valid():
+		boot_marks.call(id, [])   # a lost traveller's prints go with their mark
+
 	var in_step: bool = _close_size == _world.size()
 	_world.erase(id)
 	_close_unfile(id)
@@ -6623,6 +6679,7 @@ func _on_favourites(flags: PackedByteArray) -> void:
 		inventory.set_fav(i, flags[i] == 1)
 
 	_queue_refresh()   # the blue box shows at once: a toggle changes no slot, so nothing else redraws
+	refresh_hotbar()   # ... on the hotbar too (client audit 23 Dec 2026: the queued refresh redraws the hotbar only after a slot message)
 
 
 # A bulk button's answer as a parchment toast, and each container that took something glows warm a moment (look doc section 9).
@@ -8673,6 +8730,12 @@ func _on_died(cause: String, _spawn: Vector3) -> void:
 	if cause == "cave-in survived":
 		return   # dug out alive: the cave-in sequence plays and the server says what happened (death.json stop_at_1)
 
+	for _i in 4:   # the body moved: a chest, trade or other screen left open would show what is far away now and keep the keys from walking
+		if not screen_open():
+			break
+
+		close()
+
 	# The cave-in has its own long sequence (cavein_death.gd). Passed out from cold or water: the server's waking stage brings the sight
 	# back (strain state 3, R-CORE-PASS-OUT), so no fade of its own here.
 	if cause != "cave-in" and cause != "passed out":
@@ -8754,11 +8817,32 @@ func _on_thought(line_id: String, text: String, kind: String) -> void:
 	if not inner_settings.allows(kind):
 		return      # the player switched this kind of line off (the symptom message itself is not a line of the voice)
 
+	if thoughts_held:
+		_held_thoughts.append([line_id, text, kind])   # QA #208: not under the Joining window; release_thoughts plays it on landing
+		return
+
 	_thought_label.text = "(%s)" % KeyBindings.localize(text)   # hints from the server name the default keys ("press E to drink"): show the bound ones (#319)
 	_thought_until_msec = Time.get_ticks_msec() + 5500
 
 	if thought_event.is_valid():
 		thought_event.call(line_id, kind)
+
+
+# The player has landed (the Joining window closed): the held inner voice lines play now, one every THOUGHT_GAP_S, with their subtitles.
+const THOUGHT_GAP_S := 6.0
+
+func release_thoughts() -> void:
+	thoughts_held = false
+	var lines: Array = _held_thoughts
+	_held_thoughts = []
+
+	for i in lines.size():
+		var row: Array = lines[i]
+
+		if i == 0:
+			_on_thought(str(row[0]), str(row[1]), str(row[2]))
+		else:
+			get_tree().create_timer(THOUGHT_GAP_S * i).timeout.connect(_on_thought.bind(str(row[0]), str(row[1]), str(row[2])))   # a bound method, not a lambda: a view freed within the gap (the player left) is skipped, not an error
 
 
 # A skill's working level (0..100, the server's working_level) from the last skills message; 0 when it has never been practised.
@@ -8852,7 +8936,7 @@ func world_item_name_near(point: Vector3, r: float) -> String:
 			if int(_world[id]["state"]) == CARCASS_STATE:   # named for the animal it was (Dave 25 Nov 2026: "it should say Dead WhateverAnimalItwas")
 				label = CarcassLook.dead_name(str(_world[id].get("sp", "")))
 			else:
-				label = "Your remains" if StructureLook.look_of(int(_world[id]["state"])) == "remains" else _fire_label(_world[id], number)
+				label = "Your remains" if int(_world[id]["state"]) in [11, 12] else _fire_label(_world[id], number)   # a player's own remains only (states 11, 12); a bear cave's old remains (644) show their item name
 
 	var crop: String = bed_crop(best_id, point) if best_id >= 0 else ""
 
@@ -8870,6 +8954,9 @@ func _fire_label(entry: Dictionary, number: int) -> String:
 
 	if entry.get("bandits", false):
 		return "Bandits' campfire"
+
+	if entry.get("star", false):
+		return "Fallen star"
 
 	if entry.get("camp", false):   # a camp fire (Edda and Hob's, or a goblin tribe's): named for whose it is
 		var whose: String = NpcCamp.owner_near(entry.get("pos", Vector3.ZERO))
@@ -9312,6 +9399,10 @@ func quick_key(event: InputEventKey) -> bool:
 	# QA #43: "E wont eat if you are in an inventory. it should work anywhere"; R-INV-E-EATS-ANYWHERE). Where E means something else (a hotbar
 	# box goes to the pack; with a container open nothing else), food wins. E eats only what you carry, never out of a container's own slots.
 	if KeyBindings.matches(event, "use_item"):
+		if open and not chest_mode and _hover_recipe != 0 and _hover < 0 and hotbar_hover < 0:
+			press_e()   # E over a recipe crafts it (Dave 23 Oct 2026, BUG-025): with a screen open only this function sees the key, never press_e itself
+			return true
+
 		if hotbar_hover >= 0 and _hover < 0 and not e_eats(key_slot(hotbar_hover)):
 			hotbar_to_pack(hotbar_hover)
 			return true
@@ -9389,6 +9480,10 @@ func _start_craft(number: int, count: int = 1, variant: int = 0) -> void:
 	if not _can_craft(number):
 		return
 
+	if riding_id != 0:   # both hands on the reins (G1 riding): get off first
+		_on_notice("You cannot craft in the saddle. Press E to get off first.")
+		return
+
 	for item in recipes.recipe(number).get("identify", []):
 		if knowledge != null and not knowledge.is_known("i%d" % item):
 			_on_notice("You are not sure what %s really is. Press %s for inspection mode and hover it before you use it." % [table.sentence_name(item), KeyBindings.shown_key("inspect")])
@@ -9412,7 +9507,8 @@ func report_fall(drop_m: float, _severity: float = 0.0) -> void:
 func _on_craft_queue(entries: Array, left_ms: int) -> void:
 	craft_entries = entries
 	_crafting = int(entries[0][0]) if not entries.is_empty() else 0
-	_craft_head_end_msec = Time.get_ticks_msec() + left_ms
+	_craft_wait = -left_ms if left_ms < 0 else 0   # a negative time names why the head waits (client audit 23 Dec 2026 C5)
+	_craft_head_end_msec = Time.get_ticks_msec() + maxi(left_ms, 0)
 	_queue_part.rebuild()
 
 
@@ -9470,6 +9566,9 @@ func inst_lines(item_inst: Dictionary, number: int = 0) -> PackedStringArray:
 
 	if str(item_inst.get("maker", "")) != "":
 		out.append("Made by %s" % str(item_inst["maker"]))   # QA #170
+
+	if InventoryScript.trophy_words(item_inst) != "":
+		out.append(InventoryScript.trophy_words(item_inst))   # a Trophy head: the animal and who took it (G10 slice 3)
 
 	return out
 
