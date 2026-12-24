@@ -429,12 +429,12 @@ func garden_step(t: Dictionary, rec: Dictionary) -> void:
 
 			done += 1
 
-			for seed in town.items.crew_crop_seeds(crop):
-				var need_n: int = int(town.items.crew_sow_count(str(seed)))
+			for sow_id in town.items.crew_crop_seeds(crop):
+				var need_n: int = int(town.items.crew_sow_count(str(sow_id)))
 
-				if need_n > 0 and bool(town.items.crew_sowable_now(str(seed), cell)) and _carry_take(hire, str(seed), need_n):
-					if str(town.items.crew_sow(int(bed[0]), i, str(seed), key)) != "":
-						_carry_add(hire, str(seed), need_n)   # refused (the square metre is a bush that stays): the seed stays in the basket
+				if need_n > 0 and bool(town.items.crew_sowable_now(str(sow_id), cell)) and _carry_take(hire, str(sow_id), need_n):
+					if str(town.items.crew_sow(int(bed[0]), i, str(sow_id), key)) != "":
+						_carry_add(hire, str(sow_id), need_n)   # refused (the square metre is a bush that stays): the seed stays in the basket
 
 					break
 
