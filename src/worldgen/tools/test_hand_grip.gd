@@ -1,6 +1,6 @@
 extends SceneTree
 
-# A held tool on the open hand (BugsList 177, R-PLAYER-HELD-HAND, dynasty_grip.gd): Dave's body has no finger bones, so while a hand mount holds something drawn the
+# A held tool in the hand (BugsList 177, R-PLAYER-HELD-HAND, dynasty_grip.gd): Dave's body has no finger bones, so while a hand mount holds something drawn the
 # hand is drawn as it is (CLOSED_LENGTH 1.0), the mount keeps the tool's size and turn, and the old ball fist is not drawn. A body without the modifier keeps the ball.
 # QA #63, #193: the fingers close round the handle (the body mesh's fist shapes, dynasty_shapes.gd FISTS) and open again when nothing is held.
 #   godot --headless --path . --script res://src/worldgen/tools/test_hand_grip.gd

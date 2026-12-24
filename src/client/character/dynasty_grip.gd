@@ -9,7 +9,8 @@ extends SkeletonModifier3D
 
 const P := "mixamorig_"
 # Dave, 27 Nov 2026: "ok for now just keep the hand open but place the tools and weapons right on the hand where it should be when the hand is closed." So the hand
-# is drawn as it is (1.0); the handle sits GRIP_FROM_WRIST_M down the open hand (dynasty_body.gd), where the fingers meet the palm and would wrap it; no ball.
+# is drawn as it is (1.0); the handle sits GRIP_FROM_WRIST_M down the hand (dynasty_body.gd), where the fingers meet the palm; no ball. Since QA #63/#193 (24 Dec
+# 2026, read under R-CORE-PLAYTEST-WINS) the fingers no longer stay open: the body mesh's fist shapes curl them round the handle (_set_fist below).
 const CLOSED_LENGTH := 1.0   # the hand's length while it holds (0.55 drew a squashed hand with open fingers)
 const CLOSED_THICK := 1.0
 const EASE_S := 0.12
