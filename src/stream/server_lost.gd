@@ -49,7 +49,7 @@ func setup() -> void:
 	cfg = parsed if typeof(parsed) == TYPE_DICTIONARY else {}
 	var town: Variant = JSON.parse_string(FileAccess.get_file_as_string(TOWN)) if FileAccess.file_exists(TOWN) else null
 	names = (town as Dictionary).get("worker_names", ["Aldo"]) if typeof(town) == TYPE_DICTIONARY else ["Aldo"]
-	rng.randomize()
+	rng.randomize()   # luck-exempt: where and how far a lost man wanders, no player outcome
 
 
 func _f(name: String, fallback: float) -> float:
@@ -122,8 +122,10 @@ func _start_if_due(home: Dictionary, peers: Array, dt: float) -> void:
 			bearing = float(s["bearing"]) + PI
 
 	var edge: Vector2 = Vector2(float(home["x"]), float(home["z"])) + Vector2.from_angle(bearing) * (float(home["r"]) + 2.0)
+	var goal_m: float = rng.randf_range(_f("min_m", 250.0), _f("max_m", 700.0))   # luck-exempt: how far he strays, no player outcome
+	var man: String = str(names[rng.randi() % names.size()])   # luck-exempt: his name
 	searches[id] = {"id": id, "home": home, "state": "route", "bearing": bearing, "want": bearing, "route": PackedVector2Array([edge]),
-		"goal_m": rng.randf_range(_f("min_m", 250.0), _f("max_m", 700.0)), "name": str(names[rng.randi() % names.size()]), "started": _t,
+		"goal_m": goal_m, "name": man, "started": _t,
 		"asked": {}, "with": {}, "leader": 0, "path": [], "said": -INF, "called": -INF, "progress": _t, "best": INF}
 
 
@@ -145,7 +147,8 @@ func _grow(s: Dictionary) -> void:
 
 			return
 
-		s["want"] = clampf(angle_difference(float(s["bearing"]), float(s["want"]) + deg_to_rad(rng.randf_range(-_f("wander_deg", 15.0), _f("wander_deg", 15.0)))), \
+		var wander: float = deg_to_rad(rng.randf_range(-_f("wander_deg", 15.0), _f("wander_deg", 15.0)))   # luck-exempt: his route's wander, no player outcome
+		s["want"] = clampf(angle_difference(float(s["bearing"]), float(s["want"]) + wander), \
 				-deg_to_rad(_f("max_off_deg", 45.0)), deg_to_rad(_f("max_off_deg", 45.0))) + float(s["bearing"])
 		var y0: float = float(height.call(at.x, at.y)) if height.is_valid() else 0.0
 		var best: Vector2 = Vector2.INF
