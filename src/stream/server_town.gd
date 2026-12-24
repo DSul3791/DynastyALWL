@@ -4305,12 +4305,17 @@ func _outside_meals(t: Dictionary, rec: Dictionary, meals: int) -> bool:
 	return true
 
 
+# A staff member on the account asks for a cash-out: pay.cashout_min or more on the account and a purse below pay.shop_min.
+func _asks_cash_out(rec: Dictionary) -> bool:
+	var pc: Dictionary = cfg.get("pay", {})
+	return _on_account(rec) and int(rec.get("account_copper", 0)) >= int(pc.get("cashout_min", 40)) and _savings(rec) < int(pc.get("shop_min", 40))
+
+
 # Cash-outs (D1) on a pay day: coin from the funds above the tools reserve, at most one day's wage each, the largest account first.
 func _cash_outs(t: Dictionary) -> void:
 	var pc: Dictionary = cfg.get("pay", {})
 	var spare: int = int(t.get("funds_copper", 0)) - _buy_reserve(t)
-	var ask: Array = (t.get("staff", []) as Array).filter(func(id): return _on_account(staff.get(str(id), {})) and int(staff[str(id)].get("account_copper", 0)) >= int(pc.get("cashout_min", 40))
-			and _savings(staff[str(id)]) < int(pc.get("shop_min", 40)))
+	var ask: Array = (t.get("staff", []) as Array).filter(func(id): return _asks_cash_out(staff.get(str(id), {})))
 	ask.sort_custom(func(x, y): return int(staff[str(x)]["account_copper"]) > int(staff[str(y)]["account_copper"]))
 
 	for id in ask:
