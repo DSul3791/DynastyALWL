@@ -1,5 +1,5 @@
 # Dynasty — agent entry point
-Fetch current `origin/dev` and read this file there before starting a scoped task branch. PRs target `dev`; `main` promotion follows the approved release gate.
+Fetch current `origin/NPCs_Useful_Branch` and read this file there before starting a scoped task branch. PRs target `NPCs_Useful_Branch` (the base since 19 Dec 2026; Dave's project instructions); `main` promotion follows the approved release gate. Where older rulebook text says `dev`, read the base branch.
 
 **Every agent reads** `docs/PONYTAIL_RULES.md` (engineering method, good enough, token use), plus the `docs/RULINGS.md` lines for its topic (`grep` its section or keys). Before the first push of a task, read `docs/ai-team/LESSONS.md` (known mistakes; the checked ones block the push and the PR). RULINGS lines are Dave's rulings and beat older text anywhere; a new ruling is recorded by the procedure at the top of that file.
 
