@@ -2201,6 +2201,7 @@
 				"Used in Thatch - Bed (bedding)",
 				"Used in Thatch - Bed (thatch)",
 				"Used in Tool rack",
+				"Used in Traveller's saddle",
 				"Used in Trellis",
 				"Used in Uncooked meat skewers",
 				"Used in Vice",
@@ -3171,6 +3172,7 @@
 				"Used in Torch pillar",
 				"Used in Torch stand",
 				"Used in Wall lantern",
+				"Used in War saddle",
 				"Used in Water barrel"
 			],
 			"obtainable_now": true
@@ -5731,6 +5733,7 @@
 				"Used in Leather - Gloves",
 				"Used in Leather - Jerkin",
 				"Used in Leather - Quiver",
+				"Used in Leather - Saddlebags",
 				"Used in Leather - Satchel",
 				"Used in Leather - Shoes",
 				"Used in Leather - Soft boots",
@@ -5759,7 +5762,9 @@
 				"Used in Studded leather - Gloves",
 				"Used in Studded leather - Jerkin",
 				"Used in Studded leather - Trousers",
+				"Used in Traveller's saddle",
 				"Used in Utility bandolier",
+				"Used in War saddle",
 				"Used in Weapon scabbard"
 			],
 			"obtainable_now": true
@@ -6649,6 +6654,42 @@
 			],
 			"obtainable_now": true
 		},
+		"travellers_saddle": {
+			"name": "Traveller's saddle",
+			"kind": "gear",
+			"description": "A well-padded saddle for long journeys, with places to hang gear.",
+			"how_to_get": [
+				"Make at the Leatherworking table: 5 Leather, 6 Leather strap, 4 Wool cloth, 2 Stick. Keep 1 Knife in your pack (not used up)."
+			],
+			"used_for": [
+				"Put on a tame horse or donkey with a Leather - Bridle (hold it in your hand, hold E on the animal, Riding). The animal tires less at a canter."
+			],
+			"obtainable_now": true
+		},
+		"war_saddle": {
+			"name": "War saddle",
+			"kind": "gear",
+			"description": "A heavy reinforced saddle that holds a rider fast in a fight.",
+			"how_to_get": [
+				"Make at the Leatherworking table: 6 Leather, 6 Leather strap, 2 Wool cloth, 2 Hardwood board, 1 Iron ingot. Keep 1 Knife in your pack (not used up)."
+			],
+			"used_for": [
+				"Put on a tame horse or donkey with a Leather - Bridle (hold it in your hand, hold E on the animal, Riding). A hit on the animal does not throw you off. It tires a little faster at a canter."
+			],
+			"obtainable_now": true
+		},
+		"leather_saddlebags": {
+			"name": "Leather - Saddlebags",
+			"kind": "gear",
+			"description": "A matched pair of leather bags that hang from a riding saddle.",
+			"how_to_get": [
+				"Make at the Leatherworking table: 3 Leather, 2 Leather strap. Keep 1 Knife in your pack (not used up)."
+			],
+			"used_for": [
+				"Hang on a tame horse or donkey wearing a Riding saddle or a Traveller's saddle (hold E on it, Riding). 12 slots, at most 40 kg."
+			],
+			"obtainable_now": true
+		},
 		"leather_bridle": {
 			"name": "Leather - Bridle",
 			"kind": "gear",
@@ -6657,7 +6698,7 @@
 				"Make at the Leatherworking table: 1 Leather, 3 Leather strap, 1 Copper nails. Keep 1 Knife in your pack (not used up)."
 			],
 			"used_for": [
-				"Put on a tame horse or donkey with a Riding saddle (hold E on it, Riding)."
+				"Put on a tame horse or donkey with a Riding saddle, a Traveller's saddle or a War saddle (hold E on it, Riding)."
 			],
 			"obtainable_now": true
 		},
@@ -7583,6 +7624,7 @@
 				"Used in Leather - Gloves",
 				"Used in Leather - Jerkin",
 				"Used in Leather - Quiver",
+				"Used in Leather - Saddlebags",
 				"Used in Leather - Satchel",
 				"Used in Leather - Shoes",
 				"Used in Leather - Trousers",
@@ -7603,7 +7645,9 @@
 				"Used in Studded leather - Jerkin",
 				"Used in Studded leather - Trousers",
 				"Used in Tool roll",
+				"Used in Traveller's saddle",
 				"Used in Utility bandolier",
+				"Used in War saddle",
 				"Used in Weapon scabbard",
 				"Used in Wooden - Spyglass"
 			],
@@ -8963,6 +9007,8 @@
 				"Used in Ornate - Chair",
 				"Used in Riding saddle",
 				"Used in Tabard (wool)",
+				"Used in Traveller's saddle",
+				"Used in War saddle",
 				"Used in Wool - Cap",
 				"Used in Wool - Cloak",
 				"Used in Wool - Coat",

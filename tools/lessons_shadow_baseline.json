@@ -1,0 +1,43 @@
+{
+	"files": {
+		"src/client/building_look.gd": {
+			"seed": 1
+		},
+		"src/client/character/body_generator.gd": {
+			"len": 1
+		},
+		"src/client/character/motion_proto.gd": {
+			"tr": 1
+		},
+		"src/flora/tree_builder.gd": {
+			"len": 1,
+			"remap": 2
+		},
+		"src/stream/tunnel_stability.gd": {
+			"sign": 1
+		},
+		"src/stream/tunnel_watch.gd": {
+			"seed": 1
+		},
+		"src/worldgen/tools/test_fire_fuel_tiers.gd": {
+			"round": 1
+		},
+		"src/worldgen/tools/test_fire_store.gd": {
+			"round": 1
+		},
+		"src/worldgen/tools/test_persistence_drills.gd": {
+			"log": 1
+		},
+		"src/worldgen/tools/test_playability_bot.gd": {
+			"round": 1
+		},
+		"src/worldgen/tools/test_server_items.gd": {
+			"load": 1,
+			"tr": 1
+		},
+		"src/worldgen/tools/test_wolves.gd": {
+			"round": 1
+		}
+	},
+	"note": "check_lessons L3 (lessons loop 23 Dec 2026): local names in GDScript that shadow a built-in function or Object method, as they stood on NPCs_Useful_Branch 52321797. They stood in the base while the Godot warnings baseline was 355. A count may fall (rename one, then lower it here); it may never rise."
+}

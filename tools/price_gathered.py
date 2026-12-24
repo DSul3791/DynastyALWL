@@ -22,7 +22,7 @@ HAND = {"pine_tar": 2, "chanterelles": 2}   # five pine tar make one Tar (value 
 MADE_FROM = {"kindling": 200}   # a lot no richer than what it is made of: 1 stick (a lot of 60) splits into 3 kindling
 BOWL = {"small": 250, "large": 20}   # berries to a bowl
 UNITS = {"bowl": 1}   # the selling units of fruit, in bowls; Dave 2 Dec 2026 "ultimately": a bushel (36 L) sold in bulk from a barrel, later
-BOWL_SMALL_KG = 0.005   # a raspberry (4 g) or smaller; a cherry (8 g) is large; a berry with no weight of its own is small
+BOWL_SMALL_KG = 0.005   # a raspberry (2 g, R-ITEM-BERRY-WEIGHTS) or smaller; a cherry (8 g) is large; a berry with no weight of its own is small
 # A bowl's value: x buy_discount 0.55 = what Hob pays, x sell_markup 1.3 off a full shelf (x 0.85) = what he asks. Dave's own: raspberries,
 # blueberries and cherries 4 (2 paid, 5 asked); the rest "priced similar but different": 3 (1 / 4) for watery or bitter ones, 5 (2 / 6)
 # for tart keeping ones, 6 (3 / 7) for the frost and sun berries, 8 (4 / 9) for prized cloudberries and rare drakethorn.

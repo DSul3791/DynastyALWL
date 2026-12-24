@@ -192,6 +192,7 @@
 		"cage_litter": "Two rabbits in a fed cage, and soon there will be more.",
 		"tame_by_feeding": "A food bowl, filled and left alone, and some wild thing might grow to trust me.",
 		"tame_horse": "A horse would change everything. Grain or apples in a bowl where they graze.",
+		"ride_horse": "A saddle and a bridle from the leatherworking table, and I could ride my own animal.",
 		"big_pit_trap": "For a moose or an elk, I'd need a large pit trap.",
 		"spiked_pit_trap": "A pit with sharp stakes in it. Nothing would climb out of that.",
 		"eel_night": "Eels bite at night in the rivers. Worth a try after dark.",
@@ -268,7 +269,8 @@
 		"mission_sell": "Twenty five sales. Then I'd be a trader too.",
 		"mission_ghosts": "Three ghosts wait for their lost things. I should look further out, at night.",
 		"mission_plant": "I've cut many trees. I should plant twenty back.",
-		"mission_path": "Two hundred path pieces would join all my places."
+		"mission_path": "Two hundred path pieces would join all my places.",
+		"mission_ride": "Twenty kilometres in the saddle. Then I would know my horse, and it would know me."
 	},
 	"missing": {
 		"acorns": "I'm missing the acorns for that recipe.",
