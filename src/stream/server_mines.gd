@@ -644,17 +644,17 @@ func crew_dig(id: int, k: int, material: String) -> Dictionary:
 	var j: int = floori(float(k) / float(along))
 	var local: Vector3 = Vector3(MineShaft.len_m(c) * (float(i) + 0.5) / float(along), MineShaft.h_m(c) * 0.5, (float(j) - 1.0) * (MineShaft.w_m(c) * 0.5 - r))
 	var centre: Vector3 = MineShaft.to_world(it["pos"], float(st["yaw"]), float(st.get("pitch", 0.0)), local)
-	return _crew_dig_at(centre, r, material, false)
+	return _crew_dig_at(centre, r, material)
 
 
-# A town miner's dig of a pit (ore vein stage 4, server_town _pit_step): one sphere of dig_r_m at `centre`, as a shaft's grid dig. Ground the dig does
-# not change (air over a hollow) gives nothing and is no refusal. `ground` > 0: a town dig pit (clay, dirt, worms; sand on a beach): its soil gives
+# A town miner's dig of a pit (ore vein stage 4, server_town _pit_step): one sphere of dig_r_m at `centre`, as a shaft's grid dig. Ground already
+# open (air over a hollow) gives nothing and is no refusal; kept ground is a refusal, so the walkers' floor never drops below ground still there. `ground` > 0: a town dig pit (clay, dirt, worms; sand on a beach): its soil gives
 # the shovel's ground yield, `ground` shovel digs a sphere (server_items crew_ground_yield).
-func crew_pit_dig(centre: Vector3, material: String, ground: int = 0) -> Dictionary:
-	return _crew_dig_at(centre, float(cfg().get("dig_r_m", 1.2)), material, true, ground)
+func crew_pit_dig(centre: Vector3, material: String, ground: int = 0, tier: int = 1) -> Dictionary:
+	return _crew_dig_at(centre, float(cfg().get("dig_r_m", 1.2)), material, ground, tier)
 
 
-func _crew_dig_at(centre: Vector3, r: float, material: String, open: bool, ground: int = 0) -> Dictionary:
+func _crew_dig_at(centre: Vector3, r: float, material: String, ground: int = 0, tier: int = 1) -> Dictionary:
 	if (host.ground_ready.is_valid() and not bool(host.ground_ready.call(centre.x, centre.z))) or not host._resources_ready():
 		return {"wait": true}
 
@@ -666,7 +666,7 @@ func _crew_dig_at(centre: Vector3, r: float, material: String, open: bool, groun
 		r = float(near[0]) if float(near[0]) >= MIN_DIG_R_M else 0.0   # the ore stays standing for a harder pick
 
 	if r <= 0.0:
-		return {"goods": {}}
+		return {"goods": {}, "open": true}   # no blow struck: the tool does not wear
 
 	if host._edit_blocker(centre, r, false) != "":
 		return {"why": "%s stands there" % host._edit_blocker(centre, r, false)}
@@ -674,13 +674,10 @@ func _crew_dig_at(centre: Vector3, r: float, material: String, open: bool, groun
 	var dug: Variant = host.dig_ground.call(centre, r)
 
 	if typeof(dug) == TYPE_BOOL and not bool(dug):
-		if open:
-			return {"goods": {}}   # nothing there to dig (open air over the pit's slope)
-
 		var why: String = str(host.dig_refusal.call()) if host.dig_refusal.is_valid() else "the ground there is kept"
 
 		if why.contains("already open"):
-			return {"goods": {}}   # a player's dig or a hollow got there first: nothing to dig, the next grid point (gate review #3018)
+			return {"goods": {}, "open": true}   # a player's dig, a hollow or open air over a pit's slope: nothing to dig, the next grid point (gate review #3018)
 
 		return {"why": why}
 
@@ -688,14 +685,16 @@ func _crew_dig_at(centre: Vector3, r: float, material: String, open: bool, groun
 	var goods: Dictionary = {}
 	var top: float = float(host.ground_height.call(centre.x, centre.z)) if host.ground_height.is_valid() else NAN
 
-	if float(near[0]) < 0.5 * r and _takes(metal, held):
+	if host._dig_back_fill(CREW_PEER, centre, maxi(ground, 1), goods) > 0:
+		pass   # ground a shovel filled back gives back what went into it, not fresh ore, stone or soil (as give_yield; #3018 review)
+	elif float(near[0]) < 0.5 * r and _takes(metal, held):
 		var row: Array = vc.get("ore_per_dig", [6, 10])
 		goods[host.table.number_of(host._ore_item_of(metal))] = host.roll_amount(CREW_PEER, host._fate_rng, int(row[0]), int(row[1]))   # the player's roll; the crew's luck is neutral
 	elif not is_nan(top) and top - centre.y >= float(vc.get("soil_m", 1.5)):
 		var row: Array = vc.get("stone_per_dig", [1, 2])
 		goods[host.table.number_of("stone")] = host.roll_amount(CREW_PEER, host._fate_rng, int(row[0]), int(row[1]))   # the player's roll; the crew's luck is neutral
 	elif ground > 0:
-		goods = host.crew_ground_yield(centre, ground)
+		goods = host.crew_ground_yield(centre, ground, tier)
 
 	var up: Vector3 = centre + Vector3(0.0, host.DIG_DEPTH_M, 0.0)
 	host._fell_undermined(CREW_PEER, up)

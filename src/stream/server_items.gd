@@ -8148,6 +8148,11 @@ func crew_tool_material(item_id: String) -> String:
 	return str(table.entry(item_id).get("material", "")) if table != null else ""
 
 
+# The tier of a town worker's tool (items.json tier, as _shovel_tier reads a player's): 1 for none.
+func crew_tool_tier(item_id: String) -> int:
+	return int(table.entry(item_id).get("tier", 1)) if table != null and item_id != "" else 1
+
+
 # The mine veins (resource_context metal_veins rows) whose line passes within `reach` of `pos`: a town miner's find (server_town _note_vein).
 func crew_veins_near(pos: Vector3, reach: float) -> Array:
 	if resource_context == null:
@@ -8158,13 +8163,13 @@ func crew_veins_near(pos: Vector3, reach: float) -> Array:
 
 
 # One pit dig of a town miner (ore vein stage 4): server_mines.crew_pit_dig.
-func crew_pit_dig(centre: Vector3, material: String, ground: int = 0) -> Dictionary:
-	return _mines.crew_pit_dig(centre, material, ground)
+func crew_pit_dig(centre: Vector3, material: String, ground: int = 0, tier: int = 1) -> Dictionary:
+	return _mines.crew_pit_dig(centre, material, ground, tier)
 
 
 # What a town miner's dig in soil gives (Dave 22 Dec 2026: "a simple open pit mine to gather clay, and rocks and dirt and worms"): the player's
-# shovel yield of the ground at `at` (digging.json yield, under, finds), `digs` shovel digs of it: the player's rolls at neutral luck, no skill. {item number: count}.
-func crew_ground_yield(at: Vector3, digs: int) -> Dictionary:
+# shovel yield of the ground at `at` (digging.json yield, under, finds), `digs` shovel digs of it with a shovel of `tier`: the player's rolls at neutral luck, no skill. {item number: count}.
+func crew_ground_yield(at: Vector3, digs: int, tier: int = 1) -> Dictionary:
 	var goods: Dictionary = {}
 
 	if not ground_material.is_valid() or _dig_cfg.is_empty():
@@ -8176,7 +8181,8 @@ func crew_ground_yield(at: Vector3, digs: int) -> Dictionary:
 	for _d in digs:
 		for row in _dig_cfg.get("yield", {}).get(material, _dig_cfg.get("default", [])):
 			var number: int = table.number_of(str(row[0]))
-			var n: int = roll_amount(CREW_PEER, _fate_rng, int(row[1]), int(row[2]))
+			var extra: int = int(_dig_cfg.get("tier_extra", {}).get(str(tier), 0)) if int(row[2]) > int(row[1]) or int(row[2]) > 0 else 0   # the shovel's tier, as _give_dig_yield
+			var n: int = roll_amount(CREW_PEER, _fate_rng, int(row[1]), int(row[2]) + extra)
 
 			if number > 0 and n > 0:
 				goods[number] = int(goods.get(number, 0)) + n
@@ -9909,7 +9915,8 @@ func _give_dig_yield(peer: int, at: Vector3, tier: int = 1, pieces: int = 1) -> 
 
 
 # A dig struck within a shovel fill (_shovel_fills, QA #45) takes its shovelfuls back out of it, nearest fill first, up to `pieces`; returns how many.
-func _dig_back_fill(peer: int, at: Vector3, pieces: int) -> int:
+# `into` (a town crew's dig, #3018 review): the shovelfuls go into that {item number: count} and not to the peer.
+func _dig_back_fill(peer: int, at: Vector3, pieces: int, into: Variant = null) -> int:
 	var back: int = 0
 	var reach: float = DIG_RADIUS_M * 0.5
 
@@ -9932,7 +9939,10 @@ func _dig_back_fill(peer: int, at: Vector3, pieces: int) -> int:
 		var got: int = mini(int(fill[5]), pieces - back)
 		var number: int = table.number_of(str(fill[4]))
 
-		if number > 0 and got > 0:
+		if number > 0 and got > 0 and into is Dictionary:
+			var bag: Dictionary = into   # the same dictionary: the caller's goods
+			bag[number] = int(bag.get(number, 0)) + got
+		elif number > 0 and got > 0:
 			_dig_out(peer, number, got)
 
 		back += got

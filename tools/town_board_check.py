@@ -16,11 +16,21 @@ Run: python3 tools/town_board_check.py [--town <id>] [--all] <store dir or town.
 import json, pathlib, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ROLES = {"mine": "miner", "shaft": "miner", "pit": "miner", "saw": "sawyer", "wagon": "carter", "smith": "smith"}
+ROLES = {"mine": "miner", "shaft": "miner", "pit": "miner", "dig": "miner", "saw": "sawyer", "wagon": "carter", "smith": "smith",
+         "farm": "farmer", "reap": "farmer", "forage": "gatherer", "bake": "baker"}   # as server_town._job_role
 
 
 def role_of(kind: str) -> str:
     return ROLES.get(kind, "worker")
+
+
+def is_mine_road(j: dict) -> bool:
+    """A piece of a mine's own road (server_town._is_mine_road): the miners lay it too."""
+    if j.get("mine_road"):
+        return True
+    parts = str(j.get("id", "")).rsplit("_", 2)
+    return bool(j.get("spur")) and str(j.get("kind")) == "road" and len(parts) == 3 and parts[1].startswith("mine") \
+        and parts[1][4:].isdigit() and parts[2].isdigit()
 
 
 def main(argv: list) -> int:
@@ -71,7 +81,7 @@ def main(argv: list) -> int:
             if j.get("kind") in roads_first and not j.get("camp") and roads_open:
                 out.append(f"roads first ({len(roads_open)} open: {roads_open[:3]})")
             role = role_of(str(j.get("kind", "")))
-            if j.get("kind") != "tools" and not roles.get(role):
+            if j.get("kind") != "tools" and not roles.get(role) and not (is_mine_road(j) and roles.get("miner")):
                 out.append(f"no {role} hired")
             return out
 
@@ -87,7 +97,8 @@ def main(argv: list) -> int:
             if not why:
                 role = role_of(str(j.get("kind", "")))
                 better = [o for o in jobs if o is not j and role_of(str(o.get("kind", ""))) == role and ready(o) and int(o.get("prio", 9)) < int(j.get("prio", 9))]
-                if len(better) >= len(roles.get(role, [])):
+                takers = len(roles.get(role, [])) + (len(roles.get("miner", [])) if is_mine_road(j) else 0)   # the miners lay their mine's road too
+                if len(better) >= takers:
                     why.append(f"outranked: {len(better)} {role} orders come first ({', '.join(str(o.get('id')) for o in better[:3])})")
                 else:
                     why.append("free: the next free " + role + " takes it")

@@ -1148,6 +1148,9 @@ func _update_connect_window() -> void:
 			_connect_window.close()
 			_connect_window = null
 			_load_quiet_until_msec = maxi(_load_quiet_until_msec, now + LOAD_QUIET_MS)
+
+			if items != null:
+				items.release_thoughts()   # QA #208: the narrator starts on landing, with subtitles, not during "Joining the game"
 			_offer_welcome()   # landed, also on the warm-cache first step that never logs "ground ready"
 			return
 
@@ -2200,6 +2203,7 @@ func _welcome_body(info: Dictionary) -> void:
 	items.fuel_event = func(): sound.itemfx.fuel_pressed()
 	items.reject_event = func(reason): sound.itemfx.reject(reason)
 	items.thought_event = func(line_id, kind): sound.inner.speak(line_id, kind)
+	items.thoughts_held = _connect_window != null   # QA #208: the inner voice waits until the player has landed
 	items.heart_bpm = func(): return sound.breath.bpm_now
 	items.view_direction = func(): return -camera.global_transform.basis.z
 	items.view_origin = func(): return camera.global_position   # where the reticle's line starts (a log set down onto the log it is on)

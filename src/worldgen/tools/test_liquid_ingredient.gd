@@ -319,8 +319,8 @@ func _init() -> void:
 	check(inv().wear[carrier] == 500 and have("water") == 0 and sold_box.liquid_ml() == 500, "a chest that is no longer theirs gets none of it back: the 500 mL land in the pack")
 	items._items.erase(sold_chest)
 
-	# The bed: a pour is up to a bucket's 8000 mL and its litres over the 1 m bed's 25 L store (0.25 L a percent, garden moisture GM-2); the container in hand
-	# first, the pack's other water after; no daily limit, but never more than the soil has room for; every refusal says why.
+	# The bed: a pour is up to a bucket's 8000 mL and its litres over the 1 m bed's 25 L store (0.25 L a percent, garden moisture GM-2); a container in hand
+	# pours only itself, no container named pours the pack's water (QA #213); no daily limit, but never more than the soil has room for; every refusal says why.
 	fresh()
 	items._structures["test_plot"] = {"kit": "test_plot_kit", "item": "tilled_bed", "state": 9907, "plot": true, "moisture_factor": 1.0, "cap_per_chunk": 12}
 	var spot: Vector3 = Vector3(40.5, 10.0, 40.5)
@@ -354,7 +354,8 @@ func _init() -> void:
 	items._plot_water[key] = [50.0, clock[0]]
 	inv().wear[big] = 8000
 	inv().wear[little] = 1500
-	check(pour(little) and inv().wear[little] == 0 and inv().wear[big] == 1500, "the container in hand is drained first, the others make up the bucket")
+	check(pour(little) and inv().wear[little] == 0 and inv().wear[big] == 8000 and absf(items.plot_moisture(spot) - (50.0 + 1.5 / 0.25)) < 0.01, "the container in hand pours only itself: the others in the pack stay full (QA #213, PR #3025)")
+	check(pour(-1) and inv().wear[big] == 0, "with no container named, the pack's containers pour as before (%d mL left)" % inv().wear[big])
 
 	clock[0] += 86400.0
 	items._plot_water[key] = [50.0, clock[0]]

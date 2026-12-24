@@ -34,6 +34,7 @@ BRONZE = ((48, 28, 10), (140, 98, 48), (226, 180, 112))   # Bronze buckles: the 
 HARDWOOD = ((34, 18, 8), (110, 70, 40), (184, 136, 92))   # Hardwood board (Dave 21 Nov 2026): the Plank icon in a darker oak brown
 GOOD_ROD = ((30, 16, 8), (110, 66, 34), (196, 140, 88))   # the Good fishing rod (R-FISH-GEAR-TIERS): the rod in a redder, deeper wood
 QUALITY_ROD = ((14, 8, 4), (68, 40, 20), (150, 104, 64))   # the Quality fishing rod: dark polished hardwood
+FIBRE_PACK = ((50, 40, 18), (148, 126, 70), (224, 206, 150))   # QA #209: Fiber - Backpack, the Simple pack shape in woven straw (its look colour #b8a468); the old bag icon read as a bowl
 
 RECOLOURS = {
 	"leather_trousers": ("hide_trousers", LEATHER),
@@ -42,6 +43,7 @@ RECOLOURS = {
 	"improved_backpack": ("simple_backpack", LEATHER),
 	"quality_backpack": ("simple_backpack", QUALITY_PACK),
 	"advanced_backpack": ("simple_backpack", ADVANCED_PACK),
+	"fibre_shoulder_bag": ("simple_backpack", FIBRE_PACK),
 	"leather_quiver": ("quiver", LEATHER),
 	"lamp_oil": ("oil", LAMP_OIL),
 	"bog_iron_ore": ("iron_ore", BOG_IRON),
