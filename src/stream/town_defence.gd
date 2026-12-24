@@ -86,7 +86,8 @@ func blow(t: Dictionary, g: Dictionary, have: float) -> float:
 	near = near.slice(0, int(dc.get("brace_max", 3)))
 
 	if near.is_empty():
-		return 1.0
+		var guards: int = _guards_at(t, gate)   # no player braces: the town guards by the gate do (DEFEND_TOWN_PLAN hand-off; no mend: weapon in hand, no hammer)
+		return 1.0 / (1.0 + guards)
 
 	var counts: float = 1.0 / (1.0 + near.size())
 
@@ -109,6 +110,29 @@ func blow(t: Dictionary, g: Dictionary, have: float) -> float:
 			town.items._say(int(p[0]), "The gate holds: %d of %d." % [maxi(int(have + counts - mended), 0), int(w.cfg().get("gate_blows", 24)) if w != null else 24])
 
 	return counts - mended
+
+
+# The town guards standing (not knocked out) within gate_guard.brace_m of the gate, at most brace_max (the gate guards at night, town_walls.gd
+# gate_post). A guard braces as a player does (the same 1 / (1 + bracers)); he earns no thanks points (wages pay him).
+func _guards_at(t: Dictionary, gate: Vector2) -> int:
+	var w = _walls.get_ref()
+
+	if w == null or town.npcs == null:
+		return 0
+
+	var reach: float = float(w.cfg().get("gate_guard", {}).get("brace_m", 4.0))
+	var n: int = 0
+
+	for sid in t.get("staff", []):
+		if str(town.staff.get(str(sid), {}).get("role", "")) != "guard" or not (town.npcs.npcs as Dictionary).has(str(sid)):
+			continue
+
+		var npc: Dictionary = town.npcs.npcs[str(sid)]
+
+		if float(npc.get("out_s", 0.0)) <= 0.0 and Vector2(npc["pos"].x, npc["pos"].z).distance_to(gate) <= reach:
+			n += 1
+
+	return mini(n, int(cfg().get("brace_max", 3)))
 
 
 # A bracer's mend: hammer in hand, a log in his pack, not in the last mend_s. The blows it takes off.

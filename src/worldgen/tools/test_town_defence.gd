@@ -111,6 +111,31 @@ func _init() -> void:
 	t.erase("defence")
 	t["wall_ring"]["blows"] = {}
 
+	# 1b. No player there: the town guards by the gate brace it (DEFEND_TOWN_PLAN hand-off); one knocked out does not; none brace with a player there.
+	var guards_npcs: GuardNpcs = GuardNpcs.new()
+	town.npcs = guards_npcs
+	town.staff["gd_1"] = {"id": "gd_1", "role": "guard"}
+	town.staff["gd_2"] = {"id": "gd_2", "role": "guard"}
+	town.staff["gd_w"] = {"id": "gd_w", "role": "worker"}
+	t["staff"] = ["gd_1", "gd_2", "gd_w"]
+	guards_npcs.npcs["gd_1"] = {"pos": Vector3(27.0, 10.0, 0.0)}
+	guards_npcs.npcs["gd_2"] = {"pos": Vector3(27.0, 10.0, 1.5), "out_s": 30.0}
+	guards_npcs.npcs["gd_w"] = {"pos": Vector3(28.0, 10.0, 0.0)}
+	walls.hit_gate(t, 101)
+	check(is_equal_approx(float(t["wall_ring"]["blows"]["101"]), 0.5), "one guard by the gate (one knocked out, a worker is no guard): a blow counts 0.5")
+	guards_npcs.npcs["gd_2"].erase("out_s")
+	walls.hit_gate(t, 101)
+	check(is_equal_approx(float(t["wall_ring"]["blows"]["101"]), 0.5 + 1.0 / 3.0) and (t["defence"]["pts"] as Dictionary).is_empty(), "two guards: a blow counts 1/3; guards earn no thanks points")
+	guards_npcs.npcs["gd_1"]["pos"] = Vector3(0.0, 10.0, 0.0)
+	guards_npcs.npcs["gd_2"]["pos"] = Vector3(0.0, 10.0, 2.0)
+	t["wall_ring"]["blows"] = {}
+	walls.hit_gate(t, 101)
+	check(is_equal_approx(float(t["wall_ring"]["blows"]["101"]), 1.0), "the guards away from the gate (by the stone): a blow counts 1")
+	t["staff"] = []
+	town.npcs = null
+	t.erase("defence")
+	t["wall_ring"]["blows"] = {}
+
 	# 2. One bracer inside; one outside the ring is not one. The alarm.
 	items.pos[1] = Vector3(29.0, 10.0, 0.0)
 	items.pos[2] = Vector3(32.0, 10.0, 0.0)
@@ -212,3 +237,8 @@ func _init() -> void:
 
 	print("test_town_defence: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+# The ServerNpcs part the guards' bracing reads: id -> {pos, out_s (knocked out)}.
+class GuardNpcs extends RefCounted:
+	var npcs: Dictionary = {}
