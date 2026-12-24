@@ -28,6 +28,7 @@ var router
 var trade                    # ServerTrade: {"open_shop": true} opens the NPC's shop
 var amends: Callable         # (peer, npc id, what) -> what the town manager says: {"amends": "quote"} names the price, {"amends": "pay"} pays it (TownStanding.amends, G7 slice 3)
 var amends_owed: Callable    # (peer, npc id) -> true while the player owes this NPC's town amends (condition amends_owed)
+var news: Callable           # (peer, npc id) -> the town news line this townsperson adds after its greeting, "" for none (TownStanding.news_line, G7 slice 5)
 var friend_gift: Callable    # (peer, npc id) -> what a Friend says: {"friend_gift": true} gives the day's gift (TownStanding.gift, G7 slice 4)
 var friend_gift_ready: Callable   # (peer, npc id) -> true while that Friend has a gift for the player today (condition friend_gift_ready)
 var inn_room: Callable       # (peer, npc id) -> what the innkeeper says: {"inn_room": true} rents a bed at the town's inn (ServerTown.inn_room)
@@ -216,6 +217,11 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 	if choice < 0:
 		line = provider.open(npc_id, ctx)
 		items.note_talked(peer, npc_id)   # camp goals: a conversation with this NPC began (talked)
+
+		var heard: String = str(news.call(peer, npc_id)) if news.is_valid() and not line.is_empty() else ""
+
+		if heard != "":
+			line["text"] = "%s %s" % [str(line.get("text", "")), heard]   # G7 slice 5: word gets round, after the greeting
 
 		if trade != null and trade.has_shop(npc_id):
 			items.redenominate(peer)   # talking to a trader changes the purse into the fewest coins (Dave, 14 Nov 2026)

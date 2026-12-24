@@ -25910,6 +25910,9 @@ func add_rep(peer: int, npc_id: String, points: int, town_always: bool = false) 
 	_dirty = true
 	sync_reputation(peer)
 
+	if deed_done.is_valid():
+		deed_done.call(peer, npc_id, points)   # G7 slice 5: the town's news book (TownStanding.note_deed)
+
 	if rank_of(after) != rank_of(before) and _rep_id(npc_id) != npc_id:   # a goblin tribe member: the standing is the tribe's
 		_say(peer, "You are now a %s of %s." % [rank_of(after).to_lower(), npc_name.call(_rep_id(npc_id)) if npc_name.is_valid() else _rep_id(npc_id)])
 	elif rank_of(after) != rank_of(before):
@@ -25917,6 +25920,7 @@ func add_rep(peer: int, npc_id: String, points: int, town_always: bool = false) 
 
 
 var npc_name: Callable   # (npc id) -> display name, wired by the server
+var deed_done: Callable   # (peer, npc id or "town:<id>", points) after a deed moved a standing (add_rep; G7 slice 5 word gets round)
 var player_attacked: Callable   # (peer, where the blow came from) when something hurts a player with a known origin (hurt_player; G7 slice 4 guards)
 var town_rank_changed: Callable   # (peer, town id, new rank) when a deed moves the player's town standing to another rank (G7 slice 4)
 var harm_seen: Callable   # (where the player stands) when a blow on a townsperson cost standing: the town's guards come (ServerNpcs.warn); set by the server

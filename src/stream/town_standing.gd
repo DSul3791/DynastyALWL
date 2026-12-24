@@ -129,3 +129,47 @@ static func trusted_say(items, peer: int, rank: String, town_name: String) -> vo
 
 	for p in items.peers_near(at, float(items._rep_cfg.get("trusted_say_m", 20.0))):
 		items._say(int(p), "%s is now Trusted in %s." % [items._shown_name(peer), town_name])
+
+
+# --- G7 slice 5: word gets round (plan fun-stuff/G7_SLICE5_PLAN.md) ---
+# The town keeps one news row for each player (t.word: character key -> {who, good, day, told}): the latest deed, bad news of a day
+# kept over good news of that day. The next townsperson the player talks to (not the one the deed was with) tells it once a game day,
+# while it is at most reputation.json news_days old. Words only: nothing here changes a number.
+
+const NEWS_GOOD := "I heard you helped %s. Good of you."
+const NEWS_BAD := "I heard about you and %s. Keep the peace here."
+const NEWS_TOWN := "People talk about the good work you do for the town."
+
+
+# A deed moved the player's standing (items.add_rep): `who` is the NPC id, or "town" for a deed for the town itself (job board, defence).
+static func note_deed(town: Dictionary, ck: String, who: String, good: bool, day: int) -> void:
+	if town.is_empty() or ck == "" or (who == "town" and not good):
+		return
+
+	var book: Dictionary = town.get("word", {})
+	var row: Dictionary = book.get(ck, {})
+
+	if not row.is_empty() and int(row.get("day", -1)) == day and not bool(row.get("good", true)) and good:
+		return   # bad news travels faster: a good deed the same day does not replace it
+
+	book[ck] = {"who": who, "good": good, "day": day, "told": int(row.get("told", -1))}
+	town["word"] = book
+
+
+# The news line `npc_id` adds after its greeting today, "" for none (and the row is marked told).
+static func news_line(items, town: Dictionary, peer: int, npc_id: String, day: int) -> String:
+	if town.is_empty():
+		return ""
+
+	var row: Dictionary = town.get("word", {}).get(items.key_of(peer), {})
+
+	if row.is_empty() or str(row["who"]) == npc_id or int(row.get("told", -1)) == day or day - int(row["day"]) > int(items._rep_cfg.get("news_days", 2)):
+		return ""
+
+	row["told"] = day
+
+	if str(row["who"]) == "town":
+		return NEWS_TOWN
+
+	var who_name: String = str(items.npc_name.call(str(row["who"]))) if items.npc_name.is_valid() else str(row["who"])
+	return (NEWS_GOOD if bool(row["good"]) else NEWS_BAD) % who_name

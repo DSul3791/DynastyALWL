@@ -1297,6 +1297,19 @@ func _ready() -> void:
 	items.player_attacked = func(peer, from: Vector3):
 		if TownStanding.defends(items, peer, town_work.town_at(from.x, from.z)):
 			npcs.warn(from, float(items._rep_cfg.get("defend_s", 15.0)), float(items._rep_cfg.get("defend_m", 60.0)))
+	# G7 slice 5 (fun-stuff/G7_SLICE5_PLAN.md): word gets round.
+	items.deed_done = func(peer, npc_id, points):
+		var key: String = str(npc_id)
+		var t: Dictionary = town_work.town_of(key.substr(5) if key.begins_with("town:") else items.rep_town_of(key))
+
+		if not t.is_empty():
+			TownStanding.note_deed(t, items.key_of(peer), "town" if key.begins_with("town:") else key, int(points) > 0, town_work._day(town_work._now()))
+			town_work._dirty = true
+	dialogue.news = func(peer, npc_id):
+		var said: String = TownStanding.news_line(items, town_work.town_of(items.rep_town_of(str(npc_id))), peer, str(npc_id), town_work._day(town_work._now()))
+		if said != "":
+			town_work._dirty = true
+		return said
 	items.town_rank_changed = func(peer, town_id, rank): TownStanding.trusted_say(items, peer, str(rank), str(town_work.town_of(str(town_id)).get("name", "the town")))
 	dialogue.inn_room = town_work.inn_room   # the innkeeper rents a bed at the inn (Dave 21 Dec 2026)
 	dialogue.town = town_work   # table games with a townsman seated at the inn: his seat and purse (inn_cards.gd, G17 slice 3b)
