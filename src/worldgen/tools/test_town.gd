@@ -1276,6 +1276,7 @@ func _test_houses() -> void:
 	check((t["jobs"] as Array).filter(func(j): return str(j["id"]).contains("beds_house")).size() == 1, "one order at a time")
 	check(int(beds_job[0]["prio"]) == int(town.cfg["houses"]["works"]["prio"]) + 1 if not beds_job.is_empty() else false, "the order comes after new houses")
 	t["beds_house_1"]["state"] = "built"
+	beds_job[0]["state"] = "done"   # the build order is done when its building stands (_build_step); a not-done order keeps the key (_beds_owed)
 	t["works"].append("beds_house_1")
 	town.family.child_beds_step(t, 11)
 	check(str(t["homes"]["house_1"]["plan"]) == "family" and not t.has("beds_house_1") and not (t["works"] as Array).has("beds_house_1") and town.family.house_beds(t, "house_1") == 4,
