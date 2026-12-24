@@ -35,8 +35,9 @@ extends RefCounted
 # "hire:<key>") within hire.haul_m carried to the spot where she stands, a load a trip (2 shoulder logs, weights.json shoulder_logs_max; an armful
 # of goods, startup.carry), every trip walked.
 # Slice 6 (plan /mnt/project-files/design/G14_S6_MINE_HIRE_PLAN.md): a town miner (role miner) is hired for his time (hire.mine_hours) to mine
-# a strip from where she stands (hire.mine_strip_m, hire.mine_reach_m each side) with his own pick (crew_mine, the player's rules); the goods
-# go on her piles beside each rock, kept for her.
+# a strip from where she stands (hire.mine_strip_m long) with his own pick (crew_mine, the player's rules). He walks the strip's stations
+# (hire.mine_step_m along, hire.mine_side_m across) and strikes only a rock within hire.mine_blow_m of where he stands (no blow from afar:
+# Dave's NPC same rules, coordinator 24 Dec 2026). The goods go on her piles beside each rock, kept for her.
 # Read by src/stream/server_town.gd.
 
 var _host: WeakRef   # ServerTown holds this helper: a weak link back, so the two never keep each other alive
@@ -846,30 +847,45 @@ func _mine_here(peer: int, key: String, rec: Dictionary) -> String:
 	var b: Vector2 = Vector2(at.x, at.z) + fwd * length
 	var mid: Vector3 = Vector3(at.x + fwd.x * length * 0.5, at.y, at.z + fwd.y * length * 0.5)
 
-	if bool(town.items.crew_others_build_near(mid, length * 0.5 + float(_hc().get("mine_reach_m", 6.0)) + float(_hc().get("clear_m", 8.0)), key)):
+	var side: float = (_hc().get("mine_side_m", [-3.0, 3.0]) as Array).reduce(func(m, v): return maxf(m, absf(float(v))), 0.0) + float(_hc().get("mine_blow_m", 4.0))
+
+	if bool(town.items.crew_others_build_near(mid, length * 0.5 + side + float(_hc().get("clear_m", 8.0)), key)):
 		return "Someone else has built near here. I won't mine there."
 
 	var hire: Dictionary = rec["hired"]
 	hire["mode"] = "mine"
 	hire["strip"] = [snappedf(at.x, 0.1), snappedf(at.z, 0.1), snappedf(b.x, 0.1), snappedf(b.y, 0.1)]
-
-	for k in ["at", "empty", "said_tool"]:
-		hire.erase(k)
-
-	_segs.erase(str(rec["id"]))
+	hire["st"] = 0
+	var first: Vector2 = _mine_station(hire, 0)
+	hire["at"] = [snappedf(first.x, 0.1), snappedf(first.y, 0.1)]
 	town._dirty = true
 	return "I break the rocks here, %d metres that way. What I break goes on piles by each rock; they are yours." % int(length)
 
 
-# One blow with his own pick on the rock nearest the strip (crew_mine: the town miner's call, the player's rules); the goods onto her piles
-# beside that rock, kept for her. His pick wears a blow (tools.uses_a_step.mine) only when a blow was struck.
-# shortcut: crew_mine finds and strikes in one call, so the first blow on a strip lands before he has walked to that rock (as slice 1's
-# felling); each later blow is struck where he stands (hire.at: work() steps only in person).
+# Station i of her strip (along every hire.mine_step_m, then each hire.mine_side_m across); Vector2.INF past the last.
+func _mine_station(hire: Dictionary, i: int) -> Vector2:
+	var a: Vector2 = Vector2(float(hire["strip"][0]), float(hire["strip"][1]))
+	var b: Vector2 = Vector2(float(hire["strip"][2]), float(hire["strip"][3]))
+	var sides: Array = _hc().get("mine_side_m", [-3.0, 3.0])
+	var step_m: float = maxf(float(_hc().get("mine_step_m", 4.0)), 1.0)
+	var along: int = floori(i / float(maxi(sides.size(), 1)))
+
+	if along * step_m > a.distance_to(b) + 0.01:
+		return Vector2.INF
+
+	var fwd: Vector2 = (b - a).normalized()
+	return a + fwd * (along * step_m) + fwd.orthogonal() * float(sides[i % sides.size()])
+
+
+# One step at his station: a blow with his own pick on the rock within hire.mine_blow_m of where he stands (crew_mine on that point: the town
+# miner's call, the player's rules), the goods onto her piles beside that rock, kept for her; no rock in reach: on to the next station. His pick
+# wears a blow (tools.uses_a_step.mine) only when a blow lands. work() steps only when he stands at the station (in person).
 func mine_step(t: Dictionary, rec: Dictionary) -> void:
 	var hire: Dictionary = rec["hired"]
 	var by: String = "hire:" + str(hire["key"])
+	var here: Vector3 = town._v3(_spot(hire))
 	var tool_id: String = town._hand_tool(rec, "mine")
-	var got: Dictionary = town.items.crew_mine(_seg_of(rec), float(_hc().get("mine_reach_m", 6.0)), tool_id)
+	var got: Dictionary = town.items.crew_mine({"a": here, "b": here}, float(_hc().get("mine_blow_m", 4.0)), tool_id)
 	town._dirty = true
 
 	if got.has("wait"):
@@ -878,31 +894,32 @@ func mine_step(t: Dictionary, rec: Dictionary) -> void:
 	if got.has("no_tool"):
 		hire["mode"] = "follow"
 
-		for k in ["strip", "at", "empty"]:
+		for k in ["strip", "at", "st"]:
 			hire.erase(k)
 
 		_say(rec, "My pick is broken. I follow you; I can't mine until I have one.")
 		return
 
 	if got.is_empty():
-		hire["empty"] = int(hire.get("empty", 0)) + 1
+		hire["st"] = int(hire.get("st", 0)) + 1
+		var next: Vector2 = _mine_station(hire, int(hire["st"]))
 
-		if int(hire["empty"]) >= int(_hc().get("empty_tries", 3)):
+		if next == Vector2.INF:
 			hire["mode"] = "follow"
 
-			for k in ["strip", "at", "empty"]:
+			for k in ["strip", "at", "st"]:
 				hire.erase(k)
 
 			_say(rec, "No rock left here that I can break. I follow you; show me another place.")
+			return
 
+		hire["at"] = [snappedf(next.x, 0.1), snappedf(next.y, 0.1)]   # he walks on to the next station
 		return
 
-	hire["empty"] = 0
 	var job: Dictionary = {"kind": "mine", "workers": [str(rec["id"])]}
 	town._wear(t, job)   # his pick wears a blow, as a town miner's
 	var pos: Vector3 = got["pos"]
-	hire["at"] = [snappedf(pos.x, 0.1), snappedf(pos.z, 0.1)]   # he stands at the rock he breaks
-	var toward: Vector2 = Vector2(float(hire["strip"][0]) - pos.x, float(hire["strip"][1]) - pos.z)
+	var toward: Vector2 = Vector2(here.x - pos.x, here.z - pos.z)
 	var off: Vector2 = toward.normalized() * 1.5 if toward.length() > 0.1 else Vector2(1.5, 0.0)
 	var pile_at: Vector3 = Vector3(pos.x + off.x, pos.y, pos.z + off.y)
 

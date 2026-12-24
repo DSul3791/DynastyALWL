@@ -744,12 +744,17 @@ func _init() -> void:
 	items._peer_pos[2] = Vector3(500.0, 10.0, 500.0)   # yaw 0: the strip runs to (500, 480)
 	items.rocks = [[800, Vector3(500.0, 10.0, 490.0), 3], [801, Vector3(530.0, 10.0, 490.0), 5]]
 	check(town.hire.talk(2, "hm_0", "mine").contains("I break the rocks here"), "mine here")
-	for k in 20:
+	var first_at: Array = town.staff["hm_0"]["hired"]["at"]
+	check(absf(Vector2(float(first_at[0]), float(first_at[1])).distance_to(Vector2(500.0, 500.0)) - 3.0) < 0.2 and absf(float(first_at[1]) - 500.0) < 0.2, "he walks to the strip's first station before any blow (%s)" % str(first_at))
+	npcs.npcs["hm_0"]["pos"] = Vector3(5.0, 10.0, 5.0)
+	town.hire.work(1.0 / 15.0)
+	check(int(items.rocks[0][2]) == 3, "not at the station: no blow from afar")
+	for k in 40:
 		var ms: Vector2 = town.hire._spot(town.staff["hm_0"]["hired"])
 		npcs.npcs["hm_0"]["pos"] = Vector3(ms.x, 10.0, ms.y)
 		town.hire.work(1.0 / 15.0)
 	var mined_n: int = items.goods.filter(func(g): return str(g[4]) == "hire:finn" and int(g[2]) == items.stone_number and Vector2(g[1].x, g[1].z).distance_to(Vector2(500.0, 490.0)) < 2.0).reduce(func(a, g): return a + int(g[3]), 0)
-	check(mined_n == 3 and int(items.rocks[0][2]) == 0 and int(items.rocks[1][2]) == 5, "3 stones broken, on her piles by the rock; the rock 30 m off the strip is left (%d)" % mined_n)
+	check(mined_n == 3 and int(items.rocks[0][2]) == 0 and int(items.rocks[1][2]) == 5, "3 stones broken from the station within reach, on her piles by the rock; the rock 30 m off the strip is left (%d)" % mined_n)
 	check(float(town.staff["hm_0"]["tools"][0]["uses"]) == 97.0, "his pick wore a use a blow (%s)" % str(town.staff["hm_0"]["tools"][0]["uses"]))
 	check((t["hire_piles"] as Array).size() >= 1 and str(t["hire_piles"][0][1]) == "hire:finn", "her stone piles are kept for her (slice 5 can haul them)")
 	check(str(town.staff["hm_0"]["hired"]["mode"]) == "follow" and items.said.any(func(x): return str(x[1]).contains("No rock left here")), "no rock left: he says so and follows")
