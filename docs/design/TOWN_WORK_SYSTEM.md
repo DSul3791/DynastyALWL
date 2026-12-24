@@ -449,7 +449,9 @@ The town funds pay for all town work. The manager keeps the funds.
 
 **Other rules:**
 
-- No money at shift start: the unpaid staff stay home. Work stops until the funds come back.
+- The town account (Dave 24 Dec 2026; TOWN_PLAN_REVIEW.md problem 1, picks D1, Q6, Q7; town.json `pay.account`): each staff wage goes into the staff member's town account each work day. No coin moves. Meals (the larder at `day.meals_copper`; Marga only when the larder is empty, paid in coin from the funds) and the bed (inn night, mortgage) come off the account. The account never goes below zero; the rest is the town's cost (`town_cost`). Cash-out: a staff member with `pay.cashout_min` on the account and a purse below `pay.shop_min` asks Tom. Tom pays up to one day's wage a day, only from the funds above the tools reserve, the largest account first. No interest. Tradespeople with a shop keep their purse and overdraft; the foragers on a wage are on the account. So work never stops for coin. The funds get coin from sales and pay only outside buys and cash-outs. The "Worker wage out" row above is now credit, not coin.
+- Trades wait for food (TOWN_PLAN_REVIEW.md problem 9 step 4): Tom hires a trade (`_hire_trade`) only when the larder holds `forage.trade_larder_days` (3) days of meals for the whole staff.
+- `pay.account` false (fallback): with no coin at the pay, the staff work on and the town owes the wage (`owed_copper`, #3064).
 - Later: the town takes paid jobs from players. Later: players found towns with money and materials.
 
 ## Town economy and town shops

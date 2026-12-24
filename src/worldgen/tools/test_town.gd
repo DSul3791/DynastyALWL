@@ -4162,6 +4162,7 @@ func _make() -> Array:
 
 	forage_cfg = town.cfg.get("forage", {})
 	town.cfg.erase("forage")   # no food gatherer hired in the other checks (their staff and wage counts); _test_forage puts it back
+	town.cfg["pay"]["account"] = false   # cash wages in these checks (funds counts); the town account: test_town_account.gd
 	town.cfg["week_from_founding"] = false   # these checks count days off on the world's days; _test_week checks the town's own week
 	return [town, npcs]
 

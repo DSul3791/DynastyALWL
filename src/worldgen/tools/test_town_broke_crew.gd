@@ -32,6 +32,7 @@ func _init() -> void:
 	town.ground_height = func(_x, _z): return 10.0
 	town.setup(DIR)
 	town.cfg["days_off"] = []   # every day a work day here (the meal and pay checks)
+	town.cfg["pay"]["account"] = false   # the cash wage path (unpaid days, owed wages); the town account: test_town_account.gd
 	var today: int = town._day(clock)
 	var t: Dictionary = {"id": "bk", "name": "Ashby", "staff": ["bk_w", "bk_m", "bk_tom"], "funds_copper": 0, "log": [], "hall": null, "x": 0.0, "z": 0.0, "startup": true,
 		"jobs": [{"id": "bk_road1", "kind": "road", "name": "Sea Lane", "state": "open", "workers": [], "after": [], "prio": 100},

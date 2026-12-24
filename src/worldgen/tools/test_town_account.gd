@@ -1,0 +1,91 @@
+extends SceneTree
+
+# The town account (Dave 24 Dec 2026; TOWN_PLAN_REVIEW.md problem 1, picks D1, Q6, Q7; src/stream/server_town.gd _account_day): the wage
+# goes onto the staff member's account, no coin moves; meals and the bed come off it, never below zero; cash-outs come only from the funds
+# above the tools reserve, one wage a day at most, the largest account first. Also: the larder holds 3 days of meals before a trade is hired.
+#   godot --headless --path . --script res://src/worldgen/tools/test_town_account.gd
+
+const TownScript := preload("res://src/stream/server_town.gd")
+const DIR := "user://test_town_account"
+const DAY := 86400.0
+
+var failures: int = 0
+var clock: float = 0.0
+
+
+func check(ok: bool, what: String) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+
+	if not ok:
+		failures += 1
+
+
+func _init() -> void:
+	DirAccess.make_dir_recursive_absolute(DIR)
+
+	for f in ["town.json", "town.json.prev", "town.json.tmp"]:
+		DirAccess.remove_absolute(DIR.path_join(f))
+
+	clock = 300.0 * DAY + 9.0 * 3600.0
+	var town = TownScript.new()
+	town.game_seconds = func(): return clock
+	town.ground_height = func(_x, _z): return 10.0
+	town.setup(DIR)
+	check(bool(town.cfg.get("pay", {}).get("account", false)), "town.json: the town account is on")
+	var today: int = town._day(clock)
+	var t: Dictionary = {"id": "ac", "name": "Ashby", "staff": ["ac_w", "ac_m"], "funds_copper": 0, "log": [], "hall": null, "x": 0.0, "z": 0.0, "jobs": [], "works": []}
+	town.towns = [t]
+	town.staff = {"ac_w": {"id": "ac_w", "town": "ac", "name": "Ivo", "role": "worker", "wage_copper": 20, "paid_day": today - 1, "owed_copper": 30},
+		"ac_m": {"id": "ac_m", "town": "ac", "name": "Dag", "role": "miner", "wage_copper": 20, "paid_day": today - 1}}
+	var w: Dictionary = town.staff["ac_w"]
+	var m: Dictionary = town.staff["ac_m"]
+	check(town._on_account(w) and town._on_account(m), "the staff are on the account")
+	check(town._on_account({"role": "gatherer"}) and not town._on_account({"role": "gatherer", "vendor": true, "shop": "gatherer_shop"}) and not town._on_account({"role": "hunter"}),
+		"a forager on a wage is on the account; the shop's gatherer and the hunter keep their purse")
+
+	# No coin, no larder food, no kitchen: the wage is credit; the meals are not bought; the old owed wages move onto the account.
+	town._account_day(t, w, 21)
+	check(int(w["account_copper"]) == 51 and not w.has("owed_copper") and int(t["funds_copper"]) == 0 and int(t.get("unfed_days", 0)) == 1,
+		"no coin: 21 wage + 30 owed onto the account, the funds stay 0, one unfed day (%s)" % str(w))
+
+	# The inn stands: the night comes off the account, no coin moves.
+	t["works"] = ["inn"]
+	var before: int = int(w["account_copper"])
+	town._pay_inn(t, w)
+	check(int(w["account_copper"]) == before - int(town.cfg["pay"].get("inn_night_copper", 5)) and int(t["funds_copper"]) == 0 and int(w.get("purse", 0)) == 0,
+		"the inn night off the account (%d -> %d); no coin" % [before, int(w["account_copper"])])
+
+	# Never below zero (Q7): the rest is the town's cost.
+	m["account_copper"] = 2
+	var took: int = town._account_take(t, m, 16)
+	check(took == 2 and int(m["account_copper"]) == 0 and int(t.get("town_cost", 0)) == 14, "an account of 2 pays 2 of 16; 14 is the town's cost")
+
+	# Cash-outs: only above the reserve, one wage a day at most, the largest account first.
+	w["account_copper"] = 100
+	m["account_copper"] = 45
+	w["purse"] = 0
+	m["purse"] = 0
+	var wd: int = town._wage_due(w)
+	var md: int = town._wage_due(m)
+	t["funds_copper"] = town._buy_reserve(t) + wd + 3
+	town._cash_outs(t)
+	check(int(w["account_copper"]) == 100 - wd and int(w["purse"]) == wd and int(m["purse"]) == 3 and int(m["account_copper"]) == 42 and int(t["funds_copper"]) == town._buy_reserve(t),
+		"cash-out: Ivo one wage (%d) first, Dag the 3 above the reserve" % wd)
+	town._cash_outs(t)
+	check(int(m["purse"]) == 3, "nothing above the reserve: no cash-out")
+	t["funds_copper"] = town._buy_reserve(t) + 500
+	m["purse"] = 50
+	town._cash_outs(t)
+	check(int(m["purse"]) == 50 and int(w["purse"]) == wd * 2, "a purse at shop_min asks for nothing; Ivo gets one more wage a day")
+	m["account_copper"] = 10
+	m["purse"] = 0
+	town._cash_outs(t)
+	check(int(m["purse"]) == 0, "an account under cashout_min asks for nothing (md %d)" % md)
+
+	# The larder holds 3 days of the staff's meals before a trade is hired.
+	check(not town._larder_holds(t), "an empty larder: no trade hired")
+	town.cfg.erase("forage")
+	check(town._larder_holds(t), "no forage block: no larder check")
+
+	print("test_town_account: %d failures" % failures)
+	quit(1 if failures > 0 else 0)
