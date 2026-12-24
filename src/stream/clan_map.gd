@@ -7,9 +7,11 @@ extends RefCounted
 
 const PREFIX := "clanmap:"
 const NEAR_M := 4.0          # as the town job board: in reach of the frame
+const VIEW_M := 25.0         # slice 2: a player this near the frame is sent its wall map (the picture on the sheet; plan: within 25 m)
 const PACE_MSEC := 300       # one press at a time
 const ADD := "Add my map (1 Charcoal)"
 const COPY := "Copy the clan map"
+const LOOK := "Look closely"   # slice 2: the Map page opens on the wall map, read only (anyone may look; the picture hangs in plain sight)
 const LEAVE := "Leave"
 
 var map                      # ServerMap
@@ -20,6 +22,7 @@ var same_side: Callable      # (owner key, key) -> true for the owner and the ow
 var clan_name: Callable      # (key) -> the name of the clan that key is in, "" for none
 var take_charcoal: Callable  # (peer) -> true when one Charcoal was taken from the pack
 var send_say: Callable       # (peer, page id, name, text, voice, choices PackedStringArray, ends)
+var open_view: Callable      # (peer, world item id, title) -> the player's Map page opens on this wall map (net.map_wall_open)
 var _last: Dictionary = {}   # peer -> msec of its last press
 
 
@@ -48,11 +51,20 @@ func talk(peer: int, page_id: String, choice: int) -> void:
 		_show(peer, page_id, title, ours, "")
 		return
 
-	if not ours or choice >= 2:
+	var picked: String = _choices(ours)[choice] if choice < _choices(ours).size() else LEAVE
+
+	if picked == LOOK:
+		if open_view.is_valid():
+			open_view.call(peer, id, title)
+
 		_end(peer, page_id, title)
 		return
 
-	if choice == 0:
+	if picked == LEAVE:
+		_end(peer, page_id, title)
+		return
+
+	if picked == ADD:
 		if not map.has_ground(key):
 			_show(peer, page_id, title, ours, "You have not mapped any ground yet. Walk some land first.")
 		elif not take_charcoal.is_valid() or not bool(take_charcoal.call(peer)):
@@ -75,7 +87,11 @@ func _show(peer: int, page_id: String, title: String, ours: bool, said: String) 
 		text = "Members add the land they have walked, and copy the whole map into their map book." if ours else "This map belongs to its clan. Only its members may add to it or copy it."
 
 	if send_say.is_valid():
-		send_say.call(peer, page_id, title, text, "", PackedStringArray([ADD, COPY, LEAVE] if ours else [LEAVE]), false)
+		send_say.call(peer, page_id, title, text, "", PackedStringArray(_choices(ours)), false)
+
+
+static func _choices(ours: bool) -> Array:
+	return [ADD, COPY, LOOK, LEAVE] if ours else [LOOK, LEAVE]
 
 
 func _end(peer: int, page_id: String, title: String) -> void:

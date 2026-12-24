@@ -8,6 +8,7 @@ extends SceneTree
 
 const MapScript := preload("res://src/stream/server_map.gd")
 const ClanMapScript := preload("res://src/stream/clan_map.gd")
+const Net := preload("res://src/stream/terrain_net.gd")
 
 var failures: int = 0
 var said: Array = []        # [peer, page id, name, text, choices, ends]
@@ -61,17 +62,27 @@ func _init() -> void:
 		return true
 	cm.send_say = func(p, id, name, text, _v, choices, ends): said.append([p, id, name, text, Array(choices), ends])
 
-	# The page: a member sees the choices, a stranger only Leave.
+	var opened: Array = []   # [peer, wall id] of each Look closely
+	cm.open_view = func(p, id, title): opened.append([p, id, title])
+
+	# The page: a member sees the choices, a stranger only Look closely and Leave.
 	var line: Array = _press(cm, 2, -1)
-	check(line.size() == 6 and str(line[2]) == "The Oakhands clan map" and (line[4] as Array).size() == 3, "a member gets Add, Copy, Leave (%s)" % str(line))
+	check(line.size() == 6 and str(line[2]) == "The Oakhands clan map" and (line[4] as Array) == ["Add my map (1 Charcoal)", "Copy the clan map", "Look closely", "Leave"], "a member gets Add, Copy, Look closely, Leave (%s)" % str(line))
 	line = _press(cm, 3, -1)
-	check((line[4] as Array) == ["Leave"] and str(line[3]).contains("belongs to its clan"), "a stranger is told whose it is (%s)" % str(line))
+	check((line[4] as Array) == ["Look closely", "Leave"] and str(line[3]).contains("belongs to its clan"), "a stranger is told whose it is, and may look (%s)" % str(line))
+	line = _press(cm, 3, 1)
+	check(bool(line[5]) and opened.is_empty(), "the stranger's Leave ends the page")
 	line = _press(cm, 3, 0)
-	check(bool(line[5]), "the stranger's Leave ends the page")
+	check(bool(line[5]) and opened == [[3, 7, "The Oakhands clan map"]], "Look closely: the page ends and the Map opens on wall map 7 (%s)" % str(opened))
+	line = _press(cm, 2, 3)
+	check(bool(line[5]) and opened.size() == 1, "a member's Leave is the 4th choice")
 	charcoal[3] = 3
 	_own(map, "cid", 90, [])
-	_press(cm, 3, 0)
-	check(map._record("wall:7").get("blocks", {}).is_empty() and int(charcoal[3]) == 3, "a stranger can't add, nothing taken")
+
+	for c in [0, 1, 5]:
+		_press(cm, 3, c)
+
+	check(map._record("wall:7").get("blocks", {}).is_empty() and int(charcoal[3]) == 3, "a stranger can't add or copy with any choice, nothing taken")
 
 	# Add: no ground; then Ann's rough map; then Bob's sharper one wins; marks join once.
 	line = _press(cm, 1, 0)
@@ -142,6 +153,55 @@ func _init() -> void:
 	again._records.clear()
 	again.prune_walls(func(_id): return false)
 	check(again._record("wall:7").get("blocks", {}).is_empty(), "the frame is gone: its wall map goes too")
+
+	# Slice 2: what a player near the frame is sent (the picture and Look closely).
+	var dir2: String = "user://test_clan_map_view"
+	DirAccess.make_dir_recursive_absolute(dir2.path_join("maps"))
+
+	for f in DirAccess.get_files_at(dir2.path_join("maps")):
+		DirAccess.remove_absolute(dir2.path_join("maps").path_join(f))
+
+	var view = MapScript.new()
+	view.setup(dir2)
+	view.cfg["send_per_pass"] = 1
+	var far: Dictionary = view._record("ann")
+	_own(view, "ann", 40, [[1, 5.0, 5.0, "Camp"]])
+	far["blocks"][Vector2i(1, 0)] = {"cells": {0: [40, 12, 0, 0]}, "ver": 1, "water_ok": true, "marks": {}, "paths": {}}
+	view.wall_add("ann", 9)
+	check(view.wall_ids() == [9], "the frame with a wall map is listed (%s)" % str(view.wall_ids()))
+	var got: Array = view.wall_updates_for(4, 9)
+	check(got.size() == 1 and str(got[0][0]) == "block" and str(got[0][1]) == "wall:9", "send_per_pass 1: one block a call (%s)" % str(got))
+	got = view.wall_updates_for(4, 9)
+	check(got.size() == 1 and str(got[0][0]) == "block", "the next call: the other block")
+	got = view.wall_updates_for(4, 9)
+	check(got.size() == 1 and str(got[0][0]) == "pins" and int(got[0][1]) == 9 and (got[0][2] as Array).size() == 1 and str(got[0][2][0][3]) == "Camp", "then the marks (%s)" % str(got))
+	check(view.wall_updates_for(4, 9).is_empty(), "nothing changed: nothing sent")
+	_own(view, "bob", 80, [])
+	view.wall_add("bob", 9)
+	got = view.wall_updates_for(4, 9)
+	check(got.size() == 1 and int(got[0][2]) == 0 and int(got[0][3]) == 0, "an add changes block 0,0: only it is sent again (%s)" % str(got))
+	got = view.wall_updates_for(4, 9)
+	check(got.size() == 1 and str(got[0][0]) == "pins", "and the marks again, the wall changed")
+	check(view.wall_updates_for(5, 9).size() == 1, "another player gets it all from the start")
+	view.forget_peer(4)
+	check(view.wall_updates_for(4, 9).size() == 1, "a new connection gets it all again")
+
+	# A wall copy page that is merged or taken out leaves no drawn copy behind.
+	view.cfg["send_per_pass"] = 4
+	check(view.wall_copy(1, "ann", 9, "the Oakhands clan") == "", "ann copies wall map 9")
+	var copy_id: String = str(view._record("ann")["pages"][0][0])
+	check(view._records.has("drawn:" + copy_id), "the copy exists")
+	view._page_act(1, "ann", Net.MAP_DROP, 1, 0.0, 0.0)
+	check(not view._records.has("drawn:" + copy_id) and (view._record("ann")["pages"] as Array).is_empty(), "taken out: the copy is gone")
+	view.wall_copy(1, "ann", 9, "the Oakhands clan")
+	copy_id = str(view._record("ann")["pages"][0][0])
+	view._page_act(1, "ann", Net.MAP_MERGE, 1, 0.0, 0.0)
+	check(not view._records.has("drawn:" + copy_id), "merged: the copy is gone")
+
+	# Taken down in the session: the record, the list and the sent notes go.
+	view.wall_updates_for(6, 9)
+	view.wall_drop(9)
+	check(view.wall_ids().is_empty() and view.wall_updates_for(6, 9).is_empty() and not (view._walls_sent.get(6, {}) as Dictionary).keys().any(func(k): return str(k).begins_with("9")), "wall_drop: no wall map, nothing to send, no sent notes")
 
 	print("test_clan_map: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(0 if failures == 0 else 1)

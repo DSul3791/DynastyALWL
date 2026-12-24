@@ -1294,6 +1294,7 @@ func _ready() -> void:
 	@warning_ignore("confusable_local_declaration")
 	dialogue.send_say = func(peer, id, npc_name, text, voice, choices, ends): net.npc_say.rpc_id(peer, id, npc_name, text, voice, choices, ends)
 	clan_maps.send_say = dialogue.send_say   # the Clan map's page uses the talk window too
+	clan_maps.open_view = func(peer: int, id: int, title: String) -> void: net.map_wall_open.rpc_id(peer, id, title)   # Look closely (protocol 202)
 	dialogue.refuse = tribes.refuse
 	dialogue.setup(store_dir)
 	town_work.dialogue = dialogue
@@ -4303,6 +4304,22 @@ func _send_npcs(delta: float) -> void:
 
 		for row in map_knowledge.page_updates_for(peer):
 			net.map_page_block.rpc_id(peer, row[0], row[1], row[2], row[3], row[4], row[5])
+
+		for wall_id in map_knowledge.wall_ids():   # the clan wall maps near this player (protocol 202, R-MAP-CLAN-WALL slice 2): the picture on the frame
+			var frame: Dictionary = clan_maps.frame_of.call(wall_id)
+
+			if frame.is_empty():
+				map_knowledge.wall_drop(wall_id)   # the frame was taken down in this session: its wall map goes with the bark sheet
+				continue
+
+			if (frame["pos"] as Vector3).distance_to(at) > ClanMapScript.VIEW_M:
+				continue
+
+			for row in map_knowledge.wall_updates_for(peer, wall_id):
+				if str(row[0]) == "block":
+					net.map_page_block.rpc_id(peer, row[1], row[2], row[3], row[4], row[5], row[6])
+				else:
+					net.map_wall.rpc_id(peer, row[1], row[2])
 
 		for block in map_knowledge.trail_updates_for(peer):
 			net.map_trails.rpc_id(peer, block[0], block[1], block[2])

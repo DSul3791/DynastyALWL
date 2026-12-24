@@ -48,6 +48,8 @@ var bark_map_inst: Callable   # (peer, slot) -> the instance data of the Bark ma
 var name_of: Callable         # (peer) -> the player's name, kept on a Bark map as who drew it
 var tell: Callable            # (peer, text) -> one line to the player
 var _pages_sent: Dictionary = {}  # peer -> {"<map id> <block>": true}: the page blocks sent on this connection (a drawn copy never changes)
+var _walls_sent: Dictionary = {}  # peer -> {"<wall id> <block>": block ver, "<wall id>": wall ver}: the clan wall map parts sent (R-MAP-CLAN-WALL slice 2)
+var _wall_ids = null              # walls.json, read once: {"<world item id>": true} for every frame with a wall map
 # Treasure maps (TODO.md G11, slice 1): a ruin ghost's dug-up pot may hold an old Bark map with an X; the first holder to dig at the X finds copper.
 var observe_ground: Callable  # (x, z) -> [ground height m, water] from the terrain tile alone, or [] while it is not loaded (no flora gate: no trees drawn)
 var spot_ok: Callable         # (x, z) -> true where a chest can lie: loaded dry ground, no building, no cave mouth near; unset: always
@@ -707,12 +709,16 @@ func _page_act(peer: int, key: String, kind: int, id: int, x: float, z: float) -
 				return false
 
 			var map_id: String = str(pages[id - 1][0])
+			var from_wall: bool = (pages[id - 1] as Array).size() > 2 and str(pages[id - 1][2]).begins_with(WALL)
 
 			if kind == Net.MAP_MERGE:
 				merge_into(rec, map_id)
 				_say(peer, "You copy the map of %s into your own map." % _by_text(str(pages[id - 1][1])))
 
 			pages.remove_at(id - 1)
+
+			if from_wall:
+				forget_key(DRAWN + map_id)   # a clan map copy was made for this book alone: nobody else reads it (review 24 Dec: no copies left behind)
 			rec["pages"] = pages
 			_pages_changed(rec)
 
@@ -997,6 +1003,60 @@ func wall_drop(wall_id: int) -> void:
 	forget_key(WALL + str(wall_id))
 	_note_wall(wall_id, false)
 
+	for peer in _walls_sent:
+		for sent in (_walls_sent[peer] as Dictionary).keys():
+			if str(sent) == str(wall_id) or str(sent).begins_with("%d " % wall_id):
+				_walls_sent[peer].erase(sent)
+
+
+# The world item ids of the frames that have a wall map (slice 2: the send loop looks for the ones near each player).
+func wall_ids() -> Array:
+	return _walls().keys().map(func(id): return int(id))
+
+
+# What a peer near frame `wall_id` has not been sent yet (slice 2: the picture on the frame and Look closely): the wall map's blocks that are
+# new or changed since, as page blocks ["block", "wall:<id>", bx, bz, bytes, marks, paths], at most send_per_pass a call; then, when its
+# marks changed, ["pins", wall id, [[id, x, z, name], ...]].
+func wall_updates_for(peer: int, wall_id: int) -> Array:
+	if not _walls().has(str(wall_id)):
+		return []   # no wall map there (never drawn on, or taken down): nothing loaded for it
+
+	var wall: Dictionary = _record(WALL + str(wall_id))
+
+	if wall.get("blocks", {}).is_empty():
+		return []
+
+	if not _walls_sent.has(peer):
+		_walls_sent[peer] = {}
+
+	var known: Dictionary = _walls_sent[peer]
+	var out: Array = []
+	var limit: int = maxi(int(cfg.get("send_per_pass", 4)), 1)
+
+	for block in wall["blocks"]:
+		var brow: Dictionary = wall["blocks"][block]
+		var name: String = "%d %d,%d" % [wall_id, block.x, block.y]
+
+		if int(known.get(name, -1)) == int(brow.get("ver", 0)):
+			continue
+
+		known[name] = int(brow.get("ver", 0))
+		var paths: PackedInt32Array = PackedInt32Array()
+
+		for idx in brow.get("paths", {}):
+			paths.append(int(idx) * 4 + int(brow["paths"][idx]))
+
+		out.append(["block", WALL + str(wall_id), block.x, block.y, Codec.encode(cell_rows(brow["cells"])), brow.get("marks", {}).values(), paths])
+
+		if out.size() >= limit:
+			return out
+
+	if int(known.get(str(wall_id), -1)) != int(wall.get("ver", 0)):
+		known[str(wall_id)] = int(wall.get("ver", 0))
+		out.append(["pins", wall_id, wall.get("pins", [])])
+
+	return out
+
 
 # At the start, after the world items loaded: drops the wall maps of frames that are gone (`alive`: (world item id) -> true while it hangs).
 func prune_walls(alive: Callable) -> void:
@@ -1006,19 +1066,22 @@ func prune_walls(alive: Callable) -> void:
 
 
 func _walls() -> Dictionary:
+	if _wall_ids != null:
+		return _wall_ids
+
 	var path: String = _dir.path_join("walls.json") if _dir != "" else ""
+	_wall_ids = {}
 
-	if path == "" or not FileAccess.file_exists(path):
-		return {}
+	if path != "" and FileAccess.file_exists(path):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
+		if typeof(parsed) == TYPE_DICTIONARY:
+			_wall_ids = parsed
+
+	return _wall_ids
 
 
 func _note_wall(wall_id: int, on: bool) -> void:
-	if _dir == "":
-		return
-
 	var walls: Dictionary = _walls()
 
 	if walls.has(str(wall_id)) == on:
@@ -1028,6 +1091,9 @@ func _note_wall(wall_id: int, on: bool) -> void:
 		walls[str(wall_id)] = true
 	else:
 		walls.erase(str(wall_id))
+
+	if _dir == "":
+		return
 
 	var file: FileAccess = FileAccess.open(_dir.path_join("walls.json"), FileAccess.WRITE)
 
@@ -1267,6 +1333,7 @@ func forget_peer(peer: int) -> void:
 	_trails_sent.erase(peer)
 	_pin_acts.erase(peer)
 	_pages_sent.erase(peer)
+	_walls_sent.erase(peer)
 
 	if key == "" or not _records.has(key):
 		return
