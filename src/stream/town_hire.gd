@@ -257,7 +257,7 @@ func _may_hire(key: String, rec: Dictionary, t: Dictionary) -> String:
 	if hired_count(t, role) + 1 > floori(float(town._role_count(t, role)) * float(_hc().get("most_share", 0.5))):
 		return "All the free hands are out. Try tomorrow."
 
-	if not town.paid_today(str(rec["id"])):
+	if not town._working_today(rec):
 		return "Tom did not pay me today. I can't work for you."
 
 	if str(t.get("founded_by", "")) == key:

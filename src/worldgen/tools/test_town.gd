@@ -4162,9 +4162,9 @@ func _init() -> void:
 		clock += DAY
 
 	town.tick(1.0)
-	check(town._broke_crew(town.staff["town_1_npc5"]) and not town.paid_today("town_1_npc5") and not town._broke_crew(town.staff["town_1_m9"]), "broke: the unpaid worker makes tools; the unpaid miner stays home")
+	check(town._broke_crew(town.staff["town_1_npc5"]) and not town.paid_today("town_1_npc5") and town._broke_crew(town.staff["town_1_m9"]) and int(town.staff["town_1_m9"].get("owed_copper", 0)) == town._wage_due(town.staff["town_1_m9"]), "broke: the unpaid worker and miner work on; the town owes the wage (Dave 24 Dec 2026)")
 	check(not town._broke_crew(town.staff["town_1_npc1"]), "Tom was paid: a normal day")
-	check((t_b["log"] as Array).any(func(r): return str(r[2]).contains("the founding crew makes stone tools")), "the town log says the crew works unpaid")
+	check((t_b["log"] as Array).any(func(r): return str(r[2]).contains("the unpaid crew works on today")), "the town log says the crew works on unpaid")
 	town.staff.erase("town_1_m9")
 	town.cfg.erase("startup")
 	t_b.clear()
@@ -4198,6 +4198,9 @@ func _init() -> void:
 	check(breakfast.get("goal", Vector3.INF) == seat and seat.distance_to(Vector3(float(town.towns[0]["centre"]["stone"][0]), seat.y, float(town.towns[0]["centre"]["stone"][1]))) < 4.5, "6:30 AM: to breakfast round the founding stone (%s)" % str(breakfast))
 	npc["pos"] = seat
 	check(town.plan(npc).has("face"), "at the fire: eats, facing the stone")
+	for sid in town.staff:
+		town.staff[sid].erase("owed_copper")   # the wages owed from the short day above are settled here (their pay back: test_town_broke_crew)
+
 	var purse0: int = int(town.staff["town_1_npc3"].get("purse", 0))
 	clock = day0 + 7.0 * 3600.0
 	town.towns[0]["ledger"] = [[town._day(clock) - 4, "Old", 1, 21, 0], [town._day(clock) - 3, "Kept", 1, 21, 0]] + (town.towns[0].get("ledger", []) as Array).filter(func(row): return int(row[0]) >= town._day(clock) - 3)   # a row too old for the ledger's 3 days and one just inside them
@@ -4573,9 +4576,9 @@ func _init() -> void:
 	var centre: Dictionary = scan_town.towns[0]["centre"]
 	check(centre["stone"] == [20000.0, 5000.0] and float(centre["well"][0]) < 20000.0 - 5.0, "the founding stone holds the exact centre; the well stands off it, away from the hall (%s)" % str(centre["well"]))
 
-	# The main roads (plan stage 3): Sea Lane, River Rd, Mountain Rd, in that order, after the centre's paths; the sea road stops at the shore.
+	# The main roads (plan stage 3): River Rd, Mountain Rd, Sea Lane, in that order (Dave 24 Dec 2026: the fresh water and the rock first), after the centre's paths; the sea road stops at the shore.
 	var st: Dictionary = scan_town.towns[0]
-	check((st["roads"] as Array).map(func(r): return str(r["name"])) == ["Sea Lane", "River Rd", "Mountain Rd"], "three main roads, named, in order (%s)" % str((st["roads"] as Array).map(func(r): return str(r["name"]))))
+	check((st["roads"] as Array).map(func(r): return str(r["name"])) == ["River Rd", "Mountain Rd", "Sea Lane"], "three main roads, named, in order: fresh water, mountain, sea (%s)" % str((st["roads"] as Array).map(func(r): return str(r["name"]))))
 	var pl: Dictionary = st["places"]
 	var targets: Dictionary = {"Sea Lane": Vector2(float(pl["sea"][0]), float(pl["sea"][1])), "River Rd": Vector2(float(pl["fresh"][0]), float(pl["fresh"][1])), "Mountain Rd": Vector2(float(pl["mountain"][0]), float(pl["mountain"][1]))}
 
@@ -4587,13 +4590,19 @@ func _init() -> void:
 
 	var sea_dry: bool = true
 
-	for p in st["roads"][0]["points"]:
+	for p in st["roads"][2]["points"]:
 		sea_dry = sea_dry and float(p[0]) >= 19600.0
 
 	check(sea_dry, "Sea Lane never runs into the sea")
+	var shore_clear: bool = true
+
+	for p in (st["roads"][2]["points"] as Array).slice(0, -2):
+		shore_clear = shore_clear and float(p[0]) >= 19600.0 + 15.0
+
+	check(shore_clear, "Sea Lane keeps 15 m from the water till its last piece to the shore (Dave 24 Dec 2026)")
 	var road_jobs: Array = (st["jobs"] as Array).filter(func(j): return str(j["kind"]) == "road")
-	check(not road_jobs.is_empty() and int(road_jobs[0]["prio"]) == 100 and (road_jobs[0]["after"] as Array).size() == 12, "road orders wait for the twelve roundabout paths; Sea Lane's first section first")
-	check(str(road_jobs.back()["name"]).begins_with("Mountain Rd") and int(road_jobs.back()["prio"]) >= 300, "Mountain Rd's sections come last")
+	check(not road_jobs.is_empty() and int(road_jobs[0]["prio"]) == 100 and (road_jobs[0]["after"] as Array).size() == 12, "road orders wait for the twelve roundabout paths; River Rd's first section first")
+	check(str(road_jobs.back()["name"]).begins_with("Sea Lane") and int(road_jobs.back()["prio"]) >= 300, "Sea Lane's sections come last")
 	var far_jobs: Array = road_jobs.filter(func(j): return scan_town._far_piece(st, j))
 	var waited: Array = (st["jobs"] as Array).filter(func(j): return str(j["kind"]) in ["log", "mine"]).reduce(func(acc, j): return acc + (j["after"] as Array).map(func(x): return str(x)), [])
 	var sea_far: Array = far_jobs.filter(func(j): return str(j["name"]).begins_with("Sea Lane") and not waited.has(str(j["id"])))
@@ -4615,7 +4624,7 @@ func _init() -> void:
 	# Logging on Mountain Rd (plan stage 4): one log order per road piece, the town's end first, each after its own road piece; the haul waits
 	# for the yard only. A logger fells a tree and piles its logs by the road; a piece with no tree left is done.
 	var log_jobs: Array = (st["jobs"] as Array).filter(func(j): return str(j["kind"]) == "log")
-	var mountain_pieces: int = (st["roads"][2]["points"] as Array).size() - 1
+	var mountain_pieces: int = (st["roads"][1]["points"] as Array).size() - 1
 	check(log_jobs.size() == mountain_pieces and int(log_jobs[0]["prio"]) == 500 and log_jobs[0]["after"] == ["%s_mountain_1" % st["id"]] and str(log_jobs[0]["name"]).begins_with("Mountain Rd"), "one log order per Mountain Rd piece, after its road piece (%d of %d)" % [log_jobs.size(), mountain_pieces])
 	wet.trees_left = 2
 	var lj: Dictionary = log_jobs[0]
@@ -5333,7 +5342,7 @@ func _init() -> void:
 	var g2: Dictionary = scan_town._hire_role(st, "guard")
 	check(str(g1.get("role", "")) == "guard" and scan_town._role_count(st, "guard") == 2 and scan_town._guard_index(st, str(g1["id"])) == 0 and scan_town._guard_index(st, str(g2["id"])) == 1, "two guards hired: the first takes the day shift, the second the night")
 	var g_stone: Vector2 = Vector2(float(st["centre"]["stone"][0]), float(st["centre"]["stone"][1]))
-	var mountain_end: Array = (st["roads"][2]["points"] as Array).back()
+	var mountain_end: Array = (scan_town._mountain_road(st)["points"] as Array).back()
 
 	for job in st["jobs"]:
 		if str(job.get("kind", "")) == "road" and str(job["id"]).begins_with("%s_mountain_" % st["id"]):
@@ -5608,10 +5617,48 @@ func _init() -> void:
 	_test_start_funds()
 	_test_raids()
 	_test_mine_hand_tool()
+	_test_road_rules()
 	_test_dig_pit()
 	_test_land_pay_in()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
+
+
+# R-NPC-TOWN-ROADS (Dave 24 Dec 2026) and review #3064: a road from a river bank moves out to 15 m from the water and keeps it; a live town's
+# road pieces take ROAD_ORDER's rank; each main road piece gets one haul order to the yard.
+func _test_road_rules() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	town.water_depth = func(p: Vector3): return 2.0 if p.x < 1000.0 else 0.0   # a river west of x = 1000, its bank running north
+	var pts: Array = town._route(Vector2(1003.0, 5000.0), Vector2(1030.0, 4000.0), false)
+	var out_ok: bool = pts.size() > 3
+	var reached: bool = false
+
+	for k in range(1, pts.size()):
+		var x: float = (pts[k] as Vector2).x
+		out_ok = out_ok and (x >= 1015.0 - 0.01 if reached else x > (pts[k - 1] as Vector2).x)
+		reached = reached or x >= 1015.0 - 0.01
+
+	check(out_ok and reached, "a road from the river bank moves away from the water first, then keeps 15 m from it (%s)" % str(pts.slice(0, 4)))
+	var t: Dictionary = {"id": "rr", "x": 0.0, "z": 0.0, "radius_m": 200.0, "jobs": [
+		{"id": "rr_sea_1", "kind": "road", "name": "Sea Lane section 1", "a": [50.0, 0.0], "b": [75.0, 0.0], "lanes": [-1.0, 1.0], "state": "open", "prio": 100, "after": [], "workers": []},
+		{"id": "rr_fresh_1", "kind": "road", "name": "River Rd section 1", "a": [0.0, 50.0], "b": [0.0, 75.0], "lanes": [-1.0, 1.0], "state": "open", "prio": 200, "after": [], "workers": []},
+		{"id": "rr_sea_9", "kind": "road", "name": "Sea Lane section 5", "a": [400.0, 0.0], "b": [425.0, 0.0], "lanes": [-1.0, 1.0], "state": "open", "prio": 804, "after": [], "workers": []},
+		{"id": "rr_mountain_2", "kind": "road", "name": "Mountain Rd section 1", "a": [-50.0, 0.0], "b": [-75.0, 0.0], "lanes": [-1.0, 1.0], "state": "done", "prio": 300, "after": [], "workers": []}]}
+	town._rerank_roads(t)
+	check(int(t["jobs"][0]["prio"]) == 300 and int(t["jobs"][1]["prio"]) == 100 and int(t["jobs"][2]["prio"]) == 1004 and int(t["jobs"][3]["prio"]) == 300,
+		"a live town's open road pieces take the new rank: River Rd 100, Sea Lane 300, a far Sea Lane piece 1004; a built piece is left (%s)" % str((t["jobs"] as Array).map(func(j): return j["prio"])))
+	town._road_hauls(t)
+	var hauls: Array = (t["jobs"] as Array).filter(func(j): return str(j["kind"]) == "haul")
+	var by_id: Dictionary = {}
+	for h in hauls:
+		by_id[str(h["id"])] = h
+	check(hauls.size() == 4 and by_id.has("rr_sea_1_haul") and by_id["rr_sea_1_haul"]["after"] == ["rr_sea_1", "rr_yard1"] and int(by_id["rr_sea_1_haul"]["prio"]) == 404 and int(by_id["rr_sea_9_haul"]["prio"]) == 1104,
+		"one haul order a main road piece, after the piece and the yard; a far piece's haul after the town's work (%d)" % hauls.size())
+	var stops: Array = by_id["rr_sea_1_haul"]["stops"]
+	check(stops.size() == 12 and absf(absf(float(stops[0][1])) - 6.0) < 0.01, "its stops every 5 m along the piece, 6 m out each side (%d)" % stops.size())
+	town._road_hauls(t)
+	check((t["jobs"] as Array).filter(func(j): return str(j["kind"]) == "haul").size() == 4, "a second call adds none")
 
 
 # NPC same rules (Dave 23 Dec 2026): a miner's blow uses his own pick, the one _wear wears this step.

@@ -1,7 +1,8 @@
 extends SceneTree
 
 # A broke town has a way back (town founding review S5, 23 Dec 2026; src/stream/server_town.gd _crew_can_go_unpaid, _broke_crew): on a pay
-# day with no coin, Tom, Pax and the workers make the morning's stone tools unpaid, and take no other order; miners and guards stay home.
+# day with no coin, every staff member works on (Dave 24 Dec 2026: "they should never be without jobs"), and the town owes the wage
+# (owed_copper), paid back from the funds above the reserve (_pay_owed).
 #   godot --headless --path . --script res://src/worldgen/tools/test_town_broke_crew.gd
 
 const TownScript := preload("res://src/stream/server_town.gd")
@@ -41,9 +42,9 @@ func _init() -> void:
 		"bk_tom": {"id": "bk_tom", "town": "bk", "name": "Tom", "role": "manager", "wage_copper": 27, "paid_day": today - 1}}
 	var w: Dictionary = town.staff["bk_w"]
 	var m: Dictionary = town.staff["bk_m"]
-	check(town._crew_can_go_unpaid(t, w) and town._crew_can_go_unpaid(t, town.staff["bk_tom"]) and not town._crew_can_go_unpaid(t, m), "workers and Tom work unpaid; a miner does not")
+	check(town._crew_can_go_unpaid(t, w) and town._crew_can_go_unpaid(t, town.staff["bk_tom"]) and town._crew_can_go_unpaid(t, m), "workers, Tom and the miner all work on unpaid (never without a job)")
 	t.erase("startup")
-	check(not town._crew_can_go_unpaid(t, w), "a town with no startup orders: no unpaid work")
+	check(town._crew_can_go_unpaid(t, w), "an older town with no startup orders too")
 	t["startup"] = true
 	town.cfg["startup"]["broke_crew"] = false
 	check(not town._crew_can_go_unpaid(t, w), "switched off in town.json: no unpaid work")
@@ -56,8 +57,8 @@ func _init() -> void:
 	t["jobs"][1]["state"] = "done"
 	t["jobs"][1]["workers"] = []
 	got = town.take_order(w)
-	check(got.is_empty() and (t["jobs"][0]["workers"] as Array).is_empty(), "the tools done for the day: no road order for an unpaid worker (%s)" % str(got.get("id", "")))
-	check(town._counts_as_hand(w, t["jobs"][1]) and not town._counts_as_hand(w, t["jobs"][0]), "his hands count on the tools order only")
+	check(str(got.get("id", "")) == "bk_road1", "the tools done for the day: the unpaid worker takes the road order (never without a job) (%s)" % str(got.get("id", "")))
+	check(town._counts_as_hand(w, t["jobs"][1]) and town._counts_as_hand(w, t["jobs"][0]), "his hands count on every order")
 	var tom: Dictionary = town.staff["bk_tom"]
 	tom["broke_day"] = today
 	t["yard"] = {"x": 0.0, "z": 0.0}
@@ -67,11 +68,21 @@ func _init() -> void:
 	check(int(t.get("sold_day", -1)) == today and int(t.get("lot_due", -1)) == today, "an unpaid Tom still walks the yard goods to the traders")
 	town.trade = null
 	town.items = null
-	check(town._meal_now(w, today * DAY + 18.5 * 3600.0) == "dinner" and town._meal_now(m, today * DAY + 18.5 * 3600.0) == "", "the unpaid crew eats dinner at the fire; the unpaid miner does not")
+	check(town._meal_now(w, today * DAY + 18.5 * 3600.0) == "dinner" and town._meal_now(m, today * DAY + 18.5 * 3600.0) == "", "the unpaid crew eats dinner at the fire; the unmarked miner does not")
 	clock += DAY
 	check(not town._broke_crew(w), "the mark is for one day")
 	w["paid_day"] = town._day(clock)
 	check(town._working_today(w) and not town._broke_crew(w), "paid again: a normal day")
+
+	# The wages owed are paid back from the funds above the tools reserve, one wage a day at most, the most owed first.
+	w["owed_copper"] = 50
+	m["owed_copper"] = 10
+	var wd: int = town._wage_due(w)
+	t["funds_copper"] = town._buy_reserve(t) + wd + 4
+	town._pay_owed(t)
+	check(int(w["owed_copper"]) == 50 - wd and int(m["owed_copper"]) == 6 and int(t["funds_copper"]) == town._buy_reserve(t), "owed paid back: Ivo a day's wage (%d) first, Dag the 4 left above the reserve" % wd)
+	town._pay_owed(t)
+	check(int(m["owed_copper"]) == 6, "nothing above the reserve: no pay back")
 
 	# The town in debt is told: a Notices news line, and "How is Ashby doing?" from Tom while in debt; both change back when wages are paid.
 	town.dialogue = TreeSink.new()
