@@ -3174,29 +3174,38 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			_sph(parts, 0.028, Vector3(1.3, 0.3, 1.0), Vector3(0.025, 0.006, 0.01), Color(0.56, 0.4, 0.23))
 			_root_seg(parts, 0.007, 0.009, Vector3(0.055, 0.008, 0.015), Vector3(0.19, 0.06, 0.05), Color(0.56, 0.4, 0.23))
 		"comb_hive":
-			# A wild honey bee nest on a trunk (Dave 23 Dec 2026, his photos of real open-air hives; it was a bowl of mash): six wax combs hang side
-			# by side like long tongues, about 4 cm apart, the middle ones longest. The back (-x) touches the bark (the server hangs the row 0.12 m
-			# off the trunk; 0.067 here at the 1.8 drop scale). Old inner combs are amber-brown, the new outer ones pale; each lower edge is fresh
-			# white wax. A dark propolis band holds the tops to the bark, and a lumpy bee cluster covers the upper outer comb.
-			var combs: Array = [Color.html("#8a5220"), Color.html("#a8682a"), Color.html("#c98e34"), Color.html("#dcae4c"), Color.html("#e8c66a"), Color.html("#efdca0")]
-			var drop: Array = [0.15, 0.19, 0.17, 0.2, 0.14, 0.12]   # the half length of each comb, inner to outer: uneven, so each tongue's tip shows
-			var side: Array = [-0.03, 0.02, -0.01, 0.035, -0.025, 0.01]   # each comb a little to one side, so their round lower ends stand apart (Lane B icon 23 Dec: one fused shell)
-			for k in 6:
-				var x: float = -0.055 + 0.021 * float(k)
-				var half: float = drop[k]
-				var wide: float = 0.045 + 0.008 * float(k % 3)
-				var shift_z: float = side[k]
-				var wax: Color = combs[k].srgb_to_linear()
-				_sph(parts, 1.0, Vector3(0.0075, half, wide), Vector3(x, 0.06 - half, shift_z), wax)
-				_sph(parts, 1.0, Vector3(0.0065, half * 0.35, wide * 0.6), Vector3(x, 0.06 - half * 1.6, shift_z), Color.html("#f3e8c4").srgb_to_linear(), true)   # the fresh white edge the bees still build
-				_sph(parts, 1.0, Vector3(0.0082, half * 0.45, wide * 0.7), Vector3(x, 0.06 - half * 0.75, shift_z), wax.darkened(0.25), true)   # the capped honey store
-			_sph(parts, 1.0, Vector3(0.06, 0.01, 0.05), Vector3(-0.01, 0.062, 0.0), Color.html("#5a3a1a").srgb_to_linear(), true)   # the propolis band on the bark, thin (a wide dark one read as a pot lid)
-			for k in 20:
-				var a: float = float(k) * 2.39996
-				var r: float = sqrt((float(k) + 0.5) / 20.0)
-				var at: Vector3 = Vector3(0.061 + 0.005 * float(k % 2), 0.02 - 0.13 * r * (0.6 + 0.4 * absf(sin(a))), 0.01 + 0.045 * r * cos(a))   # on the outer comb (side 0.01)
-				var bee: Color = Color.html("#3a2610") if k % 3 != 0 else Color.html("#7a5418")
-				_sph(parts, 1.0, Vector3(0.009, 0.02 + 0.006 * float(k % 3), 0.018), at, bee.srgb_to_linear(), true)   # the bee cluster: many small lumps
+			# A wild honey bee nest on a trunk (Dave 23 Dec 2026, his photos of real open-air hives; it was a bowl of mash): seven flat wax combs hang
+			# side by side, each a round-ended tongue standing out from the bark, 4.5 cm apart with a dark gap between, the middle ones longest. At
+			# the 1.8 drop scale the nest is about a trunk wide (0.35 m), 0.25 m out from the bark and up to 0.85 m long. The back (-x) is on the
+			# bark (the server hangs the row 0.12 m off the trunk: 0.067 here). Pale new combs at the sides, amber old ones in the middle; each
+			# round lower end fresh white wax; bees cover most of the outer faces and the front edges. Lane A pictures 24 Dec: the first try was too
+			# small, its combs fused into one oval, the ends were pointed and the dark top read as a lid.
+			var combs: Array = ["#efdca0", "#e3bf62", "#c98e34", "#a8682a", "#c98e34", "#e3bf62", "#efdca0"]
+			var long: Array = [0.30, 0.38, 0.44, 0.48, 0.42, 0.35, 0.28]
+			var deep: Array = [0.10, 0.12, 0.135, 0.14, 0.135, 0.12, 0.10]
+			var back: float = -0.067
+			var top: float = 0.1
+			for k in 7:
+				var z: float = (float(k) - 3.0) * 0.026
+				var x1: float = back + float(deep[k])
+				var bottom: float = top - float(long[k])
+				var wax: Color = Color.html(combs[k]).srgb_to_linear()
+				_tongue(parts, back, x1, top, bottom, z, 0.016, wax)
+				_tongue(parts, back + 0.004, x1 - 0.004, bottom + (x1 - back) * 0.55, bottom + 0.004, z, 0.018, Color.html("#f6eccc").srgb_to_linear())   # the fresh white lower end
+			_box(parts, Vector3(0.022, 0.012, 0.17), Vector3(back + 0.011, top + 0.004, 0.0), Color.html("#5a3a1a").srgb_to_linear())   # the propolis seam on the bark, no wider than the combs
+			for k in 44:
+				var outer: bool = k % 4 != 3
+				var u: float = fposmod(float(k) * 0.618034, 1.0)
+				var v: float = fposmod(float(k) * 0.381966 + 0.13, 1.0)
+				var at: Vector3
+				if outer:   # on an outer face, over its upper two thirds
+					var side: float = 1.0 if k % 2 == 0 else -1.0
+					at = Vector3(back + 0.015 + u * 0.08, top - 0.02 - v * 0.2, side * (3.0 * 0.026 + 0.01))
+				else:   # along the front edges
+					var ez: float = (u - 0.5) * 0.16
+					at = Vector3(back + 0.135 - 0.5 * absf(ez), top - 0.03 - v * 0.26, ez)   # on the front edge, which is nearer the bark at the sides
+				var bee: Color = Color.html("#3a2610") if k % 3 != 0 else Color.html("#6e4a16")
+				_sph(parts, 1.0, Vector3(0.016, 0.022, 0.009) if outer else Vector3(0.012, 0.022, 0.016), at, bee.srgb_to_linear(), true)   # the bee cluster
 		"mound":
 			_bowl(parts, Color(0.5, 0.34, 0.19))
 			_fill(parts, color, bits, true)
@@ -4734,6 +4743,40 @@ static func _sph(parts: Array, radius: float, scale_v: Vector3, at: Vector3, col
 	sph.radial_segments = 6 if low else 8
 	sph.rings = 3 if low else 4
 	parts.append([sph, Transform3D(Basis.from_scale(scale_v), at), color])
+
+
+# A flat wax comb of a wild hive ("comb_hive"): a slab `thick` deep in z whose outline is a tongue: straight back edge on the bark at x0, front
+# edge at x1, straight top at `top`, and a round end at `bottom` (a half circle as wide as the comb), so no corner reads as a point.
+static func _tongue(parts: Array, x0: float, x1: float, top: float, bottom: float, z: float, thick: float, color: Color) -> void:
+	var r: float = (x1 - x0) * 0.5
+	var cy: float = minf(bottom + r, top)
+	var outline: PackedVector2Array = PackedVector2Array([Vector2(x0, top), Vector2(x1, top)])
+	for i in 13:
+		var a: float = PI * float(i) / 12.0
+		outline.append(Vector2(x0 + r + r * cos(a), cy - r * sin(a)))
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var h: float = thick * 0.5
+	var mid: Vector2 = Vector2(x0 + r, (top + cy) * 0.5)
+	for i in outline.size():
+		var p: Vector2 = outline[i]
+		var q: Vector2 = outline[(i + 1) % outline.size()]
+		st.set_normal(Vector3.BACK)   # Godot's front faces wind clockwise; the outline runs clockwise seen from +z
+		st.add_vertex(Vector3(mid.x, mid.y, z + h))
+		st.add_vertex(Vector3(p.x, p.y, z + h))
+		st.add_vertex(Vector3(q.x, q.y, z + h))
+		st.set_normal(Vector3.FORWARD)
+		st.add_vertex(Vector3(mid.x, mid.y, z - h))
+		st.add_vertex(Vector3(q.x, q.y, z - h))
+		st.add_vertex(Vector3(p.x, p.y, z - h))
+		st.set_normal(Vector3(p.y - q.y, q.x - p.x, 0.0).normalized())   # outward: the outline's left side
+		st.add_vertex(Vector3(p.x, p.y, z + h))
+		st.add_vertex(Vector3(q.x, q.y, z - h))
+		st.add_vertex(Vector3(q.x, q.y, z + h))
+		st.add_vertex(Vector3(p.x, p.y, z + h))
+		st.add_vertex(Vector3(p.x, p.y, z - h))
+		st.add_vertex(Vector3(q.x, q.y, z - h))
+	parts.append([st.commit(), Transform3D.IDENTITY, color])
 
 
 # A thin flat midrib bar for a leaf blade, along the leaf's local +X.

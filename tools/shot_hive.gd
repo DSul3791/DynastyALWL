@@ -104,7 +104,7 @@ func _init() -> void:
 		wanted += 1
 		var deg: float = deg_to_rad(float(bits[1]))
 		var look: Vector3 = outward.rotated(Vector3.UP, deg)
-		var aim: Vector3 = hive.position - Vector3(0.0, 0.1, 0.0)
+		var aim: Vector3 = hive.position - Vector3(0.0, 0.25, 0.0)   # the middle of the combs (comb_hive hangs about 0.85 m below its top)
 		cam.global_position = Vector3(aim.x, 0.0, aim.z) + look * float(bits[2]) + Vector3(0.0, float(bits[3]), 0.0)
 		cam.look_at(aim, Vector3.UP)
 		await process_frame
