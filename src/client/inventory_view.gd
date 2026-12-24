@@ -8438,7 +8438,7 @@ const PICKUP_FILES := {
 	"driftwood": ["driftwood_01_bleached", "driftwood_02_forked", "driftwood_03_long"],
 }
 # QA #57 ("they look a little scatological"): three of the six loose-stone models are coloured tan, ochre and dark brown, and a smooth
-# brown oval in the grass read as dung. Those three keep their shapes but are drawn plain stone grey with the field stone's grain (rock_look.gd).
+# brown oval in the grass read as dung. Those three keep their shapes and their own light and dark blotches, turned grey (_greyed).
 const STONE_GREY_OVER := ["stone_smooth_02_tan_flat", "stone_smooth_03_dark_oval", "stone_rough_03_ochre"]
 const STONE_GREY := Color(0.5, 0.5, 0.49)
 const STONE_VIEW_M := 75.0
@@ -8514,6 +8514,9 @@ static func pickup_mesh(group: String, file: String, grey_over: bool = true) -> 
 	var found: Array = instance.find_children("*", "MeshInstance3D", true, false)
 	var mesh: Mesh = null if found.is_empty() else (found[0] as MeshInstance3D).mesh
 
+	if mesh is ArrayMesh and grey_over and file in STONE_GREY_OVER:
+		mesh = _greyed(mesh as ArrayMesh)
+
 	if mesh != null:
 		for surface in mesh.get_surface_count():
 			var base: Material = mesh.surface_get_material(surface)
@@ -8528,21 +8531,40 @@ static func pickup_mesh(group: String, file: String, grey_over: bool = true) -> 
 				lit.emission_enabled = true
 				lit.emission = PICKUP_GLOW
 
-				if grey_over and file in STONE_GREY_OVER:
-					var grain: StandardMaterial3D = RockLook.material()
-					lit.vertex_color_use_as_albedo = false
-					lit.albedo_color = STONE_GREY
-					lit.albedo_texture = grain.albedo_texture
-					lit.normal_enabled = true
-					lit.normal_texture = grain.normal_texture
-					lit.normal_scale = grain.normal_scale
-					lit.uv1_triplanar = true
-					lit.uv1_scale = grain.uv1_scale * 4.0   # the model files are in real metres (10 to 15 cm across): a few grains a centimetre, as on a field stone
-
 				mesh.surface_set_material(surface, lit)
 
 	instance.free()
 	return mesh
+
+
+# A copy of a stone model with its vertex colours turned stone grey (QA #57): each vertex keeps its brightness against the model's own mean,
+# so the soft blotches and shading the other stones have stay, only the brown goes. (A triplanar grain texture streaked on the steep sides,
+# laptop check of #3052.)
+static func _greyed(source: ArrayMesh) -> ArrayMesh:
+	var out: ArrayMesh = ArrayMesh.new()
+
+	for surface in source.get_surface_count():
+		var arrays: Array = source.surface_get_arrays(surface)
+		var vertices: int = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] is PackedColorArray else PackedColorArray()
+		var mean: float = 0.0
+
+		for c in colours:
+			mean += c.get_luminance()
+
+		mean = mean / colours.size() if colours.size() == vertices and vertices > 0 else 0.0
+		var grey: PackedColorArray = PackedColorArray()
+		grey.resize(vertices)
+
+		for i in vertices:
+			var level: float = STONE_GREY.r * (colours[i].get_luminance() / mean if mean > 0.0 else 1.0)
+			grey[i] = Color(level, level, level * 0.98, 1.0)
+
+		arrays[Mesh.ARRAY_COLOR] = grey
+		out.add_surface_from_arrays(source.surface_get_primitive_type(surface), arrays)
+		out.surface_set_material(out.get_surface_count() - 1, source.surface_get_material(surface))
+
+	return out
 
 
 # The real mesh for a loose stone or stick, or null (any other item, or the files are missing).
