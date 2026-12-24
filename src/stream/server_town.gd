@@ -842,10 +842,12 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		if roster_changed.is_valid():
 			roster_changed.call()
 
-	if _yard_done(t) and cfg.has("forage") and not _has_role(t, "gatherer") and not _rows_of("gatherer").is_empty() and int(t.get("funds_copper", 0)) >= _wages_a_day(t):
-		_hire_gatherer(t)   # the town's food gatherer (Dave 22 Dec 2026: the town gathers its own resources), once the yard takes his goods
+	if t.has("centre") and cfg.has("forage") and _role_count(t, "gatherer") < int(cfg["forage"].get("day1", 1)) and _role_count(t, "gatherer") < _rows_of("gatherer").size():
+		_hire_gatherer(t)   # the town's foragers from day 1 (Dave 24 Dec 2026: "probably the most important first thing"), food to the larder by the fire
 
-	if _has_role(t, "gatherer") and t.has("yard") and not t.has("handcart") and cfg.get("works", {}).has("handcart"):
+	_forage_home(t)   # the yard stands: the gathering order moves there
+
+	if _has_role(t, "gatherer") and _yard_done(t) and not t.has("handcart") and cfg.get("works", {}).has("handcart"):
 		t["handcart"] = {"state": "site"}   # his handcart (Dave 22 Dec 2026: "gatherers probably use hand wagons"), built in the yard like the wagon
 		_dirty = true
 
@@ -9886,8 +9888,8 @@ func _gather_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 
 
 # --- The town's food (Dave 22 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFpH8WQCpxKjB5TVWin2T6eNb: "everything required to make the town run itself and grow
-# and to build an economy must get built ... resource gathering"). Once the yard is ready and the funds hold a day of wages, Tom hires the
-# gatherer (staff role gatherer) and Pax lays his handcart in the yard. On shift he gathers (_forage_hand): food plants in season (picked as a
+# and to build an economy must get built ... resource gathering"). Tom hires forage.day1 gatherers once the centre is set (Dave 24 Dec
+# 2026: foragers first; food to the camp larder until the yard is done), and Pax lays the handcart in the done yard. On shift he gathers (_forage_hand): food plants in season (picked as a
 # player picks them: the plant stays, bare this season), loose stones and sticks, fibre and straw plants, onto the yard's goods piles; the
 # food piles are the larder. At the wage pay each staff
 # member's two meals come first from the larder (forage.meal_items a day): the meal copper then goes to the town funds, all but the buy_share
@@ -9899,9 +9901,12 @@ func _hire_gatherer(t: Dictionary) -> void:
 	if rec.is_empty():
 		return
 
-	var y: Dictionary = t["yard"]
-	(t["jobs"] as Array).append({"id": "%s_forage" % t["id"], "kind": "forage", "name": "gathering food", "at": [float(y["x"]), float(y["z"])], "prio": 0, "after": []})
-	_order_ready((t["jobs"] as Array).back())
+	var home: Vector2 = _forage_base(t)
+
+	if _forage_job(t).is_empty():   # one gathering order; each forager has his own trip on it
+		(t["jobs"] as Array).append({"id": "%s_forage" % t["id"], "kind": "forage", "name": "gathering food", "at": [home.x, home.y], "prio": 0, "after": []})
+		_order_ready((t["jobs"] as Array).back())
+
 	_dirty = true
 	_log(t, "Tom hired %s to gather the town's food" % str(rec.get("name", "")))
 
@@ -9909,12 +9914,93 @@ func _hire_gatherer(t: Dictionary) -> void:
 		roster_changed.call()
 
 
-# Food on the yard's piles (the larder).
+func _forage_job(t: Dictionary) -> Dictionary:
+	for job in t.get("jobs", []):
+		if str(job.get("id", "")) == "%s_forage" % t["id"]:
+			return job
+
+	return {}
+
+
+# Where the foragers start and end each trip: the yard's goods piles once the yard is done, else the camp larder by the fire.
+func _forage_base(t: Dictionary) -> Vector2:
+	if _yard_done(t) and t.has("yard"):
+		return Vector2(float(t["yard"]["x"]), float(t["yard"]["z"]))
+
+	var at: Vector3 = _camp_larder_spot(t, 0)
+	return Vector2(at.x, at.z)
+
+
+# The yard is done: the gathering order's place moves from the camp larder to the yard (the camp piles stay and are eaten first).
+func _forage_home(t: Dictionary) -> void:
+	var job: Dictionary = _forage_job(t)
+
+	if job.is_empty() or not _yard_done(t) or not t.has("yard"):
+		return
+
+	var y: Vector2 = Vector2(float(t["yard"]["x"]), float(t["yard"]["z"]))
+
+	if Vector2(float(job["at"][0]), float(job["at"][1])).distance_to(y) > 0.5:
+		job["at"] = [y.x, y.y]
+		_dirty = true
+
+
+# --- The camp larder (Dave 24 Dec 2026, TOWN_PLAN_REVIEW.md problem 9: foragers from day 1, "a larder pile by the fire"). Before the yard
+# is done, the foragers lay their food on piles by the camp fire: an arc forage.larder_m from the founding stone, on the side away from the
+# hall and the well, one pile a kind, forage.larder_gap_m apart. The staff meals take from these piles first, then from the yard's larder.
+# The piles stay when the yard is done; the staff eat them first, and no new food goes there. ---
+
+func _camp_larder_spot(t: Dictionary, k: int) -> Vector3:
+	var fc: Dictionary = cfg.get("forage", {})
+	var c: Dictionary = t.get("centre", {})
+	var stone: Vector2 = Vector2(float(c.get("stone", [t["x"], t["z"]])[0]), float(c.get("stone", [t["x"], t["z"]])[1]))
+	var r: float = float(fc.get("larder_m", 10.0))
+	var step: float = float(fc.get("larder_gap_m", 2.0)) / r
+	var a: float = float(c.get("dir", 0.0)) + PI * 0.5 + float(ceili(k * 0.5)) * step * (1.0 if k % 2 == 0 else -1.0)
+	return _v3(stone + Vector2.from_angle(a) * r)
+
+
+func _camp_goods(t: Dictionary, kind: String, count: int) -> void:
+	var cl: Dictionary = t.get("camp_larder", {"piles": {}, "goods": []})
+	var goods: Array = cl["goods"]
+
+	if not goods.has(kind):
+		goods.append(kind)
+
+	cl["piles"][kind] = items.crew_pile_goods(int(cl["piles"].get(kind, -1)), _camp_larder_spot(t, goods.find(kind)), int(kind), count, str(t["id"]))
+	t["camp_larder"] = cl
+	t["goods_piled"] = int(t.get("goods_piled", 0)) + count
+
+
+func _camp_count(t: Dictionary, item: String) -> int:
+	var cl: Dictionary = t.get("camp_larder", {})
+
+	for kind in cl.get("goods", []):
+		if items.town_item_id(int(kind)) == item:
+			return int(items.crew_pile_count(int(cl["piles"].get(kind, -1)), str(t["id"])))
+
+	return 0
+
+
+func _camp_take(t: Dictionary, item: String, n: int) -> int:
+	var cl: Dictionary = t.get("camp_larder", {})
+
+	if n <= 0:
+		return 0
+
+	for kind in cl.get("goods", []):
+		if items.town_item_id(int(kind)) == item:
+			return int(items.crew_pile_take(int(cl["piles"].get(kind, -1)), str(t["id"]), n)[1])
+
+	return 0
+
+
+# Food on the larder: the camp larder's piles and the yard's food piles.
 func _larder_count(t: Dictionary) -> int:
 	var n: int = 0
 
 	for item in _larder_foods():
-		n += _yard_count(t, str(item))
+		n += _yard_count(t, str(item)) + _camp_count(t, str(item))
 
 	return n
 
@@ -9929,17 +10015,23 @@ func _larder_foods() -> Array:
 func _larder_meals(t: Dictionary, meals: int) -> int:
 	var need: int = int(cfg.get("forage", {}).get("meal_items", 0))
 
-	if t.is_empty() or meals <= 0 or need <= 0 or not t.has("yard") or _larder_count(t) < need:
+	if t.is_empty() or meals <= 0 or need <= 0 or _larder_count(t) < need:
 		return 0
 
 	while need > 0:
 		var best: String = ""
+		var camp: bool = false
 
-		for item in _larder_foods():
+		for item in _larder_foods():   # the camp larder's piles first (the older food), then the yard's
+			if _camp_count(t, str(item)) > 0 and (not camp or _camp_count(t, str(item)) > _camp_count(t, best)):
+				best = str(item)
+				camp = true
+
+		for item in ([] if camp else _larder_foods()):
 			if best == "" or _yard_count(t, str(item)) > _yard_count(t, best):
 				best = str(item)
 
-		var took: int = _yard_take(t, best, need)
+		var took: int = _camp_take(t, best, need) if camp else _yard_take(t, best, need)
 
 		if took <= 0:
 			break
@@ -9969,15 +10061,20 @@ func _forage_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 	var bag: Dictionary = trip.get("bag", {})
 	var now_ms: int = Time.get_ticks_msec()
 
-	if not t.has("yard") or kinds.is_empty():
+	var at_yard: bool = _yard_done(t) and t.has("yard")
+
+	if not at_yard:
+		kinds = ["food"]   # before the yard: food only, to the camp larder by the fire (Dave 24 Dec 2026)
+
+	if kinds.is_empty() or not (at_yard or t.has("centre")):
 		return {}
 
 	_cart_follow(t, npc)
-	var yard: Vector2 = Vector2(float(t["yard"]["x"]), float(t["yard"]["z"]))
+	var yard: Vector2 = _forage_base(t)
 	var room: float = _forage_room(t, bag)
 
 	if bool(trip.get("home", false)):
-		var spot: Vector3 = _goods_spot(t["yard"], 0)
+		var spot: Vector3 = _goods_spot(t["yard"], 0) if at_yard else _camp_larder_spot(t, 0)
 
 		if Vector2(spot.x - npc["pos"].x, spot.z - npc["pos"].z).length() > 1.5:
 			return {"goal": _via_road(rec, npc, spot), "mps": 1.6}
@@ -9985,7 +10082,11 @@ func _forage_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 		var n: int = 0
 
 		for item in bag:
-			_yard_goods(t, str(items.town_item_number(str(item))), int(bag[item]))   # on the yard's goods piles: food on the larder piles
+			if at_yard:
+				_yard_goods(t, str(items.town_item_number(str(item))), int(bag[item]))   # on the yard's goods piles: food on the larder piles
+			else:
+				_camp_goods(t, str(items.town_item_number(str(item))), int(bag[item]))   # on the camp larder by the fire
+
 			n += int(bag[item])
 
 		t["forage_gathered"] = int(t.get("forage_gathered", 0)) + n
@@ -10071,7 +10172,7 @@ func _forage_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 
 		if int(job.get("none_day", -1)) != _day(_now()):
 			job["none_day"] = _day(_now())
-			_log(t, "%s finds nothing to gather within %d m of the yard today" % [str(rec.get("name", "The gatherer")), int(fc.get("gather_m", 150.0))])
+			_log(t, "%s finds nothing to gather within %d m of the %s today" % [str(rec.get("name", "The gatherer")), int(fc.get("gather_m", 150.0)), "yard" if at_yard else "camp"])
 
 		return {}
 

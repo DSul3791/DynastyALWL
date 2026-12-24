@@ -2567,6 +2567,81 @@ class ForageItems extends FakeGather:
 		return []
 
 
+# Foragers from day 1 (Dave 24 Dec 2026, TOWN_PLAN_REVIEW.md problem 9): two foragers before the yard, food only, to the camp larder by the
+# fire; meals from the camp piles first; the order moves to the yard once it is done.
+func _test_forage_day1() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var fi: ForageItems = ForageItems.new()
+	town.items = fi
+	town.trade = null
+	town.cfg["forage"] = forage_cfg.duplicate(true)
+	var t: Dictionary = {"id": "fd", "name": "Day One", "x": 20000.0, "z": 5000.0, "staff": [], "jobs": [], "log": [], "funds_copper": 0, "works": [],
+		"founded_unix": 1, "hall": null, "centre": {"stone": [20000.0, 5000.0], "dir": 0.0, "half_m": 20.0}}
+	town.towns = [t]
+	check(int(town.cfg["forage"].get("day1", 0)) == 2 and town._rows_of("gatherer").size() >= 2, "town.json: two foragers on day 1 and two gatherer rows")
+	town._hire_gatherer(t)
+	town._hire_gatherer(t)
+	var job: Dictionary = town._forage_job(t)
+	var spot: Vector3 = town._camp_larder_spot(t, 0)
+	check(town._role_count(t, "gatherer") == 2 and (t["jobs"] as Array).size() == 1 and not job.is_empty() and Vector2(float(job["at"][0]), float(job["at"][1])).distance_to(Vector2(spot.x, spot.z)) < 0.1,
+		"no yard, no coin: Tom hires two foragers and one gathering order at the camp larder (%s)" % str(job.get("at", [])))
+	check(absf(Vector2(spot.x - 20000.0, spot.z - 5000.0).length() - 10.0) < 0.1 and absf(spot.z - 5010.0) < 0.1, "the camp larder: 10 m from the stone, at the side away from the hall (%s)" % str(spot))
+	var s1: Vector3 = town._camp_larder_spot(t, 1)
+	var s2: Vector3 = town._camp_larder_spot(t, 2)
+	check(absf(s1.distance_to(spot) - 2.0) < 0.1 and absf(s2.distance_to(spot) - 2.0) < 0.1 and s1.distance_to(s2) > 3.0, "the next piles 2 m each side along the arc")
+
+	if job.is_empty():
+		return
+
+	var rec: Dictionary = town.staff[str(t["staff"][0])]
+	var id: String = str(rec["id"])
+	var npc: Dictionary = {"id": id, "pos": spot}
+	fi.plants = [["0,0,1", Vector3(20030.0, 10.0, 5010.0), "raspberries", 12]]
+	fi.loose = {901: ["stone", Vector3(20005.0, 10.0, 5010.0), 30]}
+	town._find_frame = -1
+	town._forage_hand(t, rec, npc, job)
+	check(str(job["trips"].get(id, {}).get("key", "")) == "0,0,1", "before the yard he looks for food only (the stone nearer is left)")
+	npc["pos"] = Vector3(20030.0, 10.0, 5010.0)
+	town._forage_hand(t, rec, npc, job)
+	town._find_frame = -1
+	town._forage_hand(t, rec, npc, job)
+	check(bool(job["trips"][id].get("home", false)), "picked, nothing more near: back to the camp")
+	check(town._forage_hand(t, rec, npc, job).has("goal"), "he walks to the camp larder")
+	npc["pos"] = spot
+	town._forage_hand(t, rec, npc, job)
+	check(town._camp_count(t, "raspberries") == 12 and town._larder_count(t) == 12 and not t.has("yard"), "the food lies on the camp larder by the fire: the larder holds 12")
+	var w: Dictionary = {"id": "fd_w", "town": "fd", "role": "worker", "purse": 0}
+	town._buy_meals(w, 21)
+	check(town._camp_count(t, "raspberries") == 8 and int(t["funds_copper"]) > 0, "the day's meals from the camp larder: 4 items; the meal copper stays in town (funds %d)" % int(t["funds_copper"]))
+	# The yard is done: the order moves there, and new food goes to the yard's piles; the camp piles are eaten first.
+	t["yard"] = {"x": 19980.0, "z": 5000.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": [], "piles": {}}
+	t["jobs"].append({"id": "fd_yard1", "kind": "yard", "state": "done", "at": [19980.0, 5000.0]})
+	town._forage_home(t)
+	check(absf(float(job["at"][0]) - 19980.0) < 0.1 and absf(float(job["at"][1]) - 5000.0) < 0.1, "the yard is done: the gathering order moves to the yard")
+	fi.plants = [["0,0,2", Vector3(19990.0, 10.0, 5000.0), "potato", 20]]
+	fi.loose = {}
+	job.erase("none_day")
+	npc["pos"] = Vector3(19980.0, 10.0, 5000.0)
+	town._find_frame = -1
+	town._forage_hand(t, rec, npc, job)
+	npc["pos"] = Vector3(19990.0, 10.0, 5000.0)
+	town._forage_hand(t, rec, npc, job)
+
+	for i in 8:   # nothing more near him of any kind: one look a kind, then home
+		town._find_frame = -1
+		town._forage_hand(t, rec, npc, job)
+
+		if bool(job["trips"].get(id, {}).get("home", false)):
+			break
+
+	npc["pos"] = town._goods_spot(t["yard"], 0)
+	town._forage_hand(t, rec, npc, job)
+	check(town._yard_count(t, "potato") == 20 and town._camp_count(t, "potato") == 0, "after the yard, the food goes to the yard's piles (yard potatoes %d)" % town._yard_count(t, "potato"))
+	town._buy_meals(w, 21)
+	check(town._camp_count(t, "raspberries") == 4 and town._yard_count(t, "potato") == 20, "the camp piles are eaten first (raspberries %d, potatoes %d)" % [town._camp_count(t, "raspberries"), town._yard_count(t, "potato")])
+
+
 # The town's gatherer (Dave 22 Dec 2026: the town gathers its own resources; "gatherers probably use hand wagons to walk around and gather up
 # sticks, rocks ... everything on the ground that is useful"): his trips, the larder piles and the meals from them, the handcart's load.
 func _test_forage() -> void:
@@ -2577,7 +2652,7 @@ func _test_forage() -> void:
 	town.trade = null
 	town.cfg["forage"] = forage_cfg.duplicate(true)
 	town.cfg["forage"]["kinds"] = ["food"]   # food only first; the loose stones with the handcart below
-	var t: Dictionary = {"id": "ft", "name": "Food Town", "x": 20000.0, "z": 5000.0, "staff": [], "jobs": [], "log": [], "funds_copper": 500, "works": [],
+	var t: Dictionary = {"id": "ft", "name": "Food Town", "x": 20000.0, "z": 5000.0, "staff": [], "jobs": [{"id": "ft_yard1", "kind": "yard", "state": "done", "at": [19980.0, 5000.0]}], "log": [], "funds_copper": 500, "works": [],
 		"founded_unix": 1, "hall": null, "yard": {"x": 19980.0, "z": 5000.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": [], "piles": {}}}
 	town.towns = [t]
 	town._hire_gatherer(t)
@@ -5586,6 +5661,7 @@ func _init() -> void:
 	_test_evening()
 	_test_plan_gate()
 	_test_forage()
+	_test_forage_day1()
 	_test_trade_quarter()
 	_test_trades()
 	_test_bake()
