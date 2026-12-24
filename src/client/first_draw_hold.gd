@@ -11,6 +11,7 @@ extends RefCounted
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 const MAX_MSEC := 90000                # whatever is still hidden then is shown at once, as before
 const DONE_QUIET_MSEC := 500           # nothing new to show for this long: done
+const FAST_FRAME_MS := 150             # a frame quicker than this shows 8 groups next (was 100)
 const EMPTY_FRAMES := 1                # first one frame with no world piece at all (sky, light, shadow pass alone)
 const PIPELINE_MONITORS := [["surface", Performance.PIPELINE_COMPILATIONS_SURFACE], ["mesh", Performance.PIPELINE_COMPILATIONS_MESH],
 	["specialization", Performance.PIPELINE_COMPILATIONS_SPECIALIZATION], ["draw", Performance.PIPELINE_COMPILATIONS_DRAW],
@@ -74,7 +75,10 @@ func step() -> bool:
 		finish("cap reached")
 		return true
 
-	var count: int = 8 if frame_ms < 100 else (2 if frame_ms < 300 else 1)
+	# How many material groups this frame shows: many after a quick frame, or after a slow one that built no pipeline (its time was the
+	# join's own loading: animals, NPCs, physics; Lane A #2772 join, 22 Dec 2026: frames of 260-656 ms with no pipeline built still showed
+	# one group each, so 487 pieces took 38 frames and 11 s); few after a slow frame that did build them.
+	var count: int = 8 if frame_ms < FAST_FRAME_MS else (4 if built == "none" else (2 if frame_ms < 300 else 1))
 	var names: PackedStringArray = PackedStringArray()
 
 	while count > 0 and not _order.is_empty():

@@ -37,17 +37,45 @@ static func festival_mult(entry: Dictionary, game_s: float) -> float:
 	return float(_harvest.get("mult", 1.0))
 
 
+# The festival multiple on what a trader PAYS for `entry` (town audit 2 T3, 24 Dec 2026): festival_mult, but never so high that the pay
+# multiple `get_mult` (before demand and wear) times it reaches the cheapest any shelf asks on a normal day (coins.json min_sell x stock.supply_min,
+# less 0.0125, as the G12 port cap in server_trade.gd multipliers). So food bought off a shelf the day before never sells back at a gain on the
+# festival day; a player at a lower standing still gets the festival's raise up to that cap. What a trader ASKS keeps festival_mult.
+static var _floor_ask: float = -1.0
+
+
+static func festival_get_mult(entry: Dictionary, game_s: float, get_mult: float) -> float:
+	var f: float = festival_mult(entry, game_s)
+
+	if f <= 1.0 or get_mult <= 0.0:
+		return f
+
+	if _floor_ask < 0.0:
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/coins.json"))
+		var tc: Dictionary = parsed.get("trade", {}) if parsed is Dictionary else {}
+		_floor_ask = float(tc.get("min_sell", 1.05)) * float(tc.get("stock", {}).get("supply_min", 0.85)) - 0.0125
+
+	return clampf(_floor_ask / get_mult, 1.0, f)
+
+
 # The value multiple of `entry` in `season`: out of its own season (the row's "seasons", berries) stored fruit is worth `off_mult` times
 # its value, both what the trader pays and what he asks (Dave 2 Dec 2026: "if someone has stored fruit and will sell it off season he might
 # pay a little more but he will sell it for more also"; coins.json trade.off_season). 1.0 for anything without seasons.
+# Winter fuel (winter life plan, 22 Dec 2026, /mnt/project-files/design/WINTER_LIFE_PLAN.md): a row's "winter_mult" (Firewood and Log:
+# 1.5; not Charcoal, whose lot of 8 at value 1 cannot pay more) is its multiple in winter at the trader's place, both what he pays and what he asks.
 static func season_mult(entry: Dictionary, season: String, off_mult: float) -> float:
+	if season == "winter" and entry.has("winter_mult"):
+		return float(entry["winter_mult"])
+
 	var seasons: Array = entry.get("seasons", [])
 	return off_mult if not seasons.is_empty() and season != "" and not seasons.has(season) else 1.0
 
 
-# What one lot of `entry` on the shelf is worth at the value multiple `mult` (season_mult), rounded as sell_terms rounds.
+# What one lot of `entry` on the shelf is worth at the value multiple `mult` (season_mult), rounded as sell_terms rounds. Winter fuel is
+# asked at its winter price all year (never under winter_mult): bought off a shelf in summer at 1x and sold back in winter at 1.5x would
+# be money for nothing (coordinator 22 Dec 2026). Wood a player cuts himself still earns the winter price.
 static func shelf_value(entry: Dictionary, mult: float = 1.0) -> int:
-	return int(round(float(entry.get("value", 0)) * mult))
+	return int(round(float(entry.get("value", 0)) * maxf(mult, float(entry.get("winter_mult", 0.0)))))
 
 
 # The lot `entry` is sold from the trader's shelf in (items.json sell_lot; 1 for anything not cheap).

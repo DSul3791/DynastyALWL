@@ -173,7 +173,10 @@
 			"how_to_get": [
 				"Picked from brinebell (summer)"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Shore greens",
+				"Used in Shore greens (pot)"
+			],
 			"obtainable_now": true
 		},
 		"burdock_roots": {
@@ -385,7 +388,9 @@
 			"how_to_get": [
 				"Picked from dandelion (spring/summer/autumn)"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Spring greens"
+			],
 			"obtainable_now": true
 		},
 		"dandelion_roots": {
@@ -720,7 +725,9 @@
 			"kind": "material",
 			"description": "White spring blossom of the hawthorn, sweet and faintly rank.",
 			"how_to_get": [],
-			"used_for": [],
+			"used_for": [
+				"Used in Hedgerow cordial"
+			],
 			"obtainable_now": true
 		},
 		"hazelnuts": {
@@ -1267,7 +1274,9 @@
 			"how_to_get": [
 				"Picked from wild rose in autumn"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Hedgerow cordial"
+			],
 			"obtainable_now": true
 		},
 		"rose_petals": {
@@ -1277,7 +1286,9 @@
 			"how_to_get": [
 				"Picked from wild rose in summer"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Unbaked rose honey cake"
+			],
 			"obtainable_now": true
 		},
 		"rosemary": {
@@ -1322,7 +1333,10 @@
 			"how_to_get": [
 				"Harvested from samphire"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Shore greens",
+				"Used in Shore greens (pot)"
+			],
 			"obtainable_now": true
 		},
 		"sap": {
@@ -1407,7 +1421,9 @@
 			"how_to_get": [
 				"Harvested from sorrel"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Spring greens"
+			],
 			"obtainable_now": true
 		},
 		"spines": {
@@ -1768,7 +1784,9 @@
 				"Used in Concrete",
 				"Used in Fish soup",
 				"Used in Fruit juice",
+				"Used in Garden stew",
 				"Used in Hag willow bark tea",
+				"Used in Hedgerow cordial",
 				"Used in Herb antidote",
 				"Used in Herbal tea",
 				"Used in Herbal tea (elderflower)",
@@ -1793,6 +1811,7 @@
 				"Used in Stewed strawberries",
 				"Used in Stomach tea",
 				"Used in Stomach tea (raspberry leaves)",
+				"Used in Unbaked cheese loaf",
 				"Used in Unbaked flatbread",
 				"Used in Unbaked rye flatbread",
 				"Used in Uncooked mushroom skewers (dried)",
@@ -1871,6 +1890,7 @@
 				"Used in Mussel stew (cooking pot)",
 				"Used in Rosemary joint",
 				"Used in Rosemary joint (grill)",
+				"Used in Spring greens",
 				"Used in Unbaked garlic flatbread",
 				"Used in Uncooked meat skewers",
 				"Used in Uncooked mushroom skewers",
@@ -2201,6 +2221,7 @@
 				"Used in Thatch - Bed (bedding)",
 				"Used in Thatch - Bed (thatch)",
 				"Used in Tool rack",
+				"Used in Traveller's saddle",
 				"Used in Trellis",
 				"Used in Uncooked meat skewers",
 				"Used in Vice",
@@ -3171,6 +3192,7 @@
 				"Used in Torch pillar",
 				"Used in Torch stand",
 				"Used in Wall lantern",
+				"Used in War saddle",
 				"Used in Water barrel"
 			],
 			"obtainable_now": true
@@ -3765,6 +3787,8 @@
 				"Used in Herb salve (arnica)",
 				"Used in Onion roast",
 				"Used in Roast beast",
+				"Used in Shore greens",
+				"Used in Shore greens (pot)",
 				"Used in St John's wort salve",
 				"Used in Suet cake",
 				"Used in Tallow",
@@ -5731,6 +5755,7 @@
 				"Used in Leather - Gloves",
 				"Used in Leather - Jerkin",
 				"Used in Leather - Quiver",
+				"Used in Leather - Saddlebags",
 				"Used in Leather - Satchel",
 				"Used in Leather - Shoes",
 				"Used in Leather - Soft boots",
@@ -5759,7 +5784,9 @@
 				"Used in Studded leather - Gloves",
 				"Used in Studded leather - Jerkin",
 				"Used in Studded leather - Trousers",
+				"Used in Traveller's saddle",
 				"Used in Utility bandolier",
+				"Used in War saddle",
 				"Used in Weapon scabbard"
 			],
 			"obtainable_now": true
@@ -5909,10 +5936,12 @@
 				"Used in Hearty pottage",
 				"Used in Hearty pottage (cooking pot)",
 				"Used in Unbaked apple pie",
+				"Used in Unbaked cheese loaf",
 				"Used in Unbaked fish pie",
 				"Used in Unbaked flatbread",
 				"Used in Unbaked garlic flatbread",
 				"Used in Unbaked honey loaf",
+				"Used in Unbaked rose honey cake",
 				"Used in Unbaked rye flatbread",
 				"Used in Unbaked venison pie",
 				"Used in Uncooked crab cakes",
@@ -6466,7 +6495,9 @@
 			"kind": "material",
 			"description": "A sweet orange root grown in a tilled bed.",
 			"how_to_get": [],
-			"used_for": [],
+			"used_for": [
+				"Used in Garden stew"
+			],
 			"obtainable_now": true
 		},
 		"potato": {
@@ -6485,6 +6516,7 @@
 			"description": "A round root, good in stew.",
 			"how_to_get": [],
 			"used_for": [
+				"Used in Garden stew",
 				"Used in Seal stew",
 				"Used in Seal stew (cooking pot)",
 				"Used in Turnip mash"
@@ -6649,6 +6681,42 @@
 			],
 			"obtainable_now": true
 		},
+		"travellers_saddle": {
+			"name": "Traveller's saddle",
+			"kind": "gear",
+			"description": "A well-padded saddle for long journeys, with places to hang gear.",
+			"how_to_get": [
+				"Make at the Leatherworking table: 5 Leather, 6 Leather strap, 4 Wool cloth, 2 Stick. Keep 1 Knife in your pack (not used up)."
+			],
+			"used_for": [
+				"Put on a tame horse or donkey with a Leather - Bridle (hold it in your hand, hold E on the animal, Riding). The animal tires less at a canter."
+			],
+			"obtainable_now": true
+		},
+		"war_saddle": {
+			"name": "War saddle",
+			"kind": "gear",
+			"description": "A heavy reinforced saddle that holds a rider fast in a fight.",
+			"how_to_get": [
+				"Make at the Leatherworking table: 6 Leather, 6 Leather strap, 2 Wool cloth, 2 Hardwood board, 1 Iron ingot. Keep 1 Knife in your pack (not used up)."
+			],
+			"used_for": [
+				"Put on a tame horse or donkey with a Leather - Bridle (hold it in your hand, hold E on the animal, Riding). A hit on the animal does not throw you off. It tires a little faster at a canter."
+			],
+			"obtainable_now": true
+		},
+		"leather_saddlebags": {
+			"name": "Leather - Saddlebags",
+			"kind": "gear",
+			"description": "A matched pair of leather bags that hang from a riding saddle.",
+			"how_to_get": [
+				"Make at the Leatherworking table: 3 Leather, 2 Leather strap. Keep 1 Knife in your pack (not used up)."
+			],
+			"used_for": [
+				"Hang on a tame horse or donkey wearing a Riding saddle or a Traveller's saddle (hold E on it, Riding). 12 slots, at most 40 kg."
+			],
+			"obtainable_now": true
+		},
 		"leather_bridle": {
 			"name": "Leather - Bridle",
 			"kind": "gear",
@@ -6657,7 +6725,7 @@
 				"Make at the Leatherworking table: 1 Leather, 3 Leather strap, 1 Copper nails. Keep 1 Knife in your pack (not used up)."
 			],
 			"used_for": [
-				"Put on a tame horse or donkey with a Riding saddle (hold E on it, Riding)."
+				"Put on a tame horse or donkey with a Riding saddle, a Traveller's saddle or a War saddle (hold E on it, Riding)."
 			],
 			"obtainable_now": true
 		},
@@ -6856,7 +6924,8 @@
 			"used_for": [
 				"Used in Boiled egg",
 				"Used in Egg and nettle fry",
-				"Used in Herb omelette"
+				"Used in Herb omelette",
+				"Used in Unbaked rose honey cake"
 			],
 			"obtainable_now": true
 		},
@@ -7121,6 +7190,7 @@
 			"used_for": [
 				"Used in Cabbage stew",
 				"Used in Cabbage stew (cooking pot)",
+				"Used in Garden stew",
 				"Used in Sauerkraut"
 			],
 			"obtainable_now": true
@@ -7134,8 +7204,10 @@
 				"Used in Cabbage stew",
 				"Used in Cabbage stew (cooking pot)",
 				"Used in Cactus fry",
+				"Used in Garden stew",
 				"Used in Onion roast",
 				"Used in Pea soup",
+				"Used in Unbaked cheese loaf",
 				"Used in Unbaked fish pie"
 			],
 			"obtainable_now": true
@@ -7583,6 +7655,7 @@
 				"Used in Leather - Gloves",
 				"Used in Leather - Jerkin",
 				"Used in Leather - Quiver",
+				"Used in Leather - Saddlebags",
 				"Used in Leather - Satchel",
 				"Used in Leather - Shoes",
 				"Used in Leather - Trousers",
@@ -7603,7 +7676,9 @@
 				"Used in Studded leather - Jerkin",
 				"Used in Studded leather - Trousers",
 				"Used in Tool roll",
+				"Used in Traveller's saddle",
 				"Used in Utility bandolier",
+				"Used in War saddle",
 				"Used in Weapon scabbard",
 				"Used in Wooden - Spyglass"
 			],
@@ -8963,6 +9038,8 @@
 				"Used in Ornate - Chair",
 				"Used in Riding saddle",
 				"Used in Tabard (wool)",
+				"Used in Traveller's saddle",
+				"Used in War saddle",
 				"Used in Wool - Cap",
 				"Used in Wool - Cloak",
 				"Used in Wool - Coat",

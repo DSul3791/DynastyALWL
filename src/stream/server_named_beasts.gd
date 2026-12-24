@@ -6,7 +6,8 @@
 # the beast is made there at a high level (a wolf: a whole pack, the first wolf its leader). A row with "named" is never taken off; far from
 # players it freezes as any animal. The player whose blow kills it is owed the pay (saved by character), paid when he asks the guard again.
 # After a kill the guard names the next kind (round robin) once rest_days have passed. A beast lost another way (a snare, wolves) wakes again.
-# No protocol change: the beast looks like any of its kind (shortcut: a name tag and a bigger model need a protocol bump, slice 2).
+# No protocol change: the beast looks like any of its kind. Its name shows over it within 30 m as a share-0 animal_tags row (G16 slice 2a,
+# server_taming tags_for). shortcut: a bigger model waits for G10 slice 5 (animal size, a protocol bump).
 extends RefCounted
 
 const MineGuardsScript := preload("res://src/stream/server_mine_guards.gd")

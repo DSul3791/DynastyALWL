@@ -255,6 +255,7 @@ The town wages come back to the vendors. In the worked example 6 workers pay for
 1. A vendor shelf refills first from the goods he bought.
 2. When he has no bought goods, it refills from nothing at the current rate, so the game still works with no town.
 3. Later: when a town supplies a good all the time, the refill from nothing for that good stops.
+4. Town shops (NPC same rules item 9, 24 Dec 2026): steps 1 and 2 are for the travelling vendors only (R-TRADE-SHELF-MIN). The shelf of a vendor who moved into a town, and every inn row, never refills from nothing. The shopkeeper fills it in person: town-made goods (the innkeeper's cooking), yard goods above `trades.shelf_keep` carried from the yard, or goods the town lacks bought at an outside seller's stall with the shop's purse (`src/stream/town_restock.gd`). A row nobody in reach sells stays empty.
 
 Assumption: half of the daily refill (step 4) is this thread's pick.
 
