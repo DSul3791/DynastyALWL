@@ -8,6 +8,9 @@ const Net := preload("res://src/stream/terrain_net.gd")
 const InventoryLook := preload("res://src/client/ui/inventory/inventory_look.gd")
 const SmithingRules := preload("res://src/shared/smithing_rules.gd")
 
+# Why the head craft waits (server_items.gd CRAFT_WAIT_*, sent as a negative time left).
+const WAIT_TEXT := {1: "come back to the station", 2: "no fuel", 3: "the station needs repair", 4: "no room", 5: "the fire is out"}
+
 var view            # the InventoryView that owns this part (src/client/inventory_view.gd): the state it shows, the text sizes and the network
 var root: Control   # the top control this part built
 
@@ -79,7 +82,9 @@ func queue_text(index: int) -> String:
 	if int(entry[1]) > 1:
 		text += "  x%d" % int(entry[1])
 
-	if index == 0:
+	if index == 0 and WAIT_TEXT.has(int(view._craft_wait)):
+		text += "   waiting: %s" % WAIT_TEXT[int(view._craft_wait)]   # in place of a countdown that would reach "0 s" and stop (client audit 23 Dec 2026 C5)
+	elif index == 0:
 		text += "   %.0f s" % ceilf(maxf(float(view._craft_head_end_msec - Time.get_ticks_msec()) / 1000.0, 0.0))
 
 	return text

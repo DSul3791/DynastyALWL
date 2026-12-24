@@ -150,12 +150,61 @@ func _init() -> void:
 	check(not forced and items.crew_gate(gid, -1) == 1, "%d blows: the gate holds" % (int(wc["gate_blows"]) - 1))
 	forced = bool((info["hit"] as Callable).call(gid))
 	check(forced and items.crew_gate(gid, -1) == 0 and str(t["log"].back()).contains("forced"), "one more: the gate is forced open")
+	t.erase("defence")
+	(info["credit"] as Callable).call(1, true)
+	check(int(t.get("defence", {}).get("hits", 0)) == 1, "a goblin of the band hurt or killed by a player: it counts for the thanks (%s)" % str(t.get("defence", {})))
 	check(walls.held(t, 6) == 0 and str(t["log"].back()).contains("held"), "a held raid: no loss, and the town log says so")
 
 	# 5. The build order's end.
 	t["town_wall"]["state"] = "built"
 	walls.tick(t)
 	check(str(t["wall_ring"]["state"]) == "built", "the order done: the wall stands")
+
+	# 6. Ladders by the gates (Defend the town slice 2).
+	walls.tick(t)
+	check(not t["wall_ring"].has("ladders"), "no sawmill yet (the Ladder costs lumber): no ladders")
+	t["works"] = ["sawmill"]
+	walls.tick(t)
+	walls.tick(t)
+	check(str(t["wall_ring"].get("ladders", {}).get("state", "")) == "laying", "with a sawmill: Pax lays the ladders a few a tick")
+	t["wall_ring"] = JSON.parse_string(JSON.stringify(t["wall_ring"]))   # a save and reload while laying: ints come back as floats
+
+	for _k in 20:
+		walls.tick(t)
+
+	var lj: Dictionary = {}
+
+	for j in t["jobs"]:
+		if str(j["id"]) == "town_9_town_ladders_build":
+			lj = j
+
+	var lids: Array = ([int(t.get("town_ladders", {}).get("id", 0))] + (lj.get("sites", []) as Array).map(func(s): return int(s[0]))) if not lj.is_empty() else []
+	check(str(t["wall_ring"].get("ladders", {}).get("state", "")) == "build" and str(lj.get("works", "")) == "town_ladders" and int(lj.get("prio", 0)) > int(wc["prio"]), "with a sawmill: one build order for the ladders, after the wall (%s)" % str(t["log"].slice(-2)))
+	var by_gate: bool = lids.size() == 2
+	var g0: Vector2 = Vector2(float(g_rec[0][1]), float(g_rec[0][2])) if not g_rec.is_empty() else Vector2.ZERO
+
+	for id in lids:
+		var it: Dictionary = items._items.get(id, {})
+		by_gate = by_gate and not it.is_empty() and str(it["struct"]["kind"]) == "ladder"
+
+		if not it.is_empty():
+			var p: Vector3 = it["pos"]
+			by_gate = by_gate and Vector2(p.x, p.z).length() < r_mid - 0.2 and Vector2(p.x, p.z).distance_to(g0) < 3.0
+
+	check(by_gate, "two Ladders inside the wall, one each side of the gate (%s)" % str(lids))
+	t["town_ladders"]["state"] = "built"
+	t["works"].append("town_ladders")   # as ServerTown._build_step does at the end of an order
+	walls.tick(t)
+	check(str(t["wall_ring"]["ladders"]["state"]) == "built" and not t["works"].has("town_ladders"), "the order done: the ladders stand, and they count as no building for the next stage")
+	var lot_ring: Dictionary = t["wall_ring"].duplicate(true)
+	var near: Array = walls.ladder_spots(t, lot_ring)
+	t["jobs"].append({"id": "town_9_test_lot", "kind": "lot", "rect": {"x": float(near[0][0]), "z": float(near[0][1]), "dir": 0.0, "half_l": 1.5, "half_w": 1.5}})
+	check(near.size() == 2 and walls.ladder_spots(t, lot_ring).size() == 1, "a wall spot inside a lot has no wall piece: no ladder there")
+	t["jobs"].pop_back()
+	t["wall_ring"]["ladders"]["state"] = "build"
+	t["town_ladders"] = {"state": "site"}
+	walls.tick(t)
+	check(str(t["wall_ring"]["ladders"]["state"]) == "wait" and not t.has("town_ladders"), "their sites taken down: laid again later")
 	t["wall_ring"]["state"] = "build"
 	t["town_wall"] = {"state": "site"}
 	walls.tick(t)

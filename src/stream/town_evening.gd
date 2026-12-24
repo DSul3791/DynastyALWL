@@ -63,7 +63,7 @@ static func extra_hours(town, rec: Dictionary, day: int) -> int:
 			odds = row[1]
 			break
 
-	var r: float = rng.randf()
+	var r: float = rng.randf()   # luck-exempt: an NPC's evening, no player takes part
 	var acc: float = 0.0
 
 	for i in odds.size():
@@ -93,10 +93,15 @@ static func sat_down(town, t: Dictionary, rec: Dictionary, at_inn: bool = true) 
 		drink(town, t, rec)
 
 
-# The innkeeper on shift now ("" when none).
+# The innkeeper on shift now ("" when none). A keeper on leave (NPC families F2, family.on_leave) is at home: no drinks from her.
 static func _keeper_now(town, t: Dictionary) -> String:
+	var fam = town.get("family")
+	var leave_check: bool = fam != null and fam.has_method("on_leave")
+
 	for sid in t.get("staff", []):
-		if str(town.staff.get(str(sid), {}).get("role", "")) == "innkeeper" and town.inn_shift_now(t, str(sid), town._now()):
+		var rec: Dictionary = town.staff.get(str(sid), {})
+
+		if str(rec.get("role", "")) == "innkeeper" and town.inn_shift_now(t, str(sid), town._now()) and not (leave_check and fam.on_leave(rec)):
 			return str(sid)
 
 	return ""

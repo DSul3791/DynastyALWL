@@ -138,5 +138,21 @@ func _initialize() -> void:
 	check(not deer.has("break_away") and not deer.has("attack") and not deer.has("cornered") and float(deer.get("cool", 0.0)) > 0.0, "hit mid wind-up, it drops the blow, is no longer cornered and keeps its cool-down (%s)" % str(deer.keys()))
 	check(hurt_log.is_empty(), "and no blow lands after it (%d hits)" % hurt_log.size())
 
+	# 9. Through the animal's own step (animals audit 3-6): the turn to fight is not wiped by the walk in the same step; the blow lands.
+	a = make()
+	hurt_log = []
+	players = [{"peer": 1, "pos": Vector3(1.5, 10.0, 0.0), "stance": 0, "hp": 1.0}]
+	deer = a.animals[a.spawn("deer", 0.0, 0.0)]
+	deer["temper"] = "passive"
+	deer["pos"] = Vector3(0.0, 10.0, 0.0)
+
+	for _n in 60:
+		if a.big_game.handles(deer):
+			a.big_game.step(deer, 0.05)
+		else:
+			a._step(deer, 0.05, 1.5, players[0]["pos"], 1.5, players[0]["pos"])
+
+	check(hurt_log.size() >= 1, "walled in with the player on it, its own step turns it to strike and the blow lands (%d hits)" % hurt_log.size())
+
 	print("test_break_away: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
 	quit(1 if failures > 0 else 0)

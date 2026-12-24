@@ -358,8 +358,8 @@ func _beast_for(peer: int, cart: Dictionary, v: Dictionary) -> int:
 	for aid in host.taming.animals.animals:
 		var a: Dictionary = host.taming.animals.animals[aid]
 
-		if not (v["animal"] as Array).has(str(a.get("sp", ""))) or not host.taming.is_owner(a, me) or not a.has("tame_bowl") or a.has("hitched"):
-			continue
+		if not (v["animal"] as Array).has(str(a.get("sp", ""))) or not host.taming.is_owner(a, me) or not a.has("tame_bowl") or a.has("hitched") or a.has("rider"):
+			continue   # a ridden one is not taken from under its rider (G1 riding)
 
 		var d: float = Vector2(a["pos"].x - cart["pos"].x, a["pos"].z - cart["pos"].z).length()
 

@@ -402,8 +402,8 @@ static func craft_ring(view, px: int) -> Control:
 
 # How far the head craft is: 0 just started, 1 done.
 static func craft_fraction(view) -> float:
-	if view.craft_entries.is_empty():
-		return 0.0
+	if view.craft_entries.is_empty() or view._craft_wait != 0:
+		return 0.0   # a waiting head craft (client audit C5): not a full ring
 
 	var head: Array = view.craft_entries[0]
 	var craft_s: float = float(view.recipes.recipe(int(head[0])).get("craft_s", 0.0)) * (SmithingRules.time_mult(int(head[2])) if head.size() > 2 else 1.0)

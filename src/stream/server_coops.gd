@@ -552,7 +552,7 @@ func _lay(box, h: Dictionary, st: Dictionary = {}) -> int:
 			if host._fate_rng.randf() < float(row[1]) / 24.0 and box.add(egg, 1) == 0:   # luck-exempt: nobody stands at a coop while its birds lay; a full store takes no more
 				laid += 1
 
-				if male and host._fate_rng.randf() < float(cfg.get("fertile_share", 0.5)):   # luck-exempt
+				if male and host._fate_rng.randf() < float(cfg.get("fertile_share", 0.5)):   # luck-exempt: the fate stream for a coop's birds, no player roll
 					if not st.has("fertile"):
 						st["fertile"] = {}
 
@@ -597,7 +597,7 @@ func _brood_sync(st: Dictionary, box, keys: Array = []) -> void:
 
 		while list.size() < n:
 			var r: String = str(role[k][1])
-			list.append([floori(float(_grow_h(str(k))) * float(cfg.get("moved_grow_share", 0.5))), host._fate_rng.randf() < 0.5 if r == "chick" else r == "young_male"])   # luck-exempt
+			list.append([floori(float(_grow_h(str(k))) * float(cfg.get("moved_grow_share", 0.5))), host._fate_rng.randf() < 0.5 if r == "chick" else r == "young_male"])   # luck-exempt: the fate stream for a coop's birds, no player roll
 
 		list.sort_custom(func(a, b): return int(a[0]) < int(b[0]))   # least grown first: the ones taken out are the nearest to grown (Dave: move them before they grow up)
 		list.resize(n)
@@ -681,7 +681,7 @@ func _hatch_hour(st: Dictionary, box) -> void:
 				if not st.has("brood"):
 					st["brood"] = {}
 
-				st["brood"][str(b["chick"])] = (st["brood"] as Dictionary).get(str(b["chick"]), []) + [[0, host._fate_rng.randf() < 0.5]]   # luck-exempt
+				st["brood"][str(b["chick"])] = (st["brood"] as Dictionary).get(str(b["chick"]), []) + [[0, host._fate_rng.randf() < 0.5]]   # luck-exempt: the fate stream for a coop's birds, no player roll
 				_goal_owner(st, "coop_chick")   # the goal "Hatch a chick"
 
 		if kept.is_empty():
@@ -769,7 +769,7 @@ func _crowd_hour(id: int, st: Dictionary, box, p: Dictionary) -> bool:
 
 	_starve_one(id, box, true)
 
-	if adults - 1 > int(p["room"]) and host._fate_rng.randf() < float(cfg.get("crowd_two_chance", 0.5)):   # luck-exempt
+	if adults - 1 > int(p["room"]) and host._fate_rng.randf() < float(cfg.get("crowd_two_chance", 0.5)):   # luck-exempt: the fate stream for a coop's birds, no player roll
 		_starve_one(id, box, true)
 
 	return true

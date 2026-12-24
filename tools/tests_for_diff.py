@@ -11,7 +11,7 @@
    python3 tools/tests_for_diff.py --check-lanes          names in tools/test_lanes.json that are not tests (exit 1)
    python3 tools/tests_for_diff.py --explain TEST         the files and directory prefixes the scan found for one test
    python3 tools/tests_for_diff.py --same-change OLD NEW [BASE]   exit 0 when NEW's own change (from where it left BASE, default
-                                                          origin/dev) is the same patch as OLD's: a clean merge of dev into a reviewed
+                                                          origin/NPCs_Useful_Branch) is the same patch as OLD's: a clean merge of the base into a reviewed
                                                           branch; review and test results carry over (TEST_GATES.md)
 Output: {"plan":"change|wide|all|full","class":"docs|data|code|bake","fast":[...],"timing":[...],"slow":[...],"pictures":[paths],"checks":[...],"pin":bool,"why":{test or lane: reason}}
 Rules (tools/test_lanes.json): docs-only diff = no tests. CHANGE plan: a test is chosen when the test itself, or a helper script in
@@ -552,7 +552,7 @@ def main(argv):
     if "--same-change" in argv:
         i = argv.index("--same-change")
         old, new = argv[i + 1], argv[i + 2]
-        base = argv[i + 3] if len(argv) > i + 3 else "origin/dev"
+        base = argv[i + 3] if len(argv) > i + 3 else "origin/NPCs_Useful_Branch"
         ids = [patch_id(base, h) for h in (old, new)]
         same = ids[0] is not None and ids[0] == ids[1]
         print(json.dumps({"same": same, "old": ids[0], "new": ids[1], "base": base}))

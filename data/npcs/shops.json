@@ -25,7 +25,10 @@
 			"raspberries",
 			"blueberries",
 			"cherries",
-			"clay"
+			"clay",
+			"flour",
+			"sea_salt",
+			"cheese"
 		],
 		"buys": [
 			"material",
@@ -41,6 +44,9 @@
 		],
 		"buys_note": "Dave 3 Dec 2026 (R-TRADE-BUYS-ALL): Hob makes a deal for anything in the pack, so he buys every kind but coins, and every item has a price (gathered yields: tools/price_gathered.py). Water and rotten food are worth nothing. Berries go by the bowl (Dave 2 Dec 2026): 250 small berries or 20 cherries to a bowl, he pays about 2 copper a bowl and sells one for about 5 (gathered.json value 4, sell_lot, lot_name bowl).",
 		"stock_rules": {
+			"flour": [20, 10],
+			"sea_salt": [20, 10],
+			"cheese": [6, 3],
 			"fibre_sandals": [
 				4,
 				2
@@ -188,6 +194,15 @@
 		},
 		"purse_cap": 120,
 		"purse_regen_per_day": 40
+	},
+	"odran": {
+		"note": "G15 slice 2 travelling merchant (fun-stuff/G15_S2_PEDLAR_PLAN.md, Claude's picks open to Dave): Odran comes to the camp one day a game week (world_events.json pedlar) and sells goods no camp trader sells: garden seeds, honey, linen, glass panes. He buys nothing (no buy-low, sell-high loop with Hob). Restock per game day is sized so one week fills the shelf. Prices are items.json values.",
+		"title": "Odran's cart",
+		"stock": ["cabbage_seeds", "potato_seeds", "peas_seeds", "lettuce_seeds", "parsnip_seeds", "beet_seeds", "flax_seeds", "barley_seeds", "oats_seeds", "honey", "linen", "glass_pane"],
+		"buys": [],
+		"stock_rules": {"cabbage_seeds": [20, 3], "potato_seeds": [20, 3], "peas_seeds": [20, 3], "lettuce_seeds": [20, 3], "parsnip_seeds": [20, 3], "beet_seeds": [20, 3], "flax_seeds": [20, 3], "barley_seeds": [20, 3], "oats_seeds": [20, 3], "honey": [4, 0.6], "linen": [6, 0.9], "glass_pane": [4, 0.6]},
+		"purse_cap": 0,
+		"purse_regen_per_day": 0
 	},
 	"corwin": {
 		"note": "G12 boat trade (fun-stuff/G12_BOAT_TRADE_PLAN.md, Claude's picks open to Dave): Corwin, port factor on the island north of the camp. He sells nothing and buys every kind Hob buys, under Hob's daily caps. port_mult raises what he pays (server_trade.gd multipliers), never to or above the cheapest any shelf charges (min_sell x supply_min), so nothing bought at Hob sells here at a gain at top standing. Purse twice Hob's.",
@@ -371,7 +386,7 @@
 		"stock": [
 			"energy_bar",
 			"flour",
-			"salt",
+			"sea_salt",
 			"trail_bread",
 			"oat_cakes",
 			"honey_loaf",
@@ -396,7 +411,7 @@
 				20,
 				10
 			],
-			"salt": [
+			"sea_salt": [
 				20,
 				10
 			],
@@ -450,7 +465,6 @@
 		"stock": [
 			"stone_pickaxe",
 			"copper_pickaxe",
-			"stone_shovel",
 			"candle",
 			"wooden_lantern",
 			"iron_lantern",
@@ -483,10 +497,6 @@
 			],
 			"copper_pickaxe": [
 				1,
-				1
-			],
-			"stone_shovel": [
-				3,
 				1
 			],
 			"candle": [
@@ -609,10 +619,8 @@
 		"stock": [
 			"copper_axe",
 			"copper_saw",
-			"stone_wedge",
 			"firewood",
 			"log",
-			"rough_plank",
 			"bark_shingle",
 			"water_wheel"
 		],
@@ -633,10 +641,6 @@
 				1,
 				1
 			],
-			"stone_wedge": [
-				4,
-				2
-			],
 			"firewood": [
 				40,
 				20
@@ -644,10 +648,6 @@
 			"log": [
 				10,
 				5
-			],
-			"rough_plank": [
-				20,
-				10
 			],
 			"bark_shingle": [
 				40,

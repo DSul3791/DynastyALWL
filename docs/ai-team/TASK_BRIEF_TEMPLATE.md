@@ -4,7 +4,7 @@
 - Priority / purpose:
 - Owner role and model/effort (verify availability):
 - Reviewer / integration authority:
-- Base origin/dev SHA / task branch / isolated worktree (fetch and verify the current dev ref first):
+- Base origin/NPCs_Useful_Branch SHA / task branch / isolated worktree (fetch and verify the current base ref first):
 - Files/interfaces owned; other workers excluded:
 - Authoritative design docs and exact approved decisions:
 - Evidence or reproduction / expected outcome:
