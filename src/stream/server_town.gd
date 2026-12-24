@@ -10082,7 +10082,15 @@ func _crossing(at: Vector2, b: Vector2) -> Dictionary:
 
 				e += 1.0
 
-			if wet_from < 0.0 or wet_to < 0.0 or wet_to - wet_from > span_most or flow > flow_most:
+			if wet_from < 0.0 or wet_to < 0.0:
+				continue
+
+			# The banks to 1/16 m (review #3073 lane: on 1 m steps a 15 degree span read as short as the square one, and the bridge went
+			# across at a slant; the shortest crossing is square to the bank).
+			wet_from = _bank_edge(near, cdir, wet_from - 1.0, wet_from, true)
+			wet_to = _bank_edge(near, cdir, wet_to - 1.0, wet_to, false)
+
+			if wet_to - wet_from > span_most or flow > flow_most:
 				continue
 
 			var far: Vector2 = near + cdir * (wet_to + land)
@@ -10101,6 +10109,19 @@ func _crossing(at: Vector2, b: Vector2) -> Dictionary:
 				best = {"a": near, "b": far, "span": wet_to - wet_from, "deep": deep, "flow": flow}
 
 	return best
+
+
+# Where the water starts (into_wet: dry at lo, wet at hi) or ends (wet at lo, dry at hi) between lo and hi m along dir from `from`: 4 halvings.
+func _bank_edge(from: Vector2, dir: Vector2, lo: float, hi: float, into_wet: bool) -> float:
+	for _n in 4:
+		var mid: float = (lo + hi) * 0.5
+
+		if _wet(from + dir * mid) == into_wet:
+			hi = mid
+		else:
+			lo = mid
+
+	return hi
 
 
 func _wet(p: Vector2) -> bool:
