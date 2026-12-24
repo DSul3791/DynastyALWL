@@ -76,7 +76,8 @@ Pass: Dave's yes, with its message id, in the run record.
 
 **C2. Merge the promotion PR.** Owner: gate owner. Time: 5 min.
 Do: a merge commit, never squash or rebase (they change N).
-Pass: the main SHA is in the run record. No tag (coordinator, 24 Dec 2026; `MAIN_GATE.md` tag step not used).
+Then tag main as `MAIN_GATE.md` says: tag `build-<N>` on the main SHA (`gh api repos/DSul3791/DynastyALWL/git/refs -f ref=refs/tags/build-<N> -f sha=<main SHA>`).
+Pass: the main SHA and the tag are in the run record; the tag points at the main SHA.
 
 **C3. Prepare the QA forms.** Owner: gate owner. Time: 10 min.
 Do: in DynastyALWL-QA, open a PR that sets `.github/ISSUE_TEMPLATE/bug.yml` and `idea.yml` `value:` and `placeholder:` to `Build <N>`. Merge it after the deploy (F2).
