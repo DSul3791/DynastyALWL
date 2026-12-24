@@ -24,7 +24,7 @@ The game is already **more generous than reality** for a normal adult, so raisin
 | stick | 0.40 | 0.20 | A fallen branch about 1 m long and 1 to 2 cm thick weighs 100 to 250 g. The old 0.4 was a 2 m stick. |
 | bark (also suffix `bark`: tannin bark, thatch bark) | 0.30 | 0.15 | A hand-length strip of bark, 100 to 200 g. |
 | cherries | 0.030 | 0.008 | A wild cherry is about 5 to 10 g. |
-| any `*berries` (suffix) | 0.050 | 0.005 | A berry is 0.5 to 5 g; blackberries and raspberries were already 0.004 to 0.005. Sea buckthorn gave 200 per pick at 0.05 = 10 kg. |
+| any `*berries` (suffix) | 0.050 | 0.005 | A berry is 0.5 to 5 g; raspberries, blackberries and cloudberries are 2 g and blueberries 0.5 g (R-ITEM-BERRY-WEIGHTS, 24 Dec 2026). Sea buckthorn gave 200 per pick at 0.05 = 10 kg. |
 | any `*nuts` (suffix) | 0.050 | 0.012 | A chestnut or walnut in shell is about 10 to 15 g. |
 | any `*acorns` (suffix) | 0.030 | 0.005 | An acorn is 3 to 8 g. |
 
@@ -42,9 +42,9 @@ Seeds (Dave 23 Nov 2026: "typical seeds weigh 5-7mg so you really need to fix th
 | 36 leaves | 0.7 |
 | 36 nettles | 0.7 |
 | 24 bark | 3.6 |
-| 100 berries | 0.5 |
+| 100 raspberries (2 g each) | 0.2 |
 | 12 stones | 12.0 |
-| **Total** | **26.8** |
+| **Total** | **26.5** |
 
 That is 64 percent of the free load, so a few dozen of each early gatherable does not slow the player. One thatch plant now weighs 0.4 to 1.2 kg instead of 3 to 9.
 
