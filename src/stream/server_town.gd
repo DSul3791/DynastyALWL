@@ -10684,7 +10684,7 @@ func work_spot(rec: Dictionary) -> Vector3:
 		at = Vector2(float(p0[0]), float(p0[1]))
 
 		if str(job["kind"]) == "log" and str(job.get("phase", "fell")) == "fell" and job.has("at") and job.has("a") and job.has("b"):
-			var safe: Vector2 = _fell_stand(at, Vector2(float(job["a"][0]), float(job["a"][1])), Vector2(float(job["b"][0]), float(job["b"][1])), int(rec["slot"]))
+			var safe: Vector2 = _fell_stand(at, Vector2(float(job["a"][0]), float(job["a"][1])), Vector2(float(job["b"][0]), float(job["b"][1])), int(rec.get("slot", 0)))   # a record with no slot (tests, an old save): slot 0
 
 			if safe.is_finite():
 				return _v3(safe)
