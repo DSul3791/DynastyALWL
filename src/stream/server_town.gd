@@ -6999,6 +6999,18 @@ func _vein_day(t: Dictionary, need: Dictionary) -> void:
 		_plan_pit(t, best)   # stage 4: Pax lays the pit out
 
 
+# A town's chosen mine with no layout (saved by stage 1): the choice is gone and its find is "found" again.
+func _unchoose_mine(t: Dictionary) -> void:
+	var id: int = int((t["mine"] as Dictionary).get("find", -1))
+
+	for f in t.get("finds", []):
+		if int(f.get("id", -2)) == id and str(f.get("state", "")) == "chosen":
+			f["state"] = "found"
+			f.erase("mine")
+
+	t.erase("mine")
+
+
 func _mine_kind(f: Dictionary) -> String:
 	var vc: Dictionary = cfg.get("veins", {})
 
@@ -12401,6 +12413,9 @@ func _load() -> void:
 
 		if t.has("wagon"):
 			_lift_drops(t)   # a town saved before #2761's fix: its drop-off sites still wait behind the logging
+
+		if t.has("mine") and not (t["mine"] as Dictionary).has("n"):
+			_unchoose_mine(t)   # a mine chosen by ore vein stage 1 (no layout): chosen again, and laid out, at the next day's check (gate review #3018)
 
 		for job in t.get("jobs", []):
 			_order_ready(job)

@@ -2207,6 +2207,9 @@ func _test_veins() -> void:
 	check(town.mine_marks_near(Vector3(20100.0, 0.0, 5020.0), 60.0) == [["mine:copper", 20100.0, 5050.0, "Copper mine"]] and town.mine_marks_near(Vector3(20000.0, 0.0, 5000.0), 60.0).is_empty(),
 		"a player's map gets the mine mark only near the town mine")
 	check(town._finds_said(t).contains("copper vein 112 m") and town._finds_said(t).contains("to be mined: pit"), "the town report lists the find (%s)" % town._finds_said(t))
+	t["mine"] = {"find": 42, "kind": "pit", "day": 1}   # as ore vein stage 1 saved it: chosen, no layout
+	town._unchoose_mine(t)
+	check(not t.has("mine") and str(f["state"]) == "found" and not f.has("mine"), "a stage 1 mine with no layout: the choice is gone, the find is found again (gate review #3018)")
 
 
 # Ore vein stage 2: Pax lays out the adit (sections down to the vein, the mine road, the shaft orders); a miner carries the timbers from the yard,

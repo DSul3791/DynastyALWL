@@ -677,7 +677,12 @@ func _crew_dig_at(centre: Vector3, r: float, material: String, open: bool, groun
 		if open:
 			return {"goods": {}}   # nothing there to dig (open air over the pit's slope)
 
-		return {"why": str(host.dig_refusal.call()) if host.dig_refusal.is_valid() else "the ground there is kept"}
+		var why: String = str(host.dig_refusal.call()) if host.dig_refusal.is_valid() else "the ground there is kept"
+
+		if why.contains("already open"):
+			return {"goods": {}}   # a player's dig or a hollow got there first: nothing to dig, the next grid point (gate review #3018)
+
+		return {"why": why}
 
 	var vc: Dictionary = (host._boulder_cfg.get("distribution", {}) as Dictionary).get("mine_veins", {})
 	var goods: Dictionary = {}
@@ -685,10 +690,10 @@ func _crew_dig_at(centre: Vector3, r: float, material: String, open: bool, groun
 
 	if float(near[0]) < 0.5 * r and _takes(metal, held):
 		var row: Array = vc.get("ore_per_dig", [6, 10])
-		goods[host.table.number_of(host._ore_item_of(metal))] = randi_range(int(row[0]), int(row[1]))   # luck-exempt: town crew dig, no player (crews have no luck)
+		goods[host.table.number_of(host._ore_item_of(metal))] = host.roll_amount(CREW_PEER, host._fate_rng, int(row[0]), int(row[1]))   # the player's roll; the crew's luck is neutral
 	elif not is_nan(top) and top - centre.y >= float(vc.get("soil_m", 1.5)):
 		var row: Array = vc.get("stone_per_dig", [1, 2])
-		goods[host.table.number_of("stone")] = randi_range(int(row[0]), int(row[1]))   # luck-exempt: town crew dig, no player (crews have no luck)
+		goods[host.table.number_of("stone")] = host.roll_amount(CREW_PEER, host._fate_rng, int(row[0]), int(row[1]))   # the player's roll; the crew's luck is neutral
 	elif ground > 0:
 		goods = host.crew_ground_yield(centre, ground)
 

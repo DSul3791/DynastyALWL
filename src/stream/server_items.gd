@@ -8163,7 +8163,7 @@ func crew_pit_dig(centre: Vector3, material: String, ground: int = 0) -> Diction
 
 
 # What a town miner's dig in soil gives (Dave 22 Dec 2026: "a simple open pit mine to gather clay, and rocks and dirt and worms"): the player's
-# shovel yield of the ground at `at` (digging.json yield, under, finds), `digs` shovel digs of it, with no luck or skill. {item number: count}.
+# shovel yield of the ground at `at` (digging.json yield, under, finds), `digs` shovel digs of it: the player's rolls at neutral luck, no skill. {item number: count}.
 func crew_ground_yield(at: Vector3, digs: int) -> Dictionary:
 	var goods: Dictionary = {}
 
@@ -8176,14 +8176,14 @@ func crew_ground_yield(at: Vector3, digs: int) -> Dictionary:
 	for _d in digs:
 		for row in _dig_cfg.get("yield", {}).get(material, _dig_cfg.get("default", [])):
 			var number: int = table.number_of(str(row[0]))
-			var n: int = randi_range(int(row[1]), int(row[2]))   # luck-exempt: town crew dig, no player (crews have no luck)
+			var n: int = roll_amount(CREW_PEER, _fate_rng, int(row[1]), int(row[2]))
 
 			if number > 0 and n > 0:
 				goods[number] = int(goods.get(number, 0)) + n
 
-		if under.size() >= 2 and randf() < float(under[1]):   # luck-exempt: town crew dig, no player (crews have no luck)
+		if under.size() >= 2 and roll_chance(CREW_PEER, _fate_rng, float(under[1])):
 			var layer: int = table.number_of(str(under[0]))
-			var n: int = randi_range(int(under[2]), int(under[3])) if under.size() >= 4 else 1   # luck-exempt: town crew dig, no player (crews have no luck)
+			var n: int = roll_amount(CREW_PEER, _fate_rng, int(under[2]), int(under[3])) if under.size() >= 4 else 1
 
 			if layer > 0 and n > 0:
 				goods[layer] = int(goods.get(layer, 0)) + n
@@ -8191,7 +8191,7 @@ func crew_ground_yield(at: Vector3, digs: int) -> Dictionary:
 		for find in _dig_cfg.get("finds", []):
 			var found: int = table.number_of(str(find.get("item", "")))
 
-			if found > 0 and material in find.get("soils", []) and randf() < float(find.get("chance", 0.0)):   # luck-exempt: town crew dig, no player (crews have no luck)
+			if found > 0 and material in find.get("soils", []) and roll_chance(CREW_PEER, _fate_rng, float(find.get("chance", 0.0))):
 				goods[found] = int(goods.get(found, 0)) + 1
 
 	return goods
