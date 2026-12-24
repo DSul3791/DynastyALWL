@@ -121,8 +121,12 @@ func _init() -> void:
 	guards_npcs.npcs["gd_1"] = {"pos": Vector3(27.0, 10.0, 0.0)}
 	guards_npcs.npcs["gd_2"] = {"pos": Vector3(28.0, 10.0, 1.5), "out_s": 30.0}
 	guards_npcs.npcs["gd_w"] = {"pos": Vector3(28.0, 10.0, 0.0)}
+	guards_npcs.npcs["gd_3"] = {"pos": Vector3(31.0, 10.0, 0.0)}
+	town.staff["gd_3"] = {"id": "gd_3", "role": "guard"}
+	t["staff"].append("gd_3")
 	walls.hit_gate(t, 101)
-	check(is_equal_approx(float(t["wall_ring"]["blows"]["101"]), 0.5), "one guard by the gate (one knocked out, a worker is no guard): a blow counts 0.5")
+	check(is_equal_approx(float(t["wall_ring"]["blows"]["101"]), 0.5), "one guard by the gate (one knocked out, a worker is no guard, one outside the wall fights): a blow counts 0.5")
+	t["staff"].erase("gd_3")
 	guards_npcs.npcs["gd_2"].erase("out_s")
 	walls.hit_gate(t, 101)
 	check(is_equal_approx(float(t["wall_ring"]["blows"]["101"]), 0.5 + 1.0 / 3.0) and (t["defence"]["pts"] as Dictionary).is_empty(), "two guards: a blow counts 1/3; guards earn no thanks points")

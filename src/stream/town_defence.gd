@@ -118,6 +118,9 @@ func _guards_at(t: Dictionary, gate: Vector2, room: int) -> int:
 		return 0
 
 	var reach: float = float(cfg().get("brace_m", 3.0))
+	var ring: Dictionary = t.get("wall_ring", {})
+	var c: Vector2 = Vector2(float(ring.get("c", [0.0, 0.0])[0]), float(ring.get("c", [0.0, 0.0])[1]))
+	var r_in: float = float(ring.get("r_in", 0.0))
 	var n: int = 0
 
 	for sid in t.get("staff", []):
@@ -126,7 +129,9 @@ func _guards_at(t: Dictionary, gate: Vector2, room: int) -> int:
 
 		var npc: Dictionary = town.npcs.npcs[str(sid)]
 
-		if float(npc.get("out_s", 0.0)) <= 0.0 and Vector2(npc["pos"].x, npc["pos"].z).distance_to(gate) <= reach:
+		var at: Vector2 = Vector2(npc["pos"].x, npc["pos"].z)
+
+		if float(npc.get("out_s", 0.0)) <= 0.0 and at.distance_to(gate) <= reach and at.distance_to(c) < r_in:   # inside the ring, as players (_inside): one fighting outside does not brace
 			n += 1
 
 	return mini(n, room)
