@@ -181,7 +181,8 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 		"can_train": func(skill: String, max_level: int, cost_id: String, cost_n: int) -> bool: return items.npc_train(peer, skill, max_level, cost_id, items.price_for(peer, npc_id, cost_n), true) == "",
 		"not_ready": func(skill: String, max_level: int) -> bool: return items.npc_train(peer, skill, max_level, "", 0, true) == SkillWeb.NOT_READY,
 		"trainer": func() -> String: return trainer_state(peer, npc_id), "napping": bool(npc.get("napping", false)),
-		"amends_owed": func() -> bool: return amends_owed.is_valid() and bool(amends_owed.call(peer, npc_id))}
+		"amends_owed": func() -> bool: return amends_owed.is_valid() and bool(amends_owed.call(peer, npc_id)),
+		"admin": func() -> bool: return _admin(peer)}
 	var line: Dictionary = {}
 
 	if int(npc["state"]) == npcs.SLEEP:
@@ -250,6 +251,12 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 		_sessions[peer] = {"npc": npc_id, "node": line["node"], "map": line["map"]}
 
 	_say(peer, npc, str(line["text"]), str(line.get("voice_id", npc_id)), line["choices"], bool(line["end"]))
+
+
+# Whether the peer's key is a server admin (ServerItems.admin_ok, admin.json): condition admin (Tom's ledger and work list, town_admin_talk.gd).
+func _admin(peer: int) -> bool:
+	var ok: Variant = items.get("admin_ok") if items != null else null
+	return ok is Callable and (ok as Callable).is_valid() and bool((ok as Callable).call(peer))
 
 
 # A trainer NPC's lessons for this player (data/npcs/trainers.json): "ready" when one of its type's skills can be trained now (paid for too),

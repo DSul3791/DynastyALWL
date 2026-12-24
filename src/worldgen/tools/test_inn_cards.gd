@@ -38,7 +38,6 @@ class FakeItems:
 	var strength: int = 50
 	var set_extras: Dictionary = {}
 	var saved_set: Variant = null   # what read_set_file gives (the last save's inn_hands.json)
-	var _dirty: bool = false
 
 	func read_set_file(_name: String, _version: int) -> Variant:
 		return saved_set
