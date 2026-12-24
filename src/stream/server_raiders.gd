@@ -634,6 +634,7 @@ func _think(band: Dictionary, dt: float, infos: Array) -> void:
 		if bool(m.get("fleeing", false)) or band["phase"] in ["leave", "rout"]:
 			m.erase("steal_at")
 			m.erase("lunge")
+			m.erase("wind")
 			m.erase("linger")
 			_flee(m, band["town_pos"] if not (band.get("wall", {}) as Dictionary).is_empty() else p, dt, infos, feet)   # at a town wall: away from the town, not into it from its gate
 			host.wolves.pace(m, now_ms)
@@ -642,6 +643,9 @@ func _think(band: Dictionary, dt: float, infos: Array) -> void:
 		if m.has("steal_at") and _step_steal(m, dt, infos):
 			host.wolves.pace(m, now_ms)
 			continue
+
+		if str(band["phase"]) != "raid":
+			m.erase("wind")   # a wind-up does not carry over to the next raid
 
 		match str(band["phase"]):
 			"out":
@@ -710,15 +714,42 @@ func _raid_step(band: Dictionary, m: Dictionary, k: int, n: int, info: Dictionar
 
 	if bool(m.get("lunge", false)):
 		m["state"] = ATTACK
-		_walk(m, p, float(r.get("run_mps", 4.5)) * 1.2, dt, infos)
+		var at_player: bool = int(info.get("peer", 0)) != 0
+
+		if not at_player:
+			m.erase("wind")   # the target turned into the gate (the player went behind the wall or away): no blow wound up at him lands on it
+
+		if m.has("wind"):   # wound up in reach: it stands, facing the player, so the blow can be seen coming and stepped from or parried
+			m["moving"] = false
+			m["heading"] = atan2(p.z - m["pos"].z, p.x - m["pos"].x)
+		else:
+			_walk(m, p, float(r.get("run_mps", 4.5)) * 1.2, dt, infos)
 
 		var gap: float = Vector2(m["pos"].x - p.x, m["pos"].z - p.z).length()
 
 		if gap > float(r.get("strike_m", 14.0)):
 			m.erase("lunge")   # the player ran off: back to its place, another takes a turn
-		elif gap <= float(r.get("reach_m", 1.6)) and ((int(info.get("peer", 0)) != 0 and absf(m["pos"].y - p.y) > float(r.get("reach_up_m", 2.0))) or host.blow_blocked(m["pos"], p)):
+			m.erase("wind")
+		elif gap <= float(r.get("reach_m", 1.6)) and ((at_player and absf(m["pos"].y - p.y) > float(r.get("reach_up_m", 2.0))) or host.blow_blocked(m["pos"], p)):
 			m.erase("lunge")   # in reach but the blow cannot land (a player on a deck or rock high over it, or a wall): it springs back, the next takes a turn (animals audit 2-9)
-		elif gap <= float(r.get("reach_m", 1.6)):
+			m.erase("wind")
+		elif gap <= float(r.get("reach_m", 1.6)) or m.has("wind"):
+			if at_player:   # a blow at a player comes after a wind-up (animals audit 4: it landed before the player's screen showed the lunge)
+				if not m.has("wind"):
+					m["wind"] = float(r.get("windup_s", 0.6))
+					return
+
+				m["wind"] = float(m["wind"]) - dt
+
+				if float(m["wind"]) > 0.0:
+					return
+
+				m.erase("wind")
+
+				if gap > float(r.get("reach_m", 1.6)):
+					m["linger"] = float(r.get("linger_s", 1.2))   # the player stepped out of reach: a miss, it springs back after
+					return
+
 			m["linger"] = float(r.get("linger_s", 1.2))
 
 			if int(info.get("peer", 0)) == 0 and band.has("gate") and (band["wall"].get("hit") is Callable):

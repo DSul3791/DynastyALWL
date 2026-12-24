@@ -239,6 +239,11 @@ func _init() -> void:
 	walls.hit_gate(t, 101)
 	walls.held(t, 4)
 	check(items.said.any(func(s): return int(s[0]) == 1 and str(s[1]).contains("a wall warden of Ashford")), "10 raids held: Tom names him a wall warden")
+	var board: Array = walls.defence.board_lines(t)
+	check(board.size() == 1 and str(board[0]).begins_with("Defenders of the wall: Name1 (a wall warden), 10 raids;") and not str(board[0]).contains("p1"), "the job board lists the top defenders by shown name, most raids first, never the key (%s)" % str(board))
+	check(str(board[0]).split(";").size() <= int(dc["board_top"]), "at most board_top of them")
+	town.walls = walls
+	check((town.board.notices(t, 1) as Array).has(board[0]), "the job board's Notices show them (town_board.gd notices)")
 
 	# 8. Braced, the gate takes more blows: 24 blows with one bracer do not force it.
 	for p in [4, 5, 6]:
