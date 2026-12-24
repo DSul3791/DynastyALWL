@@ -3026,7 +3026,24 @@ func _test_tool_care() -> void:
 	town.npcs.npcs.erase("tc_w2")
 	town.staff.erase("tc_w2")
 	(t["staff"] as Array).erase("tc_w2")
+	# A miner on his own errand is no claim on an axe (a miner never uses one): the worker still walks for the store's axe (final recheck).
+	var m2: Dictionary = {"id": "tc_m2", "town": "tc", "role": "miner", "name": "Dag", "tools": [], "store_due": town._day(town._now())}
+	town.staff["tc_m2"] = m2
+	(t["staff"] as Array).append("tc_m2")
 	w.erase("store_due")
+	town._check_tools(t, w)
+	check(w.has("store_due") and (t["tool_store"] as Array).size() == 1, "a miner's errand does not claim the axe: the worker walks for it (%s)" % str(w.get("store_due")))
+	town.staff.erase("tc_m2")
+	(t["staff"] as Array).erase("tc_m2")
+	# A walk cut off on an earlier day: the walk time starts again today, so no give-up at once (final recheck).
+	w["store_due"] = town._day(town._now())
+	w["store_from"] = town._now() - DAY
+	body["pos"] = Vector3(0.0, 10.0, 0.0)
+	var again_go: Dictionary = town._store_walk(t, w, body)
+	check(again_go.has("goal") and w.has("store_due") and town._day(float(w.get("store_from", -1.0))) == town._day(town._now()),
+		"yesterday's cut-off walk: today's walk time starts again; he walks on (%s)" % str(again_go))
+	w.erase("store_due")
+	w.erase("store_from")
 	town.npcs.npcs.erase("tc_w")
 	# Two unarmed guards, one mace in the store: one walks for it; the other is no claim on it and Tom buys his at the stalls. The one who finds
 	# the store empty on arrival does not ask Tom for a buy.
