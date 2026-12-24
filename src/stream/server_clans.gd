@@ -62,7 +62,7 @@ var now_s: Callable = func() -> float: return Time.get_unix_time_from_system()  
 var town_near: Callable         # (x, z, reach_m) -> bool: a town's built circle comes within reach_m of x, z (server_town); unset: no towns
 var others_in: Callable         # (key, Vector3 centre, r) -> bool: something owned by a player outside key's clan stands within r (server_items)
 var take_coins: Callable       # (peer, copper) -> bool: takes copper out of the player's purse, all or nothing (server_items.take_coins)
-var cover_at: Callable         # (Vector3) -> float: 1.5 or more under a built roof or in a cave (terrain_server _cover_at); unset: halls are not checked
+var cover_at: Callable         # (Vector3) -> float: 1.5 or more under a built roof (terrain_server: flora.roofed only; a cave or dug tunnel is no hall); unset: halls are not checked
 var town_pay_in: Callable      # (x, z, copper, line) -> String: a town whose reserved land holds x, z takes the copper into its funds and its name comes back; "" none (server_town.pay_in)
 var roofed: Callable           # (peer) -> bool: the player stands under a built roof (server_items cover_at); unset: never (no hall)
 var camp_near: Callable = func(at: Vector3, reach_m: float) -> bool: return Vector2(at.x, at.z).distance_to(NpcCamp.tree_spot()) <= reach_m or NpcCamp.within_keep(at)
@@ -268,7 +268,7 @@ func act(peer: int, kind: int, who: String, text: String) -> void:
 
 			var spot: Vector3 = position_of.call(peer)
 			mine["land"] = {"x": snappedf(spot.x, 0.1), "z": snappedf(spot.z, 0.1), "r": float(cfg["land_r_m"]), "by": _name(peer), "seen": float(now_s.call()),
-				"paid_to": float(now_s.call()) + float(cfg["land_paid_days"]) * DAY_S}   # a new claim comes with some paid days (slice 3)
+				"paid_to": float(mine["paid_to"]) if mine.has("paid_to") else float(now_s.call()) + float(cfg["land_paid_days"]) * DAY_S}   # the clan's first claim comes with some paid days (slice 3); a later claim keeps what the clan paid (G13 review: no free days by give up and claim again)
 			mine["land_t"] = float(now_s.call())
 			_dirty = true
 			_tell_clan(id, CLAN, "", "%s claimed land for the clan: a circle of %d m round where they stood. Only clan members build there." % [_name(peer), int(cfg["land_r_m"])])
@@ -277,6 +277,7 @@ func act(peer: int, kind: int, who: String, text: String) -> void:
 				_send_page(peer)
 				return
 
+			mine["paid_to"] = float(mine["land"].get("paid_to", float(now_s.call())))   # kept for the next claim (G13 review)
 			mine.erase("land")
 			mine["land_t"] = float(now_s.call())
 			_dirty = true

@@ -577,9 +577,9 @@ func _ready() -> void:
 	items.same_clan = clans.same_clan   # a clan mate may build round you (R-BUILD-NO-WALL-IN)
 	items.land_why = clans.land_why   # another clan's land (G13 clan land)
 	clans.others_in = items.others_in   # a claim holds no other player's things
-	clans.roofed = func(peer: int) -> bool: return items._peer_pos.has(peer) and items.cover_at.is_valid() and float(items.cover_at.call(items._peer_pos[peer])) >= 1.5   # a clan hall stands under a built roof (G13 slice 2)
+	clans.roofed = func(peer: int) -> bool: return items._peer_pos.has(peer) and _built_roof(items._peer_pos[peer])   # a clan hall stands under a built roof, never a cave or dug tunnel (G13 slice 2, review)
 	clans.take_coins = items.take_coins   # a member pays the clan land's upkeep from their purse (G13 slice 3)
-	clans.cover_at = _cover_at   # a clan hall's roof is checked each real hour (G13 slice 4)
+	clans.cover_at = func(point: Vector3) -> float: return 2.0 if _built_roof(point) else 0.0   # a clan hall's built roof is checked each real hour (G13 slice 4)
 	clans.town_pay_in = func(x: float, z: float, copper: int, line: String) -> String: return town_work.pay_in(x, z, copper, line) if town_work != null else ""   # upkeep of land on a town's reserve goes to that town (G13 slice 4)
 	clans.town_near = func(x: float, z: float, reach_m: float) -> bool:   # town_work is made later in _ready: read when a claim or a build asks
 		if town_work == null:
@@ -2903,6 +2903,13 @@ func _cover_at(point: Vector3) -> float:
 		return 2.0   # under a built roof or in a cave: also shelter from the wind
 
 	return 1.0 if flora.covered(point) else 0.0
+
+
+# A built roof over the point (a structure roof in the cover index), not a cave or a dug tunnel: a clan hall (G13 review). _cover_at first, so the
+# chunks round the point are warmed for the index.
+func _built_roof(point: Vector3) -> bool:
+	_cover_at(point)
+	return flora.roofed(point)
 
 
 var _cover_warming: Dictionary = {}   # chunk -> true while a worker thread makes it for the cover index

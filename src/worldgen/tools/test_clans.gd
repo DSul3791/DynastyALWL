@@ -318,6 +318,16 @@ func hall_tests() -> void:
 	check(is_equal_approx(float(h.clans[ash]["land"]["paid_to"]) - unix, 7.0 * 86400.0 / 3.0), "days paid at 2 copper cover a third as many days of 6-copper land")
 	check(h.land_why("kc", Vector3(1050.0, 0.0, 0.0)).contains("Ash Row"), "the grown land keeps other players off")
 	under_roof = false
+	# Review #3053: give up and claim again gives no new free days; the clan keeps what it paid.
+	var paid_to: float = float(h.clans[ash]["land"]["paid_to"])
+	unix += 400.0
+	act(h, 1, Net.CLAN_UNCLAIM)
+	unix += 400.0
+	act(h, 1, Net.CLAN_CLAIM)
+	check(h.clans[ash].has("land") and is_equal_approx(float(h.clans[ash]["land"]["paid_to"]), paid_to), "a claim after giving land up keeps the paid days; no second 7 free days")
+	act(h, 2, Net.CLAN_FOUND, "", "Fir Gap")
+	act(h, 2, Net.CLAN_CLAIM)
+	check(is_equal_approx(float(h.clans[h._member_of["kb"]]["land"]["paid_to"]) - unix, 7.0 * 86400.0), "a clan's first claim still comes with 7 paid days")
 
 
 # Upkeep (G13 slice 3): a new claim comes with 7 paid days; any member pays from their purse, 30 days ahead at most; unpaid land no longer
