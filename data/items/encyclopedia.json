@@ -151,7 +151,7 @@
 				"Picked from bramble in season"
 			],
 			"used_for": [
-				"Used in Stewed blackberries"
+				"Used in Blackberry compote"
 			],
 			"obtainable_now": true
 		},
@@ -163,7 +163,7 @@
 				"Picked from blueberry in season"
 			],
 			"used_for": [
-				"Used in Stewed blueberries",
+				"Used in Blueberry compote",
 				"Used in Wash out Blueberry seeds"
 			],
 			"obtainable_now": true
@@ -1208,7 +1208,7 @@
 				"Picked from raspberry in season"
 			],
 			"used_for": [
-				"Used in Stewed raspberries"
+				"Used in Raspberry compote"
 			],
 			"obtainable_now": true
 		},
@@ -1517,7 +1517,7 @@
 				"Picked from wild strawberry in season"
 			],
 			"used_for": [
-				"Used in Stewed strawberries"
+				"Used in Strawberry compote"
 			],
 			"obtainable_now": true
 		},
@@ -1776,7 +1776,10 @@
 			"used_for": [
 				"Used in Acorn mash",
 				"Used in Barley broth",
+				"Used in Berry compote",
 				"Used in Black dye",
+				"Used in Blackberry compote",
+				"Used in Blueberry compote",
 				"Used in Boiled egg",
 				"Used in Boiled egg (grouse eggs)",
 				"Used in Boiled egg (pheasant eggs)",
@@ -1804,16 +1807,14 @@
 				"Used in Porridge",
 				"Used in Porridge & Berries",
 				"Used in Porridge & Nuts & Berries",
+				"Used in Raspberry compote",
 				"Used in Seal stew",
 				"Used in Seal stew (cooking pot)",
 				"Used in Seaweed soup",
-				"Used in Stewed blackberries",
-				"Used in Stewed blueberries",
 				"Used in Stewed morels",
-				"Used in Stewed raspberries",
-				"Used in Stewed strawberries",
 				"Used in Stomach tea",
 				"Used in Stomach tea (raspberry leaves)",
+				"Used in Strawberry compote",
 				"Used in Unbaked cheese loaf",
 				"Used in Unbaked flatbread",
 				"Used in Unbaked rye flatbread",
@@ -3788,6 +3789,7 @@
 			],
 			"used_for": [
 				"Used in Baked potato",
+				"Used in Berry pie",
 				"Used in Egg and nettle fry",
 				"Used in Hearty pottage",
 				"Used in Hearty pottage (cooking pot)",
@@ -4351,9 +4353,13 @@
 		"berry_compote": {
 			"name": "Berry compote",
 			"kind": "food",
-			"description": "Berries stewed sweet. Quick energy.",
+			"description": "Berries simmered with nectar and a little water. Quick energy.",
 			"how_to_get": [
-				"Make at the Campfire pot: 2 Berries, 1 Honey. Makes 2."
+				"Make at the Campfire pot: 100 Berries, 1 Honey, 1 Water. Makes 2.",
+				"Make at the Campfire pot: 100 Raspberries, 1 Honey, 1 Water. Makes 2.",
+				"Make at the Campfire pot: 100 Blueberries, 1 Honey, 1 Water. Makes 2.",
+				"Make at the Campfire pot: 100 Blackberries, 1 Honey, 1 Water. Makes 2.",
+				"Make at the Campfire pot: 100 Strawberries, 1 Honey, 1 Water. Makes 2."
 			],
 			"used_for": [
 				"Used in Dessert platter"
@@ -4458,7 +4464,7 @@
 			"kind": "food",
 			"description": "Dried fruit pressed flat. Keeps for a long journey.",
 			"how_to_get": [
-				"Make at the Clay hearth: 2 Crab apples, 1 Cranberries, 1 Honey. Makes 3."
+				"Make at the Clay hearth: 2 Crab apples, 30 Cranberries, 1 Honey. Makes 3."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -5941,6 +5947,7 @@
 			],
 			"used_for": [
 				"Used in Banana fritter batter",
+				"Used in Berry pie",
 				"Used in Hearty pottage",
 				"Used in Hearty pottage (cooking pot)",
 				"Used in Unbaked apple pie",
@@ -8588,12 +8595,7 @@
 			"name": "Stewed berries",
 			"kind": "food",
 			"description": "Berries stewed in a pot with a splash of water. Sweeter than raw.",
-			"how_to_get": [
-				"Make at the Campfire pot: 3 Raspberries, 1 Water. Makes 2.",
-				"Make at the Campfire pot: 3 Blueberries, 1 Water. Makes 2.",
-				"Make at the Campfire pot: 3 Blackberries, 1 Water. Makes 2.",
-				"Make at the Campfire pot: 3 Strawberries, 1 Water. Makes 2."
-			],
+			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
 		},

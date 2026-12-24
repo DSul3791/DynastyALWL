@@ -2092,7 +2092,7 @@
 		"berry_compote": {
 			"number": 175,
 			"name": "Berry compote",
-			"description": "Berries stewed sweet. Quick energy.",
+			"description": "Berries simmered with nectar and a little water. Quick energy.",
 			"kind": "food",
 			"stack": 10000,
 			"value": 6,
@@ -5189,6 +5189,8 @@
 			"value": 7,
 			"look_alikes": []
 		},
+		"berry_jam": {"number": 1829, "name": "Berry jam", "description": "Berries boiled down with nectar. Keeps through winter in a crock.", "kind": "food", "stack": 10000, "value": 9, "look_alikes": []},
+		"berry_pie": {"number": 1830, "name": "Berry pie", "description": "Berries baked in a flour crust with fat. Sweet and filling.", "kind": "food", "stack": 10000, "value": 25, "look_alikes": []},
 		"plum_jam": {
 			"number": 453,
 			"name": "Plum jam",
@@ -5642,6 +5644,8 @@
 			"number": 483,
 			"name": "Stewed berries",
 			"description": "Berries stewed in a pot with a splash of water. Sweeter than raw.",
+			"retired": true,
+			"note": "Retired 24 Dec 2026 (Dave: berries make compote, jams, pies and pastries; a tester read this bowl of berries and water as a berry soup, QA #203): the four stewing recipes make Berry compote now. The row stays for its number, so a saved one still loads and can be eaten.",
 			"kind": "food",
 			"stack": 10000,
 			"look_alikes": [],

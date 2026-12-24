@@ -97,6 +97,8 @@
 		"dried_apples": {"group": "fruit_veg", "tier": 1},
 		"apple_sauce": {"group": "dessert", "tier": 1},
 		"apple_pie": {"group": "dessert", "tier": 2},
+		"berry_jam": {"group": "dessert", "tier": 1},
+		"berry_pie": {"group": "dessert", "tier": 2},
 		"plum_jam": {"group": "dessert", "tier": 1},
 		"blueberry_jam": {"group": "dessert", "tier": 1},
 		"blueberry_compote": {"group": "dessert", "tier": 1},
