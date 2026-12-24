@@ -685,10 +685,10 @@ func _crew_dig_at(centre: Vector3, r: float, material: String, open: bool, groun
 
 	if float(near[0]) < 0.5 * r and _takes(metal, held):
 		var row: Array = vc.get("ore_per_dig", [6, 10])
-		goods[host.table.number_of(host._ore_item_of(metal))] = randi_range(int(row[0]), int(row[1]))
+		goods[host.table.number_of(host._ore_item_of(metal))] = randi_range(int(row[0]), int(row[1]))   # luck-exempt: town crew dig, no player (crews have no luck)
 	elif not is_nan(top) and top - centre.y >= float(vc.get("soil_m", 1.5)):
 		var row: Array = vc.get("stone_per_dig", [1, 2])
-		goods[host.table.number_of("stone")] = randi_range(int(row[0]), int(row[1]))
+		goods[host.table.number_of("stone")] = randi_range(int(row[0]), int(row[1]))   # luck-exempt: town crew dig, no player (crews have no luck)
 	elif ground > 0:
 		goods = host.crew_ground_yield(centre, ground)
 

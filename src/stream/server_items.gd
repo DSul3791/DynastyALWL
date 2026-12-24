@@ -8176,14 +8176,14 @@ func crew_ground_yield(at: Vector3, digs: int) -> Dictionary:
 	for _d in digs:
 		for row in _dig_cfg.get("yield", {}).get(material, _dig_cfg.get("default", [])):
 			var number: int = table.number_of(str(row[0]))
-			var n: int = randi_range(int(row[1]), int(row[2]))
+			var n: int = randi_range(int(row[1]), int(row[2]))   # luck-exempt: town crew dig, no player (crews have no luck)
 
 			if number > 0 and n > 0:
 				goods[number] = int(goods.get(number, 0)) + n
 
-		if under.size() >= 2 and randf() < float(under[1]):
+		if under.size() >= 2 and randf() < float(under[1]):   # luck-exempt: town crew dig, no player (crews have no luck)
 			var layer: int = table.number_of(str(under[0]))
-			var n: int = randi_range(int(under[2]), int(under[3])) if under.size() >= 4 else 1
+			var n: int = randi_range(int(under[2]), int(under[3])) if under.size() >= 4 else 1   # luck-exempt: town crew dig, no player (crews have no luck)
 
 			if layer > 0 and n > 0:
 				goods[layer] = int(goods.get(layer, 0)) + n
@@ -8191,7 +8191,7 @@ func crew_ground_yield(at: Vector3, digs: int) -> Dictionary:
 		for find in _dig_cfg.get("finds", []):
 			var found: int = table.number_of(str(find.get("item", "")))
 
-			if found > 0 and material in find.get("soils", []) and randf() < float(find.get("chance", 0.0)):
+			if found > 0 and material in find.get("soils", []) and randf() < float(find.get("chance", 0.0)):   # luck-exempt: town crew dig, no player (crews have no luck)
 				goods[found] = int(goods.get(found, 0)) + 1
 
 	return goods
