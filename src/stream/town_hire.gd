@@ -222,6 +222,7 @@ func _pay(peer: int, key: String, rec: Dictionary, logs: int, price: int) -> Str
 		return "That is %d copper for %d logs." % [cost, logs]
 
 	t["funds_copper"] = int(t.get("funds_copper", 0)) + cost
+	town._book(t, "sale", "hire: " + "felling, %d logs" % logs, 1, "a player", cost)   # Tom's ledger: a player's crew hire (#3070)
 	town._dirty = true
 
 	if mine:
@@ -297,6 +298,7 @@ func _pay_garden(peer: int, key: String, rec: Dictionary, days: int) -> String:
 		return "That is %d copper for %d %s." % [cost, days, "day" if days == 1 else "days"]
 
 	t["funds_copper"] = int(t.get("funds_copper", 0)) + cost
+	town._book(t, "sale", "hire: " + "garden, %d days" % days, 1, "a player", cost)   # Tom's ledger: a player's crew hire (#3070)
 	var id: String = str(rec["id"])
 
 	for job in t.get("jobs", []):
@@ -818,6 +820,7 @@ func _pay_mine(peer: int, key: String, rec: Dictionary, hours: int) -> String:
 		return "That is %d copper for %d hours." % [cost, hours]
 
 	t["funds_copper"] = int(t.get("funds_copper", 0)) + cost
+	town._book(t, "sale", "hire: " + "mining, %d hours" % hours, 1, "a player", cost)   # Tom's ledger: a player's crew hire (#3070)
 	var id: String = str(rec["id"])
 
 	for job in t.get("jobs", []):
@@ -998,6 +1001,7 @@ func _pay_haul(peer: int, key: String, rec: Dictionary, hours: int) -> String:
 		return "That is %d copper for %d hours." % [cost, hours]
 
 	t["funds_copper"] = int(t.get("funds_copper", 0)) + cost
+	town._book(t, "sale", "hire: " + "hauling, %d hours" % hours, 1, "a player", cost)   # Tom's ledger: a player's crew hire (#3070)
 	var id: String = str(rec["id"])
 
 	for job in t.get("jobs", []):
@@ -1127,6 +1131,7 @@ func _pay_gather(peer: int, key: String, rec: Dictionary, item: String, n: int) 
 		return "That is %d copper for %d %s." % [cost, n, _plural(item)]
 
 	t["funds_copper"] = int(t.get("funds_copper", 0)) + cost
+	town._book(t, "sale", "hire: " + "gathering, %d %s" % [n, _plural(item)], 1, "a player", cost)   # Tom's ledger: a player's crew hire (#3070)
 	var id: String = str(rec["id"])
 
 	for job in t.get("jobs", []):
@@ -1543,6 +1548,7 @@ func end(rec: Dictionary, say: String) -> void:
 			town._log(t, "paid back only %d of %d copper to a hirer (funds short)" % [back, owed])
 
 		t["funds_copper"] = int(t.get("funds_copper", 0)) - back
+		town._book(t, "sale", "hire refund", 1, "a player", -back)   # Tom's ledger: money paid back for work not done (#3070)
 		var credit: Dictionary = t.get("hire_credit", {})
 		credit[str(hire["key"])] = int(credit.get(str(hire["key"]), 0)) + back
 		t["hire_credit"] = credit
