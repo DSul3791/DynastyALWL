@@ -995,6 +995,9 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	elif plan_next_road(t):   # then one main road a tick, then the logging
 		_dirty = true
 
+	if t.has("rock_fix") and _has_role(t, "planner") and _rock_seek(t):
+		_quarry_fix(t)   # the live repair's rock survey ended (_repair_live)
+
 	if t["hall"] == null and t.has("centre") and (t["centre"] as Dictionary).has("hall_site") and _has_role(t, "planner"):
 		_pax_sets_hall(t)   # the town planner picks the hall site (Dave 24 Dec 2026); no admin press needed
 
@@ -4940,6 +4943,77 @@ func _rock_seek(t: Dictionary) -> bool:
 # road's heading shares that road. t["roads"]: [{name, to, points}] for the street signs later.
 # The next main road on Pax's list (one a tick: a road's route is up to thousands of height reads); with the list done, the logging orders.
 # False when nothing is left to plan.
+# A main road key's rank in ROAD_ORDER (1 first; 0 for none). A live town's Quarry Rd ("quarry", _quarry_fix) takes the rock road's rank.
+static func _road_rank(key: String) -> int:
+	return ROAD_ORDER.find("mountain" if key == "quarry" else key) + 1
+
+
+# --- The live repair (TOWN_PLAN_REVIEW.md problem 12; Dave's play test 24 Dec 2026 on live 15208; coordinator pick D2: repair in place, which
+# keeps his month and the testers' trades). Once a saved town (repair_v1 on the record), on its first morning with this code: the wages owed
+# (#3064 owed_copper) go onto the staff accounts now, not at the next pay; with no rock survey yet, Pax runs it (rock_fix, one probe a tick)
+# and, with a rock field found and no road to it, plans Quarry Rd to it (_quarry_fix). The rest needs no repair step: the never-idle staff,
+# the road hauls and the road ranks (#3064) and the quotas from the count (_quota_day) run each morning for every town. ---
+func _repair_live(t: Dictionary) -> void:
+	if t.has("repair_v1") or not t.has("roads") or t.has("roads_todo"):
+		return   # a new town (it plans the roads with the survey) or done
+
+	t["repair_v1"] = _day(_now())
+	var moved: int = 0
+
+	for id in t.get("staff", []):
+		var rec: Dictionary = staff.get(str(id), {})
+
+		if _on_account(rec) and int(rec.get("owed_copper", 0)) > 0:
+			moved += int(rec["owed_copper"])
+			rec["account_copper"] = int(rec.get("account_copper", 0)) + int(rec["owed_copper"])
+			rec.erase("owed_copper")
+
+	if moved > 0:
+		_log(t, "Tom put %d copper of wages owed onto the staff accounts" % moved)
+
+	if not t.get("places", {}).has("rock") and not bool(t.get("rock_done", false)) and cfg.has("quarry"):
+		t["rock_fix"] = true
+		_log(t, "Pax goes out to look for the nearest rock field")
+
+	_dirty = true
+
+
+# After the live repair's rock survey (rock_fix): a rock field found and no road ending near it gets Quarry Rd (key "quarry", the rock road's
+# rank; the old rock road stays as it is, with its orders). The miners mine along it (_mountain_road gives Quarry Rd first); the old road's
+# open mine orders move mining.fallback_add (100) later, so they wait behind Quarry Rd's (review #3074).
+func _quarry_fix(t: Dictionary) -> void:
+	t.erase("rock_fix")
+	_dirty = true
+	var places: Dictionary = t.get("places", {})
+
+	if not places.has("rock"):
+		return
+
+	var rock: Vector2 = Vector2(float(places["rock"][0]), float(places["rock"][1]))
+	var near: float = float(cfg.get("roads", {}).get("step_m", 25.0)) * 3.0
+
+	for r in t.get("roads", []):
+		var pts: Array = r.get("points", [])
+
+		if not pts.is_empty() and Vector2(float(pts.back()[0]), float(pts.back()[1])).distance_to(rock) <= near:
+			return   # a road already goes there
+
+	if not t.has("centre") or not _plan_road(t, "quarry"):
+		return
+
+	var road: Dictionary = t["roads"].back()
+	_log(t, "Pax: %s to the rock field, %d pieces" % [str(road["name"]), (road["points"] as Array).size() - 1])
+
+	if t.has("mining"):
+		_plan_mining_on(t, road, 0)
+		var later: int = int(cfg.get("mining", {}).get("fallback_add", 100))
+
+		for job in t["jobs"]:   # review #3074: the miners work Quarry Rd first; the old rock road's open mine orders wait behind it as a fallback
+			if str(job.get("kind", "")) == "mine" and not str(job["id"]).begins_with("%s_quarrymine" % t["id"]) and str(job.get("state", "")) != "done" and not bool(job.get("fallback", false)):
+				job["prio"] = int(job["prio"]) + later
+				job["fallback"] = true
+
+
 func plan_next_road(t: Dictionary) -> bool:
 	if not t.has("roads_todo"):
 		return false
@@ -4968,12 +5042,12 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 	var roads: Array = t.get("roads", [])
 	t["roads"] = roads
 	var jobs: Array = t["jobs"]
-	var rank: int = ROAD_ORDER.find(key) + 1
+	var rank: int = _road_rank(key)
 	var path_ids: Array = jobs.filter(func(j): return str(j["kind"]) == "path").map(func(j): return str(j["id"]))
 
-	if key == "mountain" and places.has("rock"):
+	if (key == "mountain" or key == "quarry") and places.has("rock"):
 		places = places.duplicate()
-		places["mountain"] = places["rock"]   # Quarry Rd: to the nearest boulders Pax found, not to the high ground
+		places[key] = places["rock"]   # Quarry Rd: to the nearest boulders Pax found, not to the high ground
 
 	if not places.has(key):
 		return false
@@ -4986,12 +5060,12 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 		if absf(angle_difference(heading, float(road["heading"]))) <= deg_to_rad(float(rc.get("same_way_deg", 30.0))):
 			shared = str(road["name"])
 
-	if shared != "":
+	if shared != "" and key != "quarry":   # a live town's own Quarry Rd (_quarry_fix) goes to the rock field whatever lies that way
 		_log(t, "Pax: the %s lies the same way as %s; that road serves both" % [key, shared])
 		return false
 
 	var name: String = str(rc.get("names", {}).get("quarry" if key == "mountain" and t.get("places", {}).has("rock") else key, key))
-	var points: Array = _route(from + (to - from).normalized() * half, to, key != "mountain", true)
+	var points: Array = _route(from + (to - from).normalized() * half, to, key != "mountain" and key != "quarry", true)
 	var cross: Dictionary = {}   # piece index -> the crossing there (_crossing)
 
 	for c in _route_cross:
@@ -5065,7 +5139,7 @@ func _extend_crossing(t: Dictionary) -> void:
 	for road in t.get("roads", []):
 		var key: String = str(road.get("to", ""))
 
-		var goal: String = "rock" if key == "mountain" and places.has("rock") else key   # the rock road goes to the rock field when found (#3072)
+		var goal: String = "rock" if (key == "mountain" or key == "quarry") and places.has("rock") else key   # the rock road goes to the rock field when found (#3072)
 
 		if bool(road.get("cross_tried", false)) or not places.has(goal) or (road.get("points", []) as Array).size() < 2:
 			continue
@@ -5079,7 +5153,7 @@ func _extend_crossing(t: Dictionary) -> void:
 		if last.distance_to(to) <= step * 3.0:
 			continue   # it reached its place
 
-		var more: Array = _route(last, to, key != "mountain", true)
+		var more: Array = _route(last, to, key != "mountain" and key != "quarry", true)
 
 		if _route_cross.is_empty() or more.size() < 2:
 			continue
@@ -5089,7 +5163,7 @@ func _extend_crossing(t: Dictionary) -> void:
 		for c in _route_cross:
 			cross[int(c["k"])] = c
 
-		var rank: int = ROAD_ORDER.find(key) + 1
+		var rank: int = _road_rank(key)
 		var base: int = pts.size() - 1   # the new pieces' numbers go on from the road's last
 		var after: Array = ["%s_%s_%d" % [t["id"], key, base]]
 		var bridge_ids: Array = []   # every piece past a bridge waits for it, so a given-up bridge parks them all (review #3073)
@@ -5248,6 +5322,10 @@ func _mountain_road(t: Dictionary) -> Dictionary:
 	var road: Dictionary = {}
 
 	for r in t.get("roads", []):
+		if str(r["to"]) == "quarry":
+			return r   # a live town's Quarry Rd (_quarry_fix): the miners' road
+
+	for r in t.get("roads", []):
 		if str(r["to"]) == "mountain" or road.is_empty() or absf(angle_difference(heading, float(r["heading"]))) < absf(angle_difference(heading, float(road["heading"]))):
 			road = r
 
@@ -5288,7 +5366,7 @@ func _plan_mining_on(t: Dictionary, road: Dictionary, from: int) -> void:
 			t["mine_areas"] = area
 			_plan_drop(t, road, k, mini(k + per, points.size() - 1), area)
 
-		var job: Dictionary = {"id": "%s_mine%d" % [t["id"], k + 1], "kind": "mine", "name": "%s mining %d" % [road["name"], k + 1], "a": points[k], "b": points[k + 1], "n": 2,
+		var job: Dictionary = {"id": "%s_%smine%d" % [t["id"], "" if str(road["to"]) == "mountain" else str(road["to"]), k + 1], "kind": "mine", "name": "%s mining %d" % [road["name"], k + 1], "a": points[k], "b": points[k + 1], "n": 2,
 			"prio": int(mc.get("prio", 600)) + k, "after": ["%s_%s_%d" % [t["id"], road["to"], k + 1], "%s_yard1" % t["id"]], "empty": 0, "pack": {}}
 
 		if per > 0:
@@ -5572,7 +5650,7 @@ func _extend_road(t: Dictionary, road: Dictionary, n: int) -> int:
 	var at: Vector2 = Vector2(float(points[-1][0]), float(points[-1][1]))
 	var heading: float = (at - Vector2(float(points[-2][0]), float(points[-2][1]))).angle()
 	var jobs: Array = t["jobs"]
-	var rank: int = ROAD_ORDER.find(str(road["to"])) + 1
+	var rank: int = _road_rank(str(road["to"]))
 	var added: int = 0
 
 	for _n in n:
@@ -9607,6 +9685,7 @@ func _plant_grid(t: Dictionary, job: Dictionary) -> Array:
 func _routines(t: Dictionary) -> void:
 	var now: float = _now()
 	var open: bool = false
+	_repair_live(t)   # once, a saved town (TOWN_PLAN_REVIEW.md problem 12)
 	_rerank_roads(t)
 	_far_roads_later(t)
 	_extend_crossing(t)
@@ -11538,7 +11617,7 @@ func _rerank_roads(t: Dictionary) -> void:
 			continue
 
 		var id: String = str(job["id"])
-		var rank: int = ROAD_ORDER.find(id.trim_prefix(head).get_slice("_", 0)) + 1
+		var rank: int = _road_rank(id.trim_prefix(head).get_slice("_", 0))
 
 		if not id.begins_with(head) or rank <= 0:
 			continue

@@ -468,6 +468,16 @@ Dave 24 Dec 2026: a wood quota, then gathering, then a builders' day (TOWN_PLAN_
 5. Logs and every good at quota, with a build order open: a builders' day. The log and gather orders wait; the workers take the build orders.
 6. Logs over quota go on Tom's daily sale, on top of `sell_logs_a_day`.
 
+## Live repair of a saved town
+
+TOWN_PLAN_REVIEW.md problem 12 (Dave's play test 24 Dec 2026, live 15208). Coordinator pick D2: repair in place. This keeps the month of play and the testers' trades.
+
+- Once a saved town (`repair_v1` on the record), on its first morning with this code (`_repair_live`):
+  - Tom puts the wages owed (`owed_copper`) onto the staff accounts at once.
+  - With no rock survey yet, Pax runs it (`rock_fix`, one probe a tick).
+- When the survey finds a rock field and no road ends near it, Pax plans Quarry Rd to it (`_quarry_fix`, key `quarry`, the rock road's rank). The old rock road stays with its orders. The miners mine along Quarry Rd first (`_mountain_road` gives it first). The old road's open mine orders move `mining.fallback_add` (100) later and stay as a fallback.
+- No repair step is needed for the rest. These run each morning for every town: the never-idle staff, the road hauls and the road ranks (#3064), and the quotas from the count (`_quota_day`).
+
 ## Town economy and town shops
 
 For the price chain, vendor coin floor and town works, see [Town economy](TOWN_ECONOMY.md).

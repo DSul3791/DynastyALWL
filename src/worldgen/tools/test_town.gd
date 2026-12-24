@@ -5812,6 +5812,7 @@ func _init() -> void:
 	_test_mine_hand_tool()
 	_test_road_rules()
 	_test_rock_seek()
+	_test_live_repair()
 	_test_bridge_crossing()
 	_test_dig_pit()
 	_test_land_pay_in()
@@ -5875,6 +5876,67 @@ func _test_rock_seek() -> void:
 	var t3: Dictionary = {"id": "rk3", "name": "No Rock", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {"mountain": [2000.0, 0.0, 2000.0]}}
 	ticks = _rock_run(town, t3)
 	check(not t3["places"].has("rock") and bool(t3.get("rock_done", false)) and ticks < 5000, "no rock field within quarry.max_m (1000 m): the rock road goes to the high ground (%d ticks)" % ticks)
+
+# TOWN_PLAN_REVIEW.md problem 12 (live 15208; coordinator pick D2: repair in place): once, a saved town's wages owed go onto the accounts,
+# Pax surveys for the nearest rock field and plans Quarry Rd there (the old rock road stays); the miners' road is Quarry Rd.
+func _test_live_repair() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	town.cfg["pay"]["account"] = true
+	var ri: RockItems = RockItems.new()
+	ri.rocks = [[Vector3(0.0, 10.0, 340.0), 8]]
+	ri.waits = 0
+	town.items = ri
+	town.water_depth = func(_p: Vector3): return 0.0
+	town.staff["lr_w"] = {"id": "lr_w", "town": "lr", "role": "worker", "name": "Ula", "owed_copper": 120, "tools": []}
+	var t: Dictionary = {"id": "lr", "name": "Live Town", "x": 0.0, "z": 0.0, "radius_m": 200.0, "centre": {"half_m": 20.0}, "jobs": [], "log": [], "staff": ["lr_w"],
+		"places": {"mountain": [900.0, 0.0, 900.0]}, "roads": [{"name": "Mountain Rd", "to": "mountain", "heading": 0.0, "points": [[20.0, 0.0], [45.0, 0.0]]}]}
+	t["mining"] = true
+	t["jobs"].append({"id": "lr_mine1", "kind": "mine", "name": "Mountain Rd mining 1", "state": "open", "prio": 600, "workers": [], "after": [], "a": [20.0, 0.0], "b": [45.0, 0.0]})
+	var mine_cfg: Dictionary = town.cfg.get("mining", {}).duplicate()
+	town.cfg["mining"] = mine_cfg.duplicate()
+	town.cfg["mining"]["area_pieces"] = 0   # no drop sites in this check
+	town._repair_live(t)
+	var rec: Dictionary = town.staff["lr_w"]
+	check(int(rec.get("account_copper", 0)) == 120 and not rec.has("owed_copper") and t.has("repair_v1") and bool(t.get("rock_fix", false)),
+		"the repair: 120 copper owed goes onto the account; Pax starts the rock survey (%s)" % str(rec))
+	var ticks: int = 0
+
+	while t.has("rock_fix") and ticks < 5000:
+		if town._rock_seek(t):
+			town._quarry_fix(t)
+
+		ticks += 1
+
+	var quarry: Dictionary = {}
+
+	for r in t["roads"]:
+		if str(r["to"]) == "quarry":
+			quarry = r
+
+	var pts: Array = quarry.get("points", [])
+	var ids: Array = (t["jobs"] as Array).filter(func(j): return str(j["kind"]) == "road").map(func(j): return str(j["id"]))
+	check(not pts.is_empty() and str(quarry["name"]) == "Quarry Rd" and Vector2(float(pts.back()[0]), float(pts.back()[1])).distance_to(Vector2(0.0, 340.0)) < 1.0 and ids.has("lr_quarry_1") and t["roads"].size() == 2,
+		"Pax finds the rock field 340 m north and plans Quarry Rd to it; the old Mountain Rd stays (%s, %s)" % [str(pts), str(ids)])
+	check(str(town._mountain_road(t).get("name", "")) == "Quarry Rd" and town._road_rank("quarry") == town._road_rank("mountain"), "Quarry Rd is the miners' road and takes the rock road's rank")
+	var old_prio: int = -1
+	var quarry_prio: int = 100000
+
+	for jb in t["jobs"]:
+		if str(jb["kind"]) == "mine":
+			if str(jb["id"]) == "lr_mine1":
+				old_prio = int(jb["prio"])
+			else:
+				quarry_prio = mini(quarry_prio, int(jb["prio"]))
+
+	check(old_prio == 700 and quarry_prio < old_prio, "Quarry Rd's mining comes first; the old Mountain Rd mine order waits behind it (%d, %d)" % [quarry_prio, old_prio])
+	var n_jobs: int = (t["jobs"] as Array).size()
+	rec["owed_copper"] = 50
+	town._repair_live(t)
+	check((t["jobs"] as Array).size() == n_jobs and int(rec.get("owed_copper", 0)) == 50 and not t.has("rock_fix"), "the repair runs once")
+	town.staff.erase("lr_w")
+	town.cfg["mining"] = mine_cfg
+
 
 # R-NPC-TOWN-ROADS (Dave 24 Dec 2026) and review #3064: a road from a river bank moves out to 15 m from the water and keeps it; a live town's
 # road pieces take ROAD_ORDER's rank; each main road piece gets one haul order to the yard.
