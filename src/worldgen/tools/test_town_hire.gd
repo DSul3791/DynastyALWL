@@ -131,18 +131,18 @@ class Items:
 	func crew_crop_seeds(crop: String) -> Array:
 		return [crop + "_seeds"]
 
-	func crew_sow_count(_seed: String) -> int:
+	func crew_sow_count(_sow_id: String) -> int:
 		return 15
 
-	func crew_sowable_now(_seed: String, _at: Vector3) -> bool:
+	func crew_sowable_now(_sow_id: String, _at: Vector3) -> bool:
 		return season_ok
 
-	func crew_sow(id: int, cell: int, seed: String, owner: String) -> String:
+	func crew_sow(id: int, cell: int, sow_id: String, owner: String) -> String:
 		var b: Array = _bed(id)
 		if b.is_empty() or str(b[2]) != owner:
 			return "Not the town's field."
-		b[4][cell] = [seed.trim_suffix("_seeds"), 0, b[4][cell][2]]
-		sown.append([id, cell, seed])
+		b[4][cell] = [sow_id.trim_suffix("_seeds"), 0, b[4][cell][2]]
+		sown.append([id, cell, sow_id])
 		return ""
 
 	func crew_item_kg(item_id: String) -> float:
@@ -169,14 +169,29 @@ class Items:
 	func crew_container_ml(item_id: String) -> int:
 		return 8000 if item_id == "bucket" else 0
 
-	func crew_store_take(id: int, item_id: String, count: int) -> int:
+	var vessel_rows: Dictionary = {}   # store id -> [[item id, inst, wear], ...]: containers with their own slot data
+
+	func crew_store_take_one(id: int, item_id: String) -> Array:
+		for row in vessel_rows.get(id, []):
+			if str(row[0]) == item_id:
+				vessel_rows[id].erase(row)
+				return row
+		return []
+
+	func crew_store_put_one(id: int, row: Array) -> bool:
 		for b in stores:
-			if int(b[0]) == id:
-				var n: int = mini(count, int(b[5].get(item_id, 0)))
-				b[5][item_id] = int(b[5].get(item_id, 0)) - n
-				b[4] = int(b[4]) + n
-				return n
-		return 0
+			if int(b[0]) == id and int(b[4]) > 0:
+				if not vessel_rows.has(id):
+					vessel_rows[id] = []
+				vessel_rows[id].append(row)
+				return true
+		return false
+
+	var dropped: Array = []
+
+	func crew_drop_one(row: Array, _at: Vector3, by: String) -> bool:
+		dropped.append([row, by])
+		return true
 
 	func crew_store_add(id: int, item_id: String, count: int) -> int:
 		for b in stores:
@@ -198,6 +213,12 @@ class Items:
 
 class Npcs:
 	var npcs: Dictionary = {}
+
+
+# The next morning, 10:00, on the same day of the week as day 100 (section 3 works then: a work day), after `c`.
+func _work_morning(c: float) -> float:
+	var k: int = ceili(float(floori(c / DAY) - 100 + 1) / 7.0)
+	return (100.0 + 7.0 * float(k)) * DAY + 10.0 * 3600.0
 
 
 func check(ok: bool, what: String) -> void:
@@ -349,6 +370,7 @@ func _init() -> void:
 	town.staff["hw_0"]["paid_day"] = town._day(town._now())
 
 	# 6. Slice 2, "Work my garden" (G14_S2_FARM_HIRE_PLAN.md): finn hires hw_1 by the day.
+	clock[0] = _work_morning(clock[0])   # the garden steps need the town's shift (a work day, 10:00, as section 3)
 	hc = town.cfg.get("hire", {})
 	check(int(hc.get("garden_day_copper", 0)) == 20 and (hc.get("garden_days", []) as Array).map(func(n): return int(n)) == [1, 3], "the garden numbers load (20 a day, 1 or 3 days)")
 	town.staff["hw_1"]["paid_day"] = town._day(town._now())
@@ -418,6 +440,7 @@ func _init() -> void:
 	town.hire.end(town.staff["hw_1"], "")
 
 	# 7. Slice 3 (G14_S3_GARDEN_WATER_PLAN.md): he waters her dry beds with her bucket from fresh water.
+	clock[0] = _work_morning(clock[0])
 	items.beds = [[74, "small_garden_plot", "finn", Vector3(300.0, 10.0, 300.0), [["carrot", 1, Vector3(300.0, 10.0, 300.0)]]], [75, "small_garden_plot", "finn", Vector3(303.0, 10.0, 300.0), [["carrot", 1, Vector3(303.0, 10.0, 300.0)]]], [76, "small_garden_plot", "ola", Vector3(301.0, 10.0, 302.0), [["carrot", 1, Vector3(301.0, 10.0, 302.0)]]]]
 	items.moist = {74: 10.0, 75: 20.0, 76: 5.0}
 	items.stores = [[80, "chest", "finn", Vector3(304.0, 10.0, 296.0), 50, {}]]
@@ -438,9 +461,17 @@ func _init() -> void:
 		npcs.npcs["hw_1"]["pos"] = Vector3(ws.x, 10.0, ws.y)
 		town.hire.work(1.0 / 30.0)
 	check(items.said.filter(func(x): return str(x[1]).contains("Put a bucket")).size() == 1 and float(items.moist[74]) == 10.0, "no bucket in his chest: one line, no watering")
+	items.vessel_rows[80] = [["bucket", {"qual": 3, "maker": "Finn"}, 2000]]
+	clock[0] += 3601.0
+	for k in 3:
+		var ws: Vector2 = town.hire._spot(town.staff["hw_1"]["hired"])
+		npcs.npcs["hw_1"]["pos"] = Vector3(ws.x, 10.0, ws.y)
+		town.hire.work(1.0 / 30.0)
+	check(str(town.staff["hw_1"]["hired"].get("vessel", "")) == "bucket" and items.said.filter(func(x): return str(x[1]).contains("Put a bucket")).size() == 1, "a game hour later he looks in the chest again and takes the bucket, with no second line (review #3057 nit 1)")
 	town.hire.end(town.staff["hw_1"], "")
+	check((items.vessel_rows[80] as Array).size() == 1 and int(items.vessel_rows[80][0][1].get("qual", 0)) == 3, "the bucket goes back as it was")
 	town.staff["hw_1"]["paid_day"] = town._day(town._now())
-	items.stores[0][5]["bucket"] = 1
+	items.moist = {74: 10.0, 75: 20.0, 76: 5.0}
 	items.said.clear()
 	town.hire.talk(2, "hw_1", "gpay_1")
 	town.hire.talk(2, "hw_1", "garden")
@@ -451,12 +482,13 @@ func _init() -> void:
 		npcs.npcs["hw_1"]["pos"] = Vector3(ws.x, 10.0, ws.y)
 		town.hire.work(1.0 / 30.0)
 		if k == 3:
-			check(int(items.stores[0][5].get("bucket", 0)) == 0 and str(town.staff["hw_1"]["hired"].get("vessel", "")) == "bucket", "he takes the bucket from the chest")
+			check((items.vessel_rows[80] as Array).is_empty() and str(town.staff["hw_1"]["hired"].get("vessel", "")) == "bucket" and int(town.staff["hw_1"]["hired"].get("ml", 0)) <= 8000, "he takes the bucket from the chest, with the water in it")
 	check(went_water and float(items.moist[74]) >= 25.0 and float(items.moist[75]) >= 25.0 and float(items.moist[74]) < 33.0, "he fills at the water and pours until each dry bed is damp, driest first (%s)" % str(items.moist))
 	check(float(items.moist[76]) == 5.0, "ola's dry bed beside his is left")
 	town.hire.end(town.staff["hw_1"], "")
-	check(int(items.stores[0][5].get("bucket", 0)) == 1, "at the end the bucket goes back in the chest")
+	check((items.vessel_rows[80] as Array).size() == 1 and int(items.vessel_rows[80][0][1].get("qual", 0)) == 3 and str(items.vessel_rows[80][0][1].get("maker", "")) == "Finn" and int(items.vessel_rows[80][0][2]) == 0, "at the end the same bucket (quality 3, made by Finn) goes back in the chest, empty (review #3057)")
 
+	town.staff["hw_0"]["paid_day"] = town._day(town._now())   # the clock moved on in sections 6 and 7
 	town.hire.talk(1, "hw_0", "pay_25")
 	town._dirty = true
 	town.save()

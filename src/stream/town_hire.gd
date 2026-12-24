@@ -477,17 +477,23 @@ func _water_step(rec: Dictionary, garden: Vector3) -> void:
 		var box: int = _store(key, Vector3(float(hire["store"][0]), float(hire["store"][1]), float(hire["store"][2])), 1.5)
 
 		for item in _hc().get("water_containers", ["bucket"]):
-			if box >= 0 and int(town.items.crew_store_take(box, str(item), 1)) == 1:
+			var row: Array = town.items.crew_store_take_one(box, str(item)) if box >= 0 else []
+
+			if not row.is_empty():
 				hire["vessel"] = str(item)
-				hire["ml"] = 0
+				hire["vessel_row"] = row   # [item id, inst, wear]: the same container goes back (review #3057: its quality and maker stay)
+				hire["ml"] = mini(int(row[2]), int(town.items.crew_container_ml(str(item))))   # a container's wear is the water in it
 				break
 
 		hire.erase("wgo")
 		hire.erase("at")
 
-		if not hire.has("vessel") and not bool(hire.get("said_vessel", false)):
-			hire["said_vessel"] = true
-			_say(rec, "Put a bucket in your chest and I water your beds too.")
+		if not hire.has("vessel"):
+			hire["vessel_try"] = town._now()   # looked again a game hour later (review #3057 nit 1)
+
+			if not bool(hire.get("said_vessel", false)):
+				hire["said_vessel"] = true
+				_say(rec, "Put a bucket in your chest and I water your beds too.")
 
 		town._dirty = true
 		return
@@ -526,7 +532,7 @@ func _water_step(rec: Dictionary, garden: Vector3) -> void:
 		return
 
 	if not hire.has("vessel"):
-		if not bool(hire.get("said_vessel", false)):
+		if town._now() - float(hire.get("vessel_try", -1.0e12)) >= 3600.0:
 			hire["wgo"] = "get"
 			hire["at"] = [float(hire["store"][0]), float(hire["store"][2])]
 			town._dirty = true
@@ -569,9 +575,17 @@ func _to_store(hire: Dictionary) -> void:
 func _garden_leave(rec: Dictionary) -> void:
 	var hire: Dictionary = rec["hired"]
 
-	if hire.has("vessel"):
-		_carry_add(hire, str(hire["vessel"]), 1)   # slice 3: her container goes back with the crops
+	if hire.has("vessel"):   # slice 3: her own container goes back, as it was, with the water left in it
+		var row: Array = (hire.get("vessel_row", [str(hire["vessel"]), {}, 0]) as Array).duplicate(true)
+		row[2] = int(hire.get("ml", 0))
+		var at: Vector3 = Vector3(float(hire["store"][0]), float(hire["store"][1]), float(hire["store"][2])) if hire.has("store") else town._v3(_spot(hire))
+		var box: int = _store(str(hire["key"]), at, 1.5) if hire.has("store") else -1
+
+		if not (box >= 0 and bool(town.items.crew_store_put_one(box, row))):
+			town.items.crew_drop_one(row, at + Vector3(1.2, 0.0, 0.6), "hire:" + str(hire["key"]))
+
 		hire.erase("vessel")
+		hire.erase("vessel_row")
 
 	if (hire.get("carry", []) as Array).is_empty() or not hire.has("store"):
 		return

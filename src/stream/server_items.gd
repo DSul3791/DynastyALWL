@@ -9407,6 +9407,42 @@ func crew_water_bed(id: int, ml: int, owner: String) -> int:
 	return poured
 
 
+# Takes one item_id out of the built store with its own slot data (review #3057: a crafted bucket keeps its quality and maker; the water in it
+# stays its wear). -> [item id, inst, wear], [] when none.
+func crew_store_take_one(id: int, item_id: String) -> Array:
+	var box = _crew_box(id)
+	var number: int = table.number_of(item_id)
+	var taken: Array = []
+
+	if box == null or number <= 0 or not bool(box.remove(number, 1, taken)) or taken.is_empty():
+		return []
+
+	_dirty = true
+	save_soon([id])
+	_push_box(id, box)
+	return [item_id, (taken[0][1] as Dictionary).duplicate(true), int(taken[0][2])]
+
+
+# Puts an item taken by crew_store_take_one back into the built store, as it was. -> true when it went in.
+func crew_store_put_one(id: int, row: Array) -> bool:
+	var box = _crew_box(id)
+	var number: int = table.number_of(str(row[0])) if row.size() >= 3 else 0
+
+	if box == null or number <= 0 or int(box.add(number, 1, int(row[2]), row[1] as Dictionary)) > 0:
+		return false
+
+	_dirty = true
+	save_soon([id])
+	_push_box(id, box)
+	return true
+
+
+# Lays an item taken by crew_store_take_one on the ground, as it was, kept for `by` (a "hire:<key>" pile owner).
+func crew_drop_one(row: Array, at: Vector3, by: String) -> bool:
+	var number: int = table.number_of(str(row[0])) if row.size() >= 3 else 0
+	return number > 0 and drop_in_world(number, 1, at, int(row[2]), 0.0, NAN, NAN, by, row[1] as Dictionary)
+
+
 # The water a container item holds when full (items.json capacity_ml), 0 for none.
 func crew_container_ml(item_id: String) -> int:
 	return _container_cap(table.number_of(item_id))
