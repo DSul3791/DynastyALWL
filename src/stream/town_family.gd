@@ -1059,7 +1059,7 @@ func gift(t: Dictionary, rec: Dictionary, peer: int) -> String:
 	if int(took.get("count", 0)) < 1 or number == 0:
 		return str(lines.get("no_food", "You have no food to give."))
 
-	town._yard_goods(t, str(number), 1)   # it feeds the town (the larder piles)
+	town._yard_goods(t, str(number), 1)   # shortcut: it goes onto the yard piles at once, with nobody carrying it (as a job board hand-in, town_board.gd); town stock
 
 	if "_dirty" in items:
 		items._dirty = true   # the pack changed: saved with the next save
@@ -1092,9 +1092,11 @@ func household_lines(t: Dictionary) -> String:
 	var order: Array = (t.get("homes", {}) as Dictionary).keys()
 	order.sort_custom(func(a, b): return str(a).naturalnocasecmp_to(str(b)) < 0)   # house_2 before house_10
 
+	var left: int = order.filter(func(h): return not (t["homes"][h].get("ids", []) as Array).is_empty()).size()   # households, not empty houses
+
 	for w in order:
 		if out.size() >= int(cfg.get("report_households", 12)):
-			out.append("and %d more" % (order.size() - out.size()))
+			out.append("and %d more" % (left - out.size()))
 			break
 
 		var hh: Dictionary = t["homes"][w]

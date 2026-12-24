@@ -572,6 +572,20 @@ func _f2(town, fam) -> void:
 
 
 func _f3(town, fam) -> void:
+	var talk: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/town_talk.json"))
+	var wired: Array = []
+
+	for role in (talk["roles"] as Dictionary):
+		var nodes: Dictionary = talk["roles"][role]["nodes"]
+		var asks: bool = nodes.values().any(func(n): return n is Dictionary and (n.get("choices", []) as Array).any(func(c): return str(c.get("goto", "")) == "family"))
+		var says: bool = (nodes.get("family", {}).get("effects", []) as Array).any(func(e): return str(e.get("family", "")) == "talk")
+		var gives: bool = (nodes.get("family_gift", {}).get("effects", []) as Array).any(func(e): return str(e.get("family", "")) == "gift")
+
+		if not (asks and says and gives):
+			wired.append(role)
+
+	check(wired.is_empty() and not (talk["roles"]["manager"]["nodes"]["post"]["choices"] as Array).any(func(c): return str(c.get("goto", "")) == "family"),
+		"town_talk: every role asks \"Your family?\" with the talk and gift effects, off Tom's full first page (not wired: %s)" % str(wired))
 	var day0: int = int(floor(clock / DAY))
 	var bryn: Dictionary = _staff(town, "fm_b", "Bryn", {"sex": "m", "role": "worker", "hired_s": clock, "town": "fm", "born_day": day0 - 27 * 365, "family_name": "Miller"})
 	var sela: Dictionary = _staff(town, "fm_s", "Sela", {"sex": "f", "body": "b", "role": "smith", "hired_s": clock, "town": "fm", "born_day": day0 - 26 * 365 - 10, "family_name": "Cole"})

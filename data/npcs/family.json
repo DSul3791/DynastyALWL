@@ -32,7 +32,7 @@
 	"catch_days": 30,
 	"beds_retry_days": 7,
 	"note5": "Slice F3 family talk and gifts (plan /mnt/project-files/design/F3_FAMILY_TALK_GIFTS_PLAN.md): role_words say what a spouse does (\"\" for any other role); a gift within gift_days game days of the NPC's wedding or a child's birth: the first food in the pack; gift_min copper of value or more gives rep_a_gift with the NPC once per character and event; the food goes to the town larder. The report lists at most report_households households. Thread picks, open to Dave.",
-	"role_words": {"": "works for the town", "worker": "works the roads", "miner": "works the mine", "manager": "runs the town", "planner": "plans the town", "keeper": "keeps the warehouse", "innkeeper": "keeps the inn", "smith": "works the forge", "guard": "keeps the watch", "carter": "drives the wagon", "hunter": "hunts", "butcher": "keeps the butcher shop", "sawyer": "works the sawmill", "farmer": "works the fields", "gatherer": "gathers for the town", "temple_keeper": "keeps the temple"},
+	"role_words": {"": "works for the town", "worker": "works the roads", "miner": "works the mine", "manager": "runs the town", "planner": "plans the town", "keeper": "keeps the warehouse", "innkeeper": "keeps the inn", "smith": "works the forge", "guard": "keeps the watch", "carter": "drives the wagon", "hunter": "hunts", "butcher": "keeps the butcher shop", "sawyer": "works the sawmill", "farmer": "works the fields", "gatherer": "gathers for the town", "temple_keeper": "keeps the temple", "tanner": "works the tannery", "baker": "bakes the bread", "fisher": "fishes for the town"},
 	"gift_days": 72,
 	"gift_min": 5,
 	"rep_a_gift": 1,
