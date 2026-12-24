@@ -4312,7 +4312,11 @@ func _send_npcs(delta: float) -> void:
 				map_knowledge.wall_drop(wall_id)   # the frame was taken down in this session: its wall map goes with the bark sheet
 				continue
 
-			if (frame["pos"] as Vector3).distance_to(at) > ClanMapScript.VIEW_M:
+			var far: float = (frame["pos"] as Vector3).distance_to(at)
+
+			if far > ClanMapScript.VIEW_M:
+				if far > ClanMapScript.FORGET_M:
+					map_knowledge.wall_forget(peer, wall_id)   # the client forgets it at 40 m: send it all again when the player comes back
 				continue
 
 			for row in map_knowledge.wall_updates_for(peer, wall_id):

@@ -354,6 +354,11 @@ const LEGEND_PX := 14
 const LEGEND_ROW := 20.0
 
 
+# True while blocks still wait to be painted (the wall map picture keeps drawing until this is false).
+func is_busy() -> bool:
+	return not _dirty.is_empty() or _job >= 0
+
+
 func _draw_legend() -> void:
 	var font: Font = get_theme_default_font()
 	var rows: Array = [["you", "You"], ["pin", "Your mark"], ["snare_trap", "Snare"], ["bird_trap_set", "Stick trap"], ["pit_trap_set", "Pit trap"], ["net_trap_set", "Net trap"]]

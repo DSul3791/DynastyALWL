@@ -49,10 +49,15 @@ func _initialize() -> void:
 	check(view.shows(9) and picture is MeshInstance3D and not (frame.find_child("Sketch", true, false) as Node3D).visible, "near: the wall map is on the frame, the placeholder lines are hidden")
 	check(view._views[9]["page"].knowledge == known.wall_of(9) and not view._views[9]["page"].editable and not view._views[9]["page"].show_you, "the picture is a read-only page of the wall map, with no you stamp")
 
+	player = Vector3(35.0, 0.0, 0.0)
+	view._process(1.0)
+	check(not view.shows(9) and (frame.find_child("Sketch", true, false) as Node3D).visible and known.walls.has(9), "35 m: the picture goes, the lines show again, the wall map is kept")
+
 	player = Vector3(100.0, 0.0, 0.0)
 	view._process(1.0)
-	check(not view.shows(9) and (frame.find_child("Sketch", true, false) as Node3D).visible, "far: the picture goes, the lines show again")
+	check(not known.walls.has(9), "past 40 m: the wall map is forgotten (the server sends it again near the frame)")
 
+	known.receive_page("wall:9", 0, 0, bytes, [], PackedInt32Array())
 	player = Vector3(3.0, 0.0, 0.0)
 	view._process(1.0)
 	check(view.shows(9), "near again: the picture is back")

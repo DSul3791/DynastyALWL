@@ -79,7 +79,7 @@ func _init() -> void:
 		view._process(0.5)
 		await process_frame
 
-		if view.shows(WALL_ID) and view._views[WALL_ID]["page"]._dirty.is_empty() and int(view._views[WALL_ID]["page"]._job) < 0 and i > 30:
+		if view.shows(WALL_ID) and not view._views[WALL_ID]["page"].is_busy() and i > 30:
 			break
 
 	await _shot("clan_map_drawn_front", Vector3(0.0, 1.6, 3.0))
@@ -110,7 +110,7 @@ func _init() -> void:
 	for i in 600:
 		await process_frame
 
-		if page._dirty.is_empty() and int(page._job) < 0 and i > 30:
+		if not page.is_busy() and i > 30:
 			break
 
 	await RenderingServer.frame_post_draw

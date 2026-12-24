@@ -10,6 +10,7 @@ const MapPageScript := preload("res://src/client/map_page.gd")
 const Sketch := preload("res://src/client/map_sketch.gd")
 const SHEET := Vector2(1.84, 1.34)   # piece_look.gd clan_map: the bark sheet inside the frame
 const KEEP_M := 30.0                 # a picture is given back past this distance (the server sends within clan_map.gd VIEW_M 25 m)
+const FORGET_M := 40.0               # the wall map itself is forgotten past this (the server forgets what it sent at clan_map.gd FORGET_M 35 m)
 const TICK_S := 0.3
 const HOT_S := 1.5                   # draws this long after a change, and while the page still paints blocks
 
@@ -19,6 +20,7 @@ var where: Callable                  # () -> Vector3, the player's position
 var view_m: float = 600.0
 var view_px: int = 512
 var _views: Dictionary = {}          # world item id -> {"port": SubViewport, "page": MapPage, "quad": MeshInstance3D, "frame": Node3D, "hot": msec}
+var _seen_at: Dictionary = {}        # world item id -> Vector3, where its frame was last drawn
 var _wait: float = 0.0
 
 
@@ -57,19 +59,25 @@ func _process(delta: float) -> void:
 
 		var page = view["page"]
 
-		if Time.get_ticks_msec() > int(view["hot"]) and page._dirty.is_empty() and int(page._job) < 0:
+		if Time.get_ticks_msec() > int(view["hot"]) and not page.is_busy():
 			if (view["port"] as SubViewport).render_target_update_mode == SubViewport.UPDATE_ALWAYS:
 				(view["port"] as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE   # one last picture, then it keeps it
-		elif page._dirty.size() > 0 or int(page._job) >= 0:
+		elif page.is_busy():
 			_heat(view)
 
-	for wall_id in knowledge.walls:
+	for wall_id in knowledge.walls.keys():
 		if _views.has(wall_id):
 			continue
 
 		var node: Variant = frame_node.call(wall_id)
 
-		if node is Node3D and is_instance_valid(node) and (node as Node3D).global_position.distance_to(at) <= KEEP_M:
+		if node is Node3D and is_instance_valid(node):
+			_seen_at[wall_id] = (node as Node3D).global_position
+
+		if _seen_at.has(wall_id) and (_seen_at[wall_id] as Vector3).distance_to(at) > FORGET_M:
+			knowledge.walls.erase(wall_id)   # far, or the frame was taken down: the server sends it again when the player comes back
+			_seen_at.erase(wall_id)
+		elif node is Node3D and is_instance_valid(node) and (node as Node3D).global_position.distance_to(at) <= KEEP_M:
 			_make(wall_id, node)
 
 

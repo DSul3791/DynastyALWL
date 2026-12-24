@@ -861,26 +861,33 @@ func _merge_rec(rec: Dictionary, page: Dictionary, pins_cap: int, wall: bool) ->
 			rec["blocks"][block] = {"cells": {}, "ver": 0, "water_ok": true}
 
 		var row: Dictionary = rec["blocks"][block]
+		var changed: bool = false   # only a block that changed is sent again (clan map review nit: an Add sent every block)
 
 		for idx in prow["cells"]:
 			var had: Array = row["cells"].get(idx, [])
 
 			if had.is_empty() or int(had[0]) < int(prow["cells"][idx][0]):
 				row["cells"][idx] = (prow["cells"][idx] as Array).duplicate()
+				changed = true
 
 		if not prow.get("marks", {}).is_empty() and not row.has("marks"):
 			row["marks"] = {}
 
 		for mk in prow.get("marks", {}):
-			row["marks"][mk] = (prow["marks"][mk] as Array).duplicate()
+			if row["marks"].get(mk) != prow["marks"][mk]:
+				row["marks"][mk] = (prow["marks"][mk] as Array).duplicate()
+				changed = true
 
 		if not prow.get("paths", {}).is_empty() and not row.has("paths"):
 			row["paths"] = {}
 
 		for idx in prow.get("paths", {}):
-			row["paths"][idx] = prow["paths"][idx]
+			if row["paths"].get(idx) != prow["paths"][idx]:
+				row["paths"][idx] = prow["paths"][idx]
+				changed = true
 
-		_touch(rec, block)
+		if changed:
+			_touch(rec, block)
 
 	if not rec.has("pins"):
 		rec["pins"] = []
@@ -992,6 +999,18 @@ func wall_drop(wall_id: int) -> void:
 		for sent in (_walls_sent[peer] as Dictionary).keys():
 			if str(sent) == str(wall_id) or str(sent).begins_with("%d " % wall_id):
 				_walls_sent[peer].erase(sent)
+
+
+# What peer was sent of frame `wall_id` is forgotten (the player went far; the client forgot the wall map too).
+func wall_forget(peer: int, wall_id: int) -> void:
+	var sent: Dictionary = _walls_sent.get(peer, {})
+
+	if sent.is_empty():
+		return
+
+	for key in sent.keys():
+		if str(key) == str(wall_id) or str(key).begins_with("%d " % wall_id):
+			sent.erase(key)
 
 
 # The world item ids of the frames that have a wall map (slice 2: the send loop looks for the ones near each player).
