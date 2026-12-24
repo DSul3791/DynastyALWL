@@ -174,7 +174,7 @@ func admin_act(key: String, pos: Vector3) -> String:
 		var hands: int = int(counts[kind]["workers"])
 		lines.append("%s %s%s" % [kind, " ".join(parts), " (%d on it)" % hands if hands > 0 else ""])
 
-	return "%s: %s%d staff, funds %d copper. Stage %s, circle %d m, land reserved %d m. Orders: %s.%s" % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), growth.stage_said(t), int(t["radius_m"]), int(t["reserve_m"]), "; ".join(lines) if not lines.is_empty() else "none yet", _ledger(t) + TownTrades.said(self, t) + _finds_said(t) + _checks_said(t) + family.ages_said(t) + family.homes_said(t)]
+	return "%s: %s%d staff, funds %d copper. Stage %s, circle %d m, land reserved %d m. Orders: %s.%s" % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), growth.stage_said(t), int(t["radius_m"]), int(t["reserve_m"]), "; ".join(lines) if not lines.is_empty() else "none yet", _ledger(t) + _ledger_said(t) + TownTrades.said(self, t) + _finds_said(t) + _checks_said(t) + family.ages_said(t) + family.homes_said(t)]
 
 
 # --- Tom checks the crew (town founding review S8; Dave 23 Dec 2026: "maybe once every game hour he checks to see if they are doing whatever
@@ -408,6 +408,122 @@ func _ledger(t: Dictionary) -> String:
 		rows.append("%d | %s | %d | %d | %d" % [int(row[0]) + 1, str(row[1]), int(row[2]), int(row[3]), int(row[4])])
 
 	return "\nPay ledger (Day | Worker | Value of resources | Salary | Bonus):\n" + "\n".join(rows) if not rows.is_empty() else "\nPay ledger: no pay day yet."
+
+
+# --- Tom's ledger (Dave 24 Dec 2026: "a ledger kept by tom... accounts page... town inventory page"; "a page listing all the building with a
+# status column"; TOWN_PLAN_REVIEW.md problem 7, slice 4). The data side: ledger_pages(t) gives four pages as plain rows, for the admin
+# town report now (_ledger_said) and for the client book in the hall later (dice thread; format in design/TOM_LEDGER_DATA.md in the project
+# files). t.book holds the coin rows (sales, buys, outside meals, cash-outs) for pay.ledger_days days. ---
+
+func _book(t: Dictionary, kind: String, item: String, n: int, who: String, copper: int) -> void:
+	var rows: Array = t.get("book", [])
+	rows.append([_day(_now()), kind, item, n, who, copper])
+	var days: int = int(cfg.get("pay", {}).get("ledger_days", 3))
+
+	while rows.size() > 0 and int(rows[0][0]) < _day(_now()) - days:
+		rows.pop_front()
+
+	t["book"] = rows
+
+
+# The four pages. accounts: {"funds", "town_cost", "accounts_total", "book": [[day, kind, item, n, who, copper]], "staff": [[name, role,
+# balance, credited, spent, cashed]]}; inventory: [[good, have, quota, "short"|"enough"|"over"]]; buildings: [[name, status, done steps,
+# all steps]]; staff: [[name, role, order, home, balance]].
+func ledger_pages(t: Dictionary) -> Dictionary:
+	var accts: Array = []
+	var people: Array = []
+	var total: int = 0
+
+	for id in t.get("staff", []):
+		var rec: Dictionary = staff.get(str(id), {})
+
+		if rec.is_empty():
+			continue
+
+		var bal: int = int(rec.get("account_copper", 0))
+		total += bal
+
+		if _on_account(rec):
+			accts.append([str(rec.get("name", id)), str(rec.get("role", "")), bal, int(rec.get("account_in", 0)), int(rec.get("account_out", 0)), int(rec.get("cashed_out", 0))])
+
+		var job: Dictionary = order_of(rec)
+		var home: String = _home_of(t, str(id))
+		people.append([str(rec.get("name", id)), str(rec.get("role", "")), str(job.get("name", "")), str(cfg.get("works", {}).get(home, {}).get("name", home)) if home != "" else ("inn" if (t.get("works", []) as Array).has("inn") else "camp"), bal])
+
+	var inv: Array = []
+
+	for good in t.get("inventory", {}):
+		var row: Array = t["inventory"][good]
+		var over: float = float(cfg.get("quota", {}).get("over_x", 1.5))
+		inv.append([str(good), int(row[0]), int(row[1]), "short" if int(row[0]) < int(row[1]) else ("over" if float(row[0]) > float(row[1]) * over else "enough")])
+
+	return {"accounts": {"funds": int(t.get("funds_copper", 0)), "town_cost": int(t.get("town_cost", 0)), "accounts_total": total, "book": (t.get("book", []) as Array).duplicate(), "staff": accts},
+		"inventory": inv, "buildings": _ledger_buildings(t), "staff": people}
+
+
+# The buildings page (Dave 24 Dec 2026 statuses: planned, blueprinted, under construction, built, leased, owned, mortgaged, damaged,
+# abandoned): each build order as planned (no site laid), blueprinted (site laid, nothing built), under construction, waiting for goods,
+# built; a built house as mortgaged (owed) or owned (paid off); the farm field as leased while its lease is open. Then each main road with
+# its pieces done of all. Damaged and abandoned come with the wear and repair slice.
+func _ledger_buildings(t: Dictionary) -> Array:
+	var rows: Array = []
+	var homes: Dictionary = t.get("homes", {})
+
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) != "build" or bool(job.get("camp", false)):
+			continue
+
+		var left: int = (job.get("sites", []) as Array).size() + (job.get("waiting", []) as Array).size() + (0 if str(job.get("state", "")) == "done" else 1)
+		var all: int = maxi(int(job.get("all_sites", 0)), left)
+		job["all_sites"] = all   # the site count when first seen: the "n of m" base
+		var w: String = str(job.get("works", ""))
+		var status: String = "planned" if int(job.get("site", -1)) < 0 else ("blueprinted" if all == left and str(job.get("state", "")) == "open" else "under construction")
+
+		if int(job.get("blocked_day", -1)) >= _day(_now()):
+			status = "waiting for goods"
+
+		if str(job.get("state", "")) == "done":
+			status = "built"
+
+			if homes.has(w):
+				status = "mortgaged" if int(homes[w].get("owed", 0)) > 0 else "owned"
+			elif w == "farmhouse" and (t.get("staff", []) as Array).any(func(id): return int(staff.get(str(id), {}).get("ledger_extra", {}).get("lease_left", 0)) > 0):
+				status = "leased"
+
+		rows.append([str(job.get("name", job.get("id", ""))), status, all - left, all])
+
+	for road in t.get("roads", []):
+		if not road is Dictionary:
+			continue
+
+		var pre: String = "%s_%s_" % [t["id"], str(road.get("to", ""))]
+		var pieces: Array = (t.get("jobs", []) as Array).filter(func(j): return str(j.get("kind", "")) == "road" and str(j.get("id", "")).begins_with(pre))
+		var done: int = pieces.filter(func(j): return str(j.get("state", "")) == "done").size()
+		rows.append([str(road.get("name", road.get("to", "road"))), "planned" if done == 0 else ("built" if done == pieces.size() else "under construction"), done, pieces.size()])
+
+	return rows
+
+
+# The pages as text for the admin town report.
+func _ledger_said(t: Dictionary) -> String:
+	var p: Dictionary = ledger_pages(t)
+	var a: Dictionary = p["accounts"]
+	var out: String = "\nTom's ledger, accounts: funds %d copper; staff accounts %d copper; town cost %d copper." % [int(a["funds"]), int(a["accounts_total"]), int(a["town_cost"])]
+
+	for r in a["book"]:
+		out += "\n  day %d | %s | %d %s | %s | %+d" % [int(r[0]) + 1, str(r[1]), int(r[3]), str(r[2]), str(r[4]), int(r[5])]
+
+	if not (a["staff"] as Array).is_empty():
+		out += "\n  Accounts (Name | Role | Balance | Credited | Spent | Cashed out): " + "; ".join((a["staff"] as Array).map(func(r): return "%s | %s | %d | %d | %d | %d" % r))
+
+	if not (p["inventory"] as Array).is_empty():
+		out += "\nTom's ledger, inventory (Good | Have | Quota | State): " + "; ".join((p["inventory"] as Array).map(func(r): return "%s | %d | %d | %s" % r))
+
+	if not (p["buildings"] as Array).is_empty():
+		out += "\nTom's ledger, buildings (Name | Status | Steps): " + "; ".join((p["buildings"] as Array).map(func(r): return "%s | %s | %d of %d" % r))
+
+	out += "\nTom's ledger, staff (Name | Role | Order | Home | Account): " + "; ".join((p["staff"] as Array).map(func(r): return "%s | %s | %s | %s | %d" % r))
+	return out
 
 
 # The ledger keeps only its last pay.ledger_days days. Trimmed at every pay day, not only when an admin reads the report: the ledger grew
@@ -2409,6 +2525,7 @@ func _arm_guard(t: Dictionary, rec: Dictionary, reserve: int, store_only: bool =
 				continue
 
 			t["funds_copper"] = int(t["funds_copper"]) - int(offer[2])
+			_book(t, "buy", str(offer[1]), int(offer[3]), str(offer[0]), -int(offer[2]))
 			_dirty = true
 
 			if _at_stalls and t.get("yard", {}).has("half_l"):   # NPC same rules (Dave 23 Dec 2026): it waits at the yard's goods end with Tom's other buys; the guard fetches it there. Shortcut: it is there as Tom buys it (as all his buys)
@@ -4309,6 +4426,7 @@ func _outside_meals(t: Dictionary, rec: Dictionary, meals: int) -> bool:
 		return false
 
 	t["funds_copper"] = int(t["funds_copper"]) - meals
+	_book(t, "meals", "meals", 1, vendor, -meals)
 	trade.pay_in(vendor, meals)
 	return true
 
@@ -4331,6 +4449,7 @@ func _cash_outs(t: Dictionary) -> void:
 		rec["cashed_out"] = int(rec.get("cashed_out", 0)) + pay
 		rec["purse"] = int(rec.get("purse", 0)) + pay
 		t["funds_copper"] = int(t["funds_copper"]) - pay
+		_book(t, "cash-out", "copper", pay, str(rec.get("name", id)), -pay)
 		spare -= pay
 		_log(t, "%s cashed out %d copper from the town account (%d left)" % [str(rec.get("name", id)), pay, int(rec["account_copper"])])
 		_dirty = true
@@ -6270,6 +6389,7 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 						continue
 
 					t["funds_copper"] = int(t["funds_copper"]) - int(offer[2])
+					_book(t, "buy", buy, int(offer[3]), str(offer[0]), -int(offer[2]))
 					stock[buy] = int(stock.get(buy, 0)) + int(offer[3])
 					left -= int(offer[3])
 					bought += int(offer[3])
@@ -6315,6 +6435,7 @@ func _buy_horse(t: Dictionary, reserve: int) -> void:
 			continue
 
 		t["funds_copper"] = int(t["funds_copper"]) - int(offer[2])
+		_book(t, "buy", str(offer[1]), int(offer[3]), str(offer[0]), -int(offer[2]))
 		t["horses"] = int(t.get("horses", 0)) + 1
 		_dirty = true
 		_log(t, "Tom bought a horse from %s for %d copper; funds %d copper" % [str(offer[0]).capitalize(), int(offer[2]), int(t["funds_copper"])])
@@ -11823,6 +11944,7 @@ func _sell_lot_to(t: Dictionary, lot: Array, npc_id: String, who: String) -> voi
 		if int(deal[0]) > 0:
 			row[2] = int(row[2]) - int(deal[0])
 			t["funds_copper"] = int(t["funds_copper"]) + int(deal[1])
+			_book(t, "sale", item, int(deal[0]), npc_id, int(deal[1]))
 			t["goods_sold"] = true   # the first yard sale: Tom's buys keep back only tools.tool_reserve_days from now (_buy_reserve)
 			_dirty = true
 			_log(t, "%s sold %d %s to %s for %d copper; funds %d copper" % [who, int(deal[0]), item, npc_id, int(deal[1]), int(t["funds_copper"])])
