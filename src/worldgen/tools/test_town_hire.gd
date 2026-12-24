@@ -3,6 +3,8 @@ extends SceneTree
 # G14 hire your own NPC workers, slice 1 (src/stream/town_hire.gd; plan /mnt/project-files/design/G14_HIRE_WORKERS_PLAN.md): price and
 # orders, the lend limit, refusals, the strip, felling in person with his own axe, each tree's logs on a pile by it owned by the hirer, the
 # stop at the order counted in felled logs (not the pile), the refund, the founder refusal, the hirer off line, and a save and reload.
+# Slice 2 (G14_S2_FARM_HIRE_PLAN.md): Work my garden by the day: refusals, only his own ripe square metres picked with his own tools, sown
+# again, carried to his chest, a full chest, the day refund, and leftovers on a pile kept for him.
 # A stand-in item server gives coins, places, a felling strip and piles.
 #   godot --headless --path . --script res://src/worldgen/tools/test_town_hire.gd
 
@@ -78,6 +80,86 @@ class Items:
 		return piles.size() + 499
 
 	var released: Array = []
+
+	# Slice 2 stand-ins: beds [id, kind, owner, pos, cells [[crop, stage, Vector3]]], stores [id, kind, owner, pos, room, held {}].
+	var beds: Array = []
+	var stores: Array = []
+	var sown: Array = []
+	var season_ok: bool = true
+	var goods: Array = []   # crew_pile_goods: [id, at, number, count, by]
+
+	func _bed(id: int) -> Array:
+		for b in beds:
+			if int(b[0]) == id:
+				return b
+		return []
+
+	func crew_find_kind(at: Vector3, r: float, kind: String) -> Array:
+		var out: Array = []
+		for b in beds + stores:
+			if str(b[1]) == kind and Vector2(b[3].x - at.x, b[3].z - at.z).length() <= r:
+				out.append(int(b[0]))
+		return out
+
+	func crew_cells(id: int, owner: String) -> Array:
+		var b: Array = _bed(id)
+		return [] if b.is_empty() or str(b[2]) != owner else b[4]
+
+	func crew_item_pos(id: int) -> Vector3:
+		for b in beds + stores:
+			if int(b[0]) == id:
+				return b[3]
+		return Vector3.INF
+
+	func crew_refind(_id: int, kind: String, owner: String, near: Vector3, r: float, _built: int = -1) -> int:
+		for b in stores:
+			if str(b[1]) == kind and str(b[2]) == owner and Vector2(b[3].x - near.x, b[3].z - near.z).length() <= r:
+				return int(b[0])
+		return -1
+
+	func crew_harvest_tool(crop: String) -> String:
+		return "sickle" if crop == "wheat" else "hand"
+
+	func crew_harvest(id: int, cell: int, _tools: Array, owner: String) -> Array:
+		var b: Array = _bed(id)
+		if b.is_empty() or str(b[2]) != owner or int(b[4][cell][1]) < 3:
+			return []
+		var crop: String = str(b[4][cell][0])
+		b[4][cell] = ["", 0, b[4][cell][2]]
+		return [[crop, 10], [crop + "_seeds", 20]]
+
+	func crew_crop_seeds(crop: String) -> Array:
+		return [crop + "_seeds"]
+
+	func crew_sow_count(_sow_id: String) -> int:
+		return 15
+
+	func crew_sowable_now(_sow_id: String, _at: Vector3) -> bool:
+		return season_ok
+
+	func crew_sow(id: int, cell: int, sow_id: String, owner: String) -> String:
+		var b: Array = _bed(id)
+		if b.is_empty() or str(b[2]) != owner:
+			return "Not the town's field."
+		b[4][cell] = [sow_id.trim_suffix("_seeds"), 0, b[4][cell][2]]
+		sown.append([id, cell, sow_id])
+		return ""
+
+	func crew_item_kg(item_id: String) -> float:
+		return 0.1 if item_id.ends_with("_seeds") else 0.2
+
+	func crew_store_add(id: int, item_id: String, count: int) -> int:
+		for b in stores:
+			if int(b[0]) == id:
+				var put: int = mini(count, int(b[4]))
+				b[4] = int(b[4]) - put
+				b[5][item_id] = int(b[5].get(item_id, 0)) + put
+				return put
+		return 0
+
+	func crew_pile_goods(_pile_id: int, at: Vector3, number: int, count: int, by: String) -> int:
+		goods.append([goods.size() + 900, at, number, count, by])
+		return goods.size() + 899
 
 	func crew_pile_release(id: int, at: Vector3, number: int, by: String) -> bool:
 		released.append([id, by, at, number])
@@ -235,6 +317,77 @@ func _init() -> void:
 	town.hire.work(0.01)
 	check(not town.hire.hired(town.staff["hw_0"]), "after 3 game days the contract ends")
 	town.staff["hw_0"]["paid_day"] = town._day(town._now())
+
+	# 6. Slice 2, "Work my garden" (G14_S2_FARM_HIRE_PLAN.md): finn hires hw_1 by the day.
+	hc = town.cfg.get("hire", {})
+	check(int(hc.get("garden_day_copper", 0)) == 20 and (hc.get("garden_days", []) as Array).map(func(n): return int(n)) == [1, 3], "the garden numbers load (20 a day, 1 or 3 days)")
+	town.staff["hw_1"]["paid_day"] = town._day(town._now())
+	items.coins[2] = 200
+	check(town.hire.talk(2, "hw_1", "ask_garden").contains("20 copper a game day") and town.hire.talk(2, "hw_1", "ask_garden").contains("3 days for 60 copper"), "he says the day price and the orders")
+	check(town.hire.talk(2, "hw_1", "gpay_2") == "I can't." and int(items.coins[2]) == 200, "a day count not on the list: refused")
+	check(town.hire.talk(2, "hw_1", "gpay_3").begins_with("Done") and int(items.coins[2]) == 140 and str(town.staff["hw_1"]["hired"]["kind"]) == "garden", "finn pays 60 for 3 days")
+	check(town.hire.talk(2, "hw_1", "pay_25").contains("garden") and int(items.coins[2]) == 140, "a log order on a garden contract: refused")
+	check(town.hire.talk(2, "hw_1", "cut").contains("not trees"), "cut trees on a garden contract: refused")
+	items._peer_pos[2] = Vector3(300.0, 10.0, 300.0)
+	check(town.hire.talk(2, "hw_1", "garden") == "I see no beds of yours here.", "no bed of his near: refused")
+	var cells: Array = []
+	for k in 12:
+		cells.append(["carrot" if k < 10 else "wheat", 3 if k != 9 else 2, Vector3(298.0 + float(k % 4), 10.0, 298.0 + float(floori(k / 4.0)))])
+	var far_cells: Array = [["turnip", 3, Vector3(308.0, 10.0, 306.0)]]
+	items.beds = [[70, "tilled_block", "finn", Vector3(300.0, 10.0, 300.0), cells], [71, "tilled_block", "ola", Vector3(302.0, 10.0, 302.0), [["carrot", 3, Vector3(302.0, 10.0, 302.0)]]], [72, "tilled_block", "town_3", Vector3(299.0, 10.0, 303.0), [["carrot", 3, Vector3(299.0, 10.0, 303.0)]]], [73, "small_garden_plot", "finn", Vector3(308.0, 10.0, 306.0), far_cells]]
+	check(town.hire.talk(2, "hw_1", "garden").contains("Put a chest"), "no store of his near: refused")
+	items.stores = [[80, "chest", "finn", Vector3(304.0, 10.0, 296.0), 140, {}]]
+	items._peer_pos[2] = Vector3(2000.0, 10.0, 0.0)
+	check(town.hire.talk(2, "hw_1", "garden").contains("too far from the town"), "outside the town's reserve: refused")
+	items._peer_pos[2] = Vector3(300.0, 10.0, 300.0)
+	check(town.hire.talk(2, "hw_1", "garden") == "I work your 2 beds here and put the crops in your chest.", "his 2 beds and chest: he works there (not ola's bed, not the town's)")
+	items.said.clear()
+	steps = 0
+	while steps < 30:
+		var gs: Vector2 = town.hire._spot(town.staff["hw_1"]["hired"])
+		npcs.npcs["hw_1"]["pos"] = Vector3(gs.x, 10.0, gs.y)
+		town.hire.work(1.0 / 30.0)
+		steps += 1
+	var f_cells: Array = items.beds[0][4]
+	check(str(f_cells[10][0]) == "wheat" and int(f_cells[10][1]) == 3 and items.said.filter(func(x): return str(x[1]).contains("no sickle")).size() == 1, "no sickle: the wheat stays, and he says so once")
+	check(int(f_cells[9][1]) == 2 and str(items.beds[1][4][0][0]) == "carrot" and str(items.beds[2][4][0][0]) == "carrot", "an unripe square metre, ola's bed and the town's bed are left")
+	check(items.sown.size() == 10 and str(f_cells[0][0]) == "carrot" and int(f_cells[0][1]) == 0, "each picked square metre is sown again from its own seed (%d)" % items.sown.size())
+	check(str(far_cells[0][0]) == "turnip" and int(far_cells[0][1]) == 0, "the far plot (out of reach of the first spot) is walked to and picked too")
+	var in_chest: int = (items.stores[0][5] as Dictionary).values().reduce(func(acc, n): return acc + int(n), 0)
+	check(int(items.stores[0][5].get("carrot", 0)) == 90 and in_chest == 140 and items.said.filter(func(x): return str(x[1]).contains("chest is full")).size() == 1, "a full basket (9 square metres) goes to the chest; the chest fills at 140 and he says so once (%s)" % str(items.stores[0][5]))
+	var carried: int = (town.staff["hw_1"]["hired"]["carry"] as Array).reduce(func(acc, r): return acc + int(r[1]), 0)
+	check(carried > 0, "a full chest: he keeps the rest (%d)" % carried)
+	items.stores[0][4] = 100
+	clock[0] += 2.0 * DAY + 3600.0
+	check(town.hire.talk(2, "hw_1", "home").contains("days I did not begin") and int(items.coins[2]) == 140 and not town.hire.hired(town.staff["hw_1"]), "'Go back' on day 3: no whole day left, nothing back")
+	check(int(items.stores[0][5].get("turnip", 0)) == 10 and items.goods.is_empty(), "at the end his basket goes into the chest")
+	town.staff["hw_1"]["paid_day"] = town._day(town._now())
+	check(town.hire.talk(2, "hw_1", "gpay_3").begins_with("Done") and int(items.coins[2]) == 80, "finn hires him for 3 days again")
+	check(town.hire.talk(2, "hw_1", "home").contains("days I did not begin") and int(items.coins[2]) == 120, "'Go back' on day 1: 2 whole days (40 copper) back")
+	town.staff["hw_1"]["paid_day"] = town._day(town._now())
+	town.hire.talk(2, "hw_1", "gpay_3")
+	items._peer_key.erase(2)
+	town.hire.work(0.01)
+	clock[0] += float(hc.get("away_h", 2.0)) * 3600.0 + 60.0
+	town.hire.work(0.01)
+	check(not town.hire.hired(town.staff["hw_1"]) and int(t.get("hire_credit", {}).get("finn", 0)) == 40, "a garden hire following a hirer off line ends after 2 game hours: the 2 days not begun (40 copper) wait for him (review #3056)")
+	items._peer_key[2] = "finn"
+	town.hire.work(0.01)
+	check(int(items.coins[2]) == 60 + 40, "back on line: he is paid the 40")
+	town.staff["hw_1"]["paid_day"] = town._day(town._now())
+	town.hire.talk(2, "hw_1", "gpay_1")
+	town.hire.talk(2, "hw_1", "garden")
+	town.staff["hw_1"]["hired"]["carry"] = [["carrot", 30]]
+	items.stores[0][4] = 0
+	clock[0] += DAY + 60.0
+	town.hire.work(0.01)
+	check(not town.hire.hired(town.staff["hw_1"]) and items.goods.size() == 1 and str(items.goods[0][4]) == "hire:finn" and int(items.goods[0][3]) == 30, "time up with a full chest: the rest goes on a pile by it, kept for him")
+	town.staff["hw_1"]["paid_day"] = town._day(town._now())
+	town.hire.talk(2, "hw_1", "gpay_1")
+	check(JSON.parse_string(JSON.stringify(town.staff["hw_1"]["hired"])) != null and not str(town.staff["hw_1"]["hired"]).contains("Object"), "the garden contract is plain values")
+	town.hire.end(town.staff["hw_1"], "")
+
+	town.staff["hw_0"]["paid_day"] = town._day(town._now())   # the clock moved on in sections 6 and 7
 	town.hire.talk(1, "hw_0", "pay_25")
 	town._dirty = true
 	town.save()

@@ -425,7 +425,7 @@
 							"goto": "advice"
 						},
 						{
-							"text": "Will you cut logs for me?",
+							"text": "Will you work for me?",
 							"goto": "hire_ask"
 						},
 						{
@@ -502,6 +502,10 @@
 							"goto": "hire_pay_50"
 						},
 						{
+							"text": "Work my garden.",
+							"goto": "hire_garden_ask"
+						},
+						{
 							"text": "Not now.",
 							"goto": "post"
 						}
@@ -543,6 +547,64 @@
 						}
 					]
 				},
+				"hire_garden_ask": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "ask_garden"
+						}
+					],
+					"choices": [
+						{
+							"text": "One day.",
+							"goto": "hire_gpay_1"
+						},
+						{
+							"text": "Three days.",
+							"goto": "hire_gpay_3"
+						},
+						{
+							"text": "Not now.",
+							"goto": "post"
+						}
+					]
+				},
+				"hire_gpay_1": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "gpay_1"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_gpay_3": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "gpay_3"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
 				"hire_orders": {
 					"text": "Yes?",
 					"choices": [
@@ -553,6 +615,10 @@
 						{
 							"text": "Cut trees here.",
 							"goto": "hire_cut"
+						},
+						{
+							"text": "Work my garden here.",
+							"goto": "hire_garden"
 						},
 						{
 							"text": "Go back to town.",
@@ -587,6 +653,24 @@
 					"effects": [
 						{
 							"hire": "cut"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_garden": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "garden"
 						}
 					],
 					"choices": [
