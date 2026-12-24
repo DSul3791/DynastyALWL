@@ -81,6 +81,11 @@ func _init() -> void:
 	check(_asks_funds(town.dialogue.trees.get("bk_tom", {})), "Tom offers \"How is Ashby doing?\" while the town is in debt")
 	town._debt_notice(t, true)
 	check(town.family.news_lines(t).filter(func(l): return str(l).contains("cannot pay wages")).size() == 1, "one news line, not one a day")
+	town._talk = {}   # the real town_talk.json: an in-debt Tom's first page fits the client's 9 choices (dialogue_view.gd MAX_CHOICES)
+	town._add_talk(town.staff["bk_tom"])
+	var tom_post: Array = town.dialogue.trees["bk_tom"]["nodes"]["post"]["choices"]
+	check(tom_post.size() <= 9 and str(tom_post.back().get("text", "")) == "Goodbye." and _asks_funds(town.dialogue.trees["bk_tom"]),
+		"in debt with the real talk file: Tom's first page has %d choices (9 at most), Goodbye last, the funds ask kept" % tom_post.size())
 	town._debt_notice(t, false)
 	check(not _asks_funds(town.dialogue.trees.get("bk_tom", {})) and town.family.news_lines(t).any(func(l): return str(l).contains("pays its wages again")), "wages paid again: the choice goes, the news says so")
 	print("test_town_broke_crew: %d failures" % failures)

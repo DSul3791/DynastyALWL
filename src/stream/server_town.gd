@@ -1133,8 +1133,8 @@ func _add_talk(rec: Dictionary) -> void:
 	var filled: Dictionary = _fill_talk(tree, str(rec.get("name", "")), str(t.get("name", "the town")))
 	filled["npc"] = str(rec["id"])
 	board.add_choices(str(rec.get("role", "")), filled)   # "I bring word from the job board." (and the keeper's hand-in)
-	TownNotice.add_choices(str(rec.get("role", "")), filled)   # Tom and Pax: "What is the town working on?" (F3)
-	admin_talk.add_choices(str(rec.get("role", "")), filled)   # Tom: "Show me the town ledger." and "Show me the work list.", an admin only
+	TownNotice.add_choices(str(rec.get("role", "")), filled)   # Pax: "What is the town working on?" (F3); Tom's follows "What does the town need?"
+	admin_talk.add_choices(str(rec.get("role", "")), filled)   # Tom: "Show me the town books." (the ledger and the work list), an admin only
 	var post: Dictionary = filled.get("nodes", {}).get("post", {})
 
 	if bool(t.get("in_debt", false)) and filled.get("nodes", {}).has("funds") and post.has("choices"):   # a town in debt: Tom and the keeper say so (S5)

@@ -90,7 +90,7 @@ static func _prio(job: Dictionary) -> int:
 	return int(job.get("prio", {"path": 0, "road": 1, "yard": 2, "haul": 3}.get(str(job.get("kind", "")), 9)))   # as ServerTown._order_ready
 
 
-# Tom's and Pax's choice (before "Goodbye."), for every player.
+# Tom's and Pax's choice, for every player: Pax before "Goodbye."; Tom after "What does the town need?" (his first page is full).
 static func add_choices(role: String, tree: Dictionary) -> void:
 	var node: Dictionary = tree.get("nodes", {}).get("post", {})
 
