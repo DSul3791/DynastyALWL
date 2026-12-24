@@ -111,7 +111,7 @@ func _init() -> void:
 	t.erase("defence")
 	t["wall_ring"]["blows"] = {}
 
-	# 1b. No player there: the town guards by the gate brace it (DEFEND_TOWN_PLAN hand-off); one knocked out does not; none brace with a player there.
+	# 1b. The town guards by the gate brace it (design/GATE_GUARDS_PLAN.md); one knocked out does not; with players, players count first.
 	var guards_npcs: GuardNpcs = GuardNpcs.new()
 	town.npcs = guards_npcs
 	town.staff["gd_1"] = {"id": "gd_1", "role": "guard"}
@@ -119,13 +119,28 @@ func _init() -> void:
 	town.staff["gd_w"] = {"id": "gd_w", "role": "worker"}
 	t["staff"] = ["gd_1", "gd_2", "gd_w"]
 	guards_npcs.npcs["gd_1"] = {"pos": Vector3(27.0, 10.0, 0.0)}
-	guards_npcs.npcs["gd_2"] = {"pos": Vector3(27.0, 10.0, 1.5), "out_s": 30.0}
+	guards_npcs.npcs["gd_2"] = {"pos": Vector3(28.0, 10.0, 1.5), "out_s": 30.0}
 	guards_npcs.npcs["gd_w"] = {"pos": Vector3(28.0, 10.0, 0.0)}
 	walls.hit_gate(t, 101)
 	check(is_equal_approx(float(t["wall_ring"]["blows"]["101"]), 0.5), "one guard by the gate (one knocked out, a worker is no guard): a blow counts 0.5")
 	guards_npcs.npcs["gd_2"].erase("out_s")
 	walls.hit_gate(t, 101)
 	check(is_equal_approx(float(t["wall_ring"]["blows"]["101"]), 0.5 + 1.0 / 3.0) and (t["defence"]["pts"] as Dictionary).is_empty(), "two guards: a blow counts 1/3; guards earn no thanks points")
+	guards_npcs.npcs["gd_2"]["out_s"] = 30.0
+	t["wall_ring"]["blows"] = {}
+	items.pos[1] = Vector3(29.0, 10.0, 0.0)
+	walls.hit_gate(t, 101)
+	check(is_equal_approx(float(t["wall_ring"]["blows"]["101"]), 1.0 / 3.0) and is_equal_approx(float(t["defence"]["pts"]["p1"][0]), 1.0 / 3.0), "a player beside a guard: a blow counts 1/3, the player gets his per-head share (%s)" % str(t["defence"]["pts"]))
+	guards_npcs.npcs["gd_2"].erase("out_s")
+	for p in [4, 5]:
+		items.pos[p] = Vector3(28.4, 10.0, 0.7 * float(p - 5))
+	t["wall_ring"]["blows"] = {}
+	t.erase("defence")
+	walls.hit_gate(t, 101)
+	check(is_equal_approx(float(t["wall_ring"]["blows"]["101"]), 0.25) and is_equal_approx(float(t["defence"]["pts"]["p1"][0]), 0.25), "three players and two guards: three count, the players first (%s)" % str(t["defence"]["pts"]))
+	for p in [1, 4, 5]:
+		items.pos.erase(p)
+	items.said.clear()
 	guards_npcs.npcs["gd_1"]["pos"] = Vector3(0.0, 10.0, 0.0)
 	guards_npcs.npcs["gd_2"]["pos"] = Vector3(0.0, 10.0, 2.0)
 	t["wall_ring"]["blows"] = {}

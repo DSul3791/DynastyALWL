@@ -84,15 +84,14 @@ func blow(t: Dictionary, g: Dictionary, have: float) -> float:
 	var near: Array = _inside(t).filter(func(p): return Vector2(p[1].x, p[1].z).distance_to(gate) <= float(dc.get("brace_m", 3.0)))
 	near.sort_custom(func(a, b): return Vector2(a[1].x, a[1].z).distance_to(gate) < Vector2(b[1].x, b[1].z).distance_to(gate))
 	near = near.slice(0, int(dc.get("brace_max", 3)))
+	var guards: int = _guards_at(t, gate, int(dc.get("brace_max", 3)) - near.size())   # the town guards by the gate brace too, after the players (design/GATE_GUARDS_PLAN.md)
+	var counts: float = 1.0 / (1.0 + near.size() + guards)
 
 	if near.is_empty():
-		var guards: int = _guards_at(t, gate)   # no player braces: the town guards by the gate do (DEFEND_TOWN_PLAN hand-off; no mend: weapon in hand, no hammer)
-		return 1.0 / (1.0 + guards)
-
-	var counts: float = 1.0 / (1.0 + near.size())
+		return counts   # guards only: no points, no mend (weapon in hand, no hammer), nobody to tell
 
 	for p in near:
-		_add(rec, int(p[0]), (1.0 - counts) / near.size())
+		_add(rec, int(p[0]), (1.0 - counts) / (near.size() + guards))   # a player's per-head share of what the bracers save
 
 	var mended: float = 0.0
 	var now: float = town._now()
@@ -112,15 +111,13 @@ func blow(t: Dictionary, g: Dictionary, have: float) -> float:
 	return counts - mended
 
 
-# The town guards standing (not knocked out) within gate_guard.brace_m of the gate, at most brace_max (the gate guards at night, town_walls.gd
-# gate_post). A guard braces as a player does (the same 1 / (1 + bracers)); he earns no thanks points (wages pay him).
-func _guards_at(t: Dictionary, gate: Vector2) -> int:
-	var w = _walls.get_ref()
-
-	if w == null or town.npcs == null:
+# The town guards standing (not knocked out) within brace_m of the gate, at most room (the gate guards at night, town_walls.gd gate_post). A
+# guard braces as a player does (the same 1 / (1 + bracers)); he earns no thanks points (wages pay him).
+func _guards_at(t: Dictionary, gate: Vector2, room: int) -> int:
+	if room <= 0 or town.npcs == null:
 		return 0
 
-	var reach: float = float(w.cfg().get("gate_guard", {}).get("brace_m", 4.0))
+	var reach: float = float(cfg().get("brace_m", 3.0))
 	var n: int = 0
 
 	for sid in t.get("staff", []):
@@ -132,7 +129,7 @@ func _guards_at(t: Dictionary, gate: Vector2) -> int:
 		if float(npc.get("out_s", 0.0)) <= 0.0 and Vector2(npc["pos"].x, npc["pos"].z).distance_to(gate) <= reach:
 			n += 1
 
-	return mini(n, int(cfg().get("brace_max", 3)))
+	return mini(n, room)
 
 
 # A bracer's mend: hammer in hand, a log in his pack, not in the last mend_s. The blows it takes off.
