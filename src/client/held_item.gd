@@ -1174,6 +1174,10 @@ func _is_other_tool() -> bool:
 	return (kind in ["tool", "weapon", "container"] or is_arrow) and not _is_spear() and not _is_torch() and not _is_knife() and not _is_axe()
 
 
+const SNOWBALL_GAP_MS := 500   # the server's THROW_COOLDOWN_MS: a faster click draws no ball the server refuses
+var _snowball_msec: int = -100000
+
+
 func _is_snowball() -> bool:
 	return bool(_inv.table.entry(held_id()).get("snowball", false))
 
@@ -1591,7 +1595,8 @@ func _placing_id() -> String:
 func mouse_button(button: int, pressed: bool) -> bool:
 	# A snowball (SNOWBALL_PLAN.md, 23 Dec 2026): left click throws it where the crosshair is; no aim hold, no jab, no strike.
 	if holding and _is_snowball():
-		if button == MOUSE_BUTTON_LEFT and pressed:
+		if button == MOUSE_BUTTON_LEFT and pressed and Time.get_ticks_msec() - _snowball_msec >= SNOWBALL_GAP_MS:
+			_snowball_msec = Time.get_ticks_msec()
 			_throw()
 
 		return button == MOUSE_BUTTON_LEFT
