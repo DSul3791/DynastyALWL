@@ -4568,6 +4568,10 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 			var b: Vector2 = points[k + 1]
 			jobs.append({"id": "%s_%s_%d" % [t["id"], key, k + 1], "kind": "road", "name": "%s section %d" % [name, section + 1], "a": [a.x, a.y], "b": [b.x, b.y],
 				"n": int(ceil(a.distance_to(b) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": rank * 100 + section, "after": path_ids, "lanes": rc.get("lanes_m", [0.0])})
+
+			if _far_piece(t, jobs.back()):
+				jobs.back()["prio"] = int(jobs.back()["prio"]) + int(rc.get("far_prio", 700))   # past the town: after the yard, hall, logging and mining
+
 			_order_ready(jobs.back())
 
 		section += 1
@@ -4608,6 +4612,7 @@ func _plan_logging_on(t: Dictionary, road: Dictionary, tag: String, from: int = 
 			"prio": base + k, "after": ["%s_%s_%d" % [t["id"], road["to"], k + 1]], "felled": 0, "empty": 0, "piles": {}, "pile_order": []})
 		_order_ready(jobs.back())
 
+	_far_roads_later(t)   # the far road pieces these orders wait on go just before them
 	_log(t, "Pax: logging along %s in %d pieces, the town's end first" % [road["name"], points.size() - 1 - from])
 
 
@@ -4671,6 +4676,8 @@ func _plan_mining_on(t: Dictionary, road: Dictionary, from: int) -> void:
 
 		jobs.append(job)
 		_order_ready(job)
+
+	_far_roads_later(t)   # the far road pieces these orders wait on go just before them
 
 
 # --- Drop-off sites (coordinator and Dave 21 Dec 2026, project chat: the miners need a place near the dig sites to pile rock, copper, iron, tin
@@ -8937,6 +8944,7 @@ func _plant_grid(t: Dictionary, job: Dictionary) -> Array:
 func _routines(t: Dictionary) -> void:
 	var now: float = _now()
 	var open: bool = false
+	_far_roads_later(t)
 
 	for job in t.get("jobs", []):
 		if str(job.get("kind", "")) != "log":
@@ -10293,7 +10301,7 @@ func _roads_done(t: Dictionary) -> bool:
 	var done: bool = true
 
 	for j in t.get("jobs", []):
-		if str(j.get("kind", "")) in ["road", "path"] and str(j.get("state", "")) != "done" and not bool(j.get("spur", false)) and not bool(j.get("street", false)) and not bool(j.get("parked", false)):
+		if str(j.get("kind", "")) in ["road", "path"] and str(j.get("state", "")) != "done" and not bool(j.get("spur", false)) and not bool(j.get("street", false)) and not bool(j.get("parked", false)) and not _far_piece(t, j):
 			done = false   # a spur (a mine's road; Lane A #2768: 36 days of town work waited on it), a side street (town_growth.gd, R-NPC-TOWN-BUILD-ORDER) or a parked piece never holds the land orders
 			break
 
@@ -10301,6 +10309,42 @@ func _roads_done(t: Dictionary) -> bool:
 		_board_memo["roads"] = done
 
 	return done
+
+
+# Dave's play test 24 Dec 2026 (live 15208: a month in, no yard, no hall, the funds gone, the crew idle): a main road runs out to the sea, the
+# fresh water and the mountains, up to scan.reach_m (2.5 km), two lanes at a hoe's pace, so all three took longer than the start funds last, and
+# roads first held the yard (the first income), the hall and the logging till then. Now only a road piece that starts within roads.town_m
+# (else the town's radius_m) of the flag holds the land orders; a farther piece goes after the town's own work (_plan_road: roads.far_prio on
+# its prio). The town's shape still comes first; the long ways out are built as the town earns.
+func _far_piece(t: Dictionary, job: Dictionary) -> bool:
+	if str(job.get("kind", "")) != "road" or not job.has("a"):
+		return false
+
+	var town_m: float = float(cfg.get("roads", {}).get("town_m", t.get("radius_m", cfg.get("radius_m", 200.0))))
+	return Vector2(float(job["a"][0]) - float(t.get("x", 0.0)), float(job["a"][1]) - float(t.get("z", 0.0))).length() > town_m
+
+
+# An older save's far road pieces keep their early prio: once a morning they move after the town's own work (_far_piece). A far piece that an
+# open log or mine order waits on goes just before that order instead (review #3063: else the mines past the town wait for the sea and river
+# roads). Also after new log or mine orders (_plan_logging_on, _plan_mining_on).
+func _far_roads_later(t: Dictionary) -> void:
+	var add: int = int(cfg.get("roads", {}).get("far_prio", 700))
+	var waits: Dictionary = {}   # road piece id: the lowest prio of an open log or mine order after it
+
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) in ["log", "mine"] and str(job.get("state", "")) != "done":
+			for id in job.get("after", []):
+				waits[str(id)] = mini(int(waits.get(str(id), int(job["prio"]))), int(job["prio"]))
+
+	for job in t.get("jobs", []):
+		if str(job.get("state", "")) == "done" or bool(job.get("street", false)) or bool(job.get("spur", false)) or not _far_piece(t, job):
+			continue
+
+		var want: int = int(waits[str(job["id"])]) - 1 if waits.has(str(job["id"])) else (int(job["prio"]) + add if int(job["prio"]) < add else int(job["prio"]))
+
+		if want != int(job["prio"]):
+			job["prio"] = want
+			_dirty = true
 
 
 # The order this worker holds, or the one it takes now: the free order with the lowest prio (the one it held yesterday first), else it helps
