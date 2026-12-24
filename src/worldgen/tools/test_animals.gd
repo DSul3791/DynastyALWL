@@ -65,7 +65,7 @@ func _init() -> void:
 
 		nums[n] = true
 
-	check(bad.is_empty() and not a.is_young(244) and a.is_young(102) and not a.is_young(99), "every species number is below 100 or 240 and up, once (wrong: %s)" % str(bad))
+	check(bad.is_empty() and not AnimalsScript.is_young(244) and AnimalsScript.is_young(102) and not AnimalsScript.is_young(99), "every species number is below 100 or 240 and up, once (wrong: %s)" % str(bad))
 
 	# Spawning: the player's share appears out of sight, never near. Where each one appears is noted on the tick it appears: a group's
 	# leader drifts and its mates follow (_group_target), so a group's homes move after it appears; the rule is where it is made.
