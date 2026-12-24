@@ -37,6 +37,27 @@ static func festival_mult(entry: Dictionary, game_s: float) -> float:
 	return float(_harvest.get("mult", 1.0))
 
 
+# The festival multiple on what a trader PAYS for `entry` (town audit 2 T3, 24 Dec 2026): festival_mult, but never so high that the pay
+# multiple `get_mult` (before demand and wear) times it reaches the cheapest any shelf asks on a normal day (coins.json min_sell x stock.supply_min,
+# less 0.0125, as the G12 port cap in server_trade.gd multipliers). So food bought off a shelf the day before never sells back at a gain on the
+# festival day; a player at a lower standing still gets the festival's raise up to that cap. What a trader ASKS keeps festival_mult.
+static var _floor_ask: float = -1.0
+
+
+static func festival_get_mult(entry: Dictionary, game_s: float, get_mult: float) -> float:
+	var f: float = festival_mult(entry, game_s)
+
+	if f <= 1.0 or get_mult <= 0.0:
+		return f
+
+	if _floor_ask < 0.0:
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/coins.json"))
+		var tc: Dictionary = parsed.get("trade", {}) if parsed is Dictionary else {}
+		_floor_ask = float(tc.get("min_sell", 1.05)) * float(tc.get("stock", {}).get("supply_min", 0.85)) - 0.0125
+
+	return clampf(_floor_ask / get_mult, 1.0, f)
+
+
 # The value multiple of `entry` in `season`: out of its own season (the row's "seasons", berries) stored fruit is worth `off_mult` times
 # its value, both what the trader pays and what he asks (Dave 2 Dec 2026: "if someone has stored fruit and will sell it off season he might
 # pay a little more but he will sell it for more also"; coins.json trade.off_season). 1.0 for anything without seasons.

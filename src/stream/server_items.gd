@@ -8815,6 +8815,22 @@ func crew_trap_set(item_id: String, at: Vector3, town_id: String) -> Dictionary:
 	return {"why": _crew_said if _crew_said != "" else "refused"}
 
 
+# The hunter takes up a set town trap `id` of town `town_id` by hand, as a player's take-down (_take_down: the kit back, the piece out of the
+# world; a pit trap that dug its pit gives no kit, its shovel used up). Town audit 22 Dec 2026 #4: a snare or pit inside the circle after the
+# town grows. The kit's number; 0 when it was taken up with no kit back; -1 when it is gone or not that town's trap.
+func crew_trap_take(id: int, town_id: String) -> int:
+	var it: Dictionary = _items.get(id, {})
+
+	if not _traps.is_snare(it) or str(it["struct"].get("owner", "")) != "town:" + town_id:
+		return -1
+
+	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
+	var kit: int = 0 if bool(it["struct"].get("dug", false)) else table.number_of(str(def.get("kit", "")))
+	_road_near.append(it["pos"])   # the players near it see it go
+	_remove_struct(id, it, def)
+	return maxi(kit, 0)
+
+
 # The hunter's check of a set town snare: the come-back roll for the time since the last look (as a player who comes back), then its whole
 # catch taken (the snare set again where it stands). The whole item's number, 0 for no catch, -1 when the snare is gone (taken or broken).
 func crew_snare_check(id: int) -> int:
