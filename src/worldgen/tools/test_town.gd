@@ -5812,6 +5812,7 @@ func _init() -> void:
 	_test_mine_hand_tool()
 	_test_road_rules()
 	_test_rock_seek()
+	_test_bridge_crossing()
 	_test_dig_pit()
 	_test_land_pay_in()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
@@ -5910,6 +5911,68 @@ func _test_road_rules() -> void:
 	check(stops.size() == 12 and absf(absf(float(stops[0][1])) - 6.0) < 0.01, "its stops every 5 m along the piece, 6 m out each side (%d)" % stops.size())
 	town._road_hauls(t)
 	check((t["jobs"] as Array).filter(func(j): return str(j["kind"]) == "haul").size() == 4, "a second call adds none")
+
+
+# R-NPC-TOWN-ROADS crossings (plan TOWN_ROADS_BRIDGES_PLAN.md D1, D2): a road with a 10 m river across its way crosses it at the narrowest,
+# shallowest place with a players' bridge order; a river too wide for a bridge ends the road.
+func _test_bridge_crossing() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	town.water_depth = func(p: Vector3): return 2.0 if p.x >= 1100.0 and p.x < 1110.0 else 0.0
+	var pts: Array = town._route(Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0), false, true)
+	check(town._route_cross.size() == 1, "one crossing found (%d)" % town._route_cross.size())
+
+	if town._route_cross.size() != 1:
+		return
+
+	var c: Dictionary = town._route_cross[0]
+	var k: int = int(c["k"])
+	check(absf(float(c["span"]) - 10.0) < 1.01 and (pts[k] as Vector2).x < 1100.0 and (pts[k + 1] as Vector2).x >= 1110.0 and absf((pts[k] as Vector2).y - 5000.0) < 3.0,
+		"it crosses straight over the 10 m river, bank to bank (%s to %s)" % [str(pts[k]), str(pts[k + 1])])
+	check((pts.back() as Vector2).distance_to(Vector2(1300.0, 5000.0)) < 1.0, "the road goes on to its place past the river")
+	var dry_ok: bool = true
+
+	for i in pts.size():
+		if i != k and i != k + 1 and i > 0:
+			dry_ok = dry_ok and ((pts[i] as Vector2).x < 1100.0 - 15.0 + 0.01 or (pts[i] as Vector2).x >= 1110.0 or (pts[i] as Vector2).x >= 1110.0 + 15.0 - 0.01)
+
+	check(dry_ok, "away from the crossing the road keeps off the water (%s)" % str(pts))
+	var t: Dictionary = {"id": "br", "x": 1000.0, "z": 5000.0, "radius_m": 200.0, "jobs": []}
+	var job: Dictionary = town._bridge_order(t, "br_fresh_4", "River Rd", pts[k], pts[k + 1], c, 103, ["br_fresh_3"])
+	check(str(job["kind"]) == "build" and bool(job["bridge"]) and str(job["bp"]) == "rustic_log_bridge_20" and int(job["yaw"]) == 270 and int(job["prio"]) == 103 and int(job["site"]) == -1,
+		"the bridge order: a rustic log bridge (20 m deck for the 14 m bank to bank), facing the far bank, the road piece's prio, its site laid when it starts (%s)" % str(job))
+	check(not town._waits_for_roads(t, job), "the bridge does not wait for the roads (the roads past it wait for the bridge)")
+	town.water_depth = func(p: Vector3): return 2.0 if p.x >= 1100.0 and p.x < 1140.0 else 0.0
+	town._route(Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0), false, true)
+	check(town._route_cross.is_empty(), "a 40 m river takes no bridge: no crossing, the road ends at the shore")
+	# Review #3073 must-fix 1: a lake 60 m across with dry ground beside it: the road goes round it, no bridge.
+	town.water_depth = func(p: Vector3): return 2.0 if p.x >= 1100.0 and p.x < 1160.0 and p.z >= 4960.0 and p.z < 5040.0 else 0.0
+	var round_pts: Array = town._route(Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0), false, true)
+	var round_dry: bool = true
+
+	for i in range(1, round_pts.size()):
+		var q: Vector2 = round_pts[i]
+		round_dry = round_dry and not (q.x >= 1100.0 - 15.0 and q.x < 1160.0 + 15.0 and q.y >= 4960.0 - 15.0 and q.y < 5040.0 + 15.0)
+
+	check(town._route_cross.is_empty() and (round_pts.back() as Vector2).distance_to(Vector2(1300.0, 5000.0)) < 1.0 and round_dry,
+		"a lake with dry ground beside it: the road goes round it, 15 m off the water, with no bridge (%s)" % str(round_pts))
+	# Review #3073 must-fix 2: a saved road that ended at the shore plans on over the river; every piece past the bridge waits for it.
+	town.water_depth = func(p: Vector3): return 2.0 if p.x >= 1100.0 and p.x < 1110.0 else 0.0
+	var ts: Dictionary = {"id": "ex", "x": 1000.0, "z": 5000.0, "radius_m": 200.0, "jobs": [], "log": [], "places": {"fresh": [1400.0, 5000.0, 400.0]},
+		"roads": [{"name": "River Rd", "to": "fresh", "heading": 0.0, "points": [[1000.0, 5000.0], [1080.0, 5000.0]]}]}
+	town._extend_crossing(ts)
+	var bridge_id: String = ""
+	var past: int = 0
+	var all_wait: bool = true
+
+	for jb in ts["jobs"]:
+		if bool(jb.get("bridge", false)):
+			bridge_id = str(jb["id"])
+		elif str(jb.get("kind", "")) == "road" and bridge_id != "":
+			past += 1
+			all_wait = all_wait and (jb["after"] as Array).has(bridge_id)
+
+	check(bridge_id != "" and past >= 2 and all_wait, "the saved road goes on over the river: a bridge, and every road piece past it waits for the bridge (%d pieces)" % past)
 
 
 # NPC same rules (Dave 23 Dec 2026): a miner's blow uses his own pick, the one _wear wears this step.
