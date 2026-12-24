@@ -1291,7 +1291,8 @@ func _ready() -> void:
 	dialogue.friend_gift_ready = func(peer, npc_id): return TownStanding.gift_ready(items, peer, str(npc_id), town_work.town_of(items.rep_town_of(str(npc_id))), town_work._day(town_work._now()))
 	dialogue.friend_gift = func(peer, npc_id):
 		var t: Dictionary = town_work.town_of(items.rep_town_of(str(npc_id)))
-		var said: String = TownStanding.gift(items, peer, str(npc_id), t, town_work._day(town_work._now()), town_work._wages_a_day(t) if not t.is_empty() else 0)
+		var said: String = TownStanding.gift(items, peer, str(npc_id), t, town_work._day(town_work._now()), town_work._wages_a_day(t) if not t.is_empty() else 0,
+			int(town_work.staff.get(str(npc_id), {}).get("traits", {}).get("generosity", 50)))   # G7 slice 6: generosity sets the count
 		town_work._dirty = true   # the gift book and the funds are in the town row
 		return said
 	items.player_attacked = func(peer, from: Vector3):
@@ -1304,9 +1305,11 @@ func _ready() -> void:
 
 		if not t.is_empty():
 			TownStanding.note_deed(t, items.key_of(peer), "town" if key.begins_with("town:") else key, int(points) > 0, town_work._day(town_work._now()))
+			TownStanding.share_deed(items, t, peer, key, int(points), town_work.family.spouse_of(t, key), town_work._day(town_work._now()))   # G7 slice 6: the spouse hears of it
 			town_work._dirty = true
 	dialogue.news = func(peer, npc_id):
-		var said: String = TownStanding.news_line(items, town_work.town_of(items.rep_town_of(str(npc_id))), peer, str(npc_id), town_work._day(town_work._now()))
+		var t: Dictionary = town_work.town_of(items.rep_town_of(str(npc_id)))
+		var said: String = TownStanding.news_line(items, t, peer, str(npc_id), town_work._day(town_work._now()), town_work.family.spouse_of(t, str(npc_id)) if not t.is_empty() else "")
 		if said != "":
 			town_work._dirty = true
 		return said
