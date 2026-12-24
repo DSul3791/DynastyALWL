@@ -491,6 +491,7 @@ func _walk(town, npcs, ids: Array) -> void:
 
 
 var startup_cfg: Dictionary = {}
+var quota_cfg: Dictionary = {}   # town.json quota, taken out in _make (_test_quota)
 var forage_cfg: Dictionary = {}   # town.json forage, taken out in _make (the food gatherer has its own test, _test_forage)
 
 
@@ -2567,6 +2568,51 @@ class ForageItems extends FakeGather:
 		return []
 
 
+# Quotas and the day's mode (Dave 24 Dec 2026: wood quota, then gathering, then a builders' day; TOWN_PLAN_REVIEW.md problem 6).
+func _test_quota() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var fi: FakeItems = FakeItems.new()
+	town.items = fi
+	town.cfg["quota"] = quota_cfg.duplicate(true)
+	town.cfg["quota"]["a_day"] = {"log": 2, "stick": 3}
+	town.cfg["quota"]["gather"] = ["stick"]
+	town.cfg["quota"]["days"] = 7
+	var t: Dictionary = {"id": "qt", "name": "Quota Town", "x": 20000.0, "z": 5000.0, "staff": [], "log": [], "funds_copper": 0, "works": [], "founded_unix": 1, "hall": null,
+		"centre": {"stone": [20000.0, 5000.0], "dir": 0.0},
+		"yard": {"x": 19980.0, "z": 5000.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": ["60"], "piles": {"7": 901, "60": 902}, "pile_order": ["7"]},
+		"jobs": [{"id": "qt_log1", "kind": "log", "state": "open", "workers": [], "after": [], "prio": 500, "piles": {"a": 903}},
+			{"id": "qt_hall", "kind": "build", "state": "open", "workers": [], "after": [], "prio": 300, "site": 77, "sites": [], "works": "hall"}]}
+	town.towns = [t]
+	fi.site_need = {"lumber": 12}   # the hall still needs 12 lumber: 2 logs
+	fi.piles = {901: 5, 902: 0, 903: 3}
+	check(town._log_stock(t) == 8, "logs: 5 on the yard + 3 on the roadside pile")
+	check(int(town._builds_need(t, 3).get("log", 0)) == 2, "12 lumber still needed: 2 logs (6 a log)")
+	town._quota_day(t)
+	check(str(t.get("quota_mode", "")) == "work" and (t["inventory"]["log"] as Array) == [8, 16] and (t["inventory"]["stick"] as Array) == [0, 21],
+		"logs 8 of 16 (2 for the hall + 7 days x 2): the loggers work (%s)" % str(t["inventory"]))
+	check(not town._quota_held(t, t["jobs"][0]), "the log order is not held")
+	fi.piles[901] = 20
+	town._quota_day(t)
+	var gather: Dictionary = (t["jobs"] as Array).filter(func(j): return str(j["id"]) == "qt_gather").front() if (t["jobs"] as Array).any(func(j): return str(j["id"]) == "qt_gather") else {}
+	check(str(t["quota_mode"]) == "gather" and town._quota_held(t, t["jobs"][0]) and not gather.is_empty() and not town._quota_held(t, gather),
+		"logs 23 of 16: the log order waits, the gather order opens")
+	check(town._gather_pick(t, gather) == "stick", "the gather order goes for sticks (0 of 21)")
+	check(town._over_quota(t, "log") == 7, "7 logs over quota go on Tom's sale")
+	fi.piles[902] = 21
+	town._quota_day(t)
+	check(str(t["quota_mode"]) == "build" and town._quota_held(t, t["jobs"][0]) and town._quota_held(t, gather) and not town._quota_held(t, t["jobs"][1]),
+		"all at quota with the hall open: a builders' day (log and gather wait, the build does not)")
+	check(town._gather_pick(t, gather) == "", "nothing under quota: nothing to gather")
+	t["jobs"][1]["state"] = "done"
+	town._quota_day(t)
+	check(str(t["quota_mode"]) == "gather", "no build open: no builders' day; the wood stays held")
+	fi.piles[901] = 1
+	fi.piles[903] = 0
+	town._quota_day(t)
+	check(str(t["quota_mode"]) == "work" and not town._quota_held(t, t["jobs"][0]) and town._quota_held(t, gather), "logs under quota again: the loggers cut, the gather order waits")
+
+
 # Foragers from day 1 (Dave 24 Dec 2026, TOWN_PLAN_REVIEW.md problem 9): two foragers before the yard, food only, to the camp larder by the
 # fire; meals from the camp piles first; the order moves to the yard once it is done.
 func _test_forage_day1() -> void:
@@ -4163,6 +4209,8 @@ func _make() -> Array:
 	forage_cfg = town.cfg.get("forage", {})
 	town.cfg.erase("forage")   # no food gatherer hired in the other checks (their staff and wage counts); _test_forage puts it back
 	town.cfg["pay"]["account"] = false   # cash wages in these checks (funds counts); the town account: test_town_account.gd
+	quota_cfg = town.cfg.get("quota", {})
+	town.cfg.erase("quota")   # no quota holds in the other checks (their logging); _test_quota puts it back
 	town.cfg["week_from_founding"] = false   # these checks count days off on the world's days; _test_week checks the town's own week
 	return [town, npcs]
 
@@ -5663,6 +5711,7 @@ func _init() -> void:
 	_test_plan_gate()
 	_test_forage()
 	_test_forage_day1()
+	_test_quota()
 	_test_trade_quarter()
 	_test_trades()
 	_test_bake()

@@ -10028,7 +10028,7 @@ func _gather_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 # goods on the yard, in the crates and on the piles by the fire. A good's quota = what the next quota.next_builds open build orders still
 # need of it (their sites' needs, parts as raw goods, lumber as logs) + quota.days days of quota.a_day. t.inventory = {good: [have, quota]}.
 # The day's mode (t.quota_mode): "work" while the logs are under quota; "gather" when the logs are at quota: the log orders wait and the
-# workers take the gather order (sticks, straw, plant fibre, stones, the shortest first, by hand onto the piles by the fire: _gather_hand,
+# workers take the gather order (quota.gather: sticks, straw, plant fibre, the furthest under quota first, by hand onto the piles by the fire: _gather_hand,
 # NPC same rules); "build" when the logs and every gathered good are at quota and a build order is open: a builders' day, the log and
 # gather orders wait and every worker takes the build orders. Logs over quota go on Tom's daily sale on top of sell_logs_a_day. ---
 
