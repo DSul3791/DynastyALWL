@@ -94,7 +94,7 @@ const ART_OVERRIDES := {
 	"preserved_damsons": {"shape": "dish", "color": "#4a2a50", "size": 1.0, "bits": ["pot"]},
 	"quince_paste": {"shape": "dish", "color": "#b05a28", "size": 1.0, "bits": ["pot"]},
 	"crab_apples": {"shape": "fruit", "color": "#7c9a34", "size": 0.55},
-	"stewed_berries": {"shape": "dish", "color": "#6a2a48", "size": 1.0, "bits": ["soup", "#8a3a5a", "#4a1a3a"]},
+	"stewed_berries": {"shape": "dish", "color": "#7a2040", "size": 1.0, "bits": ["pot"]},   # retired (#3046): a crock like Berry jam, no longer a soup bowl
 	"log_seat_kit": {"shape": "parcel", "color": "#6a4a2a", "size": 1.0, "bits": ["seat"]},
 	"stool_kit": {"shape": "parcel", "color": "#7a5a30", "size": 0.8, "bits": ["stool"]},
 	"bench_kit": {"shape": "parcel", "color": "#8a6a3a", "size": 1.0, "bits": ["plankbench"]},

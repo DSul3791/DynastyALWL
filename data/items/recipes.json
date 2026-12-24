@@ -2587,7 +2587,7 @@
 			"category": "Food and drink",
 			"needs": [
 				[
-					"crab_apples",
+					"apples",
 					2
 				],
 				[
@@ -6068,7 +6068,9 @@
 			],
 			"craft_s": 8.0,
 			"known": true,
-			"station": "campfire_pot"
+			"station": "campfire_pot",
+			"retired": true,
+			"note_retired": "Same as Berry compote (cook_berry_compote, any berries), so the craft list shows one row (review of #3046)."
 		},
 		"stew_blueberries": {
 			"number": 307,
@@ -6094,7 +6096,9 @@
 			],
 			"craft_s": 8.0,
 			"known": true,
-			"station": "campfire_pot"
+			"station": "campfire_pot",
+			"retired": true,
+			"note_retired": "Same as Berry compote (cook_berry_compote, any berries), so the craft list shows one row (review of #3046)."
 		},
 		"stew_blackberries": {
 			"number": 308,
@@ -6120,7 +6124,9 @@
 			],
 			"craft_s": 8.0,
 			"known": true,
-			"station": "campfire_pot"
+			"station": "campfire_pot",
+			"retired": true,
+			"note_retired": "Same as Berry compote (cook_berry_compote, any berries), so the craft list shows one row (review of #3046)."
 		},
 		"stew_strawberries": {
 			"number": 309,
@@ -6146,7 +6152,9 @@
 			],
 			"craft_s": 8.0,
 			"known": true,
-			"station": "campfire_pot"
+			"station": "campfire_pot",
+			"retired": true,
+			"note_retired": "Same as Berry compote (cook_berry_compote, any berries), so the craft list shows one row (review of #3046)."
 		},
 		"boil_eggs": {
 			"number": 310,
