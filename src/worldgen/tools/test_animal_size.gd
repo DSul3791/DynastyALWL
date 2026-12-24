@@ -169,7 +169,9 @@ func _init() -> void:
 	# 5. Records: a player's own kill of the biggest deer is told once; a smaller one is not; a trap kill counts for nothing.
 	said.clear()
 	items.trophy_kill(1, "deer", {"size": 1.10})
-	check(heard("the biggest on the island") == 1 and int(items.trophies.big.get("deer", [0])[0]) == 88, "5a. the first sized deer kill (88 kg) is the biggest, told to all")
+	var told_to: Array = said.filter(func(s): return str(s[1]).contains("the biggest on the island")).map(func(s): return int(s[0]))
+	told_to.sort()
+	check(told_to == [1, 2] and int(items.trophies.big.get("deer", [0])[0]) == 88, "5a. the first sized deer kill (88 kg) is the biggest, told once to each player (told to %s)" % str(told_to))
 	said.clear()
 	items.trophy_kill(2, "deer", {"size": 0.9})
 	check(heard("the biggest on the island") == 0 and int(items.trophies.big["deer"][0]) == 88, "5b. a smaller deer: no new record")

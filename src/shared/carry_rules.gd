@@ -236,7 +236,7 @@ static func live_count(inventory, table) -> int:
 
 # --- Animal size (TODO G10 slice 5, data/items/trophies.json "size"; plan fun-stuff/G10_S5_ANIMAL_SIZE_PLAN.md) ---
 # A wild adult of a size species weighs its carcass.json size_kg times this factor: two rolls 0..1 averaged, so most animals are near
-# average and a few are big or small (real herds). The animal row sends it as one byte (protocol 203).
+# average and a few are big or small (real herds). The animal row sends it as one byte (protocol 208).
 const SIZE_LOW := 0.85
 const SIZE_HIGH := 1.15
 

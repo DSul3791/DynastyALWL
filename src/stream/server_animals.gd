@@ -147,6 +147,7 @@ var _spawning_young: bool = false
 const CarryRules := preload("res://src/shared/carry_rules.gd")
 const TROPHIES_PATH := "res://data/items/trophies.json"
 var _size_species = null           # G10 slice 5: trophies.json size.species, read once (size_species)
+var _size_rng: RandomNumberGenerator = null   # G10 slice 5: the size rolls draw from their own generator, so the shared rng sequence (seeded tests, test_wolves) is unchanged
 const YOUNG_NUM := 100             # a young animal is sent as its species number + 100 (a calf, cub, fawn, piglet or foal: the client draws it smaller)
 const HIGH_NUM := 240              # species numbered 240 and up (bee_swarm, the big sea life) are never young: 100 to 239 is a young one (animal_view.gd is_young)
 var _spawn_acc: float = 0.0
@@ -410,7 +411,11 @@ func apply_size(id: int) -> void:
 	if is_young(int(a["num"])) or a.has("mother") or not size_species().has(str(a["sp"])):
 		return
 
-	var f: float = CarryRules.size_factor(rng.randf(), rng.randf())   # luck-exempt: how big a wild animal is born (two rolls averaged)
+	if _size_rng == null:
+		_size_rng = RandomNumberGenerator.new()
+		_size_rng.seed = rng.seed ^ 0x51ED   # from the server's seed (reading it does not move rng): a seeded run stays the same run
+
+	var f: float = CarryRules.size_factor(_size_rng.randf(), _size_rng.randf())   # luck-exempt: how big a wild animal is born (two rolls averaged)
 	a["size"] = f
 	a["hp"] = float(a["hp"]) * f
 
