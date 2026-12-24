@@ -911,6 +911,7 @@ func _trades_move_in(t: Dictionary) -> void:
 			rec = _hire(t, row)
 
 		rec["shop"] = w
+		_shelves_set.erase(str(t["id"]))   # the moved vendor's shelf switches off at the next tick, not at the next wage pay (review: refill from nothing till then)
 		_dirty = true
 
 		if row.has("order"):   # the trade's one order at its shop (the baker's "bake": TownTrades.bake_step)
@@ -1407,7 +1408,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 
 	if rec.has("vendor") and paid_today(str(rec["id"])):   # a vendor who moved into the town stocks her shop's shelf in person (town_restock.gd)
 		var t_shop: Dictionary = town_of(str(rec["town"]))
-		var stocking_v: Dictionary = TownRestock.plan(self, t_shop, rec, npc, TownRestock.shop_counter(self, t_shop, rec))
+		var stocking_v: Dictionary = TownRestock.plan(self, t_shop, rec, npc)   # her shop counter is looked up only when there is work
 
 		if not stocking_v.is_empty():
 			return stocking_v
@@ -1738,13 +1739,14 @@ func _innkeeper_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 # T5 inn rows from the trades (Town_Trades_Design.md 7.2, Dave approved the build 22 Dec 2026). Once a game hour: an inn row
 # (inn_staff.rows) is town-made when the town has staff of its trade and the larder (the yard piles and the warehouse crates) holds a batch
-# (a "fire" row also needs fuel: _inn_fuel_ok). In an hour when an innkeeper is on shift in the inn, a town-made row stops refilling from
-# nothing on each innkeeper's shelf and gets rows_a_hour batches due; the others refill as before, so no shelf stands empty while a trade, its
-# goods or the cook are missing. The innkeeper cooks the due batches in person (Dave's rule: NPCs act in person; _inn_cook_plan): he walks to
+# (a "fire" row also needs fuel: _inn_fuel_ok). In an hour when an innkeeper is on shift in the inn, a town-made row gets rows_a_hour batches
+# due. No row of his shelf refills from nothing (NPC same rules item 9): the others get only what he carries in from the yard or buys at an
+# outside seller's stall (town_restock.gd), and stand empty without them. The innkeeper cooks the due batches in person (Dave's rule: NPCs act in person; _inn_cook_plan): he walks to
 # the row's station in the inn's kitchen (the food preparation table or the fireplace with its cooking crane), takes the needs and the fuel
 # from the town's stock there, works the row's craft time (the player recipe's craft_s on the game clock) and puts the batch on his shelf.
 # Thread picks, open to Dave: the innkeeper cooks (the design names the trade; T2 and T4 can move that), the inn fireplace also bakes the bread
-# and the pie, water is free, the walk to the yard is not drawn, and no money moves (the larder and the inn are both the town's).
+# and the pie, water is free, the walk to the yard is not drawn, and no money moves for the cooked rows (the larder and the inn are both the
+# town's; an outside buy is paid from the inn's purse).
 var _inn_rows_hour: Dictionary = {}   # town id -> the game hour of its last feed_inn_rows
 var _shelves_set: Dictionary = {}   # town id -> true once its moved vendors' shelf switches are set since start (not saved; review #2832)
 

@@ -9,10 +9,13 @@ extends RefCounted
 #   (the coin goes into the seller's purse), walks back and puts it on the shelf.
 # Static functions; `town` is the ServerTown node, `t` its town record, `rec` the shopkeeper's staff record (his shop id is rec.id).
 # rec.restock: {"state": "yard"|"buy"|"back", "rows": {item: count}, "got": {item: count}, "seller": id, "from": s, "skip": day}.
-# Shortcuts: the load is not drawn; players' sales stalls are not visited (their stall has no walk spot here yet).
+# rec.shelf_hold: {item: count} he carries that did not fit the shelf (it filled meanwhile); it goes on with his next load.
+# Shortcuts: the load is not drawn; players' sales stalls are not visited (their stall has no walk spot here yet); only the yard's piles
+# are taken from (the warehouse crates wait for a walk to the warehouse).
 
 const CarryRules := preload("res://src/shared/carry_rules.gd")
 const TownTrades := preload("res://src/stream/town_trades.gd")
+const GAME_S_A_REAL_S := 24.0   # the game clock: 24 game seconds a real second
 
 
 # Where the moved vendor `rec` serves: the "at" spot of the built works of his trade (the gatherer's shop, the baker's shop). INF when none.
@@ -25,28 +28,41 @@ static func shop_counter(town, t: Dictionary, rec: Dictionary) -> Vector3:
 
 
 # The shopkeeper's restock plan this tick: a walk goal, work at a spot, or {} (nothing to do now).
-static func plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary, counter: Vector3) -> Dictionary:
+# counter: his shop counter; INF for a moved vendor: shop_counter, looked up only when there is work.
+static func plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary, counter: Vector3 = Vector3.INF) -> Dictionary:
 	var trade = town.trade
 	var id: String = str(rec["id"])
 
-	if trade == null or not trade.has_method("pay_out") or counter == Vector3.INF or not trade.has_shop(id):
+	if trade == null or not trade.has_method("pay_out") or not trade.has_shop(id):
 		return {}
 
 	var today: int = town._day(town._now())
 	var rs: Dictionary = rec.get("restock", {})
 
 	if rs.is_empty():
-		if int(rec.get("restock_day", -1)) == today:
-			return {}
+		if int(rec.get("restock_day", -1)) == today or not town.on_shift(town._now(), t):
+			return {}   # once a day, in the work hours (the sellers' stalls are open then)
 
 		rec["restock_day"] = today
 		rs = _pick(town, t, rec, npc)
+		var hold: Dictionary = rec.get("shelf_hold", {})
+
+		if not hold.is_empty():
+			rec.erase("shelf_hold")
+			rs = rs if not rs.is_empty() else {"state": "back", "rows": {}}
+			rs["got"] = hold.duplicate()   # what he still carries goes with this load
 
 		if rs.is_empty():
 			return {}
 
 		rec["restock"] = rs
 		town._dirty = true
+
+	if counter == Vector3.INF:
+		counter = shop_counter(town, t, rec)
+
+	if counter == Vector3.INF:
+		return {}
 
 	if int(rs.get("skip", -1)) == today:
 		return {}
@@ -74,7 +90,7 @@ static func _pick(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dict
 		if room <= 0:
 			continue
 
-		var held: int = town._yard_count(t, str(item))
+		var held: int = town._pile_count(t, str(item)) if t.get("yard", {}).has("half_l") else 0
 
 		if held - keep > 0 and t.get("yard", {}).has("half_l"):
 			yard_rows[str(item)] = mini(held - keep, room)
@@ -84,14 +100,20 @@ static func _pick(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dict
 	if not yard_rows.is_empty():
 		return {"state": "yard", "rows": yard_rows, "got": {}}
 
-	var reach: float = float(town.cfg.get("startup", {}).get("sell_reach_m", 1500.0))
+	var walk_m: float = float(town.cfg.get("tools", {}).get("store_walk_s", 14400.0)) / GAME_S_A_REAL_S * 1.6 * 0.8
+	var reach: float = minf(float(town.cfg.get("startup", {}).get("sell_reach_m", 1500.0)), walk_m)   # no seller farther than the walk's give-up time covers (review)
+	var sellers: Array = town.cfg.get("sell_to", [])
+	var purse: int = int(trade.purse_of(id))
 
 	for item in buy_rows:
 		for offer in trade.town_item_offers(item):
 			var seller: String = str(offer[0])
 
-			if seller.begins_with("stall:") or town.staff.has(seller):
-				continue   # a player's stall (no walk spot yet), or a vendor who moved into a town: no outside seller
+			if not sellers.has(seller) or town.staff.has(seller):
+				continue   # the outside sellers only (Tom's sell_to: the beach and caravan vendors), never one who moved into a town
+
+			if int(offer[3]) > trade.shelf_room(id, item) or int(offer[2]) > purse:
+				continue   # a lot bigger than the shelf's room, or more than the purse holds: no trip for nothing
 
 			var at: Vector3 = town._stall_of(seller)
 
@@ -184,9 +206,11 @@ static func _at_yard(town, t: Dictionary, rec: Dictionary, npc: Dictionary, rs: 
 	rs.erase("from")
 	var got: Dictionary = rs["got"]
 
+	var keep: int = int(town.cfg.get("trades", {}).get("shelf_keep", 20))
+
 	for item in rs["rows"]:
-		var n: int = _fits(town, rec, got, str(item), int(rs["rows"][item]))
-		var took: int = town._yard_take(t, str(item), n) if n > 0 else 0
+		var n: int = _fits(town, rec, got, str(item), mini(int(rs["rows"][item]), town._pile_count(t, str(item)) - keep))   # the yard may have been used meanwhile: shelf_keep stays
+		var took: int = town._pile_take(t, str(item), n) if n > 0 else 0
 
 		if took > 0:
 			got[str(item)] = int(got.get(str(item), 0)) + took
@@ -257,17 +281,10 @@ static func _at_shop(town, t: Dictionary, rec: Dictionary, npc: Dictionary, rs: 
 			left[str(item)] = int(got[item]) - put   # the shelf filled meanwhile (the innkeeper cooked): he keeps the rest until it has room
 
 	town._dirty = true
+	rec.erase("restock")
 
 	if not left.is_empty():
-		rs["got"] = left
-
-		if not put_any:
-			rs["skip"] = town._day(town._now())   # no room today: he tries again tomorrow
-			return {}
-
-		return {"work": true, "face": counter}
-
-	rec.erase("restock")
+		rec["shelf_hold"] = left   # he keeps it and brings it with his next load; the other rows are not held up (review)
 
 	if put_any:
 		rec.erase("restock_day")   # a carry-limited trip: he looks again (bounded by the shelf's room and the yard's spare)

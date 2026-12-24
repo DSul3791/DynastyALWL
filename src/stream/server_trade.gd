@@ -751,18 +751,22 @@ func add_shop(npc_id: String, row: Dictionary) -> void:
 
 
 # T5 inn rows (Town_Trades_Design.md 7.2): the refill switch of one shelf row. Off: the row restocks only from goods made in town
-# (shelf_add). The shelf is brought up to date first, so the time before the switch restocks at the old rate.
+# (shelf_add). Switched on: the shelf is brought up to date first, so the time before restocks at the old rate (none). Switched off: no refill for
+# the time before either, so a restart (switches not saved) grants nothing.
 func set_refill(npc_id: String, item_id: String, on: bool) -> void:
 	if not has_shop(npc_id):
 		return
 
-	_refresh(npc_id)
 	var off: Dictionary = _shops[npc_id].get("no_refill", {})
+
+	if not on:
+		off[item_id] = true   # off first: the time since the last look gets no refill either (the switch is not saved: a restart sets it again)
+		_shops[npc_id]["no_refill"] = off
+
+	_refresh(npc_id)
 
 	if on:
 		off.erase(item_id)
-	else:
-		off[item_id] = true
 
 	_shops[npc_id]["no_refill"] = off
 

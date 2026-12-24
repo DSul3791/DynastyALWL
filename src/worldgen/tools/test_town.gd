@@ -3147,6 +3147,96 @@ func _test_trades() -> void:
 	check(npcs.npcs.has("kesska") and not npcs.npcs["kesska"].has("town") and not bool(npcs.npcs["kesska"]["placed"]), "the admin reset: Kesska goes back to the beach, her NPC kept (review #2824)")
 
 
+# Noon of the first work day from the clock on (TownRestock stocks only in the work hours of a work day).
+func _work_noon(town, t: Dictionary) -> float:
+	var at: float = floorf(clock / DAY) * DAY + 12.0 * 3600.0
+
+	for _d in 14:
+		if town.on_shift(at, t):
+			return at
+
+		at += DAY
+
+	return at
+
+
+class InnBuyTrade extends InnTrade:
+	var purse: Dictionary = {"ib_k": 30, "ib_hob": 0}
+	var stock: Dictionary = {"ib_hob": {"cheese": 2}}
+
+	func _init() -> void:
+		_shops = {"ib_k": {"stock": ["cheese", "fruit_juice"]}}
+
+	func pay_out(id: String, copper: int) -> bool:
+		if int(purse.get(id, 0)) < copper:
+			return false
+
+		purse[id] = int(purse[id]) - copper
+		return true
+
+	func pay_in(id: String, copper: int) -> void:
+		purse[id] = int(purse.get(id, 0)) + copper
+
+	func purse_of(id: String) -> int:
+		return int(purse.get(id, 0))
+
+	func shelf_most(_id: String, _item: String) -> int:
+		return 6
+
+	func stock_of(id: String, item: String) -> int:
+		return int(shelf.get(item, 0)) if id == "ib_k" else int(stock.get(id, {}).get(item, 0))
+
+	func town_item_offers(item: String) -> Array:
+		return [["ib_hob", item, 5, 1]] if stock_of("ib_hob", item) > 0 else []
+
+	func town_buy(id: String, item: String, copper: int, count: int = 1) -> bool:
+		if stock_of(id, item) < count:
+			return false
+
+		stock[id][item] = int(stock[id][item]) - count
+		purse[id] = int(purse.get(id, 0)) + copper
+		return true
+
+
+# NPC same rules item 9: the inn's cheese has no maker in town. The innkeeper buys it in person at an outside seller's stall with the inn's
+# purse; no seller in reach, or an empty purse: no trip, and the row stays empty (no refill from nothing).
+func _test_inn_restock() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var npcs = made[1]
+	var ibt := InnBuyTrade.new()
+	town.items = RowItems.new()
+	town.trade = ibt
+	town.cfg["sell_to"] = (town.cfg.get("sell_to", []) as Array) + ["ib_hob"]
+	var t: Dictionary = {"id": "ib", "staff": ["ib_k"], "jobs": [], "log": [], "funds_copper": 0, "works": [], "inn": {"state": "built", "anchor": [300.0, 10.0, 200.0], "yaw": 90.0}}
+	town.towns = [t]
+	town.staff = {"ib_k": {"id": "ib_k", "town": "ib", "role": "innkeeper", "name": "Bram", "slot": 0}}
+	npcs.add_town_npc("ib_k", "Bram", "innkeeper", "", Vector3.ZERO)
+	var bram: Dictionary = npcs.npcs["ib_k"]
+	var rec: Dictionary = town.staff["ib_k"]
+	var counter: Vector3 = town._inn_spot(t, town.cfg["inn_staff"]["work_at"])
+	bram["pos"] = counter
+	ibt.room = {"cheese": 6, "fruit_juice": 6}
+	clock = _work_noon(town, t)
+	check(TownRestock.plan(town, t, rec, bram, counter).is_empty() and not rec.has("restock"), "no outside seller at a stall: no trip; the cheese row stays empty")
+	npcs.npcs["ib_hob"] = {"id": "ib_hob", "pos": counter + Vector3(0.0, 0.0, 40.0), "placed": true}
+	var stall: Vector3 = town._stall_of("ib_hob")
+	rec.erase("restock_day")
+	var go: Dictionary = TownRestock.plan(town, t, rec, bram, counter)
+	check(go.has("goal") and Vector2(go["goal"].x - stall.x, go["goal"].z - stall.z).length() < 0.1, "a seller at his stall: the innkeeper walks there (%s)" % str(go))
+	bram["pos"] = stall
+	TownRestock.plan(town, t, rec, bram, counter)
+	check(int(ibt.purse["ib_k"]) == 20 and int(ibt.purse["ib_hob"]) == 10 and int(ibt.stock["ib_hob"]["cheese"]) == 0 and ibt.shelf.is_empty(),
+		"he buys the seller's 2 cheese for 10 copper from the inn's purse; the 3rd lot is not there, so its coin comes back (%s)" % str(ibt.purse))
+	bram["pos"] = counter
+	TownRestock.plan(town, t, rec, bram, counter)
+	check(int(ibt.shelf.get("cheese", 0)) == 2 and not rec.has("restock"), "at his counter the 2 cheese go on the shelf (%s)" % str(ibt.shelf))
+	ibt.stock["ib_hob"]["cheese"] = 4
+	ibt.purse["ib_k"] = 3
+	rec.erase("restock_day")
+	check(TownRestock.plan(town, t, rec, bram, counter).is_empty() and not rec.has("restock"), "a purse under the price: no trip for nothing")
+
+
 class ShelfTrade extends RefCounted:
 	var _shops: Dictionary = {"marga": {"stock": ["flour", "trail_bread"]}}
 	var off: Dictionary = {}
@@ -3181,6 +3271,9 @@ class RestockTrade extends ShelfTrade:
 
 	func pay_in(id: String, copper: int) -> void:
 		purse[id] = int(purse.get(id, 0)) + copper
+
+	func purse_of(id: String) -> int:
+		return int(purse.get(id, 0))
 
 	func shelf_room(_id: String, item: String) -> int:
 		return maxi(5 - int(shelf.get(item, 0)), 0)
@@ -3281,6 +3374,8 @@ func _test_bake() -> void:
 	TownTrades.stock_shelves(town, t)
 	check(bool(shelf.off.get("flour", false)) and bool(shelf.off.get("trail_bread", false)) and bool(shelf.off.get("salt", false)) and shelf.shelf.is_empty() and town._yard_count(t, "flour") == 27,
 		"Marga's shelf: no row refills from nothing; nothing moves from afar (%s, %s, yard %d)" % [str(shelf.off), str(shelf.shelf), town._yard_count(t, "flour")])
+	town.cfg["sell_to"] = (town.cfg.get("sell_to", []) as Array) + ["rs_hob"]
+	clock = _work_noon(town, t)   # she stocks her shelf in the work hours of a work day
 	var marga: Dictionary = town.npcs.npcs.get("marga", {})
 	var counter: Vector3 = TownRestock.shop_counter(town, t, rec)
 	var goods_at: Vector3 = town._goods_spot(t["yard"], 0)
@@ -4825,6 +4920,7 @@ func _init() -> void:
 	_test_inn_rows()
 	_test_tool_care()
 	_test_knock_out()
+	_test_inn_restock()
 	_test_tanner()
 	_test_start_funds()
 	_test_raids()
