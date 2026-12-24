@@ -32,7 +32,7 @@ static func lines(town, t: Dictionary) -> Array:
 	builds.sort_custom(func(x, y): return _stuck(town, x) < _stuck(town, y) or (_stuck(town, x) == _stuck(town, y) and _prio(x) < _prio(y)))   # a parked or held building after the ones going up
 
 	if not builds.is_empty():
-		out.append("Building now: %s%s." % [_name(builds[0]), _pieces(builds[0])])
+		out.append("%s: %s%s." % ["Building paused" if _stuck(town, builds[0]) == 1 else "Building now", _name(builds[0]), _pieces(builds[0])])   # every building parked or held: said so
 
 		if builds.size() > 1:
 			out.append("Next: %s." % _name(builds[1]))

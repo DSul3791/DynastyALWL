@@ -64,7 +64,11 @@ func _init() -> void:
 	t["jobs"][1]["built_n"] = 2
 	t["jobs"][1]["parked"] = true
 	check(str(Notice.lines(town, t)[1]).begins_with("Building now: the inn") and str(Notice.lines(town, t)[2]) == "Next: the town hall.", "a parked building goes after the one going up (%s)" % str(Notice.lines(town, t)))
+	t["jobs"][2]["day_hold"] = today   # the inn held today as well
+	check(str(Notice.lines(town, t)[1]) == "Building paused: the town hall (2 of 6 pieces).", "every building parked or held: paused (%s)" % str(Notice.lines(town, t)[1]))
 	t["jobs"][1].erase("parked")
+	check(str(Notice.lines(town, t)[1]).begins_with("Building now: the town hall") and str(Notice.lines(town, t)[2]) == "Next: the inn.", "a building held today goes after the one going up")
+	t["jobs"][2].erase("day_hold")
 	var road_only: Dictionary = {"id": "nt", "name": "Riverholt", "jobs": [{"id": "nt_road1", "kind": "road", "prio": 401}], "staff": [], "works": []}
 	check(str(Notice.lines(town, road_only)[1]) == "Work now: the road to the storage yard.", "an order with no name: words for it")
 
