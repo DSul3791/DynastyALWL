@@ -3195,6 +3195,9 @@
    "color": "#8a8a8a",
    "size": 1.0
   },
+  "berry_jam": {"shape": "dish", "color": "#7a2040", "size": 1.0, "bits": ["pot"]},
+  "berry_pie": {"shape": "dish", "color": "#c89040", "size": 1.0, "bits": ["pie", "#8a2a4a"]},
+  "berry_tart": {"shape": "dish", "color": "#d8a050", "size": 0.8, "bits": ["pie", "#6a2a5a"]},
   "plum_jam": {
    "shape": "chunk",
    "color": "#8a8a8a",
@@ -5905,6 +5908,11 @@
   "unripe_pomegranates": {
    "shape": "fruit",
    "color": "#a77a7a",
+   "size": 1.0
+  },
+  "apples": {
+   "shape": "fruit",
+   "color": "#b8302a",
    "size": 1.0
   }
  }
