@@ -211,6 +211,18 @@ class FakeItems:
 	func crew_item_pos(id: int) -> Vector3:
 		return wagon_pos if id == 777 else Vector3.INF
 
+	func crew_refind(id: int, _kind: String, _town: String, _near: Vector3, _r: float, _built: int = -1) -> int:
+		if crew_item_pos(id) != Vector3.INF:
+			return id
+
+		return 777 if _kind == "small_wagon" and wagon_pos != Vector3.INF else -1   # the town wagon under its new id after a "restart"
+
+	func crew_item_kind(_id: int) -> String:
+		return ""
+
+	func crew_bp_kind(bp: String) -> String:
+		return "small_wagon" if bp == "small_wagon" else ""
+
 	func crew_item_kg(item: String) -> float:
 		return 2.0 if item == "stone" else 10.0
 
@@ -801,6 +813,15 @@ class BarTrade:
 		stock[item_id] = int(stock.get(item_id, 0)) - k
 		taken.append(item_id)
 		return k
+
+
+# Perf audit 0004: on the server Tom and Pax plan once each plan_every_ms (50), not every frame; tests keep 0 (every tick).
+func _test_plan_gate() -> void:
+	var town = _make()[0]
+	check(town.plan_gate(0) and town.plan_gate(0), "plan_every_ms 0: every tick plans")
+	town.plan_every_ms = 50
+	var opens: Array = [town.plan_gate(1000), town.plan_gate(1010), town.plan_gate(1049), town.plan_gate(1050), town.plan_gate(1060), town.plan_gate(1101)]
+	check(opens == [true, false, false, true, false, true], "plan_every_ms 50: the gate opens once each 50 ms (%s)" % str(opens))
 
 
 func _test_evening() -> void:
@@ -2130,6 +2151,7 @@ func _test_forage() -> void:
 	town.cfg["forage"]["kinds"] = ["food", "stone"]
 	t["works"] = ["handcart"]
 	t["handcart"] = {"state": "built", "id": 777}
+	fi.wagon_pos = Vector3(19980.0, 10.0, 5000.0)   # the handcart stands (the fake's world id 777)
 	job.erase("none_day")
 	fi.loose = {901: ["stone", Vector3(19995.0, 10.0, 5000.0), 30]}
 	npc["pos"] = Vector3(19980.0, 10.0, 5000.0)
@@ -2800,6 +2822,8 @@ func _init() -> void:
 	check(town.admin_act("admin", Vector3(3500.0, 0.0, 1000.0)).begins_with("No town flag"), "a flag whose land would overlap is refused")
 	check(town.towns.size() == 1, "still one town")
 	check(town.set_hall(town.towns[0], Vector3(1300.0, 0.0, 1000.0)).begins_with("The town hall must stand"), "hall outside the circle refused")
+	var early_hall: String = town.admin_act("admin", Vector3(1020.0, 0.0, 1010.0))
+	check(early_hall.contains("Pax plans the work when the manager has hired him") and town.towns[0]["hall"] != null, "the admin override: a press before Pax has his centre sets the hall at once: %s" % early_hall)
 	clock += 1800.0
 	town.tick(1.0)
 	check(town.staff.size() == 1, "no planner after half an hour")
@@ -2814,11 +2838,8 @@ func _init() -> void:
 	check(women.all(func(r): return str(r["body"]) == "body_2" and str(r["hair"]) != "" and not (town.cfg["worker_names"] as Array).has(str(r["name"]))), "a woman: Body B, her own hair, a woman's name")
 	var her_row: Array = npcs.roster().filter(func(row): return str(row[0]) == str(women[0]["id"]))[0]
 	check(her_row.size() >= 8 and str(her_row[6]) == "body_2" and str(her_row[7]) == str(women[0]["hair"]), "the roster sends her body and hair %s" % str(her_row))
-	check((town.towns[0]["jobs"] as Array).size() == 4 and not town.towns[0].has("yard"), "before the hall: Pax's four centre path orders only")
-	var far_said: String = town.admin_act("admin", Vector3(1150.0, 0.0, 1000.0))
-	check(far_said.contains("Pax picked the hall site at 1034, 1000") and town.towns[0]["hall"] == null, "a press far from Pax's hall site shows the site: %s" % far_said)
-	var said: String = town.admin_act("admin", Vector3(1020.0, 0.0, 1010.0))
-	check(said.contains("town hall set") and said.contains("Pax put the storage yard"), "the hall is set and Pax plans: %s" % said)
+	check(town.towns[0].has("centre") and town.towns[0].has("yard") and is_equal_approx(float(town.towns[0]["hall"]["x"]), 1020.0) and is_equal_approx(float(town.towns[0]["hall"]["z"]), 1010.0),
+		"Pax plans the yard for the admin's hall and never moves it (%s)" % str(town.towns[0]["hall"]))
 	check(npcs.npcs.size() >= 5 and npcs.npcs.has("town_1_npc1"), "staff walk as NPCs")
 	var tom: Dictionary = town.staff["town_1_npc1"]
 	check((tom["traits"] as Dictionary).size() == 7, "seven traits stored")
@@ -2838,6 +2859,36 @@ func _init() -> void:
 	town.tick(1.0)
 	check(town.paid_today("town_1_npc1") and not town.paid_today("town_1_npc5"), "funds ran out: the first staff are paid, the last are not")
 	check(str(town.towns[0]["log"].back()[2]).contains("unpaid"), "the day's log names the unpaid")
+
+	# Town founding review S5: a broke town's founding crew (Tom, Pax, the workers) makes the morning's stone tools unpaid; a miner stays home.
+	var t_b: Dictionary = town.towns[0]
+	var t_snap: Dictionary = t_b.duplicate(true)   # this block's pay day must not change the checks after it: all put back at its end
+	var staff_snap: Dictionary = town.staff.duplicate(true)
+	town.cfg["startup"] = startup_cfg
+	t_b["startup"] = true
+	town.staff["town_1_m9"] = {"id": "town_1_m9", "town": "town_1", "name": "Dag", "role": "miner", "wage_copper": 20, "paid_day": -1, "slot": 9}
+	(t_b["staff"] as Array).append("town_1_m9")
+	t_b["funds_copper"] = 50
+	var was_b: float = clock
+	clock += DAY
+
+	while not town._work_day(clock, t_b):
+		clock += DAY
+
+	town.tick(1.0)
+	check(town._broke_crew(town.staff["town_1_npc5"]) and not town.paid_today("town_1_npc5") and not town._broke_crew(town.staff["town_1_m9"]), "broke: the unpaid worker makes tools; the unpaid miner stays home")
+	check(not town._broke_crew(town.staff["town_1_npc1"]), "Tom was paid: a normal day")
+	check((t_b["log"] as Array).any(func(r): return str(r[2]).contains("the founding crew makes stone tools")), "the town log says the crew works unpaid")
+	town.staff.erase("town_1_m9")
+	town.cfg.erase("startup")
+	t_b.clear()
+	t_b.merge(t_snap)
+
+	for sid in staff_snap:
+		(town.staff[sid] as Dictionary).clear()
+		(town.staff[sid] as Dictionary).merge(staff_snap[sid])
+
+	clock = was_b
 
 	var npc: Dictionary = npcs.npcs["town_1_npc3"]
 	check(not town.plan(npc).has("away"), "on shift: not away")
@@ -3080,6 +3131,21 @@ func _init() -> void:
 	again[0].tick(1.0)   # Tom hires Pax; Pax scans
 	again[0].tick(1.0)   # the tick after: the centre, then the survey for the hall already set
 	check(t3.has("centre") and t3.has("yard") and (t3["jobs"] as Array).size() == 7, "Pax plans the tick after Tom hires him")
+
+	# The town planner picks the hall site (Dave 24 Dec 2026): no admin press after the flag. Pax sets the hall at his centre's hall site.
+	var auto_said: String = again[0].admin_act("admin", Vector3(11000.0, 0.0, 1000.0))
+	var t4: Dictionary = again[0].towns[2]
+	check(auto_said.contains("Pax picks the town hall site") and t4["hall"] == null, "the flag notice: Pax picks the hall site (%s)" % auto_said)
+	clock += 3600.0
+	again[0].tick(1.0)   # Tom hires Pax; Pax scans
+	again[0].tick(1.0)   # the centre, then Pax sets the hall at its hall site and plans the yard
+	check(t4.has("centre") and t4["hall"] != null and is_equal_approx(float(t4["hall"]["x"]), float(t4["centre"]["hall_site"][0])) and is_equal_approx(float(t4["hall"]["z"]), float(t4["centre"]["hall_site"][1])) and t4.has("yard"),
+		"with no press, Pax sets the hall at his hall site and plans the yard (%s)" % str(t4["hall"]))
+	check((t4["log"] as Array).any(func(row): return str(row).contains("Pax set the town hall at")), "the town log names Pax's hall")
+	check(again[0].admin_act("admin", Vector3(11000.0, 0.0, 1000.0)).contains("staff"), "a press at the town now gives its report")
+	t4["hall"] = null   # an old save: Pax had his centre, the hall was never pressed
+	again[0].tick(1.0)
+	check(t4["hall"] != null and is_equal_approx(float(t4["hall"]["x"]), float(t4["centre"]["hall_site"][0])), "an old save with a centre and no hall: Pax sets the hall on the next tick (%s)" % str(t4["hall"]))
 
 	# Pax's map scan (plan stage 2): the sea 400 m west, a river 2 m deep 300 m south, the ground rising east to the mountains.
 	var scan_town = TownScript.new()
@@ -3462,10 +3528,18 @@ func _init() -> void:
 	scan_town._drop_site(st, scan_town._mountain_road(st), 1, dig_a + Vector2(0.0, 20.0), Vector2(1.0, 0.0), 1.0, 12.0, 99)
 	var site: Dictionary = st["drops"][-1]
 	dig_job["area"] = 99
-
-	for j in st["jobs"]:
-		if str(j["id"]) == "%s_drop%d" % [st["id"], int(site["id"])]:
-			j["state"] = "done"
+	var site_job: Dictionary = (st["jobs"] as Array).filter(func(j): return str(j["id"]) == "%s_drop%d" % [st["id"], int(site["id"])])[0]
+	check(int(site_job["prio"]) == int(scan_town.cfg["works"]["wagon"]["prio"]) + 1 and int(site_job["prio"]) < int(hall_cfg.get("prio", 430)) - 5,
+		"with the wagon planned, a drop-off site comes right after the wagon, before the town buildings and the logging (Lane A #2761: prio 591 was never taken)")
+	site_job["prio"] = 591   # a site order saved before the fix: the wagon's planning (and a load) lifts it
+	scan_town._lift_drops(st)
+	check(int(site_job["prio"]) == int(scan_town.cfg["works"]["wagon"]["prio"]) + 1, "an older site order is lifted to right after the wagon (%d)" % int(site_job["prio"]))
+	dig_job["pack"] = {"3": 5}
+	scan_town._pack_off(st, dig_job)
+	check(not dig_job.has("deliver_to"), "a site whose loop is not made yet gets no pack: the miner carries it to the yard (the wagon fetches only from made sites)")
+	dig_job["deliver"] = false
+	dig_job["pack"] = {}
+	site_job["state"] = "done"
 
 	dig_job["pack"] = {"3": 100, "41": 20}
 	scan_town._pack_off(st, dig_job)
@@ -3474,6 +3548,14 @@ func _init() -> void:
 	check(not bool(dig_job["deliver"]) and int(site["held"]["3"]) == 100 and int(site["held"]["41"]) == 20 and int(wet.piles[int(site["piles"]["3"])]) == 100, "the pack lies on the site's piles, one a kind (%s)" % str(site["held"]))
 	var yard_stone: int = int(wet.piles[int(st["yard"]["piles"]["3"])])
 	wet.wagon_pos = scan_town._v3(Vector2(float(st["wagon"]["home"][0]), float(st["wagon"]["home"][1])))
+	site["res"] = {"0": 4242}   # a loading spot held under the wagon's old id
+	st["wagon"]["id"] = 4242   # a restart gave the wagon another world id (Lane A #2785: the town built a new wagon after each restart)
+	var found_id: int = scan_town._vehicle_live(st, "wagon")
+	check(found_id == 777 and int(st["wagon"]["id"]) == 777 and str((st["log"] as Array).back()[2]).contains("found again"), "after a restart the town finds its own wagon again near where it stood; it builds no new one")
+	check((site["res"] as Dictionary).is_empty(), "the loading spot held under the old id is free again")
+	var old_site: Dictionary = {"id": "rs", "kind": "build", "works": "wagon", "name": "the wagon", "site": 4242}   # a site laid before its kind was kept, then a restart
+	check(scan_town._site_live(st, old_site, "wagon") == 777 and str(old_site.get("site_kind", "")) == "small_wagon" and int(old_site["site"]) == 777,
+		"an older save's works site: its kind from the blueprint and its place where Pax laid it, never from the old id; found again (%s)" % str(old_site))
 	var cnpc: Dictionary = {"id": carter["id"], "pos": scan_town._v3(Vector2(float(st["x"]), float(st["z"])))}
 	var trip: Array = []
 	var follows_was: int = wet.follows
@@ -3948,6 +4030,7 @@ func _init() -> void:
 	_test_week()
 	_test_inn()
 	_test_evening()
+	_test_plan_gate()
 	_test_forage()
 	_test_trade_quarter()
 	_test_trades()

@@ -1,6 +1,7 @@
 extends Node3D
 
 const FrameProbe := preload("res://src/debug/frame_probe.gd")
+const RideRules := preload("res://src/shared/ride_rules.gd")
 
 # Animals on the client (protocol 48): a simple rabbit until Art makes a real one (brown body, head, two ears, white
 # tail). The server sends rows about four times a second; the view draws each between the sent points (motion_buffer.gd), faces the way it goes and hops while moving
@@ -69,6 +70,7 @@ const AIR_DRAWN := [15, 17]
 const PLAN_CARRY_S := 0.6                     # the longest a body at the present carries on past its newest point (a late or lost batch)
 
 var _bodies: Dictionary = {}     # id -> {node, target Vector3 (newest sent), samples (MotionBuffer), heading, state, phase}
+var ride_pin: Dictionary = {}    # G1 riding: animal id -> [position, rotation.y]: the animal this player rides, drawn under the body (terrain_client sets it each frame)
 var _clock: Dictionary = MotionBuffer.clock_new()   # the rows' clock: offset, interval, holes and lateness, for the draw delay (MotionBuffer.clock_note)
 var look_points: Callable        # () -> Array of Vector3: the players' heads (this one and the others drawn), for head tracking; unset in tests
 var _look_points: Array = []     # this frame's look_points, fetched the first time an animal looks in a frame
@@ -463,6 +465,44 @@ func flinch(id: int) -> void:
 
 	if int(_bodies[id].get("state", 0)) != LIE and (float(_bodies[id].get("spd", 0.0)) <= HIT_STILL_MPS or str(roles.get("hit", "")).to_lower().contains("run")):      # a lying body has no standing hit to show
 		_play_once(_bodies[id], "hit", HIT_MAX_S)
+
+
+# The peer riding this animal (protocol 199, server_animals rows_near): a Vector2i(peer, 0), the row's only one; 0 none.
+static func rider_of_row(row: Array) -> int:
+	for i in range(6, row.size()):
+		if row[i] is Vector2i:
+			return (row[i] as Vector2i).x
+
+	return 0
+
+
+# Where each ridden animal is drawn, for the other players' view of its rider (player_view pins the rider's body on it): peer -> [the
+# animal node's position, its rotation.y, its kind].
+func rider_seats() -> Dictionary:
+	var out: Dictionary = {}
+
+	for id in _bodies:
+		var peer: int = int(_bodies[id].get("rider", 0))
+
+		if peer != 0 and is_instance_valid(_bodies[id]["node"]):
+			var node: Node3D = _bodies[id]["node"]
+			out[peer] = [node.position, node.rotation.y, str(_bodies[id].get("kind", ""))]
+
+	return out
+
+
+# Where animal `id` is drawn: [position, rotation.y], [] when it is not drawn.
+func pose_of(id: int) -> Array:
+	if not _bodies.has(id) or not is_instance_valid(_bodies[id]["node"]):
+		return []
+
+	var node: Node3D = _bodies[id]["node"]
+	return [node.position, node.rotation.y]
+
+
+# The kind of a drawn animal ("" when it is not drawn).
+func kind_of(id: int) -> String:
+	return str(_bodies.get(id, {}).get("kind", ""))
 
 
 # A tame horse wearing a riding saddle (protocol 194, server_animals rows_near): the row carries a bool true, its only bool field.
@@ -955,7 +995,7 @@ func walker_stop(before: Vector3, after: Vector3) -> Vector3:
 
 	for id in _bodies:
 		var b: Dictionary = _bodies[id]
-		if AnimalContact.body_m(str(b["kind"])) < AnimalContact.BLOCK_M:
+		if AnimalContact.body_m(str(b["kind"])) < AnimalContact.BLOCK_M or ride_pin.has(id):   # the animal ridden is under the walker, not in their way
 			continue
 
 		var m: float = float(b["contact_m"]) - AnimalContact.WALK_INTO_M
@@ -974,12 +1014,12 @@ func walker_stop(before: Vector3, after: Vector3) -> Vector3:
 	return Vector3.ZERO if bool(held[2]) else stop   # held so long they go through: a walker is never shut in
 
 
-# [[id, drawn position], ...] of every animal drawn: the admin spyglass picks the one nearest its centre.
+# [[id, drawn position, rider peer id or 0], ...] of every animal drawn: the admin spyglass picks the one nearest its centre.
 func drawn_positions() -> Array:
 	var out: Array = []
 
 	for id in _bodies:
-		out.append([int(id), (_bodies[id]["node"] as Node3D).global_position])
+		out.append([int(id), (_bodies[id]["node"] as Node3D).global_position, int(_bodies[id].get("rider", 0))])   # [id, where, its rider's peer id or 0]
 
 	return out
 
@@ -1173,6 +1213,7 @@ func on_rows(rows: Array, server_ms: int, part: int = 0, parts: int = 1) -> void
 			_bodies[id]["plan"] = plan_of(row)   # an older row out of order (dropped by push_row) leaves the newer plan
 		_bodies[id]["state"] = int(row[4])
 		_bodies[id]["saddle"] = saddled_row(row)   # protocol 194: a tame horse wearing a riding saddle
+		_bodies[id]["rider"] = rider_of_row(row)   # protocol 199: its rider's peer id, 0 none
 		FrameProbe.stop("animals: rows to plans", t_move)
 
 	if not bool(step["done"]):
@@ -1430,7 +1471,14 @@ func _process_body(delta: float) -> void:
 			node.position = MotionBuffer.smooth(b, spot, MotionBuffer.LUNGE_MPS, clock_step, 1.05, 1.0)
 		else:
 			node.position = MotionBuffer.smooth(b, spot, minf(MotionBuffer.speed_at(b["samples"], t_drawn), float(b.get("draw_top_mps", MotionBuffer.CARRY_MPS))), clock_step)   # never drawn faster than its kind runs (draw_top_mps)
-		node.rotation.y = MotionBuffer.face(b, node.rotation.y, float(drawn[1]), float(b["turn_rad_s"]), clock_step)   # turned, never snapped
+		if int(b.get("rider", 0)) == 0:
+			node.rotation.y = MotionBuffer.face(b, node.rotation.y, float(drawn[1]), float(b["turn_rad_s"]), clock_step)   # turned, never snapped
+		elif not ride_pin.has(id):
+			node.rotation.y = lerp_angle(node.rotation.y, -float(drawn[1]) - PI * 0.5, clampf(clock_step * 10.0, 0.0, 1.0))   # a ridden one faces its rider's way, backing too (not its way of going)
+
+		if ride_pin.has(id):
+			node.position = ride_pin[id][0]   # the animal this player rides: under the body, this frame (G1 riding: no lag under the rider)
+			node.rotation.y = float(ride_pin[id][1])
 		# The legs follow the drawn ground speed eased over a moment (AnimalGait.smooth), not each frame's own: that jumped at every sent point.
 		var spd: float = AnimalGait.smooth(float(b.get("spd", 0.0)), Vector2(node.position.x - before.x, node.position.z - before.z).length() / maxf(clock_step, 0.001), clock_step)
 		b["spd"] = spd
@@ -1439,7 +1487,7 @@ func _process_body(delta: float) -> void:
 			continue
 
 		if (state == TETHERED or bool(b.get("saddle", false))) != node.has_meta("saddled"):
-			_show_saddle(node, state == TETHERED or bool(b.get("saddle", false)))   # a camp horse, or a tame horse of a player's (protocol 194), wears its saddle
+			_show_saddle(node, state == TETHERED or bool(b.get("saddle", false)), str(b.get("kind", "")))   # a camp horse, or a tame horse of a player's (protocol 194), wears its saddle
 		if bool(b.get("model", false)):
 			var model_speed: float = spd
 			if node.has_meta("flock_birds"):
@@ -4380,12 +4428,25 @@ func _make_deer(id: int = 0, young: bool = false) -> Node3D:
 
 
 # Shows or hides again the surfaces a hide entry cuts away (the horse model's saddle): a saddle put on or taken off (protocol 194).
-func _show_saddle(node: Node3D, on: bool) -> void:
+func _show_saddle(node: Node3D, on: bool, kind: String = "") -> void:
 	if on:
 		_show_hidden(node)
+
+		if not _has_hidden(node) and not _add_tack(node, kind):
+			node.remove_meta("saddled")   # its model is not in yet: the tack is made on a later frame
+
 		return
 
 	node.remove_meta("saddled")
+
+	if node.has_node("RideTack"):
+		var tack: Node = node.get_node("RideTack")
+		node.remove_child(tack)
+		tack.queue_free()
+
+	for strap in node.find_children("RideBridle", "", true, false):
+		strap.get_parent().remove_child(strap)
+		strap.queue_free()
 
 	if not _body_mats.has("hide"):
 		return
@@ -4393,6 +4454,182 @@ func _show_saddle(node: Node3D, on: bool) -> void:
 	for mi in node.find_children("*", "MeshInstance3D", true, false):
 		for surface in (mi.get_meta("hidden_surfaces", []) as Array):
 			(mi as MeshInstance3D).set_surface_override_material(int(surface), _body_mats["hide"])
+
+
+# Whether the model has a saddle of its own (a hide entry cut its surfaces away: the horse).
+static func _has_hidden(node: Node3D) -> bool:
+	for mi in node.find_children("*", "MeshInstance3D", true, false):
+		if not (mi.get_meta("hidden_surfaces", []) as Array).is_empty():
+			return true
+
+	return false
+
+
+const TACK_LEATHER := Color(0.36, 0.22, 0.12)
+const TACK_BLANKET := Color(0.42, 0.14, 0.1)
+const TACK_STRAP := Color(0.18, 0.11, 0.06)
+const TACK_BRIDLE := Color(0.58, 0.38, 0.2)
+
+
+# A saddle and bridle for a model with none of its own (the donkey; Lane A on #2842: "It wears the saddle and bridle" but none was drawn).
+# The saddle sits on the model's own back: the highest point of its mesh over the barrel (_back_top), so a model of any size or level scale
+# wears it on its back, not in the air (Lane B on #2842: the donkey's tack stood above it on a post). A girth strap goes round the barrel and a
+# stirrup hangs on each side; the bridle (a noseband and a strap over the poll) rides the head bone, so it follows the head. The saddle's top
+# is kept in RideRules.saddle_top, so the rider sits on it (RideRules.lift). False while the model has no meshes yet.
+func _add_tack(node: Node3D, kind: String) -> bool:
+	var box: AABB = AABB()
+	var any: bool = false
+	var to_node: Transform3D = node.global_transform.affine_inverse()
+
+	for mi in node.find_children("*", "MeshInstance3D", true, false):
+		if (mi as MeshInstance3D).mesh == null:
+			continue
+
+		var b: AABB = to_node * (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+		box = b if not any else box.merge(b)
+		any = true
+
+	if not any:
+		return false
+
+	var up: float = maxf(node.global_transform.basis.get_scale().y, 0.001)   # node units to world metres
+	var found: Vector2 = _back_top(node, to_node, box)
+	var top: float = found.x if is_finite(found.x) else float(RideRules.BACK_M.get(kind, box.end.y * up * 0.8)) / up - TACK_SEAT_H
+	var mid_z: float = found.y
+	var half_w: float = clampf(box.size.x * 0.5, 0.18, 0.4)   # the barrel's half width (legs and ears make it a little wide)
+	var tack: Node3D = Node3D.new()
+	tack.name = "RideTack"
+	node.add_child(tack)
+	_tack_box(tack, Vector3(half_w * 1.4, 0.03, 0.6), Vector3(0.0, top + 0.015, mid_z), TACK_BLANKET)   # the blanket on the back
+	_tack_seat(tack, Vector3(half_w * 1.05, 0.09, 0.5), Vector3(0.0, top + 0.06, mid_z))                  # the seat, rounded
+	_tack_box(tack, Vector3(0.14, 0.09, 0.08), Vector3(0.0, top + 0.13, mid_z - 0.22), TACK_LEATHER)    # the pommel (the front, -Z)
+	_tack_box(tack, Vector3(half_w * 1.0, 0.07, 0.06), Vector3(0.0, top + 0.12, mid_z + 0.22), TACK_LEATHER)   # the cantle
+
+	for s in [-1.0, 1.0]:
+		_tack_box(tack, Vector3(0.025, top * 0.38, 0.05), Vector3(s * (half_w * 0.75 + 0.01), top - top * 0.19, mid_z - 0.08), TACK_STRAP)   # the girth, down each side
+		_tack_box(tack, Vector3(0.1, 0.025, 0.06), Vector3(s * (half_w * 0.75 + 0.04), top * 0.55, mid_z - 0.02), TACK_STRAP)   # the stirrup
+
+	RideRules.saddle_top[kind] = (top + TACK_SEAT_H) * up
+	_add_bridle(node, box)
+	return true
+
+
+const TACK_SEAT_H := 0.105   # the seat's top over the back it lies on (node units)
+
+
+# The top of the model's back over its barrel, in the node's units, and where along it (Vector2(top, z)); top is INF with no mesh points there.
+# The barrel is taken as the part just behind the middle of the model's length (it faces -Z, so the head and neck reach the front), and
+# only points near the middle line count (not a leg, an ear or the tail). Mesh points as imported (the rest pose), at most ~6000 a mesh.
+func _back_top(node: Node3D, to_node: Transform3D, box: AABB) -> Vector2:
+	var length: float = box.size.z
+	var lo: float = box.position.z + length * 0.45
+	var hi: float = box.position.z + length * 0.7
+	var side: float = box.size.x * 0.2
+	var best: float = -INF
+
+	for mi in node.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+
+		if mesh == null or mi.get_parent() is BoneAttachment3D:
+			continue
+
+		var xf: Transform3D = to_node * (mi as MeshInstance3D).global_transform
+
+		for surface in mesh.get_surface_count():
+			var verts: PackedVector3Array = mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+			var step: int = maxi(1, int(verts.size() / 6000.0))
+
+			for i in range(0, verts.size(), step):
+				var p: Vector3 = xf * verts[i]
+
+				if p.z >= lo and p.z <= hi and absf(p.x - box.get_center().x) <= side and p.y > best:
+					best = p.y
+
+	return Vector2(best if best > -INF else INF, (lo + hi) * 0.5)
+
+
+# The seat: a capsule along the back, pressed flat, in saddle leather.
+func _tack_seat(parent: Node3D, size: Vector3, at: Vector3) -> void:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var mesh: CapsuleMesh = CapsuleMesh.new()
+	mesh.radius = size.x * 0.5
+	mesh.height = size.z
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = TACK_LEATHER
+	mat.roughness = 0.7
+	mesh.material = mat
+	mi.mesh = mesh
+	mi.basis = Basis(Vector3.RIGHT, PI * 0.5).scaled(Vector3(1.0, size.y / size.x, 1.0))   # lying along Z, pressed flat
+	mi.position = at
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+
+
+func _tack_box(parent: Node3D, size: Vector3, at: Vector3, color: Color) -> void:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var mesh: BoxMesh = BoxMesh.new()
+	mesh.size = size
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.85
+	mesh.material = mat
+	mi.mesh = mesh
+	mi.position = at
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+
+
+# The bridle on the head bone (the first bone named "head", not an end bone): a noseband round the muzzle, the point of the model furthest
+# forward, and a strap over the poll. Worked out once in the bone's own space, so it moves with the head. Nothing when there is no head bone.
+func _add_bridle(node: Node3D, box: AABB) -> void:
+	for skel in node.find_children("*", "Skeleton3D", true, false):
+		var sk: Skeleton3D = skel
+		var bone: int = -1
+
+		for i in sk.get_bone_count():
+			var n: String = sk.get_bone_name(i).to_lower()
+
+			if n.contains("head") and not n.contains("end") and not n.contains("nub"):
+				bone = i
+				break
+
+		if bone < 0:
+			continue
+
+		var att: BoneAttachment3D = BoneAttachment3D.new()
+		att.name = "RideBridle"
+		att.bone_idx = bone
+		sk.add_child(att)
+		var head_g: Transform3D = sk.global_transform * sk.get_bone_global_pose(bone)
+		var head_n: Vector3 = node.global_transform.affine_inverse() * head_g.origin
+		var nose_n: Vector3 = Vector3(0.0, head_n.y - 0.1, box.position.z)   # the front of the model (it faces -Z), a little under the head bone
+		var along_n: Vector3 = nose_n - head_n
+
+		if along_n.length() < 0.15:
+			along_n = Vector3(0.0, -0.3, -0.4)
+
+		var to_bone: Transform3D = head_g.affine_inverse() * node.global_transform
+		var muzzle: Vector3 = to_bone * (head_n + along_n * 0.65)
+		var poll: Vector3 = to_bone * (head_n + Vector3(0.0, 0.08, 0.0))
+		var axis: Vector3 = (to_bone.basis * along_n).normalized()
+		var k: float = to_bone.basis.get_scale().x   # node metres to the bone's units (an FBX rig may be in centimetres)
+		var r: float = clampf(along_n.length() * 0.22, 0.07, 0.14) * k
+
+		for spot in [[muzzle, r], [poll, r * 1.15]]:
+			var ring: MeshInstance3D = MeshInstance3D.new()
+			var torus: TorusMesh = TorusMesh.new()
+			torus.inner_radius = float(spot[1])
+			torus.outer_radius = float(spot[1]) + 0.04 * k
+			var mat: StandardMaterial3D = StandardMaterial3D.new()
+			mat.albedo_color = TACK_BRIDLE   # lighter than the strap: a dark strap did not show on the dark donkey (Lane B on #2842)
+			torus.material = mat
+			ring.mesh = torus
+			ring.position = spot[0]
+			ring.basis = Basis(Quaternion(Vector3.UP, axis))   # the ring goes round the muzzle's line
+			ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			att.add_child(ring)
+
+		return
 
 
 # Puts back the surfaces a hide entry cut away (a tethered camp horse's saddle, docs/design/BANDIT_CAMPS.md), once per body.
