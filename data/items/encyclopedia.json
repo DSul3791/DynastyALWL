@@ -2379,6 +2379,7 @@
 				"Used in Bucket",
 				"Used in Carpenter's bench",
 				"Used in Chandelier",
+				"Used in Clan map",
 				"Used in Cold frame",
 				"Used in Compost bin",
 				"Used in Crude - Arched door",
@@ -2608,7 +2609,8 @@
 			"used_for": [
 				"Used in Bark shingle",
 				"Used in Bark twine",
-				"Used in Bee smoker"
+				"Used in Bee smoker",
+				"Used in Clan map"
 			],
 			"obtainable_now": true
 		},
@@ -2797,6 +2799,7 @@
 				"Used in Bucket",
 				"Used in Carpenter's bench",
 				"Used in Chandelier",
+				"Used in Clan map",
 				"Used in Cold frame",
 				"Used in Compost bin",
 				"Used in Crate",
@@ -9031,6 +9034,7 @@
 				"Burned in a lit kiln, the way to make it in bulk: 100 from each log, 10 from a firewood, 5 from a stick; a Primitive kiln holds two logs' worth, an Improved four, an Advanced six"
 			],
 			"used_for": [
+				"Used in Clan map",
 				"Used in Storage sign"
 			],
 			"obtainable_now": true

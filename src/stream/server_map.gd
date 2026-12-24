@@ -1447,7 +1447,12 @@ func _load(key: String) -> Dictionary:
 		for row in parsed.get("pages", []):
 			if typeof(row) == TYPE_ARRAY and row.size() >= 2 and str(row[0]).length() == 16 and str(row[0]).is_valid_hex_number() \
 					and rec["pages"].size() < int(cfg.get("pages_max", 8)):
-				rec["pages"].append([str(row[0]), str(row[1]).left(32)])
+				var page: Array = [str(row[0]), str(row[1]).left(32)]
+
+				if row.size() > 2 and str(row[2]).begins_with(WALL):
+					page.append(str(row[2]).left(48))   # a clan map copy keeps its wall: a new copy replaces it
+
+				rec["pages"].append(page)
 
 	rec["pin_next"] = next_id   # a "pin_on" saved by dev builds before R-MAP-NO-GPS is ignored
 	rec["hunts"] = []   # treasure maps (G11) this character has read and not yet dug up
