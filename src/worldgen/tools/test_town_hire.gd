@@ -772,6 +772,8 @@ func _init() -> void:
 	check(int(items.rocks[0][2]) == 3, "the rock 10 m away: no blow from afar; he walks to it first")
 	var far_hit_ok: bool = true
 	for k in 40:
+		if not town.staff["hm_0"]["hired"].has("strip"):
+			break   # no rock left: he follows her now
 		var ms: Vector2 = town.hire._spot(town.staff["hm_0"]["hired"])
 		npcs.npcs["hm_0"]["pos"] = Vector3(ms.x, 10.0, ms.y)
 		var far_was: int = int(items.rocks[2][2])
