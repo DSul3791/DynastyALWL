@@ -1811,7 +1811,7 @@
 				"Used in Stewed strawberries",
 				"Used in Stomach tea",
 				"Used in Stomach tea (raspberry leaves)",
-				"Used in Unbaked cheese and onion bread",
+				"Used in Unbaked cheese loaf",
 				"Used in Unbaked flatbread",
 				"Used in Unbaked rye flatbread",
 				"Used in Uncooked mushroom skewers (dried)",
@@ -5936,7 +5936,7 @@
 				"Used in Hearty pottage",
 				"Used in Hearty pottage (cooking pot)",
 				"Used in Unbaked apple pie",
-				"Used in Unbaked cheese and onion bread",
+				"Used in Unbaked cheese loaf",
 				"Used in Unbaked fish pie",
 				"Used in Unbaked flatbread",
 				"Used in Unbaked garlic flatbread",
@@ -7207,7 +7207,7 @@
 				"Used in Garden stew",
 				"Used in Onion roast",
 				"Used in Pea soup",
-				"Used in Unbaked cheese and onion bread",
+				"Used in Unbaked cheese loaf",
 				"Used in Unbaked fish pie"
 			],
 			"obtainable_now": true
