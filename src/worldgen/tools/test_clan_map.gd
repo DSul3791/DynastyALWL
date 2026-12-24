@@ -1,0 +1,142 @@
+extends SceneTree
+
+# The Clan map on the wall (QA #211, R-MAP-CLAN-WALL; plan design/CLAN_MAP_PLAN.md), on the real ServerMap and ClanMap: a member adds their
+# map (the higher Mapping skill wins, marks join once, 1 Charcoal); no Charcoal or no ground: refused, nothing changed; a stranger is told
+# whose it is and can do nothing; copy makes one map book page, copy again replaces it; a full book refuses; the 101st mark drops the oldest;
+# out of reach: nothing; a frame gone at the start loses its wall map; the wall map is saved and loaded.
+#   godot --headless --path . --script res://src/worldgen/tools/test_clan_map.gd
+
+const MapScript := preload("res://src/stream/server_map.gd")
+const ClanMapScript := preload("res://src/stream/clan_map.gd")
+
+var failures: int = 0
+var said: Array = []        # [peer, page id, name, text, choices, ends]
+var charcoal: Dictionary = {1: 2, 2: 5, 3: 0}
+
+
+func check(ok: bool, what: String) -> void:
+	if not ok:
+		failures += 1
+		print("FAIL ", what)
+
+
+func _own(map, key: String, q: int, pins: Array) -> void:
+	var rec: Dictionary = map._record(key)
+	rec["blocks"] = {Vector2i(0, 0): {"cells": {0: [q, 10, 0, 0], 1: [q, 11, 0, 0]}, "ver": 1, "water_ok": true, "marks": {}, "paths": {}}}
+	rec["pins"] = pins
+	rec["pin_next"] = pins.size() + 1
+
+
+func _press(cm, peer: int, choice: int) -> Array:
+	said.clear()
+	cm._last.erase(peer)   # the pace check: each test press is a fresh one
+	cm.talk(peer, "clanmap:7", choice)
+	return said.back() if not said.is_empty() else []
+
+
+func _init() -> void:
+	var dir: String = "user://test_clan_map"
+	DirAccess.make_dir_recursive_absolute(dir.path_join("maps"))
+
+	for f in DirAccess.get_files_at(dir.path_join("maps")):
+		DirAccess.remove_absolute(dir.path_join("maps").path_join(f))
+
+	var map = MapScript.new()
+	map.setup(dir)
+	var keys: Dictionary = {1: "ann", 2: "bob", 3: "cid"}   # ann owns the frame; bob is her clan mate; cid is a stranger
+	map.key_of = func(p): return keys.get(p, "")
+	var cm = ClanMapScript.new()
+	cm.map = map
+	var frames: Dictionary = {7: {"pos": Vector3(0.0, 0.0, 0.0), "owner": "ann"}}
+	cm.frame_of = func(id): return frames.get(id, {})
+	cm.key_of = func(p): return keys.get(p, "")
+	var spots: Dictionary = {1: Vector3(1.0, 0.0, 0.0), 2: Vector3(0.0, 0.0, 2.0), 3: Vector3(1.0, 0.0, 1.0)}
+	cm.position_of = func(p): return spots.get(p, null)
+	cm.same_side = func(owner, key): return owner == key or (owner in ["ann", "bob"] and key in ["ann", "bob"])
+	cm.clan_name = func(key): return "Oakhands" if key in ["ann", "bob"] else ""
+	cm.take_charcoal = func(p):
+		if int(charcoal.get(p, 0)) < 1:
+			return false
+		charcoal[p] = int(charcoal[p]) - 1
+		return true
+	cm.send_say = func(p, id, name, text, _v, choices, ends): said.append([p, id, name, text, Array(choices), ends])
+
+	# The page: a member sees the choices, a stranger only Leave.
+	var line: Array = _press(cm, 2, -1)
+	check(line.size() == 6 and str(line[2]) == "The Oakhands clan map" and (line[4] as Array).size() == 3, "a member gets Add, Copy, Leave (%s)" % str(line))
+	line = _press(cm, 3, -1)
+	check((line[4] as Array) == ["Leave"] and str(line[3]).contains("belongs to its clan"), "a stranger is told whose it is (%s)" % str(line))
+	line = _press(cm, 3, 0)
+	check(bool(line[5]), "the stranger's Leave ends the page")
+	charcoal[3] = 3
+	_own(map, "cid", 90, [])
+	_press(cm, 3, 0)
+	check(map._record("wall:7").get("blocks", {}).is_empty() and int(charcoal[3]) == 3, "a stranger can't add, nothing taken")
+
+	# Add: no ground; then Ann's rough map; then Bob's sharper one wins; marks join once.
+	line = _press(cm, 1, 0)
+	check(str(line[3]).contains("not mapped") and int(charcoal[1]) == 2, "no ground: refused, no Charcoal taken")
+	_own(map, "ann", 10, [[1, 5.0, 5.0, "Bear den"]])
+	_press(cm, 1, 0)
+	var wall: Dictionary = map._record("wall:7")
+	check(int(wall["blocks"][Vector2i(0, 0)]["cells"][0][0]) == 10 and int(charcoal[1]) == 1 and (wall["pins"] as Array).size() == 1, "Ann adds: her cells and mark, 1 Charcoal")
+	_press(cm, 1, 0)
+	check((wall["pins"] as Array).size() == 1 and int(charcoal[1]) == 0, "added again: the mark is not doubled")
+	line = _press(cm, 1, 0)
+	check(str(line[3]).contains("Charcoal") and int(charcoal[1]) == 0, "no Charcoal: refused")
+	_own(map, "bob", 60, [[1, 5.0, 5.0, "Bear den"], [2, 9.0, 9.0, "Ford"]])
+	_press(cm, 2, 0)
+	check(int(wall["blocks"][Vector2i(0, 0)]["cells"][0][0]) == 60 and (wall["pins"] as Array).size() == 2, "Bob's sharper drawing wins; his new mark joins")
+	_own(map, "ann", 10, [])
+	_press(cm, 2, 0)
+	check(int(wall["blocks"][Vector2i(0, 0)]["cells"][0][0]) == 60, "a rougher drawing never replaces a better one")
+
+	# Copy: one page; again replaces it; a full book refuses.
+	line = _press(cm, 1, 1)
+	var pages: Array = map._record("ann").get("pages", [])
+	check(pages.size() == 1 and str(pages[0][2]) == "wall:7" and str(pages[0][1]) == "the Oakhands clan" and str(line[3]).contains("map book"), "copy: a page of the map book (%s)" % str(pages))
+	var first: String = str(pages[0][0])
+	check(int(map._record("drawn:" + first)["blocks"][Vector2i(0, 0)]["cells"][0][0]) == 60 and (map._record("drawn:" + first)["pins"] as Array).size() == 2, "the page is the wall map as it was")
+	_press(cm, 1, 1)
+	pages = map._record("ann")["pages"]
+	check(pages.size() == 1 and str(pages[0][0]) != first and not map._records.has("drawn:" + first), "copy again: the same page, a fresh copy, the old one gone")
+	wall["blocks"][Vector2i(0, 0)]["cells"][1] = [99, 1, 0, 0]
+	check(int(map._record("drawn:" + str(pages[0][0]))["blocks"][Vector2i(0, 0)]["cells"][1][0]) == 60, "a copy is a snapshot: a later wall change is not in it")
+	var bob_rec: Dictionary = map._record("bob")
+	bob_rec["pages"] = []
+
+	for i in range(int(map.cfg.get("pages_max", 8))):
+		bob_rec["pages"].append(["x%d" % i, "someone"])
+
+	line = _press(cm, 2, 1)
+	check(str(line[3]).contains("full") and (bob_rec["pages"] as Array).size() == int(map.cfg.get("pages_max", 8)), "a full map book refuses the copy")
+
+	# The sheet holds wall_pins_max marks: the oldest gives way.
+	var many: Array = []
+
+	for i in range(int(map.cfg.get("wall_pins_max", 100)) + 1):
+		many.append([i + 1, float(100 + i), 0.0, "m%d" % i])
+
+	_own(map, "bob", 60, many)
+	_press(cm, 2, 0)
+	check((wall["pins"] as Array).size() == int(map.cfg.get("wall_pins_max", 100)) and str(wall["pins"].back()[3]) == "m100", "a full sheet: the oldest marks fall off")
+
+	# Out of reach, a frame that is not a Clan map: nothing.
+	spots[2] = Vector3(10.0, 0.0, 0.0)
+	check(_press(cm, 2, -1).is_empty(), "out of reach: no page")
+	spots[2] = Vector3(0.0, 0.0, 2.0)
+	said.clear()
+	cm.talk(2, "clanmap:8", -1)
+	check(said.is_empty(), "no Clan map there: no page")
+
+	# Saved and loaded; a frame gone at the start loses its wall map.
+	map.save()
+	var again = MapScript.new()
+	again.setup(dir)
+	check(int(again._record("wall:7")["blocks"][Vector2i(0, 0)]["cells"][0][0]) == 60, "the wall map is saved and loaded")
+	again._records.clear()
+	again.prune_walls(func(id): return false)
+	check(again._record("wall:7").get("blocks", {}).is_empty(), "the frame is gone: its wall map goes too")
+
+	print("test_clan_map: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
+	quit(0 if failures == 0 else 1)

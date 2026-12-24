@@ -80,6 +80,7 @@ const LOOKS := {
 	"flower_pot": {"builder": "flower_pot", "args": []},
 	"antler_mount": {"builder": "antler_mount", "args": []},
 	"fish_mount": {"builder": "fish_mount", "args": []},
+	"clan_map": {"builder": "clan_map", "args": []},
 	"head_mount": {"builder": "head_mount", "args": []},
 	"window_shutters": {"builder": "window_shutters", "args": [false, 1.125, 2.125]},
 	"window_shutters_open": {"builder": "window_shutters", "args": [true, 1.125, 2.125]},
