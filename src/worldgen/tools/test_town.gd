@@ -4591,6 +4591,19 @@ func _init() -> void:
 	var road_jobs: Array = (st["jobs"] as Array).filter(func(j): return str(j["kind"]) == "road")
 	check(not road_jobs.is_empty() and int(road_jobs[0]["prio"]) == 100 and (road_jobs[0]["after"] as Array).size() == 12, "road orders wait for the twelve roundabout paths; Sea Lane's first section first")
 	check(str(road_jobs.back()["name"]).begins_with("Mountain Rd") and int(road_jobs.back()["prio"]) >= 300, "Mountain Rd's sections come last")
+	var far_jobs: Array = road_jobs.filter(func(j): return scan_town._far_piece(st, j))
+	check(not far_jobs.is_empty() and far_jobs.all(func(j): return int(j["prio"]) >= 700) and road_jobs.filter(func(j): return not scan_town._far_piece(st, j)).all(func(j): return int(j["prio"]) < 400), "a road piece past roads.town_m (200 m) goes after the town's own work; the near pieces keep their order (Dave's play test 24 Dec 2026)")
+	var way_jobs: Array = (st["jobs"] as Array).filter(func(j): return str(j["kind"]) in ["road", "path"])
+	var near_states: Array = way_jobs.map(func(j): return str(j["state"]))
+	for j in way_jobs:
+		if not scan_town._far_piece(st, j):
+			j["state"] = "done"
+	check(scan_town._roads_done(st) and not scan_town._waits_for_roads(st, {"kind": "yard"}), "only the far pieces open: the yard no longer waits (roads first holds only the town's own roads)")
+	for k in way_jobs.size():
+		way_jobs[k]["state"] = near_states[k]
+	far_jobs[0]["prio"] = 302
+	scan_town._far_roads_later(st)
+	check(int(far_jobs[0]["prio"]) == 1002, "an older save's far piece moves after the town's work once a morning")
 
 	# Logging on Mountain Rd (plan stage 4): one log order per road piece, the town's end first, each after its own road piece; the haul waits
 	# for the yard only. A logger fells a tree and piles its logs by the road; a piece with no tree left is done.
