@@ -330,8 +330,10 @@ func _pile(rec: Dictionary, at: Vector3, height: float) -> void:
 	var along: Vector2 = (b - a).normalized()
 	var slot: int = 0
 
+	# shortcut: crew_take_logs takes every loose log with no owner within the tree height + take_extra_m, as the town loggers do; a neighbour's
+	# loose logs lying in that circle go on her pile too (review #3051 nit 2). A fall-line test would close it.
 	for row in town.items.crew_take_logs(at, height + float(lc.get("take_extra_m", 3.0)), int(lc.get("logs_a_tree", 60))):
-		town.items.crew_pile_logs(-1, town._v3(Vector2(at.x, at.z) + along.orthogonal() * 1.5 * float(slot)), int(row[0]), int(row[1]), town._pile_rot(along, along.orthogonal()), str(hire["key"]))   # by = the hirer's key: hers, as her own drop (not a town's: _town_owned is false)
+		town.items.crew_pile_logs(-1, town._v3(Vector2(at.x, at.z) + along.orthogonal() * 1.5 * float(slot)), int(row[0]), int(row[1]), town._pile_rot(along, along.orthogonal()), "hire:" + str(hire["key"]))   # by "hire:<her key>" (server_items HIRE_BY): kept for her alone, as a town keeps its piles (_keeper); others hear "Those logs were cut for another player."
 		hire["cut"] = int(hire["cut"]) + int(row[1])
 		slot += 1
 
@@ -360,7 +362,13 @@ func end(rec: Dictionary, say: String) -> void:
 	var back: int = clampi(int(hire.get("paid", 0)) - mini(int(hire.get("cut", 0)), int(hire.get("ordered", 0))) * int(_hc().get("log_copper", 3)), 0, int(hire.get("paid", 0)))
 
 	if back > 0 and not t.is_empty():
+		var owed: int = back
 		back = mini(back, maxi(int(t.get("funds_copper", 0)), 0))
+
+		if back < owed:
+			_say(rec, "The town has only %d copper of the %d it owes you for the logs not cut." % [back, owed])   # review #3051 nit 3: a short refund is said
+			town._log(t, "paid back only %d of %d copper to a hirer (funds short)" % [back, owed])
+
 		t["funds_copper"] = int(t.get("funds_copper", 0)) - back
 		var credit: Dictionary = t.get("hire_credit", {})
 		credit[str(hire["key"])] = int(credit.get(str(hire["key"]), 0)) + back

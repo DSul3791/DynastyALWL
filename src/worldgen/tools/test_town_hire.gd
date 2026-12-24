@@ -8,6 +8,7 @@ extends SceneTree
 
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const TownScript := preload("res://src/stream/server_town.gd")
+const ItemsScript := preload("res://src/stream/server_items.gd")
 
 const DIR := "user://test_town_hire"
 const DAY := 86400.0
@@ -171,10 +172,11 @@ func _init() -> void:
 		if steps == 20:
 			items.piles[0][3] = 0   # ola takes the first pile away: he must not cut more for it
 
-	var by_ola: Array = items.piles.filter(func(p): return str(p[4]) == "ola")
+	var by_ola: Array = items.piles.filter(func(p): return str(p[4]) == "hire:ola")
 	var total: int = by_ola.reduce(func(acc, p): return acc + int(p[3]), 0)
 	check(not town.hire.hired(town.staff["hw_0"]) and by_ola.size() == 7 and by_ola.size() == items.piles.size(), "the order of 25 logs: 7 trees of 4 logs, each tree's logs on a pile by it, all hers (%d piles, %d steps)" % [by_ola.size(), steps])
 	check(total == 24 and items.trees.size() == 1, "taking logs from a pile did not make him cut on: he stopped at 28 logs felled (a pile shows %d now)" % total)
+	check(ItemsScript._keeper({"by": "hire:ola"}) == "ola" and ItemsScript._keeper({"by": "town_3"}) == "town_3" and ItemsScript._keeper({"by": "finn_key_1"}) == "", "a hire pile is kept for its hirer alone (review #3051: only she takes from it)")
 	check(Vector2(by_ola[1][1].x, by_ola[1][1].z).distance_to(Vector2(103.0, 93.0)) < 2.0, "a tree's pile lies by that tree (%s)" % str(by_ola[1][1]))
 	check(float(town.staff["hw_0"]["tools"][0]["uses"]) < 900.0, "his own axe wore")
 	check(items.said.any(func(s): return int(s[0]) == 1 and str(s[1]).contains("logs are cut and piled")), "he tells her when the order is done")
@@ -196,6 +198,14 @@ func _init() -> void:
 	var coins_before: int = int(items.coins[1])
 	town.hire.work(0.01)
 	check(int(items.coins[1]) == coins_before + 75 and not t.get("hire_credit", {}).has("ola"), "back on line: she is paid")
+
+	# 4b. Funds short: the refund is cut to what the town has, and she hears it.
+	items.said.clear()
+	check(town.hire.talk(1, "hw_0", "pay_25").begins_with("Done"), "ola hires him again")
+	t["funds_copper"] = 30
+	town.hire.talk(1, "hw_0", "home")
+	check(int(t["funds_copper"]) == 0 and items.said.any(func(x): return str(x[1]).contains("only 30 copper of the 75")), "funds short: 30 of 75 back, and a line says so")
+	t["funds_copper"] = 500
 
 	# 5. Following a hirer off line: after away_h game hours the contract ends; the time limit; save and reload.
 	town.hire.talk(1, "hw_0", "pay_25")

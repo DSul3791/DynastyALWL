@@ -1757,7 +1757,7 @@ func drop_in_world(number: int, count: int, position: Vector3, item_wear: int = 
 			if near.has("world") != _laying_world:
 				continue   # a server pile and a player's pile never merge: the world reset keeps the one and takes the other
 
-			if _town_owned(near) and str(near["by"]) != by:
+			if _keeper(near) != "" and str(near["by"]) != by:
 				continue   # a player's drop beside a town's pile stays the player's own pile (players may not take from town stores, Dave 22 Dec 2026)
 
 			var reach: float = MERGE_M + _cone_radius_of(number, int(near["count"]))   # a rock pile takes in what lands on or beside it, however big it grew
@@ -1778,7 +1778,7 @@ func drop_in_world(number: int, count: int, position: Vector3, item_wear: int = 
 				near["left"] = maxf(PILE_LIFETIME_S if int(near["count"]) >= PILE_MIN else WORLD_ITEM_LIFETIME_S, maxf(lifetime_s, float(near["left"]) if float(near["left"]) > 1.0e8 else 0.0))   # a never-expiring heap (crafted overflow, a cleared piece's leavings) stays so
 				_tick_ageing(id)   # a kept pile passes here too and stays kept (left over 1e8, so _expire_items skips it); the call only lists it
 
-				if by != "" and not _town_owned(near):
+				if by != "" and _keeper(near) == "":
 					near["by"] = by   # the last player to add to it (goblin gifts, a stray's food; saved, by_rows). A town's pile stays the town's.
 
 				_dirty = true
@@ -5692,7 +5692,7 @@ func _join_aimed_log(peer: int, number: int, count: int, aim: int, item_inst: Di
 	if not _loose_log(pile) or int(pile["number"]) != number or pile.has("inst"):
 		return 0
 
-	if _town_owned(pile) and str(pile["by"]) != key_of(peer):
+	if _keeper(pile) != "" and _keeper(pile) != key_of(peer):
 		return 0   # a town's pile takes no player's logs: the log lies loose beside it and stays the player's (Dave 22 Dec 2026: town stores)
 
 	var near: Vector3 = _pile_nearest(aim, pile, here)
@@ -5725,7 +5725,7 @@ func _join_aimed_log(peer: int, number: int, count: int, aim: int, item_inst: Di
 	pile["wear"] = 0   # one wear per record: a pile is not worn
 	pile.erase("world")   # a player's logs on it: it is the players' pile now (the world reset takes it)
 	pile["left"] = maxf(float(pile["left"]), PILE_LIFETIME_S)   # a never-expiring record (over 1e8) stays so
-	if not _town_owned(pile):
+	if _keeper(pile) == "":
 		pile["by"] = key_of(peer)   # a town's pile stays the town's: a player's log on it is the town's now (else the town loses its yard pile)
 
 	_dirty = true
@@ -8655,6 +8655,15 @@ func crew_pile_logs(pile_id: int, at: Vector3, number: int, count: int, rot_y: f
 
 
 const TOWN_STORE_SAY := "That belongs to the town. The warehouse keeper sells the town's goods."
+const HIRE_PILE_SAY := "Those logs were cut for another player."
+const HIRE_BY := "hire:"   # a hired worker's pile (G14, town_hire.gd): by "hire:<player key>", kept for that player as a town keeps its own
+
+
+# Who alone may take from a kept pile or drop: a town's id, the hirer of a hired worker's pile (by "hire:<key>"), else "" (anyone).
+# Player keys hold no ":" and never begin "town_" (_valid_key), so neither form is a player's own drop.
+static func _keeper(it: Dictionary) -> String:
+	var by: String = str(it.get("by", ""))
+	return by if town_key(by) else (by.trim_prefix(HIRE_BY) if by.begins_with(HIRE_BY) else "")
 
 
 # A town's own pile or drop ("by" is a town id, "town_<n>", server_town.gd). Player keys never begin "town_" (_valid_key refuses it).
@@ -12424,6 +12433,10 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 		_say(peer, TOWN_STORE_SAY)   # Dave 22 Dec 2026: players may not take from town stores
 		return
 
+	if _keeper(it) != "" and _keeper(it) != key_of(peer):
+		_say(peer, HIRE_PILE_SAY)   # a hired worker's pile is the hirer's (G14, town_hire.gd)
+		return
+
 	if _peer_pos[peer].distance_to(_pile_nearest(id, it, _peer_pos[peer])) > Interact.server_reach_m():   # a log run: anywhere along it
 		_reject_far(peer)
 		return
@@ -12565,7 +12578,7 @@ func _pickup_batch(peer: int, inv, id: int, batch: int) -> void:
 		if other_id == id or int(other.get("number", 0)) != number or int(other.get("wear", 0)) != 0 or other.has("inst"):
 			continue
 
-		if other.has("showroom") or other.has("struct") or other.has("fire") or other.has("tree") or other.has("boulder") or _town_owned(other):
+		if other.has("showroom") or other.has("struct") or other.has("fire") or other.has("tree") or other.has("boulder") or _keeper(other) != "":
 			continue
 
 		var flat: float = Vector2(other["pos"].x - it["pos"].x, other["pos"].z - it["pos"].z).length()
@@ -21139,7 +21152,7 @@ func _ground_count(number: int, at: Vector3, radius: float) -> int:
 	for gid in _items:
 		var g: Dictionary = _items[gid]
 
-		if fills.has(int(g.get("number", 0))) and not g.has("struct") and not g.has("fire") and not g.has("tree") and not g.has("inst") and not _town_owned(g) and (g["pos"] as Vector3).distance_to(at) <= radius:
+		if fills.has(int(g.get("number", 0))) and not g.has("struct") and not g.has("fire") and not g.has("tree") and not g.has("inst") and _keeper(g) == "" and (g["pos"] as Vector3).distance_to(at) <= radius:
 			total += int(g["count"])
 
 	return total
@@ -21153,7 +21166,7 @@ func _ground_take(number: int, want: int, at: Vector3, radius: float) -> int:
 	for gid in _items.keys():
 		var g: Dictionary = _items[gid]
 
-		if fills.has(int(g.get("number", 0))) and not g.has("struct") and not g.has("fire") and not g.has("tree") and not g.has("inst") and not _town_owned(g) and (g["pos"] as Vector3).distance_to(at) <= radius:
+		if fills.has(int(g.get("number", 0))) and not g.has("struct") and not g.has("fire") and not g.has("tree") and not g.has("inst") and _keeper(g) == "" and (g["pos"] as Vector3).distance_to(at) <= radius:
 			stacks.append(gid)
 
 	for gid in _spend_sorted(stacks, number, func(id): return int(_items[id]["number"])):
@@ -21347,7 +21360,7 @@ func _site_memo_of(peer: int) -> Dictionary:
 				_stock_note(stock, sid, here, key, reach_x)
 				var g: Dictionary = _items[sid]
 
-				if not g.has("struct") and not g.has("fire") and not g.has("tree") and not g.has("inst") and not _town_owned(g) and (g["pos"] as Vector3).distance_to(here) <= BUILD_STOCK_M * reach_x:
+				if not g.has("struct") and not g.has("fire") and not g.has("tree") and not g.has("inst") and _keeper(g) == "" and (g["pos"] as Vector3).distance_to(here) <= BUILD_STOCK_M * reach_x:
 					ground.append([int(g.get("number", 0)), int(g["count"])])   # as _ground_count counts
 
 	(stock["boxes"] as Array).sort_custom(func(a, b): return [a[3], float(a[2])] < [b[3], float(b[2])])
@@ -22529,8 +22542,8 @@ func _chop_loose_log(peer: int, inv, id: int, tool: Array) -> void:   # `tool`: 
 	if it.is_empty() or it.has("struct") or it.has("tree") or it.has("fire") or it.has("scatter") or not _peer_pos.has(peer):
 		return
 
-	if _town_owned(it):
-		_say(peer, TOWN_STORE_SAY)
+	if _keeper(it) != "" and _keeper(it) != key_of(peer):
+		_say(peer, TOWN_STORE_SAY if _town_owned(it) else HIRE_PILE_SAY)
 		return
 
 	var item_id: String = table.id_of(int(it["number"]))
@@ -34595,7 +34608,7 @@ func plant_grid(peer: int, inv, held_slot: int, number: int, code: int, at: Vect
 		planted += 1
 
 		for stone in seen["stones"]:
-			if (stone[1] as Vector2).distance_to(Vector2(spot[1].x, spot[1].z)) < 0.6 and _items.has(int(stone[0])) and not _town_owned(_items[int(stone[0])]):
+			if (stone[1] as Vector2).distance_to(Vector2(spot[1].x, spot[1].z)) < 0.6 and _items.has(int(stone[0])) and _keeper(_items[int(stone[0])]) == "":
 				var count: int = int(_items[int(stone[0])]["count"])
 				_take_in(peer, inv, int(_items[int(stone[0])]["number"]), count)
 				_take_from(int(stone[0]), count)
@@ -37078,7 +37091,7 @@ func _ground_logs_near(peer: int, group_id: String = "log") -> Array:
 	for id in _items:
 		var it: Dictionary = _items[id]
 
-		if it.has("scatter") or it.has("tree") or it.has("fire") or it.has("struct") or it.has("boulder") or _town_owned(it) or not members.has(int(it.get("number", 0))):
+		if it.has("scatter") or it.has("tree") or it.has("fire") or it.has("struct") or it.has("boulder") or not _keeper(it) in ["", key_of(peer)] or not members.has(int(it.get("number", 0))):
 			continue
 
 		var d: float = _peer_pos[peer].distance_to(it["pos"])
@@ -37114,7 +37127,7 @@ func _pull_logs_in(entry: Dictionary, reach_m: float) -> int:
 	for id in _ids_near(entry["pos"], reach_m):
 		var it: Dictionary = _items.get(id, {})
 
-		if _loose_log(it) and (not _town_owned(it) or str(it["by"]) == str(entry["struct"].get("owner", ""))) and Vector2(it["pos"].x - entry["pos"].x, it["pos"].z - entry["pos"].z).length() <= reach_m:
+		if _loose_log(it) and (_keeper(it) == "" or _keeper(it) == str(entry["struct"].get("owner", ""))) and Vector2(it["pos"].x - entry["pos"].x, it["pos"].z - entry["pos"].z).length() <= reach_m:
 			near.append([Vector2(it["pos"].x - entry["pos"].x, it["pos"].z - entry["pos"].z).length(), id])
 
 	near.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
@@ -37269,7 +37282,7 @@ func _craft_boxes(peer: int, reach_x: float = 1.0) -> Array:
 
 # A loose item that counts as ground stock: not scatter, trees, fires, structures or boulders (the same as building's ground stock).
 func _is_loose(it: Dictionary) -> bool:
-	return not (it.has("scatter") or it.has("tree") or it.has("fire") or it.has("struct") or it.has("boulder")) and int(it.get("number", 0)) > 0 and not _town_owned(it)   # a town's pile is never a player's stock
+	return not (it.has("scatter") or it.has("tree") or it.has("fire") or it.has("struct") or it.has("boulder")) and int(it.get("number", 0)) > 0 and _keeper(it) == "" and not _town_owned(it)   # a town's pile is never a player's stock (nor a hired worker's, kept for its hirer: _keeper, G14)
 
 
 # One pass over the world items for one craft request: {"boxes": [[world id, inventory, distance], ...] nearest first (_craft_boxes),
