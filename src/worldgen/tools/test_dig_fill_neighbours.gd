@@ -341,5 +341,15 @@ func _init() -> void:
 	var line_under: Vector2 = height_span(line_at, Vector2(0.38, 0.25), edits)
 	check(graded != -1 and line_under.x >= 9.85 and edits.size() > 0, "a grade stroke over a chest grades round it and leaves its ground (%.2f to %.2f, %d edits, said %s)" % [line_under.x, line_under.y, edits.size(), str(said.slice(-1))])
 
+	# A town miner's shaft dig where the ground is already open (a player's hole or a hollow): nothing to dig and no refusal, so the
+	# mine goes on at its next grid point; a real refusal (ground dug over too much) still stops it (gate review #3018).
+	items.dig_ground = func(_c, _r): return false
+	items.dig_refusal = func(): return "The ground there is already open."
+	var open_dig: Dictionary = items._mines._crew_dig_at(Vector3(1100.0, 8.0, 0.0), 1.0, "", false)
+	check(open_dig.has("goods") and (open_dig["goods"] as Dictionary).is_empty() and not open_dig.has("why"), "a crew shaft dig on open ground: no goods, no refusal (%s)" % str(open_dig))
+	items.dig_refusal = func(): return "This ground is dug over too much to dig any further here."
+	var kept_dig: Dictionary = items._mines._crew_dig_at(Vector3(1100.0, 8.0, 0.0), 1.0, "", false)
+	check(str(kept_dig.get("why", "")).contains("dug over"), "  and ground dug over too much is still a refusal (%s)" % str(kept_dig))
+
 	print("test_dig_fill_neighbours: %s" % ("PASS" if failures == 0 else "%d FAIL" % failures))
 	quit(1 if failures > 0 else 0)

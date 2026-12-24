@@ -147,6 +147,43 @@ class FakeItems:
 	func crew_veins_near(_pos: Vector3, _reach: float) -> Array:
 		return veins
 
+	var shaft_lays: Array = []   # [at, yaw, pitch] for each crew_shaft_lay call
+	var shaft_digs: int = 0
+	var shaft_done: Array = []   # section ids finished
+
+	func crew_shaft_size() -> Array:
+		return [20.0, 6.0, 2.4]
+
+	func crew_shaft_grid() -> int:
+		return 6
+
+	func crew_shaft_lay(at: Vector3, yaw_deg: int, pitch_deg: int, _town_id: String) -> Dictionary:
+		shaft_lays.append([at, yaw_deg, pitch_deg])
+		return {"id": 900 + shaft_lays.size()}
+
+	func crew_shaft_dig(_id: int, k: int, _material: String) -> Dictionary:
+		shaft_digs += 1
+		return {"goods": {41: 2}} if k % 2 == 0 else {"goods": {3: 1}}
+
+	func crew_shaft_finish(id: int) -> bool:
+		shaft_done.append(id)
+		return true
+
+	var pit_digs: Array = []   # centres of crew_pit_dig calls
+
+	var pit_ground: Array = []   # the ground arg of each crew_pit_dig call (shovel digs a sphere; 0: an ore pit)
+
+	func crew_pit_dig(centre: Vector3, _material: String, ground: int = 0) -> Dictionary:
+		pit_digs.append(centre)
+		pit_ground.append(ground)
+		return {"goods": {50: 2, 62: 1}} if ground > 0 else {"goods": {41: 1}}
+
+	func crew_tool_material(item_id: String) -> String:
+		return item_id.get_slice("_", 0)
+
+	func crew_pick_takes(metal: String, material: String) -> bool:
+		return metal != "iron" or material in ["bronze", "iron", "steel"]
+
 	func crew_pile_goods(pile_id: int, at: Vector3, _number: int, count: int, _town_id: String) -> int:
 		var id: int = pile_id if pile_id > 0 else 800 + goods_laid.size()
 		goods_laid.append([at, count])
@@ -198,13 +235,13 @@ class FakeItems:
 		return 177   # the snare kit back
 
 	func town_item_id(number: int) -> String:
-		return str({3: "stone", 27: "lumber", 41: "copper_ore", 42: "copper_ingot", 43: "charcoal", 44: "copper_nails", 45: "iron_ore", 46: "iron_ingot", 47: "glass_pane", 48: "hinges", 60: "stick", 61: "oak_seed", 62: "soil"}.get(number, "log"))
+		return str({3: "stone", 27: "lumber", 41: "copper_ore", 42: "copper_ingot", 43: "charcoal", 44: "copper_nails", 45: "iron_ore", 46: "iron_ingot", 47: "glass_pane", 48: "hinges", 49: "sand", 50: "clay", 52: "worm", 60: "stick", 61: "oak_seed", 62: "soil"}.get(number, "log"))
 
 	func crew_log_hardwood(_number: int) -> bool:
 		return false
 
 	func town_item_number(item_id: String) -> int:
-		return int({"stone": 3, "lumber": 27, "copper_ore": 41, "copper_ingot": 42, "charcoal": 43, "copper_nails": 44, "iron_ore": 45, "iron_ingot": 46, "glass_pane": 47, "hinges": 48, "stick": 60, "oak_seed": 61, "soil": 62}.get(item_id, 7))
+		return int({"stone": 3, "lumber": 27, "copper_ore": 41, "copper_ingot": 42, "charcoal": 43, "copper_nails": 44, "iron_ore": 45, "iron_ingot": 46, "glass_pane": 47, "hinges": 48, "sand": 49, "clay": 50, "worm": 52, "stick": 60, "oak_seed": 61, "soil": 62}.get(item_id, 7))
 
 	func crew_pile_count(pile_id: int, _town_id: String) -> int:
 		return int(piles.get(pile_id, 0))
@@ -1058,6 +1095,55 @@ func _test_evening() -> void:
 	clock = day0 + 18.5 * 3600.0
 	var full: Dictionary = town._plan_of({"id": "eve_b", "pos": door})
 	check(not bool(full.get("sit", false)) and town.evening_seats["eve"].values().count("eve_b") == 0, "every seat held: home, no seat taken (%s)" % str(full))
+
+
+# The far-front camp (mine standards v1.4: camp mines travel only before and after the work week; Lane A #2768: the walk took the shift).
+func _test_front_camp() -> void:
+	var town = _make()[0]
+	var t: Dictionary = {"id": "fc", "name": "Front", "x": 0.0, "z": 0.0, "staff": ["fc_w"], "jobs": [], "log": [], "funds_copper": 100, "works": [], "founded_s": 0.0,
+		"centre": {"stone": [0.0, 0.0], "dir": 0.0, "half_m": 20.0}, "hall": null}
+	town.towns = [t]
+	town.staff = {"fc_w": {"id": "fc_w", "town": "fc", "role": "worker", "slot": 0, "paid_day": 1000}}
+	var road: Dictionary = {"id": "fc_r", "kind": "road", "a": [400.0, 0.0], "b": [420.0, 0.0], "n": 20, "i": 0, "state": "working", "workers": ["fc_w"], "prio": 390, "after": []}
+	t["jobs"].append(road)
+	clock = 100.0 * DAY + 18.5 * 3600.0   # day 100 (a work day: 100 % 7 = 2), after the shift
+	town._stop_orders(t)
+	var rec: Dictionary = town.staff["fc_w"]
+	var far: Dictionary = town._plan_of({"id": "fc_w", "pos": Vector3(0.0, 10.0, 0.0)})
+	var camp_at: Vector3 = Vector3(float(rec.get("camp_at", [0.0, 0.0])[0]), 10.0, float(rec.get("camp_at", [0.0, 0.0])[1]))
+	check(rec.has("camp_at") and camp_at.x > 390.0 and far.has("goal") and Vector2(far["goal"].x, far["goal"].z).distance_to(Vector2(camp_at.x, camp_at.z)) < 10.0,
+		"a front 400 m out: at the shift end he keeps a camp by it and walks there, not home (%s, %s)" % [str(rec.get("camp_at", [])), str(far)])
+	var spot: Vector3 = far.get("goal", Vector3.ZERO)
+	clock = 100.0 * DAY + 23.0 * 3600.0
+	var night: Dictionary = town._plan_of({"id": "fc_w", "pos": spot})
+	clock = 101.0 * DAY + 6.5 * 3600.0
+	var breakfast: Dictionary = town._plan_of({"id": "fc_w", "pos": spot})
+	check(bool(night.get("sleep", false)) and breakfast.has("face") and not breakfast.has("goal"), "the night and breakfast at the camp (%s / %s)" % [str(night), str(breakfast)])
+	clock = 102.0 * DAY + 23.0 * 3600.0   # day 102: tomorrow is a day off (103 % 7 = 5)
+	var home: Dictionary = town._plan_of({"id": "fc_w", "pos": spot})
+	check(not rec.has("camp_at") and not bool(home.get("sleep", false)), "the last evening of the week: the camp is left, he goes home (%s)" % str(home))
+	road["workers"] = ["fc_w"]
+	road["state"] = "working"
+	road["a"] = [100.0, 0.0]
+	road["b"] = [120.0, 0.0]
+	rec["camp_at"] = [400.0, 0.0]
+	town._stop_orders(t)
+	check(not rec.has("camp_at"), "a front near the town: no camp")
+
+# The test mine (--dev-town-mine, Lane A #2768 adit run): the nearest find that Pax cannot lay out gives way to the next one.
+func _test_dev_mine_next() -> void:
+	var town = _make()[0]
+	var fi: FakeItems = FakeItems.new()
+	town.items = fi
+	town.water_depth = func(p: Vector3): return 2.0 if p.x < 20250.0 else 0.0   # the nearer deposit lies by water
+	fi.veins = [{"id": 1, "metal": "tin", "kind": "deposit", "x": 20100.0, "z": 5000.0, "a": 6.0, "b": 4.0, "yaw": 0.0, "top": 1.0, "thick": 3.0},
+		{"id": 2, "metal": "tin", "kind": "deposit", "x": 20500.0, "z": 5000.0, "a": 6.0, "b": 4.0, "yaw": 0.0, "top": 1.0, "thick": 3.0}]
+	var t: Dictionary = {"id": "dm", "name": "Dev Mine", "x": 20000.0, "z": 5000.0, "staff": [], "jobs": [], "log": [], "funds_copper": 500, "works": [],
+		"yard": {"x": 19980.0, "z": 5000.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": [], "piles": {}}}
+	town.towns = [t]
+	town._dev_force_mine(t, "pit")
+	check(int(t.get("mine", {}).get("find", 0)) == 2 and str(t["finds"][0]["state"]) == "unminable" and t["jobs"].any(func(j): return str(j["kind"]) == "pit"),
+		"the nearest deposit is by water: the test mine takes the next one (%s)" % str(t["log"].slice(-3)))
 
 
 # The town grows with its work (Dave 22 Dec 2026): two pay days with growth.backlog free worker orders, a free bed and the funds: one more worker.
@@ -2100,6 +2186,8 @@ func _test_veins() -> void:
 	var town = made[0]
 	var fi: FakeItems = FakeItems.new()
 	town.items = fi
+	town.cfg["veins"]["kinds_built"] = ["adit", "pit"]   # stage 1 checks the pit choice of a vein under flat ground
+	town.cfg["veins"]["vein_pits"] = true
 	var t: Dictionary = {"id": "vn", "name": "Vein Town", "x": 20000.0, "z": 5000.0, "staff": ["vn_m1"], "jobs": [], "log": [], "funds_copper": 50, "works": []}
 	town.towns = [t]
 	town.staff = {"vn_m1": {"id": "vn_m1", "town": "vn", "role": "miner", "name": "Seth", "wage_copper": 20}}
@@ -2126,6 +2214,153 @@ func _test_veins() -> void:
 	check(town.mine_marks_near(Vector3(20100.0, 0.0, 5020.0), 60.0) == [["mine:copper", 20100.0, 5050.0, "Copper mine"]] and town.mine_marks_near(Vector3(20000.0, 0.0, 5000.0), 60.0).is_empty(),
 		"a player's map gets the mine mark only near the town mine")
 	check(town._finds_said(t).contains("copper vein 112 m") and town._finds_said(t).contains("to be mined: pit"), "the town report lists the find (%s)" % town._finds_said(t))
+	t["mine"] = {"find": 42, "kind": "pit", "day": 1}   # as ore vein stage 1 saved it: chosen, no layout
+	town._unchoose_mine(t)
+	check(not t.has("mine") and str(f["state"]) == "found" and not f.has("mine"), "a stage 1 mine with no layout: the choice is gone, the find is found again (gate review #3018)")
+
+
+# Ore vein stage 2: Pax lays out the adit (sections down to the vein, the mine road, the shaft orders); a miner carries the timbers from the yard,
+# digs the grid, carries the pack off and finishes the section; the tunnel floor carries the walkers' feet.
+func _test_shaft() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var fi: FakeItems = FakeItems.new()
+	town.items = fi
+	town.ground_height = func(x, _z): return 10.0 + maxf(float(x) - 20000.0, 0.0) * 0.3   # a hill that rises to the east
+	fi.veins = [{"id": 7, "metal": "copper", "x": 20050.0, "z": 5000.0, "dir": Vector2(1.0, 0.0), "length": 100.0, "dip": 0.1, "top": 2.0, "r": 1.5}]
+	fi.piles = {500: 100}
+	var f: Dictionary = {"id": 7, "metal": "copper", "kind": "vein", "x": 20050.0, "z": 5000.0, "head": [20050.0, 5000.0], "dir": [1.0, 0.0], "length": 100.0,
+		"dist_m": 50, "state": "chosen", "mine": "adit"}
+	var t: Dictionary = {"id": "sh", "name": "Shaft Town", "x": 20000.0, "z": 5000.0, "staff": ["sh_m1"], "jobs": [], "log": [], "funds_copper": 500, "works": [],
+		"finds": [f], "mine": {"find": 7, "kind": "adit", "day": 100},
+		"yard": {"x": 19980.0, "z": 5000.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": ["27"], "piles": {"27": 500}}}
+	town.towns = [t]
+	town.staff = {"sh_m1": {"id": "sh_m1", "town": "sh", "role": "miner", "name": "Seth", "wage_copper": 20, "slot": 0}}
+	check(town._plan_mine(t, f), "Pax lays out the copper mine (%s)" % str(t["log"].back()))
+	var shafts: Array = t["jobs"].filter(func(j): return str(j["kind"]) == "shaft")
+	var roads: Array = t["jobs"].filter(func(j): return str(j["kind"]) == "road")
+	check(shafts.size() == 3 and int(t["mine"]["sections"]) == 3, "60 m of air: three 20 m sections (%d)" % shafts.size())
+	var s1: Dictionary = shafts[0] if not shafts.is_empty() else {}
+	check(not s1.is_empty() and is_equal_approx(float(s1["o"][1]), 24.0) and int(s1["yaw"]) == 0 and int(s1["pitch"]) == -12,
+		"section 1 starts 1 m under the ground at the vein's head, heads along the vein and dips to 1.2 m under its line (%s)" % str(s1))
+	var p2: int = int(shafts[1]["pitch"]) if shafts.size() > 1 else 99
+	check(absi(p2 - int(s1.get("pitch", 0))) <= 5, "the next section turns at most 5 degrees (%d)" % p2)
+	check(not roads.is_empty() and (s1["after"] as Array).has(str(roads.back()["id"])) and str(roads.back()["id"]).begins_with("sh_mine1_"),
+		"the mine road first: section 1 waits for its last piece")
+	check(shafts.size() > 1 and (shafts[1]["after"] as Array).has(str(s1["id"])), "each section waits for the one before it")
+	var step: float = float(town.cfg.get("roads", {}).get("step_m", 25.0))
+	var spur_ok: Callable = func(r): return bool(r.get("spur", false)) and (r["lanes"] as Array).size() == 1 and Vector2(float(r["a"][0]), float(r["a"][1])).distance_to(Vector2(float(r["b"][0]), float(r["b"][1]))) <= step + 0.01
+	check(roads.all(spur_ok),
+		"the mine road is a one-lane spur in pieces of at most %.0f m (Lane A #2768: one 630 m piece)" % step)
+	check(roads.size() < 2 or (roads[1]["after"] as Array).has(str(roads[0]["id"])), "each spur piece waits for the one before it (one worker on the spur)")
+	check(not roads.is_empty() and town._roads_done(t), "an open spur does not hold the town's roads-first work (the town has no other road orders)")
+	check(town._job_role("shaft") == "miner", "the miners take the shaft orders")
+	var rec: Dictionary = town.staff["sh_m1"]
+	rec["tools"] = [{"class": "pick", "id": "stone_pickaxe", "uses": 100.0}]
+	check(town._role_classes("miner").has("hoe") and town._role_classes("miner").has("shovel"), "the miners keep a hoe (their mine's road) and a shovel (dig pits), as a player needs them")
+	rec["tools"].append({"class": "hoe", "id": "wooden_hoe", "uses": 100.0})
+	var first: Dictionary = town.take_order(rec)
+	check(not roads.is_empty() and str(first.get("id", "")) == str(roads[0]["id"]) and town._tool_kind(rec, first) == "road",
+		"a miner with a hoe lays his mine's road first (Lane A #2768 run 4: the road stood open, the miners idle) (%s)" % str(first.get("id", "")))
+	if not first.is_empty():
+		rec["paid_day"] = town._day(town._now())
+		first["workers"] = ["sh_m1"]
+		town._credit(t, first)
+		town._credit(t, first)
+		check(float(rec.get("earned", 0.0)) > 0.0, "he is paid by the piece on his mine's road (%s)" % str(rec.get("earned")))
+		town._put_down(t, first, "sh_m1", "test")
+	check(town._is_mine_road({"id": "sh_mine2_14", "kind": "road", "spur": true}) and not town._is_mine_road({"id": "sh_mountain_3", "kind": "road", "spur": true}) and not town._is_mine_road({"id": "sh_mine3", "kind": "mine"}),
+		"an older save's mine road piece is known by its id")
+	town.staff["sh_w1"] = {"id": "sh_w1", "town": "sh", "role": "worker", "name": "Will", "wage_copper": 20, "slot": 1, "tools": [{"class": "hoe", "id": "wooden_hoe", "uses": 100.0}]}
+	for r in roads:
+		r["state"] = "done"
+	s1["deliver"] = true
+	var wgot: Dictionary = town.take_order(town.staff["sh_w1"])
+	check(str(wgot.get("kind", "")) != "shaft", "a worker never takes a miner's order that carries a pack off (%s)" % str(wgot.get("id", "")))
+	if not wgot.is_empty():
+		town._put_down(t, wgot, "sh_w1", "test")
+	s1.erase("deliver")
+	for r in roads:
+		r["state"] = "open"
+	town.staff.erase("sh_w1")
+	s1["workers"] = ["sh_m1"]
+	town._shaft_step(t, s1)
+	check(str(s1["phase"]) == "timber" and fi.shaft_lays.size() == 1 and int(fi.shaft_lays[0][2]) == -12, "the miner lays section 1 out at its pitch")
+	fi.site_need = {"lumber": 20}
+	town._shaft_step(t, s1)
+	check(bool(s1.get("fetching", false)) and fi.site_need["lumber"] == 20, "no timbers out of the air: he goes to the yard for them")
+	var spot: Vector3 = town.work_spot(rec)
+	var gy: Vector3 = town._goods_spot(t["yard"], 0)
+	check(Vector2(spot.x - gy.x, spot.z - gy.z).length() < 3.0, "his work spot is the yard's goods piles")
+	town._shaft_step(t, s1)
+	check(int(s1["carry"].get("lumber", 0)) == 20 and int(fi.piles[500]) == 80 and not s1.has("fetching"), "he takes 20 lumber off the yard pile")
+	town._shaft_step(t, s1)
+	town._shaft_step(t, s1)
+	check(str(s1["phase"]) == "dig" and int(fi.site_need["lumber"]) == 0, "back at the section the timbers go in: he digs")
+	town._shaft_step(t, s1)
+	check((t.get("tunnel", []) as Array).size() == 1 and is_equal_approx(float(t["tunnel"][0]["dug"]), 10.0), "the first dig opens half the section's length for the walkers (%s)" % str(t.get("tunnel")))
+	for _i in 5:
+		town._shaft_step(t, s1)
+	check(fi.shaft_digs == 6 and int(s1["k"]) == 6 and int(s1["pack"].get("41", 0)) == 6 and int(s1["pack"].get("3", 0)) == 3, "the grid: 6 digs, 6 copper ore and 3 stone (%s)" % str(s1["pack"]))
+	town._shaft_step(t, s1)
+	check(bool(s1.get("deliver", false)) and fi.shaft_done.is_empty(), "the pack goes off before the section is finished")
+	s1.erase("deliver")
+	s1["pack"] = {}
+	check(town._shaft_step(t, s1) == true and str(s1["state"]) == "done" and fi.shaft_done.size() == 1, "the section is finished")
+	var o: Array = s1["o"]
+	var inside: float = town.tunnel_floor(float(o[0]) + 10.0, float(o[2]), 40.0)
+	check(is_equal_approx(inside, float(o[1]) + 10.0 * tan(deg_to_rad(-12.0))), "10 m in, the walkers' feet are on the section's floor (%.2f)" % inside)
+	check(town.tunnel_floor(float(o[0]) + 10.0, float(o[2]) + 5.0, 40.0) == 40.0 and town.tunnel_floor(19000.0, 5000.0, 7.0) == 7.0, "beside the tunnel and far off: the ground")
+	var at_mouth: float = town.tunnel_floor(float(o[0]) + 0.3, float(o[2]), 25.0)
+	check(at_mouth > float(o[1]) and at_mouth < 25.0, "at the mouth the floor blends from the ground (%.2f)" % at_mouth)
+	for j in shafts.slice(1):
+		j["phase"] = "dig"
+		j["k"] = 6
+		j["site"] = 950
+		j["workers"] = ["sh_m1"]
+		town._shaft_step(t, j)
+	check(str(f["state"]) == "mined" and not t.has("mine") and (t["mines_done"] as Array).size() == 1, "after the last section the mine closes; the vein is mined")
+
+
+# Ore vein stage 4: Pax lays a pit over a deposit (layers, sloped walls, the ramp end), the miners dig a layer's grid and carry the pack off, and
+# the walkers' floor follows the layers dug.
+func _test_pit() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var fi: FakeItems = FakeItems.new()
+	town.items = fi
+	var f: Dictionary = {"id": 9, "metal": "tin", "kind": "deposit", "x": 20100.0, "z": 5000.0, "head": [20100.0, 5000.0], "dir": [1.0, 0.0], "length": 0.0,
+		"a": 6.0, "b": 4.0, "yaw": 0.0, "top": 1.0, "thick": 3.0, "dist_m": 100, "state": "chosen", "mine": "pit"}
+	var t: Dictionary = {"id": "pt", "name": "Pit Town", "x": 20000.0, "z": 5000.0, "staff": ["pt_m1"], "jobs": [], "log": [], "funds_copper": 500, "works": [],
+		"finds": [f], "mine": {"find": 9, "kind": "pit", "day": 100},
+		"yard": {"x": 19980.0, "z": 5000.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": [], "piles": {}}}
+	town.towns = [t]
+	town.staff = {"pt_m1": {"id": "pt_m1", "town": "pt", "role": "miner", "name": "Ada", "wage_copper": 20, "slot": 0}}
+	check(town._mine_kind(f) == "pit" and town._plan_pit(t, f), "a deposit is a pit: Pax lays it out (%s)" % str(t["log"].back()))
+	var layers: Array = t["jobs"].filter(func(j): return str(j["kind"]) == "pit")
+	check(layers.size() == 2 and int(layers[0]["nu"]) * int(layers[0]["nv"]) == 120 and int(layers[1]["nu"]) * int(layers[1]["nv"]) == 50,
+		"4 m deep: two layers of 2 m, the lower one cut back by the walls (%s)" % str(layers.map(func(j): return [j["nu"], j["nv"]])))
+	check(float(layers[0]["u0"]) < -15.0 and float(layers[1]["u0"]) > float(layers[0]["u0"]) + 6.0, "the ramp end reaches out and falls at 1 in 3")
+	check(town._job_role("pit") == "miner" and (layers[1]["after"] as Array).has(str(layers[0]["id"])), "the miners dig the layers one after another")
+	var l1: Dictionary = layers[0]
+	l1["workers"] = ["pt_m1"]
+	town._pit_step(t, l1)
+	check(fi.pit_digs.size() == 1 and is_equal_approx(fi.pit_digs[0].y, 9.0) and int(l1["k"]) == 1 and int(l1["pack"].get("41", 0)) == 1,
+		"a dig at the first grid point, mid-layer (1 m under the ground); its ore goes in the pack")
+	for _i in 119:
+		l1.erase("deliver")
+		town._pit_step(t, l1)
+	l1.erase("deliver")
+	l1["pack"] = {}
+	check(town._pit_step(t, l1) == true and str(l1["state"]) == "done" and fi.pit_digs.size() == 120, "120 digs and the layer is done")
+	var pit: Dictionary = t["pits"][0]
+	check(is_equal_approx(town.tunnel_floor(20100.0, 5000.0, 10.0), 8.0) and is_equal_approx(town.tunnel_floor(20107.0, 5000.0, 10.0), 9.2) and town.tunnel_floor(20200.0, 5000.0, 10.0) == 10.0,
+		"the walkers' floor: 2 m down in the middle, the wall's slope near the edge, the ground outside (%s)" % str(pit))
+	var l2: Dictionary = layers[1]
+	l2["k"] = 50
+	l2["workers"] = ["pt_m1"]
+	town._pit_step(t, l2)
+	check(is_equal_approx(town.tunnel_floor(20100.0, 5000.0, 10.0), 6.0) and str(f["state"]) == "mined" and not t.has("mine"), "the last layer: 4 m down in the middle; the pit closes, the deposit is mined")
 
 
 class FishItems extends FakeItems:
@@ -3710,6 +3945,56 @@ func _test_knock_out() -> void:
 	check(planned[0] == 1, "awake: his town plan runs again")
 	npcs.npcs.erase("ko")
 
+# Dig pits (Dave 22 Dec 2026: the miners dig a simple open pit for clay, rocks, dirt and worms, and a beach spot for sand, if needed).
+func _test_dig_pit() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var fi: FakeItems = FakeItems.new()
+	fi.ground_material = func(x, z): return "beach_sand" if z < 4700.0 else ("clay" if x > 20150.0 else "loam")
+	town.items = fi
+	town.water_depth = func(v): return 1.0 if v.z < 4645.0 else 0.0   # the sea a few metres south of the sea place: a pit's corners keep clear of it
+	var t: Dictionary = {"id": "dt", "name": "Dig Town", "x": 20000.0, "z": 5000.0, "staff": ["dt_w1"], "jobs": [], "log": [], "funds_copper": 500, "works": [],
+		"places": {"sea": [20000.0, 4650.0, 350.0]}, "mine": {"find": 4, "kind": "adit", "day": 100},
+		"yard": {"x": 19980.0, "z": 5000.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": [], "piles": {}}}
+	town.towns = [t]
+	town.staff = {"dt_w1": {"id": "dt_w1", "town": "dt", "role": "worker", "name": "Bo", "wage_copper": 20, "slot": 0}}
+	check(not (town.cfg.get("free_goods", []) as Array).has("sand"), "sand is no longer a free good: it is dug")
+	town._dig_pit_day(t)
+	check((t["jobs"] as Array).is_empty(), "no miner on the staff: no pit")
+	town.staff["dt_m1"] = {"id": "dt_m1", "town": "dt", "role": "miner", "name": "Ada", "wage_copper": 20, "slot": 1}
+	t["staff"].append("dt_m1")
+	town._dig_pit_day(t)
+	var clay: Array = t["jobs"].filter(func(j): return str(j.get("dig", "")) == "clay")
+	var sand: Array = t["jobs"].filter(func(j): return str(j.get("dig", "")) == "sand")
+	check(clay.size() == 2 and float(clay[0]["c"][0]) > 20150.0, "a clay pit of two 1.5 m layers on the nearest clay ground, not the loam nearer the yard (%s)" % str(clay.map(func(j): return j["c"])))
+	check(sand.size() == 1 and float(sand[0]["c"][1]) < 4700.0, "a one-layer sand dig on the beach by the sea place, its whole outline clear of the water (%s)" % str(sand.map(func(j): return j["c"])))
+	check(town._dig_open(t, "clay") and town._town_makes(t, "clay") and town._town_makes(t, "sand") and not town._town_makes(t, "stone"), "while a pit is open the town makes clay and sand: Tom buys only the outside share")
+	check(int(t["mine"].get("find", -1)) == 4 and not t["mine"].has("key"), "a dig pit leaves the vein mine's state alone")
+	var n: int = (t["jobs"] as Array).size()
+	town._dig_pit_day(t)
+	check((t["jobs"] as Array).size() == n, "one open pit of a kind at a time")
+	var l1: Dictionary = clay[0]
+	l1["workers"] = ["dt_m1"]
+	town._pit_step(t, l1)
+	check(fi.pit_ground.back() == 3 and int(l1["pack"].get("50", 0)) == 2 and int(l1["pack"].get("62", 0)) == 1, "a dig gives the ground's shovel yield, 3 digs a sphere: clay and soil into the pack")
+	check(is_equal_approx(fi.pit_digs.back().y, 10.0 - 0.75), "mid-layer: 0.75 m under the ground for a 1.5 m layer")
+	var s1: Dictionary = sand[0]
+	s1["workers"] = ["dt_m1"]
+	s1["k"] = int(s1["nu"]) * int(s1["nv"])
+	check(town._pit_step(t, s1) == true and str(s1["state"]) == "done" and t.has("mine") and int(t["mine"]["find"]) == 4, "the sand dig's last layer is done; the vein mine stays open")
+	town._dig_pit_day(t)
+	var sand2: Array = t["jobs"].filter(func(j): return str(j.get("dig", "")) == "sand" and str(j.get("state", "")) != "done")
+	check(sand2.size() == 1 and Vector2(float(sand2[0]["c"][0]), float(sand2[0]["c"][1])).distance_to(Vector2(float(s1["c"][0]), float(s1["c"][1]))) >= 20.0, "the yard is still short of sand: a new dig 20 m or more from the old one")
+	for j in sand2:
+		j["state"] = "done"
+	town._yard_goods(t, "49", 60)
+	n = (t["jobs"] as Array).size()
+	town._dig_pit_day(t)
+	check((t["jobs"] as Array).size() == n, "60 sand on the yard (keep): no new sand dig")
+	check(town._lot_taken(t, "inn", {"x": float(clay[0]["c"][0]), "z": float(clay[0]["c"][1]), "dir": 0.0, "half_l": 5.0, "half_w": 5.0}), "no building lot is laid over a pit")
+	town._dig_pit_close(t, l1, "the smithy stands there")
+	check(not town._dig_open(t, "clay") and str(clay[1]["state"]) == "done", "a pit that cannot go on closes all its layers")
+
 
 func _make() -> Array:
 	var npcs = NpcsScript.new()
@@ -4900,21 +5185,25 @@ func _init() -> void:
 	wet.site_need = {}
 	# The second tier (Dave 20 Dec 2026: "The second tier Forge and smelter can make iron stuff"): the Improved smithy and smelter.
 	st["works"] = ["blacksmith", "sawmill", "smelter", "kiln", "blacksmithy", "improved_smelter"]
-	check(scan_town._smith_makes(st, "hinges") and scan_town._smith_makes(st, "metal_window") and scan_town._town_makes(st, "glass_pane") and not scan_town._town_makes(st, "iron_ingot"), "with the Improved smithy the smith makes iron hinges and windows; glass from free sand; no iron ingots without iron ore")
-	check(scan_town._keep_ore(st, "iron_ore") == 200 and scan_town._keep_ore(st, "copper_ore") == 200 and scan_town._keep_ore(st, "stone") == 0 and scan_town._keep_ore(st, "sand") == 0, "with a smithy Tom keeps 200 of each ore the smelters use off his sales")
+	check(not scan_town._town_makes(st, "glass_pane"), "no sand on the yard and no sand pit: no glass (sand is dug now, not free; Dave 22 Dec 2026)")
+	scan_town._yard_goods(st, "49", 8)
+	check(scan_town._smith_makes(st, "hinges") and scan_town._smith_makes(st, "metal_window") and scan_town._town_makes(st, "glass_pane") and not scan_town._town_makes(st, "iron_ingot"), "with the Improved smithy the smith makes iron hinges and windows; glass from the yard's sand; no iron ingots without iron ore")
+	check(scan_town._keep_ore(st, "iron_ore") == 200 and scan_town._keep_ore(st, "copper_ore") == 200 and scan_town._keep_ore(st, "stone") == 0 and scan_town._keep_ore(st, "sand") == 200, "with a smithy Tom keeps 200 of each ore the smelters use off his sales (sand too)")
 	scan_town._yard_goods(st, "45", 8)
 	scan_town._yard_goods(st, "43", 100)
 	wet.piles[int(st["yard"]["piles"]["42"])] = 40   # copper ingots in hand: the copper smelt waits
 	var smelt_needs: Array = []
 	wet.item_pos[int(st["yard"]["piles"]["45"])] = Vector3(5.0, 0.0, 5.0)
+	wet.item_pos[int(st["yard"]["piles"]["49"])] = Vector3(5.0, 0.0, 5.0)   # sand is dug now, not free: it lies on the yard's pile too
 	check(scan_town._smelt_step(st, smith_job, smelt_needs) and (smith_job.get("smith_fetch", {}) as Dictionary).has("iron_ore") and not smith_job.has("fetch") and scan_town._yard_count(st, "iron_ore") == 8,
 		"NPC same rules: the iron ore is on the yard's pile, not in his hands: a fetch (not the camp gatherer's \"fetch\" key), nothing smelted yet")
 	scan_town._smith_go(st, smith_job)
 	check(str(smith_job.get("go", {}).get("item", "")) == "iron_ore" and is_equal_approx(float(smith_job["go"]["at"][0]), 5.0) and scan_town._yard_count(st, "iron_ore") == 8,
 		"he walks to the ore pile; the ore stays there until he stands at it (%s)" % str(smith_job.get("go", {})))
 	check(_smelt_round(scan_town, st, smith_job, smelt_needs) and scan_town._yard_count(st, "iron_ingot") == 8 and scan_town._yard_count(st, "iron_ore") == 0, "he smelts the miners' 8 iron ore into 8 iron ingots")
-	check(_smelt_round(scan_town, st, smith_job, smelt_needs) and scan_town._yard_count(st, "glass_pane") == 2, "then fires 8 sand into 2 glass panes (4 a pane)")
+	check(_smelt_round(scan_town, st, smith_job, smelt_needs) and scan_town._yard_count(st, "glass_pane") == 2 and scan_town._yard_count(st, "sand") == 0, "then fires the yard's 8 sand into 2 glass panes (4 a pane)")
 	wet.item_pos.erase(int(st["yard"]["piles"]["45"]))
+	wet.item_pos.erase(int(st["yard"]["piles"]["49"]))
 	(st["jobs"] as Array).append(nail_job)
 	wet.site_need = {"hinges": 20}
 	check(scan_town._smith_parts_wanted(st) == ["hinges"], "a site waits for 20 iron hinges: the smith wants them (Lane A #2728: the Improved smithy's list was not read)")
@@ -5209,6 +5498,10 @@ func _init() -> void:
 	_test_reset()
 	_test_walk_round()
 	_test_veins()
+	_test_shaft()
+	_test_pit()
+	_test_dev_mine_next()
+	_test_front_camp()
 	_test_fisher()
 	_test_hunt()
 	_test_hunt_pits()
@@ -5222,6 +5515,7 @@ func _init() -> void:
 	_test_start_funds()
 	_test_raids()
 	_test_mine_hand_tool()
+	_test_dig_pit()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
 

@@ -77,6 +77,10 @@ var _bins: Dictionary = {}        # Vector2i (bin_m squares) -> PackedInt32Array
 var _bin_m: float = 512.0
 var _seam_bins: Dictionary = {}   # the same squares -> seam indexes
 var _pocket_bins: Dictionary = {} # the same squares -> pocket indexes
+var ore_pods: Array = []          # {"id", "metal", "x", "z", "a", "b" (half-axes m), "yaw" (radians), "top" (m under the ground at its middle), "thick" m, "kind": "deposit"}: ore vein plan stage 4
+var _pod_bins: Dictionary = {}    # the same squares -> ore_pods indexes
+var _vein_bins: Dictionary = {}   # the same squares -> metal_veins indexes, by each vein's start (metal_veins_near)
+var _vein_reach: float = 0.0      # the longest vein plus its radius: how far from its start a vein's line can pass
 var _pocket_of: Dictionary = {}   # pocket id -> index in pockets
 var _island_dmax: PackedFloat32Array = PackedFloat32Array()
 var _island_peak: PackedFloat32Array = PackedFloat32Array()
@@ -188,6 +192,8 @@ func build(heights: PackedFloat32Array, classes: PackedByteArray, n_x: int, n_z:
 	_seams()
 	_pockets()
 	_metal_veins()
+	_hidden_veins()
+	_bin_veins()
 	_look_lines()
 	built = true   # last: a build that stopped part-way (a script error on the worker) is never published
 
@@ -297,6 +303,11 @@ func cell_at(x: float, z: float) -> int:
 # Journey at a point, bilinear between the four cells round it (sea cells count as 0).
 func journey_at(x: float, z: float) -> float:
 	return _bilinear(journey, 1, 0, x, z)
+
+
+# The generated ground height of the landscape grid (64 m cells, bilinear): a rough height that reads no tile (sea -100).
+func ground_at(x: float, z: float) -> float:
+	return _bilinear(height, 1, 0, x, z)
 
 
 # How rich the ground is at a point (0 at the shore, 1 at the mountain foot and on the first plateau, easing off up the mountain), bilinear.
@@ -1428,11 +1439,115 @@ func _metal_veins() -> void:
 	report.append("resources: %d mine veins" % metal_veins.size())
 
 
-# The mine veins whose line passes within `reach` of (x, z) (a few dozen on an island: read straight through).
+# Hidden veins (ore vein plan stage 3, Dave 21 Dec 2026: "1 hidden vein per km² in the rich layer, none near the coast"; distribution hidden_veins):
+# one try a grid_m square at a seeded point, with chance x the rich layer there (0 by the shore). Not in water, not within gap_m of another
+# vein's start. Its metal by the metal areas there (a seeded weighted draw), its shape as a source vein's (mine_veins), uphill. Appended after
+# the source veins, so every source vein keeps its id and line; everything that reads metal_veins (mine shaft digs, town finds) takes them.
+func _hidden_veins() -> void:
+	var cfg: Dictionary = _cfg.get("hidden_veins", {})
+	var mv: Dictionary = _cfg.get("mine_veins", {})
+	ore_pods = []
+	_pod_bins = {}
+
+	if cfg.is_empty() or mv.is_empty():
+		return
+
+	var grid_m: float = float(cfg.get("grid_m", 1000.0))
+	var gap: float = float(cfg.get("gap_m", 200.0))
+	var lengths: Array = mv.get("length_m", [120.0, 300.0])
+	var dips: Array = mv.get("dip", [0.05, 0.15])
+	var g0: Vector2i = Vector2i(floori(origin.x / grid_m), floori(origin.y / grid_m))
+	var g1: Vector2i = Vector2i(floori((origin.x + float(nx) * cell_m) / grid_m), floori((origin.y + float(nz) * cell_m) / grid_m))
+	var hidden: int = 0
+
+	for gz in range(g0.y, g1.y + 1):
+		for gx in range(g0.x, g1.x + 1):
+			var salt: int = _hash(_hash(gx, gz), _seed ^ 0x41dd)
+			var x: float = (float(gx) + 0.15 + 0.7 * unit(salt, 1)) * grid_m
+			var z: float = (float(gz) + 0.15 + 0.7 * unit(salt, 2)) * grid_m
+			var k: int = cell_at(x, z)
+
+			if k < 0 or not _land(k) or water[k] == LAKE or water[k] == RIVER or unit(salt, 3) >= float(cfg.get("chance", 1.0)) * rich[k]:
+				continue
+
+			var total: float = field[k * 3] + field[k * 3 + 1] + field[k * 3 + 2]
+
+			if total <= 0.02 or metal_veins.any(func(v): return Vector2(float(v["x"]), float(v["z"])).distance_to(Vector2(x, z)) < gap):
+				continue
+
+			var pick: float = unit(salt, 4) * total
+			var m: int = 0
+
+			while m < 2 and pick >= field[k * 3 + m]:
+				pick -= field[k * 3 + m]
+				m += 1
+
+			var up: Vector2 = _uphill(x, z)
+			up = up if up != Vector2.ZERO else Vector2(1.0, 0.0).rotated(unit(salt, 5) * TAU)
+			metal_veins.append({"id": salt & 0x3fffffff, "metal": str(METALS[m]), "x": x, "z": z, "dir": up, "hidden": true,
+				"length": lerpf(float(lengths[0]), float(lengths[1]), unit(salt, 6)), "dip": lerpf(float(dips[0]), float(dips[1]), unit(salt, 7)),
+				"r": float(mv.get("r_m", 1.5)), "top": float(mv.get("top_m", 1.0))})
+			hidden += 1
+			_add_pod(cfg.get("pods", {}), salt, gx, gz, grid_m, gap, METALS[m])
+
+	report.append("resources: %d deposits" % ore_pods.size())
+
+	report.append("resources: %d hidden veins" % hidden)
+
+
+# Deposits (ore vein plan stage 4, Dave 21 Dec 2026: "1 deposit for each 4 hidden veins"; hidden_veins pods): each hidden vein's square draws
+# one with chance share, at its own seeded point of the square, on dry land, not within the veins' gap of a vein's start. A flat oval: half-axes
+# a_m, turned a seeded yaw, top_m under the ground at its middle, thick_m deep; the hidden vein's metal.
+func _add_pod(pc: Dictionary, salt: int, gx: int, gz: int, grid_m: float, gap: float, metal: String) -> void:
+	if pc.is_empty() or unit(salt, 8) >= float(pc.get("share", 0.25)):
+		return
+
+	var x: float = (float(gx) + 0.15 + 0.7 * unit(salt, 9)) * grid_m
+	var z: float = (float(gz) + 0.15 + 0.7 * unit(salt, 10)) * grid_m
+	var k: int = cell_at(x, z)
+
+	if k < 0 or not _land(k) or water[k] == LAKE or water[k] == RIVER or metal_veins.any(func(v): return Vector2(float(v["x"]), float(v["z"])).distance_to(Vector2(x, z)) < gap):
+		return
+
+	var axes: Array = pc.get("a_m", [10.0, 20.0])
+	var tops: Array = pc.get("top_m", [1.0, 4.0])
+	var thicks: Array = pc.get("thick_m", [3.0, 8.0])
+	ore_pods.append({"id": (salt ^ 0x5a5a5a5) & 0x3fffffff, "metal": metal, "x": x, "z": z, "kind": "deposit", "yaw": unit(salt, 11) * PI,
+		"a": lerpf(float(axes[0]), float(axes[1]), unit(salt, 12)), "b": lerpf(float(axes[0]), float(axes[1]), unit(salt, 13)) * 0.7,
+		"top": lerpf(float(tops[0]), float(tops[1]), unit(salt, 14)), "thick": lerpf(float(thicks[0]), float(thicks[1]), unit(salt, 15))})
+	_bin_add(_pod_bins, x, z, ore_pods.size() - 1)
+
+
+# The deposits whose middle lies within `reach` plus their long half-axis of (x, z).
+func pods_near(x: float, z: float, reach: float) -> Array:
+	var out: Array = []
+
+	for n in _near(_pod_bins, ore_pods, x, z, reach + 20.0):
+		var p: Dictionary = ore_pods[n]
+
+		if Vector2(float(p["x"]) - x, float(p["z"]) - z).length() <= reach + float(p["a"]):
+			out.append(p)
+
+	return out
+
+
+# The veins' bins (by start) for metal_veins_near: a lay-out cell reads only the veins near it, not the whole list.
+func _bin_veins() -> void:
+	_vein_bins = {}
+	_vein_reach = 0.0
+
+	for n in metal_veins.size():
+		var v: Dictionary = metal_veins[n]
+		_bin_add(_vein_bins, float(v["x"]), float(v["z"]), n)
+		_vein_reach = maxf(_vein_reach, float(v["length"]) + float(v["r"]))
+
+
+# The mine veins whose line passes within `reach` of (x, z): those that start in the bins within reach of the longest vein, then the line test.
 func metal_veins_near(x: float, z: float, reach: float) -> Array:
 	var out: Array = []
 
-	for v in metal_veins:
+	for n in _near(_vein_bins, metal_veins, x, z, reach + _vein_reach):
+		var v: Dictionary = metal_veins[n]
 		var from: Vector2 = Vector2(float(v["x"]), float(v["z"]))
 		var along: float = clampf((Vector2(x, z) - from).dot(v["dir"]), 0.0, float(v["length"]))
 

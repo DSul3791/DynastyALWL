@@ -820,7 +820,7 @@ func _ready() -> void:
 
 	npcs = NpcsScript.new()
 	npcs.hour_now = func(): return game_clock.hour()
-	npcs.ground_height = func(x, z): return generator.surface_height(x, z)
+	npcs.ground_height = func(x, z): return town_work.tunnel_floor(x, z, generator.surface_height(x, z)) if town_work != null else generator.surface_height(x, z)   # town miners walk on their tunnel's floor (ore vein stage 2)
 	npcs.blocked = func(x, z):
 		var water: Array = _water_at(Vector3(x, 0.0, z))
 		return not is_nan(water[0]) and float(water[0]) - float(water[1]) > 0.7
@@ -834,6 +834,11 @@ func _ready() -> void:
 	town_work.ground_height = func(x, z): return generator.surface_height(x, z)
 	town_work.npcs = npcs
 	town_work.items = items
+
+	for arg in OS.get_cmdline_user_args():   # testing only (Lane A): a mine at the nearest vein or deposit (server_town._dev_force_mine)
+		if arg == "--dev-town-mine" or arg.begins_with("--dev-town-mine="):
+			town_work.dev_mine = arg.get_slice("=", 1) if arg.contains("=") else "any"
+
 	town_work.water_depth = func(pos): return items.water_depth_at.call(pos) if items.water_depth_at.is_valid() else 0.0
 	town_work.roster_changed = func(): net.npc_roster.rpc(npcs.roster())   # new staff: every client hears the roster again (rare: once per hiring)
 	npcs.town_plan = func(npc): return town_work.plan(npc)
