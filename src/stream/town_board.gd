@@ -18,6 +18,7 @@ const FLAG := "board_word"
 const MAX_CHOICES := 9   # the client's talk window (dialogue_view.gd MAX_CHOICES)
 const TALK_PATH := "res://data/npcs/town_talk.json"   # as ServerTown.TALK_PATH
 const TownAdminTalk := preload("res://src/stream/town_admin_talk.gd")   # Tom's ledger and work list pages (effect hands them over)
+const TownYardBuy := preload("res://src/stream/town_yard_buy.gd")   # Tom buys logs and stone at the yard from day 1 (town founding review S4)
 
 var _host: WeakRef   # ServerTown holds this helper: a weak link back, so the two never keep each other alive
 var town:   # ServerTown
@@ -29,6 +30,7 @@ var _named: Dictionary = {}   # sign id -> true: named this run (the name is not
 var _family = null   # the town's news lines (town_family.gd): ServerTown's own `family` when it has one, else this board's own reader
 
 
+var yard_buy = TownYardBuy.new(self)   # Tom's "What does the town need?" and "I brought logs and stone." (town_yard_buy.gd)
 var contests = null   # the town contests (server_contests.gd; NEW_LOOPS.md idea 2): an entry on the board while one is open, its results in the notices
 
 
@@ -188,6 +190,11 @@ func add_choices(role: String, tree: Dictionary) -> void:
 			tree["nodes"]["board_crew"] = {"text": "Let me see what you brought.", "effects": [{"board": "crew"}], "choices": after}
 			break
 
+	if role == "manager":
+		node["choices"] = choices
+		yard_buy.add_choices(tree)   # before "Goodbye." too
+		choices = node["choices"]
+
 	if role == "keeper":
 		choices.insert(at, {"text": "I have goods for a board job.", "goto": "board_deliver"})
 		tree["nodes"]["board_deliver"] = {"text": "Let me see.", "effects": [{"board": "deliver"}], "choices": after}
@@ -214,6 +221,9 @@ func effect(peer: int, npc_id: String, what: String) -> String:
 
 	if what == "crew":
 		return _crew(peer, t, npc_id)
+
+	if what.begins_with("yard_") and str(rec.get("role", "")) == "manager":
+		return yard_buy.effect(peer, t, what)
 
 	return "Not now, friend."
 
