@@ -98,6 +98,8 @@ func _init() -> void:
 	var page = MapPageScript.new()
 	page.knowledge = known.wall_of(WALL_ID)
 	page.editable = false
+	page.show_you = false
+	page.zoom = 3.0   # the made-up map is 3 x 3 blocks: fill the page with it
 	page.position = Vector2(40, 60)
 	page.size = Vector2(SIZE) - Vector2(80, 120)
 	page.where = func() -> Vector3: return Vector3.ZERO
@@ -158,7 +160,7 @@ func _fake_wall(known) -> void:
 					if x + z < -420.0:
 						water = 2   # the sea
 						h = 0.0
-					elif absf(x - 60.0 - 30.0 * sin(z / 90.0)) < 14.0 and z < 40.0:
+					elif absf(x - 60.0 - 30.0 * sin(z / 90.0)) < 26.0 and z < 40.0:
 						water = 3   # the river
 						h = 4.0
 

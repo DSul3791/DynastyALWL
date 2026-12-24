@@ -47,7 +47,7 @@ func _initialize() -> void:
 	view._process(1.0)
 	var picture: Node = frame.find_child("Picture", true, false)
 	check(view.shows(9) and picture is MeshInstance3D and not (frame.find_child("Sketch", true, false) as Node3D).visible, "near: the wall map is on the frame, the placeholder lines are hidden")
-	check(view._views[9]["page"].knowledge == known.wall_of(9) and not view._views[9]["page"].editable, "the picture is a read-only page of the wall map")
+	check(view._views[9]["page"].knowledge == known.wall_of(9) and not view._views[9]["page"].editable and not view._views[9]["page"].show_you, "the picture is a read-only page of the wall map, with no you stamp")
 
 	player = Vector3(100.0, 0.0, 0.0)
 	view._process(1.0)

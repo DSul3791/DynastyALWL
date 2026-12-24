@@ -695,6 +695,7 @@ func _show_map() -> void:
 		_map_page.bark_window = false
 
 	_map_page.editable = map_at == 0 and wall_map == null
+	_map_page.show_you = wall_map == null   # Look closely: the wall map's own marks, no "you" stamp over the hall
 
 	if wall_map != null:
 		_map_page.follow = false

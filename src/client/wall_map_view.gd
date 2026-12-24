@@ -89,10 +89,11 @@ func _make(wall_id: int, node: Node3D) -> void:
 	var page = MapPageScript.new()
 	page.knowledge = knowledge.walls[wall_id]
 	page.editable = false
+	page.show_you = false   # the frame hangs at the middle; a "you" stamp there would cover the clan's mark for its hall (laptop check 24 Dec)
 	page.position = Vector2.ZERO
 	page.size = Vector2(port.size)
 	var hang: Vector3 = node.global_position
-	page.where = func() -> Vector3: return hang   # the person mark stands where the frame hangs: "you are here"
+	page.where = func() -> Vector3: return hang
 	port.add_child(page)
 	page.follow = false
 	var wall = knowledge.walls[wall_id]
