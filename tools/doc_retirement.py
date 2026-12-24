@@ -10,6 +10,8 @@ import posixpath
 import re
 import subprocess
 import urllib.request
+# The branch PRs merge into (NPCs_Useful_Branch since 19 Dec 2026; dev before, an ancestor, so earlier receipts stay in its history).
+BASE_REF = 'origin/NPCs_Useful_Branch'
 
 MANIFEST = 'docs/retirements.json'
 TEXT_EXT = ('.md', '.markdown', '.txt', '.rst', '.adoc')
@@ -113,7 +115,7 @@ def validate(root, data, deleted=(), now=None, previous=None, protected=(), inte
             elif flag.upper()=='S':
                 # A sparse checkout must not turn a tracked reader into an apparent nonreader.
                 texts.append((p,git(root,'show','HEAD:'+p).decode(errors='replace')))
-        first_parent = set(git(root, 'rev-list', '--first-parent', 'origin/dev').decode().split())
+        first_parent = set(git(root, 'rev-list', '--first-parent', BASE_REF).decode().split())
         batch_ids = set()
         for b in data['batches']:
             if b['id'] in batch_ids:
@@ -122,7 +124,7 @@ def validate(root, data, deleted=(), now=None, previous=None, protected=(), inte
             source = b['source_commit']
             if not SHA.fullmatch(source):
                 raise ValueError('invalid source commit')
-            if subprocess.run(['git','merge-base','--is-ancestor',source,'origin/dev'],cwd=root,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode:
+            if subprocess.run(['git','merge-base','--is-ancestor',source,BASE_REF],cwd=root,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode:
                 raise ValueError('source commit not in dev history')
             fields = [b.get(k) for k in ('retirement_commit', 'retired_at', 'expires_at', 'retirement_pr')]
             expired = False
@@ -140,7 +142,7 @@ def validate(root, data, deleted=(), now=None, previous=None, protected=(), inte
                 if not fields[1].endswith('Z') or not fields[2].endswith('Z'):
                     raise ValueError('receipt timestamps must be UTC Z')
                 proof = (integrations or {}).get(str(fields[3]))
-                if not proof or not proof.get('merged') or proof.get('base',{}).get('ref')!='dev' or proof.get('merge_commit_sha')!=fields[0] or proof.get('merged_at')!=fields[1]:
+                if not proof or not proof.get('merged') or proof.get('base',{}).get('ref') not in ('dev','NPCs_Useful_Branch') or proof.get('merge_commit_sha')!=fields[0] or proof.get('merged_at')!=fields[1]:
                     raise ValueError('verified GitHub dev integration event required')
                 if retired > now or expiry != retired+timedelta(hours=168):
                     raise ValueError('invalid integration time or 168-hour expiry')
@@ -175,7 +177,7 @@ def validate(root, data, deleted=(), now=None, previous=None, protected=(), inte
                     raise ValueError('retired content changed: '+p)
                 if not f.exists() and p not in deleted:
                     # Already deleted in an earlier validated integration is recoverable from receipt.
-                    existed = bool(git(root, 'ls-tree', 'origin/dev', '--', p).strip())
+                    existed = bool(git(root, 'ls-tree', BASE_REF, '--', p).strip())
                     if existed or not expired:
                         raise ValueError('historical file missing outside an expired deletion: '+p)
                 touched = p in deleted or original in deleted
@@ -273,12 +275,12 @@ def active_work(root):
     cutoff=datetime.now(timezone.utc)-timedelta(hours=72)
     for line in git(root,'for-each-ref','--format=%(refname:short)\t%(committerdate:iso8601-strict)','refs/remotes/origin').decode().splitlines():
         ref, date=line.split('\t')
-        if not date or ref in ('origin/dev','origin/main','origin/HEAD','origin/'+str(own_branch)) or stamp(date) < cutoff:
+        if not date or ref in (BASE_REF,'origin/dev','origin/main','origin/HEAD','origin/'+str(own_branch)) or stamp(date) < cutoff:
             continue
         if (ref.removeprefix('origin/'),git(root,'rev-parse',ref).decode().strip()) in closed_heads:
             continue
-        if subprocess.run(['git','merge-base','--is-ancestor',ref,'origin/dev'],cwd=root,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode:
-            branch_paths=set(git(root,'diff','--no-renames','--name-only','origin/dev...'+ref).decode().splitlines())
+        if subprocess.run(['git','merge-base','--is-ancestor',ref,BASE_REF],cwd=root,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode:
+            branch_paths=set(git(root,'diff','--no-renames','--name-only',BASE_REF+'...'+ref).decode().splitlines())
             protected.update(branch_paths)
             protected.update(referenced(ref,branch_paths))
     return protected
@@ -287,7 +289,7 @@ def active_work(root):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command',choices=('check','prepare'))
-    parser.add_argument('--base',default='origin/dev')
+    parser.add_argument('--base',default=BASE_REF)
     args=parser.parse_args(); root=Path(__file__).resolve().parent.parent
     data=load(root)
     if args.command=='check':
