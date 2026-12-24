@@ -49,7 +49,7 @@ The manager and the planner work down this list. Each item starts only when the 
 - The town grows (Dave 22 Dec 2026, `growth`): at the wage pay the manager counts the claimable worker and miner orders (not tools, fuel or cart). With `growth.backlog` (3) or more beyond that role's hands on two pay days in a row, a free bed (the inn plan's 25 beds once the inn stands, else the 12 camp beds) and the funds for `growth.hire_days` (5) days of wages, he hires one more of that role. One hire a day. No miner while the miners build. The funds check counts on-output pay as base plus about a day's pieces. Thread picks, open to Dave: growth hires share the beds with the staff rows not yet hired, and get the usual starter tools.
 - Item 10 starts when the funds can pay all 8 staff for 3 days.
 - The workers build the town hall from town stock, at its place on the build-order ladder (prio 430). The founder or players may also hit its sites with the hammer.
-- The admin's second Ctrl+Shift+T at Pax's hall site sets the hall (`set_hall`); the yard survey waits for it (review F1; slice S2 lets Pax set it himself).
+- Pax sets the hall at his hall site himself once he has his centre (`_pax_sets_hall`, Dave 24 Dec 2026: "the town planner [decides] where town hall goes"), then runs the yard survey. An admin Ctrl+Shift+T inside a town with no hall, before Pax has his centre, sets the hall at the press (override); an admin hall is never moved. Plan: TOWN_PLANNER_HALL_SITE_PLAN.md in the project design folder.
 
 ## Town centre layouts
 

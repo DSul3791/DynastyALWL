@@ -7,10 +7,11 @@ It does not run Godot (warning count and headless loads stay with tools/local_ch
 import json, os, pathlib, re, subprocess, sys
 
 # What to compare against: the CI sets MERGE_CHECK_BASE to the commit before the push, so a later push cannot make a finished run fail.
-# Locally (no MERGE_CHECK_BASE) it compares against origin/dev, where PRs merge, as the CI does for a PR to dev (origin/<base>); against
+# Locally (no MERGE_CHECK_BASE) it compares against origin/NPCs_Useful_Branch, where PRs merge since 19 Dec 2026 (then origin/dev, the old
+# base), as the CI does for a PR (origin/<base>); against
 # origin/main a file added and deleted since the last release looked untouched, and a deletion passed here but failed in the CI (#1574).
 def _default_base() -> str:
-    for ref in ["origin/dev", "origin/main"]:
+    for ref in ["origin/NPCs_Useful_Branch", "origin/dev", "origin/main"]:
         if subprocess.run(["git", "rev-parse", "--verify", "--quiet", ref], capture_output=True).returncode == 0:
             return ref
     return "origin/main"
