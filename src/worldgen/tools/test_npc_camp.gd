@@ -91,9 +91,10 @@ func _area(fire: Vector2, markers: Array) -> void:
 
 	check(NpcCamp.within_area(fire) and not NpcCamp.within_area(fire + Vector2(200.0, 0.0)), "within_area: the fire is in, 200 m east is out")
 	# G12 slice 2 (R-WORLD-VENDOR-SHELTER at the port): Corwin has his cart and his own lit fire, apart from the caravan's ring.
-	var corwin: Dictionary = NpcCamp.wagon_of("corwin")
+	var corwin_rows: Array = NpcCamp.port_carts().filter(func(w): return str(w.get("keeper", "")) == "corwin")
+	var corwin: Dictionary = {"x": float(corwin_rows[0]["x"]), "z": float(corwin_rows[0]["z"])} if not corwin_rows.is_empty() else {}
 	var owners: Array = NpcCamp.fires().map(func(f): return str(f["owner"]))
-	check(not corwin.is_empty() and not NpcCamp.caravan_wagons().any(func(w): return "corwin" in (w.get("owners", []) as Array)), "Corwin lives by his own cart, which is not one of the caravan's wagons")
+	check(not corwin.is_empty() and NpcCamp.wagon_of("corwin").is_empty() and not NpcCamp.caravan_wagons().any(func(w): return "corwin" in (w.get("owners", []) as Array)), "Corwin has his own cart, not one of the caravan's wagons; it holds no bed, so he sleeps in bed_corwin")
 	check(owners.has("Corwin's") and NpcCamp.town_fires() == NpcCamp.fires().size() - NpcCamp.tribe_camps().size(), "Corwin's fire is laid as a camp fire, before the goblin fires (%s)" % str(owners))
 	check(not corwin.is_empty() and NpcCamp.keep_reason(Vector3(float(corwin["x"]), 0.0, float(corwin["z"]))) == "camp", "nothing is put down on Corwin's cart")
 
