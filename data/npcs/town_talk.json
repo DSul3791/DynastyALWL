@@ -514,6 +514,10 @@
 							"goto": "hire_bring_ask_stick"
 						},
 						{
+							"text": "Haul my piles.",
+							"goto": "hire_haul_ask"
+						},
+						{
 							"text": "Not now.",
 							"goto": "post"
 						}
@@ -729,6 +733,64 @@
 						}
 					]
 				},
+				"hire_haul_ask": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "hask"
+						}
+					],
+					"choices": [
+						{
+							"text": "Three hours.",
+							"goto": "hire_hpay_3"
+						},
+						{
+							"text": "A work day.",
+							"goto": "hire_hpay_11"
+						},
+						{
+							"text": "Not now.",
+							"goto": "post"
+						}
+					]
+				},
+				"hire_hpay_3": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "hpay_3"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_hpay_11": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "hpay_11"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
 				"hire_orders": {
 					"text": "Yes?",
 					"choices": [
@@ -747,6 +809,10 @@
 						{
 							"text": "Bring them here.",
 							"goto": "hire_bring"
+						},
+						{
+							"text": "Haul them here.",
+							"goto": "hire_haul"
 						},
 						{
 							"text": "Go back to town.",
@@ -817,6 +883,24 @@
 					"effects": [
 						{
 							"hire": "bring"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_haul": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "haul"
 						}
 					],
 					"choices": [
