@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1824,
+	"next_number": 1826,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -8953,6 +8953,27 @@
 				"unstackable": true,
 				"look_alikes": [],
 				"note": "Placed piece: row states 640 (shut) and 641 (open), as window_shutters for a Window 2x2 (blueprint 515). Take-down refunds its cost."
+			},
+			"trophy_head": {
+				"number": 1824,
+				"name": "Trophy head",
+				"description": "The head of a big game animal you hunted. Hang it on a Head mount.",
+				"kind": "material",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"value": 8,
+				"note": "G10 slice 3: one from the last knife blow on a trophy species' carcass (trophies.json heads). Instance trophy [animal, hunter, named beast, kill day] and g (its real weight). Never spoils."
+			},
+			"head_mount": {
+				"number": 1825,
+				"name": "Head mount",
+				"description": "A board for the wall that holds one hunted head. Visitors see who took it.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 645, hung with the hammer (blueprint 517), snug on a wall (TODO G10 slice 3). A one-head trophy store as the Fish mount. Take-down refunds its cost."
 			},
 			"fish_mount": {
 				"number": 1815,

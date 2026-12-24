@@ -85,6 +85,9 @@ static func bag_kg(item_inst: Dictionary, table, cfg: Dictionary) -> float:
 		if int(row[0]) != 0:
 			total += _stack_kg(int(row[0]), int(row[1]), int(row[2]), table, cfg)
 
+			if (row as Array).size() > 4 and typeof(row[4]) == TYPE_DICTIONARY:   # a bag row: [number, count, wear, 0, inst]
+				total += fish_kg_delta(row[4], weight_of(table.id_of(int(row[0])), cfg), int(row[1]))   # a weighed fish or trophy head in the bag
+
 	return total
 
 

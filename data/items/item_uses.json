@@ -19,6 +19,7 @@
 		"hinges": "Iron hinges, made at a forge from an iron ingot; the Fine, Large wooden and Ornate chests take them.",
 		"wooden_pin": "Joins wood without iron; the stool and chair blueprints use them (timber frame planned).",
 		"tusk": "A trade good: traders buy it for 20 copper (Dave 4 Nov 2026, items audit).",
+		"trophy_head": "Hang it on a Head mount: visitors see the animal and who took it (G10 slice 3). Traders buy it for 8 copper.",
 		"claw": "A trade good: traders buy it for 12 copper (Dave 4 Nov 2026, items audit).",
 		"soap": "Made and sold to traders. Washing off dirt comes with the dirtiness system (BACKLOG, LATER; Dave 4 Nov 2026).",
 		"feather": "Fletching for arrows and the filling of a feather bed (with down).",

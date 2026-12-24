@@ -2715,6 +2715,11 @@
    "color": "#8a8a8a",
    "size": 1.0
   },
+  "trophy_head": {
+   "shape": "chunk",
+   "color": "#7a5a3a",
+   "size": 1.2
+  },
   "claw": {
    "shape": "chunk",
    "color": "#8a8a8a",
