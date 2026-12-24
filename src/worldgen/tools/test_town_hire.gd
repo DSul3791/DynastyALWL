@@ -223,6 +223,31 @@ class Items:
 		goods.append([goods.size() + 900, at, number, count, by])
 		return goods.size() + 899
 
+	# Slice 5 stand-ins: a kept pile in piles (logs) or goods, found by id, else by place and kind.
+	func _pile_row(pile_id: int, at: Vector3, number: int, by: String) -> Array:
+		for row in piles + goods:
+			if str(row[4]) == by and int(row[2]) == number and int(row[3]) > 0 and (int(row[0]) == pile_id or Vector2(row[1].x - at.x, row[1].z - at.z).length() < 2.0):
+				return row
+		return []
+
+	func crew_pile_find(pile_id: int, at: Vector3, number: int, by: String) -> int:
+		var row: Array = _pile_row(pile_id, at, number, by)
+		return -1 if row.is_empty() else int(row[0])
+
+	func crew_pile_take(pile_id: int, by: String, most: int) -> Array:
+		for row in piles + goods:
+			if int(row[0]) == pile_id and str(row[4]) == by and int(row[3]) > 0:
+				var n: int = mini(most, int(row[3]))
+				row[3] = int(row[3]) - n
+				return [int(row[2]), n]
+		return [0, 0]
+
+	func crew_pile_count(pile_id: int, by: String) -> int:
+		for row in piles + goods:
+			if int(row[0]) == pile_id and str(row[4]) == by:
+				return int(row[3])
+		return 0
+
 	func crew_pile_release(id: int, at: Vector3, number: int, by: String) -> bool:
 		released.append([id, by, at, number])
 		return true
@@ -609,7 +634,63 @@ func _init() -> void:
 	check(str(town.staff["hw_1"]["hired"]["mode"]) == "follow" and items.said.any(func(x): return str(x[1]).contains("No more loose stones")), "nothing left in reach: he says so and follows")
 	town.hire.end(town.staff["hw_1"], "")
 
-	town.staff["hw_0"]["paid_day"] = town._day(town._now())   # the clock moved on in sections 6 to 8
+	# 9. Slice 5 (G14_S5_HAUL_PLAN.md): "Haul my piles".
+	clock[0] = _work_morning(clock[0])
+	var oak: int = int(items.table.number_of("log_oak"))
+	var stone_n: int = int(items.table.number_of("stone"))
+	var ft: Dictionary = town.town_of(str(town.staff["hw_1"]["town"]))
+	items.piles = [[700, Vector3(420.0, 10.0, 400.0), oak, 5, "hire:finn"], [701, Vector3(440.0, 10.0, 400.0), oak, 3, "hire:other"]]
+	items.goods = [[950, Vector3(400.0, 10.0, 430.0), stone_n, 6, "hire:finn"]]
+	ft["hire_piles"] = [[700.0, "hire:finn", town._now(), 420.0, 10.0, 400.0, float(oak)], [701, "hire:other", town._now(), 440.0, 10.0, 400.0, oak], [950, "hire:finn", town._now(), 400.0, 10.0, 430.0, stone_n]]
+	town.staff["hw_1"]["paid_day"] = town._day(town._now())
+	items.coins[2] = 100
+	items.said.clear()
+	check(town.hire.talk(2, "hw_1", "hask").contains("3 hours for 6 copper") and town.hire.talk(2, "hw_1", "hask").contains("11 hours for 20 copper") and town.hire.talk(2, "hw_1", "hask").contains("2 logs a trip"), "haul price: his time, 2 shoulder logs a trip")
+	check(town.hire.talk(2, "hw_1", "hpay_5") == "I can't." and int(items.coins[2]) == 100, "an hour count not on the list: refused")
+	check(town.hire.talk(2, "hw_1", "hpay_3").begins_with("Done") and int(items.coins[2]) == 94, "finn pays 6 for 3 hours")
+	check(town.hire.talk(2, "hw_1", "bring").contains("another order") and town.hire.talk(2, "hw_1", "cut").contains("not trees") and town.hire.talk(2, "hw_1", "pay_25").contains("haul"), "a haul does not mix with other orders")
+	items._peer_pos[2] = Vector3(400.0, 10.0, 400.0)
+	check(town.hire.talk(2, "hw_1", "haul").contains("to where you stand"), "haul them here")
+	var hsteps: int = 0
+	while town.hire.hired(town.staff["hw_1"]) and hsteps < 40:
+		var hs: Vector2 = town.hire._spot(town.staff["hw_1"]["hired"])
+		npcs.npcs["hw_1"]["pos"] = Vector3(hs.x, 10.0, hs.y)
+		town.hire.work(1.0 / 60.0)
+		hsteps += 1
+	var at_spot: Array = (items.piles + items.goods).filter(func(r): return str(r[4]) == "hire:finn" and int(r[3]) > 0 and Vector2(r[1].x, r[1].z).distance_to(Vector2(400.0, 400.0)) < 3.0)
+	var oak_n: int = at_spot.filter(func(r): return int(r[2]) == oak).reduce(func(a, r): return a + int(r[3]), 0)
+	var stone_at: int = at_spot.filter(func(r): return int(r[2]) == stone_n).reduce(func(a, r): return a + int(r[3]), 0)
+	check(oak_n == 5 and stone_at == 6 and int(items.piles[0][3]) == 0 and int(items.goods[0][3]) == 0, "her 5 oak logs and 6 stones are at her spot (%d, %d in %d steps)" % [oak_n, stone_at, hsteps])
+	check(items.piles.filter(func(r): return str(r[4]) == "hire:finn" and int(r[2]) == oak and int(r[3]) > 0 and int(r[3]) <= 2).size() >= 1 and items.piles.filter(func(r): return int(r[3]) > 2 and str(r[4]) == "hire:finn" and Vector2(r[1].x, r[1].z).distance_to(Vector2(400.0, 400.0)) < 3.0).size() == 0, "logs come 2 a trip (the stand-in lays a pile a trip)")
+	check(int(items.piles[1][3]) == 3, "another player's kept pile is not touched")
+	check(not town.hire.hired(town.staff["hw_1"]) and items.said.any(func(x): return str(x[1]).contains("All your piles in reach are here")) and int(items.coins[2]) == 94 + 6 - ceili(float(hsteps) / 60.0 * town.hire._hour_copper()), "all hauled: he says so; the hours not worked paid back")
+	check((ft["hire_piles"] as Array).all(func(p): return int(p[0]) != 700 and int(p[0]) != 950), "the emptied piles leave the kept list")
+
+	items.piles = [[710, Vector3(430.0, 10.0, 400.0), oak, 6, "hire:finn"], [711, Vector3(400.0, 10.0, 470.0), oak, 4, "hire:finn"]]
+	ft["hire_piles"] = [[710, "hire:finn", town._now(), 430.0, 10.0, 400.0, oak], [711, "hire:finn", town._now(), 400.0, 10.0, 470.0, oak]]
+	town.staff["hw_1"]["paid_day"] = town._day(town._now())
+	town.hire.talk(2, "hw_1", "hpay_3")
+	town.hire.talk(2, "hw_1", "haul")
+	town.staff["hw_1"]["hired"]["bad"] = [711.0]
+	for k in 2:   # a trip out, then a load on his shoulder
+		var hs2: Vector2 = town.hire._spot(town.staff["hw_1"]["hired"])
+		npcs.npcs["hw_1"]["pos"] = Vector3(hs2.x, 10.0, hs2.y)
+		town.hire.work(1.0 / 30.0)
+	check((town.staff["hw_1"]["hired"].get("load", []) as Array).size() == 2 and int(town.staff["hw_1"]["hired"]["load"][1]) == 2 and town.staff["hw_1"]["hired"]["bad"][0] is int, "he carries 2 logs; skipped ids are ints after a load")
+	var c2: int = int(items.coins[2])
+	check(town.hire.talk(2, "hw_1", "home").contains("hours I did not work") and items.piles.any(func(r): return str(r[4]) == "hire:finn" and int(r[3]) == 2 and Vector2(r[1].x, r[1].z).distance_to(Vector2(400.0, 400.0)) < 3.0) and int(items.coins[2]) > c2, "'Go back': the 2 logs he carries go on her pile at the spot; the hours paid back")
+	town.staff["hw_1"]["paid_day"] = town._day(town._now())
+	town.hire.talk(2, "hw_1", "hpay_3")
+	town.hire.talk(2, "hw_1", "haul")
+	items.said.clear()
+	town.staff["hw_1"]["hired"]["work_h"] = 3.0
+	town.hire.work(1.0 / 60.0)
+	check(not town.hire.hired(town.staff["hw_1"]) and items.said.any(func(x): return str(x[1]).contains("hours you paid are used")), "his paid haul hours used: he stops")
+	ft["hire_piles"] = []
+	town.staff["hw_1"]["paid_day"] = town._day(town._now())
+	check(town.hire.talk(2, "hw_1", "hpay_3").begins_with("No piles are kept for you"), "no kept piles: nothing to pay for")
+
+	town.staff["hw_0"]["paid_day"] = town._day(town._now())   # the clock moved on in sections 6 to 9
 	town.hire.talk(1, "hw_0", "pay_25")
 	town._dirty = true
 	town.save()
