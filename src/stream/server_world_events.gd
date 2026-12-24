@@ -268,12 +268,12 @@ func _falling_star(hours: int) -> bool:
 		return false
 
 	var peers: Array = where.keys()
-	var p: Vector3 = where[peers[rng.randi_range(0, peers.size() - 1)]]
+	var p: Vector3 = where[peers[rng.randi_range(0, peers.size() - 1)]]   # luck-exempt: where a falling star lands is a world roll, no player draws it
 	var spot: Vector3 = Vector3.INF
 
 	for i in int(c.get("tries", 12)):
-		var bearing: float = rng.randf() * TAU
-		var dist: float = rng.randf_range(float(c.get("min_m", 400.0)), float(c.get("max_m", 900.0)))
+		var bearing: float = rng.randf() * TAU   # luck-exempt: where a falling star lands is a world roll, no player draws it
+		var dist: float = rng.randf_range(float(c.get("min_m", 400.0)), float(c.get("max_m", 900.0)))   # luck-exempt: where a falling star lands is a world roll, no player draws it
 		var x: float = p.x + cos(bearing) * dist
 		var z: float = p.z + sin(bearing) * dist
 		var y: float = float(items.ground_height.call(x, z)) if items.ground_height.is_valid() else 0.0
@@ -290,12 +290,12 @@ func _falling_star(hours: int) -> bool:
 	if spot == Vector3.INF:
 		return false   # no dry land found: try again next hour
 
-	var left: int = rng.randi_range(int(c.get("chunks_min", 6)), int(c.get("chunks_max", 10)))
+	var left: int = rng.randi_range(int(c.get("chunks_min", 6)), int(c.get("chunks_max", 10)))   # luck-exempt: where a falling star lands is a world roll, no player draws it
 	var piles: int = maxi(int(c.get("piles", 3)), 1)
 
 	for i in piles:
 		var n: int = left if i == piles - 1 else ceili(float(left) / float(piles - i))
-		var off: Vector2 = Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(1.5, float(c.get("spread_m", 6.0)))   # never in the fire at the spot
+		var off: Vector2 = Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(1.5, float(c.get("spread_m", 6.0)))   # luck-exempt: a world roll, no player draws it; never in the fire at the spot
 		var y: float = float(items.ground_height.call(spot.x + off.x, spot.z + off.y)) if items.ground_height.is_valid() else spot.y
 
 		if y < float(c.get("land_m", 0.5)) or (items.water_depth_at.is_valid() and float(items.water_depth_at.call(Vector3(spot.x + off.x, y, spot.z + off.y))) > 0.05):
