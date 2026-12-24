@@ -237,6 +237,18 @@ func _init() -> void:
 		if retired_ids.has(ref):
 			fail("drops.json names the retired item %s" % ref)
 
+	# A trader's stock list is what the shop window offers (server_trade.gd), so a retired item there is still for sale (#3007).
+	var shops: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/shops.json"))
+
+	if typeof(shops) == TYPE_DICTIONARY:
+		for who in shops:
+			if typeof(shops[who]) == TYPE_DICTIONARY:
+				for sid in shops[who].get("stock", []):
+					if retired_ids.has(str(sid)):
+						fail("shops.json: %s sells the retired item %s" % [who, sid])
+	else:
+		fail("data/npcs/shops.json is not valid JSON")
+
 	# A structure's "kit" is the id the code knows the piece by (placing, taking down, blueprint lookup, old saves),
 	# so it may name a retired kit item: since #292 no kit is crafted and the hammer blueprints build the pieces.
 	# Every other field of structures.json must name live items.

@@ -1382,6 +1382,11 @@ def trade_shelf_min():
     hob = data("data/npcs/shops.json")["hob"]
     low = sorted(i for i, r in hob.get("stock_rules", {}).items() if int(r[0]) < 4)
     check("R-TRADE-SHELF-MIN", not low and "simple_backpack" in hob["stock"], f"Hob's own rows hold at least 4 and he sells the Simple backpack (below 4: {low})")
+    items = data("data/items/items.json")
+    items = items.get("items", items)
+    live = {i for i, r in items.items() if isinstance(r, dict) and not r.get("retired")} | set(data("data/items/gathered.json").get("items", {}))
+    dead = sorted(f"{k}:{i}" for k, v in data("data/npcs/shops.json").items() if isinstance(v, dict) for i in v.get("stock", []) if i not in live)
+    check("R-TRADE-SHELF-MIN", not dead, f"every item a trader stocks is a live item, not retired or missing (#3007; found: {dead})")
     trade = data("data/items/coins.json")["trade"]
     check("R-TRADE-SHELF-MIN", float(trade["min_sell"]) > float(trade["max_buy"]), "the floor changes no price: his asking floor stays above his paying cap (min_sell > max_buy)")
 
