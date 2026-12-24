@@ -8,6 +8,15 @@
 	"none_hunt": "Nobody has hunted enough to brag about yet.",
 	"head_fish": "The biggest fish on the island:",
 	"head_hunt": "The island's best hunters:",
+	"board_note": "G10 slice 4 (coordinator for Dave, 23 Dec 2026; plan fun-stuff/G10_S4_RECORDS_BOARD_PLAN.md): the town job board's Island records page shows the fish, hunt and slain parts, records_lines rows each. A named beast (G16) a player's blow kills is told to all (say_slain) and kept, newest slain_max. Every line told to all stays in the board's Notices notice_days game days (168 = 7 real days), newest notice_lines; recent_max kept. Thread picks, open to Dave.",
+	"head_slain": "Beasts slain:",
+	"slain_row": "%s the %s, by %s on day %d",
+	"say_slain": "%s killed %s the %s.",
+	"records_lines": 5,
+	"slain_max": 20,
+	"notice_days": 168,
+	"notice_lines": 3,
+	"recent_max": 6,
 	"heads_note": "G10 slice 3 (coordinator for Dave, 23 Dec 2026): the big game whose carcass gives a Trophy head on the last knife blow. look: the head's shape group on a Head mount (PieceLook.show_head); kg: the head's real weight (instance g). Thread picks, open to Dave.",
 	"heads": {
 		"deer": {

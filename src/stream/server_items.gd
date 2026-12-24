@@ -4981,6 +4981,16 @@ func make_carcass(species: String, pos: Vector3, hunter: int = -1, body: Diction
 			if named != "" and not named.contains(":"):
 				st["named"] = named   # a player's kill of a named beast (G16); a mine guardian ("mine_guard:...") is no named beast
 
+	var beast: String = str(body.get("named", ""))
+
+	if hunter >= 0 and beast != "" and not beast.contains(":") and str(_peer_key.get(hunter, "")) != "":   # G10 slice 4: on the town board's records, told to all
+		var slain_line: String = trophies.slain_kill(str(_peer_key[hunter]), _shown_name(hunter), beast, species.replace("_", " "), _game_day())
+
+		for other in _peer_key.keys():
+			if int(other) != hunter:
+				_say(int(other), slain_line)   # not the killer: his notice keeps "... is dead. Tell the guard." (server_named_beasts died, said just before)
+		_dirty = true
+
 	if body.has("look"):
 		_items[id]["struct"]["look"] = int(body["look"])
 		_items[id]["struct"]["num"] = int(body.get("num", 0))
@@ -31456,8 +31466,29 @@ func trophy_kill(peer: int, species: String) -> void:
 
 
 # What Tobin ("fish") or Cadoc ("hunt") says for the dialogue effect "records".
-func trophy_lines(kind: String) -> String:
-	return trophies.lines(kind, func(sp: String) -> String: return table.sentence_name(table.number_of(sp)) if table.number_of(sp) > 0 else sp.replace("_", " "))
+func trophy_lines(kind: String, most: int = 0) -> String:
+	return trophies.lines(kind, func(sp: String) -> String: return table.sentence_name(table.number_of(sp)) if table.number_of(sp) > 0 else sp.replace("_", " "), most)
+
+
+# The town board's "Island records" page (G10 slice 4): the fish, hunt and slain parts that have rows, records_lines each; "" with none.
+func trophy_page() -> String:
+	if not trophies.has_records():
+		return ""
+
+	var parts: PackedStringArray = PackedStringArray()
+
+	for kind in ["fish", "hunt", "slain"]:
+		var part: String = trophy_lines(kind, int(trophies.cfg.get("records_lines", 5)))
+
+		if part != "":
+			parts.append(part)
+
+	return "\n\n".join(parts)
+
+
+# The record lines of the last notice_days game days, newest first (the town board's Notices).
+func trophy_news() -> Array:
+	return trophies.news(_game_day())
 
 
 func _shown_name(peer: int) -> String:
