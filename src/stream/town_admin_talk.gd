@@ -8,7 +8,7 @@ extends RefCounted
 # - The work list: every order on the job board that is not done, low prio first (the order the workers take them), with its state, its
 #   hands and what it waits for; done orders are counted.
 # - ROWS_A_PAGE rows a page (the talk window has no scroll bar); "Next page." after the last page shows the first again.
-# - Every page checks the key again: a key taken out of admin.json meanwhile gets no page.
+# - Every page checks the key again (ServerItems.admin_ok; admin.json is read at server start).
 # Read by src/stream/server_town.gd. Numbers are the thread's picks, open to Dave.
 
 const TownTrades := preload("res://src/stream/town_trades.gd")   # the trades ledger sums (said)
@@ -35,7 +35,7 @@ func add_choices(role: String, tree: Dictionary) -> void:
 		return
 
 	var choices: Array = node.get("choices", [])
-	var at: int = maxi(choices.size() - 1, 0)
+	var at: int = maxi(choices.size() - 1, 0)   # note: with every choice on (amends, table game, board word, funds) Tom's page holds 9, the talk window's MAX_CHOICES
 	choices.insert(at, {"text": "Show me the work list.", "goto": "admin_work", "if": {"admin": true}})
 	choices.insert(at, {"text": "Show me the town ledger.", "goto": "admin_ledger", "if": {"admin": true}})
 	node["choices"] = choices
@@ -127,7 +127,8 @@ func work_rows(t: Dictionary, counted: Dictionary) -> Array:
 			if typeof(need) == TYPE_ARRAY and (need as Array).size() >= 2:
 				waits.append("%d %s" % [int(need[1]), str(need[0]).replace("_", " ")])
 
-		out.append("%d. %s: %s%s%s" % [_prio(job), str(job.get("name", job.get("kind", "order"))), _state(job),
+		var stuck: String = ", parked" if bool(job.get("parked", false)) else (", held today" if int(job.get("day_hold", -1)) >= town._day(town._now()) else "")   # as the report's "Jobs not getting done"
+		out.append("%d. %s: %s%s%s%s" % [_prio(job), str(job.get("name", job.get("kind", "order"))), _state(job), stuck,
 			", %d on it" % hands if hands > 0 else "", ", waits for: " + ", ".join(waits) if not waits.is_empty() else ""])
 
 	return out

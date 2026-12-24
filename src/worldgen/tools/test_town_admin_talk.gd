@@ -42,6 +42,7 @@ func _init() -> void:
 	t["jobs"][3]["state"] = "working"
 	t["jobs"][3]["workers"] = ["ad_w"]
 	t["jobs"][4]["needs"] = [["copper_nails", 40]]
+	t["jobs"][5]["parked"] = true
 	t["jobs"].append({"id": "ad_done", "kind": "path", "name": "the square's path", "state": "done", "workers": [], "after": [], "prio": 0})
 	town.towns = [t]
 	town.staff = {"ad_tom": {"id": "ad_tom", "town": "ad", "name": "Tom", "role": "manager"}, "ad_w": {"id": "ad_w", "town": "ad", "name": "Ivo", "role": "worker"}}
@@ -88,13 +89,14 @@ func _init() -> void:
 	var lines: PackedStringArray = page.split("\n")
 	check(lines[0].contains("12 orders not done, 1 done") and lines[1] == "5. Sea Lane 4: working, 1 on it" and page.contains("(page 1 of 2)") and lines.size() == 10,
 		"the work list: header, prio 5 first with its hand, 8 rows (%s)" % page)
-	check(page.contains("104. Sea Lane 5: open, waits for: 40 copper nails") and not page.contains("square's path"), "an order's needs shown; a done order not listed")
+	check(page.contains("104. Sea Lane 5: open, waits for: 40 copper nails") and page.contains("105. Sea Lane 6: open, parked") and not page.contains("square's path"),
+		"an order's needs and a parked order shown; a done order not listed")
 	page = town.board.effect(7, "ad_tom", "work_next")
 	check(page.contains("(page 2 of 2)") and page.contains("111. Sea Lane 12: open"), "Next page: the rest (%s)" % page)
 	page = town.board.effect(7, "ad_tom", "work_next")
 	check(page.contains("(page 1 of 2)"), "Next after the last page: page 1 again")
 	page = town.board.effect(7, "ad_tom", "ledger_next")
-	check(page.contains("(page 1 of 1)") or page.contains("No pay day yet."), "Next on another list starts that list at page 1")
+	check(page.contains("No pay day yet.") and str(town.admin_talk._pages[7]["what"]) == "ledger" and int(town.admin_talk._pages[7]["page"]) == 0, "Next on another list starts that list at page 1")
 	town.board.effect(7, "ad_tom", "work")
 	items.admins = []
 	check(town.board.effect(7, "ad_tom", "work_next") == AdminTalk.NOT_ADMIN and not town.admin_talk._pages.has(7), "a key taken out of admin.json: no next page")
