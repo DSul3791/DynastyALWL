@@ -145,9 +145,9 @@ func day(t: Dictionary) -> void:
 		if not who.is_empty() and not words.is_empty():
 			var rng := RandomNumberGenerator.new()
 			rng.seed = hash([str(t["id"]), today])
-			var rec: Dictionary = town.staff[str(who[rng.randi() % who.size()])]
+			var rec: Dictionary = town.staff[str(who[rng.randi() % who.size()])]   # luck-exempt: which townsperson posts the word, flavour only
 			open.append({"id": "w_%d" % today, "kind": "word", "npc": str(rec["id"]), "name": str(rec.get("name", "")), "role": str(rec.get("role", "")),
-				"text": str(words[rng.randi() % words.size()]), "reward": int(_bc().get("word_copper", 3)), "day": today, "takers": [], "paid": []})
+				"text": str(words[rng.randi() % words.size()]), "reward": int(_bc().get("word_copper", 3)), "day": today, "takers": [], "paid": []})   # luck-exempt: which words, flavour only (the reward is fixed)
 			book["word_day"] = today
 
 	town._dirty = true

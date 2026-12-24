@@ -244,7 +244,7 @@ var water_near: Callable         # (position, reach in metres) -> true when wate
 var drink_water_near: Callable   # (a player's position, reach) -> as water_near, and the water no more than DrinkRules.REACH_DROP_M below the feet (unset: water_near)
 var hurt_heard: Callable          # (peer, health lost): an attack landed on a player (hurt_player), for the others' ears (server_action_cues.gd)
 var parried: Callable             # (peer, from): a blow turned aside whole by a sword's parry (hurt_player), for the parrying player's ears
-var parry_roll: Callable = func() -> float: return randf()   # the parry's chance roll, 0 to 1 (tests answer a fixed value)
+var parry_roll: Callable = func() -> float: return randf()   # luck-exempt: the parry's raw draw, 0 to 1, which luck then nudges in hurt_player (tests answer a fixed value)
 var water_source: Callable       # (position, reach in metres) -> Array of DrinkRules rows within reach (springs, brooks, lakes, salt); vitals.json thirst.sources (docs/design/drinking_water_design.md)
 var send_chest: Callable        # (peer, world id, bytes) a chest's contents to the player who opened it
 var maker_name: Callable         # (peer) -> the character's name, for a crafted piece's maker (QA #170); unset: none
@@ -4877,7 +4877,7 @@ func _parry_share(peer: int, from: Vector3) -> float:
 		practice(peer, "rapier_master_move")
 		mult = skill_effect_mult(peer, "rapier_parry_move")
 
-	if Time.get_ticks_msec() - int(_block_since.get(peer, -100000)) <= PARRY_WINDOW_MS and float(parry_roll.call()) < minf(PARRY_CHANCE * mult, PARRY_CHANCE_MAX):
+	if Time.get_ticks_msec() - int(_block_since.get(peer, -100000)) <= PARRY_WINDOW_MS and LuckScript.chance(float(parry_roll.call()), minf(PARRY_CHANCE * mult, PARRY_CHANCE_MAX), luck_of(peer), _luck_strength()):   # the parrying player's luck (job 77: luck applies to all rolls)
 		return 1.0
 
 	return minf(PARRY_SHARE * mult, PARRY_MAX)
@@ -29974,7 +29974,7 @@ func _gear_loses(gear: Dictionary, species: String, peer: int = -1) -> bool:
 	if hold >= 1.0:
 		return false
 
-	return not fate(peer, "fish", hold) if peer >= 0 else _fate_rng.randf() >= hold   # luck-exempt for a trap: nobody stands at it
+	return not fate(peer, "fish", hold) if peer >= 0 else _fate_rng.randf() >= hold   # luck-exempt: for a trap nobody stands at it
 
 
 func _fish_chance(peer: int, _cell: Vector2i, bait: bool, hit: Dictionary = {}) -> float:
@@ -34539,7 +34539,7 @@ func _harvest_rows(peer: int, key: String, crop: Dictionary, def: Dictionary, fu
 	rng.seed = hash(key) ^ int(crop["sown"]) ^ int(float(crop.get("picked_at", 0.0)) * 1000.0)   # each picking rolls anew
 	var out: Array = []
 	var glass_yield: bool = _under_glass(_bed_key_pos(key))
-	var grain_sheaves: int = _grain_sheaves(def, rng, _bed_key_pos(key)) if def.has("grain_per_plant") else -1   # a grain: each plant's own roll, bees or not (R-FARM-GRAIN-LOOP)
+	var grain_sheaves: int = _grain_sheaves(def, rng, _bed_key_pos(key), peer) if def.has("grain_per_plant") else -1   # a grain: each plant's own roll, bees or not (R-FARM-GRAIN-LOOP)
 
 	for row in def.get("yields", []):
 		var whole: int = roll_amount(peer, rng, int(row[1]), int(row[2])) if (row as Array).size() > 2 else int(row[1])   # a bush's own yield, 1500 to 6000 (R-FARM-BLUEBERRY)
@@ -34572,16 +34572,17 @@ func _harvest_rows(peer: int, key: String, crop: Dictionary, def: Dictionary, fu
 const GRAIN_PER_SHEAF := 100
 const GRAIN_COME_UP := 0.9
 
-func _grain_sheaves(def: Dictionary, rng: RandomNumberGenerator, at: Vector3) -> int:
+func _grain_sheaves(def: Dictionary, rng: RandomNumberGenerator, at: Vector3, peer: int = -1) -> int:   # peer: the harvester, for luck (-1 neutral)
 	var side: int = maxi(roundi(1.0 / float(def.get("plant_m", def.get("dot_m", 1.0)))), 1)
-	var plants: int = int(floor(float(side * side) * GRAIN_COME_UP + rng.randf()))   # 57.6 comes up as 57 or 58
+	var come_up: float = float(side * side) * GRAIN_COME_UP
+	var plants: int = int(floor(come_up)) + (1 if roll_chance(peer, rng, come_up - floor(come_up)) else 0)   # 57.6 comes up as 57 or 58 (the harvester's luck)
 	var span: Array = def["grain_per_plant"]
 	var mid: int = int(span[0]) + int(floor(float(int(span[1]) - int(span[0])) / 2.0))
 	var bees: bool = _hive_yield_x(at) > 1.0
 	var grain: int = 0
 
 	for p in plants:
-		grain += rng.randi_range(mid + 1, int(span[1])) if bees else rng.randi_range(int(span[0]), mid)
+		grain += roll_amount(peer, rng, mid + 1, int(span[1])) if bees else roll_amount(peer, rng, int(span[0]), mid)   # the harvester's luck (an unknown peer, the town farmer, is neutral)
 
 	return maxi(roundi(float(grain) / float(GRAIN_PER_SHEAF)), 1)
 
@@ -38977,7 +38978,7 @@ func _craft_tick(spent: float) -> void:
 
 			if not sealed and variant == 0:   # R-ITEM-CRAFT-QUALITY: a finished tool, weapon or armour piece rolls a bonus in percent in SmithingRules.roll_range of the Crafting skill, below zero for a beginner (a Master smithy +1/+2 or Tempered craft keeps its own fixed bonus)
 				var made_entry: Dictionary = table.entry(table.id_of(made_n))
-				var rolled: int = SmithingRules.quality_roll(made_entry, made_count, working_level(peer, "crafting"), func(lo, hi): return _quality_rng.randi_range(lo, hi))
+				var rolled: int = SmithingRules.quality_roll(made_entry, made_count, working_level(peer, "crafting"), func(lo, hi): return _quality_rng.randi_range(lo, hi))   # luck-exempt: R-ITEM-CRAFT-QUALITY's own stream (see _quality_rng)
 
 				if SmithingRules.rolls(made_entry, made_count) and maker_name.is_valid() and str(maker_name.call(peer)) != "":
 					made_inst = made_inst.duplicate()
