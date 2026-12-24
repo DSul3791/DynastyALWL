@@ -643,7 +643,7 @@ func dress(species: String) -> Array:
 	var out: Array = []
 
 	for part in _row(species).get("parts", []):
-		var n: int = _rng.randi_range(int(part[1]), int(part[2]))
+		var n: int = _rng.randi_range(int(part[1]), int(part[2]))   # luck-exempt: an NPC\'s own work, no player takes part
 
 		if n > 0:
 			out.append([str(part[0]), n])

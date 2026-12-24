@@ -1050,7 +1050,7 @@ func _hire(t: Dictionary, row: Dictionary) -> Dictionary:
 	if pool.is_empty():
 		pool = cfg.get(names_key, ["Worker"])
 
-	var name: String = str(row["name"]) if row.has("name") else str(pool[rng.randi() % pool.size()])
+	var name: String = str(row["name"]) if row.has("name") else str(pool[rng.randi() % pool.size()])   # luck-exempt: the creation roll of a town NPC
 	var rec: Dictionary = {"id": id, "town": t["id"], "name": name, "role": role, "outfit": str(row.get("outfit", "")), "traits": traits, "skills": skills,
 		"wage_copper": int(row.get("wage_copper", 0)), "hired_s": _now(), "paid_day": _day(_now()), "slot": slot}
 
@@ -1084,7 +1084,7 @@ static func is_woman(rec: Dictionary) -> bool:
 
 # 0..100 around 50, moved by the role's weight; two dice so most land near the middle and every worker still differs.
 static func _rolled(rng: RandomNumberGenerator, weight: int) -> int:
-	return clampi(int(round((rng.randf_range(20.0, 80.0) + rng.randf_range(20.0, 80.0)) * 0.5)) + weight, 0, 100)
+	return clampi(int(round((rng.randf_range(20.0, 80.0) + rng.randf_range(20.0, 80.0)) * 0.5)) + weight, 0, 100)   # luck-exempt: the creation roll of a town NPC
 
 
 func _add_to_npcs(rec: Dictionary) -> void:

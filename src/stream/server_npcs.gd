@@ -509,8 +509,8 @@ func _pick_task(npc: Dictionary, marker_id: String, roam: float, first: bool) ->
 	var span: Array = life.get("busy_s", [40.0, 90.0])
 	var marker: Dictionary = markers[marker_id]
 	var home: Vector2 = Vector2(float(marker["x"]), float(marker["z"]))
-	var task: Dictionary = {"for": marker_id, "kind": "post", "pos": Vector3(home.x, 0.0, home.y), "heading": deg_to_rad(marker["yaw"]), "until": _t + randf_range(float(span[0]), float(span[1]))}
-	var roll: float = randf()
+	var task: Dictionary = {"for": marker_id, "kind": "post", "pos": Vector3(home.x, 0.0, home.y), "heading": deg_to_rad(marker["yaw"]), "until": _t + randf_range(float(span[0]), float(span[1]))}   # luck-exempt: camp NPC idle work, no player takes part
+	var roll: float = randf()   # luck-exempt: camp NPC idle work, no player takes part
 	var fire: Vector2 = Vector2(INF, INF)   # the nearest of the town's camp fires: Edda and Hob's, or the household's own (R-WORLD-VENDOR-SHELTER)
 	var fires: Array = NpcCamp.fires()
 
@@ -535,20 +535,20 @@ func _pick_task(npc: Dictionary, marker_id: String, roam: float, first: bool) ->
 	# storage: WORK facing it), at its draught animals (brushing, tending: WORK facing them), warming its hands or back at the fire (STAND), or a
 	# stretch and a look round, at the birds (STAND, a few steps from its post).
 	var wagon: Dictionary = NpcCamp.wagon_of(str(npc["id"]))
-	var pick: float = randf()
+	var pick: float = randf()   # luck-exempt: camp NPC idle work, no player takes part
 	var wagon_share: float = float(life.get("wagon_share", 0.35))
 	var draft_share: float = float(life.get("draft_share", 0.2))
 	var warm_share: float = float(life.get("warm_share", 0.25))
 
 	if not wagon.is_empty() and pick < wagon_share:
-		var door: Vector2 = NpcCamp.wagon_door(wagon) + Vector2.from_angle(randf() * TAU) * 0.4
+		var door: Vector2 = NpcCamp.wagon_door(wagon) + Vector2.from_angle(randf() * TAU) * 0.4   # luck-exempt: camp NPC idle work, no player takes part
 		task["kind"] = "task"
 		task["pos"] = Vector3(door.x, 0.0, door.y)
 		task["heading"] = (Vector2(float(wagon["x"]), float(wagon["z"])) - door).angle()
 		return task
 
 	if not wagon.is_empty() and not (wagon["draft"] as Array).is_empty() and pick < wagon_share + draft_share:
-		var flank: Vector2 = (wagon["draft"] as Array)[randi() % (wagon["draft"] as Array).size()]
+		var flank: Vector2 = (wagon["draft"] as Array)[randi() % (wagon["draft"] as Array).size()]   # luck-exempt: camp NPC idle work, no player takes part
 		task["kind"] = "task"
 		task["pos"] = Vector3(flank.x, 0.0, flank.y)
 		task["heading"] = _flank_heading(wagon, flank)
@@ -557,17 +557,17 @@ func _pick_task(npc: Dictionary, marker_id: String, roam: float, first: bool) ->
 	var own_fire: Vector2 = fire   # the fire nearest its post: Edda warms at the town fire, not at her household wagon's
 
 	if own_fire.is_finite() and own_fire.distance_to(home) <= float(life.get("seat_reach_m", 45.0)) and pick < wagon_share + draft_share + warm_share:
-		var round_at: float = randf() * TAU
+		var round_at: float = randf() * TAU   # luck-exempt: camp NPC idle work, no player takes part
 		var spot_at: Vector2 = own_fire + Vector2.from_angle(round_at) * float(life.get("warm_m", 1.4))
 		task["kind"] = "stand"
 		task["pos"] = Vector3(spot_at.x, 0.0, spot_at.y)
-		task["heading"] = (own_fire - spot_at).angle() + (PI if randf() < 0.4 else 0.0)   # hands to the fire, or its back
+		task["heading"] = (own_fire - spot_at).angle() + (PI if randf() < 0.4 else 0.0)   # hands to the fire, or its back   # luck-exempt: camp NPC idle work, no player takes part
 		return task
 
-	var spot: Vector2 = home + Vector2.from_angle(randf() * TAU) * randf_range(1.0, maxf(roam, 1.0))
+	var spot: Vector2 = home + Vector2.from_angle(randf() * TAU) * randf_range(1.0, maxf(roam, 1.0))   # luck-exempt: camp NPC idle work, no player takes part
 	task["kind"] = "stand"
 	task["pos"] = Vector3(spot.x, 0.0, spot.y)
-	task["heading"] = randf() * TAU
+	task["heading"] = randf() * TAU   # luck-exempt: camp NPC idle work, no player takes part
 	return task
 
 

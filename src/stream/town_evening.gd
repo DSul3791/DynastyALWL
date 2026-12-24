@@ -63,7 +63,7 @@ static func extra_hours(town, rec: Dictionary, day: int) -> int:
 			odds = row[1]
 			break
 
-	var r: float = rng.randf()
+	var r: float = rng.randf()   # luck-exempt: an NPC's evening, no player takes part
 	var acc: float = 0.0
 
 	for i in odds.size():
