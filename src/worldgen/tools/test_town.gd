@@ -3318,10 +3318,10 @@ class RestockTrade extends ShelfTrade:
 
 class BakeItems extends FakeItems:
 	func town_item_id(number: int) -> String:
-		return str({70: "seed_bundle", 71: "flour", 72: "unbaked_flatbread", 73: "flatbread"}.get(number, super.town_item_id(number)))
+		return str({70: "seed_bundle", 71: "flour", 72: "unbaked_flatbread", 73: "flatbread", 74: "wheat"}.get(number, super.town_item_id(number)))
 
 	func town_item_number(item_id: String) -> int:
-		return int({"seed_bundle": 70, "flour": 71, "unbaked_flatbread": 72, "flatbread": 73}.get(item_id, super.town_item_number(item_id)))
+		return int({"seed_bundle": 70, "flour": 71, "unbaked_flatbread": 72, "flatbread": 73, "wheat": 74}.get(item_id, super.town_item_number(item_id)))
 
 
 # Town trades T2b (Town_Trades_Design.md 3.2 and 8 "Baker"): Marga moves in at the baker's shop with her "bake" order; with her quern, table
@@ -3370,6 +3370,13 @@ func _test_bake() -> void:
 	_bake_round(town, t, job)
 	check(town._yard_count(t, "flatbread") == 4 and town._yard_count(t, "seed_bundle") == 0 and int(t["bake_fuel"]) == 0, "the last seeds baked too, each hearth batch burning one of the log's batches (%d flatbread)" % town._yard_count(t, "flatbread"))
 	check(str(job.get("needs", [])) == str([["flour", 1]]), "no seeds or flour left: flour on Tom's buy list, nothing she makes herself (%s)" % str(job.get("needs", [])))
+	# NPC same rules (the town miller): the farm's threshed wheat on the yard: she mills it at her quern (flour_from_wheat), so Tom buys no flour.
+	var tc: Dictionary = town.cfg["trades"]
+	check((tc["bake"] as Array).find("flour_from_wheat") >= 0 and (tc["bake"] as Array).find("flour_from_wheat") < (tc["bake"] as Array).find("prep_flatbread"), "milling comes before the doughs in her bake list")
+	check(not TownTrades._can_mill(town, t, tc, "flour"), "no grain on the yard: she cannot mill; flour stays on Tom's list")
+	town._yard_goods(t, "74", 5500)
+	check(TownTrades._can_mill(town, t, tc, "flour"), "5500 wheat on the yard (one flour's worth): she can mill, so Tom does not buy flour")
+	town._yard_take(t, "wheat", 5500)
 	town._yard_goods(t, "72", 2)   # 2 more dough; the hearth is cold, a log on a yard pile
 	var log_pile: int = fi.crew_pile_goods(-1, Vector3(49975.0, 10.0, 5000.0), 7, 1, "bk")
 	t["yard"]["piles"]["7"] = log_pile
