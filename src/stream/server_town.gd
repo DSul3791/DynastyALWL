@@ -2529,6 +2529,7 @@ func inn_room(peer: int, npc_id: String) -> String:
 
 	items.rent_inn(peer, str(t["id"]), checkout)
 	t["funds_copper"] = int(t.get("funds_copper", 0)) + price
+	_book(t, "sale", "inn room", 1, "a guest", price)   # Tom's ledger (#3070); no player id in the book
 	_log(t, "a guest took a room at the inn for %d copper" % price)
 	_dirty = true
 	return "That is %d copper, thank you. Take any free bed upstairs. Sleep well." % price
@@ -10924,6 +10925,7 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 			bag[tool_id] = int(bag[tool_id]) - int(got[0])
 			t["funds_copper"] = int(t["funds_copper"]) + int(got[1])
+			_book(t, "sale", str(tool_id), int(got[0]), str(left[0]), int(got[1]))   # Tom's ledger: the town's stone tools sold (#3070)
 			t["tools_sold"] = int(t.get("tools_sold", 0)) + int(got[0])
 
 			for j in t.get("jobs", []):
