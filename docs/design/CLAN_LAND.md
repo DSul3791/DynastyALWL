@@ -1,6 +1,6 @@
 # Clan land and keeps (TODO G13)
 
-Status: slices 1 to 4 built (one PR each to NPCs_Useful_Branch, in order). 22 Dec 2026. One independent review of this plan; its fixes are in. The coordinator gave the job and answers design questions for Dave (Dave, 22 Dec 2026: "I also told you to pick or answer for me last night"). Every number and pick below is Claude's pick, open to Dave's change.
+Status: slices 1 to 4 built, one PR (24 Dec 2026, town thread; re-reviewed by Plan Method v1.1: /mnt/project-files/design/G13_CLAN_LAND_PLAN.md, 17 passes). Pass changes: a claim keeps 10 m (`land_clear_m`) from other players' things; the refusal says "Ask one of them to invite you."; Pay 7 days / Pay up to 30 days; upkeep to a town (item 4) built. First written 22 Dec 2026. One independent review of this plan; its fixes are in. The coordinator gave the job and answers design questions for Dave (Dave, 22 Dec 2026: "I also told you to pick or answer for me last night"). Every number and pick below is Claude's pick, open to Dave's change.
 
 TODO G13: "A clan claims land, builds a hall and pays upkeep. Exists: clans and chat (R-SOCIAL-CLANS)."
 
@@ -40,7 +40,7 @@ TODO G13: "A clan claims land, builds a hall and pays upkeep. Exists: clans and 
 ### Slice 3: upkeep (third PR)
 
 1. Land costs copper each real day (a game day is one real hour, too short for a bill): 2 copper a day for 30 m (`land_upkeep`), 6 a day with a hall's 60 m (`land_hall_upkeep`). Two town meals cost 16 copper, for scale.
-2. Any member pays at the Clan page from their purse (**Pay 1 day**, **Pay 7 days**): at most 30 days ahead (`land_most_days`).
+2. Any member pays at the Clan page from their purse (**Pay 7 days**, **Pay up to 30 days**): at most 30 days ahead (`land_most_days`).
 3. When the paid days run out, the land is "unkept": the protection stops, and every member is told once. The buildings stay. Paying again keeps the land again. Unkept land still holds its place: another clan cannot claim over it, so the old clan can always pay again. Land with no member in the game for 30 days lapses (slice 1).
 4. A new claim comes with 7 paid days (`land_paid_days`). Land claimed before upkeep gets the same 7 days when the world loads.
 5. When a hall grows the land, the days paid at 2 copper cover a third as many days at 6 copper. A member who comes into the game hears if the upkeep is unpaid or has 2 days or fewer left.
@@ -53,7 +53,7 @@ Ranked by what a player feels most. Items 1 to 3 touch only `server_clans.gd` (a
 1. **Border words.** A player who walks onto kept land of another clan is told once: "You enter the land of the clan <name>." A member is told "You enter your clan's land." The server checks online players once a second (`tick`, a few clans: cheap). Enter at `r`, leave at `r` + 5 m, and one line per player per land in 5 minutes, so walking along the edge does not repeat it. The state clears in `forget_peer`. Words only at the border: no HUD pointer (R-MAP-NO-GPS).
 2. **Upkeep warning.** Members are told once when 2 days of upkeep are left (a flag in `land`, as `unkept`). Today the first word comes after the protection stops.
 3. **Hall roof check.** Every real hour the server asks the cover at the hall's saved x, y, z (`cover_at`, 1.5 or more), only when a player is within 150 m (a cave or tunnel roof is known only near players; a roofless hall stays while everyone is away). An elder who comes into the game hears of a missing roof. No roof: the elders are told. No roof on the next check too: the hall is lost, the land goes back to 30 m, upkeep back to 2 copper a day (no refund), and the clan is told. A hall saved without a height is not checked until it is made again. Closes the slice 2 shortcut.
-4. **Upkeep to a town.** Land inside an admin town's reserved land (`reserve_m`) pays its upkeep into that town's funds. Needs a small public `pay_in(x, z, copper, line)` in `server_town.gd` (the town thread's file: a patch) and one wiring line. Few players will feel it, so it is last.
+4. **Upkeep to a town** (built 24 Dec). Land inside a town's reserved land (`reserve_m`) pays its upkeep into the nearest such town's funds (`server_town.pay_in`); the clan chat names the town.
 
 Not picked:
 - **Wake at the hall** after passing out. It widens R-CORE-COLD ("camp, temple or starter spawn"); `warmth.json` says a player's own bed is not used and the wake spot must be warm. A cold hall with no fire loops the pass-out, and a pass-out on purpose becomes a free trip home. Only with Dave's ruling, and then only with a lit fire at the hall and never for a pass-out under rock or `/unstuck`.

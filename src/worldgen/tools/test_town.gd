@@ -4055,6 +4055,14 @@ func _test_dig_pit() -> void:
 	check(not town._dig_open(t, "clay") and str(clay[1]["state"]) == "done", "a pit that cannot go on closes all its layers")
 
 
+# G13 clan land upkeep into a town's funds (pay_in): the nearest town whose reserved land holds the spot takes it; none outside every reserve.
+func _test_land_pay_in() -> void:
+	var town = _make()[0]
+	town.towns.append({"id": "town_7", "name": "Ashford", "x": 0.0, "z": 0.0, "reserve_m": 1500.0, "radius_m": 200.0, "funds_copper": 10, "log": [], "staff": [], "jobs": [], "works": []})
+	check(town.pay_in(900.0, 0.0, 6, "Oak Hall paid 6 copper of land upkeep") == "Ashford" and int(town.towns[-1]["funds_copper"]) == 16, "clan land on a town's reserve pays its upkeep into the funds")
+	check(town.pay_in(5000.0, 0.0, 6, "x") == "" and int(town.towns[-1]["funds_copper"]) == 16, "land outside every reserve pays no town")
+
+
 func _make() -> Array:
 	var npcs = NpcsScript.new()
 	npcs.setup("")
@@ -5575,6 +5583,7 @@ func _init() -> void:
 	_test_raids()
 	_test_mine_hand_tool()
 	_test_dig_pit()
+	_test_land_pay_in()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
 
