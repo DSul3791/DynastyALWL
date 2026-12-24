@@ -172,7 +172,7 @@ func admin_act(key: String, pos: Vector3) -> String:
 		var hands: int = int(counts[kind]["workers"])
 		lines.append("%s %s%s" % [kind, " ".join(parts), " (%d on it)" % hands if hands > 0 else ""])
 
-	return "%s: %s%d staff, funds %d copper. Stage %s, circle %d m, land reserved %d m. Orders: %s.%s" % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), growth.stage_said(t), int(t["radius_m"]), int(t["reserve_m"]), "; ".join(lines) if not lines.is_empty() else "none yet", _ledger(t) + TownTrades.said(self, t) + _finds_said(t) + _checks_said(t)]
+	return "%s: %s%d staff, funds %d copper. Stage %s, circle %d m, land reserved %d m. Orders: %s.%s" % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), growth.stage_said(t), int(t["radius_m"]), int(t["reserve_m"]), "; ".join(lines) if not lines.is_empty() else "none yet", _ledger(t) + TownTrades.said(self, t) + _finds_said(t) + _checks_said(t) + family.ages_said(t) + family.homes_said(t)]
 
 
 # --- Tom checks the crew (town founding review S8; Dave 23 Dec 2026: "maybe once every game hour he checks to see if they are doing whatever
@@ -226,6 +226,14 @@ func _crew_check(t: Dictionary, now: float) -> void:
 		_call_back(t, rec, job, today, now, float(cc.get("every_s", 3600.0)))
 
 	_dirty = true
+
+
+const DIG_WEAR_KINDS := ["shaft", "pit"]   # orders whose steps are not all blows (lay, timber, pack off, finish): their tool wears only on a dig, as a player's (#3018 review)
+
+
+# Whether _work wears the order's tool at each step: not for DIG_WEAR_KINDS, which wear in their own step on a dig.
+static func _wears_a_step(job: Dictionary) -> bool:
+	return not str(job.get("kind", "")) in DIG_WEAR_KINDS
 
 
 # The order's progress fields, as one number (S8 gap 1): a step that changes none of them did nothing. Left out: the step counters and the
@@ -1104,6 +1112,7 @@ func _add_to_npcs(rec: Dictionary) -> void:
 
 	npcs.add_town_npc(str(rec["id"]), str(rec["name"]), str(rec["role"]), str(rec["outfit"]), stand_spot(rec), str(rec.get("body", "")), str(rec.get("hair", "")))
 	_add_talk(rec)
+	family.tag(town_of(str(rec.get("town", ""))), rec)   # NPC families F1: the talk header "Bryn Miller, 27, young adult" (town_family.gd said_name)
 
 
 # Every staff NPC's talk (after the dialogue server is set up; a hire adds its own).
@@ -1240,7 +1249,7 @@ func stand_spot(rec: Dictionary) -> Vector3:
 
 	var base: Vector2 = Vector2(float(t["hall"]["x"]), float(t["hall"]["z"])) if t["hall"] != null else Vector2(float(t["x"]), float(t["z"]))   # by the flag until the hall is set
 	var off: Array = cfg.get("stand_offsets", {}).get(str(rec["role"]), [0.0, 4.0])
-	var side: float = (float(int(rec["slot"]) % 5) - 2.0) * 1.5 if str(rec["role"]) in ["worker", "miner", "sawyer"] else 0.0
+	var side: float = (float(int(rec.get("slot", 0)) % 5) - 2.0) * 1.5 if str(rec["role"]) in ["worker", "miner", "sawyer"] else 0.0
 	var x: float = base.x + float(off[0]) + side
 	var z: float = base.y + float(off[1])
 	return Vector3(x, float(ground_height.call(x, z)) if ground_height.is_valid() else 0.0, z)
@@ -1370,7 +1379,7 @@ func fire_spot(rec: Dictionary) -> Vector3:
 		return stand_spot(rec)
 
 	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
-	var slot: int = int(rec["slot"])
+	var slot: int = int(rec.get("slot", 0))
 	var seat: Vector2 = stone + Vector2.from_angle((float(slot % 9) + 0.5 * float(floori(slot / 9.0))) * TAU / 9.0) * (float(cfg.get("day", {}).get("fire_ring_m", 4.0)) + 1.2 * float(floori(slot / 9.0)))   # nine a ring; the next ring 1.2 m out, turned half a seat
 	return _v3(seat)
 
@@ -1416,14 +1425,16 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 
 		return rest
 
-	if str(rec["role"]) == "guard":
+	var leave: bool = family.on_leave(rec)   # NPC families F2c: a mother on leave keeps a day off, a guard or innkeeper too (the other shift covers)
+
+	if str(rec["role"]) == "guard" and not leave:
 		return _guard_plan(rec, npc)
 
-	if str(rec["role"]) == "innkeeper":
+	if str(rec["role"]) == "innkeeper" and not leave:
 		return _innkeeper_plan(rec, npc)
 
-	if not on_shift(_now(), town_of(str(rec["town"]))) and not _day_off_shift(rec):
-		var camp: Dictionary = _front_camp(town_of(str(rec["town"])), rec, npc)
+	if (not on_shift(_now(), town_of(str(rec["town"]))) and not _day_off_shift(rec)) or leave:   # NPC families F2: a mother on leave keeps a day off
+		var camp: Dictionary = _front_camp(town_of(str(rec["town"])), rec, npc) if not leave else {}
 
 		if not camp.is_empty():
 			return camp   # a far front: the work week at its camp
@@ -1834,7 +1845,7 @@ func feed_inn_rows(t: Dictionary) -> void:
 	var cook: bool = false
 
 	for id in keepers:
-		if inn_shift_now(t, str(id), _now()) and (_at_counter(t, str(id)) or not (staff.get(str(id), {}).get("inn_cook", {}) as Dictionary).is_empty()):
+		if inn_shift_now(t, str(id), _now()) and not family.on_leave(staff.get(str(id), {})) and (_at_counter(t, str(id)) or not (staff.get(str(id), {}).get("inn_cook", {}) as Dictionary).is_empty()):   # NPC families F2c: a keeper on leave cooks nothing
 			cook = true   # an innkeeper on shift in the inn (at his counter or at a station in the kitchen)
 
 	var due: Dictionary = {}
@@ -2108,7 +2119,7 @@ func _inn_bed(t: Dictionary, rec: Dictionary) -> Array:
 
 # Resident rec's bed in house w: the owner the plan's first bed, the partner the next.
 func _home_bed(t: Dictionary, rec: Dictionary, w: String) -> Array:
-	var beds: Array = _plan_beds(str(cfg.get("houses", {}).get("works", {}).get("plan", "")))
+	var beds: Array = _plan_beds(family.plan_path(t, w))   # NPC families F2: each house's own plan (an old house 2 beds, a family house child beds too)
 	var ids: Array = t.get("homes", {}).get(w, {}).get("ids", [])
 
 	if beds.is_empty() or _spot_in(t, w, [0.0, 0.0]) == Vector3.INF:
@@ -2614,6 +2625,9 @@ func _pay_inn(t: Dictionary, rec: Dictionary) -> void:
 	if home != "":   # at home: the mortgage instead (houses.day_copper, less than the inn night), until the house is paid
 		var hh: Dictionary = t["homes"][home]
 		var due: int = mini(int(cfg.get("houses", {}).get("day_copper", 3)), int(hh.get("owed", 0)))
+
+		if due > 0 and family.relief(t, home):   # NPC families F2: a household in relief pauses its mortgage
+			due = 0
 
 		if due > 0:   # every resident pays (gate review #2807: Tom and Pax lived free); a wage covers it after meals
 			rec["purse"] = int(rec.get("purse", 0)) - due
@@ -6289,6 +6303,39 @@ func _place_plan(t: Dictionary, w: String) -> bool:   # true when it laid or tri
 	return true
 
 
+# NPC families F2c (town_family.gd child_beds_step): Pax lays extra plan pieces (the family plan's child beds) in built house w's own frame,
+# and the workers build them as an order of works key `key` (t[key]: build, then built). False when no piece goes there.
+func lay_extra(t: Dictionary, key: String, w: String, pieces: Array, what: String) -> bool:
+	var b: Dictionary = t.get(w, {})
+
+	if items == null or pieces.is_empty() or not b.has("anchor"):
+		return false
+
+	var base: Vector3 = Vector3(float(b["anchor"][0]), float(b["anchor"][1]), float(b["anchor"][2]))
+	var turn: float = deg_to_rad(float(b.get("yaw", 0.0)))
+	var sites: Array = []
+
+	for piece in pieces:
+		var at: Vector3 = base + Vector3(float(piece["dx"]), float(piece["dy"]), float(piece["dz"])).rotated(Vector3.UP, turn)
+		var got: Dictionary = items.crew_place_piece(int(piece["bp"]), at, int(round(fposmod(float(piece["yaw"]) + float(b.get("yaw", 0.0)), 360.0))) % 360, int(piece.get("lift", 0)), str(t["id"]))
+
+		if got.has("id"):
+			sites.append([int(got["id"]), snappedf(at.x, 0.1), snappedf(at.z, 0.1), snappedf(float(got["y"]), 0.1)])
+
+	if sites.is_empty():
+		_log(t, "Pax: %s do not go in" % what)
+		return false
+
+	var first: Array = sites.pop_front()
+	t[key] = {"state": "build", "id": int(first[0])}
+	t["jobs"].append({"id": "%s_%s_build" % [t["id"], key], "kind": "build", "works": key, "name": what, "site": int(first[0]), "at": [first[1], first[2]], "sites": sites,
+		"y": first[3], "built_n": 0, "prio": int(cfg.get("houses", {}).get("works", {}).get("prio", 470)) + 1, "after": [], "stock": {}, "spare": {}})
+	_order_ready(t["jobs"].back())
+	_log(t, "Pax lays out %s; the workers build them" % what)
+	_dirty = true
+	return true
+
+
 # Spot k for building w: {"anchor": Vector2 (the plan's first piece), "yaw": degrees}, the front (the plan's +z) toward the founding stone. The
 # town hall: Pax's hall site, then spots_m further back. The pavilion: its middle on the founding stone. Others: round the centre at spots_deg from the hall's side, dist_m out, none within
 # road_clear_m of a road or path piece. {} when no spot k is left.
@@ -6564,7 +6611,7 @@ func _houses_step(t: Dictionary, placed: bool) -> void:
 
 	var first: Dictionary = staff.get(pair[0], {})
 	var w: String = "house_%d" % (homes.size() + 1)
-	homes[w] = {"ids": pair, "owed": int(hc.get("price_copper", 600))}
+	homes[w] = {"ids": pair, "owed": int(hc.get("price_copper", 600)), "plan": "family"}   # NPC families F2: laid from the family plan (works.plan), so a family house even before the town's first F2 day (#3030 review)
 	t["homes"] = homes
 	t[w] = {"state": "site", "try": int(t.get("house_try", 0))}
 	_log(t, "Tom: the inn is full; %s gets the next house%s, on a town mortgage of %d copper" % [str(first.get("name", "")),
@@ -7358,6 +7405,9 @@ func _shaft_step(t: Dictionary, job: Dictionary) -> bool:
 
 	var dug: Dictionary = items.crew_shaft_dig(int(job["site"]), int(job["k"]), _pick_material(job))
 
+	if dug.has("goods") and not dug.has("open"):
+		_wear(t, job)   # the dig was a blow: only it wears the pick (a wait, a refusal or open ground does not, as a player's)
+
 	if dug.has("wait"):
 		_ground_wait(t, job)
 		return false
@@ -7396,10 +7446,17 @@ func _shaft_face(job: Dictionary) -> Vector2:
 
 
 # The best pick material among the order's miners ("stone" when none is known).
-func _pick_material(job: Dictionary) -> String:   # the pick this step's blow is struck with (the one _wear wore), as a player's own pick (review of the ore refresh)
-	var tool_id: String = _blow_tool_id(job)
+func _pick_material(job: Dictionary) -> String:   # the pick this step's blow is struck with (the one _wear wears after the dig), as a player's own pick (review of the ore refresh)
+	var tool_id: String = _next_tool(job)
 	var m: String = items.crew_tool_material(tool_id) if tool_id != "" else ""
 	return m if m != "" else "stone"
+
+
+# The tool a shaft or pit step's dig is struck with: the first unbroken one of its class held by the worker whose turn _wear takes next.
+func _next_tool(job: Dictionary) -> String:
+	var ws: Array = job.get("workers", [])
+	var rec: Dictionary = {} if ws.is_empty() else staff.get(str(ws[int(job.get("wear_i", 0)) % ws.size()]), {})
+	return _hand_tool(rec, _tool_kind(rec, job))
 
 
 # Whether any of the town's miners holds a pick that takes `metal`'s ore.
@@ -7631,7 +7688,11 @@ func _pit_step(t: Dictionary, job: Dictionary) -> bool:
 	var p: Vector2 = _pit_point(job, int(job["k"]))
 	var layer_m: float = float(job.get("layer_m", cfg.get("pit", {}).get("layer_m", 2.0)))
 	var y: float = _ground_at(p) - float(job["layer"]) * layer_m - layer_m * 0.5
-	var dug: Dictionary = items.crew_pit_dig(Vector3(p.x, y, p.y), _pick_material(job), int(cfg.get("dig_pits", {}).get("digs_a_sphere", 3)) if job.has("dig") else 0)   # a dig pit: shovel digs (server_mines takes no ore with a shovel)
+	var tier: int = items.crew_tool_tier(_next_tool(job)) if job.has("dig") else 1   # the shovel's tier adds to the soil yield, as a player's (digging.json tier_extra)
+	var dug: Dictionary = items.crew_pit_dig(Vector3(p.x, y, p.y), _pick_material(job), int(cfg.get("dig_pits", {}).get("digs_a_sphere", 3)) if job.has("dig") else 0, tier)   # a dig pit: shovel digs (server_mines takes no ore with a shovel)
+
+	if dug.has("goods") and not dug.has("open"):
+		_wear(t, job)   # the dig was a blow: only it wears the pick or shovel (a wait, a refusal or open ground does not, as a player's)
 
 	if dug.has("wait"):
 		_ground_wait(t, job)
@@ -8546,7 +8607,7 @@ func _keep_warehouse(t: Dictionary) -> void:
 	var keeper: String = ""
 
 	for id in t["staff"]:
-		if str(staff.get(str(id), {}).get("role", "")) == "keeper" and paid_today(str(id)) and not (npcs != null and float((npcs.npcs as Dictionary).get(str(id), {}).get("out_s", 0.0)) > 0.0):
+		if str(staff.get(str(id), {}).get("role", "")) == "keeper" and paid_today(str(id)) and not family.on_leave(staff.get(str(id), {})) and not (npcs != null and float((npcs.npcs as Dictionary).get(str(id), {}).get("out_s", 0.0)) > 0.0):
 			keeper = str(id)   # a knocked-out keeper sorts nothing until he wakes
 
 	if keeper == "":
@@ -10662,7 +10723,7 @@ func work_spot(rec: Dictionary) -> Vector3:
 		at = Vector2(float(p0[0]), float(p0[1]))
 
 		if str(job["kind"]) == "log" and str(job.get("phase", "fell")) == "fell" and job.has("at") and job.has("a") and job.has("b"):
-			var safe: Vector2 = _fell_stand(at, Vector2(float(job["a"][0]), float(job["a"][1])), Vector2(float(job["b"][0]), float(job["b"][1])), int(rec["slot"]))
+			var safe: Vector2 = _fell_stand(at, Vector2(float(job["a"][0]), float(job["a"][1])), Vector2(float(job["b"][0]), float(job["b"][1])), int(rec.get("slot", 0)))   # a record with no slot (tests, an old save): slot 0
 
 			if safe.is_finite():
 				return _v3(safe)
@@ -10692,7 +10753,7 @@ func work_spot(rec: Dictionary) -> Vector3:
 	else:
 		return Vector3.INF
 
-	var off: Vector2 = Vector2.from_angle(float(int(rec["slot"])) * 2.1) * 2.5
+	var off: Vector2 = Vector2.from_angle(float(int(rec.get("slot", 0))) * 2.1) * 2.5
 	return _v3(at + off)
 
 
@@ -10768,7 +10829,9 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 				stepped = true
 				_dirty = true   # saved when work was done, never every frame
 				job["acc"] = float(job["acc"]) - 1.0
-				_wear(t, job)
+				if _wears_a_step(job):
+					_wear(t, job)   # a shaft or pit wears its tool in its step, only on a dig
+
 				_credit(t, job)
 				var sig: int = _job_sig(job)
 				var went: String = str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", ""))

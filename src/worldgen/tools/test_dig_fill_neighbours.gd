@@ -345,11 +345,18 @@ func _init() -> void:
 	# mine goes on at its next grid point; a real refusal (ground dug over too much) still stops it (gate review #3018).
 	items.dig_ground = func(_c, _r): return false
 	items.dig_refusal = func(): return "The ground there is already open."
-	var open_dig: Dictionary = items._mines._crew_dig_at(Vector3(1100.0, 8.0, 0.0), 1.0, "", false)
+	var open_dig: Dictionary = items._mines._crew_dig_at(Vector3(1100.0, 8.0, 0.0), 1.0, "")
 	check(open_dig.has("goods") and (open_dig["goods"] as Dictionary).is_empty() and not open_dig.has("why"), "a crew shaft dig on open ground: no goods, no refusal (%s)" % str(open_dig))
 	items.dig_refusal = func(): return "This ground is dug over too much to dig any further here."
-	var kept_dig: Dictionary = items._mines._crew_dig_at(Vector3(1100.0, 8.0, 0.0), 1.0, "", false)
+	var kept_dig: Dictionary = items._mines._crew_dig_at(Vector3(1100.0, 8.0, 0.0), 1.0, "")
 	check(str(kept_dig.get("why", "")).contains("dug over"), "  and ground dug over too much is still a refusal (%s)" % str(kept_dig))
+	var kept_pit: Dictionary = items.crew_pit_dig(Vector3(1100.0, 8.0, 0.0), "")
+	check(str(kept_pit.get("why", "")).contains("dug over"), "  and a pit dig on such ground is a refusal too: the walkers' floor does not drop (%s)" % str(kept_pit))
+	items.dig_ground = func(_c, _r): return true
+	items._shovel_fills.append([1120.0, 8.0, 0.0, 1.0, "clay", 2])   # [x, y, z, r, item, shovelfuls]: ground a player filled back
+	var back_dig: Dictionary = items._mines._crew_dig_at(Vector3(1120.0, 8.0, 0.0), 1.0, "")
+	check(int((back_dig.get("goods", {}) as Dictionary).get(items.table.number_of("clay"), 0)) == 1 and (back_dig["goods"] as Dictionary).size() == 1,
+		"a crew dig in ground filled back gives back what went in, not fresh stone or ore (%s)" % str(back_dig))
 
 	print("test_dig_fill_neighbours: %s" % ("PASS" if failures == 0 else "%d FAIL" % failures))
 	quit(1 if failures > 0 else 0)

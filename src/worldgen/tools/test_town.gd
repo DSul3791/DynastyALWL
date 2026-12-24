@@ -173,13 +173,19 @@ class FakeItems:
 
 	var pit_ground: Array = []   # the ground arg of each crew_pit_dig call (shovel digs a sphere; 0: an ore pit)
 
-	func crew_pit_dig(centre: Vector3, _material: String, ground: int = 0) -> Dictionary:
+	var pit_tiers: Array = []   # the shovel tier of each crew_pit_dig call
+
+	func crew_pit_dig(centre: Vector3, _material: String, ground: int = 0, tier: int = 1) -> Dictionary:
 		pit_digs.append(centre)
 		pit_ground.append(ground)
+		pit_tiers.append(tier)
 		return {"goods": {50: 2, 62: 1}} if ground > 0 else {"goods": {41: 1}}
 
 	func crew_tool_material(item_id: String) -> String:
 		return item_id.get_slice("_", 0)
+
+	func crew_tool_tier(item_id: String) -> int:
+		return 4 if item_id.begins_with("iron") else 1
 
 	func crew_pick_takes(metal: String, material: String) -> bool:
 		return metal != "iron" or material in ["bronze", "iron", "steel"]
@@ -1220,6 +1226,10 @@ func _test_houses() -> void:
 	town._houses_step(t, false)
 	check(t.get("homes", {}).has("house_1") and t["homes"]["house_1"]["ids"] == [tom, str(ann["id"])] and str(t["house_1"]["state"]) == "site" and int(t["homes"]["house_1"]["owed"]) == 600
 		and str(t["log"].back()).contains("next house"), "the inn is full: the most senior couple gets the first house (%s)" % str(t.get("homes", {})))
+	t["house_1"]["state"] = "build"   # laid and placed before the town's first F2 day
+	town.family.homes_fill(t)
+	check(str(t["homes"]["house_1"]["plan"]) == "family", "a house made now is a family house, even when placed before the town's first F2 day (#3030 review)")
+	t["house_1"]["state"] = "site"
 	var mids: Array = []
 	var yaws: Array = []
 	town._house_spots(t, town.cfg["houses"], Vector2.ZERO, mids, yaws)
@@ -1239,6 +1249,48 @@ func _test_houses() -> void:
 	var purse: int = int(ann.get("purse", 0))
 	town._pay_inn(t, ann)
 	check(int(t["funds_copper"]) == funds + 3 and int(t["homes"]["house_1"]["owed"]) == 597 and int(ann.get("purse", 0)) == purse - 3, "at home she pays the mortgage, 3 copper a day, not the inn's 5")
+	var tom_purse0: int = int(town.staff[tom].get("purse", 0))
+	town.staff[tom]["purse"] = -1000
+	ann["purse"] = -1000   # deep in debt: the household is in relief (NPC families F2)
+	funds = int(t["funds_copper"])
+	town._pay_inn(t, ann)
+	check(town.family.relief(t, "house_1") and int(t["homes"]["house_1"]["owed"]) == 597 and int(t["funds_copper"]) == funds, "in relief the mortgage pauses: nothing owed is paid (#3030 review)")
+	town.staff[tom]["purse"] = tom_purse0
+	ann["purse"] = purse - 3
+	# NPC families F2c: an old house whose couple wants children gets the family plan's child beds as an order; when it stands, 4 beds.
+	t["homes"]["house_1"]["plan"] = "old"
+	t["couples"]["c_tom_ann"]["wants"] = 2
+	town.staff[tom]["sex"] = "m"
+	ann["sex"] = "f"
+	check(town.family.house_beds(t, "house_1") == 2 and town.family.extra_pieces().size() == 2, "an old house has 2 beds; the family plan adds 2")
+	var items0 = town.items
+	var no_items: FakeItems = FakeItems.new()
+	no_items.piece_refuse = 99
+	town.items = no_items
+	town.family.child_beds_step(t, 10)
+	check(not t["homes"]["house_1"].has("beds_order") and int(t["homes"]["house_1"].get("beds_retry", 0)) == 17, "refused beds: the house waits 7 days (%s)" % str(t["homes"]["house_1"]))
+	t["homes"]["house_1"].erase("beds_retry")
+	var bed_items: FakeItems = FakeItems.new()
+	bed_items.piece_refuse = 0
+	town.items = bed_items
+	town.family.child_beds_step(t, 10)
+	check(bed_items.piece_calls.size() == 2 and (bed_items.piece_calls[0][1] as Vector3).is_equal_approx(Vector3(102.0, 14.42, 199.0)), "the beds go in the house's frame (%s)" % str(bed_items.piece_calls))
+	var beds_job: Array = (t["jobs"] as Array).filter(func(j): return str(j["id"]) == "hs_beds_house_1_build")
+	check(str(t["homes"]["house_1"].get("beds_order", "")) == "beds_house_1" and str(t.get("beds_house_1", {}).get("state", "")) == "build" and beds_job.size() == 1,
+		"Pax lays the child beds as a build order (%s)" % str(t["log"].back()))
+	town.family.child_beds_step(t, 10)
+	check((t["jobs"] as Array).filter(func(j): return str(j["id"]).contains("beds_house")).size() == 1, "one order at a time")
+	check(int(beds_job[0]["prio"]) == int(town.cfg["houses"]["works"]["prio"]) + 1 if not beds_job.is_empty() else false, "the order comes after new houses")
+	t["beds_house_1"]["state"] = "built"
+	beds_job[0]["state"] = "done"   # the build order is done when its building stands (_build_step); a not-done order keeps the key (_beds_owed)
+	t["works"].append("beds_house_1")
+	town.family.child_beds_step(t, 11)
+	check(str(t["homes"]["house_1"]["plan"]) == "family" and not t.has("beds_house_1") and not (t["works"] as Array).has("beds_house_1") and town.family.house_beds(t, "house_1") == 4,
+		"the beds stand: a family house of 4 beds, the order gone from the works")
+	check((town._home_bed(t, ann, "house_1")[0] as Vector3).is_equal_approx(Vector3(100.6, 14.42, 201.3)), "the adults keep their beds")
+	t["jobs"] = (t["jobs"] as Array).filter(func(j): return not str(j["id"]).contains("beds_house"))
+	t["couples"]["c_tom_ann"]["wants"] = 0
+	town.items = items0
 	t.erase("house_check_h")
 	town._houses_step(t, false)
 	check(t["homes"].has("house_2") and t["homes"]["house_2"]["ids"] == [pax], "the next most senior gets the next house, alone (%s)" % str(t["homes"]))
@@ -2297,11 +2349,14 @@ func _test_shaft() -> void:
 	town._shaft_step(t, s1)
 	town._shaft_step(t, s1)
 	check(str(s1["phase"]) == "dig" and int(fi.site_need["lumber"]) == 0, "back at the section the timbers go in: he digs")
+	check(is_equal_approx(float(rec["tools"][0]["uses"]), 100.0), "laying out, fetching and timbering do not wear his pick (#3018 review) (%s)" % str(rec["tools"][0]))
 	town._shaft_step(t, s1)
 	check((t.get("tunnel", []) as Array).size() == 1 and is_equal_approx(float(t["tunnel"][0]["dug"]), 10.0), "the first dig opens half the section's length for the walkers (%s)" % str(t.get("tunnel")))
 	for _i in 5:
 		town._shaft_step(t, s1)
 	check(fi.shaft_digs == 6 and int(s1["k"]) == 6 and int(s1["pack"].get("41", 0)) == 6 and int(s1["pack"].get("3", 0)) == 3, "the grid: 6 digs, 6 copper ore and 3 stone (%s)" % str(s1["pack"]))
+	check(float(rec["tools"][0]["uses"]) < 100.0, "  and each dig wears it (%s)" % str(rec["tools"][0]))
+	check(not town._wears_a_step(s1) and not town._wears_a_step({"kind": "pit"}) and town._wears_a_step({"kind": "log"}), "  and the work tick does not wear it again at each step (only the dig does)")
 	town._shaft_step(t, s1)
 	check(bool(s1.get("deliver", false)) and fi.shaft_done.is_empty(), "the pack goes off before the section is finished")
 	s1.erase("deliver")
@@ -3978,6 +4033,10 @@ func _test_dig_pit() -> void:
 	town._pit_step(t, l1)
 	check(fi.pit_ground.back() == 3 and int(l1["pack"].get("50", 0)) == 2 and int(l1["pack"].get("62", 0)) == 1, "a dig gives the ground's shovel yield, 3 digs a sphere: clay and soil into the pack")
 	check(is_equal_approx(fi.pit_digs.back().y, 10.0 - 0.75), "mid-layer: 0.75 m under the ground for a 1.5 m layer")
+	check(int(fi.pit_tiers.back()) == 1, "no shovel named: tier 1")
+	town.staff["dt_m1"]["tools"] = [{"class": "shovel", "id": "iron_shovel", "uses": 100.0}]
+	town._pit_step(t, l1)
+	check(int(fi.pit_tiers.back()) == 4 and float(town.staff["dt_m1"]["tools"][0]["uses"]) < 100.0, "his iron shovel's tier goes with the dig (digging.json tier_extra), and the dig wears it (#3018 review) (%s)" % str(town.staff["dt_m1"]["tools"]))
 	var s1: Dictionary = sand[0]
 	s1["workers"] = ["dt_m1"]
 	s1["k"] = int(s1["nu"]) * int(s1["nv"])
