@@ -2568,6 +2568,42 @@ class ForageItems extends FakeGather:
 		return []
 
 
+# Tom's ledger, the data side (Dave 24 Dec 2026; TOWN_PLAN_REVIEW.md problem 7): four pages as rows, and the text in the town report.
+func _test_ledger_pages() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var lf: FakeItems = FakeItems.new()
+	town.items = lf
+	lf.piles = {905: 4}
+	town.cfg["pay"]["account"] = true
+	var t: Dictionary = {"camp_piles": {"twine": 905}, "id": "lg", "name": "Ledger Town", "x": 20000.0, "z": 5000.0, "staff": ["lg_w"], "log": [], "funds_copper": 412, "town_cost": 14, "works": [], "founded_unix": 1, "hall": null,
+		"inventory": {"log": [40, 16], "stick": [3, 21], "straw": [20, 18]},
+		"jobs": [{"id": "lg_hall", "kind": "build", "name": "the town hall", "state": "working", "workers": [], "after": [], "prio": 300, "site": 77, "sites": [[78], [79]], "all_sites": 4, "works": "hall"},
+			{"id": "lg_inn", "kind": "build", "name": "the inn", "state": "open", "workers": [], "after": [], "prio": 310, "site": -1, "sites": []},
+			{"id": "lg_fresh_1", "kind": "road", "name": "River Rd 1", "state": "done", "workers": [], "after": []},
+			{"id": "lg_fresh_2", "kind": "road", "name": "River Rd 2", "state": "open", "workers": [], "after": []}],
+		"roads": [{"name": "River Rd", "to": "fresh", "points": []}]}
+	town.towns = [t]
+	town.staff = {"lg_w": {"id": "lg_w", "town": "lg", "name": "Ivo", "role": "worker", "account_copper": 30, "account_in": 63, "account_out": 21, "cashed_out": 12}}
+	town._book(t, "sale", "log", 20, "hob", 60)
+	var p: Dictionary = town.ledger_pages(t)
+	var a: Dictionary = p.get("accounts", {})
+	check(int(a.get("funds", 0)) == 412 and int(a.get("accounts_total", 0)) == 30 and int(a.get("town_cost", 0)) == 14 and (a.get("book", []) as Array).size() == 1
+		and (a["book"][0] as Array).slice(1) == ["sale", "log", 20, "hob", 60] and (a.get("staff", []) as Array) == [["Ivo", "worker", 30, 63, 21, 12]], "the accounts page: funds, the coin row, the staff account (%s)" % str(a))
+	check((p.get("inventory", []) as Array) == [["log", 40, 16, "over"], ["stick", 3, 21, "short"], ["straw", 20, 18, "enough"], ["twine", 4, -1, ""]],
+		"the inventory page: short, enough, over; the twine by the fire with no quota (%s)" % str(p.get("inventory")))
+	check(int((a.get("totals", {}) as Dictionary).get("sale", 0)) == 60, "totals since the founding: sales 60")
+	town._book_balance(t)
+	check((t["book"] as Array).size() == 1, "the book balances to the funds: no other row")
+	t["funds_copper"] = 427   # a tool sold for 15 with no book row
+	town._book_balance(t)
+	check((t["book"] as Array).size() == 2 and (t["book"][1] as Array).slice(1) == ["other", "", 0, "", 15], "one other row of +15 balances the book (review #3070) (%s)" % str(t["book"]))
+	check((p.get("buildings", []) as Array) == [["the town hall", "under construction", 1, 4], ["the inn", "planned", 0, 1], ["River Rd", "under construction", 1, 2]], "the buildings page (%s)" % str(p.get("buildings")))
+	check((p.get("staff", []) as Array).size() == 1 and str(p["staff"][0][0]) == "Ivo" and str(p["staff"][0][3]) == "camp" and int(p["staff"][0][4]) == 30, "the staff page (%s)" % str(p.get("staff")))
+	var said: String = town._ledger_said(t)
+	check(said.contains("Tom's ledger, accounts: funds 427") and said.contains("sale | 20 log | hob | +60") and said.contains("the town hall | under construction | 1 of 4"), "the town report shows the pages (funds 427 after the tool sale) (%s)" % said)
+
+
 # Quotas and the day's mode (Dave 24 Dec 2026: wood quota, then gathering, then a builders' day; TOWN_PLAN_REVIEW.md problem 6).
 func _test_quota() -> void:
 	var made: Array = _make()
@@ -5721,6 +5757,7 @@ func _init() -> void:
 	_test_forage()
 	_test_forage_day1()
 	_test_quota()
+	_test_ledger_pages()
 	_test_trade_quarter()
 	_test_trades()
 	_test_bake()

@@ -96,6 +96,7 @@ static func town_sell(town, t: Dictionary, rec: Dictionary, item: String, n: int
 	town._yard_goods(t, str(town.items.town_item_number(item)), n)
 	var pay: int = mini(floori(_value(town, item) * float(n)), maxi(int(t.get("funds_copper", 0)) - town._wages_a_day(t), 0))   # never the next day's wages
 	t["funds_copper"] = int(t.get("funds_copper", 0)) - pay
+	town._book(t, "buy", item, n, str(rec.get("name", rec.get("id", ""))), -pay)   # Tom's ledger: the town buys a tradesperson's goods (#3070)
 	purse_add(rec, pay)
 	return pay
 
@@ -105,6 +106,7 @@ static func town_buy(town, t: Dictionary, rec: Dictionary, item: String, n: int)
 	var got: int = town._yard_take(t, item, n)
 	var cost: int = ceili(_value(town, item) * float(got) * float(town.cfg.get("trades", {}).get("markup", 1.2))) if got > 0 else 0   # on the total: seeds sold by the thousand
 	t["funds_copper"] = int(t.get("funds_copper", 0)) + cost
+	town._book(t, "sale", item, got, str(rec.get("name", rec.get("id", ""))), cost)   # Tom's ledger: town stock sold to a tradesperson (#3070)
 	purse_add(rec, -cost)
 	return got
 
