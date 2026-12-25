@@ -9,6 +9,7 @@ extends SceneTree
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const BoulderWear := preload("res://src/shared/boulder_wear.gd")
+const RockSkirt := preload("res://src/shared/rock_skirt.gd")
 const ResourceContextScript := preload("res://src/stream/resource_context.gd")
 
 var failures: int = 0
@@ -170,7 +171,15 @@ func _init() -> void:
 
 	# A foot-band core refused (a build or rock near): only its worked foot boulders are laid, where they were (ROCKS_PLAN.md 3.3).
 	var core_key: int = ItemsScript.FIELD_KEY | ItemsScript.BOULDER_KEY | 7
-	var worked_ckey: int = core_key | (2 << ItemsScript.FOOT_ROCK_SHIFT)   # chunk 1
+	var foot_plan: Dictionary = {"radius": 2.0, "skirt": [0.0, 0.0, 0.0, 1], "sv": RockSkirt.variant_for_key(core_key)}
+	var foot_v: int = RockSkirt.variant_of(foot_plan)
+	var biggest: int = 0
+
+	for n in (RockSkirt.layout(foot_v)["chunks"] as Array).size():
+		if RockSkirt.chunk_radius(foot_v, 2.0, n) > RockSkirt.chunk_radius(foot_v, 2.0, biggest):
+			biggest = n
+
+	var worked_ckey: int = core_key | ((biggest + 1) << ItemsScript.FOOT_ROCK_SHIFT)   # its biggest foot boulder, worked
 	items._boulder_left[worked_ckey] = 3
 	var before: int = items._items.size()
 	items._lay_foot_boulders(core_key, Vector3(240.0, 11.5, 300.0), 2.0, func(_x, _z): return 11.5, Callable(), {}, [], [], items._cell_reads(Vector2i(7, 9), 32.0), true)
@@ -180,8 +189,15 @@ func _init() -> void:
 		if (int(items._items[id].get("scatter", 0)) & ~((1 << ItemsScript.FOOT_ROCK_SHIFT) - 1)) != 0 and (int(items._items[id].get("scatter", 0)) & ((1 << ItemsScript.FOOT_ROCK_SHIFT) - 1)) == core_key:
 			foot_keys.append(int(items._items[id]["scatter"]))
 
-	check(items._items.size() - before <= 1 and foot_keys.size() <= 1 and (foot_keys.is_empty() or foot_keys[0] == worked_ckey), "a refused core lays only its worked foot boulder (%s)" % str(foot_keys))
+	check(items._items.size() - before == 1 and foot_keys == [worked_ckey], "a refused core lays only its worked foot boulder (%s)" % str(foot_keys))
 	items._boulder_left.erase(worked_ckey)
+
+	# A rock with only its talus worked: an older save marks it legacy; working a chunk records its size.
+	var talus = ItemsScript.new()
+	talus._load_boulders_left({"skirts": {"616161": {}}})
+	check(talus._rock_legacy.has(616161), "an older save's talus-only worked rock is marked legacy")
+	talus._chunk_worked({"scatter": 626262, "boulder": {"radius": 1.5, "total": 3000, "skirt": [0.0, 0.0, 0.0], "sv": 0}}, 0, 4, 10)
+	check(talus._rock_sizes.has(626262) and is_equal_approx(float(talus._rock_sizes[626262][0]), 1.5), "working a talus chunk records its rock's size")
 
 	# A new rock keeps clear of what is built; a worked one stays.
 	items.resource_context = null

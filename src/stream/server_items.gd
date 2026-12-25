@@ -15479,6 +15479,8 @@ func _lay_out_boulders(cell: Vector2i, cell_m: float, reads: Dictionary = {}) ->
 
 		var radius: float = _rock_radius(key, _plain_rock_radius(exposure, size_draw, sizes) if exposure >= 0.0 and not sizes.is_empty() else old_r, old_r)
 
+		laid += 1   # every rock that wins its chance counts to the cap, worked or refused by a build, so a mined rock or a new build never lets a capped try appear (rocks never respawn)
+
 		if not worked and exposure >= 0.0 and not sizes.is_empty():
 			# A new layout never puts a rock inside a build (ROCKS_PLAN.md 3.3): off built pieces, fires and the camp. Players standing near do not count.
 			if NpcCamp.within_keep(spot):
@@ -15490,8 +15492,6 @@ func _lay_out_boulders(cell: Vector2i, cell_m: float, reads: Dictionary = {}) ->
 
 			if not _rock_field_clear(x, z, radius, float(sizes.get("keep_clear_m", 4.0)), built, []):
 				continue
-
-		laid += 1   # a worked rock counts to the cap too, so a mined rock never lets a capped try appear (rocks never respawn)
 
 		var row: Dictionary = {"radius": radius, "yaw": yaw}
 
