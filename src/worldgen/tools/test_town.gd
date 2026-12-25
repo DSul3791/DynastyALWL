@@ -2679,6 +2679,19 @@ func _test_ledger_pages() -> void:
 	check(bl.slice(0, 2) == [["the town hall", "under construction", 1, 4], ["the inn", "planned", 0, 1]] and bl.back() == ["River Rd", "under construction", 1, 2]
 		and bl.has([str(town.cfg["works"]["sawmill"].get("name", "sawmill")), "planned", 0, 0]), "the buildings page; the town list's sawmill with no order yet: planned (%s)" % str(bl))
 	check((p.get("staff", []) as Array).size() == 1 and str(p["staff"][0][0]) == "Ivo" and str(p["staff"][0][3]) == "camp" and int(p["staff"][0][4]) == 30, "the staff page (%s)" % str(p.get("staff")))
+	# The order column says why a person holds no order (Lane A 40-day d1d8c746: 54% "idle" from off-shift hours, days off and duty roles).
+	var ledger_clock: float = 100.0 * town.DAY_S + 12.0 * 3600.0   # noon of a work day
+	var old_clock: Callable = town.game_seconds
+	town.game_seconds = func(): return ledger_clock
+	var keeper: Dictionary = {"id": "lg_k", "town": "lg", "name": "Bram", "role": "keeper"}
+	var on_day: bool = town._work_day(ledger_clock, t)
+	check(town._order_said(t, keeper, {}) == ("the stores" if on_day else "day off") and town._order_said(t, town.staff["lg_w"], {}) == ("" if on_day else "day off"),
+		"no order: the Store Master's duty; a worker on shift with nothing is really idle (empty) (%s, %s)" % [town._order_said(t, keeper, {}), town._order_said(t, town.staff["lg_w"], {})])
+	ledger_clock = 100.0 * town.DAY_S + 1.0 * 3600.0   # 1 am
+	town.game_seconds = func(): return ledger_clock   # a lambda keeps the value it saw when made
+	check(town._order_said(t, town.staff["lg_w"], {}) in ["off shift", "day off"] and town._order_said(t, town.staff["lg_w"], {"name": "the town hall"}) == "the town hall",
+		"at night a worker is off shift; with an order, its name (%s)" % town._order_said(t, town.staff["lg_w"], {}))
+	town.game_seconds = old_clock
 	var said: String = town._ledger_said(t)
 	check(said.contains("Tom's ledger, accounts: funds 427") and said.contains("sale | 20 log | hob | +60") and said.contains("the town hall | under construction | 1 of 4"), "the town report shows the pages (funds 427 after the tool sale) (%s)" % said)
 
@@ -6175,6 +6188,13 @@ func _test_road_order() -> void:
 		"then mining, logging and the road log hauls; Sea Lane and the hall wait for the log stock")
 	town.items.piles[900] = 100
 	t["yard"] = {"pile_order": ["log"], "piles": {"log": 900}}
+	haul["after"] = ["ro_fresh_1"]
+	check(town._road_stage(t) == "harvest" and not bool(t.get("sea_go", false)), "100 logs in stock but River Rd's felled logs still by the road (its haul open): the harvest goes on (Lane A 40-day d1d8c746)")
+	t["harvest_s"] = town._now() - 3.0 * town.DAY_S
+	check(town._road_stage(t) == "town", "a haul that never ends holds Sea Lane at most roads.harvest_most_days")
+	t.erase("sea_go")
+	t.erase("harvest_s")
+	haul["state"] = "done"
 	check(town._road_stage(t) == "town" and bool(t.get("sea_go", false)) and not town._waits_for_roads(t, sea) and not town._waits_for_roads(t, hall) and town._waits_for_roads(t, past),
 		"100 logs in stock: Sea Lane and the hall start; Mountain Rd past the boulders waits for Sea Lane")
 	sea["state"] = "done"
