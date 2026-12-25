@@ -11,6 +11,7 @@ const TileHeightScript := preload("res://src/worldgen/tile/tile_height.gd")
 const TableSetScript := preload("res://src/worldgen/tables/table_set.gd")
 const CellReadsScript := preload("res://src/stream/cell_reads.gd")
 const TownScript := preload("res://src/stream/server_town.gd")
+const WaterHub2Script := preload("res://src/water2/water_hub2.gd")   # the server's live water (rivers and lakes start full from the settled files)
 
 const WORLD := "res://worlds/base_world"
 const CELL_M := 50.0   # the water map's cell
@@ -48,8 +49,25 @@ func _init() -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	town.setup(dir)
 	town.ground_height = func(x, z): return generator.surface_height(x, z)
+	# The live water as the server starts it (terrain_server _start_water): without it only the sea is seen (cell_reads water_at reads
+	# inland water from the live sim only), so the first probe at 5adf96cb/f0cfd6d7 saw no river or lake.
+	var hub = WaterHub2Script.new()
+	hub.setup(Vector2i(3, 4), WORLD + "/water", 10.0, generator, false)
+	var waited: int = 0
+
+	while waited < 180000:
+		var d = hub.data_of(generator.tile_of(end.x, end.y))
+
+		if d != null and not d.sim_snapshot().is_empty():
+			break
+
+		OS.delay_msec(500)
+		waited += 500
+
+	print("probe: live water ready after %d ms" % waited)
 	town.water_depth = func(pos: Vector3) -> float:
-		var water: Array = CellReadsScript.water_at(generator, generator.get_tile(generator.tile_of(pos.x, pos.z)), null, false, pos)
+		var tile: Vector2i = generator.tile_of(pos.x, pos.z)
+		var water: Array = CellReadsScript.water_at(generator, generator.get_tile(tile), hub.data_of(tile), true, pos)
 		return 0.0 if is_nan(water[0]) else maxf(float(water[0]) - float(water[1]), 0.0)
 
 	print("probe: end %s, mountain %s (%.0f m), rock %s (%.0f m), town %s" % [str(end), str(mountain), end.distance_to(mountain), str(rock), end.distance_to(rock), str(town_at)])
@@ -73,6 +91,7 @@ func _init() -> void:
 	var whole: Array = town._route(begin, mountain, false, true)
 	print("probe: whole Mountain Rd from the centre: %d points, last %s, %.0f m short, %d crossings" % [whole.size(), str((whole.back() as Vector2).round()), (whole.back() as Vector2).distance_to(mountain), town._route_cross.size()])
 	print("probe: whole points ", whole.map(func(p): return (p as Vector2).round()))
+	hub.stop()
 	quit(0)
 
 
