@@ -1,0 +1,151 @@
+extends RefCounted
+
+# The Store Master's instruction set (Dave 25 Dec 2026: "make sure to compartmentalize the instruction sets different jobs use. NPCs dont need
+# to be walking around with all the instruction sets. just the set for their job titles"). Role key "keeper". Static functions; `town` is the
+# ServerTown node. What he does: keeps track of the town's goods and where each pile lies (where), buys from players what the town is short
+# of (wants, till, bought; his sales are ServerTown keeper_stock/keeper_take/keeper_paid), and sends the builders' supplies from the stores
+# (supply_mode, trip_load).
+# Dave 25 Dec 2026: "players can buy and sell stuff to him also". Thread picks, open to Dave: he buys the town's ground goods (quota.gather)
+# and the forage foods (works.warehouse.buys overrides), each only up to the town's quota for it (t.inventory), else works.warehouse.buy_keep,
+# counting the piles and crates now, at least one sale lot; he pays from the funds over buy_reserve_days of wages, at the trader's buy price
+# (ServerTrade: never over max_buy, so no loop with his sale price). The goods go onto the yard's goods pile of that kind (the camp piles
+# before the yard is done). shortcut: the goods appear on the pile; nobody carries them from his stand.
+
+static func wants(town, npc_id: String) -> Dictionary:
+	var out: Dictionary = {}
+	var t: Dictionary = town.town_of(str(town.staff.get(npc_id, {}).get("town", "")))
+
+	if t.is_empty() or not t.has("centre"):
+		return out   # review #3079: nowhere to lay the goods before Pax sets the centre
+
+	var wc: Dictionary = town.cfg.get("works", {}).get("warehouse", {})
+	var kinds: Array = wc.get("buys", (town.cfg.get("quota", {}).get("gather", []) as Array) + (town.cfg.get("forage", {}).get("foods", []) as Array))
+	var inv: Dictionary = t.get("inventory", {})
+
+	for item in kinds:
+		var row: Array = inv.get(str(item), [])
+		var want: int = int(row[1]) if row.size() >= 2 and int(row[1]) > 0 else int(wc.get("buy_keep", 100))
+		var room: int = maxi(want - town._yard_count(t, str(item)) - town._camp_has(t, str(item)), 0)
+
+		if room > 0 and town.items != null and town.items.get("table") != null:
+			room = maxi(room, int(town.items.table.entry(str(item)).get("sell_lot", 1)))   # review #3079: at least one lot (berries sell by the bowl of 250)
+
+		out[str(item)] = room
+
+	return out
+
+
+# The copper he may spend: the funds over buy_reserve_days of wages.
+static func till(town, npc_id: String) -> int:
+	var t: Dictionary = town.town_of(str(town.staff.get(npc_id, {}).get("town", "")))
+
+	if t.is_empty():
+		return 0
+
+	return maxi(int(t.get("funds_copper", 0)) - town._wages_a_day(t) * int(town.cfg.get("works", {}).get("warehouse", {}).get("buy_reserve_days", 3)), 0)
+
+
+static func bought(town, npc_id: String, item: String, n: int, copper: int) -> void:
+	var t: Dictionary = town.town_of(str(town.staff.get(npc_id, {}).get("town", "")))
+
+	if t.is_empty() or n <= 0:
+		return
+
+	t["funds_copper"] = int(t.get("funds_copper", 0)) - copper
+
+	if t.has("yard") and town._yard_done(t):
+		town._yard_goods(t, str(town.items.town_item_number(item)), n)
+	else:
+		town._camp_put(t, item, n)
+
+	town._log(t, "%s bought %d %s from a player for %d copper." % [str(town.staff[npc_id].get("name", "the Store Master")), n, item.replace("_", " "), copper])
+	town._dirty = true
+
+
+# His answer to "Where are the town's goods?": each place and what lies there, with the way from him.
+static func where(town, npc_id: String) -> String:
+	var t: Dictionary = town.town_of(str(town.staff.get(npc_id, {}).get("town", "")))
+
+	if t.is_empty() or town.items == null:
+		return "I have nothing to keep yet."
+
+	var me: Vector3 = town.stand_spot(town.staff[npc_id])
+	var parts: Array = []
+	var yard: Array = []
+
+	for kind in t.get("yard", {}).get("goods", []):
+		var item: String = town.items.town_item_id(int(kind))
+		var n: int = town._pile_count(t, item)
+
+		if n > 0:
+			yard.append("%d %s" % [n, item.replace("_", " ")])
+
+	if not yard.is_empty():
+		parts.append("On the work yard's goods piles, %s: %s." % [_way_words(me, town._v3(Vector2(float(t["yard"]["x"]), float(t["yard"]["z"])))), ", ".join(yard)])
+
+	var camp: Array = []
+
+	for item in (t.get("camp_piles", {}) as Dictionary).keys():
+		if town._camp_has(t, str(item)) > 0:
+			camp.append("%d %s" % [town._camp_has(t, str(item)), str(item).replace("_", " ")])
+
+	if not camp.is_empty():
+		parts.append("By the camp fire, %s: %s." % [_way_words(me, town._camp_pile_spot(t, str((t["camp_piles"] as Dictionary).keys()[0]))), ", ".join(camp)])
+
+	var crates: Array = []
+
+	for item in (t.get("crates", {}) as Dictionary).keys():
+		if town._crate_count(t, str(item)) > 0:
+			crates.append("%d %s" % [town._crate_count(t, str(item)), str(item).replace("_", " ")])
+
+	if not crates.is_empty():
+		parts.append("In the warehouse crates: %s." % ", ".join(crates))
+
+	return "The town holds nothing yet." if parts.is_empty() else " ".join(parts)
+
+
+# "40 m north-east of here", or "right here" within 5 m.
+static func _way_words(from: Vector3, to: Vector3) -> String:
+	var d: Vector2 = Vector2(to.x - from.x, to.z - from.z)
+
+	if d.length() < 5.0:
+		return "right here"
+
+	var names: Array = ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"]   # +z is south (Godot: -z north)
+	return "%d m %s of here" % [int(round(d.length())), names[posmod(int(round(d.angle() / (PI / 4.0))), 8)]]
+
+
+# --- The builders' supplies (Dave 25 Dec 2026: "when builders start building buildings they should always pull supplies from the
+# stores/warehouse through the store master. they should use a cart if possible or have it delivered if its a big order on a wagon by horse.
+# if that is available thats up to the store master. then they can just build from the wagons inventory. if those options are not available
+# they can carry the supplies"). The Store Master picks, per build order, from what the site still needs (`left` units): "wagon" when the
+# town has its wagon and horse and the order is big (store_master.wagon_min); "cart" when the handcart stands; else "carry". No Store Master
+# on the staff: "carry". Thread picks, open to Dave: the numbers in town.json store_master. shortcut: the cart and the wagon are not drawn
+# moving with the builders; a trip's load is the cart's or the wagon's, and the builders build from that load (the order's "load").
+static func supply_mode(town, t: Dictionary, left: int) -> String:
+	if not town._has_role(t, "keeper"):
+		return "carry"
+
+	var sc: Dictionary = town.cfg.get("store_master", {})
+	var works: Array = t.get("works", [])
+
+	if works.has("wagon") and int(t.get("wagon", {}).get("horse", 0)) > 0 and left >= int(sc.get("wagon_min", 200)):
+		return "wagon"
+
+	if works.has("handcart"):
+		return "cart"
+
+	return "carry"
+
+
+# The units one trip brings: the builders' own carry (works.<w>.carry), the cart's load or the wagon's.
+static func trip_load(town, mode: String, carry: int) -> int:
+	var sc: Dictionary = town.cfg.get("store_master", {})
+
+	match mode:
+		"wagon":
+			return maxi(int(sc.get("wagon_load", 400)), carry)
+		"cart":
+			return maxi(int(sc.get("cart_load", 60)), carry)
+
+	return carry

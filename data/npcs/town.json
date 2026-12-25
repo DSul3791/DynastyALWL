@@ -176,6 +176,7 @@
 		"miner": {"traits": {"work_ethic": 10, "bravery": 5}, "skills": {"mining": 20, "digging": 10, "strength": 15}},
 		"farmer": {"traits": {"work_ethic": 15, "compassion": 5}, "skills": {"farming": 25, "digging": 10, "strength": 10}}
 	},
+	"store_master": {"note": "Dave 25 Dec 2026: builders pull supplies through the Store Master; cart if possible, a wagon by horse for a big order (his pick), else carry (town_store_master.gd). Thread picks: wagon_min units left on the site, cart_load and wagon_load units a trip.", "wagon_min": 200, "cart_load": 60, "wagon_load": 400},
 	"stand_offsets": {
 		"manager": [3.0, 2.0],
 		"planner": [-3.0, 2.0],

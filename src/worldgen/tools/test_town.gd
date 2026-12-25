@@ -1696,6 +1696,8 @@ func _test_keeper_sale() -> void:
 	check(town.keeper_take("kt_keep", "wild_apples", 999) == 80 - floor_keep and int(fake.piles[503]) == floor_keep, "a buy takes the camp's apples over the keep")
 	# Dave 25 Dec 2026: "a store master who stands with tom and pax who is responsible for keeping track of stores and where they are
 	# stored": hired right after Pax, he stands with them and tells where each pile lies.
+	town.cfg["quota"] = quota_cfg.duplicate(true)   # _make takes these out
+	town.cfg["forage"] = forage_cfg.duplicate(true)
 	var t2: Dictionary = {"id": "sm", "name": "Store", "x": 0.0, "z": 0.0, "staff": [], "jobs": [], "log": [], "funds_copper": 100000,
 		"works": [], "founded_unix": 1, "stage": 0, "roads": [], "hall": {"x": 0.0, "z": 0.0}}
 	town.towns = [t2]
@@ -1709,7 +1711,7 @@ func _test_keeper_sale() -> void:
 		if str(town.staff[str(sid)]["role"]) == "keeper":
 			sm_id = str(sid)
 
-	check(sm_id != "", "Tom hires the Store Master right after Pax, before any yard or warehouse")
+	check(sm_id != "", "Tom hires the Store Master with the first workers, before any yard or warehouse")
 	var sm_at: Vector3 = town.stand_spot(town.staff[sm_id]) if sm_id != "" else Vector3.INF
 	check(sm_at != Vector3.INF and Vector2(sm_at.x, sm_at.z).distance_to(Vector2(0.0, 2.5)) < 0.1, "he stands with Tom and Pax by the hall (%s)" % str(sm_at))
 	check(town.keeper_where(sm_id) == "The town holds nothing yet." if sm_id != "" else false, "nothing piled yet: he says so")
@@ -1723,6 +1725,16 @@ func _test_keeper_sale() -> void:
 	var funds_was: int = int(t2["funds_copper"])
 	town.keeper_bought(sm_id, "wild_apples", 10, 25)
 	check(int(t2["funds_copper"]) == funds_was - 25 and int(fake.piles[504]) == 40, "a player's 10 apples go onto the camp pile; 25 copper comes out of the funds")
+	# Dave 25 Dec 2026: the builders pull supplies through the Store Master: a wagon for a big order, else a cart, else carried.
+	var sm: GDScript = preload("res://src/stream/town_store_master.gd")
+	check(sm.supply_mode(town, t2, 50) == "carry" and sm.trip_load(town, "carry", 20) == 20, "no cart or wagon: the builders carry 20 a trip")
+	t2["works"] = ["handcart"]
+	check(sm.supply_mode(town, t2, 50) == "cart" and sm.trip_load(town, "cart", 20) == int(town.cfg["store_master"]["cart_load"]), "the handcart stands: he sends the supplies by cart")
+	t2["works"] = ["handcart", "wagon"]
+	t2["wagon"] = {"state": "built", "horse": 77}
+	check(sm.supply_mode(town, t2, 50) == "cart" and sm.supply_mode(town, t2, 300) == "wagon", "a big order with the wagon and horse: by wagon; a small one by cart")
+	t2["works"] = []
+	t2.erase("wagon")
 	check(str(town.cfg["works"]["warehouse"]["shop"].get("title", "")).contains("Store Master"), "the player sees the Store Master's name on his shop")
 
 
@@ -4347,9 +4359,9 @@ func _init() -> void:
 	check(town.staff.size() == 2 and str(town.staff["town_1_npc2"]["name"]) == "Pax", "Tom hires Pax after an hour")
 	clock += 3600.0
 	town.tick(1.0)
-	check(town.staff.size() == 5, "Tom hires the three workers an hour later (%d staff)" % town.staff.size())
+	check(town.staff.size() == 6, "Tom hires the three workers and the Store Master an hour later (%d staff)" % town.staff.size())
 	var women: Array = town.staff.values().filter(func(r): return town.is_woman(r))
-	check(not town.is_woman(town.staff["town_1_npc1"]) and not town.is_woman(town.staff["town_1_npc2"]) and women.size() >= 2 and women.size() <= 3, "even men and women (Dave 20 Dec 2026): Tom and Pax men, the workers make it even (%d women of 5)" % women.size())
+	check(not town.is_woman(town.staff["town_1_npc1"]) and not town.is_woman(town.staff["town_1_npc2"]) and women.size() >= 2 and women.size() <= 3, "even men and women (Dave 20 Dec 2026): Tom and Pax men, the workers make it even (%d women of 6)" % women.size())
 	check(women.all(func(r): return str(r["body"]) == "body_2" and str(r["hair"]) != "" and not (town.cfg["worker_names"] as Array).has(str(r["name"]))), "a woman: Body B, her own hair, a woman's name")
 	var her_row: Array = npcs.roster().filter(func(row): return str(row[0]) == str(women[0]["id"]))[0]
 	check(her_row.size() >= 8 and str(her_row[6]) == "body_2" and str(her_row[7]) == str(women[0]["hair"]), "the roster sends her body and hair %s" % str(her_row))
@@ -4624,7 +4636,7 @@ func _init() -> void:
 
 	town.save()
 	var again: Array = _make()
-	check(again[0].staff.size() == 5 and again[1].npcs.has("town_1_npc5"), "staff back after a reload")
+	check(again[0].staff.size() == 6 and again[1].npcs.has("town_1_npc5"), "staff back after a reload")
 	check(again[0].staff.values().filter(func(r): return again[0].is_woman(r)).size() == women.size() and str(again[1].npcs[str(women[0]["id"])]["body"]) == "body_2", "the women stay women after a reload")
 	var saved_path: String = town.store_dir + "/" + town.FILE
 	var saved_text: String = FileAccess.get_file_as_string(saved_path)
@@ -4633,7 +4645,7 @@ func _init() -> void:
 	pretty.store_string(JSON.stringify(JSON.parse_string(saved_text), "\t"))   # an older save, written with tabs
 	pretty.close()
 	var old_save: Array = _make()
-	check(old_save[0].staff.size() == 5 and old_save[1].npcs.has("town_1_npc5"), "an older tab-indented town.json still loads")
+	check(old_save[0].staff.size() == 6 and old_save[1].npcs.has("town_1_npc5"), "an older tab-indented town.json still loads")
 	var kept: Dictionary = again[0].staff["town_1_npc1"]["traits"]
 
 	for trait_id in tom["traits"]:
@@ -4742,7 +4754,7 @@ func _init() -> void:
 	check(sales.bought == 10 and int(t2["funds_copper"]) == before_sale + 20, "Tom sold the ten logs for 20 copper, once (%d logs, funds %d -> %d)" % [sales.bought, before_sale, int(t2["funds_copper"])])
 	check(int(fake.piles.get(900, -1)) == 0, "the pile is empty")
 	var miners: int = (t2["staff"] as Array).filter(func(id): return str(again[0].staff[id]["role"]) == "miner").size()
-	check(miners == 0 and (t2["staff"] as Array).filter(func(id): return str(again[0].staff[id]["role"]) != "guard").size() == 5 and (t2["jobs"] as Array).filter(func(j): return str(j["kind"]) == "mine").is_empty(), "flat ground, no road to the mountains: no miners and no mine orders (%d miners)" % miners)
+	check(miners == 0 and (t2["staff"] as Array).filter(func(id): return str(again[0].staff[id]["role"]) != "guard").size() == 6 and (t2["jobs"] as Array).filter(func(j): return str(j["kind"]) == "mine").is_empty(), "flat ground, no road to the mountains: no miners and no mine orders (%d miners)" % miners)
 
 	# The hall set before Pax is hired: Pax plans when Tom hires him.
 	var early: String = again[0].admin_act("admin", Vector3(6000.0, 0.0, 1000.0))
