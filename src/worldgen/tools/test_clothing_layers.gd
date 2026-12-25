@@ -248,8 +248,12 @@ func _init() -> void:
 	items.set_wade(1, float(wade["full_m"]) + 0.05)
 	items._update_soak(1, 600.0)
 	var thigh: float = float(items._soak[1])
+	items.set_wade(1, knee_m)
+	items._update_soak(1, 3600.0)
+	var knee_after_swim: float = float(items._soak[1])
 	items.set_wade(1, 0.0)
 	items._update_soak(1, 60.0)
+	check(knee_after_swim == 1.0, "soaked and standing knee-deep, an hour in the open does not dry you (%.2f)" % knee_after_swim)
 	check(puddle == 0.0 and absf(knee - 0.5) < 0.01 and thigh == 1.0 and float(items._soak[1]) > 0.99, "wading in a hide cloak: a puddle %.2f, knee-deep %.2f, thigh-deep %.2f, and out of the water still wet (it dries slowly in the open, R-SURV-DRY-OPEN)" % [puddle, knee, thigh])
 	items._soak[1] = 0.0
 	# Soaked in a gale (body_703): wool keeps over half its warmth, hide under a fifth (Dave 5 Dec 2026: "wool is better at retaining heat when wet").

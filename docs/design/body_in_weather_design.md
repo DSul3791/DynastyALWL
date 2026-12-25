@@ -7,10 +7,10 @@
 
 ## 1. What the player will notice
 
-- **Wet clothes stay wet.**
+- **Wet clothes dry slowly.**
   - By a fire you dry from soaked in about 2.5 game hours (6 real minutes), not 10 game minutes.
   - Under a tree or roof you dry in about 10 game hours (25 real minutes).
-  - Rain that stops does not dry you, and neither does a cave.
+  - In the open with no rain, and not in the water, you dry in about 10 game hours (25 real minutes; R-SURV-DRY-OPEN, Dave 25 Dec 2026). A cave does not dry you.
 - **Wet plus wind is the killer.**
   - Soaked on a windy hill, the cold bites about two and a half times as hard as dry in still air.
   - Soaked in still air it bites one and a half times as hard, the same as today.
