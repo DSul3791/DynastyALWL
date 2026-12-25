@@ -14274,6 +14274,7 @@ func _tanner_plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary
 	return TownTanner.plan(self, t, rec, npc)
 
 
+# Where a trade station stands once built (Vector3.INF before).
 func _station_at(t: Dictionary, w: String) -> Vector3:
 	if str(t.get(w, {}).get("state", "")) != "built" or items == null:
 		return Vector3.INF

@@ -123,6 +123,3 @@ static func _tanner_at(town, t: Dictionary, rec: Dictionary, npc: Dictionary, at
 static func _tan_secs(town, item: String, n: int) -> float:
 	var tc: Dictionary = town.cfg.get("tanner", {})
 	return float(tc.get("craft_s", {}).get(item, 20.0)) * float(n) * float(tc.get("time_x", 6.0))   # craft_s: the recipes' own (recipes.json)
-
-
-# Where a town.trade station stands once built (Vector3.INF before).
