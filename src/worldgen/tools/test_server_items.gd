@@ -3552,13 +3552,13 @@ func _init() -> void:
 	bo._set_boulder_ore(ore_row, "iron", 75)
 	check(int(plain_row["total"]) == bo._boulder_stones(1.0) and int(ore_row["total"]) == bo._boulder_stones(1.0, true), "a laid-out row's total is by its kind (%d plain, %d ore)" % [int(plain_row["total"]), int(ore_row["total"])])
 	# A save from 19 Nov (one rate, 1.4 per kg, for every rock): a plain rock keeps its share, an ore rock its count.
-	bo._load_boulders_left({"boulders": {"76": 10000, "75": 10000}, "boulder_per_kg": 1.4})
+	bo._load_boulders_left({"boulders": {"76": 10000, "75": 10000}, "boulder_per_kg": 1.4, "rock_sizes": {}})   # rock_sizes: a save from after 25 Dec 2026 (no legacy share; test_rock_sizes covers it)
 	check(bo._boulder_pending.size() == 2 and not bo._boulder_left.has(76), "saved at another rate: waits until the rock is laid out")
 	check(bo._boulder_left_of(76, plain_row) == 671 and int(bo._boulder_left[76]) == 671 and not bo._boulder_pending.has(76), "a plain rock saved with 10,000 left at 1.4 per kg is 671 now (%d)" % int(bo._boulder_left.get(76, -1)))
 	check(bo._boulder_left_of(75, ore_row) == 10000, "an ore rock saved with 10,000 left keeps 10,000 (%d)" % int(bo._boulder_left.get(75, -1)))
-	bo._load_boulders_left({"boulders": {"77": 10}})
+	bo._load_boulders_left({"boulders": {"77": 10}, "rock_sizes": {}})
 	check(bo._boulder_left_of(77, plain_row) == int(round(10.0 * bo._boulder_per_kg() / 0.04)), "a worked boulder in an older save (0.04 stones per kg) is scaled once to today's count (%d)" % int(bo._boulder_left[77]))
-	bo._load_boulders_left({"boulders": {"74": 3}, "boulders_then": {"73": [100, 1.4, 1.4]}, "boulder_per_kg": 0.094, "ore_per_kg": 1.4})
+	bo._load_boulders_left({"boulders": {"74": 3}, "boulders_then": {"73": [100, 1.4, 1.4]}, "boulder_per_kg": 0.094, "ore_per_kg": 1.4, "rock_sizes": {}})
 	check(int(bo._boulder_left.get(74, -1)) == 3 and bo._boulder_pending.has(73), "a save at today's rates loads as it is; one not yet laid out keeps its old rates")
 	var lime_row: Dictionary = {"radius": 1.0}
 	bo._set_boulder_ore(lime_row, "limestone", 72)

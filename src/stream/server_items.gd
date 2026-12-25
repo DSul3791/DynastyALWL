@@ -15302,6 +15302,9 @@ func _load_boulders_left(parsed: Dictionary) -> void:
 		for key in parsed.get("boulders_then", {}):
 			_rock_legacy[int(key)] = true
 
+		for key in parsed.get("skirts", {}):   # a rock with only its talus worked
+			_rock_legacy[int(key)] = true
+
 	for key in parsed.get("rock_sizes", {}):
 		var size: Variant = parsed["rock_sizes"][key]
 
@@ -16034,8 +16037,8 @@ func _lay_out_rock_fields(cell: Vector2i, cell_m: float, reads: Dictionary) -> v
 		var left: int = _boulder_left_of(key, row)
 		taken.append([x, z, radius])   # a mined-out rock keeps its ground too, so no other try takes its place when the cell is laid again
 
-		if foot_field and radius >= float(cfg.get("apron_from_m", 0.8)) and _skirt_clear(spot, radius * FOOT_SKIRT_REACH, pieces):
-			_lay_foot_boulders(key, spot, radius, ground, depth_at, cfg, built, taken, reads)
+		if foot_field and radius >= float(cfg.get("apron_from_m", 0.8)):
+			_lay_foot_boulders(key, spot, radius, ground, depth_at, cfg, built, taken, reads, not _skirt_clear(spot, radius * FOOT_SKIRT_REACH, pieces))   # a build near: only its worked foot boulders
 
 		if row.has("skirt") and _skirt_left.has(key):
 			row["chunks"] = (_skirt_left[key] as Dictionary).duplicate(true)   # its broken rock as it was worked (R-RES-ALL-ROCKS-BREAK)
@@ -16337,6 +16340,12 @@ func _lay_foot_boulders(key: int, spot: Vector3, radius: float, ground: Callable
 	var chunks: Array = RockSkirt.layout(v)["chunks"]
 
 	for n in chunks.size():
+		var ckey: int = key | ((n + 1) << FOOT_ROCK_SHIFT)
+		var worked: bool = _rock_worked(ckey)   # a worked rock is laid where it was (ROCKS_PLAN.md 3.3)
+
+		if worked_only and not worked:
+			continue   # cheap: no ground read for a chunk nobody worked
+
 		var at: Vector3 = RockSkirt.chunk_spot(spot, plan, n)
 		var r: float = snappedf(RockSkirt.chunk_radius(v, radius, n), 0.01)
 		var y: float = float(ground.call(at.x, at.z))
@@ -16350,10 +16359,7 @@ func _lay_foot_boulders(key: int, spot: Vector3, radius: float, ground: Callable
 		if not (_ground_fall(ground, at.x, at.z, 1.0) <= float(cfg.get("steepest", 1.0))) or (depth_at.is_valid() and float(depth_at.call(on)) > float(cfg.get("water_bed_m", 0.6))):
 			continue
 
-		var ckey: int = key | ((n + 1) << FOOT_ROCK_SHIFT)
-		var worked: bool = _rock_worked(ckey)   # a worked rock is laid where it was (ROCKS_PLAN.md 3.3)
-
-		if not worked and (worked_only or NpcCamp.within_keep(on) or not _rock_field_clear(at.x, at.z, r, float(cfg.get("keep_clear_m", 4.0)), built, taken)):
+		if not worked and (NpcCamp.within_keep(on) or not _rock_field_clear(at.x, at.z, r, float(cfg.get("keep_clear_m", 4.0)), built, taken)):
 			continue
 
 		var row: Dictionary = {"radius": r, "yaw": snappedf(rad_to_deg(float(chunks[n][4])), 0.1), "field": 1, "ang": _rock_shape(1.0, false, ckey)}   # freshly broken, like scree
@@ -17315,6 +17321,10 @@ func _chunk_worked(it: Dictionary, n: int, left: int, total: int) -> void:
 	var saved: Dictionary = _skirt_left.get(key, {})
 	saved[n] = [left, total]
 	_skirt_left[key] = saved
+
+	if not _rock_sizes.has(key):
+		_rock_sizes[key] = [float(info["radius"]), int(info["total"])]   # the size it was worked at, so its talus keeps its rock (ROCKS_PLAN.md 3.3)
+		_rock_legacy.erase(key)
 
 
 # How many stones of rock one ore piece `id` takes out of a boulder: its own weight in stones of `stone_kg`, at least one (ore by weight, PLAN.md 3c).

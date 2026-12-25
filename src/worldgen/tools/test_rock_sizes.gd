@@ -168,6 +168,21 @@ func _init() -> void:
 	twice._load_boulders_left({"boulders": {"515151": 40}, "rock_sizes": fresh._rock_sizes_saved(), "rock_legacy": fresh._rock_legacy.keys().map(func(k): return str(k))})
 	check(twice._rock_legacy.has(515151), "an unvisited legacy rock stays legacy over a second save and load")
 
+	# A foot-band core refused (a build or rock near): only its worked foot boulders are laid, where they were (ROCKS_PLAN.md 3.3).
+	var core_key: int = ItemsScript.FIELD_KEY | ItemsScript.BOULDER_KEY | 7
+	var worked_ckey: int = core_key | (2 << ItemsScript.FOOT_ROCK_SHIFT)   # chunk 1
+	items._boulder_left[worked_ckey] = 3
+	var before: int = items._items.size()
+	items._lay_foot_boulders(core_key, Vector3(240.0, 11.5, 300.0), 2.0, func(_x, _z): return 11.5, Callable(), {}, [], [], items._cell_reads(Vector2i(7, 9), 32.0), true)
+	var foot_keys: Array = []
+
+	for id in items._items:
+		if (int(items._items[id].get("scatter", 0)) & ~((1 << ItemsScript.FOOT_ROCK_SHIFT) - 1)) != 0 and (int(items._items[id].get("scatter", 0)) & ((1 << ItemsScript.FOOT_ROCK_SHIFT) - 1)) == core_key:
+			foot_keys.append(int(items._items[id]["scatter"]))
+
+	check(items._items.size() - before <= 1 and foot_keys.size() <= 1 and (foot_keys.is_empty() or foot_keys[0] == worked_ckey), "a refused core lays only its worked foot boulder (%s)" % str(foot_keys))
+	items._boulder_left.erase(worked_ckey)
+
 	# A new rock keeps clear of what is built; a worked one stays.
 	items.resource_context = null
 
