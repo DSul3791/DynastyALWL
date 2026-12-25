@@ -2698,6 +2698,11 @@ func _test_quota() -> void:
 	for j in t["jobs"]:
 		(j["workers"] as Array).erase("qt_w")
 	check(town._gather_pick(t, gather) == "stick", "the gather order goes for sticks (0 of 21)")
+	t["gather_run"] = 2   # Lane A 86907d6e: sticks never reach their quota; the hall has its own goods
+	town._quota_day(t)
+	check(str(t["quota_mode"]) == "build", "after 2 gather days with the hall's goods in stock: a builders' day")
+	t["quota_mode"] = "gather"
+	t["gather_run"] = 1
 	check(town._over_quota(t, "log") == 7, "7 logs over quota go on Tom's sale")
 	fi.piles[902] = 21
 	town._quota_day(t)

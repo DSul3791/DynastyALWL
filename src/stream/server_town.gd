@@ -11056,7 +11056,12 @@ func _quota_day(t: Dictionary) -> void:
 
 	var logs_full: bool = not short.has("log")
 	var builds_open: bool = not _next_builds(t, 1).is_empty()
-	var mode: String = "work" if not logs_full else ("build" if short.is_empty() and builds_open else "gather")
+	# Lane A 40-day run (86907d6e): leaves 0 of 420 and straw 0 of 70 kept the town in "gather" for good, so no builders' day came. After
+	# quota.gather_days_most gather days in a row, a builders' day comes when the open builds have the goods they need (thread pick).
+	var builds_have: bool = short.all(func(k): return int(need.get(str(k), 0)) <= int(inv[str(k)][0]))
+	var gather_long: bool = int(t.get("gather_run", 0)) >= int(qc.get("gather_days_most", 2))
+	var mode: String = "work" if not logs_full else ("build" if builds_open and (short.is_empty() or (gather_long and builds_have)) else "gather")
+	t["gather_run"] = int(t.get("gather_run", 0)) + 1 if mode == "gather" else 0
 	t["inventory"] = inv
 	t["quota_day"] = _day(_now())
 
