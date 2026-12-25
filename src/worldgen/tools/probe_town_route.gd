@@ -58,7 +58,7 @@ func _init() -> void:
 	_map(town, [town_at, end, mountain, rock])
 
 	for goal in [["mountain", mountain], ["rock", rock]]:
-		for budget in [[2.0, 2000], [3.0, 8000], [4.0, 30000]]:
+		for budget in [[2.0, 2000], [3.0, 8000], [4.0, 12000], [4.0, 30000]]:
 			town.cfg["roads"]["detour_x"] = budget[0]
 			town.cfg["roads"]["detour_cells"] = budget[1]
 			var t0: int = Time.get_ticks_msec()

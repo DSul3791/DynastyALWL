@@ -6091,6 +6091,26 @@ func _test_live_repair_lake() -> void:
 	var qp: Array = quarry.get("points", [])
 	check(Vector2(float(mp.back()[0]), float(mp.back()[1])).distance_to(Vector2(0.0, 600.0)) < 1.0 and mp.size() > 6, "Mountain Rd goes on round the lake to the mountains (%d points)" % mp.size())
 	check(qp.size() >= 2 and Vector2(float(qp.back()[0]), float(qp.back()[1])).distance_to(Vector2(150.0, 650.0)) < 1.0, "the boulder branch leaves Mountain Rd to the pile (%s)" % str(qp))
+	var n_jobs: int = (t["jobs"] as Array).size()
+	town._repair_live(t)
+	check((t["jobs"] as Array).size() == n_jobs and not t.has("rock_fix"), "repair 3 runs once")
+	# Review #3102: a town that already has a real Quarry Rd never gets a second one; mining planned on no piece starts again.
+	var t2: Dictionary = {"id": "lq", "name": "Branch Town", "x": 0.0, "z": 0.0, "radius_m": 200.0, "centre": {"half_m": 20.0}, "jobs": [], "log": [], "staff": [],
+		"places": {"mountain": [0.0, 600.0, 600.0], "rock": [150.0, 650.0, 667.0]}, "rock_done": true, "rock_v2": true, "repair_v1": 1, "repair_v2": 1, "mining": true, "mining_end": true,
+		"roads": [{"name": "Mountain Rd", "to": "mountain", "heading": Vector2(0.0, 100.0).angle(), "points": [[0.0, 20.0], [0.0, 45.0], [0.0, 70.0], [0.0, 95.0]], "cross_tried": true},
+			{"name": "Quarry Rd", "to": "quarry", "heading": 0.0, "points": [[0.0, 95.0], [25.0, 95.0]]}]}
+	town._repair_live(t2)
+	ticks = 0
+
+	while t2.has("rock_fix") and ticks < 50:
+		if town._rock_seek(t2):
+			town._quarry_fix(t2)
+
+		ticks += 1
+
+	var branches: int = (t2["roads"] as Array).filter(func(r): return str(r["to"]) == "quarry").size()
+	check(branches == 1 and t2["roads"].size() == 2 and not t2.has("mining") and not t2.has("mining_end"),
+		"with a Quarry Rd already, no second one; mining with no mine order is planned again (%d branches, %s)" % [branches, str(t2.keys())])
 	var roads_before: int = t["roads"].size()
 	town.water_depth = func(p: Vector3): return 3.0 if p.z >= 605.0 and p.z <= 700.0 else 0.0   # water from the mountains' foot as far as one sees: no way at all
 	t["places"]["rock"] = [0.0, 900.0, 900.0]

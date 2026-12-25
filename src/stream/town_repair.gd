@@ -123,7 +123,15 @@ static func _quarry_fix(town, t: Dictionary) -> void:
 
 	town._mark_beyond(t)
 
-	if not places.has("rock") or not t.has("centre") or not town._plan_road(t, "quarry"):
+	var has_branch: bool = (t.get("roads", []) as Array).any(func(r): return str(r.get("to", "")) == "quarry")   # review #3102: never a second Quarry Rd
+
+	if has_branch or not places.has("rock") or not t.has("centre") or not town._plan_road(t, "quarry"):
+		var mines: bool = (t.get("jobs", []) as Array).any(func(j): return str(j.get("kind", "")) == "mine")
+
+		if t.has("mining") and not mines:   # review #3102: mining was planned on a road of 0 pieces; plan_mining starts it again
+			t.erase("mining")
+			t.erase("mining_end")
+
 		return
 
 	t.erase("mining_end")   # review #3079: the old Quarry Rd's mine orders went this morning; the branch's come now
