@@ -251,6 +251,11 @@ func _init() -> void:
 	items.set_wade(1, knee_m)
 	items._update_soak(1, 3600.0)
 	var knee_after_swim: float = float(items._soak[1])
+	items.cover_at = func(_p): return 2.0
+	items._update_soak(1, 3600.0)
+	var knee_under_roof: float = float(items._soak[1])
+	items.cover_at = Callable()
+	check(knee_under_roof == 1.0, "soaked and knee-deep under a roof, an hour does not dry you either (%.2f)" % knee_under_roof)
 	items.set_wade(1, 0.0)
 	items._update_soak(1, 60.0)
 	check(knee_after_swim == 1.0, "soaked and standing knee-deep, an hour in the open does not dry you (%.2f)" % knee_after_swim)
