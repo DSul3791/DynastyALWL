@@ -104,6 +104,12 @@ func _area(fire: Vector2, markers: Array) -> void:
 			pens += 1
 			var reach: float = Vector2(float(pen["x"]), float(pen["z"])).distance_to(fire) + float(pen.get("keep_m", 14.0))
 			check(reach <= PEN_REACH_M, "%s's pen grazes within %.0f m of the camp fire (%.1f m)" % [npc_id, PEN_REACH_M, reach])
+			var held: bool = false
+
+			for c in NpcCamp.area_circles():   # the keep-world deploy check keeps player builds out of the pen too
+				held = held or Vector2(float(pen["x"]), float(pen["z"])).distance_to(Vector2(c.x, c.y)) + float(pen.get("keep_m", 14.0)) <= c.z + 0.01
+
+			check(held, "the camp area holds %s's pen" % npc_id)
 
 	check(pens >= 1, "shops.json has a trader's pen (Wren's)")
 	# G12 slice 2 (R-WORLD-VENDOR-SHELTER at the port): Corwin has his cart and his own lit fire, apart from the caravan's ring.
