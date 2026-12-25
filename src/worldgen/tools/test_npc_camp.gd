@@ -28,6 +28,8 @@ const SpawnPoint := preload("res://src/shared/spawn_point.gd")
 const BodyModels := preload("res://src/client/character/body_models.gd")
 const NpcViewScript := preload("res://src/client/npc_view.gd")
 
+const PEN_REACH_M := 40.0   # a trader's pen animals graze at most this far from the camp fire (Dave 25 Dec 2026: "stay close to the camp")
+
 var failures: int = 0
 
 
@@ -90,6 +92,20 @@ func _area(fire: Vector2, markers: Array) -> void:
 		check(inside, "the camp area holds %s with %.1f m round it (%s)" % [s[2], float(s[1]), str(s[0])])
 
 	check(NpcCamp.within_area(fire) and not NpcCamp.within_area(fire + Vector2(200.0, 0.0)), "within_area: the fire is in, 200 m east is out")
+	# A trader's pen (server_beasts.gd) moves with the camp (Dave 25 Dec 2026: Wren's tame animals stood on Sea Rd; her pen stayed at her old cart
+	# spot when the camp moved on 21 Dec): its whole grazing circle stays within PEN_REACH_M of the camp fire.
+	var shops: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/shops.json"))
+	var pens: int = 0
+
+	for npc_id in shops:
+		var pen: Variant = shops[npc_id].get("pen", {}) if shops[npc_id] is Dictionary else {}
+
+		if pen is Dictionary and (pen as Dictionary).has("x"):
+			pens += 1
+			var reach: float = Vector2(float(pen["x"]), float(pen["z"])).distance_to(fire) + float(pen.get("keep_m", 14.0))
+			check(reach <= PEN_REACH_M, "%s's pen grazes within %.0f m of the camp fire (%.1f m)" % [npc_id, PEN_REACH_M, reach])
+
+	check(pens >= 1, "shops.json has a trader's pen (Wren's)")
 	# G12 slice 2 (R-WORLD-VENDOR-SHELTER at the port): Corwin has his cart and his own lit fire, apart from the caravan's ring.
 	var corwin_rows: Array = NpcCamp.port_carts().filter(func(w): return str(w.get("keeper", "")) == "corwin")
 	var corwin: Dictionary = {"x": float(corwin_rows[0]["x"]), "z": float(corwin_rows[0]["z"])} if not corwin_rows.is_empty() else {}
