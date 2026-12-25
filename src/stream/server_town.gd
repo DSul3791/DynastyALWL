@@ -11797,8 +11797,11 @@ func _waits_for_roads(t: Dictionary, job: Dictionary) -> bool:
 	return stage in ["plan", "fresh", "mountain"]   # logging, mining, drop sites
 
 
-# Lots and building sites may go ahead: the town stage, or the harvest stage with no Sea Lane to wait for.
+# Lots and building sites may go ahead: no centre path or yard road open, and the town stage, or the harvest stage with no Sea Lane to wait for.
 func _can_build(t: Dictionary) -> bool:
+	if _paths_open(t):
+		return false   # the centre paths and the yard's road first (Lane B on b259b5e2: a lot went ahead of them)
+
 	var stage: String = _road_stage(t)
 	return stage == "town" or (stage == "harvest" and not _open_roads(t).has("sea"))
 
