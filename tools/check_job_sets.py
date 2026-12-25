@@ -2,13 +2,13 @@
 """R-NPC-JOB-SETS guard (Dave 25 Dec 2026: "make sure to compartmentalize the instruction sets different jobs use ... do not combine any
 instruction sets. they are very specific to job titles"). A job title's NPC logic lives in its own file, src/stream/town_<job>.gd. The
 shared town file src/stream/server_town.gd may only shrink as the older roles move out: it may not grow past the line count in
-MAX_LINES below (lower MAX_LINES when a role moves out). Each moved role's file must exist. Prints problems and exits 1; no Godot needed. Not yet in merge_check.py (bugs thread owns it; patch sent); run it by hand before a push."""
+MAX_LINES below (lower MAX_LINES when a role moves out). Each moved role's file must exist. Prints problems and exits 1; no Godot needed. Run by merge_check.py (warn-only) and counted by warn_watch.py (blocks on the 3rd flagged change)."""
 import os, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHARED = "src/stream/server_town.gd"
-MAX_LINES = 14050   # 25 Dec 2026: after the tanner and the fisher moved out (town_tanner.gd, town_fisher.gd) plus PR #3082's food line; lower it with each role moved
-JOB_FILES = ["src/stream/town_store_master.gd", "src/stream/town_tanner.gd", "src/stream/town_fisher.gd", "src/stream/town_hunt.gd", "src/stream/town_butcher.gd",
+MAX_LINES = 13110   # 25 Dec 2026: after the tanner, fisher and farmer moved out (town_tanner/fisher/farmer.gd); lower it with each role moved
+JOB_FILES = ["src/stream/town_store_master.gd", "src/stream/town_tanner.gd", "src/stream/town_fisher.gd", "src/stream/town_farmer.gd", "src/stream/town_hunt.gd", "src/stream/town_butcher.gd",
              "src/stream/town_temple.gd", "src/stream/town_healer.gd"]
 
 def main():
