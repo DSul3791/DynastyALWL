@@ -30,7 +30,6 @@ const TownAdminTalk := preload("res://src/stream/town_admin_talk.gd")   # Tom sh
 const TownFamily := preload("res://src/stream/town_family.gd")   # NPC families: houses paid off from savings, town news (H1)
 const TownHire := preload("res://src/stream/town_hire.gd")   # G14: players hire a town worker (town_hire.gd)
 const TownWalls := preload("res://src/stream/town_walls.gd")   # the town wall and its gates (G4 slice 2)
-const SurveyLine := preload("res://src/shared/survey_line.gd")   # the log section's planting grid: distance from the road
 const HuntScript := preload("res://src/stream/town_hunt.gd")   # the town hunter (Town trades design T4a)
 const ButcherScript := preload("res://src/stream/town_butcher.gd")   # the town butcher (Town trades design T4b)
 const TownEvening := preload("res://src/stream/town_evening.gd")   # the evening out at the inn, free seats, a drink (G3 plan stage E1)
