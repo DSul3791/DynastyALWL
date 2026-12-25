@@ -412,7 +412,7 @@
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 20,
-			"pile": {"shape": "cone", "handful": 100, "color": [0.29, 0.2, 0.13], "rock": 0.37, "squash": 0.7, "jitter": 0.1, "lumps": 0.25, "density_kg_m3": 1300, "spill": {"rock_m": 0.05}}
+			"pile": {"shape": "cone", "handful": 100, "color": [0.29, 0.2, 0.13], "rock": 0.4, "squash": 0.7, "jitter": 0.1, "lumps": 0.25, "density_kg_m3": 1300, "spill": {"rock_m": 0.054}}
 		},
 		"clay": {
 			"number": 36,
@@ -445,7 +445,7 @@
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 20,
-			"pile": {"shape": "cone", "handful": 100, "color": [0.55, 0.54, 0.52], "rock": 0.222, "squash": 0.8, "jitter": 0.2, "lumps": 0.3, "density_kg_m3": 1700, "spill": {"rock_m": 0.03}}
+			"pile": {"shape": "cone", "handful": 100, "color": [0.55, 0.54, 0.52], "rock": 0.363, "squash": 0.8, "jitter": 0.2, "lumps": 0.3, "density_kg_m3": 1700, "spill": {"rock_m": 0.049}}
 		},
 		"wooden_bowl": {
 			"number": 39,
@@ -3811,7 +3811,7 @@
 			"sell_lot": 2
 		},
 		"potato": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.6, 0.47, 0.3], "rock": 0.519, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 700, "spill": {"rock_m": 0.07}},
+			"pile": {"shape": "cone", "handful": 100, "color": [0.6, 0.47, 0.3], "rock": 0.563, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 700, "spill": {"rock_m": 0.076}},
 			"number": 335,
 			"name": "Potato",
 			"description": "A starchy tuber that keeps well.",
@@ -3822,7 +3822,7 @@
 			"sell_lot": 2
 		},
 		"turnip": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.85, 0.8, 0.78], "rock": 0.593, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 650, "spill": {"rock_m": 0.08}},
+			"pile": {"shape": "cone", "handful": 100, "color": [0.85, 0.8, 0.78], "rock": 0.637, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 650, "spill": {"rock_m": 0.086}},
 			"number": 336,
 			"name": "Turnip",
 			"description": "A round root, good in stew.",
@@ -4425,7 +4425,7 @@
 			"sell_lot": 1000
 		},
 		"cabbage": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.5, 0.68, 0.35], "rock": 1.111, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 400, "spill": {"rock_m": 0.15}},
+			"pile": {"shape": "cone", "handful": 100, "color": [0.5, 0.68, 0.35], "rock": 1.178, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 400, "spill": {"rock_m": 0.159}},
 			"number": 376,
 			"name": "Cabbage",
 			"description": "A heavy leafy head. Keeps through the winter.",
@@ -4436,7 +4436,7 @@
 			"sell_lot": 2
 		},
 		"onion": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.75, 0.55, 0.3], "rock": 0.444, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 650, "spill": {"rock_m": 0.06}},
+			"pile": {"shape": "cone", "handful": 100, "color": [0.75, 0.55, 0.3], "rock": 0.578, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 650, "spill": {"rock_m": 0.078}},
 			"number": 377,
 			"name": "Onion",
 			"description": "A pungent bulb. Flavours food and keeps well.",
@@ -4447,7 +4447,7 @@
 			"sell_lot": 2
 		},
 		"peas": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.4, 0.62, 0.25], "rock": 0.059, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 750, "spill": {"rock_m": 0.008}},
+			"pile": {"shape": "cone", "handful": 100, "color": [0.4, 0.62, 0.25], "rock": 0.481, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 750, "spill": {"rock_m": 0.065}},
 			"number": 378,
 			"name": "Peas",
 			"description": "Green pods of garden peas. Cook them into soup.",
@@ -4458,7 +4458,7 @@
 			"sell_lot": 2
 		},
 		"beet": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.45, 0.08, 0.15], "rock": 0.519, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 700, "spill": {"rock_m": 0.07}},
+			"pile": {"shape": "cone", "handful": 100, "color": [0.45, 0.08, 0.15], "rock": 0.704, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 700, "spill": {"rock_m": 0.095}},
 			"number": 379,
 			"name": "Beet",
 			"description": "A deep red root, sweet when roasted.",
@@ -4907,7 +4907,7 @@
 			"value": 9
 		},
 		"radish": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.8, 0.25, 0.3], "rock": 0.222, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 650, "spill": {"rock_m": 0.03}},
+			"pile": {"shape": "cone", "handful": 100, "color": [0.8, 0.25, 0.3], "rock": 0.296, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 650, "spill": {"rock_m": 0.04}},
 			"number": 426,
 			"name": "Radish",
 			"description": "A peppery red root that grows fast in cool ground.",
@@ -4949,7 +4949,7 @@
 			"sell_lot": 100
 		},
 		"apple_early": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.55, 0.7, 0.25], "rock": 0.519, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.07}},
+			"pile": {"shape": "cone", "handful": 100, "color": [0.55, 0.7, 0.25], "rock": 0.593, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.08}},
 			"number": 431,
 			"name": "Early summer apple",
 			"description": "A small tart apple of July. Eat it soon: in a pack in summer it keeps about 8 game days.",
@@ -4959,7 +4959,7 @@
 			"look_alikes": []
 		},
 		"apple_summer": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.8, 0.3, 0.2], "rock": 0.519, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.07}},
+			"pile": {"shape": "cone", "handful": 100, "color": [0.8, 0.3, 0.2], "rock": 0.63, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.085}},
 			"number": 432,
 			"name": "Summer apple",
 			"description": "A sweet juicy apple of August. In a pack in summer it keeps about 19 game days.",
@@ -4969,7 +4969,7 @@
 			"look_alikes": []
 		},
 		"apple_autumn": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.7, 0.15, 0.12], "rock": 0.556, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.075}},
+			"pile": {"shape": "cone", "handful": 100, "color": [0.7, 0.15, 0.12], "rock": 0.63, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.085}},
 			"number": 433,
 			"name": "Autumn apple",
 			"description": "A crisp all-round apple of September and October. Keeps about 80 game days in a pack.",
@@ -4979,7 +4979,7 @@
 			"look_alikes": []
 		},
 		"apple_keeping": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.65, 0.55, 0.2], "rock": 0.519, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.07}},
+			"pile": {"shape": "cone", "handful": 100, "color": [0.65, 0.55, 0.2], "rock": 0.63, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.085}},
 			"number": 434,
 			"name": "Keeping apple",
 			"description": "A hard russet apple picked late. Stored cool and dark it lasts until spring.",
@@ -4989,7 +4989,7 @@
 			"look_alikes": []
 		},
 		"apple_cooking": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.45, 0.62, 0.25], "rock": 0.593, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.08}},
+			"pile": {"shape": "cone", "handful": 100, "color": [0.45, 0.62, 0.25], "rock": 0.704, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.095}},
 			"number": 435,
 			"name": "Cooking apple",
 			"description": "A big sour apple that goes soft and sweet when cooked. Keeps about 120 game days in a pack.",
@@ -5671,7 +5671,7 @@
 			"sell_lot": 4
 		},
 		"wild_apples": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.6, 0.65, 0.25], "rock": 0.333, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.045}},
+			"pile": {"shape": "cone", "handful": 100, "color": [0.6, 0.65, 0.25], "rock": 0.548, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.074}},
 			"number": 484,
 			"name": "Wild apples",
 			"description": "Small green-red apples from forest trees. Sweet-sour and good raw.",
