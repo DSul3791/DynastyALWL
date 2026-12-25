@@ -11727,7 +11727,7 @@ func _fires(delta: float) -> void:
 
 # The slow tick's item lifetimes, a quarter of the ageing items a tick (by id), each quarter given all the time since its last turn (Lane A
 # 4dd3a09b: the walk over all of them was 18 ms of every slow tick at 3,300 items, and the main part of the server's slow frames). So an item
-# goes at most EXPIRE_PHASES - 1 slow ticks (0.75 s) later, or earlier when it was made just after its quarter's turn; both are far under
+# goes at most EXPIRE_PHASES - 1 slow ticks (0.75 s) later, or earlier when it was made just before its quarter's turn; both are far under
 # any item's lifetime. A night skip step (spent over 1 s: 60 s a step) runs every quarter at once, so the skipped hours never go on the wrong items.
 const EXPIRE_PHASES := 4
 var _expire_spent: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0, 0.0])   # time owed to each quarter since its last turn
