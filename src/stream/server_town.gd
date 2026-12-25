@@ -6511,14 +6511,8 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 
 		return false
 
-	var left: int = 0
-	var sites_left: int = 1 + (job.get("sites", []) as Array).size() + (job.get("waiting", []) as Array).size()   # this site and those after it (review #3079)
-
-	for row in need["needs"]:
-		left += int(row[1])
-
-	left *= sites_left   # the order's size: this site's needs for each site still to go (an estimate; the sites are not laid yet)
-	var supply: String = StoreMaster.supply_mode(self, t, left)   # the Store Master sends the supplies: wagon, cart or carry (Dave 25 Dec 2026)
+	var sites_left: int = StoreMaster.sites_left(job)
+	var supply: String = StoreMaster.supply_mode(self, t, StoreMaster.order_size(need["needs"], sites_left))   # the Store Master sends the supplies: wagon, cart or carry (Dave 25 Dec 2026)
 
 	if supply != str(job.get("supply", "carry")):
 		job["supply"] = supply
@@ -6527,7 +6521,7 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 	for row in need["needs"]:
 		var item: String = str(row[0])
 		var want: int = mini(int(row[1]), int(sc.get("carry", 20)))   # what goes into this site now
-		var fetch_n: int = mini(int(row[1]) * sites_left, StoreMaster.trip_load(self, supply, int(sc.get("carry", 20))))   # a trip's load: the cart or wagon brings for the sites after this one too
+		var fetch_n: int = StoreMaster.fetch_size(self, supply, int(row[1]), sites_left, int(sc.get("carry", 20)))   # a trip's load: the cart or wagon brings for the sites after this one too
 		var got: int = 0
 
 		if int(carried.get(item, 0)) > 0:
@@ -6537,7 +6531,7 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 			var src: Vector3 = _fetch_spot(t, job, item)
 
 			if src != Vector3.INF:
-				job["go"] = {"item": item, "n": maxi(fetch_n, want), "at": [src.x, src.y, src.z]}   # in person, as a player: walk to it, carry it back
+				job["go"] = {"item": item, "n": fetch_n, "at": [src.x, src.y, src.z]}   # in person, as a player: walk to it, carry it back
 				_dirty = true
 				return false
 

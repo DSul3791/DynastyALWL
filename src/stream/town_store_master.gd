@@ -149,3 +149,28 @@ static func trip_load(town, mode: String, carry: int) -> int:
 			return maxi(int(sc.get("cart_load", 60)), carry)
 
 	return carry
+
+
+# This build site and the sites after it in the order (review #3079).
+static func sites_left(job: Dictionary) -> int:
+	return 1 + (job.get("sites", []) as Array).size() + (job.get("waiting", []) as Array).size()
+
+
+# The order's size: this site's needs ([item, n] rows) for each site still to go. shortcut: an estimate; the later sites are not laid yet and
+# may need other goods, so a cart or wagon can bring more of a good than the order uses (it waits in the load, then goes back to the yard).
+static func order_size(needs: Array, sites: int) -> int:
+	var n: int = 0
+
+	for row in needs:
+		n += int(row[1])
+
+	return n * sites
+
+
+# One trip's units of a good. By cart or wagon: the site's need for each site still to go, at most the trip's load (never less than the
+# site's own need up to the builders' carry). By hand: this site's need, up to the carry.
+static func fetch_size(town, mode: String, need: int, sites: int, carry: int) -> int:
+	if mode == "carry":
+		return mini(need, carry)   # by hand: this site's need only, as before
+
+	return maxi(mini(need * sites, trip_load(town, mode, carry)), mini(need, carry))

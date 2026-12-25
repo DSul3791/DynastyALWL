@@ -1734,6 +1734,9 @@ func _test_keeper_sale() -> void:
 	t2["works"] = ["handcart", "wagon"]
 	t2["wagon"] = {"state": "built", "horse": 77}
 	check(sm.supply_mode(town, t2, 50) == "cart" and sm.supply_mode(town, t2, 300) == "wagon", "a big order with the wagon and horse: by wagon; a small one by cart")
+	check(sm.sites_left({"sites": [1, 2], "waiting": []}) == 3 and sm.order_size([["stone", 4], ["log", 2]], 3) == 18, "the order counts this site and the two after it: 6 x 3 = 18")
+	check(sm.fetch_size(town, "cart", 4, 3, 20) == 12 and sm.fetch_size(town, "carry", 4, 3, 20) == 4 and sm.fetch_size(town, "carry", 40, 3, 20) == 20 and sm.fetch_size(town, "cart", 40, 3, 20) == int(town.cfg["store_master"]["cart_load"]),
+		"a cart trip brings for the sites still to go, at most its load; by hand only this site's need, at most the carry")
 	t2["works"] = []
 	t2.erase("wagon")
 	check(str(town.cfg["works"]["warehouse"]["shop"].get("title", "")).contains("Store Master"), "the player sees the Store Master's name on his shop")
