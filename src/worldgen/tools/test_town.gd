@@ -2700,6 +2700,15 @@ func _test_quota() -> void:
 	check(str(t.get("quota_mode", "")) == "work" and (t["inventory"]["log"] as Array) == [8, 16] and (t["inventory"]["stick"] as Array) == [0, 21],
 		"logs 8 of 16 (2 for the hall + 7 days x 2): the loggers work (%s)" % str(t["inventory"]))
 	check(not town._quota_held(t, t["jobs"][0]), "the log order is not held")
+	town.cfg["forage"] = forage_cfg.duplicate(true)   # Lane A 86907d6e: Tom's inventory page showed no food
+	t["staff"] = ["qt_a", "qt_b"]
+	town._quota_day(t)
+	var food_row: Array = t["inventory"].get("food", [])
+	check(food_row.size() == 2 and int(food_row[1]) == int(forage_cfg.get("meal_items", 4)) * 2 * int(forage_cfg.get("trade_larder_days", 3)) and str(t["quota_mode"]) == "work",
+		"Tom's count has a food line: the larder against meals for the staff for the larder days; it does not change the day's mode (%s)" % str(food_row))
+	town.cfg.erase("forage")
+	t["staff"] = []
+	t["inventory"].erase("food")
 	t["jobs"][0]["workers"] = ["qt_w"]   # a logger on the log order
 	fi.piles[901] = 20
 	town._quota_day(t)
