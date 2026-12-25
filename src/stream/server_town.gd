@@ -2118,10 +2118,6 @@ func feed_inn_rows(t: Dictionary) -> void:
 	_dirty = true
 
 
-func _inn_cook_plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
-	return TownInnkeeper._inn_cook_plan(self, t, rec, npc)
-
-
 func _inn_fuel_ok(t: Dictionary) -> bool:
 	return TownInnkeeper._inn_fuel_ok(self, t)
 
@@ -7307,128 +7303,12 @@ func _saw_go_pile(t: Dictionary, job: Dictionary) -> void:
 			return
 
 
-# One miner's step: stones (now and then flint or ore) off the rock nearest the road piece into the job's pack. A full pack, or no rock left
-# with a part pack, goes to the yard (work_spot; plan() lays it on the piles on arrival). No rock and an empty pack empty_tries times: done.
 func _mine_step(t: Dictionary, job: Dictionary) -> bool:
-	if bool(job.get("deliver", false)):
-		return false   # the pack is on its way to the yard (more steps of this tick wait)
-
-	var mc: Dictionary = cfg.get("mining", {})
-	var tool_id: String = _blow_tool_id(job)
-
-	# NPC same rules (coordinator 24 Dec 2026, review #3062): no blow from afar. A step with no rock chosen looks for the nearest rock within
-	# mining.reach_m of the piece (crew_mine_find) and sends the miner to it (job.at: work_spot; _at_work counts his steps only there); the
-	# next steps strike that rock where he stands (crew_mine within mining.hit_m of it). The pick wears only on a blow (DIG_WEAR_KINDS).
-	if not job.has("rock"):
-		var found: Dictionary = items.crew_mine_find(_seg(job), float(mc.get("reach_m", 30.0)), tool_id)
-
-		if found.has("pos"):
-			job["rock"] = [found["pos"].x, found["pos"].y, found["pos"].z]
-			job["at"] = [found["pos"].x, found["pos"].z]
-			job.erase("wait_ms")
-			job["empty"] = 0
-			return false
-
-		if found.has("wait"):
-			_ground_wait(t, job)
-			return false
-
-		job.erase("wait_ms")
-		return _mine_empty(t, job, mc) if not found.has("no_tool") else false
-
-	var rock: Vector3 = Vector3(float(job["rock"][0]), float(job["rock"][1]), float(job["rock"][2]))
-	var got: Dictionary = items.crew_mine({"a": rock, "b": rock}, float(mc.get("hit_m", 0.5)), tool_id)   # one blow with the miner's own pick, by the player's rules (Dave 23 Dec 2026)
-
-	if got.has("wait"):
-		_ground_wait(t, job)
-		return false   # no player near the piece: its rocks are not laid out
-
-	job.erase("wait_ms")
-
-	if got.has("no_tool"):
-		return false   # no tool that breaks rock (a hand counts only with a pick, so this is rare)
-
-	if got.is_empty():
-		job.erase("rock")   # that rock is gone: the next step looks for another
-		return false
-
-	job["empty"] = 0
-	_wear(t, job)   # the blow landed: only it wears the pick
-
-	if (got.get("goods", []) as Array).is_empty():
-		return false   # the blow cracked the rock but broke nothing off yet (a soft pick: the fraction carries over)
-
-	_mine_goods(job, got)
-	_note_vein(t, job, got)
-
-	if _pack_total(job) >= _pack_size(job):
-		_pack_off(t, job)
-
-	return false
+	return TownMiner._mine_step(self, t, job)
 
 
-# No rock near the piece: a full pack goes to the yard first; mining.empty_tries looks with none end the piece.
-func _mine_empty(t: Dictionary, job: Dictionary, mc: Dictionary) -> bool:
-	if not (job.get("pack", {}) as Dictionary).is_empty():
-		_pack_off(t, job)
-		return false
-
-	job["empty"] = int(job.get("empty", 0)) + 1
-
-	if int(job["empty"]) >= int(mc.get("empty_tries", 3)):
-		return _finish(t, job, "%s done: no rock left near the road" % str(job.get("name", "mining")))
-
-	return false
-
-
-# Ore vein plan stage 1 (Dave 21 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFpPP4CwxPEE2ZRFWg4YJ6vePg "make it so"; plan
-# /mnt/project-files/mine-standards/Ore_Vein_Plan_v1.md sections 5 and 6). A miner who breaks a rock within veins.find_m of a mine vein's line
-# (resource_context metal_veins: the source veins of copper, tin and iron) finds that vein. The town keeps the find (t["finds"]: its metal,
-# the spot on the line nearest the rock, the distance from the flag, the day, the miner). Each ore rock broken is counted by its ore
-# (t["ore_rocks"]). One distance test per vein near the rock: no scan.
 func _note_vein(t: Dictionary, job: Dictionary, got: Dictionary) -> void:
-	var vc: Dictionary = cfg.get("veins", {})
-
-	if vc.is_empty() or not got.has("pos"):
-		return
-
-	var ore: String = str(got.get("ore", ""))
-
-	if ore != "":
-		var rocks: Dictionary = t.get("ore_rocks", {})
-		rocks[ore] = int(rocks.get(ore, 0)) + 1
-		t["ore_rocks"] = rocks
-
-	var pos: Vector3 = got["pos"]
-	var finds: Array = t.get("finds", [])
-
-	for v in items.crew_veins_near(pos, float(vc.get("find_m", 15.0))):
-		if finds.any(func(f): return int(f["id"]) == int(v["id"])):
-			continue   # found before
-
-		var head: Vector2 = Vector2(float(v["x"]), float(v["z"]))
-		var dir: Vector2 = v.get("dir", Vector2.RIGHT)
-		var spot: Vector2 = head + dir * clampf((Vector2(pos.x, pos.z) - head).dot(dir), 0.0, float(v.get("length", 0.0)))   # a deposit: its middle
-		var who: String = "a miner"
-
-		for id in job.get("workers", []):
-			who = str(staff.get(str(id), {}).get("name", who))
-			break
-
-		var dist: int = int(round(spot.distance_to(Vector2(float(t["x"]), float(t["z"])))))
-		var kind: String = str(v.get("kind", "vein"))
-		var found: Dictionary = {"id": int(v["id"]), "metal": str(v["metal"]), "kind": kind, "x": snappedf(spot.x, 0.1), "z": snappedf(spot.y, 0.1),
-			"head": [snappedf(head.x, 0.1), snappedf(head.y, 0.1)], "dir": [snappedf(dir.x, 0.001), snappedf(dir.y, 0.001)], "length": snappedf(float(v.get("length", 0.0)), 0.1),
-			"dist_m": dist, "day": _day(_now()), "by": who, "state": "found"}
-
-		for key in ["a", "b", "yaw", "top", "thick"]:   # a deposit's shape (Pax lays the pit over it)
-			if v.has(key):
-				found[key] = snappedf(float(v[key]), 0.001)
-
-		finds.append(found)
-		t["finds"] = finds
-		_dirty = true
-		_log(t, "%s found the signs of a %s %s %d m from the flag, at %d, %d; Tom puts it on the town map" % [who, str(v["metal"]), "deposit" if kind == "deposit" else "vein", dist, int(spot.x), int(spot.y)])
+	TownMiner._note_vein(self, t, job, got)
 
 
 # What ore the town's smith still needs for the parts the sites wait for (_smith_ingot_demand, by works[w].smelt ore and per): ore -> count.
@@ -7774,10 +7654,6 @@ func _shaft_step(t: Dictionary, job: Dictionary) -> bool:
 	return TownMiner._shaft_step(self, t, job)
 
 
-func _shaft_face(job: Dictionary) -> Vector2:
-	return TownMiner._shaft_face(self, job)
-
-
 # Whether any of the town's miners holds a pick that takes `metal`'s ore.
 func _miners_take(t: Dictionary, metal: String) -> bool:
 	for id in t.get("staff", []):
@@ -7793,33 +7669,6 @@ func _miners_take(t: Dictionary, metal: String) -> bool:
 				return true
 
 	return false
-
-
-# The town mine closes: its find is "mined" (or what stopped it is logged), the rest of its sections are dropped, and the miners go back to the
-# boulders. True (the order is done).
-func _mine_close(t: Dictionary, job: Dictionary, why: String) -> bool:
-	var m: Dictionary = t.get("mine", {})
-
-	for f in t.get("finds", []):
-		if int(f["id"]) == int(m.get("find", -1)):
-			f["state"] = "mined"
-
-	for j in t.get("jobs", []):
-		if str(j.get("kind", "")) in ["shaft", "pit"] and str(j["id"]).begins_with("%s_%s_" % [t["id"], str(m.get("key", "-"))]) and str(j.get("state", "")) != "done":
-			if not (j.get("pack", {}) as Dictionary).is_empty() and j != job:
-				continue   # (a pack is carried off first: _shaft_step)
-
-			j["done"] = true
-			j["state"] = "done"
-			j["workers"] = []
-
-	var done_list: Array = t.get("mines_done", [])
-	done_list.append({"n": int(m.get("n", 0)), "find": int(m.get("find", -1)), "day": _day(_now())})
-	t["mines_done"] = done_list
-	t.erase("mine")
-	_dirty = true
-	_log(t, "Tom: the town's mine closes: %s; the miners go back to the boulders" % why)
-	return true
 
 
 # --- Ore vein plan stage 4: the town's pit over a deposit (Dave 21 Dec 2026, stages 1-4 approved; plan
@@ -7949,26 +7798,12 @@ func _mine_road(t: Dictionary, f: Dictionary, key: String, near: Vector2, road_e
 	return last_road
 
 
-# A layer's grid point k: [x, z] (row by row along the long way).
 static func _pit_point(job: Dictionary, k: int) -> Vector2:
-	var nu: int = maxi(int(job["nu"]), 1)
-	var nv: int = maxi(int(job["nv"]), 1)
-	var u: float = lerpf(float(job["u0"]), float(job["u1"]), (float(k % nu) + 0.5) / float(nu))
-	var v: float = lerpf(-float(job["w"]), float(job["w"]), (float(floori(float(k) / float(nu))) + 0.5) / float(nv))
-	return Vector2(float(job["c"][0]), float(job["c"][1])) + Vector2(u, v).rotated(float(job["yaw"]))
+	return TownMiner._pit_point(job, k)
 
 
 func _pit_step(t: Dictionary, job: Dictionary) -> bool:
 	return TownMiner._pit_step(self, t, job)
-
-
-# The pit's floor for the walkers: `done` layers dug, and `rows` rows of the next.
-func _pit_done(t: Dictionary, job: Dictionary, done: int, rows: int) -> void:
-	for pit in t.get("pits", []):
-		if str(job["id"]).begins_with("%s_%s_p" % [t["id"], str(pit["key"])]):
-			pit["done"] = done
-			pit["rows"] = rows
-			pit["cur"] = {"u0": job["u0"], "u1": job["u1"], "w": job["w"], "nu": job["nu"], "nv": job["nv"]}
 
 
 # A pit's dug depth at (x, z) (0 outside it): the sloped walls from the top edge, the layers done, and the rows of the layer being dug.
@@ -8126,19 +7961,8 @@ func _dig_ring_spot(t: Dictionary, pc: Dictionary, grounds: Array, from: Vector2
 	return {}
 
 
-# A dig pit that cannot go on (a building or a kept place in the way): its open layers end; the next day may lay another pit.
 func _dig_pit_close(t: Dictionary, job: Dictionary, why: String) -> bool:
-	var key: String = str(job["id"]).substr(0, str(job["id"]).rfind("_p"))   # the later layers wait on this one ("after"): their packs are empty
-
-	for j in t.get("jobs", []):
-		if str(j.get("kind", "")) == "pit" and str(j["id"]).substr(0, str(j["id"]).rfind("_p")) == key and str(j.get("state", "")) != "done":
-			j["done"] = true
-			j["state"] = "done"
-			j["workers"] = []
-
-	_dirty = true
-	_log(t, "Pax: %s stops: %s" % [str(job["name"]), why])
-	return true
+	return TownMiner._dig_pit_close(self, t, job, why)
 
 
 # NPC feet in a town's finished tunnel: the floor of the section over (x, z), else `surface` (terrain_server wraps npcs.ground_height).
