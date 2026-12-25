@@ -198,7 +198,7 @@ static func _start_farmer(town, t: Dictionary, fc: Dictionary) -> void:
 	town._log(t, "%s brought his start seed (%s) for %d copper from the funds; his lease is %d copper" % [str(rec["name"]), ", ".join(bag.keys().map(func(k): return "%d %s" % [int(bag[k]), str(k)])), cost, price])
 
 
-static func _farm_job(town, t: Dictionary, k: int) -> Dictionary:
+static func _farm_job(_town, t: Dictionary, k: int) -> Dictionary:
 	for job in t.get("jobs", []):
 		if str(job["id"]) == "%s_farm%d" % [t["id"], k]:
 			return job
@@ -756,7 +756,7 @@ static func _farmstead_lease(town, t: Dictionary, sc: Dictionary) -> void:
 
 # Spots for the farmhouse or the barn (works.farmhouse / works.barn farm_off_m: [along, across] from the field's middle in the field's own axes; the plan's middle
 # there), its front to the field.
-static func _farm_house_spots(town, t: Dictionary, wc: Dictionary, mids: Array, yaws: Array) -> void:
+static func _farm_house_spots(_town, t: Dictionary, wc: Dictionary, mids: Array, yaws: Array) -> void:
 	var farms: Array = t.get("farms", [])
 
 	if farms.is_empty():
@@ -851,7 +851,7 @@ static func _farm_fence_spots(town, t: Dictionary, sc: Dictionary) -> Array:
 	return spots
 
 
-static func _near_road_d(town, t: Dictionary, p: Vector2) -> float:
+static func _near_road_d(_town, t: Dictionary, p: Vector2) -> float:
 	var best: float = INF
 
 	for job in t.get("jobs", []):
