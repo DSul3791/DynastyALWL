@@ -36,7 +36,7 @@ The soak level stays the game's only wetness, from 0 to 1. Until clothing exists
 | On a coal bed's 1.5 m (#685) | none | the same 0.8, once #685 and this code are both on main | 1.25 game h |
 | Under a tree or roof, no fire | 2.0 | `dry_cover_per_h` 0.2 | 5 game h |
 | In a cave, no fire | 2.0 (counts as cover) | 0.0, already so in #667 | never (the air is 98 to 100% humid) |
-| Open air, no rain | 0.0 | 0.0 | never (Dave 5 Nov: only shelter dries you) |
+| Open air, no rain, not in water | 1.0 | `dry_open_per_h` 0.1 | 10 game h (Dave 25 Dec 2026, R-SURV-DRY-OPEN: dries slowly, faster by a fire; replaces the 5 Nov shelter-only drying) |
 
 - The cave rule is already in #667: cover dries you only outside a cave, using the same cave check as the cave air. The code for this design is stacked on #667 so it builds on that.
 - When clothing types land, linen dries about twice as fast as wool (Jamie). That will be a per-piece multiplier on these rates, not a new table.

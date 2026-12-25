@@ -133,6 +133,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-CHAR-HAIR-FIT": ["test_hair_styles"],
     "R-CHAR-UPGRADE-OLD": ["check_character_store", "check_creator_logic"],
     "R-SURV-DRYING": ["test_body_weather", "test_status_strip"],
+    "R-SURV-DRY-OPEN": ["test_body_weather", "test_warmth"],
     "R-SLEEP-WET": ["test_survival_loop"],
     "R-CLOTH-WET-WARMTH": ["test_clothes_warmth_loop", "test_clothing_layers"],
     "R-COMFORT": ["test_comfort"],
@@ -196,6 +197,10 @@ def wet_rules():
     warm = data("data/items/warmth.json")
     rate = float(warm["dry_heat_cover_per_h"])
     check("R-SURV-DRYING", rate == 3.0, f"under cover near heat soaked to dry in {60.0 / rate * 2.5 / 60.0:.1f} real minutes, 2% a step (Dave 2 Dec 2026: 2% each time instead of 1, his own change to the locked speed; still locked; dry_heat_cover_per_h {rate} == 3.0)")
+    body = warm.get("body_703", {})
+    for name, rates in (("flag off", warm), ("body_703", body)):
+        dry_open = float(rates.get("dry_open_per_h", 0.0))
+        check("R-SURV-DRY-OPEN", 0.0 < dry_open < float(rates.get("dry_cover_per_h", 0.0)) < float(rates.get("dry_fire_per_h", 0.0)), f"{name}: wet in the open with no rain dries slowly, slower than cover, and a fire is faster (open {dry_open}, cover {rates.get('dry_cover_per_h')}, fire {rates.get('dry_fire_per_h')})")
     check("R-COMFORT", data("data/items/comfort.json")["meter"]["points"].get("wet") == -2, "wet clothes take 2 comfort points until dry")
     check("R-SLEEP-WET", "still wet" in data("data/items/sleep.json").get("say_wet", ""), "asking to sleep while wet says you are still wet")
     fabrics = warm["layers"]["fabrics"]
