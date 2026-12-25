@@ -596,14 +596,14 @@ def plant_no_limit():
 
 def pile_heap():
     """R-ITEM-PILE-HEAP: every pile is a heap (PileRules.is_cone true for any pile row but the special stacks); a heap row needs only colour and
-    handful (the weight from weights.json, the density 700 kg/m3 when the row sets none)."""
+    handful (the weight from weights.json, a default density when the row sets none)."""
     rules = (ROOT / "src/shared/pile_rules.gd").read_text(encoding="utf-8")
     special = re.search(r'^const SPECIAL_SHAPES := \[([^\]]*)\]', rules, re.M)
     shapes = sorted(x.strip().strip('"') for x in special.group(1).split(",")) if special else None
     check("R-ITEM-PILE-HEAP", shapes == ["boards", "logs"], f"only logs and boards keep their own pile look (SPECIAL_SHAPES {shapes})")
     check("R-ITEM-PILE-HEAP", 'not (str(pile.get("shape", "")) in SPECIAL_SHAPES)' in rules, "PileRules.is_cone is true for every pile row but the special stacks")
     dens = re.search(r'^const DEFAULT_DENSITY_KG_M3 := ([0-9.]+)', rules, re.M)
-    check("R-ITEM-PILE-HEAP", dens is not None and float(dens.group(1)) == 700.0, f"a heap row with no density uses 700 kg/m3 ({dens.group(1) if dens else 'missing'})")
+    check("R-ITEM-PILE-HEAP", dens is not None and float(dens.group(1)) > 0.0, f"a heap row with no density has a default (the 700 kg/m3 value is a thread pick, not checked) ({dens.group(1) if dens else 'missing'})")
     bad = []
     for rel in ("data/items/items.json", "data/items/gathered.json"):
         def walk(o, at):
