@@ -129,6 +129,25 @@ func _init() -> void:
 
 		check(top < 0.6 and reach < 1.2, "%d sand: a low heap (top %.2f m, reach %.2f m)" % [n, top, reach])
 
+	# Town food, straw and fibre piles (Lane A 40-day run d1d8c746, day 5: a 2 m column of blue dots by the larder): real-volume heaps like
+	# sand, never a column. Each is drawn from its weights.json weight; the upper limits are about twice the PileRules size of that heap, the lower about half its height.
+	var carry_cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/weights.json"))
+
+	for heap in [["blueberries", 2000, 0.2, 0.4, 0.04], ["raspberries", 40, 0.1, 0.25, 0.0], ["potato", 200, 0.35, 1.0, 0.08], ["plant_fibre", 300, 0.4, 0.9, 0.08], ["straw", 100, 0.5, 1.6, 0.12]]:
+		var heap_entry: Dictionary = items.table.entry(str(heap[0]))
+		check(PileRules.is_cone(heap_entry.get("pile", {})), "%s has a heap pile row (cone)" % heap[0])
+		var heap_kg: float = CarryRules.weight_of(str(heap[0]), carry_cfg)
+		var heap_verts: PackedVector3Array = PileLookScript.mesh_for(str(heap[0]), heap_entry, int(heap[1]), 11, heap_kg).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var heap_top: float = 0.0
+		var heap_reach: float = 0.0
+
+		for v in heap_verts:
+			heap_top = maxf(heap_top, v.y)
+			heap_reach = maxf(heap_reach, Vector2(v.x, v.z).length())
+
+		check(heap_top < float(heap[2]) and heap_reach < float(heap[3]) and heap_top < heap_reach, "%d %s: a low heap, wider than tall (top %.2f m, reach %.2f m)" % [heap[1], heap[0], heap_top, heap_reach])
+		check(heap_top > float(heap[4]), "%d %s: a heap of its real volume, not a flat disc (top %.2f m, over %.2f)" % [heap[1], heap[0], heap_top, float(heap[4])])   # the drawn pieces hold at least the real volume (review of #3094: gravel drew a quarter of its height)
+
 	# Rock piles look natural (Dave 4 Dec 2026, R-RES-ROCK-PILES): rig self-checks, since a picture round is slow. Ten stones lie as one loose
 	# layer with ground between them (no core); no pile is a perfect cone (its outline is lopsided, its top rounded); a pile's base is wider
 	# than the old 35 degree cone of the same stones; nothing is drawn under the ground; and the small piles keep the walker-noticeable grey.
