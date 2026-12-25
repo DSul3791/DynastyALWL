@@ -437,7 +437,7 @@ The town funds pay for all town work. The manager keeps the funds.
 
 | Flow | Amount | Detail |
 | --- | --- | --- |
-| Start funds | `start_funds` in town.json (1794 copper now) | 6 days of wages of the crew hired before the first log sale, x 1.3; the buys keep the rest of the 6 pay days back until that sale |
+| Start funds | `start_funds` in town.json (2028 copper now) | 6 days of wages of the crew hired before the first log sale, x 1.3; the buys keep the rest of the 6 pay days back until that sale |
 | Worker wage out | 2 meals + pocket money a day | Wage = breakfast price + dinner price + pocket money. Assumption: pocket money = 25% of the two meals. Paid at 7 AM on work days. |
 | Manager and planner wage out | Higher than a worker (now 40 and 30 copper) | Same formula, larger pocket money |
 | Tools out | Shop price | The manager pays from the town funds (Tool rule) |
