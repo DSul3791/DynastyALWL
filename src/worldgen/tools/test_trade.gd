@@ -54,9 +54,20 @@ func _init() -> void:
 
 	# G12 boat trade (fun-stuff/G12_BOAT_TRADE_PLAN.md): Corwin's landing has no shelf and pays port_mult more than Hob, but never up to the
 	# cheapest any shelf charges (min_sell x supply_min), so nothing bought at Hob sells at the port at a gain.
+	# G15 slice 2: the travelling merchant. The town never trades with him; away, his window deals nothing.
+	npcs["npcs"]["odran"] = {"dormant": false, "placed": true, "pos": Vector3(1.0, 10.0, 1.0), "visitor": true, "away": true}
+	check(not trade.traders().has("odran") and trade.traders().has("hob"), "the town never trades with the travelling merchant (%s)" % str(trade.traders()))
+	check(not trade.open(1, "odran"), "away: his window does not open")
+	npcs["npcs"]["odran"]["away"] = false
+	opened.clear()
+	check(trade.open(1, "odran") and opened.size() == 1, "on his visit: his window opens")
+	npcs["npcs"]["odran"]["away"] = true
+	check(not trade.deal(1, "odran", 0, 0, 1).is_empty() and trade.stock_of("odran", "cabbage_seeds") >= 4, "away after dusk: a buy through the open window is refused")
+	npcs["npcs"].erase("odran")
 	npcs["npcs"]["corwin"] = {"dormant": false, "placed": true, "pos": Vector3(1.0, 10.0, 1.0)}
 	opened.clear()
-	check(trade.open(1, "corwin") and opened.size() == 1 and opened[0][1].size() == 0, "Corwin's landing opens with nothing on its shelf")
+	check(trade.open(1, "corwin") and opened.size() == 1 and opened[0][1].size() == 4, "Corwin's landing opens with its four southern goods (G12 slice 2: dried figs, olives, pomegranates, tar)")
+	check(opened.size() == 1 and int(opened[0][2]) > got, "Corwin sells at a shelf price over what Hob pays: no buy-at-the-port, sell-at-Hob loop (%s > %d)" % [str(opened[0][2]) if opened.size() > 0 else "-", got])
 
 	if FileAccess.get_file_as_string("res://src/stream/server_trade.gd").contains("port_mult"):
 		check(opened.size() == 1 and int(opened[0][3]) == 715, "a stranger is paid 1.3 x 55 percent at the port (%s)" % str(opened[0][3] if opened.size() > 0 else "-"))
@@ -287,7 +298,23 @@ func _init() -> void:
 	trade.deal(1, "keep1", 0, 0, 3)
 	check(items.inventory_of(1).count_of(ingot) == ingots_before + 4 and int(held["copper_ingot"]) == 0, "he sells only what the warehouse holds now")
 	check(trade.deal(1, "keep1", 0, 1, 1) == "He has none left.", "a good the town keeps all of is listed but not sold")
-	check(trade.deal(1, "keep1", 1, items.inventory_of(1).numbers.find(ingot), 1) == "He only sells the town's goods.", "he buys nothing")
+	check(trade.deal(1, "keep1", 1, items.inventory_of(1).numbers.find(ingot), 1) == "He only buys and sells the town's goods, one stack at a time.", "no town buy hook: he buys nothing")
+	# The Store Master buys too (Dave 25 Dec 2026: "players can buy and sell stuff to him also"): only what the town is short of, from its
+	# spare funds; the goods go onto the town's pile.
+	var in_town: Array = []
+	trade.warehouse_wants = func(_npc): return {"copper_ingot": 2}
+	trade.warehouse_till = func(_npc): return 1000
+	trade.warehouse_bought = func(_npc, item, n, copper): in_town.append([item, n, copper])
+	var coins_before_sale: int = items.coins_of(1)
+	var sold_said: String = trade.deal(1, "keep1", 1, items.inventory_of(1).numbers.find(ingot), 4)
+	check(in_town.size() == 1 and str(in_town[0][0]) == "copper_ingot" and int(in_town[0][1]) == 2 and items.coins_of(1) - coins_before_sale == int(in_town[0][2]) and int(in_town[0][2]) > 0,
+		"he buys the 2 copper ingots the town is short of; the copper comes from the town (%s, %s)" % [sold_said, str(in_town)])
+	trade.warehouse_wants = func(_npc): return {"copper_ingot": 0}
+	check(trade.deal(1, "keep1", 1, items.inventory_of(1).numbers.find(ingot), 1).begins_with("The town has all"), "the town at its quota: he buys no more")
+	check(trade.purse_of("keep1") == 1000, "his purse is the town's spare funds")
+	trade.warehouse_wants = Callable()
+	trade.warehouse_till = Callable()
+	trade.warehouse_bought = Callable()
 	held["tin_ingot"] = 2
 	trade.open(1, "keep1")
 	check(Array(opened[-1][1]) == ["copper_ingot", "flint", "tin_ingot"], "a new good joins the end of the list, so the rows never shift")

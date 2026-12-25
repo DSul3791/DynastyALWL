@@ -36,7 +36,7 @@ all_names = set(name.values())
 
 def longer_name_follows(low, m, form):
     rest = low[m.end(1):].lstrip()
-    return any(len(o) > len(form) and o.startswith(form + " ") and rest.startswith(o) for o in all_names)
+    return any(len(o) > len(form) and o.startswith(form + " ") and (rest.startswith(o) or (o.endswith("s") and rest.startswith(o[:-1]))) for o in all_names)   # "200 carrot seed": Carrot seeds, said in the singular
 
 
 def plural_forms(n):

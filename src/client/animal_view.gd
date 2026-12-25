@@ -41,7 +41,7 @@ signal fell(kind: String, at: Vector3, small: bool)            # an animal went 
 
 # Species numbers 8 to 13 were missing, so their voices and footsteps never fired (Kathreen, 2 Nov 2026). The sound side (creature_sounds.gd KINDS, the `<kind>_step` slots in
 # data/sound/batch1_slots.json) skips a kind it has no clip for, so these stay silent until Jason adds the clips; the names here are the ones to use.
-const KIND_OF_SPECIES := {1: "rabbit", 2: "deer", 3: "wolf", 4: "moose", 5: "fox", 6: "duck", 7: "horse", 8: "boar", 9: "songbird", 10: "frog", 11: "grouse", 12: "seal", 13: "seabird", 14: "bear", 15: "donkey", 16: "goblin", 17: "lynx", 18: "black_bear", 19: "elk", 20: "bighorn", 21: "mountain_goat", 22: "beaver", 23: "chamois", 24: "mink", 25: "raccoon", 26: "rat", 27: "crow", 28: "pheasant", 29: "goose", 30: "cow", 31: "goat", 32: "chicken", 33: "cat", 34: "dog", 35: "buffalo", 36: "puma", 37: "pronghorn", 38: "warthog", 39: "hyena", 40: "wildebeest", 41: "lion", 42: "leopard", 43: "rhino", 44: "elephant", 45: "camel", 46: "guineafowl", 47: "honey_badger", 48: "kangaroo", 49: "mammoth", 50: "tiger", 51: "alligator", 52: "bandit", 53: "tawny_owl", 54: "hill_giant", 55: "giant_goat", 56: "giant_sheep", 57: "sheep", 58: "lumicervus", 59: "testudo", 60: "caligofelis", 61: "monoceros", 62: "lapidivorax", 63: "gold_dragon", 64: "silver_dragon", 65: "megaparrot", 66: "missilis", 67: "cygnus", 68: "aquila", 69: "parvidraco", 70: "vespertilio", 71: "loligo", 72: "chelonia", 73: "hippocampus", 74: "anguilla", 75: "sardine", 76: "anchovy", 77: "whiting", 78: "mullet", 79: "garfish", 81: "flounder", 82: "sea_bream", 83: "sea_bass", 84: "haddock", 85: "pollock", 86: "red_snapper", 87: "bonito", 88: "skate", 89: "conger_eel", 90: "lobster", 91: "crab", 92: "halibut", 93: "sturgeon", 94: "mahi_mahi", 95: "blue_shark", 96: "bluefin_tuna", 97: "swordfish", 98: "marlin", 99: "great_white_shark", 100: "hammerhead_shark", 101: "ocean_sunfish", 102: "minke_whale", 103: "humpback_whale", 80: "goblin_raider"}
+const KIND_OF_SPECIES := {1: "rabbit", 2: "deer", 3: "wolf", 4: "moose", 5: "fox", 6: "duck", 7: "horse", 8: "boar", 9: "songbird", 10: "frog", 11: "grouse", 12: "seal", 13: "seabird", 14: "bear", 15: "donkey", 16: "goblin", 17: "lynx", 18: "black_bear", 19: "elk", 20: "bighorn", 21: "mountain_goat", 22: "beaver", 23: "chamois", 24: "mink", 25: "raccoon", 26: "rat", 27: "crow", 28: "pheasant", 29: "goose", 30: "cow", 31: "goat", 32: "chicken", 33: "cat", 34: "dog", 35: "buffalo", 36: "puma", 37: "pronghorn", 38: "warthog", 39: "hyena", 40: "wildebeest", 41: "lion", 42: "leopard", 43: "rhino", 44: "elephant", 45: "camel", 46: "guineafowl", 47: "honey_badger", 48: "kangaroo", 49: "mammoth", 50: "tiger", 51: "alligator", 52: "bandit", 53: "tawny_owl", 54: "hill_giant", 55: "giant_goat", 56: "giant_sheep", 57: "sheep", 58: "lumicervus", 59: "testudo", 60: "caligofelis", 61: "monoceros", 62: "lapidivorax", 63: "gold_dragon", 64: "silver_dragon", 65: "megaparrot", 66: "missilis", 67: "cygnus", 68: "aquila", 69: "parvidraco", 70: "vespertilio", 71: "loligo", 72: "chelonia", 73: "hippocampus", 74: "anguilla", 75: "sardine", 76: "anchovy", 77: "whiting", 78: "mullet", 79: "garfish", 81: "flounder", 82: "sea_bream", 83: "sea_bass", 84: "haddock", 85: "pollock", 86: "red_snapper", 87: "bonito", 88: "skate", 89: "conger_eel", 90: "lobster", 91: "crab", 92: "halibut", 93: "sturgeon", 94: "mahi_mahi", 95: "blue_shark", 96: "bluefin_tuna", 97: "swordfish", 98: "marlin", 99: "great_white_shark", 242: "hammerhead_shark", 243: "ocean_sunfish", 244: "minke_whale", 245: "humpback_whale", 80: "goblin_raider"}
 const FELL_WINDOW_MS := 1500             # a body gone this soon after a hit near it fell from that hit
 const FELL_M := 3.0                      # how near the hit (the hit is placed at the chest; rows move up to a few metres between updates)
 const CODE_BODY_DEAD := [9, 10, 11, 12, 13]   # songbird, frog, grouse, seal, gull (one of the flock): no model file, their code-built body lies dead (the gulls are a flock, drawn by carcass_look)
@@ -154,6 +154,13 @@ const GOBLIN_SPECIES := 16   # KIND_OF_SPECIES: the goblin
 const YOUNG_NUM := 100       # a young animal's species number + 100 (server_animals.gd)
 const YOUNG_SCALE := 0.5     # how big the young are drawn
 const SWARM_NUM := 240       # angry bees (animals.json bee_swarm): past every species + YOUNG_NUM, so never read as a young one
+const HIGH_NUM := 240        # species numbered here and up (the swarm, the big sea life) are past every species + YOUNG_NUM and are never young;
+                             # 100 to 239 is a young animal (species 1 to 139 + YOUNG_NUM). A sea species numbered 100 to 103 drew as a young deer.
+
+
+static func is_young(num: int) -> bool:
+	return num >= YOUNG_NUM and num < HIGH_NUM
+
 
 
 const FEATHERED := [6, 9, 11, 13, 53]     # flock birds, songbirds, grouse, gulls, the owl's stand-in: they take the feather coat while they build
@@ -505,6 +512,16 @@ func kind_of(id: int) -> String:
 	return str(_bodies.get(id, {}).get("kind", ""))
 
 
+# The animal's own size (protocol 208, G10 slice 5; server_animals rows_near): one int 0..255 after the fixed six fields, the row's only int
+# there (carry_rules.gd size_byte); 1.0 when the row has none (every animal but a wild adult of a size species).
+static func size_of_row(row: Array) -> float:
+	for i in range(6, row.size()):
+		if row[i] is int:
+			return CarryRules.size_of_byte(int(row[i]))
+
+	return 1.0
+
+
 # A tame horse wearing a riding saddle (protocol 194, server_animals rows_near): the row carries a bool true, its only bool field.
 static func saddled_row(row: Array) -> bool:
 	for i in range(6, row.size()):
@@ -528,6 +545,7 @@ static func plan_of(row: Array) -> Variant:
 # "bite", "hit" and "die" roles (models.json) are copies that do not loop. While one plays (up to cap_s), _animate_model leaves the clip
 # alone, then blends back to the state's own clip. False when the model has no clip for the role.
 const ONCE_ROLES := ["bite", "hit", "die", "strike", "strike2", "kick", "scold"]
+const CarryRules := preload("res://src/shared/carry_rules.gd")
 const HIT_STILL_MPS := 1.0     # a standing hit clip plays only on a body slower than this
 const HIT_MAX_S := 0.9         # a hit clip is cut here: the animal is back in its state's clip within a second
 const BITE_MAX_S := 1.2
@@ -768,6 +786,7 @@ func dead_body(species: String, look: int, num: int, at: Vector3) -> Node3D:
 
 	if fallen != null:
 		root.tree_entered.connect(_take_in.bind(root, fallen), CONNECT_ONE_SHOT)
+		root.set_meta("fallen_in", true)   # the body that fell, already drawn at its own size (G10 slice 5: inventory_view does not scale it again)
 		return root
 
 	var number: int = -1
@@ -776,7 +795,7 @@ func dead_body(species: String, look: int, num: int, at: Vector3) -> Node3D:
 		if str(KIND_OF_SPECIES[n]) == kind:
 			number = int(n)
 
-	var model: Node3D = _make_model(number, maxi(look, 0), num >= YOUNG_NUM) if number > 0 else null
+	var model: Node3D = _make_model(number, maxi(look, 0), is_young(num)) if number > 0 else null
 
 	if model == null and number == 13:   # one gull, not the standing flock
 		_coat = "feather"
@@ -790,13 +809,13 @@ func dead_body(species: String, look: int, num: int, at: Vector3) -> Node3D:
 				gone.get_parent().remove_child(gone)
 				gone.free()
 	elif model == null and number in CODE_BODY_DEAD:   # a kind drawn only in code (no model file) falls over as its own body (Dave 3 Dec 2026: a trapped grouse laid down was a deer)
-		model = _make_for_species(number, maxi(num, 0), num >= YOUNG_NUM)
+		model = _make_for_species(number, maxi(num, 0), is_young(num))
 
 	if model == null:
 		root.free()
 		return null
 
-	if num >= YOUNG_NUM and not model.has_meta("young_model"):
+	if is_young(num) and not model.has_meta("young_model"):
 		model.scale = Vector3.ONE * YOUNG_SCALE
 
 	_lay_dead(root, model)
@@ -1141,7 +1160,7 @@ func on_rows(rows: Array, server_ms: int, part: int = 0, parts: int = 1) -> void
 
 		# A young animal (calf, cub, fawn, piglet, foal: Dave 6 Nov 2026) comes as its species number + 100 (ServerAnimals.YOUNG_NUM);
 		# it is drawn as its species, smaller.
-		var young: bool = int(row[1]) >= YOUNG_NUM and int(row[1]) < SWARM_NUM
+		var young: bool = is_young(int(row[1]))
 
 		if young:
 			row = row.duplicate()
@@ -1175,6 +1194,11 @@ func on_rows(rows: Array, server_ms: int, part: int = 0, parts: int = 1) -> void
 
 			if young and not node.has_meta("young_model"):
 				node.scale = Vector3.ONE * YOUNG_SCALE
+
+			var size_f: float = size_of_row(row)
+
+			if size_f != 1.0:
+				node.scale *= pow(size_f, 1.0 / 3.0)   # G10 slice 5 (protocol 208): a 15 % heavier animal is 5 % taller; the root, not the model's own scale
 
 			var t_add: int = FrameProbe.start()
 			add_child(node)

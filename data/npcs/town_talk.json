@@ -1,5 +1,5 @@
 {
-	"note": "Town staff talk (Dave 21 Dec 2026: \"they all should have something simple. Saying Hello Friend. maybe some simple scripts for their roles\"). server_town.gd _add_talk builds each staff NPC's tree from its role; {name} and {town} are filled in. Thread's words, open to Dave.",
+	"note": "Town staff talk (Dave 21 Dec 2026: \"they all should have something simple. Saying Hello Friend. maybe some simple scripts for their roles\"). server_town.gd _add_talk builds each staff NPC's tree from its role; {name} and {town} are filled in. Thread's words, open to Dave. G7 slice 4: every role's post has \"How are you today?\" while a Friend has a gift today (friend_gift_ready) and, at Tom only, owes no amends (so his first page stays at the client's 9 choices; refresh 24 Dec 2026); the effect friend_gift gives it (town_standing.gd gift); greeting_friend and greeting_trusted are the warm words for a Friend or Trusted player.",
 	"roles": {
 		"manager": {
 			"barks": {
@@ -13,6 +13,16 @@
 				],
 				"cooldown": [
 					"Later, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -24,6 +34,14 @@
 				"post": {
 					"text": "$greeting",
 					"choices": [
+						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true,
+								"amends_owed": false
+							}
+						},
 						{
 							"text": "What do you do here?",
 							"goto": "about"
@@ -58,6 +76,10 @@
 				"about": {
 					"text": "I am {name}. I run {town}. I pay the workers and sell our goods to the traders.",
 					"choices": [
+						{
+							"text": "Your family?",
+							"goto": "family"
+						},
 						{
 							"text": "Anything else?",
 							"goto": "post"
@@ -129,8 +151,57 @@
 					],
 					"end": true
 				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
+					"end": true
+				},
 				"funds": {
 					"text": "The chest is empty, friend. No wages today. The crew works unpaid, and I sell our stone tools to the traders. A few good days and we pay again.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
 					"choices": [
 						{
 							"text": "Anything else?",
@@ -156,6 +227,16 @@
 				],
 				"cooldown": [
 					"Later, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -167,6 +248,13 @@
 				"post": {
 					"text": "$greeting",
 					"choices": [
+						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true
+							}
+						},
 						{
 							"text": "What do you do here?",
 							"goto": "about"
@@ -194,6 +282,10 @@
 				"about": {
 					"text": "I am {name}, the planner. I pick where the roads, the yard and the buildings go.",
 					"choices": [
+						{
+							"text": "Your family?",
+							"goto": "family"
+						},
 						{
 							"text": "Anything else?",
 							"goto": "post"
@@ -232,6 +324,55 @@
 						}
 					],
 					"end": true
+				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
+					"end": true
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
@@ -247,6 +388,16 @@
 				],
 				"cooldown": [
 					"Later, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -259,12 +410,27 @@
 					"text": "$greeting",
 					"choices": [
 						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true
+							}
+						},
+						{
 							"text": "What do you do here?",
 							"goto": "about"
 						},
 						{
 							"text": "Any advice?",
 							"goto": "advice"
+						},
+						{
+							"text": "Will you work for me?",
+							"goto": "hire_ask"
+						},
+						{
+							"text": "I have orders for you.",
+							"goto": "hire_orders"
 						},
 						{
 							"text": "A game at the table?",
@@ -285,6 +451,10 @@
 				"about": {
 					"text": "I work for {town}. I make tools, clear trees and build the roads.",
 					"choices": [
+						{
+							"text": "Your family?",
+							"goto": "family"
+						},
 						{
 							"text": "Anything else?",
 							"goto": "post"
@@ -315,6 +485,453 @@
 					"text": "$farewell",
 					"end": true
 				},
+				"hire_ask": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "ask"
+						}
+					],
+					"choices": [
+						{
+							"text": "Twenty-five logs.",
+							"goto": "hire_pay_25"
+						},
+						{
+							"text": "Fifty logs.",
+							"goto": "hire_pay_50"
+						},
+						{
+							"text": "Work my garden.",
+							"goto": "hire_garden_ask"
+						},
+						{
+							"text": "Bring stones.",
+							"goto": "hire_bring_ask_stone"
+						},
+						{
+							"text": "Bring sticks.",
+							"goto": "hire_bring_ask_stick"
+						},
+						{
+							"text": "Haul my piles.",
+							"goto": "hire_haul_ask"
+						},
+						{
+							"text": "Not now.",
+							"goto": "post"
+						}
+					]
+				},
+				"hire_pay_25": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "pay_25"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_pay_50": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "pay_50"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_garden_ask": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "ask_garden"
+						}
+					],
+					"choices": [
+						{
+							"text": "One day.",
+							"goto": "hire_gpay_1"
+						},
+						{
+							"text": "Three days.",
+							"goto": "hire_gpay_3"
+						},
+						{
+							"text": "Not now.",
+							"goto": "post"
+						}
+					]
+				},
+				"hire_gpay_1": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "gpay_1"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_gpay_3": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "gpay_3"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_bring_ask_stone": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "bask_stone"
+						}
+					],
+					"choices": [
+						{
+							"text": "Twenty.",
+							"goto": "hire_bpay_stone_20"
+						},
+						{
+							"text": "Fifty.",
+							"goto": "hire_bpay_stone_50"
+						},
+						{
+							"text": "Not now.",
+							"goto": "post"
+						}
+					]
+				},
+				"hire_bpay_stone_20": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "bpay_stone_20"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_bpay_stone_50": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "bpay_stone_50"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_bring_ask_stick": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "bask_stick"
+						}
+					],
+					"choices": [
+						{
+							"text": "Twenty.",
+							"goto": "hire_bpay_stick_20"
+						},
+						{
+							"text": "Fifty.",
+							"goto": "hire_bpay_stick_50"
+						},
+						{
+							"text": "Not now.",
+							"goto": "post"
+						}
+					]
+				},
+				"hire_bpay_stick_20": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "bpay_stick_20"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_bpay_stick_50": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "bpay_stick_50"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_haul_ask": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "hask"
+						}
+					],
+					"choices": [
+						{
+							"text": "Three hours.",
+							"goto": "hire_hpay_3"
+						},
+						{
+							"text": "A work day.",
+							"goto": "hire_hpay_11"
+						},
+						{
+							"text": "Not now.",
+							"goto": "post"
+						}
+					]
+				},
+				"hire_hpay_3": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "hpay_3"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_hpay_11": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "hpay_11"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_orders": {
+					"text": "Yes?",
+					"choices": [
+						{
+							"text": "Follow me.",
+							"goto": "hire_follow"
+						},
+						{
+							"text": "Cut trees here.",
+							"goto": "hire_cut"
+						},
+						{
+							"text": "Work my garden here.",
+							"goto": "hire_garden"
+						},
+						{
+							"text": "Bring them here.",
+							"goto": "hire_bring"
+						},
+						{
+							"text": "Haul them here.",
+							"goto": "hire_haul"
+						},
+						{
+							"text": "Go back to town.",
+							"goto": "hire_home"
+						},
+						{
+							"text": "Never mind.",
+							"goto": "post"
+						}
+					]
+				},
+				"hire_follow": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "follow"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_cut": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "cut"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_garden": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "garden"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_bring": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "bring"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_haul": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "haul"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_home": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "home"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
 				"table_game": {
 					"text": "A game? Sit down, friend.",
 					"effects": [
@@ -323,6 +940,55 @@
 						}
 					],
 					"end": true
+				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
+					"end": true
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
@@ -338,6 +1004,16 @@
 				],
 				"cooldown": [
 					"Later, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -350,12 +1026,27 @@
 					"text": "$greeting",
 					"choices": [
 						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true
+							}
+						},
+						{
 							"text": "What do you do here?",
 							"goto": "about"
 						},
 						{
 							"text": "Any advice?",
 							"goto": "advice"
+						},
+						{
+							"text": "Will you work for me?",
+							"goto": "hire_ask"
+						},
+						{
+							"text": "I have orders for you.",
+							"goto": "hire_orders"
 						},
 						{
 							"text": "A game at the table?",
@@ -376,6 +1067,10 @@
 				"about": {
 					"text": "I dig stone and ore for {town}.",
 					"choices": [
+						{
+							"text": "Your family?",
+							"goto": "family"
+						},
 						{
 							"text": "Anything else?",
 							"goto": "post"
@@ -414,6 +1109,188 @@
 						}
 					],
 					"end": true
+				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
+					"end": true
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_ask": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "mask"
+						}
+					],
+					"choices": [
+						{
+							"text": "Three hours.",
+							"goto": "hire_mpay_3"
+						},
+						{
+							"text": "A work day.",
+							"goto": "hire_mpay_11"
+						},
+						{
+							"text": "Not now.",
+							"goto": "post"
+						}
+					]
+				},
+				"hire_mpay_3": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "mpay_3"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_mpay_11": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "mpay_11"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_orders": {
+					"text": "Yes?",
+					"choices": [
+						{
+							"text": "Follow me.",
+							"goto": "hire_follow"
+						},
+						{
+							"text": "Mine here.",
+							"goto": "hire_mine"
+						},
+						{
+							"text": "Go back to town.",
+							"goto": "hire_home"
+						},
+						{
+							"text": "Never mind.",
+							"goto": "post"
+						}
+					]
+				},
+				"hire_follow": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "follow"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_mine": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "mine"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"hire_home": {
+					"text": "...",
+					"effects": [
+						{
+							"hire": "home"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
@@ -429,6 +1306,16 @@
 				],
 				"cooldown": [
 					"Later, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -440,6 +1327,13 @@
 				"post": {
 					"text": "$greeting",
 					"choices": [
+						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true
+							}
+						},
 						{
 							"text": "What do you do here?",
 							"goto": "about"
@@ -467,6 +1361,10 @@
 				"about": {
 					"text": "I saw logs into lumber at the town sawmill.",
 					"choices": [
+						{
+							"text": "Your family?",
+							"goto": "family"
+						},
 						{
 							"text": "Anything else?",
 							"goto": "post"
@@ -505,6 +1403,55 @@
 						}
 					],
 					"end": true
+				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
+					"end": true
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
@@ -520,6 +1467,16 @@
 				],
 				"cooldown": [
 					"Later, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -531,6 +1488,13 @@
 				"post": {
 					"text": "$greeting",
 					"choices": [
+						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true
+							}
+						},
 						{
 							"text": "What do you do here?",
 							"goto": "about"
@@ -558,6 +1522,10 @@
 				"about": {
 					"text": "I drive the town wagon. I bring stone and ore from the digs to the yard.",
 					"choices": [
+						{
+							"text": "Your family?",
+							"goto": "family"
+						},
 						{
 							"text": "Anything else?",
 							"goto": "post"
@@ -596,6 +1564,55 @@
 						}
 					],
 					"end": true
+				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
+					"end": true
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
@@ -611,6 +1628,16 @@
 				],
 				"cooldown": [
 					"Later, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -622,6 +1649,13 @@
 				"post": {
 					"text": "$greeting",
 					"choices": [
+						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true
+							}
+						},
 						{
 							"text": "What do you do here?",
 							"goto": "about"
@@ -649,6 +1683,10 @@
 				"about": {
 					"text": "I am the town smith. I make nails, hinges and tools.",
 					"choices": [
+						{
+							"text": "Your family?",
+							"goto": "family"
+						},
 						{
 							"text": "Anything else?",
 							"goto": "post"
@@ -687,6 +1725,55 @@
 						}
 					],
 					"end": true
+				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
+					"end": true
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
@@ -702,6 +1789,16 @@
 				],
 				"cooldown": [
 					"Later, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -713,6 +1810,13 @@
 				"post": {
 					"text": "$greeting",
 					"choices": [
+						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true
+							}
+						},
 						{
 							"text": "What do you have for sale?",
 							"goto": "sell"
@@ -760,8 +1864,12 @@
 					]
 				},
 				"about": {
-					"text": "I keep the warehouse. Every good goes in its own crate.",
+					"text": "I am the Store Master. I keep track of the town's goods and where each one lies. I buy and sell them.",
 					"choices": [
+						{
+							"text": "Your family?",
+							"goto": "family"
+						},
 						{
 							"text": "Anything else?",
 							"goto": "post"
@@ -801,8 +1909,57 @@
 					],
 					"end": true
 				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
+					"end": true
+				},
 				"funds": {
 					"text": "Thin, friend. The town cannot pay wages. The crew works unpaid. Buy from my crates or bring the job board's wants: every copper goes to the town.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
 					"choices": [
 						{
 							"text": "Anything else?",
@@ -828,6 +1985,16 @@
 				],
 				"cooldown": [
 					"Later, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -839,6 +2006,13 @@
 				"post": {
 					"text": "$greeting",
 					"choices": [
+						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true
+							}
+						},
 						{
 							"text": "What do you do here?",
 							"goto": "about"
@@ -856,6 +2030,10 @@
 				"about": {
 					"text": "I keep the peace and walk the roads of {town}.",
 					"choices": [
+						{
+							"text": "Your family?",
+							"goto": "family"
+						},
 						{
 							"text": "Anything else?",
 							"goto": "post"
@@ -885,6 +2063,55 @@
 				"bye": {
 					"text": "$farewell",
 					"end": true
+				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
+					"end": true
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
@@ -900,6 +2127,16 @@
 				],
 				"cooldown": [
 					"Later, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -911,6 +2148,13 @@
 				"post": {
 					"text": "$greeting",
 					"choices": [
+						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true
+							}
+						},
 						{
 							"text": "Something to eat, please.",
 							"goto": "food"
@@ -1071,6 +2315,10 @@
 					],
 					"choices": [
 						{
+							"text": "Your family?",
+							"goto": "family"
+						},
+						{
 							"text": "Anything else?",
 							"goto": "post"
 						},
@@ -1160,6 +2408,55 @@
 							"goto": "bye"
 						}
 					]
+				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
+					"end": true
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
@@ -1175,6 +2472,16 @@
 				],
 				"cooldown": [
 					"Later, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -1186,6 +2493,13 @@
 				"post": {
 					"text": "$greeting",
 					"choices": [
+						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true
+							}
+						},
 						{
 							"text": "What do you do here?",
 							"goto": "about"
@@ -1213,6 +2527,10 @@
 				"about": {
 					"text": "I farm the town's field for {town}. Roots and grain go to the town's store.",
 					"choices": [
+						{
+							"text": "Your family?",
+							"goto": "family"
+						},
 						{
 							"text": "Anything else?",
 							"goto": "post"
@@ -1252,6 +2570,55 @@
 						}
 					],
 					"end": true
+				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
+					"end": true
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
@@ -1267,6 +2634,16 @@
 				],
 				"cooldown": [
 					"Peace, friend."
+				],
+				"greeting_friend": [
+					"Good to see you again, friend.",
+					"Ah, a friend. Welcome back.",
+					"There you are, friend. All well?"
+				],
+				"greeting_trusted": [
+					"Welcome back. The whole town knows your name.",
+					"Good to see you. You are always welcome here.",
+					"My trusted friend. What can I do for you?"
 				]
 			},
 			"roots": [
@@ -1278,6 +2655,13 @@
 				"post": {
 					"text": "$greeting",
 					"choices": [
+						{
+							"text": "How are you today?",
+							"goto": "friend_gift",
+							"if": {
+								"friend_gift_ready": true
+							}
+						},
 						{
 							"text": "What is this place?",
 							"goto": "about"
@@ -1310,6 +2694,10 @@
 						"A quiet place. We feed the hungry and listen to the troubled. We ask for nothing."
 					],
 					"choices": [
+						{
+							"text": "Your family?",
+							"goto": "family"
+						},
 						{
 							"text": "Anything else?",
 							"goto": "post"
@@ -1449,6 +2837,55 @@
 				"bye": {
 					"text": "$farewell",
 					"end": true
+				},
+				"friend_gift": {
+					"text": "Good, thank you.",
+					"effects": [
+						{
+							"friend_gift": true
+						}
+					],
+					"end": true
+				},
+				"family": {
+					"text": "Family? Ask me another day.",
+					"effects": [
+						{
+							"family": "talk"
+						}
+					],
+					"choices": [
+						{
+							"text": "Give a gift",
+							"goto": "family_gift"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"family_gift": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"family": "gift"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		}

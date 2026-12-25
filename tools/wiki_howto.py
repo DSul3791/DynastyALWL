@@ -137,6 +137,11 @@ def made_and_used(load, items):
 		made.setdefault(iid, []).append(f'Hold a {tool}, right click and pick {b["name"]}: {_amounts(b["cost"], items)}.')
 		for need in b["cost"]:
 			used.setdefault(need[0], []).append(b["name"])
+	groups = {k: v for k, v in load("wood_species.json").get("ingredient_groups", {}).items() if isinstance(v, list)}
+	for group, members in groups.items():   # a recipe asking for a group (berries, apples, log) is filled by any member: each member is used in it too
+		for member in members:
+			if member != group and group in used:
+				used.setdefault(member, []).extend(n for n in used[group] if n not in used.get(member, []))
 	return made, used
 
 

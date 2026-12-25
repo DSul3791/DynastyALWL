@@ -48,7 +48,9 @@
 			"kind": "material",
 			"description": "Hollow green stems of angelica, sweet and sharp. Eaten fresh or candied.",
 			"how_to_get": [],
-			"used_for": [],
+			"used_for": [
+				"Used in Candied angelica"
+			],
 			"obtainable_now": true
 		},
 		"arnica_flowers": {
@@ -107,6 +109,8 @@
 				"From a felled beech"
 			],
 			"used_for": [
+				"Used in Nut cake",
+				"Used in Porridge & Nuts & Berries",
 				"Used in Roasted beechnuts"
 			],
 			"obtainable_now": true
@@ -149,7 +153,14 @@
 				"Picked from bramble in season"
 			],
 			"used_for": [
-				"Used in Stewed blackberries"
+				"Used in Berry compote",
+				"Used in Berry jam",
+				"Used in Berry pie",
+				"Used in Berry tart",
+				"Used in Dried berries",
+				"Used in Fruit juice",
+				"Used in Porridge & Berries",
+				"Used in Porridge & Nuts & Berries"
 			],
 			"obtainable_now": true
 		},
@@ -161,7 +172,14 @@
 				"Picked from blueberry in season"
 			],
 			"used_for": [
-				"Used in Stewed blueberries",
+				"Used in Berry compote",
+				"Used in Berry jam",
+				"Used in Berry pie",
+				"Used in Berry tart",
+				"Used in Dried berries",
+				"Used in Fruit juice",
+				"Used in Porridge & Berries",
+				"Used in Porridge & Nuts & Berries",
 				"Used in Wash out Blueberry seeds"
 			],
 			"obtainable_now": true
@@ -173,7 +191,10 @@
 			"how_to_get": [
 				"Picked from brinebell (summer)"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Shore greens",
+				"Used in Shore greens (pot)"
+			],
 			"obtainable_now": true
 		},
 		"burdock_roots": {
@@ -229,7 +250,8 @@
 			"used_for": [
 				"Used in Dried mushrooms (chanterelles)",
 				"Used in Forager's stew",
-				"Used in Forager's stew (cooking pot)"
+				"Used in Forager's stew (cooking pot)",
+				"Used in Uncooked mushroom skewers"
 			],
 			"obtainable_now": true
 		},
@@ -250,7 +272,9 @@
 				"From a felled wild cherry",
 				"Harvested from wild cherry"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Fruit juice"
+			],
 			"obtainable_now": true
 		},
 		"cherry_wood": {
@@ -271,6 +295,8 @@
 				"Harvested from sweet chestnut"
 			],
 			"used_for": [
+				"Used in Nut cake",
+				"Used in Porridge & Nuts & Berries",
 				"Used in Roasted chestnuts",
 				"Used in Unbaked chestnut cakes"
 			],
@@ -293,7 +319,16 @@
 			"how_to_get": [
 				"Picked from cloudberry in season"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Berry compote",
+				"Used in Berry jam",
+				"Used in Berry pie",
+				"Used in Berry tart",
+				"Used in Dried berries",
+				"Used in Fruit juice",
+				"Used in Porridge & Berries",
+				"Used in Porridge & Nuts & Berries"
+			],
 			"obtainable_now": true
 		},
 		"coconuts": {
@@ -342,6 +377,7 @@
 			],
 			"used_for": [
 				"Used in Baked apples",
+				"Used in Fruit juice",
 				"Used in Fruit leather"
 			],
 			"obtainable_now": true
@@ -354,7 +390,15 @@
 				"Picked from cranberry in season"
 			],
 			"used_for": [
-				"Used in Fruit leather"
+				"Used in Berry compote",
+				"Used in Berry jam",
+				"Used in Berry pie",
+				"Used in Berry tart",
+				"Used in Dried berries",
+				"Used in Fruit juice",
+				"Used in Fruit leather",
+				"Used in Porridge & Berries",
+				"Used in Porridge & Nuts & Berries"
 			],
 			"obtainable_now": true
 		},
@@ -365,7 +409,16 @@
 			"how_to_get": [
 				"Picked from crowberry in season"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Berry compote",
+				"Used in Berry jam",
+				"Used in Berry pie",
+				"Used in Berry tart",
+				"Used in Dried berries",
+				"Used in Fruit juice",
+				"Used in Porridge & Berries",
+				"Used in Porridge & Nuts & Berries"
+			],
 			"obtainable_now": true
 		},
 		"dandelion_flowers": {
@@ -385,7 +438,9 @@
 			"how_to_get": [
 				"Picked from dandelion (spring/summer/autumn)"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Spring greens"
+			],
 			"obtainable_now": true
 		},
 		"dandelion_roots": {
@@ -720,7 +775,9 @@
 			"kind": "material",
 			"description": "White spring blossom of the hawthorn, sweet and faintly rank.",
 			"how_to_get": [],
-			"used_for": [],
+			"used_for": [
+				"Used in Hedgerow cordial"
+			],
 			"obtainable_now": true
 		},
 		"hazelnuts": {
@@ -731,8 +788,9 @@
 				"Harvested from hazel"
 			],
 			"used_for": [
-				"Used in Hazelnut butter",
+				"Used in Nut cake",
 				"Used in Nut paste",
+				"Used in Porridge & Nuts & Berries",
 				"Used in Roasted hazelnuts",
 				"Used in Unbaked trail bread"
 			],
@@ -885,7 +943,16 @@
 			"how_to_get": [
 				"Picked from lingonberry in season"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Berry compote",
+				"Used in Berry jam",
+				"Used in Berry pie",
+				"Used in Berry tart",
+				"Used in Dried berries",
+				"Used in Fruit juice",
+				"Used in Porridge & Berries",
+				"Used in Porridge & Nuts & Berries"
+			],
 			"obtainable_now": true
 		},
 		"linseed": {
@@ -919,7 +986,12 @@
 			"how_to_get": [
 				"Harvested from wild marjoram"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Hearty pottage",
+				"Used in Hearty pottage (cooking pot)",
+				"Used in Herb fish",
+				"Used in Roast beast"
+			],
 			"obtainable_now": true
 		},
 		"marrowroots": {
@@ -952,7 +1024,11 @@
 				"Harvested from wild mint"
 			],
 			"used_for": [
+				"Used in Hearty pottage",
+				"Used in Hearty pottage (cooking pot)",
+				"Used in Herb fish",
 				"Used in Herbal tea",
+				"Used in Roast beast",
 				"Used in Stomach tea",
 				"Used in Stomach tea (raspberry leaves)"
 			],
@@ -995,7 +1071,8 @@
 			],
 			"used_for": [
 				"Used in Dried mushrooms (morels)",
-				"Used in Stewed morels"
+				"Used in Stewed morels",
+				"Used in Uncooked mushroom skewers"
 			],
 			"obtainable_now": true
 		},
@@ -1095,6 +1172,7 @@
 				"From a felled scots pine"
 			],
 			"used_for": [
+				"Used in Fire arrow",
 				"Used in Tar"
 			],
 			"obtainable_now": true
@@ -1131,7 +1209,8 @@
 				"Harvested from porcini"
 			],
 			"used_for": [
-				"Used in Dried mushrooms (porcini)"
+				"Used in Dried mushrooms (porcini)",
+				"Used in Uncooked mushroom skewers"
 			],
 			"obtainable_now": true
 		},
@@ -1165,7 +1244,8 @@
 				"Harvested from prickly pear"
 			],
 			"used_for": [
-				"Used in Cactus fry"
+				"Used in Cactus fry",
+				"Used in Fruit juice"
 			],
 			"obtainable_now": true
 		},
@@ -1177,7 +1257,8 @@
 				"Harvested from puffball"
 			],
 			"used_for": [
-				"Used in Dried mushrooms (puffball)"
+				"Used in Dried mushrooms (puffball)",
+				"Used in Uncooked mushroom skewers"
 			],
 			"obtainable_now": true
 		},
@@ -1199,7 +1280,14 @@
 				"Picked from raspberry in season"
 			],
 			"used_for": [
-				"Used in Stewed raspberries"
+				"Used in Berry compote",
+				"Used in Berry jam",
+				"Used in Berry pie",
+				"Used in Berry tart",
+				"Used in Dried berries",
+				"Used in Fruit juice",
+				"Used in Porridge & Berries",
+				"Used in Porridge & Nuts & Berries"
 			],
 			"obtainable_now": true
 		},
@@ -1234,6 +1322,7 @@
 				"From every softwood log you saw or carve into something"
 			],
 			"used_for": [
+				"Used in Fire arrow",
 				"Used in Improved - Torch"
 			],
 			"obtainable_now": true
@@ -1267,7 +1356,9 @@
 			"how_to_get": [
 				"Picked from wild rose in autumn"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Hedgerow cordial"
+			],
 			"obtainable_now": true
 		},
 		"rose_petals": {
@@ -1277,7 +1368,9 @@
 			"how_to_get": [
 				"Picked from wild rose in summer"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Unbaked rose honey cake"
+			],
 			"obtainable_now": true
 		},
 		"rosemary": {
@@ -1289,6 +1382,10 @@
 			],
 			"used_for": [
 				"Used in Garlic meat",
+				"Used in Hearty pottage",
+				"Used in Hearty pottage (cooking pot)",
+				"Used in Herb fish",
+				"Used in Roast beast",
 				"Used in Rosemary joint",
 				"Used in Rosemary joint (grill)"
 			],
@@ -1312,7 +1409,12 @@
 			"how_to_get": [
 				"Harvested from wild sage"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Hearty pottage",
+				"Used in Hearty pottage (cooking pot)",
+				"Used in Herb fish",
+				"Used in Roast beast"
+			],
 			"obtainable_now": true
 		},
 		"samphire": {
@@ -1322,7 +1424,10 @@
 			"how_to_get": [
 				"Harvested from samphire"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Shore greens",
+				"Used in Shore greens (pot)"
+			],
 			"obtainable_now": true
 		},
 		"sap": {
@@ -1388,7 +1493,9 @@
 			"how_to_get": [
 				"Picked from blackthorn in season"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Fruit juice"
+			],
 			"obtainable_now": true
 		},
 		"softwood": {
@@ -1407,7 +1514,9 @@
 			"how_to_get": [
 				"Harvested from sorrel"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Spring greens"
+			],
 			"obtainable_now": true
 		},
 		"spines": {
@@ -1499,7 +1608,14 @@
 				"Picked from wild strawberry in season"
 			],
 			"used_for": [
-				"Used in Stewed strawberries"
+				"Used in Berry compote",
+				"Used in Berry jam",
+				"Used in Berry pie",
+				"Used in Berry tart",
+				"Used in Dried berries",
+				"Used in Fruit juice",
+				"Used in Porridge & Berries",
+				"Used in Porridge & Nuts & Berries"
 			],
 			"obtainable_now": true
 		},
@@ -1630,7 +1746,11 @@
 			],
 			"used_for": [
 				"Used in Beet roast",
-				"Used in Herb omelette"
+				"Used in Hearty pottage",
+				"Used in Hearty pottage (cooking pot)",
+				"Used in Herb fish",
+				"Used in Herb omelette",
+				"Used in Roast beast"
 			],
 			"obtainable_now": true
 		},
@@ -1726,6 +1846,8 @@
 			],
 			"used_for": [
 				"Used in Lamp oil (walnuts)",
+				"Used in Nut cake",
+				"Used in Porridge & Nuts & Berries",
 				"Used in Roasted walnuts"
 			],
 			"obtainable_now": true
@@ -1758,17 +1880,20 @@
 			"used_for": [
 				"Used in Acorn mash",
 				"Used in Barley broth",
+				"Used in Berry compote",
 				"Used in Black dye",
 				"Used in Boiled egg",
 				"Used in Boiled egg (grouse eggs)",
 				"Used in Boiled egg (pheasant eggs)",
 				"Used in Boiled fiddleheads",
+				"Used in Candied angelica",
 				"Used in Chamomile tea",
 				"Used in Chamomile tea (duskmallow)",
 				"Used in Concrete",
 				"Used in Fish soup",
-				"Used in Fruit juice",
+				"Used in Garden stew",
 				"Used in Hag willow bark tea",
+				"Used in Hedgerow cordial",
 				"Used in Herb antidote",
 				"Used in Herbal tea",
 				"Used in Herbal tea (elderflower)",
@@ -1786,13 +1911,10 @@
 				"Used in Seal stew",
 				"Used in Seal stew (cooking pot)",
 				"Used in Seaweed soup",
-				"Used in Stewed blackberries",
-				"Used in Stewed blueberries",
 				"Used in Stewed morels",
-				"Used in Stewed raspberries",
-				"Used in Stewed strawberries",
 				"Used in Stomach tea",
 				"Used in Stomach tea (raspberry leaves)",
+				"Used in Unbaked cheese loaf",
 				"Used in Unbaked flatbread",
 				"Used in Unbaked rye flatbread",
 				"Used in Uncooked mushroom skewers (dried)",
@@ -1871,6 +1993,7 @@
 				"Used in Mussel stew (cooking pot)",
 				"Used in Rosemary joint",
 				"Used in Rosemary joint (grill)",
+				"Used in Spring greens",
 				"Used in Unbaked garlic flatbread",
 				"Used in Uncooked meat skewers",
 				"Used in Uncooked mushroom skewers",
@@ -1887,6 +2010,7 @@
 				"Harvested from wild pear"
 			],
 			"used_for": [
+				"Used in Fruit juice",
 				"Used in Roasted pears"
 			],
 			"obtainable_now": true
@@ -2308,6 +2432,8 @@
 				"Used in Outrigged Canoe",
 				"Used in Palisade",
 				"Used in Palisade gate",
+				"Used in Plank",
+				"Used in Planks by hand",
 				"Used in Post",
 				"Used in Primitive - Well",
 				"Used in Primitive smithy",
@@ -2356,6 +2482,7 @@
 				"Used in Bucket",
 				"Used in Carpenter's bench",
 				"Used in Chandelier",
+				"Used in Clan map",
 				"Used in Cold frame",
 				"Used in Compost bin",
 				"Used in Crude - Arched door",
@@ -2402,6 +2529,7 @@
 				"Used in Fish mount",
 				"Used in Food preparation table",
 				"Used in Ghillie suit",
+				"Used in Head mount",
 				"Used in Hide - Sack",
 				"Used in Horse log sleigh",
 				"Used in Huge pit trap",
@@ -2584,7 +2712,8 @@
 			"used_for": [
 				"Used in Bark shingle",
 				"Used in Bark twine",
-				"Used in Bee smoker"
+				"Used in Bee smoker",
+				"Used in Clan map"
 			],
 			"obtainable_now": true
 		},
@@ -2773,6 +2902,7 @@
 				"Used in Bucket",
 				"Used in Carpenter's bench",
 				"Used in Chandelier",
+				"Used in Clan map",
 				"Used in Cold frame",
 				"Used in Compost bin",
 				"Used in Crate",
@@ -2838,6 +2968,7 @@
 				"Used in Fortified - Window 2x4",
 				"Used in Good fish trap",
 				"Used in Handcart",
+				"Used in Head mount",
 				"Used in Improved - Well",
 				"Used in Iron - Bird cage",
 				"Used in Iron - Shield",
@@ -3760,13 +3891,18 @@
 			],
 			"used_for": [
 				"Used in Baked potato",
+				"Used in Berry pie",
+				"Used in Berry tart",
 				"Used in Egg and nettle fry",
+				"Used in Fire arrow",
 				"Used in Hearty pottage",
 				"Used in Hearty pottage (cooking pot)",
 				"Used in Herb salve",
 				"Used in Herb salve (arnica)",
 				"Used in Onion roast",
 				"Used in Roast beast",
+				"Used in Shore greens",
+				"Used in Shore greens (pot)",
 				"Used in St John's wort salve",
 				"Used in Suet cake",
 				"Used in Tallow",
@@ -3871,6 +4007,12 @@
 			"description": "A cold-water fish from streams. Cook it before you eat it.",
 			"how_to_get": [],
 			"used_for": [
+				"Used in Fish soup",
+				"Used in Fishing bait (fish)",
+				"Used in Herb fish",
+				"Used in Juniper trout",
+				"Used in Salted fish",
+				"Used in Smoked fish",
 				"Used in Unbaked fish pie"
 			],
 			"obtainable_now": true
@@ -3881,8 +4023,14 @@
 			"description": "A common fish of ponds and lakes. Cook it before you eat it.",
 			"how_to_get": [],
 			"used_for": [
+				"Used in Fish soup",
 				"Used in Fish stew",
-				"Used in Fish stew (cooking pot)"
+				"Used in Fish stew (cooking pot)",
+				"Used in Fishing bait (fish)",
+				"Used in Herb fish",
+				"Used in Juniper trout",
+				"Used in Salted fish",
+				"Used in Smoked fish"
 			],
 			"obtainable_now": true
 		},
@@ -3891,7 +4039,14 @@
 			"kind": "food",
 			"description": "A heavy fish of still ponds. Cook it before you eat it.",
 			"how_to_get": [],
-			"used_for": [],
+			"used_for": [
+				"Used in Fish soup",
+				"Used in Fishing bait (fish)",
+				"Used in Herb fish",
+				"Used in Juniper trout",
+				"Used in Salted fish",
+				"Used in Smoked fish"
+			],
 			"obtainable_now": true
 		},
 		"pike": {
@@ -3899,7 +4054,14 @@
 			"kind": "food",
 			"description": "A long hunting fish of lakes. Cook it before you eat it.",
 			"how_to_get": [],
-			"used_for": [],
+			"used_for": [
+				"Used in Fish soup",
+				"Used in Fishing bait (fish)",
+				"Used in Herb fish",
+				"Used in Juniper trout",
+				"Used in Salted fish",
+				"Used in Smoked fish"
+			],
 			"obtainable_now": true
 		},
 		"roast_fish": {
@@ -4108,8 +4270,63 @@
 			"description": "A full-size oak log. Too big for the pack: carried on the shoulder, two at most.",
 			"how_to_get": [],
 			"used_for": [
+				"Used in Advanced - Well",
+				"Used in Advanced smithy",
+				"Used in Bellows",
+				"Used in Board rack",
+				"Used in Crude - Log bridge",
+				"Used in Firewood rack",
+				"Used in Food bowl",
+				"Used in Food preparation table",
+				"Used in Grindstone",
 				"Used in Hardwood board",
-				"Used in Hardwood boards by hand"
+				"Used in Hardwood boards by hand",
+				"Used in Horse log sleigh",
+				"Used in Improved smelter",
+				"Used in Improved smithy",
+				"Used in Iron anvil",
+				"Used in Large bowl",
+				"Used in Leatherworking table",
+				"Used in Log - Backed bench",
+				"Used in Log - Bench",
+				"Used in Log - Double bench",
+				"Used in Log - Table",
+				"Used in Log rack",
+				"Used in Log raft",
+				"Used in Log sleigh",
+				"Used in Longbow",
+				"Used in Loom",
+				"Used in Master smithy",
+				"Used in Oil press",
+				"Used in Outrigged Canoe",
+				"Used in Palisade",
+				"Used in Palisade gate",
+				"Used in Post",
+				"Used in Primitive - Well",
+				"Used in Primitive smithy",
+				"Used in Quenching trough",
+				"Used in Rustic - Beam 12 m",
+				"Used in Rustic - Beam 2 m",
+				"Used in Rustic - Beam 4 m",
+				"Used in Rustic - Beam 8 m",
+				"Used in Rustic - Bridge 10 m",
+				"Used in Rustic - Bridge 20 m",
+				"Used in Rustic - Bridge 5 m",
+				"Used in Rustic - Chicken coop",
+				"Used in Rustic - Post 12 m",
+				"Used in Rustic - Post 2 m",
+				"Used in Rustic - Post 4 m",
+				"Used in Rustic - Post 8 m",
+				"Used in Seat",
+				"Used in Small sleigh",
+				"Used in Spinning wheel",
+				"Used in Steel anvil",
+				"Used in Stonecutter's bench",
+				"Used in Tailor's table",
+				"Used in Tanning rack",
+				"Used in Torch post",
+				"Used in Wooden - Pipe",
+				"Used in Wooden block"
 			],
 			"obtainable_now": true
 		},
@@ -4140,7 +4357,65 @@
 			"kind": "material",
 			"description": "A full-size birch log. Too big for the pack: carried on the shoulder, two at most.",
 			"how_to_get": [],
-			"used_for": [],
+			"used_for": [
+				"Used in Advanced - Well",
+				"Used in Advanced smithy",
+				"Used in Bellows",
+				"Used in Board rack",
+				"Used in Crude - Log bridge",
+				"Used in Firewood rack",
+				"Used in Food bowl",
+				"Used in Food preparation table",
+				"Used in Grindstone",
+				"Used in Hardwood board",
+				"Used in Hardwood boards by hand",
+				"Used in Horse log sleigh",
+				"Used in Improved smelter",
+				"Used in Improved smithy",
+				"Used in Iron anvil",
+				"Used in Large bowl",
+				"Used in Leatherworking table",
+				"Used in Log - Backed bench",
+				"Used in Log - Bench",
+				"Used in Log - Double bench",
+				"Used in Log - Table",
+				"Used in Log rack",
+				"Used in Log raft",
+				"Used in Log sleigh",
+				"Used in Longbow",
+				"Used in Loom",
+				"Used in Master smithy",
+				"Used in Oil press",
+				"Used in Outrigged Canoe",
+				"Used in Palisade",
+				"Used in Palisade gate",
+				"Used in Post",
+				"Used in Primitive - Well",
+				"Used in Primitive smithy",
+				"Used in Quenching trough",
+				"Used in Rustic - Beam 12 m",
+				"Used in Rustic - Beam 2 m",
+				"Used in Rustic - Beam 4 m",
+				"Used in Rustic - Beam 8 m",
+				"Used in Rustic - Bridge 10 m",
+				"Used in Rustic - Bridge 20 m",
+				"Used in Rustic - Bridge 5 m",
+				"Used in Rustic - Chicken coop",
+				"Used in Rustic - Post 12 m",
+				"Used in Rustic - Post 2 m",
+				"Used in Rustic - Post 4 m",
+				"Used in Rustic - Post 8 m",
+				"Used in Seat",
+				"Used in Small sleigh",
+				"Used in Spinning wheel",
+				"Used in Steel anvil",
+				"Used in Stonecutter's bench",
+				"Used in Tailor's table",
+				"Used in Tanning rack",
+				"Used in Torch post",
+				"Used in Wooden - Pipe",
+				"Used in Wooden block"
+			],
 			"obtainable_now": true
 		},
 		"lumber_birch": {
@@ -4170,7 +4445,65 @@
 			"kind": "material",
 			"description": "A full-size scots pine log. Too big for the pack: carried on the shoulder, two at most.",
 			"how_to_get": [],
-			"used_for": [],
+			"used_for": [
+				"Used in Advanced - Well",
+				"Used in Advanced smithy",
+				"Used in Bellows",
+				"Used in Board rack",
+				"Used in Crude - Log bridge",
+				"Used in Firewood rack",
+				"Used in Food bowl",
+				"Used in Food preparation table",
+				"Used in Grindstone",
+				"Used in Horse log sleigh",
+				"Used in Improved smelter",
+				"Used in Improved smithy",
+				"Used in Iron anvil",
+				"Used in Large bowl",
+				"Used in Leatherworking table",
+				"Used in Log - Backed bench",
+				"Used in Log - Bench",
+				"Used in Log - Double bench",
+				"Used in Log - Table",
+				"Used in Log rack",
+				"Used in Log raft",
+				"Used in Log sleigh",
+				"Used in Longbow",
+				"Used in Loom",
+				"Used in Master smithy",
+				"Used in Oil press",
+				"Used in Outrigged Canoe",
+				"Used in Palisade",
+				"Used in Palisade gate",
+				"Used in Plank",
+				"Used in Planks by hand",
+				"Used in Post",
+				"Used in Primitive - Well",
+				"Used in Primitive smithy",
+				"Used in Quenching trough",
+				"Used in Rustic - Beam 12 m",
+				"Used in Rustic - Beam 2 m",
+				"Used in Rustic - Beam 4 m",
+				"Used in Rustic - Beam 8 m",
+				"Used in Rustic - Bridge 10 m",
+				"Used in Rustic - Bridge 20 m",
+				"Used in Rustic - Bridge 5 m",
+				"Used in Rustic - Chicken coop",
+				"Used in Rustic - Post 12 m",
+				"Used in Rustic - Post 2 m",
+				"Used in Rustic - Post 4 m",
+				"Used in Rustic - Post 8 m",
+				"Used in Seat",
+				"Used in Small sleigh",
+				"Used in Spinning wheel",
+				"Used in Steel anvil",
+				"Used in Stonecutter's bench",
+				"Used in Tailor's table",
+				"Used in Tanning rack",
+				"Used in Torch post",
+				"Used in Wooden - Pipe",
+				"Used in Wooden block"
+			],
 			"obtainable_now": true
 		},
 		"lumber_scots_pine": {
@@ -4201,8 +4534,63 @@
 			"description": "A full-size spruce log. Too big for the pack: carried on the shoulder, two at most.",
 			"how_to_get": [],
 			"used_for": [
+				"Used in Advanced - Well",
+				"Used in Advanced smithy",
+				"Used in Bellows",
+				"Used in Board rack",
+				"Used in Crude - Log bridge",
+				"Used in Firewood rack",
+				"Used in Food bowl",
+				"Used in Food preparation table",
+				"Used in Grindstone",
+				"Used in Horse log sleigh",
+				"Used in Improved smelter",
+				"Used in Improved smithy",
+				"Used in Iron anvil",
+				"Used in Large bowl",
+				"Used in Leatherworking table",
+				"Used in Log - Backed bench",
+				"Used in Log - Bench",
+				"Used in Log - Double bench",
+				"Used in Log - Table",
+				"Used in Log rack",
+				"Used in Log raft",
+				"Used in Log sleigh",
+				"Used in Longbow",
+				"Used in Loom",
+				"Used in Master smithy",
+				"Used in Oil press",
+				"Used in Outrigged Canoe",
+				"Used in Palisade",
+				"Used in Palisade gate",
 				"Used in Plank",
-				"Used in Planks by hand"
+				"Used in Planks by hand",
+				"Used in Post",
+				"Used in Primitive - Well",
+				"Used in Primitive smithy",
+				"Used in Quenching trough",
+				"Used in Rustic - Beam 12 m",
+				"Used in Rustic - Beam 2 m",
+				"Used in Rustic - Beam 4 m",
+				"Used in Rustic - Beam 8 m",
+				"Used in Rustic - Bridge 10 m",
+				"Used in Rustic - Bridge 20 m",
+				"Used in Rustic - Bridge 5 m",
+				"Used in Rustic - Chicken coop",
+				"Used in Rustic - Post 12 m",
+				"Used in Rustic - Post 2 m",
+				"Used in Rustic - Post 4 m",
+				"Used in Rustic - Post 8 m",
+				"Used in Seat",
+				"Used in Small sleigh",
+				"Used in Spinning wheel",
+				"Used in Steel anvil",
+				"Used in Stonecutter's bench",
+				"Used in Tailor's table",
+				"Used in Tanning rack",
+				"Used in Torch post",
+				"Used in Wooden - Pipe",
+				"Used in Wooden block"
 			],
 			"obtainable_now": true
 		},
@@ -4233,7 +4621,65 @@
 			"kind": "material",
 			"description": "A full-size mahogany log. Too big for the pack: carried on the shoulder, two at most.",
 			"how_to_get": [],
-			"used_for": [],
+			"used_for": [
+				"Used in Advanced - Well",
+				"Used in Advanced smithy",
+				"Used in Bellows",
+				"Used in Board rack",
+				"Used in Crude - Log bridge",
+				"Used in Firewood rack",
+				"Used in Food bowl",
+				"Used in Food preparation table",
+				"Used in Grindstone",
+				"Used in Hardwood board",
+				"Used in Hardwood boards by hand",
+				"Used in Horse log sleigh",
+				"Used in Improved smelter",
+				"Used in Improved smithy",
+				"Used in Iron anvil",
+				"Used in Large bowl",
+				"Used in Leatherworking table",
+				"Used in Log - Backed bench",
+				"Used in Log - Bench",
+				"Used in Log - Double bench",
+				"Used in Log - Table",
+				"Used in Log rack",
+				"Used in Log raft",
+				"Used in Log sleigh",
+				"Used in Longbow",
+				"Used in Loom",
+				"Used in Master smithy",
+				"Used in Oil press",
+				"Used in Outrigged Canoe",
+				"Used in Palisade",
+				"Used in Palisade gate",
+				"Used in Post",
+				"Used in Primitive - Well",
+				"Used in Primitive smithy",
+				"Used in Quenching trough",
+				"Used in Rustic - Beam 12 m",
+				"Used in Rustic - Beam 2 m",
+				"Used in Rustic - Beam 4 m",
+				"Used in Rustic - Beam 8 m",
+				"Used in Rustic - Bridge 10 m",
+				"Used in Rustic - Bridge 20 m",
+				"Used in Rustic - Bridge 5 m",
+				"Used in Rustic - Chicken coop",
+				"Used in Rustic - Post 12 m",
+				"Used in Rustic - Post 2 m",
+				"Used in Rustic - Post 4 m",
+				"Used in Rustic - Post 8 m",
+				"Used in Seat",
+				"Used in Small sleigh",
+				"Used in Spinning wheel",
+				"Used in Steel anvil",
+				"Used in Stonecutter's bench",
+				"Used in Tailor's table",
+				"Used in Tanning rack",
+				"Used in Torch post",
+				"Used in Wooden - Pipe",
+				"Used in Wooden block"
+			],
 			"obtainable_now": true
 		},
 		"lumber_tropical_hardwood": {
@@ -4263,7 +4709,65 @@
 			"kind": "material",
 			"description": "A full-size walnut log. Too big for the pack: carried on the shoulder, two at most.",
 			"how_to_get": [],
-			"used_for": [],
+			"used_for": [
+				"Used in Advanced - Well",
+				"Used in Advanced smithy",
+				"Used in Bellows",
+				"Used in Board rack",
+				"Used in Crude - Log bridge",
+				"Used in Firewood rack",
+				"Used in Food bowl",
+				"Used in Food preparation table",
+				"Used in Grindstone",
+				"Used in Hardwood board",
+				"Used in Hardwood boards by hand",
+				"Used in Horse log sleigh",
+				"Used in Improved smelter",
+				"Used in Improved smithy",
+				"Used in Iron anvil",
+				"Used in Large bowl",
+				"Used in Leatherworking table",
+				"Used in Log - Backed bench",
+				"Used in Log - Bench",
+				"Used in Log - Double bench",
+				"Used in Log - Table",
+				"Used in Log rack",
+				"Used in Log raft",
+				"Used in Log sleigh",
+				"Used in Longbow",
+				"Used in Loom",
+				"Used in Master smithy",
+				"Used in Oil press",
+				"Used in Outrigged Canoe",
+				"Used in Palisade",
+				"Used in Palisade gate",
+				"Used in Post",
+				"Used in Primitive - Well",
+				"Used in Primitive smithy",
+				"Used in Quenching trough",
+				"Used in Rustic - Beam 12 m",
+				"Used in Rustic - Beam 2 m",
+				"Used in Rustic - Beam 4 m",
+				"Used in Rustic - Beam 8 m",
+				"Used in Rustic - Bridge 10 m",
+				"Used in Rustic - Bridge 20 m",
+				"Used in Rustic - Bridge 5 m",
+				"Used in Rustic - Chicken coop",
+				"Used in Rustic - Post 12 m",
+				"Used in Rustic - Post 2 m",
+				"Used in Rustic - Post 4 m",
+				"Used in Rustic - Post 8 m",
+				"Used in Seat",
+				"Used in Small sleigh",
+				"Used in Spinning wheel",
+				"Used in Steel anvil",
+				"Used in Stonecutter's bench",
+				"Used in Tailor's table",
+				"Used in Tanning rack",
+				"Used in Torch post",
+				"Used in Wooden - Pipe",
+				"Used in Wooden block"
+			],
 			"obtainable_now": true
 		},
 		"lumber_walnut": {
@@ -4293,7 +4797,65 @@
 			"kind": "material",
 			"description": "A full-size sugar maple log. Too big for the pack: carried on the shoulder, two at most.",
 			"how_to_get": [],
-			"used_for": [],
+			"used_for": [
+				"Used in Advanced - Well",
+				"Used in Advanced smithy",
+				"Used in Bellows",
+				"Used in Board rack",
+				"Used in Crude - Log bridge",
+				"Used in Firewood rack",
+				"Used in Food bowl",
+				"Used in Food preparation table",
+				"Used in Grindstone",
+				"Used in Hardwood board",
+				"Used in Hardwood boards by hand",
+				"Used in Horse log sleigh",
+				"Used in Improved smelter",
+				"Used in Improved smithy",
+				"Used in Iron anvil",
+				"Used in Large bowl",
+				"Used in Leatherworking table",
+				"Used in Log - Backed bench",
+				"Used in Log - Bench",
+				"Used in Log - Double bench",
+				"Used in Log - Table",
+				"Used in Log rack",
+				"Used in Log raft",
+				"Used in Log sleigh",
+				"Used in Longbow",
+				"Used in Loom",
+				"Used in Master smithy",
+				"Used in Oil press",
+				"Used in Outrigged Canoe",
+				"Used in Palisade",
+				"Used in Palisade gate",
+				"Used in Post",
+				"Used in Primitive - Well",
+				"Used in Primitive smithy",
+				"Used in Quenching trough",
+				"Used in Rustic - Beam 12 m",
+				"Used in Rustic - Beam 2 m",
+				"Used in Rustic - Beam 4 m",
+				"Used in Rustic - Beam 8 m",
+				"Used in Rustic - Bridge 10 m",
+				"Used in Rustic - Bridge 20 m",
+				"Used in Rustic - Bridge 5 m",
+				"Used in Rustic - Chicken coop",
+				"Used in Rustic - Post 12 m",
+				"Used in Rustic - Post 2 m",
+				"Used in Rustic - Post 4 m",
+				"Used in Rustic - Post 8 m",
+				"Used in Seat",
+				"Used in Small sleigh",
+				"Used in Spinning wheel",
+				"Used in Steel anvil",
+				"Used in Stonecutter's bench",
+				"Used in Tailor's table",
+				"Used in Tanning rack",
+				"Used in Torch post",
+				"Used in Wooden - Pipe",
+				"Used in Wooden block"
+			],
 			"obtainable_now": true
 		},
 		"lumber_maple": {
@@ -4321,9 +4883,9 @@
 		"berry_compote": {
 			"name": "Berry compote",
 			"kind": "food",
-			"description": "Berries stewed sweet. Quick energy.",
+			"description": "Berries simmered with nectar and a little water. Quick energy.",
 			"how_to_get": [
-				"Make at the Campfire pot: 2 Berries, 1 Honey. Makes 2."
+				"Make at the Campfire pot: 100 Berries, 1 Honey, 1 Water. Makes 2."
 			],
 			"used_for": [
 				"Used in Dessert platter"
@@ -4368,9 +4930,9 @@
 		"baked_apples": {
 			"name": "Baked apples",
 			"kind": "food",
-			"description": "Crab apples baked sweet in the oven.",
+			"description": "Apples baked sweet in the oven.",
 			"how_to_get": [
-				"Make at the Oven: 3 Crab apples, 1 Honey. Makes 2."
+				"Make at the Oven: 3 Apples, 1 Honey. Makes 2."
 			],
 			"used_for": [
 				"Used in Dessert platter"
@@ -4428,7 +4990,7 @@
 			"kind": "food",
 			"description": "Dried fruit pressed flat. Keeps for a long journey.",
 			"how_to_get": [
-				"Make at the Clay hearth: 2 Crab apples, 1 Cranberries, 1 Honey. Makes 3."
+				"Make at the Clay hearth: 2 Apples, 30 Cranberries, 1 Honey. Makes 3."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4919,6 +5481,12 @@
 			],
 			"used_for": [
 				"Used in Advanced smithy",
+				"Used in Apothecary cabinet",
+				"Used in Bookcase",
+				"Used in Bottle and jar rack",
+				"Used in Crate",
+				"Used in Cupboard",
+				"Used in Dresser",
 				"Used in Engineered - Arched doorway",
 				"Used in Engineered - Ceiling",
 				"Used in Engineered - Chicken coop",
@@ -4946,7 +5514,10 @@
 				"Used in Engineered - Wall 2x4",
 				"Used in Engineered - Window 2x2",
 				"Used in Engineered - Window 2x4",
+				"Used in Fine - Bench",
+				"Used in Fine - Chair",
 				"Used in Fine - Chest",
+				"Used in Fine - Table",
 				"Used in Fortified - Roof 45",
 				"Used in Fortified - Roof 45 inside-corner",
 				"Used in Fortified - Roof 65",
@@ -4954,16 +5525,166 @@
 				"Used in Fortified - Roof corner",
 				"Used in Fortified - Triangle roof 45",
 				"Used in Fortified - Triangle roof 65",
+				"Used in Good fish trap",
+				"Used in Good fishing rod",
+				"Used in Improved smelter",
+				"Used in Improved smithy",
 				"Used in Iron - Fence",
 				"Used in Iron - Railing",
+				"Used in Large gardening plot",
 				"Used in Large resource bin",
 				"Used in Large wooden chest",
+				"Used in Leather - Bridle",
+				"Used in Medium gardening plot",
 				"Used in Medium resource bin",
 				"Used in Ore and metal rack",
+				"Used in Ornate - Chair",
+				"Used in Ornate - Table",
+				"Used in Quality - Backpack",
+				"Used in Quality fish trap",
+				"Used in Quality fishing rod",
+				"Used in Raised cistern",
+				"Used in Refined - Arched doorway",
+				"Used in Refined - Bridge 10 m",
+				"Used in Refined - Bridge 20 m",
+				"Used in Refined - Bridge 5 m",
+				"Used in Refined - Ceiling",
+				"Used in Refined - Chicken coop",
+				"Used in Refined - Doorway",
+				"Used in Refined - Double arched doorway",
+				"Used in Refined - Double doorway",
+				"Used in Refined - Fence",
+				"Used in Refined - Foundation",
+				"Used in Refined - Gable 45",
+				"Used in Refined - Gable 65",
+				"Used in Refined - Gate",
+				"Used in Refined - Pillar 1 m",
+				"Used in Refined - Pillar 2 m",
+				"Used in Refined - Pillar 4 m",
+				"Used in Refined - Roof 45",
+				"Used in Refined - Roof 45 inside-corner",
+				"Used in Refined - Roof 65",
+				"Used in Refined - Roof 65 inside-corner",
+				"Used in Refined - Roof corner",
+				"Used in Refined - Stairs",
+				"Used in Refined - Triangle ceiling",
+				"Used in Refined - Triangle foundation",
+				"Used in Refined - Triangle roof 45",
+				"Used in Refined - Triangle roof 65",
+				"Used in Refined - Wall 2x1",
+				"Used in Refined - Wall 2x2",
+				"Used in Refined - Wall 2x4",
+				"Used in Refined - Window 2x2",
+				"Used in Refined - Window 2x4",
+				"Used in Rustic - Arched doorway",
+				"Used in Rustic - Barn doorway",
+				"Used in Rustic - Beam 12 m",
+				"Used in Rustic - Beam 2 m",
+				"Used in Rustic - Beam 4 m",
+				"Used in Rustic - Beam 8 m",
+				"Used in Rustic - Ceiling",
+				"Used in Rustic - Chair",
+				"Used in Rustic - Chest",
+				"Used in Rustic - Chicken coop",
+				"Used in Rustic - Doorway",
+				"Used in Rustic - Double arched doorway",
+				"Used in Rustic - Double doorway",
+				"Used in Rustic - Fence",
+				"Used in Rustic - Foundation",
+				"Used in Rustic - Gable 45",
+				"Used in Rustic - Gable 65",
+				"Used in Rustic - Gate",
+				"Used in Rustic - Pillar 1 m",
+				"Used in Rustic - Pillar 2 m",
+				"Used in Rustic - Pillar 4 m",
+				"Used in Rustic - Post 12 m",
+				"Used in Rustic - Post 2 m",
+				"Used in Rustic - Post 4 m",
+				"Used in Rustic - Post 8 m",
+				"Used in Rustic - Roof 45",
+				"Used in Rustic - Roof 45 inside-corner",
+				"Used in Rustic - Roof 65",
+				"Used in Rustic - Roof 65 inside-corner",
+				"Used in Rustic - Roof corner",
+				"Used in Rustic - Stairs",
+				"Used in Rustic - Steps",
+				"Used in Rustic - Table",
+				"Used in Rustic - Triangle ceiling",
+				"Used in Rustic - Triangle foundation",
+				"Used in Rustic - Triangle roof 45",
+				"Used in Rustic - Triangle roof 65",
+				"Used in Rustic - Wall 2x1",
+				"Used in Rustic - Wall 2x2",
+				"Used in Rustic - Wall 2x4",
+				"Used in Rustic - Window 2x2",
+				"Used in Rustic - Window 2x4",
+				"Used in Sales stall",
 				"Used in Sawmill",
+				"Used in Small chest",
+				"Used in Small gardening plot",
 				"Used in Small resource bin",
+				"Used in Storage barrel",
+				"Used in Sturdy - Arched doorway",
+				"Used in Sturdy - Ceiling",
+				"Used in Sturdy - Chicken coop",
+				"Used in Sturdy - Doorway",
+				"Used in Sturdy - Double arched doorway",
+				"Used in Sturdy - Double doorway",
+				"Used in Sturdy - Fence",
+				"Used in Sturdy - Gable 45",
+				"Used in Sturdy - Gable 65",
+				"Used in Sturdy - Gate",
+				"Used in Sturdy - Pillar 1 m",
+				"Used in Sturdy - Pillar 2 m",
+				"Used in Sturdy - Pillar 4 m",
+				"Used in Sturdy - Roof 45",
+				"Used in Sturdy - Roof 45 inside-corner",
+				"Used in Sturdy - Roof 65",
+				"Used in Sturdy - Roof 65 inside-corner",
+				"Used in Sturdy - Roof corner",
+				"Used in Sturdy - Stairs",
+				"Used in Sturdy - Triangle ceiling",
+				"Used in Sturdy - Triangle roof 45",
+				"Used in Sturdy - Triangle roof 65",
+				"Used in Sturdy - Wall 2x1",
+				"Used in Sturdy - Wall 2x2",
+				"Used in Sturdy - Wall 2x4",
+				"Used in Sturdy - Window 2x2",
+				"Used in Sturdy - Window 2x4",
+				"Used in Superior - Arched doorway",
+				"Used in Superior - Ceiling",
+				"Used in Superior - Chicken coop",
+				"Used in Superior - Doorway",
+				"Used in Superior - Double arched doorway",
+				"Used in Superior - Double doorway",
+				"Used in Superior - Fence",
+				"Used in Superior - Gable 45",
+				"Used in Superior - Gable 65",
+				"Used in Superior - Gate",
+				"Used in Superior - Pillar 1 m",
+				"Used in Superior - Pillar 2 m",
+				"Used in Superior - Pillar 4 m",
+				"Used in Superior - Roof 45",
+				"Used in Superior - Roof 45 inside-corner",
+				"Used in Superior - Roof 65",
+				"Used in Superior - Roof 65 inside-corner",
+				"Used in Superior - Roof corner",
+				"Used in Superior - Stairs",
+				"Used in Superior - Triangle ceiling",
+				"Used in Superior - Triangle roof 45",
+				"Used in Superior - Triangle roof 65",
+				"Used in Superior - Wall 2x1",
+				"Used in Superior - Wall 2x2",
+				"Used in Superior - Wall 2x4",
+				"Used in Superior - Window 2x2",
+				"Used in Superior - Window 2x4",
+				"Used in Tool cabinet",
+				"Used in Wardrobe",
 				"Used in Warehouse crate",
-				"Used in Water wheel"
+				"Used in Warehouse desk",
+				"Used in Water wheel",
+				"Used in Window shutters 2x2",
+				"Used in Window shutters 2x4"
 			],
 			"obtainable_now": true
 		},
@@ -5043,14 +5764,23 @@
 			],
 			"used_for": [
 				"Used in Advanced smithy",
+				"Used in Apothecary cabinet",
+				"Used in Cupboard",
 				"Used in Engineered - Gate",
 				"Used in Fine - Chest",
 				"Used in Fortified - Gate",
+				"Used in Improved smelter",
+				"Used in Improved smithy",
 				"Used in Iron - Gate",
 				"Used in Large wooden chest",
 				"Used in Ornate - Chest",
+				"Used in Refined - Gate",
+				"Used in Rustic - Chest",
+				"Used in Sluice",
 				"Used in Sturdy - Gate",
-				"Used in Superior - Gate"
+				"Used in Superior - Gate",
+				"Used in Tool cabinet",
+				"Used in Wardrobe"
 			],
 			"obtainable_now": true
 		},
@@ -5911,13 +6641,17 @@
 			],
 			"used_for": [
 				"Used in Banana fritter batter",
+				"Used in Berry pie",
+				"Used in Berry tart",
 				"Used in Hearty pottage",
 				"Used in Hearty pottage (cooking pot)",
 				"Used in Unbaked apple pie",
+				"Used in Unbaked cheese loaf",
 				"Used in Unbaked fish pie",
 				"Used in Unbaked flatbread",
 				"Used in Unbaked garlic flatbread",
 				"Used in Unbaked honey loaf",
+				"Used in Unbaked rose honey cake",
 				"Used in Unbaked rye flatbread",
 				"Used in Unbaked venison pie",
 				"Used in Uncooked crab cakes",
@@ -6073,6 +6807,142 @@
 				"Picked up loose, or broken from a dark pitted meteorite with any pick or the Stone Hammer. Meteorites lie anywhere."
 			],
 			"used_for": [
+				"Used in Advanced kiln",
+				"Used in Advanced smelter",
+				"Used in Bellows",
+				"Used in Cooking pot",
+				"Used in Engineered - Arched door",
+				"Used in Engineered - Arched doorway",
+				"Used in Engineered - Ceiling",
+				"Used in Engineered - Chicken coop",
+				"Used in Engineered - Door",
+				"Used in Engineered - Doorway",
+				"Used in Engineered - Double arched door",
+				"Used in Engineered - Double arched doorway",
+				"Used in Engineered - Double door",
+				"Used in Engineered - Double doorway",
+				"Used in Engineered - Fence",
+				"Used in Engineered - Gable 45",
+				"Used in Engineered - Gable 65",
+				"Used in Engineered - Gate",
+				"Used in Engineered - Pillar 1 m",
+				"Used in Engineered - Pillar 2 m",
+				"Used in Engineered - Pillar 4 m",
+				"Used in Engineered - Stairs",
+				"Used in Engineered - Triangle ceiling",
+				"Used in Engineered - Wall 2x1",
+				"Used in Engineered - Wall 2x2",
+				"Used in Engineered - Wall 2x4",
+				"Used in Engineered - Window 2x2",
+				"Used in Engineered - Window 2x4",
+				"Used in Fortified - Arched door",
+				"Used in Fortified - Arched doorway",
+				"Used in Fortified - Ceiling",
+				"Used in Fortified - Chicken coop",
+				"Used in Fortified - Door",
+				"Used in Fortified - Doorway",
+				"Used in Fortified - Double arched door",
+				"Used in Fortified - Double arched doorway",
+				"Used in Fortified - Double door",
+				"Used in Fortified - Double doorway",
+				"Used in Fortified - Fence",
+				"Used in Fortified - Foundation",
+				"Used in Fortified - Gable 45",
+				"Used in Fortified - Gable 65",
+				"Used in Fortified - Gate",
+				"Used in Fortified - Pillar 1 m",
+				"Used in Fortified - Pillar 2 m",
+				"Used in Fortified - Pillar 4 m",
+				"Used in Fortified - Roof 45",
+				"Used in Fortified - Roof 45 inside-corner",
+				"Used in Fortified - Roof 65",
+				"Used in Fortified - Roof 65 inside-corner",
+				"Used in Fortified - Roof corner",
+				"Used in Fortified - Stairs",
+				"Used in Fortified - Triangle ceiling",
+				"Used in Fortified - Triangle foundation",
+				"Used in Fortified - Triangle roof 45",
+				"Used in Fortified - Triangle roof 65",
+				"Used in Fortified - Wall 2x1",
+				"Used in Fortified - Wall 2x2",
+				"Used in Fortified - Wall 2x4",
+				"Used in Fortified - Wall top",
+				"Used in Fortified - Window 2x2",
+				"Used in Fortified - Window 2x4",
+				"Used in Griddle",
+				"Used in Grill",
+				"Used in Heavy crossbow",
+				"Used in Improved kiln",
+				"Used in Iron - Arrow",
+				"Used in Iron - Axe",
+				"Used in Iron - Battleaxe",
+				"Used in Iron - Bolt",
+				"Used in Iron - Brazier",
+				"Used in Iron - Breastplate",
+				"Used in Iron - Brigandine",
+				"Used in Iron - Buckler",
+				"Used in Iron - Chisel",
+				"Used in Iron - Fence",
+				"Used in Iron - Gate",
+				"Used in Iron - Gauntlets",
+				"Used in Iron - Greataxe",
+				"Used in Iron - Greatsword",
+				"Used in Iron - Greaves",
+				"Used in Iron - Halberd",
+				"Used in Iron - Hammer",
+				"Used in Iron - Hanging lantern",
+				"Used in Iron - Helm",
+				"Used in Iron - Hoe",
+				"Used in Iron - Knife",
+				"Used in Iron - Lamp post",
+				"Used in Iron - Logging axe",
+				"Used in Iron - Mace",
+				"Used in Iron - Mail chausses",
+				"Used in Iron - Mail coif",
+				"Used in Iron - Mail hauberk",
+				"Used in Iron - Mail shirt",
+				"Used in Iron - Oil lantern",
+				"Used in Iron - Pickaxe",
+				"Used in Iron - Pike",
+				"Used in Iron - Railing",
+				"Used in Iron - Rake",
+				"Used in Iron - Sabatons",
+				"Used in Iron - Saw",
+				"Used in Iron - Scythe",
+				"Used in Iron - Shield",
+				"Used in Iron - Shortsword",
+				"Used in Iron - Shovel",
+				"Used in Iron - Sickle",
+				"Used in Iron - Spear",
+				"Used in Iron - Sword",
+				"Used in Iron - Trident",
+				"Used in Iron - Warhammer",
+				"Used in Iron anvil",
+				"Used in Iron band",
+				"Used in Iron hinges",
+				"Used in Iron nails",
+				"Used in Iron window frame",
+				"Used in Master smithy",
+				"Used in Quenching trough",
+				"Used in Refined - Arched door",
+				"Used in Refined - Door",
+				"Used in Refined - Double arched door",
+				"Used in Refined - Double door",
+				"Used in Rivets",
+				"Used in Sawmill",
+				"Used in Sturdy - Arched door",
+				"Used in Sturdy - Door",
+				"Used in Sturdy - Double arched door",
+				"Used in Sturdy - Double door",
+				"Used in Superior - Arched door",
+				"Used in Superior - Door",
+				"Used in Superior - Double arched door",
+				"Used in Superior - Double door",
+				"Used in Torch pillar",
+				"Used in Torch stand",
+				"Used in Wall lantern",
+				"Used in War saddle",
+				"Used in Water barrel",
 				"Used anywhere an Iron ingot is: recipes, buildings and repairs"
 			],
 			"obtainable_now": true
@@ -6471,7 +7341,11 @@
 			"kind": "material",
 			"description": "A sweet orange root grown in a tilled bed.",
 			"how_to_get": [],
-			"used_for": [],
+			"used_for": [
+				"Used in Garden salad",
+				"Used in Garden stew",
+				"Used in Pickled vegetables"
+			],
 			"obtainable_now": true
 		},
 		"potato": {
@@ -6490,6 +7364,8 @@
 			"description": "A round root, good in stew.",
 			"how_to_get": [],
 			"used_for": [
+				"Used in Garden stew",
+				"Used in Pickled vegetables",
 				"Used in Seal stew",
 				"Used in Seal stew (cooking pot)",
 				"Used in Turnip mash"
@@ -6897,7 +7773,8 @@
 			"used_for": [
 				"Used in Boiled egg",
 				"Used in Egg and nettle fry",
-				"Used in Herb omelette"
+				"Used in Herb omelette",
+				"Used in Unbaked rose honey cake"
 			],
 			"obtainable_now": true
 		},
@@ -7162,6 +8039,8 @@
 			"used_for": [
 				"Used in Cabbage stew",
 				"Used in Cabbage stew (cooking pot)",
+				"Used in Garden stew",
+				"Used in Pickled vegetables",
 				"Used in Sauerkraut"
 			],
 			"obtainable_now": true
@@ -7175,8 +8054,12 @@
 				"Used in Cabbage stew",
 				"Used in Cabbage stew (cooking pot)",
 				"Used in Cactus fry",
+				"Used in Garden salad",
+				"Used in Garden stew",
 				"Used in Onion roast",
 				"Used in Pea soup",
+				"Used in Pickled vegetables",
+				"Used in Unbaked cheese loaf",
 				"Used in Unbaked fish pie"
 			],
 			"obtainable_now": true
@@ -7200,7 +8083,8 @@
 			"description": "A deep red root, sweet when roasted.",
 			"how_to_get": [],
 			"used_for": [
-				"Used in Beet roast"
+				"Used in Beet roast",
+				"Used in Pickled vegetables"
 			],
 			"obtainable_now": true
 		},
@@ -7549,9 +8433,9 @@
 		"hazelnut_butter": {
 			"name": "Hazelnut butter",
 			"kind": "food",
-			"description": "Hazelnuts ground to a rich paste.",
+			"description": "Roasted hazelnuts ground fine on the quern to a rich paste.",
 			"how_to_get": [
-				"Make at the Campfire pot: 3 Hazelnuts."
+				"Make at the Hand mill: 3 Roasted hazelnuts."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -7774,7 +8658,14 @@
 			"how_to_get": [
 				"Found in the world"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Fish soup",
+				"Used in Fishing bait (fish)",
+				"Used in Herb fish",
+				"Used in Juniper trout",
+				"Used in Salted fish",
+				"Used in Smoked fish"
+			],
 			"obtainable_now": true
 		},
 		"herring": {
@@ -7785,7 +8676,13 @@
 				"Found in the world"
 			],
 			"used_for": [
-				"Used in Lamp oil"
+				"Used in Fish soup",
+				"Used in Fishing bait (fish)",
+				"Used in Herb fish",
+				"Used in Juniper trout",
+				"Used in Lamp oil",
+				"Used in Salted fish",
+				"Used in Smoked fish"
 			],
 			"obtainable_now": true
 		},
@@ -7796,7 +8693,14 @@
 			"how_to_get": [
 				"Found in the world"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Fish soup",
+				"Used in Fishing bait (fish)",
+				"Used in Herb fish",
+				"Used in Juniper trout",
+				"Used in Salted fish",
+				"Used in Smoked fish"
+			],
 			"obtainable_now": true
 		},
 		"smelt": {
@@ -7806,7 +8710,14 @@
 			"how_to_get": [
 				"Found in the world"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Fish soup",
+				"Used in Fishing bait (fish)",
+				"Used in Herb fish",
+				"Used in Juniper trout",
+				"Used in Salted fish",
+				"Used in Smoked fish"
+			],
 			"obtainable_now": true
 		},
 		"eel": {
@@ -7816,7 +8727,14 @@
 			"how_to_get": [
 				"Found in the world"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Fish soup",
+				"Used in Fishing bait (fish)",
+				"Used in Herb fish",
+				"Used in Juniper trout",
+				"Used in Salted fish",
+				"Used in Smoked fish"
+			],
 			"obtainable_now": true
 		},
 		"cod": {
@@ -7826,7 +8744,14 @@
 			"how_to_get": [
 				"Found in the world"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Fish soup",
+				"Used in Fishing bait (fish)",
+				"Used in Herb fish",
+				"Used in Juniper trout",
+				"Used in Salted fish",
+				"Used in Smoked fish"
+			],
 			"obtainable_now": true
 		},
 		"radish": {
@@ -7837,7 +8762,9 @@
 				"Grown from seed in a tilled bed",
 				"Picked from wild radish"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Pickled vegetables"
+			],
 			"obtainable_now": true
 		},
 		"lettuce": {
@@ -7848,7 +8775,9 @@
 				"Grown from seed in a tilled bed",
 				"Picked from prickly lettuce"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Garden salad"
+			],
 			"obtainable_now": true
 		},
 		"radish_seeds": {
@@ -7885,6 +8814,9 @@
 				"Picked from a fruit tree in July"
 			],
 			"used_for": [
+				"Used in Baked apples",
+				"Used in Fruit juice",
+				"Used in Fruit leather",
 				"Used in Roasted early apples"
 			],
 			"obtainable_now": true
@@ -7897,6 +8829,9 @@
 				"Picked from a fruit tree in August"
 			],
 			"used_for": [
+				"Used in Baked apples",
+				"Used in Fruit juice",
+				"Used in Fruit leather",
 				"Used in Roasted summer apples"
 			],
 			"obtainable_now": true
@@ -7909,7 +8844,10 @@
 				"Picked from a fruit tree in September and October"
 			],
 			"used_for": [
+				"Used in Baked apples",
 				"Used in Dried apples",
+				"Used in Fruit juice",
+				"Used in Fruit leather",
 				"Used in Roasted autumn apples"
 			],
 			"obtainable_now": true
@@ -7922,6 +8860,9 @@
 				"Picked from a fruit tree late in the year"
 			],
 			"used_for": [
+				"Used in Baked apples",
+				"Used in Fruit juice",
+				"Used in Fruit leather",
 				"Used in Roasted keeping apples"
 			],
 			"obtainable_now": true
@@ -7935,6 +8876,9 @@
 			],
 			"used_for": [
 				"Used in Apple sauce",
+				"Used in Baked apples",
+				"Used in Fruit juice",
+				"Used in Fruit leather",
 				"Used in Roasted cooking apples",
 				"Used in Unbaked apple pie"
 			],
@@ -7948,6 +8892,7 @@
 				"Picked from a fruit tree in August"
 			],
 			"used_for": [
+				"Used in Fruit juice",
 				"Used in Roasted summer pears"
 			],
 			"obtainable_now": true
@@ -7960,6 +8905,7 @@
 				"Picked from a fruit tree in September and October"
 			],
 			"used_for": [
+				"Used in Fruit juice",
 				"Used in Roasted autumn pears",
 				"Used in Stewed pears"
 			],
@@ -7973,6 +8919,7 @@
 				"Picked from a fruit tree in November"
 			],
 			"used_for": [
+				"Used in Fruit juice",
 				"Used in Roasted winter pears"
 			],
 			"obtainable_now": true
@@ -7984,7 +8931,9 @@
 			"how_to_get": [
 				"Picked from sour cherry"
 			],
-			"used_for": [],
+			"used_for": [
+				"Used in Fruit juice"
+			],
 			"obtainable_now": true
 		},
 		"plums": {
@@ -7995,6 +8944,7 @@
 				"Picked from plum"
 			],
 			"used_for": [
+				"Used in Fruit juice",
 				"Used in Plum jam"
 			],
 			"obtainable_now": true
@@ -8027,6 +8977,7 @@
 				"Picked from damson"
 			],
 			"used_for": [
+				"Used in Fruit juice",
 				"Used in Preserved damsons"
 			],
 			"obtainable_now": true
@@ -8545,14 +9496,10 @@
 			"name": "Stewed berries",
 			"kind": "food",
 			"description": "Berries stewed in a pot with a splash of water. Sweeter than raw.",
-			"how_to_get": [
-				"Make at the Campfire pot: 3 Raspberries, 1 Water. Makes 2.",
-				"Make at the Campfire pot: 3 Blueberries, 1 Water. Makes 2.",
-				"Make at the Campfire pot: 3 Blackberries, 1 Water. Makes 2.",
-				"Make at the Campfire pot: 3 Strawberries, 1 Water. Makes 2."
-			],
+			"how_to_get": [],
 			"used_for": [],
-			"obtainable_now": true
+			"obtainable_now": false,
+			"status": "retired"
 		},
 		"wild_apples": {
 			"name": "Wild apples",
@@ -8562,6 +9509,9 @@
 				"Picked from wild apple sweet"
 			],
 			"used_for": [
+				"Used in Baked apples",
+				"Used in Fruit juice",
+				"Used in Fruit leather",
 				"Used in Roasted wild apples"
 			],
 			"obtainable_now": true
@@ -8991,6 +9941,7 @@
 				"Burned in a lit kiln, the way to make it in bulk: 100 from each log, 10 from a firewood, 5 from a stick; a Primitive kiln holds two logs' worth, an Improved four, an Advanced six"
 			],
 			"used_for": [
+				"Used in Clan map",
 				"Used in Storage sign"
 			],
 			"obtainable_now": true
@@ -11778,9 +12729,9 @@
 		"fruit_juice": {
 			"name": "Fruit juice",
 			"kind": "food",
-			"description": "Fresh fruit crushed with a little water. Quenches thirst and gives a little strength.",
+			"description": "Fresh fruit crushed and pressed. Quenches thirst and gives a little strength.",
 			"how_to_get": [
-				"Make at the Food preparation table: 3 Fruit, 1 Water."
+				"Make at the Food preparation table: 3 Fruit."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -11823,7 +12774,9 @@
 			"kind": "material",
 			"description": "A pale sweet root grown in a tilled bed. Frost makes it sweeter.",
 			"how_to_get": [],
-			"used_for": [],
+			"used_for": [
+				"Used in Pickled vegetables"
+			],
 			"obtainable_now": true
 		},
 		"parsnip_seeds": {
@@ -15593,21 +16546,131 @@
 			"used_for": [
 				"Used in Apothecary cabinet",
 				"Used in Bookcase",
+				"Used in Bottle and jar rack",
+				"Used in Crate",
 				"Used in Cupboard",
 				"Used in Dresser",
 				"Used in Fine - Bench",
 				"Used in Fine - Chair",
 				"Used in Fine - Table",
+				"Used in Good fish trap",
+				"Used in Good fishing rod",
 				"Used in Improved smelter",
 				"Used in Improved smithy",
+				"Used in Large gardening plot",
+				"Used in Leather - Bridle",
+				"Used in Medium gardening plot",
 				"Used in Ornate - Chair",
 				"Used in Ornate - Table",
+				"Used in Quality - Backpack",
 				"Used in Quality fish trap",
 				"Used in Quality fishing rod",
+				"Used in Raised cistern",
+				"Used in Refined - Arched doorway",
+				"Used in Refined - Bridge 10 m",
+				"Used in Refined - Bridge 20 m",
+				"Used in Refined - Bridge 5 m",
+				"Used in Refined - Ceiling",
+				"Used in Refined - Chicken coop",
+				"Used in Refined - Doorway",
+				"Used in Refined - Double arched doorway",
+				"Used in Refined - Double doorway",
+				"Used in Refined - Fence",
+				"Used in Refined - Foundation",
+				"Used in Refined - Gable 45",
+				"Used in Refined - Gable 65",
+				"Used in Refined - Gate",
+				"Used in Refined - Pillar 1 m",
+				"Used in Refined - Pillar 2 m",
+				"Used in Refined - Pillar 4 m",
+				"Used in Refined - Roof 45",
+				"Used in Refined - Roof 45 inside-corner",
+				"Used in Refined - Roof 65",
+				"Used in Refined - Roof 65 inside-corner",
+				"Used in Refined - Roof corner",
+				"Used in Refined - Stairs",
+				"Used in Refined - Triangle ceiling",
+				"Used in Refined - Triangle foundation",
+				"Used in Refined - Triangle roof 45",
+				"Used in Refined - Triangle roof 65",
+				"Used in Refined - Wall 2x1",
+				"Used in Refined - Wall 2x2",
+				"Used in Refined - Wall 2x4",
+				"Used in Refined - Window 2x2",
+				"Used in Refined - Window 2x4",
+				"Used in Rustic - Arched doorway",
+				"Used in Rustic - Barn doorway",
+				"Used in Rustic - Beam 12 m",
+				"Used in Rustic - Beam 2 m",
+				"Used in Rustic - Beam 4 m",
+				"Used in Rustic - Beam 8 m",
+				"Used in Rustic - Ceiling",
 				"Used in Rustic - Chair",
 				"Used in Rustic - Chest",
+				"Used in Rustic - Chicken coop",
+				"Used in Rustic - Doorway",
+				"Used in Rustic - Double arched doorway",
+				"Used in Rustic - Double doorway",
+				"Used in Rustic - Fence",
+				"Used in Rustic - Foundation",
+				"Used in Rustic - Gable 45",
+				"Used in Rustic - Gable 65",
+				"Used in Rustic - Gate",
+				"Used in Rustic - Pillar 1 m",
+				"Used in Rustic - Pillar 2 m",
+				"Used in Rustic - Pillar 4 m",
+				"Used in Rustic - Post 12 m",
+				"Used in Rustic - Post 2 m",
+				"Used in Rustic - Post 4 m",
+				"Used in Rustic - Post 8 m",
+				"Used in Rustic - Roof 45",
+				"Used in Rustic - Roof 45 inside-corner",
+				"Used in Rustic - Roof 65",
+				"Used in Rustic - Roof 65 inside-corner",
+				"Used in Rustic - Roof corner",
+				"Used in Rustic - Stairs",
+				"Used in Rustic - Steps",
 				"Used in Rustic - Table",
+				"Used in Rustic - Triangle ceiling",
+				"Used in Rustic - Triangle foundation",
+				"Used in Rustic - Triangle roof 45",
+				"Used in Rustic - Triangle roof 65",
+				"Used in Rustic - Wall 2x1",
+				"Used in Rustic - Wall 2x2",
+				"Used in Rustic - Wall 2x4",
+				"Used in Rustic - Window 2x2",
+				"Used in Rustic - Window 2x4",
+				"Used in Sales stall",
+				"Used in Small chest",
+				"Used in Small gardening plot",
 				"Used in Storage barrel",
+				"Used in Sturdy - Arched doorway",
+				"Used in Sturdy - Ceiling",
+				"Used in Sturdy - Chicken coop",
+				"Used in Sturdy - Doorway",
+				"Used in Sturdy - Double arched doorway",
+				"Used in Sturdy - Double doorway",
+				"Used in Sturdy - Fence",
+				"Used in Sturdy - Gable 45",
+				"Used in Sturdy - Gable 65",
+				"Used in Sturdy - Gate",
+				"Used in Sturdy - Pillar 1 m",
+				"Used in Sturdy - Pillar 2 m",
+				"Used in Sturdy - Pillar 4 m",
+				"Used in Sturdy - Roof 45",
+				"Used in Sturdy - Roof 45 inside-corner",
+				"Used in Sturdy - Roof 65",
+				"Used in Sturdy - Roof 65 inside-corner",
+				"Used in Sturdy - Roof corner",
+				"Used in Sturdy - Stairs",
+				"Used in Sturdy - Triangle ceiling",
+				"Used in Sturdy - Triangle roof 45",
+				"Used in Sturdy - Triangle roof 65",
+				"Used in Sturdy - Wall 2x1",
+				"Used in Sturdy - Wall 2x2",
+				"Used in Sturdy - Wall 2x4",
+				"Used in Sturdy - Window 2x2",
+				"Used in Sturdy - Window 2x4",
 				"Used in Superior - Arched doorway",
 				"Used in Superior - Ceiling",
 				"Used in Superior - Chicken coop",
@@ -15637,7 +16700,9 @@
 				"Used in Superior - Window 2x4",
 				"Used in Tool cabinet",
 				"Used in Wardrobe",
-				"Used in Warehouse desk"
+				"Used in Warehouse desk",
+				"Used in Window shutters 2x2",
+				"Used in Window shutters 2x4"
 			],
 			"obtainable_now": true
 		},

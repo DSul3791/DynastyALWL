@@ -1928,9 +1928,9 @@
    "size": 0.8
   },
   "wild_beehive": {
-   "shape": "mound",
+   "shape": "comb_hive",
    "color": "#c8963a",
-   "size": 1.6
+   "size": 1.0
   },
   "bee_smoker": {
    "shape": "pot",
@@ -2715,6 +2715,11 @@
    "color": "#8a8a8a",
    "size": 1.0
   },
+  "trophy_head": {
+   "shape": "chunk",
+   "color": "#7a5a3a",
+   "size": 1.2
+  },
   "claw": {
    "shape": "chunk",
    "color": "#8a8a8a",
@@ -2763,6 +2768,11 @@
   "crab_meat": {
    "shape": "chunk",
    "color": "#8a8a8a",
+   "size": 1.0
+  },
+  "snowball": {
+   "shape": "chunk",
+   "color": "#f2f4f8",
    "size": 1.0
   },
   "egg": {
@@ -3185,6 +3195,9 @@
    "color": "#8a8a8a",
    "size": 1.0
   },
+  "berry_jam": {"shape": "dish", "color": "#7a2040", "size": 1.0, "bits": ["pot"]},
+  "berry_pie": {"shape": "dish", "color": "#c89040", "size": 1.0, "bits": ["pie", "#8a2a4a"]},
+  "berry_tart": {"shape": "dish", "color": "#d8a050", "size": 0.8, "bits": ["pie", "#6a2a5a"]},
   "plum_jam": {
    "shape": "chunk",
    "color": "#8a8a8a",
@@ -5589,6 +5602,16 @@
   "unbaked_fish_pie": {"shape": "dish", "color": "#ece0c0", "size": 1.0, "bits": ["pie", "#e8d8b0"]},
   "unbaked_venison_pie": {"shape": "dish", "color": "#e8d8b0", "size": 1.0, "bits": ["pie", "#5a2a1c"]},
   "uncooked_sausages": {"shape": "dish", "color": "#c87070", "size": 1.0, "bits": ["links"]},
+  "unbaked_cheese_onion_bread": {"shape": "dish", "color": "#e8dcc0", "size": 1.0, "bits": ["dough", "#f0d060"]},
+  "unbaked_rose_honey_cake": {"shape": "dish", "color": "#f0e0d0", "size": 1.0, "bits": ["dough", "#e090a0"]},
+  "spring_greens": {"shape": "stew", "color": "#6a9a3a", "size": 1.2, "bits": ["#3f8a2a", "#9ac24a", "#2f6a22", "#f2e04a"]},
+  "shore_greens": {"shape": "stew", "color": "#5a8a4a", "size": 1.2, "bits": ["#3a7a3a", "#8ab04a", "#c8d8a0"]},
+  "garden_stew": {"shape": "stew", "color": "#b0703a", "size": 1.4, "bits": ["#f07f13", "#4f9a2c", "#f2e3b5", "#e8e0c8"]},
+  "cheese_onion_bread": {"shape": "loaf", "color": "#d8a850", "size": 1.0},
+  "hedgerow_cordial": {"shape": "bottle", "color": "#b0303a", "size": 0.8},
+  "rose_honey_cake": {"shape": "loaf", "color": "#e0a0a8", "size": 0.8},
+  "garden_salad": {"shape": "stew", "color": "#7ab04a", "size": 1.2, "bits": ["#4f9a2c", "#f07f13", "#e8e0c8", "#9ac24a"]},
+  "candied_angelica": {"shape": "cloth", "color": "#9ac24a", "size": 0.7},
   "uncooked_meat_skewers": {"shape": "skewer", "color": "#b04840", "size": 1.0},
   "uncooked_mushroom_skewers": {"shape": "skewer", "color": "#e8dcc8", "size": 1.0},
   "uncooked_crab_cakes": {"shape": "dish", "color": "#e0b090", "size": 1.0, "bits": ["cakes", "#e86a3a"]},
@@ -5885,6 +5908,11 @@
   "unripe_pomegranates": {
    "shape": "fruit",
    "color": "#a77a7a",
+   "size": 1.0
+  },
+  "apples": {
+   "shape": "fruit",
+   "color": "#b8302a",
    "size": 1.0
   }
  }

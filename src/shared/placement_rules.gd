@@ -14,7 +14,7 @@ const POT_FIRE_STATES := [1, 8, 9, 40]   # the small fires a campfire pot goes o
 const POT_ATTACH_M := 2.0
 const STATION_HEIGHT_M := 1.6       # PROVISIONAL (PL-3): how tall a station or piece of furniture counts when checked against the walls round it (data height_m wins)
 const SUPPORT_REACH_M := 0.6        # a station aimed this near a floor's top (above or below) stands on that floor
-const LINE_FREE := ["wall_torch", "torch_sconce", "improved_torch_sconce", "iron_wall_lantern", "antler_mount", "tusk_mount", "fish_mount", "sign", "storage_sign", "wooden_hanging_lantern", "iron_hanging_lantern", "chandelier", "hide_rug", "wool_rug"]   # hung on or set into a wall, hung from above, or flat on the floor (a mat in a doorway): free of _stands_in
+const LINE_FREE := ["wall_torch", "torch_sconce", "improved_torch_sconce", "iron_wall_lantern", "antler_mount", "tusk_mount", "fish_mount", "head_mount", "clan_map", "sign", "storage_sign", "wooden_hanging_lantern", "iron_hanging_lantern", "chandelier", "hide_rug", "wool_rug"]   # hung on or set into a wall, hung from above, or flat on the floor (a mat in a doorway): free of _stands_in
 const LINE_KINDS := ["wall", "fence", "railing"]   # piece_kinds that stand along a line (_in_line)
 const OVERLAP_SLACK_M := 0.05       # boxes that only touch (a chest on a floor, a bench against a wall) do not clash
 const BED_GAP_M := 0.9              # PROVISIONAL: a bed's or plot's square metre stays this far from another's (1 m beds; a turned one may overlap its neighbour's corner a little)
@@ -536,14 +536,15 @@ static func ceiling_on_pillars(cfg: Dictionary, spot: Vector3, rows: Array) -> A
 		var top: float = snappedf(float(row["pos"].y) + float(def.get("height_m", WALL_HEIGHT_M)), 0.001)
 
 		for corner in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
-			var at: Vector3 = Vector3(float(row["pos"].x) + corner.x * CEILING_HALF_M, top, float(row["pos"].z) + corner.y * CEILING_HALF_M)
+			var flat: Vector2 = world_of(row, (corner as Vector2) * CEILING_HALF_M)   # turned with the pillar, so with the building it stands on (QA #156)
+			var at: Vector3 = Vector3(flat.x, top, flat.y)
 			var d: float = Vector2(spot.x - at.x, spot.z - at.z).length()
 
 			if d >= ANCHOR_REACH_M or _floor_at(cfg, at, rows):
 				continue
 
 			if best.is_empty() or d < float(best[2]) - ANCHOR_TIE_M or (d <= float(best[2]) + ANCHOR_TIE_M and absf(at.y - spot.y) < absf((best[0] as Vector3).y - spot.y)):
-				best = [at, 0, d]
+				best = [at, posmod(int(round(float(row.get("yaw", 0.0)))), 90), d]   # a square cell: the pillar's turn within a quarter
 
 	return best
 

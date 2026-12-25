@@ -24,7 +24,7 @@ Numbers read from data/items/vitals.json, drops.json, spoilage.json, weights.jso
 ## What a new player can eat in the first hour, near the spawn (early summer)
 | Food | Where | kcal each | How many to fill the stomach (2400) | Notes |
 |---|---|---|---|---|
-| Raspberries, blueberries, strawberries | bushes (one E gives up to 150 per bush; scaled by plant size) | **4** (suffix "berries", was 90) | 600 berries | one bush of 150 = 600 kcal, about a quarter of a stomach (a snack); a berry weighs 4 g |
+| Raspberries, blueberries, strawberries | bushes (one E gives up to 150 per bush; scaled by plant size) | **4** (suffix "berries", was 90) | 600 berries | one bush of 150 = 600 kcal, about a quarter of a stomach (a snack); a raspberry weighs 2 g and a blueberry 0.5 g (R-ITEM-BERRY-WEIGHTS) |
 | Early summer apples | orchard near the spawn (30 to 80 per tree, 5 per press, limited by pack weight) | 110 | 22 apples | weight 0.15 kg each: 22 apples = 3.3 kg. Spoil in 72 game hours (3 real hours) |
 | Summer apples, summer pears, plums, sour cherries | orchard | 120, 105, 70, 75 | 20, 23, 34, 32 | spoil in 7, 4, 4 and 2 game days |
 | Crab apples, wild pears, cherries (wild) | forest trees | 120 (suffix "apples", "pears", "cherries") | 20 | autumn |

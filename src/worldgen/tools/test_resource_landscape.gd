@@ -369,10 +369,98 @@ func _init() -> void:
 	var rounded: ArrayMesh = OreRockLook.mesh_for(0.0, 0.05)
 	check(jagged != middle and rounded != middle and jagged.get_aabb().size.x > 0.4 and rounded.get_aabb().size.x > 0.4, "jagged and rounded rocks are their own meshes, about rock sized")
 
+	_hidden_veins(cfg, spawn, context, items)
 	_stage_two(all_cfg, cfg, spawn, context)
 	print("resource landscape: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
+
+# 9. Ore vein stage 3 (Dave 21 Dec 2026): hidden veins, 1 a km² in the rich layer and none by the coast, after the source veins (which keep their
+# ids and lines); their surface signs: an outcrop group at the head and a trail along the line, the same rocks every time.
+func _hidden_veins(cfg: Dictionary, spawn: Vector3, context: RefCounted, items) -> void:
+	var rows: Array = context.get("metal_veins")
+	var hidden: Array = rows.filter(func(v): return bool(v.get("hidden", false)))
+	var sources: Array = rows.filter(func(v): return not bool(v.get("hidden", false)))
+	var plain_cfg: Dictionary = cfg.duplicate(true)
+	plain_cfg.erase("hidden_veins")
+	var plain: RefCounted = island(plain_cfg, spawn)
+	check(sources.map(func(v): return int(v["id"])) == (plain.get("metal_veins") as Array).map(func(v): return int(v["id"])) and rows.find(hidden[0] if not hidden.is_empty() else {}) == sources.size(),
+		"the source veins are the same with hidden veins on, and the hidden ones come after them")
+	var rich_min: float = 1.0
+	var spread: bool = true
+
+	for v in hidden:
+		rich_min = minf(rich_min, float(context.call("rich_at", float(v["x"]), float(v["z"]))))
+
+		for w in rows.slice(0, rows.find(v)):
+			spread = spread and Vector2(float(v["x"]), float(v["z"])).distance_to(Vector2(float(w["x"]), float(w["z"]))) >= 200.0
+
+	print("hidden veins: %d (%s); least rich at a head %.2f" % [hidden.size(), str(hidden.map(func(v): return str(v["metal"]))), rich_min])
+	check(hidden.size() >= 5 and hidden.size() <= 60 and rich_min > 0.05 and spread, "hidden veins lie inland in the rich layer, about one a km², none within 200 m of another vein's start")
+	check(not (context.call("metal_veins_near", float(hidden[0]["x"]), float(hidden[0]["z"]), 1.0) as Array).filter(func(v): return int(v["id"]) == int(hidden[0]["id"])).is_empty(),
+		"metal_veins_near finds a hidden vein by its line (so mine digs and town finds take it)")
+
+	var h: Dictionary = hidden[0]
+	var signs: Callable = func() -> Array:
+		var out: Array = []
+
+		for id in items._items:
+			var it: Dictionary = items._items[id]
+
+			if it.has("boulder") and (int(it["scatter"]) & ItemsScript.SIGN_KEY) == ItemsScript.SIGN_KEY:
+				out.append([int(it["scatter"]), it["pos"], it["boulder"]])
+
+		out.sort_custom(func(a, b): return int(a[0]) < int(b[0]))
+		return out
+	var lay: Callable = func() -> void:
+		var head: Vector2 = Vector2(float(h["x"]), float(h["z"]))
+
+		for t in range(0, int(float(h["length"])) + 32, 16):
+			var p: Vector2 = head + (h["dir"] as Vector2) * float(t)
+
+			for dz in range(-1, 2):
+				for dx in range(-1, 2):
+					var c: Vector2i = Vector2i(floori(p.x / 32.0) + dx, floori(p.y / 32.0) + dz)
+
+					if not items.get_meta("laid", {}).has(c):
+						var laid: Dictionary = items.get_meta("laid", {})
+						laid[c] = true
+						items.set_meta("laid", laid)
+						items._lay_out_vein_signs(c, 32.0, items._cell_reads(c, 32.0))
+	lay.call()
+	var first: Array = signs.call()
+	var outcrop: Array = first.filter(func(r): return (int(r[0]) & 0xff) < 8 and ((int(r[0]) >> 8) & 0x3fffffff) == (int(h["id"]) & 0x3fffffff))
+	var trail: Array = first.filter(func(r): return (int(r[0]) & 0xff) >= 8 and ((int(r[0]) >> 8) & 0x3fffffff) == (int(h["id"]) & 0x3fffffff))
+	var near_head: bool = outcrop.all(func(r): return Vector2(r[1].x, r[1].z).distance_to(Vector2(float(h["x"]), float(h["z"]))) <= 6.01)
+	check(outcrop.size() >= 3 and near_head and first.all(func(r): return str(r[2].get("ore", "")) in ["iron", "copper", "tin"] and int(r[2].get("vein", 0)) == 1),
+		"a hidden vein shows a group of ore rocks at its head, drawn as rock with ore lines (%d)" % outcrop.size())
+	check(not trail.is_empty() and trail.all(func(r): return float(r[2]["radius"]) <= 1.2 + 0.001), "and a trail of smaller ore rocks along its line (%d)" % trail.size())
+
+	for r in first:
+		for id in items._items.keys():
+			if int(items._items[id].get("scatter", -1)) == int(r[0]):
+				items._items.erase(id)
+
+	items.set_meta("laid", {})
+	lay.call()
+	check(str(signs.call().map(func(r): return [r[0], r[1]])) == str(first.map(func(r): return [r[0], r[1]])), "laid out again: the same rocks in the same places")
+
+	# Stage 4: deposits, 1 for each 4 hidden veins (Dave Q2), on dry land; a dig inside one is inside the ore (the vein rules hold).
+	var pods: Array = context.get("ore_pods")
+	print("deposits: %d for %d hidden veins" % [pods.size(), hidden.size()])
+	check(pods.size() <= hidden.size() and pods.all(func(p): return float(p["a"]) >= 10.0 and float(p["b"]) >= 7.0 and float(p["thick"]) >= 3.0), "deposits are fewer than the hidden veins, flat ovals 20-40 m long")
+	var rich_pods: Dictionary = cfg.duplicate(true)
+	rich_pods["hidden_veins"]["pods"]["share"] = 1.0
+	var every: Array = island(rich_pods, spawn).get("ore_pods")
+	check(every.size() > pods.size() and every.size() <= hidden.size(), "with share 1 nearly every hidden vein's square has one (%d)" % every.size())
+	var pod: Dictionary = every[0] if not every.is_empty() else {}
+
+	if not pod.is_empty():
+		var top: float = maxf(ground(float(pod["x"]), float(pod["z"])), 0.5) - float(pod["top"])
+		var inside: float = items._mines._pod_gap(pod, Vector3(float(pod["x"]), top - 1.0, float(pod["z"])))
+		var above: float = items._mines._pod_gap(pod, Vector3(float(pod["x"]), top + 3.0, float(pod["z"])))
+		var aside: float = items._mines._pod_gap(pod, Vector3(float(pod["x"]) + 60.0, top - 1.0, float(pod["z"])))
+		check(inside < 0.0 and absf(above - 3.0) < 0.01 and aside > 30.0, "a deposit's gap: inside below its top (%.2f), 3 m above it (%.2f), far off to the side (%.1f)" % [inside, above, aside])
 
 # A server on the made-up island with a character "resource01" at `at` holding `tool_id` ("" none); `context` is its landscape.
 func server(dir_name: String, context: RefCounted, at: Vector3, tool_id: String, clear: bool = true):

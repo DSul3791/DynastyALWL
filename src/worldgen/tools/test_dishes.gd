@@ -107,7 +107,7 @@ func _init() -> void:
 	items._items[items._next_id] = {"number": items.table.number_of("food_preparation_table"), "count": 1, "pos": Vector3(-1.0, 10.0, -1.0), "left": 1.0e9, "struct": {"kind": "food_preparation_table", "yaw": 0.0}}
 
 	# The Grill, Cooking pot and Griddle (Dave 17 Nov 2026: "We dont use things like pots pans and griddles we use cooking stations").
-	for kind in ["grill", "cooking_pot", "griddle"]:
+	for kind in ["grill", "cooking_pot", "griddle", "quern"]:   # the quern grinds Hazelnut butter (R-FOOD-REAL-DISHES)
 		items._next_id += 1
 		items._items[items._next_id] = {"number": items.table.number_of(kind), "count": 1, "pos": Vector3(-1.0, 10.0, 1.0), "left": 1.0e9, "struct": {"kind": kind, "yaw": 0.0}}
 

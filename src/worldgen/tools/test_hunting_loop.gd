@@ -222,6 +222,11 @@ func _init() -> void:
 	check(elk_back.size() == 1 and absf(float(items._items[elk_back[0]]["left"]) - elk_life) < 60.0, "keeping its time left to rot")
 
 	if elk_back.size() == 1:
+		var heads: int = items.inventory_of(1).count_of(items.table.number_of("trophy_head"))
+
+		if heads > 0:
+			items.inventory_of(1).remove(items.table.number_of("trophy_head"), heads)   # the deer and boar heads (G10 slice 3) weigh 6 kg each: off the pack, so the meat count is not cut by the carry limit
+
 		var e0: Dictionary = counts(items, 1, parts)
 		cut(items, 1, elk_back[0], "stone_knife")
 		var e1: Dictionary = counts(items, 1, parts)

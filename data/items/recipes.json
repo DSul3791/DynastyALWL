@@ -1,6 +1,6 @@
 {
 	"note": "Hand crafts: at most two ingredient kinds, no station, a few seconds (DESIGN_IDEAS 5.3). Numbers are stable ids, never reused. craft_s is the time the client shows; amounts are tunable. 'keeps' lists tools or ingredients that must be in the pack but are not used up (the stone that sharpens a stick). Tiers: wooden, stone, later metal spears. 'known' true means every character knows it from day one. 'identify' lists herb items the crafter must have identified in inspection mode (client check until health and skills exist). station: the recipe is made only near that placed station (structures.json station, reach_m with 1 m grace on the server); station_level (default 1) is the lowest level of the station it needs. 'ready_age' (game hours, Mission 001 phase 6, master s3.14): a sealed batch at the Preserving jar; the whole queued count is made at once at age 0 and is Maturing (not eaten, used, sold or merged with a Ready stack) until its age reaches ready_age; its inputs must be at least half fresh.",
-	"next_number": 846,
+	"next_number": 860,
 	"hand_saw_balance": {
 		"note": "Master s2.3 item 1 (Dave [D1], Mission 001 phase 2a): a softwood or plain log gives 6 Planks and a hardwood log 4 Hardwood boards, at the sawmill and with the hand saw alike; hand sawing is four times slower. recipes.lumber / lumber_by_hand and hardwood_board / hardwood_board_by_hand must match this row (validate_items checks it); change the balance by editing this row and those recipes together.",
 		"sawmill": {"lumber_per_log": 6, "boards_per_log": 4, "craft_s": 6.0},
@@ -2442,7 +2442,7 @@
 			"known": true,
 			"station": "saw_mill"
 		},
-		"cook_berry_compote": {"number": 102, "name": "Berry compote", "category": "Food and drink", "needs": [["berries", 2], ["honeyspindle_nectar", 1]], "gives": ["berry_compote", 2], "craft_s": 6.0, "station": "campfire_pot", "known": true},
+		"cook_berry_compote": {"number": 102, "name": "Berry compote", "category": "Food and drink", "needs": [["berries", 100], ["honeyspindle_nectar", 1], ["water", 1]], "gives": ["berry_compote", 2], "craft_s": 6.0, "station": "campfire_pot", "known": true},
 		"cook_nut_paste": {
 			"number": 103,
 			"name": "Nut paste",
@@ -2515,7 +2515,7 @@
 			"category": "Food and drink",
 			"needs": [
 				[
-					"crab_apples",
+					"apples",
 					3
 				],
 				[
@@ -2587,12 +2587,12 @@
 			"category": "Food and drink",
 			"needs": [
 				[
-					"crab_apples",
+					"apples",
 					2
 				],
 				[
 					"cranberries",
-					1
+					30
 				],
 				[
 					"honeyspindle_nectar",
@@ -5316,7 +5316,7 @@
 			"category": "Food and drink",
 			"needs": [
 				[
-					"hazelnuts",
+					"hazelnuts_roasted",
 					3
 				]
 			],
@@ -5325,7 +5325,7 @@
 				1
 			],
 			"craft_s": 8.0,
-			"station": "campfire_pot",
+			"station": "quern",
 			"known": true
 		},
 		"cook_banana_fritter": {"number": 273, "name": "Banana fritter", "category": "Food and drink", "needs": [["banana_fritter_batter", 2]], "gives": ["banana_fritter", 2], "craft_s": 8.0, "station": "griddle", "known": true},
@@ -5456,6 +5456,7 @@
 				1
 			],
 			"craft_s": 20.0,
+			"station": "food_preparation_table",
 			"known": false,
 			"locked": true,
 			"note_locked": "Milk has no source yet (items.json milk is future: no tame animal gives it); locked until one does, so the recipe is not offered with an ingredient nobody can get."
@@ -5506,6 +5507,9 @@
 		"cook_apple_pie": {"number": 284, "name": "Apple pie", "category": "Food and drink", "needs": [["unbaked_apple_pie", 2]], "gives": ["apple_pie", 2], "craft_s": 14.0, "station": "oven", "known": true},
 		"cook_blueberry_jam": {"number": 813, "name": "Blueberry jam", "category": "Food and drink", "needs": [["blueberry_pulp", 4], ["honeyspindle_nectar", 1]], "gives": ["blueberry_jam", 2], "craft_s": 12.0, "station": "campfire_pot", "known": true},
 		"cook_blueberry_compote": {"number": 814, "name": "Blueberry compote", "category": "Food and drink", "needs": [["blueberry_pulp", 3], ["honeyspindle_nectar", 1]], "gives": ["blueberry_compote", 2], "craft_s": 6.0, "station": "campfire_pot", "known": true},
+		"cook_berry_jam": {"number": 857, "name": "Berry jam", "category": "Food and drink", "needs": [["berries", 150], ["honeyspindle_nectar", 1]], "gives": ["berry_jam", 2], "craft_s": 12.0, "station": "campfire_pot", "known": true},
+		"cook_berry_pie": {"number": 858, "name": "Berry pie", "category": "Food and drink", "needs": [["berries", 100], ["flour", 1], ["animal_fat", 1]], "gives": ["berry_pie", 2], "craft_s": 14.0, "station": "oven", "known": true},
+		"cook_berry_tart": {"number": 859, "name": "Berry tart", "category": "Food and drink", "needs": [["berries", 60], ["flour", 1], ["animal_fat", 1]], "gives": ["berry_tart", 3], "craft_s": 12.0, "station": "oven", "known": true},
 		"cook_plum_jam": {"number": 285, "name": "Plum jam", "category": "Food and drink", "needs": [["plums", 3], ["honeyspindle_nectar", 1]], "gives": ["plum_jam", 2], "craft_s": 12.0, "station": "campfire_pot", "known": true},
 		"cook_stewed_pears": {
 			"number": 286,
@@ -6042,12 +6046,16 @@
 		},
 		"stew_raspberries": {
 			"number": 306,
-			"name": "Stewed raspberries",
+			"name": "Raspberry compote",
 			"category": "Food and drink",
 			"needs": [
 				[
 					"raspberries",
-					3
+					100
+				],
+				[
+					"honeyspindle_nectar",
+					1
 				],
 				[
 					"water",
@@ -6055,21 +6063,27 @@
 				]
 			],
 			"gives": [
-				"stewed_berries",
+				"berry_compote",
 				2
 			],
 			"craft_s": 8.0,
 			"known": true,
-			"station": "campfire_pot"
+			"station": "campfire_pot",
+			"retired": true,
+			"note_retired": "Same as Berry compote (cook_berry_compote, any berries), so the craft list shows one row (review of #3046)."
 		},
 		"stew_blueberries": {
 			"number": 307,
-			"name": "Stewed blueberries",
+			"name": "Blueberry compote",
 			"category": "Food and drink",
 			"needs": [
 				[
 					"blueberries",
-					3
+					100
+				],
+				[
+					"honeyspindle_nectar",
+					1
 				],
 				[
 					"water",
@@ -6077,21 +6091,27 @@
 				]
 			],
 			"gives": [
-				"stewed_berries",
+				"berry_compote",
 				2
 			],
 			"craft_s": 8.0,
 			"known": true,
-			"station": "campfire_pot"
+			"station": "campfire_pot",
+			"retired": true,
+			"note_retired": "Same as Berry compote (cook_berry_compote, any berries), so the craft list shows one row (review of #3046)."
 		},
 		"stew_blackberries": {
 			"number": 308,
-			"name": "Stewed blackberries",
+			"name": "Blackberry compote",
 			"category": "Food and drink",
 			"needs": [
 				[
 					"blackberries",
-					3
+					100
+				],
+				[
+					"honeyspindle_nectar",
+					1
 				],
 				[
 					"water",
@@ -6099,21 +6119,27 @@
 				]
 			],
 			"gives": [
-				"stewed_berries",
+				"berry_compote",
 				2
 			],
 			"craft_s": 8.0,
 			"known": true,
-			"station": "campfire_pot"
+			"station": "campfire_pot",
+			"retired": true,
+			"note_retired": "Same as Berry compote (cook_berry_compote, any berries), so the craft list shows one row (review of #3046)."
 		},
 		"stew_strawberries": {
 			"number": 309,
-			"name": "Stewed strawberries",
+			"name": "Strawberry compote",
 			"category": "Food and drink",
 			"needs": [
 				[
 					"strawberries",
-					3
+					100
+				],
+				[
+					"honeyspindle_nectar",
+					1
 				],
 				[
 					"water",
@@ -6121,12 +6147,14 @@
 				]
 			],
 			"gives": [
-				"stewed_berries",
+				"berry_compote",
 				2
 			],
 			"craft_s": 8.0,
 			"known": true,
-			"station": "campfire_pot"
+			"station": "campfire_pot",
+			"retired": true,
+			"note_retired": "Same as Berry compote (cook_berry_compote, any berries), so the craft list shows one row (review of #3046)."
 		},
 		"boil_eggs": {
 			"number": 310,
@@ -7336,7 +7364,7 @@
 		"steel_chisel": {"number": 373, "name": "Steel - Chisel", "category": "Tools", "needs": [["steel_ingot", 1], ["stick", 1]], "gives": ["steel_chisel", 1], "craft_s": 20.0, "known": true, "station": "brick_forge", "station_level": 3},
 		"cook_meat_skewer": {"number": 374, "name": "Meat skewer", "category": "Food and drink", "needs": [["uncooked_meat_skewers", 2]], "gives": ["meat_skewer", 2], "craft_s": 8.0, "station": "campfire", "known": true},
 		"cook_sausage": {"number": 375, "name": "Sausage", "category": "Food and drink", "needs": [["uncooked_sausages", 2]], "gives": ["sausage", 2], "craft_s": 12.0, "station": "campfire_pot", "known": true},
-		"fruit_juice": {"number": 376, "name": "Fruit juice", "category": "Food and drink", "needs": [["fruit", 3], ["water", 1]], "gives": ["fruit_juice", 1], "craft_s": 4.0, "known": true, "station": "food_preparation_table"},
+		"fruit_juice": {"number": 376, "name": "Fruit juice", "category": "Food and drink", "needs": [["fruit", 3]], "gives": ["fruit_juice", 1], "craft_s": 4.0, "known": true, "station": "food_preparation_table"},
 		"mortar_pestle": {
 			"number": 377,
 			"name": "Mortar and pestle",
@@ -8686,6 +8714,17 @@
 		"bee_smoker_dark": {"number": 831, "name": "Bee smoker", "category": "Tools", "needs": [["clay_pot", 1], ["bark", 2], ["twine", 2]], "gives": ["bee_smoker_dark", 1], "craft_s": 6.0, "known": true, "note": "Dave 18 Dec 2026 (wild bees, thread \"Add wild bees and beehives\"): a clay pot with a bark bellows; by hand. Cost is Claude's pick."},
 		"iron_window_frame": {"number": 838, "name": "Iron window frame", "category": "Materials", "needs": [["iron_ingot", 3]], "gives": ["iron_window_frame", 1], "craft_s": 30.0, "known": true, "station": "brick_forge", "note": "Dave 18 Dec 2026 (QA #181 greenhouses, thread \"Add glass windows and glass roofs\"): \"they would require iron frames be made\". At any smithy, as the other iron work; cost is Claude's pick."},
 		"metal_window": {"number": 839, "name": "Metal window", "category": "Materials", "needs": [["iron_window_frame", 1], ["glass_pane", 4]], "gives": ["metal_window", 1], "craft_s": 10.0, "known": true, "note": "Dave 18 Dec 2026 (QA #181 greenhouses, thread \"Add glass windows and glass roofs\"): \"put the metal window frame together with glass panes to create metal window\". By hand; 4 panes is Claude's pick."},
-		"beeswax_candle": {"number": 840, "name": "Beeswax - Candle", "category": "Containers and furniture", "needs": [["beeswax", 1], ["plant_fibre", 1]], "gives": ["candle", 3], "craft_s": 8.0, "known": true, "note": "QA #147 (Dave yes 19 Dec 2026): the same Candle as the tallow recipe (277), from hive wax."}
+		"beeswax_candle": {"number": 840, "name": "Beeswax - Candle", "category": "Containers and furniture", "needs": [["beeswax", 1], ["plant_fibre", 1]], "gives": ["candle", 3], "craft_s": 8.0, "known": true, "note": "QA #147 (Dave yes 19 Dec 2026): the same Candle as the tallow recipe (277), from hive wax."},
+		"cook_spring_greens": {"number": 846, "name": "Spring greens", "category": "Food and drink", "needs": [["dandelion_leaves", 2], ["sorrel_leaves", 2], ["wild_garlic_leaves", 1]], "gives": ["spring_greens", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
+		"cook_shore_greens": {"number": 847, "name": "Shore greens", "category": "Food and drink", "needs": [["samphire", 2], ["brinebells", 2], ["animal_fat", 1]], "gives": ["shore_greens", 2], "craft_s": 6.0, "station": "griddle", "known": true},
+		"cook_shore_greens_campfire_pot": {"number": 848, "name": "Shore greens (pot)", "category": "Food and drink", "needs": [["samphire", 2], ["brinebells", 2], ["animal_fat", 1]], "gives": ["shore_greens", 2], "craft_s": 6.0, "station": "campfire_pot", "known": true},
+		"cook_garden_stew": {"number": 849, "name": "Garden stew", "category": "Food and drink", "needs": [["carrot", 2], ["cabbage", 1], ["onion", 1], ["turnip", 1], ["water", 1]], "gives": ["garden_stew", 3], "craft_s": 12.0, "station": "campfire_pot", "known": true},
+		"prep_cheese_onion_bread": {"number": 850, "name": "Unbaked cheese loaf", "category": "Food and drink", "needs": [["flour", 2], ["cheese", 1], ["onion", 1], ["water", 1]], "gives": ["unbaked_cheese_onion_bread", 3], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
+		"cook_cheese_onion_bread": {"number": 851, "name": "Cheese and onion bread", "category": "Food and drink", "needs": [["unbaked_cheese_onion_bread", 3]], "gives": ["cheese_onion_bread", 3], "craft_s": 10.0, "station": "clay_hearth", "known": true},
+		"cook_hedgerow_cordial": {"number": 852, "name": "Hedgerow cordial", "category": "Food and drink", "needs": [["rose_hips", 6], ["hawthorn_blossom", 2], ["honeyspindle_nectar", 1], ["water", 1]], "gives": ["hedgerow_cordial", 3], "craft_s": 8.0, "station": "campfire_pot", "known": true},
+		"prep_rose_honey_cake": {"number": 853, "name": "Unbaked rose honey cake", "category": "Food and drink", "needs": [["flour", 1], ["rose_petals", 3], ["honeyspindle_nectar", 1], ["egg", 2]], "gives": ["unbaked_rose_honey_cake", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
+		"cook_rose_honey_cake": {"number": 854, "name": "Rose honey cake", "category": "Food and drink", "needs": [["unbaked_rose_honey_cake", 2]], "gives": ["rose_honey_cake", 2], "craft_s": 14.0, "station": "oven", "known": true},
+		"cook_garden_salad": {"number": 855, "name": "Garden salad", "category": "Food and drink", "needs": [["lettuce", 3], ["carrot", 1], ["onion", 1]], "gives": ["garden_salad", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
+		"cook_candied_angelica": {"number": 856, "name": "Candied angelica", "category": "Food and drink", "needs": [["angelica_stems", 4], ["honeyspindle_nectar", 1], ["water", 1]], "gives": ["candied_angelica", 2], "craft_s": 8.0, "station": "campfire_pot", "known": true}
 	}
 }

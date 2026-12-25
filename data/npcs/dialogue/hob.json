@@ -242,6 +242,23 @@
 					"goto": "dog"
 				},
 				{
+					"text": "Where could I sell for more?",
+					"goto": "port_news"
+				},
+				{
+					"text": "Anything else?",
+					"goto": "again"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"port_news": {
+			"text": "Corwin has a landing on the island north, over the sea. He pays more than I do. Take a boat, and drop anchor in a storm.",
+			"choices": [
+				{
 					"text": "Anything else?",
 					"goto": "again"
 				},

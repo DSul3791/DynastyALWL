@@ -1136,6 +1136,17 @@ func _init() -> void:
 	days(1)
 	check(int(items._crops[key]["wet"]) == 1, "water poured makes the next game day wet")
 
+	# QA #213: a jug in hand pours only itself (the pack's other water stays), and the notice says how much went in.
+	give("clay_jug", 1)
+	var jug: int = slot_of("clay_jug")
+	items.inventory_of(1).wear[jug] = 2000
+	items.inventory_of(1).wear[slot_of("bucket")] = 8000
+	items._plot_water[key] = [20.0, clock[0]]
+	notes.clear()
+	check(items.water_bed(1, items.inventory_of(1), bed, jug) and absf(items.plot_moisture(items._items[bed]["pos"]) - 28.0) < 0.01, "a 2 L jug on a dry 1 m bed adds 8 percent (%.1f)" % items.plot_moisture(items._items[bed]["pos"]))
+	check(items.inventory_of(1).wear[jug] == 0 and items.inventory_of(1).wear[slot_of("bucket")] == 8000, "only the jug in hand is poured; the bucket in the pack stays full")
+	check(notes.any(func(t): return str(t).contains("pour 2 L") and str(t).contains("28%")), "the notice says 2 L went in and the soil is 28 percent wet (%s)" % str(notes))
+
 	_moisture_checks(bed)
 	_route_checks(bed, crops)
 	_plot_takedown_checks()

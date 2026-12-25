@@ -104,9 +104,11 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUNT-PIT-KITS": ["test_pit_trap"],
     "R-RES-MINE-SHAFTS": ["test_mine_shaft"],
     "R-NPC-TOWN-GATHERER": ["test_town"],
+    "R-RES-TOWN-DIG-PITS": ["test_town"],
     "R-RES-LOG-PILES": ["test_log_piles"],
     "R-NPC-TOWN-STORES": ["test_log_piles", "test_trade", "test_town"],
     "R-NPC-TOWN-DAYS-OFF": ["test_town"],
+    "R-NPC-SAME-RULES": ["test_town", "test_town_founding_items"],
     "R-RES-COPPER-TIN": ["test_resource_landscape", "test_copper_rocks"],
     "R-PLAYER-CRAWL": ["test_crawl", "test_crawl_server", "test_animal_senses", "test_remote_players"],
     "R-CLOTH-STEALTH-GEAR": ["test_stealth_gear"],
@@ -283,6 +285,14 @@ def seeds():
     for iid in found:
         check("R-ITEM-WEIGHTS", iid in by_id, f"{iid} has its own real-world weight (not the default)")
         check("R-ITEM-WEIGHTS", float(by_id.get(iid, 0.0)) <= 1.0, f"{iid} weighs no more than a coconut ({by_id.get(iid)} kg)")
+
+
+def berry_weights():
+    """R-ITEM-BERRY-WEIGHTS: a blueberry weighs 0.5 g; a raspberry and the berries built like it (blackberry, cloudberry) 2 g."""
+    by_id = data("data/items/weights.json")["by_id"]
+    check("R-ITEM-BERRY-WEIGHTS", abs(float(by_id.get("blueberries", 0)) - 0.0005) < 1e-9, f"a blueberry weighs 0.5 g ({by_id.get('blueberries')} kg)")
+    for iid in ("raspberries", "blackberries", "cloudberries"):
+        check("R-ITEM-BERRY-WEIGHTS", abs(float(by_id.get(iid, 0)) - 0.002) < 1e-9, f"one of {iid} weighs 2 g ({by_id.get(iid)} kg)")
 
 
 def names_and_storage():
@@ -1381,6 +1391,11 @@ def trade_shelf_min():
     hob = data("data/npcs/shops.json")["hob"]
     low = sorted(i for i, r in hob.get("stock_rules", {}).items() if int(r[0]) < 4)
     check("R-TRADE-SHELF-MIN", not low and "simple_backpack" in hob["stock"], f"Hob's own rows hold at least 4 and he sells the Simple backpack (below 4: {low})")
+    items = data("data/items/items.json")
+    items = items.get("items", items)
+    live = {i for i, r in items.items() if isinstance(r, dict) and not r.get("retired")} | {i for i, r in data("data/items/gathered.json").get("items", {}).items() if isinstance(r, dict) and not r.get("retired")}
+    dead = sorted(f"{k}:{i}" for k, v in data("data/npcs/shops.json").items() if isinstance(v, dict) for i in v.get("stock", []) if i not in live)
+    check("R-TRADE-SHELF-MIN", not dead, f"every item a trader stocks is a live item, not retired or missing (#3007; found: {dead})")
     trade = data("data/items/coins.json")["trade"]
     check("R-TRADE-SHELF-MIN", float(trade["min_sell"]) > float(trade["max_buy"]), "the floor changes no price: his asking floor stays above his paying cap (min_sell > max_buy)")
 
@@ -2134,15 +2149,19 @@ def town_build_order():
     """R-NPC-TOWN-BUILD-ORDER (Dave 22 Dec 2026): what a town works needs is built before it; the build order ladder in town.json, and a saved
     town's build orders take the new prios on load."""
     works = data("data/npcs/town.json")["works"]
-    p = {w: int(works[w]["prio"]) for w in ("wagon", "town_hall", "inn", "sawmill", "blacksmith", "kiln", "smelter", "pavilion", "warehouse", "blacksmithy", "improved_smelter", "gatherer_shop", "hunter_shop", "butcher_shop", "baker_shop", "temple", "job_board")}
+    listed = {str(r[0]): int(r[1]) for r in data("data/npcs/town.json").get("town_list", {}).get("rows", [])}   # the starter-town list sets the prios at load (TOWN_PLAN_REVIEW.md problem 8, 24 Dec 2026)
+    rows = [int(r[1]) for r in data("data/npcs/town.json").get("town_list", {}).get("rows", [])]
+    p = {w: listed.get(w, int(works[w]["prio"])) for w in ("wagon", "town_hall", "inn", "sawmill", "blacksmith", "kiln", "smelter", "pavilion", "warehouse", "blacksmithy", "improved_smelter", "gatherer_shop", "hunter_shop", "butcher_shop", "baker_shop", "temple", "job_board")}
     ladder = p["wagon"] < p["town_hall"] - 5 and p["inn"] < p["sawmill"] < p["warehouse"] - 5 < p["warehouse"] < p["blacksmith"] - 5 < p["blacksmith"] < p["kiln"] < p["smelter"] < p["pavilion"] - 5 \
-        and p["pavilion"] < p["blacksmithy"] < p["improved_smelter"] < p["gatherer_shop"] - 5 < p["gatherer_shop"] < p["hunter_shop"] < p["butcher_shop"] < p["baker_shop"] < p["temple"] - 5 < p["temple"] < 500 and p["baker_shop"] < p["job_board"] - 5 < p["job_board"] < 500   # the temple (G6) unlocks nothing: after the trades, before logging
+        and p["warehouse"] < p["gatherer_shop"] - 5 < p["gatherer_shop"] < p["blacksmith"] - 5 \
+        and p["pavilion"] < p["blacksmithy"] < p["improved_smelter"] < p["hunter_shop"] < p["butcher_shop"] < p["baker_shop"] < p["temple"] - 5 < p["temple"] < 500 and p["baker_shop"] < p["job_board"] - 5 < p["job_board"] < 500   # the temple (G6) unlocks nothing: after the trades, before logging
     farm = data("data/npcs/town.json")["farm"]
-    ladder = ladder and p["improved_smelter"] < int(farm["prio"]) - 5 and all(w in p for w in farm["after_works"])   # the farm's field after the works it needs (trade stage T3a)
+    ladder = ladder and all(rows[i] < rows[i + 1] for i in range(len(rows) - 1))   # the list's prios rise down the list
+    ladder = ladder and p["improved_smelter"] < listed.get("farm", int(farm["prio"])) - 5 and all(w in p for w in farm["after_works"])   # the farm's field after the works it needs (trade stage T3a)
     if "farmhouse" in works:   # the farmstead (T3c, T3e): the farmhouse, its barn, then the fence and root cellar
-        ladder = ladder and int(farm["prio"]) < int(works["farmhouse"]["prio"]) < int(works["barn"]["prio"]) < int(farm["farmstead"]["prio"])
+        ladder = ladder and listed.get("farm", int(farm["prio"])) < int(works["farmhouse"]["prio"]) < int(works["barn"]["prio"]) < int(farm["farmstead"]["prio"])
     src = (ROOT / "src/stream/server_town.gd").read_text(encoding="utf-8")
-    check("R-NPC-TOWN-BUILD-ORDER", ladder and "_works_prio(t, job)" in src, f"wagon, hall, inn, sawmill, warehouse, smithy, kiln, smelter, pavilion, iron tier, trade shops, temple, job board ({p})")
+    check("R-NPC-TOWN-BUILD-ORDER", ladder and "_works_prio(t, job)" in src, f"wagon, hall, inn, sawmill, warehouse, gatherer's shop (its lot needs the warehouse lot; coordinator 24 Dec 2026), smithy, kiln, smelter, pavilion, iron tier, other trade shops, temple, job board ({p})")
 
 
 def town_stores():
@@ -2166,15 +2185,24 @@ def town_days_off():
     check("R-NPC-TOWN-DAYS-OFF", "town_work.trade_closed(str(npc_id))" in server, "the trade refusal asks ServerTown.trade_closed, so a town shop does not trade on a day off")
 
 
+def town_roads():
+    """R-NPC-TOWN-ROADS (Dave 24 Dec 2026): the fresh water road and the rock road come first; roads keep 15 m from water."""
+    src = (ROOT / "src/stream/server_town.gd").read_text(encoding="utf-8")
+    m = re.search(r'const ROAD_ORDER := \[([^\]]*)\]', src)
+    order = [x.strip().strip('"') for x in m.group(1).split(",")] if m else []
+    check("R-NPC-TOWN-ROADS", order[:2] == ["fresh", "mountain"], f"server_town ROAD_ORDER starts with River Rd and the rock road ({order})")
+    check("R-NPC-TOWN-ROADS", float(data("data/npcs/town.json")["roads"].get("water_clear_m", 0)) >= 15.0, "town.json roads water_clear_m keeps roads 15 m or more from the water")
+
+
 def main():
-    steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds,
+    steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds, "R-ITEM-BERRY-WEIGHTS": berry_weights,
              "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
              "R-FLORA-WITNESS-GLOW": witness_glow, "R-PLAYER-CRAWL": stealth, "R-HUNT-DEAD-NAME": dead_names, "R-HUNT-SIGN-SOUND": sign_sound, "R-CORE-PASS-OUT": pass_out,
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-STRIDE": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-TEAM-LESSONS": lessons_block, "R-ITEM-IRON-LOOK": iron_look,
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-FLORA-SOFTWOOD-HILLS": softwood_hills, "R-BUILD-ROOF-COVER-DOWN": roof_cover_down, "R-BUILD-BLUEPRINT-ORDER": blueprint_order, "R-BUILD-STAIR-TOP": stair_top, "R-BUILD-SNAP-TOGGLE": snap_toggle, "R-BUILD-ROOM-SMOKE": room_smoke, "R-BUILD-GLASS-WINDOWS": glass_windows, "R-BUILD-FIREPLACE-FIRE": fireplace_chimney, "R-BUILD-SAVED-PLANS": saved_plans, "R-BUILD-TIER-MATERIALS": tier_materials, "R-FARM-PLANT-NO-LIMIT": plant_no_limit, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SKILLS-ATHLETICS": athletics_physical, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-BARN-DOORS": barn_doors, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-TRADE-BEAST-MASTER": beast_master, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-IN-WATER": build_in_water, "R-BUILD-SAWMILL-BASE": sawmill_base, "R-BUILD-FOUNDATION-SLOPE": foundation_slope, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-ITEM-DECONSTRUCT": deconstruct, "R-UI-SCALE": ui_scale, "R-UI-NO-ADMIN-KEYS": no_admin_keys, "R-BUILD-KNIFE-SMALL": knife_small, "R-BUILD-BARREL-HAMMER": barrel_hammer, "R-UI-SCREENSHOTS": screenshots, "R-ITEM-PICKUP-100": pickup_100, "R-CREATURE-DRAGON-TALK": dragon_talk, "R-COMFORT-REST": comfort_rest, "R-NPC-CAMP-WAGONS": camp_wagons, "R-NPC-TOWN-BUILD-ORDER": town_build_order, "R-NPC-TOWN-STORES": town_stores, "R-NPC-TOWN-DAYS-OFF": town_days_off, "R-FISH-RIVER-NET": river_net, "R-FISH-TRAP-ROPE": trap_rope, "R-FISH-TRAP-SHELLFISH": trap_shellfish, "R-BUILD-WALL-SIZES": wall_sizes, "R-ITEM-CRAFT-QUALITY": craft_quality, "R-CRAFT-SAWMILL-WHEEL": sawmill_wheel, "R-ANIMAL-LOG-SKID": log_skid, "R-FARM-BLUEBERRY": blueberry_bush, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-BARN-DOORS": barn_doors, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-TRADE-BEAST-MASTER": beast_master, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-IN-WATER": build_in_water, "R-BUILD-SAWMILL-BASE": sawmill_base, "R-BUILD-FOUNDATION-SLOPE": foundation_slope, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-ITEM-DECONSTRUCT": deconstruct, "R-UI-SCALE": ui_scale, "R-UI-NO-ADMIN-KEYS": no_admin_keys, "R-BUILD-KNIFE-SMALL": knife_small, "R-BUILD-BARREL-HAMMER": barrel_hammer, "R-UI-SCREENSHOTS": screenshots, "R-ITEM-PICKUP-100": pickup_100, "R-CREATURE-DRAGON-TALK": dragon_talk, "R-COMFORT-REST": comfort_rest, "R-NPC-CAMP-WAGONS": camp_wagons, "R-NPC-TOWN-BUILD-ORDER": town_build_order, "R-NPC-TOWN-STORES": town_stores, "R-NPC-TOWN-DAYS-OFF": town_days_off, "R-NPC-TOWN-ROADS": town_roads, "R-FISH-RIVER-NET": river_net, "R-FISH-TRAP-ROPE": trap_rope, "R-FISH-TRAP-SHELLFISH": trap_shellfish, "R-BUILD-WALL-SIZES": wall_sizes, "R-ITEM-CRAFT-QUALITY": craft_quality, "R-CRAFT-SAWMILL-WHEEL": sawmill_wheel, "R-ANIMAL-LOG-SKID": log_skid, "R-FARM-BLUEBERRY": blueberry_bush, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose, "R-ITEM-NO-HORN-PANES": lanterns, "R-ITEM-HAND-LANTERNS": lanterns, "R-UI-FAVOURITE": favourites, "R-UI-NAME-STORAGE": name_storage, "R-SKILLS-TITLES": skill_titles, "R-TRADE-SALES-STALL": sales_stall,
              "R-ASSET-NO-REMAKE": no_remake, "R-CHAR-STYLES": player_styles, "R-CHAR-HAIR-STYLES": hair_any_body, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-COMBAT-SWORD": sword, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-CTRL-PICKUP-RETICLE": pickup_reticle, "R-CTRL-GATHER-FROM-VIEW": gather_from_view, "R-HAUL-NO-BREAKAWAY": haul_no_breakaway, "R-BUILD-ROOF-65": roofs,

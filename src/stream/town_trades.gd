@@ -96,6 +96,7 @@ static func town_sell(town, t: Dictionary, rec: Dictionary, item: String, n: int
 	town._yard_goods(t, str(town.items.town_item_number(item)), n)
 	var pay: int = mini(floori(_value(town, item) * float(n)), maxi(int(t.get("funds_copper", 0)) - town._wages_a_day(t), 0))   # never the next day's wages
 	t["funds_copper"] = int(t.get("funds_copper", 0)) - pay
+	town._book(t, "buy", item, n, str(rec.get("name", rec.get("id", ""))), -pay)   # Tom's ledger: the town buys a tradesperson's goods (#3070)
 	purse_add(rec, pay)
 	return pay
 
@@ -105,6 +106,7 @@ static func town_buy(town, t: Dictionary, rec: Dictionary, item: String, n: int)
 	var got: int = town._yard_take(t, item, n)
 	var cost: int = ceili(_value(town, item) * float(got) * float(town.cfg.get("trades", {}).get("markup", 1.2))) if got > 0 else 0   # on the total: seeds sold by the thousand
 	t["funds_copper"] = int(t.get("funds_copper", 0)) + cost
+	town._book(t, "sale", item, got, str(rec.get("name", rec.get("id", ""))), cost)   # Tom's ledger: town stock sold to a tradesperson (#3070)
 	purse_add(rec, -cost)
 	return got
 
@@ -210,26 +212,36 @@ static func station_up(town, t: Dictionary, station: String) -> bool:
 	return false
 
 
-# Fuel for one fire bake (review #2828): the baker's fire left from its last log (t.bake_fuel batches), else one yard log
-# (trades.bake_log_batches batches), else one spare camp stick (one batch). False: no fuel, nothing taken.
-static func _bake_fuel_take(town, t: Dictionary) -> bool:
+# Fuel for one fire bake (review #2828): the baker's fire left from its last log (t.bake_fuel batches), else the log she carried in
+# (job.hold "log", trades.bake_log_batches batches), else one spare camp stick (one batch). False: no fuel, nothing taken.
+static func _bake_fuel_take(town, t: Dictionary, job: Dictionary) -> bool:
 	if int(t.get("bake_fuel", 0)) > 0:
 		t["bake_fuel"] = int(t["bake_fuel"]) - 1
 		return true
 
-	var kind: String = town._inn_yard_log(t)
+	var hold: Dictionary = job.get("hold", {})
 
-	if kind != "" and int((town.items.crew_pile_take(int(t["yard"]["piles"][kind]), str(t["id"]), 1) as Array)[1]) > 0:
+	if int(hold.get("log", 0)) > 0:
+		hold["log"] = int(hold["log"]) - 1
 		t["bake_fuel"] = int(town.cfg.get("trades", {}).get("bake_log_batches", 4)) - 1
 		return true
 
 	return town._camp_has(t, "stick") > town._sticks_kept(t) and town._camp_take(t, "stick", 1) > 0
 
 
+# NPC same rules (Dave 23 Dec 2026: no goods out of the air): the baker works only from what she holds (job "hold"). Her inputs, and a yard
+# log for a cold hearth or oven, are fetched in person (job "smith_fetch", the smith's carry: server_town _smith_go, _smith_arrive); what she
+# makes she carries to its goods pile on the yard. shortcut: a spare camp stick for the fire is still taken from the camp from afar;
+# inputs she fetched for a bake no longer wanted stay in her hands until a bake uses them.
 static func bake_step(town, t: Dictionary, job: Dictionary) -> bool:
+	if job.has("go"):   # at the spot she walked to
+		town._smith_arrive(t, job)
+		return false
+
 	var tc: Dictionary = town.cfg.get("trades", {})
 	var free: Array = tc.get("free", ["water"])
 	var wanted: Array = []
+	var hold: Dictionary = job.get("hold", {})
 
 	for rid in tc.get("bake", []):
 		var r: Dictionary = recipe(str(rid))
@@ -243,31 +255,54 @@ static func bake_step(town, t: Dictionary, job: Dictionary) -> bool:
 			continue   # enough of it on the larder piles
 
 		var short: bool = false
+		var away: Dictionary = {}
 
 		for need in r["needs"]:
 			var nid: String = str(need[0])
 
-			if not free.has(nid) and int(job.get("stock", {}).get(nid, 0)) + town._yard_count(t, nid) < int(need[1]):
+			if free.has(nid):
+				continue
+
+			var held: int = int(hold.get(nid, 0))
+
+			if held + int(job.get("stock", {}).get(nid, 0)) + town._yard_count(t, nid) < int(need[1]):
 				short = true
 
 				if (tc.get("bake_buy", []) as Array).has(nid) and not wanted.any(func(w): return str(w[0]) == nid):
 					wanted.append([nid, int(need[1])])   # Tom buys only bake_buy (flour, when no seeds are left); the rest she makes, or waits for the gatherer and the butcher
+			elif held < int(need[1]):
+				away[nid] = int(need[1]) - held
 
 		if short:
 			continue
 
 		var fire: bool = (tc.get("bake_fires", ["clay_hearth", "oven"]) as Array).has(str(r.get("station", "")))
+		var log_in: bool = int(t.get("bake_fuel", 0)) > 0 or int(hold.get("log", 0)) > 0
 
-		if fire and not _bake_fuel_take(town, t):
-			continue   # the hearth and the oven burn yard logs (design 8: "All: the fires burn yard logs"); none: no fire bake
+		if fire and not log_in:
+			if not town._smith_spot(t, job, "log").is_empty():
+				away["log"] = 1   # a yard log for the fire, carried in
+			elif not (town._camp_has(t, "stick") > town._sticks_kept(t)):
+				continue   # no yard log, no spare stick: no fire bake (design 8: "All: the fires burn yard logs")
+
+		if not away.is_empty():
+			job["smith_fetch"] = away
+			job.erase("needs")
+			town._smith_go(t, job)
+			return false
+
+		if fire and not _bake_fuel_take(town, t, job):
+			continue
 
 		for need in r["needs"]:
 			if not free.has(str(need[0])):
-				town._smith_take(t, job, str(need[0]), int(need[1]))
+				hold[str(need[0])] = int(hold.get(str(need[0]), 0)) - int(need[1])
 
-		town._yard_goods(t, str(town.items.town_item_number(item)), int(r["gives"][1]))
+		job["hold"] = hold
+		town._smith_out(job, item, int(r["gives"][1]))
 		t["baked"] = int(t.get("baked", 0)) + int(r["gives"][1])
 		job.erase("needs")
+		town._smith_go(t, job)   # to the yard with it
 		return false
 
 	job["needs"] = wanted
@@ -275,10 +310,11 @@ static func bake_step(town, t: Dictionary, job: Dictionary) -> bool:
 
 
 # --- The shop shelves (Town_Trades_Design.md 3.3: "After the move the vendor's shop is a town shop: its shelf holds what the trade makes, with
-# no refill from nothing"). At each wage pay (and on the first tick after a start), for every vendor who moved into t: each shelf row of
-# goods the town holds stops restocking from nothing (ServerTrade set_refill, T5; goods it does not hold refill as before), and takes the town's goods of that kind above trades.shelf_keep off the yard, up to the row's room (shelf_add). No
-# ServerTrade with set_refill (before #2816): the shelves stay as they were. Shortcut: a player's coin for a shelf sale stays in the
-# shop's purse (the vendor purse rules), not the town funds; revisit with the shop-ownership step.
+# no refill from nothing"). At each wage pay (and on the first tick after a start), for every vendor who moved into t: no shelf row restocks
+# from nothing (ServerTrade set_refill, T5; NPC same rules item 9, coordinator 24 Dec 2026). The vendor fills her shelf in person from the
+# yard, or buys what the town lacks from an outside seller (town_restock.gd). No ServerTrade with set_refill (before #2816): the shelves stay
+# as they were. Shortcut: a player's coin for a shelf sale stays in the shop's purse (the vendor purse rules), not the town funds; revisit
+# with the shop-ownership step.
 # The vendor `id`'s shelves restock from nothing again (the admin reset sends her back to the beach).
 static func shelves_refill_on(town, id: String) -> void:
 	var trade = town.trade
@@ -303,11 +339,4 @@ static func stock_shelves(town, t: Dictionary) -> void:
 			continue
 
 		for item in trade._shops[str(id)].get("stock", []):
-			trade.set_refill(str(id), str(item), town._yard_count(t, str(item)) <= 0)   # only what the town holds stops restocking from nothing; the rest (goods nobody in town makes yet) refill as before (review #2832)
-			var spare: int = town._yard_count(t, str(item)) - int(town.cfg.get("trades", {}).get("shelf_keep", 20))
-
-			if spare > 0:
-				var put: int = trade.shelf_add(str(id), str(item), spare)
-
-				if put > 0:
-					town._yard_take(t, str(item), put)
+			trade.set_refill(str(id), str(item), false)   # real goods only: what she carries in from the yard or buys outside (town_restock.gd)

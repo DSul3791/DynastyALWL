@@ -7,5 +7,58 @@
 	"none_fish": "Nobody has landed anything worth telling yet.",
 	"none_hunt": "Nobody has hunted enough to brag about yet.",
 	"head_fish": "The biggest fish on the island:",
-	"head_hunt": "The island's best hunters:"
+	"head_hunt": "The island's best hunters:",
+	"board_note": "G10 slice 4 (coordinator for Dave, 23 Dec 2026; plan fun-stuff/G10_S4_RECORDS_BOARD_PLAN.md): the town job board's Island records page shows the fish, hunt and slain parts, records_lines rows each. A named beast (G16) a player's blow kills is told to all (say_slain) and kept, newest slain_max. Every line told to all stays in the board's Notices notice_days game days (168 = 7 real days), newest notice_lines; recent_max kept. Thread picks, open to Dave.",
+	"head_slain": "Beasts slain:",
+	"slain_row": "%s the %s, by %s on day %d",
+	"say_slain": "%s killed %s the %s.",
+	"records_lines": 5,
+	"slain_max": 20,
+	"notice_days": 168,
+	"notice_lines": 3,
+	"recent_max": 6,
+	"size_note": "G10 slice 5 (plan fun-stuff/G10_S5_ANIMAL_SIZE_PLAN.md, coordinator picks 23-24 Dec 2026, open to Dave): every wild adult of a size species gets a size factor at spawn, 0.85 to 1.15 (two rolls averaged, so most are near 1; carry_rules.gd size_factor). Its health, carcass weight, meat and hide parts and head weight follow the factor; the client draws it cbrt(factor) as tall. Young, pups, companions, tame animals, named beasts and mine guardians are always 1. From big_at the head's tooltip says \"big\". A player's own blow on a new biggest of its kind is told to all (say_big) and kept on the town board (head_big); a trap's kill sets no record.",
+	"size": {"species": ["deer", "elk", "moose", "boar", "bear", "black_bear", "wolf", "lynx"], "big_at": 1.10},
+	"say_big": "%s took a %s of %d kg, the biggest on the island.",
+	"head_big": "The biggest game:",
+	"none_big": "Nobody has brought down anything big yet.",
+	"heads_note": "G10 slice 3 (coordinator for Dave, 23 Dec 2026): the big game whose carcass gives a Trophy head on the last knife blow. look: the head's shape group on a Head mount (PieceLook.show_head); kg: the head's real weight (instance g). Thread picks, open to Dave.",
+	"heads": {
+		"deer": {
+			"look": "antlered",
+			"kg": 6
+		},
+		"reindeer": {
+			"look": "antlered",
+			"kg": 5
+		},
+		"elk": {
+			"look": "antlered",
+			"kg": 15
+		},
+		"moose": {
+			"look": "wide_antlered",
+			"kg": 25
+		},
+		"boar": {
+			"look": "tusked",
+			"kg": 6
+		},
+		"bear": {
+			"look": "bear",
+			"kg": 12
+		},
+		"black_bear": {
+			"look": "bear",
+			"kg": 9
+		},
+		"wolf": {
+			"look": "wolf",
+			"kg": 3
+		},
+		"lynx": {
+			"look": "short_snout",
+			"kg": 2
+		}
+	}
 }

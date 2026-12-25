@@ -7,6 +7,7 @@ extends SceneTree
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const RecipeFilter := preload("res://src/client/recipe_filter.gd")
 const CraftStock := preload("res://src/shared/craft_stock.gd")
+const HammerBlueprints := preload("res://src/client/hammer_blueprints.gd")
 
 var failures: int = 0
 
@@ -55,5 +56,28 @@ func _init() -> void:
 	check(all.filter(func(r): return str(r["category"]) == "Carpenter's").all(func(r): return bool(r.get("sawbuck", false))), "a Sawbuck speeds every Carpenter's recipe (W-33)")
 	check(str(recipes.recipe(2)["category"]) == "Tools" and str(recipes.recipe(1)["category"]) == "Materials", "axe is Tools, twine Materials")
 	check(recipes.recipe(165).is_empty() and recipes.recipe(1)["id"] == "twine" and recipes.recipe(170)["id"] == "wooden_bow" and recipes.recipe(9999).is_empty(), "no recipe number or name moved")
+	_build_rows(table)
 	print("craft menu tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+# The inventory Make list lists what the hammer and the knife make too (Dave 24 Dec 2026; recipe_list.gd build rows): the book holds both tools'
+# rows, every live blueprint group maps to a recipe tab, and a search finds a knife row by name.
+func _build_rows(table) -> void:
+	var builds = HammerBlueprints.new()
+	builds.setup(table, null, null, "")
+	var book: Array = builds.book()
+	var hammer: Array = book.filter(func(row): return str(row["tool"]) == "hammer")
+	var knife: Array = book.filter(func(row): return str(row["tool"]) == "knife").map(func(row): return str(row["id"]))
+	knife.sort()
+	check(hammer.size() > 100, "the book holds the hammer's blueprints (%d)" % hammer.size())
+	check(knife.has("tool_rack") and knife.has("wicker_basket") and knife.has("wooden_shelf") and not hammer.any(func(row): return knife.has(str(row["id"]))), "the book holds the knife's blueprints, Tool rack, Wicker basket and Shelf among them, apart from the hammer's (%s)" % str(knife))
+	var no_tab: Array = book.filter(func(row): return RecipeFilter.build_tab(str(row["category"])) == "" or not RecipeFilter.CATEGORIES.has(RecipeFilter.build_tab(str(row["category"])))).map(func(row): return str(row["category"]))
+	check(no_tab.is_empty(), "every blueprint group shows under a recipe tab (%s without)" % str(no_tab))
+	check(RecipeFilter.build_tab("Walls and doors") == "Shelter and building" and RecipeFilter.build_tab("Furniture") == "Containers and furniture" and RecipeFilter.build_tab("Workshops and stations") == "Workshops and stations", "walls go under Shelter and building, furniture under Containers and furniture, stations under Workshops and stations")
+	check(RecipeFilter.build_tab("No such group") == "", "an unknown group maps to no tab")
+	check(book.all(func(row): return not bool(row.get("retired", false)) and bool(row.get("known", true))), "no retired or unknown blueprint is in the book")
+	var shelf: Array = book.filter(func(row): return RecipeFilter.matches("%s %s" % [row["shown_name"], row["name"]], "shelf"))
+	check(shelf.any(func(row): return str(row["id"]) == "wooden_shelf"), "typing 'shelf' finds the knife's Shelf")
+	var sturdy: Array = book.filter(func(row): return str(row["name"]).begins_with("Sturdy - Wall"))
+	check(not sturdy.is_empty() and RecipeFilter.matches("%s %s" % [sturdy[0]["shown_name"], sturdy[0]["name"]], "wall sturdy"), "a search matches the build screen's name (Wall - Sturdy) as well as the catalog name")

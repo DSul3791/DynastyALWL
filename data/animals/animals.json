@@ -6877,7 +6877,7 @@
 		},
 		"hammerhead_shark": {
 			"weather": "bird",
-			"number": 100,
+			"number": 242,
 			"name": "Hammerhead shark",
 			"target_per_player": 1,
 			"health": 135.0,
@@ -6929,7 +6929,7 @@
 		},
 		"ocean_sunfish": {
 			"weather": "bird",
-			"number": 101,
+			"number": 243,
 			"name": "Ocean sunfish",
 			"target_per_player": 1,
 			"health": 75.0,
@@ -6981,7 +6981,7 @@
 		},
 		"minke_whale": {
 			"weather": "bird",
-			"number": 102,
+			"number": 244,
 			"name": "Minke whale",
 			"target_per_player": 1,
 			"health": 240.0,
@@ -7033,7 +7033,7 @@
 		},
 		"humpback_whale": {
 			"weather": "bird",
-			"number": 103,
+			"number": 245,
 			"name": "Humpback whale",
 			"target_per_player": 1,
 			"health": 420.0,

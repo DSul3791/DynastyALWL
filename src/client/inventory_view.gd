@@ -64,6 +64,7 @@ const YOUNG_BUSH_SCALE := 0.5   # Dave 11 Dec 2026: a blueberry's first summer, 
 const TrackLook := preload("res://src/client/track_look.gd")   # boot prints to a bandit camp's pit
 const KEY_FILE := "user://player_key.txt"
 const STUCK_ARROW_BACK_M := 0.22         # an arrow stuck in a tree: its middle this far (model metres) back from the hit along its flight, the point just in the bark
+const HIVE_HANG_M := 0.7              # a wild hive on its trunk is drawn this much lower than a loose look, so its combs hang round the row spot (review of #2969, 24 Dec 2026)
 const BASIC_DROP_SCALE := 1.8           # loose items with a stage-one look (basic_look.gd) are drawn this much bigger so they show in the grass
 const BIG_MODEL_M := 0.45                # a loose item model longer than this is drawn at its real size, not BASIC_DROP_SCALE (saddles, wheels, armour)
 const MAX_FIRE_LIGHTS := 32             # Dave 18 Nov 2026: a fire always lights its ground, at any distance; was 1 to 3 by quality, so a fire went dark once 3 nearer lights (fires, lanterns, lit stations) took the slots. Shadowless omnis, culled by the engine off screen
@@ -293,6 +294,8 @@ var skill_rows: Array = []                  # [[skill index, working level, rust
 const InnerSettingsScript := preload("res://src/client/inner_voice_settings.gd")
 var inner_settings = InnerSettingsScript.new()   # Esc > Settings > Inner voice: hints and dialogue switches (inner_voice_settings.gd)
 var thought_event: Callable = Callable()     # (line id, kind) when the inner voice speaks: Sounds plays inner_voice/<line id>.ogg if it exists
+var thoughts_held: bool = false              # QA #208: true while the Joining window shows; inner voice lines wait and play once the player has landed
+var _held_thoughts: Array = []               # [line id, text, kind] held while thoughts_held
 var _thought_label: Label
 var _thought_until_msec: int = 0
 var worn: PackedInt32Array = PackedInt32Array()   # item number per worn position (clothing.json worn, "slot:layer"), 0 = nothing (protocols 40, 107)
@@ -1340,6 +1343,9 @@ func _probe_structure_for(id: int) -> Dictionary:
 
 	if str(_world[id].get("label", "")) == TOWN_BOARD_LABEL and not _is_chest(state):   # the town's job board (Work Bulletin, town_board.gd): E opens its page of jobs in the talk window
 		return {"prompt": "Press E to read the town's job board", "tap": func(): net.npc_talk.rpc_id(1, "board:%d" % id, -1)}
+
+	if str(_structure_by_state(state).get("item", "")) == "clan_map":   # the Clan map on the wall (QA #211, clan_map.gd): E opens its page in the talk window
+		return {"prompt": "Press E for the clan map (hold E to take it down)", "tap": func(): net.npc_talk.rpc_id(1, "clanmap:%d" % id, -1), "hold": take_down}
 
 	if _is_chest(state) and bool(_structure_by_state(state).get("stall", false)):   # R-TRADE-SALES-STALL: the server opens the store for its owner, the sale list for anyone else
 		var stall_name: String = str(_world[id].get("label", ""))
@@ -4200,6 +4206,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				_note_crop(id, row)
 				_note_bin(id, row, state)
 				_note_load(id, state)
+				_note_head(id, row, state)
 				var site_now: Variant = (row[5] as Dictionary).get("site") if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else null
 				var site_was: Variant = _world[id].get("site")
 
@@ -4317,6 +4324,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			_note_crop(id, row)
 			_note_bin(id, row, state)
 			_note_load(id, state)
+			_note_head(id, row, state)
 
 			if site_extra != null:
 				pass   # a site is walked through and climbed by nobody until it is finished
@@ -4412,7 +4420,11 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 
 		if state == 0 and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("hive"):
 			_world[id]["hive"] = true   # a wild hive on a tree trunk (wild bees, Dave 18 Dec 2026): it hangs where it is, never snapped down; bees about it
-			node.add_child(_hive_bees())
+			var bees: Node3D = _hive_bees()
+			bees.position.y = 0.2   # about the combs' middle (comb_hive rises from its origin)
+			node.add_child(bees)
+			node.rotation.y = -float((row[5] as Dictionary).get("rot_y", 0.0))   # its back (-x, basic_look "comb_hive") on the bark: the server hangs it at Vector2.from_angle(rot_y) off the trunk, in x and z
+			node.position.y -= HIVE_HANG_M   # the combs rise from the mesh origin (so a dropped hive lies on the ground); hung, they hang round the row spot, where E aims
 
 		if state == 0 and _is_log(int(row[1])) and int(row[2]) >= 2:
 			_world[id]["log_pile"] = true   # a log pile (LogPile): lies still along its first log's turn, drawn by _refresh_pile
@@ -4432,6 +4444,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		if state != 0 and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("camp"):
 			_world[id]["camp"] = true   # Edda and Hob's fire (PROTOCOL.md, world-item rows): no prompt, no store, no burn time
 			_world[id]["bandits"] = int((row[5] as Dictionary)["camp"]) == 2   # a bandit camp's fire (docs/design/BANDIT_CAMPS.md)
+			_world[id]["star"] = int((row[5] as Dictionary)["camp"]) == 3   # G15 slice 3: the fire where a star fell
 			_world[id]["marks"] = bool((row[5] as Dictionary).get("marks", false))   # its boot prints off the road (stage 3), no fire
 
 		prof["loose_mesh"] = int(prof.get("loose_mesh", 0)) + Time.get_ticks_usec() - t_d
@@ -5013,6 +5026,16 @@ func _note_platter(id: int, row: Array, state: int) -> void:
 	var extra: Dictionary = row[5] if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else {}
 	_world[id]["board"] = int(extra.get("board", 0))
 	_world[id]["portions"] = int(extra.get("portions", 0))
+
+
+# A Head mount's head (G10 slice 3): the row extras sp (its animal) and named draw it under the look's Load node; a changed head is drawn again.
+func _note_head(id: int, row: Array, state: int) -> void:
+	var node: Variant = _world.get(id, {}).get("node")
+
+	if not (node is Node3D) or not bool(_structure_by_state(state).get("trophy", false)) or row.size() <= 5 or typeof(row[5]) != TYPE_DICTIONARY:
+		return
+
+	PieceLook.show_head(node, str(row[5].get("sp", "")), bool(row[5].get("named", false)))
 
 
 # The Log sleigh's load (structures.json max_units, Dave 4 Dec 2026, R-HAUL-SLEIGHS): as many of its logs shown as the server's fill says it holds.
@@ -6193,7 +6216,7 @@ func _roll_tick(delta: float, now: int) -> void:
 			for id in _rows_near(here, ROLL_TRIGGER_M):
 				var entry: Dictionary = _world[id]
 
-				if int(entry["state"]) != 0 or entry.get("log", false) or entry.get("pile", false) or int(entry["count"]) > 5 or _rolling.has(id) or _gliding.has(id) or _falling.has(id) or (entry["node"] as Node3D).has_meta("rest_dy"):   # an item model (rest_dy) is made lying as it should and is not kicked over (Lane A pictures 12 Dec 2026: boots soles up); a log is a body in the server's physics (pushed by walking into it, walker_logs); a falling piece is moved by _swing_down
+				if int(entry["state"]) != 0 or entry.get("log", false) or entry.get("pile", false) or int(entry["count"]) > 5 or _rolling.has(id) or _gliding.has(id) or _falling.has(id) or entry.has("hive") or (entry["node"] as Node3D).has_meta("rest_dy"):   # an item model (rest_dy) is made lying as it should and is not kicked over (Lane A pictures 12 Dec 2026: boots soles up); a log is a body in the server's physics (pushed by walking into it, walker_logs); a falling piece is moved by _swing_down
 					continue
 
 				var apart: Vector2 = Vector2(entry["pos"].x - here.x, entry["pos"].z - here.z)
@@ -7540,6 +7563,10 @@ var dead_body: Callable            # (kind, look, num, at) -> Node3D or null (te
 func _make_carcass(extra: Dictionary) -> Node3D:
 	var species: String = str(extra.get("sp", ""))
 	var body: Node3D = dead_body.call(species, int(extra.get("look", -1)), int(extra.get("num", 0)), extra.get("at", Vector3.INF)) if dead_body.is_valid() and species != "" else null
+
+	if body != null and float(extra.get("size", 1.0)) != 1.0 and not body.has_meta("fallen_in"):
+		body.scale *= pow(float(extra["size"]), 1.0 / 3.0)   # G10 slice 5: the animal lies at its own size (a body that fell in view is drawn so already)
+
 	return body if body != null else CarcassLook.build(species)
 
 
@@ -8414,6 +8441,10 @@ const PICKUP_FILES := {
 	"stick": ["stick_forest_01_twig", "stick_forest_02_snap", "stick_forest_03_crooked"],
 	"driftwood": ["driftwood_01_bleached", "driftwood_02_forked", "driftwood_03_long"],
 }
+# QA #57 ("they look a little scatological"): three of the six loose-stone models are coloured tan, ochre and dark brown, and a smooth
+# brown oval in the grass read as dung. Those three keep their shapes and their own light and dark blotches, turned grey (_greyed).
+const STONE_GREY_OVER := ["stone_smooth_02_tan_flat", "stone_smooth_03_dark_oval", "stone_rough_03_ochre"]
+const STONE_GREY := Color(0.5, 0.5, 0.49)
 const STONE_VIEW_M := 75.0
 const STICK_VIEW_M := 100.0
 # Dave 2026-10-21: big enough to stand out in the tall thick grass (about 0.9 m, nearly full cover). Stones come out about
@@ -8465,36 +8496,79 @@ func _pickup_group(group: String) -> Array:
 		var meshes: Array = []
 
 		for file in PICKUP_FILES[group]:
-			var packed: Variant = _pickup_file(PICKUP_DIR + file + ".glb") if ResourceLoader.exists(PICKUP_DIR + file + ".glb") else null
+			var mesh: Mesh = pickup_mesh(group, file)
 
-			if packed is PackedScene:
-				var instance: Node = packed.instantiate()
-				var found: Array = instance.find_children("*", "MeshInstance3D", true, false)
-
-				if not found.is_empty():
-					var mesh: Mesh = (found[0] as MeshInstance3D).mesh
-
-					for surface in mesh.get_surface_count():
-						var base: Material = mesh.surface_get_material(surface)
-
-						if base is StandardMaterial3D:
-							var lit: StandardMaterial3D = base.duplicate()
-							# The glb material does not use the mesh's vertex colours on its own, so every stone drew as flat white (with the glow below): the "white sphere" in the rig
-							# pictures. Vertex colours are switched on (Kathleen, 2026-10-30), which is what the tint and the brightness here were meant to multiply into.
-							lit.vertex_color_use_as_albedo = true
-							var bright: float = 1.05 if group == "stick" else (1.0 if group == "driftwood" else PICKUP_BRIGHT)   # the mesh colours are already stone grey, bark brown and bleached wood
-							lit.albedo_color = Color(bright, bright, bright)
-							lit.emission_enabled = true
-							lit.emission = PICKUP_GLOW
-							mesh.surface_set_material(surface, lit)
-
-					meshes.append(mesh)
-
-				instance.free()
+			if mesh != null:
+				meshes.append(mesh)
 
 		_pickup_meshes[group] = meshes if meshes.size() == 3 else []
 
 	return _pickup_meshes[group]
+
+
+# One natural pickup model's mesh, dressed as the world draws it, or null (the file is missing). Static, so tools/shot_pickup_stones.gd
+# draws the same stones without a client. grey_over false keeps a model's own colours (the picture before QA #57).
+static func pickup_mesh(group: String, file: String, grey_over: bool = true) -> Mesh:
+	var packed: Variant = _pickup_file(PICKUP_DIR + file + ".glb") if ResourceLoader.exists(PICKUP_DIR + file + ".glb") else null
+
+	if not packed is PackedScene:
+		return null
+
+	var instance: Node = (packed as PackedScene).instantiate()
+	var found: Array = instance.find_children("*", "MeshInstance3D", true, false)
+	var mesh: Mesh = null if found.is_empty() else (found[0] as MeshInstance3D).mesh
+
+	if mesh is ArrayMesh and grey_over and file in STONE_GREY_OVER:
+		mesh = _greyed(mesh as ArrayMesh)
+
+	if mesh != null:
+		for surface in mesh.get_surface_count():
+			var base: Material = mesh.surface_get_material(surface)
+
+			if base is StandardMaterial3D:
+				var lit: StandardMaterial3D = base.duplicate()
+				# The glb material does not use the mesh's vertex colours on its own, so every stone drew as flat white (with the glow below): the "white sphere" in the rig
+				# pictures. Vertex colours are switched on (Kathleen, 2026-10-30), which is what the tint and the brightness here were meant to multiply into.
+				lit.vertex_color_use_as_albedo = true
+				var bright: float = 1.05 if group == "stick" else (1.0 if group == "driftwood" else PICKUP_BRIGHT)   # the mesh colours are already stone grey, bark brown and bleached wood
+				lit.albedo_color = Color(bright, bright, bright)
+				lit.emission_enabled = true
+				lit.emission = PICKUP_GLOW
+
+				mesh.surface_set_material(surface, lit)
+
+	instance.free()
+	return mesh
+
+
+# A copy of a stone model with its vertex colours turned stone grey (QA #57): each vertex keeps its brightness against the model's own mean,
+# so the soft blotches and shading the other stones have stay, only the brown goes. (A triplanar grain texture streaked on the steep sides,
+# laptop check of #3052.)
+static func _greyed(source: ArrayMesh) -> ArrayMesh:
+	var out: ArrayMesh = ArrayMesh.new()
+
+	for surface in source.get_surface_count():
+		var arrays: Array = source.surface_get_arrays(surface)
+		var vertices: int = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] is PackedColorArray else PackedColorArray()
+		var mean: float = 0.0
+
+		for c in colours:
+			mean += c.get_luminance()
+
+		mean = mean / colours.size() if colours.size() == vertices and vertices > 0 else 0.0
+		var grey: PackedColorArray = PackedColorArray()
+		grey.resize(vertices)
+
+		for i in vertices:
+			var level: float = STONE_GREY.r * (colours[i].get_luminance() / mean if mean > 0.0 else 1.0)
+			grey[i] = Color(level, level, level * 0.98, 1.0)
+
+		arrays[Mesh.ARRAY_COLOR] = grey
+		out.add_surface_from_arrays(source.surface_get_primitive_type(surface), arrays)
+		out.surface_set_material(out.get_surface_count() - 1, source.surface_get_material(surface))
+
+	return out
 
 
 # The real mesh for a loose stone or stick, or null (any other item, or the files are missing).
@@ -8794,11 +8868,32 @@ func _on_thought(line_id: String, text: String, kind: String) -> void:
 	if not inner_settings.allows(kind):
 		return      # the player switched this kind of line off (the symptom message itself is not a line of the voice)
 
+	if thoughts_held:
+		_held_thoughts.append([line_id, text, kind])   # QA #208: not under the Joining window; release_thoughts plays it on landing
+		return
+
 	_thought_label.text = "(%s)" % KeyBindings.localize(text)   # hints from the server name the default keys ("press E to drink"): show the bound ones (#319)
 	_thought_until_msec = Time.get_ticks_msec() + 5500
 
 	if thought_event.is_valid():
 		thought_event.call(line_id, kind)
+
+
+# The player has landed (the Joining window closed): the held inner voice lines play now, one every THOUGHT_GAP_S, with their subtitles.
+const THOUGHT_GAP_S := 6.0
+
+func release_thoughts() -> void:
+	thoughts_held = false
+	var lines: Array = _held_thoughts
+	_held_thoughts = []
+
+	for i in lines.size():
+		var row: Array = lines[i]
+
+		if i == 0:
+			_on_thought(str(row[0]), str(row[1]), str(row[2]))
+		else:
+			get_tree().create_timer(THOUGHT_GAP_S * i).timeout.connect(_on_thought.bind(str(row[0]), str(row[1]), str(row[2])))   # a bound method, not a lambda: a view freed within the gap (the player left) is skipped, not an error
 
 
 # A skill's working level (0..100, the server's working_level) from the last skills message; 0 when it has never been practised.
@@ -8910,6 +9005,9 @@ func _fire_label(entry: Dictionary, number: int) -> String:
 
 	if entry.get("bandits", false):
 		return "Bandits' campfire"
+
+	if entry.get("star", false):
+		return "Fallen star"
 
 	if entry.get("camp", false):   # a camp fire (Edda and Hob's, or a goblin tribe's): named for whose it is
 		var whose: String = NpcCamp.owner_near(entry.get("pos", Vector3.ZERO))
@@ -9519,6 +9617,9 @@ func inst_lines(item_inst: Dictionary, number: int = 0) -> PackedStringArray:
 
 	if str(item_inst.get("maker", "")) != "":
 		out.append("Made by %s" % str(item_inst["maker"]))   # QA #170
+
+	if InventoryScript.trophy_words(item_inst) != "":
+		out.append(InventoryScript.trophy_words(item_inst))   # a Trophy head: the animal and who took it (G10 slice 3)
 
 	return out
 

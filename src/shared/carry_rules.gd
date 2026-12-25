@@ -85,6 +85,9 @@ static func bag_kg(item_inst: Dictionary, table, cfg: Dictionary) -> float:
 		if int(row[0]) != 0:
 			total += _stack_kg(int(row[0]), int(row[1]), int(row[2]), table, cfg)
 
+			if (row as Array).size() > 4 and typeof(row[4]) == TYPE_DICTIONARY:   # a bag row: [number, count, wear, 0, inst]
+				total += fish_kg_delta(row[4], weight_of(table.id_of(int(row[0])), cfg), int(row[1]))   # a weighed fish or trophy head in the bag
+
 	return total
 
 
@@ -229,3 +232,32 @@ static func live_count(inventory, table) -> int:
 			n += int(inventory.counts[slot])
 
 	return n
+
+
+# --- Animal size (TODO G10 slice 5, data/items/trophies.json "size"; plan fun-stuff/G10_S5_ANIMAL_SIZE_PLAN.md) ---
+# A wild adult of a size species weighs its carcass.json size_kg times this factor: two rolls 0..1 averaged, so most animals are near
+# average and a few are big or small (real herds). The animal row sends it as one byte (protocol 208).
+const SIZE_LOW := 0.85
+const SIZE_HIGH := 1.15
+
+
+static func size_factor(roll_a: float, roll_b: float) -> float:
+	return lerpf(SIZE_LOW, SIZE_HIGH, clampf((roll_a + roll_b) * 0.5, 0.0, 1.0))
+
+
+static func size_byte(factor: float) -> int:
+	return clampi(roundi((factor - SIZE_LOW) / (SIZE_HIGH - SIZE_LOW) * 255.0), 0, 255)
+
+
+static func size_of_byte(b: int) -> float:
+	return lerpf(SIZE_LOW, SIZE_HIGH, float(clampi(b, 0, 255)) / 255.0)
+
+
+# A carcass part's [min, max] for an animal of size `factor` (carcass.json parts): both scaled and rounded; a part that is there at all is
+# never scaled down to none.
+static func size_part_range(lo: int, hi: int, factor: float) -> Vector2i:
+	if factor == 1.0:
+		return Vector2i(lo, hi)
+
+	var a: int = maxi(roundi(float(lo) * factor), 1 if lo > 0 else 0)
+	return Vector2i(a, maxi(roundi(float(hi) * factor), a))

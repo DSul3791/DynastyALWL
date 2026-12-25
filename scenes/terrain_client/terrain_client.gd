@@ -591,6 +591,7 @@ var _bake_alert_at: Vector3 = Vector3.ZERO   # where the player stood when the f
 var _bake_done_note: String = ""          # the bake's own finished message, shown once the ground reloads
 var idle_timeout = IdleTimeoutScript.new()   # the game closes after the idle minutes of Esc > Settings > Gameplay without input (idle_timeout.gd)
 const HitNumbersScript := preload("res://src/client/hit_numbers.gd")
+const WallMapViewScript := preload("res://src/client/wall_map_view.gd")   # the picture on a Clan map frame (R-MAP-CLAN-WALL slice 2)
 var display = DisplaySettingsScript.new()   # saved window, VSync and quality choices
 var quality: int = 2                  # index into QUALITY_NAMES; High is the default
 var _flora_view_full: PackedFloat32Array = PackedFloat32Array()
@@ -1148,6 +1149,9 @@ func _update_connect_window() -> void:
 			_connect_window.close()
 			_connect_window = null
 			_load_quiet_until_msec = maxi(_load_quiet_until_msec, now + LOAD_QUIET_MS)
+
+			if items != null:
+				items.release_thoughts()   # QA #208: the narrator starts on landing, with subtitles, not during "Joining the game"
 			_offer_welcome()   # landed, also on the warm-cache first step that never logs "ground ready"
 			return
 
@@ -2077,6 +2081,9 @@ func _welcome_body(info: Dictionary) -> void:
 	items.name = "Items"
 	add_child(items)   # its _ready prewarms the loose item meshes
 	items.set_rock_quality(quality)   # _apply_quality ran before the view existed
+	items.boot_marks = func(mark_id: int, mark_steps: Array) -> void:   # a lost traveller's boot prints: signs seen by Tracking (server_lost.gd)
+		if trail_signs != null:
+			trail_signs.set_boots(mark_id, mark_steps)
 	items.dead_body = func(kind: String, look: int, num: int, at: Vector3) -> Node3D: return _animal_view_node.dead_body(kind, look, num, at) if _animal_view_node != null else null   # a dead animal is its own model (animal_view dead_body)
 	Probe.stop("welcome: items view ready", tq_items_ready)
 	var tq_items_view: int = Probe.start()
@@ -2118,6 +2125,18 @@ func _welcome_body(info: Dictionary) -> void:
 			sound.landing.land_at(at, drop_m))   # and their landing from a fall, where their feet came down
 	Probe.stop("welcome: player view", tw_players)
 	items.journal.map_knowledge = map_knowledge   # the Journal's Map page draws what this character surveyed (protocol 120)
+	# Clan maps on the wall (protocol 202, R-MAP-CLAN-WALL slice 2): the picture on the frame, and Look closely opens the Map on it.
+	var wall_view: Node = WallMapViewScript.new()
+	wall_view.name = "WallMapView"
+	wall_view.knowledge = map_knowledge
+	wall_view.frame_node = func(id: int) -> Variant: return items._world.get(id, {}).get("node")
+	wall_view.where = items._player_position
+	add_child(wall_view)
+	net.map_wall_received.connect(map_knowledge.set_wall_pins)
+	net.map_wall_open_received.connect(func(id: int, title: String) -> void:
+		var node: Variant = items._world.get(id, {}).get("node")
+		var hang: Vector3 = (node as Node3D).global_position if node is Node3D and is_instance_valid(node) else items._player_position.call()
+		items.journal.show_wall(map_knowledge.wall_of(id, true), title, hang))
 	Probe.stop("welcome: items view", tq_items_view)
 	# The 4 Nov freeze watch said the welcome was stuck 1.5 s "after welcome: items view" and before "welcome: held item": these three pieces were not timed.
 	var tq_dialogue: int = Probe.start()
@@ -2197,6 +2216,7 @@ func _welcome_body(info: Dictionary) -> void:
 	items.fuel_event = func(): sound.itemfx.fuel_pressed()
 	items.reject_event = func(reason): sound.itemfx.reject(reason)
 	items.thought_event = func(line_id, kind): sound.inner.speak(line_id, kind)
+	items.thoughts_held = _connect_window != null   # QA #208: the inner voice waits until the player has landed
 	items.heart_bpm = func(): return sound.breath.bpm_now
 	items.view_direction = func(): return -camera.global_transform.basis.z
 	items.view_origin = func(): return camera.global_position   # where the reticle's line starts (a log set down onto the log it is on)
@@ -2249,6 +2269,11 @@ func _welcome_body(info: Dictionary) -> void:
 	items.register_interactable("gather_edge", 34, func():
 		var text: String = _shore_prompt()
 		return {"prompt": text, "tap": _shore_tap} if text != "" else {})
+	# Snowballs (SNOWBALL_PLAN.md, 23 Dec 2026; the server half is ACT_GATHER_EDGE b 1): on lying snow, out in the open, with an empty hand,
+	# E packs one (a snowball in hand packs more). Priority 48: the last fallback, so it hides no other E action (a plant, a print, a sign).
+	items.register_interactable("snowball", 48, func():
+		var snow: float = float(sound.weather.ground_snow) if sound != null and sound.weather != null else 0.0
+		return {"prompt": "Press E to pack a snowball", "tap": func(): net.inventory_action.rpc_id(1, NetScript.ACT_GATHER_EDGE, 0, 1, 0, body.global_position)} if body != null and snow >= 0.5 and held != null and (held.held_id() == "" or held.held_id() == "snowball") and float(sound.weather.roofed) < 0.5 else {})
 	items.register_interactable("drink_held", 36, func():
 		return {"prompt": "Press E to drink", "tap": func(): items.eat_slot(items.held_container_slot())} if items.thirst < 100 and items.held_container_has_water() else {})
 	# Reading a trail sign (hunting thread, 23 Nov 2026): the sign the reticle is on within read_m; E tells what it is, and with more Tracking

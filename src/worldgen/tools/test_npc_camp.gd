@@ -74,6 +74,10 @@ func _area(fire: Vector2, markers: Array) -> void:
 	for w in NpcCamp.caravan_wagons():
 		spots.append([Vector2(float(w["x"]), float(w["z"])), float((w.get("size", [0.0]) as Array)[0]) * 0.5 + float(cfg.get("caravan", {}).get("keep_m", 0.0)), str(w["id"])])
 
+	for w in NpcCamp.port_carts():   # G12 slice 2: a far vendor's cart and fire keep their ground like a caravan wagon's
+		spots.append([Vector2(float(w["x"]), float(w["z"])), float((w.get("size", [0.0]) as Array)[0]) * 0.5 + float(cfg.get("caravan", {}).get("keep_m", 0.0)), str(w["id"])])
+		spots.append([Vector2(float(w["fire"]["x"]), float(w["fire"]["z"])), float(cfg.get("caravan", {}).get("keep_m", 0.0)), str(w["id"]) + "'s fire"])
+
 	for m in markers:
 		spots.append([Vector2(float(m["x"]), float(m["z"])), 2.0, str(m.get("id", "marker"))])
 
@@ -86,6 +90,13 @@ func _area(fire: Vector2, markers: Array) -> void:
 		check(inside, "the camp area holds %s with %.1f m round it (%s)" % [s[2], float(s[1]), str(s[0])])
 
 	check(NpcCamp.within_area(fire) and not NpcCamp.within_area(fire + Vector2(200.0, 0.0)), "within_area: the fire is in, 200 m east is out")
+	# G12 slice 2 (R-WORLD-VENDOR-SHELTER at the port): Corwin has his cart and his own lit fire, apart from the caravan's ring.
+	var corwin_rows: Array = NpcCamp.port_carts().filter(func(w): return str(w.get("keeper", "")) == "corwin")
+	var corwin: Dictionary = {"x": float(corwin_rows[0]["x"]), "z": float(corwin_rows[0]["z"])} if not corwin_rows.is_empty() else {}
+	var owners: Array = NpcCamp.fires().map(func(f): return str(f["owner"]))
+	check(not corwin.is_empty() and NpcCamp.wagon_of("corwin").is_empty() and not NpcCamp.caravan_wagons().any(func(w): return "corwin" in (w.get("owners", []) as Array)), "Corwin has his own cart, not one of the caravan's wagons; it holds no bed, so he sleeps in bed_corwin")
+	check(owners.has("Corwin's") and NpcCamp.town_fires() == NpcCamp.fires().size() - NpcCamp.tribe_camps().size(), "Corwin's fire is laid as a camp fire, before the goblin fires (%s)" % str(owners))
+	check(not corwin.is_empty() and NpcCamp.keep_reason(Vector3(float(corwin["x"]), 0.0, float(corwin["z"]))) == "camp", "nothing is put down on Corwin's cart")
 
 
 # The real placer: the camp tree stands where camp.json says, shelters the fire, and the camp spots stand clear.

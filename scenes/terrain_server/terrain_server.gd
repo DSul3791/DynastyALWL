@@ -70,10 +70,12 @@ const TrailsScript := preload("res://src/stream/server_trails.gd")
 const RangesScript := preload("res://src/stream/server_ranges.gd")
 const BanditsScript := preload("res://src/stream/server_bandits.gd")
 const WorldEventsScript := preload("res://src/stream/server_world_events.gd")
+const LostScript := preload("res://src/stream/server_lost.gd")
 const ClansScript := preload("res://src/stream/server_clans.gd")   # clans and chat (Dave 2 Dec 2026, protocol 172)
 const HobHorsesScript := preload("res://src/stream/server_hob_horses.gd")   # Hob's two horses by the camp (Dave 1 Dec 2026)
 const BeastsScript := preload("res://src/stream/server_beasts.gd")   # the beast master's pen animals for sale (Dave 20 Dec 2026)
 const MapScript := preload("res://src/stream/server_map.gd")
+const ClanMapScript := preload("res://src/stream/clan_map.gd")   # the Clan map on the wall (QA #211, R-MAP-CLAN-WALL)
 const MapCodec := preload("res://src/shared/map_codec.gd")
 const IdentityScript := preload("res://src/stream/identity_provider.gd")
 const AdminScript := preload("res://src/stream/server_admin.gd")
@@ -144,9 +146,11 @@ var trails                             # ServerTrails: worn game trails the anim
 var ranges                             # ServerRanges: animal places and the trails between them (docs/design/ANIMAL_ROUTINES_TRAILS_TRAPPING.md)
 var bandits                            # ServerBandits: bandit camp sites woken by road traffic (docs/design/BANDIT_CAMPS.md)
 var world_events                       # ServerWorldEvents: the week's world event (docs/TODO.md G15)
+var lost                               # ServerLost: lost travellers led home from the starter camp and from towns with an inn (LOST_TRAVELLERS_PLAN.md)
 var clans                              # ServerClans: clans and the Public, Clan and Near chat (protocol 172), clans.json
 var hob_horses                         # ServerHobHorses: Hob's two horses, made while a player is near the camp
 var beast_master                       # ServerBeasts: the beast master's animals for sale, made while a player is near her pen
+var clan_maps                          # ClanMap: the frame's page, add and copy (clan_map.gd)
 var map_knowledge                      # ServerMap: what each character has surveyed for its charcoal Map (protocol 120)
 var animals                            # ServerAnimals: wildlife around the players (rabbits)
 var edited_ground                      # EditedGround: the ground with its digs and fills, for the animals
@@ -571,6 +575,21 @@ func _ready() -> void:
 	net.look_reported.connect(func(peer_id: int, _n: String, _b: String, _c: String) -> void: clans.joined(peer_id))   # after set_look: the name is known
 	clans.unstuck = items.unstuck   # "/unstuck" in chat (R-PLAYER-UNSTUCK)
 	items.same_clan = clans.same_clan   # a clan mate may build round you (R-BUILD-NO-WALL-IN)
+	items.land_why = clans.land_why   # another clan's land (G13 clan land)
+	clans.others_in = items.others_in   # a claim holds no other player's things
+	clans.roofed = func(peer: int) -> bool: return items._peer_pos.has(peer) and _built_roof(items._peer_pos[peer])   # a clan hall stands under a built roof, never a cave or dug tunnel (G13 slice 2, review)
+	clans.take_coins = items.take_coins   # a member pays the clan land's upkeep from their purse (G13 slice 3)
+	clans.cover_at = func(point: Vector3) -> float: return 2.0 if _built_roof(point) else 0.0   # a clan hall's built roof is checked each real hour (G13 slice 4)
+	clans.town_pay_in = func(x: float, z: float, copper: int, line: String) -> String: return town_work.pay_in(x, z, copper, line) if town_work != null else ""   # upkeep of land on a town's reserve goes to that town (G13 slice 4)
+	clans.town_near = func(x: float, z: float, reach_m: float) -> bool:   # town_work is made later in _ready: read when a claim or a build asks
+		if town_work == null:
+			return false
+
+		for t in town_work.towns:
+			if Vector2(x - float(t["x"]), z - float(t["z"])).length() <= float(t["radius_m"]) + reach_m:
+				return true
+
+		return false
 	net.chat_said.connect(clans.say)
 	net.clan_acted.connect(clans.act)
 	@warning_ignore("confusable_local_declaration")
@@ -818,7 +837,7 @@ func _ready() -> void:
 
 	npcs = NpcsScript.new()
 	npcs.hour_now = func(): return game_clock.hour()
-	npcs.ground_height = func(x, z): return generator.surface_height(x, z)
+	npcs.ground_height = func(x, z): return town_work.tunnel_floor(x, z, generator.surface_height(x, z)) if town_work != null else generator.surface_height(x, z)   # town miners walk on their tunnel's floor (ore vein stage 2)
 	npcs.blocked = func(x, z):
 		var water: Array = _water_at(Vector3(x, 0.0, z))
 		return not is_nan(water[0]) and float(water[0]) - float(water[1]) > 0.7
@@ -832,10 +851,17 @@ func _ready() -> void:
 	town_work.ground_height = func(x, z): return generator.surface_height(x, z)
 	town_work.npcs = npcs
 	town_work.items = items
+	town_work.clan_land = func(at: Vector3) -> String: return clans.land_why("", at) if clans != null else ""   # a clan's paid land is safe from town builds (G13)
+
+	for arg in OS.get_cmdline_user_args():   # testing only (Lane A): a mine at the nearest vein or deposit (server_town._dev_force_mine)
+		if arg == "--dev-town-mine" or arg.begins_with("--dev-town-mine="):
+			town_work.dev_mine = arg.get_slice("=", 1) if arg.contains("=") else "any"
+
 	town_work.water_depth = func(pos): return items.water_depth_at.call(pos) if items.water_depth_at.is_valid() else 0.0
 	town_work.roster_changed = func(): net.npc_roster.rpc(npcs.roster())   # new staff: every client hears the roster again (rare: once per hiring)
 	npcs.town_plan = func(npc): return town_work.plan(npc)
 	town_work.setup(store_dir)
+	town_work.dev_hamlet = OS.get_cmdline_user_args().has("--dev-town-hamlet")   # testing only (Lane A growth job G4): each settlement (new or saved) becomes a hamlet with a real hall and inn (town_dev_seed.gd)
 	tribes = TribesScript.new()
 	tribes.items = items
 	tribes.npcs = npcs
@@ -1034,6 +1060,20 @@ func _ready() -> void:
 	items.map_look = func(peer, at): map_knowledge.look_now(peer, at)
 	items.fish_caught = func(peer, at): map_knowledge.note_catch(peer, at)
 	items.forgot_key = func(key): map_knowledge.forget_key(key)
+	# The Clan map on the wall (QA #211, Dave 24 Dec 2026, R-MAP-CLAN-WALL): E opens its page ("clanmap:<id>", in the talk window).
+	clan_maps = ClanMapScript.new()
+	clan_maps.map = map_knowledge
+	clan_maps.frame_of = func(id: int) -> Dictionary:
+		var it: Dictionary = items._items.get(id, {})
+		if str(it.get("struct", {}).get("kind", "")) != "clan_map" or it["struct"].has("site"):   # a blueprint not yet built is no map
+			return {}
+		return {"pos": it["pos"], "owner": str(it["struct"].get("owner", ""))}
+	clan_maps.key_of = items.key_of
+	clan_maps.position_of = items.position_of
+	clan_maps.same_side = items._same_side
+	clan_maps.clan_name = func(key: String) -> String: return str(clans.clans.get(str(clans._member_of.get(key, "")), {}).get("name", ""))
+	clan_maps.take_charcoal = func(peer: int) -> bool: return items.take(peer, items.table.number_of("charcoal"), 1)
+	map_knowledge.prune_walls(func(id: int) -> bool: return not clan_maps.frame_of.call(id).is_empty())   # frames taken down while the server was off, or before a restart
 	animals.wolves.player_info = func(): return items.wolf_info()
 	animals.wolves.heard_of = func(peer): return animals.heard_x(cues.loud_of(peer))   # a pack hears loud work too (hearing-range pass)
 	# Every wild animal keeps out of a fire's or a torch's keep-off radius (Dave 6 Nov 2026). The fires come from _fire_spots, worked out from the world
@@ -1108,10 +1148,10 @@ func _ready() -> void:
 
 		if animals.last_dead.has("named") and trade != null and trade.named_beasts != null:
 			trade.named_beasts.died(peer, animals.last_dead)   # a named beast: its killer is owed Edda's pay (server_named_beasts.gd)
-			animals.last_dead.erase("named")
 
-		items.make_carcass(sp, pos, peer, animals.last_dead)   # the animal's own look lies there (server_animals dead_body_of)
-		items.trophy_kill(peer, sp)   # island hunting records (G10)
+		items.make_carcass(sp, pos, peer, animals.last_dead)   # the animal's own look lies there (server_animals dead_body_of); a player's kill of a named beast names its head (G10 slice 3)
+		animals.last_dead.erase("named")
+		items.trophy_kill(peer, sp, animals.last_dead)   # island hunting records (G10); the body: its size and a trap kill (slice 5)
 		animals.last_dead = {}
 	@warning_ignore("confusable_local_declaration")
 	animals.send_hit = func(peer, id, zone, at): net.animal_hit.rpc_id(peer, id, zone, at)
@@ -1155,11 +1195,28 @@ func _ready() -> void:
 	items.crush_animal = func(id: int, share: float) -> void:   # a falling boulder (server_items _boulder_fell): share 1 kills
 		if animals.animals.has(id):
 			animals.damage(id, maxf(float(animals.animals[id]["hp"]) * share, 0.01), -1, "boulder")
+	items.npcs_near = func(point: Vector3, radius: float) -> Array:   # a falling tree or boulder (server_items _land_fall, _boulder_fell): NPC same rules (Dave 23 Dec 2026)
+		var found: Array = []
+
+		for id in npcs.npcs:
+			var npc: Dictionary = npcs.npcs[id]
+
+			if bool(npc.get("dormant", false)) or not bool(npc.get("placed", true)) or bool(npc.get("hidden", false)) or bool(npc.get("away", false)) or bool(npc.get("inside", false)) or npc.has("ghost"):
+				continue   # as ServerNpcs.rows_near: not standing in the world; a ruin's ghost has no body
+
+			if Vector2(npc["pos"].x - point.x, npc["pos"].z - point.z).length() <= radius:
+				found.append([str(id), npc["pos"], float(npc.get("hp", 100.0))])
+
+		return found
+	items.hurt_npc = func(id: String, amount: float, out_s: float) -> void:
+		npcs.hit_npc(id, amount)
+		npcs.knock_out(id, out_s)   # a boulder's crush or big-drop glance knocks it out as a player (NPC same rules)
 	animals.snare_pass = func(id, sp, from, to): items.animal_passed(id, sp, from, to)
 	items.trail_strength = func(x, z): return trails.strength_at(x, z)
 	items.trail_cells = func(c, r, lo): return trails.worn_cells(c, r, lo)   # the town hunter's snare line (server_town T4a)
 	items.run_distance = func(x, z, kind): return ranges.route_distance(x, z, kind)
 	items.fox_near = func(x, z, m): return ranges.fox_near(x, z, m)
+	items.run_points = func(c, r, kind): return ranges.route_points(c, r, kind)
 	items.species_active = func(sp): return animals.activity_chance(animals.species_def(sp))
 	items.species_active_at = func(sp, hour, z): return animals.activity_at(animals.species_def(sp), hour, z)   # by the sun of the snare's row
 	@warning_ignore("confusable_local_declaration")
@@ -1252,18 +1309,53 @@ func _ready() -> void:
 	dialogue.hour_now = func(): return game_clock.hour()
 	@warning_ignore("confusable_local_declaration")
 	dialogue.send_say = func(peer, id, npc_name, text, voice, choices, ends): net.npc_say.rpc_id(peer, id, npc_name, text, voice, choices, ends)
+	clan_maps.send_say = dialogue.send_say   # the Clan map's page uses the talk window too
+	clan_maps.open_view = func(peer: int, id: int, title: String) -> void: net.map_wall_open.rpc_id(peer, id, title)   # Look closely (protocol 202)
 	dialogue.refuse = tribes.refuse
 	dialogue.setup(store_dir)
 	town_work.dialogue = dialogue
 	town_work.plan_every_ms = 50   # Tom's and Pax's planning at 20 Hz, not every frame (perf audit 22 Dec 2026: ~1 ms a town a frame)
-	dialogue.amends = func(peer, npc_id, what): return TownStanding.amends(items, peer, town_work.town_of(items.rep_town_of(str(npc_id))), str(what))   # G7 slice 3: amends at the town manager
+	dialogue.amends = func(peer, npc_id, what):   # G7 slice 3: amends at the town manager
+		var said: String = TownStanding.amends(items, peer, town_work.town_of(items.rep_town_of(str(npc_id))), str(what))
+		town_work._dirty = true   # any amends talk: save the towns (no match on the reply text; town.json also saves with the world set)
+		return said
 	dialogue.amends_owed = func(peer, npc_id): return TownStanding.price(items, peer, items.rep_town_of(str(npc_id))) > 0
 	items.harm_seen = func(at: Vector3): npcs.warn(at, float(items._rep_cfg.get("guard_warn_s", 30.0)))   # the town's guards come to a blow on a townsperson
+	# G7 slice 4 (fun-stuff/G7_SLICE4_PLAN.md): a Friend's daily gift, guards for a Friend of the town, Trusted said aloud.
+	dialogue.friend_gift_ready = func(peer, npc_id): return TownStanding.gift_ready(items, peer, str(npc_id), town_work.town_of(items.rep_town_of(str(npc_id))), town_work._day(town_work._now()))
+	dialogue.friend_gift = func(peer, npc_id):
+		var t: Dictionary = town_work.town_of(items.rep_town_of(str(npc_id)))
+		var said: String = TownStanding.gift(items, peer, str(npc_id), t, town_work._day(town_work._now()), town_work._wages_a_day(t) if not t.is_empty() else 0,
+			int(town_work.staff.get(str(npc_id), {}).get("traits", {}).get("generosity", 50)))   # G7 slice 6: generosity sets the count
+		town_work._dirty = true   # the gift book and the funds are in the town row
+		return said
+	items.player_attacked = func(peer, from: Vector3):
+		if TownStanding.defends(items, peer, town_work.town_at(from.x, from.z)):
+			npcs.warn(from, float(items._rep_cfg.get("defend_s", 15.0)), float(items._rep_cfg.get("defend_m", 60.0)))
+	# G7 slice 5 (fun-stuff/G7_SLICE5_PLAN.md): word gets round.
+	items.deed_done = func(peer, npc_id, points):
+		var key: String = str(npc_id)
+		var t: Dictionary = town_work.town_of(key.substr(5) if key.begins_with("town:") else items.rep_town_of(key))
+
+		if not t.is_empty():
+			TownStanding.note_deed(t, items.key_of(peer), "town" if key.begins_with("town:") else key, int(points) > 0, town_work._day(town_work._now()))
+			TownStanding.share_deed(items, t, peer, key, int(points), town_work.family.spouse_of(t, key), town_work._day(town_work._now()))   # G7 slice 6: the spouse hears of it
+			town_work._dirty = true
+	dialogue.news = func(peer, npc_id):
+		var t: Dictionary = town_work.town_of(items.rep_town_of(str(npc_id)))
+		var said: String = TownStanding.news_line(items, t, peer, str(npc_id), town_work._day(town_work._now()), town_work.family.spouse_of(t, str(npc_id)) if not t.is_empty() else "")
+		if said != "":
+			town_work._dirty = true
+		return said
+	items.town_rank_changed = func(peer, town_id, rank): TownStanding.trusted_say(items, peer, str(rank), str(town_work.town_of(str(town_id)).get("name", "the town")))
 	dialogue.inn_room = town_work.inn_room   # the innkeeper rents a bed at the inn (Dave 21 Dec 2026)
 	dialogue.town = town_work   # table games with a townsman seated at the inn: his seat and purse (inn_cards.gd, G17 slice 3b)
 	dialogue.temple = town_work.temple.talk   # the temple keeper's meal and gifts (town_temple.gd)
 	dialogue.board_talk = town_work.board.talk   # the town job board's page (town_board.gd; town audit 23 Dec 2026: lost in merge a36407023)
+	dialogue.hire_talk = town_work.hire.talk   # G14: players hire a town worker (town_hire.gd)
 	dialogue.board_effect = town_work.board.effect   # board jobs handed in to staff
+	town_work.admin_talk.send_book = func(peer, pages): net.town_book.rpc_id(peer, pages)   # Tom's ledger book for an admin (protocol 207, town_book.gd)
+	dialogue.family = town_work.family.effect   # NPC families F3: "Your family?" and "Give a gift" (town_family.gd)
 	dialogue.sick_talk = town_work.healer.talk   # a sick town person and their cures (town_healer.gd)
 	town_work.add_talk_all()   # the town staff's talk by role (Dave 21 Dec 2026)
 	clans.town_name = func(peer: int, raw: String) -> String: return town_work.rename(str(items.key_of(peer)), items.position_of(peer), raw, admin.is_admin(items.key_of(peer)))   # "/townname" in chat (town founding review S6)
@@ -1305,7 +1397,9 @@ func _ready() -> void:
 	world_events.peer_positions = func(): return items._peer_pos
 	world_events.say = func(peer, text): items._say(peer, text)
 	world_events.save_soon = func(): items.save_soon()
+	world_events.items = items   # G15 slice 3 the falling star: ground_height, water_depth_at, drop_in_world (the Iron chunks)
 	world_events.load_state(items.read_set_file(WorldEventsScript.FILE, WorldEventsScript.VERSION))
+	npcs.visiting = func(id): return world_events.visiting(str(id))   # G15 slice 2: Odran the travelling merchant is at the camp only on his visit
 	items.set_extras[WorldEventsScript.FILE] = world_events.save_state   # in the whole save set, so a restart never tells a week twice
 	hob_horses = HobHorsesScript.new()
 	hob_horses.animals = animals
@@ -1429,6 +1523,60 @@ func _ready() -> void:
 	ruins.goal_event = func(ruin_peer, ruin_event): items._goal_event(ruin_peer, ruin_event)
 	ruins.setup(store_dir)
 	dialogue.ruins = ruins
+	lost = LostScript.new()   # lost travellers (server_lost.gd): Edda tells, boot prints lead out, a player leads him home
+	lost.setup()
+	lost.npcs = npcs
+	lost.dialogue = dialogue
+	lost.homes = func() -> Array:   # the starter camp (Edda tells), and each town whose inn stands with its keeper (slice 2: he tells)
+		var camp: Array = NpcCampScript.area_circles()
+		var out: Array = [] if camp.is_empty() else [{"id": "camp", "x": (camp[0] as Vector3).x, "z": (camp[0] as Vector3).y, "r": (camp[0] as Vector3).z, "teller": "Edda", "place": "camp"}]
+
+		for lt in (town_work.towns if town_work != null else []):
+			if str(lt.get("inn", {}).get("state", "")) != "built":
+				continue
+
+			for lsid in lt.get("staff", []):
+				var lrec: Dictionary = town_work.staff.get(str(lsid), {})
+
+				if str(lrec.get("role", "")) == "innkeeper":
+					out.append({"id": str(lt["id"]), "x": float(lt["x"]), "z": float(lt["z"]), "r": float(lt.get("radius_m", 200.0)), "teller": str(lrec.get("name", "The innkeeper")), "place": "town", "rep": "town:%s" % str(lt["id"])})
+					break
+
+		return out
+	lost.rep_step = func(lost_peer, lost_rep: String) -> void: items.add_rep(lost_peer, lost_rep, 1)
+	dialogue.lost_word = lost.word_at   # the innkeeper's "Any news?" tells a lost man first
+	lost.online = func() -> Array: return items._peer_key.keys()
+	lost.key_of = items.key_of
+	lost.name_of = func(lost_peer) -> String: return clans._display(items.key_of(lost_peer))   # the clan name book (NAMELESS when unknown), as the clans chat
+	lost.position_of = items.position_of
+	lost.say = func(lost_peer, lost_text): items._say(lost_peer, lost_text)
+	lost.add_coins = func(lost_peer, lost_copper): items.add_coins(lost_peer, lost_copper, "pickup")   # new copper, as a ghost's cache
+	lost.practice = func(lost_peer, lost_action): items.practice(lost_peer, lost_action)
+	lost.ground_ready = bandits.ground_ready
+	lost.prefetch = func(lx, lz): generator.prefetch_tile(lx, lz)
+	lost.height = bandits.ground_height
+	lost.wet = func(lx, lz) -> bool:
+		var lw: Array = _water_at(Vector3(lx, 0.0, lz))
+		return not is_nan(lw[0]) and float(lw[0]) > float(lw[1])
+	lost.no_go = func(lx, lz) -> bool:   # no town, no cave mouth, nowhere within 300 m of goblins or bandits (clan land joins when G13 lands)
+		var here: Vector2 = Vector2(lx, lz)
+
+		for lt in (town_work.towns if town_work != null else []):
+			if here.distance_to(Vector2(float(lt.get("x", 0.0)), float(lt.get("z", 0.0)))) <= float(lt.get("radius_m", 200.0)) + 30.0:
+				return true
+
+		for lc in tribes.camp_spots():
+			if here.distance_to(lc) <= 300.0:
+				return true
+
+		for lcell in bandits.sites:
+			if here.distance_to(Vector2(float(bandits.sites[lcell].get("x", 0.0)), float(bandits.sites[lcell].get("z", 0.0)))) <= 300.0:
+				return true
+
+		return _cave_mouth_near(lx, lz, 12.0)
+	lost.lay_marks = items.lay_marks
+	lost.clear_marks = items.clear_marks
+	lost.roster_changed = func(): net.npc_roster.rpc(npcs.roster())   # his name changes each search
 	ruins.treasure_map = map_knowledge.make_treasure
 	map_knowledge.spot_ok = func(tx: float, tz: float) -> bool:   # a chest's X (G11): ground readable, dry, no building or cave mouth near
 		return bool(ruins.ground_ready.call(tx, tz)) and not bool(ruins.in_water.call(tx, tz)) \
@@ -1582,7 +1730,9 @@ func _ready() -> void:
 	net.admin_place_requested.connect(_on_admin_place)
 	@warning_ignore("confusable_local_declaration")
 	net.npc_talk_requested.connect(func(peer, npc_id, choice):
-		if not bandits.toll_answer(peer, npc_id, choice):   # a bandit's toll (stage 4, only while robbery.enabled) answers in the talk window
+		if str(npc_id).begins_with(ClanMapScript.PREFIX):   # a Clan map on the wall, not a person (clan_map.gd)
+			clan_maps.talk(peer, str(npc_id), choice)
+		elif not bandits.toll_answer(peer, npc_id, choice):   # a bandit's toll (stage 4, only while robbery.enabled) answers in the talk window
 			dialogue.talk(peer, npc_id, choice))
 	net.surface_requested.connect(func(peer_id, x, z) -> void:
 		var t0: int = Time.get_ticks_usec()
@@ -1824,6 +1974,12 @@ func _map_landmarks(point: Vector3, radius: float) -> Variant:
 	if ruins != null:
 		for ruin_at in ruins.ruins_near(here, radius):
 			out.append(["ruin", ruin_at.x, ruin_at.y, "Ruin"])
+
+	for cart in NpcCampScript.port_carts():   # a far vendor's landing, on the map once seen (G12 slice 2; R-MAP-NO-GPS: never told, only seen)
+		var fire_at: Dictionary = cart.get("fire", {})
+
+		if fire_at.has("x") and str(cart.get("port_name", "")) != "" and Vector2(float(fire_at["x"]), float(fire_at["z"])).distance_to(here) <= radius:
+			out.append(["port", float(fire_at["x"]), float(fire_at["z"]), str(cart["port_name"])])
 
 	return out
 
@@ -2188,6 +2344,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	players.forget(peer_id)
 	cues.forget(peer_id)
 	clans.forget_peer(peer_id)
+	lost.forget_peer(peer_id)
 
 	if fish_signs != null:
 		fish_signs.forget(peer_id)
@@ -2195,8 +2352,10 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_holes_sent.erase(peer_id)
 	_far_fires_sent.erase(peer_id)
 	dialogue.peer_left(peer_id)
+	clan_maps.peer_left(peer_id)
 	if town_work != null:
 		town_work.board.peer_left(peer_id)   # its page state for this peer
+		town_work.admin_talk.peer_left(peer_id)   # Tom's ledger and work list page for this peer
 		town_work.healer.peer_left(peer_id)   # its open cure offers for this peer (restart audit 23 Dec 2026: never called)
 	if talkers != null:
 		talkers.peer_left(peer_id)
@@ -2752,6 +2911,13 @@ func _cover_at(point: Vector3) -> float:
 		return 2.0   # under a built roof or in a cave: also shelter from the wind
 
 	return 1.0 if flora.covered(point) else 0.0
+
+
+# A built roof over the point (a structure roof in the cover index), not a cave or a dug tunnel: a clan hall (G13 review). _cover_at first, so the
+# chunks round the point are warmed for the index.
+func _built_roof(point: Vector3) -> bool:
+	_cover_at(point)
+	return flora.roofed(point)
 
 
 var _cover_warming: Dictionary = {}   # chunk -> true while a worker thread makes it for the cover index
@@ -4170,6 +4336,26 @@ func _send_npcs(delta: float) -> void:
 		for row in map_knowledge.page_updates_for(peer):
 			net.map_page_block.rpc_id(peer, row[0], row[1], row[2], row[3], row[4], row[5])
 
+		for wall_id in map_knowledge.wall_ids():   # the clan wall maps near this player (protocol 202, R-MAP-CLAN-WALL slice 2): the picture on the frame
+			var frame: Dictionary = clan_maps.frame_of.call(wall_id)
+
+			if frame.is_empty():
+				map_knowledge.wall_drop(wall_id)   # the frame was taken down in this session: its wall map goes with the bark sheet
+				continue
+
+			var far: float = (frame["pos"] as Vector3).distance_to(at)
+
+			if far > ClanMapScript.VIEW_M:
+				if far > ClanMapScript.FORGET_M:
+					map_knowledge.wall_forget(peer, wall_id)   # the client forgets it at 40 m: send it all again when the player comes back
+				continue
+
+			for row in map_knowledge.wall_updates_for(peer, wall_id):
+				if str(row[0]) == "block":
+					net.map_page_block.rpc_id(peer, row[1], row[2], row[3], row[4], row[5], row[6])
+				else:
+					net.map_wall.rpc_id(peer, row[1], row[2])
+
 		for block in map_knowledge.trail_updates_for(peer):
 			net.map_trails.rpc_id(peer, block[0], block[1], block[2])
 
@@ -4252,7 +4438,7 @@ func _on_admin_place(peer: int, kind: String, pos: Vector3, arg: String) -> void
 	elif kind == "carcass":
 		items.make_carcass(arg, pos)
 	elif kind == "town":
-		net.notice.rpc_id(peer, town_work.admin_act(items.key_of(peer), pos))   # Ctrl+Shift+T: plant a town flag, or set the town hall and hire the staff
+		net.notice.rpc_id(peer, town_work.admin_act(items.key_of(peer), pos))   # Ctrl+Shift+T: plant a town flag; before Pax picks the hall site, set the hall; else the town report
 
 
 # A small file written whole and taken away again: a read-only store, or one with no room for a save, stops the start with a clear line
@@ -4354,6 +4540,8 @@ func _process(delta: float) -> void:
 	items.taming.tick(delta, items.peer_positions())
 	_events.mark("ruins")
 	ruins.tick(delta, items.peer_positions())
+	_events.mark("lost")
+	lost.tick(delta)
 	_events.mark("sightings")
 	_sighting_tick(delta)
 	_events.mark("map knowledge")

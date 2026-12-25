@@ -113,7 +113,7 @@ SPECIAL.update({
     "mortar": ("pile", "#a89c85", 1.0),
 })
 SPECIAL.update({   # unripe fruit (Dave 19 Dec 2026): the ripe fruit muted to a pastel (basic_look.gd has the same rows)
-    "unripe_apples": ("fruit", "#a77a77", 1.0),
+    "unripe_apples": ("fruit", "#a77a77", 1.0), "apples": ("fruit", "#b8302a", 1.0),
     "unripe_pears": ("fruit", "#d1c9a7", 1.05),
     "unripe_cherries": ("fruit", "#9c6e74", 0.5),
     "unripe_plums": ("fruit", "#857585", 0.7),

@@ -1,6 +1,72 @@
 {
  "builds": [
   {
+   "build": 15950,
+   "date": "2026-12-25",
+   "new_features": [
+    "Hire a town worker: cut logs, work your garden, water beds, haul piles, bring stones, or mine for you.",
+    "Clan land: claim it, build a clan hall and pay its upkeep. Hang a clan map on the wall and share it.",
+    "Tom buys your logs and stone for the town.",
+    "The Store Master stands with Tom and Pax: buy and sell town goods with him. Town goods lie in piles you can see.",
+    "Towns grow on their own: foragers feed the camp, roads go to water and stone, families get houses and children.",
+    "Boat trade: Hob tells you of the port. Corwin brings southern goods by cart; the port is on your map.",
+    "Odran the travelling merchant visits. A falling star leaves meteorite iron to find.",
+    "Every big animal has its own size. Mount trophy heads on a Head mount; island records show on the job board.",
+    "Snowballs: pack one with E on snow and throw it for fun.",
+    "New dishes: berry compote, jam, pie and tart, garden salad, candied angelica and six more.",
+    "Lead a lost traveller home from the camp. Old mine chests can hold rare finds."
+   ],
+   "fixes": [
+    {
+     "by": "*Dev",
+     "what": "A flat roof on posts did not turn with the building.",
+     "how": "It turns with the building. (QA #156)"
+    },
+    {
+     "by": "*Dev",
+     "what": "Some loose stones looked like dung.",
+     "how": "Loose stones look like stone. (QA #57)"
+    },
+    {
+     "by": "*Dev",
+     "what": "In third person, hands did not grip tools.",
+     "how": "Hands grip the tool. (QA #63, #193)"
+    },
+    {
+     "by": "*Dev",
+     "what": "The Fiber backpack icon showed a bowl.",
+     "how": "It shows a backpack. (QA #209)"
+    },
+    {
+     "by": "*Dev",
+     "what": "The inner voice spoke before you landed.",
+     "how": "It waits until you land. (QA #208)"
+    },
+    {
+     "by": "*Dev",
+     "what": "A splint could not be used from the pack.",
+     "how": "Use it from the pack. (QA #212)"
+    },
+    {
+     "by": "*Dev",
+     "what": "A jug in hand poured more than itself.",
+     "how": "It pours only itself and says how much. (QA #213)"
+    },
+    {
+     "by": "*Dev",
+     "what": "Tunic and boots colours showed on bodies that do not wear them.",
+     "how": "Hidden on those bodies. (QA #56)"
+    }
+   ],
+   "ideas": [
+    {
+     "by": "QA #211",
+     "what": "A clan map on the wall.",
+     "how": "Frame item: add your map to it or copy from it."
+    }
+   ]
+  },
+  {
    "build": 15208,
    "date": "2026-12-23",
    "new_features": [

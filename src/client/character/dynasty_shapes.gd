@@ -52,6 +52,16 @@ const SHAPED_KEY := "dynasty_shapes"
 const COVERS := ["hips", "chest", "arm", "forearm", "hand", "thigh", "shin", "foot"]
 const COVER_IN := 0.012
 const COVER_MAX := 0.4
+# A closed hand in third person (QA #63, #193: "tools appear stuck to wrist, no gripping"). The bodies have no finger bones, so two more shapes, "fist_r" and "fist_l",
+# curl each hand's fingers round a bar across the palm, as dynasty_arms.gd does for the first-person arms (QA #139). At rest the arms are out and the palms down
+# (dynasty_grip.gd _find). The fingers bend from FIST_BEND of the hand's length (wrist to fingertips), round a bar FIST_BAR of the body's height in from the palm, by at
+# most FIST_MOST radians, then go straight on. The thumb (out to the front, near the wrist) stays. dynasty_grip.gd sets the weight while the hand holds a tool.
+const FISTS := ["fist_r", "fist_l"]
+const FIST_BEND := 0.55      # about where the handle crosses the hand (dynasty_body.gd GRIP_FROM_WRIST_M 0.11 m on a hand about 0.19 m long)
+const FIST_BAR := 0.024      # about 4 cm on a 1.8 m body: near the handle's middle (dynasty_body.gd GRIP_PALM_M 0.05 m off the hand's line)
+const FIST_MOST := 2.6
+const FIST_THUMB_OUT := 0.45    # a hand point further to the front than this share of the hand's front-most point, and
+const FIST_THUMB_ALONG := 0.8   # nearer the wrist than this share of its length, is the thumb
 
 static var _cache: Dictionary = {}       # source mesh rid -> shaped ArrayMesh (or null when it could not be made)
 static var _keep: Array = []             # the source meshes of _cache, held so their rids stay theirs
@@ -313,6 +323,7 @@ static func _compute(data: Dictionary) -> void:
 		cover_of.resize(verts.size())
 		cover_of.fill(-1)
 		var cover_to: PackedVector3Array = verts.duplicate()
+		var hand_verts: Array = [PackedInt32Array(), PackedInt32Array()]    # right, left (FISTS)
 
 		if per > 0 and weights.size() == bones.size():
 			for v in range(verts.size()):
@@ -339,6 +350,11 @@ static func _compute(data: Dictionary) -> void:
 				var t: float = clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-9), 0.0, 1.0)
 				var radial: Vector3 = p - (a + ab * t)
 				var group: int = COVERS.find(cover_group(bone))
+
+				if bone == "RightHand" or bone == "LeftHand":
+					var hv: PackedInt32Array = hand_verts[0 if bone == "RightHand" else 1]
+					hv.append(v)
+					hand_verts[0 if bone == "RightHand" else 1] = hv
 
 				if group >= 0 and radial.length() > 1e-6:
 					cover_of[v] = group
@@ -390,7 +406,12 @@ static func _compute(data: Dictionary) -> void:
 
 			s_cover.append(one_cover)
 
-		var shapes: Array = [s_build, s_muscle, s_belly, s_hips, s_chest, bust[0], face[0], face[1], face[2], face[3]] + s_cover     # the order of NAMES, then COVERS
+		var fists: Array = []     # [[positions, normals], ...] in the order of FISTS
+
+		for f in range(FISTS.size()):
+			fists.append(_fist(verts, arrays[Mesh.ARRAY_NORMAL], hand_verts[f], ["Right", "Left"][f], data))
+
+		var shapes: Array = [s_build, s_muscle, s_belly, s_hips, s_chest, bust[0], face[0], face[1], face[2], face[3]] + s_cover + [fists[0][0], fists[1][0]]     # the order of NAMES, then COVERS, then FISTS
 		var named: Dictionary = {}
 
 		for n in range(NAMES.size()):
@@ -420,7 +441,9 @@ static func _compute(data: Dictionary) -> void:
 			var one: Array = []
 			one.resize(Mesh.ARRAY_MAX)
 			one[Mesh.ARRAY_VERTEX] = shapes[n]
-			one[Mesh.ARRAY_NORMAL] = bust[1] if n < NAMES.size() and NAMES[n] == "bust" else arrays[Mesh.ARRAY_NORMAL]     # only the bust carries its own normals
+			var fist_n: int = n - NAMES.size() - COVERS.size()
+			# the bust and the fists carry their own normals
+			one[Mesh.ARRAY_NORMAL] = bust[1] if n < NAMES.size() and NAMES[n] == "bust" else (fists[fist_n][1] if fist_n >= 0 else arrays[Mesh.ARRAY_NORMAL])
 			one[Mesh.ARRAY_TANGENT] = arrays[Mesh.ARRAY_TANGENT]
 			blend_arrays.append(one)
 
@@ -428,6 +451,60 @@ static func _compute(data: Dictionary) -> void:
 		surface["blend"] = blend_arrays
 		surface["lods"] = lods_of(surface["lods_raw"])
 		surface["flags"] = Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if per == 8 else 0
+
+
+# One hand's fist shape [positions, normals] (FISTS, see FIST_* above): the vertices `hand` (strongest bone `side` + "Hand") past the bend wrap round a bar across
+# the palm, each keeping its distance from the bar and turned by its distance past the bend (dynasty_arms.gd _grip_shape, in the bind pose's own frame).
+# Unchanged copies when the hand or its forearm is not in the rig.
+static func _fist(verts: PackedVector3Array, normals: PackedVector3Array, hand: PackedInt32Array, side: String, data: Dictionary) -> Array:
+	var out: PackedVector3Array = verts.duplicate()
+	var out_n: PackedVector3Array = normals.duplicate()
+	var head_of: Dictionary = data["head_of"]
+
+	if hand.is_empty() or not head_of.has(P + side + "Hand") or not head_of.has(P + side + "ForeArm"):
+		return [out, out_n]
+
+	var wrist: Vector3 = head_of[P + side + "Hand"]
+	var dir: Vector3 = (wrist - head_of[P + side + "ForeArm"]).normalized()      # wrist to fingertips
+	var up: Vector3 = data["up"]
+	var palm: Vector3 = -(up - dir * up.dot(dir)).normalized()                      # the palm faces down at rest
+	var fwd: Vector3 = Vector3(data["front"])
+	fwd = (fwd - dir * fwd.dot(dir) - palm * fwd.dot(palm)).normalized()           # across the knuckles, toward the thumb
+	var length: float = 0.0
+	var most_fwd: float = 0.0
+
+	for v in hand:
+		length = maxf(length, (verts[v] - wrist).dot(dir))
+		most_fwd = maxf(most_fwd, (verts[v] - wrist).dot(fwd))
+
+	var bend: float = length * FIST_BEND
+	var bar: float = float(data["height"]) * FIST_BAR
+
+	if length <= 0.0 or bar <= 0.0:
+		return [out, out_n]
+
+	for v in hand:
+		var rel: Vector3 = verts[v] - wrist
+		var along: float = rel.dot(dir)
+		var into: float = rel.dot(palm)       # + toward the palm
+		var across: float = rel.dot(fwd)
+
+		if along <= bend or (across > most_fwd * FIST_THUMB_OUT and along < length * FIST_THUMB_ALONG):
+			continue
+
+		var from_bar: float = bar - into
+		var past: float = along - bend
+		var turn: float = minf(past / bar, FIST_MOST)
+		var beyond: float = maxf(past - bar * FIST_MOST, 0.0) * from_bar / bar
+		var c: float = cos(turn)
+		var sn: float = sin(turn)
+		out[v] = wrist + palm * (bar - from_bar * c + beyond * sn) + dir * (bend + from_bar * sn + beyond * c) + fwd * across
+		var n: Vector3 = normals[v]
+		var n_in: float = n.dot(palm)
+		var n_al: float = n.dot(dir)
+		out_n[v] = (palm * (n_in * c + n_al * sn) + dir * (n_al * c - n_in * sn) + fwd * n.dot(fwd)).normalized()      # the same turn as the points: palm -> palm c - dir s, dir -> palm s + dir c
+
+	return [out, out_n]
 
 
 # The bust shape [positions, normals] (see BUST_* above): the vertices `cand` (the trunk's and shoulders' front) pushed out onto a rounded shape in front of each
@@ -542,6 +619,9 @@ static func _finish(data: Dictionary) -> ArrayMesh:
 
 	for group in COVERS:
 		out.add_blend_shape("cover_" + group)
+
+	for shape_name in FISTS:
+		out.add_blend_shape(shape_name)
 
 	var s: int = 0
 

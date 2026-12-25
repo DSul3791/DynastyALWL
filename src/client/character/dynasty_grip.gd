@@ -9,12 +9,14 @@ extends SkeletonModifier3D
 
 const P := "mixamorig_"
 # Dave, 27 Nov 2026: "ok for now just keep the hand open but place the tools and weapons right on the hand where it should be when the hand is closed." So the hand
-# is drawn as it is (1.0); the handle sits GRIP_FROM_WRIST_M down the open hand (dynasty_body.gd), where the fingers meet the palm and would wrap it; no ball.
+# is drawn as it is (1.0); the handle sits GRIP_FROM_WRIST_M down the hand (dynasty_body.gd), where the fingers meet the palm; no ball. Since QA #63/#193 (24 Dec
+# 2026, read under R-CORE-PLAYTEST-WINS) the fingers no longer stay open: the body mesh's fist shapes curl them round the handle (_set_fist below).
 const CLOSED_LENGTH := 1.0   # the hand's length while it holds (0.55 drew a squashed hand with open fingers)
 const CLOSED_THICK := 1.0
 const EASE_S := 0.12
 const GRIP_BONE := "HandGrip"   # P + side + this: the bone under each hand that its mount hangs on (dynasty_body.gd _build_mounts)
 const FIST_NAME := "ThirdFist"   # held_item.gd THIRD_FIST_NAME
+const STOOD_META := "stood_upright"   # held_item.gd STOOD_META
 
 static var closes: bool = true   # false: the old ball fist instead (tools/shot_held.gd and body_pose_shot.gd --fist=ball, for before and after pictures)
 
@@ -26,6 +28,8 @@ var _mounts: Array = [null, null]
 var _open_written: Array = [false, false]
 var _axes: Array = [-1, -1]      # each hand bone's own axis that runs along the hand (wrist to fingers)
 var _thick: Array = [-1, -1]     # and the one that runs through the palm (back of the hand to the palm)
+var _fist_mesh: Mesh   # the body mesh resource whose "fist_r" / "fist_l" shapes (dynasty_shapes.gd FISTS) close the fingers (QA #63, #193); the instance keeps, the resource changes
+var _fist_shapes: Array = [-1, -1]
 
 
 # The hand bone's scale for a closed share `c` (0 open, 1 closed): shorter along `along`, thicker along `thick`.
@@ -48,7 +52,7 @@ static func holds(mount: Node3D) -> bool:
 		return false
 
 	for child in mount.get_children():
-		if child is Node3D and (child as Node3D).visible:
+		if child is Node3D and (child as Node3D).visible and not child.has_meta(STOOD_META):   # a torch stood upright (held_item.gd stand_torch) is off the hand's line: the fingers would close on air
 			var fist: Node3D = (child as Node3D).get_node_or_null(FIST_NAME) as Node3D
 
 			if fist != null and fist.visible:
@@ -75,6 +79,7 @@ func _process_modification_with_delta(delta: float) -> void:
 
 		var want: float = 1.0 if closes and holds(mount) else 0.0
 		closed[side] = move_toward(float(closed[side]), want, delta / EASE_S)
+		_set_fist(side, float(closed[side]))
 
 		if float(closed[side]) <= 0.0 and bool(_open_written[side]):
 			continue   # open and already put back: nothing to write (the bones' own poses are the clip's)
@@ -86,6 +91,28 @@ func _process_modification_with_delta(delta: float) -> void:
 		var base: Transform3D = body.call("mount_base", mount)
 		mount.transform = Transform3D(base.basis, base.origin * k)   # the grip comes in with the shorter hand
 		_open_written[side] = float(closed[side]) <= 0.0
+
+
+# The fingers closed round the handle by `c` (0 open, 1 closed): the body mesh's fist shape for that hand (dynasty_shapes.gd FISTS). The mesh is looked up again when
+# the body swaps it (a slider rebuild); a mesh without the shapes (an older or unshaped body) keeps its open hand.
+func _set_fist(side: int, c: float) -> void:
+	var mesh: MeshInstance3D = body.get("body_mesh") as MeshInstance3D
+
+	if mesh == null or mesh.mesh == null:
+		return
+
+	if c > 0.0 and mesh.find_blend_shape_by_name("fist_r") < 0 and body.has_method("need_fist"):
+		body.call("need_fist")      # a plain body (no width, hair or worn piece) takes the shaped mesh, now or when the worker has made it
+		return
+
+	if mesh.mesh != _fist_mesh:   # looked up again whenever the body puts on another mesh (the shaped mesh replaces the plain one in the same instance)
+		_fist_mesh = mesh.mesh
+		_fist_shapes = [mesh.find_blend_shape_by_name("fist_r"), mesh.find_blend_shape_by_name("fist_l")]
+
+	var i: int = int(_fist_shapes[side])
+
+	if i >= 0 and not is_equal_approx(mesh.get_blend_shape_value(i), c):
+		mesh.set_blend_shape_value(i, c)
 
 
 # Each hand's bone, its axis along the hand (the forearm's direction at rest, read in the hand bone's own frame) and the palm's axis (the body's front at rest,

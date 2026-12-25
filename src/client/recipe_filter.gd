@@ -8,6 +8,15 @@ extends RefCounted
 const CATEGORIES := ["Tools", "Weapons", "Armour", "Shelter and building", "Workshops and stations", "Food and drink", "Medicine", "Clothing", "Containers and furniture", "Materials", "Carpenter's"]   # Carpenter's: what a saw makes (Dave 17 Nov 2026; left click with a saw opens it)
 
 
+# The recipe tab a hammer or knife blueprint shows under in the inventory Make list (Dave 24 Dec 2026: list what the hammer and the knife make),
+# from its blueprints.json "category"; "" for a group no tab takes (it then shows under All and in a search only).
+const BUILD_TABS := {"Walls and doors": "Shelter and building", "Foundations": "Shelter and building", "Roofs and ceilings": "Shelter and building", "Stairs, ladders and supports": "Shelter and building", "Bridges": "Shelter and building", "Boats": "Shelter and building", "Fences and gates": "Shelter and building", "Garden": "Shelter and building", "Water": "Shelter and building", "Workshops and stations": "Workshops and stations", "Furniture": "Containers and furniture", "Storage and shelter": "Containers and furniture", "Lights and decoration": "Containers and furniture"}
+
+
+static func build_tab(blueprint_category: String) -> String:
+	return str(BUILD_TABS.get(blueprint_category, ""))
+
+
 static func shown(recipe: Dictionary, category: String, typed: String, table = null) -> bool:
 	if typed.strip_edges() != "":
 		return matches(text_of(recipe, table), typed)   # typing searches every category, whatever tab is chosen

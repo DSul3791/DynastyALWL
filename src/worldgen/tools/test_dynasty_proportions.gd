@@ -125,12 +125,12 @@ func _init() -> void:
 	root.add_child(wide_body)
 	wide_body.set_proportions(wide)
 	var shaped: Mesh = wide_body.body_mesh.mesh
-	_check(shaped is ArrayMesh and (shaped as ArrayMesh).get_blend_shape_count() == 10 + Shapes.COVERS.size(), "widths: shaped mesh with 10 slider shapes (6 body with the bust, 4 face) and the cover shapes")
+	_check(shaped is ArrayMesh and (shaped as ArrayMesh).get_blend_shape_count() == 10 + Shapes.COVERS.size() + Shapes.FISTS.size(), "widths: shaped mesh with 10 slider shapes (6 body with the bust, 4 face), the cover shapes and the two fist shapes (QA #63)")
 
 	# The shapes hold whole positions, which only NORMALIZED reads right: RELATIVE adds them to the base, so build 0.5 drew a body half again as big (4 Nov).
 	_check(shaped is ArrayMesh and (shaped as ArrayMesh).blend_shape_mode == Mesh.BLEND_SHAPE_MODE_NORMALIZED, "widths: blend shapes hold whole positions (normalized mode)")
 
-	if shaped is ArrayMesh and (shaped as ArrayMesh).get_blend_shape_count() == 10 + Shapes.COVERS.size():
+	if shaped is ArrayMesh and (shaped as ArrayMesh).get_blend_shape_count() == 10 + Shapes.COVERS.size() + Shapes.FISTS.size():
 		var base: PackedVector3Array = (shaped as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		var blends: Array = (shaped as ArrayMesh).surface_get_blend_shape_arrays(0)
 		var aabb: AABB = AABB(base[0], Vector3.ZERO)

@@ -111,6 +111,50 @@ func _init() -> void:
 	t.erase("defence")
 	t["wall_ring"]["blows"] = {}
 
+	# 1b. The town guards by the gate brace it (design/GATE_GUARDS_PLAN.md); one knocked out does not; with players, players count first.
+	var guards_npcs: GuardNpcs = GuardNpcs.new()
+	town.npcs = guards_npcs
+	town.staff["gd_1"] = {"id": "gd_1", "role": "guard"}
+	town.staff["gd_2"] = {"id": "gd_2", "role": "guard"}
+	town.staff["gd_w"] = {"id": "gd_w", "role": "worker"}
+	t["staff"] = ["gd_1", "gd_2", "gd_w"]
+	guards_npcs.npcs["gd_1"] = {"pos": Vector3(27.0, 10.0, 0.0)}
+	guards_npcs.npcs["gd_2"] = {"pos": Vector3(28.0, 10.0, 1.5), "out_s": 30.0}
+	guards_npcs.npcs["gd_w"] = {"pos": Vector3(28.0, 10.0, 0.0)}
+	guards_npcs.npcs["gd_3"] = {"pos": Vector3(31.0, 10.0, 0.0)}
+	town.staff["gd_3"] = {"id": "gd_3", "role": "guard"}
+	t["staff"].append("gd_3")
+	walls.hit_gate(t, 101)
+	check(is_equal_approx(float(t["wall_ring"]["blows"]["101"]), 0.5), "one guard by the gate (one knocked out, a worker is no guard, one outside the wall fights): a blow counts 0.5")
+	t["staff"].erase("gd_3")
+	guards_npcs.npcs["gd_2"].erase("out_s")
+	walls.hit_gate(t, 101)
+	check(is_equal_approx(float(t["wall_ring"]["blows"]["101"]), 0.5 + 1.0 / 3.0) and (t["defence"]["pts"] as Dictionary).is_empty(), "two guards: a blow counts 1/3; guards earn no thanks points")
+	guards_npcs.npcs["gd_2"]["out_s"] = 30.0
+	t["wall_ring"]["blows"] = {}
+	items.pos[1] = Vector3(29.0, 10.0, 0.0)
+	walls.hit_gate(t, 101)
+	check(is_equal_approx(float(t["wall_ring"]["blows"]["101"]), 1.0 / 3.0) and is_equal_approx(float(t["defence"]["pts"]["p1"][0]), 1.0 / 3.0), "a player beside a guard: a blow counts 1/3, the player gets his per-head share (%s)" % str(t["defence"]["pts"]))
+	guards_npcs.npcs["gd_2"].erase("out_s")
+	for p in [4, 5]:
+		items.pos[p] = Vector3(28.4, 10.0, 0.7 * float(p - 5))
+	t["wall_ring"]["blows"] = {}
+	t.erase("defence")
+	walls.hit_gate(t, 101)
+	check(is_equal_approx(float(t["wall_ring"]["blows"]["101"]), 0.25) and is_equal_approx(float(t["defence"]["pts"]["p1"][0]), 0.25), "three players and two guards: three count, the players first (%s)" % str(t["defence"]["pts"]))
+	for p in [1, 4, 5]:
+		items.pos.erase(p)
+	items.said.clear()
+	guards_npcs.npcs["gd_1"]["pos"] = Vector3(0.0, 10.0, 0.0)
+	guards_npcs.npcs["gd_2"]["pos"] = Vector3(0.0, 10.0, 2.0)
+	t["wall_ring"]["blows"] = {}
+	walls.hit_gate(t, 101)
+	check(is_equal_approx(float(t["wall_ring"]["blows"]["101"]), 1.0), "the guards away from the gate (by the stone): a blow counts 1")
+	t["staff"] = []
+	town.npcs = null
+	t.erase("defence")
+	t["wall_ring"]["blows"] = {}
+
 	# 2. One bracer inside; one outside the ring is not one. The alarm.
 	items.pos[1] = Vector3(29.0, 10.0, 0.0)
 	items.pos[2] = Vector3(32.0, 10.0, 0.0)
@@ -195,6 +239,11 @@ func _init() -> void:
 	walls.hit_gate(t, 101)
 	walls.held(t, 4)
 	check(items.said.any(func(s): return int(s[0]) == 1 and str(s[1]).contains("a wall warden of Ashford")), "10 raids held: Tom names him a wall warden")
+	var board: Array = walls.defence.board_lines(t)
+	check(board.size() == 1 and str(board[0]).begins_with("Defenders of the wall: Name1 (a wall warden), 10 raids;") and not str(board[0]).contains("p1"), "the job board lists the top defenders by shown name, most raids first, never the key (%s)" % str(board))
+	check(str(board[0]).split(";").size() <= int(dc["board_top"]), "at most board_top of them")
+	town.walls = walls
+	check((town.board.notices(t, 1) as Array).has(board[0]), "the job board's Notices show them (town_board.gd notices)")
 
 	# 8. Braced, the gate takes more blows: 24 blows with one bracer do not force it.
 	for p in [4, 5, 6]:
@@ -212,3 +261,8 @@ func _init() -> void:
 
 	print("test_town_defence: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+# The ServerNpcs part the guards' bracing reads: id -> {pos, out_s (knocked out)}.
+class GuardNpcs extends RefCounted:
+	var npcs: Dictionary = {}

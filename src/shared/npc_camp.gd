@@ -51,6 +51,17 @@ static func caravan_wagons() -> Array:
 	return cfg().get("caravan", {}).get("wagons", [])
 
 
+# The far vendors' carts (G12 slice 2: Corwin at the port; R-WORLD-VENDOR-SHELTER "their wagon parked near", "their own campfire"): rows as a
+# caravan wagon's, each with its own fire; camp.json "ports". Not in the caravan's ring checks or its chairs.
+static func port_carts() -> Array:
+	return cfg().get("ports", [])
+
+
+# Every wagon drawn and lived in: the caravan's, then the far vendors' carts.
+static func all_wagons() -> Array:
+	return caravan_wagons() + port_carts()
+
+
 # --- Camp life round the wagons (Dave 11 Dec 2026, R-NPC-CAMP-WAGONS: "they should be sleeping inside their wagons and their chairs should be
 # permanently set by the fires under their tree"; no fake pushing: they walk to their wagons, adjust things, take something from a barrel or the
 # storage, brush the horses or tend the oxen, stretch, look at the birds, warm their hands or backs at the fire) ---
@@ -62,7 +73,7 @@ const DOOR_OUT_M := 0.9        # the wagon's door spot: this far out from its si
 # The wagon an NPC lives in: {x, z, yaw (radians, its +x = its length), length, width, fire (Vector2), draft: [Vector2 spots beside its draught
 # animals]}; {} when it has none. Hob's is the camp's own wagon (camp.json wagon "owners").
 static func wagon_of(npc_id: String) -> Dictionary:
-	for w in caravan_wagons():
+	for w in all_wagons():
 		if npc_id in (w.get("owners", []) as Array):
 			var size: Array = w.get("size", [4.0, 1.8, 2.2])
 			var out: Dictionary = {"x": float(w["x"]), "z": float(w["z"]), "yaw": deg_to_rad(float(w.get("yaw", 0.0))), "length": float(size[0]), "width": float(size[1]), "fire": Vector2(float(w["fire"]["x"]), float(w["fire"]["z"])) if (w.get("fire", {}) as Dictionary).has("x") else fire_spot(), "draft": []}
@@ -206,7 +217,7 @@ static func keep_reason(spot: Vector3) -> String:
 
 	var wagon_keep: float = float(cfg().get("caravan", {}).get("keep_m", 0.0))
 
-	for w in caravan_wagons():   # the trainers' caravan wagons round the camp keep their ground too, and so do their households' trees and fires
+	for w in all_wagons():   # the trainers' caravan wagons round the camp keep their ground too, and so do their households' trees and fires (and a far vendor's cart and fire)
 		for at in [w, w.get("tree", {}), w.get("fire", {})]:
 			if (at as Dictionary).has("x") and Vector2(spot.x, spot.z).distance_to(Vector2(float(at["x"]), float(at["z"]))) <= wagon_keep:
 				return "camp"
@@ -258,7 +269,7 @@ static func fires() -> Array:
 	if fire_spot().x != INF:
 		out.append({"x": fire_spot().x, "z": fire_spot().y, "wood": fire_wood(), "owner": "Edda and Hob's"})
 
-	for w in caravan_wagons():   # each caravan household's own fire by its tree, facing the camp tree (R-WORLD-VENDOR-SHELTER)
+	for w in all_wagons():   # each caravan household's own fire by its tree, facing the camp tree (R-WORLD-VENDOR-SHELTER); then each far vendor's (G12)
 		if (w.get("fire", {}) as Dictionary).has("x"):
 			out.append({"x": float(w["fire"]["x"]), "z": float(w["fire"]["z"]), "wood": fire_wood(), "owner": str(w.get("fire_owner", "the caravan's"))})
 
