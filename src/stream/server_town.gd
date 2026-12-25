@@ -7798,10 +7798,6 @@ func _mine_road(t: Dictionary, f: Dictionary, key: String, near: Vector2, road_e
 	return last_road
 
 
-static func _pit_point(job: Dictionary, k: int) -> Vector2:
-	return TownMiner._pit_point(job, k)
-
-
 func _pit_step(t: Dictionary, job: Dictionary) -> bool:
 	return TownMiner._pit_step(self, t, job)
 

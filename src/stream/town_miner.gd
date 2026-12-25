@@ -209,7 +209,7 @@ static func _pit_step(town, t: Dictionary, job: Dictionary) -> bool:
 
 		return town._finish(t, job, "%s is dug" % str(job["name"]))
 
-	var p: Vector2 = _pit_point(town, job, int(job["k"]))
+	var p: Vector2 = _pit_point(job, int(job["k"]))
 	var layer_m: float = float(job.get("layer_m", town.cfg.get("pit", {}).get("layer_m", 2.0)))
 	var y: float = town._ground_at(p) - float(job["layer"]) * layer_m - layer_m * 0.5
 	var tier: int = town.items.crew_tool_tier(_next_tool(town, job)) if job.has("dig") else 1   # the shovel's tier adds to the soil yield, as a player's (digging.json tier_extra)
