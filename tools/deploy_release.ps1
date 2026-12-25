@@ -215,8 +215,9 @@ if [ "$PART" = "two" ]; then
   step "11. Starting the server and putting your settings back"
   docker compose -f compose.yaml up -d || down_fail "server start"
   for i in $(seq 1 24); do docker exec dynasty-server test -d /data/store 2>/dev/null && break; sleep 5; done
+  # As root, then owned by dynasty: a kept world can hold a root-owned admin.json that user dynasty cannot write (15950 deploy).
   for f in admin.json server.json; do
-    if [ -s "$IN/keep/$f" ]; then docker exec -i -u dynasty dynasty-server sh -c "cat > /data/store/$f" < "$IN/keep/$f" || { echo "could not put $f back"; echo fail > "$IN/part2.result"; exit 1; }; fi
+    if [ -s "$IN/keep/$f" ]; then docker exec -i -u 0 dynasty-server sh -c "cat > /data/store/$f && chown dynasty:dynasty /data/store/$f" < "$IN/keep/$f" || { echo "could not put $f back"; echo fail > "$IN/part2.result"; exit 1; }; fi
   done
   docker restart dynasty-server >/dev/null || down_fail "server restart"
   step "12. Waiting for the server to be healthy (up to 12 minutes; a fresh world makes its first ground)"
