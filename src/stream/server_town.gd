@@ -15,8 +15,8 @@ const NpcCamp := preload("res://src/shared/npc_camp.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file: whole-file writes
 const TownGrowth := preload("res://src/stream/town_growth.gd")   # growth stages, side streets, house lots
 const TownTrades := preload("res://src/stream/town_trades.gd")   # the trades: vendors move in, purse with overdraft, ledger (Town_Trades_Design.md T2)
-const TownRestock := preload("res://src/stream/town_restock.gd")
-const StoreMaster := preload("res://src/stream/town_store_master.gd")   # the Store Master's own instruction set (Dave 25 Dec 2026: one set a job title)   # town shopkeepers stock their shelves in person (NPC same rules item 9)
+const TownRestock := preload("res://src/stream/town_restock.gd")   # town shopkeepers stock their shelves in person (NPC same rules item 9)
+const StoreMaster := preload("res://src/stream/town_store_master.gd")   # the Store Master's own instruction set (Dave 25 Dec 2026: one set a job title)
 const TownTemple := preload("res://src/stream/town_temple.gd")   # the town temple, its keeper and her talk (G6)
 const TownCaravan := preload("res://src/stream/town_caravan.gd")   # Caravan guard: the ore wagon watched by bandits
 const TownHealer := preload("res://src/stream/town_healer.gd")   # the healer's rounds: sick staff, their cures (HEALER_PLAN.md)
@@ -1152,7 +1152,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		if w == "temple" and not temple.due(t):
 			continue   # the temple waits for its stage (town_temple.gd)
 
-		if not t.has(w) and t.has("centre") and _road_stage(t) == "town" and (prev == "" or str(t.get(prev, {}).get("state", "site")) not in ["site", "placing"]):
+		if not t.has(w) and t.has("centre") and _can_build(t) and (prev == "" or str(t.get(prev, {}).get("state", "site")) not in ["site", "placing"]):
 			t[w] = {"state": "site"}
 			_dirty = true
 
@@ -5188,8 +5188,8 @@ func _branch_point(t: Dictionary) -> Dictionary:
 	var best_d: float = INF
 
 	for road in t.get("roads", []):
-		if str(road.get("to", "")) in ["quarry", "sea"]:
-			continue   # review #3079: a branch off Sea Lane would wait for the town stage, and the town stage for it
+		if str(road.get("to", "")) != "mountain":
+			continue   # Dave 25 Dec 2026: "a branch off the mountain rd" (and review #3079: off Sea Lane it would deadlock)
 
 		var pts: Array = road.get("points", [])
 
@@ -6512,10 +6512,12 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 		return false
 
 	var left: int = 0
+	var sites_left: int = 1 + (job.get("sites", []) as Array).size() + (job.get("waiting", []) as Array).size()   # this site and those after it (review #3079)
 
 	for row in need["needs"]:
 		left += int(row[1])
 
+	left *= sites_left   # the order's size: this site's needs for each site still to go (an estimate; the sites are not laid yet)
 	var supply: String = StoreMaster.supply_mode(self, t, left)   # the Store Master sends the supplies: wagon, cart or carry (Dave 25 Dec 2026)
 
 	if supply != str(job.get("supply", "carry")):
@@ -6524,17 +6526,18 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 
 	for row in need["needs"]:
 		var item: String = str(row[0])
-		var want: int = mini(int(row[1]), StoreMaster.trip_load(self, supply, int(sc.get("carry", 20))))
+		var want: int = mini(int(row[1]), int(sc.get("carry", 20)))   # what goes into this site now
+		var fetch_n: int = mini(int(row[1]) * sites_left, StoreMaster.trip_load(self, supply, int(sc.get("carry", 20))))   # a trip's load: the cart or wagon brings for the sites after this one too
 		var got: int = 0
 
 		if int(carried.get(item, 0)) > 0:
-			got = mini(int(carried[item]), want)   # off the load they carried here
+			got = mini(int(carried[item]), want)   # off the load they carried here (what is over stays in the load for the next site)
 			carried[item] = int(carried[item]) - got
 		else:
 			var src: Vector3 = _fetch_spot(t, job, item)
 
 			if src != Vector3.INF:
-				job["go"] = {"item": item, "n": want, "at": [src.x, src.y, src.z]}   # in person, as a player: walk to it, carry it back
+				job["go"] = {"item": item, "n": maxi(fetch_n, want), "at": [src.x, src.y, src.z]}   # in person, as a player: walk to it, carry it back
 				_dirty = true
 				return false
 
@@ -11795,9 +11798,15 @@ func _waits_for_roads(t: Dictionary, job: Dictionary) -> bool:
 		return stage == "plan" or _paths_open(t)   # the centre paths and the yard's own road first
 
 	if kind in ["lot", "build"]:
-		return stage in ["plan", "fresh", "mountain"] or (stage == "harvest" and _open_roads(t).has("sea"))
+		return not _can_build(t)
 
 	return stage in ["plan", "fresh", "mountain"]   # logging, mining, drop sites
+
+
+# Lots and building sites may go ahead: the town stage, or the harvest stage with no Sea Lane to wait for.
+func _can_build(t: Dictionary) -> bool:
+	var stage: String = _road_stage(t)
+	return stage == "town" or (stage == "harvest" and not _open_roads(t).has("sea"))
 
 
 # A main road piece's road ("fresh", "mountain", "quarry", "sea", or "beyond": Mountain Rd past the boulders); "" for any other order. Its id

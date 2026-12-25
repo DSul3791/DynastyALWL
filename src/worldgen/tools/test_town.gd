@@ -1704,6 +1704,7 @@ func _test_keeper_sale() -> void:
 	town.staff = {}
 	town._hire_role(t2, "manager")
 	town._hire_role(t2, "planner")
+	t2["last_hire_s"] = clock - 3600.0   # an hour after Pax
 	town._hire_next(t2, clock)
 	var sm_id: String = ""
 
@@ -4375,9 +4376,9 @@ func _init() -> void:
 	var funds: int = int(town.towns[0]["funds_copper"])
 	clock += DAY   # next work day, 9 AM
 	town.tick(1.0)
-	check(int(town.towns[0]["funds_copper"]) == funds - 113, "a day's wages paid: Tom 27, Pax 23, 3 workers 21 each (meals and a bed) with no output yet (%d -> %d)" % [funds, int(town.towns[0]["funds_copper"])])
+	check(int(town.towns[0]["funds_copper"]) == funds - 143, "a day's wages paid: Tom 27, Pax 23, the Store Master 30, 3 workers 21 each (meals and a bed) with no output yet (%d -> %d)" % [funds, int(town.towns[0]["funds_copper"])])
 	town.tick(1.0)
-	check(int(town.towns[0]["funds_copper"]) == funds - 113, "paid once a day")
+	check(int(town.towns[0]["funds_copper"]) == funds - 143, "paid once a day")
 	check(town.paid_today("town_1_npc3"), "a worker is paid today")
 	check(funds == town.start_funds() and int(town.towns[0]["paydays"]) == 1, "the flag's funds are start_funds(); a pay day counted (%d paydays)" % int(town.towns[0].get("paydays", -1)))
 
@@ -4448,7 +4449,7 @@ func _init() -> void:
 	town.tick(1.0)
 	var ledger_names: Array = (town.towns[0]["ledger"] as Array).map(func(row): return str(row[1]))
 	check(not ledger_names.has("Old") and ledger_names.has("Kept"), "the pay day trims the ledger to its last 3 days, so town.json does not grow a row a worker a day (%s)" % str(ledger_names))
-	check(kitchen.paid_in == 16 * 5 and int(town.staff["town_1_npc3"]["purse"]) == purse0 + 5, "7 AM: each wage pays two meals (16) to the kitchen; no inn yet, so the worker keeps the bed money 5 (%d, purse %d)" % [kitchen.paid_in, int(town.staff["town_1_npc3"]["purse"])])
+	check(kitchen.paid_in == 16 * 6 and int(town.staff["town_1_npc3"]["purse"]) == purse0 + 5, "7 AM: each wage pays two meals (16) to the kitchen; no inn yet, so the worker keeps the bed money 5 (%d, purse %d)" % [kitchen.paid_in, int(town.staff["town_1_npc3"]["purse"])])
 
 	# The tool rule (plan stage 6): a hire brings two stone axes and two wooden hoes. A log step wears one axe; at 0 uses it breaks. At the wage
 	# pay the manager buys the highest tier on sale that the funds pay for; without a tool the worker takes no order that needs it.
