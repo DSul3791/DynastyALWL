@@ -75,6 +75,8 @@ func _run() -> void:
 		await process_frame
 
 	_check(screen._body != null, "the preview has a body")
+	var legs: Variant = screen._body.get("leg_turn")
+	_check(not (legs is SkeletonModifier3D) or not (legs as SkeletonModifier3D).active, "the preview's legs turn with the chest: no planted feet on a drag (QA #53, #54, #207)")
 	var still: Vector3 = screen._body.rotation_degrees
 
 	for _i in range(30):

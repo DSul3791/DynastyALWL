@@ -792,6 +792,15 @@ func pick_archetype(id: String) -> void:
 	_status.text = "Open a section and drag a slider, or press Randomise everything."
 
 
+# QA #53, #54, #207: on a drag the hips and legs came round after the chest. The legs' turn (dynasty_leg_turn.gd) keeps the feet planted while a player turns on
+# the spot and steps them round 40 degrees later; the preview is a body on a turntable, so the whole body turns as one (as the character screen, QA #34).
+static func _plant_off(body: Node3D) -> void:
+	var legs: Variant = body.get("leg_turn")
+
+	if legs is SkeletonModifier3D:
+		(legs as SkeletonModifier3D).active = false
+
+
 func show_archetypes(on: bool) -> void:
 	_archetypes.visible = on
 	_editor.visible = not on
@@ -808,6 +817,7 @@ func _rebuild_body() -> void:
 			_body = DynastyBody.new(_body_model)      # the picked body model (body_models.gd), so the preview shows the body the character will wear
 			_preview.add_child(_body)
 			_body.rotation_degrees.y = _turn
+			_plant_off(_body)
 			_body.play("idle", 1.0, 0.0)
 
 		_body.set_proportions(logic.genome)
