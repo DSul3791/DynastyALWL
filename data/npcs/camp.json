@@ -3,6 +3,7 @@
 	"fire": {
 		"x": 58408.0,
 		"z": 71329.0,
+		"clear_m": 14.0,
 		"wood": "log",
 		"sitters": [
 			"hob",

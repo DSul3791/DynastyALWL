@@ -224,7 +224,7 @@ func _flora(tree: Vector2, fire: Vector2, owned: Array) -> void:
 
 
 # The camp's trodden ground (camp.json "trodden", coordinator 22 Nov 2026): no plant or shrub over max_height_m within radius_m of the fire; trees
-# stay. Keyed on the camp, not the spawn (Dave 9 Nov 2026); the spawn (8 m off the fire) is checked only to show what a new player now sees.
+# beyond the fire's clear_m stay. Keyed on the camp, not the spawn (Dave 9 Nov 2026); the spawn (8 m off the fire) is checked only to show what a new player now sees.
 # With the rule off, what stood there is printed (Lane A's spawn pictures: tall grass and reeds).
 func _trodden(placer, fire: Vector2) -> void:
 	var rule: Dictionary = NpcCamp.cfg().get("trodden", {})
@@ -240,6 +240,7 @@ func _trodden(placer, fire: Vector2) -> void:
 		var inside: Dictionary = {}     # species name -> plants or shrubs over the height within radius of the fire
 		var by_spawn: Dictionary = {}   # the same within 3 m of the spawn
 		var trees: int = 0
+		var near_trees: int = 0   # trees within camp.json fire clear_m: the placer stands none there (25 Dec 2026)
 		var lo: Vector2i = placer.chunk_of(fire.x - reach, fire.y - reach)
 		var hi: Vector2i = placer.chunk_of(fire.x + reach, fire.y + reach)
 
@@ -257,6 +258,7 @@ func _trodden(placer, fire: Vector2) -> void:
 
 					if int(row["kind"]) == PlacerScript.KIND_TREE:
 						trees += 1
+						near_trees += 1 if at.distance_to(fire) <= float(NpcCamp.cfg().get("fire", {}).get("clear_m", 0.0)) else 0
 						continue
 
 					if float(made["heights"][n]) <= tallest:
@@ -275,7 +277,7 @@ func _trodden(placer, fire: Vector2) -> void:
 		if rule_on:
 			check(inside.is_empty(), "no plant or shrub over %.1f m within %.0f m of the camp fire (%s)" % [tallest, radius, str(inside)])
 			check(by_spawn.is_empty(), "so none within 3 m of the spawn either (%s)" % str(by_spawn))
-			check(trees > 0, "trees stay on the trodden ground (%d)" % trees)
+			check(near_trees == 0, "no tree stands within the fire's clear_m in the camp ring (%d; trees within %.0f m %d)" % [near_trees, reach, trees])
 
 	placer._trodden = saved
 
