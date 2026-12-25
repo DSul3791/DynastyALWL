@@ -12,6 +12,11 @@ const TownTrades := preload("res://src/stream/town_trades.gd")
 # what they will to the town and then they can make payments towards the lease"; "all trades people including hunters, farmers etc get an
 # unlimited overdraft limit"). His purse is a trades purse (town_trades.gd): his meals come out of it, below zero if need be.
 # The farmstead (trade stage T3c; Dave 22 Dec 2026: "the town will build their houses, barns and fences for them. this is all calculated
+# into the price of the lease"; "they can also keep enough for their own stores for the winter"). Once the farmer is hired, Pax lays out the
+# farmhouse (works.farmhouse, a plan, beside the field), then the field's fence (farm.farmstead.fence: one piece a fence_m round the field,
+# a gap for the way in on the road's side), then the root cellar by the farmhouse (farm.farmstead.cellar_bp). The workers build them as any
+# town building. Once the farmhouse stands, the barn (works.barn, Barn (rustic), T3e) beside the field. Each one's goods' W, when it stands,
+# goes onto the lease. The farmer's winter store goes into the root cellar.
 
 # Pax's farm and its farmer, from _hire_next (settings: town.json farm): once farm.after_works stand, Pax looks for a field (a few spots a tick); the workers clear
 # and level it as a building's lot; then Tom hires the farmer, who brings his start seed (the town pays its value from the funds).
@@ -684,11 +689,6 @@ static func _farm_buy_seed(town, t: Dictionary, job: Dictionary, f: Dictionary, 
 	return true
 
 
-# into the price of the lease"; "they can also keep enough for their own stores for the winter"). Once the farmer is hired, Pax lays out the
-# farmhouse (works.farmhouse, a plan, beside the field), then the field's fence (farm.farmstead.fence: one piece a fence_m round the field,
-# a gap for the way in on the road's side), then the root cellar by the farmhouse (farm.farmstead.cellar_bp). The workers build them as any
-# town building. Once the farmhouse stands, the barn (works.barn, Barn (rustic), T3e) beside the field. Each one's goods' W, when it stands,
-# goes onto the lease. The farmer's winter store goes into the root cellar. ---
 static func _farmstead_tick(town, t: Dictionary, fc: Dictionary) -> void:
 	var sc: Dictionary = fc.get("farmstead", {})
 
