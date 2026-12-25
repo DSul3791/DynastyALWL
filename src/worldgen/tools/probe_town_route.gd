@@ -1,0 +1,109 @@
+extends SceneTree
+
+# Probe (town thread, 25 Dec 2026; live 15950 Mountain Rd ends 543 m short of the mountains): on the real base world ground and baked water,
+# draws the water round a road's end and runs ServerTown._route from it to the mountains and to the rock field, with the shipped detour
+# budget and with larger ones, so the fix is picked from what the ground shows. Prints only; changes nothing.
+#   godot --headless --path . --script res://src/worldgen/tools/probe_town_route.gd -- --end=57720,71790.8 --mountain=57345.5,72184.3 --rock=57317.4,72297.7 --town=58165.7,71364.0
+
+const GeneratorScript := preload("res://src/worldgen/runtime/terrain_generator.gd")
+const WorldSettingsScript := preload("res://src/worldgen/settings/world_settings.gd")
+const TileHeightScript := preload("res://src/worldgen/tile/tile_height.gd")
+const TableSetScript := preload("res://src/worldgen/tables/table_set.gd")
+const CellReadsScript := preload("res://src/stream/cell_reads.gd")
+const TownScript := preload("res://src/stream/server_town.gd")
+
+const WORLD := "res://worlds/base_world"
+const CELL_M := 50.0   # the water map's cell
+
+
+func _arg(name: String, fallback: Vector2) -> Vector2:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--%s=" % name):
+			var parts: PackedStringArray = a.get_slice("=", 1).split(",")
+			return Vector2(float(parts[0]), float(parts[1]))
+
+	return fallback
+
+
+func _init() -> void:
+	var end: Vector2 = _arg("end", Vector2(57720.0, 71790.8))
+	var mountain: Vector2 = _arg("mountain", Vector2(57345.5, 72184.3))
+	var rock: Vector2 = _arg("rock", Vector2(57317.4, 72297.7))
+	var town_at: Vector2 = _arg("town", Vector2(58165.7, 71364.0))
+	var errors: Array = []
+	var settings = WorldSettingsScript.load_from_file(WORLD + "/world.json", errors)
+	var rules: Dictionary = TileHeightScript.load_rules(WORLD + "/plan/tile_rules.json", errors)
+	var tables = TableSetScript.new()
+	errors.append_array(tables.load_directory())
+
+	if not errors.is_empty():
+		print("probe: the world does not load: ", errors)
+		quit(1)
+		return
+
+	var generator = GeneratorScript.new()
+	generator.setup(settings, rules, tables, WORLD + "/tiles")
+	var town = TownScript.new()
+	var dir: String = "user://probe_town_route_%d" % Time.get_ticks_usec()
+	DirAccess.make_dir_recursive_absolute(dir)
+	town.setup(dir)
+	town.ground_height = func(x, z): return generator.surface_height(x, z)
+	town.water_depth = func(pos: Vector3) -> float:
+		var water: Array = CellReadsScript.water_at(generator, generator.get_tile(generator.tile_of(pos.x, pos.z)), null, false, pos)
+		return 0.0 if is_nan(water[0]) else maxf(float(water[0]) - float(water[1]), 0.0)
+
+	print("probe: end %s, mountain %s (%.0f m), rock %s (%.0f m), town %s" % [str(end), str(mountain), end.distance_to(mountain), str(rock), end.distance_to(rock), str(town_at)])
+	print("probe: ground at the end %.1f m, mountain %.1f m, rock %.1f m; wet at the end %s; water gap at the end %.1f m" % [float(town.ground_height.call(end.x, end.y)),
+			float(town.ground_height.call(mountain.x, mountain.y)), float(town.ground_height.call(rock.x, rock.y)), str(town._wet(end)), town._water_gap(end, 15.0)])
+	_map(town, [town_at, end, mountain, rock])
+
+	for goal in [["mountain", mountain], ["rock", rock]]:
+		for budget in [[2.0, 2000], [3.0, 8000], [4.0, 30000]]:
+			town.cfg["roads"]["detour_x"] = budget[0]
+			town.cfg["roads"]["detour_cells"] = budget[1]
+			var t0: int = Time.get_ticks_msec()
+			var pts: Array = town._route(end, goal[1], false, true)
+			print("probe: route end -> %s, detour_x %.0f, cells %d: %d points, last %s, %.0f m short, %d crossings %s, cells left %d, %d ms" % [goal[0], budget[0], budget[1], pts.size(),
+					str((pts.back() as Vector2).round()), (pts.back() as Vector2).distance_to(goal[1]), town._route_cross.size(), str(town._route_cross.map(func(c): return [(c["a"] as Vector2).round(), snappedf(float(c["span"]), 0.1)])), town._detour_left, Time.get_ticks_msec() - t0])
+
+	# A fresh world's whole Mountain Rd from the centre's edge, shipped budget, for comparison.
+	town.cfg["roads"]["detour_x"] = 2.0
+	town.cfg["roads"]["detour_cells"] = 2000
+	var begin: Vector2 = town_at + (mountain - town_at).normalized() * 20.0
+	var whole: Array = town._route(begin, mountain, false, true)
+	print("probe: whole Mountain Rd from the centre: %d points, last %s, %.0f m short, %d crossings" % [whole.size(), str((whole.back() as Vector2).round()), (whole.back() as Vector2).distance_to(mountain), town._route_cross.size()])
+	print("probe: whole points ", whole.map(func(p): return (p as Vector2).round()))
+	quit(0)
+
+
+# The water round the points as a map, one character a CELL_M cell, north (low z) at the top: ~ water, . dry, T town, E road end, M mountain, B boulders.
+func _map(town, marks: Array) -> void:
+	var lo: Vector2 = marks[0]
+	var hi: Vector2 = marks[0]
+
+	for m in marks:
+		lo = Vector2(minf(lo.x, m.x), minf(lo.y, m.y))
+		hi = Vector2(maxf(hi.x, m.x), maxf(hi.y, m.y))
+
+	lo -= Vector2(300.0, 300.0)
+	hi += Vector2(300.0, 300.0)
+	var letters: Array = ["T", "E", "M", "B"]
+	print("probe: water map from %s to %s, %d m a cell" % [str(lo.round()), str(hi.round()), int(CELL_M)])
+	var z: float = lo.y
+
+	while z <= hi.y:
+		var line: String = ""
+		var x: float = lo.x
+
+		while x <= hi.x:
+			var ch: String = "~" if town._wet(Vector2(x, z)) else "."
+
+			for i in marks.size():
+				if absf((marks[i] as Vector2).x - x) < CELL_M * 0.5 and absf((marks[i] as Vector2).y - z) < CELL_M * 0.5:
+					ch = letters[i]
+
+			line += ch
+			x += CELL_M
+
+		print("probe: ", line)
+		z += CELL_M
