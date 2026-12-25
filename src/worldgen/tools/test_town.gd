@@ -1670,7 +1670,7 @@ func _test_temple_gate() -> void:
 	check(not t.has("temple"), "the temple waits for the pavilion to be laid out")
 
 
-# The warehouse keeper sells (Dave 22 Dec 2026): every good the warehouse holds is on his list; he sells only what is over the town's own keep.
+# The Store Master (the warehouse keeper; Dave 22 and 25 Dec 2026) sells: every good the warehouse holds is on his list; he sells only what is over the town's own keep.
 func _test_keeper_sale() -> void:
 	var town = _make()[0]
 	var fake := FakeItems.new()
@@ -1689,6 +1689,25 @@ func _test_keeper_sale() -> void:
 	town.keeper_paid("kt_keep", 40)
 	check(int(t["funds_copper"]) == 140 and str((t["log"] as Array)[-1][2]).contains("40 copper"), "the price goes into the town's funds, with a log line")
 	check(town.keeper_stock("nobody").is_empty() and town.keeper_take("nobody", "stone", 5) == 0, "no keeper: nothing to sell")
+	# Dave 25 Dec 2026: apples by the camp fire he could not buy. The Store Master sells the camp piles too, over the same keep.
+	fake.piles[503] = 80
+	t["camp_piles"] = {"wild_apples": 503}
+	check(int(town.keeper_stock("kt_keep").get("wild_apples", -1)) == 80 - floor_keep, "the Store Master lists the camp's apples (%s)" % str(town.keeper_stock("kt_keep")))
+	check(town.keeper_take("kt_keep", "wild_apples", 999) == 80 - floor_keep and int(fake.piles[503]) == floor_keep, "a buy takes the camp's apples over the keep")
+	# Dave 25 Dec 2026: "we dont have one of those. Should be The Store Master". He is hired once the yard is done and holds goods, before
+	# any warehouse.
+	var t2: Dictionary = {"id": "sm", "name": "Store", "x": 0.0, "z": 0.0, "staff": [], "jobs": [{"id": "sm_yard1", "kind": "yard", "state": "done"}], "log": [], "funds_copper": 100000,
+		"works": [], "founded_unix": 1, "stage": 0, "roads": [], "yard": {"x": 0.0, "z": 60.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": []}}
+	town.towns = [t2]
+	town.staff = {}
+	town._hire_role(t2, "manager")
+	town._hire_role(t2, "planner")
+	town._hire_next(t2, clock)
+	check(not town._has_role(t2, "keeper"), "no goods on the yard: no Store Master yet")
+	t2["yard"]["goods"] = ["3"]
+	town._hire_next(t2, clock)
+	check(town._has_role(t2, "keeper"), "goods on the done yard: Tom hires the Store Master before any warehouse")
+	check(str(town.cfg["works"]["warehouse"]["shop"].get("title", "")).contains("Store Master"), "the player sees the Store Master's name on his shop")
 
 
 # The job board's calls on ServerItems (a pack of `pack` goods, a purse, reputation), its item table and the sign's name.
@@ -5820,10 +5839,10 @@ func _init() -> void:
 	quit(1 if failures > 0 else 0)
 
 
-# Pax's rock survey (R-NPC-TOWN-ROADS; TOWN_PLAN_REVIEW.md problem 4): rings out from the flag, the first boulder is the rock road's end
-# (Quarry Rd), nearer than the high ground; a probe whose ground is not laid out waits; a probe in water is skipped.
+# Pax's rock survey (R-NPC-TOWN-ROADS; Dave 25 Dec 2026, one road): with high ground, rings out from the mountains for a real pile of
+# boulders; without, rings out from the flag. A probe whose ground is not laid out waits; a probe in water is skipped.
 class RockItems extends FakeItems:
-	var rocks: Array = [[Vector3(0.0, 10.0, 100.0), 1], [Vector3(0.0, 10.0, 340.0), 8]]   # [pos, boulders round it]: a lone boulder, a field
+	var rocks: Array = []   # [pos, boulders round it]
 	var waits: int = 2
 	var probes: int = 0
 
@@ -5843,8 +5862,6 @@ class RockItems extends FakeItems:
 		return {}
 
 
-# R-NPC-TOWN-ROADS (Dave 24 Dec 2026) and review #3072: Pax's rock survey finds the nearest rock field (6+ boulders), not a lone boulder; it
-# stops at the high ground's distance (the nearest stone source wins) and at quarry.max_m.
 func _rock_run(town, t: Dictionary) -> int:
 	var ticks: int = 0
 
@@ -5854,52 +5871,67 @@ func _rock_run(town, t: Dictionary) -> int:
 	return ticks
 
 
+# Dave 25 Dec 2026: "the nearest boulders should be up near the mountains"; "a real pile of boulders"; Quarry Rd only as a branch off
+# Mountain Rd near the mountains.
 func _test_rock_seek() -> void:
 	var made: Array = _make()
 	var town = made[0]
 	var ri: RockItems = RockItems.new()
+	ri.rocks = [[Vector3(0.0, 10.0, 100.0), 1], [Vector3(0.0, 10.0, 200.0), 12], [Vector3(0.0, 10.0, 650.0), 4], [Vector3(0.0, 10.0, 820.0), 12]]
 	town.items = ri
 	town.water_depth = func(p: Vector3): return 2.0 if p.x < -150.0 else 0.0   # water west of x = -150: no probes there
-	var t: Dictionary = {"id": "rk", "name": "Rock Town", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {"mountain": [2000.0, 0.0, 2000.0]}, "roads_todo": ["mountain"]}
+	check(int(town.cfg["quarry"]["field_min"]) >= 10, "a rock field is a real pile: %d boulders or more" % int(town.cfg["quarry"]["field_min"]))
+	var t: Dictionary = {"id": "rk", "name": "Rock Town", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {"mountain": [0.0, 600.0, 600.0]}, "roads_todo": ["mountain"]}
 	var ticks: int = _rock_run(town, t)
 	var rock: Array = t["places"].get("rock", [])
-	check(rock.size() == 3 and absf(float(rock[1]) - 340.0) < 0.1 and bool(t.get("rock_done", false)), "Pax passes the lone boulder at 100 m and finds the rock field 340 m out (%s, %d ticks)" % [str(rock), ticks])
+	check(rock.size() == 3 and absf(float(rock[1]) - 820.0) < 0.1 and bool(t.get("rock_done", false)) and bool(t.get("rock_v2", false)),
+		"Pax passes the lone boulder, the pile near town and the few rocks at the mountain; he finds the pile 220 m from the mountains (%s, %d ticks)" % [str(rock), ticks])
 	check(ri.probes > 6 and ri.waits == 0, "probes ring by ring after the ground was laid out (%d probes)" % ri.probes)
-	t["roads"] = [{"name": "Quarry Rd", "to": "mountain", "heading": Vector2(0.0, 340.0).angle(), "points": []}]
-	check(str(town._mountain_road(t).get("name", "")) == "Quarry Rd" and str(town.cfg["roads"]["names"].get("quarry", "")) == "Quarry Rd", "the rock road is Quarry Rd; the miners' road is that road")
-	ri.rocks = [[Vector3(0.0, 10.0, 900.0), 8]]
+	ri.rocks = [[Vector3(0.0, 10.0, 120.0), 12]]
 	ri.probes = 0
-	var t2: Dictionary = {"id": "rk2", "name": "Hill Town", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {"mountain": [300.0, 0.0, 300.0]}}
+	var t2: Dictionary = {"id": "rk2", "name": "Hill Town", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {"mountain": [0.0, 600.0, 600.0]}}
 	ticks = _rock_run(town, t2)
-	check(not t2["places"].has("rock") and bool(t2.get("rock_done", false)) and ri.probes < 200, "the high ground at 300 m is nearer than the field at 900 m: no rock field, the road goes to the high ground (%d probes)" % ri.probes)
-	ri.rocks = [[Vector3(0.0, 10.0, 1200.0), 8]]
-	var t3: Dictionary = {"id": "rk3", "name": "No Rock", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {"mountain": [2000.0, 0.0, 2000.0]}}
+	check(not t2["places"].has("rock") and bool(t2.get("rock_done", false)) and ri.probes < 200, "no pile within quarry.mountain_m of the mountains: no Quarry Rd, Mountain Rd only (%d probes)" % ri.probes)
+	ri.rocks = [[Vector3(0.0, 10.0, 100.0), 1], [Vector3(0.0, 10.0, 340.0), 12]]
+	var t3: Dictionary = {"id": "rk3", "name": "Flat Town", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {}}
 	ticks = _rock_run(town, t3)
-	check(not t3["places"].has("rock") and bool(t3.get("rock_done", false)) and ticks < 5000, "no rock field within quarry.max_m (1000 m): the rock road goes to the high ground (%d ticks)" % ticks)
+	check(absf(float(t3["places"].get("rock", [0.0, 0.0])[1]) - 340.0) < 0.1, "no high ground: Pax rings out from the flag and finds the pile 340 m out (%d ticks)" % ticks)
+	t3["roads"] = [{"name": "Quarry Rd", "to": "mountain", "heading": Vector2(0.0, 340.0).angle(), "points": []}]
+	check(str(town._mountain_road(t3).get("name", "")) == "Quarry Rd" and str(town.cfg["roads"]["names"].get("quarry", "")) == "Quarry Rd", "no high ground: the rock road is Quarry Rd and the miners' road")
 
-# TOWN_PLAN_REVIEW.md problem 12 (live 15208; coordinator pick D2: repair in place): once, a saved town's wages owed go onto the accounts,
-# Pax surveys for the nearest rock field and plans Quarry Rd there (the old rock road stays); the miners' road is Quarry Rd.
+
+# TOWN_PLAN_REVIEW.md problem 12 and Dave 25 Dec 2026 (one road): once, a saved town's wages owed go onto the accounts; its old Quarry Rd
+# comes off the plan; its short Mountain Rd goes on to the mountains; Pax finds the pile of boulders near the mountains and Quarry Rd is a
+# branch off Mountain Rd to it, mined first.
 func _test_live_repair() -> void:
 	var made: Array = _make()
 	var town = made[0]
 	town.cfg["pay"]["account"] = true
 	var ri: RockItems = RockItems.new()
-	ri.rocks = [[Vector3(0.0, 10.0, 340.0), 8]]
+	ri.rocks = [[Vector3(0.0, 10.0, 820.0), 12]]
 	ri.waits = 0
 	town.items = ri
 	town.water_depth = func(_p: Vector3): return 0.0
 	town.staff["lr_w"] = {"id": "lr_w", "town": "lr", "role": "worker", "name": "Ula", "owed_copper": 120, "tools": []}
 	var t: Dictionary = {"id": "lr", "name": "Live Town", "x": 0.0, "z": 0.0, "radius_m": 200.0, "centre": {"half_m": 20.0}, "jobs": [], "log": [], "staff": ["lr_w"],
-		"places": {"mountain": [900.0, 0.0, 900.0]}, "roads": [{"name": "Mountain Rd", "to": "mountain", "heading": 0.0, "points": [[20.0, 0.0], [45.0, 0.0]]}]}
+		"places": {"mountain": [0.0, 600.0, 600.0], "rock": [0.0, 100.0, 100.0]}, "rock_done": true,
+		"roads": [{"name": "Mountain Rd", "to": "mountain", "heading": Vector2(0.0, 100.0).angle(), "points": [[0.0, 20.0], [0.0, 45.0], [0.0, 70.0], [0.0, 95.0]], "cross_tried": true},
+			{"name": "Quarry Rd", "to": "quarry", "heading": 0.0, "points": [[20.0, 0.0], [45.0, 0.0]]}]}
 	t["mining"] = true
-	t["jobs"].append({"id": "lr_mine1", "kind": "mine", "name": "Mountain Rd mining 1", "state": "open", "prio": 600, "workers": [], "after": [], "a": [20.0, 0.0], "b": [45.0, 0.0]})
+	t["jobs"].append({"id": "lr_mine1", "kind": "mine", "name": "Mountain Rd mining 1", "state": "open", "prio": 700, "fallback": true, "workers": [], "after": [], "a": [0.0, 20.0], "b": [0.0, 45.0]})
+	t["jobs"].append({"id": "lr_quarry_1", "kind": "road", "name": "Quarry Rd section 1", "state": "done", "prio": 200, "workers": [], "after": [], "a": [20.0, 0.0], "b": [45.0, 0.0]})
+	t["jobs"].append({"id": "lr_quarry_1_haul", "kind": "haul", "name": "Quarry Rd logs", "state": "open", "prio": 200, "workers": [], "after": ["lr_quarry_1"]})
+	t["jobs"].append({"id": "lr_quarrymine1", "kind": "mine", "name": "Quarry Rd mining 1", "state": "open", "prio": 600, "workers": [], "after": [], "a": [20.0, 0.0], "b": [45.0, 0.0]})
 	var mine_cfg: Dictionary = town.cfg.get("mining", {}).duplicate()
 	town.cfg["mining"] = mine_cfg.duplicate()
 	town.cfg["mining"]["area_pieces"] = 0   # no drop sites in this check
 	town._repair_live(t)
 	var rec: Dictionary = town.staff["lr_w"]
-	check(int(rec.get("account_copper", 0)) == 120 and not rec.has("owed_copper") and t.has("repair_v1") and bool(t.get("rock_fix", false)),
-		"the repair: 120 copper owed goes onto the account; Pax starts the rock survey (%s)" % str(rec))
+	var left: Array = (t["jobs"] as Array).map(func(j): return str(j["id"]))
+	check(int(rec.get("account_copper", 0)) == 120 and not rec.has("owed_copper") and t.has("repair_v1") and t.has("repair_v2") and bool(t.get("rock_fix", false)),
+		"the repair: 120 copper owed goes onto the account; Pax starts the rock survey again (%s)" % str(rec))
+	check(left == ["lr_mine1"] and int(t["jobs"][0]["prio"]) == 600 and not t["jobs"][0].has("fallback") and t["roads"].size() == 1 and not t["places"].has("rock"),
+		"the old Quarry Rd comes off the plan (roads, hauls, mine orders); the old mine order loses its wait (%s)" % str(left))
 	var ticks: int = 0
 
 	while t.has("rock_fix") and ticks < 5000:
@@ -5908,16 +5940,20 @@ func _test_live_repair() -> void:
 
 		ticks += 1
 
+	var mtn: Dictionary = t["roads"][0]
 	var quarry: Dictionary = {}
 
 	for r in t["roads"]:
 		if str(r["to"]) == "quarry":
 			quarry = r
 
+	var mp: Array = mtn["points"]
 	var pts: Array = quarry.get("points", [])
 	var ids: Array = (t["jobs"] as Array).filter(func(j): return str(j["kind"]) == "road").map(func(j): return str(j["id"]))
-	check(not pts.is_empty() and str(quarry["name"]) == "Quarry Rd" and Vector2(float(pts.back()[0]), float(pts.back()[1])).distance_to(Vector2(0.0, 340.0)) < 1.0 and ids.has("lr_quarry_1") and t["roads"].size() == 2,
-		"Pax finds the rock field 340 m north and plans Quarry Rd to it; the old Mountain Rd stays (%s, %s)" % [str(pts), str(ids)])
+	check(Vector2(float(mp.back()[0]), float(mp.back()[1])).distance_to(Vector2(0.0, 600.0)) < 1.0 and ids.has("lr_mountain_4"), "Mountain Rd goes on to the mountains (%s)" % str(mp))
+	check(not pts.is_empty() and str(quarry["name"]) == "Quarry Rd" and Vector2(float(pts.back()[0]), float(pts.back()[1])).distance_to(Vector2(0.0, 820.0)) < 1.0
+		and Vector2(float(pts[0][0]), float(pts[0][1])).distance_to(Vector2(0.0, 600.0)) < 1.0 and ids.has("lr_quarry_1") and t["roads"].size() == 2,
+		"Quarry Rd is a branch off Mountain Rd at the mountains to the pile (%s)" % str(pts))
 	check(str(town._mountain_road(t).get("name", "")) == "Quarry Rd" and town._road_rank("quarry") == town._road_rank("mountain"), "Quarry Rd is the miners' road and takes the rock road's rank")
 	var old_prio: int = -1
 	var quarry_prio: int = 100000

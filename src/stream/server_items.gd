@@ -8750,7 +8750,7 @@ func crew_pile_logs(pile_id: int, at: Vector3, number: int, count: int, rot_y: f
 	return id
 
 
-const TOWN_STORE_SAY := "That belongs to the town. The warehouse keeper sells the town's goods."
+const TOWN_STORE_SAY := "That belongs to the town. The Store Master sells the town's goods."
 const HIRE_PILE_SAY := "Those logs were cut for another player."
 const HIRE_BY := "hire:"   # a hired worker's pile (G14, town_hire.gd): by "hire:<player key>", kept for that player as a town keeps its own
 
@@ -9371,7 +9371,7 @@ func crew_sow_count(seed_id: String) -> int:
 	return FarmRules.sow_count(_crop_table()[crop_id], seed_id) if crop_id != "" else 0
 
 
-const TOWN_FIELD_SAY := "That field belongs to the town. The warehouse keeper sells the town's goods."
+const TOWN_FIELD_SAY := "That field belongs to the town. The Store Master sells the town's goods."
 
 
 # A bed a town tilled, or a beehive it built (its owner a town id, "town_<n>": crew_till_block, crew_place_site). Players may not harvest, sow
@@ -23651,7 +23651,7 @@ func _chest_of(peer: int, id: int):
 		return _fire_box(peer, it)
 
 	if it.has("struct") and _town_field(it) and ((_structures.get(str(it["struct"].get("kind", "")), {}) as Dictionary).has("beehive") or str(it["struct"].get("kind", "")) == "root_cellar"):
-		_say(peer, "That store belongs to the town. The warehouse keeper sells the town's goods.")   # Dave 22 Dec 2026: players may not take from town stores
+		_say(peer, "That store belongs to the town. The Store Master sells the town's goods.")   # Dave 22 Dec 2026: players may not take from town stores
 		return null
 
 	if not it.has("struct") or not it["struct"].has("uid") or it["struct"].has("site"):

@@ -1033,11 +1033,16 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	_hire_trade(t, "hunter", "hunt")
 	_hire_trade(t, "butcher", "butcher")
 
-	if (t.get("works", []) as Array).has("warehouse") and not _has_role(t, "keeper") and int(t.get("funds_copper", 0)) >= _wages_a_day(t):
-		var keeper: Dictionary = _hire_role(t, "keeper")   # the warehouse keeper sorts the small goods into the crates
+	# The Store Master (Dave 25 Dec 2026: "only the warehouse manager can sell those. but we dont have one of those. Should be The Store
+	# Master"): hired once the yard is done and holds goods, not only once the warehouse stands, so the town's piles always have a seller
+	# (keeper_stock: the yard's goods piles, the camp piles, later the crates). He sorts into the crates once the warehouse stands.
+	var store_open: bool = (t.get("works", []) as Array).has("warehouse") or (_yard_done(t) and not (t.get("yard", {}).get("goods", []) as Array).is_empty())
+
+	if store_open and not _has_role(t, "keeper") and int(t.get("funds_copper", 0)) >= _wages_a_day(t):
+		var keeper: Dictionary = _hire_role(t, "keeper")   # the Store Master sells the town's goods; with a warehouse he sorts the small goods into the crates
 
 		if not keeper.is_empty():
-			_log(t, "Tom hired %s to keep the warehouse" % str(keeper.get("name", "")))
+			_log(t, "Tom hired %s as the Store Master" % str(keeper.get("name", "")))
 
 			if roster_changed.is_valid():
 				roster_changed.call()
@@ -1771,7 +1776,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 
 	if str(rec["role"]) == "keeper":
 		var desk: Vector3 = _desk_at(town_of(str(rec["town"])))
-		spot = desk if desk != Vector3.INF else spot   # behind his desk in the warehouse
+		spot = desk if desk != Vector3.INF else _store_stand(town_of(str(rec["town"])), spot)   # behind his desk in the warehouse; before it, by the yard's goods piles
 	elif str(rec["role"]) == "temple_keeper":
 		var altar: Vector3 = temple.keeper_spot(town_of(str(rec["town"])))
 		spot = altar if altar != Vector3.INF else spot   # behind the altar in the temple
@@ -4880,7 +4885,14 @@ func plan_centre(t: Dictionary) -> void:
 # is not a quarry; crew_rock_field lays the scatter cells there as for a miner; a cell not laid yet makes him wait). The first field's
 # boulder nearest the flag is places.rock and the road there is Quarry Rd (roads.names.quarry). The survey stops when its ring passes the
 # high ground (places.mountain), so the nearest stone source wins, and at max_m: then the high ground as before. One probe a tick. A probe
-# in water is skipped. Dig sites (clay, sand) as a fallback: a later slice. ---
+# in water is skipped. Dig sites (clay, sand) as a fallback: a later slice.
+# Dave 25 Dec 2026 replaces the nearest-stone pick: "what is quarry rd when we have mountain rd that is suppose to go to the boulders and the
+# dig sites"; "the nearest boulders should be up near the mountains"; "I don't just mean a rock or two I mean a real pile of boulders"; "do not
+# divide it into a quarry rd unless its a branch off the mountain rd very close to the mountains and wherever the quarry is". So with high
+# ground found, Pax rings out from places.mountain (ring 0 = that spot), out to quarry.mountain_m, for a pile of quarry.field_min boulders
+# (a real pile, not a few); Mountain Rd goes to the mountains and Quarry Rd is only a short branch off the nearest main road to that pile
+# (_plan_road "quarry"). No pile there: Mountain Rd only. No high ground: rings from the flag out to max_m as before, and the rock road is
+# Quarry Rd. A finished survey under these rules sets rock_v2 (the live repair re-runs older ones). ---
 
 func _rock_seek(t: Dictionary) -> bool:
 	var qc: Dictionary = cfg.get("quarry", {})
@@ -4889,25 +4901,23 @@ func _rock_seek(t: Dictionary) -> bool:
 	if qc.is_empty() or items == null or not items.has_method("crew_rock_field") or places.has("rock") or bool(t.get("rock_done", false)):
 		return true
 
-	var run: Dictionary = t.get("rock_run", {"ring": 1, "k": 0})
+	var mtn: bool = places.has("mountain")
+	var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))
+	var centre: Vector2 = Vector2(float(places["mountain"][0]), float(places["mountain"][1])) if mtn else from
+	var run: Dictionary = t.get("rock_run", {"ring": 0 if mtn else 1, "k": 0})
 	var ring_m: float = float(qc.get("ring_m", 100.0))
 	var r: float = ring_m * float(run["ring"])
+	var top: float = float(qc.get("mountain_m", 400.0)) if mtn else float(qc.get("max_m", 1500.0))
 
-	if r > float(qc.get("max_m", 1500.0)):
+	if r > top:
 		t["rock_done"] = true
+		t["rock_v2"] = true
 		t.erase("rock_run")
-		_log(t, "Pax found no rock field within %d m; the rock road goes to the high ground" % int(qc.get("max_m", 1500.0)))
+		_log(t, ("Pax found no pile of boulders within %d m of the mountains; Mountain Rd goes to the high ground" if mtn else "Pax found no pile of boulders within %d m; no rock road") % int(top))
 		return true
 
-	if places.has("mountain") and r - float(qc.get("field_m", 40.0)) > float(places["mountain"][2]):
-		t["rock_done"] = true
-		t.erase("rock_run")
-		_log(t, "Pax found no rock field nearer than the high ground (%d m); the rock road goes there" % int(places["mountain"][2]))
-		return true
-
-	var n: int = maxi(ceili(TAU * r / float(qc.get("probe_m", 150.0))), 6)
-	var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))
-	var at: Vector2 = from + Vector2.from_angle(TAU * float(run["k"]) / float(n)) * r
+	var n: int = 1 if r <= 0.0 else maxi(ceili(TAU * r / float(qc.get("probe_m", 150.0))), 6)
+	var at: Vector2 = centre + Vector2.from_angle(TAU * float(run["k"]) / float(n)) * r
 	var wet: bool = water_depth.is_valid() and float(water_depth.call(_v3(at))) > 0.05
 	var found: Dictionary = {} if wet else items.crew_rock_field(_v3(at), float(qc.get("field_m", 40.0)), float(qc.get("cluster_m", 16.0)), int(qc.get("field_min", 6)), _v3(from))
 
@@ -4920,8 +4930,10 @@ func _rock_seek(t: Dictionary) -> bool:
 		places["rock"] = [p.x, p.z, from.distance_to(Vector2(p.x, p.z))]
 		t["places"] = places
 		t["rock_done"] = true
+		t["rock_v2"] = true
 		t.erase("rock_run")
-		_log(t, "Pax found a rock field (%d boulders) %d m out at %d, %d: the rock road goes there (Quarry Rd)" % [int(found.get("n", 0)), int(places["rock"][2]), int(p.x), int(p.z)])
+		_log(t, "Pax found a pile of %d boulders %d m out at %d, %d: %s" % [int(found.get("n", 0)), int(places["rock"][2]), int(p.x), int(p.z),
+				"Quarry Rd branches off near the mountains to it" if mtn else "the rock road goes there (Quarry Rd)"])
 		_dirty = true
 		return true
 
@@ -4954,8 +4966,13 @@ static func _road_rank(key: String) -> int:
 # and, with a rock field found and no road to it, plans Quarry Rd to it (_quarry_fix). The rest needs no repair step: the never-idle staff,
 # the road hauls and the road ranks (#3064) and the quotas from the count (_quota_day) run each morning for every town. ---
 func _repair_live(t: Dictionary) -> void:
-	if t.has("repair_v1") or not t.has("roads") or t.has("roads_todo"):
-		return   # a new town (it plans the roads with the survey) or done
+	if not t.has("roads") or t.has("roads_todo"):
+		return   # a new town: it plans the roads with the survey
+
+	_repair_quarry(t)
+
+	if t.has("repair_v1"):
+		return   # done
 
 	t["repair_v1"] = _day(_now())
 	var moved: int = 0
@@ -4971,34 +4988,67 @@ func _repair_live(t: Dictionary) -> void:
 	if moved > 0:
 		_log(t, "Tom put %d copper of wages owed onto the staff accounts" % moved)
 
-	if not t.get("places", {}).has("rock") and not bool(t.get("rock_done", false)) and cfg.has("quarry"):
-		t["rock_fix"] = true
-		_log(t, "Pax goes out to look for the nearest rock field")
-
 	_dirty = true
 
 
-# After the live repair's rock survey (rock_fix): a rock field found and no road ending near it gets Quarry Rd (key "quarry", the rock road's
-# rank; the old rock road stays as it is, with its orders). The miners mine along it (_mountain_road gives Quarry Rd first); the old road's
-# open mine orders move mining.fallback_add (100) later, so they wait behind Quarry Rd's (review #3074).
+# Live repair 2 (Dave 25 Dec 2026, one road: the _rock_seek notes). Once, a saved town whose rock survey ran under the old rules (no rock_v2):
+# its old Quarry Rd comes off the plan (its road orders, log hauls and mine orders, done or not: the track already laid stays on the ground),
+# the old road's mine orders lose their fallback wait, and Pax surveys again near the mountains (rock_fix, then _quarry_fix).
+func _repair_quarry(t: Dictionary) -> void:
+	if t.has("repair_v2") or bool(t.get("rock_v2", false)) or not cfg.has("quarry"):
+		return
+
+	t["repair_v2"] = _day(_now())
+	var later: int = int(cfg.get("mining", {}).get("fallback_add", 100))
+	var old: String = "%s_quarry" % t["id"]
+	var dropped: int = (t["jobs"] as Array).size()
+	t["jobs"] = (t["jobs"] as Array).filter(_not_old_quarry.bind(old))
+	dropped -= (t["jobs"] as Array).size()
+	t["roads"] = (t["roads"] as Array).filter(_not_quarry_road)
+
+	for job in t["jobs"]:
+		if bool(job.get("fallback", false)):
+			job["prio"] = int(job["prio"]) - later
+			job.erase("fallback")
+
+	t.get("places", {}).erase("rock")
+	t.erase("rock_done")
+	t.erase("rock_run")
+	t["rock_fix"] = true
+	_log(t, "Pax goes out to look for a pile of boulders near the mountains (%d old Quarry Rd orders off the plan)" % dropped)
+	_dirty = true
+
+
+func _not_old_quarry(job: Dictionary, old: String) -> bool:
+	return not str(job.get("id", "")).begins_with(old + "_") and not str(job.get("id", "")).begins_with(old + "mine")
+
+
+func _not_quarry_road(road: Dictionary) -> bool:
+	return str(road.get("to", "")) != "quarry"
+
+
+# After the live repair's rock survey (rock_fix): Mountain Rd, where it ended short of the high ground (at an old rock field), goes on to the
+# mountains (_extend_crossing, extend_any); then a pile found and no road passing it gets the Quarry Rd branch (key "quarry", the rock road's
+# rank). The miners mine along it (_mountain_road gives Quarry Rd first); the other open mine orders move mining.fallback_add (100) later,
+# so they wait behind Quarry Rd's (review #3074).
 func _quarry_fix(t: Dictionary) -> void:
 	t.erase("rock_fix")
 	_dirty = true
 	var places: Dictionary = t.get("places", {})
-
-	if not places.has("rock"):
-		return
-
-	var rock: Vector2 = Vector2(float(places["rock"][0]), float(places["rock"][1]))
 	var near: float = float(cfg.get("roads", {}).get("step_m", 25.0)) * 3.0
 
 	for r in t.get("roads", []):
 		var pts: Array = r.get("points", [])
 
-		if not pts.is_empty() and Vector2(float(pts.back()[0]), float(pts.back()[1])).distance_to(rock) <= near:
-			return   # a road already goes there
+		if str(r.get("to", "")) == "mountain" and places.has("mountain") and pts.size() >= 2 \
+				and Vector2(float(pts.back()[0]), float(pts.back()[1])).distance_to(Vector2(float(places["mountain"][0]), float(places["mountain"][1]))) > near:
+			r["cross_tried"] = false
+			r["extend_any"] = true   # it went to an old rock field: on to the mountains
 
-	if not t.has("centre") or not _plan_road(t, "quarry"):
+	for _k in (t.get("roads", []) as Array).size():
+		_extend_crossing(t)   # one road a call
+
+	if not places.has("rock") or not t.has("centre") or not _plan_road(t, "quarry"):
 		return
 
 	var road: Dictionary = t["roads"].back()
@@ -5027,6 +5077,9 @@ func plan_next_road(t: Dictionary) -> bool:
 		if _plan_road(t, str(todo.pop_front())):
 			return true
 
+	if t.get("places", {}).has("mountain"):
+		_plan_road(t, "quarry")   # Quarry Rd: only a branch near the mountains to the pile of boulders (Dave 25 Dec 2026)
+
 	t.erase("roads_todo")
 	_log(t, "Pax: main roads %s" % ", ".join((t["roads"] as Array).map(func(r): return "%s (%d points)" % [r["name"], (r["points"] as Array).size()])))
 	plan_logging(t)
@@ -5045,15 +5098,32 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 	var rank: int = _road_rank(key)
 	var path_ids: Array = jobs.filter(func(j): return str(j["kind"]) == "path").map(func(j): return str(j["id"]))
 
-	if (key == "mountain" or key == "quarry") and places.has("rock"):
+	var begin: Vector2 = Vector2.INF   # where the route starts: the centre's edge, or a branch's main road point
+	var stem_ids: Array = []   # a branch waits for the main road piece it leaves from
+
+	if key == "mountain" and places.has("rock") and not places.has("mountain"):
 		places = places.duplicate()
-		places[key] = places["rock"]   # Quarry Rd: to the nearest boulders Pax found, not to the high ground
+		places[key] = places["rock"]   # no high ground: the rock road goes to the boulders Pax found (Quarry Rd)
+	elif key == "quarry":
+		var stem: Dictionary = _branch_point(t)
+
+		if stem.is_empty():
+			return false   # no pile, no main road yet, or a main road already passes the pile
+
+		places = places.duplicate()
+		places[key] = places["rock"]
+		begin = stem["at"]
+		stem_ids = stem["after"]
 
 	if not places.has(key):
 		return false
 
 	var to: Vector2 = Vector2(float(places[key][0]), float(places[key][1]))
-	var heading: float = (to - from).angle()
+
+	if begin == Vector2.INF:
+		begin = from + (to - from).normalized() * half
+
+	var heading: float = (to - begin).angle()
 	var shared: String = ""
 
 	for road in roads:
@@ -5064,8 +5134,8 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 		_log(t, "Pax: the %s lies the same way as %s; that road serves both" % [key, shared])
 		return false
 
-	var name: String = str(rc.get("names", {}).get("quarry" if key == "mountain" and t.get("places", {}).has("rock") else key, key))
-	var points: Array = _route(from + (to - from).normalized() * half, to, key != "mountain" and key != "quarry", true)
+	var name: String = str(rc.get("names", {}).get("quarry" if key == "mountain" and t.get("places", {}).has("rock") and not t.get("places", {}).has("mountain") else key, key))
+	var points: Array = _route(begin, to, key != "mountain" and key != "quarry", true)
 	var cross: Dictionary = {}   # piece index -> the crossing there (_crossing)
 
 	for c in _route_cross:
@@ -5085,12 +5155,12 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 			var b: Vector2 = points[k + 1]
 
 			if cross.has(k):
-				jobs.append(_bridge_order(t, "%s_%s_%d" % [t["id"], key, k + 1], name, a, b, cross[k], rank * 100 + section, path_ids + bridge_ids + (["%s_%s_%d" % [t["id"], key, k]] if k > 0 else [])))
+				jobs.append(_bridge_order(t, "%s_%s_%d" % [t["id"], key, k + 1], name, a, b, cross[k], rank * 100 + section, path_ids + stem_ids + bridge_ids + (["%s_%s_%d" % [t["id"], key, k]] if k > 0 else [])))
 				bridge_ids.append(str(jobs.back()["id"]))
 				continue
 
 			jobs.append({"id": "%s_%s_%d" % [t["id"], key, k + 1], "kind": "road", "name": "%s section %d" % [name, section + 1], "a": [a.x, a.y], "b": [b.x, b.y],
-				"n": int(ceil(a.distance_to(b) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": rank * 100 + section, "after": path_ids + bridge_ids, "lanes": rc.get("lanes_m", [0.0])})
+				"n": int(ceil(a.distance_to(b) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": rank * 100 + section, "after": path_ids + stem_ids + bridge_ids, "lanes": rc.get("lanes_m", [0.0])})
 
 			if _far_piece(t, jobs.back()):
 				jobs.back()["prio"] = int(jobs.back()["prio"]) + int(rc.get("far_prio", 700))   # past the town: after the yard, hall, logging and mining
@@ -5102,6 +5172,37 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 
 	_road_hauls(t)
 	return true
+
+
+# Where Quarry Rd leaves the main roads: the main road point nearest the pile of boulders (places.rock), with the id of the piece that ends
+# there. {} with no pile, no main road, or a main road within 3 road steps of the pile (it passes the pile: no branch).
+func _branch_point(t: Dictionary) -> Dictionary:
+	var places: Dictionary = t.get("places", {})
+
+	if not places.has("rock"):
+		return {}
+
+	var rock: Vector2 = Vector2(float(places["rock"][0]), float(places["rock"][1]))
+	var best: Dictionary = {}
+	var best_d: float = INF
+
+	for road in t.get("roads", []):
+		if str(road.get("to", "")) == "quarry":
+			continue
+
+		var pts: Array = road.get("points", [])
+
+		for k in pts.size():
+			var p: Vector2 = Vector2(float(pts[k][0]), float(pts[k][1]))
+
+			if p.distance_to(rock) < best_d:
+				best_d = p.distance_to(rock)
+				best = {"at": p, "after": ["%s_%s_%d" % [t["id"], str(road["to"]), k]] if k > 0 else []}
+
+	if best.is_empty() or best_d <= float(cfg.get("roads", {}).get("step_m", 25.0)) * 3.0:
+		return {}
+
+	return best
 
 
 # A river crossing's bridge order (R-NPC-TOWN-ROADS, Dave 24 Dec 2026: "preferably they build a bridge to cover the river"; plan
@@ -5139,7 +5240,7 @@ func _extend_crossing(t: Dictionary) -> void:
 	for road in t.get("roads", []):
 		var key: String = str(road.get("to", ""))
 
-		var goal: String = "rock" if (key == "mountain" or key == "quarry") and places.has("rock") else key   # the rock road goes to the rock field when found (#3072)
+		var goal: String = "rock" if key == "quarry" or (key == "mountain" and places.has("rock") and not places.has("mountain")) else key   # Quarry Rd (or, with no high ground, the rock road) ends at the boulders
 
 		if bool(road.get("cross_tried", false)) or not places.has(goal) or (road.get("points", []) as Array).size() < 2:
 			continue
@@ -5155,7 +5256,10 @@ func _extend_crossing(t: Dictionary) -> void:
 
 		var more: Array = _route(last, to, key != "mountain" and key != "quarry", true)
 
-		if _route_cross.is_empty() or more.size() < 2:
+		var any: bool = bool(road.get("extend_any", false))   # live repair 2: Mountain Rd goes on to the mountains, water or not
+		road.erase("extend_any")
+
+		if (_route_cross.is_empty() and not any) or more.size() < 2:
 			continue
 
 		var cross: Dictionary = {}
@@ -5190,7 +5294,7 @@ func _extend_crossing(t: Dictionary) -> void:
 			after = [id]   # each piece after the one before it (the bridge first)
 			pts.append([snappedf(b.x, 0.1), snappedf(b.y, 0.1)])
 
-		_log(t, "Pax: %s goes on over the water (%d crossing%s)" % [str(road["name"]), _route_cross.size(), "" if _route_cross.size() == 1 else "s"])
+		_log(t, "Pax: %s goes on %s (%d crossing%s)" % [str(road["name"]), "to the mountains" if any else "over the water", _route_cross.size(), "" if _route_cross.size() == 1 else "s"])
 		_road_hauls(t)
 		return   # one road a morning
 
@@ -9350,11 +9454,24 @@ func keeper_stock(npc_id: String) -> Dictionary:
 	for kind in t.get("yard", {}).get("goods", []):
 		kinds.append(items.town_item_id(int(kind)))
 
+	for item in (t.get("camp_piles", {}) as Dictionary).keys():
+		kinds.append(str(item))   # the piles by the camp fire too (Dave 25 Dec 2026: apples there he could not buy)
+
 	for item in kinds:
 		if str(item) != "" and not out.has(str(item)):
-			out[str(item)] = maxi(_yard_count(t, str(item)) - maxi(_keep_ore(t, str(item)), floor_keep), 0)
+			out[str(item)] = maxi(_yard_count(t, str(item)) + _camp_has(t, str(item)) - maxi(_keep_ore(t, str(item)), floor_keep), 0)
 
 	return out
+
+
+# Where the Store Master stands before the warehouse: 3 m in front of the yard's first goods pile; no yard: `spot`.
+func _store_stand(t: Dictionary, spot: Vector3) -> Vector3:
+	if t.is_empty() or not t.has("yard") or not _yard_done(t):
+		return spot
+
+	var y: Dictionary = t["yard"]
+	var at: Vector3 = _goods_spot(y, 0)
+	return _v3(Vector2(at.x, at.z) - Vector2.from_angle(float(y["dir"])) * 3.0)
 
 
 func keeper_take(npc_id: String, item: String, n: int) -> int:
@@ -9363,7 +9480,9 @@ func keeper_take(npc_id: String, item: String, n: int) -> int:
 	if t.is_empty():
 		return 0
 
-	var got: int = _yard_take(t, item, mini(n, int(keeper_stock(npc_id).get(item, 0))))
+	var want: int = mini(n, int(keeper_stock(npc_id).get(item, 0)))
+	var got: int = _yard_take(t, item, want)
+	got += _camp_take(t, item, want - got)   # then the camp piles
 
 	if got > 0:
 		_dirty = true

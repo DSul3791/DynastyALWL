@@ -737,7 +737,7 @@ func _show_entry(peer: int, t: Dictionary, page: Dictionary) -> void:
 		var j: Dictionary = _job(t, str(e["job"]))
 		var item: String = str(j.get("item", ""))
 		var left: int = int(j.get("want", 0)) - int(j.get("got", 0))
-		_say(peer, id, "The town needs %d %s. Nobody sells it now. Pay: about %.1f copper each. Hand it in to the warehouse keeper." % [left, item.replace("_", " "),
+		_say(peer, id, "The town needs %d %s. Nobody sells it now. Pay: about %.1f copper each. Hand it in to the Store Master." % [left, item.replace("_", " "),
 			unit_value(item) * float(_bc().get("pay_mult", 1.05))], ["Back to the board"], false)
 	elif kind == "guard":
 		var o: Dictionary = town.caravan.offer(t)
