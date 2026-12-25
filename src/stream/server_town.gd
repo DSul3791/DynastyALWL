@@ -19,6 +19,7 @@ const TownRestock := preload("res://src/stream/town_restock.gd")   # town shopke
 const StoreMaster := preload("res://src/stream/town_store_master.gd")   # the Store Master's own instruction set (Dave 25 Dec 2026: one set a job title)
 const TownFarmer := preload("res://src/stream/town_farmer.gd")   # the farmer's own instruction set (R-NPC-JOB-SETS)
 const TownGatherer := preload("res://src/stream/town_gatherer.gd")   # the gatherer's own instruction set (R-NPC-JOB-SETS)
+const TownGuard := preload("res://src/stream/town_guard.gd")   # the guard's own instruction set (R-NPC-JOB-SETS)
 const TownInnkeeper := preload("res://src/stream/town_innkeeper.gd")   # the innkeeper's own instruction set (R-NPC-JOB-SETS)
 const TownLogger := preload("res://src/stream/town_logger.gd")   # the logger's own instruction set (R-NPC-JOB-SETS)
 const TownMiner := preload("res://src/stream/town_miner.gd")   # the miner's own instruction set (R-NPC-JOB-SETS)
@@ -1152,13 +1153,16 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	# for our buildings as he plans them": Pax lays the plans once the town's roads are done (no longer after the yard).
 	var after: Dictionary = {"inn": "town_hall", "warehouse": "inn", "pavilion": "warehouse", "job_board": "pavilion", "temple": "pavilion"}   # each laid out after this one is
 
+	var can_build: int = -1   # _can_build once for the loop (Lane A profile df1bbec7: up to 6 reads a plan tick); a site changes no road
 	for w in ["town_hall", "inn", "warehouse", "pavilion", "job_board", "temple"]:   # built by the ladder (Dave 22 Dec 2026: hall, inn, sawmill, warehouse, smithy, kiln, smelter, pavilion)
 		var prev: String = str(after.get(w, ""))
 
 		if w == "temple" and not temple.due(t):
 			continue   # the temple waits for its stage (town_temple.gd)
 
-		if not t.has(w) and t.has("centre") and _can_build(t) and (prev == "" or str(t.get(prev, {}).get("state", "site")) not in ["site", "placing"]):
+		if not t.has(w) and t.has("centre") and can_build < 0:
+			can_build = 1 if _can_build(t) else 0
+		if not t.has(w) and t.has("centre") and can_build == 1 and (prev == "" or str(t.get(prev, {}).get("state", "site")) not in ["site", "placing"]):
 			t[w] = {"state": "site"}
 			_dirty = true
 
@@ -1907,158 +1911,16 @@ func _hold_for(rec: Dictionary, order: Dictionary) -> Array:
 	return []
 
 
-# A guard's duty (thread picks, open to Dave): guards take turns, the first a day shift (work_hours), the next a night shift, and so on. On a
-# day shift he walks the main roads: from the founding stone to the far end of each finished road and back (on the roads, keep right). On a
-# night shift he stands by the founding stone. Off his shift, or unpaid, he is away. A fight near him comes first (server_npcs, the guards'
-# defence).
 func _guard_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
-	var t: Dictionary = town_of(str(rec["town"]))
-	var hour: float = fposmod(_now(), DAY_S) / 3600.0
-	var hours: Array = shift_hours(t)
-	var day: bool = hour >= float(hours[0]) and hour < float(hours[1])
-	var k: int = _guard_index(t, str(rec["id"]))
-
-	var pay_day: int = _day(_now()) - (1 if hour < float(hours[0]) else 0)   # the night after midnight belongs to the day he was paid (wages come at 7:00)
-
-	for _i in int(cfg.get("week_days", 7)):   # no wages on a day off, but the guards work it (Dave 22 Dec 2026): the last work day's pay holds
-		if _work_day((float(pay_day) + 0.5) * DAY_S, t):
-			break
-
-		pay_day -= 1
-
-	var paid: bool = int(rec.get("paid_day", -1)) >= pay_day
-
-	if t.is_empty() or not t.has("centre"):
-		return {"away": true}
-
-	if not paid or day != (k % 2 == 0):   # off duty (Lane A #2738: an off-duty guard went "away" 64 m out and vanished): the camp, as the others
-		if str(t.get("inn", {}).get("state", "")) == "built":
-			var pack: Dictionary = _camp_pack_up(t, rec, npc)
-			return pack if not pack.is_empty() else _night(t, rec, npc)
-
-		return _camp_night(t, rec, npc)
-
-	if rec.has("store_due"):
-		var fetch: Dictionary = _store_walk(t, rec, npc)
-
-		if not fetch.is_empty():
-			return fetch   # on duty: to the smithy's store for the weapon the smith made him first
-
-	var bought: Dictionary = _guard_fetch(t, rec, npc)
-
-	if not bought.is_empty():
-		return bought   # on duty: to the yard's goods end for the weapon Tom bought him
-
-	var make: Dictionary = _guard_make_weapon(t, rec, npc)
-
-	if not make.is_empty():
-		return make
-
-	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
-	var stops: Array = _patrol_stops(t, stone) if day else []
-
-	var gate: Dictionary = {} if day else walls.gate_post(t, k)
-
-	if not gate.is_empty():   # night, the wall built: inside a gate, facing out (gate guards plan, town_walls.gd gate_post)
-		if Vector2(gate["pos"].x - npc["pos"].x, gate["pos"].z - npc["pos"].z).length() > 0.8:
-			return {"goal": _via_road(rec, npc, gate["pos"]), "mps": 1.3}
-
-		return {"face": gate["face"], "work": false}
-
-	if stops.is_empty():   # night, or no finished road yet: by the stone, a few metres out by turn
-		var post: Vector3 = _v3(stone + Vector2.from_angle(float(k) * TAU / 4.0) * float(cfg.get("guards", {}).get("post_m", 6.0)))
-
-		if Vector2(post.x - npc["pos"].x, post.z - npc["pos"].z).length() > 0.8:
-			return {"goal": _via_road(rec, npc, post), "mps": 1.3}
-
-		return {"face": _v3(stone + (Vector2(post.x, post.z) - stone) * 3.0), "work": false}   # watching outward
-
-	var i: int = posmod(int(rec.get("patrol", 0)), stops.size())
-	var at: Vector3 = _v3(stops[i])
-
-	if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() <= float(cfg.get("guards", {}).get("stop_m", 3.0)):
-		rec["patrol"] = i + 1
-		_dirty = true
-		at = _v3(stops[posmod(i + 1, stops.size())])
-
-	return {"goal": _via_road(rec, npc, at), "mps": float(cfg.get("guards", {}).get("patrol_mps", 1.3))}
+	return TownGuard._guard_plan(self, rec, npc)
 
 
-# A guard with no weapon before the town's first yard sale makes his own (coordinator 22 Dec 2026: the founding funds are kept back for the
-# wages then, so Tom buys none): on duty, when the piles by the fire hold the goods of guards.make (stone, stick above the tools' share,
-# twine made or its fibre), he walks to his bench seat, works there guards.make_s game seconds and takes the goods: he has the weapon. {} otherwise.
 func _guard_make_weapon(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
-	var gc: Dictionary = cfg.get("guards", {})
-	var item: String = str(gc.get("make", ""))
-
-	if item == "" or str(rec.get("weapon", "")) != "" or bool(t.get("goods_sold", false)) or items == null or not t.has("camp"):
-		rec.erase("make_s")
-		return {}
-
-	var needs: Array = items.crew_recipe(item).get("needs", [])
-	var fibre: int = 0
-
-	if needs.is_empty():
-		return {}   # no such recipe: no weapon out of the air
-
-	for need in needs:
-		var n: int = int(need[1])
-		var have: int = _tool_have(t, str(need[0]))
-
-		if str(need[0]) == "stick":
-			have -= _sticks_kept(t)
-
-		if str(need[0]) == "twine" and have < n:
-			fibre = (n - have) * _twine_fibre()   # twisted at the bench from the fibre on its pile
-			have = n if _camp_has(t, "plant_fibre") >= fibre else have
-
-		if have < n:
-			rec.erase("make_s")
-			return {}   # not enough by the fire: Tom buys one when the money allows (_arm_guard)
-
-	var seat: Vector3 = _bench_seat(t, rec)
-
-	if Vector2(seat.x - npc["pos"].x, seat.z - npc["pos"].z).length() > 0.8:
-		rec.erase("make_s")
-		return {"goal": _via_road(rec, npc, seat), "mps": 1.3}
-
-	if not rec.has("make_s"):
-		rec["make_s"] = _now()
-
-	if _now() - float(rec["make_s"]) < float(gc.get("make_s", 600.0)):
-		return {"face": _v3(Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))), "work": true}
-
-	rec.erase("make_s")
-
-	if fibre > 0:
-		_camp_take(t, "plant_fibre", fibre)
-		var kit: Dictionary = t.get("kit", {})
-		kit["twine"] = int(kit.get("twine", 0)) + floori(float(fibre) / float(_twine_fibre()))
-		t["kit"] = kit
-
-	for need in needs:
-		if RAW.has(str(need[0])):
-			_camp_take(t, str(need[0]), int(need[1]))
-		else:
-			t["kit"][str(need[0])] = int(t["kit"].get(str(need[0]), 0)) - int(need[1])
-
-	rec["weapon"] = item
-	_dirty = true
-	_log(t, "%s made himself a %s at the fire from the town's stock" % [str(rec.get("name", rec["id"])), item.replace("_", " ")])
-	return {"face": _v3(Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))), "work": false}
+	return TownGuard._guard_make_weapon(self, t, rec, npc)
 
 
 func _guard_index(t: Dictionary, id: String) -> int:
-	var k: int = 0
-
-	for sid in t.get("staff", []):
-		if str(sid) == id:
-			return k
-
-		if str(staff.get(str(sid), {}).get("role", "")) == "guard":
-			k += 1
-
-	return k
+	return TownGuard._guard_index(self, t, id)
 
 
 # --- The inn (Dave 21 Dec 2026: "the inn should always be open and available to enter, eat, buy a room to sleep. talk to the bartender/inn
@@ -2398,31 +2260,8 @@ func inn_room(peer: int, npc_id: String) -> String:
 	return "That is %d copper, thank you. Take any free bed upstairs. Sleep well." % price
 
 
-# The patrol: the stone, then the far end of each main road's finished pieces (from the stone out, unbroken), the stone again between roads.
 func _patrol_stops(t: Dictionary, stone: Vector2) -> Array:
-	var done: Dictionary = {}
-
-	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) == "road" and bool(job.get("done", false)):
-			done[str(job["id"])] = true
-
-	var stops: Array = []
-
-	for road in t.get("roads", []):
-		var pts: Array = road.get("points", [])
-		var far: int = -1
-
-		for k in range(pts.size() - 1):
-			if not done.has("%s_%s_%d" % [t["id"], str(road["to"]), k + 1]):
-				break
-
-			far = k + 1
-
-		if far > 0:
-			stops.append(stone)
-			stops.append(Vector2(float(pts[far][0]), float(pts[far][1])))
-
-	return stops
+	return TownGuard._patrol_stops(self, t, stone)
 
 
 # A guard's weapon (thread pick, open to Dave; Dave 20 Dec 2026 make before buy, and the 20% from outside sellers only): the best of
@@ -2503,59 +2342,8 @@ func _guard_buy_of(t: Dictionary, rec: Dictionary) -> String:
 	return ""
 
 
-# A guard whose bought weapon waits at the yard's goods end walks there on duty and takes it (NPC same rules, Dave 23 Dec 2026: nothing
-# handed over from afar). {} when none waits for him, or he gave up the walk today (tools.store_walk_s, as _store_walk).
 func _guard_fetch(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
-	var item: String = _guard_buy_of(t, rec)
-	var y: Dictionary = t.get("yard", {})
-
-	if item == "" or not y.has("half_l") or int(rec.get("buy_skip", -1)) == _day(_now()):
-		return {}
-
-	var at: Vector3 = _goods_spot(y, 0)
-
-	if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > float(cfg.get("tools", {}).get("store_reach_m", 3.0)) - 0.5:
-		var since: float = float(rec.get("buy_from", _now()))
-
-		if _day(since) != _day(_now()):
-			since = _now()   # a walk cut off on an earlier day: the time starts again
-
-		rec["buy_from"] = since
-
-		if _now() - since > float(cfg.get("tools", {}).get("store_walk_s", 14400.0)):
-			_log(t, "%s could not reach the yard for the %s Tom bought him; he tries again tomorrow" % [str(rec.get("name", rec.get("id", ""))), item])
-			rec.erase("buy_from")
-			rec["buy_skip"] = _day(_now())
-			_dirty = true
-			return {}
-
-		return {"goal": _via_road(rec, npc, at), "mps": 1.6}
-
-	rec.erase("buy_from")
-	rec.erase("buy_skip")
-
-	var waiting: Array = t.get("guard_buys", [])
-
-	for k in waiting.size():
-		if str(waiting[k][0]) == str(rec["id"]):
-			waiting.remove_at(k)
-			break
-
-	if _weapon_rank(item) > _weapon_rank(str(rec.get("weapon", ""))):
-		if str(rec.get("weapon", "")) != "":
-			var old: Array = t.get("weapon_store", [])
-			old.append(str(rec["weapon"]))   # the lesser one he took meanwhile goes into the store, as at the forge
-			t["weapon_store"] = old
-
-		rec["weapon"] = item
-	else:
-		var ws: Array = t.get("weapon_store", [])
-		ws.append(item)   # he got a better one meanwhile: this one into the store
-		t["weapon_store"] = ws
-
-	_log(t, "%s took the %s Tom bought him at the yard" % [str(rec["name"]), item])
-	_dirty = true
-	return {"work": true, "face": at}
+	return TownGuard._guard_fetch(self, t, rec, npc)
 
 
 # The weapon's place in guards.buy (the best first): higher is better; -1 none.
@@ -10111,12 +9899,18 @@ func _camp_larder_spot(t: Dictionary, k: int) -> Vector3:
 
 
 # Food on the larder: the camp larder's piles and the yard's food piles.
-func _larder_count(t: Dictionary) -> int:
+func _larder_count(t: Dictionary) -> int:   # the yard's piles in one pass (Lane A profile df1bbec7: ~40 _yard_count calls, 0.4 ms a frame)
 	var n: int = 0
-
+	var times: Dictionary = {}   # food -> times listed (a food on both lists counts twice, as before)
 	for item in _larder_foods():
-		n += _yard_count(t, str(item)) + _camp_has(t, str(item))
-
+		times[str(item)] = int(times.get(str(item), 0)) + 1
+		n += _crate_count(t, str(item)) + _camp_has(t, str(item))
+	var seen: Dictionary = {}   # as _pile_count: the first pile kind of an item only
+	for kind in t.get("yard", {}).get("goods", []):
+		var id: String = items.town_item_id(int(kind))
+		if times.has(id) and not seen.has(id):
+			seen[id] = true
+			n += int(items.crew_pile_count(int(t["yard"]["piles"].get(kind, -1)), str(t["id"]))) * int(times[id])
 	return n
 
 
