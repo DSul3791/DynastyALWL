@@ -5905,6 +5905,7 @@ func _init() -> void:
 	_test_road_rules()
 	_test_rock_seek()
 	_test_live_repair()
+	_test_live_repair_lake()
 	_test_road_order()
 	_test_bridge_crossing()
 	_test_dig_pit()
@@ -6046,6 +6047,60 @@ func _test_live_repair() -> void:
 	check((t["jobs"] as Array).size() == n_jobs and int(rec.get("owed_copper", 0)) == 50 and not t.has("rock_fix"), "the repair runs once")
 	town.staff.erase("lr_w")
 	town.cfg["mining"] = mine_cfg
+
+
+# Live repair 3 (live 15950, 25 Dec 2026): Mountain Rd stopped at a lake shore short of the mountains, and the Quarry Rd branch from its end got
+# one point and 0 pieces. A lake 40 m across (too wide to bridge) and 1200 m long: the shipped way-round ellipse (detour_x 2) finds no way;
+# the far one (far_detour_x 4) goes round. Once, the one-point road comes off, Mountain Rd goes on round the lake to the mountains, and the
+# boulder branch leaves it; a road with no piece is never planned.
+func _test_live_repair_lake() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var ri: RockItems = RockItems.new()
+	ri.rocks = []
+	ri.waits = 0
+	town.items = ri
+	town.water_depth = func(p: Vector3): return 3.0 if p.z >= 110.0 and p.z <= 150.0 and absf(p.x) <= 600.0 else 0.0
+	town.cfg["roads"]["far_detour_x"] = 4.0
+	town.cfg["roads"]["far_detour_cells"] = 12000
+	var near: Array = town._route(Vector2(0.0, 95.0), Vector2(0.0, 600.0), false, true)
+	var far: Array = town._route(Vector2(0.0, 95.0), Vector2(0.0, 600.0), false, true, true)
+	check(near.size() < 2 and far.size() > 2 and (far.back() as Vector2).distance_to(Vector2(0.0, 600.0)) < 1.0,
+		"from the lake shore the shipped way round finds no way (%d points); the far one goes round to the mountains (%d points)" % [near.size(), far.size()])
+	var t: Dictionary = {"id": "lk", "name": "Lake Town", "x": 0.0, "z": 0.0, "radius_m": 200.0, "centre": {"half_m": 20.0}, "jobs": [], "log": [], "staff": [],
+		"places": {"mountain": [0.0, 600.0, 600.0], "rock": [150.0, 650.0, 667.0]}, "rock_done": true, "rock_v2": true, "repair_v1": 1, "repair_v2": 1,
+		"roads": [{"name": "Mountain Rd", "to": "mountain", "heading": Vector2(0.0, 100.0).angle(), "points": [[0.0, 20.0], [0.0, 45.0], [0.0, 70.0], [0.0, 95.0]], "cross_tried": true},
+			{"name": "Quarry Rd", "to": "quarry", "heading": 0.0, "points": [[0.0, 95.0]]}]}
+	town._repair_live(t)
+	check(t.has("repair_v3") and bool(t.get("rock_fix", false)) and t["roads"].size() == 1, "repair 3: the one-point Quarry Rd comes off; Pax goes out again (%s)" % str(t["roads"].map(func(r): return r["name"])))
+	var ticks: int = 0
+
+	while t.has("rock_fix") and ticks < 50:
+		if town._rock_seek(t):
+			town._quarry_fix(t)
+
+		ticks += 1
+
+	var mp: Array = t["roads"][0]["points"]
+	var quarry: Dictionary = {}
+
+	for r in t["roads"]:
+		if str(r["to"]) == "quarry":
+			quarry = r
+
+	var qp: Array = quarry.get("points", [])
+	check(Vector2(float(mp.back()[0]), float(mp.back()[1])).distance_to(Vector2(0.0, 600.0)) < 1.0 and mp.size() > 6, "Mountain Rd goes on round the lake to the mountains (%d points)" % mp.size())
+	check(qp.size() >= 2 and Vector2(float(qp.back()[0]), float(qp.back()[1])).distance_to(Vector2(150.0, 650.0)) < 1.0, "the boulder branch leaves Mountain Rd to the pile (%s)" % str(qp))
+	var roads_before: int = t["roads"].size()
+	town.water_depth = func(p: Vector3): return 3.0 if p.z >= 605.0 and p.z <= 700.0 else 0.0   # water from the mountains' foot as far as one sees: no way at all
+	t["places"]["rock"] = [0.0, 900.0, 900.0]
+	check(not town._plan_road(t, "quarry") and t["roads"].size() == roads_before, "a road with no piece is never planned")
+	var said: bool = false
+
+	for line in t["log"]:
+		said = said or str(line).contains("found no way")
+
+	check(said, "the town log says Pax found no way")
 
 
 # R-NPC-TOWN-ROADS (Dave 24 Dec 2026) and review #3064: a road from a river bank moves out to 15 m from the water and keeps it; a live town's

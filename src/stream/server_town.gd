@@ -40,6 +40,7 @@ const ButcherScript := preload("res://src/stream/town_butcher.gd")   # the town 
 const TownEvening := preload("res://src/stream/town_evening.gd")   # the evening out at the inn, free seats, a drink (G3 plan stage E1)
 const FreeTime := preload("res://src/stream/town_free_time.gd")   # off-shift inn or fire, by traits (R0, NPC_AI_TALK_PLAN)
 const Smith := preload("res://src/stream/town_smith.gd")   # the blacksmith's own instruction set (R-NPC-JOB-SETS)
+const TownRepair := preload("res://src/stream/town_repair.gd")   # a saved town's one-time live repairs
 const CFG_PATH := "res://data/npcs/town.json"
 const TALK_PATH := "res://data/npcs/town_talk.json"   # the staff's talk by role (Dave 21 Dec 2026: "Hello Friend", simple scripts for their roles)
 const FLORA_PATH := "res://data/tables/flora.json"   # the tree species: what the loggers may cut (_may_cut)
@@ -73,6 +74,7 @@ var _spots: Dictionary = {}          # "<town>_<work>_<try>" -> _plan_spot's ans
 var trade                            # ServerTrade: the manager sells the town's goods to the traders (town_sell)
 var _route_cross: Array = []         # the crossings of the last _route call: [{"k": piece index, "a", "b", "span", "deep", "flow"}]
 var _detour_left: int = 0            # the cells the running _route call may still look at in its way-round searches (_detour)
+var _detour_x: float = 2.0           # the running _route call's way-round ellipse (roads.detour_x, or roads.far_detour_x for a road to the high ground)
 var items                            # ServerItems: the crews' road stations, tree clearing and levelling (crew_road_station, crew_clear_trees, crew_level)
 var water_depth: Callable            # (Vector3) -> metres of water there (may be invalid)
 var _bed_rows: Dictionary = {}       # plan file -> its beds [x, z, dy] (_plan_beds, read once)
@@ -4160,6 +4162,7 @@ func plan_centre(t: Dictionary) -> void:
 	_log(t, "Pax: %s; %s centre, well at %d, %d; hall site at %d, %d" % [_places_said(places), layout, int(well.x), int(well.y), int(hall.x), int(hall.y)])
 	t["roads"] = []
 	t["roads_todo"] = ROAD_ORDER.duplicate()   # plan_next_road: one a tick, then the logging
+	t["repair_v3"] = _day(_now())   # its roads are planned with the far way-round budget: live repair 3 is not for it
 
 
 # --- Pax's rock survey (R-NPC-TOWN-ROADS, Dave 24 Dec 2026: "the road to the nearest boulders/dig site becomes the priority after the town
@@ -4251,106 +4254,11 @@ static func _road_rank(key: String) -> int:
 # and, with a rock field found and no road to it, plans Quarry Rd to it (_quarry_fix). The rest needs no repair step: the never-idle staff,
 # the road hauls and the road ranks (#3064) and the quotas from the count (_quota_day) run each morning for every town. ---
 func _repair_live(t: Dictionary) -> void:
-	if not t.has("roads") or t.has("roads_todo"):
-		return   # a new town: it plans the roads with the survey
-
-	_repair_quarry(t)
-
-	if t.has("repair_v1"):
-		return   # done
-
-	t["repair_v1"] = _day(_now())
-	var moved: int = 0
-
-	for id in t.get("staff", []):
-		var rec: Dictionary = staff.get(str(id), {})
-
-		if _on_account(rec) and int(rec.get("owed_copper", 0)) > 0:
-			moved += int(rec["owed_copper"])
-			rec["account_copper"] = int(rec.get("account_copper", 0)) + int(rec["owed_copper"])
-			rec.erase("owed_copper")
-
-	if moved > 0:
-		_log(t, "Tom put %d copper of wages owed onto the staff accounts" % moved)
-
-	_dirty = true
+	TownRepair._repair_live(self, t)
 
 
-# Live repair 2 (Dave 25 Dec 2026, one road: the _rock_seek notes). Once, a saved town whose rock survey ran under the old rules (no rock_v2):
-# its old Quarry Rd comes off the plan (its road orders, log hauls and mine orders, done or not: the track already laid stays on the ground),
-# the old road's mine orders lose their fallback wait, and Pax surveys again near the mountains (rock_fix, then _quarry_fix).
-func _repair_quarry(t: Dictionary) -> void:
-	if t.has("repair_v2") or bool(t.get("rock_v2", false)) or not cfg.has("quarry"):
-		return
-
-	t["repair_v2"] = _day(_now())
-	var later: int = int(cfg.get("mining", {}).get("fallback_add", 100))
-	var old: String = "%s_quarry" % t["id"]
-	var dropped: int = (t["jobs"] as Array).size()
-	t["jobs"] = (t["jobs"] as Array).filter(_not_old_quarry.bind(old))
-	dropped -= (t["jobs"] as Array).size()
-	t["roads"] = (t["roads"] as Array).filter(_not_quarry_road)
-
-	for job in t["jobs"]:
-		if bool(job.get("fallback", false)):
-			job["prio"] = int(job["prio"]) - later
-			job.erase("fallback")
-
-	t.get("places", {}).erase("rock")
-	t.erase("rock_done")
-	t.erase("rock_run")
-	t["rock_fix"] = true
-	_log(t, "Pax goes out to look for a pile of boulders near the mountains (%d old Quarry Rd orders off the plan)" % dropped)
-	_dirty = true
-
-
-func _not_old_quarry(job: Dictionary, old: String) -> bool:
-	return not str(job.get("id", "")).begins_with(old + "_") and not str(job.get("id", "")).begins_with(old + "mine")
-
-
-func _not_quarry_road(road: Dictionary) -> bool:
-	return str(road.get("to", "")) != "quarry"
-
-
-# After the live repair's rock survey (rock_fix): Mountain Rd, where it ended short of the high ground (at an old rock field), goes on to the
-# mountains (_extend_crossing, extend_any); then a pile found and no road passing it gets the Quarry Rd branch (key "quarry", the rock road's
-# rank). The miners mine along it (_mountain_road gives Quarry Rd first); the other open mine orders move mining.fallback_add (100) later,
-# so they wait behind Quarry Rd's (review #3074).
 func _quarry_fix(t: Dictionary) -> void:
-	t.erase("rock_fix")
-	_dirty = true
-	var places: Dictionary = t.get("places", {})
-	var near: float = float(cfg.get("roads", {}).get("step_m", 25.0)) * 3.0
-
-	for r in t.get("roads", []):
-		var pts: Array = r.get("points", [])
-
-		if str(r.get("to", "")) == "mountain" and places.has("mountain") and pts.size() >= 2 \
-				and Vector2(float(pts.back()[0]), float(pts.back()[1])).distance_to(Vector2(float(places["mountain"][0]), float(places["mountain"][1]))) > near:
-			r["cross_tried"] = false
-			r["extend_any"] = true   # it went to an old rock field: on to the mountains
-
-	for _k in (t.get("roads", []) as Array).size():
-		_extend_crossing(t)   # one road a call
-
-	_mark_beyond(t)
-
-	if not places.has("rock") or not t.has("centre") or not _plan_road(t, "quarry"):
-		return
-
-	t.erase("mining_end")   # review #3079: the old Quarry Rd's mine orders went this morning; the branch's come now
-
-	var road: Dictionary = t["roads"].back()
-	_log(t, "Pax: %s to the rock field, %d pieces" % [str(road["name"]), (road["points"] as Array).size() - 1])
-
-	if t.has("mining"):
-		_plan_mining_on(t, road, 0)
-		var later: int = int(cfg.get("mining", {}).get("fallback_add", 100))
-
-		for job in t["jobs"]:   # review #3074: the miners work Quarry Rd first; the old rock road's open mine orders wait behind it as a fallback
-			if str(job.get("kind", "")) == "mine" and not str(job["id"]).begins_with("%s_quarrymine" % t["id"]) and str(job.get("state", "")) != "done" and not bool(job.get("fallback", false)):
-				job["prio"] = int(job["prio"]) + later
-				job["fallback"] = true
+	TownRepair._quarry_fix(self, t)
 
 
 func plan_next_road(t: Dictionary) -> bool:
@@ -4425,7 +4333,12 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 		return false
 
 	var name: String = str(rc.get("names", {}).get("quarry" if key == "mountain" and t.get("places", {}).has("rock") and not t.get("places", {}).has("mountain") else key, key))
-	var points: Array = _route(begin, to, key != "mountain" and key != "quarry", true)
+	var points: Array = _route(begin, to, key != "mountain" and key != "quarry", true, key == "mountain" or key == "quarry")
+
+	if points.size() < 2:   # live 15950: a Quarry Rd of one point, 0 pieces; no road is planned with no piece
+		_log(t, "Pax found no way for %s from %d, %d: water all round, no crossing and no way round" % [name, int(begin.x), int(begin.y)])
+		return false
+
 	var cross: Dictionary = {}   # piece index -> the crossing there (_crossing)
 
 	for c in _route_cross:
@@ -4544,10 +4457,12 @@ func _extend_crossing(t: Dictionary) -> void:
 		if last.distance_to(to) <= step * 3.0:
 			continue   # it reached its place
 
-		var more: Array = _route(last, to, key != "mountain" and key != "quarry", true)
-
 		var any: bool = bool(road.get("extend_any", false))   # live repair 2: Mountain Rd goes on to the mountains, water or not
 		road.erase("extend_any")
+		var more: Array = _route(last, to, key != "mountain" and key != "quarry", true, any)
+
+		if any and more.size() < 2:
+			_log(t, "Pax found no way for %s on from %d, %d: water all round, no crossing and no way round" % [str(road["name"]), int(last.x), int(last.y)])
 
 		if (_route_cross.is_empty() and not any) or more.size() < 2:
 			continue
@@ -8298,10 +8213,11 @@ static func _pile_rot(along: Vector2, out: Vector2) -> float:
 # A road's way from a to b in step_m pieces: each step turns up to turn_deg either side of the straight line to take the gentlest ground
 # (slope over 1 in max_slope_in counts double), never into water but at the end of a road to the water; it stops where the water starts,
 # or within one step of b. At most reach_m / step_m steps.
-func _route(a: Vector2, b: Vector2, to_water: bool, crossings: bool = false) -> Array:
+func _route(a: Vector2, b: Vector2, to_water: bool, crossings: bool = false, far: bool = false) -> Array:
 	var rc: Dictionary = cfg.get("roads", {})
 	_route_cross = []
-	_detour_left = int(rc.get("detour_cells", 2000))
+	_detour_left = int(rc.get("far_detour_cells", 2000) if far else rc.get("detour_cells", 2000))   # far: Mountain Rd and Quarry Rd go round a lake (live 15950)
+	_detour_x = float(rc.get("far_detour_x", 2.0) if far else rc.get("detour_x", 2.0))
 	var step: float = float(rc.get("step_m", 25.0))
 	var out: Array = [a]
 	var at: Vector2 = a
@@ -8390,7 +8306,7 @@ func _detour(at: Vector2, b: Vector2, to_water: bool) -> Array:
 	var rc: Dictionary = cfg.get("roads", {})
 	var step: float = float(rc.get("step_m", 25.0))
 	var clear: float = float(rc.get("water_clear_m", 15.0))
-	var most: float = at.distance_to(b) * float(rc.get("detour_x", 2.0)) + step
+	var most: float = at.distance_to(b) * _detour_x + step
 	var slope_most: float = 1.0 / float(rc.get("max_slope_in", 8.0))
 	var ok: Dictionary = {}     # Vector2i -> bool (dry and clear of the water)
 	var cost: Dictionary = {Vector2i.ZERO: 0.0}
