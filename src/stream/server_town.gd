@@ -495,7 +495,7 @@ func _order_said(t: Dictionary, rec: Dictionary, job: Dictionary) -> String:
 	if not _work_day(_now(), t) and not str(rec.get("role", "")) in cfg.get("days_off_work", []):
 		return "day off"
 
-	if not on_shift(_now(), t) and not str(rec.get("role", "")) in ["guard", "innkeeper"]:   # the guards' night shift, the inn's evening
+	if not on_shift(_now(), t) and not _day_off_shift(rec) and not str(rec.get("role", "")) in ["guard", "innkeeper"]:   # the guards' night shift, the inn's evening; the temple on a day off
 		return "off shift"
 
 	return str(cfg.get("ledger_duty", {}).get(str(rec.get("role", "")), ""))
@@ -5516,7 +5516,7 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 
 	if supply != str(job.get("supply", "")):   # the first supplies too: by hand is a Store Master pick as well (Lane A 40-day d1d8c746: no line for a carry)
 		job["supply"] = supply
-		_log(t, "The Store Master sends the supplies for %s by %s" % [str(job.get("name", "the building")), {"wagon": "wagon", "cart": "handcart", "carry": "hand"}[supply]])
+		_log(t, ("The Store Master sends the supplies for %s by %s" if _has_role(t, "keeper") else "The builders fetch the supplies for %s by %s") % [str(job.get("name", "the building")), {"wagon": "wagon", "cart": "handcart", "carry": "hand"}[supply]])
 
 	for row in need["needs"]:
 		var item: String = str(row[0])
@@ -10007,14 +10007,14 @@ func _road_stage(t: Dictionary) -> String:
 		if _in_take and _board_memo.has("harvest"):
 			return "harvest"
 
-		if _log_stock(t) < int(cfg.get("roads", {}).get("sea_logs", 100)) or _harvest_holds(t):
+		if _harvest_holds(t) or _log_stock(t) < int(cfg.get("roads", {}).get("sea_logs", 100)):   # the hold first: it starts the harvest clock and ranks the road hauls
 			if _in_take:
 				_board_memo["harvest"] = true   # the log count once a take_order call
 
 			return "harvest"
 
 		t["sea_go"] = true   # once: the stock may fall again as the town builds
-		_log(t, "Tom: %d logs in stock and the road logs in the yard; the loggers start Sea Lane, and the town can build" % _log_stock(t))
+		_log(t, "Tom: %d logs in stock; the loggers start Sea Lane, and the town can build" % _log_stock(t))
 		_dirty = true
 
 	return "town"
@@ -10023,8 +10023,9 @@ func _road_stage(t: Dictionary) -> String:
 # The harvest also lasts while the logs felled for River Rd and Mountain Rd still lie by the road (Dave 25 Dec 2026: "the loggers go back and
 # gather the logs that were felled when road building"; Lane A 40-day d1d8c746: the stock passed sea_logs with the road logs, so the town went
 # from Mountain Rd straight to Sea Lane and 30-95 logs lay by the roads for 8 days): a haul order of a built River Rd or Mountain Rd piece is
-# still open. At most roads.harvest_most_days game days from the first look here (the stock at sea_logs; thread pick: a haul that never ends
-# does not hold Sea Lane).
+# still open. At most roads.harvest_most_days game days from the harvest's start (thread pick: a haul that never ends does not hold Sea Lane).
+# While it holds, those hauls go at roads.haul_prio, the far ones too (review #3097: at haul_prio + far_prio the loggers' new felling came
+# first, and the hold ran out with the logs still by the road).
 func _harvest_holds(t: Dictionary) -> bool:
 	if not t.has("harvest_s"):
 		t["harvest_s"] = _now()
@@ -10038,6 +10039,8 @@ func _harvest_holds(t: Dictionary) -> bool:
 	for j in t.get("jobs", []):
 		pieces[str(j.get("id", ""))] = j
 
+	var holds: bool = false
+
 	for j in t.get("jobs", []):
 		if str(j.get("kind", "")) != "haul" or not str(j.get("id", "")).ends_with("_haul") or str(j.get("state", "")) == "done" or bool(j.get("parked", false)):
 			continue
@@ -10045,9 +10048,13 @@ func _harvest_holds(t: Dictionary) -> bool:
 		var piece: Dictionary = pieces.get(str((j.get("after", [""]) as Array)[0]) if not (j.get("after", []) as Array).is_empty() else "", {})
 
 		if str(piece.get("state", "")) == "done" and _piece_key(t, piece) in ["fresh", "mountain", "quarry", "beyond"]:
-			return true
+			if int(j.get("prio", 0)) != int(cfg.get("roads", {}).get("haul_prio", 404)):
+				j["prio"] = int(cfg.get("roads", {}).get("haul_prio", 404))
+				_dirty = true
 
-	return false
+			holds = true
+
+	return holds
 
 
 # Mountain Rd past the main road point nearest the boulders (places.rock) is "beyond": it waits for the town and Sea Lane (Dave 25 Dec 2026:

@@ -1,7 +1,7 @@
 extends RefCounted
 
-# The blacksmith's instruction set (Dave 25 Dec 2026, R-NPC-JOB-SETS: one set a job title, never combined): his day at the smithy (mends,
-# tools, parts, smelting, charcoal), his fetch and lay walks and what the town wants from him. Static functions; `town` is the ServerTown
+# The blacksmith's instruction set (Dave 25 Dec 2026, R-NPC-JOB-SETS: one set a job title, never combined): his day at the smithy (tools
+# and parts by recipe), his fetch and lay walks and what the town wants from him. The mend, smelt and kiln steps stay in server_town.gd for now. Static functions; `town` is the ServerTown
 # node. Moved out of server_town.gd as it was (no rule change). Tom's buys for the smith and the smithy building stay there.
 
 # The smith's step (TOWN_ECONOMY.md town works; Dave 20 Dec 2026: "the minute we had a smithy he should've been making everything the town
