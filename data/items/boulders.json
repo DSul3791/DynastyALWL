@@ -48,7 +48,7 @@
 		"river_reach_m": 12.0,
 		"river_bonus": 0.25,
 		"wind_bonus": 0.2,
-		"keep_clear_m": 3.0,
+		"keep_clear_m": 4.0,
 		"beach_stones": 6
 	},
 	"bank_reach_m": 3.0,

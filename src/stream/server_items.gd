@@ -462,7 +462,7 @@ var _dig_cfg: Dictionary = {}       # data/items/digging.json
 var _boulder_cfg: Dictionary = {}    # data/items/boulders.json
 var _boulder_left: Dictionary = {}   # boulder key -> rough stones still in it (absent = untouched), saved in world_items.json
 var _rock_sizes: Dictionary = {}   # worked rock key -> [its full radius, its total stones] when worked (saved "rock_sizes"): a later size rule never moves its size or makes it whole again (ROCKS_PLAN.md 3.3)
-var _rock_sizes_legacy: bool = false   # the loaded save is from before rock_sizes (25 Dec 2026): its worked rocks keep the old size rule and their share of the old total
+var _rock_legacy: Dictionary = {}   # worked rock key -> true for a rock worked before rock_sizes (25 Dec 2026, saved "rock_legacy" until it is laid): it keeps the old size rule and its share of the old total
 var _rest_said: Dictionary = {}      # peer -> msec it was last told a bare rock patch is worked out (_mine)
 var _skirt_left: Dictionary = {}     # rock key -> {chunk: [left, total]} of its worked broken rock (RockSkirt; absent chunk = whole), saved as "skirts"; a key with a mined-out rock keeps its broken rock laid
 var _skirt_drops: Dictionary = {}    # rock key -> {chunk: metres} its broken rock came down since the ground under it was dug or levelled (RockSkirt.drop_of), saved as "skirt_drops"
@@ -2653,7 +2653,7 @@ func _item_job() -> Dictionary:
 	_note_save_part("world item copy", t0)
 	_save_gen += 1
 	return {"dir": _dir, "items": copy, "areas": areas, "all": _area_ids.keys(), "kinds": _kind_info_now(), "tilt_y": tilt_y, "saplings": _sapling_rows(), "gen": _save_gen, "sums": _area_sums, "exact": exact, "failed_out": _save_failed, "kiln_lit_by": _kiln_lit_by.duplicate(),
-		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys().map(func(k): return str(k)), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "hoards": _hoards.duplicate(true), "boulders": _boulder_left.duplicate(true), "rock_sizes": _rock_sizes_saved(), "skirts": _skirt_left.duplicate(true), "skirt_drops": _skirt_drops.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "fills": _shovel_fills.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "grain_grains": true, "roof_65_low": true, "roof_65_1m": true, "walls_4m": true, "walls_4m_notes": _walls_notes.duplicate(true), "wear_from_s": _wear_from_s,
+		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys().map(func(k): return str(k)), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "hoards": _hoards.duplicate(true), "boulders": _boulder_left.duplicate(true), "rock_sizes": _rock_sizes_saved(), "rock_legacy": _rock_legacy.keys().map(func(k): return str(k)), "skirts": _skirt_left.duplicate(true), "skirt_drops": _skirt_drops.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "fills": _shovel_fills.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "grain_grains": true, "roof_65_low": true, "roof_65_1m": true, "walls_4m": true, "walls_4m_notes": _walls_notes.duplicate(true), "wear_from_s": _wear_from_s,
 			"digs": _digs_now()}}
 
 
@@ -4016,7 +4016,7 @@ func reset_world() -> int:
 	_scatter_cells.clear()
 	_boulder_left.clear()
 	_rock_sizes.clear()
-	_rock_sizes_legacy = false
+	_rock_legacy.clear()
 	_skirt_left.clear()
 	_skirt_drops.clear()
 	_boulder_pending.clear()
@@ -15291,7 +15291,16 @@ func _load_boulders_left(parsed: Dictionary) -> void:
 		else:
 			_boulder_pending[int(key)] = [int(parsed["boulders"][key]), plain_then, ore_then]
 
-	_rock_sizes_legacy = not parsed.has("rock_sizes") and not (parsed.get("boulders", {}) as Dictionary).is_empty()
+	# Worked rocks of a save from before rock_sizes keep the old rule until each is laid once and recorded in _rock_sizes (any later session too).
+	if parsed.has("rock_legacy"):
+		for key in parsed["rock_legacy"]:
+			_rock_legacy[int(key)] = true
+	elif not parsed.has("rock_sizes"):
+		for key in parsed.get("boulders", {}):
+			_rock_legacy[int(key)] = true
+
+		for key in parsed.get("boulders_then", {}):
+			_rock_legacy[int(key)] = true
 
 	for key in parsed.get("rock_sizes", {}):
 		var size: Variant = parsed["rock_sizes"][key]
@@ -15309,6 +15318,8 @@ func _load_boulders_left(parsed: Dictionary) -> void:
 # What is left of the rock `key` whose laid-out `row` has its total: a worked rock saved at other rates (_boulder_pending) is scaled once by
 # its own kind's rate, so it keeps the share it had (plain stone and ore rocks have different rates since 21 Nov 2026); untouched = its total.
 func _boulder_left_of(key: int, row: Dictionary) -> int:
+	var rate_k: float = 1.0   # today's stone rate over the save's, when the pending path scaled `left` (a saved total is scaled the same)
+
 	if _boulder_pending.has(key) and bool(row.get("ore_only", false)):
 		_boulder_left[key] = int(_boulder_pending[key][0])   # a river iron rock's total is whole ores, not its rock's weight: kept as saved
 		_boulder_pending.erase(key)
@@ -15317,19 +15328,21 @@ func _boulder_left_of(key: int, row: Dictionary) -> int:
 		var then: Array = _boulder_pending[key]
 		var ore: bool = _holds_ore(row)
 		var rate_then: float = float(then[2]) if ore else float(then[1])
-		_boulder_left[key] = int(round(float(then[0]) * _boulder_per_kg(ore) / rate_then)) if rate_then > 0.0 else int(then[0])
+		rate_k = _boulder_per_kg(ore) / rate_then if rate_then > 0.0 else 1.0
+		_boulder_left[key] = int(round(float(then[0]) * rate_k))
 		_boulder_pending.erase(key)
 
-	if _boulder_left.has(key) and not bool(row.get("ore_only", false)):
+	if _boulder_left.has(key):
 		# A worked rock keeps its share of its stones when its total changes (ROCKS_PLAN.md 3.3: a size or shape rule changed since it was worked):
 		# the total it had is in _rock_sizes, or for a save from before rock_sizes the old flat shape's (total / BoulderWear.tall_of).
 		var total: int = int(row["total"])
-		var then_total: int = int(_rock_sizes[key][1]) if _rock_sizes.has(key) else (int(round(float(total) / BoulderWear.tall_of(float(row["radius"])))) if _rock_sizes_legacy else total)
+		var then_total: int = int(round(float(_rock_sizes[key][1]) * rate_k)) if _rock_sizes.has(key) else (int(round(float(total) / BoulderWear.tall_of(float(row["radius"])))) if _rock_legacy.has(key) else total)
 
-		if then_total > 0 and then_total != total:
+		if then_total > 0 and then_total != total and not bool(row.get("ore_only", false)):   # a river iron rock counts whole ores: kept as saved
 			_boulder_left[key] = int(round(float(_boulder_left[key]) * float(total) / float(then_total)))
 
 		_rock_sizes[key] = [float(row["radius"]), total]
+		_rock_legacy.erase(key)
 
 	return mini(int(_boulder_left.get(key, row["total"])), int(row["total"]))
 
@@ -15340,7 +15353,7 @@ func _rock_radius(key: int, new_r: float, old_r: float) -> float:
 	if _rock_sizes.has(key):
 		return float(_rock_sizes[key][0])
 
-	if _rock_sizes_legacy and (_boulder_left.has(key) or _boulder_pending.has(key)):
+	if _rock_legacy.has(key):
 		return old_r
 
 	return new_r
@@ -15348,7 +15361,7 @@ func _rock_radius(key: int, new_r: float, old_r: float) -> float:
 
 # Whether the rock `key` has been worked (stones taken, kept in the save): laid where it was whatever the new rules say (ROCKS_PLAN.md 3.3).
 func _rock_worked(key: int) -> bool:
-	return _boulder_left.has(key) or _boulder_pending.has(key)
+	return _boulder_left.has(key) or _boulder_pending.has(key) or _skirt_left.has(key)
 
 
 # _rock_sizes for the save, keyed by text (keys pass 2^53 in JSON as numbers).
@@ -15437,8 +15450,8 @@ func _lay_out_boulders(cell: Vector2i, cell_m: float, reads: Dictionary = {}) ->
 			if wet.is_valid() and not bool(wet.call(spot, 0.0)) and bool(wet.call(spot, float(cfg.get("bank_reach_m", 3.0)))):
 				chance = maxf(chance, float(cfg.get("bank_chance", 0.4)))
 
-			if exposure >= 0.0 and not sizes.is_empty():
-				# Rocks lie on flat ground too (Dave 25 Dec 2026: "small rocks near the beach and working their way inland. the abundance of larger rocks
+			if exposure >= 0.0 and not sizes.is_empty() and not (wet.is_valid() and bool(wet.call(spot, 0.0))):
+				# Not in water (river and lake rocks are the rock fields' river_sizes, which keep the boat channel). Rocks lie on flat ground too (Dave 25 Dec 2026: "small rocks near the beach and working their way inland. the abundance of larger rocks
 				# should increase the closer to the mountains"), and a windward shore is shingle (ROCKS_PLAN.md 3.3, 3.5); the highest chance wins.
 				var flat: Array = sizes.get("flat_chance", [0.0, 0.0])
 				var on_ground: float = lerpf(float(flat[0]), float(flat[1]), exposure)
@@ -15470,13 +15483,12 @@ func _lay_out_boulders(cell: Vector2i, cell_m: float, reads: Dictionary = {}) ->
 
 			if not looked:
 				looked = true
-				built = _built_near(Vector3((float(cell.x) + 0.5) * cell_m, y, (float(cell.y) + 0.5) * cell_m), cell_m * 0.75 + float(sizes.get("keep_clear_m", 3.0)) + 2.0)
+				built = _built_near(Vector3((float(cell.x) + 0.5) * cell_m, y, (float(cell.y) + 0.5) * cell_m), cell_m * 0.75 + float(sizes.get("keep_clear_m", 4.0)) + 2.0)
 
-			if not _rock_field_clear(x, z, radius, float(sizes.get("keep_clear_m", 3.0)), built, []):
+			if not _rock_field_clear(x, z, radius, float(sizes.get("keep_clear_m", 4.0)), built, []):
 				continue
 
-		if not worked:
-			laid += 1
+		laid += 1   # a worked rock counts to the cap too, so a mined rock never lets a capped try appear (rocks never respawn)
 
 		var row: Dictionary = {"radius": radius, "yaw": yaw}
 
@@ -15538,9 +15550,9 @@ func _lay_out_beach_stones(cell: Vector2i, cell_m: float, reads: Dictionary, siz
 
 		if not looked:
 			looked = true
-			built = _built_near(Vector3(mid.x, y, mid.z), cell_m * 0.75 + float(sizes.get("keep_clear_m", 3.0)) + 2.0)
+			built = _built_near(Vector3(mid.x, y, mid.z), cell_m * 0.75 + float(sizes.get("keep_clear_m", 4.0)) + 2.0)
 
-		if not _rock_field_clear(x, z, 0.05, float(sizes.get("keep_clear_m", 3.0)), built, []):
+		if not _rock_field_clear(x, z, 0.05, float(sizes.get("keep_clear_m", 4.0)), built, []):
 			continue
 
 		_items[_next_id] = {"number": stone, "count": 1, "pos": spot, "left": 1.0e9, "scatter": key}
@@ -15998,6 +16010,9 @@ func _lay_out_rock_fields(cell: Vector2i, cell_m: float, reads: Dictionary) -> v
 			_rock_field_neighbours(mid, h0, cell_m, cfg, built, taken, pieces)
 
 		if not worked and not _rock_field_clear(x, z, radius, float(cfg.get("keep_clear_m", 4.0)), built, taken):
+			if foot_field and radius >= float(cfg.get("apron_from_m", 0.8)):
+				_lay_foot_boulders(key, spot, radius, ground, depth_at, cfg, built, taken, reads, true)   # its worked foot boulders stay (ROCKS_PLAN.md 3.3)
+
 			return false
 		var row: Dictionary = {"radius": radius, "yaw": yaw, "field": 1}   # "field": the client draws it as rocky-ground rock (world ids do not carry the key)
 		var sink: float = rise * radius * float(cfg.get("sink_share", 0.6))   # its low side meets the ground instead of hanging over it
@@ -16117,15 +16132,18 @@ func _lay_out_rock_fields(cell: Vector2i, cell_m: float, reads: Dictionary) -> v
 			core *= lerpf(1.0, float(up_hill[2]), smoothstep(float(up_hill[0]), float(up_hill[1]), y - lowest))
 		var slot0: int = attempt * FIELD_CLUSTER_SLOTS
 
-		if not bool(lay_rock.call(slot0, x, z, core, yaw, "foot" if at_foot else kind)):
-			continue   # no core, no cluster
+		var core_laid: bool = bool(lay_rock.call(slot0, x, z, core, yaw, "foot" if at_foot else kind))
 
-		centres.append([x, z])
+		if core_laid:
+			centres.append([x, z])
 		var counts: Array = foot.get("satellites", satellites) if at_foot else satellites
 		var many: int = int(round(lerpf(float(counts[0]), float(counts[1]), count_draw)))
 
 		for k in range(mini(many, FIELD_CLUSTER_SLOTS - 1)):
 			var a: Array = around[k]
+			if not core_laid and not _rock_worked(FIELD_KEY | BOULDER_KEY | cell_bits | (slot0 + 1 + k)):
+				continue   # no core, no cluster: only its worked rocks stay where they were (ROCKS_PLAN.md 3.3)
+
 			var old_share: Array = cfg.get("satellite_share_before", share)   # the share rule before 25 Dec 2026: worked rocks of an older save keep it
 			# Small and medium rocks in every cluster (Dave 25 Dec 2026: "plenty of massive, medium and small rocks"), never under satellite_min_r.
 			var small: float = _rock_radius(FIELD_KEY | BOULDER_KEY | cell_bits | (slot0 + 1 + k), maxf(core * lerpf(float(share[0]), float(share[1]), pow(float(a[2]), power)), float(cfg.get("satellite_min_r", 0.0))), core * lerpf(float(old_share[0]), float(old_share[1]), pow(float(a[2]), power)))
@@ -16313,7 +16331,7 @@ func _bare_skirts_near(at: Vector3, half: float) -> void:
 # The boulder field round a foot-band rock (Dave 27 Nov 2026 on rocks13: "multiply the boulders numbers by like 30 and make them bigger the
 # lower they go"): RockSkirt's foot layout, each boulder a rock of its own (QA #77, Dave 7 Dec 2026: "the same item literally as normal rocks
 # just bigger"), so it cracks, shrinks and stays the same for every player and after a restart. Key: the core's key | (chunk + 1) << FOOT_ROCK_SHIFT.
-func _lay_foot_boulders(key: int, spot: Vector3, radius: float, ground: Callable, depth_at: Callable, cfg: Dictionary, built: Array, taken: Array, reads: Dictionary) -> void:
+func _lay_foot_boulders(key: int, spot: Vector3, radius: float, ground: Callable, depth_at: Callable, cfg: Dictionary, built: Array, taken: Array, reads: Dictionary, worked_only: bool = false) -> void:
 	var plan: Dictionary = {"radius": radius, "skirt": [0.0, 0.0, 0.0, 1], "sv": RockSkirt.variant_for_key(key)}
 	var v: int = RockSkirt.variant_of(plan)
 	var chunks: Array = RockSkirt.layout(v)["chunks"]
@@ -16332,10 +16350,12 @@ func _lay_foot_boulders(key: int, spot: Vector3, radius: float, ground: Callable
 		if not (_ground_fall(ground, at.x, at.z, 1.0) <= float(cfg.get("steepest", 1.0))) or (depth_at.is_valid() and float(depth_at.call(on)) > float(cfg.get("water_bed_m", 0.6))):
 			continue
 
-		if NpcCamp.within_keep(on) or not _rock_field_clear(at.x, at.z, r, float(cfg.get("keep_clear_m", 4.0)), built, taken):
+		var ckey: int = key | ((n + 1) << FOOT_ROCK_SHIFT)
+		var worked: bool = _rock_worked(ckey)   # a worked rock is laid where it was (ROCKS_PLAN.md 3.3)
+
+		if not worked and (worked_only or NpcCamp.within_keep(on) or not _rock_field_clear(at.x, at.z, r, float(cfg.get("keep_clear_m", 4.0)), built, taken)):
 			continue
 
-		var ckey: int = key | ((n + 1) << FOOT_ROCK_SHIFT)
 		var row: Dictionary = {"radius": r, "yaw": snappedf(rad_to_deg(float(chunks[n][4])), 0.1), "field": 1, "ang": _rock_shape(1.0, false, ckey)}   # freshly broken, like scree
 		_set_outcrop(row, on, ckey, reads["ore_near"])
 		var left: int = _boulder_left_of(ckey, row)

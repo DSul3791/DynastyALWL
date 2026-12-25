@@ -153,11 +153,20 @@ func _init() -> void:
 	check(items._boulder_left_of(424242, row) == 1000, "half of an old 1,000 is half of the new 2,000 (%d)" % items._boulder_left_of(424242, row))
 	items._rock_sizes.erase(434343)
 	items._boulder_left[434343] = 500
-	items._rock_sizes_legacy = true   # a save from before rock_sizes: its total was the flat shape's
-	var legacy_total: int = int(round(1700.0 / BoulderWear.tall_of(1.0)))
-	check(items._boulder_left_of(434343, {"radius": 1.0, "total": 1700}) == int(round(500.0 * 1700.0 / float(legacy_total))), "a worked rock of an older save keeps its share of the old flat shape's total (%d of 1,700)" % items._boulder_left_of(434343, {"radius": 1.0, "total": 1700}))
+	items._rock_legacy[434343] = true   # worked in a save from before rock_sizes: its total was the flat shape's
 	check(is_equal_approx(items._rock_radius(434343, 2.0, 0.7), 0.7) and is_equal_approx(items._rock_radius(999999, 2.0, 0.7), 2.0), "an older save's worked rock keeps the old size rule; an unworked one takes the new")
-	items._rock_sizes_legacy = false
+	var legacy_total: int = int(round(1700.0 / BoulderWear.tall_of(1.0)))
+	var legacy_left: int = items._boulder_left_of(434343, {"radius": 1.0, "total": 1700})
+	check(legacy_left == int(round(500.0 * 1700.0 / float(legacy_total))), "a worked rock of an older save keeps its share of the old flat shape's total (%d of 1,700)" % legacy_left)
+	check(not items._rock_legacy.has(434343) and items._rock_sizes.has(434343), "once laid, it is recorded in rock_sizes and no longer legacy")
+
+	# The legacy mark lasts until each rock is laid: save, load, save, load keeps an unvisited one legacy.
+	var fresh = ItemsScript.new()
+	fresh._load_boulders_left({"boulders": {"515151": 40}})
+	check(fresh._rock_legacy.has(515151), "a save from before rock_sizes marks its worked rocks legacy")
+	var twice = ItemsScript.new()
+	twice._load_boulders_left({"boulders": {"515151": 40}, "rock_sizes": fresh._rock_sizes_saved(), "rock_legacy": fresh._rock_legacy.keys().map(func(k): return str(k))})
+	check(twice._rock_legacy.has(515151), "an unvisited legacy rock stays legacy over a second save and load")
 
 	# A new rock keeps clear of what is built; a worked one stays.
 	items.resource_context = null
@@ -180,7 +189,7 @@ func _init() -> void:
 	rc._wind()
 	var coast: float = float(rc.wind[1 * rc.nx + 3])
 	var windward: float = float(rc.wind[1 * rc.nx + 7])
-	var lee: float = float(rc.wind[1 * rc.nx + 10])
+	var lee: float = float(rc.wind[2 * rc.nx + 11])   # the far row: steps toward the west stay on the grid behind the ridge
 	check(coast > 0.6 and windward > 0.6, "the west coast and the slope facing the westerly read windward (%.2f, %.2f)" % [coast, windward])
 	check(lee < 0.3, "the valley behind the ridge reads lee (%.2f)" % lee)
 
