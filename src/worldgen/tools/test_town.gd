@@ -405,6 +405,14 @@ class PitItems extends FakeGather:   # the hunter's spiked pits (T4c): a deer ru
 		return super.town_item_number(item_id)
 
 
+class FoodItems extends FakeItems:   # one forage food on the yard (Tom's food line, _test_quota)
+	func town_item_id(number: int) -> String:
+		return "raspberries" if number == 1900 else super.town_item_id(number)
+
+	func town_item_number(item_id: String) -> int:
+		return 1900 if item_id == "raspberries" else super.town_item_number(item_id)
+
+
 class ButchItems extends FakeItems:   # the butcher's goods by name (the base fake knows the yard goods only)
 	const IDS: Dictionary = {1546: "whole_rabbit", 1547: "whole_fox", 90: "raw_meat", 91: "hide", 92: "bone", 93: "roast_meat", 94: "sinew", 95: "fur",
 		96: "animal_fat", 97: "tallow", 98: "candle", 99: "plant_fibre", 100: "sea_salt", 101: "jerky", 102: "smoked_meat", 103: "twine", 104: "gut"}
@@ -2679,7 +2687,7 @@ func _test_ledger_pages() -> void:
 func _test_quota() -> void:
 	var made: Array = _make()
 	var town = made[0]
-	var fi: FakeItems = FakeItems.new()
+	var fi: FakeItems = FoodItems.new()   # FakeItems, plus raspberries for the food line
 	town.items = fi
 	town.cfg["quota"] = quota_cfg.duplicate(true)
 	town.cfg["quota"]["a_day"] = {"log": 2, "stick": 3}
@@ -2700,6 +2708,21 @@ func _test_quota() -> void:
 	check(str(t.get("quota_mode", "")) == "work" and (t["inventory"]["log"] as Array) == [8, 16] and (t["inventory"]["stick"] as Array) == [0, 21],
 		"logs 8 of 16 (2 for the hall + 7 days x 2): the loggers work (%s)" % str(t["inventory"]))
 	check(not town._quota_held(t, t["jobs"][0]), "the log order is not held")
+	town.cfg["forage"] = forage_cfg.duplicate(true)   # Lane A 86907d6e: Tom's inventory page showed no food
+	t["staff"] = ["qt_a", "qt_b"]
+	(t["yard"]["goods"] as Array).append("1900")   # 6 raspberries (a forage.foods item) on the yard
+	t["yard"]["piles"]["1900"] = 904
+	fi.piles[904] = 6
+	town._quota_day(t)
+	var food_row: Array = t["inventory"].get("food", [])
+	check(food_row.size() == 2 and int(food_row[0]) == 6 and int(food_row[1]) == int(forage_cfg.get("meal_items", 4)) * 2 * int(forage_cfg.get("trade_larder_days", 3)),
+		"Tom's count has a food line: 6 in the larder against meals for the staff for the larder days (%s)" % str(food_row))
+	(t["yard"]["goods"] as Array).erase("1900")
+	(t["yard"]["piles"] as Dictionary).erase("1900")
+	fi.piles.erase(904)
+	town.cfg.erase("forage")
+	t["staff"] = []
+	t["inventory"].erase("food")
 	t["jobs"][0]["workers"] = ["qt_w"]   # a logger on the log order
 	fi.piles[901] = 20
 	town._quota_day(t)

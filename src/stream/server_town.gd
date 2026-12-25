@@ -10984,6 +10984,11 @@ func _quota_day(t: Dictionary) -> void:
 		if have < quota:
 			short.append(str(item))
 
+	var fc: Dictionary = cfg.get("forage", {})
+
+	if not fc.is_empty():   # the larder (Lane A 86907d6e: no food on Tom's inventory page): meal_items a staff member a day for trade_larder_days; not a quota for the day's mode
+		inv["food"] = [_larder_count(t), int(fc.get("meal_items", 4)) * (t.get("staff", []) as Array).size() * int(fc.get("trade_larder_days", 3))]
+
 	var logs_full: bool = not short.has("log")
 	var builds_open: bool = not _next_builds(t, 1).is_empty()
 	# Lane A 40-day run (86907d6e): leaves 0 of 420 and straw 0 of 70 kept the town in "gather" for good, so no builders' day came. After

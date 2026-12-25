@@ -101,7 +101,7 @@ A player purchase adds coins to the purse only up to the cap. Coins above the ca
 
 | Setting | Now |
 | --- | --- |
-| Start funds | 1794 (`start_funds`: 6 days of the pre-sale crew wages x 1.3) |
+| Start funds | 2028 (`start_funds`: 6 days of the pre-sale crew wages x 1.3) |
 | Wages a work day | Tom 40, Pax 30, each of 3 workers 20: total 130 |
 | Work days | 5 in each 7-day week, no wage on a day off |
 | Sales | Up to 20 logs a day from 10 AM, to the vendor with the fullest purse |
@@ -222,7 +222,7 @@ On the 2 days off in each week there are no wages and no sales. A week is 5 x 37
 
 ### Start funds
 
-The start funds pay 6 days of wages for the crew hired before the first log sale (coordinator 22 Dec 2026, `start_funds` in town.json): manager, planner, 3 workers, 3 miners and `guards.min` guards, x `pay_margin` 1.3 for the output pay: (27 + 23 + 60 + 60 + 60) x 1.3 x 6 = 1794. Until the first yard sale, Tom's buys keep back the pay days left of the 6, x 1.3 (`_buy_reserve`).
+The start funds pay 6 days of wages for the crew hired before the first log sale (coordinator 22 Dec 2026, `start_funds` in town.json): manager, planner, the Store Master (keeper), 3 workers, 3 miners and `guards.min` guards, x `pay_margin` 1.3 for the output pay: (27 + 23 + 30 + 60 + 60 + 60) x 1.3 x 6 = 2028. Until the first yard sale, Tom's buys keep back the pay days left of the 6, x 1.3 (`_buy_reserve`).
 
 For comparison, with the current log values the 36 logs alone give the town 432 to 864 a day.
 
