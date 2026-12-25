@@ -28511,6 +28511,8 @@ func _update_soak(peer: int, game_s: float) -> void:
 	var wade_cfg: Dictionary = cfg.get("wade", {})
 	var wade_to: float = clampf(inverse_lerp(float(wade_cfg.get("dry_m", 0.2)), maxf(float(wade_cfg.get("full_m", 0.9)), float(wade_cfg.get("dry_m", 0.2)) + 0.01), float(_wade.get(peer, 0.0))), 0.0, 1.0) if not wade_cfg.is_empty() else 0.0
 
+	var soak_was: float = soak
+
 	if bool(_swimming.get(peer, false)):
 		soak = 1.0   # in the water: soaked through
 	elif wade_to > soak:
@@ -28526,13 +28528,15 @@ func _update_soak(peer: int, game_s: float) -> void:
 	elif covered and not in_cave:
 		soak = maxf(soak - float(_body_cfg().get("dry_cover_per_h", cfg.get("dry_cover_per_h", 1.0))) * hours, 0.0)
 	elif not in_cave:   # R-SURV-DRY-OPEN (Dave 25 Dec 2026): in the open with no rain and out of the water, wet clothes dry slowly (slower than under cover)
-		if wade_to <= 0.0:   # standing in water never dries you (wade)
-			soak = maxf(soak - float(_body_cfg().get("dry_open_per_h", cfg.get("dry_open_per_h", 1.0))) * hours, 0.0)
+		soak = maxf(soak - float(_body_cfg().get("dry_open_per_h", cfg.get("dry_open_per_h", 1.0))) * hours, 0.0)
 	else:
 		# Cave air past the mouth is 98 to 100% wet: only a fire dries you there (#664); a winter mouth's dry incoming air dries at half (#709).
 		var outside: float = _air_here(pos, weather, float(cfg.get("comfort_c", 15.0)))   # the height in once (weather_at's temp_c carries it)
 		var share: float = float(_cave_mouth_air(pos, outside).get("dry_share", 0.0))
 		soak = maxf(soak - float(_body_cfg().get("dry_cover_per_h", cfg.get("dry_cover_per_h", 1.0))) * share * hours, 0.0)
+
+	if wade_to > 0.0:   # standing in water never dries you, under cover or by a fire too (warmth.json wade; R-SURV-DRY-OPEN "not in the water")
+		soak = maxf(soak, soak_was)
 
 	_soak[peer] = soak
 
