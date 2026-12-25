@@ -109,6 +109,10 @@ with tempfile.TemporaryDirectory() as d:
     g("checkout", "-q", "dev")
 
     # Whole-file checks (R-NPC-JOB-SETS): a shared file over its cap is flagged on each change that touches it; under the cap ends the count.
+    real_path, real_test = ww.FILE_CHECKS.get("job-sets", (None, None))
+    expect("the real job-sets entry watches server_town.gd", real_path == "src/stream/server_town.gd" == ww.js.SHARED, str(real_path))
+    expect("the real job-sets entry uses check_job_sets MAX_LINES", real_test is not None and real_test([""] * ww.js.MAX_LINES) is None
+           and real_test([""] * (ww.js.MAX_LINES + 1)) is not None)
     ww.FILE_CHECKS = {"job-sets": ("src/stream/big.gd", ww.over_cap(3, "R-NPC-JOB-SETS"))}
     B = "src/stream/big.gd"
     n, out = pr(B, "a\nb\nc\n")
