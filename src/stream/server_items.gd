@@ -1652,7 +1652,7 @@ func _cone_radius_of(number: int, count: int) -> float:
 	if not PileRules.is_cone(pile) or _carry_cfg.is_empty():
 		return 0.0
 
-	return PileRules.pile_radius(count, CarryRules.weight_of(table.id_of(number), _carry_cfg), float(pile["density_kg_m3"]))
+	return PileRules.pile_radius(count, CarryRules.weight_of(table.id_of(number), _carry_cfg), PileRules.density(pile))   # R-ITEM-PILE-HEAP: a heap row may leave its density to the default
 
 
 const PILE_BLOCK_REACH_M := 30.0   # the widest thing that can stop a pile reaches this far past its own centre (a big building's half or a 5 m boulder)

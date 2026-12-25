@@ -13,7 +13,7 @@
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 60,
-			"pile": {"shape": "cone", "handful": 100, "color": [0.47, 0.46, 0.44], "rock": 1.0, "squash": 0.75, "lumps": 0.25, "density_kg_m3": 2600, "spill": {"rock_m": 0.14, "color": [0.15, 0.155, 0.16], "note": "Dave 4 Dec 2026 (R-RES-ROCK-PILES: \"they should not be in piles naturally. they can be spread around. or a pile can look like you just spilled them on the ground ... maybe 10 in a pile are a single layer with not mud like filling between them ... they should never be a perfect pyramid they would be more rounded\"): up to 12 stones lie as one loose layer with ground between them (PileLook FLAT_MAX); more make a rounded, lopsided mound with a few strays past its foot (PileRules). rock_m: the drawn size of a small pile's stones, a little over fist size so a walker notices them (QA #28; look only, the server keeps the true size). lumps 0.25: broken stone, not smooth eggs. color: every stone pile's grey, a mid to dark grey in linear vertex colour (coordinator 2 Dec 2026, Lane A on e82afc86: 0.47 drew very light pinkish-white, like a pile of eggs)."}}
+			"pile": {"handful": 100, "color": [0.47, 0.46, 0.44], "rock": 1.0, "lumps": 0.25, "density_kg_m3": 2600, "spill": {"rock_m": 0.14, "color": [0.15, 0.155, 0.16], "note": "Dave 4 Dec 2026 (R-RES-ROCK-PILES: \"they should not be in piles naturally. they can be spread around. or a pile can look like you just spilled them on the ground ... maybe 10 in a pile are a single layer with not mud like filling between them ... they should never be a perfect pyramid they would be more rounded\"): up to 12 stones lie as one loose layer with ground between them (PileLook FLAT_MAX); more make a rounded, lopsided mound with a few strays past its foot (PileRules). rock_m: the drawn size of a small pile's stones, a little over fist size so a walker notices them (QA #28; look only, the server keeps the true size). lumps 0.25: broken stone, not smooth eggs. color: every stone pile's grey, a mid to dark grey in linear vertex colour (coordinator 2 Dec 2026, Lane A on e82afc86: 0.47 drew very light pinkish-white, like a pile of eggs)."}}
 		},
 		"stick": {
 			"pile": {"shape": "logs", "handful": 100, "color": [0.45, 0.33, 0.2], "len": 0.8, "radius": 0.02, "round": true},
@@ -27,7 +27,7 @@
 			"sell_lot": 60
 		},
 		"plant_fibre": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.56, 0.58, 0.34], "rock": 0.444, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 80, "spill": {"rock_m": 0.06}},
+			"pile": {"handful": 100, "color": [0.56, 0.58, 0.34], "rock": 0.444, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 80, "spill": {"rock_m": 0.06}},
 			"number": 3,
 			"name": "Plant fiber",
 			"description": "Stringy strands from nettles and grass. Twist 3 into twine.",
@@ -174,7 +174,7 @@
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 60,
-			"pile": {"shape": "cone", "handful": 100, "color": [0.26, 0.4, 0.14], "rock": 0.444, "squash": 0.4, "jitter": 0.3, "lumps": 0.0, "density_kg_m3": 50, "spill": {"rock_m": 0.06}}
+			"pile": {"handful": 100, "color": [0.26, 0.4, 0.14], "rock": 0.444, "jitter": 0.3, "lumps": 0.0, "density_kg_m3": 50, "spill": {"rock_m": 0.06}}
 		},
 		"roast_forage": {
 			"number": 15,
@@ -412,7 +412,7 @@
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 20,
-			"pile": {"shape": "cone", "handful": 100, "color": [0.29, 0.2, 0.13], "rock": 0.4, "squash": 0.7, "jitter": 0.1, "lumps": 0.25, "density_kg_m3": 1300, "spill": {"rock_m": 0.054}}
+			"pile": {"handful": 100, "color": [0.29, 0.2, 0.13], "rock": 0.4, "jitter": 0.1, "lumps": 0.25, "density_kg_m3": 1300, "spill": {"rock_m": 0.054}}
 		},
 		"clay": {
 			"number": 36,
@@ -423,7 +423,7 @@
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 20,
-			"pile": {"shape": "cone", "handful": 100, "color": [0.63, 0.38, 0.24], "rock": 0.37, "squash": 0.7, "jitter": 0.1, "lumps": 0.2, "density_kg_m3": 1800, "spill": {"rock_m": 0.05}}
+			"pile": {"handful": 100, "color": [0.63, 0.38, 0.24], "rock": 0.37, "jitter": 0.1, "lumps": 0.2, "density_kg_m3": 1800, "spill": {"rock_m": 0.05}}
 		},
 		"sand": {
 			"number": 37,
@@ -434,7 +434,7 @@
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 20,
-			"pile": {"shape": "cone", "handful": 100, "color": [0.84, 0.76, 0.55], "rock": 0.75, "squash": 0.7, "jitter": 0.25, "lumps": 0.1, "density_kg_m3": 1600, "flat_max": 0, "spill": {"rock_m": 0.05, "note": "Dave 18 Dec 2026: \"make the sand smaller and get rid of all the empty space between them squish them together the same way you did with rocks\". Sand is a rock pile (PileRules, PileLook._cone_mesh) of small 5 cm pieces packed so they overlap: a low rounded heap of its real volume (0.1 kg a handful at 1600 kg/m3; 200 handfuls about 0.65 m wide), never a 2 m column of fist-size balls. flat_max 0: no loose one-layer spill, a heap from the 6th handful."}}
+			"pile": {"handful": 100, "color": [0.84, 0.76, 0.55], "rock": 0.75, "jitter": 0.25, "lumps": 0.1, "density_kg_m3": 1600, "flat_max": 0, "spill": {"rock_m": 0.05, "note": "Dave 18 Dec 2026: \"make the sand smaller and get rid of all the empty space between them squish them together the same way you did with rocks\". Sand is a rock pile (PileRules, PileLook._cone_mesh) of small 5 cm pieces packed so they overlap: a low rounded heap of its real volume (0.1 kg a handful at 1600 kg/m3; 200 handfuls about 0.65 m wide), never a 2 m column of fist-size balls. flat_max 0: no loose one-layer spill, a heap from the 6th handful."}}
 		},
 		"gravel": {
 			"number": 38,
@@ -445,7 +445,7 @@
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 20,
-			"pile": {"shape": "cone", "handful": 100, "color": [0.55, 0.54, 0.52], "rock": 0.363, "squash": 0.8, "jitter": 0.2, "lumps": 0.3, "density_kg_m3": 1700, "spill": {"rock_m": 0.049}}
+			"pile": {"handful": 100, "color": [0.55, 0.54, 0.52], "rock": 0.363, "jitter": 0.2, "lumps": 0.3, "density_kg_m3": 1700, "spill": {"rock_m": 0.049}}
 		},
 		"wooden_bowl": {
 			"number": 39,
@@ -3556,7 +3556,7 @@
 			"stack": 10000,
 			"look_alikes": [],
 			"value": 3,
-			"pile": {"shape": "cone", "handful": 100, "color": [0.09, 0.42, 0.3], "color2": [0.45, 0.2, 0.13], "mix": 0.3, "rock": 0.6, "squash": 0.75, "jitter": 0.3, "lumps": 0.3, "density_kg_m3": 3900}
+			"pile": {"handful": 100, "color": [0.09, 0.42, 0.3], "color2": [0.45, 0.2, 0.13], "mix": 0.3, "rock": 0.6, "jitter": 0.3, "lumps": 0.3, "density_kg_m3": 3900}
 		},
 		"tin_ore": {
 			"number": 302,
@@ -3566,7 +3566,7 @@
 			"stack": 10000,
 			"look_alikes": [],
 			"value": 3,
-			"pile": {"shape": "cone", "handful": 100, "color": [0.48, 0.23, 0.13], "color2": [0.2, 0.12, 0.08], "mix": 0.4, "rock": 0.6, "squash": 0.75, "jitter": 0.25, "lumps": 0.15, "rough": 0.35, "density_kg_m3": 6900}
+			"pile": {"handful": 100, "color": [0.48, 0.23, 0.13], "color2": [0.2, 0.12, 0.08], "mix": 0.4, "rock": 0.6, "jitter": 0.25, "lumps": 0.15, "rough": 0.35, "density_kg_m3": 6900}
 		},
 		"iron_ore": {
 			"number": 303,
@@ -3576,7 +3576,7 @@
 			"stack": 10000,
 			"look_alikes": [],
 			"value": 3,
-			"pile": {"shape": "cone", "handful": 100, "color": [0.37, 0.34, 0.31], "color2": [0.63, 0.29, 0.16], "mix": 0.35, "rock": 0.6, "squash": 0.75, "jitter": 0.3, "lumps": 0.3, "density_kg_m3": 4800}
+			"pile": {"handful": 100, "color": [0.37, 0.34, 0.31], "color2": [0.63, 0.29, 0.16], "mix": 0.35, "rock": 0.6, "jitter": 0.3, "lumps": 0.3, "density_kg_m3": 4800}
 		},
 		"iron_chunk": {
 			"number": 1517,
@@ -3604,7 +3604,7 @@
 			"description": "A dull grey lump with bright metallic streaks. Traders pay well for it.",
 			"kind": "material",
 			"stack": 10000,
-			"pile": {"shape": "cone", "handful": 100, "color": [0.42, 0.42, 0.45], "color2": [0.72, 0.72, 0.76], "mix": 0.3, "rock": 0.6, "squash": 0.75, "jitter": 0.3, "lumps": 0.3, "density_kg_m3": 5200},
+			"pile": {"handful": 100, "color": [0.42, 0.42, 0.45], "color2": [0.72, 0.72, 0.76], "mix": 0.3, "rock": 0.6, "jitter": 0.3, "lumps": 0.3, "density_kg_m3": 5200},
 			"look_alikes": [],
 			"value": 40,
 			"note": "Coordinator decision D-ORE-1 (21 Nov 2026, under Dave's rule that agents' questions go to the coordinator): a sell-value find with no recipe yet; value PROVISIONAL. Revealed by digging near ore sources (boulders.json distribution pockets, docs/design/RESOURCE_DISTRIBUTION.md). Its pile is a cone like every ore (Dave: ore piles stack like stone): lead-grey with bright streaks, galena-like rock about 5,200 kg/m3."
@@ -3648,7 +3648,7 @@
 			"look_alikes": [],
 			"value": 6,
 			"note": "Dave 19 Nov 2026: \"it should be its own lumpy redbrown rock as Bog Iron ore. then it takes two to smelt into an ingot.\" Dug from bog iron deposits (digging.json bog_iron); smelted by structures.json smelting.jobs.bog_iron. Number 1511: 1508-1510 are held by the pipes PR #1306.",
-			"pile": {"shape": "cone", "handful": 100, "color": [0.48, 0.23, 0.11], "color2": [0.62, 0.4, 0.17], "mix": 0.35, "rock": 0.6, "squash": 0.75, "jitter": 0.35, "lumps": 0.4, "density_kg_m3": 3600},
+			"pile": {"handful": 100, "color": [0.48, 0.23, 0.11], "color2": [0.62, 0.4, 0.17], "mix": 0.35, "rock": 0.6, "jitter": 0.35, "lumps": 0.4, "density_kg_m3": 3600},
 			"sell_lot": 2
 		},
 		"coal": {
@@ -3811,7 +3811,7 @@
 			"sell_lot": 2
 		},
 		"potato": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.6, 0.47, 0.3], "rock": 0.563, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 700, "spill": {"rock_m": 0.076}},
+			"pile": {"handful": 100, "color": [0.6, 0.47, 0.3], "rock": 0.563, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 700, "spill": {"rock_m": 0.076}},
 			"number": 335,
 			"name": "Potato",
 			"description": "A starchy tuber that keeps well.",
@@ -3822,7 +3822,7 @@
 			"sell_lot": 2
 		},
 		"turnip": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.85, 0.8, 0.78], "rock": 0.637, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 650, "spill": {"rock_m": 0.086}},
+			"pile": {"handful": 100, "color": [0.85, 0.8, 0.78], "rock": 0.637, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 650, "spill": {"rock_m": 0.086}},
 			"number": 336,
 			"name": "Turnip",
 			"description": "A round root, good in stew.",
@@ -4425,7 +4425,7 @@
 			"sell_lot": 1000
 		},
 		"cabbage": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.5, 0.68, 0.35], "rock": 1.178, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 400, "spill": {"rock_m": 0.159}},
+			"pile": {"handful": 100, "color": [0.5, 0.68, 0.35], "rock": 1.178, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 400, "spill": {"rock_m": 0.159}},
 			"number": 376,
 			"name": "Cabbage",
 			"description": "A heavy leafy head. Keeps through the winter.",
@@ -4436,7 +4436,7 @@
 			"sell_lot": 2
 		},
 		"onion": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.75, 0.55, 0.3], "rock": 0.578, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 650, "spill": {"rock_m": 0.078}},
+			"pile": {"handful": 100, "color": [0.75, 0.55, 0.3], "rock": 0.578, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 650, "spill": {"rock_m": 0.078}},
 			"number": 377,
 			"name": "Onion",
 			"description": "A pungent bulb. Flavours food and keeps well.",
@@ -4447,7 +4447,7 @@
 			"sell_lot": 2
 		},
 		"peas": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.4, 0.62, 0.25], "rock": 0.481, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 750, "spill": {"rock_m": 0.065}},
+			"pile": {"handful": 100, "color": [0.4, 0.62, 0.25], "rock": 0.481, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 750, "spill": {"rock_m": 0.065}},
 			"number": 378,
 			"name": "Peas",
 			"description": "Green pods of garden peas. Cook them into soup.",
@@ -4458,7 +4458,7 @@
 			"sell_lot": 2
 		},
 		"beet": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.45, 0.08, 0.15], "rock": 0.704, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 700, "spill": {"rock_m": 0.095}},
+			"pile": {"handful": 100, "color": [0.45, 0.08, 0.15], "rock": 0.704, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 700, "spill": {"rock_m": 0.095}},
 			"number": 379,
 			"name": "Beet",
 			"description": "A deep red root, sweet when roasted.",
@@ -4907,7 +4907,7 @@
 			"value": 9
 		},
 		"radish": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.8, 0.25, 0.3], "rock": 0.296, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 650, "spill": {"rock_m": 0.04}},
+			"pile": {"handful": 100, "color": [0.8, 0.25, 0.3], "rock": 0.296, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 650, "spill": {"rock_m": 0.04}},
 			"number": 426,
 			"name": "Radish",
 			"description": "A peppery red root that grows fast in cool ground.",
@@ -4918,7 +4918,7 @@
 			"sell_lot": 3
 		},
 		"lettuce": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.5, 0.75, 0.35], "rock": 1.111, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 150, "spill": {"rock_m": 0.15}},
+			"pile": {"handful": 100, "color": [0.5, 0.75, 0.35], "rock": 1.111, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 150, "spill": {"rock_m": 0.15}},
 			"number": 427,
 			"name": "Lettuce",
 			"description": "Soft green leaves that grow fast.",
@@ -4949,7 +4949,7 @@
 			"sell_lot": 100
 		},
 		"apple_early": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.55, 0.7, 0.25], "rock": 0.593, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.08}},
+			"pile": {"handful": 100, "color": [0.55, 0.7, 0.25], "rock": 0.593, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.08}},
 			"number": 431,
 			"name": "Early summer apple",
 			"description": "A small tart apple of July. Eat it soon: in a pack in summer it keeps about 8 game days.",
@@ -4959,7 +4959,7 @@
 			"look_alikes": []
 		},
 		"apple_summer": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.8, 0.3, 0.2], "rock": 0.63, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.085}},
+			"pile": {"handful": 100, "color": [0.8, 0.3, 0.2], "rock": 0.63, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.085}},
 			"number": 432,
 			"name": "Summer apple",
 			"description": "A sweet juicy apple of August. In a pack in summer it keeps about 19 game days.",
@@ -4969,7 +4969,7 @@
 			"look_alikes": []
 		},
 		"apple_autumn": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.7, 0.15, 0.12], "rock": 0.63, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.085}},
+			"pile": {"handful": 100, "color": [0.7, 0.15, 0.12], "rock": 0.63, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.085}},
 			"number": 433,
 			"name": "Autumn apple",
 			"description": "A crisp all-round apple of September and October. Keeps about 80 game days in a pack.",
@@ -4979,7 +4979,7 @@
 			"look_alikes": []
 		},
 		"apple_keeping": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.65, 0.55, 0.2], "rock": 0.63, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.085}},
+			"pile": {"handful": 100, "color": [0.65, 0.55, 0.2], "rock": 0.63, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.085}},
 			"number": 434,
 			"name": "Keeping apple",
 			"description": "A hard russet apple picked late. Stored cool and dark it lasts until spring.",
@@ -4989,7 +4989,7 @@
 			"look_alikes": []
 		},
 		"apple_cooking": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.45, 0.62, 0.25], "rock": 0.704, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.095}},
+			"pile": {"handful": 100, "color": [0.45, 0.62, 0.25], "rock": 0.704, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.095}},
 			"number": 435,
 			"name": "Cooking apple",
 			"description": "A big sour apple that goes soft and sweet when cooked. Keeps about 120 game days in a pack.",
@@ -5671,7 +5671,7 @@
 			"sell_lot": 4
 		},
 		"wild_apples": {
-			"pile": {"shape": "cone", "handful": 100, "color": [0.6, 0.65, 0.25], "rock": 0.548, "squash": 0.7, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.074}},
+			"pile": {"handful": 100, "color": [0.6, 0.65, 0.25], "rock": 0.548, "jitter": 0.25, "lumps": 0.0, "density_kg_m3": 600, "spill": {"rock_m": 0.074}},
 			"number": 484,
 			"name": "Wild apples",
 			"description": "Small green-red apples from forest trees. Sweet-sour and good raw.",
