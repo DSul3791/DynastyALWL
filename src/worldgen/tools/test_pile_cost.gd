@@ -153,6 +153,7 @@ func _init() -> void:
 	var bare: Dictionary = {"pile": {"handful": 100, "color": [0.3, 0.25, 0.2]}}
 	check(PileRules.is_cone(bare["pile"]) and not PileRules.is_cone({"shape": "logs"}) and not PileRules.is_cone({"shape": "boards"}) and PileRules.density(bare["pile"]) == PileRules.DEFAULT_DENSITY_KG_M3,
 		"a pile row with no shape is a heap at the default density; logs and boards are stacks")
+	check(not PileRules.is_cone({}) and items._cone_radius_of(items.table.number_of("brick"), 400) == 0.0, "an item with no pile row is not a heap: 400 bricks have no heap radius")
 	var bare_verts: PackedVector3Array = PileLookScript.mesh_for("bare_test", bare, 200, 5, 0.1).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var bare_top: float = 0.0
 	var bare_reach: float = 0.0

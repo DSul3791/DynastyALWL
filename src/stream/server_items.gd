@@ -1645,7 +1645,7 @@ func take(peer: int, number: int, count: int) -> bool:
 	return true
 
 
-# The base radius of a rock pile (a rounded mound, PileRules) of `count` of item `number` (items.json pile "shape": "cone", PileRules), 0 for every other item.
+# The base radius of a rock pile (a rounded mound, PileRules) of `count` of item `number` (every items.json pile row but the log/board stacks, PileRules.is_cone), 0 for an item with no pile row or a stack.
 func _cone_radius_of(number: int, count: int) -> float:
 	var pile: Dictionary = table.entry(table.id_of(number)).get("pile", {})
 

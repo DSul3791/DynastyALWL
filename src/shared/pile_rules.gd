@@ -19,8 +19,8 @@ const DEFAULT_DENSITY_KG_M3 := 700.0   # bulk density when a row sets none (thre
 const DEFAULT_UNIT_KG := 0.05          # weights.json default_kg: one piece when the caller knows no weight
 
 
-static func is_cone(pile: Dictionary) -> bool:   # a heap row (the old data name "cone"; any row with no special shape)
-	return not (str(pile.get("shape", "")) in SPECIAL_SHAPES)
+static func is_cone(pile: Dictionary) -> bool:   # a heap row (the old data name "cone"; any pile row with no special shape). No pile row = not a heap.
+	return not pile.is_empty() and not (str(pile.get("shape", "")) in SPECIAL_SHAPES)
 
 
 # A heap row's bulk density: its own "density_kg_m3", else DEFAULT_DENSITY_KG_M3.

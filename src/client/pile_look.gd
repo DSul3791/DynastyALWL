@@ -32,7 +32,7 @@ static func is_pile(entry: Dictionary, count: int) -> bool:
 
 
 # The mesh for `count` of `item_id`; `seed_id` (the world item id) decides rock sizes and tilt. Cached by (kind, count, seed).
-# `unit_kg` is one piece's weight (weights.json), which sizes a "cone" pile (PileRules); other shapes ignore it.
+# `unit_kg` is one piece's weight (weights.json), which sizes a heap (PileRules); the log/board stacks ignore it.
 static func mesh_for(item_id: String, entry: Dictionary, count: int, seed_id: int, unit_kg: float = 0.0) -> Mesh:
 	var key: String = "%s|%d|%d" % [item_id, count, seed_id]
 
