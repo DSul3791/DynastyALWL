@@ -27,6 +27,10 @@ var dealt: Callable             # (peer, npc id) after a completed purchase or s
 var warehouse: Callable         # (npc id) -> {item id: units he sells now}
 var warehouse_take: Callable    # (npc id, item id, n) -> units taken out of the warehouse
 var warehouse_paid: Callable    # (npc id, copper) the price goes into the town's funds
+# The Store Master also buys (Dave 25 Dec 2026: "players can buy and sell stuff to him also"): the town's wants, its spare funds, the goods in.
+var warehouse_wants: Callable   # (npc id) -> {item id: units he buys now}
+var warehouse_till: Callable    # (npc id) -> copper he may pay
+var warehouse_bought: Callable  # (npc id, item id, n, copper) the goods onto the town's pile, the copper out of its funds
 var _shops: Dictionary = {}
 var _bounties: Dictionary = {}  # data/npcs/bounties.json: daily jobs from NPCs who do not trade (Edda's bounties)
 var _sold: Dictionary = {}      # "npc|item" -> [sales (float), time] the trader's weariness of that item
@@ -731,6 +735,9 @@ func stock_of(npc_id: String, item_id: String) -> int:
 
 
 func purse_of(npc_id: String) -> int:
+	if _is_warehouse(npc_id) and warehouse_till.is_valid():
+		return int(warehouse_till.call(npc_id))   # the Store Master pays from the town's spare funds
+
 	return int(floor(float(_refresh(npc_id)["purse"])))
 
 
@@ -835,6 +842,12 @@ func _sync_warehouse(npc_id: String) -> void:
 			list.append(str(id))
 
 	_shops[npc_id]["stock"] = list
+
+	if warehouse_wants.is_valid():
+		var wants: Array = (warehouse_wants.call(npc_id) as Dictionary).keys()
+		wants.sort()
+		_shops[npc_id]["buys"] = wants   # the goods the town buys, by item id
+
 	var st: Dictionary = _refresh(npc_id)
 
 	for id in list:
@@ -1014,8 +1027,8 @@ func _deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 	var town_goods: bool = _is_warehouse(npc_id)
 
 	if town_goods:
-		if kind != 0:
-			return "He only sells the town's goods."
+		if kind != 0 and (kind != 1 or not warehouse_bought.is_valid()):
+			return "He only buys and sells the town's goods, one stack at a time."
 
 		_sync_warehouse(npc_id)
 
@@ -1141,6 +1154,12 @@ func _deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 		if count <= 0:
 			return "He has all the %s he wants for now. Come back in a little while." % (items.table.sentence_name(number2))
 
+	if town_goods:   # the Store Master buys only what the town is short of
+		count = mini(count, int((warehouse_wants.call(npc_id) as Dictionary).get(item_id, 0)))
+
+		if count <= 0:
+			return "The town has all the %s it needs for now." % items.table.sentence_name(number2)
+
 	var left_over: int = count % lot if lot > 1 else 0
 
 	if lot > 1:
@@ -1157,7 +1176,7 @@ func _deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 	var floor_d: float = float(_cfg().get("demand", {}).get("floor", 0.3))
 
 	var st2: Dictionary = _refresh(npc_id)
-	var till: int = int(floor(float(st2["purse"])))
+	var till: int = purse_of(npc_id)
 	# Each unit sold lowers the price of the next; the trader can only pay what is in his purse (TradePrices.sale, the window's estimate too).
 	var made: Array = TradePrices.sale(value, lot, count, float(m["get"]), base_demand, drop, floor_d, life, till)
 	var paid_for: int = int(made[0])
@@ -1167,9 +1186,13 @@ func _deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 		return PURSE_EMPTY_SAY if till < price_to_get(value, float(m["get"]), life) else "That is worth nothing."
 
 	count = paid_for
-	st2["purse"] = float(st2["purse"]) - float(total)
 
-	if st2["stock"].has(item_id):   # what he stocks goes back on the shelf
+	if town_goods:
+		warehouse_bought.call(npc_id, item_id, count, total)   # the town's coin and pile, not a till or a shelf
+	else:
+		st2["purse"] = float(st2["purse"]) - float(total)
+
+	if not town_goods and st2["stock"].has(item_id):   # what he stocks goes back on the shelf
 		st2["stock"][item_id] = minf(float(st2["stock"][item_id]) + float(count), _rule(npc_id, item_id)[0])
 
 	if not brule.is_empty():
