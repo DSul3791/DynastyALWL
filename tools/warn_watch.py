@@ -4,6 +4,8 @@ problem is fixed or removed (Dave 25 Nov 2026, docs/RULINGS.md R-TEAM-WARN-TO-BL
 
 Runs on every PR and every push to dev or main (.github/workflows/merge_check.yml). The checks are tools/hooks/agent_warn.py's
 line_problems() (a bare print() in client code, a key or password) and its private files; a new watched check is one more name there.
+FILE_CHECKS are whole-file checks (R-NPC-JOB-SETS: src/stream/server_town.gd over tools/check_job_sets.py MAX_LINES). They count the same
+way: a commit that touched the file and left it passing the check ends the count.
 A problem is one line (check, file, text without its indent). A change that touches the file flags each problem the file holds after the
 change. Its count is read from the branch's own history, so nothing is stored and nobody can reset it: this change, plus each
 first-parent commit since START that touched the file, newest first, back to the last one that left the line out (fixed or removed: its
@@ -23,6 +25,16 @@ MAX_BYTES = 2_000_000            # larger files are data (tiles, packs), not cod
 spec = importlib.util.spec_from_file_location("agent_warn", ROOT / "tools/hooks/agent_warn.py")
 aw = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(aw)
+spec = importlib.util.spec_from_file_location("check_job_sets", ROOT / "tools/check_job_sets.py")
+js = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(js)
+
+
+def over_cap(cap, rule):
+    return lambda lines: f"{len(lines)} lines, over {cap}: put new job logic in its job's own file ({rule})" if len(lines) > cap else None
+
+
+FILE_CHECKS = {"job-sets": (js.SHARED, over_cap(js.MAX_LINES, "R-NPC-JOB-SETS"))}   # check -> (path, lines -> message or None)
 
 
 def annotate(kind, path, line, msg):
@@ -45,6 +57,10 @@ def problems(head, paths):
             out.append(("private-file", path, 1, "", f"{path} is a machine's private file: take it out of the repo"))
         for n, line in enumerate(text_at(head, path) or [], 1):
             out += [(check, path, n, line, msg) for check, msg in aw.line_problems(path, line)]
+        for check, (fpath, test) in FILE_CHECKS.items():
+            msg = test(text_at(head, path) or []) if path == fpath else None
+            if msg:
+                out.append((check, path, 1, None, f"{path}: {msg}"))
     return out
 
 
@@ -68,7 +84,7 @@ def watch(base):
     found = problems(head, aw.git("-c", "core.quotepath=off", "diff", "--name-only", "--no-renames", "--diff-filter=d",
                                   aw.git("merge-base", base, head).strip(), head).splitlines())
     past = history(base) if any(f[0] not in AT_ONCE for f in found) else []
-    held = {}   # (commit, path) -> its stripped lines
+    held = {}   # (commit, path) -> (its lines, its stripped lines)
     blocking = 0
     for check, path, line, text, msg in found:
         flags = 1
@@ -78,8 +94,12 @@ def watch(base):
             if files[path] == "D":
                 break
             if (sha, path) not in held:
-                held[(sha, path)] = {l.strip() for l in text_at(sha, path) or []}
-            if text.strip() not in held[(sha, path)]:
+                lines = text_at(sha, path) or []
+                held[(sha, path)] = (lines, {l.strip() for l in lines})
+            if text is None:
+                if FILE_CHECKS[check][1](held[(sha, path)][0]) is None:
+                    break   # the file passed then: what came before does not count
+            elif text.strip() not in held[(sha, path)][1]:
                 break   # fixed or removed then: what came before does not count
             flags += 1
         if check in AT_ONCE or flags >= BLOCK_AT:

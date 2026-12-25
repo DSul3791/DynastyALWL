@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Cases for tools/warn_watch.py in a throwaway git repo: a problem line is flagged each time a change touches its file; the 3rd
-flag blocks until it is fixed or removed, and then its count is gone; keys and passwords block on first sight; merge commits count once.
+flag blocks until it is fixed or removed, and then its count is gone; keys and passwords block on first sight; merge commits count once; whole-file checks count the same way.
     python3 -I tools/test_warn_watch.py
 """
 import contextlib, importlib.util, io, pathlib, subprocess, sys, tempfile
@@ -107,6 +107,23 @@ with tempfile.TemporaryDirectory() as d:
     n, out = run()
     expect("a --no-ff merge is one touch and a PR that merged dev counts once", n == 0 and "(flag 2;" in out, out)
     g("checkout", "-q", "dev")
+
+    # Whole-file checks (R-NPC-JOB-SETS): a shared file over its cap is flagged on each change that touches it; under the cap ends the count.
+    ww.FILE_CHECKS = {"job-sets": ("src/stream/big.gd", ww.over_cap(3, "R-NPC-JOB-SETS"))}
+    B = "src/stream/big.gd"
+    n, out = pr(B, "a\nb\nc\n")
+    expect("a file at its cap is clean", n == 0 and "0 problems" in out, out)
+    n, out = pr(B, "a\nb\nc\nd\n")
+    expect("a file over its cap is flag 1", n == 0 and "4 lines, over 3" in out and "(flag 1;" in out, out)
+    change(B, "a\nb\nc\nd\n", "big over cap")
+    change(B, "a\nb\nc\nd\ne\n", "big still over cap")
+    n, out = pr(B, "a\nb\nc\nd\ne\nf\n")
+    expect("the 3rd change over the cap blocks", n == 1 and "flag 3: blocked" in out, out)
+    change(B, "a\n", "big under cap")
+    change(B, "a\nb\nc\nd\n", "big over again")
+    n, out = pr(B, "a\nb\nc\nd\ne\n")
+    expect("a pass under the cap ends the count", n == 0 and "(flag 2;" in out, out)
+    ww.FILE_CHECKS = {}
 
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
