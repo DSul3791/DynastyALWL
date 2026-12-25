@@ -197,6 +197,8 @@ func add_choices(role: String, tree: Dictionary) -> void:
 		choices = node["choices"]
 
 	if role == "keeper":
+		choices.insert(at, {"text": "Where are the town's goods?", "goto": "store_where"})   # the Store Master keeps track of every pile (Dave 25 Dec 2026)
+		tree["nodes"]["store_where"] = {"text": "Let me tell you.", "effects": [{"board": "stores"}], "choices": after}
 		choices.insert(at, {"text": "I have goods for a board job.", "goto": "board_deliver"})
 		tree["nodes"]["board_deliver"] = {"text": "Let me see.", "effects": [{"board": "deliver"}], "choices": after}
 
@@ -213,6 +215,9 @@ func effect(peer: int, npc_id: String, what: String) -> String:
 
 	if t.is_empty() or town.items == null:
 		return "Not now, friend."
+
+	if what == "stores":
+		return town.keeper_where(npc_id)
 
 	if what == "notice":
 		return "\n".join(TownNotice.lines(town, t))   # "What is the town working on?" (F3)

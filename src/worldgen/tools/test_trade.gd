@@ -298,7 +298,23 @@ func _init() -> void:
 	trade.deal(1, "keep1", 0, 0, 3)
 	check(items.inventory_of(1).count_of(ingot) == ingots_before + 4 and int(held["copper_ingot"]) == 0, "he sells only what the warehouse holds now")
 	check(trade.deal(1, "keep1", 0, 1, 1) == "He has none left.", "a good the town keeps all of is listed but not sold")
-	check(trade.deal(1, "keep1", 1, items.inventory_of(1).numbers.find(ingot), 1) == "He only sells the town's goods.", "he buys nothing")
+	check(trade.deal(1, "keep1", 1, items.inventory_of(1).numbers.find(ingot), 1) == "He only buys and sells the town's goods, one stack at a time.", "no town buy hook: he buys nothing")
+	# The Store Master buys too (Dave 25 Dec 2026: "players can buy and sell stuff to him also"): only what the town is short of, from its
+	# spare funds; the goods go onto the town's pile.
+	var in_town: Array = []
+	trade.warehouse_wants = func(_npc): return {"copper_ingot": 2}
+	trade.warehouse_till = func(_npc): return 1000
+	trade.warehouse_bought = func(_npc, item, n, copper): in_town.append([item, n, copper])
+	var coins_before_sale: int = items.coins_of(1)
+	var sold_said: String = trade.deal(1, "keep1", 1, items.inventory_of(1).numbers.find(ingot), 4)
+	check(in_town.size() == 1 and str(in_town[0][0]) == "copper_ingot" and int(in_town[0][1]) == 2 and items.coins_of(1) - coins_before_sale == int(in_town[0][2]) and int(in_town[0][2]) > 0,
+		"he buys the 2 copper ingots the town is short of; the copper comes from the town (%s, %s)" % [sold_said, str(in_town)])
+	trade.warehouse_wants = func(_npc): return {"copper_ingot": 0}
+	check(trade.deal(1, "keep1", 1, items.inventory_of(1).numbers.find(ingot), 1).begins_with("The town has all"), "the town at its quota: he buys no more")
+	check(trade.purse_of("keep1") == 1000, "his purse is the town's spare funds")
+	trade.warehouse_wants = Callable()
+	trade.warehouse_till = Callable()
+	trade.warehouse_bought = Callable()
 	held["tin_ingot"] = 2
 	trade.open(1, "keep1")
 	check(Array(opened[-1][1]) == ["copper_ingot", "flint", "tin_ingot"], "a new good joins the end of the list, so the rows never shift")

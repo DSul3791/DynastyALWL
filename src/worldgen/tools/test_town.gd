@@ -1694,19 +1694,35 @@ func _test_keeper_sale() -> void:
 	t["camp_piles"] = {"wild_apples": 503}
 	check(int(town.keeper_stock("kt_keep").get("wild_apples", -1)) == 80 - floor_keep, "the Store Master lists the camp's apples (%s)" % str(town.keeper_stock("kt_keep")))
 	check(town.keeper_take("kt_keep", "wild_apples", 999) == 80 - floor_keep and int(fake.piles[503]) == floor_keep, "a buy takes the camp's apples over the keep")
-	# Dave 25 Dec 2026: "we dont have one of those. Should be The Store Master". He is hired once the yard is done and holds goods, before
-	# any warehouse.
-	var t2: Dictionary = {"id": "sm", "name": "Store", "x": 0.0, "z": 0.0, "staff": [], "jobs": [{"id": "sm_yard1", "kind": "yard", "state": "done"}], "log": [], "funds_copper": 100000,
-		"works": [], "founded_unix": 1, "stage": 0, "roads": [], "yard": {"x": 0.0, "z": 60.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": []}}
+	# Dave 25 Dec 2026: "a store master who stands with tom and pax who is responsible for keeping track of stores and where they are
+	# stored": hired right after Pax, he stands with them and tells where each pile lies.
+	var t2: Dictionary = {"id": "sm", "name": "Store", "x": 0.0, "z": 0.0, "staff": [], "jobs": [], "log": [], "funds_copper": 100000,
+		"works": [], "founded_unix": 1, "stage": 0, "roads": [], "hall": {"x": 0.0, "z": 0.0}}
 	town.towns = [t2]
 	town.staff = {}
 	town._hire_role(t2, "manager")
 	town._hire_role(t2, "planner")
 	town._hire_next(t2, clock)
-	check(not town._has_role(t2, "keeper"), "no goods on the yard: no Store Master yet")
-	t2["yard"]["goods"] = ["3"]
-	town._hire_next(t2, clock)
-	check(town._has_role(t2, "keeper"), "goods on the done yard: Tom hires the Store Master before any warehouse")
+	var sm_id: String = ""
+
+	for sid in t2["staff"]:
+		if str(town.staff[str(sid)]["role"]) == "keeper":
+			sm_id = str(sid)
+
+	check(sm_id != "", "Tom hires the Store Master right after Pax, before any yard or warehouse")
+	var sm_at: Vector3 = town.stand_spot(town.staff[sm_id]) if sm_id != "" else Vector3.INF
+	check(sm_at != Vector3.INF and Vector2(sm_at.x, sm_at.z).distance_to(Vector2(0.0, 2.5)) < 0.1, "he stands with Tom and Pax by the hall (%s)" % str(sm_at))
+	check(town.keeper_where(sm_id) == "The town holds nothing yet." if sm_id != "" else false, "nothing piled yet: he says so")
+	fake.piles[504] = 30
+	t2["camp_piles"] = {"wild_apples": 504}
+	t2["centre"] = {"stone": [0.0, 0.0], "dir": 0.0, "half_m": 10.0}
+	var where_said: String = town.keeper_where(sm_id) if sm_id != "" else ""
+	check(where_said.contains("By the camp fire") and where_said.contains("30 wild apples") and where_said.contains(" m "), "he tells where the camp's apples lie (%s)" % where_said)
+	var wants: Dictionary = town.keeper_wants(sm_id) if sm_id != "" else {}
+	check(int(wants.get("stick", -1)) > 0 and wants.has("wild_apples"), "he buys the ground goods and foods the town is short of (%s)" % str(wants))
+	var funds_was: int = int(t2["funds_copper"])
+	town.keeper_bought(sm_id, "wild_apples", 10, 25)
+	check(int(t2["funds_copper"]) == funds_was - 25 and int(fake.piles[504]) == 40, "a player's 10 apples go onto the camp pile; 25 copper comes out of the funds")
 	check(str(town.cfg["works"]["warehouse"]["shop"].get("title", "")).contains("Store Master"), "the player sees the Store Master's name on his shop")
 
 
@@ -5832,6 +5848,7 @@ func _init() -> void:
 	_test_road_rules()
 	_test_rock_seek()
 	_test_live_repair()
+	_test_road_order()
 	_test_bridge_crossing()
 	_test_dig_pit()
 	_test_land_pay_in()
@@ -6083,3 +6100,55 @@ func _test_mine_hand_tool() -> void:
 	check(town._hand_tool(town._step_hand(job), "mine") == "bronze_pickaxe", "the step's hand is the one worn last; his first unbroken pick does the blow")
 	job["wear_i"] = 2
 	check(town._step_hand(job).get("id", "") == "m2" and town._hand_tool(town._step_hand(job), "mine") == "", "a hand with no pick has no tool for the blow")
+
+
+# Dave 25 Dec 2026: one road at a time. River Rd first with all hands; then Mountain Rd to the boulders and the Quarry Rd branch; then
+# mining, the road log hauls and the ground goods; Sea Lane and the town's building once 100 logs are in stock.
+func _test_road_order() -> void:
+	var town = _make()[0]
+	town.items = FakeItems.new()
+	var t: Dictionary = {"id": "ro", "name": "Order", "x": 0.0, "z": 0.0, "staff": [], "log": [], "funds_copper": 0, "works": [], "roads": []}
+	var fresh: Dictionary = _order_job("ro_fresh_1", "road")
+	var mtn: Dictionary = _order_job("ro_mountain_1", "road")
+	var past: Dictionary = _order_job("ro_mountain_2", "road")
+	past["beyond"] = true
+	var quarry: Dictionary = _order_job("ro_quarry_1", "road")
+	var sea: Dictionary = _order_job("ro_sea_1", "road")
+	var haul: Dictionary = _order_job("ro_fresh_1_haul", "haul")
+	var logj: Dictionary = _order_job("ro_log1", "log")
+	var mine: Dictionary = _order_job("ro_mine1", "mine")
+	var hall: Dictionary = _order_job("ro_hall", "build")
+	var yard: Dictionary = _order_job("ro_yard1", "yard")
+	t["jobs"] = [fresh, mtn, past, quarry, sea, haul, logj, mine, hall, yard]
+	check(town._road_stage(t) == "fresh" and not town._waits_for_roads(t, fresh) and not town._waits_for_roads(t, yard) and _all_wait(town, t, [mtn, quarry, sea, past, haul, logj, mine, hall]),
+		"River Rd first: only River Rd and the yard are open")
+	fresh["state"] = "done"
+	check(town._road_stage(t) == "mountain" and not town._waits_for_roads(t, mtn) and not town._waits_for_roads(t, quarry) and _all_wait(town, t, [sea, past, haul, logj, mine, hall]),
+		"then Mountain Rd to the boulders and the Quarry Rd branch; the rest waits")
+	mtn["state"] = "done"
+	quarry["state"] = "done"
+	check(town._road_stage(t) == "harvest" and not town._waits_for_roads(t, haul) and not town._waits_for_roads(t, logj) and not town._waits_for_roads(t, mine) and _all_wait(town, t, [sea, past, hall]),
+		"then mining, logging and the road log hauls; Sea Lane and the hall wait for the log stock")
+	town.items.piles[900] = 100
+	t["yard"] = {"pile_order": ["log"], "piles": {"log": 900}}
+	check(town._road_stage(t) == "town" and bool(t.get("sea_go", false)) and not town._waits_for_roads(t, sea) and not town._waits_for_roads(t, hall) and town._waits_for_roads(t, past),
+		"100 logs in stock: Sea Lane and the hall start; Mountain Rd past the boulders waits for Sea Lane")
+	sea["state"] = "done"
+	check(not town._waits_for_roads(t, past), "then Mountain Rd goes on to the mountains")
+
+
+func _order_job(id: String, kind: String) -> Dictionary:
+	var jb: Dictionary = {"id": id, "kind": kind, "state": "open", "prio": 100, "workers": [], "after": []}
+
+	if kind == "road":
+		jb["lanes"] = [0.0]
+
+	return jb
+
+
+func _all_wait(town, t: Dictionary, jobs: Array) -> bool:
+	for jb in jobs:
+		if not town._waits_for_roads(t, jb):
+			return false
+
+	return true
