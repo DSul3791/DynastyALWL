@@ -1,0 +1,188 @@
+extends SceneTree
+
+# Rock sizes across the world (Dave 25 Dec 2026, /mnt/project-files/design/ROCKS_PLAN.md; boulders.json rock_sizes, rock_fields river_sizes and
+# satellite_share, distribution wind_*): one rock object of many sizes, 0.5 m across up to 4 m by how bared the spot is (the journey to the mountains,
+# a river, the storm wind); small ones common everywhere; a big rock drawn taller (a 3 m rock about 1.8 m high); a worked rock keeps its size and its
+# share of stones when the rules change; the storm wind's field faces a windward coast and not a lee one.
+#   godot --headless --path . --script res://src/worldgen/tools/test_rock_sizes.gd
+
+const ItemsScript := preload("res://src/stream/server_items.gd")
+const ItemTableScript := preload("res://src/shared/item_table.gd")
+const BoulderWear := preload("res://src/shared/boulder_wear.gd")
+const ResourceContextScript := preload("res://src/stream/resource_context.gd")
+
+var failures: int = 0
+
+
+func check(ok: bool, what: String) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+
+	if not ok:
+		failures += 1
+
+
+# A landscape of one journey everywhere, a river or not, a wind, and no sea: enough for _lay_out_boulders and its helpers.
+class FakeLand extends RefCounted:
+	var j: float = 0.0
+	var w: float = 0.0
+	var river: bool = false
+	var sea: bool = false
+
+	func journey_at(_x: float, _z: float) -> float:
+		return j
+
+	func wind_at(_x: float, _z: float) -> float:
+		return w
+
+	func river_near(_x: float, _z: float) -> bool:
+		return river
+
+	func water_near_class(_x: float, _z: float, _cls: int) -> bool:
+		return sea
+
+
+func _init() -> void:
+	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/boulders.json"))
+	var sizes: Dictionary = cfg["rock_sizes"]
+
+	# The size curve on its own.
+	var shore_most: float = 2.0 * ItemsScript._plain_rock_radius(0.0, 1.0, sizes)
+	var mtn_most: float = 2.0 * ItemsScript._plain_rock_radius(1.0, 1.0, sizes)
+	var least: float = 2.0 * ItemsScript._plain_rock_radius(1.0, 0.0, sizes)
+	var mtn_mid: float = 2.0 * ItemsScript._plain_rock_radius(1.0, 0.5, sizes)
+	check(absf(least - 0.5) < 0.001 and absf(2.0 * ItemsScript._plain_rock_radius(0.0, 0.0, sizes) - 0.5) < 0.001, "the smallest rock is 0.5 m across at the shore and under the mountains (Dave: \"down to half a meter\") (%.2f)" % least)
+	check(absf(shore_most - 1.2) < 0.001 and absf(mtn_most - 4.0) < 0.001, "the biggest is 1.2 m across at the shore and 4 m under the mountains (%.2f, %.2f)" % [shore_most, mtn_most])
+	check(mtn_mid < 1.4, "small rocks stay common under the mountains: half the draws are under %.2f m across" % mtn_mid)
+
+	# Drawn taller as it grows (BoulderWear.tall_of): a 0.5 m rock as before, a 2 m one and up 0.6 x its width over the ground.
+	check(is_equal_approx(BoulderWear.tall_of(0.25), 1.0) and is_equal_approx(BoulderWear.tall_of(1.5), BoulderWear.TALL_MOST) and BoulderWear.tall_of(0.6) > 1.0 and BoulderWear.tall_of(0.6) < BoulderWear.TALL_MOST, "the height scale rises from 1 at 0.5 m across to %.1f at 2 m and over" % BoulderWear.TALL_MOST)
+	check(is_equal_approx(BoulderWear.tall_of(0.3, 1.4), 1.4) and is_equal_approx(BoulderWear.tall_of(1.5, 1.4), BoulderWear.TALL_MOST), "a mesh drawn taller anyway (the rocky ground's 1.4) keeps its own height until the size rule passes it")
+	var shown_3m: float = ItemsScript.BOULDER_TOP_SHARE * BoulderWear.tall_of(1.5) * 1.5
+	check(shown_3m > 1.75 and shown_3m < 1.85, "a 3 m rock stands about 1.8 m over its spot, taller than a person (%.2f m)" % shown_3m)
+
+	var dir: String = "user://test_rock_sizes"
+	DirAccess.make_dir_recursive_absolute(dir)
+
+	for file in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir + "/" + file)
+
+	var items = ItemsScript.new()
+	items.send_full = func(_p, _b): pass
+	items.send_slots = func(_p, _b): pass
+	items.send_world_items = func(_p, _a, _r): pass
+	items.send_notice = func(_p, _t): pass
+	items.ground_height = func(_x, _z): return 11.5   # flat ground: before 25 Dec 2026 it held no plain rock at all
+	items.respawn_point = Vector3(5000.0, 20.0, 5000.0)
+	items.setup(ItemTableScript.load_default(), dir)
+	var stones_1m: int = items._boulder_stones(1.0)
+	check(stones_1m > 1400 and stones_1m < 1560, "a rock's stones follow its drawn volume: a 2 m rock about 1,480 (%d)" % stones_1m)
+
+	# Plain rocks on flat ground by exposure: some at the shore, more and bigger under the mountains.
+	var land: FakeLand = FakeLand.new()
+	items.resource_context = land
+	var lay: Callable = func(journey: float) -> Array:   # [count, biggest across, smallest across] over 400 cells
+		land.j = journey
+		var n: int = 0
+		var big: float = 0.0
+		var small: float = 99.0
+
+		for c in range(400):
+			var first: int = items._next_id
+			items._lay_out_boulders(Vector2i(100 + c % 20, 100 + c / 20), 32.0)
+
+			for id in range(first, items._next_id):
+				if items._items.has(id) and items._items[id].has("boulder"):
+					n += 1
+					big = maxf(big, 2.0 * float(items._items[id]["boulder"]["radius"]))
+					small = minf(small, 2.0 * float(items._items[id]["boulder"]["radius"]))
+					items._items.erase(id)
+
+		return [n, big, small]
+	var shore: Array = lay.call(0.0)
+	var mountains: Array = lay.call(1.0)
+	print("flat ground, 400 cells: shore %d rocks (%.2f..%.2f m), mountains %d (%.2f..%.2f m)" % [shore[0], shore[2], shore[1], mountains[0], mountains[2], mountains[1]])
+	check(int(shore[0]) > 20 and float(shore[1]) <= 1.2001, "flat ground by the shore holds a few small rocks (%d, at most %.2f m)" % [shore[0], shore[1]])
+	check(int(mountains[0]) > int(shore[0]) * 2 and float(mountains[1]) > 3.0 and float(mountains[2]) < 0.8, "under the mountains: more rocks, big ones and small ones (%d, %.2f..%.2f m)" % [mountains[0], mountains[2], mountains[1]])
+
+	# A worked rock keeps where and how big it was, and its share of stones, whatever the rules say now (ROCKS_PLAN.md 3.3).
+	land.j = 0.0
+	var probe: int = items._next_id
+	items._lay_out_boulders(Vector2i(7, 9), 32.0)
+	var worked_id: int = -1
+
+	for id in range(probe, items._next_id):
+		if items._items.has(id) and items._items[id].has("boulder"):
+			worked_id = id
+			break
+
+	if worked_id < 0:
+		land.j = 1.0
+		probe = items._next_id
+		items._lay_out_boulders(Vector2i(7, 9), 32.0)
+
+		for id in range(probe, items._next_id):
+			if items._items.has(id) and items._items[id].has("boulder"):
+				worked_id = id
+				break
+
+	check(worked_id >= 0, "a rock to work")
+
+	if worked_id >= 0:
+		var key: int = int(items._items[worked_id]["scatter"])
+		var r0: float = float(items._items[worked_id]["boulder"]["radius"])
+		var total0: int = int(items._items[worked_id]["boulder"]["total"])
+		items._boulder_left[key] = total0 / 2
+		items._rock_sizes[key] = [r0, total0]
+		items._items.erase(worked_id)
+		var j_was: float = land.j
+		land.j = 1.0 - j_was   # the rules move its spot's size range
+		items._lay_out_boulders(Vector2i(7, 9), 32.0)
+		var again: Dictionary = {}
+
+		for id in items._items:
+			if items._items[id].get("scatter", -1) == key:
+				again = items._items[id]
+
+		check(not again.is_empty() and is_equal_approx(float(again["boulder"]["radius"]), r0) and int(again["count"]) == total0 / 2, "laid again under other rules, the worked rock keeps its size and stones left (%s)" % str([again.get("count"), total0 / 2]))
+		land.j = j_was
+
+	# Its total changed (a shape rule): it keeps its share, not its count.
+	var row: Dictionary = {"radius": 1.0, "total": 2000}
+	items._boulder_left[424242] = 500
+	items._rock_sizes[424242] = [1.0, 1000]
+	check(items._boulder_left_of(424242, row) == 1000, "half of an old 1,000 is half of the new 2,000 (%d)" % items._boulder_left_of(424242, row))
+	items._rock_sizes.erase(434343)
+	items._boulder_left[434343] = 500
+	items._rock_sizes_legacy = true   # a save from before rock_sizes: its total was the flat shape's
+	var legacy_total: int = int(round(1700.0 / BoulderWear.tall_of(1.0)))
+	check(items._boulder_left_of(434343, {"radius": 1.0, "total": 1700}) == int(round(500.0 * 1700.0 / float(legacy_total))), "a worked rock of an older save keeps its share of the old flat shape's total (%d of 1,700)" % items._boulder_left_of(434343, {"radius": 1.0, "total": 1700}))
+	check(is_equal_approx(items._rock_radius(434343, 2.0, 0.7), 0.7) and is_equal_approx(items._rock_radius(999999, 2.0, 0.7), 2.0), "an older save's worked rock keeps the old size rule; an unworked one takes the new")
+	items._rock_sizes_legacy = false
+
+	# A new rock keeps clear of what is built; a worked one stays.
+	items.resource_context = null
+
+	# The storm wind's field on a small grid: sea to the west (where the 288 degree wind comes from), land rising to a ridge, a lee valley behind it.
+	var rc = ResourceContextScript.new()
+	rc.nx = 12
+	rc.nz = 3
+	rc.cell_m = 64.0
+	rc._cfg = cfg["distribution"]
+	rc.height = PackedFloat32Array()
+	rc.water = PackedByteArray()
+	var profile: Array = [-100.0, -100.0, -100.0, 2.0, 10.0, 40.0, 80.0, 120.0, 60.0, 50.0, 50.0, 50.0]   # west to east
+
+	for j in range(rc.nz):
+		for i in range(rc.nx):
+			rc.height.append(float(profile[i]))
+			rc.water.append(ResourceContextScript.SEA if float(profile[i]) < 0.0 else 0)
+
+	rc._wind()
+	var coast: float = float(rc.wind[1 * rc.nx + 3])
+	var windward: float = float(rc.wind[1 * rc.nx + 7])
+	var lee: float = float(rc.wind[1 * rc.nx + 10])
+	check(coast > 0.6 and windward > 0.6, "the west coast and the slope facing the westerly read windward (%.2f, %.2f)" % [coast, windward])
+	check(lee < 0.3, "the valley behind the ridge reads lee (%.2f)" % lee)
+
+	print("rock_sizes: %s" % ("PASS" if failures == 0 else "FAIL %d" % failures))
+	quit(1 if failures > 0 else 0)

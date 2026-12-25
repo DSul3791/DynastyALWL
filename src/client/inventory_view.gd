@@ -5413,7 +5413,7 @@ func _rock_basis(entry: Dictionary) -> Basis:
 func _rock_lump_xf(entry: Dictionary) -> Transform3D:
 	var box: AABB = (entry["mesh"] as Mesh).get_aabb()
 	var size_k: float = float(entry["radius"]) / maxf(maxf(box.size.x, box.size.z) * 0.5, 0.01)
-	var tall_k: float = size_k * float(entry["tall"])
+	var tall_k: float = size_k * BoulderWear.tall_of(float(entry["radius"]), float(entry["tall"]))   # as _size_boulder
 	return Transform3D(Basis.from_scale(Vector3(size_k, tall_k, size_k)), Vector3(0.0, -(box.position.y + box.size.y * 0.2) * tall_k, 0.0))
 
 
@@ -6023,7 +6023,7 @@ func _size_boulder(entry: Dictionary) -> void:
 	var scale: float = radius / unit
 	var was: float = float(entry.get("now", -1.0))
 	entry["now"] = radius
-	var sizes: Vector3 = Vector3(scale, scale * float(entry.get("tall", 1.0)), scale)
+	var sizes: Vector3 = Vector3(scale, scale * BoulderWear.tall_of(radius, float(entry.get("tall", 1.0))), scale)   # a big rock stands taller (ROCKS_PLAN.md 3.3; server_items _rock_top_share)
 	var lump_at: Vector3 = Vector3(0.0, -(box.position.y + box.size.y * 0.2) * sizes.y, 0.0)
 	var lump_node: MeshInstance3D = entry["lump"]
 
