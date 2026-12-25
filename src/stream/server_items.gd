@@ -2252,11 +2252,13 @@ func tick(delta: float) -> void:
 	_slow_prev_usec = t0
 	_throttle_mark = -1   # set by this tick's first scatter cell when a CPU quota holds the server (the slow lines)
 	_fly(delta)
+	_slow_mark("fly", t0)
 	_roll_tick(delta)
+	_slow_mark("roll", t0)   # the log physics apart (Lane A profile 4c0c7c5c: _roll_tick worst 39 ms)
 	_rafts.tick(delta)   # rafts that sail or drift (LOG_RAFT.md)
 	_showroom_retry(delta)
 	_road_tick(delta)
-	_slow_mark("fly-showroom-roads", t0)
+	_slow_mark("rafts-showroom-roads", t0)
 	_safe_tick(delta)   # real seconds (a night skip's fast game time does not use it up)
 	_slow_in += delta
 
@@ -6098,6 +6100,7 @@ func _roll_tick(delta: float) -> void:
 	if _roll_look_in <= 0.0:
 		_roll_look_in = float(cfg.get("look_s", 0.25))
 		_log_surround()
+		_slow_mark("roll-look", Time.get_ticks_usec())   # the ground and pile shapes round awake logs, apart from the per-frame log loop
 
 	var still: float = float(cfg.get("still_mps", 0.15))
 	var ready: Array = []   # still long enough to sleep
@@ -35690,7 +35693,9 @@ func _slow_tick(spent: float, t0: int, traps: bool = true) -> void:
 	_slow_mark("learn-fish-remains-spoil-traps", t0)
 
 	_expire_items(spent)
+	_slow_mark("expire", t0)
 	_wear_sweep(spent)
+	_slow_mark("wear", t0)   # these two went on the next part's time ("vitals") before
 	_tick_ids = {}
 
 
