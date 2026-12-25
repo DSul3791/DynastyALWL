@@ -276,7 +276,7 @@ var _speed3: Dictionary = {}        # peer -> smoothed speed in m/s, vertical in
 var _cave_pool: Dictionary = {}     # peer -> true while swimming in a spring cave pool (icy; BUG-008)
 var _swimming: Dictionary = {}      # peer -> true while the server reads them as swimming
 var _wade: Dictionary = {}          # peer -> metres of water over their feet, wading or swimming (terrain_server, swim.gd wade_m): wading wets you
-var _soak: Dictionary = {}          # peer -> 0..1, how rain-soaked they are (warmth.json soak_*: rain wets, only shelter dries; Dave 5 Nov on the rain card)
+var _soak: Dictionary = {}          # peer -> 0..1, how rain-soaked they are (warmth.json soak_*: rain wets; dries slowly in the open, faster in shelter or by a fire; Dave 5 Nov rain card, 25 Dec R-SURV-DRY-OPEN)
 var _overheat: Dictionary = {}      # peer -> 0..1, the worn heat load times how hot it feels, at the last warmth reading (warmth.json layers; adds to exertion)
 var _peer_pos: Dictionary = {}      # peer -> Vector3 last reported
 var _peer_move: Dictionary = {}     # peer -> [velocity reported with it, server ms it came]: a blow is judged from where the striker is now (strike_origin)
@@ -28125,7 +28125,7 @@ func warmth_target(peer: int) -> float:
 	feels += heat
 
 	var precip: float = maxf(float(weather.get("rain", 0.0)), float(weather.get("snow", 0.0)))
-	# Wet from rain or snow (Dave 5 Nov, rain card: "Rain x1.5"; only shelter dries you, slowly under a tree or roof, fast by a fire): the chill follows
+	# Wet from rain or snow (Dave 5 Nov, rain card: "Rain x1.5"; drying: _update_soak): the chill follows
 	# how soaked the player is (_update_soak), not only the rain falling this moment. A peer the tick has not seen yet uses the rain falling now.
 	var soak: float = float(_soak[peer]) if _soak.has(peer) else (minf(precip * 2.0, 1.0) if precip > 0.05 and not covered else 0.0)
 	var body: Dictionary = _body_cfg()
@@ -28473,10 +28473,10 @@ func cold_pace(peer: int) -> float:
 	return 1.0
 
 
-# Rain or snow on an uncovered player soaks them toward the rain's strength (soak_per_h), swimming soaks them through; out of it they dry only in shelter:
-# slowly under a tree or roof (dry_cover_per_h), within reach of a lit fire (dry_fire_per_h), and fastest under cover near any heat source, a lit kiln,
-# smelter or forge included (dry_heat_cover_per_h: soaked to dry in 2 real minutes at most, Dave 30 Nov 2026); in the open they stay wet, and in a cave
-# (cover from the rain, but air near saturated) only a fire dries them.
+# Rain or snow on an uncovered player soaks them toward the rain's strength (soak_per_h), swimming soaks them through; out of it they dry:
+# slowest in the open with no rain (dry_open_per_h, Dave 25 Dec 2026), slowly under a tree or roof (dry_cover_per_h), within reach of a lit fire
+# (dry_fire_per_h), and fastest under cover near any heat source, a lit kiln, smelter or forge included (dry_heat_cover_per_h: soaked to dry in
+# 2 real minutes at most, Dave 30 Nov 2026); in a cave (cover from the rain, but air near saturated) only a fire dries them.
 func _update_soak(peer: int, game_s: float) -> void:
 	var cfg: Dictionary = _warmth_cfg
 	var pos: Vector3 = _peer_pos.get(peer, Vector3.ZERO)
@@ -28525,7 +28525,10 @@ func _update_soak(peer: int, game_s: float) -> void:
 		soak = maxf(soak - float(_body_cfg().get("dry_fire_per_h", cfg.get("dry_fire_per_h", 6.0))) * hours, 0.0)
 	elif covered and not in_cave:
 		soak = maxf(soak - float(_body_cfg().get("dry_cover_per_h", cfg.get("dry_cover_per_h", 1.0))) * hours, 0.0)
-	elif in_cave:
+	elif not in_cave:   # R-SURV-DRY-OPEN (Dave 25 Dec 2026): in the open with no rain and out of the water, wet clothes dry slowly (slower than under cover)
+		if wade_to <= 0.0:   # standing in water never dries you (wade)
+			soak = maxf(soak - float(_body_cfg().get("dry_open_per_h", cfg.get("dry_open_per_h", 1.0))) * hours, 0.0)
+	else:
 		# Cave air past the mouth is 98 to 100% wet: only a fire dries you there (#664); a winter mouth's dry incoming air dries at half (#709).
 		var outside: float = _air_here(pos, weather, float(cfg.get("comfort_c", 15.0)))   # the height in once (weather_at's temp_c carries it)
 		var share: float = float(_cave_mouth_air(pos, outside).get("dry_share", 0.0))

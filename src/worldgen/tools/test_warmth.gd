@@ -90,12 +90,13 @@ func _init() -> void:
 	run(items, 9000)
 	check(float(items.vitals_of(1)["health"]) == 1.0, "cold stops at 1 health (like hunger)")
 
-	# Wet clothes (Dave 5 Nov rain card: only shelter dries you, slowly under a tree or roof, fast by a fire).
+	# Wet clothes (Dave 5 Nov rain card; Dave 25 Dec 2026: slowly in the open with no rain, faster under a tree or roof, fast by a fire).
 	weather = {"temp_c": -3.0, "wind": 0.6, "rain": 0.0, "snow": 0.0}
 	check(float(items._soak.get(1, 0.0)) > 0.7, "the snowfall soaked them (%.2f)" % float(items._soak.get(1, 0.0)))
 	var wet_target: float = items.warmth_target(1)
-	items._update_soak(1, 3600.0)
-	check(float(items._soak[1]) > 0.7, "in the open with the snow stopped they stay wet")
+	var wet_before: float = float(items._soak[1])
+	items._update_soak(1, 900.0)
+	check(float(items._soak[1]) < wet_before and float(items._soak[1]) > wet_before - 0.3, "in the open with the snow stopped they dry slowly (R-SURV-DRY-OPEN; %.2f to %.2f)" % [wet_before, float(items._soak[1])])
 	items._soak[1] = 0.0
 	check(items.warmth_target(1) > wet_target, "dry is warmer than wet (%.0f dry, %.0f wet)" % [items.warmth_target(1), wet_target])
 	items._soak[1] = 1.0

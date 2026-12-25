@@ -92,7 +92,8 @@ func _init() -> void:
 	var roof_5h: float = soak_after(items, 2.5)
 	items.cover_at = Callable()
 	check(is_equal_approx(roof_5h, 0.5), "under a roof, 0.2 an hour (%.2f after 2.5 game hours)" % roof_5h)
-	check(soak_after(items, 3.0) == 1.0, "in the open without rain, no drying")
+	var open_3h: float = soak_after(items, 3.0)
+	check(is_equal_approx(open_3h, 0.7) and open_3h > roof_5h, "in the open without rain, 0.1 an hour, slower than a roof (R-SURV-DRY-OPEN; %.2f after 3 game hours)" % open_3h)
 	# R-SURV-DRYING (Dave 30 Nov 2026): under a tree or roof near any heat source, soaked to dry in 2 real minutes at most (48 game minutes).
 	items.cover_at = func(_p): return 1.0
 	items._items[778] = fire
