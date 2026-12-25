@@ -68,7 +68,7 @@ func _init() -> void:
 	items.report_position(1, Vector3(30.2, 10.1, 30.0))    # in the hole, under the rock
 	items.report_position(2, Vector3(31.15, 11.5, 30.0))   # at its edge
 	items.report_position(3, Vector3(35.0, 11.5, 30.0))    # well clear
-	items.report_position(4, Vector3(30.1, 12.3, 30.0))    # standing on top
+	items.report_position(4, Vector3(30.1, 11.5 + items._rock_top_share(1.0) + 0.1, 30.0))    # standing on top (a 2 m rock is drawn taller since 25 Dec 2026: BoulderWear.tall_of)
 	var rock_key: int = items.FIELD_KEY | items.BOULDER_KEY | 1
 	items._items[900001] = {"number": 0, "count": 50, "pos": Vector3(30.0, 11.5, 30.0), "left": 1.0e9, "scatter": rock_key, "boulder": {"radius": 1.0, "yaw": 0.0, "total": 50, "field": 1, "skirt": [0.0, 0.0, 0.6]}}
 	var sig_before: int = items._plain_sig(items._items[900001])

@@ -89,7 +89,7 @@ func _init() -> void:
 
 		for c in range(400):
 			var first: int = items._next_id
-			items._lay_out_boulders(Vector2i(100 + c % 20, 100 + c / 20), 32.0)
+			items._lay_out_boulders(Vector2i(100 + c % 20, 100 + int(c / 20.0)), 32.0)
 
 			for id in range(first, items._next_id):
 				if items._items.has(id) and items._items[id].has("boulder"):
@@ -132,7 +132,7 @@ func _init() -> void:
 		var key: int = int(items._items[worked_id]["scatter"])
 		var r0: float = float(items._items[worked_id]["boulder"]["radius"])
 		var total0: int = int(items._items[worked_id]["boulder"]["total"])
-		items._boulder_left[key] = total0 / 2
+		items._boulder_left[key] = int(total0 / 2.0)
 		items._rock_sizes[key] = [r0, total0]
 		items._items.erase(worked_id)
 		var j_was: float = land.j
@@ -144,7 +144,7 @@ func _init() -> void:
 			if items._items[id].get("scatter", -1) == key:
 				again = items._items[id]
 
-		check(not again.is_empty() and is_equal_approx(float(again["boulder"]["radius"]), r0) and int(again["count"]) == total0 / 2, "laid again under other rules, the worked rock keeps its size and stones left (%s)" % str([again.get("count"), total0 / 2]))
+		check(not again.is_empty() and is_equal_approx(float(again["boulder"]["radius"]), r0) and int(again["count"]) == int(total0 / 2.0), "laid again under other rules, the worked rock keeps its size and stones left (%s)" % str([again.get("count"), int(total0 / 2.0)]))
 		land.j = j_was
 
 	# Its total changed (a shape rule): it keeps its share, not its count.
