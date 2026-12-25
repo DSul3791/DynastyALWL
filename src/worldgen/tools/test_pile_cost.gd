@@ -129,11 +129,11 @@ func _init() -> void:
 
 		check(top < 0.6 and reach < 1.2, "%d sand: a low heap (top %.2f m, reach %.2f m)" % [n, top, reach])
 
-	# Town food, straw and fibre piles (Lane A 40-day run d1d8c746, day 5: a 2 m column of blue dots by the larder): real-volume heaps like
-	# sand, never a column. Each is drawn from its weights.json weight; the limits are about twice the PileRules size of that heap.
+	# Town food, straw and fibre piles (Lane A 40-day run d1d8c746, day 5: a 2 m column of blue dots by the larder), and leaves, soil, clay and
+	# gravel (the same tall-mound look; gravel drew about 7.5 m tall at 2,000): real-volume heaps like sand, never a column. Each is drawn from its weights.json weight; the limits are about twice the PileRules size of that heap.
 	var carry_cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/weights.json"))
 
-	for heap in [["blueberries", 2000, 0.2, 0.4], ["raspberries", 40, 0.1, 0.25], ["potato", 200, 0.35, 1.0], ["plant_fibre", 300, 0.4, 0.9], ["straw", 100, 0.5, 1.6]]:
+	for heap in [["blueberries", 2000, 0.2, 0.4], ["raspberries", 40, 0.1, 0.25], ["potato", 200, 0.35, 1.0], ["plant_fibre", 300, 0.4, 0.9], ["straw", 100, 0.5, 1.6], ["leaves", 150, 0.2, 0.5], ["leaves", 3000, 0.45, 1.2], ["soil", 2000, 0.5, 1.2], ["soil", 10000, 0.8, 2.0], ["clay", 2000, 0.5, 1.2], ["gravel", 2000, 0.5, 1.2]]:
 		var heap_entry: Dictionary = items.table.entry(str(heap[0]))
 		check(PileRules.is_cone(heap_entry.get("pile", {})), "%s has a heap pile row (cone)" % heap[0])
 		var heap_kg: float = CarryRules.weight_of(str(heap[0]), carry_cfg)
