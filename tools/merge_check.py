@@ -329,7 +329,7 @@ if master.returncode != 0:   # a warning only: the master list lives outside the
 
 job_sets = subprocess.run([sys.executable, "-I", "tools/check_job_sets.py"], capture_output=True, text=True)
 if job_sets.returncode != 0:   # warn-only first (R-TEAM-WARN-TO-BLOCK): job logic goes in its own town_<job>.gd (R-NPC-JOB-SETS)
-    print("WARNING:", job_sets.stdout.strip())
+    print("WARNING:", job_sets.stdout.strip() or job_sets.stderr.strip()[-300:])   # a crash prints only to stderr
 
 if problems:
     print("MERGE CHECK FAILED:")
