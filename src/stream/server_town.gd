@@ -1107,7 +1107,8 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		t["handcart"] = {"state": "site"}   # his handcart (Dave 22 Dec 2026: "gatherers probably use hand wagons"), built in the yard like the wagon
 		_dirty = true
 
-	if HandSaw.tick(self, t): HandSaw.give_saw(self, _hire_role(t, "sawyer"))   # the town's sawyer: by hand in the yard from day 1, at the mill once it stands (hand_saw.gd)
+	if HandSaw.tick(self, t):
+		HandSaw.give_saw(self, _hire_role(t, "sawyer"))   # the town's sawyer: by hand in the yard from day 1, at the mill once it stands (hand_saw.gd)
 
 		if roster_changed.is_valid():
 			roster_changed.call()
@@ -10418,8 +10419,7 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 			if hands > 0.0:
 				job["acc"] = minf(float(job.get("acc", 0.0)) + dt_h * float(hands) * float(cfg.get(str(job["kind"]) + "_steps_per_hour", 30.0)), 2.0 * float(cfg.get("steps_a_tick", 4)))   # no long backlog
 
-	_holders = {}   # the steps below change the board
-	preload("res://src/stream/npc_exertion.gd").tick(self, now, dt_h)   # strain: work at a medium pace, lie down at the orange (Dave 26 Dec 2026)
+	_holders = {}; preload("res://src/stream/npc_exertion.gd").tick(self, now, dt_h)   # the steps below change the board; strain: work at a medium pace, lie down at the orange (Dave 26 Dec 2026)
 
 	# The steps due, until work_ms_per_tick is spent (at least one): the rest stay in "acc" for the next ticks (Lane A 19 Dec 2026: several
 	# road stations and logger steps in one tick stopped the server up to 0.1 s).
