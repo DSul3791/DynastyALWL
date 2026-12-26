@@ -714,7 +714,7 @@ def alligator():
 
 
 def quiet_walk():
-    """R-ANIMAL-QUIET-WALK: a walking horse, moose, deer or elk makes no step sound; a trotting or running one does."""
+    """R-ANIMAL-QUIET-WALK: a walking horse, moose, deer or elk makes no step sound; a trotting or running one does. Most animals make none (26 Dec)."""
     species = data("data/animals/animals.json")["species"]
     for sp in ("horse", "moose", "deer", "elk"):
         row = species[sp]
@@ -723,6 +723,11 @@ def quiet_walk():
         check("R-ANIMAL-QUIET-WALK", float(row["walk_mps"]) + 1.0 < quiet < trot, f"a {sp}'s walk ({row['walk_mps']} m/s, drawn up to about 1 m/s more) is silent, its trot ({trot} m/s) heard (step_sound_min_mps {quiet})")
     client = (ROOT / "scenes/terrain_client/terrain_client.gd").read_text(encoding="utf-8")
     check("R-ANIMAL-QUIET-WALK", "AnimalViewScript.step_heard(kind, animal_view.last_step_mps)" in client, "the animal step sound asks step_heard before it plays")
+    animals = data("data/animals/animals.json")
+    view = (ROOT / "src/client/animal_view.gd").read_text(encoding="utf-8")
+    check("R-ANIMAL-QUIET-WALK", float(animals.get("step_sound_default_mps", 0)) >= 50.0 and '_step_min.get(kind, _step_min.get("_default", 99.0))' in view, "an animal with no step_sound_min_mps row makes no step sound (Dave 26 Dec 2026: only their call)")
+    loud = sorted(sp for sp, row in species.items() if isinstance(row, dict) and float(row.get("step_sound_min_mps", 99.0)) < 1.0)
+    check("R-ANIMAL-QUIET-WALK", loud == ["bandit", "goblin"], f"only people (goblins, bandits) are heard stepping at a walk ({loud})")
 
 
 def name_hide():

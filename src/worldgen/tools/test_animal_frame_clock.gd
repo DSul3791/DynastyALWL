@@ -33,6 +33,11 @@ func _initialize() -> void:
 	camera.position = at + Vector3(0.0, 2.0, 8.0)
 	camera.make_current()
 	await process_frame
+	# Dave 26 Dec 2026 (R-ANIMAL-QUIET-WALK): "most animals should not make any sounds except their call". A fox at a run is silent; a horse
+	# is heard only at a trot or faster; a goblin (a person) is heard at a walk.
+	check(not AnimalView.step_heard("fox", 8.0) and not AnimalView.step_heard("rabbit", 6.0), "a running fox or rabbit makes no step sound")
+	check(not AnimalView.step_heard("horse", 1.5) and AnimalView.step_heard("horse", 6.0), "a walking horse is silent, a running one is heard")
+	check(AnimalView.step_heard("goblin", 1.2), "a walking goblin's steps are heard")
 	var steps: Array = [0]
 	view.stepped.connect(func(_kind: String, _at: Vector3) -> void: steps[0] = int(steps[0]) + 1)
 	# The body is made first, standing, before the timed walk: a slow first model load (a loaded lane) is spent standing still on the same clock the rows use,

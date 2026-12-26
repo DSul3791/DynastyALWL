@@ -594,18 +594,21 @@ static func draw_top_mps(kind: String) -> float:
 
 
 # Whether a step of this kind at this drawn speed is heard (Dave 2 Dec 2026: "horse don't really make any sound while walking only when galloping
-# or running"): a kind with step_sound_min_mps in animals.json steps silently below it; its prints are left all the same. Others are always heard.
+# or running"): a kind with step_sound_min_mps in animals.json steps silently below it; its prints are left all the same. A kind with no row
+# steps silently at every pace (Dave 26 Dec 2026, R-ANIMAL-QUIET-WALK: "most animals should not make any sounds except their call"): the default
+# is animals.json step_sound_default_mps.
 static func step_heard(kind: String, speed: float) -> bool:
 	if _step_min.is_empty():
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ANIMALS_PATH)) if FileAccess.file_exists(ANIMALS_PATH) else null
 		var species: Dictionary = (parsed as Dictionary).get("species", {}) if parsed is Dictionary else {}
 		_step_min["_read"] = true
+		_step_min["_default"] = float((parsed as Dictionary).get("step_sound_default_mps", 99.0)) if parsed is Dictionary else 99.0
 
 		for sp in species:
 			if species[sp] is Dictionary and (species[sp] as Dictionary).has("step_sound_min_mps"):
 				_step_min[sp] = float(species[sp]["step_sound_min_mps"])
 
-	return speed >= float(_step_min.get(kind, 0.0))
+	return speed >= float(_step_min.get(kind, _step_min.get("_default", 99.0)))
 
 
 # The wind-up of kind's close blow `how` ("strike" or "kick") from animals.json, 0.7 s when it has none.
