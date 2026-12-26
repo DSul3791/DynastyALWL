@@ -131,9 +131,6 @@ func place(peer: int, at: Vector3, yaw_deg: int, lift: int, kind: String, bluepr
 	return ""
 
 
-# The name of a structure or fire whose room meets the bridge's, "" for none (the ghost's own check, held_item._bridge_ghost). Trees and loose
-# things are not checked.
-# shortcut: a bridge is checked against standing pieces and fires only, not trunks; revisit if bridges are built through trees in play.
 # The fewest wheel steps that lift a crew's bridge over the flood height and the banks (BridgeRules.shape's bridge_low, bridge_bank), as a player turns the wheel up
 # until the ghost turns green (Lane A 40-day 870be9a0: the town crew placed at lift 0, so both Mountain Rd bridges were given up). 0 when no
 # step clears it or another rule refuses first: the placing says why.
@@ -155,6 +152,9 @@ func crew_lift(at: Vector3, yaw_deg: int, kind: String) -> int:
 	return 0
 
 
+# The name of a structure or fire whose room meets the bridge's, "" for none (the ghost's own check, held_item._bridge_ghost). Trees and loose
+# things are not checked.
+# shortcut: a bridge is checked against standing pieces and fires only, not trunks; revisit if bridges are built through trees in play.
 func _in_the_way(room: Array) -> String:
 	var centre: Vector3 = Vector3((room[0] as Vector2).x, float(room[4]), (room[0] as Vector2).y)
 

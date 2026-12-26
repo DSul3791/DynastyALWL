@@ -319,7 +319,7 @@ func _crew() -> void:
 	check(lift == 6, "over 0.8 m of water in a 1 m bed the crew turns the wheel 6 steps, the first that clears the flood height (%d)" % lift)
 	var got: Dictionary = items.crew_place_site(bp_id, at, 0, "town_9")
 	check(got.has("id"), "the crew lays the bridge over the brook, lifted; at lift 0 it was refused as too low (%s)" % str(got))
-	check(lift == 0 or str(BridgeRules.shape(_cfg(), at, 0.0, lift - 1, items.ground_height, func(_x: float, z: float) -> float: return 0.8 if z < -1.0 and z > -4.0 else 0.0).get("why", "")) == "bridge_low", "one step lower is still too low: the fewest steps")
+	check(lift > 0 and str(BridgeRules.shape(_cfg(), at, 0.0, lift - 1, items.ground_height, func(_x: float, z: float) -> float: return 0.8 if z < -1.0 and z > -4.0 else 0.0).get("why", "")) == "bridge_low", "one step lower is still too low: the fewest steps")
 	# The road's path patch where the ramp meets the ground: trodden ground, not a building in the way (a chest there still is).
 	var path_at: Vector3 = Vector3(90.0, 10.02, -0.5)
 	items._items[items._next_id] = {"number": items.table.number_of("path_patch"), "count": 1, "pos": path_at, "left": 1.0e9, "struct": {"kind": "path_patch", "yaw": 0.0}}
@@ -329,14 +329,12 @@ func _crew() -> void:
 	var s: Dictionary = BridgeRules.shape(c, Vector3(90.0, 10.0, 0.0), 0.0, items._bridges.crew_lift(Vector3(90.0, 10.0, 0.0), 0, "crude_log_bridge"), items.ground_height)
 	var room: Array = BridgeRules.room(c, Vector3(90.0, 10.0, 0.0), 0.0, s)
 	var meets: bool = PlacementRules._boxes_meet(room, PlacementRules._box(items._structures["path_patch"], path_at, 0.0))
-	check(items._bridges._in_the_way(room) == "", "a path patch in the bridge's room is not in its way (its box meets the room: %s)" % str(meets))
-	var chest: Dictionary = items._structures.get("chest", {})
-
-	if not chest.is_empty():
-		items._items[items._next_id] = {"number": items.table.number_of(str(chest.get("item", "chest"))), "count": 1, "pos": path_at, "left": 1.0e9, "struct": {"kind": "chest", "yaw": 0.0}}
-		items._zone_add(items._next_id)
-		items._next_id += 1
-		check(items._bridges._in_the_way(room) != "" or not meets, "a chest on the same spot still is in the way")
+	check(meets, "the path patch's box meets the bridge's room (so the skip is what lets it through)")
+	check(items._bridges._in_the_way(room) == "", "a path patch in the bridge's room is not in its way")
+	items._items[items._next_id] = {"number": items.table.number_of("chest"), "count": 1, "pos": path_at, "left": 1.0e9, "struct": {"kind": "chest", "yaw": 0.0}}
+	items._zone_add(items._next_id)
+	items._next_id += 1
+	check(items._bridges._in_the_way(room) != "", "a chest on the same spot still is in the way")
 
 
 # A cost list as names and whole numbers (JSON reads its numbers as floats).
