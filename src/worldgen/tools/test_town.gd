@@ -5519,6 +5519,8 @@ func _init() -> void:
 	var ys_at: Vector3 = yard_smelt[1]
 	check(str(st["smelter"]["state"]) == "build" and int(yard_smelt[0]) == 200 and is_nan(ys_at.y) and absf(Vector2(ys_at.x, ys_at.z).distance_to(smithy_at) - 3.5) < 0.01,
 		"Pax lays the smelter on the ground 3.5 m beside the yard smithy (Dave 26 Dec 2026: the smithy with a smelter by day 2) (%s)" % str(ys_at))
+	var smith_stand: Vector2 = Vector2(float(st["blacksmith"]["at"][0]), float(st["blacksmith"]["at"][1]))
+	check(Vector2(ys_at.x, ys_at.z).distance_to(smith_stand) > 5.0, "the smelter stands on the side away from the smith's work spot (review #3113) (%s, smith at %s)" % [str(ys_at), str(smith_stand)])
 	(st["jobs"] as Array).resize(st_jobs)
 	st.erase("smelter")
 	scan_town._start_smith(st)

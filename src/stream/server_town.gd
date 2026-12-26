@@ -42,6 +42,7 @@ const TownCamp := preload("res://src/stream/town_camp.gd")
 const FreeTime := preload("res://src/stream/town_free_time.gd")   # off-shift inn or fire, by traits (R0, NPC_AI_TALK_PLAN)
 const Smith := preload("res://src/stream/town_smith.gd")   # the blacksmith's own instruction set (R-NPC-JOB-SETS)
 const TownRepair := preload("res://src/stream/town_repair.gd")   # a saved town's one-time live repairs
+const BuildOrder := preload("res://src/stream/build_order.gd")   # the smithy sites and saved towns' build orders (R-NPC-TOWN-BUILD-ORDER)
 const TownRoute := preload("res://src/stream/town_route.gd")
 const CFG_PATH := "res://data/npcs/town.json"
 const TALK_PATH := "res://data/npcs/town_talk.json"   # the staff's talk by role (Dave 21 Dec 2026: "Hello Friend", simple scripts for their roles)
@@ -1134,18 +1135,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	if (t.get("works", []) as Array).has("wagon") and int(t.get("horses", 0)) > 0 and not _has_role(t, "carter") and not _rows_of("carter").is_empty():
 		_start_carter(t)
 
-	if t.has("yard") and not t.has("blacksmith") and _near_lot_ready(t, "blacksmith"):
-		t["blacksmith"] = {"state": "site"}   # the Primitive smithy in the yard (Dave 26 Dec 2026: "the smithy with a smelter to be built by day 2")
-		_dirty = true
-
-	if (t.get("works", []) as Array).has("blacksmith") and (t.get("works", []) as Array).has("sawmill") and not t.has("smithy_shop") \
-			and cfg.get("works", {}).has("smithy_shop") and _near_lot_ready(t, "smithy_shop"):
-		t["smithy_shop"] = {"state": "site"}   # the Blacksmith shop plan (house, shop, store) where the ladder had the smithy: after the warehouse
-		_dirty = true
-
-	if not placed and str(t.get("smithy_shop", {}).get("state", "")) in ["site", "placing"] and _day(_now()) >= int(t["smithy_shop"].get("retry_day", 0)):
-		placed = _place_plan(t, "smithy_shop")
-		_dirty = true
+	placed = BuildOrder.smithy_sites(self, t, placed)   # the yard smithy by day 2, the smithy shop after the sawmill (Dave 26 Dec 2026)
 
 	if not placed and str(t.get("blacksmith", {}).get("state", "")) in ["site", "placing"] and str(t.get("wagon", {}).get("state", "")) != "site" and _day(_now()) >= int(t["blacksmith"].get("retry_day", 0)):
 		if cfg.get("works", {}).get("blacksmith", {}).has("plan"):
@@ -11091,49 +11081,13 @@ func save() -> void:
 		ItemsScript._write_file(store_dir + "/" + FILE, JSON.stringify({"version": 1, "towns": towns, "staff": staff}))
 
 
-# A town's build or lot order for one of its works, saved before the build order ladder changed (Dave 22 Dec 2026, R-NPC-TOWN-BUILD-ORDER): it
-# takes its prio from works.<w>.prio again (a lot 5 less, as _level_lot), so a saved town builds in the new order too. The sawmill's order has
-# no "works" key and a lot none either: their ids name the works.
-# Dave 26 Dec 2026: the smithy is the Primitive smithy in the yard; the Blacksmith shop plan is works.smithy_shop. A town saved with the shop
-# plan as works.blacksmith (it has "keep" once built, "sites" while laid): built, it stands as both (the smith keeps working there);
-# being laid, it becomes the smithy shop with its build orders, and the yard smithy is laid fresh.
+# Saved towns and the build order ladder (Dave 22 and 26 Dec 2026): build_order.gd.
 func _smithy_shop_split(t: Dictionary) -> void:
-	var b: Dictionary = t.get("blacksmith", {}) if t.get("blacksmith") is Dictionary else {}
-
-	if t.has("smithy_shop") or not (b.has("keep") or b.has("sites")) or not cfg.get("works", {}).has("smithy_shop"):
-		return
-
-	t["smithy_shop"] = b.duplicate(true)
-
-	if (t.get("works", []) as Array).has("blacksmith"):
-		(t["works"] as Array).append("smithy_shop")
-		return
-
-	t.erase("blacksmith")
-
-	for job in t.get("jobs", []):
-		if str(job.get("works", "")) == "blacksmith":
-			job["works"] = "smithy_shop"
+	BuildOrder.smithy_shop_split(self, t)
 
 
 func _works_prio(t: Dictionary, job: Dictionary) -> void:
-	var kind: String = str(job.get("kind", ""))
-
-	if not kind in ["build", "lot"] or str(job.get("state", "")) == "done":
-		return
-
-	var id: String = str(job.get("id", ""))
-	var w: String = str(job.get("works", ""))
-
-	if kind == "lot":
-		w = id.trim_prefix("%s_" % t["id"]).get_slice("_lot", 0)
-	elif id == "%s_sawmill" % t["id"]:
-		w = "sawmill"
-
-	var wc: Dictionary = cfg.get("works", {}).get(w, {})
-
-	if wc.has("prio"):
-		job["prio"] = int(wc["prio"]) - (5 if kind == "lot" else 0)
+	BuildOrder.works_prio(self, t, job)
 
 
 func _load() -> void:

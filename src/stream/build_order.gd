@@ -1,0 +1,68 @@
+extends RefCounted
+
+# The smithy sites and saved towns' build orders (R-NPC-TOWN-BUILD-ORDER; Dave 22 Dec 2026, and 26 Dec 2026: "the smithy with a smelter to be
+# built by day 2"). Static funcs on the town (server_town.gd keeps thin wrappers). Moved out of server_town.gd to keep its line count under
+# tools/check_job_sets.py MAX_LINES (review of PR #3113).
+
+# The yard smithy as soon as the yard is set; the Blacksmith shop plan (works.smithy_shop) once the smithy and the sawmill stand. Places the
+# smithy shop when no other site was placed this tick. Returns placed (true when a site was placed now or before in this tick).
+static func smithy_sites(town, t: Dictionary, placed: bool) -> bool:
+	if t.has("yard") and not t.has("blacksmith") and town._near_lot_ready(t, "blacksmith"):
+		t["blacksmith"] = {"state": "site"}   # the Primitive smithy in the yard (Dave 26 Dec 2026: "the smithy with a smelter to be built by day 2")
+		town._dirty = true
+
+	if (t.get("works", []) as Array).has("blacksmith") and (t.get("works", []) as Array).has("sawmill") and not t.has("smithy_shop") \
+			and town.cfg.get("works", {}).has("smithy_shop") and town._near_lot_ready(t, "smithy_shop"):
+		t["smithy_shop"] = {"state": "site"}   # the Blacksmith shop plan (house, shop, store) where the ladder had the smithy: after the warehouse
+		town._dirty = true
+
+	if not placed and str(t.get("smithy_shop", {}).get("state", "")) in ["site", "placing"] and town._day(town._now()) >= int(t["smithy_shop"].get("retry_day", 0)):
+		placed = town._place_plan(t, "smithy_shop")
+		town._dirty = true
+
+	return placed
+
+
+# Dave 26 Dec 2026: the smithy is the Primitive smithy in the yard; the Blacksmith shop plan is works.smithy_shop. A town saved with the shop
+# plan as works.blacksmith (it has "keep" once built, "sites" while laid): built, it stands as both (the smith keeps working there);
+# being laid, it becomes the smithy shop with its build orders, and the yard smithy is laid fresh.
+static func smithy_shop_split(town, t: Dictionary) -> void:
+	var b: Dictionary = t.get("blacksmith", {}) if t.get("blacksmith") is Dictionary else {}
+
+	if t.has("smithy_shop") or not (b.has("keep") or b.has("sites")) or not town.cfg.get("works", {}).has("smithy_shop"):
+		return
+
+	t["smithy_shop"] = b.duplicate(true)
+
+	if (t.get("works", []) as Array).has("blacksmith"):
+		(t["works"] as Array).append("smithy_shop")
+		return
+
+	t.erase("blacksmith")
+
+	for job in t.get("jobs", []):
+		if str(job.get("works", "")) == "blacksmith":
+			job["works"] = "smithy_shop"
+
+
+# A town's build or lot order for one of its works, saved before the build order ladder changed (Dave 22 Dec 2026, R-NPC-TOWN-BUILD-ORDER): it
+# takes its prio from works.<w>.prio again (a lot 5 less, as _level_lot), so a saved town builds in the new order too. The sawmill's order has
+# no "works" key and a lot none either: their ids name the works.
+static func works_prio(town, t: Dictionary, job: Dictionary) -> void:
+	var kind: String = str(job.get("kind", ""))
+
+	if not kind in ["build", "lot"] or str(job.get("state", "")) == "done":
+		return
+
+	var id: String = str(job.get("id", ""))
+	var w: String = str(job.get("works", ""))
+
+	if kind == "lot":
+		w = id.trim_prefix("%s_" % t["id"]).get_slice("_lot", 0)
+	elif id == "%s_sawmill" % t["id"]:
+		w = "sawmill"
+
+	var wc: Dictionary = town.cfg.get("works", {}).get(w, {})
+
+	if wc.has("prio"):
+		job["prio"] = int(wc["prio"]) - (5 if kind == "lot" else 0)
