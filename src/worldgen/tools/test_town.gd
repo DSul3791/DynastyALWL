@@ -6119,6 +6119,7 @@ func _init() -> void:
 	_test_bridge_crossing()
 	_test_dig_pit()
 	_test_land_pay_in()
+	_test_road_debris()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -6661,3 +6662,27 @@ func _all_wait(town, t: Dictionary, jobs: Array) -> bool:
 			return false
 
 	return true
+
+
+# R-NPC-TOWN-ROAD-CLEAR (Dave 26 Dec 2026: "anything the get for clearing the roads goes to the town stores"): from the harvest stage on, the
+# gatherers clear each finished main road piece in turn, Sea Lane and a piece finished later too (t.cleared), of all the felling's debris.
+func _test_road_debris() -> void:
+	var town = _make()[0]
+	town.items = FakeItems.new()
+	var gat = preload("res://src/stream/town_gatherer.gd")
+	var t: Dictionary = {"id": "rd", "name": "Debris", "x": 0.0, "z": 0.0, "staff": [], "log": [], "funds_copper": 0, "works": [], "roads": [], "sea_go": true}
+	var fresh: Dictionary = {"id": "rd_fresh_1", "kind": "road", "state": "done", "a": [0.0, 0.0], "b": [20.0, 0.0], "n": 5, "i": 5, "lanes": [-1.0, 1.0]}
+	var sea: Dictionary = {"id": "rd_sea_1", "kind": "road", "state": "done", "a": [0.0, 40.0], "b": [20.0, 40.0], "n": 5, "i": 5, "lanes": [-1.0, 1.0]}
+	var path: Dictionary = {"id": "rd_road1", "kind": "road", "state": "done", "a": [0.0, 80.0], "b": [20.0, 80.0], "n": 5, "i": 5}
+	t["jobs"] = [fresh, path, sea]
+	var at: Vector3 = gat._clear_spot(town, t)
+	check(is_equal_approx(at.x, 10.0) and is_equal_approx(at.z, 0.0) and str(t.get("clear_at", "")) == "rd_fresh_1", "the first finished main piece is cleared first (%s)" % str(at))
+	t["cleared"] = {"rd_fresh_1": true}
+	at = gat._clear_spot(town, t)
+	check(is_equal_approx(at.z, 40.0) and str(t["clear_at"]) == "rd_sea_1", "then Sea Lane (no main road piece is left out); the yard's own road is not a main piece (%s)" % str(at))
+	t["cleared"]["rd_sea_1"] = true
+	check(gat._clear_spot(town, t) == Vector3.INF and not t.has("clear_at") and str(t["log"].back()).contains("cleared the roads"), "all clear: the usual foraging, one log line")
+	var later: Dictionary = {"id": "rd_mountain_1", "kind": "road", "state": "done", "a": [0.0, 120.0], "b": [20.0, 120.0], "n": 5, "i": 5, "lanes": [-1.0, 1.0]}
+	t["jobs"].append(later)
+	check(is_equal_approx(gat._clear_spot(town, t).z, 120.0), "a piece finished later is cleared too")
+	check(town.cfg["roads"]["clear_kinds"] == ["debris"], "the gatherers take all the felling's debris, of any kind (%s)" % str(town.cfg["roads"]["clear_kinds"]))
