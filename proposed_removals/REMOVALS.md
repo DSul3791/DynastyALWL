@@ -226,4 +226,4 @@ Preservation/reader receipts: independent review PASS on exact tree `09c98947328
 ## Rock text, 26 Dec 2026 (Plan rock sizes across the world, PR #3106)
 | path (under proposed_removals/) | who | date | why | replaced by |
 |---|---|---|---|---|
-| assets/audio/inner_voice/*/416b859d.ogg, b69f491b.ogg (8 voice sets, 16 files) | Claude, rock sizes thread | 26 Dec | old rock_hammer / rock_pick guide lines said "boulder" (Dave 25 Dec: rocks are smaller than him, boulders bigger) | a4a537f7.ogg, d7533d2b.ogg in the same sets ("rock") |
+| 416b859d.ogg, b69f491b.ogg | Claude, rock sizes thread | 26 Dec | in all 8 assets/audio/inner_voice/ sets (16 files): old rock_hammer / rock_pick guide lines said "boulder" (Dave 25 Dec: rocks are smaller than him, boulders bigger) | a4a537f7.ogg, d7533d2b.ogg in the same sets ("rock") |
