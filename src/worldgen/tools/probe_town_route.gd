@@ -101,9 +101,9 @@ func _init() -> void:
 		town.cfg["roads"]["far_detour_cells"] = run[1]
 		var t1: int = Time.get_ticks_msec()
 		var far_pts: Array = town._route(end, mountain, false, true, true)
-		print("probe: far route end -> mountain, water %s, far cells %d: %d points, last %s, %.0f m short, %d crossings %s, %d ms (water reads %d, %d ms of them)" % ["running" if running else "still", run[1], far_pts.size(),
+		print("probe: far route end -> mountain, water %s, far cells %d: %d points, last %s, %.0f m short, %d crossings %s, %d ms (water reads %d, %.0f ms of them)" % ["running" if running else "still", run[1], far_pts.size(),
 				str((far_pts.back() as Vector2).round()), (far_pts.back() as Vector2).distance_to(mountain), town._route_cross.size(), str(town._route_cross.map(func(c): return [(c["a"] as Vector2).round(), snappedf(float(c["span"]), 0.1)])), Time.get_ticks_msec() - t1,
-				TownRouteScript.reads, TownRouteScript.read_us / 1000])
+				TownRouteScript.reads, TownRouteScript.read_us / 1000.0])
 
 	town.cfg["roads"]["far_detour_cells"] = shipped_cells
 
@@ -126,7 +126,7 @@ func _init() -> void:
 	var grid: Dictionary = TownRouteScript.ready("probe", end, mountain)
 	print("probe: survey %d x %d cells of %.1f m: %d calls, worst call %d ms, %d ms in all" % [int(grid.get("nx", 0)), int(grid.get("nz", 0)), float(grid.get("cell", 0.0)), calls, worst, Time.get_ticks_msec() - t3])
 	var t5: int = Time.get_ticks_msec()
-	var surveyed: Array = town._route(end, mountain, false, true, true, grid, true)
+	var surveyed: Array = TownRouteScript.plan(town, end, mountain, false, true, "probe")   # the live path: the plan, each piece checked, again with missed water
 	print("probe: plan from the survey: %d points, last %s, %.0f m short, %d crossings %s, %d ms (raw water reads %d)" % [surveyed.size(), str((surveyed.back() as Vector2).round()),
 			(surveyed.back() as Vector2).distance_to(mountain), town._route_cross.size(), str(town._route_cross.map(func(c): return [(c["a"] as Vector2).round(), snappedf(float(c["span"]), 0.1)])), Time.get_ticks_msec() - t5, TownRouteScript.reads])
 

@@ -1038,7 +1038,6 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	elif plan_next_road(t):   # then one main road a tick, then the logging
 		_dirty = true
 
-	TownRoute.survey_tick(self)   # a road survey waiting on a later call goes on (a time budget a tick)
 
 	if t.has("rock_fix") and _has_role(t, "planner") and _rock_seek(t):
 		_quarry_fix(t)   # the live repair's rock survey ended (_repair_live)
@@ -2450,6 +2449,9 @@ func tick(_delta: float) -> void:
 			if dev_hamlet:
 				dev_seed.tick(t)   # testing only
 		feed_inn_rows(t)   # the inn keeps no days off
+
+	if plan_now:
+		TownRoute.survey_tick(self)   # a road survey waiting on a later call goes on (roads.survey_ms, once a plan tick for all towns)
 
 		_shelves_first(t)
 
@@ -4280,12 +4282,20 @@ func plan_next_road(t: Dictionary) -> bool:
 	if not todo.is_empty() and str(todo[0]) == "mountain" and not _rock_seek(t):
 		return false   # Pax still looks for the nearest boulders (R-NPC-TOWN-ROADS: the rock road goes to the nearest stone source)
 
+	if TownRoute.pending(self, "%s_%s" % [str(t["id"]), str(todo[0]) if not todo.is_empty() else "quarry"]):
+		return false   # Pax surveys that road's ground (survey_tick); the plan waits for it (review of #3102: no 300 ms try each tick)
+
 	while not todo.is_empty():
 		if _plan_road(t, str(todo.pop_front())):
 			return true
 
 	if t.get("places", {}).has("mountain"):
+		TownRoute.timed_out = false   # set again only by this plan (_plan_road can stop before it routes)
 		_plan_road(t, "quarry")   # Quarry Rd: only a branch near the mountains to the pile of boulders (Dave 25 Dec 2026)
+
+		if TownRoute.timed_out:
+			return true   # Pax surveys its ground first; Quarry Rd is planned from the survey on a later tick
+
 		_mark_beyond(t)
 
 	t.erase("roads_todo")
@@ -4344,12 +4354,13 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 
 	var name: String = str(rc.get("names", {}).get("quarry" if key == "mountain" and t.get("places", {}).has("rock") and not t.get("places", {}).has("mountain") else key, key))
 	var skey: String = "%s_%s" % [str(t["id"]), key]
-	var points: Array = _route(begin, to, key != "mountain" and key != "quarry", true, key == "mountain" or key == "quarry", TownRoute.ready(skey, begin, to), key != "quarry")
+	var points: Array = TownRoute.plan(self, begin, to, key != "mountain" and key != "quarry", key == "mountain" or key == "quarry", skey)
 
-	if TownRoute.timed_out and t.has("roads_todo"):   # past roads.plan_ms on this tick: Pax surveys the ground first (a time budget a tick), then plans
-		TownRoute.survey(self, skey, begin, to, key == "mountain")
-		(t["roads_todo"] as Array).push_front(key)
-		return true
+	if TownRoute.timed_out:   # past roads.plan_ms on this tick: Pax surveys the ground first (a time budget a tick), then plans
+		if t.has("roads_todo") and key != "quarry":
+			(t["roads_todo"] as Array).push_front(key)
+
+		return key != "quarry"
 
 	if points.size() < 2:   # live 15950: a Quarry Rd of one point, 0 pieces; no road is planned with no piece
 		_log(t, "Pax found no way for %s from %d, %d: water all round, no crossing and no way round" % [name, int(begin.x), int(begin.y)])
@@ -4464,6 +4475,9 @@ func _extend_crossing(t: Dictionary) -> void:
 		if bool(road.get("cross_tried", false)) or not places.has(goal) or (road.get("points", []) as Array).size() < 2:
 			continue
 
+		if TownRoute.pending(self, "%s_ext_%s" % [str(t["id"]), key]):
+			return   # Pax surveys the way on (survey_tick); it is planned once the survey ends
+
 		road["cross_tried"] = true
 		_dirty = true
 		var pts: Array = road["points"]
@@ -4475,10 +4489,9 @@ func _extend_crossing(t: Dictionary) -> void:
 
 		var any: bool = bool(road.get("extend_any", false))   # live repair 2: Mountain Rd goes on to the mountains, water or not
 		var skey: String = "%s_ext_%s" % [str(t["id"]), key]
-		var more: Array = _route(last, to, key != "mountain" and key != "quarry", true, any, TownRoute.ready(skey, last, to), true)
+		var more: Array = TownRoute.plan(self, last, to, key != "mountain" and key != "quarry", any, skey)
 
 		if TownRoute.timed_out:   # past roads.plan_ms: Pax surveys the way on (TownRoute.survey_tick, a budget a tick) and plans it on a later call
-			TownRoute.survey(self, skey, last, to, any)
 			road["cross_tried"] = false
 			return
 
@@ -8295,13 +8308,13 @@ func _route(a: Vector2, b: Vector2, to_water: bool, crossings: bool = false, far
 			# Review #3073 (Dave: Pax surveys "to help avoid river crossings"): a way round on dry ground, no longer than roads.detour_x times
 			# the straight way (_detour), goes all the way to b. Dave 26 Dec 2026 ("roads can go over water if we can build a bridge over it"):
 			# a way round more than roads.bridge_over_m longer than the straight way loses to a bridge; with no bridge it is still taken.
-			var way_round: Array = _detour(at, b, to_water)
+			var way_round: Array = TownRoute._detour(self, at, b, to_water)
 
 			if not way_round.is_empty() and TownRoute._way_len(at, way_round) <= TownRoute._grid_len(at, b) + float(rc.get("bridge_over_m", 100.0)):
 				out.append_array(way_round)
 				break
 
-			var c: Dictionary = {} if _route_cross.size() >= int(rc.get("cross_most", 6)) else _crossing(at, b)
+			var c: Dictionary = {} if _route_cross.size() >= int(rc.get("cross_most", 6)) else TownRoute._crossing(self, at, b)
 			c = {} if not c.is_empty() and not way_round.is_empty() and not TownRoute._past_water(self, at, b, c) else c   # the bridge must pass the water in the way
 
 			var up: Dictionary = TownRoute._upriver(self, at, b) if c.is_empty() and not (not way_round.is_empty() and TownRoute._still(self, at, b)) and _route_cross.size() < int(rc.get("cross_most", 6)) else {}
@@ -8333,18 +8346,6 @@ func _route(a: Vector2, b: Vector2, to_water: bool, crossings: bool = false, far
 
 	TownRoute.end()
 	return out
-
-
-func _detour(at: Vector2, b: Vector2, to_water: bool) -> Array:
-	return TownRoute._detour(self, at, b, to_water)
-
-
-func _dry_way(a: Vector2, b: Vector2) -> bool:
-	return TownRoute._dry_way(self, a, b)
-
-
-func _crossing(at: Vector2, b: Vector2) -> Dictionary:
-	return TownRoute._crossing(self, at, b)
 
 
 func _wet(p: Vector2) -> bool:

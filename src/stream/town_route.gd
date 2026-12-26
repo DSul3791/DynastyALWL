@@ -53,13 +53,14 @@ static func wet(town, p: Vector2) -> bool:
 
 # The world's own water read at p (a bridge's bank edges are measured with it, never with the survey's cells); inside a _route call it is
 # kept by its quarter metre.
-static func wet_exact(town, p: Vector2) -> bool:
+static func wet_exact(town, p: Vector2, keep: bool = true) -> bool:
 	if not town.water_depth.is_valid():
 		return false
 
 	var key: Vector2i = Vector2i(roundi(p.x * 4.0), roundi(p.y * 4.0))
+	keep = keep and _on
 
-	if _on and _memo.has(key):
+	if keep and _memo.has(key):
 		return _memo[key]
 
 	var t0: int = Time.get_ticks_usec()
@@ -67,7 +68,7 @@ static func wet_exact(town, p: Vector2) -> bool:
 	reads += 1
 	read_us += Time.get_ticks_usec() - t0
 
-	if _on:
+	if keep:
 		_memo[key] = w
 
 	return w
@@ -173,8 +174,8 @@ static func _crossing(town, at: Vector2, b: Vector2) -> Dictionary:
 			wet_from = _bank_edge(town, near, cdir, maxf(wet_from - win, 0.0), minf(wet_from + win - 1.0, mid_e), true)
 			wet_to = _bank_edge(town, near, cdir, maxf(wet_to - win, mid_e), wet_to + win - 1.0, false)
 
-			if wet_to - wet_from > span_most:
-				continue
+			if wet_to - wet_from > span_most or not wet_exact(town, near + cdir * (wet_from + wet_to) * 0.5, false):
+				continue   # too wide, or a survey cell's water the world does not have (review of #3102: a bridge over dry ground)
 
 			var far: Vector2 = near + cdir * (wet_to + land)
 			var dry: bool = true
@@ -211,7 +212,7 @@ static func _bank_edge(town, from: Vector2, dir: Vector2, lo: float, hi: float, 
 	for _n in 6:
 		var mid: float = (lo + hi) * 0.5
 
-		if wet_exact(town, from + dir * mid) == into_wet:
+		if wet_exact(town, from + dir * mid, false) == into_wet:   # not the quarter-metre memo (review of #3102: a slant bridge)
 			hi = mid
 		else:
 			lo = mid
@@ -279,7 +280,7 @@ static func _upriver(town, at: Vector2, b: Vector2) -> Dictionary:
 			var ang: float = heading + side * deg_to_rad(90.0 - 15.0 * float(j))
 			var nxt: Vector2 = pos + Vector2.from_angle(ang) * step
 
-			if town._wet(nxt) or not town._dry_way(pos, nxt) or town._water_gap(nxt, clear) < clear:   # dry every 5 m: no stream slips under
+			if town._wet(nxt) or not _dry_way(town, pos, nxt) or town._water_gap(nxt, clear) < clear:   # dry every 5 m: no stream slips under
 				continue
 
 			pos = nxt
@@ -296,7 +297,7 @@ static func _upriver(town, at: Vector2, b: Vector2) -> Dictionary:
 			return {"pts": pts}   # past the water's end (its source, or round a lake): the road goes on with no bridge
 
 		if n % 2 == 1:
-			var c: Dictionary = town._crossing(pos, b)
+			var c: Dictionary = _crossing(town, pos, b)
 
 			if not c.is_empty() and ((c["b"] as Vector2) - pos).dot(Vector2.from_angle(heading + side * PI * 0.5)) > clear + 1.0:
 				return {"pts": pts, "c": c}   # it crosses the river beside the walk (its far bank on the water's side), not a stream ahead
@@ -457,6 +458,27 @@ static func _heap_pop(heap: Array) -> Variant:
 	return top
 
 
+# ServerTown: a main road's plan (_route with crossings), capped at roads.plan_ms: past it, Pax's survey of the way starts (survey) and
+# timed_out stays set for the caller. From a finished survey, each piece is checked on the world's own reads; water that fell between the
+# survey's cells is put in and the plan runs again (mark_missed, review of #3102). The survey goes once the plan is done.
+static func plan(town, a: Vector2, b: Vector2, to_water: bool, far: bool, skey: String) -> Array:
+	var grid: Dictionary = ready(skey, a, b)
+	var pts: Array = town._route(a, b, to_water, true, far, grid, true)
+
+	if timed_out:
+		survey(town, skey, a, b, far)
+		return pts
+
+	for _n in int(town.cfg.get("roads", {}).get("survey_checks", 6)):
+		if grid.is_empty() or not mark_missed(town, grid, pts.slice(0, pts.size() - 1) if to_water else pts, town._route_cross):   # a road to the water ends in it
+			break
+
+		pts = town._route(a, b, to_water, true, far, grid, true)
+
+	surveys.erase(skey)
+	return pts
+
+
 # The survey cell index of p in the running call's survey, or -1 (no survey, or p outside it).
 static func _cell(p: Vector2) -> int:
 	if not _on or _grid.is_empty():
@@ -481,6 +503,8 @@ static func survey(town, key: String, a: Vector2, b: Vector2, far: bool) -> void
 	var way: String = "%s|%d,%d|%d,%d|%s" % [key, roundi(a.x), roundi(a.y), roundi(b.x), roundi(b.y), str(far)]
 	var s: Dictionary = surveys.get(key, {})
 
+	s["owner"] = town.get_instance_id()   # a reloaded ServerTown takes its survey on (review of #3102)
+
 	if str(s.get("way", "")) != way:
 		var x: float = float(rc.get("far_detour_x", 2.0) if far else rc.get("detour_x", 2.0))
 		var half: float = a.distance_to(b) * x * 0.5 + float(rc.get("step_m", 25.0)) + float(rc.get("water_clear_m", 15.0))
@@ -495,6 +519,42 @@ static func survey(town, key: String, a: Vector2, b: Vector2, far: bool) -> void
 		surveys[key] = s
 
 	_fill(town, s)
+
+
+# True while this ServerTown's survey under `key` is not finished (its plan waits; survey_tick goes on with it).
+static func pending(town, key: String) -> bool:
+	var s: Dictionary = surveys.get(key, {})
+	return not s.is_empty() and int(s["owner"]) == town.get_instance_id() and int(s["i"]) < int(s["nx"]) * int(s["nz"])
+
+
+# A plan from a survey, checked on the world's own reads every metre of each piece (not its crossings): water a survey cell missed (a stream
+# narrower than a cell, review of #3102) goes into the survey's nearest cell. True when any did: the caller plans again.
+static func mark_missed(town, grid: Dictionary, pts: Array, crossings: Array) -> bool:
+	var bridged: Dictionary = {}
+	var missed: bool = false
+	var wet_cells: PackedByteArray = grid["wet"]
+
+	for c in crossings:
+		bridged[int(c["k"])] = true
+
+	for k in pts.size() - 1:
+		var a: Vector2 = pts[k]
+		var b: Vector2 = pts[k + 1]
+		var d: float = 0.0
+
+		while not bridged.has(k) and d <= a.distance_to(b):
+			var p: Vector2 = a.move_toward(b, d)
+			var i: int = roundi((p.x - float(grid["x0"])) / float(grid["cell"]))
+			var j: int = roundi((p.y - float(grid["z0"])) / float(grid["cell"]))
+
+			if i >= 0 and j >= 0 and i < int(grid["nx"]) and j < int(grid["nz"]) and wet_cells[j * int(grid["nx"]) + i] == 0 and wet_exact(town, p):
+				wet_cells[j * int(grid["nx"]) + i] = 1
+				missed = true
+
+			d += 1.0
+
+	grid["wet"] = wet_cells
+	return missed
 
 
 # The finished survey of the way from `a` to `b` under `key`, or {} (none, not finished, or of another way).

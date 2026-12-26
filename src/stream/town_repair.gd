@@ -1,5 +1,7 @@
 extends RefCounted
 
+const TownRoute := preload("res://src/stream/town_route.gd")
+
 # A saved town's one-time live repairs (TOWN_PLAN_REVIEW.md problem 12; Dave 25 Dec 2026, one road; live 15950 Mountain Rd short of a lake).
 # Static funcs on the town (server_town.gd keeps thin wrappers for _repair_live and _quarry_fix). Moved out of server_town.gd to keep its
 # line count under tools/check_job_sets.py MAX_LINES.
@@ -121,11 +123,24 @@ static func _quarry_fix(town, t: Dictionary) -> void:
 	for _k in (t.get("roads", []) as Array).size():
 		town._extend_crossing(t)   # one road a call
 
+	var waits: bool = (t.get("roads", []) as Array).any(func(r): return r.has("extend_any"))   # review of #3102: the way on waits for Pax's survey
+
+	if waits or TownRoute.pending(town, "%s_quarry" % str(t["id"])):
+		t["rock_fix"] = true   # again next tick (the survey goes on in survey_tick); Quarry Rd leaves the extended Mountain Rd, not its old end
+		return
+
 	town._mark_beyond(t)
 
 	var has_branch: bool = (t.get("roads", []) as Array).any(func(r): return str(r.get("to", "")) == "quarry")   # review #3102: never a second Quarry Rd
+	var tries: bool = not has_branch and places.has("rock") and t.has("centre")
+	TownRoute.timed_out = false   # set again only by this plan (_plan_road can stop before it routes)
+	var planned: bool = tries and town._plan_road(t, "quarry")
 
-	if has_branch or not places.has("rock") or not t.has("centre") or not town._plan_road(t, "quarry"):
+	if TownRoute.timed_out and not planned:
+		t["rock_fix"] = true   # Pax surveys Quarry Rd's ground first
+		return
+
+	if not planned:
 		var mines: bool = (t.get("jobs", []) as Array).any(func(j): return str(j.get("kind", "")) == "mine")
 
 		if t.has("mining") and not mines:   # review #3102: mining was planned on a road of 0 pieces; plan_mining starts it again
