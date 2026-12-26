@@ -6,6 +6,7 @@ extends RefCounted
 # (the come-back roll, traps.json away_note), takes each whole catch and carries it to the yard's goods piles. Numbers: town.json "hunt",
 # the thread's picks, open to Dave. Plan: /mnt/project-files/town-trades/T4_Hunter_Butcher_Plan.md.
 
+const NpcSkills := preload("res://src/stream/npc_skills.gd")   # his Tracking, a player's record (NPC_NEEDS_PLAN N3)
 const SNARE_NEEDS := {"twine": 3, "stick": 2}   # recipes.json snare (number 177): 3 twine, 2 sticks at the workbench
 const PIT_ITEM := "pit_spiked"   # recipes.json 766 Spiked small pit trap: a wooden shovel (2 sticks by hand), 30 sticks, 10 twine, 2000 leaves
 const PIT_NEEDS := {"twine": 10, "stick": 32}
@@ -41,7 +42,7 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 	_regrown(t, h, hc)   # the town grew: his spots inside it leave the line (before `pits` is read)
 	var pits: Array = h.get("pits", [])   # [[x, z, cover id or 0, rim y], ...] on deer runs (T4c)
-	var pits_want: int = int(hc.get("pits", 1)) + (1 if float(rec.get("skills", {}).get("tracking", 0.0)) >= float(hc.get("track_more_pit", 30.0)) else 0)
+	var pits_want: int = int(hc.get("pits", 1)) + (1 if NpcSkills.level(town, rec, "tracking") >= float(hc.get("track_more_pit", 20.0)) else 0)
 
 	if pits.size() < pits_want and int(h.get("pits_day", -1)) != town._day(town._now()):
 		pits.append_array(pit_spots(t, (h["line"] as Array) + pits + (h.get("no_run", []) as Array), pits_want - pits.size()))   # looked for once a game day until he has them
@@ -765,15 +766,13 @@ func _pick_leaves(rec: Dictionary, npc: Dictionary, h: Dictionary, pits: Array, 
 	return {"work": true}
 
 
-# Tracking (Hunter rule 2): a spot of his round within hunt.track_m of an animal run trains it, hunt.track_xp a spot, up to 100 (the staff
-# skill, a number in town.json; no player XP code).
+# Tracking (Hunter rule 2): a spot of his round within hunt.track_m of an animal run is one practice of skills.json "track", as a player's
+# (NPC_NEEDS_PLAN N3: the player skill code, day cap, 24 by use).
 func _track(rec: Dictionary, at: Vector3, hc: Dictionary) -> void:
 	if not town.items.run_distance.is_valid() or float(town.items.run_distance.call(at.x, at.z, -1)) > float(hc.get("track_m", 6.0)):
 		return
 
-	var skills: Dictionary = rec.get("skills", {})
-	skills["tracking"] = minf(float(skills.get("tracking", 0.0)) + float(hc.get("track_xp", 0.05)), 100.0)
-	rec["skills"] = skills
+	NpcSkills.practice_skill(town, rec, "tracking", float(NpcSkills.web().get("actions", {}).get("track", {}).get("difficulty", 1.0)), town._now())
 
 
 # Up to n new pit spots: worn trail cells on a deer run (ranges.json deer kind 1: within hunt.pit_run_m), with the snare line's rules (outside

@@ -3308,7 +3308,7 @@ func _test_hunt_pits() -> void:
 	town.hunt.plan(t, rec, npc)
 	var cover: int = int(h["pits"][0][2])
 	check(cover > 0 and fi.covers.has(cover) and int(h["pit_kits"]) == 0 and int(h["round_day"]) == 100, "the pit set on the round (it digs its own hole)")
-	check(float(rec["skills"].get("tracking", 0.0)) > 0.0, "a round on a run trains his Tracking (%s)" % str(rec["skills"].get("tracking")))
+	check(float(rec["skills"].get("tracking", {}).get("p", 0.0)) > 0.0, "a round on a run trains his Tracking, a player record (NPC_NEEDS_PLAN N3) (%s)" % str(rec["skills"].get("tracking")))
 	fi.covers[cover][1] = "deer"
 	clock += DAY
 	rec["paid_day"] = 101

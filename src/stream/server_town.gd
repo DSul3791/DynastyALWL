@@ -44,6 +44,7 @@ const Smith := preload("res://src/stream/town_smith.gd")   # the blacksmith's ow
 const TownRepair := preload("res://src/stream/town_repair.gd")   # a saved town's one-time live repairs
 const BuildOrder := preload("res://src/stream/build_order.gd")   # the smithy sites and saved towns' build orders (R-NPC-TOWN-BUILD-ORDER)
 const HandSaw := preload("res://src/stream/hand_saw.gd")   # the early sawyer, lumber by hand in the yard (NPC_NEEDS_PLAN 3.13)
+const NpcSkills := preload("res://src/stream/npc_skills.gd")   # skills and attributes like a player's (NPC_NEEDS_PLAN N3)
 const TownRoute := preload("res://src/stream/town_route.gd")
 const CFG_PATH := "res://data/npcs/town.json"
 const TALK_PATH := "res://data/npcs/town_talk.json"   # the staff's talk by role (Dave 21 Dec 2026: "Hello Friend", simple scripts for their roles)
@@ -278,7 +279,7 @@ static func _wears_a_step(job: Dictionary) -> bool:
 
 # The order's progress fields, as one number (S8 gap 1): a step that changes none of them did nothing. Left out: the step counters and the
 # waits (acc, tries, wait_ms, wait_said, step_s), who holds it, and long lists (their size only: a site list shrinks as sites stand).
-const SIG_SKIP := ["acc", "tries", "wait_ms", "wait_said", "step_s", "workers", "hitched", "last", "chk", "fails", "fails_day", "blow_tool"]
+const SIG_SKIP := ["acc", "skill_turn", "tries", "wait_ms", "wait_said", "step_s", "workers", "hitched", "last", "chk", "fails", "fails_day", "blow_tool"]
 
 
 func _job_sig(job: Dictionary) -> int:
@@ -1315,11 +1316,6 @@ func _hire(t: Dictionary, row: Dictionary) -> Dictionary:
 	for trait_id in cfg.get("traits", []):
 		traits[str(trait_id)] = _rolled(rng, int(weights.get("traits", {}).get(str(trait_id), 0)))
 
-	var skills: Dictionary = {}
-
-	for skill_id in weights.get("skills", {}):
-		skills[str(skill_id)] = _rolled(rng, int(weights["skills"][skill_id]))
-
 	var woman: bool = bool(row["woman"]) if row.has("woman") else _next_is_woman(t, rng)
 	var names_key: String = "worker_names_women" if woman else "worker_names"
 	var used: Array = (t["staff"] as Array).map(func(sid): return str(staff.get(str(sid), {}).get("name", "")))
@@ -1329,8 +1325,9 @@ func _hire(t: Dictionary, row: Dictionary) -> Dictionary:
 		pool = cfg.get(names_key, ["Worker"])
 
 	var name: String = str(row["name"]) if row.has("name") else str(pool[rng.randi() % pool.size()])   # luck-exempt: the creation roll of a town NPC
-	var rec: Dictionary = {"id": id, "town": t["id"], "name": name, "role": role, "outfit": str(row.get("outfit", "")), "traits": traits, "skills": skills,
+	var rec: Dictionary = {"id": id, "town": t["id"], "name": name, "role": role, "outfit": str(row.get("outfit", "")), "traits": traits, "skills": {},
 		"wage_copper": int(row.get("wage_copper", 0)), "hired_s": _now(), "paid_day": _day(_now()), "slot": slot}
+	NpcSkills.start(self, rec, rng, weights)   # player attributes and skill records (NPC_NEEDS_PLAN N3)
 
 	if woman:   # drawn on the women's body with a hair style from town.json women_hair (Dave 20 Dec 2026: "even men/women")
 		var hairs: Array = cfg.get("women_hair", [""])
@@ -2999,7 +2996,7 @@ func _speed(rec: Dictionary, kind: String) -> float:
 	var cls: String = _tool_class(kind)
 
 	if cls == "" or cls == "hammer" or items == null or not ("table" in items) or items.table == null:
-		return 1.0   # a player's better hammer gives reach and durability, not speed (server_items _hammer_x)
+		return NpcSkills.factor(self, rec, kind)   # a player's better hammer gives reach and durability, not speed (server_items _hammer_x); a speed skill still counts (N3)
 
 	var tier: int = 2
 
@@ -3007,7 +3004,7 @@ func _speed(rec: Dictionary, kind: String) -> float:
 		if str(tool["class"]) == cls and float(tool["uses"]) > 0.0:
 			tier = maxi(tier, int(items.table.entry(str(tool["id"])).get("tier", 2)))
 
-	return 1.0 + float(cfg.get("pay", {}).get("speed_per_tier", 0.25)) * float(tier - 2)
+	return (1.0 + float(cfg.get("pay", {}).get("speed_per_tier", 0.25)) * float(tier - 2)) * NpcSkills.factor(self, rec, kind)   # the tool's tier and the hand's skill (N3)
 
 
 # One step's output pay to the order's working hands, each by his own pace. Lane A #2730: a rate from the full work day at the step rate paid
@@ -10444,6 +10441,7 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 					_wear(t, job)   # a shaft or pit wears its tool in its step, only on a dig
 
 				_credit(t, job)
+				NpcSkills.practice_step(self, job)   # one hand practises the step's skill, as a player (NPC_NEEDS_PLAN N3)
 				var sig: int = _job_sig(job)
 				var went: String = str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", "")) + str(job.get("rock", ""))
 				var finished: bool = _step_job(t, job)
