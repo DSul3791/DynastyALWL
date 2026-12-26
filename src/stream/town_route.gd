@@ -718,3 +718,36 @@ static func _fill(town, s: Dictionary) -> bool:
 	s["h"] = heights
 	s["i"] = i
 	return i >= total
+
+
+# True while no piece of the open main road (River Rd in stage "fresh"; Mountain Rd and Quarry Rd in "mountain") can be worked: every one
+# left waits (a bridge Pax could not lay today, a site with no goods today, a piece after one of those). Lane A 40-day 870be9a0 day 8: the
+# Mountain Rd bridge waited and 5 of 12 hands stood idle for the day, while the road log hauls, the logging and the gathering waited for the
+# road (one road at a time, Dave 25 Dec 2026). Then those orders go ahead until a piece can be worked again. Read once a take_order call.
+static func road_stuck(town, t: Dictionary, stage: String) -> bool:
+	if not stage in ["fresh", "mountain"]:
+		return false
+
+	if town._in_take and town._board_memo.has("stuck"):
+		return bool(town._board_memo["stuck"])
+
+	var keys: Array = ["fresh"] if stage == "fresh" else ["mountain", "quarry"]
+	var started: bool = false   # a piece of it is built (before that the road waits for the centre paths, which the hands work)
+	var stuck: bool = true
+
+	for job in t.get("jobs", []):
+		if not keys.has(town._piece_key(t, job)):
+			continue
+
+		if str(job.get("state", "")) == "done":
+			started = started or not bool(job.get("parked", false))
+		elif not bool(job.get("parked", false)) and town._claimable(t, job):
+			stuck = false
+			break
+
+	stuck = stuck and started
+
+	if town._in_take:
+		town._board_memo["stuck"] = stuck
+
+	return stuck

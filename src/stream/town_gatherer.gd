@@ -133,6 +133,10 @@ static func _forage_hand(town, t: Dictionary, rec: Dictionary, npc: Dictionary, 
 	if clear != Vector3.INF:
 		kinds = town.cfg.get("roads", {}).get("clear_kinds", ["stick", "leaves"])
 
+	if clear == Vector3.INF and at_yard and kinds.size() > 1 and kinds.has("food") \
+			and town._larder_count(t) >= int(fc.get("meal_items", 4)) * (t.get("staff", []) as Array).size() * int(fc.get("full_days", 10)):
+		kinds = kinds.filter(func(kd): return str(kd) != "food")   # the larder holds full_days of meals: the ground goods (Lane A 870be9a0: 74k food, 2 of 210 sticks)
+
 	var k: int = int(trip.get("kind_i", 0))
 	var kind: String = str(kinds[k % kinds.size()])
 	var from: Vector3 = (town._v3(yard) if clear == Vector3.INF else clear) if bag.is_empty() else npc["pos"]

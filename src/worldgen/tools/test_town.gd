@@ -2948,6 +2948,17 @@ func _test_forage() -> void:
 	npc["pos"] = Vector3(19995.0, 10.0, 5000.0)
 	town._forage_hand(t, rec, npc, job)
 	check(int(job["trips"][id]["bag"].get("stone", 0)) == 30 and fi.follows >= 3, "30 stones (60 kg) in the handcart, which follows him (%d follows)" % fi.follows)
+	# Lane A 40-day 870be9a0: 74k food items in the larder, 2 of 210 sticks. With full_days of meals in it he goes for the ground goods.
+	job["trips"].erase(id)
+	job.erase("none_day")
+	town.cfg["forage"]["full_days"] = 1
+	town._yard_goods(t, str(fi.town_item_number("raspberries")), 12)
+	fi.plants = [["0,0,9", Vector3(19985.0, 10.0, 5000.0), "raspberries", 5]]
+	fi.loose = {902: ["stone", Vector3(19990.0, 10.0, 5000.0), 10]}
+	npc["pos"] = Vector3(19980.0, 10.0, 5000.0)
+	town._find_frame = -1
+	town._forage_hand(t, rec, npc, job)
+	check(int(job["trips"].get(id, {}).get("id", -1)) == 902 and not job["trips"][id].has("key"), "the larder holds a day of meals (full_days 1): he goes for the loose stone 10 m out, not the raspberries 5 m out")
 
 # The town hunter (Town trades design T4a): hired once his shop stands; makes his snares at the bench from the town's twine and sticks; his
 # line on the worn trails outside the circle, clear of roads; the round sets and checks the snares; the whole catch goes to the yard.
@@ -6416,6 +6427,18 @@ func _test_road_order() -> void:
 	fresh["state"] = "done"
 	check(town._road_stage(t) == "mountain" and not town._waits_for_roads(t, mtn) and not town._waits_for_roads(t, quarry) and _all_wait(town, t, [sea, past, haul, logj, mine, hall]),
 		"then Mountain Rd to the boulders and the Quarry Rd branch; the rest waits")
+	# Lane A 40-day 870be9a0 day 8: Mountain Rd built up to its bridge, and the bridge cannot be worked today (5 of 12 hands stood idle).
+	var built: Dictionary = _order_job("ro_mountain_3", "road")
+	built["state"] = "done"
+	mtn["blocked_day"] = town._day(town._now())
+	quarry["blocked_day"] = town._day(town._now())
+	(t["jobs"] as Array).append(built)
+	check(not town._waits_for_roads(t, haul) and not town._waits_for_roads(t, logj) and not town._waits_for_roads(t, mine) and _all_wait(town, t, [sea, past, hall]),
+		"no piece of Mountain Rd can be worked today: the road log hauls, the logging and the mining go ahead; Sea Lane and the hall still wait")
+	mtn.erase("blocked_day")
+	check(_all_wait(town, t, [haul, logj, mine]), "a piece can be worked again: all hands back on the road")
+	quarry.erase("blocked_day")
+	(t["jobs"] as Array).erase(built)
 	mtn["state"] = "done"
 	quarry["state"] = "done"
 	check(town._road_stage(t) == "harvest" and not town._waits_for_roads(t, haul) and not town._waits_for_roads(t, logj) and not town._waits_for_roads(t, mine) and _all_wait(town, t, [sea, past, hall]),
