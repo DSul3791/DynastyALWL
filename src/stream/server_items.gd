@@ -8886,7 +8886,9 @@ func crew_place_site(bp_id: String, at: Vector3, yaw_deg: int, town_id: String) 
 	if is_nan(ground):
 		return {"why": "The ground there is not ready yet."}
 
-	return _crew_place(row, Vector3(at.x, ground, at.z), yaw_deg, 0, town_id)
+	var kind: String = str(row.get("structure", ""))
+	var lift: int = _bridges.crew_lift(Vector3(at.x, ground, at.z), yaw_deg, kind) if _bridges.is_bridge_kind(kind) else 0   # a bridge: the crew turns the wheel up as a player does (Lane A 870be9a0: "the deck must stand 1.5 m over the water")
+	return _crew_place(row, Vector3(at.x, ground, at.z), yaw_deg, lift, town_id)
 
 
 # As crew_place_site, placed with snap off (FREE_PLACE_FLAG, a player's R-BUILD-SNAP-TOGGLE): the town wall's ring keeps its curve

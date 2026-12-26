@@ -3060,7 +3060,7 @@ func _bridge_ghost(def: Dictionary, aim: Vector3) -> void:
 		for row in _inv.placement_rows():
 			var other: Dictionary = {"footprint_x": 1.2, "footprint_z": 1.2, "height_m": 0.6} if StructureLookScript.CAMPFIRE_STATES.has(int(row["state"])) else PlacementRules.structure_of_state(_placement, int(row["state"]))
 
-			if not other.is_empty() and not other.has("attach_to") and str(other.get("kind", "")) != "carcass" and PlacementRules._boxes_meet(room, PlacementRules._box(other, row["pos"], float(row.get("yaw", 0.0)))):
+			if not other.is_empty() and not other.has("attach_to") and not str(other.get("kind", "")) in ["carcass", "path_patch"] and PlacementRules._boxes_meet(room, PlacementRules._box(other, row["pos"], float(row.get("yaw", 0.0)))):
 				blueprint_state = "overlap"   # the server's own room check (server_bridges._in_the_way)
 				break
 	else:
