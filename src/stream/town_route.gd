@@ -270,7 +270,7 @@ static func _first_wet(town, at: Vector2, b: Vector2, all_way: bool = false, eve
 
 
 # The first wet point from `at` along dir, on `every` m steps out to `most` m: its distance, or -1. With a survey it strides 0.7 of a cell
-# (a cell's water is the same all over it, so none is passed) and steps back to the `every` step (Lane A probe d12def3f: _crossing 520 ms).
+# (a ray can pass a cell's corner; bridge_missed checks each piece on the world's reads after) and steps back to the `every` step (Lane A probe d12def3f: _crossing 520 ms).
 static func _shore(town, at: Vector2, dir: Vector2, most: float, every: float) -> float:
 	var stride: float = maxf(_gcell * 0.7, every) if _on and not _grid.is_empty() else every   # Lane A be4fbc51: a floor to the `every` step kept 2 m
 	var d: float = every
@@ -282,7 +282,7 @@ static func _shore(town, at: Vector2, dir: Vector2, most: float, every: float) -
 
 			return d
 
-		d += stride
+		d += stride if _cell(at + dir * d) >= 0 else every   # outside the survey, the world's own reads at the caller's step
 
 	return -1.0
 
@@ -353,14 +353,14 @@ static func _upriver_run(town, at: Vector2, b: Vector2) -> Dictionary:
 	return {}
 
 
-# True when the water beside the walk (from `pos` on the heading `ang` and 15 degrees either side) is wider than any bridge: cross_span_m
+# True when the water beside the walk (from `pos` on the heading `ang`, and 30 and 60 degrees either side) is wider than any bridge: cross_span_m
 # and a survey cell's doubt either side (_crossing measures its banks within one cell). A cheap look before _crossing's 91 rays.
 static func _too_wide(town, pos: Vector2, ang: float) -> bool:
 	var rc: Dictionary = town.cfg.get("roads", {})
 	var most: float = float(rc.get("cross_span_m", 16.0)) + 2.0 * (maxf(_gcell, 1.0) if _on and not _grid.is_empty() else 1.0) + 1.0
 
-	for k in [-1.0, 0.0, 1.0]:
-		var dir: Vector2 = Vector2.from_angle(ang + deg_to_rad(15.0) * k)
+	for k in [-2.0, -1.0, 0.0, 1.0, 2.0]:   # re-review of #3102: narrows to the side of the walk, up to 60 degrees
+		var dir: Vector2 = Vector2.from_angle(ang + deg_to_rad(30.0) * k)
 		var s: float = _shore(town, pos, dir, float(rc.get("cross_search_m", 150.0)), 1.0)
 
 		if s < 0.0:
