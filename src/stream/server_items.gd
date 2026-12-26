@@ -202,6 +202,7 @@ var dug_at: Callable             # (peer, Vector3) after a dig changed the groun
 var dig_ground: Callable         # (centre, radius) -> bool: cut a hole in the ground and tell everyone (false: nothing changed); set by the server scene
 var trees_along: Callable       # (a, b, reach, near, done) -> Array of [chunk Vector2i, id int, along 0..1]: standing placer trees that near the straight line from a to b, from the flora chunks round `near` not yet in `done` (a surveyed road, as it goes); set by the server scene
 var trees_near: Callable        # (point, radius) -> Array of [chunk Vector2i, id int]: standing placer trees whose root is that close; set by the server scene
+var tree_roots_near: Callable  # (point, radius) -> Array of Vector3: where every placer tree grows (felled ones too, so the answer never changes); set by the server scene. A new rock keeps off them (ROCKS_PLAN.md 3.3; laptop 26 Dec 2026: trunks grew through boulders)
 var trees_near_cached: Callable # (point, radius) -> Array of [position, species name]: the same trees from chunks already made only, cheap (the hint triggers); unset = trees_near
 var hive_trees: Callable        # (point, radius) -> Array of [root Vector3, trunk radius m, height m, species name]: standing trees from flora chunks already made (wild hives, _lay_hives); unset: no wild hives
 var swarm_out: Callable         # (at: Vector3, peer, home: Vector3) -> animal id: an angry swarm after that player (server_bees.release); home Vector3.INF: its hive is gone
@@ -15422,6 +15423,7 @@ func _lay_out_boulders(cell: Vector2i, cell_m: float, reads: Dictionary = {}) ->
 	var laid: int = 0
 	var sizes: Dictionary = cfg.get("rock_sizes", {})
 	var built: Array = []   # what stands near the cell (built pieces and fires; never players), looked up once and only when a new rock needs it
+	var trunks: Array = []   # the trees near the cell (_trunks_near), looked up with it
 	var looked: bool = false
 
 	# Every try takes the same five draws whatever happens to it, and the boulder's key is its try, not its count: a try that the live water turns
@@ -15488,9 +15490,11 @@ func _lay_out_boulders(cell: Vector2i, cell_m: float, reads: Dictionary = {}) ->
 
 			if not looked:
 				looked = true
-				built = _built_near(Vector3((float(cell.x) + 0.5) * cell_m, y, (float(cell.y) + 0.5) * cell_m), cell_m * 0.75 + float(sizes.get("keep_clear_m", 4.0)) + 2.0)
+				var cell_mid: Vector3 = Vector3((float(cell.x) + 0.5) * cell_m, y, (float(cell.y) + 0.5) * cell_m)
+				built = _built_near(cell_mid, cell_m * 0.75 + float(sizes.get("keep_clear_m", 4.0)) + 2.0)
+				trunks = _trunks_near(cell_mid, cell_m * 0.75 + 8.0)   # a try lies within 0.75 cell of the middle; 8 m covers the biggest rock's radius and a trunk
 
-			if not _rock_field_clear(x, z, radius, float(sizes.get("keep_clear_m", 4.0)), built, []):
+			if not _rock_field_clear(x, z, radius, float(sizes.get("keep_clear_m", 4.0)), built, trunks):
 				continue
 
 		var row: Dictionary = {"radius": radius, "yaw": yaw}
@@ -15598,6 +15602,22 @@ static func _plain_rock_radius(exposure: float, size_draw: float, sizes: Diction
 
 
 # The positions of the built pieces and fires within `reach` of `at` (never players): what a newly laid rock keeps clear of (ROCKS_PLAN.md 3.3).
+# The trees within `reach` of `at` as rocks for _rock_field_clear's `taken` list ([x, z, keep]): a new rock never lies over a trunk. Every
+# tree the placer put there counts, felled or not, so the same cell is laid the same way after any felling (no rock appears where a tree was cut).
+const TREE_KEEP_M := 0.5   # a trunk and its root flare
+
+func _trunks_near(at: Vector3, reach: float) -> Array:
+	var out: Array = []
+
+	if not tree_roots_near.is_valid():
+		return out
+
+	for root in tree_roots_near.call(at, reach):
+		out.append([(root as Vector3).x, (root as Vector3).z, TREE_KEEP_M])
+
+	return out
+
+
 func _built_near(at: Vector3, reach: float) -> Array:
 	var out: Array = []
 
@@ -16268,6 +16288,7 @@ func _lay_out_rock_fields(cell: Vector2i, cell_m: float, reads: Dictionary) -> v
 func _rock_field_neighbours(mid: Vector2, h0: float, cell_m: float, cfg: Dictionary, built: Array, taken: Array, pieces: Array) -> void:
 	var reach: float = cell_m * 0.75 + float(cfg.get("keep_clear_m", 4.0)) + 3.0 + FIELD_SATELLITE_REACH_M   # a satellite lies up to that far past its cell
 	var talus_reach: float = cell_m * 0.75 + FIELD_SATELLITE_REACH_M + FLOOR_ROWS_REACH_M * FOOT_SKIRT_REACH + 1.0   # and its talus that far past it
+	taken.append_array(_trunks_near(Vector3(mid.x, h0, mid.y), talus_reach))   # no new rock over a tree's trunk (ROCKS_PLAN.md 3.3)
 
 	for id in _ids_near(Vector3(mid.x, h0, mid.y), talus_reach):   # the last world sync's grid (every second, after the scatter), so a few cells' ids
 		var it: Dictionary = _items.get(id, {})

@@ -199,6 +199,12 @@ func _init() -> void:
 	talus._chunk_worked({"scatter": 626262, "boulder": {"radius": 1.5, "total": 3000, "skirt": [0.0, 0.0, 0.0], "sv": 0}}, 0, 4, 10)
 	check(talus._rock_sizes.has(626262) and is_equal_approx(float(talus._rock_sizes[626262][0]), 1.5), "working a talus chunk records its rock's size")
 
+	# A new rock keeps off tree trunks (laptop 26 Dec 2026: trunks grew through boulders).
+	items.tree_roots_near = func(_p, _r): return [Vector3(10.0, 5.0, 10.0)]
+	var trunks: Array = items._trunks_near(Vector3.ZERO, 50.0)
+	check(not items._rock_field_clear(10.6, 10.0, 0.5, 4.0, [], trunks) and items._rock_field_clear(11.2, 10.0, 0.5, 4.0, [], trunks), "a new rock is not laid over a trunk, and is laid just past one")
+	items.tree_roots_near = Callable()
+
 	# A new rock keeps clear of what is built; a worked one stays.
 	items.resource_context = null
 
