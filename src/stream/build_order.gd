@@ -69,3 +69,9 @@ static func works_prio(town, t: Dictionary, job: Dictionary) -> void:
 
 	if wc.has("prio"):
 		job["prio"] = int(wc["prio"]) - (5 if kind == "lot" else 0)
+
+
+# An early works' build or lot order (works.<w>.early: the day-2 yard smithy and its smelter). Its loose stone is gathered by hand and its
+# logs come from the centre clearing, as the camp's (Lane A 13dca56b: no stone for sale, the smithy waited all day 3).
+static func early(town, job: Dictionary) -> bool:
+	return str(job.get("kind", "")) in ["build", "lot"] and bool(town.cfg.get("works", {}).get(str(job.get("works", "")), {}).get("early", false))

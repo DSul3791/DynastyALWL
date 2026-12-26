@@ -2678,6 +2678,10 @@ func _test_smithy_day2() -> void:
 	var before_mill: bool = late.has("blacksmith")
 	TownScript.BuildOrder.smithy_sites(town, late, false)
 	check(not before_mill and late.has("blacksmith"), "no early flag: the smithy waits for the sawmill, as before")
+	var smithy_job: Dictionary = {"kind": "build", "works": "blacksmith"}
+	town.cfg["works"]["blacksmith"]["early"] = true
+	check(TownScript.BuildOrder.early(town, smithy_job) and town._hand_gathered(smithy_job, "stone") and not town._hand_gathered({"kind": "build", "works": "town_hall"}, "stone"),
+		"the day-2 smithy's loose stone is gathered by hand, as the camp's; the hall's is not (Lane A 13dca56b: no stone for sale)")
 
 
 # The starter-town list (Dave 24 Dec 2026, TOWN_PLAN_REVIEW.md problem 8; coordinator picks): the ladder read from town_list.

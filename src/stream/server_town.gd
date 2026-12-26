@@ -5598,7 +5598,7 @@ func _hand_gathered(job: Dictionary, item: String) -> bool:
 	if str(job.get("kind", "")) == "farm" and (cfg.get("farm", {}).get("bees", {}).get("gather", []) as Array).has(item):
 		return false
 
-	return (cfg.get("gather_goods", []) as Array).has(item) or (bool(job.get("camp", false)) and (cfg.get("camp", {}).get("gather", []) as Array).has(item))
+	return (cfg.get("gather_goods", []) as Array).has(item) or ((bool(job.get("camp", false)) or BuildOrder.early(self, job)) and (cfg.get("camp", {}).get("gather", []) as Array).has(item))   # the day-2 smithy's stone too (Lane A 13dca56b)
 
 
 # Whether a worker on `job` found no `item` within reach today (_gather_hand): then nobody is sent again until tomorrow.
@@ -5653,7 +5653,7 @@ func _build_take(t: Dictionary, job: Dictionary, item: String, want: int, depth:
 			if int(items.crew_pile_take(int(y["piles"].get(kind, -1)), str(t["id"]), 1)[1]) > 0:
 				return int(cfg.get("works", {}).get("sawmill", {}).get("lumber_a_log", 6)) if item == "lumber" else 1   # a log of any kind off the yard's piles
 
-		if item == "log" and bool(job.get("camp", false)) and t.has("centre"):   # the camp before the haul: a log the centre clearing felled (Lane A #2738)
+		if item == "log" and (bool(job.get("camp", false)) or BuildOrder.early(self, job)) and t.has("centre"):   # the camp before the haul: a log the centre clearing felled (Lane A #2738)
 			var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
 			var loose: Array = items.crew_take_logs(_v3(stone), float(cfg.get("startup", {}).get("clear_m", 40.0)), 1)
 
