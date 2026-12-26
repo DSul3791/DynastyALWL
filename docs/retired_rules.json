@@ -1,6 +1,7 @@
 {
 	"note": "Old rules Dave replaced. Each phrase must not appear in an active file (tools/check_rulings.py): when a ruling in docs/RULINGS.md replaces an older one, add the older rule's telltale phrase here and remove it from every active file in the same PR. Lower case; matched without case.",
 	"retired": [
+		{"phrase": "a short rest at noon", "replaced_by": "R-NPC-EXERTION", "since": "2026-12-26"},
 		{"phrase": "only shelter dries", "replaced_by": "R-SURV-DRY-OPEN", "since": "2026-12-25"},
 		{"phrase": "only shelter and fire dry you", "replaced_by": "R-SURV-DRY-OPEN", "since": "2026-12-25"},
 		{"phrase": "with no rain you stay wet", "replaced_by": "R-SURV-DRY-OPEN", "since": "2026-12-25"},
