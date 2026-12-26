@@ -869,7 +869,7 @@ func _grow_staff(t: Dictionary) -> void:
 		row.erase("name")   # a new face: a name from worker_names
 
 		if int(t["funds_copper"]) < (_wages_paid_a_day(t) + _day_wage(row)) * int(gc.get("hire_days", 5)):
-			return
+			continue   # G4 sim 24 Dec: a return here also skipped the settler hire below, every pay day the backlog hire was short of funds
 
 		var rec: Dictionary = _hire(t, row)
 		t["last_hire_s"] = _now()
@@ -884,7 +884,7 @@ func _grow_staff(t: Dictionary) -> void:
 
 
 # Growth past the hamlet (TOWN_GROWTH_PAST_HAMLET_PLAN.md rule 7): no backlog hire today, but a bed was free on expand.settler_days pay days
-# and the next stage needs residents: Tom hires one worker for the room alone, when the funds hold growth.hire_days of wages with him.
+# and the next stage needs residents: Tom hires one worker for the room alone, when the funds hold expand.settler_hire_days of wages with him (3; backlog hires keep growth.hire_days 5).
 func _settler_hire(t: Dictionary) -> void:
 	if not growth.settler_due(t, _beds_free(t) > 0):
 		return
@@ -897,7 +897,7 @@ func _settler_hire(t: Dictionary) -> void:
 	var row: Dictionary = (rows.back() as Dictionary).duplicate()
 	row.erase("name")   # a new face
 
-	if int(t["funds_copper"]) < (_wages_paid_a_day(t) + _day_wage(row)) * int(cfg.get("growth", {}).get("hire_days", 5)):
+	if int(t["funds_copper"]) < (_wages_paid_a_day(t) + _day_wage(row)) * int(cfg.get("expand", {}).get("settler_hire_days", cfg.get("growth", {}).get("hire_days", 5))):
 		return
 
 	var rec: Dictionary = _hire(t, row)
