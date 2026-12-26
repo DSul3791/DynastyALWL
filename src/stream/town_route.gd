@@ -353,21 +353,21 @@ static func _upriver_run(town, at: Vector2, b: Vector2) -> Dictionary:
 	return {}
 
 
-# True when the water beside the walk (from `pos` on the heading `ang`, and 30 and 60 degrees either side) is wider than any bridge: cross_span_m
+# True when the water beside the walk (from `pos` on the heading `ang` and 15 degrees either side) is wider than any bridge: cross_span_m
 # and a survey cell's doubt either side (_crossing measures its banks within one cell). A cheap look before _crossing's 91 rays.
+# shortcut: a narrows shorter than two walk steps and off these rays is passed (gate review of 9bce8a9d). Rays at 60 degrees were tried
+# (#3109): they met small side streams, the walk took their crossings and the plan took 1 s again (Lane A 3eadbc73, 3ebab63f).
 static func _too_wide(town, pos: Vector2, ang: float) -> bool:
 	var rc: Dictionary = town.cfg.get("roads", {})
 	var most: float = float(rc.get("cross_span_m", 16.0)) + 2.0 * (maxf(_gcell, 1.0) if _on and not _grid.is_empty() else 1.0) + 1.0
-	var seen: bool = false   # a ray found water
 
-	for k in [-2.0, -1.0, 0.0, 1.0, 2.0]:   # re-review of #3102: narrows to the side of the walk, up to 60 degrees
-		var dir: Vector2 = Vector2.from_angle(ang + deg_to_rad(30.0) * k)
+	for k in [-1.0, 0.0, 1.0]:
+		var dir: Vector2 = Vector2.from_angle(ang + deg_to_rad(15.0) * k)
 		var s: float = _shore(town, pos, dir, float(rc.get("cross_search_m", 150.0)), 1.0)
 
 		if s < 0.0:
-			continue   # no water on this ray (Lane A 3eadbc73: a side ray that missed the river let every _crossing run again)
+			return false
 
-		seen = true
 		var e: float = s
 
 		while e - s <= most and wet(town, pos + dir * e):
@@ -376,7 +376,7 @@ static func _too_wide(town, pos: Vector2, ang: float) -> bool:
 		if e - s <= most:
 			return false
 
-	return seen
+	return true
 
 
 # The water surface at `wet_p` (ground + depth), or the ground at `dry_p` when `wet_p` is dry.
