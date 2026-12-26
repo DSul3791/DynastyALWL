@@ -1732,6 +1732,20 @@ func _test_keeper_sale() -> void:
 		var sm_bench: Vector3 = town.stand_spot(town.staff[sm_id])
 		check(sm_bench.is_equal_approx(town._bench_seat(t2, town.staff[sm_id])) and Vector2(sm_bench.x, sm_bench.z).length() < 4.5,
 			"with the camp set and no hall standing, he sits on a camp bench by the fire, not in the field (%s)" % str(sm_bench))
+		var sm_npc: Dictionary = {"id": sm_id, "pos": sm_bench}
+		var no_bench: Dictionary = town._plan_of(sm_npc)
+		t2["camp"] = {"state": "built", "benches": [[0.0, 3.5], [-3.5, 0.0], [0.0, -3.5], [3.5, 0.0]]}
+		var on_bench: Vector3 = town.stand_spot(town.staff[sm_id])
+		sm_npc["pos"] = on_bench
+		var sat: Dictionary = town._plan_of(sm_npc)
+		var near_bench: float = INF
+
+		for bn in t2["camp"]["benches"]:
+			near_bench = minf(near_bench, Vector2(on_bench.x, on_bench.z).distance_to(Vector2(float(bn[0]), float(bn[1]))))
+
+		check(not bool(no_bench.get("sit", false)) and (not sat.has("face") or bool(sat.get("sit", false))) and near_bench < 0.6,
+			"no bench built yet: he does not sit; once built, his seat is on a bench where it was laid and he sits there (%s / %s, %.2f m)" % [str(no_bench), str(sat), near_bench])
+		t2.erase("camp")
 		t2["town_hall"] = {"state": "built"}
 		var sm_hall: Vector3 = town.stand_spot(town.staff[sm_id])
 		check(Vector2(sm_hall.x, sm_hall.z).distance_to(Vector2(0.0, 2.5)) < 0.1, "once the hall stands, he stands by the hall again (%s)" % str(sm_hall))

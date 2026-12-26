@@ -710,7 +710,7 @@ func set_hall(t: Dictionary, pos: Vector3) -> String:
 	if npcs != null:
 		for id in t["staff"]:
 			if npcs.npcs.has(str(id)):
-				npcs.npcs[str(id)]["home"] = stand_spot(staff[str(id)])   # the staff now stand by the hall, not the flag
+				npcs.npcs[str(id)]["home"] = stand_spot(staff[str(id)])   # the staff now stand at the camp, then by the hall, not the flag
 
 	return "%s town hall set. %s" % [t["name"], plan_said]
 
@@ -1533,7 +1533,7 @@ func pay_in(x: float, z: float, copper: int, line: String) -> String:
 	return str(best.get("name", ""))
 
 
-# A staff member's own place by the hall: its role's offset, workers side by side.
+# A staff member's own place: his camp bench seat until the hall stands (TownCamp.camp_days), then by the hall: its role's offset, workers side by side.
 func stand_spot(rec: Dictionary) -> Vector3:
 	var t: Dictionary = town_of(str(rec["town"]))
 
@@ -1671,8 +1671,8 @@ func _camp_pack_up(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionar
 func fire_spot(rec: Dictionary) -> Vector3:
 	var t: Dictionary = town_of(str(rec["town"]))
 
-	if t.is_empty() or not t.has("centre"):
-		return stand_spot(rec)
+	if t.is_empty() or not t.has("centre") or TownCamp.camp_seats(t):
+		return stand_spot(rec)   # no centre: the stand spot; the camp's benches built: his bench seat (Dave 26 Dec 2026)
 
 	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
 	var slot: int = int(rec.get("slot", 0))
@@ -1777,7 +1777,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		TownEvening.sat_down(self, t_home, rec, false)   # no inn yet, or a fire pick (R0): the evening at the town fire, no drink from the inn shelf
 		var tt: Dictionary = town_of(str(rec["town"]))
 		var mid: Vector2 = Vector2(float(tt["centre"]["stone"][0]), float(tt["centre"]["stone"][1])) if tt.has("centre") else Vector2(float(tt["x"]), float(tt["z"]))
-		return {"face": Vector3(mid.x, seat.y, mid.y), "work": false}   # a meal at the fire, or a day off spent awake by it
+		return {"face": Vector3(mid.x, seat.y, mid.y), "work": false, "sit": TownCamp.camp_seats(tt)}   # a meal at the fire, or a day off spent awake by it (on his bench)
 
 	if not evening_seats.is_empty():
 		TownEvening.leave_seat(self, town_of(str(rec["town"])), str(rec["id"]))   # on shift: the inn seat is free again
@@ -1911,7 +1911,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		return {"face": temple.keeper_face(t, spot), "work": false}   # behind the altar, facing the door
 
 	if TownCamp.camp_days(t):
-		return {"face": _v3(Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))), "sit": true, "work": false}   # on the camp bench, facing the fire
+		return {"face": _v3(Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))), "sit": TownCamp.camp_seats(t), "work": false}   # at the camp fire; on his bench once the benches stand
 
 	var face: Vector2 = Vector2(float(t["hall"]["x"]), float(t["hall"]["z"])) if t["hall"] != null else Vector2(float(t["x"]), float(t["z"]))
 	return {"face": Vector3(face.x, spot.y, face.y), "work": false}
@@ -8829,55 +8829,8 @@ func _plan_startup(t: Dictionary) -> void:
 	jobs.append({"id": "%s_haul0" % t["id"], "kind": "haul", "name": "the centre's logs to the yard", "stops": stops, "i": 0, "prio": 2, "after": ["%s_clear0" % t["id"]]})
 	_order_ready(jobs.back())
 	t["jobs"] = jobs
-	_plan_camp(t)
+	TownCamp._plan_camp(self, t)
 	_log(t, "Pax: first the stone tools to sell, then the centre paths, the trees cleared %d m round the founding stone and their logs hauled to the yard" % int(r))
-
-
-# The town camp (Dave 21 Dec 2026: "Start by placing a campfire and have the workers put firewood and sticks and logs in the campfire and always
-# keep enough fuel in the fire to keep it going for a couple of days Then build some seats chairs and benches around the fire and in the beginning
-# before they have an in they can put bedrolls around the fire... Once they get INN set up they can pick up the bedrolls but leave the bonfire
-# And they could put the pavilion over top of the bonfire"; "then when we are ready we can put a founding stone right next to the pavilion").
-# The fire at the centre point (where the pavilion goes) and camp.benches Log benches round it; the beds are each staff member's own Bedroll,
-# laid out at his camp ring spot (_camp_night). One build order (works "camp") fills the sites from town stock; it does not wait for the
-# roads. Thread picks, open to Dave: the counts, the distances.
-func _plan_camp(t: Dictionary) -> void:
-	var cc: Dictionary = cfg.get("camp", {})
-
-	if cc.is_empty() or items == null:
-		return
-
-	var mid: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
-	var rows: Array = []
-	var want: Array = [["campfire", mid, 0]]
-	var n_b: int = int(cc.get("benches", 4))
-
-	for k in n_b:
-		var a: float = TAU * float(k) / float(maxi(n_b, 1)) + 0.4
-		want.append(["log_bench", mid + Vector2.from_angle(a) * float(cc.get("bench_m", 3.5)), int(round(rad_to_deg(-a - PI * 0.5)))])   # each bench side-on to the fire
-
-	for w in want:
-		var got: Dictionary = {}
-		var at: Vector2 = w[1]
-
-		for nudge in [Vector2.ZERO, Vector2(1.5, 0.0), Vector2(-1.5, 0.0), Vector2(0.0, 1.5), Vector2(0.0, -1.5)]:   # a tree in the way (Lane A #2738): a step aside
-			at = (w[1] as Vector2) + nudge
-			got = items.crew_place_site(str(w[0]), _v3(at), int(w[2]), str(t["id"]))
-
-			if got.has("id") or str(w[0]) == "campfire":
-				break
-
-		if got.has("id"):
-			rows.append([int(got["id"]), at.x, at.y, float(got.get("y", 0.0))])
-		else:
-			_log(t, "Pax could not lay the camp's %s: %s" % [str(w[0]), str(got.get("why", "refused"))])
-
-	if rows.is_empty():
-		return
-
-	var first: Array = rows.pop_front()
-	t["camp"] = {"state": "placing"}
-	t["jobs"].append({"id": "%s_camp" % t["id"], "kind": "build", "works": "camp", "camp": true, "name": "the town camp", "state": "open", "workers": [], "after": [],
-		"prio": -20, "site": int(first[0]), "at": [float(first[1]), float(first[2])], "y": float(first[3]), "sites": rows, "stock": {}, "spare": {}})
 
 
 # The town fire's fuel (Dave 21 Dec 2026: "always keep enough fuel in the fire to keep it going for a couple of days"): when the fire near the
