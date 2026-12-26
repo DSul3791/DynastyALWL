@@ -9,6 +9,15 @@ static var _on: bool = false        # points many times (A* clearances, bank wal
 static var timed_out: bool = false   # the last _route call stopped at roads.plan_ms (its caller surveys the ground and plans again later)
 static var _cap: bool = false
 static var _t0: int = 0
+static var _gx0: float = 0.0       # the running call's survey, read once at begin (review of #3102: Lane A 9a4ff648, the plan from a
+static var _gz0: float = 0.0       # survey took 1206 ms with only 5054 raw reads; each cell look read five dictionary keys)
+static var _gcell: float = 1.0
+static var _gnx: int = 0
+static var _gnz: int = 0
+static var _gwet: PackedByteArray = PackedByteArray()
+static var _gh: PackedFloat32Array = PackedFloat32Array()
+static var cell_looks: int = 0     # survey cell looks since the last begin (the probe prints them)
+static var parts_us: Dictionary = {}   # time in _detour, _crossing and _upriver since the last begin, µs (the probe prints it)
 static var reads: int = 0           # raw water reads and their time since the last begin (the probe prints them)
 static var read_us: int = 0
 
@@ -16,6 +25,18 @@ static var read_us: int = 0
 static func begin(grid: Dictionary = {}, cap: bool = false) -> void:
 	_grid = grid
 	_cap = cap and grid.is_empty()
+	cell_looks = 0
+	parts_us = {"detour": 0, "crossing": 0, "upriver": 0}
+
+	if not grid.is_empty():
+		_gx0 = float(grid["x0"])
+		_gz0 = float(grid["z0"])
+		_gcell = float(grid["cell"])
+		_gnx = int(grid["nx"])
+		_gnz = int(grid["nz"])
+		_gwet = grid["wet"]
+		_gh = grid["h"]
+
 	_t0 = Time.get_ticks_msec()
 	timed_out = false
 	_memo = {}
@@ -36,6 +57,8 @@ static func end() -> void:
 	_grid = {}
 	_memo = {}
 	_on = false
+	_gwet = PackedByteArray()
+	_gh = PackedFloat32Array()
 
 
 # ServerTown._wet: water deeper than 5 cm at p: the survey's nearest cell when the running _route call has one and p is inside it.
@@ -46,7 +69,7 @@ static func wet(town, p: Vector2) -> bool:
 	var k: int = _cell(p)
 
 	if k >= 0:
-		return (_grid["wet"] as PackedByteArray)[k] == 1
+		return _gwet[k] == 1
 
 	return wet_exact(town, p)
 
@@ -100,7 +123,7 @@ static func _past_water(town, at: Vector2, b: Vector2, c: Dictionary) -> bool:
 	var d: float = 1.0
 
 	while d < at.distance_to(b):
-		if town._wet(at + dir * d):
+		if wet(town, at + dir * d):
 			return ((c["b"] as Vector2) - at).dot(dir) > d
 
 		d += 1.0
@@ -115,6 +138,13 @@ static func _past_water(town, at: Vector2, b: Vector2, c: Dictionary) -> bool:
 # water_clear_m, the water no faster than the stone bridge takes. Score: span + 2 x deepest + 0.2 x the walk along the bank; lowest wins.
 # {"a": near bank, "b": far bank, "span", "deep", "flow"} or {}.
 static func _crossing(town, at: Vector2, b: Vector2) -> Dictionary:
+	var t0: int = Time.get_ticks_usec()
+	var out: Dictionary = _crossing_run(town, at, b)
+	parts_us["crossing"] = int(parts_us.get("crossing", 0)) + Time.get_ticks_usec() - t0
+	return out
+
+
+static func _crossing_run(town, at: Vector2, b: Vector2) -> Dictionary:
 	var rc: Dictionary = town.cfg.get("roads", {})
 	var search: float = float(rc.get("cross_search_m", 150.0))
 	var span_most: float = float(rc.get("cross_span_m", 16.0))
@@ -131,7 +161,7 @@ static func _crossing(town, at: Vector2, b: Vector2) -> Dictionary:
 		var d: float = 1.0
 
 		while d <= search:
-			if town._wet(at + dir * d):
+			if wet(town, at + dir * d):
 				shore = d
 				break
 
@@ -161,7 +191,7 @@ static func _crossing(town, at: Vector2, b: Vector2) -> Dictionary:
 			while e <= land * 2.0 + span_most + 1.0:
 				var p: Vector2 = near + cdir * e
 
-				if town._wet(p):
+				if wet(town, p):
 					if wet_from < 0.0:
 						wet_from = e
 
@@ -189,7 +219,7 @@ static func _crossing(town, at: Vector2, b: Vector2) -> Dictionary:
 			var dry: bool = true
 
 			for s in [clear / 3.0, clear * 2.0 / 3.0, clear]:
-				dry = dry and not town._wet(far + cdir * s)
+				dry = dry and not wet(town, far + cdir * s)
 
 			if not dry or near.distance_to(far) > float(rc.get("cross_deck_most", 20.0)):
 				continue
@@ -246,7 +276,7 @@ static func _first_wet(town, at: Vector2, b: Vector2, all_way: bool = false, eve
 	var d: float = every
 
 	while d <= (at.distance_to(b) if all_way else minf(at.distance_to(b), float(town.cfg.get("roads", {}).get("cross_search_m", 150.0)))):
-		if town._wet(at + dir * d):
+		if wet(town, at + dir * d):
 			return at + dir * d
 
 		d += every
@@ -260,6 +290,13 @@ static func _first_wet(town, at: Vector2, b: Vector2, all_way: bool = false, eve
 # beside the walk (the far bank on the water's side). At most roads.river_follow_m. {"pts": the bank points, "c": the crossing}, {"pts"} when the way to b is clear of
 # water (the walk went round the water's end), or {} (none found: the caller goes round or the road ends).
 static func _upriver(town, at: Vector2, b: Vector2) -> Dictionary:
+	var t0: int = Time.get_ticks_usec()
+	var out: Dictionary = _upriver_run(town, at, b)
+	parts_us["upriver"] = int(parts_us.get("upriver", 0)) + Time.get_ticks_usec() - t0
+	return out
+
+
+static func _upriver_run(town, at: Vector2, b: Vector2) -> Dictionary:
 	var rc: Dictionary = town.cfg.get("roads", {})
 	var step: float = float(rc.get("step_m", 25.0))
 	var clear: float = float(rc.get("water_clear_m", 15.0))
@@ -288,7 +325,7 @@ static func _upriver(town, at: Vector2, b: Vector2) -> Dictionary:
 			var ang: float = heading + side * deg_to_rad(90.0 - 15.0 * float(j))
 			var nxt: Vector2 = pos + Vector2.from_angle(ang) * step
 
-			if town._wet(nxt) or not _dry_way(town, pos, nxt) or town._water_gap(nxt, clear) < clear:   # dry every 5 m: no stream slips under
+			if wet(town, nxt) or not _dry_way(town, pos, nxt) or town._water_gap(nxt, clear) < clear:   # dry every 5 m: no stream slips under
 				continue
 
 			pos = nxt
@@ -315,7 +352,7 @@ static func _upriver(town, at: Vector2, b: Vector2) -> Dictionary:
 
 # The water surface at `wet_p` (ground + depth), or the ground at `dry_p` when `wet_p` is dry.
 static func _level(town, wet_p: Vector2, dry_p: Vector2) -> float:
-	return height(town, wet_p) + float(town.water_depth.call(town._v3(wet_p))) if town._wet(wet_p) else height(town, dry_p)
+	return height(town, wet_p) + float(town.water_depth.call(town._v3(wet_p))) if wet(town, wet_p) else height(town, dry_p)
 
 
 # The ground at p: from the survey the running _route call reads (its nearest cell), else the ground's own read.
@@ -323,7 +360,7 @@ static func height(town, p: Vector2) -> float:
 	var k: int = _cell(p)
 
 	if k >= 0:
-		return float((_grid["h"] as PackedFloat32Array)[k])
+		return _gh[k]
 
 	return float(town.ground_height.call(p.x, p.y)) if town.ground_height.is_valid() else 0.0
 
@@ -335,6 +372,13 @@ static func height(town, p: Vector2) -> float:
 # all its searches (ServerTown._detour_left: the tick's cost). A step's cost: its length, x 2 over the 1 in max_slope_in slope. The points after `at`
 # up to `b`, or [] (no way round: the road crosses).
 static func _detour(town, at: Vector2, b: Vector2, to_water: bool) -> Array:
+	var t0: int = Time.get_ticks_usec()
+	var out: Array = _detour_run(town, at, b, to_water)
+	parts_us["detour"] = int(parts_us.get("detour", 0)) + Time.get_ticks_usec() - t0
+	return out
+
+
+static func _detour_run(town, at: Vector2, b: Vector2, to_water: bool) -> Array:
 	var rc: Dictionary = town.cfg.get("roads", {})
 	var step: float = float(rc.get("step_m", 25.0))
 	var clear: float = float(rc.get("water_clear_m", 15.0))
@@ -383,12 +427,12 @@ static func _detour(town, at: Vector2, b: Vector2, to_water: bool) -> Array:
 
 				if not ok.has(n):
 					town._detour_left -= 1
-					var free: bool = not town._wet(np)
+					var free: bool = not wet(town, np)
 					var by_end: bool = np.distance_to(at) <= clear + step or (to_water and np.distance_to(b) <= clear + step)
 
 					if free and not by_end:
 						for k in 8:
-							free = free and not town._wet(np + Vector2.from_angle(TAU * float(k) / 8.0) * clear)
+							free = free and not wet(town, np + Vector2.from_angle(TAU * float(k) / 8.0) * clear)
 
 					ok[n] = free
 
@@ -412,7 +456,7 @@ static func _dry_way(town, a: Vector2, b: Vector2) -> bool:
 	var n: int = maxi(ceili(a.distance_to(b) / 5.0), 1)
 
 	for i in range(1, n):
-		if town._wet(a.lerp(b, float(i) / float(n))):
+		if wet(town, a.lerp(b, float(i) / float(n))):
 			return false
 
 	return true
@@ -489,13 +533,14 @@ static func _cell(p: Vector2) -> int:
 	if not _on or _grid.is_empty():
 		return -1
 
-	var i: int = roundi((p.x - float(_grid["x0"])) / float(_grid["cell"]))
-	var j: int = roundi((p.y - float(_grid["z0"])) / float(_grid["cell"]))
+	var i: int = roundi((p.x - _gx0) / _gcell)
+	var j: int = roundi((p.y - _gz0) / _gcell)
 
-	if i < 0 or j < 0 or i >= int(_grid["nx"]) or j >= int(_grid["nz"]):
+	if i < 0 or j < 0 or i >= _gnx or j >= _gnz:
 		return -1
 
-	return j * int(_grid["nx"]) + i
+	cell_looks += 1
+	return j * _gnx + i
 
 
 # Pax surveys a road's ground before he plans it (R-NPC-TOWN-ROADS: "its ok to have pax survey the potential road first"; review of #3102:
