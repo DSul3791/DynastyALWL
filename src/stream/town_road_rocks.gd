@@ -1,0 +1,152 @@
+extends RefCounted
+# Rocks on a town road (R-NPC-TOWN-ROAD-CLEAR, Dave 26 Dec 2026: "road workers should be using a pickaxe to clear any rocks/boulders that are in the
+# middle of roads and if they respawn then they should mine them again"; "anything the get for clearing the roads goes to the town stores").
+# A road or path order's crew mines each boulder within roads.rock_m of the lane before it works the station there: the worker walks to the
+# rock and strikes it with his own pickaxe (tools.main.rocks: the workers carry a pick), one blow a step by the player's rules (crew_mine). The
+# stones go in the order's pack and to the yard (the town stores) when it is full or the rock is gone. Each morning (day) Pax looks along a few
+# finished road pieces (roads.rock_checks); a rock on one gets a small order of its own ("rocks_only", a spur road order: no road stage waits
+# on it), worked the same way. All static: the town (ServerTown) is passed in. server_town.gd calls busy, spot and day in one line each.
+
+
+# True while this step of the road or path order goes to a rock on the road or to the yard with the stones; the station then waits.
+static func busy(town, t: Dictionary, job: Dictionary, seg: Dictionary) -> bool:
+	if bool(job.get("deliver", false)):
+		return _held(job)   # the pack is on its way to the yard
+
+	var rc: Dictionary = town.cfg.get("roads", {})
+	var only: bool = bool(job.get("rocks_only", false))
+	var tool_id: String = town._hand_tool(town._step_hand(job), "rocks")
+
+	if not job.has("rock"):
+		if not only and int(job.get("rock_look", -1)) == int(job["i"]):
+			return false   # this station was looked along: no rock on it
+
+		var found: Dictionary = town.items.crew_mine_find(_stretch(job, seg), float(job.get("reach", rc.get("rock_m", 2.0))), tool_id)
+
+		if found.has("wait") and int(job.get("rock_wait", 0)) < int(rc.get("rock_waits", 30)):
+			job["rock_wait"] = int(job.get("rock_wait", 0)) + 1
+			return _held(job)   # the rocks round the station are not laid out yet (no player near)
+
+		job.erase("rock_wait")
+
+		if found.has("pos"):
+			job["rock"] = [found["pos"].x, found["pos"].y, found["pos"].z]
+			return _held(job)
+
+		job["rock_look"] = int(job["i"])
+
+		if not (job.get("pack", {}) as Dictionary).is_empty():
+			_to_stores(town, job)
+			return _held(job)
+
+		if only:
+			town._finish(t, job, "Pax: %s is clear of rocks" % str(job.get("name", "the road")) if not found.has("no_tool") else "Pax: no pickaxe to clear the rock on %s" % str(job.get("name", "the road")))
+			return true
+
+		return false   # no rock on the station, or no pick in hand (the path patch then goes round the rock, as before)
+
+	var rock: Vector3 = Vector3(float(job["rock"][0]), float(job["rock"][1]), float(job["rock"][2]))
+	var got: Dictionary = town.items.crew_mine({"a": rock, "b": rock}, float(town.cfg.get("mining", {}).get("hit_m", 0.5)), tool_id)   # one blow with his own pick
+
+	if got.has("wait"):
+		return _held(job)
+
+	if got.is_empty() or got.has("no_tool"):
+		job.erase("rock")   # the rock is gone (or his pick broke): look along the station again
+		job.erase("rock_look")
+		return _held(job)
+
+	town._wear(t, job, float(town.cfg.get("tools", {}).get("uses_a_step", {}).get("rocks", 1.0)), "pick")   # the blow landed: it wears the pick
+
+	if not (got.get("goods", []) as Array).is_empty():
+		town._mine_goods(job, got)
+
+		if town._pack_total(job) >= town._pack_size(job):
+			_to_stores(town, job)
+
+	return _held(job)
+
+
+# Where the crew works while a rock or the pack is the work (work_spot): the yard's goods, else the rock, else `at` (the station).
+static func spot(town, t: Dictionary, job: Dictionary, at: Vector2) -> Vector2:
+	if bool(job.get("deliver", false)):
+		var g: Vector3 = town._goods_spot(t["yard"], 0)
+		return Vector2(g.x, g.z)
+
+	if job.has("rock"):
+		return Vector2(float(job["rock"][0]), float(job["rock"][2]))
+
+	return at
+
+
+# Each morning (_routines): Pax looks along roads.rock_checks finished road pieces in turn; a rock on one gets a rocks_only order. One such
+# order at a time; a done one is dropped first.
+static func day(town, t: Dictionary) -> void:
+	var rc: Dictionary = town.cfg.get("roads", {})
+	var jobs: Array = t.get("jobs", [])
+
+	for j in jobs.duplicate():
+		if bool(j.get("rocks_only", false)) and str(j.get("state", "")) == "done":
+			jobs.erase(j)
+
+	if t.get("yard", null) == null or jobs.any(func(j): return bool(j.get("rocks_only", false))):
+		return
+
+	var done: Array = jobs.filter(func(j): return str(j.get("kind", "")) == "road" and str(j.get("state", "")) == "done")
+
+	if done.is_empty():
+		return
+
+	var pick: String = str(town.cfg.get("tools", {}).get("start", {}).get("pick", "stone_pickaxe"))   # a look only: any pick finds the rock
+	var k: int = int(t.get("rock_check", 0))
+
+	for _n in mini(int(rc.get("rock_checks", 8)), done.size()):
+		var piece: Dictionary = done[k % done.size()]
+		k += 1
+		var reach: float = float(rc.get("rock_m", 2.0)) + _lanes_m(piece)
+
+		if not town.items.crew_mine_find(town._seg(piece), reach, pick).has("pos"):
+			continue   # no rock on it, or its rocks are not laid out (no player near): looked at again on its next turn
+
+		jobs.append({"id": "%s_rocks" % str(piece["id"]), "kind": "road", "name": str(piece.get("name", "the road")), "a": piece["a"], "b": piece["b"], "n": 1, "i": 0,
+			"prio": int(piece.get("prio", 400)), "spur": true, "rocks_only": true, "reach": reach})
+		town._log(t, "Pax: a rock lies on %s; the road crew mines it" % str(piece.get("name", "the road")))
+		break
+
+	t["rock_check"] = k
+	town._dirty = true
+
+
+# The pack to the yard: the town stores (Dave 26 Dec 2026), never a drop-off site.
+static func _to_stores(town, job: Dictionary) -> void:
+	town._to_yard(job)
+	job.erase("deliver_to")
+
+
+# A step spent on the rocks: the station's tries start again after it.
+static func _held(job: Dictionary) -> bool:
+	job["tries"] = 0
+	return true
+
+
+# The part of the lane this station covers (half a station each way); the whole piece for a one-station order.
+static func _stretch(job: Dictionary, seg: Dictionary) -> Dictionary:
+	var n: int = int(job.get("n", 1))
+
+	if n <= 1:
+		return seg
+
+	var k: float = floorf(float(job["i"]) / float((job.get("lanes", [0.0]) as Array).size()))
+	var a: Vector3 = seg["a"]
+	var b: Vector3 = seg["b"]
+	return {"a": a.lerp(b, clampf((k - 0.5) / float(n - 1), 0.0, 1.0)), "b": a.lerp(b, clampf((k + 0.5) / float(n - 1), 0.0, 1.0))}
+
+
+# The farthest lane line from the centre of a road piece (a main road has two lanes), 0 for one lane.
+static func _lanes_m(piece: Dictionary) -> float:
+	var most: float = 0.0
+
+	for side in piece.get("lanes", [0.0]):
+		most = maxf(most, absf(float(side)))
+
+	return most

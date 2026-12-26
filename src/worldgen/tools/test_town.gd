@@ -4670,6 +4670,51 @@ func _init() -> void:
 
 	check(int(two_road["i"]) == 2 and is_equal_approx(hoe_uses.call(w), w_was - 0.25) and is_equal_approx(hoe_uses.call(town.staff["rw2"]), 99.75),
 		"two road stations with two workers: each one's hoe wears 0.25, in turn (%s)" % str(town.staff["rw2"]["tools"]))
+	# R-NPC-TOWN-ROAD-CLEAR (Dave 26 Dec 2026): a rock on the road is mined first with the worker's own pick, a blow a step; the stones go to the yard
+	# (the town stores); then the station. A rock back on a finished piece gets a rocks_only order that no road stage waits on.
+	var rr = preload("res://src/stream/town_road_rocks.gd")
+	var st_items = town.items
+	var rk_items: FakeItems = FakeItems.new()
+	town.items = rk_items
+	rk_items.rock_stones = 4
+	town.staff["rk_w"] = {"id": "rk_w", "town": "rkt", "role": "worker", "name": "Rok", "tools": [{"id": "stone_pickaxe", "class": "pick", "uses": 100.0}, {"id": "wooden_hoe", "class": "hoe", "uses": 100.0}]}
+	var rk_t: Dictionary = {"id": "rkt", "jobs": [], "log": [], "staff": ["rk_w"], "yard": {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": [], "piles": {}}}
+	var rk_road: Dictionary = {"id": "rk_road", "kind": "road", "workers": ["rk_w"], "a": [20095.0, 5005.0], "b": [20105.0, 5005.0], "n": 5, "i": 0, "lanes": [0.0]}
+	rk_t["jobs"] = [rk_road]
+	town._step_job(rk_t, rk_road)
+	check(rk_road.has("rock") and int(rk_road["i"]) == 0 and rr.spot(town, rk_t, rk_road, Vector2.ZERO) == Vector2(20100.0, 5005.0) and town._hold_for(town.staff["rk_w"], rk_road) == ["stone_pickaxe", "pick"],
+		"a rock on the road: the station waits, the worker walks to the rock with his pickaxe in hand (%s)" % str(rk_road))
+
+	for _n in 4:
+		town._step_job(rk_t, rk_road)
+
+	check(bool(rk_road.get("deliver", false)) and int(rk_road["pack"].get("3", 0)) == 4 and int(rk_road["i"]) == 0 and is_equal_approx(float(town.staff["rk_w"]["tools"][0]["uses"]), 98.0),
+		"two blows wear the pick 1 each; the rock gone, the 4 stones go to the yard (%s)" % str(rk_road))
+	town._deliver(rk_t, rk_road)
+	town._step_job(rk_t, rk_road)
+	check(int(rk_items.goods_laid.back()[1]) == 4 and not rk_road.has("rock") and int(rk_road["i"]) == 1, "the stones are on the yard's pile; then the station is worked (%s)" % str(rk_road))
+	var rk_piece: Dictionary = {"id": "rkt_fresh_1", "kind": "road", "name": "River Rd section 1", "a": [20095.0, 5005.0], "b": [20105.0, 5005.0], "n": 5, "i": 5, "state": "done", "lanes": [-1.0, 1.0], "prio": 3}
+	rk_t["jobs"] = [rk_piece]
+	rr.day(town, rk_t)
+	check((rk_t["jobs"] as Array).size() == 1, "no rock on the finished road: no order")
+	rk_items.rock_stones = 3
+	rr.day(town, rk_t)
+	rr.day(town, rk_t)
+	var rk_job: Dictionary = rk_t["jobs"][-1]
+	check((rk_t["jobs"] as Array).size() == 2 and bool(rk_job.get("rocks_only", false)) and bool(rk_job.get("spur", false)) and is_equal_approx(float(rk_job["reach"]), 3.0) and town._piece_key(rk_t, rk_job) == "",
+		"a rock back on River Rd: one rocks_only order (both lanes), not a main road piece, so no road stage waits on it (%s)" % str(rk_t["jobs"]))
+	rk_job["workers"] = ["rk_w"]
+
+	for _n in 6:
+		town._step_job(rk_t, rk_job)
+
+	check(bool(rk_job.get("deliver", false)) and int(rk_job["pack"].get("3", 0)) == 3, "the rocks order mines the rock; its 3 stones go to the yard (%s)" % str(rk_job))
+	town._deliver(rk_t, rk_job)
+	town._step_job(rk_t, rk_job)
+	check(str(rk_job.get("state", "")) == "done" and str(rk_t["log"].back()).contains("clear of rocks"), "then the order ends: the road is clear (%s)" % str(rk_t["log"].back()))
+	rr.day(town, rk_t)
+	check((rk_t["jobs"] as Array).size() == 1, "the done rocks order is dropped the next morning")
+	town.items = st_items
 	# NPC same rules (Dave 23 Dec 2026): a levelling edit wears the shovel 0.25 (a player's Level stroke: 4 edits, 1 wear), the cut soil is the crew's own and
 	# pays the fills, and what is left over goes to the yard at the end.
 	var lv_items: FakeItems = town.items

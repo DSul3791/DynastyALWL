@@ -1929,9 +1929,9 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 # on a road or path the first worker holds the hoe and the others the axe (thread pick: the road steps clear trees and make ground in turn).
 func _hold_for(rec: Dictionary, order: Dictionary) -> Array:
 	var kind: String = str(order.get("kind", ""))
-	var cls: String = _tool_class(_tool_kind(rec, order))   # a dig pit: the shovel
+	var cls: String = "pick" if order.has("rock") and kind in ["road", "path"] else _tool_class(_tool_kind(rec, order))   # a dig pit: the shovel; a rock on the road: the pickaxe
 
-	if kind in ["road", "path"] and tools_of(rec, "axe") > 0:
+	if kind in ["road", "path"] and tools_of(rec, "axe") > 0 and not order.has("rock"):
 		var ws: Array = order.get("workers", [])
 
 		if not ws.is_empty() and str(ws[0]) != str(rec.get("id", "")):
@@ -8204,7 +8204,7 @@ func _routines(t: Dictionary) -> void:
 	_rerank_roads(t)
 	_far_roads_later(t)
 	_extend_crossing(t)
-	_road_hauls(t)
+	_road_hauls(t); preload("res://src/stream/town_road_rocks.gd").day(self, t)   # rocks back on a finished road (R-NPC-TOWN-ROAD-CLEAR)
 	_quota_day(t)   # Tom's morning count, the quotas and the day's mode (Dave 24 Dec 2026)
 
 	for job in t.get("jobs", []):
@@ -10292,7 +10292,7 @@ func work_spot(rec: Dictionary) -> Vector3:
 	if str(job["kind"]) in ["road", "path"]:
 		var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
 		var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
-		at = a.lerp(b, clampf(floorf(float(job["i"]) / float((job.get("lanes", [0.0]) as Array).size())) / float(maxi(int(job["n"]) - 1, 1)), 0.0, 1.0))
+		at = preload("res://src/stream/town_road_rocks.gd").spot(self, t, job, a.lerp(b, clampf(floorf(float(job["i"]) / float((job.get("lanes", [0.0]) as Array).size())) / float(maxi(int(job["n"]) - 1, 1)), 0.0, 1.0)))   # a rock on the road, or its stones to the yard
 	elif str(job["kind"]) in ["mine", "log", "shaft", "pit", "farm"] and bool(job.get("deliver", false)):
 		var dd: Dictionary = _drop_of(t, int(job.get("deliver_to", 0)))
 		var g: Vector3 = _goods_spot(t["yard"], 0) if dd.is_empty() else _v3(_drop_pile_spot(dd, maxi((dd["slots"] as Array).size() - 1, 0)))
@@ -10488,7 +10488,7 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 		var seg: Dictionary = _seg(job, float(lanes[int(job["i"]) % lanes.size()]))
 		job["tries"] = int(job.get("tries", 0)) + 1
 
-		if bool(items.crew_road_station(seg, floori(float(job["i"]) / float(lanes.size())))) or int(job["tries"]) >= int(cfg.get("station_tries", 6)):
+		if not preload("res://src/stream/town_road_rocks.gd").busy(self, t, job, seg) and (bool(items.crew_road_station(seg, floori(float(job["i"]) / float(lanes.size())))) or int(job["tries"]) >= int(cfg.get("station_tries", 6))):   # a rock on the road first (R-NPC-TOWN-ROAD-CLEAR)
 			job["i"] = int(job["i"]) + 1   # the station is done (one tree or one ground edit a step), or ground that will not take more: the next
 			job["tries"] = 0
 			_wear(t, job, float(cfg.get("tools", {}).get("uses_a_station", {}).get(str(job["kind"]), 0.0)))   # the hoe wears by the station, as a player's road (NPC same rules, Dave 23 Dec 2026)
