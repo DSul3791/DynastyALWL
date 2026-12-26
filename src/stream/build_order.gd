@@ -10,7 +10,7 @@ static func smithy_sites(town, t: Dictionary, placed: bool) -> bool:
 	var go_early: bool = bool(town.cfg.get("works", {}).get("blacksmith", {}).get("early", false)) or (t.get("works", []) as Array).has("sawmill")   # no early flag: after the sawmill, as before
 	var can_lay: bool = town.items != null and town.items.has_method("crew_place_site")
 
-	if go_early and can_lay and t.has("yard") and not t.has("blacksmith") and town._near_lot_ready(t, "blacksmith"):
+	if go_early and can_lay and t.has("yard") and not t.has("blacksmith") and str(t.get("camp", {}).get("state", "built")) == "built" and town._near_lot_ready(t, "blacksmith"):   # after the camp: both draw on the fire's stone pile (Lane A 9572333c: the smithy took it, the camp stood still)
 		t["blacksmith"] = {"state": "site"}   # the Primitive smithy in the yard (Dave 26 Dec 2026: "the smithy with a smelter to be built by day 2")
 		town._dirty = true
 
@@ -75,3 +75,10 @@ static func works_prio(town, t: Dictionary, job: Dictionary) -> void:
 # logs come from the centre clearing, as the camp's (Lane A 13dca56b: no stone for sale, the smithy waited all day 3).
 static func early(town, job: Dictionary) -> bool:
 	return str(job.get("kind", "")) in ["build", "lot"] and bool(town.cfg.get("works", {}).get(str(job.get("works", "")), {}).get("early", false))
+
+
+# A hand-gathering trip (_gather_hand) is work: a pick-up or a drop at the fire's pile marks the order and the worker for Tom's crew check
+# (Lane A 9572333c: a smithy builder out for stone was called back for "no progress in an hour").
+static func trip_mark(town, job: Dictionary, rec: Dictionary) -> void:
+	job["step_s"] = town._now()
+	rec["at_s"] = town._now()

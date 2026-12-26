@@ -2682,6 +2682,16 @@ func _test_smithy_day2() -> void:
 	town.cfg["works"]["blacksmith"]["early"] = true
 	check(TownScript.BuildOrder.early(town, smithy_job) and town._hand_gathered(smithy_job, "stone") and not town._hand_gathered({"kind": "build", "works": "town_hall"}, "stone"),
 		"the day-2 smithy's loose stone is gathered by hand, as the camp's; the hall's is not (Lane A 13dca56b: no stone for sale)")
+	var camp_up: Dictionary = {"id": "sd4", "jobs": [], "works": [], "yard": yard.duplicate(), "camp": {"state": "placing"}}
+	TownScript.BuildOrder.smithy_sites(town, camp_up, false)
+	var while_camp: bool = camp_up.has("blacksmith")
+	camp_up["camp"]["state"] = "built"
+	TownScript.BuildOrder.smithy_sites(town, camp_up, false)
+	check(not while_camp and camp_up.has("blacksmith"), "the smithy is laid after the camp stands: both draw on the fire's stone (Lane A 9572333c)")
+	var trip_job: Dictionary = {"kind": "build"}
+	var trip_rec: Dictionary = {}
+	TownScript.BuildOrder.trip_mark(town, trip_job, trip_rec)
+	check(float(trip_job.get("step_s", -1.0)) == town._now() and float(trip_rec.get("at_s", -1.0)) == town._now(), "a hand-gathering trip marks the order and the worker for the crew check (Lane A 9572333c)")
 
 
 # The starter-town list (Dave 24 Dec 2026, TOWN_PLAN_REVIEW.md problem 8; coordinator picks): the ladder read from town_list.

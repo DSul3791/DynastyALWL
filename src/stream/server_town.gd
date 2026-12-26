@@ -8969,6 +8969,7 @@ func _gather_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 
 		trip["carry"] = n
 		_dirty = true
+		BuildOrder.trip_mark(self, job, rec)
 		return {"work": true}   # he bends and picks it up
 
 	var to_yard: bool = str(job.get("kind", "")) == "gather" and t.has("yard") and _yard_done(t)   # the gather order's goods go to the yard's goods piles (quota counts, sale, builds)
@@ -8987,6 +8988,7 @@ func _gather_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 	if str(job.get("fetch", "")) == str(trip["kind"]):
 		job.erase("fetch")   # the build or fuel step takes it from the pile; it asks again when it needs more
 
+	BuildOrder.trip_mark(self, job, rec)
 	return {"work": true}
 
 
