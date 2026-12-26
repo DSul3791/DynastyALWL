@@ -94,3 +94,15 @@ static func widen(town, job: Dictionary) -> bool:
 
 	job["reach_m"] = minf(town._gather_reach(job) * 2.0, most)
 	return true
+
+
+# The day-2 smithy's own crew (Dave 26 Dec 2026: "the smithy with a smelter to be built by day 2"; Lane A cd7d6bb5: with one River Rd piece
+# a worker it got no hand till day 3). Thread pick inside Dave's road rule (one road at a time, all the other workers): an early works' build
+# order takes up to works.<w>.crew workers ahead of the roads, at crew_prio (after the centre paths and the camp, before River Rd at 100).
+static func crew_wants(town, job: Dictionary) -> bool:
+	return early(town, job) and str(job.get("kind", "")) == "build" and (job.get("workers", []) as Array).size() < int(town.cfg.get("works", {}).get(str(job.get("works", "")), {}).get("crew", 0))
+
+
+# The prio a worker picks a free order by: crew_prio for an early works short of its crew, else the order's own.
+static func take_prio(town, job: Dictionary) -> int:
+	return int(town.cfg.get("works", {}).get(str(job.get("works", "")), {}).get("crew_prio", 50)) if crew_wants(town, job) else int(job.get("prio", 0))

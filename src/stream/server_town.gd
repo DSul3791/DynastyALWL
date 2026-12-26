@@ -9955,8 +9955,8 @@ func _take_order(rec: Dictionary) -> Dictionary:
 		if not _claimable(t, job):
 			continue
 
-		if (job["workers"] as Array).is_empty():
-			if free.is_empty() or int(job["prio"]) < int(free["prio"]) or (int(job["prio"]) == int(free["prio"]) and str(job.get("last", "")) == id):
+		if (job["workers"] as Array).is_empty() or BuildOrder.crew_wants(self, job):   # an early works' own crew (the day-2 smithy) fills up like a free order
+			if free.is_empty() or BuildOrder.take_prio(self, job) < BuildOrder.take_prio(self, free) or (BuildOrder.take_prio(self, job) == BuildOrder.take_prio(self, free) and str(job.get("last", "")) == id):
 				free = job
 		elif help.is_empty() or (job["workers"] as Array).size() < (help["workers"] as Array).size():
 			help = job
