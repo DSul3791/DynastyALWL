@@ -147,3 +147,15 @@ static func _quarry_fix(town, t: Dictionary) -> void:
 			if str(job.get("kind", "")) == "mine" and not str(job["id"]).begins_with("%s_quarrymine" % t["id"]) and str(job.get("state", "")) != "done" and not bool(job.get("fallback", false)):
 				job["prio"] = int(job["prio"]) + later
 				job["fallback"] = true
+
+
+# The length of a way from `at` along `pts` (ServerTown._route: a way round the water against a bridge).
+static func _way_len(at: Vector2, pts: Array) -> float:
+	var total: float = 0.0
+	var prev: Vector2 = at
+
+	for p in pts:
+		total += prev.distance_to(p)
+		prev = p
+
+	return total

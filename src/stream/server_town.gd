@@ -8265,20 +8265,19 @@ func _route(a: Vector2, b: Vector2, to_water: bool, crossings: bool = false, far
 			if not crossings or (to_water and at.distance_to(b) <= step * 3.0):
 				break
 
-			# Review #3073 (Dave: Pax surveys "to help avoid river crossings"; pick: the fewest crossings): first a way round on dry ground,
-			# no longer than roads.detour_x times the straight way (_detour). It goes all the way to b.
+			# Review #3073 (Dave: Pax surveys "to help avoid river crossings"): a way round on dry ground, no longer than roads.detour_x times
+			# the straight way (_detour), goes all the way to b. Dave 26 Dec 2026 ("roads can go over water if we can build a bridge over it"):
+			# a way round more than roads.bridge_over_m longer than the straight way loses to a bridge; with no bridge it is still taken.
 			var way_round: Array = _detour(at, b, to_water)
 
-			if not way_round.is_empty():
+			if not way_round.is_empty() and TownRepair._way_len(at, way_round) <= at.distance_to(b) + float(rc.get("bridge_over_m", 100.0)):
 				out.append_array(way_round)
 				break
 
-			if _route_cross.size() >= int(rc.get("cross_most", 6)):
-				break
-
-			var c: Dictionary = _crossing(at, b)
+			var c: Dictionary = {} if _route_cross.size() >= int(rc.get("cross_most", 6)) else _crossing(at, b)
 
 			if c.is_empty():
+				out.append_array(way_round)
 				break
 
 			if at.distance_to(c["a"]) > 0.5:

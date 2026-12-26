@@ -7,7 +7,7 @@ import os, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHARED = "src/stream/server_town.gd"
-MAX_LINES = 11470   # 25 Dec 2026: after the tanner, fisher, farmer, logger, gatherer, miner, innkeeper, guard and smith moved out (town_<job>.gd), and the live repairs (town_repair.gd); lower it with each role moved
+MAX_LINES = 11465   # 25 Dec 2026: after the tanner, fisher, farmer, logger, gatherer, miner, innkeeper, guard and smith moved out (town_<job>.gd), and the live repairs (town_repair.gd); lower it with each role moved
 JOB_FILES = ["src/stream/town_store_master.gd", "src/stream/town_tanner.gd", "src/stream/town_fisher.gd", "src/stream/town_farmer.gd", "src/stream/town_logger.gd", "src/stream/town_gatherer.gd", "src/stream/town_miner.gd", "src/stream/town_innkeeper.gd", "src/stream/town_guard.gd", "src/stream/town_smith.gd", "src/stream/town_hunt.gd", "src/stream/town_butcher.gd",
              "src/stream/town_temple.gd", "src/stream/town_healer.gd"]
 
