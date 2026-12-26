@@ -6275,6 +6275,30 @@ func _test_bridge_crossing() -> void:
 	check(town._route_cross.is_empty() and (end_pts.back() as Vector2).distance_to(Vector2(1300.0, 5000.0)) < 1.0, "round a river's source on the bank walk, no bridge (%s)" % str(end_pts))
 	town.items = null
 	town.ground_height = gh_was
+	# Review of #3102 (Lane A probe: a far plan read the water 126k times, 4.4 s on the tick): a capped plan stops at roads.plan_ms and says
+	# so; Pax surveys the ground (a budget a call, the town tick goes on with it), then the plan from the survey finds the same bridge.
+	town.water_depth = func(p: Vector3): return 2.0 if p.x >= 1100.0 and p.x < 1110.0 else 0.0
+	town.cfg["roads"]["plan_ms"] = -1
+	var capped_pts: Array = town._route(Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0), false, true, false, {}, true)
+	var was_late: bool = TownRouteScript.timed_out
+	town.cfg["roads"]["plan_ms"] = 300
+	var survey_calls: int = 0
+
+	while TownRouteScript.ready("test_river", Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0)).is_empty() and survey_calls < 5000:
+		if survey_calls == 0:
+			TownRouteScript.survey(town, "test_river", Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0), false)
+		else:
+			TownRouteScript.survey_tick(town)
+
+		survey_calls += 1
+
+	var surveyed: Dictionary = TownRouteScript.ready("test_river", Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0))
+	var grid_pts: Array = town._route(Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0), false, true, false, surveyed, true)
+	var grid_c: Dictionary = town._route_cross[0] if town._route_cross.size() == 1 else {}
+	check(was_late and capped_pts.size() < 3 and not surveyed.is_empty() and not TownRouteScript.timed_out and not grid_c.is_empty() and absf(float(grid_c["span"]) - 10.0) < 1.01
+		and (grid_pts.back() as Vector2).distance_to(Vector2(1300.0, 5000.0)) < 1.0,
+		"a plan past its time stops; from Pax's survey (%d calls) it crosses the 10 m river by a bridge (%s)" % [survey_calls, str(grid_c)])
+	TownRouteScript.surveys.erase("test_river")
 	check(absf(TownRouteScript._grid_len(Vector2.ZERO, Vector2(300.0, 100.0)) - (300.0 + 100.0 * (sqrt(2.0) - 1.0))) < 0.01, "the way round's base is the 8-way grid length")
 	# Review #3073 must-fix 2: a saved road that ended at the shore plans on over the river; every piece past the bridge waits for it.
 	town.water_depth = func(p: Vector3): return 2.0 if p.x >= 1100.0 and p.x < 1110.0 else 0.0

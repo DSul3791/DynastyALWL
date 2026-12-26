@@ -1038,6 +1038,8 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	elif plan_next_road(t):   # then one main road a tick, then the logging
 		_dirty = true
 
+	TownRoute.survey_tick(self)   # a road survey waiting on a later call goes on (a time budget a tick)
+
 	if t.has("rock_fix") and _has_role(t, "planner") and _rock_seek(t):
 		_quarry_fix(t)   # the live repair's rock survey ended (_repair_live)
 
@@ -4341,7 +4343,13 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 		return false
 
 	var name: String = str(rc.get("names", {}).get("quarry" if key == "mountain" and t.get("places", {}).has("rock") and not t.get("places", {}).has("mountain") else key, key))
-	var points: Array = _route(begin, to, key != "mountain" and key != "quarry", true, key == "mountain" or key == "quarry")
+	var skey: String = "%s_%s" % [str(t["id"]), key]
+	var points: Array = _route(begin, to, key != "mountain" and key != "quarry", true, key == "mountain" or key == "quarry", TownRoute.ready(skey, begin, to), key != "quarry")
+
+	if TownRoute.timed_out and t.has("roads_todo"):   # past roads.plan_ms on this tick: Pax surveys the ground first (a time budget a tick), then plans
+		TownRoute.survey(self, skey, begin, to, key == "mountain")
+		(t["roads_todo"] as Array).push_front(key)
+		return true
 
 	if points.size() < 2:   # live 15950: a Quarry Rd of one point, 0 pieces; no road is planned with no piece
 		_log(t, "Pax found no way for %s from %d, %d: water all round, no crossing and no way round" % [name, int(begin.x), int(begin.y)])
@@ -4466,8 +4474,15 @@ func _extend_crossing(t: Dictionary) -> void:
 			continue   # it reached its place
 
 		var any: bool = bool(road.get("extend_any", false))   # live repair 2: Mountain Rd goes on to the mountains, water or not
+		var skey: String = "%s_ext_%s" % [str(t["id"]), key]
+		var more: Array = _route(last, to, key != "mountain" and key != "quarry", true, any, TownRoute.ready(skey, last, to), true)
+
+		if TownRoute.timed_out:   # past roads.plan_ms: Pax surveys the way on (TownRoute.survey_tick, a budget a tick) and plans it on a later call
+			TownRoute.survey(self, skey, last, to, any)
+			road["cross_tried"] = false
+			return
+
 		road.erase("extend_any")
-		var more: Array = _route(last, to, key != "mountain" and key != "quarry", true, any)
 
 		if any and more.size() < 2:
 			_log(t, "Pax found no way for %s on from %d, %d: water all round, no crossing and no way round" % [str(road["name"]), int(last.x), int(last.y)])
@@ -8221,9 +8236,9 @@ static func _pile_rot(along: Vector2, out: Vector2) -> float:
 # A road's way from a to b in step_m pieces: each step turns up to turn_deg either side of the straight line to take the gentlest ground
 # (slope over 1 in max_slope_in counts double), never into water but at the end of a road to the water; it stops where the water starts,
 # or within one step of b. At most reach_m / step_m steps.
-func _route(a: Vector2, b: Vector2, to_water: bool, crossings: bool = false, far: bool = false) -> Array:
+func _route(a: Vector2, b: Vector2, to_water: bool, crossings: bool = false, far: bool = false, grid: Dictionary = {}, cap: bool = false) -> Array:
 	var rc: Dictionary = cfg.get("roads", {})
-	TownRoute.begin()   # water reads kept for this call (review of #3102: Lane A probe ef6fdc6b, a far plan took 5 s)
+	TownRoute.begin(grid, cap)   # Pax's survey, else the world's reads kept for the call; cap: stop at roads.plan_ms (review of #3102: a far plan took 5 s)
 	_route_cross = []
 	_detour_left = int(rc.get("far_detour_cells", 2000) if far else rc.get("detour_cells", 2000))   # far: Mountain Rd and Quarry Rd go round a lake (live 15950)
 	_detour_x = float(rc.get("far_detour_x", 2.0) if far else rc.get("detour_x", 2.0))
@@ -8234,6 +8249,9 @@ func _route(a: Vector2, b: Vector2, to_water: bool, crossings: bool = false, far
 	var clear: float = float(rc.get("water_clear_m", 15.0))
 
 	for _n in limit:
+		if TownRoute.late(self):
+			break
+
 		if at.distance_to(b) <= step:
 			if not (to_water and _wet(b)):
 				out.append(b)
@@ -8243,7 +8261,7 @@ func _route(a: Vector2, b: Vector2, to_water: bool, crossings: bool = false, far
 		var straight: float = (b - at).angle()
 		var best: Vector2 = Vector2.INF
 		var best_cost: float = INF
-		var y0: float = float(ground_height.call(at.x, at.y)) if ground_height.is_valid() else 0.0
+		var y0: float = TownRoute.height(self, at)
 		var gap_at: float = _water_gap(at, clear)
 		var at_shore: bool = gap_at < clear
 
@@ -8260,7 +8278,7 @@ func _route(a: Vector2, b: Vector2, to_water: bool, crossings: bool = false, far
 				if gap_next < clear and (not at_shore or gap_next <= gap_at):
 					continue   # Dave 24 Dec 2026: a road keeps roads.water_clear_m from the water's edge; on a shore it only moves away (review #3064); a water road's last piece to its shore excepted
 
-			var rise: float = absf((float(ground_height.call(next.x, next.y)) if ground_height.is_valid() else 0.0) - y0) / step
+			var rise: float = absf(TownRoute.height(self, next) - y0) / step
 			var cost: float = rise * (2.0 if rise > 1.0 / float(rc.get("max_slope_in", 8.0)) else 1.0) + absf(turn) * 0.05
 			cost += next.distance_to(b) / step * 0.001   # ties go to the nearer point
 
@@ -8317,142 +8335,12 @@ func _route(a: Vector2, b: Vector2, to_water: bool, crossings: bool = false, far
 	return out
 
 
-# A way round the water from `at` to `b` on dry ground (review #3073: the route with the fewest crossings wins): A* on a grid of step_m
-# cells from `at` (8 neighbours, a binary heap; a cell is dry and keeps water_clear_m from the water, looked at on 8 headings; a step is dry
-# every 5 m along, so a narrow stream does not slip through; the cells by `at`, and by `b` for a water road, are excepted), only inside the
-# ellipse where the way is at most roads.detour_x times the straight line. One _route call looks at roads.detour_cells cells at most in
-# all its searches (_detour_left: the tick's cost). A step's cost: its length, x 2 over the 1 in max_slope_in slope. The points after `at`
-# up to `b`, or [] (no way round: the road crosses).
 func _detour(at: Vector2, b: Vector2, to_water: bool) -> Array:
-	var rc: Dictionary = cfg.get("roads", {})
-	var step: float = float(rc.get("step_m", 25.0))
-	var clear: float = float(rc.get("water_clear_m", 15.0))
-	var most: float = at.distance_to(b) * _detour_x + step
-	var slope_most: float = 1.0 / float(rc.get("max_slope_in", 8.0))
-	var ok: Dictionary = {}     # Vector2i -> bool (dry and clear of the water)
-	var cost: Dictionary = {Vector2i.ZERO: 0.0}
-	var came: Dictionary = {}
-	var shut: Dictionary = {}   # cells taken off the heap
-	var heap: Array = []        # [f, Vector2i], the lowest f first (_heap_push, _heap_pop)
-	_heap_push(heap, at.distance_to(b), Vector2i.ZERO)
-
-	while not heap.is_empty() and _detour_left > 0:
-		var c: Vector2i = _heap_pop(heap)
-
-		if shut.has(c):
-			continue
-
-		shut[c] = true
-		var cp: Vector2 = at + Vector2(c) * step
-
-		if cp.distance_to(b) <= step:
-			var way: Array = [b]
-
-			while came.has(c):
-				c = came[c]
-
-				if c != Vector2i.ZERO:
-					way.push_front(at + Vector2(c) * step)
-
-			return way
-
-		var y0: float = float(ground_height.call(cp.x, cp.y)) if ground_height.is_valid() else 0.0
-
-		for dx in [-1, 0, 1]:
-			for dz in [-1, 0, 1]:
-				var n: Vector2i = c + Vector2i(dx, dz)
-
-				if (dx == 0 and dz == 0) or shut.has(n):
-					continue
-
-				var np: Vector2 = at + Vector2(n) * step
-
-				if at.distance_to(np) + np.distance_to(b) > most:
-					continue
-
-				if not ok.has(n):
-					_detour_left -= 1
-					var free: bool = not _wet(np)
-					var by_end: bool = np.distance_to(at) <= clear + step or (to_water and np.distance_to(b) <= clear + step)
-
-					if free and not by_end:
-						for k in 8:
-							free = free and not _wet(np + Vector2.from_angle(TAU * float(k) / 8.0) * clear)
-
-					ok[n] = free
-
-				if not bool(ok[n]) or not _dry_way(cp, np):
-					continue
-
-				var seg_m: float = cp.distance_to(np)
-				var rise: float = absf((float(ground_height.call(np.x, np.y)) if ground_height.is_valid() else 0.0) - y0) / seg_m
-				var g: float = float(cost[c]) + seg_m * (2.0 if rise > slope_most else 1.0)
-
-				if not cost.has(n) or g < float(cost[n]):
-					cost[n] = g
-					came[n] = c
-					_heap_push(heap, g + np.distance_to(b), n)
-
-	return []
+	return TownRoute._detour(self, at, b, to_water)
 
 
-# Dry every 5 m from a to b (the ends are looked at by the caller).
 func _dry_way(a: Vector2, b: Vector2) -> bool:
-	var n: int = maxi(ceili(a.distance_to(b) / 5.0), 1)
-
-	for i in range(1, n):
-		if _wet(a.lerp(b, float(i) / float(n))):
-			return false
-
-	return true
-
-
-# A binary min-heap of [f, value] pairs in an Array (_detour).
-static func _heap_push(heap: Array, f: float, v: Variant) -> void:
-	heap.append([f, v])
-	var i: int = heap.size() - 1
-
-	while i > 0:
-		var up: int = (i - 1) >> 1
-
-		if float(heap[up][0]) <= f:
-			break
-
-		var tmp: Array = heap[up]
-		heap[up] = heap[i]
-		heap[i] = tmp
-		i = up
-
-
-static func _heap_pop(heap: Array) -> Variant:
-	var top: Variant = heap[0][1]
-	var last: Array = heap.pop_back()
-
-	if heap.is_empty():
-		return top
-
-	heap[0] = last
-	var i: int = 0
-
-	while true:
-		var l: int = i * 2 + 1
-		var m: int = i
-
-		if l < heap.size() and float(heap[l][0]) < float(heap[m][0]):
-			m = l
-
-		if l + 1 < heap.size() and float(heap[l + 1][0]) < float(heap[m][0]):
-			m = l + 1
-
-		if m == i:
-			break
-
-		var tmp: Array = heap[m]
-		heap[m] = heap[i]
-		heap[i] = tmp
-		i = m
-
-	return top
+	return TownRoute._dry_way(self, a, b)
 
 
 func _crossing(at: Vector2, b: Vector2) -> Dictionary:

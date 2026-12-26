@@ -107,6 +107,29 @@ func _init() -> void:
 
 	town.cfg["roads"]["far_detour_cells"] = shipped_cells
 
+	# The live path (review of #3102): a capped plan stops at roads.plan_ms; Pax then surveys the ground (roads.survey_ms a call) and plans from
+	# the survey. Prints the capped try, the survey's calls and total time, and the plan from the survey.
+	town.items = null
+	var t2: int = Time.get_ticks_msec()
+	var capped: Array = town._route(end, mountain, false, true, true, {}, true)
+	print("probe: capped plan: %d points, timed out %s, %d ms" % [capped.size(), str(TownRouteScript.timed_out), Time.get_ticks_msec() - t2])
+	var calls: int = 0
+	var worst: int = 0
+	var t3: int = Time.get_ticks_msec()
+
+	while TownRouteScript.ready("probe", end, mountain).is_empty() and calls < 100000:
+		var t4: int = Time.get_ticks_msec()
+		TownRouteScript.survey(town, "probe", end, mountain, true)
+		worst = maxi(worst, Time.get_ticks_msec() - t4)
+		calls += 1
+
+	var grid: Dictionary = TownRouteScript.ready("probe", end, mountain)
+	print("probe: survey %d x %d cells of %.1f m: %d calls, worst call %d ms, %d ms in all" % [int(grid.get("nx", 0)), int(grid.get("nz", 0)), float(grid.get("cell", 0.0)), calls, worst, Time.get_ticks_msec() - t3])
+	var t5: int = Time.get_ticks_msec()
+	var surveyed: Array = town._route(end, mountain, false, true, true, grid, true)
+	print("probe: plan from the survey: %d points, last %s, %.0f m short, %d crossings %s, %d ms (raw water reads %d)" % [surveyed.size(), str((surveyed.back() as Vector2).round()),
+			(surveyed.back() as Vector2).distance_to(mountain), town._route_cross.size(), str(town._route_cross.map(func(c): return [(c["a"] as Vector2).round(), snappedf(float(c["span"]), 0.1)])), Time.get_ticks_msec() - t5, TownRouteScript.reads])
+
 	town.items = null
 
 	# A fresh world's whole Mountain Rd from the centre's edge, shipped budget, for comparison.

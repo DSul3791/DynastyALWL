@@ -2,26 +2,58 @@ extends RefCounted
 # Route helpers for ServerTown._route (Dave 26 Dec 2026: "remember roads can go over water if we can build a bridge over it"): a way round
 # the water against a bridge. Static funcs; `town` is the ServerTown.
 
+static var surveys: Dictionary = {}  # survey key -> {"x0", "z0", "cell", "nx", "nz", "wet": PackedByteArray, "h": PackedFloat32Array, "i": cells done}
+static var _grid: Dictionary = {}    # the finished survey the running _route call reads ({}: none, every read is the world's own)
 static var _memo: Dictionary = {}   # water read at a quarter metre -> wet, kept for one _route call (begin to end); a road plan looks at the same
 static var _on: bool = false        # points many times (A* clearances, bank walks, crossings)
+static var timed_out: bool = false   # the last _route call stopped at roads.plan_ms (its caller surveys the ground and plans again later)
+static var _cap: bool = false
+static var _t0: int = 0
 static var reads: int = 0           # raw water reads and their time since the last begin (the probe prints them)
 static var read_us: int = 0
 
 
-static func begin() -> void:
+static func begin(grid: Dictionary = {}, cap: bool = false) -> void:
+	_grid = grid
+	_cap = cap and grid.is_empty()
+	_t0 = Time.get_ticks_msec()
+	timed_out = false
 	_memo = {}
 	_on = true
 	reads = 0
 	read_us = 0
 
 
+# True once a capped _route call (no survey) has run past roads.plan_ms (default 300): the plan stops, short, and timed_out says so.
+static func late(town) -> bool:
+	if _cap and not timed_out and Time.get_ticks_msec() - _t0 > int(town.cfg.get("roads", {}).get("plan_ms", 300)):
+		timed_out = true
+
+	return timed_out
+
+
 static func end() -> void:
+	_grid = {}
 	_memo = {}
 	_on = false
 
 
-# ServerTown._wet: water deeper than 5 cm at p; inside a _route call the read is kept by its quarter metre.
+# ServerTown._wet: water deeper than 5 cm at p: the survey's nearest cell when the running _route call has one and p is inside it.
 static func wet(town, p: Vector2) -> bool:
+	if not town.water_depth.is_valid():
+		return false
+
+	var k: int = _cell(p)
+
+	if k >= 0:
+		return (_grid["wet"] as PackedByteArray)[k] == 1
+
+	return wet_exact(town, p)
+
+
+# The world's own water read at p (a bridge's bank edges are measured with it, never with the survey's cells); inside a _route call it is
+# kept by its quarter metre.
+static func wet_exact(town, p: Vector2) -> bool:
 	if not town.water_depth.is_valid():
 		return false
 
@@ -136,8 +168,10 @@ static func _crossing(town, at: Vector2, b: Vector2) -> Dictionary:
 
 			# The banks to 1/16 m (review #3073 lane: on 1 m steps a 15 degree span read as short as the square one, and the bridge went
 			# across at a slant; the shortest crossing is square to the bank).
-			wet_from = _bank_edge(town, near, cdir, wet_from - 1.0, wet_from, true)
-			wet_to = _bank_edge(town, near, cdir, wet_to - 1.0, wet_to, false)
+			var win: float = maxf(float(_grid.get("cell", 1.0)), 1.0) if _on else 1.0   # a survey cell's doubt either side, measured on the world's own reads
+			var mid_e: float = (wet_from + wet_to) * 0.5
+			wet_from = _bank_edge(town, near, cdir, maxf(wet_from - win, 0.0), minf(wet_from + win - 1.0, mid_e), true)
+			wet_to = _bank_edge(town, near, cdir, maxf(wet_to - win, mid_e), wet_to + win - 1.0, false)
 
 			if wet_to - wet_from > span_most:
 				continue
@@ -172,12 +206,12 @@ static func _crossing(town, at: Vector2, b: Vector2) -> Dictionary:
 	return best
 
 
-# Where the water starts (into_wet: dry at lo, wet at hi) or ends (wet at lo, dry at hi) between lo and hi m along dir from `from`: 4 halvings.
+# Where the water starts (into_wet: dry at lo, wet at hi) or ends (wet at lo, dry at hi) between lo and hi m along dir from `from`: 6 halvings, on the world's own reads.
 static func _bank_edge(town, from: Vector2, dir: Vector2, lo: float, hi: float, into_wet: bool) -> float:
-	for _n in 4:
+	for _n in 6:
 		var mid: float = (lo + hi) * 0.5
 
-		if town._wet(from + dir * mid) == into_wet:
+		if wet_exact(town, from + dir * mid) == into_wet:
 			hi = mid
 		else:
 			lo = mid
@@ -236,6 +270,9 @@ static func _upriver(town, at: Vector2, b: Vector2) -> Dictionary:
 	var pts: Array = []
 
 	for n in int(float(rc.get("river_follow_m", 3000.0)) / step):
+		if late(town):
+			return {}
+
 		var found: bool = false
 
 		for j in 13:   # from 90 degrees toward the water to 90 degrees away from it: the first dry, clear heading hugs the bank
@@ -269,8 +306,235 @@ static func _upriver(town, at: Vector2, b: Vector2) -> Dictionary:
 
 # The water surface at `wet_p` (ground + depth), or the ground at `dry_p` when `wet_p` is dry.
 static func _level(town, wet_p: Vector2, dry_p: Vector2) -> float:
-	return _height(town, wet_p) + float(town.water_depth.call(town._v3(wet_p))) if town._wet(wet_p) else _height(town, dry_p)
+	return height(town, wet_p) + float(town.water_depth.call(town._v3(wet_p))) if town._wet(wet_p) else height(town, dry_p)
 
 
-static func _height(town, p: Vector2) -> float:
+# The ground at p: from the survey the running _route call reads (its nearest cell), else the ground's own read.
+static func height(town, p: Vector2) -> float:
+	var k: int = _cell(p)
+
+	if k >= 0:
+		return float((_grid["h"] as PackedFloat32Array)[k])
+
 	return float(town.ground_height.call(p.x, p.y)) if town.ground_height.is_valid() else 0.0
+
+
+# A way round the water from `at` to `b` on dry ground (review #3073: the route with the fewest crossings wins): A* on a grid of step_m
+# cells from `at` (8 neighbours, a binary heap; a cell is dry and keeps water_clear_m from the water, looked at on 8 headings; a step is dry
+# every 5 m along, so a narrow stream does not slip through; the cells by `at`, and by `b` for a water road, are excepted), only inside the
+# ellipse where the way is at most roads.detour_x times the straight line. One _route call looks at roads.detour_cells cells at most in
+# all its searches (ServerTown._detour_left: the tick's cost). A step's cost: its length, x 2 over the 1 in max_slope_in slope. The points after `at`
+# up to `b`, or [] (no way round: the road crosses).
+static func _detour(town, at: Vector2, b: Vector2, to_water: bool) -> Array:
+	var rc: Dictionary = town.cfg.get("roads", {})
+	var step: float = float(rc.get("step_m", 25.0))
+	var clear: float = float(rc.get("water_clear_m", 15.0))
+	var most: float = at.distance_to(b) * town._detour_x + step
+	var slope_most: float = 1.0 / float(rc.get("max_slope_in", 8.0))
+	var ok: Dictionary = {}     # Vector2i -> bool (dry and clear of the water)
+	var cost: Dictionary = {Vector2i.ZERO: 0.0}
+	var came: Dictionary = {}
+	var shut: Dictionary = {}   # cells taken off the heap
+	var heap: Array = []        # [f, Vector2i], the lowest f first (_heap_push, _heap_pop)
+	_heap_push(heap, at.distance_to(b), Vector2i.ZERO)
+
+	while not heap.is_empty() and town._detour_left > 0 and not late(town):
+		var c: Vector2i = _heap_pop(heap)
+
+		if shut.has(c):
+			continue
+
+		shut[c] = true
+		var cp: Vector2 = at + Vector2(c) * step
+
+		if cp.distance_to(b) <= step:
+			var way: Array = [b]
+
+			while came.has(c):
+				c = came[c]
+
+				if c != Vector2i.ZERO:
+					way.push_front(at + Vector2(c) * step)
+
+			return way
+
+		var y0: float = height(town, cp)
+
+		for dx in [-1, 0, 1]:
+			for dz in [-1, 0, 1]:
+				var n: Vector2i = c + Vector2i(dx, dz)
+
+				if (dx == 0 and dz == 0) or shut.has(n):
+					continue
+
+				var np: Vector2 = at + Vector2(n) * step
+
+				if at.distance_to(np) + np.distance_to(b) > most:
+					continue
+
+				if not ok.has(n):
+					town._detour_left -= 1
+					var free: bool = not town._wet(np)
+					var by_end: bool = np.distance_to(at) <= clear + step or (to_water and np.distance_to(b) <= clear + step)
+
+					if free and not by_end:
+						for k in 8:
+							free = free and not town._wet(np + Vector2.from_angle(TAU * float(k) / 8.0) * clear)
+
+					ok[n] = free
+
+				if not bool(ok[n]) or not _dry_way(town, cp, np):
+					continue
+
+				var seg_m: float = cp.distance_to(np)
+				var rise: float = absf(height(town, np) - y0) / seg_m
+				var g: float = float(cost[c]) + seg_m * (2.0 if rise > slope_most else 1.0)
+
+				if not cost.has(n) or g < float(cost[n]):
+					cost[n] = g
+					came[n] = c
+					_heap_push(heap, g + np.distance_to(b), n)
+
+	return []
+
+
+# Dry every 5 m from a to b (the ends are looked at by the caller).
+static func _dry_way(town, a: Vector2, b: Vector2) -> bool:
+	var n: int = maxi(ceili(a.distance_to(b) / 5.0), 1)
+
+	for i in range(1, n):
+		if town._wet(a.lerp(b, float(i) / float(n))):
+			return false
+
+	return true
+
+
+# A binary min-heap of [f, value] pairs in an Array (_detour).
+static func _heap_push(heap: Array, f: float, v: Variant) -> void:
+	heap.append([f, v])
+	var i: int = heap.size() - 1
+
+	while i > 0:
+		var up: int = (i - 1) >> 1
+
+		if float(heap[up][0]) <= f:
+			break
+
+		var tmp: Array = heap[up]
+		heap[up] = heap[i]
+		heap[i] = tmp
+		i = up
+
+
+static func _heap_pop(heap: Array) -> Variant:
+	var top: Variant = heap[0][1]
+	var last: Array = heap.pop_back()
+
+	if heap.is_empty():
+		return top
+
+	heap[0] = last
+	var i: int = 0
+
+	while true:
+		var l: int = i * 2 + 1
+		var m: int = i
+
+		if l < heap.size() and float(heap[l][0]) < float(heap[m][0]):
+			m = l
+
+		if l + 1 < heap.size() and float(heap[l + 1][0]) < float(heap[m][0]):
+			m = l + 1
+
+		if m == i:
+			break
+
+		var tmp: Array = heap[m]
+		heap[m] = heap[i]
+		heap[i] = tmp
+		i = m
+
+	return top
+
+
+# The survey cell index of p in the running call's survey, or -1 (no survey, or p outside it).
+static func _cell(p: Vector2) -> int:
+	if not _on or _grid.is_empty():
+		return -1
+
+	var i: int = roundi((p.x - float(_grid["x0"])) / float(_grid["cell"]))
+	var j: int = roundi((p.y - float(_grid["z0"])) / float(_grid["cell"]))
+
+	if i < 0 or j < 0 or i >= int(_grid["nx"]) or j >= int(_grid["nz"]):
+		return -1
+
+	return j * int(_grid["nx"]) + i
+
+
+# Pax surveys a road's ground before he plans it (R-NPC-TOWN-ROADS: "its ok to have pax survey the potential road first"; review of #3102:
+# Lane A probe 070f67bf, a far plan read the water 126k times, 4.4 s on the server tick). The square round the way from `a` to `b` that holds
+# its way-round ellipse (detour_x, or far_detour_x when `far`), on roads.survey_m cells (wider when it would pass roads.survey_cells): each
+# cell's water (wet or dry) and ground, roads.survey_ms of reads a call; survey_tick goes on each tick, ready() gives it once finished.
+# Started only when a plan ran past roads.plan_ms (a plan that is fast enough never waits). A new way under the same key starts again.
+static func survey(town, key: String, a: Vector2, b: Vector2, far: bool) -> void:
+	var rc: Dictionary = town.cfg.get("roads", {})
+	var way: String = "%s|%d,%d|%d,%d|%s" % [key, roundi(a.x), roundi(a.y), roundi(b.x), roundi(b.y), str(far)]
+	var s: Dictionary = surveys.get(key, {})
+
+	if str(s.get("way", "")) != way:
+		var x: float = float(rc.get("far_detour_x", 2.0) if far else rc.get("detour_x", 2.0))
+		var half: float = a.distance_to(b) * x * 0.5 + float(rc.get("step_m", 25.0)) + float(rc.get("water_clear_m", 15.0))
+		var cell: float = maxf(float(rc.get("survey_m", 4.0)), 2.0 * half / sqrt(float(rc.get("survey_cells", 400000))))
+		var n: int = ceili(2.0 * half / cell) + 1
+		var mid: Vector2 = (a + b) * 0.5
+		var wet_cells: PackedByteArray = PackedByteArray()
+		var heights: PackedFloat32Array = PackedFloat32Array()
+		wet_cells.resize(n * n)
+		heights.resize(n * n)
+		s = {"way": way, "owner": town.get_instance_id(), "x0": mid.x - half, "z0": mid.y - half, "cell": cell, "nx": n, "nz": n, "wet": wet_cells, "h": heights, "i": 0}
+		surveys[key] = s
+
+	_fill(town, s)
+
+
+# The finished survey of the way from `a` to `b` under `key`, or {} (none, not finished, or of another way).
+static func ready(key: String, a: Vector2, b: Vector2) -> Dictionary:
+	var s: Dictionary = surveys.get(key, {})
+
+	if s.is_empty() or int(s["i"]) < int(s["nx"]) * int(s["nz"]) or not str(s["way"]).begins_with("%s|%d,%d|%d,%d|" % [key, roundi(a.x), roundi(a.y), roundi(b.x), roundi(b.y)]):
+		return {}
+
+	return s
+
+
+# A road survey that is not finished goes on, one a tick (ServerTown's town tick; _extend_crossing asks only once a morning).
+static func survey_tick(town) -> void:
+	for s in surveys.values():
+		if int(s["owner"]) == town.get_instance_id() and int(s["i"]) < int(s["nx"]) * int(s["nz"]):
+			_fill(town, s)
+			return
+
+
+# roads.survey_ms of a survey's reads; true once every cell is read.
+static func _fill(town, s: Dictionary) -> bool:
+	var rc: Dictionary = town.cfg.get("roads", {})
+	var total: int = int(s["nx"]) * int(s["nz"])
+	var t0: int = Time.get_ticks_msec()
+	var budget: int = int(rc.get("survey_ms", 30))
+	var wet_cells: PackedByteArray = s["wet"]
+	var heights: PackedFloat32Array = s["h"]
+	var i: int = int(s["i"])
+
+	while i < total and (i % 64 != 0 or Time.get_ticks_msec() - t0 < budget):
+		var p: Vector2 = Vector2(float(s["x0"]) + float(i % int(s["nx"])) * float(s["cell"]), float(s["z0"]) + float(floori(float(i) / float(s["nx"]))) * float(s["cell"]))
+		var was_on: bool = _on
+		_on = false   # the world's own reads, not a running call's survey
+		wet_cells[i] = 1 if wet_exact(town, p) else 0
+		heights[i] = height(town, p)
+		_on = was_on
+		i += 1
+
+	s["wet"] = wet_cells
+	s["h"] = heights
+	s["i"] = i
+	return i >= total
