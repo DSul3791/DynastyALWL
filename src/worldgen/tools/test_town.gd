@@ -4638,7 +4638,7 @@ func _init() -> void:
 	# The tool rule (plan stage 6): a hire brings two stone axes and two wooden hoes. A log step wears one axe; at 0 uses it breaks. At the wage
 	# pay the manager buys the highest tier on sale that the funds pay for; without a tool the worker takes no order that needs it.
 	var w: Dictionary = town.staff["town_1_npc3"]
-	check(town.tools_of(w, "axe") == 2 and town.tools_of(w, "hoe") == 2 and town.tools_of(w, "pick") == 0, "a hired worker has 2 axes and 2 hoes (%s)" % str(w.get("tools")))
+	check(town.tools_of(w, "axe") == 2 and town.tools_of(w, "hoe") == 2 and town.tools_of(w, "pick") == 2, "a hired worker has 2 axes, 2 hoes and 2 picks for the rocks on the road (R-NPC-TOWN-ROAD-CLEAR) (%s)" % str(w.get("tools")))
 	check(kitchen.tools_sold == 0, "the 7 AM check buys nothing while the worker has 2 of each")
 
 	for tool in w["tools"]:
@@ -4715,6 +4715,7 @@ func _init() -> void:
 	rr.day(town, rk_t)
 	check((rk_t["jobs"] as Array).size() == 1, "the done rocks order is dropped the next morning")
 	town.items = st_items
+	town.staff.erase("rk_w")   # the rock test's worker leaves (a reload below counts the staff)
 	# NPC same rules (Dave 23 Dec 2026): a levelling edit wears the shovel 0.25 (a player's Level stroke: 4 edits, 1 wear), the cut soil is the crew's own and
 	# pays the fills, and what is left over goes to the yard at the end.
 	var lv_items: FakeItems = town.items
@@ -4800,7 +4801,8 @@ func _init() -> void:
 	check(town.tools_of(w, "axe") == 2 and int(w["purse"]) == 5 and kitchen.tools_sold == 1 and int(town.towns[0]["funds_copper"]) == funds_was, "purse 60: he buys one copper axe (55, the highest tier) himself, then makes his own stone axe; the town pays nothing (%d axes, purse %d)" % [town.tools_of(w, "axe"), int(w["purse"])])
 
 	for tool in w["tools"]:
-		tool["uses"] = 0.0   # both broken
+		if str(tool["class"]) == "axe":
+			tool["uses"] = 0.0   # both axes broken (his picks stay whole: they would take the same stone)
 
 	w["purse"] = 0
 	town._check_tools(town.towns[0], w)
@@ -4828,7 +4830,7 @@ func _init() -> void:
 
 	check(absf(float(w["earned"]) - 4.0 * 60.0 / 66.0) < 0.01 and town._wage_due(w) == 24, "output pay: 60 log steps earn %.2f; the next wage is 21 + 3" % float(w["earned"]))
 	town._measure_pace(town.towns[0])
-	check(absf(float(town.towns[0]["pace"]["log"]) - 64.2) < 0.01 and (w["steps_day"] as Dictionary).is_empty(), "the pay eases the town's measure toward the day's 60 steps (%.1f)" % float(town.towns[0]["pace"]["log"]))
+	check(absf(float(town.towns[0]["pace"]["log"]) - lerpf(66.0, 60.0 / town._speed(w, "log"), 0.3)) < 0.01 and (w["steps_day"] as Dictionary).is_empty(), "the pay eases the town's measure toward the day's 60 steps at stone pace and skill 1 (%.1f)" % float(town.towns[0]["pace"]["log"]))
 	town.towns[0].erase("pace")
 	check(absf(town._pace(town.towns[0], "log") - float(town.cfg["log_steps_per_hour"]) * 11.0 * 0.25) < 0.01, "no measure yet: a quarter of the full day's steps (log_steps_per_hour x the 11 h shift)")
 	var report: String = town.admin_act("admin", Vector3(1020.0, 0.0, 1010.0))
