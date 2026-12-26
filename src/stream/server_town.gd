@@ -8890,7 +8890,7 @@ func _gather_reach(job: Dictionary) -> float:
 		return float(job["reach_m"])   # its own reach (a worker's own stone tool goods, _own_gather)
 
 	var sc: Dictionary = cfg.get("startup", {})
-	return float(sc.get("gather_m", 60.0)) if str(job.get("kind", "")) == "tools" else float(sc.get("fuel_gather_m", 150.0))   # sites and the smith too (23 Dec 2026)
+	return float(sc.get("gather_m", 60.0)) if str(job.get("kind", "")) in ["tools", "build"] else float(sc.get("fuel_gather_m", 150.0))   # the smith too (23 Dec 2026); a site starts near (fewer scatter cells, Lane A 420f4d7b) and widens (_gather_hand)
 
 
 # One gathering trip of a worker on `job`: find the nearest `want` near the fire (one search a frame), walk to it, take it, carry it to its pile
@@ -8907,10 +8907,9 @@ func _gather_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 		if want == "":
 			return {}
 
-		if _find_frame == Engine.get_process_frames():
-			return {"work": false}   # another worker searched this frame: next frame
+		if not preload("res://src/stream/gather_turns.gd").my_turn(self, id):
+			return {"work": false}   # one search a frame, in turn (gather_turns.gd; Lane A 420f4d7b: first in the staff loop always won)
 
-		_find_frame = Engine.get_process_frames()
 		var skip: Array = (job.get("bad", []) as Array).duplicate()
 
 		for other in trips.values():
@@ -8923,6 +8922,7 @@ func _gather_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 			return {"work": false}
 
 		if found.is_empty():
+			if BuildOrder.widen(self, job): return {"work": false}   # none near the fire: a site looks farther, up to fuel_gather_m
 			job["none"] = want
 			var none_days: Dictionary = job.get("none_days", {})
 			none_days[want] = _day(_now())   # not sent for it again today (a site waiting on two goods, the smith's sticks)

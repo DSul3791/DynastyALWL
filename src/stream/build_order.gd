@@ -82,3 +82,15 @@ static func early(town, job: Dictionary) -> bool:
 static func trip_mark(town, job: Dictionary, rec: Dictionary) -> void:
 	job["step_s"] = town._now()
 	rec["at_s"] = town._now()
+
+
+# A site's hand-gathering reach (_gather_reach: startup.gather_m first, fewer scatter cells to lay out; Lane A 420f4d7b) doubles when nothing is
+# found, up to startup.fuel_gather_m. True when it widened (search again); false at the full reach (none today).
+static func widen(town, job: Dictionary) -> bool:
+	var most: float = float(town.cfg.get("startup", {}).get("fuel_gather_m", 150.0))
+
+	if str(job.get("kind", "")) != "build" or town._gather_reach(job) >= most:
+		return false
+
+	job["reach_m"] = minf(town._gather_reach(job) * 2.0, most)
+	return true

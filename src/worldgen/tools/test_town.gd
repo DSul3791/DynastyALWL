@@ -2692,6 +2692,22 @@ func _test_smithy_day2() -> void:
 	var trip_rec: Dictionary = {}
 	TownScript.BuildOrder.trip_mark(town, trip_job, trip_rec)
 	check(float(trip_job.get("step_s", -1.0)) == town._now() and float(trip_rec.get("at_s", -1.0)) == town._now(), "a hand-gathering trip marks the order and the worker for the crew check (Lane A 9572333c)")
+	var near_job: Dictionary = {"kind": "build"}
+	var reaches: Array = [town._gather_reach(near_job)]
+
+	while TownScript.BuildOrder.widen(town, near_job) and reaches.size() < 6:
+		reaches.append(town._gather_reach(near_job))
+
+	check(reaches == [60.0, 120.0, 150.0], "a site gathers near the fire first and looks farther when it finds none, up to fuel_gather_m (%s; Lane A 420f4d7b)" % str(reaches))
+	var Turns = load("res://src/stream/gather_turns.gd")
+	town._find_frame = -1
+	var a1: bool = Turns.my_turn(town, "ta")
+	var b1: bool = Turns.my_turn(town, "tb")
+	Turns._frame = -5   # the next frame
+	var a2: bool = Turns.my_turn(town, "ta")
+	var b2: bool = Turns.my_turn(town, "tb")
+	check(a1 and not b1 and not a2 and b2, "one gather search a frame, in turn: the worker who waited goes next, not the first in the staff loop (%s; Lane A 420f4d7b)" % str([a1, b1, a2, b2]))
+	town._find_frame = -1
 
 
 # The starter-town list (Dave 24 Dec 2026, TOWN_PLAN_REVIEW.md problem 8; coordinator picks): the ladder read from town_list.
