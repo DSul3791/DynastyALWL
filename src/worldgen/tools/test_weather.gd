@@ -472,6 +472,27 @@ func _lying_snow_checks() -> void:
 	var walked: float = Weather.lying_snow_at(777, at_s + 3600.0, "temperate", 0.0, NAN, 0, Vector2(NAN, NAN), 1.0) if at_s >= 0.0 else -1.0
 	check(Weather.LIE_LOOKBACK_H >= Weather.LIE_STAY_H, "the join lookback is as long as snow lies in the cold")
 	check(at_s >= 0.0 and absf(walked - at_lying) < 0.01, "a joining client gets the snow a player there all along sees (%.2f against %.2f)" % [walked, at_lying])
+	# Survival audit N7 (23 Dec 2026): across the equator the wind is the starter hemisphere's mirror image, north for south, in its own season.
+	var t7: float = 400.0 * 86400.0 + 3600.0 * 7.0
+	check(absf(fposmod(Weather.prevailing_from_deg(777, t7, "desert", true) - (180.0 - Weather.prevailing_from_deg(777, t7, "desert")), 360.0)) < 0.01, "across the equator the desert trade is the mirror image (south-east -> north-east)")
+	var vec_s: Vector2 = Vector2.ZERO
+	var vec_n: Vector2 = Vector2.ZERO
+
+	for d in range(91, 182):   # the calendar's summer: the south-easter at the starter, the westerlies' winter across the equator
+		var at: float = (365.0 + float(d)) * 86400.0 + 12.0 * 3600.0
+		vec_s += Vector2.from_angle(deg_to_rad(Weather.prevailing_from_deg(777, at, "temperate")))
+		vec_n += Vector2.from_angle(deg_to_rad(Weather.prevailing_from_deg(777, at, "temperate", true)))
+
+	var mean_s: float = fposmod(rad_to_deg(vec_s.angle()), 360.0)
+	var mean_n: float = fposmod(rad_to_deg(vec_n.angle()), 360.0)
+	check(mean_s > 100.0 and mean_s < 190.0 and mean_n > 200.0 and mean_n < 300.0, "calendar summer: the starter's wind is from the south-east (%.0f), across the equator from the south-west (%.0f)" % [mean_s, mean_n])
+	var north_row: Dictionary = Weather.state(777, t7, "temperate", 0.0, 0.0, -4.0, 0)
+	var south_row: Dictionary = Weather.state(777, t7, "temperate", 0.0, 0.0, 4.0, 0)
+	check(absf(float(north_row["wind_dir"]) - float(south_row["wind_dir"])) > 0.001 and is_equal_approx(float(north_row["wind_squall"]), Weather.front_squall(777, t7, "temperate", t7 + Weather.HALF_YEAR_S)), "a row across the equator reads the mirrored wind, its squall in its own season")
+	var calm_storm: float = 0.0 if float(north_row["storm"]) <= 0.0 else 1.0
+	check(calm_storm > 0.0 or absf(fposmod(float(north_row["wind_dir"]) - deg_to_rad(90.0 + Weather.prevailing_from_deg(777, t7, "temperate", true)) + PI, TAU) - PI) < 0.001, "with no storm the row's heading is the mirrored bearing's")
+	# Survival audit N4 (23 Dec 2026): a night skip jumps the clock; the client then works the lying snow out again by the same rule.
+	check(not Weather.clock_jumped(NAN, 1000.0) and not Weather.clock_jumped(1000.0, 1010.0) and Weather.clock_jumped(1000.0, 1000.0 + 8.0 * 3600.0) and Weather.clock_jumped(30000.0, 1000.0), "a night skip (8 game hours at once) is a clock jump; a normal update is not")
 
 
 # Winter snow (Dave 22 Dec 2026, R-WORLD-SNOW: "winter needs much more snow"): the snow layer's air is colder in deep winter only, so the
