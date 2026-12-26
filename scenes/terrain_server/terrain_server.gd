@@ -791,6 +791,7 @@ func _ready() -> void:
 		var material: int = generator._surface_material(tile_data, x, z, float(generator.surface_height(x, z)))
 		return "rock" if material >= Layout.MATERIAL_ROCK else str(soil_names.get(Layout.soil_of(material), "loam"))   # a wetland look digs as its soil (peat, mud)
 	items.trees_near = _trees_near
+	items.tree_roots_near = _tree_roots_near   # rocks keep off trunks (server_items _trunks_near, PR #3106)
 	items.trees_along = _trees_along
 	items.trees_near_cached = _trees_near_cached
 	items.hive_trees = func(point, radius): return _cached_trees(point, radius).filter(func(hive_tree): return float(hive_tree[3]) > 0.0).map(func(hive_tree): return [hive_tree[1], float(hive_tree[3]), float(hive_tree[4]), hive_tree[2]])   # wild hives hang on standing trees (saplings have no trunk)
@@ -3085,6 +3086,43 @@ func _trees_near(point: Vector3, radius: float) -> Array:
 
 				if not species.is_empty() and int(species["kind"]) == PlacerScript.KIND_TREE and not gone.has(ids[n]):
 					found.append([chunk, ids[n]])
+
+	return found
+
+
+# Where every placer tree of the chunks round `point` grows within `radius`, felled or not (server_items _trunks_near: a new rock keeps off trunks,
+# and the answer must not change with felling or with which chunks are made yet). flora.items_of places a chunk list not kept yet (prebuilt pack first).
+func _tree_roots_near(point: Vector3, radius: float) -> Array:
+	var size: float = flora.placer.chunk_m
+	var home: Vector2i = Vector2i(int(floor(point.x / size)), int(floor(point.z / size)))
+	var reach: int = maxi(int(ceil(radius / size)), 1)
+	var found: Array = []
+
+	for dz in range(-reach, reach + 1):
+		for dx in range(-reach, reach + 1):
+			var corner: Vector2 = Vector2(float(home.x + dx) * size, float(home.y + dz) * size)
+
+			if Vector2(clampf(point.x, corner.x, corner.x + size) - point.x, clampf(point.z, corner.y, corner.y + size) - point.z).length() > radius:
+				continue
+
+			var trees: Dictionary = flora.items_of(flora.placer.normalize(home + Vector2i(dx, dz)), true)
+
+			if trees.is_empty():
+				continue
+
+			var ids: PackedInt32Array = trees["ids"]
+			var positions: PackedVector3Array = trees["positions"]
+
+			for n in range(ids.size()):
+				var at: Vector3 = positions[n]
+
+				if absf(at.x - point.x) > radius or absf(at.z - point.z) > radius:
+					continue
+
+				var species: Dictionary = flora.placer._by_id.get(ids[n] >> 16, {})
+
+				if not species.is_empty() and int(species["kind"]) == PlacerScript.KIND_TREE:
+					found.append(at)
 
 	return found
 
