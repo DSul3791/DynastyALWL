@@ -1,5 +1,6 @@
 extends SceneTree
 
+const TownRouteScript := preload("res://src/stream/town_route.gd")
 const TownEvening := preload("res://src/stream/town_evening.gd")
 
 # Towns (Dave 19 Dec 2026; src/stream/server_town.gd): a flag reserves its land and hires the manager, a second flag too near is refused,
@@ -25,6 +26,7 @@ var clock: float = 0.0
 
 # The crews' calls into ServerItems, counted (no world here): every row's trees are cleared at once, every patch is already level.
 class FakeItems:
+	var water_flow_at: Callable   # unset: no water sim (still water); the river tests set a flow
 	var stations: int = 0
 	var rows: int = 0
 	var levels: int = 0
@@ -4381,6 +4383,7 @@ func _make() -> Array:
 	npcs.town_plan = func(npc): return town.plan(npc)
 	town.setup(DIR)
 	town.cfg["scan"]["ms_per_tick"] = 1.0e6   # the whole scan in the hiring tick: this test checks order, not timing
+	town.cfg["roads"]["plan_ms"] = 1000000   # no road plan stops at its time here (a slow PC); the stop and the survey: _test_bridge_crossing
 	town.cfg["buy_in_person"] = false   # Tom's buys at wage time (the walk to the stalls: _test_startup)
 	startup_cfg = town.cfg.get("startup", {})
 	town.cfg.erase("startup")   # the first days' tool making has its own test (_test_startup); these check the later orders
@@ -5929,6 +5932,7 @@ func _init() -> void:
 	_test_road_rules()
 	_test_rock_seek()
 	_test_live_repair()
+	_test_live_repair_lake()
 	_test_road_order()
 	_test_bridge_crossing()
 	_test_dig_pit()
@@ -6072,6 +6076,93 @@ func _test_live_repair() -> void:
 	town.cfg["mining"] = mine_cfg
 
 
+# Live repair 3 (live 15950, 25 Dec 2026): Mountain Rd stopped at a lake shore short of the mountains, and the Quarry Rd branch from its end got
+# one point and 0 pieces. A lake 40 m across (too wide to bridge) and 1200 m long: the shipped way-round ellipse (detour_x 2) finds no way;
+# the far one (far_detour_x 4) goes round. Once, the one-point road comes off, Mountain Rd goes on round the lake to the mountains, and the
+# boulder branch leaves it; a road with no piece is never planned.
+func _test_live_repair_lake() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var ri: RockItems = RockItems.new()
+	ri.rocks = []
+	ri.waits = 0
+	town.items = ri
+	town.water_depth = func(p: Vector3): return 3.0 if p.z >= 110.0 and p.z <= 150.0 and absf(p.x) <= 600.0 else 0.0
+	town.cfg["roads"]["far_detour_x"] = 4.0
+	town.cfg["roads"]["far_detour_cells"] = 12000
+	var near: Array = town._route(Vector2(0.0, 95.0), Vector2(0.0, 600.0), false, true)
+	var far: Array = town._route(Vector2(0.0, 95.0), Vector2(0.0, 600.0), false, true, true)
+	check(far.size() > 2 and (far.back() as Vector2).distance_to(Vector2(0.0, 600.0)) < 1.0 and town._route_cross.is_empty(),
+		"from the lake shore the far way round goes round to the mountains, no bridge (%d points; the shipped one by the bank walk: %d points)" % [far.size(), near.size()])
+	var t: Dictionary = {"id": "lk", "name": "Lake Town", "x": 0.0, "z": 0.0, "radius_m": 200.0, "centre": {"half_m": 20.0}, "jobs": [], "log": [], "staff": [],
+		"places": {"mountain": [0.0, 600.0, 600.0], "rock": [150.0, 650.0, 667.0]}, "rock_done": true, "rock_v2": true, "repair_v1": 1, "repair_v2": 1,
+		"roads": [{"name": "Mountain Rd", "to": "mountain", "heading": Vector2(0.0, 100.0).angle(), "points": [[0.0, 20.0], [0.0, 45.0], [0.0, 70.0], [0.0, 95.0]], "cross_tried": true},
+			{"name": "Quarry Rd", "to": "quarry", "heading": 0.0, "points": [[0.0, 95.0]]}]}
+	town._repair_live(t)
+	check(t.has("repair_v3") and bool(t.get("rock_fix", false)) and t["roads"].size() == 1, "repair 3: the one-point Quarry Rd comes off; Pax goes out again (%s)" % str(t["roads"].map(func(r): return r["name"])))
+	# Review of #3102: the way on runs past roads.plan_ms: Pax surveys it, and Quarry Rd waits for the extended Mountain Rd (not its old end).
+	town.cfg["roads"]["plan_ms"] = -1
+	town.cfg["roads"]["survey_ms"] = 5
+
+	if town._rock_seek(t):
+		town._quarry_fix(t)
+
+	check(t.has("rock_fix") and t["roads"].size() == 1 and t["roads"][0].has("extend_any") and TownRouteScript.surveys.has("lk_ext_mountain"),
+		"a way on past its time: Pax surveys it; no Quarry Rd yet, the repair goes on next tick (%s)" % str(t["roads"].map(func(r): return r["name"])))
+	town.cfg["roads"]["plan_ms"] = 1000000
+	town.cfg["roads"]["survey_ms"] = 1000
+	var ticks: int = 0
+
+	while t.has("rock_fix") and ticks < 50:
+		TownRouteScript.survey_tick(town)
+
+		if town._rock_seek(t):
+			town._quarry_fix(t)
+
+		ticks += 1
+
+	var mp: Array = t["roads"][0]["points"]
+	var quarry: Dictionary = {}
+
+	for r in t["roads"]:
+		if str(r["to"]) == "quarry":
+			quarry = r
+
+	var qp: Array = quarry.get("points", [])
+	check(Vector2(float(mp.back()[0]), float(mp.back()[1])).distance_to(Vector2(0.0, 600.0)) < 1.0 and mp.size() > 6, "Mountain Rd goes on round the lake to the mountains (%d points)" % mp.size())
+	check(qp.size() >= 2 and Vector2(float(qp.back()[0]), float(qp.back()[1])).distance_to(Vector2(150.0, 650.0)) < 1.0, "the boulder branch leaves Mountain Rd to the pile (%s)" % str(qp))
+	var n_jobs: int = (t["jobs"] as Array).size()
+	town._repair_live(t)
+	check((t["jobs"] as Array).size() == n_jobs and not t.has("rock_fix"), "repair 3 runs once")
+	# Review #3102: a town that already has a real Quarry Rd never gets a second one; mining planned on no piece starts again.
+	var t2: Dictionary = {"id": "lq", "name": "Branch Town", "x": 0.0, "z": 0.0, "radius_m": 200.0, "centre": {"half_m": 20.0}, "jobs": [], "log": [], "staff": [],
+		"places": {"mountain": [0.0, 600.0, 600.0], "rock": [150.0, 650.0, 667.0]}, "rock_done": true, "rock_v2": true, "repair_v1": 1, "repair_v2": 1, "mining": true, "mining_end": true,
+		"roads": [{"name": "Mountain Rd", "to": "mountain", "heading": Vector2(0.0, 100.0).angle(), "points": [[0.0, 20.0], [0.0, 45.0], [0.0, 70.0], [0.0, 95.0]], "cross_tried": true},
+			{"name": "Quarry Rd", "to": "quarry", "heading": 0.0, "points": [[0.0, 95.0], [25.0, 95.0]]}]}
+	town._repair_live(t2)
+	ticks = 0
+
+	while t2.has("rock_fix") and ticks < 50:
+		if town._rock_seek(t2):
+			town._quarry_fix(t2)
+
+		ticks += 1
+
+	var branches: int = (t2["roads"] as Array).filter(func(r): return str(r["to"]) == "quarry").size()
+	check(branches == 1 and t2["roads"].size() == 2 and not t2.has("mining") and not t2.has("mining_end"),
+		"with a Quarry Rd already, no second one; mining with no mine order is planned again (%d branches, %s)" % [branches, str(t2.keys())])
+	var roads_before: int = t["roads"].size()
+	town.water_depth = func(p: Vector3): return 3.0 if p.z >= 605.0 and p.z <= 700.0 else 0.0   # water from the mountains' foot as far as one sees: no way at all
+	t["places"]["rock"] = [0.0, 900.0, 900.0]
+	check(not town._plan_road(t, "quarry") and t["roads"].size() == roads_before, "a road with no piece is never planned")
+	var said: bool = false
+
+	for line in t["log"]:
+		said = said or str(line).contains("found no way")
+
+	check(said, "the town log says Pax found no way")
+
+
 # R-NPC-TOWN-ROADS (Dave 24 Dec 2026) and review #3064: a road from a river bank moves out to 15 m from the water and keeps it; a live town's
 # road pieces take ROAD_ORDER's rank; each main road piece gets one haul order to the yard.
 func _test_road_rules() -> void:
@@ -6152,10 +6243,113 @@ func _test_bridge_crossing() -> void:
 
 	check(town._route_cross.is_empty() and (round_pts.back() as Vector2).distance_to(Vector2(1300.0, 5000.0)) < 1.0 and round_dry,
 		"a lake with dry ground beside it: the road goes round it, 15 m off the water, with no bridge (%s)" % str(round_pts))
+	# Dave 26 Dec 2026 ("roads can go over water if we can build a bridge over it"): a 10 m river 240 m long with dry ground past its ends:
+	# the way round is far longer than the bridge, so the road takes the bridge; a 10 m pond 20 m long: the short way round, no bridge.
+	town.water_depth = func(p: Vector3): return 2.0 if p.x >= 1100.0 and p.x < 1110.0 and p.z >= 4880.0 and p.z < 5120.0 else 0.0
+	var long_pts: Array = town._route(Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0), false, true)
+	check(town._route_cross.size() == 1 and (long_pts.back() as Vector2).distance_to(Vector2(1300.0, 5000.0)) < 1.0,
+		"a river with a long way round: the road crosses it by a bridge (%d crossings, %s)" % [town._route_cross.size(), str(long_pts)])
+	town.water_depth = func(p: Vector3): return 2.0 if p.x >= 1100.0 and p.x < 1110.0 and p.z >= 4990.0 and p.z < 5010.0 else 0.0
+	var pond_pts: Array = town._route(Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0), false, true)
+	check(town._route_cross.is_empty() and (pond_pts.back() as Vector2).distance_to(Vector2(1300.0, 5000.0)) < 1.0,
+		"a small pond: the road goes round it, no bridge (%s)" % str(pond_pts))
+	# Review of #3102: a long lake with a 10 m side stream running into it beside the road: no bridge over the side stream (it does not pass
+	# the lake); the road goes round the lake. And the way round is held to the 8-way grid length, not the straight line.
+	town.water_depth = func(p: Vector3): return 2.0 if (p.x >= 1100.0 and p.x < 1140.0 and p.z >= 4880.0 and p.z < 5250.0) or (p.x >= 900.0 and p.x < 1100.0 and p.z >= 5030.0 and p.z < 5040.0) else 0.0
+	var side_pts: Array = town._route(Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0), false, true)
+	check(town._route_cross.is_empty() and (side_pts.back() as Vector2).distance_to(Vector2(1300.0, 5000.0)) < 1.0,
+		"a lake with a side stream: no bridge over the side stream, the road goes round the lake (%d crossings, %s)" % [town._route_cross.size(), str(side_pts)])
+	# Dave 26 Dec 2026 ("make it just follow upriver until its narrow enough to bridge"): a river 40 m wide below z 5300 (too wide), 10 m
+	# above it, the ground rising to +z (upstream): the road walks up the bank and bridges where it is narrow, then goes on to its place.
+	var gh_was: Callable = town.ground_height
+	town.ground_height = func(_x: float, z: float) -> float: return (z - 5000.0) * 0.02
+	town.water_depth = func(p: Vector3): return 2.0 if (p.z < 5300.0 and p.x >= 1070.0 and p.x < 1110.0) or (p.z >= 5300.0 and p.x >= 1100.0 and p.x < 1110.0) else 0.0
+	var up_pts: Array = town._route(Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0), false, true)
+	var up_c: Dictionary = town._route_cross[0] if town._route_cross.size() == 1 else {}
+	check(not up_c.is_empty() and (up_c["a"] as Vector2).y > 5290.0 and float(up_c["span"]) <= 16.0 and (up_pts.back() as Vector2).distance_to(Vector2(1300.0, 5000.0)) < 1.0,
+		"a river too wide to bridge: the road follows it upstream and bridges where it is narrow (%s, %s)" % [str(up_c), str(up_pts)])
+	town.ground_height = gh_was
+	# Review of #3102: a river 40 m wide (z 4900 to 5300) and 10 m above it (to z 5450), with a way round its south end more than
+	# bridge_over_m longer than the straight way. Still water (no flow): the road goes round. Running water: it walks up the bank to the bridge.
+	town.ground_height = func(_x: float, z: float) -> float: return (z - 5000.0) * 0.02
+	town.water_depth = func(p: Vector3): return 2.0 if (p.z >= 4900.0 and p.z < 5300.0 and p.x >= 1070.0 and p.x < 1110.0) or (p.z >= 5300.0 and p.z < 5450.0 and p.x >= 1100.0 and p.x < 1110.0) else 0.0
+	var fi: FakeItems = FakeItems.new()
+	town.items = fi
+	var still_pts: Array = town._route(Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0), false, true)
+	var still_cross: int = town._route_cross.size()
+	fi.water_flow_at = func(p: Vector3) -> float: return 1.0 if float(town.water_depth.call(p)) > 0.0 else -1.0
+	var run_pts: Array = town._route(Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0), false, true)
+	var run_c: Dictionary = town._route_cross[0] if town._route_cross.size() == 1 else {}
+	check(still_cross == 0 and (still_pts.back() as Vector2).distance_to(Vector2(1300.0, 5000.0)) < 1.0, "still water with a way round: the road goes round, no bridge (%s)" % str(still_pts))
+	check(not run_c.is_empty() and (run_c["a"] as Vector2).y > 5290.0 and (run_pts.back() as Vector2).distance_to(Vector2(1300.0, 5000.0)) < 1.0,
+		"running water too wide to bridge: the road walks up the bank and bridges where it is narrow (%s, %s)" % [str(run_c), str(run_pts)])
+	# A river with no narrow place that ends (its source at z 5200): the bank walk goes round its end and the road goes on, no bridge.
+	town.water_depth = func(p: Vector3): return 2.0 if p.z < 5200.0 and p.x >= 1070.0 and p.x < 1110.0 else 0.0
+	var end_pts: Array = town._route(Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0), false, true)
+	check(town._route_cross.is_empty() and (end_pts.back() as Vector2).distance_to(Vector2(1300.0, 5000.0)) < 1.0, "round a river's source on the bank walk, no bridge (%s)" % str(end_pts))
+	town.items = null
+	town.ground_height = gh_was
+	# Review of #3102 (Lane A probe: a far plan read the water 126k times, 4.4 s on the tick): a capped plan stops at roads.plan_ms and says
+	# so; Pax surveys the ground (a budget a call, the town tick goes on with it), then the plan from the survey finds the same bridge.
+	# A 3 m stream lies between the survey's 4 m cells (x 1198 and 1202): each piece is checked on the world's reads and the stream gets its bridge.
+	town.water_depth = func(p: Vector3): return 2.0 if (p.x >= 1100.0 and p.x < 1110.0) or (p.x >= 1198.5 and p.x < 1201.5) else 0.0
+	var ra: Vector2 = Vector2(1000.0, 5000.0)
+	var rb: Vector2 = Vector2(1300.0, 5000.0)
+	town._route(ra, rb, false, true)
+	var raw_reads: int = TownRouteScript.reads
+	town.cfg["roads"]["plan_ms"] = -1
+	town.cfg["roads"]["survey_ms"] = 0   # no reads in the call that starts it: survey_tick does them
+	var capped_pts: Array = TownRouteScript.plan(town, ra, rb, false, false, "test_river")
+	var was_late: bool = TownRouteScript.timed_out and TownRouteScript.pending(town, "test_river")
+	town.cfg["roads"]["plan_ms"] = 1000000
+	town.cfg["roads"]["survey_ms"] = 1000
+	var survey_calls: int = 0
+
+	while TownRouteScript.pending(town, "test_river") and survey_calls < 5000:
+		TownRouteScript.survey_tick(town)
+		survey_calls += 1
+
+	var cell_m: float = float(TownRouteScript.surveys.get("test_river", {}).get("cell", 0.0))
+	var grid_pts: Array = TownRouteScript.plan(town, ra, rb, false, false, "test_river")
+	var grid_reads: int = TownRouteScript.reads
+	var spans: Array = town._route_cross.map(func(rc): return snappedf(float(rc["span"]), 0.1))
+	check(was_late and capped_pts.size() < 3 and survey_calls > 0 and not TownRouteScript.timed_out and absf(cell_m - 4.0) < 0.01 and spans.any(func(sp): return absf(sp - 10.0) < 1.01) and spans.any(func(sp): return absf(sp - 3.0) < 0.6)
+		and _dry_pieces(town, grid_pts, town._route_cross) and (grid_pts.back() as Vector2).distance_to(rb) < 1.0 and grid_reads < raw_reads and not TownRouteScript.surveys.has("test_river"),
+		"a plan past its time stops; from Pax's survey (%d calls) it bridges the river and the stream between cells (%s; raw reads %d, from the survey %d)" % [survey_calls, str(spans), raw_reads, grid_reads])
+	check(absf(TownRouteScript._grid_len(Vector2.ZERO, Vector2(300.0, 100.0)) - (300.0 + 100.0 * (sqrt(2.0) - 1.0))) < 0.01, "the way round's base is the 8-way grid length")
+	# Re-review of #3102: the survey's shore is a cell late (cells at x 1098.75 dry, 1102.75 wet; the river from 1099): the bridge's near end
+	# moves back onto the world's dry ground, and the road crosses.
+	town.water_depth = func(p: Vector3): return 2.0 if p.x >= 1099.0 and p.x < 1109.0 else 0.0
+	town.cfg["roads"]["plan_ms"] = -1
+	town.cfg["roads"]["survey_ms"] = 0
+	TownRouteScript.plan(town, Vector2(1000.5, 5000.0), rb, false, false, "test_late")
+	town.cfg["roads"]["plan_ms"] = 1000000
+	town.cfg["roads"]["survey_ms"] = 1000
+
+	while TownRouteScript.pending(town, "test_late"):
+		TownRouteScript.survey_tick(town)
+
+	var late_pts: Array = TownRouteScript.plan(town, Vector2(1000.5, 5000.0), rb, false, false, "test_late")
+	var late_spans: Array = town._route_cross.map(func(rc): return snappedf(float(rc["span"]), 0.1))
+	check(late_spans.size() == 1 and absf(float(late_spans[0]) - 10.0) < 1.01 and _dry_pieces(town, late_pts, town._route_cross) and (late_pts.back() as Vector2).distance_to(rb) < 1.0,
+		"a survey shore a cell late: the bridge starts on dry ground and the road crosses (%s)" % str(late_spans))
 	# Review #3073 must-fix 2: a saved road that ended at the shore plans on over the river; every piece past the bridge waits for it.
 	town.water_depth = func(p: Vector3): return 2.0 if p.x >= 1100.0 and p.x < 1110.0 else 0.0
 	var ts: Dictionary = {"id": "ex", "x": 1000.0, "z": 5000.0, "radius_m": 200.0, "jobs": [], "log": [], "places": {"fresh": [1400.0, 5000.0, 400.0]},
 		"roads": [{"name": "River Rd", "to": "fresh", "heading": 0.0, "points": [[1000.0, 5000.0], [1080.0, 5000.0]]}]}
+	town.cfg["roads"]["plan_ms"] = -1   # review of #3102: past its time the way on waits for Pax's survey, and is not tried again each call
+	town.cfg["roads"]["survey_ms"] = 0
+	town._extend_crossing(ts)
+	var done_i: int = int(TownRouteScript.surveys.get("ex_ext_fresh", {}).get("i", -1))
+	town._extend_crossing(ts)
+	check(TownRouteScript.pending(town, "ex_ext_fresh") and not bool(ts["roads"][0].get("cross_tried", false)) and (ts["jobs"] as Array).is_empty()
+		and int(TownRouteScript.surveys["ex_ext_fresh"]["i"]) == done_i, "a way on past its time waits for the survey; the next call does not plan it again")
+	town.cfg["roads"]["plan_ms"] = 1000000
+	town.cfg["roads"]["survey_ms"] = 1000
+
+	while TownRouteScript.pending(town, "ex_ext_fresh"):
+		TownRouteScript.survey_tick(town)
+
 	town._extend_crossing(ts)
 	var bridge_id: String = ""
 	var past: int = 0
@@ -6169,6 +6363,22 @@ func _test_bridge_crossing() -> void:
 			all_wait = all_wait and (jb["after"] as Array).has(bridge_id)
 
 	check(bridge_id != "" and past >= 2 and all_wait, "the saved road goes on over the river: a bridge, and every road piece past it waits for the bridge (%d pieces)" % past)
+
+
+# True when no piece of `pts` but a crossing's passes water (the world's own reads, every metre).
+func _dry_pieces(town, pts: Array, crossings: Array) -> bool:
+	var bridged: Array = crossings.map(func(c): return int(c["k"]))
+
+	for k in pts.size() - 1:
+		var d: float = 0.0
+
+		while not bridged.has(k) and d <= (pts[k] as Vector2).distance_to(pts[k + 1]):
+			if float(town.water_depth.call(town._v3((pts[k] as Vector2).move_toward(pts[k + 1], d)))) > 0.05:
+				return false
+
+			d += 1.0
+
+	return true
 
 
 # NPC same rules (Dave 23 Dec 2026): a miner's blow uses his own pick, the one _wear wears this step.
