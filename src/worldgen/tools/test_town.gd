@@ -3957,6 +3957,21 @@ func _test_tool_care() -> void:
 		town.npcs.npcs.erase(gid)
 		town.staff.erase(gid)
 		(t["staff"] as Array).erase(gid)
+	# Lane A 40-day 870be9a0: each pay day the workers set out for a stall no road reached with nothing there they could buy, every morning
+	# 07:00-11:00. Now no trip without an offer his savings buy, and a walk that does not arrive ends after pay.shop_walk_s (town_errands.gd).
+	var shopper: Dictionary = {"id": "tc_sh", "town": "tc", "role": "worker", "name": "Fenn", "purse": 50, "tools": [{"class": "axe", "id": "stone_axe", "uses": 900.0}]}
+	(town.trade as FakeTrade).offers["axe"] = [["hob", "copper_axe", 60, 1200, 60]]
+	var errands = preload("res://src/stream/town_errands.gd")
+	check(not errands.worth_a_trip(town, shopper), "a copper axe at 60 copper over his 50 savings: no trip to the stalls")
+	(town.trade as FakeTrade).offers["axe"] = [["hob", "copper_axe", 30, 1200, 60]]
+	check(errands.worth_a_trip(town, shopper), "a copper axe at 30 copper for his worn stone axe: a trip")
+	shopper["tools"] = [{"class": "axe", "id": "copper_axe", "uses": 1200.0}]
+	check(not errands.worth_a_trip(town, shopper), "no stone tool left to better: no trip")
+	shopper["shop_due"] = town._day(town._now())
+	shopper["shop_from"] = town._now() - 7300.0
+	var sh_body: Dictionary = {"id": "tc_sh", "pos": Vector3(0.0, 10.0, 0.0)}
+	check(town._shop_walk(t, shopper, sh_body).is_empty() and not shopper.has("shop_due") and not shopper.has("shop_from"), "out over 2 game hours and not there: he gives up and goes to work")
+	(town.trade as FakeTrade).offers.erase("axe")
 	town.trade = trade_was
 	town.cfg["buy_in_person"] = false
 	# NPC same rules (Dave 23 Dec 2026): no free sticks. None in stock or by the fire: he goes for them; none in reach today: he waits.

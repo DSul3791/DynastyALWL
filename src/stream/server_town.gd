@@ -2546,8 +2546,8 @@ func tick(_delta: float) -> void:
 			if paid_today(str(id)):
 				_check_tools(t, staff[str(id)], reserve)
 				if bool(cfg.get("buy_in_person", true)) and str(staff[str(id)].get("role", "")) in ["worker", "miner"]:
-					if _savings(staff[str(id)]) >= int(cfg.get("pay", {}).get("shop_min", 40)) and not family.saving(t, staff[str(id)]):   # an enterprising owner saves for the house
-						staff[str(id)]["shop_due"] = today   # he walks to the vendors' stalls to spend it (_shop_walk)
+					if _savings(staff[str(id)]) >= int(cfg.get("pay", {}).get("shop_min", 40)) and not family.saving(t, staff[str(id)]) and preload("res://src/stream/town_errands.gd").worth_a_trip(self, staff[str(id)]):   # an enterprising owner saves for the house; no trip when nothing there is for him (Lane A 870be9a0)
+						staff[str(id)]["shop_due"] = today; staff[str(id)].erase("shop_from")   # he walks to the vendors' stalls to spend it (_shop_walk)
 				else:
 					_spend_savings(t, staff[str(id)])
 				_arm_guard(t, staff[str(id)], reserve)
@@ -9370,8 +9370,8 @@ func _stall_of(npc_id: String) -> Vector3:
 # A worker with savings walks to the vendors' camp before work (the first seller's stall) and buys there (_spend_savings: a better tool, a
 # bigger pack, a cart). Nothing is bought from afar (Dave 21 Dec 2026). {} when he has no shopping to do.
 func _shop_walk(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
-	if int(rec.get("shop_due", -1)) < _day(_now()) or trade == null:
-		return {}
+	if int(rec.get("shop_due", -1)) < _day(_now()) or trade == null or preload("res://src/stream/town_errands.gd").walk_over(self, rec):
+		rec.erase("shop_due"); rec.erase("shop_from"); return {}   # yesterday's, or a stall he cannot reach in pay.shop_walk_s (Lane A 870be9a0): to work
 
 	for seller in cfg.get("sell_to", []):
 		if staff.has(str(seller)):
@@ -9385,12 +9385,12 @@ func _shop_walk(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 		if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > float(cfg.get("startup", {}).get("sell_near_m", 3.0)) + 2.0:
 			return {"goal": _via_road(rec, npc, at), "mps": 1.6}
 
-		rec.erase("shop_due")
+		rec.erase("shop_due"); rec.erase("shop_from")
 		_spend_savings(t, rec)
 		_dirty = true
 		return {"work": true, "face": at}
 
-	rec.erase("shop_due")   # no seller at his stall today
+	rec.erase("shop_due"); rec.erase("shop_from")   # no seller at his stall today
 	return {}
 
 
