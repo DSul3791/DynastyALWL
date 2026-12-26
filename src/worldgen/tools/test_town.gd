@@ -6291,7 +6291,7 @@ func _test_bridge_crossing() -> void:
 	town.ground_height = gh_was
 	# Review of #3102 (Lane A probe: a far plan read the water 126k times, 4.4 s on the tick): a capped plan stops at roads.plan_ms and says
 	# so; Pax surveys the ground (a budget a call, the town tick goes on with it), then the plan from the survey finds the same bridge.
-	# A 3 m stream lies between the survey's 4 m cells (x 1198 and 1202): each piece is checked on the world's reads and the plan runs again.
+	# A 3 m stream lies between the survey's 4 m cells (x 1198 and 1202): each piece is checked on the world's reads and the stream gets its bridge.
 	town.water_depth = func(p: Vector3): return 2.0 if (p.x >= 1100.0 and p.x < 1110.0) or (p.x >= 1198.5 and p.x < 1201.5) else 0.0
 	var ra: Vector2 = Vector2(1000.0, 5000.0)
 	var rb: Vector2 = Vector2(1300.0, 5000.0)
@@ -6313,7 +6313,7 @@ func _test_bridge_crossing() -> void:
 	var grid_pts: Array = TownRouteScript.plan(town, ra, rb, false, false, "test_river")
 	var grid_reads: int = TownRouteScript.reads
 	var spans: Array = town._route_cross.map(func(c): return snappedf(float(c["span"]), 0.1))
-	check(was_late and capped_pts.size() < 3 and survey_calls > 0 and not TownRouteScript.timed_out and absf(cell_m - 4.0) < 0.01 and spans.any(func(sp): return absf(sp - 10.0) < 1.01)
+	check(was_late and capped_pts.size() < 3 and survey_calls > 0 and not TownRouteScript.timed_out and absf(cell_m - 4.0) < 0.01 and spans.any(func(sp): return absf(sp - 10.0) < 1.01) and spans.any(func(sp): return absf(sp - 3.0) < 0.6)
 		and _dry_pieces(town, grid_pts, town._route_cross) and (grid_pts.back() as Vector2).distance_to(rb) < 1.0 and grid_reads < raw_reads and not TownRouteScript.surveys.has("test_river"),
 		"a plan past its time stops; from Pax's survey (%d calls) it bridges the river and the stream between cells (%s; raw reads %d, from the survey %d)" % [survey_calls, str(spans), raw_reads, grid_reads])
 	check(absf(TownRouteScript._grid_len(Vector2.ZERO, Vector2(300.0, 100.0)) - (300.0 + 100.0 * (sqrt(2.0) - 1.0))) < 0.01, "the way round's base is the 8-way grid length")

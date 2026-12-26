@@ -459,8 +459,8 @@ static func _heap_pop(heap: Array) -> Variant:
 
 
 # ServerTown: a main road's plan (_route with crossings), capped at roads.plan_ms: past it, Pax's survey of the way starts (survey) and
-# timed_out stays set for the caller. From a finished survey, each piece is checked on the world's own reads; water that fell between the
-# survey's cells is put in and the plan runs again (mark_missed, review of #3102). The survey goes once the plan is done.
+# timed_out stays set for the caller. From a finished survey, each piece is checked on the world's own reads and water that fell between
+# the survey's cells gets a bridge (bridge_missed, review of #3102). The survey goes once the plan is done.
 static func plan(town, a: Vector2, b: Vector2, to_water: bool, far: bool, skey: String) -> Array:
 	var grid: Dictionary = ready(skey, a, b)
 	var pts: Array = town._route(a, b, to_water, true, far, grid, true)
@@ -469,11 +469,8 @@ static func plan(town, a: Vector2, b: Vector2, to_water: bool, far: bool, skey: 
 		survey(town, skey, a, b, far)
 		return pts
 
-	for _n in int(town.cfg.get("roads", {}).get("survey_checks", 6)):
-		if grid.is_empty() or not mark_missed(town, grid, pts.slice(0, pts.size() - 1) if to_water else pts, town._route_cross):   # a road to the water ends in it
-			break
-
-		pts = town._route(a, b, to_water, true, far, grid, true)
+	if not grid.is_empty():
+		pts = bridge_missed(town, pts)   # water between the survey's cells
 
 	surveys.erase(skey)
 	return pts
@@ -527,34 +524,70 @@ static func pending(town, key: String) -> bool:
 	return not s.is_empty() and int(s["owner"]) == town.get_instance_id() and int(s["i"]) < int(s["nx"]) * int(s["nz"])
 
 
-# A plan from a survey, checked on the world's own reads every metre of each piece (not its crossings): water a survey cell missed (a stream
-# narrower than a cell, review of #3102) goes into the survey's nearest cell. True when any did: the caller plans again.
-static func mark_missed(town, grid: Dictionary, pts: Array, crossings: Array) -> bool:
+# A plan from a survey, checked every half metre of each piece (not its crossings) on the world's own reads (review of #3102): water that
+# fell between the survey's cells (a stream narrower than a cell) gets a bridge on that piece (its banks to 1/16 m, cross_land_m of land
+# each side); too wide (cross_span_m), too fast (cross_flow_max), cross_most crossings already, or water past the piece's end: the road
+# stops before it. Returns the points; town._route_cross gets the crossings with their new piece numbers.
+static func bridge_missed(town, pts: Array) -> Array:
+	var rc: Dictionary = town.cfg.get("roads", {})
+	var land: float = float(rc.get("cross_land_m", 2.0))
 	var bridged: Dictionary = {}
-	var missed: bool = false
-	var wet_cells: PackedByteArray = grid["wet"]
+	var cross: Array = []
+	var out: Array = [pts[0]]
 
-	for c in crossings:
-		bridged[int(c["k"])] = true
+	for c in town._route_cross:
+		bridged[int(c["k"])] = c
 
 	for k in pts.size() - 1:
 		var a: Vector2 = pts[k]
 		var b: Vector2 = pts[k + 1]
-		var d: float = 0.0
 
-		while not bridged.has(k) and d <= a.distance_to(b):
-			var p: Vector2 = a.move_toward(b, d)
-			var i: int = roundi((p.x - float(grid["x0"])) / float(grid["cell"]))
-			var j: int = roundi((p.y - float(grid["z0"])) / float(grid["cell"]))
+		if bridged.has(k):
+			bridged[k]["k"] = out.size() - 1
+			cross.append(bridged[k])
+			out.append(b)
+			continue
 
-			if i >= 0 and j >= 0 and i < int(grid["nx"]) and j < int(grid["nz"]) and wet_cells[j * int(grid["nx"]) + i] == 0 and wet_exact(town, p):
-				wet_cells[j * int(grid["nx"]) + i] = 1
-				missed = true
+		var dir: Vector2 = (b - a).normalized()
+		var length: float = a.distance_to(b)
+		var d: float = 0.5
+		var from_d: float = 0.0
 
-			d += 1.0
+		while d <= length:
+			if wet_exact(town, a + dir * d, false):
+				var e: float = d
+				var deep: float = 0.0
 
-	grid["wet"] = wet_cells
-	return missed
+				while e <= length + 0.5 and wet_exact(town, a + dir * e, false):
+					deep = maxf(deep, float(town.water_depth.call(town._v3(a + dir * e))))
+					e += 0.5
+
+				var w0: float = _bank_edge(town, a, dir, d - 0.5, d, true)
+				var w1: float = _bank_edge(town, a, dir, e - 0.5, e, false)
+				var ca: Vector2 = a + dir * maxf(w0 - land, from_d)
+				var cb: Vector2 = a + dir * minf(w1 + land, length)
+				var mid: Vector3 = town._v3(a + dir * (w0 + w1) * 0.5)
+				var flow: float = float(town.items.water_flow_at.call(mid)) if town.items != null and "water_flow_at" in town.items and (town.items.water_flow_at as Callable).is_valid() else 0.0
+
+				if ca.distance_to(out.back()) > 0.5:
+					out.append(ca)
+
+				if w1 - w0 > float(rc.get("cross_span_m", 16.0)) or e > length or flow > float(rc.get("cross_flow_max", 5.0)) or cross.size() >= int(rc.get("cross_most", 6)):
+					town._route_cross = cross
+					return out   # the road stops at this bank
+
+				cross.append({"k": out.size() - 1, "a": out.back(), "b": cb, "span": w1 - w0, "deep": deep, "flow": flow})
+				out.append(cb)
+				from_d = minf(w1 + land, length)
+				d = from_d
+
+			d += 0.5
+
+		if (out.back() as Vector2).distance_to(b) > 0.01:
+			out.append(b)
+
+	town._route_cross = cross
+	return out
 
 
 # The finished survey of the way from `a` to `b` under `key`, or {} (none, not finished, or of another way).

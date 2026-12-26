@@ -105,6 +105,9 @@ static func _not_quarry_road(road: Dictionary) -> bool:
 # rank). The miners mine along it (_mountain_road gives Quarry Rd first); the other open mine orders move mining.fallback_add (100) later,
 # so they wait behind Quarry Rd's (review #3074).
 static func _quarry_fix(town, t: Dictionary) -> void:
+	if TownRoute.pending(town, "%s_quarry" % str(t["id"])):
+		return   # Pax surveys Quarry Rd's ground (survey_tick); rock_fix stays, the plan comes once it ends (review of #3102)
+
 	t.erase("rock_fix")
 	town._dirty = true
 	var places: Dictionary = t.get("places", {})

@@ -2450,10 +2450,10 @@ func tick(_delta: float) -> void:
 				dev_seed.tick(t)   # testing only
 		feed_inn_rows(t)   # the inn keeps no days off
 
+		_shelves_first(t)
+
 	if plan_now:
 		TownRoute.survey_tick(self)   # a road survey waiting on a later call goes on (roads.survey_ms, once a plan tick for all towns)
-
-		_shelves_first(t)
 
 	var working: Array = []   # each town keeps its own week (_work_day)
 
