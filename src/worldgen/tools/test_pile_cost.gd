@@ -166,6 +166,18 @@ func _init() -> void:
 	var stalk_y: float = mean_y_of.call("straw", straw_entry, 10)
 	var lump_y: float = mean_y_of.call("straw_as_lumps_test", {"pile": stoneish}, 10)
 	check(stalk_y < 0.05 and stalk_y < lump_y * 0.5, "10 straw lie as flat stalks on the ground (mean height %.3f m; as lumps %.3f m)" % [stalk_y, lump_y])
+	# Laptop pictures of #3108: 100 straw sparse, spikes at 1000. A straw piece draws a bundle of thin boxes (24 corners each), and a big heap's
+	# stalks lie on it: its top is no higher than the same heap drawn as lumps.
+	var spill_verts: int = (PileLookScript.mesh_for("straw", straw_entry, 10, 11, straw_kg).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	check(spill_verts >= 10 * 2 * 24, "10 straw draw a bundle of stalks per piece (%d corners, at least %d)" % [spill_verts, 10 * 2 * 24])
+	var top_of := func(id: String, row: Dictionary, count: int) -> float:
+		var top: float = 0.0
+		for v in PileLookScript.mesh_for(id, row, count, 11, straw_kg).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			top = maxf(top, v.y)
+		return top
+	var stalk_top: float = top_of.call("straw", straw_entry, 1000)
+	var lump_top: float = top_of.call("straw_as_lumps_test", {"pile": stoneish}, 1000)
+	check(stalk_top <= lump_top * 1.1 + 0.05, "1000 straw: no stalk stands up as a spike (top %.2f m; as lumps %.2f m)" % [stalk_top, lump_top])
 	var straw_reach: float = 0.0
 	for v in PileLookScript.mesh_for("straw", straw_entry, 100, 11, straw_kg).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 		straw_reach = maxf(straw_reach, Vector2(v.x, v.z).length())

@@ -71,6 +71,16 @@ static func mesh_for(item_id: String, entry: Dictionary, count: int, seed_id: in
 # (Dave 21 Nov 2026: "ore piles should stackup like stone piles do just with different colors and lumps").
 # Look only: a small pile is drawn wider than its true size (the drawn pieces are bigger than real ones so a walker
 # notices them, QA #28); the extra width fades as the true size grows. The server keeps the true size.
+const STALK_BUNDLE_MAX := 3     # most stalks one straw piece draws (a bundle covers the ground a stone piece would)
+const STALK_LONG_CAP := 1.5      # a stalk's length grows with the heap's pieces only to this many spill pieces, so big heaps do not grow spikes
+const _STALK_FACES := [   # a box half a unit each way: [outward normal, 4 corners wound so the face is seen from outside]
+	[Vector3.UP, [Vector3(-0.5, 0.5, -0.5), Vector3(0.5, 0.5, -0.5), Vector3(0.5, 0.5, 0.5), Vector3(-0.5, 0.5, 0.5)]],
+	[Vector3.DOWN, [Vector3(-0.5, -0.5, 0.5), Vector3(0.5, -0.5, 0.5), Vector3(0.5, -0.5, -0.5), Vector3(-0.5, -0.5, -0.5)]],
+	[Vector3.RIGHT, [Vector3(0.5, -0.5, -0.5), Vector3(0.5, -0.5, 0.5), Vector3(0.5, 0.5, 0.5), Vector3(0.5, 0.5, -0.5)]],
+	[Vector3.LEFT, [Vector3(-0.5, -0.5, 0.5), Vector3(-0.5, -0.5, -0.5), Vector3(-0.5, 0.5, -0.5), Vector3(-0.5, 0.5, 0.5)]],
+	[Vector3.BACK, [Vector3(0.5, -0.5, 0.5), Vector3(-0.5, -0.5, 0.5), Vector3(-0.5, 0.5, 0.5), Vector3(0.5, 0.5, 0.5)]],
+	[Vector3.FORWARD, [Vector3(-0.5, -0.5, -0.5), Vector3(0.5, -0.5, -0.5), Vector3(0.5, 0.5, -0.5), Vector3(-0.5, 0.5, -0.5)]],
+]
 const FLAT_MAX := 12             # this many pieces or fewer lie as one layer
 const SPILL_COVER := 0.45        # share of a one-layer spill's ground the pieces cover
 const SKIN_COVER := 1.8          # mound pieces' summed footprint over the mound's skin: they overlap so the core does not show
@@ -200,12 +210,13 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 		var at: Vector3 = piece[0]
 		var size: float = piece[1]
 		var up: Vector3 = piece[2]
+
+		if stalk_long > 0.0:
+			_add_stalks(verts, normals, colors, indices, rng, at, size, up, minf(size, piece_m * STALK_LONG_CAP) * stalk_long, size * stalk_thin, base_color, second_color, mix)
+			continue
 		# Lying on what is under it: turned about the up, tipped a little, never stood on edge.
 		var lie: Basis = Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_euler(Vector3(rng.randf_range(-0.25, 0.25), 0.0, rng.randf_range(-0.25, 0.25)))
 		var squash: Basis = lie * Basis.from_scale(Vector3(size * rng.randf_range(1.0, 1.3), size * 0.8, size * rng.randf_range(1.0, 1.3)))
-
-		if stalk_long > 0.0:   # a stalk: long along its x, thin across (lie turns it about the up, so the stalks cross every way)
-			squash = lie * Basis.from_scale(Vector3(size * stalk_long * rng.randf_range(0.7, 1.3), size * stalk_thin, size * stalk_thin))
 		var shade: float = rng.randf_range(0.75, 1.2)
 		var piece_color: Color = second_color if mix > 0.0 and rng.randf() < mix else base_color
 		var color: Color = Color(minf(piece_color.r * shade, 1.0), minf(piece_color.g * shade, 1.0), minf(piece_color.b * shade, 1.0))
@@ -216,7 +227,7 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 
 		for v in range(source.size()):
 			verts.append(at + squash * source[v])
-			normals.append((lie * source_n[v]).normalized() if stalk_long <= 0.0 else (squash.inverse().transposed() * source_n[v]).normalized())
+			normals.append((lie * source_n[v]).normalized())
 			colors.append(color)
 
 		for index in shape[2]:
@@ -232,6 +243,41 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arrays)
 	mesh.surface_set_material(0, _cone_material(float(kind.get("rough", 1.0))))
 	return mesh
+
+
+# One straw piece drawn as a small bundle of stalks (laptop pictures 26 Dec 2026, #3108: 100 straw sparse, stalks thick and pointed, stiff spikes
+# in a big heap). Each stalk is a thin box (blunt cut ends, flat sides like a straw blade), lying on what is under it and tipped very little, so
+# a long stalk on a mound does not stand out as a spike. A bundle covers about as much ground as one stone piece of the same size.
+static func _add_stalks(verts: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray, indices: PackedInt32Array, rng: RandomNumberGenerator,
+		at: Vector3, size: float, up: Vector3, length: float, thick: float, base_color: Color, second_color: Color, mix: float) -> void:
+	var bundle: int = clampi(roundi(size * size / maxf(length * thick, 0.0001)), 1, STALK_BUNDLE_MAX)
+	var face_on: Basis = Basis(Quaternion(Vector3.UP, up))
+	var side: Vector3 = face_on * Vector3.RIGHT
+	var ahead: Vector3 = face_on * Vector3.BACK
+
+	for b in range(bundle):
+		var lie: Basis = face_on * Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_euler(Vector3(rng.randf_range(-0.06, 0.06), 0.0, rng.randf_range(-0.06, 0.06)))
+		var squash: Basis = lie * Basis.from_scale(Vector3(length * rng.randf_range(0.7, 1.3), thick * rng.randf_range(0.6, 1.0), thick * rng.randf_range(0.8, 1.4)))
+		var spot: Vector3 = at if b == 0 else at + (side * rng.randf_range(-0.4, 0.4) + ahead * rng.randf_range(-0.4, 0.4)) * size
+		var turn: Basis = squash.inverse().transposed()
+		var shade: float = rng.randf_range(0.75, 1.2)
+		var piece_color: Color = second_color if mix > 0.0 and rng.randf() < mix else base_color
+		var color: Color = Color(minf(piece_color.r * shade, 1.0), minf(piece_color.g * shade, 1.0), minf(piece_color.b * shade, 1.0))
+		var first: int = verts.size()
+
+		for face in _STALK_FACES:
+			var n: Vector3 = face[0]
+			var face_n: Vector3 = (turn * n).normalized()
+
+			for corner in face[1]:
+				verts.append(spot + squash * corner)
+				normals.append(face_n)
+				colors.append(color)
+
+		for f in range(_STALK_FACES.size()):
+			var q: int = first + f * 4
+			for index in [0, 1, 2, 0, 2, 3]:
+				indices.append(q + index)
 
 
 # The radius of a one-layer spill of `count` pieces `piece_m` across covering SPILL_COVER of its ground (10 fist stones: about 33 cm).
