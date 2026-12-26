@@ -2252,11 +2252,13 @@ func tick(delta: float) -> void:
 	_slow_prev_usec = t0
 	_throttle_mark = -1   # set by this tick's first scatter cell when a CPU quota holds the server (the slow lines)
 	_fly(delta)
+	_slow_mark("fly", t0)
 	_roll_tick(delta)
+	_slow_mark("roll", t0)   # the log physics apart (Lane A profile 4c0c7c5c: _roll_tick worst 39 ms)
 	_rafts.tick(delta)   # rafts that sail or drift (LOG_RAFT.md)
 	_showroom_retry(delta)
 	_road_tick(delta)
-	_slow_mark("fly-showroom-roads", t0)
+	_slow_mark("rafts-showroom-roads", t0)
 	_safe_tick(delta)   # real seconds (a night skip's fast game time does not use it up)
 	_slow_in += delta
 
@@ -6098,6 +6100,7 @@ func _roll_tick(delta: float) -> void:
 	if _roll_look_in <= 0.0:
 		_roll_look_in = float(cfg.get("look_s", 0.25))
 		_log_surround()
+		_slow_mark("roll-look", Time.get_ticks_usec())   # the ground and pile shapes round awake logs, apart from the per-frame log loop
 
 	var still: float = float(cfg.get("still_mps", 0.15))
 	var ready: Array = []   # still long enough to sleep
@@ -11722,22 +11725,50 @@ func _fires(delta: float) -> void:
 				_lit_valid = false   # out: the vitals' fire list is kept a quarter second now (_vitals_spread)
 
 
+# The slow tick's item lifetimes, a quarter of the ageing items a tick (by id), each quarter given all the time since its last turn (Lane A
+# 4dd3a09b: the walk over all of them was 18 ms of every slow tick at 3,300 items, and the main part of the server's slow frames). So an item
+# goes at most EXPIRE_PHASES - 1 slow ticks (0.75 s) later, or earlier when it was made just before its quarter's turn; both are far under
+# any item's lifetime. A night skip step (spent over 1 s: 60 s a step) runs every quarter at once, so the skipped hours never go on the wrong items.
+const EXPIRE_PHASES := 4
+var _expire_spent: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0, 0.0])   # time owed to each quarter since its last turn
+var _expire_phase: int = 0
+
+
+func _expire_phased(spent: float) -> void:
+	for k in range(EXPIRE_PHASES):
+		_expire_spent[k] += spent
+
+	var turns: Array = range(EXPIRE_PHASES) if spent > 1.0 else [_expire_phase]
+	_expire_phase = (_expire_phase + 1) % EXPIRE_PHASES
+
+	for k in turns:
+		var owed: float = _expire_spent[k]
+		_expire_spent[k] = 0.0
+		_expire_items(owed, k, EXPIRE_PHASES)
+
+
 # Item lifetimes run down; an item whose time is up goes, except coals and warm ash, which run on to their next stage, and a fire still holding charcoal (_fire_expire).
-func _expire_items(spent: float) -> void:
+# `phase`/`phases`: only the ids with id % phases == phase (_expire_phased); the default runs them all (tests, as before).
+func _expire_items(spent: float, phase: int = 0, phases: int = 1) -> void:
 	for id in _tick_list("ageing"):
-		if not _items.has(id):
+		if phases > 1 and int(id) % phases != phase:
+			continue   # another quarter's turn
+
+		var it: Dictionary = _items.get(id, {})
+
+		if it.is_empty():
 			continue   # gone since the list was made
 
-		if _items[id].has("scatter") or float(_items[id]["left"]) > 1.0e8 or _items[id].get("inst", {}).has("bag"):
+		if it.has("scatter") or float(it["left"]) > 1.0e8 or it.get("inst", {}).has("bag"):
 			continue   # a dropped bag that holds anything never despawns, so its contents are never lost (master s3.9 rule 3); empty, it ages as any item
 
-		if _skidded(_items[id]) or _loose_log(_items[id]):
+		if _skidded(it) or _loose_log(it):
 			continue   # logs and log piles never despawn, nor one a tame animal is pulling (Dave 9 Dec 2026: "large log piles around our campsite ... when I logged back in they were all gone")
 
-		_items[id]["left"] -= spent
+		it["left"] = float(it["left"]) - spent
 
-		if _items[id]["left"] <= 0.0:
-			if not _fire_expire(_items[id]):
+		if float(it["left"]) <= 0.0:
+			if not _fire_expire(it):
 				_items.erase(id)
 
 			_dirty = true
@@ -35696,8 +35727,10 @@ func _slow_tick(spent: float, t0: int, traps: bool = true) -> void:
 	_autoload_tick(spent)
 	_slow_mark("learn-fish-remains-spoil-traps", t0)
 
-	_expire_items(spent)
+	_expire_phased(spent)
+	_slow_mark("expire", t0)
 	_wear_sweep(spent)
+	_slow_mark("wear", t0)   # these two went on the next part's time ("vitals") before
 	_tick_ids = {}
 
 
