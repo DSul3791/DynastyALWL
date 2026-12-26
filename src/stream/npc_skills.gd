@@ -9,6 +9,7 @@ extends RefCounted
 
 const SkillWeb := preload("res://src/shared/skill_web.gd")
 const Attributes := preload("res://src/shared/attributes.gd")
+const NpcNeeds := preload("res://src/stream/npc_needs.gd")
 
 static var _web: Dictionary = {}
 
@@ -137,4 +138,5 @@ static func practice_step(town, job: Dictionary) -> void:
 	if rec.is_empty() or not town._at_work(rec, job):
 		return
 
+	NpcNeeds.on_step(rec)   # a work step: a little pride (purpose)
 	practice_skill(town, rec, str(action.get("skill", "")), float(action.get("difficulty", 1.0)), town._now())

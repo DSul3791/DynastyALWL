@@ -45,6 +45,7 @@ const TownRepair := preload("res://src/stream/town_repair.gd")   # a saved town'
 const BuildOrder := preload("res://src/stream/build_order.gd")   # the smithy sites and saved towns' build orders (R-NPC-TOWN-BUILD-ORDER)
 const HandSaw := preload("res://src/stream/hand_saw.gd")   # the early sawyer, lumber by hand in the yard (NPC_NEEDS_PLAN 3.13)
 const NpcSkills := preload("res://src/stream/npc_skills.gd")   # skills and attributes like a player's (NPC_NEEDS_PLAN N3)
+const NpcNeeds := preload("res://src/stream/npc_needs.gd")   # each NPC's simple needs (NPC_NEEDS_PLAN N4)
 const TownRoute := preload("res://src/stream/town_route.gd")
 const CFG_PATH := "res://data/npcs/town.json"
 const TALK_PATH := "res://data/npcs/town_talk.json"   # the staff's talk by role (Dave 21 Dec 2026: "Hello Friend", simple scripts for their roles)
@@ -1691,6 +1692,7 @@ func plan(npc: Dictionary) -> Dictionary:
 	npc["want_hold"] = []
 	var rec: Dictionary = staff.get(str(npc["id"]), {})
 	var out: Dictionary = _plan_of(npc)
+	NpcNeeds.observe(self, rec, out)   # food, rest, company, purpose (NPC_NEEDS_PLAN N4)
 
 	if not rec.is_empty() and int(rec.get("storey", 0)) != 0 and not bool(out.get("upstairs", false)):
 		out = _climb(town_of(str(rec["town"])), rec, npc, false, str(rec.get("indoor", "inn")))   # upstairs, and his plan is elsewhere: he comes down the stairs first
