@@ -727,7 +727,11 @@ def quiet_walk():
     view = (ROOT / "src/client/animal_view.gd").read_text(encoding="utf-8")
     check("R-ANIMAL-QUIET-WALK", float(animals.get("step_sound_default_mps", 0)) >= 50.0 and '_step_min.get(kind, _step_min.get("_default", 99.0))' in view, "an animal with no step_sound_min_mps row makes no step sound (Dave 26 Dec 2026: only their call)")
     loud = sorted(sp for sp, row in species.items() if isinstance(row, dict) and float(row.get("step_sound_min_mps", 99.0)) < 1.0)
-    check("R-ANIMAL-QUIET-WALK", loud == ["bandit", "goblin"], f"only people (goblins, bandits) are heard stepping at a walk ({loud})")
+    check("R-ANIMAL-QUIET-WALK", loud == ["goblin"] and 'if kind == "goblin_raider":' in view, f"only goblins (camp and roving) are heard stepping at a walk ({loud})")
+    ride = (ROOT / "src/shared/ride_rules.gd").read_text(encoding="utf-8")
+    for sp in ("horse", "donkey"):
+        walk = re.search(r'"%s": \[([0-9.]+),' % sp, ride)
+        check("R-ANIMAL-QUIET-WALK", walk is not None and float(species[sp].get("step_sound_min_mps", 0)) > float(walk.group(1)), f"a ridden {sp} at a walk is silent ({walk.group(1) if walk else 'missing'} m/s under step_sound_min_mps {species[sp].get('step_sound_min_mps')})")
 
 
 def name_hide():

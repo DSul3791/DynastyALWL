@@ -598,6 +598,9 @@ static func draw_top_mps(kind: String) -> float:
 # steps silently at every pace (Dave 26 Dec 2026, R-ANIMAL-QUIET-WALK: "most animals should not make any sounds except their call"): the default
 # is animals.json step_sound_default_mps.
 static func step_heard(kind: String, speed: float) -> bool:
+	if kind == "goblin_raider":
+		kind = "goblin"   # a roving goblin has no animals.json row of its own; its quiet footsteps are its only sound (R-ANIMAL-GOBLIN-RAIDERS)
+
 	if _step_min.is_empty():
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ANIMALS_PATH)) if FileAccess.file_exists(ANIMALS_PATH) else null
 		var species: Dictionary = (parsed as Dictionary).get("species", {}) if parsed is Dictionary else {}

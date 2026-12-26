@@ -37,7 +37,8 @@ func _initialize() -> void:
 	# is heard only at a trot or faster; a goblin (a person) is heard at a walk.
 	check(not AnimalView.step_heard("fox", 8.0) and not AnimalView.step_heard("rabbit", 6.0), "a running fox or rabbit makes no step sound")
 	check(not AnimalView.step_heard("horse", 1.5) and AnimalView.step_heard("horse", 6.0), "a walking horse is silent, a running one is heard")
-	check(AnimalView.step_heard("goblin", 1.2), "a walking goblin's steps are heard")
+	check(AnimalView.step_heard("goblin", 1.2) and AnimalView.step_heard("goblin_raider", 1.2), "a walking goblin's steps are heard, a roving raider's too (its only sound)")
+	check(not AnimalView.step_heard("horse", 4.0) and not AnimalView.step_heard("donkey", 3.5) and AnimalView.step_heard("donkey", 7.0), "a ridden horse or donkey at a walk is silent, at a canter heard")
 	var steps: Array = [0]
 	view.stepped.connect(func(_kind: String, _at: Vector3) -> void: steps[0] = int(steps[0]) + 1)
 	# The body is made first, standing, before the timed walk: a slow first model load (a loaded lane) is spent standing still on the same clock the rows use,
