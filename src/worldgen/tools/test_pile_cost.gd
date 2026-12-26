@@ -129,6 +129,41 @@ func _init() -> void:
 
 		check(top < 0.6 and reach < 1.2, "%d sand: a low heap (top %.2f m, reach %.2f m)" % [n, top, reach])
 
+	# Town food, straw and fibre piles (Lane A 40-day run d1d8c746, day 5: a 2 m column of blue dots by the larder), and leaves, soil, clay and
+	# gravel (the same tall-mound look; gravel drew about 7.5 m tall at 2,000): real-volume heaps like sand, never a column. Each is drawn from its weights.json weight; the upper limits are about twice the PileRules size of that heap, the lower about half its height.
+	var carry_cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/weights.json"))
+
+	for heap in [["blueberries", 2000, 0.2, 0.4, 0.04], ["raspberries", 40, 0.1, 0.25, 0.0], ["potato", 200, 0.35, 1.0, 0.08], ["plant_fibre", 300, 0.4, 0.9, 0.08], ["straw", 100, 0.5, 1.6, 0.12], ["leaves", 150, 0.2, 0.5, 0.05], ["leaves", 3000, 0.45, 1.2, 0.15], ["soil", 2000, 0.5, 1.2, 0.12], ["soil", 10000, 0.8, 2.0, 0.2], ["clay", 2000, 0.5, 1.2, 0.12], ["gravel", 2000, 0.5, 1.2, 0.14]]:
+		var heap_entry: Dictionary = items.table.entry(str(heap[0]))
+		check(PileRules.is_cone(heap_entry.get("pile", {})), "%s has a heap pile row (cone)" % heap[0])
+		var heap_kg: float = CarryRules.weight_of(str(heap[0]), carry_cfg)
+		var heap_verts: PackedVector3Array = PileLookScript.mesh_for(str(heap[0]), heap_entry, int(heap[1]), 11, heap_kg).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var heap_top: float = 0.0
+		var heap_reach: float = 0.0
+
+		for v in heap_verts:
+			heap_top = maxf(heap_top, v.y)
+			heap_reach = maxf(heap_reach, Vector2(v.x, v.z).length())
+
+		check(heap_top < float(heap[2]) and heap_reach < float(heap[3]) and heap_top < heap_reach, "%d %s: a low heap, wider than tall (top %.2f m, reach %.2f m)" % [heap[1], heap[0], heap_top, heap_reach])
+		check(heap_top > float(heap[4]), "%d %s: a heap of its real volume, not a flat disc (top %.2f m, over %.2f)" % [heap[1], heap[0], heap_top, float(heap[4])])   # the drawn pieces hold at least the real volume (review of #3094: gravel drew a quarter of its height)
+
+	# The heap is every pile's default (Dave 25 Dec 2026, R-ITEM-PILE-HEAP): a row with only a colour and a handful is a heap of its real volume
+	# at the default bulk density; only logs and boards stack.
+	var bare: Dictionary = {"pile": {"handful": 100, "color": [0.3, 0.25, 0.2]}}
+	check(PileRules.is_cone(bare["pile"]) and not PileRules.is_cone({"shape": "logs"}) and not PileRules.is_cone({"shape": "boards"}) and PileRules.density(bare["pile"]) == PileRules.DEFAULT_DENSITY_KG_M3,
+		"a pile row with no shape is a heap at the default density; logs and boards are stacks")
+	check(not PileRules.is_cone({}) and items._cone_radius_of(items.table.number_of("brick"), 400) == 0.0, "an item with no pile row is not a heap: 400 bricks have no heap radius")
+	var bare_verts: PackedVector3Array = PileLookScript.mesh_for("bare_test", bare, 200, 5, 0.1).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var bare_top: float = 0.0
+	var bare_reach: float = 0.0
+
+	for v in bare_verts:
+		bare_top = maxf(bare_top, v.y)
+		bare_reach = maxf(bare_reach, Vector2(v.x, v.z).length())
+
+	check(bare_top > 0.1 and bare_top < bare_reach and bare_reach < 1.5, "200 of a bare heap row at 0.1 kg: a heap, wider than tall (top %.2f m, reach %.2f m)" % [bare_top, bare_reach])
+
 	# Rock piles look natural (Dave 4 Dec 2026, R-RES-ROCK-PILES): rig self-checks, since a picture round is slow. Ten stones lie as one loose
 	# layer with ground between them (no core); no pile is a perfect cone (its outline is lopsided, its top rounded); a pile's base is wider
 	# than the old 35 degree cone of the same stones; nothing is drawn under the ground; and the small piles keep the walker-noticeable grey.
