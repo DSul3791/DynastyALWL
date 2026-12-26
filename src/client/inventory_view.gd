@@ -2170,6 +2170,7 @@ func _process_body(_delta: float) -> void:
 	_window_stock_tick(_delta)
 	var t: int = FrameProbe.start()
 	_drain_world_backlog()
+	_feed_model_wait()
 	FrameProbe.stop("inventory: world items", t)   # the pieces of a 65 ms "inventory view" in the 5 Nov lag run's one HITCH
 	var now: int = Time.get_ticks_msec()
 	_hotbar_press_tick(now)
@@ -4045,6 +4046,63 @@ const WORLD_SLICE_MIN := 24
 const WORLD_SLICE_USEC := 4000
 var _world_backlog: Array = []        # rows to dress, and PackedInt32Array removals, in arrival order
 
+# A placed piece whose model file is not read yet (ModelFiles.files_ready: a loader thread reads it) waits here, undrawn, and is drawn in a
+# later frame (_feed_model_wait), as animal_view waits for an animal's files. A row within MODEL_WAIT_NEAR_M of the player is drawn at once
+# (the floor or wall where the player stands must be there and solid), as is every row with no player (tests, look rigs).
+# A row waits at most MODEL_WAIT_MAX_MSEC (then its file is read on the main thread, as before), as animal_view's SCENE_WAIT_MS.
+const MODEL_WAIT_NEAR_M := 24.0
+const MODEL_WAIT_USEC := 4000
+const MODEL_WAIT_MAX_MSEC := 15000
+var model_ready: Callable             # (state) -> bool in place of ModelFiles.files_ready (tests)
+var _model_wait: Dictionary = {}      # id -> {"row": its last row, "since": msec it began to wait}
+
+
+# Whether a row is drawn now: _model_wait_over, or its model files read.
+func _model_file_ready(id: int, state: int, at: Vector3) -> bool:
+	if _model_wait_over(id, at):
+		return true
+
+	return bool(model_ready.call(state)) if model_ready.is_valid() else ModelFiles.files_ready(state, DynastyBodyScript.queue_open)
+
+
+# A row is drawn whether or not its files are read: no player, near the player, or waited MODEL_WAIT_MAX_MSEC.
+func _model_wait_over(id: int, at: Vector3) -> bool:
+	if not _player_position.is_valid() or at.distance_to(_player_position.call()) < MODEL_WAIT_NEAR_M:
+		return true
+
+	return _model_wait.has(id) and Time.get_ticks_msec() - int(_model_wait[id]["since"]) >= MODEL_WAIT_MAX_MSEC
+
+
+# Puts a row in the wait, keeping the time its piece began to wait.
+func _park_for_model(id: int, row: Array) -> void:
+	_model_wait[id] = {"row": row, "since": int(_model_wait[id]["since"]) if _model_wait.has(id) else Time.get_ticks_msec()}
+
+
+# The waiting rows whose files are read, drawn for up to MODEL_WAIT_USEC a frame (at least one). Not while queued rows wait: a removal among
+# them must come after the row it removes.
+func _feed_model_wait() -> void:
+	if _model_wait.is_empty() or not _world_backlog.is_empty():
+		return
+
+	var started: int = Time.get_ticks_usec()
+	var unread: Dictionary = {}   # states found not ready in this call: asked once, not once a waiting row
+
+	for id in _model_wait.keys():
+		var row: Array = _model_wait[id]["row"]
+		var state: int = int(row[4])
+
+		if unread.has(state) and not _model_wait_over(id, row[3]):
+			continue
+
+		if not _model_file_ready(id, state, row[3]):
+			unread[state] = true
+			continue
+
+		_on_world_items([row], PackedInt32Array())
+
+		if Time.get_ticks_usec() - started >= MODEL_WAIT_USEC:
+			break
+
 
 func _queue_world_items(added: Array, removed: PackedInt32Array) -> void:
 	if added.size() <= WORLD_SLICE_MIN and _world_backlog.is_empty():
@@ -4102,6 +4160,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 	var pots_moved: bool = false   # a lit fire or a hung pot came or went: _fit_fires_to_pots after the rows
 
 	for id in removed:
+		_model_wait.erase(id)
 		pots_moved = pots_moved or (_world.has(id) and _fire_or_pot(int(_world[id]["state"])))
 		_forget(id)
 
@@ -4131,6 +4190,12 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		if state == VEIN_STATE:
 			_note_vein(id, row)
 			continue
+
+		if state >= 5 and not _model_file_ready(id, state, row[3]):
+			_park_for_model(id, row)   # its model file is read on a loader thread first (_feed_model_wait)
+			continue
+
+		_model_wait.erase(id)
 
 		if _world.has(id) and state == 0 and _is_log(int(row[1])) and (int(row[2]) >= 2) != bool(_world[id].get("log_pile", false)):
 			_gliding.erase(id)
@@ -5286,6 +5351,8 @@ func _show_boulder(id: int, row: Array) -> void:
 
 		return
 
+	var t_look: int = FrameProbe.start()   # a new rock's pieces named on HITCH lines (Lane A #2780 Low run: "world items 100 ms ... slowest row: state 10")
+
 	if _boulder_mesh == null:
 		_boulder_mesh = load("res://src/client/grass_view.gd")._make_boulder()
 
@@ -5323,12 +5390,15 @@ uniform vec3 moss_color").replace("\tALBEDO = mix(stone * (0.85 + 0.3 * mottle),
 		"chunks": (extra.get("chunks", {}) as Dictionary).duplicate(true),   # its broken rock's worked chunks, {n: [left, total]} (RockSkirt.worked)
 		"drops": (extra.get("drops", {}) as Dictionary).duplicate(true)}   # how far each chunk came down onto dug ground (RockSkirt.drop_of)
 	_boulders[id] = entry
+	FrameProbe.stop("boulder: new rock's look", t_look)
 	_rock_cell_dirty(id)
 
 	# Drawn in its cell's MultiMesh (_rock_refill); a body of its own only near the player (_rock_tick) or once worked. With no player (a test
 	# scene) every rock gets its body at once, as before.
 	if not _player_position.is_valid() or (left > 0 and left < int(entry["total"])) or ((row[3] as Vector3).distance_to(_player_position.call()) < ROCK_NEAR_M and _rock_added_frame < ROCK_SHAPES_PER_FRAME):
+		var t_body: int = FrameProbe.start()
 		_rock_body(id)
+		FrameProbe.stop("boulder: body", t_body)
 
 
 # Big rocks the way the Godot community draws many of them (PR #1988, boulders/PLAN_big_boulders.md, Dave 27 Nov 2026 "yes"): a server boulder
@@ -5432,7 +5502,9 @@ func _rock_body(id: int) -> void:
 	if entry["node"] != null:
 		return
 
+	var t_skirt: int = FrameProbe.start()
 	_rock_added_frame += 1 + ((_skirt_mesh(int(entry["variant"]))[1] as Array).size() if (entry["skirt"] as Array).size() >= 3 else 0)
+	FrameProbe.stop("boulder: skirt meshes", t_skirt)
 	var body: StaticBody3D = StaticBody3D.new()
 	body.set_meta("boulder", true)   # the look label names it (terrain_client _inspect_target: it showed the soil under it, TEST-013)
 	var shape: CollisionShape3D = CollisionShape3D.new()
@@ -5466,7 +5538,9 @@ func _rock_body(id: int) -> void:
 		var local: Transform3D = body.transform.affine_inverse() * skirt_xf
 		var r: float = snappedf(radius, 0.1)
 		var spheres: Array = _skirt_mesh(int(entry["variant"]))[3]
+		var t_hulls: int = FrameProbe.start()
 		var hulls: Array = _skirt_hulls(int(entry["variant"]), radius)
+		FrameProbe.stop("boulder: skirt hulls", t_hulls)
 
 		for n in hulls.size():
 			var share: float = _chunk_share(entry, n)
@@ -5495,10 +5569,14 @@ func _rock_body(id: int) -> void:
 	entry["shape"] = shape
 	entry["lump"] = lump
 	entry.erase("now")
+	var t_size: int = FrameProbe.start()
 	_size_boulder(entry)
+	FrameProbe.stop("boulder: size and hull", t_size)
+	var t_add: int = FrameProbe.start()
 	_root.add_child(body)
 	_rock_near[id] = true
 	_rock_chunk_cracks(id)
+	FrameProbe.stop("boulder: add and cracks", t_add)
 
 
 # Chunk `n`'s hull at `share` of its full size, shrunk round its own foot (_chunk_xf), at the rock's skirt scale: made for a worked chunk only.

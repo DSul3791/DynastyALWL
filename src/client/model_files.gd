@@ -22,6 +22,7 @@ static var _scenes: Dictionary = {}   # file -> its PackedScene, or null when it
 static var _held: Dictionary = {}     # item id -> the looks fields its model adds, {} when it has none here (looked up once a run)
 static var _used: Dictionary = {}     # file -> true: asked for by scene() in this run (read_files: the next join's warm list)
 static var _backing_meshes: Dictionary = {}   # a row's backing boxes and colour -> their one shared mesh
+static var _loading: String = ""   # the one model file a loader thread reads now (files_ready)
 
 
 static func data() -> Dictionary:
@@ -42,9 +43,75 @@ static func scene(file: String) -> PackedScene:
 
 	if not _scenes.has(file):
 		var path: String = path_of(file)
-		_scenes[file] = load(path) as PackedScene if ResourceLoader.exists(path) else null
+		var status: int = ResourceLoader.load_threaded_get_status(path)
+
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS or status == ResourceLoader.THREAD_LOAD_LOADED:
+			_scenes[file] = ResourceLoader.load_threaded_get(path) as PackedScene   # files_ready's loader thread: waits for it, never reads the file twice
+		else:
+			_scenes[file] = load(path) as PackedScene if ResourceLoader.exists(path) else null
 
 	return _scenes[file]
+
+
+# Every model file a placed row draws: its file, the one above it, its parts, a load's piece, a mill's saw and wheel (dress_as and its helpers).
+static func files_of(row: Dictionary) -> Array:
+	var out: Array = []
+
+	for key in ["file", "load_file", "saw_file", "wheel_file"]:
+		if row.has(key):
+			out.append(str(row[key]))
+
+	if (row.get("above", {}) as Dictionary).has("file"):
+		out.append(str(row["above"]["file"]))
+
+	for part in row.get("parts", []):
+		if (part as Dictionary).has("file"):
+			out.append(str(part["file"]))
+
+	return out
+
+
+# True when every model file of the piece drawn for `state` is read (or not in the project), so dress() reads nothing on the main thread.
+# Else the files still to read are asked of a loader thread, one file at a time and only while `may_ask`; a later call is true. The caller
+# passes DynastyBody.queue_open (the world's first draw done): many reads at once held a cold join (basic_look.gd, dynasty_body.gd).
+# The first sight of a kind read its .glb on the main thread: Lane A #2780 Low run, "world items 112 ms for 1 added ... model 111 ms
+# (slowest row: log_table)". Headless reads on the main thread as before (the dummy renderer's stores are not thread safe, dynasty_body.gd warm).
+static func files_ready(state: int, may_ask: bool = true) -> bool:
+	var row: Dictionary = placed_row(state)
+
+	if row.is_empty() or DisplayServer.get_name() == "headless":
+		return true
+
+	var all_read: bool = true
+
+	for file in files_of(row):
+		if _scenes.has(file):
+			continue
+
+		var path: String = path_of(file)
+
+		if not ResourceLoader.exists(path):
+			_scenes[file] = null
+			continue
+
+		var status: int = ResourceLoader.load_threaded_get_status(path)
+
+		if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			all_read = false
+
+			if may_ask and (_loading == "" or ResourceLoader.load_threaded_get_status(_loading) != ResourceLoader.THREAD_LOAD_IN_PROGRESS):
+				if ResourceLoader.load_threaded_request(path, "", false) == OK:   # no sub-threads (dynasty_body.gd: the join hang)
+					_loading = path
+				else:
+					_scenes[file] = null   # never read: drawn with the code-built look, as a missing file
+		elif status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			all_read = false
+		elif status == ResourceLoader.THREAD_LOAD_LOADED:
+			_scenes[file] = ResourceLoader.load_threaded_get(path) as PackedScene
+		else:
+			_scenes[file] = null   # THREAD_LOAD_FAILED: drawn with the code-built look, as a missing file
+
+	return all_read
 
 
 # The looks.json fields a held item's model adds (basic_look.gd entry merges them): the model path, its turn, length and grip, and the shape it is
