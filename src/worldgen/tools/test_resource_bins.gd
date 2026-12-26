@@ -361,13 +361,14 @@ func _init() -> void:
 	run(300.0)
 	check(box(kiln).count_of(n("charcoal")) == kiln_left and fire_box(cold_fire).count_of(n("charcoal")) == fire_left, "8i. full hoppers draw nothing more")
 
-	# A laid fire drawn empty stays a laid fire with its own time left (A-34), not a burnt-out one that goes in 300 s.
+	# A laid fire drawn empty stays a laid fire with its own time left (A-34), not a burnt-out one that goes in 300 s. 305: lifetimes age by
+	# id quarter (_expire_phased): a quarter can carry up to 3 s owed from before the fire was laid.
 	var far_smelter: int = place("smelter", HERE + Vector3(-300.0, 0.0, 0.0))
 	var laid: int = fire_with(HERE + Vector3(-305.0, 0.0, 0.0), 6, false)
 	var laid_left: float = float(items._items[laid]["left"])
 	run(301.0)
 	check(part(far_smelter, "hopper", "charcoal") == 6 and fire_box(laid).count_of(n("charcoal")) == 0, "8j. a smelter draws all 6 Charcoal out of a laid fire")
-	check(items._items.has(laid) and not ItemsScript.fire_is_lit(int(items._items[laid]["fire"]["state"])) and float(items._items[laid]["left"]) >= laid_left - 302.0 and float(items._items[laid]["left"]) > ItemsScript.FIRE_OUT_S, "8k. the emptied fire is still laid with its time left (%.0f s of %.0f), not cut to a burnt-out fire's %.0f s" % [float(items._items.get(laid, {}).get("left", 0.0)), laid_left, ItemsScript.FIRE_OUT_S])
+	check(items._items.has(laid) and not ItemsScript.fire_is_lit(int(items._items[laid]["fire"]["state"])) and float(items._items[laid]["left"]) >= laid_left - 305.0 and float(items._items[laid]["left"]) > ItemsScript.FIRE_OUT_S, "8k. the emptied fire is still laid with its time left (%.0f s of %.0f), not cut to a burnt-out fire's %.0f s" % [float(items._items.get(laid, {}).get("left", 0.0)), laid_left, ItemsScript.FIRE_OUT_S])
 	run(600.0)
 	check(items._items.has(laid), "8l. and it is still there 10 minutes on")
 
