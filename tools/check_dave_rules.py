@@ -2195,9 +2195,9 @@ def town_build_order():
     works = data("data/npcs/town.json")["works"]
     listed = {str(r[0]): int(r[1]) for r in data("data/npcs/town.json").get("town_list", {}).get("rows", [])}   # the starter-town list sets the prios at load (TOWN_PLAN_REVIEW.md problem 8, 24 Dec 2026)
     rows = [int(r[1]) for r in data("data/npcs/town.json").get("town_list", {}).get("rows", [])]
-    p = {w: listed.get(w, int(works[w]["prio"])) for w in ("wagon", "town_hall", "inn", "sawmill", "blacksmith", "kiln", "smelter", "pavilion", "warehouse", "blacksmithy", "improved_smelter", "gatherer_shop", "hunter_shop", "butcher_shop", "baker_shop", "temple", "job_board")}
-    ladder = p["wagon"] < p["town_hall"] - 5 and p["inn"] < p["sawmill"] < p["warehouse"] - 5 < p["warehouse"] < p["blacksmith"] - 5 < p["blacksmith"] < p["kiln"] < p["smelter"] < p["pavilion"] - 5 \
-        and p["warehouse"] < p["gatherer_shop"] - 5 < p["gatherer_shop"] < p["blacksmith"] - 5 \
+    p = {w: listed.get(w, int(works[w]["prio"])) for w in ("wagon", "town_hall", "inn", "sawmill", "blacksmith", "kiln", "smelter", "pavilion", "warehouse", "smithy_shop", "blacksmithy", "improved_smelter", "gatherer_shop", "hunter_shop", "butcher_shop", "baker_shop", "temple", "job_board")}
+    ladder = p["blacksmith"] < p["smelter"] < p["wagon"] < p["town_hall"] - 5 \
+        and p["inn"] < p["sawmill"] < p["warehouse"] - 5 < p["warehouse"] < p["gatherer_shop"] - 5 < p["gatherer_shop"] < p["smithy_shop"] - 5 < p["smithy_shop"] < p["kiln"] < p["pavilion"] - 5 \
         and p["pavilion"] < p["blacksmithy"] < p["improved_smelter"] < p["hunter_shop"] < p["butcher_shop"] < p["baker_shop"] < p["temple"] - 5 < p["temple"] < 500 and p["baker_shop"] < p["job_board"] - 5 < p["job_board"] < 500   # the temple (G6) unlocks nothing: after the trades, before logging
     farm = data("data/npcs/town.json")["farm"]
     ladder = ladder and all(rows[i] < rows[i + 1] for i in range(len(rows) - 1))   # the list's prios rise down the list
@@ -2205,7 +2205,9 @@ def town_build_order():
     if "farmhouse" in works:   # the farmstead (T3c, T3e): the farmhouse, its barn, then the fence and root cellar
         ladder = ladder and listed.get("farm", int(farm["prio"])) < int(works["farmhouse"]["prio"]) < int(works["barn"]["prio"]) < int(farm["farmstead"]["prio"])
     src = (ROOT / "src/stream/server_town.gd").read_text(encoding="utf-8")
-    check("R-NPC-TOWN-BUILD-ORDER", ladder and "_works_prio(t, job)" in src, f"wagon, hall, inn, sawmill, warehouse, gatherer's shop (its lot needs the warehouse lot; coordinator 24 Dec 2026), smithy, kiln, smelter, pavilion, iron tier, other trade shops, temple, job board ({p})")
+    early = data("data/npcs/town.json")["works"]
+    skip = bool(early["blacksmith"].get("early")) and bool(early["smelter"].get("early")) and not early["blacksmith"].get("near_lot") and '.get("early", false)):\n\t\treturn _paths_open(t)' in src
+    check("R-NPC-TOWN-BUILD-ORDER", ladder and skip and "_works_prio(t, job)" in src, f"smithy and smelter first after the centre (Dave 26 Dec 2026, by day 2; they skip the roads hold and the warehouse lot), wagon, hall, inn, sawmill, warehouse, gatherer's shop, smithy shop, kiln, pavilion, iron tier, other trade shops, temple, job board ({p})")
 
 
 def town_stores():

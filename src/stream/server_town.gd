@@ -1134,8 +1134,17 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	if (t.get("works", []) as Array).has("wagon") and int(t.get("horses", 0)) > 0 and not _has_role(t, "carter") and not _rows_of("carter").is_empty():
 		_start_carter(t)
 
-	if (t.get("works", []) as Array).has("sawmill") and t.has("yard") and not t.has("blacksmith") and _near_lot_ready(t, "blacksmith"):
-		t["blacksmith"] = {"state": "site"}   # the town's own smithy (Dave 19 Dec 2026: the blacksmith and the sawmill), after the sawmill
+	if t.has("yard") and not t.has("blacksmith") and _near_lot_ready(t, "blacksmith"):
+		t["blacksmith"] = {"state": "site"}   # the Primitive smithy in the yard (Dave 26 Dec 2026: "the smithy with a smelter to be built by day 2")
+		_dirty = true
+
+	if (t.get("works", []) as Array).has("blacksmith") and (t.get("works", []) as Array).has("sawmill") and not t.has("smithy_shop") \
+			and cfg.get("works", {}).has("smithy_shop") and _near_lot_ready(t, "smithy_shop"):
+		t["smithy_shop"] = {"state": "site"}   # the Blacksmith shop plan (house, shop, store) where the ladder had the smithy: after the warehouse
+		_dirty = true
+
+	if not placed and str(t.get("smithy_shop", {}).get("state", "")) in ["site", "placing"] and _day(_now()) >= int(t["smithy_shop"].get("retry_day", 0)):
+		placed = _place_plan(t, "smithy_shop")
 		_dirty = true
 
 	if not placed and str(t.get("blacksmith", {}).get("state", "")) in ["site", "placing"] and str(t.get("wagon", {}).get("state", "")) != "site" and _day(_now()) >= int(t["blacksmith"].get("retry_day", 0)):
@@ -1200,7 +1209,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	walls.tick(t)   # the town wall: laid once the town is rich enough to draw a raid; its gates shut at night (town_walls.gd)
 	# The trade shops (Dave 22 Dec 2026: each trade gets a shop; Town_Trades_Design.md): the works rows with "trade", in prio order, each laid
 	# out once the smithy (then the shop before it) is laid out, beside the warehouse (near_lot). Built by the ladder.
-	var before: String = "blacksmith"
+	var before: String = "smithy_shop" if cfg.get("works", {}).has("smithy_shop") else "blacksmith"   # the trade shops follow the smithy shop, as they followed the smithy
 
 	for w in _trade_works():
 		if not t.has(w) and _shop_may_follow(t, before) and _near_lot_ready(t, w):
@@ -5927,7 +5936,8 @@ func _place_in_yard(t: Dictionary, w: String) -> void:
 		return
 
 	var stand: Vector2 = at + dir.orthogonal() * float(wc.get("stand_m", 2.5))
-	t[w] = {"state": "build", "id": int(got["id"]), "home": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)], "at": [snappedf(stand.x, 0.1), snappedf(stand.y, 0.1)]}
+	t[w] = {"state": "build", "id": int(got["id"]), "home": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)], "at": [snappedf(stand.x, 0.1), snappedf(stand.y, 0.1)],
+		"yaw": int(round(rad_to_deg(atan2(dir.x, dir.y))))}   # yaw: a station beside it (the smelter by the yard smithy, _place_beside, which sets its anchor from home)
 	t["jobs"].append({"id": "%s_%s_build" % [t["id"], w], "kind": "build", "works": w, "name": what, "site": int(got["id"]), "at": t[w]["at"],
 		"prio": int(wc.get("prio", 460)), "after": [], "stock": {}, "spare": {}})
 	_order_ready(t["jobs"].back())
@@ -9595,6 +9605,9 @@ func _waits_for_roads(t: Dictionary, job: Dictionary) -> bool:
 	if kind == "yard":
 		return stage == "plan" or _paths_open(t)   # the centre paths and the yard's own road first
 
+	if kind in ["lot", "build"] and bool(cfg.get("works", {}).get(str(job.get("works", "")), {}).get("early", false)):
+		return _paths_open(t)   # the yard smithy and its smelter skip the roads hold (Dave 26 Dec 2026: built by day 2; coordinator 15:15Z)
+
 	if kind in ["lot", "build"]:
 		return not _can_build(t)
 
@@ -11081,6 +11094,28 @@ func save() -> void:
 # A town's build or lot order for one of its works, saved before the build order ladder changed (Dave 22 Dec 2026, R-NPC-TOWN-BUILD-ORDER): it
 # takes its prio from works.<w>.prio again (a lot 5 less, as _level_lot), so a saved town builds in the new order too. The sawmill's order has
 # no "works" key and a lot none either: their ids name the works.
+# Dave 26 Dec 2026: the smithy is the Primitive smithy in the yard; the Blacksmith shop plan is works.smithy_shop. A town saved with the shop
+# plan as works.blacksmith (it has "keep" once built, "sites" while laid): built, it stands as both (the smith keeps working there);
+# being laid, it becomes the smithy shop with its build orders, and the yard smithy is laid fresh.
+func _smithy_shop_split(t: Dictionary) -> void:
+	var b: Dictionary = t.get("blacksmith", {}) if t.get("blacksmith") is Dictionary else {}
+
+	if t.has("smithy_shop") or not (b.has("keep") or b.has("sites")) or not cfg.get("works", {}).has("smithy_shop"):
+		return
+
+	t["smithy_shop"] = b.duplicate(true)
+
+	if (t.get("works", []) as Array).has("blacksmith"):
+		(t["works"] as Array).append("smithy_shop")
+		return
+
+	t.erase("blacksmith")
+
+	for job in t.get("jobs", []):
+		if str(job.get("works", "")) == "blacksmith":
+			job["works"] = "smithy_shop"
+
+
 func _works_prio(t: Dictionary, job: Dictionary) -> void:
 	var kind: String = str(job.get("kind", ""))
 
@@ -11141,6 +11176,8 @@ func _load() -> void:
 
 		for job in t["jobs"]:
 			job["after"] = (job.get("after", []) as Array).filter(func(id): return not str(id).contains("_landing"))
+
+		_smithy_shop_split(t)   # a town saved with the Blacksmith shop plan as its smithy (before 26 Dec 2026)
 
 		if t.has("wagon"):
 			_lift_drops(t)   # a town saved before #2761's fix: its drop-off sites still wait behind the logging

@@ -126,7 +126,7 @@ The planner keeps one job board per town. Workers take orders from the board. Th
 
 ### Build order (Dave 22 Dec 2026, R-NPC-TOWN-BUILD-ORDER)
 
-**Starter-town list (Dave 24 Dec 2026, TOWN_PLAN_REVIEW.md problem 8; coordinator picks 24 Dec 2026):** town.json `town_list.rows` holds the ladder in build order, one row per works: [works, prio, trigger, why]. At load each row's prio becomes its works' prio (`houses`: houses.works; `farm`: the farm block); the prios rise down the list. Order: hall, inn, sawmill, warehouse, gatherer's shop (its lot needs the warehouse lot), smithy, kiln, smelter, pavilion (Dave's 22 Dec ladder kept), handcart, houses, farm, hunter, butcher, baker, tanner, temple, job board. Before these come the foragers and camp (day 1), the centre paths, the yard and the first 200 m of the main roads. Each works' lot order runs at its prio - 5, so the list keeps 5 between a works and the next (gatherer's shop 451, smithy 457, kiln 458, smelter 459, pavilion 465, handcart 466). Tom's ledger lists a row with no order yet as planned. Needs-driven rows come later.
+**Starter-town list (Dave 24 Dec 2026, TOWN_PLAN_REVIEW.md problem 8; coordinator picks 24 Dec 2026):** town.json `town_list.rows` holds the ladder in build order, one row per works: [works, prio, trigger, why]. At load each row's prio becomes its works' prio (`houses`: houses.works; `farm`: the farm block); the prios rise down the list. Order (Dave 26 Dec 2026: "the smithy with a smelter to be built by day 2"): the Primitive smithy (`works.blacksmith`, bp stone_forge, at a yard spot once the yard is laid) and its smelter (on the ground 3.5 m beside it) first; both are `early` and skip the roads hold (the sea_go 100 logs) and the warehouse lot; the roads stay first. Then hall, inn, sawmill, warehouse, gatherer's shop (its lot needs the warehouse lot), the smithy shop (`works.smithy_shop`, the Blacksmith shop plan where the ladder had the smithy), kiln (in the smithy shop's yard), pavilion, handcart, houses, farm, hunter, butcher, baker, tanner, temple, job board. Before these come the foragers and camp (day 1), the centre paths, the yard and the first 200 m of the main roads. Each works' lot order runs at its prio - 5, so the list keeps 5 between a works and the next (smithy 412, smelter 418, gatherer's shop 451, smithy shop 457, kiln 458, pavilion 465, handcart 466). A town saved with the shop plan as its smithy keeps it as both (server_town `_smithy_shop_split`). Wagon after the smelter: thread pick; the smelter needs no bricks, so the kiln stays later (lane 2 guard notes).. Tom's ledger lists a row with no order yet as planned. Needs-driven rows come later.
 
 Dave: "make sure things are built in the correct order from now on". The rule and the ladder below are the thread's reading of his words (open to his change). A worker takes the free order with the lowest prio each morning. A low prio number is built first.
 
@@ -144,14 +144,15 @@ Dave: "make sure things are built in the correct order from now on". The rule an
 | -30 to 2 | Town fire fuel, camp, tools, centre paths, centre clearing and its haul | The first days (Dave 21 Dec 2026). |
 | 100 to 399 | Main roads, then the miners' road pieces | Roads first (Dave 21 Dec 2026). Yard, lot, build, log, mine and drop orders wait until every road is done (`roads_first`). The town thread makes the miners' spur and extension pieces not count (ore-veins-4). |
 | 401 to 403 | Yard road, yard, the yard's log haul | The yard holds all town stock. |
+| 412 | Primitive smithy in the yard (`works.blacksmith`, early) | Dave 26 Dec 2026: by day 2. The first tools and parts; the smith starts when it stands. Skips the roads hold. |
+| 418 | Smelter beside it (early) | Ingots from the ore; fuel charcoal or coal. Skips the roads hold. |
 | 420 | The wagon | It carries the ore. Before the hall (Lane A 21 Dec 2026: the hall starved it). |
 | 421 | Drop-off sites, once the wagon is planned (PR #2785, not merged yet: until then 590 and up) | The wagon loads only at a made site. |
 | 425 to 435 | Town hall, inn (lots 5 before) | Dave 20 Dec 2026: the hall and the inn are the first two buildings. The first workers sleep in the camp beds round the fire until the inn stands (Dave 22 Dec 2026). |
 | 438 | Sawmill | Lumber; the warehouse (mostly planks), the wagon and the smithy wait for it. |
 | 445 (lot 440) | Warehouse | Up before the ore and ingots pile up. Until then the open yard holds the goods. |
-| 451 (lot 446) | Smithy | Tools, nails, hinges; the kiln and smelter wait for it. |
-| 452 | Kiln | Charcoal: the smelter's fuel. |
-| 453 | Smelter | Ingots from the town's ore. |
+| 457 (lot 452) | Smithy shop (`works.smithy_shop`, Blacksmith shop plan) | The smith's shop, store and house; 1,827 lumber and 5,190 copper nails, so after the sawmill and the warehouse. The kiln and the iron tier stand in its yard. |
+| 458 | Kiln | Charcoal: the smelter's fuel. |
 | 460 (lot 455) | Pavilion | Unlocks nothing. |
 | 477, 478 | Improved smithy, Improved smelter | Money first (upgrade_days). |
 | 484 (lot 479) | Gatherer's shop (`works.gatherer_shop`, Shop (rustic) type B) | Food for the baker, the inn and the winter store. After the iron tier: the hall waits for its metal windows (rule 1). |
