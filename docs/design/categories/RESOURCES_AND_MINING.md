@@ -23,6 +23,7 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - R-RES-BOULDER-HARM
 - R-RES-ROCKS-SHRINK
 - R-RES-ORE-PILES
+- R-ITEM-PILE-HEAP
 - R-RES-LOG-PILES
 - R-RES-ROCK-PILES
 - R-RES-MINE-SHAFTS
