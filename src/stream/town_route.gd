@@ -2,6 +2,44 @@ extends RefCounted
 # Route helpers for ServerTown._route (Dave 26 Dec 2026: "remember roads can go over water if we can build a bridge over it"): a way round
 # the water against a bridge. Static funcs; `town` is the ServerTown.
 
+static var _memo: Dictionary = {}   # water read at a quarter metre -> wet, kept for one _route call (begin to end); a road plan looks at the same
+static var _on: bool = false        # points many times (A* clearances, bank walks, crossings)
+static var reads: int = 0           # raw water reads and their time since the last begin (the probe prints them)
+static var read_us: int = 0
+
+
+static func begin() -> void:
+	_memo = {}
+	_on = true
+	reads = 0
+	read_us = 0
+
+
+static func end() -> void:
+	_memo = {}
+	_on = false
+
+
+# ServerTown._wet: water deeper than 5 cm at p; inside a _route call the read is kept by its quarter metre.
+static func wet(town, p: Vector2) -> bool:
+	if not town.water_depth.is_valid():
+		return false
+
+	var key: Vector2i = Vector2i(roundi(p.x * 4.0), roundi(p.y * 4.0))
+
+	if _on and _memo.has(key):
+		return _memo[key]
+
+	var t0: int = Time.get_ticks_usec()
+	var w: bool = float(town.water_depth.call(town._v3(p))) > 0.05
+	reads += 1
+	read_us += Time.get_ticks_usec() - t0
+
+	if _on:
+		_memo[key] = w
+
+	return w
+
 
 # The length of a way from `at` along `pts`.
 static func _way_len(at: Vector2, pts: Array) -> float:

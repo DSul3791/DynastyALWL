@@ -1,5 +1,7 @@
 extends SceneTree
 
+const TownRouteScript := preload("res://src/stream/town_route.gd")
+
 # Probe (town thread, 25 Dec 2026; live 15950 Mountain Rd ends 543 m short of the mountains): on the real base world ground and baked water,
 # draws the water round a road's end and runs ServerTown._route from it to the mountains and to the rock field, with the shipped detour
 # budget and with larger ones, so the fix is picked from what the ground shows. Prints only; changes nothing.
@@ -89,14 +91,21 @@ func _init() -> void:
 	town.cfg["roads"]["detour_x"] = 2.0
 	town.cfg["roads"]["detour_cells"] = 2000
 
-	for running in [false, true]:
+	var shipped_cells: int = int(town.cfg["roads"].get("far_detour_cells", 12000))
+
+	for run in [[false, shipped_cells], [true, shipped_cells], [true, 2000]]:
+		var running: bool = run[0]
 		var fi: FlowItems = FlowItems.new()
 		fi.water_flow_at = func(pos: Vector3) -> float: return 1.0 if float(town.water_depth.call(pos)) > 0.05 else -1.0
 		town.items = fi if running else null
+		town.cfg["roads"]["far_detour_cells"] = run[1]
 		var t1: int = Time.get_ticks_msec()
 		var far_pts: Array = town._route(end, mountain, false, true, true)
-		print("probe: far route end -> mountain, water %s: %d points, last %s, %.0f m short, %d crossings %s, %d ms" % ["running" if running else "still", far_pts.size(),
-				str((far_pts.back() as Vector2).round()), (far_pts.back() as Vector2).distance_to(mountain), town._route_cross.size(), str(town._route_cross.map(func(c): return [(c["a"] as Vector2).round(), snappedf(float(c["span"]), 0.1)])), Time.get_ticks_msec() - t1])
+		print("probe: far route end -> mountain, water %s, far cells %d: %d points, last %s, %.0f m short, %d crossings %s, %d ms (water reads %d, %d ms of them)" % ["running" if running else "still", run[1], far_pts.size(),
+				str((far_pts.back() as Vector2).round()), (far_pts.back() as Vector2).distance_to(mountain), town._route_cross.size(), str(town._route_cross.map(func(c): return [(c["a"] as Vector2).round(), snappedf(float(c["span"]), 0.1)])), Time.get_ticks_msec() - t1,
+				TownRouteScript.reads, TownRouteScript.read_us / 1000])
+
+	town.cfg["roads"]["far_detour_cells"] = shipped_cells
 
 	town.items = null
 

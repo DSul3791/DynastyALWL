@@ -8223,6 +8223,7 @@ static func _pile_rot(along: Vector2, out: Vector2) -> float:
 # or within one step of b. At most reach_m / step_m steps.
 func _route(a: Vector2, b: Vector2, to_water: bool, crossings: bool = false, far: bool = false) -> Array:
 	var rc: Dictionary = cfg.get("roads", {})
+	TownRoute.begin()   # water reads kept for this call (review of #3102: Lane A probe ef6fdc6b, a far plan took 5 s)
 	_route_cross = []
 	_detour_left = int(rc.get("far_detour_cells", 2000) if far else rc.get("detour_cells", 2000))   # far: Mountain Rd and Quarry Rd go round a lake (live 15950)
 	_detour_x = float(rc.get("far_detour_x", 2.0) if far else rc.get("detour_x", 2.0))
@@ -8312,6 +8313,7 @@ func _route(a: Vector2, b: Vector2, to_water: bool, crossings: bool = false, far
 		out.append(best)
 		at = best
 
+	TownRoute.end()
 	return out
 
 
@@ -8458,7 +8460,7 @@ func _crossing(at: Vector2, b: Vector2) -> Dictionary:
 
 
 func _wet(p: Vector2) -> bool:
-	return water_depth.is_valid() and float(water_depth.call(_v3(p))) > 0.05
+	return TownRoute.wet(self, p)
 
 
 # How far the nearest water is from p, looked at on 8 headings at a quarter, half, three quarters and all of `r`; `r` + 1 with none that near.
