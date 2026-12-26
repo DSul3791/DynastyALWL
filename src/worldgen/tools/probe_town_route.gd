@@ -84,6 +84,22 @@ func _init() -> void:
 			print("probe: route end -> %s, detour_x %.0f, cells %d: %d points, last %s, %.0f m short, %d crossings %s, cells left %d, %d ms" % [goal[0], budget[0], budget[1], pts.size(),
 					str((pts.back() as Vector2).round()), (pts.back() as Vector2).distance_to(goal[1]), town._route_cross.size(), str(town._route_cross.map(func(c): return [(c["a"] as Vector2).round(), snappedf(float(c["span"]), 0.1)])), town._detour_left, Time.get_ticks_msec() - t0])
 
+	# The shipped far route (Mountain Rd) with the water read as still, then as running (Dave 26 Dec 2026: a river too wide to bridge is
+	# followed upstream to a bridge; TownRoute._upriver). The ms is the one-time plan cost (review of #3102).
+	town.cfg["roads"]["detour_x"] = 2.0
+	town.cfg["roads"]["detour_cells"] = 2000
+
+	for running in [false, true]:
+		var fi: FlowItems = FlowItems.new()
+		fi.water_flow_at = func(pos: Vector3) -> float: return 1.0 if float(town.water_depth.call(pos)) > 0.05 else -1.0
+		town.items = fi if running else null
+		var t1: int = Time.get_ticks_msec()
+		var far_pts: Array = town._route(end, mountain, false, true, true)
+		print("probe: far route end -> mountain, water %s: %d points, last %s, %.0f m short, %d crossings %s, %d ms" % ["running" if running else "still", far_pts.size(),
+				str((far_pts.back() as Vector2).round()), (far_pts.back() as Vector2).distance_to(mountain), town._route_cross.size(), str(town._route_cross.map(func(c): return [(c["a"] as Vector2).round(), snappedf(float(c["span"]), 0.1)])), Time.get_ticks_msec() - t1])
+
+	town.items = null
+
 	# A fresh world's whole Mountain Rd from the centre's edge, shipped budget, for comparison.
 	town.cfg["roads"]["detour_x"] = 2.0
 	town.cfg["roads"]["detour_cells"] = 2000
@@ -126,3 +142,7 @@ func _map(town, marks: Array) -> void:
 
 		print("probe: ", line)
 		z += CELL_M
+
+
+class FlowItems:   # the water's running speed for the probe: every wet point runs at 1 m/s
+	var water_flow_at: Callable
