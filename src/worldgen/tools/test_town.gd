@@ -1728,6 +1728,30 @@ func _test_keeper_sale() -> void:
 	fake.piles[504] = 30
 	t2["camp_piles"] = {"wild_apples": 504}
 	t2["centre"] = {"stone": [0.0, 0.0], "dir": 0.0, "half_m": 10.0}
+
+	if sm_id != "":   # Dave 26 Dec 2026 (live 15950): "standing out in a field when they have benches next to the fire to sit on"
+		var sm_bench: Vector3 = town.stand_spot(town.staff[sm_id])
+		check(sm_bench.is_equal_approx(town._bench_seat(t2, town.staff[sm_id])) and Vector2(sm_bench.x, sm_bench.z).length() < 4.5,
+			"with the camp set and no hall standing, he sits on a camp bench by the fire, not in the field (%s)" % str(sm_bench))
+		var sm_npc: Dictionary = {"id": sm_id, "pos": sm_bench}
+		var no_bench: Dictionary = town._plan_of(sm_npc)
+		t2["camp"] = {"state": "built", "benches": [[0.0, 3.5], [-3.5, 0.0], [0.0, -3.5], [3.5, 0.0]]}
+		var on_bench: Vector3 = town.stand_spot(town.staff[sm_id])
+		sm_npc["pos"] = on_bench
+		var sat: Dictionary = town._plan_of(sm_npc)
+		var near_bench: float = INF
+
+		for bn in t2["camp"]["benches"]:
+			near_bench = minf(near_bench, Vector2(on_bench.x, on_bench.z).distance_to(Vector2(float(bn[0]), float(bn[1]))))
+
+		check(not bool(no_bench.get("sit", false)) and (not sat.has("face") or bool(sat.get("sit", false))) and near_bench < 0.6,
+			"no bench built yet: he does not sit; once built, his seat is on a bench where it was laid and he sits there (%s / %s, %.2f m)" % [str(no_bench), str(sat), near_bench])
+		t2.erase("camp")
+		t2["town_hall"] = {"state": "built"}
+		var sm_hall: Vector3 = town.stand_spot(town.staff[sm_id])
+		check(Vector2(sm_hall.x, sm_hall.z).distance_to(Vector2(0.0, 2.5)) < 0.1, "once the hall stands, he stands by the hall again (%s)" % str(sm_hall))
+		t2.erase("town_hall")
+
 	var where_said: String = town.keeper_where(sm_id) if sm_id != "" else ""
 	check(where_said.contains("By the camp fire") and where_said.contains("30 wild apples") and where_said.contains(" m "), "he tells where the camp's apples lie (%s)" % where_said)
 	var wants: Dictionary = town.keeper_wants(sm_id) if sm_id != "" else {}

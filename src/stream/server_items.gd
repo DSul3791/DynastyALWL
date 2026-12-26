@@ -276,7 +276,7 @@ var _speed3: Dictionary = {}        # peer -> smoothed speed in m/s, vertical in
 var _cave_pool: Dictionary = {}     # peer -> true while swimming in a spring cave pool (icy; BUG-008)
 var _swimming: Dictionary = {}      # peer -> true while the server reads them as swimming
 var _wade: Dictionary = {}          # peer -> metres of water over their feet, wading or swimming (terrain_server, swim.gd wade_m): wading wets you
-var _soak: Dictionary = {}          # peer -> 0..1, how rain-soaked they are (warmth.json soak_*: rain wets, only shelter dries; Dave 5 Nov on the rain card)
+var _soak: Dictionary = {}          # peer -> 0..1, how rain-soaked they are (warmth.json soak_*: rain wets; dries slowly in the open, faster in shelter or by a fire; Dave 5 Nov rain card, 25 Dec R-SURV-DRY-OPEN)
 var _overheat: Dictionary = {}      # peer -> 0..1, the worn heat load times how hot it feels, at the last warmth reading (warmth.json layers; adds to exertion)
 var _peer_pos: Dictionary = {}      # peer -> Vector3 last reported
 var _peer_move: Dictionary = {}     # peer -> [velocity reported with it, server ms it came]: a blow is judged from where the striker is now (strike_origin)
@@ -2252,11 +2252,13 @@ func tick(delta: float) -> void:
 	_slow_prev_usec = t0
 	_throttle_mark = -1   # set by this tick's first scatter cell when a CPU quota holds the server (the slow lines)
 	_fly(delta)
+	_slow_mark("fly", t0)
 	_roll_tick(delta)
+	_slow_mark("roll", t0)   # the log physics apart (Lane A profile 4c0c7c5c: _roll_tick worst 39 ms)
 	_rafts.tick(delta)   # rafts that sail or drift (LOG_RAFT.md)
 	_showroom_retry(delta)
 	_road_tick(delta)
-	_slow_mark("fly-showroom-roads", t0)
+	_slow_mark("rafts-showroom-roads", t0)
 	_safe_tick(delta)   # real seconds (a night skip's fast game time does not use it up)
 	_slow_in += delta
 
@@ -6098,6 +6100,7 @@ func _roll_tick(delta: float) -> void:
 	if _roll_look_in <= 0.0:
 		_roll_look_in = float(cfg.get("look_s", 0.25))
 		_log_surround()
+		_slow_mark("roll-look", Time.get_ticks_usec())   # the ground and pile shapes round awake logs, apart from the per-frame log loop
 
 	var still: float = float(cfg.get("still_mps", 0.15))
 	var ready: Array = []   # still long enough to sleep
@@ -11722,22 +11725,50 @@ func _fires(delta: float) -> void:
 				_lit_valid = false   # out: the vitals' fire list is kept a quarter second now (_vitals_spread)
 
 
+# The slow tick's item lifetimes, a quarter of the ageing items a tick (by id), each quarter given all the time since its last turn (Lane A
+# 4dd3a09b: the walk over all of them was 18 ms of every slow tick at 3,300 items, and the main part of the server's slow frames). So an item
+# goes at most EXPIRE_PHASES - 1 slow ticks (0.75 s) later, or earlier when it was made just before its quarter's turn; both are far under
+# any item's lifetime. A night skip step (spent over 1 s: 60 s a step) runs every quarter at once, so the skipped hours never go on the wrong items.
+const EXPIRE_PHASES := 4
+var _expire_spent: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0, 0.0])   # time owed to each quarter since its last turn
+var _expire_phase: int = 0
+
+
+func _expire_phased(spent: float) -> void:
+	for k in range(EXPIRE_PHASES):
+		_expire_spent[k] += spent
+
+	var turns: Array = range(EXPIRE_PHASES) if spent > 1.0 else [_expire_phase]
+	_expire_phase = (_expire_phase + 1) % EXPIRE_PHASES
+
+	for k in turns:
+		var owed: float = _expire_spent[k]
+		_expire_spent[k] = 0.0
+		_expire_items(owed, k, EXPIRE_PHASES)
+
+
 # Item lifetimes run down; an item whose time is up goes, except coals and warm ash, which run on to their next stage, and a fire still holding charcoal (_fire_expire).
-func _expire_items(spent: float) -> void:
+# `phase`/`phases`: only the ids with id % phases == phase (_expire_phased); the default runs them all (tests, as before).
+func _expire_items(spent: float, phase: int = 0, phases: int = 1) -> void:
 	for id in _tick_list("ageing"):
-		if not _items.has(id):
+		if phases > 1 and int(id) % phases != phase:
+			continue   # another quarter's turn
+
+		var it: Dictionary = _items.get(id, {})
+
+		if it.is_empty():
 			continue   # gone since the list was made
 
-		if _items[id].has("scatter") or float(_items[id]["left"]) > 1.0e8 or _items[id].get("inst", {}).has("bag"):
+		if it.has("scatter") or float(it["left"]) > 1.0e8 or it.get("inst", {}).has("bag"):
 			continue   # a dropped bag that holds anything never despawns, so its contents are never lost (master s3.9 rule 3); empty, it ages as any item
 
-		if _skidded(_items[id]) or _loose_log(_items[id]):
+		if _skidded(it) or _loose_log(it):
 			continue   # logs and log piles never despawn, nor one a tame animal is pulling (Dave 9 Dec 2026: "large log piles around our campsite ... when I logged back in they were all gone")
 
-		_items[id]["left"] -= spent
+		it["left"] = float(it["left"]) - spent
 
-		if _items[id]["left"] <= 0.0:
-			if not _fire_expire(_items[id]):
+		if float(it["left"]) <= 0.0:
+			if not _fire_expire(it):
 				_items.erase(id)
 
 			_dirty = true
@@ -28125,7 +28156,7 @@ func warmth_target(peer: int) -> float:
 	feels += heat
 
 	var precip: float = maxf(float(weather.get("rain", 0.0)), float(weather.get("snow", 0.0)))
-	# Wet from rain or snow (Dave 5 Nov, rain card: "Rain x1.5"; only shelter dries you, slowly under a tree or roof, fast by a fire): the chill follows
+	# Wet from rain or snow (Dave 5 Nov, rain card: "Rain x1.5"; drying: _update_soak): the chill follows
 	# how soaked the player is (_update_soak), not only the rain falling this moment. A peer the tick has not seen yet uses the rain falling now.
 	var soak: float = float(_soak[peer]) if _soak.has(peer) else (minf(precip * 2.0, 1.0) if precip > 0.05 and not covered else 0.0)
 	var body: Dictionary = _body_cfg()
@@ -28473,10 +28504,10 @@ func cold_pace(peer: int) -> float:
 	return 1.0
 
 
-# Rain or snow on an uncovered player soaks them toward the rain's strength (soak_per_h), swimming soaks them through; out of it they dry only in shelter:
-# slowly under a tree or roof (dry_cover_per_h), within reach of a lit fire (dry_fire_per_h), and fastest under cover near any heat source, a lit kiln,
-# smelter or forge included (dry_heat_cover_per_h: soaked to dry in 2 real minutes at most, Dave 30 Nov 2026); in the open they stay wet, and in a cave
-# (cover from the rain, but air near saturated) only a fire dries them.
+# Rain or snow on an uncovered player soaks them toward the rain's strength (soak_per_h), swimming soaks them through; out of it they dry:
+# slowest in the open with no rain (dry_open_per_h, Dave 25 Dec 2026), slowly under a tree or roof (dry_cover_per_h), within reach of a lit fire
+# (dry_fire_per_h), and fastest under cover near any heat source, a lit kiln, smelter or forge included (dry_heat_cover_per_h: soaked to dry in
+# 2 real minutes at most, Dave 30 Nov 2026); in a cave (cover from the rain, but air near saturated) only a fire dries them.
 func _update_soak(peer: int, game_s: float) -> void:
 	var cfg: Dictionary = _warmth_cfg
 	var pos: Vector3 = _peer_pos.get(peer, Vector3.ZERO)
@@ -28511,6 +28542,8 @@ func _update_soak(peer: int, game_s: float) -> void:
 	var wade_cfg: Dictionary = cfg.get("wade", {})
 	var wade_to: float = clampf(inverse_lerp(float(wade_cfg.get("dry_m", 0.2)), maxf(float(wade_cfg.get("full_m", 0.9)), float(wade_cfg.get("dry_m", 0.2)) + 0.01), float(_wade.get(peer, 0.0))), 0.0, 1.0) if not wade_cfg.is_empty() else 0.0
 
+	var soak_was: float = soak
+
 	if bool(_swimming.get(peer, false)):
 		soak = 1.0   # in the water: soaked through
 	elif wade_to > soak:
@@ -28525,11 +28558,16 @@ func _update_soak(peer: int, game_s: float) -> void:
 		soak = maxf(soak - float(_body_cfg().get("dry_fire_per_h", cfg.get("dry_fire_per_h", 6.0))) * hours, 0.0)
 	elif covered and not in_cave:
 		soak = maxf(soak - float(_body_cfg().get("dry_cover_per_h", cfg.get("dry_cover_per_h", 1.0))) * hours, 0.0)
-	elif in_cave:
+	elif not in_cave:   # R-SURV-DRY-OPEN (Dave 25 Dec 2026): in the open with no rain and out of the water, wet clothes dry slowly (slower than under cover)
+		soak = maxf(soak - float(_body_cfg().get("dry_open_per_h", cfg.get("dry_open_per_h", 1.0))) * hours, 0.0)
+	else:
 		# Cave air past the mouth is 98 to 100% wet: only a fire dries you there (#664); a winter mouth's dry incoming air dries at half (#709).
 		var outside: float = _air_here(pos, weather, float(cfg.get("comfort_c", 15.0)))   # the height in once (weather_at's temp_c carries it)
 		var share: float = float(_cave_mouth_air(pos, outside).get("dry_share", 0.0))
 		soak = maxf(soak - float(_body_cfg().get("dry_cover_per_h", cfg.get("dry_cover_per_h", 1.0))) * share * hours, 0.0)
+
+	if wade_to > 0.0:   # standing in water never dries you, under cover or by a fire too (warmth.json wade; R-SURV-DRY-OPEN "not in the water")
+		soak = maxf(soak, soak_was)
 
 	_soak[peer] = soak
 
@@ -35689,8 +35727,10 @@ func _slow_tick(spent: float, t0: int, traps: bool = true) -> void:
 	_autoload_tick(spent)
 	_slow_mark("learn-fish-remains-spoil-traps", t0)
 
-	_expire_items(spent)
+	_expire_phased(spent)
+	_slow_mark("expire", t0)
 	_wear_sweep(spent)
+	_slow_mark("wear", t0)   # these two went on the next part's time ("vitals") before
 	_tick_ids = {}
 
 
