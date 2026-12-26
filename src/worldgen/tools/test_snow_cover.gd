@@ -80,6 +80,20 @@ func _init() -> void:
 	check(is_equal_approx(float(cover.material.get_shader_parameter("snow")), 0.5) and cover.material.get_shader_parameter("roof_top") == canopy.roof_texture, "the cover reads the lying snow and the roof map")
 	cover.update(0.0, canopy)
 	check(not cover.on and wall.material_overlay == null and cracked.material_overlay is StandardMaterial3D, "melted: the cover comes off, other overlays stay")
+	# A node freed while it waits in the queue (Lane A log 26 Dec: "Trying to assign invalid previously freed instance", snow_cover.gd _work):
+	# it is skipped, and the rest of the queue is still looked at.
+	cover.update(0.5, canopy)
+	var gone: MeshInstance3D = _mesh(true)
+	var later: MeshInstance3D = _mesh(true)
+	cover._pending.clear()   # only the two test nodes in the queue
+	cover._pending.append(later)
+	cover._pending.append(gone)
+	gone.free()
+	var before: int = cover.covered
+	cover._work(4)
+	check(cover.covered == before + 1 and later.material_overlay == cover.material and cover._pending.is_empty(), "a node freed in the queue is skipped, the next one is still covered")
+	later.free()
+	cover.update(0.0, canopy)
 	check(SnowCover.SHADER.contains("world_pos.y < top - roof_bias - roof_skin") and SnowCover.SHADER.contains("0.75 * texture(canopy"), "no snow under a roof, a quarter under a crown, as on the ground")
 	world.free()
 

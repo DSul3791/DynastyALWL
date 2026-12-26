@@ -1,5 +1,7 @@
 {
 	"note": "Animals, step B (Radar; Steve-approved plan 2026-10-21, design items/ANIMALS_DESIGN.md): one species, the rabbit. Server-owned records, no physics; they walk with the shared steering module (src/shared/steering.gd). Each player keeps up to target_per_player of a species within active_radius_m; new ones appear spawn_min_m to spawn_max_m from the player (out of sight) and never within never_within_m of any player; none are saved. Beyond active_radius_m from every player an animal is frozen (not ticked); beyond despawn_m it is dropped. Tick rates by distance to the nearest player: hz_near within near_m, hz_mid within mid_m, hz_far beyond. AI work per server tick is capped at tick_budget_ms (a quarter of the animals are looked at each tick, the rest wait). Caps: per_player_cap animals counted near one player, server_cap in all. Rabbit: grazes, hops a few metres, bolts away from a player within spook_m until safe_m, then settles. No hunting yet (damage and carcass come next). Deer (species 2, build 478): live in herds of 3 to 6; when one bolts the others follow after alarm_s seconds (the first to see a player is the sentinel). Health 20: three spear jabs. Build 480 (Tyler report 16): an animal that notices a player within alert_m (but not yet spook_m) freezes and watches for alert_s, then relaxes or bolts; a bolt zigzags (zig_deg every zig_leg_m), sprints for burst_s and then trots at trot_share of the sprint speed; herd members that stray beyond herd_pull_m graze back toward the herd centre. Build 492: senses block. A player is perceived at distance / factor: downwind of the player (the wind carries scent to the animal) factor up to 1 + scent_gain x wind, upwind down to 0.5; crouch, sit and lying by crouch_factor, sit_factor and lie_factor (stealth_note); with terrain between the animal's eye and the player (sampled every los_step_m) and the player beyond always_notice_m the factor is multiplied by blind_factor. Rabbits own a burrow (their spawn spot): a bolt within burrow_m and away from the threat runs for it, the rabbit goes to ground for hide_s and is neither sent nor huntable until it comes out. Blood trail (build 493): a wounded animal drops blood every every_m while it runs (at most max_drops each, max_total on the map, dry after life_s seconds); the server sends the drops near each player as protocol 55 blood points. Habitat (build 495): a new animal tries habitat_tries spots; a spot is refused when steeper than slope_max (rise over run_m in four directions), more than above_player_m higher than the player, or within water_edge_m of deep water; a deer prefers a spot under trees when tree data is loaded there. Forest sight: a line of sight under tree crowns loses up to forest_block of its visibility (trees do not fully block it). Bleeding out (build 508): a wounded animal bleeds by its hit (blood.note_wounded) and dies where it is when it runs out (the carcass lies at the end of its trail; a deer hit once for 8 of its 20 health has about 90 s), so a hunter can follow the drops to it. Wolves (build 509, items/WOLF_CARD.md decisions): species wolf is a pack animal (pack_size); server_wolves.gd owns its brain and the wolves block here is every number. natural false = admin spawn only until Dave wants wild packs (one home per cell_m square, cell_share of cells, respawn_s after a wipe, never inside exclude [x, z, radius]).",
+	"step_sound_default_mps": 99.0,
+	"step_sound_default_note": "Dave 26 Dec 2026 (R-ANIMAL-QUIET-WALK): \"most animals should not make any sounds except their call.\" A species with no step_sound_min_mps steps silently at every pace (99 m/s is never reached); its prints are left all the same (client animal_view.gd step_heard). Heard: horse, moose, deer, elk and the other rows with a step_sound_min_mps at a trot or faster; goblins (camp and roving, 0.0) at every pace. A ridden horse or donkey walks at 4.0 or 3.5 m/s (ride_rules.gd PACE), so their rows sit above that: a ridden walk is silent too.",
 	"active_radius_m": 200.0,
 	"rest": {
 		"note": "MikeW 2026-11-02: an animal outside its active hours (active chance at or under below) beds down: no wandering, grazes graze_x times longer, and wakes at spook_share of its spook distance.",
@@ -519,7 +521,7 @@
 			"spawn_share": 0.5,
 			"health": 60.0,
 			"walk_mps": 1.6,
-			"step_sound_min_mps": 3.0,
+			"step_sound_min_mps": 4.5,
 			"note_step_sound": "Dave 2 Dec 2026: \"horse don't really make any sound while walking only when galloping or running. fix that.\" Its hoof steps are heard only at step_sound_min_mps or faster (a trot, a lope, a gallop; its walk is walk_mps); the prints are left at every pace (client animal_view.gd step_heard).",
 			"flee_mps": 13.7,
 			"lope_mps": 11.0,
@@ -1096,6 +1098,7 @@
 			"note_temperament": "Dave 6 Nov 2026: inherent temperament, season changes and young (MikeW, first values; QA card)."
 		},
 		"goblin": {
+			"step_sound_min_mps": 0.0,
 			"number": 16,
 			"name": "Goblin",
 			"note": "Dave 7 Nov 2026 (docs/GOBLINS.md): 2 to 5 goblins live in a river-side cave (a spring cave mouth), never one that has a bear in or near it. They bed down at the mouth by day (active) and come out at night; skittish: they watch from the edge of firelight (alert) and run, but fight if cornered or threatened at their den. Den life (docs/design/goblin_den_life_design.md, den_life): by day they sleep in the den inside the cave, walking the cave floor path; at night they come out, creep to the edge of a fire's light to watch (watch_spook_m), or forage at berry bushes without stripping them. Stealing (docs/design/goblin_stealing_design.md): one small unlit loose thing at a time, carried to a pile in the den; a killed goblin drops it; no new band while a burning fire is within lair.guard_m of the mouth. Still to build: fighting bears, friendship. Two models (Skritch, Rukz) are picked per goblin on the client; height 1.1 m +-0.5 m, bell-shaped, from the animal id.",
@@ -1230,6 +1233,7 @@
 			"model": true
 		},
 		"donkey": {
+			"step_sound_min_mps": 4.0,
 			"group_spacing_m": 3.0,
 			"number": 15,
 			"weather": "stock",
