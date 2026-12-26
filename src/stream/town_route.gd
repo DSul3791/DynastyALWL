@@ -87,9 +87,6 @@ static func _crossing(town, at: Vector2, b: Vector2) -> Dictionary:
 						wet_from = e
 
 					deep = maxf(deep, float(town.water_depth.call(town._v3(p))))
-
-					if town.items != null and "water_flow_at" in town.items and (town.items.water_flow_at as Callable).is_valid():
-						flow = maxf(flow, float(town.items.water_flow_at.call(town._v3(p))))
 				elif wet_from >= 0.0:
 					wet_to = e
 					break
@@ -104,7 +101,7 @@ static func _crossing(town, at: Vector2, b: Vector2) -> Dictionary:
 			wet_from = _bank_edge(town, near, cdir, wet_from - 1.0, wet_from, true)
 			wet_to = _bank_edge(town, near, cdir, wet_to - 1.0, wet_to, false)
 
-			if wet_to - wet_from > span_most or flow > flow_most:
+			if wet_to - wet_from > span_most:
 				continue
 
 			var far: Vector2 = near + cdir * (wet_to + land)
@@ -118,7 +115,19 @@ static func _crossing(town, at: Vector2, b: Vector2) -> Dictionary:
 
 			var score: float = (wet_to - wet_from) + 2.0 * deep + 0.2 * maxf(shore - land, 0.0)
 
-			if score < best_score:
+			if score >= best_score:
+				continue
+
+			# The flow only for a crossing that would win (review of #3102: a flow read builds a water block; read on every wet metre beside a
+			# wide river it cost seconds on the bank walk).
+			if town.items != null and "water_flow_at" in town.items and (town.items.water_flow_at as Callable).is_valid():
+				var f_e: float = wet_from
+
+				while f_e <= wet_to:
+					flow = maxf(flow, float(town.items.water_flow_at.call(town._v3(near + cdir * f_e))))
+					f_e += 2.0
+
+			if flow <= flow_most:
 				best_score = score
 				best = {"a": near, "b": far, "span": wet_to - wet_from, "deep": deep, "flow": flow}
 
@@ -180,9 +189,9 @@ static func _upriver(town, at: Vector2, b: Vector2) -> Dictionary:
 
 	var to_w: Vector2 = (w - at).normalized()
 	var left: Vector2 = to_w.rotated(PI * 0.5)
-	var hl: float = _height(town, at + left * step * 2.0)
-	var hr: float = _height(town, at - left * step * 2.0)
-	var dir: Vector2 = left if hl >= hr else -left   # upstream: the river comes down from the higher ground
+	var hl: float = _level(town, w + to_w * 5.0 + left * step * 2.0, at + left * step * 2.0)
+	var hr: float = _level(town, w + to_w * 5.0 - left * step * 2.0, at - left * step * 2.0)
+	var dir: Vector2 = left if hl >= hr else -left   # upstream: the higher water surface (the river comes down from it); dry there: the bank's ground
 	var side: float = signf(dir.cross(to_w))   # the water's side of the walk: + to the left of the heading
 	var heading: float = dir.angle()
 	var pos: Vector2 = at
@@ -195,7 +204,7 @@ static func _upriver(town, at: Vector2, b: Vector2) -> Dictionary:
 			var ang: float = heading + side * deg_to_rad(90.0 - 15.0 * float(j))
 			var nxt: Vector2 = pos + Vector2.from_angle(ang) * step
 
-			if town._wet(nxt) or town._wet(pos.lerp(nxt, 0.5)) or town._water_gap(nxt, clear) < clear:
+			if town._wet(nxt) or not town._dry_way(pos, nxt) or town._water_gap(nxt, clear) < clear:   # dry every 5 m: no stream slips under
 				continue
 
 			pos = nxt
@@ -218,6 +227,11 @@ static func _upriver(town, at: Vector2, b: Vector2) -> Dictionary:
 				return {"pts": pts, "c": c}   # it crosses the river beside the walk (its far bank on the water's side), not a stream ahead
 
 	return {}
+
+
+# The water surface at `wet_p` (ground + depth), or the ground at `dry_p` when `wet_p` is dry.
+static func _level(town, wet_p: Vector2, dry_p: Vector2) -> float:
+	return _height(town, wet_p) + float(town.water_depth.call(town._v3(wet_p))) if town._wet(wet_p) else _height(town, dry_p)
 
 
 static func _height(town, p: Vector2) -> float:

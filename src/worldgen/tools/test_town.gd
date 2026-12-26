@@ -26,6 +26,7 @@ var clock: float = 0.0
 
 # The crews' calls into ServerItems, counted (no world here): every row's trees are cleared at once, every patch is already level.
 class FakeItems:
+	var water_flow_at: Callable   # unset: no water sim (still water); the river tests set a flow
 	var stations: int = 0
 	var rows: int = 0
 	var levels: int = 0
@@ -6253,6 +6254,26 @@ func _test_bridge_crossing() -> void:
 	var up_c: Dictionary = town._route_cross[0] if town._route_cross.size() == 1 else {}
 	check(not up_c.is_empty() and (up_c["a"] as Vector2).y > 5290.0 and float(up_c["span"]) <= 16.0 and (up_pts.back() as Vector2).distance_to(Vector2(1300.0, 5000.0)) < 1.0,
 		"a river too wide to bridge: the road follows it upstream and bridges where it is narrow (%s, %s)" % [str(up_c), str(up_pts)])
+	town.ground_height = gh_was
+	# Review of #3102: a river 40 m wide (z 4900 to 5300) and 10 m above it (to z 5450), with a way round its south end more than
+	# bridge_over_m longer than the straight way. Still water (no flow): the road goes round. Running water: it walks up the bank to the bridge.
+	town.ground_height = func(_x: float, z: float) -> float: return (z - 5000.0) * 0.02
+	town.water_depth = func(p: Vector3): return 2.0 if (p.z >= 4900.0 and p.z < 5300.0 and p.x >= 1070.0 and p.x < 1110.0) or (p.z >= 5300.0 and p.z < 5450.0 and p.x >= 1100.0 and p.x < 1110.0) else 0.0
+	var fi: FakeItems = FakeItems.new()
+	town.items = fi
+	var still_pts: Array = town._route(Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0), false, true)
+	var still_cross: int = town._route_cross.size()
+	fi.water_flow_at = func(p: Vector3) -> float: return 1.0 if float(town.water_depth.call(p)) > 0.0 else -1.0
+	var run_pts: Array = town._route(Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0), false, true)
+	var run_c: Dictionary = town._route_cross[0] if town._route_cross.size() == 1 else {}
+	check(still_cross == 0 and (still_pts.back() as Vector2).distance_to(Vector2(1300.0, 5000.0)) < 1.0, "still water with a way round: the road goes round, no bridge (%s)" % str(still_pts))
+	check(not run_c.is_empty() and (run_c["a"] as Vector2).y > 5290.0 and (run_pts.back() as Vector2).distance_to(Vector2(1300.0, 5000.0)) < 1.0,
+		"running water too wide to bridge: the road walks up the bank and bridges where it is narrow (%s, %s)" % [str(run_c), str(run_pts)])
+	# A river with no narrow place that ends (its source at z 5200): the bank walk goes round its end and the road goes on, no bridge.
+	town.water_depth = func(p: Vector3): return 2.0 if p.z < 5200.0 and p.x >= 1070.0 and p.x < 1110.0 else 0.0
+	var end_pts: Array = town._route(Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0), false, true)
+	check(town._route_cross.is_empty() and (end_pts.back() as Vector2).distance_to(Vector2(1300.0, 5000.0)) < 1.0, "round a river's source on the bank walk, no bridge (%s)" % str(end_pts))
+	town.items = null
 	town.ground_height = gh_was
 	check(absf(TownRouteScript._grid_len(Vector2.ZERO, Vector2(300.0, 100.0)) - (300.0 + 100.0 * (sqrt(2.0) - 1.0))) < 0.01, "the way round's base is the 8-way grid length")
 	# Review #3073 must-fix 2: a saved road that ended at the shore plans on over the river; every piece past the bridge waits for it.
