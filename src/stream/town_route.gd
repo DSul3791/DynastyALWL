@@ -272,7 +272,7 @@ static func _first_wet(town, at: Vector2, b: Vector2, all_way: bool = false, eve
 # The first wet point from `at` along dir, on `every` m steps out to `most` m: its distance, or -1. With a survey it strides 0.7 of a cell
 # (a cell's water is the same all over it, so none is passed) and steps back to the `every` step (Lane A probe d12def3f: _crossing 520 ms).
 static func _shore(town, at: Vector2, dir: Vector2, most: float, every: float) -> float:
-	var stride: float = maxf(floorf(_gcell * 0.7 / every), 1.0) * every if _on and not _grid.is_empty() else every
+	var stride: float = maxf(_gcell * 0.7, every) if _on and not _grid.is_empty() else every   # Lane A be4fbc51: a floor to the `every` step kept 2 m
 	var d: float = every
 
 	while d <= most:
@@ -344,13 +344,37 @@ static func _upriver_run(town, at: Vector2, b: Vector2) -> Dictionary:
 		if _first_wet(town, pos, b, true, 2.0) == Vector2.INF:
 			return {"pts": pts}   # past the water's end (its source, or round a lake): the road goes on with no bridge
 
-		if n % 2 == 1:
+		if n % 2 == 1 and not _too_wide(town, pos, heading + side * PI * 0.5):   # Lane A probe be4fbc51: the walk's crossings were 450 ms
 			var c: Dictionary = _crossing(town, pos, b)
 
 			if not c.is_empty() and ((c["b"] as Vector2) - pos).dot(Vector2.from_angle(heading + side * PI * 0.5)) > clear + 1.0:
 				return {"pts": pts, "c": c}   # it crosses the river beside the walk (its far bank on the water's side), not a stream ahead
 
 	return {}
+
+
+# True when the water beside the walk (from `pos` on the heading `ang` and 15 degrees either side) is wider than any bridge: cross_span_m
+# and a survey cell's doubt either side (_crossing measures its banks within one cell). A cheap look before _crossing's 91 rays.
+static func _too_wide(town, pos: Vector2, ang: float) -> bool:
+	var rc: Dictionary = town.cfg.get("roads", {})
+	var most: float = float(rc.get("cross_span_m", 16.0)) + 2.0 * (maxf(_gcell, 1.0) if _on and not _grid.is_empty() else 1.0) + 1.0
+
+	for k in [-1.0, 0.0, 1.0]:
+		var dir: Vector2 = Vector2.from_angle(ang + deg_to_rad(15.0) * k)
+		var s: float = _shore(town, pos, dir, float(rc.get("cross_search_m", 150.0)), 1.0)
+
+		if s < 0.0:
+			return false
+
+		var e: float = s
+
+		while e - s <= most and wet(town, pos + dir * e):
+			e += 1.0
+
+		if e - s <= most:
+			return false
+
+	return true
 
 
 # The water surface at `wet_p` (ground + depth), or the ground at `dry_p` when `wet_p` is dry.
