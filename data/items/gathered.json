@@ -2225,7 +2225,7 @@
 			"sell_lot": 10
 		},
 		"straw": {
-			"pile": {"handful": 100, "color": [0.42, 0.33, 0.12], "color2": [0.28, 0.2, 0.06], "mix": 0.35, "rock": 1.267, "jitter": 0.4, "lumps": 0.4, "density_kg_m3": 80, "spill": {"rock_m": 0.171, "note": "Straw (Lane B pictures 25 Dec 2026: 100 straw read as pale stones): a darker golden linear colour with a second, browner share, and knobbly pieces (lumps 0.4) so the heap reads as bundled straw, not smooth stones."}},
+			"pile": {"handful": 100, "color": [0.42, 0.33, 0.12], "color2": [0.28, 0.2, 0.06], "mix": 0.35, "rock": 1.267, "jitter": 0.4, "lumps": 0.0, "stalks": [3.0, 0.15], "density_kg_m3": 80, "spill": {"rock_m": 0.171, "note": "Straw (Lane B pictures 25 Dec 2026: 100 straw read as pale stones): a darker golden linear colour with a second, browner share. Laptop pictures 26 Dec 2026 (#3104): knobbly pieces still read as yellow rocks, so each piece is now a stalk (stalks [3.0, 0.15]: about 0.5 m long and 2.5 cm thick in a small spill; pieces grow with the heap, to about 0.7 m and 4 cm at 100 and 1 m and 5 cm in a big heap), lying every way on the heap (PileLook)."}},
 			"number": 1139,
 			"name": "Straw",
 			"kind": "material",

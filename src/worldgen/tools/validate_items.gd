@@ -101,6 +101,12 @@ func _init() -> void:
 		for id in file.get("items", {}):
 			var entry: Dictionary = file["items"][id]
 			var number: int = int(entry.get("number", 0))
+			var stalk_pile: Variant = entry.get("pile", {})
+
+			if stalk_pile is Dictionary and (stalk_pile as Dictionary).has("stalks"):   # PileLook._cone_mesh: straw drawn as stalks (both files: straw is a gathered.json row)
+				var stalks: Variant = stalk_pile["stalks"]
+				if typeof(stalks) != TYPE_ARRAY or (stalks as Array).size() != 2 or float(stalks[0]) < 1.0 or float(stalks[1]) <= 0.0 or float(stalks[1]) > 1.0:
+					fail("%s: '%s' pile row stalks must be [long 1 or more, thin above 0 to 1] (PileLook._cone_mesh)" % [pair[1], id])
 			highest = maxi(highest, number)
 
 			if all.has(id):
