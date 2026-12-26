@@ -41,6 +41,7 @@ const TownEvening := preload("res://src/stream/town_evening.gd")   # the evening
 const FreeTime := preload("res://src/stream/town_free_time.gd")   # off-shift inn or fire, by traits (R0, NPC_AI_TALK_PLAN)
 const Smith := preload("res://src/stream/town_smith.gd")   # the blacksmith's own instruction set (R-NPC-JOB-SETS)
 const TownRepair := preload("res://src/stream/town_repair.gd")   # a saved town's one-time live repairs
+const TownRoute := preload("res://src/stream/town_route.gd")
 const CFG_PATH := "res://data/npcs/town.json"
 const TALK_PATH := "res://data/npcs/town_talk.json"   # the staff's talk by role (Dave 21 Dec 2026: "Hello Friend", simple scripts for their roles)
 const FLORA_PATH := "res://data/tables/flora.json"   # the tree species: what the loggers may cut (_may_cut)
@@ -8260,7 +8261,7 @@ func _route(a: Vector2, b: Vector2, to_water: bool, crossings: bool = false, far
 				best = next
 
 		if best == Vector2.INF:
-			# Water ahead on every way. R-NPC-TOWN-ROADS (Dave 24 Dec 2026; coordinator: a bridge at every river the route cannot go round):
+			# Water ahead on every way. R-NPC-TOWN-ROADS (Dave 24 and 26 Dec 2026: a bridge where the way round is long or there is none):
 			# Pax looks for the best crossing (_crossing) and the road goes on past it; none (or a water road at its own shore): it ends here.
 			if not crossings or (to_water and at.distance_to(b) <= step * 3.0):
 				break
@@ -8270,11 +8271,12 @@ func _route(a: Vector2, b: Vector2, to_water: bool, crossings: bool = false, far
 			# a way round more than roads.bridge_over_m longer than the straight way loses to a bridge; with no bridge it is still taken.
 			var way_round: Array = _detour(at, b, to_water)
 
-			if not way_round.is_empty() and TownRepair._way_len(at, way_round) <= at.distance_to(b) + float(rc.get("bridge_over_m", 100.0)):
+			if not way_round.is_empty() and TownRoute._way_len(at, way_round) <= TownRoute._grid_len(at, b) + float(rc.get("bridge_over_m", 100.0)):
 				out.append_array(way_round)
 				break
 
 			var c: Dictionary = {} if _route_cross.size() >= int(rc.get("cross_most", 6)) else _crossing(at, b)
+			c = {} if not c.is_empty() and not way_round.is_empty() and not TownRoute._past_water(self, at, b, c) else c   # the bridge must pass the water in the way
 
 			if c.is_empty():
 				out.append_array(way_round)

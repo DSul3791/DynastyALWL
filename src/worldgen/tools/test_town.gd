@@ -1,5 +1,6 @@
 extends SceneTree
 
+const TownRouteScript := preload("res://src/stream/town_route.gd")
 const TownEvening := preload("res://src/stream/town_evening.gd")
 
 # Towns (Dave 19 Dec 2026; src/stream/server_town.gd): a flag reserves its land and hires the manager, a second flag too near is refused,
@@ -6203,6 +6204,23 @@ func _test_bridge_crossing() -> void:
 
 	check(town._route_cross.is_empty() and (round_pts.back() as Vector2).distance_to(Vector2(1300.0, 5000.0)) < 1.0 and round_dry,
 		"a lake with dry ground beside it: the road goes round it, 15 m off the water, with no bridge (%s)" % str(round_pts))
+	# Dave 26 Dec 2026 ("roads can go over water if we can build a bridge over it"): a 10 m river 240 m long with dry ground past its ends:
+	# the way round is far longer than the bridge, so the road takes the bridge; a 10 m pond 20 m long: the short way round, no bridge.
+	town.water_depth = func(p: Vector3): return 2.0 if p.x >= 1100.0 and p.x < 1110.0 and p.z >= 4880.0 and p.z < 5120.0 else 0.0
+	var long_pts: Array = town._route(Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0), false, true)
+	check(town._route_cross.size() == 1 and (long_pts.back() as Vector2).distance_to(Vector2(1300.0, 5000.0)) < 1.0,
+		"a river with a long way round: the road crosses it by a bridge (%d crossings, %s)" % [town._route_cross.size(), str(long_pts)])
+	town.water_depth = func(p: Vector3): return 2.0 if p.x >= 1100.0 and p.x < 1110.0 and p.z >= 4990.0 and p.z < 5010.0 else 0.0
+	var pond_pts: Array = town._route(Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0), false, true)
+	check(town._route_cross.is_empty() and (pond_pts.back() as Vector2).distance_to(Vector2(1300.0, 5000.0)) < 1.0,
+		"a small pond: the road goes round it, no bridge (%s)" % str(pond_pts))
+	# Review of #3102: a long lake with a 10 m side stream running into it beside the road: no bridge over the side stream (it does not pass
+	# the lake); the road goes round the lake. And the way round is held to the 8-way grid length, not the straight line.
+	town.water_depth = func(p: Vector3): return 2.0 if (p.x >= 1100.0 and p.x < 1140.0 and p.z >= 4880.0 and p.z < 5250.0) or (p.x >= 900.0 and p.x < 1100.0 and p.z >= 5030.0 and p.z < 5040.0) else 0.0
+	var side_pts: Array = town._route(Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0), false, true)
+	check(town._route_cross.is_empty() and (side_pts.back() as Vector2).distance_to(Vector2(1300.0, 5000.0)) < 1.0,
+		"a lake with a side stream: no bridge over the side stream, the road goes round the lake (%d crossings, %s)" % [town._route_cross.size(), str(side_pts)])
+	check(absf(TownRouteScript._grid_len(Vector2.ZERO, Vector2(300.0, 100.0)) - (300.0 + 100.0 * (sqrt(2.0) - 1.0))) < 0.01, "the way round's base is the 8-way grid length")
 	# Review #3073 must-fix 2: a saved road that ended at the shore plans on over the river; every piece past the bridge waits for it.
 	town.water_depth = func(p: Vector3): return 2.0 if p.x >= 1100.0 and p.x < 1110.0 else 0.0
 	var ts: Dictionary = {"id": "ex", "x": 1000.0, "z": 5000.0, "radius_m": 200.0, "jobs": [], "log": [], "places": {"fresh": [1400.0, 5000.0, 400.0]},
