@@ -4714,7 +4714,7 @@ func _init() -> void:
 	town._measure_pace(town.towns[0])
 	check(absf(float(town.towns[0]["pace"]["log"]) - 64.2) < 0.01 and (w["steps_day"] as Dictionary).is_empty(), "the pay eases the town's measure toward the day's 60 steps (%.1f)" % float(town.towns[0]["pace"]["log"]))
 	town.towns[0].erase("pace")
-	check(absf(town._pace(town.towns[0], "log") - 66.0 * 0.25) < 0.01, "no measure yet: a quarter of the full day's steps")
+	check(absf(town._pace(town.towns[0], "log") - float(town.cfg["log_steps_per_hour"]) * 11.0 * 0.25) < 0.01, "no measure yet: a quarter of the full day's steps (log_steps_per_hour x the 11 h shift)")
 	var report: String = town.admin_act("admin", Vector3(1020.0, 0.0, 1010.0))
 	check(report.contains("Day | Worker | Value of resources | Salary | Bonus") and report.contains(" | 0 | 21 | 0"), "the town report shows the pay ledger, a row a worker a day: %s" % report)
 	var kinds_n: int = (town.towns[0]["jobs"] as Array).map(func(j): return str(j["kind"])).reduce(func(acc, k): return acc if acc.has(k) else acc + [k], []).size()
@@ -4799,7 +4799,7 @@ func _init() -> void:
 	check(str(t2["jobs"][6]["state"]) == "open" and (t2["jobs"][6]["workers"] as Array).is_empty(), "the haul waits for the road and the yard")
 	var road_holder: String = w_ids[held.find("road")]
 
-	for k in 60:
+	for k in 30:   # half a game hour: the piece is not done yet at road_steps_per_hour 80 (NPC_NEEDS_PLAN 3.13; an hour at 40 before)
 		clock += 60.0
 		again[0].tick(1.0)
 		_walk(again[0], again[1], w_ids)
