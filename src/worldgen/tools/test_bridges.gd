@@ -32,6 +32,7 @@ func check(ok: bool, what: String) -> void:
 func _init() -> void:
 	_shared()
 	_server()
+	_crew()
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -289,6 +290,53 @@ func _server() -> void:
 		check(nails == int(ceil(6.0 * items._bridges.metres(bit) - 0.001)) + 12, "its site asks 6 nails a metre of deck and ramp and 12 for the 1 m trestle (%d)" % nails)
 
 	items.report_position(1, Vector3(0.0, 10.0, 0.0))
+
+
+# A town crew's bridge (Lane A 40-day 870be9a0: both Mountain Rd bridges were given up). crew_place_site turns the wheel up as a player does
+# until the deck clears the flood height, and the town road's own path patch at the ramp is no building in the way.
+func _crew() -> void:
+	var items = ItemsScript.new()
+	items.send_full = func(_p, _b): pass
+	items.send_slots = func(_p, _b): pass
+	items.send_world_items = func(_p, _a, _r): pass
+	items.send_notice = func(_p, text): said.append(str(text))
+	items.ground_height = func(_x, z): return 9.0 if z < -1.0 and z > -4.0 else 10.0   # a 1 m brook bed across the way
+	items.ground_now = items.ground_height
+	items.ground_material = func(_x, _z): return "loam"
+	items.water_depth_at = func(p: Vector3): return 0.8 if p.z < -1.0 and p.z > -4.0 else 0.0
+	items.game_seconds = func(): return 12.0 * 3600.0
+	items.rain_now = func(): return 0.0
+	items.edits_near = func(_point, _radius): return []
+	items.setup(ItemTableScript.load_default(), DIR)
+	var bp_id: String = ""
+
+	for number in items._blueprints:
+		if str(items._blueprints[number].get("structure", "")) == "crude_log_bridge":
+			bp_id = str(items._blueprints[number].get("id", ""))
+
+	var at: Vector3 = Vector3(60.0, 10.0, 0.0)
+	var lift: int = items._bridges.crew_lift(at, 0, "crude_log_bridge")
+	check(lift == 6, "over 0.8 m of water in a 1 m bed the crew turns the wheel 6 steps, the first that clears the flood height (%d)" % lift)
+	var got: Dictionary = items.crew_place_site(bp_id, at, 0, "town_9")
+	check(got.has("id"), "the crew lays the bridge over the brook, lifted; at lift 0 it was refused as too low (%s)" % str(got))
+	check(lift == 0 or str(BridgeRules.shape(_cfg(), at, 0.0, lift - 1, items.ground_height, func(_x: float, z: float) -> float: return 0.8 if z < -1.0 and z > -4.0 else 0.0).get("why", "")) == "bridge_low", "one step lower is still too low: the fewest steps")
+	# The road's path patch where the ramp meets the ground: trodden ground, not a building in the way (a chest there still is).
+	var path_at: Vector3 = Vector3(90.0, 10.02, -0.5)
+	items._items[items._next_id] = {"number": items.table.number_of("path_patch"), "count": 1, "pos": path_at, "left": 1.0e9, "struct": {"kind": "path_patch", "yaw": 0.0}}
+	items._zone_add(items._next_id)
+	items._next_id += 1
+	var c: Dictionary = _cfg()
+	var s: Dictionary = BridgeRules.shape(c, Vector3(90.0, 10.0, 0.0), 0.0, items._bridges.crew_lift(Vector3(90.0, 10.0, 0.0), 0, "crude_log_bridge"), items.ground_height)
+	var room: Array = BridgeRules.room(c, Vector3(90.0, 10.0, 0.0), 0.0, s)
+	var meets: bool = PlacementRules._boxes_meet(room, PlacementRules._box(items._structures["path_patch"], path_at, 0.0))
+	check(items._bridges._in_the_way(room) == "", "a path patch in the bridge's room is not in its way (its box meets the room: %s)" % str(meets))
+	var chest: Dictionary = items._structures.get("chest", {})
+
+	if not chest.is_empty():
+		items._items[items._next_id] = {"number": items.table.number_of(str(chest.get("item", "chest"))), "count": 1, "pos": path_at, "left": 1.0e9, "struct": {"kind": "chest", "yaw": 0.0}}
+		items._zone_add(items._next_id)
+		items._next_id += 1
+		check(items._bridges._in_the_way(room) != "" or not meets, "a chest on the same spot still is in the way")
 
 
 # A cost list as names and whole numbers (JSON reads its numbers as floats).
