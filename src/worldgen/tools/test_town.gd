@@ -6312,7 +6312,7 @@ func _test_bridge_crossing() -> void:
 	var cell_m: float = float(TownRouteScript.surveys.get("test_river", {}).get("cell", 0.0))
 	var grid_pts: Array = TownRouteScript.plan(town, ra, rb, false, false, "test_river")
 	var grid_reads: int = TownRouteScript.reads
-	var spans: Array = town._route_cross.map(func(c): return snappedf(float(c["span"]), 0.1))
+	var spans: Array = town._route_cross.map(func(rc): return snappedf(float(rc["span"]), 0.1))
 	check(was_late and capped_pts.size() < 3 and survey_calls > 0 and not TownRouteScript.timed_out and absf(cell_m - 4.0) < 0.01 and spans.any(func(sp): return absf(sp - 10.0) < 1.01) and spans.any(func(sp): return absf(sp - 3.0) < 0.6)
 		and _dry_pieces(town, grid_pts, town._route_cross) and (grid_pts.back() as Vector2).distance_to(rb) < 1.0 and grid_reads < raw_reads and not TownRouteScript.surveys.has("test_river"),
 		"a plan past its time stops; from Pax's survey (%d calls) it bridges the river and the stream between cells (%s; raw reads %d, from the survey %d)" % [survey_calls, str(spans), raw_reads, grid_reads])
@@ -6330,7 +6330,7 @@ func _test_bridge_crossing() -> void:
 		TownRouteScript.survey_tick(town)
 
 	var late_pts: Array = TownRouteScript.plan(town, Vector2(1000.5, 5000.0), rb, false, false, "test_late")
-	var late_spans: Array = town._route_cross.map(func(c): return snappedf(float(c["span"]), 0.1))
+	var late_spans: Array = town._route_cross.map(func(rc): return snappedf(float(rc["span"]), 0.1))
 	check(late_spans.size() == 1 and absf(float(late_spans[0]) - 10.0) < 1.01 and _dry_pieces(town, late_pts, town._route_cross) and (late_pts.back() as Vector2).distance_to(rb) < 1.0,
 		"a survey shore a cell late: the bridge starts on dry ground and the road crosses (%s)" % str(late_spans))
 	# Review #3073 must-fix 2: a saved road that ended at the shore plans on over the river; every piece past the bridge waits for it.
