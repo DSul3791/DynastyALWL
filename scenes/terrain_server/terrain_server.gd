@@ -3091,7 +3091,7 @@ func _trees_near(point: Vector3, radius: float) -> Array:
 
 
 # Where every placer tree of the chunks round `point` grows within `radius`, felled or not (server_items _trunks_near: a new rock keeps off trunks,
-# and the answer must not change with felling or with which chunks are made yet). flora.items_of places a chunk list not kept yet (prebuilt pack first).
+# and the answer must not change with felling or with which chunks are made yet). flora.items_of places a full chunk list not kept yet (prebuilt pack first; the warm thread makes the same lists for streaming).
 func _tree_roots_near(point: Vector3, radius: float) -> Array:
 	var size: float = flora.placer.chunk_m
 	var home: Vector2i = Vector2i(int(floor(point.x / size)), int(floor(point.z / size)))
@@ -3105,7 +3105,7 @@ func _tree_roots_near(point: Vector3, radius: float) -> Array:
 			if Vector2(clampf(point.x, corner.x, corner.x + size) - point.x, clampf(point.z, corner.y, corner.y + size) - point.z).length() > radius:
 				continue
 
-			var trees: Dictionary = flora.items_of(flora.placer.normalize(home + Vector2i(dx, dz)), true)
+			var trees: Dictionary = flora.items_of(flora.placer.normalize(home + Vector2i(dx, dz)))   # always the full list (the one the clients draw): the trees-only form differs beside spring cover, and which form is kept would change the answer
 
 			if trees.is_empty():
 				continue

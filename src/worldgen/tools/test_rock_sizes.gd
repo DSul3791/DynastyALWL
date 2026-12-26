@@ -203,6 +203,32 @@ func _init() -> void:
 	items.tree_roots_near = func(_p, _r): return [Vector3(10.0, 5.0, 10.0)]
 	var trunks: Array = items._trunks_near(Vector3.ZERO, 50.0)
 	check(not items._rock_field_clear(10.6, 10.0, 0.5, 4.0, [], trunks) and items._rock_field_clear(11.2, 10.0, 0.5, 4.0, [], trunks), "a new rock is not laid over a trunk, and is laid just past one")
+	# And the layout uses it: trees on the spots of a cell's rocks; laid again, no new rock lies over a trunk.
+	land.j = 1.0
+	var tree_probe: int = items._next_id
+	items._lay_out_boulders(Vector2i(8, 9), 32.0)
+	var tree_spots: Array = []
+
+	for id in range(tree_probe, items._next_id):
+		if items._items.has(id) and items._items[id].has("boulder"):
+			tree_spots.append(items._items[id]["pos"])
+			items._items.erase(id)
+
+	check(tree_spots.size() >= 2, "a mountain cell lays rocks to put trees on (%d)" % tree_spots.size())
+	items.tree_roots_near = func(_p, _r): return tree_spots
+	tree_probe = items._next_id
+	items._lay_out_boulders(Vector2i(8, 9), 32.0)
+	var over_trunk: int = 0
+
+	for id in range(tree_probe, items._next_id):
+		if items._items.has(id) and items._items[id].has("boulder"):
+			var at: Vector3 = items._items[id]["pos"]
+
+			for root in tree_spots:
+				if Vector2(at.x - (root as Vector3).x, at.z - (root as Vector3).z).length() < float(items._items[id]["boulder"]["radius"]) + items.TREE_KEEP_M:
+					over_trunk += 1
+
+	check(over_trunk == 0, "laid again with trees there, no rock lies over a trunk (%d)" % over_trunk)
 	items.tree_roots_near = Callable()
 
 	# A new rock keeps clear of what is built; a worked one stays.

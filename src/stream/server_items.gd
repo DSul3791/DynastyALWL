@@ -15632,7 +15632,6 @@ static func _plain_rock_radius(exposure: float, size_draw: float, sizes: Diction
 	return 0.5 * lerpf(d_min, maxf(lerpf(float(top[0]), float(top[1]), clampf(exposure, 0.0, 1.0)), d_min), pow(clampf(size_draw, 0.0, 1.0), float(sizes.get("power", 2.0))))
 
 
-# The positions of the built pieces and fires within `reach` of `at` (never players): what a newly laid rock keeps clear of (ROCKS_PLAN.md 3.3).
 # The trees within `reach` of `at` as rocks for _rock_field_clear's `taken` list ([x, z, keep]): a new rock never lies over a trunk. Every
 # tree the placer put there counts, felled or not, so the same cell is laid the same way after any felling (no rock appears where a tree was cut).
 const TREE_KEEP_M := 0.5   # a trunk and its root flare
@@ -15649,6 +15648,7 @@ func _trunks_near(at: Vector3, reach: float) -> Array:
 	return out
 
 
+# The positions of the built pieces and fires within `reach` of `at` (never players): what a newly laid rock keeps clear of (ROCKS_PLAN.md 3.3).
 func _built_near(at: Vector3, reach: float) -> Array:
 	var out: Array = []
 
