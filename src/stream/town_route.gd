@@ -146,7 +146,7 @@ static func _crossing(town, at: Vector2, b: Vector2) -> Dictionary:
 			if near_d <= 0.0 or not wet_exact(town, at + dir * near_d, false):
 				break
 
-			near_d = maxf(near_d - 1.0, 0.0) if wet_exact(town, at + dir * (near_d - 1.0), false) else maxf(near_d - 1.0 - land, 0.0)
+			near_d = maxf(near_d - 1.0, 0.0) if wet_exact(town, at + dir * (near_d - 1.0), false) else maxf(near_d - land, 0.0)
 
 		var near: Vector2 = at + dir * near_d
 
@@ -588,8 +588,11 @@ static func bridge_missed(town, pts: Array) -> Array:
 
 				cross.append({"k": out.size() - 1, "a": out.back(), "b": cb, "span": w1 - w0, "deep": deep, "flow": flow})
 				out.append(cb)
-				from_d = clampf((cb - a).dot(dir), 0.0, length)
-				d = from_d
+				a = cb   # the scan goes on along the road's own line from the far end to b (re-review of #3102)
+				dir = (b - a).normalized()
+				length = a.distance_to(b)
+				from_d = 0.0
+				d = 0.0
 
 			d += 0.5
 
