@@ -38,6 +38,7 @@ const TownWalls := preload("res://src/stream/town_walls.gd")   # the town wall a
 const HuntScript := preload("res://src/stream/town_hunt.gd")   # the town hunter (Town trades design T4a)
 const ButcherScript := preload("res://src/stream/town_butcher.gd")   # the town butcher (Town trades design T4b)
 const TownEvening := preload("res://src/stream/town_evening.gd")   # the evening out at the inn, free seats, a drink (G3 plan stage E1)
+const TownCamp := preload("res://src/stream/town_camp.gd")
 const FreeTime := preload("res://src/stream/town_free_time.gd")   # off-shift inn or fire, by traits (R0, NPC_AI_TALK_PLAN)
 const Smith := preload("res://src/stream/town_smith.gd")   # the blacksmith's own instruction set (R-NPC-JOB-SETS)
 const CFG_PATH := "res://data/npcs/town.json"
@@ -1539,6 +1540,9 @@ func stand_spot(rec: Dictionary) -> Vector3:
 	if t.is_empty():
 		return Vector3.INF
 
+	if TownCamp.camp_days(t):
+		return _bench_seat(t, rec)   # Dave 26 Dec 2026 (live 15950: "standing out in a field when they have benches next to the fire"): the camp bench until the hall stands
+
 	var base: Vector2 = Vector2(float(t["hall"]["x"]), float(t["hall"]["z"])) if t["hall"] != null else Vector2(float(t["x"]), float(t["z"]))   # by the flag until the hall is set
 	var off: Array = cfg.get("stand_offsets", {}).get(str(rec["role"]), [0.0, 4.0])
 	var side: float = (float(int(rec.get("slot", 0)) % 5) - 2.0) * 1.5 if str(rec["role"]) in ["worker", "miner", "sawyer"] else 0.0
@@ -1905,6 +1909,9 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 
 	if str(rec["role"]) == "temple_keeper" and temple.keeper_spot(t) != Vector3.INF:
 		return {"face": temple.keeper_face(t, spot), "work": false}   # behind the altar, facing the door
+
+	if TownCamp.camp_days(t):
+		return {"face": _v3(Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))), "sit": true, "work": false}   # on the camp bench, facing the fire
 
 	var face: Vector2 = Vector2(float(t["hall"]["x"]), float(t["hall"]["z"])) if t["hall"] != null else Vector2(float(t["x"]), float(t["z"]))
 	return {"face": Vector3(face.x, spot.y, face.y), "work": false}
@@ -9097,15 +9104,8 @@ func _camp_put(t: Dictionary, item: String, n: int) -> void:
 	_dirty = true
 
 
-# A worker's seat on a camp bench, by his place on the staff list: bench k (as _plan_camp lays them), two seats a bench.
 func _bench_seat(t: Dictionary, rec: Dictionary) -> Vector3:
-	var mid: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
-	var cc: Dictionary = cfg.get("camp", {})
-	var n_b: int = maxi(int(cc.get("benches", 4)), 1)
-	var k: int = maxi((t.get("staff", []) as Array).find(str(rec.get("id", ""))), 0)
-	var a: float = TAU * float(k % n_b) / float(n_b) + 0.4
-	var along: float = 0.5 if posmod(floori(float(k) / float(n_b)), 2) == 0 else -0.5
-	return _v3(mid + Vector2.from_angle(a) * float(cc.get("bench_m", 3.5)) + Vector2.from_angle(a + PI * 0.5) * along)
+	return TownCamp._bench_seat(self, t, rec)
 
 
 # The raw goods the next batch of tools needs (startup.batch_tools), the twine already made counted off its fibre.
