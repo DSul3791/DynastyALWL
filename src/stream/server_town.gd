@@ -8120,7 +8120,7 @@ func _keep_warehouse(t: Dictionary) -> void:
 # had waited sat until the next morning).
 func _wake_smith(t: Dictionary) -> void:   # and the build orders (Lane A #2728: the inn waited a day for metal windows already on the yard)
 	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) in ["smith", "build"]:
+		if str(job.get("kind", "")) in ["smith", "build"] and not (bool(job.get("bridge", false)) and int(job.get("site", -1)) < 0):   # a bridge Pax could not lay waits its day (review #3110)
 			job.erase("blocked_day")
 
 

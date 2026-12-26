@@ -732,7 +732,7 @@ static func road_stuck(town, t: Dictionary, stage: String) -> bool:
 		return bool(town._board_memo["stuck"])
 
 	var keys: Array = ["fresh"] if stage == "fresh" else ["mountain", "quarry"]
-	var started: bool = false   # a piece of it is built (before that the road waits for the centre paths, which the hands work)
+	var started: bool = stage == "mountain" and not town._paths_open(t)   # a piece built, or River Rd done and no centre path open (a bridge as Mountain Rd's first piece, review #3110)
 	var stuck: bool = true
 
 	for job in t.get("jobs", []):

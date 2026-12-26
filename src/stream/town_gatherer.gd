@@ -175,7 +175,7 @@ static func _forage_hand(town, t: Dictionary, rec: Dictionary, npc: Dictionary, 
 
 		if int(job.get("none_day", -1)) != town._day(town._now()):
 			job["none_day"] = town._day(town._now())
-			town._log(t, "%s finds nothing to gather within %d m of the %s today" % [str(rec.get("name", "The gatherer")), int(fc.get("gather_m", 150.0)), "yard" if at_yard else "camp"])
+			town._log(t, "%s finds nothing to gather within %d m of the %s today" % [str(rec.get("name", "The gatherer")), int(fc.get("gather_m", 150.0) if kinds.has("food") else fc.get("loose_m", 60.0)), "yard" if at_yard else "camp"])
 
 		return {}
 

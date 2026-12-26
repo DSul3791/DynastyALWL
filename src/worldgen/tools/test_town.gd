@@ -6424,6 +6424,9 @@ func _test_road_order() -> void:
 	t["jobs"] = [fresh, mtn, past, quarry, sea, haul, logj, mine, hall, yard]
 	check(town._road_stage(t) == "fresh" and not town._waits_for_roads(t, fresh) and not town._waits_for_roads(t, yard) and _all_wait(town, t, [mtn, quarry, sea, past, haul, logj, mine, hall]),
 		"River Rd first: only River Rd and the yard are open")
+	fresh["blocked_day"] = town._day(town._now())
+	check(_all_wait(town, t, [haul, logj, mine]), "River Rd not begun and its piece blocked today: the rest still waits (no piece built yet: road_stuck's guard)")
+	fresh.erase("blocked_day")
 	fresh["state"] = "done"
 	check(town._road_stage(t) == "mountain" and not town._waits_for_roads(t, mtn) and not town._waits_for_roads(t, quarry) and _all_wait(town, t, [sea, past, haul, logj, mine, hall]),
 		"then Mountain Rd to the boulders and the Quarry Rd branch; the rest waits")
@@ -6432,6 +6435,14 @@ func _test_road_order() -> void:
 	built["state"] = "done"
 	mtn["blocked_day"] = town._day(town._now())
 	quarry["blocked_day"] = town._day(town._now())
+	check(not town._waits_for_roads(t, haul) and not town._waits_for_roads(t, logj), "Mountain Rd's first piece blocked today (a bridge), River Rd done and no centre path open: the hauls and logging go ahead (review #3110)")
+	var bridge_job: Dictionary = {"id": "ro_mountain_9", "kind": "build", "bridge": true, "site": -1, "state": "open", "workers": [], "after": [], "blocked_day": town._day(town._now())}
+	var site_job: Dictionary = {"id": "ro_inn", "kind": "build", "site": 5, "state": "open", "workers": [], "after": [], "blocked_day": town._day(town._now())}
+	t["jobs"].append_array([bridge_job, site_job])
+	town._wake_smith(t)
+	check(bridge_job.has("blocked_day") and not site_job.has("blocked_day"), "goods onto the yard wake a site that waited for them, not a bridge Pax could not lay today (review #3110)")
+	t["jobs"].erase(bridge_job)
+	t["jobs"].erase(site_job)
 	(t["jobs"] as Array).append(built)
 	check(not town._waits_for_roads(t, haul) and not town._waits_for_roads(t, logj) and not town._waits_for_roads(t, mine) and _all_wait(town, t, [sea, past, hall]),
 		"no piece of Mountain Rd can be worked today: the road log hauls, the logging and the mining go ahead; Sea Lane and the hall still wait")
