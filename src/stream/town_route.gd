@@ -140,7 +140,15 @@ static func _crossing(town, at: Vector2, b: Vector2) -> Dictionary:
 		if shore < 0.0:
 			continue
 
-		var near: Vector2 = at + dir * maxf(shore - land, 0.0)
+		var near_d: float = maxf(shore - land, 0.0)
+
+		for _n in 20:   # a survey's shore can be a cell late: the bridge's near end on the world's dry ground, land m from the water (review of #3102)
+			if near_d <= 0.0 or not wet_exact(town, at + dir * near_d, false):
+				break
+
+			near_d = maxf(near_d - 1.0, 0.0) if wet_exact(town, at + dir * (near_d - 1.0), false) else maxf(near_d - 1.0 - land, 0.0)
+
+		var near: Vector2 = at + dir * near_d
 
 		for j in range(-3, 4):
 			var cdir: Vector2 = Vector2.from_angle(snappedf((b - near).angle(), deg_to_rad(15.0)) + deg_to_rad(15.0 * float(j)))   # on the bridge's 15 degree turns (BridgeRules.yaw_of_look)
@@ -565,20 +573,22 @@ static func bridge_missed(town, pts: Array) -> Array:
 				var w0: float = _bank_edge(town, a, dir, d - 0.5, d, true)
 				var w1: float = _bank_edge(town, a, dir, e - 0.5, e, false)
 				var ca: Vector2 = a + dir * maxf(w0 - land, from_d)
-				var cb: Vector2 = a + dir * minf(w1 + land, length)
+				var cdir: Vector2 = Vector2.from_angle(snappedf(dir.angle(), deg_to_rad(15.0)))   # on the bridge's 15 degree turns (BridgeRules.yaw_of_look)
+				var cb: Vector2 = ca + cdir * (minf(w1 + land, length) - maxf(w0 - land, from_d)) / maxf(cdir.dot(dir), 0.9)
 				var mid: Vector3 = town._v3(a + dir * (w0 + w1) * 0.5)
 				var flow: float = float(town.items.water_flow_at.call(mid)) if town.items != null and "water_flow_at" in town.items and (town.items.water_flow_at as Callable).is_valid() else 0.0
 
 				if ca.distance_to(out.back()) > 0.5:
 					out.append(ca)
 
-				if w1 - w0 > float(rc.get("cross_span_m", 16.0)) or e > length or flow > float(rc.get("cross_flow_max", 5.0)) or cross.size() >= int(rc.get("cross_most", 6)):
+				if w1 - w0 > float(rc.get("cross_span_m", 16.0)) or e > length or flow > float(rc.get("cross_flow_max", 5.0)) or cross.size() >= int(rc.get("cross_most", 6)) \
+						or wet_exact(town, cb, false):
 					town._route_cross = cross
 					return out   # the road stops at this bank
 
 				cross.append({"k": out.size() - 1, "a": out.back(), "b": cb, "span": w1 - w0, "deep": deep, "flow": flow})
 				out.append(cb)
-				from_d = minf(w1 + land, length)
+				from_d = clampf((cb - a).dot(dir), 0.0, length)
 				d = from_d
 
 			d += 0.5

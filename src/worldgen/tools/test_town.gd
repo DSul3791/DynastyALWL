@@ -6317,6 +6317,22 @@ func _test_bridge_crossing() -> void:
 		and _dry_pieces(town, grid_pts, town._route_cross) and (grid_pts.back() as Vector2).distance_to(rb) < 1.0 and grid_reads < raw_reads and not TownRouteScript.surveys.has("test_river"),
 		"a plan past its time stops; from Pax's survey (%d calls) it bridges the river and the stream between cells (%s; raw reads %d, from the survey %d)" % [survey_calls, str(spans), raw_reads, grid_reads])
 	check(absf(TownRouteScript._grid_len(Vector2.ZERO, Vector2(300.0, 100.0)) - (300.0 + 100.0 * (sqrt(2.0) - 1.0))) < 0.01, "the way round's base is the 8-way grid length")
+	# Re-review of #3102: the survey's shore is a cell late (cells at x 1098.75 dry, 1102.75 wet; the river from 1099): the bridge's near end
+	# moves back onto the world's dry ground, and the road crosses.
+	town.water_depth = func(p: Vector3): return 2.0 if p.x >= 1099.0 and p.x < 1109.0 else 0.0
+	town.cfg["roads"]["plan_ms"] = -1
+	town.cfg["roads"]["survey_ms"] = 0
+	TownRouteScript.plan(town, Vector2(1000.5, 5000.0), rb, false, false, "test_late")
+	town.cfg["roads"]["plan_ms"] = 1000000
+	town.cfg["roads"]["survey_ms"] = 1000
+
+	while TownRouteScript.pending(town, "test_late"):
+		TownRouteScript.survey_tick(town)
+
+	var late_pts: Array = TownRouteScript.plan(town, Vector2(1000.5, 5000.0), rb, false, false, "test_late")
+	var late_spans: Array = town._route_cross.map(func(c): return snappedf(float(c["span"]), 0.1))
+	check(late_spans.size() == 1 and absf(float(late_spans[0]) - 10.0) < 1.01 and _dry_pieces(town, late_pts, town._route_cross) and (late_pts.back() as Vector2).distance_to(rb) < 1.0,
+		"a survey shore a cell late: the bridge starts on dry ground and the road crosses (%s)" % str(late_spans))
 	# Review #3073 must-fix 2: a saved road that ended at the shore plans on over the river; every piece past the bridge waits for it.
 	town.water_depth = func(p: Vector3): return 2.0 if p.x >= 1100.0 and p.x < 1110.0 else 0.0
 	var ts: Dictionary = {"id": "ex", "x": 1000.0, "z": 5000.0, "radius_m": 200.0, "jobs": [], "log": [], "places": {"fresh": [1400.0, 5000.0, 400.0]},
