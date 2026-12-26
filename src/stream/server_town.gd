@@ -6639,7 +6639,7 @@ func _yard_has(t: Dictionary, item: String) -> bool:
 # The sawyer's step (NPC same rules, Dave 23 Dec 2026: no goods out of the air): he walks to a yard log pile, takes one log of that pile's kind,
 # carries it to the mill and saws it there (works.sawmill.lumber_a_log, the Sawmill's lumber recipe yield); with lumber in hand he walks to the
 # yard's goods end first and lays it there, then on to a log pile for the next log. No log in the yard and no lumber in hand: he waits at the mill.
-# Each log is three steps and three walks (saw_steps_per_hour 10: at most about 3 logs a game hour, fewer the farther the mill).
+# Each log is three steps and three walks (saw_steps_per_hour 30: at most about 10 logs a game hour, fewer the farther the mill).
 func _saw_step(t: Dictionary, job: Dictionary) -> bool:
 	var y: Dictionary = t.get("yard", {})
 	var yield_n: int = int(cfg.get("works", {}).get("sawmill", {}).get("lumber_a_log", 6))
@@ -10443,7 +10443,7 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 
 				if str(job.get("kind", "")) in ["build", "yard", "lot", "drop", "saw", "smith", "farm", "bake", "shaft", "mine"] \
 						and str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", "")) + str(job.get("rock", "")) != went:   # shaft: off for the timbers, or back with them; mine: to the next rock
-					job["acc"] = 0.0   # the builders walk now (to the pile, or back to the site): no more steps until they stand there
+					job["acc"] = fmod(float(job["acc"]), 1.0)   # the builders walk now (to the pile, or back to the site): no more steps until they stand there; the part step is kept (NPC_NEEDS_PLAN 3.13)
 					job["step_s"] = _now()   # a trip is work: Tom's crew check does not call them back for it
 					break
 

@@ -36,6 +36,11 @@ const WornSync := preload("res://src/client/worn_sync.gd")
 const OUTFITS_PATH := "res://data/npcs/outfits.json"
 const TITLES_PATH := "res://data/npcs/job_titles.json"   # a town NPC's job title on its name plate (NPC_NEEDS_PLAN N1)
 static var _titles: Dictionary = {}
+# A town worker at his work spot plays his tool's work clip, a new one every few seconds (Dave 26 Dec 2026: "when they get there they pause a
+# lot and stand around a lot"; NPC_NEEDS_PLAN 3.13). Key: the roster's hold_class (server_town.gd _hold_for); "" = no tool (sawing, smithing,
+# hauling). DynastyBody CLIP_MAP names only.
+const WORK_CLIPS := {"axe": ["chop"], "pick": ["pick_overhead"], "hoe": ["pick_overhead", "crouch"], "shovel": ["crouch", "use"],
+	"hammer": ["swing", "use"], "sickle": ["crouch"], "": ["use", "crouch"]}
 const HeldItem := preload("res://src/client/held_item.gd")   # look_tool_node: the Wooden spear a camp goblin carries (Dave 20 Nov 2026)
 const GOBLIN_SPEAR := "wooden_spear"
 const SPEAR_STAFF_DEG := 90.0     # a goblin at rest or at work holds its spear upright, butt down, like a staff
@@ -503,11 +508,16 @@ func _busy_clip(id: String, body: Dictionary, delta: float) -> String:
 	body["busy_t"] = float(body.get("busy_t", 0.0)) - delta
 
 	if float(body["busy_t"]) <= 0.0 or not body.has("busy_clip"):
-		var clips: Array = look_of(id).get("busy", ["idle"])
+		var clips: Array = work_clips(str(roster.get(id, {}).get("hold_class", ""))) if id.begins_with("town_") else look_of(id).get("busy", ["idle"])
 		body["busy_t"] = randf_range(5.0, 10.0)
 		body["busy_clip"] = str(clips[randi() % clips.size()]) if not clips.is_empty() else "idle"
 
 	return str(body["busy_clip"])
+
+
+# The work clips of a town worker who holds a tool of this class (WORK_CLIPS; an unknown class: the no-tool clips). Never "idle".
+static func work_clips(hold_class: String) -> Array:
+	return WORK_CLIPS.get(hold_class, WORK_CLIPS[""])
 
 
 # A town worker's tool in his right hand (server_town.gd _hold_for, in the roster; Dave 21 Dec 2026: the path maker holds a wooden hoe, the
