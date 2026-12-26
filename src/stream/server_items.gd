@@ -32537,9 +32537,20 @@ func _bed_cells(it: Dictionary) -> Array:
 	return PlacementRules.plot_cells(_structures.get(str(it["struct"].get("kind", "")), {}), it["pos"], float(it["struct"].get("yaw", 0.0)))
 
 
-# Which square metre of a bed a request is for: the one nearest `at` when the client names a point (not Vector3.ZERO), else the first that `wants`
-# ("ripe": a crop at stage 3; "crop": any crop). -> the crop key, "" when none fits.
-func _cell_key(it: Dictionary, at: Vector3, wants: String) -> String:
+# How far a player is from the nearest square metre of a bed (survival audit N1, 23 Dec 2026: a big garden measured to its middle said "too far"
+# to a player standing on its edge cells).
+func _bed_reach_m(peer: int, it: Dictionary) -> float:
+	var best: float = INF
+
+	for cell in _bed_cells(it):
+		best = minf(best, (_peer_pos[peer] as Vector3).distance_to(cell))
+
+	return best
+
+
+# Which square metre of a bed a request is for: the one nearest `at` when the client names a point (not Vector3.ZERO), else the one that `wants`
+# ("ripe": a crop at stage 3; "crop": any crop): the nearest to `near` when given (the player: N1), else the first. -> the crop key, "" when none fits.
+func _cell_key(it: Dictionary, at: Vector3, wants: String, near: Vector3 = Vector3.INF) -> String:
 	var cells: Array = _bed_cells(it)
 
 	if at != Vector3.ZERO:
@@ -32551,13 +32562,23 @@ func _cell_key(it: Dictionary, at: Vector3, wants: String) -> String:
 
 		return _bed_key(best)
 
+	var found: String = ""
+	var found_m: float = INF
+
 	for cell in cells:
 		var crop: Dictionary = _crops.get(_bed_key(cell), {})
 
 		if (wants == "ripe" and not crop.is_empty() and crop_stage(crop) >= 3) or (wants == "crop" and not crop.is_empty()):
-			return _bed_key(cell)
+			if near == Vector3.INF:
+				return _bed_key(cell)
 
-	return ""
+			var m: float = near.distance_to(cell)
+
+			if m < found_m:
+				found = _bed_key(cell)
+				found_m = m
+
+	return found
 
 
 # Old crop and moisture keys ("x,z", the metre cell under the bed) are moved to the bed standing in that cell; one with no bed there is dropped,
@@ -34398,10 +34419,7 @@ func till_garden(peer: int, inv, at: Vector3, held_slot: int, yaw_deg: int, size
 
 	if int(plan["mode"]) == TILL_GARDEN:   # Dave 14 Dec 2026 (QA #142): every garden, however small, starts the timer, so players do not overload the server
 		_garden_ready_ms[peer] = now + GARDEN_COOLDOWN_MS
-		var old_beds: int = _reclaim_garden(peer, plan["cells"])
-
-		if old_beds > 0:
-			_say(peer, "The old garden there is taken up (%d %s), with what grew on it." % [old_beds, "bed" if old_beds == 1 else "beds"])
+		plan["reclaim"] = true   # survival audit N3 (23 Dec 2026): the old beds go when the levelled garden starts to till, so a job that fails keeps them
 
 	plan["give_up_ms"] = Time.get_ticks_msec() + GARDEN_GIVE_UP_MS
 	plan["speed"] = _hoe_speed(inv, _held_tool(inv, int(plan["slot"]), "hoe"))   # the pace of the hoe that took the job on, kept if it is put away
@@ -34962,6 +34980,12 @@ func _garden_jobs_tick() -> void:
 			job["tilling"] = true
 			_garden_rocks_down(job)
 
+			if bool(job.get("reclaim", false)):
+				var old_beds: int = _reclaim_garden(peer, job["cells"])
+
+				if old_beds > 0:
+					_say(peer, "The old garden there is taken up (%d %s), with what grew on it." % [old_beds, "bed" if old_beds == 1 else "beds"])
+
 			if not (job.get("blocks", []) as Array).is_empty():
 				job["cells"] = []   # a big garden is tilled in 10 m blocks; a block that meets an older bed falls back to its 1 m beds
 
@@ -35310,7 +35334,7 @@ func water_bed(peer: int, inv, bed_id: int, held: int = -1) -> bool:
 	if bed.is_empty() or not _peer_pos.has(peer):
 		return false
 
-	if _peer_pos[peer].distance_to(bed["pos"]) > DIG_REACH_M:
+	if _bed_reach_m(peer, bed) > DIG_REACH_M:
 		_say(peer, "Too far from the bed to water it.")
 		return false
 
@@ -35543,7 +35567,7 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 	if bed.is_empty() or not _peer_pos.has(peer):
 		return false
 
-	if _peer_pos[peer].distance_to(bed["pos"]) > DIG_REACH_M:
+	if _bed_reach_m(peer, bed) > DIG_REACH_M:
 		_say(peer, "Too far from the bed to harvest it.")
 		return false
 
@@ -35551,10 +35575,14 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 		_say(peer, TOWN_FIELD_SAY)   # Dave 22 Dec 2026: players may not take from town stores
 		return false
 
-	var key: String = _cell_key(bed, at, "ripe")
+	var key: String = _cell_key(bed, at, "ripe", _peer_pos[peer])   # the nearest ripe square metre (N1)
 
 	if key == "":
-		key = _cell_key(bed, at, "crop")   # nothing ripe: say why for the first crop
+		key = _cell_key(bed, at, "crop", _peer_pos[peer])   # nothing ripe: say why for the nearest crop
+
+	if (at != Vector3.ZERO or FarmRules.bed_side(_structures.get(str(bed["struct"].get("kind", "")), {})) >= FarmRules.BLOCK_SIDE) and key != "" and Vector2(_bed_key_pos(key).x - _peer_pos[peer].x, _bed_key_pos(key).z - _peer_pos[peer].z).length() > DIG_REACH_M:
+		_say(peer, "Too far from the bed to harvest it.")   # the square metre taken is in reach itself (a named one, or the nearest crop on a 10 m block), not only the bed (review of N1)
+		return false
 
 	var crop: Dictionary = _crops.get(key, {})
 
