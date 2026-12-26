@@ -148,27 +148,29 @@ func _init() -> void:
 		check(heap_top < float(heap[2]) and heap_reach < float(heap[3]) and heap_top < heap_reach, "%d %s: a low heap, wider than tall (top %.2f m, reach %.2f m)" % [heap[1], heap[0], heap_top, heap_reach])
 		check(heap_top > float(heap[4]), "%d %s: a heap of its real volume, not a flat disc (top %.2f m, over %.2f)" % [heap[1], heap[0], heap_top, float(heap[4])])   # the drawn pieces hold at least the real volume (review of #3094: gravel drew a quarter of its height)
 
-	# Straw lies as loose stalks, not stones (laptop pictures 26 Dec 2026, #3104: knobbly straw read as yellow rocks): with "stalks" the same heap
-	# reaches farther (long pieces) and its pieces are thin.
+	# Straw lies as loose stalks, not stones (laptop pictures 26 Dec 2026, #3104: knobbly straw read as yellow rocks). A stalk is long and thin;
+	# a small spill of stalks lies flat on the ground, far lower than the same spill of lumps (gate review of #3108: the stalks first floated 7 to
+	# 16 cm up); and a heap's stalk ends stay near the server's edge (a wall stops a pile there).
 	var straw_entry: Dictionary = items.table.entry("straw")
+	var stalks: Array = (straw_entry.get("pile", {}) as Dictionary).get("stalks", [])
+	check(stalks.size() == 2 and float(stalks[0]) >= 2.0 and float(stalks[1]) <= 0.3, "a straw stalk is long and thin (stalks %s)" % str(stalks))
 	var stoneish: Dictionary = (straw_entry.get("pile", {}) as Dictionary).duplicate(true)
 	stoneish.erase("stalks")
 	var straw_kg: float = CarryRules.weight_of("straw", carry_cfg)
-	var reach_of := func(id: String, row: Dictionary) -> float:   # mesh_for caches by id, count and seed: each look takes its own id
-		var far: float = 0.0
-		for v in PileLookScript.mesh_for(id, row, 100, 11, straw_kg).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-			far = maxf(far, Vector2(v.x, v.z).length())
-		return far
-	check((straw_entry.get("pile", {}) as Dictionary).has("stalks") and float(reach_of.call("straw", straw_entry)) > float(reach_of.call("straw_as_lumps_test", {"pile": stoneish})), "straw is drawn as long stalks: its heap reaches farther than the same heap of lumps")
-	var stalks: Array = (straw_entry.get("pile", {}) as Dictionary).get("stalks", [])
-	check(stalks.size() == 2 and float(stalks[0]) >= 2.0 and float(stalks[1]) <= 0.3, "a straw stalk is long and thin (stalks %s)" % str(stalks))
-	# A small spill of stalks lies on the ground, not over it (gate review of #3108: the stalks floated 7 to 16 cm up).
-	var spill_y: float = 0.0
-	var spill_verts: PackedVector3Array = PileLookScript.mesh_for("straw", straw_entry, 10, 11, straw_kg).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	for v in spill_verts:
-		spill_y += v.y
-	spill_y /= maxf(float(spill_verts.size()), 1.0)
-	check(spill_verts.size() > 0 and spill_y < 0.05, "10 straw lie as stalks on the ground (mean height %.3f m)" % spill_y)
+	var mean_y_of := func(id: String, row: Dictionary, count: int) -> float:   # mesh_for caches by id, count and seed: each look takes its own id
+		var verts: PackedVector3Array = PileLookScript.mesh_for(id, row, count, 11, straw_kg).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var sum: float = 0.0
+		for v in verts:
+			sum += v.y
+		return sum / maxf(float(verts.size()), 1.0)
+	var stalk_y: float = mean_y_of.call("straw", straw_entry, 10)
+	var lump_y: float = mean_y_of.call("straw_as_lumps_test", {"pile": stoneish}, 10)
+	check(stalk_y < 0.05 and stalk_y < lump_y * 0.5, "10 straw lie as flat stalks on the ground (mean height %.3f m; as lumps %.3f m)" % [stalk_y, lump_y])
+	var straw_reach: float = 0.0
+	for v in PileLookScript.mesh_for("straw", straw_entry, 100, 11, straw_kg).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		straw_reach = maxf(straw_reach, Vector2(v.x, v.z).length())
+	var straw_r: float = PileRules.pile_radius(100, straw_kg, PileRules.density(straw_entry.get("pile", {})))
+	check(straw_reach < straw_r * 1.6 + 0.2, "100 straw: the stalk ends stay near the server's edge (reach %.2f m, server radius %.2f m)" % [straw_reach, straw_r])
 
 	# The heap is every pile's default (Dave 25 Dec 2026, R-ITEM-PILE-HEAP): a row with only a colour and a handful is a heap of its real volume
 	# at the default bulk density; only logs and boards stack.
