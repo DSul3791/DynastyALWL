@@ -468,7 +468,7 @@ Dave 24 Dec 2026: a wood quota, then gathering, then a builders' day (TOWN_PLAN_
 4. Logs at quota: the log orders wait. The workers take the gather order: `quota.gather` goods (sticks, loose stones, leaves, straw, plant fibre; Dave 24 Dec 2026: rocks and leaves too) by hand onto the yard's goods piles, the good furthest under quota first. Seeds wait for the seed slice.
 4a. When the mode holds an order, its workers put it down and take another. No count before the yard is done.
 5. Logs and every good at quota, with a build order open: a builders' day. The log and gather orders wait; the workers take the build orders.
-6. Logs over quota go on Tom's daily sale, on top of `sell_logs_a_day`.
+6. Logs over quota go on Tom's daily sale, on top of `sell_logs_a_day` (0 since 26 Dec 2026: Lane A 870be9a0 sold the logs the town needed for Sea Lane).
 
 ## Live repair of a saved town
 

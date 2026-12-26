@@ -4895,6 +4895,7 @@ func _init() -> void:
 	var sales: FakeTrade = FakeTrade.new()
 	again[0].trade = sales
 	again[0].cfg["sell_to"] = ["hob"]
+	again[0].cfg["sell_logs_a_day"] = 20   # the sale walk itself (town.json sells only logs over quota since 870be9a0)
 	clock = floor(clock / DAY) * DAY + DAY + 9.0 * 3600.0   # day 113, a work day
 	again[0].tick(1.0)   # 9 AM: wages, no sale yet
 	var before_sale: int = int(t2["funds_copper"])

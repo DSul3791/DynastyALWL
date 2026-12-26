@@ -47,7 +47,7 @@
 	"haul_reach_m": 8.0,
 	"haul_logs_a_step": 4,
 	"sell_hour": 10.0,
-	"sell_logs_a_day": 20,
+	"sell_logs_a_day": 0, "sell_logs_note": "Lane A 40-day 870be9a0 (26 Dec 2026): Tom sold up to 20 logs a day off the yard below the log quota, so the stock never reached roads.sea_logs (100): no Sea Lane, no lots, no hall in 40 days. Only logs over the quota are sold now (Dave 24 Dec 2026: the town sells its surplus).",
 	"sell_goods_a_day": 2000,
 	"works": {"sawmill": {"bp": "saw_mill", "rings_m": [3, 90, 3], "spacing_m": 3.0, "yaws": 8, "wet_m": 0.3, "looks_a_tick": 40, "seek_ms": 6.0, "seek_every_ticks": 3, "retry_days": 3, "prio": 438, "carry": 20, "lumber_a_log": 6, "by_hand": {"saw": "copper_saw", "saw_uses": 1200, "steps_a_log": 5, "bench_back_m": 10.0, "bench_side_m": 6.0, "note": "Dave 26 Dec 2026: planks like crazy by day 3 (NPC_NEEDS_PLAN 3.13; src/stream/hand_saw.gd). Once the yard holds softwood logs the sawyer is hired and saws softwood logs by hand at a yard bench (Planks by hand: 6 lumber a log, one saw use a log); he brings a copper saw. steps_a_log is for an Iron saw (24 s craft at about 5 real s a step); a copper saw (saw_speed 0.5) takes twice as many. At the mill once it stands. Thread picks."}},
 		"wagon": {"bp": "small_wagon", "yard_spots_m": [0.0, 6.0, -6.0, 10.0, -10.0], "retry_days": 1, "prio": 420, "carry": 20, "horse": "beast_horse", "horse_sp": "horse", "horses": 1, "hitch_m": 4.8, "reach_m": 2.5, "lost_m": 20.0, "follow_step_m": 4.0, "drive_mps": 1.6, "load_kg": 300.0, "full_share": 0.05, "gap_m": 8.0, "loop_step_m": 8.0, "rotation": ["stone", "copper_ore", "iron_ore", "tin_ore", "misc"]},
