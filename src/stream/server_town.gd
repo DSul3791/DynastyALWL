@@ -8278,9 +8278,20 @@ func _route(a: Vector2, b: Vector2, to_water: bool, crossings: bool = false, far
 			var c: Dictionary = {} if _route_cross.size() >= int(rc.get("cross_most", 6)) else _crossing(at, b)
 			c = {} if not c.is_empty() and not way_round.is_empty() and not TownRoute._past_water(self, at, b, c) else c   # the bridge must pass the water in the way
 
+			var up: Dictionary = TownRoute._upriver(self, at, b) if c.is_empty() and not (not way_round.is_empty() and TownRoute._still(self, at, b)) and _route_cross.size() < int(rc.get("cross_most", 6)) else {}
+			c = c if not c.is_empty() else up.get("c", {})   # Dave 26 Dec 2026: a river too wide to bridge is followed upstream to a bridge; a lake is gone round
+
+			if c.is_empty() and not up.is_empty():
+				out.append_array(up["pts"])   # round the water's end on the bank walk: the road goes on from there
+				at = out.back()
+				continue
+
 			if c.is_empty():
 				out.append_array(way_round)
 				break
+
+			out.append_array(up.get("pts", []))
+			at = out.back()
 
 			if at.distance_to(c["a"]) > 0.5:
 				out.append(c["a"])
@@ -8435,105 +8446,8 @@ static func _heap_pop(heap: Array) -> Variant:
 	return top
 
 
-# The best crossing of the water ahead of `at` toward `b` (R-NPC-TOWN-ROADS: "only cross at the nearest shallowest shortest crossing"). Pax
-# looks along the bank: on each heading within 90 degrees of the way to b (every 15), he walks out to the water, up to roads.cross_search_m;
-# from 2 m short of it (the near bank) he tries the headings within 45 degrees of the way on to b and measures the wet span (1 m steps). A
-# crossing holds a bridge: the span at most roads.cross_span_m (the 20 m deck less roads.cross_land_m of bank each side), the far bank dry for
-# water_clear_m, the water no faster than the stone bridge takes. Score: span + 2 x deepest + 0.2 x the walk along the bank; lowest wins.
-# {"a": near bank, "b": far bank, "span", "deep", "flow"} or {}.
 func _crossing(at: Vector2, b: Vector2) -> Dictionary:
-	var rc: Dictionary = cfg.get("roads", {})
-	var search: float = float(rc.get("cross_search_m", 150.0))
-	var span_most: float = float(rc.get("cross_span_m", 16.0))
-	var land: float = float(rc.get("cross_land_m", 2.0))
-	var clear: float = float(rc.get("water_clear_m", 15.0))
-	var flow_most: float = float(rc.get("cross_flow_max", 5.0))
-	var straight: float = (b - at).angle()
-	var best: Dictionary = {}
-	var best_score: float = INF
-
-	for i in range(-6, 7):
-		var dir: Vector2 = Vector2.from_angle(straight + deg_to_rad(15.0 * float(i)))
-		var shore: float = -1.0
-		var d: float = 1.0
-
-		while d <= search:
-			if _wet(at + dir * d):
-				shore = d
-				break
-
-			d += 1.0
-
-		if shore < 0.0:
-			continue
-
-		var near: Vector2 = at + dir * maxf(shore - land, 0.0)
-
-		for j in range(-3, 4):
-			var cdir: Vector2 = Vector2.from_angle(snappedf((b - near).angle(), deg_to_rad(15.0)) + deg_to_rad(15.0 * float(j)))   # on the bridge's 15 degree turns (BridgeRules.yaw_of_look)
-			var wet_from: float = -1.0
-			var wet_to: float = -1.0
-			var deep: float = 0.0
-			var flow: float = 0.0
-			var e: float = 0.0
-
-			while e <= land * 2.0 + span_most + 1.0:
-				var p: Vector2 = near + cdir * e
-
-				if _wet(p):
-					if wet_from < 0.0:
-						wet_from = e
-
-					deep = maxf(deep, float(water_depth.call(_v3(p))))
-
-					if items != null and "water_flow_at" in items and (items.water_flow_at as Callable).is_valid():
-						flow = maxf(flow, float(items.water_flow_at.call(_v3(p))))
-				elif wet_from >= 0.0:
-					wet_to = e
-					break
-
-				e += 1.0
-
-			if wet_from < 0.0 or wet_to < 0.0:
-				continue
-
-			# The banks to 1/16 m (review #3073 lane: on 1 m steps a 15 degree span read as short as the square one, and the bridge went
-			# across at a slant; the shortest crossing is square to the bank).
-			wet_from = _bank_edge(near, cdir, wet_from - 1.0, wet_from, true)
-			wet_to = _bank_edge(near, cdir, wet_to - 1.0, wet_to, false)
-
-			if wet_to - wet_from > span_most or flow > flow_most:
-				continue
-
-			var far: Vector2 = near + cdir * (wet_to + land)
-			var dry: bool = true
-
-			for s in [clear / 3.0, clear * 2.0 / 3.0, clear]:
-				dry = dry and not _wet(far + cdir * s)
-
-			if not dry or near.distance_to(far) > float(rc.get("cross_deck_most", 20.0)):
-				continue
-
-			var score: float = (wet_to - wet_from) + 2.0 * deep + 0.2 * maxf(shore - land, 0.0)
-
-			if score < best_score:
-				best_score = score
-				best = {"a": near, "b": far, "span": wet_to - wet_from, "deep": deep, "flow": flow}
-
-	return best
-
-
-# Where the water starts (into_wet: dry at lo, wet at hi) or ends (wet at lo, dry at hi) between lo and hi m along dir from `from`: 4 halvings.
-func _bank_edge(from: Vector2, dir: Vector2, lo: float, hi: float, into_wet: bool) -> float:
-	for _n in 4:
-		var mid: float = (lo + hi) * 0.5
-
-		if _wet(from + dir * mid) == into_wet:
-			hi = mid
-		else:
-			lo = mid
-
-	return hi
+	return TownRoute._crossing(self, at, b)
 
 
 func _wet(p: Vector2) -> bool:

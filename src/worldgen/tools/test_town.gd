@@ -6066,8 +6066,8 @@ func _test_live_repair_lake() -> void:
 	town.cfg["roads"]["far_detour_cells"] = 12000
 	var near: Array = town._route(Vector2(0.0, 95.0), Vector2(0.0, 600.0), false, true)
 	var far: Array = town._route(Vector2(0.0, 95.0), Vector2(0.0, 600.0), false, true, true)
-	check(near.size() < 2 and far.size() > 2 and (far.back() as Vector2).distance_to(Vector2(0.0, 600.0)) < 1.0,
-		"from the lake shore the shipped way round finds no way (%d points); the far one goes round to the mountains (%d points)" % [near.size(), far.size()])
+	check(far.size() > 2 and (far.back() as Vector2).distance_to(Vector2(0.0, 600.0)) < 1.0 and town._route_cross.is_empty(),
+		"from the lake shore the far way round goes round to the mountains, no bridge (%d points; the shipped one by the bank walk: %d points)" % [far.size(), near.size()])
 	var t: Dictionary = {"id": "lk", "name": "Lake Town", "x": 0.0, "z": 0.0, "radius_m": 200.0, "centre": {"half_m": 20.0}, "jobs": [], "log": [], "staff": [],
 		"places": {"mountain": [0.0, 600.0, 600.0], "rock": [150.0, 650.0, 667.0]}, "rock_done": true, "rock_v2": true, "repair_v1": 1, "repair_v2": 1,
 		"roads": [{"name": "Mountain Rd", "to": "mountain", "heading": Vector2(0.0, 100.0).angle(), "points": [[0.0, 20.0], [0.0, 45.0], [0.0, 70.0], [0.0, 95.0]], "cross_tried": true},
@@ -6220,6 +6220,16 @@ func _test_bridge_crossing() -> void:
 	var side_pts: Array = town._route(Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0), false, true)
 	check(town._route_cross.is_empty() and (side_pts.back() as Vector2).distance_to(Vector2(1300.0, 5000.0)) < 1.0,
 		"a lake with a side stream: no bridge over the side stream, the road goes round the lake (%d crossings, %s)" % [town._route_cross.size(), str(side_pts)])
+	# Dave 26 Dec 2026 ("make it just follow upriver until its narrow enough to bridge"): a river 40 m wide below z 5300 (too wide), 10 m
+	# above it, the ground rising to +z (upstream): the road walks up the bank and bridges where it is narrow, then goes on to its place.
+	var gh_was: Callable = town.ground_height
+	town.ground_height = func(_x: float, z: float) -> float: return (z - 5000.0) * 0.02
+	town.water_depth = func(p: Vector3): return 2.0 if (p.z < 5300.0 and p.x >= 1070.0 and p.x < 1110.0) or (p.z >= 5300.0 and p.x >= 1100.0 and p.x < 1110.0) else 0.0
+	var up_pts: Array = town._route(Vector2(1000.0, 5000.0), Vector2(1300.0, 5000.0), false, true)
+	var up_c: Dictionary = town._route_cross[0] if town._route_cross.size() == 1 else {}
+	check(not up_c.is_empty() and (up_c["a"] as Vector2).y > 5290.0 and float(up_c["span"]) <= 16.0 and (up_pts.back() as Vector2).distance_to(Vector2(1300.0, 5000.0)) < 1.0,
+		"a river too wide to bridge: the road follows it upstream and bridges where it is narrow (%s, %s)" % [str(up_c), str(up_pts)])
+	town.ground_height = gh_was
 	check(absf(TownRouteScript._grid_len(Vector2.ZERO, Vector2(300.0, 100.0)) - (300.0 + 100.0 * (sqrt(2.0) - 1.0))) < 0.01, "the way round's base is the 8-way grid length")
 	# Review #3073 must-fix 2: a saved road that ended at the shore plans on over the river; every piece past the bridge waits for it.
 	town.water_depth = func(p: Vector3): return 2.0 if p.x >= 1100.0 and p.x < 1110.0 else 0.0
