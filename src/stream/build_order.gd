@@ -7,10 +7,10 @@ extends RefCounted
 # The yard smithy as soon as the yard is set (works.blacksmith.early; without it, once the sawmill stands); the Blacksmith shop plan (works.smithy_shop) once the smithy and the sawmill stand. Places the
 # smithy shop when no other site was placed this tick. Returns placed (true when a site was placed now or before in this tick).
 static func smithy_sites(town, t: Dictionary, placed: bool) -> bool:
-	var early: bool = bool(town.cfg.get("works", {}).get("blacksmith", {}).get("early", false)) or (t.get("works", []) as Array).has("sawmill")   # no early flag: after the sawmill, as before
+	var go_early: bool = bool(town.cfg.get("works", {}).get("blacksmith", {}).get("early", false)) or (t.get("works", []) as Array).has("sawmill")   # no early flag: after the sawmill, as before
 	var can_lay: bool = town.items != null and town.items.has_method("crew_place_site")
 
-	if early and can_lay and t.has("yard") and not t.has("blacksmith") and town._near_lot_ready(t, "blacksmith"):
+	if go_early and can_lay and t.has("yard") and not t.has("blacksmith") and town._near_lot_ready(t, "blacksmith"):
 		t["blacksmith"] = {"state": "site"}   # the Primitive smithy in the yard (Dave 26 Dec 2026: "the smithy with a smelter to be built by day 2")
 		town._dirty = true
 
