@@ -17,6 +17,7 @@ const ROCK_R_M := 0.27
 # (material roughness, default 1.0), "flat_max" (most pieces that lie as one loose layer, default FLAT_MAX; sand 0: always a packed heap) and
 # "stalks" [long, thin] (each piece drawn that many times its size along its length and across: straw as loose stalks, not stones; laptop
 # pictures 26 Dec 2026, #3104: a straw heap of knobbly pieces read as yellow rocks).
+# A stalk piece draws a bundle of thin boxes (_add_stalks; laptop notes on #3108). Its length grows with the heap only to STALK_LONG_CAP spill pieces.
 # "shape": "logs" (_logs_mesh) or "boards" (_boards_mesh) is a stack instead.
 
 const PileRules := preload("res://src/shared/pile_rules.gd")
