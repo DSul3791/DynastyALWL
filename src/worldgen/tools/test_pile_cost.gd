@@ -148,6 +148,19 @@ func _init() -> void:
 		check(heap_top < float(heap[2]) and heap_reach < float(heap[3]) and heap_top < heap_reach, "%d %s: a low heap, wider than tall (top %.2f m, reach %.2f m)" % [heap[1], heap[0], heap_top, heap_reach])
 		check(heap_top > float(heap[4]), "%d %s: a heap of its real volume, not a flat disc (top %.2f m, over %.2f)" % [heap[1], heap[0], heap_top, float(heap[4])])   # the drawn pieces hold at least the real volume (review of #3094: gravel drew a quarter of its height)
 
+	# Straw lies as loose stalks, not stones (laptop pictures 26 Dec 2026, #3104: knobbly straw read as yellow rocks): with "stalks" the same heap
+	# reaches farther (long pieces) and its pieces are thin.
+	var straw_entry: Dictionary = items.table.entry("straw")
+	var stoneish: Dictionary = (straw_entry.get("pile", {}) as Dictionary).duplicate(true)
+	stoneish.erase("stalks")
+	var straw_kg: float = CarryRules.weight_of("straw", carry_cfg)
+	var reach_of := func(id: String, entry: Dictionary) -> float:   # mesh_for caches by id, count and seed: each look takes its own id
+		var far: float = 0.0
+		for v in PileLookScript.mesh_for(id, entry, 100, 11, straw_kg).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			far = maxf(far, Vector2(v.x, v.z).length())
+		return far
+	check((straw_entry.get("pile", {}) as Dictionary).has("stalks") and float(reach_of.call("straw", straw_entry)) > float(reach_of.call("straw_as_lumps_test", {"pile": stoneish})), "straw is drawn as long stalks: its heap reaches farther than the same heap of lumps")
+
 	# The heap is every pile's default (Dave 25 Dec 2026, R-ITEM-PILE-HEAP): a row with only a colour and a handful is a heap of its real volume
 	# at the default bulk density; only logs and boards stack.
 	var bare: Dictionary = {"pile": {"handful": 100, "color": [0.3, 0.25, 0.2]}}

@@ -14,7 +14,9 @@ const ROCK_R_M := 0.27
 # size of a small pile (never below PileRules.min_piece_m), "color": its pieces' own colour}, "rock" (biggest piece over ROCK_R_M; default twice
 # the spill piece), "jitter" (piece size spread, default 0.2), "color2" with "mix" (that share of its pieces take the second colour: ore over its
 # host rock, rust on iron), "lumps" (0 smooth stones to about 0.4: each piece is one of LUMP_SHAPES knobbly shapes, built once), "rough"
-# (material roughness, default 1.0) and "flat_max" (most pieces that lie as one loose layer, default FLAT_MAX; sand 0: always a packed heap).
+# (material roughness, default 1.0), "flat_max" (most pieces that lie as one loose layer, default FLAT_MAX; sand 0: always a packed heap) and
+# "stalks" [long, thin] (each piece drawn that many times its size along its length and across: straw as loose stalks, not stones; laptop
+# pictures 26 Dec 2026, #3104: a straw heap of knobbly pieces read as yellow rocks).
 # "shape": "logs" (_logs_mesh) or "boards" (_boards_mesh) is a stack instead.
 
 const PileRules := preload("res://src/shared/pile_rules.gd")
@@ -91,6 +93,9 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 	rng.seed = seed_id * 2654435761 + 91
 	var wobble: PackedFloat32Array = PackedFloat32Array([rng.randf_range(0.06, 0.1), rng.randf() * TAU, rng.randf_range(0.03, 0.05), rng.randf() * TAU, rng.randf_range(0.02, 0.03), rng.randf() * TAU])   # the edge stays within 18% of the radius
 	var shapes: Array = _lump_shapes(float(kind.get("lumps", 0.0)))
+	var stalks: Array = kind.get("stalks", []) if kind.get("stalks", []) is Array else []
+	var stalk_long: float = float(stalks[0]) if stalks.size() == 2 else 0.0
+	var stalk_thin: float = float(stalks[1]) if stalks.size() == 2 else 0.0
 	var flat_max: int = int(kind.get("flat_max", FLAT_MAX))   # sand: 0, a packed heap from the first pile (Dave 18 Dec 2026)
 	var flat_r: float = _spill_radius(mini(count, flat_max), piece_m)
 	var verts: PackedVector3Array = PackedVector3Array()
@@ -189,6 +194,10 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 		# Lying on what is under it: turned about the up, tipped a little, never stood on edge.
 		var lie: Basis = Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_euler(Vector3(rng.randf_range(-0.25, 0.25), 0.0, rng.randf_range(-0.25, 0.25)))
 		var squash: Basis = lie * Basis.from_scale(Vector3(size * rng.randf_range(1.0, 1.3), size * 0.8, size * rng.randf_range(1.0, 1.3)))
+
+		if stalk_long > 0.0:   # a stalk: long along its x, thin across (lie turns it about the up, so the stalks cross every way)
+			squash = lie * Basis.from_scale(Vector3(size * stalk_long * rng.randf_range(0.7, 1.3), size * stalk_thin, size * stalk_thin))
+			at += up * size * 0.25   # on the heap's skin, not sunk in the dark core as a stone's lower part is
 		var shade: float = rng.randf_range(0.75, 1.2)
 		var piece_color: Color = second_color if mix > 0.0 and rng.randf() < mix else base_color
 		var color: Color = Color(minf(piece_color.r * shade, 1.0), minf(piece_color.g * shade, 1.0), minf(piece_color.b * shade, 1.0))
