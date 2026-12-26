@@ -5557,7 +5557,7 @@ func _fetch_spot(t: Dictionary, job: Dictionary, item: String) -> Vector3:
 		return Vector3.INF   # left over at the site already
 
 	if int(job.get("stock", {}).get(item, 0)) > 0:   # what Tom bought for the order waits at the yard's goods end (carry limit a, 23 Dec 2026)
-		return _goods_spot(t["yard"], 0) if t.has("yard") and t["yard"].has("half_l") else Vector3.INF   # no yard yet (the camp): delivered to the site
+		return _goods_spot(t["yard"], 0) if t.has("yard") and t["yard"].has("half_l") and _yard_done(t) else Vector3.INF   # no yard yet (the camp), or not cleared (the day-2 smithy; Lane A cdee3c4b: its builder never reached the goods end): delivered to the site
 
 	if _crate_count(t, item) > 0:
 		return items.crew_item_pos(_crate_of(t, item, false))

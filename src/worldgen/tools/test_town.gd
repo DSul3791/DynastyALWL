@@ -2692,6 +2692,8 @@ func _test_smithy_day2() -> void:
 	var trip_rec: Dictionary = {}
 	TownScript.BuildOrder.trip_mark(town, trip_job, trip_rec)
 	check(float(trip_job.get("step_s", -1.0)) == town._now() and float(trip_rec.get("at_s", -1.0)) == town._now(), "a hand-gathering trip marks the order and the worker for the crew check (Lane A 9572333c)")
+	var stock_job: Dictionary = {"kind": "build", "stock": {"clay": 10}}
+	check(town._fetch_spot(t, stock_job, "clay") == Vector3.INF, "the yard not cleared yet: what Tom bought for the day-2 smithy is delivered to the site, not left at the goods end (Lane A cdee3c4b)")
 	var near_job: Dictionary = {"kind": "build"}
 	var reaches: Array = [town._gather_reach(near_job)]
 
