@@ -154,12 +154,21 @@ func _init() -> void:
 	var stoneish: Dictionary = (straw_entry.get("pile", {}) as Dictionary).duplicate(true)
 	stoneish.erase("stalks")
 	var straw_kg: float = CarryRules.weight_of("straw", carry_cfg)
-	var reach_of := func(id: String, entry: Dictionary) -> float:   # mesh_for caches by id, count and seed: each look takes its own id
+	var reach_of := func(id: String, row: Dictionary) -> float:   # mesh_for caches by id, count and seed: each look takes its own id
 		var far: float = 0.0
-		for v in PileLookScript.mesh_for(id, entry, 100, 11, straw_kg).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		for v in PileLookScript.mesh_for(id, row, 100, 11, straw_kg).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 			far = maxf(far, Vector2(v.x, v.z).length())
 		return far
 	check((straw_entry.get("pile", {}) as Dictionary).has("stalks") and float(reach_of.call("straw", straw_entry)) > float(reach_of.call("straw_as_lumps_test", {"pile": stoneish})), "straw is drawn as long stalks: its heap reaches farther than the same heap of lumps")
+	var stalks: Array = (straw_entry.get("pile", {}) as Dictionary).get("stalks", [])
+	check(stalks.size() == 2 and float(stalks[0]) >= 2.0 and float(stalks[1]) <= 0.3, "a straw stalk is long and thin (stalks %s)" % str(stalks))
+	# A small spill of stalks lies on the ground, not over it (gate review of #3108: the stalks floated 7 to 16 cm up).
+	var spill_y: float = 0.0
+	var spill_verts: PackedVector3Array = PileLookScript.mesh_for("straw", straw_entry, 10, 11, straw_kg).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for v in spill_verts:
+		spill_y += v.y
+	spill_y /= maxf(float(spill_verts.size()), 1.0)
+	check(spill_verts.size() > 0 and spill_y < 0.05, "10 straw lie as stalks on the ground (mean height %.3f m)" % spill_y)
 
 	# The heap is every pile's default (Dave 25 Dec 2026, R-ITEM-PILE-HEAP): a row with only a colour and a handful is a heap of its real volume
 	# at the default bulk density; only logs and boards stack.

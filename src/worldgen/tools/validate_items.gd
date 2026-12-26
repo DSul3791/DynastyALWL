@@ -101,6 +101,12 @@ func _init() -> void:
 		for id in file.get("items", {}):
 			var entry: Dictionary = file["items"][id]
 			var number: int = int(entry.get("number", 0))
+			var stalk_pile: Variant = entry.get("pile", {})
+
+			if stalk_pile is Dictionary and (stalk_pile as Dictionary).has("stalks"):   # PileLook._cone_mesh: straw drawn as stalks (both files: straw is a gathered.json row)
+				var stalks: Variant = stalk_pile["stalks"]
+				if typeof(stalks) != TYPE_ARRAY or (stalks as Array).size() != 2 or float(stalks[0]) < 1.0 or float(stalks[1]) <= 0.0 or float(stalks[1]) > 1.0:
+					fail("%s: '%s' pile row stalks must be [long 1 or more, thin above 0 to 1] (PileLook._cone_mesh)" % [pair[1], id])
 			highest = maxi(highest, number)
 
 			if all.has(id):
@@ -333,9 +339,6 @@ func _init() -> void:
 
 			if (pile.has("color2") and (typeof(pile["color2"]) != TYPE_ARRAY or (pile["color2"] as Array).size() != 3)) or float(pile.get("mix", 0.0)) < 0.0 or float(pile.get("mix", 0.0)) > 1.0 or float(pile.get("lumps", 0.0)) < 0.0 or float(pile.get("lumps", 0.0)) > 0.5 or float(pile.get("rough", 1.0)) <= 0.0 or float(pile.get("rough", 1.0)) > 1.0:
 				fail("items.json: '%s' pile row needs color2 [r, g, b], mix 0 to 1, lumps 0 to 0.5 and rough above 0 to 1 when it sets them (PileLook._cone_mesh)" % id)
-
-			if pile.has("stalks") and (typeof(pile["stalks"]) != TYPE_ARRAY or (pile["stalks"] as Array).size() != 2 or float(pile["stalks"][0]) < 1.0 or float(pile["stalks"][1]) <= 0.0 or float(pile["stalks"][1]) > 1.0):
-				fail("items.json: '%s' pile row stalks must be [long 1 or more, thin above 0 to 1] (PileLook._cone_mesh)" % id)
 
 		# Every core item has a one-line description, a value and (unless it is a placed structure) its own weight.
 		if description == "" or description.length() > 110 or not description.ends_with("."):
