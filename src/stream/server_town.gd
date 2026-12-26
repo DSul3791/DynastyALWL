@@ -45,7 +45,6 @@ const TownRepair := preload("res://src/stream/town_repair.gd")   # a saved town'
 const BuildOrder := preload("res://src/stream/build_order.gd")   # the smithy sites and saved towns' build orders (R-NPC-TOWN-BUILD-ORDER)
 const HandSaw := preload("res://src/stream/hand_saw.gd")   # the early sawyer, lumber by hand in the yard (NPC_NEEDS_PLAN 3.13)
 const NpcSkills := preload("res://src/stream/npc_skills.gd")   # skills and attributes like a player's (NPC_NEEDS_PLAN N3)
-const NpcNeeds := preload("res://src/stream/npc_needs.gd")   # each NPC's simple needs (NPC_NEEDS_PLAN N4)
 const TownRoute := preload("res://src/stream/town_route.gd")
 const CFG_PATH := "res://data/npcs/town.json"
 const TALK_PATH := "res://data/npcs/town_talk.json"   # the staff's talk by role (Dave 21 Dec 2026: "Hello Friend", simple scripts for their roles)
@@ -1108,8 +1107,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		t["handcart"] = {"state": "site"}   # his handcart (Dave 22 Dec 2026: "gatherers probably use hand wagons"), built in the yard like the wagon
 		_dirty = true
 
-	if HandSaw.tick(self, t):
-		HandSaw.give_saw(self, _hire_role(t, "sawyer"))   # the town's sawyer: by hand in the yard from day 1, at the mill once it stands (hand_saw.gd)
+	if HandSaw.tick(self, t): HandSaw.give_saw(self, _hire_role(t, "sawyer"))   # the town's sawyer: by hand in the yard from day 1, at the mill once it stands (hand_saw.gd)
 
 		if roster_changed.is_valid():
 			roster_changed.call()
@@ -1692,7 +1690,7 @@ func plan(npc: Dictionary) -> Dictionary:
 	npc["want_hold"] = []
 	var rec: Dictionary = staff.get(str(npc["id"]), {})
 	var out: Dictionary = _plan_of(npc)
-	NpcNeeds.observe(self, rec, out)   # food, rest, company, purpose (NPC_NEEDS_PLAN N4)
+	preload("res://src/stream/npc_needs.gd").observe(self, rec, out)   # food, rest, company, purpose (NPC_NEEDS_PLAN N4)
 
 	if not rec.is_empty() and int(rec.get("storey", 0)) != 0 and not bool(out.get("upstairs", false)):
 		out = _climb(town_of(str(rec["town"])), rec, npc, false, str(rec.get("indoor", "inn")))   # upstairs, and his plan is elsewhere: he comes down the stairs first
@@ -1860,6 +1858,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 	var order: Dictionary = take_order(rec) if str(rec["role"]) in ["worker", "miner", "sawyer", "carter", "smith", "manager", "planner", "farmer", "gatherer", "baker"] and _working_today(rec) else {}
 
 	npc["want_hold"] = _hold_for(rec, order) if not order.is_empty() else []
+	if bool(rec.get("lie_down", false)) and not order.is_empty(): return {"sleep": true}   # exertion in the orange: he lies down where he is (Dave 26 Dec 2026; npc_exertion.gd)
 
 	if str(order.get("kind", "")) == "wagon":
 		return _drive(town_of(str(rec["town"])), npc, order)   # the carter drives the town's wagon (his own plan: the wagon follows him)
@@ -6642,8 +6641,7 @@ func _yard_has(t: Dictionary, item: String) -> bool:
 # yard's goods end first and lays it there, then on to a log pile for the next log. No log in the yard and no lumber in hand: he waits at the mill.
 # Each log is three steps and three walks (saw_steps_per_hour 30: at most about 10 logs a game hour, fewer the farther the mill).
 func _saw_step(t: Dictionary, job: Dictionary) -> bool:
-	if bool(job.get("by_hand", false)):
-		return HandSaw.saw_step(self, t, job)   # before the mill: by hand at the yard bench
+	if bool(job.get("by_hand", false)): return HandSaw.saw_step(self, t, job)   # before the mill: by hand at the yard bench
 
 	var y: Dictionary = t.get("yard", {})
 	var yield_n: int = int(cfg.get("works", {}).get("sawmill", {}).get("lumber_a_log", 6))
@@ -10413,7 +10411,7 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 			var hands: float = 0.0
 
 			for id in job["workers"]:
-				if _counts_as_hand(staff.get(str(id), {}), job) and has_tool(staff.get(str(id), {}), _tool_kind(staff.get(str(id), {}), job)) and _at_work(staff.get(str(id), {}), job):
+				if _counts_as_hand(staff.get(str(id), {}), job) and not bool(staff.get(str(id), {}).get("lie_down", false)) and has_tool(staff.get(str(id), {}), _tool_kind(staff.get(str(id), {}), job)) and _at_work(staff.get(str(id), {}), job):
 					hands += _speed(staff.get(str(id), {}), str(job["kind"]))
 					staff[str(id)]["at_s"] = now   # he worked at the spot this hour (crew check: the spot moves on delivery trips)
 
@@ -10421,6 +10419,7 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 				job["acc"] = minf(float(job.get("acc", 0.0)) + dt_h * float(hands) * float(cfg.get(str(job["kind"]) + "_steps_per_hour", 30.0)), 2.0 * float(cfg.get("steps_a_tick", 4)))   # no long backlog
 
 	_holders = {}   # the steps below change the board
+	preload("res://src/stream/npc_exertion.gd").tick(self, now, dt_h)   # strain: work at a medium pace, lie down at the orange (Dave 26 Dec 2026)
 
 	# The steps due, until work_ms_per_tick is spent (at least one): the rest stay in "acc" for the next ticks (Lane A 19 Dec 2026: several
 	# road stations and logger steps in one tick stopped the server up to 0.1 s).
