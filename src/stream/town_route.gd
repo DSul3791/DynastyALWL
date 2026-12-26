@@ -157,15 +157,7 @@ static func _crossing_run(town, at: Vector2, b: Vector2) -> Dictionary:
 
 	for i in range(-6, 7):
 		var dir: Vector2 = Vector2.from_angle(straight + deg_to_rad(15.0 * float(i)))
-		var shore: float = -1.0
-		var d: float = 1.0
-
-		while d <= search:
-			if wet(town, at + dir * d):
-				shore = d
-				break
-
-			d += 1.0
+		var shore: float = _shore(town, at, dir, search, 1.0)
 
 		if shore < 0.0:
 			continue
@@ -273,15 +265,26 @@ static func _still(town, at: Vector2, b: Vector2) -> bool:
 # or Vector2.INF.
 static func _first_wet(town, at: Vector2, b: Vector2, all_way: bool = false, every: float = 1.0) -> Vector2:
 	var dir: Vector2 = (b - at).normalized()
+	var d: float = _shore(town, at, dir, at.distance_to(b) if all_way else minf(at.distance_to(b), float(town.cfg.get("roads", {}).get("cross_search_m", 150.0))), every)
+	return Vector2.INF if d < 0.0 else at + dir * d
+
+
+# The first wet point from `at` along dir, on `every` m steps out to `most` m: its distance, or -1. With a survey it strides 0.7 of a cell
+# (a cell's water is the same all over it, so none is passed) and steps back to the `every` step (Lane A probe d12def3f: _crossing 520 ms).
+static func _shore(town, at: Vector2, dir: Vector2, most: float, every: float) -> float:
+	var stride: float = maxf(floorf(_gcell * 0.7 / every), 1.0) * every if _on and not _grid.is_empty() else every
 	var d: float = every
 
-	while d <= (at.distance_to(b) if all_way else minf(at.distance_to(b), float(town.cfg.get("roads", {}).get("cross_search_m", 150.0)))):
+	while d <= most:
 		if wet(town, at + dir * d):
-			return at + dir * d
+			while d - every >= every and wet(town, at + dir * (d - every)):
+				d -= every
 
-		d += every
+			return d
 
-	return Vector2.INF
+		d += stride
+
+	return -1.0
 
 
 # Dave 26 Dec 2026: "make it just follow upriver until its narrow enough to bridge". The water ahead is too wide to bridge: the road goes
