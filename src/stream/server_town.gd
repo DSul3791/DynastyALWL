@@ -8120,7 +8120,7 @@ func _keep_warehouse(t: Dictionary) -> void:
 # had waited sat until the next morning).
 func _wake_smith(t: Dictionary) -> void:   # and the build orders (Lane A #2728: the inn waited a day for metal windows already on the yard)
 	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) in ["smith", "build"]:
+		if str(job.get("kind", "")) in ["smith", "build"] and not (bool(job.get("bridge", false)) and int(job.get("site", -1)) < 0):   # a bridge Pax could not lay waits its day (review #3110)
 			job.erase("blocked_day")
 
 
@@ -9582,7 +9582,7 @@ func _waits_for_roads(t: Dictionary, job: Dictionary) -> bool:
 	var kind: String = str(job.get("kind", ""))
 
 	if (kind == "haul" and str(job.get("id", "")).ends_with("_haul")) or kind == "gather":
-		return stage in ["plan", "fresh", "mountain"]   # the logs felled for the roads, and the ground goods: after Mountain Rd (all hands on the road)
+		return stage in ["plan", "fresh", "mountain"] and not TownRoute.road_stuck(self, t, stage)   # after Mountain Rd (all hands on the road), or while no piece of it can be worked
 
 	if not (cfg.get("roads_first", []) as Array).has(kind) or bool(job.get("bridge", false)):
 		return false
@@ -9593,7 +9593,7 @@ func _waits_for_roads(t: Dictionary, job: Dictionary) -> bool:
 	if kind in ["lot", "build"]:
 		return not _can_build(t)
 
-	return stage in ["plan", "fresh", "mountain"]   # logging, mining, drop sites
+	return stage in ["plan", "fresh", "mountain"] and not TownRoute.road_stuck(self, t, stage)   # logging, mining, drop sites
 
 
 # Lots and building sites may go ahead: no centre path or yard road open, and the town stage, or the harvest stage with no Sea Lane to wait for.
