@@ -7,6 +7,9 @@
 #   -ServerExtra "--dev-place=plan:inn@~45,~0,0;--dev-place=plan:town_hall@~0,~50,0" (";" between them; server_items.gd dev_place).
 # A play that has not joined within -JoinLimit seconds, or runs past -PlayLimit, stops the WHOLE run at once. Every process
 # this script started is closed on exit, also on an error or Ctrl+C. Logs: $Out\<play>.log, server.log, machine_run_<play>.txt.
+# The server and clients get their own APPDATA, LOCALAPPDATA, TEMP and TMP under -UserHome (C:\DynastyLane\logs, R-TEAM-LANE-C-DRIVE):
+# the default ones wrote a Robot_1 character and active.txt into Dave's real game folder (Lane A, 22 Dec 2026). -UserHome is kept
+# between runs, so the shader cache is warm as for a returning player; delete it for a first-launch measure.
 
 param(
 	[Parameter(Mandatory = $true)][string]$Exe,
@@ -15,7 +18,8 @@ param(
 	[int]$JoinLimit = 240,
 	[int]$PlayLimit = 900,
 	[string[]]$Plays = @("m8", "m4", "r4"),
-	[string[]]$ServerExtra = @()
+	[string[]]$ServerExtra = @(),
+	[string]$UserHome = "C:\DynastyLane\logs\low_measure_user"
 )
 
 $ErrorActionPreference = "Stop"
@@ -30,6 +34,7 @@ if (@($Plays | Where-Object { $known -notcontains $_ }).Count -gt 0 -or $Plays.C
 	exit 1
 }
 $started = @()
+$savedEnv = @($env:APPDATA, $env:LOCALAPPDATA, $env:TEMP, $env:TMP)
 
 function Stop-Started {
 	foreach ($p in $script:started) {
@@ -48,6 +53,11 @@ try {
 
 	if (Test-Path -LiteralPath $Out) { Remove-Item -LiteralPath $Out -Recurse -Force }
 	New-Item -ItemType Directory -Force "$Out\store", "$Out\cache" | Out-Null
+	# Own user folders for every process started below (Start-Process passes this script's environment on).
+	$UserHome = [IO.Path]::GetFullPath($UserHome)
+	if (-not $UserHome.StartsWith("C:\DynastyLane\", [StringComparison]::OrdinalIgnoreCase)) { throw "-UserHome must be under C:\DynastyLane (R-TEAM-LANE-C-DRIVE): $UserHome" }
+	New-Item -ItemType Directory -Force "$UserHome\Roaming", "$UserHome\Local", "$UserHome\Temp" | Out-Null
+	$env:APPDATA = "$UserHome\Roaming"; $env:LOCALAPPDATA = "$UserHome\Local"; $env:TEMP = "$UserHome\Temp"; $env:TMP = "$UserHome\Temp"
 	$cache = ($Out + "\cache") -replace "\\", "/"
 	$store = ($Out + "\store") -replace "\\", "/"
 
@@ -126,4 +136,5 @@ catch {
 }
 finally {
 	Stop-Started
+	$env:APPDATA = $savedEnv[0]; $env:LOCALAPPDATA = $savedEnv[1]; $env:TEMP = $savedEnv[2]; $env:TMP = $savedEnv[3]
 }

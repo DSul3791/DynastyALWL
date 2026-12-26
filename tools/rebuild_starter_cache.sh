@@ -2,7 +2,7 @@
 # Rebuilds worlds/base_world/starter_cache from the committed tiles (HANDOFF.md, "Starter ground"). Headless, no hands needed.
 # Usage: tools/rebuild_starter_cache.sh [godot path] [port]   (2 to 7 minutes; godot defaults to $GODOT, else tools/godot; python to $PYTHON, else python3)
 # Own port (default a random high one) and its own temp store and cache, so it never meets a running game or server; the
-# client's other user files (telemetry, settings) still go to the Godot user folder, so isolate APPDATA/XDG_DATA_HOME on a PC.
+# client's other user files (telemetry, settings) go to its own APPDATA on a PC (below); on Linux set XDG_DATA_HOME to isolate them.
 # Writes nothing unless the client reached ground, nothing was still waiting at the end, and the tile holds at least MIN_BLOCKS blocks
 # (the stale cache of 15 Nov 2026 held 7955); test_starter_cache_stamp checks the stamp afterwards.
 set -eo pipefail
@@ -12,6 +12,8 @@ MIN_BLOCKS=${MIN_BLOCKS:-4000}
 PORT=${2:-$((21000 + RANDOM % 18000))}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 W=$(mktemp -d)
+# Own user folders on a PC (Git Bash): never the real game folder (R-TEAM-LANE-C-DRIVE).
+if command -v cygpath >/dev/null 2>&1; then mkdir -p "$W/appdata" "$W/localappdata"; export APPDATA="$(cygpath -w "$W/appdata")" LOCALAPPDATA="$(cygpath -w "$W/localappdata")"; fi
 cd "$ROOT"
 VERSION=$(grep -o 'TERRAIN_VERSION := [0-9]*' src/worldgen/runtime/terrain_layout.gd | grep -o '[0-9]*$')
 MD5=$(md5sum worlds/base_world/tiles/tile_3_4.tile | cut -c1-10)
