@@ -12,8 +12,8 @@ static var _asked: Dictionary = {}   # id -> msec of his last ask
 static var _frame: int = -1
 
 
-static func my_turn(town, id: String) -> bool:
-	if int(town._find_frame) < 0:
+static func my_turn(town, id: String, mark: int) -> bool:
+	if mark < 0:
 		_frame = -1   # the town's frame mark cleared (a server start; a test's next pass): a new round
 		_queue.clear()
 

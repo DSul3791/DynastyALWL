@@ -2701,11 +2701,11 @@ func _test_smithy_day2() -> void:
 	check(reaches == [60.0, 120.0, 150.0], "a site gathers near the fire first and looks farther when it finds none, up to fuel_gather_m (%s; Lane A 420f4d7b)" % str(reaches))
 	var Turns = load("res://src/stream/gather_turns.gd")
 	town._find_frame = -1
-	var a1: bool = Turns.my_turn(town, "ta")
-	var b1: bool = Turns.my_turn(town, "tb")
+	var a1: bool = Turns.my_turn(town, "ta", town._find_frame)
+	var b1: bool = Turns.my_turn(town, "tb", town._find_frame)
 	Turns._frame = -5   # the next frame
-	var a2: bool = Turns.my_turn(town, "ta")
-	var b2: bool = Turns.my_turn(town, "tb")
+	var a2: bool = Turns.my_turn(town, "ta", town._find_frame)
+	var b2: bool = Turns.my_turn(town, "tb", town._find_frame)
 	check(a1 and not b1 and not a2 and b2, "one gather search a frame, in turn: the worker who waited goes next, not the first in the staff loop (%s; Lane A 420f4d7b)" % str([a1, b1, a2, b2]))
 	town._find_frame = -1
 

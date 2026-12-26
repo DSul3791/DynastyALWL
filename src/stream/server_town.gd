@@ -8907,7 +8907,7 @@ func _gather_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 		if want == "":
 			return {}
 
-		if not preload("res://src/stream/gather_turns.gd").my_turn(self, id):
+		if not preload("res://src/stream/gather_turns.gd").my_turn(self, id, _find_frame):
 			return {"work": false}   # one search a frame, in turn (gather_turns.gd; Lane A 420f4d7b: first in the staff loop always won)
 
 		var skip: Array = (job.get("bad", []) as Array).duplicate()
