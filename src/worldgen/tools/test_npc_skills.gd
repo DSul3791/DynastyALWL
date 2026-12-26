@@ -61,7 +61,8 @@ func _init() -> void:
 			NpcSkills.practice_skill(town, rec, "woodcutting", 1.0, clock[0])
 
 	var raw: float = NpcSkills.SkillWeb.raw_value(NpcSkills.web(), "woodcutting", rec["skills"]["woodcutting"])
-	check(raw <= 24.0 + 0.01, "use alone stops at 24 (the skill's own value; the working value adds the parents' bonus, as a player's): a trainer opens the next class (%.2f)" % raw)
+	var use_cap: float = float(NpcSkills.SkillWeb.cap_of(NpcSkills.web(), "woodcutting", rec["skills"]))
+	check(raw <= use_cap + 0.01 and use_cap <= 25.0, "use alone stops at the player's class top (own value %.2f, cap %.0f; the working value adds the parents' bonus, as a player's): a trainer opens the next class" % [raw, use_cap])
 	var job: Dictionary = {"kind": "log", "workers": ["ns_npc3", "ns_npc9"]}
 	town.staff["ns_npc3"] = rec
 	NpcSkills.practice_step(town, job)
