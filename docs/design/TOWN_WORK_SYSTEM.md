@@ -182,7 +182,7 @@ Each worker does this cycle each game day. A game day is 1 real hour.
 | 7 AM | Check tools | Tool rule (next section). |
 | 7 AM | Take an order | From the job board. |
 | 7 AM onward | Travel | On roads where possible, to the point nearest the work front. Then off the road to the work front. |
-| To 6 PM | Work | The job loop for the order. A short rest at noon. |
+| To 6 PM | Work | The job loop for the order, at a medium pace. No wait or rest unless exertion reaches orange: then the worker lies down (R-NPC-EXERTION). |
 | 6 PM | Stop | Save the work front. Walk home on the roads. |
 | 6 PM to 10 PM | Free time | Dinner, paid from the wage. Sit at the inn or the fire. |
 | 10 PM | Sleep |  |
