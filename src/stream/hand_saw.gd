@@ -1,0 +1,169 @@
+extends RefCounted
+
+# The early sawyer (Dave 26 Dec 2026: "npcs with saws should be making planks and boards like crazy by day 3"; NPC_NEEDS_PLAN 3.13, thread
+# picks): once the yard holds softwood logs and before the sawmill stands, the town hires its sawyer, who saws softwood logs into lumber by hand at a
+# bench spot in the yard (works.sawmill.by_hand), as a player's Planks by hand (recipes.json lumber_by_hand: a saw kept, one softwood log,
+# 6 lumber; a slower saw takes longer, saw_speed). He brings his own saw (by_hand.saw); each log takes one use off it. When the mill
+# stands, his order moves there (the mill's step, no hand saw). Static funcs on the town (server_town.gd keeps the hooks).
+
+static func _cfg(town) -> Dictionary:
+	return town.cfg.get("works", {}).get("sawmill", {}).get("by_hand", {})
+
+
+static func _mill_stands(t: Dictionary) -> bool:
+	return (t.get("works", []) as Array).has("sawmill") and (t.get("sawmill", {}) as Dictionary).has("at")
+
+
+# Each hire check: a by-hand saw order moves to the mill once it stands. True when the town may hire its sawyer now: the mill stands,
+# or (by_hand set) the yard is laid out and holds softwood logs.
+static func tick(town, t: Dictionary) -> bool:
+	if _mill_stands(t):
+		for job in t.get("jobs", []):
+			if str(job.get("kind", "")) == "saw" and bool(job.get("by_hand", false)):
+				job["at"] = t["sawmill"]["at"]
+				job.erase("by_hand")
+				job.erase("cuts")
+				job.erase("go")
+				town._log(t, "the sawyer moves to the sawmill")
+				town._dirty = true
+
+	if town._has_role(t, "sawyer") or town._rows_of("sawyer").is_empty():
+		return false
+
+	return (t.get("works", []) as Array).has("sawmill") or (not _cfg(town).is_empty() and (t.get("yard", {}) as Dictionary).has("half_l") and _softwood_pile(town, t) >= 0)
+
+
+# The pile slot of the first yard softwood log pile that holds a log, or -1 (no items, no piles, no softwood: Tom pays no sawyer to wait).
+static func _softwood_pile(town, t: Dictionary) -> int:
+	var y: Dictionary = t.get("yard", {})
+	var order: Array = y.get("pile_order", [])
+
+	if town.items == null or not town.items.has_method("crew_pile_count") or not ("table" in town.items) or town.items.table == null:
+		return -1
+
+	for k in order.size():
+		if town.items.table.is_softwood_log(int(order[k])) and int(town.items.crew_pile_count(int(y.get("piles", {}).get(order[k], -1)), str(t["id"]))) > 0:
+			return k
+
+	return -1
+
+
+# The saw order: at the mill when it stands, else by hand at the yard bench (beside the softwood log piles).
+static func saw_job(town, t: Dictionary) -> Dictionary:
+	var job: Dictionary = {"id": "%s_saw" % t["id"], "kind": "saw", "name": "sawing", "prio": 0, "after": []}
+
+	if _mill_stands(t):
+		job["at"] = t["sawmill"]["at"]
+		return job
+
+	var c: Dictionary = _cfg(town)
+	var y: Dictionary = t["yard"]
+	var dir: Vector2 = Vector2.from_angle(float(y["dir"]))
+	var p: Vector2 = Vector2(float(y["x"]), float(y["z"])) + dir * (float(y["half_l"]) - float(c.get("bench_back_m", 10.0))) \
+			+ dir.orthogonal() * (-float(y["half_w"]) + float(c.get("bench_side_m", 6.0)))
+	job["at"] = [snappedf(p.x, 0.1), snappedf(p.y, 0.1)]
+	job["by_hand"] = true
+	town._log(t, "Tom hires a sawyer: lumber by hand in the yard until the sawmill stands")
+	return job
+
+
+# The new sawyer's own saw, once (by_hand.saw with by_hand.saw_uses). Returns rec.
+static func give_saw(town, rec: Dictionary) -> Dictionary:
+	var c: Dictionary = _cfg(town)
+
+	if rec.is_empty() or str(c.get("saw", "")) == "" or (rec.get("tools", []) as Array).any(func(tool): return str(tool.get("class", "")) == "saw"):
+		return rec
+
+	var tools: Array = rec.get("tools", [])
+	tools.append({"id": str(c["saw"]), "class": "saw", "uses": float(c.get("saw_uses", 1200))})
+	rec["tools"] = tools
+	return rec
+
+
+# The sawyer's saw with uses left, or {}.
+static func _saw_of(town, job: Dictionary) -> Dictionary:
+	for id in job.get("workers", []):
+		for tool in town.staff.get(str(id), {}).get("tools", []):
+			if str(tool.get("class", "")) == "saw" and float(tool.get("uses", 0.0)) > 0.0:
+				return tool
+
+	return {}
+
+
+# Steps one log takes by hand with this saw: by_hand.steps_a_log is for a saw of saw_speed 1 (an Iron saw), a slower saw takes longer.
+static func steps_a_log(town, saw_id: String) -> int:
+	var speed: float = 1.0
+
+	if town.items != null and "table" in town.items and town.items.table != null:
+		speed = float(town.items.table.entry(saw_id).get("saw_speed", 1.0))
+
+	return maxi(int(ceil(float(_cfg(town).get("steps_a_log", 5)) / maxf(speed, 0.1))), 1)
+
+
+# One by-hand saw step (ServerTown._saw_step's by-hand branch; NPC same rules: no goods out of the air): to a softwood log pile for one
+# log, back to the bench, the cuts (steps_a_log), then the lumber to the yard's goods end. No saw: he waits at the bench (logged once).
+static func saw_step(town, t: Dictionary, job: Dictionary) -> bool:
+	var y: Dictionary = t.get("yard", {})
+	var go: Dictionary = job.get("go", {})
+	job.erase("go")
+
+	if str(go.get("to", "")) == "goods":
+		if int(job.get("lumber", 0)) > 0:
+			town._yard_goods(t, str(town.items.town_item_number("lumber")), int(job["lumber"]))
+			job["lumber"] = 0
+
+		go_pile(town, t, job)
+		town._dirty = true
+		return false
+
+	if str(go.get("to", "")) == "pile":
+		var kind: String = str(go.get("kind", ""))
+
+		if int(town.items.crew_pile_take(int(y.get("piles", {}).get(kind, -1)), str(t["id"]), 1)[1]) > 0:
+			job["log"] = 1
+
+		town._dirty = true
+		return false
+
+	if int(job.get("log", 0)) > 0:
+		var saw: Dictionary = _saw_of(town, job)
+
+		if saw.is_empty():
+			if not bool(job.get("no_saw", false)):
+				job["no_saw"] = true
+				town._log(t, "the sawyer has no saw: he waits at the bench")
+
+			return false
+
+		job.erase("no_saw")
+		job["cuts"] = int(job.get("cuts", 0)) + 1
+
+		if int(job["cuts"]) < steps_a_log(town, str(saw.get("id", ""))):
+			return false   # still cutting this log
+
+		saw["uses"] = float(saw["uses"]) - 1.0
+		job["cuts"] = 0
+		job["log"] = 0
+		var made: int = int(town.cfg.get("works", {}).get("sawmill", {}).get("lumber_a_log", 6))
+		job["lumber"] = int(job.get("lumber", 0)) + made
+		t["lumber_sawn"] = int(t.get("lumber_sawn", 0)) + made
+
+	if int(job.get("lumber", 0)) > 0 and y.has("half_l"):
+		var g: Vector3 = town._goods_spot(y, 0)
+		job["go"] = {"to": "goods", "at": [g.x, g.y, g.z]}
+		town._dirty = true
+	else:
+		go_pile(town, t, job)
+
+	return false
+
+
+# Sends the sawyer to the first yard pile of softwood logs that holds a log (Planks by hand takes a softwood log); none: no walk.
+static func go_pile(town, t: Dictionary, job: Dictionary) -> void:
+	var k: int = _softwood_pile(town, t)
+
+	if k >= 0:
+		var y: Dictionary = t["yard"]
+		var p: Vector3 = town._pile_spot(y, k)
+		job["go"] = {"to": "pile", "kind": str(y["pile_order"][k]), "at": [p.x, p.y, p.z]}
+		town._dirty = true

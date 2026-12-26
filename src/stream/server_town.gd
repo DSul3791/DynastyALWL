@@ -43,6 +43,7 @@ const FreeTime := preload("res://src/stream/town_free_time.gd")   # off-shift in
 const Smith := preload("res://src/stream/town_smith.gd")   # the blacksmith's own instruction set (R-NPC-JOB-SETS)
 const TownRepair := preload("res://src/stream/town_repair.gd")   # a saved town's one-time live repairs
 const BuildOrder := preload("res://src/stream/build_order.gd")   # the smithy sites and saved towns' build orders (R-NPC-TOWN-BUILD-ORDER)
+const HandSaw := preload("res://src/stream/hand_saw.gd")   # the early sawyer, lumber by hand in the yard (NPC_NEEDS_PLAN 3.13)
 const TownRoute := preload("res://src/stream/town_route.gd")
 const CFG_PATH := "res://data/npcs/town.json"
 const TALK_PATH := "res://data/npcs/town_talk.json"   # the staff's talk by role (Dave 21 Dec 2026: "Hello Friend", simple scripts for their roles)
@@ -1105,13 +1106,13 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		t["handcart"] = {"state": "site"}   # his handcart (Dave 22 Dec 2026: "gatherers probably use hand wagons"), built in the yard like the wagon
 		_dirty = true
 
-	if (t.get("works", []) as Array).has("sawmill") and not _has_role(t, "sawyer") and not _rows_of("sawyer").is_empty():
-		_hire_role(t, "sawyer")   # the town's sawyer, once the mill stands
+	if HandSaw.tick(self, t):
+		HandSaw.give_saw(self, _hire_role(t, "sawyer"))   # the town's sawyer: by hand in the yard from day 1, at the mill once it stands (hand_saw.gd)
 
 		if roster_changed.is_valid():
 			roster_changed.call()
 
-		t["jobs"].append({"id": "%s_saw" % t["id"], "kind": "saw", "name": "sawing", "at": t["sawmill"]["at"], "prio": 0, "after": []})
+		t["jobs"].append(HandSaw.saw_job(self, t))
 		_order_ready(t["jobs"].back())
 		_dirty = true
 
@@ -5926,8 +5927,7 @@ func _place_in_yard(t: Dictionary, w: String) -> void:
 		return
 
 	var stand: Vector2 = at + dir.orthogonal() * float(wc.get("stand_m", 2.5))
-	t[w] = {"state": "build", "id": int(got["id"]), "home": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)], "at": [snappedf(stand.x, 0.1), snappedf(stand.y, 0.1)],
-		"yaw": int(round(rad_to_deg(atan2(dir.x, dir.y))))}   # yaw: a station beside it (the smelter by the yard smithy, _place_beside, which sets its anchor from home)
+	t[w] = {"state": "build", "id": int(got["id"]), "home": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)], "at": [snappedf(stand.x, 0.1), snappedf(stand.y, 0.1)], "yaw": int(round(rad_to_deg(atan2(dir.x, dir.y))))}   # yaw: the smelter beside it (_place_beside)
 	t["jobs"].append({"id": "%s_%s_build" % [t["id"], w], "kind": "build", "works": w, "name": what, "site": int(got["id"]), "at": t[w]["at"],
 		"prio": int(wc.get("prio", 460)), "after": [], "stock": {}, "spare": {}})
 	_order_ready(t["jobs"].back())
@@ -6643,6 +6643,9 @@ func _yard_has(t: Dictionary, item: String) -> bool:
 # yard's goods end first and lays it there, then on to a log pile for the next log. No log in the yard and no lumber in hand: he waits at the mill.
 # Each log is three steps and three walks (saw_steps_per_hour 30: at most about 10 logs a game hour, fewer the farther the mill).
 func _saw_step(t: Dictionary, job: Dictionary) -> bool:
+	if bool(job.get("by_hand", false)):
+		return HandSaw.saw_step(self, t, job)   # before the mill: by hand at the yard bench
+
 	var y: Dictionary = t.get("yard", {})
 	var yield_n: int = int(cfg.get("works", {}).get("sawmill", {}).get("lumber_a_log", 6))
 	var go: Dictionary = job.get("go", {})
