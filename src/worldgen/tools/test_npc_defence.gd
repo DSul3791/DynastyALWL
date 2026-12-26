@@ -39,13 +39,19 @@ func _init() -> void:
 	npcs.threats = func(_point, _radius): return foe
 	npcs.strike = func(id, amount): blows.append([id, amount])
 	var marga_from: float = _gap(npcs.npcs["marga"]["pos"], tree)
-
-	for i in 300:
-		npcs.tick(0.1)
-
 	var edda: Dictionary = npcs.npcs["edda"]
 	var hob: Dictionary = npcs.npcs["hob"]
-	check(int(edda["state"]) == NpcsScript.GUARD and int(hob["state"]) == NpcsScript.GUARD, "Edda and Hob stand their ground (%d, %d)" % [edda["state"], hob["state"]])
+	var hob_from: float = _gap(hob["pos"], Vector2(foe[0]["pos"].x, foe[0]["pos"].z))
+	var waited: int = 0
+
+	# The fighters walk in from where noon finds them. Hob eats at the camp's town table, which moved to the camp's north side on 25 Dec 2026
+	# (vendor camp review, about 62 m from the goblin; it was about 50 m): at 1.5 times walk pace he needs about 30 s, so give them up to 60 s,
+	# and at least 30 s so the fight itself runs (blows, wounds).
+	while waited < 600 and (waited < 300 or not (int(edda["state"]) == NpcsScript.GUARD and int(hob["state"]) == NpcsScript.GUARD)):
+		npcs.tick(0.1)
+		waited += 1
+
+	check(int(edda["state"]) == NpcsScript.GUARD and int(hob["state"]) == NpcsScript.GUARD, "Edda and Hob stand their ground (%d, %d; Hob came %.1f m in %.1f s)" % [edda["state"], hob["state"], hob_from, waited * 0.1])
 	check(_gap(edda["pos"], Vector2(foe[0]["pos"].x, foe[0]["pos"].z)) < 3.0, "Edda is up at the goblin")
 	check(absf(_gap(edda["pos"], Vector2(hob["pos"].x, hob["pos"].z)) - float(d["gap_m"])) < 0.6 or _gap(edda["pos"], Vector2(hob["pos"].x, hob["pos"].z)) < 3.0, "side by side with Hob")
 	check(blows.size() > 3 and int(blows[0][0]) == 7, "their blows land on the goblin (%d)" % blows.size())
