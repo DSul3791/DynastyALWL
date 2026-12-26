@@ -2654,6 +2654,32 @@ class ForageItems extends FakeGather:
 		return []
 
 
+# Dave 26 Dec 2026: "the smithy with a smelter to be built by day 2". With works.blacksmith.early the yard smithy is laid once the yard is
+# set, before the sawmill; without the flag it waits for the sawmill; with no placement (no items) nothing is laid (build_order.gd).
+func _test_smithy_day2() -> void:
+	var town = TownScript.new()
+	town.game_seconds = func(): return clock
+	town.ground_height = func(_x, _z): return 10.0
+	town.setup(DIR)
+	town.items = FakeItems.new()
+	var yard: Dictionary = {"x": 0.0, "z": 60.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0}
+	var t: Dictionary = {"id": "sd", "jobs": [], "works": [], "yard": yard.duplicate()}
+	TownScript.BuildOrder.smithy_sites(town, t, false)
+	check(str(t.get("blacksmith", {}).get("state", "")) == "site", "the yard smithy is laid once the yard is set, before the sawmill (%s)" % str(t.get("blacksmith", {})))
+	var no_items: Dictionary = {"id": "sd2", "jobs": [], "works": [], "yard": yard.duplicate()}
+	town.items = null
+	TownScript.BuildOrder.smithy_sites(town, no_items, false)
+	check(not no_items.has("blacksmith"), "no placement (no items): no smithy site")
+	town.items = FakeItems.new()
+	town.cfg["works"]["blacksmith"].erase("early")
+	var late: Dictionary = {"id": "sd3", "jobs": [], "works": [], "yard": yard.duplicate()}
+	TownScript.BuildOrder.smithy_sites(town, late, false)
+	late["works"] = ["sawmill"]
+	var before_mill: bool = late.has("blacksmith")
+	TownScript.BuildOrder.smithy_sites(town, late, false)
+	check(not before_mill and late.has("blacksmith"), "no early flag: the smithy waits for the sawmill, as before")
+
+
 # The starter-town list (Dave 24 Dec 2026, TOWN_PLAN_REVIEW.md problem 8; coordinator picks): the ladder read from town_list.
 func _test_town_list() -> void:
 	var made: Array = _make()
@@ -4748,6 +4774,7 @@ func _init() -> void:
 	check(yard_d > 100.0 and yard_d < 200.0, "the yard is near the circle's edge (%d m)" % int(yard_d))
 	var fake: FakeItems = FakeItems.new()
 	again[0].items = fake
+	again[0].cfg["works"]["blacksmith"].erase("early")   # these checks follow the miners and Pax: the yard smithy after the sawmill, as before (day-2 smithy: _test_smithy_day2)
 	t2["funds_copper"] = 100000
 	clock = floor(clock / DAY) * DAY + DAY * 7.0 + 6.0 * 3600.0   # day 109 (a work day), 6 AM
 	again[0].tick(1.0)
@@ -4891,6 +4918,7 @@ func _init() -> void:
 	scan_town.cfg["buy_in_person"] = false   # the guard weapon checks buy at once (the walk to the stalls: _test_startup)
 	scan_town.cfg.erase("startup")
 	scan_town.cfg.erase("forage")   # no food gatherer here: his handcart would take a placement try before the sawmill (_test_forage has his own checks)
+	scan_town.cfg["works"]["blacksmith"].erase("early")   # nor the day-2 yard smithy: it would take a placement try before the sawmill (_test_smithy_day2)
 	scan_town.plant("admin", Vector3(20000.0, 10.0, 5000.0))
 	var places: Dictionary = scan_town.scan_places(scan_town.towns[0])
 	check(places.has("sea") and absf(float(places["sea"][2]) - 410.0) <= 15.0, "the sea 400 m west (%s)" % str(places.get("sea")))
@@ -5514,7 +5542,10 @@ func _init() -> void:
 	check(ssteps == 5 and (st["works"] as Array).has("blacksmith") and str(st["blacksmith"]["state"]) == "built", "the smithy stands (%d steps)" % ssteps)
 	var st_jobs: int = (st["jobs"] as Array).size()
 	st["smelter"] = {"state": "site"}
+	var refuse_was: int = wet.piece_refuse
+	wet.piece_refuse = 0   # the fake refuses the first piece call: this check is the spot, not the refusal
 	scan_town._place_beside(st, "smelter")
+	wet.piece_refuse = refuse_was
 	var yard_smelt: Array = wet.piece_calls.back() if not wet.piece_calls.is_empty() else [0, Vector3.ZERO]
 	var ys_at: Vector3 = yard_smelt[1]
 	check(str(st["smelter"]["state"]) == "build" and int(yard_smelt[0]) == 200 and is_nan(ys_at.y) and absf(Vector2(ys_at.x, ys_at.z).distance_to(smithy_at) - 3.5) < 0.01,
@@ -5931,6 +5962,7 @@ func _init() -> void:
 	_test_quota()
 	_test_ledger_pages()
 	_test_town_list()
+	_test_smithy_day2()
 	_test_trade_quarter()
 	_test_trades()
 	_test_bake()
