@@ -1373,7 +1373,12 @@ func _add_to_npcs(rec: Dictionary) -> void:
 		npcs.make_town_npc(str(rec["id"]), stand_spot(rec))   # a vendor who moved in keeps the NPC, its talk and its shop (TownTrades)
 		return
 
-	npcs.add_town_npc(str(rec["id"]), str(rec["name"]), str(rec["role"]), str(rec["outfit"]), stand_spot(rec), str(rec.get("body", "")), str(rec.get("hair", "")))
+	var t_of: Dictionary = town_of(str(rec.get("town", "")))
+
+	if not t_of.is_empty():
+		family.fill(t_of, rec)   # the family name first: the name plate shows given and family name (Dave 26 Dec 2026, NPC_NEEDS_PLAN N1)
+
+	npcs.add_town_npc(str(rec["id"]), family.full_name(rec), str(rec["role"]), str(rec["outfit"]), stand_spot(rec), str(rec.get("body", "")), str(rec.get("hair", "")))
 	_add_talk(rec)
 	family.tag(town_of(str(rec.get("town", ""))), rec)   # NPC families F1: the talk header "Bryn Miller, 27, young adult" (town_family.gd said_name)
 
