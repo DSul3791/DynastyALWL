@@ -15332,7 +15332,7 @@ func _boulder_left_of(key: int, row: Dictionary) -> int:
 		var ore: bool = _holds_ore(row)
 		var rate_then: float = float(then[2]) if ore else float(then[1])
 		rate_k = _boulder_per_kg(ore) / rate_then if rate_then > 0.0 else 1.0
-		_boulder_left[key] = int(round(float(then[0]) * rate_k))
+		_boulder_left[key] = int(round(float(then[0]) * _boulder_per_kg(ore) / rate_then)) if rate_then > 0.0 else int(then[0])   # this order exactly: a count at x.5 rounds as before
 		_boulder_pending.erase(key)
 
 	if _boulder_left.has(key):
