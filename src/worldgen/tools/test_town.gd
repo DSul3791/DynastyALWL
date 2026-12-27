@@ -5674,8 +5674,8 @@ func _init() -> void:
 	st["blacksmith"] = {"state": "site"}
 	scan_town._place_in_yard(st, "blacksmith")
 	var slot: Array = (st["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "lot" and str(j.get("works", "")) == "blacksmith")
-	check(str(st["blacksmith"]["state"]) == "site" and slot.size() == 1 and (slot[0]["patches"] as Array).size() > 16 and int(TownScript.BuildOrder.take_prio(scan_town, slot[0])) == int(scan_town.cfg["works"]["blacksmith"].get("crew_prio", 50)),
-		"the yard smithy's lot pad first, 10 m past it and feathered, with the early crew's prio (laptop 2ac87e11: a 6 m strip) (%d patches)" % ((slot[0]["patches"] as Array).size() if not slot.is_empty() else 0))
+	check(str(st["blacksmith"]["state"]) == "site" and slot.size() == 1 and is_equal_approx(float(slot[0]["rect"]["half_l"]), float(scan_town.cfg["works"]["blacksmith"].get("box_m", [3.0, 3.0])[0])) and int(TownScript.BuildOrder.take_prio(scan_town, slot[0])) == int(scan_town.cfg["works"]["blacksmith"].get("crew_prio", 50)),
+		"the yard smithy's lot pad first (its box_m, levelled 10 m past and feathered), with the early crew's prio (laptop 2ac87e11: a 6 m strip) (%s)" % (str(slot[0]["rect"]) if not slot.is_empty() else "no lot"))
 	scan_town._place_in_yard(st, "blacksmith")
 	check(str(st["blacksmith"]["state"]) == "site" and (st["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "lot" and str(j.get("works", "")) == "blacksmith").size() == 1, "no site and no second lot while the pad is levelled")
 
@@ -5969,7 +5969,7 @@ func _init() -> void:
 	wet.piece_calls = []
 	wet.piece_refuse = 1
 	scan_town._place_plan(ht, "town_hall")
-	var lots: Array = (ht["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "lot")
+	var lots: Array = (ht["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "lot" and str(j.get("id", "")).contains("town_hall"))   # not the yard smithy's done pad
 	check(lots.size() == 1 and wet.piece_calls.is_empty() and (lots[0]["patches"] as Array).size() >= 30 and float(lots[0]["rect"]["half_l"]) > 12.0, "Pax first has the hall's lot cleared and levelled (%d patches)" % ((lots[0]["patches"] as Array).size() if not lots.is_empty() else 0))
 	scan_town._place_plan(ht, "town_hall")
 	check(wet.piece_calls.is_empty(), "nothing is laid out until the lot is level")
