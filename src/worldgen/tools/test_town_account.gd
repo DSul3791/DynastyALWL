@@ -14,7 +14,10 @@ var clock: float = 0.0
 
 
 class KeepItems:   # the next builds' goods (StoreMaster.build_keep): one blueprint cost, one open site's needs
-	var _blueprints: Dictionary = {55: {"id": "log_foundation_rustic", "cost": [["lumber", 10], ["copper_nails", 16], ["stone", 12]]}, 200: {"id": "primitive_smelter", "cost": [["clay", 3]]}}
+	var _blueprints: Dictionary   # read from outside, as ServerItems._blueprints: set in _init, or Godot warns UNUSED_PRIVATE_CLASS_VARIABLE (Lane B d32a8156)
+
+	func _init() -> void:
+		_blueprints = {55: {"id": "log_foundation_rustic", "cost": [["lumber", 10], ["copper_nails", 16], ["stone", 12]]}, 200: {"id": "primitive_smelter", "cost": [["clay", 3]]}}
 
 	func crew_site_needs(id: int) -> Dictionary:
 		if id == 501:
