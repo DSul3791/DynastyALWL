@@ -2230,6 +2230,12 @@ def town_days_off():
     check("R-NPC-TOWN-DAYS-OFF", sorted(town.get("days_off_work", [])) == ["guard", "innkeeper", "temple_keeper"] and bool(town.get("days_off")),
           "town.json days_off_work is the inn, the temple keeper and the guards (%s)" % sorted(town.get("days_off_work", [])))
     check("R-NPC-TOWN-DAYS-OFF", "town_work.trade_closed(str(npc_id))" in server, "the trade refusal asks ServerTown.trade_closed, so a town shop does not trade on a day off")
+    week = (ROOT / "src/stream/town_week.gd").read_text(encoding="utf-8")
+    src = (ROOT / "src/stream/server_town.gd").read_text(encoding="utf-8")
+    check("R-NPC-TOWN-DAYS-OFF", town.get("stagger_days_off") is True and 'rec.get("slot"' in week and "static func pay_day(" in week,
+          "town.json stagger_days_off is on; town_week.gd moves each worker's week by his slot and has pay_day (Dave 27 Dec 2026: staggered days off)")
+    check("R-NPC-TOWN-DAYS-OFF", "town_week.gd\").pay_day(" in src and "_work_day(_now(), town_of(str(rec.get(\"town\", \"\"))), rec)" in src,
+          "the pay loop pays only on a worker's own work day, and trade_closed reads the keeper's own week")
 
 
 def town_roads():
