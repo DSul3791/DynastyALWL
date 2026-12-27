@@ -163,7 +163,7 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 
 		return
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - int(_last_msec.get(peer, -100000)) < PACE_MSEC:
 		return

@@ -670,7 +670,7 @@ var _bank_ground_usec: int = 0       # the last cell's bank stones: time reading
 var _bank_water_usec: int = 0
 var _cell_cave_ms: float = 0.0     # the cave floor part of the last cell laid out (for the slow-cell line)
 var _cells_done: Dictionary = {}    # Vector2i scatter cell -> true while its items are laid out
-var _crew_cells: Dictionary = {}    # Vector2i scatter cell -> Time.get_ticks_msec() a town miner last needed it (crew_mine): kept, not dropped, for CREW_CELL_KEEP_MS
+var _crew_cells: Dictionary = {}    # Vector2i scatter cell -> SimTime.msec() a town miner last needed it (crew_mine): kept, not dropped, for CREW_CELL_KEEP_MS
 const CREW_CELL_KEEP_MS := 300000   # 5 real minutes: a miner's walk to the yard and back
 var _scatter_cells: Dictionary = {} # Vector2i scatter cell -> Array of the world ids laid out in it (taken away together when every player is far)
 var _cell_first_id: int = 0         # the first world id of the scatter cell being laid out (its own rocks are the ids from here)
@@ -942,7 +942,7 @@ func start_position_for(peer: int) -> Array:
 		return []
 
 	var spot: Vector3 = _safe_resume(peer, Vector3(float(pos[0]), float(pos[1]), float(pos[2])))
-	_resume_to[peer] = [spot, Time.get_ticks_msec()]
+	_resume_to[peer] = [spot, SimTime.msec()]
 	print("Resume spot: peer %d starts at %s (saved %s, left %s)" % [peer, str(spot), str(pos), str(row["last"].get("left", "?"))])
 	return [spot.x, spot.y, spot.z]
 
@@ -1205,8 +1205,8 @@ func report_held(peer: int, number: int, left: int = 0, flags: int = 0) -> void:
 	_held[peer] = maxi(number, 0)
 	_held_left[peer] = maxi(left, 0)
 
-	if (flags & HAND_SHIELD_UP) != 0 and (hand_flags(peer) & HAND_SHIELD_UP) == 0 and Time.get_ticks_msec() - int(_block_since.get(peer, -100000)) >= PARRY_REARM_MS:
-		_block_since[peer] = Time.get_ticks_msec()   # a block just raised: a blow landing inside PARRY_WINDOW_MS may be parried (_parry_share); tapping cannot re-arm it faster
+	if (flags & HAND_SHIELD_UP) != 0 and (hand_flags(peer) & HAND_SHIELD_UP) == 0 and SimTime.msec() - int(_block_since.get(peer, -100000)) >= PARRY_REARM_MS:
+		_block_since[peer] = SimTime.msec()   # a block just raised: a blow landing inside PARRY_WINDOW_MS may be parried (_parry_share); tapping cannot re-arm it faster
 
 	_hand_flags[peer] = flags & 15
 
@@ -1223,7 +1223,7 @@ func hand_flags(peer: int) -> int:
 
 # Whether the player bears a burning torch or lantern: its client's torch-burn report came within TORCH_REPORT_MS (as _flame_near).
 func torch_burning(peer: int) -> bool:
-	return _torch_seen.has(peer) and Time.get_ticks_msec() - int(_torch_seen[peer]) <= TORCH_REPORT_MS
+	return _torch_seen.has(peer) and SimTime.msec() - int(_torch_seen[peer]) <= TORCH_REPORT_MS
 
 
 # The item in this player's hand, 0 for none: what the client last said, and only while the pack still holds one (a claim of an item the
@@ -1309,7 +1309,7 @@ func _note_jump(peer: int, velocity: Vector3) -> void:
 
 func report_position(peer: int, position: Vector3, velocity: Vector3 = Vector3.ZERO) -> void:
 	if _peer_key.has(peer):
-		_heard_ms[peer] = Time.get_ticks_msec()
+		_heard_ms[peer] = SimTime.msec()
 
 		var was_parked: bool = _parked.erase(peer)
 		_peer_pos[peer] = position
@@ -1326,12 +1326,12 @@ func report_position(peer: int, position: Vector3, velocity: Vector3 = Vector3.Z
 					_push_box(open_id, open_box)   # what the others put in or took out while it was away: its open window shows the truth again
 
 		_note_jump(peer, velocity)
-		_peer_move[peer] = [velocity if velocity.is_finite() else Vector3.ZERO, Time.get_ticks_msec()]
+		_peer_move[peer] = [velocity if velocity.is_finite() else Vector3.ZERO, SimTime.msec()]
 
 		if nearest_fresh_water.is_valid() and _drink_hint_due(peer, position):
 			_sync_goals(peer)   # the drink goal's hint names the way to water from here
 		_note_motion(peer, position)
-		var too_fast: String = _speed_watch.note(peer, position, Time.get_ticks_msec(), _admin_mode_on.has(peer))   # watched only (speed_watch.gd)
+		var too_fast: String = _speed_watch.note(peer, position, SimTime.msec(), _admin_mode_on.has(peer))   # watched only (speed_watch.gd)
 
 		if too_fast != "":
 			print(too_fast)
@@ -1339,7 +1339,7 @@ func report_position(peer: int, position: Vector3, velocity: Vector3 = Vector3.Z
 		_carts.follow(peer)   # the cart this player pulls comes after them (nothing for anyone else)
 		_rafts.follow(peer)   # a captain moved far from the tiller (a jump) lets go
 		_note_road_trip(peer, position)
-		var now: int = Time.get_ticks_msec()
+		var now: int = SimTime.msec()
 		_note_zone(peer, position)
 
 		if _resume_to.has(peer):
@@ -1378,7 +1378,7 @@ func _note_zone(peer: int, position: Vector3) -> void:
 	if not zone_at.is_valid() or not send_zone.is_valid():
 		return
 
-	var now: int = int(zone_clock.call()) if zone_clock.is_valid() else Time.get_ticks_msec()
+	var now: int = int(zone_clock.call()) if zone_clock.is_valid() else SimTime.msec()
 
 	if _zone_checked.has(peer) and now - int(_zone_checked[peer]) < ZONE_EVERY_MSEC:
 		return
@@ -2087,7 +2087,7 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 	elif kind == Net.ACT_FALL:
 		_fall(peer, a)
 	elif kind == Net.ACT_CRAFT_QUEUE or kind == Net.ACT_CRAFT_CANCEL:
-		var now: int = Time.get_ticks_msec()
+		var now: int = SimTime.msec()
 
 		if now - int(_last_queue_act.get(peer, -100000)) >= QUEUE_ACT_GAP_MS:
 			_last_queue_act[peer] = now
@@ -2252,7 +2252,7 @@ func tick(delta: float) -> void:
 	var t0: int = Time.get_ticks_usec()
 
 	if park_quiet_players:
-		_park_quiet(Time.get_ticks_msec())
+		_park_quiet(SimTime.msec())
 	_slow_parts = []
 	_slow_prev_usec = t0
 	_throttle_mark = -1   # set by this tick's first scatter cell when a CPU quota holds the server (the slow lines)
@@ -3286,7 +3286,7 @@ func gather(peer: int, species_name: String, kind: String, flora_key: String, fl
 	if not _peer_pos.has(peer) or _peer_pos[peer].distance_to(plant_position) > Interact.server_reach_m():
 		return false
 
-	var now_ms: int = Time.get_ticks_msec()
+	var now_ms: int = SimTime.msec()
 
 	if swath_mult <= 0.0 and now_ms - int(_last_gather.get(peer, -100000)) < gather_pace_ms:
 		return false   # a swing cuts its whole circle at once; the hand pace is for E
@@ -3731,7 +3731,7 @@ func practice(peer: int, action_name: String, difficulty: float = 1.0, own_coold
 		return 0.0
 
 	var system: Dictionary = _skills_cfg.get("system", {})
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 	var last: Dictionary = _last_practice.get(peer, {})
 
 	var gate: String = skill + ":" + action_name if own_cooldown else skill   # own_cooldown: the action keeps its own (a sign spotted beside a trail-following look)
@@ -3839,7 +3839,7 @@ func _sync_skills(peer: int, force: bool) -> void:
 	if not send_skills.is_valid() or not _characters.has(_peer_key.get(peer, "")):
 		return
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if not force and now < int(_skills_send_in.get(peer, 0)):
 		return
@@ -3904,7 +3904,7 @@ var _refusal_said: Dictionary = {}   # peer -> {words: msec last said}
 
 
 func _reject_said(peer: int, reason: int, words: String) -> void:
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 	var said: Dictionary = _refusal_said.get(peer, {})
 
 	if swath_mult <= 0.0 and now - int(said.get(words, -HANDS_FULL_SAY_GAP_MS)) >= HANDS_FULL_SAY_GAP_MS:   # a swath swing says nothing (_say), so it starts no gap
@@ -4724,7 +4724,7 @@ func _strike(peer: int, inv, slot: int, direction: Vector3) -> void:
 	if _is_broken(inv, slot):
 		return
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - int(_last_strike.get(peer, -100000)) < float(entry.get("recover_ms", STRIKE_COOLDOWN_MS)):   # a greatsword recovers slower than a shortsword
 		return
@@ -4818,7 +4818,7 @@ func _sweep(peer: int, inv, slot: int, direction: Vector3) -> void:
 	if str(entry.get("weapon_class", "")) != "sword" or not (sweep_hit.is_valid() or hit_animal.is_valid()):
 		return
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - int(_last_strike.get(peer, -100000)) < int(entry.get("recover_ms", STRIKE_COOLDOWN_MS)):
 		return
@@ -4901,7 +4901,7 @@ func _parry_share(peer: int, from: Vector3) -> float:
 		practice(peer, "rapier_master_move")
 		mult = skill_effect_mult(peer, "rapier_parry_move")
 
-	if Time.get_ticks_msec() - int(_block_since.get(peer, -100000)) <= PARRY_WINDOW_MS and LuckScript.chance(float(parry_roll.call()), minf(PARRY_CHANCE * mult, PARRY_CHANCE_MAX), luck_of(peer), _luck_strength()):   # the parrying player's luck (job 77: luck applies to all rolls)
+	if SimTime.msec() - int(_block_since.get(peer, -100000)) <= PARRY_WINDOW_MS and LuckScript.chance(float(parry_roll.call()), minf(PARRY_CHANCE * mult, PARRY_CHANCE_MAX), luck_of(peer), _luck_strength()):   # the parrying player's luck (job 77: luck applies to all rolls)
 		return 1.0
 
 	return minf(PARRY_SHARE * mult, PARRY_MAX)
@@ -4937,7 +4937,7 @@ static func _blow_action(id: String, entry: Dictionary) -> String:
 # Hand to hand skill factor (skills.json action punch), at the animal in front within its reach; one that lands trains the skill. PROVISIONAL.
 func _punch(peer: int, direction: Vector3) -> void:
 	var row: Dictionary = _melee_cfg.get("bare_hand", {})
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - int(_last_strike.get(peer, -100000)) < float(row.get("recover_ms", STRIKE_COOLDOWN_MS)):
 		return
@@ -5174,7 +5174,7 @@ func _process_carcass(peer: int, inv, id: int, held_slot: int) -> void:   # held
 	if _peer_pos[peer].distance_to(it["pos"]) > CARCASS_REACH_M:
 		return
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - int(_last_process.get(peer, -100000)) < PROCESS_COOLDOWN_MS:
 		return
@@ -5227,7 +5227,7 @@ func _throw(peer: int, inv, slot: int, direction: Vector3) -> void:
 	if slot < 0 or slot >= inv.slot_count or inv.numbers[slot] == 0 or not _peer_pos.has(peer) or direction.length() < 0.1:
 		return
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - int(_last_throw.get(peer, -100000)) < THROW_COOLDOWN_MS:
 		return
@@ -5284,7 +5284,7 @@ func _shoot(peer: int, inv, slot: int, draw_ms: int, direction: Vector3, loaded:
 
 	var bow_id: String = table.id_of(inv.numbers[slot])
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - int(_last_shot.get(peer, -100000)) < float(BowAim.pace_ms(_bow.cfg, bow_id)):
 		var wait_line: String = BowAim.say(_bow.cfg, bow_id, "say_not_spanned")   # a crossbow says it is not spanned yet; a bow stays silent
@@ -5337,7 +5337,7 @@ func _flame_near(at: Vector3, reach: float) -> bool:
 		if (row[0] as Vector3).distance_to(at) <= reach:
 			return true
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	for peer in _torch_seen:
 		if now - int(_torch_seen[peer]) <= TORCH_REPORT_MS and _peer_pos.has(peer) and (_peer_pos[peer] as Vector3).distance_to(at) <= reach:
@@ -6270,7 +6270,7 @@ func _push_log(peer: int, id: int, sprint: bool, heading_deg: float, share: floa
 	if not _free_log(it) or not _peer_pos.has(peer) or (_peer_pos[peer] as Vector3).distance_to(at) > float(push.get("reach_m", 2.5)):
 		return
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - int(_push_last.get(peer, -100000)) < int(float(push.get("push_s", 0.1)) * 500.0):
 		return   # faster than a client sends them: not counted
@@ -6430,7 +6430,7 @@ func _dig(peer: int, inv, at: Vector3, held_slot: int) -> void:
 		_reject_tool(peer, "a shovel")
 		return
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 	var reach: float = _shovel_reach(inv, shovel)
 
 	if float(now - int(_last_dig.get(peer, -100000))) < float(DIG_COOLDOWN_MS) * reach:
@@ -6701,7 +6701,7 @@ func _fill(peer: int, inv, at: Vector3, held_slot: int) -> void:
 		_reject_tool(peer, "a shovel")
 		return
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if float(now - int(_last_dig.get(peer, -100000))) < float(DIG_COOLDOWN_MS) * _shovel_reach(inv, shovel):
 		return
@@ -6811,7 +6811,7 @@ func _hoe_ready(peer: int, inv, at: Vector3, held_slot: int) -> int:
 		_reject_tool(peer, "a hoe")
 		return -1
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - int(_last_dig.get(peer, -100000)) < HOE_COOLDOWN_MS:
 		return -1
@@ -7134,7 +7134,7 @@ static func _level_soil_units(depth: float, sphere: float) -> int:
 # built piece a little below the feet; over a foundation or floor a little below its top, even where ground pokes up through it and the feet stand on that
 # ground. Feet above the ground with no piece under them (a jump, a log) use the ground under them. NAN where not loaded.
 func _level_target(peer: int, feet: Vector3, near: Array) -> float:
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 	var held: Array = _level_hold.get(peer, [])
 
 	if held.size() == 3 and now - int(held[1]) <= LEVEL_HOLD_MS and Vector2(feet.x - held[2].x, feet.z - held[2].z).length() <= LEVEL_HOLD_MOVE_M:
@@ -8362,7 +8362,7 @@ func _crew_lay_cells(lo: Vector2i, hi: Vector2i, cell_m: float) -> bool:
 
 	for cx in range(lo.x, hi.x + 1):
 		for cz in range(lo.y, hi.y + 1):
-			_crew_cells[Vector2i(cx, cz)] = Time.get_ticks_msec()
+			_crew_cells[Vector2i(cx, cz)] = SimTime.msec()
 
 			if not _cells_done.has(Vector2i(cx, cz)):
 				missing.append(Vector2i(cx, cz))
@@ -10538,7 +10538,7 @@ func _pick_litter(peer: int, inv, at: Vector3) -> void:
 	if not at.is_finite() or not _peer_pos.has(peer) or _peer_pos[peer].distance_to(at) > Interact.server_reach_m():
 		return
 
-	var now_ms: int = Time.get_ticks_msec()
+	var now_ms: int = SimTime.msec()
 
 	if now_ms - int(_last_gather.get(peer, -100000)) < gather_pace_ms:
 		return
@@ -10686,7 +10686,7 @@ func _mine(peer: int, inv, at: Vector3, held_slot: int, struck_nothing: bool = f
 	if tool < 0:
 		tool = _held_tool(inv, held_slot, "axe")
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if tool < 0:
 		if now - int(_last_mine.get(peer, -100000)) >= HANDS_FULL_SAY_GAP_MS and _say_hands_full(peer, inv):   # a swing a tick would say it every time: once in a while
@@ -11350,9 +11350,9 @@ const GHOST_ROWS_MS := 1000
 func _water_ghost_spot(def: Dictionary, at: Vector3, yaw_deg: int) -> Array:
 	var kit_id: String = str(def.get("kit", ""))
 
-	if Time.get_ticks_msec() - _ghost_rows_msec >= GHOST_ROWS_MS:
+	if SimTime.msec() - _ghost_rows_msec >= GHOST_ROWS_MS:
 		_ghost_rows = _foundation_rows()
-		_ghost_rows_msec = Time.get_ticks_msec()
+		_ghost_rows_msec = SimTime.msec()
 
 	var on_grid: Array = PlacementRules.snap(_structures_cfg, kit_id, at, yaw_deg, _ghost_rows, 0)
 	var spot: Vector3 = on_grid[0]
@@ -14957,7 +14957,7 @@ func _scatter_around_players() -> void:
 				far = false
 				break
 
-		if not far or Time.get_ticks_msec() - int(_crew_cells.get(cell, -CREW_CELL_KEEP_MS)) < CREW_CELL_KEEP_MS:
+		if not far or SimTime.msec() - int(_crew_cells.get(cell, -CREW_CELL_KEEP_MS)) < CREW_CELL_KEEP_MS:
 			continue   # near a player, or a town miner's cell (crew_mine)
 
 		_crew_cells.erase(cell)
@@ -17141,7 +17141,7 @@ func _hit_boulder(peer: int, inv, id: int, held_slot: int, chunk: int = -1) -> v
 	elif int(it["count"]) <= 0:
 		return   # the rock itself is broken up; only its broken rock is left
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - int(_last_hit.get(peer, -100000)) < HIT_COOLDOWN_MS:
 		return
@@ -17766,7 +17766,7 @@ func _hit(peer: int, inv, tree_id: int, chunk: Vector2i, held_slot: int) -> void
 	if not _peer_pos.has(peer) or not tree_info.is_valid() or not cut_tree.is_valid():
 		return
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - int(_last_hit.get(peer, -100000)) < HIT_COOLDOWN_MS:
 		return
@@ -18205,7 +18205,7 @@ func _rake(peer: int, inv, slot: int, at: Vector3) -> int:
 		return 0
 
 	var cfg: Dictionary = _drops.get("rake", {})
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if _rake_at.has(peer) and now - int(_rake_at[peer]) < int(cfg.get("gap_ms", 800)):
 		return 0
@@ -18247,7 +18247,7 @@ func _animal_call(peer: int, inv, slot: int) -> int:
 	if hand < 0 or not _peer_pos.has(peer):
 		return 0
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 	var recent: Array = (_calls_at.get(peer, []) as Array).filter(func(t): return now - int(t) < CALL_WINDOW_MS)
 
 	if not recent.is_empty() and now - int(recent[-1]) < CALL_GAP_MS:
@@ -18441,7 +18441,7 @@ func _wear_tool(peer: int, inv, tool_class: String, use: String = "") -> void:
 # as much as a hit (BUGLIST-001 BUG-001).
 func _note_work(peer: int, tool_class: String) -> void:
 	var work_cfg: Dictionary = _exertion_cfg.get("tool_effort", {})
-	_work_until[peer] = Time.get_ticks_msec() + int(float(_exertion_cfg.get("work_s", 2.5)) * 1000.0)
+	_work_until[peer] = SimTime.msec() + int(float(_exertion_cfg.get("work_s", 2.5)) * 1000.0)
 	_work_level[peer] = float(work_cfg.get(tool_class, work_cfg.get("default", 0.6)))
 
 
@@ -18898,7 +18898,7 @@ func _rot(delta: float) -> void:
 				_maybe_sapling(rotted, float(rotted["tree"]["felled_at"]) + ROT_GAME_S)
 
 	var stale: Array = []
-	var now_ms: int = Time.get_ticks_msec()
+	var now_ms: int = SimTime.msec()
 
 	for key in _chops:
 		if now_ms - int(_chops[key]["msec"]) > CHOP_RESET_MS:
@@ -19041,7 +19041,7 @@ func _chop_stump(peer: int, inv, id: int, tool: Array) -> void:   # `tool`: the 
 	if Vector2(_peer_pos[peer].x - it["pos"].x, _peer_pos[peer].z - it["pos"].z).length() > PROCESS_REACH_M + float(tree["radius"]):
 		return
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if float(now - int(_last_process.get(peer, -100000))) < float(PROCESS_COOLDOWN_MS) / _pace_factor(peer, "work_trunk"):
 		return
@@ -19522,7 +19522,7 @@ func _hit_shrub(peer: int, inv, flora_id: int, chunk: Vector2i, held_slot: int) 
 	if not _peer_pos.has(peer) or not shrub_info.is_valid() or not cut_tree.is_valid():
 		return
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - int(_last_hit.get(peer, -100000)) < HIT_COOLDOWN_MS:
 		return
@@ -20335,7 +20335,7 @@ func _cook(peer: int, inv, id: int) -> void:
 	if fire.is_empty() or not fire_is_lit(int(fire["state"])):
 		return
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if float(now - int(_last_cook.get(peer, -100000))) < float(_cooking.get("pace_ms", 1200)) / skill_effect_mult(peer, "cook"):   # Cooking roasts faster
 		return
@@ -20770,7 +20770,7 @@ func _torch_burn(peer: int, inv, slot: int) -> void:
 	if burn_s <= 0.0 or not FlameRules.can_go_out(entry) or FlameRules.is_out(entry, inv.inst_of(slot)):
 		return   # a torch that went out does not burn (or count as a flame) until it is lit again
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 	var last: int = int(_torch_seen.get(peer, now - 1000))
 	_torch_seen[peer] = now
 	inv.wear[slot] += int(round(float(clampi(now - last, 0, 2000)) / 100.0))
@@ -22960,7 +22960,7 @@ func _use_struct(peer: int, inv, id: int, choice: int = 0, held_slot: int = -1) 
 
 	if str(def.get("use", "")) == "door":
 		# A door opens and shuts: the structure turns into its other kind (structures.json "toggle"), the row's state follows.
-		var now_ms: int = Time.get_ticks_msec()
+		var now_ms: int = SimTime.msec()
 
 		if now_ms - int(_last_use.get(peer, -100000)) >= int(def.get("use_pace_ms", 400)) and _structures.has(str(def.get("toggle", ""))):
 			_last_use[peer] = now_ms
@@ -23006,7 +23006,7 @@ func _use_struct(peer: int, inv, id: int, choice: int = 0, held_slot: int = -1) 
 	if str(def.get("use", "")) != "split_log":
 		return
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if float(now - int(_last_use.get(peer, -100000))) < float(def.get("use_pace_ms", 600)) / _pace_factor(peer, "split_log"):
 		return
@@ -23071,7 +23071,7 @@ func _chop_loose_log(peer: int, inv, id: int, tool: Array) -> void:   # `tool`: 
 	if _peer_pos[peer].distance_to(it["pos"]) > PROCESS_REACH_M + 1.0:
 		return
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if float(now - int(_last_process.get(peer, -100000))) < float(PROCESS_COOLDOWN_MS):
 		return
@@ -24089,7 +24089,7 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 			var last: Array = _haul_next.get(peer, [0, -1])   # [msec of the next pull, the frame of the last pull or refusal]
 			var same_press: bool = int(last[1]) == Engine.get_process_frames()   # Take all asks for every slot in one frame: one pull, one line at most
 
-			if Time.get_ticks_msec() < int(last[0]):
+			if SimTime.msec() < int(last[0]):
 				why = "You are still hauling the net in."
 				count = 0
 			elif float(vitals_of(peer).get("energy", 100.0)) < float(haul.get("energy", 3.0)) + 5.0 or fainted_of(peer) or strain_going(peer):
@@ -24098,7 +24098,7 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 			else:
 				count = 1
 
-			_haul_next[peer] = [maxi(int(last[0]), Time.get_ticks_msec()) if count == 0 else int(last[0]), Engine.get_process_frames()]
+			_haul_next[peer] = [maxi(int(last[0]), SimTime.msec()) if count == 0 else int(last[0]), Engine.get_process_frames()]
 
 			if why != "" and not same_press:
 				_say(peer, why)
@@ -24107,8 +24107,8 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 			if hauled:   # the pull is paid only when a fish came out (a full pack takes nothing)
 				var v: Dictionary = vitals_of(peer)
 				v["energy"] = float(v.get("energy", 100.0)) - float(haul.get("energy", 3.0))
-				_haul_next[peer] = [Time.get_ticks_msec() + pull_ms, Engine.get_process_frames()]
-				_work_until[peer] = Time.get_ticks_msec() + pull_ms + 500
+				_haul_next[peer] = [SimTime.msec() + pull_ms, Engine.get_process_frames()]
+				_work_until[peer] = SimTime.msec() + pull_ms + 500
 				_work_level[peer] = 1.0
 				practice(peer, "exert")
 
@@ -24570,7 +24570,7 @@ func exertion_of(peer: int) -> float:
 func effort_of(peer: int) -> float:
 	var level: float = float(_exertion.get(peer, 0.0))
 
-	if Time.get_ticks_msec() < int(_work_until.get(peer, 0)):
+	if SimTime.msec() < int(_work_until.get(peer, 0)):
 		level = maxf(level, float(_work_level.get(peer, 0.6)))
 
 	# Vomiting and diarrhoea keep the body working at least exertion_floor (data/items/sickness.json) until the sickness fades.
@@ -24613,7 +24613,7 @@ func _carry_effort(peer: int) -> float:
 func physical_effort_of(peer: int) -> float:
 	var level: float = float(_exertion.get(peer, 0.0))
 
-	if Time.get_ticks_msec() < int(_work_until.get(peer, 0)):
+	if SimTime.msec() < int(_work_until.get(peer, 0)):
 		level = maxf(level, float(_work_level.get(peer, 0.6)))
 
 	return level + _carry_effort(peer)
@@ -24694,7 +24694,7 @@ func _set_stance(peer: int, wanted: int) -> void:
 
 	if int(_strain.get(peer, {}).get("state", 0)) < 2 and not strain_going(peer):
 		_stance[peer] = wanted
-		_stance_set_msec[peer] = Time.get_ticks_msec()
+		_stance_set_msec[peer] = SimTime.msec()
 
 		if wanted != 3:
 			_end_sleep(peer)
@@ -24783,7 +24783,7 @@ func _tea_quenches(v: Dictionary, item_id: String) -> bool:
 
 func _use_energy_aid(peer: int, inv, slot: int, v: Dictionary, aid: Dictionary, step: Dictionary) -> void:
 	var item_id: String = table.id_of(inv.numbers[slot])
-	_last_eat[peer] = Time.get_ticks_msec()
+	_last_eat[peer] = SimTime.msec()
 	inv.take_from_slot(slot, 1)
 
 	if FoodEffects.profile(item_id, _food_cfg).is_empty() or bool(step.get("fresh", false)):   # a declined question (step {}) gives no energy either
@@ -25019,7 +25019,7 @@ var _bed_deaths: Dictionary = {}    # player key -> msecs of the recent deaths t
 # A bed that keeps killing its sleeper (the danger is still there): after max_in_window deaths inside window_s the next one comes back elsewhere. Counts the death when it says yes.
 func _bed_death_allowed(key: String) -> bool:
 	var cfg: Dictionary = _bed_cfg.get("respawn", {})
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 	var window_ms: int = int(float(cfg.get("window_s", 600.0)) * 1000.0)
 	var recent: Array = (_bed_deaths.get(key, []) as Array).filter(func(t): return now - int(t) < window_ms)
 	_bed_deaths[key] = recent
@@ -25209,7 +25209,7 @@ func _bed_of(peer: int) -> int:
 		_inn_told.erase(peer)
 		return 0
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 	var entry: Dictionary = _bed_cache.get(peer, {})
 
 	if not entry.is_empty() and int(entry["id"]) != 0 and not _items.has(int(entry["id"])):
@@ -25825,7 +25825,7 @@ var _dodge_ms: Dictionary = {}   # peer -> server ms of its last dodge counted
 # out or asleep, costs nothing and counts for nothing. Returns whether it counted.
 func dodge(peer: int, way: Vector3) -> bool:
 	var cfg: Dictionary = _exertion_cfg.get("dodge", {})
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if cfg.is_empty() or not way.is_finite() or Vector2(way.x, way.z).length() < 0.1 or is_swimming(peer) or knock.down(peer) or fainted_of(peer) \
 			or strain_going(peer) or _asleep.has(peer) or int(_stance.get(peer, 0)) >= 2:
@@ -26813,7 +26813,7 @@ func _sync_breath(peer: int, tenths: int) -> void:
 # grid cells round the player that the last full sync filed and the ids made since (_ids_near; it walked every world item, per player, every
 # second: audit 18 Nov 2026 finding 3). Before the first sync there is no grid: every item, as before.
 func _on_path(peer: int, position: Vector3) -> bool:
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 	var cached: Array = _on_path_cache.get(peer, [])
 
 	if not cached.is_empty() and now - int(cached[0]) < 1000:
@@ -26963,7 +26963,7 @@ func _on_snow(peer: int, position: Vector3) -> bool:
 
 
 func _note_motion(peer: int, position: Vector3) -> void:
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 	var last: Array = _motion.get(peer, [])
 
 	if not last.is_empty() and now > int(last[1]):
@@ -27351,7 +27351,7 @@ func _think_missing(peer: int, number: int) -> void:
 
 	var line: String = missing_line(number)
 	var last: Array = _missing_said.get(peer, ["", -MISSING_GAP_MS])
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if line == str(last[0]) and now - int(last[1]) < MISSING_GAP_MS:
 		return
@@ -27433,7 +27433,7 @@ var _voice_at: Dictionary = {}           # peer -> s the last thought went out
 
 
 func _guide_now() -> float:
-	return float(guide_clock.call()) if guide_clock.is_valid() else float(Time.get_ticks_msec()) / 1000.0
+	return float(guide_clock.call()) if guide_clock.is_valid() else float(SimTime.msec()) / 1000.0
 
 
 # Once a second per player, beside the hints (_slow_tick). True when it spoke.
@@ -28183,7 +28183,7 @@ func _sync_sick(peer: int, force: bool) -> void:
 # scanning every world record per player); anywhere else the scan is live.
 func _lit_fires() -> Array:
 	var found: Array = []
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	for peer in _torch_seen:      # a bearer of a burning torch keeps wolves off like a small fire
 		if now - int(_torch_seen[peer]) <= TORCH_REPORT_MS and _peer_pos.has(peer):
@@ -28203,7 +28203,7 @@ func _lit_fires() -> Array:
 # 23 Nov 2026).
 func fire_spots() -> Array:
 	var spots: Array = []
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	for peer in _torch_seen:
 		if now - int(_torch_seen[peer]) <= TORCH_REPORT_MS and _peer_pos.has(peer):
@@ -28492,7 +28492,7 @@ var _walled_cache: Dictionary = {}   # peer -> [ticks ms, position, walled, rows
 
 
 func _walled_in(peer: int, pos: Vector3) -> bool:
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 	var kept: Array = _walled_cache.get(peer, [])
 
 	if not kept.is_empty() and now - int(kept[0]) < WALLED_KEEP_MS and (kept[1] as Vector3).distance_to(pos) < WALLED_MOVE_M:
@@ -29421,7 +29421,7 @@ func stars_read(peer: int) -> bool:
 
 
 func _stuck_rescue(peer: int, at: Vector3) -> void:
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if not _peer_pos.has(peer) or not at.is_finite() or (_peer_pos[peer] as Vector3).distance_to(at) > STUCK_REACH_M or not cave_rescue.is_valid() or not send_died.is_valid():
 		return
@@ -29470,7 +29470,7 @@ var _trail: Dictionary = {}         # peer -> Array of [msec, Vector3], oldest f
 
 
 func _note_trail(peer: int, at: Vector3) -> void:
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 	var rows: Array = _trail.get(peer, [])
 
 	if not rows.is_empty() and now - int(rows[-1][0]) < TRAIL_EVERY_MS:
@@ -29942,7 +29942,7 @@ const REMAINS_CAVE_DROP_M := 3.0   # remains in a cave fall at most this far to 
 func _fall(peer: int, centimetres: int) -> void:
 	var cfg: Dictionary = _vitals_cfg.get("fall", {})
 	var v: Dictionary = vitals_of(peer)
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if cfg.is_empty() or v.is_empty() or now - int(_last_fall.get(peer, -100000)) < 2000 or respawn_safe(peer):
 		return
@@ -30222,7 +30222,7 @@ func _cactus_tick(peer: int, v: Dictionary, spent: float) -> void:
 
 	var at: Vector3 = _peer_pos[peer]
 	var seen: Array = _cactus_seen.get(peer, [])
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if seen.is_empty() or now - int(seen[0]) >= CACTUS_KEEP_MS or (seen[1] as Vector3).distance_to(at) > CACTUS_MOVE_M:
 		seen = [now, at, bool(flora_near.call(cfg.get("cactus", []), at, float(cfg.get("cactus_m", 1.0))))]
@@ -30604,7 +30604,7 @@ func _smithy_burn(id: int, spent: float) -> bool:
 			if not _busy_ms.has(id):
 				_dirty = true
 
-			_busy_ms[id] = Time.get_ticks_msec()
+			_busy_ms[id] = SimTime.msec()
 
 		return true
 
@@ -30633,7 +30633,7 @@ func _smithy_burn(id: int, spent: float) -> bool:
 	if not _busy_ms.has(id):
 		_dirty = true   # the flare: its row goes out again
 
-	_busy_ms[id] = Time.get_ticks_msec()
+	_busy_ms[id] = SimTime.msec()
 	return true
 
 
@@ -30642,7 +30642,7 @@ var _busy_ms: Dictionary = {}   # smithy or sawmill world id -> ticks msec of th
 
 # The smithies no craft worked for BUSY_HOLD_MS go back to their idle coals.
 func _settle_busy() -> void:
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	for id in _busy_ms.keys():
 		if not _items.has(id) or now - int(_busy_ms[id]) > BUSY_HOLD_MS:
@@ -30949,7 +30949,7 @@ func _fish(peer: int, inv, slot: int, at: Vector3 = Vector3.ZERO) -> void:
 	if str(entry.get("tool_class", "")) != "rod":
 		return
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 	var state: Dictionary = _fishing.get(peer, {})
 
 	if not state.is_empty():
@@ -31017,7 +31017,7 @@ func _net_cast(peer: int, inv, slot: int, cancel: bool, at: Vector3) -> void:
 		return
 
 	var pos: Vector3 = _peer_pos[peer]
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - int(_last_fish.get(peer, -100000)) < int(float(_fishing_data().get("cooldown_s", 2.0)) * 1000.0):
 		return
@@ -31132,7 +31132,7 @@ func _spear_fish(peer: int, inv, slot: int, at: Vector3, fishing: Dictionary, fi
 	if cfg.is_empty() or not water_near.is_valid() or Vector2(at.x - pos.x, at.z - pos.z).length() > float(cfg.get("reach_m", 3.0)) or not bool(water_near.call(at, 0.0)) or bool(_swimming.get(peer, false)):
 		return
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - int(_last_fish.get(peer, -100000)) < int(float(cfg.get("cooldown_s", 1.2)) * 1000.0):
 		return
@@ -31254,7 +31254,7 @@ func _cut_hole(peer: int, inv, slot: int) -> void:
 
 		return
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 	var row: Array = _hole_blows.get(peer, [0, -100000])
 
 	if now - int(row[1]) < int(float(cfg.get("blow_gap_s", 0.8)) * 1000.0):
@@ -31419,7 +31419,7 @@ func _take_hive(peer: int, inv, id: int) -> void:
 	if not (torch_burning(peer) and int(_flame_item.get(peer, 0)) == table.number_of("bee_smoker")):
 		if not _swarm_from(it["pos"]) and swarm_out.is_valid():   # one swarm at a time out of a hive
 			swarm_out.call(it["pos"], peer, it["pos"])
-			_hive_swarms[id] = Time.get_ticks_msec()
+			_hive_swarms[id] = SimTime.msec()
 
 		_say(peer, "The bees boil out of the hive! Smoke them first with a lit Bee smoker.")
 		_reject(peer, 0)
@@ -31444,7 +31444,7 @@ const HIVE_SWARM_MS := 30000
 
 func _swarm_from(at: Vector3) -> bool:
 	for id in _hive_swarms.keys():
-		if Time.get_ticks_msec() - int(_hive_swarms[id]) > HIVE_SWARM_MS:
+		if SimTime.msec() - int(_hive_swarms[id]) > HIVE_SWARM_MS:
 			_hive_swarms.erase(id)
 		elif _items.has(id) and (_items[id]["pos"] as Vector3).distance_to(at) < 0.5:
 			return true
@@ -31905,7 +31905,7 @@ func _fish_tick() -> void:
 	if _fishing.is_empty():
 		return
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 	var cfg: Dictionary = _fishing_data()
 
 	for peer in _fishing.keys():
@@ -32014,7 +32014,7 @@ func pack_snowball(peer: int, inv) -> bool:
 	if not _peer_pos.has(peer) or inv == null:
 		return false
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - int(_snow_packed.get(peer, -100000)) < SNOWBALL_PACK_MS:
 		return false   # packing takes a moment
@@ -32067,7 +32067,7 @@ func _snowball_name(peer: int) -> String:
 
 # Each 10 s: snowballs packed more than SNOWBALL_MELT_MS ago melt where the player feels 0 C or more (a rejoin has no pack time: melted).
 func _melt_snowballs() -> void:
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now < _snow_melt_next:
 		return
@@ -33234,7 +33234,7 @@ func _toggle_pump(peer: int, id: int) -> void:
 # E on a Sluice or Tap (plumbing PR 2): it turns into its other kind (structures.json "toggle", the doors' pattern, so the look follows the row's
 # state with no new message) and its piece in the network opens or shuts.
 func _toggle_water_gate(peer: int, id: int, def: Dictionary) -> void:
-	var now_ms: int = Time.get_ticks_msec()
+	var now_ms: int = SimTime.msec()
 	var other: String = str(def.get("toggle", ""))
 
 	if now_ms - int(_last_use.get(peer, -100000)) < int(def.get("use_pace_ms", 400)) or not _structures.has(other):
@@ -33290,7 +33290,7 @@ func _pump_tick(spent: float) -> void:
 			continue
 
 		var piece: Dictionary = _water.pieces[id]
-		_work_until[peer] = Time.get_ticks_msec() + int(maxf(spent, SLOW_TICK_S) * 1000.0) + 500
+		_work_until[peer] = SimTime.msec() + int(maxf(spent, SLOW_TICK_S) * 1000.0) + 500
 		_work_level[peer] = float(piece.get("effort", 0.7))
 
 		var drawn_l: float = 0.0
@@ -33731,7 +33731,7 @@ func pipe_lay(peer: int, slot: int, from: Vector3, to: Vector3) -> void:
 	if inv == null or not _peer_pos.has(peer) or slot < 0 or slot >= inv.slot_count or inv.numbers[slot] == 0 or not from.is_finite() or not to.is_finite():
 		return
 
-	var now_ms: int = Time.get_ticks_msec()
+	var now_ms: int = SimTime.msec()
 
 	if now_ms - int(_pipe_lay_msec.get(peer, -100000)) < PIPE_LAY_PACE_MS:
 		return
@@ -33997,7 +33997,7 @@ func _drink_at_tap(peer: int, inv, id: int) -> void:
 		return
 
 	var thirst: Dictionary = _vitals_cfg.get("thirst", {})
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - int(_last_drink.get(peer, -100000)) < int(thirst.get("drink_pace_ms", 900)):
 		return
@@ -34375,7 +34375,7 @@ func till_garden(peer: int, inv, at: Vector3, held_slot: int, yaw_deg: int, size
 		return false
 
 	var check: bool = size >= 10000000
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if check:
 		var big: bool = maxi(FarmRules.side_of(floori(float(size % 10000) / 100.0)), FarmRules.side_of(size % 100)) > FarmRules.BLOCK_SIDE
@@ -34405,7 +34405,7 @@ func till_garden(peer: int, inv, at: Vector3, held_slot: int, yaw_deg: int, size
 		if old_beds > 0:
 			_say(peer, "The old garden there is taken up (%d %s), with what grew on it." % [old_beds, "bed" if old_beds == 1 else "beds"])
 
-	plan["give_up_ms"] = Time.get_ticks_msec() + GARDEN_GIVE_UP_MS
+	plan["give_up_ms"] = SimTime.msec() + GARDEN_GIVE_UP_MS
 	plan["speed"] = _hoe_speed(inv, _held_tool(inv, int(plan["slot"]), "hoe"))   # the pace of the hoe that took the job on, kept if it is put away
 	_garden_jobs[peer] = plan
 	_hoe_verdict(peer, Net.ACT_TILL_GARDEN, size % 10000000, at, 2, "")
@@ -34472,8 +34472,8 @@ func _till_plan(peer: int, inv, at: Vector3, held_slot: int, yaw_deg: int, code:
 	if _garden_jobs.has(peer):
 		return {"why": "Still working the last garden."}
 
-	if mode == TILL_GARDEN and Time.get_ticks_msec() < int(_garden_ready_ms.get(peer, 0)):
-		return {"why": "The next garden grid is ready in %d s." % ceili(float(int(_garden_ready_ms[peer]) - Time.get_ticks_msec()) / 1000.0)}
+	if mode == TILL_GARDEN and SimTime.msec() < int(_garden_ready_ms.get(peer, 0)):
+		return {"why": "The next garden grid is ready in %d s." % ceili(float(int(_garden_ready_ms[peer]) - SimTime.msec()) / 1000.0)}
 
 	var sides: Vector2i = FarmRules.garden_sides(FarmRules.side_of(floori(float(code % 10000) / 100.0)), FarmRules.side_of(code % 100))
 	var w: int = SOIL_PATCH_BEDS if mode == TILL_SOIL else sides.x
@@ -34864,7 +34864,7 @@ func _near_trunk(trunks: Array, flat: Vector2, gap: float) -> bool:
 
 # Every slow tick: each foundation's levelling takes its step. It stops when the ground is level, the foundation is gone, or the ground takes no more.
 func _foundation_levels_tick() -> void:
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	for id in _foundation_levels.keys().slice(0, FOUNDATION_JOBS_A_TICK):
 		var job: Dictionary = _foundation_levels[id]
@@ -34893,7 +34893,7 @@ func _foundation_levels_tick() -> void:
 # Every slow tick: each garden job takes one step when it is due: the ground first, then the beds. It finishes whatever the player holds (the area was
 # checked when it was taken on); it is dropped only when the player leaves the game.
 func _garden_jobs_tick() -> void:
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	for peer in _garden_jobs.keys():
 		var job: Dictionary = _garden_jobs[peer]
@@ -35057,7 +35057,7 @@ func plant_grid(peer: int, inv, held_slot: int, number: int, code: int, at: Vect
 		return 0
 
 	var check: bool = code >= 10000000
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if check:
 		var big: bool = maxi(FarmRules.side_of(floori(float(code % 10000) / 100.0)), FarmRules.side_of(code % 100)) > FarmRules.BLOCK_SIDE
@@ -35695,7 +35695,7 @@ func swath_swing(peer: int, held_slot: int) -> Dictionary:
 
 	var cfg: Dictionary = _drops.get("swath", {})
 	var tool_cfg: Dictionary = cfg.get("tool_" + tool_class, {})
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - int(_swath_ms.get(peer, -100000)) < int(tool_cfg.get("swing_ms", 600)):
 		return {}
@@ -35866,7 +35866,7 @@ func comfort_at(peer: int, force: bool = false) -> Dictionary:
 	if cfg.is_empty() or not _peer_pos.has(peer):
 		return out
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 	var cached: Dictionary = _comfort_cache.get(peer, {})
 
 	if not force and not cached.is_empty() and now - int(cached["at"]) < int(float(cfg.get("recheck_s", 1.5)) * 1000.0):
@@ -36065,7 +36065,7 @@ func _night_skip_check() -> void:
 			all = false
 			break
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if not all:
 		_all_asleep = false
@@ -36400,7 +36400,7 @@ const COMFORT_TIP_S := 1.5
 
 
 func _comfort_tick(_spent: float = 0.0) -> void:
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	for peer in _peer_key.keys():
 		_sync_food(peer, false)
@@ -38146,7 +38146,7 @@ func _send_stock(peer: int, poll: bool = false, building: bool = false, hammer_p
 	if not send_craft_stock.is_valid() or not _peer_pos.has(peer):
 		return
 
-	var now_ms: int = Time.get_ticks_msec()
+	var now_ms: int = SimTime.msec()
 
 	if poll and now_ms - int(_stock_poll_ms.get(peer, -STOCK_POLL_MS)) < STOCK_POLL_MS:
 		return
@@ -38925,7 +38925,7 @@ const AUTOLOAD_M := 30.0
 const AUTOLOAD_EVERY_S := 600.0       # the standing autoload's round, real seconds (Dave: "every 10 minutes or something")
 const AUTOLOAD_PRESS_MS := 250        # a player's presses are answered at most this often (each is one scan of the ground near the container)
 var _autoload_in: float = AUTOLOAD_EVERY_S
-var _autoload_pressed: Dictionary = {}   # peer -> Time.get_ticks_msec() of their last answered press
+var _autoload_pressed: Dictionary = {}   # peer -> SimTime.msec() of their last answered press
 var send_autoload_info: Callable         # (peer, world id, item number or 0): the open container's standing autoload (protocol 139)
 
 
@@ -38940,7 +38940,7 @@ func _autoload_takes_from(it: Dictionary) -> bool:
 
 
 func _autoload(peer: int, id: int, number: int, keep: bool) -> void:
-	var now_ms: int = Time.get_ticks_msec()
+	var now_ms: int = SimTime.msec()
 
 	if now_ms - int(_autoload_pressed.get(peer, -AUTOLOAD_PRESS_MS)) < AUTOLOAD_PRESS_MS:
 		return
@@ -39408,7 +39408,7 @@ var _variant_seen: Dictionary = {}   # peer -> [ms, recipe number, variant, allo
 
 # Is the variant still allowed beside this player (craft_variants), worked out at most once a second per player for the craft queue.
 func _variant_here(peer: int, recipe: Dictionary, variant: int) -> bool:
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 	var seen: Array = _variant_seen.get(peer, [])
 
 	if seen.is_empty() or now - int(seen[0]) >= VARIANT_CHECK_MS or int(seen[1]) != int(recipe.get("number", -1)) or int(seen[2]) != variant:
@@ -39918,7 +39918,7 @@ func _craft_tick(spent: float) -> void:
 			if _run_one_behind(peer, queue):
 				continue   # a craft that can be made here goes first; the waiting one keeps its place and its time
 
-			var speak: bool = Time.get_ticks_msec() - int(_station_said.get(peer, -100000)) > 8000
+			var speak: bool = SimTime.msec() - int(_station_said.get(peer, -100000)) > 8000
 
 			if speak or not queue.has("wait"):   # the true reason at once (no stand-in), then again with each notice; the scans are not run every tick
 				var why: int = CRAFT_WAIT_AWAY
@@ -39944,7 +39944,7 @@ func _craft_tick(spent: float) -> void:
 				_set_wait(peer, queue, why)
 
 				if speak:
-					_station_said[peer] = Time.get_ticks_msec()
+					_station_said[peer] = SimTime.msec()
 					_say(peer, line)
 
 			continue
@@ -39953,8 +39953,8 @@ func _craft_tick(spent: float) -> void:
 
 		# A Tempered or +1/+2 craft runs only beside the stations that allow it; walk away and it waits, as for a station.
 		if variant != 0 and not free_entry and not _variant_here(peer, recipe, variant):
-			if Time.get_ticks_msec() - int(_station_said.get(peer, -100000)) > 8000:
-				_station_said[peer] = Time.get_ticks_msec()
+			if SimTime.msec() - int(_station_said.get(peer, -100000)) > 8000:
+				_station_said[peer] = SimTime.msec()
 				_say(peer, "Your %s %s waits: go back to the smithy that makes it" % [SmithingRules.label(variant), str(recipe.get("name", "craft"))])
 
 			_set_wait(peer, queue, CRAFT_WAIT_AWAY)
@@ -39987,8 +39987,8 @@ func _craft_tick(spent: float) -> void:
 
 		# A sealed batch done while its room was filled meanwhile waits, finished, until there is space again (never onto the ground).
 		if float(recipe.get("ready_age", 0.0)) > 0.0 and _batch_room(peer, int(recipe["gives"][0])) < int(recipe["gives"][1]) * int(head[1]):
-			if Time.get_ticks_msec() - int(_station_said.get(peer, -100000)) > 8000:
-				_station_said[peer] = Time.get_ticks_msec()
+			if SimTime.msec() - int(_station_said.get(peer, -100000)) > 8000:
+				_station_said[peer] = SimTime.msec()
 				_say(peer, "Your %s batch waits: make room in your pack or a chest nearby" % str(recipe.get("name", "")).to_lower())
 
 			_set_wait(peer, queue, CRAFT_WAIT_ROOM)
@@ -40007,8 +40007,8 @@ func _craft_tick(spent: float) -> void:
 		var store_id: int = -1 if float(recipe.get("ready_age", 0.0)) > 0.0 else _craft_store(peer, at_station, free_entry)
 
 		if store_id >= 0 and _out_room(_items[store_id], made_n, made_inst, made_age) < made_count:
-			if Time.get_ticks_msec() - int(_station_said.get(peer, -100000)) > 8000:
-				_station_said[peer] = Time.get_ticks_msec()
+			if SimTime.msec() - int(_station_said.get(peer, -100000)) > 8000:
+				_station_said[peer] = SimTime.msec()
 				_say(peer, "Your %s waits: the %s is full. Take something out of it." % [str(recipe.get("name", "craft")), table.sentence_name(int(_items[store_id]["number"]))])
 
 			_set_wait(peer, queue, CRAFT_WAIT_ROOM)
@@ -40621,7 +40621,7 @@ func _container_cap(number: int) -> int:
 # Use on a water container: one mouthful (thirst.drink_ml) out of what it holds.
 func _drink_from_container(peer: int, inv, slot: int, v: Dictionary) -> void:
 	var thirst: Dictionary = _vitals_cfg.get("thirst", {})
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - int(_last_drink.get(peer, -100000)) < int(thirst.get("drink_pace_ms", 900)):
 		return
@@ -40659,7 +40659,7 @@ func _eat(peer: int, inv, slot: int, choice: int = 0, platter: int = 0) -> void:
 		_drink_from_container(peer, inv, slot, v)
 		return
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - int(_last_eat.get(peer, -100000)) < int(_vitals_cfg.get("eat_pace_ms", 800)):
 		return
@@ -41324,7 +41324,7 @@ func _drink_water(peer: int, slot: int = -1, inv = null) -> void:
 		return
 
 	var thirst: Dictionary = _vitals_cfg.get("thirst", {})
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - int(_last_drink.get(peer, -100000)) < int(thirst.get("drink_pace_ms", 900)):
 		return

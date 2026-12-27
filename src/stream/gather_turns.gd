@@ -17,7 +17,7 @@ static func my_turn(town, id: String, mark: int) -> bool:
 		_frame = -1   # the town's frame mark cleared (a server start; a test's next pass): a new round
 		_queue.clear()
 
-	var now_ms: int = Time.get_ticks_msec()
+	var now_ms: int = SimTime.msec()
 	var frame: int = Engine.get_process_frames()
 	_asked[id] = now_ms
 

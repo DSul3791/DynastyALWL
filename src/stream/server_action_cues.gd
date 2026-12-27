@@ -69,7 +69,7 @@ const LOUD_NAMES := {CUE_BLOW: "blow", CUE_CRAFT: "craft", CUE_HURT: "hurt"}   #
 var items                          # ServerItems: peer_ids, position_of, held_number, table, struct_kind_of, item_pos_of, open_store_of, store_total, body_water_of, loose_item_of, inventory_of
 var yaw_of: Callable = func(_peer: int) -> float: return 0.0      # the body's facing (server_players.gd), for a blow with no point of its own
 var send_cue: Callable             # (to peer, about peer, cue, detail, at)
-var now_ms: Callable = func() -> int: return Time.get_ticks_msec()
+var now_ms: Callable = func() -> int: return SimTime.msec()
 var sent: int = 0                  # cues sent (one per receiver), for checks
 
 var _last_ms: Dictionary = {}      # peer -> ms of its last cue

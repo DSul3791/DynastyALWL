@@ -29,7 +29,7 @@ var _last: Dictionary = {}   # peer -> msec of its last press
 
 # A press on the frame's page: choice -1 opens it, else the index of a choice on the line last shown.
 func talk(peer: int, page_id: String, choice: int) -> void:
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - int(_last.get(peer, -100000)) < PACE_MSEC:
 		return

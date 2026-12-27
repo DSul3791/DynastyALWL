@@ -1162,7 +1162,7 @@ func _ready() -> void:
 		if member != "":   # a goblin tribe member cannot be hurt (Dave's side, 19 Nov 2026): the tribe turns on the archer and the arrow flies on
 			tribes.harm(shooter, member)
 
-		var now: int = Time.get_ticks_msec()   # lag (server_items.shot_lag): the animals are taken where the shooter sees them at this moment
+		var now: int = SimTime.msec()   # lag (server_items.shot_lag): the animals are taken where the shooter sees them at this moment
 		var seen_at: int = now - int(lag[0]) if lag.size() == 2 else -1
 		var present_at: int = now - int(lag[1]) if lag.size() == 2 and int(lag[1]) >= 0 else -1
 		var found: Dictionary = animals.target_on_segment(from, to, 0.6, 0.5, seen_at, present_at, int(shooter))

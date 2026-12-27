@@ -40,7 +40,7 @@ func water_kind_at(x: float, z: float, now_msec: int = -1) -> Dictionary:
 		return {"kind": "", "depth": 0.0}
 
 	if now_msec < 0:
-		now_msec = Time.get_ticks_msec()
+		now_msec = SimTime.msec()
 
 	var step: float = float(_value("step_m", 8.0))
 	var key: Vector2i = Vector2i(int(floor(x / step)), int(floor(z / step)))
