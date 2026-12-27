@@ -2,7 +2,7 @@
 	"note": "Town NPC needs (Dave 26 Dec 2026: \"all npcs need food, shelter, socializing/companionship and a sense of purpose\"; NPC_NEEDS_PLAN 3.2, N4; src/stream/npc_needs.gd). Each need 0 to 100 (100 = met), worked out lazily from the last game time (at most clamp_h a look, so a restart never empties them). fall: points a game hour (food: work or rest; rest: awake). fill: points a game hour while asleep, eating (once a meal) or seated off shift. Bed rest is multiplied by the bed (camp bedroll, inn bed, own house). purpose: +step_points a work step, at most purpose_steps_a_day steps counted. security: the account against day_cost_copper (3 days = 100). low: the line under which a need counts double in the brain and shows in talk. Needs never hurt, kill or slow work (R-CORE-NO-DEATH reading). Thread picks.",
 	"start": {"food": 80, "rest": 80, "social": 60, "purpose": 60},
 	"fall": {"food_work": 4.0, "food_rest": 2.0, "rest_awake": 4.0, "social": 3.0, "purpose": 2.0},
-	"fill": {"meal": 60.0, "sleep": 12.0, "seat_social": 15.0, "meal_social": 10.0, "step_points": 0.1},
+	"fill": {"meal": 60.0, "sleep": 12.0, "seat_social": 15.0, "meal_social": 10.0, "step_points": 0.1, "work_h": 3.0},
 	"beds": {"camp": 1.0, "inn": 1.25, "house": 1.5},
 	"security_days": 3.0,
 	"day_cost_copper": 21,

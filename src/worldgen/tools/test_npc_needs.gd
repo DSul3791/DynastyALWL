@@ -16,6 +16,10 @@ class FakeTown:
 	var meal: String = ""
 	var inn: String = ""
 	var staff: Dictionary = {}
+	var shift: bool = false
+
+	func on_shift(_s: float, _t: Dictionary = {}) -> bool:
+		return shift
 
 	func _now() -> float:
 		return now_s
@@ -84,6 +88,13 @@ func _init() -> void:
 	n["social"] = 10.0
 	check(NpcNeeds.lowest(rec) == "social" and NpcNeeds.how_are_you(rec) == "Lonely.", "the lowest need under its line names the answer (%s)" % NpcNeeds.how_are_you(rec))
 	check(NpcNeeds.mood(rec) >= 0 and NpcNeeds.mood(rec) <= 100, "mood is the mean, 0 to 100")
+	var boss: Dictionary = {"id": "nn_tom", "town": "nn", "role": "manager", "account_copper": 200}
+	NpcNeeds.observe(town, boss, {"goal": Vector3.ZERO})
+	var bp: float = float(boss["needs"]["purpose"])
+	town.shift = true
+	_pass(town, boss, {"goal": Vector3.ZERO}, 2.0)
+	town.shift = false
+	check(float(boss["needs"]["purpose"]) > bp, "Tom on shift, walking his rounds (no work steps): purpose rises (Lane A 6908271a: it fell to 0) (%.1f -> %.1f)" % [bp, float(boss["needs"]["purpose"])])
 	# N7 friendships: two staff seated at the fire in the same looks grow liking; 60 = friends; a day apart fades it; talk names the friend.
 	var ft := FakeTown.new()
 	var corin: Dictionary = {"id": "t_c", "town": "t", "name": "Corin Ashvale", "traits": {"sociability": 60}, "account_copper": 200}
@@ -101,6 +112,13 @@ func _init() -> void:
 	var like: float = float(corin.get("known", {}).get("t_m", [0.0])[0])
 	check(like >= 60.0 and not corin.get("known", {}).has("u_x") and mira.get("known", {}).has("t_c"), "10 h seated together at the fire: friends (%.1f); staff of another town are not met" % like)
 	check(NpcNeeds.how_are_you(corin, ft).contains("Mira Thornfield"), "How are you? names his friend (%s)" % NpcNeeds.how_are_you(corin, ft))
+	corin["brain"] = {"block": "%d:evening" % (ft._day(ft.now_s) - 1), "pick": "inn"}
+	ft.inn = "built"
+	check(preload("res://src/stream/npc_friends.gd").place_of(ft, corin) == "inn", "a stale pick from last night is not used: breakfast at the inn once it stands (review 6908271a)")
+	corin["brain"] = {"block": "%d:evening" % ft._day(ft.now_s), "pick": "fire"}
+	check(preload("res://src/stream/npc_friends.gd").place_of(ft, corin) == "fire", "tonight's pick is his place")
+	ft.inn = ""
+	corin.erase("brain")
 	ft.now_s += 3.0 * 86400.0
 	NpcNeeds.observe(ft, corin, {"work": true})
 	check(float(corin["known"]["t_m"][0]) < like and float(corin["known"]["t_m"][0]) >= 10.0, "days apart: liking fades, never below 10 (%.1f)" % float(corin["known"]["t_m"][0]))

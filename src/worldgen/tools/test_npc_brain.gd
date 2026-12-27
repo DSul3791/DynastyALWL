@@ -62,5 +62,10 @@ func _init() -> void:
 	check(FreeBrain.pick(null, alone, "3:evening", "fire", 19.5) == "fire", "the same block keeps its pick (no change of mind each frame)")
 	alone["needs"]["social"] = 90.0
 	check(FreeBrain.pick(null, alone, "4:evening", "fire", 19.0) == "bed", "the next block asks again: rested company, worn out: bed")
+	var off: Dictionary = {"id": "town_1_npc10", "role": "sawyer", "account_copper": 200, "traits": {"sociability": 50}, "needs": {"food": 80.0, "rest": 10.0, "social": 70.0, "purpose": 60.0}}
+	check(FreeBrain.pick(null, off, "5:day", "inn", 10.0) == "bed", "tired on a day off: a nap")
+	off["needs"]["rest"] = 90.0
+	off["needs"]["social"] = 20.0
+	check(FreeBrain.pick(null, off, "5:day", "inn", 10.9) == "bed" and FreeBrain.pick(null, off, "5:day", "inn", 12.1) == "inn", "a day off asks again every 2 game h, not once for all daylight (review 6908271a)")
 	print("test_npc_brain: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)

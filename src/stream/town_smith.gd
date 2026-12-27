@@ -238,6 +238,10 @@ static func _smith_work(town, t: Dictionary, job: Dictionary) -> void:
 	if not needs.is_empty() and str(job.get("fetch", "")) == "":
 		job["blocked_day"] = town._day(town._now())   # nothing to make it from until Tom's next buy (not while he is out gathering sticks)
 
+		if bool(town.cfg.get("buy_in_person", true)) and int(t.get("buy_due", -1)) < town._day(town._now()):   # Tom goes for it now (Lane A 6908271a: the smith stood "no goods" 1.6 h before the buy)
+			t["buy_due"] = town._day(town._now())
+			t["buy_reserve"] = town._buy_reserve(t)
+
 	return
 
 

@@ -57,13 +57,14 @@ static func observe(town, rec: Dictionary, out: Dictionary) -> void:
 	var asleep: bool = bool(out.get("sleep", false))
 	var working: bool = bool(out.get("work", false)) and not bool(out.get("sit", false))
 	var seated: bool = bool(out.get("sit", false)) and not working
+	var on_job: bool = working or (not asleep and not seated and town.has_method("on_shift") and bool(town.on_shift(now_s, town.town_of(str(rec.get("town", ""))))))   # on shift, walking or at his post
 	n["food"] = float(n["food"]) - float(fall.get("food_work" if working else "food_rest", 3.0)) * dt_h
 
 	if asleep:
 		n["rest"] = float(n["rest"]) + float(fill.get("sleep", 12.0)) * float(c.get("beds", {}).get(_bed(town, rec), 1.0)) * dt_h
 	else:
 		n["rest"] = float(n["rest"]) - float(fall.get("rest_awake", 4.0)) * dt_h
-		n["purpose"] = float(n["purpose"]) - float(fall.get("purpose", 2.0)) * dt_h
+		n["purpose"] = float(n["purpose"]) - float(fall.get("purpose", 2.0)) * dt_h + (float(fill.get("work_h", 3.0)) * dt_h if on_job else 0.0)   # on the job: pride (Lane A 6908271a: Tom, Pax and the innkeeper take no work steps, purpose fell to 0)
 
 	n["social"] = float(n["social"]) + (float(fill.get("seat_social", 15.0)) if seated else -float(fall.get("social", 3.0))) * dt_h
 	var meal: String = town._meal_now(rec, now_s)
