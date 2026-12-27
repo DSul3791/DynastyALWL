@@ -14,6 +14,7 @@ import json, math, pathlib, re, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 KNOWN_OPEN = {}
 GODOT = {   # rulings checked by behaviour, not data: the test that guards each
+    "R-HUD-INNER-VOICE-PICK": ["test_inner_voice_profile"],
     "R-BUILD-BLUEPRINT-ORDER": ["test_blueprint_order"],
     "R-BUILD-STAIR-TOP": ["test_placement_rules"],
     "R-BUILD-SNAP-TOGGLE": ["test_placement_rules"],

@@ -59,6 +59,13 @@ func set_character(body: String, traits: Dictionary, character_id: String) -> vo
 	voice_set = ProfileScript.set_id(body, traits, character_id)
 
 
+# A sample of a voice for the voice lists (Esc > Settings > Inner voice; QA #219): plays `path` when it exists, even with the voice switched off.
+func preview(path: String) -> void:
+	if _player != null and path != "" and ResourceLoader.exists(path):
+		_player.stream = load(path)
+		_player.play()
+
+
 var enabled: bool = true               # Esc > Advanced experiment switch
 
 
