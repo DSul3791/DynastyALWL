@@ -5673,18 +5673,11 @@ func _init() -> void:
 	wet.site_takes_at = 1
 	st["blacksmith"] = {"state": "site"}
 	scan_town._place_in_yard(st, "blacksmith")
-	var slot: Array = (st["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "lot" and str(j.get("works", "")) == "blacksmith")
-	check(str(st["blacksmith"]["state"]) == "site" and slot.size() == 1 and is_equal_approx(float(slot[0]["rect"]["half_l"]), float(scan_town.cfg["works"]["blacksmith"].get("box_m", [3.0, 3.0])[0])) and int(TownScript.BuildOrder.take_prio(scan_town, slot[0])) == (int(scan_town.cfg["works"]["blacksmith"].get("crew_prio", 50)) if bool(scan_town.cfg["works"]["blacksmith"].get("early", false)) else int(slot[0]["prio"])),
-		"the yard smithy's lot pad first (its box_m, levelled 10 m past and feathered), with the early crew's prio (laptop 2ac87e11: a 6 m strip) (%s)" % (str(slot[0]["rect"]) if not slot.is_empty() else "no lot"))
-	scan_town._place_in_yard(st, "blacksmith")
-	check(str(st["blacksmith"]["state"]) == "site" and (st["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "lot" and str(j.get("works", "")) == "blacksmith").size() == 1, "no site and no second lot while the pad is levelled")
-
-	if not slot.is_empty():
-		slot[0]["state"] = "done"
-		st["jobs"].erase(slot[0])
-		st["jobs"].append(slot[0])
-
-	scan_town._place_in_yard(st, "blacksmith")
+	var spad: Array = (st["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "lot" and str(j.get("id", "")).begins_with("%s_blacksmith_lot" % st["id"]))
+	var sbuild_id: String = "%s_blacksmith_build" % st["id"]
+	check(str(st["blacksmith"]["state"]) == "build" and spad.size() == 1 and spad[0]["after"] == [sbuild_id] and (spad[0]["patches"] as Array).all(func(p): return (p as Array).size() > 2)
+		and is_equal_approx(float(spad[0]["rect"]["half_l"]), float(scan_town.cfg["works"]["blacksmith"].get("box_m", [3.0, 3.0])[0])),
+		"the smithy site at once; its pad (box_m, levelled 10 m past and feathered, not under it) after it stands (Lane A d823b135: the pad first missed day 2) (%s)" % (str(spad[0]["rect"]) if not spad.is_empty() else "no pad"))
 	var sjobs: Array = (st["jobs"] as Array).filter(func(j): return str(j.get("works", "")) == "blacksmith" and str(j.get("kind", "")) == "build")
 	var smithy_at: Vector2 = Vector2(float(st["blacksmith"]["home"][0]), float(st["blacksmith"]["home"][1]))
 	check(str(st["blacksmith"]["state"]) == "build" and sjobs.size() == 1 and absf(smithy_at.distance_to(Vector2(20050.0, 5050.0)) - sqrt(164.0)) < 0.2, "Pax lays the smithy site in the yard, beside the wagon's place (%s)" % str(st["blacksmith"]))

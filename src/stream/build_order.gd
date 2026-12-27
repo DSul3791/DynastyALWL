@@ -156,21 +156,21 @@ static func take_prio(town, job: Dictionary) -> int:
 	return int(town.cfg.get("works", {}).get(str(job.get("works", "")), {}).get("crew_prio", 50)) if crew_wants(town, job) else int(job.get("prio", 0))
 
 
-# An early works laid in the yard (_place_in_yard; or one with box_m) gets its lot pad first, as a lot-plan building (laptop 2ac87e11: the smithy and smelter stood on a
-# strip about 6 m wide; Dave 27 Dec 2026: level 10 m past the whole building, feathered): the box works.<w>.box_m [half_l, half_w] (default
-# [3, 3]) round the spot, levelled with its pad by the yard crew (_level_lot; an early works' lot takes its crew first, crew_wants). True once
-# that lot is done (Pax lays the site); false while it waits.
-static func yard_lot(town, t: Dictionary, w: String, k: int, at: Vector2, dir: Vector2, what: String) -> bool:
-	if not bool(town.cfg.get("works", {}).get(w, {}).get("early", false)) and not town.cfg.get("works", {}).get(w, {}).has("box_m"):
-		return true   # the wagon: a cart, no pad
+# An early works laid in the yard (_place_in_yard; or one with box_m) gets its pad after its build (Lane A d823b135: the pad first took the
+# crew of 2 until day 4 and the smithy missed day 2; laptop 2ac87e11: a 6 m strip; Dave 27 Dec 2026: level 10 m past the whole building,
+# feathered). The box works.<w>.box_m [half_l, half_w] (default [3, 3]) round the spot holds the building (and the smelter beside the smithy);
+# only the pad round it is levelled, at the box's mean height, once the build is done (the box itself is not dug under the building). A
+# normal lot order (_level_lot): no early crew, the works' own prio less 5.
+static func yard_pad(town, t: Dictionary, w: String, k: int, at: Vector2, dir: Vector2, what: String) -> void:
+	var wc: Dictionary = town.cfg.get("works", {}).get(w, {})
 
-	var box: Array = town.cfg.get("works", {}).get(w, {}).get("box_m", [3.0, 3.0])
-	var id: String = "%s_%s_lot%d" % [t["id"], w, k]
+	if not bool(wc.get("early", false)) and not wc.has("box_m"):
+		return   # the wagon: a cart, no pad
 
-	for j in t.get("jobs", []):
-		if str(j.get("id", "")) == id:
-			return str(j.get("state", "")) == "done"
-
+	var build: Dictionary = t["jobs"].back()
+	var box: Array = wc.get("box_m", [3.0, 3.0])
 	town._level_lot(t, w, k, {"x": at.x, "z": at.y, "dir": dir.angle(), "half_l": float(box[0]), "half_w": float(box[1])}, what)
-	t["jobs"].back()["works"] = w   # an early works' lot: the same crew and prio rule as its build (early, crew_wants)
-	return false
+	var pad: Dictionary = t["jobs"].back()
+	pad["patches"] = (pad["patches"] as Array).filter(func(p): return (p as Array).size() > 2)   # the pad and its feather only
+	pad["after"] = [str(build["id"])]
+	pad["name"] = "%s's pad" % what
