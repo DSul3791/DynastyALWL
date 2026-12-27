@@ -6937,5 +6937,15 @@ func _test_build_crews() -> void:
 		if not town._work_day(at, wt, {"slot": 1}):
 			off_b.append(d)
 
+	var paid: int = 0
+	var paid_keeper: int = 0
+	var keeper_role: String = str((town.cfg.get("days_off_work", ["innkeeper"]) as Array)[0]) if not (town.cfg.get("days_off_work", []) as Array).is_empty() else "innkeeper"
+
+	for d in 7:
+		var at: float = float(d) * town.DAY_S + 43200.0
+		paid += int(preload("res://src/stream/town_week.gd").pay_day(town, at, wt, {"slot": 3, "role": "worker"}))
+		paid_keeper += int(preload("res://src/stream/town_week.gd").pay_day(town, at, wt, {"slot": 3, "role": keeper_role}))
+
+	check(paid == 5 and (paid_keeper == 7 or (town.cfg.get("days_off_work", []) as Array).is_empty()), "7 days, staggered: a worker is paid on his 5 work days only, a days-off role all 7 (review #3128) (%d, %d)" % [paid, paid_keeper])
 	check(town_open and off_a.size() == 2 and off_b.size() == 2 and off_a != off_b, "staggered: each worker keeps 2 days off in 7, on different days by his slot; the town works every day (%s, %s)" % [str(off_a), str(off_b)])
 	town.cfg["stagger_days_off"] = stag

@@ -2482,6 +2482,10 @@ func tick(_delta: float) -> void:
 
 		for id in t["staff"]:
 			var rec: Dictionary = staff.get(str(id), {})
+
+			if not preload("res://src/stream/town_week.gd").pay_day(self, now, t, rec):
+				continue   # his own day off (staggered days off, review #3128): no wage
+
 			var wage: int = _wage_due(rec)
 			var on_account: bool = _on_account(rec)
 

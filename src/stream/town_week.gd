@@ -24,3 +24,8 @@ static func work_day(town, seconds: float, t: Dictionary, rec: Dictionary) -> bo
 			return false   # JSON numbers are floats: compared as ints (Lane A #2709: [5.0, 6.0].has(5) is false, the town had no days off)
 
 	return true
+
+
+# A wage today for rec (the pay loop): his own work day, or a role that works the days off (days_off_work: the inn, the temple, the guards).
+static func pay_day(town, seconds: float, t: Dictionary, rec: Dictionary) -> bool:
+	return str(rec.get("role", "")) in town.cfg.get("days_off_work", []) or work_day(town, seconds, t, rec)
