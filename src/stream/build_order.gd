@@ -1,0 +1,156 @@
+extends RefCounted
+
+# The smithy sites and saved towns' build orders (R-NPC-TOWN-BUILD-ORDER; Dave 22 Dec 2026, and 26 Dec 2026: "the smithy with a smelter to be
+# built by day 2"). Static funcs on the town (server_town.gd keeps thin wrappers). Moved out of server_town.gd to keep its line count under
+# tools/check_job_sets.py MAX_LINES (review of PR #3113).
+
+# The yard smithy as soon as the yard is set (works.blacksmith.early; without it, once the sawmill stands); the Blacksmith shop plan (works.smithy_shop) once the smithy and the sawmill stand. Places the
+# smithy shop when no other site was placed this tick. Returns placed (true when a site was placed now or before in this tick).
+static func smithy_sites(town, t: Dictionary, placed: bool) -> bool:
+	var go_early: bool = bool(town.cfg.get("works", {}).get("blacksmith", {}).get("early", false)) or (t.get("works", []) as Array).has("sawmill")   # no early flag: after the sawmill, as before
+	var can_lay: bool = town.items != null and town.items.has_method("crew_place_site")
+
+	if go_early and can_lay and t.has("yard") and not t.has("blacksmith") and str(t.get("camp", {}).get("state", "built")) == "built" and town._near_lot_ready(t, "blacksmith"):   # after the camp: both draw on the fire's stone pile (Lane A 9572333c: the smithy took it, the camp stood still)
+		t["blacksmith"] = {"state": "site"}   # the Primitive smithy in the yard (Dave 26 Dec 2026: "the smithy with a smelter to be built by day 2")
+		town._dirty = true
+
+	if (t.get("works", []) as Array).has("blacksmith") and (t.get("works", []) as Array).has("sawmill") and not t.has("smithy_shop") \
+			and town.cfg.get("works", {}).has("smithy_shop") and town._near_lot_ready(t, "smithy_shop"):
+		t["smithy_shop"] = {"state": "site"}   # the Blacksmith shop plan (house, shop, store) where the ladder had the smithy: after the warehouse
+		town._dirty = true
+
+	if not placed and str(t.get("smithy_shop", {}).get("state", "")) in ["site", "placing"] and town._day(town._now()) >= int(t["smithy_shop"].get("retry_day", 0)):
+		placed = town._place_plan(t, "smithy_shop")
+		town._dirty = true
+
+	return placed
+
+
+# Dave 26 Dec 2026: the smithy is the Primitive smithy in the yard; the Blacksmith shop plan is works.smithy_shop. A town saved with the shop
+# plan as works.blacksmith (it has "keep" once built, "sites" while laid): built, it stands as both (the smith keeps working there);
+# being laid, it becomes the smithy shop with its build orders, and the yard smithy is laid fresh.
+static func smithy_shop_split(town, t: Dictionary) -> void:
+	var b: Dictionary = t.get("blacksmith", {}) if t.get("blacksmith") is Dictionary else {}
+
+	if t.has("smithy_shop") or not (b.has("keep") or b.has("sites")) or not town.cfg.get("works", {}).has("smithy_shop"):
+		return
+
+	t["smithy_shop"] = b.duplicate(true)
+
+	if (t.get("works", []) as Array).has("blacksmith"):
+		(t["works"] as Array).append("smithy_shop")
+		return
+
+	t.erase("blacksmith")
+
+	for job in t.get("jobs", []):
+		if str(job.get("works", "")) == "blacksmith":
+			job["works"] = "smithy_shop"
+
+
+# A town's build or lot order for one of its works, saved before the build order ladder changed (Dave 22 Dec 2026, R-NPC-TOWN-BUILD-ORDER): it
+# takes its prio from works.<w>.prio again (a lot 5 less, as _level_lot), so a saved town builds in the new order too. The sawmill's order has
+# no "works" key and a lot none either: their ids name the works.
+static func works_prio(town, t: Dictionary, job: Dictionary) -> void:
+	var kind: String = str(job.get("kind", ""))
+
+	if not kind in ["build", "lot"] or str(job.get("state", "")) == "done":
+		return
+
+	var id: String = str(job.get("id", ""))
+	var w: String = str(job.get("works", ""))
+
+	if kind == "lot":
+		w = id.trim_prefix("%s_" % t["id"]).get_slice("_lot", 0)
+	elif id == "%s_sawmill" % t["id"]:
+		w = "sawmill"
+
+	var wc: Dictionary = town.cfg.get("works", {}).get(w, {})
+
+	if wc.has("prio"):
+		job["prio"] = int(wc["prio"]) - (5 if kind == "lot" else 0)
+
+
+# An early works' build or lot order (works.<w>.early: the day-2 yard smithy and its smelter). Its loose stone is gathered by hand and its
+# logs come from the centre clearing, as the camp's (Lane A 13dca56b: no stone for sale, the smithy waited all day 3).
+static func early(town, job: Dictionary) -> bool:
+	return str(job.get("kind", "")) in ["build", "lot"] and bool(town.cfg.get("works", {}).get(str(job.get("works", "")), {}).get("early", false))
+
+
+# An early works' hand-gathering happens at its own site (Lane A 8cc822eb: the yard smithy stood 180 m from the fire; each carry to the fire's
+# pile and back took more than Tom's crew-check hour): the search starts at the order's spot and the carry goes into the site's stock, which
+# _build_take reads first. Every other order keeps the fire: the search round the centre stone, the carry to the fire's piles.
+static func gather_mid(town, t: Dictionary, job: Dictionary) -> Vector2:
+	if early(town, job) and job.has("at"):
+		return Vector2(float(job["at"][0]), float(job["at"][1]))
+
+	return Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+
+
+static func drop_spot(town, t: Dictionary, job: Dictionary, item: String) -> Vector3:
+	return town._v3(gather_mid(town, t, job)) if early(town, job) and job.has("at") else town._camp_pile_spot(t, item)
+
+
+static func drop(town, t: Dictionary, job: Dictionary, item: String, n: int) -> void:
+	if not (early(town, job) and job.has("at")):
+		town._camp_put(t, item, n)
+		return
+
+	var stock: Dictionary = job.get("stock", {})
+	stock[item] = int(stock.get(item, 0)) + n
+	job["stock"] = stock
+
+
+# An early works' goods are bought the day Pax lays it (Lane A 739f1cb2: the smithy was laid after Tom's buy of the day, its clay came two days
+# later and it stood on day 3): Tom's buy is due again today, so his next round today goes to the stalls for it (_sell_round, _buy_for_builds).
+static func buy_now(town, t: Dictionary, job: Dictionary) -> void:
+	if early(town, job) and bool(town.cfg.get("buy_in_person", true)):
+		t["buy_due"] = town._day(town._now())
+		t["buy_reserve"] = town._buy_reserve(t)
+
+
+# Tom's walk to the yard for the day's lot (_sell_round) gives up after startup.yard_walk_h game hours (Lane A 739f1cb2 and 268b151c: each round
+# set out at 10:00, after the morning's sale at the stalls, and sold only at 09:00 the next morning, so a buy waited a day; 600 real s of walk_s
+# never ran out in a shift): he goes on to the stalls without the lot; the next round takes it. True while he still walks to the yard.
+static func yard_walk_on(town, t: Dictionary, walk: Dictionary) -> bool:
+	if not walk.has("yard_s") or town._now() < float(walk["yard_s"]):
+		walk["yard_s"] = town._now()   # first step of the walk
+
+	if town._now() - float(walk["yard_s"]) <= float(town.cfg.get("startup", {}).get("yard_walk_h", 1.0)) * 3600.0:
+		return true
+
+	walk["yard"] = false
+	walk["lot"] = []
+	town._log(t, "Tom cannot get to the yard's goods; he goes on to the vendors without the lot")
+	return false
+
+
+# A hand-gathering trip (_gather_hand) is work: a pick-up or a drop at the fire's pile marks the order and the worker for Tom's crew check
+# (Lane A 9572333c: a smithy builder out for stone was called back for "no progress in an hour").
+static func trip_mark(town, job: Dictionary, rec: Dictionary) -> void:
+	job["step_s"] = town._now()
+	rec["at_s"] = town._now()
+
+
+# A site's hand-gathering reach (_gather_reach: startup.gather_m first, fewer scatter cells to lay out; Lane A 420f4d7b) doubles when nothing is
+# found, up to startup.fuel_gather_m. True when it widened (search again); false at the full reach (none today).
+static func widen(town, job: Dictionary) -> bool:
+	var most: float = float(town.cfg.get("startup", {}).get("fuel_gather_m", 150.0))
+
+	if str(job.get("kind", "")) != "build" or town._gather_reach(job) >= most:
+		return false
+
+	job["reach_m"] = minf(town._gather_reach(job) * 2.0, most)
+	return true
+
+
+# The day-2 smithy's own crew (Dave 26 Dec 2026: "the smithy with a smelter to be built by day 2"; Lane A cd7d6bb5: with one River Rd piece
+# a worker it got no hand till day 3). Thread pick inside Dave's road rule (one road at a time, all the other workers): an early works' build
+# order takes up to works.<w>.crew workers ahead of the roads, at crew_prio (after the centre paths and the camp, before River Rd at 100).
+static func crew_wants(town, job: Dictionary) -> bool:
+	return early(town, job) and str(job.get("kind", "")) == "build" and (job.get("workers", []) as Array).size() < int(town.cfg.get("works", {}).get(str(job.get("works", "")), {}).get("crew", 0))
+
+
+# The prio a worker picks a free order by: crew_prio for an early works short of its crew, else the order's own.
+static func take_prio(town, job: Dictionary) -> int:
+	return int(town.cfg.get("works", {}).get(str(job.get("works", "")), {}).get("crew_prio", 50)) if crew_wants(town, job) else int(job.get("prio", 0))

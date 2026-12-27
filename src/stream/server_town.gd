@@ -42,6 +42,7 @@ const TownCamp := preload("res://src/stream/town_camp.gd")
 const FreeTime := preload("res://src/stream/town_free_time.gd")   # off-shift inn or fire, by traits (R0, NPC_AI_TALK_PLAN)
 const Smith := preload("res://src/stream/town_smith.gd")   # the blacksmith's own instruction set (R-NPC-JOB-SETS)
 const TownRepair := preload("res://src/stream/town_repair.gd")   # a saved town's one-time live repairs
+const BuildOrder := preload("res://src/stream/build_order.gd")   # the smithy sites and saved towns' build orders (R-NPC-TOWN-BUILD-ORDER)
 const TownRoute := preload("res://src/stream/town_route.gd")
 const CFG_PATH := "res://data/npcs/town.json"
 const TALK_PATH := "res://data/npcs/town_talk.json"   # the staff's talk by role (Dave 21 Dec 2026: "Hello Friend", simple scripts for their roles)
@@ -1134,9 +1135,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	if (t.get("works", []) as Array).has("wagon") and int(t.get("horses", 0)) > 0 and not _has_role(t, "carter") and not _rows_of("carter").is_empty():
 		_start_carter(t)
 
-	if (t.get("works", []) as Array).has("sawmill") and t.has("yard") and not t.has("blacksmith") and _near_lot_ready(t, "blacksmith"):
-		t["blacksmith"] = {"state": "site"}   # the town's own smithy (Dave 19 Dec 2026: the blacksmith and the sawmill), after the sawmill
-		_dirty = true
+	placed = BuildOrder.smithy_sites(self, t, placed)   # the yard smithy by day 2, the smithy shop after the sawmill (Dave 26 Dec 2026)
 
 	if not placed and str(t.get("blacksmith", {}).get("state", "")) in ["site", "placing"] and str(t.get("wagon", {}).get("state", "")) != "site" and _day(_now()) >= int(t["blacksmith"].get("retry_day", 0)):
 		if cfg.get("works", {}).get("blacksmith", {}).has("plan"):
@@ -1200,7 +1199,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	walls.tick(t)   # the town wall: laid once the town is rich enough to draw a raid; its gates shut at night (town_walls.gd)
 	# The trade shops (Dave 22 Dec 2026: each trade gets a shop; Town_Trades_Design.md): the works rows with "trade", in prio order, each laid
 	# out once the smithy (then the shop before it) is laid out, beside the warehouse (near_lot). Built by the ladder.
-	var before: String = "blacksmith"
+	var before: String = "smithy_shop" if cfg.get("works", {}).has("smithy_shop") else "blacksmith"   # the trade shops follow the smithy shop, as they followed the smithy
 
 	for w in _trade_works():
 		if not t.has(w) and _shop_may_follow(t, before) and _near_lot_ready(t, w):
@@ -1373,7 +1372,12 @@ func _add_to_npcs(rec: Dictionary) -> void:
 		npcs.make_town_npc(str(rec["id"]), stand_spot(rec))   # a vendor who moved in keeps the NPC, its talk and its shop (TownTrades)
 		return
 
-	npcs.add_town_npc(str(rec["id"]), str(rec["name"]), str(rec["role"]), str(rec["outfit"]), stand_spot(rec), str(rec.get("body", "")), str(rec.get("hair", "")))
+	var t_of: Dictionary = town_of(str(rec.get("town", "")))
+
+	if not t_of.is_empty():
+		family.fill(t_of, rec)   # the family name first: the name plate shows given and family name (Dave 26 Dec 2026, NPC_NEEDS_PLAN N1)
+
+	npcs.add_town_npc(str(rec["id"]), family.full_name(rec), str(rec["role"]), str(rec["outfit"]), stand_spot(rec), str(rec.get("body", "")), str(rec.get("hair", "")))
 	_add_talk(rec)
 	family.tag(town_of(str(rec.get("town", ""))), rec)   # NPC families F1: the talk header "Bryn Miller, 27, young adult" (town_family.gd said_name)
 
@@ -5553,7 +5557,7 @@ func _fetch_spot(t: Dictionary, job: Dictionary, item: String) -> Vector3:
 		return Vector3.INF   # left over at the site already
 
 	if int(job.get("stock", {}).get(item, 0)) > 0:   # what Tom bought for the order waits at the yard's goods end (carry limit a, 23 Dec 2026)
-		return _goods_spot(t["yard"], 0) if t.has("yard") and t["yard"].has("half_l") else Vector3.INF   # no yard yet (the camp): delivered to the site
+		return _goods_spot(t["yard"], 0) if t.has("yard") and t["yard"].has("half_l") and (_yard_done(t) or not BuildOrder.early(self, job)) else Vector3.INF   # no yard yet (the camp), or not cleared for an early works (the day-2 smithy; Lane A cdee3c4b: its builder never reached the goods end): delivered to the site
 
 	if _crate_count(t, item) > 0:
 		return items.crew_item_pos(_crate_of(t, item, false))
@@ -5594,7 +5598,7 @@ func _hand_gathered(job: Dictionary, item: String) -> bool:
 	if str(job.get("kind", "")) == "farm" and (cfg.get("farm", {}).get("bees", {}).get("gather", []) as Array).has(item):
 		return false
 
-	return (cfg.get("gather_goods", []) as Array).has(item) or (bool(job.get("camp", false)) and (cfg.get("camp", {}).get("gather", []) as Array).has(item))
+	return (cfg.get("gather_goods", []) as Array).has(item) or ((bool(job.get("camp", false)) or BuildOrder.early(self, job)) and (cfg.get("camp", {}).get("gather", []) as Array).has(item))   # the day-2 smithy's stone too (Lane A 13dca56b)
 
 
 # Whether a worker on `job` found no `item` within reach today (_gather_hand): then nobody is sent again until tomorrow.
@@ -5649,7 +5653,7 @@ func _build_take(t: Dictionary, job: Dictionary, item: String, want: int, depth:
 			if int(items.crew_pile_take(int(y["piles"].get(kind, -1)), str(t["id"]), 1)[1]) > 0:
 				return int(cfg.get("works", {}).get("sawmill", {}).get("lumber_a_log", 6)) if item == "lumber" else 1   # a log of any kind off the yard's piles
 
-		if item == "log" and bool(job.get("camp", false)) and t.has("centre"):   # the camp before the haul: a log the centre clearing felled (Lane A #2738)
+		if item == "log" and (bool(job.get("camp", false)) or BuildOrder.early(self, job)) and t.has("centre"):   # the camp before the haul: a log the centre clearing felled (Lane A #2738)
 			var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
 			var loose: Array = items.crew_take_logs(_v3(stone), float(cfg.get("startup", {}).get("clear_m", 40.0)), 1)
 
@@ -5922,11 +5926,13 @@ func _place_in_yard(t: Dictionary, w: String) -> void:
 		return
 
 	var stand: Vector2 = at + dir.orthogonal() * float(wc.get("stand_m", 2.5))
-	t[w] = {"state": "build", "id": int(got["id"]), "home": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)], "at": [snappedf(stand.x, 0.1), snappedf(stand.y, 0.1)]}
+	t[w] = {"state": "build", "id": int(got["id"]), "home": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)], "at": [snappedf(stand.x, 0.1), snappedf(stand.y, 0.1)],
+		"yaw": int(round(rad_to_deg(atan2(dir.x, dir.y))))}   # yaw: a station beside it (the smelter by the yard smithy, _place_beside, which sets its anchor from home)
 	t["jobs"].append({"id": "%s_%s_build" % [t["id"], w], "kind": "build", "works": w, "name": what, "site": int(got["id"]), "at": t[w]["at"],
 		"prio": int(wc.get("prio", 460)), "after": [], "stock": {}, "spare": {}})
 	_order_ready(t["jobs"].back())
 	_mark_site(t["jobs"].back())   # its kind and place: found again after a restart (_site_live)
+	BuildOrder.buy_now(self, t, t["jobs"].back())   # an early works: Tom goes for its goods today (Lane A 739f1cb2)
 	_log(t, "Pax: %s to be built in the yard" % what)
 
 
@@ -5993,6 +5999,7 @@ func _place_beside(t: Dictionary, w: String) -> void:
 		"prio": int(wc.get("prio", 475)), "after": [], "stock": {}, "spare": {}})
 	_order_ready(t["jobs"].back())
 	_mark_site(t["jobs"].back())   # its kind and place: found again after a restart (_site_live)
+	BuildOrder.buy_now(self, t, t["jobs"].back())   # an early works: Tom goes for its goods today (Lane A 739f1cb2)
 	_log(t, "Pax: %s to be built by %s" % [what, str(cfg.get("works", {}).get(str(wc.get("near", "")), {}).get("name", "the smithy"))])
 
 
@@ -6634,7 +6641,7 @@ func _yard_has(t: Dictionary, item: String) -> bool:
 # The sawyer's step (NPC same rules, Dave 23 Dec 2026: no goods out of the air): he walks to a yard log pile, takes one log of that pile's kind,
 # carries it to the mill and saws it there (works.sawmill.lumber_a_log, the Sawmill's lumber recipe yield); with lumber in hand he walks to the
 # yard's goods end first and lays it there, then on to a log pile for the next log. No log in the yard and no lumber in hand: he waits at the mill.
-# Each log is three steps and three walks (saw_steps_per_hour 10: at most about 3 logs a game hour, fewer the farther the mill).
+# Each log is three steps and three walks (saw_steps_per_hour 30: at most about 10 logs a game hour, fewer the farther the mill).
 func _saw_step(t: Dictionary, job: Dictionary) -> bool:
 	var y: Dictionary = t.get("yard", {})
 	var yield_n: int = int(cfg.get("works", {}).get("sawmill", {}).get("lumber_a_log", 6))
@@ -8885,7 +8892,7 @@ func _gather_reach(job: Dictionary) -> float:
 		return float(job["reach_m"])   # its own reach (a worker's own stone tool goods, _own_gather)
 
 	var sc: Dictionary = cfg.get("startup", {})
-	return float(sc.get("gather_m", 60.0)) if str(job.get("kind", "")) == "tools" else float(sc.get("fuel_gather_m", 150.0))   # sites and the smith too (23 Dec 2026)
+	return float(sc.get("gather_m", 60.0)) if str(job.get("kind", "")) in ["tools", "build"] else float(sc.get("fuel_gather_m", 150.0))   # the smith too (23 Dec 2026); a site starts near (fewer scatter cells, Lane A 420f4d7b) and widens (_gather_hand)
 
 
 # One gathering trip of a worker on `job`: find the nearest `want` near the fire (one search a frame), walk to it, take it, carry it to its pile
@@ -8902,22 +8909,22 @@ func _gather_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 		if want == "":
 			return {}
 
-		if _find_frame == Engine.get_process_frames():
-			return {"work": false}   # another worker searched this frame: next frame
+		if not preload("res://src/stream/gather_turns.gd").my_turn(self, id, _find_frame):
+			return {"work": false}   # one search a frame, in turn (gather_turns.gd; Lane A 420f4d7b: first in the staff loop always won)
 
-		_find_frame = Engine.get_process_frames()
 		var skip: Array = (job.get("bad", []) as Array).duplicate()
 
 		for other in trips.values():
 			skip.append(other["key"] if other.has("key") else int(other.get("id", -1)))
 
-		var mid: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+		var mid: Vector2 = BuildOrder.gather_mid(self, t, job)   # an early works looks round its own site (Lane A 8cc822eb: the fire is 180 m off)
 		var found: Dictionary = items.crew_gather_find(_v3(mid), _gather_reach(job), want, skip)
 
 		if found.has("wait"):
 			return {"work": false}
 
 		if found.is_empty():
+			if BuildOrder.widen(self, job): return {"work": false}   # none near the fire: a site looks farther, up to fuel_gather_m
 			job["none"] = want
 			var none_days: Dictionary = job.get("none_days", {})
 			none_days[want] = _day(_now())   # not sent for it again today (a site waiting on two goods, the smith's sticks)
@@ -8964,11 +8971,12 @@ func _gather_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 
 		trip["carry"] = n
 		_dirty = true
+		BuildOrder.trip_mark(self, job, rec)
 		return {"work": true}   # he bends and picks it up
 
 	var to_yard: bool = str(job.get("kind", "")) == "gather" and t.has("yard") and _yard_done(t)   # the gather order's goods go to the yard's goods piles (quota counts, sale, builds)
 	var num: String = str(items.town_item_number(str(trip["kind"]))) if to_yard else ""
-	var spot: Vector3 = _goods_spot(t["yard"], _goods_slot(t["yard"], num)) if to_yard else _camp_pile_spot(t, str(trip["kind"]))
+	var spot: Vector3 = _goods_spot(t["yard"], _goods_slot(t["yard"], num)) if to_yard else BuildOrder.drop_spot(self, t, job, str(trip["kind"]))
 
 	if Vector2(spot.x - npc["pos"].x, spot.z - npc["pos"].z).length() > 1.2:
 		return {"goal": _via_road(rec, npc, spot), "mps": 1.6}
@@ -8976,12 +8984,13 @@ func _gather_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 	if to_yard:
 		_yard_goods(t, num, int(trip["carry"]))
 	else:
-		_camp_put(t, str(trip["kind"]), int(trip["carry"]))   # dropped on the pile by the fire
+		BuildOrder.drop(self, t, job, str(trip["kind"]), int(trip["carry"]))   # on the pile by the fire; an early works' into its site stock
 	trips.erase(id)
 
 	if str(job.get("fetch", "")) == str(trip["kind"]):
 		job.erase("fetch")   # the build or fuel step takes it from the pile; it asks again when it needs more
 
+	BuildOrder.trip_mark(self, job, rec)
 	return {"work": true}
 
 
@@ -9430,7 +9439,7 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 		var at_yard: Vector3 = _goods_spot(y, 0)
 
 		if Vector2(at_yard.x - npc["pos"].x, at_yard.z - npc["pos"].z).length() > near_m + 1.0:
-			return {"goal": _via_road(rec, npc, at_yard), "mps": 1.6}
+			return {"goal": _via_road(rec, npc, at_yard), "mps": 1.6} if BuildOrder.yard_walk_on(self, t, walk) else {"work": false}   # after walk_s: on to the stalls without the lot
 
 		walk["lot"] = _load_lot(t, y.get("pile_order", []), false, int(cfg.get("sell_logs_a_day", 20)) + _over_quota(t, "log")) + _load_lot(t, y.get("goods", []), true, int(cfg.get("sell_goods_a_day", 60)))
 		walk["yard"] = false
@@ -9589,6 +9598,9 @@ func _waits_for_roads(t: Dictionary, job: Dictionary) -> bool:
 
 	if kind == "yard":
 		return stage == "plan" or _paths_open(t)   # the centre paths and the yard's own road first
+
+	if kind in ["lot", "build"] and bool(cfg.get("works", {}).get(str(job.get("works", "")), {}).get("early", false)):
+		return false   # the yard smithy and its smelter skip the roads hold and the yard road (Dave 26 Dec 2026: built by day 2; Lane A 8cc822eb: the yard road came on day 3)
 
 	if kind in ["lot", "build"]:
 		return not _can_build(t)
@@ -9945,8 +9957,8 @@ func _take_order(rec: Dictionary) -> Dictionary:
 		if not _claimable(t, job):
 			continue
 
-		if (job["workers"] as Array).is_empty():
-			if free.is_empty() or int(job["prio"]) < int(free["prio"]) or (int(job["prio"]) == int(free["prio"]) and str(job.get("last", "")) == id):
+		if (job["workers"] as Array).is_empty() or BuildOrder.crew_wants(self, job):   # an early works' own crew (the day-2 smithy) fills up like a free order
+			if free.is_empty() or BuildOrder.take_prio(self, job) < BuildOrder.take_prio(self, free) or (BuildOrder.take_prio(self, job) == BuildOrder.take_prio(self, free) and str(job.get("last", "")) == id):
 				free = job
 		elif help.is_empty() or (job["workers"] as Array).size() < (help["workers"] as Array).size():
 			help = job
@@ -10435,7 +10447,7 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 
 				if str(job.get("kind", "")) in ["build", "yard", "lot", "drop", "saw", "smith", "farm", "bake", "shaft", "mine"] \
 						and str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", "")) + str(job.get("rock", "")) != went:   # shaft: off for the timbers, or back with them; mine: to the next rock
-					job["acc"] = 0.0   # the builders walk now (to the pile, or back to the site): no more steps until they stand there
+					job["acc"] = fmod(float(job["acc"]), 1.0)   # the builders walk now (to the pile, or back to the site): no more steps until they stand there; the part step is kept (NPC_NEEDS_PLAN 3.13)
 					job["step_s"] = _now()   # a trip is work: Tom's crew check does not call them back for it
 					break
 
@@ -11073,27 +11085,13 @@ func save() -> void:
 		ItemsScript._write_file(store_dir + "/" + FILE, JSON.stringify({"version": 1, "towns": towns, "staff": staff}))
 
 
-# A town's build or lot order for one of its works, saved before the build order ladder changed (Dave 22 Dec 2026, R-NPC-TOWN-BUILD-ORDER): it
-# takes its prio from works.<w>.prio again (a lot 5 less, as _level_lot), so a saved town builds in the new order too. The sawmill's order has
-# no "works" key and a lot none either: their ids name the works.
+# Saved towns and the build order ladder (Dave 22 and 26 Dec 2026): build_order.gd.
+func _smithy_shop_split(t: Dictionary) -> void:
+	BuildOrder.smithy_shop_split(self, t)
+
+
 func _works_prio(t: Dictionary, job: Dictionary) -> void:
-	var kind: String = str(job.get("kind", ""))
-
-	if not kind in ["build", "lot"] or str(job.get("state", "")) == "done":
-		return
-
-	var id: String = str(job.get("id", ""))
-	var w: String = str(job.get("works", ""))
-
-	if kind == "lot":
-		w = id.trim_prefix("%s_" % t["id"]).get_slice("_lot", 0)
-	elif id == "%s_sawmill" % t["id"]:
-		w = "sawmill"
-
-	var wc: Dictionary = cfg.get("works", {}).get(w, {})
-
-	if wc.has("prio"):
-		job["prio"] = int(wc["prio"]) - (5 if kind == "lot" else 0)
+	BuildOrder.works_prio(self, t, job)
 
 
 func _load() -> void:
@@ -11136,6 +11134,8 @@ func _load() -> void:
 
 		for job in t["jobs"]:
 			job["after"] = (job.get("after", []) as Array).filter(func(id): return not str(id).contains("_landing"))
+
+		_smithy_shop_split(t)   # a town saved with the Blacksmith shop plan as its smithy (before 26 Dec 2026)
 
 		if t.has("wagon"):
 			_lift_drops(t)   # a town saved before #2761's fix: its drop-off sites still wait behind the logging
