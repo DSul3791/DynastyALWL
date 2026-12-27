@@ -5679,12 +5679,9 @@ func _init() -> void:
 		and is_equal_approx(float(spad[0]["rect"]["half_l"]), float(scan_town.cfg["works"]["blacksmith"].get("box_m", [3.0, 3.0])[0])),
 		"the smithy site at once; its pad (box_m, levelled 10 m past and feathered, not under it) after it stands (Lane A d823b135: the pad first missed day 2) (%s)" % (str(spad[0]["rect"]) if not spad.is_empty() else "no pad"))
 	if not spad.is_empty():
-		var pad_prio: int = int(scan_town.cfg["works"]["blacksmith"].get("crew_prio", 50))
-		check(str(spad[0].get("pad_of", "")) == "blacksmith" and TownScript.BuildOrder.take_prio(scan_town, spad[0]) == pad_prio and not scan_town._waits_for_roads(st, spad[0]) and str(st["log"].back()).contains("Pax"),
-			"the pad: one hand at the crew prio, no roads hold (Lane A cc0a70c5: behind the roads it waited past day 4)")
-		spad[0]["workers"] = ["pad_w1"]
-		check(not TownScript.BuildOrder.crew_wants(scan_town, spad[0]) and TownScript.BuildOrder.take_prio(scan_town, spad[0]) == int(spad[0]["prio"]), "with its one hand the rest of the crew stay on the roads")
-		spad[0]["workers"] = []
+		check(str(spad[0].get("pad_of", "")) == "blacksmith" and not TownScript.BuildOrder.crew_wants(scan_town, spad[0]) and TownScript.BuildOrder.take_prio(scan_town, spad[0]) == int(spad[0]["prio"])
+			and scan_town._waits_for_roads(st, spad[0]) == (not scan_town._can_build(st)) and str(st["log"].back()).contains("once it stands"),
+			"the pad: no early crew, its own prio, the roads hold like any lot (Lane A 79f53d48: one hand on it cost the roads)")
 	var sjobs: Array = (st["jobs"] as Array).filter(func(j): return str(j.get("works", "")) == "blacksmith" and str(j.get("kind", "")) == "build")
 	var smithy_at: Vector2 = Vector2(float(st["blacksmith"]["home"][0]), float(st["blacksmith"]["home"][1]))
 	check(str(st["blacksmith"]["state"]) == "build" and sjobs.size() == 1 and absf(smithy_at.distance_to(Vector2(20050.0, 5050.0)) - sqrt(164.0)) < 0.2, "Pax lays the smithy site in the yard, beside the wagon's place (%s)" % str(st["blacksmith"]))

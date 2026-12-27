@@ -148,22 +148,23 @@ static func widen(town, job: Dictionary) -> bool:
 # a worker it got no hand till day 3). Thread pick inside Dave's road rule (one road at a time, all the other workers): an early works' build
 # order takes up to works.<w>.crew workers ahead of the roads, at crew_prio (after the centre paths and the camp, before River Rd at 100).
 static func crew_wants(town, job: Dictionary) -> bool:
-	if job.has("pad_of") and str(job.get("state", "")) != "done":   # an early works' pad (yard_pad): pad_crew hands at the crew prio, the rest on the roads
-		return (job.get("workers", []) as Array).size() < int(town.cfg.get("works", {}).get(str(job["pad_of"]), {}).get("pad_crew", 1))
+	if job.has("pad_of"):   # an early works' pad (yard_pad): no early crew; it waits for the roads like any lot (Lane A 79f53d48: one hand on it cost the roads)
+		return false
 
 	return early(town, job) and str(job.get("kind", "")) in ["build", "lot"] and (job.get("workers", []) as Array).size() < int(town.cfg.get("works", {}).get(str(job.get("works", "")), {}).get("crew", 0))
 
 
 # The prio a worker picks a free order by: crew_prio for an early works short of its crew, else the order's own.
 static func take_prio(town, job: Dictionary) -> int:
-	return int(town.cfg.get("works", {}).get(str(job.get("pad_of", job.get("works", ""))), {}).get("crew_prio", 50)) if crew_wants(town, job) else int(job.get("prio", 0))
+	return int(town.cfg.get("works", {}).get(str(job.get("works", "")), {}).get("crew_prio", 50)) if crew_wants(town, job) else int(job.get("prio", 0))
 
 
 # An early works laid in the yard (_place_in_yard; or one with box_m) gets its pad after its build (Lane A d823b135: the pad first took the
 # crew of 2 until day 4 and the smithy missed day 2; laptop 2ac87e11: a 6 m strip; Dave 27 Dec 2026: level 10 m past the whole building,
 # feathered). The box works.<w>.box_m [half_l, half_w] (default [3, 3]) round the spot holds the building (and the smelter beside the smithy);
 # only the pad round it is levelled, at the box's mean height, once the build is done (the box itself is not dug under the building). A lot
-# order (_level_lot) that works.<w>.pad_crew hands (default 1) take at the crew prio; the rest of the crew stay on the roads.
+# order (_level_lot) with no early crew that waits for the main roads like any lot (Dave's road order: one road at a time, all the workers;
+# Lane A 79f53d48: with one hand on the pad from day 1 the yard road came 4.5 h later and River Rd 1 section by day 3, not 4).
 static func yard_pad(town, t: Dictionary, w: String, k: int, at: Vector2, dir: Vector2, what: String) -> void:
 	var wc: Dictionary = town.cfg.get("works", {}).get(w, {})
 
@@ -177,4 +178,4 @@ static func yard_pad(town, t: Dictionary, w: String, k: int, at: Vector2, dir: V
 	pad["patches"] = (pad["patches"] as Array).filter(func(p): return (p as Array).size() > 2)   # the pad and its feather only
 	pad["after"] = [str(build["id"])]
 	pad["name"] = "%s's pad" % what
-	pad["pad_of"] = w   # works.<w>.pad_crew hands (default 1) take it at the crew prio once the build is done (Lane A cc0a70c5: behind the roads it waited past day 4)
+	pad["pad_of"] = w   # no early crew and the roads hold (crew_wants, _waits_for_roads)
