@@ -174,7 +174,7 @@ static func _start_farmer(town, t: Dictionary, fc: Dictionary) -> void:
 	for item in bag:
 		cost += town._lot_value(str(item), int(bag[item]))
 
-	if int(t.get("funds_copper", 0)) < cost + town.growth.cash_a_day(t) * int(fc.get("hire_days", 1)):
+	if int(t.get("funds_copper", 0)) < cost + town.growth.spend_floor(t, int(fc.get("hire_days", 1))):
 		return
 
 	var rec: Dictionary = town._hire_role(t, "farmer")

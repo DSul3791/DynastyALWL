@@ -108,7 +108,6 @@ func _init() -> void:
 	town.cfg.erase("forage")
 	check(town._larder_holds(t), "no forage block: no larder check")
 
-	print("test_town_account: %d failures" % failures)
 	# The funds checks count the coin that leaves the funds (town growth step 6, 27 Dec 2026): an account wage is credit, so it counts
 	# pay.account_cash_share of the wage; a tradesperson's purse wage counts in full.
 	var share: float = float(town.cfg["pay"].get("account_cash_share", 0.25))
@@ -123,4 +122,10 @@ func _init() -> void:
 	check(not at_cash.contains("days of wages") and town.growth.short_of(t).contains("days of wages"), "the stage's funds check holds upgrade_days of that coin, not of the wages (%s; one less: %s)" % [at_cash, town.growth.short_of(t)])
 	check(town.growth.cash_wage(town.staff["ac_w"], true) == ceili(float(town._day_wage(town.staff["ac_w"])) * share), "a growth hire counts the wage as paid, at the share")
 
+	t["funds_copper"] = 10000
+	check(town.growth.spend_floor(t, 3) == maxi(cash * 3, town._wages_a_day(t) * int(town.cfg.get("tools", {}).get("tool_reserve_days", 1))), "a spend leaves days of that coin, never less than the tools reserve of full wages")
+	t["staff"] = ["ac_w", "ac_m"]
+	check(town.growth.spend_floor(t, 1) == town._wages_a_day(t) * int(town.cfg.get("tools", {}).get("tool_reserve_days", 1)), "one day of account coin is under the tools reserve: the reserve holds (review #3124)")
+
+	print("test_town_account: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
