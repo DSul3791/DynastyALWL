@@ -15,6 +15,9 @@ static func work_day(town, seconds: float, t: Dictionary, rec: Dictionary) -> bo
 		if rec.is_empty():
 			return true   # the town: open every day
 
+		if rec.has("hired_s") and town._day(seconds) - town._day(float(rec["hired_s"])) < week - (cfg.get("days_off", []) as Array).size():
+			return true   # his first work days (Lane A da20ac34: 2 of the 3 first workers were off on day 0 and day 1; the camp waited 2 days for 1 log)
+
 		day += posmod(int(rec.get("slot", 0)), week)
 
 	var week_day: int = posmod(day, week)

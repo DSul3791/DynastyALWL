@@ -6913,15 +6913,31 @@ func _test_build_crews() -> void:
 	TownScript.BuildOrder.pick_crews(town, bt)
 	check(bool(saw.get("crew_now", false)) and not hall_lot.has("crew_now") and not inn.has("crew_now") and not pad.has("crew_now") and TownScript.BuildOrder.crew_wants(town, saw)
 		and not town._waits_for_roads(bt, saw), "River Rd done, under 12 staff: one building crew, the sawmill first (the lumber for the hall and inn), no roads hold")
+	saw.erase("crew_now")
+	TownScript.BuildOrder.pick_crews(town, bt)
+	check(not saw.has("crew_now"), "a second look within build_crews.every_h game hours changes nothing (not every tick)")
 	bt["staff"] = range(12)
+	bt.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, bt)
 	check(bool(saw.get("crew_now", false)) and bool(hall_lot.get("crew_now", false)) and not inn.has("crew_now") and TownScript.BuildOrder.works_of(bt, hall_lot) == "town_hall",
 		"12 staff: two crews, then the hall's lot by the ladder; the inn is blocked for goods today: no crew")
 	saw["workers"] = ["a", "b"]
 	check(not TownScript.BuildOrder.crew_wants(town, saw), "a crew of 2: the rest stay on the road")
-	bt["roads_todo"] = ["fresh"]
+	var yard: Dictionary = {"id": "bc_yard1", "kind": "yard", "prio": 300, "after": [], "workers": []}
+	var yard_road: Dictionary = {"id": "bc_path1", "kind": "path", "state": "open"}
+	bt["jobs"] = [pad, inn, hall_lot, saw, yard, yard_road]
+	bt.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, bt)
-	check(not saw.has("crew_now") and not hall_lot.has("crew_now"), "before River Rd is done: no building crews")
+	check(not yard.has("crew_now") and bool(saw.get("crew_now", false)), "the yard's road is still open: no crew for the yard yet")
+	yard_road["state"] = "done"
+	bt.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, bt)
+	check(bool(yard.get("crew_now", false)) and bool(saw.get("crew_now", false)) and not hall_lot.has("crew_now") and not town._waits_for_roads(bt, yard),
+		"its road built: the work yard gets the first crew, the sawmill the second (Lane A da20ac34: the yard waited for Mountain Rd till day 7)")
+	bt["roads_todo"] = ["fresh"]
+	bt.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, bt)
+	check(not saw.has("crew_now") and not hall_lot.has("crew_now") and not yard.has("crew_now"), "before River Rd is done: no building crews")
 	var stag: bool = bool(town.cfg.get("stagger_days_off", false))
 	town.cfg["stagger_days_off"] = true
 	var wt: Dictionary = {"founded_s": 0.0}
@@ -6949,5 +6965,12 @@ func _test_build_crews() -> void:
 		paid_keeper += int(preload("res://src/stream/town_week.gd").pay_day(town, at, wt, {"slot": 3, "role": keeper_role}))
 
 	check(paid == 5 and (paid_keeper == 7 or (town.cfg.get("days_off_work", []) as Array).is_empty()), "7 days, staggered: a worker is paid on his 5 work days only, a days-off role all 7 (review #3128) (%d, %d)" % [paid, paid_keeper])
+	var new_off: int = 0
+
+	for d in 5:
+		new_off += int(not town._work_day(float(d) * town.DAY_S + 43200.0, wt, {"slot": 2, "hired_s": 0.0}))
+
+	check(new_off == 0 and (off_a.has(0) or off_a.has(1) or off_a.has(2) or off_a.has(3) or off_a.has(4) or off_b.has(0) or off_b.has(1) or off_b.has(2) or off_b.has(3) or off_b.has(4)),
+		"a new hire works his first 5 days; his first day off comes after them (Lane A da20ac34: 2 of 3 workers off on day 0) (%d)" % new_off)
 	check(town_open and off_a.size() == 2 and off_b.size() == 2 and off_a != off_b, "staggered: each worker keeps 2 days off in 7, on different days by his slot; the town works every day (%s, %s)" % [str(off_a), str(off_b)])
 	town.cfg["stagger_days_off"] = stag

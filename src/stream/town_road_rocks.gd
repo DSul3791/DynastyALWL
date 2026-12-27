@@ -108,6 +108,7 @@ static func day(town, t: Dictionary) -> void:
 
 		if not piles.is_empty():
 			t.erase("stone_piles")   # the heaps go with the order; stone piled after this waits for the next haul
+			t["stone_haul"] = true   # _heaps reads the board for its piles
 			jobs.append({"id": "%s_stonehaul" % str(t["id"]), "kind": "road", "name": "the roadside stone", "a": [piles[0][2], piles[0][3]], "b": [piles[0][2] + 1.0, piles[0][3]], "n": 1, "i": 0,
 				"prio": int(town.cfg.get("roads", {}).get("haul_prio", 404)), "spur": true, "rocks_only": true, "stone_haul": true, "piles": piles})
 			town._log(t, "Pax: the main roads are done; the roadside stone (%d heaps) goes to the yard" % piles.size())
@@ -286,7 +287,7 @@ static func _heaps(town, t: Dictionary, item: String) -> Array:
 			if kind != "at" and town.items.town_item_id(int(kind)) == item and int(town.items.crew_pile_count(int(mine[kind]), str(t["id"]))) > 0:
 				out.append([int(mine[kind]), float(mine["at"][0]), float(mine["at"][1])])
 
-	for j in t.get("jobs", []):
+	for j in (t.get("jobs", []) if t.has("stone_haul") else []):   # the board only while a stone haul runs (a fetch is often)
 		if bool(j.get("stone_haul", false)) and str(j.get("state", "")) != "done":
 			for p in j.get("piles", []):
 				if town.items.town_item_id(int(p[1])) == item and int(town.items.crew_pile_count(int(p[0]), str(t["id"]))) > 0:

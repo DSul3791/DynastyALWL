@@ -219,16 +219,32 @@ static func river_done(town, t: Dictionary) -> bool:
 # run each plan tick.
 static func pick_crews(town, t: Dictionary) -> void:
 	var bc: Dictionary = town.cfg.get("build_crews", {})
+	var now: float = town._now()
+
+	if t.has("crews_at") and now - float(t["crews_at"]) < float(bc.get("every_h", 0.25)) * 3600.0 and now >= float(t["crews_at"]):
+		return   # every_h game hours, not every tick (Lane A da20ac34: town tick p99 36 ms with 300 orders on the board)
+
+	t["crews_at"] = now
 	var on: bool = bool(bc.get("on", true)) and river_done(town, t)
-	var today: int = town._day(town._now())
+	var today: int = town._day(now)
 	var cands: Array = []
 
 	for j in t.get("jobs", []):
 		j.erase("crew_now")
+		var kind: String = str(j.get("kind", ""))
+
+		if not on or not kind in ["lot", "build", "yard"] or str(j.get("state", "")) == "done" or j.has("pad_of") or bool(j.get("bridge", false)):
+			continue
+
+		if kind == "yard":
+			if not town._paths_open(t):
+				cands.append(j)   # the work yard first (Lane A da20ac34: its road came with River Rd, then Mountain Rd took every hand; levelled day 7, not 3)
+
+			continue
 
 		var w: String = works_of(t, j)
 
-		if not on or not str(j.get("kind", "")) in ["lot", "build"] or str(j.get("state", "")) == "done" or w == "" or bool(town.cfg.get("works", {}).get(w, {}).get("early", false)) or j.has("pad_of") or bool(j.get("bridge", false)):
+		if w == "" or bool(town.cfg.get("works", {}).get(w, {}).get("early", false)):
 			continue
 
 		if int(j.get("blocked_day", -1)) >= today or not (j.get("after", []) as Array).all(func(id): return town._done(t, str(id))):
@@ -237,11 +253,16 @@ static func pick_crews(town, t: Dictionary) -> void:
 		cands.append(j)
 
 	var first: Array = bc.get("first", ["sawmill"])
-	cands.sort_custom(func(a, b): return [0 if first.has(works_of(t, a)) else 1, int(a.get("prio", 0))] < [0 if first.has(works_of(t, b)) else 1, int(b.get("prio", 0))])
+	cands.sort_custom(func(a, b): return [_crew_rank(t, a, first), int(a.get("prio", 0))] < [_crew_rank(t, b, first), int(b.get("prio", 0))])
 	var n: int = 2 if (t.get("staff", []) as Array).size() >= int(bc.get("two_at", 12)) else 1
 
 	for j in cands.slice(0, n):
 		j["crew_now"] = true
+
+
+# A crew candidate's rank: the yard 0, the build_crews.first works 1, the rest 2.
+static func _crew_rank(t: Dictionary, job: Dictionary, first: Array) -> int:
+	return 0 if str(job.get("kind", "")) == "yard" else (1 if first.has(works_of(t, job)) else 2)
 
 
 # The works an order is for: its works key, else a lot order's id "<town>_<works>_lot<k>" (TownLots.level_lot); "" none.
