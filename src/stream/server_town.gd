@@ -9486,6 +9486,7 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 			for id in t.get("staff", []):
 				_arm_guard(t, staff.get(str(id), {}), int(t.get("buy_reserve", 0)))
 
+			HandSaw.buy_round(self, t)   # the sawyer's saw, in person (hand_saw.gd)
 			_at_stalls = false
 			_buy_for_builds(t, int(t.get("buy_reserve", 0)))
 			_buy_horse(t, int(t.get("buy_reserve", 0)))

@@ -6,7 +6,8 @@ extends RefCounted
 # recovers lie_fall_mult times faster. A worker at his work spot works at town.json npc_exertion.pace_effort (medium: between walking, 0.4,
 # and a held-down axe, 1.05). At over_on (the orange heart bar, about 140 bpm) he lies down where he is (plan: {"sleep": true}) and is no
 # hand; he gets up at up_at (the green bar, under 100 bpm) and works on. Walking and standing (walk_effort) rest him slowly.
-# Times: with RATIO 24 a game hour is real_s_a_game_h real seconds. Pace 0.75: about 72 s of work to the orange, about 6 s lying to the green.
+# Times: with RATIO 24 a game hour is real_s_a_game_h real seconds. Pace 0.56: about 417 real s (2.8 game h) of work to the orange, about 7 s lying
+# to the green, so a worker rests about 3 times a shift (review #3121: rest rarely).
 
 const EXERTION := "res://data/items/exertion.json"
 
@@ -42,7 +43,7 @@ static func tick(town, now: float, dt_h: float) -> void:
 
 	for id in town.staff:
 		var rec: Dictionary = town.staff[id]
-		var effort: float = 0.0 if lying(rec) else (float(c.get("pace_effort", 0.75)) if float(rec.get("at_s", -1.0)) == now else float(c.get("walk_effort", 0.4)))
+		var effort: float = 0.0 if lying(rec) else (float(c.get("pace_effort", 0.56)) if float(rec.get("at_s", -1.0)) == now else float(c.get("walk_effort", 0.4)))
 		var diff: float = effort - rest
 		var rate: float = float(e.get("rise_per_s", 0.06)) if diff > 0.0 else float(e.get("fall_per_s", 0.05)) * (float(e.get("lie_fall_mult", 3.0)) if lying(rec) else 1.0)
 		var strain: float = maxf(float(rec.get("strain", 0.0)) + diff * rate * real_s, 0.0)

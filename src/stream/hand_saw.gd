@@ -3,7 +3,7 @@ extends RefCounted
 # The early sawyer (Dave 26 Dec 2026: "npcs with saws should be making planks and boards like crazy by day 3"; NPC_NEEDS_PLAN 3.13, thread
 # picks): once the yard holds softwood logs and before the sawmill stands, the town hires its sawyer, who saws softwood logs into lumber by hand at a
 # bench spot in the yard (works.sawmill.by_hand), as a player's Planks by hand (recipes.json lumber_by_hand: a saw kept, one softwood log,
-# 6 lumber; a slower saw takes longer, saw_speed). Tom buys his saw from a vendor with the town funds (give_saw); each log takes one use off it. When the mill
+# 6 lumber; a slower saw takes longer, saw_speed). Tom buys his saw at a vendor's stall with the town funds (give_saw); each log takes one use off it. When the mill
 # stands, his order moves there (the mill's step, no hand saw). Static funcs on the town (server_town.gd keeps the hooks).
 
 static func _cfg(town) -> Dictionary:
@@ -67,11 +67,17 @@ static func saw_job(town, t: Dictionary) -> Dictionary:
 	return job
 
 
-# The sawyer's saw (review #3121, coordinator pick: no tool from nothing, NPC same rules): Tom buys one from a vendor with the town funds above
-# the tools reserve (_buy_reserve): by_hand.saw (a copper saw) first, else the cheapest saw for sale he can pay for. None for sale, or no funds:
-# no saw yet (saw_step tries again each by_hand.saw_try_h game hours). Returns rec.
+# The sawyer's saw (review #3121, coordinator picks: no tool from nothing; bought in person, NPC same rules): Tom buys one at a vendor's stall
+# on his buy round (_sell_round's buy leg calls buy_round; town._at_stalls) with the town funds above the tools reserve (_buy_reserve):
+# by_hand.saw (a copper saw) first, else the cheapest saw for sale he can pay for. Away from the stalls it puts a buy round on today
+# (t.buy_due). None for sale, or no funds: no saw yet (saw_step asks again each by_hand.saw_try_h game hours). Returns rec.
 static func give_saw(town, t: Dictionary, rec: Dictionary) -> Dictionary:
 	if rec.is_empty() or (rec.get("tools", []) as Array).any(func(tool): return str(tool.get("class", "")) == "saw" and float(tool.get("uses", 0.0)) > 0.0) or town.trade == null:
+		return rec
+
+	if not bool(town._at_stalls):
+		t["buy_due"] = town._day(town._now())   # Tom walks to the stalls for it (his buy round)
+		t["buy_reserve"] = town._buy_reserve(t)
 		return rec
 
 	var want: String = str(_cfg(town).get("saw", "copper_saw"))
@@ -92,6 +98,13 @@ static func give_saw(town, t: Dictionary, rec: Dictionary) -> Dictionary:
 		return rec
 
 	return rec
+
+
+# At the vendors' stalls on Tom's buy round: a saw for each sawyer without one.
+static func buy_round(town, t: Dictionary) -> void:
+	for id in t.get("staff", []):
+		if str(town.staff.get(str(id), {}).get("role", "")) == "sawyer":
+			give_saw(town, t, town.staff[str(id)])
 
 
 # The sawyer's saw with uses left, or {}.
@@ -146,7 +159,7 @@ static func saw_step(town, t: Dictionary, job: Dictionary) -> bool:
 			job["saw_try_s"] = town._now()
 
 			for id in job.get("workers", []):
-				give_saw(town, t, town.staff.get(str(id), {}))   # none for sale or no funds at the hire: Tom tries again
+				give_saw(town, t, town.staff.get(str(id), {}))   # none for sale or no funds on the last round: Tom walks to the stalls again
 
 			saw = _saw_of(town, job)
 

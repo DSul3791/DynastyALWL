@@ -85,8 +85,13 @@ func _init() -> void:
 	check(HandSaw.tick(town, t), "softwood logs in the yard: Tom may hire the sawyer before the sawmill")
 	var trade: FakeTrade = FakeTrade.new()
 	town.trade = trade
-	t["funds_copper"] = 20
+	t["funds_copper"] = 100 + town._buy_reserve(t)
 	var rec: Dictionary = HandSaw.give_saw(town, t, {"id": "hs_npc1", "role": "sawyer"})
+	check((rec.get("tools", []) as Array).is_empty() and trade.bought.is_empty() and int(t.get("buy_due", -1)) == town._day(town._now()),
+		"away from the stalls: no saw yet; Tom's buy round is due today (in person, review #3121)")
+	town._at_stalls = true   # Tom at the vendors' stalls on his round (_sell_round's buy leg)
+	t["funds_copper"] = 20
+	rec = HandSaw.give_saw(town, t, rec)
 	check((rec.get("tools", []) as Array).is_empty() and trade.bought.is_empty() and int(t["funds_copper"]) == 20, "too few funds: no saw out of nothing (review #3121: NPC same rules)")
 	t["funds_copper"] = 100 + town._buy_reserve(t)
 	rec = HandSaw.give_saw(town, t, rec)
@@ -120,9 +125,15 @@ func _init() -> void:
 	HandSaw.saw_step(town, t, job)
 	check(int(job["log"]) == 1 and bool(job.get("no_saw", false)) and trade.bought.size() == 1, "a worn-out saw and no funds above the reserve: no cuts, he waits at the bench")
 	t["funds_copper"] = 100 + town._buy_reserve(t)
+	town._at_stalls = false
+	t.erase("buy_due")
 	HandSaw.saw_step(town, t, job)
-	check(trade.bought.size() == 1, "Tom tries again only after by_hand.saw_try_h")
+	check(trade.bought.size() == 1 and not t.has("buy_due"), "Tom asks again only after by_hand.saw_try_h")
 	job["saw_try_s"] = -1.0e9
+	t["staff"] = [str(rec["id"])]
+	town._at_stalls = true
+	HandSaw.buy_round(town, t)   # at the stalls on his round
+	town._at_stalls = false
 	HandSaw.saw_step(town, t, job)
 	check(trade.bought.size() == 2 and str(trade.bought[1][0]) == "bronze_saw" and (rec["tools"] as Array).size() == 1 and int(job.get("cuts", 0)) == 1,
 		"no copper saw left: he gets what he can, a bronze saw, and cuts on (%s)" % str(rec["tools"]))

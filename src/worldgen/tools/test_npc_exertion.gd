@@ -36,13 +36,13 @@ func _init() -> void:
 	var step_h: float = 1.0 / 150.0   # one real second
 	var secs: int = 0
 
-	while not NpcExertion.lying(rec) and secs < 600:
+	while not NpcExertion.lying(rec) and secs < 3000:
 		now += 1.0
 		rec["at_s"] = now
 		NpcExertion.tick(town, now, step_h)
 		secs += 1
 
-	check(NpcExertion.lying(rec) and secs > 40 and secs < 200, "a hand at his spot reaches the orange in about a minute at the medium pace (%d s), then lies down" % secs)
+	check(NpcExertion.lying(rec) and secs > 300 and secs < 600, "a hand at his spot reaches the orange after about 2-4 game hours at the medium pace (%d real s), then lies down" % secs)
 	var lie: int = 0
 
 	while NpcExertion.lying(rec) and lie < 600:
@@ -61,13 +61,13 @@ func _init() -> void:
 	town.staff["w2"] = fr
 	var frames: int = 0
 
-	while not NpcExertion.lying(fr) and frames < 60 * 600:
+	while not NpcExertion.lying(fr) and frames < 60 * 3000:
 		now += 1.0 / 60.0
 		fr["at_s"] = now
 		NpcExertion.tick(town, now, step_h / 60.0)
 		frames += 1
 
-	check(NpcExertion.lying(fr) and frames / 60 > 40 and frames / 60 < 200, "in 1/60 s frames a hand also reaches the orange in about a minute (%d s)" % (frames / 60))
+	check(NpcExertion.lying(fr) and frames / 60 > 300 and frames / 60 < 600, "in 1/60 s frames a hand also reaches the orange (%d real s)" % (frames / 60))
 	town.staff.erase("w2")
 	town.staff["w1"] = rec
 	town.cfg["npc_exertion"]["off"] = true
