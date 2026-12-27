@@ -14,6 +14,12 @@ class FakeTown:
 	var cfg: Dictionary = {}
 	var staff: Dictionary = {}
 
+	func town_of(_id: String) -> Dictionary:
+		return {}
+
+	func _log(_t: Dictionary, _text: String) -> void:
+		pass
+
 
 func check(ok: bool, what: String) -> void:
 	if ok:

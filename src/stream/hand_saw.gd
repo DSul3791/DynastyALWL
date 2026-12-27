@@ -183,6 +183,9 @@ static func saw_step(town, t: Dictionary, job: Dictionary) -> bool:
 		job["lumber"] = int(job.get("lumber", 0)) + made
 		t["lumber_sawn"] = int(t.get("lumber_sawn", 0)) + made
 
+		if floori(float(t["lumber_sawn"]) / 60.0) > floori(float(int(t["lumber_sawn"]) - made) / 60.0) or int(t["lumber_sawn"]) == made:
+			town._log(t, "the sawyer saws planks by hand: %d planks in all" % int(t["lumber_sawn"]))   # the first log, then every 60 planks
+
 	if int(job.get("lumber", 0)) > 0 and y.has("half_l"):
 		var g: Vector3 = town._goods_spot(y, 0)
 		job["go"] = {"to": "goods", "at": [g.x, g.y, g.z]}

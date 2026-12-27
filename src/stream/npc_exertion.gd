@@ -51,5 +51,9 @@ static func tick(town, now: float, dt_h: float) -> void:
 
 		if not lying(rec) and strain >= float(e.get("over_on", 1.0)):
 			rec["lie_down"] = true   # orange: he lies down where he is
+			var home: Dictionary = town.town_of(str(rec.get("town", "")))
+
+			if home.has("log"):
+				town._log(home, "%s lies down to rest (exertion in the orange)" % str(rec.get("name", id)))   # Lane A counts the rests
 		elif lying(rec) and strain <= float(c.get("up_at", 0.52)):
 			rec.erase("lie_down")   # green: up and on with the work
