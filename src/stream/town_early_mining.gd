@@ -15,8 +15,8 @@ static func ready(town, t: Dictionary) -> bool:
 	if not bool(ec.get("on", false)) or not (town._road_stage(t) in ["plan", "fresh", "mountain"]) or not town._yard_done(t):
 		return false
 
-	if not t.has("early_mining"):
-		plan(town, t)
+	if not t.has("early_mining") and plan(town, t) == 0:
+		return false   # no River Rd yet: no early miner without orders (review)
 
 	return town._role_count(t, "miner") < int(ec.get("miners", 2))
 
