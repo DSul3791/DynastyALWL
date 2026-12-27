@@ -68,7 +68,7 @@ var _hair_buttons: Dictionary = {}      # hair_models.gd id -> its lineup Button
 var _name_dialog: ConfirmationDialog
 var _name_message: Label
 var _name_edit: LineEdit
-var _voice_pick: String = ""          # the inner voice set picked in the name dialog, "" for the one compiled from the body (QA #219)
+var _voice_pick: String = ""          # the inner voice set picked in About you, "" for the one compiled from the body (QA #219)
 var _voice_button: Button
 var _voice_player: AudioStreamPlayer
 var _preview: SubViewport
@@ -241,6 +241,21 @@ func _build_about(body: VBoxContainer) -> void:
 	_name_field.custom_minimum_size = Vector2(0, 44)
 	_name_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_row.add_child(_name_field)
+	# The inner voice (QA #219, Dave 27 Dec 2026: "should be a part of character creation"): here in About you, so Save and play never skips it.
+	# Each press steps to the next voice and plays a sample; it can be changed later under Esc > Settings > Inner voice.
+	var voice_row: HBoxContainer = HBoxContainer.new()
+	_voice_button = Button.new()
+	_voice_button.text = _voice_text()
+	_voice_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_voice_button.pressed.connect(_next_voice)
+	voice_row.add_child(_voice_button)
+	var listen: Button = Button.new()
+	listen.text = "Listen"
+	listen.pressed.connect(_play_voice)
+	voice_row.add_child(listen)
+	body.add_child(voice_row)
+	_voice_player = AudioStreamPlayer.new()
+	add_child(_voice_player)
 	var note: Label = Label.new()
 
 	if _use_dynasty():      # Dave's body (3 Nov 2026): say plainly what it does not show yet, so a slider that does nothing does not read as a bug
@@ -277,21 +292,6 @@ func _ask_name(message: String = "") -> void:
 		_name_edit.custom_minimum_size = Vector2(0, 44)
 		_name_edit.text_submitted.connect(func(_text: String) -> void: _name_dialog.get_ok_button().pressed.emit())
 		box.add_child(_name_edit)
-		# The inner voice (QA #219, Dave 27 Dec 2026: "should be a part of character creation"): each press steps to the next voice and plays
-		# a sample; it can be changed later under Esc > Settings > Inner voice.
-		var voice_row: HBoxContainer = HBoxContainer.new()
-		_voice_button = Button.new()
-		_voice_button.text = _voice_text()
-		_voice_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_voice_button.pressed.connect(_next_voice)
-		voice_row.add_child(_voice_button)
-		var listen: Button = Button.new()
-		listen.text = "Listen"
-		listen.pressed.connect(_play_voice)
-		voice_row.add_child(listen)
-		box.add_child(voice_row)
-		_voice_player = AudioStreamPlayer.new()
-		add_child(_voice_player)
 		_name_dialog.add_child(box)
 		_name_dialog.confirmed.connect(func() -> void: _finish(_name_edit.text.strip_edges()))
 		add_child(_name_dialog)
@@ -304,7 +304,7 @@ func _ask_name(message: String = "") -> void:
 
 func _finish(chosen: String) -> void:
 	_name_field.text = chosen
-	var id: String = Store.add(chosen, logic.code(), _body_model, _frame, _voice_pick)
+	var id: String = Store.add(chosen, logic.code(), _body_model, _frame, _heard_voice())
 
 	if id == "":
 		_ask_name("That name will not do (1 to %d characters). Try another." % Record.NAME_MAX)
@@ -326,9 +326,14 @@ func _next_voice() -> void:
 	_play_voice()
 
 
-# A sample of the voice now picked; "from my character" plays the voice the body gives (the new character has no id yet, so with an empty id; the saved character may get the other voice of that kind).
+# The voice set the player hears with Listen: the pick, or for "from my character" the set the body gives (the new character has no id yet, so an empty id).
+# The character is saved with this set, so the voice in the game is the voice heard here.
+func _heard_voice() -> String:
+	return VoiceProfile.chosen({"inner_voice": _voice_pick, "body": _body_model, "id": ""})
+
+
 func _play_voice() -> void:
-	var path: String = VoiceProfile.sample_path(VoiceProfile.chosen({"inner_voice": _voice_pick, "body": _body_model, "id": ""}))
+	var path: String = VoiceProfile.sample_path(_heard_voice())
 
 	if _voice_player != null and ResourceLoader.exists(path):
 		_voice_player.stream = load(path)
