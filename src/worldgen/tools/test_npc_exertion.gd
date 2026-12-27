@@ -67,7 +67,7 @@ func _init() -> void:
 		NpcExertion.tick(town, now, step_h / 60.0)
 		frames += 1
 
-	check(NpcExertion.lying(fr) and frames / 60 > 300 and frames / 60 < 600, "in 1/60 s frames a hand also reaches the orange (%d real s)" % (frames / 60))
+	check(NpcExertion.lying(fr) and frames > 300 * 60 and frames < 600 * 60, "in 1/60 s frames a hand also reaches the orange (%.0f real s)" % (frames / 60.0))
 	town.staff.erase("w2")
 	town.staff["w1"] = rec
 	town.cfg["npc_exertion"]["off"] = true
