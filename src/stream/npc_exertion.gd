@@ -46,7 +46,7 @@ static func tick(town, now: float, dt_h: float) -> void:
 		var diff: float = effort - rest
 		var rate: float = float(e.get("rise_per_s", 0.06)) if diff > 0.0 else float(e.get("fall_per_s", 0.05)) * (float(e.get("lie_fall_mult", 3.0)) if lying(rec) else 1.0)
 		var strain: float = maxf(float(rec.get("strain", 0.0)) + diff * rate * real_s, 0.0)
-		rec["strain"] = snappedf(strain, 0.001)
+		rec["strain"] = strain   # not rounded: one frame's rise (about 0.0002 at 60 fps) is under 0.001 (review #3121)
 
 		if not lying(rec) and strain >= float(e.get("over_on", 1.0)):
 			rec["lie_down"] = true   # orange: he lies down where he is

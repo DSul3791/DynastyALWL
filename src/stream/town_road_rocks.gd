@@ -105,8 +105,15 @@ static func day(town, t: Dictionary) -> void:
 		k += 1
 		var reach: float = float(rc.get("rock_m", 2.0)) + _lanes_m(piece)
 
-		if not town.items.crew_mine_find(town._seg(piece), reach, pick).has("pos"):
-			continue   # no rock on it, or its rocks are not laid out (no player near): looked at again on its next turn
+		var found: Dictionary = town.items.crew_mine_find(town._seg(piece), reach, pick)
+
+		if bool(found.get("wait", false)):
+			k -= 1   # its cells are not laid out yet (no player near; laid on a worker thread): the same piece again at the next retry
+			t["rock_wait"] = town._now()   # retry() asks again later today (review #3121: a far piece was always "wait" once a morning)
+			break
+
+		if not found.has("pos"):
+			continue   # no rock on it: looked at again on its next turn
 
 		jobs.append({"id": "%s_rocks" % str(piece["id"]), "kind": "road", "name": str(piece.get("name", "the road")), "a": piece["a"], "b": piece["b"], "n": 1, "i": 0,
 			"prio": int(piece.get("prio", 400)), "spur": true, "rocks_only": true, "reach": reach})
@@ -114,7 +121,27 @@ static func day(town, t: Dictionary) -> void:
 		break
 
 	t["rock_check"] = k
+
 	town._dirty = true
+
+
+# Each plan tick: a morning check that stopped on a piece whose rocks were not laid out ("wait") asks again every roads.rock_retry_h game hours
+# the same day, until the answer is not "wait". The next morning's day() starts fresh.
+static func retry(town, t: Dictionary) -> void:
+	if not t.has("rock_wait"):
+		return
+
+	var since: float = float(t["rock_wait"])
+
+	if town._day(since) != town._day(town._now()):
+		t.erase("rock_wait")
+		return
+
+	if town._now() - since < float(town.cfg.get("roads", {}).get("rock_retry_h", 0.25)) * 3600.0:
+		return
+
+	t.erase("rock_wait")
+	day(town, t)
 
 
 # The pack to the yard: the town stores (Dave 26 Dec 2026), never a drop-off site.

@@ -144,7 +144,12 @@ class FakeItems:
 		rock_stones -= n
 		return {"pos": Vector3(20100.0, 30.0, 5005.0), "goods": [[3, n]]}
 
+	var mine_wait: bool = false   # the cells near the road are not laid out yet (no player near)
+
 	func crew_mine_find(_seg: Dictionary, _reach: float, _tool_id: String) -> Dictionary:
+		if mine_wait:
+			return {"wait": true}
+
 		return {} if rock_stones <= 0 else {"pos": Vector3(20100.0, 30.0, 5005.0), "id": 1}
 
 	var veins: Array = []   # mine vein rows (resource_context metal_veins) near every rock
@@ -4709,8 +4714,21 @@ func _init() -> void:
 	rk_t["jobs"] = [rk_piece]
 	rr.day(town, rk_t)
 	check((rk_t["jobs"] as Array).size() == 1, "no rock on the finished road: no order")
+	var rk_old_clock: Callable = town.game_seconds
+	var rk_clock: Array = [100.0 * 86400.0 + 8.0 * 3600.0]
+	town.game_seconds = func(): return rk_clock[0]
+	rk_items.mine_wait = true
 	rk_items.rock_stones = 3
+	var rk_k: int = int(rk_t.get("rock_check", 0))
 	rr.day(town, rk_t)
+	check((rk_t["jobs"] as Array).size() == 1 and rk_t.has("rock_wait") and int(rk_t["rock_check"]) == rk_k, "cells not laid out (wait): no order, and the same piece is asked again later today (review #3121)")
+	rk_items.mine_wait = false
+	rr.retry(town, rk_t)
+	check((rk_t["jobs"] as Array).size() == 1, "no retry before roads.rock_retry_h")
+	rk_clock[0] += 0.5 * 3600.0
+	rr.retry(town, rk_t)
+	check((rk_t["jobs"] as Array).size() == 2 and not rk_t.has("rock_wait"), "the retry finds the respawned rock once the cells are laid out (%s)" % str(rk_t["jobs"]))
+	town.game_seconds = rk_old_clock
 	rr.day(town, rk_t)
 	var rk_job: Dictionary = rk_t["jobs"][-1]
 	check((rk_t["jobs"] as Array).size() == 2 and bool(rk_job.get("rocks_only", false)) and bool(rk_job.get("spur", false)) and is_equal_approx(float(rk_job["reach"]), 3.0) and town._piece_key(rk_t, rk_job) == "",

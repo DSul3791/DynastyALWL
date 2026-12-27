@@ -1109,7 +1109,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		_dirty = true
 
 	if HandSaw.tick(self, t):
-		HandSaw.give_saw(self, _hire_role(t, "sawyer"))   # the town's sawyer: by hand in the yard from day 1, at the mill once it stands (hand_saw.gd)
+		HandSaw.give_saw(self, t, _hire_role(t, "sawyer"))   # the town's sawyer: by hand in the yard from day 1, at the mill once it stands (hand_saw.gd)
 
 		if roster_changed.is_valid():
 			roster_changed.call()
@@ -2450,7 +2450,7 @@ func tick(_delta: float) -> void:
 
 	for t in towns:
 		if plan_now:
-			_hire_next(t, now)
+			_hire_next(t, now); preload("res://src/stream/town_road_rocks.gd").retry(self, t)   # a road rock check that met unlaid cells asks again
 			if dev_hamlet:
 				dev_seed.tick(t)   # testing only
 		feed_inn_rows(t)   # the inn keeps no days off

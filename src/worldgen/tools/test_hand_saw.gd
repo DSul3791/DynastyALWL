@@ -21,6 +21,26 @@ class FakeTable:
 		return {"saw_speed": 0.5} if id == "copper_saw" else {"saw_speed": 1.0}
 
 
+class FakeTrade:   # one vendor's saws: [vendor, item, price, durability]
+	var stock: Dictionary = {"bronze_saw": 1, "copper_saw": 1}
+	var bought: Array = []
+
+	func town_tool_offers(cls: String) -> Array:
+		var out: Array = []
+
+		if cls == "saw":
+			for id in stock:
+				if int(stock[id]) > 0:
+					out.append(["tinker", id, 58 if id == "bronze_saw" else 42, 1800 if id == "bronze_saw" else 1200])
+
+		return out
+
+	func town_buy(_npc: String, id: String, copper: int, _n: int = 1) -> bool:
+		stock[id] = int(stock[id]) - 1
+		bought.append([id, copper])
+		return true
+
+
 class FakeItems:
 	var table: FakeTable = FakeTable.new()
 	var piles: Dictionary = {11: 2, 12: 5}   # pile id -> logs: 11 spruce, 12 oak
@@ -63,8 +83,17 @@ func _init() -> void:
 	t["yard"]["pile_order"] = ["100", "112"]
 	t["yard"]["piles"]["112"] = 11
 	check(HandSaw.tick(town, t), "softwood logs in the yard: Tom may hire the sawyer before the sawmill")
-	var rec: Dictionary = HandSaw.give_saw(town, {"id": "hs_npc1", "role": "sawyer"})
-	check((rec.get("tools", []) as Array).size() == 1 and str(rec["tools"][0]["id"]) == "copper_saw", "the sawyer brings his copper saw (%s)" % str(rec.get("tools", [])))
+	var trade: FakeTrade = FakeTrade.new()
+	town.trade = trade
+	t["funds_copper"] = 20
+	var rec: Dictionary = HandSaw.give_saw(town, t, {"id": "hs_npc1", "role": "sawyer"})
+	check((rec.get("tools", []) as Array).is_empty() and trade.bought.is_empty() and int(t["funds_copper"]) == 20, "too few funds: no saw out of nothing (review #3121: NPC same rules)")
+	t["funds_copper"] = 100 + town._buy_reserve(t)
+	rec = HandSaw.give_saw(town, t, rec)
+	check((rec.get("tools", []) as Array).size() == 1 and str(rec["tools"][0]["id"]) == "copper_saw" and trade.bought == [["copper_saw", 42]] and int(t["funds_copper"]) == 58 + town._buy_reserve(t),
+		"Tom buys the copper saw from the vendor with the town funds (%s, %s)" % [str(rec.get("tools", [])), str(trade.bought)])
+	HandSaw.give_saw(town, t, rec)
+	check(trade.bought.size() == 1, "one saw: no second buy")
 	town.staff[str(rec["id"])] = rec
 	var job: Dictionary = HandSaw.saw_job(town, t)
 	check(bool(job.get("by_hand", false)) and (job["at"] as Array).size() == 2, "the saw order stands at the yard bench (%s)" % str(job["at"]))
@@ -85,10 +114,18 @@ func _init() -> void:
 	HandSaw.saw_step(town, t, job)
 	check(int(fake.goods.get(900, 0)) == 6 and int(job.get("lumber", 0)) == 0 and int(t.get("lumber_sawn", 0)) == 6, "the lumber goes on the yard's goods pile")
 	rec["tools"][0]["uses"] = 0.0
+	t["funds_copper"] = town._buy_reserve(t)
 	job.erase("go")
 	job["log"] = 1
 	HandSaw.saw_step(town, t, job)
-	check(int(job["log"]) == 1 and bool(job.get("no_saw", false)), "a worn-out saw: no cuts, he waits at the bench")
+	check(int(job["log"]) == 1 and bool(job.get("no_saw", false)) and trade.bought.size() == 1, "a worn-out saw and no funds above the reserve: no cuts, he waits at the bench")
+	t["funds_copper"] = 100 + town._buy_reserve(t)
+	HandSaw.saw_step(town, t, job)
+	check(trade.bought.size() == 1, "Tom tries again only after by_hand.saw_try_h")
+	job["saw_try_s"] = -1.0e9
+	HandSaw.saw_step(town, t, job)
+	check(trade.bought.size() == 2 and str(trade.bought[1][0]) == "bronze_saw" and (rec["tools"] as Array).size() == 1 and int(job.get("cuts", 0)) == 1,
+		"no copper saw left: he gets what he can, a bronze saw, and cuts on (%s)" % str(rec["tools"]))
 	t["works"] = ["sawmill"]
 	t["sawmill"] = {"state": "built", "at": [300.0, 40.0]}
 	t["jobs"] = [job]

@@ -56,6 +56,20 @@ func _init() -> void:
 	now += 1.0
 	NpcExertion.tick(town, now, step_h * 10.0)
 	check(float(rec["strain"]) < before, "on his feet off the spot (walking) he rests slowly")
+	var fr: Dictionary = {"id": "w2"}   # server frames: 1/60 real s a step (review #3121: a rounded strain never rose at this step)
+	town.staff.erase("w1")
+	town.staff["w2"] = fr
+	var frames: int = 0
+
+	while not NpcExertion.lying(fr) and frames < 60 * 600:
+		now += 1.0 / 60.0
+		fr["at_s"] = now
+		NpcExertion.tick(town, now, step_h / 60.0)
+		frames += 1
+
+	check(NpcExertion.lying(fr) and frames / 60 > 40 and frames / 60 < 200, "in 1/60 s frames a hand also reaches the orange in about a minute (%d s)" % (frames / 60))
+	town.staff.erase("w2")
+	town.staff["w1"] = rec
 	town.cfg["npc_exertion"]["off"] = true
 	rec["strain"] = 0.9
 	NpcExertion.tick(town, now + 1.0, step_h)

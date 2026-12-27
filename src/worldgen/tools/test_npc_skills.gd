@@ -54,6 +54,8 @@ func _init() -> void:
 	var day_gain: float = float(rec["skills"]["woodcutting"].get("dgain", 0.0))
 	check(day_gain <= float(NpcSkills.web()["system"]["day_cap_units"]) + 0.01, "the player day cap holds (%.0f units today)" % day_gain)
 
+	var raw_before: float = NpcSkills.SkillWeb.raw_value(NpcSkills.web(), "woodcutting", rec["skills"]["woodcutting"])
+
 	for d in 60:
 		clock[0] += DAY
 
@@ -62,6 +64,7 @@ func _init() -> void:
 
 	var raw: float = NpcSkills.SkillWeb.raw_value(NpcSkills.web(), "woodcutting", rec["skills"]["woodcutting"])
 	var use_cap: float = float(NpcSkills.SkillWeb.cap_of(NpcSkills.web(), "woodcutting", rec["skills"]))
+	check(raw >= minf(raw_before + 0.5, use_cap - 0.01), "60 days of felling raise his own value (%.2f -> %.2f), or take it to the cap (review #3121)" % [raw_before, raw])
 	check(raw <= use_cap + 0.01 and use_cap <= 25.0, "use alone stops at the player's class top (own value %.2f, cap %.0f; the working value adds the parents' bonus, as a player's): a trainer opens the next class" % [raw, use_cap])
 	var job: Dictionary = {"kind": "log", "workers": ["ns_npc3", "ns_npc9"]}
 	town.staff["ns_npc3"] = rec
