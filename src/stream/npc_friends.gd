@@ -34,7 +34,7 @@ static func seated(town, rec: Dictionary, dt_h: float, meal: bool) -> void:
 
 		var sat: Array = o["sat"]
 
-		if now_s - float(sat[0]) > 600.0 or str(sat[1]) != place_of(rec):
+		if now_s - float(sat[0]) > 1200.0 or str(sat[1]) != place_of(rec):   # seated within the last 20 game min (a look is at most clamp_h)
 			continue
 
 		add(rec, o, dt_h * SEAT_H + (MEAL if meal else 0.0), day)
@@ -68,13 +68,15 @@ static func fade(rec: Dictionary, day: int) -> void:
 	if not rec.get("known") is Dictionary or int(rec.get("known_day", -1)) == day:
 		return
 
+	var prev: int = int(rec.get("known_day", day))
 	rec["known_day"] = day
 
 	for k in rec["known"]:
 		var row: Array = rec["known"][k]
+		var apart: int = mini(day - prev, day - int(row[1]))   # the days since the last fade that they did not meet
 
-		if int(row[1]) < day:
-			rec["known"][k] = [maxf(float(row[0]) - 1.0, FLOOR), int(row[1])]
+		if apart > 0:
+			rec["known"][k] = [maxf(float(row[0]) - float(apart), FLOOR), int(row[1])]
 
 
 # His friends (liking FRIEND or more), best first: [{id, name, liking}].
