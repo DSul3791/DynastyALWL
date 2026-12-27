@@ -3,13 +3,17 @@ extends RefCounted
 # middle of roads and if they respawn then they should mine them again"; "anything the get for clearing the roads goes to the town stores").
 # A road or path order's crew mines each boulder within roads.rock_m of the lane before it works the station there: the worker walks to the
 # rock and strikes it with his own pickaxe (tools.main.rocks: the workers carry a pick), one blow a step by the player's rules (crew_mine). The
-# stones go in the order's pack and to the yard (the town stores) when it is full or the rock is gone. Each morning (day) Pax looks along a few
+# stones go in the order's pack and to the yard (the town stores) when it is full or the rock is gone; far from the yard, on a pile beside the
+# road that the stone haul brings in after the main roads. Each morning (day) Pax looks along a few
 # finished road pieces (roads.rock_checks); a rock on one gets a small order of its own ("rocks_only", a spur road order: no road stage waits
 # on it), worked the same way. All static: the town (ServerTown) is passed in. server_town.gd calls busy, spot and day in one line each.
 
 
 # True while this step of the road or path order goes to a rock on the road or to the yard with the stones; the station then waits.
 static func busy(town, t: Dictionary, job: Dictionary, seg: Dictionary) -> bool:
+	if bool(job.get("stone_haul", false)):
+		return _haul(town, t, job)
+
 	if bool(job.get("deliver", false)):
 		return _held(job)   # the pack is on its way to the yard
 
@@ -36,7 +40,7 @@ static func busy(town, t: Dictionary, job: Dictionary, seg: Dictionary) -> bool:
 		job["rock_look"] = int(job["i"])
 
 		if not (job.get("pack", {}) as Dictionary).is_empty():
-			_to_stores(town, job)
+			_to_stores(town, t, job)
 			return _held(job)
 
 		if only:
@@ -62,7 +66,7 @@ static func busy(town, t: Dictionary, job: Dictionary, seg: Dictionary) -> bool:
 		town._mine_goods(job, got)
 
 		if town._pack_total(job) >= town._pack_size(job):
-			_to_stores(town, job)
+			_to_stores(town, t, job)
 
 	return _held(job)
 
@@ -91,6 +95,24 @@ static func day(town, t: Dictionary) -> void:
 
 	if t.get("yard", null) == null or jobs.any(func(j): return bool(j.get("rocks_only", false))):
 		return
+
+	if not (t.get("stone_piles", {}) as Dictionary).is_empty() and town._can_build(t):   # the main roads are done: the roadside stone to the yard
+		var piles: Array = []
+
+		for piece in t["stone_piles"]:
+			var mine: Dictionary = t["stone_piles"][piece]
+
+			for kind in mine:
+				if kind != "at":
+					piles.append([int(mine[kind]), str(kind), float(mine["at"][0]), float(mine["at"][1])])
+
+		if not piles.is_empty():
+			t.erase("stone_piles")   # the heaps go with the order; stone piled after this waits for the next haul
+			jobs.append({"id": "%s_stonehaul" % str(t["id"]), "kind": "road", "name": "the roadside stone", "a": [piles[0][2], piles[0][3]], "b": [piles[0][2] + 1.0, piles[0][3]], "n": 1, "i": 0,
+				"prio": int(town.cfg.get("roads", {}).get("haul_prio", 404)), "spur": true, "rocks_only": true, "stone_haul": true, "piles": piles})
+			town._log(t, "Pax: the main roads are done; the roadside stone (%d heaps) goes to the yard" % piles.size())
+			town._dirty = true
+			return
 
 	var done: Array = jobs.filter(func(j): return str(j.get("kind", "")) == "road" and str(j.get("state", "")) == "done")
 
@@ -144,10 +166,84 @@ static func retry(town, t: Dictionary) -> void:
 	day(town, t)
 
 
-# The pack to the yard: the town stores (Dave 26 Dec 2026), never a drop-off site.
-static func _to_stores(town, job: Dictionary) -> void:
+# The pack to the yard: the town stores (Dave 26 Dec 2026), never a drop-off site. Farther than roads.stone_pile_m from the yard's goods, the
+# stones go on a town pile beside the road instead (coordinator 27 Dec 2026, Lane A 6908271a: each 20-stone walk to the yard took near a game
+# hour and River Rd waited till day 3-4); the stone haul (day) carries those piles to the yard after the main roads, so the yield still reaches
+# the stores.
+static func _to_stores(town, t: Dictionary, job: Dictionary) -> void:
+	var rc: Dictionary = town.cfg.get("roads", {})
+
+	if not bool(job.get("stone_haul", false)) and t.get("yard") is Dictionary and job.has("at") and job.has("a") and job.has("b"):
+		var at: Vector2 = Vector2(float(job["at"][0]), float(job["at"][1]))
+		var g: Vector3 = town._goods_spot(t["yard"], 0)
+
+		if at.distance_to(Vector2(g.x, g.z)) > float(rc.get("stone_pile_m", 40.0)):
+			_roadside(town, t, job, at)
+			return
+
 	town._to_yard(job)
 	job.erase("deliver_to")
+
+
+# The pack on the road piece's own pile of each kind, roads.stone_pile_side_m beside the lane at the rock (a visible heap of the town's).
+static func _roadside(town, t: Dictionary, job: Dictionary, at: Vector2) -> void:
+	var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
+	var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
+	var piece: String = str(job["id"]).trim_suffix("_rocks")
+	var piles: Dictionary = t.get("stone_piles", {})
+	var mine: Dictionary = piles.get(piece, {})
+	var spot: Vector2 = Geometry2D.get_closest_point_to_segment(at, a, b) + (b - a).normalized().orthogonal() * (float(town.cfg.get("roads", {}).get("stone_pile_side_m", 5.0)) + _lanes_m(job))
+
+	if mine.has("at"):
+		spot = Vector2(float(mine["at"][0]), float(mine["at"][1]))   # one heap a piece: the first spot
+
+	var pack: Dictionary = job.get("pack", {})
+
+	for kind in pack:
+		if int(pack[kind]) > 0:
+			mine[str(kind)] = town.items.crew_pile_goods(int(mine.get(str(kind), -1)), town._v3(spot), int(kind), int(pack[kind]), str(t["id"]))
+
+	if not mine.has("at"):
+		mine["at"] = [snappedf(spot.x, 0.1), snappedf(spot.y, 0.1)]
+		town._log(t, "Pax: the rock stone of %s goes on a pile beside the road; it is hauled to the yard after the main roads" % str(job.get("name", "the road")))
+
+	piles[piece] = mine
+	t["stone_piles"] = piles
+	job["pack"] = {}
+	town._dirty = true
+
+
+# The stone haul's step (a rocks_only order with stone_haul; piles: [[pile id, kind, x, z], ...]): to the next pile, its stones into the pack,
+# a full pack (or the last pile's stones) to the yard; no pile left: done. Always true (the station waits on it).
+static func _haul(town, t: Dictionary, job: Dictionary) -> bool:
+	if bool(job.get("deliver", false)):
+		return _held(job)
+
+	var piles: Array = job.get("piles", [])
+
+	while not piles.is_empty() and int(town.items.crew_pile_count(int(piles[0][0]), str(t["id"]))) <= 0:
+		piles.pop_front()   # gone (taken, or emptied)
+
+	if piles.is_empty():
+		if town._pack_total(job) > 0:
+			_to_stores(town, t, job)
+			return _held(job)
+
+		town._finish(t, job, "the roadside stone is in the yard")
+		return true
+
+	var p: Array = piles[0]
+	job["rock"] = [float(p[2]), 0.0, float(p[3])]   # spot(): the crew walks to the heap
+	var got: Array = town.items.crew_pile_take(int(p[0]), str(t["id"]), maxi(town._pack_size(job) - town._pack_total(job), 1))
+	var pack: Dictionary = job.get("pack", {})
+	pack[str(p[1])] = int(pack.get(str(p[1]), 0)) + int(got[1])
+	job["pack"] = pack
+
+	if town._pack_total(job) >= town._pack_size(job):
+		job.erase("rock")
+		_to_stores(town, t, job)
+
+	return _held(job)
 
 
 # A step spent on the rocks: the station's tries start again after it.

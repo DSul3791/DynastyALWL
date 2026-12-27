@@ -4694,6 +4694,8 @@ func _init() -> void:
 	var rk_items: FakeItems = FakeItems.new()
 	town.items = rk_items
 	rk_items.rock_stones = 4
+	var rk_pile_m: float = float(town.cfg.get("roads", {}).get("stone_pile_m", 40.0))
+	town.cfg["roads"]["stone_pile_m"] = 1.0e9   # the checks below carry the stones to the yard; the roadside pile is checked after them
 	town.staff["rk_w"] = {"id": "rk_w", "town": "rkt", "role": "worker", "name": "Rok", "tools": [{"id": "stone_pickaxe", "class": "pick", "uses": 100.0}, {"id": "wooden_hoe", "class": "hoe", "uses": 100.0}]}
 	var rk_t: Dictionary = {"id": "rkt", "jobs": [], "log": [], "staff": ["rk_w"], "yard": {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": [], "piles": {}}}
 	var rk_road: Dictionary = {"id": "rk_road", "kind": "road", "workers": ["rk_w"], "a": [20095.0, 5005.0], "b": [20105.0, 5005.0], "n": 5, "i": 0, "lanes": [0.0]}
@@ -4744,6 +4746,31 @@ func _init() -> void:
 	check(str(rk_job.get("state", "")) == "done" and str(rk_t["log"].back()).contains("clear of rocks"), "then the order ends: the road is clear (%s)" % str(rk_t["log"].back()))
 	rr.day(town, rk_t)
 	check((rk_t["jobs"] as Array).size() == 1, "the done rocks order is dropped the next morning")
+	# Far from the yard the stones go on a town pile beside the road; the stone haul brings them in after the main roads (coordinator 27 Dec 2026,
+	# Lane A 6908271a: each 20-stone walk to the yard took near a game hour).
+	town.cfg["roads"]["stone_pile_m"] = rk_pile_m
+	rk_items.rock_stones = 4
+	var far_road: Dictionary = {"id": "rkt_fresh_2", "kind": "road", "name": "River Rd section 2", "workers": ["rk_w"], "a": [20095.0, 5005.0], "b": [20105.0, 5005.0], "n": 5, "i": 0, "lanes": [0.0]}
+	rk_t["jobs"] = [far_road]
+
+	for _n in 5:
+		town._step_job(rk_t, far_road)
+
+	var heap: Dictionary = rk_t.get("stone_piles", {}).get("rkt_fresh_2", {})
+	var heap_at: Vector2 = Vector2(float(heap.get("at", [0.0, 0.0])[0]), float(heap.get("at", [0.0, 0.0])[1]))
+	check(not bool(far_road.get("deliver", false)) and int(heap.get("3", -1)) > 0 and int(rk_items.goods_laid.back()[1]) == 4 and absf(absf(heap_at.y - 5005.0) - 5.0) < 0.2 and (far_road.get("pack", {}) as Dictionary).is_empty()
+		and (rk_t["log"] as Array).any(func(l): return str(l).contains("pile beside the road")),
+		"far from the yard: the 4 stones go on a heap 5 m beside the road, no walk to the yard (%s, %s)" % [str(heap), str(far_road)])
+	var haul: Dictionary = {"id": "rkt_stonehaul", "kind": "road", "name": "the roadside stone", "workers": ["rk_w"], "a": [heap_at.x, heap_at.y], "b": [heap_at.x + 1.0, heap_at.y], "n": 1, "i": 0,
+		"spur": true, "rocks_only": true, "stone_haul": true, "piles": [[int(heap["3"]), "3", heap_at.x, heap_at.y]]}
+	rk_t["jobs"] = [haul]
+	town._step_job(rk_t, haul)
+	town._step_job(rk_t, haul)
+	check(bool(haul.get("deliver", false)) and int(haul["pack"].get("3", 0)) == 4 and rk_items.crew_pile_count(int(heap["3"]), "rkt") == 0, "the stone haul takes the heap's 4 stones and carries them to the yard (%s)" % str(haul))
+	town._deliver(rk_t, haul)
+	town._step_job(rk_t, haul)
+	check(str(haul.get("state", "")) == "done" and str(rk_t["log"].back()).contains("roadside stone is in the yard"), "no heap left: the haul is done; the yield is in the town stores (%s)" % str(rk_t["log"].back()))
+	rk_t.erase("stone_piles")
 	town.items = st_items
 	town.staff.erase("rk_w")   # the rock test's worker leaves (a reload below counts the staff)
 	# NPC same rules (Dave 23 Dec 2026): a levelling edit wears the shovel 0.25 (a player's Level stroke: 4 edits, 1 wear), the cut soil is the crew's own and
