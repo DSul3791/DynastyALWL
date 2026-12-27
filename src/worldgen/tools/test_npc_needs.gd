@@ -16,6 +16,10 @@ class FakeTown:
 	var meal: String = ""
 	var inn: String = ""
 	var staff: Dictionary = {}
+	var shift: bool = false
+
+	func on_shift(_s: float, _t: Dictionary = {}) -> bool:
+		return shift
 
 	func _now() -> float:
 		return now_s
@@ -84,6 +88,13 @@ func _init() -> void:
 	n["social"] = 10.0
 	check(NpcNeeds.lowest(rec) == "social" and NpcNeeds.how_are_you(rec) == "Lonely.", "the lowest need under its line names the answer (%s)" % NpcNeeds.how_are_you(rec))
 	check(NpcNeeds.mood(rec) >= 0 and NpcNeeds.mood(rec) <= 100, "mood is the mean, 0 to 100")
+	var boss: Dictionary = {"id": "nn_tom", "town": "nn", "role": "manager", "account_copper": 200}
+	NpcNeeds.observe(town, boss, {"goal": Vector3.ZERO})
+	var bp: float = float(boss["needs"]["purpose"])
+	town.shift = true
+	_pass(town, boss, {"goal": Vector3.ZERO}, 2.0)
+	town.shift = false
+	check(float(boss["needs"]["purpose"]) > bp, "Tom on shift, walking his rounds (no work steps): purpose rises (Lane A 6908271a: it fell to 0) (%.1f -> %.1f)" % [bp, float(boss["needs"]["purpose"])])
 	# N7 friendships: two staff seated at the fire in the same looks grow liking; 60 = friends; a day apart fades it; talk names the friend.
 	var ft := FakeTown.new()
 	var corin: Dictionary = {"id": "t_c", "town": "t", "name": "Corin Ashvale", "traits": {"sociability": 60}, "account_copper": 200}
