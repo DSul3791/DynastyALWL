@@ -607,7 +607,8 @@ static func _farm_holder(town, job: Dictionary) -> Dictionary:
 
 
 # At the yard: first his own winter store (farm.lease.own_keep, kept in job.own; T3c moves it to his root cellar), then the rest sold to the
-# town at W (TownTrades.town_sell: onto the yard's piles, the copper from the funds), then a lease payment from his purse.
+# town at W (TownTrades.town_sell: onto the yard's piles, the copper from the funds; a food over the larder's need at trades.surplus_share of
+# W, TownTrades.town_wants), then a lease payment from his purse.
 static func _farm_sell(town, t: Dictionary, job: Dictionary) -> void:
 	var rec: Dictionary = _farm_holder(town, job)
 	var lc: Dictionary = town.cfg.get("farm", {}).get("lease", {})
