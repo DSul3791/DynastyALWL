@@ -13,17 +13,22 @@ const SEAT_H := 3.0
 const MEAL := 2.0
 
 
-# Where he sits this block: the free-time brain's pick (inn or fire), else the fire (camp days, meals before the inn).
-static func place_of(rec: Dictionary) -> String:
+# Where he sits now: the free-time brain's pick (inn or fire) for a block of today; else (a meal such as breakfast, a stale pick from last
+# night) the inn once it stands, else the fire.
+static func place_of(town, rec: Dictionary) -> String:
 	var b: Variant = rec.get("brain")
-	return str((b as Dictionary).get("pick", "fire")) if b is Dictionary else "fire"
+
+	if b is Dictionary and str(b.get("pick", "")) in ["inn", "fire"] and str(b.get("block", "")).begins_with("%d:" % town._day(town._now())):
+		return str(b["pick"])
+
+	return "inn" if str(town.town_of(str(rec.get("town", ""))).get("inn", {}).get("state", "")) == "built" else "fire"
 
 
 # One seated look (npc_needs.observe): marks him seated now, and adds liking for each other staff member of his town seated at the same place
 # within the last look window. meal: a meal shared this look.
 static func seated(town, rec: Dictionary, dt_h: float, meal: bool) -> void:
 	var now_s: float = town._now()
-	rec["sat"] = [now_s, place_of(rec)]
+	rec["sat"] = [now_s, place_of(town, rec)]
 	var day: int = town._day(now_s)
 
 	for id in town.staff:
@@ -34,7 +39,7 @@ static func seated(town, rec: Dictionary, dt_h: float, meal: bool) -> void:
 
 		var sat: Array = o["sat"]
 
-		if now_s - float(sat[0]) > 1200.0 or str(sat[1]) != place_of(rec):   # seated within the last 20 game min (a look is at most clamp_h)
+		if now_s - float(sat[0]) > 1200.0 or str(sat[1]) != str(rec["sat"][1]):   # seated within the last 20 game min (a look is at most clamp_h)
 			continue
 
 		add(rec, o, dt_h * SEAT_H + (MEAL if meal else 0.0), day)

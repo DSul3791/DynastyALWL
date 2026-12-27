@@ -101,6 +101,13 @@ func _init() -> void:
 	var like: float = float(corin.get("known", {}).get("t_m", [0.0])[0])
 	check(like >= 60.0 and not corin.get("known", {}).has("u_x") and mira.get("known", {}).has("t_c"), "10 h seated together at the fire: friends (%.1f); staff of another town are not met" % like)
 	check(NpcNeeds.how_are_you(corin, ft).contains("Mira Thornfield"), "How are you? names his friend (%s)" % NpcNeeds.how_are_you(corin, ft))
+	corin["brain"] = {"block": "%d:evening" % (ft._day(ft.now_s) - 1), "pick": "inn"}
+	ft.inn = "built"
+	check(preload("res://src/stream/npc_friends.gd").place_of(ft, corin) == "inn", "a stale pick from last night is not used: breakfast at the inn once it stands (review 6908271a)")
+	corin["brain"] = {"block": "%d:evening" % ft._day(ft.now_s), "pick": "fire"}
+	check(preload("res://src/stream/npc_friends.gd").place_of(ft, corin) == "fire", "tonight's pick is his place")
+	ft.inn = ""
+	corin.erase("brain")
 	ft.now_s += 3.0 * 86400.0
 	NpcNeeds.observe(ft, corin, {"work": true})
 	check(float(corin["known"]["t_m"][0]) < like and float(corin["known"]["t_m"][0]) >= 10.0, "days apart: liking fades, never below 10 (%.1f)" % float(corin["known"]["t_m"][0]))

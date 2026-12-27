@@ -12,6 +12,9 @@ const Friends := preload("res://src/stream/npc_friends.gd")
 
 # "inn", "fire" or "bed" for this block. place: R0's pick for company (inn or fire).
 static func pick(town, rec: Dictionary, block: String, place: String, hour: float) -> String:
+	if block.ends_with(":day"):
+		block += ":%d" % floori(hour / 2.0)   # a day off asks again every 2 game h (review 6908271a: a tired worker slept all daylight)
+
 	var held: Dictionary = rec.get("brain", {}) if rec.get("brain") is Dictionary else {}
 
 	if str(held.get("block", "")) == block:
