@@ -2678,6 +2678,7 @@ func _test_smithy_day2() -> void:
 	town.game_seconds = func(): return clock
 	town.ground_height = func(_x, _z): return 10.0
 	town.setup(DIR)
+	town.cfg["stagger_days_off"] = false   # the whole-town week checks; _test_build_crews checks the staggered week
 	town.items = FakeItems.new()
 	var yard: Dictionary = {"x": 0.0, "z": 60.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0}
 	var t: Dictionary = {"id": "sd", "jobs": [], "works": [], "yard": yard.duplicate()}
@@ -4517,6 +4518,7 @@ func _make() -> Array:
 	town.npcs = npcs
 	npcs.town_plan = func(npc): return town.plan(npc)
 	town.setup(DIR)
+	town.cfg["stagger_days_off"] = false   # the whole-town week checks; _test_build_crews checks the staggered week
 	town.cfg["scan"]["ms_per_tick"] = 1.0e6   # the whole scan in the hiring tick: this test checks order, not timing
 	town.cfg["roads"]["plan_ms"] = 1000000   # no road plan stops at its time here (a slow PC); the stop and the survey: _test_bridge_crossing
 	town.cfg["buy_in_person"] = false   # Tom's buys at wage time (the walk to the stalls: _test_startup)
@@ -5096,6 +5098,7 @@ func _init() -> void:
 	scan_town.items = wet
 	scan_town.water_depth = func(pos): return 3.0 if pos.x < 19600.0 else 0.0   # the sea's water, for the roads
 	scan_town.setup("")
+	scan_town.cfg["stagger_days_off"] = false
 	scan_town.cfg["buy_in_person"] = false   # the guard weapon checks buy at once (the walk to the stalls: _test_startup)
 	scan_town.cfg.erase("startup")
 	scan_town.cfg.erase("forage")   # no food gatherer here: his handcart would take a placement try before the sawmill (_test_forage has his own checks)
@@ -6213,6 +6216,7 @@ func _init() -> void:
 	_test_lot_off_road()
 	_test_lot_pad()
 	_test_road_lot_repair()
+	_test_build_crews()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -6892,3 +6896,46 @@ func _test_road_lot_repair() -> void:
 	t["jobs"].append({"id": "rp_inn_lot1", "kind": "lot", "rect": on_road})
 	TownScript.TownLots.repair_road_lots(town, t)
 	check(fake.sites_off.is_empty() and str(t["inn"]["state"]) == "build", "the repair runs once (repair_v5)")
+
+
+# Building crews after River Rd and staggered days off (coordinator picks 27 Dec 2026 under Dave's goal "let the town grow, and build the
+# buildings it needs by itself"; Lane A 702c4c02: only the smithy and smelter stood by day 7, days 5 and 6 stopped the whole town).
+func _test_build_crews() -> void:
+	var town = _make()[0]
+	var today: int = town._day(town._now())
+	var saw: Dictionary = {"id": "bc_saw", "kind": "build", "works": "sawmill", "prio": 438, "after": [], "workers": []}
+	var hall_lot: Dictionary = {"id": "bc_town_hall_lot0", "kind": "lot", "prio": 425, "after": [], "workers": []}
+	var inn: Dictionary = {"id": "bc_inn", "kind": "build", "works": "inn", "prio": 435, "after": [], "workers": [], "blocked_day": today}
+	var pad: Dictionary = {"id": "bc_blacksmith_lot0", "kind": "lot", "prio": 400, "after": [], "workers": [], "pad_of": "blacksmith"}
+	var bt: Dictionary = {"id": "bc", "jobs": [pad, inn, hall_lot, saw], "log": [], "staff": [], "sea_go": true, "yard": {"goods": [], "piles": {}}}
+	TownScript.BuildOrder.pick_crews(town, bt)
+	check(bool(saw.get("crew_now", false)) and not hall_lot.has("crew_now") and not inn.has("crew_now") and not pad.has("crew_now") and TownScript.BuildOrder.crew_wants(town, saw)
+		and not town._waits_for_roads(bt, saw), "River Rd done, under 12 staff: one building crew, the sawmill first (the lumber for the hall and inn), no roads hold")
+	bt["staff"] = range(12)
+	TownScript.BuildOrder.pick_crews(town, bt)
+	check(bool(saw.get("crew_now", false)) and bool(hall_lot.get("crew_now", false)) and not inn.has("crew_now") and TownScript.BuildOrder.works_of(bt, hall_lot) == "town_hall",
+		"12 staff: two crews, then the hall's lot by the ladder; the inn is blocked for goods today: no crew")
+	saw["workers"] = ["a", "b"]
+	check(not TownScript.BuildOrder.crew_wants(town, saw), "a crew of 2: the rest stay on the road")
+	bt["roads_todo"] = ["fresh"]
+	TownScript.BuildOrder.pick_crews(town, bt)
+	check(not saw.has("crew_now") and not hall_lot.has("crew_now"), "before River Rd is done: no building crews")
+	var stag: bool = bool(town.cfg.get("stagger_days_off", false))
+	town.cfg["stagger_days_off"] = true
+	var wt: Dictionary = {"founded_s": 0.0}
+	var off_a: Array = []
+	var off_b: Array = []
+	var town_open: bool = true
+
+	for d in 7:
+		var at: float = float(d) * town.DAY_S + 43200.0
+		town_open = town_open and town._work_day(at, wt)
+
+		if not town._work_day(at, wt, {"slot": 0}):
+			off_a.append(d)
+
+		if not town._work_day(at, wt, {"slot": 1}):
+			off_b.append(d)
+
+	check(town_open and off_a.size() == 2 and off_b.size() == 2 and off_a != off_b, "staggered: each worker keeps 2 days off in 7, on different days by his slot; the town works every day (%s, %s)" % [str(off_a), str(off_b)])
+	town.cfg["stagger_days_off"] = stag
