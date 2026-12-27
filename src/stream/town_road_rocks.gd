@@ -192,19 +192,19 @@ static func _roadside(town, t: Dictionary, job: Dictionary, at: Vector2) -> void
 	var piece: String = str(job["id"]).trim_suffix("_rocks")
 	var piles: Dictionary = t.get("stone_piles", {})
 	var mine: Dictionary = piles.get(piece, {})
-	var spot: Vector2 = Geometry2D.get_closest_point_to_segment(at, a, b) + (b - a).normalized().orthogonal() * (float(town.cfg.get("roads", {}).get("stone_pile_side_m", 5.0)) + _lanes_m(job))
+	var heap_at: Vector2 = Geometry2D.get_closest_point_to_segment(at, a, b) + (b - a).normalized().orthogonal() * (float(town.cfg.get("roads", {}).get("stone_pile_side_m", 5.0)) + _lanes_m(job))
 
 	if mine.has("at"):
-		spot = Vector2(float(mine["at"][0]), float(mine["at"][1]))   # one heap a piece: the first spot
+		heap_at = Vector2(float(mine["at"][0]), float(mine["at"][1]))   # one heap a piece: the first spot
 
 	var pack: Dictionary = job.get("pack", {})
 
 	for kind in pack:
 		if int(pack[kind]) > 0:
-			mine[str(kind)] = town.items.crew_pile_goods(int(mine.get(str(kind), -1)), town._v3(spot), int(kind), int(pack[kind]), str(t["id"]))
+			mine[str(kind)] = town.items.crew_pile_goods(int(mine.get(str(kind), -1)), town._v3(heap_at), int(kind), int(pack[kind]), str(t["id"]))
 
 	if not mine.has("at"):
-		mine["at"] = [snappedf(spot.x, 0.1), snappedf(spot.y, 0.1)]
+		mine["at"] = [snappedf(heap_at.x, 0.1), snappedf(heap_at.y, 0.1)]
 		town._log(t, "Pax: the rock stone of %s goes on a pile beside the road; it is hauled to the yard after the main roads" % str(job.get("name", "the road")))
 
 	piles[piece] = mine
