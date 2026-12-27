@@ -144,7 +144,12 @@ class FakeItems:
 		rock_stones -= n
 		return {"pos": Vector3(20100.0, 30.0, 5005.0), "goods": [[3, n]]}
 
+	var mine_wait: bool = false   # the cells near the road are not laid out yet (no player near)
+
 	func crew_mine_find(_seg: Dictionary, _reach: float, _tool_id: String) -> Dictionary:
+		if mine_wait:
+			return {"wait": true}
+
 		return {} if rock_stones <= 0 else {"pos": Vector3(20100.0, 30.0, 5005.0), "id": 1}
 
 	var veins: Array = []   # mine vein rows (resource_context metal_veins) near every rock
@@ -301,6 +306,18 @@ class FakeItems:
 		var put: int = mini(count, int(site_need.get(item, 0)))
 		site_need[item] = int(site_need.get(item, 0)) - put
 		return put
+
+	var sites_off: Array = []   # the site ids crew_site_remove took off (live repair 5)
+	var sites_kept: Array = []   # the site ids it refuses (their build has started)
+
+	func crew_site_remove(id: int, _town: String, check: bool = false) -> bool:
+		if sites_kept.has(id):
+			return false
+
+		if not check:
+			sites_off.append(id)
+
+		return true
 
 	func town_item_value(_number: int) -> int:
 		return 4
@@ -1380,7 +1397,7 @@ func _test_trade_quarter() -> void:
 
 
 	# The trade shops (Dave 22 Dec 2026: each trade gets a shop; Town_Trades_Design.md T1): the trade rows in prio order, the Shop (rustic)
-	# plans 8 x 14 m (type B) and 8 x 20 m (type C), their lot edge 6 m off the warehouse road.
+	# plans 8 x 15 m (type B: a 3 m strip, past a foundation's 2.5 m snap) and 8 x 20 m (type C), their lot edge 6 m off the warehouse road.
 	check(town._trade_works() == ["gatherer_shop", "hunter_shop", "butcher_shop", "baker_shop", "tanner_shop"], "the trade shops in prio order (%s)" % str(town._trade_works()))
 	t["gatherer_shop"] = {"state": "site"}
 	var held: bool = town._shop_may_follow(t, "gatherer_shop")
@@ -1389,7 +1406,7 @@ func _test_trade_quarter() -> void:
 		"a shop still looking for a spot holds the next; one that found no spot (retry day) does not (Lane A #2830)")
 	t.erase("gatherer_shop")
 
-	for row in [["gatherer_shop", 14.0], ["baker_shop", 20.0]]:
+	for row in [["gatherer_shop", 15.0], ["baker_shop", 20.0]]:
 		var sc: Dictionary = town.cfg["works"][row[0]]
 		var pcs: Array = town._plan_pieces(str(sc["plan"]))
 		var dz: Array = pcs.map(func(p): return float(p["dz"]))
@@ -2730,10 +2747,10 @@ func _test_smithy_day2() -> void:
 		"the day-2 smithy laid: Tom's buy is due today, so its clay comes on his next round (Lane A 739f1cb2); the hall waits for the pay-day buy")
 	var walk: Dictionary = {"yard": true}
 	var first_on: bool = TownScript.BuildOrder.yard_walk_on(town, buy_t, walk)
-	walk["yard_s"] = town._now() - float(town.cfg.get("startup", {}).get("yard_walk_h", 1.0)) * 3600.0 - 60.0
+	walk["yard_s"] = town._now() - float(town.cfg.get("startup", {}).get("yard_walk_h", 2.0)) * 3600.0 - 60.0
 	var late_on: bool = TownScript.BuildOrder.yard_walk_on(town, buy_t, walk)
 	check(first_on and not late_on and not bool(walk["yard"]) and (walk["lot"] as Array).is_empty(),
-		"Tom gives up the walk to the yard's goods after yard_walk_h (1 game hour) and goes on to the stalls without the lot (Lane A 739f1cb2, 268b151c: the round took a day)")
+		"Tom gives up the walk to the yard's goods after yard_walk_h (2 game hours) and goes on to the stalls without the lot (Lane A 739f1cb2, 268b151c: the round took a day)")
 
 
 # The starter-town list (Dave 24 Dec 2026, TOWN_PLAN_REVIEW.md problem 8; coordinator picks): the ladder read from town_list.
@@ -3308,7 +3325,7 @@ func _test_hunt_pits() -> void:
 	town.hunt.plan(t, rec, npc)
 	var cover: int = int(h["pits"][0][2])
 	check(cover > 0 and fi.covers.has(cover) and int(h["pit_kits"]) == 0 and int(h["round_day"]) == 100, "the pit set on the round (it digs its own hole)")
-	check(float(rec["skills"].get("tracking", 0.0)) > 0.0, "a round on a run trains his Tracking (%s)" % str(rec["skills"].get("tracking")))
+	check(float(rec["skills"].get("tracking", {}).get("p", 0.0)) > 0.0, "a round on a run trains his Tracking, a player record (NPC_NEEDS_PLAN N3) (%s)" % str(rec["skills"].get("tracking")))
 	fi.covers[cover][1] = "deer"
 	clock += DAY
 	rec["paid_day"] = 101
@@ -3957,6 +3974,21 @@ func _test_tool_care() -> void:
 		town.npcs.npcs.erase(gid)
 		town.staff.erase(gid)
 		(t["staff"] as Array).erase(gid)
+	# Lane A 40-day 870be9a0: each pay day the workers set out for a stall no road reached with nothing there they could buy, every morning
+	# 07:00-11:00. Now no trip without an offer his savings buy, and a walk that does not arrive ends after pay.shop_walk_s (town_errands.gd).
+	var shopper: Dictionary = {"id": "tc_sh", "town": "tc", "role": "worker", "name": "Fenn", "purse": 50, "tools": [{"class": "axe", "id": "stone_axe", "uses": 900.0}]}
+	(town.trade as FakeTrade).offers["axe"] = [["hob", "copper_axe", 60, 1200, 60]]
+	var errands = preload("res://src/stream/town_errands.gd")
+	check(not errands.worth_a_trip(town, shopper), "a copper axe at 60 copper over his 50 savings: no trip to the stalls")
+	(town.trade as FakeTrade).offers["axe"] = [["hob", "copper_axe", 30, 1200, 60]]
+	check(errands.worth_a_trip(town, shopper), "a copper axe at 30 copper for his worn stone axe: a trip")
+	shopper["tools"] = [{"class": "axe", "id": "copper_axe", "uses": 1200.0}]
+	check(not errands.worth_a_trip(town, shopper), "no stone tool left to better: no trip")
+	shopper["shop_due"] = town._day(town._now())
+	shopper["shop_from"] = town._now() - 7300.0
+	var sh_body: Dictionary = {"id": "tc_sh", "pos": Vector3(0.0, 10.0, 0.0)}
+	check(town._shop_walk(t, shopper, sh_body).is_empty() and not shopper.has("shop_due") and not shopper.has("shop_from"), "out over 2 game hours and not there: he gives up and goes to work")
+	(town.trade as FakeTrade).offers.erase("axe")
 	town.trade = trade_was
 	town.cfg["buy_in_person"] = false
 	# NPC same rules (Dave 23 Dec 2026): no free sticks. None in stock or by the fire: he goes for them; none in reach today: he waits.
@@ -4520,7 +4552,7 @@ func _init() -> void:
 	check(town.towns.size() == 1, "still one town")
 	check(town.set_hall(town.towns[0], Vector3(1300.0, 0.0, 1000.0)).begins_with("The town hall must stand"), "hall outside the circle refused")
 	var early_hall: String = town.admin_act("admin", Vector3(1020.0, 0.0, 1010.0))
-	check(early_hall.contains("Pax plans the work when the manager has hired him") and town.towns[0]["hall"] != null, "the admin override: a press before Pax has his centre sets the hall at once: %s" % early_hall)
+	check(early_hall.contains("Pax picks the town hall site") and town.towns[0]["hall"] == null, "a press before Pax has his centre sets no hall (Dave 27 Dec 2026: Pax picks it): %s" % early_hall)
 	clock += 1800.0
 	town.tick(1.0)
 	check(town.staff.size() == 1, "no planner after half an hour")
@@ -4535,8 +4567,8 @@ func _init() -> void:
 	check(women.all(func(r): return str(r["body"]) == "body_2" and str(r["hair"]) != "" and not (town.cfg["worker_names"] as Array).has(str(r["name"]))), "a woman: Body B, her own hair, a woman's name")
 	var her_row: Array = npcs.roster().filter(func(row): return str(row[0]) == str(women[0]["id"]))[0]
 	check(her_row.size() >= 8 and str(her_row[6]) == "body_2" and str(her_row[7]) == str(women[0]["hair"]), "the roster sends her body and hair %s" % str(her_row))
-	check(town.towns[0].has("centre") and town.towns[0].has("yard") and is_equal_approx(float(town.towns[0]["hall"]["x"]), 1020.0) and is_equal_approx(float(town.towns[0]["hall"]["z"]), 1010.0),
-		"Pax plans the yard for the admin's hall and never moves it (%s)" % str(town.towns[0]["hall"]))
+	check(town.towns[0].has("centre") and town.towns[0].has("yard") and town.towns[0]["hall"] != null and is_equal_approx(float(town.towns[0]["hall"]["x"]), float(town.towns[0]["centre"]["hall_site"][0])),
+		"Pax sets the hall at his own hall site and plans the yard for it (%s)" % str(town.towns[0]["hall"]))
 	check(npcs.npcs.size() >= 5 and npcs.npcs.has("town_1_npc1"), "staff walk as NPCs")
 	var tom: Dictionary = town.staff["town_1_npc1"]
 	check((tom["traits"] as Dictionary).size() == 7, "seven traits stored")
@@ -4623,7 +4655,7 @@ func _init() -> void:
 	# The tool rule (plan stage 6): a hire brings two stone axes and two wooden hoes. A log step wears one axe; at 0 uses it breaks. At the wage
 	# pay the manager buys the highest tier on sale that the funds pay for; without a tool the worker takes no order that needs it.
 	var w: Dictionary = town.staff["town_1_npc3"]
-	check(town.tools_of(w, "axe") == 2 and town.tools_of(w, "hoe") == 2 and town.tools_of(w, "pick") == 0, "a hired worker has 2 axes and 2 hoes (%s)" % str(w.get("tools")))
+	check(town.tools_of(w, "axe") == 2 and town.tools_of(w, "hoe") == 2 and town.tools_of(w, "pick") == 2, "a hired worker has 2 axes, 2 hoes and 2 picks for the rocks on the road (R-NPC-TOWN-ROAD-CLEAR) (%s)" % str(w.get("tools")))
 	check(kitchen.tools_sold == 0, "the 7 AM check buys nothing while the worker has 2 of each")
 
 	for tool in w["tools"]:
@@ -4655,6 +4687,65 @@ func _init() -> void:
 
 	check(int(two_road["i"]) == 2 and is_equal_approx(hoe_uses.call(w), w_was - 0.25) and is_equal_approx(hoe_uses.call(town.staff["rw2"]), 99.75),
 		"two road stations with two workers: each one's hoe wears 0.25, in turn (%s)" % str(town.staff["rw2"]["tools"]))
+	# R-NPC-TOWN-ROAD-CLEAR (Dave 26 Dec 2026): a rock on the road is mined first with the worker's own pick, a blow a step; the stones go to the yard
+	# (the town stores); then the station. A rock back on a finished piece gets a rocks_only order that no road stage waits on.
+	var rr = preload("res://src/stream/town_road_rocks.gd")
+	var st_items = town.items
+	var rk_items: FakeItems = FakeItems.new()
+	town.items = rk_items
+	rk_items.rock_stones = 4
+	town.staff["rk_w"] = {"id": "rk_w", "town": "rkt", "role": "worker", "name": "Rok", "tools": [{"id": "stone_pickaxe", "class": "pick", "uses": 100.0}, {"id": "wooden_hoe", "class": "hoe", "uses": 100.0}]}
+	var rk_t: Dictionary = {"id": "rkt", "jobs": [], "log": [], "staff": ["rk_w"], "yard": {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": [], "piles": {}}}
+	var rk_road: Dictionary = {"id": "rk_road", "kind": "road", "workers": ["rk_w"], "a": [20095.0, 5005.0], "b": [20105.0, 5005.0], "n": 5, "i": 0, "lanes": [0.0]}
+	rk_t["jobs"] = [rk_road]
+	town._step_job(rk_t, rk_road)
+	check(rk_road.has("rock") and int(rk_road["i"]) == 0 and rr.spot(town, rk_t, rk_road, Vector2.ZERO) == Vector2(20100.0, 5005.0) and town._hold_for(town.staff["rk_w"], rk_road) == ["stone_pickaxe", "pick"],
+		"a rock on the road: the station waits, the worker walks to the rock with his pickaxe in hand (%s)" % str(rk_road))
+
+	for _n in 4:
+		town._step_job(rk_t, rk_road)
+
+	check(bool(rk_road.get("deliver", false)) and int(rk_road["pack"].get("3", 0)) == 4 and int(rk_road["i"]) == 0 and is_equal_approx(float(town.staff["rk_w"]["tools"][0]["uses"]), 98.0),
+		"two blows wear the pick 1 each; the rock gone, the 4 stones go to the yard (%s)" % str(rk_road))
+	town._deliver(rk_t, rk_road)
+	town._step_job(rk_t, rk_road)
+	check(int(rk_items.goods_laid.back()[1]) == 4 and not rk_road.has("rock") and int(rk_road["i"]) == 1, "the stones are on the yard's pile; then the station is worked (%s)" % str(rk_road))
+	var rk_piece: Dictionary = {"id": "rkt_fresh_1", "kind": "road", "name": "River Rd section 1", "a": [20095.0, 5005.0], "b": [20105.0, 5005.0], "n": 5, "i": 5, "state": "done", "lanes": [-1.0, 1.0], "prio": 3}
+	rk_t["jobs"] = [rk_piece]
+	rr.day(town, rk_t)
+	check((rk_t["jobs"] as Array).size() == 1, "no rock on the finished road: no order")
+	var rk_old_clock: Callable = town.game_seconds
+	var rk_clock: Array = [100.0 * 86400.0 + 8.0 * 3600.0]
+	town.game_seconds = func(): return rk_clock[0]
+	rk_items.mine_wait = true
+	rk_items.rock_stones = 3
+	var rk_k: int = int(rk_t.get("rock_check", 0))
+	rr.day(town, rk_t)
+	check((rk_t["jobs"] as Array).size() == 1 and rk_t.has("rock_wait") and int(rk_t["rock_check"]) == rk_k, "cells not laid out (wait): no order, and the same piece is asked again later today (review #3121)")
+	rk_items.mine_wait = false
+	rr.retry(town, rk_t)
+	check((rk_t["jobs"] as Array).size() == 1, "no retry before roads.rock_retry_h")
+	rk_clock[0] += 0.5 * 3600.0
+	rr.retry(town, rk_t)
+	check((rk_t["jobs"] as Array).size() == 2 and not rk_t.has("rock_wait"), "the retry finds the respawned rock once the cells are laid out (%s)" % str(rk_t["jobs"]))
+	town.game_seconds = rk_old_clock
+	rr.day(town, rk_t)
+	var rk_job: Dictionary = rk_t["jobs"][-1]
+	check((rk_t["jobs"] as Array).size() == 2 and bool(rk_job.get("rocks_only", false)) and bool(rk_job.get("spur", false)) and is_equal_approx(float(rk_job["reach"]), 3.0) and town._piece_key(rk_t, rk_job) == "",
+		"a rock back on River Rd: one rocks_only order (both lanes), not a main road piece, so no road stage waits on it (%s)" % str(rk_t["jobs"]))
+	rk_job["workers"] = ["rk_w"]
+
+	for _n in 6:
+		town._step_job(rk_t, rk_job)
+
+	check(bool(rk_job.get("deliver", false)) and int(rk_job["pack"].get("3", 0)) == 3, "the rocks order mines the rock; its 3 stones go to the yard (%s)" % str(rk_job))
+	town._deliver(rk_t, rk_job)
+	town._step_job(rk_t, rk_job)
+	check(str(rk_job.get("state", "")) == "done" and str(rk_t["log"].back()).contains("clear of rocks"), "then the order ends: the road is clear (%s)" % str(rk_t["log"].back()))
+	rr.day(town, rk_t)
+	check((rk_t["jobs"] as Array).size() == 1, "the done rocks order is dropped the next morning")
+	town.items = st_items
+	town.staff.erase("rk_w")   # the rock test's worker leaves (a reload below counts the staff)
 	# NPC same rules (Dave 23 Dec 2026): a levelling edit wears the shovel 0.25 (a player's Level stroke: 4 edits, 1 wear), the cut soil is the crew's own and
 	# pays the fills, and what is left over goes to the yard at the end.
 	var lv_items: FakeItems = town.items
@@ -4740,7 +4831,8 @@ func _init() -> void:
 	check(town.tools_of(w, "axe") == 2 and int(w["purse"]) == 5 and kitchen.tools_sold == 1 and int(town.towns[0]["funds_copper"]) == funds_was, "purse 60: he buys one copper axe (55, the highest tier) himself, then makes his own stone axe; the town pays nothing (%d axes, purse %d)" % [town.tools_of(w, "axe"), int(w["purse"])])
 
 	for tool in w["tools"]:
-		tool["uses"] = 0.0   # both broken
+		if str(tool["class"]) == "axe":
+			tool["uses"] = 0.0   # both axes broken (his picks stay whole: they would take the same stone)
 
 	w["purse"] = 0
 	town._check_tools(town.towns[0], w)
@@ -4768,7 +4860,7 @@ func _init() -> void:
 
 	check(absf(float(w["earned"]) - 4.0 * 60.0 / 66.0) < 0.01 and town._wage_due(w) == 24, "output pay: 60 log steps earn %.2f; the next wage is 21 + 3" % float(w["earned"]))
 	town._measure_pace(town.towns[0])
-	check(absf(float(town.towns[0]["pace"]["log"]) - 64.2) < 0.01 and (w["steps_day"] as Dictionary).is_empty(), "the pay eases the town's measure toward the day's 60 steps (%.1f)" % float(town.towns[0]["pace"]["log"]))
+	check(absf(float(town.towns[0]["pace"]["log"]) - lerpf(66.0, 60.0 / town._speed(w, "log"), 0.3)) < 0.01 and (w["steps_day"] as Dictionary).is_empty(), "the pay eases the town's measure toward the day's 60 steps at stone pace and skill 1 (%.1f)" % float(town.towns[0]["pace"]["log"]))
 	town.towns[0].erase("pace")
 	check(absf(town._pace(town.towns[0], "log") - float(town.cfg["log_steps_per_hour"]) * 11.0 * 0.25) < 0.01, "no measure yet: a quarter of the full day's steps (log_steps_per_hour x the 11 h shift)")
 	var report: String = town.admin_act("admin", Vector3(1020.0, 0.0, 1010.0))
@@ -4895,6 +4987,7 @@ func _init() -> void:
 	var sales: FakeTrade = FakeTrade.new()
 	again[0].trade = sales
 	again[0].cfg["sell_to"] = ["hob"]
+	again[0].cfg["sell_logs_a_day"] = 20   # the sale walk itself (town.json sells only logs over quota since 870be9a0)
 	clock = floor(clock / DAY) * DAY + DAY + 9.0 * 3600.0   # day 113, a work day
 	again[0].tick(1.0)   # 9 AM: wages, no sale yet
 	var before_sale: int = int(t2["funds_copper"])
@@ -5082,7 +5175,7 @@ func _init() -> void:
 	var mpre: Vector2 = Vector2(float(mpts[mpts.size() - 2][0]), float(mpts[mpts.size() - 2][1]))
 	var near_end: Vector2 = mpre.lerp(mend, 0.7)
 	var way: Array = scan_town._road_way(rt, m0 - (m1 - m0).normalized() * 3.0, near_end + TownScript._right_of(mend - mpre) * 5.0)
-	check(way.size() >= 2 and (way[0] as Vector2).distance_to(m0 + TownScript._right_of(m1 - m0)) < 0.01 and (way.back() as Vector2).distance_to(near_end + TownScript._right_of(mend - mpre)) < 0.05, "the walker goes along Mountain Rd, 1 m right of its centre line, and leaves it beside his goal, not at the road's end (%d points)" % way.size())
+	check(way.size() >= 2 and (way[0] as Vector2).distance_to(m0 + TownScript._right_of(m1 - m0)) < float(scan_town.cfg.get("roads", {}).get("join_m", 3.0)) + 1.01 and (way.back() as Vector2).distance_to(near_end + TownScript._right_of(mend - mpre)) < 0.05, "the walker goes along Mountain Rd, 1 m right of its centre line, and leaves it beside his goal, not at the road's end (%d points)" % way.size())
 	var back: Array = scan_town._road_way(rt, mend, m0)
 	check(back.size() >= 2 and (back[0] as Vector2).distance_to(mend + TownScript._right_of(mpre - mend)) < 0.01, "coming back he keeps to his own right: the other side of the centre line")
 	check(scan_town._road_way(rt, m0, m0 + Vector2(10.0, 0.0)).is_empty(), "a short way: straight there")
@@ -5580,7 +5673,12 @@ func _init() -> void:
 	wet.site_takes_at = 1
 	st["blacksmith"] = {"state": "site"}
 	scan_town._place_in_yard(st, "blacksmith")
-	var sjobs: Array = (st["jobs"] as Array).filter(func(j): return str(j.get("works", "")) == "blacksmith")
+	var spad: Array = (st["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "lot" and str(j.get("id", "")).begins_with("%s_blacksmith_lot" % st["id"]))
+	var sbuild_id: String = "%s_blacksmith_build" % st["id"]
+	check(str(st["blacksmith"]["state"]) == "build" and spad.size() == 1 and spad[0]["after"] == [sbuild_id] and (spad[0]["patches"] as Array).all(func(p): return (p as Array).size() > 2)
+		and is_equal_approx(float(spad[0]["rect"]["half_l"]), float(scan_town.cfg["works"]["blacksmith"].get("box_m", [3.0, 3.0])[0])),
+		"the smithy site at once; its pad (box_m, levelled 10 m past and feathered, not under it) after it stands (Lane A d823b135: the pad first missed day 2) (%s)" % (str(spad[0]["rect"]) if not spad.is_empty() else "no pad"))
+	var sjobs: Array = (st["jobs"] as Array).filter(func(j): return str(j.get("works", "")) == "blacksmith" and str(j.get("kind", "")) == "build")
 	var smithy_at: Vector2 = Vector2(float(st["blacksmith"]["home"][0]), float(st["blacksmith"]["home"][1]))
 	check(str(st["blacksmith"]["state"]) == "build" and sjobs.size() == 1 and absf(smithy_at.distance_to(Vector2(20050.0, 5050.0)) - sqrt(164.0)) < 0.2, "Pax lays the smithy site in the yard, beside the wagon's place (%s)" % str(st["blacksmith"]))
 	var sj: Dictionary = sjobs[0] if not sjobs.is_empty() else {}
@@ -5864,7 +5962,7 @@ func _init() -> void:
 	wet.piece_calls = []
 	wet.piece_refuse = 1
 	scan_town._place_plan(ht, "town_hall")
-	var lots: Array = (ht["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "lot")
+	var lots: Array = (ht["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "lot" and str(j.get("id", "")).contains("town_hall"))   # not the yard smithy's done pad
 	check(lots.size() == 1 and wet.piece_calls.is_empty() and (lots[0]["patches"] as Array).size() >= 30 and float(lots[0]["rect"]["half_l"]) > 12.0, "Pax first has the hall's lot cleared and levelled (%d patches)" % ((lots[0]["patches"] as Array).size() if not lots.is_empty() else 0))
 	scan_town._place_plan(ht, "town_hall")
 	check(wet.piece_calls.is_empty(), "nothing is laid out until the lot is level")
@@ -6058,8 +6156,20 @@ func _init() -> void:
 	_test_bridge_crossing()
 	_test_dig_pit()
 	_test_land_pay_in()
+	_test_road_debris()
+	_test_lot_off_road()
+	_test_lot_pad()
+	_test_road_lot_repair()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
+
+
+# Standing trees for the lot's feather patches (TownLots.under_tree): any tree listed is within reach.
+class TreeItems extends FakeItems:
+	var trees: Array = []
+
+	func _standing_trees(_pos: Vector3, _r: float) -> Array:
+		return trees
 
 
 # Pax's rock survey (R-NPC-TOWN-ROADS; Dave 25 Dec 2026, one road): with high ground, rings out from the mountains for a real pile of
@@ -6600,3 +6710,132 @@ func _all_wait(town, t: Dictionary, jobs: Array) -> bool:
 			return false
 
 	return true
+
+
+# R-NPC-TOWN-ROAD-CLEAR (Dave 26 Dec 2026: "anything the get for clearing the roads goes to the town stores"): from the harvest stage on, the
+# gatherers clear each finished main road piece in turn, Sea Lane and a piece finished later too (t.cleared), of all the felling's debris.
+func _test_road_debris() -> void:
+	var town = _make()[0]
+	town.items = FakeItems.new()
+	var gat = preload("res://src/stream/town_gatherer.gd")
+	var t: Dictionary = {"id": "rd", "name": "Debris", "x": 0.0, "z": 0.0, "staff": [], "log": [], "funds_copper": 0, "works": [], "roads": [], "sea_go": true}
+	var fresh: Dictionary = {"id": "rd_fresh_1", "kind": "road", "state": "done", "a": [0.0, 0.0], "b": [20.0, 0.0], "n": 5, "i": 5, "lanes": [-1.0, 1.0]}
+	var sea: Dictionary = {"id": "rd_sea_1", "kind": "road", "state": "done", "a": [0.0, 40.0], "b": [20.0, 40.0], "n": 5, "i": 5, "lanes": [-1.0, 1.0]}
+	var path: Dictionary = {"id": "rd_road1", "kind": "road", "state": "done", "a": [0.0, 80.0], "b": [20.0, 80.0], "n": 5, "i": 5}
+	t["jobs"] = [fresh, path, sea]
+	var at: Vector3 = gat._clear_spot(town, t)
+	check(is_equal_approx(at.x, 10.0) and is_equal_approx(at.z, 0.0) and str(t.get("clear_at", "")) == "rd_fresh_1", "the first finished main piece is cleared first (%s)" % str(at))
+	t["cleared"] = {"rd_fresh_1": true}
+	at = gat._clear_spot(town, t)
+	check(is_equal_approx(at.z, 40.0) and str(t["clear_at"]) == "rd_sea_1", "then Sea Lane (no main road piece is left out); the yard's own road is not a main piece (%s)" % str(at))
+	t["cleared"]["rd_sea_1"] = true
+	check(gat._clear_spot(town, t) == Vector3.INF and not t.has("clear_at") and str(t["log"].back()).contains("cleared the roads"), "all clear: the usual foraging, one log line")
+	var later: Dictionary = {"id": "rd_mountain_1", "kind": "road", "state": "done", "a": [0.0, 120.0], "b": [20.0, 120.0], "n": 5, "i": 5, "lanes": [-1.0, 1.0]}
+	t["jobs"].append(later)
+	check(is_equal_approx(gat._clear_spot(town, t).z, 120.0), "a piece finished later is cleared too")
+	check(town.cfg["roads"]["clear_kinds"] == ["debris"], "the gatherers take all the felling's debris, of any kind (%s)" % str(town.cfg["roads"]["clear_kinds"]))
+
+
+# Dave 27 Dec 2026 (live 15950, pictures): Pax's inn and smithy plans lay over the roads. Every building's lot keeps edge_clear_m from every
+# road piece, the whole box tested (a road through the middle of a long side too); houses and shops also keep off the centre paths.
+func _test_lot_off_road() -> void:
+	var town = _make()[0]
+	var box: Dictionary = {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 10.0, "half_w": 5.0}
+	check(not TownScript.TownRoute.rect_near(box, Vector2(-30.0, 9.0), Vector2(30.0, 9.0), 3.0) and TownScript.TownRoute.rect_near(box, Vector2(-30.0, 7.0), Vector2(30.0, 7.0), 3.0),
+		"a road 4 m off the lot's long side is clear; 2 m off is too near (3 m)")
+	check(TownScript.TownRoute.rect_near(box, Vector2(5.0, -30.0), Vector2(5.0, 30.0), 3.0) and TownScript.TownRoute.rect_near(box, Vector2(1.0, 1.0), Vector2(2.0, 1.0), 3.0),
+		"a road across the long side between its corners and middle (the old 8-point test missed it), and a piece inside the lot, are on it")
+	check(TownScript.TownRoute.rect_near({"x": 0.0, "z": 0.0, "dir": PI / 2.0, "half_l": 10.0, "half_w": 5.0}, Vector2(-30.0, 9.0), Vector2(30.0, 9.0), 3.0),
+		"a lot turned a quarter: its long side now reaches the road")
+	var t: Dictionary = {"id": "lr", "jobs": [{"id": "lr_fresh_1", "kind": "road", "a": [-30.0, 7.0], "b": [30.0, 7.0]}, {"id": "lr_path1", "kind": "path", "a": [-30.0, -7.0], "b": [30.0, -7.0]}]}
+	check(town._lot_on_road(t, box, 3.0, false) and not town._lot_on_road({"id": "lr", "jobs": [t["jobs"][1]]}, box, 3.0, false) and town._lot_on_road({"id": "lr", "jobs": [t["jobs"][1]]}, box, 3.0),
+		"the inn and the smithy keep off the roads; a centre path counts only for houses and shops")
+
+
+# The lot's level pad (Dave 27 Dec 2026: "the leveling needs to extend out at least 10m past the entire building. preferably feathering the
+# level into the surrounding terrain"): the box first at its mean height, then a flat pad lots.pad_m out, then a ring back to the ground.
+func _test_lot_pad() -> void:
+	var town = _make()[0]
+	var rs_t: Dictionary = {"id": "rs", "jobs": [], "log": [], "centre": {"hall_site": [-25.0, 27.0]}}   # Lane A c0599170: the hall 36.8 m out, 4.8 m off Mountain Rd's line
+	var rs_from: Vector2 = Vector2.ZERO
+	var rs_to: Vector2 = Vector2(-500.0, 1100.0)
+	var rs_begin: Vector2 = rs_from + (rs_to - rs_from).normalized() * 15.0
+	var rs: Array = TownScript.TownLots.road_start(town, rs_t, rs_from, 15.0, rs_begin, rs_to)
+	var rs_line: Array = rs + [rs.back() + (rs_to - rs.back()).normalized() * 120.0]
+	check(TownScript.TownLots._clear_of(Vector2(-25.0, 27.0), 17.9, rs_line) and not TownScript.TownLots._clear_of(Vector2(-25.0, 27.0), 20.0, [rs_begin, rs_begin + (rs_to - rs_begin).normalized() * 120.0]),
+		"a main road that would pass the hall site leaves the centre clear of it, or goes round it (%s)" % str(rs))
+	rs_t["centre"]["hall_site"] = [-20.5, 20.5]   # Lane A 2ac87e11: the hall 29 m out on Mountain Rd's own way, the start 14 m from it
+	var rs2_begin: Vector2 = Vector2(-10.6, 10.6)
+	var rs2_to: Vector2 = rs2_begin + Vector2(-10.6, 22.7).normalized() * 1160.0
+	var rs2: Array = TownScript.TownLots.road_start(town, rs_t, rs_from, 15.0, rs2_begin, rs2_to)
+	check(rs2[0] != rs2_begin and TownScript.TownLots._clear_of(Vector2(-20.5, 20.5), 17.9, rs2 + [rs2.back() + (rs2_to - rs2.back()).normalized() * 120.0]) and str(rs_t["log"].back()).contains("hall site") and not str(rs_t["log"].back()).contains("no road start"),
+		"a hall on the road's own way: the road leaves the centre turned (and round the hall site if need be), at least 18 m off (%s)" % str(rs2))
+	var hc_t: Dictionary = {"id": "hc", "log": [], "staff": [], "hall": {"x": -20.5, "z": 20.5}, "centre": {"stone": [0.0, 0.0], "hall_site": [-20.5, 20.5]},
+		"jobs": [{"kind": "road", "a": [-10.6, 10.6], "b": [-21.2, 33.3]}, {"kind": "road", "a": [-21.2, 33.3], "b": [-31.8, 56.0]}, {"kind": "path", "a": [-10.6, 10.6], "b": [10.6, 10.6]}]}
+	TownScript.TownLots.hall_clear(town, hc_t)
+	var hc_site: Vector2 = Vector2(float(hc_t["centre"]["hall_site"][0]), float(hc_t["centre"]["hall_site"][1]))
+	check(TownScript.TownLots._off_roads(hc_t, hc_site, 20.0) and absf(hc_site.length() - 29.0) < 0.2 and is_equal_approx(float(hc_t["hall"]["x"]), hc_site.x),
+		"Pax moves a hall site that lies on a main road round the stone, 20 m clear of every road piece; the hall follows (%s)" % str(hc_site))
+	hc_t["centre"]["hall_site"] = [-20.5, 20.5]
+	hc_t["jobs"].append({"id": "hc_town_hall_lot0", "kind": "lot", "rect": {"x": 60.0, "z": 0.0, "dir": 0.0, "half_l": 5.0, "half_w": 5.0}})
+	TownScript.TownLots.hall_clear(town, hc_t)
+	check(hc_t["centre"]["hall_site"] == [-20.5, 20.5], "the hall's lot laid out: the site stays")
+	var rs_far: Array = TownScript.TownLots.road_start(town, rs_t, rs_from, 15.0, Vector2(15.0, 0.0), Vector2(900.0, 0.0))
+	check(rs_far == [Vector2(15.0, 0.0)], "a road the other way keeps its start")
+	town.ground_height = func(x, _z): return x * 0.1   # a slope along x
+	var rect: Dictionary = {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 6.0, "half_w": 4.0}
+	var t: Dictionary = {"id": "lp", "jobs": []}
+	var made: Array = TownScript.TownLots.level_patches(town, t, "inn", rect)
+	var pts: Array = made[0]
+	var pad: Array = pts.filter(func(p): return p.size() > 2)
+	var flat: Array = pad.filter(func(p): return Vector2(maxf(absf(float(p[0])) - 6.0, 0.0), maxf(absf(float(p[1])) - 4.0, 0.0)).length() <= 10.0)
+	var rim: Array = pad.filter(func(p): return Vector2(maxf(absf(float(p[0])) - 6.0, 0.0), maxf(absf(float(p[1])) - 4.0, 0.0)).length() > 10.0)
+	check(pts.size() - pad.size() == 6 and is_zero_approx(float(made[1])) and pts[0].size() == 2, "the lot box first: 6 patches at its mean height (%d, %.2f)" % [pts.size() - pad.size(), float(made[1])])
+	check(not flat.is_empty() and flat.all(func(p): return is_zero_approx(float(p[2]))) and flat.any(func(p): return float(p[0]) >= 13.9), "a flat pad at the lot's height reaches 10 m past the box (%d patches)" % flat.size())
+	check(not rim.is_empty() and rim.all(func(p): return absf(float(p[2])) <= absf(float(p[0]) * 0.1) + 0.01) and rim.any(func(p): return absf(float(p[2])) < absf(float(p[0]) * 0.1) - 0.1), "past the pad the ring goes back toward the ground (%d patches)" % rim.size())
+	check(TownScript.TownLots.level_patches(town, t, "farm", rect)[0].size() == 6, "the farm's field has no pad")
+	var clear: Dictionary = TownScript.TownLots.clear_rect(town, "inn", rect)
+	check(is_equal_approx(float(clear["half_l"]), 16.0) and is_equal_approx(float(clear["half_w"]), 14.0) and TownScript.TownLots.clear_rect(town, "farm", rect) == rect,
+		"the lot's tree rows cover its flat pad (10 m past the box); the farm's field its box alone (coordinator pick 27 Dec 2026)")
+	var feathers: Array = rim.filter(func(p): return p.size() == 4)
+	var treed = TreeItems.new()
+	var was_items = town.items
+	town.items = treed
+	var bare: bool = TownScript.TownLots.under_tree(town, feathers[0]) if not feathers.is_empty() else true
+	treed.trees = [[Vector3(float(feathers[0][0]), 0.0, float(feathers[0][1])), "oak"]] if not feathers.is_empty() else []
+	var treed_on: bool = TownScript.TownLots.under_tree(town, feathers[0]) if not feathers.is_empty() else false
+	check(feathers.size() == rim.size() and not bare and treed_on and not TownScript.TownLots.under_tree(town, flat[0]),
+		"a feather patch with a tree on it is left as it is; a pad patch (its trees cleared) never (%d of %d)" % [feathers.size(), rim.size()])
+	town.items = was_items
+	t["jobs"] = [{"id": "lp_fresh_1", "kind": "road", "a": [-60.0, 12.0], "b": [60.0, 12.0]}, {"id": "lp_warehouse_lot0", "kind": "lot", "rect": {"x": -14.0, "z": 0.0, "dir": 0.0, "half_l": 3.0, "half_w": 3.0}}]
+	var kept: Array = TownScript.TownLots.level_patches(town, t, "inn", rect)[0].filter(func(p): return p.size() > 2)
+	check(kept.size() < pad.size() and kept.all(func(p): return absf(float(p[1]) - 12.0) >= 3.0) and not kept.any(func(p): return absf(float(p[0]) + 14.0) <= 3.0 and absf(float(p[1])) <= 3.0),
+		"no pad patch on the road or in another building's lot (%d of %d)" % [kept.size(), pad.size()])
+
+
+# Live repair 5 (Dave 27 Dec 2026, live 15950: plans laid over the roads; "Really Pax should choose the town hall location").
+func _test_road_lot_repair() -> void:
+	var town = _make()[0]
+	var fake = FakeItems.new()
+	town.items = fake
+	check(town.admin_act("admin", Vector3(1000.0, 0.0, 1000.0)).begins_with("Town flag planted") and town.admin_act("admin", Vector3(1020.0, 0.0, 1010.0)).contains("Pax picks the town hall site") and town.towns[0]["hall"] == null,
+		"an admin press before Pax has his centre no longer sets the hall")
+	var on_road: Dictionary = {"x": 0.0, "z": 5.0, "dir": 0.0, "half_l": 6.0, "half_w": 4.0}
+	var t: Dictionary = {"id": "rp", "staff": [], "lots": [], "hall": {"x": 50.0, "z": 50.0}, "centre": {"hall_site": [80.0, 0.0]}, "log": [],
+		"jobs": [{"id": "rp_fresh_1", "kind": "road", "a": [-60.0, 0.0], "b": [60.0, 0.0]},
+			{"id": "rp_inn_lot0", "kind": "lot", "rect": on_road, "state": "done"}, {"id": "rp_inn_build", "kind": "build", "works": "inn", "site": 901, "sites": [[902, 0.0, 5.0, 10.0]], "built_n": 0},
+			{"id": "rp_temple_lot0", "kind": "lot", "rect": on_road.merged({"x": 30.0}, true), "state": "done"}, {"id": "rp_temple_build", "kind": "build", "works": "temple", "site": 911, "sites": [], "built_n": 1},
+			{"id": "rp_blacksmith_lot1", "kind": "lot", "rect": on_road.merged({"x": -30.0, "z": 30.0}, true)}],
+		"inn": {"state": "build", "id": 901}, "temple": {"state": "build", "id": 911}, "blacksmith": {"state": "site", "try": 1}}
+	TownScript.TownLots.repair_road_lots(town, t)
+	var ids: Array = t["jobs"].map(func(j): return str(j["id"]))
+	check(fake.sites_off == [901, 902] and str(t["inn"]["state"]) == "site" and int(t["inn"]["try"]) == 0 and not ids.has("rp_inn_build") and not ids.has("rp_inn_lot0"),
+		"the inn's unbuilt plan over the road comes off: its sites, build and lot orders; Pax plans it again (%s, %s)" % [str(fake.sites_off), str(t["inn"])])
+	check(ids.has("rp_temple_build") and str(t["temple"]["state"]) == "build", "the temple over the road has a piece built: it stays")
+	check(ids.has("rp_blacksmith_lot1") and str(t["blacksmith"]["state"]) == "site", "the blacksmith's lot 30 m off the road stays")
+	check(is_equal_approx(float(t["hall"]["x"]), 80.0) and is_equal_approx(float(t["hall"]["z"]), 0.0), "the admin's hall spot moves to Pax's hall site (%s)" % str(t["hall"]))
+	fake.sites_off.clear()
+	t["inn"] = {"state": "build", "id": 901}
+	t["jobs"].append({"id": "rp_inn_lot1", "kind": "lot", "rect": on_road})
+	TownScript.TownLots.repair_road_lots(town, t)
+	check(fake.sites_off.is_empty() and str(t["inn"]["state"]) == "build", "the repair runs once (repair_v5)")

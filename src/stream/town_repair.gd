@@ -1,6 +1,7 @@
 extends RefCounted
 
 const TownRoute := preload("res://src/stream/town_route.gd")
+const TownLots := preload("res://src/stream/town_lots.gd")
 
 # A saved town's one-time live repairs (TOWN_PLAN_REVIEW.md problem 12; Dave 25 Dec 2026, one road; live 15950 Mountain Rd short of a lake).
 # Static funcs on the town (server_town.gd keeps thin wrappers for _repair_live and _quarry_fix). Moved out of server_town.gd to keep its
@@ -12,6 +13,7 @@ static func _repair_live(town, t: Dictionary) -> void:
 
 	_repair_quarry(town, t)
 	_repair_mountain(town, t)
+	TownLots.repair_road_lots(town, t)   # live repair 5: unbuilt sites over a road, the admin's hall spot (Dave 27 Dec 2026)
 
 	if t.has("repair_v1"):
 		return   # done

@@ -751,3 +751,32 @@ static func road_stuck(town, t: Dictionary, stage: String) -> bool:
 		town._board_memo["stuck"] = stuck
 
 	return stuck
+
+
+# Whether a lot (rect: x, z, dir, half_l, half_w, as Pax lays it) comes within r of the line a-b (a road piece's centre line). Exact for the
+# whole box, not its corners only (Dave 27 Dec 2026, live 15950: Pax's inn and shop plans lay over the roads; the old test read 8 points of
+# the box's edge, and the inn's and smithy's lots were never tested). The line in the box's own frame, then the segment-to-box distance.
+static func rect_near(rect: Dictionary, a: Vector2, b: Vector2, r: float) -> bool:
+	var c: Vector2 = Vector2(float(rect["x"]), float(rect["z"]))
+	var u: Vector2 = Vector2.from_angle(float(rect["dir"]))
+	var v: Vector2 = u.orthogonal()
+	var h: Vector2 = Vector2(float(rect["half_l"]), float(rect["half_w"]))
+	var la: Vector2 = Vector2((a - c).dot(u), (a - c).dot(v))
+	var lb: Vector2 = Vector2((b - c).dot(u), (b - c).dot(v))
+	var corners: Array = [Vector2(h.x, h.y), Vector2(h.x, -h.y), Vector2(-h.x, -h.y), Vector2(-h.x, h.y)]
+
+	for k in 4:
+		if Geometry2D.segment_intersects_segment(la, lb, corners[k], corners[(k + 1) % 4]) != null:
+			return true   # the line crosses the box's edge
+
+	var near: float = minf(_box_gap(la, h), _box_gap(lb, h))   # an end inside the box gives 0
+
+	for q in corners:
+		near = minf(near, Geometry2D.get_closest_point_to_segment(q, la, lb).distance_to(q))
+
+	return near < r
+
+
+# A point's distance from a box of half sizes h round the origin (0 inside).
+static func _box_gap(p: Vector2, h: Vector2) -> float:
+	return Vector2(maxf(absf(p.x) - h.x, 0.0), maxf(absf(p.y) - h.y, 0.0)).length()

@@ -5806,6 +5806,7 @@ func _wake_log(id: int, undermined: bool = false) -> bool:
 # not put in the rolling world. Lane A #2740: road levelling woke the roadside logs one edit after another, and the log physics took a median
 # 144 ms a frame in the first minutes of a town. Nobody sees those logs roll; a player near (rolling.seen_m) sees them roll as before.
 var _crew_quiet: bool = false
+var _crew_road: bool = false   # a town crew clears its road now: what the felled trees leave is marked crew_road (R-NPC-TOWN-ROAD-CLEAR: it goes to the town stores). shortcut: the mark is not saved, so a restart leaves the debris not yet taken on the ground as any loose piece
 
 
 # True while a town crew's ground work runs (terrain_server leaves its edits out of the log).
@@ -7614,6 +7615,9 @@ func _stump_pieces(seed_id: int, at: Vector3, radius: float, direct: bool = fals
 			drop_in_world(number, count, spot)
 		elif number > 0 and count > 0:
 			_items[_next_id] = {"number": number, "count": count, "pos": Vector3(spot.x, at.y, spot.z), "left": PILE_LIFETIME_S if count >= PILE_MIN else WORLD_ITEM_LIFETIME_S, "wear": 0}
+
+			if _crew_road:
+				_items[_next_id]["crew_road"] = true   # a town road's stump pieces: the gatherers take them to the town stores (crew_gather_find "debris")
 			_road_fresh.append(_next_id)
 			_next_id += 1
 
@@ -7737,6 +7741,8 @@ func _road_drop(info: Dictionary, side: Vector2, off: float) -> void:
 
 				if not is_nan(girth):
 					rec["girth"] = girth
+			elif _crew_road:
+				rec["crew_road"] = true   # a town road's crown litter: the gatherers take it to the town stores (the logs go by the road hauls)
 
 			_items[_next_id] = rec
 			_next_id += 1
@@ -7842,7 +7848,9 @@ func _road_station(peer: int, inv, a: Vector3, b: Vector3, i: int, n: int, max_e
 func crew_road_station(seg: Dictionary, i: int) -> bool:
 	var first_new: int = _next_id
 	var t: float = clampf(float(i) / float(maxi(int(seg["n"]) - 1, 1)), 0.0, 1.0)
+	_crew_road = true
 	var done: bool = _road_fell(seg, t, 1) == 0
+	_crew_road = false
 
 	if done and i < int(seg["n"]):
 		_crew_quiet = true
@@ -7865,7 +7873,9 @@ func crew_clear_trees(seg: Dictionary, t: float, tool_id: String = "", blows: fl
 		rate = -1.0   # no wood tool: a row with no tree still goes on
 
 	var first_new: int = _next_id
+	_crew_road = true
 	var felled: int = _road_fell(seg, t, 1, rate)
+	_crew_road = false
 	_road_fresh.append_array(range(first_new, _next_id))
 	_road_near.append((seg["a"] as Vector3).lerp(seg["b"], clampf(t, 0.0, 1.0)))
 	return felled
@@ -8400,6 +8410,7 @@ func crew_gather_find(at: Vector3, r: float, kind: String, skip: Array = []) -> 
 	var number: int = table.number_of(kind)
 	var found: int = -1
 	var found_d: float = INF
+	var debris: bool = kind == "debris"   # what a town crew's road felling left (crew_road), of any kind; never a log, a player's drop or a pile
 
 	for id in _ids_near(at, r):
 		if not _items.has(id) or skip.has(id):
@@ -8407,7 +8418,10 @@ func crew_gather_find(at: Vector3, r: float, kind: String, skip: Array = []) -> 
 
 		var it: Dictionary = _items[id]
 
-		if int(it["number"]) != number or not it.has("scatter") or int(it["count"]) <= 0:
+		if debris:
+			if not it.has("crew_road") or it.has("by") or int(it["count"]) <= 0:
+				continue
+		elif int(it["number"]) != number or not it.has("scatter") or int(it["count"]) <= 0:
 			continue   # only the world's own loose stones and sticks: never a player's drop or a pile
 
 		var d: float = Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length()
@@ -8418,6 +8432,9 @@ func crew_gather_find(at: Vector3, r: float, kind: String, skip: Array = []) -> 
 
 	if not plant.is_empty() and (found < 0 or float(plant["d"]) < found_d):
 		return plant   # a fallen log nearer than any loose stick: its sticks
+
+	if found >= 0 and debris:
+		return {"pos": _items[found]["pos"], "id": found, "kind": table.id_of(int(_items[found]["number"]))}
 
 	return {} if found < 0 else {"pos": _items[found]["pos"], "id": found}
 
@@ -8477,7 +8494,7 @@ func crew_gather_take(found: Dictionary, most: int) -> int:
 
 	var id: int = int(found.get("id", -1))
 
-	if not _items.has(id) or not _items[id].has("scatter"):
+	if not _items.has(id) or not (_items[id].has("scatter") or _items[id].has("crew_road")):
 		return 0
 
 	var n: int = mini(most, int(_items[id]["count"]))
@@ -9230,6 +9247,21 @@ func crew_site_add(id: int, item_id: String, count: int) -> int:
 
 	_finish_site(CREW_PEER, id)
 	return put
+
+# Takes the town's blueprint site `id` off the ground (live repair 5, town_lots.gd: Pax's unbuilt plan over a road). Refused (false): no such
+# item, not a site (a built piece), another town's site, or a site that holds goods (its build has started). check: only says if it may go.
+func crew_site_remove(id: int, town_id: String, check: bool = false) -> bool:
+	if not _items.has(id) or not _items[id].has("struct") or _site_of(_items[id]).is_empty() or str(_items[id]["struct"].get("town", "")) != town_id:
+		return false
+
+	for item_id in _site_of(_items[id]).get("have", {}):
+		if int(_site_of(_items[id])["have"][item_id]) > 0:
+			return false
+
+	if not check:
+		_take_down_site(CREW_PEER, null, id, true)
+
+	return true
 
 # --- The town's camp fire (Dave 21 Dec 2026: the workers keep the town fire fed for a couple of days): found, read and fed by the crew ---
 

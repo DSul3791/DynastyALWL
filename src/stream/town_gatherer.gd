@@ -10,28 +10,28 @@ extends RefCounted
 # picking on near him until his load is full (the town's handcart's cart_kg once it stands and follows him, else carry_kg in his arms) or
 # no kind is near, then back to the yard's goods piles. {} when there is nothing to pick today (he works at the yard).
 # The road piece the gatherers clear now (Dave 25 Dec 2026: "the gathereres clear all the debris from the roads like sticks, leaves, seeds
-# etc. everything that fell along side the road from the trees that were knocked down"): from the harvest stage on, the built pieces of
-# River Rd, Mountain Rd and Quarry Rd in turn (t.clear_i), each searched within roads.clear_m for roads.clear_kinds; INF when all are clear
-# (then the usual foraging). Thread picks: sticks and leaves (seeds come beside a pick as now), 15 m, the town's end first.
+# etc. everything that fell along side the road from the trees that were knocked down"; R-NPC-TOWN-ROAD-CLEAR, 26 Dec 2026: "anything the get
+# for clearing the roads goes to the town stores"): from the harvest stage on, each finished main road piece in turn (River Rd, Mountain Rd,
+# Quarry Rd, Sea Lane; a piece finished later too), searched within roads.clear_m for roads.clear_kinds ("debris": all that the crew's felling
+# left there, crew_road in server_items: sticks, leaves, bark, seeds, firewood, kindling; the logs go by the road hauls). A cleared piece is kept
+# in t.cleared and t.clear_at names the one now. INF when all are clear (then the usual foraging).
 static func _clear_spot(town, t: Dictionary) -> Vector3:
-	if bool(t.get("roads_clear", false)) or not town._road_stage(t) in ["harvest", "town"]:
+	if not town._road_stage(t) in ["harvest", "town"]:
 		return Vector3.INF
 
-	var spots: Array = []
+	var cleared: Dictionary = t.get("cleared", {})
 
 	for job in t.get("jobs", []):
-		if str(job.get("state", "")) == "done" and str(job.get("kind", "")) == "road" and town._piece_key(t, job) in ["fresh", "mountain", "quarry"] and job.has("a") and job.has("b"):
-			spots.append((Vector2(float(job["a"][0]), float(job["a"][1])) + Vector2(float(job["b"][0]), float(job["b"][1]))) * 0.5)
+		if str(job.get("state", "")) == "done" and str(job.get("kind", "")) == "road" and town._piece_key(t, job) != "" and job.has("a") and job.has("b") and not cleared.has(str(job.get("id", ""))):
+			t["clear_at"] = str(job["id"])
+			return town._v3((Vector2(float(job["a"][0]), float(job["a"][1])) + Vector2(float(job["b"][0]), float(job["b"][1]))) * 0.5)
 
-	if int(t.get("clear_i", 0)) >= spots.size():
-		if not spots.is_empty():
-			t["roads_clear"] = true
-			town._log(t, "The gatherers cleared the roads of the felling debris")
-			town._dirty = true
+	if t.has("clear_at"):
+		t.erase("clear_at")
+		town._log(t, "The gatherers cleared the roads of the felling debris")
+		town._dirty = true
 
-		return Vector3.INF
-
-	return town._v3(spots[int(t.get("clear_i", 0))])
+	return Vector3.INF
 
 
 static func _forage_hand(town, t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
@@ -157,7 +157,9 @@ static func _forage_hand(town, t: Dictionary, rec: Dictionary, npc: Dictionary, 
 		trip["misses"] = 0
 
 		if clear != Vector3.INF:
-			t["clear_i"] = int(t.get("clear_i", 0)) + 1   # this piece of road is clear: the next one
+			var cleared: Dictionary = t.get("cleared", {})
+			cleared[str(t.get("clear_at", ""))] = true   # this piece of road is clear: the next one
+			t["cleared"] = cleared
 			town._dirty = true
 
 			if not bag.is_empty():
@@ -181,7 +183,7 @@ static func _forage_hand(town, t: Dictionary, rec: Dictionary, npc: Dictionary, 
 
 	var p: Vector3 = found["pos"]
 	trip["misses"] = 0
-	trip["kind"] = kind
+	trip["kind"] = str(found.get("kind", kind))   # "debris": the item it is
 	trip["pos"] = [p.x, p.y, p.z]
 	trip["ms"] = now_ms
 	trip["day"] = town._day(town._now())

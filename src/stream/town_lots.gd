@@ -1,0 +1,320 @@
+extends RefCounted
+
+const TownRoute := preload("res://src/stream/town_route.gd")
+
+# A building's lot: the levelling patches, and a one-time repair for lots laid over a road. Static funcs on the town (server_town.gd calls
+# them in place, to keep its line count under tools/check_job_sets.py MAX_LINES).
+
+
+# The lot job's patches and its level height: [patches, level_y]. The lot box first, every yard_patch_m, at the box's mean ground height
+# (as before). Then, for a building (not the farm's field), a flat pad lots.pad_m out past the box on all sides at that height, and past the
+# pad a ring lots.feather_m wide that goes from that height back to the ground (smoothstep). Dave 27 Dec 2026: "the leveling needs to extend
+# out at least 10m past the entire building. preferably feathering the level into the surrounding terrain". A pad or ring patch holds its
+# own height [x, z, y]; the lot step still keeps each patch within yard.max_cut_m of the ground. A pad or ring patch is left out where the
+# ground is already within lots.skip_m of it, on or near a road or path (lots.road_clear_m), or in another building's lot.
+static func level_patches(town, t: Dictionary, w: String, rect: Dictionary) -> Array:
+	var dir: Vector2 = Vector2.from_angle(float(rect["dir"]))
+	var side: Vector2 = dir.orthogonal()
+	var centre: Vector2 = Vector2(float(rect["x"]), float(rect["z"]))
+	var hl: float = float(rect["half_l"])
+	var hw: float = float(rect["half_w"])
+	var step: float = float(town.cfg.get("yard_patch_m", 4.0))
+	var patches: Array = []
+	var level_y: float = 0.0
+	var u: float = -hl + step * 0.5
+
+	while u < hl:
+		var v: float = -hw + step * 0.5
+
+		while v < hw:
+			var at: Vector2 = centre + dir * u + side * v
+			patches.append([at.x, at.y])
+			level_y += _ground(town, at)
+			v += step
+
+		u += step
+
+	level_y /= float(maxi(patches.size(), 1))
+	var lc: Dictionary = town.cfg.get("lots", {})
+	var pad: float = float(lc.get("pad_m", 10.0))
+	var feather: float = float(lc.get("feather_m", 8.0))
+
+	if w == "farm" or pad + feather <= 0.0:
+		return [patches, level_y]
+
+	var skip: float = float(lc.get("skip_m", 0.15))
+	var road_clear: float = float(lc.get("road_clear_m", 3.0))
+	var others: Array = (t.get("jobs", []) as Array).filter(_other_lot.bind("%s_%s_lot" % [t["id"], w]))
+	var ring: Array = []   # [gap, x, z, y]
+	var far: float = pad + feather
+	u = -hl - far + step * 0.5
+
+	while u < hl + far:
+		var v: float = -hw - far + step * 0.5
+
+		while v < hw + far:
+			var gap: float = Vector2(maxf(absf(u) - hl, 0.0), maxf(absf(v) - hw, 0.0)).length()   # from the lot box's edge
+			var at: Vector2 = centre + dir * u + side * v
+
+			if gap > 0.0 and gap < far:
+				var g: float = _ground(town, at)
+				var want: float = level_y if gap <= pad or feather <= 0.0 else lerpf(level_y, g, smoothstep(0.0, 1.0, (gap - pad) / feather))
+
+				if absf(want - g) >= skip and not town._near_road(t, at, road_clear) and not others.any(_holds.bind(at)):
+					ring.append([gap, at.x, at.y, snappedf(want, 0.01)])
+
+			v += step
+
+		u += step
+
+	ring.sort_custom(func(p, q): return float(p[0]) < float(q[0]))   # from the building out
+
+	for r in ring:
+		patches.append([r[1], r[2], r[3]] if float(r[0]) <= pad else [r[1], r[2], r[3], 1])   # a 4th entry: a feather patch (under_tree)
+
+	return [patches, level_y]
+
+
+# The lot's tree-clearing box: the lot box and its flat pad (coordinator pick 27 Dec 2026: no tree stands on ground the pad raises or cuts).
+# The farm's field has no pad: its box alone.
+static func clear_rect(town, w: String, rect: Dictionary) -> Dictionary:
+	var pad: float = float(town.cfg.get("lots", {}).get("pad_m", 10.0))
+
+	if w == "farm" or pad <= 0.0:
+		return rect
+
+	return rect.merged({"half_l": float(rect["half_l"]) + pad, "half_w": float(rect["half_w"]) + pad}, true)
+
+
+# A feather patch (the ring past the pad, whose trees are not cleared) with a standing tree on it is left as it is (coordinator pick 27 Dec
+# 2026): levelling under a trunk would leave it hanging or buried. Read when the lot step comes to the patch, so the flora round it is made.
+static func under_tree(town, p: Array) -> bool:
+	if p.size() < 4 or town.items == null or not town.items.has_method("_standing_trees"):
+		return false
+
+	var r: float = float(town.cfg.get("yard_patch_m", 4.0)) * 0.5 + 1.0
+	return not (town.items._standing_trees(Vector3(float(p[0]), float(p[2]), float(p[1])), r) as Array).is_empty()
+
+
+static func _ground(town, at: Vector2) -> float:
+	return float(town.ground_height.call(at.x, at.y)) if town.ground_height.is_valid() else 0.0
+
+
+# Another building's lot order (not this building's own tries).
+static func _other_lot(job: Dictionary, mine: String) -> bool:
+	return str(job.get("kind", "")) == "lot" and job.has("rect") and not str(job.get("id", "")).begins_with(mine)
+
+
+# Whether a lot order's box holds point p (in the box's own frame).
+static func _holds(job: Dictionary, p: Vector2) -> bool:
+	var r: Dictionary = job["rect"]
+	var d: Vector2 = (p - Vector2(float(r["x"]), float(r["z"]))).rotated(-float(r["dir"]))
+	return absf(d.x) <= float(r["half_l"]) and absf(d.y) <= float(r["half_w"])
+
+
+# Live repair 5 (Dave 27 Dec 2026, live 15950: "these are a couple of the buildings pax planned and placed and they overlap onto the roads";
+# "Really Pax should choose the town hall location"). Once, a saved town:
+# 1. The hall spot an admin press set before Pax had his centre moves to Pax's hall site (the hall plan always goes there; the staff stand by it).
+# 2. Each building laid out (state site with a lot, placing or build) whose lot reaches a road (the same test as _plan_spot) and has no piece
+#    built goes off the ground: its blueprint sites (ServerItems.crew_site_remove), its build order and its lot orders. Pax plans it again at
+#    the next spot. A building with a piece built, or a site that holds goods, stays as it is (the log names it).
+static func repair_road_lots(town, t: Dictionary) -> void:
+	if t.has("repair_v5"):
+		return
+
+	t["repair_v5"] = town._day(town._now())
+	town._dirty = true
+	_repair_hall(town, t)
+	var works: Dictionary = town.cfg.get("works", {})
+
+	for w in t.keys():
+		if not works.has(w) or w in ["pavilion", "job_board", "town_hall"] or not (t[w] is Dictionary) or not str(t[w].get("state", "")) in ["site", "placing", "build"]:
+			continue
+
+		var wc: Dictionary = works[w]
+		var rect: Dictionary = town._lot_rect(t, w)
+
+		if rect.is_empty() or not town._lot_on_road(t, rect, float(wc.get("edge_clear_m", 3.0)), w == "warehouse" or w.begins_with("house_") or wc.has("edge_clear_m")):
+			continue
+
+		var build_id: String = "%s_%s_build" % [t["id"], w]
+		var build: Dictionary = {}
+
+		for job in t.get("jobs", []):
+			if str(job.get("id", "")) == build_id:
+				build = job
+
+		var ids: Array = []
+
+		if t[w].has("id"):
+			ids.append(int(t[w]["id"]))
+
+		for s in t[w].get("sites", []):
+			ids.append(int(s[0]))
+
+		if not build.is_empty():
+			ids.append(int(build.get("site", -1)))
+
+			for s in build.get("sites", []):
+				ids.append(int(s[0]))
+
+		ids = ids.filter(func(id): return int(id) >= 0)
+		var once: Array = []
+
+		for id in ids:
+			if not once.has(id):
+				once.append(id)
+
+		ids = once
+		var said: String = str(wc.get("name", w))
+
+		if int(build.get("built_n", 0)) > 0 or not ids.all(func(id): return town.items == null or town.items.crew_site_remove(int(id), str(t["id"]), true)):
+			town._log(t, "Pax: %s stands over a road, but its build has started; it stays" % said)
+			continue
+
+		for id in ids:
+			if town.items != null:
+				town.items.crew_site_remove(int(id), str(t["id"]))
+
+		var lots: String = "%s_%s_lot" % [t["id"], w]
+		t["jobs"] = (t.get("jobs", []) as Array).filter(func(j): return str(j.get("id", "")) != build_id and not str(j.get("id", "")).begins_with(lots))
+		var state: String = str(t[w].get("state", ""))
+		t[w] = {"state": "site", "try": int(t[w].get("try", 0)) + 1 if state == "site" else 0}
+		town.growth.free_lot(t, w)
+
+		for k in town._spots.keys().filter(func(k): return str(k).begins_with("%s_%s_" % [t["id"], w])):
+			town._spots.erase(k)
+
+		town._log(t, "Pax takes up %s's plan (%d sites): its lot reached a road; he plans it again" % [said, ids.size()])
+
+
+static func _repair_hall(town, t: Dictionary) -> void:
+	if t.get("hall") == null or not t.has("centre") or not (t["centre"] as Dictionary).has("hall_site"):
+		return
+
+	var site: Vector2 = Vector2(float(t["centre"]["hall_site"][0]), float(t["centre"]["hall_site"][1]))
+
+	if site.distance_to(Vector2(float(t["hall"]["x"]), float(t["hall"]["z"]))) < 1.0:
+		return
+
+	t["hall"] = {"x": site.x, "z": site.y}
+
+	if town.npcs != null:
+		for id in t.get("staff", []):
+			if town.npcs.npcs.has(str(id)):
+				town.npcs.npcs[str(id)]["home"] = town.stand_spot(town.staff[str(id)])
+
+	town._log(t, "Pax moved the town hall spot to his hall site at %d, %d" % [int(site.x), int(site.y)])
+
+
+# Where a main road leaves the centre (Lane A c0599170: Mountain Rd's first piece ran 4.8 m from the hall site; Dave 27 Dec 2026: Pax plans
+# buildings off the roads, and he chooses the town hall spot). The hall site is kept clear by roads.hall_clear_m (its box middle to a road
+# line; the 25 m hall and part of its pad): the start moves round the centre's edge (up to 90 degrees each way), and if no start clears it, the
+# road goes from a (turned) start first to a point beside the hall and on from there. [begin], [start] or [start, beside]; [begin] unchanged
+# when the hall is not in the way or no choice clears it (logged).
+static func road_start(town, t: Dictionary, from: Vector2, half: float, begin: Vector2, to: Vector2) -> Array:
+	if not t.has("centre") or not (t["centre"] as Dictionary).has("hall_site"):
+		return [begin]
+
+	var hall: Vector2 = Vector2(float(t["centre"]["hall_site"][0]), float(t["centre"]["hall_site"][1]))
+	var r: float = float(town.cfg.get("roads", {}).get("hall_clear_m", 20.0))
+	var reach: float = float(town.cfg.get("roads", {}).get("hall_look_m", 120.0))
+
+	if _clear_of(hall, r, [begin, begin + (to - begin).normalized() * reach]):
+		return [begin]
+
+	var out: Vector2 = (begin - from).normalized()
+
+	for pass_k in 2:   # first a turned start alone; then a turned start with a point beside the hall (Lane A 2ac87e11: the hall stands on the road's way)
+		for step in range(0, 7):   # 15 degrees a step, up to 90 each way
+			for sgn in ([1.0] if step == 0 else [1.0, -1.0]):
+				var b: Vector2 = from + out.rotated(sgn * deg_to_rad(15.0 * step)) * half
+				var dir: Vector2 = (to - b).normalized()
+
+				if pass_k == 0:
+					if step > 0 and _clear_of(hall, r, [b, b + dir * reach]):
+						town._log(t, "Pax: the road leaves the centre at %d, %d, clear of the hall site" % [int(b.x), int(b.y)])
+						return [b]
+
+					continue
+
+				for side in [1.0, -1.0]:
+					for ahead in [0.0, r * 0.5, r]:
+						for wide in [r + 2.0, r + 6.0]:
+							var beside: Vector2 = hall + dir * ahead + dir.orthogonal() * side * wide
+
+							if _clear_of(hall, r * 0.9, [b, beside, beside + (to - beside).normalized() * reach]):
+								town._log(t, "Pax: the road leaves the centre at %d, %d and goes round the hall site by %d, %d" % [int(b.x), int(b.y), int(beside.x), int(beside.y)])
+								return [b, beside]
+
+	town._log(t, "Pax: no road start clear of the hall site; the road passes it")
+	return [begin]
+
+
+# True when no piece of the polyline `pts` comes within r of `p`.
+static func _clear_of(p: Vector2, r: float, pts: Array) -> bool:
+	for k in pts.size() - 1:
+		if Geometry2D.get_closest_point_to_segment(p, pts[k], pts[k + 1]).distance_to(p) < r:
+			return false
+
+	return true
+
+
+# Once the main roads are planned (plan_next_road), Pax keeps the hall site clear of them (Lane A c0599170, 2ac87e11: the site lay on Mountain
+# Rd's way, 4.8 m off; Dave 27 Dec 2026: "Pax should choose the town hall location"): a site within roads.hall_clear_m of a road piece moves
+# round the founding stone at the same distance, 15 degrees a step, to the nearest spot that clear of every road piece. Not once the hall's
+# blueprint is laid. The ring paths round the centre do not count (they stand at its edge).
+static func hall_clear(town, t: Dictionary) -> void:
+	if not t.has("centre") or not (t["centre"] as Dictionary).has("hall_site") or str((t.get("town_hall", {}) if t.get("town_hall") is Dictionary else {}).get("state", "site")) != "site":
+		return
+
+	if (t.get("jobs", []) as Array).any(func(j): return str(j.get("id", "")).begins_with("%s_town_hall_lot" % t["id"])):
+		return   # the hall's lot is laid out: the site stays (recheck #3121)
+
+	var r: float = float(town.cfg.get("roads", {}).get("hall_clear_m", 20.0))
+	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+	var site: Vector2 = Vector2(float(t["centre"]["hall_site"][0]), float(t["centre"]["hall_site"][1]))
+
+	if _off_roads(t, site, r):
+		return
+
+	var far: float = site.distance_to(stone)
+	var base: float = (site - stone).angle()
+
+	for step in range(1, 13):
+		for sgn in [1.0, -1.0]:
+			var at: Vector2 = stone + Vector2.from_angle(base + sgn * deg_to_rad(15.0 * step)) * far
+
+			if _off_roads(t, at, r) and not _in_lots(town, t, at, r):
+				t["centre"]["hall_site"] = [snappedf(at.x, 0.1), snappedf(at.y, 0.1)]
+				_repair_hall(town, t)   # t.hall and the staff's homes follow the site (logged)
+				return
+
+	town._log(t, "Pax: no hall site %d m clear of the roads; the hall stays at %d, %d" % [int(r), int(site.x), int(site.y)])
+
+
+static func _off_roads(t: Dictionary, p: Vector2, r: float) -> bool:
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) == "road" and job.has("a") and job.has("b"):
+			if Geometry2D.get_closest_point_to_segment(p, Vector2(float(job["a"][0]), float(job["a"][1])), Vector2(float(job["b"][0]), float(job["b"][1]))).distance_to(p) < r:
+				return false
+
+	return true
+
+
+# True when p lies within r of the yard or of another building's lot (a moved hall site is kept off them; recheck #3121).
+static func _in_lots(town, t: Dictionary, p: Vector2, r: float) -> bool:
+	var boxes: Array = []
+
+	if t.get("yard") is Dictionary and (t["yard"] as Dictionary).has("half_l"):
+		boxes.append(t["yard"])
+
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) == "lot" and job.has("rect"):
+			boxes.append(job["rect"])
+
+	for b in boxes:
+		if town._lot_box(b).grow(r).has_point(p):
+			return true
+
+	return false

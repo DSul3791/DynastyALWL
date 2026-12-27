@@ -1,8 +1,9 @@
 # Shop (rustic), Town_Trades_Design.md sections 2 and 4 (Dave 22 Dec 2026: each trade gets a shop, the 2-storey office/apartment; the yard
 # holds the stations, the smithy's outside under a roof). The "Office (rustic)" plan (8 x 8 m, 2 storeys) with a back door to the yard, the
 # desk as the counter, 2 stock chests on the right wall, 2 straw beds upstairs; behind it a work shed (8 x 4 m: back wall, 3 pillars on the
-# front, a flat roof of 8 ceilings, open front and ends, so a fire under it always vents). Type B: a 2 m open strip between the shop and the
-# shed (plan 8 x 14 m). Type C: an 8 m open yard (plan 8 x 20 m). No stations: each trade's stage adds its own.
+# front, a flat roof of 8 ceilings, open front and ends, so a fire under it always vents). Type B: a 3 m open strip between the shop and the
+# shed (plan 8 x 15 m; 2 m was inside a foundation's 2.5 m snap reach, so the shed's floor snapped onto the shop: Dave 27 Dec 2026, its back
+# wall stood apart and its roof did not go on). Type C: an 8 m open yard (plan 8 x 20 m). No stations: each trade's stage adds its own.
 # Front = +z (the road), anchor = the shop's front-left foundation. Writes data/npcs/plans/shop_b.json and shop_c.json.
 import json, pathlib
 B=dict(found=55,wall=16,doorway=57,window=61,door=276,stairs=99,ceiling=17,roof=18,gable=399,wall2=432,pillar4=80,
@@ -45,7 +46,7 @@ def plan(yard):
     return [{"bp":B[k],"dx":round(x-ax,2),"dy":round(y-ay,2),"dz":round(z-az,2),"yaw":float(yaw)} for k,x,y,z,yaw in P]
 
 out=pathlib.Path(__file__).resolve().parent.parent/"data/npcs/plans"
-for t,yard in (("b",2),("c",8)):
+for t,yard in (("b",3),("c",8)):
     pcs=plan(yard)
     (out/f"shop_{t}.json").write_text(json.dumps({"name":f"Shop (rustic), type {t.upper()}","pieces":pcs})+"\n")
     print(t, len(pcs))

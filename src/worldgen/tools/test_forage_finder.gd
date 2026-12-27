@@ -96,5 +96,47 @@ func _init() -> void:
 	items.crew_gather_take({"id": -1}, 5)
 	check(items.crew_seeds.is_empty(), "the next pick starts with no seeds")
 
+	# R-NPC-TOWN-ROAD-CLEAR (Dave 26 Dec 2026: "anything the get for clearing the roads goes to the town stores"): what a town crew's road felling
+	# leaves is marked crew_road; the gatherer's "debris" find takes it, of any kind, never a log or a player's drop.
+	var far := Vector3(500.0, 10.0, 500.0)
+	items._crew_road = true
+	var first_road: int = items._next_id
+	items._stump_pieces(first_road, far, 0.4, true)
+	items._crew_road = false
+	var marked: bool = items._next_id > first_road
+
+	for id in range(first_road, items._next_id):
+		marked = marked and bool(items._items[id].get("crew_road", false))
+
+	items._items[items._next_id] = {"number": items.table.number_of("stick"), "count": 3, "pos": far + Vector3(0.2, 0.0, 0.0), "left": 600.0, "wear": 0}   # a player's drop: not taken
+	var drop_id: int = items._next_id
+	items._next_id += 1
+	var plain: int = items._next_id
+	items._stump_pieces(plain + 7, far + Vector3(30.0, 0.0, 0.0), 0.4, true)   # a stump a logger broke up (no crew road): not road debris
+	check(marked and not items._items[plain].has("crew_road"), "a crew road's stump pieces are marked crew_road; a logger's are not")
+	var look: Dictionary = {"wait": true}
+	var tries: int = 0
+
+	while look.has("wait") and tries < 200:
+		look = items.crew_gather_find(far, 15.0, "debris")
+		tries += 1
+
+	check(int(look.get("id", -1)) >= first_road and int(look["id"]) < drop_id and str(look.get("kind", "")) == items.table.id_of(int(items._items[int(look["id"])]["number"])),
+		"the debris find names a crew road piece and its item (%s)" % str(look))
+	var road_left: int = 0
+
+	for id in range(first_road, drop_id):
+		road_left += int(items._items.get(id, {}).get("count", 0))
+
+	var took: int = 0
+	var skip_ids: Array = []
+	look = items.crew_gather_find(far, 15.0, "debris")
+
+	while look.has("id") and took < 1000:
+		took += items.crew_gather_take(look, 1000)
+		look = items.crew_gather_find(far, 15.0, "debris", skip_ids)
+
+	check(took == road_left and items._items.has(drop_id) and int(items._items[drop_id]["count"]) == 3, "all the crew road pieces are taken (%d of %d); the player's drop stays" % [took, road_left])
+
 	print("test_forage_finder: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
