@@ -101,6 +101,31 @@ static func drop(town, t: Dictionary, job: Dictionary, item: String, n: int) -> 
 	job["stock"] = stock
 
 
+# An early works' goods are bought the day Pax lays it (Lane A 739f1cb2: the smithy was laid after Tom's buy of the day, its clay came two days
+# later and it stood on day 3): Tom's buy is due again today, so his next round today goes to the stalls for it (_sell_round, _buy_for_builds).
+static func buy_now(town, t: Dictionary, job: Dictionary) -> void:
+	if early(town, job) and bool(town.cfg.get("buy_in_person", true)):
+		t["buy_due"] = town._day(town._now())
+		t["buy_reserve"] = town._buy_reserve(t)
+
+
+# Tom's walk to the yard for the day's lot (_sell_round) gives up after startup.walk_s, as his walk to a stall does (Lane A 739f1cb2: a round
+# set out at 10:00 reached the stalls the next morning): he goes on to the stalls without the lot. True while he still walks to the yard.
+static func yard_walk_on(town, t: Dictionary, walk: Dictionary) -> bool:
+	var now_ms: int = Time.get_ticks_msec()
+
+	if not walk.has("yard_ms") or now_ms < int(walk["yard_ms"]):
+		walk["yard_ms"] = now_ms   # first step of the walk, or a server restart
+
+	if now_ms - int(walk["yard_ms"]) <= int(float(town.cfg.get("startup", {}).get("walk_s", 600.0)) * 1000.0):
+		return true
+
+	walk["yard"] = false
+	walk["lot"] = []
+	town._log(t, "Tom cannot get to the yard's goods; he goes on to the vendors without the lot")
+	return false
+
+
 # A hand-gathering trip (_gather_hand) is work: a pick-up or a drop at the fire's pile marks the order and the worker for Tom's crew check
 # (Lane A 9572333c: a smithy builder out for stone was called back for "no progress in an hour").
 static func trip_mark(town, job: Dictionary, rec: Dictionary) -> void:

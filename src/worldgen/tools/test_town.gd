@@ -2722,6 +2722,18 @@ func _test_smithy_day2() -> void:
 	var hall_mid: Vector2 = TownScript.BuildOrder.gather_mid(town, fire_t, {"kind": "build", "works": "town_hall", "at": [5.0, 70.0]})
 	check(site_mid == Vector2(5.0, 70.0) and int(site_job["stock"].get("stone", 0)) == 3 and hall_mid == Vector2(100.0, 0.0),
 		"the day-2 smithy gathers round its own site into its site stock; other orders gather round the fire (Lane A 8cc822eb: the fire 180 m off)")
+	var buy_t: Dictionary = {"id": "bn", "staff": [], "log": []}
+	TownScript.BuildOrder.buy_now(town, buy_t, {"kind": "build", "works": "town_hall"})
+	var hall_buy: bool = buy_t.has("buy_due")
+	TownScript.BuildOrder.buy_now(town, buy_t, {"kind": "build", "works": "blacksmith"})
+	check(not hall_buy and int(buy_t.get("buy_due", -1)) == town._day(town._now()) and buy_t.has("buy_reserve"),
+		"the day-2 smithy laid: Tom's buy is due today, so its clay comes on his next round (Lane A 739f1cb2); the hall waits for the pay-day buy")
+	var walk: Dictionary = {"yard": true}
+	var first_on: bool = TownScript.BuildOrder.yard_walk_on(town, buy_t, walk)
+	walk["yard_ms"] = Time.get_ticks_msec() - int(float(town.cfg.get("startup", {}).get("walk_s", 600.0)) * 1000.0) - 1000
+	var late_on: bool = TownScript.BuildOrder.yard_walk_on(town, buy_t, walk)
+	check(first_on and not late_on and not bool(walk["yard"]) and (walk["lot"] as Array).is_empty(),
+		"Tom gives up the walk to the yard's goods after walk_s and goes on to the stalls without the lot (Lane A 739f1cb2: the round took a day)")
 
 
 # The starter-town list (Dave 24 Dec 2026, TOWN_PLAN_REVIEW.md problem 8; coordinator picks): the ladder read from town_list.

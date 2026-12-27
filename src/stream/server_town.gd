@@ -5932,6 +5932,7 @@ func _place_in_yard(t: Dictionary, w: String) -> void:
 		"prio": int(wc.get("prio", 460)), "after": [], "stock": {}, "spare": {}})
 	_order_ready(t["jobs"].back())
 	_mark_site(t["jobs"].back())   # its kind and place: found again after a restart (_site_live)
+	BuildOrder.buy_now(self, t, t["jobs"].back())   # an early works: Tom goes for its goods today (Lane A 739f1cb2)
 	_log(t, "Pax: %s to be built in the yard" % what)
 
 
@@ -5998,6 +5999,7 @@ func _place_beside(t: Dictionary, w: String) -> void:
 		"prio": int(wc.get("prio", 475)), "after": [], "stock": {}, "spare": {}})
 	_order_ready(t["jobs"].back())
 	_mark_site(t["jobs"].back())   # its kind and place: found again after a restart (_site_live)
+	BuildOrder.buy_now(self, t, t["jobs"].back())   # an early works: Tom goes for its goods today (Lane A 739f1cb2)
 	_log(t, "Pax: %s to be built by %s" % [what, str(cfg.get("works", {}).get(str(wc.get("near", "")), {}).get("name", "the smithy"))])
 
 
@@ -9437,7 +9439,7 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 		var at_yard: Vector3 = _goods_spot(y, 0)
 
 		if Vector2(at_yard.x - npc["pos"].x, at_yard.z - npc["pos"].z).length() > near_m + 1.0:
-			return {"goal": _via_road(rec, npc, at_yard), "mps": 1.6}
+			return {"goal": _via_road(rec, npc, at_yard), "mps": 1.6} if BuildOrder.yard_walk_on(self, t, walk) else {"work": false}   # after walk_s: on to the stalls without the lot
 
 		walk["lot"] = _load_lot(t, y.get("pile_order", []), false, int(cfg.get("sell_logs_a_day", 20)) + _over_quota(t, "log")) + _load_lot(t, y.get("goods", []), true, int(cfg.get("sell_goods_a_day", 60)))
 		walk["yard"] = false
