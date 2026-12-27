@@ -6580,7 +6580,7 @@ static func _lot_box(rect: Dictionary) -> Rect2:
 
 
 # The lot job for building w at spot k: tree rows 2 m apart, then yard_patch_m patches levelled to the lot's mean ground (as the yard).
-func _level_lot(t: Dictionary, w: String, k: int, rect: Dictionary, what: String) -> void:
+func _level_lot(t: Dictionary, w: String, k: int, rect: Dictionary, what: String, when: String = "first") -> void:
 	var made: Array = TownLots.level_patches(self, t, w, rect)   # the lot, then a flat pad past it, feathered into the land (Dave 27 Dec 2026)
 	var patches: Array = made[0]
 	var level_y: float = float(made[1])
@@ -6589,7 +6589,7 @@ func _level_lot(t: Dictionary, w: String, k: int, rect: Dictionary, what: String
 		"patches": patches, "i": 0, "y": level_y, "tries": 0, "prio": int(cfg.get("works", {}).get(w, {}).get("prio", 430)) - 5, "after": []})
 	_order_ready(t["jobs"].back())
 	_dirty = true
-	_log(t, "Pax: %s's lot to be cleared and levelled first" % what)
+	_log(t, "Pax: %s's lot to be cleared and levelled %s" % [what, when])
 
 
 func _near_road(t: Dictionary, p: Vector2, r: float) -> bool:
@@ -9587,6 +9587,8 @@ func _waits_for_roads(t: Dictionary, job: Dictionary) -> bool:
 
 	if kind == "yard":
 		return stage == "plan" or _paths_open(t)   # the centre paths and the yard's own road first
+
+	if job.has("pad_of"): return false   # an early works' pad (BuildOrder.yard_pad): pad_crew hands on it while the rest work the roads (Lane A cc0a70c5)
 
 	if kind in ["lot", "build"] and bool(cfg.get("works", {}).get(str(job.get("works", "")), {}).get("early", false)):
 		return false   # the yard smithy and its smelter skip the roads hold and the yard road (Dave 26 Dec 2026: built by day 2; Lane A 8cc822eb: the yard road came on day 3)
