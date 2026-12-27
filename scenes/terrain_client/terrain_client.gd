@@ -72,6 +72,7 @@ const ShowroomScript := preload("res://src/client/showroom.gd")
 const CaveinDeathScript := preload("res://src/client/cavein_death.gd")
 const DeathScreenScript := preload("res://src/client/death_screen.gd")
 const CharacterStoreScript := preload("res://src/client/character/character_store.gd")
+const InnerVoiceProfileScript := preload("res://src/shared/inner_voice_profile.gd")
 const WelcomeCardScript := preload("res://src/client/welcome_card.gd")
 const HintCardScript := preload("res://src/client/hint_card.gd")
 const ChatBoxScript := preload("res://src/client/ui/chat_box.gd")   # the chat window, T (R-SOCIAL-CHAT)
@@ -2216,6 +2217,7 @@ func _welcome_body(info: Dictionary) -> void:
 	items.fuel_event = func(): sound.itemfx.fuel_pressed()
 	items.reject_event = func(reason): sound.itemfx.reject(reason)
 	items.thought_event = func(line_id, kind): sound.inner.speak(line_id, kind)
+	sound.inner.voice_set = InnerVoiceProfileScript.chosen(CharacterStoreScript.active())   # QA #219: the voice picked at creation or in Settings, else the one compiled from the body (was never set: every character spoke with the default)
 	items.thoughts_held = _connect_window != null   # QA #208: the inner voice waits until the player has landed
 	items.heart_bpm = func(): return sound.breath.bpm_now
 	items.view_direction = func(): return -camera.global_transform.basis.z

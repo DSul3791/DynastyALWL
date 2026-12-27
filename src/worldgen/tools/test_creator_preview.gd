@@ -57,6 +57,7 @@ func _run() -> void:
 	_check(_count_text(screen._editor, "Reset") == 1, "the editor has a Reset button")
 	var dyn: bool = DynastyBody.available()
 	_check(_count_text(screen._editor, "Loincloth colour") == 1, "the Loincloth colour row shows (QA #55)")
+	_check(_count_containing(screen._editor, "Inner voice:") == 1 and _count_text(screen._editor, "Listen") == 1, "About you has the inner voice pick and Listen, so Save and play with a typed name never skips it (QA #219)")
 	_check(_count_text(screen._editor, "Tunic colour") == (0 if dyn else 1) and _count_text(screen._editor, "Boots colour") == (0 if dyn else 1), "Tunic and Boots colour rows show only on the old body that paints them (QA #56; Dynasty body %s)" % dyn)
 	var last: String = str(BodyModels.ids()[-1])
 	screen.pick_archetype(last)
