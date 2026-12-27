@@ -14,10 +14,16 @@ var clock: float = 0.0
 
 
 class KeepItems:   # the next builds' goods (StoreMaster.build_keep): one blueprint cost, one open site's needs
-	var _blueprints: Dictionary = {55: {"id": "log_foundation_rustic", "cost": [["lumber", 10], ["copper_nails", 16], ["stone", 12]]}}
+	var _blueprints: Dictionary = {55: {"id": "log_foundation_rustic", "cost": [["lumber", 10], ["copper_nails", 16], ["stone", 12]]}, 200: {"id": "primitive_smelter", "cost": [["clay", 3]]}}
 
 	func crew_site_needs(id: int) -> Dictionary:
-		return {"needs": [["lumber", 5], ["stone", 2]]} if id == 501 else {}
+		if id == 501:
+			return {"needs": [["lumber", 5], ["stone", 2]]}
+
+		return {"needs": [["lumber", 1]]} if id >= 600 else {}
+
+	func crew_recipe(item: String) -> Dictionary:
+		return {"needs": [["copper_ingot", 1]], "gives": 100} if item == "copper_nails" else {}
 
 
 func check(ok: bool, what: String) -> void:
@@ -137,20 +143,26 @@ func _init() -> void:
 	# Goods kept for the next builds (coordinator 27 Dec 2026, Lane A 702c4c02: Tom sold the lumber the hall needs): the open build order's
 	# site needs, plus the full cost of the next town-list works with no build order; worked out once a day.
 	town.items = KeepItems.new()
-	town.cfg["town_list"] = {"rows": [["town_hall", 430, "", ""], ["blacksmith", 412, "", ""]]}
-	town.cfg["keep"] = {"next_works": 1}
+	town.cfg["town_list"] = {"rows": [["town_hall", 430, "", ""], ["blacksmith", 412, "", ""], ["smelter", 418, "", ""]]}
+	town.cfg["keep"] = {"next_works": 2}
 	t["works"] = []
-	t["jobs"] = [{"id": "ac_blacksmith_build", "kind": "build", "works": "blacksmith", "state": "open", "prio": 412, "site": 501, "sites": []}]
+	var many: Array = []
+
+	for k in 30:
+		many.append([600 + k, 0.0, 0.0, 0.0])
+
+	t["jobs"] = [{"id": "ac_blacksmith_build", "kind": "build", "works": "blacksmith", "state": "open", "prio": 412, "site": 501, "sites": many, "waiting": [[700, 0.0, 0.0, 0.0]]}]
 	t.erase("build_keep")
 	var found: int = (JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/plans/town_hall.json"))["pieces"] as Array).filter(func(p): return int(p["bp"]) == 55).size()
 	var keep_lumber: int = TownScript.StoreMaster.build_keep(town, t, "lumber")
-	check(found > 0 and keep_lumber == 5 + 10 * found and TownScript.StoreMaster.build_keep(town, t, "stone") == 2 + 12 * found and TownScript.StoreMaster.build_keep(town, t, "copper_nails") == 16 * found,
-		"kept off the sale: the smithy site's 5 lumber and the hall plan's %d foundations (lumber %d)" % [found, keep_lumber])
+	check(found > 0 and keep_lumber == 5 + 30 + 1 + 10 * found and TownScript.StoreMaster.build_keep(town, t, "stone") == 2 + 12 * found and TownScript.StoreMaster.build_keep(town, t, "copper_nails") == 16 * found,
+		"kept off the sale: every site of the smithy order (30 sites and 1 waiting, past look_ahead 20) and the hall plan's %d foundations (lumber %d)" % [found, keep_lumber])
+	check(TownScript.StoreMaster.build_keep(town, t, "clay") == 3 and TownScript.StoreMaster.build_keep(town, t, "copper_ingot") >= 1, "the smelter's blueprint by bp_n takes a slot; nails keep their copper ingots too")
 	check(TownScript.StoreMaster.build_keep(town, t, "blueberries") == 0, "a good no build needs is not kept: it still sells")
 	t["works"] = ["town_hall"]
 	check(TownScript.StoreMaster.build_keep(town, t, "lumber") == keep_lumber, "worked out once a game day (t.build_keep)")
 	t.erase("build_keep")
-	check(TownScript.StoreMaster.build_keep(town, t, "lumber") == 5, "the hall stands: only the open site's needs are kept")
+	check(TownScript.StoreMaster.build_keep(town, t, "lumber") == 36, "the hall stands: only the open order's sites are kept (%d)" % TownScript.StoreMaster.build_keep(town, t, "lumber"))
 
 	print("test_town_account: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

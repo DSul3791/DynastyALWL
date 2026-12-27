@@ -197,8 +197,26 @@ static func build_keep(town, t: Dictionary, item: String) -> int:
 
 static func _builds_goods(town, t: Dictionary) -> Dictionary:
 	var kc: Dictionary = town.cfg.get("keep", {})
-	var out: Dictionary = town._builds_need(t, int(town.cfg.get("quota", {}).get("next_builds", 3))) if town.items != null else {}
-	var bps: Dictionary = town.items.get("_blueprints") if town.items != null and town.items.get("_blueprints") is Dictionary else {}
+	var out: Dictionary = {}
+
+	if town.items == null:
+		return out
+
+	for job in t.get("jobs", []):   # every site of every open build order (review #3127: _builds_need looks at 3 orders, 20 sites each)
+		if str(job.get("kind", "")) != "build" or str(job.get("state", "")) == "done" or bool(job.get("camp", false)):
+			continue
+
+		var ids: Array = [int(job.get("site", -1))]
+
+		for r in (job.get("sites", []) as Array) + (job.get("waiting", []) as Array):
+			ids.append(int(r[0]))
+
+		for id in ids:
+			if id >= 0:
+				for row in town.items.crew_site_needs(id).get("needs", []):
+					_add(town, t, out, str(row[0]), int(row[1]))
+
+	var bps: Dictionary = town.items.get("_blueprints") if town.items.get("_blueprints") is Dictionary else {}
 
 	if bps.is_empty():
 		return out
@@ -217,15 +235,26 @@ static func _builds_goods(town, t: Dictionary) -> Dictionary:
 		if wc.is_empty() or (t.get("works", []) as Array).has(w) or _has_build(t, w):
 			continue
 
-		left -= 1
+		var cost: Array = []
 
 		for p in town._plan_pieces(str(wc.get("plan", ""))):
-			_add_cost(out, bps.get(int(p["bp"]), {}))
+			cost.append_array(bps.get(int(p["bp"]), {}).get("cost", []))
+
+		if wc.has("bp_n"):   # a station (the smelter, the kiln): its blueprint by number (review #3127)
+			cost.append_array(bps.get(int(wc["bp_n"]), {}).get("cost", []))
 
 		if wc.has("bp"):
 			for n in bps:
 				if str(bps[n].get("id", "")) == str(wc["bp"]):
-					_add_cost(out, bps[n])
+					cost.append_array(bps[n].get("cost", []))
+
+		if cost.is_empty():
+			continue   # no cost known (houses, the farm): no slot used
+
+		left -= 1
+
+		for c in cost:
+			_add(town, t, out, str(c[0]), int(c[1]))
 
 	return out
 
@@ -234,6 +263,12 @@ static func _has_build(t: Dictionary, w: String) -> bool:
 	return (t.get("jobs", []) as Array).any(func(j): return str(j.get("kind", "")) == "build" and str(j.get("works", "")) == w)
 
 
-static func _add_cost(out: Dictionary, row: Dictionary) -> void:
-	for c in row.get("cost", []):
-		out[str(c[0])] = int(out.get(str(c[0]), 0)) + int(c[1])
+# The good itself is kept (nails in stock stay nails), and the raw goods it is made from too (hardwood boards keep their oak logs; review #3127).
+static func _add(town, t: Dictionary, out: Dictionary, item: String, n: int) -> void:
+	out[item] = int(out.get(item, 0)) + n
+	var raw: Dictionary = {}
+	town._raw_needs(item, n, raw, 0, t)
+
+	for k in raw:
+		if str(k) != item:
+			out[str(k)] = int(out.get(str(k), 0)) + int(raw[k])
