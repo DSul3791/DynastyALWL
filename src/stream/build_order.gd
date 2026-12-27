@@ -179,3 +179,24 @@ static func yard_pad(town, t: Dictionary, w: String, k: int, at: Vector2, dir: V
 	pad["after"] = [str(build["id"])]
 	pad["name"] = "%s's pad" % what
 	pad["pad_of"] = w   # no early crew and the roads hold (crew_wants, _waits_for_roads)
+
+
+# The smith's fuel with his ore (Lane A cc0a70c5: Tom bought the ore at h17 but the charcoal only on the next morning's round; the smith stood
+# "no goods" all evening): for each ingot the smith must make from ore (_smith_ingot_demand, a smelter's ore and fuel row), Tom's buy list
+# (_buy_for_builds, the smith's raw needs) also holds its fuel (charcoal) less what the yard holds of charcoal and coal: only for an ore a
+# trader offers (else Tom buys the ingot, no fuel).
+static func smith_fuel(town, t: Dictionary, ingots: Dictionary, raw: Dictionary) -> void:
+	var fuel: int = 0
+
+	for ingot in ingots:
+		var sm: Dictionary = town._smelt_cfg(t, str(ingot))
+
+		var ore: String = str(sm.get("ore", ""))
+
+		if ore != "" and not (town.cfg.get("free_goods", []) as Array).has(ore) and town.trade != null and not town.trade.town_item_offers(ore).is_empty():   # Tom buys the ore, not the ingot
+			fuel += int(ingots[ingot]) * maxi(int(sm.get("per", 1)), 1) * int(sm.get("fuel", 1))
+
+	fuel -= int(town._yard_count(t, "charcoal")) + int(town._yard_count(t, "coal"))
+
+	if fuel > 0:
+		raw["charcoal"] = maxi(int(raw.get("charcoal", 0)), fuel)

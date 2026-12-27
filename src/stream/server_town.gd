@@ -5811,6 +5811,8 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 			for ingot in ingots:
 				raw[ingot] = maxi(int(raw.get(ingot, 0)), int(ingots[ingot]))
 
+			BuildOrder.smith_fuel(self, t, ingots, raw)   # and the charcoal to smelt that ore, on the same round
+
 		for item in raw:
 			var stock: Dictionary = job.get("stock", {})
 			var left: int = int(raw[item]) - int(stock.get(item, 0)) - int(job.get("spare", {}).get(item, 0)) - int(job.get("load", {}).get(item, 0)) - _bench_size(job, item)   # load: carried, not yet put in

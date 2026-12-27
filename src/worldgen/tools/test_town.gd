@@ -5802,8 +5802,13 @@ func _init() -> void:
 	smith_job["needs"] = []
 	smith_job["stock"] = {}
 	check(int(scan_town._smith_ingot_demand(st).get("copper_ingot", 0)) == 6, "550 nails still wanted (200 on the yard): 6 copper ingots")
+	mill_trade.item_offers["charcoal"] = [["durgrim", "charcoal", 1, 1]]
+	var yard_fuel: int = scan_town._yard_count(st, "charcoal") + scan_town._yard_count(st, "coal")
 	scan_town._buy_for_builds(st, 0)
 	check(int(smith_job["stock"].get("copper_ore", 0)) == 6, "Tom buys 6 copper ore for them (%d)" % int(smith_job["stock"].get("copper_ore", 0)))
+	check(int(smith_job["stock"].get("charcoal", 0)) >= mini(maxi(6 - yard_fuel, 0), 1) and int(smith_job["stock"].get("charcoal", 0)) <= maxi(6 - yard_fuel, 0),
+		"and the charcoal to smelt it, on the same round (Lane A cc0a70c5: the fuel came the next morning) (%d, yard %d)" % [int(smith_job["stock"].get("charcoal", 0)), yard_fuel])
+	mill_trade.item_offers.erase("charcoal")
 	(st["jobs"] as Array).erase(nail_job)
 	wet.site_need = {}
 	# A lot bigger than the order's need: the rest goes to Tom's store for the next order (Lane A #2726: the smelter kept all 40 clay).
