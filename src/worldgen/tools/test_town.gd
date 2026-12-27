@@ -2730,10 +2730,10 @@ func _test_smithy_day2() -> void:
 		"the day-2 smithy laid: Tom's buy is due today, so its clay comes on his next round (Lane A 739f1cb2); the hall waits for the pay-day buy")
 	var walk: Dictionary = {"yard": true}
 	var first_on: bool = TownScript.BuildOrder.yard_walk_on(town, buy_t, walk)
-	walk["yard_ms"] = Time.get_ticks_msec() - int(float(town.cfg.get("startup", {}).get("walk_s", 600.0)) * 1000.0) - 1000
+	walk["yard_s"] = town._now() - float(town.cfg.get("startup", {}).get("yard_walk_h", 1.0)) * 3600.0 - 60.0
 	var late_on: bool = TownScript.BuildOrder.yard_walk_on(town, buy_t, walk)
 	check(first_on and not late_on and not bool(walk["yard"]) and (walk["lot"] as Array).is_empty(),
-		"Tom gives up the walk to the yard's goods after walk_s and goes on to the stalls without the lot (Lane A 739f1cb2: the round took a day)")
+		"Tom gives up the walk to the yard's goods after yard_walk_h (1 game hour) and goes on to the stalls without the lot (Lane A 739f1cb2, 268b151c: the round took a day)")
 
 
 # The starter-town list (Dave 24 Dec 2026, TOWN_PLAN_REVIEW.md problem 8; coordinator picks): the ladder read from town_list.

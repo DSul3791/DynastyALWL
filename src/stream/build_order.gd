@@ -109,15 +109,14 @@ static func buy_now(town, t: Dictionary, job: Dictionary) -> void:
 		t["buy_reserve"] = town._buy_reserve(t)
 
 
-# Tom's walk to the yard for the day's lot (_sell_round) gives up after startup.walk_s, as his walk to a stall does (Lane A 739f1cb2: a round
-# set out at 10:00 reached the stalls the next morning): he goes on to the stalls without the lot. True while he still walks to the yard.
+# Tom's walk to the yard for the day's lot (_sell_round) gives up after startup.yard_walk_h game hours (Lane A 739f1cb2 and 268b151c: each round
+# set out at 10:00, after the morning's sale at the stalls, and sold only at 09:00 the next morning, so a buy waited a day; 600 real s of walk_s
+# never ran out in a shift): he goes on to the stalls without the lot; the next round takes it. True while he still walks to the yard.
 static func yard_walk_on(town, t: Dictionary, walk: Dictionary) -> bool:
-	var now_ms: int = Time.get_ticks_msec()
+	if not walk.has("yard_s") or town._now() < float(walk["yard_s"]):
+		walk["yard_s"] = town._now()   # first step of the walk
 
-	if not walk.has("yard_ms") or now_ms < int(walk["yard_ms"]):
-		walk["yard_ms"] = now_ms   # first step of the walk, or a server restart
-
-	if now_ms - int(walk["yard_ms"]) <= int(float(town.cfg.get("startup", {}).get("walk_s", 600.0)) * 1000.0):
+	if town._now() - float(walk["yard_s"]) <= float(town.cfg.get("startup", {}).get("yard_walk_h", 1.0)) * 3600.0:
 		return true
 
 	walk["yard"] = false
