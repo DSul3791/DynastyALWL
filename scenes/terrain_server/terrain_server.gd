@@ -470,7 +470,7 @@ func _ready() -> void:
 	items.send_world_items = func(peer, added, removed): net.world_items.rpc_id(peer, added, removed)
 	items.dig_ground = _dig_ground
 	tunnels.support_strength = items.support_strength_at      # bracing holds a tunnel up (called from the watch's own thread; the support list is mutex-guarded)
-	items.support_changed = func(at: Vector3) -> void: tunnels.support_changed(at, Time.get_ticks_msec())
+	items.support_changed = func(at: Vector3) -> void: tunnels.support_changed(at, SimTime.msec())
 	items.dig_refusal = _dig_refusal
 	items.fill_ground = _fill_ground
 	items.ground_height = func(x, z): return generator.surface_height(x, z)
@@ -924,7 +924,7 @@ func _ready() -> void:
 	npcs.threats = func(point: Vector3, radius: float) -> Array:
 		return animals.list_near(point, radius).filter(func(t): return animals.animals.has(t["id"]) and npc_threat(animals, animals.animals[t["id"]]))
 	npcs.strike = func(id, amount: float) -> void: animals.damage(int(id), amount)
-	animals.wall_ms = Callable(Time, "get_ticks_msec")   # a step never runs more than the wall clock gave it (server_animals tick: no jump after a stall)
+	animals.wall_ms = func() -> int: return SimTime.msec()   # a step never runs more than the wall clock gave it (server_animals tick: no jump after a stall)
 	animals.player_stances = func(): return items.peer_stances()
 	animals.wind = func(): return weather
 	items.rain_hours_at = _rain_hours_at   # the drink rule's hours since rain, where the player drinks
@@ -3952,7 +3952,7 @@ func _on_tunnel_setting(peer: int, on: bool, cave_in_s: int) -> void:
 		net.tunnel_settings.rpc_id(peer, tunnels.enabled, int(tunnels.cave_in_s))
 		return
 
-	tunnels.set_cave_in_s(float(cave_in_s), Time.get_ticks_msec())
+	tunnels.set_cave_in_s(float(cave_in_s), SimTime.msec())
 	tunnels.set_enabled(on)
 	var file: FileAccess = FileAccess.open(_store_path + "/tunnel_settings.json", FileAccess.WRITE)
 
@@ -3976,7 +3976,7 @@ func _tunnel_tick() -> void:
 		if at != null:
 			peers[int(peer)] = at
 
-	var result: Dictionary = tunnels.tick(Time.get_ticks_msec(), peers)
+	var result: Dictionary = tunnels.tick(SimTime.msec(), peers)
 
 	for quake in result["quake"]:
 		net.quake.rpc_id(quake[0], quake[1], quake[2], quake[3])
@@ -4353,7 +4353,7 @@ func _send_npcs(delta: float) -> void:
 			_animal_sent[peer] = sig
 			_animal_sent_ms[peer] = now_ms
 			var parts: Array = RowParts.split(beasts)   # each part fits one packet (protocol 171): over the MTU, a lost fragment lost the whole batch
-			var sent_ms: int = Time.get_ticks_msec()   # with the server clock the row times are on (protocol 147), the same for every part
+			var sent_ms: int = SimTime.msec()   # with the server clock the row times are on (protocol 147), the same for every part
 
 			for i in parts.size():
 				net.animals.rpc_id(peer, parts[i], sent_ms, i, parts.size())
