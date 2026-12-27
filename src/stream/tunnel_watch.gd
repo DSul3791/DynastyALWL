@@ -136,7 +136,7 @@ func _loop() -> void:
 		if stopping:
 			return
 
-		process_dirty(Time.get_ticks_msec())
+		process_dirty(SimTime.msec())
 
 
 # Measures every dirty block (worker thread, or a test). Cells that stopped needing bracing leave; new ones start their window now.

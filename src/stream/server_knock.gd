@@ -17,7 +17,7 @@ var blocked: Callable          # (from, to) -> bool: a wall or structure between
 var ground_height: Callable    # (x, z) -> ground height, or NAN (server_items.ground_height)
 var water_depth_at: Callable   # (position) -> metres of water there (server_items.water_depth_at); unset: not checked
 var send: Callable             # (peer, from: Vector3, push: Vector3, down_ms: int)
-var now_ms: Callable = func() -> int: return Time.get_ticks_msec()
+var now_ms: Callable = func() -> int: return SimTime.msec()
 
 var _down: Dictionary = {}     # peer -> server ms the knockdown ends
 var _safe: Dictionary = {}     # peer -> server ms before which no new push or knockdown

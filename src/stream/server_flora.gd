@@ -378,7 +378,7 @@ func covered(pos: Vector3) -> bool:
 	if season_at.is_valid():
 		var band: int = floori(pos.z / BARE_BAND_M)   # shortcut: a season changes only at the equator's row edge, a band edge while equator_tile_row is 0
 		var kept: Array = _bare_bands.get(band, [-BARE_KEEP_MSEC - 1, false])
-		var now: int = Time.get_ticks_msec()
+		var now: int = SimTime.msec()
 
 		if now - int(kept[0]) > BARE_KEEP_MSEC:
 			kept = [now, CoverScript.leafless_for(str(season_at.call(pos)))]
@@ -436,7 +436,7 @@ func _lock_noting(what: String) -> void:
 
 	_main_wait_usec += waited
 	_main_waits += 1
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - _main_wait_note_msec >= 1000:
 		_log_off_main("server flora: the main thread waited %.0f ms for the flora lock in %d checks (last in %s)" % [float(_main_wait_usec) / 1000.0, _main_waits, what])
@@ -610,7 +610,7 @@ func clear_water_in(areas: Array) -> void:
 # so felling or clearing costs the chunks it touches, not every removal since the world began (audit 18 Nov 2026 finding 6: the one file was
 # rewritten in full, pretty-printed, every second while anything was cut).
 func save_removed(force: bool = false) -> void:
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 	_lock_noting("save_removed")
 
 	if (_dirty_chunks.is_empty() and _legacy == "") or (not force and now - _removed_saved_msec < 1000):

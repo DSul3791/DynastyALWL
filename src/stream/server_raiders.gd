@@ -588,7 +588,7 @@ func _think(band: Dictionary, dt: float, infos: Array) -> void:
 	var r: Dictionary = cfgr()
 	var info: Dictionary = _town_info(band, infos) if band.has("town") else _info_of(infos, int(band["target"]))
 	var feet: Array = infos.map(func(i): return i["pos"])
-	var now_ms: int = Time.get_ticks_msec()
+	var now_ms: int = SimTime.msec()
 	band["timer"] = float(band["timer"]) - dt
 
 	if band["phase"] != "rout" and (info.is_empty() or not night() or float(band["timer"]) <= 0.0):

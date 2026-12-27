@@ -2445,7 +2445,7 @@ func tick(_delta: float) -> void:
 			if t.has("yard") and not t.has("mine"):
 				_dev_force_mine(t, want)
 
-	var plan_now: bool = plan_gate(Time.get_ticks_msec())   # Tom's and Pax's decisions every plan_every_ms, not every frame
+	var plan_now: bool = plan_gate(SimTime.msec())   # Tom's and Pax's decisions every plan_every_ms, not every frame
 
 	for t in towns:
 		if plan_now:
@@ -4907,7 +4907,7 @@ func _drop_kg(d: Dictionary) -> float:
 # A mining order whose rocks wait for their ground to load: one log line after mining.wait_log_s real seconds (Lane A #2740: a miner stood
 # 600 s at his first step with no line saying why).
 func _ground_wait(t: Dictionary, job: Dictionary) -> void:
-	var now_ms: int = Time.get_ticks_msec()
+	var now_ms: int = SimTime.msec()
 
 	if not job.has("wait_ms") or now_ms < int(job["wait_ms"]):
 		job["wait_ms"] = now_ms
@@ -8903,7 +8903,7 @@ func _gather_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 	var trips: Dictionary = job.get("trips", {})
 	job["trips"] = trips
 	var trip: Dictionary = trips.get(id, {})
-	var now_ms: int = Time.get_ticks_msec()
+	var now_ms: int = SimTime.msec()
 
 	if trip.is_empty():
 		if want == "":
@@ -9461,7 +9461,7 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 			continue
 
 		if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > near_m:
-			var now_ms: int = Time.get_ticks_msec()
+			var now_ms: int = SimTime.msec()
 
 			if str(walk.get("to", "")) != str(left[0]) or now_ms < int(walk.get("ms", 0)):
 				walk["to"] = str(left[0])

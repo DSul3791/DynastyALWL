@@ -116,7 +116,7 @@ func open(dlg, peer: int, key: String, npc_id: String) -> void:
 		_end(dlg, peer, npc_id, str(cfg().get("line_not_seated", "I am not at the table now. Find me at the inn in the evening.")))
 		return
 
-	_games[peer] = {"npc": npc_id, "key": key, "phase": "pick", "at": Time.get_ticks_msec()}
+	_games[peer] = {"npc": npc_id, "key": key, "phase": "pick", "at": SimTime.msec()}
 	_page(dlg, peer, str(cfg().get("line_pick", "A game? Twenty-one with the cards, dice, or arm wrestling?")), [["cards", 0], ["dice", 0], ["arm", 0], ["bye", 0]], ["Twenty-one.", "Dice.", "Arm wrestling.", "Not now."])
 
 
@@ -125,7 +125,7 @@ func pick(dlg, peer: int, npc_id: String, choice: int) -> void:
 	var g: Dictionary = _games.get(peer, {})
 	var acts: Array = g.get("acts", [])
 	var act: Array = acts[choice] if choice >= 0 and choice < acts.size() else ["bye", 0]
-	g["at"] = Time.get_ticks_msec()
+	g["at"] = SimTime.msec()
 
 	match str(act[0]):
 		"cards", "dice", "arm":
@@ -329,7 +329,7 @@ func takes(dlg, peer: int, npc_id: String, choice: int) -> bool:
 		_settle(dlg, peer)
 		return false
 
-	if Time.get_ticks_msec() - int(g.get("at", 0)) > int(float(cfg().get("hand_s", 60)) * 1000.0):   # left too long: played out as Stand, said here
+	if SimTime.msec() - int(g.get("at", 0)) > int(float(cfg().get("hand_s", 60)) * 1000.0):   # left too long: played out as Stand, said here
 		var said: String = _settle(dlg, peer, false)
 		_end(dlg, peer, npc_id, said if said != "" else str(cfg().get("line_bye", "Good night, friend.")))
 

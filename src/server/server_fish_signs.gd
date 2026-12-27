@@ -26,7 +26,7 @@ var surface_at: Callable           # (x, z) -> the water surface height there, N
 var ready_at: Callable             # (x, z) -> whether the tile there is in memory (asks for it when not); unset: always ready
 var send_jump: Callable            # (peer, at: Vector3, kind: int, seed: int): kind = size class * 4 + group (group 0 small fish, 1 big)
 var send_shadows: Callable         # (peer, rows: PackedFloat32Array): [x, y, z, radius, size class] per school, nearest first; empty: none
-var now_ms: Callable = func() -> int: return Time.get_ticks_msec()
+var now_ms: Callable = func() -> int: return SimTime.msec()
 var cfg: Dictionary = {}
 var jumps_sent: int = 0            # fish_jump messages sent (one per receiver), for checks
 var shadows_sent: int = 0          # fish_shadows messages sent, for checks

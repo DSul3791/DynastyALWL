@@ -333,7 +333,7 @@ func _draw(id: int, it: Dictionary, nearest: float) -> void:
 		if r.is_empty() or t["tame"].has(sp) or not wild(a) or int(t["trust"].get(sp, [0.0, -1])[1]) == today or animals.species_def(sp).has("flock") or nearest < gap(id, sp):
 			continue   # a flock on the water is one record for many birds: it is not drawn to a bowl (taming.json note)
 
-		if int(a.get("bowl_shy_ms", 0)) > Time.get_ticks_msec():
+		if int(a.get("bowl_shy_ms", 0)) > SimTime.msec():
 			continue   # it could not get to a bowl a moment ago (in water, walled off): others come first
 
 		if bool(r.get("not_starving", false)) and bool(a.get("starving", false)):
@@ -390,7 +390,7 @@ func step_lure(a: Dictionary, dt: float, seen_d: float) -> bool:
 			return true
 
 		_unlure(a)   # it cannot get there
-		a["bowl_shy_ms"] = Time.get_ticks_msec() + int(float(cfg.get("shy_s", 60.0)) * 1000.0)
+		a["bowl_shy_ms"] = SimTime.msec() + int(float(cfg.get("shy_s", 60.0)) * 1000.0)
 		return false
 
 	a["state"] = animals.GRAZE   # head down at the bowl
@@ -714,7 +714,7 @@ func struck(a: Dictionary, peer: int) -> bool:
 		return false
 
 	if not a.has("tame_bowl"):
-		last_hit[peer] = [int(a["id"]), Time.get_ticks_msec()]   # "Attack my target"
+		last_hit[peer] = [int(a["id"]), SimTime.msec()]   # "Attack my target"
 
 	var sp: String = str(a["sp"])
 
@@ -948,7 +948,7 @@ func act(peer: int, kind: String, aid: int, text: String) -> String:
 	if kind == "attack":
 		var hit: Array = last_hit.get(peer, [])
 
-		if hit.is_empty() or Time.get_ticks_msec() - int(hit[1]) > int(float(cfg.get("target_s", 30.0)) * 1000.0) or not animals.animals.has(int(hit[0])):
+		if hit.is_empty() or SimTime.msec() - int(hit[1]) > int(float(cfg.get("target_s", 30.0)) * 1000.0) or not animals.animals.has(int(hit[0])):
 			return "Strike something first, then send it."
 
 		a["attack_id"] = int(hit[0])
@@ -1544,7 +1544,7 @@ func _rest_wind(a: Dictionary) -> void:
 
 
 func _ms() -> int:
-	return int(clock_ms.call()) if clock_ms.is_valid() else Time.get_ticks_msec()
+	return int(clock_ms.call()) if clock_ms.is_valid() else SimTime.msec()
 
 
 func _send_wind(peer: int, ok: bool) -> void:
@@ -1585,7 +1585,7 @@ func ridden_step(a: Dictionary) -> void:
 	var moved: bool = Vector2(p.x - was.x, p.z - was.z).length() > 0.01
 
 	if moved:
-		a["moved_ms"] = Time.get_ticks_msec()
+		a["moved_ms"] = SimTime.msec()
 
 	a["moving"] = moved
 

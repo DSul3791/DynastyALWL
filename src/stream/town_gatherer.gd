@@ -43,7 +43,7 @@ static func _forage_hand(town, t: Dictionary, rec: Dictionary, npc: Dictionary, 
 	job["trips"] = trips
 	var trip: Dictionary = trips.get(id, {})
 	var bag: Dictionary = trip.get("bag", {})
-	var now_ms: int = Time.get_ticks_msec()
+	var now_ms: int = SimTime.msec()
 
 	var at_yard: bool = town._yard_done(t) and t.has("yard")
 

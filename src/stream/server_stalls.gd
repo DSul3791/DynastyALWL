@@ -258,8 +258,8 @@ func buy(peer: int, inv, id: int, number: int, lots: int, seen: int = 0) -> void
 # --- Town folk (server_trade town_tool_offers, town_item_offers, town_buy) ---
 
 func _town_stalls() -> Array:
-	if Time.get_ticks_msec() - _ids_ms >= int(LIST_EVERY_S * 1000.0):
-		_ids_ms = Time.get_ticks_msec()
+	if SimTime.msec() - _ids_ms >= int(LIST_EVERY_S * 1000.0):
+		_ids_ms = SimTime.msec()
 		_ids = []
 
 		for id in host._items:

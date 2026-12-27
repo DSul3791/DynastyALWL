@@ -482,8 +482,8 @@ func spare_ore(peer: int, centre: Vector3, r: float, held: Dictionary) -> float:
 	if float(near[0]) >= MIN_DIG_R_M:
 		return float(near[0])
 
-	if Time.get_ticks_msec() - int(_told_ms.get(peer, -WORD_GAP_MS)) >= WORD_GAP_MS:
-		_told_ms[peer] = Time.get_ticks_msec()
+	if SimTime.msec() - int(_told_ms.get(peer, -WORD_GAP_MS)) >= WORD_GAP_MS:
+		_told_ms[peer] = SimTime.msec()
 		var ore_name: String = host.table.name_of(host.table.number_of(host._ore_item_of(metal)))
 		host._say(peer, ("That is %s: it needs a bronze or better pick." if metal == "iron" else "That is %s: it needs a pick.") % ore_name)
 
