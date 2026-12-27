@@ -128,7 +128,7 @@ static func repair_road_lots(town, t: Dictionary) -> void:
 	var works: Dictionary = town.cfg.get("works", {})
 
 	for w in t.keys():
-		if not works.has(w) or w in ["pavilion", "job_board"] or not (t[w] is Dictionary) or not str(t[w].get("state", "")) in ["site", "placing", "build"]:
+		if not works.has(w) or w in ["pavilion", "job_board", "town_hall"] or not (t[w] is Dictionary) or not str(t[w].get("state", "")) in ["site", "placing", "build"]:
 			continue
 
 		var wc: Dictionary = works[w]

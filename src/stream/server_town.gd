@@ -6227,7 +6227,7 @@ func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
 	var rect: Dictionary = {"x": anchor.x + box.x, "z": anchor.y + box.z, "dir": Vector2(across.x, across.z).angle(),
 		"half_l": (hi.x - lo.x) * 0.5 + margin, "half_w": (hi.y - lo.y) * 0.5 + margin}
 
-	if not w in ["pavilion", "job_board"] and _lot_on_road(t, rect, float(wc.get("edge_clear_m", 3.0)), w == "warehouse" or w.begins_with("house_") or wc.has("edge_clear_m")):   # no lot over a road (Dave 27 Dec 2026: the inn and smithy plans lay on the roads); houses and shops keep off the paths too
+	if not w in ["pavilion", "job_board", "town_hall"] and _lot_on_road(t, rect, float(wc.get("edge_clear_m", 3.0)), w == "warehouse" or w.begins_with("house_") or wc.has("edge_clear_m")):   # no lot over a road (Dave 27 Dec 2026: the inn and smithy plans lay on the roads; the main roads begin at the hall, Lane B a683d410); houses and shops keep off the paths too
 		return {"anchor": anchor, "yaw": yaw, "rect": rect, "taken": true, "why": "its lot reaches the road"}   # a corner of the lot (on a quarter turn) reaches over the road
 
 	if wc.has("near_farm"):
