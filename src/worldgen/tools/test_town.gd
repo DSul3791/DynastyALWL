@@ -6928,7 +6928,7 @@ func _test_build_crews() -> void:
 	bt["jobs"] = [pad, inn, hall_lot, saw, yard, yard_road]
 	bt.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, bt)
-	check(not yard.has("crew_now") and bool(saw.get("crew_now", false)), "the yard's road is still open: no crew for the yard yet")
+	check(not yard.has("crew_now") and not saw.has("crew_now"), "a centre path or the yard's road still open: no crews yet, the yard's none either (river_done)")
 	yard_road["state"] = "done"
 	bt.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, bt)
