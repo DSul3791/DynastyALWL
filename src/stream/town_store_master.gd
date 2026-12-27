@@ -274,11 +274,12 @@ static func _add(town, t: Dictionary, out: Dictionary, item: String, n: int) -> 
 			out[str(k)] = int(out.get(str(k), 0)) + int(raw[k])
 
 
-# The share of a good's sale lot Tom sells today (coordinator pick 27 Dec 2026: the sawmill's lumber over the builds' keep and the food over
-# the larder's keep are the town's income). `part` is the month's share (ServerTown._sell_part: 10 to 20 percent once the smithy and the
-# sawmill stand), which kept stock back for the town's own works. A good the builds keep (build_keep) or a larder food is already kept by
-# its own count, so what is over it sells in full; any other good keeps the month's share.
+# The share of a good's sale lot Tom sells today (coordinator pick 27 Dec 2026: the sawmill's lumber over the builds' keep is the town's
+# income). `part` is the month's share (ServerTown._sell_part: 10 to 20 percent once the smithy and the sawmill stand), which kept stock back
+# for the town's own works. A good the builds keep (build_keep) is already kept by its own count, and the sawmill's goods (keep.income) are
+# made to sell, so what is over the keep sells in full; any other good keeps the month's share. Food stays at the share: a lot shares one
+# sell_goods_a_day cap in pile order, and the berries (31,200 on the yard in Lane A 702c4c02, 1,250 for 20 copper) would fill it before
+# the lumber (review #3127).
 static func sell_share(town, t: Dictionary, item: String, part: float) -> float:
-	var store: Dictionary = town.cfg.get("farm", {}).get("food_store", {})
-	var food: bool = (town.cfg.get("forage", {}).get("foods", []) as Array).has(item) or (store.get("foods", []) as Array).has(item)
-	return 1.0 if food or build_keep(town, t, item) > 0 else part
+	var income: Array = town.cfg.get("keep", {}).get("income", ["lumber", "hardwood_board"])
+	return 1.0 if income.has(item) or build_keep(town, t, item) > 0 else part
