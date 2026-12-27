@@ -176,6 +176,12 @@ func _init() -> void:
 	t.erase("build_keep")
 	check(TownScript.StoreMaster.build_keep(town, t, "lumber") == 0 and TownScript.StoreMaster.sell_share(town, t, "lumber", 0.1) == 1.0, "no build keeps lumber: the sawmill's lumber still sells in full (keep.income)")
 
+	# The town buys a farmer's food only up to forage.full_days of meals (Lane A da20ac34: 420 turnips for 1,265 copper on day 8).
+	var fw: Dictionary = {"id": "fw", "staff": ["a", "b"], "log": [], "jobs": []}
+	var fneed: int = int(town.cfg["forage"].get("meal_items", 4)) * 2 * int(town.cfg["forage"].get("full_days", 10))
+	check(TownScript.TownTrades.town_wants(town, fw, "turnip", 5000) == fneed and TownScript.TownTrades.town_wants(town, fw, "turnip", 3) == 3 and TownScript.TownTrades.town_wants(town, fw, "worm", 5000) == 5000,
+		"an empty larder buys %d turnips of 5,000 (2 staff); a good that is no larder food is bought in full" % fneed)
+
 	# The early mining crew (Dave 27 Dec 2026: "a mining crew can start anytime ... before the mountain road is finished"): with the yard done
 	# and Mountain Rd still open, Tom may hire early_mining.miners miners and Pax plans one mine order a River Rd piece, once.
 	const EarlyMining := preload("res://src/stream/town_early_mining.gd")

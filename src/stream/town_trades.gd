@@ -87,6 +87,18 @@ static func _value(town, item: String) -> float:
 	return float(row.get("value", 0)) / maxf(float(row.get("sell_lot", 1)), 1.0)   # items.json value is the price of one sell_lot (wheat 1 for 1000)
 
 
+# How many of n of `item` the town buys from a tradesperson: a larder food only up to forage.full_days of meals for the whole staff
+# (forage.meal_items a day each), less what the larder holds; any other good all of it. Lane A da20ac34 day 8: the farmer sold 420 turnips
+# for 1,265 copper while the larder held far more than the staff ate, and the funds fell from 1,971 to 692 (coordinator 27 Dec 2026).
+static func town_wants(town, t: Dictionary, item: String, n: int) -> int:
+	if not town._larder_foods().has(item):
+		return n
+
+	var fc: Dictionary = town.cfg.get("forage", {})
+	var need: int = int(fc.get("meal_items", 4)) * (t.get("staff", []) as Array).size() * int(fc.get("full_days", 10))
+	return clampi(need - town._larder_count(t), 0, n)
+
+
 # rec sells n of item to the town at W: the goods onto the yard's piles, the copper from the funds to rec's purse (the town pays only what it has
 # above one day's wages, so a big sale never leaves the next wage pay unpaid). The goods are handed over in person by the caller (at the warehouse). Returns the copper paid.
 static func town_sell(town, t: Dictionary, rec: Dictionary, item: String, n: int) -> int:
