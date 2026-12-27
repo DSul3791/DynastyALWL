@@ -2747,10 +2747,10 @@ func _test_smithy_day2() -> void:
 		"the day-2 smithy laid: Tom's buy is due today, so its clay comes on his next round (Lane A 739f1cb2); the hall waits for the pay-day buy")
 	var walk: Dictionary = {"yard": true}
 	var first_on: bool = TownScript.BuildOrder.yard_walk_on(town, buy_t, walk)
-	walk["yard_s"] = town._now() - float(town.cfg.get("startup", {}).get("yard_walk_h", 1.0)) * 3600.0 - 60.0
+	walk["yard_s"] = town._now() - float(town.cfg.get("startup", {}).get("yard_walk_h", 2.0)) * 3600.0 - 60.0
 	var late_on: bool = TownScript.BuildOrder.yard_walk_on(town, buy_t, walk)
 	check(first_on and not late_on and not bool(walk["yard"]) and (walk["lot"] as Array).is_empty(),
-		"Tom gives up the walk to the yard's goods after yard_walk_h (1 game hour) and goes on to the stalls without the lot (Lane A 739f1cb2, 268b151c: the round took a day)")
+		"Tom gives up the walk to the yard's goods after yard_walk_h (2 game hours) and goes on to the stalls without the lot (Lane A 739f1cb2, 268b151c: the round took a day)")
 
 
 # The starter-town list (Dave 24 Dec 2026, TOWN_PLAN_REVIEW.md problem 8; coordinator picks): the ladder read from town_list.
@@ -5673,7 +5673,19 @@ func _init() -> void:
 	wet.site_takes_at = 1
 	st["blacksmith"] = {"state": "site"}
 	scan_town._place_in_yard(st, "blacksmith")
-	var sjobs: Array = (st["jobs"] as Array).filter(func(j): return str(j.get("works", "")) == "blacksmith")
+	var slot: Array = (st["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "lot" and str(j.get("works", "")) == "blacksmith")
+	check(str(st["blacksmith"]["state"]) == "site" and slot.size() == 1 and (slot[0]["patches"] as Array).size() > 16 and int(TownScript.BuildOrder.take_prio(scan_town, slot[0])) == int(scan_town.cfg["works"]["blacksmith"].get("crew_prio", 50)),
+		"the yard smithy's lot pad first, 10 m past it and feathered, with the early crew's prio (laptop 2ac87e11: a 6 m strip) (%d patches)" % ((slot[0]["patches"] as Array).size() if not slot.is_empty() else 0))
+	scan_town._place_in_yard(st, "blacksmith")
+	check(str(st["blacksmith"]["state"]) == "site" and (st["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "lot" and str(j.get("works", "")) == "blacksmith").size() == 1, "no site and no second lot while the pad is levelled")
+
+	if not slot.is_empty():
+		slot[0]["state"] = "done"
+		st["jobs"].erase(slot[0])
+		st["jobs"].append(slot[0])
+
+	scan_town._place_in_yard(st, "blacksmith")
+	var sjobs: Array = (st["jobs"] as Array).filter(func(j): return str(j.get("works", "")) == "blacksmith" and str(j.get("kind", "")) == "build")
 	var smithy_at: Vector2 = Vector2(float(st["blacksmith"]["home"][0]), float(st["blacksmith"]["home"][1]))
 	check(str(st["blacksmith"]["state"]) == "build" and sjobs.size() == 1 and absf(smithy_at.distance_to(Vector2(20050.0, 5050.0)) - sqrt(164.0)) < 0.2, "Pax lays the smithy site in the yard, beside the wagon's place (%s)" % str(st["blacksmith"]))
 	var sj: Dictionary = sjobs[0] if not sjobs.is_empty() else {}
@@ -6759,6 +6771,12 @@ func _test_lot_pad() -> void:
 	var rs_line: Array = rs + [rs.back() + (rs_to - rs.back()).normalized() * 120.0]
 	check(TownScript.TownLots._clear_of(Vector2(-25.0, 27.0), 17.9, rs_line) and not TownScript.TownLots._clear_of(Vector2(-25.0, 27.0), 20.0, [rs_begin, rs_begin + (rs_to - rs_begin).normalized() * 120.0]),
 		"a main road that would pass the hall site leaves the centre clear of it, or goes round it (%s)" % str(rs))
+	rs_t["centre"]["hall_site"] = [-20.5, 20.5]   # Lane A 2ac87e11: the hall 29 m out on Mountain Rd's own way, the start 14 m from it
+	var rs2_begin: Vector2 = Vector2(-10.6, 10.6)
+	var rs2_to: Vector2 = rs2_begin + Vector2(-10.6, 22.7).normalized() * 1160.0
+	var rs2: Array = TownScript.TownLots.road_start(town, rs_t, rs_from, 15.0, rs2_begin, rs2_to)
+	check(rs2.size() == 2 and TownScript.TownLots._clear_of(Vector2(-20.5, 20.5), 17.9, rs2 + [rs2.back() + (rs2_to - rs2.back()).normalized() * 120.0]) and str(rs_t["log"].back()).contains("goes round the hall site"),
+		"a hall on the road's own way: the road leaves the centre turned and goes round the hall site, at least 18 m off (%s)" % str(rs2))
 	var rs_far: Array = TownScript.TownLots.road_start(town, rs_t, rs_from, 15.0, Vector2(15.0, 0.0), Vector2(900.0, 0.0))
 	check(rs_far == [Vector2(15.0, 0.0)], "a road the other way keeps its start")
 	town.ground_height = func(x, _z): return x * 0.1   # a slope along x

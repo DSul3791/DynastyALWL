@@ -116,7 +116,7 @@ static func yard_walk_on(town, t: Dictionary, walk: Dictionary) -> bool:
 	if not walk.has("yard_s") or town._now() < float(walk["yard_s"]):
 		walk["yard_s"] = town._now()   # first step of the walk
 
-	if town._now() - float(walk["yard_s"]) <= float(town.cfg.get("startup", {}).get("yard_walk_h", 1.0)) * 3600.0:
+	if town._now() - float(walk["yard_s"]) <= float(town.cfg.get("startup", {}).get("yard_walk_h", 2.0)) * 3600.0:
 		return true
 
 	walk["yard"] = false
@@ -148,9 +148,29 @@ static func widen(town, job: Dictionary) -> bool:
 # a worker it got no hand till day 3). Thread pick inside Dave's road rule (one road at a time, all the other workers): an early works' build
 # order takes up to works.<w>.crew workers ahead of the roads, at crew_prio (after the centre paths and the camp, before River Rd at 100).
 static func crew_wants(town, job: Dictionary) -> bool:
-	return early(town, job) and str(job.get("kind", "")) == "build" and (job.get("workers", []) as Array).size() < int(town.cfg.get("works", {}).get(str(job.get("works", "")), {}).get("crew", 0))
+	return early(town, job) and str(job.get("kind", "")) in ["build", "lot"] and (job.get("workers", []) as Array).size() < int(town.cfg.get("works", {}).get(str(job.get("works", "")), {}).get("crew", 0))
 
 
 # The prio a worker picks a free order by: crew_prio for an early works short of its crew, else the order's own.
 static func take_prio(town, job: Dictionary) -> int:
 	return int(town.cfg.get("works", {}).get(str(job.get("works", "")), {}).get("crew_prio", 50)) if crew_wants(town, job) else int(job.get("prio", 0))
+
+
+# An early works laid in the yard (_place_in_yard; or one with box_m) gets its lot pad first, as a lot-plan building (laptop 2ac87e11: the smithy and smelter stood on a
+# strip about 6 m wide; Dave 27 Dec 2026: level 10 m past the whole building, feathered): the box works.<w>.box_m [half_l, half_w] (default
+# [3, 3]) round the spot, levelled with its pad by the yard crew (_level_lot; an early works' lot takes its crew first, crew_wants). True once
+# that lot is done (Pax lays the site); false while it waits.
+static func yard_lot(town, t: Dictionary, w: String, k: int, at: Vector2, dir: Vector2, what: String) -> bool:
+	if not bool(town.cfg.get("works", {}).get(w, {}).get("early", false)) and not town.cfg.get("works", {}).get(w, {}).has("box_m"):
+		return true   # the wagon: a cart, no pad
+
+	var box: Array = town.cfg.get("works", {}).get(w, {}).get("box_m", [3.0, 3.0])
+	var id: String = "%s_%s_lot%d" % [t["id"], w, k]
+
+	for j in t.get("jobs", []):
+		if str(j.get("id", "")) == id:
+			return str(j.get("state", "")) == "done"
+
+	town._level_lot(t, w, k, {"x": at.x, "z": at.y, "dir": dir.angle(), "half_l": float(box[0]), "half_w": float(box[1])}, what)
+	t["jobs"].back()["works"] = w   # an early works' lot: the same crew and prio rule as its build (early, crew_wants)
+	return false

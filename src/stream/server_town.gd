@@ -5924,6 +5924,9 @@ func _place_in_yard(t: Dictionary, w: String) -> void:
 
 	var off: Array = offs[k] if offs[k] is Array else [offs[k], 0.0]
 	var at: Vector2 = Vector2(float(y["x"]), float(y["z"])) + dir.orthogonal() * float(off[0]) + dir * float(off[1])
+
+	if not BuildOrder.yard_lot(self, t, w, k, at, dir, what): return   # its pad levelled first (Dave 27 Dec 2026: 10 m past the building)
+
 	var got: Dictionary = items.crew_place_site(str(wc.get("bp", "")), _v3(at), int(round(rad_to_deg(atan2(dir.x, dir.y)))), str(t["id"]))
 
 	if not got.has("id"):
