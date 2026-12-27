@@ -4772,6 +4772,8 @@ func _init() -> void:
 	town._deliver(rk_t, haul)
 	town._step_job(rk_t, haul)
 	check(str(haul.get("state", "")) == "done" and str(rk_t["log"].back()).contains("roadside stone is in the yard"), "no heap left: the haul is done; the yield is in the town stores (%s)" % str(rk_t["log"].back()))
+	rk_t["yard"]["goods"] = []   # the yard has no stone: the checks above delivered some there (Lane B 34119d30: the builder took the yard's 4 first)
+	rk_t["yard"]["piles"] = {}
 	var heap_id: int = rk_items.crew_pile_goods(-1, Vector3(20100.0, 0.0, 5000.0), 3, 30, "rkt")
 	rk_t["stone_piles"] = {"rkt_fresh_2": {"3": heap_id, "at": [20100.0, 5000.0]}}
 	var heap_hall: Dictionary = {"id": "rkt_hall", "kind": "build", "name": "the hall", "stock": {}, "spare": {}, "at": [20090.0, 5010.0]}
