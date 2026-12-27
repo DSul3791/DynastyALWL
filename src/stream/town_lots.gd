@@ -268,6 +268,9 @@ static func hall_clear(town, t: Dictionary) -> void:
 	if not t.has("centre") or not (t["centre"] as Dictionary).has("hall_site") or str((t.get("town_hall", {}) if t.get("town_hall") is Dictionary else {}).get("state", "site")) != "site":
 		return
 
+	if (t.get("jobs", []) as Array).any(func(j): return str(j.get("id", "")).begins_with("%s_town_hall_lot" % t["id"])):
+		return   # the hall's lot is laid out: the site stays (recheck #3121)
+
 	var r: float = float(town.cfg.get("roads", {}).get("hall_clear_m", 20.0))
 	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
 	var site: Vector2 = Vector2(float(t["centre"]["hall_site"][0]), float(t["centre"]["hall_site"][1]))
@@ -282,7 +285,7 @@ static func hall_clear(town, t: Dictionary) -> void:
 		for sgn in [1.0, -1.0]:
 			var at: Vector2 = stone + Vector2.from_angle(base + sgn * deg_to_rad(15.0 * step)) * far
 
-			if _off_roads(t, at, r):
+			if _off_roads(t, at, r) and not _in_lots(town, t, at, r):
 				t["centre"]["hall_site"] = [snappedf(at.x, 0.1), snappedf(at.y, 0.1)]
 				_repair_hall(town, t)   # t.hall and the staff's homes follow the site (logged)
 				return
@@ -297,3 +300,21 @@ static func _off_roads(t: Dictionary, p: Vector2, r: float) -> bool:
 				return false
 
 	return true
+
+
+# True when p lies within r of the yard or of another building's lot (a moved hall site is kept off them; recheck #3121).
+static func _in_lots(town, t: Dictionary, p: Vector2, r: float) -> bool:
+	var boxes: Array = []
+
+	if t.get("yard") is Dictionary and (t["yard"] as Dictionary).has("half_l"):
+		boxes.append(t["yard"])
+
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) == "lot" and job.has("rect"):
+			boxes.append(job["rect"])
+
+	for b in boxes:
+		if town._lot_box(b).grow(r).has_point(p):
+			return true
+
+	return false

@@ -6783,6 +6783,10 @@ func _test_lot_pad() -> void:
 	var hc_site: Vector2 = Vector2(float(hc_t["centre"]["hall_site"][0]), float(hc_t["centre"]["hall_site"][1]))
 	check(TownScript.TownLots._off_roads(hc_t, hc_site, 20.0) and absf(hc_site.length() - 29.0) < 0.2 and is_equal_approx(float(hc_t["hall"]["x"]), hc_site.x),
 		"Pax moves a hall site that lies on a main road round the stone, 20 m clear of every road piece; the hall follows (%s)" % str(hc_site))
+	hc_t["centre"]["hall_site"] = [-20.5, 20.5]
+	hc_t["jobs"].append({"id": "hc_town_hall_lot0", "kind": "lot", "rect": {"x": 60.0, "z": 0.0, "dir": 0.0, "half_l": 5.0, "half_w": 5.0}})
+	TownScript.TownLots.hall_clear(town, hc_t)
+	check(hc_t["centre"]["hall_site"] == [-20.5, 20.5], "the hall's lot laid out: the site stays")
 	var rs_far: Array = TownScript.TownLots.road_start(town, rs_t, rs_from, 15.0, Vector2(15.0, 0.0), Vector2(900.0, 0.0))
 	check(rs_far == [Vector2(15.0, 0.0)], "a road the other way keeps its start")
 	town.ground_height = func(x, _z): return x * 0.1   # a slope along x
