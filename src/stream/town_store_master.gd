@@ -174,3 +174,112 @@ static func fetch_size(town, mode: String, need: int, sites: int, carry: int) ->
 		return mini(need, carry)   # by hand: this site's need only, as before
 
 	return maxi(mini(need * sites, trip_load(town, mode, carry)), mini(need, carry))
+
+
+# --- Goods kept for the next builds (coordinator pick 27 Dec 2026, Lane A 7-day run 702c4c02: Tom sold about 100 lumber a day, most of the
+# town's income, while the hall and the inn each need about 7,000 lumber, 20,000 copper nails and 432 stone) ---
+
+# How many of `item` the town keeps off every sale (Tom's yard sale, the Store Master's shelf) for its next builds: what every open build order's
+# sites still need (site, sites, waiting) plus the full cost of the next keep.next_works works on the town list
+# that have no build order and do not stand yet (their plan pieces' blueprint costs, or their one blueprint). Worked out once a game day
+# (t.build_keep). 0 for a good no build needs, so the rest still sells.
+static func build_keep(town, t: Dictionary, item: String) -> int:
+	var day: int = town._day(town._now())
+	var held: Dictionary = t.get("build_keep", {}) if t.get("build_keep") is Dictionary else {}
+
+	if int(held.get("day", -1)) != day:
+		held = {"day": day, "goods": _builds_goods(town, t)}
+		t["build_keep"] = held
+		town._dirty = true
+
+	return int((held["goods"] as Dictionary).get(item, 0))
+
+
+static func _builds_goods(town, t: Dictionary) -> Dictionary:
+	var kc: Dictionary = town.cfg.get("keep", {})
+	var out: Dictionary = {}
+
+	if town.items == null:
+		return out
+
+	for job in t.get("jobs", []):   # every site of every open build order (review #3127: _builds_need looks at 3 orders, 20 sites each)
+		if str(job.get("kind", "")) != "build" or str(job.get("state", "")) == "done" or bool(job.get("camp", false)):
+			continue
+
+		var ids: Array = [int(job.get("site", -1))]
+
+		for r in (job.get("sites", []) as Array) + (job.get("waiting", []) as Array):
+			ids.append(int(r[0]))
+
+		for id in ids:
+			if id >= 0:
+				for row in town.items.crew_site_needs(id).get("needs", []):
+					_add(town, t, out, str(row[0]), int(row[1]))
+
+	var bps: Dictionary = town.items.get("_blueprints") if town.items.get("_blueprints") is Dictionary else {}
+
+	if bps.is_empty():
+		return out
+
+	var rows: Array = (town.cfg.get("town_list", {}).get("rows", []) as Array).duplicate()
+	rows.sort_custom(func(a, b): return int(a[1]) < int(b[1]))
+	var left: int = int(kc.get("next_works", 2))
+
+	for row in rows:
+		var w: String = str(row[0])
+		var wc: Dictionary = town.cfg.get("works", {}).get(w, {})
+
+		if left <= 0:
+			break
+
+		if wc.is_empty() or (t.get("works", []) as Array).has(w) or _has_build(t, w):
+			continue
+
+		var cost: Array = []
+
+		for p in town._plan_pieces(str(wc.get("plan", ""))):
+			cost.append_array(bps.get(int(p["bp"]), {}).get("cost", []))
+
+		if wc.has("bp_n"):   # a station (the smelter, the kiln): its blueprint by number (review #3127)
+			cost.append_array(bps.get(int(wc["bp_n"]), {}).get("cost", []))
+
+		if wc.has("bp"):
+			for n in bps:
+				if str(bps[n].get("id", "")) == str(wc["bp"]):
+					cost.append_array(bps[n].get("cost", []))
+
+		if cost.is_empty():
+			continue   # no cost known (houses, the farm): no slot used
+
+		left -= 1
+
+		for c in cost:
+			_add(town, t, out, str(c[0]), int(c[1]))
+
+	return out
+
+
+static func _has_build(t: Dictionary, w: String) -> bool:
+	return (t.get("jobs", []) as Array).any(func(j): return str(j.get("kind", "")) == "build" and str(j.get("works", "")) == w)
+
+
+# The good itself is kept (nails in stock stay nails), and the raw goods it is made from too (hardwood boards keep their oak logs; review #3127).
+static func _add(town, t: Dictionary, out: Dictionary, item: String, n: int) -> void:
+	out[item] = int(out.get(item, 0)) + n
+	var raw: Dictionary = {}
+	town._raw_needs(item, n, raw, 0, t)
+
+	for k in raw:
+		if str(k) != item:
+			out[str(k)] = int(out.get(str(k), 0)) + int(raw[k])
+
+
+# The share of a good's sale lot Tom sells today (coordinator pick 27 Dec 2026: the sawmill's lumber over the builds' keep is the town's
+# income). `part` is the month's share (ServerTown._sell_part: 10 to 20 percent once the smithy and the sawmill stand), which kept stock back
+# for the town's own works. A good the builds keep (build_keep) is already kept by its own count, and the sawmill's goods (keep.income) are
+# made to sell, so what is over the keep sells in full; any other good keeps the month's share. Food stays at the share: a lot shares one
+# sell_goods_a_day cap in pile order, and the berries (31,200 on the yard in Lane A 702c4c02, 1,250 for 20 copper) would fill it before
+# the lumber (review #3127).
+static func sell_share(town, t: Dictionary, item: String, part: float) -> float:
+	var income: Array = town.cfg.get("keep", {}).get("income", ["lumber", "hardwood_board"])
+	return 1.0 if income.has(item) or build_keep(town, t, item) > 0 else part

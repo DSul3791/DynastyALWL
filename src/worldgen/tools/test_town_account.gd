@@ -13,6 +13,22 @@ var failures: int = 0
 var clock: float = 0.0
 
 
+class KeepItems:   # the next builds' goods (StoreMaster.build_keep): one blueprint cost, one open site's needs
+	var _blueprints: Dictionary   # read from outside, as ServerItems._blueprints: set in _init, or Godot warns UNUSED_PRIVATE_CLASS_VARIABLE (Lane B d32a8156)
+
+	func _init() -> void:
+		_blueprints = {55: {"id": "log_foundation_rustic", "cost": [["lumber", 10], ["copper_nails", 16], ["stone", 12]]}, 200: {"id": "primitive_smelter", "cost": [["clay", 3]]}}
+
+	func crew_site_needs(id: int) -> Dictionary:
+		if id == 501:
+			return {"needs": [["lumber", 5], ["stone", 2]]}
+
+		return {"needs": [["lumber", 1]]} if id >= 600 else {}
+
+	func crew_recipe(item: String) -> Dictionary:
+		return {"needs": [["copper_ingot", 1]], "gives": 100} if item == "copper_nails" else {}
+
+
 func check(ok: bool, what: String) -> void:
 	print(("ok   " if ok else "FAIL ") + what)
 
@@ -126,6 +142,39 @@ func _init() -> void:
 	check(town.growth.spend_floor(t, 3) == maxi(cash * 3, town._wages_a_day(t) * int(town.cfg.get("tools", {}).get("tool_reserve_days", 1))), "a spend leaves days of that coin, never less than the tools reserve of full wages")
 	t["staff"] = ["ac_w", "ac_m"]
 	check(town.growth.spend_floor(t, 1) == town._wages_a_day(t) * int(town.cfg.get("tools", {}).get("tool_reserve_days", 1)), "one day of account coin is under the tools reserve: the reserve holds (review #3124)")
+
+	# Goods kept for the next builds (coordinator 27 Dec 2026, Lane A 702c4c02: Tom sold the lumber the hall needs): the open build order's
+	# site needs, plus the full cost of the next town-list works with no build order; worked out once a day.
+	town.items = KeepItems.new()
+	town.cfg["town_list"] = {"rows": [["town_hall", 430, "", ""], ["blacksmith", 412, "", ""], ["smelter", 418, "", ""]]}
+	town.cfg["keep"] = {"next_works": 2}
+	t["works"] = []
+	var many: Array = []
+
+	for k in 30:
+		many.append([600 + k, 0.0, 0.0, 0.0])
+
+	t["jobs"] = [{"id": "ac_blacksmith_build", "kind": "build", "works": "blacksmith", "state": "open", "prio": 412, "site": 501, "sites": many, "waiting": [[700, 0.0, 0.0, 0.0]]}]
+	t.erase("build_keep")
+	var found: int = (JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/plans/town_hall.json"))["pieces"] as Array).filter(func(p): return int(p["bp"]) == 55).size()
+	var keep_lumber: int = TownScript.StoreMaster.build_keep(town, t, "lumber")
+	check(found > 0 and keep_lumber == 5 + 30 + 1 + 10 * found and TownScript.StoreMaster.build_keep(town, t, "stone") == 2 + 12 * found and TownScript.StoreMaster.build_keep(town, t, "copper_nails") == 16 * found,
+		"kept off the sale: every site of the smithy order (30 sites and 1 waiting, past look_ahead 20) and the hall plan's %d foundations (lumber %d)" % [found, keep_lumber])
+	check(TownScript.StoreMaster.build_keep(town, t, "clay") == 3 and TownScript.StoreMaster.build_keep(town, t, "copper_ingot") >= 1, "the smelter's blueprint by bp_n takes a slot; nails keep their copper ingots too")
+	check(TownScript.StoreMaster.build_keep(town, t, "blueberries") == 0, "a good no build needs is not kept: it still sells")
+	t["works"] = ["town_hall"]
+	check(TownScript.StoreMaster.build_keep(town, t, "lumber") == keep_lumber, "worked out once a game day (t.build_keep)")
+	t.erase("build_keep")
+	check(TownScript.StoreMaster.build_keep(town, t, "lumber") == 36, "the hall stands: only the open order's sites are kept (%d)" % TownScript.StoreMaster.build_keep(town, t, "lumber"))
+
+	# The town's income (coordinator 27 Dec 2026): over its keep, a build good or the sawmill's goods sell in full; any other good (flint,
+	# food) keeps the month's share. With no build keeping lumber, the sawmill's lumber still sells in full (review #3127).
+	check(TownScript.StoreMaster.sell_share(town, t, "lumber", 0.1) == 1.0 and TownScript.StoreMaster.sell_share(town, t, "flint", 0.1) == 0.1 and TownScript.StoreMaster.sell_share(town, t, "carrot", 0.2) == 0.2,
+		"lumber sells in full over the builds' keep; flint and carrots keep the month's share")
+	t["jobs"] = []
+	t["works"] = ["town_hall", "smelter"]
+	t.erase("build_keep")
+	check(TownScript.StoreMaster.build_keep(town, t, "lumber") == 0 and TownScript.StoreMaster.sell_share(town, t, "lumber", 0.1) == 1.0, "no build keeps lumber: the sawmill's lumber still sells in full (keep.income)")
 
 	print("test_town_account: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
