@@ -5680,11 +5680,15 @@ func _init() -> void:
 		"the smithy site at once; its pad (box_m, levelled 10 m past and feathered, not under it) after it stands (Lane A d823b135: the pad first missed day 2) (%s)" % (str(spad[0]["rect"]) if not spad.is_empty() else "no pad"))
 	if not spad.is_empty():
 		var pad_said: bool = (st["log"] as Array).any(func(l): return str(l).contains("levelled round it once it stands"))
-		var pad_vals: String = "pad_of %s, crew_wants %s, take_prio %d of prio %d, waits %s, can_build %s, log said %s" % [str(spad[0].get("pad_of", "")), str(TownScript.BuildOrder.crew_wants(scan_town, spad[0])),
-			TownScript.BuildOrder.take_prio(scan_town, spad[0]), int(spad[0]["prio"]), str(scan_town._waits_for_roads(st, spad[0])), str(scan_town._can_build(st)), str(pad_said)]
-		check(str(spad[0].get("pad_of", "")) == "blacksmith" and not TownScript.BuildOrder.crew_wants(scan_town, spad[0]) and TownScript.BuildOrder.take_prio(scan_town, spad[0]) == int(spad[0]["prio"])
-			and scan_town._waits_for_roads(st, spad[0]) == (not scan_town._can_build(st)) and pad_said,
-			"the pad: no early crew, its own prio, the roads hold like any lot (Lane A 79f53d48: one hand on it cost the roads) (%s)" % pad_vals)
+		var river_wait: bool = scan_town._paths_open(st) or scan_town._road_stage(st) in ["plan", "fresh"]
+		var pad_vals: String = "pad_of %s, crew_wants %s, take_prio %d, waits %s, stage %s, log said %s" % [str(spad[0].get("pad_of", "")), str(TownScript.BuildOrder.crew_wants(scan_town, spad[0])),
+			TownScript.BuildOrder.take_prio(scan_town, spad[0]), str(scan_town._waits_for_roads(st, spad[0])), scan_town._road_stage(st), str(pad_said)]
+		check(str(spad[0].get("pad_of", "")) == "blacksmith" and TownScript.BuildOrder.crew_wants(scan_town, spad[0]) and TownScript.BuildOrder.take_prio(scan_town, spad[0]) == int(scan_town.cfg["works"]["blacksmith"].get("crew_prio", 50))
+			and scan_town._waits_for_roads(st, spad[0]) == river_wait and pad_said,
+			"the pad: waits for River Rd, then one hand at the crew prio (coordinator 27 Dec 2026: levelled by day 3-4) (%s)" % pad_vals)
+		spad[0]["workers"] = ["pad_w1"]
+		check(not TownScript.BuildOrder.crew_wants(scan_town, spad[0]) and TownScript.BuildOrder.take_prio(scan_town, spad[0]) == int(spad[0]["prio"]), "with its one hand the rest stay on the roads")
+		spad[0]["workers"] = []
 	var sjobs: Array = (st["jobs"] as Array).filter(func(j): return str(j.get("works", "")) == "blacksmith" and str(j.get("kind", "")) == "build")
 	var smithy_at: Vector2 = Vector2(float(st["blacksmith"]["home"][0]), float(st["blacksmith"]["home"][1]))
 	check(str(st["blacksmith"]["state"]) == "build" and sjobs.size() == 1 and absf(smithy_at.distance_to(Vector2(20050.0, 5050.0)) - sqrt(164.0)) < 0.2, "Pax lays the smithy site in the yard, beside the wagon's place (%s)" % str(st["blacksmith"]))

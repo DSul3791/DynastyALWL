@@ -9591,7 +9591,7 @@ func _waits_for_roads(t: Dictionary, job: Dictionary) -> bool:
 	if kind == "yard":
 		return stage == "plan" or _paths_open(t)   # the centre paths and the yard's own road first
 
-	if job.has("pad_of"): return not _can_build(t)   # an early works' pad (BuildOrder.yard_pad) waits for the roads like any lot (Lane A 79f53d48: one hand on it cost the roads)
+	if job.has("pad_of"): return _paths_open(t) or _road_stage(t) in ["plan", "fresh"]   # an early works' pad (BuildOrder.yard_pad) waits for River Rd, then gets pad_crew hands (coordinator 27 Dec 2026: levelled by day 3-4; Lane A 79f53d48: from day 1 it cost the roads)
 
 	if kind in ["lot", "build"] and bool(cfg.get("works", {}).get(str(job.get("works", "")), {}).get("early", false)):
 		return false   # the yard smithy and its smelter skip the roads hold and the yard road (Dave 26 Dec 2026: built by day 2; Lane A 8cc822eb: the yard road came on day 3)
