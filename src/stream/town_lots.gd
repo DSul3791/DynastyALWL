@@ -140,7 +140,7 @@ static func repair_road_lots(town, t: Dictionary) -> void:
 		var build_id: String = "%s_%s_build" % [t["id"], w]
 		var build: Dictionary = {}
 
-		for job in t["jobs"]:
+		for job in t.get("jobs", []):
 			if str(job.get("id", "")) == build_id:
 				build = job
 
@@ -177,7 +177,7 @@ static func repair_road_lots(town, t: Dictionary) -> void:
 				town.items.crew_site_remove(int(id), str(t["id"]))
 
 		var lots: String = "%s_%s_lot" % [t["id"], w]
-		t["jobs"] = (t["jobs"] as Array).filter(func(j): return str(j.get("id", "")) != build_id and not str(j.get("id", "")).begins_with(lots))
+		t["jobs"] = (t.get("jobs", []) as Array).filter(func(j): return str(j.get("id", "")) != build_id and not str(j.get("id", "")).begins_with(lots))
 		var state: String = str(t[w].get("state", ""))
 		t[w] = {"state": "site", "try": int(t[w].get("try", 0)) + 1 if state == "site" else 0}
 		town.growth.free_lot(t, w)
@@ -189,7 +189,7 @@ static func repair_road_lots(town, t: Dictionary) -> void:
 
 
 static func _repair_hall(town, t: Dictionary) -> void:
-	if t["hall"] == null or not t.has("centre") or not (t["centre"] as Dictionary).has("hall_site"):
+	if t.get("hall") == null or not t.has("centre") or not (t["centre"] as Dictionary).has("hall_site"):
 		return
 
 	var site: Vector2 = Vector2(float(t["centre"]["hall_site"][0]), float(t["centre"]["hall_site"][1]))
@@ -200,7 +200,7 @@ static func _repair_hall(town, t: Dictionary) -> void:
 	t["hall"] = {"x": site.x, "z": site.y}
 
 	if town.npcs != null:
-		for id in t["staff"]:
+		for id in t.get("staff", []):
 			if town.npcs.npcs.has(str(id)):
 				town.npcs.npcs[str(id)]["home"] = town.stand_spot(town.staff[str(id)])
 
