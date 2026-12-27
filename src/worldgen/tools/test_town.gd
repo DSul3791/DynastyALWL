@@ -2715,6 +2715,13 @@ func _test_smithy_day2() -> void:
 	var b2: bool = Turns.my_turn(town, "tb", town._find_frame)
 	check(a1 and not b1 and not a2 and b2, "one gather search a frame, in turn: the worker who waited goes next, not the first in the staff loop (%s; Lane A 420f4d7b)" % str([a1, b1, a2, b2]))
 	town._find_frame = -1
+	var site_job: Dictionary = {"kind": "build", "works": "blacksmith", "at": [5.0, 70.0], "stock": {}}
+	var fire_t: Dictionary = {"centre": {"stone": [100.0, 0.0]}}
+	var site_mid: Vector2 = TownScript.BuildOrder.gather_mid(town, fire_t, site_job)
+	TownScript.BuildOrder.drop(town, fire_t, site_job, "stone", 3)
+	var hall_mid: Vector2 = TownScript.BuildOrder.gather_mid(town, fire_t, {"kind": "build", "works": "town_hall", "at": [5.0, 70.0]})
+	check(site_mid == Vector2(5.0, 70.0) and int(site_job["stock"].get("stone", 0)) == 3 and hall_mid == Vector2(100.0, 0.0),
+		"the day-2 smithy gathers round its own site into its site stock; other orders gather round the fire (Lane A 8cc822eb: the fire 180 m off)")
 
 
 # The starter-town list (Dave 24 Dec 2026, TOWN_PLAN_REVIEW.md problem 8; coordinator picks): the ladder read from town_list.
@@ -6520,7 +6527,7 @@ func _test_road_order() -> void:
 	var smelt: Dictionary = _order_job("ro_smelter_build", "build")
 	smelt["works"] = "smelter"
 	check(not town._waits_for_roads(t, forge) and not town._waits_for_roads(t, smelt) and town._waits_for_roads(t, hall),
-		"the yard smithy and its smelter skip the roads hold (Dave 26 Dec 2026: built by day 2); the hall still waits")
+		"the yard smithy and its smelter skip the roads hold and the yard road (Dave 26 Dec 2026: built by day 2; Lane A 8cc822eb); the hall still waits")
 	fresh["blocked_day"] = town._day(town._now())
 	check(_all_wait(town, t, [haul, logj, mine]), "River Rd not begun and its piece blocked today: the rest still waits (no piece built yet: road_stuck's guard)")
 	fresh.erase("blocked_day")

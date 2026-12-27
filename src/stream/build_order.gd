@@ -77,6 +77,30 @@ static func early(town, job: Dictionary) -> bool:
 	return str(job.get("kind", "")) in ["build", "lot"] and bool(town.cfg.get("works", {}).get(str(job.get("works", "")), {}).get("early", false))
 
 
+# An early works' hand-gathering happens at its own site (Lane A 8cc822eb: the yard smithy stood 180 m from the fire; each carry to the fire's
+# pile and back took more than Tom's crew-check hour): the search starts at the order's spot and the carry goes into the site's stock, which
+# _build_take reads first. Every other order keeps the fire: the search round the centre stone, the carry to the fire's piles.
+static func gather_mid(town, t: Dictionary, job: Dictionary) -> Vector2:
+	if early(town, job) and job.has("at"):
+		return Vector2(float(job["at"][0]), float(job["at"][1]))
+
+	return Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+
+
+static func drop_spot(town, t: Dictionary, job: Dictionary, item: String) -> Vector3:
+	return town._v3(gather_mid(town, t, job)) if early(town, job) and job.has("at") else town._camp_pile_spot(t, item)
+
+
+static func drop(town, t: Dictionary, job: Dictionary, item: String, n: int) -> void:
+	if not (early(town, job) and job.has("at")):
+		town._camp_put(t, item, n)
+		return
+
+	var stock: Dictionary = job.get("stock", {})
+	stock[item] = int(stock.get(item, 0)) + n
+	job["stock"] = stock
+
+
 # A hand-gathering trip (_gather_hand) is work: a pick-up or a drop at the fire's pile marks the order and the worker for Tom's crew check
 # (Lane A 9572333c: a smithy builder out for stone was called back for "no progress in an hour").
 static func trip_mark(town, job: Dictionary, rec: Dictionary) -> void:

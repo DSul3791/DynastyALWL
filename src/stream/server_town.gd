@@ -8915,7 +8915,7 @@ func _gather_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 		for other in trips.values():
 			skip.append(other["key"] if other.has("key") else int(other.get("id", -1)))
 
-		var mid: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+		var mid: Vector2 = BuildOrder.gather_mid(self, t, job)   # an early works looks round its own site (Lane A 8cc822eb: the fire is 180 m off)
 		var found: Dictionary = items.crew_gather_find(_v3(mid), _gather_reach(job), want, skip)
 
 		if found.has("wait"):
@@ -8974,7 +8974,7 @@ func _gather_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 
 	var to_yard: bool = str(job.get("kind", "")) == "gather" and t.has("yard") and _yard_done(t)   # the gather order's goods go to the yard's goods piles (quota counts, sale, builds)
 	var num: String = str(items.town_item_number(str(trip["kind"]))) if to_yard else ""
-	var spot: Vector3 = _goods_spot(t["yard"], _goods_slot(t["yard"], num)) if to_yard else _camp_pile_spot(t, str(trip["kind"]))
+	var spot: Vector3 = _goods_spot(t["yard"], _goods_slot(t["yard"], num)) if to_yard else BuildOrder.drop_spot(self, t, job, str(trip["kind"]))
 
 	if Vector2(spot.x - npc["pos"].x, spot.z - npc["pos"].z).length() > 1.2:
 		return {"goal": _via_road(rec, npc, spot), "mps": 1.6}
@@ -8982,7 +8982,7 @@ func _gather_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 	if to_yard:
 		_yard_goods(t, num, int(trip["carry"]))
 	else:
-		_camp_put(t, str(trip["kind"]), int(trip["carry"]))   # dropped on the pile by the fire
+		BuildOrder.drop(self, t, job, str(trip["kind"]), int(trip["carry"]))   # on the pile by the fire; an early works' into its site stock
 	trips.erase(id)
 
 	if str(job.get("fetch", "")) == str(trip["kind"]):
@@ -9598,7 +9598,7 @@ func _waits_for_roads(t: Dictionary, job: Dictionary) -> bool:
 		return stage == "plan" or _paths_open(t)   # the centre paths and the yard's own road first
 
 	if kind in ["lot", "build"] and bool(cfg.get("works", {}).get(str(job.get("works", "")), {}).get("early", false)):
-		return _paths_open(t)   # the yard smithy and its smelter skip the roads hold (Dave 26 Dec 2026: built by day 2; coordinator 15:15Z)
+		return false   # the yard smithy and its smelter skip the roads hold and the yard road (Dave 26 Dec 2026: built by day 2; Lane A 8cc822eb: the yard road came on day 3)
 
 	if kind in ["lot", "build"]:
 		return not _can_build(t)
