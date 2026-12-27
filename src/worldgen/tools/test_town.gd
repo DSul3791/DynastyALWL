@@ -4772,8 +4772,8 @@ func _init() -> void:
 	check(str(haul.get("state", "")) == "done" and str(rk_t["log"].back()).contains("roadside stone is in the yard"), "no heap left: the haul is done; the yield is in the town stores (%s)" % str(rk_t["log"].back()))
 	var heap_id: int = rk_items.crew_pile_goods(-1, Vector3(20100.0, 0.0, 5000.0), 3, 30, "rkt")
 	rk_t["stone_piles"] = {"rkt_fresh_2": {"3": heap_id, "at": [20100.0, 5000.0]}}
-	var hall_job: Dictionary = {"id": "rkt_hall", "kind": "build", "name": "the hall", "stock": {}, "spare": {}, "at": [20090.0, 5010.0]}
-	check(town._build_take(rk_t, hall_job, "stone", 20) == 20 and rk_items.crew_pile_count(heap_id, "rkt") == 10,
+	var heap_hall: Dictionary = {"id": "rkt_hall", "kind": "build", "name": "the hall", "stock": {}, "spare": {}, "at": [20090.0, 5010.0]}
+	check(town._build_take(rk_t, heap_hall, "stone", 20) == 20 and rk_items.crew_pile_count(heap_id, "rkt") == 10,
 		"the hall needs 20 stone, the yard has none: the builder takes them off the roadside heap (town thread review 27 Dec 2026) (%d left)" % rk_items.crew_pile_count(heap_id, "rkt"))
 	rk_t.erase("stone_piles")
 	town.items = st_items
