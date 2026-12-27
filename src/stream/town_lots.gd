@@ -1,0 +1,186 @@
+extends RefCounted
+
+const TownRoute := preload("res://src/stream/town_route.gd")
+
+# A building's lot: the levelling patches, and a one-time repair for lots laid over a road. Static funcs on the town (server_town.gd calls
+# them in place, to keep its line count under tools/check_job_sets.py MAX_LINES).
+
+
+# The lot job's patches and its level height: [patches, level_y]. The lot box first, every yard_patch_m, at the box's mean ground height
+# (as before). Then, for a building (not the farm's field), a flat pad lots.pad_m out past the box on all sides at that height, and past the
+# pad a ring lots.feather_m wide that goes from that height back to the ground (smoothstep). Dave 27 Dec 2026: "the leveling needs to extend
+# out at least 10m past the entire building. preferably feathering the level into the surrounding terrain". A pad or ring patch holds its
+# own height [x, z, y]; the lot step still keeps each patch within yard.max_cut_m of the ground. A pad or ring patch is left out where the
+# ground is already within lots.skip_m of it, on or near a road or path (lots.road_clear_m), or in another building's lot.
+static func level_patches(town, t: Dictionary, w: String, rect: Dictionary) -> Array:
+	var dir: Vector2 = Vector2.from_angle(float(rect["dir"]))
+	var side: Vector2 = dir.orthogonal()
+	var centre: Vector2 = Vector2(float(rect["x"]), float(rect["z"]))
+	var hl: float = float(rect["half_l"])
+	var hw: float = float(rect["half_w"])
+	var step: float = float(town.cfg.get("yard_patch_m", 4.0))
+	var patches: Array = []
+	var level_y: float = 0.0
+	var u: float = -hl + step * 0.5
+
+	while u < hl:
+		var v: float = -hw + step * 0.5
+
+		while v < hw:
+			var at: Vector2 = centre + dir * u + side * v
+			patches.append([at.x, at.y])
+			level_y += _ground(town, at)
+			v += step
+
+		u += step
+
+	level_y /= float(maxi(patches.size(), 1))
+	var lc: Dictionary = town.cfg.get("lots", {})
+	var pad: float = float(lc.get("pad_m", 10.0))
+	var feather: float = float(lc.get("feather_m", 8.0))
+
+	if w == "farm" or pad + feather <= 0.0:
+		return [patches, level_y]
+
+	var skip: float = float(lc.get("skip_m", 0.15))
+	var road_clear: float = float(lc.get("road_clear_m", 3.0))
+	var others: Array = (t.get("jobs", []) as Array).filter(_other_lot.bind("%s_%s_lot" % [t["id"], w]))
+	var ring: Array = []   # [gap, x, z, y]
+	var far: float = pad + feather
+	u = -hl - far + step * 0.5
+
+	while u < hl + far:
+		var v: float = -hw - far + step * 0.5
+
+		while v < hw + far:
+			var gap: float = Vector2(maxf(absf(u) - hl, 0.0), maxf(absf(v) - hw, 0.0)).length()   # from the lot box's edge
+			var at: Vector2 = centre + dir * u + side * v
+
+			if gap > 0.0 and gap < far:
+				var g: float = _ground(town, at)
+				var want: float = level_y if gap <= pad or feather <= 0.0 else lerpf(level_y, g, smoothstep(0.0, 1.0, (gap - pad) / feather))
+
+				if absf(want - g) >= skip and not town._near_road(t, at, road_clear) and not others.any(_holds.bind(at)):
+					ring.append([gap, at.x, at.y, snappedf(want, 0.01)])
+
+			v += step
+
+		u += step
+
+	ring.sort_custom(func(p, q): return float(p[0]) < float(q[0]))   # from the building out
+
+	for r in ring:
+		patches.append([r[1], r[2], r[3]])
+
+	return [patches, level_y]
+
+
+static func _ground(town, at: Vector2) -> float:
+	return float(town.ground_height.call(at.x, at.y)) if town.ground_height.is_valid() else 0.0
+
+
+# Another building's lot order (not this building's own tries).
+static func _other_lot(job: Dictionary, mine: String) -> bool:
+	return str(job.get("kind", "")) == "lot" and job.has("rect") and not str(job.get("id", "")).begins_with(mine)
+
+
+# Whether a lot order's box holds point p (in the box's own frame).
+static func _holds(job: Dictionary, p: Vector2) -> bool:
+	var r: Dictionary = job["rect"]
+	var d: Vector2 = (p - Vector2(float(r["x"]), float(r["z"]))).rotated(-float(r["dir"]))
+	return absf(d.x) <= float(r["half_l"]) and absf(d.y) <= float(r["half_w"])
+
+
+# Live repair 5 (Dave 27 Dec 2026, live 15950: "these are a couple of the buildings pax planned and placed and they overlap onto the roads";
+# "Really Pax should choose the town hall location"). Once, a saved town:
+# 1. The hall spot an admin press set before Pax had his centre moves to Pax's hall site (the hall plan always goes there; the staff stand by it).
+# 2. Each building laid out (state site with a lot, placing or build) whose lot reaches a road (the same test as _plan_spot) and has no piece
+#    built goes off the ground: its blueprint sites (ServerItems.crew_site_remove), its build order and its lot orders. Pax plans it again at
+#    the next spot. A building with a piece built, or a site that holds goods, stays as it is (the log names it).
+static func repair_road_lots(town, t: Dictionary) -> void:
+	if t.has("repair_v5"):
+		return
+
+	t["repair_v5"] = town._day(town._now())
+	town._dirty = true
+	_repair_hall(town, t)
+	var works: Dictionary = town.cfg.get("works", {})
+
+	for w in t.keys():
+		if not works.has(w) or w in ["pavilion", "job_board"] or not (t[w] is Dictionary) or not str(t[w].get("state", "")) in ["site", "placing", "build"]:
+			continue
+
+		var wc: Dictionary = works[w]
+		var rect: Dictionary = town._lot_rect(t, w)
+
+		if rect.is_empty() or not town._lot_on_road(t, rect, float(wc.get("edge_clear_m", 3.0)), w == "warehouse" or w.begins_with("house_") or wc.has("edge_clear_m")):
+			continue
+
+		var build_id: String = "%s_%s_build" % [t["id"], w]
+		var build: Dictionary = {}
+
+		for job in t["jobs"]:
+			if str(job.get("id", "")) == build_id:
+				build = job
+
+		var ids: Array = []
+
+		if t[w].has("id"):
+			ids.append(int(t[w]["id"]))
+
+		for s in t[w].get("sites", []):
+			ids.append(int(s[0]))
+
+		if not build.is_empty():
+			ids.append(int(build.get("site", -1)))
+
+			for s in build.get("sites", []):
+				ids.append(int(s[0]))
+
+		ids = ids.filter(func(id): return int(id) >= 0)
+		var once: Array = []
+
+		for id in ids:
+			if not once.has(id):
+				once.append(id)
+
+		ids = once
+		var said: String = str(wc.get("name", w))
+
+		if int(build.get("built_n", 0)) > 0 or not ids.all(func(id): return town.items == null or town.items.crew_site_remove(int(id), str(t["id"]), true)):
+			town._log(t, "Pax: %s stands over a road, but its build has started; it stays" % said)
+			continue
+
+		for id in ids:
+			if town.items != null:
+				town.items.crew_site_remove(int(id), str(t["id"]))
+
+		var lots: String = "%s_%s_lot" % [t["id"], w]
+		t["jobs"] = (t["jobs"] as Array).filter(func(j): return str(j.get("id", "")) != build_id and not str(j.get("id", "")).begins_with(lots))
+		var state: String = str(t[w].get("state", ""))
+		t[w] = {"state": "site", "try": int(t[w].get("try", 0)) + 1 if state == "site" else 0}
+		town.growth.free_lot(t, w)
+
+		for k in town._spots.keys().filter(func(k): return str(k).begins_with("%s_%s_" % [t["id"], w])):
+			town._spots.erase(k)
+
+		town._log(t, "Pax takes up %s's plan (%d sites): its lot reached a road; he plans it again" % [said, ids.size()])
+
+
+static func _repair_hall(town, t: Dictionary) -> void:
+	if t["hall"] == null or not t.has("centre") or not (t["centre"] as Dictionary).has("hall_site"):
+		return
+
+	var site: Vector2 = Vector2(float(t["centre"]["hall_site"][0]), float(t["centre"]["hall_site"][1]))
+
+	if site.distance_to(Vector2(float(t["hall"]["x"]), float(t["hall"]["z"]))) < 1.0:
+		return
+
+	t["hall"] = {"x": site.x, "z": site.y}
+
+	if town.npcs != null:
+		for id in t["staff"]:
+			if town.npcs.npcs.has(str(id)):
+				town.npcs.npcs[str(id)]["home"] = town.stand_spot(town.staff[str(id)])
+
+	town._log(t, "Pax moved the town hall spot to his hall site at %d, %d" % [int(site.x), int(site.y)])

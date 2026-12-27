@@ -13,6 +13,7 @@ extends RefCounted
 
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file: whole-file writes
+const TownLots := preload("res://src/stream/town_lots.gd")   # lot levelling pad and the road-lot repair
 const TownGrowth := preload("res://src/stream/town_growth.gd")   # growth stages, side streets, house lots
 const TownTrades := preload("res://src/stream/town_trades.gd")   # the trades: vendors move in, purse with overdraft, ledger (Town_Trades_Design.md T2)
 const TownRestock := preload("res://src/stream/town_restock.gd")   # town shopkeepers stock their shelves in person (NPC same rules item 9)
@@ -173,7 +174,7 @@ func admin_act(key: String, pos: Vector3) -> String:
 		return plant(key, pos)
 
 	if t["hall"] == null:
-		return set_hall(t, pos)   # an admin press before Pax has his centre: the hall where they aim (staff stand spots, yard survey; the hall plan still goes on centre.hall_site); after it Pax has set the hall himself (_pax_sets_hall)
+		return "Pax picks the town hall site himself when he has scanned the land. Press again after that for the town report."   # Dave 27 Dec 2026: "Really Pax should choose the town hall location" (no admin hall spot)
 
 	if bool(t.get("survey_failed", false)):
 		t.erase("survey_failed")   # a failed yard survey is tried again at the next step
@@ -680,7 +681,7 @@ func plant(key: String, pos: Vector3) -> String:
 	if roster_changed.is_valid():
 		roster_changed.call()
 
-	return "Town flag planted: %s. Circle %d m, land reserved %d m. %s is hired as manager; he hires the planner and the workers. Pax picks the town hall site when he has scanned the land (a press before that sets the hall where you aim; after it, a press gives the town report)." % [t["name"], int(t["radius_m"]), int(reserve), str(manager.get("name", "Nobody"))]
+	return "Town flag planted: %s. Circle %d m, land reserved %d m. %s is hired as manager; he hires the planner and the workers. Pax picks the town hall site when he has scanned the land (after that, a press gives the town report)." % [t["name"], int(t["radius_m"]), int(reserve), str(manager.get("name", "Nobody"))]
 
 
 # Dave 24 Dec 2026 (cmsg_01CXrz1MQazDDtx9aw4upYFpXbdAiavMHVe31mGSrnGp1u): "the town planner [decides] where town hall goes". Once Pax has
@@ -6226,7 +6227,7 @@ func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
 	var rect: Dictionary = {"x": anchor.x + box.x, "z": anchor.y + box.z, "dir": Vector2(across.x, across.z).angle(),
 		"half_l": (hi.x - lo.x) * 0.5 + margin, "half_w": (hi.y - lo.y) * 0.5 + margin}
 
-	if (w == "warehouse" or w.begins_with("house_") or wc.has("edge_clear_m")) and _lot_on_road(t, rect, float(wc.get("edge_clear_m", 3.0))):   # a house or a trade shop: none over another road
+	if not w in ["pavilion", "job_board"] and _lot_on_road(t, rect, float(wc.get("edge_clear_m", 3.0)), w == "warehouse" or w.begins_with("house_") or wc.has("edge_clear_m")):   # no lot over a road (Dave 27 Dec 2026: the inn and smithy plans lay on the roads); houses and shops keep off the paths too
 		return {"anchor": anchor, "yaw": yaw, "rect": rect, "taken": true, "why": "its lot reaches the road"}   # a corner of the lot (on a quarter turn) reaches over the road
 
 	if wc.has("near_farm"):
@@ -6509,15 +6510,11 @@ func _home_of(t: Dictionary, id: String) -> String:
 func _sex(rec: Dictionary) -> String:
 	return str(rec.get("sex", "f" if is_woman(rec) else "m"))   # "sex": set by family.fill (NPC families H2; a moved-in vendor from family.json); else the women's body (is_woman)
 
-# Whether a corner or an edge middle of the lot comes within r of a road or path piece.
-func _lot_on_road(t: Dictionary, rect: Dictionary, r: float) -> bool:
-	var c: Vector2 = Vector2(float(rect["x"]), float(rect["z"]))
-	var l: Vector2 = Vector2.from_angle(float(rect["dir"])) * float(rect["half_l"])
-	var w: Vector2 = Vector2.from_angle(float(rect["dir"])).orthogonal() * float(rect["half_w"])
-
-	for p in [c + l + w, c + l - w, c - l + w, c - l - w, c + l, c - l, c + w, c - w]:
-		if _near_road(t, p, r):
-			return true
+# Whether any part of the lot comes within r of a road piece's centre line, or of a path piece's with `paths`.
+func _lot_on_road(t: Dictionary, rect: Dictionary, r: float, paths: bool = true) -> bool:   # paths: the centre paths count too
+	for job in t.get("jobs", []):
+		if (str(job.get("kind", "")) == "road" or (paths and str(job.get("kind", "")) == "path")) and job.has("a") and TownRoute.rect_near(rect, Vector2(float(job["a"][0]), float(job["a"][1])), Vector2(float(job["b"][0]), float(job["b"][1])), r):
+			return true   # the whole lot, not 8 points of its edge (TownRoute.rect_near)
 
 	return false
 
@@ -6578,26 +6575,9 @@ static func _lot_box(rect: Dictionary) -> Rect2:
 
 # The lot job for building w at spot k: tree rows 2 m apart, then yard_patch_m patches levelled to the lot's mean ground (as the yard).
 func _level_lot(t: Dictionary, w: String, k: int, rect: Dictionary, what: String) -> void:
-	var dir: Vector2 = Vector2.from_angle(float(rect["dir"]))
-	var side: Vector2 = dir.orthogonal()
-	var centre: Vector2 = Vector2(float(rect["x"]), float(rect["z"]))
-	var step: float = float(cfg.get("yard_patch_m", 4.0))
-	var patches: Array = []
-	var level_y: float = 0.0
-	var u: float = -float(rect["half_l"]) + step * 0.5
-
-	while u < float(rect["half_l"]):
-		var v: float = -float(rect["half_w"]) + step * 0.5
-
-		while v < float(rect["half_w"]):
-			var at: Vector2 = centre + dir * u + side * v
-			patches.append([at.x, at.y])
-			level_y += float(ground_height.call(at.x, at.y)) if ground_height.is_valid() else 0.0
-			v += step
-
-		u += step
-
-	level_y /= float(maxi(patches.size(), 1))
+	var made: Array = TownLots.level_patches(self, t, w, rect)   # the lot, then a flat pad past it, feathered into the land (Dave 27 Dec 2026)
+	var patches: Array = made[0]
+	var level_y: float = float(made[1])
 	t["jobs"].append({"id": "%s_%s_lot%d" % [t["id"], w, k], "kind": "lot", "name": "%s's lot" % what, "rect": rect, "rows": int(ceil(float(rect["half_w"]))) + 1, "row": 0,
 		"patches": patches, "i": 0, "y": level_y, "tries": 0, "prio": int(cfg.get("works", {}).get(w, {}).get("prio", 430)) - 5, "after": []})
 	_order_ready(t["jobs"].back())

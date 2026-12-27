@@ -302,6 +302,18 @@ class FakeItems:
 		site_need[item] = int(site_need.get(item, 0)) - put
 		return put
 
+	var sites_off: Array = []   # the site ids crew_site_remove took off (live repair 5)
+	var sites_kept: Array = []   # the site ids it refuses (their build has started)
+
+	func crew_site_remove(id: int, _town: String, check: bool = false) -> bool:
+		if sites_kept.has(id):
+			return false
+
+		if not check:
+			sites_off.append(id)
+
+		return true
+
 	func town_item_value(_number: int) -> int:
 		return 4
 
@@ -1380,7 +1392,7 @@ func _test_trade_quarter() -> void:
 
 
 	# The trade shops (Dave 22 Dec 2026: each trade gets a shop; Town_Trades_Design.md T1): the trade rows in prio order, the Shop (rustic)
-	# plans 8 x 14 m (type B) and 8 x 20 m (type C), their lot edge 6 m off the warehouse road.
+	# plans 8 x 15 m (type B: a 3 m strip, past a foundation's 2.5 m snap) and 8 x 20 m (type C), their lot edge 6 m off the warehouse road.
 	check(town._trade_works() == ["gatherer_shop", "hunter_shop", "butcher_shop", "baker_shop", "tanner_shop"], "the trade shops in prio order (%s)" % str(town._trade_works()))
 	t["gatherer_shop"] = {"state": "site"}
 	var held: bool = town._shop_may_follow(t, "gatherer_shop")
@@ -1389,7 +1401,7 @@ func _test_trade_quarter() -> void:
 		"a shop still looking for a spot holds the next; one that found no spot (retry day) does not (Lane A #2830)")
 	t.erase("gatherer_shop")
 
-	for row in [["gatherer_shop", 14.0], ["baker_shop", 20.0]]:
+	for row in [["gatherer_shop", 15.0], ["baker_shop", 20.0]]:
 		var sc: Dictionary = town.cfg["works"][row[0]]
 		var pcs: Array = town._plan_pieces(str(sc["plan"]))
 		var dz: Array = pcs.map(func(p): return float(p["dz"]))
@@ -4535,7 +4547,7 @@ func _init() -> void:
 	check(town.towns.size() == 1, "still one town")
 	check(town.set_hall(town.towns[0], Vector3(1300.0, 0.0, 1000.0)).begins_with("The town hall must stand"), "hall outside the circle refused")
 	var early_hall: String = town.admin_act("admin", Vector3(1020.0, 0.0, 1010.0))
-	check(early_hall.contains("Pax plans the work when the manager has hired him") and town.towns[0]["hall"] != null, "the admin override: a press before Pax has his centre sets the hall at once: %s" % early_hall)
+	check(early_hall.contains("Pax picks the town hall site") and town.towns[0]["hall"] == null, "a press before Pax has his centre sets no hall (Dave 27 Dec 2026: Pax picks it): %s" % early_hall)
 	clock += 1800.0
 	town.tick(1.0)
 	check(town.staff.size() == 1, "no planner after half an hour")
@@ -4550,8 +4562,8 @@ func _init() -> void:
 	check(women.all(func(r): return str(r["body"]) == "body_2" and str(r["hair"]) != "" and not (town.cfg["worker_names"] as Array).has(str(r["name"]))), "a woman: Body B, her own hair, a woman's name")
 	var her_row: Array = npcs.roster().filter(func(row): return str(row[0]) == str(women[0]["id"]))[0]
 	check(her_row.size() >= 8 and str(her_row[6]) == "body_2" and str(her_row[7]) == str(women[0]["hair"]), "the roster sends her body and hair %s" % str(her_row))
-	check(town.towns[0].has("centre") and town.towns[0].has("yard") and is_equal_approx(float(town.towns[0]["hall"]["x"]), 1020.0) and is_equal_approx(float(town.towns[0]["hall"]["z"]), 1010.0),
-		"Pax plans the yard for the admin's hall and never moves it (%s)" % str(town.towns[0]["hall"]))
+	check(town.towns[0].has("centre") and town.towns[0].has("yard") and town.towns[0]["hall"] != null and is_equal_approx(float(town.towns[0]["hall"]["x"]), float(town.towns[0]["centre"]["hall_site"][0])),
+		"Pax sets the hall at his own hall site and plans the yard for it (%s)" % str(town.towns[0]["hall"]))
 	check(npcs.npcs.size() >= 5 and npcs.npcs.has("town_1_npc1"), "staff walk as NPCs")
 	var tom: Dictionary = town.staff["town_1_npc1"]
 	check((tom["traits"] as Dictionary).size() == 7, "seven traits stored")
@@ -6122,6 +6134,9 @@ func _init() -> void:
 	_test_dig_pit()
 	_test_land_pay_in()
 	_test_road_debris()
+	_test_lot_off_road()
+	_test_lot_pad()
+	_test_road_lot_repair()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -6688,3 +6703,69 @@ func _test_road_debris() -> void:
 	t["jobs"].append(later)
 	check(is_equal_approx(gat._clear_spot(town, t).z, 120.0), "a piece finished later is cleared too")
 	check(town.cfg["roads"]["clear_kinds"] == ["debris"], "the gatherers take all the felling's debris, of any kind (%s)" % str(town.cfg["roads"]["clear_kinds"]))
+
+
+# Dave 27 Dec 2026 (live 15950, pictures): Pax's inn and smithy plans lay over the roads. Every building's lot keeps edge_clear_m from every
+# road piece, the whole box tested (a road through the middle of a long side too); houses and shops also keep off the centre paths.
+func _test_lot_off_road() -> void:
+	var town = _make()[0]
+	var box: Dictionary = {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 10.0, "half_w": 5.0}
+	check(not TownScript.TownRoute.rect_near(box, Vector2(-30.0, 9.0), Vector2(30.0, 9.0), 3.0) and TownScript.TownRoute.rect_near(box, Vector2(-30.0, 7.0), Vector2(30.0, 7.0), 3.0),
+		"a road 4 m off the lot's long side is clear; 2 m off is too near (3 m)")
+	check(TownScript.TownRoute.rect_near(box, Vector2(5.0, -30.0), Vector2(5.0, 30.0), 3.0) and TownScript.TownRoute.rect_near(box, Vector2(1.0, 1.0), Vector2(2.0, 1.0), 3.0),
+		"a road across the long side between its corners and middle (the old 8-point test missed it), and a piece inside the lot, are on it")
+	check(TownScript.TownRoute.rect_near({"x": 0.0, "z": 0.0, "dir": PI / 2.0, "half_l": 10.0, "half_w": 5.0}, Vector2(-30.0, 9.0), Vector2(30.0, 9.0), 3.0),
+		"a lot turned a quarter: its long side now reaches the road")
+	var t: Dictionary = {"id": "lr", "jobs": [{"id": "lr_fresh_1", "kind": "road", "a": [-30.0, 7.0], "b": [30.0, 7.0]}, {"id": "lr_path1", "kind": "path", "a": [-30.0, -7.0], "b": [30.0, -7.0]}]}
+	check(town._lot_on_road(t, box, 3.0, false) and not town._lot_on_road({"id": "lr", "jobs": [t["jobs"][1]]}, box, 3.0, false) and town._lot_on_road({"id": "lr", "jobs": [t["jobs"][1]]}, box, 3.0),
+		"the inn and the smithy keep off the roads; a centre path counts only for houses and shops")
+
+
+# The lot's level pad (Dave 27 Dec 2026: "the leveling needs to extend out at least 10m past the entire building. preferably feathering the
+# level into the surrounding terrain"): the box first at its mean height, then a flat pad lots.pad_m out, then a ring back to the ground.
+func _test_lot_pad() -> void:
+	var town = _make()[0]
+	town.ground_height = func(x, _z): return x * 0.1   # a slope along x
+	var rect: Dictionary = {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 6.0, "half_w": 4.0}
+	var t: Dictionary = {"id": "lp", "jobs": []}
+	var made: Array = TownScript.TownLots.level_patches(town, t, "inn", rect)
+	var pts: Array = made[0]
+	var pad: Array = pts.filter(func(p): return p.size() > 2)
+	var flat: Array = pad.filter(func(p): return Vector2(maxf(absf(float(p[0])) - 6.0, 0.0), maxf(absf(float(p[1])) - 4.0, 0.0)).length() <= 10.0)
+	var rim: Array = pad.filter(func(p): return Vector2(maxf(absf(float(p[0])) - 6.0, 0.0), maxf(absf(float(p[1])) - 4.0, 0.0)).length() > 10.0)
+	check(pts.size() - pad.size() == 6 and is_zero_approx(float(made[1])) and pts[0].size() == 2, "the lot box first: 6 patches at its mean height (%d, %.2f)" % [pts.size() - pad.size(), float(made[1])])
+	check(not flat.is_empty() and flat.all(func(p): return is_zero_approx(float(p[2]))) and flat.any(func(p): return float(p[0]) >= 13.9), "a flat pad at the lot's height reaches 10 m past the box (%d patches)" % flat.size())
+	check(not rim.is_empty() and rim.all(func(p): return absf(float(p[2])) <= absf(float(p[0]) * 0.1) + 0.01) and rim.any(func(p): return absf(float(p[2])) < absf(float(p[0]) * 0.1) - 0.1), "past the pad the ring goes back toward the ground (%d patches)" % rim.size())
+	check(TownScript.TownLots.level_patches(town, t, "farm", rect)[0].size() == 6, "the farm's field has no pad")
+	t["jobs"] = [{"id": "lp_fresh_1", "kind": "road", "a": [-60.0, 12.0], "b": [60.0, 12.0]}, {"id": "lp_warehouse_lot0", "kind": "lot", "rect": {"x": -14.0, "z": 0.0, "dir": 0.0, "half_l": 3.0, "half_w": 3.0}}]
+	var kept: Array = TownScript.TownLots.level_patches(town, t, "inn", rect)[0].filter(func(p): return p.size() > 2)
+	check(kept.size() < pad.size() and kept.all(func(p): return absf(float(p[1]) - 12.0) >= 3.0) and not kept.any(func(p): return absf(float(p[0]) + 14.0) <= 3.0 and absf(float(p[1])) <= 3.0),
+		"no pad patch on the road or in another building's lot (%d of %d)" % [kept.size(), pad.size()])
+
+
+# Live repair 5 (Dave 27 Dec 2026, live 15950: plans laid over the roads; "Really Pax should choose the town hall location").
+func _test_road_lot_repair() -> void:
+	var town = _make()[0]
+	var fake = FakeItems.new()
+	town.items = fake
+	check(town.admin_act("admin", Vector3(1000.0, 0.0, 1000.0)).begins_with("Town flag planted") and town.admin_act("admin", Vector3(1020.0, 0.0, 1010.0)).contains("Pax picks the town hall site") and town.towns[0]["hall"] == null,
+		"an admin press before Pax has his centre no longer sets the hall")
+	var on_road: Dictionary = {"x": 0.0, "z": 5.0, "dir": 0.0, "half_l": 6.0, "half_w": 4.0}
+	var t: Dictionary = {"id": "rp", "staff": [], "lots": [], "hall": {"x": 50.0, "z": 50.0}, "centre": {"hall_site": [80.0, 0.0]}, "log": [],
+		"jobs": [{"id": "rp_fresh_1", "kind": "road", "a": [-60.0, 0.0], "b": [60.0, 0.0]},
+			{"id": "rp_inn_lot0", "kind": "lot", "rect": on_road, "state": "done"}, {"id": "rp_inn_build", "kind": "build", "works": "inn", "site": 901, "sites": [[902, 0.0, 5.0, 10.0]], "built_n": 0},
+			{"id": "rp_temple_lot0", "kind": "lot", "rect": on_road.merged({"x": 30.0}, true), "state": "done"}, {"id": "rp_temple_build", "kind": "build", "works": "temple", "site": 911, "sites": [], "built_n": 1},
+			{"id": "rp_blacksmith_lot1", "kind": "lot", "rect": on_road.merged({"x": -30.0, "z": 30.0}, true)}],
+		"inn": {"state": "build", "id": 901}, "temple": {"state": "build", "id": 911}, "blacksmith": {"state": "site", "try": 1}}
+	TownScript.TownLots.repair_road_lots(town, t)
+	var ids: Array = t["jobs"].map(func(j): return str(j["id"]))
+	check(fake.sites_off == [901, 902] and str(t["inn"]["state"]) == "site" and int(t["inn"]["try"]) == 0 and not ids.has("rp_inn_build") and not ids.has("rp_inn_lot0"),
+		"the inn's unbuilt plan over the road comes off: its sites, build and lot orders; Pax plans it again (%s, %s)" % [str(fake.sites_off), str(t["inn"])])
+	check(ids.has("rp_temple_build") and str(t["temple"]["state"]) == "build", "the temple over the road has a piece built: it stays")
+	check(ids.has("rp_blacksmith_lot1") and str(t["blacksmith"]["state"]) == "site", "the blacksmith's lot 30 m off the road stays")
+	check(is_equal_approx(float(t["hall"]["x"]), 80.0) and is_equal_approx(float(t["hall"]["z"]), 0.0), "the admin's hall spot moves to Pax's hall site (%s)" % str(t["hall"]))
+	fake.sites_off.clear()
+	t["inn"] = {"state": "build", "id": 901}
+	t["jobs"].append({"id": "rp_inn_lot1", "kind": "lot", "rect": on_road})
+	TownScript.TownLots.repair_road_lots(town, t)
+	check(fake.sites_off.is_empty() and str(t["inn"]["state"]) == "build", "the repair runs once (repair_v5)")

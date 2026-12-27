@@ -9248,6 +9248,21 @@ func crew_site_add(id: int, item_id: String, count: int) -> int:
 	_finish_site(CREW_PEER, id)
 	return put
 
+# Takes the town's blueprint site `id` off the ground (live repair 5, town_lots.gd: Pax's unbuilt plan over a road). Refused (false): no such
+# item, not a site (a built piece), another town's site, or a site that holds goods (its build has started). check: only says if it may go.
+func crew_site_remove(id: int, town_id: String, check: bool = false) -> bool:
+	if not _items.has(id) or not _items[id].has("struct") or _site_of(_items[id]).is_empty() or str(_items[id]["struct"].get("town", "")) != town_id:
+		return false
+
+	for item_id in _site_of(_items[id]).get("have", {}):
+		if int(_site_of(_items[id])["have"][item_id]) > 0:
+			return false
+
+	if not check:
+		_take_down_site(CREW_PEER, null, id, true)
+
+	return true
+
 # --- The town's camp fire (Dave 21 Dec 2026: the workers keep the town fire fed for a couple of days): found, read and fed by the crew ---
 
 # The id of the nearest fire within r of at that is no camp's or bandits' own (-1: none).
