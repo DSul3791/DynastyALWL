@@ -174,3 +174,66 @@ static func fetch_size(town, mode: String, need: int, sites: int, carry: int) ->
 		return mini(need, carry)   # by hand: this site's need only, as before
 
 	return maxi(mini(need * sites, trip_load(town, mode, carry)), mini(need, carry))
+
+
+# --- Goods kept for the next builds (coordinator pick 27 Dec 2026, Lane A 7-day run 702c4c02: Tom sold about 100 lumber a day, most of the
+# town's income, while the hall and the inn each need about 7,000 lumber, 20,000 copper nails and 432 stone) ---
+
+# How many of `item` the town keeps off every sale (Tom's yard sale, the Store Master's shelf) for its next builds: what the open build orders'
+# sites still need (ServerTown._builds_need, quota.next_builds orders) plus the full cost of the next keep.next_works works on the town list
+# that have no build order and do not stand yet (their plan pieces' blueprint costs, or their one blueprint). Worked out once a game day
+# (t.build_keep). 0 for a good no build needs, so the rest still sells.
+static func build_keep(town, t: Dictionary, item: String) -> int:
+	var day: int = town._day(town._now())
+	var held: Dictionary = t.get("build_keep", {}) if t.get("build_keep") is Dictionary else {}
+
+	if int(held.get("day", -1)) != day:
+		held = {"day": day, "goods": _builds_goods(town, t)}
+		t["build_keep"] = held
+		town._dirty = true
+
+	return int((held["goods"] as Dictionary).get(item, 0))
+
+
+static func _builds_goods(town, t: Dictionary) -> Dictionary:
+	var kc: Dictionary = town.cfg.get("keep", {})
+	var out: Dictionary = town._builds_need(t, int(town.cfg.get("quota", {}).get("next_builds", 3))) if town.items != null else {}
+	var bps: Dictionary = town.items.get("_blueprints") if town.items != null and town.items.get("_blueprints") is Dictionary else {}
+
+	if bps.is_empty():
+		return out
+
+	var rows: Array = (town.cfg.get("town_list", {}).get("rows", []) as Array).duplicate()
+	rows.sort_custom(func(a, b): return int(a[1]) < int(b[1]))
+	var left: int = int(kc.get("next_works", 2))
+
+	for row in rows:
+		var w: String = str(row[0])
+		var wc: Dictionary = town.cfg.get("works", {}).get(w, {})
+
+		if left <= 0:
+			break
+
+		if wc.is_empty() or (t.get("works", []) as Array).has(w) or _has_build(t, w):
+			continue
+
+		left -= 1
+
+		for p in town._plan_pieces(str(wc.get("plan", ""))):
+			_add_cost(out, bps.get(int(p["bp"]), {}))
+
+		if wc.has("bp"):
+			for n in bps:
+				if str(bps[n].get("id", "")) == str(wc["bp"]):
+					_add_cost(out, bps[n])
+
+	return out
+
+
+static func _has_build(t: Dictionary, w: String) -> bool:
+	return (t.get("jobs", []) as Array).any(func(j): return str(j.get("kind", "")) == "build" and str(j.get("works", "")) == w)
+
+
+static func _add_cost(out: Dictionary, row: Dictionary) -> void:
+	for c in row.get("cost", []):
+		out[str(c[0])] = int(out.get(str(c[0]), 0)) + int(c[1])
