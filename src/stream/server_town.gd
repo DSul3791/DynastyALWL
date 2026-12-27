@@ -4343,8 +4343,10 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 
 	var to: Vector2 = Vector2(float(places[key][0]), float(places[key][1]))
 
+	var lead: Array = []   # a point beside the hall the road goes through first (TownLots.road_start)
+
 	if begin == Vector2.INF:
-		begin = from + (to - from).normalized() * half
+		lead = TownLots.road_start(self, t, from, half, from + (to - from).normalized() * half, to); begin = lead.pop_front()   # off the hall site
 
 	var heading: float = (to - begin).angle()
 	var shared: String = ""
@@ -4359,7 +4361,7 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 
 	var name: String = str(rc.get("names", {}).get("quarry" if key == "mountain" and t.get("places", {}).has("rock") and not t.get("places", {}).has("mountain") else key, key))
 	var skey: String = "%s_%s" % [str(t["id"]), key]
-	var points: Array = TownRoute.plan(self, begin, to, key != "mountain" and key != "quarry", key == "mountain" or key == "quarry", skey)
+	var points: Array = TownRoute.plan(self, begin if lead.is_empty() else lead[0], to, key != "mountain" and key != "quarry", key == "mountain" or key == "quarry", skey)
 
 	if TownRoute.timed_out:   # past roads.plan_ms on this tick: Pax surveys the ground first (a time budget a tick), then plans
 		if t.has("roads_todo") and key != "quarry":
@@ -4373,8 +4375,10 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 
 	var cross: Dictionary = {}   # piece index -> the crossing there (_crossing)
 
+	if not lead.is_empty(): points.push_front(begin)   # from the centre's edge to the point beside the hall first: the crossings one piece on
+
 	for c in _route_cross:
-		cross[int(c["k"])] = c
+		cross[int(c["k"]) + lead.size()] = c
 
 	roads.append({"name": name, "to": key, "heading": heading, "points": points.map(func(p): return [snappedf(p.x, 0.1), snappedf(p.y, 0.1)])})
 	var bridge_ids: Array = []   # the road past a bridge waits for it (its builders cross on it)

@@ -6751,6 +6751,16 @@ func _test_lot_off_road() -> void:
 # level into the surrounding terrain"): the box first at its mean height, then a flat pad lots.pad_m out, then a ring back to the ground.
 func _test_lot_pad() -> void:
 	var town = _make()[0]
+	var rs_t: Dictionary = {"id": "rs", "jobs": [], "log": [], "centre": {"hall_site": [-25.0, 27.0]}}   # Lane A c0599170: the hall 36.8 m out, 4.8 m off Mountain Rd's line
+	var rs_from: Vector2 = Vector2.ZERO
+	var rs_to: Vector2 = Vector2(-500.0, 1100.0)
+	var rs_begin: Vector2 = rs_from + (rs_to - rs_from).normalized() * 15.0
+	var rs: Array = TownScript.TownLots.road_start(town, rs_t, rs_from, 15.0, rs_begin, rs_to)
+	var rs_line: Array = rs + [rs.back() + (rs_to - rs.back()).normalized() * 120.0]
+	check(TownScript.TownLots._clear_of(Vector2(-25.0, 27.0), 17.9, rs_line) and not TownScript.TownLots._clear_of(Vector2(-25.0, 27.0), 20.0, [rs_begin, rs_begin + (rs_to - rs_begin).normalized() * 120.0]),
+		"a main road that would pass the hall site leaves the centre clear of it, or goes round it (%s)" % str(rs))
+	var rs_far: Array = TownScript.TownLots.road_start(town, rs_t, rs_from, 15.0, Vector2(15.0, 0.0), Vector2(900.0, 0.0))
+	check(rs_far == [Vector2(15.0, 0.0)], "a road the other way keeps its start")
 	town.ground_height = func(x, _z): return x * 0.1   # a slope along x
 	var rect: Dictionary = {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 6.0, "half_w": 4.0}
 	var t: Dictionary = {"id": "lp", "jobs": []}

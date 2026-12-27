@@ -205,3 +205,52 @@ static func _repair_hall(town, t: Dictionary) -> void:
 				town.npcs.npcs[str(id)]["home"] = town.stand_spot(town.staff[str(id)])
 
 	town._log(t, "Pax moved the town hall spot to his hall site at %d, %d" % [int(site.x), int(site.y)])
+
+
+# Where a main road leaves the centre (Lane A c0599170: Mountain Rd's first piece ran 4.8 m from the hall site; Dave 27 Dec 2026: Pax plans
+# buildings off the roads, and he chooses the town hall spot). The hall site is kept clear by roads.hall_clear_m (its box middle to a road
+# line; the 25 m hall and part of its pad): the start moves round the centre's edge (up to 90 degrees each way), and if no start clears it, the
+# road goes first to a point beside the hall (on the side the road already lies) and on from there. [begin] or [begin, beside]; [begin]
+# unchanged when the hall is not in the way or no choice clears it.
+static func road_start(town, t: Dictionary, from: Vector2, half: float, begin: Vector2, to: Vector2) -> Array:
+	if not t.has("centre") or not (t["centre"] as Dictionary).has("hall_site"):
+		return [begin]
+
+	var hall: Vector2 = Vector2(float(t["centre"]["hall_site"][0]), float(t["centre"]["hall_site"][1]))
+	var r: float = float(town.cfg.get("roads", {}).get("hall_clear_m", 20.0))
+	var reach: float = float(town.cfg.get("roads", {}).get("hall_look_m", 120.0))
+
+	if _clear_of(hall, r, [begin, begin + (to - begin).normalized() * reach]):
+		return [begin]
+
+	var out: Vector2 = (begin - from).normalized()
+
+	for step in range(1, 7):   # 15 degrees a step, the nearer side first
+		for sgn in [1.0, -1.0]:
+			var b: Vector2 = from + out.rotated(sgn * deg_to_rad(15.0 * step)) * half
+
+			if _clear_of(hall, r, [b, b + (to - b).normalized() * reach]):
+				town._log(t, "Pax: the road leaves the centre at %d, %d, clear of the hall site" % [int(b.x), int(b.y)])
+				return [b]
+
+	var dir: Vector2 = (to - begin).normalized()
+	var side: float = 1.0 if dir.cross(hall - begin) > 0.0 else -1.0   # the hall's other side (orthogonal() turns right): where the road line already lies
+
+	for s in [side, -side]:
+		for ahead in [0.0, r * 0.5, r]:
+			var beside: Vector2 = hall + dir * ahead + dir.orthogonal() * s * (r + 2.0)
+
+			if _clear_of(hall, r * 0.9, [begin, beside, beside + (to - beside).normalized() * reach]):
+				town._log(t, "Pax: the road goes round the hall site by %d, %d" % [int(beside.x), int(beside.y)])
+				return [begin, beside]
+
+	return [begin]
+
+
+# True when no piece of the polyline `pts` comes within r of `p`.
+static func _clear_of(p: Vector2, r: float, pts: Array) -> bool:
+	for k in pts.size() - 1:
+		if Geometry2D.get_closest_point_to_segment(p, pts[k], pts[k + 1]).distance_to(p) < r:
+			return false
+
+	return true
