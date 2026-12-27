@@ -624,14 +624,9 @@ static func _farm_sell(town, t: Dictionary, job: Dictionary) -> void:
 			own[item] = int(own.get(item, 0)) + keep
 			n -= keep
 
-		var sold: int = TownTrades.town_wants(town, t, item, n)   # a full larder buys no more food: he keeps the rest (Lane A da20ac34)
-
-		if sold < n:
-			own[item] = int(own.get(item, 0)) + n - sold
-			n = sold
-
 		if n > 0:
-			paid_in += TownTrades.town_sell(town, t, rec, item, n)
+			var full: int = TownTrades.town_wants(town, t, item, n)   # over the larder's need: trades.surplus_share of W (Lane A da20ac34)
+			paid_in += TownTrades.town_sell(town, t, rec, item, full) + TownTrades.town_sell(town, t, rec, item, n - full, float(town.cfg.get("trades", {}).get("surplus_share", 0.25)))
 			said.append("%d %s" % [n, item])
 
 	job["own"] = own

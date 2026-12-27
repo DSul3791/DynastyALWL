@@ -121,6 +121,7 @@ func _init() -> void:
 
 	# The larder holds 3 days of the staff's meals before a trade is hired.
 	check(not town._larder_holds(t), "an empty larder: no trade hired")
+	var forage_cfg: Dictionary = town.cfg["forage"]
 	town.cfg.erase("forage")
 	check(town._larder_holds(t), "no forage block: no larder check")
 
@@ -176,7 +177,8 @@ func _init() -> void:
 	t.erase("build_keep")
 	check(TownScript.StoreMaster.build_keep(town, t, "lumber") == 0 and TownScript.StoreMaster.sell_share(town, t, "lumber", 0.1) == 1.0, "no build keeps lumber: the sawmill's lumber still sells in full (keep.income)")
 
-	# The town buys a farmer's food only up to forage.full_days of meals (Lane A da20ac34: 420 turnips for 1,265 copper on day 8).
+	# The town pays the full price for a farmer's food only up to forage.full_days of meals (Lane A da20ac34: 420 turnips for 1,265 copper on day 8).
+	town.cfg["forage"] = forage_cfg   # erased above for the larder check
 	var fw: Dictionary = {"id": "fw", "staff": ["a", "b"], "log": [], "jobs": []}
 	var fneed: int = int(town.cfg["forage"].get("meal_items", 4)) * 2 * int(town.cfg["forage"].get("full_days", 10))
 	check(TownScript.TownTrades.town_wants(town, fw, "turnip", 5000) == fneed and TownScript.TownTrades.town_wants(town, fw, "turnip", 3) == 3 and TownScript.TownTrades.town_wants(town, fw, "worm", 5000) == 5000,
