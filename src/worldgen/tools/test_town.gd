@@ -6141,6 +6141,14 @@ func _init() -> void:
 	quit(1 if failures > 0 else 0)
 
 
+# Standing trees for the lot's feather patches (TownLots.under_tree): any tree listed is within reach.
+class TreeItems extends FakeItems:
+	var trees: Array = []
+
+	func _standing_trees(_pos: Vector3, _r: float) -> Array:
+		return trees
+
+
 # Pax's rock survey (R-NPC-TOWN-ROADS; Dave 25 Dec 2026, one road): with high ground, rings out from the mountains for a real pile of
 # boulders; without, rings out from the flag. A probe whose ground is not laid out waits; a probe in water is skipped.
 class RockItems extends FakeItems:
@@ -6737,6 +6745,19 @@ func _test_lot_pad() -> void:
 	check(not flat.is_empty() and flat.all(func(p): return is_zero_approx(float(p[2]))) and flat.any(func(p): return float(p[0]) >= 13.9), "a flat pad at the lot's height reaches 10 m past the box (%d patches)" % flat.size())
 	check(not rim.is_empty() and rim.all(func(p): return absf(float(p[2])) <= absf(float(p[0]) * 0.1) + 0.01) and rim.any(func(p): return absf(float(p[2])) < absf(float(p[0]) * 0.1) - 0.1), "past the pad the ring goes back toward the ground (%d patches)" % rim.size())
 	check(TownScript.TownLots.level_patches(town, t, "farm", rect)[0].size() == 6, "the farm's field has no pad")
+	var clear: Dictionary = TownScript.TownLots.clear_rect(town, "inn", rect)
+	check(is_equal_approx(float(clear["half_l"]), 16.0) and is_equal_approx(float(clear["half_w"]), 14.0) and TownScript.TownLots.clear_rect(town, "farm", rect) == rect,
+		"the lot's tree rows cover its flat pad (10 m past the box); the farm's field its box alone (coordinator pick 27 Dec 2026)")
+	var feathers: Array = rim.filter(func(p): return p.size() == 4)
+	var treed = TreeItems.new()
+	var was_items = town.items
+	town.items = treed
+	var bare: bool = TownScript.TownLots.under_tree(town, feathers[0]) if not feathers.is_empty() else true
+	treed.trees = [[Vector3(float(feathers[0][0]), 0.0, float(feathers[0][1])), "oak"]] if not feathers.is_empty() else []
+	var treed_on: bool = TownScript.TownLots.under_tree(town, feathers[0]) if not feathers.is_empty() else false
+	check(feathers.size() == rim.size() and not bare and treed_on and not TownScript.TownLots.under_tree(town, flat[0]),
+		"a feather patch with a tree on it is left as it is; a pad patch (its trees cleared) never (%d of %d)" % [feathers.size(), rim.size()])
+	town.items = was_items
 	t["jobs"] = [{"id": "lp_fresh_1", "kind": "road", "a": [-60.0, 12.0], "b": [60.0, 12.0]}, {"id": "lp_warehouse_lot0", "kind": "lot", "rect": {"x": -14.0, "z": 0.0, "dir": 0.0, "half_l": 3.0, "half_w": 3.0}}]
 	var kept: Array = TownScript.TownLots.level_patches(town, t, "inn", rect)[0].filter(func(p): return p.size() > 2)
 	check(kept.size() < pad.size() and kept.all(func(p): return absf(float(p[1]) - 12.0) >= 3.0) and not kept.any(func(p): return absf(float(p[0]) + 14.0) <= 3.0 and absf(float(p[1])) <= 3.0),

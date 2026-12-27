@@ -70,9 +70,30 @@ static func level_patches(town, t: Dictionary, w: String, rect: Dictionary) -> A
 	ring.sort_custom(func(p, q): return float(p[0]) < float(q[0]))   # from the building out
 
 	for r in ring:
-		patches.append([r[1], r[2], r[3]])
+		patches.append([r[1], r[2], r[3]] if float(r[0]) <= pad else [r[1], r[2], r[3], 1])   # a 4th entry: a feather patch (under_tree)
 
 	return [patches, level_y]
+
+
+# The lot's tree-clearing box: the lot box and its flat pad (coordinator pick 27 Dec 2026: no tree stands on ground the pad raises or cuts).
+# The farm's field has no pad: its box alone.
+static func clear_rect(town, w: String, rect: Dictionary) -> Dictionary:
+	var pad: float = float(town.cfg.get("lots", {}).get("pad_m", 10.0))
+
+	if w == "farm" or pad <= 0.0:
+		return rect
+
+	return rect.merged({"half_l": float(rect["half_l"]) + pad, "half_w": float(rect["half_w"]) + pad}, true)
+
+
+# A feather patch (the ring past the pad, whose trees are not cleared) with a standing tree on it is left as it is (coordinator pick 27 Dec
+# 2026): levelling under a trunk would leave it hanging or buried. Read when the lot step comes to the patch, so the flora round it is made.
+static func under_tree(town, p: Array) -> bool:
+	if p.size() < 4 or town.items == null or not town.items.has_method("_standing_trees"):
+		return false
+
+	var r: float = float(town.cfg.get("yard_patch_m", 4.0)) * 0.5 + 1.0
+	return not (town.items._standing_trees(Vector3(float(p[0]), float(p[2]), float(p[1])), r) as Array).is_empty()
 
 
 static func _ground(town, at: Vector2) -> float:

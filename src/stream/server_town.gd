@@ -6578,7 +6578,8 @@ func _level_lot(t: Dictionary, w: String, k: int, rect: Dictionary, what: String
 	var made: Array = TownLots.level_patches(self, t, w, rect)   # the lot, then a flat pad past it, feathered into the land (Dave 27 Dec 2026)
 	var patches: Array = made[0]
 	var level_y: float = float(made[1])
-	t["jobs"].append({"id": "%s_%s_lot%d" % [t["id"], w, k], "kind": "lot", "name": "%s's lot" % what, "rect": rect, "rows": int(ceil(float(rect["half_w"]))) + 1, "row": 0,
+	var clear: Dictionary = TownLots.clear_rect(self, w, rect)   # the tree rows cover the pad too (coordinator pick 27 Dec 2026)
+	t["jobs"].append({"id": "%s_%s_lot%d" % [t["id"], w, k], "kind": "lot", "name": "%s's lot" % what, "rect": rect, "clear": clear, "rows": int(ceil(float(clear["half_w"]))) + 1, "row": 0,
 		"patches": patches, "i": 0, "y": level_y, "tries": 0, "prio": int(cfg.get("works", {}).get(w, {}).get("prio", 430)) - 5, "after": []})
 	_order_ready(t["jobs"].back())
 	_dirty = true
@@ -10252,7 +10253,7 @@ func _row_seg(t: Dictionary, job: Dictionary, k: int) -> Dictionary:
 	var key: String = "%s_row%d" % [job["id"], k]
 
 	if not _segs.has(key):
-		var y: Dictionary = job.get("rect", t.get("yard", {}))   # a building's lot (_level_lot), else the yard
+		var y: Dictionary = job.get("clear", job.get("rect", t.get("yard", {})))   # a building's lot and its pad (_level_lot), else the yard
 		var dir: Vector2 = Vector2.from_angle(float(y["dir"]))
 		var c: Vector2 = Vector2(float(y["x"]), float(y["z"])) + dir.orthogonal() * (-float(y["half_w"]) + 2.0 * float(k))
 		_segs[key] = {"a": _v3(c - dir * float(y["half_l"])), "b": _v3(c + dir * float(y["half_l"])), "n": 2}
@@ -10575,6 +10576,11 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 		return _finish(t, job, "%s levelled" % str(job.get("name", "yard")))
 
 	var p: Array = patches[int(job["i"])]
+
+	if float(job["tries"]) == 0.0 and TownLots.under_tree(self, p):
+		job["i"] = int(job["i"]) + 1   # a feather patch with a tree on it stays as it is (town_lots.gd)
+		return false
+
 	var spots: Array = []
 	var half: int = int(float(cfg.get("yard_patch_m", 4.0)) * 0.5)
 
