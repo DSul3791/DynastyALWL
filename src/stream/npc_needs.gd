@@ -6,6 +6,7 @@ extends RefCounted
 # hours, so a restart or a clock jump never empties them. Needs change choices and talk only: they never hurt, kill or slow work (R-CORE-NO-DEATH
 # reading). Read by npc_brain.gd (the Situation) and the talk. Numbers: data/npcs/needs.json (thread picks).
 
+const Friends := preload("res://src/stream/npc_friends.gd")
 const PATH := "res://data/npcs/needs.json"
 const NAMES := ["food", "rest", "social", "purpose", "security"]
 
@@ -68,10 +69,17 @@ static func observe(town, rec: Dictionary, out: Dictionary) -> void:
 	var meal: String = town._meal_now(rec, now_s)
 	var meal_key: String = "%d:%s" % [town._day(now_s), meal]
 
-	if meal != "" and seated and str(n.get("ate", "")) != meal_key:
+	var shared: bool = meal != "" and seated and str(n.get("ate", "")) != meal_key
+
+	if shared:
 		n["ate"] = meal_key   # one meal fills once
 		n["food"] = float(n["food"]) + float(fill.get("meal", 60.0))
 		n["social"] = float(n["social"]) + float(fill.get("meal_social", 10.0))
+
+	Friends.fade(rec, town._day(now_s))   # N7: liking fades a day with no contact
+
+	if seated:
+		Friends.seated(town, rec, dt_h, shared)   # N7: liking rises with the others seated at the same place
 
 	for k in ["food", "rest", "social", "purpose"]:
 		n[k] = clampf(float(n[k]), 0.0, 100.0)
@@ -130,7 +138,8 @@ static func lowest(rec: Dictionary) -> String:
 
 
 # "How are you?": a word for his lowest need, else content (talk; the dialogue owner wires the choice).
-static func how_are_you(rec: Dictionary) -> String:
+static func how_are_you(rec: Dictionary, town = null) -> String:
 	var words: Dictionary = cfg().get("words", {})
 	var worst: String = lowest(rec)
-	return str(words.get(worst if worst != "" else "fine", "Content")) + "."
+	var best: Array = Friends.friends(town, rec) if town != null else []   # N7: he names his best friend
+	return str(words.get(worst if worst != "" else "fine", "Content")) + "." + ((" I keep company with %s." % str(best[0]["name"])) if not best.is_empty() else "")

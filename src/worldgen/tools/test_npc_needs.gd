@@ -15,6 +15,7 @@ class FakeTown:
 	var now_s: float = 100.0 * 86400.0 + 12.0 * 3600.0
 	var meal: String = ""
 	var inn: String = ""
+	var staff: Dictionary = {}
 
 	func _now() -> float:
 		return now_s
@@ -83,5 +84,28 @@ func _init() -> void:
 	n["social"] = 10.0
 	check(NpcNeeds.lowest(rec) == "social" and NpcNeeds.how_are_you(rec) == "Lonely.", "the lowest need under its line names the answer (%s)" % NpcNeeds.how_are_you(rec))
 	check(NpcNeeds.mood(rec) >= 0 and NpcNeeds.mood(rec) <= 100, "mood is the mean, 0 to 100")
+	# N7 friendships: two staff seated at the fire in the same looks grow liking; 60 = friends; a day apart fades it; talk names the friend.
+	var ft := FakeTown.new()
+	var corin: Dictionary = {"id": "t_c", "town": "t", "name": "Corin Ashvale", "traits": {"sociability": 60}, "account_copper": 200}
+	var mira: Dictionary = {"id": "t_m", "town": "t", "name": "Mira Thornfield", "traits": {"sociability": 64}, "account_copper": 200}
+	var oth: Dictionary = {"id": "u_x", "town": "u", "name": "Odo Fenwick", "traits": {"sociability": 60}}
+	ft.staff = {"t_c": corin, "t_m": mira, "u_x": oth}
+	NpcNeeds.observe(ft, corin, {"sit": true})
+	NpcNeeds.observe(ft, mira, {"sit": true})
+	NpcNeeds.observe(ft, oth, {"sit": true})
+	for _i in 40:
+		ft.now_s += 0.25 * H
+		NpcNeeds.observe(ft, corin, {"sit": true})
+		NpcNeeds.observe(ft, mira, {"sit": true})
+		NpcNeeds.observe(ft, oth, {"sit": true})
+	var like: float = float(corin.get("known", {}).get("t_m", [0.0])[0])
+	check(like >= 60.0 and not corin.get("known", {}).has("u_x") and mira.get("known", {}).has("t_c"), "10 h seated together at the fire: friends (%.1f); staff of another town are not met" % like)
+	check(NpcNeeds.how_are_you(corin, ft).contains("Mira Thornfield"), "How are you? names his friend (%s)" % NpcNeeds.how_are_you(corin, ft))
+	ft.now_s += 3.0 * 86400.0
+	NpcNeeds.observe(ft, corin, {"work": true})
+	check(float(corin["known"]["t_m"][0]) < like and float(corin["known"]["t_m"][0]) >= 10.0, "days apart: liking fades, never below 10 (%.1f)" % float(corin["known"]["t_m"][0]))
+	for k in 12:
+		preload("res://src/stream/npc_friends.gd").add(corin, {"id": "n%d" % k, "traits": {}}, float(k), 0)
+	check((corin["known"] as Dictionary).size() == 8, "he keeps at most 8 known people (%d)" % (corin["known"] as Dictionary).size())
 	print("test_npc_needs: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)

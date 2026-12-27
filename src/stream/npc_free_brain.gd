@@ -7,6 +7,7 @@ extends RefCounted
 
 const Brain := preload("res://src/stream/npc_brain.gd")
 const Needs := preload("res://src/stream/npc_needs.gd")
+const Friends := preload("res://src/stream/npc_friends.gd")
 
 
 # "inn", "fire" or "bed" for this block. place: R0's pick for company (inn or fire).
@@ -16,7 +17,7 @@ static func pick(town, rec: Dictionary, block: String, place: String, hour: floa
 	if str(held.get("block", "")) == block:
 		return str(held.get("pick", place))
 
-	var sit: Dictionary = situation(town, rec, place, hour)
+	var sit: Dictionary = situation(town, rec, place, hour, block)
 	var reply: Dictionary = Brain.rule_choose(sit)
 	var verb: String = ""
 
@@ -30,6 +31,7 @@ static func pick(town, rec: Dictionary, block: String, place: String, hour: floa
 
 
 # The Situation v1 for his free time: company at R0's place, an early bed, or a short rest where he stands.
-static func situation(town, rec: Dictionary, place: String, hour: float) -> Dictionary:
-	var opts: Array = Brain.options_for({"shift": false, "seat": place, "bed": {"house": "own house", "inn": "inn bed"}.get(Needs._bed(town, rec), "bedroll") if town != null else "bedroll"})
-	return Brain.situation(rec, str(rec.get("role", "")), Needs.all_of(rec), {}, [], {"day": 0, "hour": snappedf(hour, 0.1), "shift": false}, opts)
+static func situation(town, rec: Dictionary, place: String, hour: float, block: String = "") -> Dictionary:
+	var opts: Array = Brain.options_for({"shift": false, "seat": place, "friend_at_seat": Friends.at_place(town, rec, block, place) if town != null else "", "bed": {"house": "own house", "inn": "inn bed"}.get(Needs._bed(town, rec), "bedroll") if town != null else "bedroll"})
+	var fr: Array = (Friends.friends(town, rec) if town != null else []).map(func(f): return {"name": f["name"], "job": str(town.staff[f["id"]].get("role", "")), "near": false})
+	return Brain.situation(rec, str(rec.get("role", "")), Needs.all_of(rec), {}, fr, {"day": 0, "hour": snappedf(hour, 0.1), "shift": false}, opts)
