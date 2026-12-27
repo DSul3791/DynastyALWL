@@ -182,7 +182,8 @@ static func yard_pad(town, t: Dictionary, w: String, k: int, at: Vector2, dir: V
 
 
 # The smith's fuel with his ore (Lane A cc0a70c5: Tom bought the ore at h17 but the charcoal only on the next morning's round; the smith stood
-# "no goods" all evening): for each ingot the smith must make from ore (_smith_ingot_demand, a smelter's ore and fuel row), Tom's buy list
+# "no goods" all evening; Lane A b99f1056: the ore for a guard's bronze came from his own order, not the sites' demand, so the ingots are all
+# his raw needs): for each ingot the smith must make from ore (a smelter's ore and fuel row), Tom's buy list
 # (_buy_for_builds, the smith's raw needs) also holds its fuel (charcoal) less what the yard holds of charcoal and coal: only for an ore a
 # trader offers (else Tom buys the ingot, no fuel).
 static func smith_fuel(town, t: Dictionary, ingots: Dictionary, raw: Dictionary) -> void:

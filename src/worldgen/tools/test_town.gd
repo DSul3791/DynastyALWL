@@ -5790,8 +5790,13 @@ func _init() -> void:
 	var ore_pile: int = int(st["yard"]["piles"]["41"])
 	wet.piles[ore_pile] = 0
 	mill_trade.item_offers = {"copper_ore": [["durgrim", "copper_ore", 1, 1]], "copper_ingot": [["durgrim", "copper_ingot", 3, 1]]}
+	mill_trade.item_offers["charcoal"] = [["durgrim", "charcoal", 1, 1]]
+	var own_fuel: int = maxi(5 - scan_town._yard_count(st, "charcoal") - scan_town._yard_count(st, "coal"), 0)
 	scan_town._buy_for_builds(st, 0)
 	check(int(smith_job["stock"].get("copper_ore", 0)) == 5 and int(smith_job["stock"].get("copper_ingot", 0)) == 0, "no ore in the yard: Tom buys 5 copper ore, not ingots")
+	check(int(smith_job["stock"].get("charcoal", 0)) >= mini(own_fuel, 1) and int(smith_job["stock"].get("charcoal", 0)) <= own_fuel, "and the charcoal for his own order's ore on the same round (Lane A b99f1056: a guard's bronze) (%d of %d)" % [int(smith_job["stock"].get("charcoal", 0)), own_fuel])
+	mill_trade.item_offers.erase("charcoal")
+	smith_job["stock"].erase("charcoal")
 	scan_town._buy_for_builds(st, 0)
 	check(int(smith_job["stock"].get("copper_ore", 0)) == 5, "the bought ore counts: no second buy")
 	smith_job["blocked_day"] = 7

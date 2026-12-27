@@ -1752,13 +1752,14 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		var evening: bool = TownEvening.out_now(self, t_home, rec) if cfg.has("evening") else meal == "dinner"   # an hour or two out after work (Dave 22 Dec 2026)
 		var inn_built: bool = str(t_home.get("inn", {}).get("state", "")) == "built"
 		var block: String = "%d:%s" % [_day(_now()), "evening" if evening else ("day" if daylight else meal)]
-		var to_fire: bool = inn_built and t_home.has("centre") and (evening or daylight) and meal != "breakfast" and free_time.pick(rec, block, ["inn", "fire"]) == "fire"   # R0: shy or civic staff may keep to the fire
-		var inn_seat: Array = TownEvening.take_seat(self, t_home, rec, npc["pos"]) if (evening or daylight or meal == "breakfast") and inn_built and not to_fire else []
+		var free: String = preload("res://src/stream/npc_free_brain.gd").pick(self, rec, block, free_time.pick(rec, block, ["inn", "fire"]) if inn_built else "fire", hour_now) if (evening or daylight) and meal != "breakfast" and t_home.has("centre") else ""   # N5b: the brain picks company or an early bed by his needs; R0 (traits) the place
+		var to_fire: bool = inn_built and free == "fire"   # R0: shy or civic staff may keep to the fire
+		var inn_seat: Array = TownEvening.take_seat(self, t_home, rec, npc["pos"]) if (evening or daylight or meal == "breakfast") and inn_built and not to_fire and free != "bed" else []
 
 		if to_fire:
 			TownEvening.leave_seat(self, t_home, str(rec["id"]))
 
-		if not (evening or daylight or meal == "breakfast") or (inn_built and inn_seat.is_empty() and not to_fire):   # bed time, or the inn has no free seat: home
+		if not (evening or daylight or meal == "breakfast") or free == "bed" or (inn_built and inn_seat.is_empty() and not to_fire):   # bed time (or an early bed), or the inn has no free seat: home
 			TownEvening.leave_seat(self, t_home, str(rec["id"]))
 
 			if inn_built or not t_home.has("centre"):
@@ -5811,7 +5812,7 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 			for ingot in ingots:
 				raw[ingot] = maxi(int(raw.get(ingot, 0)), int(ingots[ingot]))
 
-			BuildOrder.smith_fuel(self, t, ingots, raw)   # and the charcoal to smelt that ore, on the same round
+			BuildOrder.smith_fuel(self, t, raw.duplicate(), raw)   # and the charcoal to smelt the ore for every ingot he needs (his own orders too), on the same round
 
 		for item in raw:
 			var stock: Dictionary = job.get("stock", {})
