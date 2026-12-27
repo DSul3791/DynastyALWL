@@ -273,3 +273,49 @@ static func _lanes_m(piece: Dictionary) -> float:
 		most = maxf(most, absf(float(side)))
 
 	return most
+
+
+# The town's roadside stone heaps of `item` with stones left: [[pile id, x, z], ...] (t.stone_piles, and those a stone haul still carries).
+static func _heaps(town, t: Dictionary, item: String) -> Array:
+	var out: Array = []
+
+	for piece in t.get("stone_piles", {}):
+		var mine: Dictionary = t["stone_piles"][piece]
+
+		for kind in mine:
+			if kind != "at" and town.items.town_item_id(int(kind)) == item and int(town.items.crew_pile_count(int(mine[kind]), str(t["id"]))) > 0:
+				out.append([int(mine[kind]), float(mine["at"][0]), float(mine["at"][1])])
+
+	for j in t.get("jobs", []):
+		if bool(j.get("stone_haul", false)) and str(j.get("state", "")) != "done":
+			for p in j.get("piles", []):
+				if town.items.town_item_id(int(p[1])) == item and int(town.items.crew_pile_count(int(p[0]), str(t["id"]))) > 0:
+					out.append([int(p[0]), float(p[2]), float(p[3])])
+
+	return out
+
+
+# The nearest roadside heap of `item` to the order's site (builders fetch: _fetch_spot, after the crates and the yard piles; town thread review
+# 27 Dec 2026: stone feeds the hall, the inn and the shops); Vector3.INF none.
+static func heap_pos(town, t: Dictionary, job: Dictionary, item: String) -> Vector3:
+	var near: Vector2 = Vector2(float(job.get("at", [0.0, 0.0])[0]), float(job.get("at", [0.0, 0.0])[1]))
+	var best: Array = []
+
+	for h in _heaps(town, t, item):
+		if best.is_empty() or near.distance_to(Vector2(h[1], h[2])) < near.distance_to(Vector2(best[1], best[2])):
+			best = h
+
+	return town.items.crew_item_pos(int(best[0])) if not best.is_empty() else Vector3.INF
+
+
+# Up to `want` of `item` off the roadside heaps (_build_take, after the crates and the yard piles).
+static func heap_take(town, t: Dictionary, item: String, want: int) -> int:
+	var got: int = 0
+
+	for h in _heaps(town, t, item):
+		if got >= want:
+			break
+
+		got += int(town.items.crew_pile_take(int(h[0]), str(t["id"]), want - got)[1])
+
+	return got

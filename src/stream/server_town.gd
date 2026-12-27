@@ -5579,7 +5579,7 @@ func _fetch_spot(t: Dictionary, job: Dictionary, item: String) -> Vector3:
 			if (item in ["lumber", "log"] or items.town_item_id(int(kind)) == item) and int(items.crew_pile_count(int(y["piles"].get(kind, -1)), str(t["id"]))) > 0:
 				return items.crew_item_pos(int(y["piles"][kind]))
 
-	return Vector3.INF
+	return preload("res://src/stream/town_road_rocks.gd").heap_pos(self, t, job, item)   # last, the nearest roadside stone heap (INF none)
 
 
 # A plan building's order moves to site row r ([id, x, z, height]).
@@ -5634,6 +5634,11 @@ func _build_take(t: Dictionary, job: Dictionary, item: String, want: int, depth:
 
 			if got > 0:
 				return got
+
+	var heap_got: int = preload("res://src/stream/town_road_rocks.gd").heap_take(self, t, item, want)   # then a roadside stone heap (review: stone for the hall and inn)
+
+	if heap_got > 0:
+		return heap_got
 
 	if _hand_gathered(job, item):
 		var got_here: int = _camp_take(t, item, want)   # off the piles by the fire (Dave 21 Dec 2026: no goods out of the air; 23 Dec: same rules)
@@ -6584,15 +6589,7 @@ static func _lot_box(rect: Dictionary) -> Rect2:
 
 # The lot job for building w at spot k: tree rows 2 m apart, then yard_patch_m patches levelled to the lot's mean ground (as the yard).
 func _level_lot(t: Dictionary, w: String, k: int, rect: Dictionary, what: String, when: String = "first") -> void:
-	var made: Array = TownLots.level_patches(self, t, w, rect)   # the lot, then a flat pad past it, feathered into the land (Dave 27 Dec 2026)
-	var patches: Array = made[0]
-	var level_y: float = float(made[1])
-	var clear: Dictionary = TownLots.clear_rect(self, w, rect)   # the tree rows cover the pad too (coordinator pick 27 Dec 2026)
-	t["jobs"].append({"id": "%s_%s_lot%d" % [t["id"], w, k], "kind": "lot", "name": "%s's lot" % what, "rect": rect, "clear": clear, "rows": int(ceil(float(clear["half_w"]))) + 1, "row": 0,
-		"patches": patches, "i": 0, "y": level_y, "tries": 0, "prio": int(cfg.get("works", {}).get(w, {}).get("prio", 430)) - 5, "after": []})
-	_order_ready(t["jobs"].back())
-	_dirty = true
-	_log(t, "Pax: %s's lot to be cleared and levelled %s" % [what, when])
+	TownLots.level_lot(self, t, w, k, rect, what, when)
 
 
 func _near_road(t: Dictionary, p: Vector2, r: float) -> bool:
