@@ -2673,6 +2673,7 @@ var edits_partial: int = 0
 
 func _edit_applied(tool: VoxelTool, center: Vector3, radius: float, fill: bool) -> bool:
 	var how: int = GroundEditApply.apply(tool, center, radius, fill)
+	GroundEditApply.wrote()   # for before_reset (ground_edit_apply.gd: the Lane A 702c4c02 crash)
 
 	if how == GroundEditApply.PART:
 		edits_partial += 1
@@ -4810,6 +4811,7 @@ func _on_surface_received(x: float, z: float, y: float) -> void:
 # with all of them the ground under the player came last); 0 = all levels again.
 func _set_stage_view(value: float) -> void:
 	_stage_view = value
+	GroundEditApply.before_reset(terrain)   # lod_count clears every block (ground_edit_apply.gd)
 	terrain.lod_count = STAGE_LODS if value > 0.0 else LOD_COUNT
 	var view: int = STAGE_VIEW_M if value > 0.0 else QUALITY_VIEW[quality]
 	terrain.view_distance = view
@@ -5033,6 +5035,7 @@ func _apply_quality() -> void:
 
 	var view: int = QUALITY_VIEW[quality]
 	_stage_view = 0.0
+	GroundEditApply.before_reset(terrain)
 	terrain.lod_count = LOD_COUNT
 	terrain.view_distance = view
 
@@ -5698,6 +5701,7 @@ func _ground_failed() -> int:
 func _restream_ground() -> void:
 	_ground_received_prior = _ground_received()
 	_ground_failed_prior = _ground_failed()
+	GroundEditApply.before_reset(terrain)   # the new stream clears every block (ground_edit_apply.gd)
 	stream.close()
 	stream = StreamScript.new()
 	stream.cache = cache
@@ -5709,6 +5713,7 @@ func _restream_ground() -> void:
 func _reload_ground() -> void:
 	_ground_received_prior = 0
 	_ground_failed_prior = 0
+	GroundEditApply.before_reset(terrain)
 	cache.clear_all()
 	stream.close()
 	stream = StreamScript.new()
@@ -8220,6 +8225,7 @@ func _process(delta: float) -> void:
 		Probe.stop("ground: skipped edits redrawn", t_redraw)
 
 		if redrawn > 0:
+			GroundEditApply.wrote()
 			edits_redrawn += redrawn
 			FreezeWatchScript.printer.line("Terrain client: %d dig or fill edit(s) that came while their ground was not loaded redrawn now it is (%d so far, %d waiting)" % [redrawn, edits_redrawn, edits_unseen.size()])
 

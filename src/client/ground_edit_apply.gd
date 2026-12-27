@@ -18,6 +18,31 @@ const WHOLE := 2
 const PART := 1
 const NONE := 0
 
+# Lane A 702c4c02 (7-day town run, 27 Dec 2026): a picture client crashed in the voxel module. The message was "Assertion failed:
+# src_block != nullptr" at VoxelData::update_lods. A levelling crew worked near the camera at that time.
+# The cause: an edit puts its blocks in a list. The terrain's next update takes them from the list first and copies the edit into the
+# coarser levels. It asserts that each block in the list is still loaded. A change of terrain.lod_count or terrain.stream removes every
+# block (VoxelLodTerrain reset_maps), but the list stays. When an edit came in the same frame or the frame before, the next update can
+# crash. A change back to all levels (from STAGE_LODS) can do this. So before such a change, the list is applied first (before_reset).
+static var _write_frame: int = -100
+
+
+# Call after each write into the terrain (a dig, a fill, a redraw).
+static func wrote() -> void:
+	_write_frame = Engine.get_process_frames()
+
+
+# Call before terrain.lod_count or terrain.stream changes. When a write came in the last 2 frames, one terrain update runs now, on this
+# thread. Its first step applies the list. With no write, it does nothing.
+static func before_reset(terrain) -> void:
+	if terrain == null or not terrain.is_inside_tree() or Engine.get_process_frames() - _write_frame > 2 or not terrain.has_method("is_threaded_update_enabled"):
+		return
+
+	var threaded: bool = terrain.is_threaded_update_enabled()
+	terrain.set_threaded_update_enabled(false)   # with a thread: waits for its update to end
+	terrain.notification(Node.NOTIFICATION_PROCESS)   # VoxelLodTerrain.process: with no thread, one update runs here
+	terrain.set_threaded_update_enabled(threaded)
+
 
 static func apply(tool, center: Vector3, radius: float, fill: bool) -> int:
 	tool.channel = VoxelBuffer.CHANNEL_SDF
