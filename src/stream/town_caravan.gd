@@ -98,7 +98,7 @@ func hold(t: Dictionary, site: Vector2, yard: Vector2, cart: Vector3) -> bool:
 
 		var copper: int = int(w["copper"]) * int(cc.get("wagon_mult", 4))
 		var pay_each: int = maxi(int(cc.get("pay_min", 30)), int(round(copper * float(cc.get("pay_mult", 1.5)))))
-		var spare: int = int(t["funds_copper"]) - town._wages_paid_a_day(t) * int(cc.get("funds_days", 3))
+		var spare: int = int(t["funds_copper"]) - town.growth.spend_floor(t, int(cc.get("funds_days", 3)), true)
 		c = {"state": "posted", "cell": w["cell"], "fire": w["fire"], "copper": copper, "pay": pay_each, "site": [site.x, site.y], "yard": [yard.x, yard.y],
 			"posted_s": now, "guards": [], "met": false, "result": ""}
 		t["caravan"] = c
