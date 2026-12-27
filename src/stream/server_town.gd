@@ -875,7 +875,7 @@ func _grow_staff(t: Dictionary) -> void:
 		var row: Dictionary = (rows.back() as Dictionary).duplicate()
 		row.erase("name")   # a new face: a name from worker_names
 
-		if int(t["funds_copper"]) < (_wages_paid_a_day(t) + _day_wage(row)) * int(gc.get("hire_days", 5)):
+		if int(t["funds_copper"]) < (growth.cash_a_day(t, true) + growth.cash_wage(row, true)) * int(gc.get("hire_days", 5)):
 			return
 
 		var rec: Dictionary = _hire(t, row)
@@ -904,7 +904,7 @@ func _settler_hire(t: Dictionary) -> void:
 	var row: Dictionary = (rows.back() as Dictionary).duplicate()
 	row.erase("name")   # a new face
 
-	if int(t["funds_copper"]) < (_wages_paid_a_day(t) + _day_wage(row)) * int(cfg.get("growth", {}).get("hire_days", 5)):
+	if int(t["funds_copper"]) < (growth.cash_a_day(t, true) + growth.cash_wage(row, true)) * int(cfg.get("growth", {}).get("hire_days", 5)):
 		return
 
 	var rec: Dictionary = _hire(t, row)
@@ -948,7 +948,7 @@ func _beds_free(t: Dictionary) -> int:
 # and the funds hold cfg[key].hire_days of wages.
 func _hire_trade(t: Dictionary, role: String, key: String) -> void:
 	var hc: Dictionary = cfg.get(key, {})
-	var ready: bool = not hc.is_empty() and not _has_role(t, role) and int(t.get("funds_copper", 0)) >= _wages_a_day(t) * int(hc.get("hire_days", 3)) and _larder_holds(t)
+	var ready: bool = not hc.is_empty() and not _has_role(t, role) and int(t.get("funds_copper", 0)) >= growth.cash_a_day(t) * int(hc.get("hire_days", 3)) and _larder_holds(t)
 
 	for w in hc.get("after_works", []):
 		ready = ready and (t.get("works", []) as Array).has(str(w))
@@ -1076,12 +1076,12 @@ func _hire_next(t: Dictionary, now: float) -> void:
 			_seek_sawmill(t)   # one tick in three (Lane A #2716: a seek tick is about 15 ms)
 
 	var guard: Dictionary = _hire_role(t, "guard") if _yard_done(t) and _role_count(t, "guard") < _guards_needed(t) \
-			and int(t.get("funds_copper", 0)) >= _wages_a_day(t) * int(cfg.get("guards", {}).get("hire_days", 3)) else {}
+			and int(t.get("funds_copper", 0)) >= growth.cash_a_day(t) * int(cfg.get("guards", {}).get("hire_days", 3)) else {}
 
 	_hire_trade(t, "hunter", "hunt")
 	_hire_trade(t, "butcher", "butcher")
 
-	if str(t.get("inn", {}).get("state", "")) == "built" and _role_count(t, "innkeeper") < _rows_of("innkeeper").size() and int(t.get("funds_copper", 0)) >= _wages_a_day(t):
+	if str(t.get("inn", {}).get("state", "")) == "built" and _role_count(t, "innkeeper") < _rows_of("innkeeper").size() and int(t.get("funds_copper", 0)) >= growth.cash_a_day(t):
 		var host: Dictionary = _hire_role(t, "innkeeper")   # the inn's keeper and helper, one at a time (inn_staff)
 
 		if not host.is_empty():
@@ -1158,7 +1158,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	# guards in the town yet).
 	for w in STATIONS + _trade_stations():   # and each trade shop's stations (works rows with "station"; Town_Trades_Design.md 3.2)
 		var wc: Dictionary = cfg.get("works", {}).get(w, {})
-		var ready: bool = t.get(str(wc.get("near", "blacksmith")), {}).has("yaw") and not t.has(w) and int(t.get("funds_copper", 0)) >= _wages_a_day(t) * int(wc.get("upgrade_days", 0)) \
+		var ready: bool = t.get(str(wc.get("near", "blacksmith")), {}).has("yaw") and not t.has(w) and int(t.get("funds_copper", 0)) >= growth.cash_a_day(t) * int(wc.get("upgrade_days", 0)) \
 			and (int(wc.get("upgrade_days", 0)) == 0 or _upgrade_ok(t))   # an upgrade stage: money, staff and guards first
 
 		for need in wc.get("after_works", ["blacksmith"]):
@@ -1230,7 +1230,7 @@ func _trades_move_in(t: Dictionary) -> void:
 	for w in _trade_works():
 		var row: Dictionary = cfg["works"][w].get("staff", {})
 
-		if row.is_empty() or str(t.get(w, {}).get("state", "")) != "built" or int(t.get("funds_copper", 0)) < _wages_a_day(t) * int(row.get("hire_days", 3)) \
+		if row.is_empty() or str(t.get(w, {}).get("state", "")) != "built" or int(t.get("funds_copper", 0)) < growth.cash_a_day(t) * int(row.get("hire_days", 3)) \
 				or (t["staff"] as Array).any(func(id): return str(staff.get(str(id), {}).get("shop", "")) == w):
 			continue
 
@@ -6444,7 +6444,7 @@ func _houses_step(t: Dictionary, placed: bool) -> void:
 
 	var pair: Array = family.next_household(t, homeless)   # the senior couple with no house, else the senior single (no strangers paired)
 
-	if pair.is_empty() or homes.size() >= growth.houses_max(t) or int(t["funds_copper"]) < _wages_a_day(t) * int(hc.get("funds_days", 5)):
+	if pair.is_empty() or homes.size() >= growth.houses_max(t) or int(t["funds_copper"]) < growth.cash_a_day(t) * int(hc.get("funds_days", 5)):
 		return
 
 	var first: Dictionary = staff.get(pair[0], {})
