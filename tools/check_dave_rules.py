@@ -2205,9 +2205,9 @@ def town_build_order():
     if "farmhouse" in works:   # the farmstead (T3c, T3e): the farmhouse, its barn, then the fence and root cellar
         ladder = ladder and listed.get("farm", int(farm["prio"])) < int(works["farmhouse"]["prio"]) < int(works["barn"]["prio"]) < int(farm["farmstead"]["prio"])
     src = (ROOT / "src/stream/server_town.gd").read_text(encoding="utf-8")
-    early = data("data/npcs/town.json")["works"]
+    early = works
     skip = bool(early["blacksmith"].get("early")) and bool(early["smelter"].get("early")) and not early["blacksmith"].get("near_lot") and '.get("early", false)):\n\t\treturn false' in src   # no yard road wait either (Lane A 8cc822eb)
-    check("R-NPC-TOWN-BUILD-ORDER", ladder and skip and "_works_prio(t, job)" in src, f"smithy and smelter first after the centre (Dave 26 Dec 2026, by day 2; they skip the roads hold and the warehouse lot), wagon, hall, inn, sawmill, warehouse, gatherer's shop, smithy shop, kiln, pavilion, iron tier, other trade shops, temple, job board ({p})")
+    check("R-NPC-TOWN-BUILD-ORDER", ladder and skip and "_works_prio(t, job)" in src, f"smithy and smelter first after the centre (Dave 26 Dec 2026, by day 2; they skip the 100-log hold and the warehouse lot), wagon, hall, inn, sawmill, warehouse, gatherer's shop, smithy shop, kiln, pavilion, iron tier, other trade shops, temple, job board ({p})")
 
 
 def town_stores():
