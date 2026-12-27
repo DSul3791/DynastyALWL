@@ -258,3 +258,42 @@ static func _clear_of(p: Vector2, r: float, pts: Array) -> bool:
 			return false
 
 	return true
+
+
+# Once the main roads are planned (plan_next_road), Pax keeps the hall site clear of them (Lane A c0599170, 2ac87e11: the site lay on Mountain
+# Rd's way, 4.8 m off; Dave 27 Dec 2026: "Pax should choose the town hall location"): a site within roads.hall_clear_m of a road piece moves
+# round the founding stone at the same distance, 15 degrees a step, to the nearest spot that clear of every road piece. Not once the hall's
+# blueprint is laid. The ring paths round the centre do not count (they stand at its edge).
+static func hall_clear(town, t: Dictionary) -> void:
+	if not t.has("centre") or not (t["centre"] as Dictionary).has("hall_site") or str((t.get("town_hall", {}) if t.get("town_hall") is Dictionary else {}).get("state", "site")) != "site":
+		return
+
+	var r: float = float(town.cfg.get("roads", {}).get("hall_clear_m", 20.0))
+	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+	var site: Vector2 = Vector2(float(t["centre"]["hall_site"][0]), float(t["centre"]["hall_site"][1]))
+
+	if _off_roads(t, site, r):
+		return
+
+	var far: float = site.distance_to(stone)
+	var base: float = (site - stone).angle()
+
+	for step in range(1, 13):
+		for sgn in [1.0, -1.0]:
+			var at: Vector2 = stone + Vector2.from_angle(base + sgn * deg_to_rad(15.0 * step)) * far
+
+			if _off_roads(t, at, r):
+				t["centre"]["hall_site"] = [snappedf(at.x, 0.1), snappedf(at.y, 0.1)]
+				_repair_hall(town, t)   # t.hall and the staff's homes follow the site (logged)
+				return
+
+	town._log(t, "Pax: no hall site %d m clear of the roads; the hall stays at %d, %d" % [int(r), int(site.x), int(site.y)])
+
+
+static func _off_roads(t: Dictionary, p: Vector2, r: float) -> bool:
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) == "road" and job.has("a") and job.has("b"):
+			if Geometry2D.get_closest_point_to_segment(p, Vector2(float(job["a"][0]), float(job["a"][1])), Vector2(float(job["b"][0]), float(job["b"][1]))).distance_to(p) < r:
+				return false
+
+	return true

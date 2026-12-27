@@ -4303,7 +4303,7 @@ func plan_next_road(t: Dictionary) -> bool:
 
 		_mark_beyond(t)
 
-	t.erase("roads_todo")
+	t.erase("roads_todo"); TownLots.hall_clear(self, t)   # the hall site off every main road (Lane A 2ac87e11)
 	_log(t, "Pax: main roads %s" % ", ".join((t["roads"] as Array).map(func(r): return "%s (%d points)" % [r["name"], (r["points"] as Array).size()])))
 	plan_logging(t)
 	return true
@@ -6199,7 +6199,7 @@ func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
 		var hall: Vector2 = Vector2(float(t["centre"]["hall_site"][0]), float(t["centre"]["hall_site"][1]))
 
 		for back in wc.get("spots_m", [0.0, 6.0, 12.0]):
-			mids.append(hall + mdir * float(back))
+			mids.append(hall + ((hall - stone).normalized() if hall.distance_to(stone) > 1.0 else mdir) * float(back))   # out from the stone, past the site (it can move off a road)
 	elif wc.has("near_farm"):
 		_farm_house_spots(t, wc, mids, yaws)   # the farmhouse beside the town's field (T3c)
 	else:
