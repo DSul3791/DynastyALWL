@@ -179,8 +179,8 @@ static func fetch_size(town, mode: String, need: int, sites: int, carry: int) ->
 # --- Goods kept for the next builds (coordinator pick 27 Dec 2026, Lane A 7-day run 702c4c02: Tom sold about 100 lumber a day, most of the
 # town's income, while the hall and the inn each need about 7,000 lumber, 20,000 copper nails and 432 stone) ---
 
-# How many of `item` the town keeps off every sale (Tom's yard sale, the Store Master's shelf) for its next builds: what the open build orders'
-# sites still need (ServerTown._builds_need, quota.next_builds orders) plus the full cost of the next keep.next_works works on the town list
+# How many of `item` the town keeps off every sale (Tom's yard sale, the Store Master's shelf) for its next builds: what every open build order's
+# sites still need (site, sites, waiting) plus the full cost of the next keep.next_works works on the town list
 # that have no build order and do not stand yet (their plan pieces' blueprint costs, or their one blueprint). Worked out once a game day
 # (t.build_keep). 0 for a good no build needs, so the rest still sells.
 static func build_keep(town, t: Dictionary, item: String) -> int:
@@ -272,3 +272,13 @@ static func _add(town, t: Dictionary, out: Dictionary, item: String, n: int) -> 
 	for k in raw:
 		if str(k) != item:
 			out[str(k)] = int(out.get(str(k), 0)) + int(raw[k])
+
+
+# The share of a good's sale lot Tom sells today (coordinator pick 27 Dec 2026: the sawmill's lumber over the builds' keep and the food over
+# the larder's keep are the town's income). `part` is the month's share (ServerTown._sell_part: 10 to 20 percent once the smithy and the
+# sawmill stand), which kept stock back for the town's own works. A good the builds keep (build_keep) or a larder food is already kept by
+# its own count, so what is over it sells in full; any other good keeps the month's share.
+static func sell_share(town, t: Dictionary, item: String, part: float) -> float:
+	var store: Dictionary = town.cfg.get("farm", {}).get("food_store", {})
+	var food: bool = (town.cfg.get("forage", {}).get("foods", []) as Array).has(item) or (store.get("foods", []) as Array).has(item)
+	return 1.0 if food or build_keep(town, t, item) > 0 else part

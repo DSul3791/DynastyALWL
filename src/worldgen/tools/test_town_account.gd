@@ -164,5 +164,10 @@ func _init() -> void:
 	t.erase("build_keep")
 	check(TownScript.StoreMaster.build_keep(town, t, "lumber") == 36, "the hall stands: only the open order's sites are kept (%d)" % TownScript.StoreMaster.build_keep(town, t, "lumber"))
 
+	# The town's income (coordinator 27 Dec 2026): over its keep, a build good or a larder food sells in full; any other good keeps the month's share.
+	var berry: String = "carrot"   # a farm store food (the forage block was taken out above)
+	check(TownScript.StoreMaster.sell_share(town, t, "lumber", 0.1) == 1.0 and TownScript.StoreMaster.sell_share(town, t, "flint", 0.1) == 0.1 and TownScript.StoreMaster.sell_share(town, t, berry, 0.2) == 1.0,
+		"lumber over the builds' keep and %s over the larder's sell in full; flint keeps the month's share" % berry)
+
 	print("test_town_account: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
