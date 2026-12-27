@@ -47,7 +47,7 @@ func day(t: Dictionary) -> void:
 
 # Tom hires the keeper once the temple stands (one row; the funds hold a day of wages).
 func hire(t: Dictionary) -> void:
-	if str(t.get("temple", {}).get("state", "")) != "built" or town._has_role(t, "temple_keeper") or int(t.get("funds_copper", 0)) < town._wages_a_day(t):
+	if str(t.get("temple", {}).get("state", "")) != "built" or town._has_role(t, "temple_keeper") or int(t.get("funds_copper", 0)) < town.growth.cash_a_day(t):
 		return
 
 	var rec: Dictionary = town._hire_role(t, "temple_keeper")

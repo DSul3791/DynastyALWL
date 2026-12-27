@@ -109,4 +109,18 @@ func _init() -> void:
 	check(town._larder_holds(t), "no forage block: no larder check")
 
 	print("test_town_account: %d failures" % failures)
+	# The funds checks count the coin that leaves the funds (town growth step 6, 27 Dec 2026): an account wage is credit, so it counts
+	# pay.account_cash_share of the wage; a tradesperson's purse wage counts in full.
+	var share: float = float(town.cfg["pay"].get("account_cash_share", 0.25))
+	town.staff["ac_h"] = {"id": "ac_h", "town": "ac", "name": "Rhun", "role": "hunter", "wage_copper": 40}
+	t["staff"] = ["ac_w", "ac_m", "ac_h"]
+	var cash: int = town.growth.cash_a_day(t)
+	check(cash == 2 * ceili(20.0 * share) + 40 and cash < town._wages_a_day(t), "the day's coin: two account wages at %.2f and the hunter's purse wage (%d of %d wages)" % [share, cash, town._wages_a_day(t)])
+	town.cfg["expand"]["stages"][1] = {"name": "hamlet", "radius_m": 300.0}   # no residents, buildings or works needed: only the funds and Tom's gate
+	t["funds_copper"] = cash * int(town.cfg["expand"].get("upgrade_days", 3))
+	var at_cash: String = town.growth.short_of(t)
+	t["funds_copper"] -= 1
+	check(not at_cash.contains("days of wages") and town.growth.short_of(t).contains("days of wages"), "the stage's funds check holds upgrade_days of that coin, not of the wages (%s; one less: %s)" % [at_cash, town.growth.short_of(t)])
+	check(town.growth.cash_wage(town.staff["ac_w"], true) == ceili(float(town._day_wage(town.staff["ac_w"])) * share), "a growth hire counts the wage as paid, at the share")
+
 	quit(1 if failures > 0 else 0)

@@ -42,7 +42,7 @@ static func till(town, npc_id: String) -> int:
 	if t.is_empty():
 		return 0
 
-	return maxi(int(t.get("funds_copper", 0)) - town._wages_a_day(t) * int(town.cfg.get("works", {}).get("warehouse", {}).get("buy_reserve_days", 3)), 0)
+	return maxi(int(t.get("funds_copper", 0)) - town.growth.cash_a_day(t) * int(town.cfg.get("works", {}).get("warehouse", {}).get("buy_reserve_days", 3)), 0)
 
 
 static func bought(town, npc_id: String, item: String, n: int, copper: int) -> void:

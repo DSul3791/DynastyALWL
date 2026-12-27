@@ -32,6 +32,26 @@ func _sc() -> Dictionary:
 
 # --- 1. Stages ---
 
+# The coin the town pays out a day for its staff (the funds checks: hires, houses, the stage). A wage on the town account (pay.account, Dave
+# 24 Dec 2026) is credit, not coin: only its cash-outs leave the funds, so it counts pay.account_cash_share of the day's wage (Lane A runs:
+# the cash-outs were about 20 percent of the account wages in the first days, 4 percent over 40 days; thread pick 0.25). Any other wage
+# (a tradesperson's purse, pay.account off) counts in full. Before this, every check counted the full wages, so the checks rose with each
+# hire while the funds did not drop: the houses (5 days) and the hires stopped once the inn stood and the innkeeper and guards came.
+# paid: the wage as paid (_day_wage: base and pieces on output), as the growth hires counted it; else wage_copper (as _wages_a_day).
+func cash_wage(rec: Dictionary, paid: bool = false) -> int:
+	var wage: int = town._day_wage(rec) if paid else int(rec.get("wage_copper", 0))
+	return ceili(float(wage) * float(town.cfg.get("pay", {}).get("account_cash_share", 0.25))) if town._on_account(rec) else wage
+
+
+func cash_a_day(t: Dictionary, paid: bool = false) -> int:
+	var n: int = 0
+
+	for id in t.get("staff", []):
+		n += cash_wage(town.staff.get(str(id), {}), paid)
+
+	return n
+
+
 func stage_name(t: Dictionary) -> String:
 	var stages: Array = _ec().get("stages", [])
 	var k: int = int(t.get("stage", 0))
@@ -104,7 +124,7 @@ func short_of(t: Dictionary) -> String:
 		if not (t.get("works", []) as Array).has(str(w)):
 			return "%s needs %s" % [name, str(town.cfg.get("works", {}).get(str(w), {}).get("name", w))]
 
-	if int(t.get("funds_copper", 0)) < town._wages_a_day(t) * int(_ec().get("upgrade_days", 3)):
+	if int(t.get("funds_copper", 0)) < cash_a_day(t) * int(_ec().get("upgrade_days", 3)):
 		return "%s needs %d days of wages in the funds" % [name, int(_ec().get("upgrade_days", 3))]
 
 	if not town._upgrade_ok(t):
