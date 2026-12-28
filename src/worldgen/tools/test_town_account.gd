@@ -337,7 +337,7 @@ func _init() -> void:
 		"roads": [{"to": "fresh", "name": "River Rd", "points": [[0.0, 0.0], [25.0, 0.0], [50.0, 0.0]]}],
 		"jobs": [{"id": "en_yard1", "kind": "yard", "state": "done"}, {"id": "en_fresh_1", "kind": "road", "state": "done", "after": [], "workers": []}]}
 	check(town._mountain_road(en).is_empty() and not town._plan_road(en, "mountain"), "rock_none: no miners' road and no Mountain Rd (review of the rock reach fix)")
-	check(EarlyMining.hire_ok(town, en) and int(en["early_mining"]["orders"]) == 2, "rock_none, no high ground, River Rd done: Tom may still hire the early crew (%s)" % str(en.get("early_mining")))
+	check(EarlyMining.hire_ok(town, en) and int(en["early_mining"]["orders"]) == 2, "rock_none (water before the high ground), River Rd done: Tom may still hire the early crew (%s)" % str(en.get("early_mining")))
 	em["places"] = {"mountain": [0.0, 600.0, 600.0]}
 	check(EarlyMining.hire_ok(town, em) == EarlyMining.ready(town, em), "with a Mountain Rd before the harvest: hire_ok is the early crew test")
 
