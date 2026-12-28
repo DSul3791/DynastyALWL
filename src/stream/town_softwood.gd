@@ -137,6 +137,12 @@ static func _spoke(town, t: Dictionary, lack: int) -> bool:
 	var sc: Dictionary = _cfg(town)
 	var hs: Array = heads(town, t)
 	var sw: Dictionary = t["softwood"]
+
+	if float(sw.get("spoke_m", 150.0)) != float(sc.get("spoke_m", 150.0)):   # a save from another spoke length (none saved: the old 150 m) (review 0e4cbcf0: 150 m -> 50 m): the rings start again
+		sw["next"] = 0
+		sw.erase("none")
+
+	sw["spoke_m"] = float(sc.get("spoke_m", 150.0))
 	var k: int = int(sw.get("next", 0))
 
 	if k >= hs.size() * int(sc.get("rings", 3)):

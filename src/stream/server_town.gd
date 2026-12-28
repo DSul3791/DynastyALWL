@@ -1256,10 +1256,10 @@ func _trades_move_in(t: Dictionary) -> void:
 
 
 # Tom's offers with the moved vendors' shops (the town's own) left out while an outside seller offers the item (Town_Trades_Design.md 3.3;
-# Dave 20 Dec 2026: the 20% share from outside sellers). No outside seller (the flour only Marga stocked): hers stay, so the baker is not stuck.
+# Dave 20 Dec 2026: the 20% share from outside sellers). No outside seller (the flour only Marga stocked): hers stay, so the baker is not stuck. Only sellers at the vendors' camp (TownMoney.at_camp).
 func _outside_first(offers: Array) -> Array:
-	var outside: Array = offers.filter(func(o): return not staff.has(str(o[0])))
-	return outside if not outside.is_empty() else offers
+	var outside: Array = offers.filter(func(o): return not staff.has(str(o[0])) and preload("res://src/stream/town_money.gd").at_camp(self, str(o[0])))   # a seller Tom stands at (no buy from afar: Skritch)
+	return outside if not outside.is_empty() else offers.filter(func(o): return preload("res://src/stream/town_money.gd").at_camp(self, str(o[0])))
 
 
 # The trade shops' stations (works rows with "station", near their shop), placed and built like the smith's (_place_beside).
