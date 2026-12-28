@@ -301,7 +301,7 @@ static func walks_round(town, t: Dictionary, rec: Dictionary) -> bool:
 static func buy_ahead(town, t: Dictionary) -> int:
 	var kc: Dictionary = town.cfg.get("keep", {})
 	var ores: Array = kc.get("buy_ahead", [])
-	var bought: int = 0
+	var ahead_n: int = 0
 
 	if ores.is_empty() or town.trade == null or town.items == null:
 		return 0
@@ -364,10 +364,10 @@ static func buy_ahead(town, t: Dictionary) -> int:
 
 		if got > 0:
 			t["store"] = store
-			bought += got
+			ahead_n += got
 			town._log(t, "Tom bought %d %s ahead for the next builds' %s; funds %d copper" % [got, ore, str(ingot).replace("_", " ") + "s", int(t["funds_copper"])])
 
-	if bought > 0:
+	if ahead_n > 0:
 		town._dirty = true
 
-	return bought
+	return ahead_n
