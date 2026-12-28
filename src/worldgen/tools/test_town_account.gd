@@ -277,7 +277,7 @@ func _init() -> void:
 	check(not EarlyMining.ready(town, em), "no yard yet: no early crew (their goods go to the yard)")
 
 	# The river bank first (Lane A 5b93b701: River Rd gave stone and flint, no ore): bank orders on a line square to River Rd's last leg,
-	# bank_back_m on the town side of the fresh water spot, out on both sides by turns, ahead of the River Rd pieces; River Rd from its river end.
+	# through River Rd's dry end, out on both sides by turns, ahead of the River Rd pieces; River Rd from its river end.
 	town.cfg["early_mining"] = {"on": true, "miners": 2, "pieces": 40, "bank_pieces": 4, "bank_piece_m": 40.0, "bank_back_m": 10.0}
 	var eb: Dictionary = {"id": "eb", "name": "Brook", "staff": [], "funds_copper": 0, "log": [], "hall": null, "x": 0.0, "z": 0.0, "works": [],
 		"places": {"fresh": [70.0, 0.0, 70.0]}, "roads": [{"to": "fresh", "name": "River Rd", "points": [[0.0, 0.0], [25.0, 0.0], [50.0, 0.0]]}],
@@ -291,9 +291,9 @@ func _init() -> void:
 	var bank1: Dictionary = eb_jobs.get("eb_bankmine1", {})
 	var bank2: Dictionary = eb_jobs.get("eb_bankmine2", {})
 	var bank3: Dictionary = eb_jobs.get("eb_bankmine3", {})
-	check(not bank1.is_empty() and Vector2(float(bank1["a"][0]), float(bank1["a"][1])).is_equal_approx(Vector2(60.0, 0.0)) and Vector2(float(bank1["b"][0]), float(bank1["b"][1])).is_equal_approx(Vector2(60.0, 40.0))
-		and Vector2(float(bank2["b"][0]), float(bank2["b"][1])).is_equal_approx(Vector2(60.0, -40.0)) and Vector2(float(bank3["a"][0]), float(bank3["a"][1])).is_equal_approx(Vector2(60.0, 40.0)),
-		"the bank pieces run square to River Rd, 10 m on the town side of the water, out on both sides by turns (%s %s)" % [str(bank1.get("a")), str(bank1.get("b"))])
+	check(not bank1.is_empty() and Vector2(float(bank1["a"][0]), float(bank1["a"][1])).is_equal_approx(Vector2(50.0, 0.0)) and Vector2(float(bank1["b"][0]), float(bank1["b"][1])).is_equal_approx(Vector2(50.0, 40.0))
+		and Vector2(float(bank2["b"][0]), float(bank2["b"][1])).is_equal_approx(Vector2(50.0, -40.0)) and Vector2(float(bank3["a"][0]), float(bank3["a"][1])).is_equal_approx(Vector2(50.0, 40.0)),
+		"the bank pieces run square to River Rd through its dry end (Lane A 656d3011: a start in the river was never reached), out on both sides by turns (%s %s)" % [str(bank1.get("a")), str(bank1.get("b"))])
 	check(bool(bank1.get("early", false)) and (bank1["after"] as Array).has("eb_fresh_2") and (bank1["after"] as Array).has("eb_yard1") and not town._waits_for_roads(eb, bank1),
 		"a bank order is an early order after River Rd's last piece and the yard")
 	check(int(bank1["prio"]) < int(bank3["prio"]) and int(bank3["prio"]) < int(eb_jobs["eb_freshmine2"]["prio"]) and int(eb_jobs["eb_freshmine2"]["prio"]) < int(eb_jobs["eb_freshmine1"]["prio"]),
