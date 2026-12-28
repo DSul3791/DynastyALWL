@@ -3776,12 +3776,12 @@ func _broke_crew(rec: Dictionary) -> bool:
 # town feeds and beds its people, and the part he cannot cover is the town's cost (t.town_cost). Cash-out (D1): a staff member whose
 # account holds pay.cashout_min and whose purse is below pay.shop_min asks Tom for coin to buy what the town does not sell; Tom pays up to
 # one day's wage a day, only from the funds above the tools reserve, the largest account first. No interest (Q6). Tradespeople keep their
-# purse and overdraft (TownTrades); the foragers on a wage (gatherers with no shop) are on the account. Wages owed from #3064 (owed_copper) move onto the account. The coin box now gets coin from sales and
+# purse and overdraft (TownTrades) for trade sales and buys, but a wage goes onto the account (MONEY_MODEL.md s7); the foragers on a wage (gatherers with no shop) are on the account. Wages owed from #3064 (owed_copper) move onto the account. The coin box now gets coin from sales and
 # pays only outside buys and cash-outs. ---
 
 func _on_account(rec: Dictionary) -> bool:
 	var yard_hand: bool = str(rec.get("role", "")) == "gatherer" and not rec.has("vendor") and not rec.has("shop")   # a forager on a wage, not the shop's tradesperson
-	return bool(cfg.get("pay", {}).get("account", false)) and not rec.is_empty() and (yard_hand or not TownTrades.is_trade(self, rec))
+	return bool(cfg.get("pay", {}).get("account", false)) and not rec.is_empty() and (yard_hand or not TownTrades.is_trade(self, rec) or _wage_due(rec) > 0)   # a tradesperson on a wage too (TOWN_PLAN_REVIEW: one money path); the farmer (no wage) keeps his purse
 
 
 # The day's wage onto the account, then the day's meals and the bed off it.
