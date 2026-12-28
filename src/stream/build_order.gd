@@ -229,11 +229,16 @@ static func pick_crews(town, t: Dictionary) -> void:
 	var on: bool = bool(bc.get("on", true)) and river_done(town, t)
 	var today: int = town._day(now)
 	var cands: Array = []
+	var bridges: Array = []
 
 	for j in t.get("jobs", []):
 		j.erase("crew_now")
 		j.erase("crew_n")
 		var kind: String = str(j.get("kind", ""))
+
+		if on and bool(j.get("bridge", false)) and str(j.get("state", "")) != "done" and not town._waits_for_roads(t, j) and (j.get("after", []) as Array).all(func(id): return town._done(t, str(id))):
+			bridges.append(j)   # a main road's bridge: its own crew, past the budget (Lane A 8644956e: Mountain Rd's bridge took d4-d7 and held the road)
+			continue
 
 		if not on or not kind in ["lot", "build", "yard"] or str(j.get("state", "")) == "done" or j.has("pad_of") or bool(j.get("bridge", false)):
 			continue
@@ -263,10 +268,17 @@ static func pick_crews(town, t: Dictionary) -> void:
 	for id in t.get("staff", []):
 		hands += int(str(town.staff.get(str(id), {}).get("role", "")) == "worker")
 
-	var budget: int = hands - ceili(float(hands) * float(bc.get("road_share", 0.5))) if town._road_stage(t) == "mountain" else 999   # the road crew stays on Mountain Rd (Lane A 5b93b701: 6 workers, crews of 4 and 2, the road stood d3-d7)
+	var saw_up: bool = town._done(t, "%s_sawmill" % str(t.get("id", ""))) and _has_job(t, "%s_sawmill" % str(t.get("id", "")))   # the sawmill stands: the hall lot gets more hands (Lane A 8644956e: 215 of 224 patches in 5 days with 3)
+	var share: float = float(bc.get("road_share_after_saw", bc.get("road_share", 0.5))) if saw_up else float(bc.get("road_share", 0.5))
+	var budget: int = hands - ceili(float(hands) * share) if town._road_stage(t) == "mountain" else 999   # the road crew stays on Mountain Rd (Lane A 5b93b701: 6 workers, crews of 4 and 2, the road stood d3-d7)
+
+	for j in bridges:
+		j["crew_now"] = true
+		j["crew_n"] = int(bc.get("bridge_crew", 4))
 
 	for j in cands.slice(0, n):
-		var size: int = int(bc.get("lot_crew" if str(j.get("kind", "")) in ["lot", "yard"] else "crew", bc.get("crew", 2)))
+		var lot_size: int = int(bc.get("lot_crew_after_saw", bc.get("lot_crew", 4))) if saw_up else int(bc.get("lot_crew", 4))
+		var size: int = lot_size if str(j.get("kind", "")) in ["lot", "yard"] else int(bc.get("crew", 2))
 		var take: int = mini(size, budget)
 
 		if take <= 0:
@@ -295,9 +307,18 @@ static func sleigh_want(town, t: Dictionary, out: Dictionary) -> void:
 			out[raw] = int(out.get(raw, 0)) + short * (town._twine_fibre() if item == "twine" else 1)
 
 
-# A crew candidate's rank: the yard 0, the build_crews.first works 1, the rest 2.
+# True when the board holds an order with this id.
+static func _has_job(t: Dictionary, id: String) -> bool:
+	for j in t.get("jobs", []):
+		if str(j.get("id", "")) == id:
+			return true
+
+	return false
+
+
+# A crew candidate's rank: the yard 0, the build_crews.first works by their place in it (1, 2, ...), the rest after them.
 static func _crew_rank(t: Dictionary, job: Dictionary, first: Array) -> int:
-	return 0 if str(job.get("kind", "")) == "yard" else (1 if first.has(works_of(t, job)) else 2)
+	return 0 if str(job.get("kind", "")) == "yard" else (first.find(works_of(t, job)) + 1 if first.has(works_of(t, job)) else first.size() + 1)
 
 
 # The works an order is for: its works key, else a lot order's id "<town>_<works>_lot<k>" (TownLots.level_lot); "" none.
