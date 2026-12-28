@@ -7845,16 +7845,18 @@ func _road_station(peer: int, inv, a: Vector3, b: Vector3, i: int, n: int, max_e
 # with no player, no hoe and no goal. `seg` is the crew's {"a", "b", "n"} (its "trees" and "chunks" are kept in it between stations).
 # One heavy thing a call (Lane A 19 Dec 2026: two trees and three ground edits in one station stopped the server up to 0.12 s): a tree felled,
 # or one ground edit. True when the station is done (nothing was left to fell or to edit), false when the crew comes back to it.
-func crew_road_station(seg: Dictionary, i: int) -> bool:
+# edits: ground edits this call at most. ROAD_EDITS or more is a player's whole station (NPC same rules, Dave 23 Dec 2026): a player's road
+# makes up to ROAD_EDITS edits a station and goes on, so the station is then done after its edits, with no call to look it over again.
+func crew_road_station(seg: Dictionary, i: int, edits: int = 1) -> bool:
 	var first_new: int = _next_id
 	var t: float = clampf(float(i) / float(maxi(int(seg["n"]) - 1, 1)), 0.0, 1.0)
 	_crew_road = true
-	var done: bool = _road_fell(seg, t, 1) == 0
+	var done: bool = _road_fell(seg, t, 1) == 0   # still one tree a call (Lane A 19 Dec 2026: trees and edits in one call stopped the server up to 0.12 s)
 	_crew_road = false
 
 	if done and i < int(seg["n"]):
 		_crew_quiet = true
-		done = _road_station(-1, null, seg["a"], seg["b"], i, int(seg["n"]), 1) == 0
+		done = _road_station(-1, null, seg["a"], seg["b"], i, int(seg["n"]), maxi(edits, 1)) == 0 or edits >= ROAD_EDITS
 		_crew_quiet = false
 
 	_road_fresh.append_array(range(first_new, _next_id))   # the new pieces go out with the road's quick sync, to the players near it

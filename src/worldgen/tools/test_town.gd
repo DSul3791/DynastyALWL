@@ -33,8 +33,11 @@ class FakeItems:
 
 	var station_done: bool = true   # false: a station that keeps needing work (the crew stops after station_tries)
 
-	func crew_road_station(_seg: Dictionary, _i: int) -> bool:
+	var last_edits: int = 0   # the edits a step the last crew_road_station call was given
+
+	func crew_road_station(_seg: Dictionary, _i: int, edits: int = 1) -> bool:
 		stations += 1
+		last_edits = edits
 		return station_done
 
 	var last_clear: Array = []   # [tool id, blows] of the last crew_clear_trees call
@@ -5005,6 +5008,7 @@ func _init() -> void:
 		_walk(again[0], again[1], w_ids)
 
 	check(fake.stations >= int(t2["jobs"][4]["n"]), "the road was built station by station (%d of %d)" % [fake.stations, int(t2["jobs"][4]["n"])])
+	check(fake.last_edits == int(again[0].cfg.get("road_edits_a_step", 1)), "a road step makes road_edits_a_step ground edits, a player's whole station (%d)" % fake.last_edits)
 	check(bool(t2["jobs"][4].get("done", false)) and bool(t2["jobs"][5].get("done", false)), "road and yard done")
 	var lot_levels: int = 0   # the town hall's lot is levelled once the yard is (town buildings from blueprints)
 	var lot_jobs: int = 0

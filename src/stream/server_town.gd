@@ -10481,7 +10481,7 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 		var seg: Dictionary = _seg(job, float(lanes[int(job["i"]) % lanes.size()]))
 		job["tries"] = int(job.get("tries", 0)) + 1
 
-		if not preload("res://src/stream/town_road_rocks.gd").busy(self, t, job, seg) and (bool(items.crew_road_station(seg, floori(float(job["i"]) / float(lanes.size())))) or int(job["tries"]) >= int(cfg.get("station_tries", 6))):   # a rock on the road first (R-NPC-TOWN-ROAD-CLEAR)
+		if not preload("res://src/stream/town_road_rocks.gd").busy(self, t, job, seg) and (bool(items.crew_road_station(seg, floori(float(job["i"]) / float(lanes.size())), int(cfg.get("road_edits_a_step", 1)))) or int(job["tries"]) >= int(cfg.get("station_tries", 6))):   # a rock on the road first (R-NPC-TOWN-ROAD-CLEAR)
 			job["i"] = int(job["i"]) + 1   # the station is done (one tree or one ground edit a step), or ground that will not take more: the next
 			job["tries"] = 0
 			_wear(t, job, float(cfg.get("tools", {}).get("uses_a_station", {}).get(str(job["kind"]), 0.0)))   # the hoe wears by the station, as a player's road (NPC same rules, Dave 23 Dec 2026)
