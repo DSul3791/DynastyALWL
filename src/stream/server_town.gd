@@ -4869,7 +4869,7 @@ func _drop_for(t: Dictionary, job: Dictionary) -> Dictionary:
 			best_d = dist
 			best = d
 
-	return best
+	return {} if t.has("yard") and at.distance_to(Vector2(float(t["yard"]["x"]), float(t["yard"]["z"]))) < best_d else best   # another area's site farther than the yard: the yard (Lane A 37bcd57a: the clay pit by the yard, the nearest site 380 m off)
 
 
 func _drop_of(t: Dictionary, id: int) -> Dictionary:
@@ -7168,7 +7168,9 @@ func _mine_road(t: Dictionary, f: Dictionary, key: String, near: Vector2, road_e
 			_order_ready((t["jobs"] as Array).back())
 
 	var k_last: int = (road["points"] as Array).size() - 1
-	_plan_drop(t, road, maxi(k_last - 3, 0), k_last, 100 + int(key.trim_prefix("mine")))
+
+	if not t.has("yard") or road_end.distance_to(Vector2(float(t["yard"]["x"]), float(t["yard"]["z"]))) > float(cfg.get("drops", {}).get("yard_near_m", 150.0)):   # a pit by the yard needs no site: its miners carry to the yard (Lane A 37bcd57a: the clay pit 60 m from the yard, "no level ground", then the sand pit's site 380 m off)
+		_plan_drop(t, road, maxi(k_last - 3, 0), k_last, 100 + int(key.trim_prefix("mine")))
 	return last_road
 
 

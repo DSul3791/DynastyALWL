@@ -264,6 +264,11 @@ static func pick_crews(town, t: Dictionary) -> void:
 		if int(j.get("blocked_day", -1)) >= today or not (j.get("after", []) as Array).all(func(id): return town._done(t, str(id))):
 			continue
 
+		if (bc.get("own_crew", {}) as Dictionary).has(w):   # a small job: its own hands past the budget and the two crews (Lane A 37bcd57a: the handcart, its iron in stock, and the farm's field lot, laid d1, had no hand in 7 days)
+			j["crew_now"] = true
+			j["crew_n"] = int(bc["own_crew"][w])
+			continue
+
 		cands.append(j)
 
 	var first: Array = bc.get("first", ["sawmill"])

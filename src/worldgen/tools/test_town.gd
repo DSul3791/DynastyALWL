@@ -2526,6 +2526,14 @@ func _test_pit() -> void:
 	town.staff = {"pt_m1": {"id": "pt_m1", "town": "pt", "role": "miner", "name": "Ada", "wage_copper": 20, "slot": 0}}
 	check(town._mine_kind(f) == "pit" and town._plan_pit(t, f), "a deposit is a pit: Pax lays it out (%s)" % str(t["log"].back()))
 	var layers: Array = t["jobs"].filter(func(j): return str(j["kind"]) == "pit")
+	check((t.get("drops", []) as Array).is_empty() and not str(t["log"]).contains("no level ground"), "a pit by the yard (under drops.yard_near_m): no drop-off site, its miners carry to the yard (Lane A 37bcd57a: the clay pit 60 m from the yard)")
+	t["drops"] = [{"id": 1, "area": 102, "x": 20500.0, "z": 5000.0}]
+	t["jobs"].append({"id": "pt_drop1", "kind": "drop", "state": "done"})
+	check(town._drop_for(t, layers[0]).is_empty(), "another area's site farther off than the yard: the yard (Lane A 37bcd57a: the nearest site 380 m off)")
+	t["drops"][0]["x"] = 20100.0
+	check(int(town._drop_for(t, layers[0]).get("id", 0)) == 1, "a site nearer than the yard: that site, as before")
+	t.erase("drops")
+	t["jobs"].pop_back()
 	check(layers.size() == 2 and int(layers[0]["nu"]) * int(layers[0]["nv"]) == 120 and int(layers[1]["nu"]) * int(layers[1]["nv"]) == 50,
 		"4 m deep: two layers of 2 m, the lower one cut back by the walls (%s)" % str(layers.map(func(j): return [j["nu"], j["nv"]])))
 	check(float(layers[0]["u0"]) < -15.0 and float(layers[1]["u0"]) > float(layers[0]["u0"]) + 6.0, "the ramp end reaches out and falls at 1 in 3")
@@ -7139,7 +7147,15 @@ func _test_build_crews() -> void:
 	mt["jobs"].append(mhall)
 	mt.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, mt)
-	check(bool(mhall.get("crew_now", false)) and not mt["jobs"][4].has("crew_now"), "the hall lot's crew comes before the handcart's, before the lot begins (Lane A 6bcd5350: no crew till d4, levelled d8)")
+	check(bool(mhall.get("crew_now", false)) and int(mhall.get("crew_n", 0)) >= 1, "the hall lot gets a crew before the lot begins (Lane A 6bcd5350: no crew till d4, levelled d8)")
+	check(bool(mt["jobs"][4].get("crew_now", false)) and int(mt["jobs"][4].get("crew_n", 0)) == int(town.cfg.get("build_crews", {}).get("own_crew", {}).get("handcart", 0)) and TownScript.BuildOrder.crew_wants(town, mt["jobs"][4]),
+		"and the handcart keeps its own hand past the budget (Lane A 37bcd57a: blueprinted d3, iron in stock, no hand in 7 days) (%s)" % str(mt["jobs"][4]))
+	var mfarm: Dictionary = {"id": "mt_farm_lot0", "kind": "lot", "prio": 480, "after": [], "workers": []}
+	mt["jobs"].append(mfarm)
+	mt.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, mt)
+	check(bool(mfarm.get("crew_now", false)) and int(mfarm.get("crew_n", 0)) >= 1 and not town._waits_for_roads(mt, mfarm) and bool(mhall.get("crew_now", false)),
+		"the farm's field lot gets its own hand too, and the hall lot keeps its crew (Lane A 37bcd57a: laid d1, no hand in 7 days) (%s)" % str(mfarm))
 	var m2pad: Dictionary = {"id": "m2_blacksmith_lot0", "kind": "lot", "pad_of": "blacksmith", "state": "open", "after": [], "workers": []}
 	var m2saw: Dictionary = {"id": "m2_sawmill", "kind": "build", "prio": 438, "state": "open", "after": [], "workers": []}
 	var m2hall: Dictionary = {"id": "m2_town_hall_lot0", "kind": "lot", "i": 40, "prio": 425, "state": "open", "after": [], "workers": []}
