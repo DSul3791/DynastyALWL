@@ -100,17 +100,20 @@ static func drive(town, t: Dictionary, job: Dictionary, cart: Vector3, dest: Vec
 		job["leg_to"] = to
 		job.erase("leg_held")
 
+	if c.is_empty():
+		return {"mps": float(town.cfg.get("works", {}).get("wagon", {}).get("drive_mps", 1.6))}   # no wagon_run block: as before
+
 	var rise: float = 0.0
 	var ground: String = ""
 	var ahead: Vector2 = here + (dest - here).normalized() * 4.0
 
-	if town.ground_height.is_valid() and here.distance_to(dest) > 4.0:
+	if "ground_height" in town and (town.ground_height as Callable).is_valid() and here.distance_to(dest) > 4.0:
 		rise = (float(town.ground_height.call(ahead.x, ahead.y)) - float(town.ground_height.call(here.x, here.y))) / 4.0
 
 	if town.items != null and "ground_material" in town.items and (town.items.ground_material as Callable).is_valid():
 		ground = str(town.items.ground_material.call(cart.x, cart.z))
 
-	var mps: float = pace(town, job, rise, ground) if not c.is_empty() else float(town.cfg.get("works", {}).get("wagon", {}).get("drive_mps", 1.6))
+	var mps: float = pace(town, job, rise, ground)
 	job["pace"] = snappedf(mps, 0.01)
 	return {"mps": mps}
 
