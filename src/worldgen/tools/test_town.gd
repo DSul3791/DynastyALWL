@@ -5388,15 +5388,19 @@ func _init() -> void:
 	check(not scan_town._claimable(st, cj), "no sleigh yet: nobody hauls")
 	var roadside: int = int(wet.piles.get(900, 0)) + int(wet.piles.get(901, 0))
 	var stones: int = int(wet.piles.get(800, 0))
-	# NPC same rules (Dave 23 Dec 2026: no free materials): the sleigh's sticks too (this fake has no twine: the sticks stand for the goods).
-	scan_town.cfg["hauling"]["sleigh_goods"] = [["stick", 12]]
+	# Same rules 6 (R-NPC-SAME-RULES): the builders build the Log sleigh at a yard site with a hammer, like a player; nothing is taken from afar.
+	wet.site_tries = 0
+	wet.site_takes_at = 1
 	scan_town._make_sleigh(st)
-	check(int(st.get("sleighs", 0)) == 0 and int(wet.piles.get(900, 0)) + int(wet.piles.get(901, 0)) == roadside, "no sticks in the yard: no sleigh yet, no log moved")
-	st.erase("sleigh_h")   # another hour
-	scan_town._yard_goods(st, "60", 12)
+	var sleigh_jobs: Array = (st["jobs"] as Array).filter(func(j): return str(j.get("works", "")) == "sleigh")
+	check(str(st.get("sleigh", {}).get("state", "")) == "build" and sleigh_jobs.size() == 1 and str(sleigh_jobs[0]["kind"]) == "build" and int(st.get("sleighs", 0)) == 0
+		and int(wet.piles.get(900, 0)) + int(wet.piles.get(901, 0)) == roadside and int(wet.piles.get(800, 0)) == stones, "Pax lays a Log sleigh site in the yard; one build order; no log moved from afar (%s)" % str(st.get("sleigh", {})))
 	scan_town._make_sleigh(st)
-	check(scan_town._yard_count(st, "stick") == 0, "the sleigh took the yard's 12 sticks (%d left)" % scan_town._yard_count(st, "stick"))
-	check(int(st.get("sleighs", 0)) == 1 and int(wet.piles.get(900, 0)) + int(wet.piles.get(901, 0)) == roadside - 4 and int(wet.piles.get(800, 0)) == stones, "the workers make a sleigh from 4 town logs, no stones (%d sleigh)" % int(st.get("sleighs", 0)))
+	check((st["jobs"] as Array).filter(func(j): return str(j.get("works", "")) == "sleigh").size() == 1, "the same hour: no second site")
+	check(int(scan_town.cfg.get("build_crews", {}).get("own_crew", {}).get("sleigh", 0)) >= 1 and str(scan_town.cfg["works"]["sleigh"]["bp"]) == "log_sleigh", "the sleigh site has its own hand (build_crews.own_crew) and the player's blueprint")
+	st["jobs"] = (st["jobs"] as Array).filter(func(j): return str(j.get("works", "")) != "sleigh")
+	st["sleigh"] = {"state": "built", "id": 777}
+	st["sleighs"] = 1   # as the build's finish counts it (_build_step: works "sleigh" stands)
 	check(scan_town._claimable(st, cj), "with the sleigh the haul order is open")
 	cj["workers"] = ["w1"]
 	var other_cart: Dictionary = cart_jobs[0]

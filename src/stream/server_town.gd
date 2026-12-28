@@ -5045,10 +5045,10 @@ func _extend_road(t: Dictionary, road: Dictionary, n: int) -> int:
 
 # Stage 7 (design plan "Hauling"): once the yard is ready, one haul order a logging piece, after that piece's logging: a worker drags the town's
 # log sleigh to the piece's roadside piles, loads hauling.load logs (a log sleigh holds 7, structures.json max_units) and lays them on the
-# yard's piles. No tool. The town's sleigh: the workers make one from hauling.sleigh_logs of the town's own logs (log sleigh: 4 logs; thread
-# pick, open to Dave: no trader sells a sleigh) and hauling.sleigh_goods (the player's 12 sticks and 8 twine, items.json log_sleigh) off the
-# yard and the piles by the fire, twine twisted from plant fibre (NPC same rules, Dave 23 Dec 2026: no free materials).
-# shortcut: the logs and goods are taken off their piles from afar; the sleigh is not drawn: the logs move with the hauler.
+# yard's piles. No tool. The town's sleigh: the builders build a Log sleigh site in the yard (works.sleigh, blueprint log_sleigh: 4 logs,
+# 12 sticks, 8 twine, hammer 1; no trader sells a sleigh) like a player, the goods carried from the yard and the fire piles, twine twisted
+# from plant fibre (NPC same rules, Dave 23 Dec 2026: no free materials).
+# shortcut: the sleigh is not drawn: the logs move with the hauler.
 func plan_carting(t: Dictionary) -> void:
 	t["carting"] = true
 	_add_carts(t, t["jobs"])
@@ -5080,59 +5080,25 @@ func _add_carts(t: Dictionary, logs: Array) -> void:
 		_log(t, "Pax: %d haul orders, the roadside log piles to the yard" % add.size())
 
 
-# The workers make the town's log sleigh (hauling.sleighs) from its own logs: the yard's piles first, then the roadside piles.
+# Pax lays the town's Log sleigh site in the yard (hauling.sleighs of them, one at a time); _build_step builds it, and t.sleighs counts it once it stands.
 func _make_sleigh(t: Dictionary) -> void:
 	var hc: Dictionary = cfg.get("hauling", {})
 
-	if int(t.get("sleighs", 0)) >= int(hc.get("sleighs", 1)) or items == null:
+	if int(t.get("sleighs", 0)) >= int(hc.get("sleighs", 1)) or items == null or not t.has("yard"):
 		return
 
 	if int(t.get("sleigh_h", -1)) >= floori(_now() / 3600.0):
 		return   # one try a game hour (Lane A 37bcd57a: once a day, it waited d4 to d5 for 12 sticks)
 
 	t["sleigh_h"] = floori(_now() / 3600.0)
-	var goods: Array = hc.get("sleigh_goods", [])   # NPC same rules (Dave 23 Dec 2026): the player's sticks and twine too, off the yard and the fire piles
 
-	for g in goods:
-		if _town_has(t, str(g[0])) < int(g[1]):
-			_log(t, "the log sleigh waits for %s" % str(g[0]))
-			return   # checked before any log is moved
+	if not (t.get("sleigh") is Dictionary) or str(t["sleigh"].get("state", "")) == "built":
+		t["sleigh"] = {"state": "site"}   # NPC same rules (R-NPC-SAME-RULES): a Log sleigh site in the yard, built with a hammer from the player's cost
+		_dirty = true
 
-	var need: int = int(hc.get("sleigh_logs", 4))
-	var have: Array = []   # [[pile id, logs on it]] the town's piles, the yard's first
-	var ids: Array = []
-	var yard: Dictionary = t.get("yard", {})
-
-	for kind in yard.get("pile_order", []):   # the yard's log piles only (its goods piles share the "piles" record)
-		ids.append(yard.get("piles", {}).get(kind, -1))
-
-	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) == "log":
-			ids.append_array((job.get("piles", {}) as Dictionary).values())
-
-	var took: int = 0
-
-	for id in ids:
-		if took >= need:
-			break
-
-		var got: Array = items.crew_pile_take(int(id), str(t["id"]), need - took)
-		took += int(got[1])
-		have.append(got)
-
-	if took < need:
-		for got in have:
-			if int(got[1]) > 0:
-				_yard_logs(t, int(got[0]), int(got[1]))   # not enough logs yet: they go to the yard and wait there
-
-		return
-
-	for g in goods:
-		_town_take(t, str(g[0]), int(g[1]))
-
-	t["sleighs"] = int(t.get("sleighs", 0)) + 1
-	_dirty = true
-	_log(t, "the workers made a %s from %d town logs" % [str(hc.get("sleigh", "log_sleigh")), need])
+	if str(t["sleigh"].get("state", "")) == "site" and _day(_now()) >= int(t["sleigh"].get("retry_day", 0)):
+		_place_in_yard(t, "sleigh")   # one spot a try; the builders carry its 4 logs, 12 sticks and 8 twine there (_build_step: hammer in hand)
+		_dirty = true
 
 
 static func _load_size(cargo: Dictionary) -> int:
@@ -5445,6 +5411,9 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 
 		if t.get(w) is Dictionary:
 			t[w]["state"] = "built"
+
+		if w == "sleigh":
+			t["sleighs"] = int(t.get("sleighs", 0)) + 1   # the Log sleigh stands in the yard: the haulers can use it
 
 		if not (job.get("left_out", []) as Array).is_empty() and t.get(w) is Dictionary:
 			t[w]["left_out"] = job["left_out"]   # sites still to fill when the town can get their goods (a later stage)
