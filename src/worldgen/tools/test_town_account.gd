@@ -64,6 +64,25 @@ class FoodTable:
 		return {"apple_summer": {"value": 7}, "blueberries": {"value": 4, "sell_lot": 250}}.get(item, {})
 
 
+class BudgetTrade:   # three vendors with these town budgets (copper)
+	var budgets: Dictionary = {"hob": 50, "durgrim": 480, "tobin": 50}
+
+	func town_budget(npc_id: String) -> int:
+		return int(budgets.get(npc_id, 0))
+
+
+class WorthItems:   # rows by number: 11 summer apples (7 each), 12 blueberries (4 a bowl of 250), 13 seeds (1 for 100)
+	var table: FoodTable = WorthTable.new()
+
+	func town_item_id(n: int) -> String:
+		return {11: "apple_summer", 12: "blueberries", 13: "flax_seeds"}.get(n, "")
+
+
+class WorthTable extends FoodTable:
+	func entry(item: String) -> Dictionary:
+		return {"flax_seeds": {"value": 1, "sell_lot": 100}}.get(item, super.entry(item))
+
+
 class FoodItems:   # the camp larder: pile 1 holds 500 summer apples (number 11), pile 2 3,000 blueberries (number 12)
 	var piles: Dictionary = {1: 500, 2: 3000}
 	var table: FoodTable = FoodTable.new()
@@ -472,6 +491,17 @@ func _init() -> void:
 	fi.piles = {1: 500, 2: 3000}
 	town.cfg["trades"]["food_sale_a_day"] = 0
 	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "trades.food_sale_a_day 0: no food sale")
+	# Tom's round: the vendors with the most coin for town goods first; the lot's most valued goods first (Lane B 7873c876: Hob took every
+	# lot whole at 1 copper a seed lot while Durgrim held 481 copper of the town's own buys).
+	var money_trade_was = town.trade
+	town.trade = BudgetTrade.new()
+	var order: Array = preload("res://src/stream/town_money.gd").buyer_order(town, ["hob", "durgrim", "tobin"])
+	check(order == ["durgrim", "hob", "tobin"], "the vendor with the most coin first; equal budgets keep the sell_to order (%s)" % str(order))
+	town.trade = money_trade_was
+	town.items = WorthItems.new()
+	var rows: Array = [["s", 13, 500, true], ["b", 12, 500, false, "camp"], ["a", 11, 5, false, "camp"]]
+	var by: Array = preload("res://src/stream/town_money.gd").by_worth(town, rows)
+	check(by.map(func(r): return int(r[1])) == [11, 12, 13] and is_same(by[0], rows[2]), "the lot by worth per item: apples, blueberries, seeds; the same row arrays (%s)" % str(by))
 	town.items = food_items_was
 
 	if food_cfg_was == null:
