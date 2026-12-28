@@ -364,6 +364,34 @@ func _init() -> void:
 	for k in ["wagon", "wagon2", "wagon3", "wagon_short", "more_wagon_day", "funds_copper"]:
 		t.erase(k)
 
+	# 4i. An idle wagon parks (L4c): nothing to haul for 5 days, its carter takes a worker's orders.
+	clock = 230.0 * DAY + 10.0 * H
+	var ij: Dictionary = {"id": "wr_wagon", "kind": "wagon", "name": "the wagon", "state": "working", "workers": ["wr_c"], "after": [], "cargo": {}}
+	t["jobs"].append(ij)
+	var crec: Dictionary = town.staff["wr_c"]
+	Run.note_idle(town, t, ij)
+	check(int(ij.get("idle_since", -1)) == 230 and not ij.has("parked"), "nothing to haul: idle from day 230")
+	clock += 4.0 * DAY
+	Run.note_idle(town, t, ij)
+	check(not ij.has("parked"), "4 days: not yet")
+	clock += DAY
+	Run.note_idle(town, t, ij)
+	check(bool(ij.get("parked", false)) and (ij["workers"] as Array).is_empty(), "5 days idle: it parks; the carter puts its order down")
+	check(Run.parked_skip(town, t, ij) and Run.parked_carter(town, t, crec), "parked: the order is passed over; its carter may take a worker's orders")
+	check(not Run.parked_carter(town, t, town.staff["wr_w1"]), "a worker: not by this rule")
+	t["wagon_supplies"] = [{"job": "x", "item": "lumber", "n": 10, "since": clock}]
+	check(not Run.parked_skip(town, t, ij) and not Run.parked_carter(town, t, crec), "supplies asked: the order is claimable again; he drives")
+	t.erase("wagon_supplies")
+	t["drops"][0]["held"] = {"12": 20}
+	check(not Run.parked_skip(town, t, ij), "goods at a drop-off site: claimable again")
+	Run.busy(ij)
+	check(not ij.has("parked") and not ij.has("idle_since"), "it fetches: no longer idle")
+	ij["cargo"] = {"12": 5}
+	Run.note_idle(town, t, ij)
+	check(not ij.has("idle_since"), "with cargo on board: not idle")
+	t["drops"][0].erase("held")
+	t["jobs"].erase(ij)
+
 	# 5. No wagon_run block: as before.
 	town.cfg.erase("wagon_run")
 	clock = 200.0 * DAY + 17.0 * H
@@ -384,6 +412,9 @@ func _init() -> void:
 	t["drops"][0]["held"] = {"12": 250}
 	Run.note_short(town, t, "copper_ore")
 	check(not t.has("wagon_short") and not Run.wants_wagon(town, t), "no wagon_run block: no short days")
+	var nj: Dictionary = {"id": "wr_wagon", "kind": "wagon", "workers": [], "cargo": {}, "idle_since": 1}
+	Run.note_idle(town, t, nj)
+	check(not nj.has("parked"), "no wagon_run block: never parks")
 
 	print("test_town_wagon_run: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)

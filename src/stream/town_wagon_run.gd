@@ -648,3 +648,63 @@ static func carter_due(t: Dictionary) -> String:
 			return keys[i]
 
 	return ""
+
+
+# An idle wagon parks (logistics L4c, plan 3.7.5): a wagon with no goods to haul (no drop-off site to fetch from, no cargo, no supplies) for
+# idle_days game days parks at the yard: its carter puts its order down and does a worker's orders. It is not sold. Goods to haul again
+# (a site to fetch from, supplies asked, the far sawmill's lumber up to its min_lumber): the order is claimable again and he drives it.
+# Called where the wagon stands at home with nothing to fetch (ServerTown._drive).
+static func note_idle(town, t: Dictionary, job: Dictionary) -> void:
+	if _c(town).is_empty() or bool(job.get("parked", false)) or not (job.get("cargo", {}) as Dictionary).is_empty() or job.has("supplies"):
+		return
+
+	var day: int = town._day(town._now())
+
+	if not job.has("idle_since"):
+		job["idle_since"] = day
+		town._dirty = true
+		return
+
+	if day - int(job["idle_since"]) < int(_c(town).get("idle_days", 5)):
+		return
+
+	job["parked"] = true
+	var by: Array = (job.get("workers", []) as Array).duplicate()
+	job["parked_by"] = by
+
+	for id in by:
+		town._put_down(t, job, str(id), "the wagon parks at the yard: nothing to haul for %d days" % int(_c(town).get("idle_days", 5)))
+
+	town._log(t, "%s parks at the yard: nothing to haul for %d days; its carter takes a worker's orders" % [str(job.get("name", "the wagon")), int(_c(town).get("idle_days", 5))])
+
+
+# The wagon has goods to haul again (ServerTown._drive found a site): no longer idle or parked.
+static func busy(job: Dictionary) -> void:
+	job.erase("idle_since")
+	job.erase("parked")
+	job.erase("parked_by")
+
+
+# True while `job` is a parked wagon order with still nothing to haul: take_order passes it over.
+static func parked_skip(town, t: Dictionary, job: Dictionary) -> bool:
+	return str(job.get("kind", "")) == "wagon" and bool(job.get("parked", false)) and not _haul_waits(town, t)
+
+
+# True when rec is the carter of a parked wagon with still nothing to haul: he may take a worker's orders.
+static func parked_carter(town, t: Dictionary, rec: Dictionary) -> bool:
+	if str(rec.get("role", "")) != "carter":
+		return false
+
+	for j in t.get("jobs", []):
+		if parked_skip(town, t, j) and (j.get("parked_by", []) as Array).has(str(rec["id"])):
+			return true
+
+	return false
+
+
+static func _haul_waits(town, t: Dictionary) -> bool:
+	if not town._drop_to_fetch(t).is_empty() or not (t.get("wagon_supplies", []) as Array).is_empty():
+		return true
+
+	var mr: Dictionary = town.cfg.get("works", {}).get("sawmill", {}).get("mill_run", {})
+	return not mr.is_empty() and int(t.get("sawmill", {}).get("lumber", 0)) >= int(mr.get("min_lumber", 60))
