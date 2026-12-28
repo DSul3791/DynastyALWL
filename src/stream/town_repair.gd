@@ -72,7 +72,7 @@ static func _repair_mountain(town, t: Dictionary) -> void:
 		return
 
 	var places: Dictionary = t.get("places", {})
-	var goal: String = "mountain" if places.has("mountain") else "rock"
+	var goal: String = "mountain" if places.has("mountain") and not t.has("rock_near") else "rock"
 	var near: float = float(town.cfg.get("roads", {}).get("step_m", 25.0)) * 3.0
 	var short: bool = false
 
@@ -118,7 +118,7 @@ static func _quarry_fix(town, t: Dictionary) -> void:
 	for r in t.get("roads", []):
 		var pts: Array = r.get("points", [])
 
-		var goal: String = "mountain" if places.has("mountain") else "rock"   # no high ground: the rock road goes to the boulders
+		var goal: String = "mountain" if places.has("mountain") and not t.has("rock_near") else "rock"   # no high ground: the rock road goes to the boulders
 
 		if str(r.get("to", "")) == "mountain" and places.has(goal) and pts.size() >= 2 \
 				and Vector2(float(pts.back()[0]), float(pts.back()[1])).distance_to(Vector2(float(places[goal][0]), float(places[goal][1]))) > near:
