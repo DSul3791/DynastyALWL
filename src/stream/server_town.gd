@@ -348,6 +348,7 @@ func _call_back(t: Dictionary, rec: Dictionary, job: Dictionary, today: int, now
 	var pos: Vector3 = npcs.npcs[str(rec["id"])]["pos"] if npcs != null and (npcs.npcs as Dictionary).has(str(rec["id"])) else Vector3.INF
 	var ws: Vector3 = work_spot(rec)   # before he puts it down
 	_put_down(t, job, str(rec["id"]), "Tom called %s back: no progress" % name)
+	job.erase("rock")   # the next hand looks for a rock again (the town thread, 28 Dec 2026: a call-back kept the rock he could not reach)
 	var spot: Vector3 = _job_point(job)
 	var rows: Array = t.get("checks", [])
 	rows.append([today, floori(fposmod(now, DAY_S) / 3600.0), jid, str(job.get("kind", "")), name, snappedf(spot.x, 1.0), snappedf(spot.z, 1.0), "no progress in an hour"])
@@ -9491,7 +9492,7 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 			HandSaw.buy_round(self, t)   # the sawyer's saw, in person (hand_saw.gd)
 			_at_stalls = false
-			_buy_for_builds(t, int(t.get("buy_reserve", 0)))
+			_buy_for_builds(t, int(t.get("buy_reserve", 0))); StoreMaster.buy_ahead(self, t)   # then the next builds' ore, ahead (Lane A 8644956e)
 			_buy_horse(t, int(t.get("buy_reserve", 0)))
 
 		left.pop_front()

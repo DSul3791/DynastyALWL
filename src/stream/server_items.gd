@@ -8126,8 +8126,11 @@ func crew_mine_find(seg: Dictionary, reach: float, tool_id: String) -> Dictionar
 	return {} if best < 0 else {"pos": _items[best]["pos"], "id": best}
 
 
-# The rock nearest the piece (seg["a"] to seg["b"]) within `reach` that the tool may break: its world id, -1 for none, -2 while the ground
-# round the piece is not laid out (crew_mine, crew_mine_find).
+const CREW_ROCK_WET_M := 0.7   # a town worker takes no rock under more water than this (he stands at the rock to strike it)
+
+
+# The rock nearest the piece (seg["a"] to seg["b"]) within `reach` that the tool may break and that is not under more than CREW_ROCK_WET_M
+# of water: its world id, -1 for none, -2 while the ground round the piece is not laid out (crew_mine, crew_mine_find).
 func _crew_rock(seg: Dictionary, reach: float, held: Dictionary) -> int:
 	var a: Vector2 = Vector2(seg["a"].x, seg["a"].z)
 	var b: Vector2 = Vector2(seg["b"].x, seg["b"].z)
@@ -8150,6 +8153,9 @@ func _crew_rock(seg: Dictionary, reach: float, held: Dictionary) -> int:
 
 		if bool(_items[id]["boulder"].get("ore_only", false)) and not _takes_ore_rock(_items[id]["boulder"], held):
 			continue   # a river iron rock his pick cannot take (a player's blow is refused there too)
+
+		if water_depth_at.is_valid() and float(water_depth_at.call(_items[id]["pos"])) > CREW_ROCK_WET_M:
+			continue   # too deep to stand at (Lane A 656d3011: a miner walked to a rock in the river and was called back, again and again)
 
 		var off: float = SurveyLine.offset(a, b, Vector2(_items[id]["pos"].x, _items[id]["pos"].z)).x
 

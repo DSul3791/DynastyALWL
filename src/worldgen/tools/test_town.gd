@@ -5842,6 +5842,15 @@ func _init() -> void:
 	smith_job["stock"].erase("charcoal")
 	scan_town._buy_for_builds(st, 0)
 	check(int(smith_job["stock"].get("copper_ore", 0)) == 5, "the bought ore counts: no second buy")
+	smith_job["stock"] = {}
+	var offers_was: Dictionary = mill_trade.item_offers
+	st["store"] = {"copper_ore": 5}   # bought ahead (StoreMaster.buy_ahead); no trader offers ore now
+	mill_trade.item_offers = {"copper_ingot": [["durgrim", "copper_ingot", 3, 1]]}
+	scan_town._buy_for_builds(st, 0)
+	check(int(smith_job["stock"].get("copper_ore", 0)) == 5 and int(smith_job["stock"].get("copper_ingot", 0)) == 0 and int(st["store"]["copper_ore"]) == 0,
+		"the ore Tom bought ahead goes to the smith's order, though no trader offers ore now (no ingots bought)")
+	st.erase("store")
+	mill_trade.item_offers = offers_was
 	smith_job["blocked_day"] = 7
 	scan_town._yard_goods(st, "41", 4)
 	check(not smith_job.has("blocked_day"), "ore reaches the yard: the waiting smith tries again at once")
