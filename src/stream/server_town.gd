@@ -45,7 +45,8 @@ const Smith := preload("res://src/stream/town_smith.gd")   # the blacksmith's ow
 const TownRepair := preload("res://src/stream/town_repair.gd")   # a saved town's one-time live repairs
 const BuildOrder := preload("res://src/stream/build_order.gd")   # the smithy sites and saved towns' build orders (R-NPC-TOWN-BUILD-ORDER)
 const HandSaw := preload("res://src/stream/hand_saw.gd")   # the early sawyer, lumber by hand in the yard (NPC_NEEDS_PLAN 3.13)
-const TownManager := preload("res://src/stream/town_manager.gd")   # Tom the manager's trade: sale round, yard lot, buys (R-NPC-JOB-SETS)
+const TownManager := preload("res://src/stream/town_manager.gd")
+const TownBoards := preload("res://src/stream/town_boards.gd")   # Hardwood boards by the town sawyer (R-NPC-SAME-RULES: the player recipes)   # Tom the manager's trade: sale round, yard lot, buys (R-NPC-JOB-SETS)
 const NpcSkills := preload("res://src/stream/npc_skills.gd")   # skills and attributes like a player's (NPC_NEEDS_PLAN N3)
 const TownRoute := preload("res://src/stream/town_route.gd")
 const CFG_PATH := "res://data/npcs/town.json"
@@ -3507,7 +3508,7 @@ func _wages_a_day(t: Dictionary) -> int:
 func _town_makes(t: Dictionary, item: String) -> bool:
 	var works: Array = t.get("works", [])
 
-	if _smith_makes(t, item) or (item == "charcoal" and works.has("kiln")):
+	if _smith_makes(t, item) or (item == "charcoal" and works.has("kiln")) or TownBoards.makes(self, t, item):   # boards by the town sawyer (town_boards.gd)
 		return true
 
 	var sm: Dictionary = _smelt_cfg(t, item)
@@ -6530,8 +6531,9 @@ func _saw_step(t: Dictionary, job: Dictionary) -> bool:
 		if int(job.get("lumber", 0)) > 0:
 			_yard_goods(t, str(items.town_item_number("lumber")), int(job["lumber"]))
 			job["lumber"] = 0
+		if int(job.get("boards", 0)) > 0: _yard_goods(t, str(items.town_item_number("hardwood_board")), int(job["boards"])); job["boards"] = 0
 
-		HandSaw.go_pile(self, t, job)   # softwood only (recipes.json Plank: log_spruce group; the mill took any log)
+		if not TownBoards.go_pile(self, t, job): HandSaw.go_pile(self, t, job)   # a hardwood log while the builds want boards, else softwood (recipes.json Plank: log_spruce group; the mill took any log)
 		_dirty = true
 		return false
 
@@ -6542,17 +6544,21 @@ func _saw_step(t: Dictionary, job: Dictionary) -> bool:
 		_dirty = true
 		return false
 
+	if int(job.get("log", 0)) > 0 and bool(job.get("hardwood", false)):   # hardwood logs: Hardwood boards (town_boards.gd)
+		job["boards"] = int(job.get("boards", 0)) + TownBoards.saw(self, t, int(job["log"]), "hardwood_board")
+		job["log"] = 0
+
 	if int(job.get("log", 0)) > 0:   # at the mill with the logs: sawn
 		job["lumber"] = int(job.get("lumber", 0)) + yield_n * int(job["log"])
 		t["lumber_sawn"] = int(t.get("lumber_sawn", 0)) + yield_n * int(job["log"])
 		job["log"] = 0
 
-	if int(job.get("lumber", 0)) > 0 and y.has("half_l"):
+	if int(job.get("lumber", 0)) + int(job.get("boards", 0)) > 0 and y.has("half_l"):
 		var g: Vector3 = _goods_spot(y, 0)
 		job["go"] = {"to": "goods", "at": [g.x, g.y, g.z]}
 		_dirty = true
 	else:
-		HandSaw.go_pile(self, t, job)   # softwood only (recipes.json Plank: log_spruce group; the mill took any log)
+		if not TownBoards.go_pile(self, t, job): HandSaw.go_pile(self, t, job)   # boards first while wanted, else softwood (recipes.json Plank: log_spruce group; the mill took any log)
 
 	return false
 

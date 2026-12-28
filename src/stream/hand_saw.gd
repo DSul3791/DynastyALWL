@@ -6,6 +6,9 @@ extends RefCounted
 # 6 lumber; a slower saw takes longer, saw_speed). Tom buys his saw at a vendor's stall with the town funds (give_saw); each log takes one use off it. When the mill
 # stands, his order moves there (the mill's step, no hand saw). Static funcs on the town (server_town.gd keeps the hooks).
 
+const Boards := preload("res://src/stream/town_boards.gd")   # Hardwood boards while the builds want them
+
+
 static func _cfg(town) -> Dictionary:
 	return town.cfg.get("works", {}).get("sawmill", {}).get("by_hand", {})
 
@@ -179,8 +182,9 @@ static func saw_step(town, t: Dictionary, job: Dictionary) -> bool:
 		if int(job.get("lumber", 0)) > 0:
 			town._yard_goods(t, str(town.items.town_item_number("lumber")), int(job["lumber"]))
 			job["lumber"] = 0
+		if int(job.get("boards", 0)) > 0: town._yard_goods(t, str(town.items.town_item_number("hardwood_board")), int(job["boards"])); job["boards"] = 0
 
-		go_pile(town, t, job)
+		_next_pile(town, t, job)
 		town._dirty = true
 		return false
 
@@ -219,24 +223,35 @@ static func saw_step(town, t: Dictionary, job: Dictionary) -> bool:
 		saw["uses"] = float(saw["uses"]) - 1.0
 		job["cuts"] = 0
 		job["log"] = int(job["log"]) - 1
-		var made: int = int(town.cfg.get("works", {}).get("sawmill", {}).get("lumber_a_log", 6))
-		job["lumber"] = int(job.get("lumber", 0)) + made
-		t["lumber_sawn"] = int(t.get("lumber_sawn", 0)) + made
 
-		if floori(float(t["lumber_sawn"]) / 60.0) > floori(float(int(t["lumber_sawn"]) - made) / 60.0) or int(t["lumber_sawn"]) == made:
+		var made: int = int(town.cfg.get("works", {}).get("sawmill", {}).get("lumber_a_log", 6)) if not bool(job.get("hardwood", false)) else 0
+
+		if made == 0:   # a hardwood log: Hardwood boards by hand (town_boards.gd)
+			job["boards"] = int(job.get("boards", 0)) + Boards.saw(town, t, 1, "hardwood_board_by_hand")
+		else:
+			job["lumber"] = int(job.get("lumber", 0)) + made
+			t["lumber_sawn"] = int(t.get("lumber_sawn", 0)) + made
+
+		if made > 0 and (floori(float(t["lumber_sawn"]) / 60.0) > floori(float(int(t["lumber_sawn"]) - made) / 60.0) or int(t["lumber_sawn"]) == made):
 			town._log(t, "the sawyer saws planks by hand: %d planks in all" % int(t["lumber_sawn"]))   # the first log, then every 60 planks
 
 		if int(job["log"]) > 0:
 			return false   # the next log he carried: sawn at the bench before the lumber goes
 
-	if int(job.get("lumber", 0)) > 0 and y.has("half_l"):
+	if int(job.get("lumber", 0)) + int(job.get("boards", 0)) > 0 and y.has("half_l"):
 		var g: Vector3 = town._goods_spot(y, 0)
 		job["go"] = {"to": "goods", "at": [g.x, g.y, g.z]}
 		town._dirty = true
 	else:
-		go_pile(town, t, job)
+		_next_pile(town, t, job)
 
 	return false
+
+
+# The next log: a hardwood one while the builds want boards (town_boards.gd), else softwood.
+static func _next_pile(town, t: Dictionary, job: Dictionary) -> void:
+	if not Boards.go_pile(town, t, job):
+		go_pile(town, t, job)
 
 
 # Sends the sawyer to the first yard pile of softwood logs that holds a log (Planks by hand takes a softwood log); none: no walk.
