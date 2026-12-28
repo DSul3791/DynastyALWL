@@ -1109,8 +1109,10 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		t["handcart"] = {"state": "site"}   # his handcart (Dave 22 Dec 2026: "gatherers probably use hand wagons"), built in the yard like the wagon
 		_dirty = true
 
-	if HandSaw.tick(self, t):
-		HandSaw.give_saw(self, t, _hire_role(t, "sawyer"))   # the town's sawyer: by hand in the yard from day 1, at the mill once it stands (hand_saw.gd)
+	var sawyer: Dictionary = _hire_role(t, "sawyer") if HandSaw.tick(self, t) else {}   # review #3143: a saw order only for a sawyer hired (one staff row each)
+
+	if not sawyer.is_empty():
+		HandSaw.give_saw(self, t, sawyer)   # the town's sawyers: by hand in the yard from day 1, the first at the mill once it stands near the yard (hand_saw.gd)
 
 		if roster_changed.is_valid():
 			roster_changed.call()
@@ -1220,8 +1222,8 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	_miners_switch(t)
 	growth.plan_streets(t)   # Pax: one more side street when the free house lots run low (town_growth.gd)
 	preload("res://src/stream/town_harvest_orders.gd").tick(self, t)   # the harvest's orders, once it can start (town_harvest_orders.gd)
-	if not t.has("carting") and _yard_done(t) and t.get("jobs", []).any(func(j): return str(j.get("kind", "")) == "log"):
-		plan_carting(t)
+	if _yard_done(t) and t.get("jobs", []).filter(func(j): return str(j.get("kind", "")) == "log").size() > int(t.get("carted_n", 0)):
+		plan_carting(t)   # review #3143: each new log order gets its haul (a softwood spoke set carting before the harvest's road logging)
 		_dirty = true
 
 
@@ -5047,15 +5049,21 @@ func _extend_road(t: Dictionary, road: Dictionary, n: int) -> int:
 func plan_carting(t: Dictionary) -> void:
 	t["carting"] = true
 	_add_carts(t, t["jobs"])
+	t["carted_n"] = t["jobs"].filter(func(j): return str(j.get("kind", "")) == "log").size()
 
 
 # One haul order for each log order in `logs`.
 func _add_carts(t: Dictionary, logs: Array) -> void:
 	var jobs: Array = t["jobs"]
 	var add: Array = []
+	var carted: Dictionary = {}   # a log order hauled already (review #3143: plan_carting runs again for new log orders)
+
+	for job in jobs:
+		if str(job.get("kind", "")) == "cart":
+			carted[str(job.get("src", ""))] = true
 
 	for job in logs:
-		if str(job.get("kind", "")) != "log":
+		if str(job.get("kind", "")) != "log" or carted.has(str(job["id"])):
 			continue
 
 		add.append({"id": str(job["id"]).replace("_log", "_cart"), "kind": "cart", "name": str(job["name"]).replace("logging", "hauling"), "a": job["a"], "src": str(job["id"]),
@@ -5065,7 +5073,8 @@ func _add_carts(t: Dictionary, logs: Array) -> void:
 		jobs.append(job)
 		_order_ready(job)
 
-	_log(t, "Pax: %d haul orders, the roadside log piles to the yard" % add.size())
+	if not add.is_empty():
+		_log(t, "Pax: %d haul orders, the roadside log piles to the yard" % add.size())
 
 
 # The workers make the town's log sleigh (hauling.sleighs) from its own logs: the yard's piles first, then the roadside piles.
@@ -9087,7 +9096,7 @@ func _over_quota(t: Dictionary, item: String) -> int:
 func _quota_held(t: Dictionary, job: Dictionary) -> bool:
 	var mode: String = str(t.get("quota_mode", "work"))
 	var kind: String = str(job.get("kind", ""))
-	return (kind == "log" and mode != "work") or (kind == "gather" and mode != "gather")
+	return (kind == "log" and mode != "work" and not bool(job.get("softwood", false))) or (kind == "gather" and mode != "gather")   # softwood crews run while the builds are short of lumber (review #3143: hardwood filled the log quota)
 
 
 # The gather order (one a town), opened or reopened for a gather day at the centre.
@@ -10422,11 +10431,11 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 				_credit(t, job)
 				NpcSkills.practice_step(self, job)   # one hand practises the step's skill, as a player (NPC_NEEDS_PLAN N3)
 				var sig: int = _job_sig(job)
-				var went: String = str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", "")) + str(job.get("rock", ""))
+				var went: String = str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", "")) + str(job.get("rock", "")) + str(job.get("loose", ""))
 				var finished: bool = _step_job(t, job)
 
 				if str(job.get("kind", "")) in ["build", "yard", "lot", "drop", "saw", "smith", "farm", "bake", "shaft", "mine"] \
-						and str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", "")) + str(job.get("rock", "")) != went:   # shaft: off for the timbers, or back with them; mine: to the next rock
+						and str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", "")) + str(job.get("rock", "")) + str(job.get("loose", "")) != went:   # shaft: off for the timbers, or back with them; mine: to the next rock or loose ore piece (review #3143)
 					job["acc"] = fmod(float(job["acc"]), 1.0)   # the builders walk now (to the pile, or back to the site): no more steps until they stand there; the part step is kept (NPC_NEEDS_PLAN 3.13)
 					job["step_s"] = _now()   # a trip is work: Tom's crew check does not call them back for it
 					break

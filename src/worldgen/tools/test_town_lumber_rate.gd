@@ -82,6 +82,8 @@ func _init() -> void:
 	var rec: Dictionary = {"id": "hs_npc1", "role": "sawyer", "tools": [{"id": "copper_saw", "class": "saw", "uses": 1200.0}]}
 	town.staff["hs_npc1"] = rec
 
+	check(town._rows_of("sawyer").size() >= 3, "town.json has a staff row for each of the 3 sawyers (review #3143: no saw order without a hire)")
+
 	# Two sawyers more, each at his own bench.
 	check(HandSaw.tick(town, t), "no sawyer yet: Tom may hire one")
 	var job: Dictionary = HandSaw.saw_job(town, t)

@@ -93,6 +93,11 @@ func _init() -> void:
 	(t["softwood"] as Dictionary)["next"] = 23
 	check(TownSoftwood.morning(town, t) == 1 and (t["jobs"] as Array).any(func(j): return str(j.get("id", "")) == "sw_soft_cart4" and str(j.get("src", "")) == "sw_soft_log4"),
 		"carting on: a new spoke gets its sleigh haul order")
+	t["jobs"].append({"id": "sw_log1", "kind": "log", "name": "Mountain Rd logging 1", "a": [0.0, 0.0], "b": [0.0, 40.0], "n": 2, "prio": 500, "after": [], "felled": 0, "empty": 0, "piles": {}, "pile_order": []})
+	town.plan_carting(t)   # review #3143: road logging laid after a spoke set carting still gets its haul
+	var carts: Array = (t["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "cart")
+	check(carts.any(func(j): return str(j.get("src", "")) == "sw_log1") and carts.filter(func(j): return str(j.get("src", "")) == "sw_soft_log4").size() == 1,
+		"a later road log order gets its haul; no second haul for a spoke (%d carts)" % carts.size())
 	var last: Dictionary = (t["jobs"] as Array).filter(func(j): return str(j.get("id", "")) == "sw_soft_log4")[0]
 	check(absf(Vector2(float(last["a"][0]), float(last["a"][1])).distance_to(Vector2(0.0, 60.0)) - 300.0) < 0.5, "ring 3 starts 300 m out (%s)" % str(last["a"]))
 	s3_done(t)

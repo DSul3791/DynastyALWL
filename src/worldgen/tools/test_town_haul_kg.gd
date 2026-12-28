@@ -37,7 +37,7 @@ func _init() -> void:
 	var one: Dictionary = {"workers": ["a"]}
 	var two: Dictionary = {"workers": ["a", "b"]}
 	check(Haul.fetch_n(town, one, "carry", "lumber", 20, 100, 20) == 14, "by hand, one builder: 14 lumber (42 kg), not 20 (60 kg)")
-	check(Haul.fetch_n(town, two, "carry", "lumber", 20, 100, 20) == 28, "by hand, two builders: 28 lumber")
+	check(Haul.fetch_n(town, two, "carry", "lumber", 20, 100, 20) == 14, "by hand, two builders: still one builder's load, 14 lumber (review #3143: the one who takes it carries it)")
 	check(Haul.fetch_n(town, two, "carry", "copper_nails", 70, 100, 20) == 1400, "by hand: nails for 20 walls (14 kg) in one trip, not 20 nails")
 	check(Haul.fetch_n(town, two, "carry", "copper_nails", 70, 3, 20) == 210, "nails for the sites left only")
 	check(Haul.fetch_n(town, one, "carry", "stone", 12, 36, 20) == 84, "by hand: 84 stones (42 kg)")

@@ -121,6 +121,13 @@ func _init() -> void:
 	check(not m._items.has(loose) or int(m._items[loose]["count"]) <= 0, "the piece is gone from the ground")
 	check(int(job["empty"]) == 0 and town._dirty, "the find counts as progress")
 	check(not TownOreFirst.loose_step(town, t, job, 30.0), "none left: the step goes on to the rocks")
+	var wet: int = m._next_id
+	m._items[wet] = {"number": number, "count": 1, "pos": Vector3(18.0, 10.0, -3.0), "left": 1.0e9, "scatter": 990405}
+	m._next_id += 1
+	m.water_depth_at = func(p: Vector3): return 1.2 if p.z < -2.0 else 0.0
+	check(TownOreFirst.loose_step(town, t, job, 30.0) and not job.has("loose") and (job.get("loose_skip", []) as Array).has(wet), "a piece under 1.2 m of water is passed over (review #3143)")
+	check(not TownOreFirst.loose_step(town, t, job, 30.0), "then none left: the step goes on to the rocks")
+	m.water_depth_at = Callable()
 
 	# A full pack goes to the yard.
 	town.pack_size = 2

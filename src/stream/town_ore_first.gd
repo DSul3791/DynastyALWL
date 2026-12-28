@@ -9,6 +9,9 @@ extends RefCounted
 # rules as a player: he walks to each piece and rock. Static, no state of its own: job.loose holds the piece he walks to.
 
 
+const WET_M := 0.7   # as ServerItems.CREW_ROCK_WET_M: no piece under more water than this
+
+
 # The piece's segment for crew_mine_find, with the ores to take first (job.ore_first, else mining.ore_first). The segment is
 # ServerTown._seg's own cached dict, so the key stays with it.
 static func seg(town, job: Dictionary) -> Dictionary:
@@ -49,9 +52,17 @@ static func loose_step(town, t: Dictionary, job: Dictionary, reach: float) -> bo
 	var mid: Vector3 = (s["a"] as Vector3).lerp(s["b"], 0.5)
 	var r: float = reach + (s["a"] as Vector3).distance_to(s["b"]) * 0.5
 
+	var skip: Array = job.get("loose_skip", [])   # pieces under more water than a miner stands in (review #3143)
+	var deep: Callable = town.items.water_depth_at if "water_depth_at" in town.items else Callable()
+
 	for ore in ores:
 		var item: String = "%s_ore" % str(ore)
-		var found: Dictionary = town.items.crew_gather_find(mid, r, item)
+		var found: Dictionary = town.items.crew_gather_find(mid, r, item, skip)
+
+		if found.has("pos") and found.has("id") and deep.is_valid() and float(deep.call(found["pos"])) > WET_M:
+			skip.append(int(found["id"]))
+			job["loose_skip"] = skip
+			return true   # passed over; the next step looks again
 
 		if found.has("pos") and found.has("id"):
 			job["loose"] = {"id": int(found["id"]), "item": item, "pos": [found["pos"].x, found["pos"].y, found["pos"].z]}
