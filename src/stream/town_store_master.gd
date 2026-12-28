@@ -283,3 +283,20 @@ static func _add(town, t: Dictionary, out: Dictionary, item: String, n: int) -> 
 static func sell_share(town, t: Dictionary, item: String, part: float) -> float:
 	var income: Array = town.cfg.get("keep", {}).get("income", ["lumber", "hardwood_board"])
 	return 1.0 if income.has(item) or build_keep(town, t, item) > 0 else part
+
+
+# Who walks the buy round to the vendors today (ServerTown._sell_round; the yard's sale lot stays Tom's, _sell): Tom, on a day he works and is
+# not sick or on leave; on any other day the Store Master, if he works and is fit (Lane A 5b93b701: Tom was off on d5 and d6, so nothing was
+# bought for the works for 2 days).
+static func walks_round(town, t: Dictionary, rec: Dictionary) -> bool:
+	var role: String = str(rec.get("role", ""))
+
+	if not role in ["manager", "keeper"] or not _fit_today(town, rec):
+		return false
+
+	return role == "manager" or not (t.get("staff", []) as Array).any(func(id): return str(town.staff.get(str(id), {}).get("role", "")) == "manager" and _fit_today(town, town.staff.get(str(id), {})))
+
+
+# Works today, and is not sick or on leave (both are paid, but ServerTown._plan_of keeps them at home: review #3136).
+static func _fit_today(town, rec: Dictionary) -> bool:
+	return town._working_today(rec) and (town.healer == null or town.healer.sick_kind(str(rec.get("id", ""))) == "") and (town.family == null or not town.family.on_leave(rec))
