@@ -193,8 +193,8 @@ func _init() -> void:
 	var w: Dictionary = town.staff["ac_w"]
 	var m: Dictionary = town.staff["ac_m"]
 	check(town._on_account(w) and town._on_account(m), "the staff are on the account")
-	check(town._on_account({"role": "gatherer"}) and not town._on_account({"role": "gatherer", "vendor": true, "shop": "gatherer_shop"}) and not town._on_account({"role": "hunter"}),
-		"a forager on a wage is on the account; the shop's gatherer and the hunter keep their purse")
+	check(town._on_account({"role": "gatherer"}) and town._on_account({"role": "gatherer", "vendor": true, "shop": "gatherer_shop", "wage_copper": 20}) and town._on_account({"role": "tanner", "wage_copper": 60})
+		and not town._on_account({"role": "farmer"}), "a forager and a tradesperson on a wage are on the account; the farmer (no wage) pays from his purse")
 
 	# No coin, no larder food, no kitchen: the wage is credit; the meals are not bought; the old owed wages move onto the account.
 	town._account_day(t, w, 21)
