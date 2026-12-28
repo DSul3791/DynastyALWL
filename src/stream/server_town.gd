@@ -9404,7 +9404,7 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 		var tools_go: bool = _bag_size(t) > 0 and int(t.get("vendors_full_day", -1)) < today and (not tools_on or _bag_size(t) >= int(sc.get("sell_load", 4)))
 		var lot_go: bool = int(t.get("lot_due", -1)) >= today and t.has("yard")
-		var buy_go: bool = int(t.get("buy_due", -1)) >= today
+		var buy_go: bool = StoreMaster.buy_go(self, t)   # due, and no empty buy round in the last trades.buy_retry_h game hours (Lane A 6bcd5350)
 
 		if not tools_go and not lot_go and not buy_go:
 			return {}
@@ -9420,7 +9420,7 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 		walk = {"left": buyers, "yard": lot_go, "buy": buy_go}
 		t["sell_round"] = walk
 		t.erase("lot_due")
-		t.erase("buy_due")
+		if buy_go: t.erase("buy_due")   # a buy round held back (StoreMaster.buy_go) keeps its due for the next round
 		_log(t, "%s sets out for the vendors%s%s%s" % [str(rec.get("name", "Tom")), " with the yard's lot" if lot_go else "", " and %d tools" % _bag_size(t) if _bag_size(t) > 0 else "", " to buy for the works" if buy_go else ""])
 
 	if bool(walk.get("yard", false)):   # to the yard for the lot
@@ -9430,7 +9430,7 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 		if Vector2(at_yard.x - npc["pos"].x, at_yard.z - npc["pos"].z).length() > near_m + 1.0:
 			return {"goal": _via_road(rec, npc, at_yard), "mps": 1.6} if BuildOrder.yard_walk_on(self, t, walk) else {"work": false}   # after walk_s: on to the stalls without the lot
 
-		walk["lot"] = _load_lot(t, y.get("pile_order", []), false, int(cfg.get("sell_logs_a_day", 20)) + _over_quota(t, "log")) + _load_lot(t, y.get("goods", []), true, int(cfg.get("sell_goods_a_day", 60)))
+		walk["lot"] = _load_lot(t, y.get("pile_order", []), false, int(cfg.get("sell_logs_a_day", 20)) + _over_quota(t, "log")) + _load_lot(t, y.get("goods", []), true, int(cfg.get("sell_goods_a_day", 60))) + StoreMaster.food_lot(self, t)
 		walk["yard"] = false
 		_dirty = true
 		return {"work": true}   # he loads the lot
@@ -9495,8 +9495,7 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 			HandSaw.buy_round(self, t)   # the sawyer's saw, in person (hand_saw.gd)
 			_at_stalls = false
-			_buy_for_builds(t, int(t.get("buy_reserve", 0))); StoreMaster.buy_ahead(self, t)   # then the next builds' ore, ahead (Lane A 8644956e)
-			_buy_horse(t, int(t.get("buy_reserve", 0)))
+			StoreMaster.buy_trip(self, t)   # the works' goods, the next builds' ore ahead (Lane A 8644956e), the horse; an empty round holds the next for trades.buy_retry_h game hours
 
 		left.pop_front()
 		_dirty = true
@@ -10557,8 +10556,8 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 		if cut > 0:
 			job.erase("chop")
 
-			if str(job.get("kind", "")) == "clear":
-				_wake_smith(t)   # a felled log at the centre: the camp's benches may wait for one (Lane A #2738)
+			if str(job.get("kind", "")) in ["clear", "path"]:
+				_wake_smith(t)   # a felled log at the centre or on its paths: the camp's benches may wait for one (Lane A #2738, 6bcd5350)
 
 			return false   # one tree a step
 
@@ -10846,7 +10845,7 @@ func _sell_lot_to(t: Dictionary, lot: Array, npc_id: String, who: String) -> voi
 func _unload_lot(t: Dictionary, lot: Array) -> void:
 	for row in lot:
 		if int(row[2]) > 0:
-			_put_back(t, str(row[0]), int(row[1]), int(row[2]), bool(row[3]))
+			StoreMaster.lot_back(self, t, row)   # a larder row (StoreMaster.food_lot) to the camp, the rest to its yard pile
 			row[2] = 0
 
 

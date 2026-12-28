@@ -187,7 +187,19 @@ static func _smith_work(town, t: Dictionary, job: Dictionary) -> void:
 			town._log(t, "the smith made a %s (%d in the store)" % [item, store.size()])
 			return
 
-	var weapon: String = town._weapon_wanted(t)   # a guard's weapon, after the workers' tools
+	for item in _smith_parts_wanted(town, t, job.get("hold", {})):   # the sites' parts before a guard's weapon (coordinator 28 Dec 2026, Lane A 6bcd5350: maces took the ore before the hall's nails)
+		var r: Dictionary = town._part_recipe(item)
+
+		if r.is_empty() or not _smith_craft(town, t, job, r, needs, 1):
+			continue
+
+		town._smith_out(job, item, int(r["gives"]))
+		t["parts_made"] = int(t.get("parts_made", 0)) + int(r["gives"])
+		job.erase("needs")
+		town._log(t, "the smith made %d %s for the building sites" % [int(r["gives"]), item])
+		return
+
+	var weapon: String = town._weapon_wanted(t)   # a guard's weapon, after the workers' tools and any site part he can make now
 	var wr: Dictionary = town.items.crew_recipe(weapon) if weapon != "" else {}
 
 	for need in wr.get("needs", []):   # a part of his own in it (the bronze for a bronze mace): that first
@@ -211,18 +223,6 @@ static func _smith_work(town, t: Dictionary, job: Dictionary) -> void:
 				town._arm_guard(t, town.staff[str(id)], 0, true)   # from the store only: no buy
 				break
 
-		return
-
-	for item in _smith_parts_wanted(town, t, job.get("hold", {})):
-		var r: Dictionary = town._part_recipe(item)
-
-		if r.is_empty() or not _smith_craft(town, t, job, r, needs, 1):
-			continue
-
-		town._smith_out(job, item, int(r["gives"]))
-		t["parts_made"] = int(t.get("parts_made", 0)) + int(r["gives"])
-		job.erase("needs")
-		town._log(t, "the smith made %d %s for the building sites" % [int(r["gives"]), item])
 		return
 
 	if town._smelt_step(t, job, needs) or town._kiln_step(t, job):
