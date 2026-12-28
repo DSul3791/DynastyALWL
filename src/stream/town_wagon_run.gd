@@ -13,6 +13,7 @@ extends RefCounted
 # - Part legs (L2b, plan 3.4.3): a leg too long for today goes as far as the halt nearest its end that the wagon reaches before the shift ends
 #   (and nearer the end than where it stands); it stays the night there and goes on next shift. None: it waits where it is. A watched trip
 #   home (town_caravan.gd, t.caravan) never takes a part leg: a guard job never spans a night.
+# - Relief driver (L2c, plan 3.4.9): relief().
 # Thread picks, open to Dave: road_x, step_s, halt_m, mill_halt_m, via_reach_m.
 
 const STRUCTURES := "res://data/items/structures.json"
@@ -187,3 +188,39 @@ static func part_halt(town, t: Dictionary, job: Dictionary, here: Vector2, dest:
 			best = h
 
 	return best
+
+
+# --- L2c: the relief driver (plan 3.4.9, R-NPC-JOB-SETS). On the carter's own day off (his staggered week, town_week.gd) the worker who works
+# today with the next hire slot after his takes the wagon order; holding it, he drives by the carter's instruction set (ServerTown._drive, by
+# the order's kind). The carter back at work: the order is his again (orders are put down at each shift's end). ---
+static func relief(town, t: Dictionary, rec: Dictionary) -> bool:
+	if _c(town).is_empty() or str(rec.get("role", "")) != "worker":
+		return false
+
+	var now: float = town._now()
+	var carter: Dictionary = {}
+
+	for id in t.get("staff", []):
+		if str(town.staff.get(str(id), {}).get("role", "")) == "carter":
+			carter = town.staff[str(id)]
+			break
+
+	if carter.is_empty() or town._work_day(now, t, carter):
+		return false
+
+	var best: String = ""
+	var best_k: int = 1 << 30
+
+	for id in t.get("staff", []):
+		var r: Dictionary = town.staff.get(str(id), {})
+
+		if str(r.get("role", "")) != "worker" or not town._work_day(now, t, r):
+			continue
+
+		var k: int = posmod(int(r.get("slot", 0)) - int(carter.get("slot", 0)), 1 << 16)
+
+		if k < best_k:
+			best_k = k
+			best = str(id)
+
+	return best == str(rec.get("id", ""))

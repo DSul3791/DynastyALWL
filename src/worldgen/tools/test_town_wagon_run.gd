@@ -127,6 +127,44 @@ func _init() -> void:
 	check(is_equal_approx(Run.step_m(town, {"pace": 2.8}), 7.0), "empty: 7 m a step (a far wagon stepped every 2 s keeps up)")
 	check(is_equal_approx(Run.step_m(town, {"pace": 0.3}), 4.0), "at least works.wagon.follow_step_m (4 m)")
 
+	# 4b. The relief driver (L2c): the carter's own day off.
+	town.cfg["stagger_days_off"] = true
+	town.cfg["days_off"] = [5, 6]
+	town.cfg["split_days_off"] = []
+	town.cfg["buy_backup"] = []
+	t["founded_s"] = 100.0 * DAY
+	t["staff"] = ["wr_c", "wr_w1", "wr_w2", "wr_m"]
+	town.staff = {"wr_c": {"id": "wr_c", "town": "wr", "role": "carter", "slot": 4, "hired_s": 100.0 * DAY},
+		"wr_w1": {"id": "wr_w1", "town": "wr", "role": "worker", "slot": 2, "hired_s": 100.0 * DAY},
+		"wr_w2": {"id": "wr_w2", "town": "wr", "role": "worker", "slot": 6, "hired_s": 100.0 * DAY},
+		"wr_m": {"id": "wr_m", "town": "wr", "role": "miner", "slot": 5, "hired_s": 100.0 * DAY}}
+	var off_day: int = -1
+	var on_day: int = -1
+
+	for dd in range(150, 170):
+		var at_s: float = float(dd) * DAY + 9.0 * H
+		var w1: bool = town._work_day(at_s, t, town.staff["wr_w1"])
+		var w2: bool = town._work_day(at_s, t, town.staff["wr_w2"])
+
+		if off_day < 0 and not town._work_day(at_s, t, town.staff["wr_c"]) and w1 and w2:
+			off_day = dd
+
+		if on_day < 0 and town._work_day(at_s, t, town.staff["wr_c"]):
+			on_day = dd
+
+	check(off_day >= 0 and on_day >= 0, "a day the carter is off and both workers work (%d), and a day he works (%d)" % [off_day, on_day])
+	clock = float(off_day) * DAY + 9.0 * H
+	check(Run.relief(town, t, town.staff["wr_w2"]) and not Run.relief(town, t, town.staff["wr_w1"]), "the carter's day off: the worker with the next hire slot after his (6 after 4) drives")
+	check(not Run.relief(town, t, town.staff["wr_m"]), "a miner is not the relief driver")
+	check(not Run.relief(town, t, town.staff["wr_c"]), "the carter himself: not by this rule")
+	clock = float(on_day) * DAY + 9.0 * H
+	check(not Run.relief(town, t, town.staff["wr_w2"]) and not Run.relief(town, t, town.staff["wr_w1"]), "the carter works today: no relief driver")
+	clock = float(off_day) * DAY + 9.0 * H
+	town.staff["wr_w2"]["role"] = "miner"
+	check(Run.relief(town, t, town.staff["wr_w1"]), "the next worker off the list: the one after (2, round the week)")
+	town.staff["wr_w2"]["role"] = "worker"
+	town.cfg["stagger_days_off"] = false
+
 	# 5. No wagon_run block: as before.
 	town.cfg.erase("wagon_run")
 	clock = 200.0 * DAY + 17.0 * H
@@ -134,6 +172,9 @@ func _init() -> void:
 	r = Run.drive(town, t, job, Vector3(0, 0, 0), Vector2(400, 0))
 	check(not r.has("wait") and is_equal_approx(float(r.get("mps", 0.0)), 1.6), "no wagon_run block in town.json: the old 1.6 m/s, no leg rule")
 	check(is_equal_approx(Run.step_m(town, {"pace": 2.8}), 4.0), "no wagon_run block: the old follow step")
+	clock = float(off_day) * DAY + 9.0 * H
+	town.cfg["stagger_days_off"] = true
+	check(not Run.relief(town, t, town.staff["wr_w2"]), "no wagon_run block: no relief driver")
 
 	print("test_town_wagon_run: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
