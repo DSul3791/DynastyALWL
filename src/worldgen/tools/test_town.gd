@@ -5723,9 +5723,10 @@ func _init() -> void:
 			TownScript.BuildOrder.take_prio(scan_town, spad[0]), str(scan_town._waits_for_roads(st, spad[0])), scan_town._road_stage(st), str(pad_said)]
 		check(str(spad[0].get("pad_of", "")) == "blacksmith" and TownScript.BuildOrder.crew_wants(scan_town, spad[0]) and TownScript.BuildOrder.take_prio(scan_town, spad[0]) == int(scan_town.cfg["works"]["blacksmith"].get("crew_prio", 50))
 			and scan_town._waits_for_roads(st, spad[0]) == river_wait and pad_said,
-			"the pad: waits for River Rd, then one hand at the crew prio (coordinator 27 Dec 2026: levelled by day 3-4) (%s)" % pad_vals)
-		spad[0]["workers"] = ["pad_w1"]
-		check(not TownScript.BuildOrder.crew_wants(scan_town, spad[0]) and TownScript.BuildOrder.take_prio(scan_town, spad[0]) == int(spad[0]["prio"]), "with its one hand the rest stay on the roads")
+			"the pad: waits for River Rd, then pad_crew hands at the crew prio (coordinator 27 Dec 2026: levelled by day 3-4) (%s)" % pad_vals)
+		var pad_n: int = int(scan_town.cfg["works"]["blacksmith"].get("pad_crew", 1))
+		spad[0]["workers"] = range(pad_n).map(func(k): return "pad_w%d" % k)
+		check(not TownScript.BuildOrder.crew_wants(scan_town, spad[0]) and TownScript.BuildOrder.take_prio(scan_town, spad[0]) == int(spad[0]["prio"]), "with its pad_crew hands (%d) the rest stay on the roads" % pad_n)
 		spad[0]["workers"] = []
 	var sjobs: Array = (st["jobs"] as Array).filter(func(j): return str(j.get("works", "")) == "blacksmith" and str(j.get("kind", "")) == "build")
 	var smithy_at: Vector2 = Vector2(float(st["blacksmith"]["home"][0]), float(st["blacksmith"]["home"][1]))
@@ -6952,9 +6953,44 @@ func _test_build_crews() -> void:
 	mt["jobs"][1]["workers"] = ["mt_w0", "mt_w1", "mt_w2"]
 	check(not TownScript.BuildOrder.crew_wants(town, mt["jobs"][1]), "3 hands on the yard: its crew is full")
 
+	var mbridge: Dictionary = {"id": "mt_mountain_9", "kind": "build", "bridge": true, "works": "bridge", "state": "open", "after": [], "workers": [], "prio": 209}
+	mt["jobs"].append(mbridge)
+	mt["jobs"].append({"id": "mt_handcart_build", "kind": "build", "works": "handcart", "prio": 466, "after": [], "workers": []})
+	mt["jobs"][1]["state"] = "done"
+	mt.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, mt)
+	check(bool(mbridge.get("crew_now", false)) and int(mbridge.get("crew_n", 0)) == int(town.cfg.get("build_crews", {}).get("bridge_crew", 4)) and bool(mt["jobs"][2].get("crew_now", false)),
+		"a Mountain Rd bridge gets its own crew past the budget; the sawmill keeps its crew (Lane A 8644956e: the bridge held the road d4-d7)")
+	mt["jobs"][2]["state"] = "done"
+	mt.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, mt)
+	check(not (town.cfg.get("build_crews", {}).get("first", []) as Array).has("handcart") or bool(mt["jobs"][4].get("crew_now", false)),
+		"the sawmill stands: the handcart is next (Lane A 8644956e: its iron in stock, no hands)")
+
+	# The buyer (review #3135): Tom on his work day; on his day off the Store Master; both off: Pax.
+	var bt2: Dictionary = {"id": "by", "staff": ["by_tom", "by_keep", "by_pax"]}
+	town.staff["by_tom"] = {"id": "by_tom", "town": "by", "role": "manager"}
+	town.staff["by_keep"] = {"id": "by_keep", "town": "by", "role": "keeper"}
+	town.staff["by_pax"] = {"id": "by_pax", "town": "by", "role": "planner"}
+	var Week := preload("res://src/stream/town_week.gd")
+	var bday: int = town._day(town._now())
+
+	for k in ["by_tom", "by_keep", "by_pax"]:
+		town.staff[k]["paid_day"] = bday
+
+	check(Week.buyer(town, bt2, town.staff["by_tom"]) and not Week.buyer(town, bt2, town.staff["by_keep"]) and not Week.buyer(town, bt2, town.staff["by_pax"]), "Tom works today: he buys, no backup")
+	town.staff["by_tom"]["paid_day"] = bday - 1
+	check(not Week.buyer(town, bt2, town.staff["by_tom"]) and Week.buyer(town, bt2, town.staff["by_keep"]) and not Week.buyer(town, bt2, town.staff["by_pax"]), "Tom's day off: the Store Master walks the round")
+	town.staff["by_keep"]["paid_day"] = bday - 1
+	check(Week.buyer(town, bt2, town.staff["by_pax"]) == (town.cfg.get("buy_backup", []) as Array).has("planner"), "Tom and the Store Master off: Pax walks it")
+
 	for k in 6:
 		town.staff.erase("mt_w%d" % k)
 
+	for k in ["by_tom", "by_keep", "by_pax"]:
+		town.staff.erase(k)
+
+	check((town.cfg.get("fit_later", []) as Array).has("metal_window"), "town.json: metal windows are fitted later, Tom never buys them (coordinator 27 Dec 2026; review #3137)")
 	check(TownScript.BuildOrder.works_of(bt, {"id": "bc_sawmill", "kind": "build"}) == "sawmill", "the sawmill site's build order is the sawmill's (Lane A 777b1b02: no works key, it never got a crew)")
 	var lot4: Dictionary = {"id": "bc_inn_lot0", "kind": "lot", "crew_now": true, "workers": ["a", "b", "c"]}
 	check(TownScript.BuildOrder.crew_wants(town, lot4) == (int(town.cfg.get("build_crews", {}).get("lot_crew", 2)) > 3), "a lot crew has build_crews.lot_crew hands (Lane A 777b1b02: the hall lot took d2-d6 with 2)")
