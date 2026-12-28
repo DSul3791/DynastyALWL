@@ -296,7 +296,8 @@ static func walks_round(town, t: Dictionary, rec: Dictionary) -> bool:
 # Ore bought ahead for the next builds (Lane A 8644956e: Tom walked to the stalls on d4, d6 and d7 with 1,270 to 1,587 copper and bought
 # nothing, because no open order was short; the hall's lot was still open, and its 20,496 copper nails need about 205 copper ore that
 # Skritch sells at 4 a day). On his buy round, after the works' buys: for the ores in keep.buy_ahead, the ore for the ingots of every good
-# the builds keep (build_keep) that the yard does not hold, less the yard's ore and what Tom holds (t.store). He keeps
+# the builds keep (build_keep) that the yard does not hold, less the yard's ore, what Tom holds (t.store) and what the smith's order holds
+# (stock, hold, made); only buy_share of it while the town makes the ingot from its own ore (_town_makes). He keeps
 # growth.spend_floor of keep.ahead_days. The ore waits in t.store: the smith's order takes it first (ServerTown._buy_for_builds).
 static func buy_ahead(town, t: Dictionary) -> int:
 	var kc: Dictionary = town.cfg.get("keep", {})
@@ -323,7 +324,22 @@ static func buy_ahead(town, t: Dictionary) -> int:
 		if ore == "" or not ores.has(ore):
 			continue
 
-		var want: int = (int(ingots[ingot]) - town._yard_count(t, str(ingot))) * maxi(int(sm.get("per", 1)), 1) - town._yard_count(t, ore) - int(store.get(ore, 0))
+		var per: int = maxi(int(sm.get("per", 1)), 1)
+		var held_ore: int = int(store.get(ore, 0))
+		var held_ingot: int = town._yard_count(t, str(ingot))
+
+		for job in t.get("jobs", []):   # what the smith's order already holds (review #3136: _buy_for_builds moves its buys there first)
+			if str(job.get("kind", "")) == "smith" and str(job.get("state", "")) != "done":
+				for key in ["stock", "hold"]:
+					held_ore += int(job.get(key, {}).get(ore, 0))
+					held_ingot += int(job.get(key, {}).get(str(ingot), 0))
+
+				held_ingot += int(job.get("made", {}).get(str(ingot), 0))
+
+		var want: int = (int(ingots[ingot]) - held_ingot) * per - town._yard_count(t, ore) - held_ore
+
+		if town._town_makes(t, str(ingot)):   # ore on the yard (the miners): Tom buys only buy_share, as _buy_for_builds (Dave 20 Dec 2026: made in town first)
+			want = mini(want, ceili(float(int(ingots[ingot]) * per) * float(town.cfg.get("buy_share", 0.2))) - held_ore)
 		var got: int = 0
 
 		for _n in 50:

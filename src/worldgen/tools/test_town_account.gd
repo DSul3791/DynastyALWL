@@ -328,6 +328,11 @@ func _init() -> void:
 	check(TownScript.StoreMaster.buy_ahead(town, ba) == 10 and int(ba["store"]["copper_ore"]) == 20 and skritch.stock == 10, "the next day: only the 10 more the 20 ingots need")
 	check(TownScript.StoreMaster.buy_ahead(town, ba) == 0, "the store holds the ore for every ingot: no more")
 	ba["store"] = {}
+	ba["jobs"] = [{"id": "ba_smith", "kind": "smith", "state": "open", "stock": {"copper_ore": 12}, "hold": {"copper_ore": 1}, "made": {"copper_ingot": 2}}]
+	skritch.stock = 20
+	check(TownScript.StoreMaster.buy_ahead(town, ba) == 5 and int(ba["store"]["copper_ore"]) == 5, "the smith's order holds 13 ore and 2 ingots: only 5 more (review #3136: no double buy)")
+	ba["jobs"] = []
+	ba["store"] = {}
 	ba["funds_copper"] = 2
 	check(TownScript.StoreMaster.buy_ahead(town, ba) == 0 and int(ba["funds_copper"]) == 2, "no coin over the floor: no buy")
 	town.cfg["keep"] = {}
