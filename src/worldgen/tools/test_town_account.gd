@@ -341,6 +341,14 @@ func _init() -> void:
 	em["places"] = {"mountain": [0.0, 600.0, 600.0]}
 	check(EarlyMining.hire_ok(town, em) == EarlyMining.ready(town, em), "with a Mountain Rd before the harvest: hire_ok is the early crew test")
 
+
+	# Pax's boulder survey counts each rock with the unbroken chunks of its talus apron (Dave 28 Dec 2026: his hand-found boulder field).
+	var si = preload("res://src/stream/server_items.gd").new()
+	var talus_n: int = preload("res://src/shared/rock_skirt.gd").chunk_count(1)
+	check(talus_n >= 10 and si._talus_left({"radius": 2.0, "skirt": [0.0, 0.0, 0.0], "sv": 1}) == talus_n, "a scree rock's whole talus counts (%d chunks)" % talus_n)
+	check(si._talus_left({"radius": 2.0, "skirt": [0.0, 0.0, 0.0], "sv": 1, "chunks": {"0": [0, 10], 1: [4, 10]}}) == talus_n - 1, "a broken-up chunk no longer counts; a part-worked one does")
+	check(si._talus_left({"radius": 2.0, "skirt": [0.0, 0.0, 0.0, 1]}) == 0 and si._talus_left({"radius": 2.0}) == 0, "a foot field's boulders are rows of their own; no skirt, no chunks")
+	si.free()
 	# The river bank first (Lane A 5b93b701: River Rd gave stone and flint, no ore): bank orders on a line square to River Rd's last leg,
 	# through River Rd's dry end, out on both sides by turns, ahead of the River Rd pieces; River Rd from its river end.
 	town.cfg["early_mining"] = {"on": true, "miners": 2, "pieces": 40, "bank_pieces": 4, "bank_piece_m": 40.0}
