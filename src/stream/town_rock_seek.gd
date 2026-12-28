@@ -2,16 +2,19 @@ extends RefCounted
 # Pax's survey for the nearest boulder field (Dave 28 Dec 2026: "the first thing we do is we find the nearest Boulderfield to the camp";
 # "I would draw straight line from the camp to the first patch of boulders that I found And I would stay in between the rivers ... so I
 # didn't have to make a bridge"; "Go ahead and build it"). It replaces the rings round the mountains (Dave 25 Dec 2026) for a new survey.
-# Pax rings out from the flag, quarry.ring_m apart, out to quarry.max_m, a probe every quarry.probe_m round each ring, one probe a tick.
+# Pax rings out from the flag, quarry.ring_m apart, a probe every quarry.probe_m round each ring, one probe a tick, out to quarry.max_m or,
+# with high ground, to its distance + quarry.past_mountain_m, whichever is farther (Lane A 7873c876: no pile within 1000 m, while the
+# old survey found 19 boulders 1256 m out on the same world; coordinator: no 1000 m cap).
 # A probe asks the world for a real pile of boulders (crew_rock_field: quarry.field_min boulders or more within quarry.cluster_m) within
 # quarry.field_m. A pile counts only when the straight line from the flag to it crosses no water (a read every quarry.line_step_m): no
 # bridge. Pax ends the ring and keeps the nearest pile; a pile a later ring can still beat (a probe reaches field_m past its ring) waits
 # for that ring. The pile is places.rock, t.rock_near is set, and Mountain Rd goes straight to it (server_town _plan_road; own_road).
-# No dry pile within max_m: the nearest pile past water (thread pick: a bridge, Dave's "simple bridge" for later fields). None at all:
-# Mountain Rd goes to the high ground as before. A town in the live repair (t.rock_fix) keeps the older survey (server_town _rock_seek).
+# No dry pile (coordinator 28 Dec 2026, never a bridge for the first field): Mountain Rd goes to the high ground only when the straight line
+# from the flag to it is dry; else t.rock_none and no rock road yet (the early mining crew takes the loose rocks; Dave 27 Dec 2026). Each
+# case is logged. A town in the live repair (t.rock_fix) keeps the older survey (server_town _rock_seek).
 # Later fields (Dave 28 Dec 2026, not built yet): a branch off a road, a simple bridge if needed; a tunnel only where a road is too steep
 # or a mountain is in the way, late in the game, fully braced, two wagons wide, a gentler slope. Static, no state of its own:
-# t.rock_run {"v": 3, "ring", "k", "best", "n", "wet", "wet_n"} records the survey.
+# t.rock_run {"v": 3, "ring", "k", "best", "n"} records the survey.
 
 
 static func seek(town, t: Dictionary) -> bool:
@@ -29,18 +32,20 @@ static func seek(town, t: Dictionary) -> bool:
 
 	var ring_m: float = float(qc.get("ring_m", 80.0))
 	var r: float = ring_m * float(run["ring"])
-	var top: float = float(qc.get("max_m", 1000.0))
+	var top: float = reach_m(town, t)
 
 	if r > top and not run.has("best"):
-		if run.has("wet"):
-			run["best"] = run["wet"]
-			run["n"] = run["wet_n"]
-			return _found(town, t, run, false)
-
 		t["rock_done"] = true
 		t["rock_v2"] = true
 		t.erase("rock_run")
-		town._log(t, ("Pax found no pile of boulders within %d m; Mountain Rd goes to the high ground" if places.has("mountain") else "Pax found no pile of boulders within %d m; no rock road") % int(top))
+
+		if places.has("mountain") and dry_line(town, from, Vector2(float(places["mountain"][0]), float(places["mountain"][1]))):
+			town._log(t, "Pax found no pile of boulders a dry line reaches within %d m; the line to the high ground is dry: Mountain Rd goes there" % int(top))
+		else:
+			t["rock_none"] = true
+			town._log(t, "Pax found no pile of boulders a dry line reaches within %d m%s: no rock road yet; the early mining crew takes the loose rocks" % [int(top),
+					", and water lies between the camp and the high ground" if places.has("mountain") else ""])
+
 		town._dirty = true
 		return true
 
@@ -59,11 +64,7 @@ static func seek(town, t: Dictionary) -> bool:
 		var p: Vector3 = found["pos"]
 		var d: float = from.distance_to(Vector2(p.x, p.z))
 
-		if not dry_line(town, from, Vector2(p.x, p.z)):
-			if not run.has("wet") or d < float(run["wet"][2]):
-				run["wet"] = [p.x, p.z, d]
-				run["wet_n"] = int(found.get("n", 0))
-		elif not run.has("best") or d < float(run["best"][2]):
+		if (not run.has("best") or d < float(run["best"][2])) and dry_line(town, from, Vector2(p.x, p.z)):
 			run["best"] = [p.x, p.z, d]
 			run["n"] = int(found.get("n", 0))
 
@@ -71,7 +72,7 @@ static func seek(town, t: Dictionary) -> bool:
 
 	if int(run["k"]) >= n or r > top:
 		if run.has("best") and (float(run["best"][2]) <= r + ring_m - float(qc.get("field_m", 50.0)) or r > top):
-			return _found(town, t, run, true)
+			return _found(town, t, run)
 
 		run["k"] = 0
 		run["ring"] = int(run["ring"]) + 1
@@ -93,7 +94,7 @@ static func dry_line(town, a: Vector2, b: Vector2) -> bool:
 	return true
 
 
-static func _found(town, t: Dictionary, run: Dictionary, dry: bool) -> bool:
+static func _found(town, t: Dictionary, run: Dictionary) -> bool:
 	var places: Dictionary = t.get("places", {})
 	places["rock"] = run["best"]
 	t["places"] = places
@@ -101,8 +102,8 @@ static func _found(town, t: Dictionary, run: Dictionary, dry: bool) -> bool:
 	t["rock_v2"] = true
 	t["rock_near"] = true
 	t.erase("rock_run")
-	town._log(t, "Pax found the nearest pile of boulders (%d) %d m from the camp at %d, %d; Mountain Rd goes straight there%s" % [int(run.get("n", 0)),
-			int(run["best"][2]), int(run["best"][0]), int(run["best"][1]), "" if dry else ", over the water"])
+	town._log(t, "Pax found the nearest pile of boulders a dry line reaches (%d boulders) %d m from the camp at %d, %d; Mountain Rd goes straight there" % [
+			int(run.get("n", 0)), int(run["best"][2]), int(run["best"][0]), int(run["best"][1])])
 	town._dirty = true
 	return true
 
@@ -122,4 +123,17 @@ static func own_road(town, t: Dictionary, key: String) -> bool:
 				return false
 
 	return true
+
+
+# How far the survey goes: quarry.max_m, or with high ground its distance + quarry.past_mountain_m when that is farther.
+static func reach_m(town, t: Dictionary) -> float:
+	var qc: Dictionary = town.cfg.get("quarry", {})
+	var places: Dictionary = t.get("places", {})
+	var top: float = float(qc.get("max_m", 1000.0))
+
+	if places.has("mountain"):
+		var m: Vector2 = Vector2(float(places["mountain"][0]), float(places["mountain"][1]))
+		top = maxf(top, Vector2(float(t["x"]), float(t["z"])).distance_to(m) + float(qc.get("past_mountain_m", 400.0)))
+
+	return top
 

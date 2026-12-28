@@ -6300,8 +6300,21 @@ func _test_rock_seek() -> void:
 	ri.rocks = [[Vector3(0.0, 10.0, 200.0), 12]]
 	var t4: Dictionary = {"id": "rk4", "name": "Far Town", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {}}
 	ticks = _rock_run(town, t4)
-	check(absf(float(t4["places"].get("rock", [0.0, 0.0])[1]) - 200.0) < 0.1 and str(t4["log"].back()).contains("over the water"),
-		"no pile a dry line reaches within quarry.max_m: Pax takes the nearest pile over the water (%d ticks)" % ticks)
+	check(not t4["places"].has("rock") and t4.has("rock_none") and str(t4["log"].back()).contains("no rock road yet"),
+		"no pile a dry line reaches and no high ground: no rock road yet, never a pile over the water (coordinator 28 Dec 2026) (%d ticks)" % ticks)
+	var t4w: Dictionary = {"id": "rk4w", "name": "Wet Town", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {"mountain": [0.0, 600.0, 600.0]}}
+	_rock_run(town, t4w)
+	check(not t4w["places"].has("rock") and t4w.has("rock_none") and str(t4w["log"].back()).contains("water lies between"),
+		"the river between the camp and the high ground too: no rock road yet, and the log says why (%s)" % str(t4w["log"].back()))
+	var t4d: Dictionary = {"id": "rk4d", "name": "Dry Town", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {"mountain": [600.0, 0.0, 600.0]}}
+	_rock_run(town, t4d)
+	check(not t4d["places"].has("rock") and not t4d.has("rock_none") and str(t4d["log"].back()).contains("Mountain Rd goes there"),
+		"no dry pile but a dry line to the high ground: Mountain Rd goes there (%s)" % str(t4d["log"].back()))
+	ri.rocks = [[Vector3(0.0, 10.0, -1200.0), 12]]
+	var t4f: Dictionary = {"id": "rk4f", "name": "Far Pile Town", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {"mountain": [0.0, 1000.0, 1000.0]}}
+	ticks = _rock_run(town, t4f)
+	check(absf(float(t4f["places"].get("rock", [0.0, 0.0])[1]) + 1200.0) < 0.1 and t4f.has("rock_near"),
+		"no 1000 m cap: with high ground 1000 m out Pax looks to 1400 m and finds the dry pile 1200 m south (Lane A 7873c876) (%d ticks)" % ticks)
 	ri.rocks = [[Vector3(140.0, 10.0, 0.0), 12], [Vector3(0.0, 10.0, 500.0), 12]]
 	town.water_depth = func(p: Vector3): return 2.0 if p.x > 150.0 and p.x < 170.0 else 0.0   # a river just past the pile: the probe that finds it is in the water
 	var t5: Dictionary = {"id": "rk5", "name": "Bank Town", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {}}

@@ -4339,7 +4339,7 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 		begin = stem["at"]
 		stem_ids = stem["after"]
 
-	if not places.has(key):
+	if not places.has(key) or (key == "mountain" and t.has("rock_none")):   # no dry pile and water before the high ground: no rock road yet (TownRockSeek)
 		return false
 
 	var to: Vector2 = Vector2(float(places[key][0]), float(places[key][1]))
