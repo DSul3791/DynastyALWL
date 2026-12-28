@@ -394,14 +394,17 @@ static func food_lot(town, t: Dictionary) -> Array:
 		return []
 
 	var foods: Array = (t["camp_piles"] as Dictionary).keys().filter(func(item): return town._larder_foods().has(str(item)) and town._camp_has(t, str(item)) > 0)
-	foods.sort_custom(func(a, b): return _value(town, str(a)) > _value(town, str(b)))
+	foods.sort_custom(func(a, b): return _each(town, str(a)) > _each(town, str(b)))
 	var lot: Array = []
 
 	for item in foods:
-		if left <= 0:
-			break
+		var per: int = maxi(int(_entry(town, str(item)).get("sell_lot", 1)), 1)   # whole sale lots only (review: blueberries sell by the bowl of 250)
+		var n: int = floori(float(mini(left, town._camp_has(t, str(item)))) / float(per)) * per
 
-		var took: Array = town.items.crew_pile_take(int(t["camp_piles"][item]), str(t["id"]), left)
+		if n <= 0:
+			continue
+
+		var took: Array = town.items.crew_pile_take(int(t["camp_piles"][item]), str(t["id"]), n)
 
 		if int(took[1]) > 0:
 			lot.append([str(item), int(took[0]), int(took[1]), false, "camp"])
@@ -418,14 +421,19 @@ static func lot_back(town, t: Dictionary, row: Array) -> void:
 		town._put_back(t, str(row[0]), int(row[1]), int(row[2]), bool(row[3]))
 
 
-static func _value(town, item: String) -> int:
-	var e: Dictionary = town.items.table.entry(item) if town.items.table != null else {}
-	return int(e.get("value", 0))
+# A food's worth for one item: its value over its sale lot (a bowl of 250 blueberries is worth 4).
+static func _each(town, item: String) -> float:
+	var e: Dictionary = _entry(town, item)
+	return float(e.get("value", 0)) / float(maxi(int(e.get("sell_lot", 1)), 1))
 
 
-# Tom's buys at the vendors' camp on his round (_sell_round): the works' goods, the next builds' ore ahead, the horse. A round that buys
-# nothing sets t.buy_none_day, and no buy round goes out again that day (Lane A 6bcd5350: 27 rounds in 7 days, 9 on d3, each for ore,
-# nails or a water wheel nobody had; the vendors fill their stock by the day). The tool sales and the yard's lot still go out.
+static func _entry(town, item: String) -> Dictionary:
+	return town.items.table.entry(item) if town.items.table != null else {}
+
+
+# Tom's buys at the vendors' camp on his round (_sell_round): the works' goods, the next builds' ore ahead, the horse. A round that spends
+# nothing sets t.buy_none_s, and no buy round goes out for trades.buy_retry_h game hours (Lane A 6bcd5350: 27 rounds in 7 days, 9 on d3,
+# each for ore, nails or a water wheel nobody had; the vendors refill by the hour). The tool sales and the yard's lot still go out.
 static func buy_trip(town, t: Dictionary) -> void:
 	var funds_was: int = int(t.get("funds_copper", 0))
 	town._buy_for_builds(t, int(t.get("buy_reserve", 0)))
@@ -433,19 +441,14 @@ static func buy_trip(town, t: Dictionary) -> void:
 	town._buy_horse(t, int(t.get("buy_reserve", 0)))
 
 	if int(t.get("funds_copper", 0)) >= funds_was:
-		t["buy_none_day"] = town._day(town._now())
-		town._log(t, "Tom found nothing he could buy for the works; no more buy rounds today")
+		t["buy_none_s"] = town._now()
+		town._log(t, "Tom found nothing he could buy for the works; the next buy round in %d game hours" % int(_retry_h(town)))
 
 
-# True when Tom's buy round may go out today: it is due, and no round today came back with nothing.
+# True when Tom's buy round may go out: it is due today, and no round came back with nothing in the last trades.buy_retry_h game hours.
 static func buy_go(town, t: Dictionary) -> bool:
-	var today: int = town._day(town._now())
-	return int(t.get("buy_due", -1)) >= today and int(t.get("buy_none_day", -1)) < today
+	return int(t.get("buy_due", -1)) >= town._day(town._now()) and town._now() - float(t.get("buy_none_s", -1.0e12)) >= _retry_h(town) * 3600.0
 
 
-# The town camp waits for goods (_need_step: on day 0 its log benches wait for logs, and Tom's first buy was the next morning; Lane A
-# 6bcd5350, cc0a70c5, d823b135, da20ac34): Tom's buy round is due today.
-static func camp_waits(town, t: Dictionary, job: Dictionary) -> void:
-	if bool(job.get("camp", false)) and bool(town.cfg.get("buy_in_person", true)) and int(t.get("buy_due", -1)) < town._day(town._now()):
-		t["buy_due"] = town._day(town._now())
-		t["buy_reserve"] = town._buy_reserve(t)
+static func _retry_h(town) -> float:
+	return float(town.cfg.get("trades", {}).get("buy_retry_h", 3.0))

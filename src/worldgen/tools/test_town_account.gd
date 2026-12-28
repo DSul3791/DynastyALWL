@@ -61,7 +61,7 @@ class AheadTrade:   # Skritch with `stock` copper ore at 4 copper each
 
 class FoodTable:
 	func entry(item: String) -> Dictionary:
-		return {"apple_summer": {"value": 7}, "blueberries": {"value": 1}}.get(item, {})
+		return {"apple_summer": {"value": 7}, "blueberries": {"value": 4, "sell_lot": 250}}.get(item, {})
 
 
 class FoodItems:   # the camp larder: pile 1 holds 500 summer apples (number 11), pile 2 3,000 blueberries (number 12)
@@ -407,8 +407,11 @@ func _init() -> void:
 	for row in food_lot:
 		food_n += int(row[2])
 
-	check(food_n == 3350 - 80 and int(fi.piles[1]) == 0, "a big day's most: all but the keep of 80 (forage.full_days of meals for 2), apples first (%d)" % food_n)
-	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "at the keep: nothing more")
+	check(food_n == 350 + 2750 and int(fi.piles[1]) == 0 and int(fi.piles[2]) == 250, "a big day's most: the apples, then the blueberries in whole bowls of 250 over the keep of 80 (%d)" % food_n)
+	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "under a bowl over the keep: nothing more")
+	town.cfg["trades"]["food_sale_a_day"] = 200
+	fi.piles = {1: 0, 2: 3000}
+	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "a day's most under one bowl of 250: no blueberries carried out for nothing")
 	fi.piles = {1: 500, 2: 3000}
 	town.cfg["trades"]["food_sale_a_day"] = 0
 	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "trades.food_sale_a_day 0: no food sale")
@@ -419,20 +422,16 @@ func _init() -> void:
 	else:
 		town.cfg["trades"]["food_sale_a_day"] = food_cfg_was
 
-	# One empty buy round a day (Lane A 6bcd5350: 27 rounds in 7 days for goods nobody had); the camp waiting for goods makes Tom's buy due.
+	# An empty buy round waits trades.buy_retry_h (Lane A 6bcd5350: 27 rounds in 7 days for goods nobody had).
 	var bt_keep: Variant = town.cfg.get("keep")
 	town.cfg["keep"] = {}
-	var bt_day: int = town._day(town._now())
+	var bt_day: int = town._day(town._now())   # the buy is due today
 	var bt: Dictionary = {"id": "bt", "staff": [], "log": [], "jobs": [], "works": [], "funds_copper": 500, "buy_due": bt_day}
 	check(TownScript.StoreMaster.buy_go(town, bt), "Tom's buy is due: the round goes")
 	TownScript.StoreMaster.buy_trip(town, bt)
-	check(int(bt.get("buy_none_day", -1)) == bt_day and not TownScript.StoreMaster.buy_go(town, bt) and int(bt["funds_copper"]) == 500,
-		"a round that bought nothing: no more buy rounds today (%s)" % str(bt.get("buy_none_day")))
-	bt.erase("buy_due")
-	TownScript.StoreMaster.camp_waits(town, bt, {"id": "bt_smith", "kind": "smith"})
-	check(not bt.has("buy_due"), "another order waiting: no buy due from camp_waits")
-	TownScript.StoreMaster.camp_waits(town, bt, {"id": "bt_camp", "kind": "build", "camp": true})
-	check(int(bt.get("buy_due", -1)) == bt_day, "the camp waits for its logs: Tom's buy is due today")
+	check(bt.has("buy_none_s") and not TownScript.StoreMaster.buy_go(town, bt) and int(bt["funds_copper"]) == 500, "a round that bought nothing: no buy round for a while")
+	bt["buy_none_s"] = town._now() - (float(town.cfg["trades"].get("buy_retry_h", 3.0)) + 0.1) * 3600.0
+	check(TownScript.StoreMaster.buy_go(town, bt), "trades.buy_retry_h later: the buy round goes again")
 	town.cfg.erase("keep")
 
 	if bt_keep != null:
