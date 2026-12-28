@@ -40,4 +40,14 @@ func _init() -> void:
 	check(TownStations.ok(town, t, "mortar") and TownStations.ok(town, t, "twine"), "hand recipes (mortar, twine) need no station")
 	t["works"] = []
 
+	# 2. The workbench parts: made only once the town's Workbench stands (a station by the yard smithy).
+	for part in ["wooden_cart_wheel", "axle", "wooden_pin", "cobblestone", "cut_stone_block", "stone_shingle"]:
+		check(TownStations.station_of(town, part) == "workbench" and town._build_make(t, job, part, 0) == 0, "%s: no workbench, none made at the site" % part)
+
+	t["works"] = ["blacksmith", "workbench"]
+	check(TownStations.ok(town, t, "wooden_pin") and TownStations.ok(town, t, "axle"), "the workbench stands: its parts may be made")
+	check(TownScript.STATIONS.has("workbench") and str(town.cfg["works"]["workbench"].get("near", "")) == "blacksmith" and int(town.cfg["works"]["workbench"].get("bp_n", 0)) == 33,
+		"Pax lays the Wooden - Workbench (blueprint 33) by the yard smithy, as the smelter")
+	t["works"] = []
+
 	quit(1 if failures > 0 else 0)
