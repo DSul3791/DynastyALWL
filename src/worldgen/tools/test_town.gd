@@ -7146,6 +7146,11 @@ func _test_build_crews() -> void:
 	m2.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, m2)
 	check(int(m2hall.get("crew_n", 0)) == 4, "8 workers, the sawmill stands: the hall lot gets 4 hands, Mountain Rd keeps 4 (at least road_min 3) (%s)" % str(m2hall))
+	m2["jobs"].append({"id": "m2_soft_log1", "kind": "log", "softwood": true, "state": "open", "after": [], "workers": []})
+	m2["jobs"].append({"id": "m2_soft_log2", "kind": "log", "softwood": true, "state": "open", "after": [], "workers": []})
+	m2.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, m2)
+	check(int(m2hall.get("crew_n", 0)) == 3, "and 2 softwood orders open: their 2 hands come from the hall's, Mountain Rd keeps 3 (%s)" % str(m2hall))
 
 	# The buyer (review #3135): Tom on his work day; on his day off the Store Master; both off: Pax.
 	var bt2: Dictionary = {"id": "by", "staff": ["by_tom", "by_keep", "by_pax"]}

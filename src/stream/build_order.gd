@@ -287,6 +287,11 @@ static func pick_crews(town, t: Dictionary) -> void:
 			budget -= int(j["crew_n"])
 			pads += int(j["crew_n"])
 
+	for j in t.get("jobs", []):   # the softwood crew (prio 45) takes its hands first: they come out of the budget, not Mountain Rd's (coordinator 28 Dec 2026)
+		if bool(j.get("softwood", false)) and str(j.get("state", "")) != "done" and budget < 999:
+			budget -= 1
+			pads += 1
+
 	for j in bridges:
 		j["crew_now"] = true
 		j["crew_n"] = int(bc.get("bridge_crew", 4))

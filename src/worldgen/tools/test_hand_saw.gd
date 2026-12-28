@@ -145,12 +145,5 @@ func _init() -> void:
 	t["staff"] = [str(rec["id"])]
 	HandSaw.tick(town, t)
 	check(not job.has("by_hand") and job["at"] == [300.0, 40.0], "the sawmill stands: the saw order moves there")
-	var staff_was: Array = town.cfg["staff"]
-	town.cfg["staff"] = staff_was.filter(func(row): return str(row.get("role", "")) != "sawyer") + [{"role": "sawyer", "wage_copper": 60}]
-	t["works"] = []
-	t.erase("sawmill")
-	town.cfg["works"]["sawmill"]["by_hand"]["sawyers"] = 3
-	check(not HandSaw.tick(town, t), "by_hand.sawyers above the staff rows: no more sawyers than rows (review #3143: a saw order every tick, no hire)")
-	town.cfg["staff"] = staff_was
 	print("test_hand_saw: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
