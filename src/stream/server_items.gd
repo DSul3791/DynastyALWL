@@ -8148,6 +8148,9 @@ func _crew_rock(seg: Dictionary, reach: float, held: Dictionary) -> int:
 
 	var best: int = -1
 	var best_off: float = INF
+	var ores: Array = seg.get("ore_first", [])   # town_ore_first.gd: the nearest rock of these ores first, then any rock
+	var ore_best: int = -1
+	var ore_off: float = INF
 
 	for id in _ids_near((seg["a"] as Vector3).lerp(seg["b"], 0.5), reach + a.distance_to(b) * 0.5):
 		if not _items.has(id) or not _items[id].has("boulder") or int(_items[id]["count"]) <= 0:
@@ -8165,7 +8168,11 @@ func _crew_rock(seg: Dictionary, reach: float, held: Dictionary) -> int:
 			best = id
 			best_off = off
 
-	return best
+		if off <= reach and off < ore_off and ores.has(str(_items[id]["boulder"].get("ore", ""))):
+			ore_best = id
+			ore_off = off
+
+	return ore_best if ore_best >= 0 else best
 
 
 # A rock field near `at` for the town's rock survey (ServerTown._rock_seek; review of #3072: one boulder is not a quarry). Read-only, except
