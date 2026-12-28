@@ -5,7 +5,7 @@ extends RefCounted
 # Pax rings out from the flag, quarry.ring_m apart, a probe every quarry.probe_m round each ring, one probe a tick, out to quarry.max_m or,
 # with high ground, to its distance + quarry.past_mountain_m, whichever is farther (Lane A 7873c876: no pile within 1000 m, while the
 # old survey found 19 boulders 1256 m out on the same world; coordinator: no 1000 m cap).
-# A probe asks the world for a real pile of boulders (crew_rock_field: quarry.field_min boulders or more within quarry.cluster_m) within
+# A probe asks the world for a real pile of boulders (crew_rock_field: quarry.field_min boulders or more, each rock with its talus apron chunks, in quarry.field_rocks rocks or more, within quarry.cluster_m) within
 # quarry.field_m. A pile counts only when the straight line from the flag to it crosses no water (a read every quarry.line_step_m): no
 # bridge. Pax ends the ring and keeps the nearest pile; a pile a later ring can still beat (a probe reaches field_m past its ring) waits
 # for that ring. The pile is places.rock, t.rock_near is set, and Mountain Rd goes straight to it (server_town _plan_road; own_road).

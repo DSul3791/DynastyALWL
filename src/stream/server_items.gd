@@ -8213,7 +8213,7 @@ func crew_rock_field(at: Vector3, reach: float, cluster_m: float, min_n: int, fr
 
 
 # The boulders within `cluster_m` of `ap` among `rocks` ([x/z, pos, weight]): a rock weighs 1 + the unbroken chunks of its talus apron (each
-# a rock to break, R-RES-ALL-ROCKS-BREAK); `rocks` counts the rows, so one big rock with its apron is never a field alone (review: "a real pile").
+# a rock to break, R-RES-ALL-ROCKS-BREAK); so one big rock with its apron is never a field alone, as `min_rocks` counts rows (review: "a real pile").
 # Returns the boulders when they are `min_n` or more in `min_rocks` rocks or more, else 0 (not a field).
 static func field_n(rocks: Array, ap: Vector2, cluster_m: float, min_n: int, min_rocks: int) -> int:
 	var got: Vector2i = Vector2i.ZERO
