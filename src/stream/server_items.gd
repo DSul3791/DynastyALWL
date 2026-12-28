@@ -8179,7 +8179,8 @@ func _crew_rock(seg: Dictionary, reach: float, held: Dictionary) -> int:
 # that it lays the scatter cells round `at` as for a miner (_crew_lay_cells, one a call). Among the boulders within `reach` of `at` (count
 # above 0; river ore rocks left out), a boulder with `min_n` or more boulders (itself included, each with the unbroken chunks of its talus apron: _talus_left), among them `min_rocks` rocks, within `cluster_m` of it is in a field.
 # Returns {"wait": true} while a cell is not laid out, {} when there is no field, else {"pos": the field boulder nearest `from`, "n": the
-# boulders round it}.
+# boulders round it, "all": every field boulder [pos, n], nearest `from` first} (coordinator 28 Dec 2026: the survey tries the next pile
+# when the line to the nearest is wet).
 func crew_rock_field(at: Vector3, reach: float, cluster_m: float, min_n: int, from: Vector3, min_rocks: int = 3) -> Dictionary:
 	var cell_m: float = float(_drops.get("ground_scatter", {}).get("cell_m", 32.0))
 	var span: float = reach + cluster_m
@@ -8202,7 +8203,7 @@ func crew_rock_field(at: Vector3, reach: float, cluster_m: float, min_n: int, fr
 
 	var centre: Vector2 = Vector2(at.x, at.z)
 	var home: Vector2 = Vector2(from.x, from.z)
-	var best: Dictionary = {}
+	var all: Array = []   # [pos, n, distance from home]
 
 	for a in rocks:
 		var ap: Vector2 = a[0]
@@ -8212,13 +8213,14 @@ func crew_rock_field(at: Vector3, reach: float, cluster_m: float, min_n: int, fr
 
 		var n: int = field_n(rocks, ap, cluster_m, min_n, min_rocks)
 
-		if n > 0 and (best.is_empty() or ap.distance_to(home) < (best["at"] as Vector2).distance_to(home)):
-			best = {"at": ap, "pos": a[1], "n": n}
+		if n > 0:
+			all.append([a[1], n, ap.distance_to(home)])
 
-	if best.is_empty():
+	if all.is_empty():
 		return {}
 
-	return {"pos": best["pos"], "n": int(best["n"])}
+	all.sort_custom(func(x, y): return float(x[2]) < float(y[2]))
+	return {"pos": all[0][0], "n": int(all[0][1]), "all": all.map(func(x): return [x[0], x[1]])}
 
 
 # The boulders within `cluster_m` of `ap` among `rocks` ([x/z, pos, weight]): a rock weighs 1 + the unbroken chunks of its talus apron (each

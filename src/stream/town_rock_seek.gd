@@ -61,12 +61,7 @@ static func seek(town, t: Dictionary) -> bool:
 		return false   # the ground there is being laid out: the same probe next tick
 
 	if found.has("pos"):
-		var p: Vector3 = found["pos"]
-		var d: float = from.distance_to(Vector2(p.x, p.z))
-
-		if (not run.has("best") or d < float(run["best"][2])) and dry_line(town, from, Vector2(p.x, p.z)):
-			run["best"] = [p.x, p.z, d]
-			run["n"] = int(found.get("n", 0))
+		_pick(town, run, from, found.get("all", [[found["pos"], found.get("n", 0)]]), qc)
 
 	run["k"] = int(run["k"]) + 1
 
@@ -80,6 +75,32 @@ static func seek(town, t: Dictionary) -> bool:
 	t["rock_run"] = run
 	town._dirty = true
 	return false
+
+
+# The nearest field boulder a probe saw that a dry line reaches and that beats run.best (coordinator 28 Dec 2026: a dry pile behind a wet
+# one at the same probe was lost). Nearest first; a boulder within quarry.cluster_m of one already tried is the same pile and is skipped;
+# at most quarry.pile_tries lines a probe (each line is about 300 water reads at 1.5 km).
+static func _pick(town, run: Dictionary, from: Vector2, seen: Array, qc: Dictionary) -> void:
+	var tried: Array = []
+	var cluster_m: float = float(qc.get("cluster_m", 16.0))
+
+	for c in seen:
+		var p: Vector3 = c[0]
+		var at: Vector2 = Vector2(p.x, p.z)
+		var d: float = from.distance_to(at)
+
+		if (run.has("best") and d >= float(run["best"][2])) or tried.size() >= int(qc.get("pile_tries", 6)):
+			return
+
+		if tried.any(func(q): return at.distance_to(q) <= cluster_m):
+			continue
+
+		tried.append(at)
+
+		if dry_line(town, from, at):
+			run["best"] = [p.x, p.z, d]
+			run["n"] = int(c[1])
+			return
 
 
 # True when the straight line a to b crosses no water: a read every quarry.line_step_m.

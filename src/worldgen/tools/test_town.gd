@@ -6290,14 +6290,19 @@ class RockItems extends FakeItems:
 			return {"wait": true}
 
 		probes += 1
+		var all: Array = []
 
 		for r in rocks:
 			var p: Vector3 = r[0]
 
 			if int(r[1]) >= min_n and Vector2(at.x - p.x, at.z - p.z).length() <= reach:
-				return {"pos": p, "n": int(r[1])}
+				all.append([p, int(r[1])])
 
-		return {}
+		if all.is_empty():
+			return {}
+
+		all.sort_custom(func(x, y): return (x[0] as Vector3).distance_to(_from) < (y[0] as Vector3).distance_to(_from))
+		return {"pos": all[0][0], "n": int(all[0][1]), "all": all}
 
 
 func _rock_run(town, t: Dictionary) -> int:
@@ -6354,6 +6359,24 @@ func _test_rock_seek() -> void:
 	var t5: Dictionary = {"id": "rk5", "name": "Bank Town", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {}}
 	ticks = _rock_run(town, t5)
 	check(absf(float(t5["places"].get("rock", [0.0, 0.0])[0]) - 140.0) < 0.1, "a pile on the camp side of a river is found from a probe in the water (review) (%s)" % str(t5["places"].get("rock", [])))
+	# Coordinator 28 Dec 2026: a probe that sees a wet-line pile and a dry-line pile behind it keeps the dry one; one pile's boulders are one try.
+	var seek = preload("res://src/stream/town_rock_seek.gd")
+	town.water_depth = func(p: Vector3): return 2.0 if p.z > 40.0 and p.z < 60.0 and p.x < 20.0 else 0.0   # a pond north of the camp
+	var qc: Dictionary = town.cfg["quarry"]
+	check(float(qc.get("field_m", 0.0)) >= sqrt(2.0) * float(qc["ring_m"]) / 2.0, "a probe's reach covers the spot between four probes (field_m %s)" % str(qc.get("field_m")))
+	var run: Dictionary = {}
+	seek._pick(town, run, Vector2.ZERO, [[Vector3(0.0, 10.0, 100.0), 12], [Vector3(5.0, 10.0, 104.0), 12], [Vector3(50.0, 10.0, 95.0), 14]], qc)
+	check(run.has("best") and absf(float(run["best"][0]) - 50.0) < 0.1 and int(run.get("n", 0)) == 14,
+		"the nearest pile lies past the pond: Pax takes the dry pile the same probe saw (%s)" % str(run))
+	var run2: Dictionary = {"best": [0.0, 30.0, 30.0]}
+	seek._pick(town, run2, Vector2.ZERO, [[Vector3(50.0, 10.0, 95.0), 14]], qc)
+	check(absf(float(run2["best"][2]) - 30.0) < 0.1, "a farther pile never beats the best one so far")
+	var wet_piles: Array = []   # 10 piles 20 m apart, each line through the pond
+	for k in 10:
+		wet_piles.append([Vector3(0.0, 10.0, 100.0 + 20.0 * k), 12])
+	var run3: Dictionary = {}
+	seek._pick(town, run3, Vector2.ZERO, wet_piles + [[Vector3(200.0, 10.0, 400.0), 12]], qc)
+	check(not run3.has("best") and int(qc.get("pile_tries", 0)) < 10, "at most pile_tries lines a probe (%d)" % int(qc.get("pile_tries", 0)))
 	# Review: a pile within roads.same_way_deg of River Rd still gets its own Mountain Rd (TownRockSeek.own_road), straight to the pile, named Mountain Rd.
 	town.water_depth = func(_p: Vector3): return 0.0
 	var t6: Dictionary = {"id": "rk6", "name": "Near Town", "x": 0.0, "z": 0.0, "radius_m": 200.0, "centre": {"half_m": 20.0}, "jobs": [], "log": [], "staff": [], "rock_near": true,
