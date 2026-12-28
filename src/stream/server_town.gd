@@ -6642,45 +6642,30 @@ func _saw_step(t: Dictionary, job: Dictionary) -> bool:
 			_yard_goods(t, str(items.town_item_number("lumber")), int(job["lumber"]))
 			job["lumber"] = 0
 
-		_saw_go_pile(t, job)
+		HandSaw.go_pile(self, t, job)   # softwood only (recipes.json Plank: log_spruce group; the mill took any log)
 		_dirty = true
 		return false
 
 	if str(go.get("to", "")) == "pile":   # at that pile: one log of its kind (none left: back to the mill empty-handed)
 		var kind: String = str(go.get("kind", ""))
 
-		if int(items.crew_pile_take(int(y.get("piles", {}).get(kind, -1)), str(t["id"]), 1)[1]) > 0:
-			job["log"] = 1
-
+		job["log"] = int(items.crew_pile_take(int(y.get("piles", {}).get(kind, -1)), str(t["id"]), HandSaw.logs_a_trip(self))[1])   # one or two softwood logs on the shoulder (hand_saw.gd)
 		_dirty = true
 		return false
 
-	if int(job.get("log", 0)) > 0:   # at the mill with a log: sawn
+	if int(job.get("log", 0)) > 0:   # at the mill with the logs: sawn
+		job["lumber"] = int(job.get("lumber", 0)) + yield_n * int(job["log"])
+		t["lumber_sawn"] = int(t.get("lumber_sawn", 0)) + yield_n * int(job["log"])
 		job["log"] = 0
-		job["lumber"] = int(job.get("lumber", 0)) + yield_n
-		t["lumber_sawn"] = int(t.get("lumber_sawn", 0)) + yield_n
 
 	if int(job.get("lumber", 0)) > 0 and y.has("half_l"):
 		var g: Vector3 = _goods_spot(y, 0)
 		job["go"] = {"to": "goods", "at": [g.x, g.y, g.z]}
 		_dirty = true
 	else:
-		_saw_go_pile(t, job)
+		HandSaw.go_pile(self, t, job)   # softwood only (recipes.json Plank: log_spruce group; the mill took any log)
 
 	return false
-
-
-# Sends the sawyer to the first yard log pile (pile_order) that holds a log; none: no walk.
-func _saw_go_pile(t: Dictionary, job: Dictionary) -> void:
-	var y: Dictionary = t.get("yard", {})
-	var order: Array = y.get("pile_order", [])
-
-	for k in order.size():
-		if int(items.crew_pile_count(int(y["piles"].get(order[k], -1)), str(t["id"]))) > 0:
-			var p: Vector3 = _pile_spot(y, k)
-			job["go"] = {"to": "pile", "kind": str(order[k]), "at": [p.x, p.y, p.z]}
-			_dirty = true
-			return
 
 
 func _mine_step(t: Dictionary, job: Dictionary) -> bool:
