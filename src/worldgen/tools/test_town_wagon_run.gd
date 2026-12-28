@@ -1,0 +1,113 @@
+extends SceneTree
+
+# Town logistics slice L2a (src/stream/town_wagon_run.gd; plan /mnt/project-files/design/TOWN_LOGISTICS_PLAN.md 3.4.1-3.4.2): the town wagon
+# at the player vehicle pace (speed x load x climb x ground, server_carts rules), the follow step from the pace, and the leg rule (a leg starts
+# from a halt only if it ends before the shift does).
+#   godot --headless --path . --script res://src/worldgen/tools/test_town_wagon_run.gd
+
+const TownScript := preload("res://src/stream/server_town.gd")
+const Run := preload("res://src/stream/town_wagon_run.gd")
+const DIR := "user://test_town_wagon_run"
+const DAY := 86400.0
+const H := 3600.0
+
+var failures: int = 0
+var clock: float = 0.0
+
+
+class FakeItems:
+	func crew_item_kg(_item: String) -> float:
+		return 1.5
+
+	func town_item_id(_number: int) -> String:
+		return "copper_ore"
+
+
+func check(ok: bool, what: String) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+
+	if not ok:
+		failures += 1
+
+
+func _init() -> void:
+	DirAccess.make_dir_recursive_absolute(DIR)
+
+	for f in ["town.json", "town.json.prev", "town.json.tmp"]:
+		DirAccess.remove_absolute(DIR.path_join(f))
+
+	var town = TownScript.new()
+	town.game_seconds = func(): return clock
+	town.setup(DIR)
+	town.items = FakeItems.new()
+	town.cfg["work_hours"] = [7, 18]
+	town.cfg.erase("work_sun_margin_h")
+	town.cfg["wagon_run"] = {"road_x": 1.3, "step_s": 2.5, "halt_m": 10.0}
+	var t: Dictionary = {"id": "wr", "name": "Ashby", "staff": [], "log": [], "x": 0.0, "z": 0.0,
+		"yard": {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 25.0, "half_w": 25.0},
+		"drops": [{"id": 1, "x": 500.0, "z": 0.0, "r": 12.0}, {"id": 2, "x": -500.0, "z": 0.0, "r": 12.0}],
+		"jobs": [{"id": "wr_drop1", "kind": "drop", "state": "done", "workers": [], "after": []}, {"id": "wr_drop2", "kind": "drop", "state": "open", "workers": [], "after": []}]}
+	town.towns = [t]
+	var empty: Dictionary = {"cargo": {}}
+	var full: Dictionary = {"cargo": {"12": 200}}   # 200 x 1.5 kg = 300 kg
+	var half: Dictionary = {"cargo": {"12": 100}}
+
+	# 1. Pace: the player's vehicle rule.
+	check(is_equal_approx(float(Run.vehicle(town).get("speed_mps", 0.0)), 2.8) and is_equal_approx(Run.max_kg(town), 300.0), "the small wagon: 2.8 m/s, 300 kg (structures.json)")
+	check(is_equal_approx(Run.load_kg(town, full), 300.0), "the order's cargo: 300 kg")
+	check(is_equal_approx(Run.pace(town, empty), 2.8), "empty on the flat: 2.8 m/s (was 1.6, the carter's walk)")
+	check(is_equal_approx(Run.pace(town, full), 1.68), "full (300 kg): 2.8 x (1 - 0.4) = 1.68 m/s (%.3f)" % Run.pace(town, full))
+	check(is_equal_approx(Run.pace(town, half), 2.24), "half full: 2.24 m/s")
+	check(is_equal_approx(Run.pace(town, full, 0.2), 1.26), "full, 1 in 5 up: climb 0.75 -> 1.26 m/s (%.3f)" % Run.pace(town, full, 0.2))
+	check(is_equal_approx(Run.pace(town, empty, 0.0, "snow"), 1.68), "empty in snow (0.6): 1.68 m/s")
+	check(is_equal_approx(Run.pace(town, full, 1.0), 0.3), "too steep: never stopped dead (0.3 m/s)")
+
+	# 2. Halts.
+	check(Run.at_halt(town, t, Vector2(30, 0)), "in the yard: a halt")
+	check(not Run.at_halt(town, t, Vector2(100, 0)), "on the road: not a halt")
+	check(Run.at_halt(town, t, Vector2(520, 0)), "by a done drop-off loop: a halt")
+	check(not Run.at_halt(town, t, Vector2(-520, 0)), "by a drop-off site not made yet: not a halt")
+
+	check(not Run.at_halt(town, t, Vector2(-300, 300)), "no sawmill yet: its spot is not a halt")
+	t["sawmill"] = {"state": "built", "at": [-300.0, 300.0]}
+	check(Run.at_halt(town, t, Vector2(-294, 300)), "by the built sawmill (the mill run's stand): a halt")
+	t.erase("sawmill")
+
+	# 3. The leg rule.
+	clock = 200.0 * DAY + 17.0 * H   # 1 game hour of shift left (3,600 game s)
+	var job: Dictionary = {"cargo": {}}
+	var r: Dictionary = Run.drive(town, t, job, Vector3(0, 0, 0), Vector2(300, 0))
+	check(not r.has("wait") and is_equal_approx(float(r.get("mps", 0.0)), 2.8), "an empty 300 m leg at 17 h (390 m road / 2.8 x 24 = 3,343 game s): it starts (%s)" % str(r))
+	job = {"cargo": {}}
+	r = Run.drive(town, t, job, Vector3(0, 0, 0), Vector2(400, 0))
+	check(bool(r.get("wait", false)) and bool(job.get("leg_held", false)), "an empty 400 m leg at 17 h (4,457 game s): the wagon stays in the yard")
+	var logs: int = (t["log"] as Array).size()
+	Run.drive(town, t, job, Vector3(0, 0, 0), Vector2(400, 0))
+	check((t["log"] as Array).size() == logs, "said once, not every step")
+	job = {"cargo": {"12": 200}}
+	check(bool(Run.drive(town, t, job, Vector3(500, 0, 0), Vector2(200, 0)).get("wait", false)), "a full 300 m leg from a loop at 17 h (5,571 game s): the wagon stays the night in the loop")
+	job = {"cargo": {}}
+	check(not Run.drive(town, t, job, Vector3(200, 0, 0), Vector2(800, 0)).has("wait"), "a leg started away from a halt (a restart mid-road): it goes on")
+	job = {"cargo": {}}
+	Run.drive(town, t, job, Vector3(0, 0, 0), Vector2(300, 0))
+	clock = 200.0 * DAY + 17.9 * H
+	check(not Run.drive(town, t, job, Vector3(30, 0, 0), Vector2(300, 0)).has("wait"), "a leg once started is not stopped (still in the yard's edge at 17.9 h)")
+	clock = 200.0 * DAY + 8.0 * H
+	job = {"cargo": {"12": 200}}
+	check(not Run.drive(town, t, job, Vector3(500, 0, 0), Vector2(0, 0)).has("wait") and is_equal_approx(float(job.get("pace", 0.0)), 1.68), "the morning: the full 500 m leg home starts, at 1.68 m/s")
+
+	# 4. The follow step.
+	check(is_equal_approx(Run.step_m(town, job), 4.2), "full: the wagon follows up to 1.68 x 2.5 = 4.2 m a step")
+	check(is_equal_approx(Run.step_m(town, {"pace": 2.8}), 7.0), "empty: 7 m a step (a far wagon stepped every 2 s keeps up)")
+	check(is_equal_approx(Run.step_m(town, {"pace": 0.3}), 4.0), "at least works.wagon.follow_step_m (4 m)")
+
+	# 5. No wagon_run block: as before.
+	town.cfg.erase("wagon_run")
+	clock = 200.0 * DAY + 17.0 * H
+	job = {"cargo": {}}
+	r = Run.drive(town, t, job, Vector3(0, 0, 0), Vector2(400, 0))
+	check(not r.has("wait") and is_equal_approx(float(r.get("mps", 0.0)), 1.6), "no wagon_run block in town.json: the old 1.6 m/s, no leg rule")
+	check(is_equal_approx(Run.step_m(town, {"pace": 2.8}), 4.0), "no wagon_run block: the old follow step")
+
+	print("test_town_wagon_run: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
+	quit(1 if failures > 0 else 0)
