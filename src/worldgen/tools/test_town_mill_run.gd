@@ -20,17 +20,48 @@ class FakeItems:
 		return 20 if id == "lumber" else 0
 
 
+class FakeTrade:
+	extends RefCounted
+	var shelf: Dictionary = {"beast_horse": [["wren", "beast_horse", 200, 1]]}
+
+	func town_item_offers(item: String) -> Array:
+		return shelf.get(item, [])
+
+	func town_buy(_v: String, _item: String, _price: int, _n: int) -> bool:
+		return true
+
+
 class FakeTown:
 	extends RefCounted
 	const DAY_S := 86400.0
 	var items := FakeItems.new()
 	var staff: Dictionary = {}
 	var cfg: Dictionary = {"hauling": {"load": 7}, "works": {"wagon": {"load_kg": 300.0, "reach_m": 2.5, "drive_mps": 1.6},
-		"sawmill": {"by_hand": {"mill_max_m": 100.0}, "mill_run": {"on": true, "min_lumber": 60, "stand_m": 6.0, "load_h": 0.5, "game_s_a_s": 24.0}}}}
+		"sawmill": {"by_hand": {"mill_max_m": 100.0}, "mill_run": {"on": true, "min_lumber": 60, "stand_m": 6.0,
+			"horse_sleigh": {"on": true, "load": 12, "horse": "beast_horse"}, "load_h": 0.5, "game_s_a_s": 24.0}}}}
 	var drops_waiting: bool = false
 	var unloaded: Dictionary = {}
 	var now_s: float = 9.0 * 3600.0
 	var _dirty: bool = false
+	var trade := FakeTrade.new()
+	var wagon_ok: bool = true
+	var placed: Array = []
+
+	func _wagon_runs(_t: Dictionary) -> bool:
+		return wagon_ok
+
+	func _place_in_yard(_t: Dictionary, w: String) -> void:
+		placed.append(w)
+
+	func _day(s: float) -> int:
+		return floori(s / DAY_S)
+
+	func _outside_first(offers: Array) -> Array:
+		return offers
+
+	func _book(_t: Dictionary, _kind: String, _item: String, _n: int, _who: String, _copper: int) -> void:
+		pass
+
 
 	func _now() -> float:
 		return now_s
@@ -119,6 +150,27 @@ func _init() -> void:
 	check(MillRun.drive(town, t, at_yard, job).is_empty(), "late in the shift: no trip that would end on the road after dark")
 	town.now_s = 9.0 * 3600.0
 	check(MillRun.drive(town, t, at_yard, {"cargo": {"5": 3}}).is_empty() and MillRun.drive(town, t, at_yard, {"cargo": {}, "site": 2}).is_empty(), "a loaded wagon or one bound for a drop-off site: no mill trip")
+
+	# The horse log sleigh (coordinator pick): Tom buys its horse above the reserve; Pax lays its yard site; built, 12 logs a trip.
+	t["funds_copper"] = 150
+	check(MillRun.horse_due(town, t) and MillRun.buy(town, t, 0) == 0 and int(t.get("sleigh_horses", 0)) == 0, "a horse costs 200, the funds hold 150: no horse")
+	check(not MillRun.make(town, t) and not t.has("horse_sleigh"), "no horse: no sleigh site")
+	t["funds_copper"] = 300
+	check(MillRun.buy(town, t, 50) == 1 and int(t["sleigh_horses"]) == 1 and int(t["funds_copper"]) == 100, "funds 300 above a reserve of 50: the horse (200); funds %d" % int(t["funds_copper"]))
+	check(MillRun.buy(town, t, 0) == 0, "one horse only")
+	check(MillRun.make(town, t) and town.placed == ["horse_sleigh"] and str(t["horse_sleigh"]["state"]) == "site", "Pax lays the Horse log sleigh site in the yard (built with a hammer, Same rules 6)")
+	check(not MillRun.make(town, t), "one try a game hour")
+	(t["works"] as Array).append("horse_sleigh")   # the builders built it (_build_step adds the works)
+	check(MillRun.horse_sleigh(t) and MillRun.logs_a_trip(town, t, 2) == 12 and MillRun.sleighs_held(town, t) == 0 and not MillRun.horse_due(town, t),
+		"the sawyer takes 12 logs a trip on it; the log sleighs go back to the hauls; no second one")
+
+	# No wagon yet (review split32326a38): the far mill waits, the sawyer stays at his bench, no sleigh horse.
+	var nowagon: Dictionary = _town_rec(300.0)
+	nowagon["funds_copper"] = 900
+	town.wagon_ok = false
+	check(not MillRun.far(town, nowagon) and MillRun.logs_a_trip(town, nowagon, 2) == 2 and not MillRun.store(town, nowagon, {"lumber": 6})
+		and MillRun.buy(town, nowagon, 0) == 0 and int(nowagon["funds_copper"]) == 900, "no wagon with its horse and carter: no far mill, no lumber left at the mill, no sleigh horse")
+	town.wagon_ok = true
 
 	# A near mill or the run off: as before.
 	var near: Dictionary = _town_rec(60.0)

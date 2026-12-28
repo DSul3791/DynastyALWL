@@ -12,7 +12,12 @@ extends RefCounted
 #    fits the shift (TOWN_LOGISTICS_PLAN.md 3.4.2: the wagon never stands on the road at night; the mill is no halt).
 # The wagon's pace and follow step stay the drop-off run's (works.wagon.drive_mps) until logistics slice L2 sets the vehicle pace; the plan
 # answers carry "lead" so the commute gait (town_logistics.gd L1a) leaves the carter at the wagon's pace.
-# shortcut: the mill's lumber is a count in t.sawmill.lumber, not a ground pile at the mill.
+# 3. The horse log sleigh (coordinator pick 28 Dec 2026; Dave 28 Dec: horses when they have a purpose): while the mill run is on, Tom buys
+#    a horse for it on his buy round (the funds above the reserve, after the wagon's horse); the builders build a Horse log sleigh at a yard
+#    site with a hammer (works.horse_sleigh; blueprints.json: 6 logs, 16 sticks, 12 twine; R-HAUL-SLEIGHS: 12 logs, a horse in front). Then
+#    the mill's sawyer takes 12 logs a trip on it and leaves the log sleighs to the hauls.
+# All of it waits for the wagon (ServerTown._wagon_runs: built, its horse, a carter): before that the far mill makes no lumber.
+# shortcut: the mill's lumber is a count in t.sawmill.lumber, not a ground pile at the mill; the sleighs and the sleigh horse are not drawn.
 
 static func _cfg(town) -> Dictionary:
 	return town.cfg.get("works", {}).get("sawmill", {}).get("mill_run", {})
@@ -25,22 +30,84 @@ static func far(town, t: Dictionary) -> bool:
 
 	var y: Dictionary = t.get("yard", {})
 
-	if not y.has("half_l") or not town.has_method("_goods_spot"):
-		return false
+	if not y.has("half_l") or not town.has_method("_goods_spot") or (town.has_method("_wagon_runs") and not town._wagon_runs(t)):
+		return false   # no wagon with its horse and carter yet: the sawyer stays at his bench, no lumber waits at the mill (review split32326a38)
 
 	var g: Vector3 = town._goods_spot(y, 0)
 	var at: Array = t["sawmill"]["at"]
 	return Vector2(g.x, g.z).distance_to(Vector2(float(at[0]), float(at[1]))) > float(town.cfg.get("works", {}).get("sawmill", {}).get("by_hand", {}).get("mill_max_m", 100.0))
 
 
-# Sleighs the mill's sawyer holds: one while the mill is far and the town has 2 or more (ServerTown: fewer for the haul orders).
+# Log sleighs the mill's sawyer holds: one while the mill is far, the town has 2 or more and no horse sleigh (ServerTown: fewer for the hauls).
 static func sleighs_held(town, t: Dictionary) -> int:
-	return 1 if far(town, t) and int(t.get("sleighs", 0)) >= 2 else 0
+	return 1 if far(town, t) and int(t.get("sleighs", 0)) >= 2 and not horse_sleigh(t) else 0
 
 
-# Logs the mill's sawyer takes off a yard pile a trip: a sleigh load to a far mill, else `shoulder` (hand_saw.gd logs_a_trip).
+# True when the town's horse log sleigh runs: made, and its horse bought.
+static func horse_sleigh(t: Dictionary) -> bool:
+	return (t.get("works", []) as Array).has("horse_sleigh") and int(t.get("sleigh_horses", 0)) > 0
+
+
+# Logs the mill's sawyer takes off a yard pile a trip: the horse sleigh's load (12) or a log sleigh's (7) to a far mill, else `shoulder`.
 static func logs_a_trip(town, t: Dictionary, shoulder: int) -> int:
+	if far(town, t) and horse_sleigh(t):
+		return int(_hs(town).get("load", 12))
+
 	return int(town.cfg.get("hauling", {}).get("load", 7)) if sleighs_held(town, t) > 0 else shoulder
+
+
+static func _hs(town) -> Dictionary:
+	return _cfg(town).get("horse_sleigh", {})
+
+
+# True while the mill run wants its horse sleigh: the run is on (a far mill), horse_sleigh.on, and none made yet.
+static func horse_due(town, t: Dictionary) -> bool:
+	return bool(_hs(town).get("on", false)) and far(town, t) and not (t.get("works", []) as Array).has("horse_sleigh")
+
+
+# Tom's buy round (StoreMaster.buy_trip, after the wagon's horse): the sleigh's horse, only from the funds above `reserve`. The sleigh's own
+# goods come as any town build's (its yard site, BuildOrder.buy_now). 1 when he bought it.
+static func buy(town, t: Dictionary, reserve: int) -> int:
+	if town.trade == null or not horse_due(town, t) or int(t.get("sleigh_horses", 0)) > 0:
+		return 0
+
+	for offer in town._outside_first(town.trade.town_item_offers(str(_hs(town).get("horse", "beast_horse")))):
+		if int(offer[2]) > int(t.get("funds_copper", 0)) - reserve or not bool(town.trade.town_buy(str(offer[0]), str(offer[1]), int(offer[2]), int(offer[3]))):
+			continue
+
+		t["funds_copper"] = int(t["funds_copper"]) - int(offer[2])
+		town._book(t, "buy", str(offer[1]), int(offer[3]), str(offer[0]), -int(offer[2]))
+		t["sleigh_horses"] = 1
+		town._dirty = true
+		town._log(t, "Tom bought a horse for the horse log sleigh to the sawmill from %s for %d copper; funds %d copper" % [str(offer[0]).capitalize(), int(offer[2]), int(t["funds_copper"])])
+		return 1
+
+	return 0
+
+
+# Once its horse is bought, Pax lays the Horse log sleigh site in the yard (works.horse_sleigh, blueprint horse_log_sleigh: 6 logs, 16 sticks,
+# 12 twine, hammer 1), one try a game hour; the builders build it like a player (Same rules 6, as the Log sleigh). True when it laid the site.
+static func make(town, t: Dictionary) -> bool:
+	if not horse_due(town, t) or int(t.get("sleigh_horses", 0)) < 1 or not t.has("yard"):
+		return false
+
+	var hour: int = floori(town._now() / 3600.0)
+
+	if int(t.get("horse_sleigh_h", -1)) >= hour:
+		return false
+
+	t["horse_sleigh_h"] = hour
+
+	if not (t.get("horse_sleigh") is Dictionary):
+		t["horse_sleigh"] = {"state": "site"}
+		town._dirty = true
+
+	if str(t["horse_sleigh"].get("state", "")) == "site" and town._day(town._now()) >= int(t["horse_sleigh"].get("retry_day", 0)):
+		town._place_in_yard(t, "horse_sleigh")
+		town._dirty = true
+		return true
+
+	return false
 
 
 # At a far mill: the sawn lumber is laid at the mill for the wagon. True when it took the lumber (the sawyer goes back for logs).

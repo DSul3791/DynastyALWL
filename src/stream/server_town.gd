@@ -2569,6 +2569,8 @@ func tick(_delta: float) -> void:
 		if BuildOrder.sleigh_due(self, t):
 			_make_sleigh(t)   # Lane A 37bcd57a: from River Rd done, not only while carting
 
+		MillRun.make(self, t)   # the horse log sleigh for the far sawmill, once its horse is bought
+
 	_work(now, working)
 
 	for t in working:
@@ -5777,6 +5779,7 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 
 func _buy_horse(t: Dictionary, reserve: int) -> void:
 	TownManager.buy_horse(self, t, reserve)
+	MillRun.buy(self, t, reserve)   # the horse log sleigh's horse and goods while the mill run is on (town_mill_run.gd)
 
 
 # Pax lays a town work's blueprint site in the yard (works.<w>.yard_spots_m: across the yard from its middle, or [across, along]; one try a
