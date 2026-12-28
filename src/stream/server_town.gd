@@ -9416,7 +9416,7 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 			if not buyers.has(b):
 				buyers.append(b)
 
-		buyers = buyers.filter(func(b): return not staff.has(str(b)))   # a vendor who moved in is the town's own, no outside buyer
+		buyers = preload("res://src/stream/town_money.gd").buyer_order(self, buyers.filter(func(b): return not staff.has(str(b))))   # a vendor who moved in is the town's own, no outside buyer; the most coin first
 
 		walk = {"left": buyers, "yard": lot_go, "buy": buy_go}
 		t["sell_round"] = walk
@@ -10825,7 +10825,7 @@ func _load_lot(t: Dictionary, kinds: Array, goods: bool, left: int) -> Array:
 
 # Tom at vendor `npc_id`: that vendor buys what he will of the lot (a vendor out of coin or at his day's limit takes less: Dave 20 Dec 2026).
 func _sell_lot_to(t: Dictionary, lot: Array, npc_id: String, who: String) -> void:
-	for row in lot:
+	for row in preload("res://src/stream/town_money.gd").by_worth(self, lot):   # the most valued goods first (the vendor's budget goes to worth)
 		var item: String = items.town_item_id(int(row[1]))
 
 		if int(row[2]) <= 0 or not trade.town_buys(npc_id, item):
