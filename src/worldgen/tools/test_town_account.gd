@@ -13,6 +13,11 @@ var failures: int = 0
 var clock: float = 0.0
 
 
+class ShelfTrade:   # a trader whose shelf list holds every good (fit_later check)
+	func town_item_stocked(_item: String) -> bool:
+		return true
+
+
 class KeepItems:   # the next builds' goods (StoreMaster.build_keep): one blueprint cost, one open site's needs
 	var _blueprints: Dictionary   # read from outside, as ServerItems._blueprints: set in _init, or Godot warns UNUSED_PRIVATE_CLASS_VARIABLE (Lane B d32a8156)
 
@@ -27,6 +32,21 @@ class KeepItems:   # the next builds' goods (StoreMaster.build_keep): one bluepr
 
 	func crew_recipe(item: String) -> Dictionary:
 		return {"needs": [["copper_ingot", 1]], "gives": 100} if item == "copper_nails" else {}
+
+
+class CampItems:   # one camp stone pile (id 77, 100 stones at 5, 0, 7)
+	var piles: Dictionary = {77: 100}
+
+	func crew_pile_count(pile: int, _owner: String) -> int:
+		return int(piles.get(pile, 0))
+
+	func crew_pile_take(pile: int, _owner: String, n: int) -> Array:
+		var got: int = mini(int(piles.get(pile, 0)), n)
+		piles[pile] = int(piles.get(pile, 0)) - got
+		return [pile, got]
+
+	func crew_item_pos(_id: int) -> Vector3:
+		return Vector3(5.0, 0.0, 7.0)
 
 
 func check(ok: bool, what: String) -> void:
@@ -119,6 +139,16 @@ func _init() -> void:
 	town._cash_outs(t)
 	check(int(m["purse"]) == 0, "an account under cashout_min asks for nothing (md %d)" % md)
 
+	# Camp stone for the builders (Lane A da20ac34: 1,318 stone on the camp pile while the hall waited for 96 and Tom tried to buy them):
+	# a builder walks to the camp pile and takes the stone there.
+	var real_items = town.items
+	town.items = CampItems.new()
+	var ct: Dictionary = {"id": "ct", "staff": [], "log": [], "jobs": [], "camp_piles": {"stone": 77}}
+	var hall_job: Dictionary = {"id": "ct_town_hall_build", "kind": "build", "works": "town_hall", "stock": {}, "spare": {}}
+	check(town._fetch_spot(ct, hall_job, "stone") == Vector3(5.0, 0.0, 7.0) and town._build_take(ct, hall_job, "stone", 12) == 12 and int(town.items.piles[77]) == 88,
+		"the hall's builders walk to the camp's stone pile and take 12 stones there")
+	town.items = real_items
+
 	# The larder holds 3 days of the staff's meals before a trade is hired.
 	check(not town._larder_holds(t), "an empty larder: no trade hired")
 	town.cfg.erase("forage")
@@ -175,6 +205,16 @@ func _init() -> void:
 	t["works"] = ["town_hall", "smelter"]
 	t.erase("build_keep")
 	check(TownScript.StoreMaster.build_keep(town, t, "lumber") == 0 and TownScript.StoreMaster.sell_share(town, t, "lumber", 0.1) == 1.0, "no build keeps lumber: the sawmill's lumber still sells in full (keep.income)")
+
+	# Windows fitted later (coordinator 27 Dec 2026): a trader stocks metal windows, but no smith makes them yet: the window site is left out
+	# (the frame stays open) and Tom does not buy them; once the Improved smithy makes them, the site has a source again (_reopen_left_out).
+	t["works"] = ["town_hall", "smelter"]
+	town.trade = ShelfTrade.new()
+	check((town.cfg.get("fit_later", []) as Array).has("metal_window") and town._no_source(t, [["metal_window", 1]]) == "metal_window" and town._no_source(t, [["twine", 1]]) == "",
+		"a trader stocks metal windows, but they are fitted later: the window site is left out; twine on the shelf still has a source")
+	t["works"] = ["town_hall", "smelter", "blacksmith", "blacksmithy"]
+	check(town._no_source(t, [["metal_window", 1]]) == "", "the Improved smithy makes metal windows: the left-out window sites have a source again")
+	town.trade = null
 
 	print("test_town_account: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

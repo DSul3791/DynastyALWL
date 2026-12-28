@@ -5105,6 +5105,7 @@ func _init() -> void:
 	scan_town.cfg.erase("startup")
 	scan_town.cfg.erase("forage")   # no food gatherer here: his handcart would take a placement try before the sawmill (_test_forage has his own checks)
 	scan_town.cfg["works"]["blacksmith"].erase("early")   # nor the day-2 yard smithy: it would take a placement try before the sawmill (_test_smithy_day2)
+	scan_town.cfg.erase("fit_later")   # the metal windows below are bought and made as before; fit_later: test_town_account
 	scan_town.plant("admin", Vector3(20000.0, 10.0, 5000.0))
 	var places: Dictionary = scan_town.scan_places(scan_town.towns[0])
 	check(places.has("sea") and absf(float(places["sea"][2]) - 410.0) <= 15.0, "the sea 400 m west (%s)" % str(places.get("sea")))
