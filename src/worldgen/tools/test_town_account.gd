@@ -251,5 +251,58 @@ func _init() -> void:
 	em["staff"] = []
 	check(not EarlyMining.ready(town, em), "no yard yet: no early crew (their goods go to the yard)")
 
+	# The river bank first (Lane A 5b93b701: River Rd gave stone and flint, no ore): bank orders on a line square to River Rd's last leg,
+	# bank_back_m on the town side of the fresh water spot, out on both sides by turns, ahead of the River Rd pieces; River Rd from its river end.
+	town.cfg["early_mining"] = {"on": true, "miners": 2, "pieces": 40, "bank_pieces": 4, "bank_piece_m": 40.0, "bank_back_m": 10.0}
+	var eb: Dictionary = {"id": "eb", "name": "Brook", "staff": [], "funds_copper": 0, "log": [], "hall": null, "x": 0.0, "z": 0.0, "works": [],
+		"places": {"fresh": [70.0, 0.0, 70.0]}, "roads": [{"to": "fresh", "name": "River Rd", "points": [[0.0, 0.0], [25.0, 0.0], [50.0, 0.0]]}],
+		"jobs": [{"id": "eb_yard1", "kind": "yard", "state": "done"}, {"id": "eb_mountain_1", "kind": "road", "lanes": [-1.0, 1.0], "state": "open", "after": [], "workers": []}]}
+	check(EarlyMining.ready(town, eb) and int(eb["early_mining"].get("bank", -1)) == 4 and int(eb["early_mining"]["orders"]) == 6, "River Rd 2 pieces and 4 bank pieces planned (%s)" % str(eb.get("early_mining")))
+	var eb_jobs: Dictionary = {}
+
+	for j in eb["jobs"]:
+		eb_jobs[str(j["id"])] = j
+
+	var bank1: Dictionary = eb_jobs.get("eb_bankmine1", {})
+	var bank2: Dictionary = eb_jobs.get("eb_bankmine2", {})
+	var bank3: Dictionary = eb_jobs.get("eb_bankmine3", {})
+	check(not bank1.is_empty() and Vector2(float(bank1["a"][0]), float(bank1["a"][1])).is_equal_approx(Vector2(60.0, 0.0)) and Vector2(float(bank1["b"][0]), float(bank1["b"][1])).is_equal_approx(Vector2(60.0, 40.0))
+		and Vector2(float(bank2["b"][0]), float(bank2["b"][1])).is_equal_approx(Vector2(60.0, -40.0)) and Vector2(float(bank3["a"][0]), float(bank3["a"][1])).is_equal_approx(Vector2(60.0, 40.0)),
+		"the bank pieces run square to River Rd, 10 m on the town side of the water, out on both sides by turns (%s %s)" % [str(bank1.get("a")), str(bank1.get("b"))])
+	check(bool(bank1.get("early", false)) and (bank1["after"] as Array).has("eb_fresh_2") and (bank1["after"] as Array).has("eb_yard1") and not town._waits_for_roads(eb, bank1),
+		"a bank order is an early order after River Rd's last piece and the yard")
+	check(int(bank1["prio"]) < int(bank3["prio"]) and int(bank3["prio"]) < int(eb_jobs["eb_freshmine2"]["prio"]) and int(eb_jobs["eb_freshmine2"]["prio"]) < int(eb_jobs["eb_freshmine1"]["prio"]),
+		"the nearest bank piece first, then the River Rd pieces from the river end")
+	var eb2: Dictionary = eb.duplicate(true)
+	eb2["jobs"] = (eb2["jobs"] as Array).filter(func(j): return not str(j["id"]).contains("bankmine"))
+	eb2["early_mining"] = {"day": 0, "orders": 2}
+	check(EarlyMining.ready(town, eb2) and int(eb2["early_mining"].get("bank", -1)) == 4 and (eb2["jobs"] as Array).filter(func(j): return str(j["id"]).contains("bankmine")).size() == 4,
+		"a town planned before the bank orders gets them once")
+	var eb3: Dictionary = eb.duplicate(true)
+	eb3.erase("early_mining")
+	eb3.erase("places")
+	eb3["jobs"] = (eb3["jobs"] as Array).filter(func(j): return not bool(j.get("early", false)))
+	check(EarlyMining.ready(town, eb3) and int(eb3["early_mining"].get("bank", -1)) == 0, "no fresh water spot: no bank orders, and it does not ask again")
+
+	# The Store Master walks the buy round on Tom's day off (Lane A 5b93b701: Tom off d5 and d6, nothing bought for the works).
+	var wr_day: int = town._day(town._now())
+	town.staff["wr_tom"] = {"id": "wr_tom", "town": "wr", "role": "manager", "paid_day": wr_day}
+	town.staff["wr_silas"] = {"id": "wr_silas", "town": "wr", "role": "keeper", "paid_day": wr_day}
+	town.staff["wr_w"] = {"id": "wr_w", "town": "wr", "role": "worker", "paid_day": wr_day}
+	var wr: Dictionary = {"id": "wr", "staff": ["wr_tom", "wr_silas", "wr_w"], "jobs": [], "log": []}
+	check(TownScript.StoreMaster.walks_round(town, wr, town.staff["wr_tom"]) and not TownScript.StoreMaster.walks_round(town, wr, town.staff["wr_silas"]) and not TownScript.StoreMaster.walks_round(town, wr, town.staff["wr_w"]),
+		"Tom works today: he walks the round, not the Store Master")
+	town.staff["wr_tom"]["paid_day"] = wr_day - 1
+	check(not TownScript.StoreMaster.walks_round(town, wr, town.staff["wr_tom"]) and TownScript.StoreMaster.walks_round(town, wr, town.staff["wr_silas"]), "Tom's day off: the Store Master walks the round")
+	town.staff["wr_tom"]["paid_day"] = wr_day
+	town.staff["wr_tom"]["last_birth_day"] = wr_day   # on leave after a birth (town_family.gd on_leave): paid, but kept at home
+	check(town.family.on_leave(town.staff["wr_tom"]) and not TownScript.StoreMaster.walks_round(town, wr, town.staff["wr_tom"]) and TownScript.StoreMaster.walks_round(town, wr, town.staff["wr_silas"]),
+		"Tom paid but on leave: the Store Master walks the round (review #3136)")
+	town.staff["wr_tom"]["paid_day"] = wr_day - 1
+	town.staff["wr_silas"]["paid_day"] = wr_day - 1
+	check(not TownScript.StoreMaster.walks_round(town, wr, town.staff["wr_silas"]), "both off: nobody walks it")
+	for id in ["wr_tom", "wr_silas", "wr_w"]:
+		town.staff.erase(id)
+
 	print("test_town_account: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
