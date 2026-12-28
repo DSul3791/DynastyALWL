@@ -151,6 +151,7 @@ func _init() -> void:
 
 	# The larder holds 3 days of the staff's meals before a trade is hired.
 	check(not town._larder_holds(t), "an empty larder: no trade hired")
+	var forage_cfg: Dictionary = town.cfg["forage"]
 	town.cfg.erase("forage")
 	check(town._larder_holds(t), "no forage block: no larder check")
 
@@ -215,6 +216,35 @@ func _init() -> void:
 	t["works"] = ["town_hall", "smelter", "blacksmith", "blacksmithy"]
 	check(town._no_source(t, [["metal_window", 1]]) == "", "the Improved smithy makes metal windows: the left-out window sites have a source again")
 	town.trade = null
+
+	# The town pays the full price for a farmer's food only up to forage.full_days of meals (Lane A da20ac34: 420 turnips for 1,265 copper on day 8).
+	town.cfg["forage"] = forage_cfg   # erased above for the larder check
+	var fw: Dictionary = {"id": "fw", "staff": ["a", "b"], "log": [], "jobs": []}
+	var fneed: int = int(town.cfg["forage"].get("meal_items", 4)) * 2 * int(town.cfg["forage"].get("full_days", 10))
+	check(TownScript.TownTrades.town_wants(town, fw, "turnip", 5000) == fneed and TownScript.TownTrades.town_wants(town, fw, "turnip", 3) == 3 and TownScript.TownTrades.town_wants(town, fw, "worm", 5000) == 5000,
+		"an empty larder buys %d turnips of 5,000 (2 staff); a good that is no larder food is bought in full" % fneed)
+
+	# The early mining crew (Dave 27 Dec 2026: "a mining crew can start anytime ... before the mountain road is finished"): with the yard done
+	# and Mountain Rd still open, Tom may hire early_mining.miners miners and Pax plans one mine order a River Rd piece, once.
+	const EarlyMining := preload("res://src/stream/town_early_mining.gd")
+	var em: Dictionary = {"id": "em", "name": "Emberly", "staff": [], "funds_copper": 0, "log": [], "hall": null, "x": 0.0, "z": 0.0, "works": [],
+		"roads": [{"to": "fresh", "name": "River Rd", "points": [[0.0, 0.0], [25.0, 0.0], [50.0, 0.0]]}],
+		"jobs": [{"id": "em_yard1", "kind": "yard", "state": "done"}, {"id": "em_mountain_1", "kind": "road", "lanes": [-1.0, 1.0], "state": "open", "after": [], "workers": []}]}
+	town.cfg["early_mining"] = {"on": false, "miners": 2, "pieces": 40}
+	check(not EarlyMining.ready(town, em) and not em.has("early_mining"), "switch off: no early crew")
+	town.cfg["early_mining"]["on"] = true
+	check(town._road_stage(em) == "mountain" and EarlyMining.ready(town, em), "Mountain Rd open, the yard done: Tom may hire an early miner")
+	var early: Array = (em["jobs"] as Array).filter(func(j): return bool(j.get("early", false)))
+	check(early.size() == 2 and str(early[0]["id"]) == "em_freshmine1" and (early[0]["after"] as Array).has("em_fresh_1") and str(early[0]["kind"]) == "mine" and int(em["early_mining"]["orders"]) == 2,
+		"one mine order a River Rd piece, each after its piece and the yard (%s)" % str(early.map(func(j): return j["id"])))
+	check(EarlyMining.ready(town, em) and (em["jobs"] as Array).size() == 4, "planned once")
+	town.staff["em_m1"] = {"id": "em_m1", "town": "em", "role": "miner"}
+	town.staff["em_m2"] = {"id": "em_m2", "town": "em", "role": "miner"}
+	em["staff"] = ["em_m1", "em_m2"]
+	check(not EarlyMining.ready(town, em), "2 miners: the early crew is full until the harvest stage")
+	em["jobs"][0]["state"] = "open"
+	em["staff"] = []
+	check(not EarlyMining.ready(town, em), "no yard yet: no early crew (their goods go to the yard)")
 
 	print("test_town_account: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
