@@ -1,0 +1,132 @@
+extends SceneTree
+
+# The far sawmill's lumber (town_mill_run.gd; coordinator 28 Dec 2026: the far sawmill's lumber must reach the hall): the mill's sawyer
+# drags a sleigh load of logs (logs by sleigh only), lays the lumber at the mill; the carter drives there empty, loads the lumber up to
+# load_kg and drives it home, only when the trip fits the shift. A near mill or the run off: as before.
+#   godot --headless --path . --script res://src/worldgen/tools/test_town_mill_run.gd
+
+const MillRun := preload("res://src/stream/town_mill_run.gd")
+
+var failures: int = 0
+
+
+class FakeItems:
+	extends RefCounted
+
+	func crew_item_kg(item: String) -> float:
+		return 3.0 if item == "lumber" else 18.0
+
+	func town_item_number(id: String) -> int:
+		return 20 if id == "lumber" else 0
+
+
+class FakeTown:
+	extends RefCounted
+	const DAY_S := 86400.0
+	var items := FakeItems.new()
+	var staff: Dictionary = {}
+	var cfg: Dictionary = {"hauling": {"load": 7}, "works": {"wagon": {"load_kg": 300.0, "reach_m": 2.5, "drive_mps": 1.6},
+		"sawmill": {"by_hand": {"mill_max_m": 100.0}, "mill_run": {"on": true, "min_lumber": 60, "stand_m": 6.0, "load_h": 0.5, "game_s_a_s": 24.0}}}}
+	var drops_waiting: bool = false
+	var unloaded: Dictionary = {}
+	var now_s: float = 9.0 * 3600.0
+	var _dirty: bool = false
+
+	func _now() -> float:
+		return now_s
+
+	func shift_hours(_t: Dictionary = {}) -> Array:
+		return [7, 18]
+
+	func _goods_spot(y: Dictionary, _k: int) -> Vector3:
+		return Vector3(float(y["x"]), 0.0, float(y["z"]))
+
+	func _yard_unload_spot(y: Dictionary) -> Vector2:
+		return Vector2(float(y["x"]), float(y["z"]))
+
+	func _drop_to_fetch(_t: Dictionary) -> Dictionary:
+		return {"id": 1} if drops_waiting else {}
+
+	func _v3(p: Vector2) -> Vector3:
+		return Vector3(p.x, 0.0, p.y)
+
+	func _via_road(_rec: Dictionary, _npc: Dictionary, goal: Vector3) -> Vector3:
+		return goal
+
+	func _wagon_loops(_t: Dictionary) -> Array:
+		return []
+
+	func _loop_way(_loops: Array, _at: Vector2, dest: Vector2, _step: float) -> Vector2:
+		return dest
+
+	func _wagon_unload(_t: Dictionary, job: Dictionary) -> void:
+		unloaded = job["cargo"].duplicate()
+		job["cargo"] = {}
+
+	func _log(_t: Dictionary, _line: String) -> void:
+		pass
+
+
+func check(ok: bool, what: String) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+
+	if not ok:
+		failures += 1
+
+
+func _town_rec(mill_x: float) -> Dictionary:
+	return {"id": "t1", "works": ["sawmill", "wagon"], "sawmill": {"at": [mill_x, 0.0]}, "sleighs": 3,
+		"yard": {"x": 0.0, "z": 0.0, "half_l": 25.0}}
+
+
+func _init() -> void:
+	var town := FakeTown.new()
+	var t: Dictionary = _town_rec(300.0)
+	var at_yard: Dictionary = {"id": "c", "pos": Vector3.ZERO}
+	var at_mill: Dictionary = {"id": "c", "pos": Vector3(294.0, 0.0, 0.0)}
+
+	# The sawyer's leg: a sleigh load of logs, the lumber laid at the mill.
+	check(MillRun.far(town, t) and MillRun.sleighs_held(town, t) == 1 and MillRun.logs_a_trip(town, t, 2) == 7, "the mill 300 m off, 3 sleighs: the sawyer drags one, 7 logs a trip")
+	t["sleighs"] = 1
+	check(MillRun.sleighs_held(town, t) == 0 and MillRun.logs_a_trip(town, t, 2) == 2, "one sleigh: it stays for the hauls; two logs on the shoulder")
+	t["sleighs"] = 3
+	var saw: Dictionary = {"lumber": 42}
+	check(MillRun.store(town, t, saw) and int(saw["lumber"]) == 0 and int(t["sawmill"]["lumber"]) == 42 and int(t["mill_sawn"]) == 42, "42 lumber laid at the mill, not walked to the yard")
+
+	# The wagon's leg: empty out, lumber home.
+	var job: Dictionary = {"cargo": {}}
+	check(MillRun.drive(town, t, at_yard, job).is_empty() and not job.has("mill"), "42 lumber at the mill (fewer than min_lumber 60): no trip")
+	t["sawmill"]["lumber"] = 130
+	var go: Dictionary = MillRun.drive(town, t, at_yard, job)
+	check(str(job.get("mill", "")) == "out" and (job["cargo"] as Dictionary).is_empty() and go.has("goal") and bool(go.get("lead", false))
+		and go["goal"].distance_to(Vector3(294.0, 0.0, 0.0)) < 0.01, "130 lumber at the mill: the wagon drives there empty, to its stand 6 m on the yard side, at the wagon's pace (lead)")
+	MillRun.drive(town, t, at_mill, job)
+	check(int(job["cargo"].get("20", 0)) == 100 and int(t["sawmill"]["lumber"]) == 30 and str(job["mill"]) == "home", "at the mill: 100 lumber (300 kg) on the wagon, 30 left")
+	go = MillRun.drive(town, t, at_mill, job)
+	check(go.has("goal") and go["goal"].distance_to(Vector3.ZERO) < 0.01, "home with the lumber")
+	MillRun.drive(town, t, at_yard, job)
+	check(int(town.unloaded.get("20", 0)) == 100 and not job.has("mill"), "at the yard: 100 lumber on the goods piles, the trip ends")
+
+	# Sharing with the ore, and the shift.
+	t["sawmill"]["lumber"] = 130
+	town.drops_waiting = true
+	check(MillRun.drive(town, t, at_yard, job).is_empty() and not bool(job.get("mill_last", true)), "a drop-off site waits after a mill trip: this trip is the ore's")
+	check(not MillRun.drive(town, t, at_yard, job).is_empty() and str(job.get("mill", "")) == "out", "the next trip is the mill's again")
+	job.erase("mill")
+	job["mill_last"] = false
+	town.drops_waiting = false
+	town.now_s = 16.5 * 3600.0   # 600 m at 1.6 m/s = 2.5 game h + 0.5 h loading: past 18:00
+	check(MillRun.drive(town, t, at_yard, job).is_empty(), "late in the shift: no trip that would end on the road after dark")
+	town.now_s = 9.0 * 3600.0
+	check(MillRun.drive(town, t, at_yard, {"cargo": {"5": 3}}).is_empty() and MillRun.drive(town, t, at_yard, {"cargo": {}, "site": 2}).is_empty(), "a loaded wagon or one bound for a drop-off site: no mill trip")
+
+	# A near mill or the run off: as before.
+	var near: Dictionary = _town_rec(60.0)
+	near["sawmill"]["lumber"] = 200
+	check(not MillRun.far(town, near) and MillRun.logs_a_trip(town, near, 2) == 2 and not MillRun.store(town, near, {"lumber": 6})
+		and MillRun.drive(town, near, at_yard, {"cargo": {}}).is_empty(), "the mill 60 m off: the sawyer walks it, no sleigh, no wagon trip")
+	town.cfg["works"]["sawmill"]["mill_run"]["on"] = false
+	check(not MillRun.far(town, t) and MillRun.sleighs_held(town, t) == 0, "the run off: none")
+
+	print("test_town_mill_run: %d failures" % failures)
+	quit(1 if failures > 0 else 0)

@@ -267,3 +267,6 @@ static func _log_carry(town, t: Dictionary, job: Dictionary, at: Vector3, height
 			counts[key] = int(counts.get(key, 0)) + put
 			left_n -= put
 			t["logs_piled"] = int(t.get("logs_piled", 0)) + put
+
+			if bool(job.get("softwood", false)) and ("table" in town.items) and town.items.table != null and town.items.table.is_softwood_log(int(row[0])):
+				t["soft_logs"] = int(t.get("soft_logs", 0)) + put   # softwood logs felled on the spokes (town_softwood.gd hourly: a line a day)

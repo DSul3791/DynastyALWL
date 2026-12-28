@@ -26,7 +26,7 @@ static func fetch_n(town, _job: Dictionary, mode: String, item: String, need: in
 		"wagon":
 			cap_kg = float(town.cfg.get("works", {}).get("wagon", {}).get("load_kg", 300.0))
 		"cart":
-			cap_kg = float(bc.get("cart_kg", 180.0))
+			cap_kg = float(bc.get("cart_kg", 120.0))   # the Handcart holds 120 kg (structures.json max_kg)
 		_:
 			cap_kg = float(bc.get("hand_kg", 42.0))   # one builder's load: the one who takes it carries it (review #3143, NPC same rules)
 

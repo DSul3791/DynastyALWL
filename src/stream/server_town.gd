@@ -48,6 +48,7 @@ const HandSaw := preload("res://src/stream/hand_saw.gd")   # the early sawyer, l
 const TownManager := preload("res://src/stream/town_manager.gd")
 const TownBoards := preload("res://src/stream/town_boards.gd")   # Hardwood boards by the town sawyer (R-NPC-SAME-RULES: the player recipes)   # Tom the manager's trade: sale round, yard lot, buys (R-NPC-JOB-SETS)
 const TownStations := preload("res://src/stream/town_stations.gd")   # a part needs its player station (town.json part_station)
+const MillRun := preload("res://src/stream/town_mill_run.gd")   # the far sawmill: logs by sleigh, lumber by wagon
 const NpcSkills := preload("res://src/stream/npc_skills.gd")   # skills and attributes like a player's (NPC_NEEDS_PLAN N3)
 const TownRoute := preload("res://src/stream/town_route.gd")
 const CFG_PATH := "res://data/npcs/town.json"
@@ -6545,7 +6546,7 @@ func _saw_step(t: Dictionary, job: Dictionary) -> bool:
 	if str(go.get("to", "")) == "pile":   # at that pile: one log of its kind (none left: back to the mill empty-handed)
 		var kind: String = str(go.get("kind", ""))
 
-		job["log"] = int(items.crew_pile_take(int(y.get("piles", {}).get(kind, -1)), str(t["id"]), HandSaw.logs_a_trip(self))[1])   # one or two softwood logs on the shoulder (hand_saw.gd)
+		job["log"] = int(items.crew_pile_take(int(y.get("piles", {}).get(kind, -1)), str(t["id"]), MillRun.logs_a_trip(self, t, HandSaw.logs_a_trip(self)))[1])   # one or two softwood logs on the shoulder (hand_saw.gd); a sleigh load to a far mill (town_mill_run.gd)
 		_dirty = true
 		return false
 
@@ -6557,6 +6558,7 @@ func _saw_step(t: Dictionary, job: Dictionary) -> bool:
 		job["lumber"] = int(job.get("lumber", 0)) + yield_n * int(job["log"])
 		t["lumber_sawn"] = int(t.get("lumber_sawn", 0)) + yield_n * int(job["log"])
 		job["log"] = 0
+		MillRun.store(self, t, job)   # a far mill: the lumber waits there for the wagon; the sawyer goes back for logs
 
 	if int(job.get("lumber", 0)) + int(job.get("boards", 0)) > 0 and y.has("half_l"):
 		var g: Vector3 = _goods_spot(y, 0)
@@ -7362,6 +7364,8 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 
 	if moved != Vector3.INF:
 		w["pos"] = [snappedf(moved.x, 0.1), snappedf(moved.y, 0.1), snappedf(moved.z, 0.1)]   # where to look for it after a restart (_vehicle_live)
+	var mill_go: Dictionary = MillRun.drive(self, t, npc, job)   # the far sawmill's lumber home by wagon (town_mill_run.gd)
+	if not mill_go.is_empty(): return mill_go
 	var cargo: Dictionary = job.get("cargo", {})
 	var dest: Vector2
 	var d: Dictionary = {}
@@ -8375,7 +8379,7 @@ func _claimable(t: Dictionary, job: Dictionary) -> bool:
 			return false
 
 		if _in_take and _board_memo.has("carts"):
-			return int(_board_memo["carts"]) < int(t.get("sleighs", 0))
+			return int(_board_memo["carts"]) < int(t.get("sleighs", 0)) - MillRun.sleighs_held(self, t)
 
 		var out: int = 0
 
@@ -8386,7 +8390,7 @@ func _claimable(t: Dictionary, job: Dictionary) -> bool:
 		if _in_take:
 			_board_memo["carts"] = out
 
-		return out < int(t.get("sleighs", 0))
+		return out < int(t.get("sleighs", 0)) - MillRun.sleighs_held(self, t)   # the far mill's sawyer drags one (town_mill_run.gd)
 
 	return true
 

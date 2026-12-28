@@ -74,6 +74,15 @@ static func hourly(town, t: Dictionary) -> bool:
 
 	sw["look_h"] = hour
 	t["softwood"] = sw
+	var day: int = town._day(town._now())
+
+	if int(sw.get("day", -1)) != day:   # once a day: the felling rate (coordinator 28 Dec 2026: Lane A logs softwood logs felled a day)
+		if int(sw.get("day", -1)) >= 0:
+			town._log(t, "softwood day %d: %d softwood logs felled (%d in all); %d logs hauled to the yard, %d lumber sawn, %d at the mill, in all" % [int(sw["day"]),
+					int(t.get("soft_logs", 0)) - int(sw.get("day_logs", 0)), int(t.get("soft_logs", 0)), int(t.get("logs_hauled", 0)), int(t.get("lumber_sawn", 0)), int(t.get("mill_sawn", 0))])
+
+		sw["day"] = day
+		sw["day_logs"] = int(t.get("soft_logs", 0))
 	morning(town, t)
 	return true
 

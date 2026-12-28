@@ -21,7 +21,7 @@ class FakeItems:
 class FakeTown:
 	extends RefCounted
 	var items := FakeItems.new()
-	var cfg: Dictionary = {"store_master": {"cart_load": 60, "wagon_load": 400, "by_kg": {"on": true, "hand_kg": 42.0, "cart_kg": 180.0, "sites_most": 20}},
+	var cfg: Dictionary = {"store_master": {"cart_load": 60, "wagon_load": 400, "by_kg": {"on": true, "hand_kg": 42.0, "cart_kg": 120.0, "sites_most": 20}},
 		"works": {"wagon": {"load_kg": 300.0}}}
 	var staff: Dictionary = {"a": {"id": "a"}, "b": {"id": "b"}, "c": {"id": "c", "lie_down": true}}
 	var away: Dictionary = {}   # worker id -> true: not at the work spot
@@ -50,7 +50,7 @@ func _init() -> void:
 	check(Haul.fetch_n(town, two, "carry", "copper_nails", 70, 100, 20) == 1400, "by hand: nails for 20 walls (14 kg) in one trip, not 20 nails")
 	check(Haul.fetch_n(town, two, "carry", "copper_nails", 70, 3, 20) == 210, "nails for the sites left only")
 	check(Haul.fetch_n(town, one, "carry", "stone", 12, 36, 20) == 84, "by hand: 84 stones (42 kg)")
-	check(Haul.fetch_n(town, two, "cart", "lumber", 20, 100, 20) == 60, "by cart: 60 lumber (180 kg)")
+	check(Haul.fetch_n(town, two, "cart", "lumber", 20, 100, 20) == 40, "by cart: 40 lumber (the Handcart holds 120 kg)")
 	check(Haul.fetch_n(town, two, "wagon", "lumber", 20, 100, 20) == 100, "by wagon: 100 lumber (300 kg)")
 	check(Haul.fetch_n(town, {}, "carry", "lumber", 20, 1, 20) == 14, "no workers listed: one builder's load")
 	check(Haul.fetch_n(town, two, "carry", "log_scots_pine", 4, 10, 20) == StoreMaster.fetch_size(town, "carry", 4, 10, 20), "logs: the old count")

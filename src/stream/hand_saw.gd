@@ -7,6 +7,7 @@ extends RefCounted
 # stands, his order moves there (the mill's step, no hand saw). Static funcs on the town (server_town.gd keeps the hooks).
 
 const Boards := preload("res://src/stream/town_boards.gd")   # Hardwood boards while the builds want them
+const MillRun := preload("res://src/stream/town_mill_run.gd")
 
 
 static func _cfg(town) -> Dictionary:
@@ -43,7 +44,7 @@ static func logs_a_trip(town) -> int:
 # Each hire check: a by-hand saw order moves to the mill once it stands. True when the town may hire its sawyer now: the mill stands,
 # or (by_hand set) the yard is laid out and holds softwood logs.
 static func tick(town, t: Dictionary) -> bool:
-	if mill_near(town, t):
+	if mill_near(town, t) or MillRun.far(town, t):   # a far mill with mill_run on: logs by sleigh, lumber by wagon (town_mill_run.gd)
 		for job in t.get("jobs", []):
 			if str(job.get("id", "")) == "%s_saw" % t["id"] and bool(job.get("by_hand", false)):   # the first sawyer; the others stay by hand
 				job["at"] = t["sawmill"]["at"]
@@ -88,7 +89,7 @@ static func saw_job(town, t: Dictionary) -> Dictionary:
 
 	var job: Dictionary = {"id": "%s_saw" % t["id"] if k == 1 else "%s_saw%d" % [t["id"], k], "kind": "saw", "name": "sawing" if k == 1 else "sawing %d" % k, "prio": 0, "after": []}
 
-	if k == 1 and mill_near(town, t):
+	if k == 1 and (mill_near(town, t) or MillRun.far(town, t)):
 		job["at"] = t["sawmill"]["at"]
 		return job
 
