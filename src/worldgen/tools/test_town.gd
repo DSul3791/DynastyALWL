@@ -5389,6 +5389,7 @@ func _init() -> void:
 	var roadside: int = int(wet.piles.get(900, 0)) + int(wet.piles.get(901, 0))
 	var stones: int = int(wet.piles.get(800, 0))
 	# Same rules 6 (R-NPC-SAME-RULES): the builders build the Log sleigh at a yard site with a hammer, like a player; nothing is taken from afar.
+	var tries_was: Array = [wet.site_tries, wet.site_takes_at]   # put back after the sleigh: the sawmill seek below counts its own tries
 	wet.site_tries = 0
 	wet.site_takes_at = 1
 	scan_town._make_sleigh(st)
@@ -5401,6 +5402,8 @@ func _init() -> void:
 	st["jobs"] = (st["jobs"] as Array).filter(func(j): return str(j.get("works", "")) != "sleigh")
 	st["sleigh"] = {"state": "built", "id": 777}
 	st["sleighs"] = 1   # as the build's finish counts it (_build_step: works "sleigh" stands)
+	wet.site_tries = int(tries_was[0])
+	wet.site_takes_at = int(tries_was[1])
 	check(scan_town._claimable(st, cj), "with the sleigh the haul order is open")
 	cj["workers"] = ["w1"]
 	var other_cart: Dictionary = cart_jobs[0]
