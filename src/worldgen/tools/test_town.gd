@@ -603,6 +603,16 @@ func _test_startup() -> void:
 	(town.npcs.npcs as Dictionary).erase("hob")
 	town._reopen_tools(t)
 	check(str(job["state"]) == "open", "the tools order opens again the next day")
+	t["yard"] = {"x": 500.0, "z": 0.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0}
+	t["buy_due"] = town._day(clock)
+	t.erase("sell_round")
+	t.erase("sold_day")
+	var first_leg: Dictionary = town._sell_round(t, tom, tom_npc)
+	check(int(t.get("sold_day", -1)) == town._day(clock) and bool((t.get("sell_round", {}) as Dictionary).get("yard", false)) and first_leg.has("goal"),
+		"Tom's first round of the day takes today's yard lot with it (Lane A 37bcd57a: a second round for the lot, ~3.5 h of his shift) (%s)" % str(t.get("sell_round", {})))
+	t.erase("sell_round")
+	t.erase("yard")
+	t.erase("buy_due")
 	ft.room = {"hob": 1000}
 	clock = floor(clock / DAY) * DAY + 11.0 * 3600.0   # the shift began at 7: past startup.tools_hours
 	steps = 0
@@ -7153,10 +7163,17 @@ func _test_build_crews() -> void:
 		"and the handcart keeps its own hand past the budget (Lane A 37bcd57a: blueprinted d3, iron in stock, no hand in 7 days) (%s)" % str(mt["jobs"][4]))
 	var mfarm: Dictionary = {"id": "mt_farm_lot0", "kind": "lot", "prio": 480, "after": [], "workers": []}
 	mt["jobs"].append(mfarm)
+	town.staff["mt_w6"] = {"id": "mt_w6", "town": "mt", "role": "worker"}
+	mt["staff"].append("mt_w6")   # 7 workers: road_min 4 on Mountain Rd, 3 spare for the handcart, the farm lot and the hall lot
 	mt.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, mt)
 	check(bool(mfarm.get("crew_now", false)) and int(mfarm.get("crew_n", 0)) >= 1 and not town._waits_for_roads(mt, mfarm) and bool(mhall.get("crew_now", false)),
-		"the farm's field lot gets its own hand too, and the hall lot keeps its crew (Lane A 37bcd57a: laid d1, no hand in 7 days) (%s)" % str(mfarm))
+		"7 workers: the farm's field lot gets its own hand too, and the hall lot keeps its crew (Lane A 37bcd57a: laid d1, no hand in 7 days) (%s)" % str(mfarm))
+	mt["staff"].pop_back()
+	mt.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, mt)
+	check(int(mt["jobs"][4].get("crew_n", 0)) + int(mfarm.get("crew_n", 0)) + int(mhall.get("crew_n", 0)) == 6 - int(town.cfg["build_crews"]["road_min"]),
+		"6 workers: the own crews and the hall lot share only the hands past Mountain Rd's road_min (reviewer, #3143 0e4cbcf0: own crews came out of the road) (%s, %s, %s)" % [str(mt["jobs"][4]), str(mfarm), str(mhall)])
 	var m2pad: Dictionary = {"id": "m2_blacksmith_lot0", "kind": "lot", "pad_of": "blacksmith", "state": "open", "after": [], "workers": []}
 	var m2saw: Dictionary = {"id": "m2_sawmill", "kind": "build", "prio": 438, "state": "open", "after": [], "workers": []}
 	var m2hall: Dictionary = {"id": "m2_town_hall_lot0", "kind": "lot", "i": 40, "prio": 425, "state": "open", "after": [], "workers": []}
@@ -7168,8 +7185,8 @@ func _test_build_crews() -> void:
 
 	TownScript.BuildOrder.pick_crews(town, m2)
 	var m2road: int = ceili(5.0 * float(town.cfg.get("build_crews", {}).get("road_share", 0.5)))
-	check(int(m2pad.get("crew_n", 0)) == clampi(5 - m2road, 1, 3) and int(m2saw.get("crew_n", 0)) >= 1 and not m2hall.has("crew_now"),
-		"Mountain Rd open, 5 workers: the smithy pad takes the hands past the road's %d (at least 1), and the first building crew keeps 1 (Lane A 7873c876: the pad's 3 left the road none d3-d4; Lane B bbf70579) (%s, %s)" % [m2road, str(m2pad), str(m2saw)])
+	check(int(m2pad.get("crew_n", -1)) == 0 and bool(m2pad.get("budget_hold", false)) and int(m2saw.get("crew_n", 0)) == 1 and not m2hall.has("crew_now"),
+		"Mountain Rd open, 5 workers: the one hand past road_min goes to the sawmill; the smithy pad waits (coordinator 28 Dec 2026: the sawmill matters more for the hall; Lane A 7873c876) (%s, %s)" % [str(m2pad), str(m2saw)])
 	var m2haul: Dictionary = {"id": "m2_haul1", "kind": "haul", "prio": 403, "state": "open", "after": [], "workers": []}
 	m2["jobs"].append(m2haul)
 	m2.erase("crews_at")
@@ -7179,7 +7196,7 @@ func _test_build_crews() -> void:
 	m2pad["state"] = "done"
 	m2.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, m2)
-	check(not m2haul.has("budget_hold") and not town._waits_for_roads(m2, m2haul), "the pad done: the haul takes the budget's hand")
+	check(bool(m2haul.get("budget_hold", false)) and int(m2saw.get("crew_n", 0)) == 1, "the pad done, 5 workers: the one hand past road_min stays with the sawmill (its seat comes first); the haul still waits (%s)" % str(m2haul))
 	m2haul["state"] = "done"
 	m2.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, m2)
@@ -7196,7 +7213,7 @@ func _test_build_crews() -> void:
 	m2["jobs"].append({"id": "m2_soft_log2", "kind": "log", "softwood": true, "state": "open", "after": [], "workers": []})
 	m2.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, m2)
-	check(int(m2hall.get("crew_n", 0)) == 3, "and 2 softwood orders open: their 2 hands come from the hall's, Mountain Rd keeps 3 (%s)" % str(m2hall))
+	check(int(m2hall.get("crew_n", 0)) == 8 - int(town.cfg["build_crews"]["road_min"]) - 2, "and 2 softwood orders open: their 2 hands come from the hall's, Mountain Rd keeps road_min (%s)" % str(m2hall))
 	var m3saw: Dictionary = {"id": "m3_sawmill", "kind": "build", "prio": 438, "state": "open", "after": [], "workers": []}
 	var m3hall: Dictionary = {"id": "m3_town_hall_lot0", "kind": "lot", "i": 29, "prio": 425, "state": "open", "after": [], "workers": []}
 	var m3: Dictionary = {"id": "m3", "jobs": [{"id": "m3_mountain_1", "kind": "road", "lanes": [-1.0, 1.0], "state": "open", "after": [], "workers": []}, m3hall, m3saw], "log": [], "staff": [], "sea_go": true}

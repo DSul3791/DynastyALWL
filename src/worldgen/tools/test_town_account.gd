@@ -76,6 +76,10 @@ class FoodBudgetTrade extends BudgetTrade:   # Tobin buys no food (37bcd57a: Ith
 		return npc_id != "tobin"
 
 
+class TribeNpcs:   # Skritch trades at the goblins' camp (a tribe member); Durgrim at the vendors' camp
+	var npcs: Dictionary = {"skritch": {"id": "skritch", "tribe": "ragtooth"}, "durgrim": {"id": "durgrim"}}
+
+
 class WorthItems:   # rows by number: 11 summer apples (7 each), 12 blueberries (4 a bowl of 250), 13 seeds (1 for 100)
 	var table: FoodTable = WorthTable.new()
 
@@ -524,6 +528,12 @@ func _init() -> void:
 	order = preload("res://src/stream/town_money.gd").buyer_order(town, ["hob", "durgrim", "tobin"])
 	check(order == ["tobin", "durgrim", "hob"], "a vendor who buys no food first, then the most coin (Lane A 37bcd57a: Ithren and Edda unused) (%s)" % str(order))
 	town.trade = money_trade_was
+	var npcs_was = town.npcs
+	town.npcs = TribeNpcs.new()
+	var ore_offers: Array = town._outside_first([["skritch", "copper_ore", 4, 1], ["durgrim", "copper_ore", 5, 1]])
+	check(ore_offers.size() == 1 and str(ore_offers[0][0]) == "durgrim" and town._outside_first([["skritch", "copper_ore", 4, 1]]).is_empty(),
+		"no buy from afar: Skritch's ore at the goblins' camp is left out; Durgrim's at the vendors' camp stays (Lane A 37bcd57a) (%s)" % str(ore_offers))
+	town.npcs = npcs_was
 	town.items = WorthItems.new()
 	var rows: Array = [["s", 13, 500, true], ["b", 12, 500, false, "camp"], ["a", 11, 5, false, "camp"]]
 	var by: Array = preload("res://src/stream/town_money.gd").by_worth(town, rows)

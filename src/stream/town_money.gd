@@ -43,7 +43,7 @@ static func buyer_order(town, buyers: Array) -> Array:
 
 	for k in buyers.size():
 		var eats: int = 1 if town.trade.has_method("town_buys") and bool(town.trade.town_buys(str(buyers[k]), food)) else 0
-		keyed.append([int(town.trade.town_budget(str(buyers[k]))), k, buyers[k], eats if town.trade.has_method("town_buys") else 0])
+		keyed.append([int(town.trade.town_budget(str(buyers[k]))), k, buyers[k], eats])
 
 	# The vendors who buy no food first (Lane A 37bcd57a d7: Ithren 35 and Edda 25 copper of budget unused while the tools and the material
 	# went to Hob, whose budget the food needed); then the most coin first.
@@ -165,46 +165,6 @@ static func sells_in_full(town, item: String) -> bool:
 	var fc: Dictionary = town.cfg.get("farm", {})
 	var keeps: Dictionary = town.cfg.get("trades", {}).get("goods_keep", {"leather": 20, "leather_strap": 10})
 	return (fc.get("crops", []) as Array).has(item) or (fc.get("food_store", {}).get("foods", []) as Array).has(item) or keeps.has(item)
-
-
-# The tool the crew makes next (ServerTown._tools_step): its own startup.crew_picks pickaxes first, then stone axes and pickaxes in turn.
-# When the fire's piles lack the twine for that tool (plant fibre is the scarce good: Lane A 37bcd57a, 1-3 tools a day in 3 hours with 6
-# hands), the first of startup.spare_tools whose goods are by the fire: tools of stone and sticks only (a stone knife, a fishing spear), which
-# the vendors who buy no food take (Ithren tools, Edda weapons: 60 copper of budget a day unused). Else the axe or pickaxe: the step
-# gathers for it as before.
-static func pick(town, t: Dictionary, job: Dictionary, crew_done: bool) -> String:
-	if not crew_done:
-		return "stone_pickaxe"
-
-	var first: String = "stone_pickaxe" if int(job.get("made", 0)) % 2 == 1 else "stone_axe"
-
-	if can_make(town, t, first) or town.items == null:
-		return first
-
-	for alt in town.cfg.get("startup", {}).get("spare_tools", ["stone_knife", "fishing_spear"]):
-		if can_make(town, t, str(alt)):
-			return str(alt)
-
-	return first
-
-
-# The goods for one `tool_id` are by the fire (the crew's kit: twine; the piles: stone, sticks), or their twine can be twisted from the fibre there.
-static func can_make(town, t: Dictionary, tool_id: String) -> bool:
-	var needs: Array = town.items.crew_recipe(tool_id).get("needs", []) if town.items != null else []
-
-	if needs.is_empty():
-		return false
-
-	for need in needs:
-		var have: int = town._tool_have(t, str(need[0]))
-
-		if str(need[0]) == "twine":
-			have += floori(float(town._camp_has(t, "plant_fibre")) / float(maxi(town._twine_fibre(), 1)))
-
-		if have < int(need[1]):
-			return false
-
-	return true
 
 
 # A seller Tom buys from in person at the vendors' camp (Dave 21 Dec 2026: nothing bought from afar; R-NPC-SAME-RULES): not a goblin
