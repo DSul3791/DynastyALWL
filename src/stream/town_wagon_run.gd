@@ -51,6 +51,8 @@ static func load_kg(town, job: Dictionary) -> float:
 	for kind in job.get("cargo", {}):
 		kg += float(job["cargo"][kind]) * town.items.crew_item_kg(town.items.town_item_id(int(kind)))
 
+	kg += float((job.get("riders", []) as Array).size()) * float(_c(town).get("rider_kg", 70.0))   # riders (L2f): 70 kg a seat, the same pace rule
+
 	var sup: Dictionary = job.get("supplies", {})
 
 	if not sup.is_empty():
@@ -378,3 +380,71 @@ static func top_up(town, t: Dictionary, job: Dictionary, cart: Vector3) -> void:
 			room -= float(got) * kg
 			town._log(t, "the carter tops up the wagon with %d %s off the roadside heap" % [got, town.items.town_item_id(int(kind))])
 			town._dirty = true
+
+
+# Rider runs, part 1 (logistics L2f, plan 3.4.11; Dave 28 Dec 2026: the wagon takes the crew out in the morning and back at night). Seats:
+# wagon_run.seats (4 on the small wagon). A rider's weight counts in the pace (load_kg). The wagon order is the town's "wagon" job.
+static func wagon_job(t: Dictionary) -> Dictionary:
+	for j in t.get("jobs", []):
+		if str(j.get("kind", "")) == "wagon" and str(j.get("state", "")) != "done":
+			return j
+
+	return {}
+
+
+# rec gets on the wagon: true when a seat is free (or he already rides).
+static func board(town, t: Dictionary, rec: Dictionary) -> bool:
+	var job: Dictionary = wagon_job(t)
+
+	if _c(town).is_empty() or job.is_empty() or not town._wagon_runs(t):
+		return false
+
+	var riders: Array = job.get("riders", [])
+	var id: String = str(rec["id"])
+
+	if riders.has(id):
+		return true
+
+	if riders.size() >= int(_c(town).get("seats", 4)) or load_kg(town, job) + float(_c(town).get("rider_kg", 70.0)) > max_kg(town):
+		return false
+
+	riders.append(id)
+	job["riders"] = riders
+	rec["ride"] = str(job["id"])
+	town._dirty = true
+	return true
+
+
+static func alight(town, t: Dictionary, rec: Dictionary) -> void:
+	var job: Dictionary = wagon_job(t)
+
+	if not job.is_empty():
+		(job.get("riders", []) as Array).erase(str(rec["id"]))
+
+	rec.erase("ride")
+	town._dirty = true
+
+
+# The rider's plan step: on the seat beside the wagon (wagon_run.seat_m), at the wagon's pace or the commute pace, the higher. {} when he does
+# not ride (the wagon order is gone: he gets off). Shortcut: no seat pose; he moves with the wagon as one of its riders.
+static func ride_step(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
+	if not rec.has("ride"):
+		return {}
+
+	var job: Dictionary = wagon_job(t)
+
+	if job.is_empty() or str(job["id"]) != str(rec["ride"]) or not (job.get("riders", []) as Array).has(str(rec["id"])) or not t.get("wagon", {}).has("pos"):
+		alight(town, t, rec)
+		return {}
+
+	var p: Array = t["wagon"]["pos"]
+	var k: int = (job["riders"] as Array).find(str(rec["id"]))
+	var side: Vector2 = Vector2.from_angle(float(k) * PI * 0.5) * float(_c(town).get("seat_m", 1.0))
+	var goal: Vector3 = Vector3(float(p[0]) + side.x, float(p[1]), float(p[2]) + side.y)
+	var me: Vector3 = npc["pos"]
+	var mps: float = maxf(pace(town, job), float(town.cfg.get("commute", {}).get("mps", 3.2)))
+
+	if Vector2(goal.x - me.x, goal.z - me.z).length() <= float(_c(town).get("seat_reach_m", 1.5)):
+		return {"work": false}   # seated: he rides on
+
+	return {"goal": goal, "mps": mps}

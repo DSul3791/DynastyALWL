@@ -230,6 +230,37 @@ func _init() -> void:
 	check(is_equal_approx(Run.pace(town, home_job), 2.8 * (1.0 - 0.4 * 0.4)), "and the pace counts it: 120 of 300 kg")
 	t.erase("stone_piles")
 
+	# 4e. Rider runs, part 1 (L2f): 4 seats, 70 kg a rider in the pace, the rider stays by the wagon.
+	t["works"] = ["wagon"]
+	t["horses"] = 1
+	var rjob: Dictionary = {"id": "wr_wagon", "kind": "wagon", "state": "working", "workers": ["wr_c"], "after": [], "cargo": {}}
+	t["jobs"].append(rjob)
+	t["wagon"] = {"pos": [50.0, 0.0, 0.0]}
+	var rs: Array = []
+
+	for i in 5:
+		rs.append({"id": "wr_r%d" % i, "town": "wr", "role": "miner"})
+
+	for i in 4:
+		check(Run.board(town, t, rs[i]), "rider %d gets a seat" % (i + 1))
+
+	check(not Run.board(town, t, rs[4]), "a fifth: no seat (4 on the small wagon)")
+	check(Run.board(town, t, rs[0]) and (rjob["riders"] as Array).size() == 4, "on board already: still one seat")
+	check(is_equal_approx(Run.load_kg(town, rjob), 280.0) and is_equal_approx(Run.pace(town, rjob), 2.8 * (1.0 - 0.4 * 280.0 / 300.0)), "4 riders = 280 kg: %.2f m/s" % Run.pace(town, rjob))
+	var rstep: Dictionary = Run.ride_step(town, t, rs[1], {"pos": Vector3(0, 0, 0)})
+	check(rstep.has("goal") and (rstep["goal"] as Vector3).distance_to(Vector3(50, 0, 1)) < 0.01 and is_equal_approx(float(rstep["mps"]), 3.2), "a rider left behind goes to his seat by the wagon (%s)" % str(rstep))
+	check(not Run.ride_step(town, t, rs[1], {"pos": Vector3(50, 0, 1)}).has("goal"), "on his seat: he rides on")
+	check(Run.ride_step(town, t, rs[4], {"pos": Vector3(0, 0, 0)}).is_empty(), "not a rider: no ride step")
+	Run.alight(town, t, rs[1])
+	check(not rs[1].has("ride") and (rjob["riders"] as Array).size() == 3 and Run.board(town, t, rs[4]), "one gets off: his seat is free")
+	rjob["cargo"] = {"12": 100}   # 150 kg + 4 x 70 = 430 kg > 300
+	Run.alight(town, t, rs[4])
+	check(not Run.board(town, t, rs[4]), "a load of 150 kg + 3 riders: no room for a fourth (300 kg)")
+	rjob["state"] = "done"
+	check(Run.ride_step(town, t, rs[0], {"pos": Vector3(0, 0, 0)}).is_empty() and not rs[0].has("ride"), "the wagon order is gone: he gets off")
+	t["jobs"].erase(rjob)
+	t.erase("wagon")
+
 	# 5. No wagon_run block: as before.
 	town.cfg.erase("wagon_run")
 	clock = 200.0 * DAY + 17.0 * H
@@ -246,6 +277,7 @@ func _init() -> void:
 	town.items.piles = {41: 80}
 	Run.top_up(town, t, nocfg_job, Vector3(100, 0, 0))
 	check((nocfg_job["cargo"] as Dictionary).is_empty(), "no wagon_run block: no top-up")
+	check(not Run.board(town, t, {"id": "wr_x", "town": "wr"}), "no wagon_run block: no riders")
 
 	print("test_town_wagon_run: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
