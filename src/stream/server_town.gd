@@ -853,7 +853,7 @@ func _grow_staff(t: Dictionary) -> void:
 		var job_role: String = _job_role(str(job.get("kind", "")))
 
 		if free.has(job_role) and not (gc.get("skip_kinds", []) as Array).has(str(job.get("kind", ""))) \
-				and _claimable(t, job) and not _waits_for_roads(t, job):
+				and _claimable(t, job) and not _waits_for_roads(t, job) and not bool(job.get("early", false)):   # early: the early mining crew stays at early_mining.miners
 			free[job_role] = int(free[job_role]) + 1
 
 	var was: Dictionary = t.get("free_orders", {})
@@ -1020,12 +1020,12 @@ func _hire_next(t: Dictionary, now: float) -> void:
 				hired = row
 				_log(t, "Tom hired %s as the Store Master" % str(row.get("name", "")))
 
-		if hired.is_empty() and _yard_done(t) and since_h >= float(gaps.get("miners", 1.0)) and not _mountain_road(t).is_empty() and _road_stage(t) in ["harvest", "town"]:   # review #3079: mining waits for the roads   # stage 5: the miners once the yard is ready for their goods (none without a road to the mountains)
+		if hired.is_empty() and _yard_done(t) and since_h >= float(gaps.get("miners", 1.0)) and not _mountain_road(t).is_empty() and (_road_stage(t) in ["harvest", "town"] or preload("res://src/stream/town_early_mining.gd").ready(self, t)):   # review #3079: mining waits for the roads, but an early crew (town_early_mining.gd, Dave 27 Dec 2026)   # stage 5: the miners once the yard is ready for their goods (none without a road to the mountains)
 			row = _hire_role(t, "miner")
 
 			while not row.is_empty():
 				hired = row
-				row = _hire_role(t, "miner")
+				row = _hire_role(t, "miner") if _road_stage(t) in ["harvest", "town"] or preload("res://src/stream/town_early_mining.gd").ready(self, t) else {}
 
 	if not hired.is_empty():
 		_dirty = true
@@ -1057,7 +1057,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		survey(t)
 		_dirty = true
 
-	if _has_role(t, "miner") and not t.has("mining") and t.has("roads") and not t.has("roads_todo"):
+	if _has_role(t, "miner") and not t.has("mining") and t.has("roads") and not t.has("roads_todo") and (not t.has("early_mining") or _road_stage(t) in ["harvest", "town"]):   # the early crew: Mountain Rd mining at the harvest
 		plan_mining(t)
 		_dirty = true
 
@@ -4955,7 +4955,7 @@ func _next_mining_area(t: Dictionary) -> void:
 	var area: int = int(t.get("mine_areas", 0))
 
 	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) == "mine":
+		if str(job.get("kind", "")) == "mine" and not bool(job.get("early", false)):   # the early crew's River Rd orders are no Mountain Rd area
 			if str(job["state"]) != "done":
 				return   # the area is not cleared yet
 
@@ -9579,7 +9579,7 @@ func _waits_for_roads(t: Dictionary, job: Dictionary) -> bool:
 	if (kind == "haul" and str(job.get("id", "")).ends_with("_haul")) or kind == "gather":
 		return stage in ["plan", "fresh", "mountain"] and not TownRoute.road_stuck(self, t, stage)   # after Mountain Rd (all hands on the road), or while no piece of it can be worked
 
-	if not (cfg.get("roads_first", []) as Array).has(kind) or bool(job.get("bridge", false)):
+	if not (cfg.get("roads_first", []) as Array).has(kind) or bool(job.get("bridge", false)) or bool(job.get("early", false)):   # early: the early mining crew's River Rd orders (town_early_mining.gd)
 		return false
 
 	if kind == "yard":

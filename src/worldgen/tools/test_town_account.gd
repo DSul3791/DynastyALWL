@@ -237,7 +237,12 @@ func _init() -> void:
 	var early: Array = (em["jobs"] as Array).filter(func(j): return bool(j.get("early", false)))
 	check(early.size() == 2 and str(early[0]["id"]) == "em_freshmine1" and (early[0]["after"] as Array).has("em_fresh_1") and str(early[0]["kind"]) == "mine" and int(em["early_mining"]["orders"]) == 2,
 		"one mine order a River Rd piece, each after its piece and the yard (%s)" % str(early.map(func(j): return j["id"])))
+	check(not early.is_empty() and not town._waits_for_roads(em, early[0]) and town._waits_for_roads(em, {"id": "em_mine1", "kind": "mine"}), "the early orders skip the road hold; the Mountain Rd mining still waits")
 	check(EarlyMining.ready(town, em) and (em["jobs"] as Array).size() == 4, "planned once")
+	var em2: Dictionary = {"id": "em2", "name": "Ely", "staff": [], "log": [], "x": 0.0, "z": 0.0, "mining": true, "mine_areas": 1,
+		"jobs": [{"id": "em2_mine1", "kind": "mine", "state": "done", "area": 1, "got": 0}, {"id": "em2_freshmine1", "kind": "mine", "state": "open", "early": true}]}
+	town._next_mining_area(em2)
+	check(bool(em2.get("mining_end", false)), "an open early River Rd order does not hold back the Mountain Rd mining areas (review)")
 	town.staff["em_m1"] = {"id": "em_m1", "town": "em", "role": "miner"}
 	town.staff["em_m2"] = {"id": "em_m2", "town": "em", "role": "miner"}
 	em["staff"] = ["em_m1", "em_m2"]
