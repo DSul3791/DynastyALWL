@@ -348,6 +348,10 @@ func _init() -> void:
 	check(talus_n >= 10 and si._talus_left({"radius": 2.0, "skirt": [0.0, 0.0, 0.0], "sv": 1}) == talus_n, "a scree rock's whole talus counts (%d chunks)" % talus_n)
 	check(si._talus_left({"radius": 2.0, "skirt": [0.0, 0.0, 0.0], "sv": 1, "chunks": {"0": [0, 10], 1: [4, 10]}}) == talus_n - 1, "a broken-up chunk no longer counts; a part-worked one does")
 	check(si._talus_left({"radius": 2.0, "skirt": [0.0, 0.0, 0.0, 1]}) == 0 and si._talus_left({"radius": 2.0}) == 0, "a foot field's boulders are rows of their own; no skirt, no chunks")
+	var lone: Array = [[Vector2(0.0, 0.0), Vector3.ZERO, 1 + talus_n]]
+	check(si.field_count(lone, Vector2.ZERO, 16.0) == Vector2i(1 + talus_n, 1), "one big rock with its apron: its chunks count, but it is one rock (never a field alone at min_rocks 3)")
+	var three: Array = lone + [[Vector2(6.0, 0.0), Vector3.ZERO, 1], [Vector2(0.0, 9.0), Vector3.ZERO, 1], [Vector2(40.0, 0.0), Vector3.ZERO, 1]]
+	check(si.field_count(three, Vector2.ZERO, 16.0) == Vector2i(3 + talus_n, 3), "a core, its apron and two rocks within 16 m: a pile of %d in 3 rocks; the rock 40 m off is not in it" % (3 + talus_n))
 	si.free()
 	# The river bank first (Lane A 5b93b701: River Rd gave stone and flint, no ore): bank orders on a line square to River Rd's last leg,
 	# through River Rd's dry end, out on both sides by turns, ahead of the River Rd pieces; River Rd from its river end.

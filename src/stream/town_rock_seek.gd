@@ -54,7 +54,7 @@ static func seek(town, t: Dictionary) -> bool:
 	var found: Dictionary = {}
 
 	if r <= top:   # a probe across water may still find a pile on the camp side (review): only the line to the pile counts
-		found = town.items.crew_rock_field(town._v3(at), float(qc.get("field_m", 50.0)), float(qc.get("cluster_m", 16.0)), int(qc.get("field_min", 10)), town._v3(from))
+		found = town.items.crew_rock_field(town._v3(at), float(qc.get("field_m", 50.0)), float(qc.get("cluster_m", 16.0)), int(qc.get("field_min", 10)), town._v3(from), int(qc.get("field_rocks", 3)))
 
 	if found.has("wait"):
 		t["rock_run"] = run
