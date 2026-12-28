@@ -280,6 +280,24 @@ static func _add(town, t: Dictionary, out: Dictionary, item: String, n: int) -> 
 # made to sell, so what is over the keep sells in full; any other good keeps the month's share. Food stays at the share: a lot shares one
 # sell_goods_a_day cap in pile order, and the berries (31,200 on the yard in Lane A 702c4c02, 1,250 for 20 copper) would fill it before
 # the lumber (review #3127).
+# keep.never_sell (Lane A 5b93b701 d7: Tom sold 1,020 stone for 17 copper, by the player's lot of 60 at 1 copper, the day the hall needed
+# 432 stone; the lot also filled most of the day's sell_goods_a_day): the town's own building ground goods are never in the yard's sale lot (0).
 static func sell_share(town, t: Dictionary, item: String, part: float) -> float:
-	var income: Array = town.cfg.get("keep", {}).get("income", ["lumber", "hardwood_board"])
+	var kc: Dictionary = town.cfg.get("keep", {})
+
+	if (kc.get("never_sell", []) as Array).has(item):
+		return 0.0
+
+	var income: Array = kc.get("income", ["lumber", "hardwood_board"])
 	return 1.0 if income.has(item) or build_keep(town, t, item) > 0 else part
+
+
+# Who walks the buy and sale round to the vendors today (ServerTown._sell_round): Tom, on a day he works; on a day he does not (his days off,
+# sick), the Store Master, if he works (Lane A 5b93b701: Tom was off on d5 and d6, so nothing was bought for the works for 2 days).
+static func walks_round(town, t: Dictionary, rec: Dictionary) -> bool:
+	var role: String = str(rec.get("role", ""))
+
+	if not town._working_today(rec) or not role in ["manager", "keeper"]:
+		return false
+
+	return role == "manager" or not (t.get("staff", []) as Array).any(func(id): return str(town.staff.get(str(id), {}).get("role", "")) == "manager" and town._working_today(town.staff.get(str(id), {})))
