@@ -268,7 +268,7 @@ static func pick_crews(town, t: Dictionary) -> void:
 	for id in t.get("staff", []):
 		hands += int(str(town.staff.get(str(id), {}).get("role", "")) == "worker")
 
-	var saw_up: bool = town._done(t, "%s_sawmill" % str(t.get("id", ""))) and _has_job(t, "%s_sawmill" % str(t.get("id", "")))   # the sawmill stands: the hall lot gets more hands (Lane A 8644956e: 215 of 224 patches in 5 days with 3)
+	var saw_up: bool = _job_state(t, "%s_sawmill" % str(t.get("id", ""))) == "done"   # the sawmill stands: the hall lot gets more hands (Lane A 8644956e: 215 of 224 patches in 5 days with 3)
 	var share: float = float(bc.get("road_share_after_saw", bc.get("road_share", 0.5))) if saw_up else float(bc.get("road_share", 0.5))
 	var budget: int = hands - ceili(float(hands) * share) if town._road_stage(t) == "mountain" else 999   # the road crew stays on Mountain Rd (Lane A 5b93b701: 6 workers, crews of 4 and 2, the road stood d3-d7)
 
@@ -307,13 +307,13 @@ static func sleigh_want(town, t: Dictionary, out: Dictionary) -> void:
 			out[raw] = int(out.get(raw, 0)) + short * (town._twine_fibre() if item == "twine" else 1)
 
 
-# True when the board holds an order with this id.
-static func _has_job(t: Dictionary, id: String) -> bool:
+# The state of the board's order with this id; "" when there is none (or it has no state yet).
+static func _job_state(t: Dictionary, id: String) -> String:
 	for j in t.get("jobs", []):
 		if str(j.get("id", "")) == id:
-			return true
+			return str(j.get("state", ""))
 
-	return false
+	return ""
 
 
 # A crew candidate's rank: the yard 0, the build_crews.first works by their place in it (1, 2, ...), the rest after them.

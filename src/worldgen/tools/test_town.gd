@@ -5723,9 +5723,10 @@ func _init() -> void:
 			TownScript.BuildOrder.take_prio(scan_town, spad[0]), str(scan_town._waits_for_roads(st, spad[0])), scan_town._road_stage(st), str(pad_said)]
 		check(str(spad[0].get("pad_of", "")) == "blacksmith" and TownScript.BuildOrder.crew_wants(scan_town, spad[0]) and TownScript.BuildOrder.take_prio(scan_town, spad[0]) == int(scan_town.cfg["works"]["blacksmith"].get("crew_prio", 50))
 			and scan_town._waits_for_roads(st, spad[0]) == river_wait and pad_said,
-			"the pad: waits for River Rd, then one hand at the crew prio (coordinator 27 Dec 2026: levelled by day 3-4) (%s)" % pad_vals)
-		spad[0]["workers"] = ["pad_w1"]
-		check(not TownScript.BuildOrder.crew_wants(scan_town, spad[0]) and TownScript.BuildOrder.take_prio(scan_town, spad[0]) == int(spad[0]["prio"]), "with its one hand the rest stay on the roads")
+			"the pad: waits for River Rd, then pad_crew hands at the crew prio (coordinator 27 Dec 2026: levelled by day 3-4) (%s)" % pad_vals)
+		var pad_n: int = int(scan_town.cfg["works"]["blacksmith"].get("pad_crew", 1))
+		spad[0]["workers"] = range(pad_n).map(func(k): return "pad_w%d" % k)
+		check(not TownScript.BuildOrder.crew_wants(scan_town, spad[0]) and TownScript.BuildOrder.take_prio(scan_town, spad[0]) == int(spad[0]["prio"]), "with its pad_crew hands (%d) the rest stay on the roads" % pad_n)
 		spad[0]["workers"] = []
 	var sjobs: Array = (st["jobs"] as Array).filter(func(j): return str(j.get("works", "")) == "blacksmith" and str(j.get("kind", "")) == "build")
 	var smithy_at: Vector2 = Vector2(float(st["blacksmith"]["home"][0]), float(st["blacksmith"]["home"][1]))
