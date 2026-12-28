@@ -77,7 +77,7 @@ func check(ok: bool, what: String) -> void:
 func _init() -> void:
 	var town := FakeTown.new()
 	var t: Dictionary = {"id": "sp", "works": ["blacksmith"], "staff": [], "jobs": [{"id": "sp_town_hall", "kind": "build", "state": "open", "site": 7, "works": "town_hall"}]}
-	var job: Dictionary = {"id": "sp_smith", "kind": "smith"}
+	var job: Dictionary = {"id": "sp_smith", "kind": "smith", "hold": {"copper_ingot": 5}}   # in his hands: no walk to the yard (_smith_craft sets smith_fetch for goods on the yard)
 	TownSmith._smith_work(town, t, job)
 	check(town.made == [["copper_nails", 10]] and not t.has("weapon_store"), "the hall's nails first, the guard's mace after (%s, %s)" % [str(town.made), str(t.get("weapon_store", []))])
 	t["jobs"][0]["state"] = "done"
