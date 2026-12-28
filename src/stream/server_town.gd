@@ -9404,6 +9404,9 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 		if not tools_go and not lot_go and not buy_go:
 			return {}
 
+		if not lot_go and t.has("yard") and int(t.get("sold_day", -1)) < today and str(rec.get("role", "")) == "manager":
+			t["sold_day"] = today   # the day's lot goes with the first round (Lane A 37bcd57a: a lot round at 10:00 began at the stalls, walked to the yard and back, ~3.5 h of Tom's shift a day)
+			lot_go = true
 		var buyers: Array = (cfg.get("sell_to", []) as Array).duplicate()
 
 		for b in sc.get("buyers", []):
