@@ -204,4 +204,9 @@ static func go_pile(town, t: Dictionary, job: Dictionary) -> void:
 		var y: Dictionary = t["yard"]
 		var p: Vector3 = town._pile_spot(y, k)
 		job["go"] = {"to": "pile", "kind": str(y["pile_order"][k]), "at": [p.x, p.y, p.z]}
+		job.erase("no_softwood")
+		town._dirty = true
+	elif not bool(job.get("no_softwood", false)):
+		job["no_softwood"] = true   # once until a softwood log comes (Lane A 7873c876: the sawyer stood idle d5-d7 with 98 hardwood logs in the yard, no word)
+		town._log(t, "the sawyer waits at the bench: no softwood log in the yard (pine, spruce or a plain log)")
 		town._dirty = true

@@ -5933,6 +5933,26 @@ func _init() -> void:
 	# Town guards (Dave 20 Dec 2026: "guards to maintain the peace and patrol the roads"; thread picks open to Dave).
 	var g_need: int = scan_town._guards_needed(st)
 	check(g_need >= 2 and not scan_town._upgrade_ok(st), "the town needs at least 2 guards; without them no upgrade stage starts (%d)" % g_need)
+	var g_stage: int = int(st.get("stage", 0))
+	var g_cfg: Dictionary = scan_town.cfg.get("guards", {})
+	var g_staff: Array = st["staff"]
+	st["staff"] = range(16).map(func(k): return "gs_w%d" % k)
+
+	for k in 16:
+		scan_town.staff["gs_w%d" % k] = {"id": "gs_w%d" % k, "town": str(st["id"]), "role": "worker"}
+
+	st["stage"] = 0
+	var g_settle: int = scan_town._guards_needed(st)
+	st["stage"] = 1
+	var g_hamlet: int = scan_town._guards_needed(st)
+	check(g_settle == mini(maxi(int(g_cfg.get("min", 2)), ceili(16.0 / float(g_cfg.get("per_staff_settlement", g_cfg.get("per_staff", 4))))), scan_town._rows_of("guard").size()) and g_settle <= g_hamlet,
+		"16 workers before the hamlet: guards by per_staff_settlement (%d), from the hamlet by per_staff (%d) (Lane A 7873c876: 4 guards held 4 beds)" % [g_settle, g_hamlet])
+
+	for k in 16:
+		scan_town.staff.erase("gs_w%d" % k)
+
+	st["staff"] = g_staff
+	st["stage"] = g_stage
 	var g1: Dictionary = scan_town._hire_role(st, "guard")
 	var g2: Dictionary = scan_town._hire_role(st, "guard")
 	check(str(g1.get("role", "")) == "guard" and scan_town._role_count(st, "guard") == 2 and scan_town._guard_index(st, str(g1["id"])) == 0 and scan_town._guard_index(st, str(g2["id"])) == 1, "two guards hired: the first takes the day shift, the second the night")
@@ -6993,10 +7013,11 @@ func _test_build_crews() -> void:
 		mt["staff"].append("mt_w%d" % k)
 
 	TownScript.BuildOrder.pick_crews(town, mt)
-	check(town._road_stage(mt) == "mountain" and int(mt["jobs"][1].get("crew_n", 0)) == 3 and not mt["jobs"][2].has("crew_now") and TownScript.BuildOrder.crew_wants(town, mt["jobs"][1]),
-		"Mountain Rd open, 6 workers: the crews take 3 at most, the other 3 stay on the road (Lane A 5b93b701: the road stood d3-d7) (%s)" % str(mt["jobs"][1]))
-	mt["jobs"][1]["workers"] = ["mt_w0", "mt_w1", "mt_w2"]
-	check(not TownScript.BuildOrder.crew_wants(town, mt["jobs"][1]), "3 hands on the yard: its crew is full")
+	var mt_crew: int = 6 - ceili(6.0 * float(town.cfg.get("build_crews", {}).get("road_share", 0.5)))
+	check(town._road_stage(mt) == "mountain" and int(mt["jobs"][1].get("crew_n", 0)) == mt_crew and mt_crew <= 2 and not mt["jobs"][2].has("crew_now") and TownScript.BuildOrder.crew_wants(town, mt["jobs"][1]),
+		"Mountain Rd open, 6 workers: the crews take %d at most, the rest stay on the road (Lane A 7873c876: 2-3 road hands built 21 of 119 pieces by d7) (%s)" % [mt_crew, str(mt["jobs"][1])])
+	mt["jobs"][1]["workers"] = range(mt_crew).map(func(k): return "mt_w%d" % k)
+	check(not TownScript.BuildOrder.crew_wants(town, mt["jobs"][1]), "%d hands on the yard: its crew is full" % mt_crew)
 
 	var mbridge: Dictionary = {"id": "mt_mountain_9", "kind": "build", "bridge": true, "works": "bridge", "state": "open", "after": [], "workers": [], "prio": 209}
 	mt["jobs"].append(mbridge)

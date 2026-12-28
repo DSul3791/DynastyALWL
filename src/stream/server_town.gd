@@ -3468,7 +3468,8 @@ func _guards_needed(t: Dictionary) -> int:
 		if not str(staff.get(str(id), {}).get("role", "")) in ["manager", "planner", "guard"]:
 			working += 1
 
-	return mini(maxi(int(gc.get("min", 2)), ceili(float(working) / float(maxi(int(gc.get("per_staff", 4)), 1)))), _rows_of("guard").size())
+	var per: int = int(gc.get("per_staff_settlement", gc.get("per_staff", 4))) if int(t.get("stage", 0)) == 0 else int(gc.get("per_staff", 4))   # before the hamlet: fewer guards, their beds and wages to road workers (coordinator 28 Dec 2026, Lane A 7873c876)
+	return mini(maxi(int(gc.get("min", 2)), ceili(float(working) / float(maxi(per, 1)))), _rows_of("guard").size())
 
 
 # Before each upgrade stage (Dave 20 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFpCRBKsS58NGeGPE4PX2qCCY: "make sure it has the finances ... the staff
