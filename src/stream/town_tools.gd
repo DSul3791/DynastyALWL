@@ -42,6 +42,13 @@ static func hand(town, t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dic
 		return {"work": false}
 
 	trip["carry"] = n
+	var took: Dictionary = t.get("tools_yard", {})   # today's count for the admin report (TownMoney.report)
+
+	if int(took.get("day", -1)) != town._day(town._now()):
+		took = {"day": town._day(town._now()), "goods": {}}
+
+	took["goods"][kind] = int(took["goods"].get(kind, 0)) + n
+	t["tools_yard"] = took
 	town._dirty = true
 	return {"work": true}   # he picks up the load at the yard
 
