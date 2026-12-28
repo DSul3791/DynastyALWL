@@ -317,8 +317,9 @@ func _init() -> void:
 
 	# The town's income (coordinator 27 Dec 2026): over its keep, a build good or the sawmill's goods sell in full; any other good (flint,
 	# food) keeps the month's share. With no build keeping lumber, the sawmill's lumber still sells in full (review #3127).
-	check(TownScript.StoreMaster.sell_share(town, t, "lumber", 0.1) == 1.0 and TownScript.StoreMaster.sell_share(town, t, "flint", 0.1) == 0.1 and TownScript.StoreMaster.sell_share(town, t, "carrot", 0.2) == 0.2,
-		"lumber sells in full over the builds' keep; flint and carrots keep the month's share")
+	check(TownScript.StoreMaster.sell_share(town, t, "lumber", 0.1) == 1.0 and TownScript.StoreMaster.sell_share(town, t, "flint", 0.1) == 0.1 and TownScript.StoreMaster.sell_share(town, t, "blueberries", 0.2) == 0.2
+		and TownScript.StoreMaster.sell_share(town, t, "carrot", 0.2) == 1.0 and TownScript.StoreMaster.sell_share(town, t, "leather", 0.2) == 1.0,
+		"lumber, the farm's carrots and leather sell in full over the keep; flint and foraged berries keep the month's share")
 	t["jobs"] = []
 	t["works"] = ["town_hall", "smelter"]
 	t.erase("build_keep")
