@@ -292,7 +292,6 @@ static func walks_round(town, t: Dictionary, rec: Dictionary) -> bool:
 	return preload("res://src/stream/town_week.gd").buyer(town, t, rec)   # one buyer path (coordinator 28 Dec 2026): town_week.buyer
 
 
-
 # Ore bought ahead for the next builds (Lane A 8644956e: Tom walked to the stalls on d4, d6 and d7 with 1,270 to 1,587 copper and bought
 # nothing, because no open order was short; the hall's lot was still open, and its 20,496 copper nails need about 205 copper ore that
 # Skritch sells at 4 a day). On his buy round, after the works' buys: for the ores in keep.buy_ahead, the ore for the ingots of every good
