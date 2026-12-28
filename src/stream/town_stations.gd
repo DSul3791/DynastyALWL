@@ -5,7 +5,7 @@ extends RefCounted
 # the town has that station (town.json part_station: part -> station). "sawyer": only the town's sawyers make it (town_boards.gd), never the
 # site. A part with no row is a hand recipe (mortar, twine, candles). Static funcs; `town` is the ServerTown node.
 
-# The works that serve each station (structures.json "station"; log_workbench: a level 2 workbench, the Carpenter's bench; "fire" is a campfire: the town camp's fire or the kiln).
+# The works that serve each station (structures.json "station"; log_workbench: a level 2 workbench, the Carpenter's bench; "fire" is a campfire: the town camp's fire).
 const SERVES := {"workbench": ["workbench", "carpenter_bench"], "log_workbench": ["carpenter_bench"], "forge": ["blacksmith"], "brick_forge": ["blacksmithy"], "smelter": ["smelter", "improved_smelter"], "kiln": ["kiln"]}
 
 
@@ -22,7 +22,7 @@ static func ok(town, t: Dictionary, item: String) -> bool:
 		return true
 
 	if st == "fire":
-		return str(t.get("camp", {}).get("state", "")) == "built" or (t.get("works", []) as Array).has("kiln")
+		return str(t.get("camp", {}).get("state", "")) == "built"   # the camp fire (the kiln is no campfire: structures.json kiln has no "also"; review xp6pna)
 
 	for w in SERVES.get(st, []):
 		if (t.get("works", []) as Array).has(w):

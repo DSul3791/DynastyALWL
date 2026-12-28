@@ -5658,8 +5658,8 @@ func _build_take(t: Dictionary, job: Dictionary, item: String, want: int, depth:
 	return _build_make(t, job, item, depth)
 
 
-# A part the workers make for a site (town.json make_parts: the wagon's wheels, axles, pins and iron bands; thread pick, open to Dave: made by
-# hand at the site, no workbench or forge; the iron bands from bought iron ingots until the town has its smithy) by its first recipe. Its needs
+# A part the workers make for a site (town.json make_parts: the wagon's wheels, axles, pins and iron bands) by its first recipe, only once the
+# town has the station its player recipe needs (town.json part_station, town_stations.gd; R-NPC-SAME-RULES). Its needs
 # come from town stock (_build_take) onto the job's "bench" one at a time over the steps; all there: they are used up and it gives the
 # recipe's count. 0 until then.
 func _build_make(t: Dictionary, job: Dictionary, item: String, depth: int) -> int:
@@ -5739,7 +5739,7 @@ static func _bench_size(job: Dictionary, item: String = "") -> int:
 
 # What `count` of `item` comes down to for buying: a part the workers make (make_parts) is its recipe's needs, the rest is itself. Into `out`.
 func _raw_needs(item: String, count: int, out: Dictionary, depth: int = 0, t: Dictionary = {}) -> void:
-	var r: Dictionary = _part_recipe(item) if depth <= 3 and (cfg.get("make_parts", []) as Array).has(item) and not _smith_makes(t, item) else {}
+	var r: Dictionary = _part_recipe(item) if depth <= 3 and (cfg.get("make_parts", []) as Array).has(item) and not _smith_makes(t, item) and (t.is_empty() or TownStations.ok(self, t, item) or TownStations.station_of(self, item) == "sawyer") else {}   # no station for it yet: not broken down, so its site is left out until the station stands (review xp6pna f40b1d69); boards still to their logs (the build keep)
 
 	if r.is_empty():
 		out[item] = int(out.get(item, 0)) + count
@@ -10531,7 +10531,7 @@ func _put_back(t: Dictionary, kind: String, number: int, n: int, goods: bool) ->
 func _keep_ore(t: Dictionary, item: String) -> int:
 	var hc: Dictionary = cfg.get("hauling", {})
 
-	if BuildOrder.sleigh_due(self, t):   # the log sleigh's goods stay in town until it is made (from River Rd done, as its buy: Lane A 37bcd57a)
+	if BuildOrder.sleigh_goods_due(self, t):   # the log sleigh's goods stay in town until its site is laid (from River Rd done, as its buy: Lane A 37bcd57a)
 		for g in hc.get("sleigh_goods", []):
 			if str(g[0]) == item or (str(g[0]) == "twine" and item == "plant_fibre"):
 				return int(g[1]) * (_twine_fibre() if item == "plant_fibre" else 1)

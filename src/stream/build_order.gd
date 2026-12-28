@@ -380,10 +380,16 @@ static func sleigh_due(town, t: Dictionary) -> bool:
 	return int(t.get("sleighs", 0)) < int(town.cfg.get("hauling", {}).get("sleighs", 1)) and (town._yard_done(t) or ((t.get("yard", {}) as Dictionary).has("half_l") and river_done(town, t)))
 
 
+# True while the sleigh's goods are got for it apart from a build order: due, and no sleigh site in build yet (its build order then buys and
+# fetches them; review xp6pna f40b1d69: bought and gathered twice).
+static func sleigh_goods_due(town, t: Dictionary) -> bool:
+	return sleigh_due(town, t) and str(t.get("sleigh", {}).get("state", "") if t.get("sleigh") is Dictionary else "") != "build"
+
+
 static func sleigh_want(town, t: Dictionary, out: Dictionary) -> void:
 	var hc: Dictionary = town.cfg.get("hauling", {})
 
-	if not sleigh_due(town, t):
+	if not sleigh_goods_due(town, t):
 		return   # the first tools and River Rd come first
 
 	for g in hc.get("sleigh_goods", []):

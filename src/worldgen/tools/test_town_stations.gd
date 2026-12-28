@@ -9,6 +9,15 @@ const TownStations := preload("res://src/stream/town_stations.gd")
 const TownBoards := preload("res://src/stream/town_boards.gd")
 const DIR := "user://test_town_stations"
 
+
+class RecipeItems:   # the player recipes _raw_needs reads (server_items.crew_recipe), for the parts these checks use
+	func crew_recipe(item: String) -> Dictionary:
+		return {"axle": {"needs": [["lumber", 4], ["iron_band", 1]], "gives": 1}, "hardwood_board": {"needs": [["log_oak", 1]], "gives": 4},
+			"iron_band": {"needs": [["iron_ingot", 1]], "gives": 2}}.get(item, {})
+
+	func town_item_id(_kind: int) -> String:
+		return ""
+
 var failures: int = 0
 
 
@@ -51,7 +60,7 @@ func _init() -> void:
 		"Pax lays the Wooden - Workbench (blueprint 33) by the yard smithy, as the smelter")
 	t["works"] = []
 
-	# 3. Bricks and the farmer's clay pots: a campfire (the town camp's fire) or the kiln.
+	# 3. Bricks and the farmer's clay pots: a campfire (the town camp's fire).
 	for part in ["brick", "clay_pot"]:
 		check(TownStations.station_of(town, part) == "fire" and not TownStations.ok(town, t, part) and town._build_make(t, job, part, 0) == 0, "%s: no fire yet, none made" % part)
 
@@ -59,7 +68,7 @@ func _init() -> void:
 	check(TownStations.ok(town, t, "brick") and TownStations.ok(town, t, "clay_pot"), "the town camp stands: its fire bakes them")
 	t.erase("camp")
 	t["works"] = ["kiln"]
-	check(TownStations.ok(town, t, "brick"), "or the kiln")
+	check(not TownStations.ok(town, t, "brick"), "the kiln is no campfire (structures.json): no bricks there")
 	t["works"] = []
 
 	# 4. Bronze: the smelter (player recipe bronze_ingot, station smelter), at the site and for the smith.
@@ -102,5 +111,30 @@ func _init() -> void:
 	t["jobs"] = [other_saw, this_saw]
 	check(not TownBoards.go_pile(town, t, this_saw) and not this_saw.has("hardwood") and not this_saw.has("go"), "another sawyer saws boards: this one goes for a softwood log")
 	t["jobs"] = []
+
+	# Review xp6pna f40b1d69 must-fix 1: a part whose station the town lacks is not broken down, so the site is left out (no ingots bought
+	# for bands the town cannot make); with the station it is. Boards still go to their hardwood logs (the build keep).
+	town.items = RecipeItems.new()
+	t["works"] = ["blacksmith", "smelter", "workbench"]
+	var raw: Dictionary = {}
+	town._raw_needs("iron_band", 2, raw, 0, t)
+	check(raw.get("iron_band", 0) == 2 and not raw.has("iron_ingot") and town._no_source(t, [["iron_band", 2]]) == "iron_band", "no Improved smithy: a band stays a band; no source, so its site is left out (%s)" % str(raw))
+	raw = {}
+	town._raw_needs("axle", 1, raw, 0, t)
+	check(raw.get("axle", 0) == 1 and not raw.has("lumber"), "no Carpenter's bench: an axle stays an axle (%s)" % str(raw))
+	t["works"] = ["blacksmith", "smelter", "workbench", "carpenter_bench"]
+	raw = {}
+	town._raw_needs("axle", 1, raw, 0, t)
+	check(raw.get("lumber", 0) == 4 and raw.get("iron_band", 0) == 1, "with the bench: an axle is 4 lumber and a band (%s)" % str(raw))
+	raw = {}
+	town._raw_needs("hardwood_board", 8, raw, 0, t)
+	check(raw.get("log_oak", 0) == 2 and not raw.has("hardwood_board"), "boards still go to their hardwood logs, so the build keep holds the logs (%s)" % str(raw))
+	t["works"] = ["blacksmith", "smelter", "blacksmithy"]
+	raw = {}
+	town._raw_needs("iron_band", 2, raw, 0, t)
+	check(raw.get("iron_band", 0) == 2 and town._no_source(t, [["iron_band", 2]]) == "", "the Improved smithy stands: the smith makes the bands; a source (%s)" % str(raw))
+	town.items = null
+	t["works"] = []
+	check(not TownScript.BuildOrder.sleigh_goods_due(town, {"id": "ps", "sleigh": {"state": "build"}, "jobs": [], "works": []}), "a sleigh site in build: its goods come by its build order, not bought or kept again (review xp6pna f40b1d69)")
 
 	quit(1 if failures > 0 else 0)
