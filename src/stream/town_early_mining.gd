@@ -56,7 +56,7 @@ static func plan(town, t: Dictionary) -> int:
 	return n
 
 
-# The bank orders: early_mining.bank_pieces pieces of bank_piece_m on the line square to River Rd's last leg (the road meets the water about
+# The bank orders: early_mining.bank_pieces pieces of bank_piece_m on the line square to the way from River Rd's end to the water spot (the road meets the water about
 # square to the bank), bank_back_m on the town side of the fresh water spot, out from the spot on both sides by turns, each after River Rd's last piece and the yard,
 # ahead of the River Rd pieces. The miner mines the nearest rock within mining.reach_m of the piece, ore or stone, as on the road. How many it
 # planned (0: no fresh water spot or no River Rd; t.early_mining.bank is set either way, so a town asks once).

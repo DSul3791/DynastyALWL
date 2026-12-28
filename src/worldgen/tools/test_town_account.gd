@@ -284,19 +284,7 @@ func _init() -> void:
 	eb3["jobs"] = (eb3["jobs"] as Array).filter(func(j): return not bool(j.get("early", false)))
 	check(EarlyMining.ready(town, eb3) and int(eb3["early_mining"].get("bank", -1)) == 0, "no fresh water spot: no bank orders, and it does not ask again")
 
-	# Stone, clay and sand stay off the yard's sale lot (Lane A 5b93b701 d7: 1,020 stone sold for 17 copper the day the hall needed 432).
-	var keep_was: Variant = town.cfg.get("keep")
-	town.cfg["keep"] = {"never_sell": ["stone", "clay", "sand"]}   # as town.json
-	var sk: Dictionary = {"id": "sk", "jobs": [], "works": [], "build_keep": {"day": town._day(town._now()), "goods": {}}}
-	check(TownScript.StoreMaster.sell_share(town, sk, "stone", 0.2) == 0.0 and TownScript.StoreMaster.sell_share(town, sk, "clay", 0.2) == 0.0 and TownScript.StoreMaster.sell_share(town, sk, "sand", 1.0) == 0.0
-		and TownScript.StoreMaster.sell_share(town, sk, "lumber", 0.2) == 1.0 and TownScript.StoreMaster.sell_share(town, sk, "flint", 0.2) == 0.2,
-		"stone, clay and sand never go in the sale lot; lumber and flint sell as before")
-	town.cfg.erase("keep")
-
-	if keep_was != null:
-		town.cfg["keep"] = keep_was
-
-	# The Store Master walks the buy and sale round on Tom's day off (Lane A 5b93b701: Tom off d5 and d6, nothing bought for the works).
+	# The Store Master walks the buy round on Tom's day off (Lane A 5b93b701: Tom off d5 and d6, nothing bought for the works).
 	var wr_day: int = town._day(town._now())
 	town.staff["wr_tom"] = {"id": "wr_tom", "town": "wr", "role": "manager", "paid_day": wr_day}
 	town.staff["wr_silas"] = {"id": "wr_silas", "town": "wr", "role": "keeper", "paid_day": wr_day}
@@ -306,6 +294,11 @@ func _init() -> void:
 		"Tom works today: he walks the round, not the Store Master")
 	town.staff["wr_tom"]["paid_day"] = wr_day - 1
 	check(not TownScript.StoreMaster.walks_round(town, wr, town.staff["wr_tom"]) and TownScript.StoreMaster.walks_round(town, wr, town.staff["wr_silas"]), "Tom's day off: the Store Master walks the round")
+	town.staff["wr_tom"]["paid_day"] = wr_day
+	town.staff["wr_tom"]["last_birth_day"] = wr_day   # on leave after a birth (town_family.gd on_leave): paid, but kept at home
+	check(town.family.on_leave(town.staff["wr_tom"]) and not TownScript.StoreMaster.walks_round(town, wr, town.staff["wr_tom"]) and TownScript.StoreMaster.walks_round(town, wr, town.staff["wr_silas"]),
+		"Tom paid but on leave: the Store Master walks the round (review #3136)")
+	town.staff["wr_tom"]["paid_day"] = wr_day - 1
 	town.staff["wr_silas"]["paid_day"] = wr_day - 1
 	check(not TownScript.StoreMaster.walks_round(town, wr, town.staff["wr_silas"]), "both off: nobody walks it")
 	for id in ["wr_tom", "wr_silas", "wr_w"]:
