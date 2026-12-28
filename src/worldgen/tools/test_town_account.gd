@@ -419,6 +419,25 @@ func _init() -> void:
 	else:
 		town.cfg["trades"]["food_sale_a_day"] = food_cfg_was
 
+	# One empty buy round a day (Lane A 6bcd5350: 27 rounds in 7 days for goods nobody had); the camp waiting for goods makes Tom's buy due.
+	var bt_keep: Variant = town.cfg.get("keep")
+	town.cfg["keep"] = {}
+	var bt_day: int = town._day(town._now())
+	var bt: Dictionary = {"id": "bt", "staff": [], "log": [], "jobs": [], "works": [], "funds_copper": 500, "buy_due": bt_day}
+	check(TownScript.StoreMaster.buy_go(town, bt), "Tom's buy is due: the round goes")
+	TownScript.StoreMaster.buy_trip(town, bt)
+	check(int(bt.get("buy_none_day", -1)) == bt_day and not TownScript.StoreMaster.buy_go(town, bt) and int(bt["funds_copper"]) == 500,
+		"a round that bought nothing: no more buy rounds today (%s)" % str(bt.get("buy_none_day")))
+	bt.erase("buy_due")
+	TownScript.StoreMaster.camp_waits(town, bt, {"id": "bt_smith", "kind": "smith"})
+	check(not bt.has("buy_due"), "another order waiting: no buy due from camp_waits")
+	TownScript.StoreMaster.camp_waits(town, bt, {"id": "bt_camp", "kind": "build", "camp": true})
+	check(int(bt.get("buy_due", -1)) == bt_day, "the camp waits for its logs: Tom's buy is due today")
+	town.cfg.erase("keep")
+
+	if bt_keep != null:
+		town.cfg["keep"] = bt_keep
+
 	# The Store Master walks the buy round on Tom's day off (Lane A 5b93b701: Tom off d5 and d6, nothing bought for the works).
 	var wr_day: int = town._day(town._now())
 	town.staff["wr_tom"] = {"id": "wr_tom", "town": "wr", "role": "manager", "paid_day": wr_day}

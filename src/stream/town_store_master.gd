@@ -421,3 +421,31 @@ static func lot_back(town, t: Dictionary, row: Array) -> void:
 static func _value(town, item: String) -> int:
 	var e: Dictionary = town.items.table.entry(item) if town.items.table != null else {}
 	return int(e.get("value", 0))
+
+
+# Tom's buys at the vendors' camp on his round (_sell_round): the works' goods, the next builds' ore ahead, the horse. A round that buys
+# nothing sets t.buy_none_day, and no buy round goes out again that day (Lane A 6bcd5350: 27 rounds in 7 days, 9 on d3, each for ore,
+# nails or a water wheel nobody had; the vendors fill their stock by the day). The tool sales and the yard's lot still go out.
+static func buy_trip(town, t: Dictionary) -> void:
+	var funds_was: int = int(t.get("funds_copper", 0))
+	town._buy_for_builds(t, int(t.get("buy_reserve", 0)))
+	buy_ahead(town, t)
+	town._buy_horse(t, int(t.get("buy_reserve", 0)))
+
+	if int(t.get("funds_copper", 0)) >= funds_was:
+		t["buy_none_day"] = town._day(town._now())
+		town._log(t, "Tom found nothing he could buy for the works; no more buy rounds today")
+
+
+# True when Tom's buy round may go out today: it is due, and no round today came back with nothing.
+static func buy_go(town, t: Dictionary) -> bool:
+	var today: int = town._day(town._now())
+	return int(t.get("buy_due", -1)) >= today and int(t.get("buy_none_day", -1)) < today
+
+
+# The town camp waits for goods (_need_step: on day 0 its log benches wait for logs, and Tom's first buy was the next morning; Lane A
+# 6bcd5350, cc0a70c5, d823b135, da20ac34): Tom's buy round is due today.
+static func camp_waits(town, t: Dictionary, job: Dictionary) -> void:
+	if bool(job.get("camp", false)) and bool(town.cfg.get("buy_in_person", true)) and int(t.get("buy_due", -1)) < town._day(town._now()):
+		t["buy_due"] = town._day(town._now())
+		t["buy_reserve"] = town._buy_reserve(t)
