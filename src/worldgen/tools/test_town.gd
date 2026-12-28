@@ -7081,6 +7081,7 @@ func _test_harvest_orders_later() -> void:
 
 func _test_build_crews() -> void:
 	var town = _make()[0]
+	check(float(town.cfg.get("lot_steps_per_hour", 30.0)) >= 100.0, "a lot levels at a player's Level pace, not the 30 default (Lane A 37bcd57a: the smithy pad took 76 hand-hours, levelled d7)")
 	var today: int = town._day(town._now())
 	var saw: Dictionary = {"id": "bc_saw", "kind": "build", "works": "sawmill", "prio": 438, "after": [], "workers": []}
 	var hall_lot: Dictionary = {"id": "bc_town_hall_lot0", "kind": "lot", "prio": 425, "after": [], "workers": []}

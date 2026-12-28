@@ -46,6 +46,8 @@
 	"station_tries": 6,
 	"path_steps_per_hour": 80.0,
 	"yard_steps_per_hour": 200.0,
+	"lot_steps_per_hour": 100.0,
+	"lot_steps_note": "Lane A 37bcd57a: lots had no rate of their own and levelled at the 30 default, the yard (same levelling step) at 200; the smithy pad took about 76 hand-hours, levelled d7 (target d4). 100 = a player's Level stroke pace (about 1.5 s a stroke, server_items LEVEL_MAX_OPS; game hour 150 s). Step pay keeps the day's wage (rate from the full work day). Thread pick, open to the coordinator.",
 	"haul_steps_per_hour": 30.0,
 	"haul_reach_m": 8.0,
 	"haul_logs_a_step": 4,
