@@ -11,12 +11,23 @@ extends RefCounted
 # thread picks.
 
 
-# True while the early crew may grow: the switch is on, the town is not yet at the harvest, its yard is done, and it has fewer than
+# Tom may hire a miner (server_town _hire_due): with a miners' road (_mountain_road), at the harvest stage or later or while the early
+# crew may grow; with no rock road (t.rock_none, TownRockSeek: no dry pile and water before the high ground) only the early crew, at any
+# stage (review of the rock reach fix: the old gate hired no miner at all there).
+static func hire_ok(town, t: Dictionary) -> bool:
+	if t.has("rock_none"):
+		return ready(town, t)
+
+	return not town._mountain_road(t).is_empty() and (town._road_stage(t) in ["harvest", "town"] or ready(town, t))
+
+
+# True while the early crew may grow: the switch is on, the town is not yet at the harvest (or has no rock road: rock_none), its yard is
+# done, and it has fewer than
 # early_mining.miners miners. Plans the River Rd mine orders once, the first time it is true.
 static func ready(town, t: Dictionary) -> bool:
 	var ec: Dictionary = town.cfg.get("early_mining", {})
 
-	if not bool(ec.get("on", false)) or not (town._road_stage(t) in ["plan", "fresh", "mountain"]) or not town._yard_done(t):
+	if not bool(ec.get("on", false)) or not (town._road_stage(t) in ["plan", "fresh", "mountain"] or t.has("rock_none")) or not town._yard_done(t):
 		return false
 
 	if not t.has("early_mining") and plan(town, t) == 0:

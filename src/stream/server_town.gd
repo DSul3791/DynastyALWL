@@ -1021,12 +1021,12 @@ func _hire_next(t: Dictionary, now: float) -> void:
 				hired = row
 				_log(t, "Tom hired %s as the Store Master" % str(row.get("name", "")))
 
-		if hired.is_empty() and _yard_done(t) and since_h >= float(gaps.get("miners", 1.0)) and not _mountain_road(t).is_empty() and (_road_stage(t) in ["harvest", "town"] or preload("res://src/stream/town_early_mining.gd").ready(self, t)):   # review #3079: mining waits for the roads, but an early crew (town_early_mining.gd, Dave 27 Dec 2026)   # stage 5: the miners once the yard is ready for their goods (none without a road to the mountains)
+		if hired.is_empty() and _yard_done(t) and since_h >= float(gaps.get("miners", 1.0)) and preload("res://src/stream/town_early_mining.gd").hire_ok(self, t):   # review #3079: mining waits for the roads, but an early crew (town_early_mining.gd, Dave 27 Dec 2026)   # stage 5: the miners once the yard is ready for their goods (none without a road to the mountains)
 			row = _hire_role(t, "miner")
 
 			while not row.is_empty():
 				hired = row
-				row = _hire_role(t, "miner") if _road_stage(t) in ["harvest", "town"] or preload("res://src/stream/town_early_mining.gd").ready(self, t) else {}
+				row = _hire_role(t, "miner") if preload("res://src/stream/town_early_mining.gd").hire_ok(self, t) else {}
 
 	if not hired.is_empty():
 		_dirty = true
@@ -4668,7 +4668,7 @@ func _plan_logging_on(t: Dictionary, road: Dictionary, tag: String, from: int = 
 func _mountain_road(t: Dictionary) -> Dictionary:
 	var places: Dictionary = t.get("places", {})
 
-	if not places.has("mountain") and not places.has("rock"):
+	if (not places.has("mountain") and not places.has("rock")) or t.has("rock_none"):   # no rock road yet (TownRockSeek): no miners' road
 		return {}
 
 	var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))

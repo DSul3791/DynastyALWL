@@ -332,6 +332,13 @@ func _init() -> void:
 	em["jobs"][0]["state"] = "open"
 	em["staff"] = []
 	check(not EarlyMining.ready(town, em), "no yard yet: no early crew (their goods go to the yard)")
+	em["jobs"][0]["state"] = "done"
+	var en: Dictionary = {"id": "en", "name": "Nore", "staff": [], "funds_copper": 0, "log": [], "hall": null, "x": 0.0, "z": 0.0, "works": [], "places": {}, "rock_none": true, "rock_done": true, "centre": {"half_m": 10.0},
+		"roads": [{"to": "fresh", "name": "River Rd", "points": [[0.0, 0.0], [25.0, 0.0], [50.0, 0.0]]}],
+		"jobs": [{"id": "en_yard1", "kind": "yard", "state": "done"}, {"id": "en_fresh_1", "kind": "road", "state": "done", "after": [], "workers": []}]}
+	check(town._mountain_road(en).is_empty() and not town._plan_road(en, "mountain"), "rock_none: no miners' road and no Mountain Rd (review of the rock reach fix)")
+	check(EarlyMining.hire_ok(town, en) and int(en["early_mining"]["orders"]) == 2, "rock_none, no high ground, River Rd done: Tom may still hire the early crew (%s)" % str(en.get("early_mining")))
+	check(EarlyMining.hire_ok(town, em) == EarlyMining.ready(town, em), "with a Mountain Rd before the harvest: hire_ok is the early crew test")
 
 	# The river bank first (Lane A 5b93b701: River Rd gave stone and flint, no ore): bank orders on a line square to River Rd's last leg,
 	# through River Rd's dry end, out on both sides by turns, ahead of the River Rd pieces; River Rd from its river end.
