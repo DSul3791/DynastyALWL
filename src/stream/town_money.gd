@@ -205,3 +205,11 @@ static func can_make(town, t: Dictionary, tool_id: String) -> bool:
 			return false
 
 	return true
+
+
+# A seller Tom buys from in person at the vendors' camp (Dave 21 Dec 2026: nothing bought from afar; R-NPC-SAME-RULES): not a goblin
+# tribe trader. Skritch trades at the goblins' own camp, about 760 m from the vendors' camp, and Tom bought his copper and tin ore each
+# day at the stalls (coordinator, Lane A 37bcd57a). The camp traders and players' sales stalls (R-TRADE-SALES-STALL) stay. Durgrim, at the
+# camp, also sells copper and tin ore, ingots and nails.
+static func at_camp(town, seller: String) -> bool:
+	return town.npcs == null or str((town.npcs.npcs as Dictionary).get(seller, {}).get("tribe", "")) == ""
