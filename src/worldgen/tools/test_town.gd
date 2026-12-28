@@ -25,8 +25,14 @@ var clock: float = 0.0
 
 
 # The crews' calls into ServerItems, counted (no world here): every row's trees are cleared at once, every patch is already level.
+class SoftTable:   # the sawyer's softwood check (HandSaw._softwood_pile): every log in these old scenarios is a softwood log
+	func is_softwood_log(_n: int) -> bool:
+		return true
+
+
 class FakeItems:
 	var water_flow_at: Callable   # unset: no water sim (still water); the river tests set a flow
+	var table = null   # unset: no item table (the town's table reads skip); the mill scenario sets a SoftTable
 	var stations: int = 0
 	var rows: int = 0
 	var levels: int = 0
@@ -5510,6 +5516,7 @@ func _init() -> void:
 	(st["works"] as Array).erase("carry_w")
 	# The sawyer carries in person (NPC same rules, Dave 23 Dec 2026): to the yard's log pile, a log back to the mill, sawn there, the lumber back to the yard.
 	scan_town.cfg["works"]["sawmill"].get("by_hand", {}).merge({"logs_a_trip": 1, "mill_max_m": 1000.0, "sawyers": 1}, true)   # the one-log mill path (test_town_lumber_rate.gd: two logs, more sawyers, a far mill)
+	wet.table = SoftTable.new()   # the mill saws softwood only (lumber rate, 28 Dec 2026)
 	var saw_job: Dictionary = {"id": "sj_test", "kind": "saw", "at": [0.0, 0.0]}
 	var log_pile: int = int(st["yard"]["piles"]["7"])
 	var lumber_n: int = int(st["yard"]["piles"]["27"])
@@ -5531,6 +5538,7 @@ func _init() -> void:
 	scan_town._saw_step(st, saw_job)
 	check(not saw_job.has("go"), "no log in the yard and no lumber in hand: he waits at the mill")
 	wet.piles[log_pile] = 2   # the next log back on the pile: the checks below count the yard as before
+	wet.table = null
 	check(TownScript._job_role("saw") == "sawyer" and TownScript._job_role("mine") == "miner" and TownScript._job_role("build") == "worker", "the sawyer saws, the workers build")
 
 	# The wagon hauler (Dave 20 Dec 2026): Pax lays the Small wagon in the yard; the workers make its parts from town stock (Tom buys the iron);
