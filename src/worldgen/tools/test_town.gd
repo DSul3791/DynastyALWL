@@ -5147,6 +5147,7 @@ func _init() -> void:
 	scan_town.items = wet
 	scan_town.water_depth = func(pos): return 3.0 if pos.x < 19600.0 else 0.0   # the sea's water, for the roads
 	scan_town.setup("")
+	scan_town.cfg["part_station"] = {}   # these checks carry and make parts at the site; the station gate has its own test (test_town_stations.gd)
 	scan_town.cfg["roads"]["harvest_orders_later"] = false   # this walk-through checks the log and haul orders right after the roads plan (the later layout: _test_harvest_orders_later)
 	scan_town.cfg["stagger_days_off"] = false
 	scan_town.cfg["buy_in_person"] = false   # the guard weapon checks buy at once (the walk to the stalls: _test_startup)

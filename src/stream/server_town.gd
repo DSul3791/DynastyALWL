@@ -47,6 +47,7 @@ const BuildOrder := preload("res://src/stream/build_order.gd")   # the smithy si
 const HandSaw := preload("res://src/stream/hand_saw.gd")   # the early sawyer, lumber by hand in the yard (NPC_NEEDS_PLAN 3.13)
 const TownManager := preload("res://src/stream/town_manager.gd")
 const TownBoards := preload("res://src/stream/town_boards.gd")   # Hardwood boards by the town sawyer (R-NPC-SAME-RULES: the player recipes)   # Tom the manager's trade: sale round, yard lot, buys (R-NPC-JOB-SETS)
+const TownStations := preload("res://src/stream/town_stations.gd")   # a part needs its player station (town.json part_station)
 const NpcSkills := preload("res://src/stream/npc_skills.gd")   # skills and attributes like a player's (NPC_NEEDS_PLAN N3)
 const TownRoute := preload("res://src/stream/town_route.gd")
 const CFG_PATH := "res://data/npcs/town.json"
@@ -5695,8 +5696,8 @@ func _build_take(t: Dictionary, job: Dictionary, item: String, want: int, depth:
 func _build_make(t: Dictionary, job: Dictionary, item: String, depth: int) -> int:
 	var own: bool = str(job.get("kind", "")) == "farm" and (cfg.get("farm", {}).get("bees", {}).get("make", []) as Array).has(item)   # the farmer's smoker and its pot (T3d)
 
-	if depth > 3 or not ((cfg.get("make_parts", []) as Array).has(item) or own) or _smith_makes(t, item):
-		return 0   # once the town has its smith, he makes the nails and hinges (Dave 20 Dec 2026): the site waits for his pile
+	if depth > 3 or not ((cfg.get("make_parts", []) as Array).has(item) or own) or _smith_makes(t, item) or not TownStations.ok(self, t, item):
+		return 0   # once the town has its smith, he makes the nails and hinges (Dave 20 Dec 2026): the site waits for his pile; no station: none (town_stations.gd)
 
 	var r: Dictionary = _part_recipe(item)
 

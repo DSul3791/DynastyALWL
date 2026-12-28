@@ -44,7 +44,7 @@ static func _hardwood_pile(town, t: Dictionary) -> int:
 	var y: Dictionary = t.get("yard", {})
 	var order: Array = y.get("pile_order", [])
 
-	if town.items == null or not ("table" in town.items) or town.items.table == null or not town.items.has_method("crew_pile_count"):
+	if town.items == null or not ("table" in town.items) or town.items.table == null or not town.items.has_method("crew_pile_count") or not town.items.table.has_method("group_members"):
 		return -1
 
 	var group: PackedInt32Array = town.items.table.group_members(town.items.table.number_of("log_oak"))
