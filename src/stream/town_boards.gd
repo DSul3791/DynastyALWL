@@ -59,10 +59,15 @@ static func _hardwood_pile(town, t: Dictionary) -> int:
 	return -1
 
 
-# The sawyer's next log pile: a hardwood log while the builds want boards (job.hardwood for the trip). False: none wanted or none in the
+# The sawyer's next log pile: a hardwood log while the builds want boards (job.hardwood for the trip), one sawyer at a time. False: none wanted or none in the
 # yard; the caller sends him to a softwood pile (HandSaw.go_pile).
 static func go_pile(town, t: Dictionary, job: Dictionary) -> bool:
 	job.erase("hardwood")
+
+	for other in t.get("jobs", []):
+		if other != job and str(other.get("kind", "")) == "saw" and bool(other.get("hardwood", false)) and str(other.get("state", "")) != "done":
+			return false   # one sawyer saws boards at a time; the others keep sawing lumber for the walls (coordinator pick 28 Dec 2026, HALL_BOARD_RATE.md)
+
 	var k: int = _hardwood_pile(town, t)   # the cheap look first
 
 	if k < 0 or want(town, t) <= 0:

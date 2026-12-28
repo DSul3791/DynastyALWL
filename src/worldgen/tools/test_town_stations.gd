@@ -6,6 +6,7 @@ extends SceneTree
 
 const TownScript := preload("res://src/stream/server_town.gd")
 const TownStations := preload("res://src/stream/town_stations.gd")
+const TownBoards := preload("res://src/stream/town_boards.gd")
 const DIR := "user://test_town_stations"
 
 var failures: int = 0
@@ -94,5 +95,12 @@ func _init() -> void:
 	check(str(bs.get("near", "")) == "blacksmith" and bs.get("after_works", []) == ["blacksmith", "smelter"] and int(bs.get("upgrade_days", 0)) == 3
 		and int(town.cfg["build_crews"]["own_crew"].get("blacksmithy", 0)) >= 1 and int(town.cfg["build_crews"]["own_crew"].get("carpenter_bench", 0)) >= 1,
 		"the Improved smithy: by the yard smithy after it and the smelter, money check kept; it and the Carpenter's bench have their own hands")
+
+	# Boards: one sawyer saws hardwood at a time while the builds want boards; the others keep sawing lumber (coordinator pick 28 Dec 2026).
+	var other_saw: Dictionary = {"id": "ps_saw", "kind": "saw", "state": "open", "hardwood": true}
+	var this_saw: Dictionary = {"id": "ps_saw2", "kind": "saw", "state": "open", "hardwood": true}
+	t["jobs"] = [other_saw, this_saw]
+	check(not TownBoards.go_pile(town, t, this_saw) and not this_saw.has("hardwood") and not this_saw.has("go"), "another sawyer saws boards: this one goes for a softwood log")
+	t["jobs"] = []
 
 	quit(1 if failures > 0 else 0)
