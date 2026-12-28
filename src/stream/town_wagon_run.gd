@@ -527,3 +527,53 @@ static func _walk_end(town, rec: Dictionary, goal: Vector3) -> Vector2:
 		return way["to"]
 
 	return Vector2(goal.x, goal.z)
+
+
+# More wagons when the town runs short (logistics L4a, plan 3.7.1-3.7.3; Dave 28 Dec 2026: "if we keep running out of resources because the
+# wagons arent moving enough resources then put another wagon on"). A short day: a builder, the smith or the sawyer waits for `item`, which the
+# yard does not hold, while more than one wagon load of it (max_kg) lies on the done drop-off sites: the wagons, not the miners or loggers, are
+# the cause. The far sawmill's lumber counts as goods at a loading site. Called where the wait starts; noted once a day (t.wagon_short,
+# the last short_days_look days).
+static func note_short(town, t: Dictionary, item: String) -> void:
+	if _c(town).is_empty() or town.items == null:
+		return
+
+	var day: int = town._day(town._now())
+	var days: Array = t.get("wagon_short", [])
+
+	if days.has(day):
+		return
+
+	var kind: String = str(town.items.town_item_number(item))
+	var held: int = 0
+
+	for d in t.get("drops", []):
+		if town._done(t, "%s_drop%d" % [t["id"], int(d["id"])]):
+			held += int(d.get("held", {}).get(kind, 0))
+
+	if item == "lumber" and str(t.get("sawmill", {}).get("state", "")) == "built":
+		held += int(t["sawmill"].get("lumber", 0))   # the far sawmill's lumber waits for the wagon too (hall thread mill run: t.sawmill.lumber)
+
+	if float(held) * town.items.crew_item_kg(item) <= max_kg(town):
+		return   # not a wagon load out there: the diggers are short, not the wagons
+
+	days.append(day)
+	days = days.filter(func(x): return int(x) > day - int(_c(town).get("short_days_look", 3)))
+	t["wagon_short"] = days
+	town._log(t, "the town runs short of %s: %d lie at the drop-off sites, and the wagons have not brought them" % [item, held])
+	town._dirty = true
+
+
+# True after short_days (2) short days within the last short_days_look (3) days, today counted: the town wants one more wagon (L4b acts).
+static func wants_wagon(town, t: Dictionary) -> bool:
+	if _c(town).is_empty():
+		return false
+
+	var day: int = town._day(town._now())
+	var n: int = 0
+
+	for x in t.get("wagon_short", []):
+		if int(x) > day - int(_c(town).get("short_days_look", 3)):
+			n += 1
+
+	return n >= int(_c(town).get("short_days", 2))

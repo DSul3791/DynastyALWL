@@ -22,6 +22,9 @@ class FakeItems:
 	func town_item_id(_number: int) -> String:
 		return "copper_ore"
 
+	func town_item_number(_item: String) -> int:
+		return 12
+
 	var piles: Dictionary = {}
 
 	func crew_pile_count(pile: int, _town: String) -> int:
@@ -304,6 +307,36 @@ func _init() -> void:
 	t["jobs"].erase(ojob)
 	t.erase("wagon")
 
+	# 4g. More wagons (L4a): 2 short days in 3.
+	clock = 210.0 * DAY + 10.0 * H
+	t["drops"][0]["held"] = {"12": 150}   # 225 kg at done drop 1: under one wagon load
+	Run.note_short(town, t, "copper_ore")
+	check(not t.has("wagon_short"), "under one wagon load at the sites: not the wagons' fault")
+	t["drops"][1]["held"] = {"12": 500}   # drop 2 is not done: not counted
+	Run.note_short(town, t, "copper_ore")
+	check(not t.has("wagon_short"), "goods at a site not made yet: not counted")
+	t["drops"][0]["held"] = {"12": 250}   # 375 kg: more than a wagon load
+	Run.note_short(town, t, "copper_ore")
+	Run.note_short(town, t, "copper_ore")
+	check(t.get("wagon_short", []) == [210] and not Run.wants_wagon(town, t), "a short day, noted once; one is not enough")
+	clock += DAY
+	check(not Run.wants_wagon(town, t), "the next day, no short day yet: no")
+	clock += DAY
+	Run.note_short(town, t, "copper_ore")
+	check(Run.wants_wagon(town, t), "2 short days in 3 (210, 212): one more wagon (%s)" % str(t.get("wagon_short", [])))
+	clock += 2.0 * DAY
+	check(not Run.wants_wagon(town, t), "2 days later: only 1 in the last 3")
+	Run.note_short(town, t, "copper_ore")
+	check((t["wagon_short"] as Array).size() == 2, "old days drop off the list (%s)" % str(t["wagon_short"]))
+	t.erase("wagon_short")
+	t["drops"][0].erase("held")
+	t["drops"][1].erase("held")
+	t["sawmill"] = {"state": "built", "at": [-300.0, 300.0], "lumber": 250}   # 375 kg of lumber at the far mill (FakeItems: 1.5 kg)
+	Run.note_short(town, t, "lumber")
+	check(t.get("wagon_short", []).size() == 1, "lumber piled at the far sawmill counts: a short day")
+	t.erase("sawmill")
+	t.erase("wagon_short")
+
 	# 5. No wagon_run block: as before.
 	town.cfg.erase("wagon_run")
 	clock = 200.0 * DAY + 17.0 * H
@@ -321,6 +354,9 @@ func _init() -> void:
 	Run.top_up(town, t, nocfg_job, Vector3(100, 0, 0))
 	check((nocfg_job["cargo"] as Dictionary).is_empty(), "no wagon_run block: no top-up")
 	check(not Run.board(town, t, {"id": "wr_x", "town": "wr"}), "no wagon_run block: no riders")
+	t["drops"][0]["held"] = {"12": 250}
+	Run.note_short(town, t, "copper_ore")
+	check(not t.has("wagon_short") and not Run.wants_wagon(town, t), "no wagon_run block: no short days")
 
 	print("test_town_wagon_run: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
