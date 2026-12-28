@@ -5483,7 +5483,7 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 	for row in need["needs"]:
 		var item: String = str(row[0])
 		var want: int = mini(int(row[1]), int(sc.get("carry", 20)))   # what goes into this site now
-		var fetch_n: int = StoreMaster.fetch_size(self, supply, int(row[1]), sites_left, int(sc.get("carry", 20)))   # a trip's load: the cart or wagon brings for the sites after this one too
+		var fetch_n: int = preload("res://src/stream/town_haul_kg.gd").fetch_n(self, job, supply, item, int(row[1]), sites_left, int(sc.get("carry", 20)))   # a trip's load by weight (store_master.by_kg): for the sites after this one too
 		var got: int = 0
 
 		if int(carried.get(item, 0)) > 0:

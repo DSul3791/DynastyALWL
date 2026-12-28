@@ -185,7 +185,7 @@
 		"miner": {"traits": {"work_ethic": 10, "bravery": 5}, "skills": {"mining": 20, "digging": 10, "strength": 15}},
 		"farmer": {"traits": {"work_ethic": 15, "compassion": 5}, "skills": {"farming": 25, "digging": 10, "strength": 10}}
 	},
-	"store_master": {"note": "Dave 25 Dec 2026: builders pull supplies through the Store Master; cart if possible, a wagon by horse for a big order (his pick), else carry (town_store_master.gd). Thread picks: wagon_min units left on the site, cart_load and wagon_load units a trip.", "wagon_min": 200, "cart_load": 60, "wagon_load": 400},
+	"store_master": {"by_kg": {"on": true, "hand_kg": 42.0, "cart_kg": 180.0, "sites_most": 20, "note": "Coordinator 28 Dec 2026 (the hall laid by day 7; NPC same rules, Dave 23 Dec 2026): a builders' trip brings what the load holds by weight, not works.<w>.carry units: hand_kg for each builder on the order (a player's free carry, 80% of 52.5 kg), cart_kg by handcart, works.wagon.load_kg by wagon; for this site and the next sites_most sites. Logs keep the old count (src/stream/town_haul_kg.gd). Thread picks: the numbers."}, "note": "Dave 25 Dec 2026: builders pull supplies through the Store Master; cart if possible, a wagon by horse for a big order (his pick), else carry (town_store_master.gd). Thread picks: wagon_min units left on the site, cart_load and wagon_load units a trip.", "wagon_min": 200, "cart_load": 60, "wagon_load": 400},
 	"stand_offsets": {
 		"manager": [3.0, 2.0],
 		"planner": [-3.0, 2.0],
