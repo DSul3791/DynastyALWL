@@ -7179,6 +7179,19 @@ func _test_build_crews() -> void:
 	TownScript.BuildOrder.pick_crews(town, mt)
 	check(int(mt["jobs"][4].get("crew_n", 0)) + int(mfarm.get("crew_n", 0)) + int(mhall.get("crew_n", 0)) == 6 - int(town.cfg["build_crews"]["road_min"]),
 		"6 workers: the own crews and the hall lot share only the hands past Mountain Rd's road_min (reviewer, #3143 0e4cbcf0: own crews came out of the road) (%s, %s, %s)" % [str(mt["jobs"][4]), str(mfarm), str(mhall)])
+	# Coordinator pick 28 Dec 2026 (build_crews.own_seat): the Improved smithy keeps 1 road-spare hand before the softwood crew (its iron bands).
+	var mseat_bs: Dictionary = {"id": "m3_blacksmithy_build", "kind": "build", "works": "blacksmithy", "prio": 477, "state": "open", "after": [], "workers": []}
+	var mseat_soft: Array = [{"id": "m3_soft1", "kind": "log", "softwood": true, "state": "open", "after": [], "workers": []}, {"id": "m3_soft2", "kind": "log", "softwood": true, "state": "open", "after": [], "workers": []}]
+	var mseat: Dictionary = {"id": "m3", "jobs": [{"id": "m3_mountain_1", "kind": "road", "lanes": [-1.0, 1.0], "state": "open", "after": [], "workers": []}, mseat_soft[0], mseat_soft[1], mseat_bs], "log": [], "staff": [], "sea_go": true}
+
+	for k in int(town.cfg["build_crews"]["road_min"]) + 2:
+		town.staff["mseat_w%d" % k] = {"id": "mseat_w%d" % k, "town": "mseat", "role": "worker"}
+		mseat["staff"].append("mseat_w%d" % k)
+
+	TownScript.BuildOrder.pick_crews(town, mseat)
+	check(int(town.cfg["build_crews"].get("own_seat", {}).get("blacksmithy", 0)) == 1 and bool(mseat_bs.get("crew_now", false)) and int(mseat_bs.get("crew_n", 0)) == 1
+		and mseat_soft.filter(func(j): return bool(j.get("budget_hold", false))).size() == 1,
+		"Mountain Rd open, 2 spare hands: the Improved smithy keeps one before the softwood crew; one softwood order waits (%s, %s)" % [str(mseat_bs), str(mseat_soft)])
 	var m2pad: Dictionary = {"id": "m2_blacksmith_lot0", "kind": "lot", "pad_of": "blacksmith", "state": "open", "after": [], "workers": []}
 	var m2saw: Dictionary = {"id": "m2_sawmill", "kind": "build", "prio": 438, "state": "open", "after": [], "workers": []}
 	var m2hall: Dictionary = {"id": "m2_town_hall_lot0", "kind": "lot", "i": 40, "prio": 425, "state": "open", "after": [], "workers": []}

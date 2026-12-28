@@ -298,6 +298,15 @@ static func pick_crews(town, t: Dictionary) -> void:
 			budget -= int(j["crew_n"])
 			pads += int(j["crew_n"])
 
+	var seats: Dictionary = {}   # job id -> hands held for it before the softwood crew (build_crews.own_seat; coordinator 28 Dec 2026: the Improved smithy's iron bands for the handcart and wagon)
+
+	for j in own:
+		var seat: int = mini(int(bc.get("own_seat", {}).get(works_of(t, j), 0)), spare) if spare < 999 else 0
+
+		if seat > 0:
+			seats[str(j["id"])] = seat
+			spare -= seat
+
 	for j in t.get("jobs", []):   # the softwood crew (prio 45) takes its hands first: they come out of the budget, not Mountain Rd's (coordinator 28 Dec 2026)
 		if bool(j.get("softwood", false)) and str(j.get("state", "")) != "done" and budget < 999:
 			if spare <= 0:
@@ -322,6 +331,7 @@ static func pick_crews(town, t: Dictionary) -> void:
 		j["crew_n"] = int(bc.get("bridge_crew", 4))
 
 	for j in own:   # the small jobs' own hands, before the building crews, inside the road's spare
+		spare += int(seats.get(str(j["id"]), 0))   # its held seat back into the spare: taken first below
 		var own_n: int = mini(int(bc["own_crew"][works_of(t, j)]), spare)
 
 		if own_n > 0:
