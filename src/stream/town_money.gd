@@ -25,7 +25,39 @@ static func larder_portions(town, t: Dictionary) -> int:
 
 # Items in one portion of a larder food: its sale lot (items.json sell_lot), at least 1.
 static func portion(town, item: String) -> int:
-	if town.items == null or town.items.table == null:
+	if town.items == null or not ("table" in town.items) or town.items.table == null:
 		return 1
 
 	return maxi(int(town.items.table.entry(item).get("sell_lot", 1)), 1)
+
+
+# Tom's sale round visits the vendors with the most coin for town goods first (ServerTrade.town_budget). Lane B 7873c876: Hob, first on
+# sell_to, buys every kind and took each yard lot whole, so the vendors that held the town's own coin never saw a good: Durgrim 481, Ithren
+# 154 and Skritch 138 copper of the town's buys sat above their floors. A stable order: equal budgets keep the sell_to order.
+static func buyer_order(town, buyers: Array) -> Array:
+	if town.trade == null or not town.trade.has_method("town_budget"):
+		return buyers
+
+	var keyed: Array = []
+
+	for k in buyers.size():
+		keyed.append([int(town.trade.town_budget(str(buyers[k]))), k, buyers[k]])
+
+	keyed.sort_custom(func(a, b): return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
+	return keyed.map(func(e): return e[2])
+
+
+# The lot's rows, the most valued per item first (as StoreMaster.food_lot): a vendor's budget goes to apples and tools before 1-copper seed
+# lots (Lane B 7873c876: Hob paid 1 copper for 100 seeds). The rows are the lot's own arrays, so a sale changes the lot.
+static func by_worth(town, lot: Array) -> Array:
+	if town.items == null or not ("table" in town.items) or town.items.table == null or not town.items.has_method("town_item_id"):
+		return lot
+
+	var keyed: Array = []
+
+	for k in lot.size():
+		var e: Dictionary = town.items.table.entry(town.items.town_item_id(int(lot[k][1])))
+		keyed.append([float(e.get("value", 0)) / float(maxi(int(e.get("sell_lot", 1)), 1)), k, lot[k]])
+
+	keyed.sort_custom(func(a, b): return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
+	return keyed.map(func(e): return e[2])
