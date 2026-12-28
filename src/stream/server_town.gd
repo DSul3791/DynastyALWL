@@ -2561,8 +2561,8 @@ func tick(_delta: float) -> void:
 			_buy_horse(t, reserve)
 
 	for t in working:
-		if t.has("carting"):
-			_make_sleigh(t)
+		if BuildOrder.sleigh_due(self, t):
+			_make_sleigh(t)   # Lane A 37bcd57a: from River Rd done, not only while carting
 
 	_work(now, working)
 
@@ -5084,10 +5084,10 @@ func _make_sleigh(t: Dictionary) -> void:
 	if int(t.get("sleighs", 0)) >= int(hc.get("sleighs", 1)) or items == null:
 		return
 
-	if int(t.get("sleigh_day", -1)) >= _day(_now()):
-		return   # one try a game day
+	if int(t.get("sleigh_h", -1)) >= floori(_now() / 3600.0):
+		return   # one try a game hour (Lane A 37bcd57a: once a day, it waited d4 to d5 for 12 sticks)
 
-	t["sleigh_day"] = _day(_now())
+	t["sleigh_h"] = floori(_now() / 3600.0)
 	var goods: Array = hc.get("sleigh_goods", [])   # NPC same rules (Dave 23 Dec 2026): the player's sticks and twine too, off the yard and the fire piles
 
 	for g in goods:
@@ -10871,7 +10871,7 @@ func _put_back(t: Dictionary, kind: String, number: int, n: int, goods: bool) ->
 func _keep_ore(t: Dictionary, item: String) -> int:
 	var hc: Dictionary = cfg.get("hauling", {})
 
-	if bool(t.get("carting", false)) and int(t.get("sleighs", 0)) < int(hc.get("sleighs", 1)):   # the log sleigh's goods stay in town until it is made
+	if BuildOrder.sleigh_due(self, t):   # the log sleigh's goods stay in town until it is made (from River Rd done, as its buy: Lane A 37bcd57a)
 		for g in hc.get("sleigh_goods", []):
 			if str(g[0]) == item or (str(g[0]) == "twine" and item == "plant_fibre"):
 				return int(g[1]) * (_twine_fibre() if item == "plant_fibre" else 1)

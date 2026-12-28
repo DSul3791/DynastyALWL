@@ -337,11 +337,18 @@ static func pick_crews(town, t: Dictionary) -> void:
 # The morning crew also gathers what the log sleigh still waits for (hauling.sleigh_goods; Lane A 777b1b02: "the log sleigh waits for twine"
 # d4-d7: 8 twine is 24 plant fibre, the town had 10, and the gather orders wait for Mountain Rd). Adds to `out` (_tools_want: good -> count by
 # the fire): sticks as sticks, twine as its plant fibre; nothing once the town has its sleighs.
+# True while the town should get its log sleigh (Lane A 37bcd57a: made only d5 05.89; it waited for carting, set d4 05.89 with the yard
+# levelled d3, once a day, and for sticks): fewer than hauling.sleighs, and the yard done or laid out with River Rd done (the softwood spokes
+# start then too). Carting needs the yard done, so it is covered.
+static func sleigh_due(town, t: Dictionary) -> bool:
+	return int(t.get("sleighs", 0)) < int(town.cfg.get("hauling", {}).get("sleighs", 1)) and (town._yard_done(t) or ((t.get("yard", {}) as Dictionary).has("half_l") and river_done(town, t)))
+
+
 static func sleigh_want(town, t: Dictionary, out: Dictionary) -> void:
 	var hc: Dictionary = town.cfg.get("hauling", {})
 
-	if int(t.get("sleighs", 0)) >= int(hc.get("sleighs", 1)) or not town._yard_done(t):
-		return   # the sleigh is made once the yard is ready (plan_carting); the first tools come first
+	if not sleigh_due(town, t):
+		return   # the first tools and River Rd come first
 
 	for g in hc.get("sleigh_goods", []):
 		var item: String = str(g[0])

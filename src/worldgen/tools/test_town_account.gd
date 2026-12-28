@@ -557,9 +557,9 @@ func _init() -> void:
 	var hob: TwineTrade = TwineTrade.new()
 	town.items = sl_items
 	town.trade = hob
-	var sl: Dictionary = {"id": "sl", "staff": [], "log": [], "funds_copper": 100, "buy_reserve": 90, "sleighs": 0, "carting": true, "sleigh_day": 0,
+	var sl: Dictionary = {"id": "sl", "staff": [], "log": [], "funds_copper": 100, "buy_reserve": 90, "sleighs": 0, "carting": true, "sleigh_h": 0,
 		"jobs": [{"id": "sl_yard1", "kind": "yard", "state": "done"}], "yard": {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 20.0, "half_w": 10.0, "piles": {}, "goods": []}}
-	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 5 and int(sl_items.piles.get(21, 0)) == 5 and int(sl["funds_copper"]) == 90 and hob.stock == 2 and not sl.has("sleigh_day"),
+	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 5 and int(sl_items.piles.get(21, 0)) == 5 and int(sl["funds_copper"]) == 90 and hob.stock == 2 and not sl.has("sleigh_h"),
 		"the sleigh waits for 8 twine: Tom buys 5 down to the reserve, onto the yard; the sleigh is tried again today (%s, funds %d)" % [str(sl_items.piles), int(sl["funds_copper"])])
 	hob.stock = 10
 	sl["funds_copper"] = 200
@@ -567,13 +567,15 @@ func _init() -> void:
 	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 0, "8 twine on the yard: no more")
 	sl_items.piles.clear()
 	sl["carting"] = false
-	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 0, "not carting yet: the twine would not be kept from sale; none bought")
+	check(TownScript.StoreMaster.buy_sleigh(town, sl) > 0, "not carting yet, the yard done: the sleigh is due, so its twine is bought (Lane A 37bcd57a: the sleigh came d5)")
+	sl_items.piles.clear()
 	sl["carting"] = true
 	sl["sleighs"] = 1
 	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 0, "the sleigh is made: no twine bought")
 	sl["sleighs"] = 0
 	sl["jobs"][0]["state"] = "open"
-	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 0, "no yard yet: no twine bought")
+	sl["yard"].erase("half_l")
+	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 0, "no yard laid out yet: no twine bought")
 	town.items = sl_items_was
 	town.trade = sl_trade_was
 

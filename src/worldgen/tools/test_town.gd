@@ -5381,7 +5381,7 @@ func _init() -> void:
 	scan_town.cfg["hauling"]["sleigh_goods"] = [["stick", 12]]
 	scan_town._make_sleigh(st)
 	check(int(st.get("sleighs", 0)) == 0 and int(wet.piles.get(900, 0)) + int(wet.piles.get(901, 0)) == roadside, "no sticks in the yard: no sleigh yet, no log moved")
-	st.erase("sleigh_day")   # another day
+	st.erase("sleigh_h")   # another hour
 	scan_town._yard_goods(st, "60", 12)
 	scan_town._make_sleigh(st)
 	check(scan_town._yard_count(st, "stick") == 0, "the sleigh took the yard's 12 sticks (%d left)" % scan_town._yard_count(st, "stick"))
