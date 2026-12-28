@@ -7196,7 +7196,7 @@ func _test_build_crews() -> void:
 	m2pad["state"] = "done"
 	m2.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, m2)
-	check(not m2haul.has("budget_hold") and not town._waits_for_roads(m2, m2haul), "the pad done: the haul takes the budget's hand")
+	check(bool(m2haul.get("budget_hold", false)) and int(m2saw.get("crew_n", 0)) == 1, "the pad done, 5 workers: the one hand past road_min stays with the sawmill (its seat comes first); the haul still waits (%s)" % str(m2haul))
 	m2haul["state"] = "done"
 	m2.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, m2)
