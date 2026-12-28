@@ -2838,6 +2838,8 @@ func _test_ledger_pages() -> void:
 		"at night a worker is off shift; with an order, its name (%s)" % town._order_said(t, town.staff["lg_w"], {}))
 	town.game_seconds = old_clock
 	var said: String = town._ledger_said(t)
+	check(said.contains("Money by day (Day | sales food | tools | lumber | other | buys and other costs | cash-outs)") and said.contains("| 60 |") and said.contains("Larder: "),
+		"the money lines for the Lane A money check: the log sale is other; the larder in portions (%s)" % said.substr(said.find("Money by day")))
 	check(said.contains("Tom's ledger, accounts: funds 427") and said.contains("sale | 20 log | hob | +60") and said.contains("the town hall | under construction | 1 of 4"), "the town report shows the pages (funds 427 after the tool sale) (%s)" % said)
 
 
