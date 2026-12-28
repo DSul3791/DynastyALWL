@@ -1219,7 +1219,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	_trades_move_in(t)
 	_miners_switch(t)
 	growth.plan_streets(t)   # Pax: one more side street when the free house lots run low (town_growth.gd)
-
+	preload("res://src/stream/town_harvest_orders.gd").tick(self, t)   # the harvest's orders, once it can start (town_harvest_orders.gd)
 	if not t.has("carting") and _yard_done(t) and t.get("jobs", []).any(func(j): return str(j.get("kind", "")) == "log"):
 		plan_carting(t)
 		_dirty = true
@@ -4307,7 +4307,7 @@ func plan_next_road(t: Dictionary) -> bool:
 
 	t.erase("roads_todo"); TownLots.hall_clear(self, t)   # the hall site off every main road (Lane A 2ac87e11)
 	_log(t, "Pax: main roads %s" % ", ".join((t["roads"] as Array).map(func(r): return "%s (%d points)" % [r["name"], (r["points"] as Array).size()])))
-	plan_logging(t)
+	preload("res://src/stream/town_harvest_orders.gd").defer(self, t); plan_logging(t)   # the harvest's orders wait for the harvest (town_harvest_orders.gd)
 	return true
 
 
@@ -4594,7 +4594,7 @@ func _road_hauls(t: Dictionary) -> void:
 	var rc: Dictionary = cfg.get("roads", {})
 	var jobs: Array = t.get("jobs", [])
 	var have: Dictionary = {}
-
+	if preload("res://src/stream/town_harvest_orders.gd").later(t): return   # the harvest's orders wait (town_harvest_orders.gd)
 	for job in jobs:
 		if str(job.get("kind", "")) == "haul":
 			have[str(job["id"])] = true
@@ -4649,7 +4649,7 @@ func _plan_logging_on(t: Dictionary, road: Dictionary, tag: String, from: int = 
 	var points: Array = road["points"]
 	var jobs: Array = t["jobs"]
 	var done_roads: Array = t.get("logged_roads", [])
-
+	if preload("res://src/stream/town_harvest_orders.gd").later(t): return   # the harvest's orders wait (town_harvest_orders.gd)
 	if not done_roads.has(str(road["name"])):
 		done_roads.append(str(road["name"]))
 
@@ -9683,7 +9683,7 @@ func _road_stage(t: Dictionary) -> String:
 
 	if open.has("mountain") or open.has("quarry"):
 		return "mountain"
-
+	if preload("res://src/stream/town_harvest_orders.gd").later(t): return "mountain"   # the harvest starts with its orders on the board (town_harvest_orders.gd)
 	if not bool(t.get("sea_go", false)):
 		if _in_take and _board_memo.has("harvest"):
 			return "harvest"

@@ -5110,6 +5110,7 @@ func _init() -> void:
 	scan_town.items = wet
 	scan_town.water_depth = func(pos): return 3.0 if pos.x < 19600.0 else 0.0   # the sea's water, for the roads
 	scan_town.setup("")
+	scan_town.cfg["roads"]["harvest_orders_later"] = false   # this walk-through checks the log and haul orders right after the roads plan (the later layout: _test_harvest_orders_later)
 	scan_town.cfg["stagger_days_off"] = false
 	scan_town.cfg["buy_in_person"] = false   # the guard weapon checks buy at once (the walk to the stalls: _test_startup)
 	scan_town.cfg.erase("startup")
@@ -6260,6 +6261,7 @@ func _init() -> void:
 	_test_lot_pad()
 	_test_road_lot_repair()
 	_test_build_crews()
+	_test_harvest_orders_later()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -6979,6 +6981,40 @@ func _test_road_lot_repair() -> void:
 
 # Building crews after River Rd and staggered days off (coordinator picks 27 Dec 2026 under Dave's goal "let the town grow, and build the
 # buildings it needs by itself"; Lane A 702c4c02: only the smithy and smelter stood by day 7, days 5 and 6 stopped the whole town).
+# The harvest's orders are laid out when the harvest can start (coordinator 28 Dec 2026, Lane A 7873c876: 122 log, 122 cart and 141 haul
+# orders stood open on the board for 7 days behind Mountain Rd).
+func _test_harvest_orders_later() -> void:
+	var town = _make()[0]
+	var HO := preload("res://src/stream/town_harvest_orders.gd")
+	var fresh: Dictionary = {"id": "ho_fresh_1", "kind": "road", "lanes": [-1.0, 1.0], "a": [0.0, 0.0], "b": [25.0, 0.0], "state": "done", "after": [], "workers": [], "n": 2, "i": 0, "prio": 101}
+	var mtn: Dictionary = {"id": "ho_mountain_1", "kind": "road", "lanes": [-1.0, 1.0], "a": [25.0, 0.0], "b": [50.0, 0.0], "state": "open", "after": [], "workers": [], "n": 2, "i": 0, "prio": 201}
+	var t: Dictionary = {"id": "ho", "x": 0.0, "z": 0.0, "log": [], "staff": [], "yard": {"x": 0.0, "z": 0.0}, "jobs": [fresh, mtn]}
+	town._road_hauls(t)
+	var hauls: Callable = func(): return (t["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "haul").size()
+	check(int(hauls.call()) == 2, "the road plan lays a haul a main road piece (%d)" % int(hauls.call()))
+	HO.defer(town, t)
+	check(HO.later(t) and int(hauls.call()) == 0, "at the end of the roads plan the hauls no one began come off; the harvest's orders wait")
+	town._road_hauls(t)
+	check(int(hauls.call()) == 0, "while they wait, _road_hauls lays none (the daily and extension calls too)")
+	check(town._road_stage(t) == "mountain" and not HO.ready(town, t), "Mountain Rd open and workable: still waiting")
+	HO.tick(town, t)
+	check(HO.later(t) and int(hauls.call()) == 0, "the plan tick lays nothing yet")
+	mtn["state"] = "done"
+	check(town._road_stage(t) == "mountain" and HO.ready(town, t), "Mountain Rd done: the stage holds at mountain until the orders are laid (the harvest clock starts with its hauls)")
+	HO.tick(town, t)
+	check(not HO.later(t) and bool(t.get("harvest_laid", false)) and int(hauls.call()) == 2 and town._road_stage(t) != "mountain",
+		"the next plan tick lays a haul for each built piece; the harvest goes on (%s)" % town._road_stage(t))
+	HO.defer(town, t)
+	check(not HO.later(t) and int(hauls.call()) == 2, "once laid, never held again")
+	var saved: Dictionary = {"id": "hs", "jobs": [{"id": "hs_fresh_1_haul", "kind": "haul", "state": "open", "i": 0, "workers": []}]}
+	check(not HO.later(saved), "a saved town (no lay_later) keeps its orders as they are")
+	town.cfg["roads"]["harvest_orders_later"] = false
+	var off: Dictionary = {"id": "of", "jobs": [{"id": "of_fresh_1_haul", "kind": "haul", "state": "open", "i": 0, "workers": []}]}
+	HO.defer(town, off)
+	check(not HO.later(off) and (off["jobs"] as Array).size() == 1, "roads.harvest_orders_later false: the old way")
+	town.cfg["roads"]["harvest_orders_later"] = true
+
+
 func _test_build_crews() -> void:
 	var town = _make()[0]
 	var today: int = town._day(town._now())
