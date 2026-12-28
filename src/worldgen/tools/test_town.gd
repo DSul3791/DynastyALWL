@@ -7169,7 +7169,17 @@ func _test_build_crews() -> void:
 	var m2road: int = ceili(5.0 * float(town.cfg.get("build_crews", {}).get("road_share", 0.5)))
 	check(int(m2pad.get("crew_n", 0)) == clampi(5 - m2road, 1, 3) and int(m2saw.get("crew_n", 0)) >= 1 and not m2hall.has("crew_now"),
 		"Mountain Rd open, 5 workers: the smithy pad takes the hands past the road's %d (at least 1), and the first building crew keeps 1 (Lane A 7873c876: the pad's 3 left the road none d3-d4; Lane B bbf70579) (%s, %s)" % [m2road, str(m2pad), str(m2saw)])
+	var m2haul: Dictionary = {"id": "m2_haul1", "kind": "haul", "prio": 403, "state": "open", "after": [], "workers": []}
+	m2["jobs"].append(m2haul)
+	m2.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, m2)
+	check(5 - m2road <= 1 and bool(m2haul.get("budget_hold", false)) and town._waits_for_roads(m2, m2haul),
+		"the pad holds the budget: the yard road's log haul waits and takes no road hand (Lane A 37bcd57a: road 2 of 5 on d3) (%s)" % str(m2haul))
 	m2pad["state"] = "done"
+	m2.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, m2)
+	check(not m2haul.has("budget_hold") and not town._waits_for_roads(m2, m2haul), "the pad done: the haul takes the budget's hand")
+	m2haul["state"] = "done"
 	m2.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, m2)
 	check(int(m2saw.get("crew_n", 0)) == clampi(5 - m2road, 1, 2) and not m2hall.has("crew_now"), "the pad done: the sawmill's crew before the begun hall lot (Lane A 7873c876: the sawmill stopped d4 and never stood) (%s)" % str(m2hall))
