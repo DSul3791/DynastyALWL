@@ -1021,7 +1021,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 				hired = row
 				_log(t, "Tom hired %s as the Store Master" % str(row.get("name", "")))
 
-		if hired.is_empty() and _yard_done(t) and since_h >= float(gaps.get("miners", 1.0)) and preload("res://src/stream/town_early_mining.gd").hire_ok(self, t):   # review #3079: mining waits for the roads, but an early crew (town_early_mining.gd, Dave 27 Dec 2026)   # stage 5: the miners once the yard is ready for their goods (none without a road to the mountains)
+		if hired.is_empty() and _yard_done(t) and since_h >= float(gaps.get("miners", 1.0)) and preload("res://src/stream/town_early_mining.gd").hire_ok(self, t):   # review #3079: mining waits for the roads, but an early crew (town_early_mining.gd, Dave 27 Dec 2026)   # stage 5: the miners once the yard is ready for their goods (none without a road to the mountains, but the early crew with rock_none)
 			row = _hire_role(t, "miner")
 
 			while not row.is_empty():
