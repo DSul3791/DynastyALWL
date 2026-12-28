@@ -110,6 +110,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-RES-LOG-PILES": ["test_log_piles"],
     "R-NPC-TOWN-STORES": ["test_log_piles", "test_trade", "test_town"],
     "R-NPC-TOWN-DAYS-OFF": ["test_town"],
+    "R-NPC-TOWN-EARLY-MINING": ["test_town_account"],
     "R-NPC-SAME-RULES": ["test_town", "test_town_founding_items"],
     "R-RES-COPPER-TIN": ["test_resource_landscape", "test_copper_rocks"],
     "R-PLAYER-CRAWL": ["test_crawl", "test_crawl_server", "test_animal_senses", "test_remote_players"],
@@ -2224,7 +2225,7 @@ def town_stores():
 
 
 def town_days_off():
-    """R-NPC-TOWN-DAYS-OFF (Dave 22 Dec 2026): on days off only the inn, the temples and the guards work; every town shop is closed."""
+    """R-NPC-TOWN-DAYS-OFF (Dave 22 Dec 2026; staggered 27 Dec): each worker has his own 2 days off; the inn, the temples and the guards work every day; a shop is closed on its keeper's days off."""
     town = data("data/npcs/town.json")
     server = (ROOT / "scenes/terrain_server/terrain_server.gd").read_text(encoding="utf-8")
     check("R-NPC-TOWN-DAYS-OFF", sorted(town.get("days_off_work", [])) == ["guard", "innkeeper", "temple_keeper"] and bool(town.get("days_off")),
