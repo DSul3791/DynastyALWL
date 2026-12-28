@@ -10,8 +10,10 @@ extends RefCounted
 #   before the shift ends (the straight line x road_x, at the leg's flat pace). Else the wagon stays at the halt: it never stands on the road at
 #   night. A leg started away from a halt (a restart mid-road) always goes on. The mill run (town_mill_run.gd) drives through drive() too:
 #   one wagon scheduler, one pace and leg rule; the built sawmill is a halt.
-# Thread picks, open to Dave: road_x, step_s, halt_m, mill_halt_m. Shortcut: a leg too long for today waits at its halt; driving to the farthest halt it can
-# reach (part legs, plan 3.4.3) is slice L2b.
+# - Part legs (L2b, plan 3.4.3): a leg too long for today goes as far as the halt nearest its end that the wagon reaches before the shift ends
+#   (and nearer the end than where it stands); it stays the night there and goes on next shift. None: it waits where it is. A watched trip
+#   home (town_caravan.gd, t.caravan) never takes a part leg: a guard job never spans a night.
+# Thread picks, open to Dave: road_x, step_s, halt_m, mill_halt_m, via_reach_m.
 
 const STRUCTURES := "res://data/items/structures.json"
 static var _defs: Dictionary = {}
@@ -83,19 +85,37 @@ static func at_halt(town, t: Dictionary, at: Vector2) -> bool:
 
 
 # One step of the carter's drive toward `dest` (the wagon at `cart`): {"wait": true} when the leg must not start today (the wagon stays at its
-# halt), else {"mps": the pace now}. Notes the leg (job.leg_to) and the pace (job.pace, the wagon's follow step: step_m).
+# halt), else {"mps": the pace now}, with "to": the halt he drives to instead tonight (a part leg; the caller heads there). Notes the leg
+# (job.leg_to, job.leg_via) and the pace (job.pace, the wagon's follow step: step_m).
 static func drive(town, t: Dictionary, job: Dictionary, cart: Vector3, dest: Vector2) -> Dictionary:
 	var c: Dictionary = _c(town)
 	var here: Vector2 = Vector2(cart.x, cart.z)
 	var to: Array = [snappedf(dest.x, 0.5), snappedf(dest.y, 0.5)]
 
-	if not c.is_empty() and job.get("leg_to", []) != to:
-		if at_halt(town, t, here) and not fits_today(town, t, job, here, dest):
-			if not bool(job.get("leg_held", false)):
-				town._log(t, "the carter keeps the wagon at its halt: the leg (%d m) would not end before the shift does" % int(here.distance_to(dest) * float(c.get("road_x", 1.3))))
-				job["leg_held"] = true
+	var via: Vector2 = dest
 
-			return {"wait": true}
+	if not c.is_empty() and job.has("leg_via"):
+		via = Vector2(float(job["leg_via"][0]), float(job["leg_via"][1]))
+
+		if here.distance_to(via) <= float(c.get("via_reach_m", 6.0)):
+			job.erase("leg_via")   # at the halt for the night: tomorrow's leg from here is weighed again
+			job.erase("leg_to")
+			via = dest
+
+	if not c.is_empty() and not job.has("leg_via") and job.get("leg_to", []) != to:
+		if at_halt(town, t, here) and not fits_today(town, t, job, here, dest):
+			var part: Vector2 = Vector2.INF if (bool(job.get("full", false)) and t.has("caravan")) else part_halt(town, t, job, here, dest)   # a watched trip home goes whole or waits (a guard job never spans a night)
+
+			if part == Vector2.INF:
+				if not bool(job.get("leg_held", false)):
+					town._log(t, "the carter keeps the wagon at its halt: the leg (%d m) would not end before the shift does" % int(here.distance_to(dest) * float(c.get("road_x", 1.3))))
+					job["leg_held"] = true
+
+				return {"wait": true}
+
+			job["leg_via"] = [snappedf(part.x, 0.1), snappedf(part.y, 0.1)]
+			via = part
+			town._log(t, "the carter drives the wagon as far as the halt at %d, %d tonight" % [int(part.x), int(part.y)])
 
 		job["leg_to"] = to
 		job.erase("leg_held")
@@ -105,9 +125,9 @@ static func drive(town, t: Dictionary, job: Dictionary, cart: Vector3, dest: Vec
 
 	var rise: float = 0.0
 	var ground: String = ""
-	var ahead: Vector2 = here + (dest - here).normalized() * 4.0
+	var ahead: Vector2 = here + (via - here).normalized() * 4.0
 
-	if "ground_height" in town and (town.ground_height as Callable).is_valid() and here.distance_to(dest) > 4.0:
+	if "ground_height" in town and (town.ground_height as Callable).is_valid() and here.distance_to(via) > 4.0:
 		rise = (float(town.ground_height.call(ahead.x, ahead.y)) - float(town.ground_height.call(here.x, here.y))) / 4.0
 
 	if town.items != null and "ground_material" in town.items and (town.items.ground_material as Callable).is_valid():
@@ -115,7 +135,7 @@ static func drive(town, t: Dictionary, job: Dictionary, cart: Vector3, dest: Vec
 
 	var mps: float = pace(town, job, rise, ground)
 	job["pace"] = snappedf(mps, 0.01)
-	return {"mps": mps}
+	return {"mps": mps} if via == dest else {"mps": mps, "to": via}
 
 
 # The wagon's follow step in metres: the pace x step_s (at least works.wagon.follow_step_m).
@@ -131,3 +151,39 @@ static func fits_today(town, t: Dictionary, job: Dictionary, here: Vector2, dest
 	var left_s: float = (float(town.shift_hours(t)[1]) - fposmod(town._now(), town.DAY_S) / 3600.0) * 3600.0
 	var need_s: float = here.distance_to(dest) * float(_c(town).get("road_x", 1.3)) / pace(town, job) * preload("res://src/shared/game_clock.gd").RATIO   # m/s is real time; the clock runs RATIO times faster
 	return need_s <= left_s
+
+
+# The halts the wagon may stand at: the yard's middle, each done drop-off loop's middle, the built sawmill's spot.
+static func halts(town, t: Dictionary) -> Array:
+	var out: Array = []
+	var y: Dictionary = t.get("yard", {})
+
+	if y.has("x"):
+		out.append(Vector2(float(y["x"]), float(y["z"])))
+
+	var mill: Dictionary = t.get("sawmill", {}) if t.get("sawmill") is Dictionary else {}
+
+	if str(mill.get("state", "")) == "built" and (mill.get("at", []) as Array).size() >= 2:
+		out.append(Vector2(float(mill["at"][0]), float(mill["at"][1])))
+
+	for d in t.get("drops", []):
+		if town._done(t, "%s_drop%d" % [t["id"], int(d["id"])]):
+			out.append(Vector2(float(d["x"]), float(d["z"])))
+
+	return out
+
+
+# A part leg's end: of the halts the wagon reaches from `here` before the shift ends, nearer `dest` than `here` by more than via_reach_m, the
+# nearest to `dest`. Vector2.INF none.
+static func part_halt(town, t: Dictionary, job: Dictionary, here: Vector2, dest: Vector2) -> Vector2:
+	var best: Vector2 = Vector2.INF
+	var best_d: float = here.distance_to(dest) - float(_c(town).get("via_reach_m", 6.0))
+
+	for h in halts(town, t):
+		var d: float = (h as Vector2).distance_to(dest)
+
+		if d < best_d and fits_today(town, t, job, here, h):
+			best_d = d
+			best = h
+
+	return best

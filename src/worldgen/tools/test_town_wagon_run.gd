@@ -96,6 +96,32 @@ func _init() -> void:
 	job = {"cargo": {"12": 200}}
 	check(not Run.drive(town, t, job, Vector3(500, 0, 0), Vector2(0, 0)).has("wait") and is_equal_approx(float(job.get("pace", 0.0)), 1.68), "the morning: the full 500 m leg home starts, at 1.68 m/s")
 
+	# 3b. Part legs (L2b): as far as the halt it reaches tonight, nearest the leg's end.
+	t["drops"].append({"id": 3, "x": 250.0, "z": 0.0, "r": 12.0})
+	t["jobs"].append({"id": "wr_drop3", "kind": "drop", "state": "done", "workers": [], "after": []})
+	clock = 200.0 * DAY + 17.0 * H
+	job = {"cargo": {}}
+	r = Run.drive(town, t, job, Vector3(0, 0, 0), Vector2(800, 0))
+	check(not r.has("wait") and r.get("to", Vector2.INF) == Vector2(250, 0) and job.get("leg_via", []) == [250.0, 0.0], "an 800 m leg at 17 h: tonight only to the loop at 250 m (reached in 2,786 game s; the loop at 500 m is too far) (%s)" % str(r))
+	r = Run.drive(town, t, job, Vector3(100, 0, 0), Vector2(800, 0))
+	check(r.get("to", Vector2.INF) == Vector2(250, 0), "on the way it keeps heading for that halt")
+	clock = 200.0 * DAY + 17.8 * H
+	r = Run.drive(town, t, job, Vector3(247, 0, 0), Vector2(800, 0))
+	check(bool(r.get("wait", false)) and not job.has("leg_via"), "at the halt with 0.2 h left: it stays the night there")
+	clock = 201.0 * DAY + 8.0 * H
+	r = Run.drive(town, t, job, Vector3(247, 0, 0), Vector2(800, 0))
+	check(not r.has("wait") and not r.has("to"), "next morning: on to the leg's end")
+	clock = 200.0 * DAY + 16.5 * H   # 5,400 game s left: the full 250 m to the loop takes 4,643
+	t["caravan"] = {"guards": []}
+	job = {"cargo": {"12": 200}, "full": true}
+	check(bool(Run.drive(town, t, job, Vector3(500, 0, 0), Vector2(0, 0)).get("wait", false)), "a watched trip home that cannot reach the yard today: no part leg, it waits in its loop")
+	t.erase("caravan")
+	job = {"cargo": {"12": 200}, "full": true}
+	r = Run.drive(town, t, job, Vector3(500, 0, 0), Vector2(0, 0))
+	check(r.get("to", Vector2.INF) == Vector2(250, 0), "the same trip unwatched: as far as the loop at 250 m (%s)" % str(r))
+	t["drops"].pop_back()
+	t["jobs"].pop_back()
+
 	# 4. The follow step.
 	check(is_equal_approx(Run.step_m(town, job), 4.2), "full: the wagon follows up to 1.68 x 2.5 = 4.2 m a step")
 	check(is_equal_approx(Run.step_m(town, {"pace": 2.8}), 7.0), "empty: 7 m a step (a far wagon stepped every 2 s keeps up)")
