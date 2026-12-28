@@ -342,3 +342,39 @@ static func supply_step(town, t: Dictionary, npc: Dictionary, job: Dictionary, c
 static func _in_yard(town, t: Dictionary, at: Vector2) -> bool:
 	var y: Dictionary = t.get("yard", {})
 	return y.has("x") and at.distance_to(Vector2(float(y["x"]), float(y["z"]))) <= maxf(float(y.get("half_l", 25.0)), float(y.get("half_w", 25.0))) + float(_c(town).get("halt_m", 10.0))
+
+
+# Stone top-up (logistics L2e, plan 3.4.7): on its way home with room left, the wagon takes the roadside stone heaps it passes (t.stone_piles,
+# Pax's rock stone beside the road: town_road_rocks._roadside) within topup_m of the wagon. Same rules as any load: the kg count in the pace.
+# The carter fills it from the heap at once (shortcut: no stop for the loading time; a heap is 5 m beside the lane, as near as a drop-off spot).
+static func top_up(town, t: Dictionary, job: Dictionary, cart: Vector3) -> void:
+	if _c(town).is_empty() or not bool(job.get("full", false)):
+		return
+
+	var room: float = max_kg(town) - load_kg(town, job)
+	var at: Vector2 = Vector2(cart.x, cart.z)
+	var piles: Dictionary = t.get("stone_piles", {})
+
+	for piece in piles:
+		var mine: Dictionary = piles[piece]
+
+		if room <= 0.0 or not mine.has("at") or at.distance_to(Vector2(float(mine["at"][0]), float(mine["at"][1]))) > float(_c(town).get("topup_m", 12.0)):
+			continue
+
+		for kind in mine:
+			var kg: float = maxf(town.items.crew_item_kg(town.items.town_item_id(int(kind))), 0.01) if kind != "at" else 0.0
+
+			if kind == "at" or room < kg:
+				continue
+
+			var got: int = int(town.items.crew_pile_take(int(mine[kind]), str(t["id"]), floori(room / kg))[1])
+
+			if got <= 0:
+				continue
+
+			var cargo: Dictionary = job.get("cargo", {})
+			cargo[str(kind)] = int(cargo.get(str(kind), 0)) + got
+			job["cargo"] = cargo
+			room -= float(got) * kg
+			town._log(t, "the carter tops up the wagon with %d %s off the roadside heap" % [got, town.items.town_item_id(int(kind))])
+			town._dirty = true

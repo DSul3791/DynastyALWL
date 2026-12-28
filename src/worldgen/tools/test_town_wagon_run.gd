@@ -22,6 +22,16 @@ class FakeItems:
 	func town_item_id(_number: int) -> String:
 		return "copper_ore"
 
+	var piles: Dictionary = {}
+
+	func crew_pile_count(pile: int, _town: String) -> int:
+		return int(piles.get(pile, 0))
+
+	func crew_pile_take(pile: int, _town: String, want: int) -> Array:
+		var n: int = mini(int(piles.get(pile, 0)), want)
+		piles[pile] = int(piles.get(pile, 0)) - n
+		return [pile, n]
+
 
 func check(ok: bool, what: String) -> void:
 	print(("ok   " if ok else "FAIL ") + what)
@@ -201,6 +211,25 @@ func _init() -> void:
 	t["jobs"].erase(wjob)
 	t.erase("wagon_supplies")
 
+	# 4d. Stone top-up (L2e): on the way home with room, the wagon takes the roadside heaps it passes.
+	town.items.piles = {41: 80, 42: 80}
+	t["stone_piles"] = {"wr_road1": {"at": [100.0, 6.0], "12": 41}, "wr_road2": {"at": [300.0, 6.0], "12": 42}}
+	var home_job: Dictionary = {"full": true, "cargo": {"12": 150}}   # 225 kg: room for 50 more
+	Run.top_up(town, t, home_job, Vector3(100, 0, 0))
+	check(int(home_job["cargo"]["12"]) == 200 and int(town.items.piles[41]) == 30, "passing a heap 6 m off with 75 kg of room: 50 stones go on (%s)" % str(home_job["cargo"]))
+	Run.top_up(town, t, home_job, Vector3(100, 0, 0))
+	check(int(home_job["cargo"]["12"]) == 200 and int(town.items.piles[41]) == 30, "full: no more")
+	var out_job: Dictionary = {"cargo": {}}
+	Run.top_up(town, t, out_job, Vector3(300, 0, 0))
+	check((out_job["cargo"] as Dictionary).is_empty(), "on the way out (not full): it passes the heap")
+	home_job = {"full": true, "cargo": {}}
+	Run.top_up(town, t, home_job, Vector3(200, 0, 0))
+	check((home_job["cargo"] as Dictionary).is_empty(), "no heap within 12 m: nothing")
+	Run.top_up(town, t, home_job, Vector3(300, 0, 0))
+	check(int(home_job["cargo"].get("12", 0)) == 80 and int(town.items.piles[42]) == 0, "an empty wagon home: the whole heap (80 x 1.5 = 120 kg)")
+	check(is_equal_approx(Run.pace(town, home_job), 2.8 * (1.0 - 0.4 * 0.4)), "and the pace counts it: 120 of 300 kg")
+	t.erase("stone_piles")
+
 	# 5. No wagon_run block: as before.
 	town.cfg.erase("wagon_run")
 	clock = 200.0 * DAY + 17.0 * H
@@ -212,6 +241,11 @@ func _init() -> void:
 	town.cfg["stagger_days_off"] = true
 	check(not Run.relief(town, t, town.staff["wr_w2"]), "no wagon_run block: no relief driver")
 	check(not Run.supply_ask(town, t, {"id": "x", "name": "x"}, "lumber", 10), "no wagon_run block: no supplies by wagon")
+	var nocfg_job: Dictionary = {"full": true, "cargo": {}}
+	t["stone_piles"] = {"wr_road1": {"at": [100.0, 6.0], "12": 41}}
+	town.items.piles = {41: 80}
+	Run.top_up(town, t, nocfg_job, Vector3(100, 0, 0))
+	check((nocfg_job["cargo"] as Dictionary).is_empty(), "no wagon_run block: no top-up")
 
 	print("test_town_wagon_run: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
