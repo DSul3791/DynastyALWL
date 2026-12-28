@@ -164,7 +164,7 @@ static func _lay_pair(town, t: Dictionary, d: Dictionary, k: int) -> Dictionary:
 
 
 # Once the pair's lean-tos stand: a Straw - Bed in each (a bed may lie inside a lean-to: PlacementRules.bed_in_shelter), as one build order.
-static func _lay_beds(town, t: Dictionary, d: Dictionary, pair: Dictionary) -> void:
+static func _lay_beds(town, t: Dictionary, _d: Dictionary, pair: Dictionary) -> void:
 	if not (pair.get("beds", []) as Array).is_empty() or str(t.get(str(pair["works"]), {}).get("state", "")) != "built" or (pair["tos"] as Array).is_empty():
 		return
 
@@ -324,11 +324,11 @@ static func camp_eat(town, t: Dictionary, rec: Dictionary) -> bool:
 
 	t["camp_meals"] = int(t.get("camp_meals", 0)) + 1
 	town._dirty = true
-	return true
+	return need <= 0   # a pile emptied mid-take (review #3145): no full meal charged
 
 
 # At the shift's end: a camp under order_days of its crew's meals, with no fetch on the way, sends its first worker to fetch food.
-static func _order_food(town, t: Dictionary, key: String, camp: Dictionary, crew: Array) -> void:
+static func _order_food(town, t: Dictionary, _key: String, camp: Dictionary, crew: Array) -> void:
 	var want: int = int(_c(town).get("order_days", 2)) * crew.size() * int(town.cfg.get("forage", {}).get("meal_items", 0))
 
 	if crew.is_empty() or want <= 0 or food_held(town, t, camp) >= want:

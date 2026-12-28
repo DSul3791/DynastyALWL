@@ -116,9 +116,9 @@ static func drive(town, t: Dictionary, job: Dictionary, cart: Vector3, dest: Vec
 			var part: Vector2 = Vector2.INF if (bool(job.get("full", false)) and t.has("caravan")) else part_halt(town, t, job, here, dest)   # a watched trip home goes whole or waits (a guard job never spans a night)
 
 			if part == Vector2.INF:
-				if not bool(job.get("leg_held", false)):
+				if job.get("leg_held", []) != to:   # once a leg (review #3145: a new leg while held is said again)
 					town._log(t, "the carter keeps the wagon at its halt: the leg (%d m) would not end before the shift does" % int(here.distance_to(dest) * float(c.get("road_x", 1.3))))
-					job["leg_held"] = true
+					job["leg_held"] = to
 
 				return {"wait": true}
 

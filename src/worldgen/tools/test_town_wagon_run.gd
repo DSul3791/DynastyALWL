@@ -90,7 +90,7 @@ func _init() -> void:
 	check(not r.has("wait") and is_equal_approx(float(r.get("mps", 0.0)), 2.8), "an empty 300 m leg at 17 h (390 m road / 2.8 x 24 = 3,343 game s): it starts (%s)" % str(r))
 	job = {"cargo": {}}
 	r = Run.drive(town, t, job, Vector3(0, 0, 0), Vector2(400, 0))
-	check(bool(r.get("wait", false)) and bool(job.get("leg_held", false)), "an empty 400 m leg at 17 h (4,457 game s): the wagon stays in the yard")
+	check(bool(r.get("wait", false)) and job.has("leg_held"), "an empty 400 m leg at 17 h (4,457 game s): the wagon stays in the yard")
 	var logs: int = (t["log"] as Array).size()
 	Run.drive(town, t, job, Vector3(0, 0, 0), Vector2(400, 0))
 	check((t["log"] as Array).size() == logs, "said once, not every step")
