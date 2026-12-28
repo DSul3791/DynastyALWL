@@ -146,7 +146,7 @@ static func _quarry_fix(town, t: Dictionary) -> void:
 		return
 
 	if not planned:
-		var mines: bool = (t.get("jobs", []) as Array).any(func(j): return str(j.get("kind", "")) == "mine")
+		var mines: bool = (t.get("jobs", []) as Array).any(func(j): return str(j.get("kind", "")) == "mine" and not bool(j.get("early", false)))
 
 		if t.has("mining") and not mines:   # review #3102: mining was planned on a road of 0 pieces; plan_mining starts it again
 			t.erase("mining")
@@ -164,7 +164,7 @@ static func _quarry_fix(town, t: Dictionary) -> void:
 		var later: int = int(town.cfg.get("mining", {}).get("fallback_add", 100))
 
 		for job in t["jobs"]:   # review #3074: the miners work Quarry Rd first; the old rock road's open mine orders wait behind it as a fallback
-			if str(job.get("kind", "")) == "mine" and not str(job["id"]).begins_with("%s_quarrymine" % t["id"]) and str(job.get("state", "")) != "done" and not bool(job.get("fallback", false)):
+			if str(job.get("kind", "")) == "mine" and not bool(job.get("early", false)) and not str(job["id"]).begins_with("%s_quarrymine" % t["id"]) and str(job.get("state", "")) != "done" and not bool(job.get("fallback", false)):
 				job["prio"] = int(job["prio"]) + later
 				job["fallback"] = true
 
