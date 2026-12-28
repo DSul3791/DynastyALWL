@@ -343,17 +343,17 @@ func _init() -> void:
 
 
 	# Pax's boulder survey counts each rock with the unbroken chunks of its talus apron (Dave 28 Dec 2026: his hand-found boulder field).
-	var si = preload("res://src/stream/server_items.gd").new()
+	const ItemsScript := preload("res://src/stream/server_items.gd")
+	var si = ItemsScript.new()   # RefCounted: freed when it goes out of scope
 	var talus_n: int = preload("res://src/shared/rock_skirt.gd").chunk_count(1)
 	check(talus_n >= 10 and si._talus_left({"radius": 2.0, "skirt": [0.0, 0.0, 0.0], "sv": 1}) == talus_n, "a scree rock's whole talus counts (%d chunks)" % talus_n)
 	check(si._talus_left({"radius": 2.0, "skirt": [0.0, 0.0, 0.0], "sv": 1, "chunks": {"0": [0, 10], 1: [4, 10]}}) == talus_n - 1, "a broken-up chunk no longer counts; a part-worked one does")
 	check(si._talus_left({"radius": 2.0, "skirt": [0.0, 0.0, 0.0, 1]}) == 0 and si._talus_left({"radius": 2.0}) == 0, "a foot field's boulders are rows of their own; no skirt, no chunks")
 	var lone: Array = [[Vector2(0.0, 0.0), Vector3.ZERO, 1 + talus_n]]
-	check(si.field_n(lone, Vector2.ZERO, 16.0, 10, 3) == 0 and si.field_n(lone, Vector2.ZERO, 16.0, 10, 1) == 1 + talus_n, "one big rock with its apron is never a field alone (field_rocks 3), though its chunks count")
+	check(ItemsScript.field_n(lone, Vector2.ZERO, 16.0, 10, 3) == 0 and ItemsScript.field_n(lone, Vector2.ZERO, 16.0, 10, 1) == 1 + talus_n, "one big rock with its apron is never a field alone (field_rocks 3), though its chunks count")
 	var three: Array = lone + [[Vector2(6.0, 0.0), Vector3.ZERO, 1], [Vector2(0.0, 9.0), Vector3.ZERO, 1], [Vector2(40.0, 0.0), Vector3.ZERO, 1]]
-	check(si.field_n(three, Vector2.ZERO, 16.0, 10, 3) == 3 + talus_n, "a core with its apron and two rocks within 16 m: a pile of %d; the rock 40 m off is not in it" % (3 + talus_n))
-	check(si.field_n([[Vector2.ZERO, Vector3.ZERO, 1], [Vector2(5.0, 0.0), Vector3.ZERO, 1], [Vector2(0.0, 5.0), Vector3.ZERO, 1]], Vector2.ZERO, 16.0, 10, 3) == 0, "3 bare rocks are too few boulders (field_min 10)")
-	si.free()
+	check(ItemsScript.field_n(three, Vector2.ZERO, 16.0, 10, 3) == 3 + talus_n, "a core with its apron and two rocks within 16 m: a pile of %d; the rock 40 m off is not in it" % (3 + talus_n))
+	check(ItemsScript.field_n([[Vector2.ZERO, Vector3.ZERO, 1], [Vector2(5.0, 0.0), Vector3.ZERO, 1], [Vector2(0.0, 5.0), Vector3.ZERO, 1]], Vector2.ZERO, 16.0, 10, 3) == 0, "3 bare rocks are too few boulders (field_min 10)")
 	# The river bank first (Lane A 5b93b701: River Rd gave stone and flint, no ore): bank orders on a line square to River Rd's last leg,
 	# through River Rd's dry end, out on both sides by turns, ahead of the River Rd pieces; River Rd from its river end.
 	town.cfg["early_mining"] = {"on": true, "miners": 2, "pieces": 40, "bank_pieces": 4, "bank_piece_m": 40.0}
