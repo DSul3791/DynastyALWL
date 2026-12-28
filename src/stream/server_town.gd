@@ -1844,7 +1844,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		if not shop.is_empty():
 			return shop   # to the vendors with his savings, before work
 
-	if str(rec["role"]) == "manager" and _working_today(rec):
+	if preload("res://src/stream/town_week.gd").buyer(self, town_of(str(rec["town"])), rec):   # Tom, or a backup on his day off
 		var sale: Dictionary = _sell_round(town_of(str(rec["town"])), rec, npc)
 
 		if not sale.is_empty():

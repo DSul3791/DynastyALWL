@@ -150,7 +150,7 @@ static func widen(town, job: Dictionary) -> bool:
 static func crew_wants(town, job: Dictionary) -> bool:
 	if bool(job.get("crew_now", false)) and str(job.get("state", "")) != "done":   # a building crew (pick_crews): build_crew hands at the crew prio
 		var bc: Dictionary = town.cfg.get("build_crews", {})
-		return (job.get("workers", []) as Array).size() < int(bc.get("lot_crew" if str(job.get("kind", "")) in ["lot", "yard"] else "crew", bc.get("crew", 2)))
+		return (job.get("workers", []) as Array).size() < int(job.get("crew_n", bc.get("lot_crew" if str(job.get("kind", "")) in ["lot", "yard"] else "crew", bc.get("crew", 2))))
 
 	if job.has("pad_of"):   # an early works' pad (yard_pad): after River Rd (_waits_for_roads) works.<w>.pad_crew hands (default 1) at the crew prio
 		return str(job.get("state", "")) != "done" and (job.get("workers", []) as Array).size() < int(town.cfg.get("works", {}).get(str(job["pad_of"]), {}).get("pad_crew", 1))
@@ -232,6 +232,7 @@ static func pick_crews(town, t: Dictionary) -> void:
 
 	for j in t.get("jobs", []):
 		j.erase("crew_now")
+		j.erase("crew_n")
 		var kind: String = str(j.get("kind", ""))
 
 		if not on or not kind in ["lot", "build", "yard"] or str(j.get("state", "")) == "done" or j.has("pad_of") or bool(j.get("bridge", false)):
@@ -257,8 +258,23 @@ static func pick_crews(town, t: Dictionary) -> void:
 	cands.sort_custom(func(a, b): return [_crew_rank(t, a, first), int(a.get("prio", 0))] < [_crew_rank(t, b, first), int(b.get("prio", 0))])
 	var n: int = 2 if (t.get("staff", []) as Array).size() >= int(bc.get("two_at", 12)) else 1
 
+	var hands: int = 0
+
+	for id in t.get("staff", []):
+		hands += int(str(town.staff.get(str(id), {}).get("role", "")) == "worker")
+
+	var budget: int = hands - ceili(float(hands) * float(bc.get("road_share", 0.5))) if town._road_stage(t) == "mountain" else 999   # the road crew stays on Mountain Rd (Lane A 5b93b701: 6 workers, crews of 4 and 2, the road stood d3-d7)
+
 	for j in cands.slice(0, n):
+		var size: int = int(bc.get("lot_crew" if str(j.get("kind", "")) in ["lot", "yard"] else "crew", bc.get("crew", 2)))
+		var take: int = mini(size, budget)
+
+		if take <= 0:
+			break
+
+		budget -= take
 		j["crew_now"] = true
+		j["crew_n"] = take
 
 
 # The morning crew also gathers what the log sleigh still waits for (hauling.sleigh_goods; Lane A 777b1b02: "the log sleigh waits for twine"
