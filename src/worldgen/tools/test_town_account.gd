@@ -460,11 +460,15 @@ func _init() -> void:
 	for row in food_lot:
 		food_n += int(row[2])
 
-	check(food_n == 350 + 2750 and int(fi.piles[1]) == 0 and int(fi.piles[2]) == 250, "a big day's most: the apples, then the blueberries in whole bowls of 250 over the keep of 80 (%d)" % food_n)
-	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "under a bowl over the keep: nothing more")
+	check(food_n == 282 and int(fi.piles[1]) == 68 and int(fi.piles[2]) == 3000, "a big day's most: 350 apples and 12 bowls of blueberries are 362 portions; the keep of 80 portions stays, the rest is apples (%d)" % food_n)
+	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "at the keep: nothing more")
 	town.cfg["trades"]["food_sale_a_day"] = 200
+	fi.piles = {1: 0, 2: 30000}
+	food_lot = TownScript.StoreMaster.food_lot(town, fl)
+	check(food_lot.size() == 1 and int(food_lot[0][2]) == 10000 and int(fi.piles[2]) == 20000, "120 bowls of blueberries over a keep of 80 portions: Tom takes 40 whole bowls (%s)" % str(food_lot))
 	fi.piles = {1: 0, 2: 3000}
-	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "a day's most under one bowl of 250: no blueberries carried out for nothing")
+	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "12 bowls of blueberries are under the keep of 80 portions: no food sale (Lane B 7873c876: 15,328 blueberries held the gatherers off)")
+	check(preload("res://src/stream/town_money.gd").larder_portions(town, fl) == 12, "the larder counts portions: 3,000 blueberries are 12 bowls (%d)" % preload("res://src/stream/town_money.gd").larder_portions(town, fl))
 	fi.piles = {1: 500, 2: 3000}
 	town.cfg["trades"]["food_sale_a_day"] = 0
 	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "trades.food_sale_a_day 0: no food sale")
