@@ -4195,7 +4195,8 @@ func plan_centre(t: Dictionary) -> void:
 # ground found, Pax rings out from places.mountain (ring 0 = that spot), out to quarry.mountain_m, for a pile of quarry.field_min boulders
 # (a real pile, not a few); Mountain Rd goes to the mountains and Quarry Rd is only a short branch off the nearest main road to that pile
 # (_plan_road "quarry"). No pile there: Mountain Rd only. No high ground: rings from the flag out to max_m as before, and the rock road is
-# Quarry Rd. A finished survey under these rules sets rock_v2 (the live repair re-runs older ones). ---
+# Quarry Rd. A finished survey under these rules sets rock_v2 (the live repair re-runs older ones). R-NPC-TOWN-NEAREST-ROCK (Dave 28 Dec
+# 2026) replaces "near the mountains" for a new survey (town_rock_seek.gd); only a live-repair town (rock_fix) runs the rings below. ---
 
 func _rock_seek(t: Dictionary) -> bool:
 	var qc: Dictionary = cfg.get("quarry", {})
@@ -4203,6 +4204,8 @@ func _rock_seek(t: Dictionary) -> bool:
 
 	if qc.is_empty() or items == null or not items.has_method("crew_rock_field") or places.has("rock") or bool(t.get("rock_done", false)):
 		return true
+	elif not t.has("rock_fix"):
+		return preload("res://src/stream/town_rock_seek.gd").seek(self, t)   # Dave 28 Dec 2026: the nearest boulder field to the camp, no bridge
 
 	var mtn: bool = places.has("mountain")
 	var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))
@@ -4322,9 +4325,9 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 	var begin: Vector2 = Vector2.INF   # where the route starts: the centre's edge, or a branch's main road point
 	var stem_ids: Array = []   # a branch waits for the main road piece it leaves from
 
-	if key == "mountain" and places.has("rock") and not places.has("mountain"):
+	if key == "mountain" and places.has("rock") and (not places.has("mountain") or bool(t.get("rock_near", false))):
 		places = places.duplicate()
-		places[key] = places["rock"]   # no high ground: the rock road goes to the boulders Pax found (Quarry Rd)
+		places[key] = places["rock"]   # the nearest boulder field (Dave 28 Dec 2026, TownRockSeek), or no high ground: the rock road goes to the boulders
 	elif key == "quarry":
 		var stem: Dictionary = _branch_point(t)
 
@@ -4353,11 +4356,11 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 		if absf(angle_difference(heading, float(road["heading"]))) <= deg_to_rad(float(rc.get("same_way_deg", 30.0))):
 			shared = str(road["name"])
 
-	if shared != "" and key != "quarry":   # a live town's own Quarry Rd (_quarry_fix) goes to the rock field whatever lies that way
+	if shared != "" and key != "quarry" and not preload("res://src/stream/town_rock_seek.gd").own_road(self, t, key):   # a live town's own Quarry Rd (_quarry_fix) goes to the rock field whatever lies that way
 		_log(t, "Pax: the %s lies the same way as %s; that road serves both" % [key, shared])
 		return false
 
-	var name: String = str(rc.get("names", {}).get("quarry" if key == "mountain" and t.get("places", {}).has("rock") and not t.get("places", {}).has("mountain") else key, key))
+	var name: String = str(rc.get("names", {}).get("quarry" if key == "mountain" and t.get("places", {}).has("rock") and not t.get("places", {}).has("mountain") and not t.has("rock_near") else key, key))
 	var skey: String = "%s_%s" % [str(t["id"]), key]
 	var points: Array = TownRoute.plan(self, begin if lead.is_empty() else lead[0], to, key != "mountain" and key != "quarry", key == "mountain" or key == "quarry", skey)
 
@@ -4477,7 +4480,7 @@ func _extend_crossing(t: Dictionary) -> void:
 	for road in t.get("roads", []):
 		var key: String = str(road.get("to", ""))
 
-		var goal: String = "rock" if key == "quarry" or (key == "mountain" and places.has("rock") and not places.has("mountain")) else key   # Quarry Rd (or, with no high ground, the rock road) ends at the boulders
+		var goal: String = "rock" if key == "quarry" or (key == "mountain" and places.has("rock") and (not places.has("mountain") or t.has("rock_near"))) else key   # Quarry Rd (or, with no high ground, the rock road) ends at the boulders
 
 		if bool(road.get("cross_tried", false)) or not places.has(goal) or (road.get("points", []) as Array).size() < 2:
 			continue

@@ -6242,8 +6242,9 @@ class TreeItems extends FakeItems:
 		return trees
 
 
-# Pax's rock survey (R-NPC-TOWN-ROADS; Dave 25 Dec 2026, one road): with high ground, rings out from the mountains for a real pile of
-# boulders; without, rings out from the flag. A probe whose ground is not laid out waits; a probe in water is skipped.
+# Pax's rock survey (R-NPC-TOWN-NEAREST-ROCK, Dave 28 Dec 2026): rings out from the camp for the nearest real pile of boulders a dry
+# straight line reaches (town_rock_seek.gd); a town in the live repair keeps the 25 Dec rings round the mountains. A probe whose ground
+# is not laid out waits.
 class RockItems extends FakeItems:
 	var rocks: Array = []   # [pos, boulders round it]
 	var waits: int = 2
@@ -6274,8 +6275,8 @@ func _rock_run(town, t: Dictionary) -> int:
 	return ticks
 
 
-# Dave 25 Dec 2026: "the nearest boulders should be up near the mountains"; "a real pile of boulders"; Quarry Rd only as a branch off
-# Mountain Rd near the mountains.
+# Dave 28 Dec 2026 (replaces his 25 Dec rings round the mountains for a new survey): "find the nearest Boulderfield to the camp"; a straight
+# line from the camp that stays between the rivers, so no bridge (TownRockSeek). "a real pile of boulders" (25 Dec) still holds.
 func _test_rock_seek() -> void:
 	var made: Array = _make()
 	var town = made[0]
@@ -6287,14 +6288,36 @@ func _test_rock_seek() -> void:
 	var t: Dictionary = {"id": "rk", "name": "Rock Town", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {"mountain": [0.0, 600.0, 600.0]}, "roads_todo": ["mountain"]}
 	var ticks: int = _rock_run(town, t)
 	var rock: Array = t["places"].get("rock", [])
-	check(rock.size() == 3 and absf(float(rock[1]) - 820.0) < 0.1 and bool(t.get("rock_done", false)) and bool(t.get("rock_v2", false)),
-		"Pax passes the lone boulder, the pile near town and the few rocks at the mountain; he finds the pile 220 m from the mountains (%s, %d ticks)" % [str(rock), ticks])
+	check(rock.size() == 3 and absf(float(rock[1]) - 200.0) < 0.1 and bool(t.get("rock_done", false)) and bool(t.get("rock_v2", false)) and bool(t.get("rock_near", false)),
+		"Pax passes the lone boulder and finds the nearest pile, 200 m from the camp, not the pile near the mountains (%s, %d ticks)" % [str(rock), ticks])
 	check(ri.probes > 6 and ri.waits == 0, "probes ring by ring after the ground was laid out (%d probes)" % ri.probes)
-	ri.rocks = [[Vector3(0.0, 10.0, 120.0), 12]]
-	ri.probes = 0
-	var t2: Dictionary = {"id": "rk2", "name": "Hill Town", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {"mountain": [0.0, 600.0, 600.0]}}
+	ri.rocks = [[Vector3(0.0, 10.0, 200.0), 12], [Vector3(420.0, 10.0, 0.0), 12]]
+	town.water_depth = func(p: Vector3): return 2.0 if p.x < -150.0 or (p.z > 100.0 and p.z < 120.0) else 0.0   # a river 100 m north of the camp
+	var t2: Dictionary = {"id": "rk2", "name": "River Town", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {"mountain": [0.0, 600.0, 600.0]}}
 	ticks = _rock_run(town, t2)
-	check(not t2["places"].has("rock") and bool(t2.get("rock_done", false)) and ri.probes < 200, "no pile within quarry.mountain_m of the mountains: no Quarry Rd, Mountain Rd only (%d probes)" % ri.probes)
+	check(absf(float(t2["places"].get("rock", [0.0, 0.0])[0]) - 420.0) < 0.1 and bool(t2.get("rock_near", false)),
+		"the pile across the river needs a bridge: Pax takes the nearest pile a straight dry line reaches, 420 m east (%s)" % str(t2["places"].get("rock", [])))
+	ri.rocks = [[Vector3(0.0, 10.0, 200.0), 12]]
+	var t4: Dictionary = {"id": "rk4", "name": "Far Town", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {}}
+	ticks = _rock_run(town, t4)
+	check(absf(float(t4["places"].get("rock", [0.0, 0.0])[1]) - 200.0) < 0.1 and str(t4["log"].back()).contains("over the water"),
+		"no pile a dry line reaches within quarry.max_m: Pax takes the nearest pile over the water (%d ticks)" % ticks)
+	ri.rocks = [[Vector3(140.0, 10.0, 0.0), 12], [Vector3(0.0, 10.0, 500.0), 12]]
+	town.water_depth = func(p: Vector3): return 2.0 if p.x > 150.0 and p.x < 170.0 else 0.0   # a river just past the pile: the probe that finds it is in the water
+	var t5: Dictionary = {"id": "rk5", "name": "Bank Town", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {}}
+	ticks = _rock_run(town, t5)
+	check(absf(float(t5["places"].get("rock", [0.0, 0.0])[0]) - 140.0) < 0.1, "a pile on the camp side of a river is found from a probe in the water (review) (%s)" % str(t5["places"].get("rock", [])))
+	# Review: a pile within roads.same_way_deg of River Rd still gets its own Mountain Rd (TownRockSeek.own_road), straight to the pile, named Mountain Rd.
+	town.water_depth = func(_p: Vector3): return 0.0
+	var t6: Dictionary = {"id": "rk6", "name": "Near Town", "x": 0.0, "z": 0.0, "radius_m": 200.0, "centre": {"half_m": 20.0}, "jobs": [], "log": [], "staff": [], "rock_near": true,
+		"places": {"mountain": [0.0, 600.0, 600.0], "rock": [300.0, 60.0, 306.0]},
+		"roads": [{"name": "River Rd", "to": "fresh", "heading": 0.0, "points": [[20.0, 0.0], [45.0, 0.0], [70.0, 0.0], [95.0, 0.0]]}]}
+	check(town._plan_road(t6, "mountain") and t6["roads"].size() == 2, "Mountain Rd is planned although River Rd lies the same way (%s)" % str(t6["log"]))
+	var mr: Dictionary = t6["roads"].back()
+	var mend: Array = (mr.get("points", [[0.0, 0.0]]) as Array).back()
+	check(str(mr.get("name", "")) == "Mountain Rd" and Vector2(float(mend[0]), float(mend[1])).distance_to(Vector2(300.0, 60.0)) < 30.0,
+		"it goes to the nearest pile, not the mountains, and keeps the name Mountain Rd (%s ends %s)" % [str(mr.get("name", "")), str(mend)])
+	town.water_depth = func(p: Vector3): return 2.0 if p.x < -150.0 else 0.0
 	ri.rocks = [[Vector3(0.0, 10.0, 100.0), 1], [Vector3(0.0, 10.0, 340.0), 12]]
 	var t3: Dictionary = {"id": "rk3", "name": "Flat Town", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {}}
 	ticks = _rock_run(town, t3)
