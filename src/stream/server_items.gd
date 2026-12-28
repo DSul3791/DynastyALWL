@@ -8201,10 +8201,9 @@ func crew_rock_field(at: Vector3, reach: float, cluster_m: float, min_n: int, fr
 		if ap.distance_to(centre) > reach:
 			continue
 
-		var got: Vector2i = field_count(rocks, ap, cluster_m)
-		var n: int = got.x
+		var n: int = field_n(rocks, ap, cluster_m, min_n, min_rocks)
 
-		if n >= min_n and got.y >= min_rocks and (best.is_empty() or ap.distance_to(home) < (best["at"] as Vector2).distance_to(home)):
+		if n > 0 and (best.is_empty() or ap.distance_to(home) < (best["at"] as Vector2).distance_to(home)):
 			best = {"at": ap, "pos": a[1], "n": n}
 
 	if best.is_empty():
@@ -8213,16 +8212,17 @@ func crew_rock_field(at: Vector3, reach: float, cluster_m: float, min_n: int, fr
 	return {"pos": best["pos"], "n": int(best["n"])}
 
 
-# [boulders, rocks] within `cluster_m` of `ap` among `rocks` ([x/z, pos, weight]): a rock weighs 1 + the unbroken chunks of its talus apron (each
+# The boulders within `cluster_m` of `ap` among `rocks` ([x/z, pos, weight]): a rock weighs 1 + the unbroken chunks of its talus apron (each
 # a rock to break, R-RES-ALL-ROCKS-BREAK); `rocks` counts the rows, so one big rock with its apron is never a field alone (review: "a real pile").
-static func field_count(rocks: Array, ap: Vector2, cluster_m: float) -> Vector2i:
+# Returns the boulders when they are `min_n` or more in `min_rocks` rocks or more, else 0 (not a field).
+static func field_n(rocks: Array, ap: Vector2, cluster_m: float, min_n: int, min_rocks: int) -> int:
 	var got: Vector2i = Vector2i.ZERO
 
 	for b in rocks:
 		if ap.distance_to(b[0]) <= cluster_m:
 			got += Vector2i(int(b[2]), 1)
 
-	return got
+	return got.x if got.x >= min_n and got.y >= min_rocks else 0
 
 
 # The chunks of a rock's talus apron (RockSkirt, a 3-value skirt) not yet broken up. A foot field's boulders are rows of their own (_lay_foot_boulders):

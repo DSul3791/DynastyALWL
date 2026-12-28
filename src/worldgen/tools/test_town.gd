@@ -6250,7 +6250,7 @@ class RockItems extends FakeItems:
 	var waits: int = 2
 	var probes: int = 0
 
-	func crew_rock_field(at: Vector3, reach: float, _cluster_m: float, min_n: int, _from: Vector3) -> Dictionary:
+	func crew_rock_field(at: Vector3, reach: float, _cluster_m: float, min_n: int, _from: Vector3, _min_rocks: int = 3) -> Dictionary:
 		if waits > 0:
 			waits -= 1
 			return {"wait": true}
