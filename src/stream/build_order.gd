@@ -153,7 +153,7 @@ static func crew_wants(town, job: Dictionary) -> bool:
 		return (job.get("workers", []) as Array).size() < int(job.get("crew_n", bc.get("lot_crew" if str(job.get("kind", "")) in ["lot", "yard"] else "crew", bc.get("crew", 2))))
 
 	if job.has("pad_of"):   # an early works' pad (yard_pad): after River Rd (_waits_for_roads) works.<w>.pad_crew hands (default 1) at the crew prio
-		return str(job.get("state", "")) != "done" and (job.get("workers", []) as Array).size() < int(town.cfg.get("works", {}).get(str(job["pad_of"]), {}).get("pad_crew", 1))
+		return str(job.get("state", "")) != "done" and (job.get("workers", []) as Array).size() < int(job.get("crew_n", town.cfg.get("works", {}).get(str(job["pad_of"]), {}).get("pad_crew", 1)))
 
 	return early(town, job) and str(job.get("kind", "")) in ["build", "lot"] and (job.get("workers", []) as Array).size() < int(town.cfg.get("works", {}).get(str(job.get("works", "")), {}).get("crew", 0))
 
@@ -278,6 +278,11 @@ static func pick_crews(town, t: Dictionary) -> void:
 	var share: float = float(bc.get("road_share_after_saw", bc.get("road_share", 0.5))) if saw_up else float(bc.get("road_share", 0.5))
 	var budget: int = hands - ceili(float(hands) * share) if town._road_stage(t) == "mountain" else 999   # the road crew stays on Mountain Rd (Lane A 5b93b701: 6 workers, crews of 4 and 2, the road stood d3-d7)
 
+	for j in t.get("jobs", []):   # an early works' pad takes its hands from the budget (Lane A 7873c876: the smithy pad's 3 hands left Mountain Rd none on d3-d4)
+		if j.has("pad_of") and str(j.get("state", "")) != "done" and not town._waits_for_roads(t, j):
+			j["crew_n"] = clampi(budget, 1, int(town.cfg.get("works", {}).get(str(j["pad_of"]), {}).get("pad_crew", 1)))
+			budget -= int(j["crew_n"])
+
 	for j in bridges:
 		j["crew_now"] = true
 		j["crew_n"] = int(bc.get("bridge_crew", 4))
@@ -324,8 +329,8 @@ static func _job_state(t: Dictionary, id: String) -> String:
 
 # A crew candidate's rank: the yard and a lot already begun 0 (a started lot keeps its crew till done: Lane A 656d3011), the build_crews.first
 # works by their place in it (1, 2, ...), the rest after them.
-static func _crew_rank(t: Dictionary, job: Dictionary, first: Array) -> int:
-	return 0 if str(job.get("kind", "")) == "yard" or (str(job.get("kind", "")) == "lot" and int(job.get("i", 0)) > 0) else (first.find(works_of(t, job)) + 1 if first.has(works_of(t, job)) else first.size() + 1)
+static func _crew_rank(t: Dictionary, job: Dictionary, first: Array) -> int:   # a started lot goes ahead of others of its rank (Lane A 7873c876: rank 0 put the hall lot before the sawmill, which stopped d4 and never stood)
+	return 0 if str(job.get("kind", "")) == "yard" else 2 * (first.find(works_of(t, job)) + 1 if first.has(works_of(t, job)) else first.size() + 1) - int(str(job.get("kind", "")) == "lot" and int(job.get("i", 0)) > 0)
 
 
 # The works an order is for: its works key, else a lot order's id "<town>_<works>_lot<k>" (TownLots.level_lot); "" none.

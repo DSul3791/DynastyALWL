@@ -7004,6 +7004,22 @@ func _test_build_crews() -> void:
 	mt.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, mt)
 	check(bool(mhall.get("crew_now", false)) and not mt["jobs"][4].has("crew_now"), "the hall lot's crew comes before the handcart's, before the lot begins (Lane A 6bcd5350: no crew till d4, levelled d8)")
+	var m2pad: Dictionary = {"id": "m2_blacksmith_lot0", "kind": "lot", "pad_of": "blacksmith", "state": "open", "after": [], "workers": []}
+	var m2saw: Dictionary = {"id": "m2_sawmill", "kind": "build", "prio": 438, "state": "open", "after": [], "workers": []}
+	var m2hall: Dictionary = {"id": "m2_town_hall_lot0", "kind": "lot", "i": 40, "prio": 425, "state": "open", "after": [], "workers": []}
+	var m2: Dictionary = {"id": "m2", "jobs": [{"id": "m2_mountain_1", "kind": "road", "lanes": [-1.0, 1.0], "state": "open", "after": [], "workers": []}, m2pad, m2hall, m2saw], "log": [], "staff": [], "sea_go": true}
+
+	for k in 5:
+		town.staff["m2_w%d" % k] = {"id": "m2_w%d" % k, "town": "m2", "role": "worker"}
+		m2["staff"].append("m2_w%d" % k)
+
+	TownScript.BuildOrder.pick_crews(town, m2)
+	check(int(m2pad.get("crew_n", 0)) == 2 and not m2saw.has("crew_now") and not m2hall.has("crew_now"),
+		"Mountain Rd open, 5 workers: the smithy pad takes the 2 hands past the road's 3; no other crew (Lane A 7873c876: the pad's 3 left the road none d3-d4) (%s)" % str(m2pad))
+	m2pad["state"] = "done"
+	m2.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, m2)
+	check(int(m2saw.get("crew_n", 0)) == 2 and not m2hall.has("crew_now"), "the pad done: the sawmill's crew before the begun hall lot (Lane A 7873c876: the sawmill stopped d4 and never stood) (%s)" % str(m2hall))
 
 	# The buyer (review #3135): Tom on his work day; on his day off the Store Master; both off: Pax.
 	var bt2: Dictionary = {"id": "by", "staff": ["by_tom", "by_keep", "by_pax"]}
