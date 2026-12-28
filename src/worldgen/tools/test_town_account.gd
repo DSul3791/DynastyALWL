@@ -59,6 +59,31 @@ class AheadTrade:   # Skritch with `stock` copper ore at 4 copper each
 		return true
 
 
+class FoodTable:
+	func entry(item: String) -> Dictionary:
+		return {"apple_summer": {"value": 7}, "blueberries": {"value": 1}}.get(item, {})
+
+
+class FoodItems:   # the camp larder: pile 1 holds 500 summer apples (number 11), pile 2 3,000 blueberries (number 12)
+	var piles: Dictionary = {1: 500, 2: 3000}
+	var table: FoodTable = FoodTable.new()
+
+	func town_item_number(item: String) -> int:
+		return 11 if item == "apple_summer" else 12
+
+	func crew_pile_count(pile: int, _owner: String) -> int:
+		return int(piles.get(pile, 0))
+
+	func crew_pile_take(pile: int, _owner: String, n: int) -> Array:
+		var took: int = mini(n, int(piles.get(pile, 0)))
+		piles[pile] = int(piles.get(pile, 0)) - took
+		return [11 if pile == 1 else 12, took]
+
+	func crew_pile_goods(pile: int, _at: Vector3, _number: int, n: int, _owner: String) -> int:
+		piles[pile] = int(piles.get(pile, 0)) + n
+		return pile
+
+
 class CampItems:   # one camp stone pile (id 77, 100 stones at 5, 0, 7)
 	var piles: Dictionary = {77: 100}
 
@@ -361,6 +386,38 @@ func _init() -> void:
 
 	if keep_was != null:
 		town.cfg["keep"] = keep_was
+
+	# Tom sells the larder's food over its keep (Lane A 6bcd5350: 110,960 food in the larder, none sold, funds 2,028 -> 1,075 in 7 days).
+	var food_items_was = town.items
+	var food_cfg_was: Variant = town.cfg.get("trades", {}).get("food_sale_a_day")
+	var fi: FoodItems = FoodItems.new()
+	town.items = fi
+	town.cfg["trades"]["food_sale_a_day"] = 200
+	var fl: Dictionary = {"id": "fl", "staff": ["a", "b"], "log": [], "jobs": [], "x": 0.0, "z": 0.0, "centre": {"stone": [0.0, 0.0]}, "camp_piles": {"blueberries": 2, "apple_summer": 1}}
+	var food_lot: Array = TownScript.StoreMaster.food_lot(town, fl)
+	check(food_lot.size() == 1 and food_lot[0] == ["apple_summer", 11, 200, false, "camp"] and int(fi.piles[1]) == 300,
+		"3,500 food over a keep of 80: Tom takes 200, the most valued food first (%s)" % str(food_lot))
+	food_lot[0][2] = 50
+	TownScript.StoreMaster.lot_back(town, fl, food_lot[0])
+	check(int(fi.piles[1]) == 350, "the 50 apples nobody bought go back to their larder pile (%d)" % int(fi.piles[1]))
+	town.cfg["trades"]["food_sale_a_day"] = 5000
+	food_lot = TownScript.StoreMaster.food_lot(town, fl)
+	var food_n: int = 0
+
+	for row in food_lot:
+		food_n += int(row[2])
+
+	check(food_n == 3350 - 80 and int(fi.piles[1]) == 0, "a big day's most: all but the keep of 80 (forage.full_days of meals for 2), apples first (%d)" % food_n)
+	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "at the keep: nothing more")
+	fi.piles = {1: 500, 2: 3000}
+	town.cfg["trades"]["food_sale_a_day"] = 0
+	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "trades.food_sale_a_day 0: no food sale")
+	town.items = food_items_was
+
+	if food_cfg_was == null:
+		town.cfg["trades"].erase("food_sale_a_day")
+	else:
+		town.cfg["trades"]["food_sale_a_day"] = food_cfg_was
 
 	# The Store Master walks the buy round on Tom's day off (Lane A 5b93b701: Tom off d5 and d6, nothing bought for the works).
 	var wr_day: int = town._day(town._now())

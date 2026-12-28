@@ -371,3 +371,53 @@ static func buy_ahead(town, t: Dictionary) -> int:
 		town._dirty = true
 
 	return ahead_n
+
+
+# Food over the larder's keep for Tom's yard lot (Lane A 6bcd5350: funds 2,028 to 1,075 copper in 7 days with 10 sales, while the camp larder
+# held 110,960 food against its quota of 228 and none was sold; the vendors buy food). The larder keeps forage.full_days of meals for the
+# staff (at least the count's food quota); of the food over that, Tom takes at most trades.food_sale_a_day a round from the camp larder
+# piles, the most valued food first. Rows as _load_lot's, with a 5th field "camp": what does not sell goes back to its larder pile
+# (lot_back). Thread picks: the keep and the day's most.
+# shortcut: Tom loads the food at the yard with the yard's lot, though it lies by the fire, and what does not sell goes back to the larder
+# from the yard; a walk by the fire first is a later slice (the larder is about 150 m from the yard).
+static func food_lot(town, t: Dictionary) -> Array:
+	var most: int = int(town.cfg.get("trades", {}).get("food_sale_a_day", 0))
+	var fc: Dictionary = town.cfg.get("forage", {})
+
+	if most <= 0 or town.items == null or not t.has("camp_piles"):
+		return []
+
+	var keep: int = int(fc.get("meal_items", 4)) * (t.get("staff", []) as Array).size() * int(fc.get("full_days", 10))
+	var left: int = mini(most, town._larder_count(t) - maxi(keep, int(t.get("inventory", {}).get("food", [0, 0])[1])))
+
+	if left <= 0:
+		return []
+
+	var foods: Array = (t["camp_piles"] as Dictionary).keys().filter(func(item): return town._larder_foods().has(str(item)) and town._camp_has(t, str(item)) > 0)
+	foods.sort_custom(func(a, b): return _value(town, str(a)) > _value(town, str(b)))
+	var lot: Array = []
+
+	for item in foods:
+		if left <= 0:
+			break
+
+		var took: Array = town.items.crew_pile_take(int(t["camp_piles"][item]), str(t["id"]), left)
+
+		if int(took[1]) > 0:
+			lot.append([str(item), int(took[0]), int(took[1]), false, "camp"])
+			left -= int(took[1])
+
+	return lot
+
+
+# What is left of a row of the lot goes back: a camp row (food_lot) on its larder pile, the rest on its yard pile (_put_back).
+static func lot_back(town, t: Dictionary, row: Array) -> void:
+	if row.size() > 4:
+		town._camp_put(t, str(row[0]), int(row[2]))
+	else:
+		town._put_back(t, str(row[0]), int(row[1]), int(row[2]), bool(row[3]))
+
+
+static func _value(town, item: String) -> int:
+	var e: Dictionary = town.items.table.entry(item) if town.items.table != null else {}
+	return int(e.get("value", 0))
