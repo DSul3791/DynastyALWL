@@ -1844,7 +1844,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		if not shop.is_empty():
 			return shop   # to the vendors with his savings, before work
 
-	if str(rec["role"]) == "manager" and _working_today(rec):
+	if preload("res://src/stream/town_week.gd").buyer(self, town_of(str(rec["town"])), rec):   # Tom, or a backup on his day off
 		var sale: Dictionary = _sell_round(town_of(str(rec["town"])), rec, npc)
 
 		if not sale.is_empty():
@@ -3870,8 +3870,8 @@ func _counts_as_hand(rec: Dictionary, _job: Dictionary) -> bool:
 	return _working_today(rec)
 
 
-# Days off (Dave 22 Dec 2026: "on days off the stalls are closed", "only the inn, the temples and the guards work on days off"): on a town's
-# day off its staff do not trade, except the roles in days_off_work. What the staff member says instead, or "" (open, or not town staff).
+# Days off (Dave 22 Dec 2026: "on days off the stalls are closed", "only the inn, the temples and the guards work on days off"; staggered 27 Dec): on
+# his own day off (_work_day, town_week.gd) a staff member does not trade, except the roles in days_off_work. What he says instead, or "" (open).
 func trade_closed(npc_id: String) -> String:
 	var rec: Dictionary = staff.get(npc_id, {})
 

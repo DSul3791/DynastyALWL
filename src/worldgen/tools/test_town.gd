@@ -6939,6 +6939,22 @@ func _test_build_crews() -> void:
 	bt.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, bt)
 	check(not saw.has("crew_now") and not hall_lot.has("crew_now") and not yard.has("crew_now"), "before River Rd is done: no building crews")
+	var mt: Dictionary = {"id": "mt", "jobs": [{"id": "mt_mountain_1", "kind": "road", "lanes": [-1.0, 1.0], "state": "open", "after": [], "workers": []},
+		{"id": "mt_yard1", "kind": "yard", "prio": 300, "after": [], "workers": []}, {"id": "mt_sawmill", "kind": "build", "prio": 438, "after": [], "workers": []}], "log": [], "staff": [], "sea_go": true}
+
+	for k in 6:
+		town.staff["mt_w%d" % k] = {"id": "mt_w%d" % k, "town": "mt", "role": "worker"}
+		mt["staff"].append("mt_w%d" % k)
+
+	TownScript.BuildOrder.pick_crews(town, mt)
+	check(town._road_stage(mt) == "mountain" and int(mt["jobs"][1].get("crew_n", 0)) == 3 and not mt["jobs"][2].has("crew_now") and TownScript.BuildOrder.crew_wants(town, mt["jobs"][1]),
+		"Mountain Rd open, 6 workers: the crews take 3 at most, the other 3 stay on the road (Lane A 5b93b701: the road stood d3-d7) (%s)" % str(mt["jobs"][1]))
+	mt["jobs"][1]["workers"] = ["mt_w0", "mt_w1", "mt_w2"]
+	check(not TownScript.BuildOrder.crew_wants(town, mt["jobs"][1]), "3 hands on the yard: its crew is full")
+
+	for k in 6:
+		town.staff.erase("mt_w%d" % k)
+
 	check(TownScript.BuildOrder.works_of(bt, {"id": "bc_sawmill", "kind": "build"}) == "sawmill", "the sawmill site's build order is the sawmill's (Lane A 777b1b02: no works key, it never got a crew)")
 	var lot4: Dictionary = {"id": "bc_inn_lot0", "kind": "lot", "crew_now": true, "workers": ["a", "b", "c"]}
 	check(TownScript.BuildOrder.crew_wants(town, lot4) == (int(town.cfg.get("build_crews", {}).get("lot_crew", 2)) > 3), "a lot crew has build_crews.lot_crew hands (Lane A 777b1b02: the hall lot took d2-d6 with 2)")
@@ -6985,5 +7001,13 @@ func _test_build_crews() -> void:
 
 	check(new_off == 0 and (off_a.has(0) or off_a.has(1) or off_a.has(2) or off_a.has(3) or off_a.has(4) or off_b.has(0) or off_b.has(1) or off_b.has(2) or off_b.has(3) or off_b.has(4)),
 		"a new hire works his first 5 days; his first day off comes after them (Lane A da20ac34: 2 of 3 workers off on day 0) (%d)" % new_off)
+	var tom_off: Array = []
+
+	for d in 14:
+		if not town._work_day(float(d) * town.DAY_S + 43200.0, wt, {"slot": 0, "role": "manager"}):
+			tom_off.append(d)
+
+	var split_ok: bool = not (town.cfg.get("split_days_off", []) as Array).has("manager") or (tom_off.size() == 4 and not tom_off.any(func(d): return tom_off.has(d + 1)))
+	check(split_ok, "Tom keeps 2 days off a week, never 2 in a row (Lane A 5b93b701) (%s)" % str(tom_off))
 	check(town_open and off_a.size() == 2 and off_b.size() == 2 and off_a != off_b, "staggered: each worker keeps 2 days off in 7, on different days by his slot; the town works every day (%s, %s)" % [str(off_a), str(off_b)])
 	town.cfg["stagger_days_off"] = stag
