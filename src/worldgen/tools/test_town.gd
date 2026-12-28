@@ -6961,6 +6961,7 @@ func _test_build_crews() -> void:
 	TownScript.BuildOrder.pick_crews(town, mt)
 	check(bool(mbridge.get("crew_now", false)) and int(mbridge.get("crew_n", 0)) == int(town.cfg.get("build_crews", {}).get("bridge_crew", 4)) and bool(mt["jobs"][2].get("crew_now", false)),
 		"a Mountain Rd bridge gets its own crew past the budget; the sawmill keeps its crew (Lane A 8644956e: the bridge held the road d4-d7)")
+	check(TownScript.BuildOrder.take_prio(town, mbridge) > TownScript.BuildOrder.take_prio(town, mt["jobs"][2]), "the bridge crew picks after the building crews (Lane A 656d3011: the hall lot's crew left for the bridge)")
 	mt["jobs"][2]["state"] = "done"
 	mt.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, mt)
@@ -7045,5 +7046,13 @@ func _test_build_crews() -> void:
 
 	var split_ok: bool = not (town.cfg.get("split_days_off", []) as Array).has("manager") or (tom_off.size() == 4 and not tom_off.any(func(d): return tom_off.has(d + 1)))
 	check(split_ok, "Tom keeps 2 days off a week, never 2 in a row (Lane A 5b93b701) (%s)" % str(tom_off))
+	var keep_off: Array = []
+
+	for d in 14:
+		if not town._work_day(float(d) * town.DAY_S + 43200.0, wt, {"slot": 2, "role": "keeper"}):
+			keep_off.append(d)
+
+	check((town.cfg.get("buy_backup", []) as Array).is_empty() or (keep_off.size() == 4 and not keep_off.any(func(d): return tom_off.has(d))),
+		"the Store Master is never off on Tom's day off (Lane A 656d3011: Tom, Pax and he all off on d5) (%s, %s)" % [str(keep_off), str(tom_off)])
 	check(town_open and off_a.size() == 2 and off_b.size() == 2 and off_a != off_b, "staggered: each worker keeps 2 days off in 7, on different days by his slot; the town works every day (%s, %s)" % [str(off_a), str(off_b)])
 	town.cfg["stagger_days_off"] = stag

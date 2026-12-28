@@ -26,11 +26,30 @@ static func work_day(town, seconds: float, t: Dictionary, rec: Dictionary) -> bo
 	if bool(cfg.get("stagger_days_off", false)) and str(rec.get("role", "")) in cfg.get("split_days_off", []) and offs.size() == 2:
 		return week_day != posmod(int(offs[0]), week) and week_day != posmod(int(offs[0]) + 3, week)   # never 2 in a row (Lane A 5b93b701: Tom, the only buyer, off d5 and d6)
 
+	var backups: Array = cfg.get("buy_backup", [])
+
+	if bool(cfg.get("stagger_days_off", false)) and not backups.is_empty() and str(rec.get("role", "")) == str(backups[0]) and offs.size() == 2:
+		var tom_day: int = day - posmod(int(rec.get("slot", 0)), week) + posmod(int(_manager(town, t).get("slot", 0)), week)
+		var o: int = int(offs[0])
+		var tw: int = posmod(tom_day, week)
+		return tw != posmod(o + 1, week) and tw != posmod(o + 4, week)   # the Store Master: the day after each of Tom's (Lane A 656d3011: Tom, Pax and he all off d5, no round)
+
 	for d in offs:
 		if int(d) == week_day:
 			return false   # JSON numbers are floats: compared as ints (Lane A #2709: [5.0, 6.0].has(5) is false, the town had no days off)
 
 	return true
+
+
+# The town's manager record ({} none).
+static func _manager(town, t: Dictionary) -> Dictionary:
+	for id in t.get("staff", []):
+		var r: Dictionary = town.staff.get(str(id), {})
+
+		if str(r.get("role", "")) == "manager":
+			return r
+
+	return {}
 
 
 # True when rec walks the buying and selling round today (_sell_round): Tom on his work day; on his day off the first of buy_backup
