@@ -277,12 +277,12 @@ static func _add(town, t: Dictionary, out: Dictionary, item: String, n: int) -> 
 # The share of a good's sale lot Tom sells today (coordinator pick 27 Dec 2026: the sawmill's lumber over the builds' keep is the town's
 # income). `part` is the month's share (ServerTown._sell_part: 10 to 20 percent once the smithy and the sawmill stand), which kept stock back
 # for the town's own works. A good the builds keep (build_keep) is already kept by its own count, and the sawmill's goods (keep.income) are
-# made to sell, so what is over the keep sells in full; any other good keeps the month's share. Food stays at the share: a lot shares one
+# made to sell, so what is over the keep sells in full, as do the farm's food and the tanner's leather (TownMoney.sells_in_full); any other good keeps the month's share. Food stays at the share: a lot shares one
 # sell_goods_a_day cap in pile order, and the berries (31,200 on the yard in Lane A 702c4c02, 1,250 for 20 copper) would fill it before
 # the lumber (review #3127).
 static func sell_share(town, t: Dictionary, item: String, part: float) -> float:
 	var income: Array = town.cfg.get("keep", {}).get("income", ["lumber", "hardwood_board"])
-	return 1.0 if income.has(item) or build_keep(town, t, item) > 0 else part
+	return 1.0 if income.has(item) or build_keep(town, t, item) > 0 or preload("res://src/stream/town_money.gd").sells_in_full(town, item) else part   # farm food and leather too (MONEY_MODEL.md s7 F5)
 
 
 # Who walks the buy round to the vendors today (ServerTown._sell_round; the yard's sale lot stays Tom's, _sell): Tom, on a day he works and is
