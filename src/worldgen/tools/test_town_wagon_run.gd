@@ -337,6 +337,33 @@ func _init() -> void:
 	t.erase("sawmill")
 	t.erase("wagon_short")
 
+	# 4h. More wagons (L4b): Pax plans one when wants_wagon, the funds hold, one at a time.
+	clock = 220.0 * DAY + 10.0 * H
+	t["wagon_short"] = [219, 220]
+	t["wagon"] = {"state": "built"}
+	t["horses"] = 1
+	t["funds_copper"] = 100
+	check(Run.more_wagon(town, t) == "" and not t.has("wagon2"), "short days but too little money: no wagon")
+	t.erase("more_wagon_day")
+	t["funds_copper"] = 5000
+	check(Run.more_wagon(town, t) == "wagon2" and str(t["wagon2"]["state"]) == "site" and not t.has("wagon_short"), "2 short days in 3 and the money: Pax plans wagon2")
+	t["wagon_short"] = [220]
+	clock += DAY
+	t["wagon_short"].append(221)
+	check(Run.more_wagon(town, t) == "", "wagon2 not built yet: no third")
+	check(Run.extra_keys(t) == ["wagon2"] and Run.extra_built(t) == 0, "the extra wagons: wagon2, not built")
+	t["wagon2"]["state"] = "built"
+	check(Run.carter_due(t) == "", "wagon2 built, no second horse: no carter yet")
+	t["horses"] = 2
+	check(Run.carter_due(t) == "wagon2", "its horse bought: wagon2 wants its carter")
+	t["jobs"].append({"id": "wr_wagon2", "kind": "wagon", "wkey": "wagon2", "state": "open", "workers": [], "after": [], "cargo": {}})
+	check(Run.carter_due(t) == "", "its order made: no more carters")
+	t.erase("more_wagon_day")
+	check(Run.more_wagon(town, t) == "wagon3", "short again with both driven: wagon3")
+	t["jobs"].pop_back()
+	for k in ["wagon", "wagon2", "wagon3", "wagon_short", "more_wagon_day", "funds_copper"]:
+		t.erase(k)
+
 	# 5. No wagon_run block: as before.
 	town.cfg.erase("wagon_run")
 	clock = 200.0 * DAY + 17.0 * H

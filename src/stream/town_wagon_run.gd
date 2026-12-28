@@ -577,3 +577,74 @@ static func wants_wagon(town, t: Dictionary) -> bool:
 			n += 1
 
 	return n >= int(_c(town).get("short_days", 2))
+
+
+# More wagons, part 2 (logistics L4b, plan 3.7.2-3.7.4). The first wagon is t.wagon; each one more is t.wagon2, t.wagon3, ... (the same
+# record: state, id, home, horse), with its own "wagon" order (its key in the order's "wkey") and its own carter.
+static func extra_keys(t: Dictionary) -> Array:
+	var out: Array = []
+	var n: int = 2
+
+	while t.has("wagon%d" % n):
+		out.append("wagon%d" % n)
+		n += 1
+
+	return out
+
+
+# The extra wagons that stand (built).
+static func extra_built(t: Dictionary) -> int:
+	return extra_keys(t).filter(func(k): return str(t[k].get("state", "")) == "built").size()
+
+
+# Once a day at most: after 2 short days in 3 (wants_wagon), with every wagon built and driven, below wagon_run.most_wagons, and the funds
+# above the spend floor holding the wagon's parts and its horse (more_copper) and more_days of a carter's wage: Pax plans one more wagon.
+# Returns its key, "" none.
+static func more_wagon(town, t: Dictionary) -> String:
+	var c: Dictionary = _c(town)
+
+	if c.is_empty() or not wants_wagon(town, t) or str(t.get("wagon", {}).get("state", "")) != "built" or int(t.get("more_wagon_day", -1)) == town._day(town._now()):
+		return ""
+
+	t["more_wagon_day"] = town._day(town._now())
+	var keys: Array = extra_keys(t)
+
+	if 1 + keys.size() >= int(c.get("most_wagons", 4)) or keys.any(func(k): return str(t[k].get("state", "")) != "built") or int(t.get("horses", 0)) < 1 + keys.size():
+		return ""   # one at a time: the last one stands and has its horse first
+
+	var wage: int = 30
+
+	for row in town._rows_of("carter"):
+		wage = int(row.get("wage_copper", wage))
+
+	var need: int = int(c.get("more_copper", 837)) + int(c.get("more_days", 5)) * wage + town.growth.spend_floor(t, 3)
+
+	if int(t.get("funds_copper", 0)) < need:
+		return ""
+
+	var key: String = "wagon%d" % (keys.size() + 2)
+	t[key] = {"state": "site"}
+	t.erase("wagon_short")
+	town._log(t, "Pax: the town runs short because the wagons move too little; it builds one more wagon (%d in all)" % (keys.size() + 2))
+	town._dirty = true
+	return key
+
+
+# The key of a built extra wagon with no order yet, its horse bought (one horse a wagon): it wants its carter. "" none.
+static func carter_due(t: Dictionary) -> String:
+	var keys: Array = extra_keys(t)
+
+	for i in keys.size():
+		if str(t[keys[i]].get("state", "")) != "built" or int(t.get("horses", 0)) < i + 2:
+			continue
+
+		var has: bool = false
+
+		for j in t.get("jobs", []):
+			if str(j.get("kind", "")) == "wagon" and str(j.get("wkey", "wagon")) == keys[i] and str(j.get("state", "")) != "done":
+				has = true
+
+		if not has:
+			return keys[i]
+
+	return ""
