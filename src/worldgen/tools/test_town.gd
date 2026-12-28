@@ -7065,6 +7065,14 @@ func _test_build_crews() -> void:
 	m2.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, m2)
 	check(int(m2saw.get("crew_n", 0)) == clampi(5 - m2road, 1, 2) and not m2hall.has("crew_now"), "the pad done: the sawmill's crew before the begun hall lot (Lane A 7873c876: the sawmill stopped d4 and never stood) (%s)" % str(m2hall))
+	for k in range(5, 8):
+		town.staff["m2_w%d" % k] = {"id": "m2_w%d" % k, "town": "m2", "role": "worker"}
+		m2["staff"].append("m2_w%d" % k)
+
+	m2saw["state"] = "done"
+	m2.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, m2)
+	check(int(m2hall.get("crew_n", 0)) == 4, "8 workers, the sawmill stands: the hall lot gets 4 hands, Mountain Rd keeps 4 (at least road_min 3) (%s)" % str(m2hall))
 
 	# The buyer (review #3135): Tom on his work day; on his day off the Store Master; both off: Pax.
 	var bt2: Dictionary = {"id": "by", "staff": ["by_tom", "by_keep", "by_pax"]}

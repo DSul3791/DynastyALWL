@@ -279,19 +279,32 @@ static func pick_crews(town, t: Dictionary) -> void:
 	var share: float = float(bc.get("road_share_after_saw", bc.get("road_share", 0.5))) if saw_up else float(bc.get("road_share", 0.5))
 	var budget: int = hands - ceili(float(hands) * share) if town._road_stage(t) == "mountain" else 999   # the road crew stays on Mountain Rd (Lane A 5b93b701: 6 workers, crews of 4 and 2, the road stood d3-d7)
 
+	var pads: int = 0
+
 	for j in t.get("jobs", []):   # an early works' pad takes its hands from the budget (Lane A 7873c876: the smithy pad's 3 hands left Mountain Rd none on d3-d4)
 		if j.has("pad_of") and str(j.get("state", "")) != "done" and not town._waits_for_roads(t, j):
 			j["crew_n"] = clampi(budget, 1, int(town.cfg.get("works", {}).get(str(j["pad_of"]), {}).get("pad_crew", 1)))
 			budget -= int(j["crew_n"])
+			pads += int(j["crew_n"])
 
 	for j in bridges:
 		j["crew_now"] = true
 		j["crew_n"] = int(bc.get("bridge_crew", 4))
 
+	var hall: Array = cands.filter(func(j): return works_of(t, j) == "town_hall")
+
+	if saw_up and budget < 999 and not hall.is_empty():   # the sawmill stands: the hall lot first, with up to hall_crew_after_saw hands, while Mountain Rd keeps road_min (coordinator 28 Dec 2026)
+		cands.erase(hall[0])
+		cands.push_front(hall[0])
+		budget = maxi(budget, mini(int(bc.get("hall_crew_after_saw", 4)), hands - int(bc.get("road_min", 3)) - pads))
+
 	for j in cands.slice(0, n):
 		var lot_size: int = int(bc.get("lot_crew_after_saw", bc.get("lot_crew", 4))) if saw_up else int(bc.get("lot_crew", 4))
 		var size: int = lot_size if str(j.get("kind", "")) in ["lot", "yard"] else int(bc.get("crew", 2))
 		var take: int = mini(size, budget) if j != cands[0] else clampi(budget, 1, size)   # the first crew keeps 1 hand (coordinator 28 Dec 2026, Lane B bbf70579: road_share 0.67 left it none)
+
+		if saw_up and not hall.is_empty() and j == hall[0]:
+			take = mini(take, int(bc.get("hall_crew_after_saw", 4)))
 
 		if take <= 0:
 			break
