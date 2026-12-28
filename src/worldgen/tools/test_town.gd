@@ -603,6 +603,16 @@ func _test_startup() -> void:
 	(town.npcs.npcs as Dictionary).erase("hob")
 	town._reopen_tools(t)
 	check(str(job["state"]) == "open", "the tools order opens again the next day")
+	t["yard"] = {"x": 500.0, "z": 0.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0}
+	t["buy_due"] = town._day(clock)
+	t.erase("sell_round")
+	t.erase("sold_day")
+	var first_leg: Dictionary = town._sell_round(t, tom, tom_npc)
+	check(int(t.get("sold_day", -1)) == town._day(clock) and bool((t.get("sell_round", {}) as Dictionary).get("yard", false)) and first_leg.has("goal"),
+		"Tom's first round of the day takes today's yard lot with it (Lane A 37bcd57a: a second round for the lot, ~3.5 h of his shift) (%s)" % str(t.get("sell_round", {})))
+	t.erase("sell_round")
+	t.erase("yard")
+	t.erase("buy_due")
 	ft.room = {"hob": 1000}
 	clock = floor(clock / DAY) * DAY + 11.0 * 3600.0   # the shift began at 7: past startup.tools_hours
 	steps = 0

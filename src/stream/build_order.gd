@@ -299,7 +299,7 @@ static func pick_crews(town, t: Dictionary) -> void:
 			pads += 1
 
 	for j in t.get("jobs", []):   # the yard road's log haul (prio 403, ahead of every road piece): one hand from the budget, or it waits (Lane A 37bcd57a: it took a road hand of 5 on d3)
-		if budget < 999 and str(j.get("id", "")) == "%s_haul1" % str(t.get("id", "")) and str(j.get("state", "")) != "done":
+		if budget < 999 and str(j.get("id", "")) == "%s_haul1" % str(t.get("id", "")) and str(j.get("state", "")) != "done" and (j.get("after", []) as Array).all(func(id): return town._done(t, str(id))):   # review 0e4cbcf0: no hand before its after-jobs
 			if budget >= 1:
 				budget -= 1
 				pads += 1
