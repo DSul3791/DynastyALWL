@@ -80,14 +80,14 @@ static func plan_bank(town, t: Dictionary) -> int:
 		return 0
 
 	var along: Vector2 = Vector2(-to_water.y, to_water.x).normalized()
-	var w: Vector2 = end + to_water.normalized() * float(ec.get("bank_out_m", 0.0))   # from River Rd's end, on dry ground (the road keeps 15 m off the water): Lane A 656d3011, a line bank_back_m before the deep water spot started in the river, and the miner never reached the piece's start (5 "no progress" call-backs)
+	var w: Vector2 = end + to_water.normalized() * float(ec.get("bank_out_m", 0.0))   # from River Rd's end (each piece end is moved to dry ground, _dry): Lane A 656d3011, a line bank_back_m before the deep water spot started in the river, and the miner never reached the piece's start (5 "no progress" call-backs)
 	var last: String = "%s_fresh_%d" % [t["id"], points.size() - 1]
 
 	for k in most:
 		var side: float = 1.0 if k % 2 == 0 else -1.0
 		var step: int = floori(k / 2.0)
-		var a: Vector2 = w + along * side * piece_m * float(step)
-		var b: Vector2 = w + along * side * piece_m * float(step + 1)
+		var a: Vector2 = _dry(town, w + along * side * piece_m * float(step), -to_water.normalized())
+		var b: Vector2 = _dry(town, w + along * side * piece_m * float(step + 1), -to_water.normalized())
 		var job: Dictionary = {"id": "%s_bankmine%d" % [t["id"], k + 1], "kind": "mine", "name": "the river bank mining %d" % (k + 1),
 			"a": [a.x, a.y], "b": [b.x, b.y], "n": 2, "prio": int(mc.get("prio", 600)) - most + k, "after": [last, "%s_yard1" % t["id"]],
 			"empty": 0, "pack": {}, "early": true}
@@ -99,3 +99,17 @@ static func plan_bank(town, t: Dictionary) -> int:
 	town._log(t, "Pax: the early mining crew starts on the river bank, %d pieces of %d m (copper and tin rocks lie by the water)" % [most, int(piece_m)])
 	town._dirty = true
 	return most
+
+
+# A piece end on dry ground (review #3136: where the river bends, a point along the straight line lies in the water and the miner never
+# reaches it): while p is wet, back toward the town in steps of 5 m, at most 8.
+static func _dry(town, p: Vector2, back: Vector2) -> Vector2:
+	var at: Vector2 = p
+
+	for _i in 8:
+		if not town._wet(at):
+			return at
+
+		at += back * 5.0
+
+	return at

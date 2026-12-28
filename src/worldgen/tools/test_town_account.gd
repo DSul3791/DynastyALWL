@@ -278,7 +278,7 @@ func _init() -> void:
 
 	# The river bank first (Lane A 5b93b701: River Rd gave stone and flint, no ore): bank orders on a line square to River Rd's last leg,
 	# through River Rd's dry end, out on both sides by turns, ahead of the River Rd pieces; River Rd from its river end.
-	town.cfg["early_mining"] = {"on": true, "miners": 2, "pieces": 40, "bank_pieces": 4, "bank_piece_m": 40.0, "bank_back_m": 10.0}
+	town.cfg["early_mining"] = {"on": true, "miners": 2, "pieces": 40, "bank_pieces": 4, "bank_piece_m": 40.0}
 	var eb: Dictionary = {"id": "eb", "name": "Brook", "staff": [], "funds_copper": 0, "log": [], "hall": null, "x": 0.0, "z": 0.0, "works": [],
 		"places": {"fresh": [70.0, 0.0, 70.0]}, "roads": [{"to": "fresh", "name": "River Rd", "points": [[0.0, 0.0], [25.0, 0.0], [50.0, 0.0]]}],
 		"jobs": [{"id": "eb_yard1", "kind": "yard", "state": "done"}, {"id": "eb_mountain_1", "kind": "road", "lanes": [-1.0, 1.0], "state": "open", "after": [], "workers": []}]}
@@ -308,6 +308,15 @@ func _init() -> void:
 	eb3.erase("places")
 	eb3["jobs"] = (eb3["jobs"] as Array).filter(func(j): return not bool(j.get("early", false)))
 	check(EarlyMining.ready(town, eb3) and int(eb3["early_mining"].get("bank", -1)) == 0, "no fresh water spot: no bank orders, and it does not ask again")
+	var eb4: Dictionary = eb.duplicate(true)
+	eb4.erase("early_mining")
+	eb4["jobs"] = (eb4["jobs"] as Array).filter(func(j): return not bool(j.get("early", false)))
+	town.water_depth = func(v: Vector3) -> float: return 1.0 if v.x > 60.0 - v.z * 0.25 else 0.0   # the river bends toward the town further along the bank
+	EarlyMining.ready(town, eb4)
+	town.water_depth = Callable()
+	var bank3w: Dictionary = (eb4["jobs"] as Array).filter(func(j): return str(j["id"]) == "eb_bankmine3")[0]
+	check(Vector2(float(bank3w["a"][0]), float(bank3w["a"][1])).is_equal_approx(Vector2(50.0, 40.0)) and Vector2(float(bank3w["b"][0]), float(bank3w["b"][1])).is_equal_approx(Vector2(40.0, 80.0)),
+		"a piece end in the water moves back toward the town in 5 m steps to dry ground (review #3136) (%s)" % str(bank3w["b"]))
 
 	# Ore bought ahead (Lane A 8644956e: Tom walked to the stalls d4-d7 with 1,270-1,587 copper and bought nothing while the hall's lot was
 	# open): the ore for the ingots of the goods the builds keep, while Skritch has it, kept in t.store for the smith's order.
