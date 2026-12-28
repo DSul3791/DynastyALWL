@@ -289,14 +289,5 @@ static func sell_share(town, t: Dictionary, item: String, part: float) -> float:
 # not sick or on leave; on any other day the Store Master, if he works and is fit (Lane A 5b93b701: Tom was off on d5 and d6, so nothing was
 # bought for the works for 2 days).
 static func walks_round(town, t: Dictionary, rec: Dictionary) -> bool:
-	var role: String = str(rec.get("role", ""))
+	return preload("res://src/stream/town_week.gd").buyer(town, t, rec)   # one buyer path (coordinator 28 Dec 2026): town_week.buyer
 
-	if not role in ["manager", "keeper"] or not _fit_today(town, rec):
-		return false
-
-	return role == "manager" or not (t.get("staff", []) as Array).any(func(id): return str(town.staff.get(str(id), {}).get("role", "")) == "manager" and _fit_today(town, town.staff.get(str(id), {})))
-
-
-# Works today, and is not sick or on leave (both are paid, but ServerTown._plan_of keeps them at home: review #3136).
-static func _fit_today(town, rec: Dictionary) -> bool:
-	return town._working_today(rec) and (town.healer == null or town.healer.sick_kind(str(rec.get("id", ""))) == "") and (town.family == null or not town.family.on_leave(rec))

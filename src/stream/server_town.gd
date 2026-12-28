@@ -5832,7 +5832,7 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 			var sm: Dictionary = _smelt_cfg(t, item) if str(job["kind"]) == "smith" else {}
 			var ore: String = str(sm.get("ore", ""))
 
-			if ore != "" and not (cfg.get("free_goods", []) as Array).has(ore) and not trade.town_item_offers(ore).is_empty():
+			if ore != "" and not (cfg.get("free_goods", []) as Array).has(ore) and (not trade.town_item_offers(ore).is_empty() or int(t.get("store", {}).get(ore, 0)) > 0):   # or the ore bought ahead (StoreMaster.buy_ahead)
 				buy = ore
 				left = left * maxi(int(sm.get("per", 1)), 1) - int(stock.get(ore, 0))
 
@@ -9417,7 +9417,7 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 		t["sell_round"] = walk
 		t.erase("lot_due")
 		t.erase("buy_due")
-		_log(t, "Tom sets out for the vendors%s%s%s" % [" with the yard's lot" if lot_go else "", " and %d tools" % _bag_size(t) if _bag_size(t) > 0 else "", " to buy for the works" if buy_go else ""])
+		_log(t, "%s sets out for the vendors%s%s%s" % [str(rec.get("name", "Tom")), " with the yard's lot" if lot_go else "", " and %d tools" % _bag_size(t) if _bag_size(t) > 0 else "", " to buy for the works" if buy_go else ""])
 
 	if bool(walk.get("yard", false)):   # to the yard for the lot
 		var y: Dictionary = t["yard"]
@@ -9483,7 +9483,7 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 		if bool(walk.get("buy", false)):   # at the vendors' camp: the day's buys for the works and the horse (the sellers stand together)
 			walk["buy"] = false
-			_log(t, "Tom buys for the works at %s's stall, %d, %d" % [str(left[0]), int(at.x), int(at.z)])
+			_log(t, "%s buys for the works at %s's stall, %d, %d" % [str(rec.get("name", "Tom")), str(left[0]), int(at.x), int(at.z)])
 			_at_stalls = true   # an unarmed guard's weapon bought here, in person
 
 			for id in t.get("staff", []):

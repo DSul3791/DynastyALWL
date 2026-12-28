@@ -39,24 +39,29 @@ static func buyer(town, t: Dictionary, rec: Dictionary) -> bool:
 	var role: String = str(rec.get("role", ""))
 
 	if role == "manager":
-		return town._working_today(rec)
+		return _fit(town, rec)
 
 	var backups: Array = town.cfg.get("buy_backup", [])
 
-	if not role in backups or not town._working_today(rec):
+	if not role in backups or not _fit(town, rec):
 		return false
 
 	for id in t.get("staff", []):
 		var other: Dictionary = town.staff.get(str(id), {})
 		var other_role: String = str(other.get("role", ""))
 
-		if other_role == "manager" and town._working_today(other):
+		if other_role == "manager" and _fit(town, other):
 			return false   # Tom buys
 
-		if other_role in backups and backups.find(other_role) < backups.find(role) and town._working_today(other):
+		if other_role in backups and backups.find(other_role) < backups.find(role) and _fit(town, other):
 			return false   # an earlier backup buys
 
 	return true
+
+
+# Works today and is not sick or on leave (both are paid, but ServerTown._plan_of keeps them at home: review #3136).
+static func _fit(town, rec: Dictionary) -> bool:
+	return town._working_today(rec) and (town.healer == null or town.healer.sick_kind(str(rec.get("id", ""))) == "") and (town.family == null or not town.family.on_leave(rec))
 
 
 # A wage today for rec (the pay loop): his own work day, or a role that works the days off (days_off_work: the inn, the temple, the guards).
