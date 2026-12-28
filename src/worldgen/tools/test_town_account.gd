@@ -83,6 +83,22 @@ class WorthTable extends FoodTable:
 		return {"flax_seeds": {"value": 1, "sell_lot": 100}}.get(item, super.entry(item))
 
 
+class SpareTown:   # the stone tools order's yard count: 238 sticks on the yard's piles, 5 by the fire, quota 210
+	var done: bool = true
+
+	func _yard_done(_t: Dictionary) -> bool:
+		return done
+
+	func _yard_count(_t: Dictionary, _item: String) -> int:
+		return 238
+
+	func _camp_has(_t: Dictionary, _item: String) -> int:
+		return 5
+
+	func _pile_count(_t: Dictionary, _item: String) -> int:
+		return 20
+
+
 class FoodItems:   # the camp larder: pile 1 holds 500 summer apples (number 11), pile 2 3,000 blueberries (number 12)
 	var piles: Dictionary = {1: 500, 2: 3000}
 	var table: FoodTable = FoodTable.new()
@@ -502,6 +518,14 @@ func _init() -> void:
 	var rows: Array = [["s", 13, 500, true], ["b", 12, 500, false, "camp"], ["a", 11, 5, false, "camp"]]
 	var by: Array = preload("res://src/stream/town_money.gd").by_worth(town, rows)
 	check(by.map(func(r): return int(r[1])) == [11, 12, 13] and is_same(by[0], rows[2]), "the lot by worth per item: apples, blueberries, seeds; the same row arrays (%s)" % str(by))
+	# The stone tools crew takes the yard's goods over their quota (Lane B 7873c876: the order ended at 06:10 each day, the yard held 238 sticks).
+	var tools_yard = preload("res://src/stream/town_tools.gd")
+	var st: SpareTown = SpareTown.new()
+	var ty: Dictionary = {"yard": {}, "inventory": {"stick": [243, 210]}}
+	check(tools_yard.yard_spare(st, ty, "stick") == 20, "33 sticks over the quota of 210, but only 20 on the yard's piles: 20 spare")
+	check(tools_yard.yard_spare(st, ty, "stone") == 0 and tools_yard.yard_spare(st, {"yard": {}}, "stick") == 0, "no count for the good (or none yet): none spare")
+	st.done = false
+	check(tools_yard.yard_spare(st, ty, "stick") == 0, "the yard not done: none spare")
 	town.items = food_items_was
 
 	if food_cfg_was == null:
