@@ -61,4 +61,13 @@ func _init() -> void:
 	check(TownStations.ok(town, t, "brick"), "or the kiln")
 	t["works"] = []
 
+	# 4. Bronze: the smelter (player recipe bronze_ingot, station smelter), at the site and for the smith.
+	t["works"] = ["blacksmith"]
+	check(TownStations.station_of(town, "bronze_ingot") == "smelter" and town._build_make(t, job, "bronze_ingot", 0) == 0 and not town._smith_makes(t, "bronze_ingot"),
+		"bronze: no smelter, neither the site nor the smith at his forge makes it")
+	check(town._smith_makes(t, "copper_nails"), "the smith still makes the nails at his forge")
+	t["works"] = ["blacksmith", "smelter"]
+	check(town._smith_makes(t, "bronze_ingot"), "the smelter stands by his forge: the smith makes bronze there")
+	t["works"] = []
+
 	quit(1 if failures > 0 else 0)

@@ -4054,7 +4054,7 @@ func _test_tool_care() -> void:
 	# NPC same rules (Dave 23 Dec 2026): iron ore needs a bronze or better pick, so the smithy makes bronze picks from its own bronze.
 	check(town._smith_tool_ids(t, "pick") == ["iron_pickaxe", "bronze_pickaxe", "copper_pickaxe"] and town._smith_tool_ids({"works": ["blacksmith"]}, "pick") == ["bronze_pickaxe", "copper_pickaxe"],
 		"picks: iron (Improved smithy), then bronze, then copper (%s)" % str(town._smith_tool_ids(t, "pick")))
-	t["works"] = ["blacksmith"]
+	t["works"] = ["blacksmith", "smelter"]   # bronze needs the smelter by his forge (town.json part_station; test_town_stations.gd)
 	t["crates"]["tin_ingot"] = 7
 	fi.stores[7] = {"tin_ingot": 1}
 	fi.stores[5]["copper_ingot"] = 3

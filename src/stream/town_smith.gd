@@ -287,8 +287,8 @@ static func _smith_part_first(town, t: Dictionary, job: Dictionary, r: Dictionar
 # iron goods, once the Improved smithy stands).
 static func _smith_makes(town, t: Dictionary, item: String) -> bool:
 	for w in ["blacksmith", "blacksmithy"]:
-		if (t.get("works", []) as Array).has(w) and (town.cfg.get("works", {}).get(w, {}).get("makes", []) as Array).has(item):
-			return true
+		if (t.get("works", []) as Array).has(w) and (town.cfg.get("works", {}).get(w, {}).get("makes", []) as Array).has(item) and preload("res://src/stream/town_stations.gd").ok(town, t, item):
+			return true   # and its player station stands (bronze: the smelter by his forge; R-NPC-SAME-RULES, town.json part_station)
 
 	return false
 
