@@ -11668,7 +11668,7 @@ func _tick_index() -> Dictionary:
 		return {}
 
 	if _tick_index_kept.is_empty() or int(_tick_index_kept["ticks"]) >= TICK_INDEX_TICKS or int(_tick_index_kept["upto"]) > _next_id:
-		_tick_index_kept = {"fires": [], "lit": [], "pots": [], "ageing": {}, "upto": _next_id, "ticks": 0}
+		_tick_index_kept = {"fires": [], "lit": [], "pots": [], "warm": [], "ageing": {}, "upto": _next_id, "ticks": 0}
 
 		for id in _items:
 			_sort_into(_tick_index_kept, id)
@@ -11712,6 +11712,9 @@ func _sort_into(index: Dictionary, id) -> void:
 
 		if _is_pot(it):
 			index["pots"].append(id)
+
+		if str(_structures.get(kind, {}).get("station", "")) in _warmth_cfg.get("dry_heat_stations", []):
+			index["warm"].append(id)   # a smithy forge station: always heat (_lit_rows)
 
 	if not it.has("scatter") and (it.has("fire") or float(it["left"]) <= 1.0e8):
 		index["ageing"][id] = true
@@ -18943,7 +18946,16 @@ func _repair_text(costs: Array) -> String:
 
 
 # Stumps rot away after 168 game days (the game clock only runs while the server does).
-func _rot(delta: float) -> void:
+# slice: the quarter-second tick spreads each minute's walk over about ROT_SLICES ticks (Lane A e65ee48e: one walk of 26,000-31,000 records
+# took 37-60 ms, and 159-506 ms with stumps rotting away and seeding). A direct call (tests) walks them all at once, as before.
+const ROT_SLICES := 40
+var _rot_ids: Array = []   # the walk still to do
+var _rot_at: int = 0
+var _rot_step: int = -1
+var _rot_now_s: float = 0.0
+
+
+func _rot(delta: float, slice: bool = false) -> void:
 	# Stumps loaded from a save are looked at once, STUMP_LOAD_CHECKS a slow tick (each is a dig_support look at the edits near it): one left over a
 	# dug hole breaks up (_stump_undermined).
 	if not _stumps_to_check.is_empty() and dig_support.is_valid():
@@ -18956,14 +18968,42 @@ func _rot(delta: float) -> void:
 	_rot_in -= delta
 
 	if _rot_in > 0.0 or not game_seconds.is_valid():
+		if slice:
+			_rot_walk(_rot_step)
+
 		return
 
+	_rot_walk(-1)   # the last walk ends before the next one starts (a night skip's one-minute steps)
 	_rot_in = 60.0
-	var now_s: float = float(game_seconds.call())
+	_rot_now_s = float(game_seconds.call())
 	rot_scanned = 0
 	rot_removed = 0
+	_rot_ids = _items.keys()
+	_rot_at = 0
+	_rot_step = ceili(float(_rot_ids.size()) / float(ROT_SLICES)) if slice else -1
+	_rot_walk(_rot_step)
+	var stale: Array = []
+	var now_ms: int = SimTime.msec()
 
-	for id in _items.keys():
+	for key in _chops:
+		if now_ms - int(_chops[key]["msec"]) > CHOP_RESET_MS:
+			stale.append(key)
+
+	for key in stale:
+		_chops.erase(key)
+
+
+# Up to n more records of the rot walk (n < 0: all that are left).
+func _rot_walk(n: int) -> void:
+	if _rot_at >= _rot_ids.size():
+		return
+
+	var stop: int = _rot_ids.size() if n < 0 else mini(_rot_at + n, _rot_ids.size())
+	var now_s: float = _rot_now_s
+
+	for k in range(_rot_at, stop):
+		var id = _rot_ids[k]
+
 		if _items.has(id) and _items[id].has("tree"):
 			rot_scanned += 1
 
@@ -18978,15 +19018,11 @@ func _rot(delta: float) -> void:
 			if int(rotted["tree"]["state"]) == 4:
 				_maybe_sapling(rotted, float(rotted["tree"]["felled_at"]) + ROT_GAME_S)
 
-	var stale: Array = []
-	var now_ms: int = SimTime.msec()
+	_rot_at = stop
 
-	for key in _chops:
-		if now_ms - int(_chops[key]["msec"]) > CHOP_RESET_MS:
-			stale.append(key)
-
-	for key in stale:
-		_chops.erase(key)
+	if _rot_at >= _rot_ids.size():
+		_rot_ids = []
+		_rot_at = 0
 
 
 func _save_trees() -> void:   # tree_states.json alone (the soak's timing); save() writes it with the other item files
@@ -28338,8 +28374,23 @@ func _lit_rows() -> Array:
 	_heat_cache_rows = []
 	_work_heat_cache_rows = []
 	var smithies: Array = _warmth_cfg.get("dry_heat_stations", [])   # forge stations with no fire to light: they always count as heat (R-SURV-DRYING)
+	var ids: Variant = _items   # outside the tick (tests, a placement): every record, as before
+	# In the tick: only the fires, the lights and the forge stations from the tick's lists (Lane A e65ee48e: this walk of all 26,000-31,000
+	# records took 33-52 ms each vitals tick and as much again in the goals hints). Each record is checked again below, as the full walk did.
+	if not _tick_lists_off and not _tick_index_kept.is_empty() and _tick_index_kept.has("warm") and int(_tick_index_kept["upto"]) <= _next_id:
+		_tick_sort_new()
+		var seen: Dictionary = {}
 
-	for id in _items:
+		for list in ["fires", "lit", "warm"]:
+			for id in _tick_index_kept[list]:
+				if _items.has(id):
+					seen[id] = true
+
+		var keys: Array = seen.keys()
+		keys.sort()   # id order, as the walk of _items
+		ids = keys
+
+	for id in ids:
 		var it: Dictionary = _items[id]
 
 		if it.has("fire") and fire_is_lit(int(it["fire"]["state"])):
@@ -36062,7 +36113,8 @@ func comfort_at(peer: int, force: bool = false) -> Dictionary:
 # skip runs it again in one-minute steps so the skipped hours really pass for them (night_skip_step).
 func _slow_tick(spent: float, t0: int, traps: bool = true) -> void:
 	_tick_ids = _tick_index()
-	_rot(spent)
+	_slow_mark("tick-index", t0)
+	_rot(spent, true)
 	_slow_mark("rot", t0)
 	_melt_snowballs()   # at most once in 10 s
 	_fires(spent)
