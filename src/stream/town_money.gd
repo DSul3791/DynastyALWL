@@ -61,3 +61,65 @@ static func by_worth(town, lot: Array) -> Array:
 
 	keyed.sort_custom(func(a, b): return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
 	return keyed.map(func(e): return e[2])
+
+
+# --- Lane A money check (thread "Stop the town running out of money", MONEY_MODEL.md section 6): log lines for the vendor round and lines
+# for the admin town report. ---
+
+const TOOL_ENDS: Array = ["axe", "pickaxe", "knife", "hammer", "saw", "shovel", "hoe", "sickle", "scythe", "mace", "spear"]   # the town's sold tools and weapons
+
+
+# Tom passes a vendor on his round: one log line why, then the next vendor.
+static func skip(town, t: Dictionary, left: Array, why: String) -> void:
+	town._log(t, "Tom skips %s: %s" % [str(left[0]), why])
+	left.pop_front()
+
+
+# Tom at a vendor's stall: the vendor's town budget left (ServerTrade.town_budget, after any tools sold here) in the log, then the lot.
+static func sell_at(town, t: Dictionary, lot: Array, npc_id: String, who: String) -> void:
+	if town.trade != null and town.trade.has_method("town_budget"):
+		town._log(t, "%s at %s: town budget %d copper" % [who, npc_id, int(town.trade.town_budget(npc_id))])
+
+	town._sell_lot_to(t, lot, npc_id, who)
+
+
+# The admin town report's money lines: by day from Tom's book (t.book: day, kind, item, n, who, copper) the sales split into food (the larder
+# foods), tools (TOOL_ENDS), lumber and other, then the buys and cash-outs; the larder in portions against the foragers'
+# keep; today's yard goods taken by the stone tools crew (TownTools.hand).
+static func report(town, t: Dictionary) -> String:
+	var days: Dictionary = {}
+
+	for r in t.get("book", []):
+		var d: int = int(r[0])
+		var row: Dictionary = days.get(d, {"food": 0, "tools": 0, "lumber": 0, "other": 0, "buys": 0, "cash": 0})
+		var item: String = str(r[2])
+		var copper: int = int(r[5])
+
+		match str(r[1]):
+			"sale":
+				var part: String = "food" if town._larder_foods().has(item) else ("tools" if TOOL_ENDS.any(func(e): return item.ends_with(e)) else ("lumber" if item in ["lumber", "rough_plank", "hardwood_board"] else "other"))
+				row[part] = int(row[part]) + copper
+			"cash-out":
+				row["cash"] = int(row["cash"]) - copper
+			_:
+				row["buys"] = int(row["buys"]) - copper if copper < 0 else int(row["buys"])
+
+		days[d] = row
+
+	var out: String = ""
+
+	if not days.is_empty():
+		var keys: Array = days.keys()
+		keys.sort()
+		out += "\nMoney by day (Day | sales food | tools | lumber | other | buys and other costs | cash-outs): " + "; ".join(keys.map(func(d): return "%d | %d | %d | %d | %d | %d | %d" % [int(d) + 1, days[d]["food"], days[d]["tools"], days[d]["lumber"], days[d]["other"], days[d]["buys"], days[d]["cash"]]))
+
+	var fc: Dictionary = town.cfg.get("forage", {})
+	var keep: int = int(fc.get("meal_items", 4)) * (t.get("staff", []) as Array).size() * int(fc.get("full_days", 10))
+	var portions: int = larder_portions(town, t)
+	out += "\nLarder: %d portions (keep %d); foragers on food: %s" % [portions, keep, "no" if portions >= keep else "yes"]
+	var took: Dictionary = t.get("tools_yard", {})
+
+	if int(took.get("day", -1)) == town._day(town._now()) and not (took.get("goods", {}) as Dictionary).is_empty():
+		out += "\nThe tools crew took from the yard today: " + ", ".join((took["goods"] as Dictionary).keys().map(func(k): return "%d %s" % [int(took["goods"][k]), str(k)]))
+
+	return out
