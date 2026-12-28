@@ -34,6 +34,31 @@ class KeepItems:   # the next builds' goods (StoreMaster.build_keep): one bluepr
 		return {"needs": [["copper_ingot", 1]], "gives": 100} if item == "copper_nails" else {}
 
 
+class AheadItems:   # no yard, no crates: the town holds none of the goods
+	func town_item_id(_kind: int) -> String:
+		return ""
+
+	func crew_pile_count(_pile: int, _owner: String) -> int:
+		return 0
+
+	func crew_recipe(_item: String) -> Dictionary:
+		return {}
+
+
+class AheadTrade:   # Skritch with `stock` copper ore at 4 copper each
+	var stock: int = 10
+
+	func town_item_offers(item: String) -> Array:
+		return [["skritch", item, 4, 1]] if item == "copper_ore" and stock > 0 else []
+
+	func town_buy(_npc: String, _item: String, _copper: int, count: int) -> bool:
+		if stock < count:
+			return false
+
+		stock -= count
+		return true
+
+
 class CampItems:   # one camp stone pile (id 77, 100 stones at 5, 0, 7)
 	var piles: Dictionary = {77: 100}
 
@@ -252,8 +277,8 @@ func _init() -> void:
 	check(not EarlyMining.ready(town, em), "no yard yet: no early crew (their goods go to the yard)")
 
 	# The river bank first (Lane A 5b93b701: River Rd gave stone and flint, no ore): bank orders on a line square to River Rd's last leg,
-	# bank_back_m on the town side of the fresh water spot, out on both sides by turns, ahead of the River Rd pieces; River Rd from its river end.
-	town.cfg["early_mining"] = {"on": true, "miners": 2, "pieces": 40, "bank_pieces": 4, "bank_piece_m": 40.0, "bank_back_m": 10.0}
+	# through River Rd's dry end, out on both sides by turns, ahead of the River Rd pieces; River Rd from its river end.
+	town.cfg["early_mining"] = {"on": true, "miners": 2, "pieces": 40, "bank_pieces": 4, "bank_piece_m": 40.0}
 	var eb: Dictionary = {"id": "eb", "name": "Brook", "staff": [], "funds_copper": 0, "log": [], "hall": null, "x": 0.0, "z": 0.0, "works": [],
 		"places": {"fresh": [70.0, 0.0, 70.0]}, "roads": [{"to": "fresh", "name": "River Rd", "points": [[0.0, 0.0], [25.0, 0.0], [50.0, 0.0]]}],
 		"jobs": [{"id": "eb_yard1", "kind": "yard", "state": "done"}, {"id": "eb_mountain_1", "kind": "road", "lanes": [-1.0, 1.0], "state": "open", "after": [], "workers": []}]}
@@ -266,9 +291,9 @@ func _init() -> void:
 	var bank1: Dictionary = eb_jobs.get("eb_bankmine1", {})
 	var bank2: Dictionary = eb_jobs.get("eb_bankmine2", {})
 	var bank3: Dictionary = eb_jobs.get("eb_bankmine3", {})
-	check(not bank1.is_empty() and Vector2(float(bank1["a"][0]), float(bank1["a"][1])).is_equal_approx(Vector2(60.0, 0.0)) and Vector2(float(bank1["b"][0]), float(bank1["b"][1])).is_equal_approx(Vector2(60.0, 40.0))
-		and Vector2(float(bank2["b"][0]), float(bank2["b"][1])).is_equal_approx(Vector2(60.0, -40.0)) and Vector2(float(bank3["a"][0]), float(bank3["a"][1])).is_equal_approx(Vector2(60.0, 40.0)),
-		"the bank pieces run square to River Rd, 10 m on the town side of the water, out on both sides by turns (%s %s)" % [str(bank1.get("a")), str(bank1.get("b"))])
+	check(not bank1.is_empty() and Vector2(float(bank1["a"][0]), float(bank1["a"][1])).is_equal_approx(Vector2(50.0, 0.0)) and Vector2(float(bank1["b"][0]), float(bank1["b"][1])).is_equal_approx(Vector2(50.0, 40.0))
+		and Vector2(float(bank2["b"][0]), float(bank2["b"][1])).is_equal_approx(Vector2(50.0, -40.0)) and Vector2(float(bank3["a"][0]), float(bank3["a"][1])).is_equal_approx(Vector2(50.0, 40.0)),
+		"the bank pieces run square to River Rd through its dry end (Lane A 656d3011: a start in the river was never reached), out on both sides by turns (%s %s)" % [str(bank1.get("a")), str(bank1.get("b"))])
 	check(bool(bank1.get("early", false)) and (bank1["after"] as Array).has("eb_fresh_2") and (bank1["after"] as Array).has("eb_yard1") and not town._waits_for_roads(eb, bank1),
 		"a bank order is an early order after River Rd's last piece and the yard")
 	check(int(bank1["prio"]) < int(bank3["prio"]) and int(bank3["prio"]) < int(eb_jobs["eb_freshmine2"]["prio"]) and int(eb_jobs["eb_freshmine2"]["prio"]) < int(eb_jobs["eb_freshmine1"]["prio"]),
@@ -283,6 +308,59 @@ func _init() -> void:
 	eb3.erase("places")
 	eb3["jobs"] = (eb3["jobs"] as Array).filter(func(j): return not bool(j.get("early", false)))
 	check(EarlyMining.ready(town, eb3) and int(eb3["early_mining"].get("bank", -1)) == 0, "no fresh water spot: no bank orders, and it does not ask again")
+	var eb4: Dictionary = eb.duplicate(true)
+	eb4.erase("early_mining")
+	eb4["jobs"] = (eb4["jobs"] as Array).filter(func(j): return not bool(j.get("early", false)))
+	town.water_depth = func(v: Vector3) -> float: return 1.0 if v.x > 60.0 - v.z * 0.25 else 0.0   # the river bends toward the town further along the bank
+	EarlyMining.ready(town, eb4)
+	town.water_depth = Callable()
+	var bank3w: Dictionary = (eb4["jobs"] as Array).filter(func(j): return str(j["id"]) == "eb_bankmine3")[0]
+	check(Vector2(float(bank3w["a"][0]), float(bank3w["a"][1])).is_equal_approx(Vector2(50.0, 40.0)) and Vector2(float(bank3w["b"][0]), float(bank3w["b"][1])).is_equal_approx(Vector2(40.0, 80.0)),
+		"a piece end in the water moves back toward the town in 5 m steps to dry ground (review #3136) (%s)" % str(bank3w["b"]))
+
+	# Ore bought ahead (Lane A 8644956e: Tom walked to the stalls d4-d7 with 1,270-1,587 copper and bought nothing while the hall's lot was
+	# open): the ore for the ingots of the goods the builds keep, while Skritch has it, kept in t.store for the smith's order.
+	var items_was = town.items
+	var trade_was = town.trade
+	var keep_was: Variant = town.cfg.get("keep")
+	var parts_was: Dictionary = (town.cfg.get("part_recipes", {}) as Dictionary).duplicate(true)
+	town.items = AheadItems.new()
+	var skritch: AheadTrade = AheadTrade.new()
+	town.trade = skritch
+	town.cfg["part_recipes"]["copper_nails"] = {"needs": [["copper_ingot", 1]], "gives": 100}
+	town.cfg["keep"] = {"buy_ahead": ["copper_ore"], "ahead_days": 0}
+	var ba: Dictionary = {"id": "ba", "name": "Ashby", "staff": [], "log": [], "jobs": [], "works": ["smelter"], "funds_copper": 1000,
+		"build_keep": {"day": town._day(town._now()), "goods": {"copper_nails": 2000}}}
+	check(TownScript.StoreMaster.buy_ahead(town, ba) == 10 and int(ba["store"].get("copper_ore", 0)) == 10 and int(ba["funds_copper"]) == 960 and skritch.stock == 0,
+		"2,000 nails kept for the next builds: Tom buys the 10 copper ore Skritch has, ahead (%s, funds %d)" % [str(ba.get("store")), int(ba["funds_copper"])])
+	skritch.stock = 20
+	check(TownScript.StoreMaster.buy_ahead(town, ba) == 10 and int(ba["store"]["copper_ore"]) == 20 and skritch.stock == 10, "the next day: only the 10 more the 20 ingots need")
+	check(TownScript.StoreMaster.buy_ahead(town, ba) == 0, "the store holds the ore for every ingot: no more")
+	ba["store"] = {}
+	ba["jobs"] = [{"id": "ba_smith", "kind": "smith", "state": "open", "stock": {"copper_ore": 12}, "hold": {"copper_ore": 1}, "made": {"copper_ingot": 2}}]
+	skritch.stock = 20
+	check(TownScript.StoreMaster.buy_ahead(town, ba) == 5 and int(ba["store"]["copper_ore"]) == 5, "the smith's order holds 13 ore and 2 ingots: only 5 more (review #3136: no double buy)")
+	ba["jobs"] = []
+	ba["store"] = {}
+	skritch.stock = 20
+	var free_was: Array = (town.cfg.get("free_goods", []) as Array).duplicate()
+	town.cfg["free_goods"] = ["copper_ore"]   # the town makes the ingot from its own ore (_town_makes): Tom buys only buy_share
+	var share_n: int = ceili(20.0 * float(town.cfg.get("buy_share", 0.2)))
+	check(TownScript.StoreMaster.buy_ahead(town, ba) == share_n and int(ba["store"]["copper_ore"]) == share_n, "the town makes its own ingots: only buy_share of the ore ahead (%d)" % share_n)
+	town.cfg["free_goods"] = free_was
+	ba["store"] = {}
+	ba["funds_copper"] = 2
+	check(TownScript.StoreMaster.buy_ahead(town, ba) == 0 and int(ba["funds_copper"]) == 2, "no coin over the floor: no buy")
+	town.cfg["keep"] = {}
+	ba["funds_copper"] = 1000
+	check(TownScript.StoreMaster.buy_ahead(town, ba) == 0, "keep.buy_ahead empty (the code default): no buy ahead")
+	town.items = items_was
+	town.trade = trade_was
+	town.cfg["part_recipes"] = parts_was
+	town.cfg.erase("keep")
+
+	if keep_was != null:
+		town.cfg["keep"] = keep_was
 
 	# The Store Master walks the buy round on Tom's day off (Lane A 5b93b701: Tom off d5 and d6, nothing bought for the works).
 	var wr_day: int = town._day(town._now())
