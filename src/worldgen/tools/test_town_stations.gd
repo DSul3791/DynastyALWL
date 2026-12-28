@@ -70,4 +70,12 @@ func _init() -> void:
 	check(town._smith_makes(t, "bronze_ingot"), "the smelter stands by his forge: the smith makes bronze there")
 	t["works"] = []
 
+	# 5. Iron bands: the player recipe needs a brick forge (the Improved smithy); no camp vendor sells them. The smith makes them there.
+	t["works"] = ["blacksmith", "smelter", "workbench"]
+	check(TownStations.station_of(town, "iron_band") == "brick_forge" and town._build_make(t, job, "iron_band", 0) == 0 and not town._smith_makes(t, "iron_band"),
+		"iron bands: not at the stone forge, not at the site, before the Improved smithy")
+	t["works"] = ["blacksmith", "blacksmithy"]
+	check(town._smith_makes(t, "iron_band"), "the Improved smithy stands: the smith makes the bands at its brick forge")
+	t["works"] = []
+
 	quit(1 if failures > 0 else 0)
