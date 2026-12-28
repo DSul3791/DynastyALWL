@@ -3435,7 +3435,7 @@ func _smith_makes_list(t: Dictionary) -> Array:
 
 
 # The town's stations by the smithy, in the order Pax lays them (_place_beside).
-const STATIONS: Array = ["smelter", "workbench", "kiln", "blacksmithy", "improved_smelter", "drying_rack", "smoker", "butcher_fire", "butcher_pot"]   # the last four by the butcher's shop (T4b slice 2)
+const STATIONS: Array = ["smelter", "workbench", "carpenter_bench", "kiln", "blacksmithy", "improved_smelter", "drying_rack", "smoker", "butcher_fire", "butcher_pot"]   # the last four by the butcher's shop (T4b slice 2)
 const SMELTERS: Array = ["smelter", "improved_smelter"]
 
 

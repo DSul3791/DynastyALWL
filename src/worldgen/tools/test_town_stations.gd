@@ -41,11 +41,11 @@ func _init() -> void:
 	t["works"] = []
 
 	# 2. The workbench parts: made only once the town's Workbench stands (a station by the yard smithy).
-	for part in ["wooden_cart_wheel", "axle", "wooden_pin", "cobblestone", "cut_stone_block", "stone_shingle"]:
+	for part in ["wooden_pin", "cobblestone", "cut_stone_block", "stone_shingle"]:
 		check(TownStations.station_of(town, part) == "workbench" and town._build_make(t, job, part, 0) == 0, "%s: no workbench, none made at the site" % part)
 
 	t["works"] = ["blacksmith", "workbench"]
-	check(TownStations.ok(town, t, "wooden_pin") and TownStations.ok(town, t, "axle"), "the workbench stands: its parts may be made")
+	check(TownStations.ok(town, t, "wooden_pin") and not TownStations.ok(town, t, "axle"), "the workbench stands: its parts may be made, but no axle")
 	check(TownScript.STATIONS.has("workbench") and str(town.cfg["works"]["workbench"].get("near", "")) == "blacksmith" and int(town.cfg["works"]["workbench"].get("bp_n", 0)) == 33,
 		"Pax lays the Wooden - Workbench (blueprint 33) by the yard smithy, as the smelter")
 	t["works"] = []
@@ -77,5 +77,22 @@ func _init() -> void:
 	t["works"] = ["blacksmith", "blacksmithy"]
 	check(town._smith_makes(t, "iron_band"), "the Improved smithy stands: the smith makes the bands at its brick forge")
 	t["works"] = []
+
+	# 2b. Cart wheels and axles: a workbench of level 2 (recipes.json station_level 2), the Carpenter's bench (structures.json log_workbench).
+	for part in ["wooden_cart_wheel", "axle"]:
+		check(TownStations.station_of(town, part) == "log_workbench" and town._build_make(t, job, part, 0) == 0, "%s: no Carpenter's bench, none made at the site" % part)
+
+	t["works"] = ["blacksmith", "workbench", "carpenter_bench"]
+	check(TownStations.ok(town, t, "axle") and TownStations.ok(town, t, "wooden_cart_wheel") and TownStations.ok(town, t, "wooden_pin"), "the Carpenter's bench stands: wheels and axles too")
+	var cb: Dictionary = town.cfg["works"]["carpenter_bench"]
+	check(TownScript.STATIONS.has("carpenter_bench") and int(cb.get("bp_n", 0)) == 15 and str(cb.get("near", "")) == "blacksmith" and (cb.get("after_works", []) as Array).has("workbench"),
+		"Pax lays the Carpenter's bench (blueprint 15) by the yard smithy once the workbench stands")
+	t["works"] = []
+
+	# 6. The Improved smithy comes early (the handcart and wagon need its iron bands): by the yard smithy once it and the smelter stand.
+	var bs: Dictionary = town.cfg["works"]["blacksmithy"]
+	check(str(bs.get("near", "")) == "blacksmith" and bs.get("after_works", []) == ["blacksmith", "smelter"] and int(bs.get("upgrade_days", 0)) == 3
+		and int(town.cfg["build_crews"]["own_crew"].get("blacksmithy", 0)) >= 1 and int(town.cfg["build_crews"]["own_crew"].get("carpenter_bench", 0)) >= 1,
+		"the Improved smithy: by the yard smithy after it and the smelter, money check kept; it and the Carpenter's bench have their own hands")
 
 	quit(1 if failures > 0 else 0)

@@ -5,8 +5,8 @@ extends RefCounted
 # the town has that station (town.json part_station: part -> station). "sawyer": only the town's sawyers make it (town_boards.gd), never the
 # site. A part with no row is a hand recipe (mortar, twine, candles). Static funcs; `town` is the ServerTown node.
 
-# The works that serve each station (structures.json "station"; "fire" is a campfire: the town camp's fire or the kiln).
-const SERVES := {"workbench": ["workbench"], "forge": ["blacksmith"], "brick_forge": ["blacksmithy"], "smelter": ["smelter", "improved_smelter"], "kiln": ["kiln"]}
+# The works that serve each station (structures.json "station"; log_workbench: a level 2 workbench, the Carpenter's bench; "fire" is a campfire: the town camp's fire or the kiln).
+const SERVES := {"workbench": ["workbench", "carpenter_bench"], "log_workbench": ["carpenter_bench"], "forge": ["blacksmith"], "brick_forge": ["blacksmithy"], "smelter": ["smelter", "improved_smelter"], "kiln": ["kiln"]}
 
 
 # The station `item`'s player recipe needs, "" for none (town.json part_station).
