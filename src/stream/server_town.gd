@@ -853,7 +853,7 @@ func _grow_staff(t: Dictionary) -> void:
 		var job_role: String = _job_role(str(job.get("kind", "")))
 
 		if free.has(job_role) and not (gc.get("skip_kinds", []) as Array).has(str(job.get("kind", ""))) \
-				and _claimable(t, job) and not _waits_for_roads(t, job):
+				and _claimable(t, job) and not _waits_for_roads(t, job) and not bool(job.get("early", false)):   # early: the early mining crew stays at early_mining.miners
 			free[job_role] = int(free[job_role]) + 1
 
 	var was: Dictionary = t.get("free_orders", {})
@@ -1020,12 +1020,12 @@ func _hire_next(t: Dictionary, now: float) -> void:
 				hired = row
 				_log(t, "Tom hired %s as the Store Master" % str(row.get("name", "")))
 
-		if hired.is_empty() and _yard_done(t) and since_h >= float(gaps.get("miners", 1.0)) and not _mountain_road(t).is_empty() and _road_stage(t) in ["harvest", "town"]:   # review #3079: mining waits for the roads   # stage 5: the miners once the yard is ready for their goods (none without a road to the mountains)
+		if hired.is_empty() and _yard_done(t) and since_h >= float(gaps.get("miners", 1.0)) and not _mountain_road(t).is_empty() and (_road_stage(t) in ["harvest", "town"] or preload("res://src/stream/town_early_mining.gd").ready(self, t)):   # review #3079: mining waits for the roads, but an early crew (town_early_mining.gd, Dave 27 Dec 2026)   # stage 5: the miners once the yard is ready for their goods (none without a road to the mountains)
 			row = _hire_role(t, "miner")
 
 			while not row.is_empty():
 				hired = row
-				row = _hire_role(t, "miner")
+				row = _hire_role(t, "miner") if _road_stage(t) in ["harvest", "town"] or preload("res://src/stream/town_early_mining.gd").ready(self, t) else {}
 
 	if not hired.is_empty():
 		_dirty = true
@@ -1057,7 +1057,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		survey(t)
 		_dirty = true
 
-	if _has_role(t, "miner") and not t.has("mining") and t.has("roads") and not t.has("roads_todo"):
+	if _has_role(t, "miner") and not t.has("mining") and t.has("roads") and not t.has("roads_todo") and (not t.has("early_mining") or _road_stage(t) in ["harvest", "town"]):   # the early crew: Mountain Rd mining at the harvest
 		plan_mining(t)
 		_dirty = true
 
@@ -4955,7 +4955,7 @@ func _next_mining_area(t: Dictionary) -> void:
 	var area: int = int(t.get("mine_areas", 0))
 
 	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) == "mine":
+		if str(job.get("kind", "")) == "mine" and not bool(job.get("early", false)):   # the early crew's River Rd orders are no Mountain Rd area
 			if str(job["state"]) != "done":
 				return   # the area is not cleared yet
 
@@ -5575,7 +5575,7 @@ func _fetch_spot(t: Dictionary, job: Dictionary, item: String) -> Vector3:
 			if (item in ["lumber", "log"] or items.town_item_id(int(kind)) == item) and int(items.crew_pile_count(int(y["piles"].get(kind, -1)), str(t["id"]))) > 0:
 				return items.crew_item_pos(int(y["piles"][kind]))
 
-	return preload("res://src/stream/town_road_rocks.gd").heap_pos(self, t, job, item)   # last, the nearest roadside stone heap (INF none)
+	return items.crew_item_pos(int(t["camp_piles"][item])) if not _hand_gathered(job, item) and _camp_has(t, item) > 0 else preload("res://src/stream/town_road_rocks.gd").heap_pos(self, t, job, item)   # the camp's pile (as _build_take), last the nearest roadside stone heap (INF none)
 
 
 # A plan building's order moves to site row r ([id, x, z, height]).
@@ -5631,7 +5631,7 @@ func _build_take(t: Dictionary, job: Dictionary, item: String, want: int, depth:
 			if got > 0:
 				return got
 
-	var heap_got: int = preload("res://src/stream/town_road_rocks.gd").heap_take(self, t, item, want)   # then a roadside stone heap (review: stone for the hall and inn)
+	var heap_got: int = _camp_take(t, item, want) if not _hand_gathered(job, item) and _camp_has(t, item) > 0 else preload("res://src/stream/town_road_rocks.gd").heap_take(self, t, item, want)   # the camp's piles (Lane A da20ac34: 1,318 stone by the fire, the hall waited for 96), then a roadside stone heap
 
 	if heap_got > 0:
 		return heap_got
@@ -5773,10 +5773,10 @@ func _no_source(t: Dictionary, rows: Array, job: Dictionary = {}) -> String:
 		_raw_needs(str(row[0]), int(row[1]), raw, 0, t)
 
 		for item in raw:
-			if item in ["lumber", "log"] or str(item).begins_with("log_") or _gathered(job, item) or _yard_has(t, item) or _town_makes(t, item):
+			if item in ["lumber", "log"] or str(item).begins_with("log_") or _gathered(job, item) or (_yard_has(t, item) and not ((cfg.get("fit_later", []) as Array).has(item) and _yard_count(t, item) <= 0)) or _town_makes(t, item):
 				continue
 
-			if trade == null or not trade.town_item_stocked(item):
+			if trade == null or not trade.town_item_stocked(item) or (cfg.get("fit_later", []) as Array).has(item):   # fit_later (metal windows): left out until the town makes them; Tom never buys them (coordinator 27 Dec 2026)
 				return item
 
 	return ""
@@ -5819,7 +5819,7 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 			var stock: Dictionary = job.get("stock", {})
 			var left: int = int(raw[item]) - int(stock.get(item, 0)) - int(job.get("spare", {}).get(item, 0)) - int(job.get("load", {}).get(item, 0)) - _bench_size(job, item)   # load: carried, not yet put in
 
-			if item in ["lumber", "log"] or item.begins_with("log_") or _gathered(job, item) or left <= 0 or (str(job["kind"]) == "build" and _yard_has(t, item)):
+			if item in ["lumber", "log"] or item.begins_with("log_") or _gathered(job, item) or left <= 0 or (str(job["kind"]) == "build" and (_yard_has(t, item) or _camp_has(t, item) >= left)) or (cfg.get("fit_later", []) as Array).has(item):   # the camp's piles too (Lane A da20ac34)
 				continue   # the smith's ingots and fuel: bought even when the yard has a pile of that kind (it may be empty: ore ran short)
 
 			if _town_makes(t, item):   # made in town (Dave 20 Dec 2026): Tom buys only about buy_share of it, from outside sellers only (the traders; never the town's own stock)
@@ -8004,7 +8004,7 @@ func keeper_stock(npc_id: String) -> Dictionary:
 
 	for item in kinds:
 		if str(item) != "" and not out.has(str(item)):
-			out[str(item)] = maxi(_yard_count(t, str(item)) + _camp_has(t, str(item)) - maxi(_keep_ore(t, str(item)), floor_keep), 0)
+			out[str(item)] = maxi(_yard_count(t, str(item)) + _camp_has(t, str(item)) - maxi(maxi(_keep_ore(t, str(item)), StoreMaster.build_keep(self, t, str(item))), floor_keep), 0)
 
 	return out
 
@@ -8801,6 +8801,7 @@ func _tools_want(t: Dictionary, job: Dictionary) -> Dictionary:
 			else:
 				out[str(need[0])] = int(out.get(str(need[0]), 0)) + n
 
+	BuildOrder.sleigh_want(self, t, out)
 	return out
 
 
@@ -9578,7 +9579,7 @@ func _waits_for_roads(t: Dictionary, job: Dictionary) -> bool:
 	if (kind == "haul" and str(job.get("id", "")).ends_with("_haul")) or kind == "gather":
 		return stage in ["plan", "fresh", "mountain"] and not TownRoute.road_stuck(self, t, stage)   # after Mountain Rd (all hands on the road), or while no piece of it can be worked
 
-	if not (cfg.get("roads_first", []) as Array).has(kind) or bool(job.get("bridge", false)):
+	if not (cfg.get("roads_first", []) as Array).has(kind) or bool(job.get("bridge", false)) or bool(job.get("early", false)):   # early: the early mining crew's River Rd orders (town_early_mining.gd)
 		return false
 
 	if kind == "yard":
@@ -10801,13 +10802,13 @@ func _load_lot(t: Dictionary, kinds: Array, goods: bool, left: int) -> Array:
 
 		var at: Vector3 = _goods_spot(y, kinds.find(kind)) if goods else _pile_spot(y, kinds.find(kind))
 		var pile: int = items.crew_pile_find(int(piles.get(kind, -1)), at, int(kind), str(t["id"]))
-		var keep: int = _keep_ore(t, items.town_item_id(int(kind))) if goods else 0
+		var keep: int = maxi(_keep_ore(t, items.town_item_id(int(kind))), StoreMaster.build_keep(self, t, items.town_item_id(int(kind)))) if goods else 0   # and the next builds' goods (coordinator 27 Dec 2026)
 		var took: Array = items.crew_pile_take(pile, str(t["id"]), mini(left, items.crew_pile_count(pile, str(t["id"])) - keep)) if keep > 0 else items.crew_pile_take(pile, str(t["id"]), left)
 
 		if int(took[1]) <= 0:
 			continue
 
-		var offer: int = int(ceil(float(took[1]) * _sell_part(t)))
+		var offer: int = int(ceil(float(took[1]) * StoreMaster.sell_share(self, t, items.town_item_id(int(kind)), _sell_part(t)))) if goods else int(ceil(float(took[1]) * _sell_part(t)))   # over its keep, a build good or a food sells in full (coordinator 27 Dec 2026)
 
 		if offer < int(took[1]):   # the share he does not sell stays on the pile
 			_put_back(t, str(kind), int(took[0]), int(took[1]) - offer, goods)

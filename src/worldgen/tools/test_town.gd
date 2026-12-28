@@ -5105,6 +5105,7 @@ func _init() -> void:
 	scan_town.cfg.erase("startup")
 	scan_town.cfg.erase("forage")   # no food gatherer here: his handcart would take a placement try before the sawmill (_test_forage has his own checks)
 	scan_town.cfg["works"]["blacksmith"].erase("early")   # nor the day-2 yard smithy: it would take a placement try before the sawmill (_test_smithy_day2)
+	scan_town.cfg.erase("fit_later")   # the metal windows below are bought and made as before; fit_later: test_town_account
 	scan_town.plant("admin", Vector3(20000.0, 10.0, 5000.0))
 	var places: Dictionary = scan_town.scan_places(scan_town.towns[0])
 	check(places.has("sea") and absf(float(places["sea"][2]) - 410.0) <= 15.0, "the sea 400 m west (%s)" % str(places.get("sea")))
@@ -6938,6 +6939,18 @@ func _test_build_crews() -> void:
 	bt.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, bt)
 	check(not saw.has("crew_now") and not hall_lot.has("crew_now") and not yard.has("crew_now"), "before River Rd is done: no building crews")
+	check(TownScript.BuildOrder.works_of(bt, {"id": "bc_sawmill", "kind": "build"}) == "sawmill", "the sawmill site's build order is the sawmill's (Lane A 777b1b02: no works key, it never got a crew)")
+	var lot4: Dictionary = {"id": "bc_inn_lot0", "kind": "lot", "crew_now": true, "workers": ["a", "b", "c"]}
+	check(TownScript.BuildOrder.crew_wants(town, lot4) == (int(town.cfg.get("build_crews", {}).get("lot_crew", 2)) > 3), "a lot crew has build_crews.lot_crew hands (Lane A 777b1b02: the hall lot took d2-d6 with 2)")
+	var st: Dictionary = {"id": "sl", "jobs": [{"id": "sl_yard1", "kind": "yard", "state": "done"}], "yard": {"goods": [], "piles": {}}}
+	var sw: Dictionary = {}
+	TownScript.BuildOrder.sleigh_want(town, st, sw)
+	var hc: Dictionary = town.cfg.get("hauling", {})
+	check(hc.get("sleigh_goods", []).is_empty() or (int(sw.get("plant_fibre", 0)) > 0 and int(sw.get("stick", 0)) > 0), "no log sleigh yet: the morning crew also gathers its sticks and the fibre for its twine (Lane A 777b1b02) (%s)" % str(sw))
+	st["sleighs"] = int(hc.get("sleighs", 1))
+	sw = {}
+	TownScript.BuildOrder.sleigh_want(town, st, sw)
+	check(sw.is_empty(), "the sleigh made: nothing more for it")
 	var stag: bool = bool(town.cfg.get("stagger_days_off", false))
 	town.cfg["stagger_days_off"] = true
 	var wt: Dictionary = {"founded_s": 0.0}

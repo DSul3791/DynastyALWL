@@ -149,7 +149,8 @@ static func widen(town, job: Dictionary) -> bool:
 # order takes up to works.<w>.crew workers ahead of the roads, at crew_prio (after the centre paths and the camp, before River Rd at 100).
 static func crew_wants(town, job: Dictionary) -> bool:
 	if bool(job.get("crew_now", false)) and str(job.get("state", "")) != "done":   # a building crew (pick_crews): build_crew hands at the crew prio
-		return (job.get("workers", []) as Array).size() < int(town.cfg.get("build_crews", {}).get("crew", 2))
+		var bc: Dictionary = town.cfg.get("build_crews", {})
+		return (job.get("workers", []) as Array).size() < int(bc.get("lot_crew" if str(job.get("kind", "")) in ["lot", "yard"] else "crew", bc.get("crew", 2)))
 
 	if job.has("pad_of"):   # an early works' pad (yard_pad): after River Rd (_waits_for_roads) works.<w>.pad_crew hands (default 1) at the crew prio
 		return str(job.get("state", "")) != "done" and (job.get("workers", []) as Array).size() < int(town.cfg.get("works", {}).get(str(job["pad_of"]), {}).get("pad_crew", 1))
@@ -260,6 +261,24 @@ static func pick_crews(town, t: Dictionary) -> void:
 		j["crew_now"] = true
 
 
+# The morning crew also gathers what the log sleigh still waits for (hauling.sleigh_goods; Lane A 777b1b02: "the log sleigh waits for twine"
+# d4-d7: 8 twine is 24 plant fibre, the town had 10, and the gather orders wait for Mountain Rd). Adds to `out` (_tools_want: good -> count by
+# the fire): sticks as sticks, twine as its plant fibre; nothing once the town has its sleighs.
+static func sleigh_want(town, t: Dictionary, out: Dictionary) -> void:
+	var hc: Dictionary = town.cfg.get("hauling", {})
+
+	if int(t.get("sleighs", 0)) >= int(hc.get("sleighs", 1)) or not town._yard_done(t):
+		return   # the sleigh is made once the yard is ready (plan_carting); the first tools come first
+
+	for g in hc.get("sleigh_goods", []):
+		var item: String = str(g[0])
+		var short: int = int(g[1]) - town._town_has(t, item)
+
+		if short > 0:
+			var raw: String = "plant_fibre" if item == "twine" else item
+			out[raw] = int(out.get(raw, 0)) + short * (town._twine_fibre() if item == "twine" else 1)
+
+
 # A crew candidate's rank: the yard 0, the build_crews.first works 1, the rest 2.
 static func _crew_rank(t: Dictionary, job: Dictionary, first: Array) -> int:
 	return 0 if str(job.get("kind", "")) == "yard" else (1 if first.has(works_of(t, job)) else 2)
@@ -272,6 +291,9 @@ static func works_of(t: Dictionary, job: Dictionary) -> String:
 
 	var id: String = str(job.get("id", ""))
 	var head: String = str(t.get("id", "")) + "_"
+
+	if id == head + "sawmill":
+		return "sawmill"   # the sawmill site's build order (no works key; Lane A 777b1b02: it never got a crew)
 
 	if str(job.get("kind", "")) != "lot" or not id.begins_with(head) or id.rfind("_lot") < 0:
 		return ""
