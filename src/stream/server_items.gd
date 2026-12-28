@@ -444,8 +444,7 @@ var _spoil_in: float = 0.0          # real seconds since the last spoilage step
 var _spoil_ground_ids: Array = []   # the ground pass of the last spoilage step, still to do (_spoil_ground_slice; Lane A e65ee48e: 59-170 ms in one tick)
 var _spoil_ground_at: int = 0       # next index in _spoil_ground_ids
 var _spoil_ground_units: Callable   # that step's units by place and position
-var _spoil_ground_step: int = 0     # ids done each quarter second (a step's pass ends in about SPOIL_GROUND_SLICES ticks)
-const SPOIL_GROUND_SLICES := 20
+const SPOIL_GROUND_S := 5.0          # a step's ground pass is spread over this many real seconds (a quarter-second tick does a 20th; a long tick all)
 var _wood_in: float = 0.0           # real seconds since the last wet-wood step (_wood_tick)
 var _wood_acc: float = 0.0          # unspent fraction of a drying unit (a tenth of a game hour)
 var _spoil_acc: Dictionary = {}     # place class -> unspent fraction of an age unit
@@ -18946,12 +18945,11 @@ func _repair_text(costs: Array) -> String:
 
 
 # Stumps rot away after 168 game days (the game clock only runs while the server does).
-# slice: the quarter-second tick spreads each minute's walk over about ROT_SLICES ticks (Lane A e65ee48e: one walk of 26,000-31,000 records
+# slice: the tick spreads each minute's walk over ROT_WALK_S real seconds (Lane A e65ee48e: one walk of 26,000-31,000 records
 # took 37-60 ms, and 159-506 ms with stumps rotting away and seeding). A direct call (tests) walks them all at once, as before.
-const ROT_SLICES := 40
+const ROT_WALK_S := 10.0   # each minute's walk is spread over this many real seconds (a quarter-second tick does a 40th; a long tick, as a test's 61 s, all)
 var _rot_ids: Array = []   # the walk still to do
 var _rot_at: int = 0
-var _rot_step: int = -1
 var _rot_now_s: float = 0.0
 
 
@@ -18969,7 +18967,7 @@ func _rot(delta: float, slice: bool = false) -> void:
 
 	if _rot_in > 0.0 or not game_seconds.is_valid():
 		if slice:
-			_rot_walk(_rot_step)
+			_rot_walk(ceili(float(_rot_ids.size()) * delta / ROT_WALK_S))
 
 		return
 
@@ -18980,8 +18978,7 @@ func _rot(delta: float, slice: bool = false) -> void:
 	rot_removed = 0
 	_rot_ids = _items.keys()
 	_rot_at = 0
-	_rot_step = ceili(float(_rot_ids.size()) / float(ROT_SLICES)) if slice else -1
-	_rot_walk(_rot_step)
+	_rot_walk(ceili(float(_rot_ids.size()) * delta / ROT_WALK_S) if slice else -1)
 	var stale: Array = []
 	var now_ms: int = SimTime.msec()
 
@@ -28374,10 +28371,10 @@ func _lit_rows() -> Array:
 	_heat_cache_rows = []
 	_work_heat_cache_rows = []
 	var smithies: Array = _warmth_cfg.get("dry_heat_stations", [])   # forge stations with no fire to light: they always count as heat (R-SURV-DRYING)
-	var ids: Variant = _items   # outside the tick (tests, a placement): every record, as before
+	var ids: Variant = _items   # a direct call (warmth_target, station_near, drying; tests that put records in by hand): every record, as before
 	# In the tick: only the fires, the lights and the forge stations from the tick's lists (Lane A e65ee48e: this walk of all 26,000-31,000
 	# records took 33-52 ms each vitals tick and as much again in the goals hints). Each record is checked again below, as the full walk did.
-	if not _tick_lists_off and not _tick_index_kept.is_empty() and _tick_index_kept.has("warm") and int(_tick_index_kept["upto"]) <= _next_id:
+	if (_in_vitals or _lit_scope) and not _tick_lists_off and not _tick_index_kept.is_empty() and _tick_index_kept.has("warm") and int(_tick_index_kept["upto"]) <= _next_id:
 		_tick_sort_new()
 		var seen: Dictionary = {}
 
@@ -29115,7 +29112,7 @@ func _spoil_inventory(inv, units: int) -> bool:
 	return changed
 
 
-# slice: the quarter-second tick spreads the ground pass of each step over about SPOIL_GROUND_SLICES ticks (each item still ages once a step,
+# slice: the tick spreads the ground pass of each step over SPOIL_GROUND_S real seconds (each item still ages once a step,
 # by that step's units). A direct call (tests, tools) does the whole pass at once, as before.
 func _spoil_tick(spent: float, slice: bool = false) -> void:
 	var cfg: Dictionary = table.spoilage()
@@ -29128,7 +29125,7 @@ func _spoil_tick(spent: float, slice: bool = false) -> void:
 
 	if _spoil_in < every:
 		if slice:
-			_spoil_ground_slice(_spoil_ground_step)
+			_spoil_ground_slice(ceili(float(_spoil_ground_ids.size()) * spent / SPOIL_GROUND_S))
 
 		return
 
@@ -29248,8 +29245,7 @@ func _spoil_tick(spent: float, slice: bool = false) -> void:
 	_spoil_ground_ids = _items.keys()
 	_spoil_ground_at = 0
 	_spoil_ground_units = units_at
-	_spoil_ground_step = ceili(float(_spoil_ground_ids.size()) / float(SPOIL_GROUND_SLICES)) if slice else -1
-	_spoil_ground_slice(_spoil_ground_step)
+	_spoil_ground_slice(ceili(float(_spoil_ground_ids.size()) * spent / SPOIL_GROUND_S) if slice else -1)
 
 
 # The ground pass of a spoilage step: up to n more items (n < 0: all that are left). Items taken away since the step began are skipped; items
