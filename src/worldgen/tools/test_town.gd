@@ -813,9 +813,15 @@ func _test_gather() -> void:
 	fake.loose.clear()
 	job["phase"] = "gather"
 	job["trips"] = {}
-	town._find_frame = -1
-	town._tools_hand(t, rec, npc, job)
-	check(str(job["state"]) == "done", "no loose good left within gather_m: the order ends for the day, nothing comes from the air")
+	var looks: int = 0
+
+	while looks < 6 and str(job["state"]) != "done":
+		town._find_frame = -1
+		town._tools_hand(t, rec, npc, job)
+		looks += 1
+
+	check(str(job["state"]) == "done" and float(job.get("reach_m", 0.0)) == float(town.cfg["startup"].get("fuel_gather_m", 150.0)),
+		"no loose good left out to fuel_gather_m (the reach widens from gather_m, Lane B 7873c876): the order ends for the day, nothing comes from the air (%d looks)" % looks)
 	town.towns.erase(t)
 	clock = was_clock
 

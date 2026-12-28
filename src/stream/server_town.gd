@@ -8853,7 +8853,7 @@ func _tools_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictionar
 			job["phase"] = "make"   # a batch by the fire: to the benches
 			_dirty = true
 		else:
-			var trip_plan: Dictionary = _gather_hand(t, rec, npc, job, want)
+			var trip_plan: Dictionary = preload("res://src/stream/town_tools.gd").hand(self, t, rec, npc, job, want)   # the yard's spare goods first (Lane B 7873c876)
 
 			if not trip_plan.is_empty():
 				return trip_plan
