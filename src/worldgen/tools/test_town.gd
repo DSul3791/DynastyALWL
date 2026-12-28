@@ -6938,6 +6938,18 @@ func _test_build_crews() -> void:
 	bt.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, bt)
 	check(not saw.has("crew_now") and not hall_lot.has("crew_now") and not yard.has("crew_now"), "before River Rd is done: no building crews")
+	check(TownScript.BuildOrder.works_of(bt, {"id": "bc_sawmill", "kind": "build"}) == "sawmill", "the sawmill site's build order is the sawmill's (Lane A 777b1b02: no works key, it never got a crew)")
+	var lot4: Dictionary = {"id": "bc_inn_lot0", "kind": "lot", "crew_now": true, "workers": ["a", "b", "c"]}
+	check(TownScript.BuildOrder.crew_wants(town, lot4) == (int(town.cfg.get("build_crews", {}).get("lot_crew", 2)) > 3), "a lot crew has build_crews.lot_crew hands (Lane A 777b1b02: the hall lot took d2-d6 with 2)")
+	var st: Dictionary = {"id": "sl", "jobs": [{"id": "sl_yard1", "kind": "yard", "state": "done"}], "yard": {"goods": [], "piles": {}}}
+	var sw: Dictionary = {}
+	TownScript.BuildOrder.sleigh_want(town, st, sw)
+	var hc: Dictionary = town.cfg.get("hauling", {})
+	check(hc.get("sleigh_goods", []).is_empty() or (int(sw.get("plant_fibre", 0)) > 0 and int(sw.get("stick", 0)) > 0), "no log sleigh yet: the morning crew also gathers its sticks and the fibre for its twine (Lane A 777b1b02) (%s)" % str(sw))
+	st["sleighs"] = int(hc.get("sleighs", 1))
+	sw = {}
+	TownScript.BuildOrder.sleigh_want(town, st, sw)
+	check(sw.is_empty(), "the sleigh made: nothing more for it")
 	var stag: bool = bool(town.cfg.get("stagger_days_off", false))
 	town.cfg["stagger_days_off"] = true
 	var wt: Dictionary = {"founded_s": 0.0}

@@ -8801,6 +8801,7 @@ func _tools_want(t: Dictionary, job: Dictionary) -> Dictionary:
 			else:
 				out[str(need[0])] = int(out.get(str(need[0]), 0)) + n
 
+	BuildOrder.sleigh_want(self, t, out)
 	return out
 
 
