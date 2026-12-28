@@ -6999,6 +6999,11 @@ func _test_build_crews() -> void:
 	TownScript.BuildOrder.pick_crews(town, mt)
 	check(not (town.cfg.get("build_crews", {}).get("first", []) as Array).has("handcart") or bool(mt["jobs"][4].get("crew_now", false)),
 		"the sawmill stands: the handcart is next (Lane A 8644956e: its iron in stock, no hands)")
+	var mhall: Dictionary = {"id": "mt_town_hall_lot1", "kind": "lot", "i": 0, "prio": 425, "after": [], "workers": []}
+	mt["jobs"].append(mhall)
+	mt.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, mt)
+	check(bool(mhall.get("crew_now", false)) and not mt["jobs"][4].has("crew_now"), "the hall lot's crew comes before the handcart's, before the lot begins (Lane A 6bcd5350: no crew till d4, levelled d8)")
 
 	# The buyer (review #3135): Tom on his work day; on his day off the Store Master; both off: Pax.
 	var bt2: Dictionary = {"id": "by", "staff": ["by_tom", "by_keep", "by_pax"]}
