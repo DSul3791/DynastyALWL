@@ -7159,6 +7159,19 @@ func _test_build_crews() -> void:
 	m2.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, m2)
 	check(int(m2hall.get("crew_n", 0)) == 3, "and 2 softwood orders open: their 2 hands come from the hall's, Mountain Rd keeps 3 (%s)" % str(m2hall))
+	var m3saw: Dictionary = {"id": "m3_sawmill", "kind": "build", "prio": 438, "state": "open", "after": [], "workers": []}
+	var m3hall: Dictionary = {"id": "m3_town_hall_lot0", "kind": "lot", "i": 29, "prio": 425, "state": "open", "after": [], "workers": []}
+	var m3: Dictionary = {"id": "m3", "jobs": [{"id": "m3_mountain_1", "kind": "road", "lanes": [-1.0, 1.0], "state": "open", "after": [], "workers": []}, m3hall, m3saw], "log": [], "staff": [], "sea_go": true}
+
+	for k in 4:
+		m3["jobs"].append({"id": "m3_soft_log%d" % k, "kind": "log", "softwood": true, "state": "open", "after": [], "workers": []})
+
+	for k in 12:
+		town.staff["m3_w%d" % k] = {"id": "m3_w%d" % k, "town": "m3", "role": "worker"}
+		m3["staff"].append("m3_w%d" % k)
+
+	TownScript.BuildOrder.pick_crews(town, m3)
+	check(int(m3saw.get("crew_n", 0)) >= 1 and int(m3hall.get("crew_n", 0)) >= 1, "4 softwood orders take the budget: the sawmill and the begun hall lot keep 1 hand each (Lane A 37bcd57a: the hall lot stopped d4 at 29 of 156) (%s, %s)" % [str(m3saw), str(m3hall)])
 
 	# The buyer (review #3135): Tom on his work day; on his day off the Store Master; both off: Pax.
 	var bt2: Dictionary = {"id": "by", "staff": ["by_tom", "by_keep", "by_pax"]}

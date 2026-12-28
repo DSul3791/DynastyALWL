@@ -10331,8 +10331,11 @@ func work_spot(rec: Dictionary) -> Vector3:
 		if trip.has("carry"):
 			return _camp_pile_spot(t, str(trip["kind"]))   # back to the fire with his load
 
-		if not trip.is_empty():
+		if trip.has("pos"):
 			return Vector3(float(trip["pos"][0]), float(trip["pos"][1]), float(trip["pos"][2]))   # out to the stone, stick or plant
+
+		if not trip.is_empty():
+			return _goods_spot(t["yard"], _goods_slot(t["yard"], str(items.town_item_number(str(trip["kind"])))))   # a yard trip (town_tools.gd) has no pos (Lane A 37bcd57a: 122k SCRIPT ERRORs)
 
 		return _bench_seat(t, rec)   # each on his own bench seat (Dave 21 Dec 2026 picture: slots 0 and 3 stood on one spot, the names on top of each other)
 	elif int(job["row"]) < int(job["rows"]):
