@@ -123,3 +123,31 @@ static func report(town, t: Dictionary) -> String:
 		out += "\nThe tools crew took from the yard today: " + ", ".join((took["goods"] as Dictionary).keys().map(func(k): return "%d %s" % [int(took["goods"][k]), str(k)]))
 
 	return out
+
+
+# How many of n of `item` a tradesperson sells to the town at the full W (TownTrades.town_sell); the rest goes at trades.surplus_share
+# (Dave 22 Dec 2026: the trades sell whatever they have to the town). MONEY_MODEL.md s7, Lane A da20ac34 d8: the farmer sold 420 turnips
+# for 1,265 copper while the larder was full; the tanner's leather was paid at W with no limit.
+# - A larder food (F2): only the gap to its yard keep (ServerTown._keep_ore: forage.larder_keep, the winter_keep in the food store's
+#   seasons) and to the larder's need in portions for trades.food_buy_days of meals for the staff (forage.full_days in the food store's
+#   seasons, for the winter store). Farm food over the need is the town's sale stock, not a coin cost.
+# - A good in trades.goods_keep (F3: leather, straps): only the gap to its keep on the yard.
+# - Any other good: all of it.
+static func wants(town, t: Dictionary, item: String, n: int) -> int:
+	var tc: Dictionary = town.cfg.get("trades", {})
+	var keeps: Dictionary = tc.get("goods_keep", {"leather": 20, "leather_strap": int(town.cfg.get("tanner", {}).get("strap_keep", 10))})
+
+	if keeps.has(item):
+		return clampi(int(keeps[item]) - town._yard_count(t, item), 0, n)
+
+	if not town._larder_foods().has(item):
+		return n
+
+	var fc: Dictionary = town.cfg.get("forage", {})
+	var store: Dictionary = town.cfg.get("farm", {}).get("food_store", {})
+	var season: String = str(town.items._season_of(Vector3(float(t.get("x", 0.0)), 0.0, float(t.get("z", 0.0))))) if town.items != null and town.items.has_method("_season_of") else ""
+	var winter: bool = (store.get("seasons", []) as Array).has(season)   # the food store's seasons, as ServerTown._keep_ore
+	var days: int = int(fc.get("full_days", 10)) if winter else int(tc.get("food_buy_days", 3))
+	var gap: int = (int(fc.get("meal_items", 4)) * (t.get("staff", []) as Array).size() * days - larder_portions(town, t)) * portion(town, item)
+	var held: int = town._yard_count(t, item) + town._camp_has(t, item)
+	return clampi(mini(gap, town._keep_ore(t, item) - held), 0, n)
