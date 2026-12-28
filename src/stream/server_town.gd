@@ -650,7 +650,7 @@ func _ledger_said(t: Dictionary) -> String:
 		out += "\nTom's ledger, buildings (Name | Status | Steps): " + "; ".join((p["buildings"] as Array).map(func(r): return "%s | %s | %d of %d" % r))
 
 	out += "\nTom's ledger, staff (Name | Role | Order | Home | Account): " + "; ".join((p["staff"] as Array).map(func(r): return "%s | %s | %s | %s | %d" % r))
-	return out
+	return out + preload("res://src/stream/town_money.gd").report(self, t)   # money by day, larder portions, the tools crew's yard goods (Lane A money check)
 
 
 # The ledger keeps only its last pay.ledger_days days. Trimmed at every pay day, not only when an admin reads the report: the ledger grew
@@ -9443,11 +9443,11 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 		var at: Vector3 = _stall_of(str(left[0]))
 
 		if at == Vector3.INF:
-			left.pop_front()   # not at his stall now: the next
+			preload("res://src/stream/town_money.gd").skip(self, t, left, "away or not at his stall")   # not at his stall now: the next
 			continue
 
 		if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > float(sc.get("sell_reach_m", 1500.0)):
-			left.pop_front()   # no stall within reach of the town: never a walk across the world
+			preload("res://src/stream/town_money.gd").skip(self, t, left, "out of reach")   # no stall within reach of the town: never a walk across the world
 			continue
 
 		if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > near_m:
@@ -9484,7 +9484,7 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 			_log(t, "Tom sold %d %s to %s at %d, %d for %d copper; funds %d copper" % [int(got[0]), tool_id, str(left[0]), int(at.x), int(at.z), int(got[1]), int(t["funds_copper"])])
 
-		_sell_lot_to(t, lot, str(left[0]), str(rec.get("name", "Tom")))
+		preload("res://src/stream/town_money.gd").sell_at(self, t, lot, str(left[0]), str(rec.get("name", "Tom")))   # the vendor's town budget in the log, then the lot
 
 		if bool(walk.get("buy", false)):   # at the vendors' camp: the day's buys for the works and the horse (the sellers stand together)
 			walk["buy"] = false
