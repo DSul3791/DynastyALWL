@@ -1062,8 +1062,8 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		plan_mining(t)
 		_dirty = true
 
-	if t.has("carting") and not t.has("sawmill") and _has_role(t, "planner"):
-		t["sawmill"] = {"state": "seek"}   # stage 8: Pax looks for the sawmill's spot at the water
+	if (t.has("carting") or (not _fresh_road(t).is_empty() and BuildOrder.river_done(self, t))) and not t.has("sawmill") and _has_role(t, "planner"):
+		t["sawmill"] = {"state": "seek"}   # stage 8: Pax looks for the sawmill's spot at the water once River Rd is built (Lane A 37bcd57a: behind carting it was sought d4 12.3, stood d7)
 		_dirty = true
 
 	if str(t.get("sawmill", {}).get("state", "")) == "none" and _day(_now()) >= int(t["sawmill"].get("retry_day", 0)):
