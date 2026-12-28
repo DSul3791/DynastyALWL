@@ -50,4 +50,15 @@ func _init() -> void:
 		"Pax lays the Wooden - Workbench (blueprint 33) by the yard smithy, as the smelter")
 	t["works"] = []
 
+	# 3. Bricks and the farmer's clay pots: a campfire (the town camp's fire) or the kiln.
+	for part in ["brick", "clay_pot"]:
+		check(TownStations.station_of(town, part) == "fire" and not TownStations.ok(town, t, part) and town._build_make(t, job, part, 0) == 0, "%s: no fire yet, none made" % part)
+
+	t["camp"] = {"state": "built"}
+	check(TownStations.ok(town, t, "brick") and TownStations.ok(town, t, "clay_pot"), "the town camp stands: its fire bakes them")
+	t.erase("camp")
+	t["works"] = ["kiln"]
+	check(TownStations.ok(town, t, "brick"), "or the kiln")
+	t["works"] = []
+
 	quit(1 if failures > 0 else 0)
