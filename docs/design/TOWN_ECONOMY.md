@@ -218,7 +218,7 @@ Result: the plain Log value (4) already fits the chain. Species logs (24 to 48) 
 | Sales: 30 flint x 0.35 | +11 |
 | Margin | +37 (20%) |
 
-On the 2 days off in each week there are no wages and no sales. A week is 5 x 37 = 185 margin.
+Each worker has 2 days off in each week, with no wage on those days. The days off are staggered (R-NPC-TOWN-DAYS-OFF), so about 2 in 7 workers are off each day and the town sells every day. A week is still about 5 x 37 = 185 margin, because the wages and the output both fall to 5 of 7.
 
 ### Start funds
 
