@@ -5433,10 +5433,12 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 	var go: Dictionary = job.get("go", {})
 
 	if not go.is_empty():   # the builders stand at the pile or crate now (_at_work, work_spot): they take a load and walk back
+		var n_now: int = preload("res://src/stream/town_haul_kg.gd").take_n(self, job, go)   # by hand: one load for each builder at the pile
+		if n_now < 0: return false   # the rest of the crew is still on the way (job.go kept)
 		job.erase("go")
 		var took: int = 0
 
-		while took < int(go["n"]):   # a full load: several logs off the pile, as many goods as the carry allows
+		while took < n_now:   # a full load: several logs off the pile, as many goods as the carry allows
 			var src_now: Vector3 = _fetch_spot(t, job, str(go["item"]))
 
 			if src_now == Vector3.INF or Vector2(src_now.x - float(go["at"][0]), src_now.z - float(go["at"][2])).length() > 0.5:
@@ -5465,7 +5467,6 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 	for row in need["needs"]:
 		var item: String = str(row[0])
 		var want: int = mini(int(row[1]), int(sc.get("carry", 20)))   # what goes into this site now
-		var fetch_n: int = preload("res://src/stream/town_haul_kg.gd").fetch_n(self, job, supply, item, int(row[1]), sites_left, int(sc.get("carry", 20)))   # a trip's load by weight (store_master.by_kg): for the sites after this one too
 		var got: int = 0
 
 		if int(carried.get(item, 0)) > 0:
@@ -5475,7 +5476,7 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 			var src: Vector3 = _fetch_spot(t, job, item)
 
 			if src != Vector3.INF:
-				job["go"] = {"item": item, "n": fetch_n, "at": [src.x, src.y, src.z]}   # in person, as a player: walk to it, carry it back
+				job["go"] = preload("res://src/stream/town_haul_kg.gd").go(self, job, supply, item, int(row[1]), sites_left, int(sc.get("carry", 20)), src)   # in person, as a player: walk to it, carry it back; a load by weight for each builder (town_haul_kg.gd)
 				_dirty = true
 				return false
 
