@@ -448,3 +448,82 @@ static func ride_step(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> 
 		return {"work": false}   # seated: he rides on
 
 	return {"goal": goal, "mps": mps}
+
+
+# Rider runs, part 2: who rides (plan 3.4.11). Called on a staff member's plan answer `out` (ServerTown.plan, before the commute gait).
+# A walker on a long walk (more than ride_min_m left) gets on when the wagon is within board_m of him and the wagon's next stop (its drop-off
+# site out, the yard home) is within ride_near_m of his walk's end. A rider gets off once the wagon is within alight_m of his walk's end, or
+# once it starts to pull away from it (alight_m past its nearest). The carter and the guards on a watched trip do not ride. Shortcut: the
+# wagon does not wait for riders (plan 3.4.11 (a) and (c): it leaves with the crew on board first); a rider takes the trip it makes.
+static func ride(town, t: Dictionary, rec: Dictionary, npc: Dictionary, out: Dictionary) -> void:
+	if _c(town).is_empty() or rec.is_empty() or str(rec.get("role", "")) in ["carter", "guard"]:
+		return
+
+	if rec.has("ride"):
+		var to: Vector2 = Vector2(float(rec.get("ride_to", [0.0, 0.0])[0]), float(rec.get("ride_to", [0.0, 0.0])[1]))
+		var p: Array = t.get("wagon", {}).get("pos", [])
+		var gap: float = to.distance_to(Vector2(float(p[0]), float(p[2]))) if p.size() >= 3 else 0.0
+		var best: float = minf(float(rec.get("ride_best", gap)), gap)
+		rec["ride_best"] = best
+
+		if p.size() < 3 or gap <= float(_c(town).get("alight_m", 20.0)) or gap > best + float(_c(town).get("alight_m", 20.0)):
+			alight(town, t, rec)
+			rec.erase("ride_to")
+			rec.erase("ride_best")
+			return   # off: he walks the rest
+
+		var step: Dictionary = ride_step(town, t, rec, npc)
+
+		if not step.is_empty():
+			out.clear()
+			out.merge(step)
+			out["lead"] = true   # the wagon's pace, not the commute gait (town_logistics.commute)
+
+		return
+
+	if not out.has("goal") or not t.get("wagon", {}).has("pos") or bool(out.get("upstairs", false)) or out.has("floor_y"):
+		return
+
+	var end: Vector2 = _walk_end(town, rec, out["goal"])
+	var me: Vector2 = Vector2(npc["pos"].x, npc["pos"].z)
+	var job: Dictionary = wagon_job(t)
+	var stop: Vector2 = wagon_stop(town, t, job)
+	var p: Array = t["wagon"]["pos"]
+
+	if me.distance_to(end) <= float(_c(town).get("ride_min_m", 150.0)) or stop == Vector2.INF or stop.distance_to(end) > float(_c(town).get("ride_near_m", 60.0)):
+		return
+
+	if me.distance_to(Vector2(float(p[0]), float(p[2]))) > float(_c(town).get("board_m", 20.0)) or bool(job.get("full", false)) and t.has("caravan"):
+		return
+
+	if board(town, t, rec):
+		rec["ride_to"] = [snappedf(end.x, 0.1), snappedf(end.y, 0.1)]
+		town._log(t, "%s rides the wagon" % str(rec.get("name", rec["id"])))
+		var step: Dictionary = ride_step(town, t, rec, npc)
+
+		if not step.is_empty():
+			out.clear()
+			out.merge(step)
+			out["lead"] = true
+
+
+# Where the wagon order goes next: the yard (full) or its drop-off site; Vector2.INF none.
+static func wagon_stop(town, t: Dictionary, job: Dictionary) -> Vector2:
+	if job.is_empty():
+		return Vector2.INF
+
+	if bool(job.get("full", false)) and t.get("yard") is Dictionary:
+		return town._yard_unload_spot(t["yard"])
+
+	var d: Dictionary = town._drop_of(t, int(job.get("site", 0)))
+	return Vector2(float(d["x"]), float(d["z"])) if not d.is_empty() else Vector2.INF
+
+
+# The end of a walk: the road way's end when the goal is its next point (ServerTown._via_road), else the goal.
+static func _walk_end(town, rec: Dictionary, goal: Vector3) -> Vector2:
+	var way: Dictionary = town._ways.get(str(rec.get("id", "")), {})
+
+	if not way.is_empty() and not (way["pts"] as Array).is_empty() and (way["pts"][0] as Vector2).distance_to(Vector2(goal.x, goal.z)) < 0.01:
+		return way["to"]
+
+	return Vector2(goal.x, goal.z)

@@ -259,6 +259,49 @@ func _init() -> void:
 	rjob["state"] = "done"
 	check(Run.ride_step(town, t, rs[0], {"pos": Vector3(0, 0, 0)}).is_empty() and not rs[0].has("ride"), "the wagon order is gone: he gets off")
 	t["jobs"].erase(rjob)
+
+	# 4f. Rider runs, part 2 (L2f): who gets on, and off.
+	var ojob: Dictionary = {"id": "wr_wagon2", "kind": "wagon", "state": "working", "workers": ["wr_c"], "after": [], "cargo": {}, "site": 1}
+	t["jobs"].append(ojob)
+	t["wagon"] = {"pos": [10.0, 0.0, 0.0]}
+	var mr: Dictionary = {"id": "wr_m1", "town": "wr", "role": "miner", "name": "Bram"}
+	var o: Dictionary = {"goal": Vector3(505, 0, 5), "mps": 1.6}
+	Run.ride(town, t, mr, {"pos": Vector3(0, 0, 0)}, o)
+	check(mr.has("ride") and o.has("goal") and (o["goal"] as Vector3).distance_to(Vector3(10, 0, 0)) < 1.01 and bool(o.get("lead", false)), "a miner off to work by drop-off site 1, the wagon 10 m from him going there: he gets on (%s)" % str(o))
+	check(is_equal_approx(Run.load_kg(town, ojob), 70.0), "his 70 kg count in the wagon's load")
+	t["wagon"]["pos"] = [300.0, 0.0, 0.0]
+	o = {"goal": Vector3(505, 0, 5), "mps": 1.6}
+	Run.ride(town, t, mr, {"pos": Vector3(299, 0, 0)}, o)
+	check(mr.has("ride") and not o.has("goal"), "on his seat on the way: he rides on")
+	t["wagon"]["pos"] = [490.0, 0.0, 0.0]
+	o = {"goal": Vector3(505, 0, 5), "mps": 1.6}
+	Run.ride(town, t, mr, {"pos": Vector3(489, 0, 0)}, o)
+	check(not mr.has("ride") and is_equal_approx(float(o["mps"]), 1.6) and (ojob["riders"] as Array).is_empty(), "within 20 m of his work: he gets off and walks the rest")
+	t["wagon"]["pos"] = [10.0, 0.0, 0.0]
+	var near: Dictionary = {"id": "wr_m2", "town": "wr", "role": "miner"}
+	o = {"goal": Vector3(100, 0, 0), "mps": 1.6}
+	Run.ride(town, t, near, {"pos": Vector3(0, 0, 0)}, o)
+	check(not near.has("ride"), "a 100 m walk: he walks")
+	o = {"goal": Vector3(-505, 0, 0), "mps": 1.6}
+	Run.ride(town, t, near, {"pos": Vector3(0, 0, 0)}, o)
+	check(not near.has("ride"), "the wagon goes another way: he walks")
+	o = {"goal": Vector3(505, 0, 5), "mps": 1.6}
+	Run.ride(town, t, near, {"pos": Vector3(-30, 0, 0)}, o)
+	check(not near.has("ride"), "the wagon 40 m off: he does not run after it")
+	o = {"goal": Vector3(505, 0, 5), "mps": 1.6}
+	Run.ride(town, t, {"id": "wr_c", "town": "wr", "role": "carter"}, {"pos": Vector3(0, 0, 0)}, o)
+	check(not o.has("lead"), "the carter leads it; he does not ride")
+	Run.ride(town, t, near, {"pos": Vector3(0, 0, 0)}, o)
+	t["wagon"]["pos"] = [200.0, 0.0, 0.0]
+	ojob["full"] = true   # it turned for home past him: he gets off once it pulls away
+	o = {"goal": Vector3(505, 0, 5), "mps": 1.6}
+	Run.ride(town, t, near, {"pos": Vector3(199, 0, 0)}, o)
+	t["wagon"]["pos"] = [150.0, 0.0, 0.0]
+	Run.ride(town, t, near, {"pos": Vector3(199, 0, 0)}, o)
+	t["wagon"]["pos"] = [100.0, 0.0, 0.0]
+	Run.ride(town, t, near, {"pos": Vector3(149, 0, 0)}, o)
+	check(not near.has("ride"), "the wagon pulls away from his work (20 m past its nearest): he gets off")
+	t["jobs"].erase(ojob)
 	t.erase("wagon")
 
 	# 5. No wagon_run block: as before.
