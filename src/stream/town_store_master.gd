@@ -291,3 +291,68 @@ static func sell_share(town, t: Dictionary, item: String, part: float) -> float:
 static func walks_round(town, t: Dictionary, rec: Dictionary) -> bool:
 	return preload("res://src/stream/town_week.gd").buyer(town, t, rec)   # one buyer path (coordinator 28 Dec 2026): town_week.buyer
 
+
+
+# Ore bought ahead for the next builds (Lane A 8644956e: Tom walked to the stalls on d4, d6 and d7 with 1,270 to 1,587 copper and bought
+# nothing, because no open order was short; the hall's lot was still open, and its 20,496 copper nails need about 205 copper ore that
+# Skritch sells at 4 a day). On his buy round, after the works' buys: for the ores in keep.buy_ahead, the ore for the ingots of every good
+# the builds keep (build_keep) that the yard does not hold, less the yard's ore and what Tom holds (t.store). He keeps
+# growth.spend_floor of keep.ahead_days. The ore waits in t.store: the smith's order takes it first (ServerTown._buy_for_builds).
+static func buy_ahead(town, t: Dictionary) -> int:
+	var kc: Dictionary = town.cfg.get("keep", {})
+	var ores: Array = kc.get("buy_ahead", [])
+	var bought: int = 0
+
+	if ores.is_empty() or town.trade == null or town.items == null:
+		return 0
+
+	build_keep(town, t, "")
+	var goods: Dictionary = (t.get("build_keep", {}) as Dictionary).get("goods", {})
+	var ingots: Dictionary = {}
+
+	for item in goods:
+		town._part_ingots(t, str(item), int(goods[item]) - town._yard_count(t, str(item)), ingots, 0)
+
+	var store: Dictionary = t.get("store", {})
+	var floor_c: int = town.growth.spend_floor(t, int(kc.get("ahead_days", 5)))
+
+	for ingot in ingots:
+		var sm: Dictionary = town._smelt_cfg(t, str(ingot))
+		var ore: String = str(sm.get("ore", ""))
+
+		if ore == "" or not ores.has(ore):
+			continue
+
+		var want: int = (int(ingots[ingot]) - town._yard_count(t, str(ingot))) * maxi(int(sm.get("per", 1)), 1) - town._yard_count(t, ore) - int(store.get(ore, 0))
+		var got: int = 0
+
+		for _n in 50:
+			if want <= 0:
+				break
+
+			var took: bool = false
+
+			for offer in town._outside_first(town.trade.town_item_offers(ore)):
+				if int(offer[2]) > int(t.get("funds_copper", 0)) - floor_c or not bool(town.trade.town_buy(str(offer[0]), ore, int(offer[2]), int(offer[3]))):
+					continue
+
+				t["funds_copper"] = int(t["funds_copper"]) - int(offer[2])
+				town._book(t, "buy", ore, int(offer[3]), str(offer[0]), -int(offer[2]))
+				store[ore] = int(store.get(ore, 0)) + int(offer[3])
+				want -= int(offer[3])
+				got += int(offer[3])
+				took = true
+				break
+
+			if not took:
+				break
+
+		if got > 0:
+			t["store"] = store
+			bought += got
+			town._log(t, "Tom bought %d %s ahead for the next builds' %s; funds %d copper" % [got, ore, str(ingot).replace("_", " ") + "s", int(t["funds_copper"])])
+
+	if bought > 0:
+		town._dirty = true
+
+	return bought

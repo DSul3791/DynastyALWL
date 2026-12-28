@@ -34,6 +34,31 @@ class KeepItems:   # the next builds' goods (StoreMaster.build_keep): one bluepr
 		return {"needs": [["copper_ingot", 1]], "gives": 100} if item == "copper_nails" else {}
 
 
+class AheadItems:   # no yard, no crates: the town holds none of the goods
+	func town_item_id(_kind: int) -> String:
+		return ""
+
+	func crew_pile_count(_pile: int, _owner: String) -> int:
+		return 0
+
+	func crew_recipe(_item: String) -> Dictionary:
+		return {}
+
+
+class AheadTrade:   # Skritch with `stock` copper ore at 4 copper each
+	var stock: int = 10
+
+	func town_item_offers(item: String) -> Array:
+		return [["skritch", item, 4, 1]] if item == "copper_ore" and stock > 0 else []
+
+	func town_buy(_npc: String, _item: String, _copper: int, count: int) -> bool:
+		if stock < count:
+			return false
+
+		stock -= count
+		return true
+
+
 class CampItems:   # one camp stone pile (id 77, 100 stones at 5, 0, 7)
 	var piles: Dictionary = {77: 100}
 
@@ -283,6 +308,38 @@ func _init() -> void:
 	eb3.erase("places")
 	eb3["jobs"] = (eb3["jobs"] as Array).filter(func(j): return not bool(j.get("early", false)))
 	check(EarlyMining.ready(town, eb3) and int(eb3["early_mining"].get("bank", -1)) == 0, "no fresh water spot: no bank orders, and it does not ask again")
+
+	# Ore bought ahead (Lane A 8644956e: Tom walked to the stalls d4-d7 with 1,270-1,587 copper and bought nothing while the hall's lot was
+	# open): the ore for the ingots of the goods the builds keep, while Skritch has it, kept in t.store for the smith's order.
+	var items_was = town.items
+	var trade_was = town.trade
+	var keep_was: Variant = town.cfg.get("keep")
+	var parts_was: Dictionary = (town.cfg.get("part_recipes", {}) as Dictionary).duplicate(true)
+	town.items = AheadItems.new()
+	var skritch: AheadTrade = AheadTrade.new()
+	town.trade = skritch
+	town.cfg["part_recipes"]["copper_nails"] = {"needs": [["copper_ingot", 1]], "gives": 100}
+	town.cfg["keep"] = {"buy_ahead": ["copper_ore"], "ahead_days": 0}
+	var ba: Dictionary = {"id": "ba", "name": "Ashby", "staff": [], "log": [], "jobs": [], "works": ["smelter"], "funds_copper": 1000,
+		"build_keep": {"day": town._day(town._now()), "goods": {"copper_nails": 2000}}}
+	check(TownScript.StoreMaster.buy_ahead(town, ba) == 10 and int(ba["store"].get("copper_ore", 0)) == 10 and int(ba["funds_copper"]) == 960 and skritch.stock == 0,
+		"2,000 nails kept for the next builds: Tom buys the 10 copper ore Skritch has, ahead (%s, funds %d)" % [str(ba.get("store")), int(ba["funds_copper"])])
+	skritch.stock = 20
+	check(TownScript.StoreMaster.buy_ahead(town, ba) == 10 and int(ba["store"]["copper_ore"]) == 20 and skritch.stock == 10, "the next day: only the 10 more the 20 ingots need")
+	check(TownScript.StoreMaster.buy_ahead(town, ba) == 0, "the store holds the ore for every ingot: no more")
+	ba["store"] = {}
+	ba["funds_copper"] = 2
+	check(TownScript.StoreMaster.buy_ahead(town, ba) == 0 and int(ba["funds_copper"]) == 2, "no coin over the floor: no buy")
+	town.cfg["keep"] = {}
+	ba["funds_copper"] = 1000
+	check(TownScript.StoreMaster.buy_ahead(town, ba) == 0, "keep.buy_ahead empty (the code default): no buy ahead")
+	town.items = items_was
+	town.trade = trade_was
+	town.cfg["part_recipes"] = parts_was
+	town.cfg.erase("keep")
+
+	if keep_was != null:
+		town.cfg["keep"] = keep_was
 
 	# The Store Master walks the buy round on Tom's day off (Lane A 5b93b701: Tom off d5 and d6, nothing bought for the works).
 	var wr_day: int = town._day(town._now())
