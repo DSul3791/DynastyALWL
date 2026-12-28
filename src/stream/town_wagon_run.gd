@@ -30,7 +30,7 @@ static func vehicle(town) -> Dictionary:
 	if _defs.is_empty():
 		var f := FileAccess.open(STRUCTURES, FileAccess.READ)
 		var got: Variant = JSON.parse_string(f.get_as_text()) if f != null else null
-		_defs = got if got is Dictionary else {}
+		_defs = got.get("structures", {}) if got is Dictionary else {}   # the rows sit under "structures" (Lane B 1b6d5df2: 1.6 from no row)
 
 	var bp: String = str(town.cfg.get("works", {}).get("wagon", {}).get("bp", "small_wagon"))
 	var row: Variant = _defs.get(bp, {})
@@ -301,8 +301,8 @@ static func supply_step(town, t: Dictionary, npc: Dictionary, job: Dictionary, c
 			return {}
 
 		var r: Dictionary = q.pop_front()
-		var bjob: Dictionary = _job_of(t, str(r["job"]))
-		var got: int = town._build_take(t, bjob, str(r["item"]), int(r["n"])) if not bjob.is_empty() and str(bjob.get("state", "")) != "done" else 0
+		var src_job: Dictionary = _job_of(t, str(r["job"]))
+		var got: int = town._build_take(t, src_job, str(r["item"]), int(r["n"])) if not src_job.is_empty() and str(src_job.get("state", "")) != "done" else 0
 		town._dirty = true
 
 		if got <= 0:
@@ -310,7 +310,7 @@ static func supply_step(town, t: Dictionary, npc: Dictionary, job: Dictionary, c
 
 		sup = {"job": str(r["job"]), "item": str(r["item"]), "n": got}
 		job["supplies"] = sup
-		town._log(t, "the carter loads %d %s for %s" % [got, str(r["item"]), str(bjob.get("name", "the building"))])
+		town._log(t, "the carter loads %d %s for %s" % [got, str(r["item"]), str(src_job.get("name", "the building"))])
 
 	var bjob: Dictionary = _job_of(t, str(sup["job"]))
 	var back: bool = bjob.is_empty() or str(bjob.get("state", "")) == "done"
@@ -461,12 +461,12 @@ static func ride(town, t: Dictionary, rec: Dictionary, npc: Dictionary, out: Dic
 
 	if rec.has("ride"):
 		var to: Vector2 = Vector2(float(rec.get("ride_to", [0.0, 0.0])[0]), float(rec.get("ride_to", [0.0, 0.0])[1]))
-		var p: Array = t.get("wagon", {}).get("pos", [])
-		var gap: float = to.distance_to(Vector2(float(p[0]), float(p[2]))) if p.size() >= 3 else 0.0
+		var wp: Array = t.get("wagon", {}).get("pos", [])
+		var gap: float = to.distance_to(Vector2(float(wp[0]), float(wp[2]))) if wp.size() >= 3 else 0.0
 		var best: float = minf(float(rec.get("ride_best", gap)), gap)
 		rec["ride_best"] = best
 
-		if p.size() < 3 or gap <= float(_c(town).get("alight_m", 20.0)) or gap > best + float(_c(town).get("alight_m", 20.0)):
+		if wp.size() < 3 or gap <= float(_c(town).get("alight_m", 20.0)) or gap > best + float(_c(town).get("alight_m", 20.0)):
 			alight(town, t, rec)
 			rec.erase("ride_to")
 			rec.erase("ride_best")
