@@ -17,12 +17,25 @@ extends RefCounted
 # t.rock_run {"v": 3, "ring", "k", "best", "n"} records the survey.
 
 
+static var _next_ms: int = 0   # real ms: the next probe (all towns share one budget)
+
+
 static func seek(town, t: Dictionary) -> bool:
 	var qc: Dictionary = town.cfg.get("quarry", {})
 	var places: Dictionary = t.get("places", {})
 
 	if qc.is_empty() or town.items == null or not town.items.has_method("crew_rock_field") or places.has("rock") or bool(t.get("rock_done", false)):
 		return true
+
+	# A probe lays a 32 m scatter cell (5-20 ms) or reads a line's water. Plan ticks come each plan_every_ms of sim time, so at --sim-speed 3 the
+	# survey ran 3 probes a real frame (Lane A e65ee48e d0: town_p99 20.85 ms, frame_p99 46 ms, the run fell back to x2). At most one probe
+	# each plan_every_ms of REAL time (SimTime: per-frame CPU budgets stay on the real clock); x1 play is unchanged; tests (0) are not held.
+	var now_ms: int = Time.get_ticks_msec()
+
+	if town.plan_every_ms > 0 and now_ms < _next_ms:
+		return false
+
+	_next_ms = now_ms + town.plan_every_ms
 
 	var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))
 	var run: Dictionary = t.get("rock_run", {})

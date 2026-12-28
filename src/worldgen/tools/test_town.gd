@@ -6359,6 +6359,16 @@ func _test_rock_seek() -> void:
 	var t5: Dictionary = {"id": "rk5", "name": "Bank Town", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {}}
 	ticks = _rock_run(town, t5)
 	check(absf(float(t5["places"].get("rock", [0.0, 0.0])[0]) - 140.0) < 0.1, "a pile on the camp side of a river is found from a probe in the water (review) (%s)" % str(t5["places"].get("rock", [])))
+	# Lane A e65ee48e (d0 at x3: 3 probes a real frame): with plan_every_ms set, one probe each plan_every_ms of real time.
+	var tg: Dictionary = {"id": "rkg", "name": "Gap Town", "x": 0.0, "z": 0.0, "jobs": [], "log": [], "staff": [], "places": {}}
+	ri.waits = 0
+	town.plan_every_ms = 60000
+	town._rock_seek(tg)
+	var k_first: int = int(tg.get("rock_run", {}).get("k", -1))
+	town._rock_seek(tg)
+	check(k_first == 1 and int(tg.get("rock_run", {}).get("k", -1)) == 1, "a second probe in the same real minute waits (k %d then %d)" % [k_first, int(tg.get("rock_run", {}).get("k", -1))])
+	town.plan_every_ms = 0
+	preload("res://src/stream/town_rock_seek.gd")._next_ms = 0
 	# Coordinator 28 Dec 2026: a probe that sees a wet-line pile and a dry-line pile behind it keeps the dry one; one pile's boulders are one try.
 	var seek = preload("res://src/stream/town_rock_seek.gd")
 	town.water_depth = func(p: Vector3): return 2.0 if p.z > 40.0 and p.z < 60.0 and p.x < 20.0 else 0.0   # a pond north of the camp
