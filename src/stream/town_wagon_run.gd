@@ -708,3 +708,12 @@ static func _haul_waits(town, t: Dictionary) -> bool:
 
 	var mr: Dictionary = town.cfg.get("works", {}).get("sawmill", {}).get("mill_run", {})
 	return not mr.is_empty() and int(t.get("sawmill", {}).get("lumber", 0)) >= int(mr.get("min_lumber", 60))
+
+
+# The carter of a parked wagon on a worker's order when there are goods to haul again: he puts it down (take_order then gives him his wagon).
+static func back_to_wagon(town, t: Dictionary, rec: Dictionary, job: Dictionary) -> bool:
+	if str(rec.get("role", "")) != "carter" or str(job.get("kind", "")) == "wagon" or not (job.get("workers", []) as Array).has(str(rec["id"])) or parked_carter(town, t, rec):
+		return false
+
+	town._put_down(t, job, str(rec["id"]), "his wagon has goods to haul again")
+	return true

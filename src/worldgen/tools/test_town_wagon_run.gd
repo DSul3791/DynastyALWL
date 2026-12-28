@@ -382,8 +382,13 @@ func _init() -> void:
 	t["wagon_supplies"] = [{"job": "x", "item": "lumber", "n": 10, "since": clock}]
 	check(not Run.parked_skip(town, t, ij) and not Run.parked_carter(town, t, crec), "supplies asked: the order is claimable again; he drives")
 	t.erase("wagon_supplies")
+	var road: Dictionary = {"id": "wr_road9", "kind": "build", "state": "working", "workers": ["wr_c"], "after": []}
+	t["jobs"].append(road)
+	check(not Run.back_to_wagon(town, t, crec, road), "parked: he stays on the worker's order")
 	t["drops"][0]["held"] = {"12": 20}
 	check(not Run.parked_skip(town, t, ij), "goods at a drop-off site: claimable again")
+	check(Run.back_to_wagon(town, t, crec, road) and (road["workers"] as Array).is_empty(), "and he puts the worker's order down for his wagon")
+	t["jobs"].erase(road)
 	Run.busy(ij)
 	check(not ij.has("parked") and not ij.has("idle_since"), "it fetches: no longer idle")
 	ij["cargo"] = {"12": 5}
