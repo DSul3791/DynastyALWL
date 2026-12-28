@@ -441,6 +441,11 @@ var _cold_level: Dictionary = {}    # peer -> 0 fine, 1 cold, 2 freezing (the me
 var _wet_wind: Dictionary = {}      # peer -> true while soaked in the wind (warmth_target; body_703 wet_wind_say_*), for the line that says why
 var _wet_wind_told: Dictionary = {}   # peer -> true once that line was said this cold spell (cleared when warm again)
 var _spoil_in: float = 0.0          # real seconds since the last spoilage step
+var _spoil_ground_ids: Array = []   # the ground pass of the last spoilage step, still to do (_spoil_ground_slice; Lane A e65ee48e: 59-170 ms in one tick)
+var _spoil_ground_at: int = 0       # next index in _spoil_ground_ids
+var _spoil_ground_units: Callable   # that step's units by place and position
+var _spoil_ground_step: int = 0     # ids done each quarter second (a step's pass ends in about SPOIL_GROUND_SLICES ticks)
+const SPOIL_GROUND_SLICES := 20
 var _wood_in: float = 0.0           # real seconds since the last wet-wood step (_wood_tick)
 var _wood_acc: float = 0.0          # unspent fraction of a drying unit (a tenth of a game hour)
 var _spoil_acc: Dictionary = {}     # place class -> unspent fraction of an age unit
@@ -29059,7 +29064,9 @@ func _spoil_inventory(inv, units: int) -> bool:
 	return changed
 
 
-func _spoil_tick(spent: float) -> void:
+# slice: the quarter-second tick spreads the ground pass of each step over about SPOIL_GROUND_SLICES ticks (each item still ages once a step,
+# by that step's units). A direct call (tests, tools) does the whole pass at once, as before.
+func _spoil_tick(spent: float, slice: bool = false) -> void:
 	var cfg: Dictionary = table.spoilage()
 
 	if cfg.is_empty():
@@ -29069,7 +29076,12 @@ func _spoil_tick(spent: float) -> void:
 	var every: float = float(cfg.get("tick_s", 15))
 
 	if _spoil_in < every:
+		if slice:
+			_spoil_ground_slice(_spoil_ground_step)
+
 		return
+
+	_spoil_ground_slice(-1)   # the last step's pass ends before this step starts (a night skip's one-minute steps)
 
 	var steps: int = int(_spoil_in / every)
 	_spoil_in -= float(steps) * every
@@ -29182,18 +29194,32 @@ func _spoil_tick(spent: float) -> void:
 				_cold_of_uid.erase(uid)   # chests taken away
 
 	_slow_mark("spoil-chests", 0)
-	var rotten_n: int = table.number_of(str(cfg.get("rotten_item", "rotten_food")))
+	_spoil_ground_ids = _items.keys()
+	_spoil_ground_at = 0
+	_spoil_ground_units = units_at
+	_spoil_ground_step = ceili(float(_spoil_ground_ids.size()) / float(SPOIL_GROUND_SLICES)) if slice else -1
+	_spoil_ground_slice(_spoil_ground_step)
 
-	for id in _items:
-		var it: Dictionary = _items[id]
 
-		if it.has("struct") or it.has("fire") or it.has("tree") or it.has("boulder"):
+# The ground pass of a spoilage step: up to n more items (n < 0: all that are left). Items taken away since the step began are skipped; items
+# put down since then wait for the next step.
+func _spoil_ground_slice(n: int) -> void:
+	if _spoil_ground_at >= _spoil_ground_ids.size():
+		return
+
+	var stop: int = _spoil_ground_ids.size() if n < 0 else mini(_spoil_ground_at + n, _spoil_ground_ids.size())
+	var rotten_n: int = table.number_of(str(table.spoilage().get("rotten_item", "rotten_food")))
+
+	for k in range(_spoil_ground_at, stop):
+		var it: Dictionary = _items.get(_spoil_ground_ids[k], {})
+
+		if it.is_empty() or it.has("struct") or it.has("fire") or it.has("tree") or it.has("boulder"):
 			continue
 
 		if not (it.get("inst", {}) as Dictionary).has("bag") and table.shelf_units(int(it["number"])) <= 0:
 			continue   # nothing on it ages: no season look (Lane A #2750: this loop took 93-127 ms every 15 s with the town's piles and scatter)
 
-		var ground_units: int = units_at.call("ground", it["pos"])
+		var ground_units: int = _spoil_ground_units.call("ground", it["pos"])
 
 		if ground_units <= 0:
 			continue
@@ -29216,6 +29242,13 @@ func _spoil_tick(spent: float) -> void:
 			it["number"] = rotten_n
 			it["wear"] = 0
 			it.erase("inst")
+
+	_spoil_ground_at = stop
+
+	if _spoil_ground_at >= _spoil_ground_ids.size():
+		_spoil_ground_ids = []
+		_spoil_ground_at = 0
+		_spoil_ground_units = Callable()
 
 
 # --- Death and remains (Dave: DESIGN_IDEAS.md 6.1; data/items/death.json) ---
@@ -36066,7 +36099,7 @@ func _slow_tick(spent: float, t0: int, traps: bool = true) -> void:
 	_slow_mark("fish", t0)
 	_remains_tick(spent)
 	_slow_mark("remains", t0)
-	_spoil_tick(spent)
+	_spoil_tick(spent, true)
 	_slow_mark("spoil-ground", t0)
 	_wood_tick(spent)
 	_slow_mark("wet-wood", t0)
