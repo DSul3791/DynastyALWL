@@ -63,15 +63,18 @@ func _init() -> void:
 	check(TownSoftwood.log_ok({"kind": "log"}, "oak") and TownSoftwood.log_ok({"softwood": true}, "spruce") and not TownSoftwood.log_ok({"softwood": true}, "oak"),
 		"a road log order fells any tree; a softwood spoke only softwood")
 
-	check(TownSoftwood.morning(town, t) == 0 and _soft_jobs(t).is_empty(), "the yard not done: no spoke")
-	yard1["state"] = "done"
+	t["yard"].erase("half_l")
+	check(TownSoftwood.morning(town, t) == 0 and _soft_jobs(t).is_empty(), "the yard not laid out: no spoke")
+	t["yard"]["half_l"] = 20.0   # laid out, not yet levelled (yard1 open): the spokes may start (Lane A 37bcd57a)
 	check(town._road_stage(t) == "mountain" and TownSoftwood.short(town, t) == 600, "River Rd done, Mountain Rd open; the builds lack 600 lumber (%d)" % TownSoftwood.short(town, t))
 	check(TownSoftwood.morning(town, t) == 2, "two spokes open")
 	var soft: Array = _soft_jobs(t)
 	var s1: Dictionary = soft[0] if soft.size() > 0 else {}
 	var s2: Dictionary = soft[1] if soft.size() > 1 else {}
 	check(str(s1.get("id", "")) == "sw_soft_log1" and str(s1.get("kind", "")) == "log" and int(s1.get("prio", 0)) == 45 and bool(s1.get("early", false))
-		and s1.get("after", []) == ["sw_yard1"] and str(s1.get("state", "")) == "open", "spoke 1: a log order at prio 45, early, after the yard only (%s)" % str(s1))
+		and (s1.get("after", []) as Array).is_empty() and str(s1.get("state", "")) == "open", "spoke 1: a log order at prio 45, early, waiting for nothing; the yard still being levelled (%s)" % str(s1))
+	check(TownSoftwood.hourly(town, t) and not TownSoftwood.hourly(town, t), "the plan tick looks once a game hour")
+	yard1["state"] = "done"
 	check(is_equal_approx(float(s1["a"][0]), 0.0) and is_equal_approx(float(s1["a"][1]), 60.0) and is_equal_approx(float(s1["b"][0]), 0.0) and is_equal_approx(float(s1["b"][1]), 210.0),
 		"spoke 1 runs 150 m from the yard, away from the town (%s to %s)" % [str(s1.get("a")), str(s1.get("b"))])
 	check(not s2.is_empty() and absf(Vector2(float(s2["b"][0]), float(s2["b"][1])).distance_to(Vector2(0.0, 60.0)) - 150.0) < 0.5 and float(s2["b"][0]) < -1.0,

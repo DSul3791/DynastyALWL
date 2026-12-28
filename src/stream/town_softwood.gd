@@ -8,7 +8,7 @@ extends RefCounted
 # softwood log on the yard's log piles, Pax keeps softwood.open softwood log orders open: one a spoke from the yard out along a heading,
 # softwood.spoke_m long (ring 1; ring 2 and 3 go on past it). The order is a normal log order (town_logger.gd, the worker's own axe) that
 # fells only softwood (log_ok), skips the roads hold ("early", as the early mining crew) and gets the town sleigh's haul order (_add_carts, or plan_carting once).
-# Static, no state of its own: t.softwood {"heads", "next", "n", "none"} records the plan. Numbers are thread picks (town.json softwood).
+# Static, no state of its own: t.softwood {"heads", "next", "n", "none", "look_h"} records the plan. Numbers are thread picks (town.json softwood).
 
 const SPECIES_PATH := "res://data/items/wood_species.json"
 const StoreMaster := preload("res://src/stream/town_store_master.gd")
@@ -63,11 +63,26 @@ static func short(town, t: Dictionary) -> int:
 
 
 # The morning look (ServerTown._routines). How many spokes it opened.
+# Each game hour from the plan tick (ServerTown, after the harvest's orders): morning() once an hour, so a spoke opens the hour River Rd is
+# done or the lumber falls short, not the next morning (Lane A 37bcd57a). True when it looked.
+static func hourly(town, t: Dictionary) -> bool:
+	var hour: int = floori(town._now() / 3600.0)
+	var sw: Dictionary = t.get("softwood", {})
+
+	if int(sw.get("look_h", -1)) == hour:
+		return false
+
+	sw["look_h"] = hour
+	t["softwood"] = sw
+	morning(town, t)
+	return true
+
+
 static func morning(town, t: Dictionary) -> int:
 	var sc: Dictionary = _cfg(town)
 
-	if not bool(sc.get("on", false)) or not t.has("yard") or not town._yard_done(t) or not BuildOrder.river_done(town, t):
-		return 0
+	if not bool(sc.get("on", false)) or not (t.get("yard", {}) as Dictionary).has("half_l") or not BuildOrder.river_done(town, t):
+		return 0   # the yard laid out, not yet levelled (Lane A 37bcd57a: the yard levelled d3 10.01, the first spoke d4 05.89, the sawyers idle from d2 13.33)
 
 	var open: int = 0
 
@@ -143,7 +158,7 @@ static func _spoke(town, t: Dictionary, lack: int) -> bool:
 	var n: int = int(sw.get("n", 0)) + 1
 	var job: Dictionary = {"id": "%s_soft_log%d" % [t["id"], n], "kind": "log", "name": "softwood logging %d" % n,
 		"a": [snappedf(a.x, 0.1), snappedf(a.y, 0.1)], "b": [snappedf(b.x, 0.1), snappedf(b.y, 0.1)], "n": 2, "prio": int(sc.get("prio", 45)),
-		"after": ["%s_yard1" % t["id"]], "felled": 0, "empty": 0, "piles": {}, "pile_order": [], "softwood": true, "early": true}
+		"after": [], "felled": 0, "empty": 0, "piles": {}, "pile_order": [], "softwood": true, "early": true}
 	t["jobs"].append(job)
 	town._order_ready(job)
 

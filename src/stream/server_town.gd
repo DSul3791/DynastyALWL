@@ -1221,7 +1221,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	_trades_move_in(t)
 	_miners_switch(t)
 	growth.plan_streets(t)   # Pax: one more side street when the free house lots run low (town_growth.gd)
-	preload("res://src/stream/town_harvest_orders.gd").tick(self, t)   # the harvest's orders, once it can start (town_harvest_orders.gd)
+	preload("res://src/stream/town_harvest_orders.gd").tick(self, t); preload("res://src/stream/town_softwood.gd").hourly(self, t)   # the harvest's orders, once it can start (town_harvest_orders.gd); Pax's softwood spokes each hour
 	if _yard_done(t) and t.get("jobs", []).filter(func(j): return str(j.get("kind", "")) == "log").size() > int(t.get("carted_n", 0)):
 		plan_carting(t)   # review #3143: each new log order gets its haul (a softwood spoke set carting before the harvest's road logging)
 		_dirty = true
