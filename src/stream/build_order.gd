@@ -160,7 +160,13 @@ static func crew_wants(town, job: Dictionary) -> bool:
 
 # The prio a worker picks a free order by: crew_prio for an early works short of its crew, else the order's own.
 static func take_prio(town, job: Dictionary) -> int:
-	return int(town.cfg.get("works", {}).get(str(job.get("pad_of", job.get("works", ""))), {}).get("crew_prio", 50)) if crew_wants(town, job) else int(job.get("prio", 0))
+	if not crew_wants(town, job):
+		return int(job.get("prio", 0))
+
+	if bool(job.get("bridge", false)):
+		return int(town.cfg.get("build_crews", {}).get("bridge_prio", 60))   # after the building crews: the road's hands go to its bridge (Lane A 656d3011: the hall lot's crew left it at 211 of 227 for the bridge)
+
+	return int(town.cfg.get("works", {}).get(str(job.get("pad_of", job.get("works", ""))), {}).get("crew_prio", 50))
 
 
 # An early works laid in the yard (_place_in_yard; or one with box_m) gets its pad after its build (Lane A d823b135: the pad first took the
@@ -316,9 +322,10 @@ static func _job_state(t: Dictionary, id: String) -> String:
 	return ""
 
 
-# A crew candidate's rank: the yard 0, the build_crews.first works by their place in it (1, 2, ...), the rest after them.
+# A crew candidate's rank: the yard and a lot already begun 0 (a started lot keeps its crew till done: Lane A 656d3011), the build_crews.first
+# works by their place in it (1, 2, ...), the rest after them.
 static func _crew_rank(t: Dictionary, job: Dictionary, first: Array) -> int:
-	return 0 if str(job.get("kind", "")) == "yard" else (first.find(works_of(t, job)) + 1 if first.has(works_of(t, job)) else first.size() + 1)
+	return 0 if str(job.get("kind", "")) == "yard" or (str(job.get("kind", "")) == "lot" and int(job.get("i", 0)) > 0) else (first.find(works_of(t, job)) + 1 if first.has(works_of(t, job)) else first.size() + 1)
 
 
 # The works an order is for: its works key, else a lot order's id "<town>_<works>_lot<k>" (TownLots.level_lot); "" none.
