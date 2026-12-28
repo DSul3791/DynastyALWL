@@ -6989,6 +6989,7 @@ func _test_build_crews() -> void:
 	for k in ["by_tom", "by_keep", "by_pax"]:
 		town.staff.erase(k)
 
+	check((town.cfg.get("fit_later", []) as Array).has("metal_window"), "town.json: metal windows are fitted later, Tom never buys them (coordinator 27 Dec 2026; review #3137)")
 	check(TownScript.BuildOrder.works_of(bt, {"id": "bc_sawmill", "kind": "build"}) == "sawmill", "the sawmill site's build order is the sawmill's (Lane A 777b1b02: no works key, it never got a crew)")
 	var lot4: Dictionary = {"id": "bc_inn_lot0", "kind": "lot", "crew_now": true, "workers": ["a", "b", "c"]}
 	check(TownScript.BuildOrder.crew_wants(town, lot4) == (int(town.cfg.get("build_crews", {}).get("lot_crew", 2)) > 3), "a lot crew has build_crews.lot_crew hands (Lane A 777b1b02: the hall lot took d2-d6 with 2)")
