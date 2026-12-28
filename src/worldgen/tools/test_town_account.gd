@@ -334,12 +334,13 @@ func _init() -> void:
 	check(town._no_source(t, [["metal_window", 1]]) == "", "the Improved smithy makes metal windows: the left-out window sites have a source again")
 	town.trade = null
 
-	# The town pays the full price for a farmer's food only up to forage.full_days of meals (Lane A da20ac34: 420 turnips for 1,265 copper on day 8).
+	# The town pays the full price for a farmer's food only to the larder's need for trades.food_buy_days in portions and the food's keep
+	# (Lane A da20ac34: 420 turnips for 1,265 copper on day 8; MONEY_MODEL.md s7 F2); leather only to its keep (F3).
 	town.cfg["forage"] = forage_cfg   # erased above for the larder check
 	var fw: Dictionary = {"id": "fw", "staff": ["a", "b"], "log": [], "jobs": []}
-	var fneed: int = int(town.cfg["forage"].get("meal_items", 4)) * 2 * int(town.cfg["forage"].get("full_days", 10))
-	check(TownScript.TownTrades.town_wants(town, fw, "turnip", 5000) == fneed and TownScript.TownTrades.town_wants(town, fw, "turnip", 3) == 3 and TownScript.TownTrades.town_wants(town, fw, "worm", 5000) == 5000,
-		"an empty larder buys %d turnips of 5,000 (2 staff); a good that is no larder food is bought in full" % fneed)
+	var fneed: int = mini(int(town.cfg["forage"].get("meal_items", 4)) * 2 * int(town.cfg.get("trades", {}).get("food_buy_days", 3)) * preload("res://src/stream/town_money.gd").portion(town, "turnip"), town._keep_ore(fw, "turnip"))
+	check(TownScript.TownTrades.town_wants(town, fw, "turnip", 5000) == fneed and TownScript.TownTrades.town_wants(town, fw, "turnip", 3) == mini(3, fneed) and TownScript.TownTrades.town_wants(town, fw, "worm", 5000) == 5000
+		and TownScript.TownTrades.town_wants(town, fw, "leather", 50) == 20, "an empty larder buys %d turnips of 5,000 (2 staff); leather to its keep of 20; a good that is no larder food is bought in full" % fneed)
 
 	# The early mining crew (Dave 27 Dec 2026: "a mining crew can start anytime ... before the mountain road is finished"): with the yard done
 	# and Mountain Rd still open, Tom may hire early_mining.miners miners and Pax plans one mine order a River Rd piece, once.
