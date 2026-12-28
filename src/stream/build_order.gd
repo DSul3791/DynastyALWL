@@ -290,7 +290,7 @@ static func pick_crews(town, t: Dictionary) -> void:
 	for j in cands.slice(0, n):
 		var lot_size: int = int(bc.get("lot_crew_after_saw", bc.get("lot_crew", 4))) if saw_up else int(bc.get("lot_crew", 4))
 		var size: int = lot_size if str(j.get("kind", "")) in ["lot", "yard"] else int(bc.get("crew", 2))
-		var take: int = mini(size, budget)
+		var take: int = mini(size, budget) if j != cands[0] else clampi(budget, 1, size)   # the first crew keeps 1 hand (coordinator 28 Dec 2026, Lane B bbf70579: road_share 0.67 left it none)
 
 		if take <= 0:
 			break
