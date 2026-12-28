@@ -29,6 +29,40 @@ class FakeItems:
 		next_id += 1
 		return {"id": next_id, "y": 0.0}
 
+	var piles: Dictionary = {}   # id -> {"n", "pos", "num"}
+
+	func crew_pile_goods(pile_id: int, at: Vector3, number: int, count: int, _town: String) -> int:
+		if piles.has(pile_id):
+			piles[pile_id]["n"] = int(piles[pile_id]["n"]) + count
+			return pile_id
+
+		next_id += 1
+		piles[next_id] = {"n": count, "pos": at, "num": number}
+		return next_id
+
+	func crew_pile_count(pile_id: int, _town: String) -> int:
+		return int(piles.get(pile_id, {}).get("n", 0))
+
+	func crew_pile_take(pile_id: int, _town: String, most: int) -> Array:
+		if not piles.has(pile_id) or most <= 0:
+			return [0, 0]
+
+		var n: int = mini(int(piles[pile_id]["n"]), most)
+		piles[pile_id]["n"] = int(piles[pile_id]["n"]) - n
+		return [int(piles[pile_id]["num"]), n]
+
+	func crew_item_pos(id: int) -> Vector3:
+		return piles.get(id, {}).get("pos", Vector3.INF)
+
+	func crew_item_kg(_item: String) -> float:
+		return 0.5
+
+	func town_item_number(item: String) -> int:
+		return 7 if item == "carrot" else 8
+
+	func town_item_id(number: int) -> String:
+		return "carrot" if number == 7 else "stone"
+
 
 func check(ok: bool, what: String) -> void:
 	print(("ok   " if ok else "FAIL ") + what)
@@ -158,6 +192,68 @@ func _init() -> void:
 	t2.erase("road_camps")
 	Camp.plan(town, t2)
 	check(not t2.has("road_camps") and (t2["jobs"] as Array).size() == 1 and fake.calls.size() == calls_n + 5, "no road_camp block in town.json: nothing laid")
+
+	# 6. L1c: camp food (fetched by a camp worker on his own time, eaten with one meal charge).
+	town.cfg["road_camp"] = {"drop_m": 300.0, "back_m": 9.0, "pair_gap_m": 16.0, "lean_to_m": 5.0, "bed_back_m": 0.8, "ground_m": 2.5, "most_pairs": 6, "prio": 300,
+		"order_days": 2, "carry_kg": 20.0, "take_m": 2.0, "food_m": 3.0}
+	town.cfg["forage"]["meal_items"] = 4
+	var t3: Dictionary = {"id": "fe", "name": "Cray", "staff": ["fe_a", "fe_b"], "log": [], "jobs": [{"id": "fe_drop1", "kind": "drop", "state": "done", "workers": [], "after": []}],
+		"drops": [{"id": 1, "x": 0.0, "z": 0.0, "far": 0.0, "r": 12.0}]}
+	town.towns.append(t3)
+	town.staff["fe_a"] = {"id": "fe_a", "town": "fe", "name": "Ada", "role": "worker", "camp_at": [5.0, 0.0]}
+	town.staff["fe_b"] = {"id": "fe_b", "town": "fe", "name": "Bo", "role": "worker", "camp_at": [6.0, 0.0]}
+	Camp.plan(town, t3)
+	var fa: Dictionary = town.staff["fe_a"]
+	check(str(fa.get("camp_fetch", {}).get("stage", "")) == "out" and not town.staff["fe_b"].has("camp_fetch"), "no food at the camp (under 2 days x 2 workers x 4): one worker is sent to fetch")
+	check(not Camp.camp_eat(town, t3, fa), "no camp food: the meal charge uses the town larder, as before")
+	var carrots: int = fake.crew_pile_goods(-1, Vector3(-200, 0, 0), 7, 50, "fe")
+	t3["camp_piles"] = {"carrot": carrots}
+	var fn: Dictionary = {"id": "fe_a", "pos": Vector3(21, 0, 0)}
+	var go: Dictionary = Camp.fetch_plan(town, t3, fa, fn)
+	check(go.has("goal") and _near(go["goal"], Vector2(-200, 0)), "he walks to the town's food pile (%s)" % str(go))
+	fn["pos"] = Vector3(-200, 0, 0)
+	Camp.fetch_plan(town, t3, fa, fn)
+	check(str(fa.get("camp_fetch", {}).get("stage", "")) == "back" and int(fa["camp_fetch"].get("n", 0)) == 40 and fake.crew_pile_count(carrots, "fe") == 10, "at the pile he takes 20 kg: 40 carrots of 0.5 kg (%s)" % str(fa.get("camp_fetch", {})))
+	go = Camp.fetch_plan(town, t3, fa, fn)
+	var fs: Vector3 = Camp.food_spot(town, t3, 1, "carrot")
+	check(go.has("goal") and _near(go["goal"], Vector2(fs.x, fs.z)) and _near(fs, Vector2(24, 0)), "back to the camp's food spot, 3 m past the first fire (%s)" % str(fs))
+	fn["pos"] = fs
+	Camp.fetch_plan(town, t3, fa, fn)
+	var camp3: Dictionary = t3["road_camps"]["1"]
+	check(not fa.has("camp_fetch") and Camp.food_held(town, t3, camp3) == 40, "he piles the 40 carrots by the fire; the fetch is over")
+	check(Camp.camp_eat(town, t3, fa) and Camp.food_held(town, t3, camp3) == 36 and int(t3.get("camp_meals", 0)) == 1, "the day's meals off the camp's pile: 4 carrots")
+	Camp.plan(town, t3)
+	check(not fa.has("camp_fetch") and not town.staff["fe_b"].has("camp_fetch"), "36 carrots, over 2 days of meals (16): no fetch")
+	t3["road_camps"]["9"] = {"pairs": [], "food": {"carrot": fake.crew_pile_goods(-1, Vector3(-50, 0, 0), 7, 12, "fe")}}
+	fa["camp_fetch"] = {"stage": "out"}
+	go = Camp.fetch_plan(town, t3, fa, {"id": "fe_a", "pos": Vector3(21, 0, 0)})
+	check(go.has("goal") and _near(go["goal"], Vector2(-50, 0)), "an old camp with no crew: its food is fetched forward first (%s)" % str(go))
+	t3["road_camps"].erase("9")
+	fake.piles[carrots]["n"] = 0
+	fa["camp_fetch"] = {"stage": "out"}
+	Camp.fetch_plan(town, t3, fa, {"id": "fe_a", "pos": Vector3(21, 0, 0)})
+	check(not fa.has("camp_fetch"), "no food anywhere: the fetch ends")
+	fa["camp_fetch"] = {"stage": "out"}
+	fa.erase("camp_drop")
+	check(Camp.fetch_plan(town, t3, fa, fn).is_empty() and not fa.has("camp_fetch"), "out of the camp before setting off: no fetch")
+	fa["camp_drop"] = 1
+
+	# 7. L1c: Pax lays a drop-off site for a camp with none near.
+	var t4: Dictionary = {"id": "fg", "name": "Dun", "staff": ["fg_a"], "log": [], "drops": [], "roads": [{"name": "Mountain Rd", "to": "mountain", "points": [[0.0, 0.0], [100.0, 0.0], [200.0, 0.0]]}],
+		"jobs": [{"id": "fg_mountain_1", "kind": "road", "state": "done", "workers": [], "after": []}, {"id": "fg_mountain_2", "kind": "road", "state": "open", "workers": [], "after": []}]}
+	town.towns.append(t4)
+	town.staff["fg_a"] = {"id": "fg_a", "town": "fg", "name": "Edd", "role": "worker", "camp_at": [190.0, 0.0]}
+	Camp.plan(town, t4)
+	check((t4["drops"] as Array).size() == 1 and int(t4["drops"][0].get("area", 0)) == 201 and t4.get("camp_drop_tries", {}).has("mountain:0"), "no site near: Pax lays one on the done road piece nearest the front (%s)" % str(t4.get("camp_drop_tries", {})))
+	check((t4["jobs"] as Array).any(func(j): return str(j.get("kind", "")) == "drop"), "its build order")
+	check(not town.staff["fg_a"].has("camp_drop"), "not made yet: he camps off his front (the old ring)")
+	Camp.plan(town, t4)
+	check((t4["drops"] as Array).size() == 1, "laid once a road piece")
+	town.staff["fg_a"]["camp_at"] = [700.0, 0.0]
+	t4["camp_drop_tries"] = {}
+	t4["drops"] = []
+	Camp.plan(town, t4)
+	check((t4["drops"] as Array).is_empty(), "no done road piece within 300 m of the front: no site")
 
 	print("test_town_front_camp: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)

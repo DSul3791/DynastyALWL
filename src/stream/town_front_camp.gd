@@ -12,8 +12,18 @@ extends RefCounted
 #   R-NPC-SAME-RULES); once both lean-tos stand, a second order lays a Straw - Bed in each.
 # - Off shift at the camp (ServerTown._front_camp): his bed in his lean-to; with no bed yet, his lean-to; with no lean-to yet, the ground by
 #   his fire. Meals by his fire.
-# Thread picks, open to Dave: the distances, the order's prio, at most road_camp.most_pairs pairs a site. Shortcut: no drop-off site is laid
-# for a camp (plan 3.3.1: Pax lays one by the last done road piece); the camp waits for a mining area's site (L1c with the camp moves).
+# Slice L1c (plan 3.3.1, 3.3.5-3.3.9):
+# - No done drop-off site within drop_m of a camp worker's front: Pax lays one (ServerTown._plan_drop, area 200 + n) on the done road piece
+#   nearest the front, at most one a road piece; the camp waits on the ground off his front until the workers make it.
+# - Camp food: piles by the first fire (one a food). The day's meal charge (ServerTown._account_day) takes forage.meal_items from them for a camp
+#   worker: one charge, as now. Empty: the town larder, as before (his pack, paid as now).
+# - Fill: at the shift's end, a camp under order_days of its crew's meals sends one worker to fetch: off shift (his own time) he walks to the
+#   larder pile with the most food (the old camp's food first, after a move), takes carry_kg of it, walks back and piles it by the fire.
+# - Moves: each shift's end puts each worker at the nearest done site to his front, so the camp follows the front; old fires, lean-tos and
+#   beds stay (halts), and an old camp's food is fetched forward first.
+# Thread picks, open to Dave: the distances, the order's prio, at most road_camp.most_pairs pairs a site, order_days, carry_kg.
+# Shortcuts: the food lies in piles, not a crate; the camp's food is not counted in the town larder (Tom's food buys); the handcart and the
+# wagon do not bring camp food yet (slice L2).
 
 
 static func _c(town) -> Dictionary:
@@ -36,6 +46,9 @@ static func plan(town, t: Dictionary) -> void:
 			continue
 
 		var d: Dictionary = _drop_near(town, t, rec) if rec.has("camp_at") else {}
+
+		if d.is_empty() and rec.has("camp_at"):
+			_drop_for_camp(town, t, rec)
 
 		if d.is_empty():
 			if rec.has("camp_drop"):
@@ -73,6 +86,7 @@ static func plan(town, t: Dictionary) -> void:
 
 		camps[key] = camp
 		town._dirty = true
+		_order_food(town, t, key, camp, crews[key])
 
 	if not camps.is_empty():
 		t["road_camps"] = camps
@@ -237,3 +251,208 @@ static func camp_spot(town, t: Dictionary, rec: Dictionary) -> Array:
 		spot = fire + row * (1.0 if side == 0 else -1.0) * float(_c(town).get("ground_m", 2.5))   # the ground by his fire (the first nights)
 
 	return [town._v3(spot), town._v3(fire)]
+
+
+# --- L1c: a drop-off site for a camp; camp food. ---
+
+# Pax lays a drop-off site for a camp worker's front with none near: on the done road piece whose end lies nearest the front, within drop_m.
+# Once a road piece (t.camp_drop_tries "road:k"): a piece with no level ground is not tried again.
+static func _drop_for_camp(town, t: Dictionary, rec: Dictionary) -> void:
+	var front: Vector2 = Vector2(float(rec["camp_at"][0]), float(rec["camp_at"][1]))
+	var tried: Dictionary = t.get("camp_drop_tries", {})
+	var best: Array = []
+	var best_d: float = float(_c(town).get("drop_m", 300.0))
+
+	for road in t.get("roads", []):
+		var pts: Array = road.get("points", [])
+
+		for k in range(pts.size() - 1):
+			var key: String = "%s:%d" % [str(road.get("to", "")), k]
+
+			if tried.has(key) or not town._done(t, "%s_%s_%d" % [t["id"], str(road.get("to", "")), k + 1]):
+				continue
+
+			var dist: float = front.distance_to(Vector2(float(pts[k + 1][0]), float(pts[k + 1][1])))
+
+			if dist <= best_d:
+				best_d = dist
+				best = [road, k, key]
+
+	if best.is_empty():
+		return
+
+	tried[best[2]] = true
+	t["camp_drop_tries"] = tried
+	t["camp_drops"] = int(t.get("camp_drops", 0)) + 1
+	town._plan_drop(t, best[0], int(best[1]), int(best[1]) + 1, 200 + int(t["camp_drops"]))
+	town._dirty = true
+
+
+# The food a camp holds, all kinds.
+static func food_held(town, t: Dictionary, camp: Dictionary) -> int:
+	var n: int = 0
+
+	for item in camp.get("food", {}):
+		n += town.items.crew_pile_count(int(camp["food"][item]), str(t["id"]))
+
+	return n
+
+
+# A camp worker's day of meals off his camp's piles (forage.meal_items, the fullest pile first). False: too little there (the caller uses the
+# town larder, as before).
+static func camp_eat(town, t: Dictionary, rec: Dictionary) -> bool:
+	var need: int = int(town.cfg.get("forage", {}).get("meal_items", 0))
+	var camp: Dictionary = t.get("road_camps", {}).get(str(int(rec.get("camp_drop", -1))), {})
+
+	if _c(town).is_empty() or need <= 0 or camp.is_empty() or town.items == null or food_held(town, t, camp) < need:
+		return false
+
+	while need > 0:
+		var best: String = ""
+
+		for item in camp["food"]:
+			if best == "" or town.items.crew_pile_count(int(camp["food"][item]), str(t["id"])) > town.items.crew_pile_count(int(camp["food"][best]), str(t["id"])):
+				best = str(item)
+
+		var took: int = int(town.items.crew_pile_take(int(camp["food"][best]), str(t["id"]), need)[1])
+
+		if took <= 0:
+			break
+
+		need -= took
+
+	t["camp_meals"] = int(t.get("camp_meals", 0)) + 1
+	town._dirty = true
+	return true
+
+
+# At the shift's end: a camp under order_days of its crew's meals, with no fetch on the way, sends its first worker to fetch food.
+static func _order_food(town, t: Dictionary, key: String, camp: Dictionary, crew: Array) -> void:
+	var want: int = int(_c(town).get("order_days", 2)) * crew.size() * int(town.cfg.get("forage", {}).get("meal_items", 0))
+
+	if crew.is_empty() or want <= 0 or food_held(town, t, camp) >= want:
+		return
+
+	for id in crew:
+		if town.staff.get(str(id), {}).has("camp_fetch"):
+			return
+
+	town.staff[str(crew[0])]["camp_fetch"] = {"stage": "out"}
+	town._dirty = true
+
+
+# Where a fetch takes its food: [item, pile id, "camp:<key>" | "town" | "yard", spot Vector3], the fullest pile of a larder food; an old camp
+# (no crew now) first. [] none.
+static func _food_source(town, t: Dictionary, rec: Dictionary) -> Array:
+	var tid: String = str(t["id"])
+	var mine: String = str(int(rec.get("camp_drop", -1)))
+	var crewed: Dictionary = {}
+
+	for id in t.get("staff", []):
+		if town.staff.get(str(id), {}).has("camp_drop"):
+			crewed[str(int(town.staff[str(id)]["camp_drop"]))] = true
+
+	var camps: Dictionary = t.get("road_camps", {})
+
+	for key in camps:
+		if str(key) == mine or crewed.has(str(key)):
+			continue
+
+		for item in camps[key].get("food", {}):
+			var pile: int = int(camps[key]["food"][item])
+
+			if town.items.crew_pile_count(pile, tid) > 0:
+				return [str(item), pile, "camp:%s" % str(key), town.items.crew_item_pos(pile)]
+
+	var best: Array = []
+	var best_n: int = 0
+
+	for item in town._larder_foods():
+		var pile: int = int(t.get("camp_piles", {}).get(str(item), -1))
+		var n: int = town.items.crew_pile_count(pile, tid) if pile >= 0 else 0
+
+		if n > best_n:
+			best_n = n
+			best = [str(item), pile, "town", town.items.crew_item_pos(pile)]
+
+	if not best.is_empty():
+		return best   # the piles by the town fire first (the older food), as the larder
+
+	var y: Dictionary = t.get("yard", {})
+
+	for kind in y.get("goods", []):
+		var item: String = town.items.town_item_id(int(kind))
+		var pile: int = int(y.get("piles", {}).get(kind, -1))
+		var n: int = town.items.crew_pile_count(pile, tid) if pile >= 0 else 0
+
+		if (town._larder_foods() as Array).has(item) and n > best_n:
+			best_n = n
+			best = [item, pile, "yard", town.items.crew_item_pos(pile)]
+
+	return best
+
+
+# Off shift at a far front, a worker sent to fetch food: to the source pile, takes carry_kg of it, back to his camp, piles it by the first
+# fire. {} when he has no fetch (or it ended).
+static func fetch_plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
+	var f: Dictionary = rec.get("camp_fetch", {})
+	var camp: Dictionary = t.get("road_camps", {}).get(str(int(rec.get("camp_drop", -1))), {})
+
+	if f.is_empty() or town.items == null:
+		return {}
+
+	if camp.is_empty() or (camp.get("pairs", []) as Array).is_empty():
+		if str(f.get("stage", "")) == "out":
+			rec.erase("camp_fetch")   # no camp to fill (he left it before he set off)
+			town._dirty = true
+
+		return {}   # a load in hand waits till he is back at a camp
+
+	var me: Vector2 = Vector2(npc["pos"].x, npc["pos"].z)
+
+	if str(f["stage"]) == "out":
+		var src: Array = _food_source(town, t, rec)
+
+		if src.is_empty():
+			rec.erase("camp_fetch")
+			town._log(t, "%s found no food for the road camp" % str(rec.get("name", rec["id"])))
+			town._dirty = true
+			return {}
+
+		if me.distance_to(Vector2((src[3] as Vector3).x, (src[3] as Vector3).z)) > float(_c(town).get("take_m", 2.0)):
+			return {"goal": town._via_road(rec, npc, src[3]), "mps": 1.6}   # the commute (town_logistics.gd) makes it the player walk
+
+		var kg: float = maxf(town.items.crew_item_kg(str(src[0])), 0.01)
+		var most: int = maxi(floori(float(_c(town).get("carry_kg", 20.0)) / kg), 1)
+		var took: int = int(town.items.crew_pile_take(int(src[1]), str(t["id"]), most)[1])
+
+		if took <= 0:
+			return {"work": false}   # the pile went (someone took it): the next source on the next step
+
+		rec["camp_fetch"] = {"stage": "back", "item": str(src[0]), "n": took}
+		town._dirty = true
+		return {"work": false}
+
+	var home: Vector3 = food_spot(town, t, int(rec["camp_drop"]), str(f.get("item", "")))
+
+	if me.distance_to(Vector2(home.x, home.z)) > float(_c(town).get("take_m", 2.0)):
+		return {"goal": town._via_road(rec, npc, home), "mps": 1.6}
+
+	var food: Dictionary = camp.get("food", {})
+	food[str(f["item"])] = town.items.crew_pile_goods(int(food.get(str(f["item"]), -1)), home, town.items.town_item_number(str(f["item"])), int(f["n"]), str(t["id"]))
+	camp["food"] = food
+	rec.erase("camp_fetch")
+	town._log(t, "%s brought %d %s to the road camp" % [str(rec.get("name", rec["id"])), int(f["n"]), str(f["item"])])
+	town._dirty = true
+	return {"work": false}
+
+
+# A food's pile at a camp: food_m past the first fire, away from the loop; the kinds one metre apart along the row.
+static func food_spot(town, t: Dictionary, key: int, item: String) -> Vector3:
+	var camp: Dictionary = t["road_camps"][str(key)]
+	var fire: Vector2 = Vector2(float(camp["pairs"][0]["fire"][0]), float(camp["pairs"][0]["fire"][1]))
+	var out: Vector2 = Vector2.from_angle(float(town._drop_of(t, key).get("far", 0.0)))
+	var food: Dictionary = camp.get("food", {})
+	var k: int = (food.keys() as Array).find(item)
+	k = food.size() if k < 0 else k
+	return town._v3(fire + out * float(_c(town).get("food_m", 3.0)) + out.orthogonal() * float(k))
