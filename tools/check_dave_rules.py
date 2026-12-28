@@ -110,6 +110,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-RES-LOG-PILES": ["test_log_piles"],
     "R-NPC-TOWN-STORES": ["test_log_piles", "test_trade", "test_town"],
     "R-NPC-TOWN-DAYS-OFF": ["test_town"],
+    "R-NPC-TOWN-EARLY-MINING": ["test_town_account"],
     "R-NPC-SAME-RULES": ["test_town", "test_town_founding_items"],
     "R-RES-COPPER-TIN": ["test_resource_landscape", "test_copper_rocks"],
     "R-PLAYER-CRAWL": ["test_crawl", "test_crawl_server", "test_animal_senses", "test_remote_players"],
@@ -2224,12 +2225,18 @@ def town_stores():
 
 
 def town_days_off():
-    """R-NPC-TOWN-DAYS-OFF (Dave 22 Dec 2026): on days off only the inn, the temples and the guards work; every town shop is closed."""
+    """R-NPC-TOWN-DAYS-OFF (Dave 22 Dec 2026; staggered 27 Dec): each worker has his own 2 days off; the inn, the temples and the guards work every day; a shop is closed on its keeper's days off."""
     town = data("data/npcs/town.json")
     server = (ROOT / "scenes/terrain_server/terrain_server.gd").read_text(encoding="utf-8")
     check("R-NPC-TOWN-DAYS-OFF", sorted(town.get("days_off_work", [])) == ["guard", "innkeeper", "temple_keeper"] and bool(town.get("days_off")),
           "town.json days_off_work is the inn, the temple keeper and the guards (%s)" % sorted(town.get("days_off_work", [])))
     check("R-NPC-TOWN-DAYS-OFF", "town_work.trade_closed(str(npc_id))" in server, "the trade refusal asks ServerTown.trade_closed, so a town shop does not trade on a day off")
+    week = (ROOT / "src/stream/town_week.gd").read_text(encoding="utf-8")
+    src = (ROOT / "src/stream/server_town.gd").read_text(encoding="utf-8")
+    check("R-NPC-TOWN-DAYS-OFF", town.get("stagger_days_off") is True and 'rec.get("slot"' in week and "static func pay_day(" in week,
+          "town.json stagger_days_off is on; town_week.gd moves each worker's week by his slot and has pay_day (Dave 27 Dec 2026: staggered days off)")
+    check("R-NPC-TOWN-DAYS-OFF", "town_week.gd\").pay_day(" in src and "_work_day(_now(), town_of(str(rec.get(\"town\", \"\"))), rec)" in src,
+          "the pay loop pays only on a worker's own work day, and trade_closed reads the keeper's own week")
 
 
 def town_roads():
