@@ -371,3 +371,133 @@ static func buy_ahead(town, t: Dictionary) -> int:
 		town._dirty = true
 
 	return ahead_n
+
+
+# Food over the larder's keep for Tom's yard lot (Lane A 6bcd5350: funds 2,028 to 1,075 copper in 7 days with 10 sales, while the camp larder
+# held 110,960 food against its quota of 228 and none was sold; the vendors buy food). The larder keeps forage.full_days of meals for the
+# staff (at least the count's food quota); of the food over that, Tom takes at most trades.food_sale_a_day a round from the camp larder
+# piles, the most valued food first. Rows as _load_lot's, with a 5th field "camp": what does not sell goes back to its larder pile
+# (lot_back). Thread picks: the keep and the day's most.
+# shortcut: Tom loads the food at the yard with the yard's lot, though it lies by the fire, and what does not sell goes back to the larder
+# from the yard; a walk by the fire first is a later slice (the larder is about 150 m from the yard).
+static func food_lot(town, t: Dictionary) -> Array:
+	var most: int = int(town.cfg.get("trades", {}).get("food_sale_a_day", 0))
+	var fc: Dictionary = town.cfg.get("forage", {})
+
+	if most <= 0 or town.items == null or not t.has("camp_piles"):
+		return []
+
+	var keep: int = int(fc.get("meal_items", 4)) * (t.get("staff", []) as Array).size() * int(fc.get("full_days", 10))
+	var left: int = mini(most, town._larder_count(t) - maxi(keep, int(t.get("inventory", {}).get("food", [0, 0])[1])))
+
+	if left <= 0:
+		return []
+
+	var foods: Array = (t["camp_piles"] as Dictionary).keys().filter(func(item): return town._larder_foods().has(str(item)) and town._camp_has(t, str(item)) > 0)
+	foods.sort_custom(func(a, b): return _each(town, str(a)) > _each(town, str(b)))
+	var lot: Array = []
+
+	for item in foods:
+		var per: int = maxi(int(_entry(town, str(item)).get("sell_lot", 1)), 1)   # whole sale lots only (review: blueberries sell by the bowl of 250)
+		var n: int = floori(float(mini(left, town._camp_has(t, str(item)))) / float(per)) * per
+
+		if n <= 0:
+			continue
+
+		var took: Array = town.items.crew_pile_take(int(t["camp_piles"][item]), str(t["id"]), n)
+
+		if int(took[1]) > 0:
+			lot.append([str(item), int(took[0]), int(took[1]), false, "camp"])
+			left -= int(took[1])
+
+	return lot
+
+
+# What is left of a row of the lot goes back: a camp row (food_lot) on its larder pile, the rest on its yard pile (_put_back).
+static func lot_back(town, t: Dictionary, row: Array) -> void:
+	if row.size() > 4:
+		town._camp_put(t, str(row[0]), int(row[2]))
+	else:
+		town._put_back(t, str(row[0]), int(row[1]), int(row[2]), bool(row[3]))
+
+
+# A food's worth for one item: its value over its sale lot (a bowl of 250 blueberries is worth 4).
+static func _each(town, item: String) -> float:
+	var e: Dictionary = _entry(town, item)
+	return float(e.get("value", 0)) / float(maxi(int(e.get("sell_lot", 1)), 1))
+
+
+static func _entry(town, item: String) -> Dictionary:
+	return town.items.table.entry(item) if town.items.table != null else {}
+
+
+# Tom's buys at the vendors' camp on his round (_sell_round): the works' goods, the next builds' ore ahead, the horse. A round that spends
+# nothing sets t.buy_none_s, and no buy round goes out for trades.buy_retry_h game hours (Lane A 6bcd5350: 27 rounds in 7 days, 9 on d3,
+# each for ore, nails or a water wheel nobody had; the vendors refill by the hour). The tool sales and the yard's lot still go out.
+static func buy_trip(town, t: Dictionary) -> void:
+	var funds_was: int = int(t.get("funds_copper", 0))
+	town._buy_for_builds(t, int(t.get("buy_reserve", 0)))
+	buy_ahead(town, t)
+	buy_sleigh(town, t)
+	town._buy_horse(t, int(t.get("buy_reserve", 0)))
+
+	if int(t.get("funds_copper", 0)) >= funds_was:
+		t["buy_none_s"] = town._now()
+		town._log(t, "Tom found nothing he could buy for the works; the next buy round in %d game hours" % int(_retry_h(town)))
+
+
+# True when Tom's buy round may go out: it is due today, and no round came back with nothing in the last trades.buy_retry_h game hours.
+static func buy_go(town, t: Dictionary) -> bool:
+	return int(t.get("buy_due", -1)) >= town._day(town._now()) and town._now() - float(t.get("buy_none_s", -1.0e12)) >= _retry_h(town) * 3600.0
+
+
+static func _retry_h(town) -> float:
+	return float(town.cfg.get("trades", {}).get("buy_retry_h", 3.0))
+
+
+# The log sleigh's goods the town is short of (hauling.sleigh_goods: 12 sticks and 8 twine; no trader offers a lot of sticks now, so in
+# practice the twine), bought on Tom's round while the town is carting and until the sleigh is made (Lane A 6bcd5350: "the log sleigh waits for twine" d4-d8; the fibre within reach of the fire was gone, plant_fibre
+# 8 of 140, and Hob sells twine). Laid on the yard's goods piles, where _make_sleigh takes them, and the sleigh is tried again today (review:
+# its one try a day had passed). Only above t.buy_reserve. Thread pick: bought once carting starts, not after the fibre runs out. How many
+# it bought.
+static func buy_sleigh(town, t: Dictionary) -> int:
+	var hc: Dictionary = town.cfg.get("hauling", {})
+
+	if town.trade == null or town.items == null or not bool(t.get("carting", false)) or int(t.get("sleighs", 0)) >= int(hc.get("sleighs", 1)) or not town._yard_done(t):
+		return 0
+
+	var n: int = 0
+
+	for g in hc.get("sleigh_goods", []):
+		var item: String = str(g[0])
+		var short: int = int(g[1]) - town._town_has(t, item)
+
+		var got: int = 0
+
+		for _k in 50:   # one lot a buy, the offers asked again each time (as buy_ahead)
+			var took: bool = false
+
+			for offer in town._outside_first(town.trade.town_item_offers(item)):
+				if short <= 0 or int(offer[2]) > int(t.get("funds_copper", 0)) - int(t.get("buy_reserve", 0)) or not bool(town.trade.town_buy(str(offer[0]), item, int(offer[2]), int(offer[3]))):
+					continue
+
+				t["funds_copper"] = int(t["funds_copper"]) - int(offer[2])
+				town._book(t, "buy", item, int(offer[3]), str(offer[0]), -int(offer[2]))
+				town._yard_goods(t, str(town.items.town_item_number(item)), int(offer[3]))
+				short -= int(offer[3])
+				got += int(offer[3])
+				took = true
+				break
+
+			if not took:
+				break
+
+		if got > 0:
+			n += got
+			town._log(t, "Tom bought %d %s for the log sleigh; funds %d copper" % [got, item, int(t["funds_copper"])])
+
+	if n > 0:
+		t.erase("sleigh_day")   # _make_sleigh tries again today
+
+	return n
+

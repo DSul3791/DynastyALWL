@@ -59,6 +59,63 @@ class AheadTrade:   # Skritch with `stock` copper ore at 4 copper each
 		return true
 
 
+class FoodTable:
+	func entry(item: String) -> Dictionary:
+		return {"apple_summer": {"value": 7}, "blueberries": {"value": 4, "sell_lot": 250}}.get(item, {})
+
+
+class FoodItems:   # the camp larder: pile 1 holds 500 summer apples (number 11), pile 2 3,000 blueberries (number 12)
+	var piles: Dictionary = {1: 500, 2: 3000}
+	var table: FoodTable = FoodTable.new()
+
+	func town_item_number(item: String) -> int:
+		return 11 if item == "apple_summer" else 12
+
+	func crew_pile_count(pile: int, _owner: String) -> int:
+		return int(piles.get(pile, 0))
+
+	func crew_pile_take(pile: int, _owner: String, n: int) -> Array:
+		var took: int = mini(n, int(piles.get(pile, 0)))
+		piles[pile] = int(piles.get(pile, 0)) - took
+		return [11 if pile == 1 else 12, took]
+
+	func crew_pile_goods(pile: int, _at: Vector3, _number: int, n: int, _owner: String) -> int:
+		piles[pile] = int(piles.get(pile, 0)) + n
+		return pile
+
+
+class SleighItems:   # the yard's goods piles by item number (twine 21, stick 22); none to start
+	var piles: Dictionary = {}
+
+	func town_item_number(item: String) -> int:
+		return 21 if item == "twine" else 22
+
+	func town_item_id(kind: int) -> String:
+		return "twine" if kind == 21 else "stick"
+
+	func crew_pile_count(pile: int, _owner: String) -> int:
+		return int(piles.get(pile, 0))
+
+	func crew_pile_goods(pile: int, _at: Vector3, kind: int, n: int, _owner: String) -> int:
+		var id: int = pile if pile >= 0 else kind
+		piles[id] = int(piles.get(id, 0)) + n
+		return id
+
+
+class TwineTrade:   # Hob: twine at 2 copper, 1 a lot, `stock` of it
+	var stock: int = 7
+
+	func town_item_offers(item: String) -> Array:
+		return [["hob", "twine", 2, 1]] if item == "twine" and stock > 0 else []
+
+	func town_buy(_npc: String, _item: String, _copper: int, count: int) -> bool:
+		if stock < count:
+			return false
+
+		stock -= count
+		return true
+
+
 class CampItems:   # one camp stone pile (id 77, 100 stones at 5, 0, 7)
 	var piles: Dictionary = {77: 100}
 
@@ -361,6 +418,83 @@ func _init() -> void:
 
 	if keep_was != null:
 		town.cfg["keep"] = keep_was
+
+	# Tom sells the larder's food over its keep (Lane A 6bcd5350: 110,960 food in the larder, none sold, funds 2,028 -> 1,075 in 7 days).
+	var food_items_was = town.items
+	var food_cfg_was: Variant = town.cfg.get("trades", {}).get("food_sale_a_day")
+	var fi: FoodItems = FoodItems.new()
+	town.items = fi
+	town.cfg["trades"]["food_sale_a_day"] = 200
+	var fl: Dictionary = {"id": "fl", "staff": ["a", "b"], "log": [], "jobs": [], "x": 0.0, "z": 0.0, "centre": {"stone": [0.0, 0.0]}, "camp_piles": {"blueberries": 2, "apple_summer": 1}}
+	var food_lot: Array = TownScript.StoreMaster.food_lot(town, fl)
+	check(food_lot.size() == 1 and food_lot[0] == ["apple_summer", 11, 200, false, "camp"] and int(fi.piles[1]) == 300,
+		"3,500 food over a keep of 80: Tom takes 200, the most valued food first (%s)" % str(food_lot))
+	food_lot[0][2] = 50
+	TownScript.StoreMaster.lot_back(town, fl, food_lot[0])
+	check(int(fi.piles[1]) == 350, "the 50 apples nobody bought go back to their larder pile (%d)" % int(fi.piles[1]))
+	town.cfg["trades"]["food_sale_a_day"] = 5000
+	food_lot = TownScript.StoreMaster.food_lot(town, fl)
+	var food_n: int = 0
+
+	for row in food_lot:
+		food_n += int(row[2])
+
+	check(food_n == 350 + 2750 and int(fi.piles[1]) == 0 and int(fi.piles[2]) == 250, "a big day's most: the apples, then the blueberries in whole bowls of 250 over the keep of 80 (%d)" % food_n)
+	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "under a bowl over the keep: nothing more")
+	town.cfg["trades"]["food_sale_a_day"] = 200
+	fi.piles = {1: 0, 2: 3000}
+	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "a day's most under one bowl of 250: no blueberries carried out for nothing")
+	fi.piles = {1: 500, 2: 3000}
+	town.cfg["trades"]["food_sale_a_day"] = 0
+	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "trades.food_sale_a_day 0: no food sale")
+	town.items = food_items_was
+
+	if food_cfg_was == null:
+		town.cfg["trades"].erase("food_sale_a_day")
+	else:
+		town.cfg["trades"]["food_sale_a_day"] = food_cfg_was
+
+	# An empty buy round waits trades.buy_retry_h (Lane A 6bcd5350: 27 rounds in 7 days for goods nobody had).
+	var bt_keep: Variant = town.cfg.get("keep")
+	town.cfg["keep"] = {}
+	var bt_day: int = town._day(town._now())   # the buy is due today
+	var bt: Dictionary = {"id": "bt", "staff": [], "log": [], "jobs": [], "works": [], "funds_copper": 500, "buy_due": bt_day}
+	check(TownScript.StoreMaster.buy_go(town, bt), "Tom's buy is due: the round goes")
+	TownScript.StoreMaster.buy_trip(town, bt)
+	check(bt.has("buy_none_s") and not TownScript.StoreMaster.buy_go(town, bt) and int(bt["funds_copper"]) == 500, "a round that bought nothing: no buy round for a while")
+	bt["buy_none_s"] = town._now() - (float(town.cfg["trades"].get("buy_retry_h", 3.0)) + 0.1) * 3600.0
+	check(TownScript.StoreMaster.buy_go(town, bt), "trades.buy_retry_h later: the buy round goes again")
+	town.cfg.erase("keep")
+
+	if bt_keep != null:
+		town.cfg["keep"] = bt_keep
+
+	# The log sleigh's twine on Tom's round (Lane A 6bcd5350: "the log sleigh waits for twine" d4-d8; Hob sells twine).
+	var sl_items_was = town.items
+	var sl_trade_was = town.trade
+	var sl_items: SleighItems = SleighItems.new()
+	var hob: TwineTrade = TwineTrade.new()
+	town.items = sl_items
+	town.trade = hob
+	var sl: Dictionary = {"id": "sl", "staff": [], "log": [], "funds_copper": 100, "buy_reserve": 90, "sleighs": 0, "carting": true, "sleigh_day": 0,
+		"jobs": [{"id": "sl_yard1", "kind": "yard", "state": "done"}], "yard": {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 20.0, "half_w": 10.0, "piles": {}, "goods": []}}
+	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 5 and int(sl_items.piles.get(21, 0)) == 5 and int(sl["funds_copper"]) == 90 and hob.stock == 2 and not sl.has("sleigh_day"),
+		"the sleigh waits for 8 twine: Tom buys 5 down to the reserve, onto the yard; the sleigh is tried again today (%s, funds %d)" % [str(sl_items.piles), int(sl["funds_copper"])])
+	hob.stock = 10
+	sl["funds_copper"] = 200
+	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 3 and int(sl_items.piles.get(21, 0)) == 8, "the next round: only the 3 still short")
+	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 0, "8 twine on the yard: no more")
+	sl_items.piles.clear()
+	sl["carting"] = false
+	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 0, "not carting yet: the twine would not be kept from sale; none bought")
+	sl["carting"] = true
+	sl["sleighs"] = 1
+	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 0, "the sleigh is made: no twine bought")
+	sl["sleighs"] = 0
+	sl["jobs"][0]["state"] = "open"
+	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 0, "no yard yet: no twine bought")
+	town.items = sl_items_was
+	town.trade = sl_trade_was
 
 	# The Store Master walks the buy round on Tom's day off (Lane A 5b93b701: Tom off d5 and d6, nothing bought for the works).
 	var wr_day: int = town._day(town._now())
