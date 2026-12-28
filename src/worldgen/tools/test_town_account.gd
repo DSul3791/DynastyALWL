@@ -333,6 +333,13 @@ func _init() -> void:
 	check(TownScript.StoreMaster.buy_ahead(town, ba) == 5 and int(ba["store"]["copper_ore"]) == 5, "the smith's order holds 13 ore and 2 ingots: only 5 more (review #3136: no double buy)")
 	ba["jobs"] = []
 	ba["store"] = {}
+	skritch.stock = 20
+	var free_was: Array = (town.cfg.get("free_goods", []) as Array).duplicate()
+	town.cfg["free_goods"] = ["copper_ore"]   # the town makes the ingot from its own ore (_town_makes): Tom buys only buy_share
+	var share_n: int = ceili(20.0 * float(town.cfg.get("buy_share", 0.2)))
+	check(TownScript.StoreMaster.buy_ahead(town, ba) == share_n and int(ba["store"]["copper_ore"]) == share_n, "the town makes its own ingots: only buy_share of the ore ahead (%d)" % share_n)
+	town.cfg["free_goods"] = free_was
+	ba["store"] = {}
 	ba["funds_copper"] = 2
 	check(TownScript.StoreMaster.buy_ahead(town, ba) == 0 and int(ba["funds_copper"]) == 2, "no coin over the floor: no buy")
 	town.cfg["keep"] = {}
