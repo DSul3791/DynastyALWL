@@ -84,6 +84,38 @@ class FoodItems:   # the camp larder: pile 1 holds 500 summer apples (number 11)
 		return pile
 
 
+class SleighItems:   # the yard's goods piles by item number (twine 21, stick 22); none to start
+	var piles: Dictionary = {}
+
+	func town_item_number(item: String) -> int:
+		return 21 if item == "twine" else 22
+
+	func town_item_id(kind: int) -> String:
+		return "twine" if kind == 21 else "stick"
+
+	func crew_pile_count(pile: int, _owner: String) -> int:
+		return int(piles.get(pile, 0))
+
+	func crew_pile_goods(pile: int, _at: Vector3, kind: int, n: int, _owner: String) -> int:
+		var id: int = pile if pile >= 0 else kind
+		piles[id] = int(piles.get(id, 0)) + n
+		return id
+
+
+class TwineTrade:   # Hob: twine at 2 copper, 1 a lot, `stock` of it
+	var stock: int = 5
+
+	func town_item_offers(item: String) -> Array:
+		return [["hob", "twine", 2, 1]] if item == "twine" and stock > 0 else []
+
+	func town_buy(_npc: String, _item: String, _copper: int, count: int) -> bool:
+		if stock < count:
+			return false
+
+		stock -= count
+		return true
+
+
 class CampItems:   # one camp stone pile (id 77, 100 stones at 5, 0, 7)
 	var piles: Dictionary = {77: 100}
 
@@ -436,6 +468,30 @@ func _init() -> void:
 
 	if bt_keep != null:
 		town.cfg["keep"] = bt_keep
+
+	# The log sleigh's twine on Tom's round (Lane A 6bcd5350: "the log sleigh waits for twine" d4-d8; Hob sells twine).
+	var sl_items_was = town.items
+	var sl_trade_was = town.trade
+	var sl_items: SleighItems = SleighItems.new()
+	var hob: TwineTrade = TwineTrade.new()
+	town.items = sl_items
+	town.trade = hob
+	var sl: Dictionary = {"id": "sl", "staff": [], "log": [], "funds_copper": 100, "buy_reserve": 90, "sleighs": 0,
+		"jobs": [{"id": "sl_yard1", "kind": "yard", "state": "done"}], "yard": {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 20.0, "half_w": 10.0, "piles": {}, "goods": []}}
+	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 5 and int(sl_items.piles.get(21, 0)) == 5 and int(sl["funds_copper"]) == 90 and hob.stock == 0,
+		"the sleigh waits for 8 twine: Tom buys Hob's 5 down to the reserve, onto the yard (%s, funds %d)" % [str(sl_items.piles), int(sl["funds_copper"])])
+	hob.stock = 10
+	sl["funds_copper"] = 200
+	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 3 and int(sl_items.piles.get(21, 0)) == 8, "the next round: only the 3 still short")
+	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 0, "8 twine on the yard: no more")
+	sl_items.piles.clear()
+	sl["sleighs"] = 1
+	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 0, "the sleigh is made: no twine bought")
+	sl["sleighs"] = 0
+	sl["jobs"][0]["state"] = "open"
+	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 0, "no yard yet: no twine bought")
+	town.items = sl_items_was
+	town.trade = sl_trade_was
 
 	# The Store Master walks the buy round on Tom's day off (Lane A 5b93b701: Tom off d5 and d6, nothing bought for the works).
 	var wr_day: int = town._day(town._now())

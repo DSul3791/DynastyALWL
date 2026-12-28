@@ -438,6 +438,7 @@ static func buy_trip(town, t: Dictionary) -> void:
 	var funds_was: int = int(t.get("funds_copper", 0))
 	town._buy_for_builds(t, int(t.get("buy_reserve", 0)))
 	buy_ahead(town, t)
+	buy_sleigh(town, t)
 	town._buy_horse(t, int(t.get("buy_reserve", 0)))
 
 	if int(t.get("funds_copper", 0)) >= funds_was:
@@ -452,3 +453,46 @@ static func buy_go(town, t: Dictionary) -> bool:
 
 static func _retry_h(town) -> float:
 	return float(town.cfg.get("trades", {}).get("buy_retry_h", 3.0))
+
+
+# The log sleigh's goods the town is short of (hauling.sleigh_goods: 12 sticks and 8 twine), bought on Tom's round once the yard is done and
+# until the sleigh is made (Lane A 6bcd5350: "the log sleigh waits for twine" d4-d8; the fibre within reach of the fire was gone, plant_fibre
+# 8 of 140, and Hob sells twine). Laid on the yard's goods piles, where _make_sleigh takes them. Only above t.buy_reserve. How many it bought.
+static func buy_sleigh(town, t: Dictionary) -> int:
+	var hc: Dictionary = town.cfg.get("hauling", {})
+
+	if town.trade == null or town.items == null or int(t.get("sleighs", 0)) >= int(hc.get("sleighs", 1)) or not town._yard_done(t):
+		return 0
+
+	var n: int = 0
+
+	for g in hc.get("sleigh_goods", []):
+		var item: String = str(g[0])
+		var short: int = int(g[1]) - town._town_has(t, item)
+
+		var got: int = 0
+
+		for _k in 50:   # one lot a buy, the offers asked again each time (as buy_ahead)
+			var took: bool = false
+
+			for offer in town._outside_first(town.trade.town_item_offers(item)):
+				if short <= 0 or int(offer[2]) > int(t.get("funds_copper", 0)) - int(t.get("buy_reserve", 0)) or not bool(town.trade.town_buy(str(offer[0]), item, int(offer[2]), int(offer[3]))):
+					continue
+
+				t["funds_copper"] = int(t["funds_copper"]) - int(offer[2])
+				town._book(t, "buy", item, int(offer[3]), str(offer[0]), -int(offer[2]))
+				town._yard_goods(t, str(town.items.town_item_number(item)), int(offer[3]))
+				short -= int(offer[3])
+				got += int(offer[3])
+				took = true
+				break
+
+			if not took:
+				break
+
+		if got > 0:
+			n += got
+			town._log(t, "Tom bought %d %s for the log sleigh; funds %d copper" % [got, item, int(t["funds_copper"])])
+
+	return n
+
