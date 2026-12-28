@@ -612,6 +612,17 @@ func _test_startup() -> void:
 
 	check(str(job["state"]) == "done" and steps < 5, "a vendor that buys all day: the tool making still ends tools_hours after the shift starts (Lane A #2740: it held the crew all day)")
 	town._reopen_tools(t)
+	t["jobs"].append({"id": "su_mountain_1", "kind": "road", "lanes": [-1.0, 1.0], "state": "open"})   # Mountain Rd open
+	clock = floor(clock / DAY) * DAY + (float(town.shift_hours(t)[0]) + float(town.cfg["startup"]["tools_hours_road"]) + 0.1) * 3600.0
+	steps = 0
+
+	while steps < 500 and not town._tools_step(t, job):
+		steps += 1
+
+	check(town._road_stage(t) == "mountain" and str(job["state"]) == "done" and float(town.cfg["startup"]["tools_hours_road"]) < float(town.cfg["startup"]["tools_hours"]),
+		"Mountain Rd open: the tool making ends tools_hours_road after the shift starts (Lane A 37bcd57a: 3 h of every hand each morning)")
+	t["jobs"].pop_back()
+	town._reopen_tools(t)
 	clock = was_clock
 	var talk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TownScript.TALK_PATH))
 	var said: Dictionary = TownScript._fill_talk(talk["roles"]["manager"], "Tom", "Town 1")

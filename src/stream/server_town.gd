@@ -8703,7 +8703,7 @@ func _tools_over(t: Dictionary, job: Dictionary) -> bool:
 	if int(job.get("picks_made", 0)) < int(sc.get("crew_picks", 3)):
 		return false
 
-	if int(job.get("sold_day", 0)) < int(sc.get("sell_day_most", 30)) and hour < float(shift_hours(t)[0]) + float(sc.get("tools_hours", 3.0)):
+	if int(job.get("sold_day", 0)) < int(sc.get("sell_day_most", 30)) and hour < float(shift_hours(t)[0]) + float(sc.get("tools_hours_road" if _road_stage(t) in ["fresh", "mountain"] else "tools_hours", sc.get("tools_hours", 3.0))):   # Lane A 37bcd57a: 3 h of every hand each morning while Mountain Rd waited
 		return false
 
 	job["sold_day"] = 0
