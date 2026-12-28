@@ -278,7 +278,7 @@ func _init() -> void:
 	town.staff["ac_h"] = {"id": "ac_h", "town": "ac", "name": "Rhun", "role": "hunter", "wage_copper": 40}
 	t["staff"] = ["ac_w", "ac_m", "ac_h"]
 	var cash: int = town.growth.cash_a_day(t)
-	check(cash == 2 * ceili(20.0 * share) + 40 and cash < town._wages_a_day(t), "the day's coin: two account wages at %.2f and the hunter's purse wage (%d of %d wages)" % [share, cash, town._wages_a_day(t)])
+	check(cash == 2 * ceili(20.0 * share) + ceili(40.0 * share) and cash < town._wages_a_day(t), "the day's coin: three account wages at %.2f, the hunter's too (F1: a tradesperson's wage goes on the account) (%d of %d wages)" % [share, cash, town._wages_a_day(t)])
 	town.cfg["expand"]["stages"][1] = {"name": "hamlet", "radius_m": 300.0}   # no residents, buildings or works needed: only the funds and Tom's gate
 	t["funds_copper"] = cash * int(town.cfg["expand"].get("upgrade_days", 3))
 	var at_cash: String = town.growth.short_of(t)

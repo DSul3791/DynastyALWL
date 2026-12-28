@@ -5448,6 +5448,7 @@ func _init() -> void:
 	bj["load"]["stone"] = 0
 	wet.site_need["stone"] = 0
 	wet.item_pos.erase(stone_pile)
+	scan_town.cfg["store_master"]["by_kg"]["on"] = false   # the old fetch by count from here (the fake weighs every good 10 kg; trips by weight: test_town_haul_kg.gd)
 	bj["blocked_day"] = scan_town._day(scan_town._now())   # no nails yet: the wait Tom's buy clears
 	bj["workers"] = []
 	scan_town.staff.erase("bh_w")
@@ -5508,6 +5509,7 @@ func _init() -> void:
 	st.erase("carry_w")
 	(st["works"] as Array).erase("carry_w")
 	# The sawyer carries in person (NPC same rules, Dave 23 Dec 2026): to the yard's log pile, a log back to the mill, sawn there, the lumber back to the yard.
+	scan_town.cfg["works"]["sawmill"].get("by_hand", {}).merge({"logs_a_trip": 1, "mill_max_m": 1000.0, "sawyers": 1}, true)   # the one-log mill path (test_town_lumber_rate.gd: two logs, more sawyers, a far mill)
 	var saw_job: Dictionary = {"id": "sj_test", "kind": "saw", "at": [0.0, 0.0]}
 	var log_pile: int = int(st["yard"]["piles"]["7"])
 	var lumber_n: int = int(st["yard"]["piles"]["27"])

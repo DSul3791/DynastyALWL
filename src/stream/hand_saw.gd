@@ -58,7 +58,7 @@ static func tick(town, t: Dictionary) -> bool:
 	if n == 0 and (t.get("works", []) as Array).has("sawmill"):
 		return true
 
-	return n < int(_cfg(town).get("sawyers", 1)) and not _cfg(town).is_empty() and (t.get("yard", {}) as Dictionary).has("half_l") and _softwood_pile(town, t) >= 0
+	return n < mini(int(_cfg(town).get("sawyers", 1)), town._rows_of("sawyer").size()) and not _cfg(town).is_empty()   # no more than the staff rows (review #3143: a saw order a tick with no hire) and (t.get("yard", {}) as Dictionary).has("half_l") and _softwood_pile(town, t) >= 0
 
 
 # The pile slot of the first yard softwood log pile that holds a log, or -1 (no items, no piles, no softwood: Tom pays no sawyer to wait).

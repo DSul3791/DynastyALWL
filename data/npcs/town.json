@@ -159,6 +159,8 @@
 		{"role": "miner", "outfit": "miner", "wage_copper": 20},
 		{"role": "miner", "outfit": "miner", "wage_copper": 20},
 		{"role": "sawyer", "outfit": "woodsman", "wage_copper": 60},
+		{"role": "sawyer", "outfit": "woodsman", "wage_copper": 60},
+		{"role": "sawyer", "outfit": "woodsman", "wage_copper": 60},
 		{"role": "carter", "outfit": "runner", "wage_copper": 30},
 		{"role": "smith", "outfit": "miner", "wage_copper": 60},
 		{"role": "keeper", "outfit": "merchant", "wage_copper": 30},
