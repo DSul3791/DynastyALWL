@@ -255,5 +255,13 @@ func _init() -> void:
 	Camp.plan(town, t4)
 	check((t4["drops"] as Array).is_empty(), "no done road piece within 300 m of the front: no site")
 
+	# 8. L1d: the map mark.
+	var marks: Array = Camp.marks_near(town, Vector3(30, 0, 0), 50.0)
+	check(marks.any(func(m): return str(m[0]) == "campfire:road_camp" and str(m[3]) == "Road camp" and absf(float(m[1]) - 21.0) < 0.11), "a player 9 m from a road camp in use: a Road camp mark at its first fire (%s)" % str(marks))
+	check(Camp.marks_near(town, Vector3(300, 0, 0), 50.0).filter(func(m): return absf(float(m[1]) - 21.0) < 0.11 and absf(float(m[2])) < 0.11).is_empty(), "279 m away: no mark")
+	town.staff["fe_a"].erase("camp_drop")
+	town.staff["fe_b"].erase("camp_drop")
+	check(Camp.marks_near(town, Vector3(30, 0, 0), 50.0).filter(func(m): return absf(float(m[2])) < 0.11 and absf(float(m[1]) - 21.0) < 0.11).is_empty(), "the crew moved on: the old camp is not marked")
+
 	print("test_town_front_camp: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)

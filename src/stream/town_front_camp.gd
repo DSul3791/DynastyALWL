@@ -21,6 +21,7 @@ extends RefCounted
 #   larder pile with the most food (the old camp's food first, after a move), takes carry_kg of it, walks back and piles it by the fire.
 # - Moves: each shift's end puts each worker at the nearest done site to his front, so the camp follows the front; old fires, lean-tos and
 #   beds stay (halts), and an old camp's food is fetched forward first.
+# Slice L1d: a "Road camp" mark on a player's map near a camp in use (marks_near).
 # Thread picks, open to Dave: the distances, the order's prio, at most road_camp.most_pairs pairs a site, order_days, carry_kg.
 # Shortcuts: the food lies in piles, not a crate; the camp's food is not counted in the town larder (Tom's food buys); the handcart and the
 # wagon do not bring camp food yet (slice L2).
@@ -456,3 +457,32 @@ static func food_spot(town, t: Dictionary, key: int, item: String) -> Vector3:
 	var k: int = (food.keys() as Array).find(item)
 	k = food.size() if k < 0 else k
 	return town._v3(fire + out * float(_c(town).get("food_m", 3.0)) + out.orthogonal() * float(k))
+
+
+# --- L1d: the road camp on the map (plan 3.3.10). A player who surveys near a road camp in use (server_map look_round via terrain_server
+# _map_landmarks) gets a "Road camp" mark at its first fire, drawn as a campfire (map_marks.gd "campfire"). A camp with no crew (the camp
+# moved on) is not marked. [kind, x, z, label] rows. ---
+static func marks_near(town, point: Vector3, radius: float) -> Array:
+	var out: Array = []
+
+	for t in town.towns:
+		var crewed: Dictionary = {}
+
+		for id in t.get("staff", []):
+			if town.staff.get(str(id), {}).has("camp_drop"):
+				crewed[str(int(town.staff[str(id)]["camp_drop"]))] = true
+
+		var camps: Dictionary = t.get("road_camps", {})
+
+		for key in camps:
+			var pairs: Array = camps[key].get("pairs", [])
+
+			if pairs.is_empty() or not crewed.has(str(key)):
+				continue
+
+			var fire: Array = pairs[0]["fire"]
+
+			if Vector2(float(fire[0]) - point.x, float(fire[1]) - point.z).length() <= radius:
+				out.append(["campfire:road_camp", float(fire[0]), float(fire[1]), "Road camp"])
+
+	return out
