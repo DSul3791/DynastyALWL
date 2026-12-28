@@ -165,6 +165,42 @@ func _init() -> void:
 	town.staff["wr_w2"]["role"] = "worker"
 	town.cfg["stagger_days_off"] = false
 
+	# 4c. Supplies by wagon (L2d): a big build order's goods ride the wagon, not the builders' backs.
+	town.cfg["stagger_days_off"] = false
+	clock = 202.0 * DAY + 9.0 * H
+	t["works"] = ["wagon"]
+	t["horses"] = 1
+	var hall: Dictionary = {"id": "wr_hall", "kind": "build", "name": "the hall", "state": "working", "workers": [], "after": [], "at": [200.0, 0.0], "stock": {"lumber": 500}, "load": {}}
+	var wjob: Dictionary = {"id": "wr_wagon", "kind": "wagon", "state": "working", "workers": ["wr_c"], "after": [], "cargo": {}}
+	t["jobs"].append_array([hall, wjob])
+	check(Run.supply_ask(town, t, hall, "lumber", 400), "a big order by wagon: the builders wait for the wagon")
+	check((t.get("wagon_supplies", []) as Array).size() == 1 and int(t["wagon_supplies"][0]["n"]) == 200, "one trip at most 300 kg: 200 lumber of 1.5 kg (%s)" % str(t.get("wagon_supplies", [])))
+	Run.supply_ask(town, t, hall, "lumber", 400)
+	check((t["wagon_supplies"] as Array).size() == 1, "asked once")
+	var cn: Dictionary = {"id": "wr_c", "pos": Vector3(0, 0, 0)}
+	var step: Dictionary = Run.supply_step(town, t, cn, wjob, Vector3(0, 0, 0))
+	check(int(wjob.get("supplies", {}).get("n", 0)) == 200 and int(hall["stock"]["lumber"]) == 300 and (t["wagon_supplies"] as Array).is_empty(), "the carter, empty at the yard, loads 200 lumber from the order's stock (%s)" % str(wjob.get("supplies", {})))
+	check(step.has("goal") and is_equal_approx(float(step.get("mps", 0.0)), 1.68) and bool(step.get("lead", false)), "he drives it out at the full wagon's pace, 1.68 m/s (%s)" % str(step))
+	check(wjob.get("cargo", {}).is_empty(), "the supplies ride apart from the cargo (the caravan and the yard unload do not see them)")
+	check(Run.supply_ask(town, t, hall, "lumber", 200) and (t["wagon_supplies"] as Array).is_empty(), "asked again while it is on its way: it waits, no second ask")
+	cn["pos"] = Vector3(198, 0, 0)
+	step = Run.supply_step(town, t, cn, wjob, Vector3(196, 0, 0))
+	check(int(hall["load"].get("lumber", 0)) == 200 and not wjob.has("supplies") and bool(step.get("work", false)), "at the site: the 200 lumber go into the order's load; the builders build from it")
+	wjob["cargo"] = {"12": 10}
+	Run.supply_ask(town, t, hall, "lumber", 200)
+	check(Run.supply_step(town, t, {"id": "wr_c", "pos": Vector3(0, 0, 0)}, wjob, Vector3(0, 0, 0)).is_empty(), "a wagon with cargo on board does not start a supplies trip")
+	wjob["cargo"] = {}
+	t["wagon_supplies"][0]["since"] = clock - 4.0 * H
+	check(not Run.supply_ask(town, t, hall, "lumber", 200) and (t["wagon_supplies"] as Array).is_empty(), "not loaded within 3 game hours: the builders carry it")
+	check(not Run.supply_ask(town, t, hall, "lumber", 200), "and carry it for the rest of the day")
+	hall.erase("supply_late_day")
+	t["horses"] = 0
+	check(not Run.supply_ask(town, t, hall, "lumber", 200), "no wagon run (no horse): the builders carry, as before")
+	t["horses"] = 1
+	t["jobs"].erase(hall)
+	t["jobs"].erase(wjob)
+	t.erase("wagon_supplies")
+
 	# 5. No wagon_run block: as before.
 	town.cfg.erase("wagon_run")
 	clock = 200.0 * DAY + 17.0 * H
@@ -175,6 +211,7 @@ func _init() -> void:
 	clock = float(off_day) * DAY + 9.0 * H
 	town.cfg["stagger_days_off"] = true
 	check(not Run.relief(town, t, town.staff["wr_w2"]), "no wagon_run block: no relief driver")
+	check(not Run.supply_ask(town, t, {"id": "x", "name": "x"}, "lumber", 10), "no wagon_run block: no supplies by wagon")
 
 	print("test_town_wagon_run: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)

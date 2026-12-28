@@ -14,6 +14,7 @@ extends RefCounted
 #   (and nearer the end than where it stands); it stays the night there and goes on next shift. None: it waits where it is. A watched trip
 #   home (town_caravan.gd, t.caravan) never takes a part leg: a guard job never spans a night.
 # - Relief driver (L2c, plan 3.4.9): relief().
+# - Supplies by wagon (L2d, plan 3.4.5, fault F-e): supply_ask(), supply_step().
 # Thread picks, open to Dave: road_x, step_s, halt_m, mill_halt_m, via_reach_m.
 
 const STRUCTURES := "res://data/items/structures.json"
@@ -43,12 +44,17 @@ static func max_kg(town) -> float:
 	return maxf(float((row as Dictionary).get("max_kg", 300.0)) if row is Dictionary else 300.0, 1.0)
 
 
-# The order's load in kilograms: its cargo (item number -> count).
+# The order's load in kilograms: its cargo (item number -> count) and its supplies (L2d).
 static func load_kg(town, job: Dictionary) -> float:
 	var kg: float = 0.0
 
 	for kind in job.get("cargo", {}):
 		kg += float(job["cargo"][kind]) * town.items.crew_item_kg(town.items.town_item_id(int(kind)))
+
+	var sup: Dictionary = job.get("supplies", {})
+
+	if not sup.is_empty():
+		kg += float(sup.get("n", 0)) * town.items.crew_item_kg(str(sup.get("item", "")))   # the supplies ride apart from the cargo, but weigh the same
 
 	return kg
 
@@ -224,3 +230,115 @@ static func relief(town, t: Dictionary, rec: Dictionary) -> bool:
 			best = str(id)
 
 	return best == str(rec.get("id", ""))
+
+
+
+# --- L2d: big build orders by wagon (plan 3.4.5, fault F-e; Dave 25 Dec 2026: "delivered if its a big order on a wagon by horse"). When the
+# Store Master sends a build order's supplies by wagon (town_store_master.gd supply_mode "wagon"), the builders no longer carry the wagon's
+# load themselves: the order asks the wagon (t.wagon_supplies), and the carter, empty at the yard, loads it (ServerTown._build_take: the
+# order's stock, then the yard), drives it to the site at the wagon's pace and leg rule, and puts it in the order's load; the builders build
+# from that. One good a trip, at most the wagon's max_kg (a 400-unit ask goes as several trips). The supplies ride in job.supplies, apart from
+# the cargo, so the caravan and the yard unload do not see them. Not on its way within supply_wait_h game hours: the builders carry, as
+# before, for the rest of that game day. ---
+
+# The build order `bjob` wants `n` of `item` by wagon. True: the wagon brings it (asked now, waiting, or on its way): the builders wait. False:
+# no wagon run, or the ask waited too long today: the builders fetch it by hand as before.
+static func supply_ask(town, t: Dictionary, bjob: Dictionary, item: String, n: int) -> bool:
+	if _c(town).is_empty() or not town._wagon_runs(t) or n <= 0 or int(bjob.get("supply_late_day", -1)) == town._day(town._now()):
+		return false
+
+	var id: String = str(bjob.get("id", ""))
+
+	for j in t.get("jobs", []):
+		var sup: Dictionary = j.get("supplies", {}) if str(j.get("kind", "")) == "wagon" else {}
+
+		if str(sup.get("job", "")) == id and str(sup.get("item", "")) == item:
+			return true   # on its way
+
+	var q: Array = t.get("wagon_supplies", [])
+
+	for r in q:
+		if str(r["job"]) == id and str(r["item"]) == item:
+			if town._now() - float(r["since"]) <= float(_c(town).get("supply_wait_h", 3.0)) * 3600.0:
+				return true
+
+			q.erase(r)
+			bjob["supply_late_day"] = town._day(town._now())
+			town._log(t, "the wagon did not come for %s's %s: the builders carry it today" % [str(bjob.get("name", "the building")), item])
+			town._dirty = true
+			return false
+
+	var most: int = maxi(floori(max_kg(town) / maxf(town.items.crew_item_kg(item), 0.01)), 1)
+	q.append({"job": id, "item": item, "n": mini(n, most), "since": town._now()})
+	t["wagon_supplies"] = q
+	town._log(t, "the Store Master asks the wagon for %d %s for %s" % [mini(n, most), item, str(bjob.get("name", "the building"))])
+	town._dirty = true
+	return true
+
+
+static func _job_of(t: Dictionary, id: String) -> Dictionary:
+	for j in t.get("jobs", []):
+		if str(j.get("id", "")) == id:
+			return j
+
+	return {}
+
+
+# One step of a supplies trip for the carter's wagon order `job` (the wagon at `cart`). {} when he has none and starts none (the drop-off
+# run goes on); else his plan step.
+static func supply_step(town, t: Dictionary, npc: Dictionary, job: Dictionary, cart: Vector3) -> Dictionary:
+	if _c(town).is_empty():
+		return {}
+
+	var sup: Dictionary = job.get("supplies", {})
+
+	if sup.is_empty():
+		var q: Array = t.get("wagon_supplies", [])
+
+		if q.is_empty() or not (job.get("cargo", {}) as Dictionary).is_empty() or bool(job.get("full", false)) or str(job.get("mill", "")) != "" or not _in_yard(town, t, Vector2(cart.x, cart.z)):
+			return {}
+
+		var r: Dictionary = q.pop_front()
+		var bjob: Dictionary = _job_of(t, str(r["job"]))
+		var got: int = town._build_take(t, bjob, str(r["item"]), int(r["n"])) if not bjob.is_empty() and str(bjob.get("state", "")) != "done" else 0
+		town._dirty = true
+
+		if got <= 0:
+			return {}   # nothing to load (the yard ran out): the order asks again, or carries
+
+		sup = {"job": str(r["job"]), "item": str(r["item"]), "n": got}
+		job["supplies"] = sup
+		town._log(t, "the carter loads %d %s for %s" % [got, str(r["item"]), str(bjob.get("name", "the building"))])
+
+	var bjob: Dictionary = _job_of(t, str(sup["job"]))
+	var back: bool = bjob.is_empty() or str(bjob.get("state", "")) == "done"
+	var dest: Vector2 = town._yard_unload_spot(t["yard"]) if back else Vector2(float(bjob["at"][0]), float(bjob["at"][1]))
+	var me: Vector3 = npc["pos"]
+
+	if Vector2(dest.x - me.x, dest.y - me.z).length() > float(_c(town).get("site_reach_m", 5.0)):
+		var run: Dictionary = drive(town, t, job, cart, dest)
+
+		if run.has("wait"):
+			return {"work": false}
+
+		var wc: Dictionary = town.cfg.get("works", {}).get("wagon", {})
+		var next: Vector3 = town._via_road(town.staff.get(str(npc["id"]), {}), npc, town._v3(run.get("to", dest)))
+		var way: Vector2 = town._loop_way(town._wagon_loops(t), Vector2(me.x, me.z), Vector2(next.x, next.z), float(wc.get("loop_step_m", 8.0)))
+		return {"goal": town._v3(way), "mps": float(run["mps"]), "lead": true}
+
+	if back:
+		town._yard_goods(t, str(town.items.town_item_number(str(sup["item"]))), int(sup["n"]))   # the order is gone: back on the yard's piles
+	else:
+		var held: Dictionary = bjob.get("load", {})
+		held[str(sup["item"])] = int(held.get(str(sup["item"]), 0)) + int(sup["n"])
+		bjob["load"] = held   # the builders build from the wagon's load (Dave 25 Dec 2026)
+		town._log(t, "the wagon brought %d %s to %s" % [int(sup["n"]), str(sup["item"]), str(bjob.get("name", "the building"))])
+
+	job.erase("supplies")
+	town._dirty = true
+	return {"work": true}
+
+
+static func _in_yard(town, t: Dictionary, at: Vector2) -> bool:
+	var y: Dictionary = t.get("yard", {})
+	return y.has("x") and at.distance_to(Vector2(float(y["x"]), float(y["z"]))) <= maxf(float(y.get("half_l", 25.0)), float(y.get("half_w", 25.0))) + float(_c(town).get("halt_m", 10.0))
