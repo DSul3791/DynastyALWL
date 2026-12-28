@@ -10740,7 +10740,7 @@ func _sell(now: float, working: Array = []) -> void:   # working: the towns on s
 			if str(staff.get(str(id), {}).get("role", "")) == "manager":
 				manager = str(id)
 
-		if manager == "" or not _working_today(staff.get(manager, {})):
+		if manager == "" or not (t["staff"] as Array).any(func(id): return preload("res://src/stream/town_week.gd").buyer(self, t, staff.get(str(id), {}))):   # Tom, or on his day off the round's backup (Lane A 37bcd57a d5: no food sold)
 			continue
 
 		t["sold_day"] = _day(now)
