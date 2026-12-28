@@ -9,8 +9,8 @@ extends RefCounted
 # 2. Lumber goes by wagon (a log sleigh takes logs only, R-HAUL-SLEIGHS): the carter drives to the mill empty, loads the lumber up to the
 #    wagon's load_kg and drives it home to the yard's goods piles: empty on arrival, full on leaving (Dave 21 Dec 2026). A mill trip starts
 #    when the mill holds min_lumber and no drop-off site waits, or every other trip when one does, and only when the trip there and back
-#    fits the shift (TOWN_LOGISTICS_PLAN.md 3.4.2: the wagon never stands on the road at night; the mill is no halt).
-# The wagon's pace and follow step stay the drop-off run's (works.wagon.drive_mps) until logistics slice L2 sets the vehicle pace; the plan
+#    fits the shift (TOWN_LOGISTICS_PLAN.md 3.4.2: the wagon never stands on the road at night).
+# The wagon's pace and leg rule are every wagon trip's (town_wagon_run.gd, logistics plan L2a: the built sawmill is a halt); the plan
 # answers carry "lead" so the commute gait (town_logistics.gd L1a) leaves the carter at the wagon's pace.
 # 3. The horse log sleigh (coordinator pick 28 Dec 2026; Dave 28 Dec: horses when they have a purpose): while the mill run is on, Tom buys
 #    a horse for it on his buy round (the funds above the reserve, after the wagon's horse); the builders build a Horse log sleigh at a yard
@@ -18,6 +18,9 @@ extends RefCounted
 #    the mill's sawyer takes 12 logs a trip on it and leaves the log sleighs to the hauls.
 # All of it waits for the wagon (ServerTown._wagon_runs: built, its horse, a carter): before that the far mill makes no lumber.
 # shortcut: the mill's lumber is a count in t.sawmill.lumber, not a ground pile at the mill; the sleighs and the sleigh horse are not drawn.
+
+const WagonRun := preload("res://src/stream/town_wagon_run.gd")
+
 
 static func _cfg(town) -> Dictionary:
 	return town.cfg.get("works", {}).get("sawmill", {}).get("mill_run", {})
@@ -133,7 +136,7 @@ static func stand(town, t: Dictionary) -> Vector2:
 
 # The carter's mill trip (job.mill: "out" empty, "home" with lumber). {} when he is not on one and starts none (the drop-off run goes on);
 # else his plan step ({"goal", "mps", "lead"} on the road, {"work"} at a stop).
-static func drive(town, t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
+static func drive(town, t: Dictionary, npc: Dictionary, job: Dictionary, cart: Vector3) -> Dictionary:
 	if str(job.get("mill", "")) == "" and not _start(town, t, job, npc["pos"]):
 		return {}
 
@@ -143,9 +146,14 @@ static func drive(town, t: Dictionary, npc: Dictionary, job: Dictionary) -> Dict
 	var dest: Vector2 = town._yard_unload_spot(t["yard"]) if home else stand(town, t)
 
 	if Vector2(dest.x - me.x, dest.y - me.z).length() > float(wc.get("reach_m", 2.5)):
+		var run: Dictionary = WagonRun.drive(town, t, job, cart, dest)   # one pace and leg rule for every wagon trip (logistics plan L2a; the mill is a halt)
+
+		if run.has("wait"):
+			return {"work": false}
+
 		var next: Vector3 = town._via_road(town.staff.get(str(npc["id"]), {}), npc, town._v3(dest))
 		var way: Vector2 = town._loop_way(town._wagon_loops(t), Vector2(me.x, me.z), Vector2(next.x, next.z), float(wc.get("loop_step_m", 8.0)))
-		return {"goal": town._v3(way), "mps": float(wc.get("drive_mps", 1.6)), "lead": true}
+		return {"goal": town._v3(way), "mps": float(run["mps"]), "lead": true}
 
 	if home:
 		town._wagon_unload(t, job)   # the lumber on the yard's goods piles (a wagon load)
@@ -157,7 +165,7 @@ static func drive(town, t: Dictionary, npc: Dictionary, job: Dictionary) -> Dict
 
 
 # At the yard, the wagon empty: a mill trip starts when the mill holds min_lumber, no drop-off site waits (or the last trip was one), and
-# the trip there and back (at drive_mps, plus load_h) ends before the shift does. True when it started.
+# no drop-off site waits (or the last trip was one). The leg rule is the wagon's (town_wagon_run.gd). True when it started.
 static func _start(town, t: Dictionary, job: Dictionary, me: Vector3) -> bool:
 	if not far(town, t) or not (job.get("cargo", {}) as Dictionary).is_empty() or bool(job.get("full", false)) or job.has("site"):
 		return false
@@ -170,13 +178,6 @@ static func _start(town, t: Dictionary, job: Dictionary, me: Vector3) -> bool:
 	if not town._drop_to_fetch(t).is_empty() and bool(job.get("mill_last", false)):
 		job["mill_last"] = false   # a drop-off site waits: this trip is the ore's, the next one the mill's
 		return false
-
-	var trip_s: float = 2.0 * Vector2(me.x, me.z).distance_to(stand(town, t)) / maxf(float(town.cfg.get("works", {}).get("wagon", {}).get("drive_mps", 1.6)), 0.1) \
-			* float(c.get("game_s_a_s", 24.0)) + float(c.get("load_h", 0.5)) * 3600.0
-	var hour: float = fposmod(town._now(), town.DAY_S) / 3600.0
-
-	if hour + trip_s / 3600.0 > float(town.shift_hours(t)[1]):
-		return false   # it would stand on the road after the shift: tomorrow
 
 	job["mill"] = "out"
 	job["mill_last"] = true

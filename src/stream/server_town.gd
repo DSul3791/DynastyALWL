@@ -7385,7 +7385,7 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 
 	if moved != Vector3.INF:
 		w["pos"] = [snappedf(moved.x, 0.1), snappedf(moved.y, 0.1), snappedf(moved.z, 0.1)]   # where to look for it after a restart (_vehicle_live)
-	var mill_go: Dictionary = MillRun.drive(self, t, npc, job)   # the far sawmill's lumber home by wagon (town_mill_run.gd)
+	var mill_go: Dictionary = MillRun.drive(self, t, npc, job, cart)   # the far sawmill's lumber home by wagon (town_mill_run.gd)
 	if not mill_go.is_empty(): return mill_go
 	var sup_step: Dictionary = preload("res://src/stream/town_wagon_run.gd").supply_step(self, t, npc, job, cart)   # a build order's supplies (logistics L2d)
 

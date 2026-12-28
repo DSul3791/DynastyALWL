@@ -2,7 +2,7 @@ extends SceneTree
 
 # The far sawmill's lumber (town_mill_run.gd; coordinator 28 Dec 2026: the far sawmill's lumber must reach the hall): the mill's sawyer
 # drags a sleigh load of logs (logs by sleigh only), lays the lumber at the mill; the carter drives there empty, loads the lumber up to
-# load_kg and drives it home, only when the trip fits the shift. A near mill or the run off: as before.
+# load_kg and drives it home at the wagon run's pace (town_wagon_run.gd). A near mill or the run off: as before.
 #   godot --headless --path . --script res://src/worldgen/tools/test_town_mill_run.gd
 
 const MillRun := preload("res://src/stream/town_mill_run.gd")
@@ -38,7 +38,7 @@ class FakeTown:
 	var staff: Dictionary = {}
 	var cfg: Dictionary = {"hauling": {"load": 7}, "works": {"wagon": {"load_kg": 300.0, "reach_m": 2.5, "drive_mps": 1.6},
 		"sawmill": {"by_hand": {"mill_max_m": 100.0}, "mill_run": {"on": true, "min_lumber": 60, "stand_m": 6.0,
-			"horse_sleigh": {"on": true, "load": 12, "horse": "beast_horse"}, "load_h": 0.5, "game_s_a_s": 24.0}}}}
+			"horse_sleigh": {"on": true, "load": 12, "horse": "beast_horse"}}}}}
 	var drops_waiting: bool = false
 	var unloaded: Dictionary = {}
 	var now_s: float = 9.0 * 3600.0
@@ -129,30 +129,25 @@ func _init() -> void:
 
 	# The wagon's leg: empty out, lumber home.
 	var job: Dictionary = {"cargo": {}}
-	check(MillRun.drive(town, t, at_yard, job).is_empty() and not job.has("mill"), "42 lumber at the mill (fewer than min_lumber 60): no trip")
+	check(MillRun.drive(town, t, at_yard, job, Vector3.ZERO).is_empty() and not job.has("mill"), "42 lumber at the mill (fewer than min_lumber 60): no trip")
 	t["sawmill"]["lumber"] = 130
-	var go: Dictionary = MillRun.drive(town, t, at_yard, job)
+	var go: Dictionary = MillRun.drive(town, t, at_yard, job, Vector3.ZERO)
 	check(str(job.get("mill", "")) == "out" and (job["cargo"] as Dictionary).is_empty() and go.has("goal") and bool(go.get("lead", false))
 		and go["goal"].distance_to(Vector3(294.0, 0.0, 0.0)) < 0.01, "130 lumber at the mill: the wagon drives there empty, to its stand 6 m on the yard side, at the wagon's pace (lead)")
-	MillRun.drive(town, t, at_mill, job)
+	MillRun.drive(town, t, at_mill, job, Vector3.ZERO)
 	check(int(job["cargo"].get("20", 0)) == 100 and int(t["sawmill"]["lumber"]) == 30 and str(job["mill"]) == "home", "at the mill: 100 lumber (300 kg) on the wagon, 30 left")
-	go = MillRun.drive(town, t, at_mill, job)
+	go = MillRun.drive(town, t, at_mill, job, Vector3.ZERO)
 	check(go.has("goal") and go["goal"].distance_to(Vector3.ZERO) < 0.01, "home with the lumber")
-	MillRun.drive(town, t, at_yard, job)
+	MillRun.drive(town, t, at_yard, job, Vector3.ZERO)
 	check(int(town.unloaded.get("20", 0)) == 100 and not job.has("mill"), "at the yard: 100 lumber on the goods piles, the trip ends")
 
 	# Sharing with the ore, and the shift.
 	t["sawmill"]["lumber"] = 130
 	town.drops_waiting = true
-	check(MillRun.drive(town, t, at_yard, job).is_empty() and not bool(job.get("mill_last", true)), "a drop-off site waits after a mill trip: this trip is the ore's")
-	check(not MillRun.drive(town, t, at_yard, job).is_empty() and str(job.get("mill", "")) == "out", "the next trip is the mill's again")
-	job.erase("mill")
-	job["mill_last"] = false
+	check(MillRun.drive(town, t, at_yard, job, Vector3.ZERO).is_empty() and not bool(job.get("mill_last", true)), "a drop-off site waits after a mill trip: this trip is the ore's")
+	check(not MillRun.drive(town, t, at_yard, job, Vector3.ZERO).is_empty() and str(job.get("mill", "")) == "out", "the next trip is the mill's again")
 	town.drops_waiting = false
-	town.now_s = 16.5 * 3600.0   # 600 m at 1.6 m/s = 2.5 game h + 0.5 h loading: past 18:00
-	check(MillRun.drive(town, t, at_yard, job).is_empty(), "late in the shift: no trip that would end on the road after dark")
-	town.now_s = 9.0 * 3600.0
-	check(MillRun.drive(town, t, at_yard, {"cargo": {"5": 3}}).is_empty() and MillRun.drive(town, t, at_yard, {"cargo": {}, "site": 2}).is_empty(), "a loaded wagon or one bound for a drop-off site: no mill trip")
+	check(MillRun.drive(town, t, at_yard, {"cargo": {"5": 3}}, Vector3.ZERO).is_empty() and MillRun.drive(town, t, at_yard, {"cargo": {}, "site": 2}, Vector3.ZERO).is_empty(), "a loaded wagon or one bound for a drop-off site: no mill trip")
 
 	# The horse log sleigh (coordinator pick): Tom buys its horse above the reserve; Pax lays its yard site; built, 12 logs a trip.
 	t["funds_copper"] = 150
@@ -179,7 +174,7 @@ func _init() -> void:
 	var near: Dictionary = _town_rec(60.0)
 	near["sawmill"]["lumber"] = 200
 	check(not MillRun.far(town, near) and MillRun.logs_a_trip(town, near, 2) == 2 and not MillRun.store(town, near, {"lumber": 6})
-		and MillRun.drive(town, near, at_yard, {"cargo": {}}).is_empty(), "the mill 60 m off: the sawyer walks it, no sleigh, no wagon trip")
+		and MillRun.drive(town, near, at_yard, {"cargo": {}}, Vector3.ZERO).is_empty(), "the mill 60 m off: the sawyer walks it, no sleigh, no wagon trip")
 	town.cfg["works"]["sawmill"]["mill_run"]["on"] = false
 	check(not MillRun.far(town, t) and MillRun.sleighs_held(town, t) == 0, "the run off: none")
 
