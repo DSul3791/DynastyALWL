@@ -103,7 +103,7 @@ class SleighItems:   # the yard's goods piles by item number (twine 21, stick 22
 
 
 class TwineTrade:   # Hob: twine at 2 copper, 1 a lot, `stock` of it
-	var stock: int = 5
+	var stock: int = 7
 
 	func town_item_offers(item: String) -> Array:
 		return [["hob", "twine", 2, 1]] if item == "twine" and stock > 0 else []
@@ -476,15 +476,18 @@ func _init() -> void:
 	var hob: TwineTrade = TwineTrade.new()
 	town.items = sl_items
 	town.trade = hob
-	var sl: Dictionary = {"id": "sl", "staff": [], "log": [], "funds_copper": 100, "buy_reserve": 90, "sleighs": 0,
+	var sl: Dictionary = {"id": "sl", "staff": [], "log": [], "funds_copper": 100, "buy_reserve": 90, "sleighs": 0, "carting": true, "sleigh_day": 0,
 		"jobs": [{"id": "sl_yard1", "kind": "yard", "state": "done"}], "yard": {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 20.0, "half_w": 10.0, "piles": {}, "goods": []}}
-	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 5 and int(sl_items.piles.get(21, 0)) == 5 and int(sl["funds_copper"]) == 90 and hob.stock == 0,
-		"the sleigh waits for 8 twine: Tom buys Hob's 5 down to the reserve, onto the yard (%s, funds %d)" % [str(sl_items.piles), int(sl["funds_copper"])])
+	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 5 and int(sl_items.piles.get(21, 0)) == 5 and int(sl["funds_copper"]) == 90 and hob.stock == 2 and not sl.has("sleigh_day"),
+		"the sleigh waits for 8 twine: Tom buys 5 down to the reserve, onto the yard; the sleigh is tried again today (%s, funds %d)" % [str(sl_items.piles), int(sl["funds_copper"])])
 	hob.stock = 10
 	sl["funds_copper"] = 200
 	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 3 and int(sl_items.piles.get(21, 0)) == 8, "the next round: only the 3 still short")
 	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 0, "8 twine on the yard: no more")
 	sl_items.piles.clear()
+	sl["carting"] = false
+	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 0, "not carting yet: the twine would not be kept from sale; none bought")
+	sl["carting"] = true
 	sl["sleighs"] = 1
 	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 0, "the sleigh is made: no twine bought")
 	sl["sleighs"] = 0

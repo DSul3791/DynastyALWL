@@ -455,13 +455,15 @@ static func _retry_h(town) -> float:
 	return float(town.cfg.get("trades", {}).get("buy_retry_h", 3.0))
 
 
-# The log sleigh's goods the town is short of (hauling.sleigh_goods: 12 sticks and 8 twine), bought on Tom's round once the yard is done and
-# until the sleigh is made (Lane A 6bcd5350: "the log sleigh waits for twine" d4-d8; the fibre within reach of the fire was gone, plant_fibre
-# 8 of 140, and Hob sells twine). Laid on the yard's goods piles, where _make_sleigh takes them. Only above t.buy_reserve. How many it bought.
+# The log sleigh's goods the town is short of (hauling.sleigh_goods: 12 sticks and 8 twine; no trader offers a lot of sticks now, so in
+# practice the twine), bought on Tom's round while the town is carting and until the sleigh is made (Lane A 6bcd5350: "the log sleigh waits for twine" d4-d8; the fibre within reach of the fire was gone, plant_fibre
+# 8 of 140, and Hob sells twine). Laid on the yard's goods piles, where _make_sleigh takes them, and the sleigh is tried again today (review:
+# its one try a day had passed). Only above t.buy_reserve. Thread pick: bought once carting starts, not after the fibre runs out. How many
+# it bought.
 static func buy_sleigh(town, t: Dictionary) -> int:
 	var hc: Dictionary = town.cfg.get("hauling", {})
 
-	if town.trade == null or town.items == null or int(t.get("sleighs", 0)) >= int(hc.get("sleighs", 1)) or not town._yard_done(t):
+	if town.trade == null or town.items == null or not bool(t.get("carting", false)) or int(t.get("sleighs", 0)) >= int(hc.get("sleighs", 1)) or not town._yard_done(t):
 		return 0
 
 	var n: int = 0
@@ -493,6 +495,9 @@ static func buy_sleigh(town, t: Dictionary) -> int:
 		if got > 0:
 			n += got
 			town._log(t, "Tom bought %d %s for the log sleigh; funds %d copper" % [got, item, int(t["funds_copper"])])
+
+	if n > 0:
+		t.erase("sleigh_day")   # _make_sleigh tries again today
 
 	return n
 
