@@ -500,10 +500,10 @@ func _order_said(t: Dictionary, rec: Dictionary, job: Dictionary) -> String:
 	if meal != "":
 		return meal
 
-	if not _work_day(_now(), t) and not str(rec.get("role", "")) in cfg.get("days_off_work", []):
+	if not _work_day(_now(), t, rec) and not str(rec.get("role", "")) in cfg.get("days_off_work", []):
 		return "day off"
 
-	if not on_shift(_now(), t) and not _day_off_shift(rec) and not str(rec.get("role", "")) in ["guard", "innkeeper"]:   # the guards' night shift, the inn's evening; the temple on a day off
+	if not on_shift(_now(), t, rec) and not _day_off_shift(rec) and not str(rec.get("role", "")) in ["guard", "innkeeper"]:   # the guards' night shift, the inn's evening; the temple on a day off
 		return "off shift"
 
 	return str(cfg.get("ledger_duty", {}).get(str(rec.get("role", "")), ""))
@@ -1190,7 +1190,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 			continue   # the temple waits for its stage (town_temple.gd)
 
 		if not t.has(w) and t.has("centre") and can_build < 0:
-			can_build = 1 if _can_build(t) else 0
+			can_build = 1 if _can_build(t) or BuildOrder.river_done(self, t) else 0   # after River Rd (coordinator 27 Dec 2026: the ladder is laid while Mountain Rd goes on)
 		if not t.has(w) and t.has("centre") and can_build == 1 and (prev == "" or str(t.get(prev, {}).get("state", "site")) not in ["site", "placing"]):
 			t[w] = {"state": "site"}
 			_dirty = true
@@ -1560,14 +1560,14 @@ func stand_spot(rec: Dictionary) -> Vector3:
 
 # --- The day ---
 
-func on_shift(seconds: float, t: Dictionary = {}) -> bool:
+func on_shift(seconds: float, t: Dictionary = {}, rec: Dictionary = {}) -> bool:
 	var hour: float = fposmod(seconds, DAY_S) / 3600.0
 	var hours: Array = shift_hours(t)
 
 	if hour < float(hours[0]) or hour >= float(hours[1]):
 		return false
 
-	return _work_day(seconds, t)
+	return _work_day(seconds, t, rec)
 
 
 # A day-off role (days_off_work: the temple keeper; the inn and the guards keep their own plans) works the usual shift hours on a day off too.
@@ -1593,17 +1593,9 @@ func shift_hours(t: Dictionary = {}) -> Array:
 	return [rise + margin, 24.0 - rise - margin]
 
 
-# The town's week counts from its founding (Dave 21 Dec 2026: "set the marker thats day 1. get to work for 5 days, then take 2 days off"):
-# day 1 is the day the flag went in, days_off are the week's days counted from 0 there. No town: the world's own day count.
-func _work_day(seconds: float, t: Dictionary = {}) -> bool:
-	var day: int = _day(seconds) - (_day(float(t["founded_s"])) if t.has("founded_s") and bool(cfg.get("week_from_founding", true)) else 0)
-	var week_day: int = posmod(day, int(cfg.get("week_days", 7)))
-
-	for d in cfg.get("days_off", []):
-		if int(d) == week_day:
-			return false   # JSON numbers are floats: compared as ints (Lane A #2709: [5.0, 6.0].has(5) is false, the town had no days off)
-
-	return true
+# The town's week, or one worker's (rec; staggered days off): town_week.gd.
+func _work_day(seconds: float, t: Dictionary = {}, rec: Dictionary = {}) -> bool:
+	return preload("res://src/stream/town_week.gd").work_day(self, seconds, t, rec)
 
 
 # The worker day (design plan stage 6, "Worker day cycle"): on a work day the staff eat breakfast (day.breakfast hours) before the shift and
@@ -1737,7 +1729,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 	if str(rec["role"]) == "innkeeper" and not leave:
 		return _innkeeper_plan(rec, npc)
 
-	if (not on_shift(_now(), town_of(str(rec["town"]))) and not _day_off_shift(rec)) or leave:   # NPC families F2: a mother on leave keeps a day off
+	if (not on_shift(_now(), town_of(str(rec["town"])), rec) and not _day_off_shift(rec)) or leave:   # NPC families F2: a mother on leave keeps a day off
 		var camp: Dictionary = _front_camp(town_of(str(rec["town"])), rec, npc) if not leave else {}
 
 		if not camp.is_empty():
@@ -2451,7 +2443,7 @@ func tick(_delta: float) -> void:
 
 	for t in towns:
 		if plan_now:
-			_hire_next(t, now); preload("res://src/stream/town_road_rocks.gd").retry(self, t)   # a road rock check that met unlaid cells asks again
+			_hire_next(t, now); preload("res://src/stream/town_road_rocks.gd").retry(self, t); BuildOrder.pick_crews(self, t)   # a road rock check that met unlaid cells asks again; the building crews
 			if dev_hamlet:
 				dev_seed.tick(t)   # testing only
 		feed_inn_rows(t)   # the inn keeps no days off
@@ -2490,6 +2482,10 @@ func tick(_delta: float) -> void:
 
 		for id in t["staff"]:
 			var rec: Dictionary = staff.get(str(id), {})
+
+			if not preload("res://src/stream/town_week.gd").pay_day(self, now, t, rec):
+				continue   # his own day off (staggered days off, review #3128): no wage
+
 			var wage: int = _wage_due(rec)
 			var on_account: bool = _on_account(rec)
 
@@ -3882,7 +3878,7 @@ func trade_closed(npc_id: String) -> String:
 	if not rec.is_empty() and healer.sick_kind(npc_id) != "":
 		return "I am sick in bed. Come back when I am well."
 
-	if rec.is_empty() or str(rec.get("role", "")) in cfg.get("days_off_work", []) or _work_day(_now(), town_of(str(rec.get("town", "")))):
+	if rec.is_empty() or str(rec.get("role", "")) in cfg.get("days_off_work", []) or _work_day(_now(), town_of(str(rec.get("town", ""))), rec):
 		return ""
 
 	return str(cfg.get("say_day_off", "The shop is closed today. Come back on a work day."))
@@ -5579,7 +5575,7 @@ func _fetch_spot(t: Dictionary, job: Dictionary, item: String) -> Vector3:
 			if (item in ["lumber", "log"] or items.town_item_id(int(kind)) == item) and int(items.crew_pile_count(int(y["piles"].get(kind, -1)), str(t["id"]))) > 0:
 				return items.crew_item_pos(int(y["piles"][kind]))
 
-	return Vector3.INF
+	return preload("res://src/stream/town_road_rocks.gd").heap_pos(self, t, job, item)   # last, the nearest roadside stone heap (INF none)
 
 
 # A plan building's order moves to site row r ([id, x, z, height]).
@@ -5634,6 +5630,11 @@ func _build_take(t: Dictionary, job: Dictionary, item: String, want: int, depth:
 
 			if got > 0:
 				return got
+
+	var heap_got: int = preload("res://src/stream/town_road_rocks.gd").heap_take(self, t, item, want)   # then a roadside stone heap (review: stone for the hall and inn)
+
+	if heap_got > 0:
+		return heap_got
 
 	if _hand_gathered(job, item):
 		var got_here: int = _camp_take(t, item, want)   # off the piles by the fire (Dave 21 Dec 2026: no goods out of the air; 23 Dec: same rules)
@@ -6584,15 +6585,7 @@ static func _lot_box(rect: Dictionary) -> Rect2:
 
 # The lot job for building w at spot k: tree rows 2 m apart, then yard_patch_m patches levelled to the lot's mean ground (as the yard).
 func _level_lot(t: Dictionary, w: String, k: int, rect: Dictionary, what: String, when: String = "first") -> void:
-	var made: Array = TownLots.level_patches(self, t, w, rect)   # the lot, then a flat pad past it, feathered into the land (Dave 27 Dec 2026)
-	var patches: Array = made[0]
-	var level_y: float = float(made[1])
-	var clear: Dictionary = TownLots.clear_rect(self, w, rect)   # the tree rows cover the pad too (coordinator pick 27 Dec 2026)
-	t["jobs"].append({"id": "%s_%s_lot%d" % [t["id"], w, k], "kind": "lot", "name": "%s's lot" % what, "rect": rect, "clear": clear, "rows": int(ceil(float(clear["half_w"]))) + 1, "row": 0,
-		"patches": patches, "i": 0, "y": level_y, "tries": 0, "prio": int(cfg.get("works", {}).get(w, {}).get("prio", 430)) - 5, "after": []})
-	_order_ready(t["jobs"].back())
-	_dirty = true
-	_log(t, "Pax: %s's lot to be cleared and levelled %s" % [what, when])
+	TownLots.level_lot(self, t, w, k, rect, what, when)
 
 
 func _near_road(t: Dictionary, p: Vector2, r: float) -> bool:
@@ -9590,6 +9583,8 @@ func _waits_for_roads(t: Dictionary, job: Dictionary) -> bool:
 
 	if kind == "yard":
 		return stage == "plan" or _paths_open(t)   # the centre paths and the yard's own road first
+
+	if bool(job.get("crew_now", false)): return false   # a building crew after River Rd (BuildOrder.pick_crews; coordinator 27 Dec 2026)
 
 	if job.has("pad_of"): return _paths_open(t) or _road_stage(t) in ["plan", "fresh"]   # an early works' pad (BuildOrder.yard_pad) waits for River Rd, then gets pad_crew hands (coordinator 27 Dec 2026: levelled by day 3-4; Lane A 79f53d48: from day 1 it cost the roads)
 

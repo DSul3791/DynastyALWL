@@ -2678,6 +2678,7 @@ func _test_smithy_day2() -> void:
 	town.game_seconds = func(): return clock
 	town.ground_height = func(_x, _z): return 10.0
 	town.setup(DIR)
+	town.cfg["stagger_days_off"] = false   # the whole-town week checks; _test_build_crews checks the staggered week
 	town.items = FakeItems.new()
 	var yard: Dictionary = {"x": 0.0, "z": 60.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0}
 	var t: Dictionary = {"id": "sd", "jobs": [], "works": [], "yard": yard.duplicate()}
@@ -4517,6 +4518,7 @@ func _make() -> Array:
 	town.npcs = npcs
 	npcs.town_plan = func(npc): return town.plan(npc)
 	town.setup(DIR)
+	town.cfg["stagger_days_off"] = false   # the whole-town week checks; _test_build_crews checks the staggered week
 	town.cfg["scan"]["ms_per_tick"] = 1.0e6   # the whole scan in the hiring tick: this test checks order, not timing
 	town.cfg["roads"]["plan_ms"] = 1000000   # no road plan stops at its time here (a slow PC); the stop and the survey: _test_bridge_crossing
 	town.cfg["buy_in_person"] = false   # Tom's buys at wage time (the walk to the stalls: _test_startup)
@@ -4694,6 +4696,8 @@ func _init() -> void:
 	var rk_items: FakeItems = FakeItems.new()
 	town.items = rk_items
 	rk_items.rock_stones = 4
+	var rk_pile_m: float = float(town.cfg.get("roads", {}).get("stone_pile_m", 40.0))
+	town.cfg["roads"]["stone_pile_m"] = 1.0e9   # the checks below carry the stones to the yard; the roadside pile is checked after them
 	town.staff["rk_w"] = {"id": "rk_w", "town": "rkt", "role": "worker", "name": "Rok", "tools": [{"id": "stone_pickaxe", "class": "pick", "uses": 100.0}, {"id": "wooden_hoe", "class": "hoe", "uses": 100.0}]}
 	var rk_t: Dictionary = {"id": "rkt", "jobs": [], "log": [], "staff": ["rk_w"], "yard": {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": [], "piles": {}}}
 	var rk_road: Dictionary = {"id": "rk_road", "kind": "road", "workers": ["rk_w"], "a": [20095.0, 5005.0], "b": [20105.0, 5005.0], "n": 5, "i": 0, "lanes": [0.0]}
@@ -4744,6 +4748,38 @@ func _init() -> void:
 	check(str(rk_job.get("state", "")) == "done" and str(rk_t["log"].back()).contains("clear of rocks"), "then the order ends: the road is clear (%s)" % str(rk_t["log"].back()))
 	rr.day(town, rk_t)
 	check((rk_t["jobs"] as Array).size() == 1, "the done rocks order is dropped the next morning")
+	# Far from the yard the stones go on a town pile beside the road; the stone haul brings them in after the main roads (coordinator 27 Dec 2026,
+	# Lane A 6908271a: each 20-stone walk to the yard took near a game hour).
+	town.cfg["roads"]["stone_pile_m"] = rk_pile_m
+	rk_items.rock_stones = 4
+	var far_road: Dictionary = {"id": "rkt_fresh_2", "kind": "road", "name": "River Rd section 2", "workers": ["rk_w"], "a": [20095.0, 5005.0], "b": [20105.0, 5005.0], "n": 5, "i": 0, "lanes": [0.0]}
+	rk_t["jobs"] = [far_road]
+
+	for _n in 5:
+		town._step_job(rk_t, far_road)
+
+	var heap: Dictionary = rk_t.get("stone_piles", {}).get("rkt_fresh_2", {})
+	var heap_at: Vector2 = Vector2(float(heap.get("at", [0.0, 0.0])[0]), float(heap.get("at", [0.0, 0.0])[1]))
+	check(not bool(far_road.get("deliver", false)) and int(heap.get("3", -1)) > 0 and int(rk_items.goods_laid.back()[1]) == 4 and absf(absf(heap_at.y - 5005.0) - 5.0) < 0.2 and (far_road.get("pack", {}) as Dictionary).is_empty()
+		and (rk_t["log"] as Array).any(func(l): return str(l).contains("pile beside the road")),
+		"far from the yard: the 4 stones go on a heap 5 m beside the road, no walk to the yard (%s, %s)" % [str(heap), str(far_road)])
+	var haul: Dictionary = {"id": "rkt_stonehaul", "kind": "road", "name": "the roadside stone", "workers": ["rk_w"], "a": [heap_at.x, heap_at.y], "b": [heap_at.x + 1.0, heap_at.y], "n": 1, "i": 0,
+		"spur": true, "rocks_only": true, "stone_haul": true, "piles": [[int(heap["3"]), "3", heap_at.x, heap_at.y]]}
+	rk_t["jobs"] = [haul]
+	town._step_job(rk_t, haul)
+	town._step_job(rk_t, haul)
+	check(bool(haul.get("deliver", false)) and int(haul["pack"].get("3", 0)) == 4 and rk_items.crew_pile_count(int(heap["3"]), "rkt") == 0, "the stone haul takes the heap's 4 stones and carries them to the yard (%s)" % str(haul))
+	town._deliver(rk_t, haul)
+	town._step_job(rk_t, haul)
+	check(str(haul.get("state", "")) == "done" and str(rk_t["log"].back()).contains("roadside stone is in the yard"), "no heap left: the haul is done; the yield is in the town stores (%s)" % str(rk_t["log"].back()))
+	rk_t["yard"]["goods"] = []   # the yard has no stone: the checks above delivered some there (Lane B 34119d30: the builder took the yard's 4 first)
+	rk_t["yard"]["piles"] = {}
+	var heap_id: int = rk_items.crew_pile_goods(-1, Vector3(20100.0, 0.0, 5000.0), 3, 30, "rkt")
+	rk_t["stone_piles"] = {"rkt_fresh_2": {"3": heap_id, "at": [20100.0, 5000.0]}}
+	var heap_hall: Dictionary = {"id": "rkt_hall", "kind": "build", "name": "the hall", "stock": {}, "spare": {}, "at": [20090.0, 5010.0]}
+	check(town._build_take(rk_t, heap_hall, "stone", 20) == 20 and rk_items.crew_pile_count(heap_id, "rkt") == 10,
+		"the hall needs 20 stone, the yard has none: the builder takes them off the roadside heap (town thread review 27 Dec 2026) (%d left)" % rk_items.crew_pile_count(heap_id, "rkt"))
+	rk_t.erase("stone_piles")
 	town.items = st_items
 	town.staff.erase("rk_w")   # the rock test's worker leaves (a reload below counts the staff)
 	# NPC same rules (Dave 23 Dec 2026): a levelling edit wears the shovel 0.25 (a player's Level stroke: 4 edits, 1 wear), the cut soil is the crew's own and
@@ -5064,6 +5100,7 @@ func _init() -> void:
 	scan_town.items = wet
 	scan_town.water_depth = func(pos): return 3.0 if pos.x < 19600.0 else 0.0   # the sea's water, for the roads
 	scan_town.setup("")
+	scan_town.cfg["stagger_days_off"] = false
 	scan_town.cfg["buy_in_person"] = false   # the guard weapon checks buy at once (the walk to the stalls: _test_startup)
 	scan_town.cfg.erase("startup")
 	scan_town.cfg.erase("forage")   # no food gatherer here: his handcart would take a placement try before the sawmill (_test_forage has his own checks)
@@ -6181,6 +6218,7 @@ func _init() -> void:
 	_test_lot_off_road()
 	_test_lot_pad()
 	_test_road_lot_repair()
+	_test_build_crews()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -6860,3 +6898,79 @@ func _test_road_lot_repair() -> void:
 	t["jobs"].append({"id": "rp_inn_lot1", "kind": "lot", "rect": on_road})
 	TownScript.TownLots.repair_road_lots(town, t)
 	check(fake.sites_off.is_empty() and str(t["inn"]["state"]) == "build", "the repair runs once (repair_v5)")
+
+
+# Building crews after River Rd and staggered days off (coordinator picks 27 Dec 2026 under Dave's goal "let the town grow, and build the
+# buildings it needs by itself"; Lane A 702c4c02: only the smithy and smelter stood by day 7, days 5 and 6 stopped the whole town).
+func _test_build_crews() -> void:
+	var town = _make()[0]
+	var today: int = town._day(town._now())
+	var saw: Dictionary = {"id": "bc_saw", "kind": "build", "works": "sawmill", "prio": 438, "after": [], "workers": []}
+	var hall_lot: Dictionary = {"id": "bc_town_hall_lot0", "kind": "lot", "prio": 425, "after": [], "workers": []}
+	var inn: Dictionary = {"id": "bc_inn", "kind": "build", "works": "inn", "prio": 435, "after": [], "workers": [], "blocked_day": today}
+	var pad: Dictionary = {"id": "bc_blacksmith_lot0", "kind": "lot", "prio": 400, "after": [], "workers": [], "pad_of": "blacksmith"}
+	var bt: Dictionary = {"id": "bc", "jobs": [pad, inn, hall_lot, saw], "log": [], "staff": [], "sea_go": true, "yard": {"goods": [], "piles": {}}}
+	TownScript.BuildOrder.pick_crews(town, bt)
+	check(bool(saw.get("crew_now", false)) and not hall_lot.has("crew_now") and not inn.has("crew_now") and not pad.has("crew_now") and TownScript.BuildOrder.crew_wants(town, saw)
+		and not town._waits_for_roads(bt, saw), "River Rd done, under 12 staff: one building crew, the sawmill first (the lumber for the hall and inn), no roads hold")
+	saw.erase("crew_now")
+	TownScript.BuildOrder.pick_crews(town, bt)
+	check(not saw.has("crew_now"), "a second look within build_crews.every_h game hours changes nothing (not every tick)")
+	bt["staff"] = range(12)
+	bt.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, bt)
+	check(bool(saw.get("crew_now", false)) and bool(hall_lot.get("crew_now", false)) and not inn.has("crew_now") and TownScript.BuildOrder.works_of(bt, hall_lot) == "town_hall",
+		"12 staff: two crews, then the hall's lot by the ladder; the inn is blocked for goods today: no crew")
+	saw["workers"] = ["a", "b"]
+	check(not TownScript.BuildOrder.crew_wants(town, saw), "a crew of 2: the rest stay on the road")
+	var yard: Dictionary = {"id": "bc_yard1", "kind": "yard", "prio": 300, "after": [], "workers": []}
+	var yard_road: Dictionary = {"id": "bc_path1", "kind": "path", "state": "open"}
+	bt["jobs"] = [pad, inn, hall_lot, saw, yard, yard_road]
+	bt.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, bt)
+	check(not yard.has("crew_now") and not saw.has("crew_now"), "a centre path or the yard's road still open: no crews yet, the yard's none either (river_done)")
+	yard_road["state"] = "done"
+	bt.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, bt)
+	check(bool(yard.get("crew_now", false)) and bool(saw.get("crew_now", false)) and not hall_lot.has("crew_now") and not town._waits_for_roads(bt, yard),
+		"its road built: the work yard gets the first crew, the sawmill the second (Lane A da20ac34: the yard waited for Mountain Rd till day 7)")
+	bt["roads_todo"] = ["fresh"]
+	bt.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, bt)
+	check(not saw.has("crew_now") and not hall_lot.has("crew_now") and not yard.has("crew_now"), "before River Rd is done: no building crews")
+	var stag: bool = bool(town.cfg.get("stagger_days_off", false))
+	town.cfg["stagger_days_off"] = true
+	var wt: Dictionary = {"founded_s": 0.0}
+	var off_a: Array = []
+	var off_b: Array = []
+	var town_open: bool = true
+
+	for d in 7:
+		var at: float = float(d) * town.DAY_S + 43200.0
+		town_open = town_open and town._work_day(at, wt)
+
+		if not town._work_day(at, wt, {"slot": 0}):
+			off_a.append(d)
+
+		if not town._work_day(at, wt, {"slot": 1}):
+			off_b.append(d)
+
+	var paid: int = 0
+	var paid_keeper: int = 0
+	var keeper_role: String = str((town.cfg.get("days_off_work", ["innkeeper"]) as Array)[0]) if not (town.cfg.get("days_off_work", []) as Array).is_empty() else "innkeeper"
+
+	for d in 7:
+		var at: float = float(d) * town.DAY_S + 43200.0
+		paid += int(preload("res://src/stream/town_week.gd").pay_day(town, at, wt, {"slot": 3, "role": "worker"}))
+		paid_keeper += int(preload("res://src/stream/town_week.gd").pay_day(town, at, wt, {"slot": 3, "role": keeper_role}))
+
+	check(paid == 5 and (paid_keeper == 7 or (town.cfg.get("days_off_work", []) as Array).is_empty()), "7 days, staggered: a worker is paid on his 5 work days only, a days-off role all 7 (review #3128) (%d, %d)" % [paid, paid_keeper])
+	var new_off: int = 0
+
+	for d in 5:
+		new_off += int(not town._work_day(float(d) * town.DAY_S + 43200.0, wt, {"slot": 2, "hired_s": 0.0}))
+
+	check(new_off == 0 and (off_a.has(0) or off_a.has(1) or off_a.has(2) or off_a.has(3) or off_a.has(4) or off_b.has(0) or off_b.has(1) or off_b.has(2) or off_b.has(3) or off_b.has(4)),
+		"a new hire works his first 5 days; his first day off comes after them (Lane A da20ac34: 2 of 3 workers off on day 0) (%d)" % new_off)
+	check(town_open and off_a.size() == 2 and off_b.size() == 2 and off_a != off_b, "staggered: each worker keeps 2 days off in 7, on different days by his slot; the town works every day (%s, %s)" % [str(off_a), str(off_b)])
+	town.cfg["stagger_days_off"] = stag

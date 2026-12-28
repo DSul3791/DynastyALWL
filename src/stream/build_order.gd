@@ -148,6 +148,9 @@ static func widen(town, job: Dictionary) -> bool:
 # a worker it got no hand till day 3). Thread pick inside Dave's road rule (one road at a time, all the other workers): an early works' build
 # order takes up to works.<w>.crew workers ahead of the roads, at crew_prio (after the centre paths and the camp, before River Rd at 100).
 static func crew_wants(town, job: Dictionary) -> bool:
+	if bool(job.get("crew_now", false)) and str(job.get("state", "")) != "done":   # a building crew (pick_crews): build_crew hands at the crew prio
+		return (job.get("workers", []) as Array).size() < int(town.cfg.get("build_crews", {}).get("crew", 2))
+
 	if job.has("pad_of"):   # an early works' pad (yard_pad): after River Rd (_waits_for_roads) works.<w>.pad_crew hands (default 1) at the crew prio
 		return str(job.get("state", "")) != "done" and (job.get("workers", []) as Array).size() < int(town.cfg.get("works", {}).get(str(job["pad_of"]), {}).get("pad_crew", 1))
 
@@ -201,3 +204,76 @@ static func smith_fuel(town, t: Dictionary, ingots: Dictionary, raw: Dictionary)
 
 	if fuel > 0:
 		raw["charcoal"] = maxi(int(raw.get("charcoal", 0)), fuel)
+
+
+# River Rd is done (and the centre paths and the yard's road): the ladder's blueprints may be laid, and building crews start (pick_crews).
+static func river_done(town, t: Dictionary) -> bool:
+	return not town._paths_open(t) and not town._road_stage(t) in ["plan", "fresh"]
+
+
+# Building crews (coordinator pick 27 Dec 2026 under Dave's goal "let the town grow, and build the buildings it needs by itself"; Lane A
+# 702c4c02: with every lot and build behind all the main roads, only the smithy and smelter stood by day 7). Once River Rd is done, the next
+# ready buildings (a lot or build order whose orders before it are done and that is not blocked for goods today) get a crew of
+# build_crews.crew hands at the crew prio ahead of Mountain Rd: build_crews.first (the sawmill: the lumber for the hall and inn) first, then
+# by prio (Dave's ladder); one crew, two once the town has build_crews.two_at staff. The other hands stay on the road. Marks job.crew_now;
+# run each plan tick.
+static func pick_crews(town, t: Dictionary) -> void:
+	var bc: Dictionary = town.cfg.get("build_crews", {})
+	var now: float = town._now()
+
+	if t.has("crews_at") and now - float(t["crews_at"]) < float(bc.get("every_h", 0.25)) * 3600.0 and now >= float(t["crews_at"]):
+		return   # every_h game hours, not every tick (Lane A da20ac34: town tick p99 36 ms with 300 orders on the board)
+
+	t["crews_at"] = now
+	var on: bool = bool(bc.get("on", true)) and river_done(town, t)
+	var today: int = town._day(now)
+	var cands: Array = []
+
+	for j in t.get("jobs", []):
+		j.erase("crew_now")
+		var kind: String = str(j.get("kind", ""))
+
+		if not on or not kind in ["lot", "build", "yard"] or str(j.get("state", "")) == "done" or j.has("pad_of") or bool(j.get("bridge", false)):
+			continue
+
+		if kind == "yard":
+			if not town._paths_open(t):
+				cands.append(j)   # the work yard first (Lane A da20ac34: its road came with River Rd, then Mountain Rd took every hand; levelled day 7, not 3)
+
+			continue
+
+		var w: String = works_of(t, j)
+
+		if w == "" or bool(town.cfg.get("works", {}).get(w, {}).get("early", false)):
+			continue
+
+		if int(j.get("blocked_day", -1)) >= today or not (j.get("after", []) as Array).all(func(id): return town._done(t, str(id))):
+			continue
+
+		cands.append(j)
+
+	var first: Array = bc.get("first", ["sawmill"])
+	cands.sort_custom(func(a, b): return [_crew_rank(t, a, first), int(a.get("prio", 0))] < [_crew_rank(t, b, first), int(b.get("prio", 0))])
+	var n: int = 2 if (t.get("staff", []) as Array).size() >= int(bc.get("two_at", 12)) else 1
+
+	for j in cands.slice(0, n):
+		j["crew_now"] = true
+
+
+# A crew candidate's rank: the yard 0, the build_crews.first works 1, the rest 2.
+static func _crew_rank(t: Dictionary, job: Dictionary, first: Array) -> int:
+	return 0 if str(job.get("kind", "")) == "yard" else (1 if first.has(works_of(t, job)) else 2)
+
+
+# The works an order is for: its works key, else a lot order's id "<town>_<works>_lot<k>" (TownLots.level_lot); "" none.
+static func works_of(t: Dictionary, job: Dictionary) -> String:
+	if job.has("works"):
+		return str(job["works"])
+
+	var id: String = str(job.get("id", ""))
+	var head: String = str(t.get("id", "")) + "_"
+
+	if str(job.get("kind", "")) != "lot" or not id.begins_with(head) or id.rfind("_lot") < 0:
+		return ""
+
+	return id.substr(head.length(), id.rfind("_lot") - head.length())

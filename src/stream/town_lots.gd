@@ -318,3 +318,16 @@ static func _in_lots(town, t: Dictionary, p: Vector2, r: float) -> bool:
 			return true
 
 	return false
+
+
+# The lot job for building w at spot k (ServerTown._level_lot): tree rows 2 m apart, then yard_patch_m patches levelled to the lot's mean
+# ground (as the yard); the lot, then a flat pad past it, feathered into the land (Dave 27 Dec 2026); the tree rows cover the pad too
+# (coordinator pick 27 Dec 2026). when: the log's words for when it is levelled ("first", or "round it once it stands" for a pad).
+static func level_lot(town, t: Dictionary, w: String, k: int, rect: Dictionary, what: String, when: String) -> void:
+	var made: Array = level_patches(town, t, w, rect)
+	var clear: Dictionary = clear_rect(town, w, rect)
+	t["jobs"].append({"id": "%s_%s_lot%d" % [t["id"], w, k], "kind": "lot", "name": "%s's lot" % what, "rect": rect, "clear": clear, "rows": int(ceil(float(clear["half_w"]))) + 1, "row": 0,
+		"patches": made[0], "i": 0, "y": float(made[1]), "tries": 0, "prio": int(town.cfg.get("works", {}).get(w, {}).get("prio", 430)) - 5, "after": []})
+	town._order_ready(t["jobs"].back())
+	town._dirty = true
+	town._log(t, "Pax: %s's lot to be cleared and levelled %s" % [what, when])
