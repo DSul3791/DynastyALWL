@@ -151,3 +151,13 @@ static func wants(town, t: Dictionary, item: String, n: int) -> int:
 	var gap: int = (int(fc.get("meal_items", 4)) * (t.get("staff", []) as Array).size() * days - larder_portions(town, t)) * portion(town, item)
 	var held: int = town._yard_count(t, item) + town._camp_has(t, item)
 	return clampi(mini(gap, town._keep_ore(t, item) - held), 0, n)
+
+
+# A good Tom sells in full over its keep (StoreMaster.sell_share), as the sawmill's lumber: the farm's crops and food store foods and the
+# goods with a trades.goods_keep (leather). The town bought them over its need at surplus_share of W (wants), and the vendors pay W, so
+# the sale is the town's income (MONEY_MODEL.md s7 F5). Foraged food (berries) keeps the month's share: it would fill the day's
+# sell_goods_a_day cap before the lumber (review #3127).
+static func sells_in_full(town, item: String) -> bool:
+	var fc: Dictionary = town.cfg.get("farm", {})
+	var keeps: Dictionary = town.cfg.get("trades", {}).get("goods_keep", {"leather": 20, "leather_strap": 10})
+	return (fc.get("crops", []) as Array).has(item) or (fc.get("food_store", {}).get("foods", []) as Array).has(item) or keeps.has(item)
