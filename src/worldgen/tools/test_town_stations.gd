@@ -18,6 +18,14 @@ class RecipeItems:   # the player recipes _raw_needs reads (server_items.crew_re
 	func town_item_id(_kind: int) -> String:
 		return ""
 
+class RefindItems:   # world ids given again at load: site 5 is now 15, site 6 is gone (built or taken down)
+	func crew_refind(id: int, kind: String, town_id: String, near: Vector3, _r: float, built: int = -1) -> int:
+		if kind != "crate" or town_id != "lo" or built != 0:
+			return -1
+
+		return 15 if id == 5 and is_equal_approx(near.x, 1.0) and is_equal_approx(near.z, 2.0) else -1
+
+
 var failures: int = 0
 
 
@@ -136,5 +144,14 @@ func _init() -> void:
 	town.items = null
 	t["works"] = []
 	check(not TownScript.BuildOrder.sleigh_goods_due(town, {"id": "ps", "sleigh": {"state": "build"}, "jobs": [], "works": []}), "a sleigh site in build: its goods come by its build order, not bought or kept again (review xp6pna f40b1d69)")
+
+	# Review xp6pna d2a4cafe (reopen trace): a site left out for a station waits past restarts; its row keeps its kind and is found again.
+	town.items = RefindItems.new()
+	var lo: Dictionary = {"id": "lo", "works": ["warehouse"], "warehouse": {"left_out": [[5, 1.0, 2.0, 0.0, "iron_band", "crate"], [6, 3.0, 4.0, 0.0, "iron_band", "crate"], [7, 5.0, 6.0, 0.0, "iron_band"]]}}
+	var live: Array = town._left_out_live(lo, "warehouse")
+	check(live.map(func(r): return int(r[0])) == [15, 7] and lo["warehouse"]["left_out"] == live, "after a restart: site 5 found again as 15, gone site 6 dropped, an old row kept (%s)" % str(live))
+	lo["warehouse"]["left_out"][0][0] = 99
+	check(int(town._left_out_live(lo, "warehouse")[0][0]) == 99, "found again once a run, not on every plan tick")
+	town.items = null
 
 	quit(1 if failures > 0 else 0)

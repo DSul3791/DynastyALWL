@@ -95,6 +95,7 @@ var _plans: Dictionary = {}          # plan file -> its pieces (a town building'
 var _segs: Dictionary = {}           # job id -> the crew's live line {"a", "b", "n", "trees", "chunks"} (not saved: rebuilt from the job)
 var _work_s: float = -1.0            # game seconds of the last work step
 var _dirty: bool = false
+var _left_out_seen: Dictionary = {}   # "<town>:<works>" whose left-out rows were found again this run (_left_out_live)
 var _roster_due: bool = false        # a worker's held tool changed (plan): the roster goes to every client at the next tick
 var _roster_ms: int = -1000000       # Time.get_ticks_msec() of the last roster push for held tools
 var _in_set: bool = false   # town.json is written by the world save's file set (_load; building audit finding 17)
@@ -5506,7 +5507,7 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 
 	if none != "":   # no part blocks a building (coordinator 20 Dec 2026, Dave's make-before-buy rule): a site whose good nobody sells and the town cannot make is left out
 		var out: Array = job.get("left_out", [])
-		out.append([site, float(job["at"][0]), float(job["at"][1]), float(job.get("y", 0.0)), none])
+		out.append([site, float(job["at"][0]), float(job["at"][1]), float(job.get("y", 0.0)), none, items.crew_item_kind(site) if items.has_method("crew_item_kind") else ""])   # its kind: found again after a restart (_left_out_live)
 		job["left_out"] = out
 		job["skip"] = site
 		_log(t, "%s: a site is left out for now; it needs %s, which nobody sells and the town cannot make" % [str(job.get("name", "the building")), none])
@@ -5816,7 +5817,7 @@ func _place_in_yard(t: Dictionary, w: String) -> void:
 # source is left out again.
 func _reopen_left_out(t: Dictionary) -> void:
 	for w in t.get("works", []):
-		var rows: Array = t.get(w, {}).get("left_out", []) if t.get(w) is Dictionary else []
+		var rows: Array = _left_out_live(t, w)
 
 		if rows.is_empty() or not rows.any(func(r): return _no_source(t, items.crew_site_needs(int(r[0])).get("needs", [[str(r[4]), 1]])) == ""):   # the site's needs now: a cost changed since (horn panes to glass, Dave 20 Dec 2026) counts
 			continue
@@ -5831,6 +5832,34 @@ func _reopen_left_out(t: Dictionary) -> void:
 		_order_ready(t["jobs"].back())
 		_dirty = true
 		_log(t, "Pax: the %d sites of %s left out for want of goods go back to the builders" % [rows.size() + 1, str(t["jobs"].back()["name"])])
+
+
+# Works `w`'s left-out rows with their world ids as they are now: world ids are given again at load, so once a run each row with a kept kind
+# is found again by kind, owner and place (crew_refind, blueprint sites only); a row whose site is gone (built or taken down) is dropped.
+# An older row (no kind) keeps its id. Review xp6pna d2a4cafe: a site left out for a station waits days, past restarts.
+func _left_out_live(t: Dictionary, w: String) -> Array:
+	var rows: Array = t.get(w, {}).get("left_out", []) if t.get(w) is Dictionary else []
+
+	if rows.is_empty() or _left_out_seen.has("%s:%s" % [str(t["id"]), w]):
+		return rows
+
+	_left_out_seen["%s:%s" % [str(t["id"]), w]] = true
+	var live: Array = []
+
+	for r in rows:
+		if (r as Array).size() < 6 or str(r[5]) == "":
+			live.append(r)
+			continue
+
+		var id: int = items.crew_refind(int(r[0]), str(r[5]), str(t["id"]), Vector3(float(r[1]), float(r[3]), float(r[2])), float(cfg.get("works_refind_m", 2.0)), 0)
+
+		if id >= 0:
+			r[0] = id
+			live.append(r)
+
+	t[w]["left_out"] = live
+	_dirty = _dirty or live.size() != rows.size()
+	return live
 
 
 # A station by a plan building (works[w]: bp_n, near, spots [[dx, dy, dz], ...] in that building's plan, as its pieces): one spot a tick,
