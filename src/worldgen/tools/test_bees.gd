@@ -105,7 +105,7 @@ func _init() -> void:
 	var hive: int = wild_hive(items, Vector3(1.0, 10.0, 0.0))
 	check(items.is_tree_hive(items._items[hive]), "a hive on a trunk is a tree hive")
 	items._pickup(1, inv, hive)
-	check(items._items.has(hive) and inv.count_of(items.table.number_of("wild_beehive")) == 0, "without a lit Bee smoker the hive is not taken")
+	check(items._items.has(hive) and inv.count_of(items.table.number_of("queen_bee")) == 0, "without a lit Bee smoker the hive is not taken")
 	check(swarms.size() == 1 and int(swarms[0][1]) == 1, "without a lit Bee smoker the bees come out after the player")
 	items._pickup(1, inv, hive)
 	check(swarms.size() == 1, "one swarm at a time out of a hive")
@@ -114,7 +114,7 @@ func _init() -> void:
 	items._torch_seen[1] = Time.get_ticks_msec()
 	items._flame_item[1] = items.table.number_of("bee_smoker")
 	items._pickup(1, inv, hive)
-	check(not items._items.has(hive) and inv.count_of(items.table.number_of("wild_beehive")) == 1, "with a lit Bee smoker the hive is taken")
+	check(not items._items.has(hive) and inv.count_of(items.table.number_of("queen_bee")) == 1 and inv.count_of(items.table.number_of("honeycomb")) == 3 and inv.count_of(items.table.number_of("wild_beehive")) == 0, "with a lit Bee smoker the hive opens into 3 Honeycomb and its Queen bee (Dave 29 Dec 2026)")
 
 	# A lit torch is not a smoker.
 	var hive2: int = wild_hive(items, Vector3(-1.0, 10.0, 0.0))
@@ -126,6 +126,13 @@ func _init() -> void:
 	swarms.clear()
 	items._hives_fall(Vector3(-1.0, 10.0, 0.0), 1)
 	check(not items._items.has(hive2) and swarms.size() == 1 and int(swarms[0][1]) == 1, "a felled tree smashes its hive and the bees come for the feller")
+	var broken: int = 0
+
+	for id in items._items:
+		if int(items._items[id]["number"]) == items.table.number_of("honeycomb") and (items._items[id]["pos"] as Vector3).distance_to(Vector3(-1.0, 10.0, 0.0)) < 4.0:
+			broken += int(items._items[id]["count"])
+
+	check(broken == 1, "a felled hive tree leaves 1 Honeycomb on the ground and no queen (got %d)" % broken)
 
 	# A hive a swarm made (a saved loose row) stays a tree hive after a restart.
 	var kept: int = wild_hive(items, Vector3(5.0, 10.0, 5.0))

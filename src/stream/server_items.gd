@@ -31561,7 +31561,7 @@ func _hive_row(root: Vector3, trunk_r: float, height: float, roll: RandomNumberG
 	return {"number": table.number_of("wild_beehive"), "count": 1, "pos": Vector3(root.x + side.x, root.y + up, root.z + side.y), "left": 1.0e9, "rot_y": yaw, "inst": {"tree_hive": [root.x, root.z]}}
 
 
-# E on a wild hive: with a lit Bee smoker burning in hand it is taken whole; without one its bees come out after the player and it stays.
+# E on a wild hive: with a lit Bee smoker burning in hand it opens into Honeycomb and its Queen bee; without one its bees come out after the player and it stays.
 func _take_hive(peer: int, inv, id: int) -> void:
 	var it: Dictionary = _items.get(id, {})
 
@@ -31581,15 +31581,23 @@ func _take_hive(peer: int, inv, id: int) -> void:
 		_reject(peer, 0)
 		return
 
-	var number: int = table.number_of("wild_beehive")
+	# One honey (Dave 29 Dec 2026, R-FOOD-ONE-HONEY: "you can gather up the hive and you get some hone comb, and a queen bee"): the hive
+	# opens into comb_taken Honeycomb and its Queen bee (drops.json ground_scatter hives).
+	var comb: int = table.number_of("honeycomb")
+	var queen: int = table.number_of("queen_bee")
+	var combs: int = int(_hive_cfg().get("comb_taken", 3))
 
-	if _fit(peer, inv, number, 1) == 0 or inv.add(number, 1) > 0:
+	var trial = inv.copy()   # both must fit, or neither is taken
+
+	if comb <= 0 or queen <= 0 or _fit(peer, inv, comb, combs) < combs or _fit(peer, inv, queen, 1) == 0 or trial.add(comb, combs) > 0 or trial.add(queen, 1) > 0:
 		_say(peer, "Too heavy to carry any more")
 		_reject(peer, 2)
 		return
 
+	inv.add(comb, combs)
+	inv.add(queen, 1)
 	_take_from(id, 1)
-	_say(peer, "The smoke calms the bees. You take the hive.")
+	_say(peer, "The smoke calms the bees. You take %d Honeycomb and the Queen bee." % combs)
 
 
 var _hive_swarms: Dictionary = {}   # hive world id -> msec its bees came out: not again for HIVE_SWARM_MS
@@ -31623,6 +31631,7 @@ func _hives_fall(spot: Vector3, feller_peer: Variant) -> void:
 
 		var at: Vector3 = it["pos"]
 		_take_from(id, int(it["count"]))   # a scatter hive's key is taken: it never comes back on this stump
+		drop_in_world(table.number_of("honeycomb"), int(_hive_cfg().get("comb_felled", 1)), at)   # broken comb on the ground; the queen flies with the swarm (Dave 29 Dec 2026, plan HIVE_PLAN.md)
 		var peer: Variant = feller_peer if feller_peer != null else _nearest_peer(at, 60.0)
 
 		if peer != null and swarm_out.is_valid():
