@@ -902,13 +902,26 @@ static func _lay_root_cellar(town, t: Dictionary, sc: Dictionary) -> void:
 		town._dirty = true
 
 
-# The farmer's winter store (job.own, T3b) into the root cellar once it stands.
+# The farmer's winter store (job.own, T3b) into the root cellar once it stands, up to his winter keep in kcal (TownFood.winter_kcal). In
+# spring and summer (no keep) the cellar's food goes back into job.own, offered again at his next sale.
 static func _cellar_store(town, t: Dictionary) -> void:
 	if not (t.get("works", []) as Array).has("root_cellar"):
 		return
 
 	var job: Dictionary = _farm_job(town, t, 0)
 	var left: int = TownFood.winter_kcal(town, t, _farm_holder(town, job)) - _cellar_kcal(town, t)
+
+	if TownFood.winter_kcal(town, t, _farm_holder(town, job)) <= 0 and not job.is_empty():   # spring and summer: last winter's store back to his sale (food plan F1)
+		var own: Dictionary = job.get("own", {})
+
+		for item in TownFood.foods(town):
+			var got: int = town.items.crew_store_take(int(t["root_cellar"]["id"]), item, _cellar_count(town, t, item)) if _cellar_count(town, t, item) > 0 else 0
+
+			if got > 0:
+				own[item] = int(own.get(item, 0)) + got
+
+		job["own"] = own
+		return
 
 	for item in (job.get("own", {}) as Dictionary).keys():   # his winter store only: a kept surplus stays in job.own and is offered again (review 3153 #3)
 		var k: int = TownFood.kcal_of(town, str(item))

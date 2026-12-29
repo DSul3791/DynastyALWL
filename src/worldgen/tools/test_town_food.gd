@@ -25,6 +25,18 @@ class FakeItems:
 		synced += 1
 
 
+class PileItems extends FakeItems:
+	var piles: Dictionary = {}
+
+	func crew_pile_count(pile_id: int, _town: String) -> int:
+		return int(piles.get(pile_id, -1))
+
+	func crew_pile_take(pile_id: int, _town: String, most: int) -> Array:
+		var n: int = mini(int(piles.get(pile_id, 0)), most)
+		piles[pile_id] = int(piles.get(pile_id, 0)) - n
+		return [1, n]
+
+
 class SeasonItems extends FakeItems:
 	func _season_of(_at: Vector3) -> String:
 		return season
@@ -101,13 +113,24 @@ func _init() -> void:
 	t = {"id": "f", "staff": ["a"], "camp": {}, "yard": {"potato": 20}}
 	check(not TownFood.eat_day(town, t) and int(t["yard"]["potato"]) == 20, "2,300 kcal on the larder: no day of meals, nothing taken")
 
-	# 3. Fed: the need fills only on a day his meals were served.
+	# 3. Fed: the need fills only while his last daily meal charge fed him (the charge runs after breakfast: a flag, not a day mark).
 	var rec: Dictionary = {"id": "a"}
 	check(TownFood.fed(town, rec), "a record never marked counts as fed (moved-in vendor, old save)")
-	TownFood.mark_fed(town, rec)
-	check(TownFood.fed(town, rec), "served today: fed")
-	town.clock += DAY
-	check(not TownFood.fed(town, rec), "the next day, not served: not fed")
+	TownFood.mark_fed(rec, false)
+	check(not TownFood.fed(town, rec), "the charge found no food: not fed")
+	TownFood.mark_fed(rec, true)
+	town.clock += DAY * 0.9   # the next morning's breakfast, before the next charge
+	check(TownFood.fed(town, rec), "fed holds until the next charge (breakfast fills)")
+
+	# 3b. A road camp's piles (item -> pile id) by kcal.
+	var pitems := PileItems.new()
+	town.items = pitems
+	pitems.piles = {1: 4, 2: 30}   # 4 blueberries, 30 turnips (1,666 kcal)
+	var camp: Dictionary = {"blueberries": 1, "turnip": 2}
+	check(TownFood.piles_kcal(town, t, camp) == 1666 and not TownFood.eat_piles(town, t, camp, 2400) and int(pitems.piles[2]) == 30, "a camp with 1,666 kcal: no day of meals, nothing taken")
+	pitems.piles[2] = 60
+	check(TownFood.eat_piles(town, t, camp, 2400) and int(pitems.piles[2]) == 16 and int(pitems.piles[1]) == 4, "a camp day: 44 turnips (the pile with the most kcal)")
+	town.items = FakeItems.new()
 
 	# 4. The temple bowl: off the larder only at its green level (10 staff days after the bowl), eaten on the spot.
 	t = {"id": "f", "staff": ["a"], "camp": {}, "yard": {"potato": 218}}   # 25,070 kcal: over 10 staff days (24,000) + the bowl (600)
@@ -133,8 +156,10 @@ func _init() -> void:
 	check(TownFood.winter_kcal(town, t, town.staff["f1"]) == 546000, "autumn: the keep")
 	check(TownFood.keep_of(town, "turnip", 20, 0, 550) == [10, 0, 0], "550 kcal short: he keeps 10 turnips of 20")
 	check(TownFood.keep_of(town, "turnip", 20, 5, -110) == [0, 2, 0], "110 kcal over: 2 kept turnips go back to the sale")
-	check(TownFood.keep_of(town, "turnip", 3, 0, 1000) == [3, 0, 835], "short more than the sale: he keeps all 3")
-	check(TownFood.keep_of(town, "wheat", 50, 7, 1000) == [0, 7, 1000], "grain is no winter food: none kept, the kept grain offered again")
+	check(TownFood.keep_of(town, "turnip", 3, 0, 1000) == [2, 0, 890], "short more than the sale: he keeps half of it (keep_share), rounded up")
+	check(TownFood.keep_of(town, "turnip", 200, 0, 546000) == [100, 0, 540500], "a big shortfall: still only half of each sale kept, the rest sold")
+	check(TownFood.keep_of(town, "wheat", 50, 7, 1000) == [0, 7, 1000], "grain is no root-cellar food: none kept, the kept grain offered again")
+	check(TownFood.keep_of(town, "radish", 50, 0, 1000) == [0, 0, 1000], "a radish does not keep (not in food.keep_foods): all sold")
 	check(TownFood.store_kcal(town, {"turnip": 10, "potato": 2, "wheat": 999}) == 780, "a store's kcal")
 
 	print("town food tests: %d failures" % failures)
