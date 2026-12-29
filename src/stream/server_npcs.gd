@@ -270,8 +270,8 @@ func tick(delta: float) -> void:
 	var hz_mid: float = float(cfg.get("hz_mid", 3.0))
 	var hz_far: float = float(cfg.get("hz_far", 0.5))
 	# A camp NPC that rests (no move last step: on its fixed marker, no marker free, in its wagon, away, knocked out) steps at most hz_rest.
-	# Nothing it does then needs 10 Hz: the next step sees a new package, a free marker or a foe (camp_defence look_s 0.5) within 1 / hz_rest
-	# s; heal and knock-out time run on dt. test_npcs cost (Lane A 7631744e: 1.195 of 1.2 ms): 56 of its 74 NPCs stood with no chair free and
+	# Nothing it does then needs 10 Hz: the next step sees a new package, a free marker or a foe within about 1 / hz_rest s (0.3 s at 0.1 s
+	# ticks; its foe look then comes every 0.6 s, not 0.5 s); heal and knock-out time run on dt. test_npcs cost (Lane A 7631744e: 1.195 of 1.2 ms): 56 of its 74 NPCs stood with no chair free and
 	# each took a full step 10 times a second. A raid call (on_raid) wakes all at once.
 	var hz_rest: float = 0.0 if rest_off or _t < _alarm_until else float(cfg.get("hz_rest", 4.0))
 
@@ -706,7 +706,6 @@ func on_raid(centre: Vector3, _peer: int = -1) -> void:
 
 	for npc in npcs.values():
 		npc["look_t"] = 0.0   # the call is heard at once: everyone looks up on its next step (a sleeper comes out of its wagon then)
-		npc["rest"] = false
 
 
 static func _flat(a: Vector3, b: Vector3) -> float:

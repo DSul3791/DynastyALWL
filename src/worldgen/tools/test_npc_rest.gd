@@ -51,7 +51,7 @@ func _rep(name: String, n: int) -> Array:
 func _steps(rest_off: bool) -> int:
 	NpcsScript.rest_off = rest_off
 	var npcs = make(20)
-	run(npcs, 60.0)   # all placed; the chair sitters have walked to their chairs
+	run(npcs, 60.0)   # all placed (_activate puts the two chair sitters on their chairs)
 	var from: int = npcs.ticks_run
 	run(npcs, 10.0)
 	NpcsScript.rest_off = false
@@ -96,6 +96,18 @@ func _init() -> void:
 
 	check(str(npcs.npcs[holder]["claims"].get("chair", "")) == "" and taken_by != "", "the freed chair is taken within 0.8 s (%s)" % taken_by)
 	check(int(npcs.npcs[taken_by]["state"]) == npcs.WALK if taken_by != "" else false, "and the new sitter walks to it at once")
+
+	# A knock-out: a resting NPC lies down on the next tick, not up to 0.3 s later.
+	var out_id: String = str(waiting[-1]) if not waiting.is_empty() else ""
+
+	if out_id != "" and out_id != taken_by:
+		npcs.tick(0.1)
+		npcs.tick(0.1)
+		check(bool(npcs.npcs[out_id].get("rest", false)), "the sitter with no chair rests before the blow")
+		npcs.knock_out(out_id, 5.0)
+		npcs.tick(0.1)
+		check(int(npcs.npcs[out_id]["state"]) == npcs.SLEEP, "a knock-out lays a resting NPC down on the next tick")
+		run(npcs, 6.0)
 
 	# A raid call: no NPC rests while the alarm lasts; every near NPC steps on the next tick.
 	run(npcs, 2.0)
