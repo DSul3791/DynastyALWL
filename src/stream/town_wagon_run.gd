@@ -677,7 +677,7 @@ static func carter_due(t: Dictionary) -> String:
 # (a site to fetch from, supplies asked, the far sawmill's lumber up to its min_lumber): the order is claimable again and he drives it.
 # Called where the wagon stands at home with nothing to fetch (ServerTown._drive).
 static func note_idle(town, t: Dictionary, job: Dictionary) -> void:
-	if _c(town).is_empty() or bool(job.get("parked", false)) or not (job.get("cargo", {}) as Dictionary).is_empty() or job.has("supplies"):
+	if _c(town).is_empty() or bool(job.get("idle_parked", false)) or not (job.get("cargo", {}) as Dictionary).is_empty() or job.has("supplies"):
 		return
 
 	var day: int = town._day(town._now())
@@ -690,7 +690,7 @@ static func note_idle(town, t: Dictionary, job: Dictionary) -> void:
 	if day - int(job["idle_since"]) < int(_c(town).get("idle_days", 5)):
 		return
 
-	job["parked"] = true
+	job["idle_parked"] = true   # its own key: "parked" is Tom's crew check (_claimable, _unpark; review #3147)
 	var holders: Array = (job.get("workers", []) as Array).duplicate()
 	var by: Array = holders.duplicate()
 
@@ -709,13 +709,13 @@ static func note_idle(town, t: Dictionary, job: Dictionary) -> void:
 # The wagon has goods to haul again (ServerTown._drive found a site): no longer idle or parked.
 static func busy(job: Dictionary) -> void:
 	job.erase("idle_since")
-	job.erase("parked")
+	job.erase("idle_parked")
 	job.erase("parked_by")
 
 
 # True while `job` is a parked wagon order with still nothing to haul: take_order passes it over.
 static func parked_skip(town, t: Dictionary, job: Dictionary) -> bool:
-	return str(job.get("kind", "")) == "wagon" and bool(job.get("parked", false)) and not _haul_waits(town, t)
+	return str(job.get("kind", "")) == "wagon" and bool(job.get("idle_parked", false)) and not _haul_waits(town, t)
 
 
 # True when rec is the carter of a parked wagon with still nothing to haul: he may take a worker's orders.
@@ -723,11 +723,22 @@ static func parked_carter(town, t: Dictionary, rec: Dictionary) -> bool:
 	if str(rec.get("role", "")) != "carter":
 		return false
 
+	var key: String = "parked_carter:" + str(rec["id"])
+	var memo: bool = "_board_memo" in town and bool(town.get("_in_take"))
+
+	if memo and (town._board_memo as Dictionary).has(key):
+		return bool(town._board_memo[key])   # once a take_order call, not once an order (review #3147)
+
+	var out: bool = false
+
 	for j in t.get("jobs", []):
 		if parked_skip(town, t, j) and (j.get("parked_by", []) as Array).has(str(rec["id"])):
-			return true
+			out = true
 
-	return false
+	if memo:
+		town._board_memo[key] = out
+
+	return out
 
 
 static func _haul_waits(town, t: Dictionary) -> bool:
@@ -767,3 +778,24 @@ static func _drives(t: Dictionary, id: String) -> bool:
 # The riders' kg on the order (ServerTown._wagon_load leaves room for them: review #3145, cargo plus riders at most the wagon's load).
 static func rider_kg(town, job: Dictionary) -> float:
 	return 0.0 if _c(town).is_empty() else float((job.get("riders", []) as Array).size()) * float(_c(town).get("rider_kg", 70.0))
+
+
+# A town vehicle found again after a restart (ServerTown._vehicle_live): the stale id first, as before; but with more than one wagon, an
+# item that stands nearer another wagon's last spot than this one's is that wagon's, so the nearest of the kind to this one's spot is taken
+# instead (review #3147: two wagons could resolve to one).
+static func refind(town, t: Dictionary, w: String, old: int, kind: String, near: Vector3, r: float) -> int:
+	var live: int = town.items.crew_refind(old, kind, str(t["id"]), near, r, 1)
+
+	if live < 0 or not w.begins_with("wagon") or extra_keys(t).is_empty():
+		return live
+
+	var at: Vector3 = town.items.crew_item_pos(live)
+	var mine: float = Vector2(at.x - near.x, at.z - near.z).length()
+
+	for k in ["wagon"] + extra_keys(t):
+		var last: Array = t[k].get("pos", t[k].get("home", [])) if k != w and t.get(k) is Dictionary else []
+
+		if last.size() >= 2 and Vector2(at.x - float(last[0]), at.z - float(last[last.size() - 1])).length() < mine - 1.0:
+			return town.items.crew_refind(-1, kind, str(t["id"]), near, r, 1)   # not ours: the nearest to our own spot
+
+	return live

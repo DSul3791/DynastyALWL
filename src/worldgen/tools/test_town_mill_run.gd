@@ -19,6 +19,9 @@ class FakeItems:
 	func town_item_number(id: String) -> int:
 		return 20 if id == "lumber" else 0
 
+	func town_item_id(number: int) -> String:
+		return "lumber" if number == 20 else "stone"
+
 
 class FakeTrade:
 	extends RefCounted
@@ -100,6 +103,9 @@ class FakeTown:
 	func _log(_t: Dictionary, _line: String) -> void:
 		pass
 
+	func _done(_t: Dictionary, _id: String) -> bool:
+		return true
+
 
 func check(ok: bool, what: String) -> void:
 	print(("ok   " if ok else "FAIL ") + what)
@@ -169,6 +175,18 @@ func _init() -> void:
 	check(not MillRun.far(town, nowagon) and MillRun.logs_a_trip(town, nowagon, 2) == 2 and not MillRun.store(town, nowagon, {"lumber": 6})
 		and MillRun.buy(town, nowagon, 0) == 0 and int(nowagon["funds_copper"]) == 900, "no wagon with its horse and carter: no far mill, no lumber left at the mill, no sleigh horse")
 	town.wagon_ok = true
+
+	# The wagon run's part leg (review #3147): with wagon_run on, a full trip home too long for the shift heads for tonight's halt.
+	town.cfg["wagon_run"] = {"road_x": 1.3, "step_s": 2.5, "halt_m": 10.0, "mill_halt_m": 20.0}
+	var far_t: Dictionary = _town_rec(1000.0)
+	far_t["sawmill"]["state"] = "built"
+	far_t["drops"] = [{"id": 1, "x": 500.0, "z": 0.0, "r": 12.0}]
+	town.now_s = 14.0 * 3600.0   # 4 game h left: 1,300 m of road at 1.68 m/s is 5.2 h; the loop at 500 m is 2.6 h
+	var lj: Dictionary = {"cargo": {"20": 100}, "mill": "home"}
+	go = MillRun.drive(town, far_t, {"id": "c", "pos": Vector3(994.0, 0.0, 0.0)}, lj, Vector3(994.0, 0.0, 0.0))
+	check(go.has("goal") and go["goal"].distance_to(Vector3(500.0, 0.0, 0.0)) < 0.01 and is_equal_approx(float(go.get("mps", 0.0)), 1.68), "the full trip home does not fit the shift: tonight to the loop at 500 m, at 1.68 m/s (%s)" % str(go))
+	town.cfg.erase("wagon_run")
+	town.now_s = 9.0 * 3600.0
 
 	# A near mill or the run off: as before.
 	var near: Dictionary = _town_rec(60.0)

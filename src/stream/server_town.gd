@@ -7526,7 +7526,7 @@ func _vehicle_live(t: Dictionary, w: String) -> int:
 	var old: int = int(wd.get("id", 0))
 	var last: Array = wd.get("pos", wd.get("home", []))
 	var near: Vector3 = Vector3(float(last[0]), float(last[1]), float(last[2])) if last.size() == 3 else (_v3(Vector2(float(last[0]), float(last[1]))) if last.size() == 2 else Vector3(float(t["x"]), 0.0, float(t["z"])))
-	var live: int = items.crew_refind(old, _vehicle_kind(w, wc), str(t["id"]), near, float(wc.get("refind_m", 400.0)), 1)   # a standing vehicle, never a left-over site of one
+	var live: int = preload("res://src/stream/town_wagon_run.gd").refind(self, t, w, old, _vehicle_kind(w, wc), near, float(wc.get("refind_m", 400.0)))   # a standing vehicle, never a left-over site of one; with 2+ wagons, not another's (review #3147)
 
 	if live >= 0 and live != old:
 		wd["id"] = live

@@ -151,7 +151,7 @@ static func drive(town, t: Dictionary, npc: Dictionary, job: Dictionary, cart: V
 		if run.has("wait"):
 			return {"work": false}
 
-		var next: Vector3 = town._via_road(town.staff.get(str(npc["id"]), {}), npc, town._v3(dest))
+		var next: Vector3 = town._via_road(town.staff.get(str(npc["id"]), {}), npc, town._v3(run.get("to", dest)))   # tonight's halt on a part leg (review #3147)
 		var way: Vector2 = town._loop_way(town._wagon_loops(t), Vector2(me.x, me.z), Vector2(next.x, next.z), float(wc.get("loop_step_m", 8.0)))
 		return {"goal": town._v3(way), "mps": float(run["mps"]), "lead": true}
 
@@ -166,7 +166,7 @@ static func drive(town, t: Dictionary, npc: Dictionary, job: Dictionary, cart: V
 
 # At the yard, the wagon empty: a mill trip starts when the mill holds min_lumber, no drop-off site waits (or the last trip was one), and
 # no drop-off site waits (or the last trip was one). The leg rule is the wagon's (town_wagon_run.gd). True when it started.
-static func _start(town, t: Dictionary, job: Dictionary, me: Vector3) -> bool:
+static func _start(town, t: Dictionary, job: Dictionary, _me: Vector3) -> bool:
 	if not far(town, t) or not (job.get("cargo", {}) as Dictionary).is_empty() or bool(job.get("full", false)) or job.has("site"):
 		return false
 
@@ -181,6 +181,7 @@ static func _start(town, t: Dictionary, job: Dictionary, me: Vector3) -> bool:
 
 	job["mill"] = "out"
 	job["mill_last"] = true
+	WagonRun.busy(job)   # a mill trip: the wagon is not idle (review #3147)
 	town._dirty = true
 	town._log(t, "the carter drives to the sawmill for %d lumber" % int(t["sawmill"]["lumber"]))
 	return true
