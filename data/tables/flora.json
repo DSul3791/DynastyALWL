@@ -5780,7 +5780,6 @@
 			],
 			"water": [],
 			"yields": [
-				"honeyspindle_nectar",
 				"honeyspindle_pods"
 			],
 			"season": [
@@ -5791,7 +5790,6 @@
 			"uses": [
 				"food",
 				"mead",
-				"honey",
 				"syrup"
 			],
 			"look_alikes": [

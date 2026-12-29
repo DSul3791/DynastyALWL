@@ -1208,8 +1208,8 @@ func step5_food_effects() -> void:
 
 	check(not live().has("bread") and live().has("main"), "5e. the Flatbread's effect expires on its own timer; the platter's Main meal runs on")
 
-	# An energy aid (a Nut cake made at the table; nuts and nectar given: no route test proves foraging them, T19_RESULTS gaps) costs no Fitness.
-	give_needs("energy_bar", ["nuts", "honeyspindle_nectar"])
+	# An energy aid (a Nut cake made at the table; nuts and honey given: no route test proves foraging them, T19_RESULTS gaps) costs no Fitness.
+	give_needs("energy_bar", ["nuts", "honey"])
 	craft("energy_bar", 1)
 	var slots_before: int = live().size()
 	items.vitals_of(1)["energy"] = 40.0

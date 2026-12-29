@@ -405,11 +405,11 @@ func _init() -> void:
 	check(inv.count_of(fibre) == 3 and aged >= 0 and inv.wear[aged] == 7, "a cancel gives plain units back with their recorded wear")
 
 	# Perishable food: five queued crafts over two stacks of different age, two finished, then a cancel gives back the units still owed, at their own
-	# age (rows run in the order taken; the last ones are owed). Recipe 31 (energy bar) takes three nuts and one nectar a craft.
+	# age (rows run in the order taken; the last ones are owed). Recipe 31 (energy bar) takes three nuts and one honey a craft.
 	var nuts: int = table.number_of("nuts")
-	var nectar: int = table.number_of("honeyspindle_nectar")
+	var nectar: int = table.number_of("honey")
 	var life: int = table.shelf_units(nuts)
-	check(nuts > 0 and nectar > 0 and life > 100 and items.recipes.recipe(31).get("needs", []) == [[nuts, 3], [nectar, 1]], "nuts spoil and recipe 31 takes three nuts and a nectar (life %d)" % life)
+	check(nuts > 0 and nectar > 0 and life > 100 and items.recipes.recipe(31).get("needs", []) == [[nuts, 3], [nectar, 1]], "nuts spoil and recipe 31 takes three nuts and a honey (life %d)" % life)
 
 	for slot in inv.slot_count:
 		if inv.numbers[slot] in [nuts, nectar, fibre]:

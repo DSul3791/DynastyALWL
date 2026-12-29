@@ -864,11 +864,10 @@
 			"name": "Honey",
 			"kind": "material",
 			"description": "Sweet golden honey drained from honeyspindle flowers. Sweetens any dish.",
-			"how_to_get": [
-				"Picked from honeyspindle (summer)"
-			],
+			"how_to_get": [],
 			"used_for": [],
-			"obtainable_now": true
+			"obtainable_now": false,
+			"status": "retired"
 		},
 		"honeyspindle_pods": {
 			"name": "Honeyspindle pods",

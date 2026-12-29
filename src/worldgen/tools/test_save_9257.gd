@@ -230,11 +230,42 @@ func in_todays_seeds(snap: Dictionary) -> void:
 			snap[part][k] = rows
 
 
+# A retired item in the store loads as the item that took its place (renames.json, item_table current_number and rename_count), so what 9257
+# read is put in today's names before it is compared (one Honey, Dave 29 Dec 2026, QA #224: a 9257 Honeyspindle nectar loads as Honey).
+func in_todays_names(snap: Dictionary, table) -> void:
+	var ground: Dictionary = {}
+
+	for k in snap["ground"]:
+		var n: int = table.number_of(str(k)) if str(k) != "#0" else 0
+		var now: String = idn(table, table.current_number(n)) if n > 0 else str(k)
+		ground[now] = float(ground.get(now, 0)) + float(snap["ground"][k]) * float(table.rename_count(n) if n > 0 else 1)
+
+	snap["ground"] = ground
+
+	for part in ["packs", "stores"]:
+		for k in snap[part]:
+			var rows: Array = []
+
+			for row in snap[part][k]:
+				var id: String = str(row).get_slice(" x", 0)
+				var n: int = table.number_of(id)
+
+				if n > 0 and table.current_number(n) != n:
+					var count: int = int(str(row).get_slice(" x", 1).get_slice(" ", 0))
+					rows.append("%s x%d %s" % [idn(table, table.current_number(n)), count * table.rename_count(n), str(row).get_slice(" ", str(row).get_slice_count(" ") - 1)])
+				else:
+					rows.append(row)
+
+			rows.sort()
+			snap[part][k] = rows
+
+
 func _init() -> void:
 	copy_fixture()
 	var expected: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FIXTURE + "/expected_snapshot.json"))
 	var items = boot()
 	in_todays_seeds(expected)
+	in_todays_names(expected, items.table)
 
 	# The loose stones, ore and rock finds round the join spot are not saved: they are laid out again from the world seed each run
 	# (_scatter_around_players), so they follow today's ground_scatter data, not the 9257 store. The resource layers of 27 Nov 2026
