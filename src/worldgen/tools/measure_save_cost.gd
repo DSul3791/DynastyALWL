@@ -60,7 +60,10 @@ func check_interval(items) -> void:
 
 	for t in ticks:
 		var t0: int = Time.get_ticks_usec()
-		items._save_sweep(items._sweep_slice(0.05) if items.has_method("_sweep_slice") else maxi(64, ceili(float(items._items.size()) * 0.05 / ItemsScript.SAVE_EVERY_S * 1.25)))
+		if items.has_method("_sweep_tick"):
+			items._sweep_tick(0.05)
+		else:
+			items._save_sweep(items._sweep_slice(0.05) if items.has_method("_sweep_slice") else maxi(64, ceili(float(items._items.size()) * 0.05 / ItemsScript.SAVE_EVERY_S * 1.25)))
 		var spent: int = Time.get_ticks_usec() - t0
 		worst = maxi(worst, spent)
 		total += spent
@@ -136,7 +139,10 @@ func event_window(items, window_s: float, every_s: float, what: String) -> void:
 			events += 1
 
 		items._save_in -= dt
-		items._save_sweep(items._sweep_slice(dt))
+		if items.has_method("_sweep_tick"):
+			items._sweep_tick(dt)   # as tick() runs it (slice, sweep, carry)
+		else:
+			items._save_sweep(items._sweep_slice(dt))
 		items._reap_writer()
 		items._since_save += dt
 		var before_save: int = Time.get_ticks_usec()
