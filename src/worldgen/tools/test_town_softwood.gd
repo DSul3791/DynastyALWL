@@ -106,6 +106,13 @@ func _init() -> void:
 	check(not soft_after.has("sw_soft_log4") and road_after.has("sw_log1"),
 		"a spoke's haul starts while its loggers fell; a road's haul waits for its logging (Lane A d23e9ba4: 798 logs felled, 0 hauled till day 20) (%s / %s)" % [str(soft_after), str(road_after)])
 	var last: Dictionary = (t["jobs"] as Array).filter(func(j): return str(j.get("id", "")) == "sw_soft_log4")[0]
+	var soft_cart: Dictionary = carts.filter(func(j): return str(j.get("src", "")) == "sw_soft_log4")[0]
+	soft_cart["workers"] = ["town_x_hauler"]
+	check(not town._cart_step(t, soft_cart) and int(soft_cart.get("blocked_day", -1)) == today and str(soft_cart.get("state", "")) != "done",
+		"the spoke fells, its piles are empty: the haul is put down till tomorrow, not done, and the sleigh is free (review 3153 #1)")
+	last["phase"] = "clean"
+	check(town._cart_step(t, soft_cart) and str(soft_cart.get("state", "")) == "done", "the spoke cleans its stumps: no more logs come, so the haul is done")
+	last.erase("phase")
 	check(absf(Vector2(float(last["a"][0]), float(last["a"][1])).distance_to(Vector2(0.0, 60.0)) - 300.0) < 0.5, "ring 3 starts 300 m out (%s)" % str(last["a"]))
 	s3_done(t)
 	var logs: int = (t["log"] as Array).size()

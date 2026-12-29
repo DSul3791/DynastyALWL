@@ -309,8 +309,12 @@ static func pick_crews(town, t: Dictionary) -> void:
 			seats[str(j["id"])] = seat
 			spare -= seat
 
+	var carts: int = 0
+
 	for j in t.get("jobs", []):   # the softwood crew (prio 45) takes its hands first: they come out of the budget, not Mountain Rd's (coordinator 28 Dec 2026)
-		if bool(j.get("softwood", false)) and str(j.get("state", "")) != "done" and budget < 999:
+		if soft_hand(town, t, j, carts) and budget < 999:   # its sleigh haulers too, beside the felling (review 3153 #2)
+			carts += int(str(j.get("kind", "")) == "cart")
+
 			if spare <= 0:
 				j["budget_hold"] = true
 				short += 1
@@ -344,9 +348,8 @@ static func pick_crews(town, t: Dictionary) -> void:
 			j["crew_now"] = true
 			j["crew_n"] = own_n
 
-	var hall: Array = cands.filter(func(j): return works_of(t, j) == "town_hall")
-
-	var road_on: bool = budget < 999   # Mountain Rd open: the hall's crew stays within hall_crew_after_saw
+	var hall: Array = cands.filter(func(j): return works_of(t, j) == "town_hall" and not bool(j.get("parked", false)) and int(j.get("day_hold", -1)) < town._day(town._now()))   # a held or parked hall stops no crew (review 3153 #3)
+	var road_on: bool = town._road_stage(t) == "mountain"   # Mountain Rd open: the hall's crew stays within hall_crew_after_saw (a pad is not the road: review 3153 #10)
 
 	if saw_up and not hall.is_empty():   # the sawmill stands: the hall first and alone among the building crews till it stands (coordinator 28 Dec 2026; Lane A d23e9ba4: the inn's crew took 2-3 of the hall's hands from d13, hall 81 of 642 by d21)
 		cands.erase(hall[0])
@@ -387,13 +390,28 @@ static func pick_crews(town, t: Dictionary) -> void:
 
 	if town._road_stage(t) != "mountain":   # past Mountain Rd every crew is given its size: short is what the crews and the softwood orders want past the town's workers (coordinator 29 Dec 2026: the hall's 6 keep hire by need going)
 		var want: int = 0
+		var n_carts: int = 0
 
 		for j in t.get("jobs", []):
-			want += int(j.get("crew_n", 0)) if bool(j.get("crew_now", false)) else int(bool(j.get("softwood", false)) and str(j.get("state", "")) != "done")
+			var hand: bool = not bool(j.get("crew_now", false)) and soft_hand(town, t, j, n_carts)
+			n_carts += int(hand and str(j.get("kind", "")) == "cart")
+			want += int(j.get("crew_n", 0)) if bool(j.get("crew_now", false)) else int(hand)
 
 		short = maxi(want - hands, 0)
 
 	t["hands_short"] = short
+
+
+# One hand for a softwood spoke's order: its felling, or its sleigh haul while a sleigh is free for it (`carts`: the spoke hauls counted so far)
+# and the haul is not put down for today (server_town._cart_step).
+static func soft_hand(town, t: Dictionary, j: Dictionary, carts: int) -> bool:
+	if str(j.get("state", "")) == "done":
+		return false
+
+	if bool(j.get("softwood", false)):
+		return true
+
+	return str(j.get("kind", "")) == "cart" and str(j.get("id", "")).contains("_soft_cart") and int(j.get("blocked_day", -1)) < town._day(town._now()) and carts < int(t.get("sleighs", 0))
 
 
 # The morning crew also gathers what the log sleigh still waits for (hauling.sleigh_goods; Lane A 777b1b02: "the log sleigh waits for twine"

@@ -991,13 +991,23 @@ func _round_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
 	var at: Vector3 = way[0]
 	var r: Dictionary = _move(npc, at, top, dt, Vector3.INF)
 
-	if r["arrived"] or Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() < 1.5:
+	var to_at: float = Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length()
+
+	if r["arrived"] or to_at < 1.5:
 		way.pop_front()
+		npc.erase("round_best")
+	elif to_at < float(npc.get("round_best", INF)) - 0.1:
+		npc["round_best"] = to_at
+		npc["round_slow_s"] = 0.0
+	else:
+		npc["round_slow_s"] = float(npc.get("round_slow_s", 0.0)) + dt   # a bank the cells cannot see (review 3153 #4)
 
 	npc["round_s"] = float(npc.get("round_s", 0.0)) + dt
 
-	if way.is_empty() or float(npc["round_s"]) > float(npc.get("round_most_s", 30.0)):
+	if way.is_empty() or float(npc["round_s"]) > float(npc.get("round_most_s", 30.0)) or float(npc.get("round_slow_s", 0.0)) > float(cfg.get("detour_after_s", 6.0)):
 		npc.erase("round")
+		npc.erase("round_best")
+		npc.erase("round_slow_s")
 		npc["best_d"] = Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).length()
 		npc["slow_s"] = 0.0
 

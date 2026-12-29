@@ -5166,19 +5166,16 @@ func _cart_step(t: Dictionary, job: Dictionary) -> bool:
 
 		if spot == null:
 			continue   # a pile from before the haulers (no spot saved)
-
 		var number: int = int(str(key).substr(1).split("_")[0])
 		var id: int = items.crew_pile_find(int(piles.get(key, -1)), _v3(Vector2(float(spot[0]), float(spot[1]))), number, str(t["id"]))
 
 		if id < 0:
 			continue
-
 		piles[key] = id
 		var got: Array = items.crew_pile_take(id, str(t["id"]), cap - _load_size(cargo))
 
 		if int(got[1]) <= 0:
 			continue
-
 		cargo[str(int(got[0]))] = int(cargo.get(str(int(got[0])), 0)) + int(got[1])
 		job["load"] = cargo
 		job["at"] = spot
@@ -5192,7 +5189,10 @@ func _cart_step(t: Dictionary, job: Dictionary) -> bool:
 		_cart_off(t, job)
 		return false
 
-	return false if bool(src.get("softwood", false)) and str(src.get("state", "")) != "done" else _finish(t, job, "%s done: the roadside piles are in the yard" % str(job.get("name", "hauling")))   # a spoke still felling: more logs come
+	if bool(src.get("softwood", false)) and str(src.get("state", "")) != "done" and str(src.get("phase", "fell")) == "fell":   # a spoke still felling (or held): more logs come
+		job["blocked_day"] = _day(_now())   # shortcut: piles empty, he puts the haul down till tomorrow, and the sleigh is free (review 3153 #1); a cleaning or planting spoke ends the haul
+		return false
+	return _finish(t, job, "%s done: the roadside piles are in the yard" % str(job.get("name", "hauling")))
 
 
 # A hauler at the yard lays the sleigh's logs on the yard's piles.

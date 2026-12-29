@@ -922,17 +922,35 @@ func _test_walk_round() -> void:
 	for start in [0, 500]:
 		var w: Dictionary = {"pos": Vector3.ZERO, "heading": 0.0, "speed": 0.0, "state": 0, "sides": start}
 		var big: float = 0.0
+		var rounded: bool = false
 
 		for i in 4000:
 			var at: Vector3 = w["pos"]
 			wide._step_chore(w, {"goal": far_goal, "mps": 1.3}, 0.5)
 			big = maxf(big, (w["pos"] - at).length())
+			rounded = rounded or w.has("round")
 
 			if Vector2(w["pos"].x - far_goal.x, w["pos"].z - far_goal.z).length() < 0.5:
 				break
 
-		check(Vector2(w["pos"].x - far_goal.x, w["pos"].z - far_goal.z).length() < 1.0 and big < 1.0,
-			"an 80 m pond, %d side tries before: the walker finds a way round it and never jumps (%s, longest step %.2f m)" % [start, str(w["pos"]), big])
+		check(Vector2(w["pos"].x - far_goal.x, w["pos"].z - far_goal.z).length() < 1.0 and big < 1.0 and rounded and not w.has("sides"),
+			"an 80 m pond, %d side tries before: the walker finds a way round it (A*), never jumps, and the count is gone at the goal (%s, longest step %.2f m)" % [start, str(w["pos"]), big])
+
+	wide.cfg["round_cells"] = 0   # no grid: the side tries alone (review 3153 #6)
+	var s: Dictionary = {"pos": Vector3.ZERO, "heading": 0.0, "speed": 0.0, "state": 0}
+	var most_m: float = 0.0
+	var step_m: float = 0.0
+	var tries: int = 0
+
+	for i in 600:
+		var at2: Vector3 = s["pos"]
+		wide._step_chore(s, {"goal": far_goal, "mps": 1.3}, 0.5)
+		step_m = maxf(step_m, (s["pos"] - at2).length())
+		most_m = maxf(most_m, absf(float(s["pos"].z)))
+		tries = maxi(tries, int(s.get("sides", 0)))
+
+	check(not s.has("round") and tries > 0 and step_m < 1.0 and most_m > 8.0,
+		"no grid: the side tries go wider, never jump (%d tries, %.0f m off the line, longest step %.2f m)" % [tries, most_m, step_m])
 
 
 # The town's week (Dave 21 Dec 2026: "set the marker thats day 1. get to work for 5 days, then take 2 days off").

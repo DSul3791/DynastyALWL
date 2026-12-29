@@ -627,9 +627,13 @@ static func _farm_sell(town, t: Dictionary, job: Dictionary) -> void:
 			own[item] = int(own.get(item, 0)) + keep
 			n -= keep
 
+		var extra: int = maxi(int(own.get(item, 0)) - int(lc.get("own_keep", {}).get(item, 0)), 0)   # surplus he kept before is offered again (review 3153 #8)
+		own[item] = int(own.get(item, 0)) - extra
+		n += extra
+
 		if n > 0:
 			var full: int = TownTrades.town_wants(town, t, item, n)   # over the larder's need: trades.surplus_share of W (Lane A da20ac34)
-			var take: int = mini(n - full, maxi(int(town.cfg.get("trades", {}).get("surplus_most", 500)) - town._yard_count(t, item), 0))   # the yard holds surplus_most at most
+			var take: int = mini(n - full, maxi(int(town.cfg.get("trades", {}).get("surplus_most", 500)) - town._yard_count(t, item) - full, 0))   # the yard holds surplus_most at most, the need included (review 3153 #7)
 			paid_in += TownTrades.town_sell(town, t, rec, item, full) + TownTrades.town_sell(town, t, rec, item, take, float(town.cfg.get("trades", {}).get("surplus_share", 0.25)))
 			own[item] = int(own.get(item, 0)) + n - full - take   # the rest he keeps (Lane A d23e9ba4: 2,622 copper of carrots and turnips in one morning, food 136,656 of 300)
 			said.append("%d %s" % [full + take, item])
