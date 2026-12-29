@@ -4,6 +4,8 @@ extends RefCounted
 # (shaft sections) and in the open pit, with the pick he digs with. Static functions; `town` is the ServerTown node. Moved out of
 # server_town.gd as it was (no rule change). Also boulder mining (_mine_step) and the order close. Pax's mine and pit plans and the tunnel floor the walkers use stay there.
 
+const TownOreFirst := preload("res://src/stream/town_ore_first.gd")
+
 # One miner's step on a section: lay it, carry its timbers from the yard and put them in, dig the next grid point, or finish it.
 static func _shaft_step(town, t: Dictionary, job: Dictionary) -> bool:
 	if bool(job.get("deliver", false)) or int(job.get("blocked_day", -1)) >= town._day(town._now()):
@@ -259,7 +261,10 @@ static func _mine_step(town, t: Dictionary, job: Dictionary) -> bool:
 	# mining.reach_m of the piece (crew_mine_find) and sends the miner to it (job.at: work_spot; _at_work counts his steps only there); the
 	# next steps strike that rock where he stands (crew_mine within mining.hit_m of it). The pick wears only on a blow (DIG_WEAR_KINDS).
 	if not job.has("rock"):
-		var found: Dictionary = town.items.crew_mine_find(town._seg(job), float(mc.get("reach_m", 30.0)), tool_id)
+		if TownOreFirst.loose_step(town, t, job, float(mc.get("reach_m", 30.0))):
+			return false   # a loose ore piece first (mining.ore_first, town_ore_first.gd)
+
+		var found: Dictionary = town.items.crew_mine_find(TownOreFirst.seg(town, job), float(mc.get("reach_m", 30.0)), tool_id)
 
 		if found.has("pos"):
 			job["rock"] = [found["pos"].x, found["pos"].y, found["pos"].z]

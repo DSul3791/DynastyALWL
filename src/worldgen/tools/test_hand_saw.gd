@@ -77,6 +77,7 @@ func _init() -> void:
 	town.setup(DIR)
 	var fake: FakeItems = FakeItems.new()
 	town.items = fake
+	town.cfg["works"]["sawmill"]["by_hand"].merge({"logs_a_trip": 1, "mill_max_m": 1000.0, "sawyers": 1}, true)   # the one-log, one-sawyer path (test_town_lumber_rate.gd: two logs, more sawyers, a far mill)
 	var t: Dictionary = {"id": "hs", "staff": [], "jobs": [], "works": [], "log": [],
 		"yard": {"x": 0.0, "z": 60.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "pile_order": ["100"], "piles": {"100": 12}}}
 	check(not HandSaw.tick(town, t), "only oak in the yard: no sawyer yet (Planks by hand takes a softwood log)")

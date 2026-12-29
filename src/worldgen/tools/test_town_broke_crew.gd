@@ -67,6 +67,16 @@ func _init() -> void:
 	town.items = RefCounted.new()
 	town._sell(today * DAY + 11.0 * 3600.0, [t])
 	check(int(t.get("sold_day", -1)) == today and int(t.get("lot_due", -1)) == today, "an unpaid Tom still walks the yard goods to the traders")
+	tom.erase("broke_day")   # Tom's day off (unpaid, not marked: he stays home); the Store Master works
+	town.staff["bk_keep"] = {"id": "bk_keep", "town": "bk", "name": "Wenna", "role": "keeper", "wage_copper": 20, "paid_day": today}
+	t["staff"].append("bk_keep")
+	t.erase("sold_day")
+	t.erase("lot_due")
+	town._sell(today * DAY + 11.0 * 3600.0, [t])
+	check(not town._working_today(tom) and int(t.get("sold_day", -1)) == today and int(t.get("lot_due", -1)) == today, "Tom's day off: the Store Master walks the yard lot to the traders (Lane A 37bcd57a d5: no food sold)")
+	t["staff"].erase("bk_keep")
+	town.staff.erase("bk_keep")
+	tom["broke_day"] = today
 	town.trade = null
 	town.items = null
 	check(town._meal_now(w, today * DAY + 18.5 * 3600.0) == "dinner" and town._meal_now(m, today * DAY + 18.5 * 3600.0) == "", "the unpaid crew eats dinner at the fire; the unmarked miner does not")

@@ -64,6 +64,45 @@ class FoodTable:
 		return {"apple_summer": {"value": 7}, "blueberries": {"value": 4, "sell_lot": 250}}.get(item, {})
 
 
+class BudgetTrade:   # three vendors with these town budgets (copper)
+	var budgets: Dictionary = {"hob": 50, "durgrim": 480, "tobin": 50}
+
+	func town_budget(npc_id: String) -> int:
+		return int(budgets.get(npc_id, 0))
+
+
+class TribeNpcs:   # Skritch trades at the goblins' camp (a tribe member); Durgrim at the vendors' camp
+	var npcs: Dictionary = {"skritch": {"id": "skritch", "tribe": "ragtooth"}, "durgrim": {"id": "durgrim"}}
+
+
+class WorthItems:   # rows by number: 11 summer apples (7 each), 12 blueberries (4 a bowl of 250), 13 seeds (1 for 100)
+	var table: FoodTable = WorthTable.new()
+
+	func town_item_id(n: int) -> String:
+		return {11: "apple_summer", 12: "blueberries", 13: "flax_seeds"}.get(n, "")
+
+
+class WorthTable extends FoodTable:
+	func entry(item: String) -> Dictionary:
+		return {"flax_seeds": {"value": 1, "sell_lot": 100}}.get(item, super.entry(item))
+
+
+class SpareTown:   # the stone tools order's yard count: 238 sticks on the yard's piles, 5 by the fire, quota 210
+	var done: bool = true
+
+	func _yard_done(_t: Dictionary) -> bool:
+		return done
+
+	func _yard_count(_t: Dictionary, _item: String) -> int:
+		return 238
+
+	func _camp_has(_t: Dictionary, _item: String) -> int:
+		return 5
+
+	func _pile_count(_t: Dictionary, _item: String) -> int:
+		return 20
+
+
 class FoodItems:   # the camp larder: pile 1 holds 500 summer apples (number 11), pile 2 3,000 blueberries (number 12)
 	var piles: Dictionary = {1: 500, 2: 3000}
 	var table: FoodTable = FoodTable.new()
@@ -158,8 +197,8 @@ func _init() -> void:
 	var w: Dictionary = town.staff["ac_w"]
 	var m: Dictionary = town.staff["ac_m"]
 	check(town._on_account(w) and town._on_account(m), "the staff are on the account")
-	check(town._on_account({"role": "gatherer"}) and not town._on_account({"role": "gatherer", "vendor": true, "shop": "gatherer_shop"}) and not town._on_account({"role": "hunter"}),
-		"a forager on a wage is on the account; the shop's gatherer and the hunter keep their purse")
+	check(town._on_account({"role": "gatherer"}) and town._on_account({"role": "gatherer", "vendor": true, "shop": "gatherer_shop", "wage_copper": 20}) and town._on_account({"role": "tanner", "wage_copper": 60})
+		and not town._on_account({"role": "farmer"}), "a forager and a tradesperson on a wage are on the account; the farmer (no wage) pays from his purse")
 
 	# No coin, no larder food, no kitchen: the wage is credit; the meals are not bought; the old owed wages move onto the account.
 	town._account_day(t, w, 21)
@@ -243,7 +282,7 @@ func _init() -> void:
 	town.staff["ac_h"] = {"id": "ac_h", "town": "ac", "name": "Rhun", "role": "hunter", "wage_copper": 40}
 	t["staff"] = ["ac_w", "ac_m", "ac_h"]
 	var cash: int = town.growth.cash_a_day(t)
-	check(cash == 2 * ceili(20.0 * share) + 40 and cash < town._wages_a_day(t), "the day's coin: two account wages at %.2f and the hunter's purse wage (%d of %d wages)" % [share, cash, town._wages_a_day(t)])
+	check(cash == 2 * ceili(20.0 * share) + ceili(40.0 * share) and cash < town._wages_a_day(t), "the day's coin: three account wages at %.2f, the hunter's too (F1: a tradesperson's wage goes on the account) (%d of %d wages)" % [share, cash, town._wages_a_day(t)])
 	town.cfg["expand"]["stages"][1] = {"name": "hamlet", "radius_m": 300.0}   # no residents, buildings or works needed: only the funds and Tom's gate
 	t["funds_copper"] = cash * int(town.cfg["expand"].get("upgrade_days", 3))
 	var at_cash: String = town.growth.short_of(t)
@@ -282,8 +321,9 @@ func _init() -> void:
 
 	# The town's income (coordinator 27 Dec 2026): over its keep, a build good or the sawmill's goods sell in full; any other good (flint,
 	# food) keeps the month's share. With no build keeping lumber, the sawmill's lumber still sells in full (review #3127).
-	check(TownScript.StoreMaster.sell_share(town, t, "lumber", 0.1) == 1.0 and TownScript.StoreMaster.sell_share(town, t, "flint", 0.1) == 0.1 and TownScript.StoreMaster.sell_share(town, t, "carrot", 0.2) == 0.2,
-		"lumber sells in full over the builds' keep; flint and carrots keep the month's share")
+	check(TownScript.StoreMaster.sell_share(town, t, "lumber", 0.1) == 1.0 and TownScript.StoreMaster.sell_share(town, t, "flint", 0.1) == 0.1 and TownScript.StoreMaster.sell_share(town, t, "blueberries", 0.2) == 0.2
+		and TownScript.StoreMaster.sell_share(town, t, "carrot", 0.2) == 1.0 and TownScript.StoreMaster.sell_share(town, t, "leather", 0.2) == 1.0,
+		"lumber, the farm's carrots and leather sell in full over the keep; flint and foraged berries keep the month's share")
 	t["jobs"] = []
 	t["works"] = ["town_hall", "smelter"]
 	t.erase("build_keep")
@@ -299,12 +339,13 @@ func _init() -> void:
 	check(town._no_source(t, [["metal_window", 1]]) == "", "the Improved smithy makes metal windows: the left-out window sites have a source again")
 	town.trade = null
 
-	# The town pays the full price for a farmer's food only up to forage.full_days of meals (Lane A da20ac34: 420 turnips for 1,265 copper on day 8).
+	# The town pays the full price for a farmer's food only to the larder's need for trades.food_buy_days in portions and the food's keep
+	# (Lane A da20ac34: 420 turnips for 1,265 copper on day 8; MONEY_MODEL.md s7 F2); leather only to its keep (F3).
 	town.cfg["forage"] = forage_cfg   # erased above for the larder check
 	var fw: Dictionary = {"id": "fw", "staff": ["a", "b"], "log": [], "jobs": []}
-	var fneed: int = int(town.cfg["forage"].get("meal_items", 4)) * 2 * int(town.cfg["forage"].get("full_days", 10))
-	check(TownScript.TownTrades.town_wants(town, fw, "turnip", 5000) == fneed and TownScript.TownTrades.town_wants(town, fw, "turnip", 3) == 3 and TownScript.TownTrades.town_wants(town, fw, "worm", 5000) == 5000,
-		"an empty larder buys %d turnips of 5,000 (2 staff); a good that is no larder food is bought in full" % fneed)
+	var fneed: int = mini(int(town.cfg["forage"].get("meal_items", 4)) * 2 * int(town.cfg.get("trades", {}).get("food_buy_days", 3)) * preload("res://src/stream/town_money.gd").portion(town, "turnip"), town._keep_ore(fw, "turnip"))
+	check(TownScript.TownTrades.town_wants(town, fw, "turnip", 5000) == fneed and TownScript.TownTrades.town_wants(town, fw, "turnip", 3) == mini(3, fneed) and TownScript.TownTrades.town_wants(town, fw, "worm", 5000) == 5000
+		and TownScript.TownTrades.town_wants(town, fw, "leather", 50) == 20, "an empty larder buys %d turnips of 5,000 (2 staff); leather to its keep of 20; a good that is no larder food is bought in full" % fneed)
 
 	# The early mining crew (Dave 27 Dec 2026: "a mining crew can start anytime ... before the mountain road is finished"): with the yard done
 	# and Mountain Rd still open, Tom may hire early_mining.miners miners and Pax plans one mine order a River Rd piece, once.
@@ -332,7 +373,28 @@ func _init() -> void:
 	em["jobs"][0]["state"] = "open"
 	em["staff"] = []
 	check(not EarlyMining.ready(town, em), "no yard yet: no early crew (their goods go to the yard)")
+	em["jobs"][0]["state"] = "done"
+	var en: Dictionary = {"id": "en", "name": "Nore", "staff": [], "funds_copper": 0, "log": [], "hall": null, "x": 0.0, "z": 0.0, "works": [], "places": {"mountain": [0.0, 600.0, 600.0]}, "rock_none": true, "rock_done": true, "centre": {"half_m": 10.0},
+		"roads": [{"to": "fresh", "name": "River Rd", "points": [[0.0, 0.0], [25.0, 0.0], [50.0, 0.0]]}],
+		"jobs": [{"id": "en_yard1", "kind": "yard", "state": "done"}, {"id": "en_fresh_1", "kind": "road", "state": "done", "after": [], "workers": []}]}
+	check(town._mountain_road(en).is_empty() and not town._plan_road(en, "mountain"), "rock_none: no miners' road and no Mountain Rd (review of the rock reach fix)")
+	check(EarlyMining.hire_ok(town, en) and int(en["early_mining"]["orders"]) == 2, "rock_none (water before the high ground), River Rd done: Tom may still hire the early crew (%s)" % str(en.get("early_mining")))
+	em["places"] = {"mountain": [0.0, 600.0, 600.0]}
+	check(EarlyMining.hire_ok(town, em) == EarlyMining.ready(town, em), "with a Mountain Rd before the harvest: hire_ok is the early crew test")
 
+
+	# Pax's boulder survey counts each rock with the unbroken chunks of its talus apron (Dave 28 Dec 2026: his hand-found boulder field).
+	const ItemsScript := preload("res://src/stream/server_items.gd")
+	var si = ItemsScript.new()   # RefCounted: freed when it goes out of scope
+	var talus_n: int = preload("res://src/shared/rock_skirt.gd").chunk_count(1)
+	check(talus_n >= 10 and si._talus_left({"radius": 2.0, "skirt": [0.0, 0.0, 0.0], "sv": 1}) == talus_n, "a scree rock's whole talus counts (%d chunks)" % talus_n)
+	check(si._talus_left({"radius": 2.0, "skirt": [0.0, 0.0, 0.0], "sv": 1, "chunks": {"0": [0, 10], 1: [4, 10]}}) == talus_n - 1, "a broken-up chunk no longer counts; a part-worked one does")
+	check(si._talus_left({"radius": 2.0, "skirt": [0.0, 0.0, 0.0, 1]}) == 0 and si._talus_left({"radius": 2.0}) == 0, "a foot field's boulders are rows of their own; no skirt, no chunks")
+	var lone: Array = [[Vector2(0.0, 0.0), Vector3.ZERO, 1 + talus_n]]
+	check(ItemsScript.field_n(lone, Vector2.ZERO, 16.0, 10, 3) == 0 and ItemsScript.field_n(lone, Vector2.ZERO, 16.0, 10, 1) == 1 + talus_n, "one big rock with its apron is never a field alone (field_rocks 3), though its chunks count")
+	var three: Array = lone + [[Vector2(6.0, 0.0), Vector3.ZERO, 1], [Vector2(0.0, 9.0), Vector3.ZERO, 1], [Vector2(40.0, 0.0), Vector3.ZERO, 1]]
+	check(ItemsScript.field_n(three, Vector2.ZERO, 16.0, 10, 3) == 3 + talus_n, "a core with its apron and two rocks within 16 m: a pile of %d; the rock 40 m off is not in it" % (3 + talus_n))
+	check(ItemsScript.field_n([[Vector2.ZERO, Vector3.ZERO, 1], [Vector2(5.0, 0.0), Vector3.ZERO, 1], [Vector2(0.0, 5.0), Vector3.ZERO, 1]], Vector2.ZERO, 16.0, 10, 3) == 0, "3 bare rocks are too few boulders (field_min 10)")
 	# The river bank first (Lane A 5b93b701: River Rd gave stone and flint, no ore): bank orders on a line square to River Rd's last leg,
 	# through River Rd's dry end, out on both sides by turns, ahead of the River Rd pieces; River Rd from its river end.
 	town.cfg["early_mining"] = {"on": true, "miners": 2, "pieces": 40, "bank_pieces": 4, "bank_piece_m": 40.0}
@@ -439,14 +501,43 @@ func _init() -> void:
 	for row in food_lot:
 		food_n += int(row[2])
 
-	check(food_n == 350 + 2750 and int(fi.piles[1]) == 0 and int(fi.piles[2]) == 250, "a big day's most: the apples, then the blueberries in whole bowls of 250 over the keep of 80 (%d)" % food_n)
-	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "under a bowl over the keep: nothing more")
+	check(food_n == 282 and int(fi.piles[1]) == 68 and int(fi.piles[2]) == 3000, "a big day's most: 350 apples and 12 bowls of blueberries are 362 portions; the keep of 80 portions stays, the rest is apples (%d)" % food_n)
+	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "at the keep: nothing more")
 	town.cfg["trades"]["food_sale_a_day"] = 200
+	fi.piles = {1: 0, 2: 30000}
+	food_lot = TownScript.StoreMaster.food_lot(town, fl)
+	check(food_lot.size() == 1 and int(food_lot[0][2]) == 10000 and int(fi.piles[2]) == 20000, "120 bowls of blueberries over a keep of 80 portions: Tom takes 40 whole bowls (%s)" % str(food_lot))
 	fi.piles = {1: 0, 2: 3000}
-	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "a day's most under one bowl of 250: no blueberries carried out for nothing")
+	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "12 bowls of blueberries are under the keep of 80 portions: no food sale (Lane B 7873c876: 15,328 blueberries held the gatherers off)")
+	check(preload("res://src/stream/town_money.gd").larder_portions(town, fl) == 12, "the larder counts portions: 3,000 blueberries are 12 bowls (%d)" % preload("res://src/stream/town_money.gd").larder_portions(town, fl))
 	fi.piles = {1: 500, 2: 3000}
 	town.cfg["trades"]["food_sale_a_day"] = 0
 	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "trades.food_sale_a_day 0: no food sale")
+	# Tom's round: the vendors with the most coin for town goods first; the lot's most valued goods first (Lane B 7873c876: Hob took every
+	# lot whole at 1 copper a seed lot while Durgrim held 481 copper of the town's own buys).
+	var money_trade_was = town.trade
+	town.trade = BudgetTrade.new()
+	var order: Array = preload("res://src/stream/town_money.gd").buyer_order(town, ["hob", "durgrim", "tobin"])
+	check(order == ["durgrim", "hob", "tobin"], "the vendor with the most coin first; equal budgets keep the sell_to order (%s)" % str(order))
+	town.trade = money_trade_was
+	var npcs_was = town.npcs
+	town.npcs = TribeNpcs.new()
+	var ore_offers: Array = town._outside_first([["skritch", "copper_ore", 4, 1], ["durgrim", "copper_ore", 5, 1]])
+	check(ore_offers.size() == 1 and str(ore_offers[0][0]) == "durgrim" and town._outside_first([["skritch", "copper_ore", 4, 1]]).is_empty(),
+		"no buy from afar: Skritch's ore at the goblins' camp is left out; Durgrim's at the vendors' camp stays (Lane A 37bcd57a) (%s)" % str(ore_offers))
+	town.npcs = npcs_was
+	town.items = WorthItems.new()
+	var rows: Array = [["s", 13, 500, true], ["b", 12, 500, false, "camp"], ["a", 11, 5, false, "camp"]]
+	var by: Array = preload("res://src/stream/town_money.gd").by_worth(town, rows)
+	check(by.map(func(r): return int(r[1])) == [11, 12, 13] and is_same(by[0], rows[2]), "the lot by worth per item: apples, blueberries, seeds; the same row arrays (%s)" % str(by))
+	# The stone tools crew takes the yard's goods over their quota (Lane B 7873c876: the order ended at 06:10 each day, the yard held 238 sticks).
+	var tools_yard = preload("res://src/stream/town_tools.gd")
+	var st: SpareTown = SpareTown.new()
+	var ty: Dictionary = {"yard": {}, "inventory": {"stick": [243, 210]}}
+	check(tools_yard.yard_spare(st, ty, "stick") == 20, "33 sticks over the quota of 210, but only 20 on the yard's piles: 20 spare")
+	check(tools_yard.yard_spare(st, ty, "stone") == 0 and tools_yard.yard_spare(st, {"yard": {}}, "stick") == 0, "no count for the good (or none yet): none spare")
+	st.done = false
+	check(tools_yard.yard_spare(st, ty, "stick") == 0, "the yard not done: none spare")
 	town.items = food_items_was
 
 	if food_cfg_was == null:
@@ -476,9 +567,9 @@ func _init() -> void:
 	var hob: TwineTrade = TwineTrade.new()
 	town.items = sl_items
 	town.trade = hob
-	var sl: Dictionary = {"id": "sl", "staff": [], "log": [], "funds_copper": 100, "buy_reserve": 90, "sleighs": 0, "carting": true, "sleigh_day": 0,
+	var sl: Dictionary = {"id": "sl", "staff": [], "log": [], "funds_copper": 100, "buy_reserve": 90, "sleighs": 0, "carting": true, "sleigh_h": 0,
 		"jobs": [{"id": "sl_yard1", "kind": "yard", "state": "done"}], "yard": {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 20.0, "half_w": 10.0, "piles": {}, "goods": []}}
-	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 5 and int(sl_items.piles.get(21, 0)) == 5 and int(sl["funds_copper"]) == 90 and hob.stock == 2 and not sl.has("sleigh_day"),
+	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 5 and int(sl_items.piles.get(21, 0)) == 5 and int(sl["funds_copper"]) == 90 and hob.stock == 2 and not sl.has("sleigh_h"),
 		"the sleigh waits for 8 twine: Tom buys 5 down to the reserve, onto the yard; the sleigh is tried again today (%s, funds %d)" % [str(sl_items.piles), int(sl["funds_copper"])])
 	hob.stock = 10
 	sl["funds_copper"] = 200
@@ -486,13 +577,15 @@ func _init() -> void:
 	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 0, "8 twine on the yard: no more")
 	sl_items.piles.clear()
 	sl["carting"] = false
-	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 0, "not carting yet: the twine would not be kept from sale; none bought")
+	check(TownScript.StoreMaster.buy_sleigh(town, sl) > 0, "not carting yet, the yard done: the sleigh is due, so its twine is bought (Lane A 37bcd57a: the sleigh came d5)")
+	sl_items.piles.clear()
 	sl["carting"] = true
 	sl["sleighs"] = 1
 	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 0, "the sleigh is made: no twine bought")
 	sl["sleighs"] = 0
 	sl["jobs"][0]["state"] = "open"
-	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 0, "no yard yet: no twine bought")
+	sl["yard"].erase("half_l")
+	check(TownScript.StoreMaster.buy_sleigh(town, sl) == 0, "no yard laid out yet: no twine bought")
 	town.items = sl_items_was
 	town.trade = sl_trade_was
 
