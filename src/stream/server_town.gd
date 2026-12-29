@@ -1132,11 +1132,13 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		_dirty = true
 
 	var placed: bool = false   # one site try a tick (Lane A #2720: the wagon's and the smithy's in one tick made a 32 ms tick)
+	preload("res://src/stream/town_wagon_run.gd").more_wagon(self, t)   # one more wagon when the town runs short (logistics L4b)
 
-	if str(t.get("wagon", {}).get("state", "")) == "site" and _day(_now()) >= int(t["wagon"].get("retry_day", 0)):
-		_place_in_yard(t, "wagon")   # one spot a tick
-		placed = true
-		_dirty = true
+	for wk in ["wagon"] + preload("res://src/stream/town_wagon_run.gd").extra_keys(t):
+		if not placed and str(t.get(wk, {}).get("state", "")) == "site" and _day(_now()) >= int(t[wk].get("retry_day", 0)):
+			_place_in_yard(t, wk)   # one spot a tick
+			placed = true
+			_dirty = true
 
 	if not placed and str(t.get("handcart", {}).get("state", "")) == "site" and _day(_now()) >= int(t["handcart"].get("retry_day", 0)):
 		_place_in_yard(t, "handcart")   # the gatherer's handcart: one spot a tick
@@ -1145,6 +1147,8 @@ func _hire_next(t: Dictionary, now: float) -> void:
 
 	if (t.get("works", []) as Array).has("wagon") and int(t.get("horses", 0)) > 0 and not _has_role(t, "carter") and not _rows_of("carter").is_empty():
 		_start_carter(t)
+	elif preload("res://src/stream/town_wagon_run.gd").carter_due(t) != "":
+		_start_carter(t, preload("res://src/stream/town_wagon_run.gd").carter_due(t))   # one more wagon, its horse bought: its own carter
 
 	placed = BuildOrder.smithy_sites(self, t, placed)   # the yard smithy by day 2, the smithy shop after the sawmill (Dave 26 Dec 2026)
 
@@ -1294,13 +1298,13 @@ func _start_smith(t: Dictionary) -> void:
 
 
 # The town's driver, once it has the wagon and the horse, and his one order.
-func _start_carter(t: Dictionary) -> void:
+func _start_carter(t: Dictionary, wk: String = "wagon") -> void:
 	_hire_role(t, "carter")
 
 	if roster_changed.is_valid():
 		roster_changed.call()
 
-	t["jobs"].append({"id": "%s_wagon" % t["id"], "kind": "wagon", "name": "the wagon", "prio": 0, "after": [], "cargo": {}})
+	t["jobs"].append({"id": "%s_%s" % [t["id"], wk], "kind": "wagon", "name": "the wagon" if wk == "wagon" else "wagon %s" % wk.trim_prefix("wagon"), "prio": 0, "after": [], "cargo": {}, "wkey": wk})
 	_order_ready(t["jobs"].back())
 	_dirty = true
 
@@ -1704,6 +1708,13 @@ func plan(npc: Dictionary) -> Dictionary:
 
 	if not is_nan(fy):
 		out["floor_y"] = fy   # inside the inn: he walks on its floor, not the ground under it (server_npcs)
+
+	if rec.has("ride") and preload("res://src/stream/town_wagon_run.gd")._drives(town_of(str(rec.get("town", ""))), str(rec["id"])):
+		preload("res://src/stream/town_wagon_run.gd").alight(self, town_of(str(rec.get("town", ""))), rec)   # a rider who took the relief order drives now (review #3145)
+		for k in ["ride_to", "ride_best", "ride_still", "ride_at"]: rec.erase(k)
+
+	preload("res://src/stream/town_wagon_run.gd").ride(self, town_of(str(rec.get("town", ""))), rec, npc, out)   # on the wagon's seats when it goes his way (logistics L2f)
+	preload("res://src/stream/town_logistics.gd").commute(self, rec, npc, out)   # between places at the player walk (logistics plan L1a)
 
 	if npc.get("hold", []) != npc["want_hold"]:
 		npc["hold"] = npc["want_hold"]
@@ -3801,7 +3812,7 @@ func _account_day(t: Dictionary, rec: Dictionary, wage: int) -> void:
 	var dc: Dictionary = cfg.get("day", {})
 	var meals: int = int(dc.get("meals_copper", 16))
 
-	if _larder_eat(t):
+	if preload("res://src/stream/town_front_camp.gd").camp_eat(self, t, rec) or _larder_eat(t):   # a road camp worker: his camp's food first (logistics plan L1c)
 		_account_take(t, rec, meals)   # the town's own food at the town price: credit back to the town
 	elif _outside_meals(t, rec, meals):
 		_account_take(t, rec, meals)   # Marga's kitchen, paid in coin by the town for him
@@ -5480,6 +5491,9 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 			var src: Vector3 = _fetch_spot(t, job, item)
 
 			if src != Vector3.INF:
+				if supply == "wagon" and preload("res://src/stream/town_wagon_run.gd").supply_ask(self, t, job, item, int(row[1])):
+					return false   # the wagon brings it (logistics L2d): the builders wait for its load
+
 				job["go"] = preload("res://src/stream/town_haul_kg.gd").go(self, job, supply, item, int(row[1]), sites_left, int(sc.get("carry", 20)), src)   # in person, as a player: walk to it, carry it back; a load by weight for each builder (town_haul_kg.gd)
 				_dirty = true
 				return false
@@ -5490,6 +5504,7 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 				return false   # a part made here wants an input from the yard: they walk for it first (_build_make)
 
 		if got <= 0:
+			preload("res://src/stream/town_wagon_run.gd").note_short(self, t, item)   # a wait: a short day when the wagons left it at the sites (logistics L4a)
 			continue
 
 		var put: int = items.crew_site_add(site, item, got)   # a hammer hit on the site: a player's hit does not wear the hammer (_gather_site), so neither does this
@@ -5786,7 +5801,7 @@ func _buy_horse(t: Dictionary, reserve: int) -> void:
 # Pax lays a town work's blueprint site in the yard (works.<w>.yard_spots_m: across the yard from its middle, or [across, along]; one try a
 # tick): the wagon between the log piles and the goods piles, the smithy beside them. None takes it: again after retry_days.
 func _place_in_yard(t: Dictionary, w: String) -> void:
-	var wc: Dictionary = cfg.get("works", {}).get(w, {})
+	var wc: Dictionary = cfg.get("works", {}).get(w.rstrip("0123456789"), {})   # wagon2: the wagon's row (logistics L4b)
 	var y: Dictionary = t["yard"]
 	var dir: Vector2 = Vector2.from_angle(float(y["dir"]))
 	var k: int = int(t[w].get("try", 0))
@@ -7333,14 +7348,16 @@ func _wagon_runs(t: Dictionary) -> bool:
 # Too little piled (min_kg): the wagon waits at home. The load rides in the order, not in the wagon's own store (thread pick, open to Dave).
 func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 	var wc: Dictionary = cfg.get("works", {}).get("wagon", {})
-	var w: Dictionary = t["wagon"]
-	var wid: int = _vehicle_live(t, "wagon")
+	var wk: String = str(job.get("wkey", "wagon"))   # the order's wagon: t.wagon, or one more (t.wagon2, ...: logistics L4b)
+	var w: Dictionary = t[wk]
+	var wid: int = _vehicle_live(t, wk)
 	var cart: Vector3 = items.crew_item_pos(wid) if wid >= 0 else Vector3.INF
 	var me: Vector3 = npc["pos"]
+	job["wid"] = wid   # _wagon_yields: each wagon order's own wagon
 
 	if cart == Vector3.INF:
-		(t["works"] as Array).erase("wagon")
-		t["wagon"] = {"state": "site"}   # taken down: Pax plans a new one
+		(t["works"] as Array).erase(wk)
+		t[wk] = {"state": "site"}   # taken down: Pax plans a new one
 		job["state"] = "done"
 		_dirty = true
 		_log(t, "the wagon is gone; Pax plans a new one")
@@ -7363,13 +7380,18 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 
 		job["hitched"] = true
 
-	items.crew_wagon_follow(wid, me, horse, maxf(float(wc.get("follow_step_m", 4.0)), float(wc.get("drive_mps", 1.6)) * 2.5))   # up behind him, at most follow_step_m a step (Lane A #2718: with no player near he steps 3.2 m every 2 s)
+	items.crew_wagon_follow(wid, me, horse, preload("res://src/stream/town_wagon_run.gd").step_m(self, job))   # up behind him, at most follow_step_m a step (Lane A #2718: with no player near he steps 3.2 m every 2 s)
 	var moved: Vector3 = items.crew_item_pos(wid)
 
 	if moved != Vector3.INF:
 		w["pos"] = [snappedf(moved.x, 0.1), snappedf(moved.y, 0.1), snappedf(moved.z, 0.1)]   # where to look for it after a restart (_vehicle_live)
 	var mill_go: Dictionary = MillRun.drive(self, t, npc, job)   # the far sawmill's lumber home by wagon (town_mill_run.gd)
 	if not mill_go.is_empty(): return mill_go
+	var sup_step: Dictionary = preload("res://src/stream/town_wagon_run.gd").supply_step(self, t, npc, job, cart)   # a build order's supplies (logistics L2d)
+
+	if not sup_step.is_empty():
+		return sup_step
+
 	var cargo: Dictionary = job.get("cargo", {})
 	var dest: Vector2
 	var d: Dictionary = {}
@@ -7380,6 +7402,8 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 
 		if caravan.step(t, job, cart):
 			return {"work": false}   # bandits stop the wagon on its way home (town_caravan.gd)
+
+		preload("res://src/stream/town_wagon_run.gd").top_up(self, t, job, cart)   # roadside stone it passes, while it has room (logistics L2e)
 	else:
 		d = _drop_of(t, int(job.get("site", 0)))
 
@@ -7396,7 +7420,9 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 
 			var y: Dictionary = t["yard"]
 			dest = Vector2(float(w["home"][0]), float(w["home"][1])) + Vector2.from_angle(float(y["dir"])) * float(wc.get("hitch_m", 4.8))   # the wagon stands at home
+			preload("res://src/stream/town_wagon_run.gd").note_idle(self, t, job)   # nothing to haul for idle_days: it parks (logistics L4c)
 		else:
+			preload("res://src/stream/town_wagon_run.gd").busy(job)
 			var k: int = _drop_reserve(d, wid)   # a loading spot held before it drives in; both held: it waits on the road shoulder
 
 			if k < 0:
@@ -7414,9 +7440,14 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 		if _wagon_yields(t, job, wid, cart, dest):
 			return {"work": false}   # another wagon close ahead, with the right of way: he holds the horse
 
-		var next: Vector3 = _via_road(staff.get(str(npc["id"]), {}), npc, _v3(dest))   # the road's next point first, so the loop faces where it really goes (review #2795)
+		var run: Dictionary = preload("res://src/stream/town_wagon_run.gd").drive(self, t, job, cart, dest)   # the player vehicle pace; a leg too long for today waits at its halt (logistics plan L2a)
+
+		if run.has("wait"):
+			return {"work": false}
+
+		var next: Vector3 = _via_road(staff.get(str(npc["id"]), {}), npc, _v3(run.get("to", dest)))   # the road's next point first (to tonight's halt on a part leg, L2b), so the loop faces where it really goes (review #2795)
 		var way: Vector2 = _loop_way(_wagon_loops(t), Vector2(me.x, me.z), Vector2(next.x, next.z), float(wc.get("loop_step_m", 8.0)))   # round the loop one way, never across it
-		return {"goal": _v3(way), "mps": float(wc.get("drive_mps", 1.6))}
+		return {"goal": _v3(way), "mps": float(run["mps"]), "lead": true}   # he leads the wagon: its pace, not the commute (town_logistics.gd)
 
 	if bool(job.get("full", false)):
 		_log(t, "the carter is at the yard; the wagon is %.1f m behind him" % gap)   # live proof that the wagon came along (#2785)
@@ -7490,7 +7521,7 @@ static func _loop_way(loops: Array, at: Vector2, dest: Vector2, ahead_m: float) 
 # one). The town's own vehicle of that kind is found again near where it last stood (works.<w>.refind_m); -1: the town has none there.
 func _vehicle_live(t: Dictionary, w: String) -> int:
 	var wd: Dictionary = t[w]
-	var wc: Dictionary = cfg.get("works", {}).get(w, {})
+	var wc: Dictionary = cfg.get("works", {}).get(w.rstrip("0123456789"), {})   # wagon2: the wagon's row (logistics L4b)
 	var old: int = int(wd.get("id", 0))
 	var last: Array = wd.get("pos", wd.get("home", []))
 	var near: Vector3 = Vector3(float(last[0]), float(last[1]), float(last[2])) if last.size() == 3 else (_v3(Vector2(float(last[0]), float(last[1]))) if last.size() == 2 else Vector3(float(t["x"]), 0.0, float(t["z"])))
@@ -7573,7 +7604,7 @@ func _wagon_yields(t: Dictionary, job: Dictionary, wid: int, at: Vector3, dest: 
 		if str(other.get("kind", "")) != "wagon" or other == job:
 			continue
 
-		var oid: int = int(other.get("wid", t.get("wagon", {}).get("id", 0)))
+		var oid: int = int(other.get("wid", t.get(str(other.get("wkey", "wagon")), {}).get("id", 0)))
 
 		if oid == wid or oid == 0:
 			continue
@@ -7672,7 +7703,7 @@ func _wagon_load(t: Dictionary, job: Dictionary, d: Dictionary) -> bool:
 	var rot: Array = wc.get("rotation", ["stone", "copper_ore", "iron_ore", "tin_ore", "misc"])
 	var cargo: Dictionary = job.get("cargo", {})
 	var load_kg: float = float(wc.get("load_kg", 300.0))
-	var room: float = load_kg
+	var room: float = load_kg - preload("res://src/stream/town_wagon_run.gd").rider_kg(self, job)   # the riders weigh in too (logistics L2f, review #3145)
 
 	for kind in cargo:
 		room -= float(cargo[kind]) * items.crew_item_kg(items.town_item_id(int(kind)))
@@ -9640,7 +9671,10 @@ func _take_order(rec: Dictionary) -> Dictionary:
 
 			continue
 
-		if (_job_role(str(job.get("kind", ""))) != str(rec.get("role", "worker")) and not (miner_builds and str(job.get("kind", "")) == "build") and not (_is_mine_road(job) and str(rec.get("role", "")) == "miner")) or (_is_mine_road(job) and str(rec.get("role", "")) != "miner" and _road_stage(t) == "mountain"):   # a mine road takes no Mountain Rd hand (Lane A 656d3011)
+		if preload("res://src/stream/town_wagon_run.gd").parked_skip(self, t, job) or preload("res://src/stream/town_wagon_run.gd").back_to_wagon(self, t, rec, job):
+			continue   # a parked wagon with nothing to haul; its carter back to it from a worker's order once there is (logistics L4c)
+
+		if (_job_role(str(job.get("kind", ""))) != str(rec.get("role", "worker")) and not (miner_builds and str(job.get("kind", "")) == "build") and not (_is_mine_road(job) and str(rec.get("role", "")) == "miner") and not (str(job.get("kind", "")) == "wagon" and preload("res://src/stream/town_wagon_run.gd").relief(self, t, rec)) and not (_job_role(str(job.get("kind", ""))) == "worker" and preload("res://src/stream/town_wagon_run.gd").parked_carter(self, t, rec))) or (_is_mine_road(job) and str(rec.get("role", "")) != "miner" and _road_stage(t) == "mountain"):   # a mine road takes no Mountain Rd hand (Lane A 656d3011)
 			continue   # the miners mine, the sawyer saws; the other workers do the rest
 
 		if miner_builds and str(job.get("kind", "")) in ["mine", "shaft", "pit"] and not bool(job.get("deliver", false)):
@@ -9726,6 +9760,8 @@ func _stop_orders(t: Dictionary) -> void:
 			job.erase("hitched")   # the carter walks back up to the wagon next shift
 			_dirty = true
 
+	preload("res://src/stream/town_front_camp.gd").plan(self, t)   # the road camps: fires, lean-tos and beds for the far-front workers (logistics plan L1b)
+
 
 # --- The far-front camp (Dave 21 Dec 2026, mine standards v1.4: "distance decides day mine vs camp (travel only before/after the work
 # week)"; Lane A #2768 pit run: a front 450 m out took longer to walk to than the shift lasted). At the shift's end each worker whose front
@@ -9764,22 +9800,28 @@ func _front_camp(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 	if not rec.has("camp_at") or t.is_empty():
 		return {}
 
-	var hour: float = fposmod(_now(), DAY_S) / 3600.0
-	var next_shift: float = _now() + (DAY_S if hour >= float(shift_hours()[0]) else 0.0)   # after the shift: tomorrow's; before it: today's
-
-	if not _work_day(next_shift, t):
-		rec.erase("camp_at")   # the week is over: home
+	if not preload("res://src/stream/town_logistics.gd").camp_tonight(self, t, rec):
+		rec.erase("camp_at")   # his own days off come next (logistics plan F-a): home
 		_dirty = true
 		return {}
 
+	var fetch: Dictionary = preload("res://src/stream/town_front_camp.gd").fetch_plan(self, t, rec, npc)   # sent for the camp's food (logistics plan L1c)
+
+	if not fetch.is_empty():
+		return fetch
+
 	var front: Vector2 = Vector2(float(rec["camp_at"][0]), float(rec["camp_at"][1]))
 	var spot: Vector3 = _v3(front + Vector2.from_angle(float(int(rec.get("slot", 0))) * 2.1) * float(cfg.get("front_camp", {}).get("ring_m", 4.0)))
+	var road_camp: Array = preload("res://src/stream/town_front_camp.gd").camp_spot(self, t, rec)   # his bed, lean-to or fire at a road camp (logistics plan L1b)
+
+	if not road_camp.is_empty():
+		spot = road_camp[0]
 
 	if Vector2(spot.x - npc["pos"].x, spot.z - npc["pos"].z).length() > 0.6:
 		return {"goal": _via_road(rec, npc, spot), "mps": 1.3}
 
 	if _meal_now(rec, _now()) != "":
-		return {"face": _v3(front), "work": false}   # his meal by the camp
+		return {"face": road_camp[1] if not road_camp.is_empty() else _v3(front), "work": false}   # his meal by the camp (the road camp: by his fire)
 
 	return {"sleep": true}
 
@@ -10020,7 +10062,7 @@ func work_spot(rec: Dictionary) -> Vector3:
 		var fa: Array = job.get("spot", job["at"])   # the field cell the farmer works now (_farm_step), else the field's middle
 		at = Vector2(float(fa[0]), float(fa[1]))
 	elif str(job["kind"]) == "wagon":
-		at = Vector2(float(t["wagon"]["home"][0]), float(t["wagon"]["home"][1]))   # (the carter's own plan is _drive)
+		at = Vector2(float(t[str(job.get("wkey", "wagon"))]["home"][0]), float(t[str(job.get("wkey", "wagon"))]["home"][1]))   # (the carter's own plan is _drive)
 	elif str(job["kind"]) == "cart":
 		var p1: Array = job.get("at", job["a"])
 

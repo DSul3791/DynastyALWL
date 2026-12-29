@@ -122,7 +122,7 @@ static func buy_for_builds(town, t: Dictionary, reserve: int) -> void:
 static func buy_horse(town, t: Dictionary, reserve: int) -> void:
 	var wc: Dictionary = town.cfg.get("works", {}).get("wagon", {})
 
-	if town.trade == null or not (t.get("works", []) as Array).has("wagon") or int(t.get("horses", 0)) >= int(wc.get("horses", 1)):
+	if town.trade == null or not (t.get("works", []) as Array).has("wagon") or int(t.get("horses", 0)) >= int(wc.get("horses", 1)) + preload("res://src/stream/town_wagon_run.gd").extra_built(t):   # one horse for each extra wagon that stands (logistics L4b)
 		return
 
 	for offer in town._outside_first(town.trade.town_item_offers(str(wc.get("horse", "beast_horse")))):
