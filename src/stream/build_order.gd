@@ -385,7 +385,15 @@ static func pick_crews(town, t: Dictionary) -> void:
 		j["crew_now"] = true
 		j["crew_n"] = take
 
-	t["hands_short"] = short if town._road_stage(t) == "mountain" else 0   # Mountain Rd's stage only (the road keeps road_min); 0 when every crew got its hands
+	if town._road_stage(t) != "mountain":   # past Mountain Rd every crew is given its size: short is what the crews and the softwood orders want past the town's workers (coordinator 29 Dec 2026: the hall's 6 keep hire by need going)
+		var want: int = 0
+
+		for j in t.get("jobs", []):
+			want += int(j.get("crew_n", 0)) if bool(j.get("crew_now", false)) else int(bool(j.get("softwood", false)) and str(j.get("state", "")) != "done")
+
+		short = maxi(want - hands, 0)
+
+	t["hands_short"] = short
 
 
 # The morning crew also gathers what the log sleigh still waits for (hauling.sleigh_goods; Lane A 777b1b02: "the log sleigh waits for twine"
