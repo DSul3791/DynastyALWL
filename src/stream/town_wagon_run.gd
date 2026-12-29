@@ -1,21 +1,18 @@
 extends RefCounted
 
-# Town logistics, slice L2a: the town wagon at the player vehicle pace and the leg rule (plan /mnt/project-files/design/TOWN_LOGISTICS_PLAN.md
+# Town logistics, slice L2a: the town wagon at the player vehicle pace and the shift end (plan /mnt/project-files/design/TOWN_LOGISTICS_PLAN.md
 # v3.4, sections 3.4.1-3.4.2; faults F-d and F-b).
 # - Pace (F-d, R-NPC-SAME-RULES): the wagon moves as a player's would (server_carts.gd): the vehicle's speed_mps x (1 - load_slow x load share)
 #   x climb (ServerCarts.climb_factor) x ground (its rough table). The load share is the order's cargo kilograms over the wagon's max_kg: the
 #   town load rides in the order, not in the wagon box. The carter leads at that pace; the wagon follows up to pace x step_s a step, so a far
 #   wagon (stepped every 2 s) keeps up.
-# - Leg rule (F-b, mine standards 11.3): the carter starts a leg from a halt (the yard or a done drop-off loop) only if he can reach its end
-#   before the shift ends (the straight line x road_x, at the leg's flat pace). Else the wagon stays at the halt: it never stands on the road at
-#   night. A leg started away from a halt (a restart mid-road) always goes on. The mill run (town_mill_run.gd) drives through drive() too:
-#   one wagon scheduler, one pace and leg rule; the built sawmill is a halt.
-# - Part legs (L2b, plan 3.4.3): a leg too long for today goes as far as the halt nearest its end that the wagon reaches before the shift ends
-#   (and nearer the end than where it stands); it stays the night there and goes on next shift. None: it waits where it is. A watched trip
-#   home (town_caravan.gd, t.caravan) never takes a part leg: a guard job never spans a night.
+# - Shift end (Dave 29 Dec 2026, replaces the leg rule and part legs): a carter never ends his shift before his last load is in town. Past
+#   the shift's end the wagon drives home: goods on board go as a full load; a supplies load is delivered first; an empty trip turns back.
+#   The carter stays on shift (overtime(), checked in server_town._plan_of) until the wagon is in the yard and empty. No night halts.
+#   The mill run (town_mill_run.gd) drives through drive() too and starts no new trip past the shift's end.
 # - Relief driver (L2c, plan 3.4.9): relief().
 # - Supplies by wagon (L2d, plan 3.4.5, fault F-e): supply_ask(), supply_step().
-# Thread picks, open to Dave: road_x, step_s, halt_m, mill_halt_m, via_reach_m.
+# Thread picks, open to Dave: step_s, halt_m, mill_halt_m.
 
 const STRUCTURES := "res://data/items/structures.json"
 static var _defs: Dictionary = {}
@@ -93,41 +90,26 @@ static func at_halt(town, t: Dictionary, at: Vector2) -> bool:
 	return false
 
 
-# One step of the carter's drive toward `dest` (the wagon at `cart`): {"wait": true} when the leg must not start today (the wagon stays at its
-# halt), else {"mps": the pace now}, with "to": the halt he drives to instead tonight (a part leg; the caller heads there). Notes the leg
-# (job.leg_to, job.leg_via) and the pace (job.pace, the wagon's follow step: step_m).
+# One step of the carter's drive toward `dest` (the wagon at `cart`): {"mps": the pace now}, with "to": the yard when the shift is over and
+# the wagon is not on its last load home yet (the caller heads there). Notes the pace (job.pace, the wagon's follow step: step_m).
+# Dave 29 Dec 2026: "carters should never finish their shift until they finish their last load into town. if they happen to be on the road
+# then they just keep going until they get back and they are done." This replaces the leg rule's night halts (plan 3.4.2-3.4.3): a leg
+# starts at any hour, and after the shift's end the wagon goes home: with goods on board as a full load (unloaded at the yard), empty
+# straight home; a supplies load for a build site is delivered first; a mill trip out with no lumber yet turns back.
 static func drive(town, t: Dictionary, job: Dictionary, cart: Vector3, dest: Vector2) -> Dictionary:
 	var c: Dictionary = _c(town)
 	var here: Vector2 = Vector2(cart.x, cart.z)
-	var to: Array = [snappedf(dest.x, 0.5), snappedf(dest.y, 0.5)]
-
 	var via: Vector2 = dest
 
-	if not c.is_empty() and job.has("leg_via"):
-		via = Vector2(float(job["leg_via"][0]), float(job["leg_via"][1]))
+	if not c.is_empty() and after_shift(town, t) and t.get("yard") is Dictionary and not job.has("supplies") and not bool(job.get("full", false)) and str(job.get("mill", "")) != "home":
+		if not (job.get("cargo", {}) as Dictionary).is_empty():
+			job["full"] = true   # the shift is over: home with what it holds
+			town._log(t, "the shift is over: the carter drives the wagon home with its load")
+		elif str(job.get("mill", "")) == "out":
+			job.erase("mill")   # no lumber on board yet: the mill trip waits for tomorrow
 
-		if here.distance_to(via) <= float(c.get("via_reach_m", 6.0)):
-			job.erase("leg_via")   # at the halt for the night: tomorrow's leg from here is weighed again
-			job.erase("leg_to")
-			via = dest
-
-	if not c.is_empty() and not job.has("leg_via") and job.get("leg_to", []) != to:
-		if at_halt(town, t, here) and not fits_today(town, t, job, here, dest):
-			var part: Vector2 = Vector2.INF if (bool(job.get("full", false)) and t.has("caravan")) else part_halt(town, t, job, here, dest)   # a watched trip home goes whole or waits (a guard job never spans a night)
-
-			if part == Vector2.INF:
-				if job.get("leg_held", []) != to:   # once a leg (review #3145: a new leg while held is said again)
-					town._log(t, "the carter keeps the wagon at its halt: the leg (%d m) would not end before the shift does" % int(here.distance_to(dest) * float(c.get("road_x", 1.3))))
-					job["leg_held"] = to
-
-				return {"wait": true}
-
-			job["leg_via"] = [snappedf(part.x, 0.1), snappedf(part.y, 0.1)]
-			via = part
-			town._log(t, "the carter drives the wagon as far as the halt at %d, %d tonight" % [int(part.x), int(part.y)])
-
-		job["leg_to"] = to
-		job.erase("leg_held")
+		via = town._yard_unload_spot(t["yard"])
+		town._dirty = true
 
 	if c.is_empty():
 		return {"mps": float(town.cfg.get("works", {}).get("wagon", {}).get("drive_mps", 1.6))}   # no wagon_run block: as before
@@ -152,50 +134,6 @@ static func step_m(town, job: Dictionary) -> float:
 	var wc: Dictionary = town.cfg.get("works", {}).get("wagon", {})
 	var mps: float = float(job.get("pace", wc.get("drive_mps", 1.6))) if not _c(town).is_empty() else float(wc.get("drive_mps", 1.6))
 	return maxf(float(wc.get("follow_step_m", 4.0)), mps * float(_c(town).get("step_s", 2.5)))
-
-
-# True when a leg from `here` to `dest` ends before today's shift does, at the leg's flat pace on the road (straight line x road_x), in game
-# seconds.
-static func fits_today(town, t: Dictionary, job: Dictionary, here: Vector2, dest: Vector2) -> bool:
-	var left_s: float = (float(town.shift_hours(t)[1]) - fposmod(town._now(), town.DAY_S) / 3600.0) * 3600.0
-	var need_s: float = here.distance_to(dest) * float(_c(town).get("road_x", 1.3)) / pace(town, job) * preload("res://src/shared/game_clock.gd").RATIO   # m/s is real time; the clock runs RATIO times faster
-	return need_s <= left_s
-
-
-# The halts the wagon may stand at: the yard's middle, each done drop-off loop's middle, the built sawmill's spot.
-static func halts(town, t: Dictionary) -> Array:
-	var out: Array = []
-	var y: Dictionary = t.get("yard", {})
-
-	if y.has("x"):
-		out.append(Vector2(float(y["x"]), float(y["z"])))
-
-	var mill: Dictionary = t.get("sawmill", {}) if t.get("sawmill") is Dictionary else {}
-
-	if str(mill.get("state", "")) == "built" and (mill.get("at", []) as Array).size() >= 2:
-		out.append(Vector2(float(mill["at"][0]), float(mill["at"][1])))
-
-	for d in t.get("drops", []):
-		if town._done(t, "%s_drop%d" % [t["id"], int(d["id"])]):
-			out.append(Vector2(float(d["x"]), float(d["z"])))
-
-	return out
-
-
-# A part leg's end: of the halts the wagon reaches from `here` before the shift ends, nearer `dest` than `here` by more than via_reach_m, the
-# nearest to `dest`. Vector2.INF none.
-static func part_halt(town, t: Dictionary, job: Dictionary, here: Vector2, dest: Vector2) -> Vector2:
-	var best: Vector2 = Vector2.INF
-	var best_d: float = here.distance_to(dest) - float(_c(town).get("via_reach_m", 6.0))
-
-	for h in halts(town, t):
-		var d: float = (h as Vector2).distance_to(dest)
-
-		if d < best_d and fits_today(town, t, job, here, h):
-			best_d = d
-			best = h
-
-	return best
 
 
 # --- L2c: the relief driver (plan 3.4.9, R-NPC-JOB-SETS). On the carter's own day off (his staggered week, town_week.gd) the worker who works
@@ -799,3 +737,42 @@ static func refind(town, t: Dictionary, w: String, old: int, kind: String, near:
 			return town.items.crew_refind(-1, kind, str(t["id"]), near, r, 1)   # not ours: the nearest to our own spot
 
 	return live
+
+
+# True from the shift's end until the next shift's start (the town's shift hours): the carter only brings the wagon home (Dave 29 Dec 2026).
+static func after_shift(town, t: Dictionary) -> bool:
+	var hour: float = fposmod(town._now(), town.DAY_S) / 3600.0
+	var sh: Array = town.shift_hours(t)
+	return hour >= float(sh[1]) or hour < float(sh[0])
+
+
+# True while rec (the carter or the relief driver) holds a wagon order whose wagon is not home and empty: past the shift's end he keeps
+# driving until it is (ServerTown._plan_of keeps him on shift; Dave 29 Dec 2026).
+static func overtime(town, t: Dictionary, rec: Dictionary) -> bool:
+	if not str(rec.get("role", "")) in ["carter", "worker"] or _c(town).is_empty() or t.is_empty():   # a carter, or a worker as relief driver
+		return false
+
+	var sh: Array = town.shift_hours(t)
+	var past_h: float = fposmod(fposmod(town._now(), town.DAY_S) / 3600.0 - float(sh[1]), 24.0)
+
+	if after_shift(town, t) and past_h > float(_c(town).get("overtime_h", 8.0)):
+		return false   # shortcut: a wagon stuck on the road; after overtime_h the order is put down (the old fault) so the carter sleeps
+
+	for j in t.get("jobs", []):
+		if str(j.get("kind", "")) != "wagon" or str(j.get("state", "")) == "done" or not (j.get("workers", []) as Array).has(str(rec.get("id", ""))):
+			continue
+
+		var wp: Array = t.get(str(j.get("wkey", "wagon")), {}).get("pos", [])
+		var home: bool = wp.size() < 3 or _in_yard(town, t, Vector2(float(wp[0]), float(wp[2])))
+		return not home or not (j.get("cargo", {}) as Dictionary).is_empty() or bool(j.get("full", false)) or j.has("supplies") or str(j.get("mill", "")) != ""
+
+	return false
+
+
+# _stop_orders (server_town) at the shift end: true keeps this wagon order held, because its holder is still in overtime (Dave 29 Dec
+# 2026). It is put down on the first off-shift tick after the wagon is home and empty.
+static func kept(town, t: Dictionary, job: Dictionary) -> bool:
+	if str(job.get("kind", "")) != "wagon" or (job.get("workers", []) as Array).is_empty():
+		return false
+
+	return overtime(town, t, town.staff.get(str(job["workers"][0]), {}))

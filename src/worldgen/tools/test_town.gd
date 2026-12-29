@@ -5739,6 +5739,17 @@ func _init() -> void:
 	check(trip == ["goal", "work", "goal", "work", "goal", "wait"] and int(st.get("wagon_loads", 0)) == 1 and int(wet.piles[int(st["yard"]["piles"]["3"])]) == yard_stone + 100
 		and int(wagon_job["cargo"].get("41", 0)) == 10 and int(site["held"]["41"]) == 0 and (site["res"] as Dictionary).size() == 1,
 		"to the wagon, out to the site, load, back to the yard, unload; out again: copper first this time, and with only 100 kg there it waits at its spot until full (%s)" % str(trip))
+	# Dave 29 Dec 2026 (carter finishes his last load): past the shift end, a carter whose wagon holds goods stays on: _plan_of gives him his
+	# drive step, not the off-shift plan (review of the carter patch: the overtime must run through _plan_of).
+	var ot_clock: float = clock
+	var ot_ends: float = float(scan_town.shift_hours(st)[1])
+	clock = floorf(clock / scan_town.DAY_S) * scan_town.DAY_S + (ot_ends + 1.0) * 3600.0
+	if not (wagon_job["workers"] as Array).has(str(carter["id"])):
+		wagon_job["workers"] = [str(carter["id"])]
+	var ot_plan: Dictionary = scan_town._plan_of(cnpc)
+	check(not scan_town.on_shift(scan_town._now(), st, carter) and preload("res://src/stream/town_wagon_run.gd").overtime(scan_town, st, carter) and not ot_plan.has("sleep") and not ot_plan.has("away") and not ot_plan.has("sit"),
+		"an hour past the shift, goods on the wagon: _plan_of keeps the carter driving (overtime), not asleep or at the fire (%s)" % str(ot_plan))
+	clock = ot_clock
 	if (st["yard"]["piles"] as Dictionary).has("41"):
 		wet.piles[int(st["yard"]["piles"]["41"])] = 0   # the yard's copper ore from this load taken off again: the smith's checks below count their own
 	wagon_job["cargo"] = {}
@@ -5784,8 +5795,23 @@ func _init() -> void:
 	scan_town._cart_off(st, turn_far)
 	check(bool(turn_cart["deliver"]) and turn_cart.has("turn") and bool(turn_far["deliver"]) and not turn_far.has("turn"), "a loaded sleigh turns round at the nearest drop-off site loop (30 m off), not one 400 m off")
 	check(bool(wagon_job.get("hitched", false)), "at the wagon he leads it")
+	var wpos_was: Variant = st["wagon"].get("pos")
+	var stop_clock: float = clock
+	clock = floorf(clock / scan_town.DAY_S) * scan_town.DAY_S + (float(scan_town.shift_hours(st)[1]) + 0.5) * 3600.0   # half an hour past the shift end (within overtime_h)
+	st["wagon"]["pos"] = [float(st["yard"]["x"]) + float(scan_town.cfg["wagon_run"].get("halt_m", 10.0)) + 200.0, 0.0, float(st["yard"]["z"])]   # out at the site
 	scan_town._stop_orders(st)
-	check(not wagon_job.has("hitched"), "the shift's end: tomorrow he walks up to the wagon again")
+	check(bool(wagon_job.get("hitched", false)) and (wagon_job["workers"] as Array).has(str(carter["id"])), "the shift's end with the wagon out: he keeps his order and drives home first (Dave 29 Dec 2026)")
+	st["wagon"]["pos"] = [float(st["yard"]["x"]), 0.0, float(st["yard"]["z"])]   # home in the yard
+	wagon_job["cargo"] = {}
+	for k in ["full", "supplies", "mill"]:
+		wagon_job.erase(k)
+	scan_town._stop_orders(st)
+	check(not wagon_job.has("hitched"), "the shift's end, the wagon home and empty: the order is put down; tomorrow he walks up to the wagon again")
+	clock = stop_clock
+	if wpos_was == null:
+		st["wagon"].erase("pos")
+	else:
+		st["wagon"]["pos"] = wpos_was
 	check(wet.horse_calls > 0 and int(st["wagon"]["horse"]) == 55 and wet.follows > 0, "the town's horse stands at the wagon and the wagon follows the carter")
 
 	# The smithy (stage 8 part 3): Pax lays the Primitive smithy in the yard; the workers build it (logs and stone from the yard, clay Tom buys);

@@ -1749,7 +1749,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 	if str(rec["role"]) == "innkeeper" and not leave:
 		return _innkeeper_plan(rec, npc)
 
-	if (not on_shift(_now(), town_of(str(rec["town"])), rec) and not _day_off_shift(rec)) or leave:   # NPC families F2: a mother on leave keeps a day off
+	if (not on_shift(_now(), town_of(str(rec["town"])), rec) and not _day_off_shift(rec) and not preload("res://src/stream/town_wagon_run.gd").overtime(self, town_of(str(rec["town"])), rec)) or leave:   # a carter's wagon not home yet: he drives on (Dave 29 Dec 2026)   # NPC families F2: a mother on leave keeps a day off
 		var camp: Dictionary = _front_camp(town_of(str(rec["town"])), rec, npc) if not leave else {}
 
 		if not camp.is_empty():
@@ -8591,7 +8591,7 @@ func _tools_step(t: Dictionary, job: Dictionary) -> bool:
 		return false   # the crew is out gathering (_tools_hand): nothing is made until the piles by the fire hold a batch
 
 	var made: int = int(job.get("made", 0))
-	var tool_id: String = "stone_pickaxe" if not crew_done or made % 2 == 1 else "stone_axe"
+	var tool_id: String = preload("res://src/stream/town_money.gd").pick(self, t, job, crew_done)   # a stone knife when the axe lacks twine (MONEY_MODEL.md s10 S2b)
 	var needs: Array = items.crew_recipe(tool_id).get("needs", []) if items != null else []
 	var short: String = ""
 
@@ -9753,7 +9753,7 @@ func order_of(rec: Dictionary) -> Dictionary:
 # End of the shift: every order with workers stops; its work front (i, row) stays, and each worker takes it again first tomorrow.
 func _stop_orders(t: Dictionary) -> void:
 	for job in t.get("jobs", []):
-		if str(job.get("state", "")) in ["claimed", "working"]:
+		if str(job.get("state", "")) in ["claimed", "working"] and not preload("res://src/stream/town_wagon_run.gd").kept(self, t, job):   # a carter in overtime keeps his wagon order
 			_note_front(t, job)
 			job["last"] = str((job["workers"] as Array)[0]) if not (job["workers"] as Array).is_empty() else ""
 			job["state"] = "stopped"

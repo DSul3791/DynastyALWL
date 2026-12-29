@@ -28314,8 +28314,9 @@ func _lit_fires() -> Array:
 
 # [[position, keep-off metres], ...] of everything _lit_fires lists, with fire_protect_m's radius, from one pass over the world items (the server
 # works it out a few times a second for the animals: _lit_fires and fire_protect_m per fire walked every record several times a frame; load test
-# 23 Nov 2026).
-func fire_spots() -> Array:
+# 23 Nov 2026). lists: read the tick's fire, light and forge lists instead of every record (the terrain server's 4-a-second refresh; Lane A
+# e65ee48e: a walk of 26,000-31,000 records took 33-52 ms). A direct call (tests that put records in by hand) walks every record, as before.
+func fire_spots(lists: bool = false) -> Array:
 	var spots: Array = []
 	var now: int = SimTime.msec()
 
@@ -28323,7 +28324,7 @@ func fire_spots() -> Array:
 		if now - int(_torch_seen[peer]) <= TORCH_REPORT_MS and _peer_pos.has(peer):
 			spots.append([_peer_pos[peer], TORCH_PROTECT_M])
 
-	for row in _lit_rows():
+	for row in _lit_rows(lists):
 		spots.append([row[0], float(((_cooking.get("fire_tiers", {}) as Dictionary).get(_fire_class_of_state(int(row[1])), {}) as Dictionary).get("protect_m", 10.0))])
 
 	for row in _guard_cache_rows:
@@ -28360,7 +28361,7 @@ var _rain_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _lit_cache_rows: Array = []
 
 
-func _lit_rows() -> Array:
+func _lit_rows(lists: bool = false) -> Array:
 	if (_in_vitals or _lit_scope) and _lit_valid:
 		return _lit_cache_rows
 
@@ -28374,7 +28375,7 @@ func _lit_rows() -> Array:
 	var ids: Variant = _items   # a direct call (warmth_target, station_near, drying; tests that put records in by hand): every record, as before
 	# In the tick: only the fires, the lights and the forge stations from the tick's lists (Lane A e65ee48e: this walk of all 26,000-31,000
 	# records took 33-52 ms each vitals tick and as much again in the goals hints). Each record is checked again below, as the full walk did.
-	if (_in_vitals or _lit_scope) and not _tick_lists_off and not _tick_index_kept.is_empty() and _tick_index_kept.has("warm") and int(_tick_index_kept["upto"]) <= _next_id:
+	if (lists or _in_vitals or _lit_scope) and not _tick_lists_off and not _tick_index_kept.is_empty() and _tick_index_kept.has("warm") and int(_tick_index_kept["upto"]) <= _next_id:
 		_tick_sort_new()
 		var seen: Dictionary = {}
 
