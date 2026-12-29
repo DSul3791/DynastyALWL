@@ -108,5 +108,17 @@ func _init() -> void:
 	check(TownSoftwood.morning(town, t) == 0 and TownSoftwood.morning(town, t) == 0, "no heading left after 3 rings")
 	check((t["log"] as Array).size() == logs + 1 and str(t["log"].back()).contains("no softwood spoke left"), "Pax says so once")
 
+	t["soft_logs"] = 42   # the felling rate line (coordinator 28 Dec 2026: Lane A logs softwood logs felled a day)
+	t["log"] = []
+	town.game_seconds = func(): return 201.0 * 86400.0 + 7.0 * 3600.0
+	TownSoftwood.hourly(town, t)
+	var day_line: String = ""
+
+	for row in t["log"]:
+		if str(row[2]).begins_with("softwood day"):
+			day_line = str(row[2])
+
+	check(day_line.begins_with("softwood day %d: 42 softwood logs felled (42 in all)" % today), "a new day: the felling rate line for Lane A (%s)" % day_line)
+
 	print("test_town_softwood: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

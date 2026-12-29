@@ -26,9 +26,61 @@ static func fetch_n(town, _job: Dictionary, mode: String, item: String, need: in
 		"wagon":
 			cap_kg = float(town.cfg.get("works", {}).get("wagon", {}).get("load_kg", 300.0))
 		"cart":
-			cap_kg = float(bc.get("cart_kg", 180.0))
+			cap_kg = float(bc.get("cart_kg", 120.0))   # the Handcart holds 120 kg (structures.json max_kg)
 		_:
 			cap_kg = float(bc.get("hand_kg", 42.0))   # one builder's load: the one who takes it carries it (review #3143, NPC same rules)
 
 	var units: int = maxi(floori(cap_kg / kg_each), 1)
 	return maxi(mini(need * mini(maxi(sites, 1), int(bc.get("sites_most", 20))), units), 1)
+
+
+# The fetch walk (ServerTown._build_step): {"item", "n", "at"}. By hand with by_kg on, every builder of the order at the site walks and
+# carries his own load (hand_kg each, NPC same rules): n is one load for each of them ("hands"), at most what the sites need; "per" is one
+# load and "s" the time they set off (Lane A 37bcd57a pace: one load for a crew of 4 made the hall's walks the bottleneck).
+static func go(town, job: Dictionary, mode: String, item: String, need: int, sites: int, carry: int, at: Vector3) -> Dictionary:
+	var per: int = fetch_n(town, job, mode, item, need, sites, carry)
+	var out: Dictionary = {"item": item, "n": per, "at": [at.x, at.y, at.z]}
+
+	if mode != "carry" or not _by_kg(town, item):
+		return out
+
+	var hands: int = maxi(_here(town, job), 1)
+	var bc: Dictionary = town.cfg.get("store_master", {}).get("by_kg", {})
+	out["n"] = maxi(mini(per * hands, need * mini(maxi(sites, 1), int(bc.get("sites_most", 20)))), 1)
+	out["per"] = per
+	out["hands"] = hands
+	out["s"] = town._now()
+	return out
+
+
+# Units to take at the pile now: one load for each builder who stands there; -1 while some of the crew that set off is still on the way
+# (at most by_kg.wait_h game hours, then those who came take theirs). A walk from before (no "hands"): its n.
+static func take_n(town, job: Dictionary, go_rec: Dictionary) -> int:
+	if not go_rec.has("hands"):
+		return int(go_rec["n"])
+
+	var here: int = _here(town, job)
+	var wait_s: float = float(town.cfg.get("store_master", {}).get("by_kg", {}).get("wait_h", 0.5)) * 3600.0
+
+	if here < int(go_rec["hands"]) and town._now() - float(go_rec.get("s", 0.0)) < wait_s:
+		return -1
+
+	return mini(int(go_rec["n"]), int(go_rec.get("per", go_rec["n"])) * maxi(here, 1))
+
+
+static func _by_kg(town, item: String) -> bool:
+	return bool(town.cfg.get("store_master", {}).get("by_kg", {}).get("on", false)) and item != "log" and not item.begins_with("log_")
+
+
+# The order's builders at its work spot now (ServerTown._at_work), not lying down.
+static func _here(town, job: Dictionary) -> int:
+	var n: int = 0
+
+	for id in job.get("workers", []):
+		var rec: Dictionary = town.staff.get(str(id), {})
+
+		if not rec.is_empty() and not bool(rec.get("lie_down", false)) and town._at_work(rec, job):
+			n += 1
+
+	return n
+

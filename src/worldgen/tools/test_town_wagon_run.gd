@@ -420,13 +420,13 @@ func _init() -> void:
 	t["jobs"].append(ij)
 	var crec: Dictionary = town.staff["wr_c"]
 	Run.note_idle(town, t, ij)
-	check(int(ij.get("idle_since", -1)) == 230 and not ij.has("parked"), "nothing to haul: idle from day 230")
+	check(int(ij.get("idle_since", -1)) == 230 and not ij.has("idle_parked"), "nothing to haul: idle from day 230")
 	clock += 4.0 * DAY
 	Run.note_idle(town, t, ij)
-	check(not ij.has("parked"), "4 days: not yet")
+	check(not ij.has("idle_parked"), "4 days: not yet")
 	clock += DAY
 	Run.note_idle(town, t, ij)
-	check(bool(ij.get("parked", false)) and (ij["workers"] as Array).is_empty(), "5 days idle: it parks; the carter puts its order down")
+	check(bool(ij.get("idle_parked", false)) and not ij.has("parked") and (ij["workers"] as Array).is_empty(), "5 days idle: it parks; the carter puts its order down")
 	check((ij.get("parked_by", []) as Array).has("wr_c"), "the carter is on the parked list")
 	var ij2: Dictionary = {"id": "wr_wagonR", "kind": "wagon", "name": "the wagon", "state": "working", "workers": ["wr_w2"], "after": [], "cargo": {}, "idle_since": town._day(clock) - 6}
 	t["jobs"].append(ij2)
@@ -445,8 +445,10 @@ func _init() -> void:
 	check(not Run.parked_skip(town, t, ij), "goods at a drop-off site: claimable again")
 	check(Run.back_to_wagon(town, t, crec, road) and (road["workers"] as Array).is_empty(), "and he puts the worker's order down for his wagon")
 	t["jobs"].erase(road)
+	check(town.take_order(crec) == ij, "and the carter's take_order gives him the wagon order again (review #3147: Tom's parked key held it for good)")
+	(ij["workers"] as Array).erase("wr_c")
 	Run.busy(ij)
-	check(not ij.has("parked") and not ij.has("idle_since"), "it fetches: no longer idle")
+	check(not ij.has("idle_parked") and not ij.has("idle_since"), "it fetches: no longer idle")
 	ij["cargo"] = {"12": 5}
 	Run.note_idle(town, t, ij)
 	check(not ij.has("idle_since"), "with cargo on board: not idle")

@@ -1202,6 +1202,16 @@ func _test_front_camp() -> void:
 	rec["camp_at"] = [400.0, 0.0]
 	town._stop_orders(t)
 	check(not rec.has("camp_at"), "a front near the town: no camp")
+	var ftools: Dictionary = {"id": "fc_tools", "kind": "tools", "state": "open", "workers": [], "after": [], "prio": -10, "picks_made": 0}
+	t["jobs"].push_front(ftools)
+	clock = 101.0 * DAY + 7.0 * 3600.0
+	var near_pick: Dictionary = town._take_order(rec)
+	ftools["workers"] = []
+	ftools["state"] = "open"
+	rec["camp_at"] = [400.0, 0.0]
+	var camp_pick: Dictionary = town._take_order(rec)
+	check(str(near_pick.get("id", "")) == "fc_tools" and str(camp_pick.get("id", "")) != "fc_tools" and not (ftools["workers"] as Array).has("fc_w"),
+		"the morning tools order: a town hand takes it, a far-front camp hand does not walk to the fire (G1: about 2 h a day) (%s, %s)" % [str(near_pick.get("id", "")), str(camp_pick.get("id", ""))])
 
 # The test mine (--dev-town-mine, Lane A #2768 adit run): the nearest find that Pax cannot lay out gives way to the next one.
 func _test_dev_mine_next() -> void:
@@ -1263,6 +1273,19 @@ func _test_staff_growth() -> void:
 	t["works"] = []
 	town._grow_staff(t)
 	check((t["staff"] as Array).size() == before + 1, "no free bed: no hire")
+	town.cfg["camp"]["beds"] = (t["staff"] as Array).size() + 5
+	t["jobs"] = []   # no free order at all: only the crews' short hands (BuildOrder.pick_crews)
+	t.erase("free_orders")
+	t["hands_short"] = int(town.cfg["growth"].get("short_hands", 3))
+	town._grow_staff(t)
+	check((t["staff"] as Array).size() == before + 1, "crews short of hands one pay day: no hire yet")
+	town._grow_staff(t)
+	check((t["staff"] as Array).size() == before + 2 and str(t["log"].back()).contains("worker orders waited"),
+		"crews short_hands hands short two pay days: Tom hires a worker though no free order shows (Lane A 4a0f89ca: hall lot and handcart no hand d2-d7, funds 3405) (%s)" % str(t["log"].back()))
+	t["hands_short"] = int(town.cfg["growth"].get("short_hands", 3)) - 1
+	town._grow_staff(t)
+	town._grow_staff(t)
+	check((t["staff"] as Array).size() == before + 2, "fewer than short_hands short: no more hires")
 
 
 # Houses (Dave 20 Dec 2026: once the inn is full, houses by seniority; couples share a home; a town mortgage less a day than an inn night).
@@ -4054,7 +4077,7 @@ func _test_tool_care() -> void:
 	# NPC same rules (Dave 23 Dec 2026): iron ore needs a bronze or better pick, so the smithy makes bronze picks from its own bronze.
 	check(town._smith_tool_ids(t, "pick") == ["iron_pickaxe", "bronze_pickaxe", "copper_pickaxe"] and town._smith_tool_ids({"works": ["blacksmith"]}, "pick") == ["bronze_pickaxe", "copper_pickaxe"],
 		"picks: iron (Improved smithy), then bronze, then copper (%s)" % str(town._smith_tool_ids(t, "pick")))
-	t["works"] = ["blacksmith"]
+	t["works"] = ["blacksmith", "smelter"]   # bronze needs the smelter by his forge (town.json part_station; test_town_stations.gd)
 	t["crates"]["tin_ingot"] = 7
 	fi.stores[7] = {"tin_ingot": 1}
 	fi.stores[5]["copper_ingot"] = 3
@@ -5147,6 +5170,7 @@ func _init() -> void:
 	scan_town.items = wet
 	scan_town.water_depth = func(pos): return 3.0 if pos.x < 19600.0 else 0.0   # the sea's water, for the roads
 	scan_town.setup("")
+	scan_town.cfg["part_station"] = {}   # these checks carry and make parts at the site; the station gate has its own test (test_town_stations.gd)
 	scan_town.cfg["roads"]["harvest_orders_later"] = false   # this walk-through checks the log and haul orders right after the roads plan (the later layout: _test_harvest_orders_later)
 	scan_town.cfg["stagger_days_off"] = false
 	scan_town.cfg["buy_in_person"] = false   # the guard weapon checks buy at once (the walk to the stalls: _test_startup)
@@ -5387,15 +5411,22 @@ func _init() -> void:
 	check(not scan_town._claimable(st, cj), "no sleigh yet: nobody hauls")
 	var roadside: int = int(wet.piles.get(900, 0)) + int(wet.piles.get(901, 0))
 	var stones: int = int(wet.piles.get(800, 0))
-	# NPC same rules (Dave 23 Dec 2026: no free materials): the sleigh's sticks too (this fake has no twine: the sticks stand for the goods).
-	scan_town.cfg["hauling"]["sleigh_goods"] = [["stick", 12]]
+	# Same rules 6 (R-NPC-SAME-RULES): the builders build the Log sleigh at a yard site with a hammer, like a player; nothing is taken from afar.
+	var tries_was: Array = [wet.site_tries, wet.site_takes_at]   # put back after the sleigh: the sawmill seek below counts its own tries
+	wet.site_tries = 0
+	wet.site_takes_at = 1
 	scan_town._make_sleigh(st)
-	check(int(st.get("sleighs", 0)) == 0 and int(wet.piles.get(900, 0)) + int(wet.piles.get(901, 0)) == roadside, "no sticks in the yard: no sleigh yet, no log moved")
-	st.erase("sleigh_h")   # another hour
-	scan_town._yard_goods(st, "60", 12)
+	var sleigh_jobs: Array = (st["jobs"] as Array).filter(func(j): return str(j.get("works", "")) == "sleigh")
+	check(str(st.get("sleigh", {}).get("state", "")) == "build" and sleigh_jobs.size() == 1 and str(sleigh_jobs[0]["kind"]) == "build" and int(st.get("sleighs", 0)) == 0
+		and int(wet.piles.get(900, 0)) + int(wet.piles.get(901, 0)) == roadside and int(wet.piles.get(800, 0)) == stones, "Pax lays a Log sleigh site in the yard; one build order; no log moved from afar (%s)" % str(st.get("sleigh", {})))
 	scan_town._make_sleigh(st)
-	check(scan_town._yard_count(st, "stick") == 0, "the sleigh took the yard's 12 sticks (%d left)" % scan_town._yard_count(st, "stick"))
-	check(int(st.get("sleighs", 0)) == 1 and int(wet.piles.get(900, 0)) + int(wet.piles.get(901, 0)) == roadside - 4 and int(wet.piles.get(800, 0)) == stones, "the workers make a sleigh from 4 town logs, no stones (%d sleigh)" % int(st.get("sleighs", 0)))
+	check((st["jobs"] as Array).filter(func(j): return str(j.get("works", "")) == "sleigh").size() == 1, "the same hour: no second site")
+	check(int(scan_town.cfg.get("build_crews", {}).get("own_crew", {}).get("sleigh", 0)) >= 1 and str(scan_town.cfg["works"]["sleigh"]["bp"]) == "log_sleigh", "the sleigh site has its own hand (build_crews.own_crew) and the player's blueprint")
+	st["jobs"] = (st["jobs"] as Array).filter(func(j): return str(j.get("works", "")) != "sleigh")
+	st["sleigh"] = {"state": "built", "id": 777}
+	st["sleighs"] = 1   # as the build's finish counts it (_build_step: works "sleigh" stands)
+	wet.site_tries = int(tries_was[0])
+	wet.site_takes_at = int(tries_was[1])
 	check(scan_town._claimable(st, cj), "with the sleigh the haul order is open")
 	cj["workers"] = ["w1"]
 	var other_cart: Dictionary = cart_jobs[0]
@@ -5969,11 +6000,17 @@ func _init() -> void:
 	wet.site_need = {"glass_pane": 2}   # the lantern's cost is glass now (Dave 20 Dec 2026): the site's needs count, not the good it was left out for
 	(st["works"] as Array).append("inn_test")
 	var jobs_n: int = (st["jobs"] as Array).size()
+	st.erase("left_out_h")   # a new game hour (once an hour)
 	scan_town._reopen_left_out(st)
 	var rest: Dictionary = (st["jobs"] as Array).back()
 	check((st["jobs"] as Array).size() == jobs_n + 1 and bool(rest.get("rest", false)) and int(rest["site"]) == 71 and (rest["sites"] as Array).size() == 1 and not st["inn_test"].has("left_out"), "the lantern site (glass now) and the rest go back in one build order")
+	st.erase("left_out_h")
 	scan_town._reopen_left_out(st)
 	check((st["jobs"] as Array).size() == jobs_n + 1, "nothing left out now: no second order")
+	st["inn_test"]["left_out"] = [[73, 1.0, 4.0, 0.5, "horn_pane"]]
+	scan_town._reopen_left_out(st)
+	check((st["jobs"] as Array).size() == jobs_n + 1 and st["inn_test"].has("left_out"), "the same game hour: the left-out rows are not looked at again (once an hour)")
+	st["inn_test"].erase("left_out")
 	rest["blocked_day"] = 7
 	scan_town._yard_goods(st, "47", 1)
 	check(not rest.has("blocked_day"), "a good reaches the yard: the waiting builders try again the same day (Lane A #2728)")
@@ -7174,6 +7211,19 @@ func _test_build_crews() -> void:
 	TownScript.BuildOrder.pick_crews(town, mt)
 	check(int(mt["jobs"][4].get("crew_n", 0)) + int(mfarm.get("crew_n", 0)) + int(mhall.get("crew_n", 0)) == 6 - int(town.cfg["build_crews"]["road_min"]),
 		"6 workers: the own crews and the hall lot share only the hands past Mountain Rd's road_min (reviewer, #3143 0e4cbcf0: own crews came out of the road) (%s, %s, %s)" % [str(mt["jobs"][4]), str(mfarm), str(mhall)])
+	# Coordinator pick 28 Dec 2026 (build_crews.own_seat): the Improved smithy keeps 1 road-spare hand before the softwood crew (its iron bands).
+	var mseat_bs: Dictionary = {"id": "m3_blacksmithy_build", "kind": "build", "works": "blacksmithy", "prio": 477, "state": "open", "after": [], "workers": []}
+	var mseat_soft: Array = [{"id": "m3_soft1", "kind": "log", "softwood": true, "state": "open", "after": [], "workers": []}, {"id": "m3_soft2", "kind": "log", "softwood": true, "state": "open", "after": [], "workers": []}]
+	var mseat: Dictionary = {"id": "m3", "jobs": [{"id": "m3_mountain_1", "kind": "road", "lanes": [-1.0, 1.0], "state": "open", "after": [], "workers": []}, mseat_soft[0], mseat_soft[1], mseat_bs], "log": [], "staff": [], "sea_go": true}
+
+	for k in int(town.cfg["build_crews"]["road_min"]) + 2:
+		town.staff["mseat_w%d" % k] = {"id": "mseat_w%d" % k, "town": "mseat", "role": "worker"}
+		mseat["staff"].append("mseat_w%d" % k)
+
+	TownScript.BuildOrder.pick_crews(town, mseat)
+	check(int(town.cfg["build_crews"].get("own_seat", {}).get("blacksmithy", 0)) == 1 and bool(mseat_bs.get("crew_now", false)) and int(mseat_bs.get("crew_n", 0)) == 1
+		and mseat_soft.filter(func(j): return bool(j.get("budget_hold", false))).size() == 1,
+		"Mountain Rd open, 2 spare hands: the Improved smithy keeps one before the softwood crew; one softwood order waits (%s, %s)" % [str(mseat_bs), str(mseat_soft)])
 	var m2pad: Dictionary = {"id": "m2_blacksmith_lot0", "kind": "lot", "pad_of": "blacksmith", "state": "open", "after": [], "workers": []}
 	var m2saw: Dictionary = {"id": "m2_sawmill", "kind": "build", "prio": 438, "state": "open", "after": [], "workers": []}
 	var m2hall: Dictionary = {"id": "m2_town_hall_lot0", "kind": "lot", "i": 40, "prio": 425, "state": "open", "after": [], "workers": []}
@@ -7187,6 +7237,8 @@ func _test_build_crews() -> void:
 	var m2road: int = ceili(5.0 * float(town.cfg.get("build_crews", {}).get("road_share", 0.5)))
 	check(int(m2pad.get("crew_n", -1)) == 0 and bool(m2pad.get("budget_hold", false)) and int(m2saw.get("crew_n", 0)) == 1 and not m2hall.has("crew_now"),
 		"Mountain Rd open, 5 workers: the one hand past road_min goes to the sawmill; the smithy pad waits (coordinator 28 Dec 2026: the sawmill matters more for the hall; Lane A 7873c876) (%s, %s)" % [str(m2pad), str(m2saw)])
+	check(int(m2.get("hands_short", 0)) == int(town.cfg["works"]["blacksmith"].get("pad_crew", 1)) + int(town.cfg["build_crews"].get("crew", 2)) - 1,
+		"the pad's pad_crew and the sawmill crew's missing hand count as hands short: Tom hires for them (Lane A 4a0f89ca) (%d)" % int(m2.get("hands_short", 0)))
 	var m2haul: Dictionary = {"id": "m2_haul1", "kind": "haul", "prio": 403, "state": "open", "after": [], "workers": []}
 	m2["jobs"].append(m2haul)
 	m2.erase("crews_at")

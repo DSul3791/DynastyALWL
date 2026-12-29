@@ -267,7 +267,7 @@ static func _has_build(t: Dictionary, w: String) -> bool:
 static func _add(town, t: Dictionary, out: Dictionary, item: String, n: int) -> void:
 	out[item] = int(out.get(item, 0)) + n
 	var raw: Dictionary = {}
-	town._raw_needs(item, n, raw, 0, t)
+	town._raw_needs(item, n, raw, 0, t, false)   # gate false: nails keep their copper ingots before the smithy stands (the keep looks ahead)
 
 	for k in raw:
 		if str(k) != item:
@@ -463,7 +463,7 @@ static func _retry_h(town) -> float:
 static func buy_sleigh(town, t: Dictionary) -> int:
 	var hc: Dictionary = town.cfg.get("hauling", {})
 
-	if town.trade == null or town.items == null or not preload("res://src/stream/build_order.gd").sleigh_due(town, t):
+	if town.trade == null or town.items == null or not preload("res://src/stream/build_order.gd").sleigh_goods_due(town, t):
 		return 0   # Lane A 37bcd57a: once River Rd is done on a laid-out yard, not only while carting (the sleigh came d5)
 
 	var n: int = 0
