@@ -13053,21 +13053,27 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 
 		var it: Dictionary = _items[id]
 		var at: Vector3 = it["pos"]
-		var cell: Vector2i = Vector2i(int(floor(at.x / NEAR_M)), int(floor(at.z / NEAR_M)))
 		var fc: Vector2i = Vector2i(int(floor(at.x / FINE_M)), int(floor(at.z / FINE_M)))
 
 		if it.has("fire") and fire_is_lit(int(it["fire"]["state"])):
 			lit.append([at, fire_tier_of(int(it["fire"]["state"]))])
 
-		if not grid.has(cell):
-			grid[cell] = [id]
-		else:
-			grid[cell].append(id)
-
 		if not fine.has(fc):
 			fine[fc] = [id]
 		else:
 			fine[fc].append(id)
+
+	# The NEAR_M grid from the FINE_M cells (a NEAR_M cell is 5 x 5 of them), a cell at a time: each record is filed once a sync, not twice
+	# (scan audit 29 Dec 2026, SCAN_AUDIT.md item 4: the grid part was up to 664 ms in Lane A's 7-day run).
+	var per_near: int = int(round(NEAR_M / FINE_M))
+
+	for fc in fine:
+		var cell: Vector2i = Vector2i(floori(float(fc.x) / float(per_near)), floori(float(fc.y) / float(per_near)))
+
+		if not grid.has(cell):
+			grid[cell] = (fine[fc] as Array).duplicate()
+		else:
+			(grid[cell] as Array).append_array(fine[fc])
 
 	for cell in _still_near:   # the still records, filed already: their ids first in each cell
 		grid[cell] = (_still_near[cell] as Dictionary).keys() + grid[cell] if grid.has(cell) else (_still_near[cell] as Dictionary).keys()
@@ -13076,6 +13082,7 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 	_sync_grid = grid
 	_sync_fine = fine
 	_sync_fine_of = grid
+	_in_full_sync = true   # the site lists read these cells (_file_site_cells)
 	_sync_grid_next = _next_id
 	_sync_grid_size = _items.size()
 	_far_fire_spots = lit
@@ -13293,6 +13300,8 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 	_site_memo = null
 	_site_cells = {}
 	_site_cells_due = false
+	_site_fine = -1.0
+	_in_full_sync = false
 	var total_ms: float = float(Time.get_ticks_usec() - t_grid) / 1000.0
 	# Bog rows apart from the scan: the first sight of a 512 m field square builds it on the main thread (BogIron.field, 4,096 samples a square).
 	_sync_detail = "(%d records, %d still: grid %.0f, scan %.0f (%d looked at, %d cells skipped), bog %.1f (built %d fields in %.1f), send %.0f for %d items; %d still moved unseen)" % [_items.size(), _still_at.size(),
@@ -13408,6 +13417,9 @@ func _sync_quick(fresh: Array, near_to: Array) -> void:
 	var rec_memo: Dictionary = {}
 	_file_site_cells(true)
 
+	if is_same(_sync_fine_of, _sync_grid) and not _sync_grid.is_empty() and _items.size() <= _sync_grid_size + maxi(_next_id - _sync_grid_next, 0):
+		_site_fine = NEAR_SLACK_M   # the last full sync's cells (scan audit item 8: a site row walked every record once per need line); display counts only
+
 	for peer in _known:
 		if not _peer_pos.has(peer):
 			continue
@@ -13465,6 +13477,7 @@ func _sync_quick(fresh: Array, near_to: Array) -> void:
 
 	_site_memo = null
 	_site_cells = {}
+	_site_fine = -1.0
 
 
 # A player's record of what the full sync last found for them (_sync_world_items): "cells" fine cell -> the cell's sum when it was wholly
@@ -21995,8 +22008,19 @@ var _site_cells_due: bool = false  # a full sync is on and has not filed _site_c
 
 
 # Files every record in its SITE_CELL_M cell for a full sync's site lists (a quick sync files none: its few sites take the full walks).
+# Inside a full sync (scan audit 29 Dec 2026, SCAN_AUDIT.md item 5) the sync's own FINE_M cells, filed this same tick, are read instead:
+# no third filing of every record each second.
+var _site_fine: float = -1.0   # >= 0: _site_memo_of reads the sync's FINE_M cells, their reach widened by this many metres; < 0: _site_cells
+var _in_full_sync: bool = false
+
+
 func _file_site_cells(quick: bool) -> void:
 	_site_cells = {}
+	_site_fine = -1.0
+
+	if not quick and _in_full_sync and is_same(_sync_fine_of, _sync_grid):
+		_site_fine = 0.0   # filed this tick: where every record is now
+		return
 
 	for id in ([] if quick else _items.keys()):
 		var cell: Vector2i = Vector2i(floori(_items[id]["pos"].x / SITE_CELL_M), floori(_items[id]["pos"].z / SITE_CELL_M))
@@ -22016,7 +22040,7 @@ func _site_memo_of(peer: int) -> Dictionary:
 		_site_cells_due = false
 		_file_site_cells(false)   # the first site's list this full sync (lag: the sync walked every record for this each second, sites or not)
 
-	if _site_cells.is_empty():
+	if _site_cells.is_empty() and _site_fine < 0.0:
 		return {"reach": reach_x, "boxes": _craft_boxes(peer, reach_x), "ground": null, "hand": {}}
 
 	var here: Vector3 = _peer_pos[peer]
@@ -22026,15 +22050,30 @@ func _site_memo_of(peer: int) -> Dictionary:
 	var r: float = maxf(maxf(CraftStock.LOOSE_STOCK_M, CraftStock.CRAFT_REACH_M), BUILD_STOCK_M) * reach_x
 	var lo: Vector2i = Vector2i(floori((here.x - r) / SITE_CELL_M), floori((here.z - r) / SITE_CELL_M))
 	var hi: Vector2i = Vector2i(floori((here.x + r) / SITE_CELL_M), floori((here.z + r) / SITE_CELL_M))
+	var ids: Array = []
 
-	for cx in range(lo.x, hi.x + 1):
-		for cz in range(lo.y, hi.y + 1):
-			for sid in _site_cells.get(Vector2i(cx, cz), []):
-				_stock_note(stock, sid, here, key, reach_x)
-				var g: Dictionary = _items[sid]
+	if _site_fine >= 0.0:
+		ids = _fine_cells_near(here, r + _site_fine)
 
-				if not g.has("struct") and not g.has("fire") and not g.has("tree") and not g.has("inst") and _keeper(g) == "" and (g["pos"] as Vector3).distance_to(here) <= BUILD_STOCK_M * reach_x:
-					ground.append([int(g.get("number", 0)), int(g["count"])])   # as _ground_count counts
+		for id in range(_sync_grid_next, _next_id):
+			ids.append(id)   # made since the cells were filed
+	else:
+		for cx in range(lo.x, hi.x + 1):
+			for cz in range(lo.y, hi.y + 1):
+				ids.append_array(_site_cells.get(Vector2i(cx, cz), []))
+
+	var once: Dictionary = {}
+
+	for sid in ids:
+		if not _items.has(sid) or once.has(sid):
+			continue   # gone since it was filed (a still cell drops one at its check); an id is counted once
+
+		once[sid] = true
+		_stock_note(stock, sid, here, key, reach_x)
+		var g: Dictionary = _items[sid]
+
+		if not g.has("struct") and not g.has("fire") and not g.has("tree") and not g.has("inst") and _keeper(g) == "" and (g["pos"] as Vector3).distance_to(here) <= BUILD_STOCK_M * reach_x:
+			ground.append([int(g.get("number", 0)), int(g["count"])])   # as _ground_count counts
 
 	(stock["boxes"] as Array).sort_custom(func(a, b): return [a[3], float(a[2])] < [b[3], float(b[2])])
 	return {"reach": reach_x, "boxes": stock["boxes"], "ground": ground, "hand": {}}
