@@ -199,6 +199,18 @@ func _init() -> void:
 	cn["pos"] = Vector3(198, 0, 0)
 	step = Run.supply_step(town, t, cn, wjob, Vector3(196, 0, 0))
 	check(int(hall["load"].get("lumber", 0)) == 200 and not wjob.has("supplies") and bool(step.get("work", false)), "at the site: the 200 lumber go into the order's load; the builders build from it")
+	# Review #3145 must-fix 3: nothing to load: the builders carry it today (no new 3 h wait); should-fix: every store.
+	hall["stock"] = {}
+	hall["spare"] = {"lumber": 30}
+	Run.supply_ask(town, t, hall, "lumber", 100)
+	Run.supply_step(town, t, {"id": "wr_c", "pos": Vector3(0, 0, 0)}, wjob, Vector3(0, 0, 0))
+	check(int(wjob.get("supplies", {}).get("n", 0)) == 30, "30 in the spare store: loaded (%s)" % str(wjob.get("supplies", {})))
+	wjob.erase("supplies")
+	Run.supply_ask(town, t, hall, "lumber", 100)
+	check(Run.supply_step(town, t, {"id": "wr_c", "pos": Vector3(0, 0, 0)}, wjob, Vector3(0, 0, 0)).is_empty() and int(hall.get("supply_late_day", -1)) == town._day(clock), "nothing to load: the order's day is marked late")
+	check(not Run.supply_ask(town, t, hall, "lumber", 100), "and the builders carry it today, no new wait")
+	hall.erase("supply_late_day")
+	hall["stock"] = {"lumber": 300}
 	wjob["cargo"] = {"12": 10}
 	Run.supply_ask(town, t, hall, "lumber", 200)
 	check(Run.supply_step(town, t, {"id": "wr_c", "pos": Vector3(0, 0, 0)}, wjob, Vector3(0, 0, 0)).is_empty(), "a wagon with cargo on board does not start a supplies trip")
@@ -305,6 +317,43 @@ func _init() -> void:
 	t["wagon"]["pos"] = [100.0, 0.0, 0.0]
 	Run.ride(town, t, near, {"pos": Vector3(149, 0, 0)}, o)
 	check(not near.has("ride"), "the wagon pulls away from his work (20 m past its nearest): he gets off")
+	# Review #3145 must-fix 1: the relief driver (a worker holding the wagon order) never boards the wagon he drives.
+	t["wagon"]["pos"] = [10.0, 0.0, 0.0]
+	ojob.erase("full")
+	ojob["riders"] = []
+	ojob["workers"] = ["wr_w2"]
+	o = {"goal": Vector3(505, 0, 5), "mps": 1.6, "lead": true}
+	Run.ride(town, t, town.staff["wr_w2"], {"pos": Vector3(0, 0, 0)}, o)
+	check(not town.staff["wr_w2"].has("ride") and o.has("goal"), "the relief driver leads the wagon; he does not ride it")
+	# Must-fix 2: off when the wagon has no driver, or stands still for still_s.
+	ojob["workers"] = ["wr_c"]
+	var m3: Dictionary = {"id": "wr_m3", "town": "wr", "role": "miner"}
+	o = {"goal": Vector3(505, 0, 5), "mps": 1.6}
+	Run.ride(town, t, m3, {"pos": Vector3(0, 0, 0)}, o)
+	check(m3.has("ride"), "he gets on")
+	ojob["workers"] = []
+	o = {"goal": Vector3(505, 0, 5), "mps": 1.6}
+	Run.ride(town, t, m3, {"pos": Vector3(11, 0, 0)}, o)
+	check(not m3.has("ride"), "the wagon has no driver (shift end): he gets off")
+	ojob["workers"] = ["wr_c"]
+	o = {"goal": Vector3(505, 0, 5), "mps": 1.6}
+	Run.ride(town, t, m3, {"pos": Vector3(0, 0, 0)}, o)
+	t["wagon"]["pos"] = [460.0, 0.0, 0.0]   # stops 45 m from his walk's end
+	Run.ride(town, t, m3, {"pos": Vector3(461, 0, 0)}, o)
+	clock += 600.0
+	Run.ride(town, t, m3, {"pos": Vector3(461, 0, 0)}, o)
+	check(m3.has("ride"), "the wagon stood 600 game s: he waits on his seat")
+	clock += 400.0
+	Run.ride(town, t, m3, {"pos": Vector3(461, 0, 0)}, o)
+	check(not m3.has("ride") and not m3.has("ride_at"), "it stood 1,000 game s (over 900): he gets off and walks")
+	# Should-fix: riders follow the first wagon only; their weight leaves room in the cargo.
+	var w2job: Dictionary = {"id": "wr_wagon2", "kind": "wagon", "wkey": "wagon2", "state": "working", "workers": [], "after": [], "cargo": {}}
+	t["jobs"].insert(0, w2job)
+	check(Run.wagon_job(t) == ojob, "wagon 2's order is not the riders' wagon")
+	t["jobs"].erase(w2job)
+	ojob["riders"] = ["a", "b"]
+	check(is_equal_approx(Run.rider_kg(town, ojob), 140.0), "2 riders: 140 kg less room for cargo")
+	ojob["riders"] = []
 	t["jobs"].erase(ojob)
 	t.erase("wagon")
 
@@ -378,6 +427,12 @@ func _init() -> void:
 	clock += DAY
 	Run.note_idle(town, t, ij)
 	check(bool(ij.get("parked", false)) and (ij["workers"] as Array).is_empty(), "5 days idle: it parks; the carter puts its order down")
+	check((ij.get("parked_by", []) as Array).has("wr_c"), "the carter is on the parked list")
+	var ij2: Dictionary = {"id": "wr_wagonR", "kind": "wagon", "name": "the wagon", "state": "working", "workers": ["wr_w2"], "after": [], "cargo": {}, "idle_since": clock - 6.0 * DAY}
+	t["jobs"].append(ij2)
+	Run.note_idle(town, t, ij2)
+	check((ij2.get("parked_by", []) as Array).has("wr_c") and (ij2.get("parked_by", []) as Array).has("wr_w2"), "parked by the relief driver: the carter is on the list too (review #3145)")
+	t["jobs"].erase(ij2)
 	check(Run.parked_skip(town, t, ij) and Run.parked_carter(town, t, crec), "parked: the order is passed over; its carter may take a worker's orders")
 	check(not Run.parked_carter(town, t, town.staff["wr_w1"]), "a worker: not by this rule")
 	t["wagon_supplies"] = [{"job": "x", "item": "lumber", "n": 10, "since": clock}]

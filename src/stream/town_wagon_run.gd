@@ -302,11 +302,23 @@ static func supply_step(town, t: Dictionary, npc: Dictionary, job: Dictionary, c
 
 		var r: Dictionary = q.pop_front()
 		var src_job: Dictionary = _job_of(t, str(r["job"]))
-		var got: int = town._build_take(t, src_job, str(r["item"]), int(r["n"])) if not src_job.is_empty() and str(src_job.get("state", "")) != "done" else 0
+		var got: int = 0
+		var take: int = 1
+
+		while got < int(r["n"]) and take > 0 and not src_job.is_empty() and str(src_job.get("state", "")) != "done":
+			take = town._build_take(t, src_job, str(r["item"]), int(r["n"]) - got)   # each store in turn (review #3145: one store a call)
+			got += take
+
 		town._dirty = true
 
 		if got <= 0:
-			return {}   # nothing to load (the yard ran out): the order asks again, or carries
+			if not src_job.is_empty():
+				src_job["supply_late_day"] = town._day(town._now())   # nothing to load: the builders carry it today (review #3145: no new 3 h wait)
+				town._log(t, "the wagon found no %s for %s: the builders carry it today" % [str(r["item"]), str(src_job.get("name", "the building"))])
+
+			return {}
+
+		busy(job)   # a supplies trip: the wagon is not idle (review #3145)
 
 		sup = {"job": str(r["job"]), "item": str(r["item"]), "n": got}
 		job["supplies"] = sup
@@ -386,7 +398,7 @@ static func top_up(town, t: Dictionary, job: Dictionary, cart: Vector3) -> void:
 # wagon_run.seats (4 on the small wagon). A rider's weight counts in the pace (load_kg). The wagon order is the town's "wagon" job.
 static func wagon_job(t: Dictionary) -> Dictionary:
 	for j in t.get("jobs", []):
-		if str(j.get("kind", "")) == "wagon" and str(j.get("state", "")) != "done":
+		if str(j.get("kind", "")) == "wagon" and str(j.get("state", "")) != "done" and str(j.get("wkey", "wagon")) == "wagon":   # the first wagon (t.wagon) only: riders follow its pos (review #3145)
 			return j
 
 	return {}
@@ -456,7 +468,7 @@ static func ride_step(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> 
 # once it starts to pull away from it (alight_m past its nearest). The carter and the guards on a watched trip do not ride. Shortcut: the
 # wagon does not wait for riders (plan 3.4.11 (a) and (c): it leaves with the crew on board first); a rider takes the trip it makes.
 static func ride(town, t: Dictionary, rec: Dictionary, npc: Dictionary, out: Dictionary) -> void:
-	if _c(town).is_empty() or rec.is_empty() or str(rec.get("role", "")) in ["carter", "guard"]:
+	if _c(town).is_empty() or rec.is_empty() or str(rec.get("role", "")) in ["carter", "guard"] or _drives(t, str(rec.get("id", ""))):
 		return
 
 	if rec.has("ride"):
@@ -466,10 +478,20 @@ static func ride(town, t: Dictionary, rec: Dictionary, npc: Dictionary, out: Dic
 		var best: float = minf(float(rec.get("ride_best", gap)), gap)
 		rec["ride_best"] = best
 
-		if wp.size() < 3 or gap <= float(_c(town).get("alight_m", 20.0)) or gap > best + float(_c(town).get("alight_m", 20.0)):
+		if rec.get("ride_at", []) != wp:
+			rec["ride_at"] = wp.duplicate()
+			rec["ride_still"] = town._now()   # the wagon moved: since when it stands
+
+		var still: float = town._now() - float(rec.get("ride_still", town._now()))
+		var on: Dictionary = wagon_job(t)
+		var driven: bool = not on.is_empty() and not (on.get("workers", []) as Array).is_empty()
+
+		if wp.size() < 3 or gap <= float(_c(town).get("alight_m", 20.0)) or gap > best + float(_c(town).get("alight_m", 20.0)) or not driven or still >= float(_c(town).get("still_s", 900.0)):   # also off when the wagon has no driver or stood still still_s game seconds (review #3145)
 			alight(town, t, rec)
-			rec.erase("ride_to")
-			rec.erase("ride_best")
+
+			for k in ["ride_to", "ride_best", "ride_still", "ride_at"]:
+				rec.erase(k)
+
 			return   # off: he walks the rest
 
 		var step: Dictionary = ride_step(town, t, rec, npc)
@@ -669,10 +691,16 @@ static func note_idle(town, t: Dictionary, job: Dictionary) -> void:
 		return
 
 	job["parked"] = true
-	var by: Array = (job.get("workers", []) as Array).duplicate()
+	var holders: Array = (job.get("workers", []) as Array).duplicate()
+	var by: Array = holders.duplicate()
+
+	for id in t.get("staff", []):   # every carter with no wagon to drive, not only the one on it now (review #3145: the relief driver parked it)
+		if str(town.staff.get(str(id), {}).get("role", "")) == "carter" and not by.has(str(id)) and not _drives_other(t, job, str(id)):
+			by.append(str(id))
+
 	job["parked_by"] = by
 
-	for id in by:
+	for id in holders:
 		town._put_down(t, job, str(id), "the wagon parks at the yard: nothing to haul for %d days" % int(_c(town).get("idle_days", 5)))
 
 	town._log(t, "%s parks at the yard: nothing to haul for %d days; its carter takes a worker's orders" % [str(job.get("name", "the wagon")), int(_c(town).get("idle_days", 5))])
@@ -717,3 +745,25 @@ static func back_to_wagon(town, t: Dictionary, rec: Dictionary, job: Dictionary)
 
 	town._put_down(t, job, str(rec["id"]), "his wagon has goods to haul again")
 	return true
+
+
+static func _drives_other(t: Dictionary, job: Dictionary, id: String) -> bool:
+	for j in t.get("jobs", []):
+		if j != job and str(j.get("kind", "")) == "wagon" and str(j.get("state", "")) != "done" and (j.get("workers", []) as Array).has(id):
+			return true
+
+	return false
+
+
+# True when rec holds a wagon order (its driver: the carter or the relief driver): he leads it and never rides it (review #3145).
+static func _drives(t: Dictionary, id: String) -> bool:
+	for j in t.get("jobs", []):
+		if str(j.get("kind", "")) == "wagon" and str(j.get("state", "")) != "done" and (j.get("workers", []) as Array).has(id):
+			return true
+
+	return false
+
+
+# The riders' kg on the order (ServerTown._wagon_load leaves room for them: review #3145, cargo plus riders at most the wagon's load).
+static func rider_kg(town, job: Dictionary) -> float:
+	return 0.0 if _c(town).is_empty() else float((job.get("riders", []) as Array).size()) * float(_c(town).get("rider_kg", 70.0))
