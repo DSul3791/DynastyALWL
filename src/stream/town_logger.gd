@@ -1,5 +1,7 @@
 extends RefCounted
 
+const TownSoftwood := preload("res://src/stream/town_softwood.gd")
+
 const SurveyLine := preload("res://src/shared/survey_line.gd")
 
 # The logger's instruction set (Dave 25 Dec 2026, R-NPC-JOB-SETS: one set a job title, never combined). Static functions; `town` is the
@@ -34,7 +36,7 @@ static func _log_step(town, t: Dictionary, job: Dictionary) -> bool:
 	var seg: Dictionary = town._seg(job)
 	var a2: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
 	var b2: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
-	var may: Callable = func(info: Dictionary) -> bool: return town._may_cut(info) and town._in_strip(a2, b2, Vector2(info["position"].x, info["position"].z))
+	var may: Callable = func(info: Dictionary) -> bool: return town._may_cut(info) and TownSoftwood.log_ok(job, str(info.get("name", ""))) and town._in_strip(a2, b2, Vector2(info["position"].x, info["position"].z))   # a softwood spoke: softwood only (town_softwood.gd)
 	var tree: Dictionary = town.items.crew_log_fell(seg, float(lc.get("strip_m", 120.0)), may, town._blow_tool_id(job), float(lc.get("blows_a_step", 3.0)))   # his own axe, by the player's chop (NPC same rules, Dave 23 Dec 2026)
 
 	if tree.has("listed") or tree.has("no_tool"):

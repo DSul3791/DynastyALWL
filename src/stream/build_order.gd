@@ -132,12 +132,13 @@ static func trip_mark(town, job: Dictionary, rec: Dictionary) -> void:
 	rec["at_s"] = town._now()
 
 
-# A site's hand-gathering reach (_gather_reach: startup.gather_m first, fewer scatter cells to lay out; Lane A 420f4d7b) doubles when nothing is
-# found, up to startup.fuel_gather_m. True when it widened (search again); false at the full reach (none today).
+# A site's or the stone tools order's hand-gathering reach (_gather_reach: startup.gather_m first, fewer scatter cells to lay out; Lane A
+# 420f4d7b) doubles when nothing is found, up to startup.fuel_gather_m (Lane B 7873c876: the sticks within 60 m were gone by d1 and the tools
+# order ended at 06:10 each day). True when it widened (search again); false at the full reach (none today).
 static func widen(town, job: Dictionary) -> bool:
 	var most: float = float(town.cfg.get("startup", {}).get("fuel_gather_m", 150.0))
 
-	if str(job.get("kind", "")) != "build" or town._gather_reach(job) >= most:
+	if not str(job.get("kind", "")) in ["build", "tools"] or town._gather_reach(job) >= most:
 		return false
 
 	job["reach_m"] = minf(town._gather_reach(job) * 2.0, most)
@@ -153,7 +154,7 @@ static func crew_wants(town, job: Dictionary) -> bool:
 		return (job.get("workers", []) as Array).size() < int(job.get("crew_n", bc.get("lot_crew" if str(job.get("kind", "")) in ["lot", "yard"] else "crew", bc.get("crew", 2))))
 
 	if job.has("pad_of"):   # an early works' pad (yard_pad): after River Rd (_waits_for_roads) works.<w>.pad_crew hands (default 1) at the crew prio
-		return str(job.get("state", "")) != "done" and (job.get("workers", []) as Array).size() < int(town.cfg.get("works", {}).get(str(job["pad_of"]), {}).get("pad_crew", 1))
+		return str(job.get("state", "")) != "done" and (job.get("workers", []) as Array).size() < int(job.get("crew_n", town.cfg.get("works", {}).get(str(job["pad_of"]), {}).get("pad_crew", 1)))
 
 	return early(town, job) and str(job.get("kind", "")) in ["build", "lot"] and (job.get("workers", []) as Array).size() < int(town.cfg.get("works", {}).get(str(job.get("works", "")), {}).get("crew", 0))
 
@@ -235,11 +236,13 @@ static func pick_crews(town, t: Dictionary) -> void:
 	var on: bool = bool(bc.get("on", true)) and river_done(town, t)
 	var today: int = town._day(now)
 	var cands: Array = []
+	var own: Array = []
 	var bridges: Array = []
 
 	for j in t.get("jobs", []):
 		j.erase("crew_now")
 		j.erase("crew_n")
+		j.erase("budget_hold")
 		var kind: String = str(j.get("kind", ""))
 
 		if on and bool(j.get("bridge", false)) and str(j.get("state", "")) != "done" and not town._waits_for_roads(t, j) and (j.get("after", []) as Array).all(func(id): return town._done(t, str(id))):
@@ -263,6 +266,10 @@ static func pick_crews(town, t: Dictionary) -> void:
 		if int(j.get("blocked_day", -1)) >= today or not (j.get("after", []) as Array).all(func(id): return town._done(t, str(id))):
 			continue
 
+		if (bc.get("own_crew", {}) as Dictionary).has(w):   # a small job: its own hands past the budget and the two crews (Lane A 37bcd57a: the handcart, its iron in stock, and the farm's field lot, laid d1, had no hand in 7 days)
+			own.append(j)   # its hand is given below, inside the road's spare (road_min)
+			continue
+
 		cands.append(j)
 
 	var first: Array = bc.get("first", ["sawmill"])
@@ -278,19 +285,77 @@ static func pick_crews(town, t: Dictionary) -> void:
 	var share: float = float(bc.get("road_share_after_saw", bc.get("road_share", 0.5))) if saw_up else float(bc.get("road_share", 0.5))
 	var budget: int = hands - ceili(float(hands) * share) if town._road_stage(t) == "mountain" else 999   # the road crew stays on Mountain Rd (Lane A 5b93b701: 6 workers, crews of 4 and 2, the road stood d3-d7)
 
+	var pads: int = 0
+	var spare: int = hands - mini(int(bc.get("road_min", 3)), hands) if budget < 999 else 999   # Mountain Rd keeps road_min hands whatever the "at least 1" rules below add (Lane A 37bcd57a: pad, softwood, first crew and own crews left it 0-2)
+	var saw_seat: int = 1 if spare < 999 and spare >= 1 and cands.slice(0, n).any(func(j): return works_of(t, j) == "sawmill") else 0   # the sawmill's first hand before the pad's (coordinator 28 Dec 2026: 5 workers, the pad took the only spare hand)
+	spare -= saw_seat
+
+	for j in t.get("jobs", []):   # an early works' pad takes its hands from the budget (Lane A 7873c876: the smithy pad's 3 hands left Mountain Rd none on d3-d4)
+		if j.has("pad_of") and str(j.get("state", "")) != "done" and not town._waits_for_roads(t, j):
+			j["crew_n"] = mini(clampi(budget, 1, int(town.cfg.get("works", {}).get(str(j["pad_of"]), {}).get("pad_crew", 1))), spare)
+			j["budget_hold"] = int(j["crew_n"]) <= 0   # server_town _waits_for_roads
+			spare -= int(j["crew_n"])
+			budget -= int(j["crew_n"])
+			pads += int(j["crew_n"])
+
+	for j in t.get("jobs", []):   # the softwood crew (prio 45) takes its hands first: they come out of the budget, not Mountain Rd's (coordinator 28 Dec 2026)
+		if bool(j.get("softwood", false)) and str(j.get("state", "")) != "done" and budget < 999:
+			if spare <= 0:
+				j["budget_hold"] = true
+				continue
+
+			spare -= 1
+			budget -= 1
+			pads += 1
+
+	for j in t.get("jobs", []):   # the yard road's log haul (prio 403, ahead of every road piece): one hand from the budget, or it waits (Lane A 37bcd57a: it took a road hand of 5 on d3)
+		if budget < 999 and str(j.get("id", "")) == "%s_haul1" % str(t.get("id", "")) and str(j.get("state", "")) != "done" and (j.get("after", []) as Array).all(func(id): return town._done(t, str(id))):   # review 0e4cbcf0: no hand before its after-jobs
+			if budget >= 1 and spare >= 1:
+				spare -= 1
+				budget -= 1
+				pads += 1
+			else:
+				j["budget_hold"] = true   # server_town _waits_for_roads
+
 	for j in bridges:
 		j["crew_now"] = true
 		j["crew_n"] = int(bc.get("bridge_crew", 4))
 
+	for j in own:   # the small jobs' own hands, before the building crews, inside the road's spare
+		var own_n: int = mini(int(bc["own_crew"][works_of(t, j)]), spare)
+
+		if own_n > 0:
+			spare -= own_n
+			j["crew_now"] = true
+			j["crew_n"] = own_n
+
+	var hall: Array = cands.filter(func(j): return works_of(t, j) == "town_hall")
+
+	if saw_up and budget < 999 and not hall.is_empty():   # the sawmill stands: the hall lot first, with up to hall_crew_after_saw hands, while Mountain Rd keeps road_min (coordinator 28 Dec 2026)
+		cands.erase(hall[0])
+		cands.push_front(hall[0])
+		budget = maxi(budget, mini(int(bc.get("hall_crew_after_saw", 4)), hands - int(bc.get("road_min", 3)) - pads))
+
 	for j in cands.slice(0, n):
+		if saw_seat > 0 and works_of(t, j) == "sawmill":
+			spare += saw_seat
+			saw_seat = 0
+
 		var lot_size: int = int(bc.get("lot_crew_after_saw", bc.get("lot_crew", 4))) if saw_up else int(bc.get("lot_crew", 4))
 		var size: int = lot_size if str(j.get("kind", "")) in ["lot", "yard"] else int(bc.get("crew", 2))
-		var take: int = mini(size, budget)
+		var begun: bool = str(j.get("kind", "")) == "lot" and int(j.get("i", 0)) > 0   # a lot half levelled keeps 1 hand (Lane A 37bcd57a: two softwood crews took the budget d4, the hall lot stopped at 29 of 156)
+		var take: int = mini(size, budget) if j != cands[0] and not begun else clampi(budget, 1, size)   # the first crew keeps 1 hand (coordinator 28 Dec 2026, Lane B bbf70579: road_share 0.67 left it none)
+
+		if saw_up and not hall.is_empty() and j == hall[0]:
+			take = mini(take, int(bc.get("hall_crew_after_saw", 4)))
+
+		take = mini(take, spare)
 
 		if take <= 0:
 			break
 
 		budget -= take
+		spare -= take
 		j["crew_now"] = true
 		j["crew_n"] = take
 
@@ -298,11 +363,18 @@ static func pick_crews(town, t: Dictionary) -> void:
 # The morning crew also gathers what the log sleigh still waits for (hauling.sleigh_goods; Lane A 777b1b02: "the log sleigh waits for twine"
 # d4-d7: 8 twine is 24 plant fibre, the town had 10, and the gather orders wait for Mountain Rd). Adds to `out` (_tools_want: good -> count by
 # the fire): sticks as sticks, twine as its plant fibre; nothing once the town has its sleighs.
+# True while the town should get its log sleigh (Lane A 37bcd57a: made only d5 05.89; it waited for carting, set d4 05.89 with the yard
+# levelled d3, once a day, and for sticks): fewer than hauling.sleighs, and the yard done or laid out with River Rd done (the softwood spokes
+# start then too). Carting needs the yard done, so it is covered.
+static func sleigh_due(town, t: Dictionary) -> bool:
+	return int(t.get("sleighs", 0)) < int(town.cfg.get("hauling", {}).get("sleighs", 1)) and (town._yard_done(t) or ((t.get("yard", {}) as Dictionary).has("half_l") and river_done(town, t)))
+
+
 static func sleigh_want(town, t: Dictionary, out: Dictionary) -> void:
 	var hc: Dictionary = town.cfg.get("hauling", {})
 
-	if int(t.get("sleighs", 0)) >= int(hc.get("sleighs", 1)) or not town._yard_done(t):
-		return   # the sleigh is made once the yard is ready (plan_carting); the first tools come first
+	if not sleigh_due(town, t):
+		return   # the first tools and River Rd come first
 
 	for g in hc.get("sleigh_goods", []):
 		var item: String = str(g[0])
@@ -324,8 +396,8 @@ static func _job_state(t: Dictionary, id: String) -> String:
 
 # A crew candidate's rank: the yard and a lot already begun 0 (a started lot keeps its crew till done: Lane A 656d3011), the build_crews.first
 # works by their place in it (1, 2, ...), the rest after them.
-static func _crew_rank(t: Dictionary, job: Dictionary, first: Array) -> int:
-	return 0 if str(job.get("kind", "")) == "yard" or (str(job.get("kind", "")) == "lot" and int(job.get("i", 0)) > 0) else (first.find(works_of(t, job)) + 1 if first.has(works_of(t, job)) else first.size() + 1)
+static func _crew_rank(t: Dictionary, job: Dictionary, first: Array) -> int:   # a started lot goes ahead of others of its rank (Lane A 7873c876: rank 0 put the hall lot before the sawmill, which stopped d4 and never stood)
+	return 0 if str(job.get("kind", "")) == "yard" else 2 * (first.find(works_of(t, job)) + 1 if first.has(works_of(t, job)) else first.size() + 1) - int(str(job.get("kind", "")) == "lot" and int(job.get("i", 0)) > 0)
 
 
 # The works an order is for: its works key, else a lot order's id "<town>_<works>_lot<k>" (TownLots.level_lot); "" none.

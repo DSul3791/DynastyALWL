@@ -277,12 +277,12 @@ static func _add(town, t: Dictionary, out: Dictionary, item: String, n: int) -> 
 # The share of a good's sale lot Tom sells today (coordinator pick 27 Dec 2026: the sawmill's lumber over the builds' keep is the town's
 # income). `part` is the month's share (ServerTown._sell_part: 10 to 20 percent once the smithy and the sawmill stand), which kept stock back
 # for the town's own works. A good the builds keep (build_keep) is already kept by its own count, and the sawmill's goods (keep.income) are
-# made to sell, so what is over the keep sells in full; any other good keeps the month's share. Food stays at the share: a lot shares one
+# made to sell, so what is over the keep sells in full, as do the farm's food and the tanner's leather (TownMoney.sells_in_full); any other good keeps the month's share. Food stays at the share: a lot shares one
 # sell_goods_a_day cap in pile order, and the berries (31,200 on the yard in Lane A 702c4c02, 1,250 for 20 copper) would fill it before
 # the lumber (review #3127).
 static func sell_share(town, t: Dictionary, item: String, part: float) -> float:
 	var income: Array = town.cfg.get("keep", {}).get("income", ["lumber", "hardwood_board"])
-	return 1.0 if income.has(item) or build_keep(town, t, item) > 0 else part
+	return 1.0 if income.has(item) or build_keep(town, t, item) > 0 or preload("res://src/stream/town_money.gd").sells_in_full(town, item) else part   # farm food and leather too (MONEY_MODEL.md s7 F5)
 
 
 # Who walks the buy round to the vendors today (ServerTown._sell_round; the yard's sale lot stays Tom's, _sell): Tom, on a day he works and is
@@ -375,8 +375,8 @@ static func buy_ahead(town, t: Dictionary) -> int:
 
 # Food over the larder's keep for Tom's yard lot (Lane A 6bcd5350: funds 2,028 to 1,075 copper in 7 days with 10 sales, while the camp larder
 # held 110,960 food against its quota of 228 and none was sold; the vendors buy food). The larder keeps forage.full_days of meals for the
-# staff (at least the count's food quota); of the food over that, Tom takes at most trades.food_sale_a_day a round from the camp larder
-# piles, the most valued food first. Rows as _load_lot's, with a 5th field "camp": what does not sell goes back to its larder pile
+# staff (at least the count's food quota); of the food over that, Tom takes at most trades.food_sale_a_day portions (ServerTown._larder_portions)
+# a round from the camp larder piles, the most valued food first. Rows as _load_lot's, with a 5th field "camp": what does not sell goes back to its larder pile
 # (lot_back). Thread picks: the keep and the day's most.
 # shortcut: Tom loads the food at the yard with the yard's lot, though it lies by the fire, and what does not sell goes back to the larder
 # from the yard; a walk by the fire first is a later slice (the larder is about 150 m from the yard).
@@ -388,7 +388,7 @@ static func food_lot(town, t: Dictionary) -> Array:
 		return []
 
 	var keep: int = int(fc.get("meal_items", 4)) * (t.get("staff", []) as Array).size() * int(fc.get("full_days", 10))
-	var left: int = mini(most, town._larder_count(t) - maxi(keep, int(t.get("inventory", {}).get("food", [0, 0])[1])))
+	var left: int = mini(most, preload("res://src/stream/town_money.gd").larder_portions(town, t) - maxi(keep, int(t.get("inventory", {}).get("food", [0, 0])[1])))   # in portions (a bowl of berries, an apple; Lane B 7873c876)
 
 	if left <= 0:
 		return []
@@ -399,7 +399,7 @@ static func food_lot(town, t: Dictionary) -> Array:
 
 	for item in foods:
 		var per: int = maxi(int(_entry(town, str(item)).get("sell_lot", 1)), 1)   # whole sale lots only (review: blueberries sell by the bowl of 250)
-		var n: int = floori(float(mini(left, town._camp_has(t, str(item)))) / float(per)) * per
+		var n: int = floori(float(mini(left * per, town._camp_has(t, str(item)))) / float(per)) * per
 
 		if n <= 0:
 			continue
@@ -408,7 +408,7 @@ static func food_lot(town, t: Dictionary) -> Array:
 
 		if int(took[1]) > 0:
 			lot.append([str(item), int(took[0]), int(took[1]), false, "camp"])
-			left -= int(took[1])
+			left -= floori(float(took[1]) / float(per))
 
 	return lot
 
@@ -458,13 +458,13 @@ static func _retry_h(town) -> float:
 # The log sleigh's goods the town is short of (hauling.sleigh_goods: 12 sticks and 8 twine; no trader offers a lot of sticks now, so in
 # practice the twine), bought on Tom's round while the town is carting and until the sleigh is made (Lane A 6bcd5350: "the log sleigh waits for twine" d4-d8; the fibre within reach of the fire was gone, plant_fibre
 # 8 of 140, and Hob sells twine). Laid on the yard's goods piles, where _make_sleigh takes them, and the sleigh is tried again today (review:
-# its one try a day had passed). Only above t.buy_reserve. Thread pick: bought once carting starts, not after the fibre runs out. How many
+# its one try a day had passed). Only above t.buy_reserve. Thread pick: bought once the sleigh is due (BuildOrder.sleigh_due; was carting), not after the fibre runs out. How many
 # it bought.
 static func buy_sleigh(town, t: Dictionary) -> int:
 	var hc: Dictionary = town.cfg.get("hauling", {})
 
-	if town.trade == null or town.items == null or not bool(t.get("carting", false)) or int(t.get("sleighs", 0)) >= int(hc.get("sleighs", 1)) or not town._yard_done(t):
-		return 0
+	if town.trade == null or town.items == null or not preload("res://src/stream/build_order.gd").sleigh_due(town, t):
+		return 0   # Lane A 37bcd57a: once River Rd is done on a laid-out yard, not only while carting (the sleigh came d5)
 
 	var n: int = 0
 
@@ -497,7 +497,7 @@ static func buy_sleigh(town, t: Dictionary) -> int:
 			town._log(t, "Tom bought %d %s for the log sleigh; funds %d copper" % [got, item, int(t["funds_copper"])])
 
 	if n > 0:
-		t.erase("sleigh_day")   # _make_sleigh tries again today
+		t.erase("sleigh_h")   # _make_sleigh tries again now
 
 	return n
 
