@@ -913,6 +913,44 @@ func _test_walk_round() -> void:
 		jump = maxf(jump, (npc["pos"] - was).length())
 
 	check(Vector2(npc["pos"].x - goal.x, npc["pos"].z - goal.z).length() < 1.0 and jump < 1.0, "boxed in: the walker goes out of the pocket and round to the goal (%s, longest step %.2f m)" % [str(npc["pos"]), jump])
+	var wide = NpcsScript.new()   # Lane A d23e9ba4: Cedric stayed 12 days behind a pond by the sawmill; the side tries never went round it
+	wide.setup("")
+	wide.ground_height = func(_x, _z): return 0.0
+	wide.blocked = func(x, z): return x > 5.0 and x < 9.0 and absf(z) < 40.0   # a pond 80 m wide across the way
+	var far_goal: Vector3 = Vector3(20.0, 0.0, 0.0)
+
+	for start in [0, 500]:
+		var w: Dictionary = {"pos": Vector3.ZERO, "heading": 0.0, "speed": 0.0, "state": 0, "sides": start}
+		var big: float = 0.0
+		var rounded: bool = false
+
+		for i in 4000:
+			var at: Vector3 = w["pos"]
+			wide._step_chore(w, {"goal": far_goal, "mps": 1.3}, 0.5)
+			big = maxf(big, (w["pos"] - at).length())
+			rounded = rounded or w.has("round")
+
+			if Vector2(w["pos"].x - far_goal.x, w["pos"].z - far_goal.z).length() < 0.5:
+				break
+
+		check(Vector2(w["pos"].x - far_goal.x, w["pos"].z - far_goal.z).length() < 1.0 and big < 1.0 and rounded and not w.has("sides"),
+			"an 80 m pond, %d side tries before: the walker finds a way round it (A*), never jumps, and the count is gone at the goal (%s, longest step %.2f m)" % [start, str(w["pos"]), big])
+
+	wide.cfg["round_cells"] = 0   # no grid: the side tries alone (review 3153 #6)
+	var s: Dictionary = {"pos": Vector3.ZERO, "heading": 0.0, "speed": 0.0, "state": 0}
+	var most_m: float = 0.0
+	var step_m: float = 0.0
+	var tries: int = 0
+
+	for i in 600:
+		var at2: Vector3 = s["pos"]
+		wide._step_chore(s, {"goal": far_goal, "mps": 1.3}, 0.5)
+		step_m = maxf(step_m, (s["pos"] - at2).length())
+		most_m = maxf(most_m, absf(float(s["pos"].z)))
+		tries = maxi(tries, int(s.get("sides", 0)))
+
+	check(not s.has("round") and tries > 0 and step_m < 1.0 and most_m > 8.0,
+		"no grid: the side tries go wider, never jump (%d tries, %.0f m off the line, longest step %.2f m)" % [tries, most_m, step_m])
 
 
 # The town's week (Dave 21 Dec 2026: "set the marker thats day 1. get to work for 5 days, then take 2 days off").
@@ -6018,6 +6056,8 @@ func _init() -> void:
 	_smith_round(scan_town, st, smith_job)
 	check(scan_town._yard_count(st, "hinges") == 20 and scan_town._yard_count(st, "iron_ingot") == 7, "he makes 20 iron hinges from 1 iron ingot")
 	check(scan_town._keep_ore(st, "iron_ingot") == 200 and scan_town._keep_ore(st, "glass_pane") == 200 and scan_town._keep_ore(st, "hinges") == 200, "Tom keeps the ingots, glass and smith parts off his sales too")
+	wet.site_need = {"wooden_cart_wheel": 2}
+	check(scan_town._smith_parts_wanted(st).has("iron_band"), "a site waits for 2 cart wheels: the smith wants their iron bands (Lane A d23e9ba4: no band for 12 days, no handcart or wagon) (%s)" % str(scan_town._smith_parts_wanted(st)))
 	(st["jobs"] as Array).erase(nail_job)
 	wet.site_need = {}
 	check(scan_town._no_source(st, [["hinges", 1]]) == "", "iron hinges now have a source")
@@ -7305,6 +7345,20 @@ func _test_build_crews() -> void:
 
 	TownScript.BuildOrder.pick_crews(town, m3)
 	check(int(m3saw.get("crew_n", 0)) >= 1 and int(m3hall.get("crew_n", 0)) >= 1, "4 softwood orders take the budget: the sawmill and the begun hall lot keep 1 hand each (Lane A 37bcd57a: the hall lot stopped d4 at 29 of 156) (%s, %s)" % [str(m3saw), str(m3hall)])
+	var hb_hall: Dictionary = {"id": "hb_town_hall_build", "kind": "build", "works": "town_hall", "prio": 430, "state": "open", "after": [], "workers": []}
+	var hb_inn: Dictionary = {"id": "hb_inn_lot0", "kind": "lot", "prio": 430, "state": "open", "after": [], "workers": []}
+	var hb: Dictionary = {"id": "hb", "jobs": [{"id": "hb_sawmill", "kind": "build", "works": "sawmill", "state": "done", "after": [], "workers": []}, hb_inn, hb_hall], "log": [], "staff": range(20), "sea_go": true}
+	TownScript.BuildOrder.pick_crews(town, hb)
+	check(town._road_stage(hb) != "mountain" and int(hb_hall.get("crew_n", 0)) == int(town.cfg["build_crews"].get("hall_build_crew", 6)) and not hb_inn.has("crew_now"),
+		"Mountain Rd done, the sawmill stands: the hall's sites get hall_build_crew hands and the only building crew; the inn waits (Lane A d23e9ba4: 2 hands, the inn took the rest, hall 81 of 642 by d21) (%s, %s)" % [str(hb_hall), str(hb_inn)])
+	check(int(hb.get("hands_short", -1)) == int(hb_hall.get("crew_n", 0)), "no worker on staff: the hall's %d hands count as short, so hire by need goes on past Mountain Rd (coordinator 29 Dec 2026) (%s)" % [int(hb_hall.get("crew_n", 0)), str(hb.get("hands_short"))])
+	for k in 8:
+		town.staff["hb_w%d" % k] = {"id": "hb_w%d" % k, "town": "hb", "role": "worker"}
+
+	hb["staff"] = range(8).map(func(k): return "hb_w%d" % k)
+	hb.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, hb)
+	check(int(hb.get("hands_short", -1)) == 0, "8 workers for the hall's 6: none short (%s)" % str(hb.get("hands_short")))
 
 	# The buyer (review #3135): Tom on his work day; on his day off the Store Master; both off: Pax.
 	var bt2: Dictionary = {"id": "by", "staff": ["by_tom", "by_keep", "by_pax"]}

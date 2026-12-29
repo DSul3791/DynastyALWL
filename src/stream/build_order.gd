@@ -263,8 +263,8 @@ static func pick_crews(town, t: Dictionary) -> void:
 		if w == "" or bool(town.cfg.get("works", {}).get(w, {}).get("early", false)):
 			continue
 
-		if int(j.get("blocked_day", -1)) >= today or not (j.get("after", []) as Array).all(func(id): return town._done(t, str(id))):
-			continue
+		if int(j.get("blocked_day", -1)) >= today or bool(j.get("parked", false)) or int(j.get("day_hold", -1)) >= today or not (j.get("after", []) as Array).all(func(id): return town._done(t, str(id))):
+			continue   # a held or parked order takes no crew (review 3153 #3)
 
 		if (bc.get("own_crew", {}) as Dictionary).has(w):   # a small job: its own hands past the budget and the two crews (Lane A 37bcd57a: the handcart, its iron in stock, and the farm's field lot, laid d1, had no hand in 7 days)
 			own.append(j)   # its hand is given below, inside the road's spare (road_min)
@@ -309,13 +309,27 @@ static func pick_crews(town, t: Dictionary) -> void:
 			seats[str(j["id"])] = seat
 			spare -= seat
 
-	for j in t.get("jobs", []):   # the softwood crew (prio 45) takes its hands first: they come out of the budget, not Mountain Rd's (coordinator 28 Dec 2026)
-		if bool(j.get("softwood", false)) and str(j.get("state", "")) != "done" and budget < 999:
+	var carts: int = 0
+	var by_id: Dictionary = {}
+
+	for j in t.get("jobs", []):
+		by_id[str(j.get("id", ""))] = j
+
+	for j in t.get("jobs", []):   # a spoke haul put down with empty piles: free again once its spoke has felled another tree (review 3153 #1)
+		if str(j.get("id", "")).contains("_soft_cart") and int(j.get("blocked_day", -1)) >= today and int(by_id.get(str(j.get("src", "")), {}).get("felled", 0)) > int(j.get("blocked_felled", 0)):
+			j.erase("blocked_day")
+
+	var soft: Array = (t.get("jobs", []) as Array).filter(func(j): return bool(j.get("softwood", false)))   # the felling hands first, then the hauls
+	soft.append_array((t.get("jobs", []) as Array).filter(func(j): return not bool(j.get("softwood", false))))
+
+	for j in soft:   # the softwood crew (prio 45) takes its hands first: they come out of the budget, not Mountain Rd's (coordinator 28 Dec 2026)
+		if soft_hand(town, t, j, carts) and budget < 999:   # its sleigh haulers too, beside the felling (review 3153 #2)
 			if spare <= 0:
 				j["budget_hold"] = true
 				short += 1
 				continue
 
+			carts += int(str(j.get("kind", "")) == "cart")   # a held haul holds no sleigh
 			spare -= 1
 			budget -= 1
 			pads += 1
@@ -344,12 +358,16 @@ static func pick_crews(town, t: Dictionary) -> void:
 			j["crew_now"] = true
 			j["crew_n"] = own_n
 
-	var hall: Array = cands.filter(func(j): return works_of(t, j) == "town_hall")
+	var hall: Array = cands.filter(func(j): return works_of(t, j) == "town_hall" and not bool(j.get("parked", false)) and int(j.get("day_hold", -1)) < town._day(town._now()))   # a held or parked hall stops no crew (review 3153 #3)
+	var road_on: bool = town._road_stage(t) == "mountain"   # Mountain Rd open: the hall's crew stays within hall_crew_after_saw (a pad is not the road: review 3153 #10)
 
-	if saw_up and budget < 999 and not hall.is_empty():   # the sawmill stands: the hall lot first, with up to hall_crew_after_saw hands, while Mountain Rd keeps road_min (coordinator 28 Dec 2026)
+	if saw_up and not hall.is_empty():   # the sawmill stands: the hall first and alone among the building crews till it stands (coordinator 28 Dec 2026; Lane A d23e9ba4: the inn's crew took 2-3 of the hall's hands from d13, hall 81 of 642 by d21)
 		cands.erase(hall[0])
 		cands.push_front(hall[0])
-		budget = maxi(budget, mini(int(bc.get("hall_crew_after_saw", 4)), hands - int(bc.get("road_min", 3)) - pads))
+		n = 1
+
+		if road_on:
+			budget = maxi(budget, mini(int(bc.get("hall_crew_after_saw", 4)), hands - int(bc.get("road_min", 3)) - pads))
 
 	for j in cands.slice(0, n):
 		if saw_seat > 0 and works_of(t, j) == "sawmill":
@@ -357,15 +375,17 @@ static func pick_crews(town, t: Dictionary) -> void:
 			saw_seat = 0
 
 		var lot_size: int = int(bc.get("lot_crew_after_saw", bc.get("lot_crew", 4))) if saw_up else int(bc.get("lot_crew", 4))
-		var size: int = lot_size if str(j.get("kind", "")) in ["lot", "yard"] else int(bc.get("crew", 2))
+		var size: int = lot_size if str(j.get("kind", "")) in ["lot", "yard"] else (int(bc.get("hall_build_crew", 6)) if works_of(t, j) == "town_hall" else int(bc.get("crew", 2)))   # the hall's sites: 561 in 10 days at ~11 a hand-day (Lane A d23e9ba4 d12-d13: 44 sites with 2 hands) wants 6 hands
 		var begun: bool = str(j.get("kind", "")) == "lot" and int(j.get("i", 0)) > 0   # a lot half levelled keeps 1 hand (Lane A 37bcd57a: two softwood crews took the budget d4, the hall lot stopped at 29 of 156)
 		var take: int = mini(size, budget) if j != cands[0] and not begun else clampi(budget, 1, size)   # the first crew keeps 1 hand (coordinator 28 Dec 2026, Lane B bbf70579: road_share 0.67 left it none)
 
-		if saw_up and not hall.is_empty() and j == hall[0]:
+		var hall_cap: bool = road_on and saw_up and not hall.is_empty() and j == hall[0]
+
+		if hall_cap:
 			take = mini(take, int(bc.get("hall_crew_after_saw", 4)))
 
 		take = mini(take, spare)
-		short += (mini(size, int(bc.get("hall_crew_after_saw", 4))) if saw_up and not hall.is_empty() and j == hall[0] else size) - maxi(take, 0)
+		short += (mini(size, int(bc.get("hall_crew_after_saw", 4))) if hall_cap else size) - maxi(take, 0)
 
 		if take <= 0:
 			for r in cands.slice(cands.find(j) + 1, n):   # the crews after it get no hand either
@@ -378,7 +398,30 @@ static func pick_crews(town, t: Dictionary) -> void:
 		j["crew_now"] = true
 		j["crew_n"] = take
 
-	t["hands_short"] = short if town._road_stage(t) == "mountain" else 0   # Mountain Rd's stage only (the road keeps road_min); 0 when every crew got its hands
+	if town._road_stage(t) != "mountain":   # past Mountain Rd every crew is given its size: short is what the crews and the softwood orders want past the town's workers (coordinator 29 Dec 2026: the hall's 6 keep hire by need going)
+		var want: int = 0
+		var n_carts: int = 0
+
+		for j in t.get("jobs", []):
+			var hand: bool = not bool(j.get("crew_now", false)) and soft_hand(town, t, j, n_carts)
+			n_carts += int(hand and str(j.get("kind", "")) == "cart")
+			want += int(j.get("crew_n", 0)) if bool(j.get("crew_now", false)) else int(hand)
+
+		short = maxi(want - hands, 0)
+
+	t["hands_short"] = short
+
+
+# One hand for a softwood spoke's order: its felling, or its sleigh haul while a sleigh is free for it (`carts`: the spoke hauls counted so far)
+# and the haul is not put down for today (server_town._cart_step).
+static func soft_hand(town, t: Dictionary, j: Dictionary, carts: int) -> bool:
+	if str(j.get("state", "")) == "done":
+		return false
+
+	if bool(j.get("softwood", false)):
+		return true
+
+	return str(j.get("kind", "")) == "cart" and str(j.get("id", "")).contains("_soft_cart") and int(j.get("blocked_day", -1)) < town._day(town._now()) and carts < int(t.get("sleighs", 0))
 
 
 # The morning crew also gathers what the log sleigh still waits for (hauling.sleigh_goods; Lane A 777b1b02: "the log sleigh waits for twine"
