@@ -62,7 +62,34 @@ static func tick(town, t: Dictionary) -> bool:
 	if n == 0 and (t.get("works", []) as Array).has("sawmill"):
 		return true
 
-	return n < int(_cfg(town).get("sawyers", 1)) and not _cfg(town).is_empty() and (t.get("yard", {}) as Dictionary).has("half_l") and _softwood_pile(town, t) >= 0
+	if _cfg(town).is_empty() or not (t.get("yard", {}) as Dictionary).has("half_l") or _softwood_pile(town, t) < 0:
+		return false
+
+	return n < int(_cfg(town).get("sawyers", 1)) or _by_need(town, t, n)
+
+
+# More hand sawyers by need (coordinator 28 Dec 2026; HALL_FINISH_ESTIMATE.md in the project files: the hall shell about d25 with 3 sawyers,
+# about d17 with 5): past by_hand.sawyers, up to by_hand.need.most and the staff rows, one a day, while the yard's softwood logs pile up
+# (need.logs_a_sawyer for each sawyer hired) and the builds lack lumber (build_keep over the yard's lumber), and the funds stay above the
+# spend floor for need.funds_days with his wage too, with a camp bed free. Thread picks: the numbers.
+static func _by_need(town, t: Dictionary, n: int) -> bool:
+	var nc: Dictionary = _cfg(town).get("need", {})
+	var rows: Array = town._rows_of("sawyer")
+	var today: int = town._day(town._now())
+
+	if n >= mini(int(nc.get("most", 0)), rows.size()) or today <= int(t.get("saw_need_day", -1)) or town.growth == null or town._beds_free(t) <= 0:   # a free camp bed (Lane A 7873c876: full beds stopped the worker hires)
+		return false
+
+	var logs: int = preload("res://src/stream/town_softwood.gd").yard_softwood(town, t)
+	var lack: int = preload("res://src/stream/town_store_master.gd").build_keep(town, t, "lumber") - town._yard_count(t, "lumber")
+	var days: int = int(nc.get("funds_days", 3))
+
+	if logs < int(nc.get("logs_a_sawyer", 10)) * n or lack <= 0 or int(t.get("funds_copper", 0)) < town.growth.spend_floor(t, days) + days * int(rows[n].get("wage_copper", 60)):
+		return false
+
+	t["saw_need_day"] = today
+	town._log(t, "Tom: %d softwood logs wait in the yard and the builds lack %d lumber; he hires another sawyer" % [logs, lack])
+	return true
 
 
 # The pile slot of the first yard softwood log pile that holds a log, or -1 (no items, no piles, no softwood: Tom pays no sawyer to wait).

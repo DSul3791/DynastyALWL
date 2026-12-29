@@ -145,5 +145,27 @@ func _init() -> void:
 	t["staff"] = [str(rec["id"])]
 	HandSaw.tick(town, t)
 	check(not job.has("by_hand") and job["at"] == [300.0, 40.0], "the sawmill stands: the saw order moves there")
+	var t2: Dictionary = {"id": "hn", "staff": ["hn_s1"], "jobs": [], "works": [], "log": [], "funds_copper": 5000,
+		"yard": {"x": 0.0, "z": 60.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": [], "pile_order": ["112"], "piles": {"112": 11}},
+		"build_keep": {"day": town._day(town._now()), "goods": {"lumber": 600}}}
+	town.staff["hn_s1"] = {"id": "hn_s1", "town": "hn", "role": "sawyer", "wage_copper": 60}
+	var need: Dictionary = town.cfg["works"]["sawmill"]["by_hand"].get("need", {})
+	fake.piles[11] = int(need.get("logs_a_sawyer", 10)) - 1
+	check(not HandSaw.tick(town, t2), "past by_hand.sawyers: fewer than need.logs_a_sawyer softwood logs a sawyer on the yard: no more sawyers")
+	fake.piles[11] = 30
+	t2["build_keep"]["goods"]["lumber"] = 0
+	check(not HandSaw.tick(town, t2), "logs pile up but the builds lack no lumber: no more sawyers")
+	t2["build_keep"]["goods"]["lumber"] = 600
+	t2["funds_copper"] = 100
+	check(not HandSaw.tick(town, t2), "logs pile up and lumber is short, but the funds are under the spend floor and his wage: no hire")
+	t2["funds_copper"] = 5000
+	check(HandSaw.tick(town, t2) and str(t2["log"].back()).contains("another sawyer"), "logs pile up, lumber is short, funds above the floor: Tom hires another sawyer (HALL_FINISH_ESTIMATE.md: hall shell d25 with 3, d17 with 5) (%s)" % str(t2["log"]))
+	check(not HandSaw.tick(town, t2), "one by-need hire a day")
+	t2["staff"] = []
+	for k in int(need.get("most", 0)):
+		town.staff["hn_m%d" % k] = {"id": "hn_m%d" % k, "town": "hn", "role": "sawyer", "wage_copper": 60}
+		t2["staff"].append("hn_m%d" % k)
+	t2.erase("saw_need_day")
+	check(int(need.get("most", 0)) >= 5 and town._rows_of("sawyer").size() >= int(need.get("most", 0)) and not HandSaw.tick(town, t2), "need.most sawyers (a staff row each): no more")
 	print("test_hand_saw: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
