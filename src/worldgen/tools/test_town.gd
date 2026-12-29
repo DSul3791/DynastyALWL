@@ -6038,6 +6038,8 @@ func _init() -> void:
 	_smith_round(scan_town, st, smith_job)
 	check(scan_town._yard_count(st, "hinges") == 20 and scan_town._yard_count(st, "iron_ingot") == 7, "he makes 20 iron hinges from 1 iron ingot")
 	check(scan_town._keep_ore(st, "iron_ingot") == 200 and scan_town._keep_ore(st, "glass_pane") == 200 and scan_town._keep_ore(st, "hinges") == 200, "Tom keeps the ingots, glass and smith parts off his sales too")
+	wet.site_need = {"wooden_cart_wheel": 2}
+	check(scan_town._smith_parts_wanted(st).has("iron_band"), "a site waits for 2 cart wheels: the smith wants their iron bands (Lane A d23e9ba4: no band for 12 days, no handcart or wagon) (%s)" % str(scan_town._smith_parts_wanted(st)))
 	(st["jobs"] as Array).erase(nail_job)
 	wet.site_need = {}
 	check(scan_town._no_source(st, [["hinges", 1]]) == "", "iron hinges now have a source")

@@ -389,7 +389,7 @@ static func _smith_parts_wanted(town, t: Dictionary, hold: Dictionary = {}) -> A
 
 
 # How many of each smith part (works.blacksmith.makes) the open building orders wait for: each order's site, its waiting sites and the next
-# look_ahead sites.
+# look_ahead sites. A make_parts part the builders make counts the smith parts in its recipe (a cart wheel's iron band).
 static func _smith_parts_demand(town, t: Dictionary) -> Dictionary:
 	var makes: Array = _smith_makes_list(town, t)
 	var demand: Dictionary = {}
@@ -413,6 +413,13 @@ static func _smith_parts_demand(town, t: Dictionary) -> Dictionary:
 			for row in town.items.crew_site_needs(id).get("needs", []):
 				if makes.has(str(row[0])):
 					demand[str(row[0])] = int(demand.get(str(row[0]), 0)) + int(row[1])
+				elif (town.cfg.get("make_parts", []) as Array).has(str(row[0])):   # a part the builders make (a cart wheel, an axle): the smith part in it
+					var pr: Dictionary = town._part_recipe(str(row[0]))   # (Lane A d23e9ba4: no iron band for 12 days; the handcart and the wagon never started)
+					var crafts: int = ceili(float(row[1]) / float(maxi(int(pr.get("gives", 1)), 1)))
+
+					for need in pr.get("needs", []):
+						if makes.has(str(need[0])):
+							demand[str(need[0])] = int(demand.get(str(need[0]), 0)) + int(need[1]) * crafts
 
 	return demand
 
