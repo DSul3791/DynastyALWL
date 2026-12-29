@@ -13766,10 +13766,57 @@ func _sync_row(peer: int, id: int, it: Dictionary, rec: Array, site_view: Array)
 	return row
 
 
+# A plain structure's record (a road patch, a wall, a floor: a kind with no store, fire, crop, catch, trophy, raft, mine or smithy part, and no
+# water of its own) from its own fields only. The full sync works out every structure within NEAR_M of a player each second; in a town the
+# road patches and building pieces are most of them, and the full record calls a dozen lookups for each (scan thread, 29 Dec 2026: Lane A
+# sync-world-items "scan" 108-404 ms with a client in the town). The same values as _sync_record_full: test_sync_record_plain compares them.
+var _sync_plain: Dictionary = {}   # structure kind -> whether it is plain (_sync_plain_kind)
+
+
+func _sync_plain_kind(kind: String) -> bool:
+	if _sync_plain.has(kind):
+		return bool(_sync_plain[kind])
+
+	if _traps == null or _rafts == null or _smelters == null or _structures.is_empty():
+		return false   # not known yet: the full record, and nothing kept
+
+	var def: Dictionary = _structures.get(kind, {})
+	var plain: bool = kind != "carcass" and not _traps.is_kind(kind) and not bool(def.get("trophy", false)) and not _is_plot_kind(kind) \
+		and not _rafts.is_raft_kind(kind) and not _mines.is_mine(kind) and not BinRules.is_bin(def) and not _smelters.is_smelter(def) \
+		and not _keeps_products(kind) and int(def.get("max_units", 0)) <= 0 and not bool(_serve_kinds().get(kind, false)) and not _fuel_slot_kind(def)
+	_sync_plain[kind] = plain
+	return plain
+
+
+func _sync_record(id: int, it: Dictionary) -> Array:
+	if not it.has("struct") or it.has("fire") or it.has("tree") or it.has("trunk_m") or _water_kind.has(id) or not _sync_plain_kind(str(it["struct"].get("kind", ""))):
+		return _sync_record_full(id, it)
+
+	var st: Dictionary = it["struct"]
+	var state: int = _struct_state(it)
+	var signature: int = int(it["count"]) + 1000 * state + 100000 * int(it["number"]) + 1000000000 * int(round(it["pos"].y * 10.0))
+
+	if bool(st.get("lit", false)):
+		signature += 7
+
+	signature += 7919 * int(round(it["pos"].x * 4.0)) + 104729 * int(round(it["pos"].z * 4.0)) + (3 if st.has("on") else 0)
+	signature += 211 * int(round(float(st.get("len", 0.0)) * 20.0))
+	signature += (101 + 3 * (absi(hash(str(st["live"]))) % 997) if st.has("live") else 0) + (127 if st.has("bait") else 0)
+
+	if st.has("label"):
+		signature += 53 * (1 + absi(hash(str(st["label"]))) % 997)
+
+	if _busy_ms.has(id):
+		signature += 557
+
+	return [state, signature, _structures.get(str(st["kind"]), {}), null, -1, -1, {}, -1]
+
+
 # The part of a record's sync signature and row extras that is the same for every player (_sync_world_items): [state, signature, structure row,
 # resource bin box, store fill, bellows worker peer, crop extras, smithy look]. Worked out once per record per sync, not once per player: with 16
 # players around 500 records the per-player work held the tick about 100 ms each sync (load test 23 Nov 2026).
-func _sync_record(id: int, it: Dictionary) -> Array:
+# A new term on a structure's own field must be added to the plain path (_sync_record) and to test_sync_record_plain's shapes too.
+func _sync_record_full(id: int, it: Dictionary) -> Array:
 	var state: int = int(it["fire"]["state"]) if it.has("fire") else (int(it["tree"]["state"]) if it.has("tree") else (_struct_state(it) if it.has("struct") else (BOULDER_STATE if it.has("boulder") else 0)))
 	var signature: int = int(it["count"]) + 1000 * state + 100000 * int(it["number"]) + 1000000000 * int(round(it["pos"].y * 10.0))   # the height too: an item that comes down onto the ground after a dig is sent again
 
