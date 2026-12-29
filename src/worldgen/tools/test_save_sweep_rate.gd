@@ -36,7 +36,7 @@ func make(count: int):
 	var stone: int = items.table.number_of("stone")
 
 	for k in count:
-		items._items[items._next_id] = {"number": stone, "count": 1, "pos": Vector3(float(k % 200) * 7.0, 10.0, float(k / 200) * 7.0), "left": 1.0e9, "wear": 0}
+		items._items[items._next_id] = {"number": stone, "count": 1, "pos": Vector3(float(k % 200) * 7.0, 10.0, floorf(float(k) / 200.0) * 7.0), "left": 1.0e9, "wear": 0}
 		items._next_id += 1
 
 	items.save_check_now()   # a pass begins from here
