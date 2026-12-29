@@ -167,6 +167,56 @@ static func sells_in_full(town, item: String) -> bool:
 	return (fc.get("crops", []) as Array).has(item) or (fc.get("food_store", {}).get("foods", []) as Array).has(item) or keeps.has(item)
 
 
+# The tool the stone tools crew makes next (ServerTown._tools_step): its own startup.crew_picks pickaxes first, then stone axes and pickaxes
+# in turn. When the fire's piles lack the twine for that tool (plant fibre is the scarce good: Lane A 37bcd57a, 1-3 tools a day in 3 hours
+# with 6 hands), the first of startup.spare_tools that the crew can make from the piles by the fire (default: a stone knife, 2 stone and a
+# stick; Ithren buys tools, and the vendors who buy no food come first: MONEY_MODEL.md section 10). Else the axe or pickaxe: the step
+# gathers for it as before.
+static func pick(town, t: Dictionary, job: Dictionary, crew_done: bool) -> String:
+	var first: String = "stone_pickaxe" if not crew_done or int(job.get("made", 0)) % 2 == 1 else "stone_axe"
+
+	if not crew_done or town.items == null or can_make(town, t, first):
+		return first
+
+	for alt in town.cfg.get("startup", {}).get("spare_tools", ["stone_knife"]):
+		if can_make(town, t, str(alt)):
+			return str(alt)
+
+	return first
+
+
+# The goods for one `tool_id` are by the fire (twine in the crew's kit, or twisted from the fibre there; stone and sticks on their piles).
+# A recipe that keeps a tool (the fishing spear keeps a knife, recipes.json "keeps") is never a spare tool: the crew's kit is not checked for
+# kept tools here (R-NPC-SAME-RULES: no spear made without a knife).
+static func can_make(town, t: Dictionary, tool_id: String) -> bool:
+	var needs: Array = town.items.crew_recipe(tool_id).get("needs", []) if town.items != null else []
+
+	if needs.is_empty() or not _keeps(town, tool_id).is_empty():
+		return false
+
+	for need in needs:
+		var have: int = town._tool_have(t, str(need[0]))
+
+		if str(need[0]) == "twine":
+			have += floori(float(town._camp_has(t, "plant_fibre")) / float(maxi(town._twine_fibre(), 1)))
+
+		if have < int(need[1]):
+			return false
+
+	return true
+
+
+# The tools `tool_id`'s first recipe keeps ([[item number, n]]); [] with no recipe book.
+static func _keeps(town, tool_id: String) -> Array:
+	var it = town.items
+
+	if it == null or not ("recipes" in it) or it.recipes == null or not ("table" in it) or it.table == null:
+		return []
+
+	var makers: Array = it.recipes.makers_of(it.table.number_of(tool_id))
+	return [] if makers.is_empty() else (it.recipes.recipe(int(makers[0])).get("keeps", []) as Array)
+
+
 # A seller Tom buys from in person at the vendors' camp (Dave 21 Dec 2026: nothing bought from afar; R-NPC-SAME-RULES): not a goblin
 # tribe trader. Skritch trades at the goblins' own camp, about 760 m from the vendors' camp, and Tom bought his copper and tin ore each
 # day at the stalls (coordinator, Lane A 37bcd57a). The camp traders and players' sales stalls (R-TRADE-SALES-STALL) stay. Durgrim, at the
