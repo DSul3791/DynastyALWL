@@ -12974,6 +12974,8 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 			else:
 				_items.erase(id)
 
+			_save_now(id)   # on the shoulder now: the next save writes the pack and this area together
+
 		return
 
 	var batch: int = int((_batch_cfg.get("batch", {}) as Dictionary).get(table.id_of(int(it["number"])), 0))
@@ -23428,6 +23430,8 @@ func _chop_loose_log(peer: int, inv, id: int, tool: Array) -> void:   # `tool`: 
 		else:
 			_items.erase(id)
 
+		_save_now(id)   # the source log with the new kindling, in the same save
+
 		drop_in_world(table.number_of("kindling"), _pick_kindling(big), it["pos"] + Vector3(0.0, 0.1, 0.0))
 
 		if table.is_softwood_log(int(it["number"])) and int(table.tree_sap.get("per_softwood_log", 0)) > 0:   # a softwood log picked apart is processed too (Dave 16 Nov 2026)
@@ -23453,6 +23457,8 @@ func _chop_loose_log(peer: int, inv, id: int, tool: Array) -> void:   # `tool`: 
 		it["count"] = int(it["count"]) - 1
 	else:
 		_items.erase(id)
+
+	_save_now(id)   # the source block with the new firewood, in the same save
 
 	drop_in_world(table.number_of("firewood"), int(_structures.get("chopping_block", {}).get("firewood_per_block", 4)), it["pos"] + Vector3(0.0, 0.1, 0.0))
 	_goal_made(peer, table.number_of("firewood"))   # splitting by hand counts like one craft of the firewood (GOALS-REPAIR F3); the pick's kindling counts nothing

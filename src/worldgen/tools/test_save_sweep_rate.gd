@@ -74,7 +74,7 @@ func _init() -> void:
 	var did: int = big._sweep_did
 	check(did < 100 and big._sweep_owed > 1000.0, "a cut slice owes its ids to the next frames (%d done, %.0f owed)" % [did, big._sweep_owed])
 
-	# A change in place is seen within one pass, so the next save writes its area: at most SWEEP_PASS_S + SAVE_EVERY_S after it is made.
+	# A change in place is seen within one pass, so a save writes its area: at most about 2 x SWEEP_PASS_S + SAVE_EVERY_S after it is made.
 	run_passes(big, 1.0 / 60.0, 1)
 	var id: int = big._items.keys()[123]
 	var key: String = big.area_key_of(float(big._items[id]["pos"].x), float(big._items[id]["pos"].z))

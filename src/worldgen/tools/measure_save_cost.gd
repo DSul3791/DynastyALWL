@@ -139,7 +139,10 @@ func event_window(items, window_s: float, every_s: float, what: String) -> void:
 			events += 1
 
 		items._save_in -= dt
-		items._sweep_tick(dt)   # as tick() runs it (slice, sweep, carry)
+		if items.has_method("_sweep_tick"):
+			items._sweep_tick(dt)   # as tick() runs it (slice, sweep, carry)
+		else:
+			items._save_sweep(items._sweep_slice(dt))
 		items._reap_writer()
 		items._since_save += dt
 		var before_save: int = Time.get_ticks_usec()
