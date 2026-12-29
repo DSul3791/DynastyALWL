@@ -2308,7 +2308,11 @@ func tick(delta: float) -> void:
 		_slow_mark("sync-world-items " + _sync_detail, t0)
 
 	_save_in -= delta
-	_save_sweep(_sweep_slice(delta))   # one pass of the save check per save interval (see _item_job)
+	var sweep_want: int = _sweep_slice(delta)
+	_save_sweep(sweep_want)   # one pass of the save check per save interval (see _item_job)
+
+	if _sweep_did < sweep_want and _walk_ids.size() + _walk_end - _walk_lo >= SWEEP_BIG_IDS:
+		_sweep_owed += float(sweep_want - _sweep_did)   # cut by the 1 ms budget (or the pass ended): the rest carries to the next frames
 	_slow_mark("save-check", t0)   # the rolling world item check, apart from the save itself (soak ranking, 30 Nov 2026)
 
 	_reap_writer()
@@ -3065,6 +3069,7 @@ func _save_sweep(count: int, budget_us: int = SWEEP_BUDGET_US) -> void:
 			_sweep_passes += 1
 
 			if n > 0 or (_walk_ids.is_empty() and _walk_hi >= _walk_end):
+				_sweep_did = n
 				return   # the next pass starts on the next tick
 
 			continue
@@ -3078,12 +3083,34 @@ func _save_sweep(count: int, budget_us: int = SWEEP_BUDGET_US) -> void:
 			_save_forget(id)
 
 		if (n & 7) == 0 and Time.get_ticks_usec() - t0 >= budget_us:
+			_sweep_did = n
 			return
 
+	_sweep_did = n
 
-# How many ids the tick's slice takes, so a pass covers them all in about 0.8 of a save interval.
+
+# How many ids the tick's slice takes. A small pass (under SWEEP_BIG_IDS): at least 64 a frame, so it covers them all in about 0.8 of a save
+# interval or sooner. A big pass is spread evenly over SWEEP_PASS_S by time, the fraction of an id carried to the next frame (scan thread, 29 Dec
+# 2026, lane2/perf/SAVE_CHECK_PLAN.md: the 64-a-frame floor won at every real world size, so the check walked 64 ids every frame, or until
+# its 1 ms budget, and a pass took a few seconds; Lane A 3.0-4.2 s of every 60 s). Every live id is still looked at every pass, so no change is
+# missed; a change reaches the disk at most SWEEP_PASS_S + SAVE_EVERY_S after it is made. The shutdown save stays exact (_reindex_save).
+const SWEEP_PASS_S := 15.0     # half a save interval: save safety first (the old design figure was 0.8 of one, 24 s)
+const SWEEP_BIG_IDS := 4096
+var _sweep_owed: float = 0.0
+var _sweep_did: int = 0   # ids the last _save_sweep looked at
+
+
 func _sweep_slice(delta: float) -> int:
-	return maxi(64, ceili(float(_walk_ids.size() + _walk_end - _walk_lo) * delta / SAVE_EVERY_S * 1.25))
+	var pass_ids: int = _walk_ids.size() + _walk_end - _walk_lo
+
+	if pass_ids < SWEEP_BIG_IDS:
+		_sweep_owed = 0.0
+		return maxi(64, ceili(float(pass_ids) * delta / SAVE_EVERY_S * 1.25))
+
+	_sweep_owed = minf(_sweep_owed + float(pass_ids) * maxf(delta, 0.0) / SWEEP_PASS_S, float(pass_ids))   # a long hitch owes at most one pass
+	var n: int = int(_sweep_owed)
+	_sweep_owed -= float(n)
+	return n
 
 
 # The whole check at once (tests and tools; the tick spreads it with _save_sweep).
