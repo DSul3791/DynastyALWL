@@ -71,6 +71,11 @@ class BudgetTrade:   # three vendors with these town budgets (copper)
 		return int(budgets.get(npc_id, 0))
 
 
+class FoodBudgetTrade extends BudgetTrade:   # Tobin buys no food (37bcd57a: Ithren, Edda)
+	func town_buys(npc_id: String, _item: String) -> bool:
+		return npc_id != "tobin"
+
+
 class TribeNpcs:   # Skritch trades at the goblins' camp (a tribe member); Durgrim at the vendors' camp
 	var npcs: Dictionary = {"skritch": {"id": "skritch", "tribe": "ragtooth"}, "durgrim": {"id": "durgrim"}}
 
@@ -519,6 +524,9 @@ func _init() -> void:
 	town.trade = BudgetTrade.new()
 	var order: Array = preload("res://src/stream/town_money.gd").buyer_order(town, ["hob", "durgrim", "tobin"])
 	check(order == ["durgrim", "hob", "tobin"], "the vendor with the most coin first; equal budgets keep the sell_to order (%s)" % str(order))
+	town.trade = FoodBudgetTrade.new()
+	order = preload("res://src/stream/town_money.gd").buyer_order(town, ["hob", "durgrim", "tobin"])
+	check(order == ["tobin", "durgrim", "hob"], "a vendor who buys no food first, then the most coin (Lane A 37bcd57a: Ithren and Edda unused) (%s)" % str(order))
 	town.trade = money_trade_was
 	var npcs_was = town.npcs
 	town.npcs = TribeNpcs.new()

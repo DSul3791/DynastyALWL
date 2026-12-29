@@ -39,11 +39,15 @@ static func buyer_order(town, buyers: Array) -> Array:
 		return buyers
 
 	var keyed: Array = []
+	var food: String = str(town.cfg.get("trades", {}).get("food_probe", "apple_summer"))   # a food kind good: does this vendor buy food?
 
 	for k in buyers.size():
-		keyed.append([int(town.trade.town_budget(str(buyers[k]))), k, buyers[k]])
+		var eats: int = 1 if town.trade.has_method("town_buys") and bool(town.trade.town_buys(str(buyers[k]), food)) else 0
+		keyed.append([int(town.trade.town_budget(str(buyers[k]))), k, buyers[k], eats])
 
-	keyed.sort_custom(func(a, b): return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
+	# The vendors who buy no food first (Lane A 37bcd57a d7: Ithren 35 and Edda 25 copper of budget unused while the tools and the material
+	# went to Hob, whose budget the food needed); then the most coin first.
+	keyed.sort_custom(func(a, b): return a[3] < b[3] or (a[3] == b[3] and (a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))))
 	return keyed.map(func(e): return e[2])
 
 
