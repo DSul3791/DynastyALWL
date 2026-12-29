@@ -5098,6 +5098,7 @@ func _make_sleigh(t: Dictionary) -> void:
 
 	if not (t.get("sleigh") is Dictionary) or str(t["sleigh"].get("state", "")) == "built":
 		t["sleigh"] = {"state": "site"}   # NPC same rules (R-NPC-SAME-RULES): a Log sleigh site in the yard, built with a hammer from the player's cost
+		t["jobs"] = (t["jobs"] as Array).filter(func(j): return not (str(j["id"]) == "%s_sleigh_build" % t["id"] and str(j.get("state", "")) == "done"))   # the last sleigh's done order: the next one takes its id (hauling.sleighs 3)
 		_dirty = true
 
 	if str(t["sleigh"].get("state", "")) == "site" and _day(_now()) >= int(t["sleigh"].get("retry_day", 0)):
