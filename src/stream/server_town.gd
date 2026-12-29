@@ -5739,8 +5739,8 @@ static func _bench_size(job: Dictionary, item: String = "") -> int:
 
 
 # What `count` of `item` comes down to for buying: a part the workers make (make_parts) is its recipe's needs, the rest is itself. Into `out`.
-func _raw_needs(item: String, count: int, out: Dictionary, depth: int = 0, t: Dictionary = {}) -> void:
-	var r: Dictionary = _part_recipe(item) if depth <= 3 and (cfg.get("make_parts", []) as Array).has(item) and not _smith_makes(t, item) and (t.is_empty() or TownStations.ok(self, t, item) or TownStations.station_of(self, item) == "sawyer") else {}   # no station for it yet: not broken down, so its site is left out until the station stands (review xp6pna f40b1d69); boards still to their logs (the build keep)
+func _raw_needs(item: String, count: int, out: Dictionary, depth: int = 0, t: Dictionary = {}, gate: bool = true) -> void:
+	var r: Dictionary = _part_recipe(item) if depth <= 3 and (cfg.get("make_parts", []) as Array).has(item) and not _smith_makes(t, item) and (not gate or t.is_empty() or TownStations.ok(self, t, item) or TownStations.station_of(self, item) == "sawyer") else {}   # no station for it yet: not broken down, so its site is left out until the station stands (review xp6pna f40b1d69); boards still to their logs (the build keep)
 
 	if r.is_empty():
 		out[item] = int(out.get(item, 0)) + count
@@ -5749,7 +5749,7 @@ func _raw_needs(item: String, count: int, out: Dictionary, depth: int = 0, t: Di
 	var times: int = ceili(float(count) / float(maxi(int(r["gives"]), 1)))
 
 	for need in r["needs"]:
-		_raw_needs(str(need[0]), int(need[1]) * times, out, depth + 1, t)
+		_raw_needs(str(need[0]), int(need[1]) * times, out, depth + 1, t, gate)
 
 
 # The first good in rows (or a good it is made from) that the town cannot get: not lumber or logs, not free, not on the yard's goods piles,
@@ -8952,7 +8952,7 @@ func _builds_need(t: Dictionary, n: int) -> Dictionary:
 				continue
 
 			for row in items.crew_site_needs(id).get("needs", []):
-				_raw_needs(str(row[0]), int(row[1]), out, 0, t)
+				_raw_needs(str(row[0]), int(row[1]), out, 0, t, false)   # gate false: the raw goods of parts whose station comes later are gathered ahead
 
 	if out.has("lumber"):
 		out["log"] = int(out.get("log", 0)) + ceili(float(out["lumber"]) / float(per_log))

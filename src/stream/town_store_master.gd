@@ -267,7 +267,7 @@ static func _has_build(t: Dictionary, w: String) -> bool:
 static func _add(town, t: Dictionary, out: Dictionary, item: String, n: int) -> void:
 	out[item] = int(out.get(item, 0)) + n
 	var raw: Dictionary = {}
-	town._raw_needs(item, n, raw, 0, t)
+	town._raw_needs(item, n, raw, 0, t, false)   # gate false: nails keep their copper ingots before the smithy stands (the keep looks ahead)
 
 	for k in raw:
 		if str(k) != item:
