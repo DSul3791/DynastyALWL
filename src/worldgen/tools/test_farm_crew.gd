@@ -287,6 +287,15 @@ func _money(town, items, t: Dictionary, job: Dictionary) -> void:
 	check(int(job["own"].get("turnip", 0)) == 60 and town._yard_count(t, "turnip") == 140 and not bool(job["deliver"]), "60 turnips kept for his winter, 140 sold onto the yard (%s)" % str(t["log"].back()))
 	check(int(farmer["ledger_extra"]["lease_paid"]) > 0 and int(farmer["ledger_extra"]["lease_left"]) == 300 - int(farmer["ledger_extra"]["lease_paid"]) and int(farmer["purse"]) >= 20, "a payment on the lease from his purse (%s)" % str(farmer["ledger_extra"]))
 	check(int(t["funds_copper"]) < 5000, "the town paid for the turnips (funds %d)" % int(t["funds_copper"]))
+	var most: int = int(town.cfg.get("trades", {}).get("surplus_most", 500))   # Lane A d23e9ba4: the town bought 3,700 roots over a full larder
+	town._yard_goods(t, turnip, most)
+	var yard0: int = town._yard_count(t, "turnip")
+	var own0: int = int(job["own"].get("turnip", 0))
+	var want: int = TownTrades.town_wants(town, t, "turnip", 100)
+	job["pack"] = {turnip: 100}
+	job["deliver"] = true
+	town._deliver(t, job)
+	check(want < 100 and town._yard_count(t, "turnip") == yard0 + want and int(job["own"].get("turnip", 0)) == own0 + 100 - want, "the yard holds %d turnips (surplus_most): the town takes no surplus, he keeps %d (%s)" % [yard0, 100 - want, str(t["log"].back())])
 	t["staff"] = ["town_9_npc9"]
 	TownTrades.ledger_day(town, t, town._day(clock[0]))
 	check(TownTrades.said(town, t).contains("lease paid %d of 300" % int(farmer["ledger_extra"]["lease_paid"])), "the admin town report shows his lease (%s)" % TownTrades.said(town, t))
