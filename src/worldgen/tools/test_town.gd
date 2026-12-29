@@ -5795,8 +5795,23 @@ func _init() -> void:
 	scan_town._cart_off(st, turn_far)
 	check(bool(turn_cart["deliver"]) and turn_cart.has("turn") and bool(turn_far["deliver"]) and not turn_far.has("turn"), "a loaded sleigh turns round at the nearest drop-off site loop (30 m off), not one 400 m off")
 	check(bool(wagon_job.get("hitched", false)), "at the wagon he leads it")
+	var wpos_was: Variant = st["wagon"].get("pos")
+	var stop_clock: float = clock
+	clock = floorf(clock / scan_town.DAY_S) * scan_town.DAY_S + (float(scan_town.shift_hours(st)[1]) + 0.5) * 3600.0   # half an hour past the shift end (within overtime_h)
+	st["wagon"]["pos"] = [float(st["yard"]["x"]) + float(scan_town.cfg["wagon_run"].get("halt_m", 10.0)) + 200.0, 0.0, float(st["yard"]["z"])]   # out at the site
 	scan_town._stop_orders(st)
-	check(not wagon_job.has("hitched"), "the shift's end: tomorrow he walks up to the wagon again")
+	check(bool(wagon_job.get("hitched", false)) and (wagon_job["workers"] as Array).has(str(carter["id"])), "the shift's end with the wagon out: he keeps his order and drives home first (Dave 29 Dec 2026)")
+	st["wagon"]["pos"] = [float(st["yard"]["x"]), 0.0, float(st["yard"]["z"])]   # home in the yard
+	wagon_job["cargo"] = {}
+	for k in ["full", "supplies", "mill"]:
+		wagon_job.erase(k)
+	scan_town._stop_orders(st)
+	check(not wagon_job.has("hitched"), "the shift's end, the wagon home and empty: the order is put down; tomorrow he walks up to the wagon again")
+	clock = stop_clock
+	if wpos_was == null:
+		st["wagon"].erase("pos")
+	else:
+		st["wagon"]["pos"] = wpos_was
 	check(wet.horse_calls > 0 and int(st["wagon"]["horse"]) == 55 and wet.follows > 0, "the town's horse stands at the wagon and the wagon follows the carter")
 
 	# The smithy (stage 8 part 3): Pax lays the Primitive smithy in the yard; the workers build it (logs and stone from the yard, clay Tom buys);
