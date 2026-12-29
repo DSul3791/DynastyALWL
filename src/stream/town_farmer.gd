@@ -1,6 +1,7 @@
 extends RefCounted
 
 const TownTrades := preload("res://src/stream/town_trades.gd")
+const TownFood := preload("res://src/stream/town_food.gd")   # kcal of food, the winter keep (food plan F1)
 
 # The farmer's instruction set (Dave 25 Dec 2026, R-NPC-JOB-SETS: one set a job title, never combined). Static functions; `town` is the
 # ServerTown node. Moved out of server_town.gd as it was (no rule change).
@@ -608,7 +609,8 @@ static func _farm_holder(town, job: Dictionary) -> Dictionary:
 	return {}
 
 
-# At the yard: first his own winter store (farm.lease.own_keep, kept in job.own; T3c moves it to his root cellar), then the rest sold to the
+# At the yard: first his own winter store (TownFood.winter_kcal: his household's rations for the winter, in kcal; food plan F1, was a fixed
+# count of each crop, 60 turnips = 1.4 days of a 91-day winter; kept in job.own; T3c moves it to his root cellar), then the rest sold to the
 # town at W (TownTrades.town_sell: onto the yard's piles, the copper from the funds; a food over the larder's need at trades.surplus_share of
 # W, TownTrades.town_wants, only while the yard holds under trades.surplus_most of it; the rest stays his), then a lease payment from his purse.
 static func _farm_sell(town, t: Dictionary, job: Dictionary) -> void:
@@ -617,19 +619,18 @@ static func _farm_sell(town, t: Dictionary, job: Dictionary) -> void:
 	var own: Dictionary = job.get("own", {})
 	var said: Array = []
 	var paid_in: int = 0
+	var need: int = TownFood.winter_kcal(town, t, rec)
+	var have: int = TownFood.store_kcal(town, own) + _cellar_kcal(town, t)   # in his pack or his root cellar (T3c)
 
 	for num in job.get("pack", {}):
 		var item: String = town.items.town_item_id(int(num))
 		var n: int = int(job["pack"][num])
-		var keep: int = clampi(int(lc.get("own_keep", {}).get(item, 0)) - int(own.get(item, 0)) - _cellar_count(town, t, item), 0, n)   # in his pack or his root cellar (T3c)
-
-		if keep > 0:
-			own[item] = int(own.get(item, 0)) + keep
-			n -= keep
-
-		var extra: int = maxi(int(own.get(item, 0)) - int(lc.get("own_keep", {}).get(item, 0)), 0)   # surplus he kept before is offered again (review 3153 #8)
-		own[item] = int(own.get(item, 0)) - extra
-		n += extra
+		var split: Array = TownFood.keep_of(town, item, n, int(own.get(item, 0)), need - have)   # [keep, extra, kcal short after]
+		var keep: int = int(split[0])
+		var extra: int = int(split[1])   # surplus he kept before is offered again (review 3153 #8)
+		have = need - int(split[2])
+		own[item] = int(own.get(item, 0)) + keep - extra
+		n += extra - keep
 
 		if n > 0:
 			var full: int = TownTrades.town_wants(town, t, item, n)   # over the larder's need: trades.surplus_share of W (Lane A da20ac34)
@@ -907,14 +908,27 @@ static func _cellar_store(town, t: Dictionary) -> void:
 		return
 
 	var job: Dictionary = _farm_job(town, t, 0)
-	var keep: Dictionary = town.cfg.get("farm", {}).get("lease", {}).get("own_keep", {})
+	var left: int = TownFood.winter_kcal(town, t, _farm_holder(town, job)) - _cellar_kcal(town, t)
 
 	for item in (job.get("own", {}) as Dictionary).keys():   # his winter store only: a kept surplus stays in job.own and is offered again (review 3153 #3)
-		var put: int = town.items.crew_store_add(int(t["root_cellar"]["id"]), str(item), mini(int(job["own"][item]), maxi(int(keep.get(item, 0)) - _cellar_count(town, t, item), 0)))
+		var k: int = TownFood.kcal_of(town, str(item))
+		var room: int = clampi(ceili(float(left) / float(k)), 0, int(job["own"][item])) if k > 0 else 0
+		var put: int = town.items.crew_store_add(int(t["root_cellar"]["id"]), str(item), room) if room > 0 else 0
+		left -= put * k
 		job["own"][item] = int(job["own"][item]) - put
 
 		if int(job["own"][item]) <= 0:
 			job["own"].erase(item)
+
+
+# Kcal of the larder foods in the farm's root cellar now (0 before it stands).
+static func _cellar_kcal(town, t: Dictionary) -> int:
+	var n: int = 0
+
+	for item in TownFood.foods(town):
+		n += _cellar_count(town, t, item) * TownFood.kcal_of(town, item)
+
+	return n
 
 
 # How many of item are in the farm's root cellar now (0 before it stands).
