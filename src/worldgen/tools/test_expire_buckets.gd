@@ -65,6 +65,7 @@ func _init() -> void:
 	for w in [lists, walk]:
 		for row in drops:
 			w.drop_in_world(stone, 1, row[0], 0, float(row[1]))
+			w._items[w._next_id - 1]["left"] = float(row[1])   # drop_in_world keeps at least WORLD_ITEM_LIFETIME_S (1200 s): the short lifetime set by hand
 
 		w.drop_in_world(stone, 5, Vector3(1900.0, 10.0, 1900.0), 0, 1.0e9)   # a kept pile: never ages
 
@@ -76,6 +77,7 @@ func _init() -> void:
 			if step == 33:
 				for k in 10:
 					w.drop_in_world(stone, 1, Vector3(2200.0 + k * 3.0, 10.0, 2200.0), 0, 20.0 + k)   # made between full sorts
+					w._items[w._next_id - 1]["left"] = 20.0 + k
 
 			if step == 50:
 				for id in w._items.keys().slice(0, 6):
@@ -128,7 +130,9 @@ func _init() -> void:
 
 	check(not (kept["ageing"][gone % ItemsScript.EXPIRE_PHASES] as Dictionary).has(gone), "a gone id leaves its bucket within one round of phases")
 	check(int(items._tick_index_kept["ticks"]) > 0 and int(items._tick_index_kept["ticks"]) < ItemsScript.TICK_INDEX_TICKS, "no full sort between (ticks since the sort %d)" % int(items._tick_index_kept["ticks"]))
+	items._tick_ids = items._tick_index_kept   # as inside a tick: the list is the buckets, not every record
 	var listed: int = items._tick_list("ageing").size()
+	items._tick_ids = {}
 	check(listed == 39, "the whole ageing list is the buckets together (%d of 39)" % listed)
 
 	print("Test done: %d pass, %d fail" % [passes, failures])

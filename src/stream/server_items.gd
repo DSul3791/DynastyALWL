@@ -12892,11 +12892,14 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 
 # A scatter item some of which was taken: its key is taken (the cell does not lay it again, full) and what is left becomes an ordinary ground
 # item, kept and saved like a drop, ageing like a dropped heap.
-func _scatter_part_taken(it: Dictionary) -> void:
+func _scatter_part_taken(it: Dictionary, id: int = -1) -> void:
 	_taken[it["scatter"]] = true
 	it.erase("scatter")
 	it["left"] = PILE_LIFETIME_S
 	_dirty = true
+
+	if id >= 0:
+		_tick_ageing(id)   # it ages from now: onto its expire bucket at once, not at the next full sort (60 s)
 
 
 # `n` of the ground item `id` were picked up: it holds fewer, or is gone with its last (a natural scatter one stays gone).
@@ -12917,7 +12920,7 @@ func _take_from(id: int, n: int) -> void:
 		it["count"] = left
 
 		if it.has("scatter"):   # part of a scatter pile (a leaf pile taken a batch at a time): the rest lies as an ordinary heap, saved like a drop, and the cell never lays the pile full again
-			_scatter_part_taken(it)
+			_scatter_part_taken(it, id)
 
 		if left >= PILE_MIN and float(it["left"]) <= 1.0e8:   # a never-expiring heap stays so when some is taken
 			it["left"] = PILE_LIFETIME_S
@@ -22202,7 +22205,7 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 					g["count"] = int(g["count"]) - from_ground
 
 					if g.has("scatter"):
-						_scatter_part_taken(g)
+						_scatter_part_taken(g, int(src[1]))
 
 		if put > 0:
 			have[str(need[0])] = int(have.get(str(need[0]), 0)) + put
