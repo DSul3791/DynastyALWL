@@ -2252,13 +2252,15 @@ def town_roads():
 def town_nearest_rock():
     """R-NPC-TOWN-NEAREST-ROCK (Dave 28 Dec 2026): Mountain Rd goes straight from the camp to the nearest boulder field, no bridge."""
     src = (ROOT / "src/stream/town_rock_seek.gd").read_text(encoding="utf-8")
-    check("R-NPC-TOWN-NEAREST-ROCK", 'var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))' in src and "if dry_line(town, from, at):" in src,
+    check("R-NPC-TOWN-NEAREST-ROCK", 'var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))' in src and "var at: Vector2 = from + Vector2.from_angle(" in src and "if dry_line(town, from, at):" in src,
           "town_rock_seek rings out from the camp and counts a pile only when the straight line to it crosses no water")
     check("R-NPC-TOWN-NEAREST-ROCK", 'd >= float(run["best"][2])' in src and 'run["best"] = [p.x, p.z, d]' in src and 't["rock_near"] = true' in src,
           "the nearest pile of the ring wins and Mountain Rd goes to it (rock_near)")
     town = (ROOT / "src/stream/server_town.gd").read_text(encoding="utf-8")
     check("R-NPC-TOWN-NEAREST-ROCK", 'preload("res://src/stream/town_rock_seek.gd").seek(self, t)' in town and 'preload("res://src/stream/town_rock_seek.gd").own_road(self, t, key)' in town,
           "server_town runs the survey (seek) for a new town and keeps its own road (own_road)")
+    check("R-NPC-TOWN-NEAREST-ROCK", 'if key == "mountain" and places.has("rock") and (not places.has("mountain") or bool(t.get("rock_near", false))):' in town and 'places[key] = places["rock"]' in town,
+          "with rock_near, Mountain Rd's end is the found pile, not the high ground")
     test = (ROOT / "src/worldgen/tools/test_town.gd").read_text(encoding="utf-8")
     check("R-NPC-TOWN-NEAREST-ROCK", "\n\t_test_rock_seek()" in test and "func _test_rock_seek() -> void:" in test, "test_town runs _test_rock_seek")
 
