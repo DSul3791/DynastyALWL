@@ -2,7 +2,45 @@
   "build": "next",
   "date": "",
   "note": "Coming with the next release. Not out yet.",
-  "new_features": [],
-  "fixes": [],
+  "new_features": [
+    "Town folk have real names and simple needs: food, rest, company and work. In free time they make friends.",
+    "The town grows by itself: crews build roads, a smithy and smelter, a sawmill, bridges and the town hall.",
+    "Town crews far from home make road camps with fires, lean-tos and beds.",
+    "Tom sells the town's spare food, and the vendor camp is now closer to Sea Rd.",
+    "Pick your inner voice when you make a character, or change it in Settings.",
+    "There is one Honey now. Smoke a wild bee hive to take honeycomb and a queen bee.",
+    "Build a Homemade beehive from lumber, copper nails, honeycomb and a queen bee. It makes Honey every day.",
+    "Crush honeycomb at a Food preparation table for Honey and beeswax.",
+    "Get wet and you dry slowly in the open, faster by a fire.",
+    "Piles of food, leaves, soil, clay and gravel lie as real heaps.",
+    "Rock sizes change across the world, and big rocks stand taller."
+  ],
+  "fixes": [
+    {
+      "by": "*Dev",
+      "what": "Every character had the same inner voice, man or woman.",
+      "how": "Pick the voice at character creation or in Settings. (QA #219)"
+    },
+    {
+      "by": "*Dev",
+      "what": "Recipes used two kinds of honey: honey and nectar.",
+      "how": "There is one Honey. Old nectar turns into Honey. (QA #224)"
+    },
+    {
+      "by": "*Dev",
+      "what": "Standing in water dried you under cover or by a fire.",
+      "how": "Standing in water never dries you."
+    },
+    {
+      "by": "*Dev",
+      "what": "Straw heaps looked like yellow rocks.",
+      "how": "They look like loose straw stalks."
+    },
+    {
+      "by": "*Dev",
+      "what": "The game could crash near town crews that level the ground.",
+      "how": "The ground change waits until the ground is ready."
+    }
+  ],
   "ideas": []
 }
