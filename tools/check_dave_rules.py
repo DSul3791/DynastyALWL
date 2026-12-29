@@ -321,6 +321,10 @@ def one_honey():
     yields = [e["name"] for e in data("data/tables/flora.json")["entries"] if "honeyspindle_nectar" in e.get("yields", [])]
     yields += [c for c, row in data("data/items/crops.json")["crops"].items() if isinstance(row, dict) and any(y[0] == "honeyspindle_nectar" for y in row.get("yields", []))]
     check("R-FOOD-ONE-HONEY", not yields, f"no plant gives honey; it comes from a bee hive ({yields})")
+    said = [i for rel, top in (("data/items/items.json", "items"), ("data/items/dishes.json", "dishes")) for i, r in data(rel)[top].items()
+            if isinstance(r, dict) and not r.get("retired") and "nectar" in str(r.get("description", "")).lower() and "flowers heavy with nectar" not in str(r.get("description", "")).lower()]
+    said += [h.get("id", "?") for h in data("data/items/hints.json").get("hints", []) if isinstance(h, dict) and "nectar" in str(h.get("text", "")).lower()]
+    check("R-FOOD-ONE-HONEY", not said, f"no player text calls the sweetener nectar ({said})")
 
 
 def names_and_storage():

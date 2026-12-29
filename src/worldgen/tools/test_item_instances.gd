@@ -407,12 +407,12 @@ func _init() -> void:
 	# Perishable food: five queued crafts over two stacks of different age, two finished, then a cancel gives back the units still owed, at their own
 	# age (rows run in the order taken; the last ones are owed). Recipe 31 (energy bar) takes three nuts and one honey a craft.
 	var nuts: int = table.number_of("nuts")
-	var nectar: int = table.number_of("honey")
+	var honey_n: int = table.number_of("honey")
 	var life: int = table.shelf_units(nuts)
-	check(nuts > 0 and nectar > 0 and life > 100 and items.recipes.recipe(31).get("needs", []) == [[nuts, 3], [nectar, 1]], "nuts spoil and recipe 31 takes three nuts and a honey (life %d)" % life)
+	check(nuts > 0 and honey_n > 0 and life > 100 and items.recipes.recipe(31).get("needs", []) == [[nuts, 3], [honey_n, 1]], "nuts spoil and recipe 31 takes three nuts and a honey (life %d)" % life)
 
 	for slot in inv.slot_count:
-		if inv.numbers[slot] in [nuts, nectar, fibre]:
+		if inv.numbers[slot] in [nuts, honey_n, fibre]:
 			inv.clear_slot(slot)
 
 	var young: int = 2
@@ -433,7 +433,7 @@ func _init() -> void:
 	inv.numbers[old_at] = nuts
 	inv.counts[old_at] = 6
 	inv.wear[old_at] = old_age
-	inv.add(nectar, 5)
+	inv.add(honey_n, 5)
 	items._items[items._next_id] = {"number": table.number_of("food_preparation_table"), "count": 1, "pos": Vector3(1.5, 10.0, 0.0), "left": 1.0e9, "struct": {"kind": "food_preparation_table", "yaw": 0.0}}   # Nut cake is made at the table (Mission 001 phase 6)
 	items._next_id += 1
 	items._last_queue_act.erase(1)
@@ -457,10 +457,10 @@ func _init() -> void:
 	for got in ages:
 		young_back += int(got[0]) if int(got[1]) == young else 0
 
-	check(young_back == 9 and inv.count_of(nuts) == 9 and inv.count_of(nuts, true) == 9 and inv.count_of(nectar) == 3, "the cancel gives back the nine young nuts still owed, plain and at their age, not the old ones (%s)" % str(ages))
+	check(young_back == 9 and inv.count_of(nuts) == 9 and inv.count_of(nuts, true) == 9 and inv.count_of(honey_n) == 3, "the cancel gives back the nine young nuts still owed, plain and at their age, not the old ones (%s)" % str(ages))
 
 	for slot in inv.slot_count:
-		if inv.numbers[slot] in [nuts, nectar]:
+		if inv.numbers[slot] in [nuts, honey_n]:
 			inv.clear_slot(slot)
 
 	var berries: int = table.number_of("berries")

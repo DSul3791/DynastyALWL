@@ -869,6 +869,35 @@
 			"obtainable_now": false,
 			"status": "retired"
 		},
+		"honey": {
+			"name": "Honey",
+			"kind": "food",
+			"description": "Thick golden honey from a bee hive. Sweet, and it keeps for ever. Every recipe that needs honey uses it.",
+			"how_to_get": [
+				"Taken from a Wooden beehive's store (its bees make it, more in a garden)"
+			],
+			"used_for": [
+				"Used in Apple sauce",
+				"Used in Baked apples",
+				"Used in Berry compote",
+				"Used in Berry jam",
+				"Used in Blueberry compote",
+				"Used in Blueberry jam",
+				"Used in Candied angelica",
+				"Used in Fruit leather",
+				"Used in Hedgerow cordial",
+				"Used in Nut cake",
+				"Used in Nut paste",
+				"Used in Plum jam",
+				"Used in Preserved damsons",
+				"Used in Quince paste",
+				"Used in Stewed pears",
+				"Used in Unbaked chestnut cakes",
+				"Used in Unbaked honey loaf",
+				"Used in Unbaked rose honey cake"
+			],
+			"obtainable_now": true
+		},
 		"honeyspindle_pods": {
 			"name": "Honeyspindle pods",
 			"kind": "material",
@@ -4882,7 +4911,7 @@
 		"berry_compote": {
 			"name": "Berry compote",
 			"kind": "food",
-			"description": "Berries simmered with nectar and a little water. Quick energy.",
+			"description": "Berries simmered with honey and a little water. Quick energy.",
 			"how_to_get": [
 				"Make at the Campfire pot: 100 Berries, 1 Honey, 1 Water. Makes 2."
 			],
