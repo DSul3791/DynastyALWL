@@ -11673,16 +11673,22 @@ func _tick_index() -> Dictionary:
 	if _tick_lists_off:
 		return {}
 
-	if _tick_index_kept.is_empty() or int(_tick_index_kept["ticks"]) >= TICK_INDEX_TICKS or int(_tick_index_kept["upto"]) > _next_id:
+	# More records than the last tick saw plus the ids made since: one was put in with an id not from _next_id (tests that lay a fire by hand,
+	# test_warmth, test_survival_loop; Lane B acf18bd8). It is on no list, so everything is sorted again, as _still_file files everything again.
+	var hand: bool = not _tick_index_kept.is_empty() and _items.size() > int(_tick_index_kept.get("size", 0)) + maxi(_next_id - int(_tick_index_kept["upto"]), 0)
+
+	if _tick_index_kept.is_empty() or hand or int(_tick_index_kept["ticks"]) >= TICK_INDEX_TICKS or int(_tick_index_kept["upto"]) > _next_id:
 		_tick_index_kept = {"fires": [], "lit": [], "pots": [], "warm": [], "ageing": _ageing_buckets(), "upto": _next_id, "ticks": 0}
 
 		for id in _items:
 			_sort_into(_tick_index_kept, id)
 
+		_tick_index_kept["size"] = _items.size()
 		return _tick_index_kept
 
 	_tick_index_kept["ticks"] = int(_tick_index_kept["ticks"]) + 1
 	_tick_sort_new()
+	_tick_index_kept["size"] = _items.size()
 	return _tick_index_kept
 
 
@@ -11695,6 +11701,7 @@ func _tick_sort_new() -> void:
 				_sort_into(_tick_index_kept, id)
 
 		_tick_index_kept["upto"] = _next_id
+		_tick_index_kept["size"] = _items.size()   # what the lists have seen: a record put in by hand later is caught by _tick_index
 
 
 var _litable_kind: Dictionary = {}   # structure kind -> whether it can be lit (_sort_into)

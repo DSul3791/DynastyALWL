@@ -135,5 +135,17 @@ func _init() -> void:
 	items._tick_ids = {}
 	check(listed == 39, "the whole ageing list is the buckets together (%d of 39)" % listed)
 
+	# A record put in by hand under an id not from _next_id (tests lay fires so: test_warmth, test_survival_loop) is on no list: the next
+	# tick sees one record more than it can account for and sorts everything again (Lane B acf18bd8).
+	var hand_id: int = items._next_id + 900000
+	items._items[hand_id] = {"number": stone, "count": 1, "pos": Vector3(3100.0, 10.0, 3100.0), "left": 500.0}
+	items.tick(0.25)
+	check((items._tick_index_kept["ageing"][hand_id % ItemsScript.EXPIRE_PHASES] as Dictionary).has(hand_id), "a record put in by hand is on its list at the next tick")
+	check(int(items._tick_index_kept["ticks"]) == 0, "it made a full sort (ticks since the sort %d)" % int(items._tick_index_kept["ticks"]))
+	items.drop_in_world(stone, 1, Vector3(3200.0, 10.0, 3200.0), 0, 500.0)   # an ordinary drop between ticks: sorted in from its id, no full sort
+	items.tick(0.25)
+	items.tick(0.25)
+	check(int(items._tick_index_kept["ticks"]) == 2, "an ordinary drop makes no full sort (ticks since the sort %d)" % int(items._tick_index_kept["ticks"]))
+
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)
