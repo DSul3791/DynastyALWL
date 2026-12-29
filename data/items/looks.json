@@ -1927,6 +1927,16 @@
    "color": "#e8c050",
    "size": 0.8
   },
+  "honeycomb": {
+   "shape": "comb_hive",
+   "color": "#d9a23a",
+   "size": 0.4
+  },
+  "queen_bee": {
+   "shape": "bundle",
+   "color": "#7a5a30",
+   "size": 0.3
+  },
   "wild_beehive": {
    "shape": "comb_hive",
    "color": "#c8963a",

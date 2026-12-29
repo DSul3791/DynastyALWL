@@ -96,7 +96,7 @@ func _init() -> void:
 	items.swarm_out = func(at, peer, home): swarms.append([at, peer, home])
 
 	# The items and pieces are there.
-	for name in ["bee_smoker_dark", "bee_smoker", "wild_beehive", "wooden_beehive", "honey"]:
+	for name in ["bee_smoker_dark", "bee_smoker", "wild_beehive", "wooden_beehive", "honey", "honeycomb", "queen_bee"]:
 		check(items.table.number_of(name) > 0, "item %s exists" % name)
 
 	check(items._structures.has("wooden_beehive") and (items._structures["wooden_beehive"] as Dictionary).has("beehive"), "the Wooden beehive is a placed piece with a beehive row")
@@ -105,7 +105,7 @@ func _init() -> void:
 	var hive: int = wild_hive(items, Vector3(1.0, 10.0, 0.0))
 	check(items.is_tree_hive(items._items[hive]), "a hive on a trunk is a tree hive")
 	items._pickup(1, inv, hive)
-	check(items._items.has(hive) and inv.count_of(items.table.number_of("wild_beehive")) == 0, "without a lit Bee smoker the hive is not taken")
+	check(items._items.has(hive) and inv.count_of(items.table.number_of("queen_bee")) == 0, "without a lit Bee smoker the hive is not taken")
 	check(swarms.size() == 1 and int(swarms[0][1]) == 1, "without a lit Bee smoker the bees come out after the player")
 	items._pickup(1, inv, hive)
 	check(swarms.size() == 1, "one swarm at a time out of a hive")
@@ -114,7 +114,7 @@ func _init() -> void:
 	items._torch_seen[1] = Time.get_ticks_msec()
 	items._flame_item[1] = items.table.number_of("bee_smoker")
 	items._pickup(1, inv, hive)
-	check(not items._items.has(hive) and inv.count_of(items.table.number_of("wild_beehive")) == 1, "with a lit Bee smoker the hive is taken")
+	check(not items._items.has(hive) and inv.count_of(items.table.number_of("queen_bee")) == 1 and inv.count_of(items.table.number_of("honeycomb")) == 3 and inv.count_of(items.table.number_of("wild_beehive")) == 0, "with a lit Bee smoker the hive opens into 3 Honeycomb and its Queen bee (Dave 29 Dec 2026)")
 
 	# A lit torch is not a smoker.
 	var hive2: int = wild_hive(items, Vector3(-1.0, 10.0, 0.0))
@@ -126,6 +126,13 @@ func _init() -> void:
 	swarms.clear()
 	items._hives_fall(Vector3(-1.0, 10.0, 0.0), 1)
 	check(not items._items.has(hive2) and swarms.size() == 1 and int(swarms[0][1]) == 1, "a felled tree smashes its hive and the bees come for the feller")
+	var broken: int = 0
+
+	for id in items._items:
+		if int(items._items[id]["number"]) == items.table.number_of("honeycomb") and (items._items[id]["pos"] as Vector3).distance_to(Vector3(-1.0, 10.0, 0.0)) < 4.0:
+			broken += int(items._items[id]["count"])
+
+	check(broken == 1, "a felled hive tree leaves 1 Honeycomb on the ground and no queen (got %d)" % broken)
 
 	# A hive a swarm made (a saved loose row) stays a tree hive after a restart.
 	var kept: int = wild_hive(items, Vector3(5.0, 10.0, 5.0))
@@ -143,9 +150,9 @@ func _init() -> void:
 	check(still, "a swarm-made hive is still on its trunk after a restart")
 	items._items.erase(kept)
 
-	# A Wooden beehive alone: 1 Honey every 4 game hours.
+	# A Homemade beehive alone: 1 Honey a game day (Dave 29 Dec 2026, R-FOOD-ONE-HONEY: "they will keep producing honey at 1 unit per day").
 	var box: int = lay(items, Vector3(200.0, 10.0, 200.0), "wooden_beehive")
-	check(open_after(items, box, 8.0) == 2, "a Wooden beehive alone makes 2 Honey in 8 game hours (got %d)" % honey_in(items, box))
+	check(open_after(items, box, 48.0) == 2, "a Homemade beehive alone makes 2 Honey in 2 game days (got %d)" % honey_in(items, box))
 
 	# The same in a full garden: double pace and double amount = 4x.
 	var row: Dictionary = items._structures["wooden_beehive"]["beehive"]
@@ -155,7 +162,7 @@ func _init() -> void:
 		items._crops[items._bed_key(Vector3(200.0 + float(i % 8) * 2.0, 10.0, 200.0 + float(floori(i / 8.0)) * 2.0))] = {"crop": 1, "sown": 0, "age": 0.0, "wet": 0, "day": 0, "compost": false}
 
 	check(is_equal_approx(items.garden_bonus(Vector3(200.0, 10.0, 200.0), row), 1.0), "a full garden gives the whole bonus")
-	check(open_after(items, box, 8.0) == 2 + 8, "a Wooden beehive in a full garden makes 8 Honey in 8 game hours (got %d)" % (honey_in(items, box) - 2))
+	check(open_after(items, box, 48.0) == 2 + 8, "a Homemade beehive in a full garden makes 8 Honey in 2 game days (got %d)" % (honey_in(items, box) - 2))
 	check(is_equal_approx(items.garden_bonus(Vector3(-200.0, 10.0, -200.0), row), 0.0), "no garden, no bonus")
 
 	# Crops near a hive yield more; crops far off do not.
@@ -175,20 +182,20 @@ func _init() -> void:
 
 	# The store fills to honey_max and no more.
 	open_after(items, box, 240.0)
-	check(honey_in(items, box) == int(row.get("honey_max", 40)), "a Wooden beehive stops at %d Honey" % int(row.get("honey_max", 40)))
+	check(honey_in(items, box) == int(row.get("honey_max", 20)), "a Homemade beehive stops at %d Honey" % int(row.get("honey_max", 20)))
 
-	# Beeswax comes with the honey: 40 Honey at 0.25 = 10 Beeswax (QA #147).
+	# Beeswax comes with the honey: honey_max Honey at 0.25 a Honey (QA #147).
 	var wax: int = items._chests[int(items._items[box]["struct"]["uid"])].count_of(items.table.number_of("beeswax"))
-	check(wax == floori(40.0 * float(row.get("wax_per_honey", 0.0))), "a Wooden beehive makes Beeswax with its Honey (got %d)" % wax)
+	check(wax == floori(float(row.get("honey_max", 20)) * float(row.get("wax_per_honey", 0.0))), "a Homemade beehive makes Beeswax with its Honey (got %d)" % wax)
 	var candle: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/recipes.json"))["recipes"].get("beeswax_candle", {})
 	check(str((candle.get("gives", [""]) as Array)[0]) == "candle", "Beeswax makes Candles")
 
 	# Seasons: autumn half pace, winter none.
 	var fall: int = lay(items, Vector3(-200.0, 10.0, -200.0), "wooden_beehive")
 	items.season_at = func(_p): return "autumn"
-	check(open_after(items, fall, 8.0) == 1, "a Wooden beehive makes 1 Honey in 8 game hours in autumn (got %d)" % honey_in(items, fall))
+	check(open_after(items, fall, 48.0) == 1, "a Homemade beehive makes 1 Honey in 2 game days in autumn (got %d)" % honey_in(items, fall))
 	items.season_at = func(_p): return "winter"
-	check(open_after(items, fall, 8.0) == 1, "a Wooden beehive makes no Honey in winter (got %d)" % honey_in(items, fall))
+	check(open_after(items, fall, 48.0) == 1, "a Homemade beehive makes no Honey in winter (got %d)" % honey_in(items, fall))
 	items.season_at = Callable()
 
 	# The swarm: chases, gives up past give_up_m, or under water.
