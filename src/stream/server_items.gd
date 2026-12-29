@@ -25421,7 +25421,10 @@ func _bed_of(peer: int) -> int:
 	var best_d: float = INF
 	var inn_bed: bool = false
 
-	for id in _items:
+	for id in _ids_near(here, reach + FLOOR_ROWS_REACH_M):   # scan audit item 7: the bed under a lying player is within its reach or under its feet, not a walk of every record
+		if not _items.has(id):
+			continue
+
 		var it: Dictionary = _items[id]
 
 		if not it.has("struct") or not _is_bed_kind(str(it["struct"].get("kind", ""))):
@@ -30269,9 +30272,15 @@ func serving_station(peer: int, station: String, level: int = 1, far_m: float = 
 	var here: Vector3 = _peer_pos[peer]
 	var best: int = -1
 	var best_d: float = INF
+	# Scan audit 29 Dec 2026 (SCAN_AUDIT.md item 1): the craft tick asks this 4 times a second for every player with a station recipe queued,
+	# and it walked every world record (twice for a campfire recipe). The records near enough to serve are those within the widest station reach.
+	var near: Array = _ids_near(here, maxf(maxf(_widest_reach_m() + 1.0, FIRE_USE_M + 1.0), far_m))
 
 	if station == "campfire":   # dishes are cooked at a lit campfire (data/items/dishes.json); a clay hearth or an oven beside you cooks them too ("also" in structures.json)
-		for id in _items:
+		for id in near:
+			if not _items.has(id):
+				continue
+
 			var fire_item: Dictionary = _items[id]
 			var d: float = here.distance_to(fire_item["pos"])
 
@@ -30279,7 +30288,10 @@ func serving_station(peer: int, station: String, level: int = 1, far_m: float = 
 				best = int(id)
 				best_d = d
 
-	for id in _items:
+	for id in near:
+		if not _items.has(id):
+			continue
+
 		var it: Dictionary = _items[id]
 
 		if not it.has("struct") or it["struct"].has("site") or it["struct"].has("tribe"):   # a blueprint site is not built yet: it serves as nothing (docs/BLUEPRINT_SITES.md); a goblin camp's rack is theirs
@@ -30296,6 +30308,20 @@ func serving_station(peer: int, station: String, level: int = 1, far_m: float = 
 			best_d = d
 
 	return best
+
+
+var _widest_reach: float = -1.0
+
+
+# The widest reach_m of any structure kind (structures.json; 3 m when a kind gives none), worked out once.
+func _widest_reach_m() -> float:
+	if _widest_reach < 0.0:
+		_widest_reach = 3.0
+
+		for kind in _structures:
+			_widest_reach = maxf(_widest_reach, float((_structures[kind] as Dictionary).get("reach_m", 3.0)))
+
+	return _widest_reach
 
 
 # Whether this standing station (not a fire) can work a craft of this station and level now, wherever the crafter is.
@@ -36662,8 +36688,8 @@ func _comfort_name(id: String) -> String:
 
 
 func _comfort_lit_fire_near(pos: Vector3, radius: float) -> bool:
-	for id in _items:
-		if _items[id].has("fire") and fire_is_lit(int(_items[id]["fire"]["state"])) and _items[id]["pos"].distance_to(pos) <= radius:
+	for id in _ids_near(pos, radius):   # scan audit item 9
+		if _items.has(id) and _items[id].has("fire") and fire_is_lit(int(_items[id]["fire"]["state"])) and _items[id]["pos"].distance_to(pos) <= radius:
 			return true
 
 	return false
