@@ -913,6 +913,26 @@ func _test_walk_round() -> void:
 		jump = maxf(jump, (npc["pos"] - was).length())
 
 	check(Vector2(npc["pos"].x - goal.x, npc["pos"].z - goal.z).length() < 1.0 and jump < 1.0, "boxed in: the walker goes out of the pocket and round to the goal (%s, longest step %.2f m)" % [str(npc["pos"]), jump])
+	var wide = NpcsScript.new()   # Lane A d23e9ba4: Cedric stayed 12 days behind a pond by the sawmill; the side tries never went round it
+	wide.setup("")
+	wide.ground_height = func(_x, _z): return 0.0
+	wide.blocked = func(x, z): return x > 5.0 and x < 9.0 and absf(z) < 40.0   # a pond 80 m wide across the way
+	var far_goal: Vector3 = Vector3(20.0, 0.0, 0.0)
+
+	for start in [0, 500]:
+		var w: Dictionary = {"pos": Vector3.ZERO, "heading": 0.0, "speed": 0.0, "state": 0, "sides": start}
+		var big: float = 0.0
+
+		for i in 4000:
+			var at: Vector3 = w["pos"]
+			wide._step_chore(w, {"goal": far_goal, "mps": 1.3}, 0.5)
+			big = maxf(big, (w["pos"] - at).length())
+
+			if Vector2(w["pos"].x - far_goal.x, w["pos"].z - far_goal.z).length() < 0.5:
+				break
+
+		check(Vector2(w["pos"].x - far_goal.x, w["pos"].z - far_goal.z).length() < 1.0 and big < 1.0,
+			"an 80 m pond, %d side tries before: the walker finds a way round it and never jumps (%s, longest step %.2f m)" % [start, str(w["pos"]), big])
 
 
 # The town's week (Dave 21 Dec 2026: "set the marker thats day 1. get to work for 5 days, then take 2 days off").

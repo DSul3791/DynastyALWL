@@ -926,18 +926,26 @@ func _step_chore(npc: Dictionary, plan: Dictionary, dt: float) -> void:
 # A chore walk (town workers): Steering tries only up to 90 degrees off the line, so a building or a bank round the walker boxes it in (Lane A
 # #2738: the sawyer stood all night at the sawmill, 283 m from the camp). No step nearer the goal for detour_after_s: it walks to a point
 # detour_m to one side and back (the other side the next time), then on to the goal. It walks round; it never jumps (Dave: no teleporting).
+# Each pair of tries goes wider, up to detour_most_m, and each side leg has time to end; at the goal the count starts again.
 func _chore_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
+	if npc.has("round") and str(npc.get("round_for", "")) == str(goal):
+		_round_walk(npc, goal, top, dt)
+		return
+
+	npc.erase("round")
 	var detour: Vector3 = npc.get("detour", Vector3.INF)
 	var r: Dictionary = _move(npc, detour if detour != Vector3.INF else goal, top, dt, Vector3.INF)
 	var d: float = Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).length()
 
 	if d < 0.5:
+		npc.erase("sides")   # there: the next blocked walk starts narrow again (Lane A d23e9ba4: the count grew all run)
+		npc.erase("round_for")
 		return   # there
 
 	if detour != Vector3.INF:
 		npc["detour_s"] = float(npc.get("detour_s", 0.0)) + dt
 
-		if r["arrived"] or float(npc["detour_s"]) > float(cfg.get("detour_s", 20.0)):
+		if r["arrived"] or float(npc["detour_s"]) > float(npc.get("detour_most_s", cfg.get("detour_s", 20.0))):
 			npc.erase("detour")   # at the side point (or long enough on the way): the goal again
 			npc["best_d"] = d
 			npc["slow_s"] = 0.0
@@ -955,8 +963,20 @@ func _chore_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
 	if float(npc["slow_s"]) < float(cfg.get("detour_after_s", 6.0)):
 		return
 
+	if str(npc.get("round_for", "")) != str(goal):   # once for each goal: a way round on the ground's own cells; none, the side tries
+		npc["round_for"] = str(goal)
+		var way: Array = _round_path(npc["pos"], goal)
+
+		if not way.is_empty():
+			npc["round"] = way
+			npc["round_s"] = 0.0
+			npc["round_most_s"] = maxf(30.0, 2.0 * float(way.size()) * float(cfg.get("round_cell_m", 4.0)) / maxf(top, 0.1))
+			npc["slow_s"] = 0.0
+			return
+
 	npc["sides"] = int(npc.get("sides", 0)) + 1
-	var m: float = float(cfg.get("detour_m", 8.0)) * (1.0 + floorf((float(npc["sides"]) - 1.0) / 2.0))   # each pair of tries goes wider
+	var m: float = minf(float(cfg.get("detour_m", 8.0)) * (1.0 + floorf((float(npc["sides"]) - 1.0) / 2.0)), float(cfg.get("detour_most_m", 96.0)))   # each pair of tries goes wider, up to detour_most_m
+	npc["detour_most_s"] = maxf(float(cfg.get("detour_s", 20.0)), 1.7 * m / maxf(top, 0.1))   # time to walk the whole side leg (Lane A d23e9ba4: 20 s cut every leg near 26 m; Cedric stayed 12 days behind a pond)
 	var line: Vector2 = Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).normalized()
 	var side: Vector2 = line.orthogonal() * (m if int(npc["sides"]) % 2 == 1 else -m)
 	var to: Vector2 = Vector2(npc["pos"].x, npc["pos"].z) + side - line * m * 0.5
@@ -964,6 +984,95 @@ func _chore_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
 	npc["detour_s"] = 0.0
 	npc["slow_s"] = 0.0
 
+
+# A stuck chore walk follows its way round (_round_path) point by point; at its end, or after round_most_s, the goal again.
+func _round_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
+	var way: Array = npc["round"]
+	var at: Vector3 = way[0]
+	var r: Dictionary = _move(npc, at, top, dt, Vector3.INF)
+
+	if r["arrived"] or Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() < 1.5:
+		way.pop_front()
+
+	npc["round_s"] = float(npc.get("round_s", 0.0)) + dt
+
+	if way.is_empty() or float(npc["round_s"]) > float(npc.get("round_most_s", 30.0)):
+		npc.erase("round")
+		npc["best_d"] = Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).length()
+		npc["slow_s"] = 0.0
+
+
+# A way round what blocks a walker (Lane A d23e9ba4: Cedric stood 12 days behind a pond by the sawmill; side tries never went round it):
+# A* on round_cell_m cells over the box of the walker and the goal, round_pad_m more each side, at most round_cells cells.
+# A cell is closed when blocked holds at its middle or a quarter cell from it. The walk starts and ends at the nearest open cell.
+# Empty: no way, too big a box (a cap on the blocked reads: 5 a cell, once for each stuck goal), or no blocked to read.
+func _round_path(from: Vector3, goal: Vector3) -> Array:
+	if not blocked.is_valid():
+		return []
+
+	var cell: float = float(cfg.get("round_cell_m", 4.0))
+	var pad: float = float(cfg.get("round_pad_m", 60.0))
+	var lo: Vector2 = Vector2(minf(from.x, goal.x) - pad, minf(from.z, goal.z) - pad)
+	var size: Vector2i = Vector2i(ceili((absf(goal.x - from.x) + 2.0 * pad) / cell), ceili((absf(goal.z - from.z) + 2.0 * pad) / cell))
+
+	if size.x * size.y > int(cfg.get("round_cells", 4000)):
+		return []
+
+	var grid: AStarGrid2D = AStarGrid2D.new()
+	grid.region = Rect2i(Vector2i.ZERO, size)
+	grid.cell_size = Vector2(cell, cell)
+	grid.offset = lo + Vector2(cell, cell) * 0.5   # a point's position is its cell's middle
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	var q: float = cell * 0.25
+
+	for i in size.x:
+		for j in size.y:
+			var m: Vector2 = lo + (Vector2(i, j) + Vector2(0.5, 0.5)) * cell
+
+			for o in [Vector2.ZERO, Vector2(q, q), Vector2(q, -q), Vector2(-q, q), Vector2(-q, -q)]:
+				if bool(blocked.call(m.x + o.x, m.y + o.y)):
+					grid.set_point_solid(Vector2i(i, j))
+					break
+
+	var a: Vector2i = _open_cell(grid, lo, cell, size, Vector2(from.x, from.z))
+	var b: Vector2i = _open_cell(grid, lo, cell, size, Vector2(goal.x, goal.z))
+
+	if a.x < 0 or b.x < 0:
+		return []
+
+	var out: Array = []
+
+	for p in grid.get_point_path(a, b):
+		out.append(Vector3(p.x, from.y, p.y))
+
+	return out
+
+
+# The open cell nearest `at`: its own, else the nearest of the 8 round it; (-1, -1) when all are closed.
+static func _open_cell(grid: AStarGrid2D, lo: Vector2, cell: float, size: Vector2i, at: Vector2) -> Vector2i:
+	var c: Vector2i = Vector2i(clampi(floori((at.x - lo.x) / cell), 0, size.x - 1), clampi(floori((at.y - lo.y) / cell), 0, size.y - 1))
+
+	if not grid.is_point_solid(c):
+		return c
+
+	var best: Vector2i = Vector2i(-1, -1)
+	var best_d: float = INF
+
+	for dx in [-1, 0, 1]:
+		for dz in [-1, 0, 1]:
+			var n: Vector2i = c + Vector2i(dx, dz)
+
+			if n.x < 0 or n.y < 0 or n.x >= size.x or n.y >= size.y or grid.is_point_solid(n):
+				continue
+
+			var d: float = (lo + (Vector2(n) + Vector2(0.5, 0.5)) * cell).distance_to(at)
+
+			if d < best_d:
+				best_d = d
+				best = n
+
+	return best
 
 func _move(npc: Dictionary, goal: Vector3, top: float, dt: float, look: Vector3) -> Dictionary:
 	var left: float = Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).length()
