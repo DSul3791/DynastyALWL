@@ -112,12 +112,28 @@ func _init() -> void:
 	var oj: Dictionary = {"id": "wr_ot", "kind": "wagon", "state": "working", "workers": ["wr_c"], "after": [], "cargo": {}}
 	t["jobs"].append(oj)
 	t["wagon"] = {"pos": [300.0, 0.0, 0.0]}
-	check(Run.overtime(town, t, {"id": "wr_c"}), "the carter's wagon on the road past the shift: he stays on (overtime)")
+	check(Run.overtime(town, t, {"id": "wr_c", "role": "carter"}), "the carter's wagon on the road past the shift: he stays on (overtime)")
 	t["wagon"]["pos"] = [5.0, 0.0, 0.0]
-	check(not Run.overtime(town, t, {"id": "wr_c"}), "the wagon home in the yard and empty: his shift ends")
+	check(not Run.overtime(town, t, {"id": "wr_c", "role": "carter"}), "the wagon home in the yard and empty: his shift ends")
 	oj["cargo"] = {"12": 10}
-	check(Run.overtime(town, t, {"id": "wr_c"}), "in the yard with a load not unloaded yet: he stays on")
+	check(Run.overtime(town, t, {"id": "wr_c", "role": "carter"}), "in the yard with a load not unloaded yet: he stays on")
 	check(not Run.overtime(town, t, {"id": "wr_x"}), "a worker who holds no wagon order: no overtime")
+	check(not Run.overtime(town, t, {"id": "wr_c", "role": "miner"}), "a role that never drives: no overtime (checked first)")
+	# _stop_orders at the shift end (review 5c1ef82e must 1): the order of a carter in overtime stays held; home and empty, it is put down.
+	town.staff["wr_c"] = {"id": "wr_c", "role": "carter", "town": "wr"}
+	t["wagon"]["pos"] = [300.0, 0.0, 0.0]
+	oj["cargo"] = {"12": 10}
+	town._stop_orders(t)
+	check(str(oj["state"]) == "working" and (oj["workers"] as Array) == ["wr_c"], "_stop_orders past the shift: the wagon on the road with goods keeps its carter")
+	check(Run.overtime(town, t, town.staff["wr_c"]), "so _plan_of keeps him on shift: he drives on home")
+	clock = 200.0 * DAY + 18.0 * H + 9.0 * H
+	check(not Run.overtime(town, t, town.staff["wr_c"]), "9 h past the shift end (overtime_h 8): a stuck wagon lets him go")
+	clock = 200.0 * DAY + 18.5 * H
+	t["wagon"]["pos"] = [5.0, 0.0, 0.0]
+	oj["cargo"] = {}
+	town._stop_orders(t)
+	check(str(oj["state"]) == "stopped" and (oj["workers"] as Array).is_empty(), "home and empty: the next _stop_orders puts the order down")
+	town.staff.erase("wr_c")
 	t["jobs"].erase(oj)
 	t.erase("wagon")
 	clock = 200.0 * DAY + 8.0 * H

@@ -9753,7 +9753,7 @@ func order_of(rec: Dictionary) -> Dictionary:
 # End of the shift: every order with workers stops; its work front (i, row) stays, and each worker takes it again first tomorrow.
 func _stop_orders(t: Dictionary) -> void:
 	for job in t.get("jobs", []):
-		if str(job.get("state", "")) in ["claimed", "working"]:
+		if str(job.get("state", "")) in ["claimed", "working"] and not preload("res://src/stream/town_wagon_run.gd").kept(self, t, job):   # a carter in overtime keeps his wagon order
 			_note_front(t, job)
 			job["last"] = str((job["workers"] as Array)[0]) if not (job["workers"] as Array).is_empty() else ""
 			job["state"] = "stopped"

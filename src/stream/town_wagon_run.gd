@@ -749,8 +749,14 @@ static func after_shift(town, t: Dictionary) -> bool:
 # True while rec (the carter or the relief driver) holds a wagon order whose wagon is not home and empty: past the shift's end he keeps
 # driving until it is (ServerTown._plan_of keeps him on shift; Dave 29 Dec 2026).
 static func overtime(town, t: Dictionary, rec: Dictionary) -> bool:
-	if _c(town).is_empty() or rec.is_empty() or t.is_empty():
+	if not str(rec.get("role", "")) in ["carter", "worker"] or _c(town).is_empty() or t.is_empty():   # a carter, or a worker as relief driver
 		return false
+
+	var sh: Array = town.shift_hours(t)
+	var past_h: float = fposmod(fposmod(town._now(), town.DAY_S) / 3600.0 - float(sh[1]), 24.0)
+
+	if after_shift(town, t) and past_h > float(_c(town).get("overtime_h", 8.0)):
+		return false   # shortcut: a wagon stuck on the road; after overtime_h the order is put down (the old fault) so the carter sleeps
 
 	for j in t.get("jobs", []):
 		if str(j.get("kind", "")) != "wagon" or str(j.get("state", "")) == "done" or not (j.get("workers", []) as Array).has(str(rec.get("id", ""))):
@@ -761,3 +767,12 @@ static func overtime(town, t: Dictionary, rec: Dictionary) -> bool:
 		return not home or not (j.get("cargo", {}) as Dictionary).is_empty() or bool(j.get("full", false)) or j.has("supplies") or str(j.get("mill", "")) != ""
 
 	return false
+
+
+# _stop_orders (server_town) at the shift end: true keeps this wagon order held, because its holder is still in overtime (Dave 29 Dec
+# 2026). It is put down on the first off-shift tick after the wagon is home and empty.
+static func kept(town, t: Dictionary, job: Dictionary) -> bool:
+	if str(job.get("kind", "")) != "wagon" or (job.get("workers", []) as Array).is_empty():
+		return false
+
+	return overtime(town, t, town.staff.get(str(job["workers"][0]), {}))
