@@ -5086,7 +5086,7 @@ func _add_carts(t: Dictionary, logs: Array) -> void:
 			continue
 
 		add.append({"id": str(job["id"]).replace("_log", "_cart"), "kind": "cart", "name": str(job["name"]).replace("logging", "hauling"), "a": job["a"], "src": str(job["id"]),
-			"prio": int(job["prio"]), "after": [str(job["id"]), "%s_yard1" % t["id"]], "load": {}})
+			"prio": int(job["prio"]), "after": ([] if bool(job.get("softwood", false)) else [str(job["id"])]) + ["%s_yard1" % t["id"]], "load": {}})   # a spoke's haul runs beside its felling (Lane A d23e9ba4: 798 felled, 0 hauled till day 20)
 
 	for job in add:
 		jobs.append(job)
@@ -5192,7 +5192,7 @@ func _cart_step(t: Dictionary, job: Dictionary) -> bool:
 		_cart_off(t, job)
 		return false
 
-	return _finish(t, job, "%s done: the roadside piles are in the yard" % str(job.get("name", "hauling")))
+	return false if bool(src.get("softwood", false)) and str(src.get("state", "")) != "done" else _finish(t, job, "%s done: the roadside piles are in the yard" % str(job.get("name", "hauling")))   # a spoke still felling: more logs come
 
 
 # A hauler at the yard lays the sleigh's logs on the yard's piles.
