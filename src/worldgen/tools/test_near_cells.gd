@@ -129,9 +129,25 @@ func _init() -> void:
 	check(items._ids_near(to, 1.0).has(moved), "a record moved 10 m since the sync is still found near where it is now")
 
 	# A record made since the sync is in every answer (ids from the sync's _next_id on).
-	items.drop_in_world(stone, 1, Vector3(1060.25, 10.0, 1060.25), 0, 1.0e9)
-	var fresh: int = items._next_id - 1
-	check(items._ids_near(Vector3(1060.25, 10.0, 1060.25), 1.0).has(fresh), "a record dropped since the sync is found")
+	# Laid clear of the square's stones: a drop within MERGE_M (1 m) of a stone joins that old record and makes no new one (Lane B 098175bb).
+	var fresh: int = items._next_id
+	items.drop_in_world(stone, 1, Vector3(1090.25, 10.0, 1090.25), 0, 1.0e9)
+	check(items._next_id == fresh + 1 and items._items.has(fresh), "the drop made a new record (id %d)" % fresh)
+	check(items._ids_near(Vector3(1090.25, 10.0, 1090.25), 1.0).has(fresh), "a record dropped since the sync is found")
+	var near_stone: Vector3 = Vector3.ZERO
+
+	for id in items._rest:   # a drop on an old stone joins it: the old record, in its cell, is what a near lookup finds
+		if int(id) != moved and items._items.has(id) and int(items._items[id]["number"]) == stone:
+			near_stone = items._items[id]["pos"]
+			break
+
+	items.drop_in_world(stone, 1, near_stone + Vector3(0.3, 0.0, 0.0), 0, 1.0e9)
+	var found_join: bool = false
+
+	for id in items._ids_near(near_stone, 1.0):
+		found_join = found_join or (items._items.has(id) and int(items._items[id]["number"]) == stone and (items._items[id]["pos"] as Vector3).distance_to(near_stone) < 1.5)
+
+	check(found_join, "a drop onto an old stack is found (joined to it, or as a new record)")
 
 	# A still record moved by _refile is found at its new cell at once.
 	items._items[still_id]["pos"] = Vector3(1075.0, 10.0, 1002.0)
