@@ -303,6 +303,8 @@ var _wide_piles: Dictionary = {}    # id -> true: rock piles wider than WIDE_PIL
 var _wide_piles_built: bool = false # false until the first drop files the piles a load or reset brought in
 const WIDE_PILE_M := 0.5            # a rock pile wider than this (about 270 stones) is kept in _wide_piles; a smaller one is found by its grid cell
 var _sync_grid: Dictionary = {}     # the last world sync's NEAR_M grid, cell -> [world ids] (at most SYNC_EVERY_S old); the hammer list's stock polls read it
+var _sync_fine: Dictionary = {}     # the same sync's FINE_M cells of the records not still, cell -> [world ids]; with _still_fine (kept live) they answer _ids_near for a small reach (scan audit 29 Dec 2026)
+var _sync_fine_of: Dictionary = {}  # the NEAR_M grid _sync_fine was filed with (the same sync)
 var _sync_grid_next: int = 0        # _next_id when that grid was filed: ids from here on came since and are not in it
 var _sync_grid_size: int = 0        # _items.size() then: more records now than that and the new ids means one came in another way (a test, a tool)
 var _stock_sig: Dictionary = {}     # peer -> hash of the last craft stock sent (a hammer poll that would send the same is skipped)
@@ -4060,6 +4062,7 @@ func reset_world() -> int:
 	_bed_cache.clear()
 	_sync_grid = {}
 	_still_valid = false   # every record filed again at the next full sync
+	_sync_fine = {}
 	_wide_piles.clear()
 	_wide_piles_built = false
 
@@ -11656,9 +11659,13 @@ func _showroom_retry(delta: float) -> void:
 # The lists are sorted from every item once every TICK_INDEX_TICKS slow ticks, and items made since (world ids only grow) are sorted in on each
 # tick from their ids alone. Each part checks the item again, as the full walk did. Outside the tick (tests, a placement) _tick_list is every id,
 # as before. test_tick_lists runs the old walk and the lists side by side and compares every item after each tick.
-const TICK_INDEX_TICKS := 8   # a full sort every 8 slow ticks (2 s): only to drop the ids gone or no longer on a list
+# Scan audit 29 Dec 2026 (SCAN_AUDIT.md items 2 and 6): the full sort walked every record every 2 s, and the expire part copied and walked the
+# whole ageing list 4 times a second to age a quarter of it. The ageing list is now kept in EXPIRE_PHASES buckets (id % EXPIRE_PHASES), so a
+# phase walks its own bucket; the expire part drops a gone id from its bucket; and the full sort runs every 60 s (nothing joins a list by a
+# state changed in place, so it only drops ids gone or no longer on a list, which every part skips anyway).
+const TICK_INDEX_TICKS := 240   # a full sort every 240 slow ticks (60 s)
 var _tick_ids: Dictionary = {}
-var _tick_index_kept: Dictionary = {}   # the last full sort: {"fires", "lit", "pots": [ids], "ageing": {id: true}, "upto": first id not sorted, "ticks": slow ticks since}
+var _tick_index_kept: Dictionary = {}   # the last full sort: {"fires", "lit", "pots": [ids], "ageing": [EXPIRE_PHASES x {id: true}], "upto": first id not sorted, "ticks": slow ticks since}
 var _tick_lists_off: bool = false       # tests: the old walk over every item, to compare
 
 
@@ -11666,16 +11673,22 @@ func _tick_index() -> Dictionary:
 	if _tick_lists_off:
 		return {}
 
-	if _tick_index_kept.is_empty() or int(_tick_index_kept["ticks"]) >= TICK_INDEX_TICKS or int(_tick_index_kept["upto"]) > _next_id:
-		_tick_index_kept = {"fires": [], "lit": [], "pots": [], "warm": [], "ageing": {}, "upto": _next_id, "ticks": 0}
+	# More records than the last tick saw plus the ids made since: one was put in with an id not from _next_id (tests that lay a fire by hand,
+	# test_warmth, test_survival_loop; Lane B acf18bd8). It is on no list, so everything is sorted again, as _still_file files everything again.
+	var hand: bool = not _tick_index_kept.is_empty() and _items.size() > int(_tick_index_kept.get("size", 0)) + maxi(_next_id - int(_tick_index_kept["upto"]), 0)
+
+	if _tick_index_kept.is_empty() or hand or int(_tick_index_kept["ticks"]) >= TICK_INDEX_TICKS or int(_tick_index_kept["upto"]) > _next_id:
+		_tick_index_kept = {"fires": [], "lit": [], "pots": [], "warm": [], "ageing": _ageing_buckets(), "upto": _next_id, "ticks": 0}
 
 		for id in _items:
 			_sort_into(_tick_index_kept, id)
 
+		_tick_index_kept["size"] = _items.size()
 		return _tick_index_kept
 
 	_tick_index_kept["ticks"] = int(_tick_index_kept["ticks"]) + 1
 	_tick_sort_new()
+	_tick_index_kept["size"] = _items.size()
 	return _tick_index_kept
 
 
@@ -11688,6 +11701,7 @@ func _tick_sort_new() -> void:
 				_sort_into(_tick_index_kept, id)
 
 		_tick_index_kept["upto"] = _next_id
+		_tick_index_kept["size"] = _items.size()   # what the lists have seen: a record put in by hand later is caught by _tick_index
 
 
 var _litable_kind: Dictionary = {}   # structure kind -> whether it can be lit (_sort_into)
@@ -11716,13 +11730,22 @@ func _sort_into(index: Dictionary, id) -> void:
 			index["warm"].append(id)   # a smithy forge station: always heat (_lit_rows)
 
 	if not it.has("scatter") and (it.has("fire") or float(it["left"]) <= 1.0e8):
-		index["ageing"][id] = true
+		index["ageing"][int(id) % EXPIRE_PHASES][id] = true
+
+
+func _ageing_buckets() -> Array:
+	var out: Array = []
+
+	for _k in EXPIRE_PHASES:
+		out.append({})
+
+	return out
 
 
 # An item given a lifetime in place ages from this tick on. A kept pile added to or taken from stays kept (23 Nov 2026), so today only a guard.
 func _tick_ageing(id) -> void:
 	if not _tick_index_kept.is_empty() and _items.has(id) and not _items[id].has("scatter"):
-		_tick_index_kept["ageing"][id] = true
+		_tick_index_kept["ageing"][int(id) % EXPIRE_PHASES][id] = true
 
 
 # A copy, as _items.keys() was: what the part makes while it walks waits for the next part or tick, as before.
@@ -11731,7 +11754,25 @@ func _tick_list(kind: String) -> Array:
 		return _items.keys()
 
 	_tick_sort_new()
-	return (_tick_ids[kind] as Dictionary).keys() if kind == "ageing" else (_tick_ids[kind] as Array).duplicate()
+
+	if kind == "ageing":
+		var ids: Array = []
+
+		for bucket in _tick_ids["ageing"]:
+			ids.append_array((bucket as Dictionary).keys())
+
+		return ids
+
+	return (_tick_ids[kind] as Array).duplicate()
+
+
+# The ageing ids of one expire phase (id % EXPIRE_PHASES == phase), a copy; every id when no tick lists are up (tests, the old walk), as _tick_list.
+func _ageing_ids(phase: int) -> Array:
+	if _tick_ids.is_empty():
+		return _items.keys()
+
+	_tick_sort_new()
+	return (_tick_ids["ageing"][phase] as Dictionary).keys()
 
 
 func _fires(delta: float) -> void:
@@ -11849,14 +11890,19 @@ func _expire_phased(spent: float) -> void:
 # Item lifetimes run down; an item whose time is up goes, except coals and warm ash, which run on to their next stage, and a fire still holding charcoal (_fire_expire).
 # `phase`/`phases`: only the ids with id % phases == phase (_expire_phased); the default runs them all (tests, as before).
 func _expire_items(spent: float, phase: int = 0, phases: int = 1) -> void:
-	for id in _tick_list("ageing"):
+	var bucket: bool = phases == EXPIRE_PHASES and not _tick_ids.is_empty()   # the phase's own bucket, not the whole list
+
+	for id in (_ageing_ids(phase) if bucket else _tick_list("ageing")):
 		if phases > 1 and int(id) % phases != phase:
 			continue   # another quarter's turn
 
 		var it: Dictionary = _items.get(id, {})
 
 		if it.is_empty():
-			continue   # gone since the list was made
+			if bucket:
+				(_tick_ids["ageing"][phase] as Dictionary).erase(id)   # gone since the list was made: off the list until the next full sort would drop it
+
+			continue
 
 		if it.has("scatter") or float(it["left"]) > 1.0e8 or it.get("inst", {}).has("bag"):
 			continue   # a dropped bag that holds anything never despawns, so its contents are never lost (master s3.9 rule 3); empty, it ages as any item
@@ -11869,6 +11915,9 @@ func _expire_items(spent: float, phase: int = 0, phases: int = 1) -> void:
 		if float(it["left"]) <= 0.0:
 			if not _fire_expire(it):
 				_items.erase(id)
+
+				if bucket:
+					(_tick_ids["ageing"][phase] as Dictionary).erase(id)
 
 			_dirty = true
 
@@ -12850,11 +12899,14 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 
 # A scatter item some of which was taken: its key is taken (the cell does not lay it again, full) and what is left becomes an ordinary ground
 # item, kept and saved like a drop, ageing like a dropped heap.
-func _scatter_part_taken(it: Dictionary) -> void:
+func _scatter_part_taken(it: Dictionary, id: int = -1) -> void:
 	_taken[it["scatter"]] = true
 	it.erase("scatter")
 	it["left"] = PILE_LIFETIME_S
 	_dirty = true
+
+	if id >= 0:
+		_tick_ageing(id)   # it ages from now: onto its expire bucket at once, not at the next full sort (60 s)
 
 
 # `n` of the ground item `id` were picked up: it holds fewer, or is gone with its last (a natural scatter one stays gone).
@@ -12875,7 +12927,7 @@ func _take_from(id: int, n: int) -> void:
 		it["count"] = left
 
 		if it.has("scatter"):   # part of a scatter pile (a leaf pile taken a batch at a time): the rest lies as an ordinary heap, saved like a drop, and the cell never lays the pile full again
-			_scatter_part_taken(it)
+			_scatter_part_taken(it, id)
 
 		if left >= PILE_MIN and float(it["left"]) <= 1.0e8:   # a never-expiring heap stays so when some is taken
 			it["left"] = PILE_LIFETIME_S
@@ -13011,27 +13063,36 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 
 		var it: Dictionary = _items[id]
 		var at: Vector3 = it["pos"]
-		var cell: Vector2i = Vector2i(int(floor(at.x / NEAR_M)), int(floor(at.z / NEAR_M)))
 		var fc: Vector2i = Vector2i(int(floor(at.x / FINE_M)), int(floor(at.z / FINE_M)))
 
 		if it.has("fire") and fire_is_lit(int(it["fire"]["state"])):
 			lit.append([at, fire_tier_of(int(it["fire"]["state"]))])
-
-		if not grid.has(cell):
-			grid[cell] = [id]
-		else:
-			grid[cell].append(id)
 
 		if not fine.has(fc):
 			fine[fc] = [id]
 		else:
 			fine[fc].append(id)
 
+	# The NEAR_M grid from the FINE_M cells (a NEAR_M cell is 5 x 5 of them), a cell at a time: each record is filed once a sync, not twice
+	# (scan audit 29 Dec 2026, SCAN_AUDIT.md item 4: the grid part was up to 664 ms in Lane A's 7-day run).
+	var per_near: int = int(round(NEAR_M / FINE_M))
+
+	for fc in fine:
+		var cell: Vector2i = Vector2i(floori(float(fc.x) / float(per_near)), floori(float(fc.y) / float(per_near)))
+
+		if not grid.has(cell):
+			grid[cell] = (fine[fc] as Array).duplicate()
+		else:
+			(grid[cell] as Array).append_array(fine[fc])
+
 	for cell in _still_near:   # the still records, filed already: their ids first in each cell
 		grid[cell] = (_still_near[cell] as Dictionary).keys() + grid[cell] if grid.has(cell) else (_still_near[cell] as Dictionary).keys()
 
 	var t_scan: int = Time.get_ticks_usec()
 	_sync_grid = grid
+	_sync_fine = fine
+	_sync_fine_of = grid
+	_in_full_sync = true   # the site lists read these cells (_file_site_cells)
 	_sync_grid_next = _next_id
 	_sync_grid_size = _items.size()
 	_far_fire_spots = lit
@@ -13249,6 +13310,8 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 	_site_memo = null
 	_site_cells = {}
 	_site_cells_due = false
+	_site_fine = -1.0
+	_in_full_sync = false
 	var total_ms: float = float(Time.get_ticks_usec() - t_grid) / 1000.0
 	# Bog rows apart from the scan: the first sight of a 512 m field square builds it on the main thread (BogIron.field, 4,096 samples a square).
 	_sync_detail = "(%d records, %d still: grid %.0f, scan %.0f (%d looked at, %d cells skipped), bog %.1f (built %d fields in %.1f), send %.0f for %d items; %d still moved unseen)" % [_items.size(), _still_at.size(),
@@ -13364,6 +13427,9 @@ func _sync_quick(fresh: Array, near_to: Array) -> void:
 	var rec_memo: Dictionary = {}
 	_file_site_cells(true)
 
+	if is_same(_sync_fine_of, _sync_grid) and not _sync_grid.is_empty() and _items.size() <= _sync_grid_size + maxi(_next_id - _sync_grid_next, 0):
+		_site_fine = NEAR_SLACK_M   # the last full sync's cells (scan audit item 8: a site row walked every record once per need line); display counts only
+
 	for peer in _known:
 		if not _peer_pos.has(peer):
 			continue
@@ -13421,6 +13487,7 @@ func _sync_quick(fresh: Array, near_to: Array) -> void:
 
 	_site_memo = null
 	_site_cells = {}
+	_site_fine = -1.0
 
 
 # A player's record of what the full sync last found for them (_sync_world_items): "cells" fine cell -> the cell's sum when it was wholly
@@ -21951,8 +22018,19 @@ var _site_cells_due: bool = false  # a full sync is on and has not filed _site_c
 
 
 # Files every record in its SITE_CELL_M cell for a full sync's site lists (a quick sync files none: its few sites take the full walks).
+# Inside a full sync (scan audit 29 Dec 2026, SCAN_AUDIT.md item 5) the sync's own FINE_M cells, filed this same tick, are read instead:
+# no third filing of every record each second.
+var _site_fine: float = -1.0   # >= 0: _site_memo_of reads the sync's FINE_M cells, their reach widened by this many metres; < 0: _site_cells
+var _in_full_sync: bool = false
+
+
 func _file_site_cells(quick: bool) -> void:
 	_site_cells = {}
+	_site_fine = -1.0
+
+	if not quick and _in_full_sync and is_same(_sync_fine_of, _sync_grid):
+		_site_fine = 0.0   # filed this tick: where every record is now
+		return
 
 	for id in ([] if quick else _items.keys()):
 		var cell: Vector2i = Vector2i(floori(_items[id]["pos"].x / SITE_CELL_M), floori(_items[id]["pos"].z / SITE_CELL_M))
@@ -21972,7 +22050,7 @@ func _site_memo_of(peer: int) -> Dictionary:
 		_site_cells_due = false
 		_file_site_cells(false)   # the first site's list this full sync (lag: the sync walked every record for this each second, sites or not)
 
-	if _site_cells.is_empty():
+	if _site_cells.is_empty() and _site_fine < 0.0:
 		return {"reach": reach_x, "boxes": _craft_boxes(peer, reach_x), "ground": null, "hand": {}}
 
 	var here: Vector3 = _peer_pos[peer]
@@ -21982,15 +22060,30 @@ func _site_memo_of(peer: int) -> Dictionary:
 	var r: float = maxf(maxf(CraftStock.LOOSE_STOCK_M, CraftStock.CRAFT_REACH_M), BUILD_STOCK_M) * reach_x
 	var lo: Vector2i = Vector2i(floori((here.x - r) / SITE_CELL_M), floori((here.z - r) / SITE_CELL_M))
 	var hi: Vector2i = Vector2i(floori((here.x + r) / SITE_CELL_M), floori((here.z + r) / SITE_CELL_M))
+	var ids: Array = []
 
-	for cx in range(lo.x, hi.x + 1):
-		for cz in range(lo.y, hi.y + 1):
-			for sid in _site_cells.get(Vector2i(cx, cz), []):
-				_stock_note(stock, sid, here, key, reach_x)
-				var g: Dictionary = _items[sid]
+	if _site_fine >= 0.0:
+		ids = _fine_cells_near(here, r + _site_fine)
 
-				if not g.has("struct") and not g.has("fire") and not g.has("tree") and not g.has("inst") and _keeper(g) == "" and (g["pos"] as Vector3).distance_to(here) <= BUILD_STOCK_M * reach_x:
-					ground.append([int(g.get("number", 0)), int(g["count"])])   # as _ground_count counts
+		for id in range(_sync_grid_next, _next_id):
+			ids.append(id)   # made since the cells were filed
+	else:
+		for cx in range(lo.x, hi.x + 1):
+			for cz in range(lo.y, hi.y + 1):
+				ids.append_array(_site_cells.get(Vector2i(cx, cz), []))
+
+	var once: Dictionary = {}
+
+	for sid in ids:
+		if not _items.has(sid) or once.has(sid):
+			continue   # gone since it was filed (a still cell drops one at its check); an id is counted once
+
+		once[sid] = true
+		_stock_note(stock, sid, here, key, reach_x)
+		var g: Dictionary = _items[sid]
+
+		if not g.has("struct") and not g.has("fire") and not g.has("tree") and not g.has("inst") and _keeper(g) == "" and (g["pos"] as Vector3).distance_to(here) <= BUILD_STOCK_M * reach_x:
+			ground.append([int(g.get("number", 0)), int(g["count"])])   # as _ground_count counts
 
 	(stock["boxes"] as Array).sort_custom(func(a, b): return [a[3], float(a[2])] < [b[3], float(b[2])])
 	return {"reach": reach_x, "boxes": stock["boxes"], "ground": ground, "hand": {}}
@@ -22119,7 +22212,7 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 					g["count"] = int(g["count"]) - from_ground
 
 					if g.has("scatter"):
-						_scatter_part_taken(g)
+						_scatter_part_taken(g, int(src[1]))
 
 		if put > 0:
 			have[str(need[0])] = int(have.get(str(need[0]), 0)) + put
@@ -25338,7 +25431,10 @@ func _bed_of(peer: int) -> int:
 	var best_d: float = INF
 	var inn_bed: bool = false
 
-	for id in _items:
+	for id in _ids_near(here, reach + FLOOR_ROWS_REACH_M):   # scan audit item 7: the bed under a lying player is within its reach or under its feet, not a walk of every record
+		if not _items.has(id):
+			continue
+
 		var it: Dictionary = _items[id]
 
 		if not it.has("struct") or not _is_bed_kind(str(it["struct"].get("kind", ""))):
@@ -25606,16 +25702,44 @@ func animal_passed(animal_id: int, sp: String, from: Vector3, to: Vector3) -> vo
 
 
 # World ids that may lie within r (flat) of a point, for the animals' searches (finding 8, docs/ai-team/audits/2026-11-18_oversized_reactions_audit.md):
-# the last world sync's NEAR_M cells that the circle touches, plus every id made since that sync; every id when no sync has filed a grid yet.
+# the last world sync's cells that the circle touches, plus every id made since that sync; every id when no sync has filed a grid yet.
 # The caller checks each id is still there and how far it is.
+# Scan audit 29 Dec 2026 (/mnt/project-files/lane2/perf/SCAN_AUDIT.md item 3): a NEAR_M (100 m) cell holds most of a town, so a 2 m look
+# returned thousands of ids for every crew step. A reach up to NEAR_FINE_MAX_M reads the FINE_M (20 m) cells instead, widened by NEAR_SLACK_M:
+# a record that is not still is filed where it was at the last sync (at most SYNC_EVERY_S old), and a cart or a rolling log may have moved since.
+const NEAR_FINE_MAX_M := 40.0
+const NEAR_SLACK_M := 10.0
+var near_fine: bool = true   # tests: false reads the NEAR_M cells, as before, to compare
+
+
 func _ids_near(centre: Vector3, r: float) -> Array:
 	if _sync_grid.is_empty() or _items.size() > _sync_grid_size + maxi(_next_id - _sync_grid_next, 0):
 		return _items.keys()   # a record put in without an id from _next_id (test_farming's pot 920006): read them all
 
-	var out: Array = _cells_near(centre, r)
+	var fine: bool = near_fine and r <= NEAR_FINE_MAX_M and is_same(_sync_fine_of, _sync_grid)   # a grid filed by hand (tests) has no fine cells
+	var out: Array = _fine_cells_near(centre, r + NEAR_SLACK_M) if fine else _cells_near(centre, r)
 
 	for id in range(_sync_grid_next, _next_id):
 		out.append(id)
+
+	return out
+
+
+# The ids in the FINE_M cells a box of half side `reach` round a point touches: the still records as filed now, the others as the last sync filed them.
+func _fine_cells_near(here: Vector3, reach: float) -> Array:
+	var lo: Vector2i = Vector2i(int(floor((here.x - reach) / FINE_M)), int(floor((here.z - reach) / FINE_M)))
+	var hi: Vector2i = Vector2i(int(floor((here.x + reach) / FINE_M)), int(floor((here.z + reach) / FINE_M)))
+	var out: Array = []
+
+	for cx in range(lo.x, hi.x + 1):
+		for cz in range(lo.y, hi.y + 1):
+			var fc: Vector2i = Vector2i(cx, cz)
+
+			if _still_fine.has(fc):
+				out.append_array((_still_fine[fc] as Dictionary).keys())
+
+			if _sync_fine.has(fc):
+				out.append_array(_sync_fine[fc])
 
 	return out
 
@@ -30158,9 +30282,15 @@ func serving_station(peer: int, station: String, level: int = 1, far_m: float = 
 	var here: Vector3 = _peer_pos[peer]
 	var best: int = -1
 	var best_d: float = INF
+	# Scan audit 29 Dec 2026 (SCAN_AUDIT.md item 1): the craft tick asks this 4 times a second for every player with a station recipe queued,
+	# and it walked every world record (twice for a campfire recipe). The records near enough to serve are those within the widest station reach.
+	var near: Array = _ids_near(here, maxf(maxf(_widest_reach_m() + 1.0, FIRE_USE_M + 1.0), far_m))
 
 	if station == "campfire":   # dishes are cooked at a lit campfire (data/items/dishes.json); a clay hearth or an oven beside you cooks them too ("also" in structures.json)
-		for id in _items:
+		for id in near:
+			if not _items.has(id):
+				continue
+
 			var fire_item: Dictionary = _items[id]
 			var d: float = here.distance_to(fire_item["pos"])
 
@@ -30168,7 +30298,10 @@ func serving_station(peer: int, station: String, level: int = 1, far_m: float = 
 				best = int(id)
 				best_d = d
 
-	for id in _items:
+	for id in near:
+		if not _items.has(id):
+			continue
+
 		var it: Dictionary = _items[id]
 
 		if not it.has("struct") or it["struct"].has("site") or it["struct"].has("tribe"):   # a blueprint site is not built yet: it serves as nothing (docs/BLUEPRINT_SITES.md); a goblin camp's rack is theirs
@@ -30185,6 +30318,20 @@ func serving_station(peer: int, station: String, level: int = 1, far_m: float = 
 			best_d = d
 
 	return best
+
+
+var _widest_reach: float = -1.0
+
+
+# The widest reach_m of any structure kind (structures.json; 3 m when a kind gives none), worked out once.
+func _widest_reach_m() -> float:
+	if _widest_reach < 0.0:
+		_widest_reach = 3.0
+
+		for kind in _structures:
+			_widest_reach = maxf(_widest_reach, float((_structures[kind] as Dictionary).get("reach_m", 3.0)))
+
+	return _widest_reach
 
 
 # Whether this standing station (not a fire) can work a craft of this station and level now, wherever the crafter is.
@@ -36551,8 +36698,8 @@ func _comfort_name(id: String) -> String:
 
 
 func _comfort_lit_fire_near(pos: Vector3, radius: float) -> bool:
-	for id in _items:
-		if _items[id].has("fire") and fire_is_lit(int(_items[id]["fire"]["state"])) and _items[id]["pos"].distance_to(pos) <= radius:
+	for id in _ids_near(pos, radius):   # scan audit item 9
+		if _items.has(id) and _items[id].has("fire") and fire_is_lit(int(_items[id]["fire"]["state"])) and _items[id]["pos"].distance_to(pos) <= radius:
 			return true
 
 	return false
