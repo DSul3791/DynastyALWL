@@ -862,6 +862,7 @@ func _grow_staff(t: Dictionary) -> void:
 				and _claimable(t, job) and not _waits_for_roads(t, job) and not bool(job.get("early", false)):   # early: the early mining crew stays at early_mining.miners
 			free[job_role] = int(free[job_role]) + 1
 
+	free["worker_short"] = int(t.get("hands_short", 0))   # the hands the building crews, pad, softwood and own jobs wanted past Mountain Rd's road_min (BuildOrder.pick_crews; Lane A 4a0f89ca: 7 workers, hall lot and handcart no hand d2-d7, funds 3405)
 	var was: Dictionary = t.get("free_orders", {})
 	t["free_orders"] = free
 
@@ -872,7 +873,7 @@ func _grow_staff(t: Dictionary) -> void:
 	for role in free:
 		var rows: Array = _rows_of(role)
 
-		if rows.is_empty() or not _has_role(t, role) or mini(int(free[role]), int(was.get(role, 0))) - (_role_count(t, role) - hire.hired_count(t, role)) < int(gc.get("backlog", 3)):   # G14: a hired worker takes no town order
+		if rows.is_empty() or not _has_role(t, role) or (mini(int(free[role]), int(was.get(role, 0))) - (_role_count(t, role) - hire.hired_count(t, role)) < int(gc.get("backlog", 3)) and (role != "worker" or mini(int(free["worker_short"]), int(was.get("worker_short", 0))) < int(gc.get("short_hands", 3)))):   # G14: a hired worker takes no town order; or growth.short_hands crew hands short two pay days
 			continue   # orders beyond the hands (gate review #2798: off shift no order is held, so "nobody holds it" counted them all). The first miners come with the mining stage (_hire_next)
 
 		if role == "miner" and t.has("miners_build"):
@@ -9654,7 +9655,7 @@ func _take_order(rec: Dictionary) -> Dictionary:
 			if str(rec.get("role", "")) == "worker" and not (job["workers"] as Array).has(id) and not _broke_crew(rec) and (_camp_wants_hand(t) or _holds_camp(t, id)):
 				continue   # the camp (or the fire's fuel) wants a worker first, or he holds it already: he keeps that (Lane A 21 Dec 2026)
 
-			if str(rec.get("role", "")) in (cfg.get("startup", {}).get("roles", ["worker"]) as Array) and _claimable(t, job):
+			if str(rec.get("role", "")) in (cfg.get("startup", {}).get("roles", ["worker"]) as Array) and _claimable(t, job) and not rec.has("camp_at"):   # a far-front camp hand goes to his front, not the town fire (G1, MOUNTAIN_RD_SPEED: about 2 h a day lost)
 				if not (job["workers"] as Array).has(id):
 					(job["workers"] as Array).append(id)
 

@@ -1202,6 +1202,16 @@ func _test_front_camp() -> void:
 	rec["camp_at"] = [400.0, 0.0]
 	town._stop_orders(t)
 	check(not rec.has("camp_at"), "a front near the town: no camp")
+	var ftools: Dictionary = {"id": "fc_tools", "kind": "tools", "state": "open", "workers": [], "after": [], "prio": -10, "picks_made": 0}
+	t["jobs"].push_front(ftools)
+	clock = 101.0 * DAY + 7.0 * 3600.0
+	var near_pick: Dictionary = town._take_order(rec)
+	ftools["workers"] = []
+	ftools["state"] = "open"
+	rec["camp_at"] = [400.0, 0.0]
+	var camp_pick: Dictionary = town._take_order(rec)
+	check(str(near_pick.get("id", "")) == "fc_tools" and str(camp_pick.get("id", "")) != "fc_tools" and not (ftools["workers"] as Array).has("fc_w"),
+		"the morning tools order: a town hand takes it, a far-front camp hand does not walk to the fire (G1: about 2 h a day) (%s, %s)" % [str(near_pick.get("id", "")), str(camp_pick.get("id", ""))])
 
 # The test mine (--dev-town-mine, Lane A #2768 adit run): the nearest find that Pax cannot lay out gives way to the next one.
 func _test_dev_mine_next() -> void:
@@ -1263,6 +1273,19 @@ func _test_staff_growth() -> void:
 	t["works"] = []
 	town._grow_staff(t)
 	check((t["staff"] as Array).size() == before + 1, "no free bed: no hire")
+	town.cfg["camp"]["beds"] = (t["staff"] as Array).size() + 5
+	t["jobs"] = []   # no free order at all: only the crews' short hands (BuildOrder.pick_crews)
+	t.erase("free_orders")
+	t["hands_short"] = int(town.cfg["growth"].get("short_hands", 3))
+	town._grow_staff(t)
+	check((t["staff"] as Array).size() == before + 1, "crews short of hands one pay day: no hire yet")
+	town._grow_staff(t)
+	check((t["staff"] as Array).size() == before + 2 and str(t["log"].back()).contains("worker orders waited"),
+		"crews short_hands hands short two pay days: Tom hires a worker though no free order shows (Lane A 4a0f89ca: hall lot and handcart no hand d2-d7, funds 3405) (%s)" % str(t["log"].back()))
+	t["hands_short"] = int(town.cfg["growth"].get("short_hands", 3)) - 1
+	town._grow_staff(t)
+	town._grow_staff(t)
+	check((t["staff"] as Array).size() == before + 2, "fewer than short_hands short: no more hires")
 
 
 # Houses (Dave 20 Dec 2026: once the inn is full, houses by seniority; couples share a home; a town mortgage less a day than an inn night).
@@ -7214,6 +7237,8 @@ func _test_build_crews() -> void:
 	var m2road: int = ceili(5.0 * float(town.cfg.get("build_crews", {}).get("road_share", 0.5)))
 	check(int(m2pad.get("crew_n", -1)) == 0 and bool(m2pad.get("budget_hold", false)) and int(m2saw.get("crew_n", 0)) == 1 and not m2hall.has("crew_now"),
 		"Mountain Rd open, 5 workers: the one hand past road_min goes to the sawmill; the smithy pad waits (coordinator 28 Dec 2026: the sawmill matters more for the hall; Lane A 7873c876) (%s, %s)" % [str(m2pad), str(m2saw)])
+	check(int(m2.get("hands_short", 0)) == int(town.cfg["works"]["blacksmith"].get("pad_crew", 1)) + int(town.cfg["build_crews"].get("crew", 2)) - 1,
+		"the pad's pad_crew and the sawmill crew's missing hand count as hands short: Tom hires for them (Lane A 4a0f89ca) (%d)" % int(m2.get("hands_short", 0)))
 	var m2haul: Dictionary = {"id": "m2_haul1", "kind": "haul", "prio": 403, "state": "open", "after": [], "workers": []}
 	m2["jobs"].append(m2haul)
 	m2.erase("crews_at")

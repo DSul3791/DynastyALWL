@@ -286,6 +286,7 @@ static func pick_crews(town, t: Dictionary) -> void:
 	var budget: int = hands - ceili(float(hands) * share) if town._road_stage(t) == "mountain" else 999   # the road crew stays on Mountain Rd (Lane A 5b93b701: 6 workers, crews of 4 and 2, the road stood d3-d7)
 
 	var pads: int = 0
+	var short: int = 0   # hands the work below wanted and did not get (t.hands_short: Tom hires for it, ServerTown._grow_staff)
 	var spare: int = hands - mini(int(bc.get("road_min", 3)), hands) if budget < 999 else 999   # Mountain Rd keeps road_min hands whatever the "at least 1" rules below add (Lane A 37bcd57a: pad, softwood, first crew and own crews left it 0-2)
 	var saw_seat: int = 1 if spare < 999 and spare >= 1 and cands.slice(0, n).any(func(j): return works_of(t, j) == "sawmill") else 0   # the sawmill's first hand before the pad's (coordinator 28 Dec 2026: 5 workers, the pad took the only spare hand)
 	spare -= saw_seat
@@ -294,6 +295,7 @@ static func pick_crews(town, t: Dictionary) -> void:
 		if j.has("pad_of") and str(j.get("state", "")) != "done" and not town._waits_for_roads(t, j):
 			j["crew_n"] = mini(clampi(budget, 1, int(town.cfg.get("works", {}).get(str(j["pad_of"]), {}).get("pad_crew", 1))), spare)
 			j["budget_hold"] = int(j["crew_n"]) <= 0   # server_town _waits_for_roads
+			short += maxi(int(town.cfg.get("works", {}).get(str(j["pad_of"]), {}).get("pad_crew", 1)) - int(j["crew_n"]), 0)
 			spare -= int(j["crew_n"])
 			budget -= int(j["crew_n"])
 			pads += int(j["crew_n"])
@@ -311,6 +313,7 @@ static func pick_crews(town, t: Dictionary) -> void:
 		if bool(j.get("softwood", false)) and str(j.get("state", "")) != "done" and budget < 999:
 			if spare <= 0:
 				j["budget_hold"] = true
+				short += 1
 				continue
 
 			spare -= 1
@@ -325,6 +328,7 @@ static func pick_crews(town, t: Dictionary) -> void:
 				pads += 1
 			else:
 				j["budget_hold"] = true   # server_town _waits_for_roads
+				short += 1
 
 	for j in bridges:
 		j["crew_now"] = true
@@ -333,6 +337,7 @@ static func pick_crews(town, t: Dictionary) -> void:
 	for j in own:   # the small jobs' own hands, before the building crews, inside the road's spare
 		spare += int(seats.get(str(j["id"]), 0))   # its held seat back into the spare: taken first below
 		var own_n: int = mini(int(bc["own_crew"][works_of(t, j)]), spare)
+		short += int(bc["own_crew"][works_of(t, j)]) - maxi(own_n, 0)
 
 		if own_n > 0:
 			spare -= own_n
@@ -360,14 +365,20 @@ static func pick_crews(town, t: Dictionary) -> void:
 			take = mini(take, int(bc.get("hall_crew_after_saw", 4)))
 
 		take = mini(take, spare)
+		short += (mini(size, int(bc.get("hall_crew_after_saw", 4))) if saw_up and not hall.is_empty() and j == hall[0] else size) - maxi(take, 0)
 
 		if take <= 0:
+			for r in cands.slice(cands.find(j) + 1, n):   # the crews after it get no hand either
+				short += lot_size if str(r.get("kind", "")) in ["lot", "yard"] else int(bc.get("crew", 2))
+
 			break
 
 		budget -= take
 		spare -= take
 		j["crew_now"] = true
 		j["crew_n"] = take
+
+	t["hands_short"] = short if town._road_stage(t) == "mountain" else 0   # Mountain Rd's stage only (the road keeps road_min); 0 when every crew got its hands
 
 
 # The morning crew also gathers what the log sleigh still waits for (hauling.sleigh_goods; Lane A 777b1b02: "the log sleigh waits for twine"
