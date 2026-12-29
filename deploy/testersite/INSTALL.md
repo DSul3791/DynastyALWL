@@ -85,7 +85,7 @@ After the sign-in change (5 Dec 2026), check this first: open https://hannibalsh
   Halifax (first week ends 8 Dec). Admins (`ADMINS`, default HannibalSpecter) still file to GitHub but never count or show. Tuesday
   review: `sudo docker exec dynasty-reports python /app/reports.py week` lists every entry of the week with its id and issue link;
   take out a repeat, junk or fake one with `... reports.py remove <id>` and run `week` again for the final shares. Contest wording:
-  `site/js/contest.js`. Balances (CAD, kept by the service): after the review, `... reports.py tally <Tuesday's date, YYYY-MM-DD>` splits
+  `site/js/contest.js`. Balances (CAD, kept by the service): the timer below runs it at 10 PM; by hand, `... reports.py tally <Tuesday's date, YYYY-MM-DD>` splits
   the $35 CAD by share and adds it to each balance, once per week; `... reports.py payout <login> <CAD>` records a payout;
   `... reports.py balances` lists them. Each player sees only their own "Balance" by their name (USD players and the rate:
   `USD_PLAYERS`, `CAD_PER_USD` in reports.py).

@@ -6,9 +6,10 @@
 #   sudo bash contest_timer.sh            installs the timer and shows when it runs next
 #   sudo bash contest_timer.sh check      shows which week a run now would close (lists that week; pays nothing)
 #   sudo bash contest_timer.sh run        what the timer runs: week, tally, balances for the last closed week, into contest_tally.log
+#   sudo bash contest_timer.sh run YYYY-MM-DD   the same for an older week (its Tuesday), after a failed or missed run
 #
 # The week: the last Tuesday on or before (Halifax now - 22 h). At Tuesday 22:00:30 that is today; after a missed run (server off),
-# systemd runs it at the next start (Persistent=true) and it still picks the week that closed. reports.py `tally` refuses a week that
+# systemd runs it at the next start (Persistent=true) and it still picks the newest week that closed (an older one: run <date>). reports.py `tally` refuses a week that
 # has not closed and never pays a week twice, so a second run is harmless.
 set -euo pipefail
 
@@ -50,17 +51,17 @@ case "${1:-install}" in
     reports week "$D"
     ;;
   run)
-    D="$(week_date)"
+    D="${2:-$(week_date)}"
     {
       echo "===== $(date -u +%FT%TZ) weekly contest close, week ending Tuesday $D 10 PM Halifax"
       if ! wait_for_service; then
-        echo "STOPPED: container $CONTAINER is not running. Run by hand later: sudo bash $HERE/contest_timer.sh run"
+        echo "STOPPED: container $CONTAINER is not running. Run by hand later: sudo bash $HERE/contest_timer.sh run $D"
         exit 1
       fi
       echo "--- week $D"
       reports week "$D"
       echo "--- tally $D"
-      reports tally "$D"
+      reports tally "$D" || { echo "STOPPED: tally failed. Run by hand later: sudo bash $HERE/contest_timer.sh run $D"; exit 1; }
       echo "--- balances"
       reports balances
       echo
@@ -105,6 +106,7 @@ EOF
     echo "Results go to $LOG"
     echo "See it:   sudo tail -40 $LOG"
     echo "Run now:  sudo bash $HERE/contest_timer.sh run     (a week already paid is never paid twice)"
+    echo "Installed on a Tuesday after 10 PM? The first timer run is next week: run the line above once for this week."
     echo "Stop it:  sudo systemctl disable --now $NAME.timer"
     ;;
   *)
