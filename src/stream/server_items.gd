@@ -303,6 +303,8 @@ var _wide_piles: Dictionary = {}    # id -> true: rock piles wider than WIDE_PIL
 var _wide_piles_built: bool = false # false until the first drop files the piles a load or reset brought in
 const WIDE_PILE_M := 0.5            # a rock pile wider than this (about 270 stones) is kept in _wide_piles; a smaller one is found by its grid cell
 var _sync_grid: Dictionary = {}     # the last world sync's NEAR_M grid, cell -> [world ids] (at most SYNC_EVERY_S old); the hammer list's stock polls read it
+var _sync_fine: Dictionary = {}     # the same sync's FINE_M cells of the records not still, cell -> [world ids]; with _still_fine (kept live) they answer _ids_near for a small reach (scan audit 29 Dec 2026)
+var _sync_fine_of: Dictionary = {}  # the NEAR_M grid _sync_fine was filed with (the same sync)
 var _sync_grid_next: int = 0        # _next_id when that grid was filed: ids from here on came since and are not in it
 var _sync_grid_size: int = 0        # _items.size() then: more records now than that and the new ids means one came in another way (a test, a tool)
 var _stock_sig: Dictionary = {}     # peer -> hash of the last craft stock sent (a hammer poll that would send the same is skipped)
@@ -4060,6 +4062,7 @@ func reset_world() -> int:
 	_bed_cache.clear()
 	_sync_grid = {}
 	_still_valid = false   # every record filed again at the next full sync
+	_sync_fine = {}
 	_wide_piles.clear()
 	_wide_piles_built = false
 
@@ -13032,6 +13035,8 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 
 	var t_scan: int = Time.get_ticks_usec()
 	_sync_grid = grid
+	_sync_fine = fine
+	_sync_fine_of = grid
 	_sync_grid_next = _next_id
 	_sync_grid_size = _items.size()
 	_far_fire_spots = lit
@@ -25606,16 +25611,44 @@ func animal_passed(animal_id: int, sp: String, from: Vector3, to: Vector3) -> vo
 
 
 # World ids that may lie within r (flat) of a point, for the animals' searches (finding 8, docs/ai-team/audits/2026-11-18_oversized_reactions_audit.md):
-# the last world sync's NEAR_M cells that the circle touches, plus every id made since that sync; every id when no sync has filed a grid yet.
+# the last world sync's cells that the circle touches, plus every id made since that sync; every id when no sync has filed a grid yet.
 # The caller checks each id is still there and how far it is.
+# Scan audit 29 Dec 2026 (/mnt/project-files/lane2/perf/SCAN_AUDIT.md item 3): a NEAR_M (100 m) cell holds most of a town, so a 2 m look
+# returned thousands of ids for every crew step. A reach up to NEAR_FINE_MAX_M reads the FINE_M (20 m) cells instead, widened by NEAR_SLACK_M:
+# a record that is not still is filed where it was at the last sync (at most SYNC_EVERY_S old), and a cart or a rolling log may have moved since.
+const NEAR_FINE_MAX_M := 40.0
+const NEAR_SLACK_M := 10.0
+var near_fine: bool = true   # tests: false reads the NEAR_M cells, as before, to compare
+
+
 func _ids_near(centre: Vector3, r: float) -> Array:
 	if _sync_grid.is_empty() or _items.size() > _sync_grid_size + maxi(_next_id - _sync_grid_next, 0):
 		return _items.keys()   # a record put in without an id from _next_id (test_farming's pot 920006): read them all
 
-	var out: Array = _cells_near(centre, r)
+	var fine: bool = near_fine and r <= NEAR_FINE_MAX_M and is_same(_sync_fine_of, _sync_grid)   # a grid filed by hand (tests) has no fine cells
+	var out: Array = _fine_cells_near(centre, r + NEAR_SLACK_M) if fine else _cells_near(centre, r)
 
 	for id in range(_sync_grid_next, _next_id):
 		out.append(id)
+
+	return out
+
+
+# The ids in the FINE_M cells a box of half side `reach` round a point touches: the still records as filed now, the others as the last sync filed them.
+func _fine_cells_near(here: Vector3, reach: float) -> Array:
+	var lo: Vector2i = Vector2i(int(floor((here.x - reach) / FINE_M)), int(floor((here.z - reach) / FINE_M)))
+	var hi: Vector2i = Vector2i(int(floor((here.x + reach) / FINE_M)), int(floor((here.z + reach) / FINE_M)))
+	var out: Array = []
+
+	for cx in range(lo.x, hi.x + 1):
+		for cz in range(lo.y, hi.y + 1):
+			var fc: Vector2i = Vector2i(cx, cz)
+
+			if _still_fine.has(fc):
+				out.append_array((_still_fine[fc] as Dictionary).keys())
+
+			if _sync_fine.has(fc):
+				out.append_array(_sync_fine[fc])
 
 	return out
 
