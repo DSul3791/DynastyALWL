@@ -274,7 +274,8 @@ func _init() -> void:
 	check(is_equal_approx(Run.load_kg(town, ojob), 70.0), "his 70 kg count in the wagon's load")
 	t["wagon"]["pos"] = [300.0, 0.0, 0.0]
 	o = {"goal": Vector3(505, 0, 5), "mps": 1.6}
-	Run.ride(town, t, mr, {"pos": Vector3(299, 0, 0)}, o)
+	# his seat: 1 m beside the wagon (seat_m), the first seat on the +x side
+	Run.ride(town, t, mr, {"pos": Vector3(301, 0, 0)}, o)
 	check(mr.has("ride") and not o.has("goal"), "on his seat on the way: he rides on")
 	t["wagon"]["pos"] = [490.0, 0.0, 0.0]
 	o = {"goal": Vector3(505, 0, 5), "mps": 1.6}
