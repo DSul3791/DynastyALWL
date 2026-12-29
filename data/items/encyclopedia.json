@@ -902,7 +902,7 @@
 		"honeycomb": {
 			"name": "Honeycomb",
 			"kind": "food",
-			"description": "A slab of wax comb full of honey, from a wild hive. Eat it, crush it for Honey, or start a Homemade beehive with it.",
+			"description": "Wax comb full of honey from a wild hive. Eat it, crush it for Honey, or start a Homemade beehive.",
 			"how_to_get": [
 				"Taken with a wild hive calmed by a lit Bee smoker (3), or broken from a felled hive tree (1)"
 			],

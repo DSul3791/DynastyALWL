@@ -693,7 +693,7 @@
 			]
 		},
 		"crush_honeycomb": {"number": 860, "name": "Crush honeycomb", "category": "Food and drink", "needs": [["honeycomb", 1]], "gives": ["honey", 1], "also": ["beeswax", 1], "craft_s": 3.0, "known": true, "station": "food_preparation_table", "note": "Dave 29 Dec 2026 (QA #224, R-FOOD-ONE-HONEY; plan /mnt/project-files/lane2/honey/HIVE_PLAN.md): comb is honey in wax; crushed and strained it gives the Honey and the wax."},
-		"open_wild_beehive": {"number": 861, "name": "Open a wild beehive", "category": "Food and drink", "needs": [["wild_beehive", 1]], "gives": ["queen_bee", 1], "also": ["honeycomb", 3], "craft_s": 2.0, "known": true, "note": "Dave 29 Dec 2026 (QA #224, R-FOOD-ONE-HONEY; plan /mnt/project-files/lane2/honey/HIVE_PLAN.md): a Wild beehive taken before 29 Dec (or by an old route) opens into what a smoked wild hive gives now."},
+		"open_wild_beehive": {"number": 861, "name": "Open a wild beehive", "category": "Materials", "needs": [["wild_beehive", 1]], "gives": ["queen_bee", 1], "also": ["honeycomb", 3], "craft_s": 2.0, "known": true, "note": "Dave 29 Dec 2026 (QA #224, R-FOOD-ONE-HONEY; plan /mnt/project-files/lane2/honey/HIVE_PLAN.md): a Wild beehive taken before 29 Dec (or by an old route) opens into what a smoked wild hive gives now."},
 		"energy_bar": {"number": 31, "name": "Nut cake", "category": "Food and drink", "needs": [["nuts", 3], ["honey", 1]], "gives": ["energy_bar", 2], "craft_s": 6.0, "known": true, "station": "food_preparation_table"},
 		"herbal_tea": {
 			"number": 32,
