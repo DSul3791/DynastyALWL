@@ -86,54 +86,44 @@ func _init() -> void:
 	check(Run.at_halt(town, t, Vector2(-294, 300)), "by the built sawmill (the mill run's stand): a halt")
 	t.erase("sawmill")
 
-	# 3. The leg rule.
-	clock = 200.0 * DAY + 17.0 * H   # 1 game hour of shift left (3,600 game s)
+	# 3. Dave 29 Dec 2026: a carter never ends his shift before his last load is in town; on the road he keeps going home (no night halts).
+	var home_spot: Vector2 = town._yard_unload_spot(t["yard"])
+	clock = 200.0 * DAY + 17.0 * H
 	var job: Dictionary = {"cargo": {}}
-	var r: Dictionary = Run.drive(town, t, job, Vector3(0, 0, 0), Vector2(300, 0))
-	check(not r.has("wait") and is_equal_approx(float(r.get("mps", 0.0)), 2.8), "an empty 300 m leg at 17 h (390 m road / 2.8 x 24 = 3,343 game s): it starts (%s)" % str(r))
+	var r: Dictionary = Run.drive(town, t, job, Vector3(0, 0, 0), Vector2(400, 0))
+	check(not r.has("wait") and not r.has("to") and is_equal_approx(float(r.get("mps", 0.0)), 2.8), "an empty 400 m leg at 17 h: it starts, no night halt (%s)" % str(r))
+	check(not Run.after_shift(town, t), "17 h: on shift")
+	clock = 200.0 * DAY + 18.5 * H
+	check(Run.after_shift(town, t), "18.5 h: the shift (7-18) is over")
+	job = {"cargo": {"12": 100}}
+	r = Run.drive(town, t, job, Vector3(300, 0, 0), Vector2(500, 0))
+	check(bool(job.get("full", false)) and r.get("to", Vector2.INF) == home_spot, "after the shift with goods on board: home as a full load, to the yard (%s)" % str(r))
+	job = {"cargo": {"12": 200}, "full": true}
+	r = Run.drive(town, t, job, Vector3(500, 0, 0), home_spot)
+	check(not r.has("wait") and not r.has("to") and is_equal_approx(float(r.get("mps", 0.0)), 1.68), "a full load home past the shift's end: it keeps going at 1.68 m/s")
 	job = {"cargo": {}}
-	r = Run.drive(town, t, job, Vector3(0, 0, 0), Vector2(400, 0))
-	check(bool(r.get("wait", false)) and job.has("leg_held"), "an empty 400 m leg at 17 h (4,457 game s): the wagon stays in the yard")
-	var logs: int = (t["log"] as Array).size()
-	Run.drive(town, t, job, Vector3(0, 0, 0), Vector2(400, 0))
-	check((t["log"] as Array).size() == logs, "said once, not every step")
-	job = {"cargo": {"12": 200}}
-	check(bool(Run.drive(town, t, job, Vector3(500, 0, 0), Vector2(200, 0)).get("wait", false)), "a full 300 m leg from a loop at 17 h (5,571 game s): the wagon stays the night in the loop")
-	job = {"cargo": {}}
-	check(not Run.drive(town, t, job, Vector3(200, 0, 0), Vector2(800, 0)).has("wait"), "a leg started away from a halt (a restart mid-road): it goes on")
-	job = {"cargo": {}}
-	Run.drive(town, t, job, Vector3(0, 0, 0), Vector2(300, 0))
-	clock = 200.0 * DAY + 17.9 * H
-	check(not Run.drive(town, t, job, Vector3(30, 0, 0), Vector2(300, 0)).has("wait"), "a leg once started is not stopped (still in the yard's edge at 17.9 h)")
+	r = Run.drive(town, t, job, Vector3(300, 0, 0), Vector2(500, 0))
+	check(r.get("to", Vector2.INF) == home_spot and not job.has("full"), "empty on its way out after the shift: straight home")
+	job = {"cargo": {}, "mill": "out"}
+	r = Run.drive(town, t, job, Vector3(300, 0, 0), Vector2(500, 0))
+	check(not job.has("mill") and r.get("to", Vector2.INF) == home_spot, "a mill trip out with no lumber yet: it turns back")
+	job = {"cargo": {}, "supplies": {"job": "x", "item": "lumber", "n": 50}}
+	check(not Run.drive(town, t, job, Vector3(100, 0, 0), Vector2(200, 0)).has("to"), "a supplies load for a build site: delivered first")
+	var oj: Dictionary = {"id": "wr_ot", "kind": "wagon", "state": "working", "workers": ["wr_c"], "after": [], "cargo": {}}
+	t["jobs"].append(oj)
+	t["wagon"] = {"pos": [300.0, 0.0, 0.0]}
+	check(Run.overtime(town, t, {"id": "wr_c"}), "the carter's wagon on the road past the shift: he stays on (overtime)")
+	t["wagon"]["pos"] = [5.0, 0.0, 0.0]
+	check(not Run.overtime(town, t, {"id": "wr_c"}), "the wagon home in the yard and empty: his shift ends")
+	oj["cargo"] = {"12": 10}
+	check(Run.overtime(town, t, {"id": "wr_c"}), "in the yard with a load not unloaded yet: he stays on")
+	check(not Run.overtime(town, t, {"id": "wr_x"}), "a worker who holds no wagon order: no overtime")
+	t["jobs"].erase(oj)
+	t.erase("wagon")
 	clock = 200.0 * DAY + 8.0 * H
 	job = {"cargo": {"12": 200}}
-	check(not Run.drive(town, t, job, Vector3(500, 0, 0), Vector2(0, 0)).has("wait") and is_equal_approx(float(job.get("pace", 0.0)), 1.68), "the morning: the full 500 m leg home starts, at 1.68 m/s")
-
-	# 3b. Part legs (L2b): as far as the halt it reaches tonight, nearest the leg's end.
-	t["drops"].append({"id": 3, "x": 250.0, "z": 0.0, "r": 12.0})
-	t["jobs"].append({"id": "wr_drop3", "kind": "drop", "state": "done", "workers": [], "after": []})
-	clock = 200.0 * DAY + 17.0 * H
-	job = {"cargo": {}}
-	r = Run.drive(town, t, job, Vector3(0, 0, 0), Vector2(800, 0))
-	check(not r.has("wait") and r.get("to", Vector2.INF) == Vector2(250, 0) and job.get("leg_via", []) == [250.0, 0.0], "an 800 m leg at 17 h: tonight only to the loop at 250 m (reached in 2,786 game s; the loop at 500 m is too far) (%s)" % str(r))
-	r = Run.drive(town, t, job, Vector3(100, 0, 0), Vector2(800, 0))
-	check(r.get("to", Vector2.INF) == Vector2(250, 0), "on the way it keeps heading for that halt")
-	clock = 200.0 * DAY + 17.8 * H
-	r = Run.drive(town, t, job, Vector3(247, 0, 0), Vector2(800, 0))
-	check(bool(r.get("wait", false)) and not job.has("leg_via"), "at the halt with 0.2 h left: it stays the night there")
-	clock = 201.0 * DAY + 8.0 * H
-	r = Run.drive(town, t, job, Vector3(247, 0, 0), Vector2(800, 0))
-	check(not r.has("wait") and not r.has("to"), "next morning: on to the leg's end")
-	clock = 200.0 * DAY + 16.5 * H   # 5,400 game s left: the full 250 m to the loop takes 4,643
-	t["caravan"] = {"guards": []}
-	job = {"cargo": {"12": 200}, "full": true}
-	check(bool(Run.drive(town, t, job, Vector3(500, 0, 0), Vector2(0, 0)).get("wait", false)), "a watched trip home that cannot reach the yard today: no part leg, it waits in its loop")
-	t.erase("caravan")
-	job = {"cargo": {"12": 200}, "full": true}
-	r = Run.drive(town, t, job, Vector3(500, 0, 0), Vector2(0, 0))
-	check(r.get("to", Vector2.INF) == Vector2(250, 0), "the same trip unwatched: as far as the loop at 250 m (%s)" % str(r))
-	t["drops"].pop_back()
-	t["jobs"].pop_back()
+	Run.drive(town, t, job, Vector3(500, 0, 0), Vector2(0, 0))
+	check(is_equal_approx(float(job.get("pace", 0.0)), 1.68), "the morning: the full 500 m leg home at 1.68 m/s")
 
 	# 4. The follow step.
 	check(is_equal_approx(Run.step_m(town, job), 4.2), "full: the wagon follows up to 1.68 x 2.5 = 4.2 m a step")

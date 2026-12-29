@@ -176,15 +176,20 @@ func _init() -> void:
 		and MillRun.buy(town, nowagon, 0) == 0 and int(nowagon["funds_copper"]) == 900, "no wagon with its horse and carter: no far mill, no lumber left at the mill, no sleigh horse")
 	town.wagon_ok = true
 
-	# The wagon run's part leg (review #3147): with wagon_run on, a full trip home too long for the shift heads for tonight's halt.
+	# Dave 29 Dec 2026 (replaces the part legs): past the shift's end the carter brings the wagon home; no night halt, no new trip.
 	town.cfg["wagon_run"] = {"road_x": 1.3, "step_s": 2.5, "halt_m": 10.0, "mill_halt_m": 20.0}
 	var far_t: Dictionary = _town_rec(1000.0)
 	far_t["sawmill"]["state"] = "built"
 	far_t["drops"] = [{"id": 1, "x": 500.0, "z": 0.0, "r": 12.0}]
-	town.now_s = 14.0 * 3600.0   # 4 game h left: 1,300 m of road at 1.68 m/s is 5.2 h; the loop at 500 m is 2.6 h
+	town.now_s = 18.5 * 3600.0
 	var lj: Dictionary = {"cargo": {"20": 100}, "mill": "home"}
 	go = MillRun.drive(town, far_t, {"id": "c", "pos": Vector3(994.0, 0.0, 0.0)}, lj, Vector3(994.0, 0.0, 0.0))
-	check(go.has("goal") and go["goal"].distance_to(Vector3(500.0, 0.0, 0.0)) < 0.01 and is_equal_approx(float(go.get("mps", 0.0)), 1.68), "the full trip home does not fit the shift: tonight to the loop at 500 m, at 1.68 m/s (%s)" % str(go))
+	check(go.has("goal") and go["goal"].distance_to(Vector3.ZERO) < 0.01 and is_equal_approx(float(go.get("mps", 0.0)), 1.68), "past the shift's end the full trip home from the mill goes on to the yard at 1.68 m/s, no halt at the loop (%s)" % str(go))
+	var oj: Dictionary = {"cargo": {}, "mill": "out"}
+	go = MillRun.drive(town, far_t, {"id": "c", "pos": Vector3(400.0, 0.0, 0.0)}, oj, Vector3(400.0, 0.0, 0.0))
+	check(not oj.has("mill") and go.has("goal") and go["goal"].distance_to(Vector3.ZERO) < 0.01, "out to the mill with no lumber yet when the shift ends: back to the yard (%s)" % str(go))
+	far_t["sawmill"]["lumber"] = 200
+	check(MillRun.drive(town, far_t, at_yard, {"cargo": {}}, Vector3.ZERO).is_empty(), "past the shift's end: no new mill trip")
 	town.cfg.erase("wagon_run")
 	town.now_s = 9.0 * 3600.0
 

@@ -1749,7 +1749,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 	if str(rec["role"]) == "innkeeper" and not leave:
 		return _innkeeper_plan(rec, npc)
 
-	if (not on_shift(_now(), town_of(str(rec["town"])), rec) and not _day_off_shift(rec)) or leave:   # NPC families F2: a mother on leave keeps a day off
+	if (not on_shift(_now(), town_of(str(rec["town"])), rec) and not _day_off_shift(rec) and not preload("res://src/stream/town_wagon_run.gd").overtime(self, town_of(str(rec["town"])), rec)) or leave:   # a carter's wagon not home yet: he drives on (Dave 29 Dec 2026)   # NPC families F2: a mother on leave keeps a day off
 		var camp: Dictionary = _front_camp(town_of(str(rec["town"])), rec, npc) if not leave else {}
 
 		if not camp.is_empty():

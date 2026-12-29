@@ -170,6 +170,9 @@ static func _start(town, t: Dictionary, job: Dictionary, _me: Vector3) -> bool:
 	if not far(town, t) or not (job.get("cargo", {}) as Dictionary).is_empty() or bool(job.get("full", false)) or job.has("site"):
 		return false
 
+	if not WagonRun._c(town).is_empty() and WagonRun.after_shift(town, t):
+		return false   # the shift is over: the carter brings the wagon home, no new trip (Dave 29 Dec 2026)
+
 	var c: Dictionary = _cfg(town)
 
 	if int(t["sawmill"].get("lumber", 0)) < int(c.get("min_lumber", 60)):
