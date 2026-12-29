@@ -1405,10 +1405,6 @@
 			"soil": "any garden soil",
 			"yields": [
 				[
-					"honeyspindle_nectar",
-					2
-				],
-				[
 					"honeyspindle_pods",
 					2
 				]

@@ -23,6 +23,7 @@
 		"wild_pears_roasted": {"group": "fruit_veg", "tier": 1},
 		"wild_apples_roasted": {"group": "fruit_veg", "tier": 1},
 		"energy_bar": {"group": "dessert", "tier": 2},
+		"honey": {"group": "dessert", "tier": 1},
 		"herbal_tea": {"group": "beverage", "tier": 1},
 		"magic_tonic": {"group": "beverage", "tier": 1},
 		"stomach_tea": {"group": "beverage", "tier": 2},

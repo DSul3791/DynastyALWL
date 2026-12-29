@@ -44,7 +44,7 @@ func _near(items, peer: int, id: int) -> bool:
 
 # A page request from the talk window: choice -1 opens the page, otherwise the index of a choice last shown.
 func talk(dlg, peer: int, talk_id: String, choice: int) -> void:
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - int(_last.get(peer, -100000)) < PACE_MSEC:
 		return

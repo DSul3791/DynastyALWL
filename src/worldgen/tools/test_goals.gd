@@ -497,12 +497,12 @@ func _init() -> void:
 	camp.report_position(1, Vector3(0.0, 10.0, 0.0))
 	check(not camp._hint_trigger_true(1, pot_state, "has_plant_food_at_fire"), "no plant food hint without a fire or ingredients")
 	camp.action(1, Net.ACT_ADMIN_GIVE, camp.table.number_of("blueberries"), 0, 2, Vector3.ZERO)
-	camp.action(1, Net.ACT_ADMIN_GIVE, camp.table.number_of("honeyspindle_nectar"), 0, 1, Vector3.ZERO)
+	camp.action(1, Net.ACT_ADMIN_GIVE, camp.table.number_of("honey"), 0, 1, Vector3.ZERO)
 	check(not camp._hint_trigger_true(1, pot_state, "has_plant_food_at_fire"), "ingredients but no lit fire: no hint")
 	var pot_fire: int = camp._next_id
 	camp._items[pot_fire] = {"number": 0, "count": 1, "pos": Vector3(2.0, 10.0, 0.0), "left": 1.0e9, "fire": {"state": 1, "burn_left": 1000.0}}
 	camp._next_id += 1
-	check(camp._hint_trigger_true(1, pot_state, "has_plant_food_at_fire"), "berries and nectar beside a lit fire: the hint triggers")
+	check(camp._hint_trigger_true(1, pot_state, "has_plant_food_at_fire"), "berries and honey beside a lit fire: the hint triggers")
 	check(not camp._hint_trigger_true(1, pot_state, "campfire_pot_placed"), "no pot placed yet")
 	camp._goal_event(1, "placed", "campfire_pot")
 	check(camp._hint_trigger_true(1, pot_state, "campfire_pot_placed"), "placing a campfire pot triggers its hint")

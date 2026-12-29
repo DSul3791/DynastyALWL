@@ -75,6 +75,8 @@ F4. **Fish to the table goals.** Done 22 Dec 2026: "Cook a fish on the fire", "C
 ### Farming
 Farming goals are in dev (#2572). QA #136 (which plants give food) is in dev (#2576).
 G2. **Grain and bush goals.** Done 22 Dec 2026: "Thresh grain" and "Build a Hand mill" teach the grain loop (R-FARM-GRAIN-LOOP); "Move a bush to your camp" teaches the pickaxe dig and replant. Not yet played.
+W1. **Irrigation pipes to sprinklers (later idea).** Dave 29 Dec 2026 (QA #223): "a bucket is not the efficient way to water a garden. this should not change. eventually we want to be able to run irrigation or plumbing pipes to sprinklers to water gardens. mostly the rain handles it though." The bucket stays as it is. Not started.
+W2. **Season icon on screen (later idea).** QA #222 (DungeonMaster): a small icon that shows the season. Dave 29 Dec 2026: "season icon later". Not started.
 
 ### Logging
 Logging goals are in dev (#2572 and #2582: shoulder carry, log pile, Stone - Workbench, Sawmill).
@@ -119,6 +121,7 @@ T4. **Town expansion by the town planner.** Pax plans and lays the next roads, l
 T5. **Town trades: shops, lots and yards.** Hunters, gatherers, bakers, butchers and the other trades each get a shop on a lot with a yard for its stations. Design v1.10: `/mnt/project-files/town-trades/Town_Trades_Design.md`. **Dave only**: approve the design before the build starts.
 T6. **Work Bulletin board.** Players take paid town jobs from it ("deliver 40 logs", "hunt 3 boar") and earn coin and town reputation (G7). It replaces the "town contracts board" idea. Exists: Hob's three daily orders and Edda's bounties (#2068); the town job board for NPC workers.
 T7. **Roads: water first, keep off the water.** After the town centre (square or circle), the fresh water road and the road to the nearest boulders or dig site come first. Every road keeps 15 m from the water's edge and crosses only at the nearest, shallowest and shortest place, preferably by a bridge; Pax can survey first (R-NPC-TOWN-ROADS, Dave 24 Dec 2026). Owner: the town thread (`TOWN_WORK_SYSTEM.md` "Main roads and order", town.json roads). Partly built in #3064 (road order, 15 m clearance); crossings, bridges and survey not built.
+T8. **Hall beds.** Hall plan: swap the 2 upstairs straw beds back to feather beds once the town has a loom, a hunter and thatch (town_hall.json todo; HALL_STATION_PARTS.md). (Coordinator, 28 Dec 2026.)
 
 ## Gameplay loops (after the Work Bulletin board)
 

@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Rock piles (stone and every ore; items.json pile rows with "shape": "cone" and a density). Dave 4 Dec 2026 (R-RES-ROCK-PILES): "they should
+# Heaps: every pile row but the special stacks (is_cone; stone, ore, soil, produce, straw ...), sized by real volume. Dave 4 Dec 2026 (R-RES-ROCK-PILES): "they should
 # never be a perfect pyramid they would be more rounded", "just make the base of a normal rock pile a little larger". A pile is a rounded mound,
 # not a cone: its height falls from the top as half a cosine wave, h(r) = H (1 + cos(pi r / R)) / 2, flat on top, steepest halfway down and
 # easing out to a toe on the ground, like rock tipped out of a basket. Its steepest slope is the angle loose rock rests at, so a mound holds the
@@ -12,8 +12,27 @@ const REPOSE_DEG := 35.0      # loose angular rock rests at about 35 degrees: th
 const BELL_VOLUME := PI * (0.5 - 2.0 / (PI * PI))   # volume of the mound = BELL_VOLUME x R^2 x H
 
 
-static func is_cone(pile: Dictionary) -> bool:   # a rock pile row (the name is the data's: "shape": "cone")
-	return str(pile.get("shape", "")) == "cone" and float(pile.get("density_kg_m3", 0.0)) > 0.0
+# The heap is every pile's look (Dave 25 Dec 2026, R-ITEM-PILE-HEAP: "heap seems like it should be the default for everything"): a pile row
+# with no "shape" (or "cone") is a heap of its pieces' real volume. Only a truly special look sets a shape: "logs" and "boards" (stacks).
+const SPECIAL_SHAPES := ["logs", "boards"]
+const DEFAULT_DENSITY_KG_M3 := 700.0   # bulk density when a row sets none (thread pick: loose produce and goods, open to Dave)
+const DEFAULT_UNIT_KG := 0.05          # weights.json default_kg: one piece when the caller knows no weight
+
+
+static func is_cone(pile: Dictionary) -> bool:   # a heap row (the old data name "cone"; any pile row with no special shape). No pile row = not a heap.
+	return not pile.is_empty() and not (str(pile.get("shape", "")) in SPECIAL_SHAPES)
+
+
+# A heap row's bulk density: its own "density_kg_m3", else DEFAULT_DENSITY_KG_M3.
+static func density(pile: Dictionary) -> float:
+	var own: float = float(pile.get("density_kg_m3", 0.0))
+	return own if own > 0.0 else DEFAULT_DENSITY_KG_M3
+
+
+# The smallest drawn piece (metres) that holds a heap's real volume: a heap's drawn volume is about half its pieces' cubes (pile_look's height
+# cap), so a piece must be at least the cube root of 2 x its real volume, or the heap is drawn as a flat disc (#3094 review: gravel).
+static func min_piece_m(unit_kg: float, density_kg_m3: float) -> float:
+	return pow(2.0 * maxf(unit_kg, 0.0) / maxf(density_kg_m3, 1.0), 1.0 / 3.0)
 
 
 # The height of the mound's top over its base radius: the steepest slope (pi H / 2R, halfway out) is the angle of repose.

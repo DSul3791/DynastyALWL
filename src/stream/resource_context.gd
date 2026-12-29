@@ -57,6 +57,7 @@ var rich: PackedFloat32Array = PackedFloat32Array()    # 0..1, how rich the grou
 var field: PackedFloat32Array = PackedFloat32Array()   # 3 per cell: iron, copper, tin
 var clue: PackedFloat32Array = PackedFloat32Array()    # 3 per cell
 var coal: PackedFloat32Array = PackedFloat32Array()
+var wind: PackedFloat32Array = PackedFloat32Array()    # 0..1, how much the cell faces the storm wind (_wind; rock sizes, ROCKS_PLAN.md 3.2)
 var receiver: PackedInt32Array = PackedInt32Array()
 var drain: PackedFloat32Array = PackedFloat32Array()
 var deposits: Array = []          # {"metal", "x", "z", "size" 0..1, "radius" m, "id" int, "assured" bool}
@@ -164,6 +165,44 @@ func load_tiles(dir: String, tile_size_m: float, seed_value: int, cfg: Dictionar
 	report.append("resources: %d tiles read and built in %.0f ms" % [found.size(), build_ms])
 
 
+# Where the storm wind and waves strip the ground bare (Dave 25 Dec 2026: "boulders and larger rocks will be exposed more along rivers near
+# mountains and along the windy side of mountains or the wind shores of islands because of how beaches form"; ROCKS_PLAN.md 3.2). The storm
+# wind is the winter westerly, from wind_from_deg (weather.gd WIND_WEST_FROM_DEG, 288). From each land cell, wind_steps cells toward where the
+# wind comes from: the share of them that are sea or ground more than wind_drop_m lower. Flat inland ground (none lower) is 0; a coast or a slope
+# facing the wind is near 1; a bay or a slope in the lee of higher ground near 0. distribution wind_* (PROVISIONAL RS-4).
+func _wind() -> void:
+	var count: int = nx * nz
+	wind.resize(count)
+	wind.fill(0.0)
+	var bearing: float = deg_to_rad(float(_cfg.get("wind_from_deg", 288.0)) + 90.0)   # weather.gd _wind_heading: from bearing B the wind blows along (cos, sin) of B + 90 deg
+	var up: Vector2 = -Vector2(cos(bearing), sin(bearing))   # toward where the wind comes from
+	var steps: int = maxi(int(_cfg.get("wind_steps", 8)), 1)
+	var drop: float = float(_cfg.get("wind_drop_m", 20.0))
+
+	for k in range(count):
+		if not _land(k):
+			continue
+
+		var ci: int = k % nx
+		var cj: int = _div(k, nx)
+		var open: int = 0
+
+		for n in range(1, steps + 1):
+			var i: int = ci + int(round(up.x * float(n)))
+			var j: int = cj + int(round(up.y * float(n)))
+
+			if i < 0 or j < 0 or i >= nx or j >= nz:
+				open += 1   # off the grid: open sea
+				continue
+
+			var o: int = j * nx + i
+
+			if water[o] == SEA or height[o] < height[k] - drop:
+				open += 1
+
+		wind[k] = float(open) / float(steps)
+
+
 # Builds everything from a height grid (NAN = no ground: sea) and water classes, n_x by n_z cells of step_m from world point `at`.
 func build(heights: PackedFloat32Array, classes: PackedByteArray, n_x: int, n_z: int, at: Vector2, step_m: float, seed_value: int, cfg: Dictionary, spawn: Vector3) -> void:
 	nx = n_x
@@ -187,6 +226,7 @@ func build(heights: PackedFloat32Array, classes: PackedByteArray, n_x: int, n_z:
 	_fields()
 	_drainage()
 	_coal()
+	_wind()
 	_deposits(spawn)
 	_clues()
 	_seams()
@@ -303,6 +343,38 @@ func cell_at(x: float, z: float) -> int:
 # Journey at a point, bilinear between the four cells round it (sea cells count as 0).
 func journey_at(x: float, z: float) -> float:
 	return _bilinear(journey, 1, 0, x, z)
+
+
+# How much a point faces the storm wind, 0..1 (_wind), bilinear: a windward coast or mountain side near 1, a lee bay or slope near 0. 0 with no grid.
+func wind_at(x: float, z: float) -> float:
+	return _bilinear(wind, 1, 0, x, z) if wind.size() == nx * nz and nx > 0 else 0.0
+
+
+# Whether a river runs within one 64 m cell of a point (the tiles' water class RIVER in the 3 x 3 cells round it): rock sizes' river bonus
+# (ROCKS_PLAN.md 3.2). Lakes and the sea are not rivers. False with no grid.
+func river_near(x: float, z: float) -> bool:
+	return water_near_class(x, z, RIVER)
+
+
+# Whether the 3 x 3 cells round a point hold the water class `cls` (SEA, LAKE, RIVER): the coast band of rock sizes reads SEA (ROCKS_PLAN.md 3.5).
+func water_near_class(x: float, z: float, cls: int) -> bool:
+	var c: int = cell_at(x, z)
+
+	if c < 0:
+		return false
+
+	var ci: int = c % nx
+	var cj: int = _div(c, nx)
+
+	for dj in range(-1, 2):
+		for di in range(-1, 2):
+			var i: int = ci + di
+			var j: int = cj + dj
+
+			if i >= 0 and j >= 0 and i < nx and j < nz and water[j * nx + i] == cls:
+				return true
+
+	return false
 
 
 # The generated ground height of the landscape grid (64 m cells, bilinear): a rough height that reads no tile (sea -100).

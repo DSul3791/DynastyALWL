@@ -63,7 +63,7 @@ func slots(table, inv) -> Array:
 
 
 # Today's scattered counts at the join spot (see _init), by item id: "#0" are the rock rows with no item.
-const SCATTER_NOW := {"#0": 1042.0, "iron_ore": 2.0, "tin_ore": 3.0, "copper_ore": 2.0, "stone": 210.0, "leaves": 1750.0}   # floats, as JSON reads them; stone: flat ground lays loose stones and heaps since QA #28 (2 Dec 2026), more since Dave 3 Dec 2026 (R-RES-DIG-STONES: "spread out everywhere"); leaves: leaf litter beside the loose sticks since Dave 3 Dec 2026 (R-RES-LEAF-LITTER; the save's own 386 plus the new piles, scatter is never saved)
+const SCATTER_NOW := {"#0": 1129.0, "iron_ore": 2.0, "tin_ore": 3.0, "copper_ore": 2.0, "stone": 210.0, "leaves": 1750.0}   # floats, as JSON reads them; stone: flat ground lays loose stones and heaps since QA #28 (2 Dec 2026), more since Dave 3 Dec 2026 (R-RES-DIG-STONES: "spread out everywhere"); leaves: leaf litter beside the loose sticks since Dave 3 Dec 2026 (R-RES-LEAF-LITTER; the save's own 386 plus the new piles, scatter is never saved); "#0": the blows left in the boulders and rocks laid round the join spot (number 0 rows), 1129 since the rock sizes of #3106 (26 Dec 2026: sizes by exposure, taller big rocks; was 1042)
 
 
 func idn(table, number: int) -> String:
@@ -230,11 +230,42 @@ func in_todays_seeds(snap: Dictionary) -> void:
 			snap[part][k] = rows
 
 
+# A retired item in the store loads as the item that took its place (renames.json, item_table current_number and rename_count), so what 9257
+# read is put in today's names before it is compared (one Honey, Dave 29 Dec 2026, QA #224: a 9257 Honeyspindle nectar loads as Honey).
+func in_todays_names(snap: Dictionary, table) -> void:
+	var ground: Dictionary = {}
+
+	for k in snap["ground"]:
+		var n: int = table.number_of(str(k)) if str(k) != "#0" else 0
+		var now: String = idn(table, table.current_number(n)) if n > 0 else str(k)
+		ground[now] = float(ground.get(now, 0)) + float(snap["ground"][k]) * float(table.rename_count(n) if n > 0 else 1)
+
+	snap["ground"] = ground
+
+	for part in ["packs", "stores"]:
+		for k in snap[part]:
+			var rows: Array = []
+
+			for row in snap[part][k]:
+				var id: String = str(row).get_slice(" x", 0)
+				var n: int = table.number_of(id)
+
+				if n > 0 and table.current_number(n) != n:
+					var count: int = int(str(row).get_slice(" x", 1).get_slice(" ", 0))
+					rows.append("%s x%d %s" % [idn(table, table.current_number(n)), count * table.rename_count(n), str(row).get_slice(" ", str(row).get_slice_count(" ") - 1)])
+				else:
+					rows.append(row)
+
+			rows.sort()
+			snap[part][k] = rows
+
+
 func _init() -> void:
 	copy_fixture()
 	var expected: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FIXTURE + "/expected_snapshot.json"))
 	var items = boot()
 	in_todays_seeds(expected)
+	in_todays_names(expected, items.table)
 
 	# The loose stones, ore and rock finds round the join spot are not saved: they are laid out again from the world seed each run
 	# (_scatter_around_players), so they follow today's ground_scatter data, not the 9257 store. The resource layers of 27 Nov 2026

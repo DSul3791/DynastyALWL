@@ -39,7 +39,7 @@ static func mentor_of(items, peer: int, skill: String) -> int:
 		return -1   # close to the gate: it slows there anyway, and a trainer is the answer
 
 	var need: float = float(cap + int(system.get("teacher_margin", 10)))
-	var now_ms: int = Time.get_ticks_msec()
+	var now_ms: int = SimTime.msec()
 	var best: int = -1
 	var best_v: float = -1.0
 

@@ -9,7 +9,7 @@ const RULES_PATH := "res://data/npcs/free_time.json"
 
 var host                          # ServerTown: staff (npc id -> record with "traits")
 var rules: Dictionary = {}
-var now_ms: Callable = func() -> int: return Time.get_ticks_msec()
+var now_ms: Callable = func() -> int: return SimTime.msec()
 
 var _picks: Dictionary = {}       # npc id -> [block, place]
 var _claims: Dictionary = {}      # "town|seat" -> [npc id, msec of the last refresh]

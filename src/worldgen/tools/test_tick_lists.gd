@@ -5,7 +5,7 @@ extends SceneTree
 # the old walk over every item (_tick_lists_off), through every state a fire, a light, a kiln, a smelter, a pot and an item's lifetime pass
 # (a lit fire burns down to coals, warm ash and cold, and stays (QA #94); a torch is lit in place and burns out; a kept pile stays kept when more is dropped on it;
 # rain comes and goes), and compares every item after each slow tick. Then the small cases: a fire lit since the last full
-# sort burns on the next tick, an item gone from the world is skipped.
+# sort burns on the next tick, an item gone from the world is skipped, and item lifetimes age a quarter of the ids a tick (_expire_phased).
 #   godot --headless --path . --script res://src/worldgen/tools/test_tick_lists.gd      Prints "Test done: N pass, N fail".
 
 const ItemsScript := preload("res://src/stream/server_items.gd")
@@ -160,5 +160,47 @@ func _init() -> void:
 	items._items.erase(fire)
 	items.tick(0.25)
 	check(not items._items.has(fire), "an item gone from the world is skipped by its list")
+	# Item lifetimes by quarter (_expire_phased, Lane A 4dd3a09b): each slow tick ages one id quarter (id % 4) by all the time owed to it, so
+	# after any tick an item's time left plus its quarter's owed time is its full charge; every quarter has aged after 4 ticks; a night skip
+	# step (over 1 s) charges every quarter at once.
+	var aged = make("user://test_tick_lists_q", false)
+	aged.tick(0.25)
+	var quarter_ids: Array = []
+
+	for k in 4:
+		var qid: int = aged._next_id
+		aged.drop_in_world(stone, 1, Vector3(300.0 + 30.0 * k, 10.0, 300.0), 0, 5000.0)   # far apart: no pile joins
+		quarter_ids.append(qid)
+
+	var start_left: Dictionary = {}
+
+	for qid in quarter_ids:
+		start_left[qid] = float(aged._items[qid]["left"])
+
+	aged._expire_spent = PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
+	var charged_ok: bool = true
+	var turned: Dictionary = {}
+
+	for n in range(1, 8):
+		aged._expire_phased(0.25)
+
+		for qid in quarter_ids:
+			var charged: float = start_left[qid] - float(aged._items[qid]["left"])
+			charged_ok = charged_ok and is_equal_approx(charged + aged._expire_spent[qid % 4], 0.25 * n)
+
+			if charged > 0.0:
+				turned[qid % 4] = true
+
+		if n == 4:
+			check(turned.size() == 4, "every id quarter aged within 4 slow ticks (%d of 4)" % turned.size())
+
+	check(charged_ok, "an item's charged time plus its quarter's owed time is always the full time")
+	aged._expire_phased(60.0)
+	var all_charged: bool = true
+
+	for qid in quarter_ids:
+		all_charged = all_charged and is_equal_approx(start_left[qid] - float(aged._items[qid]["left"]), 0.25 * 7 + 60.0)
+
+	check(all_charged, "a night skip step (60 s) charges every quarter all its owed time")
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)

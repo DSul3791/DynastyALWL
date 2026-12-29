@@ -28,6 +28,8 @@ const SpawnPoint := preload("res://src/shared/spawn_point.gd")
 const BodyModels := preload("res://src/client/character/body_models.gd")
 const NpcViewScript := preload("res://src/client/npc_view.gd")
 
+const PEN_REACH_M := 40.0   # a trader's pen animals graze at most this far from the camp fire (Dave 25 Dec 2026: "stay close to the camp")
+
 var failures: int = 0
 
 
@@ -90,6 +92,26 @@ func _area(fire: Vector2, markers: Array) -> void:
 		check(inside, "the camp area holds %s with %.1f m round it (%s)" % [s[2], float(s[1]), str(s[0])])
 
 	check(NpcCamp.within_area(fire) and not NpcCamp.within_area(fire + Vector2(200.0, 0.0)), "within_area: the fire is in, 200 m east is out")
+	# A trader's pen (server_beasts.gd) moves with the camp (Dave 25 Dec 2026: Wren's tame animals stood on Sea Rd; her pen stayed at her old cart
+	# spot when the camp moved on 21 Dec): its whole grazing circle stays within PEN_REACH_M of the camp fire.
+	var shops: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/shops.json"))
+	var pens: int = 0
+
+	for npc_id in shops:
+		var pen: Variant = shops[npc_id].get("pen", {}) if shops[npc_id] is Dictionary else {}
+
+		if pen is Dictionary and (pen as Dictionary).has("x"):
+			pens += 1
+			var reach: float = Vector2(float(pen["x"]), float(pen["z"])).distance_to(fire) + float(pen.get("keep_m", 14.0))
+			check(reach <= PEN_REACH_M, "%s's pen grazes within %.0f m of the camp fire (%.1f m)" % [npc_id, PEN_REACH_M, reach])
+			var held: bool = false
+
+			for c in NpcCamp.area_circles():   # the keep-world deploy check keeps player builds out of the pen too
+				held = held or Vector2(float(pen["x"]), float(pen["z"])).distance_to(Vector2(c.x, c.y)) + float(pen.get("keep_m", 14.0)) <= c.z + 0.01
+
+			check(held, "the camp area holds %s's pen" % npc_id)
+
+	check(pens >= 1, "shops.json has a trader's pen (Wren's)")
 	# G12 slice 2 (R-WORLD-VENDOR-SHELTER at the port): Corwin has his cart and his own lit fire, apart from the caravan's ring.
 	var corwin_rows: Array = NpcCamp.port_carts().filter(func(w): return str(w.get("keeper", "")) == "corwin")
 	var corwin: Dictionary = {"x": float(corwin_rows[0]["x"]), "z": float(corwin_rows[0]["z"])} if not corwin_rows.is_empty() else {}
@@ -202,7 +224,7 @@ func _flora(tree: Vector2, fire: Vector2, owned: Array) -> void:
 
 
 # The camp's trodden ground (camp.json "trodden", coordinator 22 Nov 2026): no plant or shrub over max_height_m within radius_m of the fire; trees
-# stay. Keyed on the camp, not the spawn (Dave 9 Nov 2026); the spawn (8 m off the fire) is checked only to show what a new player now sees.
+# beyond the fire's clear_m stay. Keyed on the camp, not the spawn (Dave 9 Nov 2026); the spawn (8 m off the fire) is checked only to show what a new player now sees.
 # With the rule off, what stood there is printed (Lane A's spawn pictures: tall grass and reeds).
 func _trodden(placer, fire: Vector2) -> void:
 	var rule: Dictionary = NpcCamp.cfg().get("trodden", {})
@@ -218,6 +240,7 @@ func _trodden(placer, fire: Vector2) -> void:
 		var inside: Dictionary = {}     # species name -> plants or shrubs over the height within radius of the fire
 		var by_spawn: Dictionary = {}   # the same within 3 m of the spawn
 		var trees: int = 0
+		var near_trees: int = 0   # trees within camp.json fire clear_m: the placer stands none there (25 Dec 2026)
 		var lo: Vector2i = placer.chunk_of(fire.x - reach, fire.y - reach)
 		var hi: Vector2i = placer.chunk_of(fire.x + reach, fire.y + reach)
 
@@ -235,6 +258,7 @@ func _trodden(placer, fire: Vector2) -> void:
 
 					if int(row["kind"]) == PlacerScript.KIND_TREE:
 						trees += 1
+						near_trees += 1 if at.distance_to(fire) <= float(NpcCamp.cfg().get("fire", {}).get("clear_m", 0.0)) else 0
 						continue
 
 					if float(made["heights"][n]) <= tallest:
@@ -253,7 +277,7 @@ func _trodden(placer, fire: Vector2) -> void:
 		if rule_on:
 			check(inside.is_empty(), "no plant or shrub over %.1f m within %.0f m of the camp fire (%s)" % [tallest, radius, str(inside)])
 			check(by_spawn.is_empty(), "so none within 3 m of the spawn either (%s)" % str(by_spawn))
-			check(trees > 0, "trees stay on the trodden ground (%d)" % trees)
+			check(near_trees == 0, "no tree stands within the fire's clear_m in the camp ring (%d; trees within %.0f m %d)" % [near_trees, reach, trees])
 
 	placer._trodden = saved
 

@@ -70,7 +70,7 @@ static func get_character(id: String) -> Dictionary:
 		return {}
 
 	return {"id": id, "name": str(rec["name"]), "code": code, "genome": genome, "body": str(rec["body"]),
-		"frame": str(rec.get("frame", Record.DEFAULT_FRAME))}
+		"frame": str(rec.get("frame", Record.DEFAULT_FRAME)), "inner_voice": str(rec.get("inner_voice", ""))}
 
 
 static func count() -> int:
@@ -78,7 +78,7 @@ static func count() -> int:
 
 
 # Saves a new character and returns its id, or "" when the name is not acceptable, the code does not decode, or the body model or frame is unknown.
-static func add(name: String, code: String, body: String = BodyModels.DEFAULT, frame: String = Record.DEFAULT_FRAME) -> String:
+static func add(name: String, code: String, body: String = BodyModels.DEFAULT, frame: String = Record.DEFAULT_FRAME, inner_voice: String = "") -> String:
 	if not name_ok(name) or Generator.decode(code).is_empty() or not BodyModels.pickable(body) or not Record.FRAMES.has(frame):
 		return ""
 
@@ -90,6 +90,7 @@ static func add(name: String, code: String, body: String = BodyModels.DEFAULT, f
 	rec["genome_code"] = code
 	rec["body"] = body
 	rec["frame"] = frame
+	rec["inner_voice"] = inner_voice
 	return id if _write(id, rec) else ""
 
 
@@ -104,6 +105,24 @@ static func rename(id: String, name: String) -> bool:
 	rec["genome_code"] = one["code"]
 	rec["body"] = one["body"]
 	rec["frame"] = one["frame"]
+	rec["inner_voice"] = one["inner_voice"]
+	return _write(id, rec)
+
+
+# The inner voice set a character speaks with (QA #219: picked at character creation, changed under Esc > Settings > Inner voice), "" for the
+# voice compiled from the body. False when there is no such character.
+static func set_inner_voice(id: String, inner_voice: String) -> bool:
+	var one: Dictionary = get_character(id)
+
+	if one.is_empty():
+		return false
+
+	var rec: Dictionary = Record.blank()
+	rec["name"] = one["name"]
+	rec["genome_code"] = one["code"]
+	rec["body"] = one["body"]
+	rec["frame"] = one["frame"]
+	rec["inner_voice"] = inner_voice
 	return _write(id, rec)
 
 

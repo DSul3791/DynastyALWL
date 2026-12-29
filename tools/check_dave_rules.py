@@ -14,6 +14,7 @@ import json, math, pathlib, re, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 KNOWN_OPEN = {}
 GODOT = {   # rulings checked by behaviour, not data: the test that guards each
+    "R-HUD-INNER-VOICE-PICK": ["test_inner_voice_profile"],
     "R-BUILD-BLUEPRINT-ORDER": ["test_blueprint_order"],
     "R-BUILD-STAIR-TOP": ["test_placement_rules"],
     "R-BUILD-SNAP-TOGGLE": ["test_placement_rules"],
@@ -93,6 +94,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-CRAFT-KILN-WOOD": ["test_station_storage"],
     "R-RES-LEAF-LITTER": ["test_server_items", "test_traps"],
     "R-RES-ROCK-PILES": ["test_pile_cost"],
+    "R-ITEM-PILE-HEAP": ["test_pile_cost"],
     "R-RES-ALL-ROCKS-BREAK": ["test_rock_chunks"],
     "R-RES-BOULDER-ORE": ["test_rock_chunks"],
     "R-CRAFT-KILN-SIZE": ["test_forge_models"],
@@ -108,6 +110,8 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-RES-LOG-PILES": ["test_log_piles"],
     "R-NPC-TOWN-STORES": ["test_log_piles", "test_trade", "test_town"],
     "R-NPC-TOWN-DAYS-OFF": ["test_town"],
+    "R-NPC-TOWN-EARLY-MINING": ["test_town_account"],
+    "R-NPC-TOWN-NEAREST-ROCK": ["test_town"],
     "R-NPC-SAME-RULES": ["test_town", "test_town_founding_items"],
     "R-RES-COPPER-TIN": ["test_resource_landscape", "test_copper_rocks"],
     "R-PLAYER-CRAWL": ["test_crawl", "test_crawl_server", "test_animal_senses", "test_remote_players"],
@@ -133,6 +137,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-CHAR-HAIR-FIT": ["test_hair_styles"],
     "R-CHAR-UPGRADE-OLD": ["check_character_store", "check_creator_logic"],
     "R-SURV-DRYING": ["test_body_weather", "test_status_strip"],
+    "R-SURV-DRY-OPEN": ["test_body_weather", "test_warmth"],
     "R-SLEEP-WET": ["test_survival_loop"],
     "R-CLOTH-WET-WARMTH": ["test_clothes_warmth_loop", "test_clothing_layers"],
     "R-COMFORT": ["test_comfort"],
@@ -196,6 +201,10 @@ def wet_rules():
     warm = data("data/items/warmth.json")
     rate = float(warm["dry_heat_cover_per_h"])
     check("R-SURV-DRYING", rate == 3.0, f"under cover near heat soaked to dry in {60.0 / rate * 2.5 / 60.0:.1f} real minutes, 2% a step (Dave 2 Dec 2026: 2% each time instead of 1, his own change to the locked speed; still locked; dry_heat_cover_per_h {rate} == 3.0)")
+    body = warm.get("body_703", {})
+    for name, rates in (("flag off", warm), ("body_703", body)):
+        dry_open = float(rates.get("dry_open_per_h", 0.0))
+        check("R-SURV-DRY-OPEN", 0.0 < dry_open < float(rates.get("dry_cover_per_h", 0.0)) < float(rates.get("dry_fire_per_h", 0.0)), f"{name}: wet in the open with no rain dries slowly, slower than cover, and a fire is faster (open {dry_open}, cover {rates.get('dry_cover_per_h')}, fire {rates.get('dry_fire_per_h')})")
     check("R-COMFORT", data("data/items/comfort.json")["meter"]["points"].get("wet") == -2, "wet clothes take 2 comfort points until dry")
     check("R-SLEEP-WET", "still wet" in data("data/items/sleep.json").get("say_wet", ""), "asking to sleep while wet says you are still wet")
     fabrics = warm["layers"]["fabrics"]
@@ -293,6 +302,33 @@ def berry_weights():
     check("R-ITEM-BERRY-WEIGHTS", abs(float(by_id.get("blueberries", 0)) - 0.0005) < 1e-9, f"a blueberry weighs 0.5 g ({by_id.get('blueberries')} kg)")
     for iid in ("raspberries", "blackberries", "cloudberries"):
         check("R-ITEM-BERRY-WEIGHTS", abs(float(by_id.get(iid, 0)) - 0.002) < 1e-9, f"one of {iid} weighs 2 g ({by_id.get(iid)} kg)")
+
+
+def one_honey():
+    """R-FOOD-ONE-HONEY: one item Honey (honey), from a bee hive; every recipe that wants honey or nectar uses it; the old nectar row is retired into it."""
+    items = data("data/items/items.json")["items"]
+    gathered = data("data/items/gathered.json")["items"]
+    live = [i for i, it in {**gathered, **items}.items() if str(it.get("name", "")).lower() in ("honey", "hive honey", "wild honey", "nectar") and not it.get("retired")]
+    check("R-FOOD-ONE-HONEY", live == ["honey"], f"the only live item named Honey is honey ({live})")
+    nectar = gathered.get("honeyspindle_nectar", {})
+    check("R-FOOD-ONE-HONEY", bool(nectar.get("retired")) and data("data/items/renames.json")["renames"].get("honeyspindle_nectar") == "honey", "honeyspindle_nectar is retired and a saved one loads as honey (renames.json)")
+    used = []
+    for rel, top in (("data/items/recipes.json", "recipes"), ("data/items/dishes.json", "dishes")):
+        for rid, r in data(rel)[top].items():
+            if isinstance(r, dict) and not r.get("retired") and any(n[0] == "honeyspindle_nectar" or "nectar" in str(n[0]) for n in r.get("needs", [])):
+                used.append(rid)
+    check("R-FOOD-ONE-HONEY", not used, f"no live recipe or dish needs nectar ({used})")
+    yields = [e["name"] for e in data("data/tables/flora.json")["entries"] if "honeyspindle_nectar" in e.get("yields", [])]
+    yields += [c for c, row in data("data/items/crops.json")["crops"].items() if isinstance(row, dict) and any(y[0] == "honeyspindle_nectar" for y in row.get("yields", []))]
+    check("R-FOOD-ONE-HONEY", not yields, f"no plant gives honey; it comes from a bee hive ({yields})")
+    said = [i for rel, top in (("data/items/gathered.json", "items"), ("data/items/items.json", "items"), ("data/items/dishes.json", "dishes")) for i, r in data(rel)[top].items()
+            if isinstance(r, dict) and not r.get("retired") and "nectar" in str(r.get("description", "")).lower() and "flowers heavy with nectar" not in str(r.get("description", "")).lower()]
+    said += [h.get("id", "?") for h in data("data/items/hints.json").get("hints", []) if isinstance(h, dict) and "nectar" in str(h.get("text", "")).lower()]
+    check("R-FOOD-ONE-HONEY", not said, f"no player text calls the sweetener nectar ({said})")
+    hive_bp = data("data/items/blueprints.json")["blueprints"]["wooden_beehive"]
+    check("R-FOOD-ONE-HONEY", sorted(r[0] for r in hive_bp["cost"]) == ["copper_nails", "honeycomb", "lumber", "queen_bee"], f"the homemade beehive is built from boards, copper nails, honeycomb and a queen bee ({hive_bp['cost']})")
+    hive_row = data("data/items/structures.json")["structures"]["wooden_beehive"]["beehive"]
+    check("R-FOOD-ONE-HONEY", float(hive_row["honey_every_h"]) == 24.0 and int(hive_row.get("honey_per_batch", 1)) == 1, "a beehive makes 1 Honey a game day before the garden bonus")
 
 
 def names_and_storage():
@@ -588,6 +624,34 @@ def plant_no_limit():
     check("R-FARM-PLANT-NO-LIMIT", ceiling >= 4096 and "SAPLINGS_PER_CHUNK" not in body and "Too many young plants" not in src, f"player planting has no cap (item-number ceiling {ceiling} a chunk)")
 
 
+def pile_heap():
+    """R-ITEM-PILE-HEAP: every pile is a heap (PileRules.is_cone true for any pile row but the special stacks); a heap row needs only colour and
+    handful (the weight from weights.json, a default density when the row sets none)."""
+    rules = (ROOT / "src/shared/pile_rules.gd").read_text(encoding="utf-8")
+    special = re.search(r'^const SPECIAL_SHAPES := \[([^\]]*)\]', rules, re.M)
+    shapes = sorted(x.strip().strip('"') for x in special.group(1).split(",")) if special else None
+    check("R-ITEM-PILE-HEAP", shapes == ["boards", "logs"], f"only logs and boards keep their own pile look (SPECIAL_SHAPES {shapes})")
+    check("R-ITEM-PILE-HEAP", 'not (str(pile.get("shape", "")) in SPECIAL_SHAPES)' in rules, "PileRules.is_cone is true for every pile row but the special stacks")
+    dens = re.search(r'^const DEFAULT_DENSITY_KG_M3 := ([0-9.]+)', rules, re.M)
+    check("R-ITEM-PILE-HEAP", dens is not None and float(dens.group(1)) > 0.0, f"a heap row with no density has a default (the 700 kg/m3 value is a thread pick, not checked) ({dens.group(1) if dens else 'missing'})")
+    bad = []
+    for rel in ("data/items/items.json", "data/items/gathered.json"):
+        def walk(o, at):
+            if isinstance(o, dict):
+                pile = o.get("pile")
+                if isinstance(pile, dict) and str(pile.get("shape", "")) not in ("", "cone", "logs", "boards"):
+                    bad.append(f"{at} shape {pile.get('shape')}")
+                elif isinstance(pile, dict) and str(pile.get("shape", "")) in ("", "cone") and not ("color" in pile and "handful" in pile):
+                    bad.append(f"{at} has no colour or handful")
+                for k, v in o.items():
+                    walk(v, f"{at}/{k}")
+            elif isinstance(o, list):
+                for n, v in enumerate(o):
+                    walk(v, f"{at}/{n}")
+        walk(data(rel), rel)
+    check("R-ITEM-PILE-HEAP", not bad, f"every pile row is a heap with a colour and a handful, or a log or board stack ({bad[:3]})")
+
+
 def rocks_at_rest():
     """R-RES-BOULDER-PHYSICS: rocks are laid where they have long since settled, so no loose rock lies on ground steeper than loose rock
     rests on (about 35 degrees, rise 0.7 a metre); steeper ground takes only crags (bedrock)."""
@@ -680,7 +744,7 @@ def alligator():
 
 
 def quiet_walk():
-    """R-ANIMAL-QUIET-WALK: a walking horse, moose, deer or elk makes no step sound; a trotting or running one does."""
+    """R-ANIMAL-QUIET-WALK: a walking horse, moose, deer or elk makes no step sound; a trotting or running one does. Most animals make none (26 Dec)."""
     species = data("data/animals/animals.json")["species"]
     for sp in ("horse", "moose", "deer", "elk"):
         row = species[sp]
@@ -689,6 +753,15 @@ def quiet_walk():
         check("R-ANIMAL-QUIET-WALK", float(row["walk_mps"]) + 1.0 < quiet < trot, f"a {sp}'s walk ({row['walk_mps']} m/s, drawn up to about 1 m/s more) is silent, its trot ({trot} m/s) heard (step_sound_min_mps {quiet})")
     client = (ROOT / "scenes/terrain_client/terrain_client.gd").read_text(encoding="utf-8")
     check("R-ANIMAL-QUIET-WALK", "AnimalViewScript.step_heard(kind, animal_view.last_step_mps)" in client, "the animal step sound asks step_heard before it plays")
+    animals = data("data/animals/animals.json")
+    view = (ROOT / "src/client/animal_view.gd").read_text(encoding="utf-8")
+    check("R-ANIMAL-QUIET-WALK", float(animals.get("step_sound_default_mps", 0)) >= 50.0 and '_step_min.get(kind, _step_min.get("_default", 99.0))' in view, "an animal with no step_sound_min_mps row makes no step sound (Dave 26 Dec 2026: only their call)")
+    loud = sorted(sp for sp, row in species.items() if isinstance(row, dict) and float(row.get("step_sound_min_mps", 99.0)) < 1.0)
+    check("R-ANIMAL-QUIET-WALK", loud == ["goblin"] and 'if kind == "goblin_raider":' in view, f"only goblins (camp and roving) are heard stepping at a walk ({loud})")
+    ride = (ROOT / "src/shared/ride_rules.gd").read_text(encoding="utf-8")
+    for sp in ("horse", "donkey"):
+        walk = re.search(r'"%s": \[([0-9.]+),' % sp, ride)
+        check("R-ANIMAL-QUIET-WALK", walk is not None and float(species[sp].get("step_sound_min_mps", 0)) > float(walk.group(1)), f"a ridden {sp} at a walk is silent ({walk.group(1) if walk else 'missing'} m/s under step_sound_min_mps {species[sp].get('step_sound_min_mps')})")
 
 
 def name_hide():
@@ -1473,7 +1546,8 @@ def copper_in_tin_layer():
     dist, shared, layer = b["distribution"], b["ore_rocks"], b["copper_rocks"].get("tin_layer", {})
     check("R-RES-COPPER-TIN", bool(dist.get("copper_under_tin")) and float(dist.get("copper_tin_layer_sources", 1)) > 1.0, "copper's area holds all of tin's, and copper sources are commoner there")
     check("R-RES-COPPER-TIN", float(layer.get("chance_x", 1)) > 1.0 and float(layer.get("radius_max", 0)) > float(shared["radius_max"]), "copper rocks in the tin layer are commoner and bigger than elsewhere")
-    stone_top = float(b["radius_max"]) * float(dist["boulder_journey_size"][1])
+    sizes = b.get("rock_sizes", {})
+    stone_top = 0.5 * float(sizes["d_max"][1]) if sizes.get("d_max") else float(b["radius_max"]) * float(dist["boulder_journey_size"][1])   # rock sizes by exposure (Dave 25 Dec 2026, ROCKS_PLAN.md 3.3)
     check("R-RES-COPPER-TIN", stone_top > float(layer.get("radius_max", 0)), f"stone boulders inland grow bigger still ({stone_top:.2f} m against copper {layer.get('radius_max')} m)")
     src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     check("R-RES-COPPER-TIN", 'cfg.get("tin_layer", {})' in src and "copper_under_tin" in (ROOT / "src/stream/resource_context.gd").read_text(encoding="utf-8"), "the server and the landscape read the tin layer")
@@ -2151,9 +2225,9 @@ def town_build_order():
     works = data("data/npcs/town.json")["works"]
     listed = {str(r[0]): int(r[1]) for r in data("data/npcs/town.json").get("town_list", {}).get("rows", [])}   # the starter-town list sets the prios at load (TOWN_PLAN_REVIEW.md problem 8, 24 Dec 2026)
     rows = [int(r[1]) for r in data("data/npcs/town.json").get("town_list", {}).get("rows", [])]
-    p = {w: listed.get(w, int(works[w]["prio"])) for w in ("wagon", "town_hall", "inn", "sawmill", "blacksmith", "kiln", "smelter", "pavilion", "warehouse", "blacksmithy", "improved_smelter", "gatherer_shop", "hunter_shop", "butcher_shop", "baker_shop", "temple", "job_board")}
-    ladder = p["wagon"] < p["town_hall"] - 5 and p["inn"] < p["sawmill"] < p["warehouse"] - 5 < p["warehouse"] < p["blacksmith"] - 5 < p["blacksmith"] < p["kiln"] < p["smelter"] < p["pavilion"] - 5 \
-        and p["warehouse"] < p["gatherer_shop"] - 5 < p["gatherer_shop"] < p["blacksmith"] - 5 \
+    p = {w: listed.get(w, int(works[w]["prio"])) for w in ("wagon", "town_hall", "inn", "sawmill", "blacksmith", "kiln", "smelter", "pavilion", "warehouse", "smithy_shop", "blacksmithy", "improved_smelter", "gatherer_shop", "hunter_shop", "butcher_shop", "baker_shop", "temple", "job_board")}
+    ladder = p["blacksmith"] < p["smelter"] < p["wagon"] < p["town_hall"] - 5 \
+        and p["inn"] < p["sawmill"] < p["warehouse"] - 5 < p["warehouse"] < p["gatherer_shop"] - 5 < p["gatherer_shop"] < p["smithy_shop"] - 5 < p["smithy_shop"] < p["kiln"] < p["pavilion"] - 5 \
         and p["pavilion"] < p["blacksmithy"] < p["improved_smelter"] < p["hunter_shop"] < p["butcher_shop"] < p["baker_shop"] < p["temple"] - 5 < p["temple"] < 500 and p["baker_shop"] < p["job_board"] - 5 < p["job_board"] < 500   # the temple (G6) unlocks nothing: after the trades, before logging
     farm = data("data/npcs/town.json")["farm"]
     ladder = ladder and all(rows[i] < rows[i + 1] for i in range(len(rows) - 1))   # the list's prios rise down the list
@@ -2161,7 +2235,9 @@ def town_build_order():
     if "farmhouse" in works:   # the farmstead (T3c, T3e): the farmhouse, its barn, then the fence and root cellar
         ladder = ladder and listed.get("farm", int(farm["prio"])) < int(works["farmhouse"]["prio"]) < int(works["barn"]["prio"]) < int(farm["farmstead"]["prio"])
     src = (ROOT / "src/stream/server_town.gd").read_text(encoding="utf-8")
-    check("R-NPC-TOWN-BUILD-ORDER", ladder and "_works_prio(t, job)" in src, f"wagon, hall, inn, sawmill, warehouse, gatherer's shop (its lot needs the warehouse lot; coordinator 24 Dec 2026), smithy, kiln, smelter, pavilion, iron tier, other trade shops, temple, job board ({p})")
+    early = works
+    skip = bool(early["blacksmith"].get("early")) and bool(early["smelter"].get("early")) and not early["blacksmith"].get("near_lot") and '.get("early", false)):\n\t\treturn false' in src   # no yard road wait either (Lane A 8cc822eb)
+    check("R-NPC-TOWN-BUILD-ORDER", ladder and skip and "_works_prio(t, job)" in src, f"smithy and smelter first after the centre (Dave 26 Dec 2026, by day 2; they skip the 100-log hold and the warehouse lot), wagon, hall, inn, sawmill, warehouse, gatherer's shop, smithy shop, kiln, pavilion, iron tier, other trade shops, temple, job board ({p})")
 
 
 def town_stores():
@@ -2177,12 +2253,18 @@ def town_stores():
 
 
 def town_days_off():
-    """R-NPC-TOWN-DAYS-OFF (Dave 22 Dec 2026): on days off only the inn, the temples and the guards work; every town shop is closed."""
+    """R-NPC-TOWN-DAYS-OFF (Dave 22 Dec 2026; staggered 27 Dec): each worker has his own 2 days off; the inn, the temples and the guards work every day; a shop is closed on its keeper's days off."""
     town = data("data/npcs/town.json")
     server = (ROOT / "scenes/terrain_server/terrain_server.gd").read_text(encoding="utf-8")
     check("R-NPC-TOWN-DAYS-OFF", sorted(town.get("days_off_work", [])) == ["guard", "innkeeper", "temple_keeper"] and bool(town.get("days_off")),
           "town.json days_off_work is the inn, the temple keeper and the guards (%s)" % sorted(town.get("days_off_work", [])))
     check("R-NPC-TOWN-DAYS-OFF", "town_work.trade_closed(str(npc_id))" in server, "the trade refusal asks ServerTown.trade_closed, so a town shop does not trade on a day off")
+    week = (ROOT / "src/stream/town_week.gd").read_text(encoding="utf-8")
+    src = (ROOT / "src/stream/server_town.gd").read_text(encoding="utf-8")
+    check("R-NPC-TOWN-DAYS-OFF", town.get("stagger_days_off") is True and 'rec.get("slot"' in week and "static func pay_day(" in week,
+          "town.json stagger_days_off is on; town_week.gd moves each worker's week by his slot and has pay_day (Dave 27 Dec 2026: staggered days off)")
+    check("R-NPC-TOWN-DAYS-OFF", "town_week.gd\").pay_day(" in src and "_work_day(_now(), town_of(str(rec.get(\"town\", \"\"))), rec)" in src,
+          "the pay loop pays only on a worker's own work day, and trade_closed reads the keeper's own week")
 
 
 def town_roads():
@@ -2194,15 +2276,31 @@ def town_roads():
     check("R-NPC-TOWN-ROADS", float(data("data/npcs/town.json")["roads"].get("water_clear_m", 0)) >= 15.0, "town.json roads water_clear_m keeps roads 15 m or more from the water")
 
 
+def town_nearest_rock():
+    """R-NPC-TOWN-NEAREST-ROCK (Dave 28 Dec 2026): Mountain Rd goes straight from the camp to the nearest boulder field, no bridge."""
+    src = (ROOT / "src/stream/town_rock_seek.gd").read_text(encoding="utf-8")
+    check("R-NPC-TOWN-NEAREST-ROCK", 'var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))' in src and "var at: Vector2 = from + Vector2.from_angle(" in src and "if dry_line(town, from, at):" in src,
+          "town_rock_seek rings out from the camp and counts a pile only when the straight line to it crosses no water")
+    check("R-NPC-TOWN-NEAREST-ROCK", 'd >= float(run["best"][2])' in src and 'run["best"] = [p.x, p.z, d]' in src and 't["rock_near"] = true' in src,
+          "the nearest pile of the ring wins and Mountain Rd goes to it (rock_near)")
+    town = (ROOT / "src/stream/server_town.gd").read_text(encoding="utf-8")
+    check("R-NPC-TOWN-NEAREST-ROCK", 'preload("res://src/stream/town_rock_seek.gd").seek(self, t)' in town and 'preload("res://src/stream/town_rock_seek.gd").own_road(self, t, key)' in town,
+          "server_town runs the survey (seek) for a new town and keeps its own road (own_road)")
+    check("R-NPC-TOWN-NEAREST-ROCK", 'if key == "mountain" and places.has("rock") and (not places.has("mountain") or bool(t.get("rock_near", false))):' in town and 'places[key] = places["rock"]' in town,
+          "with rock_near, Mountain Rd's end is the found pile, not the high ground")
+    test = (ROOT / "src/worldgen/tools/test_town.gd").read_text(encoding="utf-8")
+    check("R-NPC-TOWN-NEAREST-ROCK", "\n\t_test_rock_seek()" in test and "func _test_rock_seek() -> void:" in test, "test_town runs _test_rock_seek")
+
+
 def main():
     steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds, "R-ITEM-BERRY-WEIGHTS": berry_weights,
-             "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
+             "R-STORE": names_and_storage, "R-FOOD-ONE-HONEY": one_honey, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
              "R-FLORA-WITNESS-GLOW": witness_glow, "R-PLAYER-CRAWL": stealth, "R-HUNT-DEAD-NAME": dead_names, "R-HUNT-SIGN-SOUND": sign_sound, "R-CORE-PASS-OUT": pass_out,
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-STRIDE": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-TEAM-LESSONS": lessons_block, "R-ITEM-IRON-LOOK": iron_look,
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-FLORA-SOFTWOOD-HILLS": softwood_hills, "R-BUILD-ROOF-COVER-DOWN": roof_cover_down, "R-BUILD-BLUEPRINT-ORDER": blueprint_order, "R-BUILD-STAIR-TOP": stair_top, "R-BUILD-SNAP-TOGGLE": snap_toggle, "R-BUILD-ROOM-SMOKE": room_smoke, "R-BUILD-GLASS-WINDOWS": glass_windows, "R-BUILD-FIREPLACE-FIRE": fireplace_chimney, "R-BUILD-SAVED-PLANS": saved_plans, "R-BUILD-TIER-MATERIALS": tier_materials, "R-FARM-PLANT-NO-LIMIT": plant_no_limit, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
-             "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
+             "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-ITEM-PILE-HEAP": pile_heap, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SKILLS-ATHLETICS": athletics_physical, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-BARN-DOORS": barn_doors, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-TRADE-BEAST-MASTER": beast_master, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-IN-WATER": build_in_water, "R-BUILD-SAWMILL-BASE": sawmill_base, "R-BUILD-FOUNDATION-SLOPE": foundation_slope, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-ITEM-DECONSTRUCT": deconstruct, "R-UI-SCALE": ui_scale, "R-UI-NO-ADMIN-KEYS": no_admin_keys, "R-BUILD-KNIFE-SMALL": knife_small, "R-BUILD-BARREL-HAMMER": barrel_hammer, "R-UI-SCREENSHOTS": screenshots, "R-ITEM-PICKUP-100": pickup_100, "R-CREATURE-DRAGON-TALK": dragon_talk, "R-COMFORT-REST": comfort_rest, "R-NPC-CAMP-WAGONS": camp_wagons, "R-NPC-TOWN-BUILD-ORDER": town_build_order, "R-NPC-TOWN-STORES": town_stores, "R-NPC-TOWN-DAYS-OFF": town_days_off, "R-NPC-TOWN-ROADS": town_roads, "R-FISH-RIVER-NET": river_net, "R-FISH-TRAP-ROPE": trap_rope, "R-FISH-TRAP-SHELLFISH": trap_shellfish, "R-BUILD-WALL-SIZES": wall_sizes, "R-ITEM-CRAFT-QUALITY": craft_quality, "R-CRAFT-SAWMILL-WHEEL": sawmill_wheel, "R-ANIMAL-LOG-SKID": log_skid, "R-FARM-BLUEBERRY": blueberry_bush, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-BARN-DOORS": barn_doors, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-TRADE-BEAST-MASTER": beast_master, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-IN-WATER": build_in_water, "R-BUILD-SAWMILL-BASE": sawmill_base, "R-BUILD-FOUNDATION-SLOPE": foundation_slope, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-ITEM-DECONSTRUCT": deconstruct, "R-UI-SCALE": ui_scale, "R-UI-NO-ADMIN-KEYS": no_admin_keys, "R-BUILD-KNIFE-SMALL": knife_small, "R-BUILD-BARREL-HAMMER": barrel_hammer, "R-UI-SCREENSHOTS": screenshots, "R-ITEM-PICKUP-100": pickup_100, "R-CREATURE-DRAGON-TALK": dragon_talk, "R-COMFORT-REST": comfort_rest, "R-NPC-CAMP-WAGONS": camp_wagons, "R-NPC-TOWN-BUILD-ORDER": town_build_order, "R-NPC-TOWN-STORES": town_stores, "R-NPC-TOWN-DAYS-OFF": town_days_off, "R-NPC-TOWN-ROADS": town_roads, "R-NPC-TOWN-NEAREST-ROCK": town_nearest_rock, "R-FISH-RIVER-NET": river_net, "R-FISH-TRAP-ROPE": trap_rope, "R-FISH-TRAP-SHELLFISH": trap_shellfish, "R-BUILD-WALL-SIZES": wall_sizes, "R-ITEM-CRAFT-QUALITY": craft_quality, "R-CRAFT-SAWMILL-WHEEL": sawmill_wheel, "R-ANIMAL-LOG-SKID": log_skid, "R-FARM-BLUEBERRY": blueberry_bush, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose, "R-ITEM-NO-HORN-PANES": lanterns, "R-ITEM-HAND-LANTERNS": lanterns, "R-UI-FAVOURITE": favourites, "R-UI-NAME-STORAGE": name_storage, "R-SKILLS-TITLES": skill_titles, "R-TRADE-SALES-STALL": sales_stall,
              "R-ASSET-NO-REMAKE": no_remake, "R-CHAR-STYLES": player_styles, "R-CHAR-HAIR-STYLES": hair_any_body, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-COMBAT-SWORD": sword, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-CTRL-PICKUP-RETICLE": pickup_reticle, "R-CTRL-GATHER-FROM-VIEW": gather_from_view, "R-HAUL-NO-BREAKAWAY": haul_no_breakaway, "R-BUILD-ROOF-65": roofs,

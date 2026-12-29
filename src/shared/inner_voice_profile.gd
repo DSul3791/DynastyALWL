@@ -1,8 +1,8 @@
 class_name InnerVoiceProfile
 extends RefCounted
 
-# Which voice a character's inner voice speaks with (Dave 2026-10-21): compiled from the character's body model and traits, no pick
-# screen. DESIGN_IDEAS 6.14: a veteran steadies themselves or jokes, a nervous apprentice thinks differently; heirs do not inherit it.
+# Which voice a character's inner voice speaks with (Dave 2026-10-21): compiled from the character's body model and traits. Since QA #219
+# (Dave 27 Dec 2026) the player may pick a set instead, at character creation and under Esc > Settings > Inner voice (chosen() below). DESIGN_IDEAS 6.14: a veteran steadies themselves or jokes, a nervous apprentice thinks differently; heirs do not inherit it.
 # The set id is "<family>_<temperament>_<n>":
 #   family       masculine or feminine voice timbre, from the body model the character creator stores (body_families in
 #                inner_voice_sets.json; a model not listed there takes one of the two by the character id, so it stays the same for that
@@ -69,3 +69,38 @@ static func all_set_ids() -> PackedStringArray:
 				ids.append("%s_%s_%d" % [family, temperament, n])
 
 	return ids
+
+
+# The voice the player picked (QA #219, Dave 27 Dec 2026: "under inner voice in settings let people pick what they like", and "should be a part
+# of character creation"): a character record's "inner_voice" (character_record.gd) is a set id, or "" for the voice compiled from the body.
+# The pick wins when the data still defines it; else the compiled voice (body model and character id; the creator keeps no traits yet).
+static func chosen(record: Dictionary) -> String:
+	var picked: String = str(record.get("inner_voice", ""))
+
+	if picked != "" and all_set_ids().has(picked):
+		return picked
+
+	return set_id(str(record.get("body", "")), {}, str(record.get("id", "")))
+
+
+# A name for a set in the voice lists, with no gender word (the character has no gender, Dave 17 Nov 2026): "Deeper, calm 1" and so on.
+static func label(set_id_value: String) -> String:
+	var parts: PackedStringArray = set_id_value.split("_")
+
+	if parts.size() != 3:
+		return set_id_value
+
+	var pitch: String = "Deeper" if parts[0] == "masculine" else "Lighter"
+	var mood: String = "calm" if parts[1] == "steady" else "lively"
+	return "%s, %s %d" % [pitch, mood, int(parts[2]) + 1]
+
+
+# The sound file a voice list plays as a sample: the first hello line ("Hello, and welcome to Dynasty. I'm your inner voice.") in that set.
+static func sample_path(set_id_value: String) -> String:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/inner_voice.json"))
+	var hello: Array = (parsed as Dictionary).get("hello", []) if parsed is Dictionary else []
+
+	if hello.is_empty():
+		return ""
+
+	return "res://assets/audio/inner_voice/%s/%s.ogg" % [set_id_value, str(hello[0]).md5_text().substr(0, 8)]

@@ -59,7 +59,7 @@ func struck(t: Dictionary, peer: int) -> void:
 
 func _say(peer: int, id: String, kind: String) -> void:
 	var key: String = "%d|%s|%s" % [peer, id, kind]
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if dialogue == null or now - int(_said_ms.get(key, -100000)) < HELLO_COOL_MS:
 		return

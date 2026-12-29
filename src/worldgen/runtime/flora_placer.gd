@@ -409,6 +409,17 @@ func _starter_clearings() -> Array:
 	for w in caravan.get("wagons", []):
 		list.append([Vector2(float(w["x"]), float(w["z"])), float(caravan.get("clear_m", 5.0)), 0.0])   # its footprint only, no thinning edge: the household's own tree stands 6.5 m off (R-WORLD-VENDOR-SHELTER)
 
+	# The camp ring itself (25 Dec 2026, Lane B pictures at the moved camp: a palm stood beside the fire): no tree or shrub within the fire's
+	# clear_m, and none under Hob's wagon. Plants stay (the trodden rule keeps them low).
+	var fire: Dictionary = (camp as Dictionary).get("fire", {}) if typeof(camp) == TYPE_DICTIONARY else {}
+	var own: Dictionary = (camp as Dictionary).get("wagon", {}) if typeof(camp) == TYPE_DICTIONARY else {}
+
+	if fire.has("x") and float(fire.get("clear_m", 0.0)) > 0.0:
+		list.append([Vector2(float(fire["x"]), float(fire["z"])), float(fire["clear_m"]), 0.0])
+
+	if own.has("x"):
+		list.append([Vector2(float(own["x"]), float(own["z"])), float(caravan.get("clear_m", 5.0)), 0.0])
+
 	return list
 
 

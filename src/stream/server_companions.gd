@@ -549,7 +549,7 @@ func _step_companion(a: Dictionary, dt: float) -> void:
 func _bark(a: Dictionary, c: Dictionary, o: Vector3) -> bool:
 	var kinds: Array = c.get("warn_kinds", ["bear", "black_bear", "wolf", "goblin"])
 	var barked: Dictionary = a.get("barked", {})
-	var now_ms: int = Time.get_ticks_msec()
+	var now_ms: int = SimTime.msec()
 
 	for id in host.animals:
 		var other: Dictionary = host.animals[id]

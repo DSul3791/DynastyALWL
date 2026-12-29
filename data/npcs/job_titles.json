@@ -1,0 +1,11 @@
+{
+	"note": "Job titles on a town NPC's name plate, under the full name (Dave 26 Dec 2026: real names, not ids; NPC_NEEDS_PLAN N1). Key: role, or role:outfit when one role does two jobs. Read by src/client/npc_view.gd plate_text. Titles are thread picks, open to Dave.",
+	"titles": {
+		"manager": "Town Manager", "planner": "Town Planner", "keeper": "The Store Master",
+		"worker": "Labourer", "worker:woodsman": "Logger", "worker:miner": "Road Builder",
+		"miner": "Miner", "sawyer": "Sawyer", "carter": "Carter", "smith": "Smith",
+		"gatherer": "Gatherer", "guard": "Town Guard", "hunter": "Hunter", "butcher": "Butcher",
+		"innkeeper": "Innkeeper", "farmer": "Farmer", "temple_keeper": "Temple Keeper",
+		"tanner": "Tanner", "baker": "Baker", "fisher": "Fisher", "healer": "Healer"
+	}
+}

@@ -45,6 +45,7 @@ var _alarm: Vector3 = Vector3.INF   # on_raid: where a raid was called, until _a
 var _alarm_until: float = 0.0
 var cfg: Dictionary = {}
 static var test_hold_off: bool = false   # unit tests read the real day schedules
+static var rest_off: bool = false   # tests: every NPC steps at its distance rate, also one that rests (tick)
 var unwell: bool = false         # set by the dialogue router while the AI is down: everybody rests in a chair by day, in bed by night
 var markers: Dictionary = {}    # id -> {kind, pos Vector3, slots, yaw, users Array of npc ids}
 var _of_kind: Dictionary = {}   # kind -> the ids of that kind's markers, in the order of `markers` (so _claim reads only its kind)
@@ -268,6 +269,11 @@ func tick(delta: float) -> void:
 	var hz_near: float = float(cfg.get("hz_near", 10.0))
 	var hz_mid: float = float(cfg.get("hz_mid", 3.0))
 	var hz_far: float = float(cfg.get("hz_far", 0.5))
+	# A camp NPC that rests (no move last step: on its fixed marker, no marker free, in its wagon, away, knocked out) steps at most hz_rest.
+	# Nothing it does then needs 10 Hz: the next step sees a new package, a free marker or a foe within about 1 / hz_rest s (0.3 s at 0.1 s
+	# ticks; its foe look then comes every 0.6 s, not 0.5 s); heal and knock-out time run on dt. test_npcs cost (Lane A 7631744e: 1.195 of 1.2 ms): 56 of its 74 NPCs stood with no chair free and
+	# each took a full step 10 times a second. A raid call (on_raid) wakes all at once.
+	var hz_rest: float = 0.0 if rest_off or _t < _alarm_until else float(cfg.get("hz_rest", 4.0))
 
 	for id in npcs:
 		var npc: Dictionary = npcs[id]
@@ -286,6 +292,10 @@ func tick(delta: float) -> void:
 			npc["dormant"] = false
 
 		var hz: float = hz_near if near_d <= near_m else (hz_mid if near_d <= mid_m else hz_far)
+
+		if hz_rest > 0.0 and bool(npc.get("rest", false)):
+			hz = minf(hz, hz_rest)
+
 		npc["acc"] += delta
 
 		if npc["acc"] < 1.0 / hz:
@@ -348,6 +358,7 @@ func _state_code(name: String) -> int:
 
 func _step(npc: Dictionary, hour: float, dt: float) -> void:
 	ticks_run += 1
+	npc["rest"] = false   # set again below where this step left it standing still (tick: hz_rest)
 	var pkg_name: String = package_of(npc, hour)
 	var pkg: Dictionary = _package(pkg_name)
 
@@ -360,6 +371,7 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 			npc["state"] = STAND
 
 	if pkg.is_empty():
+		npc["rest"] = true
 		return
 
 	if bool(npc.get("visitor", false)):   # G15 slice 2: off on his road (not drawn, no talk) but on his visit; he comes and goes at his post
@@ -369,6 +381,7 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 			npc["away"] = true
 			npc["speed"] = 0.0
 			npc["state"] = STAND
+			npc["rest"] = true
 			return
 
 		if bool(npc.get("away", false)):
@@ -389,6 +402,8 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 		if float(npc["out_s"]) <= 0.0:
 			npc.erase("out_s")
 			npc["state"] = STAND
+		else:
+			npc["rest"] = true
 
 		return
 	var tribe: bool = str(npc.get("tribe", "")) != ""
@@ -418,6 +433,7 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 
 	if id == "":
 		npc["state"] = STAND
+		npc["rest"] = true   # no marker free: it tries again at hz_rest
 		return
 
 	var marker: Dictionary = markers[id]
@@ -434,6 +450,7 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 		npc["heading"] = deg_to_rad(marker["yaw"])
 		npc["state"] = _state_code(str(pkg.get("state", "stand")))
 		npc["stuck"] = 0
+		npc["rest"] = true
 		_watch(npc, npc.get("look", Vector3.INF))
 	elif r["moved"]:
 		npc["pos"] = r["pos"]
@@ -459,6 +476,7 @@ func _step_wagon_sleep(npc: Dictionary, pkg_name: String, dt: float) -> bool:
 
 	if bool(npc.get("inside", false)):
 		npc["state"] = SLEEP
+		npc["rest"] = true
 		return true
 
 	var w: Dictionary = NpcCamp.wagon_of(str(npc["id"]))
@@ -508,6 +526,7 @@ func _step_busy(npc: Dictionary, marker_id: String, pkg: Dictionary, dt: float) 
 		npc["heading"] = deg_to_rad(marker["yaw"]) if kind == "post" else float(task["heading"])
 		npc["state"] = _state_code(str(pkg.get("state", "stand"))) if kind == "post" else (SIT if kind == "seat" else (WORK if kind == "task" else STAND))   # "stand": warming at the fire, stretching, watching the birds
 		npc["stuck"] = 0
+		npc["rest"] = true   # at its spot till the task's until: a new pick at most 1 / hz_rest s late
 
 		if kind == "post":
 			_watch(npc, npc.get("look", Vector3.INF))
@@ -628,6 +647,7 @@ func hit_npc(id: String, amount: float) -> void:
 func knock_out(id: String, seconds: float) -> void:
 	if npcs.has(id) and seconds > 0.0:
 		npcs[id]["out_s"] = maxf(float(npcs[id].get("out_s", 0.0)), seconds)
+		npcs[id]["rest"] = false
 
 
 # The NPC a melee blow from `origin` along `dir` reaches first within `reach` (as ServerTribes.member_along), "" for none; only ids `accept`
@@ -926,18 +946,26 @@ func _step_chore(npc: Dictionary, plan: Dictionary, dt: float) -> void:
 # A chore walk (town workers): Steering tries only up to 90 degrees off the line, so a building or a bank round the walker boxes it in (Lane A
 # #2738: the sawyer stood all night at the sawmill, 283 m from the camp). No step nearer the goal for detour_after_s: it walks to a point
 # detour_m to one side and back (the other side the next time), then on to the goal. It walks round; it never jumps (Dave: no teleporting).
+# Each pair of tries goes wider, up to detour_most_m, and each side leg has time to end; at the goal the count starts again.
 func _chore_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
+	if npc.has("round") and str(npc.get("round_for", "")) == str(goal):
+		_round_walk(npc, goal, top, dt)
+		return
+
+	npc.erase("round")
 	var detour: Vector3 = npc.get("detour", Vector3.INF)
 	var r: Dictionary = _move(npc, detour if detour != Vector3.INF else goal, top, dt, Vector3.INF)
 	var d: float = Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).length()
 
 	if d < 0.5:
+		npc.erase("sides")   # there: the next blocked walk starts narrow again (Lane A d23e9ba4: the count grew all run)
+		npc.erase("round_for")
 		return   # there
 
 	if detour != Vector3.INF:
 		npc["detour_s"] = float(npc.get("detour_s", 0.0)) + dt
 
-		if r["arrived"] or float(npc["detour_s"]) > float(cfg.get("detour_s", 20.0)):
+		if r["arrived"] or float(npc["detour_s"]) > float(npc.get("detour_most_s", cfg.get("detour_s", 20.0))):
 			npc.erase("detour")   # at the side point (or long enough on the way): the goal again
 			npc["best_d"] = d
 			npc["slow_s"] = 0.0
@@ -955,8 +983,22 @@ func _chore_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
 	if float(npc["slow_s"]) < float(cfg.get("detour_after_s", 6.0)):
 		return
 
+	if str(npc.get("round_for", "")) != str(goal):   # once for each goal: a way round on the ground's own cells; none, the side tries
+		npc["round_for"] = str(goal)
+		var way: Array = _round_path(npc["pos"], goal)
+
+		if not way.is_empty():
+			npc["round"] = way
+			npc["round_s"] = 0.0
+			npc.erase("round_best")
+			npc.erase("round_slow_s")
+			npc["round_most_s"] = maxf(30.0, 2.0 * float(way.size()) * float(cfg.get("round_cell_m", 4.0)) / maxf(top, 0.1))
+			npc["slow_s"] = 0.0
+			return
+
 	npc["sides"] = int(npc.get("sides", 0)) + 1
-	var m: float = float(cfg.get("detour_m", 8.0)) * (1.0 + floorf((float(npc["sides"]) - 1.0) / 2.0))   # each pair of tries goes wider
+	var m: float = minf(float(cfg.get("detour_m", 8.0)) * (1.0 + floorf((float(npc["sides"]) - 1.0) / 2.0)), float(cfg.get("detour_most_m", 96.0)))   # each pair of tries goes wider, up to detour_most_m
+	npc["detour_most_s"] = maxf(float(cfg.get("detour_s", 20.0)), 1.7 * m / maxf(top, 0.1))   # time to walk the whole side leg (Lane A d23e9ba4: 20 s cut every leg near 26 m; Cedric stayed 12 days behind a pond)
 	var line: Vector2 = Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).normalized()
 	var side: Vector2 = line.orthogonal() * (m if int(npc["sides"]) % 2 == 1 else -m)
 	var to: Vector2 = Vector2(npc["pos"].x, npc["pos"].z) + side - line * m * 0.5
@@ -964,6 +1006,105 @@ func _chore_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
 	npc["detour_s"] = 0.0
 	npc["slow_s"] = 0.0
 
+
+# A stuck chore walk follows its way round (_round_path) point by point; at its end, or after round_most_s, the goal again.
+func _round_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
+	var way: Array = npc["round"]
+	var at: Vector3 = way[0]
+	var r: Dictionary = _move(npc, at, top, dt, Vector3.INF)
+
+	var to_at: float = Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length()
+
+	if r["arrived"] or to_at < 1.5:
+		way.pop_front()
+		npc.erase("round_best")
+	elif to_at < float(npc.get("round_best", INF)) - 0.1:
+		npc["round_best"] = to_at
+		npc["round_slow_s"] = 0.0
+	else:
+		npc["round_slow_s"] = float(npc.get("round_slow_s", 0.0)) + dt   # a bank the cells cannot see (review 3153 #4)
+
+	npc["round_s"] = float(npc.get("round_s", 0.0)) + dt
+
+	if way.is_empty() or float(npc["round_s"]) > float(npc.get("round_most_s", 30.0)) or float(npc.get("round_slow_s", 0.0)) > float(cfg.get("detour_after_s", 6.0)):
+		npc.erase("round")
+		npc.erase("round_best")
+		npc.erase("round_slow_s")
+		npc["best_d"] = Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).length()
+		npc["slow_s"] = 0.0
+
+
+# A way round what blocks a walker (Lane A d23e9ba4: Cedric stood 12 days behind a pond by the sawmill; side tries never went round it):
+# A* on round_cell_m cells over the box of the walker and the goal, round_pad_m more each side, at most round_cells cells.
+# A cell is closed when blocked holds at its middle or a quarter cell from it. The walk starts and ends at the nearest open cell.
+# Empty: no way, too big a box (a cap on the blocked reads: 5 a cell, once for each stuck goal), or no blocked to read.
+func _round_path(from: Vector3, goal: Vector3) -> Array:
+	if not blocked.is_valid():
+		return []
+
+	var cell: float = float(cfg.get("round_cell_m", 4.0))
+	var pad: float = float(cfg.get("round_pad_m", 60.0))
+	var lo: Vector2 = Vector2(minf(from.x, goal.x) - pad, minf(from.z, goal.z) - pad)
+	var size: Vector2i = Vector2i(ceili((absf(goal.x - from.x) + 2.0 * pad) / cell), ceili((absf(goal.z - from.z) + 2.0 * pad) / cell))
+
+	if size.x * size.y > int(cfg.get("round_cells", 4000)):
+		return []
+
+	var grid: AStarGrid2D = AStarGrid2D.new()
+	grid.region = Rect2i(Vector2i.ZERO, size)
+	grid.cell_size = Vector2(cell, cell)
+	grid.offset = lo + Vector2(cell, cell) * 0.5   # a point's position is its cell's middle
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	var q: float = cell * 0.25
+
+	for i in size.x:
+		for j in size.y:
+			var m: Vector2 = lo + (Vector2(i, j) + Vector2(0.5, 0.5)) * cell
+
+			for o in [Vector2.ZERO, Vector2(q, q), Vector2(q, -q), Vector2(-q, q), Vector2(-q, -q)]:
+				if bool(blocked.call(m.x + o.x, m.y + o.y)):
+					grid.set_point_solid(Vector2i(i, j))
+					break
+
+	var a: Vector2i = _open_cell(grid, lo, cell, size, Vector2(from.x, from.z))
+	var b: Vector2i = _open_cell(grid, lo, cell, size, Vector2(goal.x, goal.z))
+
+	if a.x < 0 or b.x < 0:
+		return []
+
+	var out: Array = []
+
+	for p in grid.get_point_path(a, b):
+		out.append(Vector3(p.x, from.y, p.y))
+
+	return out
+
+
+# The open cell nearest `at`: its own, else the nearest of the 8 round it; (-1, -1) when all are closed.
+static func _open_cell(grid: AStarGrid2D, lo: Vector2, cell: float, size: Vector2i, at: Vector2) -> Vector2i:
+	var c: Vector2i = Vector2i(clampi(floori((at.x - lo.x) / cell), 0, size.x - 1), clampi(floori((at.y - lo.y) / cell), 0, size.y - 1))
+
+	if not grid.is_point_solid(c):
+		return c
+
+	var best: Vector2i = Vector2i(-1, -1)
+	var best_d: float = INF
+
+	for dx in [-1, 0, 1]:
+		for dz in [-1, 0, 1]:
+			var n: Vector2i = c + Vector2i(dx, dz)
+
+			if n.x < 0 or n.y < 0 or n.x >= size.x or n.y >= size.y or grid.is_point_solid(n):
+				continue
+
+			var d: float = (lo + (Vector2(n) + Vector2(0.5, 0.5)) * cell).distance_to(at)
+
+			if d < best_d:
+				best_d = d
+				best = n
+
+	return best
 
 func _move(npc: Dictionary, goal: Vector3, top: float, dt: float, look: Vector3) -> Dictionary:
 	var left: float = Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).length()

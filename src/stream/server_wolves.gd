@@ -330,7 +330,7 @@ func _think(pack: Dictionary, dt: float, infos: Array) -> void:
 		"feed":
 			_feed(pack, members, c, dt, infos)
 
-	var now_ms: int = Time.get_ticks_msec()
+	var now_ms: int = SimTime.msec()
 
 	for m in members:
 		var moved: bool = bool(m.get("moving", false))

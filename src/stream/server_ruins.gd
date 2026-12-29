@@ -200,7 +200,7 @@ func tick(delta: float, players: Array) -> void:
 	_acc = 0.0
 	_lay_near(players)
 	var night: bool = is_night()
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	for id in _ghost_of:
 		if not npcs.npcs.has(id):
@@ -424,7 +424,7 @@ func _step_leads(delta: float) -> void:
 				continue
 
 			_leads.erase(id)
-			_gone[id] = Time.get_ticks_msec() + int(float(cfg.get("gone_s", 60.0)) * 1000.0)
+			_gone[id] = SimTime.msec() + int(float(cfg.get("gone_s", 60.0)) * 1000.0)
 			npc["hidden"] = true   # it fades where it stood (the client fades a ghost out)
 			npc["state"] = npcs.STAND
 

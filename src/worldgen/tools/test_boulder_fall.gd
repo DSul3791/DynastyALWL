@@ -68,7 +68,7 @@ func _init() -> void:
 	items.report_position(1, Vector3(30.2, 10.1, 30.0))    # in the hole, under the rock
 	items.report_position(2, Vector3(31.15, 11.5, 30.0))   # at its edge
 	items.report_position(3, Vector3(35.0, 11.5, 30.0))    # well clear
-	items.report_position(4, Vector3(30.1, 12.3, 30.0))    # standing on top
+	items.report_position(4, Vector3(30.1, 11.5 + items._rock_top_share(1.0) + 0.1, 30.0))    # standing on top (a 2 m rock is drawn taller since 25 Dec 2026: BoulderWear.tall_of)
 	var rock_key: int = items.FIELD_KEY | items.BOULDER_KEY | 1
 	items._items[900001] = {"number": 0, "count": 50, "pos": Vector3(30.0, 11.5, 30.0), "left": 1.0e9, "scatter": rock_key, "boulder": {"radius": 1.0, "yaw": 0.0, "total": 50, "field": 1, "skirt": [0.0, 0.0, 0.6]}}
 	var sig_before: int = items._plain_sig(items._items[900001])
@@ -96,7 +96,7 @@ func _init() -> void:
 	items.settle_loose_near(Vector3(30.0, 9.5, 30.0), 1.0)
 	check(is_equal_approx(float(items._items[900001]["pos"].y), 9.8) and died.is_empty() and crushed.is_empty() and is_equal_approx(float(items.vitals_of(2)["health"]), health_2), "a rock settling 20 cm moves but hurts nobody")
 	items.floor_below = func(p: Vector3) -> float: return 11.5 if p.y > 11.4 else 9.0   # ground left round its middle, the hole under its underside (QA #101)
-	check(is_equal_approx(items._rock_settled(Vector3(60.0, 11.5, 60.0), 1.0).y, 9.18), "a rock whose underside is dug away drops though ground is left round its middle")
+	check(absf(items._rock_settled(Vector3(60.0, 11.5, 60.0), 1.0).y - (9.0 + 0.18 * items.BoulderWear.tall_of(1.0))) < 0.001, "a rock whose underside is dug away drops though ground is left round its middle (its underside, drawn taller for its size, on the floor at 9 m)")
 	check(is_equal_approx(items._rock_settled(Vector3(60.0, 11.5, 60.0), 0.2).y, 11.5), "a small rock still on its ground stays")
 	items.floor_below = Callable()
 

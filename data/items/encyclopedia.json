@@ -864,10 +864,65 @@
 			"name": "Honey",
 			"kind": "material",
 			"description": "Sweet golden honey drained from honeyspindle flowers. Sweetens any dish.",
-			"how_to_get": [
-				"Picked from honeyspindle (summer)"
-			],
+			"how_to_get": [],
 			"used_for": [],
+			"obtainable_now": false,
+			"status": "retired"
+		},
+		"honey": {
+			"name": "Honey",
+			"kind": "food",
+			"description": "Thick golden honey from a bee hive. Sweet, and it keeps for ever. Every recipe that needs honey uses it.",
+			"how_to_get": [
+				"Make at the Food preparation table: 1 Honeycomb.",
+				"Taken from a Homemade beehive's store (1 a day, more in a garden)"
+			],
+			"used_for": [
+				"Used in Apple sauce",
+				"Used in Baked apples",
+				"Used in Berry compote",
+				"Used in Berry jam",
+				"Used in Blueberry compote",
+				"Used in Blueberry jam",
+				"Used in Candied angelica",
+				"Used in Fruit leather",
+				"Used in Hedgerow cordial",
+				"Used in Nut cake",
+				"Used in Nut paste",
+				"Used in Plum jam",
+				"Used in Preserved damsons",
+				"Used in Quince paste",
+				"Used in Stewed pears",
+				"Used in Unbaked chestnut cakes",
+				"Used in Unbaked honey loaf",
+				"Used in Unbaked rose honey cake"
+			],
+			"obtainable_now": true
+		},
+		"honeycomb": {
+			"name": "Honeycomb",
+			"kind": "food",
+			"description": "Wax comb full of honey from a wild hive. Eat it, crush it for Honey, or start a Homemade beehive.",
+			"how_to_get": [
+				"Taken with a wild hive calmed by a lit Bee smoker (3), or broken from a felled hive tree (1)"
+			],
+			"used_for": [
+				"Used in Crush honeycomb",
+				"Used in Homemade beehive"
+			],
+			"obtainable_now": true
+		},
+		"queen_bee": {
+			"name": "Queen bee",
+			"kind": "material",
+			"description": "A live queen bee in a little cage of twigs. With honeycomb she starts a Homemade beehive.",
+			"how_to_get": [
+				"Make by hand in the inventory (I): 1 Wild beehive.",
+				"Taken with a wild hive calmed by a lit Bee smoker"
+			],
+			"used_for": [
+				"Used in Homemade beehive"
+			],
 			"obtainable_now": true
 		},
 		"honeyspindle_pods": {
@@ -2603,8 +2658,7 @@
 				"Used in Wooden - Railing",
 				"Used in Wooden - Rake",
 				"Used in Wooden - Trough",
-				"Used in Wooden - Workbench",
-				"Used in Wooden beehive"
+				"Used in Wooden - Workbench"
 			],
 			"obtainable_now": true
 		},
@@ -2969,6 +3023,7 @@
 				"Used in Good fish trap",
 				"Used in Handcart",
 				"Used in Head mount",
+				"Used in Homemade beehive",
 				"Used in Improved - Well",
 				"Used in Iron - Bird cage",
 				"Used in Iron - Shield",
@@ -3135,7 +3190,6 @@
 				"Used in Wooden - Railing",
 				"Used in Wooden - Shield",
 				"Used in Wooden - Trough",
-				"Used in Wooden beehive",
 				"Used in Wooden pin",
 				"Used in Wooden shingle"
 			],
@@ -4883,7 +4937,7 @@
 		"berry_compote": {
 			"name": "Berry compote",
 			"kind": "food",
-			"description": "Berries simmered with nectar and a little water. Quick energy.",
+			"description": "Berries simmered with honey and a little water. Quick energy.",
 			"how_to_get": [
 				"Make at the Campfire pot: 100 Berries, 1 Honey, 1 Water. Makes 2."
 			],
@@ -5527,6 +5581,7 @@
 				"Used in Fortified - Triangle roof 65",
 				"Used in Good fish trap",
 				"Used in Good fishing rod",
+				"Used in Homemade beehive",
 				"Used in Improved smelter",
 				"Used in Improved smithy",
 				"Used in Iron - Fence",
@@ -16555,6 +16610,7 @@
 				"Used in Fine - Table",
 				"Used in Good fish trap",
 				"Used in Good fishing rod",
+				"Used in Homemade beehive",
 				"Used in Improved smelter",
 				"Used in Improved smithy",
 				"Used in Large gardening plot",
@@ -17278,6 +17334,7 @@
 				"Used in Crate",
 				"Used in Good fish trap",
 				"Used in Good fishing rod",
+				"Used in Homemade beehive",
 				"Used in Large gardening plot",
 				"Used in Leather - Bridle",
 				"Used in Medium gardening plot",

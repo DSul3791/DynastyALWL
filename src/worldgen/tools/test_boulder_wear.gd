@@ -93,7 +93,7 @@ func _init() -> void:
 			top = maxf(top, p.y)
 			wide = maxf(wide, Vector2(p.x, p.z).length())
 
-		check(hull.size() >= 8 and top <= drawn.end.y + 0.01 and top >= drawn.end.y - 0.1 and top < 0.8, "a boulder of radius 1 collides at its drawn top (%.2f, drawn %.2f), not a dome above it (ang %.1f)" % [top, drawn.end.y, ang])
+		check(hull.size() >= 8 and top <= drawn.end.y + 0.01 and top >= drawn.end.y - 0.1 and top < 0.8 * BoulderWear.tall_of(1.0), "a boulder of radius 1 collides at its drawn top (%.2f, drawn %.2f), not a dome above it (ang %.1f)" % [top, drawn.end.y, ang])
 		check(wide > 0.85 and wide < 1.25, "and at its drawn width (%.2f)" % wide)
 		view._boulders.erase(4242)
 		holder.get_child(0).free()
@@ -117,7 +117,8 @@ func _init() -> void:
 		for p in small:
 			small_top = maxf(small_top, p.y)
 
-		check(small_top < 0.8 * BoulderWear.radius_now(1.0, int(total / 8.0), total) + 0.01, "a worked rock's collider shrinks with it (%.2f)" % small_top)
+		var small_r: float = BoulderWear.radius_now(1.0, int(total / 8.0), total)
+		check(small_top < 0.8 * small_r * BoulderWear.tall_of(small_r) + 0.01, "a worked rock's collider shrinks with it (%.2f)" % small_top)
 
 	# Drawn by cells, collision only near (PR #1988, boulders/PLAN_big_boulders.md): a rock far from the player is drawn in its cell's MultiMesh
 	# and has no body; it gets one when the player comes within ROCK_NEAR_M and loses it past ROCK_FAR_M; a worked rock draws itself.

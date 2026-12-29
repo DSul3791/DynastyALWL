@@ -131,7 +131,7 @@ func buried(items) -> Array:
 		var off: float = p.y - ground
 
 		if it.has("boulder"):
-			off += items.BOULDER_TOP_SHARE * float(it["boulder"]["radius"])
+			off += items._rock_top_share(float(it["boulder"]["radius"])) * float(it["boulder"]["radius"])
 
 		if is_nan(ground) or off < -UNDER_M:
 			bad += 1
@@ -155,7 +155,7 @@ func targets_on(items, keys: Dictionary) -> Array:
 		found += 1
 		var p: Vector3 = it["pos"]
 		var ground: float = top_at(p.x, p.z)
-		var gap: float = (p.y + items.BOULDER_TOP_SHARE * float(it["boulder"]["radius"]) - ground) if it.has("boulder") else absf(p.y - ground)
+		var gap: float = (p.y + items._rock_top_share(float(it["boulder"]["radius"])) * float(it["boulder"]["radius"]) - ground) if it.has("boulder") else absf(p.y - ground)
 		var wrong: bool = (gap < 0.0) if it.has("boulder") else (gap > ON_M)
 
 		if is_nan(ground) or wrong:

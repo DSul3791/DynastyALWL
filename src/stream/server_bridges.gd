@@ -131,6 +131,27 @@ func place(peer: int, at: Vector3, yaw_deg: int, lift: int, kind: String, bluepr
 	return ""
 
 
+# The fewest wheel steps that lift a crew's bridge over the flood height and the banks (BridgeRules.shape's bridge_low, bridge_bank), as a player turns the wheel up
+# until the ghost turns green (Lane A 40-day 870be9a0: the town crew placed at lift 0, so both Mountain Rd bridges were given up). 0 when no
+# step clears it or another rule refuses first: the placing says why.
+func crew_lift(at: Vector3, yaw_deg: int, kind: String) -> int:
+	var c: Dictionary = BridgeRules.cfg_of(host._structures.get(kind, {}))
+
+	if not host.ground_height.is_valid():
+		return 0
+
+	var ground: Callable = _surface(at, BridgeRules.deck_m(c))
+	var water: Callable = _water(ground)
+	var flow: Callable = _flow()
+	var yaw: float = float(BridgeRules.yaw_of_look(float(yaw_deg), c))
+
+	for lift in BridgeRules.lift_max(c) + 1:
+		if not str(BridgeRules.shape(c, at, yaw, lift, ground, water, flow).get("why", "")) in ["bridge_low", "bridge_bank"]:
+			return lift
+
+	return 0
+
+
 # The name of a structure or fire whose room meets the bridge's, "" for none (the ghost's own check, held_item._bridge_ghost). Trees and loose
 # things are not checked.
 # shortcut: a bridge is checked against standing pieces and fires only, not trunks; revisit if bridges are built through trees in play.
@@ -150,7 +171,7 @@ func _in_the_way(room: Array) -> String:
 			def = host._structures.get(str(it["struct"].get("kind", "")), {})
 			yaw = float(it["struct"].get("yaw", 0.0))
 
-			if def.is_empty() or def.has("attach_to") or str(it["struct"].get("kind", "")) == "carcass":
+			if def.is_empty() or def.has("attach_to") or str(it["struct"].get("kind", "")) in ["carcass", "path_patch"]:   # path_patch: trodden ground a ramp lands on (Lane A 870be9a0: "The path is in the way of the bridge", the town road's own path)
 				continue
 		else:
 			continue

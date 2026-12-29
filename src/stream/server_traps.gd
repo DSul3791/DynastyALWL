@@ -1409,7 +1409,7 @@ func marks_of(key: String) -> Array:
 	if not _owned.has(key):
 		return []
 
-	var now_ms: int = Time.get_ticks_msec()
+	var now_ms: int = SimTime.msec()
 	var cached: Array = _marks_cache.get(key, [])
 
 	if not cached.is_empty() and now_ms - int(cached[0]) < int(float(cfg.get("marks_refresh_s", 2.0)) * 1000.0):

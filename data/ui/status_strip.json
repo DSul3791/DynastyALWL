@@ -16,7 +16,7 @@
 		{"id": "cover", "name": "Under cover", "glyph": "house", "opacity": 0.6,
 			"line": "Under cover: rain does not reach you here, and wet clothes slowly dry."},
 		{"id": "soaked", "name": "Soaked", "glyph": "soaked",
-			"lines": {"0": "Soaked: wet clothes keep less of their warmth, so the cold bites harder. They dry only under a roof or a tree, or quickly by a fire.",
+			"lines": {"0": "Soaked: wet clothes keep less of their warmth, so the cold bites harder. Out of the rain and the water they dry slowly, faster under a roof or a tree, and quickly by a fire.",
 				"1": "Soaked in the wind: the wind cuts through your wet clothes and you cool fast. Get under a roof or to a fire."}},
 		{"id": "cold", "name": "Cold", "glyph": "snowflake",
 			"lines": {"0": "Cold: you shiver, so you tire faster, and your health stops coming back. Warm up by a fire, under a roof or in warmer clothes.",

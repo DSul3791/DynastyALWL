@@ -9,6 +9,19 @@ extends RefCounted
 const SMALLEST_SHARE := 0.2   # a rock down to its last stone is drawn a fifth of its full radius (PROVISIONAL BW-1)
 const FIRST_CRACK := 0.2      # crack amount after the first blow: a few fine lines; it rises in a straight line to 1.0 at the last stone (PROVISIONAL BW-2)
 
+# How tall a rock is drawn for its size (Dave 25 Dec 2026, ROCKS_PLAN.md 3.3: "rocks are anything smaller than me and boulders are bigger than me").
+# The plain rock mesh shows about 0.35 x its width over its spot; a big rock that flat never stands taller than a person. The height scale rises from
+# 1 at TALL_FROM_R (0.5 m across) to TALL_MOST at TALL_FULL_R (2 m across) and over, so a 3 m rock stands about 1.8 m and a 4 m rock 2.4 m. Real
+# boulders are blocky, about 0.5 to 0.8 as high as wide. Server (top, foot, stones) and client (mesh, hull) both read it from the radius NOW, so a
+# rock worn down by mining also grows squatter as it shrinks, and the two always agree. `base`: a mesh drawn taller anyway (the rocky ground's 1.4).
+const TALL_FROM_R := 0.25   # PROVISIONAL RS-3
+const TALL_FULL_R := 1.0    # PROVISIONAL RS-3
+const TALL_MOST := 1.7      # 0.6 / 0.35: the shown height 0.6 x the width (PROVISIONAL RS-3)
+
+
+static func tall_of(radius: float, base: float = 1.0) -> float:
+	return maxf(base, lerpf(1.0, TALL_MOST, clampf((radius - TALL_FROM_R) / (TALL_FULL_R - TALL_FROM_R), 0.0, 1.0)))
+
 
 # The share of the rock still there: `left` stones of `total`, 0 to 1.
 static func share_left(left: int, total: int) -> float:

@@ -49,7 +49,7 @@ static func blank() -> Dictionary:
 	for a in ATTRIBUTES:
 		base[a] = 0
 
-	return {"version": FORMAT_VERSION, "body": BodyModels.DEFAULT, "frame": DEFAULT_FRAME, "name": "", "ancestry": "", "genome_code": "", "background": "", "fear": 1, "method": "points", "roll_seed": 0, "rerolls": 0, "base": base}
+	return {"version": FORMAT_VERSION, "body": BodyModels.DEFAULT, "frame": DEFAULT_FRAME, "name": "", "ancestry": "", "genome_code": "", "background": "", "fear": 1, "method": "points", "roll_seed": 0, "rerolls": 0, "base": base, "inner_voice": ""}   # inner_voice: a voice set id the player picked, "" for the compiled one (QA #219; InnerVoiceProfile.chosen)
 
 
 # What the next step up costs from a value, or -1 when it is at the cap.

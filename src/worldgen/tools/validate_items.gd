@@ -14,7 +14,7 @@ const DATA := "res://data/items/"
 # Items the code itself hands out (a carcass is made when an animal dies; felling a trunk, the admin give, placing a fire) and so need no drop entry.
 # Names of items and recipes are plain nouns (Dave 2026-10-20): "Basic torch", "Stone axe", never "Carve a ..." or "Make a ...".
 const VERB_FIRST_WORDS := ["make", "carve", "chisel", "bind", "craft", "build", "tie", "knap", "twist", "weave", "split", "place", "roast", "cook", "dig", "cut", "sharpen", "light", "pick", "gather", "get", "use", "create", "forge", "fashion", "shape", "stack", "lay", "set", "form"]
-const CODE_SOURCES := ["stone", "stick", "bark", "leaves", "seed_bundle", "firewood", "driftwood", "sea_water", "wooden_lantern_dark", "iron_lantern_dark", "felled_trunk", "bee_smoker", "wild_beehive", "honey", "beeswax", "snowball"]   # a Snowball is packed on snow (server_items.gd pack_snowball, SNOWBALL_PLAN.md 23 Dec 2026); a lantern goes dark under water or when its fuel burns out (buildables plan B4); a Bee smoker is lit from its dark form, a Wild beehive taken from a tree, Honey and Beeswax made in a Wooden beehive (server_items.gd, Dave 18 Dec 2026, QA #147)
+const CODE_SOURCES := ["stone", "stick", "bark", "leaves", "seed_bundle", "firewood", "driftwood", "sea_water", "wooden_lantern_dark", "iron_lantern_dark", "felled_trunk", "bee_smoker", "wild_beehive", "honeycomb", "queen_bee", "honey", "beeswax", "snowball"]   # a Snowball is packed on snow (server_items.gd pack_snowball, SNOWBALL_PLAN.md 23 Dec 2026); a lantern goes dark under water or when its fuel burns out (buildables plan B4); a Bee smoker is lit from its dark form, a smoked wild hive gives Honeycomb and a Queen bee (Dave 29 Dec 2026; a Wild beehive itself is the tree hive row and old saved ones, opened by recipe), Honey and Beeswax made in a Homemade beehive (server_items.gd, Dave 18 Dec 2026, QA #147)
 
 const MAX_INGREDIENTS := 6   # the craft screen lists every ingredient in a scrolling detail area and the server crafts any count (test_server_items); raise further here only
 
@@ -101,6 +101,12 @@ func _init() -> void:
 		for id in file.get("items", {}):
 			var entry: Dictionary = file["items"][id]
 			var number: int = int(entry.get("number", 0))
+			var stalk_pile: Variant = entry.get("pile", {})
+
+			if stalk_pile is Dictionary and (stalk_pile as Dictionary).has("stalks"):   # PileLook._cone_mesh: straw drawn as stalks (both files: straw is a gathered.json row)
+				var stalks: Variant = stalk_pile["stalks"]
+				if typeof(stalks) != TYPE_ARRAY or (stalks as Array).size() != 2 or float(stalks[0]) < 1.0 or float(stalks[1]) <= 0.0 or float(stalks[1]) > 1.0:
+					fail("%s: '%s' pile row stalks must be [long 1 or more, thin above 0 to 1] (PileLook._cone_mesh)" % [pair[1], id])
 			highest = maxi(highest, number)
 
 			if all.has(id):
@@ -327,11 +333,9 @@ func _init() -> void:
 				if int(pile.get("handful", 0)) < 1 or tint.size() != 3 or float(pile.get("len", 0.0)) <= 0.0 or float(pile.get("width", 0.0)) <= 0.0 or float(pile.get("thick", 0.0)) <= 0.0:
 					fail("items.json: '%s' boards pile row needs handful 1 or more, color [r, g, b], len, width and thick above 0" % id)
 			else:
-				if not ["pyramid", "mound", "cone"].has(String(pile.get("shape", ""))) or int(pile.get("handful", 0)) < 1 or tint.size() != 3 or float(pile.get("rock", 0.0)) <= 0.0 or float(pile.get("squash", 0.0)) <= 0.0:
-					fail("items.json: '%s' pile row needs shape pyramid, mound, cone, logs or boards, handful 1 or more, color [r, g, b], rock and squash above 0 (logs: len and radius)" % id)
-
-				if String(pile.get("shape", "")) == "cone" and float(pile.get("density_kg_m3", 0.0)) <= 0.0:   # a rock pile of the stones' own volume (PileRules, PileLook._cone_mesh)
-					fail("items.json: '%s' rock pile (cone) row needs density_kg_m3 above 0" % id)
+				# The heap (R-ITEM-PILE-HEAP, Dave 25 Dec 2026): no shape (or the old "cone"); color and handful; density, rock and spill are optional.
+				if not ["", "cone"].has(String(pile.get("shape", ""))) or int(pile.get("handful", 0)) < 1 or tint.size() != 3 or float(pile.get("rock", 1.0)) <= 0.0 or float(pile.get("density_kg_m3", 1.0)) <= 0.0:
+					fail("items.json: '%s' pile row is a heap (no shape) or a logs or boards stack; a heap needs handful 1 or more and color [r, g, b]; rock and density_kg_m3 above 0 when set" % id)
 
 			if (pile.has("color2") and (typeof(pile["color2"]) != TYPE_ARRAY or (pile["color2"] as Array).size() != 3)) or float(pile.get("mix", 0.0)) < 0.0 or float(pile.get("mix", 0.0)) > 1.0 or float(pile.get("lumps", 0.0)) < 0.0 or float(pile.get("lumps", 0.0)) > 0.5 or float(pile.get("rough", 1.0)) <= 0.0 or float(pile.get("rough", 1.0)) > 1.0:
 				fail("items.json: '%s' pile row needs color2 [r, g, b], mix 0 to 1, lumps 0 to 0.5 and rough above 0 to 1 when it sets them (PileLook._cone_mesh)" % id)
@@ -1225,8 +1229,8 @@ func _init() -> void:
 
 	for old_id in renames:
 		var new_id: String = String(renames[old_id][0]) if typeof(renames[old_id]) == TYPE_ARRAY else String(renames[old_id])   # [new id, count] (the wood merge, item_table.gd rename_count)
-		var old_row: Dictionary = items_file["items"].get(String(old_id), {})
-		var new_row: Dictionary = items_file["items"].get(new_id, {})
+		var old_row: Dictionary = all.get(String(old_id), {})   # items.json or gathered.json (the honeyspindle nectar row is a gathered one, One honey 29 Dec 2026)
+		var new_row: Dictionary = all.get(new_id, {})
 
 		if not bool(old_row.get("retired", false)) or new_row.is_empty() or bool(new_row.get("retired", false)):
 			fail("renames.json %s -> %s: the old row must be retired and the new one a live item" % [old_id, new_id])

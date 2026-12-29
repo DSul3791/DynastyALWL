@@ -470,7 +470,7 @@ func _ready() -> void:
 	items.send_world_items = func(peer, added, removed): net.world_items.rpc_id(peer, added, removed)
 	items.dig_ground = _dig_ground
 	tunnels.support_strength = items.support_strength_at      # bracing holds a tunnel up (called from the watch's own thread; the support list is mutex-guarded)
-	items.support_changed = func(at: Vector3) -> void: tunnels.support_changed(at, Time.get_ticks_msec())
+	items.support_changed = func(at: Vector3) -> void: tunnels.support_changed(at, SimTime.msec())
 	items.dig_refusal = _dig_refusal
 	items.fill_ground = _fill_ground
 	items.ground_height = func(x, z): return generator.surface_height(x, z)
@@ -791,6 +791,7 @@ func _ready() -> void:
 		var material: int = generator._surface_material(tile_data, x, z, float(generator.surface_height(x, z)))
 		return "rock" if material >= Layout.MATERIAL_ROCK else str(soil_names.get(Layout.soil_of(material), "loam"))   # a wetland look digs as its soil (peat, mud)
 	items.trees_near = _trees_near
+	items.tree_roots_near = _tree_roots_near   # rocks keep off trunks (server_items _trunks_near, PR #3106)
 	items.trees_along = _trees_along
 	items.trees_near_cached = _trees_near_cached
 	items.hive_trees = func(point, radius): return _cached_trees(point, radius).filter(func(hive_tree): return float(hive_tree[3]) > 0.0).map(func(hive_tree): return [hive_tree[1], float(hive_tree[3]), float(hive_tree[4]), hive_tree[2]])   # wild hives hang on standing trees (saplings have no trunk)
@@ -923,7 +924,7 @@ func _ready() -> void:
 	npcs.threats = func(point: Vector3, radius: float) -> Array:
 		return animals.list_near(point, radius).filter(func(t): return animals.animals.has(t["id"]) and npc_threat(animals, animals.animals[t["id"]]))
 	npcs.strike = func(id, amount: float) -> void: animals.damage(int(id), amount)
-	animals.wall_ms = Callable(Time, "get_ticks_msec")   # a step never runs more than the wall clock gave it (server_animals tick: no jump after a stall)
+	animals.wall_ms = func() -> int: return SimTime.msec()   # a step never runs more than the wall clock gave it (server_animals tick: no jump after a stall)
 	animals.player_stances = func(): return items.peer_stances()
 	animals.wind = func(): return weather
 	items.rain_hours_at = _rain_hours_at   # the drink rule's hours since rain, where the player drinks
@@ -1161,7 +1162,7 @@ func _ready() -> void:
 		if member != "":   # a goblin tribe member cannot be hurt (Dave's side, 19 Nov 2026): the tribe turns on the archer and the arrow flies on
 			tribes.harm(shooter, member)
 
-		var now: int = Time.get_ticks_msec()   # lag (server_items.shot_lag): the animals are taken where the shooter sees them at this moment
+		var now: int = SimTime.msec()   # lag (server_items.shot_lag): the animals are taken where the shooter sees them at this moment
 		var seen_at: int = now - int(lag[0]) if lag.size() == 2 else -1
 		var present_at: int = now - int(lag[1]) if lag.size() == 2 and int(lag[1]) >= 0 else -1
 		var found: Dictionary = animals.target_on_segment(from, to, 0.6, 0.5, seen_at, present_at, int(shooter))
@@ -1912,6 +1913,7 @@ func _map_landmarks(point: Vector3, radius: float) -> Variant:
 
 	if town_work != null:
 		out.append_array(town_work.mine_marks_near(point, radius))   # a town mine at a found vein (ore vein plan stage 1, Dave 21 Dec 2026)
+		out.append_array(preload("res://src/stream/town_front_camp.gd").marks_near(town_work, point, radius))   # a road camp in use (logistics plan L1d)
 
 	for tile_data in tiles:
 		if tile_data.placeholder:
@@ -2051,7 +2053,7 @@ func _refresh_fire_spots() -> void:
 	_fire_at = []
 	_fire_keep_off = {}
 
-	for spot in items.fire_spots():
+	for spot in items.fire_spots(true):   # from the tick's lists, not every record (server_items fire_spots)
 		_fire_at.append(spot[0])
 		_fire_keep_off[spot[0]] = float(spot[1])
 
@@ -3089,6 +3091,43 @@ func _trees_near(point: Vector3, radius: float) -> Array:
 	return found
 
 
+# Where every placer tree of the chunks round `point` grows within `radius`, felled or not (server_items _trunks_near: a new rock keeps off trunks,
+# and the answer must not change with felling or with which chunks are made yet). flora.items_of places a full chunk list not kept yet (prebuilt pack first; the warm thread makes the same lists for streaming).
+func _tree_roots_near(point: Vector3, radius: float) -> Array:
+	var size: float = flora.placer.chunk_m
+	var home: Vector2i = Vector2i(int(floor(point.x / size)), int(floor(point.z / size)))
+	var reach: int = maxi(int(ceil(radius / size)), 1)
+	var found: Array = []
+
+	for dz in range(-reach, reach + 1):
+		for dx in range(-reach, reach + 1):
+			var corner: Vector2 = Vector2(float(home.x + dx) * size, float(home.y + dz) * size)
+
+			if Vector2(clampf(point.x, corner.x, corner.x + size) - point.x, clampf(point.z, corner.y, corner.y + size) - point.z).length() > radius:
+				continue
+
+			var trees: Dictionary = flora.items_of(flora.placer.normalize(home + Vector2i(dx, dz)))   # always the full list (the one the clients draw): the trees-only form differs beside spring cover, and which form is kept would change the answer
+
+			if trees.is_empty():
+				continue
+
+			var ids: PackedInt32Array = trees["ids"]
+			var positions: PackedVector3Array = trees["positions"]
+
+			for n in range(ids.size()):
+				var at: Vector3 = positions[n]
+
+				if absf(at.x - point.x) > radius or absf(at.z - point.z) > radius:
+					continue
+
+				var species: Dictionary = flora.placer._by_id.get(ids[n] >> 16, {})
+
+				if not species.is_empty() and int(species["kind"]) == PlacerScript.KIND_TREE:
+					found.append(at)
+
+	return found
+
+
 # Standing placer trees within `reach` of the straight line from a to b, as [chunk, id, how far along 0..1, metres off the line], from the flora chunks round `near` (a surveyed
 # road's station) not yet in `done` (each is marked): server_items _road_fell asks as the road goes, so each chunk is looked through once, when the road reaches it.
 # Only chunks whose full list the server already holds (has_items): one not made yet is left unmarked and asked again at the next station.
@@ -3914,7 +3953,7 @@ func _on_tunnel_setting(peer: int, on: bool, cave_in_s: int) -> void:
 		net.tunnel_settings.rpc_id(peer, tunnels.enabled, int(tunnels.cave_in_s))
 		return
 
-	tunnels.set_cave_in_s(float(cave_in_s), Time.get_ticks_msec())
+	tunnels.set_cave_in_s(float(cave_in_s), SimTime.msec())
 	tunnels.set_enabled(on)
 	var file: FileAccess = FileAccess.open(_store_path + "/tunnel_settings.json", FileAccess.WRITE)
 
@@ -3938,7 +3977,7 @@ func _tunnel_tick() -> void:
 		if at != null:
 			peers[int(peer)] = at
 
-	var result: Dictionary = tunnels.tick(Time.get_ticks_msec(), peers)
+	var result: Dictionary = tunnels.tick(SimTime.msec(), peers)
 
 	for quake in result["quake"]:
 		net.quake.rpc_id(quake[0], quake[1], quake[2], quake[3])
@@ -4315,7 +4354,7 @@ func _send_npcs(delta: float) -> void:
 			_animal_sent[peer] = sig
 			_animal_sent_ms[peer] = now_ms
 			var parts: Array = RowParts.split(beasts)   # each part fits one packet (protocol 171): over the MTU, a lost fragment lost the whole batch
-			var sent_ms: int = Time.get_ticks_msec()   # with the server clock the row times are on (protocol 147), the same for every part
+			var sent_ms: int = SimTime.msec()   # with the server clock the row times are on (protocol 147), the same for every part
 
 			for i in parts.size():
 				net.animals.rpc_id(peer, parts[i], sent_ms, i, parts.size())

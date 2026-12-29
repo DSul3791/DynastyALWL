@@ -1,6 +1,49 @@
 {
  "builds": [
   {
+   "build": 16460,
+   "date": "2026-12-29",
+   "new_features": [
+    "Town folk have real names and simple needs: food, rest, company and work. In free time they make friends.",
+    "The town builds what it needs by itself: roads, a smithy and smelter, a sawmill, bridges and the town hall.",
+    "The vendor camp is now closer to Sea Rd.",
+    "Pick your inner voice when you make a character, or change it in Settings.",
+    "There is one Honey now. Smoke a wild bee hive to take honeycomb and a queen bee.",
+    "Build a Homemade beehive from planks, copper nails, honeycomb and a queen bee. It makes Honey, but not in winter.",
+    "Crush honeycomb at a Food preparation table for Honey and beeswax.",
+    "Many piles, such as leaves, soil, clay, gravel and town food, lie as real heaps.",
+    "Rock sizes vary across the world, and big rocks stand taller."
+   ],
+   "fixes": [
+    {
+     "by": "*Dev",
+     "what": "Every character had the same inner voice, man or woman.",
+     "how": "Pick the voice at character creation or in Settings. (QA #219)"
+    },
+    {
+     "by": "*Dev",
+     "what": "Recipes used two kinds of honey: honey and nectar.",
+     "how": "There is one Honey. Old nectar turns into Honey. (QA #224)"
+    },
+    {
+     "by": "*Dev",
+     "what": "Wet clothes dried only near a fire.",
+     "how": "You dry slowly in the open, faster by a fire."
+    },
+    {
+     "by": "*Dev",
+     "what": "Standing in water dried you under cover or by a fire.",
+     "how": "Standing in water never dries you."
+    },
+    {
+     "by": "*Dev",
+     "what": "The game could crash near town crews that level the ground.",
+     "how": "The game now finishes a ground change before it reloads the ground."
+    }
+   ],
+   "ideas": []
+  },
+  {
    "build": 15950,
    "date": "2026-12-25",
    "new_features": [

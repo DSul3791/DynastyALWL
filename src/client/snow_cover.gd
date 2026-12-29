@@ -191,10 +191,12 @@ static func glows(surface: Material) -> bool:
 func _work(budget: int) -> void:
 	while budget > 0 and not _pending.is_empty():
 		budget -= 1
-		var node: Node = _pending.pop_back()
+		var item: Variant = _pending.pop_back()   # untyped first: a node freed while queued cannot be assigned to a Node variable (Lane A log, 26 Dec)
 
-		if not is_instance_valid(node):
+		if not is_instance_valid(item):
 			continue
+
+		var node: Node = item
 
 		if takes_cover(node):
 			(node as GeometryInstance3D).material_overlay = material

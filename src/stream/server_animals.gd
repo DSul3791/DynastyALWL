@@ -619,7 +619,7 @@ func _hitched_step(a: Dictionary, dt: float) -> void:
 
 	if flat.length() < 0.05:
 		if bool(a.get("moving", false)):
-			a["stopped_ms"] = Time.get_ticks_msec()
+			a["stopped_ms"] = SimTime.msec()
 
 		a["moving"] = false
 		return
@@ -628,7 +628,7 @@ func _hitched_step(a: Dictionary, dt: float) -> void:
 	var go: Vector2 = flat.normalized() * step
 	a["heading"] = flat.angle()
 	a["pos"] = Vector3(was.x + go.x, lerpf(was.y, to.y, step / flat.length()), was.z + go.y)
-	a["moved_ms"] = Time.get_ticks_msec()
+	a["moved_ms"] = SimTime.msec()
 	a["moving"] = true
 	plan(a, to)
 	note_past(a, was, int(dt * 1000.0))
@@ -644,7 +644,7 @@ func _drop_blood(a: Dictionary) -> void:
 
 	a["drops"] = int(a["drops"]) + 1
 	a["last_drop"] = a["pos"]
-	blood.append([a["pos"], Time.get_ticks_msec()])
+	blood.append([a["pos"], SimTime.msec()])
 
 	while blood.size() > int(sp.get("max_total", 200)):
 		blood.pop_front()
@@ -740,9 +740,9 @@ func nest_spots_near(point: Vector3) -> Array:
 	var step: float = float(cfg.get("nests", {}).get("send_cell_m", 24.0))
 	var key: Vector2i = Vector2i(int(floor(point.x / step)), int(floor(point.z / step)))
 
-	if Time.get_ticks_msec() - _nest_cleared_ms > NEST_KEEP_MS:
+	if SimTime.msec() - _nest_cleared_ms > NEST_KEEP_MS:
 		_nest_send_cache.clear()   # water that moved in after an edit (a dug channel filling) is seen within a minute
-		_nest_cleared_ms = Time.get_ticks_msec()
+		_nest_cleared_ms = SimTime.msec()
 
 	if _nest_send_cache.has(key):
 		return _nest_send_cache[key]
@@ -821,7 +821,7 @@ func _nest_in_cell(kind: String, cx: int, cz: int, cell: float, ncfg: Dictionary
 # The blood trail within send_radius_m (or big_game_send_m, the wider) of a point (nearest first, at most max_sent), dropping what has dried.
 func blood_near(point: Vector3) -> PackedVector3Array:
 	var life_ms: int = int(float(cfg.get("blood", {}).get("life_s", 240.0)) * 1000.0)
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	while not blood.is_empty() and now - int(blood[0][1]) > life_ms:
 		blood.pop_front()
@@ -1021,7 +1021,7 @@ func target_along(origin: Vector3, dir: Vector3, reach: float, seen_ms: int = -1
 			cone = float(raiders.cfgr().get("hit_cone_dot", cone))
 			spots.append(animals[id]["pos"])
 
-			var since_ms: int = Time.get_ticks_msec() - int(cfg.get("rewind_max_ms", 500)) - 250
+			var since_ms: int = SimTime.msec() - int(cfg.get("rewind_max_ms", 500)) - 250
 
 			for e in animals[id].get("past", []):
 				if int(e[0]) >= since_ms:   # a raider standing still keeps its old entries: only the last moment's places count
@@ -1044,7 +1044,7 @@ func target_along(origin: Vector3, dir: Vector3, reach: float, seen_ms: int = -1
 # Where each animal was lately (protocol 155, docs/design/ANIMAL_NETCODE.md "Fair hits"): [server ms, position] at each move, the place it
 # left first (held until `step_ms` before the move: the step's time), for a blow judged at the moment the player saw (pos_at). Kept for rewind_max_ms plus a little; a few entries an animal.
 func note_past(a: Dictionary, was: Vector3, step_ms: int = 334) -> void:
-	var now: int = int(a.get("moved_ms", Time.get_ticks_msec()))
+	var now: int = int(a.get("moved_ms", SimTime.msec()))
 	var past: Array = a.get("past", [])
 
 	if past.is_empty() or (past[-1][1] as Vector3) != was or now - int(past[-1][0]) > step_ms:   # also after a stand: it was still there until this step began
@@ -1089,7 +1089,7 @@ func judged_ms(a: Dictionary, seen_ms: int, present_ms: int) -> int:
 	if seen_ms <= 0:
 		return -1
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 	var ms: int = present_ms if not int(a.get("state", 0)) in AIR_DRAWN and present_ms > 0 else seen_ms
 	return clampi(ms, now - int(cfg.get("rewind_max_ms", 500)), now)
 
@@ -1218,7 +1218,7 @@ func alarm_near(point: Vector3, radius: float) -> void:
 # a moving animal's row carries it (rows_near, protocol 168), so the client draws it at the present and never carries it past where it stops.
 func plan(a: Dictionary, to: Vector3) -> void:
 	a["plan_to"] = to
-	a["plan_ms"] = Time.get_ticks_msec()
+	a["plan_ms"] = SimTime.msec()
 	a.erase("plan_near")
 
 
@@ -1899,7 +1899,7 @@ func tick(delta: float) -> void:
 		# Never more running than the wall clock gave it since its last step (robot run 4, 29 Nov 2026: a fleeing seal went 3.1 m in 0.13 s,
 		# twice its 12 m/s). After a server stall the frame deltas catch up faster than real time, while its rows carry wall-clock moved_ms,
 		# so the client drew 0.26 s of running in 0.13 s: a jump. The catch-up's extra time is dropped, not run.
-		var now_ms: int = int(wall_ms.call()) if wall_ms.is_valid() else Time.get_ticks_msec()
+		var now_ms: int = int(wall_ms.call()) if wall_ms.is_valid() else SimTime.msec()
 
 		if wall_ms.is_valid() and a.has("step_ms"):
 			dt = minf(dt, maxf(float(now_ms - int(a["step_ms"])) / 1000.0, 0.0))
@@ -1934,7 +1934,7 @@ func tick(delta: float) -> void:
 			bend_plan(a, was, dt)
 		else:
 			if bool(a.get("moving", false)):
-				a["stopped_ms"] = Time.get_ticks_msec()   # this step stopped it: its rows say it stops here (row_plan)
+				a["stopped_ms"] = SimTime.msec()   # this step stopped it: its rows say it stops here (row_plan)
 
 			a["moving"] = false   # standing: rows_near stamps its row with the send time
 
@@ -3593,7 +3593,7 @@ func _top_up_lair(sp: String, def: Dictionary, p: Vector3, players: Array) -> vo
 		var taken: bool = false
 		var key: String = "%d,%d" % [int(m.x), int(m.y)]
 		var state: Dictionary = _lair_state.get(key, {"made": false, "empty_since": -1.0})
-		var now_s: float = float(Time.get_ticks_msec()) / 1000.0
+		var now_s: float = float(SimTime.msec()) / 1000.0
 		var has_group: bool = false
 
 		for gid in animals:
@@ -3693,8 +3693,8 @@ func sunrise_hour() -> float:
 
 	var row: int = NO_ROW if is_nan(sun_z) else floori(sun_z / sun_row_m)
 
-	if not _sun.has(row) or Time.get_ticks_msec() - int(_sun[row][0]) > 5000:
-		_sun[row] = [Time.get_ticks_msec(), float(sunrise_now.call(NAN if row == NO_ROW else (float(row) + 0.5) * sun_row_m))]
+	if not _sun.has(row) or SimTime.msec() - int(_sun[row][0]) > 5000:
+		_sun[row] = [SimTime.msec(), float(sunrise_now.call(NAN if row == NO_ROW else (float(row) + 0.5) * sun_row_m))]
 
 	return float(_sun[row][1])
 
@@ -4095,7 +4095,7 @@ func _pass_ids_near(point: Vector3, radius: float) -> Array:
 func rows_near(point: Vector3, radius_m: float = -1.0, cap: int = -1, far_too: bool = true) -> Array:
 	var radius: float = radius_m if radius_m > 0.0 else float(cfg.get("send_radius_m", 120.0))
 	var far: float = maxf(radius, float(cfg.get("big_game_send_m", radius)))   # never less through a spyglass (tier 1 looks to 150 m)
-	var now_ms: int = Time.get_ticks_msec()
+	var now_ms: int = SimTime.msec()
 	var big: Array = cfg.get("big_game", [])   # eight kinds: a short list
 	var found: Array = []
 
@@ -4121,16 +4121,16 @@ func rows_near(point: Vector3, radius_m: float = -1.0, cap: int = -1, far_too: b
 			# guess a stand from a gap in arrivals, and over the internet a lost batch looks the same: the animal stood, then jumped.
 			if a.get("row_pos") != a["pos"]:
 				a["row_pos"] = a["pos"]
-				a["row_ms"] = int(a["moved_ms"]) if int(a.get("moved_ms", -1)) > int(a.get("row_ms", -1)) else Time.get_ticks_msec()
+				a["row_ms"] = int(a["moved_ms"]) if int(a.get("moved_ms", -1)) > int(a.get("row_ms", -1)) else SimTime.msec()
 			elif not bool(a.get("moving", false)):
-				a["row_ms"] = Time.get_ticks_msec()
+				a["row_ms"] = SimTime.msec()
 
 			var row: Array = [id, a["num"], a["pos"], snappedf(a["heading"], 0.01), _wire_state(a), int(a["row_ms"])]
 
 			if a.has("foe_dog") and int(a["state"]) >= 10 and int(a["state"]) <= 12 and animals.has(int(a["foe_dog"])):
 				row.append(animals[int(a["foe_dog"])]["pos"])
 
-			var planned: Variant = row_plan(a, Time.get_ticks_msec())   # before the health share, after a dog foe
+			var planned: Variant = row_plan(a, SimTime.msec())   # before the health share, after a dog foe
 
 			if planned != null:
 				row.append(planned)
@@ -4217,7 +4217,7 @@ func _wire_state(a: Dictionary) -> int:
 
 func _wire_state_now(a: Dictionary) -> int:
 	if a.has("rider"):
-		return HUNCH if bool(a.get("blown", false)) and Time.get_ticks_msec() - int(a.get("moved_ms", 0)) > 500 else GRAZE   # under its rider: never lying down (G1 riding); blown and standing, head low (G1 riding 2)
+		return HUNCH if bool(a.get("blown", false)) and SimTime.msec() - int(a.get("moved_ms", 0)) > 500 else GRAZE   # under its rider: never lying down (G1 riding); blown and standing, head low (G1 riding 2)
 	if a["state"] == GRAZE and bool(a.get("drinking", false)):
 		return DRINK
 
@@ -4751,7 +4751,7 @@ func _sneak_check(a: Dictionary, def: Dictionary, p: Vector3, d: float, sensed: 
 	if notice_m <= 0.0 or sensed <= notice_m or d > notice_m:
 		return   # it noticed them, or they are beyond where even a standing player is noticed
 
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if now - int(_sneak_paid_ms.get(pi, -1000000)) < int(float(cfg.get("senses", {}).get("sneak_xp_s", 10.0)) * 1000.0):
 		return
@@ -5305,7 +5305,7 @@ func _alarm_herd(a: Dictionary, def: Dictionary) -> void:
 func _dog_presences() -> Array:
 	var out: Array = []
 	var bark_ms: int = int(float(cfg.get("dogs", {}).get("bark_s", 3.0)) * 1000.0)
-	var now_ms: int = Time.get_ticks_msec()
+	var now_ms: int = SimTime.msec()
 
 	for id in animals:
 		var d: Dictionary = animals[id]
@@ -5592,7 +5592,7 @@ func _fresh_wet(x: float, z: float) -> bool:
 func drink_spot(from: Vector3, reach: float) -> Array:
 	var dc: Dictionary = _drink_cfg()
 	var key: Vector3i = Vector3i(floori(from.x / 50.0), floori(from.z / 50.0), floori(reach))
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if _water_spots.has(key) and now - int(_water_spots[key][1]) < int(float(dc.get("cache_s", 600.0)) * 1000.0):
 		return _water_spots[key][0]
@@ -6041,7 +6041,7 @@ func ice_at(x: float, z: float) -> float:
 
 	# Ice.cover runs an hourly loop over weeks, so it is kept per 1 km band of z (the zone rows are tiles) and 5 m of height for cache_s.
 	var key: Vector2i = Vector2i(floori(z / 1000.0), roundi(level / 5.0))
-	var now: int = Time.get_ticks_msec()
+	var now: int = SimTime.msec()
 
 	if not _ice_cache.has(key) or now - int(_ice_cache[key][1]) > int(float(_ice_cfg().get("cache_s", 60.0)) * 1000.0):
 		_ice_cache[key] = [float(ice_cover_at.call(at)), now]
@@ -6149,7 +6149,7 @@ func _thunder_tick(players: Array) -> void:
 		return
 
 	var now_g: float = float(game_seconds.call())
-	var now_ms: int = Time.get_ticks_msec()
+	var now_ms: int = SimTime.msec()
 	var flush_m: float = float(tc.get("flush_m", 800.0))
 	# The strikes are asked for THUNDER_ASK_MS apart, over the whole game time since the last ask (none is missed; a clap starts up to that much
 	# later): asking for every player every frame took an eighth of the server's main thread at 16 players (load test 23 Nov 2026).

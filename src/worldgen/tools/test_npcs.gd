@@ -11,7 +11,7 @@ const Steering := preload("res://src/shared/steering.gd")
 
 var failures: int = 0
 var hour: float = 3.5
-var players: Array = [Vector3(58393.0, 10.0, 71238.0)]   # by Edda and Hob's camp: 15 m from the camp fire (camp.json fire; the ring moved 21 Dec 2026, #2741)
+var players: Array = [Vector3(58401.0, 10.0, 71342.0)]   # by Edda and Hob's camp: 15 m from the camp fire (camp.json fire; the ring moved 21 Dec 2026, #2741, and 25 Dec 2026 by (+8, +104))
 var wall: Array = []   # [x, z, radius] circles nothing may enter
 
 
@@ -125,7 +125,7 @@ func _init() -> void:
 	hour = 12.5
 	run(far, 2.0)
 	check(far.ticks_run == 0 and far.rows_near(Vector3(0.0, 10.0, 0.0)).is_empty(), "no player within 200 m: nothing is simulated or sent")
-	players = [Vector3(58393.0, 10.0, 71238.0)]
+	players = [Vector3(58401.0, 10.0, 71342.0)]
 	run(far, 0.2)
 	check(far.npcs["hob"]["placed"] and int(far.npcs["hob"]["state"]) == far.SIT, "a player arrives at 12:30 and Hob is already in his chair")
 
@@ -194,16 +194,16 @@ func _init() -> void:
 	var here: Array = [false]
 	var cart = make(dir)
 	cart.visiting = func(id): return id == "odran" and here[0]
-	players = [Vector3(58400.0, 10.0, 71240.0)]
+	players = [Vector3(58408.0, 10.0, 71344.0)]
 	hour = 9.0
 	cart.tick(0.01)
-	check(bool(cart.npcs["odran"].get("away", false)) and not cart.rows_near(Vector3(58400.0, 10.0, 71240.0)).any(func(r): return str(r[0]) == "odran"), "off his day: away from the first tick (activation)")
+	check(bool(cart.npcs["odran"].get("away", false)) and not cart.rows_near(Vector3(58408.0, 10.0, 71344.0)).any(func(r): return str(r[0]) == "odran"), "off his day: away from the first tick (activation)")
 	run(cart, 0.5)
-	check(bool(cart.npcs["odran"].get("away", false)) and not cart.rows_near(Vector3(58400.0, 10.0, 71240.0)).any(func(r): return str(r[0]) == "odran"), "off his day: away, not sent")
+	check(bool(cart.npcs["odran"].get("away", false)) and not cart.rows_near(Vector3(58408.0, 10.0, 71344.0)).any(func(r): return str(r[0]) == "odran"), "off his day: away, not sent")
 	here[0] = true
 	run(cart, 0.5)
 	var odran_at: Vector3 = cart.npcs["odran"]["pos"]
-	check(not bool(cart.npcs["odran"].get("away", false)) and Vector2(odran_at.x - 58400.0, odran_at.z - 71237.0).length() < 1.0 and cart.rows_near(Vector3(58400.0, 10.0, 71240.0)).any(func(r): return str(r[0]) == "odran"), "his day: at his post in the camp ring, sent (%s)" % str(odran_at))
+	check(not bool(cart.npcs["odran"].get("away", false)) and Vector2(odran_at.x - 58408.0, odran_at.z - 71341.0).length() < 1.0 and cart.rows_near(Vector3(58408.0, 10.0, 71344.0)).any(func(r): return str(r[0]) == "odran"), "his day: at his post in the camp ring, sent (%s)" % str(odran_at))
 	here[0] = false
 	run(cart, 0.5)
 	check(bool(cart.npcs["odran"].get("away", false)), "after dusk: away again")

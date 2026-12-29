@@ -16,6 +16,8 @@ const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 const DynastyTheme := preload("res://src/client/ui/dynasty_theme.gd")
 const TitleArt := preload("res://scenes/title/title_art.gd")
 const UpdatePage := preload("res://scenes/update/update.gd")
+const VoiceProfile := preload("res://src/shared/inner_voice_profile.gd")
+const CharacterStore := preload("res://src/client/character/character_store.gd")
 const HISTORY_PATH := "res://data/update_history.json"   # tools/make_history_page.py: every build's new features, fixes and ideas
 
 const SHOW_ADMIN := true
@@ -43,6 +45,7 @@ var _damage_switch
 var _motion_switch
 var _hints_switch
 var _dialogue_switch
+var _inner_voice_button: Button      # Settings > Inner voice: which voice (QA #219)
 var _map_switches: Dictionary = {}   # Settings > Auto-map: landmark kind -> its switch
 var _tunnel_switch
 var _admin_mode_switch
@@ -207,6 +210,7 @@ func refresh() -> void:
 		_motion_switch.set_on(DisplaySettingsScript.reduce_motion)
 		_hints_switch.set_on(_c.items == null or _c.items.inner_settings.hints)
 		_dialogue_switch.set_on(_c.items == null or _c.items.inner_settings.dialogue)
+		_inner_voice_button.text = _inner_voice_text()
 		_clear_day_switch.set_on(_c.weather_look.clear_day)
 
 	for kind in _map_switches:
@@ -454,12 +458,44 @@ func _build_inner_voice() -> void:
 	_dialogue_switch = _switch_row(page, "Inner dialogue", func(on: bool):
 		if _c.items != null:
 			_c.items.inner_settings.set_dialogue(on))
+	# Which voice (QA #219, Dave 27 Dec 2026: "under inner voice in settings let people pick what they like"): each press steps to the next
+	# voice and plays a sample. Saved in the character's own record, the same pick as at character creation (character_store.gd).
+	_inner_voice_button = _button(page, _inner_voice_text(), func(): _next_inner_voice())
+	_button(page, "Listen", func(): _listen_inner_voice())
 	var hint: Label = Label.new()
-	hint.text = "Hints: your next goal, said in your own words, and a gentle nudge when you are stuck.\nInner dialogue: your own remarks, warnings and jokes."
+	hint.text = "Hints: your next goal, said in your own words, and a gentle nudge when you are stuck.\nInner dialogue: your own remarks, warnings and jokes.\nVoice: press to hear the next voice; it is saved for this character."
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 18)
 	page.add_child(hint)
 	_button(page, "Back", func(): show_page("settings"))
+
+
+func _inner_voice_text() -> String:
+	var picked: String = str(CharacterStore.active().get("inner_voice", ""))
+	return "Voice: %s (change)" % ("from my character" if picked == "" else VoiceProfile.label(picked))
+
+
+# The next voice in the list ("from my character", then every set), saved for the active character, used at once, and played as a sample.
+func _next_inner_voice() -> void:
+	var me: Dictionary = CharacterStore.active()
+
+	if me.is_empty():
+		return
+
+	var choices: Array = [""] + Array(VoiceProfile.all_set_ids())
+	var picked: String = str(choices[(choices.find(str(me.get("inner_voice", ""))) + 1) % choices.size()])
+	CharacterStore.set_inner_voice(str(me["id"]), picked)
+
+	if _c.sound != null and _c.sound.inner != null:
+		_c.sound.inner.voice_set = VoiceProfile.chosen(CharacterStore.active())
+
+	_inner_voice_button.text = _inner_voice_text()
+	_listen_inner_voice()
+
+
+func _listen_inner_voice() -> void:
+	if _c.sound != null and _c.sound.inner != null:
+		_c.sound.inner.preview(VoiceProfile.sample_path(_c.sound.inner.voice_set))
 
 
 # Esc > Settings > Auto-map (Dave 23 Nov 2026, R-MAP-AUTO): one switch per landmark kind the map marks by itself (data/map.json auto_map).

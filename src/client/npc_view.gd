@@ -34,6 +34,13 @@ const VARIANTS := 8                  # with --generated-body: this many body typ
 const BuildingLook := preload("res://src/client/building_look.gd")
 const WornSync := preload("res://src/client/worn_sync.gd")
 const OUTFITS_PATH := "res://data/npcs/outfits.json"
+const TITLES_PATH := "res://data/npcs/job_titles.json"   # a town NPC's job title on its name plate (NPC_NEEDS_PLAN N1)
+static var _titles: Dictionary = {}
+# A town worker at his work spot plays his tool's work clip, a new one every few seconds (Dave 26 Dec 2026: "when they get there they pause a
+# lot and stand around a lot"; NPC_NEEDS_PLAN 3.13). Key: the roster's hold_class (server_town.gd _hold_for); "" = no tool (sawing, smithing,
+# hauling). DynastyBody CLIP_MAP names only.
+const WORK_CLIPS := {"axe": ["chop"], "pick": ["pick_overhead"], "hoe": ["pick_overhead", "crouch"], "shovel": ["crouch", "use"],
+	"hammer": ["swing", "use"], "sickle": ["crouch"], "": ["use", "crouch"]}
 const HeldItem := preload("res://src/client/held_item.gd")   # look_tool_node: the Wooden spear a camp goblin carries (Dave 20 Nov 2026)
 const GOBLIN_SPEAR := "wooden_spear"
 const SPEAR_STAFF_DEG := 90.0     # a goblin at rest or at work holds its spear upright, butt down, like a staff
@@ -138,8 +145,45 @@ func on_roster(rows: Array) -> void:
 		roster[str(row[0])] = {"name": str(row[1]), "role": str(row[2]), "outfit": str(row[3]), "hold": str(row[4]) if row.size() > 5 else "", "hold_class": str(row[5]) if row.size() > 5 else "",
 			"sick": str(row[8]) if row.size() > 8 else ""}   # "tag|cures" while sick (the healer's rounds; npc_inspect.gd)
 
+		_refresh_plate(str(row[0]))   # a body made before its roster row showed no name; now it gets it (Dave 26 Dec 2026: no raw ids)
+
 		if row.size() > 7 and str(row[6]) != "":   # a town woman (Dave 20 Dec 2026: "even men/women"): her body and hair, as npcs.json gives the camp's
 			_town_looks[str(row[0])] = {"body": str(row[6]), "hair": str(row[7]), "busy": ["idle"]}
+
+
+# The name plate: the NPC's name, and for a town NPC its job title on a second line ("Corin Ashvale" / "Sawyer"). Never the raw id
+# (Dave 26 Dec 2026: "actual Names not like logger_One_TownWorker"): with no roster row yet the plate is empty until on_roster fills it.
+static func plate_text(id: String, info: Dictionary) -> String:
+	var shown: String = str(info.get("name", ""))
+	var title: String = job_title(id, str(info.get("role", "")), str(info.get("outfit", "")))
+
+	if title == "" or shown == "":
+		return shown if shown != "" else title
+
+	return "%s\n%s" % [shown, title]
+
+
+# A town NPC's job title from data/npcs/job_titles.json (role:outfit first, then role); "" for the camp, ghosts and creatures.
+static func job_title(id: String, role: String, outfit: String) -> String:
+	if not id.begins_with("town_"):
+		return ""
+
+	if _titles.is_empty():
+		var file: FileAccess = FileAccess.open(TITLES_PATH, FileAccess.READ)
+		var parsed: Variant = JSON.parse_string(file.get_as_text()) if file != null else null
+		_titles = (parsed as Dictionary).get("titles", {"-": ""}) if parsed is Dictionary else {"-": ""}
+
+	return str(_titles.get("%s:%s" % [role, outfit], _titles.get(role, "")))
+
+
+func _refresh_plate(id: String) -> void:
+	if not _bodies.has(id):
+		return
+
+	var plate: Label3D = (_bodies[id]["node"] as Node3D).get_node_or_null("Plate") as Label3D
+
+	if plate != null:
+		plate.text = plate_text(id, roster.get(id, {}))
 
 
 func on_rows(rows: Array) -> void:
@@ -464,11 +508,16 @@ func _busy_clip(id: String, body: Dictionary, delta: float) -> String:
 	body["busy_t"] = float(body.get("busy_t", 0.0)) - delta
 
 	if float(body["busy_t"]) <= 0.0 or not body.has("busy_clip"):
-		var clips: Array = look_of(id).get("busy", ["idle"])
+		var clips: Array = work_clips(str(roster.get(id, {}).get("hold_class", ""))) if id.begins_with("town_") else look_of(id).get("busy", ["idle"])
 		body["busy_t"] = randf_range(5.0, 10.0)
 		body["busy_clip"] = str(clips[randi() % clips.size()]) if not clips.is_empty() else "idle"
 
 	return str(body["busy_clip"])
+
+
+# The work clips of a town worker who holds a tool of this class (WORK_CLIPS; an unknown class: the no-tool clips). Never "idle".
+static func work_clips(hold_class: String) -> Array:
+	return WORK_CLIPS.get(hold_class, WORK_CLIPS[""])
 
 
 # A town worker's tool in his right hand (server_town.gd _hold_for, in the roster; Dave 21 Dec 2026: the path maker holds a wooden hoe, the
@@ -809,7 +858,8 @@ func _make_body(id: String) -> Node3D:
 	bed.visible = false
 	root.add_child(bed)
 	var label: Label3D = Label3D.new()
-	label.text = str(info.get("name", id))
+	label.name = "Plate"
+	label.text = plate_text(id, info)
 	label.font_size = 48
 	label.pixel_size = 0.008
 	label.no_depth_test = false           # Dave, build 612: names showed through the walls of a hole

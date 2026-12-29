@@ -718,8 +718,9 @@
 			]
 		},
 		"pen": {
-			"x": 58408.44,
-			"z": 71364.15,
+			"note": "Wren's sale animals graze here, on the camp's north side, away from Sea Rd (Dave 25 Dec 2026: the vendors' tame animals stood on Sea Rd; \"seems the animals should stay close to the camp\"). The pen had stayed at her old cart spot x 58408 z 71364 when the camp moved on 21 Dec. test_npc_camp checks that every pen stays within 40 m of the camp fire.",
+			"x": 58408.0,
+			"z": 71305.0,
 			"keep_m": 14.0,
 			"spawn_m": 9.0,
 			"sell_m": 12.0,

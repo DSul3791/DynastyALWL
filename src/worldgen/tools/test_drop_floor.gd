@@ -112,7 +112,7 @@ func run(filed: bool) -> void:
 	var top: float = GROUND + PlacementRules.anchor_top(items._structures["foundation_section"])
 	var lifted: float = top + 1.2
 	var upstairs: float = GROUND + 3.0 + PlacementRules.anchor_top(items._structures["floor_section"])
-	var rock_top: float = GROUND + ItemsScript.BOULDER_TOP_SHARE
+	var rock_top: float = GROUND + items._rock_top_share(1.0)   # a 2 m rock is drawn taller (BoulderWear.tall_of, ROCKS_PLAN.md 3.3)
 
 	check(absf(drop(items, Vector3(300.5, top, 300.5), Vector3(301.0, top, 301.0)) - top) < 0.01, "dropped on a foundation: on its top (%.2f), not inside it%s" % [top, how])
 	check(absf(drop(items, Vector3(320.5, lifted, 300.5), Vector3(321.0, lifted, 300.0)) - lifted) < 0.01, "on a foundation lifted on a slope: on its top (%.2f)%s" % [lifted, how])
@@ -153,7 +153,8 @@ func run(filed: bool) -> void:
 	# The boulder is mined down to half its stones: the stack on top follows it down; mined out, it lies on the ground.
 	items._items[950]["count"] = 400
 	items._resettle_on(Vector3(340.0, GROUND, 300.0), 1.0)
-	var half_top: float = GROUND + ItemsScript.BOULDER_TOP_SHARE * ItemsScript.BoulderWear.radius_now(1.0, 400, 800)
+	var half_r: float = ItemsScript.BoulderWear.radius_now(1.0, 400, 800)
+	var half_top: float = GROUND + items._rock_top_share(half_r) * half_r
 	check(absf(float(items._items[rock_id]["pos"].y) - half_top) < 0.01, "the boulder half mined: the stack on it comes down with it (%.2f)%s" % [float(items._items[rock_id]["pos"].y), how])
 	items._items.erase(950)
 	items._resettle_on(Vector3(340.0, GROUND, 300.0), 1.0)

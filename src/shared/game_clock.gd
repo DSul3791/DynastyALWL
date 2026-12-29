@@ -19,6 +19,10 @@ var _sync_seconds: float = 0.0
 var _sync_msec: int = -1
 
 
+func _init() -> void:
+	SimTime.apply()   # --sim-speed=N: the whole process N times as fast (sim_time.gd)
+
+
 # Clients: take the server's value once, then follow the machine's own tick counter, so
 # a slow or paused frame never makes the copy drift from the server.
 func sync(server_seconds: float) -> void:
@@ -29,7 +33,7 @@ func sync(server_seconds: float) -> void:
 
 func tick() -> void:
 	if _sync_msec >= 0:
-		seconds = _sync_seconds + float(Time.get_ticks_msec() - _sync_msec) / 1000.0 * RATIO
+		seconds = _sync_seconds + float(Time.get_ticks_msec() - _sync_msec) / 1000.0 * RATIO * SimTime.speed()
 
 
 # Server: the counter advances by the frame time.
@@ -47,7 +51,7 @@ var _follow_usec: int = -1
 # The server's own frame timers (a fire's burn, animals, NPCs) still run on the clipped delta, so in a freeze they fall behind the clock.
 func follow(now_usec: int) -> void:
 	if _follow_usec >= 0 and now_usec > _follow_usec:
-		advance(float(now_usec - _follow_usec) / 1000000.0)
+		advance(float(now_usec - _follow_usec) / 1000000.0 * SimTime.speed())   # the real time at the sim speed (sim_time.gd; 1.0 in play)
 
 	_follow_usec = now_usec
 

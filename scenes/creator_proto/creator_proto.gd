@@ -18,6 +18,7 @@ const BodyModels := preload("res://src/client/character/body_models.gd")
 const HairModels := preload("res://src/client/character/hair_models.gd")
 const Cultures := preload("res://src/client/character/cultures.gd")
 const Style := preload("res://src/client/character/page_style.gd")
+const VoiceProfile := preload("res://src/shared/inner_voice_profile.gd")
 
 const SELECT_SCENE := "res://scenes/character_select/character_select.tscn"
 const PREVIEW_VOXEL := 0.05
@@ -67,6 +68,9 @@ var _hair_buttons: Dictionary = {}      # hair_models.gd id -> its lineup Button
 var _name_dialog: ConfirmationDialog
 var _name_message: Label
 var _name_edit: LineEdit
+var _voice_pick: String = ""          # the inner voice set picked in About you, "" for the one compiled from the body (QA #219)
+var _voice_button: Button
+var _voice_player: AudioStreamPlayer
 var _preview: SubViewport
 var _body: Node3D
 var _turn: float = 180.0      # 180 faces the camera (the select page uses the same); it opened on the back at 25 (guide, 31 Oct 2026)
@@ -237,6 +241,21 @@ func _build_about(body: VBoxContainer) -> void:
 	_name_field.custom_minimum_size = Vector2(0, 44)
 	_name_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_row.add_child(_name_field)
+	# The inner voice (QA #219, Dave 27 Dec 2026: "should be a part of character creation"): here in About you, so Save and play never skips it.
+	# Each press steps to the next voice and plays a sample; it can be changed later under Esc > Settings > Inner voice.
+	var voice_row: HBoxContainer = HBoxContainer.new()
+	_voice_button = Button.new()
+	_voice_button.text = _voice_text()
+	_voice_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_voice_button.pressed.connect(_next_voice)
+	voice_row.add_child(_voice_button)
+	var listen: Button = Button.new()
+	listen.text = "Listen"
+	listen.pressed.connect(_play_voice)
+	voice_row.add_child(listen)
+	body.add_child(voice_row)
+	_voice_player = AudioStreamPlayer.new()
+	add_child(_voice_player)
 	var note: Label = Label.new()
 
 	if _use_dynasty():      # Dave's body (3 Nov 2026): say plainly what it does not show yet, so a slider that does nothing does not read as a bug
@@ -285,7 +304,7 @@ func _ask_name(message: String = "") -> void:
 
 func _finish(chosen: String) -> void:
 	_name_field.text = chosen
-	var id: String = Store.add(chosen, logic.code(), _body_model, _frame)
+	var id: String = Store.add(chosen, logic.code(), _body_model, _frame, _heard_voice())
 
 	if id == "":
 		_ask_name("That name will not do (1 to %d characters). Try another." % Record.NAME_MAX)
@@ -294,6 +313,31 @@ func _finish(chosen: String) -> void:
 	Store.set_active(id)
 	Engine.set_meta("creator_done", true)
 	get_tree().change_scene_to_file("res://scenes/launcher.tscn")
+
+
+func _voice_text() -> String:
+	return "Inner voice: %s (change)" % ("from my character" if _voice_pick == "" else VoiceProfile.label(_voice_pick))
+
+
+func _next_voice() -> void:
+	var choices: Array = [""] + Array(VoiceProfile.all_set_ids())
+	_voice_pick = str(choices[(choices.find(_voice_pick) + 1) % choices.size()])
+	_voice_button.text = _voice_text()
+	_play_voice()
+
+
+# The voice set the player hears with Listen: the pick, or for "from my character" the set the body gives (the new character has no id yet, so an empty id).
+# The character is saved with this set, so the voice in the game is the voice heard here.
+func _heard_voice() -> String:
+	return VoiceProfile.chosen({"inner_voice": _voice_pick, "body": _body_model, "id": ""})
+
+
+func _play_voice() -> void:
+	var path: String = VoiceProfile.sample_path(_heard_voice())
+
+	if _voice_player != null and ResourceLoader.exists(path):
+		_voice_player.stream = load(path)
+		_voice_player.play()
 
 
 # A section header button with its content below it; only one section is open at a time. Returns the content box.
