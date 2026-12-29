@@ -178,6 +178,11 @@ class Scan:
         return seen, prefixes
 
 
+def _is_test_file(rel):
+    """True for a test script (src/worldgen/tools/test_*.gd); its own change is "the test itself changed"."""
+    return rel.startswith(HELPER_DIR) and os.path.basename(rel).startswith("test_") and rel.endswith(".gd")
+
+
 def writes_fixed_files(text):
     """A test that writes a file outside user:// (a literal res:// or relative path) must not run twice at once."""
     for m in re.finditer(r'FileAccess\.open\(\s*"([^"]+)"\s*,\s*FileAccess\.(?:WRITE|READ_WRITE)', text):
@@ -391,7 +396,9 @@ def select(paths, lanes, force_all=False, full=False, wide=False, names=None, it
             closures[t] = (files, prefixes)
             texts[t] = "\n".join(read(x) or "" for x in sorted(own))
     for t, (files, prefixes) in closures.items():
-        hit = next((p for p in live if (wide or p not in hub_files) and (p in files or any(p.startswith(x) for x in prefixes if x))), None)
+        # A changed test file (src/worldgen/tools/test_*.gd) counts only when it is named: a test that walks res://src or res://scenes
+        # skips the tests (test_season_by_place, test_worker_resources), so a directory prefix over-matches it.
+        hit = next((p for p in live if (wide or p not in hub_files) and (p in files or (not _is_test_file(p) and any(p.startswith(x) for x in prefixes if x)))), None)
         if hit:
             add([t], ("loads " if wide else "loads directly ") + hit)
     if not wide:
