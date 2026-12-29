@@ -1913,6 +1913,7 @@ func _map_landmarks(point: Vector3, radius: float) -> Variant:
 
 	if town_work != null:
 		out.append_array(town_work.mine_marks_near(point, radius))   # a town mine at a found vein (ore vein plan stage 1, Dave 21 Dec 2026)
+		out.append_array(preload("res://src/stream/town_front_camp.gd").marks_near(town_work, point, radius))   # a road camp in use (logistics plan L1d)
 
 	for tile_data in tiles:
 		if tile_data.placeholder:
