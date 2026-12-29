@@ -2053,7 +2053,7 @@ func _refresh_fire_spots() -> void:
 	_fire_at = []
 	_fire_keep_off = {}
 
-	for spot in items.fire_spots():
+	for spot in items.fire_spots(true):   # from the tick's lists, not every record (server_items fire_spots)
 		_fire_at.append(spot[0])
 		_fire_keep_off[spot[0]] = float(spot[1])
 
