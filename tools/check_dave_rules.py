@@ -304,6 +304,29 @@ def berry_weights():
         check("R-ITEM-BERRY-WEIGHTS", abs(float(by_id.get(iid, 0)) - 0.002) < 1e-9, f"one of {iid} weighs 2 g ({by_id.get(iid)} kg)")
 
 
+def one_honey():
+    """R-FOOD-ONE-HONEY: one item Honey (honey), from a bee hive; every recipe that wants honey or nectar uses it; the old nectar row is retired into it."""
+    items = data("data/items/items.json")["items"]
+    gathered = data("data/items/gathered.json")["items"]
+    live = [i for i, it in {**gathered, **items}.items() if str(it.get("name", "")).lower() in ("honey", "hive honey", "wild honey", "nectar") and not it.get("retired")]
+    check("R-FOOD-ONE-HONEY", live == ["honey"], f"the only live item named Honey is honey ({live})")
+    nectar = gathered.get("honeyspindle_nectar", {})
+    check("R-FOOD-ONE-HONEY", bool(nectar.get("retired")) and data("data/items/renames.json")["renames"].get("honeyspindle_nectar") == "honey", "honeyspindle_nectar is retired and a saved one loads as honey (renames.json)")
+    used = []
+    for rel, top in (("data/items/recipes.json", "recipes"), ("data/items/dishes.json", "dishes")):
+        for rid, r in data(rel)[top].items():
+            if isinstance(r, dict) and not r.get("retired") and any(n[0] == "honeyspindle_nectar" or "nectar" in str(n[0]) for n in r.get("needs", [])):
+                used.append(rid)
+    check("R-FOOD-ONE-HONEY", not used, f"no live recipe or dish needs nectar ({used})")
+    yields = [e["name"] for e in data("data/tables/flora.json")["entries"] if "honeyspindle_nectar" in e.get("yields", [])]
+    yields += [c for c, row in data("data/items/crops.json")["crops"].items() if isinstance(row, dict) and any(y[0] == "honeyspindle_nectar" for y in row.get("yields", []))]
+    check("R-FOOD-ONE-HONEY", not yields, f"no plant gives honey; it comes from a bee hive ({yields})")
+    said = [i for rel, top in (("data/items/items.json", "items"), ("data/items/dishes.json", "dishes")) for i, r in data(rel)[top].items()
+            if isinstance(r, dict) and not r.get("retired") and "nectar" in str(r.get("description", "")).lower() and "flowers heavy with nectar" not in str(r.get("description", "")).lower()]
+    said += [h.get("id", "?") for h in data("data/items/hints.json").get("hints", []) if isinstance(h, dict) and "nectar" in str(h.get("text", "")).lower()]
+    check("R-FOOD-ONE-HONEY", not said, f"no player text calls the sweetener nectar ({said})")
+
+
 def names_and_storage():
     items = data("data/items/items.json")["items"]
     check("R-NAME-FIBRE-BACKPACK", any(it["name"] == "Fiber - Backpack" for it in items.values()), "an item is named Fiber - Backpack")
@@ -2267,7 +2290,7 @@ def town_nearest_rock():
 
 def main():
     steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds, "R-ITEM-BERRY-WEIGHTS": berry_weights,
-             "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
+             "R-STORE": names_and_storage, "R-FOOD-ONE-HONEY": one_honey, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
              "R-FLORA-WITNESS-GLOW": witness_glow, "R-PLAYER-CRAWL": stealth, "R-HUNT-DEAD-NAME": dead_names, "R-HUNT-SIGN-SOUND": sign_sound, "R-CORE-PASS-OUT": pass_out,
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-STRIDE": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-TEAM-LESSONS": lessons_block, "R-ITEM-IRON-LOOK": iron_look,
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-FLORA-SOFTWOOD-HILLS": softwood_hills, "R-BUILD-ROOF-COVER-DOWN": roof_cover_down, "R-BUILD-BLUEPRINT-ORDER": blueprint_order, "R-BUILD-STAIR-TOP": stair_top, "R-BUILD-SNAP-TOGGLE": snap_toggle, "R-BUILD-ROOM-SMOKE": room_smoke, "R-BUILD-GLASS-WINDOWS": glass_windows, "R-BUILD-FIREPLACE-FIRE": fireplace_chimney, "R-BUILD-SAVED-PLANS": saved_plans, "R-BUILD-TIER-MATERIALS": tier_materials, "R-FARM-PLANT-NO-LIMIT": plant_no_limit, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,

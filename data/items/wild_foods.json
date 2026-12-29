@@ -1482,7 +1482,6 @@
 		"honeyspindle": {
 			"display": "Honeyspindle",
 			"parts": [
-				"honeyspindle_nectar",
 				"honeyspindle_pods"
 			],
 			"season": [

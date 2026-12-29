@@ -1229,8 +1229,8 @@ func _init() -> void:
 
 	for old_id in renames:
 		var new_id: String = String(renames[old_id][0]) if typeof(renames[old_id]) == TYPE_ARRAY else String(renames[old_id])   # [new id, count] (the wood merge, item_table.gd rename_count)
-		var old_row: Dictionary = items_file["items"].get(String(old_id), {})
-		var new_row: Dictionary = items_file["items"].get(new_id, {})
+		var old_row: Dictionary = all.get(String(old_id), {})   # items.json or gathered.json (the honeyspindle nectar row is a gathered one, One honey 29 Dec 2026)
+		var new_row: Dictionary = all.get(new_id, {})
 
 		if not bool(old_row.get("retired", false)) or new_row.is_empty() or bool(new_row.get("retired", false)):
 			fail("renames.json %s -> %s: the old row must be retired and the new one a live item" % [old_id, new_id])

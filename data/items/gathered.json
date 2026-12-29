@@ -1231,7 +1231,9 @@
 			],
 			"familiarity": 70,
 			"description": "Sweet golden honey drained from honeyspindle flowers. Sweetens any dish.",
-			"value": 3
+			"value": 3,
+			"retired": true,
+			"note": "Retired 29 Dec 2026 (Dave, QA #224: \"there should be only one type of honey. Its just called honey.\" Honey comes from a bee hive): every recipe uses Honey (honey) now and the honeyspindle no longer gives it. The row stays for its number; renames.json loads a saved one as Honey."
 		},
 		"honeyspindle_pods": {
 			"number": 1077,
