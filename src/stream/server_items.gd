@@ -11659,9 +11659,13 @@ func _showroom_retry(delta: float) -> void:
 # The lists are sorted from every item once every TICK_INDEX_TICKS slow ticks, and items made since (world ids only grow) are sorted in on each
 # tick from their ids alone. Each part checks the item again, as the full walk did. Outside the tick (tests, a placement) _tick_list is every id,
 # as before. test_tick_lists runs the old walk and the lists side by side and compares every item after each tick.
-const TICK_INDEX_TICKS := 8   # a full sort every 8 slow ticks (2 s): only to drop the ids gone or no longer on a list
+# Scan audit 29 Dec 2026 (SCAN_AUDIT.md items 2 and 6): the full sort walked every record every 2 s, and the expire part copied and walked the
+# whole ageing list 4 times a second to age a quarter of it. The ageing list is now kept in EXPIRE_PHASES buckets (id % EXPIRE_PHASES), so a
+# phase walks its own bucket; the expire part drops a gone id from its bucket; and the full sort runs every 60 s (nothing joins a list by a
+# state changed in place, so it only drops ids gone or no longer on a list, which every part skips anyway).
+const TICK_INDEX_TICKS := 240   # a full sort every 240 slow ticks (60 s)
 var _tick_ids: Dictionary = {}
-var _tick_index_kept: Dictionary = {}   # the last full sort: {"fires", "lit", "pots": [ids], "ageing": {id: true}, "upto": first id not sorted, "ticks": slow ticks since}
+var _tick_index_kept: Dictionary = {}   # the last full sort: {"fires", "lit", "pots": [ids], "ageing": [EXPIRE_PHASES x {id: true}], "upto": first id not sorted, "ticks": slow ticks since}
 var _tick_lists_off: bool = false       # tests: the old walk over every item, to compare
 
 
@@ -11670,7 +11674,7 @@ func _tick_index() -> Dictionary:
 		return {}
 
 	if _tick_index_kept.is_empty() or int(_tick_index_kept["ticks"]) >= TICK_INDEX_TICKS or int(_tick_index_kept["upto"]) > _next_id:
-		_tick_index_kept = {"fires": [], "lit": [], "pots": [], "warm": [], "ageing": {}, "upto": _next_id, "ticks": 0}
+		_tick_index_kept = {"fires": [], "lit": [], "pots": [], "warm": [], "ageing": _ageing_buckets(), "upto": _next_id, "ticks": 0}
 
 		for id in _items:
 			_sort_into(_tick_index_kept, id)
@@ -11719,13 +11723,22 @@ func _sort_into(index: Dictionary, id) -> void:
 			index["warm"].append(id)   # a smithy forge station: always heat (_lit_rows)
 
 	if not it.has("scatter") and (it.has("fire") or float(it["left"]) <= 1.0e8):
-		index["ageing"][id] = true
+		index["ageing"][int(id) % EXPIRE_PHASES][id] = true
+
+
+func _ageing_buckets() -> Array:
+	var out: Array = []
+
+	for _k in EXPIRE_PHASES:
+		out.append({})
+
+	return out
 
 
 # An item given a lifetime in place ages from this tick on. A kept pile added to or taken from stays kept (23 Nov 2026), so today only a guard.
 func _tick_ageing(id) -> void:
 	if not _tick_index_kept.is_empty() and _items.has(id) and not _items[id].has("scatter"):
-		_tick_index_kept["ageing"][id] = true
+		_tick_index_kept["ageing"][int(id) % EXPIRE_PHASES][id] = true
 
 
 # A copy, as _items.keys() was: what the part makes while it walks waits for the next part or tick, as before.
@@ -11734,7 +11747,25 @@ func _tick_list(kind: String) -> Array:
 		return _items.keys()
 
 	_tick_sort_new()
-	return (_tick_ids[kind] as Dictionary).keys() if kind == "ageing" else (_tick_ids[kind] as Array).duplicate()
+
+	if kind == "ageing":
+		var ids: Array = []
+
+		for bucket in _tick_ids["ageing"]:
+			ids.append_array((bucket as Dictionary).keys())
+
+		return ids
+
+	return (_tick_ids[kind] as Array).duplicate()
+
+
+# The ageing ids of one expire phase (id % EXPIRE_PHASES == phase), a copy; every id when no tick lists are up (tests, the old walk), as _tick_list.
+func _ageing_ids(phase: int) -> Array:
+	if _tick_ids.is_empty():
+		return _items.keys()
+
+	_tick_sort_new()
+	return (_tick_ids["ageing"][phase] as Dictionary).keys()
 
 
 func _fires(delta: float) -> void:
@@ -11852,14 +11883,19 @@ func _expire_phased(spent: float) -> void:
 # Item lifetimes run down; an item whose time is up goes, except coals and warm ash, which run on to their next stage, and a fire still holding charcoal (_fire_expire).
 # `phase`/`phases`: only the ids with id % phases == phase (_expire_phased); the default runs them all (tests, as before).
 func _expire_items(spent: float, phase: int = 0, phases: int = 1) -> void:
-	for id in _tick_list("ageing"):
+	var bucket: bool = phases == EXPIRE_PHASES and not _tick_ids.is_empty()   # the phase's own bucket, not the whole list
+
+	for id in (_ageing_ids(phase) if bucket else _tick_list("ageing")):
 		if phases > 1 and int(id) % phases != phase:
 			continue   # another quarter's turn
 
 		var it: Dictionary = _items.get(id, {})
 
 		if it.is_empty():
-			continue   # gone since the list was made
+			if bucket:
+				(_tick_ids["ageing"][phase] as Dictionary).erase(id)   # gone since the list was made: off the list until the next full sort would drop it
+
+			continue
 
 		if it.has("scatter") or float(it["left"]) > 1.0e8 or it.get("inst", {}).has("bag"):
 			continue   # a dropped bag that holds anything never despawns, so its contents are never lost (master s3.9 rule 3); empty, it ages as any item
@@ -11872,6 +11908,9 @@ func _expire_items(spent: float, phase: int = 0, phases: int = 1) -> void:
 		if float(it["left"]) <= 0.0:
 			if not _fire_expire(it):
 				_items.erase(id)
+
+				if bucket:
+					(_tick_ids["ageing"][phase] as Dictionary).erase(id)
 
 			_dirty = true
 
