@@ -80,6 +80,32 @@ class TribeNpcs:   # Skritch trades at the goblins' camp (a tribe member); Durgr
 	var npcs: Dictionary = {"skritch": {"id": "skritch", "tribe": "ragtooth"}, "durgrim": {"id": "durgrim"}}
 
 
+class ToolItems:   # the piles by the fire: stone (pile 31), sticks (32), plant fibre (33); the fishing spear keeps a knife (recipes.json)
+	var piles: Dictionary = {31: 5, 32: 5, 33: 0}
+	var recipes = ToolRecipes.new()
+	var table = ToolTable.new()
+
+	func crew_recipe(item_id: String) -> Dictionary:
+		return {"stone_axe": {"needs": [["stone", 1], ["stick", 1], ["twine", 2]]}, "stone_pickaxe": {"needs": [["stick", 2], ["stone", 3], ["twine", 2]]},
+			"stone_knife": {"needs": [["stone", 2], ["stick", 1]]}, "fishing_spear": {"needs": [["stick", 1]]}}.get(item_id, {})
+
+	func crew_pile_count(pile_id: int, _town_id: String) -> int:
+		return int(piles.get(pile_id, 0))
+
+
+class ToolTable:
+	func number_of(item_id: String) -> int:
+		return {"fishing_spear": 384, "stone_knife": 6}.get(item_id, 0)
+
+
+class ToolRecipes:
+	func makers_of(number: int) -> Array:
+		return [number] if number > 0 else []
+
+	func recipe(number: int) -> Dictionary:
+		return {"keeps": [[7, 1]]} if number == 384 else {}
+
+
 class WorthItems:   # rows by number: 11 summer apples (7 each), 12 blueberries (4 a bowl of 250), 13 seeds (1 for 100)
 	var table: FoodTable = WorthTable.new()
 
@@ -534,6 +560,30 @@ func _init() -> void:
 	check(ore_offers.size() == 1 and str(ore_offers[0][0]) == "durgrim" and town._outside_first([["skritch", "copper_ore", 4, 1]]).is_empty(),
 		"no buy from afar: Skritch's ore at the goblins' camp is left out; Durgrim's at the vendors' camp stays (Lane A 37bcd57a) (%s)" % str(ore_offers))
 	town.npcs = npcs_was
+	var Money = preload("res://src/stream/town_money.gd")
+	var tool_items_was = town.items
+	town.items = ToolItems.new()
+	var tt: Dictionary = {"id": "tt", "camp_piles": {"stone": 31, "stick": 32, "plant_fibre": 33}, "kit": {}}
+	var spare_was = town.cfg["startup"].get("spare_tools", null)
+	town.cfg["startup"].erase("spare_tools")
+	check(Money.pick(town, tt, {"made": 0}, false) == "stone_pickaxe", "the crew's own pickaxes first, twine or not")
+	check(Money.pick(town, tt, {"made": 0}, true) == "stone_knife", "no twine and no fibre for the axe: a stone knife from the stone and sticks by the fire (S2b)")
+	town.items.piles[33] = 6
+	check(Money.pick(town, tt, {"made": 0}, true) == "stone_axe", "fibre for 2 twine by the fire: the axe, as before")
+	town.items.piles[33] = 0
+	tt["kit"] = {"twine": 2}
+	check(Money.pick(town, tt, {"made": 1}, true) == "stone_pickaxe", "twine in the kit: axes and pickaxes in turn, as before")
+	tt["kit"] = {}
+	town.cfg["startup"]["spare_tools"] = ["fishing_spear"]
+	check(not Money.can_make(town, tt, "fishing_spear") and Money.pick(town, tt, {"made": 0}, true) == "stone_axe", "the fishing spear keeps a knife: never a spare tool (R-NPC-SAME-RULES); the axe, the step gathers for it")
+	town.items.piles[31] = 1
+	town.cfg["startup"]["spare_tools"] = ["stone_knife"]
+	check(Money.pick(town, tt, {"made": 0}, true) == "stone_axe", "one stone by the fire: no knife either; the axe")
+	if spare_was == null:
+		town.cfg["startup"].erase("spare_tools")
+	else:
+		town.cfg["startup"]["spare_tools"] = spare_was
+	town.items = tool_items_was
 	town.items = WorthItems.new()
 	var rows: Array = [["s", 13, 500, true], ["b", 12, 500, false, "camp"], ["a", 11, 5, false, "camp"]]
 	var by: Array = preload("res://src/stream/town_money.gd").by_worth(town, rows)

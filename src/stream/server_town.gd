@@ -8660,7 +8660,7 @@ func _tools_step(t: Dictionary, job: Dictionary) -> bool:
 		return false   # the crew is out gathering (_tools_hand): nothing is made until the piles by the fire hold a batch
 
 	var made: int = int(job.get("made", 0))
-	var tool_id: String = "stone_pickaxe" if not crew_done or made % 2 == 1 else "stone_axe"
+	var tool_id: String = preload("res://src/stream/town_money.gd").pick(self, t, job, crew_done)   # a stone knife when the axe lacks twine (MONEY_MODEL.md s10 S2b)
 	var needs: Array = items.crew_recipe(tool_id).get("needs", []) if items != null else []
 	var short: String = ""
 
