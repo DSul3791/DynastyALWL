@@ -2308,11 +2308,7 @@ func tick(delta: float) -> void:
 		_slow_mark("sync-world-items " + _sync_detail, t0)
 
 	_save_in -= delta
-	var sweep_want: int = _sweep_slice(delta)
-	_save_sweep(sweep_want)   # one pass of the save check per save interval (see _item_job)
-
-	if _sweep_did < sweep_want and _walk_ids.size() + _walk_end - _walk_lo >= SWEEP_BIG_IDS:
-		_sweep_owed += float(sweep_want - _sweep_did)   # cut by the 1 ms budget (or the pass ended): the rest carries to the next frames
+	_sweep_tick(delta)   # the rolling save check: a big pass over SWEEP_PASS_S (see _sweep_slice and _item_job)
 	_slow_mark("save-check", t0)   # the rolling world item check, apart from the save itself (soak ranking, 30 Nov 2026)
 
 	_reap_writer()
@@ -2541,7 +2537,7 @@ func save() -> void:
 # missed hook would lose that change from the save without a sound. Each tick looks at a slice of the items (_save_sweep, bounded in time by
 # SWEEP_BUDGET_US, so a huge world stretches the pass, never the tick): a native hash of each item, its running countdowns in AREA_STEP_S steps
 # (_save_sig_of), and its area. A changed hash or area marks the old and new areas dirty; the same walk over the world ids finds the gone ones. One pass
-# covers the world within a save interval (a longer one is logged), so a change reaches the disk within two save intervals: PROVISIONAL, for
+# covers the world within a save interval (a big one in SWEEP_PASS_S, half of one; a longer one is logged), so a change reaches the disk within two save intervals: PROVISIONAL, for
 # Dave's review, a crash can lose up to about a minute of world item changes (it was about 30 s); on a world too big for one pass a save interval
 # within the budget, up to two passes (logged; David4 18 Nov: about 5 us an item, so a pass fits an interval up to about 100,000 items). Any field the hash does not round is in it,
 # so the check errs toward writing too much, never too little.
@@ -3018,6 +3014,15 @@ func _save_note(id) -> void:
 		_dirty = true   # an area changed: the save writes it even when nothing else asked for a save
 
 
+# An item changed or erased in place where goods move between it and a store or pack: its area is marked now, so the next save writes both
+# sides together; the rolling check alone could reach it up to a pass later (review of the save-check rate, 29 Dec 2026).
+func _save_now(id) -> void:
+	if _items.has(id):
+		_save_note(id)
+	elif _save_sig.has(id):
+		_save_forget(id)
+
+
 func _save_forget(id) -> void:
 	var old: Variant = _save_sig.get(id)
 
@@ -3093,11 +3098,22 @@ func _save_sweep(count: int, budget_us: int = SWEEP_BUDGET_US) -> void:
 # interval or sooner. A big pass is spread evenly over SWEEP_PASS_S by time, the fraction of an id carried to the next frame (scan thread, 29 Dec
 # 2026, lane2/perf/SAVE_CHECK_PLAN.md: the 64-a-frame floor won at every real world size, so the check walked 64 ids every frame, or until
 # its 1 ms budget, and a pass took a few seconds; Lane A 3.0-4.2 s of every 60 s). Every live id is still looked at every pass, so no change is
-# missed; a change reaches the disk at most SWEEP_PASS_S + SAVE_EVERY_S after it is made. The shutdown save stays exact (_reindex_save).
+# missed. New ids are walked first, so an item seen early in one pass can be seen late in the next: a change reaches the disk at most about
+# 2 x SWEEP_PASS_S + SAVE_EVERY_S (60 s) after it is made, within two save intervals as before; goods moved to or from a store mark their area
+# at once (_save_now). The shutdown save stays exact (_reindex_save).
 const SWEEP_PASS_S := 15.0     # half a save interval: save safety first (the old design figure was 0.8 of one, 24 s)
 const SWEEP_BIG_IDS := 4096
 var _sweep_owed: float = 0.0
 var _sweep_did: int = 0   # ids the last _save_sweep looked at
+
+
+# One frame of the rolling check, as tick() runs it: the slice, the sweep, and the ids a cut slice did not do carried to the next frames.
+func _sweep_tick(delta: float, budget_us: int = SWEEP_BUDGET_US) -> void:
+	var want: int = _sweep_slice(delta)
+	_save_sweep(want, budget_us)
+
+	if _sweep_did < want and _walk_ids.size() + _walk_end - _walk_lo >= SWEEP_BIG_IDS:
+		_sweep_owed += float(want - _sweep_did)   # cut by the 1 ms budget (or the pass ended): the rest carries on
 
 
 func _sweep_slice(delta: float) -> int:
@@ -8821,6 +8837,7 @@ func crew_take_logs(at: Vector3, r: float, most: int) -> Array:
 			_log_quiet.erase(id)
 			_roll_moved.erase(id)
 
+		_save_now(id)   # the area file gets the take at the next save, not when the rolling check comes round (a hard stop must not give the goods twice)
 		_dirty = true
 
 	return out
@@ -8947,6 +8964,7 @@ func crew_pile_take(pile_id: int, town_id: String, most: int) -> Array:
 		_road_fresh.append(pile_id)   # the smaller pile goes out with the road's quick sync
 		_road_near.append(it["pos"])
 
+	_save_now(pile_id)   # the take is in the next save's area file (_save_now)
 	_dirty = true
 	return [int(it["number"]), n]
 
@@ -38133,6 +38151,8 @@ func _pull_logs_in(entry: Dictionary, reach_m: float) -> int:
 		else:
 			it["count"] = count - placed
 
+		_save_now(int(row[1]))   # in the next save's area file (_save_now)
+
 	if moved > 0:
 		_dirty = true
 
@@ -38165,6 +38185,8 @@ func _pull_nearby_logs(peer: int, inv, want: int, group_id: String = "log") -> i
 			it["count"] = int(it["count"]) - took
 		else:
 			_items.erase(int(row[0]))
+
+		_save_now(int(row[0]))   # in the next save's area file (_save_now)
 
 		moved += took
 
