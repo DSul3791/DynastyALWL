@@ -34,7 +34,7 @@ func make(sitters: int):
 	npcs.setup("")
 
 	for n in sitters:
-		npcs._add_npc({"id": "sitter%d" % n, "name": "S", "schedule": _rep("sit", 24)}, Vector3(58430.0 + float(n % 10), 0.0, 71335.0 + float(n / 10)))
+		npcs._add_npc({"id": "sitter%d" % n, "name": "S", "schedule": _rep("sit", 24)}, Vector3(58430.0 + float(n % 10), 0.0, 71335.0 + floorf(float(n) / 10.0)))
 
 	return npcs
 
