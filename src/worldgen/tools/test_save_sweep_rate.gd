@@ -77,7 +77,7 @@ func _init() -> void:
 	# A change in place is seen within one pass, so a save writes its area: at most about 2 x SWEEP_PASS_S + SAVE_EVERY_S after it is made.
 	run_passes(big, 1.0 / 60.0, 1)
 	var id: int = big._items.keys()[123]
-	var key: String = big.area_key_of(float(big._items[id]["pos"].x), float(big._items[id]["pos"].z))
+	var key: String = ItemsScript.area_key_of(float(big._items[id]["pos"].x), float(big._items[id]["pos"].z))
 	big._area_dirty = {}
 	big._items[id]["count"] = 9
 	run_passes(big, 1.0 / 60.0, 1)
