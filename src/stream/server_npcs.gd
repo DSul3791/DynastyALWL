@@ -45,6 +45,7 @@ var _alarm: Vector3 = Vector3.INF   # on_raid: where a raid was called, until _a
 var _alarm_until: float = 0.0
 var cfg: Dictionary = {}
 static var test_hold_off: bool = false   # unit tests read the real day schedules
+static var rest_off: bool = false   # tests: every NPC steps at its distance rate, also one that rests (tick)
 var unwell: bool = false         # set by the dialogue router while the AI is down: everybody rests in a chair by day, in bed by night
 var markers: Dictionary = {}    # id -> {kind, pos Vector3, slots, yaw, users Array of npc ids}
 var _of_kind: Dictionary = {}   # kind -> the ids of that kind's markers, in the order of `markers` (so _claim reads only its kind)
@@ -268,6 +269,11 @@ func tick(delta: float) -> void:
 	var hz_near: float = float(cfg.get("hz_near", 10.0))
 	var hz_mid: float = float(cfg.get("hz_mid", 3.0))
 	var hz_far: float = float(cfg.get("hz_far", 0.5))
+	# A camp NPC that rests (no move last step: on its fixed marker, no marker free, in its wagon, away, knocked out) steps at most hz_rest.
+	# Nothing it does then needs 10 Hz: the next step sees a new package, a free marker or a foe (camp_defence look_s 0.5) within 1 / hz_rest
+	# s; heal and knock-out time run on dt. test_npcs cost (Lane A 7631744e: 1.195 of 1.2 ms): 56 of its 74 NPCs stood with no chair free and
+	# each took a full step 10 times a second. A raid call (on_raid) wakes all at once.
+	var hz_rest: float = 0.0 if rest_off or _t < _alarm_until else float(cfg.get("hz_rest", 4.0))
 
 	for id in npcs:
 		var npc: Dictionary = npcs[id]
@@ -286,6 +292,10 @@ func tick(delta: float) -> void:
 			npc["dormant"] = false
 
 		var hz: float = hz_near if near_d <= near_m else (hz_mid if near_d <= mid_m else hz_far)
+
+		if hz_rest > 0.0 and bool(npc.get("rest", false)):
+			hz = minf(hz, hz_rest)
+
 		npc["acc"] += delta
 
 		if npc["acc"] < 1.0 / hz:
@@ -348,6 +358,7 @@ func _state_code(name: String) -> int:
 
 func _step(npc: Dictionary, hour: float, dt: float) -> void:
 	ticks_run += 1
+	npc["rest"] = false   # set again below where this step left it standing still (tick: hz_rest)
 	var pkg_name: String = package_of(npc, hour)
 	var pkg: Dictionary = _package(pkg_name)
 
@@ -360,6 +371,7 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 			npc["state"] = STAND
 
 	if pkg.is_empty():
+		npc["rest"] = true
 		return
 
 	if bool(npc.get("visitor", false)):   # G15 slice 2: off on his road (not drawn, no talk) but on his visit; he comes and goes at his post
@@ -369,6 +381,7 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 			npc["away"] = true
 			npc["speed"] = 0.0
 			npc["state"] = STAND
+			npc["rest"] = true
 			return
 
 		if bool(npc.get("away", false)):
@@ -389,6 +402,8 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 		if float(npc["out_s"]) <= 0.0:
 			npc.erase("out_s")
 			npc["state"] = STAND
+		else:
+			npc["rest"] = true
 
 		return
 	var tribe: bool = str(npc.get("tribe", "")) != ""
@@ -418,6 +433,7 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 
 	if id == "":
 		npc["state"] = STAND
+		npc["rest"] = true   # no marker free: it tries again at hz_rest
 		return
 
 	var marker: Dictionary = markers[id]
@@ -434,6 +450,7 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 		npc["heading"] = deg_to_rad(marker["yaw"])
 		npc["state"] = _state_code(str(pkg.get("state", "stand")))
 		npc["stuck"] = 0
+		npc["rest"] = true
 		_watch(npc, npc.get("look", Vector3.INF))
 	elif r["moved"]:
 		npc["pos"] = r["pos"]
@@ -459,6 +476,7 @@ func _step_wagon_sleep(npc: Dictionary, pkg_name: String, dt: float) -> bool:
 
 	if bool(npc.get("inside", false)):
 		npc["state"] = SLEEP
+		npc["rest"] = true
 		return true
 
 	var w: Dictionary = NpcCamp.wagon_of(str(npc["id"]))
@@ -508,6 +526,7 @@ func _step_busy(npc: Dictionary, marker_id: String, pkg: Dictionary, dt: float) 
 		npc["heading"] = deg_to_rad(marker["yaw"]) if kind == "post" else float(task["heading"])
 		npc["state"] = _state_code(str(pkg.get("state", "stand"))) if kind == "post" else (SIT if kind == "seat" else (WORK if kind == "task" else STAND))   # "stand": warming at the fire, stretching, watching the birds
 		npc["stuck"] = 0
+		npc["rest"] = true   # at its spot till the task's until: a new pick at most 1 / hz_rest s late
 
 		if kind == "post":
 			_watch(npc, npc.get("look", Vector3.INF))
@@ -628,6 +647,7 @@ func hit_npc(id: String, amount: float) -> void:
 func knock_out(id: String, seconds: float) -> void:
 	if npcs.has(id) and seconds > 0.0:
 		npcs[id]["out_s"] = maxf(float(npcs[id].get("out_s", 0.0)), seconds)
+		npcs[id]["rest"] = false
 
 
 # The NPC a melee blow from `origin` along `dir` reaches first within `reach` (as ServerTribes.member_along), "" for none; only ids `accept`
@@ -686,6 +706,7 @@ func on_raid(centre: Vector3, _peer: int = -1) -> void:
 
 	for npc in npcs.values():
 		npc["look_t"] = 0.0   # the call is heard at once: everyone looks up on its next step (a sleeper comes out of its wagon then)
+		npc["rest"] = false
 
 
 static func _flat(a: Vector3, b: Vector3) -> float:
