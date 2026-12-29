@@ -153,7 +153,7 @@ func _init() -> void:
 	big.tick(0.25)
 
 	for k in ItemsScript.EXPIRE_WIDE_AT + 500:
-		big._items[big._next_id] = {"number": stone, "count": 1, "pos": Vector3(5000.0 + float(k % 100) * 4.0, 10.0, 5000.0 + float(k / 100) * 4.0), "left": 3600.0}
+		big._items[big._next_id] = {"number": stone, "count": 1, "pos": Vector3(5000.0 + float(k % 100) * 4.0, 10.0, 5000.0 + floorf(float(k) / 100.0) * 4.0), "left": 3600.0}
 		big._next_id += 1
 
 	big.tick(0.25)
