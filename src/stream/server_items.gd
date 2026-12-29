@@ -31589,7 +31589,7 @@ func _take_hive(peer: int, inv, id: int) -> void:
 
 	var trial = inv.copy()   # both must fit, or neither is taken
 
-	if comb <= 0 or queen <= 0 or _fit(peer, inv, comb, combs) < combs or _fit(peer, inv, queen, 1) == 0 or trial.add(comb, combs) > 0 or trial.add(queen, 1) > 0:
+	if comb <= 0 or queen <= 0 or _fit(peer, inv, comb, combs) < combs or trial.add(comb, combs) > 0 or _fit(peer, trial, queen, 1) == 0 or trial.add(queen, 1) > 0:
 		_say(peer, "Too heavy to carry any more")
 		_reject(peer, 2)
 		return
