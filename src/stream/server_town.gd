@@ -5816,6 +5816,11 @@ func _place_in_yard(t: Dictionary, w: String) -> void:
 # source now (the Improved smithy's iron hinges, the Improved smelter's glass): one build order for all of them; a site still without a
 # source is left out again.
 func _reopen_left_out(t: Dictionary) -> void:
+	if int(t.get("left_out_h", -1)) == floori(_now() / 3600.0):
+		return   # once a game hour: rows with no source cost a needs look each (review xp6pna d2a4cafe: ~56 warehouse crates a plan tick)
+
+	t["left_out_h"] = floori(_now() / 3600.0)
+
 	for w in t.get("works", []):
 		var rows: Array = _left_out_live(t, w)
 

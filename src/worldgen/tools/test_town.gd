@@ -5977,11 +5977,17 @@ func _init() -> void:
 	wet.site_need = {"glass_pane": 2}   # the lantern's cost is glass now (Dave 20 Dec 2026): the site's needs count, not the good it was left out for
 	(st["works"] as Array).append("inn_test")
 	var jobs_n: int = (st["jobs"] as Array).size()
+	st.erase("left_out_h")   # a new game hour (once an hour)
 	scan_town._reopen_left_out(st)
 	var rest: Dictionary = (st["jobs"] as Array).back()
 	check((st["jobs"] as Array).size() == jobs_n + 1 and bool(rest.get("rest", false)) and int(rest["site"]) == 71 and (rest["sites"] as Array).size() == 1 and not st["inn_test"].has("left_out"), "the lantern site (glass now) and the rest go back in one build order")
+	st.erase("left_out_h")
 	scan_town._reopen_left_out(st)
 	check((st["jobs"] as Array).size() == jobs_n + 1, "nothing left out now: no second order")
+	st["inn_test"]["left_out"] = [[73, 1.0, 4.0, 0.5, "horn_pane"]]
+	scan_town._reopen_left_out(st)
+	check((st["jobs"] as Array).size() == jobs_n + 1 and st["inn_test"].has("left_out"), "the same game hour: the left-out rows are not looked at again (once an hour)")
+	st["inn_test"].erase("left_out")
 	rest["blocked_day"] = 7
 	scan_town._yard_goods(st, "47", 1)
 	check(not rest.has("blocked_day"), "a good reaches the yard: the waiting builders try again the same day (Lane A #2728)")
