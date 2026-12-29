@@ -575,6 +575,8 @@
 		"samphire": 0.03,
 		"sap": 0.1,
 		"honey": 0.1,
+		"honeycomb": 0.15,
+		"queen_bee": 0.001,
 		"beeswax": 0.1,
 		"wild_beehive": 4.0,
 		"bee_smoker": 1.2,

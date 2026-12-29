@@ -260,7 +260,8 @@
 			"pods": 80,
 			"wheat": 120,
 			"sap": 50,
-			"honey": 300
+			"honey": 300,
+			"honeycomb": 250
 		}
 	},
 	"medicines": {

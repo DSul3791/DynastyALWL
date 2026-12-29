@@ -874,7 +874,8 @@
 			"kind": "food",
 			"description": "Thick golden honey from a bee hive. Sweet, and it keeps for ever. Every recipe that needs honey uses it.",
 			"how_to_get": [
-				"Taken from a Wooden beehive's store (its bees make it, more in a garden)"
+				"Make at the Food preparation table: 1 Honeycomb.",
+				"Taken from a Homemade beehive's store (1 a day, more in a garden)"
 			],
 			"used_for": [
 				"Used in Apple sauce",
@@ -895,6 +896,32 @@
 				"Used in Unbaked chestnut cakes",
 				"Used in Unbaked honey loaf",
 				"Used in Unbaked rose honey cake"
+			],
+			"obtainable_now": true
+		},
+		"honeycomb": {
+			"name": "Honeycomb",
+			"kind": "food",
+			"description": "A slab of wax comb full of honey, from a wild hive. Eat it, crush it for Honey, or start a Homemade beehive with it.",
+			"how_to_get": [
+				"Taken with a wild hive calmed by a lit Bee smoker (3), or broken from a felled hive tree (1)"
+			],
+			"used_for": [
+				"Used in Crush honeycomb",
+				"Used in Homemade beehive"
+			],
+			"obtainable_now": true
+		},
+		"queen_bee": {
+			"name": "Queen bee",
+			"kind": "material",
+			"description": "A live queen bee in a little cage of twigs. With honeycomb she starts a Homemade beehive.",
+			"how_to_get": [
+				"Make by hand in the inventory (I): 1 Wild beehive.",
+				"Taken with a wild hive calmed by a lit Bee smoker"
+			],
+			"used_for": [
+				"Used in Homemade beehive"
 			],
 			"obtainable_now": true
 		},
@@ -2631,8 +2658,7 @@
 				"Used in Wooden - Railing",
 				"Used in Wooden - Rake",
 				"Used in Wooden - Trough",
-				"Used in Wooden - Workbench",
-				"Used in Wooden beehive"
+				"Used in Wooden - Workbench"
 			],
 			"obtainable_now": true
 		},
@@ -2997,6 +3023,7 @@
 				"Used in Good fish trap",
 				"Used in Handcart",
 				"Used in Head mount",
+				"Used in Homemade beehive",
 				"Used in Improved - Well",
 				"Used in Iron - Bird cage",
 				"Used in Iron - Shield",
@@ -3163,7 +3190,6 @@
 				"Used in Wooden - Railing",
 				"Used in Wooden - Shield",
 				"Used in Wooden - Trough",
-				"Used in Wooden beehive",
 				"Used in Wooden pin",
 				"Used in Wooden shingle"
 			],
@@ -5555,6 +5581,7 @@
 				"Used in Fortified - Triangle roof 65",
 				"Used in Good fish trap",
 				"Used in Good fishing rod",
+				"Used in Homemade beehive",
 				"Used in Improved smelter",
 				"Used in Improved smithy",
 				"Used in Iron - Fence",
@@ -16583,6 +16610,7 @@
 				"Used in Fine - Table",
 				"Used in Good fish trap",
 				"Used in Good fishing rod",
+				"Used in Homemade beehive",
 				"Used in Improved smelter",
 				"Used in Improved smithy",
 				"Used in Large gardening plot",
@@ -17306,6 +17334,7 @@
 				"Used in Crate",
 				"Used in Good fish trap",
 				"Used in Good fishing rod",
+				"Used in Homemade beehive",
 				"Used in Large gardening plot",
 				"Used in Leather - Bridle",
 				"Used in Medium gardening plot",
