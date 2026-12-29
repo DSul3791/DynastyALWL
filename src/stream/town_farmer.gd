@@ -907,9 +907,10 @@ static func _cellar_store(town, t: Dictionary) -> void:
 		return
 
 	var job: Dictionary = _farm_job(town, t, 0)
+	var keep: Dictionary = town.cfg.get("farm", {}).get("lease", {}).get("own_keep", {})
 
-	for item in (job.get("own", {}) as Dictionary).keys():
-		var put: int = town.items.crew_store_add(int(t["root_cellar"]["id"]), str(item), int(job["own"][item]))
+	for item in (job.get("own", {}) as Dictionary).keys():   # his winter store only: a kept surplus stays in job.own and is offered again (review 3153 #3)
+		var put: int = town.items.crew_store_add(int(t["root_cellar"]["id"]), str(item), mini(int(job["own"][item]), maxi(int(keep.get(item, 0)) - _cellar_count(town, t, item), 0)))
 		job["own"][item] = int(job["own"][item]) - put
 
 		if int(job["own"][item]) <= 0:

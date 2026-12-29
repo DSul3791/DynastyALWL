@@ -296,6 +296,14 @@ func _money(town, items, t: Dictionary, job: Dictionary) -> void:
 	job["deliver"] = true
 	town._deliver(t, job)
 	check(want < 100 and town._yard_count(t, "turnip") == yard0 + want and int(job["own"].get("turnip", 0)) == own0 + 100 - want, "the yard holds %d turnips (surplus_most): the town takes no surplus, he keeps %d (%s)" % [yard0, 100 - want, str(t["log"].back())])
+	var yard1: int = town._yard_count(t, "turnip")
+	var own1: int = int(job["own"].get("turnip", 0))
+	town.cfg["trades"]["surplus_most"] = yard1 + 150   # room for 150 more: his kept surplus is offered again, and the yard stops at the cap (review 3153 #7, #8)
+	job["pack"] = {turnip: 100}
+	job["deliver"] = true
+	town._deliver(t, job)
+	check(town._yard_count(t, "turnip") == yard1 + 150 and int(job["own"].get("turnip", 0)) == own1 + 100 - 150, "room for 150: the yard fills to the cap, his kept surplus goes in first (%d -> %d kept)" % [own1, int(job["own"].get("turnip", 0))])
+	town.cfg["trades"].erase("surplus_most")
 	t["staff"] = ["town_9_npc9"]
 	TownTrades.ledger_day(town, t, town._day(clock[0]))
 	check(TownTrades.said(town, t).contains("lease paid %d of 300" % int(farmer["ledger_extra"]["lease_paid"])), "the admin town report shows his lease (%s)" % TownTrades.said(town, t))

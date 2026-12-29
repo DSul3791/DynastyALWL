@@ -5190,7 +5190,7 @@ func _cart_step(t: Dictionary, job: Dictionary) -> bool:
 		return false
 
 	if bool(src.get("softwood", false)) and str(src.get("state", "")) != "done" and str(src.get("phase", "fell")) == "fell":   # a spoke still felling (or held): more logs come
-		job["blocked_day"] = _day(_now())   # shortcut: piles empty, he puts the haul down till tomorrow, and the sleigh is free (review 3153 #1); a cleaning or planting spoke ends the haul
+		job.merge({"blocked_day": _day(_now()), "blocked_felled": int(src.get("felled", 0))}, true)   # piles empty: he puts the haul down and the sleigh is free; a tree felled frees it again (BuildOrder.pick_crews; review 3153 #1); a cleaning or planting spoke ends the haul
 		return false
 	return _finish(t, job, "%s done: the roadside piles are in the yard" % str(job.get("name", "hauling")))
 

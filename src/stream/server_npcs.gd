@@ -970,6 +970,8 @@ func _chore_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
 		if not way.is_empty():
 			npc["round"] = way
 			npc["round_s"] = 0.0
+			npc.erase("round_best")
+			npc.erase("round_slow_s")
 			npc["round_most_s"] = maxf(30.0, 2.0 * float(way.size()) * float(cfg.get("round_cell_m", 4.0)) / maxf(top, 0.1))
 			npc["slow_s"] = 0.0
 			return

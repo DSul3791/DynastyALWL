@@ -263,8 +263,8 @@ static func pick_crews(town, t: Dictionary) -> void:
 		if w == "" or bool(town.cfg.get("works", {}).get(w, {}).get("early", false)):
 			continue
 
-		if int(j.get("blocked_day", -1)) >= today or not (j.get("after", []) as Array).all(func(id): return town._done(t, str(id))):
-			continue
+		if int(j.get("blocked_day", -1)) >= today or bool(j.get("parked", false)) or int(j.get("day_hold", -1)) >= today or not (j.get("after", []) as Array).all(func(id): return town._done(t, str(id))):
+			continue   # a held or parked order takes no crew (review 3153 #3)
 
 		if (bc.get("own_crew", {}) as Dictionary).has(w):   # a small job: its own hands past the budget and the two crews (Lane A 37bcd57a: the handcart, its iron in stock, and the farm's field lot, laid d1, had no hand in 7 days)
 			own.append(j)   # its hand is given below, inside the road's spare (road_min)
@@ -310,16 +310,26 @@ static func pick_crews(town, t: Dictionary) -> void:
 			spare -= seat
 
 	var carts: int = 0
+	var by_id: Dictionary = {}
 
-	for j in t.get("jobs", []):   # the softwood crew (prio 45) takes its hands first: they come out of the budget, not Mountain Rd's (coordinator 28 Dec 2026)
+	for j in t.get("jobs", []):
+		by_id[str(j.get("id", ""))] = j
+
+	for j in t.get("jobs", []):   # a spoke haul put down with empty piles: free again once its spoke has felled another tree (review 3153 #1)
+		if str(j.get("id", "")).contains("_soft_cart") and int(j.get("blocked_day", -1)) >= today and int(by_id.get(str(j.get("src", "")), {}).get("felled", 0)) > int(j.get("blocked_felled", 0)):
+			j.erase("blocked_day")
+
+	var soft: Array = (t.get("jobs", []) as Array).filter(func(j): return bool(j.get("softwood", false)))   # the felling hands first, then the hauls
+	soft.append_array((t.get("jobs", []) as Array).filter(func(j): return not bool(j.get("softwood", false))))
+
+	for j in soft:   # the softwood crew (prio 45) takes its hands first: they come out of the budget, not Mountain Rd's (coordinator 28 Dec 2026)
 		if soft_hand(town, t, j, carts) and budget < 999:   # its sleigh haulers too, beside the felling (review 3153 #2)
-			carts += int(str(j.get("kind", "")) == "cart")
-
 			if spare <= 0:
 				j["budget_hold"] = true
 				short += 1
 				continue
 
+			carts += int(str(j.get("kind", "")) == "cart")   # a held haul holds no sleigh
 			spare -= 1
 			budget -= 1
 			pads += 1
