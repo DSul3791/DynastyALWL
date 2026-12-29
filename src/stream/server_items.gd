@@ -11678,6 +11678,9 @@ func _tick_index() -> Dictionary:
 	var hand: bool = not _tick_index_kept.is_empty() and _items.size() > int(_tick_index_kept.get("size", 0)) + maxi(_next_id - int(_tick_index_kept["upto"]), 0)
 
 	if _tick_index_kept.is_empty() or hand or int(_tick_index_kept["ticks"]) >= TICK_INDEX_TICKS or int(_tick_index_kept["upto"]) > _next_id:
+		if _expire_wide and not _tick_index_kept.is_empty() and int(_tick_index_kept["upto"]) <= _next_id:
+			_tick_sort_new()   # the ids made since are given back their buckets' owed time first (wide turns), as on any tick
+
 		_tick_index_kept = {"fires": [], "lit": [], "pots": [], "warm": [], "ageing": _ageing_buckets(), "upto": _next_id, "ticks": 0}
 
 		for id in _items:
@@ -11897,8 +11900,9 @@ var _expire_phase: int = 0
 # Wide turns (Lane A A/B d23e9ba4 / 899d3770: expire took 3.85-3.96 s of every 60 s, 16 ms a slow tick, with 26,000-31,000 records; the cost is
 # the work on each item of the quarter, not the walk): from EXPIRE_WIDE_AT ageing items a slow tick ages one of EXPIRE_BUCKETS buckets
 # (id % 40), so each item every 10 s, given all the time owed to its bucket. An item then goes up to 10 s late; an item made since its bucket's
-# last turn is given back that owed time when it is sorted in (_tick_sort_new), so it never goes early. The shortest lifetime is FIRE_OUT_S (300
-# s). Under EXPIRE_NARROW_AT the quarters come back (every bucket's owed time is charged first). A small world (every test but the big ones) stays
+# last turn is given back that owed time when it is sorted in (_tick_sort_new), so a new item never goes early. A lifetime set again in place
+# (a pile topped up, a rained-out fire) can go up to 10 s early. Lifetimes are minutes or longer (FIRE_OUT_S 300 s; a nearly spoiled carcass
+# can have 1 s, and goes up to 10 s late). Under EXPIRE_NARROW_AT the quarters come back (every bucket's owed time is charged first). A small world (every test but the big ones) stays
 # on quarters, as before.
 const EXPIRE_BUCKETS := 40   # a multiple of EXPIRE_PHASES: quarter k is the buckets j with j % 4 == k
 const EXPIRE_WIDE_AT := 6000
@@ -11909,6 +11913,9 @@ var _expire_turn: int = 0
 
 
 func _expire_phased(spent: float) -> void:
+	if not _tick_ids.is_empty():
+		_tick_sort_new()   # an item made earlier in this tick is sorted in (and, wide, given back its owed time) before any owed time moves
+
 	var count: int = _ageing_count() if not _tick_ids.is_empty() else 0
 
 	if not _expire_wide and count >= EXPIRE_WIDE_AT:
