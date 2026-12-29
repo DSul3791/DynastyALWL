@@ -19,6 +19,7 @@ sel data/items/items.json | field "'test_eat_once' in d['fast'] and 'test_invent
 sel src/client/piece_look.gd | field "'test_tool_looks' in d['fast'] and 'warnings' in d['checks'] and bool(d['pictures'])" | grep -q True; ok $? "a look file selects the look tests, the warnings check and the picture lane"
 sel worlds/base_world/tiles/a.tile | field "d['class']=='bake' and d['pin'] and 'test_worldgen' in d['slow']" | grep -q True; ok $? "baked tiles select the slow lane and the pin check"
 sel src/worldgen/tools/test_traps.gd | field "'test_traps' in d['fast']" | grep -q True; ok $? "a changed test selects itself"
+sel src/worldgen/tools/test_town_crew_check.gd | field "'test_town_crew_check' in d['fast'] and 'test_season_by_place' not in d['fast'] and 'test_worker_resources' not in d['fast']" | grep -q True; ok $? "a changed test selects no other test by its folder alone (_is_test_file; Lane B 28 Dec 2026)"
 "$PY" tools/tests_for_diff.py --check-lanes >/dev/null; ok $? "every name in test_lanes.json is a test"
 sel src/worldgen/tools/export_tile_maps.gd | field "len(d['slow'])==0"  | grep -q True; ok $? "an offline worldgen tool script does not start the slow lane"
 sel tools/erosion_precarve/rock.py | field "d['class']=='docs' and len(d['fast'])==0" | grep -q True; ok $? "an offline python tool selects no tests"
