@@ -325,11 +325,12 @@ func _bees(town, items, t: Dictionary, job: Dictionary, f: Dictionary) -> void:
 	job["stock"]["clay_pot"] = 1   # the pot from the town's clay (here in his stock)
 	job["stock"]["lumber"] = 2   # 2 held (left from a sawn log), 2 more from the town's stock: no endless take (review #1)
 	town.cfg["free_goods"] = (town.cfg.get("free_goods", []) as Array) + ["lumber"]   # this town has no yard: its lumber stands in for the yard's
-	job["stock"]["twine"] = 10   # twine is made from fibre by its recipe now (NPC same rules, Dave 23 Dec 2026): his own, made before
+	job["stock"]["twine"] = 10   # twine is made from fibre by its recipe now (NPC same rules, Dave 23 Dec 2026): his own, made before (his smoker)
+	job["stock"]["copper_nails"] = 8   # the beehive's nails (Dave 29 Dec 2026: boards, copper nails, honeycomb and a queen bee), made before
 	var farmer: Dictionary = town.staff["town_9_npc9"]
 	check(town._farm_bees(t, job, f) and town.tools_of(farmer, "smoker") == 1, "he makes a Bee smoker (pot, bark, twine)")
 	check(town._farm_bees(t, job, f) and str(job.get("bee_go", "")) == "hive" and absf(float(job["spot"][0]) - hive_at.x) < 0.1, "he walks to the wild hive in reach, not the high one")
-	check(town._farm_bees(t, job, f) and int(job["stock"].get("wild_beehive", 0)) == 1 and not items._items.has(ids[0]) and items._items.has(ids[1]), "he smokes it calm and takes it")
+	check(town._farm_bees(t, job, f) and int(job["stock"].get("queen_bee", 0)) == 1 and int(job["stock"].get("honeycomb", 0)) == 3 and not items._items.has(ids[0]) and items._items.has(ids[1]), "he smokes it calm and takes its 3 Honeycomb and Queen bee")
 	var hammers: Array = (farmer["tools"] as Array).filter(func(tool): return str(tool["class"]) == "hammer")
 
 	for tool in hammers:
@@ -345,7 +346,7 @@ func _bees(town, items, t: Dictionary, job: Dictionary, f: Dictionary) -> void:
 	town._farm_bees(t, job, f)   # to the field's edge
 	check(town._farm_bees(t, job, f) and (f.get("hives", []) as Array).size() == 1, "a Wooden beehive stands by the field (%s)" % str(t["log"].back()))
 	var hive: int = int(f["hives"][0])
-	check(items.crew_site_needs(hive).has("built") and int(job["stock"].get("wild_beehive", 0)) == 0 and int(job["stock"].get("lumber", 0)) == 0, "built from the wild hive and the town's lumber and twine")
+	check(items.crew_site_needs(hive).has("built") and int(job["stock"].get("queen_bee", 0)) == 0 and int(job["stock"].get("honeycomb", 0)) == 2 and int(job["stock"].get("copper_nails", 0)) == 0 and int(job["stock"].get("lumber", 0)) == 0, "built from a honeycomb, the queen, the town's lumber and his copper nails")
 	items.peer_connected_hello(2, "farmcrew0000002")
 	items.report_position(2, items.crew_item_pos(hive))
 	check(items._chest_of(2, hive) == null, "a player cannot open the town's beehive")

@@ -403,8 +403,9 @@ static func _farm_step(town, t: Dictionary, job: Dictionary) -> bool:
 # The farmer's bees (trade stage T3d; Dave 22 Dec 2026: "if they can find any be hives around they should gather them up using the smoker and
 # build some be hives around their gardens to improve yeilds"), when the field has no other work. In order: he makes his Bee smoker by hand
 # (its recipe: a clay pot from the town's clay, bark and twine he gathers); he looks for a wild hive within reach (bees.seek_m of the field),
-# walks there and takes it with the lit smoker (a plant fibre burnt); he builds a Wooden beehive at the field's edge (its blueprint: the wild
-# hive, lumber and twine from the town's stock) until bees.hives stand. Every bees.collect_days he takes their honey and wax to the yard.
+# walks there and takes it with the lit smoker (a plant fibre burnt): Honeycomb and its Queen bee, as a player gets (Dave 29 Dec 2026,
+# R-FOOD-ONE-HONEY); he builds a Homemade beehive at the field's edge (its blueprint: a honeycomb and the queen, and bees.cost, lumber and
+# copper nails, from the town's stock) until bees.hives stand. Every bees.collect_days he takes their honey and wax to the yard.
 # Nothing of it to do today (no clay, no wild hive near): false, and bees wait till tomorrow. -> true when he did a bee step.
 static func _farm_bees(town, t: Dictionary, job: Dictionary, f: Dictionary) -> bool:
 	var bc: Dictionary = town.cfg.get("farm", {}).get("bees", {})
@@ -452,7 +453,7 @@ static func _farm_bees(town, t: Dictionary, job: Dictionary, f: Dictionary) -> b
 
 		return true
 
-	if int(job["stock"].get("wild_beehive", 0)) <= 0:   # 2. a wild hive
+	if int(job["stock"].get("queen_bee", 0)) <= 0 or int(job["stock"].get("honeycomb", 0)) <= 0:   # 2. a wild hive: its queen and comb
 		if not job.has("bee_hive"):
 			var c: Dictionary = f["rect"]
 			var found: Array = town.items.crew_find_wild_hive(town._v3(Vector2(float(c["x"]), float(c["z"]))), float(bc.get("seek_m", 250.0)), float(bc.get("reach_m", 2.5)), job.get("bee_skip", []))
@@ -472,8 +473,9 @@ static func _farm_bees(town, t: Dictionary, job: Dictionary, f: Dictionary) -> b
 		job.erase("bee_hive")
 
 		if town._build_take(t, job, "plant_fibre", 1) > 0 and town.items.crew_take_hive(int(h[0])):   # the smoker's fill
-			job["stock"]["wild_beehive"] = int(job["stock"].get("wild_beehive", 0)) + 1
-			town._log(t, "the farmer smoked a wild hive calm and took it")
+			job["stock"]["queen_bee"] = int(job["stock"].get("queen_bee", 0)) + 1
+			job["stock"]["honeycomb"] = int(job["stock"].get("honeycomb", 0)) + int(town.items._hive_cfg().get("comb_taken", 3))
+			town._log(t, "the farmer smoked a wild hive calm and took its comb and queen")
 
 		return true
 
@@ -482,7 +484,7 @@ static func _farm_bees(town, t: Dictionary, job: Dictionary, f: Dictionary) -> b
 		town._log(t, "the farmer has no hammer to build a beehive")
 		return false
 
-	for row in bc.get("cost", [["lumber", 4], ["twine", 2]]):   # 3. the beehive's goods: in his hands before he goes to its spot
+	for row in bc.get("cost", [["lumber", 4], ["copper_nails", 8]]):   # 3. the beehive's goods: in his hands before he goes to its spot
 		var item: String = str(row[0])
 		var have: int = int(job["stock"].get(item, 0))
 
@@ -512,7 +514,7 @@ static func _farm_bees(town, t: Dictionary, job: Dictionary, f: Dictionary) -> b
 		job["stock"][item] = have + town._smith_take_at(t, {}, item, int(row[1]) - have, str(sp["from"]), str(sp["kind"]))
 		return true
 
-	var spot: Vector2 = _farm_hive_spot(town, f, int(f.get("hive_try", 0)))   # 4. a Wooden beehive at the field's edge
+	var spot: Vector2 = _farm_hive_spot(town, f, int(f.get("hive_try", 0)))   # 4. a Homemade beehive at the field's edge
 
 	if not _farm_go(town, job, "build", town._v3(spot)):
 		return true
@@ -528,7 +530,7 @@ static func _farm_bees(town, t: Dictionary, job: Dictionary, f: Dictionary) -> b
 
 		return true
 
-	for row in [["wild_beehive", 1]] + (bc.get("cost", [["lumber", 4], ["twine", 2]]) as Array):
+	for row in [["honeycomb", 1], ["queen_bee", 1]] + (bc.get("cost", [["lumber", 4], ["copper_nails", 8]]) as Array):
 		var put: int = town.items.crew_site_add(int(placed["id"]), str(row[0]), int(row[1]))
 		job["stock"][str(row[0])] = int(job["stock"].get(str(row[0]), 0)) - put
 
@@ -540,7 +542,7 @@ static func _farm_bees(town, t: Dictionary, job: Dictionary, f: Dictionary) -> b
 		if hives.size() == 1:
 			job["honey_day"] = today + int(bc.get("collect_days", 2))   # the first hive's first honey
 
-		town._log(t, "the farmer built a Wooden beehive by the field (%d of %d)" % [hives.size(), int(bc.get("hives", 2))])
+		town._log(t, "the farmer built a Homemade beehive by the field (%d of %d)" % [hives.size(), int(bc.get("hives", 2))])
 
 	return true
 
