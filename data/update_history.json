@@ -4,6 +4,13 @@
    "build": "next",
    "date": "",
    "note": "Coming with the next release. Not out yet.",
+   "new_features": [],
+   "fixes": [],
+   "ideas": []
+  },
+  {
+   "build": 16460,
+   "date": "2026-12-29",
    "new_features": [
     "Town folk have real names and simple needs: food, rest, company and work. In free time they make friends.",
     "The town builds what it needs by itself: roads, a smithy and smelter, a sawmill, bridges and the town hall.",
