@@ -924,7 +924,7 @@ static func _cellar_store(town, t: Dictionary) -> void:
 		return
 
 	for item in (job.get("own", {}) as Dictionary).keys():   # his winter store only: a kept surplus stays in job.own and is offered again (review 3153 #3)
-		var k: int = TownFood.kcal_of(town, str(item))
+		var k: int = TownFood.kcal_of(town, str(item)) if TownFood.keeps(town, str(item)) else 0   # only a food that keeps (radish, lettuce stay in job.own)
 		var room: int = clampi(ceili(float(left) / float(k)), 0, int(job["own"][item])) if k > 0 else 0
 		var put: int = town.items.crew_store_add(int(t["root_cellar"]["id"]), str(item), room) if room > 0 else 0
 		left -= put * k

@@ -38,11 +38,13 @@ static func kcal_of(town, item: String) -> int:
 # Kcal in one larder portion, the unit of the old meal counts (forage.meal_items a staff day): a day's kcal over meal_items (600). The
 # keeps that count portions (TownMoney.larder_portions, Tom's food line, the trade hire check) stay in days of meals.
 static func portion_kcal(town) -> int:
+	@warning_ignore("integer_division")
 	return maxi(day_kcal(town) / maxi(int(town.cfg.get("forage", {}).get("meal_items", 4)), 1), 1)
 
 
 # The larder in portions (portion_kcal each).
 static func portions(town, t: Dictionary) -> int:
+	@warning_ignore("integer_division")
 	return larder_kcal(town, t) / portion_kcal(town)
 
 
@@ -117,43 +119,6 @@ static func eat_kcal(town, t: Dictionary, kcal: int) -> bool:
 		var took: int = town._camp_take(t, str(best[0]), n) if col == 2 else town._yard_take(t, str(best[0]), n)
 		best[col] = 0 if took < n else int(best[col]) - took   # a pile that gave less than it showed counts as empty
 		left -= took * int(best[1])
-
-	town._dirty = true
-	return left <= 0
-
-
-# Kcal on {item: pile id} piles (a road camp's food).
-static func piles_kcal(town, t: Dictionary, piles: Dictionary) -> int:
-	var n: int = 0
-
-	for item in piles:
-		n += maxi(town.items.crew_pile_count(int(piles[item]), str(t["id"])), 0) * kcal_of(town, str(item))
-
-	return n
-
-
-# Takes kcal off {item: pile id} piles, the pile with the most kcal first. False, and nothing taken, when they hold less.
-static func eat_piles(town, t: Dictionary, piles: Dictionary, kcal: int) -> bool:
-	if kcal <= 0 or piles_kcal(town, t, piles) < kcal:
-		return false
-
-	var left: int = kcal
-
-	for _step in piles.size() + 1:
-		var best: String = ""
-		var best_kcal: int = 0
-
-		for item in piles:
-			var k: int = maxi(town.items.crew_pile_count(int(piles[item]), str(t["id"])), 0) * kcal_of(town, str(item))
-
-			if k > best_kcal:
-				best = str(item)
-				best_kcal = k
-
-		if left <= 0 or best == "":
-			break
-
-		left -= int(town.items.crew_pile_take(int(piles[best]), str(t["id"]), ceili(float(left) / float(kcal_of(town, best))))[1]) * kcal_of(town, best)
 
 	town._dirty = true
 	return left <= 0
@@ -254,7 +219,7 @@ static func winter_kcal(town, t: Dictionary, rec: Dictionary) -> int:
 # -> [keep (from the n into his store), extra (from his store back to the sale), short after]. Only a food that keeps (food.keep_foods:
 # roots, cabbage, keeping apples; plan 3.7) is kept, at most food.keep_share of each sale.
 static func keep_of(town, item: String, n: int, own_n: int, short: int) -> Array:
-	var k: int = kcal_of(town, item) if (_c(town).get("keep_foods", KEEP_FOODS) as Array).has(item) else 0
+	var k: int = kcal_of(town, item) if keeps(town, item) else 0
 
 	if k <= 0:
 		return [0, own_n, short]
@@ -264,6 +229,11 @@ static func keep_of(town, item: String, n: int, own_n: int, short: int) -> Array
 	var extra: int = clampi(floori(float(-short) / float(k)), 0, own_n + keep)
 	short += extra * k
 	return [keep, extra, short]
+
+
+# The food keeps through a winter (food.keep_foods).
+static func keeps(town, item: String) -> bool:
+	return (_c(town).get("keep_foods", KEEP_FOODS) as Array).has(item)
 
 
 # Kcal in a {item: count} store.

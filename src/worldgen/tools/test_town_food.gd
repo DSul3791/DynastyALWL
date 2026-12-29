@@ -25,18 +25,6 @@ class FakeItems:
 		synced += 1
 
 
-class PileItems extends FakeItems:
-	var piles: Dictionary = {}
-
-	func crew_pile_count(pile_id: int, _town: String) -> int:
-		return int(piles.get(pile_id, -1))
-
-	func crew_pile_take(pile_id: int, _town: String, most: int) -> Array:
-		var n: int = mini(int(piles.get(pile_id, 0)), most)
-		piles[pile_id] = int(piles.get(pile_id, 0)) - n
-		return [1, n]
-
-
 class SeasonItems extends FakeItems:
 	func _season_of(_at: Vector3) -> String:
 		return season
@@ -122,15 +110,6 @@ func _init() -> void:
 	town.clock += DAY * 0.9   # the next morning's breakfast, before the next charge
 	check(TownFood.fed(town, rec), "fed holds until the next charge (breakfast fills)")
 
-	# 3b. A road camp's piles (item -> pile id) by kcal.
-	var pitems := PileItems.new()
-	town.items = pitems
-	pitems.piles = {1: 4, 2: 30}   # 4 blueberries, 30 turnips (1,666 kcal)
-	var camp: Dictionary = {"blueberries": 1, "turnip": 2}
-	check(TownFood.piles_kcal(town, t, camp) == 1666 and not TownFood.eat_piles(town, t, camp, 2400) and int(pitems.piles[2]) == 30, "a camp with 1,666 kcal: no day of meals, nothing taken")
-	pitems.piles[2] = 60
-	check(TownFood.eat_piles(town, t, camp, 2400) and int(pitems.piles[2]) == 16 and int(pitems.piles[1]) == 4, "a camp day: 44 turnips (the pile with the most kcal)")
-	town.items = FakeItems.new()
 
 	# 4. The temple bowl: off the larder only at its green level (10 staff days after the bowl), eaten on the spot.
 	t = {"id": "f", "staff": ["a"], "camp": {}, "yard": {"potato": 218}}   # 25,070 kcal: over 10 staff days (24,000) + the bowl (600)
