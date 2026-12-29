@@ -346,10 +346,15 @@ static func pick_crews(town, t: Dictionary) -> void:
 
 	var hall: Array = cands.filter(func(j): return works_of(t, j) == "town_hall")
 
-	if saw_up and budget < 999 and not hall.is_empty():   # the sawmill stands: the hall lot first, with up to hall_crew_after_saw hands, while Mountain Rd keeps road_min (coordinator 28 Dec 2026)
+	var road_on: bool = budget < 999   # Mountain Rd open: the hall's crew stays within hall_crew_after_saw
+
+	if saw_up and not hall.is_empty():   # the sawmill stands: the hall first and alone among the building crews till it stands (coordinator 28 Dec 2026; Lane A d23e9ba4: the inn's crew took 2-3 of the hall's hands from d13, hall 81 of 642 by d21)
 		cands.erase(hall[0])
 		cands.push_front(hall[0])
-		budget = maxi(budget, mini(int(bc.get("hall_crew_after_saw", 4)), hands - int(bc.get("road_min", 3)) - pads))
+		n = 1
+
+		if road_on:
+			budget = maxi(budget, mini(int(bc.get("hall_crew_after_saw", 4)), hands - int(bc.get("road_min", 3)) - pads))
 
 	for j in cands.slice(0, n):
 		if saw_seat > 0 and works_of(t, j) == "sawmill":
@@ -357,15 +362,17 @@ static func pick_crews(town, t: Dictionary) -> void:
 			saw_seat = 0
 
 		var lot_size: int = int(bc.get("lot_crew_after_saw", bc.get("lot_crew", 4))) if saw_up else int(bc.get("lot_crew", 4))
-		var size: int = lot_size if str(j.get("kind", "")) in ["lot", "yard"] else int(bc.get("crew", 2))
+		var size: int = lot_size if str(j.get("kind", "")) in ["lot", "yard"] else (int(bc.get("hall_build_crew", 6)) if works_of(t, j) == "town_hall" else int(bc.get("crew", 2)))   # the hall's sites: 561 in 10 days at ~11 a hand-day (Lane A d23e9ba4 d12-d13: 44 sites with 2 hands) wants 6 hands
 		var begun: bool = str(j.get("kind", "")) == "lot" and int(j.get("i", 0)) > 0   # a lot half levelled keeps 1 hand (Lane A 37bcd57a: two softwood crews took the budget d4, the hall lot stopped at 29 of 156)
 		var take: int = mini(size, budget) if j != cands[0] and not begun else clampi(budget, 1, size)   # the first crew keeps 1 hand (coordinator 28 Dec 2026, Lane B bbf70579: road_share 0.67 left it none)
 
-		if saw_up and not hall.is_empty() and j == hall[0]:
+		var hall_cap: bool = road_on and saw_up and not hall.is_empty() and j == hall[0]
+
+		if hall_cap:
 			take = mini(take, int(bc.get("hall_crew_after_saw", 4)))
 
 		take = mini(take, spare)
-		short += (mini(size, int(bc.get("hall_crew_after_saw", 4))) if saw_up and not hall.is_empty() and j == hall[0] else size) - maxi(take, 0)
+		short += (mini(size, int(bc.get("hall_crew_after_saw", 4))) if hall_cap else size) - maxi(take, 0)
 
 		if take <= 0:
 			for r in cands.slice(cands.find(j) + 1, n):   # the crews after it get no hand either

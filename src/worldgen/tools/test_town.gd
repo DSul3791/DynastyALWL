@@ -7327,6 +7327,12 @@ func _test_build_crews() -> void:
 
 	TownScript.BuildOrder.pick_crews(town, m3)
 	check(int(m3saw.get("crew_n", 0)) >= 1 and int(m3hall.get("crew_n", 0)) >= 1, "4 softwood orders take the budget: the sawmill and the begun hall lot keep 1 hand each (Lane A 37bcd57a: the hall lot stopped d4 at 29 of 156) (%s, %s)" % [str(m3saw), str(m3hall)])
+	var hb_hall: Dictionary = {"id": "hb_town_hall_build", "kind": "build", "works": "town_hall", "prio": 430, "state": "open", "after": [], "workers": []}
+	var hb_inn: Dictionary = {"id": "hb_inn_lot0", "kind": "lot", "prio": 430, "state": "open", "after": [], "workers": []}
+	var hb: Dictionary = {"id": "hb", "jobs": [{"id": "hb_sawmill", "kind": "build", "works": "sawmill", "state": "done", "after": [], "workers": []}, hb_inn, hb_hall], "log": [], "staff": range(20), "sea_go": true}
+	TownScript.BuildOrder.pick_crews(town, hb)
+	check(town._road_stage(hb) != "mountain" and int(hb_hall.get("crew_n", 0)) == int(town.cfg["build_crews"].get("hall_build_crew", 6)) and not hb_inn.has("crew_now"),
+		"Mountain Rd done, the sawmill stands: the hall's sites get hall_build_crew hands and the only building crew; the inn waits (Lane A d23e9ba4: 2 hands, the inn took the rest, hall 81 of 642 by d21) (%s, %s)" % [str(hb_hall), str(hb_inn)])
 
 	# The buyer (review #3135): Tom on his work day; on his day off the Store Master; both off: Pax.
 	var bt2: Dictionary = {"id": "by", "staff": ["by_tom", "by_keep", "by_pax"]}
