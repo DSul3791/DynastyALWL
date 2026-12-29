@@ -13766,9 +13766,6 @@ func _sync_row(peer: int, id: int, it: Dictionary, rec: Array, site_view: Array)
 	return row
 
 
-# The part of a record's sync signature and row extras that is the same for every player (_sync_world_items): [state, signature, structure row,
-# resource bin box, store fill, bellows worker peer, crop extras, smithy look]. Worked out once per record per sync, not once per player: with 16
-# players around 500 records the per-player work held the tick about 100 ms each sync (load test 23 Nov 2026).
 # A plain structure's record (a road patch, a wall, a floor: a kind with no store, fire, crop, catch, trophy, raft, mine or smithy part, and no
 # water of its own) from its own fields only. The full sync works out every structure within NEAR_M of a player each second; in a town the
 # road patches and building pieces are most of them, and the full record calls a dozen lookups for each (scan thread, 29 Dec 2026: Lane A
@@ -13815,6 +13812,10 @@ func _sync_record(id: int, it: Dictionary) -> Array:
 	return [state, signature, _structures.get(str(st["kind"]), {}), null, -1, -1, {}, -1]
 
 
+# The part of a record's sync signature and row extras that is the same for every player (_sync_world_items): [state, signature, structure row,
+# resource bin box, store fill, bellows worker peer, crop extras, smithy look]. Worked out once per record per sync, not once per player: with 16
+# players around 500 records the per-player work held the tick about 100 ms each sync (load test 23 Nov 2026).
+# A new term on a structure's own field must be added to the plain path (_sync_record) and to test_sync_record_plain's shapes too.
 func _sync_record_full(id: int, it: Dictionary) -> Array:
 	var state: int = int(it["fire"]["state"]) if it.has("fire") else (int(it["tree"]["state"]) if it.has("tree") else (_struct_state(it) if it.has("struct") else (BOULDER_STATE if it.has("boulder") else 0)))
 	var signature: int = int(it["count"]) + 1000 * state + 100000 * int(it["number"]) + 1000000000 * int(round(it["pos"].y * 10.0))   # the height too: an item that comes down onto the ground after a dig is sent again
