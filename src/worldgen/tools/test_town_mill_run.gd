@@ -50,6 +50,9 @@ class FakeTown:
 	func _wagon_runs(_t: Dictionary) -> bool:
 		return wagon_ok
 
+	func was_dirty() -> bool:   # MillRun sets town._dirty; read here so the fake's field counts as used (warnings check)
+		return _dirty
+
 	func _place_in_yard(_t: Dictionary, w: String) -> void:
 		placed.append(w)
 

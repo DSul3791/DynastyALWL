@@ -57,6 +57,9 @@ class FakeItems:
 	func town_item_number(_item: String) -> int:
 		return 900
 
+	func town_item_id(num: int) -> String:   # the yard's goods piles by kind (server_town _pile_count; sawyers by need read the yard's lumber)
+		return "lumber" if num == 900 else ""
+
 	func crew_pile_goods(id: int, _at: Vector3, num: int, count: int, _town: String) -> int:
 		goods[num] = int(goods.get(num, 0)) + count
 		return id if id >= 0 else 77
