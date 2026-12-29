@@ -428,7 +428,7 @@ func _init() -> void:
 	Run.note_idle(town, t, ij)
 	check(bool(ij.get("parked", false)) and (ij["workers"] as Array).is_empty(), "5 days idle: it parks; the carter puts its order down")
 	check((ij.get("parked_by", []) as Array).has("wr_c"), "the carter is on the parked list")
-	var ij2: Dictionary = {"id": "wr_wagonR", "kind": "wagon", "name": "the wagon", "state": "working", "workers": ["wr_w2"], "after": [], "cargo": {}, "idle_since": clock - 6.0 * DAY}
+	var ij2: Dictionary = {"id": "wr_wagonR", "kind": "wagon", "name": "the wagon", "state": "working", "workers": ["wr_w2"], "after": [], "cargo": {}, "idle_since": town._day(clock) - 6}
 	t["jobs"].append(ij2)
 	Run.note_idle(town, t, ij2)
 	check((ij2.get("parked_by", []) as Array).has("wr_c") and (ij2.get("parked_by", []) as Array).has("wr_w2"), "parked by the relief driver: the carter is on the list too (review #3145)")
