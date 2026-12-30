@@ -3,7 +3,8 @@ extends SceneTree
 # The morning market's producer stall (food plan F4b; src/stream/town_market_food.gd): the goods the farmer takes (over his winter keep,
 # shortest shelf first, up to carry_kg), the price M a lot, the walk to a free built stall, stocking it, close at 13:00 (till to his purse,
 # food that spoils within spoil_h to the town, the rest back to his store), one stall a producer, days off. Real vitals.json, spoilage.json
-# and town.json market block; a fake town and item server.
+# and town.json market block; a fake town and item server. F4c: the day innkeeper buys his kitchen's lack at a stall in person, and the
+# inn's want list skips a food a stall offered today.
 #   godot --headless --path . --script res://src/worldgen/tools/test_town_market_food.gd
 
 const M := preload("res://src/stream/town_market_food.gd")
@@ -56,6 +57,9 @@ class FakeItems:
 	func _season_of(_at: Vector3) -> String:
 		return season
 
+	func town_fills(group: String) -> Array:
+		return [group]
+
 
 class FakeGrowth:
 	func spend_floor(_t: Dictionary, _days: int) -> int:
@@ -100,6 +104,24 @@ class FakeTown:
 
 	func _log(_t: Dictionary, text: String) -> void:
 		logs.append(text)
+
+	func _role_count(_t: Dictionary, role: String) -> int:
+		return 1 if role == "butcher" else 0
+
+	func _camp_has(_t: Dictionary, _item: String) -> int:
+		return 0
+
+	func _buy_reserve(_t: Dictionary) -> int:
+		return 0
+
+	func _v3(p: Vector2) -> Vector3:
+		return Vector3(p.x, 0.0, p.y)
+
+	func _via_road(_rec: Dictionary, _npc: Dictionary, goal: Vector3) -> Vector3:
+		return goal
+
+	func _goods_spot(y: Dictionary, _k: int) -> Vector3:
+		return Vector3(float(y["x"]), 0.0, float(y["z"]))
 
 
 func _init() -> void:
@@ -161,5 +183,44 @@ func _init() -> void:
 	town.clock = 102.0 * DAY + 7.5 * 3600.0
 	job["own"] = {"lettuce": 3}
 	check(not M.farm_busy(town, t, job, rec, 0) and not job.has("market"), "goods worth under min_w (3 copper): he stays at his field")
+	_test_inn(cfg)
 	print("test_town_market_food: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
+
+
+# F4c: the innkeeper's market buy and the want list.
+func _test_inn(cfg: Dictionary) -> void:
+	var town := FakeTown.new()
+	town.cfg = cfg
+	town.clock = 101.0 * DAY + 8.0 * 3600.0
+	var today: int = 101
+	var t: Dictionary = {"id": "tt", "x": 0.0, "z": 0.0, "founded_s": 0.0, "funds_copper": 1000, "inn": {"state": "built"}, "works": ["market_stall_1"],
+		"yard": {"x": 60.0, "z": 0.0, "dir": 0.0, "half_l": 10.0, "half_w": 6.0}, "market_stall_1": {"state": "build", "id": 50, "at": [40.0, -20.0], "spot": [11.0, 5.0]},
+		"market_offered": {"raw_meat": today}, "jobs": [{"id": "tt_farm0", "kind": "farm", "market": {"stall": 50, "w": "market_stall_1", "stocked": {"raw_meat": 10}, "day": today}}]}
+	town.items.stores[50] = {"raw_meat": 10}
+	town.items._items[50] = {"struct": {"kind": "sales_stall", "stall": {"prices": {"raw_meat": 4}, "till": 0}}}
+	var lack: Dictionary = preload("res://src/stream/town_inn_wants.gd").short(town, t)
+	check(int(lack.get("raw_meat", 0)) == 15 and int(lack.get("wild_carrot_roots", 0)) == 5, "the kitchen's lack: the butcher's rows (roast meat 10 batches, hunter's stew 5) want 15 raw meat, 5 wild carrots (%s)" % str(lack))
+	var keeper: Dictionary = {"id": "inn_1", "name": "Bran", "role": "innkeeper"}
+	var npc: Dictionary = {"pos": Vector3(100.0, 0.0, 100.0)}
+	var p: Dictionary = M.inn_plan(town, t, keeper, npc)
+	check(p.get("goal", Vector3.ZERO) == Vector3(11.0, 0.0, 5.0) and str(keeper.get("market_buy", {}).get("state", "")) == "go", "8:00: the innkeeper walks to the stall that holds raw meat (%s)" % str(p))
+	npc["pos"] = Vector3(11.5, 0.0, 5.0)
+	p = M.inn_plan(town, t, keeper, npc)
+	check(bool(p.get("work", false)) and int(town.items.stores[50].get("raw_meat", -1)) == 0 and int(keeper["market_buy"]["got"].get("raw_meat", 0)) == 10
+		and int(town.items._items[50]["struct"]["stall"]["till"]) == 40 and int(t["funds_copper"]) == 960 and int(t.get("inn_purse", 0)) == -40,
+		"at the stall: he buys the 10 raw meat at M (4 a lot) into the till, from the funds out of the inn purse (till %d, funds %d)" % [int(town.items._items[50]["struct"]["stall"]["till"]), int(t["funds_copper"])])
+	p = M.inn_plan(town, t, keeper, npc)
+	check(p.get("goal", Vector3.ZERO) == Vector3(60.0, 0.0, 0.0), "then he carries it to the yard's goods end (%s)" % str(p))
+	npc["pos"] = Vector3(60.0, 0.0, 0.5)
+	p = M.inn_plan(town, t, keeper, npc)
+	check(int(town.yard.get("3", 0)) == 10 and not keeper.has("market_buy"), "at the yard: the raw meat goes onto the piles (the larder)")
+	check(M.inn_plan(town, t, keeper, npc).is_empty(), "one market trip a day")
+	town.clock = 101.0 * DAY + 13.5 * 3600.0
+	var rows: Array = preload("res://src/stream/town_inn_wants.gd").rows(town, t)
+	var groups: Array = rows.map(func(r): return str(r["item"]))
+	check(not groups.has("raw_meat") and groups.has("wild_carrot_roots"), "13:30 want list: no raw meat (a stall offered it today: no buy at M to sell at R), wild carrots listed (%s)" % str(groups))
+	t["market_offered"] = {}
+	t.erase("inn_wants")
+	groups = preload("res://src/stream/town_inn_wants.gd").rows(town, t).map(func(r): return str(r["item"]))
+	check(groups.has("raw_meat"), "no stall offered it: raw meat is on the list (%s)" % str(groups))

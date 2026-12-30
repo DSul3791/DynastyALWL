@@ -8,7 +8,9 @@ extends RefCounted
 #   all goes; a keeping food only over the keep. Shortest shelf first, up to market.carry_kg in one trip (NPC same rules: he carries it).
 #   A day's goods worth under market.min_w copper (W) do not open a stall.
 # - Price: M = W x market.mult (1.1) a sale lot (items.json sell_lot), as a player's stall price. Buyers pay into the stall's till
-#   (server_stalls.gd): players now; the NPC buyers (innkeeper, temple) come in F4c.
+#   (server_stalls.gd): players, and the day innkeeper (inn_plan, F4c), who walks to the stalls after open and buys what his kitchen lacks
+#   (TownInnWants.short) at M, paid from the town funds above Tom's buy reserve out of the inn purse (as the want list, F2), carries it to
+#   the yard's goods end (the larder). A good a stall offered today is not on the want list (TownInnWants.offered). Temple buys: later.
 # - In person: he walks to the stall's stand spot (the order's work spot), stocks it there and stands at it till close.
 # - Close (13:00, or his next step on a later day): the till into his purse; food that spoils within market.spoil_h game hours (3 days) is sold
 #   to the town (TownTrades.town_sell: W for the need, trades.surplus_share over it; Dave 22 Dec 2026: they sell whatever they have to the
@@ -24,6 +26,7 @@ const TownTrades := preload("res://src/stream/town_trades.gd")
 const TownReserve := preload("res://src/stream/town_reserve.gd")
 const TownWeek := preload("res://src/stream/town_week.gd")
 const TradePrices := preload("res://src/shared/trade_prices.gd")
+const TownInnWants := preload("res://src/stream/town_inn_wants.gd")
 
 const DAY_S := 86400.0
 
@@ -211,6 +214,9 @@ static func _stock(town, t: Dictionary, job: Dictionary, rec: Dictionary) -> voi
 
 		stocked[item] = put
 		data["prices"][str(item)] = lot_price(town, str(item))
+		var seen: Dictionary = t.get("market_offered", {})
+		seen[str(item)] = town._day(town._now())   # the inn's want list skips it today (F4c)
+		t["market_offered"] = seen
 		said.append("%d %s" % [put, str(item)])
 
 	job["own"] = own
@@ -278,3 +284,143 @@ static func close(town, t: Dictionary, job: Dictionary, rec: Dictionary) -> void
 		town._log(t, "%s closed the market stall: sold %d copper%s%s; purse %d copper" % [str(rec.get("name", "the farmer")), till,
 			"; %d copper of fresh food to the town" % to_town if to_town > 0 else "", "; %s back to his store" % ", ".join(back) if not back.is_empty() else "",
 			int(rec.get("purse", 0))])
+
+
+# The day innkeeper's market buy (F4c), in his shift before his shelf restock (TownInnkeeper._innkeeper_plan). Once a day while the market is
+# open: the first held stall with goods his kitchen lacks. He walks to it, buys up to the lack and market.carry_kg at M a lot (the coin into
+# the stall's till, from the funds above Tom's buy reserve, out of the inn purse), walks to the yard's goods end and puts it on the piles.
+# rec.market_buy: {"state": "go"|"back", "stall", "w", "got": {item: n}, "day"}. {} when he has nothing to do here.
+static func inn_plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
+	if town.items == null or _c(town).is_empty() or not TownInnWants.on(town, t) or not t.get("yard", {}).has("half_l"):
+		return {}
+
+	var now: float = town._now()
+	var day: int = town._day(now)
+	var b: Dictionary = rec.get("market_buy", {})
+
+	if b.is_empty():
+		if not open_at(town, now) or int(rec.get("market_buy_day", -1)) == day:
+			return {}
+
+		rec["market_buy_day"] = day
+		var row: Array = _inn_stall(town, t, TownInnWants.short(town, t))
+		town._dirty = true
+
+		if row.is_empty():
+			return {}
+
+		b = {"state": "go", "stall": int(row[1]), "w": str(row[0]), "got": {}, "day": day}
+		rec["market_buy"] = b
+
+	if int(b.get("day", -1)) != day:
+		_inn_drop(town, t, rec, b)   # a new day: what he carries goes onto the piles (shortcut: no walk), the trip ends
+		return {}
+
+	var reach: float = float(town.cfg.get("tools", {}).get("store_reach_m", 3.0)) - 0.5
+
+	if str(b["state"]) == "go":
+		var sp: Array = t.get(str(b["w"]), {}).get("spot", [])
+
+		if sp.size() < 2 or not open_at(town, now):
+			b["state"] = "back"   # the stall is gone, or the market closed on his way
+			town._dirty = true
+			return {}
+
+		var at: Vector3 = town._v3(Vector2(float(sp[0]), float(sp[1])))
+
+		if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > reach:
+			return {"goal": town._via_road(rec, npc, at), "mps": 1.6}
+
+		_inn_buy(town, t, rec, b)
+		return {"work": true, "face": at}
+
+	var goods: Vector3 = town._goods_spot(t["yard"], 0)
+
+	if Vector2(goods.x - npc["pos"].x, goods.z - npc["pos"].z).length() > reach:
+		return {"goal": town._via_road(rec, npc, goods), "mps": 1.6}
+
+	_inn_drop(town, t, rec, b)
+	return {"work": true, "face": goods}
+
+
+# The first held, stocked stall that holds a good of a group in `lack`: [works key, world id], [] none.
+static func _inn_stall(town, t: Dictionary, lack: Dictionary) -> Array:
+	if lack.is_empty():
+		return []
+
+	for job in t.get("jobs", []):
+		var m: Dictionary = job.get("market", {})
+
+		if not m.has("stocked"):
+			continue
+
+		for group in lack:
+			for id in town.items.town_fills(str(group)):
+				if town.items.crew_store_count(int(m["stall"]), str(id)) > 0:
+					return [str(m["w"]), int(m["stall"])]
+
+	return []
+
+
+# At the stall: he buys what the kitchen lacks, up to carry_kg, at M a lot (whole lots' share, as a player's buy).
+static func _inn_buy(town, t: Dictionary, rec: Dictionary, b: Dictionary) -> void:
+	var id: int = int(b["stall"])
+	var data: Dictionary = _stall_data(town, id)
+	var lack: Dictionary = TownInnWants.short(town, t)
+	var avail: int = int(t.get("funds_copper", 0)) - town._buy_reserve(t)
+	var kg: float = 0.0
+	var most_kg: float = float(_c(town).get("carry_kg", 40.0))
+	var got: Dictionary = b["got"]
+	var paid: int = 0
+	var said: Array = []
+
+	for group in lack:
+		var left: int = int(lack[group])
+
+		for item in town.items.town_fills(str(group)):
+			var each_kg: float = maxf(float(town.items.crew_item_kg(str(item))), 0.001)
+			var n: int = mini(mini(left, maxi(town.items.crew_store_count(id, str(item)), 0)), floori((most_kg - kg) / each_kg))
+			var entry: Dictionary = town.items.table.entry(str(item))
+			var lot: int = TradePrices.shelf_lot(entry)
+			var price: int = int(data["prices"].get(str(item), lot_price(town, str(item))))
+
+			while n > 0 and TradePrices.total_to_pay(price, lot, n) > avail - paid:
+				n -= 1   # only what the funds still pay
+
+			var cost: int = TradePrices.total_to_pay(price, lot, n) if n > 0 else 0
+			var took: int = town.items.crew_store_take(id, str(item), n) if n > 0 else 0
+
+			if took <= 0:
+				continue
+
+			cost = TradePrices.total_to_pay(price, lot, took)
+			paid += cost
+			left -= took
+			kg += float(took) * each_kg
+			got[str(item)] = int(got.get(str(item), 0)) + took
+			said.append("%d %s" % [took, str(item)])
+
+			if left <= 0:
+				break
+
+	if paid > 0:
+		data["till"] = int(data.get("till", 0)) + paid
+		t["funds_copper"] = int(t.get("funds_copper", 0)) - paid
+		t["inn_purse"] = int(t.get("inn_purse", 0)) - paid
+		town._book(t, "buy", "market food", 1, "the market", -paid)
+
+		if "_dirty" in town.items:
+			town.items._dirty = true
+
+	b["state"] = "back"
+	town._dirty = true
+	town._log(t, "%s bought %s at the market for %d copper" % [str(rec.get("name", "the innkeeper")), ", ".join(said) if not said.is_empty() else "nothing", paid])
+
+
+# At the yard's goods end: what he bought onto the piles (the larder); the trip ends.
+static func _inn_drop(town, t: Dictionary, rec: Dictionary, b: Dictionary) -> void:
+	for item in b.get("got", {}):
+		town._yard_goods(t, str(town.items.town_item_number(str(item))), int(b["got"][item]))
+
+	rec.erase("market_buy")
+	town._dirty = true

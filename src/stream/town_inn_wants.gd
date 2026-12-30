@@ -2,7 +2,8 @@ extends RefCounted
 # The inn's want list and purse (food plan slice F2, /mnt/project-files/design/FOOD_SYSTEM_PLAN.md 3.6; Dave approved the plan 29 Dec 2026).
 # - The list: once a day, at inn_wants.write_h, the innkeeper writes what his kitchen rows lack for a day: for each inn row (inn_staff.rows)
 #   whose trade the town staffs, needs x the batches that fill its shelf once (shop.stock_rules high mark / gives), less the larder's stock.
-#   One row a need group ("fruit", "perch"), any member of it fills it. Before the market (slice F4) the list holds what the larder lacked.
+#   One row a need group ("fruit", "perch"), any member of it fills it. A group a town market stall offered today is not listed, and an open
+#   row of it drops that day (F4c: no buy at a stall at M to sell back at R). The day innkeeper buys at the stalls first (TownMarketFood).
 # - A row stays open keep_days game days from its writing, or until filled. It can be filled in parts; each bringer is paid for his part at the door.
 # - Pay: R (W x trades.markup) for the whole hand-in, rounded down once (a berry is 4 copper a lot of 250), from the funds above Tom's buy
 #   reserve, out of the inn purse. Nothing is taken for less than a copper.
@@ -46,7 +47,7 @@ static func rows(town, t: Dictionary) -> Array:
 	var now: float = town._now()
 	var today: int = town._day(now)
 	var keep_s: float = float(_c(town).get("keep_days", 2)) * 86400.0
-	book["rows"] = (book.get("rows", []) as Array).filter(func(r): return now - float(r.get("at", now)) < keep_s and int(r.get("left", 0)) > 0)
+	book["rows"] = (book.get("rows", []) as Array).filter(func(r): return now - float(r.get("at", now)) < keep_s and int(r.get("left", 0)) > 0 and not offered(town, t, str(r.get("item", ""))))   # a stall's good today: off the list (F4c)
 
 	if int(book.get("day", -1)) != today and fposmod(now, 86400.0) >= float(_c(town).get("write_h", 13.0)) * 3600.0:
 		_write(town, t, book, today, now)
@@ -54,7 +55,8 @@ static func rows(town, t: Dictionary) -> Array:
 	return book["rows"]
 
 
-static func _write(town, t: Dictionary, book: Dictionary, today: int, now: float) -> void:
+# What the staffed kitchen rows want for a day, by need group, in row order: [order, {group: items}] (the larder not taken off).
+static func wants(town, t: Dictionary) -> Array:
 	var ic: Dictionary = town.cfg.get("inn_staff", {})
 	var rules: Dictionary = ic.get("shop", {}).get("stock_rules", {})
 	var want: Dictionary = {}   # need group -> items for a day
@@ -74,13 +76,46 @@ static func _write(town, t: Dictionary, book: Dictionary, today: int, now: float
 
 			want[str(need[0])] = int(want.get(str(need[0]), 0)) + int(need[1]) * batches
 
+	return [order, want]
+
+
+# What the kitchen still lacks for a day: {group: items}, the larder's stock taken off (the innkeeper's market buy, food plan F4c).
+static func short(town, t: Dictionary) -> Dictionary:
+	var w: Array = wants(town, t)
+	var out: Dictionary = {}
+
+	for group in w[0]:
+		var n: int = int(w[1][group]) - _larder(town, t, group)
+
+		if n > 0:
+			out[group] = n
+
+	return out
+
+
+# True when a town market stall offered a good of `group` today (TownMarketFood: t.market_offered): the list does not take it then, so a
+# good bought at a stall at M is not sold to the kitchen at R the same day (food plan 3.6, F4c).
+static func offered(town, t: Dictionary, group: String) -> bool:
+	var today: int = town._day(town._now())
+	var seen: Dictionary = t.get("market_offered", {})
+
+	for id in town.items.town_fills(group):
+		if int(seen.get(str(id), -1)) == today:
+			return true
+
+	return false
+
+
+static func _write(town, t: Dictionary, book: Dictionary, today: int, now: float) -> void:
+	var w: Array = wants(town, t)
+	var want: Dictionary = w[1]
 	var open: Array = (book["rows"] as Array).map(func(r): return str(r["item"]))
 	var first: String = ""
 
-	for group in order:
+	for group in w[0]:
 		var n: int = int(want[group]) - _larder(town, t, group)
 
-		if n <= 0 or open.has(group):
+		if n <= 0 or open.has(group) or offered(town, t, group):
 			continue
 
 		book["rows"].append({"item": group, "n": n, "left": n, "day": today, "at": now})

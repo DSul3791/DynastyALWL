@@ -1,6 +1,7 @@
 extends RefCounted
 
 const TownRestock := preload("res://src/stream/town_restock.gd")
+const TownMarketFood := preload("res://src/stream/town_market_food.gd")
 
 # The innkeeper's instruction set (Dave 25 Dec 2026, R-NPC-JOB-SETS: one set a job title, never combined): his place at the counter
 # and his cooking (the fire's fuel, the larder batches). Static functions; `town` is the ServerTown node. Moved out of server_town.gd
@@ -31,6 +32,11 @@ static func _innkeeper_plan(town, rec: Dictionary, npc: Dictionary) -> Dictionar
 
 	if not cooking.is_empty():
 		return cooking
+
+	var market: Dictionary = TownMarketFood.inn_plan(town, t, rec, npc)   # the morning market: his kitchen's lack bought at the stalls, in person (food plan F4c)
+
+	if not market.is_empty():
+		return market
 
 	var stocking: Dictionary = TownRestock.plan(town, t, rec, npc, counter)   # the shelf's rows the town does not cook: from the yard, or bought outside, in person
 
