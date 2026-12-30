@@ -20093,6 +20093,20 @@ func _plant_sapling(peer: int, item_id: String, spot: Vector3) -> void:
 	if flora_changed.is_valid():
 		flora_changed.call(home)
 
+	# Transplant shock (TODO W3, coordinator's pick 30 Dec 2026): a moved bush that bears berries bears from the next season, so picking,
+	# digging up and replanting one never gives a second crop in a season. It stands bare until the season changes, as a picked bush does.
+	var home_key: String = "%d,%d" % [home.x, home.y]
+
+	if tree_species == "" and not GatherRules.harvest_row(_drops, str(entry.get("name", ""))).is_empty():
+		if not _stripped.has(home_key):
+			_stripped[home_key] = {}
+
+		_stripped[home_key][new_id] = _stamp_at(_chunk_middle(home_key))
+		_say(peer, "A moved bush needs time to settle: it bears from next season.")
+
+		if strip_plant.is_valid():
+			strip_plant.call(home, new_id)   # the players near it see it bare
+
 
 # The tree species whose seed `item_id` is (drops.json trunk.felled_seeds by_species: each tree's own "<Tree> seed" item), "" for none. The
 # first species listed for an item wins (each seed is one species' today).
