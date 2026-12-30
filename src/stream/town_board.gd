@@ -231,6 +231,9 @@ func effect(peer: int, npc_id: String, what: String) -> String:
 	if what == "crew":
 		return _crew(peer, t, npc_id)
 
+	if what.begins_with("inn_") and str(rec.get("role", "")) == "innkeeper":
+		return preload("res://src/stream/town_inn_wants.gd").effect(town, peer, t, what)   # the inn want list (food plan F2)
+
 	if what.begins_with("yard_") and str(rec.get("role", "")) == "manager":
 		return yard_buy.effect(peer, t, what)
 
