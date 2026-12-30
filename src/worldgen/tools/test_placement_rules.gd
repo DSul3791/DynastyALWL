@@ -210,6 +210,9 @@ func _init() -> void:
 	check(bool(on_roof[2]) and on_roof[0].is_equal_approx(Vector3(49.0, 16.0, 49.0)), "a ceiling snaps beside a roof panel's high edge, at its top (QA #227, %s)" % str(on_roof))
 	var under_roof: Array = Rules.snap(cfg, "floor_section_kit", Vector3(49.1, 15.9, 51.1), 0, roofed)
 	check(not (bool(under_roof[2]) and is_equal_approx(under_roof[0].y, 16.0)), "never under the panel, at its top's height (%s)" % str(under_roof))
+	var porch: Array = [{"pos": Vector3(50.0, 10.0, 50.0), "state": 25, "yaw": 0.0}, {"pos": Vector3(49.0, 12.7, 49.0), "state": 23, "yaw": 0.0}, {"pos": Vector3(49.0, 11.82, 47.0), "state": int(cfg["structures"]["thatch_roof"]["state"]), "yaw": 180.0}]
+	var on_porch: Array = Rules.snap(cfg, "floor_section_kit", Vector3(49.1, 12.82, 48.9), 0, porch)
+	check(not (bool(on_porch[2]) and is_equal_approx(on_porch[0].y, 12.82) and is_equal_approx(on_porch[0].x, 49.0) and is_equal_approx(on_porch[0].z, 49.0)), "a panel hung from a ceiling's edge offers no second ceiling on that ceiling (%s)" % str(on_porch))
 	var too_far: Array = Rules.snap(cfg, "floor_section_kit", Vector3(59.2, 12.0, 49.3), 0, hall)
 	check(not bool(too_far[2]), "past 3 ceilings from the foundation it does not (%s)" % str(too_far))
 	# Stairs on a foundation turn square with it and sit on its half-metre grid, inside its edge (QA #129).
