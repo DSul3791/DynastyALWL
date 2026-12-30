@@ -613,7 +613,7 @@ func _ledger_buildings(t: Dictionary) -> Array:
 
 			if homes.has(w):
 				status = "mortgaged" if int(homes[w].get("owed", 0)) > 0 else "owned"
-			elif w == "farmhouse" and (t.get("staff", []) as Array).any(func(id): return int(staff.get(str(id), {}).get("ledger_extra", {}).get("lease_left", 0)) > 0):
+			elif w.begins_with("farmhouse") and (t.get("staff", []) as Array).any(func(id): return int(staff.get(str(id), {}).get("ledger_extra", {}).get("lease_left", 0)) > 0):
 				status = "leased"
 
 		rows.append([str(job.get("name", job.get("id", ""))), status, all - left, all])

@@ -210,6 +210,10 @@ func _init() -> void:
 	check(int(t.get("root_cellar_2", {}).get("id", 0)) == 77 and str(t["jobs"].back()["id"]) == "tt_root_cellar_2_build" and str(t["jobs"].back()["works"]) == "root_cellar_2",
 		"the farmhouse stands: its root cellar is laid by it (%s)" % str(t["jobs"].back()))
 	check(int(town.staff["f2"]["ledger_extra"]["lease_left"]) == 750 and int(town.staff["f"]["ledger_extra"]["lease_left"]) == 500, "the farmhouse's 150 copper go onto the second farmer's lease, not the first's")
+	t["root_cellar_2"] = {"state": "site"}   # its site was taken down
+	var nj: int = t["jobs"].size()
+	TownFarmer._farmstead_more(town, t, town.cfg["farm"], 1)
+	check(t["jobs"].size() == nj + 1 and str(t["root_cellar_2"].get("state", "")) == "build", "a taken-down cellar site is laid again")
 	t["works"].append("root_cellar_2")
 	check(TownFarmer._cellar_of(town, t, {"farm": 1}) == 40 * 55 and TownFarmer._cellar_of(town, t, {"farm": 0}) == 0, "each farm counts its own root cellar")
 	print("test_town_farm_more: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
