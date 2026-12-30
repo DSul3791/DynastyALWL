@@ -2,13 +2,15 @@ extends SceneTree
 
 # E on a replanted bush (Dave play-test 30 Dec 2026: a raspberry bush dug up with a pickaxe and planted again showed berries and "press E";
 # the gather sound played and nothing came). terrain_server _pick_flora reads a planted bush from the planted list; a bush planted in a
-# freed slot (the same id as an old plant) is not held back by the old plant's marks. A moved berry bush bears from the next season (TODO W3).
+# freed slot (the same id as an old plant) is not held back by the old plant's marks. A bush picked bare, dug up and planted again stays bare
+# until the season changes (TODO W3).
 #   godot --headless --path . --script res://src/worldgen/tools/test_replanted_bush_pick.gd
 
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const PlacerScript := preload("res://src/worldgen/runtime/flora_placer.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
+const HeldTool := preload("res://src/worldgen/tools/held_tool.gd")
 
 var failures: int = 0
 
@@ -39,6 +41,8 @@ func _init() -> void:
 	items.season_stamp = func(): return stamp[0]
 	var shown_bare: Array = []
 	items.strip_plant = func(_chunk, id): shown_bare.append(id)
+	items.shrub_info = func(chunk, id) -> Dictionary: return items.dynamic_shrub_info(chunk, id)   # the pickaxe digs up planted bushes
+	items.cut_tree = func(chunk, id) -> bool: return items.remove_dynamic(chunk, id)
 	items.setup(ItemTableScript.load_default(), dir)
 	items.peer_connected_hello(1, "replanted-bush-key-01")
 	items.report_position(1, Vector3(10.0, 10.0, 10.0))
@@ -57,51 +61,62 @@ func _init() -> void:
 	host.items = items
 	host.net = net
 
-	# A raspberry bush planted from the pack stands bare this season (transplant shock, TODO W3); next season E picks its berries, and it stays, bare.
+	# A raspberry bush planted from the pack (Dave's play-test): E picks its berries, and it stays, bare.
 	var raspberries: int = items.table.number_of("raspberries")
 	var rasp_id: int = _plant(items, inv, "raspberry_bush", Vector3(11.0, 10.0, 12.0))
 	var home: Vector2i = Vector2i(0, 0)
 	check(rasp_id >= 0 and not items.dynamic_shrub_info(home, rasp_id).is_empty(), "the raspberry bush is planted (id %d)" % rasp_id)
-	check(said.has("A moved bush needs time to settle: it bears from next season.") and shown_bare.has(rasp_id), "the player is told it bears from next season, and the players near see it bare (%s)" % str(shown_bare))
+	check(not shown_bare.has(rasp_id), "a bush dug up unpicked bears at once")
 	var before: int = inv.count_of(raspberries)
 	items._last_gather.clear()
-	check(not host._pick_flora(1, home, rasp_id) and inv.count_of(raspberries) == before, "the season it is planted, E gives nothing")
-	stamp[0] = 1
-	items._last_gather.clear()
-	check(host._pick_flora(1, home, rasp_id), "next season E on the planted raspberry bush picks it")
+	check(host._pick_flora(1, home, rasp_id), "E on the planted raspberry bush picks it")
 	check(inv.count_of(raspberries) > before, "and gives raspberries (%d)" % (inv.count_of(raspberries) - before))
 	check(net.stripped.has(rasp_id) and not items.dynamic_shrub_info(home, rasp_id).is_empty(), "the bush stays, bare (stripped %s)" % str(net.stripped))
 	items._last_gather.clear()
 	before = inv.count_of(raspberries)
 	check(not host._pick_flora(1, home, rasp_id) and inv.count_of(raspberries) == before, "a second pick this season gives nothing")
 
-	# Picked, dug up and planted again: no second crop this season. The new bush takes a new id (a client keeps the old id bare).
-	check(items.remove_dynamic(home, rasp_id), "the bare bush is taken away")
-	var again: int = _plant(items, inv, "raspberry_bush", Vector3(11.0, 10.0, 12.0))
+	# Transplant shock (TODO W3): the bare bush dug up and planted again gives no second crop this season. The new bush takes a new id (a client
+	# keeps the old id bare).
+	var bush: int = items.table.number_of("raspberry_bush")
+	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("stone_pickaxe"), 0, 1, Vector3.ZERO)
+	_dig(items, rasp_id)
+	check(items.dynamic_shrub_info(home, rasp_id).is_empty() and inv.count_of(bush) == 1, "the pickaxe digs the bare bush up whole (%d in the pack)" % inv.count_of(bush))
+	var again: int = _plant_from_pack(items, inv, "raspberry_bush", Vector3(11.0, 10.0, 12.0))
 	check(again >= 0 and again != rasp_id, "the new bush does not take the freed slot while the server runs (id %d, was %d)" % [again, rasp_id])
+	check(shown_bare.has(again) and said.has("That bush was picked this season: no crop from it until the next."), "planted again it is bare, and the player is told why")
 	items._last_gather.clear()
 	before = inv.count_of(raspberries)
-	check(not host._pick_flora(1, home, again) and inv.count_of(raspberries) == before, "a replanted bush gives no second crop this season")
-	stamp[0] = 2
+	check(not host._pick_flora(1, home, again) and inv.count_of(raspberries) == before, "a picked bush replanted gives no second crop this season")
+	stamp[0] = 1
 	items._last_gather.clear()
-	check(host._pick_flora(1, home, again) and inv.count_of(raspberries) > before, "next season the new bush gives raspberries")
+	check(host._pick_flora(1, home, again) and inv.count_of(raspberries) > before, "next season the replanted bush gives raspberries")
+
+	# Picked last season, dug up and planted this season: it bears at once.
+	stamp[0] = 2
+	_dig(items, again)
+	var moved: int = _plant_from_pack(items, inv, "raspberry_bush", Vector3(11.0, 10.0, 12.0))
+	items._last_gather.clear()
+	before = inv.count_of(raspberries)
+	check(moved >= 0 and not shown_bare.has(moved) and host._pick_flora(1, home, moved) and inv.count_of(raspberries) > before, "a bush picked last season, moved this season, bears at once")
 
 	# After a restart the freed slot is free again: a bush planted in it is not held back by the old plant's pick (3 game days).
 	items._picked["0,0,%d" % rasp_id] = 5000000.0
-	check(items.remove_dynamic(home, again), "the second bush is taken away")
+	items._stripped["0,0"][rasp_id] = 2
+	check(items.remove_dynamic(home, moved), "the moved bush is taken away")
 	items._freed_slots.clear()
 	var third: int = _plant(items, inv, "raspberry_bush", Vector3(11.0, 10.0, 12.0))
 	check(third == rasp_id, "after a restart the new bush takes the first freed slot (id %d, was %d)" % [third, rasp_id])
-	stamp[0] = 3
 	items._last_gather.clear()
 	before = inv.count_of(raspberries)
-	check(host._pick_flora(1, home, third) and inv.count_of(raspberries) > before, "next season a bush in a slot picked before gives raspberries")
+	check(host._pick_flora(1, home, third) and inv.count_of(raspberries) > before, "a bush in a slot picked bare before gives raspberries at once")
 
 	# A bush with no berries (gorse): E picks it whole, and it goes from the planted list.
 	var gorse_id: int = _plant(items, inv, "gorse_bush", Vector3(8.0, 10.0, 12.0))
 	check(gorse_id >= 0, "the gorse bush is planted (id %d)" % gorse_id)
 	items._last_gather.clear()
 	var gave: bool = host._pick_flora(1, home, gorse_id)
+	check(not shown_bare.has(gorse_id), "a bush with no crop is never marked bare")
 	check(gave and items.dynamic_shrub_info(home, gorse_id).is_empty() and net.cut.has(gorse_id), "E picks the gorse bush, and it goes from the planted list (gave %s, cut %s)" % [str(gave), str(net.cut)])
 
 	# A wild id that is not in the chunk and not planted: nothing.
@@ -111,6 +126,26 @@ func _init() -> void:
 	host.free()
 	print("replanted bush pick: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+# Digs planted bush `id` up with the pickaxe (two blows).
+func _dig(items, id: int) -> void:
+	for _blow in 2:
+		items._last_hit.clear()
+		items.action(1, Net.ACT_HIT_SHRUB, id, 0, 0, Vector3(float(HeldTool.slot_of(items, "pick") + 1), 0.0, 0.0))
+
+
+# Plants one `item_id` from the pack at `spot`; returns the planted id, or -1.
+func _plant_from_pack(items, inv, item_id: String, spot: Vector3) -> int:
+	var number: int = items.table.number_of(item_id)
+	var count: int = items._saplings.size()
+	items.action(1, Net.ACT_PLANT_BUSH, inv.numbers.find(number), 0, 0, spot)
+
+	if items._saplings.size() != count + 1:
+		return -1
+
+	var planted: Dictionary = items._saplings[-1]
+	return (int(planted["species"]) << 16) | (0xFFFF - int(planted["slot"]))
 
 
 # Plants one `item_id` (given first) at `spot`; returns the planted id, or -1.

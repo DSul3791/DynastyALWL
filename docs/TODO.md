@@ -77,7 +77,7 @@ Farming goals are in dev (#2572). QA #136 (which plants give food) is in dev (#2
 G2. **Grain and bush goals.** Done 22 Dec 2026: "Thresh grain" and "Build a Hand mill" teach the grain loop (R-FARM-GRAIN-LOOP); "Move a bush to your camp" teaches the pickaxe dig and replant. Not yet played.
 W1. **Irrigation pipes to sprinklers (later idea).** Dave 29 Dec 2026 (QA #223): "a bucket is not the efficient way to water a garden. this should not change. eventually we want to be able to run irrigation or plumbing pipes to sprinklers to water gardens. mostly the rain handles it though." The bucket stays as it is. Not started.
 W2. **Season icon on screen (later idea).** QA #222 (DungeonMaster): a small icon that shows the season. Dave 29 Dec 2026: "season icon later". Not started.
-W3. **Transplant shock.** A berry bush picked bare, dug up and replanted gave a full crop again at once (found in review of Dave's 30 Dec 2026 replanted-raspberry fix, PR #3162). Coordinator's pick: a moved bush that bears a harvest bears from the next season, a natural limit. Built 30 Dec 2026 (server_items _plant_sapling). Not yet played.
+W3. **Transplant shock.** A berry bush picked bare, dug up and replanted gave a full crop again at once (found in review of Dave's 30 Dec 2026 replanted-raspberry fix, PR #3162). Coordinator's pick: a natural limit. Built 30 Dec 2026: a bush picked bare this season, dug up and planted again, stays bare until the season changes; a bush dug up unpicked bears as before. Not yet played.
 
 ### Logging
 Logging goals are in dev (#2572 and #2582: shoulder carry, log pile, Stone - Workbench, Sawmill).

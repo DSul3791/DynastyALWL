@@ -649,6 +649,7 @@ var rot_scanned: int = 0              # felled records looked at in the last rot
 var rot_removed: int = 0              # and how many rotted away in it
 var _saplings: Array = []           # {slot, chunk [cx, cz], species (flora id), pos, planted_at}
 var _freed_slots: Dictionary = {}     # "cx,cz" -> {slot: true}: planted slots emptied since the server started; not given to a planted bush or seed again while it runs (wild regrowth, _maybe_sapling, may still take one: rare, a stump rots in 168 game days) (a client keeps a removed id's bare mark and hides its chunk rows for a minute)
+var _dug_bare: Dictionary = {}        # peer -> {"<species>_bush": count}: bushes that peer dug up bare this season (picked); each one planted again stays bare until the season changes (memory only)
 var _flora_by_id: Dictionary = {}
 var _mined: Dictionary = {}         # Vector2i patch -> {taken blows, since msec, part: the stone fraction carried between blows}
 var _taken: Dictionary = {}         # scatter key int -> true: loose items already picked up (stay gone)
@@ -19967,6 +19968,15 @@ func _hit_shrub(peer: int, inv, flora_id: int, chunk: Vector2i, held_slot: int) 
 
 	if pick:
 		give(peer, table.number_of(dug_id), 1)
+		var home_key: String = "%d,%d" % [int(floor(spot.x / FLORA_CHUNK_M)), int(floor(spot.z / FLORA_CHUNK_M))]
+
+		if int((_stripped.get(home_key, {}) as Dictionary).get(flora_id, -1)) == _stamp_at(_chunk_middle(home_key)):
+			if not _dug_bare.has(peer):
+				_dug_bare[peer] = {}
+
+			var bare_digs: Dictionary = _dug_bare[peer]
+			bare_digs[dug_id] = int(bare_digs.get(dug_id, 0)) + 1   # a bush picked bare this season: planted again, it stays bare (transplant shock, TODO W3)
+
 		return
 
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -20093,16 +20103,19 @@ func _plant_sapling(peer: int, item_id: String, spot: Vector3) -> void:
 	if flora_changed.is_valid():
 		flora_changed.call(home)
 
-	# Transplant shock (TODO W3, coordinator's pick 30 Dec 2026): a moved bush that bears berries bears from the next season, so picking,
-	# digging up and replanting one never gives a second crop in a season. It stands bare until the season changes, as a picked bush does.
+	# Transplant shock (TODO W3, coordinator's pick 30 Dec 2026): a bush picked bare this season, dug up and planted again, stays bare until the
+	# season changes, so it never gives a second crop in a season. A bush dug up unpicked bears as before (R-CORE-NO-GATEKEEPING).
 	var home_key: String = "%d,%d" % [home.x, home.y]
+	var bare_digs: Dictionary = _dug_bare.get(peer, {})
 
-	if tree_species == "" and not GatherRules.harvest_row(_drops, str(entry.get("name", ""))).is_empty():
+	if tree_species == "" and int(bare_digs.get(item_id, 0)) > 0:
+		bare_digs[item_id] = int(bare_digs[item_id]) - 1
+
 		if not _stripped.has(home_key):
 			_stripped[home_key] = {}
 
 		_stripped[home_key][new_id] = _stamp_at(_chunk_middle(home_key))
-		_say(peer, "A moved bush needs time to settle: it bears from next season.")
+		_say(peer, "That bush was picked this season: no crop from it until the next.")
 
 		if strip_plant.is_valid():
 			strip_plant.call(home, new_id)   # the players near it see it bare
