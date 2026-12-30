@@ -95,7 +95,7 @@ func _init() -> void:
 	# 4. The plan answer: the hauler at the sleigh's pace, not the commute gait.
 	var out: Dictionary = {"goal": Vector3(200, 0, 0), "mps": 1.6}
 	Logistics.commute(town, hauler, npc, out)
-	check(is_equal_approx(float(out["mps"]), 2.6) and is_equal_approx(float(cart.get("pace", 0.0)), 2.6), "out to the piles with the empty sleigh: 2.6 m/s, not 3.2 (%s)" % str(out))
+	check(is_equal_approx(float(out["mps"]), 2.6), "out to the piles with the empty sleigh: 2.6 m/s, not 3.2 (%s)" % str(out))
 	cart["load"] = {"30": 7}
 	fake.ground = "grass"
 	out = {"goal": Vector3(0, 0, 0), "mps": 1.6}
@@ -112,6 +112,8 @@ func _init() -> void:
 	cart["state"] = "working"
 	out = {"work": true}
 	check(not Run.drag(town, hauler, npc, out) and not out.has("mps"), "at the piles (no walk): no change")
+	out = {"goal": Vector3(5, 0, 0), "mps": 1.1}
+	check(not Run.drag(town, hauler, npc, out) and is_equal_approx(float(out["mps"]), 1.1), "a short move at the pile (1.1 m/s, not the work walk): no change")
 
 	# 5. L3b: haul hands follow the roadside piles.
 	town.cfg["work_hours"] = [7, 18]
@@ -179,11 +181,21 @@ func _init() -> void:
 	t["jobs"].append(c2)
 	check(Run.cap(town, t, cart) == 12 and bool(cart.get("donkey", false)), "a hauler with an empty sleigh: the free donkey sleigh, 12 logs a trip")
 	check(Run.cap(town, t, c2) == 7 and not c2.has("donkey"), "the donkey sleigh held: the next hauler takes a log sleigh (7)")
+	cart["workers"] = []
+	c2["load"] = {}
+	check(Run.cap(town, t, c2) == 12 and bool(c2.get("donkey", false)), "shift end: the donkey hauler's order put down empty; next day the other hauler takes the donkey sleigh")
+	cart["workers"] = ["sr_h"]
+	check(Run.cap(town, t, cart) == 7 and not cart.has("donkey"), "the first order taken again, empty: its old flag is decided again, a log sleigh (no second hauler on one donkey)")
+	c2["load"] = {"30": 5}
+	c2["workers"] = []
+	check(Run.cap(town, t, cart) == 7, "an unheld order with logs still on the donkey sleigh keeps it")
+	c2["load"] = {}
+	c2["workers"] = ["sr_m"]
 	var dj: Dictionary = {"donkey": true, "load": {"30": 12}}
 	check(is_equal_approx(Run.pace(town, hauler, dj), 2.6 * (1.0 - 0.4 * 216.0 / 260.0)), "12 logs (216 of 260 kg) on the donkey sleigh: 2.6 x (1 - 0.4 x 0.83) = 1.74 m/s")
 	check(Run.pace(town, hauler, dj, 0.3) > Run.pace(town, hauler, {"load": {"30": 7}}, 0.3), "uphill the donkey (BEAST_POWER 1.5) pulls more than the hauler")
 	t["jobs"].erase(c2)
-	t["haul_behind"] = []
+	t["haul_behind"] = [float(town._day(clock) + 1)]
 	t["funds_copper"] = 400
 	clock += 86400.0
 	Run.want(town, t)

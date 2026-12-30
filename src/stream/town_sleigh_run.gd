@@ -82,13 +82,8 @@ static func held(town, rec: Dictionary) -> Dictionary:
 	if str(rec.get("role", "")) != "worker":
 		return {}
 
-	var id: String = str(rec.get("id", ""))
-
-	for job in town.town_of(str(rec.get("town", ""))).get("jobs", []):
-		if str(job.get("kind", "")) == "cart" and str(job.get("state", "")) != "done" and (job.get("workers", []) as Array).has(id):
-			return job
-
-	return {}
+	var job: Dictionary = town.order_of(rec)   # the town's holder memo (ServerTown.order_of)
+	return job if str(job.get("kind", "")) == "cart" else {}
 
 
 # The plan answer `out` of a hauler who drags the sleigh to or from the piles: its walk speed set to the sleigh's pace in place. True when
@@ -96,6 +91,9 @@ static func held(town, rec: Dictionary) -> Dictionary:
 static func drag(town, rec: Dictionary, npc: Dictionary, out: Dictionary) -> bool:
 	if _c(town).is_empty() or not bool(_c(town).get("on", true)) or not out.has("goal") or town.items == null or vehicle(town).is_empty():
 		return false
+
+	if not is_equal_approx(float(out.get("mps", 0.0)), 1.6):
+		return false   # only the walk to the order's spot (the piles, the yard, the loop): ServerTown's work walk at 1.6 (review 042ad032 #5)
 
 	var job: Dictionary = held(town, rec)
 
@@ -115,7 +113,6 @@ static func drag(town, rec: Dictionary, npc: Dictionary, out: Dictionary) -> boo
 		ground = str(town.items.ground_material.call(here.x, here.y))
 
 	out["mps"] = pace(town, rec, job, rise, ground)
-	job["pace"] = snappedf(float(out["mps"]), 0.01)
 	return true
 
 
@@ -206,7 +203,8 @@ static func backlog_s(town, t: Dictionary) -> float:
 # sleigh's (12 / 7).
 static func capacity_s(town, t: Dictionary) -> float:
 	var log_load: float = maxf(float(town.cfg.get("hauling", {}).get("load", 7)), 1.0)
-	return shift_s(town, t) * (float(int(t.get("sleighs", 0))) + float(donkey_sleighs(t)) * float(_row(DONKEY_BP).get("max_units", 12)) / log_load)
+	var log_sleighs: int = maxi(int(t.get("sleighs", 0)) - preload("res://src/stream/town_mill_run.gd").sleighs_held(town, t), 0)   # the far mill's sawyer drags one (review 042ad032 #4)
+	return shift_s(town, t) * (float(log_sleighs) + float(donkey_sleighs(t)) * float(_row(DONKEY_BP).get("max_units", 12)) / log_load)
 
 
 # --- Slice L3c (plan 3.5.8): donkeys. When the roadside logs stay above sleigh_run.donkey.behind shifts (2) of hauling for donkey.days (2)
@@ -238,15 +236,19 @@ static func count(t: Dictionary) -> int:
 static func cap(town, t: Dictionary, job: Dictionary) -> int:
 	var log_cap: int = int(town.cfg.get("hauling", {}).get("load", 7))
 
-	if not bool(job.get("donkey", false)) and (job.get("load", {}) as Dictionary).is_empty() and donkey_sleighs(t) > 0:
+	if (job.get("load", {}) as Dictionary).is_empty():   # an empty sleigh: decided again each time (review 042ad032 #1: a flag kept over a shift end)
+		var had: bool = bool(job.get("donkey", false))
+		job.erase("donkey")
 		var held_n: int = 0
 
 		for j in t.get("jobs", []):
-			if j != job and bool(j.get("donkey", false)) and str(j.get("state", "")) != "done" and not (j.get("workers", []) as Array).is_empty():
-				held_n += 1
+			if j != job and bool(j.get("donkey", false)) and str(j.get("state", "")) != "done" and (not (j.get("workers", []) as Array).is_empty() or not (j.get("load", {}) as Dictionary).is_empty()):
+				held_n += 1   # held: a hauler on it, or logs still on it
 
 		if held_n < donkey_sleighs(t):
 			job["donkey"] = true
+
+		if had != bool(job.get("donkey", false)):
 			town._dirty = true
 
 	return int(_row(DONKEY_BP).get("max_units", 12)) if bool(job.get("donkey", false)) else log_cap
@@ -259,7 +261,7 @@ static func _donkey(town, t: Dictionary, behind: float) -> void:
 		return
 
 	var today: int = town._day(town._now())
-	var days: Array = t.get("haul_behind", [])
+	var days: Array = (t.get("haul_behind", []) as Array).map(func(d): return int(d))   # a save gives them back as floats (review 042ad032 #3)
 
 	if behind > float(dc.get("behind", 2.0)) and not days.has(today):
 		days.append(today)
@@ -268,7 +270,11 @@ static func _donkey(town, t: Dictionary, behind: float) -> void:
 	var donkeys: int = int(t.get("donkeys", 0))
 
 	if donkeys > donkey_sleighs(t):
-		_lay(town, t, donkeys)   # the bought donkey's sleigh: its site, one try a game hour
+		for k in range(1, donkeys + 1):
+			if str((t.get("donkey_sleigh" if k <= 1 else "donkey_sleigh%d" % k, {}) as Dictionary).get("state", "")) != "built":
+				_lay(town, t, k)   # the first donkey's sleigh not standing: its site, one try a game hour
+				return
+
 		return
 
 	for d in range(int(dc.get("days", 2))):
