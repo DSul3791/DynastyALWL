@@ -9713,7 +9713,7 @@ func _take_order(rec: Dictionary) -> Dictionary:
 		elif help.is_empty() or (job["workers"] as Array).size() < (help["workers"] as Array).size():
 			help = job
 
-	var pick: Dictionary = free if not free.is_empty() else help
+	var pick: Dictionary = preload("res://src/stream/town_front_camp.gd").front_pick(self, t, rec, free if not free.is_empty() else help)   # a camp hand stays on his front (MOUNTAIN_RD_SPEED: the last pieces)
 
 	if pick.is_empty():
 		return {}

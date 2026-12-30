@@ -1250,6 +1250,24 @@ func _test_front_camp() -> void:
 	var camp_pick: Dictionary = town._take_order(rec)
 	check(str(near_pick.get("id", "")) == "fc_tools" and str(camp_pick.get("id", "")) != "fc_tools" and not (ftools["workers"] as Array).has("fc_w"),
 		"the morning tools order: a town hand takes it, a far-front camp hand does not walk to the fire (G1: about 2 h a day) (%s, %s)" % [str(near_pick.get("id", "")), str(camp_pick.get("id", ""))])
+	ftools["state"] = "done"
+	var ffar: Dictionary = {"id": "fc_mountain_61", "kind": "road", "a": [400.0, 0.0], "b": [420.0, 0.0], "n": 20, "i": 5, "state": "working", "workers": ["fc_x"], "prio": 990, "after": []}
+	t["jobs"].append(ffar)
+
+	for j in t["jobs"]:
+		(j["workers"] as Array).erase("fc_w")
+
+	road["state"] = "open"
+	rec.erase("camp_at")
+	var town_pick: Dictionary = town._take_order(rec)
+	(road["workers"] as Array).erase("fc_w")
+	rec["camp_at"] = [405.0, 0.0]
+	var front_pick: Dictionary = town._take_order(rec)
+	(ffar["workers"] as Array).erase("fc_w")
+	ffar["workers"] = ["fc_x", "fc_y", "fc_z", "fc_v"]
+	var full_pick: Dictionary = town._take_order(rec)
+	check(str(town_pick.get("id", "")) == "fc_r" and str(front_pick.get("id", "")) == "fc_mountain_61" and str(full_pick.get("id", "")) == "fc_r",
+		"the last road piece: a town hand takes the free near order; a camp hand helps the piece by his camp, up to road_camp.piece_hands (Lane A 7631744e: 1-2 hands d6-d11) (%s, %s, %s)" % [str(town_pick.get("id", "")), str(front_pick.get("id", "")), str(full_pick.get("id", ""))])
 
 # The test mine (--dev-town-mine, Lane A #2768 adit run): the nearest find that Pax cannot lay out gives way to the next one.
 func _test_dev_mine_next() -> void:
