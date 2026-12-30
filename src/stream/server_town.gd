@@ -875,7 +875,11 @@ func _grow_staff(t: Dictionary) -> void:
 		growth.settled(t)   # no free bed today: the settler wait starts again
 		return
 
-	for role in free:
+	var turns: Array = []   # growth.hires_a_day hires at most a pay day (21-day run 98ef17af: one a day, hands_short 14-18 d2-d5, funds 2,400; coordinator 30 Dec 2026)
+	for _n in int(gc.get("hires_a_day", 1)): turns.append_array(free.keys())
+	var hired: int = 0
+
+	for role in turns:
 		var rows: Array = _rows_of(role)
 
 		if rows.is_empty() or not _has_role(t, role) or (mini(int(free[role]), int(was.get(role, 0))) - (_role_count(t, role) - hire.hired_count(t, role)) < int(gc.get("backlog", 3)) and (role != "worker" or mini(int(free["worker_short"]), int(was.get("worker_short", 0))) < int(gc.get("short_hands", 3)))):   # G14: a hired worker takes no town order; or growth.short_hands crew hands short two pay days
@@ -897,9 +901,12 @@ func _grow_staff(t: Dictionary) -> void:
 		if roster_changed.is_valid():
 			roster_changed.call()
 
-		return
+		hired += 1
 
-	_settler_hire(t)
+		if hired >= int(gc.get("hires_a_day", 1)) or _beds_free(t) <= 0:
+			return
+
+	if hired == 0: _settler_hire(t)
 
 
 # Growth past the hamlet (TOWN_GROWTH_PAST_HAMLET_PLAN.md rule 7): no backlog hire today, but a bed was free on expand.settler_days pay days
