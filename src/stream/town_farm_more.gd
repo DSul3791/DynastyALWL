@@ -12,7 +12,7 @@ const TownHardTimes := preload("res://src/stream/town_hard_times.gd")   # eaters
 # The same farmer works it: its blocks follow the first field's in the farm's one order (blocks, f.last by block number).
 # shortcut: the fence goes round the first field only; an extra field has no fence and no fence gap.
 # A farm holds most fields. When the town wants more, a new farm with its own farmer and lease (F8b-2, wants_farm; farms_most farms).
-# shortcut: a later farm has its farmhouse and root cellar (TownFarmer._farmstead_more) but no fence or barn.
+# A later farm has its own farmhouse, barn, fence and root cellar (TownFarmer._farmstead_more).
 # shortcut: the plan adds a field when the winter forecast falls short; no forecast yet, so the start pick (1 field per 3 eaters) alone.
 # Pax lays an extra field only once the farmhouse and the barn have their lots (the barn's spots are beside the first field too: review F8b #2).
 # shortcut: a barn lot refused after levelling still counts as laid; a barn that never finds a spot holds back the extra fields (its log says why).
@@ -92,9 +92,9 @@ static func _tick_farm(town, t: Dictionary, k: int) -> void:
 	if 1 + more.size() >= want(town, t, k) or (not more.is_empty() and not town._done(t, lot_id(t, k, more.size() - 1))):
 		return   # enough fields, or the last extra field's lot is not done yet
 
-	for w in (["farmhouse", "barn"] if k == 0 else ["farmhouse_%d" % (k + 1)]):
+	for w in (["farmhouse", "barn"] if k == 0 else ["farmhouse_%d" % (k + 1), "barn_%d" % (k + 1)]):
 		if town.cfg.get("works", {}).has(w) and town._lot_rect(t, w).is_empty():
-			return   # the farm's farmhouse (and the first farm's barn) take their spots beside its field first
+			return   # the farm's farmhouse and barn take their spots beside its field first
 
 	var seek: Dictionary = f.get("more_seek", {})
 

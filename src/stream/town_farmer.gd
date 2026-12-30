@@ -787,8 +787,9 @@ static func _farmstead_lease(town, t: Dictionary, sc: Dictionary, fk: int = 0) -
 	var f: Dictionary = t["farms"][fk]
 	var leased: Array = f.get("leased", [])
 	var rec: Dictionary = TownFarmMore.farmer_of(town, t, fk)   # farm fk's farmer (hire order)
+	var sfx: String = sfx_of(fk)   # farm fk's keys: farmhouse_2, barn_2, farm_fence_2, root_cellar_2
 
-	for w in (["farmhouse", "barn", "farm_fence", "root_cellar"] if fk == 0 else ["farmhouse" + sfx_of(fk), "root_cellar" + sfx_of(fk)]):
+	for w in ["farmhouse" + sfx, "barn" + sfx, "farm_fence" + sfx, "root_cellar" + sfx]:
 		if leased.has(w) or not (t.get("works", []) as Array).has(w) or rec.is_empty():
 			continue
 
@@ -838,18 +839,20 @@ static func _farm_house_spots(_town, t: Dictionary, wc: Dictionary, mids: Array,
 # The field's fence: log fence pieces (fence_bp, fence_m long) along a rect fence_out_m outside the field, laid as one build order of sites
 # (as a plan building). The middle piece of the side nearest a road is left out: the way in. The spots are worked out once; Pax places
 # fence_a_tick of them a tick (gate review #2846: all 33 in one tick was a lag risk), then the order is made.
-static func _lay_farm_fence(town, t: Dictionary, sc: Dictionary) -> void:
-	if not t.has("farm_fence"):
-		t["farm_fence"] = {"state": "laying", "todo": _farm_fence_spots(town, t, sc), "sites": []}
+static func _lay_farm_fence(town, t: Dictionary, sc: Dictionary, fk: int = 0) -> void:
+	var fence: String = "farm_fence" + sfx_of(fk)   # farm fk's fence: farm_fence, farm_fence_2
+
+	if not t.has(fence) or str(t[fence].get("state", "")) == "site":   # "site": a farm 2 fence whose site was taken down (ServerTown resets it)
+		t[fence] = {"state": "laying", "todo": _farm_fence_spots(town, t, sc, fk), "sites": []}
 		town._dirty = true
 
-	var ff: Dictionary = t["farm_fence"]
+	var ff: Dictionary = t[fence]
 	var todo: Array = ff["todo"]
 	var sites: Array = ff["sites"]
 	var n: int = mini(maxi(int(sc.get("fence_a_tick", 6)), 1), todo.size())
 
 	if n > 0:
-		var r: Dictionary = t["farms"][0]["rect"]
+		var r: Dictionary = t["farms"][fk]["rect"]
 		town.items.crew_batch(true, town._v3(Vector2(float(r["x"]), float(r["z"]))), maxf(float(r["half_l"]), float(r["half_w"])) + 10.0)   # the rows near the field read once (Lane A #2724)
 
 		for k in n:
@@ -867,13 +870,13 @@ static func _lay_farm_fence(town, t: Dictionary, sc: Dictionary) -> void:
 		return
 
 	if sites.is_empty():
-		t["farm_fence"] = {"state": "built"}
+		t[fence] = {"state": "built"}
 		town._log(t, "Pax: no fence piece goes round the field")
 		return
 
 	var first: Array = sites.pop_front()
-	t["farm_fence"] = {"state": "build", "id": int(first[0]), "home": [first[1], first[2]], "at": [first[1], first[2]]}
-	t["jobs"].append({"id": "%s_farm_fence_build" % t["id"], "kind": "build", "works": "farm_fence", "name": "the field's fence", "site": int(first[0]), "at": [first[1], first[2]],
+	t[fence] = {"state": "build", "id": int(first[0]), "home": [first[1], first[2]], "at": [first[1], first[2]]}
+	t["jobs"].append({"id": "%s_%s_build" % [t["id"], fence], "kind": "build", "works": fence, "name": "the field's fence" if fk == 0 else "the second farm's fence", "site": int(first[0]), "at": [first[1], first[2]],
 		"sites": sites, "y": float(first[3]), "built_n": 0, "prio": int(sc.get("prio", 495)), "after": [], "stock": {}, "spare": {}})
 	town._order_ready(t["jobs"].back())
 	town._dirty = true
@@ -881,8 +884,8 @@ static func _lay_farm_fence(town, t: Dictionary, sc: Dictionary) -> void:
 
 
 # The fence's piece spots round the field: [x, z, yaw] each, the way in left out.
-static func _farm_fence_spots(town, t: Dictionary, sc: Dictionary) -> Array:
-	var r: Dictionary = t["farms"][0]["rect"]
+static func _farm_fence_spots(town, t: Dictionary, sc: Dictionary, fk: int = 0) -> Array:
+	var r: Dictionary = t["farms"][fk]["rect"]
 	var dir: Vector2 = Vector2.from_angle(float(r["dir"]))
 	var side: Vector2 = dir.orthogonal()
 	var c: Vector2 = Vector2(float(r["x"]), float(r["z"]))
@@ -1048,7 +1051,7 @@ static func sfx_of(fk: int) -> String:
 
 # A later farm's farmstead (gap after F8b-2; coordinator 30 Dec 2026): once its farmer is hired, Pax places its farmhouse (works
 # farmhouse_<k+1>, beside its field) and then its root cellar by the house, as the first farm's. Their W goes onto that farmer's lease;
-# his winter store goes into his own cellar. shortcut: no fence or barn for a later farm.
+# his winter store goes into his own cellar. Then its barn and the fence round its first field, as the first farm's.
 static func _farmstead_more(town, t: Dictionary, fc: Dictionary, fk: int) -> void:
 	var sc: Dictionary = fc.get("farmstead", {})
 	var house: String = "farmhouse" + sfx_of(fk)
@@ -1066,6 +1069,21 @@ static func _farmstead_more(town, t: Dictionary, fc: Dictionary, fk: int) -> voi
 	if str(t[house].get("state", "")) in ["site", "placing"] and town._day(town._now()) >= int(t[house].get("retry_day", 0)):
 		town._place_plan(t, house)
 		return
+
+	var barn: String = "barn" + sfx_of(fk)
+	var fence: String = "farm_fence" + sfx_of(fk)
+
+	if (t.get("works", []) as Array).has(house) and town.cfg.get("works", {}).has(barn):
+		if not t.has(barn):
+			t[barn] = {"state": "site"}   # its barn once its farmhouse stands, as the first farm's
+			town._dirty = true
+
+		if str(t[barn].get("state", "")) in ["site", "placing"] and town._day(town._now()) >= int(t[barn].get("retry_day", 0)):
+			if town._place_plan(t, barn):
+				return
+
+	if (not t.has(fence) or str(t[fence].get("state", "")) in ["laying", "site"]) and str(t[house].get("state", "")) in ["build", "built"]:
+		_lay_farm_fence(town, t, sc, fk)
 
 	if (t.get("works", []) as Array).has(house) and (not t.has(cellar) or str(t[cellar].get("state", "")) == "site"):
 		_lay_root_cellar(town, t, sc, fk)   # a site taken down comes back as {"state": "site"} (ServerTown: only root_cellar is erased)

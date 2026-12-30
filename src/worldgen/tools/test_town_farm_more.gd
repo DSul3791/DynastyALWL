@@ -31,6 +31,9 @@ class FakeItems:
 	func crew_store_count(id: int, item: String) -> int:
 		return 40 if id == 77 and item == "turnip" else 0
 
+	func crew_batch(_on: bool, _at: Vector3 = Vector3.ZERO, _r: float = 0.0) -> void:
+		pass
+
 	func crew_bp_kind(_bp: String) -> String:
 		return ""   # no blueprint here: TownFarmer._cellar_id keeps the saved id
 
@@ -89,8 +92,9 @@ class FakeTown:
 
 	var placed: Array = []
 
-	func _place_plan(_t: Dictionary, w: String) -> bool:
+	func _place_plan(t: Dictionary, w: String) -> bool:
 		placed.append(w)
+		t[w]["state"] = "build"   # placed: its build order is laid
 		return true
 
 	func _mark_site(_job: Dictionary) -> void:
@@ -187,6 +191,9 @@ func _init() -> void:
 	check(not t["farms"][1].has("more"), "its farmhouse has no lot yet: it takes its spot beside the field first")
 	t["jobs"].append({"id": "tt_farmhouse_2_lot0", "kind": "lot", "state": "open", "rect": {"x": 400.0, "z": 60.0, "dir": 0.0, "half_l": 6.0, "half_w": 4.0}})
 	More.tick(town, t)
+	check(not t["farms"][1].has("more"), "its barn has no lot yet either: it takes its spot first, as the first farm's")
+	t["jobs"].append({"id": "tt_barn_2_lot0", "kind": "lot", "state": "open", "rect": {"x": 440.0, "z": 60.0, "dir": 0.0, "half_l": 6.0, "half_w": 4.0}})
+	More.tick(town, t)
 	var f1: Dictionary = t["farms"][1]
 	check((f1.get("more", []) as Array).size() == 1 and str(t["jobs"].back()["id"]) == "tt_farm_lot200" and int(town.staff["f2"]["ledger_extra"]["lease_left"]) == 600
 		and int(town.staff["f"]["ledger_extra"]["lease_left"]) == 700, "its farmer hired: field 2 of the second farm (lot tt_farm_lot200), its land onto his lease, not the first farmer's (%s)" % str(f1.get("more", [])))
@@ -212,14 +219,28 @@ func _init() -> void:
 	t["centre"] = {}
 	t["works"] = []
 	TownFarmer._farmstead_more(town, t, town.cfg["farm"], 1)
-	check(str(t.get("farmhouse_2", {}).get("state", "")) == "site" and town.placed == ["farmhouse_2"], "its farmer hired: Pax places the second farmhouse")
+	check(str(t.get("farmhouse_2", {}).get("state", "")) == "build" and town.placed == ["farmhouse_2"], "its farmer hired: Pax places the second farmhouse")
 	t["works"] = ["farmhouse_2"]
 	t["farmhouse_2"] = {"state": "built", "home": [430.0, 0.0]}
 	t["jobs"].append({"id": "tt_farmhouse_2_build", "kind": "build", "value_in": 150, "state": "done"})
 	TownFarmer._farmstead_more(town, t, town.cfg["farm"], 1)
+	check(town.placed == ["farmhouse_2", "barn_2"] and not t.has("root_cellar_2") and not t.has("farm_fence_2"), "the farmhouse stands: Pax places its barn first (%s)" % str(town.placed))
+	TownFarmer._farmstead_more(town, t, town.cfg["farm"], 1)
+	check(str(t.get("farm_fence_2", {}).get("state", "")) == "laying" and (t["farm_fence_2"]["sites"] as Array).size() == 6, "then the fence round its field, 6 pieces a tick")
 	check(int(t.get("root_cellar_2", {}).get("id", 0)) == 77 and str(t["jobs"].back()["id"]) == "tt_root_cellar_2_build" and str(t["jobs"].back()["works"]) == "root_cellar_2",
 		"the farmhouse stands: its root cellar is laid by it (%s)" % str(t["jobs"].back()))
 	check(int(town.staff["f2"]["ledger_extra"]["lease_left"]) == 750 and int(town.staff["f"]["ledger_extra"]["lease_left"]) == 700, "the farmhouse's 150 copper go onto the second farmer's lease, not the first's")
+	for _i in 5:
+		TownFarmer._farmstead_more(town, t, town.cfg["farm"], 1)
+
+	var fj: Dictionary = t["jobs"].back()
+	check(str(t["farm_fence_2"].get("state", "")) == "build" and str(fj["id"]) == "tt_farm_fence_2_build" and str(fj["works"]) == "farm_fence_2" and (fj["sites"] as Array).size() == 32,
+		"33 fence pieces round the second farm's field (the way in left out): one build order (%s)" % str(fj.get("id", "")))
+	t["works"].append_array(["barn_2", "farm_fence_2"])
+	t["jobs"].append({"id": "tt_barn_2_build", "kind": "build", "value_in": 250, "state": "done"})
+	t["jobs"].append({"id": "tt_farm_fence_2_build", "kind": "build", "value_in": 60, "state": "done"})
+	TownFarmer._farmstead_more(town, t, town.cfg["farm"], 1)
+	check(int(town.staff["f2"]["ledger_extra"]["lease_left"]) == 1060 and int(town.staff["f"]["ledger_extra"]["lease_left"]) == 700, "its barn (250) and fence (60) go onto the second farmer's lease")
 	t["root_cellar_2"] = {"state": "site"}   # its site was taken down
 	var nj: int = t["jobs"].size()
 	TownFarmer._farmstead_more(town, t, town.cfg["farm"], 1)
