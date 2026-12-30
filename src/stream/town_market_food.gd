@@ -14,10 +14,10 @@ extends RefCounted
 #   the yard's goods end (the larder). A good a stall offered today is not on the want list (TownInnWants.offered). Temple buys: later.
 # - In person: he walks to the stall's stand spot (the order's work spot), stocks it there and stands at it till close.
 # - Close (13:00, or his next step on a later day): the till into his purse; food that spoils within market.spoil_h game hours (3 days) is sold
-#   to the town (TownTrades.town_sell: W for the need, trades.surplus_share over it; Dave 22 Dec 2026: they sell whatever they have to the
+#   to the town (TownTrades.town_sell: the buy price for the need (a larder food by kcal, buy_value), trades.surplus_share over it; Dave 22 Dec 2026: they sell whatever they have to the
 #   town); the rest goes back to his own store. His field work goes on after close.
 # - Own account (plan 3.8, market.own_roles): the hunter and the fisher get no wage and no piece pay; they own their catch. At the yard the
-#   town buys the larder food it needs at W; raw meat and fish (no larder need) and the rest wait in rec.own for a stall the next market
+#   town buys the larder food it needs at its buy price (by kcal); raw meat and fish (no larder need) and the rest wait in rec.own for a stall the next market
 #   morning (stall_plan, between rounds); food still in rec.own at his next drop goes to the town first. At close all unsold food goes to the town
 #   (sweep() closes a stall his plan left open: sick, on leave; only the farmer, market.keep_unsold, keeps stock). Other goods (hides, feathers) and all of it
 #   with no built stall: sold to the town on its terms (TownTrades.town_sell). The fisher buys his salt from the town at R (TownTrades.town_buy).
@@ -647,9 +647,9 @@ static func own_account(town, rec: Dictionary) -> void:
 		town._dirty = true
 
 
-# His catch at the yard (the hunter's pack, the fisher's basket): {item: n}. Food the town needs it buys at W now (TownTrades.town_wants);
+# His catch at the yard (the hunter's pack, the fisher's basket): {item: n}. Food the town needs it buys at its buy price now (by kcal; TownTrades.town_wants);
 # the rest of the food he keeps for his market stall (rec.own) once the town has a built stall; everything else, and all of it with no
-# stall, he sells to the town on its terms (TownTrades.town_sell: W for the need, trades.surplus_share over it). Not own account: onto the
+# stall, he sells to the town on its terms (TownTrades.town_sell: the buy price for the need, trades.surplus_share over it). Not own account: onto the
 # yard's goods piles as before. -> copper paid.
 static func drop_catch(town, t: Dictionary, rec: Dictionary, goods: Dictionary) -> int:
 	var paid: int = 0

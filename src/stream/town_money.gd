@@ -112,7 +112,7 @@ static func report(town, t: Dictionary) -> String:
 	return out
 
 
-# How many of n of `item` a tradesperson sells to the town at the full W (TownTrades.town_sell); the rest goes at trades.surplus_share
+# How many of n of `item` a tradesperson sells to the town at the full buy price (TownTrades.town_sell, buy_value: a larder food by kcal, else W); the rest goes at trades.surplus_share
 # (Dave 22 Dec 2026: the trades sell whatever they have to the town). MONEY_MODEL.md s7, Lane A da20ac34 d8: the farmer sold 420 turnips
 # for 1,265 copper while the larder was full; the tanner's leather was paid at W with no limit.
 # - A larder food (F2): only the gap to its yard keep (ServerTown._keep_ore: forage.larder_keep, the winter_keep in the food store's
