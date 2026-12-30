@@ -57,6 +57,30 @@ static func portions(town, t: Dictionary) -> int:
 	return larder_kcal(town, t) / portion_kcal(town)
 
 
+# The larder's kcal over its keep: forage.full_days of meals (portions) for the staff. Only that is surplus (plan 3.3; food plan F1c:
+# before, a food over its item keep, 200, sold from a short larder). -1: no forage block, no kcal keep.
+static func surplus_kcal(town, t: Dictionary) -> int:
+	var fc: Dictionary = town.cfg.get("forage", {})
+
+	if fc.is_empty():
+		return -1
+
+	return maxi(larder_kcal(town, t) - int(fc.get("meal_items", 4)) * (t.get("staff", []) as Array).size() * int(fc.get("full_days", 10)) * portion_kcal(town), 0)
+
+
+static func larder_short(town, t: Dictionary) -> bool:
+	return surplus_kcal(town, t) == 0
+
+
+# The most of item a sale may take (surplus from surplus_kcal): a larder food that feeds, only its share of the surplus kcal; any other
+# good, no cap. shortcut: each food is capped alone, so two foods sold the same hour can each take the whole surplus.
+static func sale_cap(town, item: String, surplus: int) -> int:
+	if surplus < 0 or not (town._larder_foods() as Array).has(item) or kcal_of(town, item) <= 0:
+		return 1 << 30
+
+	return floori(float(surplus) / float(kcal_of(town, item)))
+
+
 # The larder foods that feed (kcal above 0), each once.
 static func foods(town) -> Array:
 	var out: Array = []
