@@ -4660,7 +4660,7 @@ func _road_hauls(t: Dictionary) -> void:
 	var rc: Dictionary = cfg.get("roads", {})
 	var jobs: Array = t.get("jobs", [])
 	var have: Dictionary = {}
-	if preload("res://src/stream/town_harvest_orders.gd").later(t): return   # the harvest's orders wait (town_harvest_orders.gd)
+	if preload("res://src/stream/town_harvest_orders.gd").later(t) and not preload("res://src/stream/town_titles.gd").on(self): return   # the harvest's orders wait (town_harvest_orders.gd); with titles the loggers haul the road logs at once (R2)
 	for job in jobs:
 		if str(job.get("kind", "")) == "haul":
 			have[str(job["id"])] = true
@@ -9240,7 +9240,7 @@ func _waits_for_roads(t: Dictionary, job: Dictionary) -> bool:
 	var kind: String = str(job.get("kind", ""))
 	if bool(job.get("budget_hold", false)): return true   # the yard road's log haul, past the road budget (BuildOrder.pick_crews; Lane A 37bcd57a)
 	if (kind == "haul" and str(job.get("id", "")).ends_with("_haul")) or kind == "gather":
-		return stage in ["plan", "fresh", "mountain"] and not TownRoute.road_stuck(self, t, stage)   # after Mountain Rd (all hands on the road), or while no piece of it can be worked
+		return stage in ["plan", "fresh", "mountain"] and not TownRoute.road_stuck(self, t, stage) and not preload("res://src/stream/town_titles.gd").on(self)   # after Mountain Rd (all hands on the road), or while no piece of it can be worked; with titles the loggers haul from day 1 (root-cause R2)
 
 	if not (cfg.get("roads_first", []) as Array).has(kind) or bool(job.get("bridge", false)) or bool(job.get("early", false)):   # early: the early mining crew's River Rd orders (town_early_mining.gd)
 		return false

@@ -51,8 +51,28 @@ static func tick(town, t: Dictionary) -> void:
 	var key: String = "%d:%d:%s" % [town._day(town._now()), ids.size(), town._road_stage(t) in ["plan", "fresh", "mountain"]]
 
 	if str(t.get("titles_key", "")) != key:
+		if not str(t.get("titles_key", "")).begins_with("%d:" % town._day(town._now())):
+			loose_log(town, t)   # once a day: what the loggers and the stone haul still owe
+
 		t["titles_key"] = key
 		assign(town, t, ids)
+
+
+# The loose goods the town's work left (root-cause R2): road pieces whose felled logs still wait for the loggers' haul, and roadside stone
+# heaps not yet in a stone haul. {"log_hauls": n, "stone_heaps": n}; logged once a day (the 7-day run reads it).
+static func loose(t: Dictionary) -> Dictionary:
+	var hauls: int = 0
+
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) == "haul" and str(job.get("state", "")) != "done":
+			hauls += 1
+
+	return {"log_hauls": hauls, "stone_heaps": (t.get("stone_piles", {}) as Dictionary).size()}
+
+
+static func loose_log(town, t: Dictionary) -> void:
+	var l: Dictionary = loose(t)
+	town._log(t, "Tom: loose goods: %d log hauls open, %d stone heaps by the roads" % [int(l["log_hauls"]), int(l["stone_heaps"])])
 
 
 # How many of each title for n workers: the fill order one each first (n permitting), then the rest by the largest share short.

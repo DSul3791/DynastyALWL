@@ -7046,6 +7046,10 @@ func _test_road_order() -> void:
 	var hall: Dictionary = _order_job("ro_hall", "build")
 	var yard: Dictionary = _order_job("ro_yard1", "yard")
 	t["jobs"] = [fresh, mtn, past, quarry, sea, haul, logj, mine, hall, yard]
+	# With job titles (root-cause R2, Dave 30 Dec 2026) the loggers haul the road logs from day 1; the rest of this test reads the old order.
+	check(not town._waits_for_roads(t, haul), "job titles on: the road log haul does not wait for the roads")
+	var titles_was: Dictionary = town.cfg.get("titles", {})
+	town.cfg["titles"] = {"on": false}
 	check(town._road_stage(t) == "fresh" and not town._waits_for_roads(t, fresh) and not town._waits_for_roads(t, yard) and _all_wait(town, t, [mtn, quarry, sea, past, haul, logj, mine, hall]),
 		"River Rd first: only River Rd and the yard are open")
 	var forge: Dictionary = _order_job("ro_blacksmith_build", "build")
@@ -7097,6 +7101,7 @@ func _test_road_order() -> void:
 		"100 logs in stock: Sea Lane and the hall start; Mountain Rd past the boulders waits for Sea Lane")
 	sea["state"] = "done"
 	check(not town._waits_for_roads(t, past), "then Mountain Rd goes on to the mountains")
+	town.cfg["titles"] = titles_was
 
 
 func _order_job(id: String, kind: String) -> Dictionary:
@@ -7260,8 +7265,13 @@ func _test_harvest_orders_later() -> void:
 	check(int(hauls.call()) == 2, "the road plan lays a haul a main road piece (%d)" % int(hauls.call()))
 	HO.defer(town, t)
 	check(HO.later(t) and int(hauls.call()) == 0, "at the end of the roads plan the hauls no one began come off; the harvest's orders wait")
+	town.cfg["titles"]["on"] = false
 	town._road_hauls(t)
 	check(int(hauls.call()) == 0, "while they wait, _road_hauls lays none (the daily and extension calls too)")
+	town.cfg["titles"]["on"] = true
+	town._road_hauls(t)
+	check(int(hauls.call()) == 2, "with job titles the loggers haul at once: _road_hauls lays them again (root-cause R2)")
+	(t["jobs"] as Array).assign((t["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) != "haul"))
 	check(town._road_stage(t) == "mountain" and not HO.ready(town, t), "Mountain Rd open and workable: still waiting")
 	HO.tick(town, t)
 	check(HO.later(t) and int(hauls.call()) == 0, "the plan tick lays nothing yet")

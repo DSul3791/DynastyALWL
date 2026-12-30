@@ -134,5 +134,7 @@ func _init() -> void:
 	logs["state"] = "open"
 	town.now_s += 1.0
 	check(not Titles.skip(town, t, logger, build), "switched off: no title holds an order")
+	var lt: Dictionary = {"jobs": [{"kind": "haul", "state": "open"}, {"kind": "haul", "state": "done"}, {"kind": "road", "state": "open"}], "stone_piles": {"a": {}, "b": {}}}
+	check(Titles.loose(lt) == {"log_hauls": 1, "stone_heaps": 2}, "loose goods: open log hauls and roadside stone heaps (%s)" % str(Titles.loose(lt)))
 	print("test_town_titles: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

@@ -96,7 +96,7 @@ static func day(town, t: Dictionary) -> void:
 	if t.get("yard", null) == null or jobs.any(func(j): return bool(j.get("rocks_only", false))):
 		return
 
-	if not (t.get("stone_piles", {}) as Dictionary).is_empty() and town._can_build(t):   # the main roads are done: the roadside stone to the yard
+	if not (t.get("stone_piles", {}) as Dictionary).is_empty() and (town._can_build(t) or preload("res://src/stream/town_titles.gd").on(town)):   # the main roads are done (with job titles: at once, root-cause R2): the roadside stone to the stores
 		var piles: Array = []
 
 		for piece in t["stone_piles"]:
@@ -111,7 +111,7 @@ static func day(town, t: Dictionary) -> void:
 			t["stone_haul"] = true   # _heaps reads the board for its piles
 			jobs.append({"id": "%s_stonehaul" % str(t["id"]), "kind": "road", "name": "the roadside stone", "a": [piles[0][2], piles[0][3]], "b": [piles[0][2] + 1.0, piles[0][3]], "n": 1, "i": 0,
 				"prio": int(town.cfg.get("roads", {}).get("haul_prio", 404)), "spur": true, "rocks_only": true, "stone_haul": true, "piles": piles})
-			town._log(t, "Pax: the main roads are done; the roadside stone (%d heaps) goes to the yard" % piles.size())
+			town._log(t, "Pax: the roadside stone (%d heaps) goes to the stores" % piles.size())
 			town._dirty = true
 			return
 
