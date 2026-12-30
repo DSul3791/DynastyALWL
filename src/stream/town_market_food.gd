@@ -465,7 +465,7 @@ static func _inn_drop(town, t: Dictionary, rec: Dictionary, b: Dictionary) -> vo
 # --- The temple keeper's market buys (food plan F6b, 3.9: "The temple keeper buys food at the market with the alms coin") ---
 
 # Her day trip, as the innkeeper's (inn_plan): while the market is open, once a day, when the pantry holds under goodwill.buy_days of
-# bowls and the alms hold the price of a lot, she walks to a stocked stall, buys food for the pantry (the most kcal a copper first) with the
+# bowls and the alms hold goodwill.buy_min copper, she walks to a stocked stall, buys food for the pantry (the most kcal a copper first) with the
 # alms (paid from the funds, where the alms are held), and carries it to the temple (the altar spot) into the pantry. {} when not on a trip.
 static func temple_plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary, home: Vector3) -> Dictionary:
 	if town.items == null or _c(town).is_empty() or home == Vector3.INF:
@@ -477,8 +477,8 @@ static func temple_plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary, h
 
 	if b.is_empty():
 		if not open_at(town, now) or int(rec.get("temple_buy_day", -1)) == day or now < float(rec.get("market_look_s", -1.0)) \
-				or _temple_need(town, t) <= 0 or int(t.get("temple_alms", 0)) <= 0:
-			return {}   # closed, been today, looked a moment ago, the pantry is full enough, or no alms
+				or _temple_need(town, t) <= 0 or mini(int(t.get("temple_alms", 0)), int(t.get("funds_copper", 0))) < int(town.cfg.get("goodwill", {}).get("buy_min", 5)):
+			return {}   # closed, been today, looked a moment ago, the pantry is full enough, or under buy_min copper of alms (or funds)
 
 		rec["market_look_s"] = now + float(_c(town).get("look_h", 0.25)) * 3600.0
 		var row: Array = _food_stall(town, t)
@@ -559,7 +559,12 @@ static func _temple_buy(town, t: Dictionary, rec: Dictionary, b: Dictionary) -> 
 		if TownFood.kcal_of(town, str(item)) > 0 and town.items.crew_store_count(id, str(item)) > 0:
 			foods.append(str(item))
 
-	foods.sort_custom(func(x, y): return float(TownFood.kcal_of(town, x)) / maxf(float(data["prices"][x]), 1.0) > float(TownFood.kcal_of(town, y)) / maxf(float(data["prices"][y]), 1.0))
+	var per: Dictionary = {}   # kcal a copper: a price is for a sale lot (items.json sell_lot)
+
+	for item in foods:
+		per[item] = float(TownFood.kcal_of(town, item) * TradePrices.shelf_lot(town.items.table.entry(item))) / maxf(float(data["prices"][item]), 1.0)
+
+	foods.sort_custom(func(x, y): return float(per[x]) > float(per[y]))
 
 	for item in foods:
 		if need <= 0:
