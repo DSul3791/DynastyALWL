@@ -211,10 +211,12 @@ static func rotate(town, t: Dictionary, moved: Array, back: Array = []) -> int:
 	return n
 
 
-# Hard times (food plan F8a, TownHardTimes): up to kcal of reserve food to the larder (the yard's goods pile), the oldest lot first. Returns
+# Hard times (food plan F8a, TownHardTimes): up to want_kcal of reserve food to the larder (the yard's goods pile), the oldest lot first. Returns
 # the kcal moved.
-static func release(town, t: Dictionary, kcal: int) -> int:
-	var lots: Dictionary = _book(t)["lots"]
+static func release(town, t: Dictionary, want_kcal: int) -> int:
+	var book: Dictionary = _book(t)
+	var lots: Dictionary = book["lots"]
+	var hb: Dictionary = book.get("back", {})
 	var rows: Array = []
 
 	for item in lots:
@@ -225,27 +227,29 @@ static func release(town, t: Dictionary, kcal: int) -> int:
 	var moved: int = 0
 
 	for row in rows:
-		if moved >= kcal:
+		if moved >= want_kcal:
 			break
 
 		var item: String = str(row[1])
 		var k: int = maxi(TownFood.kcal_of(town, item), 1)
 		var crate: int = crate_of(town, t, item, false)
-		var want: int = mini(int(row[2][1]), ceili(float(kcal - moved) / float(k)))
+		var want: int = mini(int(row[2][1]), ceili(float(want_kcal - moved) / float(k)))
 		var got: int = town.items.crew_store_take(crate, item, want) if crate >= 0 and want > 0 else 0
 
 		if got > 0:
 			town._yard_goods(t, str(town.items.table.number_of(item)), got)
 			row[2][1] = int(row[2][1]) - got
 			moved += got * k
+			hb[item] = town._now()   # held back_days, as a rotated lot: keep() does not fill it again from the larder at once
 
 	for item in lots.keys():
-		lots[item] = (lots[item] as Array).filter(func(lot): return int(lot[1]) > 0)
+		lots[item] = (lots[item] as Array).filter(func(x): return int(x[1]) > 0)
 
 		if (lots[item] as Array).is_empty():
 			lots.erase(item)
 
 	if moved > 0:
+		book["back"] = hb
 		town._dirty = true
 
 	return moved
@@ -282,7 +286,7 @@ static func _season(town, t: Dictionary) -> String:
 
 # The notice lines (TownNotice.lines): "Reserve 40% full." and, in buy_seasons, what the town buys. None before the warehouse.
 static func lines(town, t: Dictionary) -> Array:
-	var short: Array = ["Food is short."] if ["red", "black"].has(str(t.get("food_level", "green"))) else []   # hard times (food plan F8a)
+	var short: Array = ["Food is short."] if bool(t.get("food_short", false)) else []   # hard times (food plan F8a): red or black today
 	return short + _reserve_lines(town, t)
 
 

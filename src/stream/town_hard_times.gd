@@ -5,8 +5,9 @@ extends RefCounted
 #   are both empty. t.food_level holds the level; a change goes in the log.
 # - Once a day (TownTrades.ledger_day, after the wage pay):
 #   yellow: the reserve gives one eaters' day of food to the larder (TownReserve.release);
-#   red: the reserve gives what the larder lacks of yellow_days, and the temple pantry gives one eaters' day to the larder (the soup line at
-#   dinner: the town's table eats it); the notice says "Food is short." (TownReserve.lines), black too.
+#   red and black: the reserve gives what the larder lacks of yellow_days, and the temple pantry gives one eaters' day of larder food to the
+#   larder (the soup line at dinner: the town's table eats it); the notice says "Food is short." for the day (TownReserve.lines, t.food_short).
+#   A released reserve food is held back_days (TownReserve), so the keeper does not fill it again from the larder at once.
 # - The same levels for any cause (winter, raids, a bad harvest). No NPC dies (R-CORE-NO-DEATH): a short meal is the old unfed day.
 # shortcut: at yellow Tom does not buy at the market first yet (the inn does, F4c); black does not share a day's intake between tables.
 # shortcut: the soup line is the pantry's food into the larder, not a bowl handed out at the temple.
@@ -55,11 +56,13 @@ static func day(town, t: Dictionary) -> void:
 
 	if lvl == "yellow":
 		TownReserve.release(town, t, day_kcal)
-	elif lvl == "red":
+	elif lvl == "red" or lvl == "black":
 		TownReserve.release(town, t, int(float(_c(town).get("yellow_days", 10.0)) * float(day_kcal)) - TownFood.larder_kcal(town, t))
 		_soup_line(town, t, day_kcal)
 
+	t["food_short"] = lvl == "red" or lvl == "black"   # the notice's "Food is short." for the day, even once the help lifts the level
 	lvl = level(town, t)   # after the help
+	t["food_short"] = bool(t["food_short"]) or lvl == "red" or lvl == "black"
 
 	if lvl != str(t.get("food_level", "green")):
 		town._log(t, "Food level: %s (%.1f days of food on the larder)" % [lvl, larder_days(town, t)])
@@ -67,25 +70,32 @@ static func day(town, t: Dictionary) -> void:
 		town._dirty = true
 
 
-# The temple pantry's food, up to kcal, into the larder (the yard's goods pile), the oldest lot first. The kcal moved.
-static func _soup_line(town, t: Dictionary, kcal: int) -> int:
+# The temple pantry's larder food (TownFood.foods: what the staff eat), up to want_kcal, into the larder (the yard's goods pile), the oldest
+# lot first; other food (raw meat, fish) stays in the pantry. The kcal moved.
+static func _soup_line(town, t: Dictionary, want_kcal: int) -> int:
 	var lots: Array = t.get("temple_pantry", {}).get("lots", [])
+	var eats: Array = TownFood.foods(town)
 	var moved: int = 0
 
-	while moved < kcal and not lots.is_empty():
-		var item: String = str(lots[0][0])
+	for lot in lots:
+		if moved >= want_kcal:
+			break
+
+		var item: String = str(lot[0])
+
+		if not eats.has(item):
+			continue
+
 		var k: int = maxi(TownFood.kcal_of(town, item), 1)
-		var n: int = mini(int(lots[0][1]), ceili(float(kcal - moved) / float(k)))
+		var n: int = mini(int(lot[1]), ceili(float(want_kcal - moved) / float(k)))
 
 		if n > 0:
 			town._yard_goods(t, str(town.items.table.number_of(item)), n)
-			lots[0][1] = int(lots[0][1]) - n
+			lot[1] = int(lot[1]) - n
 			moved += n * k
 
-		if int(lots[0][1]) <= 0:
-			lots.pop_front()
-
 	if moved > 0:
+		t["temple_pantry"]["lots"] = lots.filter(func(x): return int(x[1]) > 0)
 		town._log(t, "The temple's soup line fed the town from its pantry")
 		town._dirty = true
 

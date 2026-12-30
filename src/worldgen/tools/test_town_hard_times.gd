@@ -93,13 +93,16 @@ func _init() -> void:
 		"red: the reserve refills the larder to 10 days: 80 smoked fish (55,800 kcal lacked) (%s)" % str(town.yard))
 	check(int(town.yard.get("flatbread", 0)) == 25 and (t["temple_pantry"]["lots"] as Array).size() == 1 and int(t["temple_pantry"]["lots"][0][1]) == 5,
 		"the soup line: 15 flatbread (a day, 6,000 kcal) from the temple pantry to the larder")
-	check(str(t["food_level"]) == "green" and not TownReserve.lines(town, t).has("Food is short."), "after the help: green again, the notice line goes")
+	check(str(t["food_level"]) == "green" and TownReserve.lines(town, t).has("Food is short."), "after the help: green again; the notice keeps Food is short. for the day")
+	check(t["reserve"].get("back", {}).has("smoked_fish"), "the released food is held back_days: the keeper does not fill it again from the larder at once")
 
 	town.yard = {}
 	town.items.stores[80] = {"smoked_fish": 0}
+	t["temple_pantry"]["lots"].append(["raw_meat", 10, 101])
 	check(HT.level(town, t) == "black", "an empty larder and an empty reserve: black")
 	HT.day(town, t)
-	check(str(t["food_level"]) == "black" and str(town.logs.back()).begins_with("Food level: black") and TownReserve.lines(town, t).has("Food is short."), "black: nothing to give; the level logged; Food is short.")
-
+	check(int(town.yard.get("flatbread", 0)) == 5 and (t["temple_pantry"]["lots"] as Array).size() == 1 and str(t["temple_pantry"]["lots"][0][0]) == "raw_meat",
+		"black: the soup line gives the pantry's last 5 flatbread; the raw meat (not a larder food) stays (%s)" % str(t["temple_pantry"]["lots"]))
+	check(str(t["food_level"]) == "red" and TownReserve.lines(town, t).has("Food is short."), "then red (5 flatbread is 0.35 days): logged; Food is short.")
 	print("test_town_hard_times: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
