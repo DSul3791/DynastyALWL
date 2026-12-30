@@ -282,7 +282,7 @@ func _test_own(cfg: Dictionary) -> void:
 	town.keep = 5
 	var paid: int = M.drop_catch(town, t, hunter, {"raw_meat": 10, "rabbit_hide": 2})
 	check(paid == 30 and int(town.yard.get("4", 0)) == 2 and int(town.yard.get("3", 0)) == 10 and not hunter.has("own"),
-		"no built stall: he sells the town all of it on its terms (raw meat: 5 needed at W and 5 at the surplus share 0.25 = 18; hide 12) (paid %d)" % paid)
+		"no built stall: he sells the town all of it on its terms (raw meat: 5 needed at its buy price (3, by kcal) and 5 at the surplus share 0.25 = 18; hide 12) (paid %d)" % paid)
 	t["works"] = ["market_stall_1"]
 	t["market_stall_1"] = {"state": "build", "id": 50, "at": [40.0, -20.0], "spot": [11.0, 5.0]}
 	town.items.stores[50] = {}
@@ -290,7 +290,7 @@ func _test_own(cfg: Dictionary) -> void:
 	town.yard = {}
 	paid = M.drop_catch(town, t, hunter, {"raw_meat": 10, "rabbit_hide": 2})
 	check(paid == 15 + 12 and int(town.yard.get("3", 0)) == 5 and int(hunter.get("own", {}).get("raw_meat", 0)) == 5,
-		"a stall stands: the town buys the 5 raw meat it needs at W and the hide; the other 5 wait for his stall (paid %d, own %s)" % [paid, str(hunter.get("own", {}))])
+		"a stall stands: the town buys the 5 raw meat it needs at its buy price and the hide; the other 5 wait for his stall (paid %d, own %s)" % [paid, str(hunter.get("own", {}))])
 	var farmer_like: Dictionary = {"id": "x", "role": "worker", "wage_copper": 21}
 	town.yard = {}
 	M.drop_catch(town, t, farmer_like, {"raw_meat": 3})
