@@ -1,0 +1,100 @@
+extends SceneTree
+
+# Town logistics slice L3a (src/stream/town_sleigh_run.gd; plan /mnt/project-files/design/TOWN_LOGISTICS_PLAN.md 3.5.3-3.5.6): a hauler on
+# a haul order drags the town log sleigh at the player vehicle pace (speed x load x climb x ground, server_carts rules), not the commute gait.
+#   godot --headless --path . --script res://src/worldgen/tools/test_town_sleigh_run.gd
+
+const TownScript := preload("res://src/stream/server_town.gd")
+const Run := preload("res://src/stream/town_sleigh_run.gd")
+const Logistics := preload("res://src/stream/town_logistics.gd")
+const DIR := "user://test_town_sleigh_run"
+
+var failures: int = 0
+var clock: float = 0.0
+
+
+class FakeItems:
+	var ground: String = ""
+	var ground_material: Callable = func(_x: float, _z: float) -> String: return ground
+
+	func crew_item_kg(_item: String) -> float:
+		return 18.0   # a softwood log (7 = 126 of the sleigh's 160 kg)
+
+	func town_item_id(_number: int) -> String:
+		return "log_spruce"
+
+
+func check(ok: bool, what: String) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+
+	if not ok:
+		failures += 1
+
+
+func _init() -> void:
+	DirAccess.make_dir_recursive_absolute(DIR)
+
+	for f in ["town.json", "town.json.prev", "town.json.tmp"]:
+		DirAccess.remove_absolute(DIR.path_join(f))
+
+	var town = TownScript.new()
+	town.game_seconds = func(): return clock
+	town.setup(DIR)
+	var fake := FakeItems.new()
+	town.items = fake
+	town.cfg["sleigh_run"] = {"on": true}
+	town.cfg["commute"] = {"mps": 3.2, "walk_mps": [1.3, 1.6], "min_m": 20.0, "cart_roles": []}
+	var t: Dictionary = {"id": "sr", "name": "Ashby", "staff": ["sr_h", "sr_m"], "log": [], "x": 0.0, "z": 0.0, "jobs": []}
+	town.towns = [t]
+	var hauler: Dictionary = {"id": "sr_h", "role": "worker", "town": "sr", "attrs": {"strength": 50.0, "fitness": 50.0}}
+	var other: Dictionary = {"id": "sr_m", "role": "worker", "town": "sr", "attrs": {}}
+	town.staff = {"sr_h": hauler, "sr_m": other}
+	var cart: Dictionary = {"id": "sr_cart1", "kind": "cart", "state": "working", "workers": ["sr_h"], "after": [], "load": {}}
+	t["jobs"].append(cart)
+	var npc: Dictionary = {"id": "sr_h", "pos": Vector3.ZERO}
+
+	# 1. The sleigh: the player's Log sleigh row.
+	check(is_equal_approx(float(Run.vehicle(town).get("speed_mps", 0.0)), 2.6) and is_equal_approx(Run.max_kg(town), 160.0), "the town sleigh: log_sleigh, 2.6 m/s, 160 kg (structures.json)")
+
+	# 2. Pace with the load.
+	check(is_equal_approx(Run.pace(town, hauler, cart), 2.6), "empty on the flat: 2.6 m/s")
+	var full: Dictionary = {"load": {"30": 7}}
+	check(is_equal_approx(Run.pace(town, hauler, full), 2.6 * (1.0 - 0.4 * 126.0 / 160.0)), "7 logs (126 of 160 kg): 2.6 x (1 - 0.4 x 0.79) = 1.78 m/s (%.3f)" % Run.pace(town, hauler, full))
+	check(is_equal_approx(Run.pace(town, hauler, cart, 0.0, "snow"), 2.6 * 1.35), "empty in snow: the runners are faster (x 1.35)")
+	check(Run.pace(town, hauler, full, 0.3) < Run.pace(town, hauler, full), "uphill with a load: slower")
+	check(is_equal_approx(Run.pace(town, hauler, full, 5.0), 0.3), "too steep: never stopped dead (0.3 m/s)")
+
+	# 3. Pull power: strength, fitness, Athleticism (server_carts.pull_power).
+	var strong: Dictionary = {"id": "sr_s", "role": "worker", "attrs": {"strength": 90.0, "fitness": 90.0}}
+	check(Run.power(town, strong) > Run.power(town, hauler), "a stronger, fitter hauler pulls harder")
+	check(Run.pace(town, strong, full, 0.3) > Run.pace(town, hauler, full, 0.3), "so he climbs faster with a load")
+
+	# 4. The plan answer: the hauler at the sleigh's pace, not the commute gait.
+	var out: Dictionary = {"goal": Vector3(200, 0, 0), "mps": 1.6}
+	Logistics.commute(town, hauler, npc, out)
+	check(is_equal_approx(float(out["mps"]), 2.6) and is_equal_approx(float(cart.get("pace", 0.0)), 2.6), "out to the piles with the empty sleigh: 2.6 m/s, not 3.2 (%s)" % str(out))
+	cart["load"] = {"30": 7}
+	fake.ground = "grass"
+	out = {"goal": Vector3(0, 0, 0), "mps": 1.6}
+	npc["pos"] = Vector3(200, 0, 0)
+	Logistics.commute(town, hauler, npc, out)
+	check(is_equal_approx(float(out["mps"]), 2.6 * (1.0 - 0.4 * 126.0 / 160.0)), "home with 7 logs on grass: 1.78 m/s (%.3f)" % float(out["mps"]))
+	out = {"goal": Vector3(200, 0, 0), "mps": 1.6}
+	Logistics.commute(town, other, {"id": "sr_m", "pos": Vector3.ZERO}, out)
+	check(is_equal_approx(float(out["mps"]), 3.2), "a worker with no haul order: the commute gait (3.2 m/s)")
+	cart["state"] = "done"
+	out = {"goal": Vector3(200, 0, 0), "mps": 1.6}
+	Logistics.commute(town, hauler, {"id": "sr_h", "pos": Vector3.ZERO}, out)
+	check(is_equal_approx(float(out["mps"]), 3.2), "his haul order done: the commute gait again")
+	cart["state"] = "working"
+	out = {"work": true}
+	check(not Run.drag(town, hauler, npc, out) and not out.has("mps"), "at the piles (no walk): no change")
+
+	# 5. No sleigh_run block: as before.
+	town.cfg.erase("sleigh_run")
+	out = {"goal": Vector3(200, 0, 0), "mps": 1.6}
+	Logistics.commute(town, hauler, {"id": "sr_h", "pos": Vector3.ZERO}, out)
+	check(is_equal_approx(float(out["mps"]), 3.2), "no sleigh_run block in town.json: the commute gait, as before")
+
+	print("test_town_sleigh_run: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
+	quit(1 if failures > 0 else 0)
