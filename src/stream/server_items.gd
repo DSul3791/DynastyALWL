@@ -20060,6 +20060,11 @@ func _plant_sapling(peer: int, item_id: String, spot: Vector3) -> void:
 	while used.has(new_slot) or (new_slot >= SAPLINGS_PER_CHUNK and _slot_taken_by_placer(home, (int(entry["id"]) << 16) | (0xFFFF - new_slot))):
 		new_slot += 1
 
+	# A freed slot gives the new plant an old plant's id: it starts fresh, not picked or bare (review of Dave's play-test fix 30 Dec 2026: E took a
+	# replanted bush whose id was picked before, and gave nothing).
+	var new_id: int = (int(entry["id"]) << 16) | (0xFFFF - new_slot)
+	_picked.erase("%d,%d,%d" % [home.x, home.y, new_id])
+	(_stripped.get("%d,%d" % [home.x, home.y], {}) as Dictionary).erase(new_id)
 	var now_s: float = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
 	_saplings.append({"slot": new_slot, "chunk": [home.x, home.y], "species": int(entry["id"]), "pos": spot, "planted_at": now_s if tree_species != "" else now_s - SAPLING_GROWN_S})   # a dug bush goes in full size; a seed starts as a sapling and grows like wild regrowth
 	_dirty = true

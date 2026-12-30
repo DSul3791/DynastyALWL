@@ -3649,11 +3649,14 @@ func _pick_flora(peer_id: int, chunk: Vector2i, id: int, near_m: float = -1.0) -
 	var species: Dictionary = flora.placer._by_id.get(id >> 16, {})
 	# A bush planted from a dug-up bush is not in the placer's list (Dave play-test 30 Dec 2026: a replanted raspberry bush showed berries and
 	# "press E", the gather sound played, and nothing came): it is read from the planted list, as _shrub_info reads it for an axe or pickaxe.
-	var planted: Dictionary = items.dynamic_shrub_info(home, id) if at < 0 else {}
+	var fruit_tree: bool = not species.is_empty() and int(species["kind"]) == PlacerScript.KIND_TREE and (items._drops.get("fruit_tree", {}) as Dictionary).has(str(species["name"]))
+	var planted: Dictionary = {}
+
+	if at < 0:   # a planted fruit tree is read from the same list once grown (a young one gives nothing)
+		planted = items.dynamic_tree_info(home, id) if fruit_tree else items.dynamic_shrub_info(home, id)
+
 	var plant_at: Vector3 = all["positions"][at] if at >= 0 else (planted.get("position", Vector3.ZERO) as Vector3)
 	var plant_h: float = float(all["heights"][at]) if at >= 0 else float(planted.get("height", 0.0))
-
-	var fruit_tree: bool = not species.is_empty() and int(species["kind"]) == PlacerScript.KIND_TREE and (items._drops.get("fruit_tree", {}) as Dictionary).has(str(species["name"]))
 
 	if (at < 0 and planted.is_empty()) or species.is_empty() or (int(species["kind"]) == PlacerScript.KIND_TREE and not fruit_tree):
 		return false
