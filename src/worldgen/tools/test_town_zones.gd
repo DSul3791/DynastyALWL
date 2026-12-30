@@ -25,7 +25,7 @@ class FakeTown:
 	extends RefCounted
 	var items := FakeItems.new()
 	var ground_height: Callable = func(_x: float, _z: float) -> float: return 10.0
-	var cfg: Dictionary = {"zones": {"on": true, "store_out_share": 0.45, "store_half_share": 0.25, "works_in_m": 8.0, "works_spots": 5, "works_step_deg": 30.0,
+	var cfg: Dictionary = {"zones": {"on": true, "ring_works": ["blacksmith"], "store_out_share": 0.45, "store_half_share": 0.25, "works_in_m": 8.0, "works_spots": 5, "works_step_deg": 30.0,
 		"dropoff_half_m": 2.5, "dropoff_in_m": 1.0, "log_lot": {"half_l": 15.0, "half_w": 10.0, "max_m": 120.0, "road_clear_m": 4.0, "step_m": 5.0, "max_rise_m": 4.0, "retry_days": 1}}}
 	var day: int = 3
 	var logs: Array = []
@@ -115,6 +115,18 @@ func _init() -> void:
 	Zones.catch_up(town, t6)
 	var lot6: Dictionary = t6["zones"].get("log_lot", {})
 	check(not lot6.is_empty() and absf(float(lot6["x"]) - 70.0) >= 19.0, "a road crossing between its points: the lot keeps 4 m clear of it")
+	# Ring works (slice 2, R4): the smithy on the works ring, its front to the stone; the k-th try the k-th spot; others not.
+	var spot: Dictionary = Zones.works_at(town, t, "blacksmith", 1)
+	check(not spot.is_empty() and Vector2(float(z["works"][1][0]), float(z["works"][1][1])).is_equal_approx(spot["at"]), "the smithy's 2nd try: the ring's 2nd spot")
+	check(not spot.is_empty() and (spot["dir"] as Vector2).dot(-(spot["at"] as Vector2).normalized()) > 0.99, "the smithy faces the founding stone")
+	check(Zones.works_at(town, t, "blacksmith", 5).is_empty(), "every spot tried: none")
+	check(Zones.works_at(town, t, "wagon", 0).is_empty() and not Zones.ring_ok(town, t, "wagon"), "the wagon is no ring works")
+	check(Zones.ring_ok(town, t, "blacksmith") and not Zones.ring_ok(town, {}, "blacksmith"), "ring_ok: once the ring is planned, no yard needed")
+	var town_json: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/town.json"))
+	var kiln: Dictionary = town_json["works"]["kiln"]
+	check(str(kiln["near"]) == "blacksmith" and bool(kiln["early"]) and kiln["after_works"] == ["blacksmith"], "town.json: the kiln beside the smithy from the start (Dave 30 Dec 2026)")
+	check(float(town_json["centre"]["square"]["half_m"]) == 40.0 and float(town_json["centre"]["roundabout"]["half_m"]) == 30.0, "town.json: the centre twice the size (Dave 30 Dec 2026)")
+	check(float(town_json["zones"]["dropoff_half_m"]) == 2.5, "town.json: Dave's 5 x 5 m drop-off")
 	# Switched off: nothing.
 	var t5: Dictionary = _town()
 	town.cfg["zones"]["on"] = false

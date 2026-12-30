@@ -10,8 +10,8 @@ static func smithy_sites(town, t: Dictionary, placed: bool) -> bool:
 	var go_early: bool = bool(town.cfg.get("works", {}).get("blacksmith", {}).get("early", false)) or (t.get("works", []) as Array).has("sawmill")   # no early flag: after the sawmill, as before
 	var can_lay: bool = town.items != null and town.items.has_method("crew_place_site")
 
-	if go_early and can_lay and t.has("yard") and not t.has("blacksmith") and str(t.get("camp", {}).get("state", "built")) == "built" and town._near_lot_ready(t, "blacksmith"):   # after the camp: both draw on the fire's stone pile (Lane A 9572333c: the smithy took it, the camp stood still)
-		t["blacksmith"] = {"state": "site"}   # the Primitive smithy in the yard (Dave 26 Dec 2026: "the smithy with a smelter to be built by day 2")
+	if go_early and can_lay and (t.has("yard") or preload("res://src/stream/town_zones.gd").ring_ok(town, t, "blacksmith")) and not t.has("blacksmith") and str(t.get("camp", {}).get("state", "built")) == "built" and town._near_lot_ready(t, "blacksmith"):   # after the camp: both draw on the fire's stone pile (Lane A 9572333c: the smithy took it, the camp stood still)
+		t["blacksmith"] = {"state": "site"}   # the Primitive smithy on the centre's works ring (root-cause plan R4), else in the yard (Dave 26 Dec 2026: by day 2)
 		town._dirty = true
 
 	if (t.get("works", []) as Array).has("blacksmith") and (t.get("works", []) as Array).has("sawmill") and not t.has("smithy_shop") \

@@ -171,3 +171,25 @@ static func in_dropoff(t: Dictionary, x: float, z: float) -> bool:
 
 	var rel: Vector2 = (Vector2(x, z) - Vector2(float(d["x"]), float(d["z"]))).rotated(-float(d["dir"]))
 	return absf(rel.x) <= float(d["half_m"]) and absf(rel.y) <= float(d["half_m"])
+
+
+# A works on the centre's works ring (zones.ring_works; R4, Dave 30 Dec 2026: "the smelter and the smithy should have been build in the town
+# center in the beginning with a kiln also"): its k-th try is the ring's k-th free spot, its front toward the founding stone.
+# {} when the works is not a ring works, the zones are not set, or every spot was tried.
+static func works_at(town, t: Dictionary, w: String, k: int) -> Dictionary:
+	if not (_zc(town).get("ring_works", []) as Array).has(w) or not t.has("zones"):
+		return {}
+
+	var spots: Array = t["zones"].get("works", [])
+
+	if k >= spots.size():
+		return {}
+
+	var at: Vector2 = Vector2(float(spots[k][0]), float(spots[k][1]))
+	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+	return {"at": at, "dir": (stone - at).normalized() if stone.distance_to(at) > 0.1 else Vector2.RIGHT}
+
+
+# Whether a ring works can be laid now: the ring is planned (no yard needed).
+static func ring_ok(town, t: Dictionary, w: String) -> bool:
+	return (_zc(town).get("ring_works", []) as Array).has(w) and not t.get("zones", {}).get("works", []).is_empty()

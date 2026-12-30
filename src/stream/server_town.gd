@@ -5837,19 +5837,20 @@ func _buy_horse(t: Dictionary, reserve: int) -> void:
 # tick): the wagon between the log piles and the goods piles, the smithy beside them. None takes it: again after retry_days.
 func _place_in_yard(t: Dictionary, w: String) -> void:
 	var wc: Dictionary = cfg.get("works", {}).get(w.rstrip("0123456789"), {})   # wagon2: the wagon's row (logistics L4b)
-	var y: Dictionary = t["yard"]
-	var dir: Vector2 = Vector2.from_angle(float(y["dir"]))
 	var k: int = int(t[w].get("try", 0))
+	var ring: Dictionary = preload("res://src/stream/town_zones.gd").works_at(self, t, w, k)   # a ring works: on the centre's works ring (root-cause plan R4)
+	var y: Dictionary = t.get("yard", {})
+	var dir: Vector2 = ring.get("dir", Vector2.from_angle(float(y.get("dir", 0.0))))
 	var offs: Array = wc.get("yard_spots_m", [0.0, 6.0, -6.0])
 	var what: String = str(wc.get("name", "the " + w))
 
-	if k >= offs.size():
+	if ring.is_empty() and (k >= offs.size() or y.is_empty()):
 		t[w] = {"state": "site", "retry_day": _day(_now()) + int(wc.get("retry_days", 1))}
 		_log(t, "Pax: no spot in the yard takes %s; he tries again later" % what)
 		return
 
-	var off: Array = offs[k] if offs[k] is Array else [offs[k], 0.0]
-	var at: Vector2 = Vector2(float(y["x"]), float(y["z"])) + dir.orthogonal() * float(off[0]) + dir * float(off[1])
+	var off: Array = ([0.0, 0.0] if not ring.is_empty() else (offs[k] if offs[k] is Array else [offs[k], 0.0]))
+	var at: Vector2 = ring.get("at", Vector2(float(y.get("x", 0.0)), float(y.get("z", 0.0)))) + dir.orthogonal() * float(off[0]) + dir * float(off[1])
 
 	var got: Dictionary = items.crew_place_site(str(wc.get("bp", "")), _v3(at), int(round(rad_to_deg(atan2(dir.x, dir.y)))), str(t["id"]))
 
