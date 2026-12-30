@@ -2301,7 +2301,7 @@ def town_no_hard_prices():
         text = src[i:i + 1 + m.start()] if m else src[i:]
         return "\n".join(line.split("#")[0] for line in text.splitlines())   # code only: a comment may say "winter"
     words = ("season", "winter", "off_season", "hard_times", "TownHardTimes", "larder_days", "level(")
-    for rel, name in (("src/stream/town_trades.gd", "buy_value"), ("src/stream/town_market_food.gd", "lot_price"), ("src/stream/town_inn_wants.gd", "give")):
+    for rel, name in (("src/stream/town_trades.gd", "buy_value"), ("src/stream/town_trades.gd", "town_price"), ("src/stream/town_market_food.gd", "lot_price"), ("src/stream/town_inn_wants.gd", "give")):
         hit = [w for w in words if w in body(rel, name)]
         check("R-NPC-TOWN-NO-HARD-PRICES", not hit, f"{rel} {name} (a town food price) reads no season or hard-times level ({hit})")
 
