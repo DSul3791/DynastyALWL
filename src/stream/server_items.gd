@@ -5813,6 +5813,7 @@ func _join_aimed_log(peer: int, number: int, count: int, aim: int, item_inst: Di
 		pile["by"] = key_of(peer)   # a town's pile stays the town's: a player's log on it is the town's now (else the town loses its yard pile)
 
 	_dirty = true
+	_save_now(aim)   # the pile with the logs from the pack, in the same save as the pack (a hard stop must not lose them)
 	_goal_event(peer, "log_piled")
 	return added
 
@@ -22046,6 +22047,7 @@ func _ground_take(number: int, want: int, at: Vector3, radius: float) -> int:
 		else:
 			g["count"] = int(g["count"]) - took
 
+		_save_now(gid)   # a world-item take: the next save writes this area with the pack or site that gained the goods (a hard stop must not give them twice)
 		taken += took
 
 	return taken
@@ -22383,6 +22385,8 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 					if g.has("scatter"):
 						_scatter_part_taken(g, int(src[1]))
 
+				_save_now(int(src[1]))   # a world-item take: the next save writes this area with the pack or site that gained the goods (a hard stop must not give them twice)
+
 		if put > 0:
 			have[str(need[0])] = int(have.get(str(need[0]), 0)) + put
 			_note_kinds(site, str(need[0]), taken)
@@ -22409,6 +22413,7 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 		return
 
 	_dirty = true
+	_save_now(id)   # the site record holds the goods pulled in now: in the same save as the piles and packs they came from
 
 	if done and _would_shut_in(str(it["struct"].get("owner", "")), _structures.get(str(it["struct"]["kind"]), {}), it["pos"], float(it["struct"]["yaw"])) >= 0:
 		_say(peer, "Pulled %s. Someone is in the way: finished, this would shut them in. It stays a blueprint until they move." % ", ".join(pulled))   # R-BUILD-NO-WALL-IN
@@ -38489,6 +38494,7 @@ func _stock_take(inv, number: int, want: int, stock: Dictionary, taken_inst: Arr
 		else:
 			_items.erase(int(ground[i][0]))
 
+		_save_now(int(ground[i][0]))   # a world-item take: the next save writes this area with the pack or site that gained the goods (a hard stop must not give them twice)
 		took += share
 		_dirty = true
 
