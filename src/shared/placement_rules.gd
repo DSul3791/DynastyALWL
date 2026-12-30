@@ -285,6 +285,8 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 # of a square ceiling and of a wall on, beside or along the pieces near the cursor, with or without a foundation under them; the foundation anchors
 # above (snap) give the same points where a foundation is, and the nearer point wins. Each returns [[spot, yaw, ground distance], ...] within
 # ANCHOR_REACH_M of the cursor across the ground, at most one a point, never where its kind already lies. `gables`: gables_within near the cursor.
+# shortcut: take-down (server _holds_up) asks these snap points too, so a piece held only by a neighbour of its own kind (a row of ceilings) stays up
+# when the wall under it comes down; there is no structural support rule yet. The near side of a roof slope's top is not offered (as QA #227).
 const SNAP_ALL_LOOK_M := 5.0   # rows this near the cursor across the ground are read (a 4 m piece's far cell and the reach to it)
 
 
