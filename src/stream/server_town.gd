@@ -35,6 +35,7 @@ const TownDevSeed := preload("res://src/stream/town_dev_seed.gd")   # testing on
 const TownAdminTalk := preload("res://src/stream/town_admin_talk.gd")   # Tom shows an admin the ledger and the work list
 const TownFamily := preload("res://src/stream/town_family.gd")   # NPC families: houses paid off from savings, town news (H1)
 const TownFood := preload("res://src/stream/town_food.gd")   # meals in kcal off the larder (food plan F1)
+const TownReserve := preload("res://src/stream/town_reserve.gd")   # the food reserve crates (food plan F3)
 const TownInnWants := preload("res://src/stream/town_inn_wants.gd")   # the inn want list and purse (food plan F2)
 const TownHire := preload("res://src/stream/town_hire.gd")   # G14: players hire a town worker (town_hire.gd)
 const TownWalls := preload("res://src/stream/town_walls.gd")   # the town wall and its gates (G4 slice 2)
@@ -7899,7 +7900,7 @@ func _crate_of(t: Dictionary, item: String, make: bool) -> int:
 	if not make:
 		return -1
 
-	var used: Array = crates.values()
+	var used: Array = (crates.values() + TownReserve.ids(t)).map(func(v): return int(v))   # not the reserve's crates (food plan F3); saved ids load as floats
 
 	for id in _crate_ids(t, int(cfg.get("works", {}).get("warehouse", {}).get("crate_bp", 234))):
 		if not used.has(int(id)) and items.crew_store_count(int(id), item) >= 0:
@@ -8045,6 +8046,7 @@ func _keep_warehouse(t: Dictionary) -> void:
 			left -= put
 			moved.append("%d %s" % [put, item])
 
+	TownReserve.keep(self, t, left, moved)   # the food reserve: rotation, then filling (food plan F3)
 	if not moved.is_empty():
 		_log(t, "%s put %s in the warehouse crates" % [str(staff[keeper].get("name", "")), ", ".join(moved)])
 		_dirty = true
@@ -9172,8 +9174,9 @@ func _larder_count(t: Dictionary) -> int:   # the yard's piles in one pass (Lane
 
 
 # The foods the staff eat from the yard: forage.foods and the town food store's eat list (T3c).
-func _larder_foods() -> Array:
-	return (cfg.get("forage", {}).get("foods", []) as Array) + (cfg.get("farm", {}).get("food_store", {}).get("eat", []) as Array)
+func _larder_foods() -> Array:   # and the reserve's foods: a rotated lot is eaten (food plan F3)
+	var out: Array = (cfg.get("forage", {}).get("foods", []) as Array) + (cfg.get("farm", {}).get("food_store", {}).get("eat", []) as Array)
+	return out + (cfg.get("reserve", {}).get("foods", []) as Array).filter(func(f): return not out.has(f))   # each once (_larder_count sums the list)
 
 
 # The meal copper that stays in town for one staff member's day: when the larder holds a day's kcal, it is eaten (TownFood.eat_day)
