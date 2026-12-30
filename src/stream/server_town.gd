@@ -35,6 +35,8 @@ const TownDevSeed := preload("res://src/stream/town_dev_seed.gd")   # testing on
 const TownAdminTalk := preload("res://src/stream/town_admin_talk.gd")   # Tom shows an admin the ledger and the work list
 const TownFamily := preload("res://src/stream/town_family.gd")   # NPC families: houses paid off from savings, town news (H1)
 const TownFood := preload("res://src/stream/town_food.gd")   # meals in kcal off the larder (food plan F1)
+const TownReserve := preload("res://src/stream/town_reserve.gd")   # the food reserve crates (food plan F3)
+const TownInnWants := preload("res://src/stream/town_inn_wants.gd")   # the inn want list and purse (food plan F2)
 const TownHire := preload("res://src/stream/town_hire.gd")   # G14: players hire a town worker (town_hire.gd)
 const TownWalls := preload("res://src/stream/town_walls.gd")   # the town wall and its gates (G4 slice 2)
 const HuntScript := preload("res://src/stream/town_hunt.gd")   # the town hunter (Town trades design T4a)
@@ -1173,7 +1175,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	for w in STATIONS + _trade_stations():   # and each trade shop's stations (works rows with "station"; Town_Trades_Design.md 3.2)
 		var wc: Dictionary = cfg.get("works", {}).get(w, {})
 		var ready: bool = t.get(str(wc.get("near", "blacksmith")), {}).has("yaw") and not t.has(w) and int(t.get("funds_copper", 0)) >= growth.cash_a_day(t) * int(wc.get("upgrade_days", 0)) \
-			and (int(wc.get("upgrade_days", 0)) == 0 or _upgrade_ok(t))   # an upgrade stage: money, staff and guards first
+			and (int(wc.get("upgrade_days", 0)) == 0 or _upgrade_ok(t)) and int(t.get("stage", 0)) >= int(wc.get("min_stage", 0))   # an upgrade stage: money, staff and guards first; a market stall's growth stage (food plan F4a)
 
 		for need in wc.get("after_works", ["blacksmith"]):
 			ready = ready and (t.get("works", []) as Array).has(str(need))
@@ -1434,6 +1436,7 @@ func _add_talk(rec: Dictionary) -> void:
 	board.add_choices(str(rec.get("role", "")), filled)   # "I bring word from the job board." (and the keeper's hand-in)
 	TownNotice.add_choices(str(rec.get("role", "")), filled)   # Pax: "What is the town working on?" (F3); Tom's follows "What does the town need?"
 	admin_talk.add_choices(str(rec.get("role", "")), filled)   # Tom: "Show me the town books." (the ledger and the work list), an admin only
+	TownInnWants.add_choices(str(rec.get("role", "")), filled)   # the innkeeper: "Does the kitchen need anything?" (food plan F2)
 	var post: Dictionary = filled.get("nodes", {}).get("post", {})
 
 	if bool(t.get("in_debt", false)) and filled.get("nodes", {}).has("funds") and post.has("choices"):   # a town in debt: Tom and the keeper say so (S5)
@@ -3823,8 +3826,10 @@ func _account_day(t: Dictionary, rec: Dictionary, wage: int) -> void:
 func _account_meals(t: Dictionary, rec: Dictionary) -> void:
 	var meals: int = int(cfg.get("day", {}).get("meals_copper", 16))
 
+	TownFood.eaten_w = 0.0
 	if preload("res://src/stream/town_front_camp.gd").camp_eat(self, t, rec) or _larder_eat(t) or _outside_meals(t, rec, meals):   # camp first (logistics L1c); Marga paid in coin by the town
 		_account_take(t, rec, meals)   # the town price, credit back to the town
+		TownInnWants.serve(self, t, meals, TownFood.eaten_w)   # a larder meal: the inn purse (food plan F2)
 		TownFood.mark_fed(rec, true)
 	else:
 		t["unfed_days"] = int(t.get("unfed_days", 0)) + 1   # no larder food and no coin for the kitchen
@@ -5106,9 +5111,9 @@ func _add_carts(t: Dictionary, logs: Array) -> void:
 
 # Pax lays the town's Log sleigh site in the yard (hauling.sleighs of them, one at a time); _build_step builds it, and t.sleighs counts it once it stands.
 func _make_sleigh(t: Dictionary) -> void:
-	var hc: Dictionary = cfg.get("hauling", {})
+	var wanted: int = preload("res://src/stream/town_sleigh_run.gd").want(self, t)   # hauling.sleighs, more when the roadside piles grow (logistics L3b)
 
-	if int(t.get("sleighs", 0)) >= int(hc.get("sleighs", 1)) or items == null or not t.has("yard"):
+	if int(t.get("sleighs", 0)) >= wanted or items == null or not t.has("yard"):
 		return
 
 	if int(t.get("sleigh_h", -1)) >= floori(_now() / 3600.0):
@@ -5159,7 +5164,7 @@ func _cart_step(t: Dictionary, job: Dictionary) -> bool:
 	if bool(job.get("deliver", false)):
 		return false
 
-	var cap: int = int(cfg.get("hauling", {}).get("load", 7))
+	var cap: int = preload("res://src/stream/town_sleigh_run.gd").cap(self, t, job)   # hauling.load; 12 on a donkey sleigh (logistics L3c)
 	var cargo: Dictionary = job.get("load", {})
 	var src: Dictionary = {}
 
@@ -7895,7 +7900,7 @@ func _crate_of(t: Dictionary, item: String, make: bool) -> int:
 	if not make:
 		return -1
 
-	var used: Array = crates.values()
+	var used: Array = (crates.values() + TownReserve.ids(t)).map(func(v): return int(v))   # not the reserve's crates (food plan F3); saved ids load as floats
 
 	for id in _crate_ids(t, int(cfg.get("works", {}).get("warehouse", {}).get("crate_bp", 234))):
 		if not used.has(int(id)) and items.crew_store_count(int(id), item) >= 0:
@@ -7940,9 +7945,10 @@ func keeper_stock(npc_id: String) -> Dictionary:
 	for item in (t.get("camp_piles", {}) as Dictionary).keys():
 		kinds.append(str(item))   # the piles by the camp fire too (Dave 25 Dec 2026: apples there he could not buy)
 
+	var surplus: int = TownFood.surplus_kcal(self, t)   # food sells only out of the larder's kcal over its keep (food plan F1c)
 	for item in kinds:
 		if str(item) != "" and not out.has(str(item)):
-			out[str(item)] = maxi(_yard_count(t, str(item)) + _camp_has(t, str(item)) - maxi(maxi(_keep_ore(t, str(item)), StoreMaster.build_keep(self, t, str(item))), floor_keep), 0)
+			out[str(item)] = mini(maxi(_yard_count(t, str(item)) + _camp_has(t, str(item)) - maxi(maxi(_keep_ore(t, str(item)), StoreMaster.build_keep(self, t, str(item))), floor_keep), 0), TownFood.sale_cap(self, str(item), surplus))
 
 	return out
 
@@ -8040,6 +8046,7 @@ func _keep_warehouse(t: Dictionary) -> void:
 			left -= put
 			moved.append("%d %s" % [put, item])
 
+	TownReserve.keep(self, t, left, moved)   # the food reserve: rotation, then filling (food plan F3)
 	if not moved.is_empty():
 		_log(t, "%s put %s in the warehouse crates" % [str(staff[keeper].get("name", "")), ", ".join(moved)])
 		_dirty = true
@@ -8423,7 +8430,7 @@ func _claimable(t: Dictionary, job: Dictionary) -> bool:
 			return false
 
 		if _in_take and _board_memo.has("carts"):
-			return int(_board_memo["carts"]) < int(t.get("sleighs", 0)) - MillRun.sleighs_held(self, t)
+			return int(_board_memo["carts"]) < preload("res://src/stream/town_sleigh_run.gd").count(t) - MillRun.sleighs_held(self, t)
 
 		var out: int = 0
 
@@ -8434,7 +8441,7 @@ func _claimable(t: Dictionary, job: Dictionary) -> bool:
 		if _in_take:
 			_board_memo["carts"] = out
 
-		return out < int(t.get("sleighs", 0)) - MillRun.sleighs_held(self, t)   # the far mill's sawyer drags one (town_mill_run.gd)
+		return out < preload("res://src/stream/town_sleigh_run.gd").count(t) - MillRun.sleighs_held(self, t)   # the far mill's sawyer drags one (town_mill_run.gd); donkey sleighs too (L3c)
 
 	return true
 
@@ -9167,8 +9174,9 @@ func _larder_count(t: Dictionary) -> int:   # the yard's piles in one pass (Lane
 
 
 # The foods the staff eat from the yard: forage.foods and the town food store's eat list (T3c).
-func _larder_foods() -> Array:
-	return (cfg.get("forage", {}).get("foods", []) as Array) + (cfg.get("farm", {}).get("food_store", {}).get("eat", []) as Array)
+func _larder_foods() -> Array:   # and the reserve's foods: a rotated lot is eaten (food plan F3)
+	var out: Array = (cfg.get("forage", {}).get("foods", []) as Array) + (cfg.get("farm", {}).get("food_store", {}).get("eat", []) as Array)
+	return out + (cfg.get("reserve", {}).get("foods", []) as Array).filter(func(f): return not out.has(f))   # each once (_larder_count sums the list)
 
 
 # The meal copper that stays in town for one staff member's day: when the larder holds a day's kcal, it is eaten (TownFood.eat_day)
@@ -9694,7 +9702,7 @@ func _take_order(rec: Dictionary) -> Dictionary:
 		elif help.is_empty() or (job["workers"] as Array).size() < (help["workers"] as Array).size():
 			help = job
 
-	var pick: Dictionary = free if not free.is_empty() else help
+	var pick: Dictionary = preload("res://src/stream/town_front_camp.gd").front_pick(self, t, rec, free if not free.is_empty() else help)   # a camp hand stays on his front (MOUNTAIN_RD_SPEED: the last pieces)
 
 	if pick.is_empty():
 		return {}
@@ -10526,6 +10534,7 @@ func _load_lot(t: Dictionary, kinds: Array, goods: bool, left: int) -> Array:
 	var y: Dictionary = t["yard"]
 	var piles: Dictionary = y.get("piles", {})
 	var lot: Array = []
+	var surplus: int = TownFood.surplus_kcal(self, t) if goods else -1   # food sells only out of the larder's kcal over its keep (food plan F1c)
 
 	for kind in kinds:
 		if left <= 0:
@@ -10534,7 +10543,8 @@ func _load_lot(t: Dictionary, kinds: Array, goods: bool, left: int) -> Array:
 		var at: Vector3 = _goods_spot(y, kinds.find(kind)) if goods else _pile_spot(y, kinds.find(kind))
 		var pile: int = items.crew_pile_find(int(piles.get(kind, -1)), at, int(kind), str(t["id"]))
 		var keep: int = maxi(_keep_ore(t, items.town_item_id(int(kind))), StoreMaster.build_keep(self, t, items.town_item_id(int(kind)))) if goods else 0   # and the next builds' goods (coordinator 27 Dec 2026)
-		var took: Array = items.crew_pile_take(pile, str(t["id"]), mini(left, items.crew_pile_count(pile, str(t["id"])) - keep)) if keep > 0 else items.crew_pile_take(pile, str(t["id"]), left)
+		var most: int = mini(left, TownFood.sale_cap(self, items.town_item_id(int(kind)), surplus))
+		var took: Array = items.crew_pile_take(pile, str(t["id"]), mini(most, items.crew_pile_count(pile, str(t["id"])) - keep)) if keep > 0 else items.crew_pile_take(pile, str(t["id"]), most)
 
 		if int(took[1]) <= 0:
 			continue

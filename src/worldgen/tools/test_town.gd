@@ -1250,6 +1250,34 @@ func _test_front_camp() -> void:
 	var camp_pick: Dictionary = town._take_order(rec)
 	check(str(near_pick.get("id", "")) == "fc_tools" and str(camp_pick.get("id", "")) != "fc_tools" and not (ftools["workers"] as Array).has("fc_w"),
 		"the morning tools order: a town hand takes it, a far-front camp hand does not walk to the fire (G1: about 2 h a day) (%s, %s)" % [str(near_pick.get("id", "")), str(camp_pick.get("id", ""))])
+	ftools["state"] = "done"
+	var ffar: Dictionary = {"id": "fc_mountain_61", "kind": "road", "a": [400.0, 0.0], "b": [420.0, 0.0], "n": 20, "i": 5, "state": "working", "workers": ["fc_x"], "prio": 990, "after": []}
+	t["jobs"].append(ffar)
+
+	for j in t["jobs"]:
+		(j["workers"] as Array).erase("fc_w")
+
+	road["state"] = "open"
+	rec.erase("camp_at")
+	var town_pick: Dictionary = town._take_order(rec)
+	(road["workers"] as Array).erase("fc_w")
+	rec["camp_at"] = [415.0, 0.0]   # fc_r (mid 110) is 305 m off, past front_camp.far_m 300
+	var front_pick: Dictionary = town._take_order(rec)
+	(ffar["workers"] as Array).erase("fc_w")
+	ffar["workers"] = ["fc_x", "fc_y", "fc_z", "fc_v"]
+	var full_pick: Dictionary = town._take_order(rec)
+	check(str(town_pick.get("id", "")) == "fc_r" and str(front_pick.get("id", "")) == "fc_mountain_61" and str(full_pick.get("id", "")) == "fc_r",
+		"the last road piece: a town hand takes the free near order; a camp hand helps the piece by his camp, up to road_camp.piece_hands (Lane A 7631744e: 1-2 hands d6-d11) (%s, %s, %s)" % [str(town_pick.get("id", "")), str(front_pick.get("id", "")), str(full_pick.get("id", ""))])
+	(road["workers"] as Array).erase("fc_w")
+	ffar["workers"] = ["fc_x"]
+	ffar["lanes"] = 2   # a Mountain Rd piece: the stage is "mountain"
+	var fmine: Dictionary = {"id": "fc_mine1_0", "kind": "road", "mine_road": true, "a": [405.0, 0.0], "b": [415.0, 0.0], "state": "open", "workers": [], "prio": 990, "after": []}
+	t["jobs"].append(fmine)
+	var mine_pick: Dictionary = town._take_order(rec)
+	(fmine["workers"] as Array).erase("fc_w")
+	(ffar["workers"] as Array).erase("fc_w")
+	check(town._road_stage(t) == "mountain" and str(mine_pick.get("id", "")) == "fc_mountain_61",
+		"a camp hand in the Mountain Rd stage takes no free mine road by his camp (Lane A 656d3011) (%s, %s)" % [town._road_stage(t), str(mine_pick.get("id", ""))])
 
 # The test mine (--dev-town-mine, Lane A #2768 adit run): the nearest find that Pax cannot lay out gives way to the next one.
 func _test_dev_mine_next() -> void:
@@ -1851,6 +1879,14 @@ func _test_keeper_sale() -> void:
 	t["camp_piles"] = {"wild_apples": 503}
 	check(int(town.keeper_stock("kt_keep").get("wild_apples", -1)) == 80 - floor_keep, "the Store Master lists the camp's apples (%s)" % str(town.keeper_stock("kt_keep")))
 	check(town.keeper_take("kt_keep", "wild_apples", 999) == 80 - floor_keep and int(fake.piles[503]) == floor_keep, "a buy takes the camp's apples over the keep")
+	town.cfg["forage"] = forage_cfg.duplicate(true)   # food plan F1c: a larder under its keep (full_days of meals for 1 staff, 24,000 kcal) sells no food
+	var fkeep: int = town._keep_ore(t, "wild_apples")   # a forage food's item keep (200)
+	fake.piles[503] = 250   # 20,000 kcal: under 24,000
+	check(int(town.keeper_stock("kt_keep").get("wild_apples", -1)) == 0 and town.keeper_take("kt_keep", "wild_apples", 999) == 0, "a short larder: the camp's apples are not for sale, though 50 are over the item keep (%s)" % str(town.keeper_stock("kt_keep")))
+	fake.piles[503] = 320   # 25,600 kcal: 1,600 over the keep, 20 apples
+	check(int(town.keeper_stock("kt_keep").get("wild_apples", -1)) == 20, "1,600 kcal over the larder's keep: 20 apples for sale, not the 120 over the item keep (%s)" % str(town.keeper_stock("kt_keep")))
+	fake.piles[503] = 1000   # 80,000 kcal
+	check(int(town.keeper_stock("kt_keep").get("wild_apples", -1)) == 700 and 1000 - fkeep == 800, "a full larder: the 56,000 kcal over its keep sell, 700 apples (the item keep would let 800 go) (%s)" % str(town.keeper_stock("kt_keep")))
 	# Dave 25 Dec 2026: "a store master who stands with tom and pax who is responsible for keeping track of stores and where they are
 	# stored": hired right after Pax, he stands with them and tells where each pile lies.
 	town.cfg["quota"] = quota_cfg.duplicate(true)   # _make takes these out

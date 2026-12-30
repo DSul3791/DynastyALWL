@@ -46,6 +46,8 @@ static func lines(town, t: Dictionary) -> Array:
 	if short != "" and short != "the last stage":
 		out.append(short.left(1).to_upper() + short.substr(1) + ".")   # "Hamlet needs 10 residents (7)."
 
+	out.append_array(preload("res://src/stream/town_reserve.gd").lines(town, t))   # "Reserve 40% full." (food plan F3)
+
 	var checks: Array = t.get("checks", [])
 
 	if not checks.is_empty():

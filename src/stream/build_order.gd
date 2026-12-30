@@ -421,7 +421,7 @@ static func soft_hand(town, t: Dictionary, j: Dictionary, carts: int) -> bool:
 	if bool(j.get("softwood", false)):
 		return true
 
-	return str(j.get("kind", "")) == "cart" and str(j.get("id", "")).contains("_soft_cart") and int(j.get("blocked_day", -1)) < town._day(town._now()) and carts < int(t.get("sleighs", 0))
+	return str(j.get("kind", "")) == "cart" and str(j.get("id", "")).contains("_soft_cart") and int(j.get("blocked_day", -1)) < town._day(town._now()) and carts < preload("res://src/stream/town_sleigh_run.gd").count(t)
 
 
 # The morning crew also gathers what the log sleigh still waits for (hauling.sleigh_goods; Lane A 777b1b02: "the log sleigh waits for twine"
@@ -431,7 +431,7 @@ static func soft_hand(town, t: Dictionary, j: Dictionary, carts: int) -> bool:
 # levelled d3, once a day, and for sticks): fewer than hauling.sleighs, and the yard done or laid out with River Rd done (the softwood spokes
 # start then too). Carting needs the yard done, so it is covered.
 static func sleigh_due(town, t: Dictionary) -> bool:
-	return int(t.get("sleighs", 0)) < int(town.cfg.get("hauling", {}).get("sleighs", 1)) and (town._yard_done(t) or ((t.get("yard", {}) as Dictionary).has("half_l") and river_done(town, t)))
+	return int(t.get("sleighs", 0)) < preload("res://src/stream/town_sleigh_run.gd").want(town, t) and (town._yard_done(t) or ((t.get("yard", {}) as Dictionary).has("half_l") and river_done(town, t)))
 
 
 # True while the sleigh's goods are got for it apart from a build order: due, and no sleigh site in build yet (its build order then buys and

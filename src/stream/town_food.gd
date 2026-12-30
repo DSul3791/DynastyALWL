@@ -57,6 +57,30 @@ static func portions(town, t: Dictionary) -> int:
 	return larder_kcal(town, t) / portion_kcal(town)
 
 
+# The larder's kcal over its keep: forage.full_days of meals (portions) for the staff. Only that is surplus (plan 3.3; food plan F1c:
+# before, a food over its item keep, 200, sold from a short larder). -1: no forage block, no kcal keep.
+static func surplus_kcal(town, t: Dictionary) -> int:
+	var fc: Dictionary = town.cfg.get("forage", {})
+
+	if fc.is_empty():
+		return -1
+
+	return maxi(larder_kcal(town, t) - int(fc.get("meal_items", 4)) * (t.get("staff", []) as Array).size() * int(fc.get("full_days", 10)) * portion_kcal(town), 0)
+
+
+static func larder_short(town, t: Dictionary) -> bool:
+	return surplus_kcal(town, t) == 0
+
+
+# The most of item a sale may take (surplus from surplus_kcal): a larder food that feeds, only its share of the surplus kcal; any other
+# good, no cap. shortcut: each food is capped alone, so two foods sold the same hour can each take the whole surplus.
+static func sale_cap(town, item: String, surplus: int) -> int:
+	if surplus < 0 or not (town._larder_foods() as Array).has(item) or kcal_of(town, item) <= 0:
+		return 1 << 30
+
+	return floori(float(surplus) / float(kcal_of(town, item)))
+
+
 # The larder foods that feed (kcal above 0), each once.
 static func foods(town) -> Array:
 	var out: Array = []
@@ -88,9 +112,14 @@ static func _stock(town, t: Dictionary) -> Array:
 	return out
 
 
+static var eaten_w: float = 0.0   # W of the larder food the last eat_kcal took (the inn purse, TownInnWants.serve); not saved
+
+
 # Takes kcal off the larder: the camp piles first (the older food), then the yard pile with the most kcal. Whole items, so the last one
 # can give more than asked. False, and nothing taken, when the larder holds less than kcal.
 static func eat_kcal(town, t: Dictionary, kcal: int) -> bool:
+	eaten_w = 0.0
+
 	if t.is_empty() or kcal <= 0:
 		return false
 
@@ -128,6 +157,7 @@ static func eat_kcal(town, t: Dictionary, kcal: int) -> bool:
 		var took: int = town._camp_take(t, str(best[0]), n) if col == 2 else town._yard_take(t, str(best[0]), n)
 		best[col] = 0 if took < n else int(best[col]) - took   # a pile that gave less than it showed counts as empty
 		left -= took * int(best[1])
+		eaten_w += float(took) * _w(town, str(best[0]))
 
 	town._dirty = true
 	return left <= 0
@@ -141,6 +171,15 @@ static func piles_kcal(town, t: Dictionary, piles: Dictionary) -> int:
 		n += maxi(town.items.crew_pile_count(int(piles[item]), str(t["id"])), 0) * kcal_of(town, str(item))
 
 	return n
+
+
+# W for one item (items.json value / sell_lot), as TownTrades._value (not preloaded here: town_trades -> town_money -> town_food).
+static func _w(town, item: String) -> float:
+	if town.items == null or not ("table" in town.items) or town.items.table == null:
+		return 0.0
+
+	var row: Dictionary = town.items.table.entry(item)
+	return float(row.get("value", 0)) / maxf(float(row.get("sell_lot", 1)), 1.0)
 
 
 # Takes kcal off {item: pile id} piles, the pile with the most kcal first. False, and nothing taken, when they hold less.
