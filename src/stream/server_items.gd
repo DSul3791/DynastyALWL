@@ -5271,6 +5271,7 @@ func _process_carcass(peer: int, inv, id: int, held_slot: int) -> void:   # held
 			_goal_event(peer, "snare_catch")   # a catch from a snare, worked (starter goal "Snare a rabbit", D-TRAP-1)
 
 	_dirty = true
+	_save_now(id)   # in the same save as the pack or store that gained the goods (a hard stop must not give them twice)
 
 
 func _throw(peer: int, inv, slot: int, direction: Vector3) -> void:
@@ -8138,6 +8139,7 @@ func crew_pick_litter(seg: Dictionary, reach: float, most: int) -> Array:
 		out.append([int(it["number"]), int(it["count"])])
 		_road_near.append(it["pos"])
 		_items.erase(id)
+		_save_now(id)   # in the same save as the town's goods it went to
 		_dirty = true
 
 	return out
@@ -8790,6 +8792,7 @@ func crew_pile_goods(pile_id: int, at: Vector3, number: int, count: int, town_id
 	if found >= 0:
 		_items[found]["count"] = int(_items[found]["count"]) + count
 		_dirty = true
+		_save_now(found)   # in the same save as the town stock it came from
 		_road_fresh.append(found)
 		_road_near.append(_items[found]["pos"])
 		return found
@@ -8800,6 +8803,7 @@ func crew_pile_goods(pile_id: int, at: Vector3, number: int, count: int, town_id
 	_zone_add(id)
 	_next_id += 1
 	_dirty = true
+	_save_now(id)   # a new town pile in the same save as the town stock it came from
 	_road_fresh.append(id)
 	_road_near.append(_items[id]["pos"])
 	return id
@@ -8864,6 +8868,7 @@ func crew_pile_logs(pile_id: int, at: Vector3, number: int, count: int, rot_y: f
 	if not pile.is_empty() and str(pile.get("by", "")) == town_id and _loose_log(pile) and int(pile["number"]) == number and int(pile["count"]) + count <= LogPileScript.CAP:
 		pile["count"] = int(pile["count"]) + count
 		_dirty = true
+		_save_now(found)   # in the same save as the town stock it came from
 		_road_fresh.append(found)   # the bigger pile goes out with the road's quick sync
 		_road_near.append(pile["pos"])
 		return found
@@ -8874,6 +8879,7 @@ func crew_pile_logs(pile_id: int, at: Vector3, number: int, count: int, rot_y: f
 	_zone_add(id)
 	_next_id += 1
 	_dirty = true
+	_save_now(id)   # a new town pile in the same save as the town stock it came from
 	_road_fresh.append(id)
 	_road_near.append(_items[id]["pos"])
 	return id
@@ -9248,9 +9254,12 @@ func crew_snare_check(id: int) -> int:
 	if number <= 0:
 		return 0
 
-	_items.erase(int(st["catch"]))   # shortcut: the whole item's age (whole_age) is not kept on the town's goods piles
+	var catch_id: int = int(st["catch"])
+	_items.erase(catch_id)   # shortcut: the whole item's age (whole_age) is not kept on the town's goods piles
 	st.erase("catch")
 	_dirty = true
+	_save_now(catch_id)   # the catch and the snare in the same save as the town's goods
+	_save_now(id)
 	return number
 
 
@@ -9277,6 +9286,7 @@ func crew_pit_check(id: int, at: Vector3) -> Dictionary:
 
 		var species: String = str(body["struct"].get("species", ""))
 		_items.erase(bid)
+		_save_now(bid)   # in the same save as the town's goods
 		_road_near.append(at)   # the players near it see it go
 		_dirty = true
 		return {"cover": cover, "species": species}
@@ -12853,6 +12863,7 @@ func _pick_up_fire(peer: int, inv, id: int) -> void:
 	_chests.erase(int(fire.get("uid", 0)))
 	_items.erase(id)
 	_dirty = true
+	_save_now(id)   # in the same save as the pack or store that gained the goods (a hard stop must not give them twice)
 
 
 # The sticks a freshly laid fire holds in its store (_place): its kit's first fuel, start_burn_game_s of burning.
@@ -23369,6 +23380,7 @@ func _use_struct(peer: int, inv, id: int, choice: int = 0, held_slot: int = -1) 
 		_gain_source = was_src
 		_items.erase(id)
 		_dirty = true
+		_save_now(id)   # in the same save as the pack or store that gained the goods (a hard stop must not give them twice)
 		return
 
 	if str(def.get("use", "")) == "kiln":   # E lights the Kiln while it holds wood and puts it out (master s2.6)
@@ -25951,6 +25963,7 @@ func take_loose(id: int) -> Array:
 	var it: Dictionary = _items[id]
 	var out: Array = [int(it["number"]), int(it["count"])]
 	_items.erase(id)
+	_save_now(id)   # in the same save as the pack or store that gained the goods (a hard stop must not give them twice)
 	_dirty = true
 	return out
 
@@ -26042,6 +26055,7 @@ func take_one(id: int) -> Array:
 	if int(it["count"]) <= 0:
 		_items.erase(id)
 
+	_save_now(id)   # in the same save as the pack or store that gained the goods (a hard stop must not give them twice)
 	_dirty = true
 	return [int(it["number"]), 1]
 

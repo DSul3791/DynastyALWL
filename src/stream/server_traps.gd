@@ -775,10 +775,13 @@ func collect(peer: int, id: int) -> bool:
 	if not host.can_take_whole(peer, number, age):
 		return true   # too heavy or no room: said, and the catch stays in the trap
 
-	host._items.erase(int(st["catch"]))
+	var catch_id: int = int(st["catch"])
+	host._items.erase(catch_id)
 	st.erase("catch")
 	host._dirty = true
 	host.give(peer, number, 1, {}, age)
+	host._save_now(catch_id)   # in the same save as the pack or store that gained the goods (a hard stop must not give them twice)
+	host._save_now(id)
 	return true
 
 
@@ -940,6 +943,7 @@ func _take_from_pit(peer: int, id: int) -> bool:
 
 			host._items.erase(int(found[2]))
 			host.give(peer, number, 1, {}, age)
+			host._save_now(int(found[2]))   # in the same save as the pack or store that gained the goods (a hard stop must not give them twice)
 		else:
 			body["pos"] = feet   # out of the pit onto the rim at the taker's feet, for the knife
 
