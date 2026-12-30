@@ -11,7 +11,7 @@ extends RefCounted
 #   at the first fire, camp_cook.roast_s game seconds a piece, up to roast_most a time, back onto the camp's food piles as roast food (eaten by
 #   kcal at the camp meal, TownFrontCamp.camp_eat). A roast starts fresh (R-FOOD-COOKED-FRESH).
 # - Between the meals he keeps the camp supplied: under order_days of the crew's rations on the piles, he walks a fetch run (carry_kg) to the
-#   yard's raw meat or fish, else the larder food pile with the most kcal (TownFrontCamp._food_source), and piles it by the first fire.
+#   yard's food that cooks (raw meat, fish, roots), else the larder food pile with the most kcal (TownFrontCamp._food_source), and piles it by the first fire.
 #   The crew's own fetch (TownFrontCamp._order_food) still runs; his comes first. No food anywhere: he looks again the next day.
 # Shortcuts: the fire is taken as lit (no fuel); no Campfire pot stew yet; the camp food stays in piles (no supply crate); road camps only
 # (no mine camp yet); the day's meal charge (TownFrontCamp.camp_eat) takes the pile with the most kcal, raw food too, before a roast; a hot
