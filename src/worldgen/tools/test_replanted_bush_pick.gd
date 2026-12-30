@@ -114,16 +114,6 @@ func _plant(items, inv, item_id: String, spot: Vector3) -> int:
 	return (int(planted["species"]) << 16) | (0xFFFF - int(planted["slot"]))
 
 
-func _total(inv) -> int:
-	var total: int = 0
-
-	for n in inv.numbers:
-		if int(n) != 0:
-			total += inv.count_of(int(n))
-
-	return total
-
-
 # A stand-in for the server's flora (server_flora.gd): chunk (0, 0) with no wild plants.
 class FakePlacer:
 	var chunk_m: float = 256.0
