@@ -77,6 +77,14 @@ func seed_world(items) -> Dictionary:
 	items.drop_in_world(stone, 3, Vector3(10.0, 10.0, 140.0), 0, 900.0)       # ages away
 	items.drop_in_world(stone, 2, Vector3(30.0, 10.0, 140.0), 0, 30000.0)
 	items.drop_in_world(stone, 12, Vector3(50.0, 10.0, 140.0), 0, 1.0e9)      # a kept pile
+	# The wet-wood and ground-spoil lists (NEXT_COSTS.md ranks 5 and 7): loose logs in the open and by a lit fire (wetted by the showers,
+	# dried after), and food on the ground that ages to rotten food in the run.
+	var log_n: int = items.table.number_of("log_oak")
+	items.drop_in_world(log_n, 2, Vector3(70.0, 10.0, 140.0), 0, 1.0e9)
+	items.drop_in_world(log_n, 1, Vector3(21.0, 10.0, 20.0), 0, 1.0e9)       # beside the lit log fire
+	var pulp: int = items.table.number_of("blueberry_pulp")
+	items.drop_in_world(pulp, 3, Vector3(90.0, 10.0, 140.0), maxi(items.table.shelf_units(pulp) - 5, 0), 1.0e9)   # nearly spoilt: rots early in the run
+	items.drop_in_world(items.table.number_of("blueberry_jam"), 1, Vector3(110.0, 10.0, 140.0), 0, 1.0e9)
 	return ids
 
 
@@ -134,6 +142,23 @@ func _init() -> void:
 		pile_left = pile_left or (int(lists._items[id]["number"]) == stone and lists._items[id]["pos"].distance_to(Vector3(50.0, 10.0, 140.0)) < 1.0)
 
 	check(pile_left, "the kept pile with an ordinary drop on it is still there (a never-expiring heap stays so)")
+	var rotten: int = lists.table.number_of(str(lists.table.spoilage().get("rotten_item", "rotten_food")))
+	var seen: Dictionary = {"rotten": false, "wood_list": 0, "spoil_list": 0}
+
+	for id in lists._items:
+		seen["rotten"] = bool(seen["rotten"]) or (int(lists._items[id]["number"]) == rotten and lists._items[id]["pos"].distance_to(Vector3(90.0, 10.0, 140.0)) < 1.0)
+
+	var index: Dictionary = lists._tick_index()
+	seen["wood_list"] = (index.get("wood", []) as Array).size()
+	seen["spoil_list"] = (index.get("spoil", []) as Array).size()
+	check(bool(seen["rotten"]), "the food on the ground aged to rotten food on the spoil list, as on the walk")
+	var jam_on: bool = false
+
+	for id in index.get("spoil", []):
+		jam_on = jam_on or int(lists._items[id]["number"]) == lists.table.number_of("blueberry_jam")
+
+	check(jam_on and int(seen["wood_list"]) >= 2 and int(seen["wood_list"]) < lists._items.size() and int(seen["spoil_list"]) < lists._items.size(),
+		"the wood list holds the logs and the spoil list the jam, not every item (wood %d, spoil %d, items %d; the rotted food has no shelf life and leaves at a full sort)" % [seen["wood_list"], seen["spoil_list"], lists._items.size()])
 
 	# A fire lit since the last full sort burns on the next tick; an item gone from the world is skipped; an item made by an earlier part of
 	# a tick (a lit brazier's charcoal) ages in that same tick, as with the full walk.
