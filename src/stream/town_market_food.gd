@@ -300,7 +300,7 @@ static func inn_plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> D
 
 	if b.is_empty():
 		if not open_at(town, now) or int(rec.get("market_buy_day", -1)) == day or now < float(rec.get("market_look_s", -1.0)) \
-				or not (rec.get("restock", {}).get("got", {}) as Dictionary).is_empty() or not (rec.get("shelf_hold", {}) as Dictionary).is_empty():
+				or not (rec.get("restock", {}).get("got", {}) as Dictionary).is_empty():
 			return {}   # closed, been today, looked a moment ago, or his hands hold a shelf load (carry limit)
 
 		rec["market_look_s"] = now + float(_c(town).get("look_h", 0.25)) * 3600.0   # no stall stocked yet (the farmer walks there after 7:00): he looks again soon
@@ -373,6 +373,9 @@ static func _inn_buy(town, t: Dictionary, rec: Dictionary, b: Dictionary) -> voi
 	var kg: float = 0.0
 	var most_kg: float = float(_c(town).get("carry_kg", 40.0))
 	var got: Dictionary = b["got"]
+
+	for held in rec.get("shelf_hold", {}):   # what he still carries for his shelf counts toward the carry limit
+		kg += float(town.items.crew_item_kg(str(held))) * float(rec["shelf_hold"][held])
 	var paid: int = 0
 	var said: Array = []
 
