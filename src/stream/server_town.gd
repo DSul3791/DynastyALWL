@@ -1101,6 +1101,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 				roster_changed.call()
 
 	temple.hire(t)   # the temple keeper, once the temple stands
+	preload("res://src/stream/town_camp_cook.gd").hire(self, t)   # a road camp of 6 or more gets a cook (food plan F7a)
 
 	if not guard.is_empty():   # guards (Dave 20 Dec 2026: "guards to maintain the peace and patrol the roads")
 		_arm_new_guard(t, guard)
@@ -1746,6 +1747,9 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		return rest
 
 	var leave: bool = family.on_leave(rec)   # NPC families F2c: a mother on leave keeps a day off, a guard or innkeeper too (the other shift covers)
+	var cook: Dictionary = preload("res://src/stream/town_camp_cook.gd").plan(self, town_of(str(rec["town"])), rec, npc) if str(rec["role"]) == "camp_cook" and not leave else {}
+	if not cook.is_empty():
+		return cook   # the camp cook's day at his road camp (food plan F7a)
 
 	if str(rec["role"]) == "guard" and not leave:
 		return _guard_plan(rec, npc)
