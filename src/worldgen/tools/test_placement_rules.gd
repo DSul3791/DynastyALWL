@@ -213,8 +213,8 @@ func _init() -> void:
 	var porch: Array = [{"pos": Vector3(50.0, 10.0, 50.0), "state": 25, "yaw": 0.0}, {"pos": Vector3(49.0, 12.7, 49.0), "state": 23, "yaw": 0.0}, {"pos": Vector3(49.0, 11.82, 47.0), "state": int(cfg["structures"]["thatch_roof"]["state"]), "yaw": 180.0}]
 	var on_porch: Array = Rules.snap(cfg, "floor_section_kit", Vector3(49.1, 12.82, 48.9), 0, porch)
 	check(not (bool(on_porch[2]) and is_equal_approx(on_porch[0].y, 12.82) and is_equal_approx(on_porch[0].x, 49.0) and is_equal_approx(on_porch[0].z, 49.0)), "a panel hung from a ceiling's edge offers no second ceiling on that ceiling (%s)" % str(on_porch))
-	var too_far: Array = Rules.snap(cfg, "floor_section_kit", Vector3(59.2, 12.0, 49.3), 0, hall)
-	check(not bool(too_far[2]), "past 3 ceilings from the foundation it does not (%s)" % str(too_far))
+	var far_on: Array = Rules.snap(cfg, "floor_section_kit", Vector3(59.2, 12.0, 49.3), 0, hall)
+	check(bool(far_on[2]) and far_on[0].is_equal_approx(Vector3(59.0, 12.7, 49.0)), "past 3 ceilings from the foundation it snaps too (R-BUILD-SNAP-ALL, Dave 30 Dec 2026; %s)" % str(far_on))
 	# Stairs on a foundation turn square with it and sit on its half-metre grid, inside its edge (QA #129).
 	var stair: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(51.83, 10.3, 51.6), 97, [{"pos": Vector3(50.0, 10.0, 50.0), "state": 25, "yaw": 0.0}])
 	check(bool(stair[2]) and int(stair[1]) == 90 and stair[0].is_equal_approx(Vector3(50.0, 10.3, 51.5)), "stairs on a foundation snap square and flush inside its edge (%s)" % str(stair))
@@ -576,6 +576,7 @@ func _init() -> void:
 	_wall_top_checks(cfg)
 	_hung_wall_checks(cfg)
 	print("placement rules: %d failures" % failures)
+	_snap_all_checks(cfg)
 	quit(1 if failures > 0 else 0)
 
 
@@ -1043,3 +1044,40 @@ func _tri_roof_checks(cfg: Dictionary) -> void:
 		var want: Vector3 = mid + Vector3(sin(th) * 2.0 * r, 4.3, cos(th) * 2.0 * r)
 		var got: Array = Rules.snap(cfg, "stone_triangle_roof", want, 60 * k, hex)
 		check(bool(got[2]) and (got[0] as Vector3).distance_to(want) < 0.01 and int(got[1]) == 60 * k, "pavilion roof %d lies on its outer posts, rising to the middle (%s)" % [k, str(got)])
+
+
+# Every building piece snaps to every other (Dave 30 Dec 2026, R-BUILD-SNAP-ALL): ceilings and walls on, beside or along a wall, a ceiling, a beam,
+# a roof panel's high edge or a pillar, with no foundation under them.
+func _snap_all_checks(cfg: Dictionary) -> void:
+	var st: Dictionary = cfg["structures"]
+	var wall: int = int(st["wall_section"]["state"])
+	var ceiling: int = int(st["floor_section"]["state"])
+	var top: float = float(st["wall_section"].get("height_m", Rules.WALL_HEIGHT_M))
+	var lone_wall: Array = [{"pos": Vector3(100.0, 10.0, 100.0), "state": wall, "yaw": 0.0}]
+	var by_wall: Array = Rules.snap(cfg, "floor_section_kit", Vector3(100.1, 10.0 + top, 101.0), 0, lone_wall)
+	check(bool(by_wall[2]) and by_wall[0].is_equal_approx(Vector3(100.0, 10.0 + top, 101.0)), "a ceiling snaps beside a lone wall's top, no foundation (%s)" % str(by_wall))
+	var other_side: Array = Rules.snap(cfg, "floor_section_kit", Vector3(100.1, 10.0 + top, 98.9), 0, lone_wall)
+	check(bool(other_side[2]) and other_side[0].is_equal_approx(Vector3(100.0, 10.0 + top, 99.0)), "and on its other side (%s)" % str(other_side))
+	var beam: Array = [{"pos": Vector3(110.0, 12.0, 110.0), "state": int(st["log_beam_4m"]["state"]), "yaw": 0.0}]
+	var on_beam: Array = Rules.snap(cfg, "floor_section_kit", Vector3(111.1, 12.3, 111.1), 0, beam)
+	check(bool(on_beam[2]) and on_beam[0].is_equal_approx(Vector3(111.0, 12.0 + Rules.BEAM_TOP_M, 111.0)), "a ceiling snaps beside a flat beam's top (%s)" % str(on_beam))
+	var roof: Array = [{"pos": Vector3(120.0, 15.0, 121.0), "state": int(st["thatch_roof"]["state"]), "yaw": 0.0}]
+	var high: float = 15.0 + Rules.roof_panel_rise(st["thatch_roof"]) * 0.5
+	var on_slope: Array = Rules.snap(cfg, "floor_section_kit", Vector3(120.1, high, 118.9), 0, roof)
+	check(bool(on_slope[2]) and on_slope[0].is_equal_approx(Vector3(120.0, high, 119.0)), "a ceiling snaps to a roof slope's top edge with no foundation near (Dave's player, 30 Dec 2026; %s)" % str(on_slope))
+	var lone_ceiling: Array = [{"pos": Vector3(130.0, 12.0, 130.0), "state": ceiling, "yaw": 0.0}]
+	var beside: Array = Rules.snap(cfg, "floor_section_kit", Vector3(132.2, 12.0, 130.2), 0, lone_ceiling)
+	check(bool(beside[2]) and beside[0].is_equal_approx(Vector3(132.0, 12.0, 130.0)), "a ceiling snaps beside a lone ceiling (%s)" % str(beside))
+	var on_edge: Array = Rules.snap(cfg, "wall_section_kit", Vector3(130.1, 12.1, 131.1), 0, lone_ceiling)
+	check(bool(on_edge[2]) and on_edge[0].is_equal_approx(Vector3(130.0, 12.0 + Rules.CEILING_TOP_M, 131.0)) and int(on_edge[1]) == 0, "a wall snaps on a lone ceiling's edge, on its top (%s)" % str(on_edge))
+	var stacked: Array = Rules.snap(cfg, "wall_section_kit", Vector3(100.2, 10.0 + top + 0.1, 100.1), 0, lone_wall)
+	check(bool(stacked[2]) and stacked[0].is_equal_approx(Vector3(100.0, 10.0 + top, 100.0)) and int(stacked[1]) == 0, "a wall snaps on a lone wall's top (%s)" % str(stacked))
+	var on_end: Array = Rules.snap(cfg, "wall_section_kit", Vector3(102.1, 10.0, 100.1), 0, lone_wall)
+	check(is_equal_approx(on_end[0].x, 102.0) and is_equal_approx(on_end[0].z, 100.0) and int(on_end[1]) == 0, "a wall lines up beside a lone wall's end, on what is under it (%s)" % str(on_end))
+	var pillar: Array = [{"pos": Vector3(160.0, 10.0, 160.0), "state": int(st["wooden_pillar"]["state"]), "yaw": 0.0}]
+	var at_post: Array = Rules.snap(cfg, "wall_section_kit", Vector3(161.1, 10.0, 160.1), 0, pillar)
+	check(is_equal_approx(at_post[0].x, 161.0) and is_equal_approx(at_post[0].z, 160.0) and int(at_post[1]) == 0, "a wall lines up with an end at a pillar (%s)" % str(at_post))
+	var post_side: Array = Rules.snap(cfg, "wall_section_kit", Vector3(160.1, 10.0, 161.1), 0, pillar)
+	check(is_equal_approx(post_side[0].x, 160.0) and is_equal_approx(post_side[0].z, 161.0) and int(post_side[1]) == 270, "and on the pillar's other sides, turned along them (%s)" % str(post_side))
+	var on_wall_beam: Array = Rules.snap(cfg, "wall_section_kit", Vector3(111.1, 12.3, 110.1), 0, beam)
+	check(bool(on_wall_beam[2]) and on_wall_beam[0].is_equal_approx(Vector3(111.0, 12.0 + Rules.BEAM_TOP_M, 110.0)), "a wall snaps on a flat beam's top (%s)" % str(on_wall_beam))
