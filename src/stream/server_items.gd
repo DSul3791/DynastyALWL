@@ -5813,6 +5813,7 @@ func _join_aimed_log(peer: int, number: int, count: int, aim: int, item_inst: Di
 		pile["by"] = key_of(peer)   # a town's pile stays the town's: a player's log on it is the town's now (else the town loses its yard pile)
 
 	_dirty = true
+	_save_now(aim)   # the pile with the logs from the pack, in the same save as the pack (a hard stop must not lose them)
 	_goal_event(peer, "log_piled")
 	return added
 
@@ -11381,6 +11382,7 @@ func _lay_fire(peer: int, number: int, spot: Vector3) -> void:
 	_fire_apply_store(laid_fire, _fire_store(laid_fire))
 	_next_id += 1
 	_dirty = true
+	_save_now(_next_id - 1)   # a finished campfire site is erased for this fire: both in the same save, or a hard stop loses the campfire
 	_goal_event(peer, "placed", "campfire")   # the fire hint and goals count a laid fire
 
 
@@ -21947,6 +21949,7 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 		return
 
 	it["struct"]["born"] = _now_game_s()
+	_save_now(id)   # the repaired piece in the same save as the piles and pack its materials came from
 
 	if it["struct"].has("raft"):
 		it["struct"]["raft"].erase("dmg")   # the hammer mends the hits too
@@ -22005,6 +22008,7 @@ func _upgrade_coop(peer: int, inv, id: int, hammer: int) -> void:
 	_free_trapped(it["pos"])   # anyone now inside the bigger coop steps out (the doors' rule)
 	coops.settle(id)   # birds that waited in the store and now have room count as already there: no one's taming starts again
 	_dirty = true
+	_save_now(id)   # the bigger coop in the same save as the piles and pack its materials came from
 	_say(peer, "Your coop is now the %s. It holds %d birds." % [next_name, int(coops.pen(next)["room"])])
 	_goal_event(peer, "placed", next)   # counts as building that tier
 
@@ -22040,12 +22044,8 @@ func _ground_take(number: int, want: int, at: Vector3, radius: float) -> int:
 
 		var g: Dictionary = _items[gid]
 		var took: int = mini(int(g["count"]), want - taken)
-
-		if took >= int(g["count"]):
-			_items.erase(gid)
-		else:
-			g["count"] = int(g["count"]) - took
-
+		_take_from(gid, took)   # as a pickup: a natural scatter pile is marked taken, so its cell never lays it full again (review 30 Dec 2026: the goods came twice)
+		_save_now(gid)   # a world-item take: the next save writes this area with the pack or site that gained the goods (a hard stop must not give them twice)
 		taken += took
 
 	return taken
@@ -22383,6 +22383,8 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 					if g.has("scatter"):
 						_scatter_part_taken(g, int(src[1]))
 
+				_save_now(int(src[1]))   # a world-item take: the next save writes this area with the pack or site that gained the goods (a hard stop must not give them twice)
+
 		if put > 0:
 			have[str(need[0])] = int(have.get(str(need[0]), 0)) + put
 			_note_kinds(site, str(need[0]), taken)
@@ -22409,6 +22411,7 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 		return
 
 	_dirty = true
+	_save_now(id)   # the site record holds the goods pulled in now: in the same save as the piles and packs they came from
 
 	if done and _would_shut_in(str(it["struct"].get("owner", "")), _structures.get(str(it["struct"]["kind"]), {}), it["pos"], float(it["struct"]["yaw"])) >= 0:
 		_say(peer, "Pulled %s. Someone is in the way: finished, this would shut them in. It stays a blueprint until they move." % ", ".join(pulled))   # R-BUILD-NO-WALL-IN
@@ -38489,6 +38492,7 @@ func _stock_take(inv, number: int, want: int, stock: Dictionary, taken_inst: Arr
 		else:
 			_items.erase(int(ground[i][0]))
 
+		_save_now(int(ground[i][0]))   # a world-item take: the next save writes this area with the pack or site that gained the goods (a hard stop must not give them twice)
 		took += share
 		_dirty = true
 
