@@ -100,10 +100,18 @@ func _init() -> void:
 	before = inv.count_of(raspberries)
 	check(moved >= 0 and not shown_bare.has(moved) and host._pick_flora(1, home, moved) and inv.count_of(raspberries) > before, "a bush picked last season, moved this season, bears at once")
 
+	# Picked bare and dug up in one season, planted in the next: it bears (a dig counts only in its own season).
+	_dig(items, moved)
+	stamp[0] = 3
+	var later: int = _plant_from_pack(items, inv, "raspberry_bush", Vector3(11.0, 10.0, 12.0))
+	items._last_gather.clear()
+	before = inv.count_of(raspberries)
+	check(later >= 0 and not shown_bare.has(later) and host._pick_flora(1, home, later) and inv.count_of(raspberries) > before, "a bush picked bare and dug up last season, planted this season, bears")
+
 	# After a restart the freed slot is free again: a bush planted in it is not held back by the old plant's pick (3 game days).
 	items._picked["0,0,%d" % rasp_id] = 5000000.0
 	items._stripped["0,0"][rasp_id] = 2
-	check(items.remove_dynamic(home, moved), "the moved bush is taken away")
+	check(items.remove_dynamic(home, later), "the moved bush is taken away")
 	items._freed_slots.clear()
 	var third: int = _plant(items, inv, "raspberry_bush", Vector3(11.0, 10.0, 12.0))
 	check(third == rasp_id, "after a restart the new bush takes the first freed slot (id %d, was %d)" % [third, rasp_id])
@@ -122,6 +130,21 @@ func _init() -> void:
 	# A wild id that is not in the chunk and not planted: nothing.
 	items._last_gather.clear()
 	check(not host._pick_flora(1, home, (int(items._flora_by_name["raspberry"]["id"]) << 16) | 7), "an unknown plant id gives nothing")
+
+	# Picked bare, dug up, and the player leaves and joins again: planted the same season, it stays bare (the mark goes by the player, not the connection).
+	_dig(items, third)
+	check(inv.count_of(bush) == 1, "the bare bush is dug up into the pack")
+	items.peer_left(1)
+	items.peer_connected_hello(2, "replanted-bush-key-01")
+	items.report_position(2, Vector3(10.0, 10.0, 10.0))
+	var inv2 = items.inventory_of(2)
+	var planted_before: int = items._saplings.size()
+	items.action(2, Net.ACT_PLANT_BUSH, inv2.numbers.find(bush), 0, 0, Vector3(11.0, 10.0, 12.0))
+	check(items._saplings.size() == planted_before + 1, "after joining again the bush is planted from the saved pack")
+
+	if items._saplings.size() == planted_before + 1:
+		var rejoined: Dictionary = items._saplings[-1]
+		check(shown_bare.has((int(rejoined["species"]) << 16) | (0xFFFF - int(rejoined["slot"]))), "and it stays bare: leaving and joining again gives no second crop")
 
 	host.free()
 	print("replanted bush pick: %d failures" % failures)
