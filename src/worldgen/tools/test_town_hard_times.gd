@@ -96,6 +96,8 @@ func _init() -> void:
 	check(int(town.yard.get("flatbread", 0)) == 25 and (t["temple_pantry"]["lots"] as Array).size() == 1 and int(t["temple_pantry"]["lots"][0][1]) == 5,
 		"the soup line: 15 flatbread (a day, 6,000 kcal) from the temple pantry to the larder")
 	check(str(t["food_level"]) == "green" and TownReserve.lines(town, t).has("Food is short."), "after the help: green again; the notice keeps Food is short. for the day")
+	check(TownReserve.lines(town, t).has("The larder holds %.1f days of food (green)." % float(t["food_days"])) and float(t["food_days"]) >= 10.0,
+		"the notice says the larder's days and the level (%s)" % str(TownReserve.lines(town, t)))
 	check(t["reserve"].get("back", {}).has("smoked_fish"), "the released food is held back_days: the keeper does not fill it again from the larder at once")
 
 	town.yard = {}

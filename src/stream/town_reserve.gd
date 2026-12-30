@@ -284,9 +284,13 @@ static func _season(town, t: Dictionary) -> String:
 	return str(town.items._season_of(Vector3(float(t.get("x", 0.0)), 0.0, float(t.get("z", 0.0)))))
 
 
-# The notice lines (TownNotice.lines): "Reserve 40% full." and, in buy_seasons, what the town buys. None before the warehouse.
+# The notice lines (TownNotice.lines): "The larder holds 6.2 days of food (yellow).", "Reserve 40% full." and, in buy_seasons, what the town buys. None before the warehouse.
 static func lines(town, t: Dictionary) -> Array:
 	var short: Array = ["Food is short."] if bool(t.get("food_short", false)) else []   # hard times (food plan F8a): red or black today
+
+	if t.has("food_days"):   # food plan 3.15: the larder's days and the level, from TownHardTimes.day (none before its first day)
+		short.append("The larder holds %.1f days of food (%s)." % [float(t["food_days"]), str(t.get("food_level", "green"))])
+
 	return short + _reserve_lines(town, t)
 
 
