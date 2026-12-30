@@ -7,11 +7,13 @@ const TownHardTimes := preload("res://src/stream/town_hard_times.gd")   # eaters
 # (R-NPC-JOB-SETS); static functions, `town` is the ServerTown node. Settings: town.json farm.more_fields.
 # The town's eaters, in staff days (TownHardTimes.eaters_kcal / TownFood.day_kcal), want one field for each per_eaters, up to most fields.
 # When the farm has fewer, and no extra field waits for its lot, Pax looks for one more field beside the farm's fields (the first field's
-# size and turn; across_m across or along_m along from a field's middle, so the built test's circle misses the next field and its fence).
+# size and turn; across_m across or along_m along from a field's middle: a 10 m way between fields, clear of the first field's fence).
 # The workers clear and level it as the first field's lot. Its land (farm.lease.field_copper) goes onto the farmer's lease when Pax lays it.
 # The same farmer works it: its blocks follow the first field's in the farm's one order (blocks, f.last by block number).
 # shortcut: the fence goes round the first field only; an extra field has no fence and no fence gap.
 # shortcut: one farmer for all fields (F8b-2 adds a second farmer with his own lease).
+# shortcut: the plan adds a field when the winter forecast falls short; no forecast yet, so the start pick (1 field per 3 eaters) alone.
+# Pax lays an extra field only once the farmhouse and the barn have their lots (the barn's spots are beside the first field too: review F8b #2).
 
 const LOT_BASE := 100   # an extra field's lot is <town>_farm_lot<100 + n>: never the first field's farm_lot0
 
@@ -54,6 +56,10 @@ static func tick(town, t: Dictionary) -> void:
 
 	if 1 + more.size() >= want(town, t) or (not more.is_empty() and not town._done(t, lot_id(t, more.size() - 1))):
 		return   # enough fields, or the last extra field's lot is not done yet
+
+	for w in ["farmhouse", "barn"]:
+		if town.cfg.get("works", {}).has(w) and town._lot_rect(t, w).is_empty():
+			return   # the farmhouse and the barn take their spots beside the field first
 
 	var seek: Dictionary = f.get("more_seek", {})
 
@@ -124,6 +130,18 @@ static func _refusal(town, t: Dictionary, f: Dictionary, rect: Dictionary) -> St
 
 	if t.has("yard") and mine.intersects(town._lot_box(t["yard"])):
 		return "yard"
+
+	for pit in t.get("pits", []):   # an ore or dig pit (as server_town._lot_taken)
+		var b: Array = pit["box"]
+
+		if mine.intersects(Rect2(float(b[0]), float(b[2]), float(b[1]) - float(b[0]), float(b[3]) - float(b[2]))):
+			return "pit"
+
+	for d in t.get("drops", []):   # a drop-off site
+		var r: float = float(d.get("r", 10.0))
+
+		if mine.intersects(Rect2(float(d["x"]) - r, float(d["z"]) - r, r * 2.0, r * 2.0)):
+			return "drop"
 
 	var c: Vector2 = Vector2(float(rect["x"]), float(rect["z"]))
 

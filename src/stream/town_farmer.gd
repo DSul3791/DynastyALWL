@@ -261,6 +261,11 @@ static func _farm_step(town, t: Dictionary, job: Dictionary) -> bool:
 
 		var c: Vector2 = centres[i]
 		job["spot"] = [c.x, c.y]
+
+		if i >= 2 and _farm_stand(town, job).distance_to(c) > float(fc.get("reach_m", 4.5)):
+			town._dirty = true
+			return false   # an extra field's block (F8b-1): he walks there first (NPC same rules). shortcut: the first field's 2 blocks keep the old till from near
+
 		var id: int = town.items.crew_till_block(c, float(town.ground_height.call(c.x, c.y)) if town.ground_height.is_valid() else 0.0, 0, tid)
 
 		if id != 0:

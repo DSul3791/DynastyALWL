@@ -50,6 +50,13 @@ class FakeTown:
 	func _wet_or_built(_t: Dictionary, rect: Dictionary) -> String:
 		return "water" if wet.has(Vector2(float(rect["x"]), float(rect["z"]))) else ""
 
+	func _lot_rect(t: Dictionary, w: String) -> Dictionary:
+		for job in t.get("jobs", []):
+			if str(job["id"]).begins_with("%s_%s_lot" % [t["id"], w]):
+				return job["rect"]
+
+		return {}
+
 	func _level_lot(t: Dictionary, w: String, k: int, rect: Dictionary, what: String) -> void:
 		t["jobs"].append({"id": "%s_%s_lot%d" % [t["id"], w, k], "kind": "lot", "name": what, "rect": rect, "state": "open", "prio": 425})
 
@@ -62,7 +69,7 @@ func _init() -> void:
 	town.cfg = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/town.json"))
 	town.staff = {"f": {"id": "f", "role": "farmer", "ledger_extra": {"lease_price": 500, "lease_paid": 0, "lease_left": 300}}}
 	var f: Dictionary = {"rect": {"x": 200.0, "z": 0.0, "dir": 0.0, "half_l": 10.0, "half_w": 5.0}, "blocks": [], "last": {}}
-	var t: Dictionary = {"id": "tt", "x": 0.0, "z": 0.0, "staff": ["f", "a"], "people": {"k1": {}}, "jobs": [{"id": "tt_farm_lot0", "kind": "lot", "state": "done",
+	var t: Dictionary = {"id": "tt", "x": 0.0, "z": 0.0, "radius_m": 100.0, "staff": ["f", "a"], "people": {"k1": {}}, "jobs": [{"id": "tt_farm_lot0", "kind": "lot", "state": "done",
 		"rect": f["rect"]}], "farms": [f]}
 	check(More.want(town, t) == 1, "2 staff and a child (2.5 staff days of eaters): 1 field")
 	More.tick(town, t)
@@ -71,9 +78,15 @@ func _init() -> void:
 	t["staff"] = ["f", "a", "b", "c", "d", "e"]
 	t["people"] = {"k1": {}, "k2": {}}
 	check(More.want(town, t) == 3, "6 staff and 2 children (7 staff days): 3 fields (one for each 3)")
-	town.wet = [Vector2(200.0, 20.0)]
+	town.wet = [Vector2(200.0, -20.0)]
 	More.tick(town, t)
-	check((f.get("more", []) as Array).size() == 1 and is_equal_approx(float(f["more"][0]["z"]), -20.0) and is_equal_approx(float(f["more"][0]["x"]), 200.0),
+	check(not f.has("more"), "the farmhouse and the barn have no lots yet: they take their spots beside the field first")
+	t["jobs"].append({"id": "tt_farmhouse_lot0", "kind": "lot", "state": "done", "rect": {"x": 174.0, "z": 0.0, "dir": 0.0, "half_l": 6.0, "half_w": 4.0}})
+	t["jobs"].append({"id": "tt_barn_lot0", "kind": "lot", "state": "open", "rect": {"x": 200.0, "z": 45.0, "dir": 0.0, "half_l": 6.0, "half_w": 4.0}})
+	t["drops"] = [{"x": 300.0, "z": 0.0, "r": 10.0}]
+	check(More._refusal(town, t, f, {"x": 300.0, "z": 5.0, "dir": 0.0, "half_l": 10.0, "half_w": 5.0}) == "drop", "a spot on a drop-off site is refused")
+	More.tick(town, t)
+	check((f.get("more", []) as Array).size() == 1 and is_equal_approx(float(f["more"][0]["z"]), 20.0) and is_equal_approx(float(f["more"][0]["x"]), 200.0),
 		"Pax skips the wet spot across the field and lays field 2 on the other side, 20 m across (%s)" % str(f.get("more", [])))
 	check(str(t["jobs"].back()["id"]) == "tt_farm_lot100" and int(t["jobs"].back()["prio"]) == int(town.cfg["farm"]["prio"]) - 5, "its lot is tt_farm_lot100 at the farm's lot prio")
 	check(int(town.staff["f"]["ledger_extra"]["lease_left"]) == 500 and int(town.staff["f"]["ledger_extra"]["lease_price"]) == 700,
@@ -85,8 +98,8 @@ func _init() -> void:
 	check(t["jobs"].size() == n and (f["more"] as Array).size() == 1, "no third field while field 2's lot waits")
 
 	town.done["tt_farm_lot100"] = true
-	check(TownFarmer._farm_centres(town, t, f).size() == 4 and (TownFarmer._farm_centres(town, t, f)[2] as Vector2).is_equal_approx(Vector2(195.0, -20.0)),
-		"field 2's lot done: 4 blocks, field 2's first block middle at 195, -20")
+	check(TownFarmer._farm_centres(town, t, f).size() == 4 and (TownFarmer._farm_centres(town, t, f)[2] as Vector2).is_equal_approx(Vector2(195.0, 20.0)),
+		"field 2's lot done: 4 blocks, field 2's first block middle at 195, 20")
 	More.tick(town, t)
 	check((f["more"] as Array).size() == 2 and is_equal_approx(float(f["more"][1]["x"]), 226.0) and is_equal_approx(float(f["more"][1]["z"]), 0.0),
 		"field 3: the wet spot and field 2's own place are skipped; 26 m along the first field (%s)" % str(f["more"]))
