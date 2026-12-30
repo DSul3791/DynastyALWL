@@ -1,0 +1,182 @@
+extends SceneTree
+
+# Home cooking (food plan F5a; src/stream/town_home_food.gd): a household with a low pantry sends an adult on his day off to a producer
+# stall in market hours; he buys stock_days of rations, the most kcal a copper first, and carries them home; in a meal window an adult
+# roasts the raw food at the house Fireplace (one yard firewood a batch) and the residents eat there; the daily meal charge and a child's
+# ration take from the pantry first.
+# Real town.json, vitals.json, cooking.json; a fake town and stall.
+#   godot --headless --path . --script res://src/worldgen/tools/test_town_home_food.gd
+
+const H := preload("res://src/stream/town_home_food.gd")
+const TownFood := preload("res://src/stream/town_food.gd")
+const DAY := 86400.0
+
+var failures: int = 0
+
+
+func check(ok: bool, what: String) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+
+	if not ok:
+		failures += 1
+
+
+class FakeTable:
+	const ROWS := {"raw_meat": {"value": 3, "sell_lot": 1}, "flatbread": {"value": 4, "sell_lot": 1}, "turnip": {"value": 2, "sell_lot": 1}}
+
+	func entry(id: String) -> Dictionary:
+		return ROWS.get(id, {})
+
+
+class FakeItems:
+	@warning_ignore("unused_private_class_variable")
+	var _vitals_cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/vitals.json"))
+	var table := FakeTable.new()
+	var stores: Dictionary = {}
+	@warning_ignore("unused_private_class_variable")
+	var _items: Dictionary = {}
+
+	func crew_store_count(id: int, item: String) -> int:
+		return int(stores[id].get(item, 0)) if stores.has(id) else -1
+
+	func crew_store_take(id: int, item: String, n: int) -> int:
+		var got: int = mini(crew_store_count(id, item), n)
+		stores[id][item] = crew_store_count(id, item) - got
+		return got
+
+	func crew_item_kg(item: String) -> float:
+		return {"raw_meat": 0.5, "flatbread": 0.2, "turnip": 0.2}.get(item, 1.0)
+
+
+class FakeFamily:
+	func plan_path(_t: Dictionary, _w: String) -> String:
+		return "house"
+
+
+class FakeTown:
+	var cfg: Dictionary = {}
+	var items := FakeItems.new()
+	var family := FakeFamily.new()
+	var staff: Dictionary = {}
+	var clock: float = 100.0 * DAY
+	var logs: Array = []
+	var books: Array = []
+	var work: bool = false
+	var yard: Dictionary = {}
+	@warning_ignore("unused_private_class_variable")
+	var _dirty: bool = false
+
+	func _now() -> float:
+		return clock
+
+	func _day(s: float) -> int:
+		return int(floor(s / DAY))
+
+	func _work_day(_s: float, _t: Dictionary = {}, _rec: Dictionary = {}) -> bool:
+		return work
+
+	func _trade_stations() -> Array:
+		return []
+
+	func _yard_count(_t: Dictionary, item: String) -> int:
+		return int(yard.get(item, 0))
+
+	func _yard_take(_t: Dictionary, item: String, n: int) -> int:
+		var got: int = mini(int(yard.get(item, 0)), n)
+		yard[item] = int(yard.get(item, 0)) - got
+		return got
+
+	func _log(_t: Dictionary, text: String) -> void:
+		logs.append(text)
+
+	func _book(_t: Dictionary, kind: String, item: String, n: int, who: String, copper: int) -> void:
+		books.append([kind, item, n, who, copper])
+
+	func _v3(p: Vector2) -> Vector3:
+		return Vector3(p.x, 0.0, p.y)
+
+	func _via_road(_rec: Dictionary, _npc: Dictionary, goal: Vector3) -> Vector3:
+		return goal
+
+	func _plan_pieces(_path: String) -> Array:
+		return [{"bp": 55, "dx": 0.0, "dz": 0.0}, {"bp": 23, "dx": -1.35, "dy": 0.3, "dz": -2.0, "yaw": 90.0}]
+
+	func _spot_in(t: Dictionary, w: String, local: Array) -> Vector3:
+		if str(t.get(w, {}).get("state", "")) != "built":
+			return Vector3.INF
+		return Vector3(float(t[w]["anchor"][0]) + float(local[0]), 0.0, float(t[w]["anchor"][2]) + float(local[1]))
+
+
+func _init() -> void:
+	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/town.json"))
+	var town := FakeTown.new()
+	town.cfg = cfg
+	var today: int = 101
+	var a: Dictionary = {"id": "w1", "name": "Bryn", "role": "worker", "purse": 20, "account_copper": 100}
+	var b: Dictionary = {"id": "w2", "name": "Ela", "role": "worker", "purse": 0}
+	town.staff = {"w1": a, "w2": b}
+	var t: Dictionary = {"id": "tt", "funds_copper": 1000, "staff": ["w1", "w2"], "works": ["market_stall_1"],
+		"homes": {"house_1": {"ids": ["w1", "w2", "k1"], "owed": 0}}, "house_1": {"state": "built", "anchor": [100.0, 0.0, 100.0]},
+		"people": {"k1": {"id": "k1"}},
+		"market_stall_1": {"state": "built", "id": 50, "spot": [11.0, 5.0]},
+		"jobs": [{"id": "tt_farm0", "kind": "farm", "workers": ["f1"], "market": {"stall": 50, "w": "market_stall_1", "stocked": {"raw_meat": 30, "flatbread": 10}, "day": today}}]}
+	town.items.stores[50] = {"raw_meat": 30, "flatbread": 10}
+	town.items._items[50] = {"struct": {"kind": "sales_stall", "stall": {"prices": {"raw_meat": 4, "flatbread": 5}, "till": 0}}}
+	var need: int = H.day_need(town, t, "house_1")
+	check(need == 2 * TownFood.day_kcal(town) + TownFood.ration_kcal(town), "the household's day: a staff day each adult, a ration the child (%d kcal)" % need)
+	var npc: Dictionary = {"pos": Vector3(0.0, 0.0, 0.0)}
+
+	town.clock = float(today) * DAY + 8.0 * 3600.0
+	town.work = true
+	check(H.plan(town, t, a, npc, "").is_empty(), "a work day: no market trip")
+	town.work = false
+	town.clock = float(today) * DAY + 6.5 * 3600.0
+	check(H.plan(town, t, a, npc, "").is_empty(), "6:30 on his day off: the market is closed")
+	town.clock = float(today) * DAY + 8.0 * 3600.0
+	var p: Dictionary = H.plan(town, t, a, npc, "")
+	check(p.get("goal", Vector3.ZERO) == Vector3(11.0, 0.0, 5.0) and int(t["homes"]["house_1"].get("buy_day", -1)) == today, "8:00 on his day off, an empty pantry: he walks to the stocked stall (%s)" % str(p))
+	check(H.plan(town, t, b, {"pos": Vector3.ZERO}, "").is_empty(), "one trip a household a day: his wife stays")
+	npc["pos"] = Vector3(11.0, 0.0, 5.5)
+	p = H.plan(town, t, a, npc, "")
+	var got: Dictionary = a.get("home_buy", {}).get("got", {})
+	var till: int = int(town.items._items[50]["struct"]["stall"]["till"])
+	check(bool(p.get("work", false)) and got.keys().size() > 0 and str(got.keys()[0]) == "flatbread", "at the stall: flatbread first (84 kcal a copper against raw meat's 62) (%s)" % str(got))
+	check(till > 20 and int(a["purse"]) == 0 and int(a["account_copper"]) == 100 - (till - 20) and int(t["funds_copper"]) == 1000 - (till - 20),
+		"he pays %d copper into the till: his purse's 20, the rest off his account (the funds pay the till)" % till)
+	var kcal_got: int = 0
+	for item in got:
+		kcal_got += int(got[item]) * TownFood.kcal_of(town, str(item))
+	check(kcal_got >= int(3.0 * float(need)) or int(town.items.stores[50]["raw_meat"]) == 0, "he buys stock_days (3) of the household's rations (%d kcal)" % kcal_got)
+	p = H.plan(town, t, a, npc, "")
+	check(p.get("goal", Vector3.ZERO).distance_to(Vector3(98.65, 0.0, 98.0)) < 2.0, "then he carries it home, to the Fireplace (%s)" % str(p))
+	npc["pos"] = p["goal"]
+	H.plan(town, t, a, npc, "")
+	check(not a.has("home_buy") and H.pantry_kcal(town, t, "house_1") == kcal_got, "at home: the food goes into the pantry")
+
+	# The meal: roast the raw meat at the Fireplace, one firewood a batch.
+	var raw0: int = int(t["homes"]["house_1"]["pantry"].get("raw_meat", 0))
+	check(raw0 > 0, "the pantry holds raw meat to cook (%d)" % raw0)
+	town.clock = float(today) * DAY + 18.5 * 3600.0
+	p = H.plan(town, t, b, npc, "dinner")
+	check(p.get("face", Vector3.INF) != Vector3.INF and not bool(p.get("work", false)) and town.logs.any(func(l): return str(l).contains("no firewood")),
+		"no firewood on the yard: no roast; she eats the bread at home (%s)" % str(p))
+	town.yard = {"firewood": 2}
+	p = H.plan(town, t, b, npc, "dinner")
+	check(bool(p.get("work", false)) and int(town.yard["firewood"]) == 1 and t["homes"]["house_1"].has("roast"), "firewood on the yard: she roasts a batch at the Fireplace (one firewood)")
+	town.clock += 240.0 * 6.0 + 1.0
+	H.plan(town, t, b, npc, "dinner")
+	check(int(t["homes"]["house_1"]["pantry"].get("roast_meat", 0)) == mini(raw0, 6) and not t["homes"]["house_1"].has("roast"), "after roast_s a piece: roast meat in the pantry")
+
+	# The daily charge and the child.
+	var before: int = H.pantry_kcal(town, t, "house_1", true)
+	check(H.eat_day(town, t, a) and H.pantry_kcal(town, t, "house_1", true) <= before - TownFood.day_kcal(town), "the daily meal charge takes a staff day off the pantry")
+	before = H.pantry_kcal(town, t, "house_1", true)
+	check(H.eat_child(town, t, "k1") and H.pantry_kcal(town, t, "house_1", true) <= before - TownFood.ration_kcal(town), "a child eats a ration off it")
+	t["homes"]["house_1"]["pantry"] = {"raw_meat": 20}
+	check(not H.eat_day(town, t, a) and int(t["homes"]["house_1"]["pantry"]["raw_meat"]) == 20, "raw food only: no meal off the pantry (the charge falls back), nothing taken")
+	t["house_1"]["state"] = "build"
+	t["homes"]["house_1"]["pantry"] = {"flatbread": 20}
+	check(not H.eat_day(town, t, a) and H.plan(town, t, a, npc, "dinner").is_empty(), "a house not built: no home meals")
+
+	print("test_town_home_food: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
+	quit(1 if failures > 0 else 0)

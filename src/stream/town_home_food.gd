@@ -1,0 +1,381 @@
+extends RefCounted
+# Home cooking (food plan /mnt/project-files/design/FOOD_SYSTEM_PLAN.md v1.1 3.2, slice F5a; Dave approved 29 Dec 2026 19:48Z).
+# - A household in a built house keeps a home pantry (t.homes[w].pantry {item: n}): the food it bought at the market.
+# - Shopping: when the pantry holds under home_food.low_days of the household's rations (TownFood: 2 an adult, 1 a child), one adult on
+#   his day off walks to a stocked producer stall in market hours (one trip a household a day) and buys stock_days of rations at M, the
+#   most kcal a copper first, from his purse, then his town account (the town funds pay the till that part). He carries it home.
+# - Cooking: in a meal window an adult at home roasts the pantry's raw food (cooking.json cooks_into: meat, fish, roots) at the house
+#   Fireplace, roast_s game seconds a piece, up to roast_most a time; each batch burns one firewood from the yard (no firewood: no roast).
+# - Eating: in a meal window the residents eat at home while the pantry holds food to eat (food with no cooks_into, or cooked).
+#   The daily meal charge (ServerTown._buy_meals, _account_meals) takes a staff day of kcal from the pantry first: then he pays nothing
+#   to the larder or the kitchen. A child eats a ration from it before the larder (TownFamily._child_food). Short: the charge as before.
+# shortcut: the pantry is data, not the house chest's slots, and keeps no freshness (as the larder piles, TownFood).
+# shortcut: the Fireplace is not lit as a structure; a roast batch takes one firewood from the yard in its place.
+# shortcut: the residents stand at the Fireplace to eat (no table seats yet). An adult with raw food and yard firewood cooks there first.
+# Numbers in town.json "home_food" are the thread's picks, open to Dave.
+
+const TownFood := preload("res://src/stream/town_food.gd")
+const TownMarketFood := preload("res://src/stream/town_market_food.gd")
+const TownCampCook := preload("res://src/stream/town_camp_cook.gd")
+const TradePrices := preload("res://src/shared/trade_prices.gd")
+const TownEvening := preload("res://src/stream/town_evening.gd")
+
+const DAY_S := 86400.0
+
+
+static func _c(town) -> Dictionary:
+	return town.cfg.get("home_food", {})
+
+
+# His built house, or "".
+static func home_of(town, t: Dictionary, id: String) -> String:
+	if _c(town).is_empty():
+		return ""
+
+	for w in t.get("homes", {}):
+		if (t["homes"][w].get("ids", []) as Array).has(id):
+			return str(w) if str(t.get(str(w), {}).get("state", "")) == "built" else ""
+
+	return ""
+
+
+# The household's kcal a day: a staff day an adult, a ration a child.
+static func day_need(town, t: Dictionary, w: String) -> int:
+	var n: int = 0
+
+	for id in t["homes"][w].get("ids", []):
+		n += TownFood.day_kcal(town) if town.staff.has(str(id)) else TownFood.ration_kcal(town)
+
+	return n
+
+
+static func _pantry(t: Dictionary, w: String) -> Dictionary:
+	if not t["homes"][w].has("pantry"):
+		t["homes"][w]["pantry"] = {}
+
+	return t["homes"][w]["pantry"]
+
+
+# True when the item is eaten as it is (no cooks_into) and feeds.
+static func _ready(town, item: String) -> bool:
+	return TownCampCook.cooks_into(item) == "" and TownFood.kcal_of(town, item) > 0
+
+
+# Kcal in the pantry: all food, or (ready) only food to eat now.
+static func pantry_kcal(town, t: Dictionary, w: String, ready: bool = false) -> int:
+	var n: int = 0
+	var p: Dictionary = _pantry(t, w)
+
+	for item in p:
+		if not ready or _ready(town, str(item)):
+			n += int(p[item]) * TownFood.kcal_of(town, str(item))
+
+	return n
+
+
+# Takes kcal of ready food off the pantry, the item with the most kcal first; whole items. False, and nothing taken, when it holds less.
+static func _eat(town, t: Dictionary, w: String, kcal: int) -> bool:
+	if kcal <= 0 or pantry_kcal(town, t, w, true) < kcal:
+		return false
+
+	var p: Dictionary = _pantry(t, w)
+	var foods: Array = p.keys().filter(func(i): return _ready(town, str(i)) and int(p[i]) > 0)
+	foods.sort_custom(func(a, b): return TownFood.kcal_of(town, str(a)) > TownFood.kcal_of(town, str(b)))
+
+	for item in foods:
+		var k: int = TownFood.kcal_of(town, str(item))
+
+		while kcal > 0 and int(p[item]) > 0:
+			p[item] = int(p[item]) - 1
+			kcal -= k
+
+		if int(p[item]) <= 0:
+			p.erase(item)
+
+	town._dirty = true
+	return true
+
+
+# The daily meal charge: a staff day off his home pantry. True: he ate at home (no larder, no kitchen charge).
+static func eat_day(town, t: Dictionary, rec: Dictionary) -> bool:
+	var w: String = home_of(town, t, str(rec.get("id", "")))
+	return w != "" and _eat(town, t, w, TownFood.day_kcal(town))
+
+
+# A child's ration off the home pantry.
+static func eat_child(town, t: Dictionary, id: String) -> bool:
+	var w: String = home_of(town, t, id)
+	return w != "" and _eat(town, t, w, TownFood.ration_kcal(town))
+
+
+# The house Fireplace (home_food.fireplace_bps in the house plan): [stand spot fire_m from it toward the house box centre, the Fireplace];
+# [] none.
+static func fire_spot(town, t: Dictionary, w: String) -> Array:
+	var bps: Array = (_c(town).get("fireplace_bps", [23]) as Array).map(func(n): return int(n))
+	var box: Array = town.cfg.get("houses", {}).get("box", [-2.0, -6.0, 6.0, 2.0])
+	var mid: Vector2 = Vector2((float(box[0]) + float(box[2])) * 0.5, (float(box[1]) + float(box[3])) * 0.5)
+
+	for pc in town._plan_pieces(town.family.plan_path(t, w)):
+		if bps.has(int(pc.get("bp", -1))):
+			var at: Vector2 = Vector2(float(pc["dx"]), float(pc["dz"]))
+			var to: Vector2 = at + (mid - at).normalized() * float(_c(town).get("fire_m", 1.2))
+			var stand: Vector3 = town._spot_in(t, w, [to.x, to.y])
+			return [stand, town._spot_in(t, w, [at.x, at.y])] if stand != Vector3.INF else []
+
+	return []
+
+
+static func _fuel(town, t: Dictionary) -> String:
+	for f in _c(town).get("fuel", ["firewood", "firewood_soft"]):
+		if town._yard_count(t, str(f)) > 0:
+			return str(f)
+
+	return ""
+
+
+# The off-shift plan step: a market trip, a roast at the Fireplace, or a meal at home. {} for none (the plain plan goes on).
+static func plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary, meal: String) -> Dictionary:
+	var w: String = home_of(town, t, str(rec.get("id", "")))
+
+	if w == "" or int(rec.get("storey", 0)) != 0:
+		return {}
+
+	var trip: Dictionary = _trip(town, t, rec, npc, w)
+
+	if not trip.is_empty():
+		TownEvening.leave_seat(town, t, str(rec["id"]))
+		return trip
+
+	if meal == "":
+		return {}
+
+	var fs: Array = fire_spot(town, t, w)
+	var cooks: bool = t["homes"][w].has("roast") or (_raw(town, t, w) != "" and _fuel(town, t) != "")
+
+	if fs.is_empty() or (not cooks and pantry_kcal(town, t, w, true) <= 0):
+		return {}   # no Fireplace, or nothing to cook or eat at home: the inn or the fire as before
+
+	var at: Vector3 = fs[0]
+	TownEvening.leave_seat(town, t, str(rec["id"]))
+
+	if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > 0.6:
+		return {"goal": town._via_road(rec, npc, at), "mps": 1.3}
+
+	if _roast(town, t, rec, w):
+		return {"work": true, "face": fs[1]}
+
+	return {"face": fs[1]}
+
+
+# The pantry's first raw food that cooks, or "".
+static func _raw(town, t: Dictionary, w: String) -> String:
+	var p: Dictionary = _pantry(t, w)
+
+	for item in p:
+		if int(p[item]) > 0 and TownCampCook.cooks_into(str(item)) != "":
+			return str(item)
+
+	return ""
+
+
+# One step of a roast at the Fireplace: true while he cooks. A batch starts with one firewood from the yard.
+static func _roast(town, t: Dictionary, rec: Dictionary, w: String) -> bool:
+	var hh: Dictionary = t["homes"][w]
+	var b: Dictionary = hh.get("roast", {})
+	var now: float = town._now()
+
+	if b.is_empty():
+		var item: String = _raw(town, t, w)
+
+		if item == "":
+			return false
+
+		var fuel: String = _fuel(town, t)
+
+		if fuel == "" or town._yard_take(t, fuel, 1) <= 0:
+			if int(hh.get("no_fuel_day", -1)) != town._day(now):
+				hh["no_fuel_day"] = town._day(now)
+				town._log(t, "%s has no firewood to cook at home" % str(rec.get("name", "")))
+			return false
+
+		var p: Dictionary = _pantry(t, w)
+		var n: int = mini(int(p[item]), int(_c(town).get("roast_most", 6)))
+		p[item] = int(p[item]) - n
+
+		if int(p[item]) <= 0:
+			p.erase(item)
+
+		b = {"item": item, "n": n, "until": now + float(_c(town).get("roast_s", 240.0)) * float(n)}
+		hh["roast"] = b
+		town._dirty = true
+		return true
+
+	if now < float(b["until"]):
+		return true
+
+	var cooked: String = TownCampCook.cooks_into(str(b["item"]))
+	var pp: Dictionary = _pantry(t, w)
+	pp[cooked] = int(pp.get(cooked, 0)) + int(b["n"])
+	hh.erase("roast")
+	town._dirty = true
+	town._log(t, "%s roasted %d %s at home" % [str(rec.get("name", "")), int(b["n"]), str(b["item"])])
+	return false
+
+
+# The market trip: start it (his day off, market hours, the pantry low, one trip a household a day), walk, buy, carry home.
+static func _trip(town, t: Dictionary, rec: Dictionary, npc: Dictionary, w: String) -> Dictionary:
+	var now: float = town._now()
+	var day: int = town._day(now)
+	var hh: Dictionary = t["homes"][w]
+	var b: Dictionary = rec.get("home_buy", {})
+
+	if b.is_empty():
+		if not town.staff.has(str(rec.get("id", ""))) or town._work_day(now, t, rec) or not TownMarketFood.open_at(town, now) \
+				or int(hh.get("buy_day", -1)) == day or now < float(rec.get("market_look_s", -1.0)) \
+				or pantry_kcal(town, t, w) >= int(float(_c(town).get("low_days", 1.5)) * float(day_need(town, t, w))) \
+				or _money(town, t, rec) < int(_c(town).get("buy_min", 5)):
+			return {}   # a work day, closed, the household shopped today, looked a moment ago, enough food at home, or no coin
+
+		rec["market_look_s"] = now + float(TownMarketFood._c(town).get("look_h", 0.25)) * 3600.0
+		var row: Array = _stall(town, t, rec)
+
+		if row.is_empty():
+			return {}
+
+		hh["buy_day"] = day
+		b = {"state": "go", "stall": int(row[1]), "w": str(row[0]), "got": {}, "day": day, "home": w}
+		rec["home_buy"] = b
+		town._dirty = true
+
+	if int(b.get("day", -1)) != day:
+		_drop(town, t, rec, b)   # a new day: what he carries goes into the pantry (shortcut: no walk), the trip ends
+		return {}
+
+	var reach: float = float(town.cfg.get("tools", {}).get("store_reach_m", 3.0)) - 0.5
+
+	if str(b["state"]) == "go":
+		var sp: Array = t.get(str(b["w"]), {}).get("spot", [])
+
+		if sp.size() < 2 or not TownMarketFood.open_at(town, now):
+			b["state"] = "back"
+			town._dirty = true
+			return {}
+
+		var at: Vector3 = town._v3(Vector2(float(sp[0]), float(sp[1])))
+
+		if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > reach:
+			return {"goal": town._via_road(rec, npc, at), "mps": 1.6}
+
+		_buy(town, t, rec, b)
+		return {"work": true, "face": at}
+
+	var fs: Array = fire_spot(town, t, w)
+	var home: Vector3 = fs[0] if not fs.is_empty() else Vector3.INF
+
+	if home != Vector3.INF and Vector2(home.x - npc["pos"].x, home.z - npc["pos"].z).length() > reach:
+		return {"goal": town._via_road(rec, npc, home), "mps": 1.6}
+
+	_drop(town, t, rec, b)
+	return {}
+
+
+# Coin he can spend: his purse, and his town account up to what the funds can pay in coin.
+static func _money(town, t: Dictionary, rec: Dictionary) -> int:
+	return maxi(int(rec.get("purse", 0)), 0) + mini(maxi(int(rec.get("account_copper", 0)), 0), maxi(int(t.get("funds_copper", 0)), 0))
+
+
+# The first stocked stall that holds food and that he does not hold: [works key, world id], [] none.
+static func _stall(town, t: Dictionary, rec: Dictionary) -> Array:
+	TownMarketFood.sweep(town, t)
+
+	for holder in TownMarketFood._holders(town, t):
+		var m: Dictionary = holder.get("market", {})
+
+		if not m.has("stocked") or is_same(holder, rec) or (holder.get("workers", []) as Array).has(str(rec.get("id", ""))):
+			continue
+
+		for item in m["stocked"]:
+			if TownFood.kcal_of(town, str(item)) > 0 and town.items.crew_store_count(int(m["stall"]), str(item)) > 0:
+				return [str(m["w"]), int(m["stall"])]
+
+	return []
+
+
+# At the stall: stock_days of the household's rations, the most kcal a copper first, while his coin pays and his hands carry.
+static func _buy(town, t: Dictionary, rec: Dictionary, b: Dictionary) -> void:
+	var id: int = int(b["stall"])
+	var data: Dictionary = TownMarketFood._stall_data(town, id)
+	var w: String = str(b["home"])
+	var need: int = int(float(_c(town).get("stock_days", 3.0)) * float(day_need(town, t, w))) - pantry_kcal(town, t, w)
+	var avail: int = _money(town, t, rec)
+	var most_kg: float = float(TownMarketFood._c(town).get("carry_kg", 40.0))
+	var kg: float = 0.0
+	var paid: int = 0
+	var said: Array = []
+	var foods: Array = []
+	var per: Dictionary = {}
+
+	for item in data.get("prices", {}):
+		if TownFood.kcal_of(town, str(item)) > 0 and town.items.crew_store_count(id, str(item)) > 0:
+			foods.append(str(item))
+			per[str(item)] = float(TownFood.kcal_of(town, str(item)) * TradePrices.shelf_lot(town.items.table.entry(str(item)))) / maxf(float(data["prices"][item]), 1.0)
+
+	foods.sort_custom(func(x, y): return float(per[x]) > float(per[y]))
+
+	for item in foods:
+		if need <= 0:
+			break
+
+		var k: int = TownFood.kcal_of(town, item)
+		var each_kg: float = maxf(float(town.items.crew_item_kg(item)), 0.001)
+		var n: int = mini(mini(ceili(float(need) / float(k)), town.items.crew_store_count(id, item)), floori((most_kg - kg) / each_kg))
+		var lot: int = TradePrices.shelf_lot(town.items.table.entry(item))
+		var price: int = int(data["prices"][item])
+
+		while n > 0 and TradePrices.total_to_pay(price, lot, n) > avail - paid:
+			n -= 1
+
+		var took: int = town.items.crew_store_take(id, item, n) if n > 0 else 0
+
+		if took <= 0:
+			continue
+
+		paid += TradePrices.total_to_pay(price, lot, took)
+		need -= took * k
+		kg += float(took) * each_kg
+		b["got"][item] = int(b["got"].get(item, 0)) + took
+		said.append("%d %s" % [took, item])
+
+	if paid > 0:
+		var from_purse: int = mini(maxi(int(rec.get("purse", 0)), 0), paid)
+		var from_account: int = paid - from_purse
+		rec["purse"] = int(rec.get("purse", 0)) - from_purse
+
+		if from_account > 0:   # credit back to the town; the funds pay the till in coin
+			rec["account_copper"] = int(rec.get("account_copper", 0)) - from_account
+			rec["account_out"] = int(rec.get("account_out", 0)) + from_account
+			t["funds_copper"] = int(t.get("funds_copper", 0)) - from_account
+			town._book(t, "buy", "home food", 1, str(rec.get("name", "")), -from_account)
+
+		data["till"] = int(data.get("till", 0)) + paid
+
+		if "_dirty" in town.items:
+			town.items._dirty = true
+
+	b["state"] = "back"
+	town._dirty = true
+	town._log(t, "%s bought %s at the market for home with %d copper" % [str(rec.get("name", "")), ", ".join(said) if not said.is_empty() else "nothing", paid])
+
+
+# At home: what he bought into the pantry; the trip ends.
+static func _drop(town, t: Dictionary, rec: Dictionary, b: Dictionary) -> void:
+	var w: String = str(b.get("home", ""))
+
+	if t.get("homes", {}).has(w):
+		var p: Dictionary = _pantry(t, w)
+
+		for item in b.get("got", {}):
+			p[item] = int(p.get(item, 0)) + int(b["got"][item])
+
+	rec.erase("home_buy")
+	town._dirty = true

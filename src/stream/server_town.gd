@@ -28,6 +28,7 @@ const TownFisher := preload("res://src/stream/town_fisher.gd")   # the fisher's 
 const TownTanner := preload("res://src/stream/town_tanner.gd")   # the tanner's own instruction set (R-NPC-JOB-SETS)
 const TownTemple := preload("res://src/stream/town_temple.gd")   # the town temple, its keeper and her talk (G6)
 const TownDigPits := preload("res://src/stream/town_dig_pits.gd")   # Pax's dig pit seeking (moved out for the line cap)
+const TownHomeFood := preload("res://src/stream/town_home_food.gd")   # households cook at home (food plan F5a)
 const TownCaravan := preload("res://src/stream/town_caravan.gd")   # Caravan guard: the ore wagon watched by bandits
 const TownHealer := preload("res://src/stream/town_healer.gd")   # the healer's rounds: sick staff, their cures (HEALER_PLAN.md)
 const TownBoard := preload("res://src/stream/town_board.gd")   # the Work Bulletin: the town's job board, its page and its jobs
@@ -1770,6 +1771,9 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 
 		var t_home: Dictionary = town_of(str(rec["town"]))
 		var meal: String = _meal_now(rec, _now())
+		var at_home: Dictionary = TownHomeFood.plan(self, t_home, rec, npc, meal)   # food plan F5a: the market trip, a roast and the meal at home
+		if not at_home.is_empty():
+			return at_home
 		var evening: bool = TownEvening.out_now(self, t_home, rec) if cfg.has("evening") else meal == "dinner"   # an hour or two out after work (Dave 22 Dec 2026)
 		var inn_built: bool = str(t_home.get("inn", {}).get("state", "")) == "built"
 		var block: String = "%d:%s" % [_day(_now()), "evening" if evening else ("day" if daylight else meal)]
@@ -2669,6 +2673,10 @@ func _pay_inn(t: Dictionary, rec: Dictionary) -> void:
 # (day.meal_vendor, Marga's kitchen) as coin into her purse; the rest is the worker's pocket money (rec "purse", kept for later stages).
 func _buy_meals(rec: Dictionary, wage: int) -> void:
 	var dc: Dictionary = cfg.get("day", {})
+	if TownHomeFood.eat_day(self, town_of(str(rec.get("town", ""))), rec):   # food plan F5a: he ate from his home pantry (bought at the market)
+		rec["purse"] = int(rec.get("purse", 0)) + wage
+		TownFood.mark_fed(rec, true)
+		return
 	var meals: int = int(dc.get("meals_copper", 16)) if TownTrades.is_trade(self, rec) else mini(int(dc.get("meals_copper", 16)), wage)   # a tradesperson pays his meals from his purse, on the overdraft if need be (the farmer has no wage, T3b)
 	var from_town: int = _larder_meals(town_of(str(rec.get("town", ""))), meals)   # the town's own food first (forage), Marga the outside share
 	var outside: int = meals - from_town
@@ -3835,7 +3843,10 @@ func _account_meals(t: Dictionary, rec: Dictionary) -> void:
 	var meals: int = int(cfg.get("day", {}).get("meals_copper", 16))
 
 	TownFood.eaten_w = 0.0
-	if preload("res://src/stream/town_front_camp.gd").camp_eat(self, t, rec) or _larder_eat(t) or _outside_meals(t, rec, meals):   # camp first (logistics L1c); Marga paid in coin by the town
+	var camp: bool = preload("res://src/stream/town_front_camp.gd").camp_eat(self, t, rec)   # camp first (logistics L1c)
+	if not camp and TownHomeFood.eat_day(self, t, rec):   # food plan F5a: his home pantry fed him (no account charge)
+		TownFood.mark_fed(rec, true)
+	elif camp or _larder_eat(t) or _outside_meals(t, rec, meals):   # Marga paid in coin by the town
 		_account_take(t, rec, meals)   # the town price, credit back to the town
 		TownInnWants.serve(self, t, meals, TownFood.eaten_w)   # a larder meal: the inn purse (food plan F2)
 		TownFood.mark_fed(rec, true)

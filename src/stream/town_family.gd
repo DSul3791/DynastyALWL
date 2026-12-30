@@ -806,7 +806,7 @@ func _child_food(t: Dictionary) -> void:
 		var kid: Dictionary = t["people"][pid]
 		var w: String = house_of(t, str(pid))
 
-		if t.has("yard") and _eat_yard(t):
+		if preload("res://src/stream/town_home_food.gd").eat_child(town, t, str(pid)) or (t.has("yard") and _eat_yard(t)):   # food plan F5a: the home pantry first
 			continue
 
 		if w != "" and relief(t, w):
