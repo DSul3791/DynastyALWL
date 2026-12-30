@@ -33,6 +33,7 @@ func _init() -> void:
 	items.send_notice = func(_p, _text): pass
 	items.ground_height = func(_x, _z): return 10.0
 	items.game_seconds = func(): return 5000000.0
+	items.season_now = func(): return "summer"   # raspberries are a summer crop
 	items.setup(ItemTableScript.load_default(), dir)
 	items.peer_connected_hello(1, "replanted-bush-key-01")
 	items.report_position(1, Vector3(10.0, 10.0, 10.0))
@@ -65,28 +66,30 @@ func _init() -> void:
 	before = inv.count_of(raspberries)
 	check(not host._pick_flora(1, home, rasp_id) and inv.count_of(raspberries) == before, "a second pick this season gives nothing")
 
-	# The bare bush goes; a new raspberry bush in its freed slot has the same id and is not bare.
+	# The bare bush goes; a new raspberry bush planted there takes a new id (a client keeps the old id bare) and is not bare.
 	check(items.remove_dynamic(home, rasp_id), "the bare bush is taken away")
 	var again: int = _plant(items, inv, "raspberry_bush", Vector3(11.0, 10.0, 12.0))
-	check(again == rasp_id, "the new bush takes the freed slot (id %d, was %d)" % [again, rasp_id])
+	check(again >= 0 and again != rasp_id, "the new bush does not take the freed slot while the server runs (id %d, was %d)" % [again, rasp_id])
 	items._last_gather.clear()
 	before = inv.count_of(raspberries)
-	check(host._pick_flora(1, home, again) and inv.count_of(raspberries) > before, "the new bush in the old slot gives raspberries")
+	check(host._pick_flora(1, home, again) and inv.count_of(raspberries) > before, "the new bush gives raspberries")
+
+	# After a restart the freed slot is free again: a bush planted in it starts fresh, not picked or bare.
+	items._picked["0,0,%d" % rasp_id] = 5000000.0
+	check(items.remove_dynamic(home, again), "the second bush is taken away")
+	items._freed_slots.clear()
+	var third: int = _plant(items, inv, "raspberry_bush", Vector3(11.0, 10.0, 12.0))
+	check(third == rasp_id, "after a restart the new bush takes the first freed slot (id %d, was %d)" % [third, rasp_id])
+	items._last_gather.clear()
+	before = inv.count_of(raspberries)
+	check(host._pick_flora(1, home, third) and inv.count_of(raspberries) > before, "a bush in a slot picked bare before gives raspberries")
 
 	# A bush with no berries (gorse): E picks it whole, and it goes from the planted list.
 	var gorse_id: int = _plant(items, inv, "gorse_bush", Vector3(8.0, 10.0, 12.0))
 	check(gorse_id >= 0, "the gorse bush is planted (id %d)" % gorse_id)
 	items._last_gather.clear()
 	var gave: bool = host._pick_flora(1, home, gorse_id)
-	check(not gave or (items.dynamic_shrub_info(home, gorse_id).is_empty() and net.cut.has(gorse_id)), "a picked gorse bush goes from the planted list (gave %s, cut %s)" % [str(gave), str(net.cut)])
-
-	if gave:
-		# Planted again in the same freed slot at once: the same id, not "picked" (before the fix, E took it away and gave nothing).
-		var regorse: int = _plant(items, inv, "gorse_bush", Vector3(8.0, 10.0, 12.0))
-		check(regorse == gorse_id, "the new gorse bush takes the freed slot")
-		var count_before: int = _total(inv)
-		items._last_gather.clear()
-		check(host._pick_flora(1, home, regorse) and _total(inv) > count_before, "E on the new gorse bush gives something (%d items)" % (_total(inv) - count_before))
+	check(gave and items.dynamic_shrub_info(home, gorse_id).is_empty() and net.cut.has(gorse_id), "E picks the gorse bush, and it goes from the planted list (gave %s, cut %s)" % [str(gave), str(net.cut)])
 
 	# A wild id that is not in the chunk and not planted: nothing.
 	items._last_gather.clear()
