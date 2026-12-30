@@ -239,8 +239,7 @@ func _init() -> void:
 		"a saw he cannot pay for: no walk, nothing bought, the day left for another adult")
 	tools_rec["account_copper"] = 200
 	t["funds_copper"] = 1000
-	tools_rec["wood_look_s"] = town.clock + 60.0
-	check(HW.plan(town, t, tools_rec, npc, "house_1").is_empty() and not tools_rec.has("wood_trip"), "looked a moment ago (look_h): no new look yet")
+	check(HW.plan(town, t, tools_rec, npc, "house_1").is_empty() and not tools_rec.has("wood_trip"), "looked a moment ago (look_h, stamped by the look above): no new look yet")
 	tools_rec.erase("wood_look_s")
 	HW.plan(town, t, tools_rec, npc, "house_1")
 	HW.plan(town, t, tools_rec, npc, "house_1")

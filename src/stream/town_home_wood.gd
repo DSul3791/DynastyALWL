@@ -22,8 +22,8 @@ extends RefCounted
 # shortcut: the town builds no chopping block or sawbuck (placed items, not blueprints the town builds): he cuts at the house.
 # shortcut: the woodpile is data, as the pantry; the saw and axe do not wear for it.
 # shortcut: guards and the innkeeper plan before TownHomeFood.plan (ServerTown off-shift steps), so they never fetch wood or tend the fire;
-#   a house of only such adults stays cold, and Tom keeps no logs for it (keep_logs). The temple keeper tends the fire, but works her days
-#   off (days_off_work), so her trips are rare (reviews e80c4c15, 64cb3997).
+#   a house of only such adults stays cold, and Tom keeps no logs for it (keep_logs). The temple keeper tends the fire, but her days off
+#   count as shift hours, so she almost never makes a trip: Tom keeps no logs for her alone either (reviews e80c4c15, 64cb3997, 8d5bc7b8).
 # Numbers in town.json "home_wood" are the thread's picks; on false (the default) turns it off.
 
 const TownTrades := preload("res://src/stream/town_trades.gd")
@@ -151,12 +151,12 @@ static func _yard_log(town, t: Dictionary) -> String:
 	return ""
 
 
-# True when a staff member who can fetch wood lives in house w (not a guard or the innkeeper: they never reach the wood step).
+# True when a staff member who can fetch wood lives in house w (not a guard, the innkeeper or the temple keeper: they never or hardly ever reach the wood step).
 static func _fetcher(town, t: Dictionary, w: String) -> bool:
 	for id in t["homes"][w].get("ids", []):
 		var role: String = str(town.staff.get(str(id), {}).get("role", ""))
 
-		if role != "" and not (_c(town).get("no_fetch_roles", ["guard", "innkeeper"]) as Array).has(role):
+		if role != "" and not (_c(town).get("no_fetch_roles", ["guard", "innkeeper", "temple_keeper"]) as Array).has(role):
 			return true
 
 	return false
