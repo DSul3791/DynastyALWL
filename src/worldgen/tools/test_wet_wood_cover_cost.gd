@@ -77,8 +77,8 @@ func _init() -> void:
 	check(calls == LOGS, "the 5th pass asks again (%d calls)" % calls)
 
 	# The same wear as a cover call every pass (keep 1), the roof still for the whole run.
-	cfg["cover_keep_passes"] = 1
 	var b = make("every")
+	b.table.wet_wood()["cover_keep_passes"] = 1   # b's own item table (make loads cooking.json again)
 	add_logs(b, beech)
 	calls = 0
 
@@ -87,7 +87,6 @@ func _init() -> void:
 
 	check(calls == 5 * LOGS, "with keep 1 every pass asks (%d calls)" % calls)
 	check(wear_of(a) == wear_of(b), "the kept answers give the same wear on every log")
-	cfg.erase("cover_keep_passes")
 	check(int(a._items[960000]["wear"]) < int(a._items[960039]["wear"]), "a log under the roof is drier than one in the open (%d, %d)" % [int(a._items[960000]["wear"]), int(a._items[960039]["wear"])])
 
 	# A moved log asks again at once.

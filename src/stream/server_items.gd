@@ -12312,7 +12312,7 @@ var _wood_job: Dictionary = {}
 
 # The wet-wood pass's cover of each loose wood piece in the rain: id -> [pass, covered, pos]. A town's log piles in rain made one cover call
 # a log a pass (Lane A probe 81eda308: 22-34k calls, up to 1.2 s per 60 s). A piece keeps its answer for wet_wood.cover_keep_passes passes
-# (default 4: one game minute at tick_s 15) while it does not move, so a roof built over a pile keeps its logs dry from at most that late.
+# (default 4: 60 real s at tick_s 15) while it does not move, so a roof built over a pile keeps its logs dry from at most that late.
 # Each pass keeps only the pieces it looked at (_wood_cover_was: the pass before).
 const WOOD_COVER_KEEP_PASSES := 4
 var _wood_cover: Dictionary = {}
