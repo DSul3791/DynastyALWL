@@ -1295,7 +1295,7 @@ func _test_dev_mine_next() -> void:
 		"the nearest deposit is by water: the test mine takes the next one (%s)" % str(t["log"].slice(-3)))
 
 
-# The town grows with its work (Dave 22 Dec 2026): two pay days with growth.backlog free worker orders, a free bed and the funds: one more worker.
+# The town grows with its work (Dave 22 Dec 2026): two pay days with growth.backlog free worker orders, a free bed and the funds: up to growth.hires_a_day more workers.
 func _test_staff_growth() -> void:
 	var town = _make()[0]
 	town.cfg["growth"]["backlog"] = 3
@@ -1326,11 +1326,13 @@ func _test_staff_growth() -> void:
 	check((t["staff"] as Array).size() == before, "one pay day with orders beyond the hands: no hire yet")
 	town._grow_staff(t)
 	var hired: Dictionary = town.staff.get(str((t["staff"] as Array).back()), {})
-	check((t["staff"] as Array).size() == before + 1 and str(hired.get("role", "")) == "worker" and str(t["log"].back()).contains("waited for 3 hands"),
-		"the second pay day: Tom hires one more worker (%s)" % str(t["log"].back()))
+	check(int(town.cfg["growth"].get("hires_a_day", 1)) == 2 and (t["staff"] as Array).size() == before + 2 and str(hired.get("role", "")) == "worker" and (t["log"] as Array).slice(-6).filter(func(e): return str(e).contains("orders waited for 3 hands") or str(e).contains("orders waited for 4 hands")).size() == 2,
+		"the second pay day: Tom hires two more workers, growth.hires_a_day (21-day run 98ef17af: one a day, hands_short 14-18) (%s)" % str(t["log"].back()))
+	town._grow_staff(t)
+	check((t["staff"] as Array).size() == before + 4, "the next pay day: 10 orders for 5 workers, then 6: two more (%s)" % str(t["log"].back()))
 	t["funds_copper"] = 0
 	town._grow_staff(t)
-	check((t["staff"] as Array).size() == before + 1, "no funds for hire_days of wages: no hire")
+	check((t["staff"] as Array).size() == before + 4, "no funds for hire_days of wages: no hire")
 	t["funds_copper"] = 100000
 	t["works"] = ["inn"]
 	var beds: int = (t["staff"] as Array).size() + town._beds_free(t)
@@ -1338,20 +1340,23 @@ func _test_staff_growth() -> void:
 	town.cfg["camp"]["beds"] = (t["staff"] as Array).size()
 	t["works"] = []
 	town._grow_staff(t)
-	check((t["staff"] as Array).size() == before + 1, "no free bed: no hire")
-	town.cfg["camp"]["beds"] = (t["staff"] as Array).size() + 5
+	check((t["staff"] as Array).size() == before + 4, "no free bed: no hire")
+	town.cfg["camp"]["beds"] = (t["staff"] as Array).size() + 1   # one free bed: one hire though two a day are allowed
 	t["jobs"] = []   # no free order at all: only the crews' short hands (BuildOrder.pick_crews)
 	t.erase("free_orders")
 	t["hands_short"] = int(town.cfg["growth"].get("short_hands", 3))
 	town._grow_staff(t)
-	check((t["staff"] as Array).size() == before + 1, "crews short of hands one pay day: no hire yet")
+	check((t["staff"] as Array).size() == before + 4, "crews short of hands one pay day: no hire yet")
 	town._grow_staff(t)
-	check((t["staff"] as Array).size() == before + 2 and str(t["log"].back()).contains("worker orders waited"),
+	check((t["staff"] as Array).size() == before + 5 and str(t["log"].back()).contains("worker orders waited"),
 		"crews short_hands hands short two pay days: Tom hires a worker though no free order shows (Lane A 4a0f89ca: hall lot and handcart no hand d2-d7, funds 3405) (%s)" % str(t["log"].back()))
 	t["hands_short"] = int(town.cfg["growth"].get("short_hands", 3)) - 1
 	town._grow_staff(t)
 	town._grow_staff(t)
-	check((t["staff"] as Array).size() == before + 2, "fewer than short_hands short: no more hires")
+	town.cfg["camp"]["beds"] = (t["staff"] as Array).size() + 5
+	town._grow_staff(t)
+	town._grow_staff(t)
+	check((t["staff"] as Array).size() == before + 5, "fewer than short_hands short: no more hires")
 
 
 # Houses (Dave 20 Dec 2026: once the inn is full, houses by seniority; couples share a home; a town mortgage less a day than an inn night).
@@ -7366,6 +7371,16 @@ func _test_build_crews() -> void:
 	check(int(town.cfg["build_crews"].get("own_seat", {}).get("blacksmithy", 0)) == 1 and bool(mseat_bs.get("crew_now", false)) and int(mseat_bs.get("crew_n", 0)) == 1
 		and mseat_soft.filter(func(j): return bool(j.get("budget_hold", false))).size() == 1,
 		"Mountain Rd open, 2 spare hands: the Improved smithy keeps one before the softwood crew; one softwood order waits (%s, %s)" % [str(mseat_bs), str(mseat_soft)])
+	var mb_bench: Dictionary = {"id": "mb_carpenter_bench_build", "kind": "build", "works": "carpenter_bench", "prio": 470, "state": "open", "after": [], "workers": []}
+	var mb_bs: Dictionary = {"id": "mb_blacksmithy_build", "kind": "build", "works": "blacksmithy", "prio": 477, "state": "open", "after": [], "workers": []}
+	var mb: Dictionary = {"id": "mb", "jobs": [{"id": "mb_mountain_1", "kind": "road", "lanes": [-1.0, 1.0], "state": "open", "after": [], "workers": []}, mb_bench, mb_bs], "log": [], "staff": [], "sea_go": true}
+
+	for k in int(town.cfg["build_crews"]["road_min"]) + 1:
+		town.staff["mb_w%d" % k] = {"id": "mb_w%d" % k, "town": "mb", "role": "worker"}
+		mb["staff"].append("mb_w%d" % k)
+
+	TownScript.BuildOrder.pick_crews(town, mb)
+	check(int(mb_bs.get("crew_n", 0)) == 1 and not mb_bench.has("crew_now"), "1 spare hand, the bench's order first on the board: the Improved smithy's seat still comes first (its iron bands go into the wheels) (%s, %s)" % [str(mb_bs), str(mb_bench)])
 	var m2pad: Dictionary = {"id": "m2_blacksmith_lot0", "kind": "lot", "pad_of": "blacksmith", "state": "open", "after": [], "workers": []}
 	var m2saw: Dictionary = {"id": "m2_sawmill", "kind": "build", "prio": 438, "state": "open", "after": [], "workers": []}
 	var m2hall: Dictionary = {"id": "m2_town_hall_lot0", "kind": "lot", "i": 40, "prio": 425, "state": "open", "after": [], "workers": []}
@@ -7421,6 +7436,21 @@ func _test_build_crews() -> void:
 
 	TownScript.BuildOrder.pick_crews(town, m3)
 	check(int(m3saw.get("crew_n", 0)) >= 1 and int(m3hall.get("crew_n", 0)) >= 1, "4 softwood orders take the budget: the sawmill and the begun hall lot keep 1 hand each (Lane A 37bcd57a: the hall lot stopped d4 at 29 of 156) (%s, %s)" % [str(m3saw), str(m3hall)])
+	# 21-day run 98ef17af (coordinator 30 Dec 2026, build_crews.hall_lot_seat): once the sawmill stands, the hall lot keeps a hand before the pad and the softwood crew.
+	var m4hall: Dictionary = {"id": "m4_town_hall_lot0", "kind": "lot", "i": 0, "prio": 425, "state": "open", "after": [], "workers": []}
+	var m4pad: Dictionary = {"id": "m4_blacksmith_lot0", "kind": "lot", "prio": 400, "state": "open", "after": [], "workers": [], "pad_of": "blacksmith"}
+	var m4: Dictionary = {"id": "m4", "jobs": [{"id": "m4_mountain_1", "kind": "road", "lanes": [-1.0, 1.0], "state": "open", "after": [], "workers": []},
+		{"id": "m4_sawmill", "kind": "build", "prio": 438, "state": "done", "after": [], "workers": []}, m4pad, m4hall,
+		{"id": "m4_soft_log0", "kind": "log", "softwood": true, "state": "open", "after": [], "workers": []}], "log": [], "staff": [], "sea_go": true}
+
+	for k in int(town.cfg["build_crews"]["road_min"]) + 1:
+		town.staff["m4_w%d" % k] = {"id": "m4_w%d" % k, "town": "m4", "role": "worker"}
+		m4["staff"].append("m4_w%d" % k)
+
+	TownScript.BuildOrder.pick_crews(town, m4)
+	check(int(town.cfg["build_crews"].get("hall_lot_seat", 0)) == 1 and town._road_stage(m4) == "mountain" and int(m4hall.get("crew_n", 0)) == 1 and int(m4pad.get("crew_n", 0)) == 0 and bool(m4["jobs"][4].get("budget_hold", false)),
+		"Mountain Rd open, the sawmill stands, 1 hand past road_min: the hall lot takes it; the pad and the softwood crew wait (21-day run 98ef17af: hall lot no hand d2-d7) (%s, %s)" % [str(m4hall), str(m4pad)])
+	check(int(town.cfg["build_crews"].get("own_seat", {}).get("carpenter_bench", 0)) == 1, "the carpenter's bench keeps 1 road-spare hand too (the handcart's wheels and axle)")
 	var hb_hall: Dictionary = {"id": "hb_town_hall_build", "kind": "build", "works": "town_hall", "prio": 430, "state": "open", "after": [], "workers": []}
 	var hb_inn: Dictionary = {"id": "hb_inn_lot0", "kind": "lot", "prio": 430, "state": "open", "after": [], "workers": []}
 	var hb: Dictionary = {"id": "hb", "jobs": [{"id": "hb_sawmill", "kind": "build", "works": "sawmill", "state": "done", "after": [], "workers": []}, hb_inn, hb_hall], "log": [], "staff": range(20), "sea_go": true}
