@@ -1,18 +1,21 @@
 extends RefCounted
 # The camp cook (food plan F7a, /mnt/project-files/design/FOOD_SYSTEM_PLAN.md 3.10; Dave approved the plan 29 Dec 2026 19:48Z). His own job
 # set (R-NPC-JOB-SETS): role camp_cook.
-# - Hire (Tom, at the daily hire look): a road camp (TownFrontCamp, t.road_camps) with camp_cook.min_crew (6) or more workers who sleep there
-#   gets a cook, once the funds hold camp_cook.hire_days (3) days of his wage. One hire a day; the staff rows cap the cooks.
+# - Hire (Tom's hire look, ServerTown beside the temple keeper's): a road camp (TownFrontCamp, t.road_camps) whose first fire stands, with
+#   camp_cook.min_crew (6) or more workers who sleep there, gets a cook once the funds hold camp_cook.hire_days (3) days of his wage. One
+#   hire a look; one cook a camp; the staff rows cap the cooks.
 # - He lives at his camp (rec cook_camp; rec camp_drop and camp_at, so his nights follow the camp rules: ServerTown._front_camp). A camp with
 #   no crew left: the next camp that needs a cook, else his town work spot (the plain plan) till one does.
-# - He cooks in the hour before breakfast and the hour before the shift ends: the camp's raw meat and fish (cooking.json cooks_into) roasted
+# - His work week is his own (ServerTown._work_day); his day off (the evening before it too) hands him to the plain plan (home).
+# - He cooks in the hour before breakfast and the hour before the shift ends: the camp's raw meat, fish and roots (cooking.json cooks_into) roasted
 #   at the first fire, camp_cook.roast_s game seconds a piece, up to roast_most a time, back onto the camp's food piles as roast food (eaten by
 #   kcal at the camp meal, TownFrontCamp.camp_eat). A roast starts fresh (R-FOOD-COOKED-FRESH).
 # - Between the meals he keeps the camp supplied: under order_days of the crew's rations on the piles, he walks a fetch run (carry_kg) to the
 #   yard's raw meat or fish, else the larder food pile with the most kcal (TownFrontCamp._food_source), and piles it by the first fire.
-#   The crew's own fetch (TownFrontCamp._order_food) still runs; his comes first.
-# Shortcuts: the fire is taken as lit (no fuel); no Campfire pot stew yet and no roots on the fire (no cooks_into rows); a hot meal's warmth
-# and the shared meal (social need) are not counted; players cannot buy a bowl yet (F7b).
+#   The crew's own fetch (TownFrontCamp._order_food) still runs; his comes first. No food anywhere: he looks again the next day.
+# Shortcuts: the fire is taken as lit (no fuel); no Campfire pot stew yet; the camp food stays in piles (no supply crate); road camps only
+# (no mine camp yet); the day's meal charge (TownFrontCamp.camp_eat) takes the pile with the most kcal, raw food too, before a roast; a hot
+# meal's warmth and the shared meal (social need) are not counted; players cannot buy a bowl yet (F7b).
 # Numbers: town.json camp_cook, thread picks, open to Dave.
 
 const TownFood := preload("res://src/stream/town_food.gd")
@@ -58,8 +61,13 @@ static func _cook_of(town, t: Dictionary, key: String) -> Dictionary:
 
 
 static func _needs_cook(town, t: Dictionary, key: String, crew: Array) -> bool:
-	return crew.size() >= int(_c(town).get("min_crew", 6)) and _cook_of(town, t, key).is_empty() \
-		and not (t.get("road_camps", {}).get(key, {}).get("pairs", []) as Array).is_empty()
+	return crew.size() >= int(_c(town).get("min_crew", 6)) and _cook_of(town, t, key).is_empty() and _fire_built(t, key)
+
+
+# The camp's first fire stands (its pair's build order done).
+static func _fire_built(t: Dictionary, key: String) -> bool:
+	var pairs: Array = t.get("road_camps", {}).get(key, {}).get("pairs", [])
+	return not pairs.is_empty() and str(t.get(str(pairs[0].get("works", "")), {}).get("state", "")) == "built"
 
 
 # Tom's daily look (ServerTown, with the temple keeper's hire): a camp that needs a cook, and the funds for hire_days of his wage.
@@ -97,7 +105,7 @@ static func _camp_for(town, t: Dictionary, rec: Dictionary) -> String:
 	var by: Dictionary = crews(town, t)
 	var key: String = str(rec.get("cook_camp", ""))
 
-	if by.has(key) and not (t.get("road_camps", {}).get(key, {}).get("pairs", []) as Array).is_empty():
+	if by.has(key) and _fire_built(t, key):
 		return key
 
 	for other in by:
@@ -115,8 +123,13 @@ static func plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dicti
 		return {}
 
 	var key: String = _camp_for(town, t, rec)
+	var now: float = town._now()
+	var hour: float = fposmod(now, 86400.0) / 3600.0
+	var shift: Array = town.shift_hours(t)
+	var late: bool = hour >= float(shift[1]) + float(town.cfg.get("day", {}).get("dinner_h", 4.0))
+	var night: bool = late or hour < float(shift[0]) - 2.0
 
-	if key == "" or not town._working_today(rec):
+	if key == "" or not town._work_day(now + (86400.0 if late else 0.0), t, rec):   # his own work week (the evening: tomorrow's), not the pay
 		rec.erase("camp_at")
 		rec.erase("camp_drop")
 		return {}
@@ -127,8 +140,6 @@ static func plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dicti
 	rec["camp_at"] = [fire.x, fire.y]   # his nights at the camp (ServerTown._front_camp)
 	var b: Dictionary = rec.get("cook", {})
 	rec["cook"] = b
-	var hour: float = fposmod(town._now(), 86400.0) / 3600.0
-	var shift: Array = town.shift_hours(t)
 	var cooking: bool = (hour >= float(shift[0]) - 2.0 and hour < float(shift[0]) - 1.0) or (hour >= float(shift[1]) - 1.0 and hour < float(shift[1]))
 
 	if b.has("fetch") and not b.has("until"):
@@ -140,12 +151,15 @@ static func plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dicti
 	if b.has("until") or (cooking and not _raw(town, t, camp).is_empty()):
 		return _roast(town, t, rec, npc, camp, key, fire)
 
-	if not cooking and hour >= float(shift[0]) and hour < float(shift[1]) - 1.0 and _short(town, t, camp, key):
+	if not cooking and hour >= float(shift[0]) and hour < float(shift[1]) - 1.0 and int(b.get("no_food_day", -1)) != town._day(now) and _short(town, t, camp, key):
 		b["fetch"] = {"stage": "out"}
 		town._dirty = true
-		return _fetch(town, t, rec, npc, camp, key)
+		var run: Dictionary = _fetch(town, t, rec, npc, camp, key)
 
-	if hour < float(shift[0]) - 2.0 or hour >= float(shift[1]) + float(town.cfg.get("day", {}).get("dinner_h", 4.0)):
+		if not run.is_empty():
+			return run
+
+	if night:
 		return town._front_camp(t, rec, npc)   # the night: his bed at the camp
 
 	var at: Vector3 = _fire_spot(town, fire)
@@ -245,6 +259,7 @@ static func _fetch(town, t: Dictionary, rec: Dictionary, npc: Dictionary, _camp:
 
 		if src.is_empty():
 			b.erase("fetch")
+			b["no_food_day"] = town._day(town._now())   # he looks again tomorrow; today he stays by his fire
 			town._log(t, "%s found no food for the road camp" % str(rec.get("name", "the cook")))
 			town._dirty = true
 			return {}

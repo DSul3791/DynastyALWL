@@ -78,7 +78,7 @@ class FakeTown:
 	func _day(s: float) -> int:
 		return int(floor(s / 86400.0))
 
-	func _working_today(_rec: Dictionary) -> bool:
+	func _work_day(_seconds: float, _t: Dictionary, _rec: Dictionary = {}) -> bool:
 		return working
 
 	func shift_hours(_t: Dictionary) -> Array:
@@ -118,8 +118,9 @@ func _init() -> void:
 	var town := FakeTown.new()
 	town.cfg = cfg
 	var cc: Dictionary = cfg["camp_cook"]
-	check(int(cc["min_crew"]) == 6 and C.cooks_into("raw_meat") == "roast_meat" and C.cooks_into("turnip") == "", "town.json camp_cook block; cooking.json: raw meat roasts into roast meat, a turnip does not cook")
-	var t: Dictionary = {"id": "tt", "staff": [], "funds_copper": 1000, "road_camps": {"201": {"pairs": [{"fire": [100.0, 0.0]}], "food": {}}},
+	check(int(cc["min_crew"]) == 6 and C.cooks_into("raw_meat") == "roast_meat" and C.cooks_into("turnip") == "roast_roots" and C.cooks_into("rabbit_hide") == "",
+		"town.json camp_cook block; cooking.json: raw meat roasts into roast meat, a turnip into roast roots, a hide does not cook")
+	var t: Dictionary = {"id": "tt", "staff": [], "funds_copper": 1000, "road_camps": {"201": {"pairs": [{"fire": [100.0, 0.0], "works": "tt_rc1"}], "food": {}}}, "tt_rc1": {"state": "site"},
 		"yard": {"goods": ["3"], "piles": {"3": 50}}}
 	town.items.piles[50] = {"by": "tt", "number": 3, "count": 20, "pos": Vector3(0.0, 0.0, 0.0)}
 
@@ -136,6 +137,9 @@ func _init() -> void:
 	C.hire(town, t)
 	check((t["staff"] as Array).size() == 6, "6 workers, but the funds hold under 3 days of his wage (72): no cook yet")
 	t["funds_copper"] = 1000
+	C.hire(town, t)
+	check((t["staff"] as Array).size() == 6, "the camp's first fire is still a site: no cook yet")
+	t["tt_rc1"]["state"] = "built"
 	C.hire(town, t)
 	var cook: Dictionary = town.staff.get("tt_npc7", {})
 	check(str(cook.get("role", "")) == "camp_cook" and str(cook.get("cook_camp", "")) == "201", "6 workers and the funds: Tom hires a camp cook for the camp (%s)" % str(town.logs))
@@ -169,6 +173,16 @@ func _init() -> void:
 	check(town.items.crew_pile_count(int(food.get("roast_meat", -1)), "tt") == 12 and not cook["cook"].has("until"), "the roast meat onto the camp's piles (%s)" % str(town.logs.back()))
 	town.clock = 100.0 * DAY + 23.0 * 3600.0
 	check(C.plan(town, t, cook, npc).get("sleep", false), "23:00: his bed at the camp")
+	town.clock = 101.0 * DAY + 0.5 * 3600.0
+	check(C.plan(town, t, cook, npc).get("sleep", false) and cook.has("camp_at"), "0:30, before the day's pay: still his bed at the camp (his work week, not the pay)")
+	town.clock = 101.0 * DAY + 10.0 * 3600.0
+	town.items.crew_pile_take(int(food["raw_meat"]), "tt", 99)
+	town.items.crew_pile_take(int(food["roast_meat"]), "tt", 99)
+	var logs0: int = town.logs.size()
+	C.plan(town, t, cook, npc)
+	p = C.plan(town, t, cook, npc)
+	check(int(cook["cook"].get("no_food_day", -1)) == 101 and not cook["cook"].has("fetch") and town.logs.size() == logs0 + 1 and p.has("face"),
+		"no food anywhere: one log line, he stays by his fire and looks again tomorrow (%s)" % str(p))
 	town.working = false
 	check(C.plan(town, t, cook, npc).is_empty() and not cook.has("camp_at"), "his day off: the plain plan (home)")
 	print("test_town_camp_cook: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
