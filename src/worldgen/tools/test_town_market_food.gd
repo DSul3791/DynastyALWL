@@ -85,6 +85,9 @@ class FakeTown:
 	func _day(s: float) -> int:
 		return int(floor(s / 86400.0))
 
+	func _wages_a_day(_t: Dictionary) -> int:
+		return 1000   # TownTrades.food_room: no food cap in these sales
+
 	func _at_work(_rec: Dictionary, _job: Dictionary) -> bool:
 		return at
 

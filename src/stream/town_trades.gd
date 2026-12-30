@@ -92,12 +92,24 @@ static func _value(town, item: String) -> float:
 # harvests took the funds from 2,788 to 732). Any other good: W. Stalls, traders and players keep W (coordinator pick A, 30 Dec 2026).
 static func buy_value(town, item: String) -> float:
 	var per: float = float(town.cfg.get("food", {}).get("copper_per_1000kcal", 0.0))
-	var k: int = preload("res://src/stream/town_food.gd").kcal_of(town, item) if per > 0.0 else 0
+	return float(preload("res://src/stream/town_food.gd").kcal_of(town, item)) * per / 1000.0 if by_kcal(town, item) else _value(town, item)
 
-	if k <= 0 or not (town._larder_foods() as Array).has(item):
-		return _value(town, item)
 
-	return float(k) * per / 1000.0
+# A larder food with kcal, while food.copper_per_1000kcal is set: the town pays it by kcal, under the day's food cap (food_room).
+static func by_kcal(town, item: String) -> bool:
+	return float(town.cfg.get("food", {}).get("copper_per_1000kcal", 0.0)) > 0.0 and (town._larder_foods() as Array).has(item) and preload("res://src/stream/town_food.gd").kcal_of(town, item) > 0
+
+
+# Copper the town may still pay today at the full price for larder food: food.buy_wage_days of a day's wages, less what it paid
+# for food today (t.food_buy {day, spent}; the surplus share counts too). Over it a sale pays the surplus share (21-day run 98ef17af:
+# the summer reserve gap and the winter keep asked more than the funds held; coordinator pick 30 Dec 17:33Z).
+static func food_room(town, t: Dictionary) -> float:
+	var today: int = town._day(town._now())
+
+	if int(t.get("food_buy", {}).get("day", -1)) != today:
+		t["food_buy"] = {"day": today, "spent": 0}
+
+	return maxf(float(town._wages_a_day(t)) * float(town.cfg.get("food", {}).get("buy_wage_days", 1.0)) - float(t["food_buy"]["spent"]), 0.0)
 
 
 # How many of n of `item` the town needs at the full price (TownMoney.wants): a larder food only to its keep and the larder's need in
@@ -115,8 +127,18 @@ static func town_sell(town, t: Dictionary, rec: Dictionary, item: String, n: int
 		return 0
 
 	var full: int = town_wants(town, t, item, n) if share >= 1.0 else n   # the caller's share (the farmer's surplus) as given; else W only for the need (F3)
+	var bv: float = buy_value(town, item)
+	var food: bool = by_kcal(town, item)
+
+	if food and share >= 1.0:
+		full = mini(full, floori(food_room(town, t) / bv))   # over the day's food cap: the surplus share
+
 	town._yard_goods(t, str(town.items.town_item_number(item)), n)
-	var pay: int = mini(maxi(floori(buy_value(town, item) * (float(full) * share + float(n - full) * float(town.cfg.get("trades", {}).get("surplus_share", 0.25)))), 1), maxi(int(t.get("funds_copper", 0)) - town.growth.spend_floor(t, 1), 0))   # never the next day's wage coin
+	var pay: int = mini(maxi(floori(bv * (float(full) * share + float(n - full) * float(town.cfg.get("trades", {}).get("surplus_share", 0.25)))), 1), maxi(int(t.get("funds_copper", 0)) - town.growth.spend_floor(t, 1), 0))   # never the next day's wage coin
+
+	if food:
+		food_room(town, t)   # rolls the day
+		t["food_buy"]["spent"] = int(t["food_buy"]["spent"]) + pay
 	t["funds_copper"] = int(t.get("funds_copper", 0)) - pay
 	town._book(t, "buy", item, n, str(rec.get("name", rec.get("id", ""))), -pay)   # Tom's ledger: the town buys a tradesperson's goods (#3070)
 	purse_add(rec, pay)

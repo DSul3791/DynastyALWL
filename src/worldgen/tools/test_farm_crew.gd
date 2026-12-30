@@ -297,11 +297,11 @@ func _money(town, items, t: Dictionary, job: Dictionary) -> void:
 	town._deliver(t, job)
 	check(int(job["own"].get("turnip", 0)) == 0 and town._yard_count(t, "turnip") == 200 and not bool(job["deliver"]), "spring: no winter keep (food plan F1: autumn and winter only), all 200 sold onto the yard (%s)" % str(t["log"].back()))
 	check(int(farmer["ledger_extra"]["lease_paid"]) > 0 and int(farmer["ledger_extra"]["lease_left"]) == 300 - int(farmer["ledger_extra"]["lease_paid"]) and int(farmer["purse"]) >= 20, "a payment on the lease from his purse (%s)" % str(farmer["ledger_extra"]))
+	check(int(t.get("food_buy", {}).get("spent", -1)) == 5000 - int(t["funds_copper"]) and is_equal_approx(TownTrades.food_room(town, t), maxf(float(town._wages_a_day(t)) - float(5000 - int(t["funds_copper"])), 0.0)),
+		"the day's food buys are booked; the full price only to a day's wages (food_room %.1f, wages %d)" % [TownTrades.food_room(town, t), town._wages_a_day(t)])
 	check(int(t["funds_copper"]) < 5000 and int(t["funds_copper"]) >= 5000 - 132, "the town paid for the turnips by kcal: at most 200 x 55 kcal x 12 / 1,000 = 132 (at W 3, at least 150) (funds %d)" % int(t["funds_copper"]))
 	check(is_equal_approx(TownTrades.buy_value(town, "turnip"), 0.66) and is_equal_approx(TownTrades.buy_value(town, "carrot"), 0.36) and is_equal_approx(TownTrades.buy_value(town, "worm"), TownTrades._value(town, "worm")),
 		"the town pays a larder food by kcal (12 copper the 1,000: turnip 0.66, carrot 0.36), not W 3; other goods at W (21-day run 98ef17af)")
-	var order: Array = TownScript.TownFarmer._cheap_first(town, [str(items.town_item_number("worm")), str(items.town_item_number("carrot")), str(items.town_item_number("turnip")), str(items.town_item_number("parsnip"))])
-	check(order.map(func(num): return items.town_item_id(int(num))) == ["parsnip", "turnip", "carrot", "worm"], "the cheapest kcal first: parsnip (75 kcal), turnip (55), carrot (30), then goods with no kcal (%s)" % str(order))
 	var most: int = int(town.cfg.get("trades", {}).get("surplus_most", 500))   # Lane A d23e9ba4: the town bought 3,700 roots over a full larder
 	town._yard_goods(t, turnip, most)
 	var yard0: int = town._yard_count(t, "turnip")

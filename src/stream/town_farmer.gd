@@ -661,20 +661,7 @@ static func _farm_holder(town, job: Dictionary) -> Dictionary:
 # (F8c-1), in kcal; food plan F1, was a fixed
 # count of each crop, 60 turnips = 1.4 days of a 91-day winter; kept in job.own; T3c moves it to his root cellar), then the rest sold to the
 # town at its buy price (TownTrades.buy_value: a larder food by kcal, else W; TownTrades.town_sell: onto the yard's piles, the copper from the funds; a food over the larder's need at trades.surplus_share of
-# W, TownTrades.town_wants, only while the yard holds under trades.surplus_most of it; the rest stays his), then a lease payment from his purse.
-# Pack keys (item numbers) by W a kcal, the cheapest first; goods with no kcal last. The town's need takes the full price from the
-# cheapest kcal first (coordinator pick); the dear foods go to the surplus share or stay his for his stall at W (F4b).
-static func _cheap_first(town, nums: Array) -> Array:
-	var out: Array = nums.duplicate()
-	var dear := func(num) -> float:
-		var item: String = town.items.town_item_id(int(num))
-		var k: int = TownFood.kcal_of(town, item)
-		return TownTrades._value(town, item) / float(k) if k > 0 else INF
-
-	out.sort_custom(func(a, b): return dear.call(a) < dear.call(b))
-	return out
-
-
+# the buy price, TownTrades.town_wants, only while the yard holds under trades.surplus_most of it; the rest stays his), then a lease payment from his purse.
 static func _farm_sell(town, t: Dictionary, job: Dictionary) -> void:
 	var rec: Dictionary = _farm_holder(town, job)
 	var lc: Dictionary = town.cfg.get("farm", {}).get("lease", {})
@@ -684,7 +671,7 @@ static func _farm_sell(town, t: Dictionary, job: Dictionary) -> void:
 	var need: int = TownFood.farmer_keep_kcal(town, t, rec, false)   # his household's winter and his winter market stock (F8c-1)
 	var have: int = TownFood.store_kcal(town, own) + _cellar_of(town, t, job)   # in his pack or his root cellar (T3c)
 
-	for num in _cheap_first(town, job.get("pack", {}).keys()):   # the cheapest kcal first: the town's need fills from them (coordinator pick C, 21-day run 98ef17af)
+	for num in job.get("pack", {}):
 		var item: String = town.items.town_item_id(int(num))
 		var n: int = int(job["pack"][num])
 		var split: Array = TownFood.keep_of(town, item, n, int(own.get(item, 0)), need - have)   # [keep, extra, kcal short after]
