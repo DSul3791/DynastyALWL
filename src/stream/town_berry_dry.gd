@@ -8,6 +8,7 @@ extends RefCounted
 #   larder's kcal surplus (TownFood.surplus_kcal), so the staff never go short. Up to berry_dry.batch sets.
 # - How, in person: he takes the fruit at the yard, walks to the rack, works craft_s x berry_dry.time_x game seconds a set, carries the
 #   product back to the yard's goods piles. The reserve keeper then moves it into the reserve crates (TownReserve.keep).
+# - A job takes at most berry_dry.job_most_s game seconds (walks included); past it, or with the rack gone, he carries the fruit back.
 # Shortcuts: the rack is not reserved (the butcher's jerky may share it); a job left over a night goes on the next day. Thread picks, open to Dave.
 
 const TownFood := preload("res://src/stream/town_food.gd")
@@ -38,31 +39,40 @@ static func rack(town, t: Dictionary) -> Vector3:
 
 # The gatherer's drying step: {} when he has none (he forages as before).
 static func plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
-	if not bool(_c(town).get("on", false)) or not t.has("yard"):
+	if not t.has("yard"):
 		return {}
 
 	var job: Dictionary = rec.get("dry", {})
 
 	if job.is_empty():
+		var yard: Vector3 = town._goods_spot(t["yard"], 0)
+
+		if not bool(_c(town).get("on", false)) or Vector2(yard.x - npc["pos"].x, yard.z - npc["pos"].z).length() > 1.5:
+			return {}   # off, or not at the yard's goods piles: he takes the fruit there in person
+
 		job = _start(town, t, rec)
 
 		if job.is_empty():
 			return {}
 
-	var at: Vector3 = rack(town, t) if str(job["state"]) != "home" else town._goods_spot(t["yard"], 0)
-
-	if at == Vector3.INF:   # the rack is gone: the fruit back to the yard
-		_put(town, t, job["took"])
-		rec.erase("dry")
+	if str(job["state"]) != "home" and (rack(town, t) == Vector3.INF or town._now() >= float(job.get("from", town._now())) + float(_c(town).get("job_most_s", 14400.0))):
+		job["state"] = "home"   # the rack gone, or the job too long: he carries the fruit back
+		job["out"] = job["took"]
+		job.erase("until")
 		town._dirty = true
-		return {}
+
+	var at: Vector3 = rack(town, t) if str(job["state"]) != "home" else town._goods_spot(t["yard"], 0)
 
 	if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > 1.2:
 		return {"goal": town._via_road(rec, npc, at), "mps": 1.6}
 
 	if str(job["state"]) == "home":
-		_put(town, t, {str(job["gives"]): int(job["n"])})
-		town._log(t, "%s dried %d %s for the town's stores" % [str(rec.get("name", "")), int(job["n"]), str(job["gives"])])
+		var out: Dictionary = job.get("out", {str(job["gives"]): int(job["n"])})
+		_put(town, t, out)
+
+		if not job.has("out"):
+			town._log(t, "%s dried %d %s for the town's stores" % [str(rec.get("name", "")), int(job["n"]), str(job["gives"])])
+
 		rec.erase("dry")
 		town._dirty = true
 		return {"work": true}
@@ -92,7 +102,7 @@ static func _start(town, t: Dictionary, rec: Dictionary) -> Dictionary:
 
 	var room: int = TownFood.surplus_kcal(town, t)
 
-	for key in _c(town).get("recipes", ["cook_dried_berries"]):
+	for key in _c(town).get("recipes", []):
 		var r: Dictionary = _recipe(str(key))
 
 		if (r.get("needs", []) as Array).size() != 1 or (r.get("gives", []) as Array).size() < 2 or str(r.get("station", "")) != "drying_rack":
@@ -104,11 +114,12 @@ static func _start(town, t: Dictionary, rec: Dictionary) -> Dictionary:
 		var need: int = maxi(int(r["needs"][0][1]), 1)
 		var fresh: Array = (town.items.town_fills(str(r["needs"][0][0])) as Array).filter(func(id): return not TownReserve.is_food(town, str(id)))
 		var have: int = 0
-		var kcal: int = 0
+		var room_left: int = room
 
 		for id in fresh:
-			var k: int = mini(town._yard_count(t, str(id)), _fits(town, str(id), room))
+			var k: int = mini(town._yard_count(t, str(id)), _fits(town, str(id), room_left))
 			have += k
+			room_left -= k * maxi(TownFood.kcal_of(town, str(id)), 0)
 
 		var sets: int = mini(int(_c(town).get("batch", 4)), floori(float(have) / float(need)))
 
@@ -125,14 +136,13 @@ static func _start(town, t: Dictionary, rec: Dictionary) -> Dictionary:
 			var k: int = town._yard_take(t, str(id), mini(left, _fits(town, str(id), room)))
 			took[str(id)] = int(took.get(str(id), 0)) + k
 			left -= k
-			kcal += k * TownFood.kcal_of(town, str(id))
 			room -= k * TownFood.kcal_of(town, str(id))
 
 		if left > 0:   # the yard changed under him: what he took goes back
 			_put(town, t, took)
 			return {}
 
-		var job: Dictionary = {"state": "dry", "sets": sets, "gives": str(r["gives"][0]), "n": sets * int(r["gives"][1]), "craft_s": float(r.get("craft_s", 10.0)), "took": took, "kcal": kcal}
+		var job: Dictionary = {"state": "dry", "sets": sets, "gives": str(r["gives"][0]), "n": sets * int(r["gives"][1]), "craft_s": float(r.get("craft_s", 10.0)), "took": took, "from": now}
 		rec["dry"] = job
 		town._dirty = true
 		return job

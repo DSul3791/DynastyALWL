@@ -21,6 +21,7 @@ func check(ok: bool, what: String) -> void:
 
 class FakeItems:
 	const IDS := {1: "blueberries", 2: "raspberries", 3: "dried_berries", 4: "potato"}
+	@warning_ignore("unused_private_class_variable")
 	var _vitals_cfg: Dictionary = {"food": {"by_id": {"potato": 100, "dried_berries": 260}, "by_suffix": {"berries": 4}}}
 	var season: String = "summer"
 
@@ -93,7 +94,17 @@ func _init() -> void:
 	check(D.plan(town, t, rec, npc).is_empty() and not rec.has("dry"), "off by default: nothing")
 
 	# 2. On, summer, the reserve short (0 of 72,000 kcal), surplus 30,128 - 24,000: 4 sets of 3 berries, the first member first.
-	town.cfg["berry_dry"] = {"on": true, "recipes": ["cook_dried_berries"], "keep": 40, "batch": 4, "time_x": 60.0, "look_h": 1.0}
+	town.cfg["berry_dry"] = {"on": true, "keep": 40, "batch": 4, "time_x": 60.0, "look_h": 1.0}
+	check(D.plan(town, t, rec, npc).is_empty() and not rec.has("dry") and int(town.yard["blueberries"]) == 30, "no recipes listed: none (the default list is empty)")
+	rec.erase("dry_look_s")
+	town.cfg["berry_dry"]["recipes"] = ["cook_dried_berries"]
+	npc["pos"] = Vector3(0.0, 0.0, 0.0)
+	check(D.plan(town, t, rec, npc).is_empty() and int(town.yard["blueberries"]) == 30 and not rec.has("dry_look_s"), "away from the yard's goods piles: no take, no look used")
+	t["works"] = []
+	npc["pos"] = Vector3(40.0, 0.0, 0.0)
+	check(D.plan(town, t, rec, npc).is_empty() and int(town.yard["blueberries"]) == 30, "no warehouse: no reserve, no drying")
+	t["works"] = ["warehouse"]
+	rec.erase("dry_look_s")
 	var p: Dictionary = D.plan(town, t, rec, npc)
 	check(p.get("goal", Vector3.INF) == Vector3(20.0, 0.0, 0.0) and int(rec["dry"]["sets"]) == 4 and int(town.yard["blueberries"]) == 18 and int(town.yard["raspberries"]) == 2,
 		"12 blueberries taken, off to the rack (%s)" % str(rec.get("dry", {})))
@@ -111,10 +122,18 @@ func _init() -> void:
 	town.clock += 3600.0
 	check(not D.plan(town, t, rec, npc).is_empty() and int(town.yard["blueberries"]) == 6, "an hour on: the next 12 berries")
 
-	# 4. The rack gone mid-job: the fruit back to the yard.
+	# 4. The rack gone mid-job: he carries the fruit back (he is at the yard: it goes down at once). A job past job_most_s: the same.
 	t["drying_rack"]["state"] = "site"
-	check(D.plan(town, t, rec, npc).is_empty() and not rec.has("dry") and int(town.yard["blueberries"]) == 18, "the rack gone: the 12 berries back")
+	check(D.plan(town, t, rec, npc).get("work", false) and not rec.has("dry") and int(town.yard["blueberries"]) == 18 and int(town.yard["dried_berries"]) == 4, "the rack gone: the 12 berries back, no dried ones")
 	t["drying_rack"]["state"] = "built"
+	town.clock += 3600.0
+	D.plan(town, t, rec, npc)
+	npc["pos"] = Vector3(20.0, 0.0, 0.0)
+	town.clock += 14400.0
+	check(D.plan(town, t, rec, npc).get("goal", Vector3.INF) == Vector3(40.0, 0.0, 0.0) and str(rec["dry"]["state"]) == "home", "4 game hours on: the job given up, back to the yard")
+	npc["pos"] = Vector3(40.0, 0.0, 0.0)
+	D.plan(town, t, rec, npc)
+	check(int(town.yard["blueberries"]) == 18 and int(town.yard["dried_berries"]) == 4, "the berries back, no dried ones")
 
 	# 5. None in winter; none with the reserve at its target (no staff: target 0); none with no kcal surplus.
 	town.items.season = "winter"
