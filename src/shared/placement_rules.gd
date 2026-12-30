@@ -126,6 +126,13 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 			if not gridded.is_empty():
 				return gridded
 
+		if str(def.get("look", "")) == "ladder" and not free:   # a ladder: flat against a wall's face, a ceiling's edge or a beam (R-BUILD-SNAP-ALL)
+			var leaned: Array = ladder_spot(cfg, spot, rows)
+
+			if not leaned.is_empty():
+				var under_it: float = support_top(cfg, leaned[0], rows, true)
+				return [leaned[0], int(leaned[1]), false] if is_nan(under_it) else [Vector3((leaned[0] as Vector3).x, under_it, (leaned[0] as Vector3).z), int(leaned[1]), true]
+
 		return [spot, yaw_deg, false] if is_nan(top) else [Vector3(spot.x, top, spot.z), yaw_deg, true]
 
 	if free and bool(def.get("foundation", false)):
@@ -142,6 +149,10 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 			return stacked
 
 		var beside: Array = foundation_neighbor(def, spot, rows, cfg)
+		var under: Array = foundation_under(cfg, def, spot, rows)
+
+		if not under.is_empty() and (beside.is_empty() or Vector2(spot.x - (under[0] as Vector3).x, spot.z - (under[0] as Vector3).z).length() < Vector2(spot.x - (beside[0] as Vector3).x, spot.z - (beside[0] as Vector3).z).length()):
+			return under
 
 		if not beside.is_empty():
 			return beside
@@ -409,6 +420,133 @@ static func wall_on_pieces(cfg: Dictionary, def: Dictionary, spot: Vector3, rows
 			out.append([at, int(s[2]), d])
 
 	return out
+
+
+# A foundation under the foot of a piece that stands free (R-BUILD-SNAP-ALL, Dave 30 Dec 2026: "foundations can only attach to the bottom of pieces as
+# long as the foundation also connects properly to the ground"): a wall, railing, pillar or ground ceiling not on a foundation or a ceiling gets a
+# foundation under it, its top at the piece's foot and the piece on one of the foundation's own anchors (wall/railing: an edge; pillar: the middle or a
+# corner; ceiling: a quarter), turned with the piece. Returns [spot, yaw, true] like foundation_neighbor (the height comes from the piece), so the
+# server's ground reach for a foundation beside a foundation (off_ground BASE_REACH_M) holds it to the ground; [] when no such piece is near.
+static func foundation_under(cfg: Dictionary, def: Dictionary, spot: Vector3, rows: Array) -> Array:
+	if is_triangle(def) or not def.has("anchors"):
+		return []
+
+	var top_m: float = anchor_top(def)
+	var best: Array = []
+	var best_d: float = NEIGHBOR_REACH_M
+
+	for row in rows:
+		var pos: Vector3 = row["pos"]
+
+		if Vector2(spot.x - pos.x, spot.z - pos.z).length() > SNAP_ALL_LOOK_M:
+			continue
+
+		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
+		var kind: String = str(base.get("piece_kind", ""))
+		var yaw: int = posmod(int(round(float(row.get("yaw", 0.0)))), 360)
+		var picks: Array = []   # [local x, local z, foundation yaw]
+
+		if (kind == "wall" or kind == RAILING_KIND) and float(base.get("footprint_x", WALL_CELL_M)) <= WALL_CELL_M + 0.05:
+			for a in def["anchors"].get("wall", []):
+				picks.append([float(a[0]), float(a[1]), posmod(yaw - int(a[2]), 360)])
+		elif kind == PILLAR_KIND:
+			for a in pillar_anchors(def):
+				picks.append([float(a[0]), float(a[1]), yaw])
+		elif kind == "floor" and not bool(base.get("foundation", false)) and not is_triangle(base):
+			for a in def["anchors"].get("floor", []):
+				picks.append([float(a[0]), float(a[1]), yaw])
+
+		if picks.is_empty() or _stands_on_base(cfg, row, rows):
+			continue
+
+		for pk in picks:
+			var f: float = deg_to_rad(float(pk[2]))
+			var off: Vector2 = Vector2(cos(f), -sin(f)) * float(pk[0]) + Vector2(sin(f), cos(f)) * float(pk[1])   # world_of at the foundation's turn
+			var at: Vector3 = Vector3(pos.x - off.x, snappedf(pos.y - top_m, 0.001), pos.z - off.y)
+			var d: float = Vector2(spot.x - at.x, spot.z - at.z).length()
+
+			if d < best_d and not _covered_at(cfg, at, rows, true):
+				best_d = d
+				best = [at, int(pk[2]), true]
+
+	return best
+
+
+# Whether a piece's foot rests on a foundation's or a ceiling's top (on its footprint or edge), or on a wall's, beam's or pillar's top.
+static func _stands_on_base(cfg: Dictionary, row: Dictionary, rows: Array) -> bool:
+	for other in rows:
+		if other == row:
+			continue
+
+		var def: Dictionary = structure_of_state(cfg, int(other["state"]))
+
+		if (bool(def.get("foundation", false)) or str(def.get("piece_kind", "")) == "floor") and absf(float(other["pos"].y) + anchor_top(def) - float(row["pos"].y)) < 0.05 and covers(def, local_of(other, row["pos"]), 0.05):
+			return true
+
+		var kind: String = str(def.get("piece_kind", ""))
+
+		if kind in ["wall", BEAM_KIND, PILLAR_KIND]:   # stacked on a wall's, a beam's or a pillar's top: no ground under it to reach
+			var top: float = float(other["pos"].y) + (BEAM_TOP_M if kind == BEAM_KIND else float(def.get("height_m", WALL_HEIGHT_M)))
+			var local: Vector2 = local_of(other, row["pos"])
+
+			if absf(top - float(row["pos"].y)) < 0.05 and absf(local.x) <= float(def.get("footprint_x", WALL_CELL_M)) * 0.5 + 0.05 and absf(local.y) <= 0.5:
+				return true
+
+	return false
+
+
+# A ladder (4 m, rails along its own x) set flat against a piece near the cursor (R-BUILD-SNAP-ALL, Dave 30 Dec 2026: "ladders ... should also be able
+# to attach their bottoms or tops or sides to other pieces"): against either face of a wall, along a ceiling's edge or a beam's side, so its top meets
+# that edge. Only a piece the ladder can reach from the cursor's height: a wall face from its foot to its top, an edge whose top is within LADDER_REACH_M
+# of the ladder's top. Its foot stands on what is under it (snap: support_top, else the ground). Returns [spot, yaw] or [].
+const LADDER_HEIGHT_M := 4.0   # ladder_climb.gd HEIGHT_M
+const LADDER_GAP_M := 0.1      # the rails' middle this far out from a face or an edge
+const LADDER_REACH_M := 1.0    # how near the cursor (across the ground), and how near an edge's top to the ladder's top
+
+static func ladder_spot(cfg: Dictionary, spot: Vector3, rows: Array) -> Array:
+	var best: Array = []
+	var best_d: float = LADDER_REACH_M
+
+	for row in rows:
+		var pos: Vector3 = row["pos"]
+
+		if Vector2(spot.x - pos.x, spot.z - pos.z).length() > SNAP_ALL_LOOK_M:
+			continue
+
+		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
+		var kind: String = str(base.get("piece_kind", ""))
+		var turn: float = deg_to_rad(float(row.get("yaw", 0.0)))
+		var along: Vector2 = Vector2(cos(turn), -sin(turn))
+		var across: Vector2 = Vector2(sin(turn), cos(turn))
+		var yaw: int = posmod(int(round(float(row.get("yaw", 0.0)))), 360)
+		var lines: Array = []   # [middle, run (unit), half length, out (unit, away from the piece), yaw]
+
+		if kind == "wall" or kind == BEAM_KIND:
+			var top: float = pos.y + (BEAM_TOP_M if kind == BEAM_KIND else float(base.get("height_m", WALL_HEIGHT_M)))
+			var reach_ok: bool = (spot.y >= pos.y - 0.5 and spot.y <= top) if kind == "wall" else absf(spot.y + LADDER_HEIGHT_M - top) <= LADDER_REACH_M
+
+			if reach_ok:
+				var half_z: float = float(base.get("footprint_z", 0.25)) * 0.5
+
+				for side in [-1.0, 1.0]:
+					lines.append([Vector2(pos.x, pos.z) + across * (side * half_z), along, float(base.get("footprint_x", WALL_CELL_M)) * 0.5, across * side, yaw])
+		elif kind == "floor" and not is_triangle(base) and absf(spot.y + LADDER_HEIGHT_M - (pos.y + anchor_top(base))) <= LADDER_REACH_M:
+			var hx: float = float(base.get("footprint_x", CEILING_CELL_M)) * 0.5
+			var hz: float = float(base.get("footprint_z", CEILING_CELL_M)) * 0.5
+			lines = [[Vector2(pos.x, pos.z) + across * hz, along, hx, across, yaw], [Vector2(pos.x, pos.z) - across * hz, along, hx, -across, yaw],
+					[Vector2(pos.x, pos.z) + along * hx, across, hz, along, posmod(yaw + 90, 360)], [Vector2(pos.x, pos.z) - along * hx, across, hz, -along, posmod(yaw + 90, 360)]]
+
+		for ln in lines:
+			var run: Vector2 = ln[1]
+			var t: float = clampf((Vector2(spot.x, spot.z) - (ln[0] as Vector2)).dot(run), -float(ln[2]), float(ln[2]))
+			var flat: Vector2 = (ln[0] as Vector2) + run * t + (ln[3] as Vector2) * LADDER_GAP_M
+			var d: float = Vector2(spot.x - flat.x, spot.z - flat.y).length()
+
+			if d < best_d and (Vector2(spot.x, spot.z) - (ln[0] as Vector2)).dot(ln[3]) > -0.05:   # the cursor on this side of the face or past the edge
+				best_d = d
+				best = [Vector3(flat.x, spot.y, flat.y), int(ln[4])]
+
+	return best
 
 
 # Whether a floor row lies on a foundation's top (its foot at that top, over the foundation).

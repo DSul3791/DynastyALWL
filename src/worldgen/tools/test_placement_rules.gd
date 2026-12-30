@@ -576,6 +576,7 @@ func _init() -> void:
 	_wall_top_checks(cfg)
 	_hung_wall_checks(cfg)
 	_snap_all_checks(cfg)
+	_snap_all_2_checks(cfg)
 	print("placement rules: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -1094,3 +1095,29 @@ func _snap_all_checks(cfg: Dictionary) -> void:
 	var laid: Array = [{"pos": Vector3(100.0, 10.0, 100.0), "state": int(found["state"]), "yaw": 0.0}, {"pos": Vector3(99.0, found_top, 99.0), "state": ceiling, "yaw": 0.0}]
 	var ground_wall: Array = Rules.snap(cfg, "wall_section_kit", Vector3(99.0, found_top + Rules.CEILING_TOP_M, 98.1), 0, laid)
 	check(bool(ground_wall[2]) and is_equal_approx(ground_wall[0].y, found_top), "a wall beside a ceiling laid on a foundation stands on the foundation, not 12 cm up on the ceiling (%s)" % str(ground_wall))
+
+
+# R-BUILD-SNAP-ALL slice 2 (Dave 30 Dec 2026): a foundation snaps under a piece that stands free; a ladder sets flat against a wall, a ceiling edge or a beam.
+func _snap_all_2_checks(cfg: Dictionary) -> void:
+	var st: Dictionary = cfg["structures"]
+	var wall: int = int(st["wall_section"]["state"])
+	var found: Dictionary = st["foundation_section"]
+	var top_m: float = Rules.anchor_top(found)
+	var lone_wall: Array = [{"pos": Vector3(100.0, 10.0, 100.0), "state": wall, "yaw": 0.0}]
+	var under: Array = Rules.snap(cfg, "foundation_section_kit", Vector3(100.9, 10.0, 102.1), 0, lone_wall)
+	check(bool(under[2]) and under[0].is_equal_approx(Vector3(101.0, 10.0 - top_m, 102.0)) and int(under[1]) == 0, "a foundation snaps under a lone wall, the wall on its edge (%s)" % str(under))
+	var pillar: Array = [{"pos": Vector3(120.0, 11.0, 120.0), "state": int(st["wooden_pillar"]["state"]), "yaw": 0.0}]
+	var under_post: Array = Rules.snap(cfg, "foundation_section_kit", Vector3(120.2, 10.0, 119.9), 0, pillar)
+	check(bool(under_post[2]) and under_post[0].is_equal_approx(Vector3(120.0, 11.0 - top_m, 120.0)), "a foundation snaps under a pillar's foot, the pillar at its middle (%s)" % str(under_post))
+	var on_slab: Array = [{"pos": Vector3(50.0, 10.0, 50.0), "state": int(found["state"]), "yaw": 0.0}, {"pos": Vector3(49.0, 10.0 + top_m, 48.0), "state": wall, "yaw": 0.0}]
+	check(Rules.foundation_under(cfg, found, Vector3(49.0, 10.0, 46.5), on_slab).is_empty(), "never under a wall that already stands on a foundation")
+	var stacked: Array = lone_wall + [{"pos": Vector3(100.0, 14.0, 100.0), "state": wall, "yaw": 0.0}]
+	var over_two: Array = Rules.foundation_under(cfg, found, Vector3(100.9, 14.0, 102.1), stacked)
+	check(over_two.is_empty() or (over_two[0] as Vector3).y < 12.0, "never under a wall stacked on a wall's top, in the air (%s)" % str(over_two))
+	var lean: Array = Rules.snap(cfg, "ladder_kit", Vector3(100.3, 10.0, 100.6), 0, lone_wall)
+	check(lean[0].is_equal_approx(Vector3(100.3, 10.0, 100.225)) and int(lean[1]) == 0, "a ladder sets flat against a wall's face (%s)" % str(lean))
+	var high_ceiling: Array = [{"pos": Vector3(130.0, 14.0, 130.0), "state": int(st["floor_section"]["state"]), "yaw": 0.0}]
+	var to_edge: Array = Rules.snap(cfg, "ladder_kit", Vector3(130.2, 10.0, 131.4), 0, high_ceiling)
+	check(to_edge[0].is_equal_approx(Vector3(130.2, 10.0, 131.1)) and int(to_edge[1]) == 0, "a ladder's top meets a ceiling's edge one storey up (%s)" % str(to_edge))
+	var too_high: Array = Rules.snap(cfg, "ladder_kit", Vector3(130.2, 5.0, 131.4), 0, high_ceiling)
+	check(too_high[0].is_equal_approx(Vector3(130.2, 5.0, 131.4)), "a ceiling out of the ladder's reach does not take it (%s)" % str(too_high))
