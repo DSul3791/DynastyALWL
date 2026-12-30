@@ -8880,6 +8880,17 @@ func crew_pile_logs(pile_id: int, at: Vector3, number: int, count: int, rot_y: f
 
 
 const TOWN_STORE_SAY := "That belongs to the town. The Store Master sells what the town can spare."   # not all of it: the town keeps what it needs (Dave play-test 30 Dec 2026)
+const TOWN_NEEDS_SAY := "That belongs to the town, and the town needs all of it for its own work now. The Store Master sells only what it can spare."
+var town_spare: Callable   # (town id, item id) -> how much of it the town's Store Master sells now, -1 unknown (ServerTrade.town_spare)
+
+
+# The note for a town's pile or drop a player tried to take (Dave play-test 30 Dec 2026: the stone pile sent him to the Store Master, who had none
+# to sell): TOWN_STORE_SAY while she sells some of that good, TOWN_NEEDS_SAY while the town keeps all of it.
+func _town_pile_say(it: Dictionary) -> String:
+	if town_spare.is_valid() and int(town_spare.call(str(it.get("by", "")), town_item_id(int(it.get("number", 0))))) == 0:
+		return TOWN_NEEDS_SAY
+
+	return TOWN_STORE_SAY
 const HIRE_PILE_SAY := "Those logs were cut for another player."
 const HIRE_BY := "hire:"   # a hired worker's pile (G14, town_hire.gd): by "hire:<player key>", kept for that player as a town keeps its own
 
@@ -12937,7 +12948,7 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 		return
 
 	if _town_owned(it) and str(it["by"]) != key_of(peer):
-		_say(peer, TOWN_STORE_SAY)   # Dave 22 Dec 2026: players may not take from town stores
+		_say(peer, _town_pile_say(it))   # Dave 22 Dec 2026: players may not take from town stores
 		return
 
 	if _keeper(it) != "" and _keeper(it) != key_of(peer):
@@ -23434,7 +23445,7 @@ func _chop_loose_log(peer: int, inv, id: int, tool: Array) -> void:   # `tool`: 
 		return
 
 	if _keeper(it) != "" and _keeper(it) != key_of(peer):
-		_say(peer, TOWN_STORE_SAY if _town_owned(it) else HIRE_PILE_SAY)
+		_say(peer, _town_pile_say(it) if _town_owned(it) else HIRE_PILE_SAY)
 		return
 
 	var item_id: String = table.id_of(int(it["number"]))

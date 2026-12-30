@@ -298,6 +298,15 @@ func _init() -> void:
 	trade.deal(1, "keep1", 0, 0, 3)
 	check(items.inventory_of(1).count_of(ingot) == ingots_before + 4 and int(held["copper_ingot"]) == 0, "he sells only what the warehouse holds now")
 	check(trade.deal(1, "keep1", 0, 1, 1) == TradeScript.TOWN_KEEPS_SAY, "a good the town keeps all of is listed but not sold, and she says why (Dave play-test 30 Dec 2026)")
+	items.rep_town = func(id): return "town_1" if id == "keep1" else ""
+	held["copper_ingot"] = 2
+	check(trade.town_spare("town_1", "copper_ingot") == 2 and trade.town_spare("town_1", "flint") == 0 and trade.town_spare("town_9", "flint") == 0, "a town pile's note asks her what she can spare: 2 ingots, no flint; a town with no Store Master spares none")
+	var town_pile: Dictionary = {"number": items.table.number_of("flint"), "by": "town_1"}
+	check(items._town_pile_say(town_pile) == items.TOWN_NEEDS_SAY, "a town flint pile says the town needs all of it, not 'buy from the Store Master'")
+	town_pile["number"] = ingot
+	check(items._town_pile_say(town_pile) == items.TOWN_STORE_SAY, "a town ingot pile sends the player to her: she sells some")
+	held["copper_ingot"] = 0
+	items.rep_town = Callable()
 	check(trade.deal(1, "keep1", 1, items.inventory_of(1).numbers.find(ingot), 1) == "He only buys and sells the town's goods, one stack at a time.", "no town buy hook: he buys nothing")
 	# The Store Master buys too (Dave 25 Dec 2026: "players can buy and sell stuff to him also"): only what the town is short of, from its
 	# spare funds; the goods go onto the town's pile.

@@ -45,6 +45,9 @@ func setup(store_dir: String = "") -> void:
 	_bounties = bounties if typeof(bounties) == TYPE_DICTIONARY else {}
 	_path = store_dir.path_join("trade_state.json") if store_dir != "" else ""
 
+	if items != null:
+		items.town_spare = town_spare   # a town pile's note asks how much of it the Store Master can sell (Dave play-test 30 Dec 2026)
+
 	if _path != "":
 		ItemsScript.restore_missing(_path)
 
@@ -728,6 +731,19 @@ func town_buy(npc_id: String, item_id: String, copper: int, count: int = 1) -> b
 
 func traders() -> Array:
 	return _shops.keys().filter(func(id): return has_shop(str(id)) and not _is_warehouse(str(id)) and not (npcs != null and bool(npcs.npcs.get(str(id), {}).get("visitor", false))))   # the town never buys from or sells to its own warehouse, nor the travelling merchant (G15 slice 2: he is away most days)
+
+
+# How much of `item_id` the Store Master of town `town_id` sells now (server_town.keeper_stock through `warehouse`): 0 with none to spare,
+# and 0 while the town has no Store Master. -1 when it cannot be told (no warehouse hook or no town lookup, as in some tests).
+func town_spare(town_id: String, item_id: String) -> int:
+	if not warehouse.is_valid() or items == null or not (items.rep_town as Callable).is_valid():
+		return -1
+
+	for npc_id in _shops:
+		if _is_warehouse(str(npc_id)) and str(items.rep_town.call(str(npc_id))) == town_id:
+			return int((warehouse.call(str(npc_id)) as Dictionary).get(item_id, 0))
+
+	return 0
 
 
 # The Store Master with none of a good to spare (Dave play-test 30 Dec 2026: a town stone pile sent him to her, and she said the stones were all out):
