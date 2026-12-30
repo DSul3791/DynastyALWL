@@ -462,6 +462,156 @@ static func _inn_drop(town, t: Dictionary, rec: Dictionary, b: Dictionary) -> vo
 	town._dirty = true
 
 
+# --- The temple keeper's market buys (food plan F6b, 3.9: "The temple keeper buys food at the market with the alms coin") ---
+
+# Her day trip, as the innkeeper's (inn_plan): while the market is open, once a day, when the pantry holds under goodwill.buy_days of
+# bowls and the alms hold goodwill.buy_min copper, she walks to a stocked stall, buys food for the pantry (the most kcal a copper first) with the
+# alms (paid from the funds, where the alms are held), and carries it to the temple (the altar spot) into the pantry. {} when not on a trip.
+static func temple_plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary, home: Vector3) -> Dictionary:
+	if town.items == null or _c(town).is_empty() or home == Vector3.INF:
+		return {}
+
+	var now: float = town._now()
+	var day: int = town._day(now)
+	var b: Dictionary = rec.get("temple_buy", {})
+
+	if b.is_empty():
+		if not open_at(town, now) or int(rec.get("temple_buy_day", -1)) == day or now < float(rec.get("market_look_s", -1.0)) \
+				or _temple_need(town, t) <= 0 or mini(int(t.get("temple_alms", 0)), int(t.get("funds_copper", 0))) < int(town.cfg.get("goodwill", {}).get("buy_min", 5)):
+			return {}   # closed, been today, looked a moment ago, the pantry is full enough, or under buy_min copper of alms (or funds)
+
+		rec["market_look_s"] = now + float(_c(town).get("look_h", 0.25)) * 3600.0
+		var row: Array = _food_stall(town, t)
+
+		if row.is_empty():
+			return {}
+
+		rec["temple_buy_day"] = day
+		b = {"state": "go", "stall": int(row[1]), "w": str(row[0]), "got": {}, "day": day}
+		rec["temple_buy"] = b
+		town._dirty = true
+
+	if int(b.get("day", -1)) != day:
+		_temple_drop(town, t, rec, b)   # a new day: what she carries goes into the pantry (shortcut: no walk), the trip ends
+		return {}
+
+	var reach: float = float(town.cfg.get("tools", {}).get("store_reach_m", 3.0)) - 0.5
+
+	if str(b["state"]) == "go":
+		var sp: Array = t.get(str(b["w"]), {}).get("spot", [])
+
+		if sp.size() < 2 or not open_at(town, now):
+			b["state"] = "back"
+			town._dirty = true
+			return {}
+
+		var at: Vector3 = town._v3(Vector2(float(sp[0]), float(sp[1])))
+
+		if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > reach:
+			return {"goal": town._via_road(rec, npc, at), "mps": 1.6}
+
+		_temple_buy(town, t, rec, b)
+		return {"work": true, "face": at}
+
+	if Vector2(home.x - npc["pos"].x, home.z - npc["pos"].z).length() > reach:
+		return {"goal": town._via_road(rec, npc, home), "mps": 1.6}
+
+	_temple_drop(town, t, rec, b)
+	return {}
+
+
+# kcal the pantry lacks of goodwill.buy_days of bowls.
+static func _temple_need(town, t: Dictionary) -> int:
+	var gc: Dictionary = town.cfg.get("goodwill", {})
+	return int(gc.get("buy_days", 7)) * int(gc.get("bowls_a_day", 4)) * TownFood.bowl_kcal(town) - TownGoodwill.pantry_kcal(town, t)
+
+
+# The first held, stocked stall that holds any food: [works key, world id], [] none.
+static func _food_stall(town, t: Dictionary) -> Array:
+	sweep(town, t)
+
+	for holder in _holders(town, t):
+		var m: Dictionary = holder.get("market", {})
+
+		if not m.has("stocked"):
+			continue
+
+		for item in m["stocked"]:
+			if TownFood.kcal_of(town, str(item)) > 0 and town.items.crew_store_count(int(m["stall"]), str(item)) > 0:
+				return [str(m["w"]), int(m["stall"])]
+
+	return []
+
+
+static func _temple_buy(town, t: Dictionary, rec: Dictionary, b: Dictionary) -> void:
+	var id: int = int(b["stall"])
+	var data: Dictionary = _stall_data(town, id)
+	var need: int = _temple_need(town, t)
+	var avail: int = mini(int(t.get("temple_alms", 0)), int(t.get("funds_copper", 0)))
+	var kg: float = 0.0
+	var most_kg: float = float(_c(town).get("carry_kg", 40.0))
+	var got: Dictionary = b["got"]
+	var paid: int = 0
+	var said: Array = []
+	var foods: Array = []
+
+	for item in data.get("prices", {}):
+		if TownFood.kcal_of(town, str(item)) > 0 and town.items.crew_store_count(id, str(item)) > 0:
+			foods.append(str(item))
+
+	var per: Dictionary = {}   # kcal a copper: a price is for a sale lot (items.json sell_lot)
+
+	for item in foods:
+		per[item] = float(TownFood.kcal_of(town, item) * TradePrices.shelf_lot(town.items.table.entry(item))) / maxf(float(data["prices"][item]), 1.0)
+
+	foods.sort_custom(func(x, y): return float(per[x]) > float(per[y]))
+
+	for item in foods:
+		if need <= 0:
+			break
+
+		var k: int = TownFood.kcal_of(town, item)
+		var each_kg: float = maxf(float(town.items.crew_item_kg(item)), 0.001)
+		var n: int = mini(mini(ceili(float(need) / float(k)), town.items.crew_store_count(id, item)), floori((most_kg - kg) / each_kg))
+		var lot: int = TradePrices.shelf_lot(town.items.table.entry(item))
+		var price: int = int(data["prices"][item])
+
+		while n > 0 and TradePrices.total_to_pay(price, lot, n) > avail - paid:
+			n -= 1   # only what the alms still pay
+
+		var took: int = town.items.crew_store_take(id, item, n) if n > 0 else 0
+
+		if took <= 0:
+			continue
+
+		paid += TradePrices.total_to_pay(price, lot, took)
+		need -= took * k
+		kg += float(took) * each_kg
+		got[item] = int(got.get(item, 0)) + took
+		said.append("%d %s" % [took, item])
+
+	if paid > 0:
+		data["till"] = int(data.get("till", 0)) + paid
+		t["funds_copper"] = int(t.get("funds_copper", 0)) - paid
+		t["temple_alms"] = int(t.get("temple_alms", 0)) - paid
+		town._book(t, "buy", "temple food", 1, "the market", -paid)
+
+		if "_dirty" in town.items:
+			town.items._dirty = true
+
+	b["state"] = "back"
+	town._dirty = true
+	town._log(t, "%s bought %s at the market for the temple pantry with %d copper of alms" % [str(rec.get("name", "the temple keeper")), ", ".join(said) if not said.is_empty() else "nothing", paid])
+
+
+# At the temple: what she bought into the pantry; the trip ends.
+static func _temple_drop(town, t: Dictionary, rec: Dictionary, b: Dictionary) -> void:
+	for item in b.get("got", {}):
+		TownGoodwill.pantry_add(town, t, str(item), int(b["got"][item]))
+
+	rec.erase("temple_buy")
+	town._dirty = true
+
 
 # --- Own account (food plan 3.8; Dave 29 Dec 2026 19:45Z: "hunters fishers and farmers all work for themselves") ---
 

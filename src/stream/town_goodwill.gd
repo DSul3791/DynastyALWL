@@ -10,8 +10,8 @@ extends RefCounted
 #   carries (rec.gw_coin). A wage of 21 with meals 16 and bed 5 leaves nothing, so nothing goes. The baker and other makers give coin
 #   (a thread pick: plan 3.9 says "harvest, catch or bake" in kind, but the waged baker's bake is town stock, not his).
 #   The coin goes into the temple alms (t.temple_alms), the temple's share held in the town funds: a purse gift moves coin from the purse
-#   into the funds; an account gift lowers his credit (a debt of the town; account_out). Shortcut: nothing spends the alms yet, and the
-#   funds do not ring-fence them (F6b: the keeper's market buys).
+#   into the funds; an account gift lowers his credit (a debt of the town; account_out). The temple keeper spends them on pantry food at
+#   the market (TownMarketFood.temple_plan, F6b). Shortcut: the funds do not ring-fence them (Tom's buys can use that coin).
 # - The pantry (t.temple_pantry.lots [[item, n, day]], oldest first) feeds the free bowl first (take_bowl; then TownFood.take_bowl off the
 #   larder at green, town_temple.gd). Each day: a lot past goodwill.rotate_share of its shelf life goes to the yard's goods (a larder food
 #   is eaten by the staff; raw meat and fish are the town's stock, for the butcher and Tom's sale);
@@ -19,7 +19,7 @@ extends RefCounted
 # - Before the temple stands, the gifts wait as the temple's share (plan 3.9): the pantry and the alms fill, and the daily rotation still
 #   moves old pantry lots to the yard. Tom's camp-fire bowl before the temple: later.
 # Shortcuts: the pantry is a record at the temple (no pantry chest) and its moves to the yard are not carried (R-NPC-SAME-RULES shortcut,
-# as the farm's own store). The keeper's market buys with the alms, player food gifts and the board's week line are F6b.
+# as the farm's own store). Player food gifts and the board's week line: later.
 # Numbers are thread picks, open to Dave.
 
 const TownFood := preload("res://src/stream/town_food.gd")
