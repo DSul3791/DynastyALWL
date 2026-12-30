@@ -3647,13 +3647,18 @@ func _pick_flora(peer_id: int, chunk: Vector2i, id: int, near_m: float = -1.0) -
 	var all: Dictionary = flora.items_of(home)
 	var at: int = all["ids"].find(id)
 	var species: Dictionary = flora.placer._by_id.get(id >> 16, {})
+	# A bush planted from a dug-up bush is not in the placer's list (Dave play-test 30 Dec 2026: a replanted raspberry bush showed berries and
+	# "press E", the gather sound played, and nothing came): it is read from the planted list, as _shrub_info reads it for an axe or pickaxe.
+	var planted: Dictionary = items.dynamic_shrub_info(home, id) if at < 0 else {}
+	var plant_at: Vector3 = all["positions"][at] if at >= 0 else (planted.get("position", Vector3.ZERO) as Vector3)
+	var plant_h: float = float(all["heights"][at]) if at >= 0 else float(planted.get("height", 0.0))
 
 	var fruit_tree: bool = not species.is_empty() and int(species["kind"]) == PlacerScript.KIND_TREE and (items._drops.get("fruit_tree", {}) as Dictionary).has(str(species["name"]))
 
-	if at < 0 or species.is_empty() or (int(species["kind"]) == PlacerScript.KIND_TREE and not fruit_tree):
+	if (at < 0 and planted.is_empty()) or species.is_empty() or (int(species["kind"]) == PlacerScript.KIND_TREE and not fruit_tree):
 		return false
 
-	if near_m >= 0.0 and (int(species["kind"]) == PlacerScript.KIND_TREE or Vector2((player_at as Vector3).x - all["positions"][at].x, (player_at as Vector3).z - all["positions"][at].z).length() > near_m):
+	if near_m >= 0.0 and (int(species["kind"]) == PlacerScript.KIND_TREE or Vector2((player_at as Vector3).x - plant_at.x, (player_at as Vector3).z - plant_at.z).length() > near_m):
 		return false
 
 	# Dave 2026-10-20: a picked plant disappears from the world, like a picked stone. Only a pick that gave
@@ -3661,20 +3666,20 @@ func _pick_flora(peer_id: int, chunk: Vector2i, id: int, near_m: float = -1.0) -
 	var key: String = "%d,%d,%d" % [home.x, home.y, id]
 
 	# A plant picked bare before this rule (still in the saved "picked" list) goes now, giving nothing.
-	var gave: bool = items.was_picked(key) or items.gather(peer_id, str(species["name"]), PlacerScript.KINDS[int(species["kind"])], key, id, all["positions"][at], float(all["heights"][at]))
+	var gave: bool = items.was_picked(key) or items.gather(peer_id, str(species["name"]), PlacerScript.KINDS[int(species["kind"])], key, id, plant_at, plant_h)
 
 	if gave and cues != null:
-		cues.cue(peer_id, CuesScript.CUE_PICK, id >> 16, all["positions"][at] + Vector3(0.0, minf(float(all["heights"][at]) * 0.5, 1.5), 0.0))   # the others nearby hear it picked (protocol 156; a swath's many plants give one: the cue gap)
+		cues.cue(peer_id, CuesScript.CUE_PICK, id >> 16, plant_at + Vector3(0.0, minf(plant_h * 0.5, 1.5), 0.0))   # the others nearby hear it picked (protocol 156; a swath's many plants give one: the cue gap)
 
 	if gave and fruit_tree:
 		# A fruit tree stays; its store shrinks: every client learns how much was taken, and an empty tree is bare (no prompt, no fruit drawn).
 		net.flora_fruit.rpc(chunk, PackedInt32Array([id]), PackedInt32Array([items.fruit_taken(key)]))
 
-		if items.fruit_left(str(species["name"]), key, id, float(all["heights"][at])) <= 0:
+		if items.fruit_left(str(species["name"]), key, id, plant_h) <= 0:
 			net.flora_stripped.rpc(chunk, PackedInt32Array([id]))
 	elif gave and items.plant_stays:
 		net.flora_stripped.rpc(chunk, PackedInt32Array([id]))      # a berry bush: it stays, bare until the season changes
-	elif gave and flora.cut(chunk, id):
+	elif gave and (items.remove_dynamic(home, id) if at < 0 else flora.cut(chunk, id)):
 		net.flora_cut.rpc(chunk, id)
 
 	return gave
