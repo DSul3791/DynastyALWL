@@ -16,8 +16,9 @@ extends RefCounted
 #   to the town (TownTrades.town_sell: W for the need, trades.surplus_share over it; Dave 22 Dec 2026: they sell whatever they have to the
 #   town); the rest goes back to his own store. His field work goes on after close.
 # - Own account (plan 3.8, market.own_roles): the hunter and the fisher get no wage and no piece pay; they own their catch. At the yard the
-#   town buys the food it needs at W; the rest of the food waits in rec.own for a stall the next market morning (stall_plan, between rounds);
-#   at close all unsold food goes to the town (only the farmer, market.keep_unsold, keeps stock). Other goods (hides, feathers) and all of it
+#   town buys the larder food it needs at W; raw meat and fish (no larder need) and the rest wait in rec.own for a stall the next market
+#   morning (stall_plan, between rounds); food still in rec.own at his next drop goes to the town first. At close all unsold food goes to the town
+#   (sweep() closes a stall his plan left open: sick, on leave; only the farmer, market.keep_unsold, keeps stock). Other goods (hides, feathers) and all of it
 #   with no built stall: sold to the town on its terms (TownTrades.town_sell). The fisher buys his salt from the town at R (TownTrades.town_buy).
 # Shortcuts: Town stalls also show in server_stalls.item_offers, so a town buy could take from them at M; no town buy reads
 # farm food from offers now (ore, sleigh goods, weapons). No season factor on M yet (F8). At close the unsold goods go back to his store
@@ -57,6 +58,7 @@ static func stalls(town, t: Dictionary) -> Array:
 
 # A built stall no producer holds today: [works key, world id], [] none.
 static func free_stall(town, t: Dictionary) -> Array:
+	sweep(town, t)
 	var held: Dictionary = {}
 
 	for holder in _holders(town, t):
@@ -81,6 +83,18 @@ static func _holders(town, t: Dictionary) -> Array:
 			out.append(rec)
 
 	return out
+
+
+# An own-account producer's stall from an earlier day, or past close, is closed here when his own plan did not run (sick, on leave): the
+# till to his purse, his food to the town (close).
+static func sweep(town, t: Dictionary) -> void:
+	var now: float = town._now()
+
+	for holder in _holders(town, t):
+		var m: Dictionary = holder.get("market", {})
+
+		if holder.has("role") and not m.is_empty() and (int(m.get("day", -1)) != town._day(now) or not open_at(town, now)):
+			close(town, t, holder, holder)
 
 
 # M for one sale lot of item: W x market.mult, rounded up as a trader's shelf price.
@@ -366,6 +380,8 @@ static func _inn_stall(town, t: Dictionary, lack: Dictionary) -> Array:
 	if lack.is_empty():
 		return []
 
+	sweep(town, t)
+
 	for holder in _holders(town, t):
 		var m: Dictionary = holder.get("market", {})
 
@@ -453,7 +469,9 @@ static func own_role(town, rec: Dictionary) -> bool:
 	return (_c(town).get("own_roles", []) as Array).has(str(rec.get("role", "")))
 
 
-# His own account from now: no wage (an older save's hire wage goes), no piece pay; meals and the inn from his purse (a trade, TownTrades).
+# His own account from now: no wage (an older save's hire wage goes), no piece pay; meals from his purse (a trade, TownTrades). As the other
+# trades, he pays no inn night (ServerTown pays it for the output roles only). Shortcut: an older save's town account credit and owed wage
+# stay with their own rules (cash-out, owed repay).
 static func own_account(town, rec: Dictionary) -> void:
 	if own_role(town, rec) and (int(rec.get("wage_copper", 0)) != 0 or float(rec.get("earned", 0.0)) != 0.0):
 		rec["wage_copper"] = 0
@@ -470,6 +488,13 @@ static func drop_catch(town, t: Dictionary, rec: Dictionary, goods: Dictionary) 
 	var own: Dictionary = rec.get("own", {})
 	var stall: bool = not stalls(town, t).is_empty() and not _c(town).is_empty()
 
+	if own_role(town, rec):
+		for item in own.keys():   # food from an earlier catch that missed a market morning (day off, no free stall, over carry_kg): to the town now
+			paid += TownTrades.town_sell(town, t, rec, str(item), int(own[item]))
+
+		own = {}
+		rec.erase("own")
+
 	for item in goods:
 		var n: int = int(goods[item])
 
@@ -481,7 +506,7 @@ static func drop_catch(town, t: Dictionary, rec: Dictionary, goods: Dictionary) 
 			continue
 
 		if stall and TownFood.kcal_of(town, str(item)) > 0:
-			var full: int = TownTrades.town_wants(town, t, str(item), n)
+			var full: int = TownTrades.town_wants(town, t, str(item), n) if (town._larder_foods() as Array).has(str(item)) else 0   # a larder food to its need; raw meat and fish (no larder need) all wait for the stall
 			paid += TownTrades.town_sell(town, t, rec, str(item), full)
 			own[item] = int(own.get(item, 0)) + n - full
 		else:

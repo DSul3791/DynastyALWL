@@ -361,12 +361,18 @@ func _home(t: Dictionary, rec: Dictionary, npc: Dictionary, h: Dictionary) -> Di
 		if Vector2(y.x - npc["pos"].x, y.z - npc["pos"].z).length() > 4.0:
 			return {"goal": town._via_road(rec, npc, y), "mps": 1.6}
 
-		var catch: Dictionary = {}
+		var paid: int = 0
 
-		for number in h["pack"]:
-			catch[str(town.items.town_item_id(int(number)))] = int(h["pack"][number])
+		if TownMarketFood.own_role(town, rec):
+			var catch: Dictionary = {}
 
-		var paid: int = TownMarketFood.drop_catch(town, t, rec, catch)   # own account: the town buys what it needs; else onto the goods piles
+			for number in h["pack"]:
+				catch[str(town.items.town_item_id(int(number)))] = int(h["pack"][number])
+
+			paid = TownMarketFood.drop_catch(town, t, rec, catch)   # own account: the town buys what it needs, his food waits for a stall
+		else:
+			for number in h["pack"]:
+				town._yard_goods(t, str(number), int(h["pack"][number]))
 
 		town._log(t, "%s brought in %s%s" % [str(rec.get("name", "")), ", ".join((h["pack"] as Dictionary).keys().map(func(n): return "%d %s" % [int(h["pack"][n]), str(town.items.town_item_id(int(n))).replace("_", " ")])), "; the town paid %d copper" % paid if paid > 0 else ""])
 		h["pack"] = {}

@@ -272,6 +272,11 @@ func _test_own(cfg: Dictionary) -> void:
 	town.yard = {}
 	M.drop_catch(town, t, farmer_like, {"raw_meat": 3})
 	check(int(town.yard.get("3", 0)) == 3 and int(farmer_like["wage_copper"]) == 21, "not own account: onto the goods piles as before")
+	town.larder = []   # the real larder list: raw meat is not on it (no larder need)
+	town.yard = {}
+	paid = M.drop_catch(town, t, hunter, {"raw_meat": 4})
+	check(paid == 15 and int(town.yard.get("3", 0)) == 5 and int(hunter.get("own", {}).get("raw_meat", 0)) == 4,
+		"the next catch: yesterday's unsold 5 go to the town first (W 15); raw meat, no larder need, all waits for the stall (paid %d, own %s)" % [paid, str(hunter.get("own", {}))])
 	hunter["own"]["turnip"] = 20
 	town.clock = 101.0 * DAY + 7.5 * 3600.0
 	var npc: Dictionary = {"pos": Vector3(100.0, 0.0, 100.0)}
@@ -280,11 +285,23 @@ func _test_own(cfg: Dictionary) -> void:
 	check(p.get("goal", Vector3.ZERO) == Vector3(11.0, 0.0, 5.0) and hunter.has("market"), "between rounds at 7:30: he takes the stall and walks there (%s)" % str(p))
 	npc["pos"] = Vector3(11.0, 0.0, 5.5)
 	p = M.stall_plan(town, t, hunter, npc, true)
-	check(p.has("face") and int(town.items.stores[50].get("raw_meat", 0)) == 5 and int(town.items.stores[50].get("turnip", 0)) == 20 and (hunter.get("own", {}) as Dictionary).is_empty(),
+	check(p.has("face") and int(town.items.stores[50].get("raw_meat", 0)) == 4 and int(town.items.stores[50].get("turnip", 0)) == 20 and (hunter.get("own", {}) as Dictionary).is_empty(),
 		"at the stall: his food goes in at M (%s)" % str(town.items.stores[50]))
+	town.staff = {"hunter_1": hunter}
+	t["staff"] = ["hunter_1"]
+	var held: Dictionary = hunter["market"].duplicate(true)
+	hunter["market"]["day"] = 100   # his plan did not run since yesterday (sick): the stall is still his
+	var free: Array = M.free_stall(town, t)
+	check(not hunter.has("market") and free.size() == 2 and int(free[1]) == 50 and int(town.items.stores[50].get("turnip", 0)) == 0,
+		"a stall held from an earlier day: the next stall search closes it (his food to the town) and the stall is free (%s)" % str(free))
+	town.items.stores[50] = {"raw_meat": 4, "turnip": 20}
+	hunter["market"] = held
+	town.staff = {}
+	t["staff"] = ["a", "b"]
 	town.items.stores[50]["turnip"] = 15
 	town.items._items[50]["struct"]["stall"]["till"] = 15
 	town.yard = {}
+	var purse: int = int(hunter.get("purse", 0))
 	town.clock = 101.0 * DAY + 13.2 * 3600.0
-	check(M.stall_plan(town, t, hunter, npc, true).is_empty() and not hunter.has("market") and int(town.yard.get("1", 0)) == 15 and int(town.yard.get("3", 0)) == 5
-		and (hunter.get("own", {}) as Dictionary).values().all(func(n): return int(n) == 0), "13:00: the till to his purse; all unsold food (turnips too) to the town: he keeps no stock (yard %s)" % str(town.yard))
+	check(M.stall_plan(town, t, hunter, npc, true).is_empty() and not hunter.has("market") and int(town.yard.get("1", 0)) == 15 and int(town.yard.get("3", 0)) == 4
+		and (hunter.get("own", {}) as Dictionary).values().all(func(n): return int(n) == 0) and int(hunter["purse"]) == purse + 15 + 12 + 30, "13:00: the till (15) to his purse; all unsold food (raw meat 12 at W, turnips 30) to the town: he keeps no stock (yard %s, purse %d)" % [str(town.yard), int(hunter["purse"])])
