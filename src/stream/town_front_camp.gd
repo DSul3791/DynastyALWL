@@ -34,6 +34,49 @@ static func _c(town) -> Dictionary:
 	return town.cfg.get("road_camp", {})
 
 
+# A far-front camp hand's order (ServerTown._take_order; town thread, Lane A 7631744e: the last Mountain Rd piece had 1-2 hands a day d6-d11,
+# mostly a new one each day after a 1.5 km walk, while the stage held the hall, logging and mining). A worker with a camp (rec camp_at) takes
+# the open road piece nearest his camp, within front_camp.far_m of it: a free one first, else he helps the one with the fewest hands, up to
+# road_camp.piece_hands (default 4). None near: `pick` (the board's usual pick).
+static func front_pick(town, t: Dictionary, rec: Dictionary, pick: Dictionary) -> Dictionary:
+	if not rec.has("camp_at") or str(rec.get("role", "")) != "worker" or (str(pick.get("kind", "")) == "road" and _near_camp(town, rec, pick) < INF):
+		return pick
+
+	var best: Dictionary = {}
+	var best_key: Array = []
+
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) != "road" or str(job.get("state", "")) == "done" or (job.get("workers", []) as Array).size() >= int(_c(town).get("piece_hands", 4)):
+			continue
+
+		var d: float = _near_camp(town, rec, job)
+
+		if d == INF or int(job.get("blocked_day", -1)) >= town._day(town._now()) or float((rec.get("chk_hold", {}) as Dictionary).get(str(job.get("id", "")), -1.0)) > town._now():
+			continue
+
+		if town._waits_for_roads(t, job) or not town._claimable(t, job) or not town.has_tool(rec, town._tool_kind(rec, job)):
+			continue
+
+		var key: Array = [(job.get("workers", []) as Array).size(), d]
+
+		if best.is_empty() or key < best_key:
+			best = job
+			best_key = key
+
+	return pick if best.is_empty() else best
+
+
+# How far road order `job` lies from camp hand `rec`'s front (rec camp_at); INF past front_camp.far_m or with no ends.
+static func _near_camp(town, rec: Dictionary, job: Dictionary) -> float:
+	if not job.has("a") or not job.has("b"):
+		return INF
+
+	var front: Vector2 = Vector2(float(rec["camp_at"][0]), float(rec["camp_at"][1]))
+	var mid: Vector2 = (Vector2(float(job["a"][0]), float(job["a"][1])) + Vector2(float(job["b"][0]), float(job["b"][1]))) * 0.5
+	var d: float = mid.distance_to(front)
+	return d if d <= float(town.cfg.get("front_camp", {}).get("far_m", 300.0)) else INF
+
+
 # At the shift's end: the camp workers to their sites; the pairs and beds each site needs laid.
 static func plan(town, t: Dictionary) -> void:
 	var c: Dictionary = _c(town)
