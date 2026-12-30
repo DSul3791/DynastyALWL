@@ -10,7 +10,7 @@ extends RefCounted
 # - The trades ledger (design section 9): a row a tradesperson a game day, in the admin town report and in town_ledger.csv.
 
 const CSV := "town_ledger.csv"
-const CSV_HEAD := "day,name,trade,income,costs,net,balance"
+const CSV_HEAD := "day,name,trade,income,costs,net,balance,barter"   # barter: only on a day he bartered (food plan F5b)
 
 
 static func roles(town) -> Array:
@@ -142,7 +142,13 @@ static func ledger_day(town, t: Dictionary, day: int) -> void:
 			row.append(rec["ledger_extra"].duplicate())
 
 		book.append(row)
-		lines.append(",".join(row.slice(0, 7).map(func(v): return str(v).replace(",", " "))))
+		var line: String = ",".join(row.slice(0, 7).map(func(v): return str(v).replace(",", " ")))
+		var bt: Array = rec.get("ledger_extra", {}).get("barter", [])
+
+		if bt.size() >= 4 and int(bt[0]) == day:   # the day's barter (TownHomeFood.barter): got / gave / coin
+			line += "," + ("got %s / gave %s / coin %d" % [bt[1], bt[2], int(bt[3])]).replace(",", ";")
+
+		lines.append(line)
 		rec["day_in"] = 0
 		rec["ledger_purse"] = purse
 
@@ -191,7 +197,9 @@ static func said(town, t: Dictionary) -> String:
 	for n in sums:
 		var ex: Dictionary = sums[n][5]
 		var lease: String = ", lease paid %d of %d" % [int(ex.get("lease_paid", 0)), int(ex.get("lease_price", 0))] if ex.has("lease_price") else ""   # the farmer's lease (T3b)
-		out.append("%s (%s): income %d, costs %d, net %d, balance %d%s" % [n, sums[n][0], sums[n][1], sums[n][2], sums[n][3], sums[n][4], lease])
+		var bt: Array = ex.get("barter", [])
+		var barter: String = ", last barter day %d: got %s, gave %s, coin %d" % [int(bt[0]), bt[1], bt[2], int(bt[3])] if bt.size() >= 4 else ""   # food plan F5b
+		out.append("%s (%s): income %d, costs %d, net %d, balance %d%s%s" % [n, sums[n][0], sums[n][1], sums[n][2], sums[n][3], sums[n][4], lease, barter])
 
 	return "\nTrades ledger, last %d days (Name (trade): income, costs, net, balance):\n%s" % [int(town.cfg.get("trades", {}).get("ledger_days", 7)), "\n".join(out)]
 

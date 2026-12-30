@@ -219,6 +219,8 @@ static func farm_busy(town, t: Dictionary, job: Dictionary, rec: Dictionary, cel
 			return true
 
 		_stock(town, t, job, rec)
+	else:
+		load("res://src/stream/town_home_food.gd").barter(town, t, rec, int(m["stall"]))   # food plan F5b
 
 	return true
 
@@ -722,5 +724,7 @@ static func stall_plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary, re
 
 	if not m.has("stocked"):
 		_stock(town, t, rec, rec)
+	else:
+		load("res://src/stream/town_home_food.gd").barter(town, t, rec, int(m["stall"]))   # food plan F5b (load, not preload: town_home_food preloads this file)
 
 	return {"face": at, "work": false}
