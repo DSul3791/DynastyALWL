@@ -143,7 +143,7 @@ static func wants(town, t: Dictionary, item: String, n: int) -> int:
 
 
 # A good Tom sells in full over its keep (StoreMaster.sell_share), as the sawmill's lumber: the farm's crops and food store foods and the
-# goods with a trades.goods_keep (leather). The town bought them over its need at surplus_share of W (wants), and the vendors pay W, so
+# goods with a trades.goods_keep (leather). The town bought them over its need at surplus_share of its buy price (wants; a larder food by kcal, TownTrades.buy_value), and the vendors pay W, so
 # the sale is the town's income (MONEY_MODEL.md s7 F5). Foraged food (berries) keeps the month's share: it would fill the day's
 # sell_goods_a_day cap before the lumber (review #3127).
 static func sells_in_full(town, item: String) -> bool:
