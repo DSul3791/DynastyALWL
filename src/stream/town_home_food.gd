@@ -160,7 +160,7 @@ static func plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary, meal: St
 		return {}
 
 	var fs: Array = fire_spot(town, t, w)
-	var cooks: bool = t["homes"][w].has("roast") or (_raw(town, t, w) != "" and _fuel(town, t) != "")
+	var cooks: bool = t["homes"][w].has("roast") or (_raw(town, t, w) != "" and _fuel(town, t) != "" and _can_pay(town, rec, TownTrades.town_price(town, _fuel(town, t))))
 
 	if fs.is_empty() or (not cooks and pantry_kcal(town, t, w, true) <= 0):
 		return {}   # no Fireplace, or nothing to cook or eat at home: the inn or the fire as before
@@ -203,10 +203,12 @@ static func _roast(town, t: Dictionary, rec: Dictionary, w: String) -> bool:
 		var fuel: String = _fuel(town, t)
 		var price: int = TownTrades.town_price(town, fuel) if fuel != "" else 0   # he buys the firewood from the town at R (gap: it was free)
 
-		if fuel == "" or int(rec.get("purse", 0)) + int(rec.get("account_copper", 0)) < price or town._yard_take(t, fuel, 1) <= 0:
+		var paid: bool = fuel != "" and _can_pay(town, rec, price)
+
+		if not paid or town._yard_take(t, fuel, 1) <= 0:
 			if int(hh.get("no_fuel_day", -1)) != town._day(now):
 				hh["no_fuel_day"] = town._day(now)
-				town._log(t, "%s has no firewood to cook at home%s" % [str(rec.get("name", "")), "" if fuel == "" or int(rec.get("purse", 0)) + int(rec.get("account_copper", 0)) >= price else " (no coin for it)"])
+				town._log(t, "%s has no firewood to cook at home%s" % [str(rec.get("name", "")), " (no coin for it)" if fuel != "" and not paid else ""])
 			return false
 
 		_pay_town(town, t, rec, price, fuel)
@@ -387,14 +389,26 @@ static func _pay(town, t: Dictionary, rec: Dictionary, copper: int, over: bool =
 		town._book(t, "buy", "home food", 1, str(rec.get("name", "")), -from_account)
 
 
+# True when rec can pay copper to the town: his purse and his town account credit (each above 0) cover it, or he is a tradesperson
+# (an unlimited overdraft for town stock: TownTrades, Dave 22 Dec 2026).
+static func _can_pay(town, rec: Dictionary, copper: int) -> bool:
+	return TownTrades.is_trade(town, rec) or maxi(int(rec.get("purse", 0)), 0) + maxi(int(rec.get("account_copper", 0)), 0) >= copper
+
+
 # rec pays the town copper for one of item from its stock: his purse first (the coin into the funds), then his town account (a credit the
-# town owes him: the funds do not move). Tom's book: a sale.
+# town owes him: the funds do not move, account_out as a meal on account), then a tradesperson's overdraft on his purse (into the funds,
+# as TownTrades.town_buy). Tom's book: the coin into the funds only.
 static func _pay_town(town, t: Dictionary, rec: Dictionary, copper: int, item: String) -> void:
 	var from_purse: int = mini(maxi(int(rec.get("purse", 0)), 0), copper)
-	rec["purse"] = int(rec.get("purse", 0)) - from_purse
-	rec["account_copper"] = int(rec.get("account_copper", 0)) - (copper - from_purse)
-	t["funds_copper"] = int(t.get("funds_copper", 0)) + from_purse
-	town._book(t, "sale", item, 1, str(rec.get("name", "")), copper)
+	var from_account: int = mini(maxi(int(rec.get("account_copper", 0)), 0), copper - from_purse)
+	var coin: int = copper - from_account   # the purse part, an overdraft included
+	rec["purse"] = int(rec.get("purse", 0)) - coin
+	rec["account_copper"] = int(rec.get("account_copper", 0)) - from_account
+	rec["account_out"] = int(rec.get("account_out", 0)) + from_account
+	t["funds_copper"] = int(t.get("funds_copper", 0)) + coin
+
+	if coin > 0:
+		town._book(t, "sale", item, 1, str(rec.get("name", "")), coin)
 
 
 static func _said(got: Dictionary) -> String:

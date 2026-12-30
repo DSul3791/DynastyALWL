@@ -173,12 +173,25 @@ func _init() -> void:
 	p = H.plan(town, t, b, npc, "dinner")
 	check(not bool(p.get("work", false)) and int(town.yard["firewood"]) == 2 and town.logs.any(func(l): return str(l).contains("no coin")),
 		"firewood on the yard but no coin for it (R 3 copper): no roast (%s)" % str(town.logs))
+	var cold: Dictionary = t["homes"]["house_1"]["pantry"].duplicate()
+	t["homes"]["house_1"]["pantry"] = {"raw_meat": int(cold.get("raw_meat", 0))}
+	check(H.plan(town, t, b, npc, "dinner").is_empty(), "raw meat only, firewood on the yard, no coin: nothing at home (the inn or the fire as before), no seat at a cold Fireplace")
+	t["homes"]["house_1"]["pantry"] = cold
 	b["purse"] = 5
 	var funds0: int = int(t["funds_copper"])
 	t["homes"]["house_1"].erase("no_fuel_day")
 	p = H.plan(town, t, b, npc, "dinner")
 	check(bool(p.get("work", false)) and int(town.yard["firewood"]) == 1 and t["homes"]["house_1"].has("roast") and int(b["purse"]) == 2 and int(t["funds_copper"]) == funds0 + 3,
 		"with 5 copper: she buys one firewood from the town at R (3 copper into the funds) and roasts a batch at the Fireplace")
+	var c: Dictionary = {"id": "w3", "name": "Cal", "role": "worker", "purse": 1, "account_copper": 10}
+	var nb: int = town.books.size()
+	H._pay_town(town, t, c, 3, "firewood")
+	check(int(c["purse"]) == 0 and int(c["account_copper"]) == 8 and int(c["account_out"]) == 2 and int(t["funds_copper"]) == funds0 + 4 and town.books.size() == nb + 1
+		and int(town.books.back()[4]) == 1, "on account: 1 copper from his purse into the funds (booked), 2 off his account (account_out; the funds do not move)")
+	var hunter: Dictionary = {"id": "h9", "name": "Ross", "role": "hunter", "purse": -46}
+	check(H._can_pay(town, hunter, 3), "a tradesperson buys town stock on his overdraft")
+	H._pay_town(town, t, hunter, 3, "firewood")
+	check(int(hunter["purse"]) == -49 and int(t["funds_copper"]) == funds0 + 7, "his purse goes to -49; the 3 copper into the funds")
 	town.clock += 240.0 * 6.0 + 1.0
 	p = H.plan(town, t, b, npc, "dinner")
 	check(int(t["homes"]["house_1"]["pantry"].get("roast_meat", 0)) == mini(raw0, 6) and not t["homes"]["house_1"].has("roast"), "after roast_s a piece: roast meat in the pantry")
