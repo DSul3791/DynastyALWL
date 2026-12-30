@@ -6337,19 +6337,27 @@ func _init() -> void:
 	check(hall_steps == 641 and (ht["works"] as Array).has("town_hall") and str(ht["town_hall"]["state"]) == "built", "site by site the town hall stands (%d steps)" % hall_steps)
 	# A station by a plan building (Lane A #2726: the built state dropped the anchor, so no smelter was ever laid): from the plan's anchor and turn.
 	check(ht["town_hall"].has("anchor"), "the built town hall keeps its plan anchor")
-	ht["smithy_shop"] = (ht["town_hall"] as Dictionary).duplicate(true)
+	# The kiln stands by the blacksmith on the centre's works ring, on the ground (root-cause plan R4, Dave 30 Dec 2026).
+	var smith_was: Variant = ht.get("blacksmith", null)
+	ht["blacksmith"] = (ht["town_hall"] as Dictionary).duplicate(true)
 	ht["kiln"] = {"state": "site"}
 	var jobs_before: int = (ht["jobs"] as Array).size()
 	scan_town._place_beside(ht, "kiln")
-	var hb: Vector3 = Vector3(float(ht["smithy_shop"]["anchor"][0]), float(ht["smithy_shop"]["anchor"][1]), float(ht["smithy_shop"]["anchor"][2]))
+	var hb: Vector3 = Vector3(float(ht["blacksmith"]["anchor"][0]), float(ht["blacksmith"]["anchor"][1]), float(ht["blacksmith"]["anchor"][2]))
 	var kiln_call: Array = wet.piece_calls.back()
-	check(str(ht["kiln"]["state"]) == "build" and int(kiln_call[0]) == 150 and (kiln_call[1] as Vector3).distance_to(hb + Vector3(24.0, 0.3, -4.0).rotated(Vector3.UP, deg_to_rad(float(ht["smithy_shop"]["yaw"])))) < 0.01 and (ht["jobs"] as Array).size() == jobs_before + 1, "Pax lays the kiln at the smithy shop plan's free spot by its anchor")
-	ht["smithy_shop"].erase("anchor")
+	var kiln_want: Vector3 = hb + Vector3(0.0, 0.0, -6.0).rotated(Vector3.UP, deg_to_rad(float(ht["blacksmith"]["yaw"])))
+	var kiln_at: Vector3 = kiln_call[1]
+	check(str(ht["kiln"]["state"]) == "build" and int(kiln_call[0]) == 150 and Vector2(kiln_at.x, kiln_at.z).distance_to(Vector2(kiln_want.x, kiln_want.z)) < 0.01 and is_nan(kiln_at.y) and (ht["jobs"] as Array).size() == jobs_before + 1, "Pax lays the kiln at the blacksmith's free spot, on the ground")
+	ht["blacksmith"].erase("anchor")
 	ht["kiln"] = {"state": "site"}
 	scan_town._place_beside(ht, "kiln")
-	check(str(ht["kiln"]["state"]) == "build" and ht["smithy_shop"].has("anchor"), "a town saved without the anchor finds it from the plan's home")
+	check(str(ht["kiln"]["state"]) == "build" and ht["blacksmith"].has("anchor"), "a works saved without the anchor finds it from its home")
 	(ht["jobs"] as Array).resize(jobs_before)
-	ht.erase("smithy_shop")
+
+	if smith_was == null:
+		ht.erase("blacksmith")
+	else:
+		ht["blacksmith"] = smith_was
 	ht.erase("kiln")
 	# A site that needs a good sold out for now (iron ingots: the smith test left copper ingots on the yard) waits; the next site goes on only if
 	# it is no higher than layer_m over it (Lane A #2724: sites sent to the back let roofs go in before the walls under them). Sticks are gathered by hand.

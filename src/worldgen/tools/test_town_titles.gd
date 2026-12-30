@@ -98,6 +98,7 @@ func _init() -> void:
 	check(int(c.get("road", 0)) == 3 and int(c.get("logger", 0)) == 2 and int(c.get("builder", 0)) == 1, "6 workers, roads open: 3 road builders, 2 loggers, 1 builder (%s)" % str(c))
 	check(not town.staff["town_m"].has("title") and not town.staff["town_h"].has("title"), "a miner and a player's hire hold no title")
 	check(str(town.npcs.npcs["town_w0"]["role"]).begins_with("worker:"), "the name plate shows the title (worker:<title>)")
+	check(town._dirty, "new titles mark the town to save")
 	var before: Dictionary = {}
 
 	for id in town.staff:
