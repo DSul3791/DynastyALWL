@@ -5,12 +5,15 @@ extends RefCounted
 # - In kind (give_kind): a producer gives his share of each catch or harvest food to the temple pantry, from what is left after his own
 #   winter keep (the farmer). Whole items; the part of an item carries to the next gift (rec.gw_frac). Callers: TownMarketFood.drop_catch
 #   (the hunter, the fisher), TownFarmer._farm_sell.
-# - Coin (day, at the trades ledger after the wage pay): his share of the day's gain of his purse plus his town account, only while the sum
-#   is above 0 (an overdraft gives nothing). A wage of 21 with meals 16 and bed 5 leaves nothing, so nothing goes. The coin goes into the
-#   temple alms (t.temple_alms), held in the town funds as the temple's share: a purse gift moves coin from the purse into the funds; an
-#   account gift only lowers his credit (the coin is in the funds already).
+# - Coin (day, at the trades ledger after the wage pay): every NPC who does not give in kind (the producers: _gives_kind) gives his share of
+#   the day's gain of his purse plus his town account, only while the sum is above 0 (an overdraft gives nothing); the part of a copper
+#   carries (rec.gw_coin). A wage of 21 with meals 16 and bed 5 leaves nothing, so nothing goes. The baker and other makers give coin.
+#   The coin goes into the temple alms (t.temple_alms), the temple's share held in the town funds: a purse gift moves coin from the purse
+#   into the funds; an account gift lowers his credit (a debt of the town; account_out). Shortcut: nothing spends the alms yet, and the
+#   funds do not ring-fence them (F6b: the keeper's market buys).
 # - The pantry (t.temple_pantry.lots [[item, n, day]], oldest first) feeds the free bowl first (take_bowl; then TownFood.take_bowl off the
-#   larder at green, town_temple.gd). Each day: a lot past goodwill.rotate_share of its shelf life goes to the yard (the larder: staff eat it);
+#   larder at green, town_temple.gd). Each day: a lot past goodwill.rotate_share of its shelf life goes to the yard's goods (a larder food
+#   is eaten by the staff; raw meat and fish are the town's stock, for the butcher and Tom's sale);
 #   food over pantry_days of bowls_a_day bowls goes to the yard, oldest first (in good years goodwill feeds the town and its reserve).
 # - Before the temple stands, the gifts wait as the temple's share (plan 3.9): the pantry and the alms fill, and the daily rotation still
 #   moves old pantry lots to the yard. Tom's camp-fire bowl before the temple: later.
@@ -30,7 +33,7 @@ static func _c(town) -> Dictionary:
 static func share(town, rec: Dictionary) -> float:
 	var lo: float = float(_c(town).get("share_lo", 0.075))
 	var hi: float = float(_c(town).get("share_hi", 0.125))
-	return lo + (hi - lo) * float(absi(hash(str(rec.get("id", "")))) % 1001) / 1000.0
+	return lo + (hi - lo) * float(absi(hash([str(rec.get("id", "")), "goodwill"])) % 1001) / 1000.0   # mixed as town_family._rng (a plain String hash gives near ids near shares)
 
 
 # His share of n of a food from a catch or harvest: to the temple pantry. Returns how many he gave.
@@ -131,23 +134,36 @@ static func _give_coin(town, t: Dictionary, rec: Dictionary) -> int:
 
 	var bal: int = int(rec.get("purse", 0)) + int(rec.get("account_copper", 0))
 
+	if _gives_kind(town, rec):
+		rec["gw_bal"] = bal   # a producer gives in kind (give_kind), not again in coin from the sales (plan 3.9)
+		return 0
+
 	if not rec.has("gw_bal"):
 		rec["gw_bal"] = bal   # the first day: the mark only
 		return 0
 
 	var gain: int = mini(bal - int(rec["gw_bal"]), bal)
-	var give: int = floori(float(gain) * share(town, rec)) if gain > 0 else 0
+	var due: float = float(rec.get("gw_coin", 0.0)) + float(gain) * share(town, rec) if gain > 0 else float(rec.get("gw_coin", 0.0))
+	var give: int = mini(floori(due + 0.0001), maxi(bal, 0))
+	rec["gw_coin"] = maxf(due - float(give), 0.0)   # the part of a copper carries to the next day (a small gain gives too, in time)
 
 	if give > 0:
 		var from_purse: int = clampi(int(rec.get("purse", 0)), 0, give)
 		rec["purse"] = int(rec.get("purse", 0)) - from_purse
-		t["funds_copper"] = int(t.get("funds_copper", 0)) + from_purse   # the account part is in the funds already
+		t["funds_copper"] = int(t.get("funds_copper", 0)) + from_purse   # the account part: his credit (a debt of the town) goes down instead
 		rec["account_copper"] = int(rec.get("account_copper", 0)) - (give - from_purse)
+		rec["account_out"] = int(rec.get("account_out", 0)) + give - from_purse   # Tom's accounts page: credited, spent, cashed out
 		t["temple_alms"] = int(t.get("temple_alms", 0)) + give
 		town._dirty = true
 
 	rec["gw_bal"] = bal - give
 	return give
+
+
+# The producers who give in kind: the own-account roles (market.own_roles) and the farmer.
+static func _gives_kind(town, rec: Dictionary) -> bool:
+	var role: String = str(rec.get("role", ""))
+	return role == "farmer" or (town.cfg.get("market", {}).get("own_roles", []) as Array).has(role)
 
 
 static func _rotate(town, t: Dictionary) -> int:

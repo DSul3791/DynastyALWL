@@ -69,11 +69,11 @@ func _init() -> void:
 	check(s >= 0.075 and s <= 0.125 and G.share(town, {"id": "hunter_1"}) == s and hi - lo > 0.02, "each NPC's share is his own, fixed by his id, within the range (%.3f; 50 NPCs %.3f to %.3f)" % [s, lo, hi])
 	var t: Dictionary = {"id": "tt", "staff": ["hunter_1"], "funds_copper": 1000, "works": []}
 	town.staff = {"hunter_1": hunter}
-	var gave: int = G.give_kind(town, t, hunter, "raw_meat", 10)
-	var due: float = 10.0 * s
+	var gave: int = G.give_kind(town, t, hunter, "raw_meat", 20)
+	var due: float = 20.0 * s
 	check(gave == floori(due + 0.0001) and int(t["temple_pantry"]["lots"][0][1]) == gave and str(t["temple_pantry"]["lots"][0][0]) == "raw_meat",
-		"a catch of 10 raw meat: his share in whole items to the temple pantry, also before the temple stands (gave %d)" % gave)
-	var gave2: int = G.give_kind(town, t, hunter, "raw_meat", 10)
+		"a catch of 20 raw meat: his share in whole items to the temple pantry, also before the temple stands (gave %d)" % gave)
+	var gave2: int = G.give_kind(town, t, hunter, "raw_meat", 20)
 	check(gave + gave2 == floori(2.0 * due + 0.0001) and (t["temple_pantry"]["lots"] as Array).size() == 1, "the part of an item carries to the next gift; the same day's lot grows (%d + %d)" % [gave, gave2])
 	check(G.give_kind(town, t, hunter, "rabbit_hide", 10) == 0, "no gift of goods that are not food")
 	var kcal: int = G.pantry_kcal(town, t)
@@ -83,36 +83,53 @@ func _init() -> void:
 	check(G.take_bowl(town, t) and str(t["temple_pantry"]["lots"][0][0]) == "turnip" and int(t["temple_pantry"]["lots"][0][1]) == 20, "a bowl: 3 raw meat (750 kcal) off the oldest lot (%s)" % str(t["temple_pantry"]["lots"]))
 	check(G.take_bowl(town, t) and int(t["temple_pantry"]["lots"][0][1]) == 9, "the next bowl: 11 turnips of 55 kcal (%s)" % str(t["temple_pantry"]["lots"]))
 	check(not G.take_bowl(town, t) and int(t["temple_pantry"]["lots"][0][1]) == 9, "9 turnips (495 kcal) are not a bowl: the larder's turn (town_temple.gd)")
-	# Coin: the day's gain of his purse and his town account.
+	# Coin: the day's gain of his purse and his town account. The hunter gives in kind, not again in coin from his sales.
+	hunter["purse"] = 200
+	G.day(town, t)
+	check(not t.has("temple_alms") and int(hunter["purse"]) == 200, "a producer (the hunter): no coin gift from his sales")
+	var baker: Dictionary = {"id": "baker_1", "name": "Marga", "role": "baker", "purse": 0}
+	town.staff["baker_1"] = baker
+	t["staff"] = ["baker_1"]
+	var sb: float = G.share(town, baker)
 	t["temple_pantry"]["lots"] = []
 	town.logs = []
 	G.day(town, t)
-	check(int(hunter["gw_bal"]) == 0 and not t.has("temple_alms") and not t.has("goodwill_day"), "the first day: the mark only; the day's gift count is cleared")
+	check(int(baker["gw_bal"]) == 0 and not t.has("temple_alms") and not t.has("goodwill_day"), "the first day: the mark only; the day's gift count is cleared")
 	town.logs = []
-	hunter["purse"] = 200
+	baker["purse"] = 200
 	G.day(town, t)
-	var c: int = floori(200.0 * s)
-	check(int(t["temple_alms"]) == c and int(hunter["purse"]) == 200 - c and int(t["funds_copper"]) == 1000 + c and int(hunter["gw_bal"]) == 200 - c,
-		"a day's gain of 200: his share (%d) from his purse into the funds as the temple's alms (purse %d)" % [c, int(hunter["purse"])])
+	var c: int = floori(200.0 * sb + 0.0001)
+	check(int(t["temple_alms"]) == c and int(baker["purse"]) == 200 - c and int(t["funds_copper"]) == 1000 + c and int(baker["gw_bal"]) == 200 - c,
+		"the baker's day gain of 200: his share (%d) from his purse into the funds as the temple's alms (purse %d)" % [c, int(baker["purse"])])
 	check(town.logs.size() == 1 and str(town.logs[0]).contains("%d copper to the temple alms" % c), "the log says so (%s)" % str(town.logs))
 	G.day(town, t)
 	check(int(t["temple_alms"]) == c, "no gain: no gift")
-	hunter["purse"] = -50
-	hunter["gw_bal"] = -50
+	baker["purse"] = -50
+	baker["gw_bal"] = -50
+	baker["gw_coin"] = 0.0
 	G.day(town, t)
-	hunter["purse"] = -10
+	baker["purse"] = -10
 	G.day(town, t)
-	check(int(t["temple_alms"]) == c and int(hunter["purse"]) == -10, "on the overdraft (-50 to -10): he cannot give, nothing goes")
+	check(int(t["temple_alms"]) == c and int(baker["purse"]) == -10, "on the overdraft (-50 to -10): he cannot give, nothing goes")
 	var worker: Dictionary = {"id": "w_1", "role": "worker", "account_copper": 10, "gw_bal": 10}
 	town.staff["w_1"] = worker
-	t["staff"] = ["hunter_1", "w_1"]
-	hunter["gw_bal"] = -10
+	t["staff"] = ["baker_1", "w_1"]
 	worker["account_copper"] = 110
 	var funds: int = int(t["funds_copper"])
 	G.day(town, t)
-	var cw: int = floori(100.0 * G.share(town, worker))
-	check(int(worker["account_copper"]) == 110 - cw and int(t["funds_copper"]) == funds and int(t["temple_alms"]) == c + cw,
-		"a worker's account gain of 100: his share off his credit, the coin already in the funds (alms %d)" % int(t["temple_alms"]))
+	var cw: int = floori(100.0 * G.share(town, worker) + 0.0001)
+	check(int(worker["account_copper"]) == 110 - cw and int(worker["account_out"]) == cw and int(t["funds_copper"]) == funds and int(t["temple_alms"]) == c + cw,
+		"a worker's account gain of 100: his share off his credit (account_out), the funds unchanged (alms %d)" % int(t["temple_alms"]))
+	var gifts: int = 0
+	worker["gw_coin"] = 0.0
+
+	for i in 10:   # 3 copper a day left over: under 1 copper of share a day, but it adds up
+		worker["account_copper"] = int(worker["account_copper"]) + 3
+		var before: int = int(t["temple_alms"])
+		G.day(town, t)
+		gifts += int(t["temple_alms"]) - before
+
+	check(gifts == floori(30.0 * G.share(town, worker) + 0.0001) and gifts >= 2, "small gains: the part of a copper carries, so he gives in time (%d copper in 10 days)" % gifts)
 	# The pantry's old lots and its overflow go to the yard larder.
 	var shelf: float = TownReserve.shelf_h(town, "raw_meat")
 	var old_day: int = 100 - ceili(shelf * float(gc["rotate_share"]) / 24.0)
