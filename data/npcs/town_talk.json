@@ -2679,6 +2679,10 @@
 							"goto": "sick"
 						},
 						{
+							"text": "I brought food for the pantry.",
+							"goto": "food"
+						},
+						{
 							"text": "Give 5 copper to the temple.",
 							"goto": "give"
 						},
@@ -2731,6 +2735,24 @@
 					"effects": [
 						{
 							"temple": "sick"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"food": {
+					"text": "Let me see what you brought.",
+					"effects": [
+						{
+							"temple": "food"
 						}
 					],
 					"choices": [
