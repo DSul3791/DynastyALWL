@@ -49,6 +49,9 @@ static func front_pick(town, t: Dictionary, rec: Dictionary, pick: Dictionary) -
 		if str(job.get("kind", "")) != "road" or str(job.get("state", "")) == "done" or (job.get("workers", []) as Array).size() >= int(_c(town).get("piece_hands", 4)):
 			continue
 
+		if town._is_mine_road(job) and town._road_stage(t) == "mountain":
+			continue   # a mine road takes no Mountain Rd hand (ServerTown._take_order, Lane A 656d3011)
+
 		var d: float = _near_camp(town, rec, job)
 
 		if d == INF or int(job.get("blocked_day", -1)) >= town._day(town._now()) or float((rec.get("chk_hold", {}) as Dictionary).get(str(job.get("id", "")), -1.0)) > town._now():
