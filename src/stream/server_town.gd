@@ -1175,7 +1175,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	for w in STATIONS + _trade_stations():   # and each trade shop's stations (works rows with "station"; Town_Trades_Design.md 3.2)
 		var wc: Dictionary = cfg.get("works", {}).get(w, {})
 		var ready: bool = t.get(str(wc.get("near", "blacksmith")), {}).has("yaw") and not t.has(w) and int(t.get("funds_copper", 0)) >= growth.cash_a_day(t) * int(wc.get("upgrade_days", 0)) \
-			and (int(wc.get("upgrade_days", 0)) == 0 or _upgrade_ok(t))   # an upgrade stage: money, staff and guards first
+			and (int(wc.get("upgrade_days", 0)) == 0 or _upgrade_ok(t)) and int(t.get("stage", 0)) >= int(wc.get("min_stage", 0))   # an upgrade stage: money, staff and guards first; a market stall's growth stage (food plan F4a)
 
 		for need in wc.get("after_works", ["blacksmith"]):
 			ready = ready and (t.get("works", []) as Array).has(str(need))
