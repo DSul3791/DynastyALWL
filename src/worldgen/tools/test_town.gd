@@ -3205,7 +3205,7 @@ func _test_forage() -> void:
 	job["trips"].erase(id)
 	job.erase("none_day")
 	town.cfg["forage"]["full_days"] = 1
-	town._yard_goods(t, str(fi.town_item_number("raspberries")), 12)
+	town._yard_goods(t, str(fi.town_item_number("raspberries")), 600)   # 2,400 kcal: a day of meals (food plan F1b: the keep is in kcal)
 	fi.plants = [["0,0,9", Vector3(19985.0, 10.0, 5000.0), "raspberries", 5]]
 	fi.loose = {902: ["stone", Vector3(19990.0, 10.0, 5000.0), 10]}
 	npc["pos"] = Vector3(19980.0, 10.0, 5000.0)

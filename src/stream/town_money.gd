@@ -14,14 +14,6 @@ static func larder_portions(town, t: Dictionary) -> int:
 	return preload("res://src/stream/town_food.gd").portions(town, t)   # food plan F1: in kcal (TownFood.portion_kcal, 600), as the meals eat
 
 
-# Items in one portion of a larder food: its sale lot (items.json sell_lot), at least 1.
-static func portion(town, item: String) -> int:
-	if town.items == null or not ("table" in town.items) or town.items.table == null:
-		return 1
-
-	return maxi(int(town.items.table.entry(item).get("sell_lot", 1)), 1)
-
-
 # Tom's sale round visits the vendors with the most coin for town goods first (ServerTrade.town_budget). Lane B 7873c876: Hob, first on
 # sell_to, buys every kind and took each yard lot whole, so the vendors that held the town's own coin never saw a good: Durgrim 481, Ithren
 # 154 and Skritch 138 copper of the town's buys sat above their floors. A stable order: equal budgets keep the sell_to order.

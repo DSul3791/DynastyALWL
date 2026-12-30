@@ -969,7 +969,7 @@ func _hire_trade(t: Dictionary, role: String, key: String) -> void:
 
 
 # Dave 24 Dec 2026 (TOWN_PLAN_REVIEW.md problem 9 step 4): before a trade is hired, the larder holds forage.trade_larder_days of meals for
-# the whole staff (forage.meal_items each a day). No forage block: no check.
+# the whole staff (forage.meal_items portions each a day, TownFood.portion_kcal each). No forage block: no check.
 func _larder_holds(t: Dictionary) -> bool:
 	var fc: Dictionary = cfg.get("forage", {})
 
@@ -9082,7 +9082,7 @@ func _gather_pick(t: Dictionary, job: Dictionary) -> String:
 # 2026: foragers first; food to the camp larder until the yard is done), and Pax lays the handcart in the done yard. On shift he gathers (_forage_hand): food plants in season (picked as a
 # player picks them: the plant stays, bare this season), loose stones and sticks, fibre and straw plants, onto the yard's goods piles; the
 # food piles are the larder. At the wage pay each staff
-# member's two meals come first from the larder (forage.meal_items a day): the meal copper then goes to the town funds, all but the buy_share
+# member's two meals come first from the larder (TownFood.day_kcal, food plan F1): the meal copper then goes to the town funds, all but the buy_share
 # that Marga's kitchen keeps (the outside share). Nothing in season: he waits at the yard till the next day. Thread picks, open to Dave. ---
 
 func _hire_gatherer(t: Dictionary) -> void:
@@ -9171,8 +9171,8 @@ func _larder_foods() -> Array:
 	return (cfg.get("forage", {}).get("foods", []) as Array) + (cfg.get("farm", {}).get("food_store", {}).get("eat", []) as Array)
 
 
-# The meal copper that stays in town for one staff member's day: when the larder holds forage.meal_items, they are eaten (the fullest pile
-# first) and all but buy_share of `meals` goes to the funds. 0: no larder food, all to the meal vendor as before.
+# The meal copper that stays in town for one staff member's day: when the larder holds a day's kcal, it is eaten (TownFood.eat_day)
+# and all but buy_share of `meals` goes to the funds. 0: no larder food, all to the meal vendor as before.
 func _larder_meals(t: Dictionary, meals: int) -> int:
 	if meals <= 0 or not _larder_eat(t):
 		return 0
