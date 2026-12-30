@@ -22,7 +22,7 @@ func check(ok: bool, what: String) -> void:
 
 
 class FakeTable:
-	const ROWS := {"raw_meat": {"value": 3, "sell_lot": 1}, "flatbread": {"value": 4, "sell_lot": 1}, "turnip": {"value": 2, "sell_lot": 1}}
+	const ROWS := {"raw_meat": {"value": 3, "sell_lot": 1}, "flatbread": {"value": 4, "sell_lot": 1}, "turnip": {"value": 2, "sell_lot": 1}, "firewood": {"value": 2, "sell_lot": 1}}
 
 	func entry(id: String) -> Dictionary:
 		return ROWS.get(id, {})
@@ -168,8 +168,17 @@ func _init() -> void:
 	check(bool(p.get("sit", false)) and not bool(p.get("work", false)) and town.logs.any(func(l): return str(l).contains("no firewood")),
 		"no firewood on the yard: no roast; she eats the bread at home, seated (%s)" % str(p))
 	town.yard = {"firewood": 2}
+	town.logs.clear()
+	t["homes"]["house_1"].erase("no_fuel_day")
 	p = H.plan(town, t, b, npc, "dinner")
-	check(bool(p.get("work", false)) and int(town.yard["firewood"]) == 1 and t["homes"]["house_1"].has("roast"), "firewood on the yard: she roasts a batch at the Fireplace (one firewood)")
+	check(not bool(p.get("work", false)) and int(town.yard["firewood"]) == 2 and town.logs.any(func(l): return str(l).contains("no coin")),
+		"firewood on the yard but no coin for it (R 3 copper): no roast (%s)" % str(town.logs))
+	b["purse"] = 5
+	var funds0: int = int(t["funds_copper"])
+	t["homes"]["house_1"].erase("no_fuel_day")
+	p = H.plan(town, t, b, npc, "dinner")
+	check(bool(p.get("work", false)) and int(town.yard["firewood"]) == 1 and t["homes"]["house_1"].has("roast") and int(b["purse"]) == 2 and int(t["funds_copper"]) == funds0 + 3,
+		"with 5 copper: she buys one firewood from the town at R (3 copper into the funds) and roasts a batch at the Fireplace")
 	town.clock += 240.0 * 6.0 + 1.0
 	p = H.plan(town, t, b, npc, "dinner")
 	check(int(t["homes"]["house_1"]["pantry"].get("roast_meat", 0)) == mini(raw0, 6) and not t["homes"]["house_1"].has("roast"), "after roast_s a piece: roast meat in the pantry")

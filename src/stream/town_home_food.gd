@@ -5,19 +5,20 @@ extends RefCounted
 #   his day off walks to a stocked producer stall in market hours (one trip a household a day) and buys stock_days of rations at M, the
 #   most kcal a copper first, from his purse, then his town account (the town funds pay the till that part). He carries it home.
 # - Cooking: in a meal window an adult at home roasts the pantry's raw food (cooking.json cooks_into: meat, fish, roots) at the house
-#   Fireplace, roast_s game seconds a piece, up to roast_most a time; each batch burns one firewood from the yard (no firewood: no roast).
+#   Fireplace, roast_s game seconds a piece, up to roast_most a time; each batch burns one firewood he buys from the yard at R (TownTrades.town_price; no firewood or no coin: no roast).
 # - Eating: in a meal window the residents eat at home while the pantry holds food to eat (food with no cooks_into, or cooked).
 #   The daily meal charge (ServerTown._buy_meals, _account_meals) takes a staff day of kcal from the pantry first: then he pays nothing
 #   to the larder or the kitchen. A child eats a ration from it before the larder (TownFamily._child_food). Short: the charge as before.
 # shortcut: the pantry is data, not the house chest's slots, and keeps no freshness (as the larder piles, TownFood).
 # shortcut: the Fireplace is not lit as a structure; a roast batch takes one firewood from the yard in its place.
 # shortcut: the residents eat seated at the Fireplace spot (no table seats yet). An adult with raw food and yard firewood cooks there first.
-# shortcut: the yard firewood is not paid for. A resident with no purse and no account credit does not shop (no overdraft for food yet).
+# shortcut: a resident with no purse and no account credit does not shop (no overdraft for food yet).
 # shortcut: a worker away at a front camp eats at the camp first (the charge's order); a pantry meal does not check where he is.
 # Barter (slice F5b): see barter() below.
 # Numbers in town.json "home_food" are the thread's picks, open to Dave.
 
 const TownFood := preload("res://src/stream/town_food.gd")
+const TownTrades := preload("res://src/stream/town_trades.gd")   # the firewood's town price
 const TownMarketFood := preload("res://src/stream/town_market_food.gd")
 const TownCampCook := preload("res://src/stream/town_camp_cook.gd")
 const TradePrices := preload("res://src/shared/trade_prices.gd")
@@ -200,12 +201,15 @@ static func _roast(town, t: Dictionary, rec: Dictionary, w: String) -> bool:
 			return false
 
 		var fuel: String = _fuel(town, t)
+		var price: int = TownTrades.town_price(town, fuel) if fuel != "" else 0   # he buys the firewood from the town at R (gap: it was free)
 
-		if fuel == "" or town._yard_take(t, fuel, 1) <= 0:
+		if fuel == "" or int(rec.get("purse", 0)) + int(rec.get("account_copper", 0)) < price or town._yard_take(t, fuel, 1) <= 0:
 			if int(hh.get("no_fuel_day", -1)) != town._day(now):
 				hh["no_fuel_day"] = town._day(now)
-				town._log(t, "%s has no firewood to cook at home" % str(rec.get("name", "")))
+				town._log(t, "%s has no firewood to cook at home%s" % [str(rec.get("name", "")), "" if fuel == "" or int(rec.get("purse", 0)) + int(rec.get("account_copper", 0)) >= price else " (no coin for it)"])
 			return false
+
+		_pay_town(town, t, rec, price, fuel)
 
 		var p: Dictionary = _pantry(t, w)
 		var n: int = mini(int(p[item]), int(_c(town).get("roast_most", 6)))
@@ -381,6 +385,16 @@ static func _pay(town, t: Dictionary, rec: Dictionary, copper: int, over: bool =
 		rec["account_out"] = int(rec.get("account_out", 0)) + from_account
 		t["funds_copper"] = int(t.get("funds_copper", 0)) - from_account
 		town._book(t, "buy", "home food", 1, str(rec.get("name", "")), -from_account)
+
+
+# rec pays the town copper for one of item from its stock: his purse first (the coin into the funds), then his town account (a credit the
+# town owes him: the funds do not move). Tom's book: a sale.
+static func _pay_town(town, t: Dictionary, rec: Dictionary, copper: int, item: String) -> void:
+	var from_purse: int = mini(maxi(int(rec.get("purse", 0)), 0), copper)
+	rec["purse"] = int(rec.get("purse", 0)) - from_purse
+	rec["account_copper"] = int(rec.get("account_copper", 0)) - (copper - from_purse)
+	t["funds_copper"] = int(t.get("funds_copper", 0)) + from_purse
+	town._book(t, "sale", item, 1, str(rec.get("name", "")), copper)
 
 
 static func _said(got: Dictionary) -> String:
