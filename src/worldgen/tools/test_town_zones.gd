@@ -62,12 +62,12 @@ func _init() -> void:
 	check(z.has("store") and z.has("works") and z.has("dropoff"), "the centre zones are set as soon as the centre is")
 	check(not z.has("log_lot"), "no log lot while the main roads are still being planned")
 	var store: Vector2 = Vector2(float(z["store"]["x"]), float(z["store"]["z"]))
-	check(is_equal_approx(store.length(), 18.0) and is_equal_approx(float(z["store"]["half_m"]), 10.0), "store square: 18 m off the stone, 20 m across (half 40 m centre)")
+	check(absf(store.length() - 18.0) < 0.1 and is_equal_approx(float(z["store"]["half_m"]), 10.0), "store square: 18 m off the stone, 20 m across (half 40 m centre)")
 	check(absf(store.x) < 0.01, "store square to the side of the mountain line, off the hall and the well")
 	var drop: Dictionary = z["dropoff"]
 	check(is_equal_approx(float(drop["half_m"]), 2.5), "drop-off: Dave's 5 x 5 m square")
 	var drop_at: Vector2 = Vector2(float(drop["x"]), float(drop["z"]))
-	check(is_equal_approx(drop_at.length() + 2.5, 39.0), "drop-off: its outer side 1 m inside the circle road")
+	check(absf(drop_at.length() + 2.5 - 39.0) < 0.1, "drop-off: its outer side 1 m inside the circle road")
 	check(drop_at.dot(store) > 0.0, "drop-off on the store's side")
 	check(Zones.in_dropoff(t, drop_at.x, drop_at.y + 2.4) and Zones.in_dropoff(t, drop_at.x + 2.4, drop_at.y) and not Zones.in_dropoff(t, drop_at.x, drop_at.y + 2.6), "in_dropoff: in the square, not outside its line")
 	var works: Array = z["works"]
@@ -76,7 +76,7 @@ func _init() -> void:
 
 	for w in works:
 		var at: Vector2 = Vector2(float(w[0]), float(w[1]))
-		all_in = all_in and is_equal_approx(at.length(), 32.0) and at.dot(store) < 0.0
+		all_in = all_in and absf(at.length() - 32.0) < 0.1 and at.dot(store) < 0.0   # spots are kept to 0.1 m
 
 	check(all_in, "works spots on the ring 8 m inside the circle road, on the side away from the store")
 	t.erase("roads_todo")
@@ -85,7 +85,7 @@ func _init() -> void:
 	check(not lot.is_empty(), "the log lot once Mountain Rd is planned")
 	var lot_at: Vector2 = Vector2(float(lot.get("x", 0.0)), float(lot.get("z", 0.0)))
 	check(lot_at.length() <= 120.0, "log lot within 120 m of the stone")
-	check(is_equal_approx(absf(lot_at.y), 14.5), "log lot beside the road: 4 m clear (+0.5 m spare), its 10 m half width out")
+	check(absf(absf(lot_at.y) - 14.5) < 0.1, "log lot beside the road: 4 m clear (+0.5 m spare), its 10 m half width out")
 	check(lot_at.distance_to(Vector2.ZERO) - Vector2(15.0, 10.0).length() >= 44.0, "log lot off the centre")
 	# Water on the near ground: the lot moves out along the road; none within 120 m: no lot, Pax looks again tomorrow.
 	var t2: Dictionary = _town()
@@ -117,7 +117,7 @@ func _init() -> void:
 	check(not lot6.is_empty() and absf(float(lot6["x"]) - 70.0) >= 19.0, "a road crossing between its points: the lot keeps 4 m clear of it")
 	# Ring works (slice 2, R4): the smithy on the works ring, its front to the stone; the k-th try the k-th spot; others not.
 	var spot: Dictionary = Zones.works_at(town, t, "blacksmith", 1)
-	check(not spot.is_empty() and Vector2(float(z["works"][1][0]), float(z["works"][1][1])).is_equal_approx(spot["at"]), "the smithy's 2nd try: the ring's 2nd spot")
+	check(not spot.is_empty() and Vector2(float(z["works"][1][0]), float(z["works"][1][1])).distance_to(spot["at"]) < 0.01, "the smithy's 2nd try: the ring's 2nd spot")
 	check(not spot.is_empty() and (spot["dir"] as Vector2).dot(-(spot["at"] as Vector2).normalized()) > 0.99, "the smithy faces the founding stone")
 	check(Zones.works_at(town, t, "blacksmith", 5).is_empty(), "every spot tried: none")
 	check(Zones.works_at(town, t, "wagon", 0).is_empty() and not Zones.ring_ok(town, t, "wagon"), "the wagon is no ring works")
