@@ -649,6 +649,9 @@ var rot_scanned: int = 0              # felled records looked at in the last rot
 var rot_removed: int = 0              # and how many rotted away in it
 var _saplings: Array = []           # {slot, chunk [cx, cz], species (flora id), pos, planted_at}
 var _freed_slots: Dictionary = {}     # "cx,cz" -> {slot: true}: planted slots emptied since the server started; not given to a planted bush or seed again while it runs (wild regrowth, _maybe_sapling, may still take one: rare, a stump rots in 168 game days) (a client keeps a removed id's bare mark and hides its chunk rows for a minute)
+var _dug_bare: Dictionary = {}        # player key -> {"<species>_bush": [[source "cx,cz", season stamp], ...]}: bushes that player dug up picked bare; one planted again in that season stays bare
+# shortcut: the mark follows the digger, not the bush (a bare bush handed to another player bears; the digger's next bush of that kind dug unpicked is
+# marked instead), and it is memory only (after a server restart a bare bush in a pack bears). A full fix tags the item instance.
 var _flora_by_id: Dictionary = {}
 var _mined: Dictionary = {}         # Vector2i patch -> {taken blows, since msec, part: the stone fraction carried between blows}
 var _taken: Dictionary = {}         # scatter key int -> true: loose items already picked up (stay gone)
@@ -4081,6 +4084,7 @@ func reset_world() -> int:
 	_seam_y.clear()
 	_picked.clear()
 	_stripped.clear()
+	_dug_bare.clear()
 	_fruit.clear()
 	_shore_taken.clear()
 	_nest_taken.clear()
@@ -19990,6 +19994,21 @@ func _hit_shrub(peer: int, inv, flora_id: int, chunk: Vector2i, held_slot: int) 
 
 	if pick:
 		give(peer, table.number_of(dug_id), 1)
+		var home_key: String = "%d,%d" % [int(floor(spot.x / FLORA_CHUNK_M)), int(floor(spot.z / FLORA_CHUNK_M))]
+
+		if int((_stripped.get(home_key, {}) as Dictionary).get(flora_id, -1)) == _stamp_at(_chunk_middle(home_key)):
+			var who: String = str(_peer_key.get(peer, ""))
+
+			if not _dug_bare.has(who):
+				_dug_bare[who] = {}
+
+			var bare_digs: Dictionary = _dug_bare[who]
+
+			if not bare_digs.has(dug_id):
+				bare_digs[dug_id] = []
+
+			(bare_digs[dug_id] as Array).append([home_key, _stamp_at(_chunk_middle(home_key))])   # picked bare this season: planted again in it, it stays bare (TODO W3)
+
 		return
 
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -20115,6 +20134,26 @@ func _plant_sapling(peer: int, item_id: String, spot: Vector3) -> void:
 
 	if flora_changed.is_valid():
 		flora_changed.call(home)
+
+	# Transplant shock (TODO W3, coordinator's pick 30 Dec 2026): a bush picked bare this season, dug up and planted again, stays bare until the
+	# season changes, so it never gives a second crop in a season. A bush dug up unpicked bears as before (R-CORE-NO-GATEKEEPING).
+	var home_key: String = "%d,%d" % [home.x, home.y]
+	var digs: Array = (_dug_bare.get(str(_peer_key.get(peer, "")), {}) as Dictionary).get(item_id, [])
+	var fresh: Array = digs.filter(func(dig: Array) -> bool: return _stamp_at(_chunk_middle(str(dig[0]))) == int(dig[1]))   # a dig from a past season no longer counts (stamps by the dug bush's own place)
+	digs.clear()
+	digs.append_array(fresh)
+
+	if tree_species == "" and not digs.is_empty():
+		digs.pop_back()
+
+		if not _stripped.has(home_key):
+			_stripped[home_key] = {}
+
+		_stripped[home_key][new_id] = _stamp_at(_chunk_middle(home_key))
+		_say(peer, "That bush was picked this season: no crop from it until the next.")
+
+		if strip_plant.is_valid():
+			strip_plant.call(home, new_id)   # the players near it see it bare
 
 
 # The tree species whose seed `item_id` is (drops.json trunk.felled_seeds by_species: each tree's own "<Tree> seed" item), "" for none. The
