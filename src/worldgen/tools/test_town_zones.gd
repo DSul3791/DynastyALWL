@@ -1,0 +1,124 @@
+extends SceneTree
+
+# The town's zone map (town_zones.gd; design/TOWN_ROOT_CAUSES_PLAN.md slice 1, Dave 30 Dec 2026): the store square, the works ring and
+# Dave's 5 x 5 m drop-off on the centre; the log lot beside Mountain Rd, dry, off the roads, near the town.
+#   godot --headless --path . --script res://src/worldgen/tools/test_town_zones.gd
+
+const Zones := preload("res://src/stream/town_zones.gd")
+
+var failures: int = 0
+
+
+class FakeItems:
+	extends RefCounted
+	var wet_x_below: float = -INF   # every point with x under this is a river
+	var water_kind_at: Callable
+
+	func _init() -> void:
+		water_kind_at = wet
+
+	func wet(x: float, _z: float) -> Dictionary:
+		return {"kind": "river", "depth": 2.0} if x < wet_x_below else {"kind": "", "depth": 0.0}
+
+
+class FakeTown:
+	extends RefCounted
+	var items := FakeItems.new()
+	var ground_height: Callable = func(_x: float, _z: float) -> float: return 10.0
+	var cfg: Dictionary = {"zones": {"on": true, "store_out_share": 0.45, "store_half_share": 0.25, "works_in_m": 8.0, "works_spots": 5, "works_step_deg": 30.0,
+		"dropoff_half_m": 2.5, "dropoff_in_m": 1.0, "log_lot": {"half_l": 15.0, "half_w": 10.0, "max_m": 120.0, "road_clear_m": 4.0, "step_m": 5.0, "max_rise_m": 4.0, "retry_days": 1}}}
+	var day: int = 3
+	var logs: Array = []
+
+	func _now() -> float:
+		return 0.0
+
+	func _day(_s: float) -> int:
+		return day
+
+	func _log(_t: Dictionary, text: String) -> void:
+		logs.append(text)
+
+
+func check(ok: bool, what: String) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+
+	if not ok:
+		failures += 1
+
+
+func _town() -> Dictionary:
+	# Mountain to the east (+x); Mountain Rd runs east from the centre's edge (40 m) out to 300 m.
+	return {"id": "t1", "centre": {"layout": "square", "half_m": 40.0, "dir": 0.0, "stone": [0.0, 0.0]},
+		"roads": [{"name": "Mountain Rd", "to": "mountain", "points": [[40.0, 0.0], [100.0, 0.0], [300.0, 0.0]]}]}
+
+
+func _init() -> void:
+	var town := FakeTown.new()
+	var t: Dictionary = _town()
+	t["roads_todo"] = ["mountain"]
+	Zones.catch_up(town, t)
+	var z: Dictionary = t.get("zones", {})
+	check(z.has("store") and z.has("works") and z.has("dropoff"), "the centre zones are set as soon as the centre is")
+	check(not z.has("log_lot"), "no log lot while the main roads are still being planned")
+	var store: Vector2 = Vector2(float(z["store"]["x"]), float(z["store"]["z"]))
+	check(is_equal_approx(store.length(), 18.0) and is_equal_approx(float(z["store"]["half_m"]), 10.0), "store square: 18 m off the stone, 20 m across (half 40 m centre)")
+	check(absf(store.x) < 0.01, "store square to the side of the mountain line, off the hall and the well")
+	var drop: Dictionary = z["dropoff"]
+	check(is_equal_approx(float(drop["half_m"]), 2.5), "drop-off: Dave's 5 x 5 m square")
+	var drop_at: Vector2 = Vector2(float(drop["x"]), float(drop["z"]))
+	check(is_equal_approx(drop_at.length() + 2.5, 39.0), "drop-off: its outer side 1 m inside the circle road")
+	check(drop_at.dot(store) > 0.0, "drop-off on the store's side")
+	check(Zones.in_dropoff(t, drop_at.x, drop_at.y + 2.4) and Zones.in_dropoff(t, drop_at.x + 2.4, drop_at.y) and not Zones.in_dropoff(t, drop_at.x, drop_at.y + 2.6), "in_dropoff: in the square, not outside its line")
+	var works: Array = z["works"]
+	check(works.size() == 5, "five works spots")
+	var all_in: bool = true
+
+	for w in works:
+		var at: Vector2 = Vector2(float(w[0]), float(w[1]))
+		all_in = all_in and is_equal_approx(at.length(), 32.0) and at.dot(store) < 0.0
+
+	check(all_in, "works spots on the ring 8 m inside the circle road, on the side away from the store")
+	t.erase("roads_todo")
+	Zones.catch_up(town, t)
+	var lot: Dictionary = z.get("log_lot", {})
+	check(not lot.is_empty(), "the log lot once Mountain Rd is planned")
+	var lot_at: Vector2 = Vector2(float(lot.get("x", 0.0)), float(lot.get("z", 0.0)))
+	check(lot_at.length() <= 120.0, "log lot within 120 m of the stone")
+	check(is_equal_approx(absf(lot_at.y), 14.5), "log lot beside the road: 4 m clear (+0.5 m spare), its 10 m half width out")
+	check(lot_at.distance_to(Vector2.ZERO) - Vector2(15.0, 10.0).length() >= 44.0, "log lot off the centre")
+	# Water on the near ground: the lot moves out along the road; none within 120 m: no lot, Pax looks again tomorrow.
+	var t2: Dictionary = _town()
+	town.items.wet_x_below = 70.0
+	Zones.catch_up(town, t2)
+	var lot2: Dictionary = t2["zones"].get("log_lot", {})
+	check(not lot2.is_empty() and float(lot2["x"]) - 15.0 >= 70.0, "water near the centre: the lot further out, on dry ground")
+	var t3: Dictionary = _town()
+	town.items.wet_x_below = 1000.0
+	Zones.catch_up(town, t3)
+	check(not t3["zones"].has("log_lot") and int(t3["zones"]["log_lot_try"]) == 4, "no dry ground within 120 m: no lot, look again after a day")
+	town.items.wet_x_below = -INF
+	Zones.catch_up(town, t3)
+	check(not t3["zones"].has("log_lot"), "not before the retry day")
+	town.day = 4
+	Zones.catch_up(town, t3)
+	check(t3["zones"].has("log_lot") and not t3["zones"].has("log_lot_try"), "on the retry day: the lot")
+	# A steep slope: no lot.
+	var t4: Dictionary = _town()
+	town.ground_height = func(x: float, _z: float) -> float: return x * 0.5
+	Zones.catch_up(town, t4)
+	check(not t4["zones"].has("log_lot"), "a slope of 1 in 2 across the lot: not open ground")
+	# A side road through the near ground between its points: the lot keeps clear of it.
+	var t6: Dictionary = _town()
+	town.ground_height = func(_x: float, _z: float) -> float: return 10.0
+	t6["roads"].append({"name": "Side St", "to": "street", "points": [[70.0, -60.0], [70.0, 60.0]]})
+	Zones.catch_up(town, t6)
+	var lot6: Dictionary = t6["zones"].get("log_lot", {})
+	check(not lot6.is_empty() and absf(float(lot6["x"]) - 70.0) >= 19.0, "a road crossing between its points: the lot keeps 4 m clear of it")
+	# Switched off: nothing.
+	var t5: Dictionary = _town()
+	town.cfg["zones"]["on"] = false
+	Zones.catch_up(town, t5)
+	check(not t5.has("zones"), "switched off: no zone map")
+	print("test_town_zones: %d failures" % failures)
+	quit(1 if failures > 0 else 0)
