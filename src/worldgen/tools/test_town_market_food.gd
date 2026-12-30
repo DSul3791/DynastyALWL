@@ -191,6 +191,7 @@ func _init() -> void:
 	check(not M.farm_busy(town, t, job, rec, 0) and not job.has("market"), "goods worth under min_w (3 copper): he stays at his field")
 	_test_inn(cfg)
 	_test_own(cfg)
+	_test_temple(cfg)
 	print("test_town_market_food: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
 
@@ -306,3 +307,39 @@ func _test_own(cfg: Dictionary) -> void:
 	town.clock = 101.0 * DAY + 13.2 * 3600.0
 	check(M.stall_plan(town, t, hunter, npc, true).is_empty() and not hunter.has("market") and int(town.yard.get("1", 0)) == 15 and int(town.yard.get("3", 0)) == 4
 		and (hunter.get("own", {}) as Dictionary).values().all(func(n): return int(n) == 0) and int(hunter["purse"]) == purse + 15 + 12 + 30, "13:00: the till (15) to his purse; all unsold food (raw meat 12 at W, turnips 30) to the town: he keeps no stock (yard %s, purse %d)" % [str(town.yard), int(hunter["purse"])])
+
+
+# F6b: the temple keeper buys pantry food at a stall with the alms, the most kcal a copper first, and carries it to the temple.
+func _test_temple(cfg: Dictionary) -> void:
+	var town := FakeTown.new()
+	town.cfg = cfg.duplicate(true)
+	var today: int = 101
+	var t: Dictionary = {"id": "tt", "x": 0.0, "z": 0.0, "yard": {}, "funds_copper": 1000, "staff": [], "works": ["market_stall_1"], "temple_alms": 30,
+		"market_stall_1": {"state": "build", "id": 50, "at": [40.0, -20.0], "spot": [11.0, 5.0]},
+		"jobs": [{"id": "tt_farm0", "kind": "farm", "market": {"stall": 50, "w": "market_stall_1", "stocked": {"turnip": 100, "raw_meat": 4}, "day": today}}]}
+	town.items.stores[50] = {"turnip": 100, "raw_meat": 4}
+	town.items._items[50] = {"struct": {"kind": "sales_stall", "stall": {"prices": {"turnip": 3, "raw_meat": 4}, "till": 0}}}
+	var keeper: Dictionary = {"id": "tk", "name": "Ada", "role": "temple_keeper"}
+	var home: Vector3 = Vector3(50.0, 0.0, 50.0)
+	var npc: Dictionary = {"pos": Vector3(100.0, 0.0, 100.0)}
+	town.clock = float(today) * DAY + 6.5 * 3600.0
+	check(M.temple_plan(town, t, keeper, npc, home).is_empty() and not keeper.has("temple_buy_day"), "6:30: the market is closed: no trip")
+	town.clock = float(today) * DAY + 8.0 * 3600.0
+	var p: Dictionary = M.temple_plan(town, t, keeper, npc, home)
+	check(p.get("goal", Vector3.ZERO) == Vector3(11.0, 0.0, 5.0) and int(keeper.get("temple_buy_day", -1)) == today, "8:00: the pantry is low, the alms hold 30 copper: she walks to the stocked stall (%s)" % str(p))
+	npc["pos"] = Vector3(11.0, 0.0, 5.5)
+	p = M.temple_plan(town, t, keeper, npc, home)
+	check(p.get("work", false) and int(keeper["temple_buy"]["got"].get("raw_meat", 0)) == 4 and int(keeper["temple_buy"]["got"].get("turnip", 0)) == 4
+		and int(t["temple_alms"]) == 2 and int(t["funds_copper"]) == 972 and int(town.items._items[50]["struct"]["stall"]["till"]) == 28,
+		"at the stall: the raw meat first (62 kcal a copper), then turnips while the alms pay: 28 copper of alms into the till (%s, alms %d)" % [str(keeper["temple_buy"]["got"]), int(t["temple_alms"])])
+	p = M.temple_plan(town, t, keeper, npc, home)
+	check(p.get("goal", Vector3.ZERO) == home, "then she carries it to the temple")
+	npc["pos"] = home
+	p = M.temple_plan(town, t, keeper, npc, home)
+	var lots: Array = t.get("temple_pantry", {}).get("lots", [])
+	check(p.is_empty() and not keeper.has("temple_buy") and lots.size() == 2 and int(lots[0][1]) == 4 and int(lots[1][1]) == 4, "at the temple: into the pantry (%s)" % str(lots))
+	check(M.temple_plan(town, t, keeper, npc, home).is_empty(), "once a day")
+	town.clock += DAY
+	t["jobs"][0]["market"]["day"] = today + 1
+	t["temple_alms"] = 0
+	check(M.temple_plan(town, t, keeper, npc, home).is_empty(), "no alms: no trip")
