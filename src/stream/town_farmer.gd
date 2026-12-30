@@ -660,8 +660,8 @@ static func _farm_holder(town, job: Dictionary) -> Dictionary:
 # At the yard: first his own winter store (TownFood.farmer_keep_kcal: his household's rations for the winter and his winter market stock
 # (F8c-1), in kcal; food plan F1, was a fixed
 # count of each crop, 60 turnips = 1.4 days of a 91-day winter; kept in job.own; T3c moves it to his root cellar), then the rest sold to the
-# town at W (TownTrades.town_sell: onto the yard's piles, the copper from the funds; a food over the larder's need at trades.surplus_share of
-# W, TownTrades.town_wants, only while the yard holds under trades.surplus_most of it; the rest stays his), then a lease payment from his purse.
+# town at its buy price (TownTrades.buy_value: a larder food by kcal, else W; TownTrades.town_sell: onto the yard's piles, the copper from the funds; a food over the larder's need at trades.surplus_share of
+# the buy price, TownTrades.town_wants, only while the yard holds under trades.surplus_most of it; the rest stays his), then a lease payment from his purse.
 static func _farm_sell(town, t: Dictionary, job: Dictionary) -> void:
 	var rec: Dictionary = _farm_holder(town, job)
 	var lc: Dictionary = town.cfg.get("farm", {}).get("lease", {})
@@ -683,7 +683,7 @@ static func _farm_sell(town, t: Dictionary, job: Dictionary) -> void:
 		n -= TownGoodwill.give_kind(town, t, rec, item, n - extra)   # his goodwill share of the new harvest over his winter keep (food plan F6a)
 
 		if n > 0:
-			var full: int = TownTrades.town_wants(town, t, item, n)   # over the larder's need: trades.surplus_share of W (Lane A da20ac34)
+			var full: int = TownTrades.town_wants(town, t, item, n)   # over the larder's need: trades.surplus_share of the buy price (Lane A da20ac34)
 			var take: int = mini(n - full, maxi(int(town.cfg.get("trades", {}).get("surplus_most", 500)) - town._yard_count(t, item) - full, 0))   # the yard holds surplus_most at most, the need included (review 3153 #7)
 			paid_in += TownTrades.town_sell(town, t, rec, item, full) + TownTrades.town_sell(town, t, rec, item, take, float(town.cfg.get("trades", {}).get("surplus_share", 0.25)))
 			own[item] = int(own.get(item, 0)) + n - full - take   # the rest he keeps (Lane A d23e9ba4: 2,622 copper of carrots and turnips in one morning, food 136,656 of 300)

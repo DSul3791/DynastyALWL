@@ -8,7 +8,7 @@ extends RefCounted
 #   so a rotated lot is eaten.
 # - Target: the staff x a staff day of kcal (TownFood.day_kcal) x reserve.days.
 # - Filling: the keeper, in his hourly sort, moves reserve foods from the yard into the reserve crates, only out of the larder's kcal over its
-#   keep (TownFood.surplus_kcal), up to the target. In buy_seasons the town also buys the reserve's gap at full W (TownMoney.wants), less the
+#   keep (TownFood.surplus_kcal), up to the target. In buy_seasons the town also buys the reserve's gap at the full buy price (by kcal, under the day's food cap; TownMoney.wants), less the
 #   larder's surplus already waiting, and only a food with a crate for it. An empty crate with no lot is freed for another food.
 # - Rotation: first in, first out by lot (t.reserve.lots[item] = [[seconds in, n], ...]). A lot past half its shelf life goes back to the
 #   larder (the yard's goods pile) and is eaten there; that food is not filled again for back_days. Nothing rots in the reserve.
