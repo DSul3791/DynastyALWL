@@ -755,6 +755,7 @@ func collect(peer: int, id: int) -> bool:
 		st.erase("live")
 		host._dirty = true
 		host.give(peer, live, 1)
+		host._save_now(id)   # in the same save as the pack (a hard stop must not give it twice)
 		host._say(peer, str(c.get("say_live_taken_hen", "")) if sp_taken == "chicken" and c.has("say_live_taken_hen") else str(c.get("say_live_taken", "")).replace("%s", sp_taken.replace("_", " ")))
 		return true
 
@@ -775,10 +776,13 @@ func collect(peer: int, id: int) -> bool:
 	if not host.can_take_whole(peer, number, age):
 		return true   # too heavy or no room: said, and the catch stays in the trap
 
-	host._items.erase(int(st["catch"]))
+	var catch_id: int = int(st["catch"])
+	host._items.erase(catch_id)
 	st.erase("catch")
 	host._dirty = true
 	host.give(peer, number, 1, {}, age)
+	host._save_now(catch_id)   # in the same save as the pack or store that gained the goods (a hard stop must not give them twice)
+	host._save_now(id)
 	return true
 
 
@@ -874,6 +878,7 @@ func _set_bait(peer: int, id: int) -> bool:
 			st["bait"] = str(key)
 			st["away_at"] = host._now_game_s()   # the hours before it was set are not rolled
 			host._dirty = true
+			host._save_now(id)   # the bait in the trap in the same save as the pack it left (a hard stop must not lose it)
 			host._say(peer, str(c.get("say_set_bait", "%s")) % host.table.in_sentence(host.table.name_of(number)))
 
 			return true
@@ -940,6 +945,7 @@ func _take_from_pit(peer: int, id: int) -> bool:
 
 			host._items.erase(int(found[2]))
 			host.give(peer, number, 1, {}, age)
+			host._save_now(int(found[2]))   # in the same save as the pack or store that gained the goods (a hard stop must not give them twice)
 		else:
 			body["pos"] = feet   # out of the pit onto the rim at the taker's feet, for the knife
 
