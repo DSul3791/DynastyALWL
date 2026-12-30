@@ -284,12 +284,17 @@ static func _season(town, t: Dictionary) -> String:
 	return str(town.items._season_of(Vector3(float(t.get("x", 0.0)), 0.0, float(t.get("z", 0.0)))))
 
 
-# The notice lines (TownNotice.lines): "The larder holds 6.2 days of food (yellow).", "Reserve 40% full." and, in buy_seasons, what the town buys. None before the warehouse.
+# The notice lines (TownNotice.lines): "The larder holds 6.2 days of food (running low).", "Reserve 40% full." and, in buy_seasons, what the town
+# buys. No reserve lines before the warehouse.
+const LEVEL_SAID := {"green": "plenty", "yellow": "running low", "red": "short", "black": "none left"}   # TownHardTimes levels, as a player reads them
+
 static func lines(town, t: Dictionary) -> Array:
 	var short: Array = ["Food is short."] if bool(t.get("food_short", false)) else []   # hard times (food plan F8a): red or black today
 
-	if t.has("food_days"):   # food plan 3.15: the larder's days and the level, from TownHardTimes.day (none before its first day)
-		short.append("The larder holds %.1f days of food (%s)." % [float(t["food_days"]), str(t.get("food_level", "green"))])
+	if t.has("food_days") and short.is_empty():   # food plan 3.15: the larder's days and how it stands, from TownHardTimes.day (none before its first day)
+		short.append("The larder holds %.1f days of food (%s)." % [float(t["food_days"]), LEVEL_SAID.get(str(t.get("food_level", "green")), "plenty")])
+	elif t.has("food_days"):   # a short day the reserve or the pantry helped: said once, not as a second, happier line
+		short = ["Food is short today. With the town's help the larder holds %.1f days of food." % float(t["food_days"])]
 
 	return short + _reserve_lines(town, t)
 
