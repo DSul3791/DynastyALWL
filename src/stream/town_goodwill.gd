@@ -7,7 +7,8 @@ extends RefCounted
 #   (the hunter, the fisher), TownFarmer._farm_sell.
 # - Coin (day, at the trades ledger after the wage pay): every NPC who does not give in kind (the producers: _gives_kind) gives his share of
 #   the day's gain of his purse plus his town account, only while the sum is above 0 (an overdraft gives nothing); the part of a copper
-#   carries (rec.gw_coin). A wage of 21 with meals 16 and bed 5 leaves nothing, so nothing goes. The baker and other makers give coin.
+#   carries (rec.gw_coin). A wage of 21 with meals 16 and bed 5 leaves nothing, so nothing goes. The baker and other makers give coin
+#   (a thread pick: plan 3.9 says "harvest, catch or bake" in kind, but the waged baker's bake is town stock, not his).
 #   The coin goes into the temple alms (t.temple_alms), the temple's share held in the town funds: a purse gift moves coin from the purse
 #   into the funds; an account gift lowers his credit (a debt of the town; account_out). Shortcut: nothing spends the alms yet, and the
 #   funds do not ring-fence them (F6b: the keeper's market buys).
@@ -143,7 +144,7 @@ static func _give_coin(town, t: Dictionary, rec: Dictionary) -> int:
 		return 0
 
 	var gain: int = mini(bal - int(rec["gw_bal"]), bal)
-	var due: float = float(rec.get("gw_coin", 0.0)) + float(gain) * share(town, rec) if gain > 0 else float(rec.get("gw_coin", 0.0))
+	var due: float = float(rec.get("gw_coin", 0.0)) + float(maxi(gain, 0)) * share(town, rec)
 	var give: int = mini(floori(due + 0.0001), maxi(bal, 0))
 	rec["gw_coin"] = maxf(due - float(give), 0.0)   # the part of a copper carries to the next day (a small gain gives too, in time)
 
