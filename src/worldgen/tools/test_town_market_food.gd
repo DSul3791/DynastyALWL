@@ -248,7 +248,8 @@ func _test_inn(cfg: Dictionary) -> void:
 # Own account (plan 3.8): the hunter's wage goes, the town buys what it needs at the yard, his food waits for a stall, all unsold food to the town.
 func _test_own(cfg: Dictionary) -> void:
 	var town := FakeTown.new()
-	town.cfg = cfg
+	town.cfg = cfg.duplicate(true)
+	town.cfg["goodwill"] = {}   # the sales with no goodwill gift; the gift: test_town_goodwill (food plan F6a)
 	check((cfg["market"]["own_roles"] as Array) == ["hunter", "fisher"] and not (cfg["pay"]["roles"] as Array).has("hunter") and float(cfg["hunt"]["catch_copper"]) == 0.0,
 		"town.json: the hunter and the fisher on their own account, no hunter wage pay or piece pay")
 	var hunter: Dictionary = {"id": "hunter_1", "name": "Cadoc", "role": "hunter", "wage_copper": 21, "earned": 3.0, "purse": 0}

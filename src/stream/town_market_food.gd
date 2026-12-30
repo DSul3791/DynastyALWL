@@ -31,6 +31,7 @@ const TownReserve := preload("res://src/stream/town_reserve.gd")
 const TownWeek := preload("res://src/stream/town_week.gd")
 const TradePrices := preload("res://src/shared/trade_prices.gd")
 const TownInnWants := preload("res://src/stream/town_inn_wants.gd")
+const TownGoodwill := preload("res://src/stream/town_goodwill.gd")   # the goodwill share of a catch (food plan F6a)
 
 const DAY_S := 86400.0
 
@@ -503,6 +504,11 @@ static func drop_catch(town, t: Dictionary, rec: Dictionary, goods: Dictionary) 
 
 		if not own_role(town, rec):
 			town._yard_goods(t, str(town.items.town_item_number(str(item))), n)
+			continue
+
+		n -= TownGoodwill.give_kind(town, t, rec, str(item), n)   # his goodwill share of the food to the temple pantry first (food plan F6a)
+
+		if n <= 0:
 			continue
 
 		if stall and TownFood.kcal_of(town, str(item)) > 0:
