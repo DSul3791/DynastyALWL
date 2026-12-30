@@ -1837,6 +1837,9 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 	if str(rec["role"]) == "temple_keeper":
 		var altar: Vector3 = temple.keeper_spot(town_of(str(rec["town"])))
 		spot = altar if altar != Vector3.INF else spot   # behind the altar in the temple
+		var trip: Dictionary = preload("res://src/stream/town_market_food.gd").temple_plan(self, town_of(str(rec["town"])), rec, npc, altar) if _working_today(rec) else {}
+		if not trip.is_empty():
+			return trip   # her market buy for the pantry with the alms (food plan F6b)
 
 	if spot == Vector3.INF:
 		return {}

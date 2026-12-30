@@ -2738,6 +2738,7 @@ func _test_fisher() -> void:
 	var fi := FishItems.new()
 	town.items = fi
 	town.cfg["fisher"]["traps"] = 2
+	town.cfg["market"]["own_roles"] = []   # his traps and the goods piles here; his own account: test_town_market_food (food plan 3.8)
 	fi.water_kind_at = func(x: float, _z: float) -> Dictionary: return {"kind": "river", "depth": 1.0} if x >= 20100.0 and x < 20106.0 else {"kind": "", "depth": 0.0}
 	fi.stores = {9: {"stick": 20, "plant_fibre": 30, "sea_salt": 1}}
 	var t: Dictionary = {"id": "fs", "staff": ["fs_f"], "jobs": [], "log": [], "funds_copper": 0, "works": [], "places": {"fresh": [20103.0, 5000.0, 2.0]},
@@ -3259,6 +3260,7 @@ func _test_hunt() -> void:
 	var npcs = made[1]
 	var fi: FakeItems = FakeItems.new()
 	town.items = fi
+	town.cfg["market"]["own_roles"] = []   # his round and the goods piles here; his own account and stall: test_town_market_food (food plan 3.8)
 	clock = 100.0 * DAY + 9.0 * 3600.0
 	var t: Dictionary = {"id": "hu", "name": "Hunt Town", "x": 20000.0, "z": 5000.0, "radius_m": 200.0, "staff": ["hu_m"], "log": [], "funds_copper": 1000, "works": [], "hall": {"x": 20000.0, "z": 5010.0},
 		"centre": {"stone": [20000.0, 5000.0]}, "yard": {"x": 20050.0, "z": 5000.0, "dir": 0.0, "half_l": 15.0, "half_w": 10.0}, "kit": {"twine": 6}, "founded_unix": 0, "camp_piles": {"stick": 1},
@@ -3322,7 +3324,7 @@ func _test_hunt() -> void:
 	rec["paid_day"] = town._day(town._now())
 	npc["pos"] = Vector3(20300.0, 10.0, 5100.0)
 	town.hunt.plan(t, rec, npc)
-	check(int(rec["hunt"]["pack"]["88"]) == 1 and is_equal_approx(float(rec["earned"]), 7.0), "next day the snare holds a catch: he takes it whole; paid by output, 1 a spot and 4 a catch (%s)" % str(rec.get("earned")))
+	check(int(rec["hunt"]["pack"]["88"]) == 1 and is_equal_approx(float(rec.get("earned", 0.0)), 0.0), "next day the snare holds a catch: he takes it whole; no piece pay (own account, food plan 3.8) (%s)" % str(rec.get("earned")))
 	npc["pos"] = Vector3(20000.0, 10.0, 5400.0)
 	town.hunt.plan(t, rec, npc)
 	p = town.hunt.plan(t, rec, npc)
