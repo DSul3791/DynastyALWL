@@ -3,6 +3,7 @@ extends RefCounted
 const TownTrades := preload("res://src/stream/town_trades.gd")
 const TownFood := preload("res://src/stream/town_food.gd")   # kcal of food, the winter keep (food plan F1)
 const TownMarketFood := preload("res://src/stream/town_market_food.gd")   # the morning market stall (food plan F4b)
+const TownGoodwill := preload("res://src/stream/town_goodwill.gd")   # the goodwill share of a harvest (food plan F6a)
 
 # The farmer's instruction set (Dave 25 Dec 2026, R-NPC-JOB-SETS: one set a job title, never combined). Static functions; `town` is the
 # ServerTown node. Moved out of server_town.gd as it was (no rule change).
@@ -638,6 +639,7 @@ static func _farm_sell(town, t: Dictionary, job: Dictionary) -> void:
 		have = need - int(split[2])
 		own[item] = int(own.get(item, 0)) + keep - extra
 		n += extra - keep
+		n -= TownGoodwill.give_kind(town, t, rec, item, n - extra)   # his goodwill share of the new harvest over his winter keep (food plan F6a)
 
 		if n > 0:
 			var full: int = TownTrades.town_wants(town, t, item, n)   # over the larder's need: trades.surplus_share of W (Lane A da20ac34)

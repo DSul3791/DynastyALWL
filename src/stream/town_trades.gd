@@ -146,6 +146,7 @@ static func ledger_day(town, t: Dictionary, day: int) -> void:
 		rec["day_in"] = 0
 		rec["ledger_purse"] = purse
 
+	preload("res://src/stream/town_goodwill.gd").day(town, t)   # the day's goodwill coin to the temple alms; the pantry's old lots (food plan F6a)
 	var keep: int = int(town.cfg.get("trades", {}).get("ledger_days", 7))
 	t["trades_ledger"] = book.filter(func(r): return int(r[0]) > day - keep)
 	_csv(town, lines)
