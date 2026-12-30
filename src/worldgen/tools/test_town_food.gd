@@ -12,9 +12,11 @@ var failures: int = 0
 
 
 class FakeItems:
+	@warning_ignore("unused_private_class_variable")
 	var _vitals_cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/vitals.json"))
 	var vitals: Dictionary = {"fed": 0.0}
 	var synced: int = 0
+	@warning_ignore("unused_private_class_variable")
 	var _dirty: bool = false
 	var season: String = ""   # "": no _season_of answer (the keep in every season)
 
@@ -57,6 +59,7 @@ class FakeTown:
 	var staff: Dictionary = {}
 	var family = null
 	var clock: float = 200.0 * 86400.0
+	@warning_ignore("unused_private_class_variable")
 	var _dirty: bool = false
 
 	func _larder_foods() -> Array:

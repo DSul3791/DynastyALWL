@@ -31,7 +31,6 @@ class SoftTable:   # the sawyer's softwood check (HandSaw._softwood_pile): every
 
 
 class FakeItems:
-	var _vitals_cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/vitals.json"))   # kcal of the larder foods (TownFood, food plan F1)
 	var water_flow_at: Callable   # unset: no water sim (still water); the river tests set a flow
 	var table = null   # unset: no item table (the town's table reads skip); the mill scenario sets a SoftTable
 	var stations: int = 0
@@ -1683,8 +1682,10 @@ class TempleItems extends InnItems:
 	# The bowl (food plan F1): the larder's camp piles (pile id -> count) and the player's stomach.
 	var piles: Dictionary = {}
 	var vitals: Dictionary = {"fed": 500.0}
-	var _vitals_cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/vitals.json"))
-	var _dirty: bool = false
+	@warning_ignore("unused_private_class_variable")
+	var _vitals_cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/vitals.json"))   # read by TownFood (the stomach cap)
+	@warning_ignore("unused_private_class_variable")
+	var _dirty: bool = false   # set by TownFood.feed_peer
 
 	func crew_pile_count(pile_id: int, _town_id: String) -> int:
 		return int(piles.get(pile_id, 0))
@@ -1750,6 +1751,7 @@ func _test_temple() -> void:
 	check(is_nan(float(town.plan(npc).get("floor_y", NAN))), "away from the temple she walks on the ground")
 	check(is_equal_approx(tp.floor_y(t, town.staff[keeper], Vector3(1.0, 5.0, 1.5)), spot.y) and is_nan(tp.floor_y(t, town.staff[keeper], Vector3(1.0, 5.0, -11.0))), "on the porch she is on the floor; behind the back wall on the ground")
 	clock = 200.0 * DAY + 10.0 * 3600.0
+	town.cfg["forage"] = forage_cfg.duplicate(true)   # the larder foods (_make takes the forage block out)
 	t["camp_piles"] = {"turnip": 1}
 	fake.piles[1] = 1000   # 55,000 kcal: the larder keeps its green level (10 staff days) after a bowl
 	tp.talk(7, keeper, "meal")
