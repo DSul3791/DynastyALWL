@@ -14,6 +14,7 @@ extends RefCounted
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file: whole-file writes
 const TownLots := preload("res://src/stream/town_lots.gd")   # lot levelling pad and the road-lot repair
+const TownZones := preload("res://src/stream/town_zones.gd")   # the zone map (root-cause plan slices 1, 2, 4)
 const TownGrowth := preload("res://src/stream/town_growth.gd")   # growth stages, side streets, house lots
 const TownTrades := preload("res://src/stream/town_trades.gd")   # the trades: vendors move in, purse with overdraft, ledger (Town_Trades_Design.md T2)
 const TownRestock := preload("res://src/stream/town_restock.gd")   # town shopkeepers stock their shelves in person (NPC same rules item 9)
@@ -1060,7 +1061,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 			_scan_some(t)
 	elif plan_next_road(t):   # then one main road a tick, then the logging
 		_dirty = true
-	preload("res://src/stream/town_zones.gd").catch_up(self, t)   # Pax's zone map: store, works ring, drop-off, log lot (TOWN_ROOT_CAUSES_PLAN.md slice 1)
+	TownZones.catch_up(self, t)   # Pax's zone map: store, works ring, drop-off, log lot (TOWN_ROOT_CAUSES_PLAN.md slice 1)
 	preload("res://src/stream/town_titles.gd").tick(self, t)   # Tom's job titles toward the staff shares (TOWN_ROOT_CAUSES_PLAN.md slice 3)
 
 
@@ -5846,7 +5847,7 @@ func _buy_horse(t: Dictionary, reserve: int) -> void:
 func _place_in_yard(t: Dictionary, w: String) -> void:
 	var wc: Dictionary = cfg.get("works", {}).get(w.rstrip("0123456789"), {})   # wagon2: the wagon's row (logistics L4b)
 	var k: int = int(t[w].get("try", 0))
-	var ring: Dictionary = preload("res://src/stream/town_zones.gd").works_at(self, t, w, k)   # a ring works: on the centre's works ring (root-cause plan R4)
+	var ring: Dictionary = TownZones.works_at(self, t, w, k)   # a ring works: on the centre's works ring (root-cause plan R4)
 	var y: Dictionary = t.get("yard", {})
 	var dir: Vector2 = ring.get("dir", Vector2.from_angle(float(y.get("dir", 0.0))))
 	var offs: Array = wc.get("yard_spots_m", [0.0, 6.0, -6.0])
@@ -7979,6 +7980,9 @@ static func _goods_slot(y: Dictionary, num: String) -> int:
 
 # Goods pile slot k along the yard's near end (the logs are at the far end), 4 m apart.
 func _goods_spot(y: Dictionary, k: int) -> Vector3:
+	if y.has("store"):
+		return _v3(TownZones.slot(y["store"], k, 4.0, 4.0))   # the store square on the town centre (root-cause plan R3)
+
 	var dir: Vector2 = Vector2.from_angle(float(y["dir"]))
 	return _v3(Vector2(float(y["x"]), float(y["z"])) - dir * (float(y["half_l"]) - 4.0) + dir.orthogonal() * (-float(y["half_w"]) + 4.0 + 4.0 * float(k)))
 
@@ -10383,6 +10387,9 @@ func _yard_logs(t: Dictionary, number: int, count: int) -> void:
 # Log pile slot k along the yard's far end, 4 m apart. With the yard's kinds known (_yard_logs: y["hard"]), the hardwood piles fill the far
 # end from one side and the softwood piles from the other (Dave 21 Dec 2026: "different areas for hardwood vs softwood"), one pile a kind.
 func _pile_spot(y: Dictionary, k: int) -> Vector3:
+	if y.has("log_lot"):
+		return _v3(TownZones.slot(y["log_lot"], k, 4.0, 5.0))   # the log lot beside Mountain Rd (root-cause plan R3)
+
 	var dir: Vector2 = Vector2.from_angle(float(y["dir"]))
 	var order: Array = y.get("pile_order", [])
 	var hard: Array = y.get("hard", [])
@@ -10398,6 +10405,9 @@ func _pile_spot(y: Dictionary, k: int) -> Vector3:
 
 # Where the wagon stands to unload in the yard: on its loop, on the goods side (the near end).
 func _yard_unload_spot(y: Dictionary) -> Vector2:
+	if y.has("store"):   # the goods go to the store square: the wagon stands on the circle road beside it (root-cause plan R3)
+		return Vector2(float(y["store"]["x"]), float(y["store"]["z"])) + Vector2.from_angle(float(y["store"]["dir"])) * (float(y["store"]["half_l"]) + 3.0)
+
 	var dir: Vector2 = Vector2.from_angle(float(y["dir"]))
 	return Vector2(float(y["x"]), float(y["z"])) - dir * float(cfg.get("yard", {}).get("loop_r", 14.0))
 

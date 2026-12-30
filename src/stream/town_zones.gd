@@ -28,6 +28,15 @@ static func catch_up(town, t: Dictionary) -> void:
 		plan_centre(town, t)
 
 	var z: Dictionary = t["zones"]
+	var y: Dictionary = t.get("yard", {})
+
+	if not y.is_empty() and z.has("store") and not y.has("store") and (y.get("goods", []) as Array).is_empty():
+		y["store"] = _rect(z["store"])   # the yard's goods piles go to the store square (R3); a yard that has goods piles keeps them where they are
+		town._log(t, "Pax: the town's goods go to the store square on the centre")
+
+	if not y.is_empty() and z.has("log_lot") and not y.has("log_lot") and (y.get("pile_order", []) as Array).is_empty():
+		y["log_lot"] = (z["log_lot"] as Dictionary).duplicate()   # the yard's log piles go to the log lot (R3)
+		town._log(t, "Pax: the town's logs go to the log lot beside Mountain Rd")
 
 	if not z.has("log_lot") and t.has("roads") and not t.has("roads_todo") and town._day(town._now()) >= int(z.get("log_lot_try", -1)):
 		plan_log_lot(town, t)
@@ -193,3 +202,24 @@ static func works_at(town, t: Dictionary, w: String, k: int) -> Dictionary:
 # Whether a ring works can be laid now: the ring is planned (no yard needed).
 static func ring_ok(town, t: Dictionary, w: String) -> bool:
 	return (_zc(town).get("ring_works", []) as Array).has(w) and not t.get("zones", {}).get("works", []).is_empty()
+
+
+# A zone rect for the pile slots: the store square as a rect {x, z, dir, half_l, half_w}.
+static func _rect(sq: Dictionary) -> Dictionary:
+	return {"x": float(sq["x"]), "z": float(sq["z"]), "dir": float(sq["dir"]), "half_l": float(sq["half_m"]), "half_w": float(sq["half_m"])}
+
+
+# Pile slot k in a rect: rows across its width, one pile every step_m along its length from its near end, the next row row_m on; past the
+# last row the slots start again half a step on (more kinds than room: piles stand closer, never outside).
+static func slot(r: Dictionary, k: int, step_m: float, row_m: float) -> Vector2:
+	var dir: Vector2 = Vector2.from_angle(float(r["dir"]))
+	var hl: float = float(r["half_l"])
+	var hw: float = float(r["half_w"])
+	var per_row: int = maxi(int(floor((2.0 * hl - 2.0) / step_m)), 1)
+	var rows: int = maxi(int(floor((2.0 * hw - 2.0) / row_m)), 1)
+	var kk: int = maxi(k, 0)
+	var lap: int = floori(float(kk) / float(per_row * rows))
+	var i: int = kk % (per_row * rows)
+	var along: float = -hl + 1.0 + step_m * (0.5 + float(i % per_row)) + (step_m * 0.5 if lap % 2 == 1 else 0.0)
+	var across: float = -hw + 1.0 + row_m * (0.5 + floorf(float(i) / float(per_row)))
+	return Vector2(float(r["x"]), float(r["z"])) + dir * minf(along, hl - 1.0) + dir.orthogonal() * across

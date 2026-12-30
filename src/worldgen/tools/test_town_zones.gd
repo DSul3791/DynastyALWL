@@ -127,6 +127,27 @@ func _init() -> void:
 	check(str(kiln["near"]) == "blacksmith" and bool(kiln["early"]) and kiln["after_works"] == ["blacksmith"], "town.json: the kiln beside the smithy from the start (Dave 30 Dec 2026)")
 	check(float(town_json["centre"]["square"]["half_m"]) == 40.0 and float(town_json["centre"]["roundabout"]["half_m"]) == 30.0, "town.json: the centre twice the size (Dave 30 Dec 2026)")
 	check(float(town_json["zones"]["dropoff_half_m"]) == 2.5, "town.json: Dave's 5 x 5 m drop-off")
+	# Slice 4: a fresh yard's goods piles go to the store square, its log piles to the log lot; a yard with piles keeps them.
+	t["yard"] = {"x": 300.0, "z": 0.0, "dir": 0.0, "half_l": 25.0, "half_w": 25.0}
+	Zones.catch_up(town, t)
+	check(t["yard"].has("store") and t["yard"].has("log_lot"), "a fresh yard: goods to the store square, logs to the log lot")
+	var sq: Dictionary = t["yard"]["store"]
+	var inside: bool = true
+
+	for k in 40:
+		var p: Vector2 = Zones.slot(sq, k, 4.0, 4.0)
+		var rel: Vector2 = (p - Vector2(float(sq["x"]), float(sq["z"]))).rotated(-float(sq["dir"]))
+		inside = inside and absf(rel.x) <= float(sq["half_l"]) and absf(rel.y) <= float(sq["half_w"])
+
+	check(inside, "40 goods kinds: every pile inside the store square")
+	check(Zones.slot(sq, 0, 4.0, 4.0).distance_to(Zones.slot(sq, 1, 4.0, 4.0)) > 3.9, "goods piles 4 m apart")
+	var lot_r: Dictionary = t["yard"]["log_lot"]
+	var lp: Vector2 = Zones.slot(lot_r, 3, 4.0, 5.0)
+	check(lp.distance_to(Vector2(float(lot_r["x"]), float(lot_r["z"]))) < Vector2(15.0, 10.0).length(), "a log pile inside the log lot")
+	var t7: Dictionary = _town()
+	t7["yard"] = {"x": 300.0, "z": 0.0, "dir": 0.0, "half_l": 25.0, "half_w": 25.0, "goods": ["27"], "pile_order": ["5"]}
+	Zones.catch_up(town, t7)
+	check(not t7["yard"].has("store") and not t7["yard"].has("log_lot"), "a yard that has piles keeps them where they are")
 	# Switched off: nothing.
 	var t5: Dictionary = _town()
 	town.cfg["zones"]["on"] = false
