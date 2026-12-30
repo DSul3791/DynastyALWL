@@ -7136,9 +7136,8 @@ static func _pit_depth(pit: Dictionary, x: float, z: float) -> float:
 # ground of that kind (grounds: ground_material names; clay also under loam, silt and alluvium, digging.json "under") on rings round the yard
 # (sand: round the sea place first), dry, off the roads and lots, and lays a small pit there with the ore pit's code (_plan_pit, layers,
 # road, drop-off site). Its soil gives the player's shovel yield (crew_pit_dig ground): soil, clay, a worm now and then; stone deeper down.
-# The goods go to the yard by the miners' packs. Numbers in town.json "dig_pits" are the thread's picks, open to Dave. ---
-
-# Dig pits: Pax's pit seeking is town_dig_pits.gd (moved out for the line cap).
+# The goods go to the yard by the miners' packs. Numbers in town.json "dig_pits" are the thread's picks, open to Dave. The seeking is in
+# town_dig_pits.gd (moved out for the line cap). ---
 func _dig_open(t: Dictionary, item: String) -> bool:
 	return TownDigPits.open(self, t, item)
 
