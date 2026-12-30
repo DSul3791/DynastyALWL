@@ -1061,6 +1061,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	elif plan_next_road(t):   # then one main road a tick, then the logging
 		_dirty = true
 	preload("res://src/stream/town_zones.gd").catch_up(self, t)   # Pax's zone map: store, works ring, drop-off, log lot (TOWN_ROOT_CAUSES_PLAN.md slice 1)
+	preload("res://src/stream/town_titles.gd").tick(self, t)   # Tom's job titles toward the staff shares (TOWN_ROOT_CAUSES_PLAN.md slice 3)
 
 
 	if t.has("rock_fix") and _has_role(t, "planner") and _rock_seek(t):
@@ -9576,6 +9577,12 @@ func _take_order(rec: Dictionary) -> Dictionary:
 
 		if (_job_role(str(job.get("kind", ""))) != str(rec.get("role", "worker")) and not (miner_builds and str(job.get("kind", "")) == "build") and not (_is_mine_road(job) and str(rec.get("role", "")) == "miner") and not (str(job.get("kind", "")) == "wagon" and preload("res://src/stream/town_wagon_run.gd").relief(self, t, rec)) and not (_job_role(str(job.get("kind", ""))) == "worker" and preload("res://src/stream/town_wagon_run.gd").parked_carter(self, t, rec))) or (_is_mine_road(job) and str(rec.get("role", "")) != "miner" and _road_stage(t) == "mountain"):   # a mine road takes no Mountain Rd hand (Lane A 656d3011)
 			continue   # the miners mine, the sawyer saws; the other workers do the rest
+
+		if preload("res://src/stream/town_titles.gd").skip(self, t, rec, job):
+			if (job["workers"] as Array).has(id):
+				_put_down(t, job, id, "his own title has work")
+
+			continue   # his title's duties first (TOWN_ROOT_CAUSES_PLAN.md R1; Dave: loggers log until every felled tree is in the log lot)
 
 		if str(job.get("kind", "")) == "farm" and TownFarmer.other_farm(self, t, rec, job):
 			continue   # a farmer works his own farm only (food plan F8b-2)

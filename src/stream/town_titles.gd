@@ -1,0 +1,173 @@
+extends RefCounted
+
+# Job titles with duties (design/TOWN_ROOT_CAUSES_PLAN.md R1, slice 3; Dave 30 Dec 2026: "Loggers should be logging ... Roadbuilders should be
+# building roads. Miners should be gathering all the stone ..."; R-NPC-JOB-SETS: one set per job title). The town's workers hold one title
+# each: road builder, logger or builder (the miners keep their own role). Tom sets the titles toward the staff shares (titles.shares while the
+# main roads are open, titles.shares_after once they are built), the fill order first: with few workers each title gets 1 before any gets 2.
+# A worker takes the orders of his own title's duties while his title has work on the board; only then does he help another title.
+# Orders no title owns (the morning tools, the fire's fuel, the centre clearing) are anyone's.
+#
+# rec["title"]: "road", "logger" or "builder". The NPC's role shows as "worker:<title>" on the name plate (data/npcs/job_titles.json).
+# Static funcs on the town (server_town.gd calls tick once a town tick and skip in _take_order).
+
+const DUTY := {"road": "road", "path": "road", "log": "logger", "cart": "logger", "haul": "logger", "gather": "logger",
+	"build": "builder", "lot": "builder", "yard": "builder", "drop": "builder"}
+
+static var _work_memo: Dictionary = {}   # town id -> {"at": game seconds, "work": {title: true}}: once a game moment, not once an order
+static var _shown: Dictionary = {}       # town id -> true: the titles are on the NPCs' name plates since this server start
+
+
+static func _tc(town) -> Dictionary:
+	return town.cfg.get("titles", {})
+
+
+static func on(town) -> bool:
+	return bool(_tc(town).get("on", false))
+
+
+static func duty_of(job: Dictionary) -> String:
+	return str(DUTY.get(str(job.get("kind", "")), ""))
+
+
+# The workers who hold a title: the town's own (not a player's hire), in hiring order.
+static func workers(town, t: Dictionary) -> Array:
+	return (t.get("staff", []) as Array).filter(func(id): return str(town.staff.get(str(id), {}).get("role", "")) == "worker" and not town.hire.hired(town.staff.get(str(id), {})))
+
+
+# Once a town tick: the titles again on a new day or when the workers change.
+static func tick(town, t: Dictionary) -> void:
+	if not on(town):
+		return
+
+	var ids: Array = workers(town, t)
+
+	if not _shown.has(str(t["id"])) and town.npcs != null:
+		_shown[str(t["id"])] = true   # a restart adds the NPCs with their role only: their titles again
+
+		for id in ids:
+			if town.staff[str(id)].has("title") and town.npcs.npcs.has(str(id)):
+				town.npcs.npcs[str(id)]["role"] = "worker:" + str(town.staff[str(id)]["title"])
+
+	var key: String = "%d:%d:%s" % [town._day(town._now()), ids.size(), town._road_stage(t) in ["plan", "fresh", "mountain"]]
+
+	if str(t.get("titles_key", "")) != key:
+		t["titles_key"] = key
+		assign(town, t, ids)
+
+
+# How many of each title for n workers: the fill order one each first (n permitting), then the rest by the largest share short.
+static func targets(town, t: Dictionary, n: int) -> Dictionary:
+	var tc: Dictionary = _tc(town)
+	var roads_open: bool = town._road_stage(t) in ["plan", "fresh", "mountain"]
+	var shares: Dictionary = tc.get("shares", {}) if roads_open else tc.get("shares_after", {})
+	var out: Dictionary = {}
+
+	for title in tc.get("fill", ["builder", "road", "logger"]):
+		if float(shares.get(title, 0.0)) > 0.0:
+			out[title] = 0
+
+	var left: int = n
+
+	for title in out:
+		if left > 0:
+			out[title] = 1
+			left -= 1
+
+	while left > 0:
+		var best: String = ""
+		var gap: float = -INF
+
+		for title in out:
+			var g: float = float(shares[title]) * float(n) - float(out[title])
+
+			if g > gap:
+				gap = g
+				best = title
+
+		out[best] = int(out[best]) + 1
+		left -= 1
+
+	return out
+
+
+# Tom's titles: a worker keeps his title while it is not over its count; the last hired of a title over its count, and anyone without one,
+# take the title most short.
+static func assign(town, t: Dictionary, ids: Array) -> void:
+	var want: Dictionary = targets(town, t, ids.size())
+	var have: Dictionary = {}
+
+	for title in want:
+		have[title] = 0
+
+	var moves: Array = []
+
+	for id in ids:
+		var title: String = str(town.staff.get(str(id), {}).get("title", ""))
+
+		if have.has(title) and int(have[title]) < int(want[title]):
+			have[title] = int(have[title]) + 1
+		else:
+			moves.append(id)
+
+	var said: Array = []
+
+	for id in moves:
+		var best: String = ""
+
+		for title in want:
+			if int(have[title]) < int(want[title]) and (best == "" or int(want[title]) - int(have[title]) > int(want[best]) - int(have[best])):
+				best = title
+
+		if best == "":
+			continue
+
+		have[best] = int(have[best]) + 1
+		var rec: Dictionary = town.staff[str(id)]
+
+		if str(rec.get("title", "")) != best:
+			rec["title"] = best
+			said.append("%s %s" % [str(rec.get("name", id)), str(_tc(town).get("said", {}).get(best, best))])
+
+			if town.npcs != null and town.npcs.npcs.has(str(id)):
+				town.npcs.npcs[str(id)]["role"] = "worker:" + best   # the name plate (job_titles.json)
+
+			for job in t.get("jobs", []):
+				if (job.get("workers", []) as Array).has(str(id)) and duty_of(job) != "" and duty_of(job) != best:
+					town._put_down(t, job, str(id), "a new title")   # a new job set (R-NPC-JOB-SETS): he swaps at once
+
+	if not said.is_empty():
+		town._dirty = true
+		town._log(t, "Tom: titles: %s" % ", ".join(said))
+
+		if town.roster_changed.is_valid():
+			town.roster_changed.call()
+
+
+# In _take_order: true when this worker leaves this order to its own title (Dave: a logger does no other duty while his list has work; each
+# title the same). A worker with no title, an order no title owns, or a title with nothing on the board: false.
+static func skip(town, t: Dictionary, rec: Dictionary, job: Dictionary) -> bool:
+	if not on(town) or str(rec.get("role", "")) != "worker" or not rec.has("title"):
+		return false
+
+	var duty: String = duty_of(job)
+	return duty != "" and duty != str(rec["title"]) and has_work(town, t, str(rec["title"]))
+
+
+# Whether a title has an order on the board that can be worked now (claimable, not held for the roads).
+static func has_work(town, t: Dictionary, title: String) -> bool:
+	var now: float = town._now()
+	var memo: Dictionary = _work_memo.get(str(t["id"]), {})
+
+	if float(memo.get("at", -1.0)) != now:
+		var work: Dictionary = {}
+
+		for job in t.get("jobs", []):
+			var duty: String = duty_of(job)
+
+			if duty != "" and not work.has(duty) and town._claimable(t, job) and not town._waits_for_roads(t, job):
+				work[duty] = true
+
+		memo = {"at": now, "work": work}
+		_work_memo[str(t["id"])] = memo
+
+	return (memo["work"] as Dictionary).has(title)
