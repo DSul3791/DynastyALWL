@@ -15,8 +15,11 @@ extends RefCounted
 # - Close (13:00, or his next step on a later day): the till into his purse; food that spoils within market.spoil_h game hours (3 days) is sold
 #   to the town (TownTrades.town_sell: W for the need, trades.surplus_share over it; Dave 22 Dec 2026: they sell whatever they have to the
 #   town); the rest goes back to his own store. His field work goes on after close.
-# Shortcuts: the farmer only. The hunter and the fisher are still wage staff whose catch is the town's; they sell here once they work on their
-# own account (plan 3.8). Town stalls also show in server_stalls.item_offers, so a town buy could take from them at M; no town buy reads
+# - Own account (plan 3.8, market.own_roles): the hunter and the fisher get no wage and no piece pay; they own their catch. At the yard the
+#   town buys the food it needs at W; the rest of the food waits in rec.own for a stall the next market morning (stall_plan, between rounds);
+#   at close all unsold food goes to the town (only the farmer, market.keep_unsold, keeps stock). Other goods (hides, feathers) and all of it
+#   with no built stall: sold to the town on its terms (TownTrades.town_sell). The fisher buys his salt from the town at R (TownTrades.town_buy).
+# Shortcuts: Town stalls also show in server_stalls.item_offers, so a town buy could take from them at M; no town buy reads
 # farm food from offers now (ore, sleigh goods, weapons). No season factor on M yet (F8). At close the unsold goods go back to his store
 # (job.own, a record, as the farm's own store) and the fresh food onto the yard's piles without a carry trip (R-NPC-SAME-RULES shortcut, as
 # the farmer's other store moves; a pack trip home is later work). Thread picks: the numbers.
@@ -56,15 +59,28 @@ static func stalls(town, t: Dictionary) -> Array:
 static func free_stall(town, t: Dictionary) -> Array:
 	var held: Dictionary = {}
 
-	for job in t.get("jobs", []):
-		if (job.get("market", {}) as Dictionary).has("stall"):
-			held[int(job["market"]["stall"])] = true
+	for holder in _holders(town, t):
+		if (holder.get("market", {}) as Dictionary).has("stall"):
+			held[int(holder["market"]["stall"])] = true
 
 	for row in stalls(town, t):
 		if not held.has(int(row[1])) and town.items.crew_store_count(int(row[1]), "apple") >= 0:   # -1: gone, or still a site
 			return row
 
 	return []
+
+
+# Who can hold a stall: the farm orders (job.market) and the own-account staff (rec.market: the hunter, the fisher).
+static func _holders(town, t: Dictionary) -> Array:
+	var out: Array = (t.get("jobs", []) as Array).duplicate()
+
+	for id in t.get("staff", []):
+		var rec: Dictionary = town.staff.get(str(id), {}) if "staff" in town else {}
+
+		if rec.has("market"):
+			out.append(rec)
+
+	return out
 
 
 # M for one sale lot of item: W x market.mult, rounded up as a trader's shelf price.
@@ -261,7 +277,7 @@ static func close(town, t: Dictionary, job: Dictionary, rec: Dictionary) -> void
 		if got <= 0:
 			continue
 
-		if shelf >= 0.0 and shelf <= float(_c(town).get("spoil_h", 72.0)) and not rec.is_empty():
+		if not rec.is_empty() and ((shelf >= 0.0 and shelf <= float(_c(town).get("spoil_h", 72.0))) or not (_c(town).get("keep_unsold", ["farmer"]) as Array).has(str(rec.get("role", "")))):   # the hunter and the fisher keep no stock: all of it to the town
 			to_town += TownTrades.town_sell(town, t, rec, str(item), got)
 		else:
 			own[item] = int(own.get(item, 0)) + got
@@ -274,7 +290,7 @@ static func close(town, t: Dictionary, job: Dictionary, rec: Dictionary) -> void
 
 	if (m.get("field_spot", []) as Array).size() >= 2:
 		job["spot"] = m["field_spot"]   # back to his field work
-	else:
+	elif m.has("field_spot"):
 		job.erase("spot")
 
 	job.erase("market")
@@ -282,7 +298,7 @@ static func close(town, t: Dictionary, job: Dictionary, rec: Dictionary) -> void
 
 	if m.has("stocked"):
 		town._log(t, "%s closed the market stall: sold %d copper%s%s; purse %d copper" % [str(rec.get("name", "the farmer")), till,
-			"; %d copper of fresh food to the town" % to_town if to_town > 0 else "", "; %s back to his store" % ", ".join(back) if not back.is_empty() else "",
+			"; %d copper of food to the town" % to_town if to_town > 0 else "", "; %s back to his store" % ", ".join(back) if not back.is_empty() else "",
 			int(rec.get("purse", 0))])
 
 
@@ -350,8 +366,8 @@ static func _inn_stall(town, t: Dictionary, lack: Dictionary) -> Array:
 	if lack.is_empty():
 		return []
 
-	for job in t.get("jobs", []):
-		var m: Dictionary = job.get("market", {})
+	for holder in _holders(town, t):
+		var m: Dictionary = holder.get("market", {})
 
 		if not m.has("stocked"):
 			continue
@@ -427,3 +443,103 @@ static func _inn_drop(town, t: Dictionary, rec: Dictionary, b: Dictionary) -> vo
 
 	rec.erase("market_buy")
 	town._dirty = true
+
+
+
+# --- Own account (food plan 3.8; Dave 29 Dec 2026 19:45Z: "hunters fishers and farmers all work for themselves") ---
+
+# True for a role that works on its own account (market.own_roles: the hunter and the fisher; the farmer always has).
+static func own_role(town, rec: Dictionary) -> bool:
+	return (_c(town).get("own_roles", []) as Array).has(str(rec.get("role", "")))
+
+
+# His own account from now: no wage (an older save's hire wage goes), no piece pay; meals and the inn from his purse (a trade, TownTrades).
+static func own_account(town, rec: Dictionary) -> void:
+	if own_role(town, rec) and (int(rec.get("wage_copper", 0)) != 0 or float(rec.get("earned", 0.0)) != 0.0):
+		rec["wage_copper"] = 0
+		rec.erase("earned")
+		town._dirty = true
+
+
+# His catch at the yard (the hunter's pack, the fisher's basket): {item: n}. Food the town needs it buys at W now (TownTrades.town_wants);
+# the rest of the food he keeps for his market stall (rec.own) once the town has a built stall; everything else, and all of it with no
+# stall, he sells to the town on its terms (TownTrades.town_sell: W for the need, trades.surplus_share over it). Not own account: onto the
+# yard's goods piles as before. -> copper paid.
+static func drop_catch(town, t: Dictionary, rec: Dictionary, goods: Dictionary) -> int:
+	var paid: int = 0
+	var own: Dictionary = rec.get("own", {})
+	var stall: bool = not stalls(town, t).is_empty() and not _c(town).is_empty()
+
+	for item in goods:
+		var n: int = int(goods[item])
+
+		if n <= 0:
+			continue
+
+		if not own_role(town, rec):
+			town._yard_goods(t, str(town.items.town_item_number(str(item))), n)
+			continue
+
+		if stall and TownFood.kcal_of(town, str(item)) > 0:
+			var full: int = TownTrades.town_wants(town, t, str(item), n)
+			paid += TownTrades.town_sell(town, t, rec, str(item), full)
+			own[item] = int(own.get(item, 0)) + n - full
+		else:
+			paid += TownTrades.town_sell(town, t, rec, str(item), n)
+
+	if not own.is_empty():
+		rec["own"] = own
+
+	return paid
+
+
+# The own-account producer's market morning (the hunter, the fisher: their plan, not an order). `ready`: not in the middle of a round.
+# Once a work day while the market is open, with his own food worth min_w and a free built stall: he walks to it, stocks it at M and stands
+# at it till close; then close() (all unsold food to the town). {} when not at the market.
+static func stall_plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary, ready: bool) -> Dictionary:
+	if town.items == null or _c(town).is_empty() or not own_role(town, rec):
+		return {}
+
+	var now: float = town._now()
+	var day: int = town._day(now)
+	var m: Dictionary = rec.get("market", {})
+
+	if m.is_empty():
+		if not ready or not open_at(town, now) or int(rec.get("market_day", -1)) == day or not TownWeek.work_day(town, now, t, rec):
+			return {}
+
+		rec["market_day"] = day
+		var goods: Dictionary = sale_goods(town, rec.get("own", {}), 0, 0)
+		var worth: float = 0.0
+
+		for item in goods:
+			worth += TownTrades._value(town, str(item)) * float(goods[item])
+
+		var row: Array = free_stall(town, t) if worth >= float(_c(town).get("min_w", 10)) else []
+		town._dirty = true
+
+		if row.is_empty():
+			return {}
+
+		m = {"stall": int(row[1]), "w": str(row[0]), "goods": goods, "day": day}
+		rec["market"] = m
+
+	if int(m.get("day", -1)) != day or not open_at(town, now):
+		close(town, t, rec, rec)
+		return {}
+
+	var sp: Array = t.get(str(m["w"]), {}).get("spot", [])
+
+	if sp.size() < 2:
+		close(town, t, rec, rec)   # the stall is gone
+		return {}
+
+	var at: Vector3 = town._v3(Vector2(float(sp[0]), float(sp[1])))
+
+	if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > float(town.cfg.get("tools", {}).get("store_reach_m", 3.0)) - 0.5:
+		return {"goal": town._via_road(rec, npc, at), "mps": 1.6}
+
+	if not m.has("stocked"):
+		_stock(town, t, rec, rec)
+
+	return {"face": at, "work": false}

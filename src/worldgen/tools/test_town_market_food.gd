@@ -21,7 +21,7 @@ func check(ok: bool, what: String) -> void:
 
 
 class FakeTable:
-	const ROWS := {"turnip": {"value": 2, "sell_lot": 1}, "lettuce": {"value": 1, "sell_lot": 1}, "raw_meat": {"value": 3, "sell_lot": 1}}
+	const ROWS := {"turnip": {"value": 2, "sell_lot": 1}, "lettuce": {"value": 1, "sell_lot": 1}, "raw_meat": {"value": 3, "sell_lot": 1}, "rabbit_hide": {"value": 6, "sell_lot": 1}}
 
 	func entry(id: String) -> Dictionary:
 		return ROWS.get(id, {})
@@ -52,7 +52,7 @@ class FakeItems:
 		return {"turnip": 0.2, "lettuce": 0.3, "raw_meat": 0.5}.get(item, 1.0)
 
 	func town_item_number(item: String) -> int:
-		return {"turnip": 1, "lettuce": 2, "raw_meat": 3}.get(item, 0)
+		return {"turnip": 1, "lettuce": 2, "raw_meat": 3, "rabbit_hide": 4}.get(item, 0)
 
 	func _season_of(_at: Vector3) -> String:
 		return season
@@ -90,8 +90,14 @@ class FakeTown:
 	func _trade_stations() -> Array:
 		return (cfg["works"] as Dictionary).keys().filter(func(w): return (cfg["works"][w] as Dictionary).has("station"))
 
+	var larder: Array = []
+	var keep: int = 0
+
 	func _larder_foods() -> Array:
-		return []   # TownMoney.wants: not a larder food, so the town takes all of it at W
+		return larder   # TownMoney.wants: [] = not a larder food, so the town takes all of it at W
+
+	func _keep_ore(_t: Dictionary, _item: String) -> int:
+		return keep
 
 	func _yard_count(_t: Dictionary, _item: String) -> int:
 		return 0
@@ -184,6 +190,7 @@ func _init() -> void:
 	job["own"] = {"lettuce": 3}
 	check(not M.farm_busy(town, t, job, rec, 0) and not job.has("market"), "goods worth under min_w (3 copper): he stays at his field")
 	_test_inn(cfg)
+	_test_own(cfg)
 	print("test_town_market_food: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
 
@@ -236,3 +243,48 @@ func _test_inn(cfg: Dictionary) -> void:
 	t.erase("inn_wants")
 	groups = preload("res://src/stream/town_inn_wants.gd").rows(town, t).map(func(r): return str(r["item"]))
 	check(groups.has("raw_meat"), "no stall offered it: raw meat is on the list (%s)" % str(groups))
+
+
+# Own account (plan 3.8): the hunter's wage goes, the town buys what it needs at the yard, his food waits for a stall, all unsold food to the town.
+func _test_own(cfg: Dictionary) -> void:
+	var town := FakeTown.new()
+	town.cfg = cfg
+	check((cfg["market"]["own_roles"] as Array) == ["hunter", "fisher"] and not (cfg["pay"]["roles"] as Array).has("hunter") and float(cfg["hunt"]["catch_copper"]) == 0.0,
+		"town.json: the hunter and the fisher on their own account, no hunter wage pay or piece pay")
+	var hunter: Dictionary = {"id": "hunter_1", "name": "Cadoc", "role": "hunter", "wage_copper": 21, "earned": 3.0, "purse": 0}
+	M.own_account(town, hunter)
+	check(int(hunter["wage_copper"]) == 0 and not hunter.has("earned"), "an older save's hunter: his hire wage and piece pay go")
+	var t: Dictionary = {"id": "tt", "x": 0.0, "z": 0.0, "founded_s": 0.0, "yard": {}, "funds_copper": 1000, "staff": ["a", "b"], "works": [], "jobs": []}
+	town.larder = ["raw_meat"]
+	town.keep = 5
+	var paid: int = M.drop_catch(town, t, hunter, {"raw_meat": 10, "rabbit_hide": 2})
+	check(paid == 30 and int(town.yard.get("4", 0)) == 2 and int(town.yard.get("3", 0)) == 10 and not hunter.has("own"),
+		"no built stall: he sells the town all of it on its terms (raw meat: 5 needed at W and 5 at the surplus share 0.25 = 18; hide 12) (paid %d)" % paid)
+	t["works"] = ["market_stall_1"]
+	t["market_stall_1"] = {"state": "build", "id": 50, "at": [40.0, -20.0], "spot": [11.0, 5.0]}
+	town.items.stores[50] = {}
+	town.items._items[50] = {"struct": {"kind": "sales_stall"}}
+	town.yard = {}
+	paid = M.drop_catch(town, t, hunter, {"raw_meat": 10, "rabbit_hide": 2})
+	check(paid == 15 + 12 and int(town.yard.get("3", 0)) == 5 and int(hunter.get("own", {}).get("raw_meat", 0)) == 5,
+		"a stall stands: the town buys the 5 raw meat it needs at W and the hide; the other 5 wait for his stall (paid %d, own %s)" % [paid, str(hunter.get("own", {}))])
+	var farmer_like: Dictionary = {"id": "x", "role": "worker", "wage_copper": 21}
+	town.yard = {}
+	M.drop_catch(town, t, farmer_like, {"raw_meat": 3})
+	check(int(town.yard.get("3", 0)) == 3 and int(farmer_like["wage_copper"]) == 21, "not own account: onto the goods piles as before")
+	hunter["own"]["turnip"] = 20
+	town.clock = 101.0 * DAY + 7.5 * 3600.0
+	var npc: Dictionary = {"pos": Vector3(100.0, 0.0, 100.0)}
+	check(M.stall_plan(town, t, hunter, npc, false).is_empty() and not hunter.has("market"), "mid-round: no stall")
+	var p: Dictionary = M.stall_plan(town, t, hunter, npc, true)
+	check(p.get("goal", Vector3.ZERO) == Vector3(11.0, 0.0, 5.0) and hunter.has("market"), "between rounds at 7:30: he takes the stall and walks there (%s)" % str(p))
+	npc["pos"] = Vector3(11.0, 0.0, 5.5)
+	p = M.stall_plan(town, t, hunter, npc, true)
+	check(p.has("face") and int(town.items.stores[50].get("raw_meat", 0)) == 5 and int(town.items.stores[50].get("turnip", 0)) == 20 and (hunter.get("own", {}) as Dictionary).is_empty(),
+		"at the stall: his food goes in at M (%s)" % str(town.items.stores[50]))
+	town.items.stores[50]["turnip"] = 15
+	town.items._items[50]["struct"]["stall"]["till"] = 15
+	town.yard = {}
+	town.clock = 101.0 * DAY + 13.2 * 3600.0
+	check(M.stall_plan(town, t, hunter, npc, true).is_empty() and not hunter.has("market") and int(town.yard.get("1", 0)) == 15 and int(town.yard.get("3", 0)) == 5
+		and (hunter.get("own", {}) as Dictionary).values().all(func(n): return int(n) == 0), "13:00: the till to his purse; all unsold food (turnips too) to the town: he keeps no stock (yard %s)" % str(town.yard))
