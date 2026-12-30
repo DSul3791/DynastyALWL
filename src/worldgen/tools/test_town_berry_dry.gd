@@ -134,6 +134,17 @@ func _init() -> void:
 	npc["pos"] = Vector3(40.0, 0.0, 0.0)
 	D.plan(town, t, rec, npc)
 	check(int(town.yard["blueberries"]) == 18 and int(town.yard["dried_berries"]) == 4, "the berries back, no dried ones")
+	# A batch already drying is not given up (left over a night): the dried fruit comes home.
+	town.clock += 3600.0
+	D.plan(town, t, rec, npc)
+	npc["pos"] = Vector3(20.0, 0.0, 0.0)
+	D.plan(town, t, rec, npc)
+	town.clock += 14400.0
+	D.plan(town, t, rec, npc)
+	npc["pos"] = Vector3(40.0, 0.0, 0.0)
+	D.plan(town, t, rec, npc)
+	check(int(town.yard["blueberries"]) == 6 and int(town.yard["dried_berries"]) == 8 and not rec.has("dry"), "a batch at the rack 4 hours on: 4 more dried berries home")
+	town.yard["blueberries"] = 18
 
 	# 5. None in winter; none with the reserve at its target (no staff: target 0); none with no kcal surplus.
 	town.items.season = "winter"
@@ -145,7 +156,7 @@ func _init() -> void:
 	check(D.plan(town, t, rec, npc).is_empty(), "the reserve at its target: no drying")
 	t["staff"] = ["a", "b"]
 	town.clock += 3600.0
-	check(D.plan(town, t, rec, npc).is_empty() and int(town.yard["blueberries"]) == 18, "larder 30,000 + 80 + 1,040 under the keep 48,000: no drying")
+	check(D.plan(town, t, rec, npc).is_empty() and int(town.yard["blueberries"]) == 18, "larder 30,000 + 80 + 2,080 under the keep 48,000: no drying")
 
 	# 6. The product at its keep: no drying.
 	t["staff"] = ["a"]

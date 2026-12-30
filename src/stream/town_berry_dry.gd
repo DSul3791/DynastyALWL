@@ -55,7 +55,7 @@ static func plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dicti
 		if job.is_empty():
 			return {}
 
-	if str(job["state"]) != "home" and (rack(town, t) == Vector3.INF or town._now() >= float(job.get("from", town._now())) + float(_c(town).get("job_most_s", 14400.0))):
+	if str(job["state"]) != "home" and (rack(town, t) == Vector3.INF or (not job.has("until") and town._now() >= float(job.get("from", town._now())) + float(_c(town).get("job_most_s", 14400.0)))):   # the limit only before he starts at the rack: a batch drying overnight goes on
 		job["state"] = "home"   # the rack gone, or the job too long: he carries the fruit back
 		job["out"] = job["took"]
 		job.erase("until")
