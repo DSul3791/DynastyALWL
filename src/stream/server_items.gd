@@ -9087,6 +9087,48 @@ func crew_place_mark(kind: String, at: Vector3, yaw_deg: float) -> int:
 	return id
 
 
+# The loose goods on a town's drop-off square (town_deposit.gd; Dave 30 Dec 2026) dropped by `key` (a player's key, or a town id for the
+# goods it took): [[world id, item id, count]]. `inside` is (x, z) -> bool, the square; `at` and `r` bound the search.
+func crew_pad_goods(inside: Callable, at: Vector3, r: float, key: String) -> Array:
+	var out: Array = []
+
+	for id in _ids_near(at, r):
+		var it: Dictionary = _items.get(id, {})
+
+		if it.is_empty() or it.has("struct") or it.has("boulder") or str(it.get("by", "")) != key or not bool(inside.call(it["pos"].x, it["pos"].z)):
+			continue
+
+		out.append([int(id), table.id_of(int(it["number"])), int(it["count"])])
+
+	return out
+
+
+# The town takes n of a ground pile in place (a deposit): it becomes the town's (its "by" the town id, kept, never rots away). Part of a
+# pile is split off as a new pile at the same spot. Returns how many it took.
+func crew_flag(id: int, n: int, town_id: String) -> int:
+	var it: Dictionary = _items.get(id, {})
+
+	if it.is_empty() or n <= 0 or it.has("struct"):
+		return 0
+
+	if n < int(it["count"]):
+		it["count"] = int(it["count"]) - n
+		var part: Dictionary = it.duplicate(true)
+		part["count"] = n
+		part["by"] = town_id
+		part["left"] = 1.0e9
+		_items[_next_id] = part
+		_zone_add(_next_id)
+		_next_id += 1
+	else:
+		n = int(it["count"])
+		it["by"] = town_id
+		it["left"] = 1.0e9
+
+	_dirty = true
+	return n
+
+
 # A town's gate shut or opened by its guards (town_walls.gd), as E does (structures.json "toggle"), with no player pace. `shut` 1 shuts it,
 # 0 opens it, -1 only asks. Returns 1 shut, 0 open, -1 when there is no built gate or door with that id (gone, or still a blueprint site).
 func crew_gate(id: int, shut: int) -> int:
