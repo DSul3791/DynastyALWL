@@ -846,8 +846,8 @@ func _has_role(t: Dictionary, role: String) -> bool:
 # The town grows with its work (Dave 22 Dec 2026: "everything required to make the town run itself and grow"; thread picks, open to Dave): at
 # the wage pay Tom counts, for each role in growth.roles, the claimable orders (not growth.skip_kinds; the pay comes before the shift's claims,
 # so none is held then). When they were at least growth.backlog more than the role's hands on two pay days in a row, a bed is free (_beds_free)
-# and the funds hold growth.hire_days days of wages with the new one, he hires one more of that role (its last staff row, a new name). One hire
-# a day at most. No miner while the miners build (the wagon, not the hands, holds the digs back).
+# and the funds hold growth.hire_days days of wages with the new one, he hires one more of that role (its last staff row, a new name). At most
+# growth.hires_a_day hires a pay day. No miner while the miners build (the wagon, not the hands, holds the digs back).
 func _grow_staff(t: Dictionary) -> void:
 	var gc: Dictionary = cfg.get("growth", {})
 

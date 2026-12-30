@@ -1295,7 +1295,7 @@ func _test_dev_mine_next() -> void:
 		"the nearest deposit is by water: the test mine takes the next one (%s)" % str(t["log"].slice(-3)))
 
 
-# The town grows with its work (Dave 22 Dec 2026): two pay days with growth.backlog free worker orders, a free bed and the funds: one more worker.
+# The town grows with its work (Dave 22 Dec 2026): two pay days with growth.backlog free worker orders, a free bed and the funds: up to growth.hires_a_day more workers.
 func _test_staff_growth() -> void:
 	var town = _make()[0]
 	town.cfg["growth"]["backlog"] = 3
@@ -7371,6 +7371,16 @@ func _test_build_crews() -> void:
 	check(int(town.cfg["build_crews"].get("own_seat", {}).get("blacksmithy", 0)) == 1 and bool(mseat_bs.get("crew_now", false)) and int(mseat_bs.get("crew_n", 0)) == 1
 		and mseat_soft.filter(func(j): return bool(j.get("budget_hold", false))).size() == 1,
 		"Mountain Rd open, 2 spare hands: the Improved smithy keeps one before the softwood crew; one softwood order waits (%s, %s)" % [str(mseat_bs), str(mseat_soft)])
+	var mb_bench: Dictionary = {"id": "mb_carpenter_bench_build", "kind": "build", "works": "carpenter_bench", "prio": 470, "state": "open", "after": [], "workers": []}
+	var mb_bs: Dictionary = {"id": "mb_blacksmithy_build", "kind": "build", "works": "blacksmithy", "prio": 477, "state": "open", "after": [], "workers": []}
+	var mb: Dictionary = {"id": "mb", "jobs": [{"id": "mb_mountain_1", "kind": "road", "lanes": [-1.0, 1.0], "state": "open", "after": [], "workers": []}, mb_bench, mb_bs], "log": [], "staff": [], "sea_go": true}
+
+	for k in int(town.cfg["build_crews"]["road_min"]) + 1:
+		town.staff["mb_w%d" % k] = {"id": "mb_w%d" % k, "town": "mb", "role": "worker"}
+		mb["staff"].append("mb_w%d" % k)
+
+	TownScript.BuildOrder.pick_crews(town, mb)
+	check(int(mb_bs.get("crew_n", 0)) == 1 and not mb_bench.has("crew_now"), "1 spare hand, the bench's order first on the board: the Improved smithy's seat still comes first (its iron bands go into the wheels) (%s, %s)" % [str(mb_bs), str(mb_bench)])
 	var m2pad: Dictionary = {"id": "m2_blacksmith_lot0", "kind": "lot", "pad_of": "blacksmith", "state": "open", "after": [], "workers": []}
 	var m2saw: Dictionary = {"id": "m2_sawmill", "kind": "build", "prio": 438, "state": "open", "after": [], "workers": []}
 	var m2hall: Dictionary = {"id": "m2_town_hall_lot0", "kind": "lot", "i": 40, "prio": 425, "state": "open", "after": [], "workers": []}

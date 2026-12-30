@@ -306,7 +306,11 @@ static func pick_crews(town, t: Dictionary) -> void:
 
 	var seats: Dictionary = {}   # job id -> hands held for it before the softwood crew (build_crews.own_seat; coordinator 28 Dec 2026: the Improved smithy's iron bands for the handcart and wagon)
 
-	for j in own:
+	var seat_order: Array = (bc.get("own_seat", {}) as Dictionary).keys()   # the Improved smithy's seat before the bench's (its iron bands go into the bench's wheels; review)
+	var by_seat: Array = own.duplicate()
+	by_seat.sort_custom(func(a, b): return seat_order.find(works_of(t, a)) < seat_order.find(works_of(t, b)))
+
+	for j in by_seat:
 		var seat: int = mini(int(bc.get("own_seat", {}).get(works_of(t, j), 0)), spare) if spare < 999 else 0
 
 		if seat > 0:
