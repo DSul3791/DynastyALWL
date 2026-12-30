@@ -101,4 +101,5 @@ static func lines(town, t: Dictionary) -> Array:
 		if not short(town, t, rec):
 			ready += 1
 
-	return [] if all == 0 else ["Ready for winter: %d of %d people have their winter savings." % [ready, all]]
+	var out: Array = [] if all == 0 else ["Ready for winter: %d of %d people have their winter savings." % [ready, all]]
+	return out + load("res://src/stream/town_home_wood.gd").lines(town, t)   # W2: woodpiles, cold houses (loaded: town_home_wood preloads this file)
