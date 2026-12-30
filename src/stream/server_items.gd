@@ -11759,7 +11759,7 @@ func _tick_index() -> Dictionary:
 		if _expire_wide and not _tick_index_kept.is_empty() and int(_tick_index_kept["upto"]) <= _next_id:
 			_tick_sort_new()   # the ids made since are given back their buckets' owed time first (wide turns), as on any tick
 
-		_tick_index_kept = {"fires": [], "lit": [], "pots": [], "warm": [], "ageing": _ageing_buckets(), "upto": _next_id, "ticks": 0}
+		_tick_index_kept = {"fires": [], "lit": [], "pots": [], "warm": [], "wood": [], "spoil": [], "ageing": _ageing_buckets(), "upto": _next_id, "ticks": 0}
 
 		for id in _items:
 			_sort_into(_tick_index_kept, id)
@@ -11815,6 +11815,19 @@ func _sort_into(index: Dictionary, id) -> void:
 
 	if not it.has("scatter") and (it.has("fire") or float(it["left"]) <= 1.0e8):
 		index["ageing"][int(id) % EXPIRE_BUCKETS][id] = true
+
+	# wood and spoil (scan thread, 29 Dec 2026, NEXT_COSTS.md ranks 5 and 7): the wet-wood and ground-spoil passes walked every record each 15 s.
+	# By the item number, which changes in place only on a structure (skipped by both) or to rotten food (no shelf life: it ages no more, so the next full sort drops it); an "inst" is set in
+	# place only by the spoil pass itself. A scatter heap taken in part loses "scatter" in place (_scatter_part_taken); heaps of
+	# count above 1 are only stones and leaves, never wood, so the wood list misses nothing. So the lists hold every item either pass would act on.
+	if not it.has("fire") and not it.has("struct") and not it.has("tree") and not it.has("boulder"):
+		var number: int = int(it["number"])
+
+		if not it.has("scatter") and table.wood_class(number) != "":
+			index["wood"].append(id)   # loose wood (_wood_slice); fires are on "fires"
+
+		if it.has("inst") or table.shelf_units(number) > 0:
+			index["spoil"].append(id)   # food, or a bag that may hold food (_spoil_ground_slice)
 
 
 func _ageing_buckets() -> Array:
@@ -12334,8 +12347,18 @@ func _wood_tick(spent: float) -> void:
 
 	_wood_job = {"units": units, "fire_x": maxi(int(round(float(cfg.get("fire_dry_x", 6.0)))), 1),
 		"rain_from": float(cfg.get("rain_from", 0.2)),   # rain where each piece lies (_rain_here): snow up a mountain wets no wood
-		"heat": heat, "rain": {}, "fire_box": {}, "ids": _items.keys(), "at": 0}
+		"heat": heat, "rain": {}, "fire_box": {}, "ids": _wood_ids(), "at": 0}
 	_wood_slice(float(cfg.get("budget_ms", 2.0)))
+
+
+# The ids the wet-wood pass looks at: every fire and every loose piece of wood (tick lists), or every id outside the tick (tests, the old walk).
+func _wood_ids() -> Array:
+	if _tick_ids.is_empty():
+		return _items.keys()
+
+	var ids: Array = _tick_list("fires")
+	ids.append_array(_tick_list("wood"))
+	return ids
 
 
 func _wood_slice(budget_ms: float) -> void:
@@ -29592,7 +29615,7 @@ func _spoil_tick(spent: float, slice: bool = false) -> void:
 				_cold_of_uid.erase(uid)   # chests taken away
 
 	_slow_mark("spoil-chests", 0)
-	_spoil_ground_ids = _items.keys()
+	_spoil_ground_ids = _tick_list("spoil")   # every id outside the tick (tests, the old walk), as _items.keys() was
 	_spoil_ground_at = 0
 	_spoil_ground_units = units_at
 	_spoil_ground_slice(ceili(float(_spoil_ground_ids.size()) * spent / SPOIL_GROUND_S) if slice else -1)
@@ -36509,11 +36532,15 @@ func _slow_tick(spent: float, t0: int, traps: bool = true) -> void:
 	_bog_holes_tick()
 	_slow_mark("crops-water", t0)
 	_lights_tick(spent)
+	_slow_mark("lights", t0)   # one mark "lights-dev" covered these five parts; split (scan thread, 29 Dec 2026, NEXT_COSTS.md rank 6: 50 -> 350 ms a minute as the town grew)
 	_smelters.tick_all(spent)
+	_slow_mark("smelters", t0)
 	_dev_pending_tick(spent)
+	_slow_mark("dev-pending", t0)
 	_camp_fire_tick()
+	_slow_mark("camp-fire", t0)
 	_tribe_props_tick()
-	_slow_mark("lights-dev", t0)
+	_slow_mark("tribe-props", t0)
 	_comfort_tick(spent)
 	_slow_mark("comfort", t0)
 	_goals_tick(false)   # the goals themselves: _goals_spread, every frame
