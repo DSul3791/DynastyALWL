@@ -313,7 +313,7 @@ static func year(town) -> int:
 
 # The farmer's winter market stock in kcal (food plan 3.7 part 3, F8c-1), in food.keep_seasons: last winter's market sales
 # (rec.ledger_extra.winter_sold[year - 1], TownMarketFood.close); none (his first winter, or a winter with no stall sales): food.stock_rations a day for each
-# food.stock_eaters of the town's people (staff and townsfolk) for winter_days. Out of the keep seasons 0.
+# food.stock_eaters of the town's people (staff and townsfolk), shared by its farmers, for winter_days. Out of the keep seasons 0.
 # shortcut: the year is the town's day over year_days (the town's latitude shifts its seasons, not its year).
 static func stock_kcal(town, t: Dictionary, rec: Dictionary) -> int:
 	var s: String = season(town, t)
@@ -326,8 +326,8 @@ static func stock_kcal(town, t: Dictionary, rec: Dictionary) -> int:
 	if sold > 0:
 		return sold
 
-	var heads: int = (t.get("staff", []) as Array).size() + (t.get("people", {}) as Dictionary).size()
-	return roundi(float(heads) / float(maxi(int(_c(town).get("stock_eaters", 5)), 1)) * float(_c(town).get("stock_rations", 1.0)) * float(ration_kcal(town)) * float(_c(town).get("winter_days", 91)))
+	var heads: float = float((t.get("staff", []) as Array).size() + (t.get("people", {}) as Dictionary).size()) / float(maxi(town._role_count(t, "farmer"), 1))   # the farmers share it (F8b-2)
+	return roundi(heads / float(maxi(int(_c(town).get("stock_eaters", 5)), 1)) * float(_c(town).get("stock_rations", 1.0)) * float(ration_kcal(town)) * float(_c(town).get("winter_days", 91)))
 
 
 # What the farmer keeps back from a sale (food plan 3.7): his household's winter and his winter market stock. At the market in winter the

@@ -87,6 +87,11 @@ class FakeTown:
 	func _day(at: float) -> int:
 		return floori(at / 86400.0)
 
+	var farmers: int = 1
+
+	func _role_count(_t: Dictionary, _role: String) -> int:
+		return farmers
+
 
 func check(ok: bool, what: String) -> void:
 	print(("ok   " if ok else "FAIL ") + what)
@@ -182,6 +187,9 @@ func _init() -> void:
 	# 6. The farmer's winter market stock (food plan 3.7 part 3, F8c-1).
 	town.clock = 400.0 * 86400.0   # day 400: year 1
 	check(TownFood.stock_kcal(town, t, town.staff["f1"]) == 65520, "his first winter: 1 ration a day for each 5 of the town's 3 people, 91 days (0.6 x 1,200 x 91)")
+	town.farmers = 2
+	check(TownFood.stock_kcal(town, t, town.staff["f1"]) == 32760, "two farmers share the first-winter stock: half each (F8b-2)")
+	town.farmers = 1
 	town.staff["f1"]["ledger_extra"] = {"winter_sold": {"0": 30000, "1": 5000}}
 	check(TownFood.stock_kcal(town, t, town.staff["f1"]) == 30000, "then last winter's market sales (year 0: 30,000 kcal), not this winter's")
 	check(TownFood.farmer_keep_kcal(town, t, town.staff["f1"], true) == 576000 and TownFood.farmer_keep_kcal(town, t, town.staff["f1"], false) == 576000,

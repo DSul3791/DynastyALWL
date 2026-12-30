@@ -272,6 +272,8 @@ func _farmstead(town, items, t: Dictionary, job: Dictionary) -> void:
 	season[0] = "autumn"
 	town._cellar_store(t)
 	check(town._cellar_count(t, "turnip") == 60, "autumn again: into the cellar")
+	t["root_cellar"]["id"] = cellar + 100000   # a server restart gives world ids again: the saved id names nothing now
+	check(town._cellar_count(t, "turnip") == 60 and int(t["root_cellar"]["id"]) == cellar, "after a restart: the cellar is found again where Pax laid it (%s)" % str(t["root_cellar"]))
 	items.report_position(2, items.crew_item_pos(cellar))   # in reach: only the town-store rule refuses him
 	check(items._chest_of(2, cellar) == null, "a player may not open the town's root cellar")
 	season[0] = "autumn"

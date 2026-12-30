@@ -6,8 +6,11 @@ extends RefCounted
 # - Once a day (TownTrades.ledger_day, after the wage pay):
 #   yellow: the reserve gives one eaters' day of food to the larder (TownReserve.release);
 #   red and black: the reserve gives what the larder lacks of yellow_days, and the temple pantry gives one eaters' day of larder food to the
-#   larder (the soup line at dinner: the town's table eats it); the notice says "Food is short." for the day (TownReserve.lines, t.food_short).
+#   larder (the soup line at dinner: the town's table eats it); the notice says "Food is short." for the day (TownReserve.lines, t.food_short)
+#   and the larder's days and level (t.food_days, t.food_level; food plan 3.15).
 #   A released reserve food is held back_days (TownReserve), so the keeper does not fill it again from the larder at once.
+# shortcut: no own "How is the town's food?" choice at Tom: the line rides his "What is the town working on?" notice; the admin report
+#   (said) has no goodwill in/out or market sales by producer.
 # - The same levels for any cause (winter, raids, a bad harvest). No NPC dies (R-CORE-NO-DEATH): a short meal is the old unfed day.
 # shortcut: at yellow Tom does not buy at the market first yet (the inn does, F4c); black does not share a day's intake between tables.
 # shortcut: the soup line is the pantry's food into the larder, not a bowl handed out at the temple.
@@ -15,6 +18,7 @@ extends RefCounted
 
 const TownFood := preload("res://src/stream/town_food.gd")
 const TownReserve := preload("res://src/stream/town_reserve.gd")
+const TownGoodwill := preload("res://src/stream/town_goodwill.gd")   # the pantry kcal (admin report)
 
 
 static func _c(town) -> Dictionary:
@@ -46,6 +50,17 @@ static func level(town, t: Dictionary) -> String:
 	return "green"
 
 
+# The admin town report's food part (food plan 3.15): the level, the larder's kcal and days, the reserve's kcal and fill, the pantry's kcal.
+static func said(town, t: Dictionary) -> String:
+	if _c(town).is_empty():
+		return ""
+
+	var target: int = TownReserve.target_kcal(town, t)
+	var res: int = TownReserve.kcal(town, t)
+	return " Food %s: larder %d kcal (%.1f days), reserve %d kcal (%d%%), pantry %d kcal." % [level(town, t), TownFood.larder_kcal(town, t), floorf(larder_days(town, t) * 10.0) / 10.0,
+		res, mini(floori(100.0 * float(res) / float(target)), 100) if target > 0 else 0, TownGoodwill.pantry_kcal(town, t)]
+
+
 # Once a day: the level, then the reserve and the soup line by it.
 static func day(town, t: Dictionary) -> void:
 	if _c(town).is_empty():
@@ -63,6 +78,7 @@ static func day(town, t: Dictionary) -> void:
 	t["food_short"] = lvl == "red" or lvl == "black"   # the notice's "Food is short." for the day, even once the help lifts the level
 	lvl = level(town, t)   # after the help
 	t["food_short"] = bool(t["food_short"]) or lvl == "red" or lvl == "black"
+	t["food_days"] = floorf(larder_days(town, t) * 10.0) / 10.0   # the notice's larder line (TownReserve.lines); down, so 9.96 days says 9.9, not a green-looking 10.0
 
 	if lvl != str(t.get("food_level", "green")):
 		town._log(t, "Food level: %s (%.1f days of food on the larder)" % [lvl, larder_days(town, t)])

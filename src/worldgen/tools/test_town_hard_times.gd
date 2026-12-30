@@ -89,13 +89,18 @@ func _init() -> void:
 
 	town.yard = {"flatbread": 10}
 	check(HT.level(town, t) == "red", "10 flatbread is 0.7 days: red")
-	check(not TownReserve.lines(town, t).has("Food is short."), "a yellow day: no Food is short. on the notice")
+	check(not TownReserve.lines(town, t).any(func(l): return str(l).begins_with("Food is short")), "a yellow day: no Food is short. on the notice")
 	HT.day(town, t)
 	check(int(town.yard.get("smoked_fish", 0)) == 80 and int(town.items.stores[80]["smoked_fish"]) == 11,
 		"red: the reserve refills the larder to 10 days: 80 smoked fish (55,800 kcal lacked) (%s)" % str(town.yard))
 	check(int(town.yard.get("flatbread", 0)) == 25 and (t["temple_pantry"]["lots"] as Array).size() == 1 and int(t["temple_pantry"]["lots"][0][1]) == 5,
 		"the soup line: 15 flatbread (a day, 6,000 kcal) from the temple pantry to the larder")
-	check(str(t["food_level"]) == "green" and TownReserve.lines(town, t).has("Food is short."), "after the help: green again; the notice keeps Food is short. for the day")
+	check(str(t["food_level"]) == "green" and str(TownReserve.lines(town, t)[0]).begins_with("Food is short"), "after the help: green again; the notice keeps Food is short. for the day")
+	check(TownReserve.lines(town, t).has("Food is short today. With the town's help the larder holds %.1f days of food." % float(t["food_days"])) and float(t["food_days"]) >= 10.0 and not TownReserve.lines(town, t).has("Food is short."),
+		"a helped short day: one line, the days after the help (%s)" % str(TownReserve.lines(town, t)))
+	var said_want: String = " Food green: larder %d kcal (%.1f days), reserve 7700 kcal (%d%%), pantry %d kcal." % [HT.TownFood.larder_kcal(town, t), float(t["food_days"]),
+		floori(770000.0 / float(TownReserve.target_kcal(town, t))), HT.TownGoodwill.pantry_kcal(town, t)]
+	check(HT.said(town, t) == said_want, "the admin report's food part: the reserve's 11 smoked fish are 7,700 kcal (%s)" % HT.said(town, t))
 	check(t["reserve"].get("back", {}).has("smoked_fish"), "the released food is held back_days: the keeper does not fill it again from the larder at once")
 
 	town.yard = {}
@@ -105,6 +110,9 @@ func _init() -> void:
 	HT.day(town, t)
 	check(int(town.yard.get("flatbread", 0)) == 5 and (t["temple_pantry"]["lots"] as Array).size() == 1 and str(t["temple_pantry"]["lots"][0][0]) == "raw_meat",
 		"black: the soup line gives the pantry's last 5 flatbread; the raw meat (not a larder food) stays (%s)" % str(t["temple_pantry"]["lots"]))
-	check(str(t["food_level"]) == "red" and TownReserve.lines(town, t).has("Food is short."), "then red (5 flatbread is 0.35 days): logged; Food is short.")
+	check(str(t["food_level"]) == "red" and str(TownReserve.lines(town, t)[0]).begins_with("Food is short"), "then red (5 flatbread is 0.35 days): logged; Food is short.")
+	town.yard = {}
+	HT.day(town, t)
+	check(TownReserve.lines(town, t) == ["Food is short.", "The larder holds 0.0 days of food (none left)."], "no help left: short, and the larder's days as they are (%s)" % str(TownReserve.lines(town, t)))
 	print("test_town_hard_times: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
