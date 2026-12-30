@@ -72,6 +72,9 @@ class FakeTown:
 	func _role_count(t: Dictionary, role: String) -> int:
 		return (t["staff"] as Array).filter(func(id): return str(staff.get(str(id), {}).get("role", "")) == role).size()
 
+	func _put_down(_t: Dictionary, job: Dictionary, id: String, _why: String) -> void:
+		job["workers"].erase(id)
+
 	func _log(_t: Dictionary, text: String) -> void:
 		logs.append(text)
 
@@ -145,5 +148,9 @@ func _init() -> void:
 	check((f1.get("more", []) as Array).size() == 1 and str(t["jobs"].back()["id"]) == "tt_farm_lot200" and int(town.staff["f2"]["ledger_extra"]["lease_left"]) == 600
 		and int(town.staff["f"]["ledger_extra"]["lease_left"]) == 500, "its farmer hired: field 2 of the second farm (lot tt_farm_lot200), its land onto his lease, not the first farmer's (%s)" % str(f1.get("more", [])))
 	check(TownFarmer._farm_centres(town, t, 1).size() == 2 and TownFarmer._farm_centres(town, t, 0).size() == 6, "each farm's blocks are its own: 2 on the second (lot not done), 6 on the first")
+	var farm1: Dictionary = {"id": "tt_farm1", "kind": "farm", "farm": 1, "workers": ["f"]}
+	check(TownFarmer.other_farm(town, t, town.staff["f"], farm1) and (farm1["workers"] as Array).is_empty(), "the first farmer does not work the second farm: he puts it down")
+	check(not TownFarmer.other_farm(town, t, town.staff["f2"], farm1) and not TownFarmer.other_farm(town, t, town.staff["f"], {"kind": "farm", "farm": 0, "workers": []}),
+		"each farmer takes his own farm (hire order)")
 	print("test_town_farm_more: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)

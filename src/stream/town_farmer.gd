@@ -39,14 +39,12 @@ static func _farm_tick(town, t: Dictionary) -> void:
 	if farms.is_empty() or TownFarmMore.wants_farm(town, t):   # the first farm, or the next farmer's (F8b-2)
 		var seek: Dictionary = t.get("farm_seek", {})
 
-		if town._day(town._now()) < int(seek.get("retry_day", 0)):
-			return
+		if town._day(town._now()) >= int(seek.get("retry_day", 0)):   # a failed seek waits retry_days; the farms' own work goes on (review F8b-2 #1)
+			seek["tick"] = int(seek.get("tick", 0)) + 1
+			t["farm_seek"] = seek
 
-		seek["tick"] = int(seek.get("tick", 0)) + 1
-		t["farm_seek"] = seek
-
-		if posmod(int(seek["tick"]), maxi(int(fc.get("seek_every_ticks", 3)), 1)) == 0:
-			_seek_farm(town, t, fc)
+			if posmod(int(seek["tick"]), maxi(int(fc.get("seek_every_ticks", 3)), 1)) == 0:
+				_seek_farm(town, t, fc)
 
 		if farms.is_empty():
 			return
@@ -153,6 +151,11 @@ static func _farm_spot_refusal(town, t: Dictionary, fc: Dictionary, rect: Dictio
 		if str(job.get("kind", "")) == "lot" and job.has("rect") and mine.intersects(town._lot_box(job["rect"])):
 			return "lot"
 
+	var dug: String = TownFarmMore.pit_or_drop(t, mine)   # a pit or drop-off site (review F8b-2 #3)
+
+	if dug != "":
+		return dug
+
 	for l in t.get("lots", []):
 		if mine.intersects(town._lot_box(l["rect"])):
 			return "house lot"
@@ -203,7 +206,30 @@ static func _start_farmer(town, t: Dictionary, fc: Dictionary, k: int = 0) -> vo
 		town.roster_changed.call()
 
 	town._dirty = true
-	town._log(t, "%s brought his start seed (%s) for %d copper from the funds; his lease is %d copper" % [str(rec["name"]), ", ".join(bag.keys().map(func(k): return "%d %s" % [int(bag[k]), str(k)])), cost, price])
+	town._log(t, "%s brought his start seed (%s) for %d copper from the funds; his lease is %d copper" % [str(rec["name"]), ", ".join(bag.keys().map(func(s): return "%d %s" % [int(bag[s]), str(s)])), cost, price])
+
+
+# From ServerTown._take_order for a farm order: true when it is another farmer's farm (F8b-2: farm k is the k-th farmer's, hire order),
+# so his sales, seed and lease stay his own. He puts it down if he holds it. One farm (or a farmer not on the staff: tests): false.
+static func other_farm(town, t: Dictionary, rec: Dictionary, job: Dictionary) -> bool:
+	if (t.get("farms", []) as Array).size() < 2 or str(rec.get("role", "")) != "farmer":
+		return false
+
+	var n: int = 0
+	var me: int = -1   # his place among the staff farmers (hire order)
+
+	for id in t.get("staff", []):
+		if str(town.staff.get(str(id), {}).get("role", "")) == "farmer":
+			me = n if str(id) == str(rec.get("id", "")) else me
+			n += 1
+
+	if me < 0 or me == int(job.get("farm", 0)):
+		return false   # his own farm (a farm whose farmer is not hired yet is not his either)
+
+	if (job.get("workers", []) as Array).has(str(rec["id"])):
+		town._put_down(t, job, str(rec["id"]), "not his farm")
+
+	return true
 
 
 static func _farm_job(_town, t: Dictionary, k: int) -> Dictionary:
@@ -757,11 +783,7 @@ static func _farmstead_tick(town, t: Dictionary, fc: Dictionary) -> void:
 static func _farmstead_lease(town, t: Dictionary, sc: Dictionary) -> void:
 	var f: Dictionary = t["farms"][0]
 	var leased: Array = f.get("leased", [])
-	var rec: Dictionary = _farm_holder(town, _farm_job(town, t, 0)) if not _farm_job(town, t, 0).is_empty() else {}
-
-	for id in t["staff"]:
-		if rec.is_empty() and str(town.staff.get(str(id), {}).get("role", "")) == "farmer":
-			rec = town.staff[str(id)]
+	var rec: Dictionary = TownFarmMore.farmer_of(town, t, 0)   # the first farmer hired (F8b-2: never the second farmer)
 
 	for w in ["farmhouse", "barn", "farm_fence", "root_cellar"]:
 		if leased.has(w) or not (t.get("works", []) as Array).has(w) or rec.is_empty():
@@ -965,13 +987,13 @@ static func _cellar_kcal(town, t: Dictionary) -> int:
 	return n
 
 
-# How many of item are in the farm's root cellar now (0 before it stands).
 # The root cellar's kcal for a farm order: only the first farm has the farmstead (F8b-2 shortcut: the second farm has no farmhouse,
 # fence, cellar or barn; its farmer keeps his winter store in job.own).
 static func _cellar_of(town, t: Dictionary, job: Dictionary) -> int:
 	return _cellar_kcal(town, t) if int(job.get("farm", 0)) == 0 else 0
 
 
+# How many of item are in the farm's root cellar now (0 before it stands).
 static func _cellar_count(town, t: Dictionary, item: String) -> int:
 	if not (t.get("works", []) as Array).has("root_cellar") or not t.has("root_cellar"):
 		return 0

@@ -167,17 +167,10 @@ static func _refusal(town, t: Dictionary, rect: Dictionary) -> String:
 	if t.has("yard") and mine.intersects(town._lot_box(t["yard"])):
 		return "yard"
 
-	for pit in t.get("pits", []):   # an ore or dig pit (as server_town._lot_taken)
-		var b: Array = pit["box"]
+	var dug: String = pit_or_drop(t, mine)
 
-		if mine.intersects(Rect2(float(b[0]), float(b[2]), float(b[1]) - float(b[0]), float(b[3]) - float(b[2]))):
-			return "pit"
-
-	for d in t.get("drops", []):   # a drop-off site
-		var r: float = float(d.get("r", 10.0))
-
-		if mine.intersects(Rect2(float(d["x"]) - r, float(d["z"]) - r, r * 2.0, r * 2.0)):
-			return "drop"
+	if dug != "":
+		return dug
 
 	var c: Vector2 = Vector2(float(rect["x"]), float(rect["z"]))
 
@@ -192,7 +185,7 @@ static func _refusal(town, t: Dictionary, rect: Dictionary) -> String:
 	return town._wet_or_built(t, rect)
 
 
-# Pax lays farm k's extra field: its lot (the farm's prio), and its land onto its farmer's lease (the order's holder, else the k-th farmer).
+# Pax lays farm k's extra field: its lot (the farm's prio), and its land onto its farmer's lease (farmer_of).
 static func _lay(town, t: Dictionary, k: int, rect: Dictionary) -> void:
 	var fc: Dictionary = town.cfg.get("farm", {})
 	var f: Dictionary = t["farms"][k]
@@ -217,14 +210,8 @@ static func _lay(town, t: Dictionary, k: int, rect: Dictionary) -> void:
 		ceili(float(TownHardTimes.eaters_kcal(town, t)) / float(maxi(TownFood.day_kcal(town), 1))), land])
 
 
-# Farm k's farmer: the holder of its order (farm<k>), else the k-th farmer on the staff (hire order).
+# Farm k's farmer: the k-th farmer on the staff (hire order; farm k's farmer is hired k-th, TownFarmer._farm_tick).
 static func farmer_of(town, t: Dictionary, k: int) -> Dictionary:
-	for job in t.get("jobs", []):
-		if str(job.get("id", "")) == "%s_farm%d" % [t["id"], k]:
-			for id in job.get("workers", []):
-				if str(town.staff.get(str(id), {}).get("role", "")) == "farmer":
-					return town.staff[str(id)]
-
 	var n: int = 0
 
 	for id in t.get("staff", []):
@@ -235,3 +222,20 @@ static func farmer_of(town, t: Dictionary, k: int) -> Dictionary:
 			n += 1
 
 	return {}
+
+
+# "pit" or "drop" when box meets an ore or dig pit or a drop-off site (as server_town._lot_taken), else "".
+static func pit_or_drop(t: Dictionary, box: Rect2) -> String:
+	for pit in t.get("pits", []):
+		var b: Array = pit["box"]
+
+		if box.intersects(Rect2(float(b[0]), float(b[2]), float(b[1]) - float(b[0]), float(b[3]) - float(b[2]))):
+			return "pit"
+
+	for d in t.get("drops", []):
+		var r: float = float(d.get("r", 10.0))
+
+		if box.intersects(Rect2(float(d["x"]) - r, float(d["z"]) - r, r * 2.0, r * 2.0)):
+			return "drop"
+
+	return ""

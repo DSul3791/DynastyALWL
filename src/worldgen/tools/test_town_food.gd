@@ -87,6 +87,9 @@ class FakeTown:
 	func _day(at: float) -> int:
 		return floori(at / 86400.0)
 
+	func _role_count(_t: Dictionary, _role: String) -> int:
+		return 1
+
 
 func check(ok: bool, what: String) -> void:
 	print(("ok   " if ok else "FAIL ") + what)
