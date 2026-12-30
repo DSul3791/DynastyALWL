@@ -70,7 +70,7 @@ static func _fire_built(t: Dictionary, key: String) -> bool:
 	return not pairs.is_empty() and str(t.get(str(pairs[0].get("works", "")), {}).get("state", "")) == "built"
 
 
-# Tom's daily look (ServerTown, with the temple keeper's hire): a camp that needs a cook, and the funds for hire_days of his wage.
+# Tom's hire look (ServerTown, beside the temple keeper's hire; each plan tick): a camp that needs a cook, and the funds for hire_days of his wage.
 static func hire(town, t: Dictionary) -> void:
 	if _c(town).is_empty():
 		return
@@ -230,7 +230,7 @@ static func _roast(town, t: Dictionary, rec: Dictionary, npc: Dictionary, camp: 
 	return {"face": town._v3(fire), "work": true}
 
 
-# The yard's raw meat or fish pile with the most kcal: [item, pile id, "yard", spot]; else the larder source (TownFrontCamp._food_source).
+# The yard's pile of food that cooks (cooking.json cooks_into) with the most kcal: [item, pile id, "yard", spot]; else the larder source (TownFrontCamp._food_source).
 static func _source(town, t: Dictionary, rec: Dictionary) -> Array:
 	var y: Dictionary = t.get("yard", {})
 	var best: Array = []
