@@ -11382,6 +11382,7 @@ func _lay_fire(peer: int, number: int, spot: Vector3) -> void:
 	_fire_apply_store(laid_fire, _fire_store(laid_fire))
 	_next_id += 1
 	_dirty = true
+	_save_now(_next_id - 1)   # a finished campfire site is erased for this fire: both in the same save, or a hard stop loses the campfire
 	_goal_event(peer, "placed", "campfire")   # the fire hint and goals count a laid fire
 
 
@@ -21948,6 +21949,7 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 		return
 
 	it["struct"]["born"] = _now_game_s()
+	_save_now(id)   # the repaired piece in the same save as the piles and pack its materials came from
 
 	if it["struct"].has("raft"):
 		it["struct"]["raft"].erase("dmg")   # the hammer mends the hits too
@@ -22006,6 +22008,7 @@ func _upgrade_coop(peer: int, inv, id: int, hammer: int) -> void:
 	_free_trapped(it["pos"])   # anyone now inside the bigger coop steps out (the doors' rule)
 	coops.settle(id)   # birds that waited in the store and now have room count as already there: no one's taming starts again
 	_dirty = true
+	_save_now(id)   # the bigger coop in the same save as the piles and pack its materials came from
 	_say(peer, "Your coop is now the %s. It holds %d birds." % [next_name, int(coops.pen(next)["room"])])
 	_goal_event(peer, "placed", next)   # counts as building that tier
 
@@ -22041,12 +22044,7 @@ func _ground_take(number: int, want: int, at: Vector3, radius: float) -> int:
 
 		var g: Dictionary = _items[gid]
 		var took: int = mini(int(g["count"]), want - taken)
-
-		if took >= int(g["count"]):
-			_items.erase(gid)
-		else:
-			g["count"] = int(g["count"]) - took
-
+		_take_from(gid, took)   # as a pickup: a natural scatter pile is marked taken, so its cell never lays it full again (review 30 Dec 2026: the goods came twice)
 		_save_now(gid)   # a world-item take: the next save writes this area with the pack or site that gained the goods (a hard stop must not give them twice)
 		taken += took
 

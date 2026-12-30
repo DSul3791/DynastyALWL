@@ -61,6 +61,14 @@ func _init() -> void:
 
 	check(left_in.size() == 1, "one pile taken whole, one in part (%d left)" % left_in.size())
 
+	# A natural scatter heap taken whole is marked taken, so its cell never lays it again (the goods would come twice).
+	var heap_at := Vector3(340.0, 10.0, 340.0)
+	var heap: int = items._next_id
+	items._items[heap] = {"number": stone, "count": 3, "pos": heap_at, "left": 1.0e9, "wear": 0, "scatter": 987654321}
+	items._next_id += 1
+	took = items._ground_take(stone, 3, heap_at, 1.0)
+	check(took == 3 and not items._items.has(heap) and items._taken.has(987654321), "a scatter heap taken whole is marked taken (took %d)" % took)
+
 	for file in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(dir + "/" + file)
 
