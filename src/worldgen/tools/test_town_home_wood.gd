@@ -66,6 +66,18 @@ class FakeItems:
 		return 1
 
 
+class FakeTrade:
+	var stock: Dictionary = {"saw": [["hob", "copper_saw", 30, 200.0]], "axe": [["hob", "copper_axe", 20, 200.0]]}
+	var sold: Array = []
+
+	func town_tool_offers(cls: String) -> Array:
+		return (stock.get(cls, []) as Array).duplicate(true)
+
+	func town_buy(vendor: String, item: String, price: int) -> bool:
+		sold.append([vendor, item, price])
+		return true
+
+
 class FakeFamily:
 	var town
 
@@ -97,6 +109,7 @@ class FakeTown:
 	var yard: Dictionary = {}
 	var tools: Dictionary = {"saw": 1, "axe": 1}
 	var evening_seats: Dictionary = {}
+	var trade := FakeTrade.new()
 	@warning_ignore("unused_private_class_variable")
 	var _dirty: bool = false
 
@@ -120,6 +133,12 @@ class FakeTown:
 
 	func _on_output(_rec: Dictionary) -> bool:
 		return true
+
+	func _stall_of(npc_id: String) -> Vector3:
+		return Vector3(-50.0, 0.0, 0.0) if npc_id == "hob" else Vector3.INF
+
+	func _buy_reserve(_t: Dictionary) -> int:
+		return 100
 
 	func _yard_count(_t: Dictionary, item: String) -> int:
 		return int(yard.get(item, 0))
@@ -183,23 +202,53 @@ func _init() -> void:
 		"homes": {"house_1": {"ids": ["w1", "kid"], "owed": 0}}, "house_1": {"state": "built", "anchor": [0.0, 0.0, 0.0]}}
 	town.items.piles[8] = 9   # a softwood pile first in pile_order: never taken for a woodpile
 	var npc: Dictionary = {"pos": Vector3(0.0, 0.0, 0.0)}
-	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and HW.take(town, t, "house_1", 1) == 0 and HW.keep_logs(town, t) == 0 and HW.home_tools(town, t, rec).is_empty(),
-		"off by default (no home_wood block): no step, no woodpile use, no log keep, no home tools")
+	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and HW.take(town, t, "house_1", 1) == 0 and HW.keep_logs(town, t) == 0 and HW.sale_order(town, t) == ["90", "100"],
+		"off by default (no home_wood block): no step, no woodpile use, no log keep, the full log sale order")
 
 	cfg["home_wood"] = {"on": true, "burn_a_day": 0.5, "cook_a_day": 0.5, "gives": 24, "split_s": 900.0, "trip_hours": [9.0, 16.0], "fire_until_h": 22.0, "tools": ["saw", "axe"]}
 	var wd: int = int(cfg["food"]["winter_days"])
 	var need: int = wd
 	check(HW.need(town, t) == need, "the woodpile need: %d winter days x (0.5 burn + 0.5 cook) = %d firewood" % [wd, HW.need(town, t)])
 	check(HW.keep_logs(town, t) == 4, "Tom keeps ceil(91 / 24) = 4 logs for the house (%d)" % HW.keep_logs(town, t))
-	check(HW.home_tools(town, t, rec) == ["saw", "axe"], "a householder keeps a saw and an axe (ServerTown._check_tools by patch)")
+	check(HW.sale_order(town, t) == ["90"], "while the house wants logs, Tom's log sale leaves the hardwood piles (%s)" % str(HW.sale_order(town, t)))
 
 	# A work day: no trip. His day off at 10:00: the trip.
 	town.work = true
 	check(HW.plan(town, t, rec, npc, "house_1").is_empty(), "a work day: no log trip")
 	town.work = false
+	# No saw: the trip goes to Hob's stall and buys the cheapest saw he can pay for (purse 50 covers 30), on a real tools list.
+	var tools_rec: Dictionary = {"id": "w1", "name": "Bryn", "role": "worker", "purse": 50, "account_copper": 0, "tools": [{"id": "stone_axe", "class": "axe", "uses": 100.0}]}
+	town.staff["w1"] = tools_rec
 	town.tools = {"axe": 1}
-	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and not t["homes"]["house_1"].has("wood_day"), "no saw: no trip, and the day stays open for another adult of the house")
+	var tp: Dictionary = HW.plan(town, t, tools_rec, npc, "house_1")
+	check(tp.get("goal", Vector3.INF) == Vector3(-50.0, 0.0, 0.0) and str(tools_rec.get("wood_trip", {}).get("state", "")) == "tool", "no saw: he walks to the first seller's stall (%s)" % str(tp))
+	npc["pos"] = Vector3(-50.0, 0.0, 0.0)
+	var tb: Dictionary = HW.plan(town, t, tools_rec, npc, "house_1")
+	check(tb.get("work", false) and int(tools_rec["purse"]) == 20 and town.trade.sold == [["hob", "copper_saw", 30]] and (tools_rec["tools"] as Array).size() == 2 and str(tools_rec["tools"][1]["class"]) == "saw",
+		"at the stall: a copper saw for 30 from his purse, into his tools")
+	check(not tools_rec.has("wood_trip") and int(t["homes"]["house_1"]["wood_day"]) == town._day(town.clock) and str(town.logs).contains("bought a copper_saw"), "the tool trip used the household's day; the log line")
+	t["homes"]["house_1"].erase("wood_day")
+	town.trade.sold = []
+	town.trade.stock = {"saw": [["hob", "iron_saw", 90, 400.0]]}
+	tools_rec["tools"] = []
+	tools_rec["purse"] = 5
+	HW.plan(town, t, tools_rec, npc, "house_1")   # starts the tool trip (he stands at the stall already)
+	HW.plan(town, t, tools_rec, npc, "house_1")   # at the stall
+	check(town.trade.sold.is_empty() and (tools_rec["tools"] as Array).is_empty() and int(tools_rec["purse"]) == 5 and not tools_rec.has("wood_trip"), "a saw he cannot pay for: none bought, the trip ends")
+	t["homes"]["house_1"].erase("wood_day")
+	town.staff["w1"] = rec
 	town.tools = {"saw": 1, "axe": 1}
+	npc["pos"] = Vector3.ZERO
+
+	# No coin for a log, or no hardwood in the yard: no trip, no free log.
+	rec["purse"] = 3
+	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and not rec.has("wood_trip") and int(town.items.piles[7]) == 5, "3 copper for a 4-copper log: no trip")
+	rec["purse"] = 50
+	t["homes"]["house_1"].erase("wood_day")
+	town.items.piles[7] = 0
+	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and not rec.has("wood_trip"), "no hardwood log in the yard (softwood only): no trip")
+	town.items.piles[7] = 5
+	t["homes"]["house_1"].erase("wood_day")
 	var price: int = maxi(1, ceili(3.0 * float(cfg["trades"]["markup"])))
 	var steps: Array = run(town, t, rec, npc, 40)
 	check(not steps.is_empty() and (steps[0] as Dictionary).get("goal", Vector3.INF) == Vector3(40.0, 0.0, 21.0), "day off: he walks to the hardwood pile itself, not the yard's centre (%s)" % str(steps[0] if not steps.is_empty() else {}))
@@ -221,6 +270,15 @@ func _init() -> void:
 	town.clock += DAY
 	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and HW.wood(t, "house_1") == 48 and not rec.has("wood_trip"), "a new day before he cut it: the log's 24 firewood go on the pile, the trip ends")
 	town.clock += DAY
+	npc["pos"] = Vector3.ZERO
+	HW.plan(town, t, rec, npc, "house_1")
+	var at_go: int = HW.wood(t, "house_1")
+	town.clock += DAY
+	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and HW.wood(t, "house_1") == at_go and not rec.has("wood_trip"), "a new day before he bought the log: no firewood from nothing, the trip ends")
+	HW.plan(town, t, rec, npc, "house_1")
+	town.clock += 2.5 * 3600.0
+	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and not rec.has("wood_trip") and HW.wood(t, "house_1") == at_go, "a walk over walk_h (2 game h) to the pile: the trip ends, nothing bought")
+	town.clock += DAY - 2.5 * 3600.0
 	npc["pos"] = Vector3.ZERO
 	HW.plan(town, t, rec, npc, "house_1")
 	town.items.piles[7] = 0
@@ -259,6 +317,12 @@ func _init() -> void:
 	var ws: Array = load("res://src/stream/town_winter_save.gd").lines(town, t)
 	check(ws.size() == 2 and str(ws[1]) == "Woodpiles ready for winter: 0 of 1 houses.", "the woodpile line reaches the notice through TownWinterSave.lines: %s" % str(ws))
 	cfg.erase("winter_save")
+
+	# Summer evening after the shift: no fire.
+	town.items.season = "summer"
+	town.items.fire_at = Vector3(-1.35, 0.0, -2.0)
+	town.clock = 150.0 * DAY + 19.0 * 3600.0
+	check(HW._fire(town, t, rec, npc, "house_1").is_empty() and town.items.lit_puts == 0, "a summer evening: the Fireplace stays out")
 
 	# Winter evening: the Fireplace lit from the woodpile, once a day.
 	town.items.season = "winter"
@@ -304,6 +368,9 @@ func _init() -> void:
 	town.items.light_left = 0.0
 	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and int(t["homes"]["house_1"]["cold_day"]) == 213, "no firewood and the fire out: the house is cold tonight")
 	check(str(town.logs).contains("is cold tonight") and HW.lines(town, t) == ["Cold houses tonight: 1."], "the log line and the notice: %s" % str(HW.lines(town, t)))
+	var n_logs: int = town.logs.size()
+	HW.plan(town, t, rec, npc, "house_1")
+	check(town.logs.size() == n_logs, "the cold house is logged once a night")
 
 	town.family.town = null
 	print("FAILURES: %d" % failures)

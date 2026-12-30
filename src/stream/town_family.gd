@@ -229,6 +229,9 @@ func pay_day(t: Dictionary) -> void:
 		if purse < owed:
 			continue
 
+		if payers.any(func(p): return preload("res://src/stream/town_winter_save.gd").short(town, t, p)):
+			continue   # winter savings W1 (coordinator 30 Dec 2026 22:29Z: savings first): no early payoff while a payer is short of his winter need
+
 		if _rng(t, str(payers[0]["id"]), "payoff_%d" % today).randf() * 100.0 >= float(ent):   # luck-exempt: an NPC's choice, no player roll
 			continue
 

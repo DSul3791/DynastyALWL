@@ -9,12 +9,16 @@ extends RefCounted
 #   empty), one adult with a saw and an axe walks to a hardwood log pile in the yard (yard.hard: softwood stays for the builds), buys
 #   one log there at R (TownTrades.town_price, purse then account as TownHomeFood), carries it home, saws it into 6 wooden blocks
 #   (recipes.json saw_blocks) and splits each into 4 firewood (structures.json chopping_block firewood_per_block): gives 24, in split_s
-#   game seconds. One trip a household a day. The home tools: home_tools() asks ServerTown._check_tools for a saw and an axe (patch).
+#   game seconds. One trip a household a day.
+# - His tools (home_wood.tools: a saw and an axe): an adult who lacks one walks on that trip to the first outside seller's stall instead
+#   and buys the cheapest one for sale he can pay for, from his purse, then his account (NPC same rules: bought in person, as
+#   hand_saw.gd; review 94d65ab4: _check_tools gives no saw to anyone but the sawyer).
+# - A walk that takes over home_wood.walk_h game hours ends the trip (a pile or stall he cannot reach); a bought log is still cut.
 # - The winter fire: on a winter evening (shift end to fire_until_h), one adult goes home and puts one firewood into the Fireplace as a
 #   player's E (server_items crew_light_fuel; refused while it burns well, so no wood is wasted), once a day. No firewood and the fire
 #   out: the house is cold that night (logged once; the notice counts cold houses).
 # - Home cooking takes its batch firewood from the woodpile first (TownHomeFood._roast).
-# - Logs kept: keep_logs() is the households' logs still to buy (Tom's over-quota log sale keeps them; hook by patch).
+# - Logs kept: while the houses still want logs (keep_logs), Tom's daily log sale leaves the hardwood piles alone (sale_order; hook by patch).
 # shortcut: the town builds no chopping block or sawbuck (placed items, not blueprints the town builds): he cuts at the house.
 # shortcut: the woodpile is data, as the pantry; the saw and axe do not wear for it.
 # Numbers in town.json "home_wood" are the thread's picks; on false (the default) turns it off.
@@ -45,12 +49,70 @@ static func add(town, t: Dictionary, w: String, n: int) -> void:
 	town._dirty = true
 
 
-# The tool classes a resident of a built house keeps for his woodpile (ServerTown._check_tools adds them by patch); [] when off.
-static func home_tools(town, t: Dictionary, rec: Dictionary) -> Array:
-	if not on(town) or _home_food().home_of(town, t, str(rec.get("id", ""))) == "":
-		return []
+# The first of home_wood.tools he has none of, or "".
+static func _lacks(town, rec: Dictionary) -> String:
+	for cls in _c(town).get("tools", ["saw", "axe"]):
+		if town.tools_of(rec, str(cls)) <= 0:
+			return str(cls)
 
-	return _c(town).get("tools", ["saw", "axe"])
+	return ""
+
+
+# The first outside seller's stall within reach (ServerTown._shop_walk's sellers): [seller id, stall]; [] none.
+static func _seller(town, npc: Dictionary) -> Array:
+	for seller in town.cfg.get("sell_to", []):
+		if town.staff.has(str(seller)):
+			continue   # a vendor who moved into the town is no outside seller
+
+		var at: Vector3 = town._stall_of(str(seller))
+
+		if at != Vector3.INF and Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() <= float(town.cfg.get("startup", {}).get("sell_reach_m", 1500.0)):
+			return [str(seller), at]
+
+	return []
+
+
+# At the stall: the cheapest `cls` tool for sale he can pay for (purse, then account: the funds pay that part in coin). True when bought.
+static func _buy_tool(town, t: Dictionary, rec: Dictionary, cls: String) -> bool:
+	if town.trade == null:
+		return false
+
+	var offers: Array = town.trade.town_tool_offers(cls)
+	offers.sort_custom(func(a, b): return int(a[2]) < int(b[2]))
+	var money: int = maxi(int(rec.get("purse", 0)), 0) + mini(maxi(int(rec.get("account_copper", 0)), 0), maxi(int(t.get("funds_copper", 0)) - town._buy_reserve(t), 0))
+
+	for offer in offers:
+		if int(offer[2]) > money or not bool(town.trade.town_buy(str(offer[0]), str(offer[1]), int(offer[2]))):
+			continue
+
+		var from_purse: int = mini(maxi(int(rec.get("purse", 0)), 0), int(offer[2]))
+		var from_account: int = int(offer[2]) - from_purse
+		rec["purse"] = int(rec.get("purse", 0)) - from_purse
+
+		if from_account > 0:
+			rec["account_copper"] = int(rec.get("account_copper", 0)) - from_account
+			rec["account_out"] = int(rec.get("account_out", 0)) + from_account
+			t["funds_copper"] = int(t.get("funds_copper", 0)) - from_account
+			town._book(t, "buy", str(offer[1]), 1, str(rec.get("name", "")), -from_account)
+
+		var tools: Array = rec.get("tools", [])
+		tools.append({"id": str(offer[1]), "class": cls, "uses": float(offer[3])})
+		rec["tools"] = tools
+		town._log(t, "%s bought a %s from %s for his woodpile, %d copper" % [str(rec.get("name", "")), str(offer[1]), str(offer[0]).capitalize(), int(offer[2])])
+		return true
+
+	return false
+
+
+# Tom's daily log sale order: the yard's pile_order, less the hardwood piles while the houses still want logs.
+static func sale_order(town, t: Dictionary) -> Array:
+	var order: Array = t.get("yard", {}).get("pile_order", [])
+
+	if keep_logs(town, t) <= 0:
+		return order
+
+	var hard: Array = t["yard"].get("hard", [])
+	return order.filter(func(k): return not hard.has(k))
 
 
 static func take(town, t: Dictionary, w: String, n: int) -> int:
@@ -174,9 +236,18 @@ static func _trip(town, t: Dictionary, rec: Dictionary, npc: Dictionary, w: Stri
 				or wood(t, w) >= need(town, t) or (winter and wood(t, w) > 0):
 			return {}   # a work day, the household fetched today, out of hours, no yard, the woodpile full (in winter: not empty)
 
-		for cls in _c(town).get("tools", ["saw", "axe"]):
-			if town.tools_of(rec, str(cls)) <= 0:
-				return {}   # this adult lacks a tool; another adult of the house may go
+		var cls: String = _lacks(town, rec)
+
+		if cls != "":
+			var sel: Array = _seller(town, npc)
+
+			if sel.is_empty():
+				return {}   # no stall in reach: another adult of the house may still go
+
+			hh["wood_day"] = day
+			rec["wood_trip"] = {"state": "tool", "day": day, "cls": cls, "seller": str(sel[0]), "from": now}
+			town._dirty = true
+			return {"goal": town._via_road(rec, npc, sel[1]), "mps": 1.6}
 
 		hh["wood_day"] = day   # one look a household a day: no log or no coin ends it until tomorrow
 		var kind: String = _yard_log(town, t)
@@ -185,17 +256,40 @@ static func _trip(town, t: Dictionary, rec: Dictionary, npc: Dictionary, w: Stri
 		if log_id == "" or not _home_food()._can_pay(town, rec, TownTrades.town_price(town, log_id)):
 			return {}
 
-		b = {"state": "go", "day": day, "kind": kind}
+		b = {"state": "go", "day": day, "kind": kind, "from": now}
 		rec["wood_trip"] = b
 		town._dirty = true
 
 	if int(b.get("day", -1)) != day:
 		rec.erase("wood_trip")   # a new day: the trip ends (a log he bought is split: shortcut, no walk)
-		if str(b.get("state", "")) != "go":
+		if str(b.get("state", "")) == "home" or str(b.get("state", "")) == "split":
 			add(town, t, w, int(_c(town).get("gives", 24)))
 		return {}
 
 	var reach: float = float(town.cfg.get("tools", {}).get("store_reach_m", 3.0)) - 0.5
+	var late: bool = now - float(b.get("from", now)) > float(_c(town).get("walk_h", 2.0)) * 3600.0 and str(b["state"]) != "split"
+
+	if late:   # a pile, stall or house he cannot reach: the trip ends; a log he bought is still cut (shortcut, no walk)
+		rec.erase("wood_trip")
+		if str(b["state"]) == "home":
+			add(town, t, w, int(_c(town).get("gives", 24)))
+		town._dirty = true
+		return {}
+
+	if str(b["state"]) == "tool":
+		var at_stall: Vector3 = town._stall_of(str(b["seller"]))
+
+		if at_stall != Vector3.INF:
+			var go_stall: Dictionary = _walk(town, rec, npc, at_stall, float(town.cfg.get("startup", {}).get("sell_near_m", 3.0)) + 2.0)
+
+			if not go_stall.is_empty():
+				return go_stall
+
+			_buy_tool(town, t, rec, str(b["cls"]))
+
+		rec.erase("wood_trip")   # bought or not (none for sale, no coin): the log trip waits for his next day off
+		town._dirty = true
+		return {"work": true, "face": at_stall} if at_stall != Vector3.INF else {}
 
 	if str(b["state"]) == "go":
 		var pile: int = int(t["yard"]["piles"].get(str(b["kind"]), -1))

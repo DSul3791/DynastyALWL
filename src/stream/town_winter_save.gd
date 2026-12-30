@@ -7,9 +7,8 @@ extends RefCounted
 #   In a house: days x the mortgage (up to what the house still owes; none in family relief) + days x the household's meals (meals_copper
 #   for 2 rations, TownFood.household_rations), split evenly over the house's payers. A resident who is not a payer: none.
 # - His money: his town account (never below 0) and his purse.
-# - W1 holds nothing back (coordinator's call owed; review fc4f682b: the shop walk buys only work gear, and holding it back stopped all gear
-#   for about 480 work days). His other purse spends (the evening inn drink, town_evening.gd; the early house payoff, town_family.gd) are
-#   as before. short() is the floor for any spend a later slice holds back (plan 3.2); today it feeds the notice only.
+# - Held back while short (coordinator 30 Dec 2026 22:29Z: savings first, as Dave asked): the early house payoff (TownFamily.pay_day; the
+#   daily mortgage goes on). Kept: needs, work gear (the shop walk buys only gear; review fc4f682b) and the evening inn drink (fun, social).
 # - The notice (TownReserve.lines), in winter_save.show_seasons: "Ready for winter: n of m people have their winter savings."
 # Numbers in town.json "winter_save" are the thread's picks; on false (the default) turns it off.
 

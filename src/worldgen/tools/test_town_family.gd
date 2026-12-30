@@ -89,6 +89,7 @@ func _init() -> void:
 	town.ground_height = func(_x, _z): return 10.0
 	town.setup("")
 	var fam = TownFamily.new(town)
+	town.cfg["winter_save"] = {"on": false}   # the payoff rule alone; winter savings (W1) are checked in _w1
 	check(int(fam.cfg.get("save_from", 0)) == 70 and (fam.cfg.get("family_names", []) as Array).size() >= 20, "family.json loads")
 
 	town.staff["fa_npc1"] = {"id": "fa_npc1", "town": "fa", "hired_s": 1e12, "name": "Bryn", "role": "worker", "slot": 0, "purse": 700, "enterprising": 100}
@@ -200,6 +201,7 @@ func _init() -> void:
 	_f1(town, fam)
 	_f2(town, fam)
 	_f3(town, fam)
+	_w1(town, fam)
 	print("test_town_family: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -651,3 +653,19 @@ func _f3(town, fam) -> void:
 	fam._prune_gifts(t, day0)
 	check(t["gifts"].has("birth_fm_p2") and not t["gifts"].has("birth_gone"), "an event gone or too old drops its gift list")
 	town.towns.erase(t)
+
+
+# Winter savings W1 (coordinator 30 Dec 2026 22:29Z: savings first): no early payoff while a payer is short of his winter need.
+func _w1(town, fam) -> void:
+	var rec: Dictionary = _staff(town, "fw_npc1", "Hal", {"town": "fw", "purse": 700, "enterprising": 100})
+	var t: Dictionary = {"id": "fw", "name": "Winter Town", "founded_unix": 1234, "staff": ["fw_npc1"], "log": [], "funds_copper": 0,
+		"homes": {"house_1": {"ids": ["fw_npc1"], "owed": 600}}, "house_1": {"state": "built"}}
+	town.cfg["winter_save"] = {"on": true}
+	var need: int = preload("res://src/stream/town_winter_save.gd").need(town, t, rec)
+	fam.pay_day(t)
+	check(need > 700 and int(t["homes"]["house_1"]["owed"]) == 600 and int(rec["purse"]) == 700, "W1: Hal holds 700 for a 600 payoff but needs %d for the winter: no early payoff" % need)
+	clock += DAY
+	rec["purse"] = need + 600
+	fam.pay_day(t)
+	check(int(t["homes"]["house_1"]["owed"]) == 0 and int(rec["purse"]) == need, "W1: with his winter need and the 600 he pays off (%d left)" % int(rec["purse"]))
+	town.cfg["winter_save"] = {"on": false}
