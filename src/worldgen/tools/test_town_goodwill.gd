@@ -78,11 +78,13 @@ func _init() -> void:
 	check(G.give_kind(town, t, hunter, "rabbit_hide", 10) == 0, "no gift of goods that are not food")
 	var kcal: int = G.pantry_kcal(town, t)
 	check(kcal == (gave + gave2) * 250, "the pantry holds %d kcal" % kcal)
+	check(int(t.get("food_book", {}).get("pantry_in", 0)) == kcal, "the admin report's book counts the gifts into the pantry")
 	# The bowl: 600 kcal of whole items, oldest first.
 	t["temple_pantry"]["lots"] = [["raw_meat", 3, 100], ["turnip", 20, 100]]
 	check(G.take_bowl(town, t) and str(t["temple_pantry"]["lots"][0][0]) == "turnip" and int(t["temple_pantry"]["lots"][0][1]) == 20, "a bowl: 3 raw meat (750 kcal) off the oldest lot (%s)" % str(t["temple_pantry"]["lots"]))
 	check(G.take_bowl(town, t) and int(t["temple_pantry"]["lots"][0][1]) == 9, "the next bowl: 11 turnips of 55 kcal (%s)" % str(t["temple_pantry"]["lots"]))
 	check(not G.take_bowl(town, t) and int(t["temple_pantry"]["lots"][0][1]) == 9, "9 turnips (495 kcal) are not a bowl: the larder's turn (town_temple.gd)")
+	check(int(t.get("food_book", {}).get("pantry_out", 0)) == 750 + 605, "the admin report's book: the two bowls' 1,355 kcal out of the pantry (%s)" % str(t.get("food_book", {})))
 	# Coin: the day's gain of his purse and his town account. The hunter gives in kind, not again in coin from his sales.
 	hunter["purse"] = 200
 	G.day(town, t)

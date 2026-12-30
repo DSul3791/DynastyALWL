@@ -98,9 +98,15 @@ func _init() -> void:
 	check(str(t["food_level"]) == "green" and str(TownReserve.lines(town, t)[0]).begins_with("Food is short"), "after the help: green again; the notice keeps Food is short. for the day")
 	check(TownReserve.lines(town, t).has("Food is short today. With the town's help the larder holds %.1f days of food." % float(t["food_days"])) and float(t["food_days"]) >= 10.0 and not TownReserve.lines(town, t).has("Food is short."),
 		"a helped short day: one line, the days after the help (%s)" % str(TownReserve.lines(town, t)))
-	var said_want: String = " Food green: larder %d kcal (%.1f days), reserve 7700 kcal (%d%%), pantry %d kcal." % [HT.TownFood.larder_kcal(town, t), float(t["food_days"]),
+	var said_want: String = " Food green: larder %d kcal (%.1f days), reserve 7700 kcal (%d%%), pantry %d kcal. Last 3 days: alms in 0 copper, pantry in 0 kcal, out 6000 kcal; market sales (copper): none." % [HT.TownFood.larder_kcal(town, t), float(t["food_days"]),
 		floori(770000.0 / float(TownReserve.target_kcal(town, t))), HT.TownGoodwill.pantry_kcal(town, t)]
-	check(HT.said(town, t) == said_want, "the admin report's food part: the reserve's 11 smoked fish are 7,700 kcal (%s)" % HT.said(town, t))
+	HT.TownGoodwill.book(t, "sold", 30, "Bran")
+	HT.TownGoodwill.book(t, "sold", 12, "Bran")
+	HT.TownGoodwill.book(t, "alms_in", 5)
+	check(HT.said(town, t).ends_with("alms in 5 copper, pantry in 0 kcal, out 6000 kcal; market sales (copper): Bran 42."), "market sales add up by producer; alms in (%s)" % HT.said(town, t))
+	t["food_book"].erase("sold")
+	t["food_book"]["alms_in"] = 0
+	check(HT.said(town, t) == said_want, "the admin report's food part: the reserve's 11 smoked fish are 7,700 kcal; 3 days counted; the soup line's 6,000 kcal out of the pantry (%s)" % HT.said(town, t))
 	check(t["reserve"].get("back", {}).has("smoked_fish"), "the released food is held back_days: the keeper does not fill it again from the larder at once")
 
 	town.yard = {}

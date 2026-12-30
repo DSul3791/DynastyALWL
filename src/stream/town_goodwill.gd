@@ -60,7 +60,26 @@ static func give_kind(town, t: Dictionary, rec: Dictionary, item: String, n: int
 	return give
 
 
+# The admin report's week of food giving (food plan 3.15; TownHardTimes.said): t.food_book {"days", "alms_in", "pantry_in", "pantry_out", "sold": {name: copper}}.
+# TownHardTimes.day counts the days and starts a new book after book_days. No clock read here (the test fakes need none).
+static func book(t: Dictionary, key: String, n: int, who: String = "") -> void:
+	if n <= 0:
+		return
+
+	var b: Dictionary = t.get("food_book", {"days": 0})
+
+	if key == "sold":
+		var sold: Dictionary = b.get("sold", {})
+		sold[who] = int(sold.get(who, 0)) + n
+		b["sold"] = sold
+	else:
+		b[key] = int(b.get(key, 0)) + n
+
+	t["food_book"] = b
+
+
 static func pantry_add(town, t: Dictionary, item: String, n: int) -> void:
+	book(t, "pantry_in", n * TownFood.kcal_of(town, item))
 	var p: Dictionary = t.get("temple_pantry", {})
 	var lots: Array = p.get("lots", [])
 	var today: int = town._day(town._now())
@@ -98,6 +117,7 @@ static func take_bowl(town, t: Dictionary) -> bool:
 		var take: int = mini(ceili(float(left) / float(k)), int(lots[0][1]))
 		lots[0][1] = int(lots[0][1]) - take
 		left -= take * k
+		book(t, "pantry_out", take * k)
 
 		if int(lots[0][1]) <= 0:
 			lots.pop_front()
@@ -155,6 +175,7 @@ static func _give_coin(town, t: Dictionary, rec: Dictionary) -> int:
 		rec["account_copper"] = int(rec.get("account_copper", 0)) - (give - from_purse)
 		rec["account_out"] = int(rec.get("account_out", 0)) + give - from_purse   # Tom's accounts page: credited, spent, cashed out
 		t["temple_alms"] = int(t.get("temple_alms", 0)) + give
+		book(t, "alms_in", give)
 		town._dirty = true
 
 	rec["gw_bal"] = bal - give
