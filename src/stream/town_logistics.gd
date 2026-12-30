@@ -5,7 +5,8 @@ extends RefCounted
 # 1. Commute gait (plan 3.1.1, R-NPC-SAME-RULES): a town staff member walks between places at the player walk (terrain_client WALK_SPEED
 #    3.2 m/s), not the old 1.6 m/s out and 1.3 m/s home. Only the old walk speeds (town.json commute.walk_mps) change, only when the walk's
 #    end is more than commute.min_m away: moves round the work spot, stairs and floors keep their pace. A walk that leads a vehicle (the
-#    carter's wagon: plan key "lead") or a gatherer who pulls the town handcart keeps its pace: the vehicle's pace rule is slice L2.
+#    carter's wagon: plan key "lead") or a gatherer who pulls the town handcart keeps its pace: the vehicle's pace rule is slice L2. A hauler
+#    on a haul order drags the log sleigh at its pace (town_sleigh_run.gd, slice L3a).
 #    Walking effort stays the player's walk (npc_exertion walk_effort): at work he keeps his medium pace (R-NPC-EXERTION).
 # 2. Far-front camp days off (plan 3.3.8, fault F-a): the camp asks whether the worker's own next shift is a work day (his staggered week,
 #    R-NPC-TOWN-DAYS-OFF), not the town's. The town is open every day with staggered days off, so the old check kept him at the camp for good.
@@ -18,6 +19,9 @@ static func commute(town, rec: Dictionary, npc: Dictionary, out: Dictionary) -> 
 
 	if c.is_empty() or rec.is_empty() or not out.has("goal") or bool(out.get("upstairs", false)) or out.has("floor_y") or bool(out.get("lead", false)):
 		return
+
+	if preload("res://src/stream/town_sleigh_run.gd").drag(town, rec, npc, out):
+		return   # a hauler drags the town log sleigh: its pace, not the commute (logistics plan L3a)
 
 	if not _old_walk(float(out.get("mps", 1.1)), c.get("walk_mps", [1.3, 1.6])):
 		return
