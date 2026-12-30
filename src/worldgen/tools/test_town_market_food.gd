@@ -10,6 +10,7 @@ extends SceneTree
 const M := preload("res://src/stream/town_market_food.gd")
 const DAY := 86400.0
 const TownFood := preload("res://src/stream/town_food.gd")
+const TownTrades := preload("res://src/stream/town_trades.gd")
 
 var failures: int = 0
 
@@ -85,8 +86,10 @@ class FakeTown:
 	func _day(s: float) -> int:
 		return int(floor(s / 86400.0))
 
+	var wages: int = 1000   # TownTrades.food_room: no food cap in most of these sales
+
 	func _wages_a_day(_t: Dictionary) -> int:
-		return 1000   # TownTrades.food_room: no food cap in these sales
+		return wages
 
 	func _at_work(_rec: Dictionary, _job: Dictionary) -> bool:
 		return at
@@ -292,6 +295,18 @@ func _test_own(cfg: Dictionary) -> void:
 	town.yard = {}
 	M.drop_catch(town, t, farmer_like, {"raw_meat": 3})
 	check(int(town.yard.get("3", 0)) == 3 and int(farmer_like["wage_copper"]) == 21, "not own account: onto the goods piles as before")
+	town.wages = 10   # the day's food cap: full price only to a day's wages (food.buy_wage_days 1; 21-day run 98ef17af)
+	town.keep = 100
+	town.yard = {}
+	t["food_buy"] = {}
+	var capped: int = TownTrades.town_sell(town, t, hunter, "raw_meat", 10)
+	var after: int = TownTrades.town_sell(town, t, hunter, "raw_meat", 4)
+	check(capped == 14 and after == 3 and int(t["food_buy"]["spent"]) == 17, "the cap: 3 raw meat at 3 (9 of the 10 copper), 7 at the surplus share (5) = 14; then all 4 at the share = 3 (got %d, %d, %s)" % [capped, after, str(t["food_buy"])])
+	town.clock += DAY
+	check(is_equal_approx(TownTrades.food_room(town, t), 10.0) and int(t["food_buy"]["spent"]) == 0, "the next day: the full price again to a day's wages (%s)" % str(t["food_buy"]))
+	town.clock -= DAY
+	town.wages = 1000
+	town.keep = 5
 	town.larder = []   # the real larder list: raw meat is not on it (no larder need)
 	town.yard = {}
 	paid = M.drop_catch(town, t, hunter, {"raw_meat": 4})

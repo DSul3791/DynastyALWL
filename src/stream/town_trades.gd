@@ -121,12 +121,12 @@ static func town_wants(town, t: Dictionary, item: String, n: int) -> int:
 
 
 # rec sells n of item to the town at its buy price (buy_value; a larder food by kcal, else W): the goods onto the yard's piles, the copper from the funds to rec's purse (the town pays only what it has
-# above one day's wages, so a big sale never leaves the next wage pay unpaid). A sale pays at least 1 copper (review: 1 carrot is 0.36 by kcal). The goods are handed over in person by the caller (at the warehouse). Returns the copper paid.
-static func town_sell(town, t: Dictionary, rec: Dictionary, item: String, n: int, share: float = 1.0) -> int:   # share: of W (a surplus, town_wants)
+# above one day's wages, so a big sale never leaves the next wage pay unpaid). A food sale pays at least 1 copper while the funds allow (review: 1 carrot is 0.36 by kcal). The goods are handed over in person by the caller (at the warehouse). Returns the copper paid.
+static func town_sell(town, t: Dictionary, rec: Dictionary, item: String, n: int, share: float = 1.0) -> int:   # share: of the buy price (a surplus, town_wants)
 	if n <= 0 or not t.has("yard"):
 		return 0
 
-	var full: int = town_wants(town, t, item, n) if share >= 1.0 else n   # the caller's share (the farmer's surplus) as given; else W only for the need (F3)
+	var full: int = town_wants(town, t, item, n) if share >= 1.0 else n   # the caller's share (the farmer's surplus) as given; else the full buy price only for the need (F3)
 	var bv: float = buy_value(town, item)
 	var food: bool = by_kcal(town, item)
 
@@ -134,7 +134,7 @@ static func town_sell(town, t: Dictionary, rec: Dictionary, item: String, n: int
 		full = mini(full, floori(food_room(town, t) / bv))   # over the day's food cap: the surplus share
 
 	town._yard_goods(t, str(town.items.town_item_number(item)), n)
-	var pay: int = mini(maxi(floori(bv * (float(full) * share + float(n - full) * float(town.cfg.get("trades", {}).get("surplus_share", 0.25)))), 1), maxi(int(t.get("funds_copper", 0)) - town.growth.spend_floor(t, 1), 0))   # never the next day's wage coin
+	var pay: int = mini(maxi(floori(bv * (float(full) * share + float(n - full) * float(town.cfg.get("trades", {}).get("surplus_share", 0.25)))), 1 if food else 0), maxi(int(t.get("funds_copper", 0)) - town.growth.spend_floor(t, 1), 0))   # never the next day's wage coin
 
 	if food:
 		food_room(town, t)   # rolls the day

@@ -297,8 +297,8 @@ func _money(town, items, t: Dictionary, job: Dictionary) -> void:
 	town._deliver(t, job)
 	check(int(job["own"].get("turnip", 0)) == 0 and town._yard_count(t, "turnip") == 200 and not bool(job["deliver"]), "spring: no winter keep (food plan F1: autumn and winter only), all 200 sold onto the yard (%s)" % str(t["log"].back()))
 	check(int(farmer["ledger_extra"]["lease_paid"]) > 0 and int(farmer["ledger_extra"]["lease_left"]) == 300 - int(farmer["ledger_extra"]["lease_paid"]) and int(farmer["purse"]) >= 20, "a payment on the lease from his purse (%s)" % str(farmer["ledger_extra"]))
-	check(int(t.get("food_buy", {}).get("spent", -1)) == 5000 - int(t["funds_copper"]) and is_equal_approx(TownTrades.food_room(town, t), maxf(float(town._wages_a_day(t)) - float(5000 - int(t["funds_copper"])), 0.0)),
-		"the day's food buys are booked; the full price only to a day's wages (food_room %.1f, wages %d)" % [TownTrades.food_room(town, t), town._wages_a_day(t)])
+	var paid: int = 5000 - int(t["funds_copper"]) + int(farmer["ledger_extra"]["lease_paid"])   # the lease payment goes back into the funds
+	check(int(t.get("food_buy", {}).get("spent", -1)) == paid and paid == 33, "paid by kcal and booked as the day's food buys: no staff, no need, all 200 at the surplus share, 200 x 0.66 x 0.25 = 33 (at W: 150) (paid %d, %s)" % [paid, str(t.get("food_buy", {}))])
 	check(int(t["funds_copper"]) < 5000 and int(t["funds_copper"]) >= 5000 - 132, "the town paid for the turnips by kcal: at most 200 x 55 kcal x 12 / 1,000 = 132 (at W 3, at least 150) (funds %d)" % int(t["funds_copper"]))
 	check(is_equal_approx(TownTrades.buy_value(town, "turnip"), 0.66) and is_equal_approx(TownTrades.buy_value(town, "carrot"), 0.36) and is_equal_approx(TownTrades.buy_value(town, "worm"), TownTrades._value(town, "worm")),
 		"the town pays a larder food by kcal (12 copper the 1,000: turnip 0.66, carrot 0.36), not W 3; other goods at W (21-day run 98ef17af)")
