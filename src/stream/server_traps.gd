@@ -755,6 +755,7 @@ func collect(peer: int, id: int) -> bool:
 		st.erase("live")
 		host._dirty = true
 		host.give(peer, live, 1)
+		host._save_now(id)   # in the same save as the pack (a hard stop must not give it twice)
 		host._say(peer, str(c.get("say_live_taken_hen", "")) if sp_taken == "chicken" and c.has("say_live_taken_hen") else str(c.get("say_live_taken", "")).replace("%s", sp_taken.replace("_", " ")))
 		return true
 
@@ -877,6 +878,7 @@ func _set_bait(peer: int, id: int) -> bool:
 			st["bait"] = str(key)
 			st["away_at"] = host._now_game_s()   # the hours before it was set are not rolled
 			host._dirty = true
+			host._save_now(id)   # the bait in the trap in the same save as the pack it left (a hard stop must not lose it)
 			host._say(peer, str(c.get("say_set_bait", "%s")) % host.table.in_sentence(host.table.name_of(number)))
 
 			return true

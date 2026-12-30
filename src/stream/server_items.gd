@@ -24449,6 +24449,7 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 
 		rec_struct["coins"] = 0
 		_dirty = true
+		_save_now(id)   # in the same save as the pack (a hard stop must not give the coins twice)
 
 	if kind != Net.ACT_CHEST_PUT and _structures.get(str(rec_struct.get("kind", "")), {}).has("hoard"):
 		_hoard_opened(peer, id)   # an old mine chest: its copper to the first opener's purse
