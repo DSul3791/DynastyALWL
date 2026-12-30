@@ -70,6 +70,15 @@ func _init() -> void:
 	var after_meal: float = float(n["food"])
 	_pass(town, rec, {"sit": true}, 0.5)
 	check(float(n["food"]) < after_meal, "the same dinner fills once")
+	rec["fed"] = false   # food plan F1 (TownFood.fed): the day's meal charge found no food
+	town.meal = "breakfast"
+	var unfed_was: float = float(n["food"])
+	_pass(town, rec, {"sit": true}, 0.5)
+	check(float(n["food"]) < unfed_was, "not fed: a seat at breakfast fills no food (%.1f)" % float(n["food"]))
+	rec["fed"] = true
+	_pass(town, rec, {"sit": true}, 0.5)
+	check(float(n["food"]) >= 99.0, "fed: the same breakfast fills food (%.1f)" % float(n["food"]))
+	rec.erase("fed")
 	town.meal = ""
 	var rest_was: float = float(n["rest"])
 	_pass(town, rec, {"sleep": true}, 2.0)

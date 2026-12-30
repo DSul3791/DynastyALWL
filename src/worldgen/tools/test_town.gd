@@ -1679,9 +1679,31 @@ class TempleItems extends InnItems:
 	func add_group_rep(_peer: int, _key: String, points: int) -> void:
 		temple_rep += points   # the temple's standing (R-SOCIAL-REPUTATION): once a game day
 
+	# The bowl (food plan F1): the larder's camp piles (pile id -> count) and the player's stomach.
+	var piles: Dictionary = {}
+	var vitals: Dictionary = {"fed": 500.0}
+	@warning_ignore("unused_private_class_variable")
+	var _vitals_cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/vitals.json"))   # read by TownFood (the stomach cap)
+	@warning_ignore("unused_private_class_variable")
+	var _dirty: bool = false   # set by TownFood.feed_peer
+
+	func crew_pile_count(pile_id: int, _town_id: String) -> int:
+		return int(piles.get(pile_id, 0))
+
+	func crew_pile_take(pile_id: int, _town_id: String, most: int) -> Array:
+		var n: int = mini(int(piles.get(pile_id, 0)), most)
+		piles[pile_id] = int(piles.get(pile_id, 0)) - n
+		return [1, n]
+
+	func vitals_of(_peer: int) -> Dictionary:
+		return vitals
+
+	func _sync_vitals(_peer: int, _force: bool) -> void:
+		pass
+
 
 # The town temple (TODO G6, DESIGN_IDEAS.md 8.11): laid only from the hamlet stage, its lot after the trades; its keeper is hired once it
-# stands and stands behind the altar; a free bread once a day; gifts go to the town funds and add reputation with her.
+# stands and stands behind the altar; a free bowl once a day off the larder (food plan F1); gifts go to the town funds and add reputation with her.
 func _test_temple() -> void:
 	var town = _make()[0]
 	var fake := TempleItems.new()
@@ -1729,12 +1751,22 @@ func _test_temple() -> void:
 	check(is_nan(float(town.plan(npc).get("floor_y", NAN))), "away from the temple she walks on the ground")
 	check(is_equal_approx(tp.floor_y(t, town.staff[keeper], Vector3(1.0, 5.0, 1.5)), spot.y) and is_nan(tp.floor_y(t, town.staff[keeper], Vector3(1.0, 5.0, -11.0))), "on the porch she is on the floor; behind the back wall on the ground")
 	clock = 200.0 * DAY + 10.0 * 3600.0
+	town.cfg["forage"] = forage_cfg.duplicate(true)   # the larder foods (_make takes the forage block out)
+	t["camp_piles"] = {"turnip": 1}
+	fake.piles[1] = 1000   # 55,000 kcal: the larder keeps its green level (10 staff days) after a bowl
 	tp.talk(7, keeper, "meal")
 	var again: String = tp.talk(7, keeper, "meal")
-	check(fake.given.size() == 1 and str(fake.given[0][0]) == str(wc["meal_item"]) and again.contains("tomorrow"), "one free bread a day (%s)" % str(fake.given))
+	check(fake.given.is_empty() and is_equal_approx(float(fake.vitals["fed"]), 1100.0) and int(fake.piles[1]) == 989 and again.contains("tomorrow"),
+		"one free bowl a day off the larder (11 turnips), eaten on the spot, no item (%s, fed %.0f, %d left)" % [str(fake.given), float(fake.vitals["fed"]), int(fake.piles[1])])
 	clock += DAY
+	fake.vitals["fed"] = 2400.0
+	check(tp.talk(7, keeper, "meal").contains("not hungry") and int(fake.piles[1]) == 989, "a full stomach: no bowl, the larder keeps it")
+	fake.vitals["fed"] = 0.0
+	fake.piles[1] = 400   # 22,000 kcal: under the green level
+	check(tp.talk(7, keeper, "meal").contains("bare") and int(fake.piles[1]) == 400, "the larder under its green level: no bowl")
+	fake.piles[1] = 1000
 	tp.talk(7, keeper, "meal")
-	check(fake.given.size() == 2, "the next day: bread again")
+	check(is_equal_approx(float(fake.vitals["fed"]), 600.0), "the next day: a bowl again")
 	fake.coins = 3
 	var said: String = tp.talk(7, keeper, "give")
 	check(int(t["funds_copper"]) == 100 and fake.rep == 0 and said.contains("Keep your coins"), "no coins: nothing taken")
@@ -1751,7 +1783,7 @@ func _test_temple() -> void:
 	clock += DAY
 	dlg._line_over = ""
 	dlg._apply(7, "char_7", keeper, [{"temple": "meal"}])
-	check(fake.given.size() == 3 and str(dlg._line_over).contains("bread"), "the {\"temple\": \"meal\"} talk effect gives the bread and says her answer (%s)" % dlg._line_over)
+	check(fake.given.is_empty() and str(dlg._line_over).contains("bowl"), "the {\"temple\": \"meal\"} talk effect serves the bowl and says her answer (%s)" % dlg._line_over)
 	dlg._apply(7, "char_7", keeper, [{"temple": "give"}])
 	check(int(t["funds_copper"]) == 155 and fake.rep == 11 and str(dlg._line_over).contains("Thank you"), "the {\"temple\": \"give\"} talk effect takes the gift (%s)" % dlg._line_over)
 	var talk: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/town_talk.json"))
@@ -2966,13 +2998,13 @@ func _test_quota() -> void:
 	check(not town._quota_held(t, t["jobs"][0]), "the log order is not held")
 	town.cfg["forage"] = forage_cfg.duplicate(true)   # Lane A 86907d6e: Tom's inventory page showed no food
 	t["staff"] = ["qt_a", "qt_b"]
-	(t["yard"]["goods"] as Array).append("1900")   # 6 raspberries (a forage.foods item) on the yard
+	(t["yard"]["goods"] as Array).append("1900")   # 600 raspberries (a forage.foods item) on the yard
 	t["yard"]["piles"]["1900"] = 904
-	fi.piles[904] = 6
+	fi.piles[904] = 600   # 2,400 kcal: 4 portions of 600 kcal (food plan F1)
 	town._quota_day(t)
 	var food_row: Array = t["inventory"].get("food", [])
-	check(food_row.size() == 2 and int(food_row[0]) == 6 and int(food_row[1]) == int(forage_cfg.get("meal_items", 4)) * 2 * int(forage_cfg.get("trade_larder_days", 3)),
-		"Tom's count has a food line: 6 in the larder against meals for the staff for the larder days (%s)" % str(food_row))
+	check(food_row.size() == 2 and int(food_row[0]) == 4 and int(food_row[1]) == int(forage_cfg.get("meal_items", 4)) * 2 * int(forage_cfg.get("trade_larder_days", 3)),
+		"Tom's count has a food line: 4 portions (600 kcal each) in the larder against meals for the staff for the larder days (%s)" % str(food_row))
 	(t["yard"]["goods"] as Array).erase("1900")
 	(t["yard"]["piles"] as Dictionary).erase("1900")
 	fi.piles.erase(904)
@@ -3059,7 +3091,11 @@ func _test_forage_day1() -> void:
 	check(town._camp_has(t, "raspberries") == 12 and town._larder_count(t) == 12 and not t.has("yard"), "the food lies on the camp larder by the fire: the larder holds 12")
 	var w: Dictionary = {"id": "fd_w", "town": "fd", "role": "worker", "purse": 0}
 	town._buy_meals(w, 21)
-	check(town._camp_has(t, "raspberries") == 8 and int(t["funds_copper"]) > 0, "the day's meals from the camp larder: 4 items; the meal copper stays in town (funds %d)" % int(t["funds_copper"]))
+	check(town._camp_has(t, "raspberries") == 12, "12 raspberries (48 kcal) are no day of meals (food plan F1: 2,400 kcal): none eaten")
+	town._camp_put(t, "potato", 21)   # 2,415 kcal
+	town._buy_meals(w, 21)
+	check(town._camp_has(t, "potato") == 0 and town._camp_has(t, "raspberries") == 12 and int(t["funds_copper"]) > 0 and bool(w.get("fed", false)),
+		"the day's meals from the camp larder by kcal: 21 potatoes, the pile with the most kcal; the meal copper stays in town (funds %d)" % int(t["funds_copper"]))
 	# The yard is done: the order moves there, and new food goes to the yard's piles; the camp piles are eaten first.
 	t["yard"] = {"x": 19980.0, "z": 5000.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": [], "piles": {}}
 	t["jobs"].append({"id": "fd_yard1", "kind": "yard", "state": "done", "at": [19980.0, 5000.0]})
@@ -3084,8 +3120,9 @@ func _test_forage_day1() -> void:
 	npc["pos"] = town._goods_spot(t["yard"], 0)
 	town._forage_hand(t, rec, npc, job)
 	check(town._yard_count(t, "potato") == 20 and town._camp_has(t, "potato") == 0, "after the yard, the food goes to the yard's piles (yard potatoes %d)" % town._yard_count(t, "potato"))
+	town._camp_put(t, "potato", 21)
 	town._buy_meals(w, 21)
-	check(town._camp_has(t, "raspberries") == 4 and town._yard_count(t, "potato") == 20, "the camp piles are eaten first (raspberries %d, potatoes %d)" % [town._camp_has(t, "raspberries"), town._yard_count(t, "potato")])
+	check(town._camp_has(t, "potato") == 0 and town._camp_has(t, "raspberries") == 12 and town._yard_count(t, "potato") == 20, "the camp piles are eaten first (camp potatoes %d, yard potatoes %d)" % [town._camp_has(t, "potato"), town._yard_count(t, "potato")])
 
 
 # The town's gatherer (Dave 22 Dec 2026: the town gathers its own resources; "gatherers probably use hand wagons to walk around and gather up
@@ -3141,10 +3178,11 @@ func _test_forage() -> void:
 	check(town._keep_ore(t, "potato") == 200, "Tom keeps 200 of each food off his sales")
 	var w: Dictionary = {"id": "ft_w", "town": "ft", "role": "worker", "purse": 0}
 	var funds: int = int(t["funds_copper"])
+	town._yard_goods(t, str(town.items.town_item_number("potato")), 2)   # 22 potatoes, 2,530 kcal (food plan F1: a day is 2,400 kcal)
 	town._buy_meals(w, 21)
-	check(int(t["funds_copper"]) == funds + 12 and town._yard_count(t, "potato") == 16 and int(w["purse"]) == 9,
-		"the day's meals from the larder (4 items, the fullest pile first): 12 of the 16 copper to the town; no kitchen: the outside share stays with the worker (funds +%d, purse %d)" % [int(t["funds_copper"]) - funds, int(w["purse"])])
-	town._yard_take(t, "potato", 16)
+	check(int(t["funds_copper"]) == funds + 12 and town._yard_count(t, "potato") == 1 and town._yard_count(t, "raspberries") == 12 and int(w["purse"]) == 9,
+		"the day's meals from the larder by kcal (21 potatoes, the pile with the most kcal): 12 of the 16 copper to the town; no kitchen: the outside share stays with the worker (funds +%d, purse %d)" % [int(t["funds_copper"]) - funds, int(w["purse"])])
+	town._yard_take(t, "potato", 1)
 	town._yard_take(t, "raspberries", 12)
 	funds = int(t["funds_copper"])
 	town._buy_meals(w, 21)
@@ -3169,7 +3207,7 @@ func _test_forage() -> void:
 	job["trips"].erase(id)
 	job.erase("none_day")
 	town.cfg["forage"]["full_days"] = 1
-	town._yard_goods(t, str(fi.town_item_number("raspberries")), 12)
+	town._yard_goods(t, str(fi.town_item_number("raspberries")), 600)   # 2,400 kcal: a day of meals (food plan F1b: the keep is in kcal)
 	fi.plants = [["0,0,9", Vector3(19985.0, 10.0, 5000.0), "raspberries", 5]]
 	fi.loose = {902: ["stone", Vector3(19990.0, 10.0, 5000.0), 10]}
 	npc["pos"] = Vector3(19980.0, 10.0, 5000.0)

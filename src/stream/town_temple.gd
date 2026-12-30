@@ -5,11 +5,14 @@ extends RefCounted
 #   town_growth.gd), after the pavilion. Prio 495 (TOWN_WORK_SYSTEM.md "Build order": it unlocks nothing).
 # - Tom hires the temple keeper (staff role temple_keeper) once it stands and the funds hold a day of wages. On shift she stands behind
 #   the altar (works.temple.work_at) on the floor, facing the door (works.temple.face_at).
-# - Her talk (town_talk.json temple_keeper, dialogue effect {"temple": what}): "meal" gives meal_item once a game day per character;
+# - Her talk (town_talk.json temple_keeper, dialogue effect {"temple": what}): "meal" serves a bowl (TownFood: food.bowl_kcal off the
+#   town's larder, eaten on the spot, no item; only while the larder holds its green level) once a game day per character;
 #   "give" takes give_copper into the town funds and adds rep_a_gift with her (ServerItems.add_rep).
 # - "sick" answers "Is anyone sick?" with the healer's rounds list (town_healer.gd list_text).
 # The meal days and the gifts live in t.temple_book (t.temple is the works' build state, replaced as it is built).
 # Read by src/stream/server_town.gd. Numbers are the thread's picks, open to Dave.
+
+const TownFood := preload("res://src/stream/town_food.gd")   # the bowl off the larder (food plan F1)
 
 var _host: WeakRef   # ServerTown holds this helper: a weak link back, so the two never keep each other alive
 var town:   # ServerTown
@@ -123,11 +126,17 @@ func talk(peer: int, npc_id: String, what: String) -> String:
 		if int(row.get("meal_day", -1)) == today:
 			return "You ate here today, friend. Come back tomorrow. Nobody goes hungry here."
 
-		items.give_to(peer, str(_wc().get("meal_item", "trail_bread")), 1)
+		if TownFood.full(items, peer):
+			return "You are not hungry, friend. Keep the bowl for one who is."
+
+		if not TownFood.take_bowl(town, t):   # off the town's larder (food plan F1; was bread from nothing, R-NPC-SAME-RULES)
+			return "The pantry is bare today, friend. I am sorry. Come back tomorrow."
+
+		TownFood.feed_peer(items, peer, TownFood.bowl_kcal(town))
 		row["meal_day"] = today
 		book[who] = row
 		town._dirty = true
-		return "Here, take this bread. It costs nothing. Eat, and rest a while."
+		return "Sit, and eat this bowl. It costs nothing. Rest a while."
 
 	if what == "give":
 		var copper: int = int(_wc().get("give_copper", 5))

@@ -374,7 +374,8 @@ func _init() -> void:
 	# (Lane A da20ac34: 420 turnips for 1,265 copper on day 8; MONEY_MODEL.md s7 F2); leather only to its keep (F3).
 	town.cfg["forage"] = forage_cfg   # erased above for the larder check
 	var fw: Dictionary = {"id": "fw", "staff": ["a", "b"], "log": [], "jobs": []}
-	var fneed: int = mini(int(town.cfg["forage"].get("meal_items", 4)) * 2 * int(town.cfg.get("trades", {}).get("food_buy_days", 3)) * preload("res://src/stream/town_money.gd").portion(town, "turnip"), town._keep_ore(fw, "turnip"))
+	const Food := preload("res://src/stream/town_food.gd")   # food plan F1b: the larder's need in kcal, in turnips (55 kcal)
+	var fneed: int = mini(ceili(float(int(town.cfg["forage"].get("meal_items", 4)) * 2 * int(town.cfg.get("trades", {}).get("food_buy_days", 3)) * Food.portion_kcal(town)) / float(Food.kcal_of(town, "turnip"))), town._keep_ore(fw, "turnip"))
 	check(TownScript.TownTrades.town_wants(town, fw, "turnip", 5000) == fneed and TownScript.TownTrades.town_wants(town, fw, "turnip", 3) == mini(3, fneed) and TownScript.TownTrades.town_wants(town, fw, "worm", 5000) == 5000
 		and TownScript.TownTrades.town_wants(town, fw, "leather", 50) == 20, "an empty larder buys %d turnips of 5,000 (2 staff); leather to its keep of 20; a good that is no larder food is bought in full" % fneed)
 
@@ -521,7 +522,7 @@ func _init() -> void:
 	var fl: Dictionary = {"id": "fl", "staff": ["a", "b"], "log": [], "jobs": [], "x": 0.0, "z": 0.0, "centre": {"stone": [0.0, 0.0]}, "camp_piles": {"blueberries": 2, "apple_summer": 1}}
 	var food_lot: Array = TownScript.StoreMaster.food_lot(town, fl)
 	check(food_lot.size() == 1 and food_lot[0] == ["apple_summer", 11, 200, false, "camp"] and int(fi.piles[1]) == 300,
-		"3,500 food over a keep of 80: Tom takes 200, the most valued food first (%s)" % str(food_lot))
+		"72,000 kcal (120 portions) over a keep of 80: Tom takes 40 portions (24,000 kcal), 200 apples, the most valued food first (%s)" % str(food_lot))
 	food_lot[0][2] = 50
 	TownScript.StoreMaster.lot_back(town, fl, food_lot[0])
 	check(int(fi.piles[1]) == 350, "the 50 apples nobody bought go back to their larder pile (%d)" % int(fi.piles[1]))
@@ -532,15 +533,15 @@ func _init() -> void:
 	for row in food_lot:
 		food_n += int(row[2])
 
-	check(food_n == 282 and int(fi.piles[1]) == 68 and int(fi.piles[2]) == 3000, "a big day's most: 350 apples and 12 bowls of blueberries are 362 portions; the keep of 80 portions stays, the rest is apples (%d)" % food_n)
+	check(food_n == 50 and int(fi.piles[1]) == 300 and int(fi.piles[2]) == 3000, "a big day's most: 350 apples and 3,000 blueberries are 54,000 kcal, 90 portions of 600; the keep of 80 stays, the rest (6,000 kcal) is 50 apples (%d)" % food_n)
 	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "at the keep: nothing more")
 	town.cfg["trades"]["food_sale_a_day"] = 200
 	fi.piles = {1: 0, 2: 30000}
 	food_lot = TownScript.StoreMaster.food_lot(town, fl)
-	check(food_lot.size() == 1 and int(food_lot[0][2]) == 10000 and int(fi.piles[2]) == 20000, "120 bowls of blueberries over a keep of 80 portions: Tom takes 40 whole bowls (%s)" % str(food_lot))
+	check(food_lot.size() == 1 and int(food_lot[0][2]) == 18000 and int(fi.piles[2]) == 12000, "30,000 blueberries are 200 portions over a keep of 80: Tom takes 120 portions (72,000 kcal), 72 whole bowls (%s)" % str(food_lot))
 	fi.piles = {1: 0, 2: 3000}
-	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "12 bowls of blueberries are under the keep of 80 portions: no food sale (Lane B 7873c876: 15,328 blueberries held the gatherers off)")
-	check(preload("res://src/stream/town_money.gd").larder_portions(town, fl) == 12, "the larder counts portions: 3,000 blueberries are 12 bowls (%d)" % preload("res://src/stream/town_money.gd").larder_portions(town, fl))
+	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "3,000 blueberries (20 portions) are under the keep of 80 portions: no food sale (Lane B 7873c876: 15,328 blueberries held the gatherers off)")
+	check(preload("res://src/stream/town_money.gd").larder_portions(town, fl) == 20, "the larder counts portions of 600 kcal (food plan F1b): 3,000 blueberries are 12,000 kcal, 20 portions (%d)" % preload("res://src/stream/town_money.gd").larder_portions(town, fl))
 	fi.piles = {1: 500, 2: 3000}
 	town.cfg["trades"]["food_sale_a_day"] = 0
 	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "trades.food_sale_a_day 0: no food sale")

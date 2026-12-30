@@ -262,9 +262,16 @@ func _farmstead(town, items, t: Dictionary, job: Dictionary) -> void:
 		items.crew_site_add(cellar, str(need[0]), int(need[1]))
 
 	t["works"].append("root_cellar")
+	season[0] = "autumn"   # food plan F1: the winter keep (his household's rations for 91 days, in kcal) in autumn and winter only
 	job["own"] = {"turnip": 60}
 	town._cellar_store(t)
-	check(items.crew_store_count(cellar, "turnip") == 60 and town._cellar_count(t, "turnip") == 60 and not job["own"].has("turnip"), "his winter turnips go into the root cellar")
+	check(items.crew_store_count(cellar, "turnip") == 60 and town._cellar_count(t, "turnip") == 60 and not job["own"].has("turnip"), "autumn: his winter turnips go into the root cellar")
+	season[0] = "spring"
+	town._cellar_store(t)
+	check(town._cellar_count(t, "turnip") == 0 and int(job["own"].get("turnip", 0)) == 60, "spring: last winter's store comes out of the cellar, back to his sale")
+	season[0] = "autumn"
+	town._cellar_store(t)
+	check(town._cellar_count(t, "turnip") == 60, "autumn again: into the cellar")
 	items.report_position(2, items.crew_item_pos(cellar))   # in reach: only the town-store rule refuses him
 	check(items._chest_of(2, cellar) == null, "a player may not open the town's root cellar")
 	season[0] = "autumn"
@@ -284,7 +291,7 @@ func _money(town, items, t: Dictionary, job: Dictionary) -> void:
 	job["pack"] = {turnip: 200}
 	job["deliver"] = true
 	town._deliver(t, job)
-	check(int(job["own"].get("turnip", 0)) == 60 and town._yard_count(t, "turnip") == 140 and not bool(job["deliver"]), "60 turnips kept for his winter, 140 sold onto the yard (%s)" % str(t["log"].back()))
+	check(int(job["own"].get("turnip", 0)) == 0 and town._yard_count(t, "turnip") == 200 and not bool(job["deliver"]), "spring: no winter keep (food plan F1: autumn and winter only), all 200 sold onto the yard (%s)" % str(t["log"].back()))
 	check(int(farmer["ledger_extra"]["lease_paid"]) > 0 and int(farmer["ledger_extra"]["lease_left"]) == 300 - int(farmer["ledger_extra"]["lease_paid"]) and int(farmer["purse"]) >= 20, "a payment on the lease from his purse (%s)" % str(farmer["ledger_extra"]))
 	check(int(t["funds_copper"]) < 5000, "the town paid for the turnips (funds %d)" % int(t["funds_copper"]))
 	var most: int = int(town.cfg.get("trades", {}).get("surplus_most", 500))   # Lane A d23e9ba4: the town bought 3,700 roots over a full larder

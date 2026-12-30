@@ -5,30 +5,13 @@ extends RefCounted
 # the first argument, as the job sets (R-NPC-JOB-SETS).
 
 
-# Food on the larder in portions: each food by its sale lot (a bowl of 250 blueberries is one portion, an apple one). The forage stop
+# Food on the larder in portions of TownFood.portion_kcal (food plan F1: the meals eat by kcal; was each food by its sale lot, so 2
+# turnips, 110 kcal, were a portion and a 10-day keep held under 2 days of food). The forage stop
 # (TownGatherer) and Tom's food sale (StoreMaster.food_lot) count portions. Lane B 7873c876: 15,328 blueberries, worth 61 copper, made
 # 30,146 food items over a keep of 760, so the gatherers stopped on d3 and never started again; once the apples are sold, the food sale
 # earns about 30 copper a day. A food on two lists counts once.
 static func larder_portions(town, t: Dictionary) -> int:
-	var n: int = 0
-	var seen: Dictionary = {}
-
-	for item in town._larder_foods():
-		if seen.has(str(item)):
-			continue
-
-		seen[str(item)] = true
-		n += floori(float(town._crate_count(t, str(item)) + town._camp_has(t, str(item)) + town._pile_count(t, str(item))) / float(portion(town, str(item))))
-
-	return n
-
-
-# Items in one portion of a larder food: its sale lot (items.json sell_lot), at least 1.
-static func portion(town, item: String) -> int:
-	if town.items == null or not ("table" in town.items) or town.items.table == null:
-		return 1
-
-	return maxi(int(town.items.table.entry(item).get("sell_lot", 1)), 1)
+	return preload("res://src/stream/town_food.gd").portions(town, t)   # food plan F1: in kcal (TownFood.portion_kcal, 600), as the meals eat
 
 
 # Tom's sale round visits the vendors with the most coin for town goods first (ServerTrade.town_budget). Lane B 7873c876: Hob, first on
@@ -152,7 +135,9 @@ static func wants(town, t: Dictionary, item: String, n: int) -> int:
 	var season: String = str(town.items._season_of(Vector3(float(t.get("x", 0.0)), 0.0, float(t.get("z", 0.0))))) if town.items != null and town.items.has_method("_season_of") else ""
 	var winter: bool = (store.get("seasons", []) as Array).has(season)   # the food store's seasons, as ServerTown._keep_ore
 	var days: int = int(fc.get("full_days", 10)) if winter else int(tc.get("food_buy_days", 3))
-	var gap: int = (int(fc.get("meal_items", 4)) * (t.get("staff", []) as Array).size() * days - larder_portions(town, t)) * portion(town, item)
+	var food = preload("res://src/stream/town_food.gd")
+	var k: int = food.kcal_of(town, item)
+	var gap: int = ceili(float((int(fc.get("meal_items", 4)) * (t.get("staff", []) as Array).size() * days - larder_portions(town, t)) * food.portion_kcal(town)) / float(k)) if k > 0 else 0   # the gap in kcal, in items of this food (food plan F1)
 	var held: int = town._yard_count(t, item) + town._camp_has(t, item)
 	return clampi(mini(gap, town._keep_ore(t, item) - held), 0, n)
 
