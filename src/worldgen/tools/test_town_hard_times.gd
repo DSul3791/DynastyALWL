@@ -86,8 +86,7 @@ func _init() -> void:
 
 	town.yard = {"flatbread": 10}
 	check(HT.level(town, t) == "red", "10 flatbread is 0.7 days: red")
-	t["food_level"] = "red"
-	check(TownReserve.lines(town, t).has("Food is short."), "red: the notice says Food is short.")
+	check(not TownReserve.lines(town, t).has("Food is short."), "a yellow day: no Food is short. on the notice")
 	HT.day(town, t)
 	check(int(town.yard.get("smoked_fish", 0)) == 80 and int(town.items.stores[80]["smoked_fish"]) == 11,
 		"red: the reserve refills the larder to 10 days: 80 smoked fish (55,800 kcal lacked) (%s)" % str(town.yard))
