@@ -1021,7 +1021,13 @@ static func _cellar_id(town, t: Dictionary, fk: int = 0) -> int:
 	var rc: Dictionary = t["root_cellar" + sfx_of(fk)]
 	var old: int = int(rc.get("id", -1))
 	var home: Array = rc.get("home", [])
-	var kind: String = town.items.crew_bp_kind(str(town.cfg.get("farm", {}).get("farmstead", {}).get("cellar_bp", "root_cellar")))
+	var kind: String = str(rc.get("kind", ""))
+
+	if kind == "":   # the blueprint's structure kind, looked up once (crew_bp_kind walks the blueprint list)
+		kind = town.items.crew_bp_kind(str(town.cfg.get("farm", {}).get("farmstead", {}).get("cellar_bp", "root_cellar")))
+
+		if kind != "":
+			rc["kind"] = kind
 
 	if home.size() < 2 or kind == "":
 		return old
