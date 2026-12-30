@@ -4,6 +4,7 @@ const TownTrades := preload("res://src/stream/town_trades.gd")
 const TownFood := preload("res://src/stream/town_food.gd")   # kcal of food, the winter keep (food plan F1)
 const TownMarketFood := preload("res://src/stream/town_market_food.gd")   # the morning market stall (food plan F4b)
 const TownGoodwill := preload("res://src/stream/town_goodwill.gd")   # the goodwill share of a harvest (food plan F6a)
+const TownFarmMore := preload("res://src/stream/town_farm_more.gd")   # more fields by need (food plan F8b-1)
 
 # The farmer's instruction set (Dave 25 Dec 2026, R-NPC-JOB-SETS: one set a job title, never combined). Static functions; `town` is the
 # ServerTown node. Moved out of server_town.gd as it was (no rule change).
@@ -54,6 +55,7 @@ static func _farm_tick(town, t: Dictionary) -> void:
 
 	if town._has_role(t, "farmer"):
 		_farmstead_tick(town, t, fc)
+		TownFarmMore.tick(town, t)   # one more field when the town's eaters want it (food plan F8b-1)
 
 	for k in farms.size():   # a bee errand he never reached in a day (a hive across water): dropped, so the field is worked again
 		var job: Dictionary = _farm_job(town, t, k)
@@ -209,16 +211,17 @@ static func _farm_job(_town, t: Dictionary, k: int) -> Dictionary:
 	return {}
 
 
-# The field's two 10 x 10 m blocks: their middles along the field's long side.
-static func _farm_centres(f: Dictionary) -> Array:
-	var r: Dictionary = f["rect"]
-	var dir: Vector2 = Vector2.from_angle(float(r["dir"]))
-	var c: Vector2 = Vector2(float(r["x"]), float(r["z"]))
-	var n: int = maxi(int(round(float(r["half_l"]) * 2.0 / 10.0)), 1)
+# The fields' 10 x 10 m blocks (two a field): their middles along each field's long side; the first field, then each extra field with its lot
+# done (TownFarmMore.rects, food plan F8b-1), so a block keeps its number.
+static func _farm_centres(town, t: Dictionary, f: Dictionary) -> Array:
 	var out: Array = []
 
-	for i in n:
-		out.append(c + dir * (-float(r["half_l"]) + 5.0 + 10.0 * float(i)))
+	for r in TownFarmMore.rects(town, t, f):
+		var dir: Vector2 = Vector2.from_angle(float(r["dir"]))
+		var c: Vector2 = Vector2(float(r["x"]), float(r["z"]))
+
+		for i in maxi(int(round(float(r["half_l"]) * 2.0 / 10.0)), 1):
+			out.append(c + dir * (-float(r["half_l"]) + 5.0 + 10.0 * float(i)))
 
 	return out
 
@@ -245,7 +248,7 @@ static func _farm_step(town, t: Dictionary, job: Dictionary) -> bool:
 	var tid: String = str(t["id"])
 	var most: int = int(fc.get("cells_a_step", 10))
 	var blocks: Array = f.get("blocks", [])
-	var centres: Array = _farm_centres(f)
+	var centres: Array = _farm_centres(town, t, f)
 
 	for i in centres.size():   # 1. till
 		while blocks.size() <= i:
