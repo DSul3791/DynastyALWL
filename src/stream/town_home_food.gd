@@ -415,7 +415,7 @@ static func _buy(town, t: Dictionary, rec: Dictionary, b: Dictionary) -> void:
 # --- Barter (food plan 3.6, slice F5b): a producer at his stall whose home pantry is low buys his household's lack from another producer's
 # stall at M; when that producer's pantry is low too, he takes his lack from this stall. The two buys settle as one coin sum: the one who
 # owes more pays the difference into the other's till (as a player's trade window). Once a producer a day, with the first stall that sells
-# him food. Producers buy on their purse's overdraft (Dave 22 Dec 2026: tradespeople, no limit).
+# him food (a stall stocked today). Producers buy on their purse's overdraft (Dave 22 Dec 2026: tradespeople, no limit).
 # shortcut: the goods go straight into the home pantries (each carries them home at his stall's close).
 
 # A stall holder's staff record: an own-account producer (rec.market) or a farm order's first worker.
@@ -439,14 +439,15 @@ static func _lack(town, t: Dictionary, rec: Dictionary) -> int:
 	return int(float(_c(town).get("stock_days", 3.0)) * float(need)) - have if have < int(float(_c(town).get("low_days", 1.5)) * float(need)) else 0
 
 
-# Producer rec at his stocked stall `mine`: at most one barter a day.
+# Producer rec at his stocked stall `mine`: at most one barter a day. With no seller yet he looks again after market.look_h.
 static func barter(town, t: Dictionary, rec: Dictionary, mine: int) -> void:
-	var day: int = town._day(town._now())
+	var now: float = town._now()
+	var day: int = town._day(now)
 
-	if _c(town).is_empty() or int(rec.get("barter_day", -1)) == day:
+	if _c(town).is_empty() or int(rec.get("barter_day", -1)) == day or now < float(rec.get("barter_look_s", -1.0)):
 		return
 
-	rec["barter_day"] = day
+	rec["barter_look_s"] = now + float(TownMarketFood._c(town).get("look_h", 0.25)) * 3600.0
 	var lack_a: int = _lack(town, t, rec)
 
 	if lack_a <= 0:
@@ -454,20 +455,21 @@ static func barter(town, t: Dictionary, rec: Dictionary, mine: int) -> void:
 
 	var most_kg: float = float(TownMarketFood._c(town).get("carry_kg", 40.0))
 	var big: int = 1 << 30   # the overdraft: no coin limit
+	var home_a: String = home_of(town, t, str(rec.get("id", "")))
 
 	for holder in TownMarketFood._holders(town, t):
 		var m: Dictionary = holder.get("market", {})
 		var other: Dictionary = _holder_rec(town, holder)
 
-		if not m.has("stocked") or int(m.get("stall", 0)) == mine or other.is_empty() or is_same(other, rec):
-			continue
+		if not m.has("stocked") or int(m.get("day", -1)) != day or int(m.get("stall", 0)) == mine or other.is_empty() or is_same(other, rec):
+			continue   # not stocked, an old day's stall, his own, or no producer
 
 		var want_a: Dictionary = _pick(town, int(m["stall"]), lack_a, big, most_kg)
 
 		if want_a.is_empty():
 			continue
 
-		var lack_b: int = _lack(town, t, other)
+		var lack_b: int = _lack(town, t, other) if home_of(town, t, str(other.get("id", ""))) != home_a else 0   # one house: one lack
 		var a: Array = _take(town, int(m["stall"]), want_a)
 		var b: Array = _take(town, mine, _pick(town, mine, lack_b, big, most_kg)) if lack_b > 0 else [{}, 0]
 		_into(town, t, rec, a[0])
@@ -483,10 +485,21 @@ static func barter(town, t: Dictionary, rec: Dictionary, mine: int) -> void:
 			var dm: Dictionary = TownMarketFood._stall_data(town, mine)
 			dm["till"] = int(dm.get("till", 0)) - net
 
+		rec["barter_day"] = day
+		_ledger(rec, day, a[0], b[0], -net)
+		_ledger(other, day, b[0], a[0], net)
 		town._dirty = true
 		town._log(t, "%s and %s traded at the market: %s for %s, %d copper to %s" % [str(rec.get("name", "")), str(other.get("name", "")), _said(a[0]), _said(b[0]),
 			absi(net), str(other.get("name", "")) if net > 0 else str(rec.get("name", ""))])
 		return
+
+
+# The trades ledger row's extra (TownTrades.ledger_day): the day's barter, what he got, gave and the coin (+ in, - out).
+static func _ledger(rec: Dictionary, day: int, got: Dictionary, gave: Dictionary, coin: int) -> void:
+	if not rec.has("ledger_extra"):
+		rec["ledger_extra"] = {}
+
+	rec["ledger_extra"]["barter"] = [day, _said(got), _said(gave), coin]
 
 
 static func _into(town, t: Dictionary, rec: Dictionary, got: Dictionary) -> void:

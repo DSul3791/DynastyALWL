@@ -207,6 +207,16 @@ func _test_barter(cfg: Dictionary) -> void:
 	town.items.stores[60] = {"raw_meat": 20}
 	town.items._items[50] = {"struct": {"kind": "sales_stall", "stall": {"prices": {"flatbread": 5}, "till": 0}}}
 	town.items._items[60] = {"struct": {"kind": "sales_stall", "stall": {"prices": {"raw_meat": 4}, "till": 0}}}
+	var job: Dictionary = t["jobs"][0]
+	var farm_m: Dictionary = job["market"]
+	job.erase("market")   # 9:00: the farmer is not at his stall yet
+	H.barter(town, t, hunter, 60)
+	check(not hunter.has("barter_day") and (t["homes"]["house_2"].get("pantry", {}) as Dictionary).is_empty(), "no other stall stocked yet: no barter, and the day is not used up")
+	job["market"] = farm_m
+	town.clock += 600.0
+	H.barter(town, t, hunter, 60)
+	check((t["homes"]["house_2"].get("pantry", {}) as Dictionary).is_empty(), "the farmer stocks 10 minutes later: the hunter looks again only after look_h")
+	town.clock += 0.25 * 3600.0
 	H.barter(town, t, hunter, 60)
 	var hp: Dictionary = t["homes"]["house_2"].get("pantry", {})
 	var fp: Dictionary = t["homes"]["house_3"].get("pantry", {})
@@ -214,8 +224,12 @@ func _test_barter(cfg: Dictionary) -> void:
 	check(int(town.items._items[50]["struct"]["stall"]["till"]) == 46 and int(town.items._items[60]["struct"]["stall"]["till"]) == 0 and int(hunter["purse"]) == -46 and int(farmer["purse"]) == 10,
 		"one coin sum: 90 for the bread less 44 for the meat, 46 from the hunter's purse (overdraft) into the farmer's till")
 	check(int(town.items.stores[50]["flatbread"]) == 2 and int(town.items.stores[60]["raw_meat"]) == 9, "the goods leave both stalls")
+	check(hunter["ledger_extra"]["barter"] == [today, "18 flatbread", "11 raw_meat", -46] and farmer["ledger_extra"]["barter"] == [today, "11 raw_meat", "18 flatbread", 46],
+		"a ledger row each: what he got, gave and the coin (%s)" % str(hunter.get("ledger_extra", {})))
+	t["homes"]["house_2"]["pantry"] = {}
+	town.clock += 0.25 * 3600.0
 	H.barter(town, t, hunter, 60)
-	check(int(t["homes"]["house_2"]["pantry"].get("flatbread", 0)) == 18, "one barter a day")
+	check((t["homes"]["house_2"]["pantry"] as Dictionary).is_empty(), "one barter a day (his pantry empty again: still none)")
 	var b2: Dictionary = {"id": "h2", "name": "Tobin", "role": "fisher", "purse": 0}
 	town.staff["h2"] = b2
 	H.barter(town, t, b2, 70)
