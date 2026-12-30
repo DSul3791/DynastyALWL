@@ -286,12 +286,12 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 # above (snap) give the same points where a foundation is, and the nearer point wins. Each returns [[spot, yaw, ground distance], ...] within
 # ANCHOR_REACH_M of the cursor across the ground, at most one a point, never where its kind already lies. `gables`: gables_within near the cursor.
 # shortcut: take-down (server _holds_up) asks these snap points too, so a piece held only by a neighbour of its own kind (a row of ceilings) stays up
-# when the wall under it comes down; there is no structural support rule yet. The near side of a roof slope's top is not offered (as QA #227).
+# when the wall under it comes down; there is no structural support rule yet (docs/TODO.md).
 const SNAP_ALL_LOOK_M := 5.0   # rows this near the cursor across the ground are read (a 4 m piece's far cell and the reach to it)
 
 
-# A square ceiling cell (2 m): beside the top line of a wall or a flat beam, on either side (its foot on the top); beside a roof panel's high edge on its
-# far side (QA #227 and Dave's player, 30 Dec 2026: "ceilings would not attach to the top of roof slopes"); beside a standing ceiling at its height (the
+# A square ceiling cell (2 m): beside the top line of a wall or a flat beam, on either side (its foot on the top); beside a roof panel's high edge on
+# either side, past it or over the slope (QA #227 and Dave's player, 30 Dec 2026: "ceilings would not attach to the top of roof slopes"); beside a standing ceiling at its height (the
 # old 3-cell reach from a foundation, R-BUILD-CEILING-REACH, no longer limits the snap point). Triangle ceilings keep beside_spots (ceiling_beside).
 static func ceiling_on_pieces(cfg: Dictionary, def: Dictionary, spot: Vector3, rows: Array, gables: Array = []) -> Array:
 	if is_triangle(def):
@@ -327,7 +327,8 @@ static func ceiling_on_pieces(cfg: Dictionary, def: Dictionary, spot: Vector3, r
 
 			if not _floor_at(cfg, Vector3(edge.x + rising.x * CEILING_HALF_M, high - CEILING_TOP_M, edge.y + rising.y * CEILING_HALF_M), rows):   # a panel hung from a ceiling's edge: that ceiling is its top
 				for off in _cell_offsets(float(base.get("footprint_x", ROOF_PANEL_WIDTH_M))):
-					cells.append([edge + along * off + rising * CEILING_HALF_M, high])
+					for side in [1.0, -1.0]:   # past the edge, and over the slope's top (its foot on the edge, the slope falling away under it)
+						cells.append([edge + along * off + rising * (CEILING_HALF_M * side), high])
 		elif kind == "floor" and not is_triangle(base) and not bool(base.get("foundation", false)):
 			for step in [Vector2(CEILING_CELL_M, 0.0), Vector2(-CEILING_CELL_M, 0.0), Vector2(0.0, CEILING_CELL_M), Vector2(0.0, -CEILING_CELL_M)]:
 				cells.append([world_of(row, step), pos.y])

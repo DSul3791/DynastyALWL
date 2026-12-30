@@ -204,12 +204,12 @@ func _init() -> void:
 	check(bool(hung[2]) and hung[0].is_equal_approx(Vector3(53.0, 12.7, 49.0)), "a ceiling snaps beside a ceiling near a foundation, at its height (%s)" % str(hung))
 	var from_top: Array = Rules.snap(cfg, "floor_section_kit", Vector3(51.9, 12.82, 49.0), 0, hall)
 	check(bool(from_top[2]) and from_top[0].is_equal_approx(Vector3(53.0, 12.7, 49.0)), "aimed at a ceiling's top near its edge, the cell beside wins over the foundation under it (QA #130, %s)" % str(from_top))
-	# A ceiling snaps to a roof panel's high edge, on its far side, as to a wall top (QA #227, 30 Dec 2026); never under the panel itself.
+	# A ceiling snaps to a roof panel's high edge, on its far side, as to a wall top (QA #227, 30 Dec 2026), and over the slope too (R-BUILD-SNAP-ALL).
 	var roofed: Array = [{"pos": Vector3(50.0, 10.0, 50.0), "state": 25, "yaw": 0.0}, {"pos": Vector3(49.0, 15.0, 51.0), "state": int(cfg["structures"]["thatch_roof"]["state"]), "yaw": 0.0}]
 	var on_roof: Array = Rules.snap(cfg, "floor_section_kit", Vector3(49.1, 15.9, 48.9), 0, roofed)
 	check(bool(on_roof[2]) and on_roof[0].is_equal_approx(Vector3(49.0, 16.0, 49.0)), "a ceiling snaps beside a roof panel's high edge, at its top (QA #227, %s)" % str(on_roof))
 	var under_roof: Array = Rules.snap(cfg, "floor_section_kit", Vector3(49.1, 15.9, 51.1), 0, roofed)
-	check(not (bool(under_roof[2]) and is_equal_approx(under_roof[0].y, 16.0)), "never under the panel, at its top's height (%s)" % str(under_roof))
+	check(bool(under_roof[2]) and under_roof[0].is_equal_approx(Vector3(49.0, 16.0, 51.0)), "and over the slope, its foot on the panel's high edge (R-BUILD-SNAP-ALL, coordinator 30 Dec 2026; %s)" % str(under_roof))
 	var porch: Array = [{"pos": Vector3(50.0, 10.0, 50.0), "state": 25, "yaw": 0.0}, {"pos": Vector3(49.0, 12.7, 49.0), "state": 23, "yaw": 0.0}, {"pos": Vector3(49.0, 11.82, 47.0), "state": int(cfg["structures"]["thatch_roof"]["state"]), "yaw": 180.0}]
 	var on_porch: Array = Rules.snap(cfg, "floor_section_kit", Vector3(49.1, 12.82, 48.9), 0, porch)
 	check(not (bool(on_porch[2]) and is_equal_approx(on_porch[0].y, 12.82) and is_equal_approx(on_porch[0].x, 49.0) and is_equal_approx(on_porch[0].z, 49.0)), "a panel hung from a ceiling's edge offers no second ceiling on that ceiling (%s)" % str(on_porch))
