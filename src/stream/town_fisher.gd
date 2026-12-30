@@ -11,6 +11,9 @@ extends RefCounted
 # the trap's goods are taken at the yard and the trap made at a bench in fisher.make_s; each fish smoked in fisher.smoke_s (NPC same rules,
 # Dave 23 Dec 2026); no bait.
 
+const TownMarketFood := preload("res://src/stream/town_market_food.gd")   # own account and the market stall (food plan 3.8, F4c)
+const TownTrades := preload("res://src/stream/town_trades.gd")
+
 # Trap spots in the fresh water River Rd leads to (places.fresh): rings round it, fisher.depth_m deep at the spot itself (items.water_depth_at,
 # else the water kind's cell depth), fisher.spacing_m apart, each with a dry shore spot within fisher.shore_m where the fisher stands.
 # [[water x, z, shore x, z], ...], up to fisher.traps. Kept once found; none found: looked for again the next day.
@@ -92,6 +95,12 @@ static func _dry_beside(town, kind_at: Callable, at: Vector2, reach: float) -> V
 # catch; (3) with fish and salt in hand, at the town smoker he smokes them; (4) with a catch, at the yard he takes salt for the fish (when the
 # town has a smoker) and puts down the rest.
 static func _fisher_plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
+	TownMarketFood.own_account(town, rec)   # he works for himself (Dave 29 Dec 2026)
+	var market: Dictionary = TownMarketFood.stall_plan(town, t, rec, npc, (rec.get("catch", {}) as Dictionary).is_empty() and not rec.has("smoke_until"))   # his food at a stall in the morning
+
+	if not market.is_empty():
+		return market
+
 	var traps: Array = (rec.get("traps", []) as Array).filter(func(trap): return town.items.crew_item_pos(int(trap["id"])) != Vector3.INF)   # one a player took or broke is set again
 	rec["traps"] = traps
 	var spots: Array = _trap_spots(town, t)
@@ -285,16 +294,19 @@ static func _fisher_drop(town, t: Dictionary, rec: Dictionary, smoker: bool) -> 
 	var keep_fish: bool = smoker and int(rec.get("salt", 0)) == 0 and _fisher_fish(town, rec) > 0 and town._yard_count(t, salt_id) > 0
 
 	if keep_fish:
-		rec["salt"] = town._yard_take(t, salt_id, _fisher_fish(town, rec))
+		rec["salt"] = TownTrades.town_buy(town, t, rec, salt_id, _fisher_fish(town, rec)) if TownMarketFood.own_role(town, rec) else town._yard_take(t, salt_id, _fisher_fish(town, rec))   # own account: he buys it at R
 
 	var catch: Dictionary = rec.get("catch", {})
+	var goods: Dictionary = {}
 
 	for id in catch.keys():
 		if keep_fish and town.items.crew_in_group("fish", str(id)):
 			continue
 
-		town._yard_goods(t, str(town.items.town_item_number(str(id))), int(catch[id]))
+		goods[str(id)] = int(catch[id])
 		catch.erase(id)
+
+	TownMarketFood.drop_catch(town, t, rec, goods)   # own account: the town buys what it needs, his food waits for a stall; else onto the goods piles
 
 	rec["catch"] = catch
 	town._dirty = true

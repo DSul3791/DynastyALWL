@@ -3,10 +3,12 @@ extends RefCounted
 # The town hunter (Town trades design T4a, Dave 22 Dec 2026 05:23Z: "hunters ... may hunt everywhere outside the town; daylight and sleep
 # limit him; he tracks and watches game; he goes no more than a day away"). All in person, on the server: he makes his snares at the town
 # bench from the town's twine and sticks, walks his snare line on the worn game trails outside the town circle, sets the snares, checks them
-# (the come-back roll, traps.json away_note), takes each whole catch and carries it to the yard's goods piles. Numbers: town.json "hunt",
+# (the come-back roll, traps.json away_note), takes each whole catch and carries it to the yard. On his own account (food plan 3.8) the town
+# buys what it needs there and he sells the rest of his food at a market stall (town_market_food.gd). Numbers: town.json "hunt",
 # the thread's picks, open to Dave. Plan: /mnt/project-files/town-trades/T4_Hunter_Butcher_Plan.md.
 
 const NpcSkills := preload("res://src/stream/npc_skills.gd")   # his Tracking, a player's record (NPC_NEEDS_PLAN N3)
+const TownMarketFood := preload("res://src/stream/town_market_food.gd")   # own account and the market stall (food plan 3.8, F4c)
 const SNARE_NEEDS := {"twine": 3, "stick": 2}   # recipes.json snare (number 177): 3 twine, 2 sticks at the workbench
 const PIT_ITEM := "pit_spiked"   # recipes.json 766 Spiked small pit trap: a wooden shovel (2 sticks by hand), 30 sticks, 10 twine, 2000 leaves
 const PIT_NEEDS := {"twine": 10, "stick": 32}
@@ -33,6 +35,11 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 	var hc: Dictionary = town.cfg.get("hunt", {})
 	var h: Dictionary = rec.get("hunt", {})
 	rec["hunt"] = h
+	TownMarketFood.own_account(town, rec)   # he works for himself (Dave 29 Dec 2026): no wage, no piece pay
+	var market: Dictionary = TownMarketFood.stall_plan(town, t, rec, npc, int(h.get("i", 0)) == 0 and (h.get("pack", {}) as Dictionary).is_empty())   # his food at a stall in the morning, between rounds
+
+	if not market.is_empty():
+		return market
 
 	if not h.has("line") or ((h["line"] as Array).is_empty() and int(h.get("line_day", -1)) != town._day(town._now())):
 		h["line"] = line_spots(t)   # [[x, z, snare id or 0], ...]; none yet (no worn trail): looked for again the next day
@@ -354,10 +361,20 @@ func _home(t: Dictionary, rec: Dictionary, npc: Dictionary, h: Dictionary) -> Di
 		if Vector2(y.x - npc["pos"].x, y.z - npc["pos"].z).length() > 4.0:
 			return {"goal": town._via_road(rec, npc, y), "mps": 1.6}
 
-		for number in h["pack"]:
-			town._yard_goods(t, str(number), int(h["pack"][number]))
+		var paid: int = 0
 
-		town._log(t, "%s brought in %s" % [str(rec.get("name", "")), ", ".join((h["pack"] as Dictionary).keys().map(func(n): return "%d %s" % [int(h["pack"][n]), str(town.items.town_item_id(int(n))).replace("_", " ")]))])
+		if TownMarketFood.own_role(town, rec):
+			var catch: Dictionary = {}
+
+			for number in h["pack"]:
+				catch[str(town.items.town_item_id(int(number)))] = int(h["pack"][number])
+
+			paid = TownMarketFood.drop_catch(town, t, rec, catch)   # own account: the town buys what it needs, his food waits for a stall
+		else:
+			for number in h["pack"]:
+				town._yard_goods(t, str(number), int(h["pack"][number]))
+
+		town._log(t, "%s brought in %s%s" % [str(rec.get("name", "")), ", ".join((h["pack"] as Dictionary).keys().map(func(n): return "%d %s" % [int(h["pack"][n]), str(town.items.town_item_id(int(n))).replace("_", " ")])), "; the town paid %d copper" % paid if paid > 0 else ""])
 		h["pack"] = {}
 		town._dirty = true
 		return {"work": true}
