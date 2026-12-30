@@ -297,7 +297,7 @@ func _money(town, items, t: Dictionary, job: Dictionary) -> void:
 	town._deliver(t, job)
 	check(int(job["own"].get("turnip", 0)) == 0 and town._yard_count(t, "turnip") == 200 and not bool(job["deliver"]), "spring: no winter keep (food plan F1: autumn and winter only), all 200 sold onto the yard (%s)" % str(t["log"].back()))
 	check(int(farmer["ledger_extra"]["lease_paid"]) > 0 and int(farmer["ledger_extra"]["lease_left"]) == 300 - int(farmer["ledger_extra"]["lease_paid"]) and int(farmer["purse"]) >= 20, "a payment on the lease from his purse (%s)" % str(farmer["ledger_extra"]))
-	check(int(t["funds_copper"]) < 5000, "the town paid for the turnips (funds %d)" % int(t["funds_copper"]))
+	check(int(t["funds_copper"]) < 5000 and int(t["funds_copper"]) >= 5000 - 132, "the town paid for the turnips by kcal: at most 200 x 55 kcal x 12 / 1,000 = 132 (at W 3, at least 150) (funds %d)" % int(t["funds_copper"]))
 	check(is_equal_approx(TownTrades.buy_value(town, "turnip"), 0.66) and is_equal_approx(TownTrades.buy_value(town, "carrot"), 0.36) and is_equal_approx(TownTrades.buy_value(town, "worm"), TownTrades._value(town, "worm")),
 		"the town pays a larder food by kcal (12 copper the 1,000: turnip 0.66, carrot 0.36), not W 3; other goods at W (21-day run 98ef17af)")
 	var order: Array = TownScript.TownFarmer._cheap_first(town, [str(items.town_item_number("worm")), str(items.town_item_number("carrot")), str(items.town_item_number("turnip")), str(items.town_item_number("parsnip"))])

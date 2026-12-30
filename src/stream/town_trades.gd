@@ -102,21 +102,21 @@ static func buy_value(town, item: String) -> float:
 
 # How many of n of `item` the town needs at the full price (TownMoney.wants): a larder food only to its keep and the larder's need in
 # portions; a good with a keep (leather) to that keep; any other good all of it. The town still takes the rest (the farmer sells
-# whatever he has to the town), at trades.surplus_share of W. Lane A da20ac34 day 8: the farmer sold 420 turnips for 1,265 copper while the
+# whatever he has to the town), at trades.surplus_share of the buy price (buy_value). Lane A da20ac34 day 8: the farmer sold 420 turnips for 1,265 copper while the
 # larder held far more than the staff ate, and the funds fell from 1,971 to 692 (town thread pick, open to Dave).
 static func town_wants(town, t: Dictionary, item: String, n: int) -> int:
 	return preload("res://src/stream/town_money.gd").wants(town, t, item, n)   # F2/F3 (MONEY_MODEL.md s7): a food to the larder's need and keep; leather to its keep
 
 
-# rec sells n of item to the town at W: the goods onto the yard's piles, the copper from the funds to rec's purse (the town pays only what it has
-# above one day's wages, so a big sale never leaves the next wage pay unpaid). The goods are handed over in person by the caller (at the warehouse). Returns the copper paid.
+# rec sells n of item to the town at its buy price (buy_value; a larder food by kcal, else W): the goods onto the yard's piles, the copper from the funds to rec's purse (the town pays only what it has
+# above one day's wages, so a big sale never leaves the next wage pay unpaid). A sale pays at least 1 copper (review: 1 carrot is 0.36 by kcal). The goods are handed over in person by the caller (at the warehouse). Returns the copper paid.
 static func town_sell(town, t: Dictionary, rec: Dictionary, item: String, n: int, share: float = 1.0) -> int:   # share: of W (a surplus, town_wants)
 	if n <= 0 or not t.has("yard"):
 		return 0
 
 	var full: int = town_wants(town, t, item, n) if share >= 1.0 else n   # the caller's share (the farmer's surplus) as given; else W only for the need (F3)
 	town._yard_goods(t, str(town.items.town_item_number(item)), n)
-	var pay: int = mini(floori(buy_value(town, item) * (float(full) * share + float(n - full) * float(town.cfg.get("trades", {}).get("surplus_share", 0.25)))), maxi(int(t.get("funds_copper", 0)) - town.growth.spend_floor(t, 1), 0))   # never the next day's wage coin
+	var pay: int = mini(maxi(floori(buy_value(town, item) * (float(full) * share + float(n - full) * float(town.cfg.get("trades", {}).get("surplus_share", 0.25)))), 1), maxi(int(t.get("funds_copper", 0)) - town.growth.spend_floor(t, 1), 0))   # never the next day's wage coin
 	t["funds_copper"] = int(t.get("funds_copper", 0)) - pay
 	town._book(t, "buy", item, n, str(rec.get("name", rec.get("id", ""))), -pay)   # Tom's ledger: the town buys a tradesperson's goods (#3070)
 	purse_add(rec, pay)
