@@ -300,8 +300,8 @@ func saving(t: Dictionary, rec: Dictionary) -> bool:
 	return true
 
 
-# Winter savings W1: true when the payers still hold their winter need after paying `owed` off (their need then has no mortgage; the
-# payoff is split as pay_day splits it, the larger purse first). True when winter savings are off.
+# Winter savings W1: true when each payer still holds his own winter need after paying `owed` off (the need then has no mortgage; the
+# payoff split as pay_day splits it, the larger purse first). True when winter savings are off.
 func _keeps_winter(t: Dictionary, w: String, payers: Array, owed: int) -> bool:
 	var ws = preload("res://src/stream/town_winter_save.gd")
 
@@ -311,15 +311,20 @@ func _keeps_winter(t: Dictionary, w: String, payers: Array, owed: int) -> bool:
 	var hh: Dictionary = t["homes"][w]
 	var was: int = int(hh.get("owed", 0))
 	hh["owed"] = 0   # the need as it will be: no mortgage left
-	var money: int = 0
-	var need: int = 0
+	var order: Array = payers.duplicate()
+	order.sort_custom(func(a, b): return int(a.get("purse", 0)) > int(b.get("purse", 0)))
+	var left: int = owed
+	var ok: bool = true
 
-	for rec in payers:
-		money += ws.money(rec)
-		need += ws.need(town, t, rec)
+	for rec in order:
+		var take: int = clampi(int(rec.get("purse", 0)), 0, left)
+		left -= take
+
+		if ws.money(rec) - take < ws.need(town, t, rec):
+			ok = false
 
 	hh["owed"] = was
-	return money - owed >= need
+	return ok
 
 
 # A house paid off by its daily mortgage (ServerTown._pay_inn) gets the same news line as one paid off early.

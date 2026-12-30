@@ -670,7 +670,23 @@ func _w1(town, fam) -> void:
 	fam.pay_day(t)
 	check(int(t["homes"]["house_1"]["owed"]) == 600, "W1: a payoff that would leave him 1 copper under his need after it (%d): no payoff" % need_after)
 	clock += DAY
-	rec["purse"] = need + 600
+	rec["purse"] = need_after + 600
 	fam.pay_day(t)
-	check(int(t["homes"]["house_1"]["owed"]) == 0 and int(rec["purse"]) == need, "W1: with his winter need and the 600 he pays off (%d left)" % int(rec["purse"]))
+	check(int(t["homes"]["house_1"]["owed"]) == 0 and int(rec["purse"]) == need_after, "W1: his need after the payoff (no mortgage, %d) and the 600: he pays off" % need_after)
+
+	# A couple: the larger purse pays all; that payer must keep his own need, not the pair's sum.
+	var a: Dictionary = _staff(town, "fw_npc2", "Ada", {"town": "fw", "purse": 1800, "enterprising": 100})
+	var b: Dictionary = _staff(town, "fw_npc3", "Bo", {"town": "fw", "purse": 1700, "enterprising": 100})
+	t["staff"].append_array(["fw_npc2", "fw_npc3"])
+	t["homes"]["house_2"] = {"ids": ["fw_npc2", "fw_npc3"], "owed": 600}
+	t["house_2"] = {"state": "built"}
+	t["couples"] = {"c_w": {"ids": ["fw_npc2", "fw_npc3"], "wed_day": 0, "wants": 0}}
+	var pair: Array = fam._payers(t, t["homes"]["house_2"])
+	t["homes"]["house_2"]["owed"] = 0
+	var each: int = preload("res://src/stream/town_winter_save.gd").need(town, t, a) if pair.size() == 2 else 0
+	t["homes"]["house_2"]["owed"] = 600
+	check(pair.size() == 2 and not fam._keeps_winter(t, "house_2", pair, 600), "W1 couple: Ada pays the 600 from 1800 and keeps 1200, under her own need %d: no payoff (pair %d)" % [each, pair.size()])
+	a["purse"] = each + 600
+	b["purse"] = each
+	check(fam._keeps_winter(t, "house_2", pair, 600), "W1 couple: each keeps %d after Ada pays: the payoff may go" % each)
 	town.cfg["winter_save"] = {"on": false}

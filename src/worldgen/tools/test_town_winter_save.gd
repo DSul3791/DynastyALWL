@@ -72,6 +72,7 @@ func _init() -> void:
 	town.family.town = town
 	town.cfg = cfg
 	cfg.erase("winter_save")
+	cfg.erase("home_wood")   # the woodpile line has its own test (test_town_home_wood)
 	var t: Dictionary = {"id": "ws", "staff": ["a", "b", "c", "d", "e"], "works": [], "homes": {}}
 	town.staff = {"a": {"id": "a", "role": "worker", "account_copper": 0, "purse": 0}}
 	check(W.need(town, t, town.staff["a"]) == 0 and not W.short(town, t, town.staff["a"]) and W.lines(town, t).is_empty(), "off by default (no winter_save block): no need, never short, no line")

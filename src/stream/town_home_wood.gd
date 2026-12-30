@@ -21,8 +21,9 @@ extends RefCounted
 # - Logs kept: while the houses still want logs (keep_logs), Tom's daily log sale leaves the hardwood piles alone (sale_order; hook by patch).
 # shortcut: the town builds no chopping block or sawbuck (placed items, not blueprints the town builds): he cuts at the house.
 # shortcut: the woodpile is data, as the pantry; the saw and axe do not wear for it.
-# shortcut: guards, the innkeeper and the temple keeper plan before TownHomeFood.plan (ServerTown off-shift steps), so they never fetch wood
-#   or tend the fire; a house of only such adults stays cold (review e80c4c15).
+# shortcut: guards and the innkeeper plan before TownHomeFood.plan (ServerTown off-shift steps), so they never fetch wood or tend the fire;
+#   a house of only such adults stays cold, and Tom keeps no logs for it (keep_logs). The temple keeper tends the fire, but works her days
+#   off (days_off_work), so her trips are rare (reviews e80c4c15, 64cb3997).
 # Numbers in town.json "home_wood" are the thread's picks; on false (the default) turns it off.
 
 const TownTrades := preload("res://src/stream/town_trades.gd")
@@ -150,6 +151,17 @@ static func _yard_log(town, t: Dictionary) -> String:
 	return ""
 
 
+# True when a staff member who can fetch wood lives in house w (not a guard or the innkeeper: they never reach the wood step).
+static func _fetcher(town, t: Dictionary, w: String) -> bool:
+	for id in t["homes"][w].get("ids", []):
+		var role: String = str(town.staff.get(str(id), {}).get("role", ""))
+
+		if role != "" and not (_c(town).get("no_fetch_roles", ["guard", "innkeeper"]) as Array).has(role):
+			return true
+
+	return false
+
+
 # The logs the town's houses still need for their woodpiles (whole logs).
 static func keep_logs(town, t: Dictionary) -> int:
 	if not on(town):
@@ -161,7 +173,7 @@ static func keep_logs(town, t: Dictionary) -> int:
 	var winter: bool = TownFood.season(town, t) == "winter"
 
 	for w in t.get("homes", {}):
-		if str(t.get(str(w), {}).get("state", "")) == "built" and not (winter and wood(t, str(w)) > 0):   # in winter only an empty woodpile sends a trip
+		if str(t.get(str(w), {}).get("state", "")) == "built" and not (winter and wood(t, str(w)) > 0) and _fetcher(town, t, str(w)):   # in winter only an empty woodpile sends a trip
 			n += ceili(float(maxi(need(town, t) - wood(t, str(w)), 0)) / float(gives))
 
 	return n
@@ -251,7 +263,11 @@ static func _trip(town, t: Dictionary, rec: Dictionary, npc: Dictionary, w: Stri
 
 		var cls: String = _lacks(town, rec)
 
+		if cls != "" and now < float(rec.get("wood_look_s", -1.0)):
+			return {}   # looked for a tool a moment ago (the offers read every trader's stock)
+
 		if cls != "":
+			rec["wood_look_s"] = now + float(_c(town).get("look_h", 0.25)) * 3600.0
 			var sel: Array = _seller(town, npc)
 
 			if sel.is_empty() or not _can_buy(town, t, rec, cls):

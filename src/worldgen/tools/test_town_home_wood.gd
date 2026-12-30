@@ -233,12 +233,15 @@ func _init() -> void:
 	town.trade.stock = {"saw": [["hob", "iron_saw", 90, 400.0]]}
 	tools_rec["tools"] = []
 	tools_rec["purse"] = 5
-	HW.plan(town, t, tools_rec, npc, "house_1")   # starts the tool trip (he stands at the stall already)
-	HW.plan(town, t, tools_rec, npc, "house_1")   # at the stall
+	tools_rec.erase("wood_look_s")   # the saw look above was a moment ago
+	HW.plan(town, t, tools_rec, npc, "house_1")   # no saw he can pay for: no tool trip
 	check(town.trade.sold.is_empty() and (tools_rec["tools"] as Array).is_empty() and int(tools_rec["purse"]) == 5 and not tools_rec.has("wood_trip") and not t["homes"]["house_1"].has("wood_day"),
 		"a saw he cannot pay for: no walk, nothing bought, the day left for another adult")
 	tools_rec["account_copper"] = 200
 	t["funds_copper"] = 1000
+	tools_rec["wood_look_s"] = town.clock + 60.0
+	check(HW.plan(town, t, tools_rec, npc, "house_1").is_empty() and not tools_rec.has("wood_trip"), "looked a moment ago (look_h): no new look yet")
+	tools_rec.erase("wood_look_s")
 	HW.plan(town, t, tools_rec, npc, "house_1")
 	HW.plan(town, t, tools_rec, npc, "house_1")
 	check(int(tools_rec["purse"]) == 0 and int(tools_rec["account_copper"]) == 115 and int(tools_rec["account_out"]) == 85 and int(t["funds_copper"]) == 915 and town.books.back()[4] == -85,
@@ -375,6 +378,7 @@ func _init() -> void:
 	check(HW.plan(town, t, rec, npc, "house_1").is_empty(), "winter with firewood left: no trip (less than the need is fine)")
 	t["homes"]["house_1"]["wood"] = 0
 	town.clock = 212.0 * DAY + 10.0 * 3600.0
+	check(HW.keep_logs(town, t) == 4, "winter with an empty woodpile: logs kept for it again (%d)" % HW.keep_logs(town, t))
 	npc["pos"] = Vector3.ZERO
 	var p3: Dictionary = HW.plan(town, t, rec, npc, "house_1")
 	check(p3.has("goal") and rec.has("wood_trip"), "winter with an empty woodpile: the log trip")
@@ -391,6 +395,13 @@ func _init() -> void:
 	var n_logs: int = town.logs.size()
 	HW.plan(town, t, rec, npc, "house_1")
 	check(town.logs.size() == n_logs, "the cold house is logged once a night")
+
+	# A house of only a guard: no logs kept for it (he never fetches), the hardwood still sells.
+	t["homes"] = {"house_2": {"ids": ["g1"], "owed": 0}}
+	t["house_2"] = {"state": "built", "anchor": [30.0, 0.0, 0.0]}
+	town.staff["g1"] = {"id": "g1", "name": "Rolf", "role": "guard"}
+	town.items.season = "autumn"
+	check(HW.keep_logs(town, t) == 0 and HW.sale_order(town, t) == ["90", "100"], "a guard-only house: no logs kept, the full sale order")
 
 	town.family.town = null
 	print("FAILURES: %d" % failures)
