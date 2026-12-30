@@ -161,7 +161,7 @@ func _init() -> void:
 	check(M.free_stall(town, t).is_empty() and not M.farm_busy(town, t, other, {"id": "farmer_2", "role": "farmer"}, 0) and not other.has("market"), "one producer a stall: a second farmer finds none free")
 	town.at = true
 	check(M.farm_busy(town, t, job, rec, 0) and int(town.items.stores[50].get("turnip", 0)) == 100 and int(town.items.stores[50].get("raw_meat", 0)) == 10 and not job["own"].has("turnip")
-		and int(town.items._items[50]["struct"]["stall"]["prices"].get("turnip", 0)) == 3, "at the stall: his goods go in, priced at M (%s)" % str(town.items._items[50]["struct"].get("stall", {})))
+		and int(town.items._items[50]["struct"]["stall"]["prices"].get("turnip", 0)) == 3 and int(t.get("market_offered", {}).get("turnip", -1)) == 100, "at the stall: his goods go in, priced at M, marked offered today (%s)" % str(town.items._items[50]["struct"].get("stall", {})))
 	town.items.stores[50]["turnip"] = 70   # a player buys 30 turnips at 3 copper
 	town.items._items[50]["struct"]["stall"]["till"] = 90
 	town.clock = 100.0 * DAY + 10.0 * 3600.0
@@ -197,8 +197,20 @@ func _test_inn(cfg: Dictionary) -> void:
 	var t: Dictionary = {"id": "tt", "x": 0.0, "z": 0.0, "founded_s": 0.0, "funds_copper": 1000, "inn": {"state": "built"}, "works": ["market_stall_1"],
 		"yard": {"x": 60.0, "z": 0.0, "dir": 0.0, "half_l": 10.0, "half_w": 6.0}, "market_stall_1": {"state": "build", "id": 50, "at": [40.0, -20.0], "spot": [11.0, 5.0]},
 		"market_offered": {"raw_meat": today}, "jobs": [{"id": "tt_farm0", "kind": "farm", "market": {"stall": 50, "w": "market_stall_1", "stocked": {"raw_meat": 10}, "day": today}}]}
-	town.items.stores[50] = {"raw_meat": 10}
+	var farm_job: Dictionary = t["jobs"][0]
+	var stocked: Dictionary = farm_job["market"]
+	farm_job["market"] = {"stall": 50, "w": "market_stall_1", "day": today}   # 7:00: the farmer has the stall but walks there yet
+	town.items.stores[50] = {}
 	town.items._items[50] = {"struct": {"kind": "sales_stall", "stall": {"prices": {"raw_meat": 4}, "till": 0}}}
+	var keeper0: Dictionary = {"id": "inn_1", "name": "Bran", "role": "innkeeper"}
+	town.clock = 101.0 * DAY + 7.0 * 3600.0
+	check(M.inn_plan(town, t, keeper0, {"pos": Vector3(100.0, 0.0, 100.0)}).is_empty() and not keeper0.has("market_buy_day"), "7:00: no stall stocked yet: no trip, and the day is not used up")
+	keeper0["restock"] = {"state": "back", "got": {"herbal_tea": 4}}
+	farm_job["market"] = stocked
+	town.items.stores[50] = {"raw_meat": 10}
+	town.clock = 101.0 * DAY + 7.5 * 3600.0
+	check(M.inn_plan(town, t, keeper0, {"pos": Vector3(100.0, 0.0, 100.0)}).is_empty(), "his hands hold a shelf load: no market trip (carry limit)")
+	town.clock = 101.0 * DAY + 8.0 * 3600.0
 	var lack: Dictionary = preload("res://src/stream/town_inn_wants.gd").short(town, t)
 	check(int(lack.get("raw_meat", 0)) == 15 and int(lack.get("wild_carrot_roots", 0)) == 5, "the kitchen's lack: the butcher's rows (roast meat 10 batches, hunter's stew 5) want 15 raw meat, 5 wild carrots (%s)" % str(lack))
 	var keeper: Dictionary = {"id": "inn_1", "name": "Bran", "role": "innkeeper"}

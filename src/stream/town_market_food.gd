@@ -299,16 +299,18 @@ static func inn_plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> D
 	var b: Dictionary = rec.get("market_buy", {})
 
 	if b.is_empty():
-		if not open_at(town, now) or int(rec.get("market_buy_day", -1)) == day:
-			return {}
+		if not open_at(town, now) or int(rec.get("market_buy_day", -1)) == day or now < float(rec.get("market_look_s", -1.0)) \
+				or not (rec.get("restock", {}).get("got", {}) as Dictionary).is_empty() or not (rec.get("shelf_hold", {}) as Dictionary).is_empty():
+			return {}   # closed, been today, looked a moment ago, or his hands hold a shelf load (carry limit)
 
-		rec["market_buy_day"] = day
+		rec["market_look_s"] = now + float(_c(town).get("look_h", 0.25)) * 3600.0   # no stall stocked yet (the farmer walks there after 7:00): he looks again soon
 		var row: Array = _inn_stall(town, t, TownInnWants.short(town, t))
-		town._dirty = true
 
 		if row.is_empty():
 			return {}
 
+		rec["market_buy_day"] = day
+		town._dirty = true
 		b = {"state": "go", "stall": int(row[1]), "w": str(row[0]), "got": {}, "day": day}
 		rec["market_buy"] = b
 
@@ -387,14 +389,12 @@ static func _inn_buy(town, t: Dictionary, rec: Dictionary, b: Dictionary) -> voi
 			while n > 0 and TradePrices.total_to_pay(price, lot, n) > avail - paid:
 				n -= 1   # only what the funds still pay
 
-			var cost: int = TradePrices.total_to_pay(price, lot, n) if n > 0 else 0
 			var took: int = town.items.crew_store_take(id, str(item), n) if n > 0 else 0
 
 			if took <= 0:
 				continue
 
-			cost = TradePrices.total_to_pay(price, lot, took)
-			paid += cost
+			paid += TradePrices.total_to_pay(price, lot, took)
 			left -= took
 			kg += float(took) * each_kg
 			got[str(item)] = int(got.get(str(item), 0)) + took
