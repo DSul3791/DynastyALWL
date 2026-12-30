@@ -31,6 +31,21 @@ class FakeItems:
 	func crew_pile_count(pile_id: int, _town: String) -> int:
 		return int(counts.get(pile_id, 0))
 
+	func crew_place_site(_bp: String, _at: Vector3, _yaw: int, _town: String) -> Dictionary:
+		return {}   # no spot takes it: Pax tries the next spot (the site itself is test_town's)
+
+
+class FakeTrade:
+	var price: int = 250
+	var bought: int = 0
+
+	func town_item_offers(item_id: String) -> Array:
+		return [["wren", item_id, price, 1]] if item_id == "beast_donkey" else []
+
+	func town_buy(_npc: String, _item: String, _copper: int, _n: int) -> bool:
+		bought += 1
+		return true
+
 
 func check(ok: bool, what: String) -> void:
 	print(("ok   " if ok else "FAIL ") + what)
@@ -135,6 +150,55 @@ func _init() -> void:
 	t.erase("roads_todo")
 	town.cfg["sleigh_run"].erase("most")
 	check(Run.want(town, t) == 3, "no sleigh_run.most: hauling.sleighs, as before")
+
+	# 5b. L3c: donkeys.
+	var trade := FakeTrade.new()
+	town.trade = trade
+	town.cfg["sleigh_run"] = {"on": true, "most": 3, "load_h": 0.3, "donkey": {"on": true, "item": "beast_donkey", "behind": 2.0, "days": 2, "funds": 300, "floor_days": 3}}
+	t["sleighs"] = 3
+	t["funds_copper"] = 1000
+	t.erase("sleigh_want")
+	fake.counts = {5: 900}
+	clock = 300.0 * 86400.0 + 10.0 * 3600.0
+	var day0: int = town._day(clock)
+	check(Run.want(town, t) == 3 and (t.get("haul_behind", []) as Array) == [day0] and trade.bought == 0, "900 logs out (about 6 shifts for 3 sleighs): day 1 behind, no donkey yet")
+	clock += 86400.0
+	Run.want(town, t)
+	check(trade.bought == 1 and int(t.get("donkeys", 0)) == 1 and int(t["funds_copper"]) == 750 and t.get("donkey_sleigh") is Dictionary, "behind 2 days running, funds 1,000: Tom buys a donkey (250) and Pax lays its sleigh site (funds %d)" % int(t["funds_copper"]))
+	clock += 86400.0
+	Run.want(town, t)
+	clock += 86400.0
+	Run.want(town, t)
+	check(trade.bought == 1, "its sleigh not built yet: no second donkey")
+	check(Run.count(t) == 3, "the donkey sleigh not built: 3 sleighs to haul with")
+	t["donkey_sleigh"] = {"state": "built"}
+	check(Run.donkey_sleighs(t) == 1 and Run.count(t) == 4, "the donkey sleigh stands: 4 sleighs (3 log + 1 donkey)")
+	var c2: Dictionary = {"id": "sr_cart2", "kind": "cart", "state": "working", "workers": ["sr_m"], "after": [], "load": {}}
+	t["jobs"].append(c2)
+	check(Run.cap(town, t, cart) == 12 and bool(cart.get("donkey", false)), "a hauler with an empty sleigh: the free donkey sleigh, 12 logs a trip")
+	check(Run.cap(town, t, c2) == 7 and not c2.has("donkey"), "the donkey sleigh held: the next hauler takes a log sleigh (7)")
+	var dj: Dictionary = {"donkey": true, "load": {"30": 12}}
+	check(is_equal_approx(Run.pace(town, hauler, dj), 2.6 * (1.0 - 0.4 * 216.0 / 260.0)), "12 logs (216 of 260 kg) on the donkey sleigh: 2.6 x (1 - 0.4 x 0.83) = 1.74 m/s")
+	check(Run.pace(town, hauler, dj, 0.3) > Run.pace(town, hauler, {"load": {"30": 7}}, 0.3), "uphill the donkey (BEAST_POWER 1.5) pulls more than the hauler")
+	t["jobs"].erase(c2)
+	t["haul_behind"] = []
+	t["funds_copper"] = 400
+	clock += 86400.0
+	Run.want(town, t)
+	clock += 86400.0
+	Run.want(town, t)
+	check(trade.bought == 1, "funds 400: 400 - 250 under the 300 floor: no donkey")
+	t["donkeys"] = 3
+	t["donkey_sleigh2"] = {"state": "built"}
+	t["donkey_sleigh3"] = {"state": "built"}
+	t["funds_copper"] = 5000
+	clock += 86400.0
+	Run.want(town, t)
+	check(trade.bought == 1, "3 donkeys for 3 log sleighs: never more donkeys than haul hands")
+	for k in ["donkey_sleigh", "donkey_sleigh2", "donkey_sleigh3", "donkeys", "haul_behind"]:
+		t.erase(k)
+	cart.erase("donkey")
+	town.trade = null
 
 	# 6. No sleigh_run block: as before.
 	town.cfg.erase("sleigh_run")

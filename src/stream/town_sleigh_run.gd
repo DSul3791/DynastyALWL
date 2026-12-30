@@ -16,6 +16,7 @@ extends RefCounted
 const STRUCTURES := "res://data/items/structures.json"
 const ServerCarts := preload("res://src/stream/server_carts.gd")
 const NpcSkills := preload("res://src/stream/npc_skills.gd")
+const DONKEY_BP := "horse_log_sleigh"   # a donkey sleigh (L3c): the player's Horse log sleigh, 12 logs
 
 static var _defs: Dictionary = {}
 
@@ -39,12 +40,13 @@ static func bp(town) -> String:
 	return str(town.cfg.get("hauling", {}).get("sleigh", "log_sleigh"))
 
 
-static func vehicle(town) -> Dictionary:
-	return _row(bp(town)).get("vehicle", {})
+# The sleigh of haul order `job`: a donkey sleigh (job.donkey, L3c: horse_log_sleigh) or the town's Log sleigh.
+static func vehicle(town, job: Dictionary = {}) -> Dictionary:
+	return _row(DONKEY_BP if bool(job.get("donkey", false)) else bp(town)).get("vehicle", {})
 
 
-static func max_kg(town) -> float:
-	return maxf(float(_row(bp(town)).get("max_kg", 160.0)), 1.0)
+static func max_kg(town, job: Dictionary = {}) -> float:
+	return maxf(float(_row(DONKEY_BP if bool(job.get("donkey", false)) else bp(town)).get("max_kg", 160.0)), 1.0)
 
 
 # The logs on the sleigh in kilograms: the haul order's load (item number -> count).
@@ -66,11 +68,11 @@ static func power(town, rec: Dictionary) -> float:
 	return 0.5 + clampf(score / 100.0, 0.0, 1.0)
 
 
-# The sleigh's pace in m/s with the order's load, on `ground` ("" none) and a `rise` (metres up per metre ahead).
+# The sleigh's pace in m/s with the order's load (a donkey sleigh: the donkey pulls, the hauler leads it), on `ground` ("" none) and a `rise` (metres up per metre ahead).
 static func pace(town, rec: Dictionary, job: Dictionary, rise: float = 0.0, ground: String = "") -> float:
-	var v: Dictionary = vehicle(town)
-	var share: float = clampf(load_kg(town, job) / max_kg(town), 0.0, 1.0)
-	var climb: float = ServerCarts.climb_factor(rise, v, power(town, rec), share)
+	var v: Dictionary = vehicle(town, job)
+	var share: float = clampf(load_kg(town, job) / max_kg(town, job), 0.0, 1.0)
+	var climb: float = ServerCarts.climb_factor(rise, v, ServerCarts.BEAST_POWER if bool(job.get("donkey", false)) else power(town, rec), share)   # a donkey pulls at BEAST_POWER
 	var rough: float = float(v.get("rough", {}).get(ground, 1.0)) if ground != "" else 1.0
 	return maxf(float(v.get("speed_mps", 2.6)) * (1.0 - float(v.get("load_slow", 0.4)) * share) * climb * rough, 0.3)   # never stopped dead (as the player's cart)
 
@@ -128,7 +130,7 @@ static func want(town, t: Dictionary) -> int:
 	var base: int = int(town.cfg.get("hauling", {}).get("sleighs", 1))
 	var c: Dictionary = _c(town)
 
-	if c.is_empty() or not bool(c.get("on", true)) or int(c.get("most", 0)) <= base:
+	if c.is_empty() or not bool(c.get("on", true)) or (int(c.get("most", 0)) <= base and (c.get("donkey", {}) as Dictionary).is_empty()):
 		return base
 
 	var hour: int = floori(town._now() / 3600.0)
@@ -140,12 +142,15 @@ static func want(town, t: Dictionary) -> int:
 	var n: int = maxi(base, int(memo[1]) if memo.size() == 2 else base)
 	var have: int = int(t.get("sleighs", 0))
 
-	if have >= n and n < int(c["most"]) and town._roads_done(t) and backlog_s(town, t) > float(maxi(have, 1)) * shift_s(town, t):
+	var behind: float = backlog_s(town, t) / maxf(capacity_s(town, t), 1.0)   # shifts of hauling the piles hold
+
+	if have >= n and n < int(c.get("most", 0)) and town._roads_done(t) and behind > 1.0:
 		n += 1
 		town._log(t, "Tom: the roadside log piles hold more than a day of hauling; the workers make sleigh %d and one more worker hauls" % n)
 
 	t["sleigh_want"] = [hour, n]
 	town._dirty = true
+	_donkey(town, t, behind)
 	return n
 
 
@@ -195,3 +200,111 @@ static func backlog_s(town, t: Dictionary) -> float:
 			total += ceilf(float(count) / float(cap)) * ((d / empty_mps + d / full_mps) * 24.0 + load_s)
 
 	return total
+
+
+# The game seconds of hauling the town's sleighs do in one shift: a log sleigh one shift, a donkey sleigh one shift x its load over a log
+# sleigh's (12 / 7).
+static func capacity_s(town, t: Dictionary) -> float:
+	var cap: float = maxf(float(town.cfg.get("hauling", {}).get("load", 7)), 1.0)
+	return shift_s(town, t) * (float(int(t.get("sleighs", 0))) + float(donkey_sleighs(t)) * float(_row(DONKEY_BP).get("max_units", 12)) / cap)
+
+
+# --- Slice L3c (plan 3.5.8): donkeys. When the roadside logs stay above sleigh_run.donkey.behind shifts (2) of hauling for donkey.days (2)
+# days in a row, and the funds hold donkey.funds (300) copper plus donkey.floor_days (3) of growth.spend_floor, Tom buys one donkey from a
+# trader (Wren sells beast_donkey; from afar, as the mill's sleigh horse), and Pax lays a Horse log sleigh site in the yard (works
+# donkey_sleigh, donkey_sleigh2, ...; blueprint horse_log_sleigh: 12 logs, built with a hammer like a player). It repeats, one donkey at a
+# time, each after the last one's sleigh stands, never more donkeys than log sleighs (each donkey sleigh needs a worker to lead it).
+# A hauler who takes a haul order while a donkey sleigh stands free takes it (cap(): 12 logs a trip, the donkey pulls: BEAST_POWER).
+# shortcut: the donkey is a count (t.donkeys) and is not drawn, as the mill's sleigh horse; it eats nothing.
+
+
+static func donkey_sleighs(t: Dictionary) -> int:
+	var n: int = 0
+
+	for k in t.keys():
+		if str(k).begins_with("donkey_sleigh") and t[k] is Dictionary and str(t[k].get("state", "")) == "built":
+			n += 1
+
+	return n
+
+
+# The sleighs a hauler can take: the log sleighs and the donkey sleighs (ServerTown.cart board reads it).
+static func count(t: Dictionary) -> int:
+	return int(t.get("sleighs", 0)) + donkey_sleighs(t)
+
+
+# The logs a trip on this haul order (ServerTown._cart_step): 12 on a donkey sleigh, else hauling.load. An empty order with no donkey sleigh
+# yet takes a free one (built, not held by another hauler on a haul).
+static func cap(town, t: Dictionary, job: Dictionary) -> int:
+	var log_cap: int = int(town.cfg.get("hauling", {}).get("load", 7))
+
+	if not bool(job.get("donkey", false)) and (job.get("load", {}) as Dictionary).is_empty() and donkey_sleighs(t) > 0:
+		var held_n: int = 0
+
+		for j in t.get("jobs", []):
+			if j != job and bool(j.get("donkey", false)) and str(j.get("state", "")) != "done" and not (j.get("workers", []) as Array).is_empty():
+				held_n += 1
+
+		if held_n < donkey_sleighs(t):
+			job["donkey"] = true
+			town._dirty = true
+
+	return int(_row(DONKEY_BP).get("max_units", 12)) if bool(job.get("donkey", false)) else log_cap
+
+
+static func _donkey(town, t: Dictionary, behind: float) -> void:
+	var dc: Dictionary = _c(town).get("donkey", {})
+
+	if dc.is_empty() or not bool(dc.get("on", true)):
+		return
+
+	var today: int = town._day(town._now())
+	var days: Array = t.get("haul_behind", [])
+
+	if behind > float(dc.get("behind", 2.0)) and not days.has(today):
+		days.append(today)
+
+	t["haul_behind"] = days.filter(func(d): return int(d) > today - int(dc.get("days", 2)) - 1)   # the last few days only
+	var donkeys: int = int(t.get("donkeys", 0))
+
+	if donkeys > donkey_sleighs(t):
+		_lay(town, t, donkeys)   # the bought donkey's sleigh: its site, one try a game hour
+		return
+
+	for d in range(int(dc.get("days", 2))):
+		if not (t["haul_behind"] as Array).has(today - d):
+			return   # not behind every day of the last donkey.days
+
+	if donkeys >= int(t.get("sleighs", 0)) or town.trade == null:
+		return   # one worker leads each donkey sleigh: never more donkeys than log sleighs
+
+	var floor_copper: int = int(dc.get("funds", 300)) + town.growth.spend_floor(t, int(dc.get("floor_days", 3)))
+
+	for offer in town._outside_first(town.trade.town_item_offers(str(dc.get("item", "beast_donkey")))):
+		if int(t.get("funds_copper", 0)) - int(offer[2]) < floor_copper or not bool(town.trade.town_buy(str(offer[0]), str(offer[1]), int(offer[2]), int(offer[3]))):
+			continue
+
+		t["funds_copper"] = int(t["funds_copper"]) - int(offer[2])
+		town._book(t, "buy", str(offer[1]), int(offer[3]), str(offer[0]), -int(offer[2]))
+		t["donkeys"] = donkeys + 1
+		t["haul_behind"] = []
+		town._dirty = true
+		town._log(t, "Tom: the roadside logs stay behind; he bought a donkey for a horse log sleigh from %s for %d copper; funds %d copper" % [str(offer[0]).capitalize(), int(offer[2]), int(t["funds_copper"])])
+		_lay(town, t, donkeys + 1)
+		return
+
+
+# Donkey `k`'s sleigh site (works key donkey_sleigh, donkey_sleigh2, ...; ServerTown._place_in_yard reads the works.donkey_sleigh row).
+static func _lay(town, t: Dictionary, k: int) -> void:
+	var w: String = "donkey_sleigh" if k <= 1 else "donkey_sleigh%d" % k
+
+	if not t.has("yard") or town.items == null:
+		return
+
+	if not (t.get(w) is Dictionary):
+		t[w] = {"state": "site"}
+		town._dirty = true
+
+	if str(t[w].get("state", "")) == "site" and town._day(town._now()) >= int(t[w].get("retry_day", 0)):
+		town._place_in_yard(t, w)
+		town._dirty = true
