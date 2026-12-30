@@ -59,6 +59,9 @@ class FakeTown:
 	func _yard_goods(_t: Dictionary, kind: String, n: int) -> void:
 		yard[kind] = int(yard.get(kind, 0)) + n
 
+	func _now() -> float:
+		return 0.0
+
 	func _log(_t: Dictionary, text: String) -> void:
 		logs.append(text)
 
