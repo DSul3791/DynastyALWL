@@ -381,7 +381,7 @@ static func wall_on_pieces(cfg: Dictionary, def: Dictionary, spot: Vector3, rows
 		var spots: Array = []   # [middle (Vector2), foot height, yaw]
 		var low: float = pos.y - SNAP_ALL_BELOW_M
 
-		if kind == "floor" and not is_triangle(base) and not bool(base.get("foundation", false)) and not wide and not _on_foundation(cfg, row, rows):   # a ceiling laid on a foundation: the ground floor's walls stand on the foundation (as storey_tops_at)
+		if kind == "floor" and not is_triangle(base) and not bool(base.get("foundation", false)) and not wide and spot.y >= low and not _on_foundation(cfg, row, rows):   # a ceiling laid on a foundation: the ground floor's walls stand on the foundation (as storey_tops_at); the gate first (cost)
 			var top: float = pos.y + anchor_top(base)
 			var hx: float = float(base.get("footprint_x", CEILING_CELL_M)) * 0.5
 			var hz: float = float(base.get("footprint_z", CEILING_CELL_M)) * 0.5

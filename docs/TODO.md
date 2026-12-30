@@ -67,7 +67,7 @@ Round 2 (22 Dec 2026, Dave: "start working on our to-do list"): a second gap che
 ### Building
 B4. **Tier materials above Refined.** R-BUILD-TIER-MATERIALS. Done 15 Dec 2026 (Dave's list, thread's amounts): Sturdy, Superior, Engineered and Fortified pieces take their own nails, planks, boards and ingots. Not yet played.
 B5. **House life goals.** Done 22 Dec 2026: "Sleep through a night" and "Put things in your chest". No goal teaches the hammer repair. The hammer can repair a Crude piece only after about 44 real hours of play. The goal would hold the Goals box that long. Not yet played.
-B6. **Structural support after every piece snaps (R-BUILD-SNAP-ALL follow-up, coordinator 30 Dec 2026).** Since every piece snaps to every other, take-down (server `_holds_up`) lets a piece held only by a neighbour of its own kind stay up, for example a row of ceilings after the wall under it comes down. A support rule (each piece must trace down to a foundation or the ground) is not built. Marked `shortcut:` in `placement_rules.gd`.
+B6. **Structural support after every piece snaps (R-BUILD-SNAP-ALL follow-up, coordinator 30 Dec 2026).** Since every piece snaps to every other, take-down (server `_holds_up`) lets a piece held only by a neighbour of its own kind stay up, for example a row of ceilings after the wall under it comes down. Also a ceiling beside a ceiling takes its height with the ground checks skipped, so a row of ceilings can reach out over air or water. A support rule (each piece must trace down to a foundation or the ground) is not built. Marked `shortcut:` in `placement_rules.gd`.
 
 ### Fishing
 F3 (lobster and crab at sea): Dave 15 Dec 2026, the Quality fish trap catches them (R-FISH-TRAP-SHELLFISH).

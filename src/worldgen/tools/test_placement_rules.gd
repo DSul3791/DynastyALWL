@@ -1089,3 +1089,8 @@ func _snap_all_checks(cfg: Dictionary) -> void:
 	var turned_post: Array = [{"pos": Vector3(170.0, 10.0, 170.0), "state": int(st["wooden_pillar"]["state"]), "yaw": 30.0}]
 	var turned_end: Array = Rules.snap(cfg, "wall_section_kit", Vector3(170.0 + cos(deg_to_rad(30.0)), 10.0, 170.0 - sin(deg_to_rad(30.0))), 0, turned_post)
 	check(int(turned_end[1]) == 30, "a wall at a turned pillar turns with it (%s)" % str(turned_end))
+	var found: Dictionary = st["foundation_section"]
+	var found_top: float = 10.0 + Rules.anchor_top(found)
+	var laid: Array = [{"pos": Vector3(100.0, 10.0, 100.0), "state": int(found["state"]), "yaw": 0.0}, {"pos": Vector3(99.0, found_top, 99.0), "state": ceiling, "yaw": 0.0}]
+	var ground_wall: Array = Rules.snap(cfg, "wall_section_kit", Vector3(99.0, found_top + Rules.CEILING_TOP_M, 98.1), 0, laid)
+	check(bool(ground_wall[2]) and is_equal_approx(ground_wall[0].y, found_top), "a wall beside a ceiling laid on a foundation stands on the foundation, not 12 cm up on the ceiling (%s)" % str(ground_wall))
