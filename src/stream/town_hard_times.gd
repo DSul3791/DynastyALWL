@@ -16,6 +16,7 @@ extends RefCounted
 
 const TownFood := preload("res://src/stream/town_food.gd")
 const TownReserve := preload("res://src/stream/town_reserve.gd")
+const TownGoodwill := preload("res://src/stream/town_goodwill.gd")   # the pantry kcal (admin report)
 
 
 static func _c(town) -> Dictionary:
@@ -45,6 +46,17 @@ static func level(town, t: Dictionary) -> String:
 		return "yellow"
 
 	return "green"
+
+
+# The admin town report's food part (food plan 3.15): the level, the larder's kcal and days, the reserve's kcal and fill, the pantry's kcal.
+static func said(town, t: Dictionary) -> String:
+	if _c(town).is_empty():
+		return ""
+
+	var target: int = TownReserve.target_kcal(town, t)
+	var res: int = TownReserve.kcal(town, t)
+	return " Food %s: larder %d kcal (%.1f days), reserve %d kcal (%d%%), pantry %d kcal." % [level(town, t), TownFood.larder_kcal(town, t), larder_days(town, t),
+		res, mini(floori(100.0 * float(res) / float(target)), 100) if target > 0 else 0, TownGoodwill.pantry_kcal(town, t)]
 
 
 # Once a day: the level, then the reserve and the soup line by it.
