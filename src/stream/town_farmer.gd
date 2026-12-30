@@ -944,6 +944,7 @@ static func _lay_root_cellar(town, t: Dictionary, sc: Dictionary, fk: int = 0) -
 		t["jobs"].append({"id": "%s_root_cellar%s_build" % [t["id"], sfx], "kind": "build", "works": "root_cellar" + sfx, "name": "the farm's root cellar" if fk == 0 else "farm %d's root cellar" % (fk + 1), "site": int(got["id"]),
 			"at": t["root_cellar" + sfx]["at"], "prio": int(sc.get("prio", 495)), "after": [], "stock": {}, "spare": {}})
 		town._order_ready(t["jobs"].back())
+		town._mark_site(t["jobs"].back())   # its kind and place: _site_live finds the site again after a restart (no works row to read them from)
 		town._dirty = true
 		town._log(t, "Pax: the root cellar by the farmhouse; the workers build it")
 		return
@@ -970,7 +971,7 @@ static func _cellar_store(town, t: Dictionary, fk: int = 0) -> void:
 		var own: Dictionary = job.get("own", {})
 
 		for item in TownFood.foods(town):
-			var got: int = town.items.crew_store_take(int(t[cellar]["id"]), item, _cellar_count(town, t, item, fk)) if _cellar_count(town, t, item, fk) > 0 else 0
+			var got: int = town.items.crew_store_take(_cellar_id(town, t, fk), item, _cellar_count(town, t, item, fk)) if _cellar_count(town, t, item, fk) > 0 else 0
 
 			if got > 0:
 				own[item] = int(own.get(item, 0)) + got
@@ -981,7 +982,7 @@ static func _cellar_store(town, t: Dictionary, fk: int = 0) -> void:
 	for item in (job.get("own", {}) as Dictionary).keys():   # his winter store only: a kept surplus stays in job.own and is offered again (review 3153 #3)
 		var k: int = TownFood.kcal_of(town, str(item)) if TownFood.keeps(town, str(item)) else 0   # only a food that keeps (radish, lettuce stay in job.own)
 		var room: int = clampi(ceili(float(left) / float(k)), 0, int(job["own"][item])) if k > 0 else 0
-		var put: int = town.items.crew_store_add(int(t[cellar]["id"]), str(item), room) if room > 0 else 0
+		var put: int = town.items.crew_store_add(_cellar_id(town, t, fk), str(item), room) if room > 0 else 0
 		left -= put * k
 		job["own"][item] = int(job["own"][item]) - put
 
@@ -1011,7 +1012,27 @@ static func _cellar_count(town, t: Dictionary, item: String, fk: int = 0) -> int
 	if not (t.get("works", []) as Array).has(cellar) or not t.has(cellar):
 		return 0
 
-	return maxi(town.items.crew_store_count(int(t[cellar]["id"]), item), 0)
+	return maxi(town.items.crew_store_count(_cellar_id(town, t, fk), item), 0)
+
+
+# Farm fk's standing root cellar's world id now. World ids are given again at each server start, so the saved id may name another item or
+# none: the town's own standing cellar within works_refind_m of where Pax laid it (as server_town._vehicle_live). -1: none there.
+static func _cellar_id(town, t: Dictionary, fk: int = 0) -> int:
+	var rc: Dictionary = t["root_cellar" + sfx_of(fk)]
+	var old: int = int(rc.get("id", -1))
+	var home: Array = rc.get("home", [])
+	var kind: String = town.items.crew_bp_kind(str(town.cfg.get("farm", {}).get("farmstead", {}).get("cellar_bp", "root_cellar")))
+
+	if home.size() < 2 or kind == "":
+		return old
+
+	var live: int = town.items.crew_refind(old, kind, str(t["id"]), town._v3(Vector2(float(home[0]), float(home[1]))), float(town.cfg.get("works_refind_m", 2.0)), 1)
+
+	if live >= 0 and live != old:
+		rc["id"] = live
+		town._dirty = true
+
+	return live
 
 
 # Farm fk's farmstead keys: "" for the first farm (farmhouse, root_cellar), "_2" for the second (farmhouse_2, root_cellar_2).

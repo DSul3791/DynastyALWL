@@ -31,6 +31,12 @@ class FakeItems:
 	func crew_store_count(id: int, item: String) -> int:
 		return 40 if id == 77 and item == "turnip" else 0
 
+	func crew_bp_kind(_bp: String) -> String:
+		return ""   # no blueprint here: TownFarmer._cellar_id keeps the saved id
+
+	func crew_refind(id: int, _kind: String, _town: String, _near: Vector3, _r: float, _built: int = -1) -> int:
+		return id
+
 	func town_item_number(item: String) -> int:
 		return {"turnip_seeds": 7, "turnip": 8}.get(item, 0)
 
@@ -86,6 +92,9 @@ class FakeTown:
 	func _place_plan(_t: Dictionary, w: String) -> bool:
 		placed.append(w)
 		return true
+
+	func _mark_site(_job: Dictionary) -> void:
+		pass
 
 	func _order_ready(_job: Dictionary) -> void:
 		pass
