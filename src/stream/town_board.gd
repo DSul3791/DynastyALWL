@@ -19,8 +19,8 @@ const MAX_CHOICES := 9   # the client's talk window (dialogue_view.gd MAX_CHOICE
 const TALK_PATH := "res://data/npcs/town_talk.json"   # as ServerTown.TALK_PATH
 const TownNotice := preload("res://src/stream/town_notice.gd")   # the town notice (F3): on the Notices page after the news, and Tom's and Pax's answer
 const TownAdminTalk := preload("res://src/stream/town_admin_talk.gd")   # Tom's ledger and work list pages (effect hands them over)
-const TownYardBuy := preload("res://src/stream/town_yard_buy.gd")
-const TownHardTimes := preload("res://src/stream/town_hard_times.gd")   # Tom's "How is the town's food?" (food plan 3.15)   # Tom buys logs and stone at the yard from day 1 (town founding review S4)
+const TownYardBuy := preload("res://src/stream/town_yard_buy.gd")   # Tom buys logs and stone at the yard from day 1 (town founding review S4)
+const TownHardTimes := preload("res://src/stream/town_hard_times.gd")   # Tom's "How is the town's food?" (food plan 3.15)
 
 var _host: WeakRef   # ServerTown holds this helper: a weak link back, so the two never keep each other alive
 var town:   # ServerTown

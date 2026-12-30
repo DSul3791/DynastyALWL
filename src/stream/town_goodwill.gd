@@ -61,7 +61,7 @@ static func give_kind(town, t: Dictionary, rec: Dictionary, item: String, n: int
 
 
 # The admin report's week of food giving (food plan 3.15; TownHardTimes.said): t.food_book {"days", "alms_in", "pantry_in", "pantry_out", "sold": {name: copper}}.
-# TownHardTimes.day counts the days and starts a new book after book_days. No clock read here (the test fakes need none).
+# roll_book (TownGoodwill.day) counts the pay days and starts a new book after book_days. No clock read here (the test fakes need none).
 static func book(t: Dictionary, key: String, n: int, who: String = "") -> void:
 	if n <= 0:
 		return
@@ -76,6 +76,12 @@ static func book(t: Dictionary, key: String, n: int, who: String = "") -> void:
 		b[key] = int(b.get(key, 0)) + n
 
 	t["food_book"] = b
+
+
+# Once a day, before the day's gifts (TownGoodwill.day, from TownTrades.ledger_day): a day more on the book; a new book after food.book_days.
+static func roll_book(town, t: Dictionary) -> void:
+	var b: Dictionary = t.get("food_book", {"days": 0})
+	t["food_book"] = {"days": 1} if int(b.get("days", 0)) >= int(town.cfg.get("food", {}).get("book_days", 7)) else b.merged({"days": int(b.get("days", 0)) + 1}, true)
 
 
 static func pantry_add(town, t: Dictionary, item: String, n: int) -> void:
@@ -131,6 +137,8 @@ static func take_bowl(town, t: Dictionary) -> bool:
 
 # Once a day (TownTrades.ledger_day, after the wage pay): the coin gifts, then the pantry's old lots and its overflow to the yard.
 static func day(town, t: Dictionary) -> void:
+	roll_book(town, t)   # first: today's alms go in the new book
+
 	if _c(town).is_empty():
 		return
 
@@ -200,6 +208,7 @@ static func _rotate(town, t: Dictionary) -> int:
 		if shelf >= 0.0 and float(today - int(lot[2])) * 24.0 >= shelf * float(_c(town).get("rotate_share", 0.5)):
 			town._yard_goods(t, str(town.items.town_item_number(str(lot[0]))), int(lot[1]))
 			moved += int(lot[1])
+			book(t, "pantry_out", int(lot[1]) * TownFood.kcal_of(town, str(lot[0])))   # rotated to the larder: out of the pantry too
 		else:
 			keep.append(lot)
 
@@ -215,6 +224,7 @@ static func _rotate(town, t: Dictionary) -> int:
 		town._yard_goods(t, str(town.items.town_item_number(str(keep[0][0]))), n)
 		keep[0][1] = int(keep[0][1]) - n
 		held -= n * k
+		book(t, "pantry_out", n * k)
 		moved += n
 
 		if int(keep[0][1]) <= 0:

@@ -85,6 +85,10 @@ func _init() -> void:
 	check(G.take_bowl(town, t) and int(t["temple_pantry"]["lots"][0][1]) == 9, "the next bowl: 11 turnips of 55 kcal (%s)" % str(t["temple_pantry"]["lots"]))
 	check(not G.take_bowl(town, t) and int(t["temple_pantry"]["lots"][0][1]) == 9, "9 turnips (495 kcal) are not a bowl: the larder's turn (town_temple.gd)")
 	check(int(t.get("food_book", {}).get("pantry_out", 0)) == 750 + 605, "the admin report's book: the two bowls' 1,355 kcal out of the pantry (%s)" % str(t.get("food_book", {})))
+	t["food_book"]["days"] = 7
+	G.roll_book(town, t)
+	G.book(t, "alms_in", 4)
+	check(int(t["food_book"]["days"]) == 1 and int(t["food_book"].get("alms_in", 0)) == 4 and not t["food_book"].has("pantry_out"), "after 7 days a new book; the day's alms go in it")
 	# Coin: the day's gain of his purse and his town account. The hunter gives in kind, not again in coin from his sales.
 	hunter["purse"] = 200
 	G.day(town, t)

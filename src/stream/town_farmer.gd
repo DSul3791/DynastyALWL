@@ -58,7 +58,7 @@ static func _farm_tick(town, t: Dictionary) -> void:
 		_farmstead_tick(town, t, fc)
 
 		for fk in range(1, mini(farms.size(), town._role_count(t, "farmer"))):
-			_farmstead_more(town, t, fc, fk)   # a later farm's farmhouse and root cellar (gap after F8b-2)
+			_farmstead_more(town, t, fc, fk)   # a later farm's farmhouse, barn, fence and root cellar (after F8b-2)
 		TownFarmMore.tick(town, t)   # one more field when the town's eaters want it (food plan F8b-1)
 
 	for k in farms.size():   # a bee errand he never reached in a day (a hive across water): dropped, so the field is worked again

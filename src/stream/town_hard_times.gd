@@ -76,8 +76,6 @@ static func day(town, t: Dictionary) -> void:
 
 	var lvl: String = level(town, t)
 	var day_kcal: int = eaters_kcal(town, t)
-	var bk: Dictionary = t.get("food_book", {"days": 0})
-	t["food_book"] = {"days": 1} if int(bk.get("days", 0)) >= int(_c(town).get("book_days", 7)) else bk.merged({"days": int(bk.get("days", 0)) + 1}, true)   # the report's week (TownGoodwill.book)
 
 	if lvl == "yellow":
 		TownReserve.release(town, t, day_kcal)
