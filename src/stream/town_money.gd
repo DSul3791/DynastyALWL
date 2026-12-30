@@ -139,7 +139,7 @@ static func wants(town, t: Dictionary, item: String, n: int) -> int:
 	var k: int = food.kcal_of(town, item)
 	var gap: int = ceili(float((int(fc.get("meal_items", 4)) * (t.get("staff", []) as Array).size() * days - larder_portions(town, t)) * food.portion_kcal(town)) / float(k)) if k > 0 else 0   # the gap in kcal, in items of this food (food plan F1)
 	var held: int = town._yard_count(t, item) + town._camp_has(t, item)
-	return clampi(mini(gap, town._keep_ore(t, item) - held), 0, n)
+	return clampi(maxi(mini(gap, town._keep_ore(t, item) - held), 0) + preload("res://src/stream/town_reserve.gd").buy_gap(town, t, item), 0, n)   # and the reserve's gap (food plan F3)
 
 
 # A good Tom sells in full over its keep (StoreMaster.sell_share), as the sawmill's lumber: the farm's crops and food store foods and the
