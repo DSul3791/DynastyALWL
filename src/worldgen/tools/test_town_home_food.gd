@@ -163,7 +163,7 @@ func _init() -> void:
 	check(raw0 > 0, "the pantry holds raw meat to cook (%d)" % raw0)
 	town.clock = float(today) * DAY + 18.5 * 3600.0
 	check(H.plan(town, t, b, npc, "dinner").is_empty(), "dinner, raw meat only and no firewood: nothing to eat at home (the inn or the fire as before)")
-	t["homes"]["house_1"]["pantry"]["flatbread"] = 2
+	t["homes"]["house_1"]["pantry"]["flatbread"] = 5
 	p = H.plan(town, t, b, npc, "dinner")
 	check(bool(p.get("sit", false)) and not bool(p.get("work", false)) and town.logs.any(func(l): return str(l).contains("no firewood")),
 		"no firewood on the yard: no roast; she eats the bread at home, seated (%s)" % str(p))
