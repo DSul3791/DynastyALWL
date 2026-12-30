@@ -1,0 +1,92 @@
+extends RefCounted
+# Hard times (food plan /mnt/project-files/design/FOOD_SYSTEM_PLAN.md v1.1 3.11, slice F8a; Dave approved the plan 29 Dec 2026 19:48Z).
+# - Larder days = the larder's kcal (TownFood.larder_kcal) / the eaters' day (a staff day each staff member, a ration each child).
+# - Levels: green, hard_times.yellow_days (10) days or more; yellow under it; red under red_days (3); black when the larder and the reserve
+#   are both empty. t.food_level holds the level; a change goes in the log.
+# - Once a day (TownTrades.ledger_day, after the wage pay):
+#   yellow: the reserve gives one eaters' day of food to the larder (TownReserve.release);
+#   red: the reserve gives what the larder lacks of yellow_days, and the temple pantry gives one eaters' day to the larder (the soup line at
+#   dinner: the town's table eats it); the notice says "Food is short." (TownReserve.lines), black too.
+# - The same levels for any cause (winter, raids, a bad harvest). No NPC dies (R-CORE-NO-DEATH): a short meal is the old unfed day.
+# shortcut: at yellow Tom does not buy at the market first yet (the inn does, F4c); black does not share a day's intake between tables.
+# shortcut: the soup line is the pantry's food into the larder, not a bowl handed out at the temple.
+# Numbers in town.json "hard_times" are the thread's picks, open to Dave.
+
+const TownFood := preload("res://src/stream/town_food.gd")
+const TownReserve := preload("res://src/stream/town_reserve.gd")
+
+
+static func _c(town) -> Dictionary:
+	return town.cfg.get("hard_times", {})
+
+
+# The eaters' day in kcal: a staff day each staff member, a ration each child (t.people).
+static func eaters_kcal(town, t: Dictionary) -> int:
+	return (t.get("staff", []) as Array).size() * TownFood.day_kcal(town) + (t.get("people", {}) as Dictionary).size() * TownFood.ration_kcal(town)
+
+
+# Days of food on the larder.
+static func larder_days(town, t: Dictionary) -> float:
+	return float(TownFood.larder_kcal(town, t)) / float(maxi(eaters_kcal(town, t), 1))
+
+
+static func level(town, t: Dictionary) -> String:
+	var days: float = larder_days(town, t)
+
+	if days <= 0.0 and TownReserve.kcal(town, t) <= 0:
+		return "black"
+
+	if days < float(_c(town).get("red_days", 3.0)):
+		return "red"
+
+	if days < float(_c(town).get("yellow_days", 10.0)):
+		return "yellow"
+
+	return "green"
+
+
+# Once a day: the level, then the reserve and the soup line by it.
+static func day(town, t: Dictionary) -> void:
+	if _c(town).is_empty():
+		return
+
+	var lvl: String = level(town, t)
+	var day_kcal: int = eaters_kcal(town, t)
+
+	if lvl == "yellow":
+		TownReserve.release(town, t, day_kcal)
+	elif lvl == "red":
+		TownReserve.release(town, t, int(float(_c(town).get("yellow_days", 10.0)) * float(day_kcal)) - TownFood.larder_kcal(town, t))
+		_soup_line(town, t, day_kcal)
+
+	lvl = level(town, t)   # after the help
+
+	if lvl != str(t.get("food_level", "green")):
+		town._log(t, "Food level: %s (%.1f days of food on the larder)" % [lvl, larder_days(town, t)])
+		t["food_level"] = lvl
+		town._dirty = true
+
+
+# The temple pantry's food, up to kcal, into the larder (the yard's goods pile), the oldest lot first. The kcal moved.
+static func _soup_line(town, t: Dictionary, kcal: int) -> int:
+	var lots: Array = t.get("temple_pantry", {}).get("lots", [])
+	var moved: int = 0
+
+	while moved < kcal and not lots.is_empty():
+		var item: String = str(lots[0][0])
+		var k: int = maxi(TownFood.kcal_of(town, item), 1)
+		var n: int = mini(int(lots[0][1]), ceili(float(kcal - moved) / float(k)))
+
+		if n > 0:
+			town._yard_goods(t, str(town.items.table.number_of(item)), n)
+			lots[0][1] = int(lots[0][1]) - n
+			moved += n * k
+
+		if int(lots[0][1]) <= 0:
+			lots.pop_front()
+
+	if moved > 0:
+		town._log(t, "The temple's soup line fed the town from its pantry")
+		town._dirty = true
+
+	return moved
