@@ -5,7 +5,7 @@ extends RefCounted
 #   his day off walks to a stocked producer stall in market hours (one trip a household a day) and buys stock_days of rations at M, the
 #   most kcal a copper first, from his purse, then his town account (the town funds pay the till that part). He carries it home.
 # - Cooking: in a meal window an adult at home roasts the pantry's raw food (cooking.json cooks_into: meat, fish, roots) at the house
-#   Fireplace, roast_s game seconds a piece, up to roast_most a time; each batch burns one firewood he buys from the yard at R (TownTrades.town_price; no firewood or no coin: no roast).
+#   Fireplace, roast_s game seconds a piece, up to roast_most a time; each batch burns one firewood he buys from the yard at R (TownTrades.town_price; a tradesperson on his overdraft; no firewood or no coin: no roast).
 # - Eating: in a meal window the residents eat at home while the pantry holds food to eat (food with no cooks_into, or cooked).
 #   The daily meal charge (ServerTown._buy_meals, _account_meals) takes a staff day of kcal from the pantry first: then he pays nothing
 #   to the larder or the kitchen. A child eats a ration from it before the larder (TownFamily._child_food). Short: the charge as before.
@@ -203,12 +203,12 @@ static func _roast(town, t: Dictionary, rec: Dictionary, w: String) -> bool:
 		var fuel: String = _fuel(town, t)
 		var price: int = TownTrades.town_price(town, fuel) if fuel != "" else 0   # he buys the firewood from the town at R (gap: it was free)
 
-		var paid: bool = fuel != "" and _can_pay(town, rec, price)
+		var can_pay: bool = fuel != "" and _can_pay(town, rec, price)
 
-		if not paid or town._yard_take(t, fuel, 1) <= 0:
+		if not can_pay or town._yard_take(t, fuel, 1) <= 0:
 			if int(hh.get("no_fuel_day", -1)) != town._day(now):
 				hh["no_fuel_day"] = town._day(now)
-				town._log(t, "%s has no firewood to cook at home%s" % [str(rec.get("name", "")), " (no coin for it)" if fuel != "" and not paid else ""])
+				town._log(t, "%s has no firewood to cook at home%s" % [str(rec.get("name", "")), " (no coin for it)" if fuel != "" and not can_pay else ""])
 			return false
 
 		_pay_town(town, t, rec, price, fuel)
@@ -403,8 +403,10 @@ static func _pay_town(town, t: Dictionary, rec: Dictionary, copper: int, item: S
 	var from_account: int = mini(maxi(int(rec.get("account_copper", 0)), 0), copper - from_purse)
 	var coin: int = copper - from_account   # the purse part, an overdraft included
 	rec["purse"] = int(rec.get("purse", 0)) - coin
-	rec["account_copper"] = int(rec.get("account_copper", 0)) - from_account
-	rec["account_out"] = int(rec.get("account_out", 0)) + from_account
+	if from_account > 0:   # no account key on a producer who has none (npc_needs reads his purse then)
+		rec["account_copper"] = int(rec.get("account_copper", 0)) - from_account
+		rec["account_out"] = int(rec.get("account_out", 0)) + from_account
+
 	t["funds_copper"] = int(t.get("funds_copper", 0)) + coin
 
 	if coin > 0:

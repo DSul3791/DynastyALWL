@@ -191,7 +191,7 @@ func _init() -> void:
 	var hunter: Dictionary = {"id": "h9", "name": "Ross", "role": "hunter", "purse": -46}
 	check(H._can_pay(town, hunter, 3), "a tradesperson buys town stock on his overdraft")
 	H._pay_town(town, t, hunter, 3, "firewood")
-	check(int(hunter["purse"]) == -49 and int(t["funds_copper"]) == funds0 + 7, "his purse goes to -49; the 3 copper into the funds")
+	check(int(hunter["purse"]) == -49 and int(t["funds_copper"]) == funds0 + 7 and not hunter.has("account_copper"), "his purse goes to -49; the 3 copper into the funds; no account key made")
 	town.clock += 240.0 * 6.0 + 1.0
 	p = H.plan(town, t, b, npc, "dinner")
 	check(int(t["homes"]["house_1"]["pantry"].get("roast_meat", 0)) == mini(raw0, 6) and not t["homes"]["house_1"].has("roast"), "after roast_s a piece: roast meat in the pantry")
