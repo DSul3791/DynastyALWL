@@ -36,7 +36,7 @@ static func _farm_tick(town, t: Dictionary) -> void:
 
 	var farms: Array = t.get("farms", [])
 
-	if farms.is_empty():
+	if farms.is_empty() or TownFarmMore.wants_farm(town, t):   # the first farm, or the next farmer's (F8b-2)
 		var seek: Dictionary = t.get("farm_seek", {})
 
 		if town._day(town._now()) < int(seek.get("retry_day", 0)):
@@ -48,10 +48,13 @@ static func _farm_tick(town, t: Dictionary) -> void:
 		if posmod(int(seek["tick"]), maxi(int(fc.get("seek_every_ticks", 3)), 1)) == 0:
 			_seek_farm(town, t, fc)
 
-		return
+		if farms.is_empty():
+			return
 
-	if not town._has_role(t, "farmer") and town._done(t, "%s_farm_lot0" % t["id"]):
-		_start_farmer(town, t, fc)
+	var hired: int = town._role_count(t, "farmer")
+
+	if hired < farms.size() and town._done(t, "%s_farm_lot%d" % [t["id"], hired]):
+		_start_farmer(town, t, fc, hired)   # farm k's farmer once its field is ready (k: the farmers hired so far)
 
 	if town._has_role(t, "farmer"):
 		_farmstead_tick(town, t, fc)
@@ -172,7 +175,7 @@ static func _farm_spot_refusal(town, t: Dictionary, fc: Dictionary, rect: Dictio
 
 # Tom hires the farmer once the field is cleared and level. He brings his start seed (farm.start_seed); the town pays its value from the
 # funds (bought from outside sellers, not free: no vendor shelf holds a sale lot of seed; T3b puts it on his lease).
-static func _start_farmer(town, t: Dictionary, fc: Dictionary) -> void:
+static func _start_farmer(town, t: Dictionary, fc: Dictionary, k: int = 0) -> void:
 	var cost: int = 0
 	var bag: Dictionary = town.cfg.get("farm", {}).get("start_seed", {})
 
@@ -188,7 +191,7 @@ static func _start_farmer(town, t: Dictionary, fc: Dictionary) -> void:
 		return
 
 	t["funds_copper"] = int(t.get("funds_copper", 0)) - cost
-	var job: Dictionary = _farm_job(town, t, 0)
+	var job: Dictionary = _farm_job(town, t, k)
 	var lc: Dictionary = fc.get("lease", {})
 	var price: int = int(lc.get("field_copper", 0)) + cost   # T3b (Dave 22 Dec 2026: "they get a lease for the land from the town"): the land and the start seed
 	rec["ledger_extra"] = {"lease_price": price, "lease_paid": 0, "lease_left": price}
@@ -213,10 +216,10 @@ static func _farm_job(_town, t: Dictionary, k: int) -> Dictionary:
 
 # The fields' 10 x 10 m blocks (two a field): their middles along each field's long side; the first field, then each extra field with its lot
 # done (TownFarmMore.rects, food plan F8b-1), so a block keeps its number.
-static func _farm_centres(town, t: Dictionary, f: Dictionary) -> Array:
+static func _farm_centres(town, t: Dictionary, k: int) -> Array:
 	var out: Array = []
 
-	for r in TownFarmMore.rects(town, t, f):
+	for r in TownFarmMore.rects(town, t, k):
 		var dir: Vector2 = Vector2.from_angle(float(r["dir"]))
 		var c: Vector2 = Vector2(float(r["x"]), float(r["z"]))
 
@@ -236,7 +239,7 @@ static func _farm_step(town, t: Dictionary, job: Dictionary) -> bool:
 	if town.items == null or k >= farms.size() or bool(job.get("deliver", false)) or int(job.get("blocked_day", -1)) >= town._day(town._now()):
 		return false   # the pack is on its way to the yard, or nothing to do today (more steps of this tick wait)
 
-	if TownMarketFood.farm_busy(town, t, job, _farm_holder(town, job), _cellar_kcal(town, t)):
+	if TownMarketFood.farm_busy(town, t, job, _farm_holder(town, job), _cellar_of(town, t, job)):
 		return true   # at the morning market: to his stall, or at it till close (food plan F4b)
 
 	for num in job.get("held", {}):   # back from the yard: the sheaves he kept to thresh
@@ -248,7 +251,7 @@ static func _farm_step(town, t: Dictionary, job: Dictionary) -> bool:
 	var tid: String = str(t["id"])
 	var most: int = int(fc.get("cells_a_step", 10))
 	var blocks: Array = f.get("blocks", [])
-	var centres: Array = _farm_centres(town, t, f)
+	var centres: Array = _farm_centres(town, t, k)
 
 	for i in centres.size():   # 1. till
 		while blocks.size() <= i:
@@ -408,7 +411,7 @@ static func _farm_step(town, t: Dictionary, job: Dictionary) -> bool:
 		if _farm_to_yard(town, job):
 			return false
 
-	if TownMarketFood.waits(town, t, job, _farm_holder(town, job), _cellar_kcal(town, t)):
+	if TownMarketFood.waits(town, t, job, _farm_holder(town, job), _cellar_of(town, t, job)):
 		return false   # nothing in the field before the market opens: he waits for it, the day not blocked (food plan F4b)
 
 	job["blocked_day"] = town._day(town._now())   # 8. nothing to do today: the crop grows, the season is wrong, or no seed
@@ -637,7 +640,7 @@ static func _farm_sell(town, t: Dictionary, job: Dictionary) -> void:
 	var said: Array = []
 	var paid_in: int = 0
 	var need: int = TownFood.farmer_keep_kcal(town, t, rec, false)   # his household's winter and his winter market stock (F8c-1)
-	var have: int = TownFood.store_kcal(town, own) + _cellar_kcal(town, t)   # in his pack or his root cellar (T3c)
+	var have: int = TownFood.store_kcal(town, own) + _cellar_of(town, t, job)   # in his pack or his root cellar (T3c)
 
 	for num in job.get("pack", {}):
 		var item: String = town.items.town_item_id(int(num))
@@ -963,6 +966,12 @@ static func _cellar_kcal(town, t: Dictionary) -> int:
 
 
 # How many of item are in the farm's root cellar now (0 before it stands).
+# The root cellar's kcal for a farm order: only the first farm has the farmstead (F8b-2 shortcut: the second farm has no farmhouse,
+# fence, cellar or barn; its farmer keeps his winter store in job.own).
+static func _cellar_of(town, t: Dictionary, job: Dictionary) -> int:
+	return _cellar_kcal(town, t) if int(job.get("farm", 0)) == 0 else 0
+
+
 static func _cellar_count(town, t: Dictionary, item: String) -> int:
 	if not (t.get("works", []) as Array).has("root_cellar") or not t.has("root_cellar"):
 		return 0
@@ -1016,8 +1025,7 @@ static func _farm_keep(town, t: Dictionary, job: Dictionary, item: String, n: in
 	var keep: int = 0
 
 	if per > 0:
-		var farms: Array = t.get("farms", [])
-		var fields: int = TownFarmMore.rects(town, t, farms[int(job.get("farm", 0))]).size() if int(job.get("farm", 0)) < farms.size() else 1   # seed for a sowing of every field (F8c-1)
+		var fields: int = maxi(TownFarmMore.rects(town, t, int(job.get("farm", 0))).size(), 1)   # seed for a sowing of every field of his farm (F8c-1)
 		keep = maxi(per * int(town.cfg.get("farm", {}).get("keep_cells", 200)) * fields - int(job["stock"].get(item, 0)), 0)
 
 	var kept: int = mini(keep, n)

@@ -69,6 +69,9 @@ class FakeTown:
 	func _level_lot(t: Dictionary, w: String, k: int, rect: Dictionary, what: String) -> void:
 		t["jobs"].append({"id": "%s_%s_lot%d" % [t["id"], w, k], "kind": "lot", "name": what, "rect": rect, "state": "open", "prio": 425})
 
+	func _role_count(t: Dictionary, role: String) -> int:
+		return (t["staff"] as Array).filter(func(id): return str(staff.get(str(id), {}).get("role", "")) == role).size()
+
 	func _log(_t: Dictionary, text: String) -> void:
 		logs.append(text)
 
@@ -93,21 +96,21 @@ func _init() -> void:
 	t["jobs"].append({"id": "tt_farmhouse_lot0", "kind": "lot", "state": "done", "rect": {"x": 174.0, "z": 0.0, "dir": 0.0, "half_l": 6.0, "half_w": 4.0}})
 	t["jobs"].append({"id": "tt_barn_lot0", "kind": "lot", "state": "open", "rect": {"x": 200.0, "z": 45.0, "dir": 0.0, "half_l": 6.0, "half_w": 4.0}})
 	t["drops"] = [{"x": 300.0, "z": 0.0, "r": 10.0}]
-	check(More._refusal(town, t, f, {"x": 300.0, "z": 5.0, "dir": 0.0, "half_l": 10.0, "half_w": 5.0}) == "drop", "a spot on a drop-off site is refused")
+	check(More._refusal(town, t, {"x": 300.0, "z": 5.0, "dir": 0.0, "half_l": 10.0, "half_w": 5.0}) == "drop", "a spot on a drop-off site is refused")
 	More.tick(town, t)
 	check((f.get("more", []) as Array).size() == 1 and is_equal_approx(float(f["more"][0]["z"]), 20.0) and is_equal_approx(float(f["more"][0]["x"]), 200.0),
 		"Pax skips the wet spot across the field and lays field 2 on the other side, 20 m across (%s)" % str(f.get("more", [])))
 	check(str(t["jobs"].back()["id"]) == "tt_farm_lot100" and int(t["jobs"].back()["prio"]) == int(town.cfg["farm"]["prio"]) - 5, "its lot is tt_farm_lot100 at the farm's lot prio")
 	check(int(town.staff["f"]["ledger_extra"]["lease_left"]) == 500 and int(town.staff["f"]["ledger_extra"]["lease_price"]) == 700,
 		"its land (200 copper) goes onto the farmer's lease")
-	check(TownFarmer._farm_centres(town, t, f).size() == 2, "its lot is not done: the farmer works the first field's 2 blocks only")
+	check(TownFarmer._farm_centres(town, t, 0).size() == 2, "its lot is not done: the farmer works the first field's 2 blocks only")
 
 	var n: int = t["jobs"].size()
 	More.tick(town, t)
 	check(t["jobs"].size() == n and (f["more"] as Array).size() == 1, "no third field while field 2's lot waits")
 
 	town.done["tt_farm_lot100"] = true
-	check(TownFarmer._farm_centres(town, t, f).size() == 4 and (TownFarmer._farm_centres(town, t, f)[2] as Vector2).is_equal_approx(Vector2(195.0, 20.0)),
+	check(TownFarmer._farm_centres(town, t, 0).size() == 4 and (TownFarmer._farm_centres(town, t, 0)[2] as Vector2).is_equal_approx(Vector2(195.0, 20.0)),
 		"field 2's lot done: 4 blocks, field 2's first block middle at 195, 20")
 	More.tick(town, t)
 	check((f["more"] as Array).size() == 2 and is_equal_approx(float(f["more"][1]["x"]), 226.0) and is_equal_approx(float(f["more"][1]["z"]), 0.0),
@@ -116,11 +119,31 @@ func _init() -> void:
 	town.done["tt_farm_lot101"] = true
 	n = t["jobs"].size()
 	More.tick(town, t)
-	check(t["jobs"].size() == n and (f["more"] as Array).size() == 2 and TownFarmer._farm_centres(town, t, f).size() == 6, "3 fields (most): no more; the farmer has 6 blocks")
+	check(t["jobs"].size() == n and (f["more"] as Array).size() == 2 and TownFarmer._farm_centres(town, t, 0).size() == 6, "3 fields (most): no more; the farmer has 6 blocks")
 	var job: Dictionary = {"farm": 0, "stock": {"turnip_seeds": 600}, "pack": {}}
 	TownFarmer._farm_keep(town, t, job, "turnip_seeds", 20000)
 	TownFarmer._farm_keep(town, t, job, "turnip", 50)
 	check(int(job["stock"]["turnip_seeds"]) == 9600 and int(job["pack"]["7"]) == 11000 and int(job["pack"]["8"]) == 50 and not job["stock"].has("turnip"),
 		"seed for a sowing of each of the 3 fields stays with him (16 x 200 x 3 = 9,600); the rest and the turnips go in his pack (F8c-1)")
+
+	# F8b-2: a second farm with its own farmer and lease.
+	check(not More.wants_farm(town, t), "7 staff days want 3 fields: the first farm holds them, no second farm")
+	t["staff"] = ["f", "a", "b", "c", "d", "e", "g", "h", "i", "j", "k"]
+	check(More.want_all(town, t) == 4 and More.want(town, t, 0) == 3 and More.want(town, t, 1) == 1 and More.wants_farm(town, t),
+		"12 staff days want 4 fields: the first farm has its 3, so Pax seeks a second farm")
+	t["staff"] = ["f", "a", "b", "c", "d", "e", "g", "h", "i", "j", "k", "l", "m", "n"]
+	check(More.want_all(town, t) == 5 and More.want(town, t, 1) == 2, "15 staff days: 5 fields, 2 of them on the second farm")
+	t["farms"].append({"rect": {"x": 400.0, "z": 0.0, "dir": 0.0, "half_l": 10.0, "half_w": 5.0}, "blocks": [], "last": {}})
+	town.done["tt_farm_lot1"] = true
+	n = t["jobs"].size()
+	More.tick(town, t)
+	check(t["jobs"].size() == n and not More.wants_farm(town, t), "the second farm has no farmer yet: no field for it, and no third farm")
+	town.staff["f2"] = {"id": "f2", "role": "farmer", "ledger_extra": {"lease_price": 400, "lease_paid": 0, "lease_left": 400}}
+	t["staff"].append("f2")
+	More.tick(town, t)
+	var f1: Dictionary = t["farms"][1]
+	check((f1.get("more", []) as Array).size() == 1 and str(t["jobs"].back()["id"]) == "tt_farm_lot200" and int(town.staff["f2"]["ledger_extra"]["lease_left"]) == 600
+		and int(town.staff["f"]["ledger_extra"]["lease_left"]) == 500, "its farmer hired: field 2 of the second farm (lot tt_farm_lot200), its land onto his lease, not the first farmer's (%s)" % str(f1.get("more", [])))
+	check(TownFarmer._farm_centres(town, t, 1).size() == 2 and TownFarmer._farm_centres(town, t, 0).size() == 6, "each farm's blocks are its own: 2 on the second (lot not done), 6 on the first")
 	print("test_town_farm_more: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
