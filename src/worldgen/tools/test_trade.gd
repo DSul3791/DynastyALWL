@@ -297,7 +297,7 @@ func _init() -> void:
 	held["copper_ingot"] = 1   # the town used some since the window opened
 	trade.deal(1, "keep1", 0, 0, 3)
 	check(items.inventory_of(1).count_of(ingot) == ingots_before + 4 and int(held["copper_ingot"]) == 0, "he sells only what the warehouse holds now")
-	check(trade.deal(1, "keep1", 0, 1, 1) == "He has none left.", "a good the town keeps all of is listed but not sold")
+	check(trade.deal(1, "keep1", 0, 1, 1) == TradeScript.TOWN_KEEPS_SAY, "a good the town keeps all of is listed but not sold, and she says why (Dave play-test 30 Dec 2026)")
 	check(trade.deal(1, "keep1", 1, items.inventory_of(1).numbers.find(ingot), 1) == "He only buys and sells the town's goods, one stack at a time.", "no town buy hook: he buys nothing")
 	# The Store Master buys too (Dave 25 Dec 2026: "players can buy and sell stuff to him also"): only what the town is short of, from its
 	# spare funds; the goods go onto the town's pile.

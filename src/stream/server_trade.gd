@@ -730,6 +730,11 @@ func traders() -> Array:
 	return _shops.keys().filter(func(id): return has_shop(str(id)) and not _is_warehouse(str(id)) and not (npcs != null and bool(npcs.npcs.get(str(id), {}).get("visitor", false))))   # the town never buys from or sells to its own warehouse, nor the travelling merchant (G15 slice 2: he is away most days)
 
 
+# The Store Master with none of a good to spare (Dave play-test 30 Dec 2026: a town stone pile sent him to her, and she said the stones were all out):
+# the town keeps what its builds need and works.warehouse.sell_keep of each good (server_town.keeper_stock), and sells only what is over that.
+const TOWN_KEEPS_SAY := "The town needs all it has of that for its own work. I sell only what it can spare; ask again when the crews bring more."
+
+
 func stock_of(npc_id: String, item_id: String) -> int:
 	return int(floor(float(_refresh(npc_id)["stock"].get(item_id, 0.0)) + 0.0001))
 
@@ -1058,7 +1063,7 @@ func _deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 		var shelf: int = stock_of(npc_id, str(ids[a]))
 
 		if shelf <= 0:
-			return "He has none left."
+			return TOWN_KEEPS_SAY if town_goods else "He has none left."
 
 		var beast: bool = row.has("beast_of") and beasts != null   # a live animal from the pen: one at a time, never into the pack
 		count = mini(count, shelf)
@@ -1084,7 +1089,7 @@ func _deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 			count = int(warehouse_take.call(npc_id, str(ids[a]), count)) if warehouse_take.is_valid() else 0
 
 			if count <= 0:
-				return "He has none left."
+				return TOWN_KEEPS_SAY
 
 			cost = TradePrices.total_to_pay(each, shelf_lot, count)
 
