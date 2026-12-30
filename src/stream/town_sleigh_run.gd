@@ -25,13 +25,13 @@ static func _c(town) -> Dictionary:
 	return town.cfg.get("sleigh_run", {})
 
 
-static func _row(bp: String) -> Dictionary:
+static func _row(row_bp: String) -> Dictionary:
 	if _defs.is_empty():
 		var f := FileAccess.open(STRUCTURES, FileAccess.READ)
 		var got: Variant = JSON.parse_string(f.get_as_text()) if f != null else null
 		_defs = got.get("structures", {}) if got is Dictionary else {}
 
-	var row: Variant = _defs.get(bp, {})
+	var row: Variant = _defs.get(row_bp, {})
 	return row if row is Dictionary else {}
 
 
@@ -163,11 +163,11 @@ static func shift_s(town, t: Dictionary) -> float:
 # The game seconds one sleigh needs to bring in every log on the roadside piles that a haul order still has to fetch: for each pile, its
 # trips (hauling.load logs a trip) x (out empty + home full at the sleigh's flat pace, x 24 game seconds a real second, + sleigh_run.load_h).
 static func backlog_s(town, t: Dictionary) -> float:
-	if not (t.get("yard") is Dictionary) or town.items == null or vehicle(town).is_empty():
-		return 0.0
+	if not (t.get("yard") is Dictionary) or not t["yard"].has("x") or town.items == null or vehicle(town).is_empty():
+		return 0.0   # no yard laid out yet (test_town keeper sale: a yard Dictionary with no spot)
 
 	var yard: Vector2 = Vector2(float(t["yard"]["x"]), float(t["yard"]["z"]))
-	var cap: int = maxi(int(town.cfg.get("hauling", {}).get("load", 7)), 1)
+	var trip_logs: int = maxi(int(town.cfg.get("hauling", {}).get("load", 7)), 1)
 	var empty_mps: float = pace(town, {}, {})
 	var load_s: float = float(_c(town).get("load_h", 0.3)) * 3600.0
 	var open: Dictionary = {}
@@ -190,14 +190,14 @@ static func backlog_s(town, t: Dictionary) -> float:
 			var at: Vector2 = Vector2(float(spot[0]), float(spot[1]))
 			var number: int = int(str(key).substr(1).split("_")[0])
 			var id: int = town.items.crew_pile_find(int(src.get("piles", {}).get(key, -1)), Vector3(at.x, 0.0, at.y), number, str(t["id"]))
-			var count: int = town.items.crew_pile_count(id, str(t["id"])) if id >= 0 else 0
+			var pile_n: int = town.items.crew_pile_count(id, str(t["id"])) if id >= 0 else 0
 
-			if count <= 0:
+			if pile_n <= 0:
 				continue
 
 			var d: float = at.distance_to(yard)
-			var full_mps: float = pace(town, {}, {"load": {str(number): cap}})   # a full sleigh of this kind
-			total += ceilf(float(count) / float(cap)) * ((d / empty_mps + d / full_mps) * 24.0 + load_s)
+			var full_mps: float = pace(town, {}, {"load": {str(number): trip_logs}})   # a full sleigh of this kind
+			total += ceilf(float(pile_n) / float(trip_logs)) * ((d / empty_mps + d / full_mps) * 24.0 + load_s)
 
 	return total
 
@@ -205,8 +205,8 @@ static func backlog_s(town, t: Dictionary) -> float:
 # The game seconds of hauling the town's sleighs do in one shift: a log sleigh one shift, a donkey sleigh one shift x its load over a log
 # sleigh's (12 / 7).
 static func capacity_s(town, t: Dictionary) -> float:
-	var cap: float = maxf(float(town.cfg.get("hauling", {}).get("load", 7)), 1.0)
-	return shift_s(town, t) * (float(int(t.get("sleighs", 0))) + float(donkey_sleighs(t)) * float(_row(DONKEY_BP).get("max_units", 12)) / cap)
+	var log_load: float = maxf(float(town.cfg.get("hauling", {}).get("load", 7)), 1.0)
+	return shift_s(town, t) * (float(int(t.get("sleighs", 0))) + float(donkey_sleighs(t)) * float(_row(DONKEY_BP).get("max_units", 12)) / log_load)
 
 
 # --- Slice L3c (plan 3.5.8): donkeys. When the roadside logs stay above sleigh_run.donkey.behind shifts (2) of hauling for donkey.days (2)

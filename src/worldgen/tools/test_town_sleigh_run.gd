@@ -128,6 +128,8 @@ func _init() -> void:
 	var trip: float = (200.0 / 2.6 + 200.0 / (2.6 * (1.0 - 0.4 * 126.0 / 160.0))) * 24.0 + 1080.0
 	check(is_equal_approx(Run.backlog_s(town, t), 15.0 * trip), "100 logs 200 m out: 15 trips of %.0f game s (out empty, home full, 0.3 h loading)" % trip)
 	check(Run.want(town, t) == 3, "about 0.7 shift of hauling for 3 sleighs: no more sleighs")
+	var bare: Dictionary = {"id": "sr2", "yard": {}, "jobs": t["jobs"]}
+	check(Run.backlog_s(town, bare) == 0.0, "a yard not laid out yet (no spot): no backlog, no error (Lane B abe63efb, test_town keeper sale)")
 	fake.counts = {5: 230}
 	check(Run.want(town, t) == 3, "asked again in the same game hour: the hour's answer")
 	clock = 11.0 * 3600.0
