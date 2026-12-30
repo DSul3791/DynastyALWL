@@ -478,7 +478,8 @@ static func _foundation_within(cfg: Dictionary, at: Vector3, rows: Array, reach:
 	return false
 
 
-# The tops of the walls standing round a ceiling cell whose middle is `cell` (a foundation's floor anchor): each wall (piece_kind "wall", any opening or tier)
+# The tops of the walls standing round a ceiling cell whose middle is `cell` (a foundation's floor anchor), and of a roof panel's high edge beside it
+# (_roof_high_edge_top, QA #227): each wall (piece_kind "wall", any opening or tier)
 # whose middle is a cell's half width from it across the ground, at or above the cell's foot. A ceiling is "the ceiling of the room below, set on walls"
 # (DYNASTY_MASTER_ITEMS 195; physical world audit round 5, 23 Nov 2026: aimed at a wall top it fell to the foundation floor, as snap knew only the
 # foundation's own anchors). Two storeys of walls give two tops; the cursor's height picks one (ANCHOR_TIE_M).
@@ -496,11 +497,22 @@ static func wall_tops_by(cfg: Dictionary, cell: Vector3, rows: Array, gables: Ar
 			continue   # far off across the ground (the cheap test first: the ghost asks this every frame), or below the cell
 
 		var def: Dictionary = structure_of_state(cfg, int(row["state"]))
+		var turn: float = deg_to_rad(float(row.get("yaw", 0.0)))
+
+		if str(def.get("piece_kind", "")) == ROOF_PANEL_KIND:   # QA #227: a roof panel's high edge holds a ceiling on its far side, as a wall top does
+			var high: float = _roof_high_edge_top(def, row, cell)
+
+			if high > -INF and _floor_at(cfg, Vector3(cell.x, high - CEILING_TOP_M, cell.z), rows):
+				continue   # a panel hung from a ceiling's edge: its top is that ceiling's top, never a second ceiling on it
+
+			if high > -INF and not out.has(high):
+				out.append(high)
+
+			continue
 
 		if str(def.get("piece_kind", "")) != "wall" or wall_hangs(cfg, row, gables, rows):
 			continue
 
-		var turn: float = deg_to_rad(float(row.get("yaw", 0.0)))
 		var along: Vector2 = Vector2(cos(turn), -sin(turn))   # the wall's run, as roof_connections reads it
 		var half: float = float(def.get("footprint_x", WALL_CELL_M)) * 0.5
 
@@ -513,6 +525,25 @@ static func wall_tops_by(cfg: Dictionary, cell: Vector3, rows: Array, gables: Ar
 			out.append(top)
 
 	return out
+
+
+# The height of a roof panel's high edge (its row `row`) when a ceiling cell whose middle is `cell` lies beside that edge on the far side, the way the
+# panel rises (QA #227, tester: "ceiling tiles don't snap to the top of roof tiles. they do snap to the top of wall tiles"; Dave's yes to fix, 30 Dec 2026): the
+# edge's middle is half a run up the slope from the panel's middle (roof_connections), and the cell's middle is a cell's half width past it. -INF if not.
+static func _roof_high_edge_top(def: Dictionary, row: Dictionary, cell: Vector3) -> float:
+	var turn: float = deg_to_rad(float(row.get("yaw", 0.0)))
+	var rising: Vector2 = Vector2(-sin(turn), -cos(turn))   # the panel's -Z, the way it rises (roof_connections)
+	var pos: Vector3 = row["pos"]
+	var edge: Vector2 = Vector2(pos.x, pos.z) + rising * float(def.get("run_m", ROOF_PANEL_WIDTH_M)) * 0.5
+	var apart: Vector2 = Vector2(cell.x, cell.z) - edge
+	var past: float = apart.dot(rising)   # how far past the edge the cell's middle lies, up the slope's way
+	var across: float = absf(apart.dot(Vector2(-rising.y, rising.x)))
+
+	if past <= 0.0 or past > CEILING_WALL_REACH_M or across > float(def.get("half_x", 1.0)) * 0.5:
+		return -INF   # under the panel, too far past its edge, or beside it: a cell in line with the panel has its middle within a quarter of the edge's width
+
+	var top: float = snappedf(pos.y + roof_panel_rise(def) * 0.5, 0.001)
+	return top if top >= cell.y - 0.05 else -INF
 
 
 # A ceiling cell lying on the top of a pillar at one of its corners, with or without a foundation under it (Dave 19 Dec 2026: "use a couple of pillars

@@ -2177,6 +2177,7 @@ func _process_body(_delta: float) -> void:
 	t = FrameProbe.start()
 	_roll_tick(_delta, now)
 	_glide_tick(_delta)
+	_tow_rope_tick()
 	_snap_tick(now)
 	_tilt_tick(now)
 	_hold_e_check()
@@ -3095,6 +3096,65 @@ func _on_items_moved(ids: PackedInt32Array, positions: PackedVector3Array, yaws:
 	for i in mini(ids.size(), mini(positions.size(), yaws.size())):
 		if _world.has(ids[i]):
 			_glide(ids[i], positions[i], yaws[i])
+
+
+# QA #226 (30 Dec 2026, tester: "log sled is not connected to the character ... like by hand, or with a rope"): while this player pulls a sleigh, a
+# rope from its tie point (structures.json vehicle "rope_from", in the sleigh's own space) to the player's hands. Limit: another player's sleigh
+# shows no rope (the client knows only its own pull, cart_pull). With a horse or donkey hitched, the player walks past the animal (animal_hitch_m), so
+# the rope shows only while the player is 0.4 m short of the animal's hitch (animal_hitch_m); the animal's own traces are not drawn. Limit: the client
+# is not told an animal is hitched, so with the player close to the sleigh (just taking the handle) the rope can pass through the animal.
+const TOW_ROPE_HANDS_M := 0.05   # the hands above the body's middle (player_position)
+const TOW_ROPE_RADIUS_M := 0.015
+var _tow_rope: MeshInstance3D = null
+
+
+func _tow_rope_tick() -> void:
+	var from: Vector3 = Vector3.INF
+	var to: Vector3 = Vector3.INF
+	var sleigh: Node3D = _world.get(pulling_id, {}).get("node") as Node3D if pulling_id != 0 and _world.has(pulling_id) else null
+
+	if sleigh != null and sleigh.is_inside_tree() and _player_position.is_valid():
+		var vehicle: Dictionary = _structure_by_state(int(_world[pulling_id]["state"])).get("vehicle", {})
+		var tie: Array = vehicle.get("rope_from", [])
+		var hands: Vector3 = (_player_position.call() as Vector3) + Vector3(0.0, TOW_ROPE_HANDS_M, 0.0)
+		var walk_m: float = float(vehicle.get("animal_hitch_m", 4.4)) - 0.4   # the client's hand leash reaches animal_hitch_m (terrain_client): short of it
+
+		if tie.size() == 3 and Vector2(hands.x - sleigh.global_position.x, hands.z - sleigh.global_position.z).length() <= walk_m:
+			from = sleigh.to_global(Vector3(float(tie[0]), float(tie[1]), float(tie[2])))
+			to = hands
+
+	if from == Vector3.INF or from.distance_to(to) < 0.05:
+		if _tow_rope != null:
+			_tow_rope.visible = false
+
+		return
+
+	if _tow_rope == null:
+		var mesh: CylinderMesh = CylinderMesh.new()
+		mesh.top_radius = TOW_ROPE_RADIUS_M
+		mesh.bottom_radius = TOW_ROPE_RADIUS_M
+		mesh.height = 1.0   # stretched to the rope's length below
+		mesh.radial_segments = 6
+		mesh.rings = 1
+		var rope_mat: StandardMaterial3D = StandardMaterial3D.new()
+		rope_mat.albedo_color = Color(0.55, 0.45, 0.3)   # hemp
+		rope_mat.roughness = 1.0
+		mesh.material = rope_mat
+		_tow_rope = MeshInstance3D.new()
+		_tow_rope.name = "TowRope"
+		_tow_rope.mesh = mesh
+		_tow_rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	if _tow_rope.get_parent() != sleigh.get_parent():
+		if _tow_rope.get_parent() != null:
+			_tow_rope.get_parent().remove_child(_tow_rope)
+
+		sleigh.get_parent().add_child(_tow_rope)
+
+	var run: Vector3 = to - from
+	var turn: Basis = Basis(Quaternion(Vector3.UP, run.normalized())) if absf(run.normalized().dot(Vector3.UP)) < 0.999 else Basis.IDENTITY
+	_tow_rope.global_transform = Transform3D(turn * Basis.from_scale(Vector3(1.0, run.length(), 1.0)), (from + to) * 0.5)
+	_tow_rope.visible = true
 
 
 func _glide(id: int, to: Vector3, yaw_deg: float) -> void:

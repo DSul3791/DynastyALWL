@@ -184,6 +184,8 @@ func _init() -> void:
 	var forge: int = place("stone_forge@8,-0.5,0,lit", 1)
 	check(forge > 0 and bool(def_of(forge).get("one_store", false)) and int(def_of(forge).get("out_slots", 0)) == 0 and items._is_station_store(items._items[forge]), "the Primitive smithy is a station with one store")
 	check(box(forge).slot_count == 20, "its store starts at 20 slots (%d)" % box(forge).slot_count)
+	var bin: int = place("wooden_compost_bin@-40,40,0", 1)   # QA #225 (30 Dec 2026): the compost bin keeps its compost, and E opens it to take it out
+	check(bin > 0 and bool(def_of(bin).get("one_store", false)) and items._is_station_store(items._items[bin]) and box(bin) != null and box(bin).slot_count == 20, "the Compost bin is a station with one 20-slot store")
 	var bronze: int = n("bronze_ingot")
 	var nail: int = n("bronze_nails")
 	var nails_each: int = 0
