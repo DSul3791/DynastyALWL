@@ -30,9 +30,18 @@ static func day_kcal(town) -> int:
 	return ration_kcal(town) * int(_c(town).get("rations_day", 2))
 
 
+static var _vitals: Dictionary = {}   # vitals.json, read once when the item server has none (a test's fake)
+
+
 # Kcal in one item (0: not food).
 static func kcal_of(town, item: String) -> int:
-	return VitalsRules.food_value(item, town.items._vitals_cfg) if town.items != null else 0
+	if town.items != null and "_vitals_cfg" in town.items and not (town.items._vitals_cfg as Dictionary).is_empty():
+		return VitalsRules.food_value(item, town.items._vitals_cfg)
+
+	if _vitals.is_empty():
+		_vitals = VitalsRules.load_config()
+
+	return VitalsRules.food_value(item, _vitals)
 
 
 # Kcal in one larder portion, the unit of the old meal counts (forage.meal_items a staff day): a day's kcal over meal_items (600). The
@@ -119,6 +128,43 @@ static func eat_kcal(town, t: Dictionary, kcal: int) -> bool:
 		var took: int = town._camp_take(t, str(best[0]), n) if col == 2 else town._yard_take(t, str(best[0]), n)
 		best[col] = 0 if took < n else int(best[col]) - took   # a pile that gave less than it showed counts as empty
 		left -= took * int(best[1])
+
+	town._dirty = true
+	return left <= 0
+
+
+# Kcal on {item: pile id} piles (a road camp's food).
+static func piles_kcal(town, t: Dictionary, piles: Dictionary) -> int:
+	var n: int = 0
+
+	for item in piles:
+		n += maxi(town.items.crew_pile_count(int(piles[item]), str(t["id"])), 0) * kcal_of(town, str(item))
+
+	return n
+
+
+# Takes kcal off {item: pile id} piles, the pile with the most kcal first. False, and nothing taken, when they hold less.
+static func eat_piles(town, t: Dictionary, piles: Dictionary, kcal: int) -> bool:
+	if kcal <= 0 or piles_kcal(town, t, piles) < kcal:
+		return false
+
+	var left: int = kcal
+
+	for _step in piles.size() + 1:   # each step takes all it asks or empties a pile
+		var best: String = ""
+		var best_kcal: int = 0
+
+		for item in piles:
+			var k: int = maxi(town.items.crew_pile_count(int(piles[item]), str(t["id"])), 0) * kcal_of(town, str(item))
+
+			if k > best_kcal:
+				best = str(item)
+				best_kcal = k
+
+		if left <= 0 or best == "":
+			break
+
+		left -= int(town.items.crew_pile_take(int(piles[best]), str(t["id"]), ceili(float(left) / float(kcal_of(town, best))))[1]) * kcal_of(town, best)
 
 	town._dirty = true
 	return left <= 0

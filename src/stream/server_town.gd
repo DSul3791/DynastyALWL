@@ -34,6 +34,7 @@ const TownNotice := preload("res://src/stream/town_notice.gd")   # the town noti
 const TownDevSeed := preload("res://src/stream/town_dev_seed.gd")   # testing only: --dev-town-hamlet (Lane A growth job G4)
 const TownAdminTalk := preload("res://src/stream/town_admin_talk.gd")   # Tom shows an admin the ledger and the work list
 const TownFamily := preload("res://src/stream/town_family.gd")   # NPC families: houses paid off from savings, town news (H1)
+const TownFood := preload("res://src/stream/town_food.gd")   # meals in kcal off the larder (food plan F1)
 const TownHire := preload("res://src/stream/town_hire.gd")   # G14: players hire a town worker (town_hire.gd)
 const TownWalls := preload("res://src/stream/town_walls.gd")   # the town wall and its gates (G4 slice 2)
 const HuntScript := preload("res://src/stream/town_hunt.gd")   # the town hunter (Town trades design T4a)
@@ -975,7 +976,7 @@ func _larder_holds(t: Dictionary) -> bool:
 	if fc.is_empty():
 		return true
 
-	return _larder_count(t) >= int(fc.get("meal_items", 4)) * (t.get("staff", []) as Array).size() * int(fc.get("trade_larder_days", 3))
+	return TownFood.portions(self, t) >= int(fc.get("meal_items", 4)) * (t.get("staff", []) as Array).size() * int(fc.get("trade_larder_days", 3))   # in kcal portions (food plan F1)
 
 
 # Hires the first not yet hired row of this role ({} when all are hired).
@@ -2504,6 +2505,8 @@ func tick(_delta: float) -> void:
 			var rec: Dictionary = staff.get(str(id), {})
 
 			if not preload("res://src/stream/town_week.gd").pay_day(self, now, t, rec):
+				if _on_account(rec):
+					_account_meals(t, rec)   # no wage on his day off, but he eats (food plan F1: the need fills only when fed)
 				continue   # his own day off (staggered days off, review #3128): no wage
 
 			var wage: int = _wage_due(rec)
@@ -2671,6 +2674,7 @@ func _buy_meals(rec: Dictionary, wage: int) -> void:
 		outside = 0   # no kitchen: the copper stays in the purse
 
 	rec["purse"] = int(rec.get("purse", 0)) + wage - from_town - outside
+	TownFood.mark_fed(rec, from_town + outside > 0)   # food plan F1: the need fills only when fed
 
 
 # --- Tools (design plan stage 6, "Tool rule") ---
@@ -3810,17 +3814,21 @@ func _account_day(t: Dictionary, rec: Dictionary, wage: int) -> void:
 	rec["account_copper"] = int(rec.get("account_copper", 0)) + wage + int(rec.get("owed_copper", 0))
 	rec.erase("owed_copper")
 	rec["account_in"] = int(rec.get("account_in", 0)) + wage   # the wages credited since he was hired (the ledger's accounts page, later slice)
-	var dc: Dictionary = cfg.get("day", {})
-	var meals: int = int(dc.get("meals_copper", 16))
+	_account_meals(t, rec)
+	_pay_inn(t, rec)
+	_dirty = true
 
-	if preload("res://src/stream/town_front_camp.gd").camp_eat(self, t, rec) or _larder_eat(t):   # a road camp worker: his camp's food first (logistics plan L1c)
-		_account_take(t, rec, meals)   # the town's own food at the town price: credit back to the town
-	elif _outside_meals(t, rec, meals):
-		_account_take(t, rec, meals)   # Marga's kitchen, paid in coin by the town for him
+
+# The day's meals off his account: his camp's food, the larder (TownFood, by kcal), else Marga's kitchen. rec.fed: this charge fed him.
+func _account_meals(t: Dictionary, rec: Dictionary) -> void:
+	var meals: int = int(cfg.get("day", {}).get("meals_copper", 16))
+
+	if preload("res://src/stream/town_front_camp.gd").camp_eat(self, t, rec) or _larder_eat(t) or _outside_meals(t, rec, meals):   # camp first (logistics L1c); Marga paid in coin by the town
+		_account_take(t, rec, meals)   # the town price, credit back to the town
+		TownFood.mark_fed(rec, true)
 	else:
 		t["unfed_days"] = int(t.get("unfed_days", 0)) + 1   # no larder food and no coin for the kitchen
-
-	_pay_inn(t, rec)
+		TownFood.mark_fed(rec, false)
 	_dirty = true
 
 
@@ -8940,7 +8948,7 @@ func _quota_day(t: Dictionary) -> void:
 	var fc: Dictionary = cfg.get("forage", {})
 
 	if not fc.is_empty():   # the larder (Lane A 86907d6e: no food on Tom's inventory page): meal_items a staff member a day for trade_larder_days; not a quota for the day's mode
-		inv["food"] = [_larder_count(t), int(fc.get("meal_items", 4)) * (t.get("staff", []) as Array).size() * int(fc.get("trade_larder_days", 3))]
+		inv["food"] = [TownFood.portions(self, t), int(fc.get("meal_items", 4)) * (t.get("staff", []) as Array).size() * int(fc.get("trade_larder_days", 3))]
 
 	var logs_full: bool = not short.has("log")
 	var builds_open: bool = not _next_builds(t, 1).is_empty()
@@ -9174,37 +9182,10 @@ func _larder_meals(t: Dictionary, meals: int) -> int:
 	return home
 
 
-# One staff member's day of meals off the larder (forage.meal_items, the camp piles first, then the fullest yard pile): false when the larder
-# holds too little.
+# One staff member's day of meals off the larder by kcal (TownFood: food.rations_day x food.ration_kcal; the camp piles first, then the
+# fullest yard pile; food plan F1, was forage.meal_items items of any kind): false when the larder holds too little.
 func _larder_eat(t: Dictionary) -> bool:
-	var need: int = int(cfg.get("forage", {}).get("meal_items", 0))
-
-	if t.is_empty() or need <= 0 or _larder_count(t) < need:
-		return false
-
-	while need > 0:
-		var best: String = ""
-		var camp: bool = false
-
-		for item in _larder_foods():   # the camp larder's piles first (the older food), then the yard's
-			if _camp_has(t, str(item)) > 0 and (not camp or _camp_has(t, str(item)) > _camp_has(t, best)):
-				best = str(item)
-				camp = true
-
-		for item in ([] if camp else _larder_foods()):
-			if best == "" or _yard_count(t, str(item)) > _yard_count(t, best):
-				best = str(item)
-
-		var took: int = _camp_take(t, best, need) if camp else _yard_take(t, best, need)
-
-		if took <= 0:
-			break
-
-		need -= took
-
-	t["larder_meals"] = int(t.get("larder_meals", 0)) + 1
-	_dirty = true
-	return true
+	return TownFood.eat_day(self, t)
 
 
 func _forage_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
