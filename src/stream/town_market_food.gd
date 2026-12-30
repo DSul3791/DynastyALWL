@@ -255,7 +255,7 @@ static func close(town, t: Dictionary, job: Dictionary, rec: Dictionary) -> void
 		if got <= 0:
 			continue
 
-		if shelf >= 0.0 and shelf <= float(_c(town).get("spoil_h", 72.0)):
+		if shelf >= 0.0 and shelf <= float(_c(town).get("spoil_h", 72.0)) and not rec.is_empty():
 			to_town += TownTrades.town_sell(town, t, rec, str(item), got)
 		else:
 			own[item] = int(own.get(item, 0)) + got
