@@ -176,7 +176,7 @@ static func plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary, meal: St
 
 
 # The pantry's first raw food that cooks, or "".
-static func _raw(town, t: Dictionary, w: String) -> String:
+static func _raw(_town, t: Dictionary, w: String) -> String:
 	var p: Dictionary = _pantry(t, w)
 
 	for item in p:
