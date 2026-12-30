@@ -4,8 +4,9 @@ extends SceneTree
 # server: each slow tick built its job list again (every melt job, with a list.has() walk for each) and walked it all even with an empty input.
 #   1. _station_jobs gives the same list, in the same order, as the old build, for every smelting station;
 #   2. _pick gives the same job as the old walk for an empty input, fuel only, coal in the input, each ore, and a piece of old gear;
-#   4. the Improved smelter and the Large forge: the same pick with coal, ore and other lanes' holds; coal in the large forge's input is cheap;
 #   3. a cold, empty smelter's slow tick is far cheaper than the old job-list build alone (printed; fails only past a generous ceiling).
+#   4. the Improved smelter and the Large forge: the same pick with coal, ore and other lanes' holds; coal in the large forge's input is cheap
+#      (within COAL_BUDGET_MS and under 3/4 of the old pick timed in the same run).
 #   godot --headless --path . --script res://src/worldgen/tools/test_smelter_tick_cost.gd
 
 const ItemsScript := preload("res://src/stream/server_items.gd")
@@ -200,7 +201,7 @@ func _init() -> void:
 
 			var coal_old: float = float(Time.get_ticks_usec() - u0) / 1000.0 / float(TICKS)
 			print("smelter_cost: cold large forge with coal in the input %.4f ms a slow tick; the old pick alone %.4f ms (%d jobs)" % [coal_ms, coal_old, sm._station_jobs(bdef).size()])
-			check(coal_ms <= COAL_BUDGET_MS, "a cold large forge with coal in its input: %.4f ms within %.2f ms" % [coal_ms, COAL_BUDGET_MS])
+			check(coal_ms <= COAL_BUDGET_MS and coal_ms < coal_old * 0.75, "a cold large forge with coal in its input: %.4f ms within %.2f ms and under 3/4 of the old pick (%.4f ms)" % [coal_ms, COAL_BUDGET_MS, coal_old])
 
 	print("Test done: %d failure(s)" % failures)
 	quit(1 if failures > 0 else 0)
