@@ -7,13 +7,14 @@ const TownHardTimes := preload("res://src/stream/town_hard_times.gd")   # eaters
 # (R-NPC-JOB-SETS); static functions, `town` is the ServerTown node. Settings: town.json farm.more_fields.
 # The town's eaters, in staff days (TownHardTimes.eaters_kcal / TownFood.day_kcal), want one field for each per_eaters, up to most fields.
 # When the farm has fewer, and no extra field waits for its lot, Pax looks for one more field beside the farm's fields (the first field's
-# size and turn; across_m across or along_m along from a field's middle: a 10 m way between fields, clear of the first field's fence).
+# size and turn; across_m across or along_m along from a field's middle: a 10 m way across, 6 m along, clear of the first field's fence).
 # The workers clear and level it as the first field's lot. Its land (farm.lease.field_copper) goes onto the farmer's lease when Pax lays it.
 # The same farmer works it: its blocks follow the first field's in the farm's one order (blocks, f.last by block number).
 # shortcut: the fence goes round the first field only; an extra field has no fence and no fence gap.
 # shortcut: one farmer for all fields (F8b-2 adds a second farmer with his own lease).
 # shortcut: the plan adds a field when the winter forecast falls short; no forecast yet, so the start pick (1 field per 3 eaters) alone.
 # Pax lays an extra field only once the farmhouse and the barn have their lots (the barn's spots are beside the first field too: review F8b #2).
+# shortcut: a barn lot refused after levelling still counts as laid; a barn that never finds a spot holds back the extra fields (its log says why).
 
 const LOT_BASE := 100   # an extra field's lot is <town>_farm_lot<100 + n>: never the first field's farm_lot0
 
