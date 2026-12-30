@@ -17,8 +17,8 @@ extends RefCounted
 # (no mine camp yet); the day's meal charge (TownFrontCamp.camp_eat) takes the pile with the most kcal, raw food too, before a roast; a hot
 # meal's warmth and the shared meal (social need) are not counted.
 # - F7b (plan 3.10): a player at the camp buys a bowl from the cook ("A bowl, please.", add_choices; the talk effect {"temple": "camp_bowl"}
-#   goes to TownTemple.talk, then bowl()): the ready food (no cooks_into) with the most kcal on the camp piles, eaten on the spot, at R
-#   (W x camp_cook.bowl_mult) into the town funds; only from food over 1 day of the crew's rations (the crew eats first); not when he is full.
+#   goes to TownTemple.talk, then bowl()): the cooked food (a cooks_into result) with the most kcal on the camp piles, eaten on
+#   the spot, at R (W x trades.markup, the town's player price) into the town funds; only from food over 1 day of the crew's rations (the crew eats first); not when he is full.
 #   shortcut: the bowl's warmth (dishes.json hot) is not given.
 # Numbers: town.json camp_cook, thread picks, open to Dave.
 
@@ -314,6 +314,12 @@ static func add_choices(role: String, tree: Dictionary) -> void:
 	node["choices"] = choices
 
 
+# True for a cooked food (a cooks_into result: roast meat, fish, roots): only what the cook made is sold as a bowl.
+static func is_roast(item: String) -> bool:
+	cooks_into(item)   # reads cooking.json once
+	return (_cooking.get("cooks_into", {}) as Dictionary).values().has(item)
+
+
 # A player buys a bowl from cook rec: what the cook says.
 static func bowl(town, t: Dictionary, rec: Dictionary, peer: int) -> String:
 	var items = town.items
@@ -331,7 +337,7 @@ static func bowl(town, t: Dictionary, rec: Dictionary, peer: int) -> String:
 	for item in food:
 		var k: int = TownFood.kcal_of(town, str(item))
 
-		if k > 0 and cooks_into(str(item)) == "" and items.crew_pile_count(int(food[item]), str(t["id"])) > 0 and (best == "" or k > TownFood.kcal_of(town, best)):
+		if k > 0 and is_roast(str(item)) and items.crew_pile_count(int(food[item]), str(t["id"])) > 0 and (best == "" or k > TownFood.kcal_of(town, best)):
 			best = str(item)
 
 	if best == "":
@@ -342,7 +348,7 @@ static func bowl(town, t: Dictionary, rec: Dictionary, peer: int) -> String:
 	if TownFood.piles_kcal(town, t, food) - TownFood.kcal_of(town, best) < eaters * TownFood.day_kcal(town):
 		return "The crew eats first. I have nothing to spare today."
 
-	var price: int = maxi(ceili(TownFood._w(town, best) * float(_c(town).get("bowl_mult", 1.2)) - 0.0001), 1)
+	var price: int = maxi(1, ceili(TownFood._w(town, best) * float(town.cfg.get("trades", {}).get("markup", 1.2))))   # R: the town's player price (TownTrades.town_price)
 
 	if not items.take_coins(peer, price):
 		return "A bowl is %d copper, friend." % price

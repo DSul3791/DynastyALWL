@@ -26,6 +26,8 @@ class FakeTable:
 
 class FakeItems:
 	var table := FakeTable.new()
+	@warning_ignore("unused_private_class_variable")
+	var _dirty: bool = false
 	var coins: int = 20
 	var vit: Dictionary = {"fed": 0.0}
 
@@ -218,7 +220,8 @@ func _init() -> void:
 	check((tree["nodes"]["post"]["choices"] as Array).size() == 1, "a worker's talk: no bowl choice")
 	C.add_choices("camp_cook", tree)
 	check(str(tree["nodes"]["post"]["choices"][0]["text"]) == C.BOWL_CHOICE and tree["nodes"]["camp_bowl"]["effects"][0] == {"temple": "camp_bowl"}, "the cook's talk: \"A bowl, please.\" first, through the temple talk effect")
-	check(C.bowl(town, t, cook, 1) == "Nothing is cooked yet. Come back at mealtime.", "no ready food on the piles: no bowl")
+	food["blueberry"] = town.items.crew_pile_goods(-1, Vector3.ZERO, 7, 1, "tt")   # 4 kcal: the crew check below holds
+	check(C.bowl(town, t, cook, 1) == "Nothing is cooked yet. Come back at mealtime.", "berries on the piles but nothing cooked: no bowl (only a roast is sold)")
 	food["roast_meat"] = town.items.crew_pile_goods(int(food.get("roast_meat", -1)), Vector3.ZERO, 5, 24, "tt")
 	var funds0: int = int(t["funds_copper"])
 	check(C.bowl(town, t, cook, 1).begins_with("The crew eats first") and town.items.crew_pile_count(int(food["roast_meat"]), "tt") == 24,
