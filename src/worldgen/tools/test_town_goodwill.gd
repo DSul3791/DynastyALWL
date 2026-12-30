@@ -78,11 +78,17 @@ func _init() -> void:
 	check(G.give_kind(town, t, hunter, "rabbit_hide", 10) == 0, "no gift of goods that are not food")
 	var kcal: int = G.pantry_kcal(town, t)
 	check(kcal == (gave + gave2) * 250, "the pantry holds %d kcal" % kcal)
+	check(int(t.get("food_book", {}).get("pantry_in", 0)) == kcal, "the admin report's book counts the gifts into the pantry")
 	# The bowl: 600 kcal of whole items, oldest first.
 	t["temple_pantry"]["lots"] = [["raw_meat", 3, 100], ["turnip", 20, 100]]
 	check(G.take_bowl(town, t) and str(t["temple_pantry"]["lots"][0][0]) == "turnip" and int(t["temple_pantry"]["lots"][0][1]) == 20, "a bowl: 3 raw meat (750 kcal) off the oldest lot (%s)" % str(t["temple_pantry"]["lots"]))
 	check(G.take_bowl(town, t) and int(t["temple_pantry"]["lots"][0][1]) == 9, "the next bowl: 11 turnips of 55 kcal (%s)" % str(t["temple_pantry"]["lots"]))
 	check(not G.take_bowl(town, t) and int(t["temple_pantry"]["lots"][0][1]) == 9, "9 turnips (495 kcal) are not a bowl: the larder's turn (town_temple.gd)")
+	check(int(t.get("food_book", {}).get("pantry_out", 0)) == 750 + 605, "the admin report's book: the two bowls' 1,355 kcal out of the pantry (%s)" % str(t.get("food_book", {})))
+	t["food_book"]["days"] = 7
+	G.roll_book(town, t)
+	G.book(t, "alms_in", 4)
+	check(int(t["food_book"]["days"]) == 1 and int(t["food_book"].get("alms_in", 0)) == 4 and not t["food_book"].has("pantry_out"), "after 7 days a new book; the day's alms go in it")
 	# Coin: the day's gain of his purse and his town account. The hunter gives in kind, not again in coin from his sales.
 	hunter["purse"] = 200
 	G.day(town, t)
@@ -97,8 +103,10 @@ func _init() -> void:
 	check(int(baker["gw_bal"]) == 0 and not t.has("temple_alms") and not t.has("goodwill_day"), "the first day: the mark only; the day's gift count is cleared")
 	town.logs = []
 	baker["purse"] = 200
+	t["food_book"] = {"days": 7}
 	G.day(town, t)
 	var c: int = floori(200.0 * sb + 0.0001)
+	check(int(t["food_book"]["days"]) == 1 and int(t["food_book"].get("alms_in", 0)) == c, "a new book on the 8th day, and that day's alms are in it (%s)" % str(t["food_book"]))
 	check(int(t["temple_alms"]) == c and int(baker["purse"]) == 200 - c and int(t["funds_copper"]) == 1000 + c and int(baker["gw_bal"]) == 200 - c,
 		"the baker's day gain of 200: his share (%d) from his purse into the funds as the temple's alms (purse %d)" % [c, int(baker["purse"])])
 	check(town.logs.size() == 1 and str(town.logs[0]).contains("%d copper to the temple alms" % c), "the log says so (%s)" % str(town.logs))

@@ -9,8 +9,6 @@ extends RefCounted
 #   larder (the soup line at dinner: the town's table eats it); the notice says "Food is short." for the day (TownReserve.lines, t.food_short)
 #   and the larder's days and level (t.food_days, t.food_level; food plan 3.15).
 #   A released reserve food is held back_days (TownReserve), so the keeper does not fill it again from the larder at once.
-# shortcut: no own "How is the town's food?" choice at Tom: the line rides his "What is the town working on?" notice; the admin report
-#   (said) has no goodwill in/out or market sales by producer.
 # - The same levels for any cause (winter, raids, a bad harvest). No NPC dies (R-CORE-NO-DEATH): a short meal is the old unfed day.
 # shortcut: at yellow Tom does not buy at the market first yet (the inn does, F4c); black does not share a day's intake between tables.
 # shortcut: the soup line is the pantry's food into the larder, not a bowl handed out at the temple.
@@ -50,6 +48,12 @@ static func level(town, t: Dictionary) -> String:
 	return "green"
 
 
+# Tom's answer to "How is the town's food?" (food plan 3.15; TownNotice choice, town_board effect "food"): the notice's food lines.
+static func tom_says(town, t: Dictionary) -> String:
+	var lines: Array = TownReserve.lines(town, t)
+	return "\n".join(lines) if not lines.is_empty() else "I have not counted the larder yet. Ask me again tomorrow."
+
+
 # The admin town report's food part (food plan 3.15): the level, the larder's kcal and days, the reserve's kcal and fill, the pantry's kcal.
 static func said(town, t: Dictionary) -> String:
 	if _c(town).is_empty():
@@ -57,8 +61,12 @@ static func said(town, t: Dictionary) -> String:
 
 	var target: int = TownReserve.target_kcal(town, t)
 	var res: int = TownReserve.kcal(town, t)
-	return " Food %s: larder %d kcal (%.1f days), reserve %d kcal (%d%%), pantry %d kcal." % [level(town, t), TownFood.larder_kcal(town, t), floorf(larder_days(town, t) * 10.0) / 10.0,
-		res, mini(floori(100.0 * float(res) / float(target)), 100) if target > 0 else 0, TownGoodwill.pantry_kcal(town, t)]
+	var b: Dictionary = t.get("food_book", {})
+	var sold: Dictionary = b.get("sold", {})
+	var sales: Array = sold.keys().map(func(n): return "%s %d" % [str(n), int(sold[n])])
+	return " Food %s: larder %d kcal (%.1f days), reserve %d kcal (%d%%), pantry %d kcal. Last %d days: alms in %d copper, pantry in %d kcal, out %d kcal; market sales (copper): %s." % [
+		level(town, t), TownFood.larder_kcal(town, t), floorf(larder_days(town, t) * 10.0) / 10.0, res, mini(floori(100.0 * float(res) / float(target)), 100) if target > 0 else 0,
+		TownGoodwill.pantry_kcal(town, t), int(b.get("days", 0)), int(b.get("alms_in", 0)), int(b.get("pantry_in", 0)), int(b.get("pantry_out", 0)), ", ".join(sales) if not sales.is_empty() else "none"]
 
 
 # Once a day: the level, then the reserve and the soup line by it.
@@ -111,6 +119,7 @@ static func _soup_line(town, t: Dictionary, want_kcal: int) -> int:
 			moved += n * k
 
 	if moved > 0:
+		TownGoodwill.book(t, "pantry_out", moved)
 		t["temple_pantry"]["lots"] = lots.filter(func(x): return int(x[1]) > 0)
 		town._log(t, "The temple's soup line fed the town from its pantry")
 		town._dirty = true

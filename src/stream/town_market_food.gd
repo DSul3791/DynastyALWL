@@ -286,6 +286,7 @@ static func close(town, t: Dictionary, job: Dictionary, rec: Dictionary) -> void
 	if till > 0 and not rec.is_empty():
 		data["till"] = 0
 		TownTrades.purse_add(rec, till)
+		TownGoodwill.book(t, "sold", till, str(rec.get("name", rec.get("id", "?"))))   # the admin report's market sales by producer (food plan 3.15)
 
 	for item in m.get("stocked", {}):
 		var held: int = town.items.crew_store_count(id, str(item))   # -1: the stall is gone

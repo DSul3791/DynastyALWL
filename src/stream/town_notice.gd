@@ -11,6 +11,7 @@ extends RefCounted
 # today or yesterday.
 
 const CHOICE := "What is the town working on?"
+const FOOD_CHOICE := "How is the town's food?"   # Tom only, after the notice (food plan 3.15): TownHardTimes.tom_says
 
 
 # The notice's lines for town t (town: ServerTown).
@@ -102,7 +103,9 @@ static func add_choices(role: String, tree: Dictionary) -> void:
 	var need: Dictionary = tree.get("nodes", {}).get("yard_need", {})
 
 	if role == "manager" and need.has("choices"):   # Tom's first page is full (the client shows MAX_CHOICES 9): his notice follows "What does the town need?"
-		need["choices"] = [{"text": CHOICE, "goto": "town_notice"}] + (need["choices"] as Array)   # a new array: yard_give shares the old one
+		need["choices"] = [{"text": CHOICE, "goto": "town_notice"}, {"text": FOOD_CHOICE, "goto": "town_food"}] + (need["choices"] as Array)   # a new array: yard_give shares the old one
+		tree["nodes"]["town_food"] = {"text": "Let me see.", "effects": [{"board": "food"}],
+			"choices": [{"text": "Anything else?", "goto": "post"}, {"text": "Goodbye.", "goto": "bye"}]}
 	else:
 		var choices: Array = node.get("choices", [])
 		choices.insert(maxi(choices.size() - 1, 0), {"text": CHOICE, "goto": "town_notice"})

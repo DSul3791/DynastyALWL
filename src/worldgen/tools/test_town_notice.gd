@@ -103,6 +103,12 @@ func _init() -> void:
 	var said: String = town.board.effect(3, "nt_tom", "notice")
 	check(said == "\n".join(Notice.lines(town, t)) and said.contains("Building now: the town hall"), "Tom's answer is the notice (%s)" % said)
 	check(town.board.notices(t, 3).has("Riverholt, a settlement."), "the board's Notices page has it")
+	check(str(tom_nodes["yard_need"]["choices"][1]["text"]) == Notice.FOOD_CHOICE and (tom_nodes["town_food"]["effects"] as Array).has({"board": "food"}),
+		"Tom: \"How is the town's food?\" after the notice (food plan 3.15)")
+	check(town.board.effect(3, "nt_tom", "food") == "I have not counted the larder yet. Ask me again tomorrow.", "before the first day's count: he says so")
+	t["food_days"] = 6.2
+	t["food_level"] = "yellow"
+	check(town.board.effect(3, "nt_tom", "food").begins_with("The larder holds 6.2 days of food (running low)."), "then the larder's days and how it stands (%s)" % town.board.effect(3, "nt_tom", "food"))
 
 	print("test_town_notice: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
