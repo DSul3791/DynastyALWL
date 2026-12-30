@@ -7938,6 +7938,8 @@ func _model_for_look(look: String, state: int, extra: Dictionary) -> Node3D:
 		return piece
 
 	match look:
+		"chalk_square":
+			return preload("res://src/client/chalk_look.gd").square(StructureLook.foot_of(state))   # the town drop-off's chalk line (Dave 30 Dec 2026)
 		"log_raft":
 			return RaftLook.build(_structure_by_state(state).get("raft", {}), extra.get("raft", [0, 1]))   # the sail by its step (LOG_RAFT.md)
 		"outrigged_canoe":

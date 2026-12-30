@@ -9070,6 +9070,23 @@ func crew_place_free(bp_id: String, at: Vector3, yaw_deg: int, town_id: String) 
 	return _crew_place(row, Vector3(at.x, ground, at.z), yaw_deg, PlacementRules.FREE_PLACE_FLAG, town_id)
 
 
+# A town's ground mark (the drop-off's chalk square, structures.json "town_dropoff"; Dave 30 Dec 2026): a finished row on the ground, walked
+# over, never picked up. Returns its world id, or -1 when the kind is unknown or the ground is not ready.
+func crew_place_mark(kind: String, at: Vector3, yaw_deg: float) -> int:
+	var def: Dictionary = _structures.get(kind, {})
+	var ground: float = _ground_top(at.x, at.z)
+
+	if def.is_empty() or is_nan(ground):
+		return -1
+
+	var id: int = _next_id
+	_items[id] = {"number": table.number_of(str(def.get("item", kind))), "count": 1, "pos": Vector3(at.x, ground + 0.01, at.z), "left": 1.0e9, "struct": {"kind": kind, "yaw": fposmod(yaw_deg, 360.0)}}   # no kit: never picked up (as a path patch)
+	_zone_add(id)
+	_next_id += 1
+	_dirty = true
+	return id
+
+
 # A town's gate shut or opened by its guards (town_walls.gd), as E does (structures.json "toggle"), with no player pace. `shut` 1 shuts it,
 # 0 opens it, -1 only asks. Returns 1 shut, 0 open, -1 when there is no built gate or door with that id (gone, or still a blueprint site).
 func crew_gate(id: int, shut: int) -> int:

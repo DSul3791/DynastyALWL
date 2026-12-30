@@ -21,6 +21,25 @@ class FakeItems:
 		return {"kind": "river", "depth": 2.0} if x < wet_x_below else {"kind": "", "depth": 0.0}
 
 
+class FakeTable:
+	extends RefCounted
+	var rows: Dictionary = {}
+
+	func number_of(id: String) -> int:
+		return int(rows.get(id, 0))
+
+
+# Items that can lay a ground mark (slice 5: the drop-off's chalk line).
+class FakeMarkItems:
+	extends FakeItems
+	var table := FakeTable.new()
+	var marks: Array = []
+
+	func crew_place_mark(kind: String, at: Vector3, yaw_deg: float) -> int:
+		marks.append([kind, at, yaw_deg])
+		return 900 + marks.size()
+
+
 class FakeTown:
 	extends RefCounted
 	var items := FakeItems.new()
@@ -74,6 +93,23 @@ func _init() -> void:
 	check(absf(drop_at.length() + 2.5 - 39.0) < 0.1, "drop-off: its outer side 1 m inside the circle road")
 	check(drop_at.dot(store) > 0.0, "drop-off on the store's side")
 	check(Zones.in_dropoff(t, drop_at.x, drop_at.y + 2.4) and Zones.in_dropoff(t, drop_at.x + 2.4, drop_at.y) and not Zones.in_dropoff(t, drop_at.x, drop_at.y + 2.6), "in_dropoff: in the square, not outside its line")
+	# The chalk line: laid once the item row is there, once only, its sides along the drop-off's dir.
+	var mk_town := FakeTown.new()
+	var mk_items := FakeMarkItems.new()
+	mk_town.items = mk_items
+	var tm: Dictionary = _town()
+	tm["roads_todo"] = ["mountain"]
+	Zones.catch_up(mk_town, tm)
+	check(mk_items.marks.is_empty() and not tm["zones"]["dropoff"].has("mark"), "chalk line waits for its item row")
+	mk_items.table.rows["town_dropoff"] = 1836
+	Zones.catch_up(mk_town, tm)
+	Zones.catch_up(mk_town, tm)
+	var dm: Dictionary = tm["zones"]["dropoff"]
+	check(mk_items.marks.size() == 1 and int(dm.get("mark", -1)) == 901, "chalk line laid once, its id kept")
+	check(mk_items.marks.size() == 1 and str(mk_items.marks[0][0]) == "town_dropoff" and absf((mk_items.marks[0][1] as Vector3).x - float(dm["x"])) < 0.01, "chalk line on the drop-off square")
+	var mk_yaw: float = deg_to_rad(float(mk_items.marks[0][2])) if not mk_items.marks.is_empty() else 0.0
+	var side_x: Vector3 = Basis(Vector3.UP, mk_yaw) * Vector3.RIGHT
+	check(Vector2(side_x.x, side_x.z).distance_to(Vector2.from_angle(float(dm["dir"]))) < 0.01, "chalk line turned to the drop-off's dir")
 	var works: Array = z["works"]
 	check(works.size() == 5, "five works spots")
 	var all_in: bool = true

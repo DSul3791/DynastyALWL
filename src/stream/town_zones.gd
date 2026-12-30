@@ -38,6 +38,8 @@ static func catch_up(town, t: Dictionary) -> void:
 		y["log_lot"] = (z["log_lot"] as Dictionary).duplicate()   # the yard's log piles go to the log lot (R3)
 		town._log(t, "Pax: the town's logs go to the log lot beside Mountain Rd")
 
+	mark_dropoff(town, t)
+
 	if not z.has("log_lot") and t.has("roads") and not t.has("roads_todo") and town._day(town._now()) >= int(z.get("log_lot_try", -1)):
 		plan_log_lot(town, t)
 
@@ -169,6 +171,22 @@ static func _lot_ok(town, t: Dictionary, at: Vector2, along: Vector2, hl: float,
 					return false
 
 	return true
+
+
+# The drop-off's white chalk line on the ground (Dave 30 Dec 2026: "about 5m by 5m with a white chalk like line around it"), laid once:
+# structures.json "town_dropoff", its world id kept in zones.dropoff.mark. It waits while the item row or the ground is not there yet.
+# Godot's yaw turns local x to (cos a, -sin a) on x/z, so the square's sides follow dir at yaw -dir.
+static func mark_dropoff(town, t: Dictionary) -> void:
+	var d: Dictionary = t.get("zones", {}).get("dropoff", {})
+
+	if d.is_empty() or d.has("mark") or not ("items" in town) or town.items == null or not town.items.has_method("crew_place_mark") or town.items.table.number_of("town_dropoff") <= 0:
+		return
+
+	var id: int = town.items.crew_place_mark("town_dropoff", Vector3(float(d["x"]), 0.0, float(d["z"])), -rad_to_deg(float(d["dir"])))
+
+	if id >= 0:
+		d["mark"] = id
+		town._log(t, "Pax: chalk line round the drop-off square by the store")
 
 
 # Whether a ground point lies in the drop-off square (slice 5 reads it for the deposit page).
