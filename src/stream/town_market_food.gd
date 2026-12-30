@@ -4,7 +4,8 @@ extends RefCounted
 # - When: market.open_h to market.close_h game time (7:00 to 13:00), on the producer's own work day (TownWeek.work_day: his days off close
 #   his stall).
 # - Where: a free town Sales stall (works market_stall_N, food plan F4a, built). A stall is free when no producer holds it today.
-# - What: his own goods (the farmer's job.own) over his winter keep (TownFood.winter_kcal, with his root cellar): a food that does not keep
+# - What: his own goods (the farmer's job.own) over his winter keep (TownFood.farmer_keep_kcal, with his root cellar; in autumn it holds
+#   back his winter market stock too, which he sells in winter, F8c-1): a food that does not keep
 #   all goes; a keeping food only over the keep. Shortest shelf first, up to market.carry_kg in one trip (NPC same rules: he carries it).
 #   A day's goods worth under market.min_w copper (W) do not open a stall.
 # - Price: M = W x market.mult (1.1) a sale lot (items.json sell_lot), as a player's stall price. Buyers pay into the stall's till
@@ -159,7 +160,7 @@ static func waits(town, t: Dictionary, job: Dictionary, rec: Dictionary, cellar:
 		return false
 
 	var worth: float = 0.0
-	var goods: Dictionary = sale_goods(town, job.get("own", {}), TownFood.winter_kcal(town, t, rec), cellar)
+	var goods: Dictionary = sale_goods(town, job.get("own", {}), TownFood.farmer_keep_kcal(town, t, rec, true), cellar)
 
 	for item in goods:
 		worth += TownTrades._value(town, str(item)) * float(goods[item])
@@ -188,7 +189,7 @@ static func farm_busy(town, t: Dictionary, job: Dictionary, rec: Dictionary, cel
 			return false
 
 		job["market_day"] = day   # one try a day: no goods, or no free stall, waits for tomorrow
-		var goods: Dictionary = sale_goods(town, job.get("own", {}), TownFood.winter_kcal(town, t, rec), cellar)
+		var goods: Dictionary = sale_goods(town, job.get("own", {}), TownFood.farmer_keep_kcal(town, t, rec, true), cellar)
 		var worth: float = 0.0
 
 		for item in goods:
@@ -280,16 +281,21 @@ static func close(town, t: Dictionary, job: Dictionary, rec: Dictionary) -> void
 	var own: Dictionary = job.get("own", {})
 	var to_town: int = 0
 	var back: Array = []
+	var sold: int = 0
 
 	if till > 0 and not rec.is_empty():
 		data["till"] = 0
 		TownTrades.purse_add(rec, till)
 
 	for item in m.get("stocked", {}):
-		var left: int = maxi(town.items.crew_store_count(id, str(item)), 0)
+		var held: int = town.items.crew_store_count(id, str(item))   # -1: the stall is gone
+		var left: int = maxi(held, 0)
 		var got: int = town.items.crew_store_take(id, str(item), left) if left > 0 else 0
 		var shelf: float = TownReserve.shelf_h(town, str(item))
 		data["prices"].erase(str(item))
+
+		if held >= 0 and not rec.is_empty() and TownFood.season(town, t) == "winter" and str(rec.get("role", "")) == "farmer":
+			sold += maxi(int(m["stocked"][item]) - got, 0) * TownFood.kcal_of(town, str(item))   # his winter market sales, sold out too: next autumn's stock (F8c-1)
 
 		if got <= 0:
 			continue
@@ -301,6 +307,14 @@ static func close(town, t: Dictionary, job: Dictionary, rec: Dictionary) -> void
 			back.append("%d %s" % [got, str(item)])
 
 	job["own"] = own
+
+	if sold > 0:
+		var ex: Dictionary = rec.get("ledger_extra", {})
+		var y: String = str(TownFood.year(town))
+		var ws: Dictionary = ex.get("winter_sold", {})
+		ws[y] = int(ws.get(y, 0)) + sold
+		ex["winter_sold"] = {y: ws[y], str(int(y) - 1): ws.get(str(int(y) - 1), 0)}   # this winter and the last only
+		rec["ledger_extra"] = ex
 
 	if "_dirty" in town.items:
 		town.items._dirty = true   # the stall's till and prices are saved with its world item

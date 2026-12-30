@@ -18,8 +18,17 @@ func check(ok: bool, what: String) -> void:
 		failures += 1
 
 
+class FakeItems:
+	func crew_sow_count(item: String) -> int:
+		return 16 if item == "turnip_seeds" else 0
+
+	func town_item_number(item: String) -> int:
+		return {"turnip_seeds": 7, "turnip": 8}.get(item, 0)
+
+
 class FakeTown:
 	var cfg: Dictionary = {}
+	var items := FakeItems.new()
 	var staff: Dictionary = {}
 	var done: Dictionary = {}
 	var wet: Array = []
@@ -108,5 +117,10 @@ func _init() -> void:
 	n = t["jobs"].size()
 	More.tick(town, t)
 	check(t["jobs"].size() == n and (f["more"] as Array).size() == 2 and TownFarmer._farm_centres(town, t, f).size() == 6, "3 fields (most): no more; the farmer has 6 blocks")
+	var job: Dictionary = {"farm": 0, "stock": {"turnip_seeds": 600}, "pack": {}}
+	TownFarmer._farm_keep(town, t, job, "turnip_seeds", 20000)
+	TownFarmer._farm_keep(town, t, job, "turnip", 50)
+	check(int(job["stock"]["turnip_seeds"]) == 9600 and int(job["pack"]["7"]) == 11000 and int(job["pack"]["8"]) == 50 and not job["stock"].has("turnip"),
+		"seed for a sowing of each of the 3 fields stays with him (16 x 200 x 3 = 9,600); the rest and the turnips go in his pack (F8c-1)")
 	print("test_town_farm_more: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)

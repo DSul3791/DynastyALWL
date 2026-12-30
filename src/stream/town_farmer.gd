@@ -625,7 +625,8 @@ static func _farm_holder(town, job: Dictionary) -> Dictionary:
 	return {}
 
 
-# At the yard: first his own winter store (TownFood.winter_kcal: his household's rations for the winter, in kcal; food plan F1, was a fixed
+# At the yard: first his own winter store (TownFood.farmer_keep_kcal: his household's rations for the winter and his winter market stock
+# (F8c-1), in kcal; food plan F1, was a fixed
 # count of each crop, 60 turnips = 1.4 days of a 91-day winter; kept in job.own; T3c moves it to his root cellar), then the rest sold to the
 # town at W (TownTrades.town_sell: onto the yard's piles, the copper from the funds; a food over the larder's need at trades.surplus_share of
 # W, TownTrades.town_wants, only while the yard holds under trades.surplus_most of it; the rest stays his), then a lease payment from his purse.
@@ -635,7 +636,7 @@ static func _farm_sell(town, t: Dictionary, job: Dictionary) -> void:
 	var own: Dictionary = job.get("own", {})
 	var said: Array = []
 	var paid_in: int = 0
-	var need: int = TownFood.winter_kcal(town, t, rec)
+	var need: int = TownFood.farmer_keep_kcal(town, t, rec, false)   # his household's winter and his winter market stock (F8c-1)
 	var have: int = TownFood.store_kcal(town, own) + _cellar_kcal(town, t)   # in his pack or his root cellar (T3c)
 
 	for num in job.get("pack", {}):
@@ -1007,11 +1008,18 @@ static func _farm_seed(town, job: Dictionary, f: Dictionary, i: int, empty: bool
 	return again
 
 
-# A harvest's goods: seed and grain the field needs for its next sowing stay in the order's stock (farm.keep_cells square metres of each);
+# A harvest's goods: seed and grain the fields need for their next sowing stay in the order's stock (farm.keep_cells square metres of each
+# for each field, F8c-1);
 # the rest goes in the pack for the yard.
-static func _farm_keep(town, _t: Dictionary, job: Dictionary, item: String, n: int) -> void:
+static func _farm_keep(town, t: Dictionary, job: Dictionary, item: String, n: int) -> void:
 	var per: int = int(town.items.crew_sow_count(item))
-	var keep: int = maxi(per * int(town.cfg.get("farm", {}).get("keep_cells", 200)) - int(job["stock"].get(item, 0)), 0) if per > 0 else 0
+	var keep: int = 0
+
+	if per > 0:
+		var farms: Array = t.get("farms", [])
+		var fields: int = TownFarmMore.rects(town, t, farms[int(job.get("farm", 0))]).size() if int(job.get("farm", 0)) < farms.size() else 1   # seed for a sowing of every field (F8c-1)
+		keep = maxi(per * int(town.cfg.get("farm", {}).get("keep_cells", 200)) * fields - int(job["stock"].get(item, 0)), 0)
+
 	var kept: int = mini(keep, n)
 
 	if kept > 0:
