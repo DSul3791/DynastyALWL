@@ -15,7 +15,11 @@ extends RefCounted
 #   The crew's own fetch (TownFrontCamp._order_food) still runs; his comes first. No food anywhere: he looks again the next day.
 # Shortcuts: the fire is taken as lit (no fuel); no Campfire pot stew yet; the camp food stays in piles (no supply crate); road camps only
 # (no mine camp yet); the day's meal charge (TownFrontCamp.camp_eat) takes the pile with the most kcal, raw food too, before a roast; a hot
-# meal's warmth and the shared meal (social need) are not counted; players cannot buy a bowl yet (F7b).
+# meal's warmth and the shared meal (social need) are not counted.
+# - F7b (plan 3.10): a player at the camp buys a bowl from the cook ("A bowl, please.", add_choices; the talk effect {"temple": "camp_bowl"}
+#   goes to TownTemple.talk, then bowl()): the ready food (no cooks_into) with the most kcal on the camp piles, eaten on the spot, at R
+#   (W x camp_cook.bowl_mult) into the town funds; only from food over 1 day of the crew's rations (the crew eats first); not when he is full.
+#   shortcut: the bowl's warmth (dishes.json hot) is not given.
 # Numbers: town.json camp_cook, thread picks, open to Dave.
 
 const TownFood := preload("res://src/stream/town_food.gd")
@@ -290,3 +294,65 @@ static func _fetch(town, t: Dictionary, rec: Dictionary, npc: Dictionary, _camp:
 	town._log(t, "%s brought %d %s to the road camp" % [str(rec.get("name", "the cook")), int(f["n"]), str(f["item"])])
 	town._dirty = true
 	return {"work": false}
+
+
+# --- F7b: the player's bowl at the camp ---
+
+const BOWL_CHOICE := "A bowl, please."
+
+
+# The camp cook's talk (no role of his own in town_talk.json: the worker's tree): "A bowl, please." on his first page.
+static func add_choices(role: String, tree: Dictionary) -> void:
+	var node: Dictionary = tree.get("nodes", {}).get("post", {})
+
+	if role != "camp_cook" or node.is_empty():
+		return
+
+	var choices: Array = (node.get("choices", []) as Array).duplicate()
+	choices.insert(0, {"text": BOWL_CHOICE, "goto": "camp_bowl"})
+	tree["nodes"]["camp_bowl"] = {"text": "Let me see.", "effects": [{"temple": "camp_bowl"}], "choices": [{"text": "Anything else?", "goto": "post"}, {"text": "Goodbye.", "goto": "bye"}]}
+	node["choices"] = choices
+
+
+# A player buys a bowl from cook rec: what the cook says.
+static func bowl(town, t: Dictionary, rec: Dictionary, peer: int) -> String:
+	var items = town.items
+	var key: String = str(rec.get("cook_camp", ""))
+
+	if items == null or key == "" or not t.get("road_camps", {}).has(key):
+		return "I have no camp to cook for yet."
+
+	if TownFood.full(items, peer):
+		return "You are not hungry, friend. Come back at mealtime."
+
+	var food: Dictionary = t["road_camps"][key].get("food", {})
+	var best: String = ""
+
+	for item in food:
+		var k: int = TownFood.kcal_of(town, str(item))
+
+		if k > 0 and cooks_into(str(item)) == "" and items.crew_pile_count(int(food[item]), str(t["id"])) > 0 and (best == "" or k > TownFood.kcal_of(town, best)):
+			best = str(item)
+
+	if best == "":
+		return "Nothing is cooked yet. Come back at mealtime."
+
+	var eaters: int = (crews(town, t).get(key, []) as Array).size() + 1
+
+	if TownFood.piles_kcal(town, t, food) - TownFood.kcal_of(town, best) < eaters * TownFood.day_kcal(town):
+		return "The crew eats first. I have nothing to spare today."
+
+	var price: int = maxi(ceili(TownFood._w(town, best) * float(_c(town).get("bowl_mult", 1.2)) - 0.0001), 1)
+
+	if not items.take_coins(peer, price):
+		return "A bowl is %d copper, friend." % price
+
+	if int(items.crew_pile_take(int(food[best]), str(t["id"]), 1)[1]) <= 0:
+		items.add_coins(peer, price, "refund")   # the pile went between the look and the take: his coin back
+		return "Nothing is cooked yet. Come back at mealtime."
+
+	TownFood.feed_peer(items, peer, TownFood.kcal_of(town, best))
+	t["funds_copper"] = int(t.get("funds_copper", 0)) + price
+	town._book(t, "sell", "camp bowl", 1, "a visitor", price)
+	town._dirty = true
+	return "Here, eat it hot by the fire. That is %d copper." % price

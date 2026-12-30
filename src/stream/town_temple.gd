@@ -120,6 +120,9 @@ func talk(peer: int, npc_id: String, what: String) -> String:
 	var row: Dictionary = book.get(who, {})
 	t["temple_book"] = book
 
+	if what == "camp_bowl":   # NOT temple work: the camp cook's bowl for a player (food plan F7b) rides the dialogue's "temple" effect, so no dialogue file changes
+		return preload("res://src/stream/town_camp_cook.gd").bowl(town, t, rec, peer)
+
 	if what == "sick":   # the healer's rounds (town_healer.gd): who is sick, where, and what they need
 		return town.healer.list_text(t, peer) if town.get("healer") != null else "Nobody is sick today."
 
