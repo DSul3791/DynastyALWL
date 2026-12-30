@@ -22,6 +22,9 @@ class FakeItems:
 	func crew_sow_count(item: String) -> int:
 		return 16 if item == "turnip_seeds" else 0
 
+	func crew_till_block(_c: Vector2, _y: float, _turn: int, _town: String) -> int:
+		return 0
+
 	func town_item_number(item: String) -> int:
 		return {"turnip_seeds": 7, "turnip": 8}.get(item, 0)
 
@@ -71,6 +74,12 @@ class FakeTown:
 
 	func _role_count(t: Dictionary, role: String) -> int:
 		return (t["staff"] as Array).filter(func(id): return str(staff.get(str(id), {}).get("role", "")) == role).size()
+
+	func _has_role(t: Dictionary, role: String) -> bool:
+		return _role_count(t, role) > 0
+
+	func _rows_of(_role: String) -> Array:
+		return [{}]
 
 	func _put_down(_t: Dictionary, job: Dictionary, id: String, _why: String) -> void:
 		job["workers"].erase(id)
@@ -148,6 +157,13 @@ func _init() -> void:
 	check((f1.get("more", []) as Array).size() == 1 and str(t["jobs"].back()["id"]) == "tt_farm_lot200" and int(town.staff["f2"]["ledger_extra"]["lease_left"]) == 600
 		and int(town.staff["f"]["ledger_extra"]["lease_left"]) == 500, "its farmer hired: field 2 of the second farm (lot tt_farm_lot200), its land onto his lease, not the first farmer's (%s)" % str(f1.get("more", [])))
 	check(TownFarmer._farm_centres(town, t, 1).size() == 2 and TownFarmer._farm_centres(town, t, 0).size() == 6, "each farm's blocks are its own: 2 on the second (lot not done), 6 on the first")
+	town.staff["p"] = {"id": "p", "role": "planner"}
+	var t2: Dictionary = {"id": "tt", "x": 0.0, "z": 0.0, "radius_m": 100.0, "works": ["blacksmith"], "farms": [f], "people": {}, "farm_seek": {"retry_day": 99},
+		"staff": ["f", "p", "a", "b", "c", "d", "e", "g", "h", "i", "j", "k"], "jobs": t["jobs"].filter(func(j): return str(j["id"]).begins_with("tt_farm_lot")) + [{"id": "tt_farm0", "kind": "farm",
+		"farm": 0, "workers": [], "bee_go": "hive", "bee_go_day": 0}]}
+	check(More.wants_farm(town, t2), "one farm with its 3 fields, 12 staff days: a second farm is wanted")
+	TownFarmer._farm_tick(town, t2)
+	check(not t2["jobs"].back().has("bee_go") and t2["farms"].size() == 1, "its seek waits for retry_day, but the farm's own work goes on: the stale bee errand is dropped (review F8b-2 #1)")
 	var farm1: Dictionary = {"id": "tt_farm1", "kind": "farm", "farm": 1, "workers": ["f"]}
 	check(TownFarmer.other_farm(town, t, town.staff["f"], farm1) and (farm1["workers"] as Array).is_empty(), "the first farmer does not work the second farm: he puts it down")
 	check(not TownFarmer.other_farm(town, t, town.staff["f2"], farm1) and not TownFarmer.other_farm(town, t, town.staff["f"], {"kind": "farm", "farm": 0, "workers": []}),
