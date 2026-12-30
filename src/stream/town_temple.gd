@@ -171,7 +171,7 @@ func talk(peer: int, npc_id: String, what: String) -> String:
 	return "Be safe, be kind, be generous."
 
 
-# Up to one ration (TownFood.ration_kcal) of the freshest food in his pack, most kcal a stack first, into the temple pantry. Food under half
+# Up to one ration (TownFood.ration_kcal) of the fresh food in his pack, the most kcal an item first, into the temple pantry. Food under half
 # fresh is refused (rotten food too), and so is an item of which any stack is stale or still maturing (take_from takes from any stack of the
 # item number). A gift of a full ration raises his temple standing; one rise a game day for coin or food (row.temple_day, as the coin gift).
 func _food_gift(peer: int, npc_id: String, t: Dictionary, row: Dictionary, book: Dictionary, who: String) -> String:

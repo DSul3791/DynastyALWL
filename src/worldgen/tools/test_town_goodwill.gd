@@ -175,8 +175,10 @@ class GiftInv:
 	var counts: PackedInt32Array = PackedInt32Array([30, 2, 1, 5])
 	var wear: PackedInt32Array = PackedInt32Array([0, 0, 0, 80])   # the flatbread is stale: 20% fresh (420 kcal each: the biggest stack)
 
-	func maturing_at(_i: int) -> bool:
-		return false
+	var maturing: int = -1   # a slot whose batch is still maturing (a sealed crock)
+
+	func maturing_at(i: int) -> bool:
+		return i == maturing
 
 
 class GiftItems:
@@ -236,6 +238,11 @@ func _test_food_gift(cfg: Dictionary) -> void:
 	gi.inv.wear = PackedInt32Array([0, 0, 0, 80])
 	said = temple._food_gift(1, "tk", t, row, book, "p1")
 	check(said.contains("only fresh food") and int(gi.inv.counts[0]) == 30, "a fresh stack of turnips beside a stale one: the item is refused (take_from could take the stale one) (%s)" % said)
+	gi.inv.counts = PackedInt32Array([30, 0, 1, 0])
+	gi.inv.maturing = 0
+	said = temple._food_gift(1, "tk", t, row, book, "p1")
+	check(said.contains("only fresh food") and int(gi.inv.counts[0]) == 30, "a maturing batch: refused (%s)" % said)
+	gi.inv.maturing = -1
 	gi.inv.numbers = PackedInt32Array([1, 3, 7, 9])
 	gi.inv.counts = PackedInt32Array([0, 0, 1, 5])
 	said = temple._food_gift(1, "tk", t, row, book, "p1")
