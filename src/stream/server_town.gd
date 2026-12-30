@@ -35,6 +35,7 @@ const TownDevSeed := preload("res://src/stream/town_dev_seed.gd")   # testing on
 const TownAdminTalk := preload("res://src/stream/town_admin_talk.gd")   # Tom shows an admin the ledger and the work list
 const TownFamily := preload("res://src/stream/town_family.gd")   # NPC families: houses paid off from savings, town news (H1)
 const TownFood := preload("res://src/stream/town_food.gd")   # meals in kcal off the larder (food plan F1)
+const TownInnWants := preload("res://src/stream/town_inn_wants.gd")   # the inn want list and purse (food plan F2)
 const TownHire := preload("res://src/stream/town_hire.gd")   # G14: players hire a town worker (town_hire.gd)
 const TownWalls := preload("res://src/stream/town_walls.gd")   # the town wall and its gates (G4 slice 2)
 const HuntScript := preload("res://src/stream/town_hunt.gd")   # the town hunter (Town trades design T4a)
@@ -1434,6 +1435,7 @@ func _add_talk(rec: Dictionary) -> void:
 	board.add_choices(str(rec.get("role", "")), filled)   # "I bring word from the job board." (and the keeper's hand-in)
 	TownNotice.add_choices(str(rec.get("role", "")), filled)   # Pax: "What is the town working on?" (F3); Tom's follows "What does the town need?"
 	admin_talk.add_choices(str(rec.get("role", "")), filled)   # Tom: "Show me the town books." (the ledger and the work list), an admin only
+	TownInnWants.add_choices(str(rec.get("role", "")), filled)   # the innkeeper: "Does the kitchen need anything?" (food plan F2)
 	var post: Dictionary = filled.get("nodes", {}).get("post", {})
 
 	if bool(t.get("in_debt", false)) and filled.get("nodes", {}).has("funds") and post.has("choices"):   # a town in debt: Tom and the keeper say so (S5)
@@ -3823,8 +3825,10 @@ func _account_day(t: Dictionary, rec: Dictionary, wage: int) -> void:
 func _account_meals(t: Dictionary, rec: Dictionary) -> void:
 	var meals: int = int(cfg.get("day", {}).get("meals_copper", 16))
 
+	TownFood.eaten_w = 0.0
 	if preload("res://src/stream/town_front_camp.gd").camp_eat(self, t, rec) or _larder_eat(t) or _outside_meals(t, rec, meals):   # camp first (logistics L1c); Marga paid in coin by the town
 		_account_take(t, rec, meals)   # the town price, credit back to the town
+		TownInnWants.serve(self, t, meals, TownFood.eaten_w)   # a larder meal: the inn purse (food plan F2)
 		TownFood.mark_fed(rec, true)
 	else:
 		t["unfed_days"] = int(t.get("unfed_days", 0)) + 1   # no larder food and no coin for the kitchen
