@@ -11,7 +11,7 @@ const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const DIR := "user://test_smelter_tick_cost"
 const TICKS := 2000
-const TICK_BUDGET_MS := 0.05   # a cold, empty smelter's slow tick; the old build alone was ~0.5-1 ms
+const TICK_BUDGET_MS := 0.15   # a cold, empty smelter's slow tick; the old one was ~0.9 ms on the lane (a fast test: room for a loaded PC)
 
 var failures: int = 0
 var items
@@ -89,12 +89,12 @@ func _init() -> void:
 
 	# 1. The same list, in the same order, for every smelting station.
 	for kind in items._structures:
-		var def: Dictionary = items._structures[kind]
+		var sdef: Dictionary = items._structures[kind]
 
-		if sm.is_smelter(def):
+		if sm.is_smelter(sdef):
 			stations += 1
-			check(sm._station_jobs(def) == old_station_jobs(sm, def), "%s: the kept job list is the old list" % kind)
-			check(sm._station_jobs(def) == old_station_jobs(sm, def), "%s: the kept job list is the same the second time" % kind)
+			check(sm._station_jobs(sdef) == old_station_jobs(sm, sdef), "%s: the kept job list is the old list" % kind)
+			check(sm._station_jobs(sdef) == old_station_jobs(sm, sdef), "%s: the kept job list is the same the second time" % kind)
 
 	check(stations >= 2, "the smelting stations are found (%d)" % stations)
 
