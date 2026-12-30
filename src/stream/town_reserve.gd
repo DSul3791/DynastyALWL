@@ -291,10 +291,13 @@ const LEVEL_SAID := {"green": "plenty", "yellow": "running low", "red": "short",
 static func lines(town, t: Dictionary) -> Array:
 	var short: Array = ["Food is short."] if bool(t.get("food_short", false)) else []   # hard times (food plan F8a): red or black today
 
-	if t.has("food_days") and short.is_empty():   # food plan 3.15: the larder's days and how it stands, from TownHardTimes.day (none before its first day)
-		short.append("The larder holds %.1f days of food (%s)." % [float(t["food_days"]), LEVEL_SAID.get(str(t.get("food_level", "green")), "plenty")])
-	elif t.has("food_days"):   # a short day the reserve or the pantry helped: said once, not as a second, happier line
-		short = ["Food is short today. With the town's help the larder holds %.1f days of food." % float(t["food_days"])]
+	var lvl: String = str(t.get("food_level", "green"))
+
+	if t.has("food_days"):   # food plan 3.15: the larder's days and how it stands, from TownHardTimes.day (none before its first day)
+		if short.is_empty() or lvl == "red" or lvl == "black":
+			short.append("The larder holds %.1f days of food (%s)." % [float(t["food_days"]), LEVEL_SAID.get(lvl, "plenty")])
+		else:   # a short day the reserve or the pantry lifted out of red: said once, not as a second, happier line
+			short = ["Food is short today. With the town's help the larder holds %.1f days of food." % float(t["food_days"])]
 
 	return short + _reserve_lines(town, t)
 
