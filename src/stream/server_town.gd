@@ -1440,6 +1440,7 @@ func _add_talk(rec: Dictionary) -> void:
 	TownNotice.add_choices(str(rec.get("role", "")), filled)   # Pax: "What is the town working on?" (F3); Tom's follows "What does the town need?"
 	admin_talk.add_choices(str(rec.get("role", "")), filled)   # Tom: "Show me the town books." (the ledger and the work list), an admin only
 	TownInnWants.add_choices(str(rec.get("role", "")), filled)   # the innkeeper: "Does the kitchen need anything?" (food plan F2)
+	preload("res://src/stream/town_camp_cook.gd").add_choices(str(rec.get("role", "")), filled)   # the camp cook: "A bowl, please." (food plan F7b)
 	var post: Dictionary = filled.get("nodes", {}).get("post", {})
 
 	if bool(t.get("in_debt", false)) and filled.get("nodes", {}).has("funds") and post.has("choices"):   # a town in debt: Tom and the keeper say so (S5)

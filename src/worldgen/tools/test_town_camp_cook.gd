@@ -19,7 +19,33 @@ func check(ok: bool, what: String) -> void:
 		failures += 1
 
 
+class FakeTable:
+	func entry(id: String) -> Dictionary:
+		return {"roast_meat": {"value": 6, "sell_lot": 1}}.get(id, {})
+
+
 class FakeItems:
+	var table := FakeTable.new()
+	@warning_ignore("unused_private_class_variable")
+	var _dirty: bool = false
+	var coins: int = 20
+	var vit: Dictionary = {"fed": 0.0}
+
+	func vitals_of(_peer: int) -> Dictionary:
+		return vit
+
+	func _sync_vitals(_peer: int, _now: bool) -> void:
+		pass
+
+	func take_coins(_peer: int, copper: int) -> bool:
+		if coins < copper:
+			return false
+		coins -= copper
+		return true
+
+	func add_coins(_peer: int, copper: int, _source: String = "pickup") -> void:
+		coins += copper
+
 	@warning_ignore("unused_private_class_variable")
 	var _vitals_cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/vitals.json"))
 	var piles: Dictionary = {}   # id -> {by, number, count, pos}
@@ -112,6 +138,11 @@ class FakeTown:
 	func _log(_t: Dictionary, text: String) -> void:
 		logs.append(text)
 
+	var books: Array = []
+
+	func _book(_t: Dictionary, kind: String, item: String, n: int, who: String, copper: int) -> void:
+		books.append([kind, item, n, who, copper])
+
 
 func _init() -> void:
 	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/town.json"))
@@ -183,6 +214,29 @@ func _init() -> void:
 	p = C.plan(town, t, cook, npc)
 	check(int(cook["cook"].get("no_food_day", -1)) == 101 and not cook["cook"].has("fetch") and town.logs.size() == logs0 + 1 and p.has("face"),
 		"no food anywhere: one log line, he stays by his fire and looks again tomorrow (%s)" % str(p))
+	# F7b: a player's bowl at the camp.
+	var tree: Dictionary = {"nodes": {"post": {"choices": [{"text": "Goodbye.", "goto": "bye"}]}}}
+	C.add_choices("worker", tree)
+	check((tree["nodes"]["post"]["choices"] as Array).size() == 1, "a worker's talk: no bowl choice")
+	C.add_choices("camp_cook", tree)
+	check(str(tree["nodes"]["post"]["choices"][0]["text"]) == C.BOWL_CHOICE and tree["nodes"]["camp_bowl"]["effects"][0] == {"temple": "camp_bowl"}, "the cook's talk: \"A bowl, please.\" first, through the temple talk effect")
+	food["blueberries"] = town.items.crew_pile_goods(-1, Vector3.ZERO, 7, 1, "tt")   # 4 kcal: the crew check below holds
+	check(C.bowl(town, t, cook, 1) == "Nothing is cooked yet. Come back at mealtime.", "berries on the piles but nothing cooked: no bowl (only a roast is sold)")
+	food["roast_meat"] = town.items.crew_pile_goods(int(food.get("roast_meat", -1)), Vector3.ZERO, 5, 24, "tt")
+	var funds0: int = int(t["funds_copper"])
+	check(C.bowl(town, t, cook, 1).begins_with("The crew eats first") and town.items.crew_pile_count(int(food["roast_meat"]), "tt") == 24,
+		"24 roast meat (16,800 kcal) is the day of the crew of 6 and the cook: nothing to spare")
+	town.items.crew_pile_goods(int(food["roast_meat"]), Vector3.ZERO, 5, 1, "tt")
+	var said: String = C.bowl(town, t, cook, 1)
+	check(said.contains("8 copper") and town.items.coins == 12 and int(t["funds_copper"]) == funds0 + 8 and float(town.items.vit["fed"]) == 700.0 and town.items.crew_pile_count(int(food["roast_meat"]), "tt") == 24,
+		"one over the crew's day: a bowl of roast meat at R (W 6 x 1.2 = 8 copper) into the funds, 700 kcal eaten (%s)" % said)
+	check(town.books.back() == ["sell", "camp bowl", 1, "a visitor", 8], "booked as a sale")
+	town.items.crew_pile_goods(int(food["roast_meat"]), Vector3.ZERO, 5, 1, "tt")
+	town.items.coins = 3
+	check(C.bowl(town, t, cook, 1) == "A bowl is 8 copper, friend." and town.items.crew_pile_count(int(food["roast_meat"]), "tt") == 25, "3 copper: no bowl, nothing taken")
+	town.items.vit["fed"] = 2400.0
+	town.items.coins = 20
+	check(C.bowl(town, t, cook, 1).begins_with("You are not hungry"), "a full stomach: no bowl")
 	town.working = false
 	check(C.plan(town, t, cook, npc).is_empty() and not cook.has("camp_at"), "his day off: the plain plan (home)")
 	print("test_town_camp_cook: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))

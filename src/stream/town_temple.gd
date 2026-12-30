@@ -115,6 +115,9 @@ func talk(peer: int, npc_id: String, what: String) -> String:
 	if t.is_empty() or items == null:
 		return "Be safe, be kind, be generous."
 
+	if what == "camp_bowl":   # NOT temple work: the camp cook's bowl for a player (food plan F7b) rides the dialogue's "temple" effect, so no dialogue file changes
+		return preload("res://src/stream/town_camp_cook.gd").bowl(town, t, rec, peer)
+
 	var who: String = str(items.key_of(peer))
 	var book: Dictionary = t.get("temple_book", {})
 	var row: Dictionary = book.get(who, {})
