@@ -299,7 +299,7 @@ static func lines(town, t: Dictionary) -> Array:
 		else:   # a short day the reserve or the pantry lifted out of red: said once, not as a second, happier line
 			short = ["Food is short today. With the town's help the larder holds %.1f days of food." % float(t["food_days"])]
 
-	return short + _reserve_lines(town, t)
+	return short + _reserve_lines(town, t) + preload("res://src/stream/town_winter_save.gd").lines(town, t)   # "Ready for winter: ..." (winter savings W1)
 
 
 static func _reserve_lines(town, t: Dictionary) -> Array:
