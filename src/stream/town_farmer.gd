@@ -399,6 +399,9 @@ static func _farm_step(town, t: Dictionary, job: Dictionary) -> bool:
 		if _farm_to_yard(town, job):
 			return false
 
+	if TownMarketFood.waits(town, t, job, _farm_holder(town, job), _cellar_kcal(town, t)):
+		return false   # 8. nothing in the field before the market opens: he waits for it, the day not blocked (food plan F4b)
+
 	job["blocked_day"] = town._day(town._now())   # 8. nothing to do today: the crop grows, the season is wrong, or no seed
 	job.erase("spot")
 	town._log(t, "the farm waits: %s" % waits)

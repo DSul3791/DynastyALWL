@@ -15,7 +15,9 @@ extends RefCounted
 #   town); the rest goes back to his own store. His field work goes on after close.
 # Shortcuts: the farmer only. The hunter and the fisher are still wage staff whose catch is the town's; they sell here once they work on their
 # own account (plan 3.8). Town stalls also show in server_stalls.item_offers, so a town buy could take from them at M; no town buy reads
-# farm food from offers now (ore, sleigh goods, weapons). No season factor on M yet (F8). Thread picks: the numbers.
+# farm food from offers now (ore, sleigh goods, weapons). No season factor on M yet (F8). At close the unsold goods go back to his store
+# (job.own, a record, as the farm's own store) and the fresh food onto the yard's piles without a carry trip (R-NPC-SAME-RULES shortcut, as
+# the farmer's other store moves; a pack trip home is later work). Thread picks: the numbers.
 
 const TownFood := preload("res://src/stream/town_food.gd")
 const TownTrades := preload("res://src/stream/town_trades.gd")
@@ -65,7 +67,7 @@ static func free_stall(town, t: Dictionary) -> Array:
 # M for one sale lot of item: W x market.mult, rounded up as a trader's shelf price.
 static func lot_price(town, item: String) -> int:
 	var entry: Dictionary = town.items.table.entry(item) if town.items != null and "table" in town.items and town.items.table != null else {}
-	return TradePrices.lot_to_pay(TradePrices.shelf_value(entry), float(_c(town).get("mult", 1.1)))
+	return maxi(TradePrices.lot_to_pay(TradePrices.shelf_value(entry), float(_c(town).get("mult", 1.1))), 1)
 
 
 # The goods he takes to his stall today, from his own store `own` ({item: n}) over his winter keep (`need` kcal; `cellar` kcal already in his
@@ -111,6 +113,26 @@ static func _shelf(town, item: String) -> float:
 	return 1.0e9 if h < 0.0 else h
 
 
+# True before close on his work day when a stall can still open for him today (goods worth min_w, a free built stall): the farm does not
+# block the day while he waits for 7:00 (his shift starts at sunrise + 1 h; an idle field blocked the order and no stall opened).
+static func waits(town, t: Dictionary, job: Dictionary, rec: Dictionary, cellar: int) -> bool:
+	if town.items == null or rec.is_empty() or _c(town).is_empty() or job.has("market"):
+		return false
+
+	var now: float = town._now()
+
+	if fmod(now, DAY_S) / 3600.0 >= float(_c(town).get("open_h", 7.0)) or int(job.get("market_day", -1)) == town._day(now) or not TownWeek.work_day(town, now, t, rec):
+		return false
+
+	var worth: float = 0.0
+	var goods: Dictionary = sale_goods(town, job.get("own", {}), TownFood.winter_kcal(town, t, rec), cellar)
+
+	for item in goods:
+		worth += TownTrades._value(town, str(item)) * float(goods[item])
+
+	return worth >= float(_c(town).get("min_w", 10)) and not free_stall(town, t).is_empty()
+
+
 # The farmer's market step, called first in his farm step (TownFarmer._farm_step). rec: the farmer; cellar: kcal in his root cellar.
 # -> true while he walks to his stall or stands at it (no field work this step).
 static func farm_busy(town, t: Dictionary, job: Dictionary, rec: Dictionary, cellar: int) -> bool:
@@ -153,7 +175,7 @@ static func farm_busy(town, t: Dictionary, job: Dictionary, rec: Dictionary, cel
 		return false
 
 	if not m.has("stocked"):
-		var at: Array = t.get(str(m["w"]), {}).get("at", t.get(str(m["w"]), {}).get("spot", []))
+		var at: Array = t.get(str(m["w"]), {}).get("spot", [])   # where the stall stands (its row's "at" is its neighbour's work spot)
 
 		if at.size() >= 2 and job.get("spot", []) != [float(at[0]), float(at[1])]:
 			job["spot"] = [float(at[0]), float(at[1])]   # the order's work spot: work_spot walks him there
@@ -220,7 +242,7 @@ static func close(town, t: Dictionary, job: Dictionary, rec: Dictionary) -> void
 	var to_town: int = 0
 	var back: Array = []
 
-	if till > 0:
+	if till > 0 and not rec.is_empty():
 		data["till"] = 0
 		TownTrades.purse_add(rec, till)
 
@@ -240,6 +262,9 @@ static func close(town, t: Dictionary, job: Dictionary, rec: Dictionary) -> void
 			back.append("%d %s" % [got, str(item)])
 
 	job["own"] = own
+
+	if "_dirty" in town.items:
+		town.items._dirty = true   # the stall's till and prices are saved with its world item
 
 	if (m.get("field_spot", []) as Array).size() >= 2:
 		job["spot"] = m["field_spot"]   # back to his field work

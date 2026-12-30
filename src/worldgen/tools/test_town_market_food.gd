@@ -124,16 +124,16 @@ func _init() -> void:
 
 	var rec: Dictionary = {"id": "farmer_1", "name": "Wyn", "role": "farmer", "purse": 5}
 	var t: Dictionary = {"id": "tt", "x": 0.0, "z": 0.0, "founded_s": 0.0, "yard": {}, "funds_copper": 1000, "works": ["market_stall_1"],
-		"market_stall_1": {"state": "build", "id": 50, "at": [10.0, 5.0], "spot": [11.0, 5.0]}, "jobs": []}
+		"market_stall_1": {"state": "build", "id": 50, "at": [40.0, -20.0], "spot": [11.0, 5.0]}, "jobs": []}
 	town.items.stores[50] = {}
 	town.items._items[50] = {"struct": {"kind": "sales_stall"}}
 	var job: Dictionary = {"id": "tt_farm0", "kind": "farm", "own": {"turnip": 100, "raw_meat": 10}, "spot": [200.0, 50.0], "workers": ["farmer_1"]}
 	t["jobs"].append(job)
 	town.clock = 100.0 * DAY + 6.0 * 3600.0
-	check(not M.farm_busy(town, t, job, rec, 0) and not job.has("market"), "before 7:00: field work")
+	check(not M.farm_busy(town, t, job, rec, 0) and not job.has("market") and M.waits(town, t, job, rec, 0), "before 7:00: no stall yet; an idle field waits for the market, the day not blocked")
 	town.clock = 100.0 * DAY + 7.5 * 3600.0
 	var walking: bool = M.farm_busy(town, t, job, rec, 0)
-	check(walking and job.get("spot", []) == [10.0, 5.0] and int(job.get("market", {}).get("stall", 0)) == 50 and town.items.stores[50].is_empty(), "7:30: he takes the free stall and walks to its stand spot; nothing stocked from afar (%s)" % str(job.get("market", {})))
+	check(walking and job.get("spot", []) == [11.0, 5.0] and int(job.get("market", {}).get("stall", 0)) == 50 and town.items.stores[50].is_empty(), "7:30: he takes the free stall and walks to its stand spot; nothing stocked from afar (%s)" % str(job.get("market", {})))
 	var other: Dictionary = {"id": "tt_farm1", "kind": "farm", "own": {"turnip": 100}, "workers": ["farmer_2"]}
 	t["jobs"].append(other)
 	check(M.free_stall(town, t).is_empty() and not M.farm_busy(town, t, other, {"id": "farmer_2", "role": "farmer"}, 0) and not other.has("market"), "one producer a stall: a second farmer finds none free")
