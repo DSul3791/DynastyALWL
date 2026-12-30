@@ -13,8 +13,9 @@ extends RefCounted
 # - Rotation: first in, first out by lot (t.reserve.lots[item] = [[seconds in, n], ...]). A lot past half its shelf life goes back to the
 #   larder (the yard's goods pile) and is eaten there; that food is not filled again for back_days. Nothing rots in the reserve.
 #   Winter savings W4 (plan 3.6, proper storage): with the item server's crew_store_take_old, half life is the crate's real age (its stacks'
-#   freshness: the warehouse crate's place_mult 0.6 and the season age it slower than the clock), so the stores last about 1.7 times as long
-#   (2 to 3 times in winter); the lots then only keep the oldest-first order. Without it (a test's fake), the clock rule above.
+#   freshness: the warehouse crate's place_mult 0.6 times the season), so against the clock rule the stores last about 1.7 times as long in
+#   spring and autumn, 1.1 times in summer and 3.3 times in winter. The lots then keep only the record's order: a take (release, by hand)
+#   leaves the crate from its last slots, and the record is cut oldest first by the units that left. Without it (a test's fake), the clock rule.
 # - Over full: no free crate for a food the reserve wants. The town logs it once (t.reserve.full); the second warehouse is a later slice.
 # - The notice: "Reserve n% full." and, in buy_seasons, what the reserve wants. The town buys it from its traders (TownMoney.wants);
 #   a player's sale at M (plan 3.4) waits for Tom's "I brought food." (plan 3.3).
