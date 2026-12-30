@@ -773,6 +773,7 @@ func dismantle(peer: int, inv, id: int) -> void:
 	host._chests.erase(int(cart["struct"].get("uid", 0)))
 	host._items.erase(id)
 	host._dirty = true
+	host._save_now(id)   # in the same save as the pack or store that gained the goods (a hard stop must not give them twice)
 
 
 # Puts the cart's cargo and its blueprint materials into `inv`; false when something does not fit (inv is then partly filled: only call on a copy first).
