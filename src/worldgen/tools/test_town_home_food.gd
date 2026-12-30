@@ -226,6 +226,9 @@ func _test_barter(cfg: Dictionary) -> void:
 	check(int(town.items.stores[50]["flatbread"]) == 2 and int(town.items.stores[60]["raw_meat"]) == 9, "the goods leave both stalls")
 	check(hunter["ledger_extra"]["barter"] == [today, "18 flatbread", "11 raw_meat", -46] and farmer["ledger_extra"]["barter"] == [today, "11 raw_meat", "18 flatbread", 46],
 		"a ledger row each: what he got, gave and the coin (%s)" % str(hunter.get("ledger_extra", {})))
+	t["trades_ledger"] = [[today, "Cadoc", "hunter", 0, 46, -46, -46, hunter["ledger_extra"].duplicate()]]
+	var said: String = preload("res://src/stream/town_trades.gd").said(town, t)
+	check(said.contains("Cadoc (hunter): income 0, costs 46, net -46, balance -46, last barter day %d: got 18 flatbread, gave 11 raw_meat, coin -46" % today), "the admin report shows the barter (%s)" % said)
 	t["homes"]["house_2"]["pantry"] = {}
 	town.clock += 0.25 * 3600.0
 	H.barter(town, t, hunter, 60)
