@@ -43,6 +43,7 @@ var _ids: Dictionary = {}       # world id -> true for every placed smelter (not
 const MELT_CATEGORIES := ["Tools", "Weapons", "Armour"]
 var _melt: Dictionary = {}      # ingot id -> its melt job ids (old gear melted back, _add_melt_jobs)
 var _pull_t: float = 0.0        # seconds toward the next fuel pull (not saved: a restart starts the wait again)
+var _jobs_of: Dictionary = {}   # str(smelt.jobs) -> [its station job list, true when every job in it needs input ore] (_station_jobs; cleared by _add_melt_jobs)
 
 
 func setup(structures_cfg: Dictionary) -> void:
@@ -55,6 +56,7 @@ func setup(structures_cfg: Dictionary) -> void:
 # ingot's bellows. Built from the recipes, so new gear melts too.
 func _add_melt_jobs() -> void:
 	_melt.clear()
+	_jobs_of.clear()
 
 	if host == null or host.get("recipes") == null:
 		return
@@ -97,15 +99,42 @@ func _add_melt_jobs() -> void:
 
 
 # A station's jobs: its smelt.jobs, then the melt jobs of every ingot those make.
+# Made once a jobs list and kept: every gear melt job made the list long, and its list.has() check walked it for each job, on every smelter's
+# slow tick (scan thread, 30 Dec 2026: one town smelter cost ~220 ms a minute). Callers only read the list.
 func _station_jobs(def: Dictionary) -> Array:
+	return _station_row(def)[0]
+
+
+func _station_row(def: Dictionary) -> Array:
+	var key: String = str(def["smelt"].get("jobs", []))
+
+	if _jobs_of.has(key):
+		return _jobs_of[key]
+
 	var list: Array = def["smelt"].get("jobs", []).duplicate()
+	var seen: Dictionary = {}
+
+	for job_id in list:
+		seen[job_id] = true
 
 	for job_id in def["smelt"].get("jobs", []):
 		for melt_id in _melt.get(str(_job(str(job_id)).get("out", [""])[0]), []):
-			if not list.has(melt_id):
+			if not seen.has(melt_id):
+				seen[melt_id] = true
 				list.append(melt_id)
 
-	return list
+	var needs_input: bool = true
+
+	for job_id in list:
+		var ore: bool = false
+
+		for need in _job(str(job_id)).get("in", []):
+			ore = ore or int(need[1]) >= 1
+
+		needs_input = needs_input and ore
+
+	_jobs_of[key] = [list, needs_input]
+	return _jobs_of[key]
 
 
 func is_smelter(def: Dictionary) -> bool:
@@ -361,7 +390,12 @@ func _pick(def: Dictionary, box, air: bool, current: String, held: Dictionary) -
 	if current != "" and _has_ore(def, box, _job(current), held):
 		return current if air or not bool(_job(current).get("bellows", false)) else ""
 
-	for job_id in _station_jobs(def):
+	var row: Array = _station_row(def)
+
+	if bool(row[1]) and _units(box, _span(def, "input")) <= 0:
+		return ""   # an empty input starts no job: the same answer as the walk below, without walking every melt job each slow tick
+
+	for job_id in row[0]:
 		var job: Dictionary = _job(str(job_id))
 
 		if not job.is_empty() and (air or not bool(job.get("bellows", false))) and _has_ore(def, box, job, held):
