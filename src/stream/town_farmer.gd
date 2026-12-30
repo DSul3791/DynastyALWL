@@ -2,6 +2,7 @@ extends RefCounted
 
 const TownTrades := preload("res://src/stream/town_trades.gd")
 const TownFood := preload("res://src/stream/town_food.gd")   # kcal of food, the winter keep (food plan F1)
+const TownMarketFood := preload("res://src/stream/town_market_food.gd")   # the morning market stall (food plan F4b)
 
 # The farmer's instruction set (Dave 25 Dec 2026, R-NPC-JOB-SETS: one set a job title, never combined). Static functions; `town` is the
 # ServerTown node. Moved out of server_town.gd as it was (no rule change).
@@ -231,6 +232,9 @@ static func _farm_step(town, t: Dictionary, job: Dictionary) -> bool:
 	if town.items == null or k >= farms.size() or bool(job.get("deliver", false)) or int(job.get("blocked_day", -1)) >= town._day(town._now()):
 		return false   # the pack is on its way to the yard, or nothing to do today (more steps of this tick wait)
 
+	if TownMarketFood.farm_busy(town, t, job, _farm_holder(town, job), _cellar_kcal(town, t)):
+		return true   # at the morning market: to his stall, or at it till close (food plan F4b)
+
 	for num in job.get("held", {}):   # back from the yard: the sheaves he kept to thresh
 		job["pack"][num] = int(job["pack"].get(num, 0)) + int(job["held"][num])
 
@@ -394,6 +398,9 @@ static func _farm_step(town, t: Dictionary, job: Dictionary) -> bool:
 	if not (job.get("pack", {}) as Dictionary).is_empty():   # 7. nothing else to do: the rest of the pack to the yard
 		if _farm_to_yard(town, job):
 			return false
+
+	if TownMarketFood.waits(town, t, job, _farm_holder(town, job), _cellar_kcal(town, t)):
+		return false   # nothing in the field before the market opens: he waits for it, the day not blocked (food plan F4b)
 
 	job["blocked_day"] = town._day(town._now())   # 8. nothing to do today: the crop grows, the season is wrong, or no seed
 	job.erase("spot")
