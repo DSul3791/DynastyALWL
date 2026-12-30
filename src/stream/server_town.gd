@@ -1053,6 +1053,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 			_scan_some(t)
 	elif plan_next_road(t):   # then one main road a tick, then the logging
 		_dirty = true
+	preload("res://src/stream/town_zones.gd").catch_up(self, t)   # Pax's zone map: store, works ring, drop-off, log lot (TOWN_ROOT_CAUSES_PLAN.md slice 1)
 
 
 	if t.has("rock_fix") and _has_role(t, "planner") and _rock_seek(t):
