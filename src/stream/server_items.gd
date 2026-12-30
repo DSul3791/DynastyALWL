@@ -8881,16 +8881,25 @@ func crew_pile_logs(pile_id: int, at: Vector3, number: int, count: int, rot_y: f
 
 const TOWN_STORE_SAY := "That belongs to the town. The Store Master sells what the town can spare."   # not all of it: the town keeps what it needs (Dave play-test 30 Dec 2026)
 const TOWN_NEEDS_SAY := "That belongs to the town, and the town needs all of it for its own work now. The Store Master sells only what it can spare."
-var town_spare: Callable   # (town id, item id) -> how much of it the town's Store Master sells now, -1 unknown (ServerTrade.town_spare)
+const TOWN_OWN_SAY := "That belongs to the town."   # a town with no Store Master yet: nobody to send the player to
+const TOWN_LOGS_SAY := "That belongs to the town. The Store Master does not sell logs."   # keeper_stock never lists logs (R-NPC-TOWN-STORES)
+var town_spare: Callable   # (town id, item id) -> how much of it the town's Store Master sells now, -1 when the town has none (ServerTrade.town_spare)
 
 
 # The note for a town's pile or drop a player tried to take (Dave play-test 30 Dec 2026: the stone pile sent him to the Store Master, who had none
-# to sell): TOWN_STORE_SAY while she sells some of that good, TOWN_NEEDS_SAY while the town keeps all of it.
+# to sell): TOWN_STORE_SAY while she sells some of that good, TOWN_NEEDS_SAY while the town keeps all of it, TOWN_OWN_SAY with no Store Master
+# in that town, TOWN_LOGS_SAY for logs (never on her list). With no hook (some tests) the plain TOWN_STORE_SAY.
 func _town_pile_say(it: Dictionary) -> String:
-	if town_spare.is_valid() and int(town_spare.call(str(it.get("by", "")), town_item_id(int(it.get("number", 0))))) == 0:
-		return TOWN_NEEDS_SAY
+	if _loose_log(it):
+		return TOWN_LOGS_SAY
 
-	return TOWN_STORE_SAY
+	if not town_spare.is_valid():
+		return TOWN_STORE_SAY
+
+	var spare: int = int(town_spare.call(str(it.get("by", "")), town_item_id(int(it.get("number", 0)))))
+	return TOWN_OWN_SAY if spare < 0 else (TOWN_NEEDS_SAY if spare == 0 else TOWN_STORE_SAY)
+
+
 const HIRE_PILE_SAY := "Those logs were cut for another player."
 const HIRE_BY := "hire:"   # a hired worker's pile (G14, town_hire.gd): by "hire:<player key>", kept for that player as a town keeps its own
 
