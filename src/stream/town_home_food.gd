@@ -303,7 +303,7 @@ static func _stall(town, t: Dictionary, rec: Dictionary) -> Array:
 			continue
 
 		for item in m["stocked"]:
-			if TownFood.kcal_of(town, str(item)) > 0 and town.items.crew_store_count(int(m["stall"]), str(item)) > 0:
+			if meal_kcal(town, str(item)) > 0 and town.items.crew_store_count(int(m["stall"]), str(item)) > 0:
 				return [str(m["w"]), int(m["stall"])]
 
 	return []
