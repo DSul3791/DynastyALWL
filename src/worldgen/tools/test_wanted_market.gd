@@ -105,7 +105,7 @@ func _init() -> void:
 	held["brick"] = 50
 	var town_cost: int = int(trade.market_cost("brick", 6)[0])
 	var row: Dictionary = items.table.entry("brick")
-	var want: int = TradePrices.total_to_pay(trade.price_to_pay(TradePrices.shelf_value(row, trade._festival_mult(row, "keeper1")), float(trade._cfg().get("min_sell", 1.05))), TradePrices.shelf_lot(row), 6)
+	var want: int = TradePrices.total_to_pay(trade.price_to_pay(TradePrices.shelf_value(row, trade._festival_mult(row)), float(trade._cfg().get("min_sell", 1.05))), TradePrices.shelf_lot(row), 6)
 	check(town_cost == want, "with bricks to sell, the going rate is the town's price (%d, want %d)" % [town_cost, want])
 	trade._shops.erase("keeper1")
 

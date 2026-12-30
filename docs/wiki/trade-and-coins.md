@@ -11,7 +11,7 @@ Money in this world is real metal coin, and the traders at Hob's camp will buy a
 
 ## Trading
 - [now] Hob will make a deal for anything in your pack.
-- [now] Berries are sold by the bowl: 250 small berries, or 20 big ones like cherries. Fruit sold out of its season fetches more, and costs more to buy.
+- [now] Berries are sold by the bowl: 250 small berries, or 20 big ones like cherries. Prices stay the same in every season.
 - [now] A trader sells for more than they pay. The better your standing with them, the better your prices.
 - [now] The goblins of the Ragtooth camp trade too, once you are calm and unarmed near them.
 - [next] Every trader keeps at least 4 of each thing they stock, and restocks through each game day.
