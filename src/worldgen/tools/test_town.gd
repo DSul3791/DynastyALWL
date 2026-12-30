@@ -1851,6 +1851,11 @@ func _test_keeper_sale() -> void:
 	t["camp_piles"] = {"wild_apples": 503}
 	check(int(town.keeper_stock("kt_keep").get("wild_apples", -1)) == 80 - floor_keep, "the Store Master lists the camp's apples (%s)" % str(town.keeper_stock("kt_keep")))
 	check(town.keeper_take("kt_keep", "wild_apples", 999) == 80 - floor_keep and int(fake.piles[503]) == floor_keep, "a buy takes the camp's apples over the keep")
+	town.cfg["forage"] = forage_cfg.duplicate(true)   # food plan F1c: a larder under its keep (full_days of meals for 1 staff, 24,000 kcal) sells no food
+	fake.piles[503] = 80   # 6,400 kcal
+	check(int(town.keeper_stock("kt_keep").get("wild_apples", -1)) == 0 and town.keeper_take("kt_keep", "wild_apples", 999) == 0, "a short larder: the camp's apples are not for sale (%s)" % str(town.keeper_stock("kt_keep")))
+	fake.piles[503] = 400   # 32,000 kcal
+	check(int(town.keeper_stock("kt_keep").get("wild_apples", -1)) == 400 - floor_keep, "the larder over its keep: the apples over the item keep sell again (%s)" % str(town.keeper_stock("kt_keep")))
 	# Dave 25 Dec 2026: "a store master who stands with tom and pax who is responsible for keeping track of stores and where they are
 	# stored": hired right after Pax, he stands with them and tells where each pile lies.
 	town.cfg["quota"] = quota_cfg.duplicate(true)   # _make takes these out

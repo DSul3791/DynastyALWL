@@ -7940,9 +7940,10 @@ func keeper_stock(npc_id: String) -> Dictionary:
 	for item in (t.get("camp_piles", {}) as Dictionary).keys():
 		kinds.append(str(item))   # the piles by the camp fire too (Dave 25 Dec 2026: apples there he could not buy)
 
+	var short: bool = TownFood.larder_short(self, t)   # a short larder sells no food (food plan F1c)
 	for item in kinds:
 		if str(item) != "" and not out.has(str(item)):
-			out[str(item)] = maxi(_yard_count(t, str(item)) + _camp_has(t, str(item)) - maxi(maxi(_keep_ore(t, str(item)), StoreMaster.build_keep(self, t, str(item))), floor_keep), 0)
+			out[str(item)] = maxi(_yard_count(t, str(item)) + _camp_has(t, str(item)) - maxi(maxi(maxi(_keep_ore(t, str(item)), StoreMaster.build_keep(self, t, str(item))), floor_keep), TownFood.short_hold(self, str(item), short)), 0)
 
 	return out
 
@@ -10526,6 +10527,7 @@ func _load_lot(t: Dictionary, kinds: Array, goods: bool, left: int) -> Array:
 	var y: Dictionary = t["yard"]
 	var piles: Dictionary = y.get("piles", {})
 	var lot: Array = []
+	var short: bool = goods and TownFood.larder_short(self, t)   # a short larder sells no food (food plan F1c)
 
 	for kind in kinds:
 		if left <= 0:
@@ -10533,7 +10535,7 @@ func _load_lot(t: Dictionary, kinds: Array, goods: bool, left: int) -> Array:
 
 		var at: Vector3 = _goods_spot(y, kinds.find(kind)) if goods else _pile_spot(y, kinds.find(kind))
 		var pile: int = items.crew_pile_find(int(piles.get(kind, -1)), at, int(kind), str(t["id"]))
-		var keep: int = maxi(_keep_ore(t, items.town_item_id(int(kind))), StoreMaster.build_keep(self, t, items.town_item_id(int(kind)))) if goods else 0   # and the next builds' goods (coordinator 27 Dec 2026)
+		var keep: int = maxi(maxi(_keep_ore(t, items.town_item_id(int(kind))), StoreMaster.build_keep(self, t, items.town_item_id(int(kind)))), TownFood.short_hold(self, items.town_item_id(int(kind)), short)) if goods else 0   # and the next builds' goods (coordinator 27 Dec 2026)
 		var took: Array = items.crew_pile_take(pile, str(t["id"]), mini(left, items.crew_pile_count(pile, str(t["id"])) - keep)) if keep > 0 else items.crew_pile_take(pile, str(t["id"]), left)
 
 		if int(took[1]) <= 0:

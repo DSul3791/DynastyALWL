@@ -57,6 +57,18 @@ static func portions(town, t: Dictionary) -> int:
 	return larder_kcal(town, t) / portion_kcal(town)
 
 
+# The larder holds under its keep: forage.full_days of meals (in portions) for the staff. Then no larder food is surplus (plan 3.3):
+# Tom's yard lot and the keeper's stock hold it all (food plan F1c; before, a food over its item keep, 200, sold from a short larder).
+static func larder_short(town, t: Dictionary) -> bool:
+	var fc: Dictionary = town.cfg.get("forage", {})
+	return not fc.is_empty() and portions(town, t) < int(fc.get("meal_items", 4)) * (t.get("staff", []) as Array).size() * int(fc.get("full_days", 10))
+
+
+# Items of item to hold off a sale while the larder is short (larder_short): all of a larder food that feeds, else 0.
+static func short_hold(town, item: String, short: bool) -> int:
+	return 1 << 30 if short and (town._larder_foods() as Array).has(item) and kcal_of(town, item) > 0 else 0
+
+
 # The larder foods that feed (kcal above 0), each once.
 static func foods(town) -> Array:
 	var out: Array = []
