@@ -5,12 +5,15 @@ extends SceneTree
 #   1. _station_jobs gives the same list, in the same order, as the old build, for every smelting station;
 #   2. _pick gives the same job as the old walk for an empty input, fuel only, coal in the input, each ore, and a piece of old gear;
 #   3. a cold, empty smelter's slow tick is far cheaper than the old job-list build alone (printed; fails only past a generous ceiling).
+#   4. the Improved smelter and the Large forge: the same pick with coal, ore and other lanes' holds; coal in the large forge's input is cheap
+#      (a slow tick within COAL_BUDGET_MS; the pick under half the old pick timed in the same run).
 #   godot --headless --path . --script res://src/worldgen/tools/test_smelter_tick_cost.gd
 
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const DIR := "user://test_smelter_tick_cost"
 const TICKS := 2000
+const COAL_BUDGET_MS := 0.3   # a cold large forge with coal in its input, two lanes (0.71 ms a slow tick on Lane A before this fix, 30 Dec 2026)
 const TICK_BUDGET_MS := 0.15   # a cold, empty smelter's slow tick; the old one was ~0.9 ms on the lane (a fast test: room for a loaded PC)
 
 var failures: int = 0
@@ -57,12 +60,12 @@ func old_station_jobs(sm, def: Dictionary) -> Array:
 	return list
 
 
-# The pick as it was (no empty-input answer).
-func old_pick(sm, def: Dictionary, box, air: bool) -> String:
+# The pick as it was (no empty-input answer; the input counted again for each job by _has_ore).
+func old_pick(sm, def: Dictionary, box, air: bool, held: Dictionary = {}) -> String:
 	for job_id in old_station_jobs(sm, def):
 		var job: Dictionary = sm._job(str(job_id))
 
-		if not job.is_empty() and (air or not bool(job.get("bellows", false))) and sm._has_ore(def, box, job, {}):
+		if not job.is_empty() and (air or not bool(job.get("bellows", false))) and sm._has_ore(def, box, job, held):
 			return str(job_id)
 
 	return ""
@@ -147,6 +150,65 @@ func _init() -> void:
 	print("smelter_cost: cold empty smelter slow tick %.4f ms; the old pick alone %.4f ms (%.0fx)" % [tick_ms, old_ms, old_ms / maxf(tick_ms, 0.0001)])
 	check(tick_ms <= TICK_BUDGET_MS, "a cold, empty smelter's slow tick %.4f ms is within %.2f ms" % [tick_ms, TICK_BUDGET_MS])
 	check(not bool(it["struct"].get("lit", false)) and str(it["struct"].get("smelt_job", "")) == "", "the cold, empty smelter starts nothing")
+
+	# 4. The bigger stations: coal, ore and the other lanes' holds.
+	var x: int = 7
+
+	for kind in ["improved_smelter", "large_forge"]:
+		x += 9
+		var sid: int = items.dev_place("%s@%d,0,0" % [kind, x])
+		check(sid > 0, "a %s is placed" % kind)
+
+		if sid <= 0:
+			continue
+
+		var bdef: Dictionary = items._structures[kind]
+		var bbox = box_of(sid)
+		var bhs: int = sm._hopper_slots(bdef)
+		var coal: int = items.table.number_of("coal")
+		var holds: Array = [{}, {coal: 2, -1: 2}, {items.table.number_of("iron_ore"): 3, -1: 1}, {items.table.number_of("copper_ore"): 1}]
+		var bcases: Array = [["coal in the input", [[0, "charcoal", 5], [bhs, "coal", 3]]], ["iron ore and coal", [[0, "charcoal", 5], [bhs, "iron_ore", 4], [bhs + 1, "coal", 2]]],
+			["copper and tin ore", [[0, "charcoal", 5], [bhs, "copper_ore", 2], [bhs + 1, "tin_ore", 2]]], ["ore no fuel", [[bhs, "copper_ore", 3]]], ["old copper gear and coal", [[bhs, gear, 1], [bhs + 1, "coal", 1]]]]
+
+		for case in bcases:
+			clear(bbox)
+
+			for put in case[1]:
+				if str(put[1]) != "":
+					bbox.numbers[int(put[0])] = items.table.number_of(str(put[1]))
+					bbox.counts[int(put[0])] = int(put[2])
+
+			for held in holds:
+				for air in [false, true]:
+					var got: String = sm._pick(bdef, bbox, air, "", held)
+					check(got == old_pick(sm, bdef, bbox, air, held), "%s, %s, held %s (air %s): the pick is the old pick (%s)" % [kind, case[0], str(held), air, got])
+
+		if kind == "large_forge":
+			clear(bbox)
+			bbox.numbers[bhs] = coal
+			bbox.counts[bhs] = 3
+			var bit: Dictionary = items._items[sid]
+			var u0: int = Time.get_ticks_usec()
+
+			for _k in TICKS:
+				sm.tick(sid, bit, bdef, 0.25)
+
+			var coal_ms: float = float(Time.get_ticks_usec() - u0) / 1000.0 / float(TICKS)
+			u0 = Time.get_ticks_usec()
+
+			for _k in TICKS:
+				old_pick(sm, bdef, bbox, false)
+
+			var coal_old: float = float(Time.get_ticks_usec() - u0) / 1000.0 / float(TICKS)
+			u0 = Time.get_ticks_usec()
+
+			for _k in TICKS:
+				sm._pick(bdef, bbox, false, "", {})
+
+			var coal_pick: float = float(Time.get_ticks_usec() - u0) / 1000.0 / float(TICKS)
+			print("smelter_cost: cold large forge with coal in the input %.4f ms a slow tick (%d lanes); the pick %.4f ms, the old pick %.4f ms (%d jobs)" % [coal_ms, int(bdef["smelt"].get("lanes", 1)), coal_pick, coal_old, sm._station_jobs(bdef).size()])
+			check(coal_ms <= COAL_BUDGET_MS, "a cold large forge with coal in its input: %.4f ms a slow tick within %.2f ms" % [coal_ms, COAL_BUDGET_MS])
+			check(coal_pick < coal_old * 0.5, "its pick %.4f ms is under half the old pick %.4f ms (timed in the same run)" % [coal_pick, coal_old])
 
 	print("Test done: %d failure(s)" % failures)
 	quit(1 if failures > 0 else 0)
