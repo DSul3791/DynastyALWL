@@ -43,7 +43,7 @@ var _ids: Dictionary = {}       # world id -> true for every placed smelter (not
 const MELT_CATEGORIES := ["Tools", "Weapons", "Armour"]
 var _melt: Dictionary = {}      # ingot id -> its melt job ids (old gear melted back, _add_melt_jobs)
 var _pull_t: float = 0.0        # seconds toward the next fuel pull (not saved: a restart starts the wait again)
-var _jobs_of: Dictionary = {}   # str(smelt.jobs) -> [its station job list, true when every job in it needs input ore] (_station_jobs; cleared by _add_melt_jobs)
+var _jobs_of: Dictionary = {}   # str(smelt.jobs) -> [its station job list, true when every job in it needs input ore, its job checks for _pick] (_station_jobs; cleared by _add_melt_jobs)
 
 
 func setup(structures_cfg: Dictionary) -> void:

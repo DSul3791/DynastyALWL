@@ -13,7 +13,7 @@ const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const DIR := "user://test_smelter_tick_cost"
 const TICKS := 2000
-const COAL_BUDGET_MS := 0.5   # a cold large forge with coal in its input (the old walk was 0.71 ms on Lane A, 30 Dec 2026)
+const COAL_BUDGET_MS := 0.3   # a cold large forge with coal in its input, two lanes (the old walk was 0.71 ms a lane on Lane A, 30 Dec 2026)
 const TICK_BUDGET_MS := 0.15   # a cold, empty smelter's slow tick; the old one was ~0.9 ms on the lane (a fast test: room for a loaded PC)
 
 var failures: int = 0
