@@ -431,17 +431,12 @@ func _init() -> void:
 		quit(1)
 		return
 
-	ev_back._save_note(kid)   # as the rolling check: the copy goes by the hash the check last took (NEXT_COSTS.md rank 4)
 	var kept_first: Dictionary = ev_back._area_copy(kid)
 	check(is_same(ev_back._area_copy(kid), kept_first), "an unchanged item's save copy is kept and used again")
 	ev_back._items[kid]["count"] = int(ev_back._items[kid]["count"]) + 1
-	check(is_same(ev_back._area_copy(kid), kept_first), "a change the rolling check has not reached yet keeps the last copy (no new hash at the save)")
-	ev_back._area_dirty = {}
-	ev_back._save_note(kid)   # the check reaches it: its area is marked again
 	var kept_new: Dictionary = ev_back._area_copy(kid)
 	check(not is_same(kept_new, kept_first) and int(kept_new["count"]) == int(ev_back._items[kid]["count"]) and int(kept_first["count"]) == int(kept_new["count"]) - 1,
-		"a changed item is copied again once the check has seen it; the old copy is left as it was")
-	check(ev_back._area_dirty.has(ItemsScript.area_key_of(float(ev_back._items[kid]["pos"].x), float(ev_back._items[kid]["pos"].z))), "the check marks the changed item's area, so the next save writes the new copy")
+		"a changed item is copied again; the old copy is left as it was")
 	wipe()
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)

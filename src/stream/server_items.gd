@@ -2825,11 +2825,7 @@ func _area_copy(id: int) -> Dictionary:
 		_copy_kept.erase(id)
 		return _save_copy(id)
 
-	# The hash the rolling check (_save_note) last took, not a new one (scan thread, 29 Dec 2026, NEXT_COSTS.md rank 4: hashing every record of
-	# a town area again at each save took 75-160 ms on the tick). A change the check has not reached yet is written when it does: it marks the
-	# area again, as a change in an area not written at this save. Goods moved to or from a store mark their item at once (_save_now).
-	var noted: Variant = _save_sig.get(id)
-	var sig: int = int(noted[0]) if noted != null and str(noted[1]) != "" else _save_sig_of(it)
+	var sig: int = _save_sig_of(it)
 	var kept: Variant = _copy_kept.get(id)
 
 	if kept != null and int(kept[0]) == sig:
@@ -11789,7 +11785,8 @@ func _sort_into(index: Dictionary, id) -> void:
 
 	# wood and spoil (scan thread, 29 Dec 2026, NEXT_COSTS.md ranks 5 and 7): the wet-wood and ground-spoil passes walked every record each 15 s.
 	# By the item number, which changes in place only on a structure (skipped by both) or to rotten food (no shelf life: it ages no more, so the next full sort drops it); an "inst" is set in
-	# place only by the spoil pass itself. So the lists hold every item either pass would act on.
+	# place only by the spoil pass itself. A scatter heap taken in part loses "scatter" in place (_scatter_part_taken); heaps of
+	# count above 1 are only stones and leaves, never wood, so the wood list misses nothing. So the lists hold every item either pass would act on.
 	if not it.has("fire") and not it.has("struct") and not it.has("tree") and not it.has("boulder"):
 		var number: int = int(it["number"])
 

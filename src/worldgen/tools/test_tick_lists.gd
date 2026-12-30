@@ -152,10 +152,18 @@ func _init() -> void:
 	seen["wood_list"] = (index.get("wood", []) as Array).size()
 	seen["spoil_list"] = (index.get("spoil", []) as Array).size()
 	check(bool(seen["rotten"]), "the food on the ground aged to rotten food on the spoil list, as on the walk")
+	# New ids join the two lists on the next tick (_tick_sort_new), not only at a full sort.
+	lists.drop_in_world(lists.table.number_of("log_oak"), 1, Vector3(130.0, 10.0, 140.0), 0, 1.0e9)
+	var new_log: int = lists._next_id - 1
+	lists.drop_in_world(lists.table.number_of("blueberry_jam"), 1, Vector3(150.0, 10.0, 140.0), 0, 1.0e9)
+	var new_jam: int = lists._next_id - 1
+	lists.tick(60.0)
+	var after: Dictionary = lists._tick_index()
+	check((after.get("wood", []) as Array).has(new_log) and (after.get("spoil", []) as Array).has(new_jam), "a log and food dropped since the last full sort are on the wood and spoil lists on the next tick")
 	var jam_on: bool = false
 
 	for id in index.get("spoil", []):
-		jam_on = jam_on or int(lists._items[id]["number"]) == lists.table.number_of("blueberry_jam")
+		jam_on = jam_on or (lists._items.has(id) and int(lists._items[id]["number"]) == lists.table.number_of("blueberry_jam"))
 
 	check(jam_on and int(seen["wood_list"]) >= 2 and int(seen["wood_list"]) < lists._items.size() and int(seen["spoil_list"]) < lists._items.size(),
 		"the wood list holds the logs and the spoil list the jam, not every item (wood %d, spoil %d, items %d; the rotted food has no shelf life and leaves at a full sort)" % [seen["wood_list"], seen["spoil_list"], lists._items.size()])
