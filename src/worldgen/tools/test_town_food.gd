@@ -116,6 +116,17 @@ func _init() -> void:
 	t = {"id": "f", "staff": ["a"], "camp": {}, "yard": {"potato": 20}}
 	check(not TownFood.eat_day(town, t) and int(t["yard"]["potato"]) == 20, "2,300 kcal on the larder: no day of meals, nothing taken")
 
+	# 2b. A short larder holds its food off the sales (F1c): full_days (10) of meals for 1 staff = 40 portions, 24,000 kcal.
+	t = {"id": "f", "staff": ["a"], "camp": {}, "yard": {"potato": 200}}   # 23,000 kcal
+	check(TownFood.larder_short(town, t) and TownFood.sale_cap(town, "potato", TownFood.surplus_kcal(town, t)) == 0 and TownFood.sale_cap(town, "mint", 0) > 100000 and TownFood.sale_cap(town, "stone", 0) > 100000,
+		"23,000 kcal: short; no potato for sale; mint (no kcal) and stone have no cap")
+	t["yard"]["potato"] = 220   # 25,300 kcal
+	check(not TownFood.larder_short(town, t) and TownFood.surplus_kcal(town, t) == 1300 and TownFood.sale_cap(town, "potato", 1300) == 11, "25,300 kcal: 1,300 over its keep, 11 potatoes for sale")
+	var fwas: Dictionary = town.cfg["forage"]
+	town.cfg.erase("forage")
+	check(TownFood.surplus_kcal(town, t) == -1 and TownFood.sale_cap(town, "potato", -1) > 100000, "no forage block: no kcal keep")
+	town.cfg["forage"] = fwas
+
 	# 3. Fed: the need fills only while his last daily meal charge fed him (the charge runs after breakfast: a flag, not a day mark).
 	var rec: Dictionary = {"id": "a"}
 	check(TownFood.fed(town, rec), "a record never marked counts as fed (moved-in vendor, old save)")
