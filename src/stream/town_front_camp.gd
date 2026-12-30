@@ -15,7 +15,7 @@ extends RefCounted
 # Slice L1c (plan 3.3.1, 3.3.5-3.3.9):
 # - No done drop-off site within drop_m of a camp worker's front: Pax lays one (ServerTown._plan_drop, area 200 + n) on the done road piece
 #   nearest the front, at most one a road piece; the camp waits on the ground off his front until the workers make it.
-# - Camp food: piles by the first fire (one a food). The day's meal charge (ServerTown._account_day) takes forage.meal_items from them for a camp
+# - Camp food: piles by the first fire (one a food). The day's meal charge (ServerTown._account_day) takes a day's kcal (TownFood) from them for a camp
 #   worker: one charge, as now. Empty: the town larder, as before (his pack, paid as now).
 # - Fill: at the shift's end, a camp under order_days of its crew's meals sends one worker to fetch: off shift (his own time) he walks to the
 #   larder pile with the most food (the old camp's food first, after a move), takes carry_kg of it, walks back and piles it by the fire.
@@ -25,6 +25,9 @@ extends RefCounted
 # Thread picks, open to Dave: the distances, the order's prio, at most road_camp.most_pairs pairs a site, order_days, carry_kg.
 # Shortcuts: the food lies in piles, not a crate; the camp's food is not counted in the town larder (Tom's food buys); the handcart and the
 # wagon do not bring camp food yet (slice L2).
+
+
+const TownFood := preload("res://src/stream/town_food.gd")   # camp meals and the fetch by kcal (food plan F1b)
 
 
 static func _c(town) -> Dictionary:
@@ -299,39 +302,23 @@ static func food_held(town, t: Dictionary, camp: Dictionary) -> int:
 	return n
 
 
-# A camp worker's day of meals off his camp's piles (forage.meal_items, the fullest pile first). False: too little there (the caller uses the
-# town larder, as before).
+# A camp worker's day of meals off his camp's piles by kcal (TownFood.day_kcal, the pile with the most kcal first; food plan F1b, was
+# forage.meal_items items). False: too little there (the caller uses the town larder, as before).
 static func camp_eat(town, t: Dictionary, rec: Dictionary) -> bool:
-	var need: int = int(town.cfg.get("forage", {}).get("meal_items", 0))
 	var camp: Dictionary = t.get("road_camps", {}).get(str(int(rec.get("camp_drop", -1))), {})
 
-	if _c(town).is_empty() or need <= 0 or camp.is_empty() or town.items == null or food_held(town, t, camp) < need:
-		return false
-
-	while need > 0:
-		var best: String = ""
-
-		for item in camp["food"]:
-			if best == "" or town.items.crew_pile_count(int(camp["food"][item]), str(t["id"])) > town.items.crew_pile_count(int(camp["food"][best]), str(t["id"])):
-				best = str(item)
-
-		var took: int = int(town.items.crew_pile_take(int(camp["food"][best]), str(t["id"]), need)[1])
-
-		if took <= 0:
-			break
-
-		need -= took
+	if _c(town).is_empty() or camp.is_empty() or town.items == null or not TownFood.eat_piles(town, t, camp.get("food", {}), TownFood.day_kcal(town)):
+		return false   # a pile emptied mid-take (review #3145): no full meal charged
 
 	t["camp_meals"] = int(t.get("camp_meals", 0)) + 1
-	town._dirty = true
-	return need <= 0   # a pile emptied mid-take (review #3145): no full meal charged
+	return true
 
 
 # At the shift's end: a camp under order_days of its crew's meals, with no fetch on the way, sends its first worker to fetch food.
 static func _order_food(town, t: Dictionary, _key: String, camp: Dictionary, crew: Array) -> void:
-	var want: int = int(_c(town).get("order_days", 2)) * crew.size() * int(town.cfg.get("forage", {}).get("meal_items", 0))
+	var want: int = int(_c(town).get("order_days", 2)) * crew.size() * TownFood.day_kcal(town)   # in kcal (food plan F1b)
 
-	if crew.is_empty() or want <= 0 or food_held(town, t, camp) >= want:
+	if crew.is_empty() or want <= 0 or TownFood.piles_kcal(town, t, camp.get("food", {})) >= want:
 		return
 
 	for id in crew:
@@ -342,7 +329,7 @@ static func _order_food(town, t: Dictionary, _key: String, camp: Dictionary, cre
 	town._dirty = true
 
 
-# Where a fetch takes its food: [item, pile id, "camp:<key>" | "town" | "yard", spot Vector3], the fullest pile of a larder food; an old camp
+# Where a fetch takes its food: [item, pile id, "camp:<key>" | "town" | "yard", spot Vector3], the larder food pile with the most kcal; an old camp
 # (no crew now) first. [] none.
 static func _food_source(town, t: Dictionary, rec: Dictionary) -> Array:
 	var tid: String = str(t["id"])
@@ -370,7 +357,7 @@ static func _food_source(town, t: Dictionary, rec: Dictionary) -> Array:
 
 	for item in town._larder_foods():
 		var pile: int = int(t.get("camp_piles", {}).get(str(item), -1))
-		var n: int = town.items.crew_pile_count(pile, tid) if pile >= 0 else 0
+		var n: int = town.items.crew_pile_count(pile, tid) * TownFood.kcal_of(town, str(item)) if pile >= 0 else 0   # the most kcal (food plan F1b)
 
 		if n > best_n:
 			best_n = n
@@ -384,7 +371,7 @@ static func _food_source(town, t: Dictionary, rec: Dictionary) -> Array:
 	for kind in y.get("goods", []):
 		var item: String = town.items.town_item_id(int(kind))
 		var pile: int = int(y.get("piles", {}).get(kind, -1))
-		var n: int = town.items.crew_pile_count(pile, tid) if pile >= 0 else 0
+		var n: int = town.items.crew_pile_count(pile, tid) * TownFood.kcal_of(town, item) if pile >= 0 else 0
 
 		if (town._larder_foods() as Array).has(item) and n > best_n:
 			best_n = n

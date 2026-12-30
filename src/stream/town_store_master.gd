@@ -375,7 +375,7 @@ static func buy_ahead(town, t: Dictionary) -> int:
 
 # Food over the larder's keep for Tom's yard lot (Lane A 6bcd5350: funds 2,028 to 1,075 copper in 7 days with 10 sales, while the camp larder
 # held 110,960 food against its quota of 228 and none was sold; the vendors buy food). The larder keeps forage.full_days of meals for the
-# staff (at least the count's food quota); of the food over that, Tom takes at most trades.food_sale_a_day portions (ServerTown._larder_portions)
+# staff (at least the count's food quota); of the food over that, Tom takes at most trades.food_sale_a_day portions (TownMoney.larder_portions, 600 kcal each since food plan F1b)
 # a round from the camp larder piles, the most valued food first. Rows as _load_lot's, with a 5th field "camp": what does not sell goes back to its larder pile
 # (lot_back). Thread picks: the keep and the day's most.
 # shortcut: Tom loads the food at the yard with the yard's lot, though it lies by the fire, and what does not sell goes back to the larder
@@ -393,13 +393,19 @@ static func food_lot(town, t: Dictionary) -> Array:
 	if left <= 0:
 		return []
 
-	var foods: Array = (t["camp_piles"] as Dictionary).keys().filter(func(item): return town._larder_foods().has(str(item)) and town._camp_has(t, str(item)) > 0)
+	var food = preload("res://src/stream/town_food.gd")
+	var left_kcal: int = left * food.portion_kcal(town)   # portions are kcal (food plan F1b), so the lot is sized in kcal
+	var foods: Array = (t["camp_piles"] as Dictionary).keys().filter(func(item): return town._larder_foods().has(str(item)) and town._camp_has(t, str(item)) > 0 and food.kcal_of(town, str(item)) > 0)
 	foods.sort_custom(func(a, b): return _each(town, str(a)) > _each(town, str(b)))
 	var lot: Array = []
 
 	for item in foods:
+		if left_kcal <= 0:
+			break
+
 		var per: int = maxi(int(_entry(town, str(item)).get("sell_lot", 1)), 1)   # whole sale lots only (review: blueberries sell by the bowl of 250)
-		var n: int = floori(float(mini(left * per, town._camp_has(t, str(item)))) / float(per)) * per
+		var k: int = food.kcal_of(town, str(item))
+		var n: int = floori(float(mini(ceili(float(left_kcal) / float(k)), town._camp_has(t, str(item)))) / float(per)) * per
 
 		if n <= 0:
 			continue
@@ -408,7 +414,7 @@ static func food_lot(town, t: Dictionary) -> Array:
 
 		if int(took[1]) > 0:
 			lot.append([str(item), int(took[0]), int(took[1]), false, "camp"])
-			left -= floori(float(took[1]) / float(per))
+			left_kcal -= int(took[1]) * k
 
 	return lot
 
