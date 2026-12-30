@@ -3101,7 +3101,8 @@ func _on_items_moved(ids: PackedInt32Array, positions: PackedVector3Array, yaws:
 # QA #226 (30 Dec 2026, tester: "log sled is not connected to the character ... like by hand, or with a rope"): while this player pulls a sleigh, a
 # rope from its tie point (structures.json vehicle "rope_from", in the sleigh's own space) to the player's hands. Limit: another player's sleigh
 # shows no rope (the client knows only its own pull, cart_pull). With a horse or donkey hitched, the player walks past the animal (animal_hitch_m), so
-# the rope shows only while the player is within the walking hitch (hitch_m + slack_m) of the sleigh; the animal's own traces are not drawn.
+# the rope shows only while the player is 0.4 m short of the animal's hitch (animal_hitch_m); the animal's own traces are not drawn. Limit: the client
+# is not told an animal is hitched, so with the player close to the sleigh (just taking the handle) the rope can pass through the animal.
 const TOW_ROPE_HANDS_M := 0.05   # the hands above the body's middle (player_position)
 const TOW_ROPE_RADIUS_M := 0.015
 var _tow_rope: MeshInstance3D = null
@@ -3116,7 +3117,7 @@ func _tow_rope_tick() -> void:
 		var vehicle: Dictionary = _structure_by_state(int(_world[pulling_id]["state"])).get("vehicle", {})
 		var tie: Array = vehicle.get("rope_from", [])
 		var hands: Vector3 = (_player_position.call() as Vector3) + Vector3(0.0, TOW_ROPE_HANDS_M, 0.0)
-		var walk_m: float = float(vehicle.get("hitch_m", 2.0)) + float(vehicle.get("slack_m", 1.5))
+		var walk_m: float = float(vehicle.get("animal_hitch_m", 4.4)) - 0.4   # the client's hand leash reaches animal_hitch_m (terrain_client): short of it
 
 		if tie.size() == 3 and Vector2(hands.x - sleigh.global_position.x, hands.z - sleigh.global_position.z).length() <= walk_m:
 			from = sleigh.to_global(Vector3(float(tie[0]), float(tie[1]), float(tie[2])))
