@@ -6,14 +6,16 @@ extends RefCounted
 # - Size: inn_cache.days (14) x the inn's average day: what the kitchen took of each need group, and the fire batches, a day (a 7-day running
 #   mean, t.inn.use). A group with no keeping member is not cached.
 # - Filling: once a day, while the innkeeper is on shift, he buys the gap from the town: food only out of the larder's kcal surplus
-#   (TownFood.surplus_kcal, so the staff never go short; a food with no kcal only past one day's use left in the larder), logs only past the
-#   logs Tom keeps (inn_cache.yard_logs_left and the houses' woodpile logs, TownHomeWood.keep_logs). He pays R (W x trades.markup) for the
-#   lot, out of the inn purse (book money: the coin stays in the town). Not in hard times red or black.
+#   (TownFood.surplus_kcal, so the staff never go short; a food with no kcal only past one day's use left in the larder), logs only from the
+#   piles Tom may sell (TownHomeWood.sale_order: no hardwood while a house wants logs) and past the logs he keeps (the next builds' logs,
+#   at least inn_cache.yard_logs_left). He pays R (W x trades.markup) for the lot, out of the inn purse (book money: the coin stays in the
+#   town). Not in hard times red or black. A stock item that fills two need groups (mint: mint and herbs) counts once, for the first group.
 # - Use: the kitchen takes a cache lot past half its shelf life first, then the larder, then the rest of the cache (first in, first out).
 #   The fire takes a cache log only when the yard has no log.
-# - Shown: the innkeeper's want list line "Our own stores: n days of food, m days of firewood."
+# - Shown: the innkeeper's want list line "Our own stores: n days of food, m days of firewood." (food: all held over all a day's use).
 # Shortcuts: the cache is data in the inn (no store room chest, no carry walk); he does not buy for the cache at the market stalls (the day's
-# market buy stays for the day's lack). Thread picks, open to Dave.
+# market buy stays for the day's lack); the shop's ready goods (cheese, trail bread) are not cached, only the kitchen's needs (thread pick,
+# plan 3.4); a lot of a row no longer cooked stays until a row uses it (nothing rots in the cache, as the larder). Thread picks, open to Dave.
 
 const TownFood := preload("res://src/stream/town_food.gd")
 const TownReserve := preload("res://src/stream/town_reserve.gd")
@@ -132,8 +134,8 @@ static func day(town, t: Dictionary) -> int:
 			if not keys.has(k):
 				keys.append(k)
 
-		for k in keys:
-			mean[k] = (float(mean.get(k, 0.0)) * 6.0 + float(use["today"].get(k, 0))) / 7.0
+		for k in keys:   # a new key starts at its first day's use (not a seventh of it)
+			mean[k] = (float(mean[k]) * 6.0 + float(use["today"].get(k, 0))) / 7.0 if mean.has(k) else float(use["today"][k])
 
 	use["day"] = today
 	use["today"] = {}
@@ -145,26 +147,45 @@ static func day(town, t: Dictionary) -> int:
 	return _fill_food(town, t, inn) + _fill_logs(town, t, inn)
 
 
-# The days the cache would feed the kitchen: [food days, firewood days] (-1: nothing used, so no figure).
+# The days the cache would feed the kitchen: [food days, firewood days] (-1: nothing used, so no figure). Food: all held over all a day's use
+# of the groups that have a keeping member.
 static func days_held(town, t: Dictionary) -> Array:
 	var inn: Dictionary = t.get("inn", {})
 	var mean: Dictionary = inn.get("use", {}).get("mean", {})
-	var food: float = -1.0
+	var held: Dictionary = _held(town, t, mean)
+	var have: int = 0
+	var use: float = 0.0
+
+	for group in held:
+		have += int(held[group])
+		use += float(mean[group])
+
+	var fire: float = float(mean.get("_fire", 0.0))
+	var log_batches: int = int(town.cfg.get("inn_staff", {}).get("kitchen", {}).get("log_batches", 4))
+	return [floori(float(have) / use + 1e-6) if use > 0.0 else -1, floori(float(int(inn.get("cache_logs", 0)) * log_batches) / fire + 1e-6) if fire > 0.0 else -1]   # 1e-6: 14 days not read as 13.999
+
+
+# What the cache holds for each cached need group (used, with a keeping member), in the mean's order: a stock item that fills two groups
+# counts once, for the first.
+static func _held(town, t: Dictionary, mean: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	var claimed: Dictionary = {}
 
 	for group in mean:
 		if str(group) == "_fire" or float(mean[group]) <= 0.0 or _keepers(town, str(group)).is_empty():
 			continue
 
+		var want: int = ceili(float(_c(town).get("days", 14)) * float(mean[group]) - 1e-6)
 		var have: int = 0
 
 		for id in _keepers(town, str(group)):
-			have += count(t, str(id))
+			var k: int = mini(maxi(count(t, str(id)) - int(claimed.get(id, 0)), 0), want - have)
+			claimed[id] = int(claimed.get(id, 0)) + k
+			have += k
 
-		food = float(have) / float(mean[group]) if food < 0.0 else minf(food, float(have) / float(mean[group]))
+		out[group] = have
 
-	var fire: float = float(mean.get("_fire", 0.0))
-	var log_batches: int = int(town.cfg.get("inn_staff", {}).get("kitchen", {}).get("log_batches", 4))
-	return [floori(food + 1e-6) if food >= 0.0 else -1, floori(float(int(inn.get("cache_logs", 0)) * log_batches) / fire + 1e-6) if fire > 0.0 else -1]   # 1e-6: 14 days not read as 13.999
+	return out
 
 
 # The want list's line, or "" (off, or nothing used yet).
@@ -195,7 +216,6 @@ static func _price(town, item: String, n: int) -> int:
 
 static func _fill_food(town, t: Dictionary, inn: Dictionary) -> int:
 	var mean: Dictionary = inn["use"]["mean"]
-	var days: float = float(_c(town).get("days", 14))
 	var room: int = TownFood.surplus_kcal(town, t)
 	var paid: int = 0
 
@@ -203,19 +223,15 @@ static func _fill_food(town, t: Dictionary, inn: Dictionary) -> int:
 		inn["cache"] = {}
 
 	for group in mean:
-		if str(group) == "_fire":
+		var held: Dictionary = _held(town, t, mean)   # again each group: a buy for one group is not counted for the next
+
+		if not held.has(group):
 			continue
 
 		var day_n: float = float(mean[group])
-		var keepers: Array = _keepers(town, str(group))
-		var have: int = 0
+		var gap: int = ceili(float(_c(town).get("days", 14)) * day_n - 1e-6) - int(held[group])   # 1e-6: 14 x 3/7 is 6, not 7
 
-		for id in keepers:
-			have += count(t, str(id))
-
-		var gap: int = ceili(days * day_n - 1e-6) - have   # 1e-6: 14 x 3/7 is 6, not 7
-
-		for id in keepers:
+		for id in _keepers(town, str(group)):
 			if gap <= 0:
 				break
 
@@ -255,15 +271,17 @@ static func _fill_logs(town, t: Dictionary, inn: Dictionary) -> int:
 	if gap <= 0 or not t.has("yard"):
 		return 0
 
-	var spare: int = -int(_c(town).get("yard_logs_left", 6)) - preload("res://src/stream/town_home_wood.gd").keep_logs(town, t)
+	var builds: int = int(town._builds_need(t, 3).get("log", 0)) if town.has_method("_builds_need") else 0
+	var spare: int = -maxi(int(_c(town).get("yard_logs_left", 6)), builds)   # the next builds' logs stay, at least yard_logs_left
+	var order: Array = preload("res://src/stream/town_home_wood.gd").sale_order(town, t)   # no hardwood while a house wants logs
 	var y: Dictionary = t["yard"]
 
-	for kind in y.get("pile_order", []):
+	for kind in order:
 		spare += town.items.crew_pile_count(int(y["piles"].get(kind, -1)), str(t["id"]))
 
 	var paid: int = 0
 
-	for kind in y.get("pile_order", []):
+	for kind in order:
 		if gap <= 0 or spare <= 0:
 			break
 
