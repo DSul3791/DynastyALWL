@@ -1268,6 +1268,7 @@ func _test_front_camp() -> void:
 	var full_pick: Dictionary = town._take_order(rec)
 	check(str(town_pick.get("id", "")) == "fc_r" and str(front_pick.get("id", "")) == "fc_mountain_61" and str(full_pick.get("id", "")) == "fc_r",
 		"the last road piece: a town hand takes the free near order; a camp hand helps the piece by his camp, up to road_camp.piece_hands (Lane A 7631744e: 1-2 hands d6-d11) (%s, %s, %s)" % [str(town_pick.get("id", "")), str(front_pick.get("id", "")), str(full_pick.get("id", ""))])
+	(road["workers"] as Array).erase("fc_w")
 	ffar["workers"] = ["fc_x"]
 	ffar["lanes"] = 2   # a Mountain Rd piece: the stage is "mountain"
 	var fmine: Dictionary = {"id": "fc_mine1_0", "kind": "road", "mine_road": true, "a": [405.0, 0.0], "b": [415.0, 0.0], "state": "open", "workers": [], "prio": 990, "after": []}
