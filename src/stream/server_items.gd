@@ -12310,6 +12310,16 @@ func _wet_fire_wood(fire: Dictionary) -> void:
 var _wood_job: Dictionary = {}
 
 
+# The wet-wood pass's cover of each loose wood piece in the rain: id -> [pass, covered, pos]. A town's log piles in rain made one cover call
+# a log a pass (Lane A probe 81eda308: 22-34k calls, up to 1.2 s per 60 s). A piece keeps its answer for wet_wood.cover_keep_passes passes
+# (default 4: 60 real s at tick_s 15) while it does not move, so a roof built over a pile keeps its logs dry from at most that late.
+# Each pass keeps only the pieces it looked at (_wood_cover_was: the pass before).
+const WOOD_COVER_KEEP_PASSES := 4
+var _wood_cover: Dictionary = {}
+var _wood_cover_was: Dictionary = {}
+var _wood_pass: int = 0
+
+
 func _wood_tick(spent: float) -> void:
 	var cfg: Dictionary = table.wet_wood()
 
@@ -12349,7 +12359,10 @@ func _wood_tick(spent: float) -> void:
 	for row in _heat_rows():   # lit campfires and lit Fireplaces and braziers dry the wood round them alike
 		heat.append([row[0], float((row[1] as Dictionary).get("heat_radius_m", 4.0))])
 
-	_wood_job = {"units": units, "fire_x": maxi(int(round(float(cfg.get("fire_dry_x", 6.0)))), 1),
+	_wood_pass += 1
+	_wood_cover_was = _wood_cover
+	_wood_cover = {}
+	_wood_job = {"units": units, "fire_x": maxi(int(round(float(cfg.get("fire_dry_x", 6.0)))), 1), "cover_keep": maxi(int(cfg.get("cover_keep_passes", WOOD_COVER_KEEP_PASSES)), 1),
 		"rain_from": float(cfg.get("rain_from", 0.2)),   # rain where each piece lies (_rain_here): snow up a mountain wets no wood
 		"heat": heat, "rain": {}, "fire_box": {}, "ids": _wood_ids(), "at": 0}
 	_wood_slice(float(cfg.get("budget_ms", 2.0)))
@@ -12415,7 +12428,7 @@ func _wood_slice(budget_ms: float) -> void:
 		if not wet_here and wear <= 0:   # dry and no rain: nothing changes, so no cover call
 			continue
 
-		if wet_here and not (cover_at.is_valid() and float(cover_at.call(pos)) > 0.5):
+		if wet_here and not _wood_covered(id, pos, int(job["cover_keep"])):
 			if wear < full:
 				it["wear"] = full
 				_dirty = true
@@ -12435,6 +12448,19 @@ func _wood_slice(budget_ms: float) -> void:
 			_dirty = true
 
 	_wood_job = {}
+
+
+# Whether a loose wood piece in the rain is under cover (cover_at over 0.5), asked again after keep passes or when it moved (_wood_cover).
+func _wood_covered(id: int, pos: Vector3, keep: int) -> bool:
+	var kept: Variant = _wood_cover.get(id, _wood_cover_was.get(id))
+
+	if kept != null and _wood_pass - int(kept[0]) < keep and kept[2] == pos:
+		_wood_cover[id] = kept
+		return bool(kept[1])
+
+	var covered: bool = cover_at.is_valid() and float(cover_at.call(pos)) > 0.5
+	_wood_cover[id] = [_wood_pass, covered, pos]
+	return covered
 
 
 func _wood_tick_fire(id: int, it: Dictionary, units: int, fire_x: int, raining: bool) -> void:
