@@ -290,6 +290,10 @@ static func pick_crews(town, t: Dictionary) -> void:
 	var spare: int = hands - mini(int(bc.get("road_min", 3)), hands) if budget < 999 else 999   # Mountain Rd keeps road_min hands whatever the "at least 1" rules below add (Lane A 37bcd57a: pad, softwood, first crew and own crews left it 0-2)
 	var saw_seat: int = 1 if spare < 999 and spare >= 1 and cands.slice(0, n).any(func(j): return works_of(t, j) == "sawmill") else 0   # the sawmill's first hand before the pad's (coordinator 28 Dec 2026: 5 workers, the pad took the only spare hand)
 	spare -= saw_seat
+	var hall_lot: Array = cands.filter(func(j): return works_of(t, j) == "town_hall" and str(j.get("kind", "")) == "lot")
+	var hall_seat: int = mini(int(bc.get("hall_lot_seat", 0)), maxi(spare, 0)) if spare < 999 and saw_up and not hall_lot.is_empty() else 0   # the hall lot's hand before the pad and the softwood crew (21-day run 98ef17af: no hand d2-d7; coordinator 30 Dec 2026)
+	spare -= hall_seat
+	budget -= hall_seat
 
 	for j in t.get("jobs", []):   # an early works' pad takes its hands from the budget (Lane A 7873c876: the smithy pad's 3 hands left Mountain Rd none on d3-d4)
 		if j.has("pad_of") and str(j.get("state", "")) != "done" and not town._waits_for_roads(t, j):
@@ -302,7 +306,11 @@ static func pick_crews(town, t: Dictionary) -> void:
 
 	var seats: Dictionary = {}   # job id -> hands held for it before the softwood crew (build_crews.own_seat; coordinator 28 Dec 2026: the Improved smithy's iron bands for the handcart and wagon)
 
-	for j in own:
+	var seat_order: Array = (bc.get("own_seat", {}) as Dictionary).keys()   # the Improved smithy's seat before the bench's (its iron bands go into the bench's wheels; review)
+	var by_seat: Array = own.duplicate()
+	by_seat.sort_custom(func(a, b): return seat_order.find(works_of(t, a)) < seat_order.find(works_of(t, b)))
+
+	for j in by_seat:
 		var seat: int = mini(int(bc.get("own_seat", {}).get(works_of(t, j), 0)), spare) if spare < 999 else 0
 
 		if seat > 0:
@@ -373,6 +381,11 @@ static func pick_crews(town, t: Dictionary) -> void:
 		if saw_seat > 0 and works_of(t, j) == "sawmill":
 			spare += saw_seat
 			saw_seat = 0
+
+		if hall_seat > 0 and j == hall_lot[0]:
+			spare += hall_seat   # its held seat back: taken first below (the first crew keeps 1 hand)
+			budget += hall_seat
+			hall_seat = 0
 
 		var lot_size: int = int(bc.get("lot_crew_after_saw", bc.get("lot_crew", 4))) if saw_up else int(bc.get("lot_crew", 4))
 		var size: int = lot_size if str(j.get("kind", "")) in ["lot", "yard"] else (int(bc.get("hall_build_crew", 6)) if works_of(t, j) == "town_hall" else int(bc.get("crew", 2)))   # the hall's sites: 561 in 10 days at ~11 a hand-day (Lane A d23e9ba4 d12-d13: 44 sites with 2 hands) wants 6 hands
