@@ -664,6 +664,11 @@ func _w1(town, fam) -> void:
 	var need: int = preload("res://src/stream/town_winter_save.gd").need(town, t, rec)
 	fam.pay_day(t)
 	check(need > 700 and int(t["homes"]["house_1"]["owed"]) == 600 and int(rec["purse"]) == 700, "W1: Hal holds 700 for a 600 payoff but needs %d for the winter: no early payoff" % need)
+	var need_after: int = need - mini(91 * 3, 600)   # with the house paid off, no mortgage in the need
+	clock += DAY
+	rec["purse"] = need_after + 599
+	fam.pay_day(t)
+	check(int(t["homes"]["house_1"]["owed"]) == 600, "W1: a payoff that would leave him 1 copper under his need after it (%d): no payoff" % need_after)
 	clock += DAY
 	rec["purse"] = need + 600
 	fam.pay_day(t)

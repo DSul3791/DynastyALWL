@@ -21,6 +21,8 @@ extends RefCounted
 # - Logs kept: while the houses still want logs (keep_logs), Tom's daily log sale leaves the hardwood piles alone (sale_order; hook by patch).
 # shortcut: the town builds no chopping block or sawbuck (placed items, not blueprints the town builds): he cuts at the house.
 # shortcut: the woodpile is data, as the pantry; the saw and axe do not wear for it.
+# shortcut: guards, the innkeeper and the temple keeper plan before TownHomeFood.plan (ServerTown off-shift steps), so they never fetch wood
+#   or tend the fire; a house of only such adults stays cold (review e80c4c15).
 # Numbers in town.json "home_wood" are the thread's picks; on false (the default) turns it off.
 
 const TownTrades := preload("res://src/stream/town_trades.gd")
@@ -72,6 +74,15 @@ static func _seller(town, npc: Dictionary) -> Array:
 	return []
 
 
+# True when some trader sells a `cls` tool he can pay for (no walk for nothing; review e80c4c15).
+static func _can_buy(town, t: Dictionary, rec: Dictionary, cls: String) -> bool:
+	if town.trade == null:
+		return false
+
+	var money: int = _home_food()._money(town, t, rec)
+	return (town.trade.town_tool_offers(cls) as Array).any(func(o): return int(o[2]) <= money)
+
+
 # At the stall: the cheapest `cls` tool for sale he can pay for (purse, then account: the funds pay that part in coin). True when bought.
 static func _buy_tool(town, t: Dictionary, rec: Dictionary, cls: String) -> bool:
 	if town.trade == null:
@@ -79,7 +90,7 @@ static func _buy_tool(town, t: Dictionary, rec: Dictionary, cls: String) -> bool
 
 	var offers: Array = town.trade.town_tool_offers(cls)
 	offers.sort_custom(func(a, b): return int(a[2]) < int(b[2]))
-	var money: int = maxi(int(rec.get("purse", 0)), 0) + mini(maxi(int(rec.get("account_copper", 0)), 0), maxi(int(t.get("funds_copper", 0)) - town._buy_reserve(t), 0))
+	var money: int = _home_food()._money(town, t, rec)
 
 	for offer in offers:
 		if int(offer[2]) > money or not bool(town.trade.town_buy(str(offer[0]), str(offer[1]), int(offer[2]))):
@@ -98,7 +109,7 @@ static func _buy_tool(town, t: Dictionary, rec: Dictionary, cls: String) -> bool
 		var tools: Array = rec.get("tools", [])
 		tools.append({"id": str(offer[1]), "class": cls, "uses": float(offer[3])})
 		rec["tools"] = tools
-		town._log(t, "%s bought a %s from %s for his woodpile, %d copper" % [str(rec.get("name", "")), str(offer[1]), str(offer[0]).capitalize(), int(offer[2])])
+		town._log(t, "%s bought a %s from %s for the woodpile, %d copper" % [str(rec.get("name", "")), str(offer[1]), str(offer[0]).capitalize(), int(offer[2])])
 		return true
 
 	return false
@@ -147,8 +158,10 @@ static func keep_logs(town, t: Dictionary) -> int:
 	var gives: int = maxi(int(_c(town).get("gives", 24)), 1)
 	var n: int = 0
 
+	var winter: bool = TownFood.season(town, t) == "winter"
+
 	for w in t.get("homes", {}):
-		if str(t.get(str(w), {}).get("state", "")) == "built":
+		if str(t.get(str(w), {}).get("state", "")) == "built" and not (winter and wood(t, str(w)) > 0):   # in winter only an empty woodpile sends a trip
 			n += ceili(float(maxi(need(town, t) - wood(t, str(w)), 0)) / float(gives))
 
 	return n
@@ -241,8 +254,8 @@ static func _trip(town, t: Dictionary, rec: Dictionary, npc: Dictionary, w: Stri
 		if cls != "":
 			var sel: Array = _seller(town, npc)
 
-			if sel.is_empty():
-				return {}   # no stall in reach: another adult of the house may still go
+			if sel.is_empty() or not _can_buy(town, t, rec, cls):
+				return {}   # no stall in reach, none for sale or no coin for one: no walk; another adult of the house may still go
 
 			hh["wood_day"] = day
 			rec["wood_trip"] = {"state": "tool", "day": day, "cls": cls, "seller": str(sel[0]), "from": now}
@@ -335,7 +348,7 @@ static func _trip(town, t: Dictionary, rec: Dictionary, npc: Dictionary, w: Stri
 
 	add(town, t, w, int(_c(town).get("gives", 24)))
 	rec.erase("wood_trip")
-	town._log(t, "%s cut a log into firewood for his house (woodpile %d)" % [str(rec.get("name", "")), wood(t, w)])
+	town._log(t, "%s cut a log into firewood for the house (woodpile %d)" % [str(rec.get("name", "")), wood(t, w)])
 	return {}
 
 

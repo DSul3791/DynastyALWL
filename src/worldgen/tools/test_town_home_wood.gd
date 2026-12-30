@@ -1,8 +1,9 @@
 extends SceneTree
 
-# Home firewood W2 (src/stream/town_home_wood.gd; plan /mnt/project-files/design/WINTER_SAVINGS_PLAN.md 3.3): the woodpile need, the log
-# trip on a day off (yard log at R, split at home into 12 firewood), one trip a day, no axe no trip, winter trips only when empty, the
-# winter evening fire from the woodpile, a cold house, the notice lines, Tom's log keep, home cooking burns the woodpile first.
+# Home firewood W2 (src/stream/town_home_wood.gd; plan /mnt/project-files/design/WINTER_SAVINGS_PLAN.md 3.3): the woodpile need, the tool
+# trip (a saw or axe he lacks, bought at a stall), the log trip on a day off (a hardwood yard log at R, sawn and split at home into 24
+# firewood), one trip a day, the walk limit, winter trips only when empty, the winter evening fire from the woodpile, a cold house, the
+# notice lines, Tom's log sale order and keep, home cooking burns the woodpile first.
 # Real town.json (food, home_food) with a home_wood block set here; a fake town.
 #   godot --headless --path . --script res://src/worldgen/tools/test_town_home_wood.gd
 
@@ -234,7 +235,18 @@ func _init() -> void:
 	tools_rec["purse"] = 5
 	HW.plan(town, t, tools_rec, npc, "house_1")   # starts the tool trip (he stands at the stall already)
 	HW.plan(town, t, tools_rec, npc, "house_1")   # at the stall
-	check(town.trade.sold.is_empty() and (tools_rec["tools"] as Array).is_empty() and int(tools_rec["purse"]) == 5 and not tools_rec.has("wood_trip"), "a saw he cannot pay for: none bought, the trip ends")
+	check(town.trade.sold.is_empty() and (tools_rec["tools"] as Array).is_empty() and int(tools_rec["purse"]) == 5 and not tools_rec.has("wood_trip") and not t["homes"]["house_1"].has("wood_day"),
+		"a saw he cannot pay for: no walk, nothing bought, the day left for another adult")
+	tools_rec["account_copper"] = 200
+	t["funds_copper"] = 1000
+	HW.plan(town, t, tools_rec, npc, "house_1")
+	HW.plan(town, t, tools_rec, npc, "house_1")
+	check(int(tools_rec["purse"]) == 0 and int(tools_rec["account_copper"]) == 115 and int(tools_rec["account_out"]) == 85 and int(t["funds_copper"]) == 915 and town.books.back()[4] == -85,
+		"5 in the purse and 200 on the account: the 90 saw takes the 5, then 85 off the account (the funds pay that part in coin, booked)")
+	tools_rec["account_copper"] = 0
+	tools_rec["purse"] = 50
+	tools_rec["tools"] = []
+	t["funds_copper"] = 1000
 	t["homes"]["house_1"].erase("wood_day")
 	town.staff["w1"] = rec
 	town.tools = {"saw": 1, "axe": 1}
@@ -278,6 +290,13 @@ func _init() -> void:
 	HW.plan(town, t, rec, npc, "house_1")
 	town.clock += 2.5 * 3600.0
 	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and not rec.has("wood_trip") and HW.wood(t, "house_1") == at_go, "a walk over walk_h (2 game h) to the pile: the trip ends, nothing bought")
+	town.clock += DAY - 2.5 * 3600.0
+	npc["pos"] = Vector3.ZERO
+	HW.plan(town, t, rec, npc, "house_1")
+	npc["pos"] = Vector3(40.0, 0.0, 21.0)
+	HW.plan(town, t, rec, npc, "house_1")
+	town.clock += 2.5 * 3600.0
+	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and not rec.has("wood_trip") and HW.wood(t, "house_1") == at_go + 24, "the log bought but home out of reach for walk_h: the trip ends, the log is still cut")
 	town.clock += DAY - 2.5 * 3600.0
 	npc["pos"] = Vector3.ZERO
 	HW.plan(town, t, rec, npc, "house_1")
@@ -350,8 +369,9 @@ func _init() -> void:
 	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and int(t["homes"]["house_1"]["fire_day"]) == town._day(town.clock) and town.items.lit_puts == 1, "no Fireplace built: nothing to light, no walk, tried once today")
 	town.items.fire_at = Vector3(-1.35, 0.0, -2.0)
 
-	# A winter day trip only when the woodpile is empty.
+	# A winter day trip only when the woodpile is empty; Tom keeps logs only for empty woodpiles.
 	town.clock = 210.0 * DAY + 10.0 * 3600.0
+	check(HW.keep_logs(town, t) == 0 and HW.sale_order(town, t) == ["90", "100"], "winter with firewood left: no logs kept, the full sale order")
 	check(HW.plan(town, t, rec, npc, "house_1").is_empty(), "winter with firewood left: no trip (less than the need is fine)")
 	t["homes"]["house_1"]["wood"] = 0
 	town.clock = 212.0 * DAY + 10.0 * 3600.0
