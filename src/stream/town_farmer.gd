@@ -56,6 +56,9 @@ static func _farm_tick(town, t: Dictionary) -> void:
 
 	if town._has_role(t, "farmer"):
 		_farmstead_tick(town, t, fc)
+
+		for fk in range(1, mini(farms.size(), town._role_count(t, "farmer"))):
+			_farmstead_more(town, t, fc, fk)   # a later farm's farmhouse and root cellar (gap after F8b-2)
 		TownFarmMore.tick(town, t)   # one more field when the town's eaters want it (food plan F8b-1)
 
 	for k in farms.size():   # a bee errand he never reached in a day (a hive across water): dropped, so the field is worked again
@@ -780,12 +783,12 @@ static func _farmstead_tick(town, t: Dictionary, fc: Dictionary) -> void:
 
 
 # Each farmstead building that stands puts its goods' W onto the farmer's lease (once); then his winter store into the root cellar.
-static func _farmstead_lease(town, t: Dictionary, sc: Dictionary) -> void:
-	var f: Dictionary = t["farms"][0]
+static func _farmstead_lease(town, t: Dictionary, sc: Dictionary, fk: int = 0) -> void:
+	var f: Dictionary = t["farms"][fk]
 	var leased: Array = f.get("leased", [])
-	var rec: Dictionary = TownFarmMore.farmer_of(town, t, 0)   # the first farmer hired (F8b-2: never the second farmer)
+	var rec: Dictionary = TownFarmMore.farmer_of(town, t, fk)   # farm fk's farmer (hire order)
 
-	for w in ["farmhouse", "barn", "farm_fence", "root_cellar"]:
+	for w in (["farmhouse", "barn", "farm_fence", "root_cellar"] if fk == 0 else ["farmhouse" + sfx_of(fk), "root_cellar" + sfx_of(fk)]):
 		if leased.has(w) or not (t.get("works", []) as Array).has(w) or rec.is_empty():
 			continue
 
@@ -805,7 +808,7 @@ static func _farmstead_lease(town, t: Dictionary, sc: Dictionary) -> void:
 		town._dirty = true
 		town._log(t, "%s stands; its %d copper of goods go onto %s's lease (now %d copper, %d left)" % [str(town.cfg.get("works", {}).get(w, {}).get("name", sc.get("names", {}).get(w, w))), add, str(rec.get("name", "the farmer")), int(ex["lease_price"]), int(ex["lease_left"])])
 
-	_cellar_store(town, t)
+	_cellar_store(town, t, fk)
 
 
 # Spots for the farmhouse or the barn (works.farmhouse / works.barn farm_off_m: [along, across] from the field's middle in the field's own axes; the plan's middle
@@ -816,7 +819,12 @@ static func _farm_house_spots(_town, t: Dictionary, wc: Dictionary, mids: Array,
 	if farms.is_empty():
 		return
 
-	var r: Dictionary = farms[0]["rect"]
+	var fk: int = int(wc.get("farm_k", 0))   # works farmhouse_2: the second farm's (gap after F8b-2)
+
+	if fk >= farms.size():
+		return
+
+	var r: Dictionary = farms[fk]["rect"]
 	var dir: Vector2 = Vector2.from_angle(float(r["dir"]))
 	var c: Vector2 = Vector2(float(r["x"]), float(r["z"]))
 
@@ -916,49 +924,53 @@ static func _near_road_d(_town, t: Dictionary, p: Vector2) -> float:
 
 
 # The root cellar (cellar_bp) cellar_m beside the farmhouse, on its side away from the field; one site, built as any town works.
-static func _lay_root_cellar(town, t: Dictionary, sc: Dictionary) -> void:
-	if town._day(town._now()) < int(t.get("cellar_day", 0)):
+static func _lay_root_cellar(town, t: Dictionary, sc: Dictionary, fk: int = 0) -> void:
+	var sfx: String = sfx_of(fk)   # farm fk's keys: "" for the first farm, "_2" for the second
+
+	if town._day(town._now()) < int(t.get("cellar_day" + sfx, 0)):
 		return
 
-	var lot: Dictionary = town._lot_rect(t, "farmhouse")
-	var home: Vector2 = Vector2(float(lot["x"]), float(lot["z"])) if not lot.is_empty() else Vector2(float(t["farmhouse"]["home"][0]), float(t["farmhouse"]["home"][1]))
-	var r: Dictionary = t["farms"][0]["rect"]
+	var lot: Dictionary = town._lot_rect(t, "farmhouse" + sfx)
+	var home: Vector2 = Vector2(float(lot["x"]), float(lot["z"])) if not lot.is_empty() else Vector2(float(t["farmhouse" + sfx]["home"][0]), float(t["farmhouse" + sfx]["home"][1]))
+	var r: Dictionary = t["farms"][fk]["rect"]
 	var away: Vector2 = (home - Vector2(float(r["x"]), float(r["z"]))).normalized()
-	var k: int = int(t.get("cellar_try", 0))
+	var k: int = int(t.get("cellar_try" + sfx, 0))
 	var a: float = [0.0, 90.0, -90.0][k % 3]   # behind the house or to a side, never toward the field
 	var at: Vector2 = home + away.rotated(deg_to_rad(a)) * float(sc.get("cellar_m", 14.0))
 	var got: Dictionary = town.items.crew_place_site(str(sc.get("cellar_bp", "root_cellar")), town._v3(at), 0, str(t["id"]))   # one try a tick (about 10 ms, Lane A #2716)
 
 	if got.has("id"):
-		t["root_cellar"] = {"state": "build", "id": int(got["id"]), "home": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)], "at": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)]}
-		t["jobs"].append({"id": "%s_root_cellar_build" % t["id"], "kind": "build", "works": "root_cellar", "name": "the farm's root cellar", "site": int(got["id"]),
-			"at": t["root_cellar"]["at"], "prio": int(sc.get("prio", 495)), "after": [], "stock": {}, "spare": {}})
+		t["root_cellar" + sfx] = {"state": "build", "id": int(got["id"]), "home": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)], "at": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)]}
+		t["jobs"].append({"id": "%s_root_cellar%s_build" % [t["id"], sfx], "kind": "build", "works": "root_cellar" + sfx, "name": "the farm's root cellar" if fk == 0 else "farm %d's root cellar" % (fk + 1), "site": int(got["id"]),
+			"at": t["root_cellar" + sfx]["at"], "prio": int(sc.get("prio", 495)), "after": [], "stock": {}, "spare": {}})
 		town._order_ready(t["jobs"].back())
 		town._dirty = true
 		town._log(t, "Pax: the root cellar by the farmhouse; the workers build it")
 		return
 
-	t["cellar_try"] = k + 1
+	t["cellar_try" + sfx] = k + 1
 
 	if (k + 1) % 3 == 0:
-		t["cellar_day"] = town._day(town._now()) + 1   # all spots refused: look again tomorrow
+		t["cellar_day" + sfx] = town._day(town._now()) + 1   # all spots refused: look again tomorrow
 		town._dirty = true
 
 
 # The farmer's winter store (job.own, T3b) into the root cellar once it stands, up to his winter keep in kcal (TownFood.winter_kcal). In
 # spring and summer (no keep) the cellar's food goes back into job.own, offered again at his next sale.
-static func _cellar_store(town, t: Dictionary) -> void:
-	if not (t.get("works", []) as Array).has("root_cellar"):
+static func _cellar_store(town, t: Dictionary, fk: int = 0) -> void:
+	var cellar: String = "root_cellar" + sfx_of(fk)
+
+	if not (t.get("works", []) as Array).has(cellar):
 		return
 
-	var job: Dictionary = _farm_job(town, t, 0)
-	var left: int = TownFood.winter_kcal(town, t, _farm_holder(town, job)) - _cellar_kcal(town, t)
+	var job: Dictionary = _farm_job(town, t, fk)
+	var left: int = TownFood.winter_kcal(town, t, _farm_holder(town, job)) - _cellar_kcal(town, t, fk)
 
 	if TownFood.winter_kcal(town, t, _farm_holder(town, job)) <= 0 and not job.is_empty():   # spring and summer: last winter's store back to his sale (food plan F1)
 		var own: Dictionary = job.get("own", {})
 
 		for item in TownFood.foods(town):
-			var got: int = town.items.crew_store_take(int(t["root_cellar"]["id"]), item, _cellar_count(town, t, item)) if _cellar_count(town, t, item) > 0 else 0
+			var got: int = town.items.crew_store_take(int(t[cellar]["id"]), item, _cellar_count(town, t, item, fk)) if _cellar_count(town, t, item, fk) > 0 else 0
 
 			if got > 0:
 				own[item] = int(own.get(item, 0)) + got
@@ -969,7 +981,7 @@ static func _cellar_store(town, t: Dictionary) -> void:
 	for item in (job.get("own", {}) as Dictionary).keys():   # his winter store only: a kept surplus stays in job.own and is offered again (review 3153 #3)
 		var k: int = TownFood.kcal_of(town, str(item)) if TownFood.keeps(town, str(item)) else 0   # only a food that keeps (radish, lettuce stay in job.own)
 		var room: int = clampi(ceili(float(left) / float(k)), 0, int(job["own"][item])) if k > 0 else 0
-		var put: int = town.items.crew_store_add(int(t["root_cellar"]["id"]), str(item), room) if room > 0 else 0
+		var put: int = town.items.crew_store_add(int(t[cellar]["id"]), str(item), room) if room > 0 else 0
 		left -= put * k
 		job["own"][item] = int(job["own"][item]) - put
 
@@ -978,27 +990,58 @@ static func _cellar_store(town, t: Dictionary) -> void:
 
 
 # Kcal of the larder foods in the farm's root cellar now (0 before it stands).
-static func _cellar_kcal(town, t: Dictionary) -> int:
+static func _cellar_kcal(town, t: Dictionary, fk: int = 0) -> int:
 	var n: int = 0
 
 	for item in TownFood.foods(town):
-		n += _cellar_count(town, t, item) * TownFood.kcal_of(town, item)
+		n += _cellar_count(town, t, item, fk) * TownFood.kcal_of(town, item)
 
 	return n
 
 
-# The root cellar's kcal for a farm order: only the first farm has the farmstead (F8b-2 shortcut: the second farm has no farmhouse,
-# fence, cellar or barn; its farmer keeps his winter store in job.own).
+# The root cellar's kcal for a farm order: its own farm's cellar (root_cellar, root_cellar_2).
 static func _cellar_of(town, t: Dictionary, job: Dictionary) -> int:
-	return _cellar_kcal(town, t) if int(job.get("farm", 0)) == 0 else 0
+	return _cellar_kcal(town, t, int(job.get("farm", 0)))
 
 
 # How many of item are in the farm's root cellar now (0 before it stands).
-static func _cellar_count(town, t: Dictionary, item: String) -> int:
-	if not (t.get("works", []) as Array).has("root_cellar") or not t.has("root_cellar"):
+static func _cellar_count(town, t: Dictionary, item: String, fk: int = 0) -> int:
+	var cellar: String = "root_cellar" + sfx_of(fk)
+
+	if not (t.get("works", []) as Array).has(cellar) or not t.has(cellar):
 		return 0
 
-	return maxi(town.items.crew_store_count(int(t["root_cellar"]["id"]), item), 0)
+	return maxi(town.items.crew_store_count(int(t[cellar]["id"]), item), 0)
+
+
+# Farm fk's farmstead keys: "" for the first farm (farmhouse, root_cellar), "_2" for the second (farmhouse_2, root_cellar_2).
+static func sfx_of(fk: int) -> String:
+	return "" if fk == 0 else "_%d" % (fk + 1)
+
+
+# A later farm's farmstead (gap after F8b-2; coordinator 30 Dec 2026): once its farmer is hired, Pax places its farmhouse (works
+# farmhouse_<k+1>, beside its field) and then its root cellar by the house, as the first farm's. Their W goes onto that farmer's lease;
+# his winter store goes into his own cellar. shortcut: no fence or barn for a later farm.
+static func _farmstead_more(town, t: Dictionary, fc: Dictionary, fk: int) -> void:
+	var sc: Dictionary = fc.get("farmstead", {})
+	var house: String = "farmhouse" + sfx_of(fk)
+	var cellar: String = "root_cellar" + sfx_of(fk)
+
+	if sc.is_empty() or not town.cfg.get("works", {}).has(house) or not t.has("centre"):
+		return
+
+	_farmstead_lease(town, t, sc, fk)
+
+	if not t.has(house):
+		t[house] = {"state": "site"}
+		town._dirty = true
+
+	if str(t[house].get("state", "")) in ["site", "placing"] and town._day(town._now()) >= int(t[house].get("retry_day", 0)):
+		town._place_plan(t, house)
+		return
+
+	if (t.get("works", []) as Array).has(house) and (not t.has(cellar) or str(t[cellar].get("state", "")) == "site"):
+		_lay_root_cellar(town, t, sc, fk)   # a site taken down comes back as {"state": "site"} (ServerTown: only root_cellar is erased)
 
 
 # The farmer's tool classes that are not broken (a harvest without its tool gives half, as for a player).

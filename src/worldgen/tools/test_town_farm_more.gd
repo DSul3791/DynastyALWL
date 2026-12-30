@@ -25,6 +25,12 @@ class FakeItems:
 	func crew_till_block(_c: Vector2, _y: float, _turn: int, _town: String) -> int:
 		return 0
 
+	func crew_place_site(_bp: String, _at: Vector3, _turn: int, _town: String) -> Dictionary:
+		return {"id": 77}
+
+	func crew_store_count(id: int, item: String) -> int:
+		return 40 if id == 77 and item == "turnip" else 0
+
 	func town_item_number(item: String) -> int:
 		return {"turnip_seeds": 7, "turnip": 8}.get(item, 0)
 
@@ -74,6 +80,21 @@ class FakeTown:
 
 	func _role_count(t: Dictionary, role: String) -> int:
 		return (t["staff"] as Array).filter(func(id): return str(staff.get(str(id), {}).get("role", "")) == role).size()
+
+	var placed: Array = []
+
+	func _place_plan(_t: Dictionary, w: String) -> bool:
+		placed.append(w)
+		return true
+
+	func _order_ready(_job: Dictionary) -> void:
+		pass
+
+	func _larder_foods() -> Array:
+		return ["turnip", "flatbread"]
+
+	func _v3(p: Vector2) -> Vector3:
+		return Vector3(p.x, 0.0, p.y)
 
 	func _has_role(t: Dictionary, role: String) -> bool:
 		return _role_count(t, role) > 0
@@ -153,6 +174,9 @@ func _init() -> void:
 	town.staff["f2"] = {"id": "f2", "role": "farmer", "ledger_extra": {"lease_price": 400, "lease_paid": 0, "lease_left": 400}}
 	t["staff"].append("f2")
 	More.tick(town, t)
+	check(not t["farms"][1].has("more"), "its farmhouse has no lot yet: it takes its spot beside the field first")
+	t["jobs"].append({"id": "tt_farmhouse_2_lot0", "kind": "lot", "state": "open", "rect": {"x": 400.0, "z": 60.0, "dir": 0.0, "half_l": 6.0, "half_w": 4.0}})
+	More.tick(town, t)
 	var f1: Dictionary = t["farms"][1]
 	check((f1.get("more", []) as Array).size() == 1 and str(t["jobs"].back()["id"]) == "tt_farm_lot200" and int(town.staff["f2"]["ledger_extra"]["lease_left"]) == 600
 		and int(town.staff["f"]["ledger_extra"]["lease_left"]) == 500, "its farmer hired: field 2 of the second farm (lot tt_farm_lot200), its land onto his lease, not the first farmer's (%s)" % str(f1.get("more", [])))
@@ -168,5 +192,25 @@ func _init() -> void:
 	check(TownFarmer.other_farm(town, t, town.staff["f"], farm1) and (farm1["workers"] as Array).is_empty(), "the first farmer does not work the second farm: he puts it down")
 	check(not TownFarmer.other_farm(town, t, town.staff["f2"], farm1) and not TownFarmer.other_farm(town, t, town.staff["f"], {"kind": "farm", "farm": 0, "workers": []}),
 		"each farmer takes his own farm (hire order)")
+
+	# The second farm's farmhouse and root cellar (gap after F8b-2).
+	check(TownFarmer.sfx_of(0) == "" and TownFarmer.sfx_of(1) == "_2", "farm keys: farmhouse / root_cellar, then farmhouse_2 / root_cellar_2")
+	var mids: Array = []
+	var yaws: Array = []
+	TownFarmer._farm_house_spots(town, t, town.cfg["works"]["farmhouse_2"], mids, yaws)
+	check(mids.size() == 4 and (mids[0] as Vector2).is_equal_approx(Vector2(422.0, 0.0)), "farmhouse_2's spots are beside the second farm's field (%s)" % str(mids))
+	t["centre"] = {}
+	t["works"] = []
+	TownFarmer._farmstead_more(town, t, town.cfg["farm"], 1)
+	check(str(t.get("farmhouse_2", {}).get("state", "")) == "site" and town.placed == ["farmhouse_2"], "its farmer hired: Pax places the second farmhouse")
+	t["works"] = ["farmhouse_2"]
+	t["farmhouse_2"] = {"state": "built", "home": [430.0, 0.0]}
+	t["jobs"].append({"id": "tt_farmhouse_2_build", "kind": "build", "value_in": 150, "state": "done"})
+	TownFarmer._farmstead_more(town, t, town.cfg["farm"], 1)
+	check(int(t.get("root_cellar_2", {}).get("id", 0)) == 77 and str(t["jobs"].back()["id"]) == "tt_root_cellar_2_build" and str(t["jobs"].back()["works"]) == "root_cellar_2",
+		"the farmhouse stands: its root cellar is laid by it (%s)" % str(t["jobs"].back()))
+	check(int(town.staff["f2"]["ledger_extra"]["lease_left"]) == 750 and int(town.staff["f"]["ledger_extra"]["lease_left"]) == 500, "the farmhouse's 150 copper go onto the second farmer's lease, not the first's")
+	t["works"].append("root_cellar_2")
+	check(TownFarmer._cellar_of(town, t, {"farm": 1}) == 40 * 55 and TownFarmer._cellar_of(town, t, {"farm": 0}) == 0, "each farm counts its own root cellar")
 	print("test_town_farm_more: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
