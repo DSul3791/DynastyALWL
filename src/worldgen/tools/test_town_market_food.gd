@@ -9,6 +9,7 @@ extends SceneTree
 
 const M := preload("res://src/stream/town_market_food.gd")
 const DAY := 86400.0
+const TownFood := preload("res://src/stream/town_food.gd")
 
 var failures: int = 0
 
@@ -190,14 +191,18 @@ func _init() -> void:
 	job["own"] = {"lettuce": 3}
 	check(not M.farm_busy(town, t, job, rec, 0) and not job.has("market"), "goods worth under min_w (3 copper): he stays at his field")
 	town.items.season = "winter"   # F8c-1: his winter market stock goes to the stall; what he sells there is next autumn's stock
-	job["own"] = {"turnip": 100}
+	t["people"] = {"p1": {}, "p2": {}, "p3": {}, "p4": {}, "p5": {}}   # a stock of 109,200 kcal: kept back at the market, nothing would sell
+	job["own"] = {"turnip": 100, "carrot": 10}
 	town.items.stores[50] = {}
 	town.clock = 105.0 * DAY + 7.5 * 3600.0
 	check(M.farm_busy(town, t, job, rec, 300000) and int(town.items.stores[50].get("turnip", 0)) == 100, "winter: his root cellar holds the household's winter (218,400 kcal); the 100 turnips of stock go to the stall")
 	town.items.stores[50]["turnip"] = 60
+	town.items.stores[50]["carrot"] = 0
 	town.clock = 105.0 * DAY + 13.1 * 3600.0
 	M.farm_busy(town, t, job, rec, 300000)
-	check(int(rec.get("ledger_extra", {}).get("winter_sold", {}).get("0", 0)) == 2200, "at close his winter sales are counted: 40 turnips, 2,200 kcal, year 0 (%s)" % str(rec.get("ledger_extra", {})))
+	var ck: int = 10 * TownFood.kcal_of(town, "carrot")
+	check(int(rec.get("ledger_extra", {}).get("winter_sold", {}).get("0", 0)) == 2200 + ck, "at close his winter sales are counted: 40 turnips (2,200 kcal) and the 10 carrots sold out (%d kcal), year 0 (%s)" % [ck, str(rec.get("ledger_extra", {}))])
+	t.erase("people")
 	town.items.season = "summer"
 	_test_inn(cfg)
 	_test_own(cfg)

@@ -291,11 +291,10 @@ static func household_rations(town, t: Dictionary, rec: Dictionary) -> int:
 # The kcal the farmer keeps for his household's winter (food.winter_days of its rations), in the town's food.keep_seasons (autumn and
 # winter: plan 3.7 sets it aside from the first day of autumn). In spring and summer 0, so last winter's store goes back to the sale.
 static func winter_kcal(town, t: Dictionary, rec: Dictionary) -> int:
-	if town.items != null and town.items.has_method("_season_of"):
-		var season: String = str(town.items._season_of(Vector3(float(t.get("x", 0.0)), 0.0, float(t.get("z", 0.0)))))   # the town's own season
+	var s: String = season(town, t)   # the town's own season
 
-		if not (_c(town).get("keep_seasons", ["autumn", "winter"]) as Array).has(season):
-			return 0
+	if s != "" and not (_c(town).get("keep_seasons", ["autumn", "winter"]) as Array).has(s):
+		return 0
 
 	return household_rations(town, t, rec) * ration_kcal(town) * int(_c(town).get("winter_days", 91))
 
@@ -313,7 +312,7 @@ static func year(town) -> int:
 
 
 # The farmer's winter market stock in kcal (food plan 3.7 part 3, F8c-1), in food.keep_seasons: last winter's market sales
-# (rec.ledger_extra.winter_sold[year - 1], TownMarketFood.close); none yet (his first winter): food.stock_rations a day for each
+# (rec.ledger_extra.winter_sold[year - 1], TownMarketFood.close); none (his first winter, or a winter with no stall sales): food.stock_rations a day for each
 # food.stock_eaters of the town's people (staff and townsfolk) for winter_days. Out of the keep seasons 0.
 # shortcut: the year is the town's day over year_days (the town's latitude shifts its seasons, not its year).
 static func stock_kcal(town, t: Dictionary, rec: Dictionary) -> int:

@@ -1013,9 +1013,13 @@ static func _farm_seed(town, job: Dictionary, f: Dictionary, i: int, empty: bool
 # the rest goes in the pack for the yard.
 static func _farm_keep(town, t: Dictionary, job: Dictionary, item: String, n: int) -> void:
 	var per: int = int(town.items.crew_sow_count(item))
-	var farms: Array = t.get("farms", [])
-	var fields: int = TownFarmMore.rects(town, t, farms[int(job.get("farm", 0))]).size() if int(job.get("farm", 0)) < farms.size() else 1   # seed for a sowing of every field (F8c-1)
-	var keep: int = maxi(per * int(town.cfg.get("farm", {}).get("keep_cells", 200)) * fields - int(job["stock"].get(item, 0)), 0) if per > 0 else 0
+	var keep: int = 0
+
+	if per > 0:
+		var farms: Array = t.get("farms", [])
+		var fields: int = TownFarmMore.rects(town, t, farms[int(job.get("farm", 0))]).size() if int(job.get("farm", 0)) < farms.size() else 1   # seed for a sowing of every field (F8c-1)
+		keep = maxi(per * int(town.cfg.get("farm", {}).get("keep_cells", 200)) * fields - int(job["stock"].get(item, 0)), 0)
+
 	var kept: int = mini(keep, n)
 
 	if kept > 0:

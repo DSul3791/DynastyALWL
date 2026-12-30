@@ -288,16 +288,17 @@ static func close(town, t: Dictionary, job: Dictionary, rec: Dictionary) -> void
 		TownTrades.purse_add(rec, till)
 
 	for item in m.get("stocked", {}):
-		var left: int = maxi(town.items.crew_store_count(id, str(item)), 0)
+		var held: int = town.items.crew_store_count(id, str(item))   # -1: the stall is gone
+		var left: int = maxi(held, 0)
 		var got: int = town.items.crew_store_take(id, str(item), left) if left > 0 else 0
 		var shelf: float = TownReserve.shelf_h(town, str(item))
 		data["prices"].erase(str(item))
 
+		if held >= 0 and not rec.is_empty() and TownFood.season(town, t) == "winter" and str(rec.get("role", "")) == "farmer":
+			sold += maxi(int(m["stocked"][item]) - got, 0) * TownFood.kcal_of(town, str(item))   # his winter market sales, sold out too: next autumn's stock (F8c-1)
+
 		if got <= 0:
 			continue
-
-		if not rec.is_empty() and TownFood.season(town, t) == "winter" and str(rec.get("role", "")) == "farmer":
-			sold += maxi(int(m["stocked"][item]) - got, 0) * TownFood.kcal_of(town, str(item))   # his winter market sales: next autumn's stock (F8c-1)
 
 		if not rec.is_empty() and ((shelf >= 0.0 and shelf <= float(_c(town).get("spoil_h", 72.0))) or not (_c(town).get("keep_unsold", ["farmer"]) as Array).has(str(rec.get("role", "")))):   # the hunter and the fisher keep no stock: all of it to the town
 			to_town += TownTrades.town_sell(town, t, rec, str(item), got)
