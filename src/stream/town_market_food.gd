@@ -22,7 +22,7 @@ extends RefCounted
 #   (sweep() closes a stall his plan left open: sick, on leave; only the farmer, market.keep_unsold, keeps stock). Other goods (hides, feathers) and all of it
 #   with no built stall: sold to the town on its terms (TownTrades.town_sell). The fisher buys his salt from the town at R (TownTrades.town_buy).
 # Shortcuts: Town stalls also show in server_stalls.item_offers, so a town buy could take from them at M; no town buy reads
-# farm food from offers now (ore, sleigh goods, weapons). No season factor on M yet (F8). At close the unsold goods go back to his store
+# farm food from offers now (ore, sleigh goods, weapons). No winter or season factor on M (R-NPC-TOWN-NO-HARD-PRICES). At close the unsold goods go back to his store
 # (job.own, a record, as the farm's own store) and the fresh food onto the yard's piles without a carry trip (R-NPC-SAME-RULES shortcut, as
 # the farmer's other store moves; a pack trip home is later work). Thread picks: the numbers.
 
