@@ -5111,9 +5111,9 @@ func _add_carts(t: Dictionary, logs: Array) -> void:
 
 # Pax lays the town's Log sleigh site in the yard (hauling.sleighs of them, one at a time); _build_step builds it, and t.sleighs counts it once it stands.
 func _make_sleigh(t: Dictionary) -> void:
-	var hc: Dictionary = cfg.get("hauling", {})
+	var wanted: int = preload("res://src/stream/town_sleigh_run.gd").want(self, t)   # hauling.sleighs, more when the roadside piles grow (logistics L3b)
 
-	if int(t.get("sleighs", 0)) >= int(hc.get("sleighs", 1)) or items == null or not t.has("yard"):
+	if int(t.get("sleighs", 0)) >= wanted or items == null or not t.has("yard"):
 		return
 
 	if int(t.get("sleigh_h", -1)) >= floori(_now() / 3600.0):
@@ -5164,7 +5164,7 @@ func _cart_step(t: Dictionary, job: Dictionary) -> bool:
 	if bool(job.get("deliver", false)):
 		return false
 
-	var cap: int = int(cfg.get("hauling", {}).get("load", 7))
+	var cap: int = preload("res://src/stream/town_sleigh_run.gd").cap(self, t, job)   # hauling.load; 12 on a donkey sleigh (logistics L3c)
 	var cargo: Dictionary = job.get("load", {})
 	var src: Dictionary = {}
 
@@ -8430,7 +8430,7 @@ func _claimable(t: Dictionary, job: Dictionary) -> bool:
 			return false
 
 		if _in_take and _board_memo.has("carts"):
-			return int(_board_memo["carts"]) < int(t.get("sleighs", 0)) - MillRun.sleighs_held(self, t)
+			return int(_board_memo["carts"]) < preload("res://src/stream/town_sleigh_run.gd").count(t) - MillRun.sleighs_held(self, t)
 
 		var out: int = 0
 
@@ -8441,7 +8441,7 @@ func _claimable(t: Dictionary, job: Dictionary) -> bool:
 		if _in_take:
 			_board_memo["carts"] = out
 
-		return out < int(t.get("sleighs", 0)) - MillRun.sleighs_held(self, t)   # the far mill's sawyer drags one (town_mill_run.gd)
+		return out < preload("res://src/stream/town_sleigh_run.gd").count(t) - MillRun.sleighs_held(self, t)   # the far mill's sawyer drags one (town_mill_run.gd); donkey sleighs too (L3c)
 
 	return true
 
@@ -9702,7 +9702,7 @@ func _take_order(rec: Dictionary) -> Dictionary:
 		elif help.is_empty() or (job["workers"] as Array).size() < (help["workers"] as Array).size():
 			help = job
 
-	var pick: Dictionary = free if not free.is_empty() else help
+	var pick: Dictionary = preload("res://src/stream/town_front_camp.gd").front_pick(self, t, rec, free if not free.is_empty() else help)   # a camp hand stays on his front (MOUNTAIN_RD_SPEED: the last pieces)
 
 	if pick.is_empty():
 		return {}
