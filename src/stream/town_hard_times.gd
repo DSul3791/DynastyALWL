@@ -48,6 +48,12 @@ static func level(town, t: Dictionary) -> String:
 	return "green"
 
 
+# Tom's answer to "How is the town's food?" (food plan 3.15; TownNotice choice, town_board effect "food"): the notice's food lines.
+static func tom_says(town, t: Dictionary) -> String:
+	var lines: Array = TownReserve.lines(town, t)
+	return "\n".join(lines) if not lines.is_empty() else "I have not counted the larder yet. Ask me again tomorrow."
+
+
 # The admin town report's food part (food plan 3.15): the level, the larder's kcal and days, the reserve's kcal and fill, the pantry's kcal.
 static func said(town, t: Dictionary) -> String:
 	if _c(town).is_empty():
