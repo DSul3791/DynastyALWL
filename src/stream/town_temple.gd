@@ -8,6 +8,7 @@ extends RefCounted
 # - Her talk (town_talk.json temple_keeper, dialogue effect {"temple": what}): "meal" serves a bowl (TownFood: food.bowl_kcal off the
 #   town's larder, eaten on the spot, no item; only while the larder holds its green level) once a game day per character
 #   (the temple pantry of goodwill gifts first, town_goodwill.gd);
+#   "food" takes up to a ration of his fresh food into the temple pantry (food plan F6b, _food_gift);
 #   "give" takes give_copper into the town funds and adds rep_a_gift with her (ServerItems.add_rep).
 # - "sick" answers "Is anyone sick?" with the healer's rounds list (town_healer.gd list_text).
 # The meal days and the gifts live in t.temple_book (t.temple is the works' build state, replaced as it is built).
@@ -140,6 +141,9 @@ func talk(peer: int, npc_id: String, what: String) -> String:
 		town._dirty = true
 		return "Sit, and eat this bowl. It costs nothing. Rest a while."
 
+	if what == "food":   # a player's food gift for the pantry (food plan F6b, 3.9)
+		return _food_gift(peer, npc_id, t, row, book, who)
+
 	if what == "give":
 		var copper: int = int(_wc().get("give_copper", 5))
 
@@ -165,3 +169,58 @@ func talk(peer: int, npc_id: String, what: String) -> String:
 		return "Thank you. It feeds the hungry and keeps the roof dry."
 
 	return "Be safe, be kind, be generous."
+
+
+# Up to one ration (TownFood.ration_kcal) of the freshest food in his pack, most kcal a stack first, into the temple pantry. Food under half
+# fresh is refused (rotten food too). A gift of a full ration raises his temple standing once a game day, as a coin gift. Shortcut: take_from
+# takes the item number from any of his stacks of it, not only the freshest one.
+func _food_gift(peer: int, npc_id: String, t: Dictionary, row: Dictionary, book: Dictionary, who: String) -> String:
+	var items = town.items
+	var inv = items.inventory_of(peer)
+
+	if inv == null:
+		return "Keep it, friend. A kind word is a gift too."
+
+	var ration: int = TownFood.ration_kcal(town)
+	var stacks: Array = []   # [item id, count, kcal each]
+
+	for i in inv.numbers.size():
+		var num: int = int(inv.numbers[i])
+		var id: String = str(items.table.id_of(num)) if num > 0 else ""
+		var k: int = TownFood.kcal_of(town, id) if id != "" else 0
+
+		if k > 0 and int(inv.counts[i]) > 0 and float(items.table.freshness(num, int(inv.wear[i]) if i < inv.wear.size() else 0)) >= float(_wc().get("gift_fresh", 0.5)):
+			stacks.append([id, int(inv.counts[i]), k])
+
+	if stacks.is_empty():
+		return "Thank you, friend, but the pantry takes only fresh food. Bring what you can spare another day."
+
+	stacks.sort_custom(func(a, b): return int(a[1]) * int(a[2]) > int(b[1]) * int(b[2]))
+	var got: int = 0
+	var said: Array = []
+
+	for st in stacks:
+		if got >= ration:
+			break
+
+		var n: int = mini(int(st[1]), ceili(float(ration - got) / float(st[2])))
+
+		if n > 0 and items.take_from(peer, str(st[0]), n):
+			TownGoodwill.pantry_add(town, t, str(st[0]), n)
+			got += n * int(st[2])
+			said.append("%d %s" % [n, str(items.table.name_of(items.table.number_of(str(st[0]))))])
+
+	if got <= 0:
+		return "Keep it, friend. A kind word is a gift too."
+
+	town._log(t, "a visitor gave %s to the temple pantry" % ", ".join(said))
+	town._dirty = true
+
+	if got >= ration and int(row.get("food_day", -1)) != town._day(town._now()):   # the temple's own standing: once a game day
+		row["food_day"] = town._day(town._now())
+		items.add_rep(peer, npc_id, int(_wc().get("rep_a_gift", 1)))
+		items.add_group_rep(peer, "temple:" + str(t["id"]), int(_wc().get("rep_a_gift", 1)))
+		book[who] = row
+		return "Thank you. %s will feed the hungry. The town will remember it." % ", ".join(said)
+
+	return "Thank you. %s will feed the hungry." % ", ".join(said)

@@ -29,7 +29,7 @@ class FakeItems:
 
 class FakeTown:
 	var cfg: Dictionary = {}
-	var items := FakeItems.new()
+	var items = FakeItems.new()   # untyped: the food gift test puts GiftItems here
 	var staff: Dictionary = {}
 	var clock: float = 100.0 * 86400.0
 	var logs: Array = []
@@ -146,5 +146,87 @@ func _init() -> void:
 	check(G.pantry_kcal(town, t) == 555 and int(town.yard.get("1", 0)) == 99,
 		"over 1 day of 1 bowl (600 kcal; 6,000 held): 99 of the oldest turnips go to the yard first (yard %s, pantry %s)" % [str(town.yard), str(t["temple_pantry"])])
 	check(int(town.yard.get("3", 0)) == 0 and int(t["temple_pantry"]["lots"][-1][1]) == 2, "the newer raw meat stays")
+	_test_food_gift(cfg)
 	print("test_town_goodwill: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
+
+
+class GiftTable:
+	const IDS := {1: "turnip", 3: "raw_meat", 7: "rabbit_hide", 9: "bread"}
+
+	func id_of(number: int) -> String:
+		return IDS.get(number, "")
+
+	func number_of(id: String) -> int:
+		for n in IDS:
+			if IDS[n] == id:
+				return n
+		return 0
+
+	func name_of(number: int) -> String:
+		return id_of(number).capitalize()
+
+	func freshness(number: int, age: int) -> float:
+		return 1.0 - float(age) / 100.0 if number != 7 else 1.0
+
+
+class GiftInv:
+	var numbers: PackedInt32Array = PackedInt32Array([1, 3, 7, 9])
+	var counts: PackedInt32Array = PackedInt32Array([30, 2, 1, 5])
+	var wear: PackedInt32Array = PackedInt32Array([0, 0, 0, 80])   # the bread is stale: 20% fresh
+
+
+class GiftItems:
+	@warning_ignore("unused_private_class_variable")
+	var _vitals_cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/vitals.json"))
+	var table := GiftTable.new()
+	var inv := GiftInv.new()
+	var rep: int = 0
+	var group_rep: int = 0
+
+	func town_item_number(item: String) -> int:
+		return table.number_of(item)
+
+	func inventory_of(_peer: int):
+		return inv
+
+	func take_from(_peer: int, id: String, count: int, _ready_only: bool = false) -> bool:
+		var n: int = table.number_of(id)
+
+		for i in inv.numbers.size():
+			if inv.numbers[i] == n and inv.counts[i] >= count:
+				inv.counts[i] -= count
+				return true
+
+		return false
+
+	func add_rep(_peer: int, _npc: String, n: int) -> void:
+		rep += n
+
+	func add_group_rep(_peer: int, _group: String, n: int) -> void:
+		group_rep += n
+
+
+# F6b: a player's food gift at the temple: up to one ration of his fresh food (most kcal a stack first) into the pantry; stale food refused;
+# a full ration raises his temple standing once a game day.
+func _test_food_gift(cfg: Dictionary) -> void:
+	var town := FakeTown.new()
+	town.cfg = cfg
+	var gi := GiftItems.new()
+	town.items = gi
+	var temple = preload("res://src/stream/town_temple.gd").new(town)
+	var t: Dictionary = {"id": "tt", "staff": [], "works": ["temple"]}
+	var row: Dictionary = {}
+	var book: Dictionary = {}
+	var ration: int = preload("res://src/stream/town_food.gd").ration_kcal(town)
+	var said: String = temple._food_gift(1, "tk", t, row, book, "p1")
+	var lots: Array = t.get("temple_pantry", {}).get("lots", [])
+	var kcal: int = G.pantry_kcal(town, t)
+	check(kcal >= ration and kcal < ration + 55 and str(lots[0][0]) == "turnip" and int(gi.inv.counts[3]) == 5 and int(gi.inv.counts[2]) == 1,
+		"up to one ration (%d kcal): the turnips first (the most kcal a stack), the stale bread and the hide stay (%s; %s)" % [ration, str(lots), said])
+	check(gi.group_rep == 1 and gi.rep == 1 and int(row.get("food_day", -1)) == 100, "a full ration: his temple standing rises once a game day")
+	temple._food_gift(1, "tk", t, row, book, "p1")
+	check(gi.group_rep == 1, "a second gift the same day: no more standing")
+	gi.inv.counts = PackedInt32Array([0, 0, 1, 5])
+	said = temple._food_gift(1, "tk", t, row, book, "p1")
+	check(said.contains("only fresh food") and int(gi.inv.counts[3]) == 5, "only stale bread and a hide: refused (%s)" % said)
