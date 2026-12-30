@@ -133,7 +133,22 @@ func _station_row(def: Dictionary) -> Array:
 
 		needs_input = needs_input and ore
 
-	_jobs_of[key] = [list, needs_input]
+	var checks: Array = []   # [job id, [[item number, count], ...], carbon, bellows] for _pick: the numbers looked up once, not each slow tick
+
+	for job_id in list:
+		var job: Dictionary = _job(str(job_id))
+
+		if job.is_empty():
+			continue
+
+		var needs: Array = []
+
+		for need in job.get("in", []):
+			needs.append([host.table.number_of(str(need[0])), int(need[1])])
+
+		checks.append([str(job_id), needs, int(job.get("carbon", 0)), bool(job.get("bellows", false))])
+
+	_jobs_of[key] = [list, needs_input, checks]
 	return _jobs_of[key]
 
 
@@ -397,11 +412,9 @@ func _pick(def: Dictionary, box, air: bool, current: String, held: Dictionary) -
 
 	var counts: Dictionary = _input_counts(def, box)   # the input counted once for the whole walk, not once a job (scan thread, 30 Dec 2026: coal in a large forge's input cost 0.71 ms a slow tick)
 
-	for job_id in row[0]:
-		var job: Dictionary = _job(str(job_id))
-
-		if not job.is_empty() and (air or not bool(job.get("bellows", false))) and _has_ore_in(counts, job, held):
-			return str(job_id)
+	for check in row[2]:
+		if (air or not bool(check[3])) and _has_ore_in(counts, check[1], int(check[2]), held):
+			return str(check[0])
 
 	return ""
 
@@ -425,18 +438,13 @@ func _input_counts(def: Dictionary, box) -> Dictionary:
 	return counts
 
 
-# _has_ore on counts made by _input_counts: the same answer.
-func _has_ore_in(counts: Dictionary, job: Dictionary, held: Dictionary) -> bool:
-	if job.is_empty():
-		return false
-
-	for need in job.get("in", []):
-		var number: int = host.table.number_of(str(need[0]))
-
-		if int(counts.get(number, 0)) - int(held.get(number, 0)) < int(need[1]):
+# _has_ore on counts made by _input_counts and a job's needs as [item number, count] rows: the same answer.
+func _has_ore_in(counts: Dictionary, needs: Array, carbon: int, held: Dictionary) -> bool:
+	for need in needs:
+		if int(counts.get(need[0], 0)) - int(held.get(need[0], 0)) < int(need[1]):
 			return false
 
-	return int(counts[-1]) - int(held.get(-1, 0)) >= int(job.get("carbon", 0))
+	return int(counts[-1]) - int(held.get(-1, 0)) >= carbon
 
 
 func _has_ore(def: Dictionary, box, job: Dictionary, held: Dictionary = {}) -> bool:

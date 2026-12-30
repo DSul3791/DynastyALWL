@@ -6,7 +6,7 @@ extends SceneTree
 #   2. _pick gives the same job as the old walk for an empty input, fuel only, coal in the input, each ore, and a piece of old gear;
 #   3. a cold, empty smelter's slow tick is far cheaper than the old job-list build alone (printed; fails only past a generous ceiling).
 #   4. the Improved smelter and the Large forge: the same pick with coal, ore and other lanes' holds; coal in the large forge's input is cheap
-#      (within COAL_BUDGET_MS and under 3/4 of the old pick timed in the same run).
+#      (a slow tick within COAL_BUDGET_MS; the pick under half the old pick timed in the same run).
 #   godot --headless --path . --script res://src/worldgen/tools/test_smelter_tick_cost.gd
 
 const ItemsScript := preload("res://src/stream/server_items.gd")
@@ -200,8 +200,15 @@ func _init() -> void:
 				old_pick(sm, bdef, bbox, false)
 
 			var coal_old: float = float(Time.get_ticks_usec() - u0) / 1000.0 / float(TICKS)
-			print("smelter_cost: cold large forge with coal in the input %.4f ms a slow tick; the old pick alone %.4f ms (%d jobs)" % [coal_ms, coal_old, sm._station_jobs(bdef).size()])
-			check(coal_ms <= COAL_BUDGET_MS and coal_ms < coal_old * 0.75, "a cold large forge with coal in its input: %.4f ms within %.2f ms and under 3/4 of the old pick (%.4f ms)" % [coal_ms, COAL_BUDGET_MS, coal_old])
+			u0 = Time.get_ticks_usec()
+
+			for _k in TICKS:
+				sm._pick(bdef, bbox, false, "", {})
+
+			var coal_pick: float = float(Time.get_ticks_usec() - u0) / 1000.0 / float(TICKS)
+			print("smelter_cost: cold large forge with coal in the input %.4f ms a slow tick (%d lanes); the pick %.4f ms, the old pick %.4f ms (%d jobs)" % [coal_ms, int(bdef["smelt"].get("lanes", 1)), coal_pick, coal_old, sm._station_jobs(bdef).size()])
+			check(coal_ms <= COAL_BUDGET_MS, "a cold large forge with coal in its input: %.4f ms a slow tick within %.2f ms" % [coal_ms, COAL_BUDGET_MS])
+			check(coal_pick < coal_old * 0.5, "its pick %.4f ms is under half the old pick %.4f ms (timed in the same run)" % [coal_pick, coal_old])
 
 	print("Test done: %d failure(s)" % failures)
 	quit(1 if failures > 0 else 0)
