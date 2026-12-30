@@ -103,8 +103,10 @@ func _init() -> void:
 	check(int(baker["gw_bal"]) == 0 and not t.has("temple_alms") and not t.has("goodwill_day"), "the first day: the mark only; the day's gift count is cleared")
 	town.logs = []
 	baker["purse"] = 200
+	t["food_book"] = {"days": 7}
 	G.day(town, t)
 	var c: int = floori(200.0 * sb + 0.0001)
+	check(int(t["food_book"]["days"]) == 1 and int(t["food_book"].get("alms_in", 0)) == c, "a new book on the 8th day, and that day's alms are in it (%s)" % str(t["food_book"]))
 	check(int(t["temple_alms"]) == c and int(baker["purse"]) == 200 - c and int(t["funds_copper"]) == 1000 + c and int(baker["gw_bal"]) == 200 - c,
 		"the baker's day gain of 200: his share (%d) from his purse into the funds as the temple's alms (purse %d)" % [c, int(baker["purse"])])
 	check(town.logs.size() == 1 and str(town.logs[0]).contains("%d copper to the temple alms" % c), "the log says so (%s)" % str(town.logs))
