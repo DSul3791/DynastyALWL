@@ -179,5 +179,18 @@ func _init() -> void:
 	check(TownFood.keep_of(town, "radish", 50, 0, 1000) == [0, 0, 1000], "a radish does not keep (not in food.keep_foods): all sold")
 	check(TownFood.store_kcal(town, {"turnip": 10, "potato": 2, "wheat": 999}) == 780, "a store's kcal")
 
+	# 6. The farmer's winter market stock (food plan 3.7 part 3, F8c-1).
+	town.clock = 400.0 * 86400.0   # day 400: year 1
+	check(TownFood.stock_kcal(town, t, town.staff["f1"]) == 65520, "his first winter: 1 ration a day for each 5 of the town's 3 people, 91 days (0.6 x 1,200 x 91)")
+	town.staff["f1"]["ledger_extra"] = {"winter_sold": {"0": 30000, "1": 5000}}
+	check(TownFood.stock_kcal(town, t, town.staff["f1"]) == 30000, "then last winter's market sales (year 0: 30,000 kcal), not this winter's")
+	check(TownFood.farmer_keep_kcal(town, t, town.staff["f1"], true) == 576000 and TownFood.farmer_keep_kcal(town, t, town.staff["f1"], false) == 576000,
+		"autumn: the household's winter and the stock are kept back, at the yard and at the market")
+	town.items.season = "winter"
+	check(TownFood.farmer_keep_kcal(town, t, town.staff["f1"], true) == 546000 and TownFood.farmer_keep_kcal(town, t, town.staff["f1"], false) == 576000,
+		"winter: the stock is for the market (only the household's winter kept back there); not sold to the town at the yard")
+	town.items.season = "summer"
+	check(TownFood.stock_kcal(town, t, town.staff["f1"]) == 0 and TownFood.farmer_keep_kcal(town, t, town.staff["f1"], false) == 0, "summer: no stock, no keep")
+
 	print("town food tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

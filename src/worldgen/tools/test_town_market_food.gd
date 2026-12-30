@@ -189,6 +189,16 @@ func _init() -> void:
 	town.clock = 102.0 * DAY + 7.5 * 3600.0
 	job["own"] = {"lettuce": 3}
 	check(not M.farm_busy(town, t, job, rec, 0) and not job.has("market"), "goods worth under min_w (3 copper): he stays at his field")
+	town.items.season = "winter"   # F8c-1: his winter market stock goes to the stall; what he sells there is next autumn's stock
+	job["own"] = {"turnip": 100}
+	town.items.stores[50] = {}
+	town.clock = 105.0 * DAY + 7.5 * 3600.0
+	check(M.farm_busy(town, t, job, rec, 300000) and int(town.items.stores[50].get("turnip", 0)) == 100, "winter: his root cellar holds the household's winter (218,400 kcal); the 100 turnips of stock go to the stall")
+	town.items.stores[50]["turnip"] = 60
+	town.clock = 105.0 * DAY + 13.1 * 3600.0
+	M.farm_busy(town, t, job, rec, 300000)
+	check(int(rec.get("ledger_extra", {}).get("winter_sold", {}).get("0", 0)) == 2200, "at close his winter sales are counted: 40 turnips, 2,200 kcal, year 0 (%s)" % str(rec.get("ledger_extra", {})))
+	town.items.season = "summer"
 	_test_inn(cfg)
 	_test_own(cfg)
 	_test_temple(cfg)

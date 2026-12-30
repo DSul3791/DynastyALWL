@@ -300,6 +300,48 @@ static func winter_kcal(town, t: Dictionary, rec: Dictionary) -> int:
 	return household_rations(town, t, rec) * ration_kcal(town) * int(_c(town).get("winter_days", 91))
 
 
+# The town's own season ("" with a test's fake item server without seasons).
+static func season(town, t: Dictionary) -> String:
+	if town.items == null or not town.items.has_method("_season_of"):
+		return ""
+
+	return str(town.items._season_of(Vector3(float(t.get("x", 0.0)), 0.0, float(t.get("z", 0.0)))))
+
+
+static func year(town) -> int:
+	return floori(float(town._day(town._now())) / float(maxi(int(_c(town).get("year_days", 365)), 1)))
+
+
+# The farmer's winter market stock in kcal (food plan 3.7 part 3, F8c-1), in food.keep_seasons: last winter's market sales
+# (rec.ledger_extra.winter_sold[year - 1], TownMarketFood.close); none yet (his first winter): food.stock_rations a day for each
+# food.stock_eaters of the town's people (staff and townsfolk) for winter_days. Out of the keep seasons 0.
+# shortcut: the year is the town's day over year_days (the town's latitude shifts its seasons, not its year).
+static func stock_kcal(town, t: Dictionary, rec: Dictionary) -> int:
+	var s: String = season(town, t)
+
+	if s != "" and not (_c(town).get("keep_seasons", ["autumn", "winter"]) as Array).has(s):
+		return 0
+
+	var sold: int = int(rec.get("ledger_extra", {}).get("winter_sold", {}).get(str(year(town) - 1), 0))
+
+	if sold > 0:
+		return sold
+
+	var heads: int = (t.get("staff", []) as Array).size() + (t.get("people", {}) as Dictionary).size()
+	return roundi(float(heads) / float(maxi(int(_c(town).get("stock_eaters", 5)), 1)) * float(_c(town).get("stock_rations", 1.0)) * float(ration_kcal(town)) * float(_c(town).get("winter_days", 91)))
+
+
+# What the farmer keeps back from a sale (food plan 3.7): his household's winter and his winter market stock. At the market in winter the
+# stock is for sale (market: true), so only the household's winter is kept back there.
+static func farmer_keep_kcal(town, t: Dictionary, rec: Dictionary, market: bool) -> int:
+	var household: int = winter_kcal(town, t, rec)
+
+	if market and season(town, t) == "winter":
+		return household
+
+	return household + stock_kcal(town, t, rec)
+
+
 # The farmer's sale of n of item, with own_n of it in his winter store and `short` kcal still to keep (below 0: kept over the need).
 # -> [keep (from the n into his store), extra (from his store back to the sale), short after]. Only a food that keeps (food.keep_foods:
 # roots, cabbage, keeping apples; plan 3.7) is kept, at most food.keep_share of each sale.
