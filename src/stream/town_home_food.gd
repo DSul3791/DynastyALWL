@@ -14,6 +14,7 @@ extends RefCounted
 # shortcut: the residents eat seated at the Fireplace spot (no table seats yet). An adult with raw food and yard firewood cooks there first.
 # shortcut: the yard firewood is not paid for. A resident with no purse and no account credit does not shop (no overdraft for food yet).
 # shortcut: a worker away at a front camp eats at the camp first (the charge's order); a pantry meal does not check where he is.
+# Barter (slice F5b): see barter() below.
 # Numbers in town.json "home_food" are the thread's picks, open to Dave.
 
 const TownFood := preload("res://src/stream/town_food.gd")
@@ -309,17 +310,12 @@ static func _stall(town, t: Dictionary, rec: Dictionary) -> Array:
 	return []
 
 
-# At the stall: stock_days of the household's rations, the most kcal a copper first, while his coin pays and his hands carry.
-static func _buy(town, t: Dictionary, rec: Dictionary, b: Dictionary) -> void:
-	var id: int = int(b["stall"])
+# What need kcal buys at stall id, the most kcal a copper first, while avail copper pays and most_kg carries: {item: n}. Nothing is taken.
+static func _pick(town, id: int, need: int, avail: int, most_kg: float) -> Dictionary:
 	var data: Dictionary = TownMarketFood._stall_data(town, id)
-	var w: String = str(b["home"])
-	var need: int = int(float(_c(town).get("stock_days", 3.0)) * float(day_need(town, t, w))) - pantry_kcal(town, t, w)
-	var avail: int = _money(town, t, rec)
-	var most_kg: float = float(TownMarketFood._c(town).get("carry_kg", 40.0))
 	var kg: float = 0.0
 	var paid: int = 0
-	var said: Array = []
+	var got: Dictionary = {}
 	var foods: Array = []
 	var per: Dictionary = {}
 
@@ -343,36 +339,166 @@ static func _buy(town, t: Dictionary, rec: Dictionary, b: Dictionary) -> void:
 		while n > 0 and TradePrices.total_to_pay(price, lot, n) > avail - paid:
 			n -= 1
 
-		var took: int = town.items.crew_store_take(id, item, n) if n > 0 else 0
-
-		if took <= 0:
+		if n <= 0:
 			continue
 
-		paid += TradePrices.total_to_pay(price, lot, took)
-		need -= took * k
-		kg += float(took) * each_kg
-		b["got"][item] = int(b["got"].get(item, 0)) + took
-		said.append("%d %s" % [took, item])
+		paid += TradePrices.total_to_pay(price, lot, n)
+		need -= n * k
+		kg += float(n) * each_kg
+		got[item] = n
 
-	if paid > 0:
-		var from_purse: int = mini(maxi(int(rec.get("purse", 0)), 0), paid)
-		var from_account: int = paid - from_purse
-		rec["purse"] = int(rec.get("purse", 0)) - from_purse
+	return got
 
-		if from_account > 0:   # credit back to the town; the funds pay the till in coin
-			rec["account_copper"] = int(rec.get("account_copper", 0)) - from_account
-			rec["account_out"] = int(rec.get("account_out", 0)) + from_account
-			t["funds_copper"] = int(t.get("funds_copper", 0)) - from_account
-			town._book(t, "buy", "home food", 1, str(rec.get("name", "")), -from_account)
 
-		data["till"] = int(data.get("till", 0)) + paid
+# Takes got off stall id: what it took {item: n} and its price at M.
+static func _take(town, id: int, got: Dictionary) -> Array:
+	var data: Dictionary = TownMarketFood._stall_data(town, id)
+	var took: Dictionary = {}
+	var paid: int = 0
 
-		if "_dirty" in town.items:
-			town.items._dirty = true
+	for item in got:
+		var n: int = town.items.crew_store_take(id, str(item), int(got[item]))
+
+		if n > 0:
+			took[item] = n
+			paid += TradePrices.total_to_pay(int(data["prices"][item]), TradePrices.shelf_lot(town.items.table.entry(str(item))), n)
+
+	if not took.is_empty() and "_dirty" in town.items:
+		town.items._dirty = true
+
+	return [took, paid]
+
+
+# Pays copper from his purse, then his town account (credit back to the town; the funds pay the coin). over: his purse may go below zero
+# (a producer's overdraft, Dave 22 Dec 2026), never the account.
+static func _pay(town, t: Dictionary, rec: Dictionary, copper: int, over: bool = false) -> void:
+	var from_purse: int = copper if over else mini(maxi(int(rec.get("purse", 0)), 0), copper)
+	var from_account: int = copper - from_purse
+	rec["purse"] = int(rec.get("purse", 0)) - from_purse
+
+	if from_account > 0:
+		rec["account_copper"] = int(rec.get("account_copper", 0)) - from_account
+		rec["account_out"] = int(rec.get("account_out", 0)) + from_account
+		t["funds_copper"] = int(t.get("funds_copper", 0)) - from_account
+		town._book(t, "buy", "home food", 1, str(rec.get("name", "")), -from_account)
+
+
+static func _said(got: Dictionary) -> String:
+	var out: Array = []
+
+	for item in got:
+		out.append("%d %s" % [int(got[item]), str(item)])
+
+	return ", ".join(out) if not out.is_empty() else "nothing"
+
+
+# At the stall: stock_days of the household's rations, the most kcal a copper first, while his coin pays and his hands carry.
+static func _buy(town, t: Dictionary, rec: Dictionary, b: Dictionary) -> void:
+	var id: int = int(b["stall"])
+	var w: String = str(b["home"])
+	var need: int = int(float(_c(town).get("stock_days", 3.0)) * float(day_need(town, t, w))) - pantry_kcal(town, t, w)
+	var r: Array = _take(town, id, _pick(town, id, need, _money(town, t, rec), float(TownMarketFood._c(town).get("carry_kg", 40.0))))
+
+	for item in r[0]:
+		b["got"][item] = int(b["got"].get(item, 0)) + int(r[0][item])
+
+	if int(r[1]) > 0:
+		_pay(town, t, rec, int(r[1]))
+		var data: Dictionary = TownMarketFood._stall_data(town, id)
+		data["till"] = int(data.get("till", 0)) + int(r[1])
 
 	b["state"] = "back"
 	town._dirty = true
-	town._log(t, "%s bought %s at the market for home with %d copper" % [str(rec.get("name", "")), ", ".join(said) if not said.is_empty() else "nothing", paid])
+	town._log(t, "%s bought %s at the market for home with %d copper" % [str(rec.get("name", "")), _said(r[0]), int(r[1])])
+
+
+# --- Barter (food plan 3.6, slice F5b): a producer at his stall whose home pantry is low buys his household's lack from another producer's
+# stall at M; when that producer's pantry is low too, he takes his lack from this stall. The two buys settle as one coin sum: the one who
+# owes more pays the difference into the other's till (as a player's trade window). Once a producer a day, with the first stall that sells
+# him food. Producers buy on their purse's overdraft (Dave 22 Dec 2026: tradespeople, no limit).
+# shortcut: the goods go straight into the home pantries (each carries them home at his stall's close).
+
+# A stall holder's staff record: an own-account producer (rec.market) or a farm order's first worker.
+static func _holder_rec(town, holder: Dictionary) -> Dictionary:
+	if holder.has("role"):
+		return holder
+
+	var ws: Array = holder.get("workers", [])
+	return town.staff.get(str(ws[0]), {}) if not ws.is_empty() else {}
+
+
+# kcal his home pantry lacks of stock_days, 0 when it is not under low_days (or he has no built house).
+static func _lack(town, t: Dictionary, rec: Dictionary) -> int:
+	var w: String = home_of(town, t, str(rec.get("id", "")))
+
+	if w == "":
+		return 0
+
+	var need: int = day_need(town, t, w)
+	var have: int = pantry_kcal(town, t, w)
+	return int(float(_c(town).get("stock_days", 3.0)) * float(need)) - have if have < int(float(_c(town).get("low_days", 1.5)) * float(need)) else 0
+
+
+# Producer rec at his stocked stall `mine`: at most one barter a day.
+static func barter(town, t: Dictionary, rec: Dictionary, mine: int) -> void:
+	var day: int = town._day(town._now())
+
+	if _c(town).is_empty() or int(rec.get("barter_day", -1)) == day:
+		return
+
+	rec["barter_day"] = day
+	var lack_a: int = _lack(town, t, rec)
+
+	if lack_a <= 0:
+		return
+
+	var most_kg: float = float(TownMarketFood._c(town).get("carry_kg", 40.0))
+	var big: int = 1 << 30   # the overdraft: no coin limit
+
+	for holder in TownMarketFood._holders(town, t):
+		var m: Dictionary = holder.get("market", {})
+		var other: Dictionary = _holder_rec(town, holder)
+
+		if not m.has("stocked") or int(m.get("stall", 0)) == mine or other.is_empty() or is_same(other, rec):
+			continue
+
+		var want_a: Dictionary = _pick(town, int(m["stall"]), lack_a, big, most_kg)
+
+		if want_a.is_empty():
+			continue
+
+		var lack_b: int = _lack(town, t, other)
+		var a: Array = _take(town, int(m["stall"]), want_a)
+		var b: Array = _take(town, mine, _pick(town, mine, lack_b, big, most_kg)) if lack_b > 0 else [{}, 0]
+		_into(town, t, rec, a[0])
+		_into(town, t, other, b[0])
+		var net: int = int(a[1]) - int(b[1])   # > 0: he owes the other producer the difference
+
+		if net > 0:
+			_pay(town, t, rec, net, true)
+			var dt: Dictionary = TownMarketFood._stall_data(town, int(m["stall"]))
+			dt["till"] = int(dt.get("till", 0)) + net
+		elif net < 0:
+			_pay(town, t, other, -net, true)
+			var dm: Dictionary = TownMarketFood._stall_data(town, mine)
+			dm["till"] = int(dm.get("till", 0)) - net
+
+		town._dirty = true
+		town._log(t, "%s and %s traded at the market: %s for %s, %d copper to %s" % [str(rec.get("name", "")), str(other.get("name", "")), _said(a[0]), _said(b[0]),
+			absi(net), str(other.get("name", "")) if net > 0 else str(rec.get("name", ""))])
+		return
+
+
+static func _into(town, t: Dictionary, rec: Dictionary, got: Dictionary) -> void:
+	var w: String = home_of(town, t, str(rec.get("id", "")))
+
+	if w == "":
+		return
+
+	var p: Dictionary = _pantry(t, w)
+
+	for item in got:
+		p[item] = int(p.get(item, 0)) + int(got[item])
 
 
 # At home: what he bought into the pantry; the trip ends.

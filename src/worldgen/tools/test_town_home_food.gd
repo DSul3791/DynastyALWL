@@ -186,5 +186,37 @@ func _init() -> void:
 	t["homes"]["house_1"]["pantry"] = {"flatbread": 20}
 	check(not H.eat_day(town, t, a) and H.plan(town, t, a, npc, "dinner").is_empty(), "a house not built: no home meals")
 
+	_test_barter(cfg)
 	print("test_town_home_food: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
+
+
+# F5b: a producer at his stall with a low pantry trades with another producer's stall; the buys settle as one coin sum.
+func _test_barter(cfg: Dictionary) -> void:
+	var town := FakeTown.new()
+	town.cfg = cfg
+	var today: int = 101
+	town.clock = float(today) * DAY + 9.0 * 3600.0
+	var hunter: Dictionary = {"id": "h1", "name": "Cadoc", "role": "hunter", "purse": 0, "market": {"stall": 60, "w": "market_stall_2", "stocked": {"raw_meat": 20}, "day": today}}
+	var farmer: Dictionary = {"id": "f1", "name": "Wyn", "role": "farmer", "purse": 10}
+	town.staff = {"h1": hunter, "f1": farmer}
+	var t: Dictionary = {"id": "tt", "funds_copper": 1000, "staff": ["h1", "f1"], "works": [],
+		"homes": {"house_2": {"ids": ["h1"]}, "house_3": {"ids": ["f1"]}}, "house_2": {"state": "built", "anchor": [0.0, 0.0, 0.0]}, "house_3": {"state": "built", "anchor": [50.0, 0.0, 0.0]},
+		"jobs": [{"id": "tt_farm0", "kind": "farm", "workers": ["f1"], "market": {"stall": 50, "w": "market_stall_1", "stocked": {"flatbread": 20}, "day": today}}]}
+	town.items.stores[50] = {"flatbread": 20}
+	town.items.stores[60] = {"raw_meat": 20}
+	town.items._items[50] = {"struct": {"kind": "sales_stall", "stall": {"prices": {"flatbread": 5}, "till": 0}}}
+	town.items._items[60] = {"struct": {"kind": "sales_stall", "stall": {"prices": {"raw_meat": 4}, "till": 0}}}
+	H.barter(town, t, hunter, 60)
+	var hp: Dictionary = t["homes"]["house_2"].get("pantry", {})
+	var fp: Dictionary = t["homes"]["house_3"].get("pantry", {})
+	check(int(hp.get("flatbread", 0)) == 18 and int(fp.get("raw_meat", 0)) == 11, "the hunter takes 18 flatbread (3 days, 7,200 kcal) from the farmer's stall; the farmer 11 raw meat (as roast) from his (%s / %s)" % [str(hp), str(fp)])
+	check(int(town.items._items[50]["struct"]["stall"]["till"]) == 46 and int(town.items._items[60]["struct"]["stall"]["till"]) == 0 and int(hunter["purse"]) == -46 and int(farmer["purse"]) == 10,
+		"one coin sum: 90 for the bread less 44 for the meat, 46 from the hunter's purse (overdraft) into the farmer's till")
+	check(int(town.items.stores[50]["flatbread"]) == 2 and int(town.items.stores[60]["raw_meat"]) == 9, "the goods leave both stalls")
+	H.barter(town, t, hunter, 60)
+	check(int(t["homes"]["house_2"]["pantry"].get("flatbread", 0)) == 18, "one barter a day")
+	var b2: Dictionary = {"id": "h2", "name": "Tobin", "role": "fisher", "purse": 0}
+	town.staff["h2"] = b2
+	H.barter(town, t, b2, 70)
+	check(not b2.has("barter_day") or town.items.stores[50]["flatbread"] == 2, "a producer with no house: no barter")
