@@ -5,13 +5,14 @@ extends RefCounted
 #   his day off walks to a stocked producer stall in market hours (one trip a household a day) and buys stock_days of rations at M, the
 #   most kcal a copper first, from his purse, then his town account (the town funds pay the till that part). He carries it home.
 # - Cooking: in a meal window an adult at home roasts the pantry's raw food (cooking.json cooks_into: meat, fish, roots) at the house
-#   Fireplace, roast_s game seconds a piece, up to roast_most a time; each batch burns one firewood he buys from the yard at R (TownTrades.town_price; a tradesperson on his overdraft; no firewood or no coin: no roast).
+#   Fireplace, roast_s game seconds a piece, up to roast_most a time; each batch burns one firewood from the house woodpile (TownHomeWood, winter savings W2), else one he buys from the yard at R (TownTrades.town_price; a tradesperson on his overdraft; no firewood or no coin: no roast).
 # - Eating: in a meal window the residents eat at home while the pantry holds food to eat (food with no cooks_into, or cooked).
 #   The daily meal charge (ServerTown._buy_meals, _account_meals) takes a staff day of kcal from the pantry first: then he pays nothing
 #   to the larder or the kitchen. A child eats a ration from it before the larder (TownFamily._child_food). Short: the charge as before.
 # shortcut: the pantry is data, not the house chest's slots, and keeps no freshness (as the larder piles, TownFood).
-# shortcut: the Fireplace is not lit as a structure; a roast batch takes one firewood from the yard in its place.
-# shortcut: the residents eat seated at the Fireplace spot (no table seats yet). An adult with raw food and yard firewood cooks there first.
+# shortcut: a roast batch does not light the Fireplace structure; it takes one firewood (woodpile, else yard) in its place. The winter
+# evening fire (TownHomeWood) lights it for real.
+# shortcut: the residents eat seated at the Fireplace spot (no table seats yet). An adult with raw food and firewood cooks there first.
 # shortcut: a resident with no purse and no account credit does not shop (no overdraft for food yet).
 # shortcut: a worker away at a front camp eats at the camp first (the charge's order); a pantry meal does not check where he is.
 # Barter (slice F5b): see barter() below.

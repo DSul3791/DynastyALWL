@@ -3,18 +3,20 @@ extends RefCounted
 # keep the fireplace lit through the winter"; plan /mnt/project-files/design/WINTER_SAVINGS_PLAN.md v1.1 3.3, slice W2; coordinator
 # approved the picks 30 Dec 22:00Z: households split their own logs).
 # - Each built house keeps a woodpile (t.homes[w].wood, firewood). Its need: the winter days counted (TownWinterSave.days) x
-#   (home_wood.burn_a_day + home_wood.cook_a_day). It holds at most that.
+#   (home_wood.burn_a_day + home_wood.cook_a_day). The Fireplace (structures.json fireplace: fuel firewood, fuel_s 7200 = 2 game days a
+#   firewood, topped up to twice that) burns burn_a_day 0.5 a winter day.
 # - The log trip: on his day off, in home_wood.trip_hours, outside winter while the woodpile is under the need (in winter only when it is
-#   empty), one adult with an axe walks to the yard, buys one log from the yard's log piles at R (TownTrades.town_price, purse then
-#   account as TownHomeFood), carries it home, and splits it at the house in split_s game seconds into home_wood.gives (12) firewood
-#   (recipes.json chopping_hard_firewood). One trip a household a day.
-# - The winter fire: on a winter evening (from the dinner hour to fire_until_h), one adult at home lights the house Fireplace with
-#   burn_a_day firewood from the woodpile, once a day (server_items crew_fire_tend: the fire rules burn it). No firewood: the house is
-#   cold that night (logged once; the notice counts cold houses).
+#   empty), one adult with a saw and an axe walks to a hardwood log pile in the yard (yard.hard: softwood stays for the builds), buys
+#   one log there at R (TownTrades.town_price, purse then account as TownHomeFood), carries it home, saws it into 6 wooden blocks
+#   (recipes.json saw_blocks) and splits each into 4 firewood (structures.json chopping_block firewood_per_block): gives 24, in split_s
+#   game seconds. One trip a household a day. The home tools: home_tools() asks ServerTown._check_tools for a saw and an axe (patch).
+# - The winter fire: on a winter evening (shift end to fire_until_h), one adult goes home and puts one firewood into the Fireplace as a
+#   player's E (server_items crew_light_fuel; refused while it burns well, so no wood is wasted), once a day. No firewood and the fire
+#   out: the house is cold that night (logged once; the notice counts cold houses).
 # - Home cooking takes its batch firewood from the woodpile first (TownHomeFood._roast).
-# - Logs kept: keep_logs() is the households' logs still to buy (for Tom's log keep; hook by patch).
-# shortcut: the town has no chopping block (a placed item, not a blueprint the town builds): he splits at the house with his own axe.
-# shortcut: the woodpile is data, as the pantry; the axe does not wear for splitting.
+# - Logs kept: keep_logs() is the households' logs still to buy (Tom's over-quota log sale keeps them; hook by patch).
+# shortcut: the town builds no chopping block or sawbuck (placed items, not blueprints the town builds): he cuts at the house.
+# shortcut: the woodpile is data, as the pantry; the saw and axe do not wear for it.
 # Numbers in town.json "home_wood" are the thread's picks; on false (the default) turns it off.
 
 const TownTrades := preload("res://src/stream/town_trades.gd")
@@ -35,14 +37,20 @@ static func wood(t: Dictionary, w: String) -> int:
 
 
 static func need(town, t: Dictionary) -> int:
-	return ceili(float(TownWinterSave.days(town, t)) * (float(_c(town).get("burn_a_day", 1.0)) + float(_c(town).get("cook_a_day", 0.5))))
+	return ceili(float(TownWinterSave.days(town, t)) * (float(_c(town).get("burn_a_day", 0.5)) + float(_c(town).get("cook_a_day", 0.5))))
 
 
-static func add(town, t: Dictionary, w: String, n: int) -> int:
-	var put: int = clampi(need(town, t) - wood(t, w), 0, n)
-	t["homes"][w]["wood"] = wood(t, w) + put
+static func add(town, t: Dictionary, w: String, n: int) -> void:
+	t["homes"][w]["wood"] = wood(t, w) + maxi(n, 0)   # a log's firewood all goes on the pile (it may pass the need by part of a log)
 	town._dirty = true
-	return put
+
+
+# The tool classes a resident of a built house keeps for his woodpile (ServerTown._check_tools adds them by patch); [] when off.
+static func home_tools(town, t: Dictionary, rec: Dictionary) -> Array:
+	if not on(town) or _home_food().home_of(town, t, str(rec.get("id", ""))) == "":
+		return []
+
+	return _c(town).get("tools", ["saw", "axe"])
 
 
 static func take(town, t: Dictionary, w: String, n: int) -> int:
@@ -58,9 +66,9 @@ static func take(town, t: Dictionary, w: String, n: int) -> int:
 	return got
 
 
-# The yard's first log pile kind with a log on it, or "".
+# The yard's first hardwood log pile kind with a log on it, or "" (softwood stays for the builds' lumber).
 static func _yard_log(town, t: Dictionary) -> String:
-	for kind in t.get("yard", {}).get("pile_order", []):
+	for kind in t.get("yard", {}).get("hard", []):
 		var pile: int = int(t["yard"]["piles"].get(kind, -1))
 
 		if pile >= 0 and town.items.crew_pile_count(pile, str(t["id"])) > 0:
@@ -74,7 +82,7 @@ static func keep_logs(town, t: Dictionary) -> int:
 	if not on(town):
 		return 0
 
-	var gives: int = maxi(int(_c(town).get("gives", 12)), 1)
+	var gives: int = maxi(int(_c(town).get("gives", 24)), 1)
 	var n: int = 0
 
 	for w in t.get("homes", {}):
@@ -120,18 +128,20 @@ static func _fire(town, t: Dictionary, rec: Dictionary, npc: Dictionary, w: Stri
 			or int(hh.get("cold_day", -1)) == day or not town.staff.has(str(rec.get("id", ""))):
 		return {}
 
-	var burn: int = maxi(int(_c(town).get("burn_a_day", 1.0)), 1)
+	var fs: Array = _home_food().fire_spot(town, t, w)
+	var id: int = town.items.crew_light_near(fs[1], 1.5, "firewood") if not fs.is_empty() else -1
 
-	if wood(t, w) < burn:
-		hh["cold_day"] = day
-		town._log(t, "%s's house is cold tonight (no firewood)" % str(rec.get("name", "")))
+	if id < 0:
+		hh["fire_day"] = day   # no Fireplace built there: nothing to light today
 		town._dirty = true
 		return {}
 
-	var fs: Array = _home_food().fire_spot(town, t, w)
-
-	if fs.is_empty():
-		hh["fire_day"] = day   # no Fireplace in the plan: nothing to light today
+	if wood(t, w) <= 0:
+		if town.items.crew_light_left(id) <= 0.0:
+			hh["cold_day"] = day
+			town._log(t, "%s's house is cold tonight (no firewood)" % str(rec.get("name", "")))
+		else:
+			hh["fire_day"] = day   # still burning on what was put in before
 		town._dirty = true
 		return {}
 
@@ -140,16 +150,10 @@ static func _fire(town, t: Dictionary, rec: Dictionary, npc: Dictionary, w: Stri
 	if not go.is_empty():
 		return go
 
-	var id: int = town.items.crew_fire_near(fs[1], 1.5)
-	var put: int = town.items.crew_fire_tend(id, "firewood", burn, str(t["id"])) if id >= 0 else -1
+	if town.items.crew_light_fuel(id, str(t["id"])) > 0:
+		take(town, t, w, 1)
 
-	if put <= 0:
-		hh["fire_day"] = day   # no fire there to light (a Fireplace still a site, or full): tried once today
-		town._dirty = true
-		return {}
-
-	take(town, t, w, put)
-	hh["fire_day"] = day
+	hh["fire_day"] = day   # lit or topped up, or refused as burning well: once an evening
 	town._dirty = true
 	return {"work": true, "face": fs[1]}
 
@@ -170,11 +174,11 @@ static func _trip(town, t: Dictionary, rec: Dictionary, npc: Dictionary, w: Stri
 				or wood(t, w) >= need(town, t) or (winter and wood(t, w) > 0):
 			return {}   # a work day, the household fetched today, out of hours, no yard, the woodpile full (in winter: not empty)
 
-		hh["wood_day"] = day   # one look a household a day: no axe, no log or no coin ends it until tomorrow
+		for cls in _c(town).get("tools", ["saw", "axe"]):
+			if town.tools_of(rec, str(cls)) <= 0:
+				return {}   # this adult lacks a tool; another adult of the house may go
 
-		if town.tools_of(rec, "axe") <= 0:
-			return {}
-
+		hh["wood_day"] = day   # one look a household a day: no log or no coin ends it until tomorrow
 		var kind: String = _yard_log(town, t)
 		var log_id: String = town.items.town_item_id(int(kind)) if kind != "" else ""
 
@@ -188,21 +192,24 @@ static func _trip(town, t: Dictionary, rec: Dictionary, npc: Dictionary, w: Stri
 	if int(b.get("day", -1)) != day:
 		rec.erase("wood_trip")   # a new day: the trip ends (a log he bought is split: shortcut, no walk)
 		if str(b.get("state", "")) != "go":
-			add(town, t, w, int(_c(town).get("gives", 12)))
+			add(town, t, w, int(_c(town).get("gives", 24)))
 		return {}
 
 	var reach: float = float(town.cfg.get("tools", {}).get("store_reach_m", 3.0)) - 0.5
 
 	if str(b["state"]) == "go":
-		var go: Dictionary = _walk(town, rec, npc, town._v3(Vector2(float(t["yard"]["x"]), float(t["yard"]["z"]))), reach)
-
-		if not go.is_empty():
-			return go
-
 		var pile: int = int(t["yard"]["piles"].get(str(b["kind"]), -1))
+		var at: Vector3 = town.items.crew_item_pos(pile) if pile >= 0 else Vector3.INF
+
+		if at != Vector3.INF:
+			var go: Dictionary = _walk(town, rec, npc, at, reach)   # to the pile itself, not the yard's centre (review feeeeed8: piles lie 21 m out)
+
+			if not go.is_empty():
+				return go
+
 		var log_id: String = town.items.town_item_id(int(b["kind"]))
 
-		if pile < 0 or int((town.items.crew_pile_take(pile, str(t["id"]), 1) as Array)[1]) <= 0:
+		if at == Vector3.INF or int((town.items.crew_pile_take(pile, str(t["id"]), 1) as Array)[1]) <= 0:
 			rec.erase("wood_trip")   # the pile went empty on the way
 			town._dirty = true
 			return {}
@@ -215,7 +222,7 @@ static func _trip(town, t: Dictionary, rec: Dictionary, npc: Dictionary, w: Stri
 	var fs: Array = _home_food().fire_spot(town, t, w)
 
 	if fs.is_empty():
-		add(town, t, w, int(_c(town).get("gives", 12)))   # no Fireplace spot to walk to: split where he stands (shortcut)
+		add(town, t, w, int(_c(town).get("gives", 24)))   # no Fireplace spot to walk to: split where he stands (shortcut)
 		rec.erase("wood_trip")
 		return {}
 
@@ -226,15 +233,15 @@ static func _trip(town, t: Dictionary, rec: Dictionary, npc: Dictionary, w: Stri
 			return go
 
 		b["state"] = "split"
-		b["until"] = now + float(_c(town).get("split_s", 600.0))
+		b["until"] = now + float(_c(town).get("split_s", 900.0))
 		town._dirty = true
 
 	if now < float(b.get("until", 0.0)):
 		return {"work": true, "face": fs[1]}
 
-	add(town, t, w, int(_c(town).get("gives", 12)))
+	add(town, t, w, int(_c(town).get("gives", 24)))
 	rec.erase("wood_trip")
-	town._log(t, "%s split a log into firewood for his house (woodpile %d)" % [str(rec.get("name", "")), wood(t, w)])
+	town._log(t, "%s cut a log into firewood for his house (woodpile %d)" % [str(rec.get("name", "")), wood(t, w)])
 	return {}
 
 

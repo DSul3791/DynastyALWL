@@ -31,7 +31,8 @@ class FakeItems:
 	var table := FakeTable.new()
 	var season: String = "summer"
 	var piles: Dictionary = {7: 5}   # pile id -> logs
-	var fires: Dictionary = {}   # fire id -> fuel pieces
+	var light_left: float = 0.0
+	var lit_puts: int = 0
 	var fire_at: Vector3 = Vector3.INF
 
 	func _season_of(_pos: Vector3) -> String:
@@ -45,20 +46,43 @@ class FakeItems:
 		piles[id] = int(piles.get(id, 0)) - got
 		return [id, got]
 
+	func crew_item_pos(id: int) -> Vector3:
+		return Vector3(40.0, 0.0, 21.0) if piles.has(id) else Vector3.INF
+
 	func town_item_id(number: int) -> String:
 		return "log" if number == 100 else ""
 
-	func crew_fire_near(at: Vector3, r: float) -> int:
-		return 1 if fire_at != Vector3.INF and at.distance_to(fire_at) <= r else -1
+	func crew_light_near(at: Vector3, r: float, fuel: String) -> int:
+		return 1 if fuel == "firewood" and fire_at != Vector3.INF and at.distance_to(fire_at) <= r else -1
 
-	func crew_fire_tend(id: int, _wood: String, count: int, _town_id: String) -> int:
-		fires[id] = int(fires.get(id, 0)) + count
-		return count
+	func crew_light_left(_id: int) -> float:
+		return light_left
+
+	func crew_light_fuel(_id: int, _town_id: String) -> int:   # as server_items._light_fixture: refused while more than one burn (7200 s) is left
+		if light_left > 7200.0:
+			return 0
+		light_left += 7200.0
+		lit_puts += 1
+		return 1
 
 
 class FakeFamily:
+	var town
+
 	func plan_path(_t: Dictionary, _w: String) -> String:
 		return "house"
+
+	func _payers(_t: Dictionary, hh: Dictionary) -> Array:
+		return [town.staff[str(hh["ids"][0])]]
+
+	func relief(_t: Dictionary, _w: String) -> bool:
+		return false
+
+	func age(_r: Dictionary) -> int:
+		return -1
+
+	func stage(_a: int) -> String:
+		return "adult"
 
 
 class FakeTown:
@@ -71,7 +95,8 @@ class FakeTown:
 	var books: Array = []
 	var work: bool = false
 	var yard: Dictionary = {}
-	var axes: int = 1
+	var tools: Dictionary = {"saw": 1, "axe": 1}
+	var evening_seats: Dictionary = {}
 	@warning_ignore("unused_private_class_variable")
 	var _dirty: bool = false
 
@@ -88,7 +113,13 @@ class FakeTown:
 		return [7.0, 18.0]
 
 	func tools_of(_rec: Dictionary, cls: String) -> int:
-		return axes if cls == "axe" else 0
+		return int(tools.get(cls, 0))
+
+	func _home_of(t: Dictionary, id: String) -> String:
+		return "house_1" if (t["homes"]["house_1"]["ids"] as Array).has(id) else ""
+
+	func _on_output(_rec: Dictionary) -> bool:
+		return true
 
 	func _yard_count(_t: Dictionary, item: String) -> int:
 		return int(yard.get(item, 0))
@@ -141,51 +172,78 @@ func run(town: FakeTown, t: Dictionary, rec: Dictionary, npc: Dictionary, most: 
 func _init() -> void:
 	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/town.json"))
 	cfg.erase("home_wood")
+	cfg.erase("winter_save")
 	var town := FakeTown.new()
+	town.family.town = town
 	town.cfg = cfg
 	var rec: Dictionary = {"id": "w1", "name": "Bryn", "role": "worker", "purse": 50, "account_copper": 0}
 	town.staff = {"w1": rec}
 	var t: Dictionary = {"id": "tw", "staff": ["w1"], "funds_copper": 1000, "x": 0.0, "z": 0.0,
-		"yard": {"x": 40.0, "z": 0.0, "pile_order": ["100"], "piles": {"100": 7}},
-		"homes": {"house_1": {"ids": ["w1"], "owed": 0}}, "house_1": {"state": "built", "anchor": [0.0, 0.0, 0.0]}}
+		"yard": {"x": 40.0, "z": 0.0, "pile_order": ["90", "100"], "hard": ["100"], "piles": {"90": 8, "100": 7}},
+		"homes": {"house_1": {"ids": ["w1", "kid"], "owed": 0}}, "house_1": {"state": "built", "anchor": [0.0, 0.0, 0.0]}}
+	town.items.piles[8] = 9   # a softwood pile first in pile_order: never taken for a woodpile
 	var npc: Dictionary = {"pos": Vector3(0.0, 0.0, 0.0)}
-	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and HW.take(town, t, "house_1", 1) == 0 and HW.keep_logs(town, t) == 0, "off by default (no home_wood block): no step, no woodpile use, no log keep")
+	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and HW.take(town, t, "house_1", 1) == 0 and HW.keep_logs(town, t) == 0 and HW.home_tools(town, t, rec).is_empty(),
+		"off by default (no home_wood block): no step, no woodpile use, no log keep, no home tools")
 
-	cfg["home_wood"] = {"on": true, "burn_a_day": 1, "cook_a_day": 0.5, "gives": 12, "split_s": 600.0, "trip_hours": [9.0, 16.0], "fire_until_h": 22.0}
+	cfg["home_wood"] = {"on": true, "burn_a_day": 0.5, "cook_a_day": 0.5, "gives": 24, "split_s": 900.0, "trip_hours": [9.0, 16.0], "fire_until_h": 22.0, "tools": ["saw", "axe"]}
 	var wd: int = int(cfg["food"]["winter_days"])
-	var need: int = ceili(float(wd) * 1.5)
-	check(HW.need(town, t) == need, "the woodpile need: %d winter days x 1.5 = %d firewood" % [wd, HW.need(town, t)])
-	check(HW.keep_logs(town, t) == ceili(float(need) / 12.0), "Tom keeps %d logs for the house (%d)" % [ceili(float(need) / 12.0), HW.keep_logs(town, t)])
+	var need: int = wd
+	check(HW.need(town, t) == need, "the woodpile need: %d winter days x (0.5 burn + 0.5 cook) = %d firewood" % [wd, HW.need(town, t)])
+	check(HW.keep_logs(town, t) == 4, "Tom keeps ceil(91 / 24) = 4 logs for the house (%d)" % HW.keep_logs(town, t))
+	check(HW.home_tools(town, t, rec) == ["saw", "axe"], "a householder keeps a saw and an axe (ServerTown._check_tools by patch)")
 
 	# A work day: no trip. His day off at 10:00: the trip.
 	town.work = true
 	check(HW.plan(town, t, rec, npc, "house_1").is_empty(), "a work day: no log trip")
 	town.work = false
+	town.tools = {"axe": 1}
+	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and not t["homes"]["house_1"].has("wood_day"), "no saw: no trip, and the day stays open for another adult of the house")
+	town.tools = {"saw": 1, "axe": 1}
 	var price: int = maxi(1, ceili(3.0 * float(cfg["trades"]["markup"])))
 	var steps: Array = run(town, t, rec, npc, 40)
-	check(not steps.is_empty() and (steps[0] as Dictionary).get("goal", Vector3.INF) == Vector3(40.0, 0.0, 0.0), "day off: he walks to the yard (%s)" % str(steps[0] if not steps.is_empty() else {}))
-	check(int(town.items.piles[7]) == 4 and int(rec["purse"]) == 50 - price and int(t["funds_copper"]) == 1000 + price, "at the yard: one log off the pile, %d copper (R) from his purse into the funds" % price)
-	check(HW.wood(t, "house_1") == 12 and not rec.has("wood_trip") and (steps[-1] as Dictionary).is_empty(), "home and split: 12 firewood on the woodpile, the trip over (%d steps)" % steps.size())
-	check(str(town.logs).contains("split a log into firewood"), "the log line")
+	check(not steps.is_empty() and (steps[0] as Dictionary).get("goal", Vector3.INF) == Vector3(40.0, 0.0, 21.0), "day off: he walks to the hardwood pile itself, not the yard's centre (%s)" % str(steps[0] if not steps.is_empty() else {}))
+	check(int(town.items.piles[7]) == 4 and int(town.items.piles[8]) == 9 and int(rec["purse"]) == 50 - price and int(t["funds_copper"]) == 1000 + price,
+		"at the pile: one hardwood log (the softwood untouched), %d copper (R) from his purse into the funds" % price)
+	check(HW.wood(t, "house_1") == 24 and not rec.has("wood_trip") and (steps[-1] as Dictionary).is_empty(), "home: sawn and split, 24 firewood on the woodpile, the trip over (%d steps)" % steps.size())
+	check(str(town.logs).contains("cut a log into firewood"), "the log line")
 	check(HW.plan(town, t, rec, npc, "house_1").is_empty(), "one trip a household a day")
 
-	# No axe: no trip that day.
-	town.clock += DAY
-	town.axes = 0
-	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and int(town.items.piles[7]) == 4 and int(t["homes"]["house_1"]["wood_day"]) == town._day(town.clock), "no axe: no trip, the day's look used")
-	town.axes = 1
-
-	# Out of hours: none.
+	# Out of hours: none. A trip open over midnight: the bought log is cut at once. The pile empty on the way: no buy.
 	town.clock += DAY - 6.0 * 3600.0   # 4:00
 	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and not rec.has("wood_trip"), "4:00: out of trip_hours, no trip")
-
-	# The woodpile holds at most the need.
-	check(HW.add(town, t, "house_1", 1000) == need - 12 and HW.wood(t, "house_1") == need, "add stops at the need (%d)" % HW.wood(t, "house_1"))
-	check(HW.keep_logs(town, t) == 0, "a full woodpile: no logs kept for it")
 	town.clock += 6.0 * 3600.0   # 10:00
-	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and not rec.has("wood_trip"), "a full woodpile: no trip")
+	npc["pos"] = Vector3.ZERO
+	HW.plan(town, t, rec, npc, "house_1")
+	npc["pos"] = Vector3(40.0, 0.0, 21.0)
+	HW.plan(town, t, rec, npc, "house_1")
+	check(str(rec.get("wood_trip", {}).get("state", "")) == "home", "the log bought, on his way home")
+	town.clock += DAY
+	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and HW.wood(t, "house_1") == 48 and not rec.has("wood_trip"), "a new day before he cut it: the log's 24 firewood go on the pile, the trip ends")
+	town.clock += DAY
+	npc["pos"] = Vector3.ZERO
+	HW.plan(town, t, rec, npc, "house_1")
+	town.items.piles[7] = 0
+	npc["pos"] = Vector3(40.0, 0.0, 21.0)
+	var purse: int = int(rec["purse"])
+	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and not rec.has("wood_trip") and int(rec["purse"]) == purse, "the pile went empty on the way: no log, no pay, the trip ends")
+	town.items.piles[7] = 4
 
-	# Home cooking takes the woodpile first.
+	# A full woodpile: no trip, no logs kept.
+	t["homes"]["house_1"]["wood"] = need
+	town.clock += DAY
+	check(HW.keep_logs(town, t) == 0 and HW.plan(town, t, rec, npc, "house_1").is_empty() and not rec.has("wood_trip"), "a full woodpile: no trip, no logs kept")
+
+	# Home cooking takes the woodpile first, also through plan() with no yard firewood (19:00, summer: no fire step, no trip).
+	t["homes"]["house_1"]["pantry"] = {"turnip": 3}
+	town.yard = {}
+	town.clock = float(town._day(town.clock)) * DAY + 19.0 * 3600.0
+	var stand: Array = H.fire_spot(town, t, "house_1")
+	npc["pos"] = stand[0]
+	var cooked: Dictionary = H.plan(town, t, rec, npc, "dinner")
+	check(cooked.get("work", false) and HW.wood(t, "house_1") == need - 1, "dinner with raw food and no yard firewood: he roasts on a woodpile firewood (%s)" % str(cooked))
+	t["homes"]["house_1"].erase("roast")
+	t["homes"]["house_1"].erase("pantry")
 	t["homes"]["house_1"]["pantry"] = {"turnip": 3}
 	town.yard = {"firewood": 5}
 	var before: int = HW.wood(t, "house_1")
@@ -193,12 +251,16 @@ func _init() -> void:
 	t["homes"]["house_1"].erase("roast")
 	t["homes"]["house_1"].erase("pantry")
 
-	# Autumn: the notice line.
+	# Autumn: the notice lines, also through TownWinterSave.lines.
 	town.items.season = "autumn"
 	t["homes"]["house_1"]["wood"] = 30
 	check(HW.lines(town, t) == ["Woodpiles ready for winter: 0 of 1 houses."], "autumn notice: %s" % str(HW.lines(town, t)))
+	cfg["winter_save"] = {"on": true, "show_seasons": ["autumn", "winter"]}
+	var ws: Array = load("res://src/stream/town_winter_save.gd").lines(town, t)
+	check(ws.size() == 2 and str(ws[1]) == "Woodpiles ready for winter: 0 of 1 houses.", "the woodpile line reaches the notice through TownWinterSave.lines: %s" % str(ws))
+	cfg.erase("winter_save")
 
-	# Winter evening: the fire from the woodpile, once a day.
+	# Winter evening: the Fireplace lit from the woodpile, once a day.
 	town.items.season = "winter"
 	town.items.fire_at = Vector3(-1.35, 0.0, -2.0)
 	town.clock = 200.0 * DAY + 19.0 * 3600.0
@@ -207,24 +269,42 @@ func _init() -> void:
 	check(p1.has("goal"), "19:00 in winter: he walks home to the Fireplace")
 	npc["pos"] = p1.get("goal", npc["pos"])
 	var p2: Dictionary = HW.plan(town, t, rec, npc, "house_1")
-	check(p2.get("work", false) and int(town.items.fires.get(1, 0)) == 1 and HW.wood(t, "house_1") == 29, "at the Fireplace: 1 firewood in and lit, the woodpile 29")
+	check(p2.get("work", false) and town.items.lit_puts == 1 and HW.wood(t, "house_1") == 29, "at the Fireplace: 1 firewood in and lit, the woodpile 29")
 	check(HW.plan(town, t, rec, npc, "house_1").is_empty(), "once a winter evening")
 	check(HW.lines(town, t).is_empty(), "winter, no cold house: no line")
+	town.items.light_left = 9000.0
+	town.clock += DAY
+	HW.plan(town, t, rec, npc, "house_1")
+	check(town.items.lit_puts == 1 and HW.wood(t, "house_1") == 29, "next evening it burns well (over one firewood left): refused, no wood used")
+	town.clock += DAY
+	town.clock = float(town._day(town.clock)) * DAY + 22.5 * 3600.0
+	town.items.light_left = 0.0
+	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and town.items.lit_puts == 1, "22:30: past fire_until_h, no fire step")
+	town.clock = float(town._day(town.clock)) * DAY + 19.0 * 3600.0
+	check(HW._fire(town, t, {"id": "kid", "name": "Pip"}, npc, "house_1").is_empty() and town.items.lit_puts == 1, "a resident who is not staff does not tend the fire")
+	town.items.fire_at = Vector3.INF
+	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and int(t["homes"]["house_1"]["fire_day"]) == town._day(town.clock) and town.items.lit_puts == 1, "no Fireplace built: nothing to light, no walk, tried once today")
+	town.items.fire_at = Vector3(-1.35, 0.0, -2.0)
 
 	# A winter day trip only when the woodpile is empty.
-	town.clock = 201.0 * DAY + 10.0 * 3600.0
+	town.clock = 210.0 * DAY + 10.0 * 3600.0
 	check(HW.plan(town, t, rec, npc, "house_1").is_empty(), "winter with firewood left: no trip (less than the need is fine)")
 	t["homes"]["house_1"]["wood"] = 0
-	town.clock = 202.0 * DAY + 10.0 * 3600.0
+	town.clock = 212.0 * DAY + 10.0 * 3600.0
+	npc["pos"] = Vector3.ZERO
 	var p3: Dictionary = HW.plan(town, t, rec, npc, "house_1")
 	check(p3.has("goal") and rec.has("wood_trip"), "winter with an empty woodpile: the log trip")
 	rec.erase("wood_trip")
 
-	# No firewood on a winter evening: a cold house.
-	t["homes"]["house_1"]["wood"] = 0
-	town.clock = 202.0 * DAY + 19.0 * 3600.0
-	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and int(t["homes"]["house_1"]["cold_day"]) == 202, "no firewood: the house is cold tonight")
+	# No firewood on a winter evening: cold only when the fire is out too.
+	town.clock = 212.0 * DAY + 19.0 * 3600.0
+	town.items.light_left = 3000.0
+	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and not t["homes"]["house_1"].has("cold_day"), "no firewood but the fire still burns: not cold")
+	town.clock = 213.0 * DAY + 19.0 * 3600.0
+	town.items.light_left = 0.0
+	check(HW.plan(town, t, rec, npc, "house_1").is_empty() and int(t["homes"]["house_1"]["cold_day"]) == 213, "no firewood and the fire out: the house is cold tonight")
 	check(str(town.logs).contains("is cold tonight") and HW.lines(town, t) == ["Cold houses tonight: 1."], "the log line and the notice: %s" % str(HW.lines(town, t)))
 
+	town.family.town = null
 	print("FAILURES: %d" % failures)
 	quit(1 if failures > 0 else 0)
