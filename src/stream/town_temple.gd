@@ -172,8 +172,8 @@ func talk(peer: int, npc_id: String, what: String) -> String:
 
 
 # Up to one ration (TownFood.ration_kcal) of the freshest food in his pack, most kcal a stack first, into the temple pantry. Food under half
-# fresh is refused (rotten food too). A gift of a full ration raises his temple standing once a game day, as a coin gift. Shortcut: take_from
-# takes the item number from any of his stacks of it, not only the freshest one.
+# fresh is refused (rotten food too), and so is an item of which any stack is stale or still maturing (take_from takes from any stack of the
+# item number). A gift of a full ration raises his temple standing; one rise a game day for coin or food (row.temple_day, as the coin gift).
 func _food_gift(peer: int, npc_id: String, t: Dictionary, row: Dictionary, book: Dictionary, who: String) -> String:
 	var items = town.items
 	var inv = items.inventory_of(peer)
@@ -182,15 +182,27 @@ func _food_gift(peer: int, npc_id: String, t: Dictionary, row: Dictionary, book:
 		return "Keep it, friend. A kind word is a gift too."
 
 	var ration: int = TownFood.ration_kcal(town)
-	var stacks: Array = []   # [item id, count, kcal each]
+	var per: Dictionary = {}   # item id -> [count, kcal each]; an item with any stale or maturing stack is left out (take_from may take any stack)
+	var stale: Dictionary = {}
 
 	for i in inv.numbers.size():
 		var num: int = int(inv.numbers[i])
 		var id: String = str(items.table.id_of(num)) if num > 0 else ""
 		var k: int = TownFood.kcal_of(town, id) if id != "" else 0
 
-		if k > 0 and int(inv.counts[i]) > 0 and float(items.table.freshness(num, int(inv.wear[i]) if i < inv.wear.size() else 0)) >= float(_wc().get("gift_fresh", 0.5)):
-			stacks.append([id, int(inv.counts[i]), k])
+		if k <= 0 or int(inv.counts[i]) <= 0:
+			continue
+
+		if inv.maturing_at(i) or float(items.table.freshness(num, int(inv.wear[i]) if i < inv.wear.size() else 0)) < float(_wc().get("gift_fresh", 0.5)):
+			stale[id] = true
+		else:
+			per[id] = [int(per.get(id, [0, k])[0]) + int(inv.counts[i]), k]
+
+	var stacks: Array = []   # [item id, count, kcal each]
+
+	for id in per:
+		if not stale.has(id):
+			stacks.append([id, int(per[id][0]), int(per[id][1])])
 
 	if stacks.is_empty():
 		return "Thank you, friend, but the pantry takes only fresh food. Bring what you can spare another day."
@@ -205,7 +217,7 @@ func _food_gift(peer: int, npc_id: String, t: Dictionary, row: Dictionary, book:
 
 		var n: int = mini(int(st[1]), ceili(float(ration - got) / float(st[2])))
 
-		if n > 0 and items.take_from(peer, str(st[0]), n):
+		if n > 0 and items.take_from(peer, str(st[0]), n, true):   # ready only: no maturing batch
 			TownGoodwill.pantry_add(town, t, str(st[0]), n)
 			got += n * int(st[2])
 			said.append("%d %s" % [n, str(items.table.name_of(items.table.number_of(str(st[0]))))])
@@ -216,8 +228,8 @@ func _food_gift(peer: int, npc_id: String, t: Dictionary, row: Dictionary, book:
 	town._log(t, "a visitor gave %s to the temple pantry" % ", ".join(said))
 	town._dirty = true
 
-	if got >= ration and int(row.get("food_day", -1)) != town._day(town._now()):   # the temple's own standing: once a game day
-		row["food_day"] = town._day(town._now())
+	if got >= ration and int(row.get("temple_day", -1)) != town._day(town._now()):   # the temple's own standing: once a game day, for coin or food (plan 3.9)
+		row["temple_day"] = town._day(town._now())
 		items.add_rep(peer, npc_id, int(_wc().get("rep_a_gift", 1)))
 		items.add_group_rep(peer, "temple:" + str(t["id"]), int(_wc().get("rep_a_gift", 1)))
 		book[who] = row

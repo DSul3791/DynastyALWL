@@ -152,7 +152,7 @@ func _init() -> void:
 
 
 class GiftTable:
-	const IDS := {1: "turnip", 3: "raw_meat", 7: "rabbit_hide", 9: "bread"}
+	const IDS := {1: "turnip", 3: "raw_meat", 7: "rabbit_hide", 9: "flatbread"}
 
 	func id_of(number: int) -> String:
 		return IDS.get(number, "")
@@ -173,7 +173,10 @@ class GiftTable:
 class GiftInv:
 	var numbers: PackedInt32Array = PackedInt32Array([1, 3, 7, 9])
 	var counts: PackedInt32Array = PackedInt32Array([30, 2, 1, 5])
-	var wear: PackedInt32Array = PackedInt32Array([0, 0, 0, 80])   # the bread is stale: 20% fresh
+	var wear: PackedInt32Array = PackedInt32Array([0, 0, 0, 80])   # the flatbread is stale: 20% fresh (420 kcal each: the biggest stack)
+
+	func maturing_at(_i: int) -> bool:
+		return false
 
 
 class GiftItems:
@@ -223,10 +226,17 @@ func _test_food_gift(cfg: Dictionary) -> void:
 	var lots: Array = t.get("temple_pantry", {}).get("lots", [])
 	var kcal: int = G.pantry_kcal(town, t)
 	check(kcal >= ration and kcal < ration + 55 and str(lots[0][0]) == "turnip" and int(gi.inv.counts[3]) == 5 and int(gi.inv.counts[2]) == 1,
-		"up to one ration (%d kcal): the turnips first (the most kcal a stack), the stale bread and the hide stay (%s; %s)" % [ration, str(lots), said])
-	check(gi.group_rep == 1 and gi.rep == 1 and int(row.get("food_day", -1)) == 100, "a full ration: his temple standing rises once a game day")
+		"up to one ration (%d kcal): the turnips first (the most kcal a stack), the stale flatbread (the biggest stack) and the hide stay (%s; %s)" % [ration, str(lots), said])
+	check(gi.group_rep == 1 and gi.rep == 1 and int(row.get("temple_day", -1)) == 100, "a full ration: his temple standing rises once a game day")
+	gi.inv.counts = PackedInt32Array([30, 2, 1, 5])
 	temple._food_gift(1, "tk", t, row, book, "p1")
-	check(gi.group_rep == 1, "a second gift the same day: no more standing")
+	check(gi.group_rep == 1 and G.pantry_kcal(town, t) >= 2 * ration, "a second full ration the same day: into the pantry, no more standing")
+	gi.inv.numbers = PackedInt32Array([1, 3, 7, 1])
+	gi.inv.counts = PackedInt32Array([30, 0, 1, 5])
+	gi.inv.wear = PackedInt32Array([0, 0, 0, 80])
+	said = temple._food_gift(1, "tk", t, row, book, "p1")
+	check(said.contains("only fresh food") and int(gi.inv.counts[0]) == 30, "a fresh stack of turnips beside a stale one: the item is refused (take_from could take the stale one) (%s)" % said)
+	gi.inv.numbers = PackedInt32Array([1, 3, 7, 9])
 	gi.inv.counts = PackedInt32Array([0, 0, 1, 5])
 	said = temple._food_gift(1, "tk", t, row, book, "p1")
-	check(said.contains("only fresh food") and int(gi.inv.counts[3]) == 5, "only stale bread and a hide: refused (%s)" % said)
+	check(said.contains("only fresh food") and int(gi.inv.counts[3]) == 5, "only stale flatbread and a hide: refused (%s)" % said)
