@@ -11,7 +11,9 @@ extends RefCounted
 #   to the larder or the kitchen. A child eats a ration from it before the larder (TownFamily._child_food). Short: the charge as before.
 # shortcut: the pantry is data, not the house chest's slots, and keeps no freshness (as the larder piles, TownFood).
 # shortcut: the Fireplace is not lit as a structure; a roast batch takes one firewood from the yard in its place.
-# shortcut: the residents stand at the Fireplace to eat (no table seats yet). An adult with raw food and yard firewood cooks there first.
+# shortcut: the residents eat seated at the Fireplace spot (no table seats yet). An adult with raw food and yard firewood cooks there first.
+# shortcut: the yard firewood is not paid for. A resident with no purse and no account credit does not shop (no overdraft for food yet).
+# shortcut: a worker away at a front camp eats at the camp first (the charge's order); a pantry meal does not check where he is.
 # Numbers in town.json "home_food" are the thread's picks, open to Dave.
 
 const TownFood := preload("res://src/stream/town_food.gd")
@@ -19,8 +21,6 @@ const TownMarketFood := preload("res://src/stream/town_market_food.gd")
 const TownCampCook := preload("res://src/stream/town_camp_cook.gd")
 const TradePrices := preload("res://src/shared/trade_prices.gd")
 const TownEvening := preload("res://src/stream/town_evening.gd")
-
-const DAY_S := 86400.0
 
 
 static func _c(town) -> Dictionary:
@@ -57,17 +57,25 @@ static func _pantry(t: Dictionary, w: String) -> Dictionary:
 
 
 # True when the item is eaten as it is (no cooks_into) and feeds.
-static func _ready(town, item: String) -> bool:
+static func _eats_now(town, item: String) -> bool:
 	return TownCampCook.cooks_into(item) == "" and TownFood.kcal_of(town, item) > 0
 
 
-# Kcal in the pantry: all food, or (ready) only food to eat now.
+# Kcal an item gives at the table: food that cooks counts as its roast (cooking.json cooks_into, one roast a piece, as a player's fire).
+static func meal_kcal(town, item: String) -> int:
+	var roast: String = TownCampCook.cooks_into(item)
+	return TownFood.kcal_of(town, roast if roast != "" else item)
+
+
+# Kcal in the pantry: all food (raw food as its roast), or (ready) only food to eat now.
 static func pantry_kcal(town, t: Dictionary, w: String, ready: bool = false) -> int:
 	var n: int = 0
 	var p: Dictionary = _pantry(t, w)
 
 	for item in p:
-		if not ready or _ready(town, str(item)):
+		if not ready:
+			n += int(p[item]) * meal_kcal(town, str(item))
+		elif _eats_now(town, str(item)):
 			n += int(p[item]) * TownFood.kcal_of(town, str(item))
 
 	return n
@@ -79,7 +87,7 @@ static func _eat(town, t: Dictionary, w: String, kcal: int) -> bool:
 		return false
 
 	var p: Dictionary = _pantry(t, w)
-	var foods: Array = p.keys().filter(func(i): return _ready(town, str(i)) and int(p[i]) > 0)
+	var foods: Array = p.keys().filter(func(i): return _eats_now(town, str(i)) and int(p[i]) > 0)
 	foods.sort_custom(func(a, b): return TownFood.kcal_of(town, str(a)) > TownFood.kcal_of(town, str(b)))
 
 	for item in foods:
@@ -164,7 +172,7 @@ static func plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary, meal: St
 	if _roast(town, t, rec, w):
 		return {"work": true, "face": fs[1]}
 
-	return {"face": fs[1]}
+	return {"face": fs[1], "sit": true}   # the meal at home: seated, so the food need fills (npc_needs.gd)
 
 
 # The pantry's first raw food that cooks, or "".
@@ -279,9 +287,9 @@ static func _trip(town, t: Dictionary, rec: Dictionary, npc: Dictionary, w: Stri
 	return {}
 
 
-# Coin he can spend: his purse, and his town account up to what the funds can pay in coin.
+# Coin he can spend: his purse, and his town account up to what the funds above the buy reserve can pay in coin (as a cash-out).
 static func _money(town, t: Dictionary, rec: Dictionary) -> int:
-	return maxi(int(rec.get("purse", 0)), 0) + mini(maxi(int(rec.get("account_copper", 0)), 0), maxi(int(t.get("funds_copper", 0)), 0))
+	return maxi(int(rec.get("purse", 0)), 0) + mini(maxi(int(rec.get("account_copper", 0)), 0), maxi(int(t.get("funds_copper", 0)) - town._buy_reserve(t), 0))
 
 
 # The first stocked stall that holds food and that he does not hold: [works key, world id], [] none.
@@ -316,9 +324,9 @@ static func _buy(town, t: Dictionary, rec: Dictionary, b: Dictionary) -> void:
 	var per: Dictionary = {}
 
 	for item in data.get("prices", {}):
-		if TownFood.kcal_of(town, str(item)) > 0 and town.items.crew_store_count(id, str(item)) > 0:
+		if meal_kcal(town, str(item)) > 0 and town.items.crew_store_count(id, str(item)) > 0:
 			foods.append(str(item))
-			per[str(item)] = float(TownFood.kcal_of(town, str(item)) * TradePrices.shelf_lot(town.items.table.entry(str(item)))) / maxf(float(data["prices"][item]), 1.0)
+			per[str(item)] = float(meal_kcal(town, str(item)) * TradePrices.shelf_lot(town.items.table.entry(str(item)))) / maxf(float(data["prices"][item]), 1.0)
 
 	foods.sort_custom(func(x, y): return float(per[x]) > float(per[y]))
 
@@ -326,7 +334,7 @@ static func _buy(town, t: Dictionary, rec: Dictionary, b: Dictionary) -> void:
 		if need <= 0:
 			break
 
-		var k: int = TownFood.kcal_of(town, item)
+		var k: int = meal_kcal(town, item)
 		var each_kg: float = maxf(float(town.items.crew_item_kg(item)), 0.001)
 		var n: int = mini(mini(ceili(float(need) / float(k)), town.items.crew_store_count(id, item)), floori((most_kg - kg) / each_kg))
 		var lot: int = TradePrices.shelf_lot(town.items.table.entry(item))

@@ -63,6 +63,7 @@ class FakeTown:
 	var books: Array = []
 	var work: bool = false
 	var yard: Dictionary = {}
+	var evening_seats: Dictionary = {}
 	@warning_ignore("unused_private_class_variable")
 	var _dirty: bool = false
 
@@ -77,6 +78,9 @@ class FakeTown:
 
 	func _trade_stations() -> Array:
 		return []
+
+	func _buy_reserve(_t: Dictionary) -> int:
+		return 950
 
 	func _yard_count(_t: Dictionary, item: String) -> int:
 		return int(yard.get(item, 0))
@@ -112,7 +116,7 @@ func _init() -> void:
 	var town := FakeTown.new()
 	town.cfg = cfg
 	var today: int = 101
-	var a: Dictionary = {"id": "w1", "name": "Bryn", "role": "worker", "purse": 20, "account_copper": 100}
+	var a: Dictionary = {"id": "w1", "name": "Bryn", "role": "worker", "purse": 20, "account_copper": 300}
 	var b: Dictionary = {"id": "w2", "name": "Ela", "role": "worker", "purse": 0}
 	town.staff = {"w1": a, "w2": b}
 	var t: Dictionary = {"id": "tt", "funds_copper": 1000, "staff": ["w1", "w2"], "works": ["market_stall_1"],
@@ -140,13 +144,14 @@ func _init() -> void:
 	p = H.plan(town, t, a, npc, "")
 	var got: Dictionary = a.get("home_buy", {}).get("got", {})
 	var till: int = int(town.items._items[50]["struct"]["stall"]["till"])
-	check(bool(p.get("work", false)) and got.keys().size() > 0 and str(got.keys()[0]) == "flatbread", "at the stall: flatbread first (84 kcal a copper against raw meat's 62) (%s)" % str(got))
-	check(till > 20 and int(a["purse"]) == 0 and int(a["account_copper"]) == 100 - (till - 20) and int(t["funds_copper"]) == 1000 - (till - 20),
-		"he pays %d copper into the till: his purse's 20, the rest off his account (the funds pay the till)" % till)
+	check(bool(p.get("work", false)) and int(got.get("raw_meat", 0)) == 17 and not got.has("flatbread"),
+		"at the stall: raw meat first (its roast: 175 kcal a copper against flatbread's 84), 17 pieces while his coin pays (%s)" % str(got))
+	check(till == 68 and int(a["purse"]) == 0 and int(a["account_copper"]) == 252 and int(t["funds_copper"]) == 952,
+		"he pays 68 copper into the till: his purse's 20, then 48 off his account, only what the funds hold above the buy reserve (950)")
 	var kcal_got: int = 0
 	for item in got:
-		kcal_got += int(got[item]) * TownFood.kcal_of(town, str(item))
-	check(kcal_got >= int(3.0 * float(need)) or int(town.items.stores[50]["raw_meat"]) == 0, "he buys stock_days (3) of the household's rations (%d kcal)" % kcal_got)
+		kcal_got += int(got[item]) * H.meal_kcal(town, str(item))
+	check(kcal_got == 17 * 700 and int(town.items.stores[50]["raw_meat"]) == 13, "raw food counts as its roast (700 kcal a raw meat) (%d kcal)" % kcal_got)
 	p = H.plan(town, t, a, npc, "")
 	check(p.get("goal", Vector3.ZERO).distance_to(Vector3(98.65, 0.0, 98.0)) < 2.0, "then he carries it home, to the Fireplace (%s)" % str(p))
 	npc["pos"] = p["goal"]
@@ -157,15 +162,18 @@ func _init() -> void:
 	var raw0: int = int(t["homes"]["house_1"]["pantry"].get("raw_meat", 0))
 	check(raw0 > 0, "the pantry holds raw meat to cook (%d)" % raw0)
 	town.clock = float(today) * DAY + 18.5 * 3600.0
+	check(H.plan(town, t, b, npc, "dinner").is_empty(), "dinner, raw meat only and no firewood: nothing to eat at home (the inn or the fire as before)")
+	t["homes"]["house_1"]["pantry"]["flatbread"] = 2
 	p = H.plan(town, t, b, npc, "dinner")
-	check(p.get("face", Vector3.INF) != Vector3.INF and not bool(p.get("work", false)) and town.logs.any(func(l): return str(l).contains("no firewood")),
-		"no firewood on the yard: no roast; she eats the bread at home (%s)" % str(p))
+	check(bool(p.get("sit", false)) and not bool(p.get("work", false)) and town.logs.any(func(l): return str(l).contains("no firewood")),
+		"no firewood on the yard: no roast; she eats the bread at home, seated (%s)" % str(p))
 	town.yard = {"firewood": 2}
 	p = H.plan(town, t, b, npc, "dinner")
 	check(bool(p.get("work", false)) and int(town.yard["firewood"]) == 1 and t["homes"]["house_1"].has("roast"), "firewood on the yard: she roasts a batch at the Fireplace (one firewood)")
 	town.clock += 240.0 * 6.0 + 1.0
-	H.plan(town, t, b, npc, "dinner")
+	p = H.plan(town, t, b, npc, "dinner")
 	check(int(t["homes"]["house_1"]["pantry"].get("roast_meat", 0)) == mini(raw0, 6) and not t["homes"]["house_1"].has("roast"), "after roast_s a piece: roast meat in the pantry")
+	check(bool(p.get("sit", false)) or bool(p.get("work", false)), "then the meal (or the next batch) at the Fireplace (%s)" % str(p))
 
 	# The daily charge and the child.
 	var before: int = H.pantry_kcal(town, t, "house_1", true)
