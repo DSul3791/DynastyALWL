@@ -223,3 +223,31 @@ static func slot(r: Dictionary, k: int, step_m: float, row_m: float) -> Vector2:
 	var along: float = -hl + 1.0 + step_m * (0.5 + float(i % per_row)) + (step_m * 0.5 if lap % 2 == 1 else 0.0)
 	var across: float = -hw + 1.0 + row_m * (0.5 + floorf(float(i) / float(per_row)))
 	return Vector2(float(r["x"]), float(r["z"])) + dir * minf(along, hl - 1.0) + dir.orthogonal() * across
+
+
+# Ownership by place (R5; Dave 30 Dec 2026: "no resource dropped on the ground belongs to town stores until it is gathered and returned to
+# the storage area where guards can protect it"): whether a town's pile at `pos` lies in its store area: the centre circle (the store square
+# and the works ring in it), the log lot, or the yard until it is retired. A town without a zone map keeps every pile locked, as before.
+# ServerItems.town_store_at calls it (bound to the town): a town pile outside is a world good anyone may take.
+static func store_at(town_id: String, pos: Vector3, town) -> bool:
+	var t: Dictionary = town.town_of(town_id)
+
+	if t.is_empty() or not t.has("zones") or not t.has("centre"):
+		return true
+
+	var p: Vector2 = Vector2(pos.x, pos.z)
+	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+
+	if p.distance_to(stone) <= float(t["centre"]["half_m"]) + float(_zc(town).get("store_ring_m", 4.0)):
+		return true
+
+	for r in [t["zones"].get("log_lot", {}), t.get("yard", {})]:
+		if not (r as Dictionary).is_empty() and _in_rect(r, p, 2.0):
+			return true
+
+	return false
+
+
+static func _in_rect(r: Dictionary, p: Vector2, margin: float) -> bool:
+	var rel: Vector2 = (p - Vector2(float(r["x"]), float(r["z"]))).rotated(-float(r["dir"]))
+	return absf(rel.x) <= float(r["half_l"]) + margin and absf(rel.y) <= float(r["half_w"]) + margin

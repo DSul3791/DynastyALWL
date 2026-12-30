@@ -8928,6 +8928,20 @@ static func _town_owned(it: Dictionary) -> bool:
 	return town_key(str(it.get("by", "")))
 
 
+var town_store_at: Callable   # (town id, position) -> bool: the town's store area (town_zones.gd store_at, set by server_town.gd); unset: everywhere
+
+
+# A town's pile a player may not take (Dave 22 Dec 2026: players may not take from town stores): only in its store area (Dave 30 Dec 2026:
+# ground goods belong to the town only once they are back in the storage area, where guards protect them; root-cause plan R5).
+func _town_locked(it: Dictionary) -> bool:
+	return _town_owned(it) and (not town_store_at.is_valid() or bool(town_store_at.call(str(it["by"]), it.get("pos", Vector3.ZERO))))
+
+
+# _keeper for a player's take: a town pile outside its store area has none (a world good).
+func _take_keeper(it: Dictionary) -> String:
+	return "" if _town_owned(it) and not _town_locked(it) else _keeper(it)
+
+
 # A town's own key: its id ("town_<n>", server_town.gd), or the "town:<id>" owner form of its snares and fish traps.
 static func town_key(key: String) -> bool:
 	return key.begins_with("town_") or key.begins_with("town:")
@@ -12997,11 +13011,11 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 	if it.is_empty() or it.has("tree") or it.has("boulder") or not _peer_pos.has(peer):
 		return
 
-	if _town_owned(it) and str(it["by"]) != key_of(peer):
-		_say(peer, _town_pile_say(it))   # Dave 22 Dec 2026: players may not take from town stores
+	if _town_locked(it) and str(it["by"]) != key_of(peer):
+		_say(peer, _town_pile_say(it))   # Dave 22 Dec 2026: players may not take from town stores (only in its store area: root-cause plan R5)
 		return
 
-	if _keeper(it) != "" and _keeper(it) != key_of(peer):
+	if _take_keeper(it) != "" and _take_keeper(it) != key_of(peer):
 		_say(peer, HIRE_PILE_SAY)   # a hired worker's pile is the hirer's (G14, town_hire.gd)
 		return
 
@@ -23544,7 +23558,7 @@ func _chop_loose_log(peer: int, inv, id: int, tool: Array) -> void:   # `tool`: 
 	if it.is_empty() or it.has("struct") or it.has("tree") or it.has("fire") or it.has("scatter") or not _peer_pos.has(peer):
 		return
 
-	if _keeper(it) != "" and _keeper(it) != key_of(peer):
+	if _take_keeper(it) != "" and _take_keeper(it) != key_of(peer):
 		_say(peer, _town_pile_say(it) if _town_owned(it) else HIRE_PILE_SAY)
 		return
 
@@ -39432,19 +39446,59 @@ func _bulk_take_all(peer: int, inv, id: int, box) -> int:
 # Drop all (Dave 15 Dec 2026: "drops everything ... at once on the ground behind the player"; 17 Dec: on every container with an Autoload
 # button): every stack of the open container goes onto the ground at `at` (the client's spot behind the player; the player's own spot when it is
 # further than DROP_REACH_M), by the same drop_in_world as a pack drop. A slot is emptied only after its stack is on the ground, so nothing is lost
-# or doubled. Only containers that autoload (StoreRules.autoloads), never a fire, a station or remains; live animals stay. Returns the stacks dropped.
+# or doubled. Only containers that autoload (StoreRules.autoloads), a campfire's store and a horse's saddlebags (Dave 30 Dec 2026), never a station or
+# remains; live animals stay. A vehicle drops behind its rear, saddlebags behind the animal (root-cause plan R6). Returns the stacks dropped.
 const DROP_ALL_SPREAD_M := 0.5   # stacks that cannot join one pile (tools, bags) lie on a small ring round the spot, not all in one point
 
 
 func _bulk_drop_all(peer: int, id: int, box, at: Vector3) -> int:
-	var it: Dictionary = _items.get(id, {})
-
-	if it.is_empty() or it.has("fire") or not _autoloads(it) or not _peer_pos.has(peer):
+	if not _peer_pos.has(peer):
 		return 0
 
 	var here: Vector3 = _peer_pos[peer]
 	var spot: Vector3 = at if at.distance_to(here) <= DROP_REACH_M else here
+
+	if id == RideRules.SADDLEBAG_ID:   # a horse's saddlebags (Dave 30 Dec 2026, root-cause plan R6): behind the animal
+		var a: Dictionary = taming.animals.animals.get(int(taming.bag_animal.get(peer, 0)), {}) if taming != null and taming.animals != null else {}
+
+		if a.is_empty():
+			return 0
+
+		var back: Vector2 = Vector2.from_angle(float(a.get("heading", 0.0)))
+		spot = a["pos"] - Vector3(back.x, 0.0, back.y) * DROP_ALL_BEHIND_ANIMAL_M
+		spot.y = _drop_height(spot, here)
+		return _drop_stacks(peer, box, spot)
+
+	var it: Dictionary = _items.get(id, {})
+
+	if it.is_empty() or not (it.has("fire") or _autoloads(it)):   # a campfire too (Dave 30 Dec 2026): its store, not the wood burning now
+		return 0
+
+	var def: Dictionary = _structures.get(str(it.get("struct", {}).get("kind", "")), {}) if it.has("struct") else {}
+
+	if def.has("vehicle"):   # a cart, sled, sleigh or wagon: behind its rear (Dave 30 Dec 2026: "everything should land on the ground behind the cart or wagon")
+		var yaw: float = deg_to_rad(float(it["struct"].get("yaw", 0.0)))
+		spot = it["pos"] - Vector3(sin(yaw), 0.0, cos(yaw)) * (float(def.get("footprint_z", 2.0)) * 0.5 + DROP_ALL_REAR_M)
+
 	spot.y = _drop_height(spot, here)
+	var dropped: int = _drop_stacks(peer, box, spot)
+
+	if dropped > 0:
+		if it.has("struct"):
+			it["struct"].erase("autoload")   # an emptied container does not fill itself again from the pile it just dropped
+
+		_push_box(id, box)
+		_send_autoload_info(peer, id)
+
+	return dropped
+
+
+const DROP_ALL_REAR_M := 0.8           # Drop all from a vehicle: this far past its rear end
+const DROP_ALL_BEHIND_ANIMAL_M := 1.8  # Drop all from saddlebags: this far behind the animal
+
+
+# Every stack of `box` onto the ground at `spot` (one ring round it for stacks that cannot join one pile); live animals stay. Returns the stacks.
+func _drop_stacks(peer: int, box, spot: Vector3) -> int:
 	var dropped: int = 0
 
 	for slot in box.slot_count:
@@ -39460,11 +39514,6 @@ func _bulk_drop_all(peer: int, id: int, box, at: Vector3) -> int:
 		if drop_in_world(number, had, place, box.wear[slot], 0.0, NAN, NAN, key_of(peer), box.inst_of(slot)):
 			box.take_from_slot(slot, had)   # only what went to the ground
 			dropped += 1
-
-	if dropped > 0:
-		it["struct"].erase("autoload")   # an emptied container does not fill itself again from the pile it just dropped
-		_push_box(id, box)
-		_send_autoload_info(peer, id)
 
 	return dropped
 

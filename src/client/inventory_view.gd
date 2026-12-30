@@ -6704,7 +6704,7 @@ const DROP_ALL_BEHIND_M := 1.5   # Drop all lands this far behind the player (aw
 # Drop all (ACT_BULK kind 4): the server drops every stack of the open container at a spot behind the player. Auto pickup leaves those items
 # alone for its usual 15 s, as after a pack drop.
 func drop_all() -> void:
-	if net == null or not chest_mode or chest_id < 0 or _player_position.is_null():
+	if net == null or not chest_mode or (chest_id < 0 and chest_id != RideRules.SADDLEBAG_ID) or _player_position.is_null():   # saddlebags too (Dave 30 Dec 2026)
 		return
 
 	var here: Vector3 = _player_position.call()
@@ -6717,10 +6717,15 @@ func drop_all() -> void:
 	var now_msec: int = Time.get_ticks_msec()
 	var box = chest_inv
 
+	var row_at: Variant = _world.get(chest_id, {}).get("pos", null) if chest_id >= 0 else null   # a vehicle drops behind its rear (Dave 30 Dec 2026): near it, not behind the player
+
 	if box != null and auto_pickup != null:
 		for slot in box.slot_count:
 			if box.numbers[slot] != 0:
 				auto_pickup.note_drop(box.numbers[slot], at, now_msec)
+
+				if row_at is Vector3:
+					auto_pickup.note_drop(box.numbers[slot], row_at, now_msec)
 
 	net.inventory_action.rpc_id(1, Net.ACT_BULK, 4, 0, 0, at)
 

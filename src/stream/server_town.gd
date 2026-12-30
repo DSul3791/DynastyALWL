@@ -1061,6 +1061,8 @@ func _hire_next(t: Dictionary, now: float) -> void:
 			_scan_some(t)
 	elif plan_next_road(t):   # then one main road a tick, then the logging
 		_dirty = true
+	if items != null and "town_store_at" in items and not items.town_store_at.is_valid():
+		items.town_store_at = func(id: String, pos: Vector3) -> bool: return TownZones.store_at(id, pos, self)   # ownership by place (R5)
 	TownZones.catch_up(self, t)   # Pax's zone map: store, works ring, drop-off, log lot (TOWN_ROOT_CAUSES_PLAN.md slice 1)
 	preload("res://src/stream/town_titles.gd").tick(self, t)   # Tom's job titles toward the staff shares (TOWN_ROOT_CAUSES_PLAN.md slice 3)
 

@@ -29,6 +29,10 @@ class FakeTown:
 		"dropoff_half_m": 2.5, "dropoff_in_m": 1.0, "log_lot": {"half_l": 15.0, "half_w": 10.0, "max_m": 120.0, "road_clear_m": 4.0, "step_m": 5.0, "max_rise_m": 4.0, "retry_days": 1}}}
 	var day: int = 3
 	var logs: Array = []
+	var towns: Dictionary = {}
+
+	func town_of(id: String) -> Dictionary:
+		return towns.get(id, {})
 
 	func _now() -> float:
 		return 0.0
@@ -148,6 +152,13 @@ func _init() -> void:
 	t7["yard"] = {"x": 300.0, "z": 0.0, "dir": 0.0, "half_l": 25.0, "half_w": 25.0, "goods": ["27"], "pile_order": ["5"]}
 	Zones.catch_up(town, t7)
 	check(not t7["yard"].has("store") and not t7["yard"].has("log_lot"), "a yard that has piles keeps them where they are")
+	# Slice 5 (R5): a town pile is the town's only in its store area: the centre circle, the log lot, the yard.
+	town.towns["t1"] = t
+	check(Zones.store_at("t1", Vector3(0.0, 0.0, -20.0), town), "a pile on the store square: the town's (locked)")
+	check(Zones.store_at("t1", Vector3(lot_at.x, 0.0, lot_at.y), town), "a pile in the log lot: the town's")
+	check(Zones.store_at("t1", Vector3(300.0, 0.0, 10.0), town), "a pile in the yard: the town's")
+	check(not Zones.store_at("t1", Vector3(200.0, 0.0, 0.0), town), "a pile by Mountain Rd 200 m out: a world good anyone may take")
+	check(Zones.store_at("t9", Vector3(200.0, 0.0, 0.0), town), "a town without a zone map: locked everywhere, as before")
 	# Switched off: nothing.
 	var t5: Dictionary = _town()
 	town.cfg["zones"]["on"] = false
