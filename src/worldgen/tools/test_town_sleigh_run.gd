@@ -23,6 +23,14 @@ class FakeItems:
 	func town_item_id(_number: int) -> String:
 		return "log_spruce"
 
+	var counts: Dictionary = {}
+
+	func crew_pile_find(pile_id: int, _at: Vector3, _number: int, _town: String) -> int:
+		return pile_id if counts.has(pile_id) else -1
+
+	func crew_pile_count(pile_id: int, _town: String) -> int:
+		return int(counts.get(pile_id, 0))
+
 
 func check(ok: bool, what: String) -> void:
 	print(("ok   " if ok else "FAIL ") + what)
@@ -90,7 +98,45 @@ func _init() -> void:
 	out = {"work": true}
 	check(not Run.drag(town, hauler, npc, out) and not out.has("mps"), "at the piles (no walk): no change")
 
-	# 5. No sleigh_run block: as before.
+	# 5. L3b: haul hands follow the roadside piles.
+	town.cfg["work_hours"] = [7, 18]
+	town.cfg.erase("work_sun_margin_h")
+	town.cfg["hauling"] = {"sleighs": 3, "load": 7, "sleigh": "log_sleigh"}
+	town.cfg["sleigh_run"] = {"on": true, "most": 6, "load_h": 0.3}
+	t["yard"] = {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 25.0, "half_w": 25.0}
+	t["sleighs"] = 3
+	cart["src"] = "sr_log1"
+	cart["load"] = {}
+	t["jobs"].append({"id": "sr_log1", "kind": "log", "state": "done", "workers": [], "after": [], "pile_order": ["n30_0"], "spots": {"n30_0": [200.0, 0.0]}, "piles": {"n30_0": 5}})
+	fake.counts = {5: 100}
+	clock = 10.0 * 3600.0
+	var trip: float = (200.0 / 2.6 + 200.0 / (2.6 * (1.0 - 0.4 * 126.0 / 160.0))) * 24.0 + 1080.0
+	check(is_equal_approx(Run.backlog_s(town, t), 15.0 * trip), "100 logs 200 m out: 15 trips of %.0f game s (out empty, home full, 0.3 h loading)" % trip)
+	check(Run.want(town, t) == 3, "about 0.7 shift of hauling for 3 sleighs: no more sleighs")
+	fake.counts = {5: 230}
+	check(Run.want(town, t) == 3, "asked again in the same game hour: the hour's answer")
+	clock = 11.0 * 3600.0
+	check(Run.want(town, t) == 4, "230 logs (33 trips, over 3 shifts of 39,600 game s): Tom wants a 4th sleigh")
+	clock = 12.0 * 3600.0
+	check(Run.want(town, t) == 4, "the 4th not made yet: no 5th")
+	t["sleighs"] = 4
+	fake.counts = {5: 0}
+	clock = 13.0 * 3600.0
+	check(Run.want(town, t) == 4, "the piles hauled in: the number does not fall")
+	t["sleighs"] = 6
+	t["sleigh_want"] = [12, 6]
+	fake.counts = {5: 900}
+	check(Run.want(town, t) == 6, "never past sleigh_run.most (6)")
+	t["sleighs"] = 3
+	t.erase("sleigh_want")
+	t["roads_todo"] = true
+	clock = 14.0 * 3600.0
+	check(Run.want(town, t) == 3, "roads not done yet: the road crew keeps its hands")
+	t.erase("roads_todo")
+	town.cfg["sleigh_run"].erase("most")
+	check(Run.want(town, t) == 3, "no sleigh_run.most: hauling.sleighs, as before")
+
+	# 6. No sleigh_run block: as before.
 	town.cfg.erase("sleigh_run")
 	out = {"goal": Vector3(200, 0, 0), "mps": 1.6}
 	Logistics.commute(town, hauler, {"id": "sr_h", "pos": Vector3.ZERO}, out)

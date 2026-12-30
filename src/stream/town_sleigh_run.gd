@@ -115,3 +115,83 @@ static func drag(town, rec: Dictionary, npc: Dictionary, out: Dictionary) -> boo
 	out["mps"] = pace(town, rec, job, rise, ground)
 	job["pace"] = snappedf(float(out["mps"]), 0.01)
 	return true
+
+
+# --- Slice L3b (plan 3.5.7): haul hands follow the roadside piles. Each game hour Tom looks at the logs on the roadside piles that a haul
+# order still has to bring in. When they take more than one shift of work for the sleighs the town has, and all of them stand, he wants one
+# more (hauling.sleighs is the start; sleigh_run.most the end): the workers make it as now (_make_sleigh), and one more worker takes a haul
+# order (one hauler a sleigh). Only after the town's roads are done: until then the road crew keeps its hands (plan 3.5.7). The number never
+# falls (a made sleigh stays).
+
+# The sleighs the town wants now (ServerTown._make_sleigh and BuildOrder.sleigh_goods_due read it in place of hauling.sleighs).
+static func want(town, t: Dictionary) -> int:
+	var base: int = int(town.cfg.get("hauling", {}).get("sleighs", 1))
+	var c: Dictionary = _c(town)
+
+	if c.is_empty() or not bool(c.get("on", true)) or int(c.get("most", 0)) <= base:
+		return base
+
+	var hour: int = floori(town._now() / 3600.0)
+	var memo: Array = t.get("sleigh_want", [])
+
+	if memo.size() == 2 and int(memo[0]) == hour:
+		return int(memo[1])
+
+	var n: int = maxi(base, int(memo[1]) if memo.size() == 2 else base)
+	var have: int = int(t.get("sleighs", 0))
+
+	if have >= n and n < int(c["most"]) and town._roads_done(t) and backlog_s(town, t) > float(maxi(have, 1)) * shift_s(town, t):
+		n += 1
+		town._log(t, "Tom: the roadside log piles hold more than a day of hauling; the workers make sleigh %d and one more worker hauls" % n)
+
+	t["sleigh_want"] = [hour, n]
+	town._dirty = true
+	return n
+
+
+# One shift in game seconds.
+static func shift_s(town, t: Dictionary) -> float:
+	var sh: Array = town.shift_hours(t)
+	return maxf(float(sh[1]) - float(sh[0]), 1.0) * 3600.0
+
+
+# The game seconds one sleigh needs to bring in every log on the roadside piles that a haul order still has to fetch: for each pile, its
+# trips (hauling.load logs a trip) x (out empty + home full at the sleigh's flat pace, x 24 game seconds a real second, + sleigh_run.load_h).
+static func backlog_s(town, t: Dictionary) -> float:
+	if not (t.get("yard") is Dictionary) or town.items == null or vehicle(town).is_empty():
+		return 0.0
+
+	var yard: Vector2 = Vector2(float(t["yard"]["x"]), float(t["yard"]["z"]))
+	var cap: int = maxi(int(town.cfg.get("hauling", {}).get("load", 7)), 1)
+	var empty_mps: float = pace(town, {}, {})
+	var load_s: float = float(_c(town).get("load_h", 0.3)) * 3600.0
+	var open: Dictionary = {}
+	var total: float = 0.0
+
+	for j in t.get("jobs", []):
+		if str(j.get("kind", "")) == "cart" and str(j.get("state", "")) != "done":
+			open[str(j.get("src", ""))] = true
+
+	for src in t.get("jobs", []):
+		if str(src.get("kind", "")) != "log" or not open.has(str(src["id"])):
+			continue
+
+		for key in src.get("pile_order", []):
+			var spot: Variant = src.get("spots", {}).get(key)
+
+			if spot == null:
+				continue
+
+			var at: Vector2 = Vector2(float(spot[0]), float(spot[1]))
+			var number: int = int(str(key).substr(1).split("_")[0])
+			var id: int = town.items.crew_pile_find(int(src.get("piles", {}).get(key, -1)), Vector3(at.x, 0.0, at.y), number, str(t["id"]))
+			var count: int = town.items.crew_pile_count(id, str(t["id"])) if id >= 0 else 0
+
+			if count <= 0:
+				continue
+
+			var d: float = at.distance_to(yard)
+			var full_mps: float = pace(town, {}, {"load": {str(number): cap}})   # a full sleigh of this kind
+			total += ceilf(float(count) / float(cap)) * ((d / empty_mps + d / full_mps) * 24.0 + load_s)
+
+	return total
