@@ -9597,8 +9597,14 @@ func _start_craft(number: int, count: int = 1, variant: int = 0) -> void:
 
 	for item in recipes.recipe(number).get("identify", []):
 		if knowledge != null and not knowledge.is_known("i%d" % item):
-			_on_notice("You are not sure what %s really is. Press %s for inspection mode and hover it before you use it." % [table.sentence_name(item), KeyBindings.shown_key("inspect")])
-			return
+			# Crafting with a herb is a close look at it too: the same roll as hovering it in inspection mode (Dave 31 Dec 2026: the pack named his
+			# Yarrow but the mortar and pestle still refused it). A pass crafts at once; an "Unknown" may try again after a minute.
+			var entry: Dictionary = table.entry(table.id_of(item))
+			var seen: String = knowledge.reveal("i%d" % item, table.name_of(item), int(entry.get("familiarity", 100)), "horticulture", entry.get("look_alikes", []))
+
+			if not knowledge.is_known("i%d" % item):
+				_on_notice("You look closely but are not sure what %s really is (%s). Try again in a minute, or press %s for inspection mode and hover it." % [table.sentence_name(item), seen, KeyBindings.shown_key("inspect")])
+				return
 
 	net.inventory_action.rpc_id(1, Net.ACT_CRAFT_QUEUE, number, variant, count, Vector3(float(_hand_slot() + 1), 0.0, 0.0))   # at.x: the hand slot + 1 (126; no longer needed: a kept tool counts from the pack)
 
