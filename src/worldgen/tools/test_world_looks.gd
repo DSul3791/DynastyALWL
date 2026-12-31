@@ -15,23 +15,31 @@ func _check(ok: bool, what: String) -> void:
 	_failures += 0 if ok else 1
 
 
-# The AUTUMN family (index in AUTUMN_FAMILIES) a colour comes from, by its nearest palette entry; -1 if none is close.
-func _family_of(c: Color) -> int:
-	var best: int = -1
-	var best_d: float = INF
+# True when colour c is the stand's base colour times one tree shade (1 +- STAND_SHADE, each channel clamped at 1).
+func _is_shade_of(c: Color, base: Color) -> bool:
+	var ratio: float = -1.0
 
-	for f in range(FloraView.AUTUMN_FAMILIES.size()):
-		for i in FloraView.AUTUMN_FAMILIES[f][1]:
-			var a: Color = FloraView.AUTUMN[int(i)]
+	for k in range(3):
+		var have: float = [c.r, c.g, c.b][k]
+		var was: float = [base.r, base.g, base.b][k]
 
-			for shade in [1.0 - FloraView.STAND_SHADE, 1.0, 1.0 + FloraView.STAND_SHADE]:
-				var d: float = Vector3(a.r * shade - c.r, a.g * shade - c.g, a.b * shade - c.b).length()
+		if have >= 0.999:
+			if was * (1.0 + FloraView.STAND_SHADE) < 0.999:
+				return false
 
-				if d < best_d:
-					best_d = d
-					best = f
+			continue
 
-	return best
+		var r: float = have / maxf(was, 0.0001)
+
+		if r < 1.0 - FloraView.STAND_SHADE - 0.001 or r > 1.0 + FloraView.STAND_SHADE + 0.001:
+			return false
+
+		if ratio >= 0.0 and absf(r - ratio) > 0.003:
+			return false
+
+		ratio = r
+
+	return true
 
 
 func _init() -> void:
@@ -52,16 +60,17 @@ func _init() -> void:
 	var spot: Vector3 = Vector3(53310.0, 12.0, 68440.0)
 	_check(FloraView.stand_autumn_color(4711, spot) == FloraView.stand_autumn_color(4711, spot), "same id and spot give the same colour")
 
-	# Trees across one stand: most share its colour family; about one in ten is a loner.
+	# Trees across one stand: most show its one colour; about one in ten is a loner.
 	var stands_checked: int = 0
 	var stands_ok: int = 0
-	var families: Dictionary = {}
+	var bases: Dictionary = {}
 
 	for sx in range(6):
 		for sz in range(6):
 			var centre: Vector3 = Vector3(52000.0 + sx * 400.0, 10.0, 67000.0 + sz * 400.0)
 			var stand: Vector2i = FloraView.autumn_stand(centre)
-			var counts: Dictionary = {}
+			var base: Color = FloraView.stand_base_color(centre)
+			var same: int = 0
 			var total: int = 0
 
 			for n in range(120):
@@ -70,23 +79,21 @@ func _init() -> void:
 				if FloraView.autumn_stand(p) != stand:
 					continue
 
-				var fam: int = _family_of(FloraView.stand_autumn_color(sx * 100000 + sz * 1000 + n, p))
-				counts[fam] = int(counts.get(fam, 0)) + 1
 				total += 1
+				same += 1 if _is_shade_of(FloraView.stand_autumn_color(sx * 100000 + sz * 1000 + n, p), base) else 0
 
 			if total < 30:
 				continue
 
 			stands_checked += 1
-			var top: int = counts.values().max()
-			families[counts.keys()[counts.values().find(top)]] = true
+			bases[base] = true
 
-			if float(top) / float(total) >= 0.85:
+			if float(same) / float(total) >= 0.85:
 				stands_ok += 1
 
 	_check(stands_checked >= 20, "enough stands sampled (%d)" % stands_checked)
-	_check(stands_ok == stands_checked, "every stand has one colour family for 85 %% or more of its trees (%d of %d)" % [stands_ok, stands_checked])
-	_check(families.size() >= 2, "stands differ: %d colour families seen across the woods" % families.size())
+	_check(stands_ok == stands_checked, "every stand shows its one colour on 85 %% or more of its trees (%d of %d)" % [stands_ok, stands_checked])
+	_check(bases.size() >= 3, "stands differ: %d stand colours seen across the woods" % bases.size())
 
 	# A species with its own palette (birch gold) keeps to it.
 	var gold: Array[Color] = [Color(0.95, 0.80, 0.20), Color(0.90, 0.72, 0.15)]

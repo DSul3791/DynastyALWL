@@ -3898,30 +3898,33 @@ static func _stand_hash(c: Vector2i) -> int:
 	return ((c.x * 73856093) ^ (c.y * 19349663) ^ 0x5bd1e995) * 2654435761 & 0x7fffffff
 
 
+# The colour a stand turns (before each tree's own shade): one family by weight from AUTUMN, or one entry of a species' own palette.
+static func stand_base_color(at: Vector3, palette: Array[Color] = AUTUMN) -> Color:
+	var h: int = _stand_hash(autumn_stand(at))
+
+	if palette != AUTUMN:
+		return palette[(h >> 8) % palette.size()]
+
+	var roll: int = h % 100
+	var family: Array = AUTUMN_FAMILIES[AUTUMN_FAMILIES.size() - 1][1]
+
+	for f in AUTUMN_FAMILIES:
+		if roll < int(f[0]):
+			family = f[1]
+			break
+
+		roll -= int(f[0])
+
+	return AUTUMN[int(family[(h >> 8) % family.size()])]
+
+
 static func stand_autumn_color(id: int, at: Vector3, palette: Array[Color] = AUTUMN) -> Color:
 	var mix: int = (id * 2654435761) & 0x7fffffff
 
 	if (mix >> 4) % STAND_LONER == 0:
 		return _autumn_color(id, palette)
 
-	var h: int = _stand_hash(autumn_stand(at))
-	var base: Color
-
-	if palette == AUTUMN:
-		var roll: int = h % 100
-		var family: Array = AUTUMN_FAMILIES[AUTUMN_FAMILIES.size() - 1][1]
-
-		for f in AUTUMN_FAMILIES:
-			if roll < int(f[0]):
-				family = f[1]
-				break
-
-			roll -= int(f[0])
-
-		base = AUTUMN[int(family[(h >> 8) % family.size()])]
-	else:
-		base = palette[(h >> 8) % palette.size()]
-
+	var base: Color = stand_base_color(at, palette)
 	var shade: float = 1.0 - STAND_SHADE + 2.0 * STAND_SHADE * float((mix >> 8) % 100) / 100.0
 	return Color(minf(base.r * shade, 1.0), minf(base.g * shade, 1.0), minf(base.b * shade, 1.0))
 
