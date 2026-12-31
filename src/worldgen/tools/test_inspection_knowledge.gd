@@ -7,6 +7,7 @@ extends SceneTree
 
 const KnowledgeScript := preload("res://src/client/inspection_knowledge.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
+const ViewScript := preload("res://src/client/inventory_view.gd")
 const TINDER_ID := 79        # data/tables/flora.json ids
 const OAK_ID := 0
 const MANGROVE_ID := 10
@@ -87,4 +88,20 @@ func _init() -> void:
 	w._unknown_until["i9"] = 0
 	w.stats["memory"] = -100
 	check(w.reveal("i9", "Sorrel", 0, "horticulture", ["Nightshade"]) == "Might be Nightshade" and int(w._unknown_until["i9"]) > Time.get_ticks_msec(), "a failed check keeps the guess and waits the retry time again")
+	# Crafting or using a herb takes the close look itself (inventory_view.close_look): a pass knows it, a fail shows "Unknown" and does not roll
+	# again for a minute.
+	var view = ViewScript.new()
+	var c = _fresh()
+	view.knowledge = c
+	view.table = table   # setup() is not run headless
+	var herb: int = table.number_of("yarrow")
+	c.stats["memory"] = 100
+	check(view.close_look(herb) == "" and c.is_known("i%d" % herb), "a close look that passes knows the Yarrow, so the craft goes on")
+	c._notebook = {}
+	c.stats["memory"] = -100
+	c.stats["horticulture"] = 100   # the figure-out check always passes: "Unknown", never a wrong guess
+	check(view.close_look(herb) == "Unknown" and not c.is_known("i%d" % herb), "a close look that fails says Unknown and refuses")
+	c.stats["memory"] = 100
+	check(view.close_look(herb) == "Unknown", "a second look inside the minute does not roll again")
+	view.free()
 	quit(1 if failures > 0 else 0)
