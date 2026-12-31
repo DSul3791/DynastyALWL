@@ -1031,8 +1031,15 @@ func _chore_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
 		return
 
 	if str(npc.get("round_for", "")) != str(goal):   # once for each goal: a way round on the ground's own cells; none, the side tries
+		if walk != null and not walk.has_budget():
+			return   # this frame's route time is spent: next step (its many water reads, Lane A 8e8775c3 p99)
+
 		npc["round_for"] = str(goal)
+		var round_t: int = Time.get_ticks_usec()
 		var way: Array = _round_path(npc["pos"], goal)
+
+		if walk != null:
+			walk.charge(Time.get_ticks_usec() - round_t)
 
 		if not way.is_empty():
 			npc["round"] = way
@@ -1104,7 +1111,7 @@ func _way_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> bool:
 		npc.erase("way_best")
 
 	var way: Array = npc["way"]
-	var at: Vector3 = goal if way.size() == 1 and Vector2((way[0] as Vector3).x - goal.x, (way[0] as Vector3).z - goal.z).length() < WAY_NEW_M else way[0]
+	var at: Vector3 = goal if way.size() == 1 and not bool(npc.get("way_short", false)) and Vector2((way[0] as Vector3).x - goal.x, (way[0] as Vector3).z - goal.z).length() < WAY_NEW_M else way[0]
 	var r: Dictionary = _move(npc, at, top, dt, Vector3.INF, goal)
 	var to_at: float = Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length()
 
@@ -1118,6 +1125,8 @@ func _way_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> bool:
 
 			if bool(npc.get("way_short", false)) and Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).length() <= WAY_REACH_M:
 				npc["way_held_until"] = _t + WAY_HOLD_S   # no replanning every step into the same wall (Lane A 8e8775c3: 88 stuck lines, p99)
+				npc["way_fails"] = int(npc.get("way_fails", 0)) + 1   # a job that wants it nearer gets the old walk after WAY_FAILS holds (review)
+				_walk_note(npc, goal, "goal inside something, held at its nearest open spot")
 
 		return true
 
@@ -1143,7 +1152,7 @@ func _walk_note(npc: Dictionary, goal: Vector3, why: String) -> void:
 	if int(npc.get("way_fails", 0)) < WAY_FAILS:
 		return
 
-	print("walk: %s stuck at %d,%d for goal %d,%d (%s; last refused by %s)" % [str(npc.get("name", npc.get("id", "?"))), int(npc["pos"].x), int(npc["pos"].z), int(goal.x), int(goal.z), why, walk.blocked_by if walk != null else "?"])
+	print("walk: %s stuck at %d,%d for goal %d,%d (%s; last refused by %s)" % [str(npc.get("name", npc.get("id", "?"))), int(npc["pos"].x), int(npc["pos"].z), int(goal.x), int(goal.z), why, str(npc.get("blocked_by", "?"))])
 
 
 # A stuck chore walk follows its way round (_round_path) point by point; at its end, or after round_most_s, the goal again.
@@ -1292,7 +1301,11 @@ func _walk_step(npc: Dictionary, target: Vector3, speed: float, dt: float, arriv
 
 	if town:
 		_town_doors(npc)
+	walk.blocked_by = ""
 	var r: Dictionary = walk.step(npc["pos"], target, speed, dt, arrive_m, npc["heading"], goal, town, people)
+
+	if not bool(r["moved"]) and walk.blocked_by != "":
+		npc["blocked_by"] = walk.blocked_by   # this walker's own last refusal, for its stuck note
 	_crowd_wait(npc, r, people, target, dt)
 	return r
 

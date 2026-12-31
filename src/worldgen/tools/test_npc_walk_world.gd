@@ -481,6 +481,27 @@ func _init() -> void:
 
 	check(gate_items.gates.is_empty() and npcs.npcs["east"]["pos"].distance_to(goals["east"]) < 0.6, "a door a player left open stays open (%s)" % str(gate_items.gates))
 
+	# A job goal at a fire's middle (and one inside a wall): the walker stops at the open spot beside it and holds, never walks in
+	# (Lane A 8e8775c3 stuck lines replanned into the same spot every step).
+	for blocker in ["fire", "wall"]:
+		var thing: Dictionary = WalkWorld.circle(500.0, 100.0, WalkWorld.FIRE_R, G - 0.2, G + 0.4) if blocker == "fire" else WalkWorld.rect(500.0, 100.0, 0.0, 0.15, 2.0, G, G + 3.0)
+		thing[blocker] = true
+		npcs.walk = world([thing])
+		npcs.player_positions = func(): return []
+		npcs.npcs["east"]["pos"] = Vector3(495.0, G, 100.0)
+		npcs.npcs["east"].erase("way")
+		npcs.npcs["east"].erase("way_goal")
+		goals["east"] = Vector3(500.0, G, 100.0)
+		var in_it: int = 0
+
+		for i in 200:
+			npcs.tick(0.1)
+			in_it += 1 if WalkWorld.outside(thing, npcs.npcs["east"]["pos"].x, npcs.npcs["east"]["pos"].z) < WalkWorld.BODY_M - 0.05 else 0
+
+		var held_at: Vector3 = npcs.npcs["east"]["pos"]
+		check(in_it == 0 and Vector2(held_at.x - 500.0, held_at.z - 100.0).length() <= 2.0 and npcs.npcs["east"].has("way_held_until"),
+			"a goal inside a %s: the walker holds beside it, never inside (%s, %d steps in it)" % [blocker, str(held_at), in_it])
+
 	# S5: a town worker sent upstairs (the town's scripted floor_y) walks the real stairs and stands on the real upper floor.
 	var inn_stair: Dictionary = WalkWorld.rect(400.0, 100.0, 0.0, 0.6, 2.0, G, G + 4.0)
 	inn_stair["top_kind"] = WalkWorld.Top.RAMP

@@ -57,7 +57,19 @@ var _cost_print_ms: int = 0
 var cost_print_s: float = 300.0   # a "walk cost:" line this often (0: never)
 
 
-const REBUILDS_A_FRAME := 3   # shared lists rebuilt in one frame at most; past it a stale list serves one more frame
+const REBUILDS_A_FRAME := 3   # shared lists rebuilt in one frame at most; past it a stale list serves on, up to SNAP_MOST_MS old
+const SNAP_MOST_MS := 10000
+
+
+# True while this frame has route time left (server_npcs: its coarse way round waits for it too).
+func has_budget() -> bool:
+	return _budget_left > 0
+
+
+# Route time spent outside way() (server_npcs._round_path), taken from this frame's budget and counted in the walk cost.
+func charge(usec: int) -> void:
+	_budget_left -= usec
+	_frame_usec += usec
 
 
 func frame_start() -> void:
@@ -69,7 +81,7 @@ func frame_start() -> void:
 
 	if cost_print_s > 0.0 and Time.get_ticks_msec() - _cost_print_ms >= int(cost_print_s * 1000.0):
 		if _cost_print_ms > 0:
-			print("walk cost: max frame %.2f ms over %d frames; %d routes, %d list rebuilds, %d put off" % [float(_cost_max_usec) / 1000.0, _cost_frames, _cost_ways, _cost_rebuilds, paths_put_off])
+			print("walk cost: max frame %.2f ms over %d frames; %d routes, %d list rebuilds, %d put off (all time)" % [float(_cost_max_usec) / 1000.0, _cost_frames, _cost_ways, _cost_rebuilds, paths_put_off])
 
 		_cost_print_ms = Time.get_ticks_msec()
 		_cost_max_usec = 0
@@ -178,7 +190,7 @@ func shapes_near(at: Vector3) -> Array:
 	var now: int = SimTime.msec()
 	var kept: Dictionary = _snaps.get(cell, {})
 
-	if not kept.is_empty() and (now - int(kept["ms"]) < SNAP_LIFE_MS or _rebuilds_left <= 0):
+	if not kept.is_empty() and (now - int(kept["ms"]) < SNAP_LIFE_MS or (_rebuilds_left <= 0 and now - int(kept["ms"]) < SNAP_MOST_MS)):
 		return kept["shapes"]   # fresh, or this frame's rebuilds are spent (a stale list one frame more)
 
 	var started: int = Time.get_ticks_usec()
@@ -232,8 +244,9 @@ func gather(at: Vector3, reach: float) -> Array:
 # The shapes of one world item, built again only when its place, kind, count or fire changed.
 func _item_shapes(id: int, it: Dictionary) -> Array:
 	var st: Variant = it.get("struct", null)
-	var sig: Array = [it["pos"], int(it.get("count", 1)), it.has("fire"), it.get("rot_y", 0.0),
-		str((st as Dictionary).get("kind", "")) if st is Dictionary else "", (st as Dictionary).has("site") if st is Dictionary else false]
+	var sig: Array = [it["pos"], int(it.get("count", 1)), it.has("fire"), it.get("rot_y", 0.0), it.get("number", 0), it.has("skid"), it.has("fall"), it.get("by", ""),
+		str((st as Dictionary).get("kind", "")) if st is Dictionary else "", (st as Dictionary).has("site") if st is Dictionary else false,
+		(st as Dictionary).get("yaw", 0.0) if st is Dictionary else 0.0, (st as Dictionary).get("owner", "") if st is Dictionary else ""]
 	var seen: Variant = _items_seen.get(id, null)
 
 	if seen != null and seen[0] == sig:
