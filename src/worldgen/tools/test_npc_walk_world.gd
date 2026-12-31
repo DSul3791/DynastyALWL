@@ -20,8 +20,14 @@ class FakeItems extends RefCounted:
 	@warning_ignore("unused_private_class_variable")
 	var _carts = null   # read by the walk world as items._carts
 
+	var gates: Array = []   # crew_gate calls: [id, shut]
+
 	func _ids_near(_at: Vector3, _r: float) -> Array:
 		return _items.keys()
+
+	func crew_gate(id: int, shut: int) -> int:
+		gates.append([id, shut])
+		return shut
 
 	static func town_key(key: String) -> bool:
 		return key.begins_with("town_") or key.begins_with("town:")
@@ -263,7 +269,7 @@ func _init() -> void:
 
 	# A town's shut door: a town walker passes, anyone else goes round.
 	var door: Dictionary = WalkWorld.rect(5.0, 0.0, 0.0, 0.1, 0.6, G, G + 2.2)
-	door["town_door"] = true
+	door["town_door"] = -1   # no world id: passes, nothing to open
 	var doors = world([left, right, door])
 	check(doors.solid([door], 5.0, 0.0, G) and not doors.solid([door], 5.0, 0.0, G, Vector3.INF, true), "a town door is shut to others, open to a town walker")
 	done = walk_route(doors, Vector3(0.0, G, 0.0), Vector3(10.0, G, 0.0), true)
@@ -401,6 +407,21 @@ func _init() -> void:
 
 	e_end = npcs.npcs["east"]["pos"]
 	check(e_end.distance_to(goals["east"]) < 0.6, "and goes through once the player leaves (%s)" % str(e_end))
+
+	# S4: a town NPC opens a town door on its way as a player does, and shuts it behind it.
+	var gate_door: Dictionary = WalkWorld.rect(305.0, 100.0, 0.0, 0.1, 0.6, G, G + 2.2)
+	gate_door["town_door"] = 9
+	npcs.walk = world([WalkWorld.rect(305.0, 103.6, 0.0, 0.15, 3.0, G, G + 3.0), WalkWorld.rect(305.0, 96.4, 0.0, 0.15, 3.0, G, G + 3.0), gate_door])
+	var gate_items: FakeItems = FakeItems.new()
+	npcs.walk.items = gate_items
+	npcs.npcs["east"]["pos"] = Vector3(300.0, G, 100.0)
+	goals["east"] = Vector3(310.0, G, 100.0)
+
+	for i in 300:
+		npcs.tick(0.1)
+
+	e_end = npcs.npcs["east"]["pos"]
+	check(e_end.distance_to(goals["east"]) < 0.6 and gate_items.gates.has([9, 0]) and gate_items.gates.has([9, 1]), "a town NPC opens the town door, walks through and shuts it (%s, %s)" % [str(e_end), str(gate_items.gates)])
 
 	print("npc walk world: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

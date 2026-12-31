@@ -1248,9 +1248,43 @@ func _walk_step(npc: Dictionary, target: Vector3, speed: float, dt: float, arriv
 		npc.erase("aside_to")
 
 	var people: Array = _people_near(npc, goal)
+
+	if town:
+		_town_doors(npc)
 	var r: Dictionary = walk.step(npc["pos"], target, speed, dt, arrive_m, npc["heading"], goal, town, people)
 	_crowd_wait(npc, r, people, target, dt)
 	return r
+
+
+# --- Town doors (NPC_PATHING_PLAN.md 3.5, S4) ---
+# A town NPC opens a town building's shut door it comes within DOOR_OPEN_M of, as a player's E does (ServerItems.crew_gate: the guards' gate
+# call), and shuts it once DOOR_SHUT_M past. A player's door is never a "town_door" shape (npc_walk_world.gd _add_piece): never opened.
+
+const DOOR_OPEN_M := 1.0
+const DOOR_SHUT_M := 1.5
+
+
+func _town_doors(npc: Dictionary) -> void:
+	if walk.items == null or not walk.items.has_method("crew_gate"):
+		return
+
+	var at: Vector3 = npc["pos"]
+	var mine: Dictionary = npc.get("doors", {})   # world id -> the door's middle, opened by this NPC
+
+	for sh in walk.shapes_near(at):
+		if sh.has("town_door") and int(sh["town_door"]) >= 0 and not mine.has(int(sh["town_door"])) and NpcWalkWorld.outside(sh, at.x, at.z) <= DOOR_OPEN_M:
+			if int(walk.items.crew_gate(int(sh["town_door"]), 0)) == 0:
+				mine[int(sh["town_door"])] = Vector2(float(sh["x"]), float(sh["z"]))
+
+	for id in mine.keys():
+		if Vector2(at.x, at.z).distance_to(mine[id]) >= DOOR_SHUT_M + 0.6:
+			walk.items.crew_gate(int(id), 1)   # shut behind it (it was shut before); a door gone answers -1
+			mine.erase(id)
+
+	if mine.is_empty():
+		npc.erase("doors")
+	else:
+		npc["doors"] = mine
 
 
 # --- People give way (NPC_PATHING_PLAN.md 3.3, S3) ---

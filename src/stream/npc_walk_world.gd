@@ -218,7 +218,7 @@ func _add_item(out: Array, id: int, it: Dictionary) -> void:
 		return
 
 	if it.has("struct"):
-		_add_piece(out, it)
+		_add_piece(out, it, id)
 		return
 
 	if items._loose_log(it):
@@ -255,7 +255,7 @@ const SOLID_LOOKS := ["chest", "workbench", "chopping_block", "tool_rack", "vice
 const WALL_KINDS := ["wall", "fence", "door", "glass", "pillar", "railing", "beam", "wall_top"]   # never let through for a goal beside them
 
 
-func _add_piece(out: Array, it: Dictionary) -> void:
+func _add_piece(out: Array, it: Dictionary, id: int = -1) -> void:
 	var st: Dictionary = it["struct"]
 
 	if st.has("site") or st.has("bridge") or bool(st.get("road", false)):
@@ -302,7 +302,7 @@ func _add_piece(out: Array, it: Dictionary) -> void:
 		shape["wall"] = true
 
 	if def.has("toggle") and bool(def.get("blocks_walk", false)) and (items.town_key(str(it.get("by", ""))) or items.town_key(str(st.get("owner", "")))):
-		shape["town_door"] = true   # S1: a town walker passes a town's own shut door (slice S4 opens it as a player does)
+		shape["town_door"] = id   # a town walker passes a town's own shut door; server_npcs._town_doors opens it as a player does (S4)
 
 	out.append(shape)
 
