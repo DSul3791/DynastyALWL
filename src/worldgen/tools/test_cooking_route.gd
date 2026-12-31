@@ -453,16 +453,16 @@ func _init() -> void:
 	# The town butcher's put (server_items.crew_dry_put): the player's rules, no Scraper in hand, only on a rack.
 	var fits: int = int(floor(DryingRack.max_kg() / float(kg.get("raw_meat", 0.5)) + 0.0001))
 	check(items.crew_dry_put(rack, "raw_meat", fits + 6) == fits, "7g. a crew puts raw meat on the rack up to its %d kg: %d pieces" % [int(DryingRack.max_kg()), fits])
-	var box = items._chests[int(items._items[rack]["struct"]["uid"])]
+	var rack_box = items._chests[int(items._items[rack]["struct"]["uid"])]
 	var clocked: bool = true
 
-	for sl in box.slot_count:
-		if box.numbers[sl] == num("raw_meat") and not box.inst_of(sl).has("dry"):
+	for sl in rack_box.slot_count:
+		if rack_box.numbers[sl] == num("raw_meat") and not rack_box.inst_of(sl).has("dry"):
 			clocked = false
 
 	check(clocked, "7h. the crew's raw meat gets its drying clock")
 	check(items.crew_dry_put(rack, "raw_meat", 1) == 0, "7i. the full rack takes no more")
-	box.remove(num("raw_meat"), fits)
+	rack_box.remove(num("raw_meat"), fits)
 	check(items.crew_dry_put(rack, "hide", 1) == 0 and items.crew_dry_put(rack, "stick", 1) == 0 and items.crew_dry_put(smoker, "raw_meat", 1) == 0,
 		"7j. no crew put for a hide (it wants a Scraper in hand), a stick (it does not dry), or a store that is not a rack")
 
