@@ -23039,6 +23039,8 @@ func _holds_up(base: Dictionary, base_id: int) -> bool:
 		if int(id) != base_id and apart <= maxf(maxf(PlacementRules.HOLDS_UP_NEAR_M, base_reach), float(odef.get("footprint_x", 0.0)) * 0.5 + 0.5 if str(odef.get("piece_kind", "")) == PlacementRules.BEAM_KIND else 0.0) and (float(other["pos"].y) > float(base["pos"].y) + 0.05 or hung) and str(odef.get("kit", "")) != "" and not bool(odef.get("foundation", false)) and (str(odef.get("piece_kind", "")) != PlacementRules.FENCE_KIND or base_kind == "floor"):   # a fence on a ceiling's edge rests on it (R-BUILD-SNAP-ALL)
 			near.append(row)
 
+	var supported: Dictionary = {}   # TODO B6: the pieces that still reach the ground with `base` gone, read once, when first needed
+
 	for row in near:
 		var kit: String = str(_structures[str(_items[int(row["id"])]["struct"]["kind"])]["kit"])
 		var at: Vector2 = Vector2(row["pos"].x, row["pos"].z)
@@ -23064,7 +23066,10 @@ func _holds_up(base: Dictionary, base_id: int) -> bool:
 			if not bool(alone[2]) or (alone[0] as Vector3).distance_to(row["pos"]) > 0.05:
 				return true
 
-			if not _grounded_without(row, rows, base_id, flat):
+			if supported.is_empty():
+				supported = _supported_ids(rows, base_id, flat)
+
+			if not supported.has(int(row["id"])):
 				return true   # still snapped, but only to pieces that rest on `base` or float (a row of ceilings off one wall: TODO B6)
 
 			break
@@ -23072,53 +23077,66 @@ func _holds_up(base: Dictionary, base_id: int) -> bool:
 	return false
 
 
-# TODO B6 (support rule after R-BUILD-SNAP-ALL): whether piece `start` still traces down to the ground with `base_id` gone. Breadth-first over "rests on"
-# links (snap with that one row gives the piece's own spot on a base, or it stands on that floor's top) from `start`, `base_id` left out, until a grounded
-# piece: a foundation, or a foot within PlacementRules.GROUND_REACH_M of the ground. A search that reaches SUPPORT_SEARCH_MAX pieces or the edge of the
-# rows read (`rows` lie within HOLDS_UP_ROWS_M of `centre`) counts as grounded, so a big hall is never refused by mistake.
-const SUPPORT_SEARCH_MAX := 48
-const SUPPORT_LINK_M := 7.0   # a piece rests on pieces this near across the ground (a 12 m beam's end cell from its middle, with reach)
+# TODO B6 (support rule after R-BUILD-SNAP-ALL): the ids of `rows` that still reach the ground with `base_id` gone. The set grows from the grounded pieces
+# (a foundation, or a foot within PlacementRules.GROUND_REACH_M of the ground, the cave floor in a cave) by the placement rule itself: a piece joins when
+# PlacementRules.snap against the set gives its own spot on a base (so a roof corner on two wall tops, or a wall hung under a gable over a foundation,
+# needs both in the set), or it stands on a floor's top in the set (placed free). Unbuilt sites hold nothing. Pieces near the edge of the rows read
+# (`rows` lie within HOLDS_UP_ROWS_M of `centre`) count as supported: what holds them may lie outside.
+# shortcut: a row of ceilings reaching past HOLDS_UP_ROWS_M - SUPPORT_EDGE_M from `base` is not traced to its end (TODO B6 part B keeps rows to 3 cells).
+const SUPPORT_EDGE_M := 7.0    # a piece rests on pieces this near across the ground (a 12 m beam's end cell from its middle, with reach)
+const SUPPORT_PASSES := 8      # growth passes over the rows (lowest first, so most builds settle in one or two); past this, the rest count as supported
 
 
-func _grounded_without(start: Dictionary, rows: Array, base_id: int, centre: Vector2) -> bool:
-	var pool: Array = rows.filter(func(r): return int(r["id"]) != base_id)
-	var seen: Dictionary = {int(start["id"]): true}
-	var queue: Array = [start]
-	var visited: int = 0
+func _supported_ids(rows: Array, base_id: int, centre: Vector2) -> Dictionary:
+	var pool: Array = rows.filter(func(r): return int(r["id"]) != base_id and not _items[int(r["id"])]["struct"].has("site"))
+	pool.sort_custom(func(a, b): return float(a["pos"].y) < float(b["pos"].y))
+	var held: Dictionary = {}
+	var held_rows: Array = []
 
-	while not queue.is_empty():
-		var cur: Dictionary = queue.pop_front()
-		var cur_pos: Vector3 = cur["pos"]
-		var cur_def: Dictionary = _structures.get(str(_items[int(cur["id"])]["struct"]["kind"]), {})
-		visited += 1
+	for r in pool:
+		var pos: Vector3 = r["pos"]
+		var def: Dictionary = _structures.get(str(_items[int(r["id"])]["struct"]["kind"]), {})
+		var under: float = _ground_top(pos.x, pos.z)
 
-		if visited > SUPPORT_SEARCH_MAX or Vector2(cur_pos.x, cur_pos.z).distance_to(centre) > HOLDS_UP_ROWS_M - SUPPORT_LINK_M:
-			return true
+		if not is_nan(under):
+			under = _cave_ground(pos, under)
 
-		if bool(cur_def.get("foundation", false)) or absf(cur_pos.y - _ground_top(cur_pos.x, cur_pos.z)) <= PlacementRules.GROUND_REACH_M:
-			return true
+		if bool(def.get("foundation", false)) or Vector2(pos.x, pos.z).distance_to(centre) > HOLDS_UP_ROWS_M - SUPPORT_EDGE_M or (not is_nan(under) and absf(pos.y - under) <= PlacementRules.GROUND_REACH_M):
+			held[int(r["id"])] = true
+			held_rows.append(r)
 
-		var kit: String = str(cur_def.get("kit", ""))
-		var roof: bool = str(cur_def.get("piece_kind", "")) in [PlacementRules.ROOF_PANEL_KIND, PlacementRules.ROOF_HIP_KIND]
+	for _pass in SUPPORT_PASSES:
+		var grew: bool = false
 
-		for q in pool:
-			if seen.has(int(q["id"])) or Vector2(q["pos"].x, q["pos"].z).distance_to(Vector2(cur_pos.x, cur_pos.z)) > SUPPORT_LINK_M:
+		for r in pool:
+			if held.has(int(r["id"])):
 				continue
 
-			var rests: bool = absf(PlacementRules.support_top(_structures_cfg, cur_pos, [q], true) - cur_pos.y) <= 0.05   # stands on that floor's top (placed free too)
+			var pos: Vector3 = r["pos"]
+			var def: Dictionary = _structures.get(str(_items[int(r["id"])]["struct"]["kind"]), {})
+			var by: Array = held_rows.filter(func(q): return Vector2(q["pos"].x, q["pos"].z).distance_to(Vector2(pos.x, pos.z)) <= PlacementRules.HOLDS_UP_SNAP_M)
+			var rests: bool = absf(PlacementRules.support_top(_structures_cfg, pos, by, true) - pos.y) <= 0.05   # stands on a floor's top (placed free too)
+			var roof: bool = str(def.get("piece_kind", "")) in [PlacementRules.ROOF_PANEL_KIND, PlacementRules.ROOF_HIP_KIND]
 
 			for mode in ([0, 1] if roof else [0]):
-				if rests:
+				if rests or by.is_empty():
 					break
 
-				var on_q: Array = PlacementRules.snap(_structures_cfg, kit, cur_pos, int(round(float(cur["yaw"]))), [q], mode)
-				rests = bool(on_q[2]) and (on_q[0] as Vector3).distance_to(cur_pos) <= 0.05
+				var on_set: Array = PlacementRules.snap(_structures_cfg, str(def.get("kit", "")), pos, int(round(float(r["yaw"]))), by, mode)
+				rests = bool(on_set[2]) and (on_set[0] as Vector3).distance_to(pos) <= 0.05
 
 			if rests:
-				seen[int(q["id"])] = true
-				queue.append(q)
+				held[int(r["id"])] = true
+				held_rows.append(r)
+				grew = true
 
-	return false
+		if not grew:
+			return held
+
+	for r in pool:   # still growing after SUPPORT_PASSES: never refuse on a guess
+		held[int(r["id"])] = true
+
+	return held
 
 
 # Gate review of #2592: a column of hung pillars must not hold itself up. Pillar A hung under `base` and pillar B hung under A: without `base`, A would
