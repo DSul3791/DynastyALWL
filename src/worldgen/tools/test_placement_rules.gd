@@ -577,6 +577,7 @@ func _init() -> void:
 	_hung_wall_checks(cfg)
 	_snap_all_checks(cfg)
 	_snap_all_2_checks(cfg)
+	_snap_all_3_checks(cfg)
 	print("placement rules: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -1144,3 +1145,27 @@ func _snap_all_2_checks(cfg: Dictionary) -> void:
 	check(fence_state >= 0 and bool(under_fence[2]) and under_fence[0].is_equal_approx(Vector3(141.0, 10.0 - top_m, 142.0)), "a foundation snaps under a lone fence, the fence on its edge (%s)" % str(under_fence))
 	var tri_point: Array = [{"pos": Vector3(2.3, 10.0, 0.0), "state": int(st["thatch_triangle_foundation"]["state"]), "yaw": 90.0}]   # a corner pointing -x, 2 m into the square
 	check(Rules._slab_overlaps(cfg, found, Vector3(0.0, 10.0, 0.0), 0.0, tri_point), "a triangle's corner reaching into the new slab is seen")
+
+
+# R-BUILD-SNAP-ALL slice 3 (Dave 30 Dec 2026): pillars on wall tops and beam ends, fences on ceiling edges and at posts and wall ends, roofs on beams.
+func _snap_all_3_checks(cfg: Dictionary) -> void:
+	var st: Dictionary = cfg["structures"]
+	var wall: int = int(st["wall_section"]["state"])
+	var lone_wall: Array = [{"pos": Vector3(100.0, 10.0, 100.0), "state": wall, "yaw": 0.0}]
+	var pillar_kit: String = str(st["wooden_pillar"]["kit"])
+	var on_wall: Array = Rules.snap(cfg, pillar_kit, Vector3(101.1, 14.1, 100.1), 0, lone_wall)
+	check(bool(on_wall[2]) and on_wall[0].is_equal_approx(Vector3(101.0, 14.0, 100.0)), "a pillar stands on a wall top's end (%s)" % str(on_wall))
+	var beam: Array = [{"pos": Vector3(110.0, 12.0, 110.0), "state": int(st["log_beam_4m"]["state"]), "yaw": 0.0}]
+	var on_beam: Array = Rules.snap(cfg, pillar_kit, Vector3(112.1, 12.3, 110.1), 0, beam)
+	check(bool(on_beam[2]) and on_beam[0].is_equal_approx(Vector3(112.0, 12.0 + Rules.BEAM_TOP_M, 110.0)), "a pillar stands on a flat beam's end (%s)" % str(on_beam))
+	var ground_aim: Array = Rules.snap(cfg, pillar_kit, Vector3(101.1, 10.0, 100.6), 0, lone_wall)
+	check(not is_equal_approx(ground_aim[0].y, 14.0), "aimed at the ground, a pillar is never lifted onto the wall's top (%s)" % str(ground_aim))
+	var ceiling: Array = [{"pos": Vector3(130.0, 12.0, 130.0), "state": int(st["floor_section"]["state"]), "yaw": 0.0}]
+	var fence_edge: Array = Rules.snap(cfg, "thatch_fence_kit", Vector3(130.1, 12.1, 131.1), 0, ceiling)
+	check(bool(fence_edge[2]) and fence_edge[0].is_equal_approx(Vector3(130.0, 12.0 + Rules.CEILING_TOP_M, 131.0)) and int(fence_edge[1]) == 0, "a fence stands on a ceiling's edge (%s)" % str(fence_edge))
+	var post: Array = [{"pos": Vector3(160.0, 10.0, 160.0), "state": int(st["wooden_pillar"]["state"]), "yaw": 0.0}]
+	var at_post: Array = Rules.snap(cfg, "thatch_fence_kit", Vector3(161.1, 10.0, 160.1), 0, post)
+	check(is_equal_approx(at_post[0].x, 161.0) and is_equal_approx(at_post[0].z, 160.0) and int(at_post[1]) == 0, "a fence's end lines up at a post (%s)" % str(at_post))
+	var on_end: Array = Rules.snap(cfg, "thatch_fence_kit", Vector3(102.1, 10.0, 100.1), 0, lone_wall)
+	check(is_equal_approx(on_end[0].x, 102.0) and is_equal_approx(on_end[0].z, 100.0) and int(on_end[1]) == 0, "a fence goes on from a wall's end (%s)" % str(on_end))
+	check(Rules.roof_connections(cfg, beam, Vector3(110.0, 12.0, 110.0)).size() == 2, "a flat beam's top gives a roof panel two cells to rest on")
