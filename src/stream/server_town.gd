@@ -967,12 +967,15 @@ func _beds_free(t: Dictionary) -> int:
 # and the funds hold cfg[key].hire_days of wages.
 func _hire_trade(t: Dictionary, role: String, key: String) -> void:
 	var hc: Dictionary = cfg.get(key, {})
-	var ready: bool = not hc.is_empty() and not _has_role(t, role) and int(t.get("funds_copper", 0)) >= growth.cash_a_day(t) * int(hc.get("hire_days", 3)) and _larder_holds(t)
+
+	if hc.is_empty() or _has_role(t, role):
+		return
 
 	for w in hc.get("after_works", []):
-		ready = ready and (t.get("works", []) as Array).has(str(w))
+		if not (t.get("works", []) as Array).has(str(w)):
+			return   # the shop first, then the larder count (every food pile and crate): Lane A f724d704 put this part at 52% of the town tick, 25 staff, no shops yet
 
-	if not ready:
+	if int(t.get("funds_copper", 0)) < growth.cash_a_day(t) * int(hc.get("hire_days", 3)) or not _larder_holds(t):
 		return
 
 	if not _hire_role(t, role).is_empty() and roster_changed.is_valid():
@@ -1324,8 +1327,10 @@ func _start_carter(t: Dictionary, wk: String = "wagon") -> void:
 
 
 func _yard_done(t: Dictionary) -> bool:
+	var id: String = "%s_yard1" % t.get("id", "")   # made once, not once a board order (Lane A f724d704: the board holds every done order)
+
 	for job in t.get("jobs", []):
-		if str(job["id"]) == "%s_yard1" % t["id"]:
+		if str(job["id"]) == id:
 			return str(job.get("state", "")) == "done"
 
 	return false
@@ -6015,9 +6020,10 @@ func _place_plan(t: Dictionary, w: String) -> bool:   # true when it laid or tri
 			return false
 
 		var lot: Dictionary = {}   # the lot is cleared of trees and levelled first (Lane A inn check: on a 5.5 to 7.5 m slope the walls gapped)
+		var lot_id: String = "%s_%s_lot%d" % [t["id"], w, int(b.get("try", 0))]   # made once, not once a board order
 
 		for j in t["jobs"]:
-			if str(j["id"]) == "%s_%s_lot%d" % [t["id"], w, int(b.get("try", 0))]:
+			if str(j["id"]) == lot_id:
 				lot = j
 
 		if lot.is_empty():
@@ -8958,8 +8964,10 @@ func _open_gather(t: Dictionary) -> void:
 	if not t.has("centre"):
 		return
 
+	var id: String = "%s_gather" % t.get("id", "")
+
 	for job in t.get("jobs", []):
-		if str(job.get("id", "")) == "%s_gather" % t["id"]:
+		if str(job.get("id", "")) == id:
 			job["state"] = "open" if str(job.get("state", "")) == "done" else str(job["state"])
 			job.erase("day_hold")
 			return
@@ -9020,8 +9028,10 @@ func _hire_gatherer(t: Dictionary) -> void:
 
 
 func _forage_job(t: Dictionary) -> Dictionary:
+	var id: String = "%s_forage" % t.get("id", "")   # made once, not once a board order
+
 	for job in t.get("jobs", []):
-		if str(job.get("id", "")) == "%s_forage" % t["id"]:
+		if str(job.get("id", "")) == id:
 			return job
 
 	return {}
