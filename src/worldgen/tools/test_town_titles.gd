@@ -83,6 +83,7 @@ func _init() -> void:
 	town.now_s += 1.0   # a new game moment: roads_open is kept once a moment
 	check(Titles.targets(town, t, 6) == {"builder": 4, "logger": 2}, "6 workers after the main roads: builders 4, loggers 2, no road builders")
 	t["jobs"] = [{"id": "t1_sea_1", "kind": "road", "state": "open", "workers": ["x"]}]
+	town.now_s += 1.0
 	check(Titles.roads_open(town, t) and int(Titles.targets(town, t, 8).get("road", 0)) == 4, "Sea Lane open (even while worked): the road builders keep their share (Lane A e06d849a)")
 	t["jobs"][0]["state"] = "done"
 	town.now_s += 1.0   # roads_open is kept once a game moment
@@ -122,7 +123,7 @@ func _init() -> void:
 	check(before.keys().all(func(id): return str(town.staff[id].get("title", "")) == before[id]), "the same day, the same workers: no change")
 	# The main roads built: the road builders become builders and loggers, the others keep theirs.
 	var road_ids: Array = t["staff"].filter(func(id): return str(town.staff[id].get("title", "")) == "road")
-	var log_job: Dictionary = {"id": "j_road", "kind": "road", "state": "working", "workers": [road_ids[0]]}
+	var log_job: Dictionary = {"id": "j_road", "kind": "road", "state": "working", "parked": true, "workers": [road_ids[0]]}   # parked: no road share kept for it
 	t["jobs"].append(log_job)
 	town.stage = "harvest"
 	town.now_s += 1.0   # a new game moment: roads_open is kept once a moment
@@ -140,6 +141,10 @@ func _init() -> void:
 	town.now_s += 1.0
 	check(Titles.skip(town, t, logger, build), "a logger leaves the build order while a log order waits")
 	check(not Titles.skip(town, t, logger, logs), "a logger takes the log order")
+	var crew: Dictionary = {"id": "j_crew", "kind": "build", "state": "working", "crew_now": true, "crew_n": 2, "workers": ["town_b9", str(logger.get("id", ""))]}
+	check(not Titles.skip(town, t, logger, crew), "a logger holding a building crew's last seat keeps it (interdiff review 0721b402)")
+	crew["workers"] = ["town_b9", "town_b8"]
+	check(Titles.skip(town, t, logger, crew), "a full crew without him: his own title first")
 	check(not Titles.skip(town, t, logger, tools), "the morning tools are anyone's")
 	logs["state"] = "done"
 	town.now_s += 1.0

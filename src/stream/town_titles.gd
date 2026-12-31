@@ -206,10 +206,22 @@ static func skip(town, t: Dictionary, rec: Dictionary, job: Dictionary) -> bool:
 
 	var duty: String = duty_of(job)
 
-	if duty == "" or duty == str(rec["title"]) or preload("res://src/stream/build_order.gd").crew_wants(town, job):
+	if duty == "" or duty == str(rec["title"]) or crew_seat(town, rec, job):
 		return false   # an early works' or building crew's hands come from any title (the day-2 smithy crew of 2; review 29a1e803 #7)
 
 	return has_work(town, t, str(rec["title"]))
+
+
+# A crew order's seat for this worker: a free seat (BuildOrder.crew_wants), or the seat he holds already (the crew counts him; interdiff
+# review 0721b402: he dropped the last seat as soon as he took it).
+static func crew_seat(town, rec: Dictionary, job: Dictionary) -> bool:
+	var BO := preload("res://src/stream/build_order.gd")
+
+	if BO.crew_wants(town, job):
+		return true
+
+	var crew_job: bool = bool(job.get("crew_now", false)) or job.has("pad_of") or (BO.early(town, job) and int(town.cfg.get("works", {}).get(str(job.get("works", "")), {}).get("crew", 0)) > 0)
+	return crew_job and str(job.get("state", "")) != "done" and (job.get("workers", []) as Array).has(str(rec.get("id", "")))
 
 
 # skip, and the order put down when he holds it (ServerTown._take_order: one line there).
