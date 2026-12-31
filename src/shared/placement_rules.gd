@@ -503,6 +503,12 @@ static func _slab_overlaps(cfg: Dictionary, def: Dictionary, at: Vector3, yaw: f
 		if covers(def, local_of(probe, other["pos"]), -SIDE_MATCH_M):
 			return true
 
+		for c in corners_of(odef):   # a standing triangle's corner pointing into the new slab
+			var w: Vector2 = world_of(other, (c as Vector2) * 0.9)
+
+			if covers(def, local_of(probe, Vector3(w.x, at.y, w.y)), -SIDE_MATCH_M):
+				return true
+
 	return false
 
 

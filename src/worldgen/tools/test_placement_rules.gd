@@ -1132,3 +1132,13 @@ func _snap_all_2_checks(cfg: Dictionary) -> void:
 	var turned_slab: Array = [{"pos": Vector3(0.0, 10.0, 0.0), "state": int(found["state"]), "yaw": 45.0}]
 	check(Rules._slab_overlaps(cfg, found, Vector3(3.9, 10.0, 0.0), 0.0, turned_slab), "a slab overlapping a turned slab's corner is seen (box test)")
 	check(not Rules._slab_overlaps(cfg, found, Vector3(4.0, 10.0, 0.0), 0.0, [{"pos": Vector3(0.0, 10.0, 0.0), "state": int(found["state"]), "yaw": 0.0}]), "two slabs side to side do not overlap")
+	var fence_state: int = -1
+
+	for key in st:
+		if str(st[key].get("piece_kind", "")) == Rules.FENCE_KIND and float(st[key].get("footprint_x", 0.0)) <= 2.05:
+			fence_state = int(st[key]["state"])
+			break
+
+	var lone_fence: Array = [{"pos": Vector3(140.0, 10.0, 140.0), "state": fence_state, "yaw": 0.0}]
+	var under_fence: Array = Rules.snap(cfg, "foundation_section_kit", Vector3(140.9, 10.0, 142.1), 0, lone_fence)
+	check(fence_state >= 0 and bool(under_fence[2]) and under_fence[0].is_equal_approx(Vector3(141.0, 10.0 - top_m, 142.0)), "a foundation snaps under a lone fence, the fence on its edge (%s)" % str(under_fence))
