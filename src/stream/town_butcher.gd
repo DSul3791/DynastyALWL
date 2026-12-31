@@ -514,6 +514,7 @@ func _dry_step(t: Dictionary, rec: Dictionary, b: Dictionary, npc: Dictionary, j
 	var raw: String = str(job["dry"])
 	var into: String = str(job.get("into", ""))
 	var got: int = town.items.crew_store_take(id, into, 1 << 20) if into != "" else 0
+	town.items.crew_store_take(id, "rotten_food", 1 << 20)   # meat that rotted on the rack (rain paused it too long) goes out, so it never fills the rack for good   # shortcut: thrown away, not carried to a midden
 
 	if got > 0:
 		pack[into] = int(pack.get(into, 0)) + got

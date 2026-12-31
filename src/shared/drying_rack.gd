@@ -27,8 +27,8 @@ static func row_of(table, number: int) -> Dictionary:
 	var rows: Dictionary = data().get("rows", {})
 	var id: String = table.id_of(number)
 
-	if rows.has(id):
-		return rows[id]
+	if rows.has(id):   # a group's own item (the shop's "Mushrooms", "Berries") is not food to dry: only its members dry (no buy-dry-sell loop)
+		return {} if table.group_members(number).size() > 1 else rows[id]
 
 	for key in rows:
 		var group: int = table.number_of(str(key))

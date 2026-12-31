@@ -46,10 +46,12 @@ func _init() -> void:
 			var id: String = table.id_of(int(m))
 			var into: String = str(data["rows"][key]["into"])
 
-			if id != into and int(food.get(into, 0)) * Dry.give_of(id) > ceili(float(food.get(id, 0)) * Dry.need_of(id) * 1.05) + 1 and food.has(id):
+			if id != into and not Dry.row_of(table, int(m)).is_empty() and int(food.get(into, 0)) * Dry.give_of(id) > ceili(float(food.get(id, 0)) * Dry.need_of(id) * 1.05) + 1 and food.has(id):
 				gains.append("%s x%d -> %s x%d" % [id, Dry.need_of(id), into, Dry.give_of(id)])
 
 	check(gains.is_empty(), "no rack row makes kcal (%s)" % str(gains))
+	check(Dry.row_of(table, n.call("mushrooms")).is_empty() and Dry.row_of(table, n.call("berries")).is_empty() and Dry.row_of(table, n.call("herbs")).is_empty() and not Dry.row_of(table, n.call("porcini")).is_empty() and not Dry.row_of(table, n.call("blueberries")).is_empty(),
+		"a group's own item (the shop's Mushrooms, Berries) does not dry; its members do (no buy-dry-sell loop)")
 
 	# Rain and cover (Dave 31 Dec 2026: under cover it keeps drying): a roof (2) or a tree's crown (1) keeps the clock going in rain.
 	check(Dry.rain_blocks(0.8, 0.2, 0.0) and not Dry.rain_blocks(0.8, 0.2, 2.0) and not Dry.rain_blocks(0.8, 0.2, 1.0) and not Dry.rain_blocks(0.1, 0.2, 0.0), "rain stops an open rack; under a roof or a tree it keeps drying; light drizzle does not stop it")
@@ -63,7 +65,7 @@ func _init() -> void:
 
 	# Put rules.
 	check(Dry.refusal(table, n.call("stone"), 0) == "That does not dry." and Dry.refusal(table, n.call("raw_meat"), 0) == "", "stone does not dry; raw meat does")
-	check(Dry.refusal(table, n.call("hide"), 0).contains("Scraper") and Dry.refusal(table, n.call("hide"), 1) == "", "a hide needs a Scraper in the pack")
+	check(Dry.refusal(table, n.call("hide"), 0).contains("scraper") and Dry.refusal(table, n.call("hide"), 1) == "", "a hide needs a Scraper in the pack")
 	check(not Dry.row_of(table, n.call("blueberries")).is_empty() and str(Dry.row_of(table, n.call("thyme"))["into"]) == "dried_herbs", "group rows: blueberries (berries) and thyme (herbs) dry")
 	check(Dry.row_of(table, n.call("dried_herbs")).is_empty(), "dried herbs (in the herbs group) do not dry again")
 	var box = InventoryScript.new(table, 20)

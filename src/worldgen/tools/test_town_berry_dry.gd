@@ -162,13 +162,14 @@ func _init() -> void:
 
 	# 3. One look an hour. A day later the rack holds dried mushrooms: they come off, and the next batch goes on.
 	check(D.plan(town, t, rec, npc).is_empty(), "the same hour: no new look")
-	town.items.stores[RACK] = {"dried_mushrooms": 5}
+	town.items.stores[RACK] = {"dried_mushrooms": 5, "rotten_food": 3}
 	town.clock += 3600.0
 	var job: Dictionary = trip(town, t, rec, npc)
 	check(job.get("took", {}) == {"chanterelles": 12} and int(town.yard["porcini"]) == 2, "the next hour: 12 chanterelles (2 porcini are under a batch) (%s)" % str(job))
 	check(int(town.yard.get("dried_mushrooms", 0)) == 5 and int(town.items.stores[RACK].get("dried_mushrooms", 0)) == 0 and int(town.items.stores[RACK].get("chanterelles", 0)) == 12 and not rec.has("dry"),
 		"the 5 dried mushrooms off the rack and on the yard, the 12 chanterelles on the rack")
 	check(str(town.logs).contains("brought 5 dried food"), "logged")
+	check(int(town.items.stores[RACK].get("rotten_food", 0)) == 0 and int(town.yard.get("rotten_food", 0)) == 0, "food that rotted on the rack is thrown out, not left to fill it, and not brought to the yard")
 
 	# 4. A full rack: the food goes back to the yard.
 	town.items.dry_room = 0

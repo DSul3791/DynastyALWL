@@ -99,6 +99,8 @@ static func plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dicti
 		if got > 0:
 			out2[str(into)] = got
 
+	town.items.crew_store_take(id, "rotten_food", 1 << 20)   # food that rotted on the rack goes out, so it never fills the rack for good   # shortcut: thrown away, not carried to a midden
+
 	var took: Dictionary = job.get("took", {})
 	var put_on: int = 0
 

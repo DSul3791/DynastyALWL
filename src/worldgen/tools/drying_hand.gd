@@ -1,5 +1,5 @@
 extends RefCounted
-# Test helper: a player puts food on a Drying rack, the spoil tick runs for `game_hours`, and the player takes the dried food off
+# Test helper: a player puts food on a Drying rack, the rack's clock runs for `game_hours`, and the player takes the dried food off
 # (drying rack plan, 31 Dec 2026: the rack is a store, no menu; src/shared/drying_rack.gd). Needs the server_items drying hooks.
 
 const Net := preload("res://src/stream/terrain_net.gd")
@@ -24,9 +24,9 @@ static func dry(items, peer: int, rack_id: int, item_id: String, count: int, gam
 	items.report_position(peer, items._items[rack_id]["pos"] + Vector3(1.0, 0.0, 0.0))
 	items.action(peer, Net.ACT_CHEST_OPEN, rack_id, 0, 0, Vector3.ZERO)
 	items.action(peer, Net.ACT_CHEST_PUT, slot, rack_id, count, Vector3.ZERO)
-	items._spoil_tick(game_hours * 3600.0 / float(items.GAME_RATE))
-	var into: int = items.table.number_of(str(Dry.row_of(items.table, number).get("into", "")))
 	var box = items._chests[int(items._items[rack_id]["struct"]["uid"])]
+	Dry.step(box, items.table, game_hours, items._season(), false, 0)   # only the rack's clock runs: a whole spoil tick would age the rest of the walkthrough's food (test_cooking_route 7k-7p covers the tick hook)
+	var into: int = items.table.number_of(str(Dry.row_of(items.table, number).get("into", "")))
 	var got: int = 0
 
 	for s in box.slot_count:

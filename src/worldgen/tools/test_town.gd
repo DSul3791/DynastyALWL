@@ -3822,14 +3822,15 @@ func _test_butcher_make(town, t: Dictionary, rec: Dictionary, npc: Dictionary, f
 	npc["pos"] = p["goal"]
 	town.butcher.plan(t, rec, npc)
 	check(not b.has("job") and int(fi.stores[7700].get("raw_meat", 0)) == 6, "at the rack: the 6 raw meat go on its store to dry (%s)" % str(fi.stores[7700]))
-	fi.stores[7700] = {"jerky": 6}   # a day later the server's spoil tick has dried it
+	fi.stores[7700] = {"jerky": 6, "rotten_food": 2}   # a day later the server's spoil tick has dried it
 	npc["pos"] = yard
 	check(not town.butcher.next_recipe(t, b).is_empty(), "jerky on the rack: he has a job to take it off")
 	town.butcher.plan(t, rec, npc)
 	p = town.butcher.plan(t, rec, npc)
 	npc["pos"] = p["goal"]
 	town.butcher.plan(t, rec, npc)
-	check(int(fi.stores[7700].get("jerky", 0)) == 0 and int(b["pack"].get("jerky", 0)) == 6, "at the rack: the 6 jerky into his pack for the yard (%s)" % str(b["pack"]))
+	check(int(fi.stores[7700].get("jerky", 0)) == 0 and int(b["pack"].get("jerky", 0)) == 6 and int(fi.stores[7700].get("rotten_food", 0)) == 0 and not b["pack"].has("rotten_food"),
+		"at the rack: the 6 jerky into his pack for the yard; meat that rotted on the rack is thrown out (%s)" % str(b["pack"]))
 	b["pack"].erase("jerky")
 	fi.stores[7700] = {"raw_meat": 24}   # the rack is full
 	town._yard_goods(t, "90", 6)   # more raw meat on the yard: only the full rack stops the next job
