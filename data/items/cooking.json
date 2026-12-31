@@ -290,7 +290,8 @@
 		"wet_merge_h": 2.0,
 		"tick_s": 15.0
 	},
-	"cooks_need": {"carrot": 2, "radish": 8, "smelt": 5, "wild_carrot_roots": 2},
+	"cooks_need": {"carrot": 3, "radish": 8, "smelt": 5, "wild_carrot_roots": 2},
+	"cooks_give": {"carp": 3, "cod": 3, "eel": 3, "mackerel": 2, "pike": 3, "salmon": 4},
 	"cooks_into": {
 		"raw_meat": "roast_meat",
 		"salmon": "roast_fish",

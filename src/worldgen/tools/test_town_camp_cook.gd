@@ -208,6 +208,14 @@ func _init() -> void:
 	check(C.cooks_need("radish") == 8 and C.cooks_need("raw_meat") == 1 and C._raw(town, t, {"food": {"radish": radish}}).is_empty(), "7 radishes are short of one roast (cooks_need 8)")
 	town.items.crew_pile_goods(radish, Vector3.ZERO, 0, 1, "tt")
 	check(C._raw(town, t, {"food": {"radish": radish}}) == ["radish", radish], "8 radishes make one roast")
+	town.items.crew_pile_goods(radish, Vector3.ZERO, 0, 12, "tt")
+	var rcamp: Dictionary = {"food": {"radish": radish}}
+	npc["pos"] = Vector3(101.5, 0.0, 0.0)
+	C._roast(town, t, cook, npc, rcamp, "201", Vector2(100.0, 0.0))
+	check(int(cook["cook"].get("n", 0)) == 2 and town.items.crew_pile_count(radish, "tt") == 4, "20 radishes: 2 roasts take 16, 4 stay on the pile (n %s)" % str(cook["cook"].get("n")))
+	town.clock += 2.0 * 240.0 + 1.0
+	C._roast(town, t, cook, npc, rcamp, "201", Vector2(100.0, 0.0))
+	check(town.items.crew_pile_count(int(rcamp["food"].get("roast_roots", -1)), "tt") == 2 and C._raw(town, t, rcamp).is_empty(), "2 Roast roots onto the pile; 4 radishes do not roast")
 	town.clock = 100.0 * DAY + 23.0 * 3600.0
 	check(C.plan(town, t, cook, npc).get("sleep", false), "23:00: his bed at the camp")
 	town.clock = 101.0 * DAY + 0.5 * 3600.0

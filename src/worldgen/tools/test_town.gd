@@ -1716,7 +1716,7 @@ class TempleItems extends InnItems:
 	var piles: Dictionary = {}
 	var vitals: Dictionary = {"fed": 500.0}
 	@warning_ignore("unused_private_class_variable")
-	var _vitals_cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/vitals.json"))   # read by TownFood (the stomach cap)
+	var _vitals_cfg: Dictionary = preload("res://src/worldgen/tools/town_food_pin.gd").vitals()   # read by TownFood (the stomach cap)
 	@warning_ignore("unused_private_class_variable")
 	var _dirty: bool = false   # set by TownFood.feed_peer
 
@@ -4725,6 +4725,7 @@ func _make() -> Array:
 
 
 func _init() -> void:
+	preload("res://src/stream/town_food.gd")._vitals = preload("res://src/worldgen/tools/town_food_pin.gd").vitals()   # food plan N2: town logic runs on pinned food kcal (town_food_pin.gd)
 	DirAccess.make_dir_recursive_absolute(DIR)
 
 	for f in ["town.json", "town.json.prev", "town.json.tmp"]:

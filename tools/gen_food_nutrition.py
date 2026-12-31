@@ -24,12 +24,15 @@ Without --write it is a report and writes nothing into data/.
   "_roasted") made at a meal station gives meal.kcal_mult x the inputs' p, f, c, s; v and m are not scaled.
   keep_100 ids, prefixes and suffixes (intermediates and preserves) keep 100 %.
 - A roast_portion_kg item (roast_fish, roast_fish_large) is one steak: the server cooks a weighed fish into one per
-  fishing.json portion_g (400 g), so its kcal are that much of its raw fishes' mean kind row x kcal_mult.
+  fishing.json portion_g (400 g), so its kcal are that much of its LEANEST raw fish's kind row x kcal_mult (a lean
+  perch never gains kcal; an oily salmon loses some). An unweighed fish (town and home cooks) roasts by cooking.json
+  cooks_give: floor(raw kcal x kcal_mult / steak kcal) steaks, when above 1.
 - A cooks_into target is always a roast of ONE raw item (the mean when several raw foods roast into it), even when a
   dish recipe also makes it (roast_roots, baked_potato): that recipe then gives round(batch kcal / item kcal).
 - Servings of a meal = clamp(round(batch kcal / serving_kcal), station range). Bands per serving from nutrition.json.
 """
 import argparse
+import math
 import json
 import os
 import sys
@@ -152,10 +155,9 @@ class Food:
 			kg = float(self.nut["roast_portion_kg"][item])
 			raws = [m[1] for m in self.makers[item] if m[0] == "roast"]
 			out = zero()
-			for raw in raws:
-				row = self.nut["kinds"][self.kind(raw)]
-				for k in KEYS:
-					out[k] += row[k] * kg * 10.0 * (float(self.meal["kcal_mult"]) if k in KCAL else 1.0) / len(raws)
+			row = min((self.nut["kinds"][self.kind(raw)] for raw in raws), key=kcal_of)  # the leanest: no fish gains kcal
+			for k in KEYS:
+				out[k] = row[k] * kg * 10.0 * (float(self.meal["kcal_mult"]) if k in KCAL else 1.0)
 			out.update(how="meal", src=item, station="campfire", gives=1, in_kcal=kcal_of(out) / float(self.meal["kcal_mult"]), meal_inputs=[], roast=True)
 		elif item in self.roast_targets:  # a campfire roast of one raw item, even when a dish recipe also makes it
 			ways = [self._made(item, *m) for m in self.makers[item] if m[0] == "roast"]
@@ -402,13 +404,13 @@ def write():
 				continue
 			total, _ = f._sum(r)
 			mult = float(f.meal["kcal_mult"]) if f.is_meal(dish, how, r) else 1.0
-			rec_txt = set_count(rec_txt, rid, "gives", dish, max(1, int(round(kcal_of(total) * mult / per_serving[dish]))))
+			rec_txt = set_count(rec_txt, rid, "gives", dish, max(1, int(kcal_of(total) * mult / per_serving[dish] + 0.01)))
 	open(path("data/items/dishes.json"), "w", encoding="utf-8").write(dishes_txt)
 	open(path("data/items/recipes.json"), "w", encoding="utf-8").write(rec_txt)
 	f = Food()  # again, with the new gives
 	# 3. A food that several recipes make has one kcal an item (its first recipe, or its roast): every other recipe
-	#    gives round(its batch kcal / that), at least 1, so no recipe makes kcal from nothing (boiled_egg from grouse
-	#    eggs, dried_mushrooms from morels, roasted wild apples from early apples).
+	#    gives floor(its batch kcal / that). When that is under 1, the recipe's needs rise until one item is paid for
+	#    (dried_mushrooms from morels, boiled_egg from pheasant eggs), so no recipe makes kcal from nothing.
 	for item in f.foods():
 		if item in f.dishes:
 			continue
@@ -418,7 +420,16 @@ def write():
 		if k <= 0:
 			continue
 		for mk in others:
-			gives = max(1, int(round(kcal_of(f.recipe_batch(item, mk)) / k)))
+			batch = kcal_of(f.recipe_batch(item, mk))
+			if batch <= 0:
+				continue
+			gives = int(batch / k + 0.01)   # 0.01: a float hair under a whole number
+			if gives < 1:
+				up = math.ceil(k / batch - 0.01)
+				for nid, cnt in mk[2].get("needs", []):
+					if f.eat_kcal(nid) > 0 or kcal_of(f.item(nid)) > 0:
+						rec_txt = set_need(rec_txt, mk[1], nid, int(cnt) * up)
+				gives = int(batch * up / k + 0.01)
 			if gives != int(mk[2]["gives"][1]):
 				rec_txt = set_count(rec_txt, mk[1], "gives", item, gives)
 	open(path("data/items/recipes.json"), "w", encoding="utf-8").write(rec_txt)
@@ -451,21 +462,28 @@ def write():
 	# 4. cooking.json cooks_need: how many of a raw food one campfire roast takes, so a roast never makes kcal (a radish of
 	#    9 kcal into roast_roots of 86 takes 8). Steaks (roast_portion_kg) follow the fish's weight instead. The server reads
 	#    it once the server_items patch lands (food/nutrition/cooks_need_server_items.patch).
-	need = {}
+	#    Rounded up (5 % slack), so a roast never holds more than its raw items x kcal_mult. cooks_give: steaks an
+	#    unweighed fish gives (a town cook's cod: 3), rounded down.
+	need, give = {}, {}
 	for raw, roast in sorted(f.cooks_into.items()):
-		if roast in f.nut.get("roast_portion_kg", {}):
-			continue
 		rk = kcal_of(f.item(raw)) * float(f.meal["kcal_mult"])
-		n = max(1, int(round(kcal_of(f.item(roast)) / rk))) if rk > 0 else 1
+		rt = kcal_of(f.item(roast))
+		if rk <= 0 or rt <= 0:
+			continue
+		if roast in f.nut.get("roast_portion_kg", {}) and int(rk / rt + 0.01) > 1:
+			give[raw] = int(rk / rt + 0.01)
+			continue
+		n = max(1, math.ceil(rt / (rk * 1.05) - 0.01))
 		if n > 1:
 			need[raw] = n
 	cook_txt = open(path("data/items/cooking.json"), encoding="utf-8").read()
-	block = '\t"cooks_need": {%s},\n' % ", ".join('"%s": %d' % kv for kv in sorted(need.items()))
 	import re
-	if '\t"cooks_need": {' in cook_txt:
-		cook_txt = re.sub(r'\t"cooks_need": \{[^}]*\},\n', lambda _m: block, cook_txt, count=1)
-	else:
-		cook_txt = cook_txt.replace('\t"cooks_into": {', block + '\t"cooks_into": {', 1)
+	for key, vals in (("cooks_need", need), ("cooks_give", give)):
+		block = '\t"%s": {%s},\n' % (key, ", ".join('"%s": %d' % kv for kv in sorted(vals.items())))
+		if '\t"%s": {' % key in cook_txt:
+			cook_txt = re.sub(r'\t"%s": \{[^}]*\},\n' % key, lambda _m: block, cook_txt, count=1)
+		else:
+			cook_txt = cook_txt.replace('\t"cooks_into": {', block + '\t"cooks_into": {', 1)
 	open(path("data/items/cooking.json"), "w", encoding="utf-8").write(cook_txt)
 
 

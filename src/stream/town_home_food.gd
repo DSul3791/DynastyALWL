@@ -65,10 +65,10 @@ static func _eats_now(town, item: String) -> bool:
 	return TownCampCook.cooks_into(item) == "" and TownFood.kcal_of(town, item) > 0
 
 
-# Kcal an item gives at the table: food that cooks counts as its roast (cooking.json cooks_into, one roast a piece, as a player's fire).
+# Kcal an item gives at the table: food that cooks counts as its share of a roast (cooking.json cooks_into, cooks_need,
+# cooks_give: 8 radishes make one Roast roots, as at a player's fire).
 static func meal_kcal(town, item: String) -> int:
-	var roast: String = TownCampCook.cooks_into(item)
-	return TownFood.kcal_of(town, roast if roast != "" else item)
+	return TownCampCook.roast_kcal(town, item) if TownCampCook.cooks_into(item) != "" else TownFood.kcal_of(town, item)
 
 
 # Kcal in the pantry: all food (raw food as its roast), or (ready) only food to eat now.
@@ -186,12 +186,12 @@ static func plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary, meal: St
 	return {"face": fs[1], "sit": true}   # the meal at home: seated, so the food need fills (npc_needs.gd)
 
 
-# The pantry's first raw food that cooks, or "".
+# The pantry's first raw food that cooks with at least one batch (cooking.json cooks_need), or "".
 static func _raw(_town, t: Dictionary, w: String) -> String:
 	var p: Dictionary = _pantry(t, w)
 
 	for item in p:
-		if int(p[item]) > 0 and TownCampCook.cooks_into(str(item)) != "":
+		if TownCampCook.cooks_into(str(item)) != "" and int(p[item]) >= TownCampCook.cooks_need(str(item)):
 			return str(item)
 
 	return ""
@@ -225,8 +225,10 @@ static func _roast(town, t: Dictionary, rec: Dictionary, w: String) -> bool:
 			_pay_town(town, t, rec, price, fuel)
 
 		var p: Dictionary = _pantry(t, w)
-		var n: int = mini(int(p[item]), int(_c(town).get("roast_most", 6)))
-		p[item] = int(p[item]) - n
+		var need: int = TownCampCook.cooks_need(item)
+		@warning_ignore("integer_division")
+		var n: int = mini(int(p[item]) / need, int(_c(town).get("roast_most", 6)))   # batches of cooks_need raw items
+		p[item] = int(p[item]) - n * need
 
 		if int(p[item]) <= 0:
 			p.erase(item)
@@ -241,10 +243,10 @@ static func _roast(town, t: Dictionary, rec: Dictionary, w: String) -> bool:
 
 	var cooked: String = TownCampCook.cooks_into(str(b["item"]))
 	var pp: Dictionary = _pantry(t, w)
-	pp[cooked] = int(pp.get(cooked, 0)) + int(b["n"])
+	pp[cooked] = int(pp.get(cooked, 0)) + int(b["n"]) * TownCampCook.cooks_give(str(b["item"]))
 	hh.erase("roast")
 	town._dirty = true
-	town._log(t, "%s roasted %d %s at home" % [str(rec.get("name", "")), int(b["n"]), str(b["item"])])
+	town._log(t, "%s roasted %d %s at home" % [str(rec.get("name", "")), int(b["n"]) * TownCampCook.cooks_need(str(b["item"])), str(b["item"])])
 	return false
 
 

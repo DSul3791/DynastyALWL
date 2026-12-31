@@ -13,14 +13,15 @@ Lists:
                 non-food ingredient "none" in nutrition.json by_id.
   NO_WEIGHT     a food with a nutrition row but no weights.json row (it uses default_kg).
   ROAST_SPREAD  a roast made from several raw foods whose planned kcal differ by more than 25 %.
-Every live recipe that gives a food is checked, not only the first. --strict (slice N2) exits 1 when MEAL_IN_MEAL, NO_ROW or
-NO_ROW_INPUT lines exist; FROM_NOTHING measures today's vitals.json numbers, which N2 replaces, so it stays a report line.
+Every live recipe that gives a food is checked, not only the first. A campfire roast takes cooking.json cooks_need raw
+items and gives cooks_give roasts (an unweighed fish's steaks). --strict exits 1 when MEAL_IN_MEAL, NO_ROW, NO_ROW_INPUT
+or FROM_NOTHING lines exist.
 """
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gen_food_nutrition import Food, kcal_of  # noqa: E402
+from gen_food_nutrition import Food, kcal_of, load  # noqa: E402
 
 
 def selftest():
@@ -73,22 +74,28 @@ def selftest():
 	tags = {t for t, _, _ in run(f2)}
 	assert {"MEAL_IN_MEAL", "NO_ROW", "NO_ROW_INPUT", "ZERO_KCAL"} <= tags, tags
 	assert ("NO_ROW_INPUT", "test_group_member", "in group test_group") in run(f2)
+	real = run(Food())
+	assert not [x for x in real if x[0] == "FROM_NOTHING"], [x for x in real if x[0] == "FROM_NOTHING"][:3]
+	cook = load("data/items/cooking.json")
+	assert cook["cooks_need"]["radish"] >= 8 and cook["cooks_give"]["cod"] >= 2, "cooks_need / cooks_give written"
 	print("selftest ok")
 
 
 def run(f):
 	"""The check lines (tag, item, why) for one Food."""
 	out = []
+	cooking = load("data/items/cooking.json")
 	for item in f.foods():
 		n = f.item(item)
 		now = f.current_kcal(item)
 		for how, rid, r in f.makers.get(item, []) if n["how"] in ("meal", "made") else []:
 			if how == "also":
 				continue
-			if now > 0 and not (how == "roast" and item in f.nut.get("roast_portion_kg", {})):  # steaks: one per portion_g
-				inputs = \
-					sum(kcal_of(f.item(x[0])) * float(x[1]) for x in r.get("needs", []))
-				out_now = now * float(r["gives"][1])
+			if now > 0:
+				need = int(cooking.get("cooks_need", {}).get(rid, 1)) if how == "roast" else 1
+				give = int(cooking.get("cooks_give", {}).get(rid, 1)) if how == "roast" else 1
+				inputs = sum(kcal_of(f.item(x[0])) * float(x[1]) * need for x in r.get("needs", []))
+				out_now = now * float(r["gives"][1]) * give
 				if inputs <= 0 or out_now > inputs * float(f.meal["kcal_mult"]) * 1.05 + 1.0:
 					out.append(("FROM_NOTHING", item, "%s: inputs %.0f kcal by the plan, output %.0f in vitals.json" % (rid, inputs, out_now)))
 			if f.is_meal(item, how, r):
@@ -143,7 +150,7 @@ def main(argv):
 	for tag, _, _ in out:
 		counts[tag] = counts.get(tag, 0) + 1
 	print("total: " + (", ".join("%s %d" % kv for kv in sorted(counts.items())) or "none"))
-	if "--strict" in argv and (counts.get("MEAL_IN_MEAL") or counts.get("NO_ROW") or counts.get("NO_ROW_INPUT")):
+	if "--strict" in argv and (counts.get("MEAL_IN_MEAL") or counts.get("NO_ROW") or counts.get("NO_ROW_INPUT") or counts.get("FROM_NOTHING")):
 		return 1
 	return 0
 

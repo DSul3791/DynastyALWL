@@ -46,6 +46,18 @@ static func cooks_need(item: String) -> int:
 	return maxi(int(_cooking.get("cooks_need", {}).get(item, 1)), 1)
 
 
+# Roasts one raw item gives (cooking.json cooks_give; food plan N2): an unweighed cod gives 3 fish steaks.
+static func cooks_give(item: String) -> int:
+	cooks_into(item)   # reads cooking.json once
+	return maxi(int(_cooking.get("cooks_give", {}).get(item, 1)), 1)
+
+
+# Kcal one raw item gives once roasted: its roast's kcal x cooks_give / cooks_need (8 radishes share one Roast roots).
+static func roast_kcal(town, item: String) -> int:
+	@warning_ignore("integer_division")
+	return TownFood.kcal_of(town, cooks_into(item)) * cooks_give(item) / cooks_need(item)
+
+
 # The workers who sleep at each road camp: {camp key: [staff ids]} (rec camp_drop with a far front, rec camp_at; cooks left out).
 static func crews(town, t: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
@@ -198,7 +210,8 @@ static func _short(town, t: Dictionary, camp: Dictionary, key: String) -> bool:
 	return TownFood.piles_kcal(town, t, camp.get("food", {})) < int(_c(town).get("order_days", 2)) * eaters * TownFood.day_kcal(town)
 
 
-# At the fire: take up to roast_most of a raw pile, roast_s a piece, then the roast onto the camp's piles.
+# At the fire: roast up to roast_most batches of a raw pile (a batch = cooks_need raw items), roast_s a batch, then the
+# roasts (cooks_give a batch) onto the camp's piles.
 static func _roast(town, t: Dictionary, rec: Dictionary, npc: Dictionary, camp: Dictionary, key: String, fire: Vector2) -> Dictionary:
 	var at: Vector3 = _fire_spot(town, fire)
 
@@ -214,17 +227,10 @@ static func _roast(town, t: Dictionary, rec: Dictionary, npc: Dictionary, camp: 
 			return {"face": town._v3(fire), "work": false}
 
 		var need: int = cooks_need(str(raw[0]))
-		var took: int = int(town.items.crew_pile_take(int(raw[1]), str(t["id"]), int(_c(town).get("roast_most", 12)) * need)[1])
-		var left: int = took % need   # a part roast's raw items go back on their pile
-
-		if left > 0:
-			town.items.crew_pile_goods(int(raw[1]), town.items.crew_item_pos(int(raw[1])), town.items.town_item_number(str(raw[0])), left, str(t["id"]))
-
 		@warning_ignore("integer_division")
-		var roasts: int = took / need
-
-		if roasts <= 0:
-			return {"face": town._v3(fire), "work": false}
+		var roasts: int = mini(town.items.crew_pile_count(int(raw[1]), str(t["id"])) / need, int(_c(town).get("roast_most", 12)))
+		@warning_ignore("integer_division")
+		roasts = int(town.items.crew_pile_take(int(raw[1]), str(t["id"]), roasts * need)[1]) / need   # _raw: the pile holds at least one batch
 
 		b["item"] = str(raw[0])
 		b["n"] = roasts
@@ -238,9 +244,9 @@ static func _roast(town, t: Dictionary, rec: Dictionary, npc: Dictionary, camp: 
 	var roast: String = cooks_into(str(b["item"]))
 	var food: Dictionary = camp.get("food", {})
 	var spot: Vector3 = TownFrontCamp.food_spot(town, t, int(key), roast)
-	food[roast] = town.items.crew_pile_goods(int(food.get(roast, -1)), spot, town.items.town_item_number(roast), int(b["n"]), str(t["id"]))
+	food[roast] = town.items.crew_pile_goods(int(food.get(roast, -1)), spot, town.items.town_item_number(roast), int(b["n"]) * cooks_give(str(b["item"])), str(t["id"]))
 	camp["food"] = food
-	town._log(t, "%s roasted %d %s at the road camp" % [str(rec.get("name", "the cook")), int(b["n"]), str(b["item"])])
+	town._log(t, "%s roasted %d %s at the road camp" % [str(rec.get("name", "the cook")), int(b["n"]) * cooks_need(str(b["item"])), str(b["item"])])
 	b.erase("until")
 	b.erase("item")
 	b.erase("n")
@@ -257,7 +263,8 @@ static func _source(town, t: Dictionary, rec: Dictionary) -> Array:
 	for kind in y.get("goods", []):
 		var item: String = str(town.items.town_item_id(int(kind)))
 		var pile: int = int(y.get("piles", {}).get(kind, -1))
-		var n: int = town.items.crew_pile_count(pile, str(t["id"])) * TownFood.kcal_of(town, item) if pile >= 0 and cooks_into(item) != "" and town.items.crew_pile_count(pile, str(t["id"])) >= cooks_need(item) else 0
+		var count: int = town.items.crew_pile_count(pile, str(t["id"])) if pile >= 0 and cooks_into(item) != "" else 0
+		var n: int = count * TownFood.kcal_of(town, item) if count >= cooks_need(item) else 0
 
 		if n > best_n:
 			best_n = n
