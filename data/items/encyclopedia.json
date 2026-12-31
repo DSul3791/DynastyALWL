@@ -4131,11 +4131,31 @@
 			"kind": "food",
 			"description": "Fish cooked over a fire. Filling, and it keeps 4 to 6 game days in a pack.",
 			"how_to_get": [
-				"Cook Carp or Cod or Eel or Herring or Mackerel or Perch or Pike or Salmon or Smelt or Trout on a lit campfire."
+				"Cook Eel or Mackerel or Perch or Salmon or Trout on a lit campfire."
 			],
 			"used_for": [
 				"Used in Seafood platter"
 			],
+			"obtainable_now": true
+		},
+		"roast_fish_small": {
+			"name": "Roast small fish",
+			"kind": "food",
+			"description": "Small fish (smelt or herring) cooked over a fire. A light meal; it keeps 4 to 6 game days in a pack.",
+			"how_to_get": [
+				"Cook Herring or Smelt on a lit campfire."
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"roast_fish_large": {
+			"name": "Roast large fish",
+			"kind": "food",
+			"description": "A large fish (carp, cod or pike) cooked over a fire. Feeds a lot; it keeps 4 to 6 game days in a pack.",
+			"how_to_get": [
+				"Cook Carp or Cod or Pike on a lit campfire."
+			],
+			"used_for": [],
 			"obtainable_now": true
 		},
 		"coin_copper": {

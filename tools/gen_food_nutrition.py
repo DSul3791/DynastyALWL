@@ -1,8 +1,16 @@
 #!/usr/bin/env python3
 """Food nutrients, kcal, servings and effect bands from data/items/nutrition.json (FOOD_WHOLE_SYSTEM_PLAN v2.0, slice N1).
 
-Run from the repo root:  python3 tools/gen_food_nutrition.py [--item ID ...] [--csv PATH]
-Slice N1 is a report only: it reads the data files and writes nothing into data/ (the game does not change).
+Run from the repo root:  python3 tools/gen_food_nutrition.py [--item ID ...] [--csv PATH] [--write]
+Without --write it is a report and writes nothing into data/.
+--write (slice N2) puts the plan's numbers into the game data, as small text edits that keep each file's layout
+(tools/gen_dishes.py rewrites whole files in another layout, so it is not run):
+  dishes.json  a meal dish's food ingredients scale so one batch gives meal.batch_kcal (only up, when under
+               target / meal.batch_slack; meal.no_scale items such as water, salt and herbs stay); then "gives" = its servings and "kcal" = kcal a serving (a dish at a non-meal station keeps its gives);
+  recipes.json the dish's cook_, prep_ and also_cook recipes follow the new gives; any other recipe that makes a dish
+               gives round(its batch kcal / the dish's kcal a serving), at least 1, so kcal are kept;
+  vitals.json  food.by_id kcal for every food: the plan's kcal rounded, at least 1 (VitalsRules.food_value is an int and
+               0 means "not food"); raw_feeds_zero grain stays 0; a food with no row keeps its number.
 - Weight of one item as the game counts it (carry_rules.gd weight_of): weights.json by_id, else the first by_suffix
   match, else default_kg.
 - Order: nutrition.json per_item (fixed values a piece), by_id kind row, a recipe ingredient group (wood_species.json
@@ -14,6 +22,7 @@ Slice N1 is a report only: it reads the data files and writes nothing into data/
 - A meal (a dishes.json dish, a cooking.json cooks_into roast, or an id ending in a meal.meal_suffix such as
   "_roasted") made at a meal station gives meal.kcal_mult x the inputs' p, f, c, s; v and m are not scaled.
   keep_100 ids, prefixes and suffixes (intermediates and preserves) keep 100 %.
+- A roast made from several raw foods (one cooks_into target) is the mean of its raw foods.
 - Servings of a meal = clamp(round(batch kcal / serving_kcal), station range). Bands per serving from nutrition.json.
 """
 import argparse
@@ -134,6 +143,12 @@ class Food:
 				for k in KEYS:
 					out[k] += n[k] / len(members)
 			out.update(how="group", src=item)
+		elif item in self.makers and self.makers[item][0][0] == "roast":
+			ways = [self._made(item, *m) for m in self.makers[item] if m[0] == "roast"]
+			out = dict(ways[0])  # a roast from several raw foods (roast_fish: trout, perch ...) is their mean
+			for k in KEYS:
+				out[k] = sum(w[k] for w in ways) / len(ways)
+			out["in_kcal"] = sum(w["in_kcal"] for w in ways) / len(ways)
 		elif item in self.makers:
 			out = self._made(item, *self.makers[item][0])
 		else:
@@ -208,11 +223,171 @@ class Food:
 		return sorted(ids)
 
 
+def _span(text, start_pat):
+	"""(start, end) of the JSON object that follows start_pat (first match): end is just after its closing brace."""
+	i = text.index(start_pat)
+	j = text.index("{", i)
+	depth = 0
+	for k in range(j, len(text)):
+		if text[k] == "{":
+			depth += 1
+		elif text[k] == "}":
+			depth -= 1
+			if depth == 0:
+				return j, k + 1
+	raise ValueError(start_pat)
+
+
+def set_count(text, rid, field, item, n):
+	"""In recipes.json text, set the count after "item" in recipe rid's first "field" list ("gives" or "needs")."""
+	import re
+	a, b = _span(text, '\n\t\t"%s": {' % rid)
+	body = text[a:b]
+	pat = re.compile(r'("%s": \[\s*(?:\[\s*)?"%s",\s*)(\d+)' % (field, re.escape(item)))
+	m = pat.search(body)
+	if not m:
+		raise ValueError("%s: no %s %s" % (rid, field, item))
+	return text[:a] + body[:m.start(2)] + str(n) + body[m.end(2):] + text[b:]
+
+
+def set_need(text, rid, item, n):
+	"""In a recipes.json or dishes.json text, set the count of item in entry rid's "needs" list."""
+	import re
+	a, b = _span(text, '\n\t\t"%s": {' % rid)
+	body = text[a:b]
+	i = body.index('"needs": [')
+	depth, j = 0, i + len('"needs": ')
+	for k in range(j, len(body)):
+		depth += {"[": 1, "]": -1}.get(body[k], 0)
+		if depth == 0:
+			j = k + 1
+			break
+	lst = body[i:j]
+	m = re.search(r'(\[\s*"%s",\s*)(\d+)' % re.escape(item), lst)
+	if not m:
+		raise ValueError("%s: no need %s" % (rid, item))
+	lst = lst[:m.start(2)] + str(n) + lst[m.end(2):]
+	return text[:a] + body[:i] + lst + body[j:] + text[b:]
+
+
+def set_vital(text, item, kcal):
+	"""In vitals.json text, set food.by_id[item] = kcal (insert it at the end of by_id when missing)."""
+	import re
+	fa, fb = _span(text, '\n\t"food": {')
+	a, b = _span(text[fa:fb], '"by_id": {')
+	a, b = a + fa, b + fa
+	body = text[a:b]
+	pat = re.compile(r'(\n\t\t\t"%s": )-?[\d.]+' % re.escape(item))
+	if pat.search(body):
+		body = pat.sub(lambda m: m.group(1) + str(kcal), body, count=1)
+	else:
+		close = body.rstrip().rfind("}")
+		head = body[:close].rstrip()
+		body = head + ',\n\t\t\t"%s": %d\n\t\t' % (item, kcal) + body[close:]
+	return text[:a] + body + text[b:]
+
+
+def write():
+	f = Food()
+	path = lambda rel: os.path.join(ROOT, rel)
+	dishes_txt = open(path("data/items/dishes.json"), encoding="utf-8").read()
+	rec_txt = open(path("data/items/recipes.json"), encoding="utf-8").read()
+	# 1. Scale each meal dish's food ingredients so a batch gives meal.batch_kcal (plan 3.5; Dave's 1,000 blueberries
+	#    for 4 servings): only up, when the batch is under target / meal.batch_slack; water, salt and herbs stay.
+	m = f.meal
+	for dish, d in f.dishes.items():
+		n = f.item(dish)
+		if n.get("how") != "meal":
+			continue
+		batch = kcal_of(n) * n["gives"]
+		target = float(m["batch_kcal"].get(n["station"], m["batch_kcal"]["default"]))
+		if batch <= 0 or target / batch <= m["batch_slack"]:  # up only: a big batch gives more or larger servings
+			continue
+		x = target / batch
+		food_kg = sum(f.kg(i) * float(c) for i, c in d["needs"] if i not in m["no_scale"] and kcal_of(f.item(i)) > 0)
+		most = float(m["batch_max_kg"].get(n["station"], m["batch_max_kg"]["default"]))
+		if food_kg > 0:  # a light food (greens) stops at batch_max_kg of food, not at the kcal target
+			x = min(x, max(1.0, most / food_kg))
+		if x <= 1.0:
+			continue
+		own = {"cook_" + dish: 1}
+		for way in d.get("also_cook", []):
+			own["cook_%s_%s" % (dish, way["station"])] = int(way.get("times", 1))
+		prepared = d.get("prepared", "")
+		for item, count in d["needs"]:
+			if item in m["no_scale"] or kcal_of(f.item(item)) <= 0:
+				continue
+			new = max(1, int(round(float(count) * x)))
+			dishes_txt = set_need(dishes_txt, dish, item, new)
+			if prepared:
+				if "prep_" + dish in f.recipes:
+					rec_txt = set_need(rec_txt, "prep_" + dish, item, new)
+				continue
+			for rid, times in own.items():
+				if rid in f.recipes:
+					rec_txt = set_need(rec_txt, rid, item, new * times)
+	open(path("data/items/dishes.json"), "w", encoding="utf-8").write(dishes_txt)
+	open(path("data/items/recipes.json"), "w", encoding="utf-8").write(rec_txt)
+	f = Food()
+	# 2. Servings and kcal a serving.
+	per_serving = {}
+	for dish, d in f.dishes.items():
+		n = f.item(dish)
+		sv = f.servings(dish)
+		if sv:
+			gives, k = sv[0], max(1, int(round(sv[1])))
+		elif kcal_of(n) > 0:
+			gives, k = int(d["gives"]), max(1, int(round(kcal_of(n))))
+		else:
+			continue
+		per_serving[dish] = kcal_of(n) * n.get("gives", 1) / gives if n.get("gives") else float(k)
+		import re
+		a, b = _span(dishes_txt, '\n\t\t"%s": {' % dish)
+		body = re.sub(r'"gives": \d+', '"gives": %d' % gives, dishes_txt[a:b], count=1)
+		body = re.sub(r'"kcal": \d+', '"kcal": %d' % k, body, count=1)
+		dishes_txt = dishes_txt[:a] + body + dishes_txt[b:]
+		prepared = d.get("prepared", "")
+		own = {"cook_" + dish: 1}
+		for way in d.get("also_cook", []):
+			own["cook_%s_%s" % (dish, way["station"])] = int(way.get("times", 1))
+		for rid, times in own.items():
+			if rid not in f.recipes:
+				continue
+			rec_txt = set_count(rec_txt, rid, "gives", dish, gives * times)
+			if prepared:
+				rec_txt = set_count(rec_txt, rid, "needs", prepared, gives * times)
+		if prepared and "prep_" + dish in f.recipes:
+			rec_txt = set_count(rec_txt, "prep_" + dish, "gives", prepared, gives)
+		for how, rid, r in f.makers.get(dish, []):
+			if how != "recipe" or rid in own or rid == "prep_" + dish:
+				continue
+			total, _ = f._sum(r)
+			mult = float(f.meal["kcal_mult"]) if f.is_meal(dish, how, r) else 1.0
+			rec_txt = set_count(rec_txt, rid, "gives", dish, max(1, int(round(kcal_of(total) * mult / per_serving[dish]))))
+	open(path("data/items/dishes.json"), "w", encoding="utf-8").write(dishes_txt)
+	open(path("data/items/recipes.json"), "w", encoding="utf-8").write(rec_txt)
+	f = Food()  # again, with the new gives
+	vit_txt = open(path("data/items/vitals.json"), encoding="utf-8").read()
+	for item in f.foods():
+		n = f.item(item)
+		if n["how"] == "none":
+			continue
+		kcal = 0 if item in f.nut["raw_feeds_zero"] else max(1, int(round(kcal_of(n))))
+		if kcal_of(n) <= 0 and item not in f.nut["raw_feeds_zero"]:
+			continue
+		vit_txt = set_vital(vit_txt, item, kcal)
+	open(path("data/items/vitals.json"), "w", encoding="utf-8").write(vit_txt)
+
+
 def main(argv):
 	ap = argparse.ArgumentParser()
 	ap.add_argument("--item", nargs="*")
 	ap.add_argument("--csv")
+	ap.add_argument("--write", action="store_true")
 	a = ap.parse_args(argv)
+	if a.write:
+		write()
+		return 0
 	f = Food()
 	ids = a.item or f.foods()
 	rows = []

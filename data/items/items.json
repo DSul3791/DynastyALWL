@@ -998,6 +998,24 @@
 			"value": 12,
 			"look_alikes": []
 		},
+		"roast_fish_small": {
+			"number": 1836,
+			"name": "Roast small fish",
+			"description": "Small fish (smelt or herring) cooked over a fire. A light meal; it keeps 4 to 6 game days in a pack.",
+			"kind": "food",
+			"stack": 10000,
+			"value": 4,
+			"look_alikes": []
+		},
+		"roast_fish_large": {
+			"number": 1837,
+			"name": "Roast large fish",
+			"description": "A large fish (carp, cod or pike) cooked over a fire. Feeds a lot; it keeps 4 to 6 game days in a pack.",
+			"kind": "food",
+			"stack": 10000,
+			"value": 30,
+			"look_alikes": []
+		},
 		"coin_copper": {
 			"number": 96,
 			"name": "Copper coin",

@@ -785,6 +785,8 @@
 		"carp": 1.2,
 		"pike": 1.5,
 		"roast_fish": 0.35,
+		"roast_fish_small": 0.09,
+		"roast_fish_large": 0.98,
 		"tool_rack_kit": 6.0,
 		"tool_rack": 6.0,
 		"vice_kit": 9.0,
