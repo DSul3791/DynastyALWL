@@ -11475,7 +11475,7 @@ func _wheel_ask(peer: int, yaw_deg: int, kit_number: int, at: Vector3) -> void:
 
 	if near_why != "" or (not def.has("needs_running_water") and water_piece(def, at, float(posmod(yaw_deg, 360))).is_empty() and not def.is_empty()):
 		# Any other structure's ghost (R-BUILD-CLAN-OWN): placing's own refusal near another player's building, percent -1 as a water piece's.
-		if send_wheel_share.is_valid() and at.is_finite() and _peer_pos.has(peer) and _peer_pos[peer].distance_to(at) <= PlacementRules.BLUEPRINT_REACH_M:   # a blueprint ghost aims this far (an item's only 5 m)
+		if send_wheel_share.is_valid() and at.is_finite() and _peer_pos.has(peer) and _peer_pos[peer].distance_to(at) <= (PlacementRules.BLUEPRINT_REACH_M if near_why != "" else PLACE_REACH_M):   # a refusal reaches a blueprint ghost (40 m); a plain -1 only within hand reach, as before
 			send_wheel_share.call(peer, at, yaw_deg, -1, near_why)
 
 		return
