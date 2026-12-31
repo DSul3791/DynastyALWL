@@ -1323,7 +1323,9 @@ func _body_near(at: Vector2, m: float) -> bool:
 	for dx in range(-1, 2):
 		for dz in range(-1, 2):
 			for p in _crowd.get(c + Vector2i(dx, dz), []):
-				if Vector2(float(p[0]) - at.x, float(p[2]) - at.y).length() <= m:
+				var now: Vector3 = _crowd_at(p)
+
+				if Vector2(now.x - at.x, now.z - at.y).length() <= m:
 					return true
 
 	return false
@@ -1350,16 +1352,27 @@ func _crowd_build(players: Array) -> void:
 		var n: Dictionary = npcs[id]
 
 		if not n["dormant"] and n["placed"] and not bool(n.get("hidden", false)) and not bool(n.get("away", false)) and not bool(n.get("inside", false)):
-			_crowd_add(n["pos"], str(id), n.has("crowd_s") or n.has("aside_until") or int(n.get("state", STAND)) == WALK)
+			_crowd_add(n["pos"], str(id), n)
 
 
-func _crowd_add(at: Vector3, id: String, walking: bool = true) -> void:
+# Filed by its start-of-tick cell (a 3 x 3 cell look covers a stride); read live (review S3: two walkers in one tick overlapped).
+func _crowd_add(at: Vector3, id: String, n = null) -> void:
 	var cell: Vector2i = Vector2i(floori(at.x / CROWD_CELL_M), floori(at.z / CROWD_CELL_M))
 
 	if not _crowd.has(cell):
 		_crowd[cell] = []
 
-	_crowd[cell].append([at.x, at.y, at.z, id, walking])   # walking: on its way or held (a player counts as walking: it never gives way)
+	_crowd[cell].append([at.x, at.y, at.z, id, n])   # n: the NPC's record (live position and walking); null: a player
+
+
+# On its way or held by people this moment: a stopped NPC (asleep, seated, knocked out) is never waited for, whatever keys it kept.
+func _walking(n: Dictionary) -> bool:
+	return int(n.get("state", STAND)) == WALK or float(n.get("aside_until", -1.0)) > _t or float(n.get("crowd_t", -9.0)) > _t - 0.6
+
+
+# [x, y, z] of a crowd entry now.
+static func _crowd_at(p: Array) -> Vector3:
+	return p[4]["pos"] if p[4] != null else Vector3(float(p[0]), float(p[1]), float(p[2]))
 
 
 # Bodies near this NPC as walk-world circles, minus itself, people on another storey, and the person it walks up to (a seller to a buyer).
@@ -1372,19 +1385,20 @@ func _people_near(npc: Dictionary, goal: Vector3) -> Array:
 	for dx in range(-1, 2):
 		for dz in range(-1, 2):
 			for p in _crowd.get(c + Vector2i(dx, dz), []):
-				var px: float = float(p[0])
-				var pz: float = float(p[2])
+				var now: Vector3 = _crowd_at(p)
+				var px: float = now.x
+				var pz: float = now.z
 				var d: float = Vector2(px - at.x, pz - at.z).length()
 
-				if d < 0.05 or d > CROWD_NEAR_M or str(p[3]) == me or absf(float(p[1]) - at.y) > 1.8:
+				if d < 0.05 or d > CROWD_NEAR_M or str(p[3]) == me or absf(now.y - at.y) > 1.8:
 					continue   # itself (same spot or id), out of reach, another floor
 
 				if goal != Vector3.INF and Vector2(px - goal.x, pz - goal.z).length() <= NpcWalkWorld.BODY_M * 2.0:
 					continue
 
-				var body: Dictionary = NpcWalkWorld.circle(px, pz, NpcWalkWorld.BODY_M, float(p[1]), float(p[1]) + 1.8)
+				var body: Dictionary = NpcWalkWorld.circle(px, pz, NpcWalkWorld.BODY_M, now.y, now.y + 1.8)
 				body["who"] = str(p[3])
-				body["walking"] = bool(p[4])
+				body["walking"] = p[4] == null or _walking(p[4])
 				out.append(body)
 
 	return out
@@ -1408,6 +1422,7 @@ func _crowd_wait(npc: Dictionary, r: Dictionary, people: Array, target: Vector3,
 		return
 
 	npc["crowd_s"] = float(npc.get("crowd_s", 0.0)) + dt
+	npc["crowd_t"] = _t
 
 	if float(npc["crowd_s"]) < CROWD_WAIT_S or (str(block["who"]) != "" and bool(block["walking"]) and str(block["who"]) > str(npc.get("id", ""))):
 		return   # wait; the other walker (a later id) gives way. One standing, sitting or asleep never does: this one steps aside (review S3)
