@@ -369,6 +369,7 @@ func _activate(npc: Dictionary, hour: float) -> void:
 	npc["placed"] = true
 	npc.erase("way")   # routes are planned again from where it now stands (_way_walk)
 	npc.erase("way_goal")
+	npc.erase("way_held_until")
 	npc.erase("chore")   # a tribe member woken by a player comes in at its own spot and starts its round afresh
 	npc.erase("fleeing")
 	npc.erase("flee_by")
@@ -1059,6 +1060,8 @@ func _chore_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
 const WAY_NEW_M := 1.5
 const WAY_STUCK_S := 3.0
 const WAY_FAILS := 3
+const WAY_REACH_M := 2.0   # a player's E reach: a goal inside something is worked from the nearest open spot this near (plan 3.4 item 5)
+const WAY_HOLD_S := 10.0
 
 
 func _way_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> bool:
@@ -1068,9 +1071,15 @@ func _way_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> bool:
 		npc["way_goal"] = goal
 		npc["way_fails"] = 0
 		npc.erase("way")
+		npc.erase("way_held_until")
 
 	if int(npc.get("way_fails", 0)) >= WAY_FAILS:
 		return false
+
+	if float(npc.get("way_held_until", -1.0)) > _t:   # at the open spot nearest a goal inside something (an E reach from it): the job decides
+		_halt(npc, dt)
+		npc["state"] = STAND
+		return true
 
 	if Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).length() < 0.5:
 		npc.erase("way")
@@ -1090,6 +1099,7 @@ func _way_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> bool:
 			return false
 
 		npc["way"] = got
+		npc["way_short"] = walk.last_short
 		npc["way_slow_s"] = 0.0
 		npc.erase("way_best")
 
@@ -1105,6 +1115,9 @@ func _way_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> bool:
 
 		if way.is_empty():
 			npc.erase("way")   # the end of a leg short of the goal: the next leg from here
+
+			if bool(npc.get("way_short", false)) and Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).length() <= WAY_REACH_M:
+				npc["way_held_until"] = _t + WAY_HOLD_S   # no replanning every step into the same wall (Lane A 8e8775c3: 88 stuck lines, p99)
 
 		return true
 
@@ -1130,7 +1143,7 @@ func _walk_note(npc: Dictionary, goal: Vector3, why: String) -> void:
 	if int(npc.get("way_fails", 0)) < WAY_FAILS:
 		return
 
-	print("walk: %s stuck at %d,%d for goal %d,%d (%s)" % [str(npc.get("name", npc.get("id", "?"))), int(npc["pos"].x), int(npc["pos"].z), int(goal.x), int(goal.z), why])
+	print("walk: %s stuck at %d,%d for goal %d,%d (%s; last refused by %s)" % [str(npc.get("name", npc.get("id", "?"))), int(npc["pos"].x), int(npc["pos"].z), int(goal.x), int(goal.z), why, walk.blocked_by if walk != null else "?"])
 
 
 # A stuck chore walk follows its way round (_round_path) point by point; at its end, or after round_most_s, the goal again.

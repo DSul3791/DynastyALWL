@@ -44,10 +44,38 @@ var path_budget_usec: int = 4000   # fine A* time a server frame (plan 3.8); fra
 var _budget_left: int = 4000
 var paths_made: int = 0       # tests and the stress report
 var paths_put_off: int = 0
+var blocked_by: String = ""   # what refused the last refused stride ("wall_section", "tree", "slope", "water", ...): the stuck notes
+var last_short: bool = false  # the last way() ended at the open cell nearest a goal inside something (plan 3.4 item 5)
+var _items_seen: Dictionary = {}   # world id -> [signature, shapes]: a piece's shapes are built once, not at every list rebuild (Lane A 8e8775c3 p99)
+var _rebuilds_left: int = 0
+var _frame_usec: int = 0      # walk time this frame (list rebuilds and way finding)
+var _cost_max_usec: int = 0
+var _cost_frames: int = 0
+var _cost_ways: int = 0
+var _cost_rebuilds: int = 0
+var _cost_print_ms: int = 0
+var cost_print_s: float = 300.0   # a "walk cost:" line this often (0: never)
+
+
+const REBUILDS_A_FRAME := 3   # shared lists rebuilt in one frame at most; past it a stale list serves one more frame
 
 
 func frame_start() -> void:
 	_budget_left = path_budget_usec
+	_rebuilds_left = REBUILDS_A_FRAME
+	_cost_max_usec = maxi(_cost_max_usec, _frame_usec)
+	_frame_usec = 0
+	_cost_frames += 1
+
+	if cost_print_s > 0.0 and Time.get_ticks_msec() - _cost_print_ms >= int(cost_print_s * 1000.0):
+		if _cost_print_ms > 0:
+			print("walk cost: max frame %.2f ms over %d frames; %d routes, %d list rebuilds, %d put off" % [float(_cost_max_usec) / 1000.0, _cost_frames, _cost_ways, _cost_rebuilds, paths_put_off])
+
+		_cost_print_ms = Time.get_ticks_msec()
+		_cost_max_usec = 0
+		_cost_frames = 0
+		_cost_ways = 0
+		_cost_rebuilds = 0
 
 
 # --- Shapes ---
@@ -150,12 +178,16 @@ func shapes_near(at: Vector3) -> Array:
 	var now: int = SimTime.msec()
 	var kept: Dictionary = _snaps.get(cell, {})
 
-	if not kept.is_empty() and now - int(kept["ms"]) < SNAP_LIFE_MS:
-		return kept["shapes"]
+	if not kept.is_empty() and (now - int(kept["ms"]) < SNAP_LIFE_MS or _rebuilds_left <= 0):
+		return kept["shapes"]   # fresh, or this frame's rebuilds are spent (a stale list one frame more)
 
+	var started: int = Time.get_ticks_usec()
 	var mid: Vector3 = Vector3((float(cell.x) + 0.5) * SNAP_CELL_M, at.y, (float(cell.y) + 0.5) * SNAP_CELL_M)
 	var shapes: Array = gather(mid, SNAP_REACH_M)
 	_snaps[cell] = {"ms": now, "shapes": shapes}
+	_rebuilds_left -= 1
+	_cost_rebuilds += 1
+	_frame_usec += Time.get_ticks_usec() - started
 
 	if _snaps.size() > 256:   # old cells nobody walks in any more
 		for key in _snaps.keys():
@@ -181,7 +213,7 @@ func gather(at: Vector3, reach: float) -> Array:
 			if (absf(p.x - at.x) > reach + BIG_HALF_M or absf(p.z - at.z) > reach + BIG_HALF_M) and not (int(it.get("count", 1)) >= 2 and not it.has("struct")):
 				continue   # a log run is measured by its first log: kept, its shape is wherever its logs lie (review #3203)
 
-			_add_item(out, int(id), it)
+			out.append_array(_item_shapes(int(id), it))
 
 	for sh in extra_shapes:
 		if absf(float(sh["x"]) - at.x) <= reach + float(sh["br"]) and absf(float(sh["z"]) - at.z) <= reach + float(sh["br"]):
@@ -190,9 +222,34 @@ func gather(at: Vector3, reach: float) -> Array:
 	if trunks.is_valid():
 		for t in trunks.call(at, reach * 1.42):
 			var root: Vector3 = t[0]
-			out.append(circle(root.x, root.z, float(t[1]), root.y - 0.5, root.y + float(t[2])))
+			var trunk: Dictionary = circle(root.x, root.z, float(t[1]), root.y - 0.5, root.y + float(t[2]))
+			trunk["what"] = "tree"
+			out.append(trunk)
 
 	return out
+
+
+# The shapes of one world item, built again only when its place, kind, count or fire changed.
+func _item_shapes(id: int, it: Dictionary) -> Array:
+	var st: Variant = it.get("struct", null)
+	var sig: Array = [it["pos"], int(it.get("count", 1)), it.has("fire"), it.get("rot_y", 0.0),
+		str((st as Dictionary).get("kind", "")) if st is Dictionary else "", (st as Dictionary).has("site") if st is Dictionary else false]
+	var seen: Variant = _items_seen.get(id, null)
+
+	if seen != null and seen[0] == sig:
+		return seen[1]
+
+	if _items_seen.size() > 40000:
+		_items_seen.clear()
+
+	var made: Array = []
+	_add_item(made, id, it)
+
+	for sh in made:
+		if not sh.has("what"):
+			sh["what"] = "fire" if it.has("fire") else ("log pile" if int(it.get("count", 1)) >= 2 else "item %d" % id)   # a log, boulder or heap: the stuck notes
+	_items_seen[id] = [sig, made]
+	return made
 
 
 func _add_item(out: Array, id: int, it: Dictionary) -> void:
@@ -304,6 +361,7 @@ func _add_piece(out: Array, it: Dictionary, id: int = -1) -> void:
 	if def.has("toggle") and bool(def.get("blocks_walk", false)) and (items.town_key(str(it.get("by", ""))) or items.town_key(str(st.get("owner", "")))):
 		shape["town_door"] = id   # a town walker passes a town's own shut door; server_npcs._town_doors opens it as a player does (S4)
 
+	shape["what"] = kind
 	out.append(shape)
 
 
@@ -411,6 +469,7 @@ func crosses(shapes: Array, x0: float, z0: float, x1: float, z1: float, y_from: 
 		elif meets(sh, x0, z0, x0, z0, BODY_M) and outside(sh, x1, z1) >= near0 - 0.001 and not meets(sh, x0, z0, x1, z1, 0.0):
 			continue   # already this near: along or away
 
+		blocked_by = str(sh.get("what", sh.get("who", "a shape")))
 		return true
 
 	return false
@@ -471,7 +530,11 @@ func _sub_step(shapes: Array, at: Vector3, target: Vector3, reach: float, goal: 
 		var nx: float = at.x + cos(angle) * reach
 		var nz: float = at.z + sin(angle) * reach
 
-		if (deep_water.is_valid() and bool(deep_water.call(nx, nz))) or crosses(shapes, at.x, at.z, nx, nz, at.y, goal, town):
+		if deep_water.is_valid() and bool(deep_water.call(nx, nz)):
+			blocked_by = "deep water"
+			continue
+
+		if crosses(shapes, at.x, at.z, nx, nz, at.y, goal, town):
 			continue
 
 		var ny: float = stand_y(shapes, nx, nz, at.y)
@@ -484,6 +547,7 @@ func _sub_step(shapes: Array, at: Vector3, target: Vector3, reach: float, goal: 
 		var down: float = slope if bare else maxf(slope, DROP_M)
 
 		if ny - at.y > up or at.y - ny > down:
+			blocked_by = ("slope" if bare else "step up") if ny > at.y else ("slope" if bare else "drop")
 			continue
 
 		return {"pos": Vector3(nx, ny, nz), "heading": angle}
@@ -496,7 +560,7 @@ func _sub_step(shapes: Array, at: Vector3, target: Vector3, reach: float, goal: 
 const CELL_M := 0.5           # a door is 1.0 to 1.2 m wide: a 0.5 m cell finds the gap
 const PAD_M := 8.0            # the box round the walker and the goal grows this much each side
 const MAX_CELLS := 96         # cells a side at most (a 48 m box): a farther goal gets a leg of LEG_M
-const LEG_M := 36.0
+const LEG_M := 30.0           # + 2 x PAD_M stays inside the 48 m box (36 m was clamped at the box's edge)
 const WATER_STEP_M := 2.0     # deep water read this often in the box
 
 
@@ -522,11 +586,14 @@ func way(from: Vector3, to: Vector3, goal: Vector3 = Vector3.INF, town: bool = f
 		return null
 
 	var shapes: Array = gather(mid, reach)
+	last_short = false
+	_cost_ways += 1
 
 	var bare: bool = ground.is_valid() and absf(from.y - float(ground.call(from.x, from.z))) < 0.05
 
 	if not _line_blocked(shapes, from, end, goal, town, bare):
 		_budget_left -= Time.get_ticks_usec() - started
+		_frame_usec += Time.get_ticks_usec() - started
 		return [end]
 
 	var size: Vector2i = Vector2i(mini(ceili((hi.x - lo.x) / CELL_M), MAX_CELLS), mini(ceili((hi.y - lo.y) / CELL_M), MAX_CELLS))
@@ -540,6 +607,7 @@ func way(from: Vector3, to: Vector3, goal: Vector3 = Vector3.INF, town: bool = f
 	_mark_water(grid, size, lo)
 	var a: Vector2i = _open_near(grid, size, lo, Vector2(from.x, from.z))
 	var b: Vector2i = _open_near(grid, size, lo, Vector2(end.x, end.z))
+	var b_moved: bool = b != Vector2i(clampi(floori((end.x - lo.x) / CELL_M), 0, size.x - 1), clampi(floori((end.z - lo.y) / CELL_M), 0, size.y - 1))
 	var out: Array = []
 
 	if a.x >= 0 and b.x >= 0:
@@ -548,10 +616,13 @@ func way(from: Vector3, to: Vector3, goal: Vector3 = Vector3.INF, town: bool = f
 		if not cells.is_empty():
 			out = _smooth(shapes, from, cells, goal, town, bare)
 
-			if end == to and Vector2(to.x - (out[-1] as Vector3).x, to.z - (out[-1] as Vector3).z).length() > 0.01:
+			if end == to and b_moved:
+				last_short = true   # the goal is inside something: the route ends at the nearest open cell, within an E reach (plan 3.4 item 5)
+			elif end == to and Vector2(to.x - (out[-1] as Vector3).x, to.z - (out[-1] as Vector3).z).length() > 0.01:
 				out.append(to)   # the cell's middle, then the goal itself (the job's own arrive rule decides how near)
 
 	_budget_left -= Time.get_ticks_usec() - started
+	_frame_usec += Time.get_ticks_usec() - started
 	paths_made += 1
 	return out
 

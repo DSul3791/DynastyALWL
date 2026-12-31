@@ -61,6 +61,7 @@ func world(shapes: Array) -> RefCounted:
 	var w = WalkWorld.new()
 	w.ground = func(_x, _z): return G
 	w.extra_shapes = shapes
+	w.cost_print_s = 0.0
 	return w
 
 
@@ -318,6 +319,21 @@ func _init() -> void:
 
 	check(not run.is_empty() and float(run["x"]) > 200.5 and absf(float(run["z"])) < 0.01 and float(run["top"]) > G + 1.0, "a 15-log run turned a quarter lies along +x and is too high to step onto (%s)" % str(run))
 
+	# A piece's shapes are built once and built again when it moves (Lane A 8e8775c3 p99: list rebuilds made every shape anew).
+	var again: Array = built.gather(Vector3(100.0, G, 0.0), 200.0)
+	var same: bool = false
+
+	for sh in again:
+		same = same or is_same(sh, at_x[0])
+
+	fake._items[1]["pos"] = Vector3(5.0, G, 3.0)
+	var moved_wall: bool = false
+
+	for sh in built.gather(Vector3(100.0, G, 0.0), 200.0):
+		moved_wall = moved_wall or (absf(float(sh["x"]) - 5.0) < 0.01 and absf(float(sh["z"]) - 3.0) < 0.01 and bool(sh.get("wall", false)))
+
+	check(same and moved_wall and str(at_x[0].get("what", "")) == "wall_section", "a piece's shapes are kept, built again when it moves, and named for the stuck notes")
+
 	# Path time: none left this frame, no route now (null), one next frame.
 	w.path_budget_usec = 0
 	w.frame_start()
@@ -325,6 +341,14 @@ func _init() -> void:
 	w.path_budget_usec = 4000
 	w.frame_start()
 	check(w.way(Vector3(0.0, G, 0.0), Vector3(10.0, G, 0.0)) != null, "and comes the next frame")
+
+	# A goal inside a solid block: the route ends at the open cell nearest it, not in the block (plan 3.4 item 5; Lane A stuck lines).
+	var block = world([WalkWorld.rect(10.0, 0.0, 0.0, 1.0, 1.0, G, G + 2.0)])
+	block.frame_start()
+	var short: Variant = block.way(Vector3(0.0, G, 0.0), Vector3(10.0, G, 0.0))
+	var short_end: Vector3 = (short as Array)[-1] if short != null and not (short as Array).is_empty() else Vector3.INF
+	check(block.last_short and short_end != Vector3.INF and WalkWorld.outside(WalkWorld.rect(10.0, 0.0, 0.0, 1.0, 1.0, G, G + 2.0), short_end.x, short_end.z) >= WalkWorld.BODY_M - 0.01
+		and Vector2(short_end.x - 10.0, short_end.z).length() <= 2.0, "a goal inside a block: the route stops beside it, within an E reach (%s)" % str(short))
 
 	# A town NPC's chore walk (server_npcs) goes round a wall to its goal and never stands inside it.
 	DirAccess.make_dir_recursive_absolute("user://test_npc_walk_world")
