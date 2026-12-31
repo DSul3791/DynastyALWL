@@ -679,7 +679,7 @@ func _save_plan_here() -> void:
 
 
 # "Remove blueprints" (Dave 18 Dec 2026): the blueprint under the crosshair, up to the plan reach (the upper floor seen from the ground), goes to
-# the server, which takes it down with every blueprint of the player's own joined to it (server_items._clear_sites).
+# the server, which takes it down with the player's own sites of its plan batch joined to it (server_items._clear_sites).
 func _clear_sites_here() -> void:
 	_plan_queue.clear()   # a plan still being set down stops: "Remove blueprints" is the way to cancel it
 	var from: Vector3 = _camera.global_position
@@ -4522,7 +4522,7 @@ func _caption() -> String:
 		return "Save building plan: left click a building to keep it; right click: the menu"
 
 	if _hammer_tier() > 0 and blueprints.mode == "clear":
-		return "Remove blueprints: left click a blueprint to take it down with every blueprint of yours joined to it; right click: the menu"
+		return "Remove blueprints: left click a blueprint to take it down with the rest of its plan (hand-placed: the hand-placed ones joined to it); right click: the menu"
 
 	if _is_placeable() and _reason() != "":
 		return "Red: %s" % _reason()

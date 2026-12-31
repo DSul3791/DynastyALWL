@@ -89,5 +89,36 @@ func _init() -> void:
 	check(site(far), "the lone blueprint 22 m on stays")
 	check(said.has("Removed 3 blueprints."), "one notice says how many came down")
 
+	# Dave 31 Dec 2026: "I just had two sets of blueprints down and when I tried to delete one it deleted both including the house beside it that
+	# was half built". Two plans set down side by side, and a hand-placed blueprint against them: removing a piece of one plan takes that plan only.
+	var z2: float = z + 60.0
+	items.report_position(1, Vector3(x, 10.0, z2 + 2.0))
+	var plan_a: Array = []
+	var plan_b: Array = []
+
+	for k in 2:
+		var next: int = items._next_id
+		items.action(1, Net.ACT_PLACE_BLUEPRINT, int(blueprints["log_foundation"]["number"]), Rules.PLAN_PLACE_FLAG, 0, Vector3(x + 4.0 * k, 10.0, z2))
+		plan_a.append(next if site(next) else -1)
+
+	items._plan_batch.clear()   # the pause between two plans (PLAN_BATCH_GAP_MSEC)
+
+	for k in 2:
+		var next: int = items._next_id
+		items.action(1, Net.ACT_PLACE_BLUEPRINT, int(blueprints["log_foundation"]["number"]), Rules.PLAN_PLACE_FLAG, 0, Vector3(x + 8.0 + 4.0 * k, 10.0, z2))
+		plan_b.append(next if site(next) else -1)
+
+	var hand: int = place(1, "log_foundation", Vector3(x, 10.0, z2 + 4.0))
+	check(not plan_a.has(-1) and not plan_b.has(-1) and hand > 0, "two plans of two pieces and a hand blueprint set down side by side (%s)" % str(said))
+	check(not plan_a.has(-1) and not plan_b.has(-1) and items._plan_batch_id(items._items[plan_a[0]]) == plan_a[0] and items._plan_batch_id(items._items[plan_a[1]]) == plan_a[0] and items._plan_batch_id(items._items[plan_b[1]]) == plan_b[0], "each plan's pieces carry their own batch")
+
+	if not plan_a.has(-1) and not plan_b.has(-1) and hand > 0:
+		said.clear()
+		items.action(1, Net.ACT_CLEAR_SITES, plan_a[1], 0, 0, Vector3.ZERO)
+		check(not items._items.has(plan_a[0]) and not items._items.has(plan_a[1]), "the aimed plan comes down (%s)" % str(said))
+		check(site(plan_b[0]) and site(plan_b[1]), "the plan beside it stays")
+		check(site(hand), "the hand-placed blueprint against it stays")
+		check(said.has("Removed 2 blueprints."), "the notice counts the aimed plan only")
+
 	print("test_clear_sites: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)

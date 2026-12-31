@@ -323,7 +323,9 @@ var _melee_cfg: Dictionary = {}       # data/items/melee.json: the blow of an it
 var _cooking: Dictionary = {}
 var _structures: Dictionary = {}    # structures.json: kind -> definition
 var _struct_gap_m: float = 2.5
-var _placing_plan: bool = false   # _place is putting down a saved plan's piece: its site is marked "plan"
+var _placing_plan: bool = false   # _place is putting down a saved plan's piece: its site is marked "plan" with its batch (_plan_batch_of)
+var _plan_batch: Dictionary = {}   # peer -> [batch id (its first site's item id), last plan piece msec]
+const PLAN_BATCH_GAP_MSEC := 5000  # a plan's pieces come every 150 ms (held_item _plan_step); a longer pause starts a new batch
 var _blueprints: Dictionary = {}    # blueprints.json: number -> row (with its "id"), placed from the hammer instead of a kit item
 var _blueprint_of_kit: Dictionary = {}   # kit item id -> blueprint number (a piece takes down into its materials, not a kit)
 var _retired_blueprint_of_kit: Dictionary = {}   # kit item id -> a retired clear_at_load blueprint row: such a piece in a saved world is cleared at load (PLUMBING_DESIGN s10)
@@ -14415,8 +14417,12 @@ func _load_world_items() -> void:
 
 				if typeof(saved_site) == TYPE_DICTIONARY:
 					entry["struct"]["site"] = {"bp": int((saved_site as Dictionary).get("bp", 0)), "have": (saved_site as Dictionary).get("have", {})}
-					if bool((saved_site as Dictionary).get("plan", false)):
-						entry["struct"]["site"]["plan"] = true
+					var plan_v: Variant = (saved_site as Dictionary).get("plan", false)
+
+					if typeof(plan_v) == TYPE_FLOAT or typeof(plan_v) == TYPE_INT:
+						entry["struct"]["site"]["plan"] = maxi(int(plan_v), 1)   # its plan batch (_plan_batch_of)
+					elif bool(plan_v):
+						entry["struct"]["site"]["plan"] = 1   # an older save: a plan piece of no known batch
 
 					if typeof((saved_site as Dictionary).get("kinds", null)) == TYPE_DICTIONARY:
 						entry["struct"]["site"]["kinds"] = saved_site["kinds"]   # which items went in (_note_kinds); a 9257 site has none
@@ -21653,7 +21659,7 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 		entry["struct"]["site"] = {"bp": int(site_row["number"]), "have": {}}
 
 		if _placing_plan:
-			entry["struct"]["site"]["plan"] = true   # its station check waits for the hammer hit (_site_station_missing)
+			entry["struct"]["site"]["plan"] = _plan_batch_of(peer, _next_id)   # its station check waits for the hammer hit (_site_station_missing); "Remove blueprints" takes its batch only
 
 		_say(peer, "Blueprint down. Hit it with a hammer to add the materials.")
 
@@ -22796,8 +22802,31 @@ func _pipe_site_cost(it: Dictionary) -> Array:
 # aimed at, up to PLAN_REACH_M away, and every site joined to it (each within CLEAR_LINK_M of one already taken, as a saved plan links its pieces)
 # come down, each giving back what was put in. Only the player's own sites, or any in admin mode; built pieces never. A doorway site with a built
 # door in it stays (BUGLIST-002), as do sites of another player on your foundation (take those down one by one).
+# Dave 31 Dec 2026 ("I just had two sets of blueprints down and when I tried to delete one it deleted both including the house beside it that
+# was half built"): a site joins only sites of the same plan batch (site "plan", _plan_batch_of); hand-placed sites join only hand-placed ones.
 const CLEAR_LINK_M := 6.0
 const CLEAR_MAX := 400
+
+
+# Which plan batch put a site down (_plan_batch_of): 0 hand-placed, 1 a plan piece from an older save, else the batch's first site id.
+static func _plan_batch_id(row: Dictionary) -> int:
+	var plan_v: Variant = (row["struct"]["site"] as Dictionary).get("plan", 0)
+	return int(plan_v) if typeof(plan_v) == TYPE_INT or typeof(plan_v) == TYPE_FLOAT else (1 if bool(plan_v) else 0)
+
+
+# The batch of a plan piece this peer puts down now: the batch of their last plan piece, or a new one (`id`, the new site's) after a pause of
+# PLAN_BATCH_GAP_MSEC, so two plans set down one after the other stay apart.
+func _plan_batch_of(peer: int, id: int) -> int:
+	var now: int = Time.get_ticks_msec()
+	var last: Array = _plan_batch.get(peer, [])
+
+	if last.is_empty() or now - int(last[1]) > PLAN_BATCH_GAP_MSEC:
+		last = [id, now]
+	else:
+		last[1] = now
+
+	_plan_batch[peer] = last
+	return int(last[0])
 
 
 func _clear_sites(peer: int, inv, id: int) -> void:
@@ -22819,10 +22848,11 @@ func _clear_sites(peer: int, inv, id: int) -> void:
 		_say(peer, "Only the one who built it can take it down.")
 		return
 
-	var near: Array = []   # one walk of the world: the player's sites within reach of the aimed one, then the joins among those only
+	var near: Array = []   # one walk of the world: the player's sites of the same plan batch within reach of the aimed one, then the joins among those only
+	var batch: int = _plan_batch_id(it)
 
 	for other in _items:
-		if other != id and own.call(_items[other]) and (_items[other]["pos"] as Vector3).distance_to(it["pos"]) < 2.0 * PlacementRules.PLAN_REACH_M:
+		if other != id and own.call(_items[other]) and _plan_batch_id(_items[other]) == batch and (_items[other]["pos"] as Vector3).distance_to(it["pos"]) < 2.0 * PlacementRules.PLAN_REACH_M:
 			near.append(other)
 
 	var group: Array = [id]
