@@ -613,10 +613,11 @@ def blueprint_reach():
 
 
 def snap_all():
-    """R-BUILD-SNAP-ALL (slice 1): ceilings and walls snap on pieces with no foundation; a wall end snaps to a pillar."""
+    """R-BUILD-SNAP-ALL: every building piece snaps to every other (slices 1 to 3)."""
     rules = (ROOT / "src/shared/placement_rules.gd").read_text(encoding="utf-8")
     check("R-BUILD-SNAP-ALL", "static func ceiling_on_pieces(" in rules and "static func wall_on_pieces(" in rules and 'piece_kind == "wall" and other == PILLAR_KIND' in rules, "ceilings and walls snap on other pieces, a wall end to a pillar (slice 1)")
     check("R-BUILD-SNAP-ALL", 'ceiling_on_pieces(cfg, def, spot, rows, gables) if piece_kind == "floor" else wall_on_pieces(cfg, def, spot, rows, gables)' in rules, "snap() offers the slice 1 joins")
+    check("R-BUILD-SNAP-ALL", all(f"static func {name}(" in rules for name in ("foundation_under", "ladder_spot", "pillar_on_tops")), "a foundation under a piece, ladders on faces and edges, pillars on wall tops and beam ends (slices 2 and 3)")
 
 
 def tier_materials():
