@@ -54,6 +54,13 @@ static func _forage_hand(town, t: Dictionary, rec: Dictionary, npc: Dictionary, 
 		return {}
 
 	_cart_follow(town, t, npc)
+
+	if trip.is_empty() and at_yard:   # between trips: fruit dried for the reserve in summer and autumn (winter savings W5, town_berry_dry.gd)
+		var dry: Dictionary = preload("res://src/stream/town_berry_dry.gd").plan(town, t, rec, npc)
+
+		if not dry.is_empty():
+			return dry
+
 	var yard: Vector2 = town._forage_base(t)
 	var room: float = _forage_room(town, t, bag)
 

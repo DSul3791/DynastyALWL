@@ -40,9 +40,7 @@ var _shop_till: int = -1                   # the coin in the trader's purse, -1 
 var _shop_tired: Dictionary = {}           # item id -> demand multiple (the trader is tired of buying it)
 var _shop_rules: Dictionary = {}           # item id -> this trader's buy rule (data/npcs/shops.json buy_rules: lot, lot_value)
 var _shop_buy_box: VBoxContainer
-var season_now: Callable = Callable()       # () -> the season where the player stands, by the trader (terrain_client season_here): it prices stored fruit
 var game_seconds: Callable   # () -> float: the synced game clock (terrain_client), for the Harvest Festival prices (G9)
-var _off_season: float = 1.0                # coins.json trade.off_season
 var _shop_sell_box: VBoxContainer
 var _trader_ids: Array = []                 # npc ids in data/npcs/shops.json (they get the extras button)
 var _extras_button: Button                   # the same one-click sale on the dialogue screen itself (trade kind 3)
@@ -381,7 +379,6 @@ func _on_shop(npc_id: String, title: String, ids: PackedStringArray, pay_milli: 
 		_extras_below = int(extras.get("valuable_from", _extras_below))
 		_demand_drop = float(coins.get("trade", {}).get("demand", {}).get("drop_per_sale", _demand_drop))
 		_demand_floor = float(coins.get("trade", {}).get("demand", {}).get("floor", _demand_floor))
-		_off_season = float(coins.get("trade", {}).get("off_season", 1.0))
 
 	for i in ids.size():
 		_shop_stock[ids[i]] = stock[i]
@@ -404,7 +401,7 @@ func _on_shop(npc_id: String, title: String, ids: PackedStringArray, pay_milli: 
 func _price_to_get(slot: int) -> Array:
 	var number: int = items.inventory.numbers[slot]
 	var entry: Dictionary = items.table.entry(items.table.id_of(number))
-	var terms: Array = TradePrices.sell_terms(entry, _shop_rules.get(items.table.id_of(number), {}), SmithingRules.value_mult(items.inventory.inst_of(slot)) * _season_mult(entry, _shop_get))   # craftsmanship raises it, as on the server
+	var terms: Array = TradePrices.sell_terms(entry, _shop_rules.get(items.table.id_of(number), {}), SmithingRules.value_mult(items.inventory.inst_of(slot)) * _festival_mult(entry, _shop_get))   # craftsmanship raises it, as on the server
 	var value: int = int(terms[1])
 
 	if value <= 0 or not (_shop_buys.has("all") or _shop_buys.has(str(entry.get("kind", ""))) or _shop_buys.has(items.table.id_of(number))):   # a kind, or one item id
@@ -423,12 +420,11 @@ func _price_to_get(slot: int) -> Array:
 	return [int(terms[0]), TradePrices.lot_to_get(value, _shop_get * tired, life), value, life, tired]
 
 
-# Out of season, stored fruit is dearer both ways, as the server prices it (TradePrices.season_mult).
+# The Harvest Festival's price multiple, as the server (no winter or out-of-season price: Dave 30 Dec 2026).
 # `get_mult` > 0: for what he pays, the festival raise capped below the cheapest shelf (TradePrices.festival_get_mult), as the server.
-func _season_mult(entry: Dictionary, get_mult: float = 0.0) -> float:
+func _festival_mult(entry: Dictionary, get_mult: float = 0.0) -> float:
 	var gs: float = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
-	return TradePrices.season_mult(entry, str(season_now.call()) if season_now.is_valid() else "", _off_season) \
-			* (TradePrices.festival_get_mult(entry, gs, get_mult) if get_mult > 0.0 else TradePrices.festival_mult(entry, gs))   # G9 the Harvest Festival, as the server
+	return TradePrices.festival_get_mult(entry, gs, get_mult) if get_mult > 0.0 else TradePrices.festival_mult(entry, gs)   # G9 the Harvest Festival, as the server
 
 
 # " each", " for 60" for goods sold by the lot, or " a bowl of 250" for a lot with a name (items.json lot_name: berries, Dave 2 Dec 2026).
@@ -475,7 +471,7 @@ func _refresh_shop() -> void:
 	for i in _shop_ids.size():
 		var id: String = _shop_ids[i]
 		var number: int = items.table.number_of(id)
-		var price: int = TradePrices.lot_to_pay(TradePrices.shelf_value(items.table.entry(id), _season_mult(items.table.entry(id))), _shop_pay * float(_shop_supply.get(id, 1.0)))   # a lot's price, as the server charges
+		var price: int = TradePrices.lot_to_pay(TradePrices.shelf_value(items.table.entry(id), _festival_mult(items.table.entry(id))), _shop_pay * float(_shop_supply.get(id, 1.0)))   # a lot's price, as the server charges
 		var lot: int = TradePrices.shelf_lot(items.table.entry(id))
 		var left: int = int(_shop_stock.get(id, 0))
 		var first: int = TradePrices.total_to_pay(price, lot, mini(lot, maxi(left, 1)))   # what one click buys (a lot, or what is left of one)
