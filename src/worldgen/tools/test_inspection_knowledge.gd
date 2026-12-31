@@ -57,6 +57,11 @@ func _init() -> void:
 	k._notebook = {"i%d" % yarrow: {"state": "wrong", "guess": "Wild carrot"}}
 	k.learn(plant)
 	check(k.is_known(plant) and k.is_known("i%d" % yarrow), "a ripe yarrow named by the look is learned, and the Yarrow item with it")
+	var two = _fresh()
+	two.link_yields(func(id: String) -> int: return {"leaves": 5, "roots": 6}.get(id, 0), [{"id": 3, "yields": ["leaves", "roots"]}])
+	two._notebook = {"i5": {"state": "known"}}
+	two.learn("f3")
+	check(str(two._notebook.get("f3", {}).get("state", "")) == "known" and two.is_known("i6"), "a plant known only through its leaves, then learned by the look, knows its roots too")
 	var a = _fresh()
 	a.admin = true
 	a.learn("f1")

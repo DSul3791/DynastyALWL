@@ -150,7 +150,7 @@ func link_yields(number_of: Callable, rows: Array = [], drops: Dictionary = {}) 
 # A plant whose ripe product the look already names (harvest.product_name_at: "Yarrow" from the item table, not from the notebook): the
 # character has it right in front of them, so it is kept as known. The admin look remembers nothing.
 func learn(key: String) -> void:
-	if not admin and not is_known(key):
+	if not admin and _notebook.get(key, {}).get("state", "") != "known":   # its own row, even when one of its items already knows it
 		correct(key)
 
 
