@@ -23,6 +23,8 @@ const Net := preload("res://src/stream/terrain_net.gd")
 const TradeScript := preload("res://src/stream/server_trade.gd")
 const CraftHand := preload("res://src/worldgen/tools/craft_hand.gd")   # the hand slot a craft holds its tool in (protocol 126)
 const HeldTool := preload("res://src/worldgen/tools/held_tool.gd")
+const DryingHand := preload("res://src/worldgen/tools/drying_hand.gd")   # put food on a Drying rack, wait, take it off
+const DryingRack := preload("res://src/stream/drying_rack.gd")
 
 const HERE := Vector3(0.0, 10.0, 0.0)
 const PRE_SAW := ["log", "stick", "twine", "stone", "clay"]   # master s3.12 reconciliation: the table needs no Planks or metal
@@ -437,13 +439,15 @@ func _init() -> void:
 	var vit: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/vitals.json"))["food"]["by_id"]
 	var kg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/weights.json"))["by_id"]
 	check(int(vit.get("smoked_meat", 0)) > int(vit.get("jerky", 0)) and float(kg.get("smoked_meat", 0.0)) > float(kg.get("jerky", 0.0)) and items.table.shelf_units(num("smoked_meat")) > 0, "7c. Smoked meat is a heavier joint with more food than Jerky, and it keeps")
-	build("drying_rack", smoke_at + Vector3(-2.0, 0.0, 0.0))
+	var rack: int = build("drying_rack", smoke_at + Vector3(-2.0, 0.0, 0.0))
+	var dried_want: int = 0
 
-	for id in ["porcini", "chanterelles", "morels", "puffball"]:
-		give_needs("dried_mushrooms_" + id)
-		craft("dried_mushrooms_" + id, 1, 30)
+	for id in ["porcini", "chanterelles", "morels", "puffball"]:   # drying rack plan (31 Dec 2026): put on the rack's store, it dries by itself
+		items.give(1, num(id), DryingRack.need_of(id))
+		dried_want += DryingRack.give_of(id)
+		DryingHand.dry(items, 1, rack, id, DryingRack.need_of(id))
 
-	check(have("dried_mushrooms") == 4 * int(recipe("dried_mushrooms_porcini")["gives"][1]) and have("porcini") == 0 and have("puffball") == 0, "7d. each fresh mushroom dries at the Drying rack (%d Dried mushrooms)" % have("dried_mushrooms"))
+	check(have("dried_mushrooms") == dried_want and have("porcini") == 0 and have("puffball") == 0, "7d. each fresh mushroom dries on the Drying rack (%d Dried mushrooms)" % have("dried_mushrooms"))
 	check(not inv.fills_of(num("mushrooms")).has(num("dried_mushrooms")) and items.table.shelf_units(num("mushrooms")) > 0 and items.table.shelf_units(num("puffball")) > 0, "7e. Dried mushrooms are outside the mushrooms group; Mushrooms and Puffball spoil")
 	check(items.table.shelf_units(num("dried_mushrooms")) > items.table.shelf_units(num("porcini")), "7f. dried mushrooms keep longer than fresh")
 

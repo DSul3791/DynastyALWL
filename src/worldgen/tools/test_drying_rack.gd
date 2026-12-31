@@ -51,6 +51,16 @@ func _init() -> void:
 
 	check(gains.is_empty(), "no rack row makes kcal (%s)" % str(gains))
 
+	# Rain and cover (Dave 31 Dec 2026: under cover it keeps drying): a roof (2) or a tree's crown (1) keeps the clock going in rain.
+	check(Dry.rain_blocks(0.8, 0.2, 0.0) and not Dry.rain_blocks(0.8, 0.2, 2.0) and not Dry.rain_blocks(0.8, 0.2, 1.0) and not Dry.rain_blocks(0.1, 0.2, 0.0), "rain stops an open rack; under a roof or a tree it keeps drying; light drizzle does not stop it")
+
+	# Heat (Dave 31 Dec 2026: near a fireplace, campfire or any heat source a small speed boost).
+	check(Dry.near_heat(Vector3(2.0, 0.0, 0.0), [[Vector3.ZERO, 4.0]]) and not Dry.near_heat(Vector3(6.0, 0.0, 0.0), [[Vector3.ZERO, 4.0]]) and not Dry.near_heat(Vector3.ZERO, []), "a heat source in reach counts; one out of reach does not")
+	var hot = InventoryScript.new(table, 20)
+	hot.add(n.call("raw_meat"), 1, 0, Dry.start_inst(table, n.call("raw_meat"), {}))
+	Dry.step(hot, table, 8.0, "spring", false, 0, true)
+	check(is_equal_approx(float(hot.inst_of(0)["dry"]), 24.0 - 8.0 * float(data.get("heat_mult", 1.25))) and float(data.get("heat_mult", 1.0)) > 1.0, "near heat the clock runs %.2f x" % float(data.get("heat_mult", 1.0)))
+
 	# Put rules.
 	check(Dry.refusal(table, n.call("stone"), 0) == "That does not dry." and Dry.refusal(table, n.call("raw_meat"), 0) == "", "stone does not dry; raw meat does")
 	check(Dry.refusal(table, n.call("hide"), 0).contains("Scraper") and Dry.refusal(table, n.call("hide"), 1) == "", "a hide needs a Scraper in the pack")

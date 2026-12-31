@@ -3,7 +3,7 @@ extends RefCounted
 # it that can dry should start drying and finish and remain in the inventory. its inventory should depend on weight").
 # - What dries: data/items/drying.json rows (a raw id or an ingredient group). A put takes whole batches only (need raw items each).
 # - Each put is its own stack: inst "dry" = game hours left. The spoil tick (server_items._spoil_tick) runs step() for every rack, so it
-#   dries with nobody near. Rate = season_mult; rain on a rack with no cover stops the clock.
+#   dries with nobody near. Rate = season_mult, x heat_mult near a heat source; rain on a rack with no cover stops the clock.
 # - Done: need raw items become give dried items (100 % of the kcal; food plan N2), at the raw stack's freshness.
 # - Dried food on an uncovered rack in rain ages damp_mult times as fast.
 # - The rack holds max_kg by weight, any number of kinds.
@@ -96,6 +96,24 @@ static func full_line(table, number: int, amount: int) -> String:
 	return "The Drying rack is full: it holds %d kg." % int(max_kg())
 
 
+# Whether rain stops a rack's clock (Dave 31 Dec 2026: "if the rack is under cover protected from rain it should keep drying"):
+# rain at least rain_min (the fire's RAIN_PUTS_OUT) and no cover. cover = server_items cover_at (0 open, 1 under a tree's crown, 2 under a
+# built roof or in a cave); covered over 0.5, the same rule a fire, a lamp and wet wood use.
+static func rain_blocks(rain: float, rain_min: float, cover: float) -> bool:
+	return rain >= rain_min and cover <= 0.5
+
+
+# Whether a rack at `at` stands in a heat source's reach (Dave 31 Dec 2026: "if the rack is close to a fireplace or campfire or any heat
+# source it should get a small speed boost"): heat = [[position, reach m], ...] (server_items: lit fires, Fireplaces and braziers by their
+# fire_tiers heat_radius_m, and lit kilns, smelters and forges).
+static func near_heat(at: Vector3, heat: Array) -> bool:
+	for row in heat:
+		if at.distance_to(row[0]) <= float(row[1]):
+			return true
+
+	return false
+
+
 # The inst a put stack gets: its drying clock in game hours.
 static func start_inst(table, number: int, held_inst: Dictionary) -> Dictionary:
 	var out: Dictionary = held_inst.duplicate()
@@ -105,9 +123,9 @@ static func start_inst(table, number: int, held_inst: Dictionary) -> Dictionary:
 
 # One step for one rack: `hours` game hours of `season`; rain_blocks = rain on a rack with no cover; damp_units = extra age for dried
 # food in that rain. True when anything changed.
-static func step(chest, table, hours: float, season: String, rain_blocks: bool, damp_units: int) -> bool:
+static func step(chest, table, hours: float, season: String, rain_blocks: bool, damp_units: int, heated: bool = false) -> bool:
 	var changed: bool = false
-	var rate: float = float(data().get("season_mult", {}).get(season, 1.0))
+	var rate: float = float(data().get("season_mult", {}).get(season, 1.0)) * (float(data().get("heat_mult", 1.25)) if heated else 1.0)
 
 	for s in chest.slot_count:
 		if chest.numbers[s] == 0:
