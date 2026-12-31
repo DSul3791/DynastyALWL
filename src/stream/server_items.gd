@@ -23066,6 +23066,9 @@ func _holds_up(base: Dictionary, base_id: int) -> bool:
 			if not bool(alone[2]) or (alone[0] as Vector3).distance_to(row["pos"]) > 0.05:
 				return true
 
+			if _items[int(row["id"])]["struct"].has("site"):
+				break   # an unbuilt site holds nothing up and needs no trace: still snapped is enough
+
 			if supported.is_empty():
 				supported = _supported_ids(rows, base_id, flat)
 
@@ -23083,6 +23086,8 @@ func _holds_up(base: Dictionary, base_id: int) -> bool:
 # needs both in the set), or it stands on a floor's top in the set (placed free). Unbuilt sites hold nothing. Pieces near the edge of the rows read
 # (`rows` lie within HOLDS_UP_ROWS_M of `centre`) count as supported: what holds them may lie outside.
 # shortcut: a row of ceilings reaching past HOLDS_UP_ROWS_M - SUPPORT_EDGE_M from `base` is not traced to its end (TODO B6 part B keeps rows to 3 cells).
+# shortcut: the set is read again for each _holds_up call (the wear sweep asks one per worn piece); no cache across calls. Revisit if a take-down or a
+# wear sweep over a big building shows in the tick time.
 const SUPPORT_EDGE_M := 7.0    # a piece rests on pieces this near across the ground (a 12 m beam's end cell from its middle, with reach)
 const SUPPORT_PASSES := 8      # growth passes over the rows (lowest first, so most builds settle in one or two); past this, the rest count as supported
 
@@ -23101,7 +23106,7 @@ func _supported_ids(rows: Array, base_id: int, centre: Vector2) -> Dictionary:
 		if not is_nan(under):
 			under = _cave_ground(pos, under)
 
-		if bool(def.get("foundation", false)) or Vector2(pos.x, pos.z).distance_to(centre) > HOLDS_UP_ROWS_M - SUPPORT_EDGE_M or (not is_nan(under) and absf(pos.y - under) <= PlacementRules.GROUND_REACH_M):
+		if bool(def.get("foundation", false)) or Vector2(pos.x, pos.z).distance_to(centre) > HOLDS_UP_ROWS_M - SUPPORT_EDGE_M or (not is_nan(under) and pos.y - under <= PlacementRules.GROUND_REACH_M):   # a foot below the ground (a half-buried pillar, pillar_buried) stands on it too
 			held[int(r["id"])] = true
 			held_rows.append(r)
 

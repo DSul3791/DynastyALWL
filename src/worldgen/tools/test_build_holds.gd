@@ -299,6 +299,16 @@ func _init() -> void:
 	var span_b: int = place("floor_section_kit", Vector3(1820.1, solo_top, 503.1))
 	check(wall_a > 0 and wall_b > 0 and span_a > 0 and span_b > 0, "two ceilings span between two walls (%s)" % str(said))
 	check(take_down(wall_a), "one of the two walls comes down: the row still rests on the other (%s)" % str(said))
+	var wall_c: int = place("wall_section_kit", Vector3(1840.0, 10.0, 500.0))
+	var wall_d: int = place("wall_section_kit", Vector3(1840.0, 10.0, 504.0))
+	var site_a: int = place("floor_section_kit", Vector3(1840.1, solo_top, 501.1))
+	var site_b: int = place("floor_section_kit", Vector3(1840.1, solo_top, 503.1))
+
+	for sid in [site_a, site_b]:
+		if sid > 0:
+			items._items[sid]["struct"]["site"] = {"bp": int(items._blueprint_of_kit.get("floor_section_kit", 0)), "have": {}}   # unbuilt blueprint cells
+
+	check(wall_c > 0 and wall_d > 0 and site_a > 0 and site_b > 0 and take_down(wall_c), "under two blueprint ceilings between two walls, one wall comes down (%s)" % str(said))
 
 	# No daylight through a closed room of any tier.
 	var view = load("res://src/client/inventory_view.gd").new()
