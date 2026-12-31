@@ -6465,8 +6465,8 @@ func _fish_words(species: String, fish_inst: Dictionary) -> String:
 func _fish_portions(raw: Dictionary) -> int:
 	var item_inst: Dictionary = raw.get("inst", {})
 
-	if not item_inst.has("g"):
-		return 1
+	if not item_inst.has("g"):   # an unweighed fish (an old save, a bought fish): cooking.json cooks_give steaks (food plan N2)
+		return maxi(int(_cooking.get("cooks_give", {}).get(table.id_of(int(raw.get("number", 0))), 1)), 1)
 
 	var cfg: Dictionary = _fishing_data().get("weight", {})
 	return clampi(int(round(float(item_inst["g"]) / maxf(float(cfg.get("portion_g", 400.0)), 1.0))), 1, int(cfg.get("most", 8)))
@@ -20924,25 +20924,37 @@ func _cook(peer: int, inv, id: int) -> void:
 	if float(now - int(_last_cook.get(peer, -100000))) < float(_cooking.get("pace_ms", 1200)) / skill_effect_mult(peer, "cook"):   # Cooking roasts faster
 		return
 
+	var short: String = ""   # food plan N2: a raw food with too few for one roast (3 of the 8 radishes it takes)
+
 	for slot in range(inv.slot_count):
 		if inv.numbers[slot] != 0 and _cookable(table.id_of(inv.numbers[slot])):
+			var need: int = _cooks_need(table.id_of(inv.numbers[slot]))
+
+			if need > 1 and inv.count_of(inv.numbers[slot]) < need:   # too few to roast one (a radish alone): try the next slot
+				short = "One roast takes %d %s." % [need, str(table.entry(table.id_of(inv.numbers[slot])).get("name", ""))]
+				continue
+
 			_last_cook[peer] = now
 			var raw: Dictionary = inv.take_from_slot(slot, 1)
+
+			if need > 1:
+				inv.remove(int(raw["number"]), need - 1)
+
 			var cooked: int = table.number_of(str(_cooking.get("cooks_into", {}).get(table.id_of(int(raw["number"])), _cooking.get("gives", "roast_forage"))))
 			var age: int = _cooked_age(raw, cooked)
 			var was_src: String = _gain_source
 			_gain_source = SRC_CRAFT   # a roast is made, not gathered (goal got: counter)
-			_take_in(peer, inv, cooked, _fish_portions(raw), age)
+			_take_in(peer, inv, cooked, 1 if need > 1 else _fish_portions(raw), age)
 			_gain_source = was_src
 			practice(peer, "cook")   # Cooking (R-SKILLS, Dave 5 Dec 2026)
-			_goal_event(peer, "cooked_on_fire", table.id_of(cooked))   # ADD-03: a roast made on the campfire (cooking.json cooks_into: meat, fish, food roots, potatoes, nuts; R-FOOD-FIRE-OR-POT); what = the roast, so the fishing goal (docs/TODO.md F4) counts a Roast fish
+			_goal_event(peer, "cooked_on_fire", _goal_roast(table.id_of(cooked)))   # ADD-03: a roast made on the campfire (cooking.json cooks_into: meat, fish, food roots, potatoes, nuts; R-FOOD-FIRE-OR-POT); what = the roast, so the fishing goal (docs/TODO.md F4) counts a Roast fish
 
 			return
 
 	# Nothing in the pack the fire can cook: say what it does cook, at most every 5 s while E is held (Sal: the refusal for plants was silent).
 	if now - int(_last_cook.get(peer, -100000)) > 5000:
 		_last_cook[peer] = now
-		_say(peer, "The campfire roasts meat, fish, roots, potatoes and nuts. Other plants go in a pot or on the griddle.")
+		_say(peer, short if short != "" else "The campfire roasts meat, fish, roots, potatoes and nuts. Other plants go in a pot or on the griddle.")
 
 
 # Cooking (R-FOOD-COOKED-FRESH, Dave 1 Dec 2026: "as long as you cook the fish before it become rotten it should start its cooked food
@@ -24535,15 +24547,28 @@ func _tend_fire(id: int, _it: Dictionary, fire: Dictionary, delta: float) -> voi
 
 	for slot in range(box.usable):
 		if box.numbers[slot] != 0 and _cookable(table.id_of(box.numbers[slot])):
+			var need: int = _cooks_need(table.id_of(box.numbers[slot]))
+
+			if need > 1 and box.count_of(box.numbers[slot]) < need:   # too few to roast one: the next slot
+				continue
+
 			fire["cook_t"] = 0.0
 			var raw: Dictionary = box.take_from_slot(slot, 1)
+			var taken: Array = []
+
+			if need > 1:
+				box.remove(int(raw["number"]), need - 1, taken)
+
 			var cooked: int = table.number_of(str(_cooking.get("cooks_into", {}).get(table.id_of(int(raw["number"])), _cooking.get("gives", "roast_forage"))))
-			var portions: int = _fish_portions(raw)
+			var portions: int = 1 if need > 1 else _fish_portions(raw)
 			var left: int = box.add(cooked, portions, _cooked_age(raw, cooked))
 
-			if left > 0:   # no room for every portion: what went in comes out again and the raw piece stays
+			if left > 0:   # no room for every portion: what went in comes out again and the raw pieces stay
 				box.remove(cooked, portions - left)
 				box.add(int(raw["number"]), 1, int(raw.get("wear", 0)), raw.get("inst", {}))
+
+				for back in taken:
+					box.add(int(back[0]), int(back[3]), int(back[2]), back[1])
 
 			_dirty = true
 			_push_box(id, box)
@@ -24759,7 +24784,7 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 				_goal_event(peer, "fish_kind_caught", trap_fish, true)
 
 			if roast != "":
-				_goal_event(peer, "cooked_on_fire", roast)   # ADD-03: a roast the fire's store cooked (F puts raw food in; _tend_fire), counted when its cook takes it out
+				_goal_event(peer, "cooked_on_fire", _goal_roast(roast))   # ADD-03: a roast the fire's store cooked (F puts raw food in; _tend_fire), counted when its cook takes it out
 
 	# Wood moved in or out of a fire's store counts at once (Dave 5 Nov 2026), not only when the window closes: the burn time, the tier and the laid state follow.
 	# A burning fire waits for the window to close (its burn debt must not take wood put in meanwhile, test_fire_store); a fire that is not burning has no debt.
@@ -24915,6 +24940,17 @@ func _box_put(peer: int, inv, id: int, chest, a: int, count: int, target: int = 
 			_goal_event_act(peer, "platter_served")   # ADD-21: once per act; a food board set out on a Serving platter (it stands on a table, _place), by its owner (_platter_mine)
 
 	return amount - left
+
+
+# The goal name of a roast: every fish steak size (roast_fish_small, roast_fish_large) counts as "roast_fish" (starter goal cook_fish).
+func _goal_roast(roast: String) -> String:
+	return "roast_fish" if roast.begins_with("roast_fish") else roast
+
+
+# How many of a raw food one campfire roast takes (cooking.json cooks_need; food plan N2): a roast holds what its raw food fed, so
+# 8 radishes make one Roast roots. Default 1.
+func _cooks_need(raw_id: String) -> int:
+	return maxi(int(_cooking.get("cooks_need", {}).get(raw_id, 1)), 1)
 
 
 # The roast in slot `a` of a fire's store (cooking.json cooks_into values: what the fire cooked), else "".
