@@ -1,9 +1,9 @@
 extends RefCounted
 # Test helper: a player puts food on a Drying rack, the spoil tick runs for `game_hours`, and the player takes the dried food off
-# (drying rack plan, 31 Dec 2026: the rack is a store, no menu; src/stream/drying_rack.gd). Needs the server_items drying hooks.
+# (drying rack plan, 31 Dec 2026: the rack is a store, no menu; src/shared/drying_rack.gd). Needs the server_items drying hooks.
 
 const Net := preload("res://src/stream/terrain_net.gd")
-const Dry := preload("res://src/stream/drying_rack.gd")
+const Dry := preload("res://src/shared/drying_rack.gd")
 
 
 # Puts `count` of `item_id` from peer's pack on rack `rack_id`, lets `game_hours` pass, takes every dried item off. Returns how many

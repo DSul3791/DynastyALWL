@@ -1,12 +1,12 @@
 extends SceneTree
 
 # The Drying rack (design/DRYING_RACK_PLAN.md v1.1; Dave 31 Dec 2026): a store by weight, no menu; what is put in dries by itself and stays.
-# Rules in src/stream/drying_rack.gd (data/items/drying.json); the server hooks call them (put, take, the spoil tick).
+# Rules in src/shared/drying_rack.gd (data/items/drying.json); the server hooks call them (put, take, the spoil tick).
 #   godot --headless --path . --script res://src/worldgen/tools/test_drying_rack.gd
 
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const InventoryScript := preload("res://src/shared/inventory.gd")
-const Dry := preload("res://src/stream/drying_rack.gd")
+const Dry := preload("res://src/shared/drying_rack.gd")
 
 var failures: int = 0
 

@@ -24,7 +24,7 @@ const TradeScript := preload("res://src/stream/server_trade.gd")
 const CraftHand := preload("res://src/worldgen/tools/craft_hand.gd")   # the hand slot a craft holds its tool in (protocol 126)
 const HeldTool := preload("res://src/worldgen/tools/held_tool.gd")
 const DryingHand := preload("res://src/worldgen/tools/drying_hand.gd")   # put food on a Drying rack, wait, take it off
-const DryingRack := preload("res://src/stream/drying_rack.gd")
+const DryingRack := preload("res://src/shared/drying_rack.gd")
 
 const HERE := Vector3(0.0, 10.0, 0.0)
 const PRE_SAW := ["log", "stick", "twine", "stone", "clay"]   # master s3.12 reconciliation: the table needs no Planks or metal

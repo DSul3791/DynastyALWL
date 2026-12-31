@@ -73,7 +73,7 @@ class Reach:
         self.shore = read("shore_nodes.json")
         self.carcass = read("carcass.json")
         self.cooking = read("cooking.json")
-        self.drying = read("drying.json")   # the Drying rack (src/stream/drying_rack.gd): what is put in dries by itself
+        self.drying = read("drying.json")   # the Drying rack (src/shared/drying_rack.gd): what is put in dries by itself
         self.dry_groups = {k: v for k, v in read("wood_species.json").get("ingredient_groups", {}).items() if isinstance(v, list)}
         self.spoilage = read("spoilage.json")
         self.fishing = read("fishing.json")

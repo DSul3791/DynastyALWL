@@ -610,7 +610,7 @@ static func clean_inst(raw: Variant, in_bag: bool = false) -> Dictionary:
 	var dry: Variant = raw.get("dry", null)
 
 	if typeof(dry) in [TYPE_INT, TYPE_FLOAT] and float(dry) > 0.0:
-		out["dry"] = minf(float(dry), 1000.0)   # game hours left on a Drying rack (src/stream/drying_rack.gd)
+		out["dry"] = minf(float(dry), 1000.0)   # game hours left on a Drying rack (src/shared/drying_rack.gd)
 
 		if raw.get("rain", false) == true:
 			out["rain"] = true   # its clock is paused by rain on an open rack
