@@ -1127,6 +1127,9 @@ func _way_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> bool:
 				npc["way_held_until"] = _t + WAY_HOLD_S   # no replanning every step into the same wall (Lane A 8e8775c3: 88 stuck lines, p99)
 				npc["way_fails"] = int(npc.get("way_fails", 0)) + 1   # a job that wants it nearer gets the old walk after WAY_FAILS holds (review)
 				_walk_note(npc, goal, "goal inside something, held at its nearest open spot")
+			elif bool(npc.get("way_short", false)):
+				npc["way_fails"] = int(npc.get("way_fails", 0)) + 1   # short and still out of reach (deep water round the goal): no endless replans
+				_walk_note(npc, goal, "goal out of reach")
 
 		return true
 
