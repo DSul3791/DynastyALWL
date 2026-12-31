@@ -139,7 +139,7 @@ func _init() -> void:
 	_check(shader.contains("texture(ground_detail, vec3(uv_wide, float(k)))"), "ground shader samples the 13 m tile (G1)")
 	_check(shader.contains("if (ground_triplanar) {\n\t\t\tuv_top +="), "ground shader warps the 3 m tile on Medium and up (G2)")
 	_check(shader.contains("HEIGHT_BLEND * (dk[k] - layer_mean[k]) - h_top"), "ground shader blends layers by height (G4)")
-	_check(shader.contains("(1.0 + VAST_SHADE * (1.0 - 2.0 * vast))"), "ground shader draws the 300 m patches (G3)")
+	_check(shader.contains("(1.0 + mix(VAST_SHADE, VAST_FAR, vast_far) * (1.0 - 2.0 * vast))"), "ground shader draws the 300 m patches (G3)")
 
 	print("test_world_looks: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	quit(1 if _failures > 0 else 0)

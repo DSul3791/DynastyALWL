@@ -26,6 +26,8 @@ const float WIDE_LIFT = 1.35;     // two uncorrelated copies mixed 60/40 keep ab
 const float HEIGHT_BLEND = 0.6;   // W3 G4: how much the photo height moves a layer's weight
 const float HEIGHT_EDGE = 0.2;    // the width of the meeting band, in weight
 const float VAST_SHADE = 0.12;    // W3 G3: brightness swing of the 300 m patches, either way
+const float VAST_FAR = 0.22;      // the same past three grass-card radii, where the patch is the only thing that breaks a far field
+const float LOW_WIDE_M = 60.0;    // Low reads the 13 m tile only this near (the photo detail is at full strength to 60 m)
 uniform float layer_of[64];
 uniform float layer_mean[6];
 uniform float layer_strength[6];
@@ -293,14 +295,20 @@ void fragment() {
 		// and the 3 m repeat breaks up. The mix of two copies is flatter than one, so the detail is pushed back by WIDE_LIFT. One tap a layer.
 		vec2 uv_wide = world_pos.xz / (tile_m * WIDE_TILE) + vec2(0.37, 0.71);
 		if (!ground_triplanar) {
-			// Low: top projection only, no height blend, so one pass with no arrays (Lane A W3: the array path cost Low frame time).
+			// Low: top projection only, no height blend, so one pass with no arrays (Lane A W3: the array path cost Low frame time). The 13 m
+			// tap only within LOW_WIDE_M (fading out over its last 15 m), so Low pays the second tap only on the near ground.
+			float wide_w = WIDE_SHARE * (1.0 - smoothstep(LOW_WIDE_M - 15.0, LOW_WIDE_M, dist));
+			float lift = mix(1.0, WIDE_LIFT, wide_w / WIDE_SHARE);
 			for (int k = 0; k < 6; k++) {
 				if (lw[k] < 0.02) {
 					continue;
 				}
-				vec4 t = mix(texture(ground_detail, vec3(uv_top, float(k))), texture(ground_detail, vec3(uv_wide, float(k))), WIDE_SHARE);
-				detail += (t.r - layer_mean[k]) * WIDE_LIFT * layer_strength[k] * lw[k];
-				slope_push += (t.gb * 2.0 - 1.0) * WIDE_LIFT * layer_bump[k] * lw[k];
+				vec4 t = texture(ground_detail, vec3(uv_top, float(k)));
+				if (wide_w > 0.0) {
+					t = mix(t, texture(ground_detail, vec3(uv_wide, float(k))), wide_w);
+				}
+				detail += (t.r - layer_mean[k]) * lift * layer_strength[k] * lw[k];
+				slope_push += (t.gb * 2.0 - 1.0) * lift * layer_bump[k] * lw[k];
 				tex_rough += t.a * lw[k];
 				rough_w += lw[k];
 			}
@@ -380,9 +388,14 @@ void fragment() {
 	// patches past the grass cards, not one flat colour. Dry patches are paler and warmer, lush ones darker (up to VAST_SHADE either way).
 	// One ALU noise (the plan's noise texture was not needed). Under the drawn grass cards the turf keeps its colour, because the cards
 	// (grass_view.gd) do not take the patch: no ring where the cards end. Every tier.
+	// Laptop W3 check (5be5fa2c): at +-12 % the far patches did not show, so past the grass cards they grow to VAST_FAR (far valleys read by
+	// colour masses, M2/M4 in the plan).
 	float vast = smoothstep(0.25, 0.75, vnoise(world_pos * vec3(0.0033, 0.0, 0.0033) + 41.0));
 	float vast_w = 1.0 - lw[0] * cover * (1.0 - smoothstep(ground_grass_far * 0.6, ground_grass_far, dist));
-	color *= mix(vec3(1.0), mix(vec3(1.04, 1.0, 0.9), vec3(0.95, 1.03, 0.97), vast) * (1.0 + VAST_SHADE * (1.0 - 2.0 * vast)), vast_w);
+	float vast_far = smoothstep(ground_grass_far, ground_grass_far * 3.0, dist);
+	vec3 vast_tint = mix(vec3(1.04, 1.0, 0.9), vec3(0.95, 1.03, 0.97), vast);
+	vast_tint = mix(vec3(1.0), vast_tint, 1.0 + vast_far);   // the hue swing doubles far away
+	color *= mix(vec3(1.0), vast_tint * (1.0 + mix(VAST_SHADE, VAST_FAR, vast_far) * (1.0 - 2.0 * vast)), vast_w);
 
 	// Fen, bog and swamp (Dave 21 Nov 2026: "make fens, bogs and swamps stand out"): dark, wet ground that reads as a dark patch from far off,
 	// each its own: fen near-black peat with sedge-green flecks, bog brown with rust-red and ochre-green moss, swamp black mud. Linear colours.
