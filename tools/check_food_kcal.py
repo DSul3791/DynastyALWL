@@ -3,8 +3,8 @@
 
 Run from the repo root:  python3 tools/check_food_kcal.py [--strict] [--selftest]
 Lists:
-  FROM_NOTHING  a food recipe whose current output kcal (vitals.json) is over meal.kcal_mult x its inputs' current kcal
-                (x1.05 slack), or whose inputs have 0 kcal now (the fault plan 3.5 removes).
+  FROM_NOTHING  a food recipe whose output kcal in vitals.json is over meal.kcal_mult x its inputs' kcal by the plan
+                (x1.05 slack + 1 kcal for the 1 kcal floor), or whose inputs give 0 (the fault plan 3.5 removes).
   MEAL_IN_MEAL  a meal recipe with a meal as an input (125 % would compound; plan 3.5).
   NO_ROW        a food the game feeds now that has no nutrition row and no recipe.
   ZERO_KCAL     a food the game feeds now that comes to 0 kcal by the plan (its recipe inputs give nothing), except
@@ -84,10 +84,11 @@ def run(f):
 			if how == "also":
 				continue
 			if now > 0:
-				inputs_now = sum(f.current_kcal(x[0]) * float(x[1]) for x in r.get("needs", []))
+				inputs = \
+					sum(kcal_of(f.item(x[0])) * float(x[1]) for x in r.get("needs", []))
 				out_now = now * float(r["gives"][1])
-				if inputs_now <= 0 or out_now > inputs_now * float(f.meal["kcal_mult"]) * 1.05:
-					out.append(("FROM_NOTHING", item, "%s: inputs %.0f kcal now, output %.0f" % (rid, inputs_now, out_now)))
+				if inputs <= 0 or out_now > inputs * float(f.meal["kcal_mult"]) * 1.05 + 1.0:
+					out.append(("FROM_NOTHING", item, "%s: inputs %.0f kcal by the plan, output %.0f in vitals.json" % (rid, inputs, out_now)))
 			if f.is_meal(item, how, r):
 				meals = [x[0] for x in r.get("needs", []) if f.item(x[0]).get("how") == "meal"]
 				if meals:

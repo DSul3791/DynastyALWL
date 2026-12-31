@@ -7,8 +7,8 @@ Without --write it is a report and writes nothing into data/.
 (tools/gen_dishes.py rewrites whole files in another layout, so it is not run):
   dishes.json  a meal dish's food ingredients scale so one batch gives meal.batch_kcal (only up, when under
                target / meal.batch_slack; meal.no_scale items such as water, salt and herbs stay); then "gives" = its servings and "kcal" = kcal a serving (a dish at a non-meal station keeps its gives);
-  recipes.json the dish's cook_, prep_ and also_cook recipes follow the new gives; any other recipe that makes a dish
-               gives round(its batch kcal / the dish's kcal a serving), at least 1, so kcal are kept;
+  recipes.json the dish's cook_, prep_ and also_cook recipes follow the new gives; any other recipe that makes a food
+               (a dish, or an item several recipes make) gives round(its batch kcal / the item's kcal), at least 1;
   vitals.json  food.by_id kcal for every food: the plan's kcal rounded, at least 1 (VitalsRules.food_value is an int and
                0 means "not food"); raw_feeds_zero grain stays 0; a food with no row keeps its number.
 - Weight of one item as the game counts it (carry_rules.gd weight_of): weights.json by_id, else the first by_suffix
@@ -22,7 +22,8 @@ Without --write it is a report and writes nothing into data/.
 - A meal (a dishes.json dish, a cooking.json cooks_into roast, or an id ending in a meal.meal_suffix such as
   "_roasted") made at a meal station gives meal.kcal_mult x the inputs' p, f, c, s; v and m are not scaled.
   keep_100 ids, prefixes and suffixes (intermediates and preserves) keep 100 %.
-- A roast made from several raw foods (one cooks_into target) is the mean of its raw foods.
+- A cooks_into target is always a roast of ONE raw item (the mean when several raw foods roast into it), even when a
+  dish recipe also makes it (roast_roots, baked_potato): that recipe then gives round(batch kcal / item kcal).
 - Servings of a meal = clamp(round(batch kcal / serving_kcal), station range). Bands per serving from nutrition.json.
 """
 import argparse
@@ -70,6 +71,7 @@ class Food:
 				self.makers.setdefault(also[0], []).append(("also", rid, r))
 		for raw, roast in self.cooks_into.items():
 			self.makers.setdefault(roast, []).append(("roast", raw, {"needs": [[raw, 1]], "gives": [roast, 1], "station": "campfire"}))
+		self.roast_targets = set(self.cooks_into.values())
 		self.memo = {}
 		self.stack = set()
 		self.cut = False
@@ -143,7 +145,7 @@ class Food:
 				for k in KEYS:
 					out[k] += n[k] / len(members)
 			out.update(how="group", src=item)
-		elif item in self.makers and self.makers[item][0][0] == "roast":
+		elif item in self.roast_targets:  # a campfire roast of one raw item, even when a dish recipe also makes it
 			ways = [self._made(item, *m) for m in self.makers[item] if m[0] == "roast"]
 			out = dict(ways[0])  # a roast from several raw foods (roast_fish: trout, perch ...) is their mean
 			for k in KEYS:
@@ -193,12 +195,26 @@ class Food:
 		n = self.item(item)
 		if n.get("how") != "meal":
 			return None
+		if item in self.roast_targets:  # one item = one roasted raw item; a dish recipe gives by kcal kept
+			per = {k: n[k] for k in KEYS}
+			recipe = [m for m in self.makers[item] if m[0] == "recipe"]
+			if not recipe or kcal_of(n) <= 0:
+				return 1, kcal_of(n), per
+			b = self.recipe_batch(item, recipe[0])
+			return max(1, int(round(kcal_of(b) / kcal_of(n)))), kcal_of(n), per
 		batch = kcal_of(n) * n["gives"]
 		rng = self.meal["servings"]["roast"] if n["roast"] else \
 			self.meal["servings"].get(n["station"], self.meal["servings"]["default"])
 		sv = max(rng[0], min(rng[1], int(round(batch / float(self.meal["serving_kcal"])))))
 		per = {k: n[k] * n["gives"] / sv for k in KEYS}
 		return sv, batch / sv, per
+
+	def recipe_batch(self, item, maker):
+		"""Nutrients of one whole batch of maker (how, rid, r) for item, with the meal rule."""
+		how, rid, r = maker
+		total, _ = self._sum(r)
+		mult = float(self.meal["kcal_mult"]) if self.is_meal(item, how, r) else 1.0
+		return {k: total[k] * (mult if k in KCAL else 1.0) for k in KEYS}
 
 	def bands(self, per):
 		out = {}
@@ -297,7 +313,7 @@ def write():
 	m = f.meal
 	for dish, d in f.dishes.items():
 		n = f.item(dish)
-		if n.get("how") != "meal":
+		if n.get("how") != "meal" or dish in f.roast_targets:
 			continue
 		batch = kcal_of(n) * n["gives"]
 		target = float(m["batch_kcal"].get(n["station"], m["batch_kcal"]["default"]))
@@ -340,7 +356,7 @@ def write():
 			gives, k = int(d["gives"]), max(1, int(round(kcal_of(n))))
 		else:
 			continue
-		per_serving[dish] = kcal_of(n) * n.get("gives", 1) / gives if n.get("gives") else float(k)
+		per_serving[dish] = sv[1] if sv else kcal_of(n)
 		import re
 		a, b = _span(dishes_txt, '\n\t\t"%s": {' % dish)
 		body = re.sub(r'"gives": \d+', '"gives": %d' % gives, dishes_txt[a:b], count=1)
@@ -367,6 +383,23 @@ def write():
 	open(path("data/items/dishes.json"), "w", encoding="utf-8").write(dishes_txt)
 	open(path("data/items/recipes.json"), "w", encoding="utf-8").write(rec_txt)
 	f = Food()  # again, with the new gives
+	# 3. A food that several recipes make has one kcal an item (its first recipe, or its roast): every other recipe
+	#    gives round(its batch kcal / that), at least 1, so no recipe makes kcal from nothing (boiled_egg from grouse
+	#    eggs, dried_mushrooms from morels, roasted wild apples from early apples).
+	for item in f.foods():
+		if item in f.dishes:
+			continue
+		ways = [mk for mk in f.makers.get(item, []) if mk[0] == "recipe" and not mk[2].get("also")]
+		others = ways if item in f.roast_targets else ways[1:]
+		k = kcal_of(f.item(item))
+		if k <= 0:
+			continue
+		for mk in others:
+			gives = max(1, int(round(kcal_of(f.recipe_batch(item, mk)) / k)))
+			if gives != int(mk[2]["gives"][1]):
+				rec_txt = set_count(rec_txt, mk[1], "gives", item, gives)
+	open(path("data/items/recipes.json"), "w", encoding="utf-8").write(rec_txt)
+	f = Food()
 	vit_txt = open(path("data/items/vitals.json"), encoding="utf-8").read()
 	for item in f.foods():
 		n = f.item(item)
