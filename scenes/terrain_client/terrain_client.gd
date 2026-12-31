@@ -2171,6 +2171,7 @@ func _welcome_body(info: Dictionary) -> void:
 		if not talker.is_empty():       # nobody in earshot is talking: no voice (the text still shows)
 			npc_voice.speak(voice_id, text, talker["pos"])
 	items.knowledge = knowledge
+	knowledge.link_yields(items.table.number_of)   # a plant and its items are known together (Dave 31 Dec 2026, yarrow)
 	items.is_inspecting = func(): return inspecting
 	items.auto_pickup_blocked = func(): return swimming or (held != null and (held.placing() or held.tool_busy()))
 	items.stance_event = _on_stance_from_server
@@ -5803,6 +5804,12 @@ func _inspect_target() -> String:
 	if species >= 0:
 		var product: String = harvest.product_name_at(point) if harvest != null else ""
 		var named: String = product if product != "" else knowledge.reveal("f%d" % species, flora.label_of(species), flora.familiarity_of(species), "horticulture", flora.lookalikes(species))
+
+		if product != "":   # the look names the ripe plant's product, so the plant is known (and through it the item; Dave 31 Dec 2026, yarrow)
+			var picked: Array = flora.instance_near(point, 1.3)   # the plant that named it (harvest.product_name_at), not a trunk beside it
+
+			if not picked.is_empty():
+				knowledge.learn("f%d" % (int(picked[1]) >> 16))
 		var state: String = harvest.harvest_state_at(point, species) if harvest != null else ""   # can it be picked now (Dave 14 Dec 2026)
 		return named if state == "" else "%s\n%s" % [named, state]
 
@@ -6447,6 +6454,22 @@ func _input(event: InputEvent) -> void:
 		crash_report.event("mouse button %d at %d,%d" % [event.button_index, int(event.position.x), int(event.position.y)])
 
 
+# The inspect key (?): inspection mode on or off. In it the look names what this character knows, and so do pack items on hover.
+func _toggle_inspect() -> void:
+	inspecting = not inspecting
+	status_icons.tick(0.0, true)
+	sound.ui.play("ui_on" if inspecting else "ui_off")
+
+	if inspecting and net != null and multiplayer.has_multiplayer_peer():
+		net.inventory_action.rpc_id(1, NetScript.ACT_INSPECT, 0, 0, 0, Vector3.ZERO)   # the server counts it for the first goal (inspect)
+
+	if not inspecting:
+		_inspect_label.text = ""
+
+	if items != null and items.screen_open():
+		items._after_slots()   # the pack, chest and hotbar names on screen follow the mode now, not only on the next hover
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if body == null:
 		return
@@ -6550,7 +6573,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return   # the Journal takes no other key (Esc is handled above)
 
 	if items != null and items.screen_open():
-		if event is InputEventKey and event.pressed and not event.echo:
+		if event is InputEventKey and event.pressed and not event.echo and KeyBindings.matches(event, "inspect") and not items.dialogue_open:
+			_toggle_inspect()   # inspection mode works with the pack open too: hover a herb to learn it (Dave 31 Dec 2026: "the inspect key triggers a mode not inspecting stuff in my backpack")
+		elif event is InputEventKey and event.pressed and not event.echo:
 			items.quick_key(event)
 
 		return
@@ -6619,15 +6644,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			InspectReticleScript.save_on(reticle_on)
 			sound.ui.play("ui_on" if reticle_on else "ui_off")
 		elif KeyBindings.matches(event, "inspect"):
-			inspecting = not inspecting
-			status_icons.tick(0.0, true)
-			sound.ui.play("ui_on" if inspecting else "ui_off")
-
-			if inspecting and net != null and multiplayer.has_multiplayer_peer():
-				net.inventory_action.rpc_id(1, NetScript.ACT_INSPECT, 0, 0, 0, Vector3.ZERO)   # the server counts it for the first goal (inspect)
-
-			if not inspecting:
-				_inspect_label.text = ""
+			_toggle_inspect()
 		elif KeyBindings.matches(event, "spring_up"):
 			net.step_water_rate.rpc_id(1, 1)
 		elif KeyBindings.matches(event, "spring_down"):
