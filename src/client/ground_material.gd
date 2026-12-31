@@ -334,7 +334,7 @@ void fragment() {
 		if (lw[k] < 0.02) {
 			continue;
 		}
-		vec2 b = tk[k].gb * 2.0 - 1.0;
+		vec2 b = (tk[k].gb * 2.0 - 1.0) * WIDE_LIFT;   // the 60/40 mix flattens the bump as it does the brightness
 		detail += (dk[k] - layer_mean[k]) * layer_strength[k] * hw[k];
 		slope_push += b * tw.y * layer_bump[k] * hw[k];
 		tex_rough += tk[k].a * hw[k];
@@ -359,10 +359,13 @@ void fragment() {
 	}
 	// Broad patches of dry and lush, so wide fields are not one flat color.
 	color *= mix(vec3(1.06, 1.0, 0.86), vec3(0.92, 1.04, 0.94), large);
-	// G3 and G6: a second, 300 m scale of the same, plus brightness by up to VAST_SHADE either way: soil water and sun change the ground over
-	// hundreds of metres, so a far valley shows broad patches past the grass cards, not one flat colour. Every distance and tier (ALU only).
+	// G3 and G6: a second, 300 m scale of the same: soil water and sun change the ground over hundreds of metres, so a far valley shows broad
+	// patches past the grass cards, not one flat colour. Dry patches are paler and warmer, lush ones darker (up to VAST_SHADE either way).
+	// One ALU noise (the plan's noise texture was not needed). Under the drawn grass cards the turf keeps its colour, because the cards
+	// (grass_view.gd) do not take the patch: no ring where the cards end. Every tier.
 	float vast = smoothstep(0.25, 0.75, vnoise(world_pos * vec3(0.0033, 0.0, 0.0033) + 41.0));
-	color *= mix(vec3(1.04, 1.0, 0.9), vec3(0.95, 1.03, 0.97), vast) * (1.0 + VAST_SHADE * (2.0 * vnoise(world_pos * vec3(0.0041, 0.0, 0.0041) + 77.0) - 1.0));
+	float vast_w = 1.0 - lw[0] * cover * (1.0 - smoothstep(ground_grass_far * 0.6, ground_grass_far, dist));
+	color *= mix(vec3(1.0), mix(vec3(1.04, 1.0, 0.9), vec3(0.95, 1.03, 0.97), vast) * (1.0 + VAST_SHADE * (1.0 - 2.0 * vast)), vast_w);
 
 	// Fen, bog and swamp (Dave 21 Nov 2026: "make fens, bogs and swamps stand out"): dark, wet ground that reads as a dark patch from far off,
 	// each its own: fen near-black peat with sedge-green flecks, bog brown with rust-red and ochre-green moss, swamp black mud. Linear colours.

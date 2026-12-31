@@ -135,7 +135,11 @@ func _init() -> void:
 		px_ok = px_ok and int(GroundMaterial.TEXTURE_PX[q]) >= int(GROUND_PX_BASELINE[q])
 
 	_check(px_ok and int(GroundMaterial.TEXTURE_PX[0]) >= 512, "ground textures never below the baseline; Low 512 px (%s)" % str(GroundMaterial.TEXTURE_PX))
-	_check(GroundMaterial.SHADER.contains("uv_wide") and GroundMaterial.SHADER.contains("HEIGHT_BLEND") and GroundMaterial.SHADER.contains("VAST_SHADE"), "ground shader has the two tile sizes, height blend and 300 m patches")
+	var shader: String = GroundMaterial.SHADER
+	_check(shader.contains("texture(ground_detail, vec3(uv_wide, float(k)))"), "ground shader samples the 13 m tile (G1)")
+	_check(shader.contains("if (ground_triplanar) {\n\t\tuv_top +="), "ground shader warps the 3 m tile on Medium and up (G2)")
+	_check(shader.contains("HEIGHT_BLEND * (dk[k] - layer_mean[k]) - h_top"), "ground shader blends layers by height (G4)")
+	_check(shader.contains("(1.0 + VAST_SHADE * (1.0 - 2.0 * vast))"), "ground shader draws the 300 m patches (G3)")
 
 	print("test_world_looks: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	quit(1 if _failures > 0 else 0)
