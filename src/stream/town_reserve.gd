@@ -12,6 +12,10 @@ extends RefCounted
 #   larder's surplus already waiting, and only a food with a crate for it. An empty crate with no lot is freed for another food.
 # - Rotation: first in, first out by lot (t.reserve.lots[item] = [[seconds in, n], ...]). A lot past half its shelf life goes back to the
 #   larder (the yard's goods pile) and is eaten there; that food is not filled again for back_days. Nothing rots in the reserve.
+#   Winter savings W4 (plan 3.6, proper storage): with the item server's crew_store_take_old, half life is the crate's real age (its stacks'
+#   freshness: the warehouse crate's place_mult 0.6 times the season), so against the clock rule the stores last about 1.7 times as long in
+#   spring and autumn, 1.1 times in summer and 3.3 times in winter. The lots then keep only the record's order: a take (release, by hand)
+#   leaves the crate from its last slots, and the record is cut oldest first by the units that left. Without it (a test's fake), the clock rule.
 # - Over full: no free crate for a food the reserve wants. The town logs it once (t.reserve.full); the second warehouse is a later slice.
 # - The notice: "Reserve n% full." and, in buy_seasons, what the reserve wants. The town buys it from its traders (TownMoney.wants);
 #   a player's sale at M (plan 3.4) waits for Tom's "I brought food." (plan 3.3).
@@ -176,25 +180,36 @@ static func rotate(town, t: Dictionary, moved: Array, back: Array = []) -> int:
 	var book: Dictionary = _book(t)
 	var lots: Dictionary = book["lots"]
 	var n: int = 0
+	var real: bool = town.items.has_method("crew_store_take_old")   # W4: the crate's real age
 
 	for item in lots.keys():
 		var h: float = shelf_h(town, str(item))
 		var rows: Array = lots[item]
+		var crate: int = crate_of(town, t, str(item), false)
 
-		while h > 0.0 and not rows.is_empty() and town._now() - float(rows[0][0]) >= h * 1800.0:   # half the shelf, in seconds
-			var crate: int = crate_of(town, t, str(item), false)
-			var got: int = town.items.crew_store_take(crate, str(item), int(rows[0][1])) if crate >= 0 else 0
+		if real:
+			var old: int = town.items.crew_store_take_old(crate, str(item), 0.5) if h > 0.0 and crate >= 0 else 0
+			_back(town, t, book, str(item), old, moved, back)
+			n += old
+			var left: int = maxi(town.items.crew_store_count(crate, str(item)), 0) if crate >= 0 else 0
+			var kept: int = 0
 
-			if got > 0:
-				town._yard_goods(t, str(town.items.table.number_of(str(item))), got)
+			for row in rows:
+				kept += int(row[1])
+
+			while kept > left and not rows.is_empty():   # the units taken (the oldest lots first) or gone by hand leave the record
+				var cut: int = mini(int(rows[0][1]), kept - left)
+				rows[0][1] = int(rows[0][1]) - cut
+				kept -= cut
+
+				if int(rows[0][1]) <= 0:
+					rows.pop_front()
+		else:
+			while h > 0.0 and not rows.is_empty() and town._now() - float(rows[0][0]) >= h * 1800.0:   # half the shelf, in seconds
+				var got: int = town.items.crew_store_take(crate, str(item), int(rows[0][1])) if crate >= 0 else 0
+				_back(town, t, book, str(item), got, moved, back)
 				n += got
-				moved.append("%d %s from the reserve to the larder" % [got, str(item)])
-				back.append(str(item))
-				var hb: Dictionary = book.get("back", {})
-				hb[str(item)] = town._now()
-				book["back"] = hb
-
-			rows.pop_front()   # a lot the crate no longer holds (taken by hand) is dropped from the record
+				rows.pop_front()   # a lot the crate no longer holds (taken by hand) is dropped from the record
 
 		if rows.is_empty():
 			lots.erase(item)
@@ -209,6 +224,19 @@ static func rotate(town, t: Dictionary, moved: Array, back: Array = []) -> int:
 		town._dirty = true
 
 	return n
+
+
+# got units of item from the reserve onto the larder's pile, logged, and held back back_days.
+static func _back(town, t: Dictionary, book: Dictionary, item: String, got: int, moved: Array, back: Array) -> void:
+	if got <= 0:
+		return
+
+	town._yard_goods(t, str(town.items.table.number_of(item)), got)
+	moved.append("%d %s from the reserve to the larder" % [got, item])
+	back.append(item)
+	var hb: Dictionary = book.get("back", {})
+	hb[item] = town._now()
+	book["back"] = hb
 
 
 # Hard times (food plan F8a, TownHardTimes): up to want_kcal of reserve food to the larder (the yard's goods pile), the oldest lot first. Returns
@@ -299,7 +327,7 @@ static func lines(town, t: Dictionary) -> Array:
 		else:   # a short day the reserve or the pantry lifted out of red: said once, not as a second, happier line
 			short = ["Food is short today. With the town's help the larder holds %.1f days of food." % float(t["food_days"])]
 
-	return short + _reserve_lines(town, t)
+	return short + _reserve_lines(town, t) + preload("res://src/stream/town_winter_save.gd").lines(town, t)   # "Ready for winter: ..." (winter savings W1)
 
 
 static func _reserve_lines(town, t: Dictionary) -> Array:

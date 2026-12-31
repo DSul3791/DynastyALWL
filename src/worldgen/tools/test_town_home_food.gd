@@ -115,6 +115,7 @@ func _init() -> void:
 	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/town.json"))
 	var town := FakeTown.new()
 	town.cfg = cfg
+	cfg.erase("home_wood")   # the woodpile (W2) has its own test; this fake has no log piles or fires
 	var today: int = 101
 	var a: Dictionary = {"id": "w1", "name": "Bryn", "role": "worker", "purse": 20, "account_copper": 300}
 	var b: Dictionary = {"id": "w2", "name": "Ela", "role": "worker", "purse": 0}
@@ -217,6 +218,7 @@ func _init() -> void:
 func _test_barter(cfg: Dictionary) -> void:
 	var town := FakeTown.new()
 	town.cfg = cfg
+	cfg.erase("home_wood")   # the woodpile (W2) has its own test; this fake has no log piles or fires
 	var today: int = 101
 	town.clock = float(today) * DAY + 9.0 * 3600.0
 	var hunter: Dictionary = {"id": "h1", "name": "Cadoc", "role": "hunter", "purse": 0, "market": {"stall": 60, "w": "market_stall_2", "stocked": {"raw_meat": 20}, "day": today}}

@@ -4,7 +4,8 @@ extends RefCounted
 # - Each staff record gets `enterprising` (0..100) and `family_name` on first use, each from its own seed (hash of id, founding time and
 #   key), so an old save gets the same values on every load and ServerTown._hire keeps its roll order.
 # - pay_day(t), once a pay day after the wage loop and before the tool and shop step: a house still owed whose owner (ids[0]) holds the
-#   owed sum in the purse is paid off on a roll of enterprising / 100. The town funds take the copper; the log and t.news say so.
+#   owed sum in the purse is paid off on a roll of enterprising / 100. The town funds take the copper; the log and t.news say so. Winter
+#   savings W1 (coordinator 30 Dec 2026): not when the payoff would leave the payers short of their winter need (_keeps_winter).
 # - saving(t, rec): a worker or miner with enterprising save_from or more who owns (ids[0]) a house still owed keeps his copper (no shop walk),
 #   unless he lacks a main tool for his work.
 # - t.news: town news lines {day, text}, news_days game days each; the job board's Notices show the newest news_max (town_board.gd).
@@ -229,6 +230,9 @@ func pay_day(t: Dictionary) -> void:
 		if purse < owed:
 			continue
 
+		if not _keeps_winter(t, w, payers, owed):
+			continue   # winter savings W1 (coordinator 30 Dec 2026 22:29Z: savings first): no early payoff that leaves a payer short of his winter need
+
 		if _rng(t, str(payers[0]["id"]), "payoff_%d" % today).randf() * 100.0 >= float(ent):   # luck-exempt: an NPC's choice, no player roll
 			continue
 
@@ -294,6 +298,33 @@ func saving(t: Dictionary, rec: Dictionary) -> bool:
 			return false
 
 	return true
+
+
+# Winter savings W1: true when each payer still holds his own winter need after paying `owed` off (the need then has no mortgage; the
+# payoff split as pay_day splits it, the larger purse first). True when winter savings are off.
+func _keeps_winter(t: Dictionary, w: String, payers: Array, owed: int) -> bool:
+	var ws = preload("res://src/stream/town_winter_save.gd")
+
+	if not ws.on(town):
+		return true
+
+	var hh: Dictionary = t["homes"][w]
+	var was: int = int(hh.get("owed", 0))
+	hh["owed"] = 0   # the need as it will be: no mortgage left
+	var order: Array = payers.duplicate()
+	order.sort_custom(func(a, b): return int(a.get("purse", 0)) > int(b.get("purse", 0)))
+	var left: int = owed
+	var ok: bool = true
+
+	for rec in order:
+		var take: int = clampi(int(rec.get("purse", 0)), 0, left)
+		left -= take
+
+		if ws.money(rec) - take < ws.need(town, t, rec):
+			ok = false
+
+	hh["owed"] = was
+	return ok
 
 
 # A house paid off by its daily mortgage (ServerTown._pay_inn) gets the same news line as one paid off early.
