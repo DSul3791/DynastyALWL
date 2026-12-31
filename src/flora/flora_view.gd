@@ -3499,7 +3499,7 @@ func _plan(items: Dictionary, level: int, masks: Dictionary = {}) -> Dictionary:
 			buffer[o + 11] = origin.z
 
 			if tinted:
-				var custom: Color = _leaf_tint(ids[n], info) if info["hardwood"] else (_conifer_tint(ids[n], _age_tint(info, float(items["heights"][n]))) if info["kind"] == KIND_TREE else info["tint"])
+				var custom: Color = _leaf_tint(ids[n], info, items["positions"][n]) if info["hardwood"] else (_conifer_tint(ids[n], _age_tint(info, float(items["heights"][n]))) if info["kind"] == KIND_TREE else info["tint"])
 				# Glowing leaves: young trees glow weakly, grown ones fully.
 				custom.a = clampf(float(items["heights"][n]) / float(info.get("young_below", 1.0)), 0.25, 1.0) if info.has("leaf_glow") else 0.0
 
@@ -3852,10 +3852,77 @@ func _distance(chunk: Vector2i, from_position: Vector3) -> float:
 
 # One autumn leaf color per hardwood tree, fixed by the tree's id so it
 # looks the same for every player and every visit.
-func _autumn_color(id: int, palette: Array[Color] = AUTUMN) -> Color:
+static func _autumn_color(id: int, palette: Array[Color] = AUTUMN) -> Color:
 	var mix: int = (id * 2654435761) & 0x7fffffff
 	var base: Color = palette[mix % palette.size()]
 	var shade: float = 0.9 + 0.2 * float((mix >> 8) % 100) / 100.0
+	return Color(minf(base.r * shade, 1.0), minf(base.g * shade, 1.0), minf(base.b * shade, 1.0))
+
+
+# Autumn colour by stand (WORLD_LOOKS_PLAN.md C1, Dave 31 Dec 2026): hardwoods group into stands (one jittered STAND_M cell each, nearest
+# centre wins) and a stand turns one colour family together, like an aspen clone or one slope under one frost, so a wood reads as gold
+# against dark pines instead of confetti. AUTUMN_FAMILIES index AUTUMN; a species with its own autumn palette (birch gold) takes one entry
+# of it per stand. One tree in STAND_LONER keeps its own colour; each tree shades its stand's colour by STAND_SHADE. Same for every player.
+const STAND_M := 80.0
+const STAND_LONER := 10
+const STAND_SHADE := 0.08
+const AUTUMN_FAMILIES: Array = [
+	[50, [0, 7, 13, 6]],          # gold
+	[25, [1, 8, 9, 14]],          # orange
+	[15, [10, 11, 12]],           # red
+	[10, [3, 4, 5, 2]],           # rust
+]
+
+
+# The stand a spot belongs to: the cell whose jittered centre is nearest (a Voronoi cell about STAND_M across).
+static func autumn_stand(at: Vector3) -> Vector2i:
+	var cell: Vector2i = Vector2i(floori(at.x / STAND_M), floori(at.z / STAND_M))
+	var best: Vector2i = cell
+	var best_d: float = INF
+
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			var c: Vector2i = cell + Vector2i(dx, dz)
+			var h: int = _stand_hash(c)
+			var centre: Vector2 = (Vector2(c) + Vector2(float(h & 1023), float((h >> 10) & 1023)) / 1023.0) * STAND_M
+			var d: float = centre.distance_squared_to(Vector2(at.x, at.z))
+
+			if d < best_d:
+				best_d = d
+				best = c
+
+	return best
+
+
+static func _stand_hash(c: Vector2i) -> int:
+	return ((c.x * 73856093) ^ (c.y * 19349663) ^ 0x5bd1e995) * 2654435761 & 0x7fffffff
+
+
+static func stand_autumn_color(id: int, at: Vector3, palette: Array[Color] = AUTUMN) -> Color:
+	var mix: int = (id * 2654435761) & 0x7fffffff
+
+	if (mix >> 4) % STAND_LONER == 0:
+		return _autumn_color(id, palette)
+
+	var h: int = _stand_hash(autumn_stand(at))
+	var base: Color
+
+	if palette == AUTUMN:
+		var roll: int = h % 100
+		var family: Array = AUTUMN_FAMILIES[AUTUMN_FAMILIES.size() - 1][1]
+
+		for f in AUTUMN_FAMILIES:
+			if roll < int(f[0]):
+				family = f[1]
+				break
+
+			roll -= int(f[0])
+
+		base = AUTUMN[int(family[(h >> 8) % family.size()])]
+	else:
+		base = palette[(h >> 8) % palette.size()]
+
+	var shade: float = 1.0 - STAND_SHADE + 2.0 * STAND_SHADE * float((mix >> 8) % 100) / 100.0
 	return Color(minf(base.r * shade, 1.0), minf(base.g * shade, 1.0), minf(base.b * shade, 1.0))
 
 
@@ -3899,8 +3966,8 @@ static func season_of_day(day: int) -> String:
 # A hardwood's leaf tint for the season the view was told: fresh yellow-green in spring, the species' green in summer, its autumn colour in autumn
 # (before any season is known: autumn, as before), brown dead leaves in winter (trees with a winter-bare model draw that instead).
 # data/look/seasons.json is the contract; the per-tree variation stays fixed by the tree's id.
-func _leaf_tint(id: int, info: Dictionary) -> Color:
-	var autumn: Color = _autumn_tint(id, info.get("autumn", AUTUMN))
+func _leaf_tint(id: int, info: Dictionary, at: Vector3) -> Color:
+	var autumn: Color = _autumn_tint(id, at, info.get("autumn", AUTUMN))
 	var jitter: float = 0.9 + 0.2 * float(((id * 2654435761) & 0x7fffffff) % 1000) / 1000.0
 	var green: Color = (info["tint"] as Color) * jitter
 
@@ -3918,8 +3985,8 @@ func _leaf_tint(id: int, info: Dictionary) -> Color:
 # The leaf tint for a hardwood tree: its autumn color, scaled up because the
 # painted leaf texture is light gray and the tint multiplies it. A species
 # with its own autumn colors (birch: golden yellow) picks from those.
-func _autumn_tint(id: int, palette: Array[Color] = AUTUMN) -> Color:
-	var c: Color = _autumn_color(id, palette)
+func _autumn_tint(id: int, at: Vector3, palette: Array[Color] = AUTUMN) -> Color:
+	var c: Color = stand_autumn_color(id, at, palette)
 	return Color(c.r * 1.5, c.g * 1.5, c.b * 1.5)
 
 

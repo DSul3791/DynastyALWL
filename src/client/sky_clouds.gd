@@ -18,8 +18,8 @@ extends RefCounted
 const SHADER := """
 shader_type sky;
 
-uniform vec3 sky_top_color : source_color = vec3(0.33, 0.47, 0.68);
-uniform vec3 sky_horizon_color : source_color = vec3(0.63, 0.68, 0.75);
+uniform vec3 sky_top_color : source_color = vec3(0.22, 0.39, 0.68);
+uniform vec3 sky_horizon_color : source_color = vec3(0.66, 0.72, 0.80);
 uniform vec3 ground_bottom_color : source_color = vec3(0.2, 0.169, 0.133);
 uniform vec3 ground_horizon_color : source_color = vec3(0.63, 0.68, 0.75);
 uniform vec3 cloud_shadow_color : source_color = vec3(0.46, 0.52, 0.62);
@@ -40,6 +40,12 @@ uniform float rainbow = 0.0;             // 0 none .. 1 a clear bow on a passing
 uniform float fog_veil = 0.0;            // share of the sky the fog hides (Environment.fog_sky_affect, weather_look.gd), for the faint disc
 uniform float fog_disc = 0.35;           // the faint sun or moon disc through deep fog: its brightness over the fog (fog_look.gd DISC)
 uniform float fog_disc_rad = 0.028;      // and its soft radius (radians)
+uniform float clock_offset = 0.0;        // added to TIME so every player's clouds stand where the shared game clock puts them (cloud_clock_offset, WORLD_LOOKS_PLAN.md S3)
+
+// The clouds' clock: TIME (which wraps every hour) set to the shared game clock, wrapped at the same hour for every player.
+float cloud_time() {
+	return mod(TIME + clock_offset, 3600.0);
+}
 
 // No sine in the hash: stays exact for large coordinates.
 float hash(vec2 p) {
@@ -104,6 +110,11 @@ vec3 base_sky(vec3 dir, bool with_sun) {
 	return color;
 }
 
+// 1 with the sun (or moon) just over the horizon, 0 once it is 10 degrees up or under the horizon.
+float low_sun_share(float sun_y) {
+	return smoothstep(-0.05, 0.02, sun_y) * (1.0 - smoothstep(0.08, 0.17, sun_y));
+}
+
 // Cloud colour (rgb) and cover (a) in the view direction.
 vec4 clouds(vec3 dir, vec3 eye, int octaves, int light_samples, bool cirrus, float pixel) {
 	if (dir.y < 0.01) {
@@ -117,18 +128,19 @@ vec4 clouds(vec3 dir, vec3 eye, int octaves, int light_samples, bool cirrus, flo
 
 	if (cirrus) {
 		float t2 = max(cloud_height_m * 4.0 - eye.y, 500.0) / dir.y;
-		vec2 p2 = (eye.xz + dir.xz * t2 + wind_m_s * TIME * 2.0) / (cloud_scale_m * 3.0);
+		vec2 p2 = (eye.xz + dir.xz * t2 + wind_m_s * cloud_time() * 2.0) / (cloud_scale_m * 3.0);
 		vec2 along = normalize(wind_m_s);
 		vec2 s = vec2(dot(p2, along) * 0.6, dot(p2, vec2(-along.y, along.x)) * 1.8);
-		float n2 = fbm(s, 3, t2 * pixel / (cloud_scale_m * 3.0), vec2(0.0));
-		float a2 = smoothstep(0.58, 0.85, n2) * cirrus_amount * haze * haze;
-		vec3 c2 = mix(cloud_shadow_color, sun, 0.75 + 0.25 * toward_sun);
+		float n2 = fbm(s, CIRRUS_OCTAVES, t2 * pixel / (cloud_scale_m * 3.0), vec2(0.0));
+		float low_sun = LIGHT0_ENABLED ? low_sun_share(sun_dir.y) : 0.0;   // dawn and dusk: the streaks show more and take a pink cast (M5)
+		float a2 = smoothstep(0.58, 0.85, n2) * cirrus_amount * (1.0 + DUSK_STREAK_BOOST * low_sun) * haze * haze;
+		vec3 c2 = mix(cloud_shadow_color, sun, 0.75 + 0.25 * toward_sun) * mix(vec3(1.0), DUSK_STREAK_PINK, low_sun);
 		result = vec4(c2, a2);
 	}
 
 	float h = max(cloud_height_m - eye.y, 200.0);
 	float t = h / dir.y;
-	vec2 drift = wind_m_s * TIME / cloud_scale_m;
+	vec2 drift = wind_m_s * cloud_time() / cloud_scale_m;
 	vec2 p = (eye.xz + dir.xz * t) / cloud_scale_m + drift;
 	float foot = t * pixel / cloud_scale_m;
 	vec2 morph = drift * 0.6;
@@ -229,7 +241,8 @@ void sky() {
 		vec4 c = clouds(EYEDIR, POSITION, 3, 1, false, 0.01);
 		COLOR = weather_grade(mix(base_sky(EYEDIR, true), c.rgb, c.a), c.a);
 	} else {
-		vec4 c = clouds(EYEDIR, POSITION, OCTAVES, LIGHT_SAMPLES, CIRRUS, 0.001);
+		bool streaks = CIRRUS || (LIGHT0_ENABLED && low_sun_share(LIGHT0_DIRECTION.y) > 0.0);   // Low: the high streaks at dawn and dusk only
+		vec4 c = clouds(EYEDIR, POSITION, OCTAVES, LIGHT_SAMPLES, streaks, 0.001);
 		COLOR = weather_grade(mix(base_sky(EYEDIR, true), c.rgb, c.a), c.a);
 		COLOR = rainbow_on(COLOR, EYEDIR);
 		if (night > 0.0 && EYEDIR.y > 0.0) {
@@ -249,12 +262,15 @@ void sky() {
 
 # The sky colour at the horizon (the shader's sky_horizon_color); the client's fog uses it so
 # far hills melt into the sky.
-const HORIZON := Color(0.63, 0.68, 0.75)
+const HORIZON := Color(0.66, 0.72, 0.80)
 
-# Per quality (Low, Medium, High, Ultra): octaves, light samples, high streaks.
+# Per quality (Low, Medium, High, Ultra): octaves, light samples, high streaks all day (Low: at dawn and dusk only), streak octaves.
 const OCTAVES := [3, 4, 5, 6]
 const LIGHT_SAMPLES := [1, 1, 2, 2]
 const CIRRUS := [false, true, true, true]
+const CIRRUS_OCTAVES := [1, 3, 3, 3]
+const DUSK_STREAK_BOOST := 1.5                     # the streaks' cover at dawn and dusk is this much more (sunset colour on high cloud)
+const DUSK_STREAK_PINK := Color(1.0, 0.62, 0.74)   # their pink cast then, on top of the sun's own colour
 
 static var _shaders: Array = [null, null, null, null]
 
@@ -262,8 +278,8 @@ static var _shaders: Array = [null, null, null, null]
 static func shader_for(quality: int) -> Shader:
 	var q: int = clampi(quality, 0, OCTAVES.size() - 1)
 	if _shaders[q] == null:
-		var defines: String = "#define OCTAVES %d\n#define LIGHT_SAMPLES %d\n#define CIRRUS %s\n" % [
-			OCTAVES[q], LIGHT_SAMPLES[q], "true" if CIRRUS[q] else "false"]
+		var defines: String = "#define OCTAVES %d\n#define LIGHT_SAMPLES %d\n#define CIRRUS %s\n#define CIRRUS_OCTAVES %d\n#define DUSK_STREAK_BOOST %.3f\n#define DUSK_STREAK_PINK vec3(%.3f, %.3f, %.3f)\n" % [
+			OCTAVES[q], LIGHT_SAMPLES[q], "true" if CIRRUS[q] else "false", CIRRUS_OCTAVES[q], DUSK_STREAK_BOOST, DUSK_STREAK_PINK.r, DUSK_STREAK_PINK.g, DUSK_STREAK_PINK.b]
 		# Windows checkouts have CRLF line ends (.gitattributes text=auto), so match the first
 		# line without its newline; build 44 matched "\n" only, the defines went missing and the
 		# shader failed to compile on the owner's PC (black sky, dark ambient light).
@@ -288,3 +304,10 @@ static func set_quality(sky: Sky, quality: int) -> void:
 	var material: ShaderMaterial = sky.sky_material as ShaderMaterial
 	if material != null:
 		material.shader = shader_for(quality)
+
+
+# The sky's clock_offset for game hour `hour` (WORLD_LOOKS_PLAN.md S3): a game day is one real hour, so the hour gives the shared second of the
+# day (0 to 3600). Shader TIME counts from this client's start and wraps every 3600 s (Godot's default roll-over), so TIME + offset, wrapped
+# at 3600, is the same for every player. Changes only when the game clock is corrected, so it is sent rarely.
+static func cloud_clock_offset(hour: float, ticks_msec: int) -> float:
+	return fposmod(hour * 150.0 - float(ticks_msec) / 1000.0, 3600.0)
