@@ -78,6 +78,16 @@ class Food:
 		for raw, roast in self.cooks_into.items():
 			self.makers.setdefault(roast, []).append(("roast", raw, {"needs": [[raw, 1]], "gives": [roast, 1], "station": "campfire"}))
 		self.roast_targets = set(self.cooks_into.values())
+		# The Drying rack (data/items/drying.json): a raw item or group row dries into a dried item, 100 % of the kcal.
+		self.drying = load("data/items/drying.json")
+		self.dries = {}  # raw id -> its row
+		for key, row in self.drying["rows"].items():
+			for raw in self.groups.get(key, [key]):
+				if raw != row["into"]:
+					self.dries[raw] = row
+		for raw, row in self.dries.items():
+			self.makers.setdefault(row["into"], []).append(("dry", raw, {"needs": [[raw, 1]], "gives": [row["into"], 1], "station": "drying_rack"}))
+		self.dry_targets = {row["into"] for row in self.dries.values()}
 		self.memo = {}
 		self.stack = set()
 		self.cut = False
@@ -165,6 +175,17 @@ class Food:
 			for k in KEYS:
 				out[k] = sum(w[k] for w in ways) / len(ways)
 			out["in_kcal"] = sum(w["in_kcal"] for w in ways) / len(ways)
+		elif item in self.dry_targets:  # a dried item: its leanest raw food per dried kg (no raw food gains kcal on the rack)
+			best = None
+			for raw, row in self.dries.items():
+				if row["into"] != item:
+					continue
+				n = self.item(raw)
+				scale = self.kg(item) / max(self.kg(raw) * float(row["keep"]), 1e-9)
+				cand = {k: n[k] * scale for k in KEYS}
+				if kcal_of(n) > 0 and (best is None or kcal_of(cand) < kcal_of(best)):
+					best = cand
+			out = dict(best or zero(), how="made", src="drying_rack", station="drying_rack", gives=1, meal_inputs=[])
 		elif item in self.makers:
 			out = self._made(item, *self.makers[item][0])
 		else:
@@ -249,6 +270,7 @@ class Food:
 	def foods(self):
 		"""Every item the game feeds now (vitals by_id, or an item id a vitals by_suffix matches) or that a food recipe makes."""
 		ids = set(self.vitals["by_id"]) | set(self.dishes) | set(self.cooks_into) | set(self.cooks_into.values())
+		ids |= {row["into"] for raw, row in self.dries.items() if self.current_kcal(raw) > 0}   # dried herbs stay seasoning, as fresh herbs
 		ids |= {i for i in self.item_ids if any(i.endswith(s) for s in self.vitals["by_suffix"])}
 		return sorted(ids)
 
@@ -493,6 +515,28 @@ def write():
 		else:
 			cook_txt = cook_txt.replace('\t"cooks_into": {', block + '\t"cooks_into": {', 1)
 	open(path("data/items/cooking.json"), "w", encoding="utf-8").write(cook_txt)
+	# 5. drying.json need and give, as cooks_need / cooks_give: need raw items give `give` dried items, need rounded up and give
+	#    down (5 % slack), so a Drying rack never makes kcal.
+	f = Food()
+	need, give = {}, {}
+	for raw, row in sorted(f.dries.items()):
+		rk = kcal_of(f.item(raw))
+		dk = kcal_of(f.item(row["into"]))
+		if rk <= 0 or dk <= 0:
+			continue
+		if rk >= dk:
+			g = int(rk / dk + 0.01)
+			if g > 1:
+				give[raw] = g
+		else:
+			n = max(1, math.ceil(dk / (rk * 1.05) - 0.01))
+			if n > 1:
+				need[raw] = n
+	dry_txt = open(path("data/items/drying.json"), encoding="utf-8").read()
+	for key, vals in (("need", need), ("give", give)):
+		block = '\t"%s": {%s}' % (key, ", ".join('"%s": %d' % kv for kv in sorted(vals.items())))
+		dry_txt = re.sub(r'\t"%s": \{[^}]*\}' % key, lambda _m: block, dry_txt, count=1)
+	open(path("data/items/drying.json"), "w", encoding="utf-8").write(dry_txt)
 
 
 def main(argv):

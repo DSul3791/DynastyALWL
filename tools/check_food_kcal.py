@@ -92,8 +92,11 @@ def run(f):
 			if how == "also":
 				continue
 			if now > 0:
-				need = int(cooking.get("cooks_need", {}).get(rid, 1)) if how == "roast" else 1
-				give = int(cooking.get("cooks_give", {}).get(rid, 1)) if how == "roast" else 1
+				src = cooking.get("cooks_need", {}), cooking.get("cooks_give", {})
+				if how == "dry":  # the Drying rack: drying.json need / give
+					src = f.drying.get("need", {}), f.drying.get("give", {})
+				need = int(src[0].get(rid, 1)) if how in ("roast", "dry") else 1
+				give = int(src[1].get(rid, 1)) if how in ("roast", "dry") else 1
 				inputs = sum(kcal_of(f.item(x[0])) * float(x[1]) * need for x in r.get("needs", []))
 				out_now = now * float(r["gives"][1]) * give
 				if inputs <= 0 or out_now > inputs * float(f.meal["kcal_mult"]) * 1.05 + 1.0:
