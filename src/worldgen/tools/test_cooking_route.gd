@@ -433,7 +433,7 @@ func _init() -> void:
 	give_needs("smoked_meat")
 	craft("smoked_meat", 1, 40)
 	check(have("smoked_meat") == 0, "7a. no Smoker: no smoked meat")
-	build("smoker", smoke_at + Vector3(2.0, 0.0, 0.0))
+	var smoker: int = build("smoker", smoke_at + Vector3(2.0, 0.0, 0.0))
 	craft("smoked_meat", 1, 40)
 	check(have("smoked_meat") == int(recipe("smoked_meat")["gives"][1]) and have("raw_meat") == 0, "7b. the Smoker smokes raw meat and salt into Smoked meat")
 	var vit: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/vitals.json"))["food"]["by_id"]
@@ -450,6 +450,21 @@ func _init() -> void:
 	check(have("dried_mushrooms") == dried_want and have("porcini") == 0 and have("puffball") == 0, "7d. each fresh mushroom dries on the Drying rack (%d Dried mushrooms)" % have("dried_mushrooms"))
 	check(not inv.fills_of(num("mushrooms")).has(num("dried_mushrooms")) and items.table.shelf_units(num("mushrooms")) > 0 and items.table.shelf_units(num("puffball")) > 0, "7e. Dried mushrooms are outside the mushrooms group; Mushrooms and Puffball spoil")
 	check(items.table.shelf_units(num("dried_mushrooms")) > items.table.shelf_units(num("porcini")), "7f. dried mushrooms keep longer than fresh")
+	# The town butcher's put (server_items.crew_dry_put): the player's rules, no Scraper in hand, only on a rack.
+	var fits: int = int(floor(DryingRack.max_kg() / float(kg.get("raw_meat", 0.5)) + 0.0001))
+	check(items.crew_dry_put(rack, "raw_meat", fits + 6) == fits, "7g. a crew puts raw meat on the rack up to its %d kg: %d pieces" % [int(DryingRack.max_kg()), fits])
+	var box = items._chests[int(items._items[rack]["struct"]["uid"])]
+	var clocked: bool = true
+
+	for sl in box.slot_count:
+		if box.numbers[sl] == num("raw_meat") and not box.inst_of(sl).has("dry"):
+			clocked = false
+
+	check(clocked, "7h. the crew's raw meat gets its drying clock")
+	check(items.crew_dry_put(rack, "raw_meat", 1) == 0, "7i. the full rack takes no more")
+	box.remove(num("raw_meat"), fits)
+	check(items.crew_dry_put(rack, "hide", 1) == 0 and items.crew_dry_put(rack, "stick", 1) == 0 and items.crew_dry_put(smoker, "raw_meat", 1) == 0,
+		"7j. no crew put for a hide (it wants a Scraper in hand), a stick (it does not dry), or a store that is not a rack")
 
 	print("cooking route: %d failures" % failures)
 	items._finish_writer()

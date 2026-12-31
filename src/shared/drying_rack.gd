@@ -121,9 +121,9 @@ static func start_inst(table, number: int, held_inst: Dictionary) -> Dictionary:
 	return out
 
 
-# One step for one rack: `hours` game hours of `season`; rain_blocks = rain on a rack with no cover; damp_units = extra age for dried
+# One step for one rack: `hours` game hours of `season`; rained_on = rain on a rack with no cover; damp_units = extra age for dried
 # food in that rain. True when anything changed.
-static func step(chest, table, hours: float, season: String, rain_blocks: bool, damp_units: int, heated: bool = false) -> bool:
+static func step(chest, table, hours: float, season: String, rained_on: bool, damp_units: int, heated: bool = false) -> bool:
 	var changed: bool = false
 	var rate: float = float(data().get("season_mult", {}).get(season, 1.0)) * (float(data().get("heat_mult", 1.25)) if heated else 1.0)
 
@@ -134,7 +134,7 @@ static func step(chest, table, hours: float, season: String, rain_blocks: bool, 
 		var inst: Dictionary = chest.inst_of(s)
 
 		if not inst.has("dry"):
-			if rain_blocks and damp_units > 0 and table.shelf_units(chest.numbers[s]) > 0:
+			if rained_on and damp_units > 0 and table.shelf_units(chest.numbers[s]) > 0:
 				chest.wear[s] += damp_units   # damp: dried food left out in the rain
 				changed = true
 
@@ -148,7 +148,7 @@ static func step(chest, table, hours: float, season: String, rain_blocks: bool, 
 			changed = true
 			continue
 
-		if rain_blocks:   # the clock stops; the store shows "Paused: rain"
+		if rained_on:   # the clock stops; the store shows "Paused: rain"
 			if not inst.has("rain"):
 				inst["rain"] = true
 				chest.inst[s] = inst

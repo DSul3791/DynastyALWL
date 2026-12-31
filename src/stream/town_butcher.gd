@@ -379,7 +379,7 @@ func start_recipe(t: Dictionary, b: Dictionary) -> void:
 	if str(row.get("fuel", "")) != "":
 		took[str(row["fuel"])] = int(took.get(str(row["fuel"]), 0)) + town._yard_take(t, str(row["fuel"]), 1)
 
-	b["job"] = {"recipe": str(row.get("recipe", row.get("dry", ""))), "dry": str(r.get("dry", "")), "into": str(r["gives"][0]), "work": str(row.get("work", "")), "sets": sets, "sea": sea, "filled": 0, "took": took, "camp": camp, "bucket_due": bucket_due, "bucket_took": bucket_took,
+	b["job"] = {"recipe": str(row.get("recipe", "jerky_on_the_rack" if row.has("dry") else "")), "dry": str(r.get("dry", "")), "into": str(r["gives"][0]), "work": str(row.get("work", "")), "sets": sets, "sea": sea, "filled": 0, "took": took, "camp": camp, "bucket_due": bucket_due, "bucket_took": bucket_took,
 		"give_up": town._now() + float(town.cfg.get("butcher", {}).get("job_most_s", 14400.0)), "day": town._day(town._now())}   # day: a job started at the shift's last tick gets a new give-up the next morning
 	town._dirty = true
 
@@ -495,6 +495,13 @@ func _dry_step(t: Dictionary, rec: Dictionary, b: Dictionary, npc: Dictionary, j
 	if at == Vector3.INF or id < 0:
 		_cancel_job(t, b, "its station is gone")
 		return {}
+
+	var today: int = town._day(town._now())
+
+	if int(job.get("day", today)) == today - 1:   # a job left at the shift's end goes on the next day (as make_step)
+		job["give_up"] = town._now() + float(town.cfg.get("butcher", {}).get("job_most_s", 14400.0))
+
+	job["day"] = today
 
 	if town._now() >= float(job.get("give_up", INF)):
 		_cancel_job(t, b, "it took too long")
