@@ -6467,6 +6467,9 @@ func _toggle_inspect() -> void:
 	if not inspecting:
 		_inspect_label.text = ""
 
+	if items != null and items.screen_open():
+		items._after_slots()   # the pack, chest and hotbar names on screen follow the mode now, not only on the next hover
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if body == null:
