@@ -4969,6 +4969,13 @@ func _init() -> void:
 	check(town._build_take(rk_t, heap_hall, "stone", 20) == 20 and rk_items.crew_pile_count(heap_id, "rkt") == 10,
 		"the hall needs 20 stone, the yard has none: the builder takes them off the roadside heap (town thread review 27 Dec 2026) (%d left)" % rk_items.crew_pile_count(heap_id, "rkt"))
 	rk_t.erase("stone_piles")
+	rk_items.rock_stones = 4
+	var rk_field: Dictionary = {"id": "rk_field", "kind": "road", "workers": ["rk_w"], "a": [20095.0, 5005.0], "b": [20105.0, 5005.0], "n": 5, "i": 0, "lanes": [0.0]}
+	rk_t["places"] = {"rock": [20100.0, 5005.0, 300.0]}
+	rk_t["jobs"] = [rk_field]
+	town._step_job(rk_t, rk_field)
+	check(not rk_field.has("rock"), "a boulder of the field at the road's end is the miners': the road station does not stop for it (Lane A f203b5eb) (%s)" % str(rk_field))
+	rk_t.erase("places")
 	town.items = st_items
 	town.staff.erase("rk_w")   # the rock test's worker leaves (a reload below counts the staff)
 	# NPC same rules (Dave 23 Dec 2026): a levelling edit wears the shovel 0.25 (a player's Level stroke: 4 edits, 1 wear), the cut soil is the crew's own and

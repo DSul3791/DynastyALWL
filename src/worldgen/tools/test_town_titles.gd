@@ -172,17 +172,6 @@ func _init() -> void:
 	check(not Titles.skip(town, t, logger, logs), "no loose logs left: he fells again")
 	town.cfg["titles"]["on"] = false
 	check(Titles.loose_prio(town, haul) == -1, "switched off: the haul keeps its own prio")
-	# A site with no goods today is no work (Lane A f203b5eb: the builder swapped between a road piece and the kiln all of d1).
-	town.cfg["titles"]["on"] = true
-	var builder: Dictionary = town.staff[t["staff"].filter(func(id): return str(town.staff[id].get("title", "")) == "builder")[0]]
-	var road: Dictionary = {"id": "j_road", "kind": "road", "state": "open", "workers": []}
-	var kiln: Dictionary = {"id": "j_kiln", "kind": "build", "state": "stopped", "workers": [], "blocked_day": town._day(town.now_s)}
-	t["jobs"] = [road, kiln]
-	town.now_s += 1.0
-	check(not Titles.skip(town, t, builder, road), "a builder whose only site has no goods today works the road piece")
-	kiln.erase("blocked_day")
-	town.now_s += 1.0
-	check(Titles.skip(town, t, builder, road), "the site has goods again: his own title first")
 	var lt: Dictionary = {"jobs": [{"kind": "haul", "state": "open"}, {"kind": "haul", "state": "done"}, {"kind": "road", "state": "open"}], "stone_piles": {"a": {}, "b": {}}}
 	check(Titles.loose(lt) == {"log_hauls": 1, "stone_heaps": 2}, "loose goods: open log hauls and roadside stone heaps (%s)" % str(Titles.loose(lt)))
 	print("test_town_titles: %d failures" % failures)

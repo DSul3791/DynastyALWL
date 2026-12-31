@@ -25,13 +25,6 @@ static func busy(town, t: Dictionary, job: Dictionary, seg: Dictionary) -> bool:
 		if not only and int(job.get("rock_look", -1)) == int(job["i"]):
 			return false   # this station was looked along: no rock on it
 
-		if in_field(town, t, _stretch(job, seg)):
-			if only:
-				town._finish(t, job, "Pax: %s ends in the boulder field: its rocks are the miners' work" % str(job.get("name", "the road")))
-				return true
-
-			return false   # the boulder field at the road's end is the miners' work (Lane A f203b5eb: Mountain Rd's last piece took 81 hand-hours of boulders, Sea Lane never opened)
-
 		var found: Dictionary = town.items.crew_mine_find(_stretch(job, seg), float(job.get("reach", rc.get("rock_m", 2.0))), tool_id)
 
 		if found.has("wait") and int(job.get("rock_wait", 0)) < int(rc.get("rock_waits", 30)):
@@ -40,7 +33,7 @@ static func busy(town, t: Dictionary, job: Dictionary, seg: Dictionary) -> bool:
 
 		job.erase("rock_wait")
 
-		if found.has("pos"):
+		if found.has("pos") and not in_field(town, t, found["pos"]):   # a boulder of the field at the road's end is the miners' (Lane A f203b5eb: Mountain Rd's last piece took 81 hand-hours of boulders, Sea Lane never opened)
 			job["rock"] = [found["pos"].x, found["pos"].y, found["pos"].z]
 			return _held(job)
 
@@ -142,8 +135,8 @@ static func day(town, t: Dictionary) -> void:
 			t["rock_wait"] = town._now()   # retry() asks again later today (review #3121: a far piece was always "wait" once a morning)
 			break
 
-		if not found.has("pos"):
-			continue   # no rock on it: looked at again on its next turn
+		if not found.has("pos") or in_field(town, t, found["pos"]):
+			continue   # no rock on it (or a boulder of the field at the road's end, the miners'): looked at again on its next turn
 
 		jobs.append({"id": "%s_rocks" % str(piece["id"]), "kind": "road", "name": str(piece.get("name", "the road")), "a": piece["a"], "b": piece["b"], "n": 1, "i": 0,
 			"prio": int(piece.get("prio", 400)), "spur": true, "rocks_only": true, "reach": reach})
@@ -260,16 +253,10 @@ static func _held(job: Dictionary) -> bool:
 	return true
 
 
-# True when this part of the lane is within quarry.cluster_m + roads.rock_m of the boulder field's near rock (places.rock).
-static func in_field(town, t: Dictionary, part: Dictionary) -> bool:
+# True when a rock at `at` is within quarry.cluster_m of the boulder field's near rock (places.rock): one of the field's boulders, the miners' work.
+static func in_field(town, t: Dictionary, at: Vector3) -> bool:
 	var r: Array = (t.get("places", {}) as Dictionary).get("rock", [])
-
-	if r.size() < 2:
-		return false
-
-	var mid: Vector3 = (part["a"] + part["b"]) * 0.5
-	var reach: float = float(town.cfg.get("quarry", {}).get("cluster_m", 16.0)) + float(town.cfg.get("roads", {}).get("rock_m", 2.0))
-	return Vector2(mid.x, mid.z).distance_to(Vector2(float(r[0]), float(r[1]))) <= reach
+	return r.size() >= 2 and Vector2(at.x, at.z).distance_to(Vector2(float(r[0]), float(r[1]))) <= float(town.cfg.get("quarry", {}).get("cluster_m", 16.0))
 
 
 # The part of the lane this station covers (half a station each way); the whole piece for a one-station order.

@@ -262,8 +262,8 @@ static func has_work(town, t: Dictionary, title: String) -> bool:
 			if duty == "" or (work.has(duty) and (work.has("loose") or not loose_job(job))):
 				continue
 
-			if int(job.get("blocked_day", -1)) < town._day(now) and town._claimable(t, job) and not town._waits_for_roads(t, job):
-				work[duty] = true   # a site with no goods today is no work (Lane A f203b5eb: the builder put a road down for the kiln, then the kiln down, all d1)
+			if town._claimable(t, job) and not town._waits_for_roads(t, job):
+				work[duty] = true
 
 				if loose_job(job):
 					work["loose"] = true

@@ -220,10 +220,9 @@ func _init() -> void:
 	# The boulder field at Mountain Rd's end is the miners' work (town_road_rocks.gd; Lane A f203b5eb: 81 hand-hours on the last piece).
 	var ft := FakeTown.new()
 	ft.cfg["quarry"] = {"cluster_m": 16.0}
-	ft.cfg["roads"] = {"rock_m": 2.0}
 	var rt: Dictionary = {"places": {"rock": [100.0, 200.0, 500.0]}}
-	check(Rocks.in_field(ft, rt, {"a": Vector3(90, 0, 200), "b": Vector3(100, 0, 200)}), "a station 5 m from the field's near rock is in the field")
-	check(not Rocks.in_field(ft, rt, {"a": Vector3(60, 0, 200), "b": Vector3(70, 0, 200)}), "a station 35 m out clears its rocks")
-	check(not Rocks.in_field(ft, {}, {"a": Vector3(100, 0, 200), "b": Vector3(100, 0, 200)}), "no boulder field: every station clears its rocks")
+	check(Rocks.in_field(ft, rt, Vector3(90, 0, 200)), "a boulder 10 m from the field's near rock is the miners'")
+	check(not Rocks.in_field(ft, rt, Vector3(80, 0, 200)), "a rock 20 m out is the road crew's")
+	check(not Rocks.in_field(ft, {}, Vector3(100, 0, 200)), "no boulder field: every rock on the road is the road crew's")
 	print("test_town_zones: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
