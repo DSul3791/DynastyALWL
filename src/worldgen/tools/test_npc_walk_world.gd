@@ -25,8 +25,14 @@ class FakeItems extends RefCounted:
 	func _ids_near(_at: Vector3, _r: float) -> Array:
 		return _items.keys()
 
+	var gate_now: Dictionary = {}   # id -> 1 shut, 0 open (missing: shut)
+
 	func crew_gate(id: int, shut: int) -> int:
+		if shut < 0:
+			return int(gate_now.get(id, 1))
+
 		gates.append([id, shut])
+		gate_now[id] = shut
 		return shut
 
 	static func town_key(key: String) -> bool:
@@ -422,6 +428,17 @@ func _init() -> void:
 
 	e_end = npcs.npcs["east"]["pos"]
 	check(e_end.distance_to(goals["east"]) < 0.6 and gate_items.gates.has([9, 0]) and gate_items.gates.has([9, 1]), "a town NPC opens the town door, walks through and shuts it (%s, %s)" % [str(e_end), str(gate_items.gates)])
+
+	# A door a player left open: walked through, never shut by the NPC.
+	gate_items.gates.clear()
+	gate_items.gate_now[9] = 0
+	npcs.npcs["east"]["pos"] = Vector3(310.0, G, 100.0)
+	goals["east"] = Vector3(300.0, G, 100.0)
+
+	for i in 300:
+		npcs.tick(0.1)
+
+	check(gate_items.gates.is_empty() and npcs.npcs["east"]["pos"].distance_to(goals["east"]) < 0.6, "a door a player left open stays open (%s)" % str(gate_items.gates))
 
 	print("npc walk world: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

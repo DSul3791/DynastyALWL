@@ -1273,12 +1273,13 @@ func _town_doors(npc: Dictionary) -> void:
 
 	for sh in walk.shapes_near(at):
 		if sh.has("town_door") and int(sh["town_door"]) >= 0 and not mine.has(int(sh["town_door"])) and NpcWalkWorld.outside(sh, at.x, at.z) <= DOOR_OPEN_M:
-			if int(walk.items.crew_gate(int(sh["town_door"]), 0)) == 0:
-				mine[int(sh["town_door"])] = Vector2(float(sh["x"]), float(sh["z"]))
+			if int(walk.items.crew_gate(int(sh["town_door"]), -1)) == 1 and int(walk.items.crew_gate(int(sh["town_door"]), 0)) == 0:
+				mine[int(sh["town_door"])] = Vector2(float(sh["x"]), float(sh["z"]))   # only a door it found shut: one a player left open stays open
 
 	for id in mine.keys():
 		if Vector2(at.x, at.z).distance_to(mine[id]) >= DOOR_SHUT_M + 0.6:
-			walk.items.crew_gate(int(id), 1)   # shut behind it (it was shut before); a door gone answers -1
+			if int(walk.items.crew_gate(int(id), -1)) == 0:
+				walk.items.crew_gate(int(id), 1)   # shut behind it: it opened this door itself; a door gone answers -1
 			mine.erase(id)
 
 	if mine.is_empty():
