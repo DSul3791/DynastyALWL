@@ -237,6 +237,23 @@ func _init() -> void:
 
 	check(WalkWorld.outside(chair, pos.x, pos.z) > 0.0, "but never through it (%s)" % str(pos))
 
+	# A pile grew round a walker (or it walked to the pile's spot): it walks out, never deeper (review 2 #3203).
+	var heap_box: Dictionary = WalkWorld.rect(0.0, 0.0, 0.0, 1.5, 0.6, G, G + 1.2)
+	var boxed = world([heap_box])
+	pos = Vector3(0.3, G, 0.1)
+
+	for i in 40:
+		pos = boxed.step(pos, Vector3(0.0, G, 6.0), 1.1, 0.1, 0.4, 0.0)["pos"]
+
+	check(WalkWorld.outside(heap_box, pos.x, pos.z) > 0.0, "a walker inside a pile's footprint walks out (%s)" % str(pos))
+	check(not boxed.crosses([heap_box], 0.3, 0.1, 0.5, 0.2, G), "inside, a step outward is allowed")
+	check(boxed.crosses([heap_box], 1.0, 0.3, 0.5, 0.1, G), "inside, a step to the middle is refused")
+
+	# A goal beside a fire never opens the fire.
+	var hearth: Dictionary = WalkWorld.circle(0.0, 0.0, WalkWorld.FIRE_R, G - 0.2, G + 0.4)
+	hearth["fire"] = true
+	check(not WalkWorld._passes(hearth, Vector3(0.5, G, 0.0), false), "a goal by a fire never lets the fire through")
+
 	# A town's shut door: a town walker passes, anyone else goes round.
 	var door: Dictionary = WalkWorld.rect(5.0, 0.0, 0.0, 0.1, 0.6, G, G + 2.2)
 	door["town_door"] = true

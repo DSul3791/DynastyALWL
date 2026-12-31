@@ -347,7 +347,7 @@ static func _passes(sh: Dictionary, goal: Vector3, town: bool) -> bool:
 	if town and sh.has("town_door"):
 		return true
 
-	return goal != Vector3.INF and not sh.has("wall") and outside(sh, goal.x, goal.z) <= BODY_M
+	return goal != Vector3.INF and not sh.has("wall") and not sh.has("fire") and outside(sh, goal.x, goal.z) <= BODY_M
 
 
 static func _tall_at(sh: Dictionary, x: float, z: float, y: float) -> bool:
@@ -360,12 +360,18 @@ static func _tall_at(sh: Dictionary, x: float, z: float, y: float) -> bool:
 # True when the stride from (x0, z0) to (x1, z1) is refused by a shape: it comes within BODY_M of a shape too high to step onto (a long stride
 # cannot jump a thin wall). One segment test a shape; a ramp, dome or heap (its top changes along the way) is read every SEG_M. A walker already
 # within BODY_M of a shape (it arrived at a chair, a wall went up beside it) may still step along it or away from it, never nearer or into it
-# (review #3203: it froze there).
-func crosses(shapes: Array, x0: float, z0: float, x1: float, z1: float, y: float, goal: Vector3 = Vector3.INF, town: bool = false) -> bool:
+# (review #3203: it froze there). A walker with its centre inside a footprint (a pile grew round it) may walk out: never nearer the middle.
+# With per_ground, each shape is judged from the ground at its own middle (a route on open ground: an uphill wall is not overhead).
+func crosses(shapes: Array, x0: float, z0: float, x1: float, z1: float, y_from: float, goal: Vector3 = Vector3.INF, town: bool = false, per_ground: bool = false) -> bool:
 	var n: int = maxi(1, ceili(Vector2(x1 - x0, z1 - z0).length() / SEG_M))
 
 	for sh in shapes:
-		if not meets(sh, x0, z0, x1, z1, BODY_M) or _passes(sh, goal, town) or float(sh["foot"]) >= y + HEAD_M:
+		if not meets(sh, x0, z0, x1, z1, BODY_M) or _passes(sh, goal, town):
+			continue
+
+		var y: float = float(ground.call(float(sh["x"]), float(sh["z"]))) if per_ground and ground.is_valid() else y_from
+
+		if float(sh["foot"]) >= y + HEAD_M:
 			continue
 
 		var tall: bool = sh.has("fire") or (int(sh["top_kind"]) == Top.FLAT and float(sh["top"]) > y + STEP_UP_M + 0.01)
@@ -385,7 +391,13 @@ func crosses(shapes: Array, x0: float, z0: float, x1: float, z1: float, y: float
 
 		var near0: float = outside(sh, x0, z0)
 
-		if near0 <= BODY_M and outside(sh, x1, z1) >= near0 - 0.001 and not meets(sh, x0, z0, x1, z1, 0.0):
+		if near0 <= 0.0:
+			var mid := Vector2(float(sh["x"]), float(sh["z"]))
+
+			if Vector2(x1, z1).distance_to(mid) >= Vector2(x0, z0).distance_to(mid) - 0.001:
+				continue   # inside: walking out
+
+		elif near0 <= BODY_M and outside(sh, x1, z1) >= near0 - 0.001 and not meets(sh, x0, z0, x1, z1, 0.0):
 			continue   # already this near: along or away
 
 		return true
@@ -497,7 +509,9 @@ func way(from: Vector3, to: Vector3, goal: Vector3 = Vector3.INF, town: bool = f
 
 	var shapes: Array = gather(mid, reach)
 
-	if not _line_blocked(shapes, from, end, goal, town):
+	var bare: bool = ground.is_valid() and absf(from.y - float(ground.call(from.x, from.z))) < 0.05
+
+	if not _line_blocked(shapes, from, end, goal, town, bare):
 		_budget_left -= Time.get_ticks_usec() - started
 		return [end]
 
@@ -508,7 +522,7 @@ func way(from: Vector3, to: Vector3, goal: Vector3 = Vector3.INF, town: bool = f
 	grid.offset = lo + Vector2(CELL_M, CELL_M) * 0.5
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
-	_mark_shapes(grid, size, lo, shapes, from.y, ground.is_valid() and absf(from.y - float(ground.call(from.x, from.z))) < 0.05, goal, town)
+	_mark_shapes(grid, size, lo, shapes, from.y, bare, goal, town)
 	_mark_water(grid, size, lo)
 	var a: Vector2i = _open_near(grid, size, lo, Vector2(from.x, from.z))
 	var b: Vector2i = _open_near(grid, size, lo, Vector2(end.x, end.z))
@@ -518,7 +532,7 @@ func way(from: Vector3, to: Vector3, goal: Vector3 = Vector3.INF, town: bool = f
 		var cells: PackedVector2Array = grid.get_point_path(a, b)
 
 		if not cells.is_empty():
-			out = _smooth(shapes, from, cells, goal, town)
+			out = _smooth(shapes, from, cells, goal, town, bare)
 
 			if end == to and Vector2(to.x - (out[-1] as Vector3).x, to.z - (out[-1] as Vector3).z).length() > 0.01:
 				out.append(to)   # the cell's middle, then the goal itself (the job's own arrive rule decides how near)
@@ -528,8 +542,8 @@ func way(from: Vector3, to: Vector3, goal: Vector3 = Vector3.INF, town: bool = f
 	return out
 
 
-func _line_blocked(shapes: Array, from: Vector3, to: Vector3, goal: Vector3, town: bool) -> bool:
-	return crosses(shapes, from.x, from.z, to.x, to.z, from.y, goal, town) or _water_on_line(from, to)
+func _line_blocked(shapes: Array, from: Vector3, to: Vector3, goal: Vector3, town: bool, bare: bool = false) -> bool:
+	return crosses(shapes, from.x, from.z, to.x, to.z, from.y, goal, town, bare) or _water_on_line(from, to)
 
 
 func _water_on_line(from: Vector3, to: Vector3) -> bool:
@@ -618,14 +632,14 @@ static func _open_near(grid: AStarGrid2D, size: Vector2i, lo: Vector2, at: Vecto
 
 
 # Cell middles to corner points: a point is kept only where the straight line from the last kept one to the next would meet something.
-func _smooth(shapes: Array, from: Vector3, cells: PackedVector2Array, goal: Vector3, town: bool) -> Array:
+func _smooth(shapes: Array, from: Vector3, cells: PackedVector2Array, goal: Vector3, town: bool, bare: bool = false) -> Array:
 	var out: Array = []
 	var last: Vector3 = from
 
 	for k in range(1, cells.size()):
 		var next: Vector3 = Vector3(cells[k].x, from.y, cells[k].y)
 
-		if crosses(shapes, last.x, last.z, next.x, next.z, from.y, goal, town):
+		if crosses(shapes, last.x, last.z, next.x, next.z, from.y, goal, town, bare):
 			var corner: Vector3 = Vector3(cells[k - 1].x, from.y, cells[k - 1].y)
 			out.append(corner)
 			last = corner
