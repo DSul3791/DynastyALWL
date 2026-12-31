@@ -9661,6 +9661,13 @@ func order_of(rec: Dictionary) -> Dictionary:
 
 
 # End of the shift: every order with workers stops; its work front (i, row) stays, and each worker takes it again first tomorrow.
+# Off shift the tick stops orders each frame (a carter's overtime order is stopped when it ends), but the road camps are planned at most once
+# each FRONT_PLAN_EVERY_S game seconds a town: town_front_camp.plan walks every camp worker's drop-offs and the board (Lane A hirefix f724d704:
+# "shift" 24.5 s per 60 s off shift, 25 staff). The first off-shift tick plans at once.
+const FRONT_PLAN_EVERY_S := 60.0
+var _front_plan_s: Dictionary = {}   # town id -> game second of its last road camp plan (not saved: after a restart it plans at once)
+
+
 func _stop_orders(t: Dictionary) -> void:
 	for job in t.get("jobs", []):
 		if str(job.get("state", "")) in ["claimed", "working"] and not preload("res://src/stream/town_wagon_run.gd").kept(self, t, job):   # a carter in overtime keeps his wagon order
@@ -9671,7 +9678,11 @@ func _stop_orders(t: Dictionary) -> void:
 			job.erase("hitched")   # the carter walks back up to the wagon next shift
 			_dirty = true
 
-	preload("res://src/stream/town_front_camp.gd").plan(self, t)   # the road camps: fires, lean-tos and beds for the far-front workers (logistics plan L1b)
+	var now: float = _now()
+
+	if now - float(_front_plan_s.get(str(t["id"]), -1.0e12)) >= FRONT_PLAN_EVERY_S or now < float(_front_plan_s.get(str(t["id"]), -1.0e12)):
+		_front_plan_s[str(t["id"])] = now
+		preload("res://src/stream/town_front_camp.gd").plan(self, t)   # the road camps: fires, lean-tos and beds for the far-front workers (logistics plan L1b)
 
 
 # --- The far-front camp (Dave 21 Dec 2026, mine standards v1.4: "distance decides day mine vs camp (travel only before/after the work
