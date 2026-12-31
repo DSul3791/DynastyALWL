@@ -2756,7 +2756,7 @@ static func keeps_off(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: 
 			return ""   # a flight run along a wall, flush against it (Dave 18 Dec 2026, R-BUILD-STAIR-TOP: "walls should not block stairs"); one across a wall still meets it (a flight's run is its local z, a wall's its local x)
 
 		if bool(def.get("floor_grid", false)) and str(other.get("piece_kind", "")) == PILLAR_KIND:
-			return "overlap" if _boxes_meet(_box(def, spot, yaw_deg), _point_box(other, row["pos"])) else ""   # a Stairs 2x2 up to a landing on Pillar 2 m (Dave 31 Dec 2026): a pillar at the flight's corner or side is no clash; one whose middle stands in the flight is
+			return "overlap" if _boxes_meet(_box(def, spot, yaw_deg), _point_box(other, row["pos"])) else ""   # any flight (stairs, steps; first for the Stairs 2x2 up to a landing on Pillar 2 m, Dave 31 Dec 2026): a pillar at its corner or side, up to half the pillar into it, is no clash; one whose middle stands in the flight is
 
 		if bool(other.get("floor_grid", false)) and str(def.get("piece_kind", "")) == PILLAR_KIND:
 			return "overlap" if _boxes_meet(_box(other, row["pos"], other_yaw), _point_box(def, spot)) else ""

@@ -96,6 +96,9 @@ func _init() -> void:
 	var on_pillars: Array = landing + [{"pos": Vector3(399.0, 10.3, 398.0), "state": pillar, "yaw": 0.0}, {"pos": Vector3(401.0, 10.3, 398.0), "state": pillar, "yaw": 0.0}]
 	check(Rules.blocked(cfg, "log_stairs_2x2", Vector3(400.0, 10.3, 399.0), on_pillars) == "", "a flight up to a landing on corner pillars is free (%s)" % Rules.blocked(cfg, "log_stairs_2x2", Vector3(400.0, 10.3, 399.0), on_pillars))
 	check(Rules.blocked(cfg, "log_stairs_2x2", Vector3(400.0, 10.3, 399.0), [{"pos": Vector3(400.0, 10.3, 399.0), "state": pillar, "yaw": 0.0}]) == "overlap", "a pillar in the middle of the flight still blocks it")
+	var flight: Array = [{"pos": Vector3(400.0, 10.3, 399.0), "state": int(cfg["structures"]["log_stairs_2x2"]["state"]), "yaw": 0.0}]
+	check(Rules.blocked(cfg, "log_pillar_2m", Vector3(401.0, 10.3, 398.0), flight) == "", "a pillar put at a standing flight's corner is free (%s)" % Rules.blocked(cfg, "log_pillar_2m", Vector3(401.0, 10.3, 398.0), flight))
+	check(Rules.blocked(cfg, "log_pillar_2m", Vector3(400.0, 10.3, 399.0), flight) == "overlap", "a pillar put in a standing flight's middle is blocked")
 
 	print("stairs 2x2: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
