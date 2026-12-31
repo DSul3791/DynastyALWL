@@ -19,7 +19,7 @@ const SUB_M := 0.5            # a long stride is walked in pieces this long (0.5
 const SEG_M := 0.2            # a stride is checked this often for a thin wall (structure_grid STEP_M)
 const SNAP_CELL_M := 8.0      # walkers in one 8 m cell share one shape list
 const SNAP_REACH_M := 14.0    # a shared list holds the shapes within this of its cell's middle (cell half diagonal 5.7 + a 2.2 m stride + slack)
-const SNAP_LIFE_MS := 1000    # a shared list is read again after this (sim) time: a felled tree, a new wall
+const SNAP_LIFE_MS := 2500    # a shared list is read again after this (sim) time: a felled tree, a new wall (longer than a 0.5 Hz walker's 2 s step)
 const BIG_HALF_M := 6.0       # the widest footprint half diagonal looked for round a point (a 8 x 8 m station); a 4 m foundation is 2.83
 const FIRE_R := 0.7           # a camp fire's ring: nobody walks through a fire
 const TURNS := [0.0, 0.5236, -0.5236, 1.0472, -1.0472, 1.5708, -1.5708]   # radians off the direct line (steering.gd TURNS)
@@ -178,8 +178,8 @@ func gather(at: Vector3, reach: float) -> Array:
 
 			var p: Vector3 = it["pos"]
 
-			if absf(p.x - at.x) > reach + BIG_HALF_M or absf(p.z - at.z) > reach + BIG_HALF_M:
-				continue
+			if (absf(p.x - at.x) > reach + BIG_HALF_M or absf(p.z - at.z) > reach + BIG_HALF_M) and not (int(it.get("count", 1)) >= 2 and not it.has("struct")):
+				continue   # a log run is measured by its first log: kept, its shape is wherever its logs lie (review #3203)
 
 			_add_item(out, int(id), it)
 
@@ -199,6 +199,9 @@ func _add_item(out: Array, id: int, it: Dictionary) -> void:
 	var p: Vector3 = it["pos"]
 
 	if it.has("fire"):
+		if (it["fire"] as Dictionary).has("marks"):
+			return   # a bandit camp's boot prints: walked over
+
 		var f: Dictionary = circle(p.x, p.z, FIRE_R, p.y - 0.2, p.y + 0.4)
 		f["fire"] = true
 		out.append(f)
@@ -242,12 +245,20 @@ func _add_item(out: Array, id: int, it: Dictionary) -> void:
 		out.append(heap)
 
 
-# A placed piece. Never a shape: blueprint sites (walked through until finished, server_items._grid_add), roads, paths, plots, fallow soil, pipes,
-# roofs (overhead or out of reach), open doors and doorways (no blocks_walk). Floors, foundations and stairs are shapes a walker stands on.
+# A placed piece, when a player meets it as a body does (the client gives it a solid or a floor): a blocks_walk piece (walls, windows, heavy
+# stations, shut doors and gates: structure_grid), a SOLID_LOOKS station (inventory_view: chest, workbench, chopping block, tool rack, vice), a
+# solid_drawn piece (to its solid_top_m), or a floor, foundation or stair flight a walker stands on. Never: doorway frames and open gates (no
+# blocks_walk: walked through, as structure_grid), rugs, trenches and other walkover pieces, wall-hung pieces, roofs, blueprint sites (walked
+# through until finished: server_items._grid_add), roads, paths, plots, fallow soil, pipes, carts, and bridges (shortcut: a bridge's deck and
+# ramps are not stood on yet, so a walker wades or goes round as before; plan slice S6).
+const SOLID_LOOKS := ["chest", "workbench", "chopping_block", "tool_rack", "vice"]   # inventory_view.gd SOLID_LOOKS: keep the two lists the same
+const WALL_KINDS := ["wall", "fence", "door", "glass", "pillar", "railing", "beam", "wall_top"]   # never let through for a goal beside them
+
+
 func _add_piece(out: Array, it: Dictionary) -> void:
 	var st: Dictionary = it["struct"]
 
-	if st.has("site") or bool(st.get("road", false)):
+	if st.has("site") or st.has("bridge") or bool(st.get("road", false)):
 		return
 
 	if items._carts != null and not items._carts.vehicle_of(it).is_empty():
@@ -256,16 +267,16 @@ func _add_piece(out: Array, it: Dictionary) -> void:
 	var kind: String = str(st.get("kind", ""))
 	var def: Dictionary = items._structures.get(kind, {})
 
-	if def.is_empty() or kind == "path_patch" or items.FALLOW_KINDS.has(kind) or PlacementRules.is_plot(def) or items.is_pipe_kind(kind):
+	if def.is_empty() or bool(def.get("walkover", false)) or str(def.get("attach_to", "")) != "":
 		return
 
 	var pk: String = str(def.get("piece_kind", ""))
+	var stairs: bool = _is_stairs(kind, def)
+	var floorish: bool = bool(def.get("foundation", false)) or pk == "floor" or stairs
+	var drawn: bool = bool(def.get("solid_drawn", false))
 
-	if pk.begins_with("roof"):
+	if not (bool(def.get("blocks_walk", false)) or floorish or drawn or str(def.get("look", "")) in SOLID_LOOKS):
 		return
-
-	if pk == "door" and not bool(def.get("blocks_walk", false)):
-		return   # an open door or an empty doorway
 
 	var p: Vector3 = it["pos"]
 	var yaw: float = float(st.get("yaw", 0.0))
@@ -275,12 +286,20 @@ func _add_piece(out: Array, it: Dictionary) -> void:
 	if bool(def.get("blocks_walk", false)) and def.has("grid_x"):
 		half.x = float(def["grid_x"]) * 0.5   # a shut door stops across its whole frame, jambs too (structure_grid, BUGLIST-002)
 
-	var shape: Dictionary = rect(p.x, p.z, yaw, half.x, half.y, float(box[3]), float(box[4]))
+	var top: float = float(box[4])
 
-	if _is_stairs(kind, def):
+	if drawn and not bool(def.get("blocks_walk", false)):
+		top = p.y + minf(float(def.get("solid_top_m", 2.2)), 2.2)   # inventory_view _add_drawn_solid: the rock pile's rim, low enough to step onto
+
+	var shape: Dictionary = rect(p.x, p.z, yaw, half.x, half.y, float(box[3]), top)
+
+	if stairs:
 		shape["top_kind"] = Top.RAMP
 		shape["rise"] = float(def.get("height_m", 4.0))
 		shape["top"] = p.y + float(def.get("height_m", 4.0))
+
+	if pk in WALL_KINDS:
+		shape["wall"] = true
 
 	if def.has("toggle") and bool(def.get("blocks_walk", false)) and (items.town_key(str(it.get("by", ""))) or items.town_key(str(st.get("owner", "")))):
 		shape["town_door"] = true   # S1: a town walker passes a town's own shut door (slice S4 opens it as a player does)
@@ -311,63 +330,65 @@ func stand_y(shapes: Array, x: float, z: float, from_y: float) -> float:
 
 
 # True when a body with its feet at `y` may not stand at (x, z): deep water, or a shape (grown by BODY_M) whose top is over a step and whose foot
-# is under the head. `goal`: a shape that holds the walk's own goal never blocks it (the chair, bed, bench, tree or station it is going to).
-# `town`: a town walker passes a town's shut doors.
+# is under the head. `goal`: the walk's own goal: a shape no more than BODY_M from it never blocks the walk (the chair, bench, tree or station it
+# is going to), except a wall, fence or door (review #3203: a stool by a wall opened the whole wall). `town`: a town walker passes a town's shut doors.
 func solid(shapes: Array, x: float, z: float, y: float, goal: Vector3 = Vector3.INF, town: bool = false, water: bool = true) -> bool:
 	if water and deep_water.is_valid() and bool(deep_water.call(x, z)):
 		return true
 
-	return _shape_solid(shapes, x, z, y, goal, town)
-
-
-func _shape_solid(shapes: Array, x: float, z: float, y: float, goal: Vector3, town: bool) -> bool:
 	for sh in shapes:
-		if outside(sh, x, z) > BODY_M:
-			continue
-
-		if town and sh.has("town_door"):
-			continue
-
-		if goal != Vector3.INF and outside(sh, goal.x, goal.z) <= BODY_M:
-			continue
-
-		if sh.has("fire"):
-			return true
-
-		if top_at(sh, x, z) > y + STEP_UP_M + 0.01 and float(sh["foot"]) < y + HEAD_M:
+		if outside(sh, x, z) <= BODY_M and not _passes(sh, goal, town) and _tall_at(sh, x, z, y):
 			return true
 
 	return false
 
 
-# True when the straight stride from (x0, z0) to (x1, z1) passes through a solid shape (a long stride cannot jump a thin wall).
-# One segment test a shape; a shape with a flat top decides at once, a ramp, dome or heap (its top changes along the way) is read every SEG_M.
+static func _passes(sh: Dictionary, goal: Vector3, town: bool) -> bool:
+	if town and sh.has("town_door"):
+		return true
+
+	return goal != Vector3.INF and not sh.has("wall") and outside(sh, goal.x, goal.z) <= BODY_M
+
+
+static func _tall_at(sh: Dictionary, x: float, z: float, y: float) -> bool:
+	if float(sh["foot"]) >= y + HEAD_M:
+		return false   # overhead
+
+	return sh.has("fire") or top_at(sh, x, z) > y + STEP_UP_M + 0.01
+
+
+# True when the stride from (x0, z0) to (x1, z1) is refused by a shape: it comes within BODY_M of a shape too high to step onto (a long stride
+# cannot jump a thin wall). One segment test a shape; a ramp, dome or heap (its top changes along the way) is read every SEG_M. A walker already
+# within BODY_M of a shape (it arrived at a chair, a wall went up beside it) may still step along it or away from it, never nearer or into it
+# (review #3203: it froze there).
 func crosses(shapes: Array, x0: float, z0: float, x1: float, z1: float, y: float, goal: Vector3 = Vector3.INF, town: bool = false) -> bool:
 	var n: int = maxi(1, ceili(Vector2(x1 - x0, z1 - z0).length() / SEG_M))
 
 	for sh in shapes:
-		if (town and sh.has("town_door")) or not meets(sh, x0, z0, x1, z1, BODY_M):
+		if not meets(sh, x0, z0, x1, z1, BODY_M) or _passes(sh, goal, town) or float(sh["foot"]) >= y + HEAD_M:
 			continue
 
-		if goal != Vector3.INF and outside(sh, goal.x, goal.z) <= BODY_M:
+		var tall: bool = sh.has("fire") or (int(sh["top_kind"]) == Top.FLAT and float(sh["top"]) > y + STEP_UP_M + 0.01)
+
+		if not tall and int(sh["top_kind"]) != Top.FLAT:
+			for i in range(0, n + 1):
+				var t: float = float(i) / float(n)
+				var px: float = lerpf(x0, x1, t)
+				var pz: float = lerpf(z0, z1, t)
+
+				if outside(sh, px, pz) <= BODY_M and top_at(sh, px, pz) > y + STEP_UP_M + 0.01:
+					tall = true
+					break
+
+		if not tall:
 			continue
 
-		if float(sh["foot"]) >= y + HEAD_M:
-			continue   # overhead
+		var near0: float = outside(sh, x0, z0)
 
-		if sh.has("fire") or (int(sh["top_kind"]) == Top.FLAT and float(sh["top"]) > y + STEP_UP_M + 0.01):
-			return true
+		if near0 <= BODY_M and outside(sh, x1, z1) >= near0 - 0.001 and not meets(sh, x0, z0, x1, z1, 0.0):
+			continue   # already this near: along or away
 
-		if int(sh["top_kind"]) == Top.FLAT:
-			continue
-
-		for i in range(1, n + 1):
-			var t: float = float(i) / float(n)
-			var px: float = lerpf(x0, x1, t)
-			var pz: float = lerpf(z0, z1, t)
-
-			if outside(sh, px, pz) <= BODY_M and top_at(sh, px, pz) > y + STEP_UP_M + 0.01:
-				return true
+		return true
 
 	return false
 
@@ -424,7 +445,7 @@ func _sub_step(shapes: Array, at: Vector3, target: Vector3, reach: float, goal: 
 		var nx: float = at.x + cos(angle) * reach
 		var nz: float = at.z + sin(angle) * reach
 
-		if solid(shapes, nx, nz, at.y, goal, town) or crosses(shapes, at.x, at.z, nx, nz, at.y, goal, town):
+		if (deep_water.is_valid() and bool(deep_water.call(nx, nz))) or crosses(shapes, at.x, at.z, nx, nz, at.y, goal, town):
 			continue
 
 		var ny: float = stand_y(shapes, nx, nz, at.y)
@@ -487,7 +508,7 @@ func way(from: Vector3, to: Vector3, goal: Vector3 = Vector3.INF, town: bool = f
 	grid.offset = lo + Vector2(CELL_M, CELL_M) * 0.5
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
-	_mark_shapes(grid, size, lo, shapes, from.y, goal, town)
+	_mark_shapes(grid, size, lo, shapes, from.y, ground.is_valid() and absf(from.y - float(ground.call(from.x, from.z))) < 0.05, goal, town)
 	_mark_water(grid, size, lo)
 	var a: Vector2i = _open_near(grid, size, lo, Vector2(from.x, from.z))
 	var b: Vector2i = _open_near(grid, size, lo, Vector2(end.x, end.z))
@@ -527,13 +548,12 @@ func _water_on_line(from: Vector3, to: Vector3) -> bool:
 
 
 # Closes the cells a solid shape covers (grown by BODY_M), only within each shape's own box: no read per cell of every shape.
-func _mark_shapes(grid: AStarGrid2D, size: Vector2i, lo: Vector2, shapes: Array, y: float, goal: Vector3, town: bool) -> void:
+func _mark_shapes(grid: AStarGrid2D, size: Vector2i, lo: Vector2, shapes: Array, from_y: float, bare: bool, goal: Vector3, town: bool) -> void:
 	for sh in shapes:
-		if town and sh.has("town_door"):
+		if _passes(sh, goal, town):
 			continue
 
-		if goal != Vector3.INF and outside(sh, goal.x, goal.z) <= BODY_M:
-			continue
+		var y: float = float(ground.call(float(sh["x"]), float(sh["z"]))) if bare else from_y   # on open ground each shape is judged from the ground at its own foot (review #3203: an uphill foundation closed)
 
 		if float(sh["foot"]) >= y + HEAD_M or (not sh.has("fire") and int(sh["top_kind"]) == Top.FLAT and float(sh["top"]) <= y + STEP_UP_M + 0.01):
 			continue   # overhead, or stepped onto all over (a foundation on level ground, a single log)
@@ -547,10 +567,10 @@ func _mark_shapes(grid: AStarGrid2D, size: Vector2i, lo: Vector2, shapes: Array,
 				var cx: float = lo.x + (float(i) + 0.5) * CELL_M
 				var cz: float = lo.y + (float(j) + 0.5) * CELL_M
 
-				if outside(sh, cx, cz) > BODY_M:
-					continue
+				if not meets(sh, cx, cz, cx, cz, BODY_M):
+					continue   # the same square growth as crosses(), so a route never ends in a corner a stride refuses (review #3203)
 
-				if sh.has("fire") or (top_at(sh, cx, cz) > y + STEP_UP_M + 0.01 and float(sh["foot"]) < y + HEAD_M):
+				if sh.has("fire") or top_at(sh, cx, cz) > y + STEP_UP_M + 0.01:
 					grid.set_point_solid(Vector2i(i, j))
 
 

@@ -166,10 +166,20 @@ func _add_tribes(data: Dictionary) -> void:
 			npcs[id]["tribe"] = str(tribe)
 
 
+# Where feet stand at (x, z): with the walk world the dug ground or a floor, foundation or stair top within a step of `from_y` (NAN: of the
+# ground); else ground_height; else `fallback` (tests with no ground).
+func _feet_y(x: float, z: float, fallback: float, from_y: float = NAN) -> float:
+	if walk != null:
+		var base: float = float(walk.ground.call(x, z)) if walk.ground.is_valid() else fallback
+		return walk.stand_y(walk.shapes_near(Vector3(x, 0.0, z)), x, z, base if is_nan(from_y) else from_y)
+
+	return float(ground_height.call(x, z)) if ground_height.is_valid() else fallback
+
+
 # --- Markers: slots so two NPCs never take one chair ---
 
 func _marker_pos(marker: Dictionary) -> Vector3:
-	var y: float = float(ground_height.call(marker["x"], marker["z"])) if ground_height.is_valid() else 0.0
+	var y: float = _feet_y(marker["x"], marker["z"], 0.0)
 	return Vector3(marker["x"], 0.0 if is_nan(y) else y, marker["z"])
 
 
@@ -337,7 +347,7 @@ func _activate(npc: Dictionary, hour: float) -> void:
 
 	if not wagon.is_empty():   # asleep in its wagon (R-NPC-CAMP-WAGONS): it is in, at its door
 		var door: Vector2 = NpcCamp.wagon_door(wagon)
-		npc["pos"] = Vector3(door.x, float(ground_height.call(door.x, door.y)) if ground_height.is_valid() else 0.0, door.y)
+		npc["pos"] = Vector3(door.x, _feet_y(door.x, door.y, 0.0), door.y)
 		npc["state"] = SLEEP
 		npc["inside"] = true
 	elif id != "":
@@ -346,9 +356,11 @@ func _activate(npc: Dictionary, hour: float) -> void:
 		npc["state"] = _state_code(str(pkg.get("state", "stand")))
 	elif not npc["placed"]:
 		var spot: Vector3 = npc["home"] if npc["home"] != Vector3.INF else Vector3.ZERO
-		npc["pos"] = Vector3(spot.x, float(ground_height.call(spot.x, spot.z)) if ground_height.is_valid() else spot.y, spot.z)
+		npc["pos"] = Vector3(spot.x, _feet_y(spot.x, spot.z, spot.y), spot.z)
 
 	npc["placed"] = true
+	npc.erase("way")   # routes are planned again from where it now stands (_way_walk)
+	npc.erase("way_goal")
 	npc.erase("chore")   # a tribe member woken by a player comes in at its own spot and starts its round afresh
 	npc.erase("fleeing")
 	npc.erase("flee_by")
@@ -526,7 +538,7 @@ func _step_busy(npc: Dictionary, marker_id: String, pkg: Dictionary, dt: float) 
 
 	if r["arrived"]:
 		var kind: String = str(task["kind"])
-		npc["pos"] = _marker_pos(marker) if kind == "post" else (Vector3(task["pos"].x, float(ground_height.call(task["pos"].x, task["pos"].z)), task["pos"].z) if kind == "seat" and ground_height.is_valid() else r["pos"])   # right on its fixed chair
+		npc["pos"] = _marker_pos(marker) if kind == "post" else (Vector3(task["pos"].x, _feet_y(task["pos"].x, task["pos"].z, r["pos"].y), task["pos"].z) if kind == "seat" else r["pos"])   # right on its fixed chair
 		npc["heading"] = deg_to_rad(marker["yaw"]) if kind == "post" else float(task["heading"])
 		npc["state"] = _state_code(str(pkg.get("state", "stand"))) if kind == "post" else (SIT if kind == "seat" else (WORK if kind == "task" else STAND))   # "stand": warming at the fire, stretching, watching the birds
 		npc["stuck"] = 0
@@ -926,7 +938,7 @@ func _step_chore(npc: Dictionary, plan: Dictionary, dt: float) -> void:
 		npc["pos"].y = float(plan["floor_y"])
 	elif npc.has("floor_y"):
 		npc.erase("floor_y")
-		npc["pos"].y = float(ground_height.call(npc["pos"].x, npc["pos"].z))   # out of the door: back on the ground (gate review #2799: a 0.6 m drop was refused, he stood stuck)
+		npc["pos"].y = _feet_y(npc["pos"].x, npc["pos"].z, npc["pos"].y, npc["pos"].y)   # out of the door: back on the ground (gate review #2799: a 0.6 m drop was refused, he stood stuck)
 
 	if npc["away"]:
 		npc["speed"] = 0.0
@@ -961,7 +973,7 @@ func _chore_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
 
 	npc.erase("round")
 	var detour: Vector3 = npc.get("detour", Vector3.INF)
-	var r: Dictionary = _move(npc, detour if detour != Vector3.INF else goal, top, dt, Vector3.INF)
+	var r: Dictionary = _move(npc, detour if detour != Vector3.INF else goal, top, dt, Vector3.INF, goal)   # the real goal: a side point or a coarse cell inside a building opens no wall
 	var d: float = Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).length()
 
 	if d < 0.5:
@@ -1098,7 +1110,7 @@ func _walk_note(npc: Dictionary, goal: Vector3, why: String) -> void:
 func _round_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
 	var way: Array = npc["round"]
 	var at: Vector3 = way[0]
-	var r: Dictionary = _move(npc, at, top, dt, Vector3.INF)
+	var r: Dictionary = _move(npc, at, top, dt, Vector3.INF, goal)
 
 	var to_at: float = Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length()
 

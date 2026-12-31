@@ -12,6 +12,32 @@ const G := 10.0   # the flat ground's height
 var failures: int = 0
 
 
+# The parts of ServerItems the walk world reads, over a hand-made record list (H2: the shape builder runs on real structures.json rows).
+class FakeItems extends RefCounted:
+	const GOLDEN_ANGLE := 2.399963
+	var _items: Dictionary = {}
+	var _structures: Dictionary = {}
+	var _carts = null
+
+	func _ids_near(_at: Vector3, _r: float) -> Array:
+		return _items.keys()
+
+	static func town_key(key: String) -> bool:
+		return key.begins_with("town_") or key.begins_with("town:")
+
+	func _loose_log(it: Dictionary) -> bool:
+		return bool(it.get("log", false))
+
+	func _log_r(it: Dictionary) -> float:
+		return 0.25 * float(it.get("girth", 1.0))
+
+	func _cone_radius_of(_number: int, _count: int) -> float:
+		return 0.0
+
+	func _rock_top_share(_r: float) -> float:
+		return 0.7
+
+
 func check(ok: bool, what: String) -> void:
 	if not ok:
 		failures += 1
@@ -25,8 +51,17 @@ func world(shapes: Array) -> RefCounted:
 	return w
 
 
-# Walks `w` from `from` to `to` by its routes, as server_npcs._way_walk does; returns [end position, steps inside a solid shape].
-func walk_route(w, from: Vector3, to: Vector3, town: bool = false, seconds: float = 120.0, dt: float = 0.1) -> Array:
+# Steps whose body (BODY_M) overlaps one of `shapes` (the test's own, not the module's reads, so a broken rule cannot hide itself).
+static func overlaps(shapes: Array, pos: Vector3) -> bool:
+	for sh in shapes:
+		if WalkWorld.outside(sh, pos.x, pos.z) < WalkWorld.BODY_M - 0.01:
+			return true
+
+	return false
+
+
+# Walks `w` from `from` to `to` by its routes, as server_npcs._way_walk does; returns [end position, steps overlapping `solid` shapes].
+func walk_route(w, from: Vector3, to: Vector3, town: bool = false, seconds: float = 120.0, dt: float = 0.1, solid: Array = []) -> Array:
 	var pos: Vector3 = from
 	var heading: float = 0.0
 	var inside: int = 0
@@ -51,7 +86,7 @@ func walk_route(w, from: Vector3, to: Vector3, town: bool = false, seconds: floa
 		if r["arrived"] or Vector2((route[0] as Vector3).x - pos.x, (route[0] as Vector3).z - pos.z).length() < 0.6:
 			route.pop_front()
 
-		if w._shape_solid(w.shapes_near(pos), pos.x, pos.z, pos.y, to, town):
+		if overlaps(solid, pos):
 			inside += 1
 
 		t += dt
@@ -83,7 +118,7 @@ func _init() -> void:
 
 	var stride: Dictionary = w.step(Vector3(4.0, G, 0.0), Vector3(10.0, G, 0.0), 1.1, 2.0, 0.4, 0.0)
 	check(stride["pos"].x < 5.0, "a 2.2 m stride at 0.5 Hz does not jump the wall (%s)" % str(stride["pos"]))
-	var done: Array = walk_route(w, Vector3(0.0, G, 0.0), Vector3(10.0, G, 0.0))
+	var done: Array = walk_route(w, Vector3(0.0, G, 0.0), Vector3(10.0, G, 0.0), false, 120.0, 0.1, [wall])
 	check(Vector2(done[0].x - 10.0, done[0].z).length() < 0.6 and int(done[1]) == 0, "a route goes round the wall to the goal, never inside (%s, %d steps inside)" % [str(done[0]), int(done[1])])
 
 	# A wall with a 1.2 m gap: the route goes through the gap, not round the far end.
@@ -96,8 +131,13 @@ func _init() -> void:
 	for p in way:
 		far = maxf(far, absf((p as Vector3).z))
 
-	check(not way.is_empty() and far < 3.5, "the route takes the 1.2 m gap (widest |z| %.1f, %d points)" % [far, way.size()])
-	done = walk_route(gap, Vector3(0.0, G, 3.0), Vector3(10.0, G, 3.0))
+	var through: bool = false
+
+	for p in way:
+		through = through or (absf((p as Vector3).x - 5.0) < 1.5 and absf((p as Vector3).z) < 0.6)
+
+	check(way.size() >= 2 and through and far < 3.5, "the route takes the 1.2 m gap (a corner by it: %s, widest |z| %.1f, %d points)" % [str(through), far, way.size()])
+	done = walk_route(gap, Vector3(0.0, G, 3.0), Vector3(10.0, G, 3.0), false, 120.0, 0.1, [left, right])
 	check(Vector2(done[0].x - 10.0, done[0].z - 3.0).length() < 0.6 and int(done[1]) == 0, "and walks it (%s)" % str(done[0]))
 
 	# A foundation 0.3 m high is stepped onto; a foundation side 1.4 m over the ground (on a slope) is a wall.
@@ -154,7 +194,7 @@ func _init() -> void:
 
 	var fire: Dictionary = WalkWorld.circle(3.0, 0.0, WalkWorld.FIRE_R, G - 0.2, G + 0.4)
 	fire["fire"] = true
-	done = walk_route(world([fire]), Vector3(0.0, G, 0.0), Vector3(6.0, G, 0.0))
+	done = walk_route(world([fire]), Vector3(0.0, G, 0.0), Vector3(6.0, G, 0.0), false, 120.0, 0.1, [fire])
 	check(Vector2(done[0].x - 6.0, done[0].z).length() < 0.6 and int(done[1]) == 0, "a walker goes round a camp fire (%s)" % str(done[0]))
 
 	# A trunk blocks, but a walk to the tree itself (a feller) is not blocked by it.
@@ -164,9 +204,38 @@ func _init() -> void:
 	pos = Vector3(0.0, G, 0.0)
 
 	for i in 60:
-		pos = tree.step(pos, Vector3(3.0, G, 0.0), 1.1, 0.1, 2.0, 0.0)["pos"]
+		pos = tree.step(pos, Vector3(3.0, G, 0.0), 1.1, 0.1, 0.5, 0.0, Vector3(3.0, G, 0.0))["pos"]
 
-	check(Vector2(pos.x - 3.0, pos.z).length() <= 2.05, "the feller reaches 2 m of his tree (%s)" % str(pos))
+	check(Vector2(pos.x - 3.0, pos.z).length() < 0.65, "a walk to the tree itself gets nearer than its trunk and a body (%s)" % str(pos))
+	pos = Vector3(0.0, G, 0.0)
+
+	for i in 60:
+		pos = tree.step(pos, Vector3(3.0, G, 0.0), 1.1, 0.1, 0.5, 0.0, Vector3(6.0, G, 0.0))["pos"]
+
+	check(Vector2(pos.x - 3.0, pos.z).length() >= 0.69, "a walk past the tree stops at its trunk (%s)" % str(pos))
+
+	# A wall is never let through for a goal beside it (a stool against the wall), but the stool is.
+	var wall2: Dictionary = WalkWorld.rect(3.0, 0.0, 0.0, 0.15, 3.0, G, G + 3.0)
+	wall2["wall"] = true
+	var stool: Dictionary = WalkWorld.rect(3.4, 0.0, 0.0, 0.2, 0.2, G, G + 0.7)
+	check(not WalkWorld._passes(wall2, Vector3(3.4, G, 0.0), false) and WalkWorld._passes(stool, Vector3(3.4, G, 0.0), false), "a goal by a wall lets the stool through, never the wall")
+
+	# Arrived beside a chair (inside its body margin), a walker can still leave.
+	var chair: Dictionary = WalkWorld.rect(0.0, 0.0, 0.0, 0.25, 0.25, G, G + 1.0)
+	var seat = world([chair])
+	pos = Vector3(0.45, G, 0.0)
+	var left_from: Vector3 = pos
+
+	for i in 30:
+		pos = seat.step(pos, Vector3(5.0, G, 0.0), 1.1, 0.1, 0.4, 0.0)["pos"]
+
+	check(pos.x > left_from.x + 2.0, "a walker beside a chair walks away from it (%s)" % str(pos))
+	pos = Vector3(0.45, G, 0.0)
+
+	for i in 10:
+		pos = seat.step(pos, Vector3(-5.0, G, 0.0), 1.1, 0.1, 0.4, 0.0)["pos"]
+
+	check(WalkWorld.outside(chair, pos.x, pos.z) > 0.0, "but never through it (%s)" % str(pos))
 
 	# A town's shut door: a town walker passes, anyone else goes round.
 	var door: Dictionary = WalkWorld.rect(5.0, 0.0, 0.0, 0.1, 0.6, G, G + 2.2)
@@ -175,6 +244,43 @@ func _init() -> void:
 	check(doors.solid([door], 5.0, 0.0, G) and not doors.solid([door], 5.0, 0.0, G, Vector3.INF, true), "a town door is shut to others, open to a town walker")
 	done = walk_route(doors, Vector3(0.0, G, 0.0), Vector3(10.0, G, 0.0), true)
 	check(Vector2(done[0].x - 10.0, done[0].z).length() < 0.6, "a town walker goes through the town door (%s)" % str(done[0]))
+	var other: Array = doors.way(Vector3(0.0, G, 0.0), Vector3(10.0, G, 0.0))
+	var round_end: float = 0.0
+
+	for p in other:
+		round_end = maxf(round_end, absf((p as Vector3).z))
+
+	check(other.is_empty() or round_end > 15.0, "anyone else is refused the town door (route widest |z| %.1f)" % round_end)
+
+	# The shape builder on real structures.json rows (review #3203): walls, stations and floors are shapes; doorway frames, open gates,
+	# rugs and trenches are not; stairs rise to their local -z; a log run lies along its turn.
+	var file: FileAccess = FileAccess.open("res://data/items/structures.json", FileAccess.READ)
+	var fake: FakeItems = FakeItems.new()
+	fake._structures = (JSON.parse_string(file.get_as_text()) as Dictionary).get("structures", {})
+	var kinds: Array = ["wall_section", "workbench", "wood_foundation", "doorway_section", "thatch_gate_open", "hide_rug", "irrigation_trench", "stairs_wood"]
+
+	for n in kinds.size():
+		fake._items[n + 1] = {"pos": Vector3(float(n) * 20.0, G, 0.0), "count": 1, "struct": {"kind": kinds[n], "yaw": 0.0}}
+
+	fake._items[100] = {"pos": Vector3(200.0, G, 0.0), "count": 15, "number": 1, "log": true, "rot_y": PI * 0.5}
+	var built = world([])
+	built.items = fake
+	var got: Array = built.gather(Vector3(100.0, G, 0.0), 200.0)
+	var at_x: Dictionary = {}
+
+	for sh in got:
+		at_x[int(round(float(sh["x"])))] = sh
+
+	check(at_x.has(0) and bool(at_x[0].get("wall", false)) and at_x.has(20) and at_x.has(40), "a wall, a workbench and a foundation are shapes (%s)" % str(at_x.keys()))
+	check(not at_x.has(60) and not at_x.has(80) and not at_x.has(100) and not at_x.has(120), "a doorway frame, an open gate, a rug and a trench are not (%s)" % str(at_x.keys()))
+	check(at_x.has(140) and int(at_x[140]["top_kind"]) == WalkWorld.Top.RAMP and WalkWorld.top_at(at_x[140], 140.0, -1.9) > WalkWorld.top_at(at_x[140], 140.0, 1.9) + 3.0, "real stairs rise to their local -z")
+	var run: Dictionary = {}
+
+	for sh in got:
+		if float(sh["x"]) > 199.0 and float(sh["x"]) < 210.0:
+			run = sh
+
+	check(not run.is_empty() and float(run["x"]) > 200.5 and absf(float(run["z"])) < 0.01 and float(run["top"]) > G + 1.0, "a 15-log run turned a quarter lies along +x and is too high to step onto (%s)" % str(run))
 
 	# Path time: none left this frame, no route now (null), one next frame.
 	w.path_budget_usec = 0
@@ -199,16 +305,19 @@ func _init() -> void:
 	var goal: Vector3 = Vector3(110.0, G, 100.0)
 	npcs.town_plan = func(_npc): return {"goal": goal, "mps": 1.1}
 	var in_wall: int = 0
+	var was: Vector3 = npcs.npcs["walker"]["pos"]
 
 	for i in 600:
 		npcs.tick(0.1)
 		var at: Vector3 = npcs.npcs["walker"]["pos"]
 
-		if absf(at.x - 105.0) < 0.15 and absf(at.z - 100.0) < 6.0:
-			in_wall += 1
+		if (was.x - 105.0) * (at.x - 105.0) <= 0.0 and was != at and absf(lerpf(was.z, at.z, (105.0 - was.x) / maxf(absf(at.x - was.x), 0.001) * signf(at.x - was.x)) - 100.0) < 6.3:
+			in_wall += 1   # this move crossed the wall's line within its length (a 2.2 m stride hops a 0.3 m wall unseen by a spot check)
+
+		was = at
 
 	var end: Vector3 = npcs.npcs["walker"]["pos"]
-	check(Vector2(end.x - goal.x, end.z - goal.z).length() < 0.6 and in_wall == 0, "the town walker reaches its goal round the wall (%s, %d ticks in the wall, %d routes)" % [str(end), in_wall, npcs.walk.paths_made])
+	check(Vector2(end.x - goal.x, end.z - goal.z).length() < 0.6 and in_wall == 0, "the town walker reaches its goal round the wall (%s, %d moves across the wall, %d routes)" % [str(end), in_wall, npcs.walk.paths_made])
 
 	print("npc walk world: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
