@@ -20,6 +20,15 @@ static func _zc(town) -> Dictionary:
 
 
 # Once a town tick: the centre zones as soon as the centre is set (old saves too), then the log lot once Mountain Rd is planned.
+# Once a town tick (ServerTown): the store place for ServerItems (ownership by place, R5), the zone map, then Tom's job titles (slice 3).
+static func tick(town, t: Dictionary) -> void:
+	if town.items != null and "town_store_at" in town.items and not town.items.town_store_at.is_valid():
+		town.items.town_store_at = func(id: String, pos: Vector3) -> bool: return store_at(id, pos, town)
+
+	catch_up(town, t)
+	preload("res://src/stream/town_titles.gd").tick(town, t)
+
+
 static func catch_up(town, t: Dictionary) -> void:
 	if not bool(_zc(town).get("on", false)) or not t.has("centre"):
 		return
