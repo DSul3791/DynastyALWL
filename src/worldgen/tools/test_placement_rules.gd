@@ -1129,3 +1129,6 @@ func _snap_all_2_checks(cfg: Dictionary) -> void:
 	check(overlap.is_empty() or not Rules._slab_overlaps(cfg, found, overlap[0], float(overlap[1]), near_slab), "a foundation under a piece never overlaps a standing foundation (%s)" % str(overlap))
 	var high_aim: Array = Rules.snap(cfg, "ladder_kit", Vector3(100.3, 12.5, 100.6), 0, lone_wall)
 	check(is_equal_approx(high_aim[0].y, 10.0), "aimed high on a wall's face, the ladder's foot is at the wall's foot (%s)" % str(high_aim))
+	var turned_slab: Array = [{"pos": Vector3(0.0, 10.0, 0.0), "state": int(found["state"]), "yaw": 45.0}]
+	check(Rules._slab_overlaps(cfg, found, Vector3(3.9, 10.0, 0.0), 0.0, turned_slab), "a slab overlapping a turned slab's corner is seen (box test)")
+	check(not Rules._slab_overlaps(cfg, found, Vector3(4.0, 10.0, 0.0), 0.0, [{"pos": Vector3(0.0, 10.0, 0.0), "state": int(found["state"]), "yaw": 0.0}]), "two slabs side to side do not overlap")

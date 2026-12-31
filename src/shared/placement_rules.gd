@@ -424,7 +424,7 @@ static func wall_on_pieces(cfg: Dictionary, def: Dictionary, spot: Vector3, rows
 
 # A foundation under the foot of a piece that stands free (R-BUILD-SNAP-ALL, Dave 30 Dec 2026: "foundations can only attach to the bottom of pieces as
 # long as the foundation also connects properly to the ground"): a wall, railing, pillar or ground ceiling not on a foundation or a ceiling gets a
-# foundation under it, its top at the piece's foot and the piece on one of the foundation's own anchors (wall/railing: an edge; pillar: the middle or a
+# foundation under it, its top at the piece's foot and the piece on one of the foundation's own anchors (wall/railing/fence: an edge; pillar: the middle or a
 # corner; ceiling: a quarter), turned with the piece. Returns [spot, yaw, true] like foundation_neighbor (the height comes from the piece), so the
 # server's ground reach for a foundation beside a foundation (off_ground BASE_REACH_M) holds it to the ground; [] when no such piece is near.
 static func foundation_under(cfg: Dictionary, def: Dictionary, spot: Vector3, rows: Array) -> Array:
@@ -447,7 +447,7 @@ static func foundation_under(cfg: Dictionary, def: Dictionary, spot: Vector3, ro
 		var yaw: int = posmod(int(round(float(row.get("yaw", 0.0)))), 360)
 		var picks: Array = []   # [local x, local z, foundation yaw]
 
-		if (kind == "wall" or kind == RAILING_KIND) and float(base.get("footprint_x", WALL_CELL_M)) <= WALL_CELL_M + 0.05:
+		if (kind == "wall" or kind == RAILING_KIND or kind == FENCE_KIND) and float(base.get("footprint_x", WALL_CELL_M)) <= WALL_CELL_M + 0.05:   # a fence stands on a foundation's edge too (snap, Dave 19 Dec 2026)
 			for a in def["anchors"].get("wall", []):
 				picks.append([float(a[0]), float(a[1]), posmod(yaw - int(a[2]), 360)])
 		elif kind == PILLAR_KIND:
@@ -488,7 +488,13 @@ static func _slab_overlaps(cfg: Dictionary, def: Dictionary, at: Vector3, yaw: f
 		if not bool(odef.get("foundation", false)):
 			continue
 
-		for p in points:
+		if not is_triangle(def) and not is_triangle(odef):   # two squares: their boxes, at any turn
+			if _boxes_meet(_box(def, Vector3(at.x, float(other["pos"].y), at.z), yaw), _box(odef, other["pos"], float(other.get("yaw", 0.0)))):
+				return true
+
+			continue
+
+		for p in points:   # a triangle: sample points
 			var w: Vector2 = world_of(probe, p)
 
 			if covers(odef, local_of(other, Vector3(w.x, at.y, w.y)), -SIDE_MATCH_M):
@@ -2427,7 +2433,7 @@ static func _covered_at(cfg: Dictionary, at: Vector3, rows: Array, foundations: 
 # Joins a piece to the pieces already standing (rows with "yaw", in degrees): a wall continues a wall end to end or turns the corner
 # at its end, and also stands on the edge of a floor; a floor sits edge to edge against its own kind; a fence section or gate
 # leaves either end of a standing section straight on or turned 45 or 90 degrees, sharing that end's post (buildables plan, batch B2). A
-# fence stands on the ground (its height is the cursor's, the server's ground), never on a foundation, and never doubles a section. Returns [spot, yaw] of the
+# fence here stands on the ground (its height is the cursor's, the server's ground; on a foundation's edge, snap() places it), and never doubles a section. Returns [spot, yaw] of the
 # candidate within JOIN_REACH_M of the cursor, or [] when none is near.
 const JOIN_REACH_M := 1.5
 
