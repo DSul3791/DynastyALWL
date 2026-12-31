@@ -434,12 +434,13 @@ static func foundation_under(cfg: Dictionary, def: Dictionary, spot: Vector3, ro
 	var top_m: float = anchor_top(def)
 	var best: Array = []
 	var best_d: float = NEIGHBOR_REACH_M
+	var near: Array = rows.filter(func(r): return Vector2(spot.x - float(r["pos"].x), spot.z - float(r["pos"].z)).length() < SNAP_ALL_LOOK_M + 4.0)   # read once (the ghost asks every frame)
 
-	for row in rows:
+	for row in near:
 		var pos: Vector3 = row["pos"]
 
-		if Vector2(spot.x - pos.x, spot.z - pos.z).length() > SNAP_ALL_LOOK_M:
-			continue
+		if Vector2(spot.x - pos.x, spot.z - pos.z).length() > SNAP_ALL_LOOK_M or absf(pos.y - top_m - spot.y) > BASE_REACH_M:
+			continue   # far, or its foot far above or below the aimed ground (an upper storey's ceiling never takes a ground aim)
 
 		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
 		var kind: String = str(base.get("piece_kind", ""))
@@ -456,7 +457,7 @@ static func foundation_under(cfg: Dictionary, def: Dictionary, spot: Vector3, ro
 			for a in def["anchors"].get("floor", []):
 				picks.append([float(a[0]), float(a[1]), yaw])
 
-		if picks.is_empty() or _stands_on_base(cfg, row, rows):
+		if picks.is_empty() or _stands_on_base(cfg, row, near):
 			continue
 
 		for pk in picks:
@@ -465,11 +466,38 @@ static func foundation_under(cfg: Dictionary, def: Dictionary, spot: Vector3, ro
 			var at: Vector3 = Vector3(pos.x - off.x, snappedf(pos.y - top_m, 0.001), pos.z - off.y)
 			var d: float = Vector2(spot.x - at.x, spot.z - at.z).length()
 
-			if d < best_d and not _covered_at(cfg, at, rows, true):
+			if d < best_d and not _slab_overlaps(cfg, def, at, float(pk[2]), near):
 				best_d = d
 				best = [at, int(pk[2]), true]
 
 	return best
+
+
+# Whether a foundation `def` at `at`, turned `yaw` degrees, would overlap a standing foundation (sides and corners touching are fine).
+static func _slab_overlaps(cfg: Dictionary, def: Dictionary, at: Vector3, yaw: float, rows: Array) -> bool:
+	var probe: Dictionary = {"pos": at, "yaw": yaw}
+	var points: Array = [Vector2.ZERO]
+
+	for c in corners_of(def):
+		points.append((c as Vector2) * 0.95)
+		points.append((c as Vector2) * 0.5)
+
+	for other in rows:
+		var odef: Dictionary = structure_of_state(cfg, int(other["state"]))
+
+		if not bool(odef.get("foundation", false)):
+			continue
+
+		for p in points:
+			var w: Vector2 = world_of(probe, p)
+
+			if covers(odef, local_of(other, Vector3(w.x, at.y, w.y)), -SIDE_MATCH_M):
+				return true
+
+		if covers(def, local_of(probe, other["pos"]), -SIDE_MATCH_M):
+			return true
+
+	return false
 
 
 # Whether a piece's foot rests on a foundation's or a ceiling's top (on its footprint or edge), or on a wall's, beam's or pillar's top.
@@ -544,7 +572,7 @@ static func ladder_spot(cfg: Dictionary, spot: Vector3, rows: Array) -> Array:
 
 			if d < best_d and (Vector2(spot.x, spot.z) - (ln[0] as Vector2)).dot(ln[3]) > -0.05:   # the cursor on this side of the face or past the edge
 				best_d = d
-				best = [Vector3(flat.x, spot.y, flat.y), int(ln[4])]
+				best = [Vector3(flat.x, pos.y if kind == "wall" else spot.y, flat.y), int(ln[4])]   # against a wall: its foot at the wall's foot
 
 	return best
 
