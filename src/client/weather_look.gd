@@ -288,6 +288,7 @@ var rainbow: float = 0.0                # 0 .. 1 the bow's strength now, eased (
 var _rain_memory: float = 0.0           # the recent rain, falling off over RAINBOW_HOLD_S
 var _rainbow_sent: float = -1.0
 var _sky_sent: Vector3 = Vector3(-1.0, -1.0, -1.0)   # coverage, gloom and flash last sent to the sky shader
+var _clock_sent: float = -1.0                         # the sky's clock_offset last sent (SkyClouds.cloud_clock_offset)
 var _sky_hour_said: bool = false      # the game hour of the first sky step is printed once (lag logs: the sky's cost depends on the hour)
 var cloud_cover: float = 0.0
 var clear_day: bool = false             # Esc > Admin "Day, sunny, no fog" (Dave 2026-10-23): noon light, clear sky, no fog, for testing and viewing; the clock and the world weather go on
@@ -931,6 +932,14 @@ func _process_body(delta: float) -> void:
 		if absf(rainbow - _rainbow_sent) > 0.004:
 			_rainbow_sent = rainbow
 			sky_material.set_shader_parameter("rainbow", rainbow)
+
+		# Every player's clouds on the shared game clock (WORLD_LOOKS_PLAN.md S3); sent only when the game clock is corrected by more than a second.
+		var clock_offset: float = SkyClouds.cloud_clock_offset(_client.game_clock.hour(), Time.get_ticks_msec())
+		var clock_moved: float = absf(clock_offset - _clock_sent)
+
+		if SimTime.speed() == 1.0 and (_clock_sent < 0.0 or minf(clock_moved, 3600.0 - clock_moved) > 1.0):   # a sped-up test clock would resend every frame
+			_clock_sent = clock_offset
+			sky_material.set_shader_parameter("clock_offset", clock_offset)
 
 		# Sent only when they change (23 Nov 2026): a changed sky parameter may redraw the sky's lighting cubemap (sky_clouds.gd make_sky).
 		var coverage: float = lerpf(0.62, 0.30, cloud_cover)
