@@ -609,12 +609,14 @@ def blueprint_reach():
     held = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
     check("R-BUILD-BLUEPRINT-REACH", "static func place_reach_of(" in rules and "PlacementRules.place_reach_of(not blueprint.is_empty(), from_plan" in server, "placing a blueprint uses the blueprint reach, not the hand reach")
     check("R-BUILD-BLUEPRINT-REACH", "BLUEPRINT_REACH_M if _blueprinting()" in held, "the ghost aims as far as a blueprint may go")
+    check("R-BUILD-BLUEPRINT-REACH", "_site_reach_m(" in server and "the hammer cannot put materials in from 25 m" in (ROOT / "src/worldgen/tools/test_blueprint_kinds.gd").read_text(encoding="utf-8"), "materials go in only by a hammer hit within the hand reach (test_blueprint_kinds)")
 
 
 def snap_all():
     """R-BUILD-SNAP-ALL (slice 1): ceilings and walls snap on pieces with no foundation; a wall end snaps to a pillar."""
     rules = (ROOT / "src/shared/placement_rules.gd").read_text(encoding="utf-8")
     check("R-BUILD-SNAP-ALL", "static func ceiling_on_pieces(" in rules and "static func wall_on_pieces(" in rules and 'piece_kind == "wall" and other == PILLAR_KIND' in rules, "ceilings and walls snap on other pieces, a wall end to a pillar (slice 1)")
+    check("R-BUILD-SNAP-ALL", 'ceiling_on_pieces(cfg, def, spot, rows, gables) if piece_kind == "floor" else wall_on_pieces(cfg, def, spot, rows, gables)' in rules, "snap() offers the slice 1 joins")
 
 
 def tier_materials():
