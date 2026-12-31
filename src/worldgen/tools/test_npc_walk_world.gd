@@ -236,6 +236,12 @@ func _init() -> void:
 		pos = seat.step(pos, Vector3(-5.0, G, 0.0), 1.1, 0.1, 0.4, 0.0)["pos"]
 
 	check(WalkWorld.outside(chair, pos.x, pos.z) > 0.0, "but never through it (%s)" % str(pos))
+	pos = Vector3(0.45, G, 0.5)   # off the chair's corner: inside the square growth, outside the rounded body (review 3 #3203)
+
+	for i in 30:
+		pos = seat.step(pos, Vector3(5.0, G, 5.0), 1.1, 0.1, 0.4, 0.0)["pos"]
+
+	check(pos.x > 2.0 and pos.z > 2.0, "a walker off a chair's corner walks away (%s)" % str(pos))
 
 	# A pile grew round a walker (or it walked to the pile's spot): it walks out, never deeper (review 2 #3203).
 	var heap_box: Dictionary = WalkWorld.rect(0.0, 0.0, 0.0, 1.5, 0.6, G, G + 1.2)

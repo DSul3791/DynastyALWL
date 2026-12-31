@@ -397,7 +397,7 @@ func crosses(shapes: Array, x0: float, z0: float, x1: float, z1: float, y_from: 
 			if Vector2(x1, z1).distance_to(mid) >= Vector2(x0, z0).distance_to(mid) - 0.001:
 				continue   # inside: walking out
 
-		elif near0 <= BODY_M and outside(sh, x1, z1) >= near0 - 0.001 and not meets(sh, x0, z0, x1, z1, 0.0):
+		elif meets(sh, x0, z0, x0, z0, BODY_M) and outside(sh, x1, z1) >= near0 - 0.001 and not meets(sh, x0, z0, x1, z1, 0.0):
 			continue   # already this near: along or away
 
 		return true
