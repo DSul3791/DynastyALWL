@@ -2727,6 +2727,7 @@ static func support_top(cfg: Dictionary, spot: Vector3, rows: Array, floors: boo
 const FLOOR_GRID_M := 0.5
 const FREE_NEVER := [WALL_TOP_KIND, ROOF_PANEL_KIND, ROOF_HIP_KIND, ROOF_GABLE_KIND, ROOF_TRI_KIND]   # piece_kinds that always snap in free placement (snap)
 const FREE_PLACE_FLAG := 65536   # added to an ACT_PLACE / ACT_PLACE_BLUEPRINT b (lift steps) when the client places with snap off (R-BUILD-SNAP-TOGGLE)
+const PLAN_FIRST_FLAG := 262144  # added with PLAN_PLACE_FLAG on the first piece of a plan the client sets down: the server starts a new plan batch (server_items._plan_batch_of; "Remove blueprints" takes one plan only, Dave 31 Dec 2026)
 const PLAN_PLACE_FLAG := 131072  # added to an ACT_PLACE_BLUEPRINT b for a piece of a saved building plan: the piece may be PLAN_PIECE_REACH_M from the player (R-BUILD-SAVED-PLANS)
 const PLAN_REACH_M := 40.0       # a saved plan's far pieces: a whole building is set down from where the player stands (Dave 17 Dec 2026)
 const BLUEPRINT_REACH_M := 40.0  # a blueprint site (hammer or knife: nothing taken) is set down this far from the player; the hammer filling it keeps its hand reach

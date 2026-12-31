@@ -11,6 +11,7 @@ const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const Rules := preload("res://src/shared/placement_rules.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
+const PipeRules := preload("res://src/shared/pipe_rules.gd")
 
 var failures: int = 0
 var items
@@ -101,24 +102,27 @@ func _init() -> void:
 		items.action(1, Net.ACT_PLACE_BLUEPRINT, int(blueprints["log_foundation"]["number"]), Rules.PLAN_PLACE_FLAG, 0, Vector3(x + 4.0 * k, 10.0, z2))
 		plan_a.append(next if site(next) else -1)
 
-	items._plan_batch.clear()   # the pause between two plans (PLAN_BATCH_GAP_MSEC)
+	var pipe_next: int = items._next_id   # plan A's pipe run (Net.ACT_PLAN_PIPE, as held_item._plan_step packs it): one of its pieces
+	var pose: Dictionary = PipeRules.pose(Vector3(x, 10.5, z2 - 3.0), Vector3(x + 4.0, 10.5, z2 - 3.0))
+	items.action(1, Net.ACT_PLAN_PIPE, int(blueprints["copper_pipe_plan"]["number"]), int(round(float(pose["len"]) * 1000.0)) + 100000 * int(round((float(pose["pitch"]) + 90.0) * 100.0)), int(round(float(pose["yaw"]) * 100.0)) % 36000, pose["pos"])
+	var pipe: int = pipe_next if site(pipe_next) else -1
 
-	for k in 2:
+	for k in 2:   # plan B straight after: its first piece says so (PLAN_FIRST_FLAG), no pause needed
 		var next: int = items._next_id
-		items.action(1, Net.ACT_PLACE_BLUEPRINT, int(blueprints["log_foundation"]["number"]), Rules.PLAN_PLACE_FLAG, 0, Vector3(x + 8.0 + 4.0 * k, 10.0, z2))
+		items.action(1, Net.ACT_PLACE_BLUEPRINT, int(blueprints["log_foundation"]["number"]), Rules.PLAN_PLACE_FLAG + (Rules.PLAN_FIRST_FLAG if k == 0 else 0), 0, Vector3(x + 8.0 + 4.0 * k, 10.0, z2))
 		plan_b.append(next if site(next) else -1)
 
 	var hand: int = place(1, "log_foundation", Vector3(x, 10.0, z2 + 4.0))
-	check(not plan_a.has(-1) and not plan_b.has(-1) and hand > 0, "two plans of two pieces and a hand blueprint set down side by side (%s)" % str(said))
-	check(not plan_a.has(-1) and not plan_b.has(-1) and items._plan_batch_id(items._items[plan_a[0]]) == plan_a[0] and items._plan_batch_id(items._items[plan_a[1]]) == plan_a[0] and items._plan_batch_id(items._items[plan_b[1]]) == plan_b[0], "each plan's pieces carry their own batch")
+	check(not plan_a.has(-1) and not plan_b.has(-1) and hand > 0 and pipe > 0, "two plans of two pieces (one with a pipe run) and a hand blueprint set down side by side (%s)" % str(said))
+	check(not plan_a.has(-1) and not plan_b.has(-1) and items._plan_batch_id(items._items[plan_a[0]]) == plan_a[0] and items._plan_batch_id(items._items[plan_a[1]]) == plan_a[0] and items._plan_batch_id(items._items[plan_b[1]]) == plan_b[0] and pipe > 0 and items._plan_batch_id(items._items[pipe]) == plan_a[0], "each plan's pieces, its pipe too, carry their own batch")
 
-	if not plan_a.has(-1) and not plan_b.has(-1) and hand > 0:
+	if not plan_a.has(-1) and not plan_b.has(-1) and hand > 0 and pipe > 0:
 		said.clear()
 		items.action(1, Net.ACT_CLEAR_SITES, plan_a[1], 0, 0, Vector3.ZERO)
-		check(not items._items.has(plan_a[0]) and not items._items.has(plan_a[1]), "the aimed plan comes down (%s)" % str(said))
+		check(not items._items.has(plan_a[0]) and not items._items.has(plan_a[1]) and not items._items.has(pipe), "the aimed plan comes down, its pipe run too (%s)" % str(said))
 		check(site(plan_b[0]) and site(plan_b[1]), "the plan beside it stays")
 		check(site(hand), "the hand-placed blueprint against it stays")
-		check(said.has("Removed 2 blueprints."), "the notice counts the aimed plan only")
+		check(said.has("Removed 3 blueprints."), "the notice counts the aimed plan only")
 
 	print("test_clear_sites: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)

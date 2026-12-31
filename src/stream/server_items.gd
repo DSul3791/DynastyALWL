@@ -325,7 +325,7 @@ var _structures: Dictionary = {}    # structures.json: kind -> definition
 var _struct_gap_m: float = 2.5
 var _placing_plan: bool = false   # _place is putting down a saved plan's piece: its site is marked "plan" with its batch (_plan_batch_of)
 var _plan_batch: Dictionary = {}   # peer -> [batch id (its first site's item id), last plan piece msec]
-const PLAN_BATCH_GAP_MSEC := 5000  # a plan's pieces come every 150 ms (held_item _plan_step); a longer pause starts a new batch
+const PLAN_BATCH_GAP_MSEC := 20000  # a plan's pieces come every 150 ms (held_item _plan_step) and its first says so (PLAN_FIRST_FLAG); a longer pause also starts a new batch
 var _blueprints: Dictionary = {}    # blueprints.json: number -> row (with its "id"), placed from the hammer instead of a kit item
 var _blueprint_of_kit: Dictionary = {}   # kit item id -> blueprint number (a piece takes down into its materials, not a kit)
 var _retired_blueprint_of_kit: Dictionary = {}   # kit item id -> a retired clear_at_load blueprint row: such a piece in a saved world is cleared at load (PLUMBING_DESIGN s10)
@@ -11148,6 +11148,10 @@ func _cave_ground(at: Vector3, surface: float) -> float:
 func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps: int = 0, blueprint: Dictionary = {}) -> void:
 	var number: int = 0
 	var kit_id: String = ""
+	if lift_steps >= PlacementRules.PLAN_FIRST_FLAG:   # the first piece of a plan: a new plan batch
+		lift_steps -= PlacementRules.PLAN_FIRST_FLAG
+		_plan_batch.erase(peer)
+
 	var from_plan: bool = lift_steps >= PlacementRules.PLAN_PLACE_FLAG and not blueprint.is_empty()   # a piece of a saved building plan (R-BUILD-SAVED-PLANS): a site from up to PLAN_PIECE_REACH_M
 
 	if lift_steps >= PlacementRules.PLAN_PLACE_FLAG:
@@ -22778,6 +22782,7 @@ func _plan_pipe(peer: int, inv, bp: int, code: int, yaw_cd: int, at: Vector3) ->
 		struct["paid"] = 0
 
 	var id: int = _next_id
+	struct["site"]["plan"] = _plan_batch_of(peer, id)   # a plan's pipe or tap is one of its pieces ("Remove blueprints" takes it with them)
 	_next_id += 1
 	_items[id] = {"number": table.number_of(str(def.get("item", kind))), "count": 1, "pos": at, "left": 1.0e9, "struct": struct}
 
