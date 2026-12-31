@@ -394,8 +394,8 @@ func crosses(shapes: Array, x0: float, z0: float, x1: float, z1: float, y_from: 
 					tall = true
 					break
 
-				if off <= 0.0:
-					feet = maxf(feet, tt)
+				if off <= 0.0 and int(sh["top_kind"]) == Top.RAMP:
+					feet = maxf(feet, tt)   # a stair run only: a long line over a boulder or heap stays refused (review S5)
 
 		if not tall:
 			continue

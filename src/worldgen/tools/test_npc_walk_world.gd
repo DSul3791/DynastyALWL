@@ -414,6 +414,23 @@ func _init() -> void:
 	e_end = npcs.npcs["east"]["pos"]
 	check(e_end.distance_to(goals["east"]) < 0.6, "and goes through once the player leaves (%s)" % str(e_end))
 
+	# Two town NPCs meet in the same 1.2 m gap: one gives way (steps aside or back), both get through, never into each other (review S3).
+	npcs.npcs["east"]["pos"] = Vector3(250.0, G, 100.0)
+	npcs.npcs["west"]["pos"] = Vector3(260.0, G, 100.0)
+	goals["east"] = Vector3(260.0, G, 100.0)
+	goals["west"] = Vector3(250.0, G, 100.0)
+	closest = INF
+
+	for i in 900:
+		npcs.tick(0.1)
+		closest = minf(closest, Vector2(npcs.npcs["east"]["pos"].x - npcs.npcs["west"]["pos"].x, npcs.npcs["east"]["pos"].z - npcs.npcs["west"]["pos"].z).length())
+
+	e_end = npcs.npcs["east"]["pos"]
+	w_end = npcs.npcs["west"]["pos"]
+	check(e_end.distance_to(goals["east"]) < 0.6 and w_end.distance_to(goals["west"]) < 0.6, "two walkers in one gap both get through (%s, %s)" % [str(e_end), str(w_end)])
+	check(closest >= 2.0 * WalkWorld.BODY_M - 0.05, "and never walk into each other in the gap (closest %.2f m)" % closest)
+	goals["west"] = npcs.npcs["west"]["pos"]
+
 	# S4: a town NPC opens a town door on its way as a player does, and shuts it behind it.
 	var gate_door: Dictionary = WalkWorld.rect(305.0, 100.0, 0.0, 0.1, 0.6, G, G + 2.2)
 	gate_door["town_door"] = 9
@@ -450,7 +467,7 @@ func _init() -> void:
 	goals["east"] = Vector3(400.0, G + 4.0, 93.0)
 	var climb = func(n: Dictionary) -> Vector3:   # server_town._climb's goals in turn: the stairs' foot, their top, then the room
 		var z: float = float(n["pos"].z)
-		return Vector3(400.0, G, 102.5) if z > 102.6 else (Vector3(400.0, G + 4.0, 97.9) if z > 98.0 else Vector3(400.0, G + 4.0, 93.0))
+		return Vector3(400.0, G, 102.5) if z > 102.95 else (Vector3(400.0, G + 4.0, 97.9) if z > 98.4 else Vector3(400.0, G + 4.0, 93.0))   # each switch over arrive_m from its goal
 	npcs.town_plan = func(n): return {"goal": climb.call(n), "mps": 1.1, "floor_y": G + 4.0 * clampf((102.0 - float(n["pos"].z)) / 4.0, 0.0, 1.0)} if n["id"] == "east" else {"goal": goals[n["id"]], "mps": 1.1}
 	var had_script: bool = false
 

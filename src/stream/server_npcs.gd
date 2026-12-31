@@ -324,6 +324,9 @@ func tick(delta: float) -> void:
 		npc["acc"] = 0.0
 		_step(npc, hour, dt)
 
+		if npc.has("doors"):
+			_town_doors(npc)   # a door it opened shuts behind it even when it stopped near it (review S4)
+
 
 # Where a dormant NPC counts as standing: the marker of its package now, else its home or the first marker.
 func _anchor(npc: Dictionary) -> Vector3:
@@ -1259,12 +1262,18 @@ func _walk_step(npc: Dictionary, target: Vector3, speed: float, dt: float, arriv
 
 	if npc.has("aside_until"):   # giving way: stand 1.5 m to the right of its line for a moment, then walk on
 		if _t < float(npc["aside_until"]):
-			var side: Dictionary = walk.step(npc["pos"], npc["aside_to"], speed, dt, 0.2, npc["heading"], npc["aside_to"], town, _people_near(npc, npc["aside_to"]))
+			var side: Dictionary = walk.step(npc["pos"], npc["aside_to"], speed, dt, 0.2, npc["heading"], Vector3.INF, town, _people_near(npc, Vector3.INF))
+
+			if not bool(side["moved"]) and npc.has("aside_back") and Vector2(npc["aside_to"].x - npc["pos"].x, npc["aside_to"].z - npc["pos"].z).length() > 0.3:
+				npc["aside_to"] = npc["aside_back"]   # no room to its right (a wall, a doorway): it steps back the way it came
+				npc.erase("aside_back")
+
 			side["arrived"] = false
 			return side
 
 		npc.erase("aside_until")
 		npc.erase("aside_to")
+		npc.erase("aside_back")
 
 	var people: Array = _people_near(npc, goal)
 
@@ -1296,7 +1305,7 @@ func _town_doors(npc: Dictionary) -> void:
 				mine[int(sh["town_door"])] = Vector2(float(sh["x"]), float(sh["z"]))   # only a door it found shut: one a player left open stays open
 
 	for id in mine.keys():
-		if Vector2(at.x, at.z).distance_to(mine[id]) >= DOOR_SHUT_M + 0.6:
+		if Vector2(at.x, at.z).distance_to(mine[id]) >= DOOR_SHUT_M + 0.6 and not _body_near(mine[id], 1.0):
 			if int(walk.items.crew_gate(int(id), -1)) == 0:
 				walk.items.crew_gate(int(id), 1)   # shut behind it: it opened this door itself; a door gone answers -1
 			mine.erase(id)
@@ -1305,6 +1314,19 @@ func _town_doors(npc: Dictionary) -> void:
 		npc.erase("doors")
 	else:
 		npc["doors"] = mine
+
+
+# True when a player or awake NPC stands within `m` of `at` (this tick's list): a door is held open for it.
+func _body_near(at: Vector2, m: float) -> bool:
+	var c: Vector2i = Vector2i(floori(at.x / CROWD_CELL_M), floori(at.y / CROWD_CELL_M))
+
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for p in _crowd.get(c + Vector2i(dx, dz), []):
+				if Vector2(float(p[0]) - at.x, float(p[2]) - at.y).length() <= m:
+					return true
+
+	return false
 
 
 # --- People give way (NPC_PATHING_PLAN.md 3.3, S3) ---
@@ -1328,16 +1350,16 @@ func _crowd_build(players: Array) -> void:
 		var n: Dictionary = npcs[id]
 
 		if not n["dormant"] and n["placed"] and not bool(n.get("hidden", false)) and not bool(n.get("away", false)) and not bool(n.get("inside", false)):
-			_crowd_add(n["pos"], str(id))
+			_crowd_add(n["pos"], str(id), n.has("crowd_s") or n.has("aside_until") or int(n.get("state", STAND)) == WALK)
 
 
-func _crowd_add(at: Vector3, id: String) -> void:
+func _crowd_add(at: Vector3, id: String, walking: bool = true) -> void:
 	var cell: Vector2i = Vector2i(floori(at.x / CROWD_CELL_M), floori(at.z / CROWD_CELL_M))
 
 	if not _crowd.has(cell):
 		_crowd[cell] = []
 
-	_crowd[cell].append([at.x, at.y, at.z, id])
+	_crowd[cell].append([at.x, at.y, at.z, id, walking])   # walking: on its way or held (a player counts as walking: it never gives way)
 
 
 # Bodies near this NPC as walk-world circles, minus itself, people on another storey, and the person it walks up to (a seller to a buyer).
@@ -1362,6 +1384,7 @@ func _people_near(npc: Dictionary, goal: Vector3) -> Array:
 
 				var body: Dictionary = NpcWalkWorld.circle(px, pz, NpcWalkWorld.BODY_M, float(p[1]), float(p[1]) + 1.8)
 				body["who"] = str(p[3])
+				body["walking"] = bool(p[4])
 				out.append(body)
 
 	return out
@@ -1386,12 +1409,13 @@ func _crowd_wait(npc: Dictionary, r: Dictionary, people: Array, target: Vector3,
 
 	npc["crowd_s"] = float(npc.get("crowd_s", 0.0)) + dt
 
-	if float(npc["crowd_s"]) < CROWD_WAIT_S or (str(block["who"]) != "" and str(block["who"]) > str(npc.get("id", ""))):
-		return   # wait; the other (a later id) gives way
+	if float(npc["crowd_s"]) < CROWD_WAIT_S or (str(block["who"]) != "" and bool(block["walking"]) and str(block["who"]) > str(npc.get("id", ""))):
+		return   # wait; the other walker (a later id) gives way. One standing, sitting or asleep never does: this one steps aside (review S3)
 
 	var line: Vector2 = Vector2(target.x - at.x, target.z - at.z).normalized()
 	var right: Vector2 = Vector2(-line.y, line.x) * CROWD_ASIDE_M
 	npc["aside_to"] = Vector3(at.x + right.x, at.y, at.z + right.y)
+	npc["aside_back"] = Vector3(at.x - line.x * CROWD_ASIDE_M, at.y, at.z - line.y * CROWD_ASIDE_M)
 	npc["aside_until"] = _t + CROWD_ASIDE_S + CROWD_ASIDE_M / maxf(_walk_mps(npc), 0.5)
 	npc.erase("crowd_s")
 
