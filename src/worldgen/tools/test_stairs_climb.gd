@@ -103,7 +103,10 @@ func _initialize() -> void:
 
 	for i in 120:
 		body.velocity = Vector3(0.0, body.velocity.y - 20.0 * delta, -3.0)
-		StepUp.try(body, Vector3(body.velocity.x, 0.0, body.velocity.z) * delta, step_limit) if body.is_on_floor() else 0.0
+
+		if body.is_on_floor():
+			StepUp.try(body, Vector3(body.velocity.x, 0.0, body.velocity.z) * delta, step_limit)
+
 		body.move_and_slide()
 		best_y = maxf(best_y, body.global_position.y)
 		await physics_frame

@@ -82,11 +82,20 @@ func _init() -> void:
 	var full: Array = Rules.snap(cfg, "log_stairs_2x2", Vector3(400.3, 10.0, 399.4), 0, [{"pos": Vector3(400.0, 14.3, 397.0), "state": ceiling, "yaw": 0.0}])
 	check(not (full[0] as Vector3).is_equal_approx(Vector3(400.0, 10.0, 399.0)), "a ceiling a full storey up is no landing for a 2 m flight (%s)" % str(full))
 
-	# A turned stair: on that landing a second flight, turned a quarter, climbs to the edge of the storey's ceiling 2 m higher.
-	var turned: Array = landing + [{"pos": Vector3(402.0, 14.3, 397.0), "state": ceiling, "yaw": 0.0}]
+	# An L-turned stair (a landing of two ceiling cells): the first flight's top meets cell A; on cell B a second flight, turned a quarter, has its foot at
+	# A's side (the player steps off A onto its first step) and its top on the edge of the storey's ceiling 2 m higher. One cell alone is no landing to turn on:
+	# the second flight would fill it.
+	var turned: Array = [landing[0], {"pos": Vector3(402.0, 12.3, 397.0), "state": ceiling, "yaw": 0.0}, {"pos": Vector3(404.0, 14.3, 397.0), "state": ceiling, "yaw": 0.0}]
 	var top_y: float = 12.3 + Rules.CEILING_TOP_M
-	var second: Array = Rules.snap(cfg, "log_stairs_2x2", Vector3(400.2, top_y, 397.3), 270, turned)
-	check(bool(second[2]) and int(second[1]) == 270 and (second[0] as Vector3).is_equal_approx(Vector3(400.0, top_y, 397.0)), "a second flight on the landing climbs to the upper ceiling's edge (%s)" % str(second))
+	var second: Array = Rules.snap(cfg, "log_stairs_2x2", Vector3(401.8, top_y, 397.3), 270, turned)
+	check(bool(second[2]) and int(second[1]) == 270 and (second[0] as Vector3).is_equal_approx(Vector3(402.0, top_y, 397.0)), "a second flight on landing cell B climbs to the upper ceiling's edge (%s)" % str(second))
+
+	# A landing on Pillar 2 m at its corners (ceiling_on_pillars): the 2 m flight's corners touch the two pillars on its edge; that is no clash.
+	# A pillar whose middle stands inside the flight still is.
+	var pillar: int = int(cfg["structures"]["log_pillar_2m"]["state"])
+	var on_pillars: Array = landing + [{"pos": Vector3(399.0, 10.3, 398.0), "state": pillar, "yaw": 0.0}, {"pos": Vector3(401.0, 10.3, 398.0), "state": pillar, "yaw": 0.0}]
+	check(Rules.blocked(cfg, "log_stairs_2x2", Vector3(400.0, 10.3, 399.0), on_pillars) == "", "a flight up to a landing on corner pillars is free (%s)" % Rules.blocked(cfg, "log_stairs_2x2", Vector3(400.0, 10.3, 399.0), on_pillars))
+	check(Rules.blocked(cfg, "log_stairs_2x2", Vector3(400.0, 10.3, 399.0), [{"pos": Vector3(400.0, 10.3, 399.0), "state": pillar, "yaw": 0.0}]) == "overlap", "a pillar in the middle of the flight still blocks it")
 
 	print("stairs 2x2: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

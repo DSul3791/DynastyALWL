@@ -1613,8 +1613,6 @@ static func _tier_materials() -> void:
 # `width` and `steps` (Stairs 2x2, Dave 31 Dec 2026, design/STAIRS_2X2_PLAN.md): 2 m wide, eight 0.25 m steps, 2 m long and 2 m up; the defaults are the 4 m flight.
 const STAIR_STEPS := 16
 const STAIR_STEP_M := 0.25
-const STAIRS_2X2_STEPS := 8
-const STAIRS_2X2_WIDTH_M := 2.0
 
 static func stairs(width: float = 1.0, steps: int = STAIR_STEPS) -> Node3D:
 	_tier_materials()
@@ -3003,7 +3001,7 @@ static func tier_stairs(kind: String = "stone", width: float = 1.0, steps: int =
 			_solid(root, Vector3(width, top, STAIR_STEP_M), Vector3(0.0, top * 0.5, z))
 
 	if kind == "log":
-		var xs: Array = [-0.38, 0.38] if width <= 1.0 else [-(width * 0.5 - 0.12), 0.0, width * 0.5 - 0.12]   # under the treads; a wide flight gets a middle one too
+		var xs: Array = [-0.38, 0.38] if width <= 1.0 else [-(width * 0.5 - 0.12), width * 0.5 - 0.12]   # under the treads, inside the stairs' width
 		for x in xs:
 			var stringer: MeshInstance3D = MeshInstance3D.new()
 			stringer.mesh = _log_mesh(rise * 1.4142 - 0.3, 0.2, false)
