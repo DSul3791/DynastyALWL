@@ -206,10 +206,27 @@ static func skip(town, t: Dictionary, rec: Dictionary, job: Dictionary) -> bool:
 
 	var duty: String = duty_of(job)
 
+	if duty == "logger" and str(rec["title"]) == "logger" and str(job.get("kind", "")) == "log":
+		return has_work(town, t, "loose")   # felling waits while felled logs lie loose (Dave 30 Dec 2026; Lane A f203b5eb: felling all day d4-d7, 59 hauls open)
+
 	if duty == "" or duty == str(rec["title"]) or crew_seat(town, rec, job):
 		return false   # an early works' or building crew's hands come from any title (the day-2 smithy crew of 2; review 29a1e803 #7)
 
 	return has_work(town, t, str(rec["title"]))
+
+
+# Loose-goods work of the loggers: a road-log haul, a sleigh run, or a hauling vehicle to build. It goes before new felling.
+static func loose_job(job: Dictionary) -> bool:
+	var kind: String = str(job.get("kind", ""))
+	return (kind in ["haul", "cart"] and not bool(job.get("stone_haul", false))) or (kind == "build" and LOGGER_WORKS.has(str(job.get("works", ""))))
+
+
+# The take prio of a loose-goods order with titles on: titles.loose_prio (below the felling's prio); -1 for other orders (BuildOrder.take_prio).
+static func loose_prio(town, job: Dictionary) -> int:
+	if not on(town) or not loose_job(job):
+		return -1
+
+	return mini(int(job.get("prio", 0)), int(_tc(town).get("loose_prio", 40)))
 
 
 # A crew order's seat for this worker: a free seat (BuildOrder.crew_wants), or the seat he holds already (the crew counts him; interdiff
@@ -242,8 +259,14 @@ static func has_work(town, t: Dictionary, title: String) -> bool:
 		for job in t.get("jobs", []):
 			var duty: String = duty_of(job)
 
-			if duty != "" and not work.has(duty) and town._claimable(t, job) and not town._waits_for_roads(t, job):
-				work[duty] = true
+			if duty == "" or (work.has(duty) and (work.has("loose") or not loose_job(job))):
+				continue
+
+			if int(job.get("blocked_day", -1)) < town._day(now) and town._claimable(t, job) and not town._waits_for_roads(t, job):
+				work[duty] = true   # a site with no goods today is no work (Lane A f203b5eb: the builder put a road down for the kiln, then the kiln down, all d1)
+
+				if loose_job(job):
+					work["loose"] = true
 
 		memo = {"at": now, "work": work}
 		_work_memo[str(t["id"])] = memo

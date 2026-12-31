@@ -161,6 +161,11 @@ static func crew_wants(town, job: Dictionary) -> bool:
 
 # The prio a worker picks a free order by: crew_prio for an early works short of its crew, else the order's own.
 static func take_prio(town, job: Dictionary) -> int:
+	var loose: int = preload("res://src/stream/town_titles.gd").loose_prio(town, job)
+
+	if loose >= 0:
+		return loose   # felled logs in before new felling (titles on)
+
 	if not crew_wants(town, job):
 		return int(job.get("prio", 0))
 

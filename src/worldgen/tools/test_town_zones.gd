@@ -5,6 +5,7 @@ extends SceneTree
 #   godot --headless --path . --script res://src/worldgen/tools/test_town_zones.gd
 
 const Zones := preload("res://src/stream/town_zones.gd")
+const Rocks := preload("res://src/stream/town_road_rocks.gd")
 
 var failures: int = 0
 
@@ -216,5 +217,13 @@ func _init() -> void:
 	town.cfg["zones"]["on"] = false
 	Zones.catch_up(town, t5)
 	check(not t5.has("zones"), "switched off: no zone map")
+	# The boulder field at Mountain Rd's end is the miners' work (town_road_rocks.gd; Lane A f203b5eb: 81 hand-hours on the last piece).
+	var ft := FakeTown.new()
+	ft.cfg["quarry"] = {"cluster_m": 16.0}
+	ft.cfg["roads"] = {"rock_m": 2.0}
+	var rt: Dictionary = {"places": {"rock": [100.0, 200.0, 500.0]}}
+	check(Rocks.in_field(ft, rt, {"a": Vector3(90, 0, 200), "b": Vector3(100, 0, 200)}), "a station 5 m from the field's near rock is in the field")
+	check(not Rocks.in_field(ft, rt, {"a": Vector3(60, 0, 200), "b": Vector3(70, 0, 200)}), "a station 35 m out clears its rocks")
+	check(not Rocks.in_field(ft, {}, {"a": Vector3(100, 0, 200), "b": Vector3(100, 0, 200)}), "no boulder field: every station clears its rocks")
 	print("test_town_zones: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
