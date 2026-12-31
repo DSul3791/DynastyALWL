@@ -61,5 +61,9 @@ func _init() -> void:
 	_check(not through["active"] and not walled.climbing(), "never through the wall it stands against")
 	var open_side: Dictionary = walled.step(rows, Vector3(10.0, 5.0, 10.5), facing_it, true, false, false, 0.1, wall_clear)
 	_check(open_side["active"], "from its open side it is taken")
+	var low: Climb = Climb.new()   # a 1 m wall behind the rails (z < 9.9, below y 6): the chest ray passes over it, the knee ray does not
+	var low_clear: Callable = func(from: Vector3, to: Vector3) -> bool: return (from.z >= 9.9) == (to.z >= 9.9) or minf(from.y, to.y) >= 6.0
+	var over_low: Dictionary = low.step(rows, Vector3(10.0, 5.0, 9.5), Vector3(0.0, 0.0, 1.0), true, false, false, 0.1, low_clear)
+	_check(not over_low["active"], "never over a low wall it stands against (the knee ray is blocked)")
 	print("test_ladder_climb: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
