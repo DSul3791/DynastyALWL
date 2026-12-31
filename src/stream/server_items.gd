@@ -11194,15 +11194,21 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 			return
 
 	if _mines.is_mine(str(_structure_of_kit(kit_id).get("kind", ""))):
+		var first_new: int = _next_id
 		_mines.place(peer, at, yaw_deg, lift_steps, blueprint)   # a mine shaft: its own snap and checks; lift_steps carries its tilt (server_mines.PITCH_OFFSET)
+		_mark_plan_sites(peer, first_new, from_plan)
 		return
 
 	if _rafts.is_raft_kind(str(_structure_of_kit(kit_id).get("kind", ""))):
+		var first_new: int = _next_id
 		_rafts.place(peer, at, yaw_deg, str(_structure_of_kit(kit_id)["kind"]), blueprint)   # a raft: set on the water's surface (server_rafts.gd)
+		_mark_plan_sites(peer, first_new, from_plan)
 		return
 
 	if _bridges.is_bridge_kind(str(_structure_of_kit(kit_id).get("kind", ""))):
+		var first_new: int = _next_id
 		_bridges.place(peer, at, yaw_deg, lift_steps, str(_structure_of_kit(kit_id)["kind"]), blueprint)   # a bridge: its ramps worked out from the ground here (server_bridges.gd)
+		_mark_plan_sites(peer, first_new, from_plan)
 		return
 
 	if kit_id != "campfire_kit" and (_structure_of_kit(kit_id).is_empty() or bool(_structure_of_kit(kit_id).get("hand_placed", false))):
@@ -22814,6 +22820,16 @@ func _pipe_site_cost(it: Dictionary) -> Array:
 # was half built"): a site joins only sites of the same plan batch (site "plan", _plan_batch_of); hand-placed sites join only hand-placed ones.
 const CLEAR_LINK_M := 6.0
 const CLEAR_MAX := 400
+
+
+# A plan's mine shaft, raft or bridge is set down by its own module: its new sites (ids from `first_new`) join the plan batch like any piece.
+func _mark_plan_sites(peer: int, first_new: int, from_plan: bool) -> void:
+	if not from_plan:
+		return
+
+	for id in range(first_new, _next_id):
+		if _items.has(id) and _items[id].has("struct") and _items[id]["struct"].has("site"):
+			_items[id]["struct"]["site"]["plan"] = _plan_batch_of(peer, id)
 
 
 # Which plan batch put a site down (_plan_batch_of): 0 hand-placed, 1 a plan piece from an older save, else the batch's first site id.
