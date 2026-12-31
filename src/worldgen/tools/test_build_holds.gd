@@ -273,6 +273,14 @@ func _init() -> void:
 	check(not take_down(hung) and take_down(hung_low), "the column comes down from the bottom: the upper pillar stays while one hangs under it")
 	check(take_down(hung) and take_down(int(hold_ceilings[3])), "the pillar comes down, then the cell")
 
+	# R-BUILD-SNAP-ALL slice 3: a fence on a ceiling's edge rests on that ceiling, so the ceiling stays while the fence stands on it.
+	var deck: int = place("floor_section_kit", Vector3(1700.0, 10.0, 500.0))
+	var deck_y: float = float(items._items[deck]["pos"].y) if deck > 0 else 10.0
+	var rail: int = place("thatch_fence_kit", Vector3(1700.1, deck_y + 0.1, 501.1))
+	check(deck > 0 and rail > 0 and (items._items[rail]["pos"] as Vector3).is_equal_approx(Vector3(1700.0, deck_y + Rules.CEILING_TOP_M, 501.0)), "a fence stands on a lone ceiling's edge (%s)" % str(items._items[rail]["pos"] if rail > 0 else said))
+	check(not take_down(deck) and said.has("Take down what stands on it first."), "the ceiling stays while the fence stands on its edge (%s)" % str(said))
+	check(take_down(rail) and take_down(deck), "the fence comes down, then the ceiling")
+
 	# No daylight through a closed room of any tier.
 	var view = load("res://src/client/inventory_view.gd").new()
 	var x: float = 1100.0

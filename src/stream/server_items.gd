@@ -23009,6 +23009,7 @@ func _holds_up(base: Dictionary, base_id: int) -> bool:
 	var pillars_hang: bool = base_kind in ["floor", "wall", PlacementRules.PILLAR_KIND, PlacementRules.BEAM_KIND]   # a pillar hangs under a ceiling, a wall, a pillar (D12) or a flat beam's end
 	var base_def: Dictionary = _structures.get(str(base["struct"]["kind"]), {})
 	var floor_top: float = float(base["pos"].y) + PlacementRules.anchor_top(base_def) if base_kind == "floor" else NAN   # a ceiling's walking top
+	var base_reach: float = float(base_def.get("footprint_x", 0.0)) * 0.5 + 0.5 if base_kind == PlacementRules.BEAM_KIND else 0.0   # a pillar or a panel on a long beam's end (R-BUILD-SNAP-ALL)
 
 	for id in _items:
 		var other: Dictionary = _items[id]
@@ -23035,7 +23036,7 @@ func _holds_up(base: Dictionary, base_id: int) -> bool:
 		# the pillars lower than it (they hang under it, D12), so the sole holder of a hung pillar cannot be taken down.
 		var hung: bool = (hangs_from and str(odef.get("piece_kind", "")) in ["wall", PlacementRules.ROOF_GABLE_KIND]) or (pillars_hang and str(odef.get("piece_kind", "")) == PlacementRules.PILLAR_KIND)
 
-		if int(id) != base_id and apart <= maxf(PlacementRules.HOLDS_UP_NEAR_M, float(odef.get("footprint_x", 0.0)) * 0.5 + 0.5 if str(odef.get("piece_kind", "")) == PlacementRules.BEAM_KIND else 0.0) and (float(other["pos"].y) > float(base["pos"].y) + 0.05 or hung) and str(odef.get("kit", "")) != "" and not bool(odef.get("foundation", false)) and str(odef.get("piece_kind", "")) != PlacementRules.FENCE_KIND:
+		if int(id) != base_id and apart <= maxf(maxf(PlacementRules.HOLDS_UP_NEAR_M, base_reach), float(odef.get("footprint_x", 0.0)) * 0.5 + 0.5 if str(odef.get("piece_kind", "")) == PlacementRules.BEAM_KIND else 0.0) and (float(other["pos"].y) > float(base["pos"].y) + 0.05 or hung) and str(odef.get("kit", "")) != "" and not bool(odef.get("foundation", false)) and (str(odef.get("piece_kind", "")) != PlacementRules.FENCE_KIND or base_kind == "floor"):   # a fence on a ceiling's edge rests on it (R-BUILD-SNAP-ALL)
 			near.append(row)
 
 	for row in near:
