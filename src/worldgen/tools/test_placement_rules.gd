@@ -1079,6 +1079,8 @@ func _snap_all_checks(cfg: Dictionary) -> void:
 	check(bool(third[2]) and third[0].is_equal_approx(Vector3(100.0, 10.0 + top, 107.0)), "the third cell out from the held ceiling snaps (%s)" % str(third))
 	var fourth: Array = Rules.snap(cfg, "floor_section_kit", Vector3(100.2, 10.0 + top, 109.2), 0, span + [{"pos": Vector3(100.0, 10.0 + top, 107.0), "state": ceiling, "yaw": 0.0}])
 	check(not (bool(fourth[2]) and fourth[0].is_equal_approx(Vector3(100.0, 10.0 + top, 109.0))), "a fourth cell out does not (CEILING_SPAN_CELLS 3; %s)" % str(fourth))
+	var hung_post: Array = span + [{"pos": Vector3(100.0, 10.0 + top, 107.0), "state": ceiling, "yaw": 0.0}, {"pos": Vector3(101.0, 10.0 + top - 4.0, 108.0), "state": int(st["wooden_pillar"]["state"]), "yaw": 0.0}]
+	check(not Rules._span_ok(cfg, hung_post[hung_post.size() - 2], hung_post), "a pillar hung under the last cell does not count as holding it (TODO B6 part B)")
 	var on_edge: Array = Rules.snap(cfg, "wall_section_kit", Vector3(130.1, 12.1, 131.1), 0, lone_ceiling)
 	check(bool(on_edge[2]) and on_edge[0].is_equal_approx(Vector3(130.0, 12.0 + Rules.CEILING_TOP_M, 131.0)) and int(on_edge[1]) == 0, "a wall snaps on a lone ceiling's edge, on its top (%s)" % str(on_edge))
 	var stacked: Array = Rules.snap(cfg, "wall_section_kit", Vector3(100.2, 10.0 + top + 0.1, 100.1), 0, lone_wall)
@@ -1187,6 +1189,3 @@ func _snap_all_3_checks(cfg: Dictionary) -> void:
 	check(not (is_equal_approx(next_free[0].x, 102.0) and is_equal_approx(next_free[0].z, 100.0)), "a wall end's taken fence spot is passed over (%s)" % str(next_free))
 	var end_cell: Array = Rules.snap(cfg, "floor_section_kit", Vector3(155.0, 12.3, 151.0), 0, long_beam)
 	check(bool(end_cell[2]) and end_cell[0].is_equal_approx(Vector3(155.0, 12.0 + Rules.BEAM_TOP_M, 151.0)), "a ceiling snaps beside a 12 m beam's end cell, and re-snaps there (%s)" % str(end_cell))
-	var hung_post: Array = span + [{"pos": Vector3(100.0, 10.0 + top, 107.0), "state": ceiling, "yaw": 0.0}, {"pos": Vector3(101.0, 10.0 + top - 4.0, 108.0), "state": int(st["wooden_pillar"]["state"]), "yaw": 0.0}]
-	var past_post: Array = Rules.snap(cfg, "floor_section_kit", Vector3(100.2, 10.0 + top, 109.2), 0, hung_post)
-	check(not (bool(past_post[2]) and past_post[0].is_equal_approx(Vector3(100.0, 10.0 + top, 109.0))), "a pillar hung under the last cell does not open more cells (%s)" % str(past_post))

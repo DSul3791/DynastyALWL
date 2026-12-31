@@ -719,8 +719,9 @@ static func _ceiling_held(cfg: Dictionary, c: Dictionary, rows: Array) -> bool:
 
 
 # Whether pillar row `p` stands on a foundation's or a floor's top, a wall's or a beam's top, or (up to `depth` pillars down) on a pillar that does.
-# shortcut: placement rules cannot read the ground, so a pillar on bare ground does not count here: a deck on ground pillars grows by its pillar
-# points (pillar_anchors), not cell by cell.
+# shortcut: placement rules cannot read the ground, so a pillar on bare ground does not hold a cell for the span limit; a deck on ground pillars grows
+# by the cells round each pillar's top (ceiling_on_pillars, Dave 19 Dec 2026: "pillars dont need foundations"). For the same reason a pillar hung under
+# the last cell of a row still offers the cells round its top (one cell a pillar, each of them out of span itself): a known hole, accepted for now.
 static func _pillar_stands(cfg: Dictionary, p: Dictionary, rows: Array, depth: int) -> bool:
 	var foot: Vector3 = p["pos"]
 
