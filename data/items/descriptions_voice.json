@@ -63,6 +63,8 @@
 		"carp": "A heavy fish of still ponds. Cook it before you eat it.",
 		"pike": "A long hunting fish of lakes. Cook it before you eat it.",
 		"roast_fish": "Fish cooked over a fire. Filling, and keeps a day or two.",
+		"roast_fish_small": "A little fish cooked over a fire. A light meal.",
+		"roast_fish_large": "A big fish cooked over a fire. Enough to share.",
 		"smoked_fish": "Fish smoked over juniper. Lasts for weeks.",
 		"berry_compote": "Berries stewed sweet. Quick energy.",
 		"nut_paste": "Ground hazelnuts and honey. Keeps well.",

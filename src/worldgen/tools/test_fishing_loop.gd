@@ -327,10 +327,10 @@ func _init() -> void:
 	var uncooked: Array = []
 
 	for id in fish_ids:
-		if str(cooking.get("cooks_into", {}).get(id, "")) != "roast_fish":
+		if not ["roast_fish", "roast_fish_small", "roast_fish_large"].has(str(cooking.get("cooks_into", {}).get(id, ""))):   # food plan N2: by size
 			uncooked.append(id)
 
-	check(uncooked.is_empty(), "4. every fish roasts to roast fish (%s do not)" % str(uncooked))
+	check(uncooked.is_empty(), "4. every fish roasts to a roast fish, small, medium or large (%s do not)" % str(uncooked))
 	check(items.table.shelf_units(n(items, "roast_fish")) > items.table.shelf_units(n(items, "trout")), "4. roast fish keeps longer than raw")
 	check(items.table.shelf_units(n(items, "smoked_fish")) > items.table.shelf_units(n(items, "roast_fish")) and items.table.shelf_units(n(items, "salted_fish")) > items.table.shelf_units(n(items, "roast_fish")), "4. smoked and salted fish keep longer still")
 	var smoked: Dictionary = items.recipes.recipe(112)

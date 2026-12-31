@@ -205,6 +205,8 @@
 		"carp": 12,
 		"pike": 12,
 		"roast_fish": 36,
+		"roast_fish_small": 36,
+		"roast_fish_large": 36,
 		"berry_compote": 96,
 		"nut_paste": 240,
 		"roast_roots": 96,

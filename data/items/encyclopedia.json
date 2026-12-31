@@ -4131,11 +4131,31 @@
 			"kind": "food",
 			"description": "Fish cooked over a fire. Filling, and it keeps 4 to 6 game days in a pack.",
 			"how_to_get": [
-				"Cook Carp or Cod or Eel or Herring or Mackerel or Perch or Pike or Salmon or Smelt or Trout on a lit campfire."
+				"Cook Eel or Mackerel or Perch or Salmon or Trout on a lit campfire."
 			],
 			"used_for": [
 				"Used in Seafood platter"
 			],
+			"obtainable_now": true
+		},
+		"roast_fish_small": {
+			"name": "Small roast fish",
+			"kind": "food",
+			"description": "Small fish (smelt or herring) cooked over a fire. A light meal; it keeps 4 to 6 game days in a pack.",
+			"how_to_get": [
+				"Cook Herring or Smelt on a lit campfire."
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"roast_fish_large": {
+			"name": "Large roast fish",
+			"kind": "food",
+			"description": "A large fish (carp, cod or pike) cooked over a fire. Feeds a lot; it keeps 4 to 6 game days in a pack.",
+			"how_to_get": [
+				"Cook Carp or Cod or Pike on a lit campfire."
+			],
+			"used_for": [],
 			"obtainable_now": true
 		},
 		"coin_copper": {
@@ -4947,7 +4967,7 @@
 			"kind": "food",
 			"description": "Berries simmered with honey and a little water. Quick energy.",
 			"how_to_get": [
-				"Make at the Campfire pot: 100 Berries, 1 Honey, 1 Water. Makes 2."
+				"Make at the Campfire pot: 208 Berries, 2 Honey, 1 Water. Makes 4."
 			],
 			"used_for": [
 				"Used in Dessert platter"
@@ -4969,7 +4989,7 @@
 			"kind": "food",
 			"description": "Roots baked in the embers. Plain and filling.",
 			"how_to_get": [
-				"Make at the Clay hearth: 2 Burdock roots, 2 Wild carrot roots. Makes 2.",
+				"Make at the Clay hearth: 2 Burdock roots, 2 Wild carrot roots. Makes 4.",
 				"Cook Beet or Burdock roots or Carrot or Parsnip or Radish or Turnip or Wild carrot roots on a lit campfire."
 			],
 			"used_for": [
@@ -4984,7 +5004,7 @@
 			"kind": "food",
 			"description": "Leached acorns boiled to a mash. Famine food.",
 			"how_to_get": [
-				"Make at the Campfire pot: 3 Acorns, 1 Water. Makes 2."
+				"Make at the Campfire pot: 80 Acorns, 1 Water. Makes 4."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4994,7 +5014,7 @@
 			"kind": "food",
 			"description": "Apples baked sweet in the oven.",
 			"how_to_get": [
-				"Make at the Oven: 3 Apples, 1 Honey. Makes 2."
+				"Make at the Oven: 5 Apples, 2 Honey. Makes 5."
 			],
 			"used_for": [
 				"Used in Dessert platter"
@@ -5006,8 +5026,8 @@
 			"kind": "food",
 			"description": "Mushrooms and wild garlic grilled on a stick.",
 			"how_to_get": [
-				"Make at the Campfire: 2 Uncooked mushroom skewers. Makes 2.",
-				"Make at the Grill: 4 Uncooked mushroom skewers. Makes 4."
+				"Make at the Campfire: 1 Uncooked mushroom skewers.",
+				"Make at the Grill: 2 Uncooked mushroom skewers. Makes 2."
 			],
 			"used_for": [
 				"Used in Harvest platter"
@@ -5019,7 +5039,7 @@
 			"kind": "food",
 			"description": "A fish roasted with wild herbs.",
 			"how_to_get": [
-				"Make at the Campfire: 1 Fish, 1 Wild herbs."
+				"Make at the Campfire: 1 Fish, 1 Wild herbs. Makes 2."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -5029,7 +5049,7 @@
 			"kind": "food",
 			"description": "Meat roasted with wild garlic and rosemary.",
 			"how_to_get": [
-				"Make at the Campfire: 1 Raw meat, 1 Wild garlic leaves, 1 Rosemary."
+				"Make at the Campfire: 1 Raw meat, 1 Wild garlic leaves, 1 Rosemary. Makes 2."
 			],
 			"used_for": [
 				"Used in Mixed grill platter"
@@ -5041,8 +5061,8 @@
 			"kind": "food",
 			"description": "Flat cakes of chestnut, honey and linseed. Good travelling food.",
 			"how_to_get": [
-				"Make at the Clay hearth: 3 Unbaked chestnut cakes. Makes 3.",
-				"Make at the Griddle: 3 Unbaked chestnut cakes. Makes 3."
+				"Make at the Clay hearth: 2 Unbaked chestnut cakes. Makes 2.",
+				"Make at the Griddle: 2 Unbaked chestnut cakes. Makes 2."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -5072,8 +5092,8 @@
 			"kind": "food",
 			"description": "A thick meat and root stew. Warms you through.",
 			"how_to_get": [
-				"Make at the Campfire pot: 1 Raw meat, 1 Wild carrot roots, 1 Wild garlic leaves. Makes 2.",
-				"Make at the Cooking pot: 3 Raw meat, 3 Wild carrot roots, 3 Wild garlic leaves. Makes 6."
+				"Make at the Campfire pot: 1 Raw meat, 1 Wild carrot roots, 1 Wild garlic leaves. Makes 4.",
+				"Make at the Cooking pot: 3 Raw meat, 3 Wild carrot roots, 3 Wild garlic leaves. Makes 12."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -5083,8 +5103,8 @@
 			"kind": "food",
 			"description": "Greens, roots and mushrooms in one pot.",
 			"how_to_get": [
-				"Make at the Campfire pot: 2 Nettles, 1 Burdock roots, 1 Chanterelles. Makes 2.",
-				"Make at the Cooking pot: 6 Nettles, 3 Burdock roots, 3 Chanterelles. Makes 6."
+				"Make at the Campfire pot: 15 Nettles, 8 Burdock roots, 8 Chanterelles. Makes 4.",
+				"Make at the Cooking pot: 45 Nettles, 24 Burdock roots, 24 Chanterelles. Makes 12."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -5094,8 +5114,8 @@
 			"kind": "food",
 			"description": "Perch, cress and root in a thin broth.",
 			"how_to_get": [
-				"Make at the Campfire pot: 1 Perch, 1 Watercress, 1 Wild carrot roots. Makes 2.",
-				"Make at the Cooking pot: 3 Perch, 3 Watercress, 3 Wild carrot roots. Makes 6."
+				"Make at the Campfire pot: 2 Perch, 2 Watercress, 2 Wild carrot roots. Makes 4.",
+				"Make at the Cooking pot: 6 Perch, 6 Watercress, 6 Wild carrot roots. Makes 12."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -5105,7 +5125,7 @@
 			"kind": "food",
 			"description": "Dense seed and nut loaves. Barely spoils.",
 			"how_to_get": [
-				"Make at the Clay hearth: 3 Unbaked trail bread. Makes 3."
+				"Make at the Clay hearth: 2 Unbaked trail bread. Makes 2."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -5115,8 +5135,8 @@
 			"kind": "food",
 			"description": "A rich pot of flour, roots, herbs and fat. Fills and warms.",
 			"how_to_get": [
-				"Make at the Campfire pot: 1 Flour, 1 Wild carrot roots, 1 Wild herbs, 1 Animal fat. Makes 3.",
-				"Make at the Cooking pot: 3 Flour, 3 Wild carrot roots, 3 Wild herbs, 3 Animal fat. Makes 9."
+				"Make at the Campfire pot: 1 Flour, 1 Wild carrot roots, 1 Wild herbs, 1 Animal fat. Makes 7.",
+				"Make at the Cooking pot: 3 Flour, 3 Wild carrot roots, 3 Wild herbs, 3 Animal fat. Makes 21."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -6284,7 +6304,7 @@
 			"kind": "food",
 			"description": "A sweet loaf baked in the oven. Keeps well.",
 			"how_to_get": [
-				"Make at the Oven: 2 Unbaked honey loaf. Makes 2."
+				"Make at the Oven: 8 Unbaked honey loaf. Makes 8."
 			],
 			"used_for": [
 				"Used in Dessert platter"
@@ -6296,8 +6316,8 @@
 			"kind": "food",
 			"description": "Meat roasted whole in the oven with herbs.",
 			"how_to_get": [
-				"Make at the Oven: 2 Raw meat, 1 Rosemary, 1 Wild garlic leaves. Makes 2.",
-				"Make at the Grill: 2 Raw meat, 1 Rosemary, 1 Wild garlic leaves. Makes 2."
+				"Make at the Oven: 2 Raw meat, 1 Rosemary, 1 Wild garlic leaves. Makes 6.",
+				"Make at the Grill: 2 Raw meat, 1 Rosemary, 1 Wild garlic leaves. Makes 6."
 			],
 			"used_for": [
 				"Used in Roast platter"
@@ -7955,8 +7975,8 @@
 			"description": "An egg boiled hard. Keeps well and fills the belly.",
 			"how_to_get": [
 				"Make at the Campfire pot: 2 Egg, 1 Water. Makes 2.",
-				"Make at the Campfire pot: 3 Pheasant egg, 1 Water. Makes 2.",
-				"Make at the Campfire pot: 3 Grouse egg, 1 Water. Makes 2."
+				"Make at the Campfire pot: 3 Pheasant egg, 1 Water.",
+				"Make at the Campfire pot: 3 Grouse egg, 1 Water."
 			],
 			"used_for": [
 				"Used in Breakfast platter"
@@ -8254,7 +8274,7 @@
 			"kind": "food",
 			"description": "Oats simmered thick in water.",
 			"how_to_get": [
-				"Make at the Campfire pot: 2300 Oats, 1 Water. Makes 2."
+				"Make at the Campfire pot: 8287 Oats, 1 Water. Makes 4."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8264,7 +8284,7 @@
 			"kind": "food",
 			"description": "A thin warm broth of barley and carrot.",
 			"how_to_get": [
-				"Make at the Campfire pot: 2200 Barley, 1 Wild carrot roots, 1 Water. Makes 2."
+				"Make at the Campfire pot: 5682 Barley, 3 Wild carrot roots, 1 Water. Makes 4."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8285,7 +8305,7 @@
 			"kind": "food",
 			"description": "A thick green soup of peas and onion.",
 			"how_to_get": [
-				"Make at the Campfire pot: 2 Peas, 1 Onion, 1 Water. Makes 2."
+				"Make at the Campfire pot: 9 Peas, 5 Onion, 1 Water. Makes 4."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8295,7 +8315,7 @@
 			"kind": "food",
 			"description": "Boiled turnip mashed with fat.",
 			"how_to_get": [
-				"Make at the Campfire pot: 2 Turnip, 1 Animal fat. Makes 2."
+				"Make at the Campfire pot: 2 Turnip, 1 Animal fat. Makes 4."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8305,7 +8325,7 @@
 			"kind": "food",
 			"description": "A potato baked in the embers and split with fat.",
 			"how_to_get": [
-				"Make at the Clay hearth: 2 Potato, 1 Animal fat. Makes 2.",
+				"Make at the Clay hearth: 2 Potato, 1 Animal fat. Makes 9.",
 				"Cook Potato on a lit campfire."
 			],
 			"used_for": [],
@@ -8316,8 +8336,8 @@
 			"kind": "food",
 			"description": "Cabbage, meat and onion stewed together.",
 			"how_to_get": [
-				"Make at the Campfire pot: 1 Cabbage, 1 Raw meat, 1 Onion. Makes 2.",
-				"Make at the Cooking pot: 3 Cabbage, 3 Raw meat, 3 Onion. Makes 6."
+				"Make at the Campfire pot: 1 Cabbage, 1 Raw meat, 1 Onion. Makes 4.",
+				"Make at the Cooking pot: 3 Cabbage, 3 Raw meat, 3 Onion. Makes 12."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8327,7 +8347,7 @@
 			"kind": "food",
 			"description": "Beets roasted in the coals with thyme.",
 			"how_to_get": [
-				"Make at the Clay hearth: 2 Beet, 1 Thyme. Makes 2."
+				"Make at the Clay hearth: 3 Beet, 1 Thyme. Makes 2."
 			],
 			"used_for": [
 				"Used in Harvest platter"
@@ -8352,7 +8372,7 @@
 			"kind": "food",
 			"description": "A salty soup of seaweed and shellfish.",
 			"how_to_get": [
-				"Make at the Campfire pot: 2 Seaweed, 1 Shellfish, 1 Water. Makes 2."
+				"Make at the Campfire pot: 12 Seaweed, 6 Shellfish, 1 Water. Makes 4."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8362,8 +8382,8 @@
 			"kind": "food",
 			"description": "Shellfish stewed with wild garlic.",
 			"how_to_get": [
-				"Make at the Campfire pot: 3 Shellfish, 1 Wild garlic leaves, 1 Water. Makes 2.",
-				"Make at the Cooking pot: 9 Shellfish, 3 Wild garlic leaves, 3 Water. Makes 6."
+				"Make at the Campfire pot: 11 Shellfish, 4 Wild garlic leaves, 1 Water. Makes 4.",
+				"Make at the Cooking pot: 33 Shellfish, 12 Wild garlic leaves, 3 Water. Makes 12."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8395,7 +8415,7 @@
 			"kind": "food",
 			"description": "Eggs beaten with thyme and fried.",
 			"how_to_get": [
-				"Make at the Griddle: 3 Egg, 1 Thyme. Makes 2."
+				"Make at the Griddle: 5 Egg, 1 Thyme. Makes 2."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8405,8 +8425,8 @@
 			"kind": "food",
 			"description": "Dark seal meat stewed with turnip.",
 			"how_to_get": [
-				"Make at the Campfire pot: 1 Seal meat, 1 Turnip, 1 Water. Makes 2.",
-				"Make at the Cooking pot: 3 Seal meat, 3 Turnip, 3 Water. Makes 6."
+				"Make at the Campfire pot: 1 Seal meat, 1 Turnip, 1 Water. Makes 4.",
+				"Make at the Cooking pot: 3 Seal meat, 3 Turnip, 3 Water. Makes 12."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8416,7 +8436,7 @@
 			"kind": "food",
 			"description": "Meat and fat baked in a flour crust.",
 			"how_to_get": [
-				"Make at the Oven: 2 Unbaked venison pie. Makes 2."
+				"Make at the Oven: 8 Unbaked venison pie. Makes 8."
 			],
 			"used_for": [
 				"Used in Tavern supper board"
@@ -8428,7 +8448,7 @@
 			"kind": "food",
 			"description": "Fish and onion baked in a flour crust.",
 			"how_to_get": [
-				"Make at the Oven: 2 Unbaked fish pie. Makes 2."
+				"Make at the Oven: 5 Unbaked fish pie. Makes 5."
 			],
 			"used_for": [
 				"Used in Tavern supper board"
@@ -8440,7 +8460,7 @@
 			"kind": "food",
 			"description": "A fish roasted over the coals with juniper berries.",
 			"how_to_get": [
-				"Make at the Campfire: 1 Fish, 1 Juniper berries."
+				"Make at the Campfire: 1 Fish, 1 Juniper berries. Makes 2."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8538,7 +8558,7 @@
 			"kind": "food",
 			"description": "Prickly pear fried with onion.",
 			"how_to_get": [
-				"Make at the Griddle: 1 Prickly pears, 1 Onion."
+				"Make at the Griddle: 3 Prickly pears, 3 Onion. Makes 2."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9167,7 +9187,7 @@
 			"kind": "food",
 			"description": "Cooking apples stewed soft with honey.",
 			"how_to_get": [
-				"Make at the Campfire pot: 3 Cooking apple, 1 Honey. Makes 2."
+				"Make at the Campfire pot: 3 Cooking apple, 1 Honey. Makes 4."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9177,7 +9197,7 @@
 			"kind": "food",
 			"description": "Cooking apples and fat baked in a flour crust.",
 			"how_to_get": [
-				"Make at the Oven: 2 Unbaked apple pie. Makes 2."
+				"Make at the Oven: 8 Unbaked apple pie. Makes 8."
 			],
 			"used_for": [
 				"Used in Dessert platter"
@@ -9199,7 +9219,7 @@
 			"kind": "food",
 			"description": "Pears stewed soft in honey. Good hot or cold.",
 			"how_to_get": [
-				"Make at the Campfire pot: 2 Autumn pear, 1 Honey. Makes 2."
+				"Make at the Campfire pot: 4 Autumn pear, 2 Honey. Makes 4."
 			],
 			"used_for": [],
 			"obtainable_now": true

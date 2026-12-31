@@ -2911,6 +2911,12 @@ func _save_sig_of(it: Dictionary) -> int:
 	if has_left:
 		it["left"] = floorf(float(left) / AREA_STEP_S)
 
+	var wear_kept: Variant = null
+
+	if it.has("wear") and not it.has("struct") and not it.has("fire") and int(it["wear"]) > 0 and table.wood_class(int(it.get("number", 0))) != "":
+		wear_kept = it["wear"]   # loose wood drying: its wet tenths in steps of WOOD_WEAR_STEP (dry stays exact: 0 is its own step)
+		it["wear"] = ceili(float(wear_kept) / WOOD_WEAR_STEP)
+
 	var fire: Dictionary = it.get("fire", {})
 	var st: Dictionary = it.get("struct", {})
 	var fire_kept: Dictionary = {}
@@ -2947,6 +2953,9 @@ func _save_sig_of(it: Dictionary) -> int:
 	if has_left:
 		it["left"] = left
 
+	if wear_kept != null:
+		it["wear"] = wear_kept
+
 	for field in fire_kept:
 		fire[field] = fire_kept[field]
 
@@ -2956,6 +2965,11 @@ func _save_sig_of(it: Dictionary) -> int:
 	return sig
 
 
+# Loose wood dries one tenth of a game hour each wet-wood pass, so a town's drying logs changed their save hash at every pass and every save
+# wrote their areas again (Lane A hirefix f724d704: 1.5-5.3k new copies a save, 32-47 ms of hashing). The hash counts their wet tenths in
+# steps of 10 (a game hour), as the countdowns in AREA_STEP_S steps: a kept copy is within one step of the log (wetter while it dries, drier
+# after rain within a step); wet to dry always shows. An exact save (shutdown, when anything is dirty) copies every item fresh.
+const WOOD_WEAR_STEP := 10.0
 const FIRE_STEPPED := ["burn_left", "lit_s", "wood", "burnt", "char", "recheck", "covered", "cmade", "cburn"]   # a fire's running fields (_save_sig_of)
 const STRUCT_SIDE_FIELDS := ["fuel_left", "kiln", "char"]   # in lights.json and kilns.json, which every save writes (char: a lit light's part lump, lights.json row [4])
 var _side_kind: Dictionary = {}   # structure kind -> true when it is a light or a kiln (tree_states, lights, kilns.json come from these)
