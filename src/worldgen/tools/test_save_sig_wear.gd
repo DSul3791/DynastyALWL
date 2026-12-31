@@ -60,10 +60,18 @@ func _init() -> void:
 	check(f._save_sig_of(wood) != s1, "any other change still changes the hash")
 
 	# 2. Other items keep their exact wear in the hash.
-	var axe_rec: Dictionary = {"number": axe, "count": 1, "pos": Vector3(12.0, 10.0, 10.0), "left": 1.0e9, "wear": 50}
-	var t50: int = f._save_sig_of(axe_rec)
-	axe_rec["wear"] = 51
-	check(f._save_sig_of(axe_rec) != t50, "a stone axe's wear changes the hash by one point")
+	var axe_rec: Dictionary = {"number": axe, "count": 1, "pos": Vector3(12.0, 10.0, 10.0), "left": 1.0e9, "wear": 51}
+	var t51: int = f._save_sig_of(axe_rec)
+	axe_rec["wear"] = 52
+	check(f._save_sig_of(axe_rec) != t51, "a stone axe's wear changes the hash by one point (51 to 52, one wood step)")
+	var fire_wood: Dictionary = {"number": beech, "count": 1, "pos": Vector3(14.0, 10.0, 10.0), "left": 1.0e9, "wear": 51, "fire": {"state": 9}}
+	var f51: int = f._save_sig_of(fire_wood)
+	fire_wood["wear"] = 52
+	check(f._save_sig_of(fire_wood) != f51, "a record with a fire keeps its exact wear in the hash")
+	var built: Dictionary = {"number": beech, "count": 1, "pos": Vector3(16.0, 10.0, 10.0), "left": 1.0e9, "wear": 51, "struct": {"kind": "log_wall"}}
+	var b51: int = f._save_sig_of(built)
+	built["wear"] = 52
+	check(f._save_sig_of(built) != b51, "a structure keeps its exact wear in the hash")
 
 	# 3. A pile of drying logs: one wet-wood pass (1 tenth dry) marks no area; ten passes do.
 	for n in 500:
@@ -95,11 +103,14 @@ func _init() -> void:
 	g.send_notice = func(_p, _t): pass
 	g.ground_height = func(_x, _z): return 10.0
 	g.setup(ItemTableScript.load_default(), DIR)
+	var logs: int = 0
 	var exact: bool = true
 
-	for n in 500:
-		exact = exact and g._items.has(970000 + n) and int(g._items[970000 + n].get("wear", -1)) == 1490
+	for id in g._items:   # loose records get new ids at a load
+		if int(g._items[id].get("number", 0)) == beech and not g._items[id].has("struct"):
+			logs += 1
+			exact = exact and int(g._items[id].get("wear", -1)) == 1490
 
-	check(exact, "after a save and a load each log has its exact wear (1490)")
+	check(logs == 500 and exact, "after a save and a load the 500 logs each have their exact wear, 1490 (%d logs)" % logs)
 	print("test_save_sig_wear: ", "PASS" if failures == 0 else "FAIL (%d)" % failures)
 	quit(1 if failures > 0 else 0)

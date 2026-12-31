@@ -2967,7 +2967,8 @@ func _save_sig_of(it: Dictionary) -> int:
 
 # Loose wood dries one tenth of a game hour each wet-wood pass, so a town's drying logs changed their save hash at every pass and every save
 # wrote their areas again (Lane A hirefix f724d704: 1.5-5.3k new copies a save, 32-47 ms of hashing). The hash counts their wet tenths in
-# steps of 10 (a game hour), as the countdowns in AREA_STEP_S steps: a kept copy is at most one step wetter than the log; the shutdown save is exact.
+# steps of 10 (a game hour), as the countdowns in AREA_STEP_S steps: a kept copy is within one step of the log (wetter while it dries, drier
+# after rain within a step); wet to dry always shows. An exact save (shutdown, when anything is dirty) copies every item fresh.
 const WOOD_WEAR_STEP := 10.0
 const FIRE_STEPPED := ["burn_left", "lit_s", "wood", "burnt", "char", "recheck", "covered", "cmade", "cburn"]   # a fire's running fields (_save_sig_of)
 const STRUCT_SIDE_FIELDS := ["fuel_left", "kiln", "char"]   # in lights.json and kilns.json, which every save writes (char: a lit light's part lump, lights.json row [4])
