@@ -214,7 +214,7 @@ func _init() -> void:
 	var on_porch: Array = Rules.snap(cfg, "floor_section_kit", Vector3(49.1, 12.82, 48.9), 0, porch)
 	check(not (bool(on_porch[2]) and is_equal_approx(on_porch[0].y, 12.82) and is_equal_approx(on_porch[0].x, 49.0) and is_equal_approx(on_porch[0].z, 49.0)), "a panel hung from a ceiling's edge offers no second ceiling on that ceiling (%s)" % str(on_porch))
 	var far_on: Array = Rules.snap(cfg, "floor_section_kit", Vector3(59.2, 12.0, 49.3), 0, hall)
-	check(bool(far_on[2]) and far_on[0].is_equal_approx(Vector3(59.0, 12.7, 49.0)), "past 3 ceilings from the foundation it snaps too (R-BUILD-SNAP-ALL, Dave 30 Dec 2026; %s)" % str(far_on))
+	check(not (bool(far_on[2]) and far_on[0].is_equal_approx(Vector3(59.0, 12.7, 49.0))), "beside a ceiling that nothing holds within 3 cells, no cell (TODO B6 part B; %s)" % str(far_on))
 	# Stairs on a foundation turn square with it and sit on its half-metre grid, inside its edge (QA #129).
 	var stair: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(51.83, 10.3, 51.6), 97, [{"pos": Vector3(50.0, 10.0, 50.0), "state": 25, "yaw": 0.0}])
 	check(bool(stair[2]) and int(stair[1]) == 90 and stair[0].is_equal_approx(Vector3(50.0, 10.3, 51.5)), "stairs on a foundation snap square and flush inside its edge (%s)" % str(stair))
@@ -1069,8 +1069,16 @@ func _snap_all_checks(cfg: Dictionary) -> void:
 	var on_slope: Array = Rules.snap(cfg, "floor_section_kit", Vector3(120.1, high, 118.9), 0, roof)
 	check(bool(on_slope[2]) and on_slope[0].is_equal_approx(Vector3(120.0, high, 119.0)), "a ceiling snaps to a roof slope's top edge with no foundation near (Dave's player, 30 Dec 2026; %s)" % str(on_slope))
 	var lone_ceiling: Array = [{"pos": Vector3(130.0, 12.0, 130.0), "state": ceiling, "yaw": 0.0}]
-	var beside: Array = Rules.snap(cfg, "floor_section_kit", Vector3(132.2, 12.0, 130.2), 0, lone_ceiling)
-	check(bool(beside[2]) and beside[0].is_equal_approx(Vector3(132.0, 12.0, 130.0)), "a ceiling snaps beside a lone ceiling (%s)" % str(beside))
+	var held_ceiling: Array = lone_wall + [{"pos": Vector3(100.0, 10.0 + top, 101.0), "state": ceiling, "yaw": 0.0}]
+	var beside: Array = Rules.snap(cfg, "floor_section_kit", Vector3(100.2, 10.0 + top, 103.2), 0, held_ceiling)
+	check(bool(beside[2]) and beside[0].is_equal_approx(Vector3(100.0, 10.0 + top, 103.0)), "a ceiling snaps beside a ceiling a wall holds (%s)" % str(beside))
+	var floating: Array = Rules.snap(cfg, "floor_section_kit", Vector3(132.2, 12.0, 130.2), 0, lone_ceiling)
+	check(not (bool(floating[2]) and floating[0].is_equal_approx(Vector3(132.0, 12.0, 130.0))), "never beside a ceiling that nothing holds (TODO B6 part B; %s)" % str(floating))
+	var span: Array = held_ceiling + [{"pos": Vector3(100.0, 10.0 + top, 103.0), "state": ceiling, "yaw": 0.0}, {"pos": Vector3(100.0, 10.0 + top, 105.0), "state": ceiling, "yaw": 0.0}]
+	var third: Array = Rules.snap(cfg, "floor_section_kit", Vector3(100.2, 10.0 + top, 107.2), 0, span)
+	check(bool(third[2]) and third[0].is_equal_approx(Vector3(100.0, 10.0 + top, 107.0)), "the third cell out from the held ceiling snaps (%s)" % str(third))
+	var fourth: Array = Rules.snap(cfg, "floor_section_kit", Vector3(100.2, 10.0 + top, 109.2), 0, span + [{"pos": Vector3(100.0, 10.0 + top, 107.0), "state": ceiling, "yaw": 0.0}])
+	check(not (bool(fourth[2]) and fourth[0].is_equal_approx(Vector3(100.0, 10.0 + top, 109.0))), "a fourth cell out does not (CEILING_SPAN_CELLS 3; %s)" % str(fourth))
 	var on_edge: Array = Rules.snap(cfg, "wall_section_kit", Vector3(130.1, 12.1, 131.1), 0, lone_ceiling)
 	check(bool(on_edge[2]) and on_edge[0].is_equal_approx(Vector3(130.0, 12.0 + Rules.CEILING_TOP_M, 131.0)) and int(on_edge[1]) == 0, "a wall snaps on a lone ceiling's edge, on its top (%s)" % str(on_edge))
 	var stacked: Array = Rules.snap(cfg, "wall_section_kit", Vector3(100.2, 10.0 + top + 0.1, 100.1), 0, lone_wall)

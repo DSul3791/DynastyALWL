@@ -352,7 +352,7 @@ static func ceiling_on_pieces(cfg: Dictionary, def: Dictionary, spot: Vector3, r
 				for off in _cell_offsets(float(base.get("footprint_x", ROOF_PANEL_WIDTH_M))):
 					for side in [1.0, -1.0]:   # past the edge, and over the slope's top (its foot on the edge, the slope falling away under it)
 						cells.append([edge + along * off + rising * (CEILING_HALF_M * side), high])
-		elif kind == "floor" and not is_triangle(base) and not bool(base.get("foundation", false)):
+		elif kind == "floor" and not is_triangle(base) and not bool(base.get("foundation", false)) and _span_ok(cfg, row, rows):   # at most CEILING_SPAN_CELLS out from a support (TODO B6 part B)
 			for step in [Vector2(CEILING_CELL_M, 0.0), Vector2(-CEILING_CELL_M, 0.0), Vector2(0.0, CEILING_CELL_M), Vector2(0.0, -CEILING_CELL_M)]:
 				cells.append([world_of(row, step), pos.y])
 
@@ -643,6 +643,73 @@ static func pillar_on_tops(cfg: Dictionary, spot: Vector3, rows: Array) -> Array
 				out.append([at, posmod(int(round(float(row.get("yaw", 0.0)))), 360), d])
 
 	return out
+
+
+# TODO B6 part B (coordinator pick B1, 31 Dec 2026; the number is Dave's R-BUILD-CEILING-REACH, 9 Dec 2026): a ceiling held only by other ceilings goes
+# at most CEILING_SPAN_CELLS cells out from a ceiling that a wall, a beam, a roof top, a pillar or a foundation holds. `_span_ok`: whether a new cell beside
+# ceiling `row` stays within that, i.e. a held ceiling lies within CEILING_SPAN_CELLS - 1 steps of `row` along ceilings at its height.
+const CEILING_SPAN_CELLS := 3
+
+static func _span_ok(cfg: Dictionary, row: Dictionary, rows: Array) -> bool:
+	var y: float = float(row["pos"].y)
+	var level: Array = rows.filter(func(r): return absf(float(r["pos"].y) - y) < 0.05 and str(structure_of_state(cfg, int(r["state"])).get("piece_kind", "")) == "floor" and not bool(structure_of_state(cfg, int(r["state"])).get("foundation", false)) and Vector2(float(r["pos"].x) - float(row["pos"].x), float(r["pos"].z) - float(row["pos"].z)).length() < CEILING_CELL_M * float(CEILING_SPAN_CELLS) + 0.1)
+	var frontier: Array = [row]
+	var seen: Dictionary = {(row["pos"] as Vector3): true}
+
+	for depth in CEILING_SPAN_CELLS:
+		var next: Array = []
+
+		for c in frontier:
+			if _ceiling_held(cfg, c, rows):
+				return true
+
+			for other in level:
+				if not seen.has(other["pos"]) and absf((other["pos"] as Vector3).distance_to(c["pos"]) - CEILING_CELL_M) < 0.1:
+					seen[other["pos"]] = true
+					next.append(other)
+
+		frontier = next
+
+	return false
+
+
+# Whether ceiling row `c` is held by something other than a ceiling: on a wall's or a flat beam's top along its side, beside a roof panel's high edge,
+# on a pillar's top under it, or laid on a foundation.
+static func _ceiling_held(cfg: Dictionary, c: Dictionary, rows: Array) -> bool:
+	var cpos: Vector3 = c["pos"]
+	var cdef: Dictionary = structure_of_state(cfg, int(c["state"]))
+
+	for r in rows:
+		var pos: Vector3 = r["pos"]
+
+		if Vector2(pos.x - cpos.x, pos.z - cpos.z).length() > 7.0:
+			continue
+
+		var def: Dictionary = structure_of_state(cfg, int(r["state"]))
+		var kind: String = str(def.get("piece_kind", ""))
+
+		if kind == "wall" or kind == BEAM_KIND:
+			var local: Vector2 = local_of(r, cpos)
+
+			if absf(pos.y + (BEAM_TOP_M if kind == BEAM_KIND else float(def.get("height_m", WALL_HEIGHT_M))) - cpos.y) < 0.05 and absf(local.x) <= float(def.get("footprint_x", WALL_CELL_M)) * 0.5 + 0.05 and absf(absf(local.y) - CEILING_HALF_M) < 0.1:
+				return true
+		elif kind == PILLAR_KIND:
+			if absf(pos.y + anchor_top(def) - cpos.y) < 0.05 and covers(cdef, local_of(c, pos), 0.05):
+				return true
+		elif bool(def.get("foundation", false)):
+			if absf(pos.y + anchor_top(def) - cpos.y) < 0.05 and covers(def, local_of(r, cpos), 0.05):
+				return true
+		elif kind == ROOF_PANEL_KIND:
+			var turn: float = deg_to_rad(float(r.get("yaw", 0.0)))
+			var rising: Vector2 = -Vector2(sin(turn), cos(turn))
+			var edge: Vector2 = Vector2(pos.x, pos.z) + rising * float(def.get("run_m", ROOF_PANEL_WIDTH_M)) * 0.5
+			var off: float = (Vector2(cpos.x, cpos.z) - edge).dot(rising)
+			var side: float = absf((Vector2(cpos.x, cpos.z) - edge).dot(Vector2(cos(turn), -sin(turn))))
+
+			if side <= float(def.get("footprint_x", ROOF_PANEL_WIDTH_M)) * 0.5 + 0.05 and absf(snappedf(pos.y + roof_panel_rise(def) * 0.5, 0.001) - cpos.y) < 0.05 and absf(absf(off) - CEILING_HALF_M) < 0.1:
+				return true
+
+	return false
 
 
 # Whether a floor row lies on a foundation's top (its foot at that top, over the foundation).
