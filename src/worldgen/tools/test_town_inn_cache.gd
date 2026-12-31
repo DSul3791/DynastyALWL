@@ -29,6 +29,7 @@ class FakeTable:
 
 class FakeItems:
 	var table := FakeTable.new()
+	@warning_ignore("unused_private_class_variable")
 	var _vitals_cfg: Dictionary = {"food": {"by_id": {"wild_carrot_roots": 100, "raw_meat": 500}}}
 	var piles: Dictionary = {7: 12}
 

@@ -25,9 +25,10 @@ static func _c(town) -> Dictionary:
 static func _recipe(key: String) -> Dictionary:
 	if _recipes.is_empty():
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(RECIPES_PATH))
-		_recipes = parsed if typeof(parsed) == TYPE_DICTIONARY else {"none": {}}
+		_recipes = parsed.get("recipes", {"none": {}}) if typeof(parsed) == TYPE_DICTIONARY else {"none": {}}   # Lane B 854f7ce1: the rows sit under "recipes"
 
-	return _recipes.get(key, {})
+	var r: Dictionary = _recipes.get(key, {})
+	return {} if bool(r.get("retired", false)) else r
 
 
 # The rack's spot, INF when it does not stand.
