@@ -161,7 +161,7 @@ static func _take(town, t: Dictionary) -> Dictionary:
 			continue
 
 		for id in (town.items.town_fills(str(key)) as Array):
-			if str(id) == str(row["into"]) or TownReserve.is_food(town, str(id)) or carry <= 0:
+			if str(id) == str(row["into"]) or (str(id) == str(key) and (town.items.town_fills(str(key)) as Array).size() > 1) or TownReserve.is_food(town, str(id)) or carry <= 0:   # the group's own item does not dry (drying_rack.gd row_of)
 				continue
 
 			var need: int = DryingRack.need_of(str(id))

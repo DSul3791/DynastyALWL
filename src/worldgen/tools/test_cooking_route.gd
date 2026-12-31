@@ -475,7 +475,7 @@ func _init() -> void:
 			if rack_box.numbers[sl] == num("raw_meat") and rack_box.inst_of(sl).has("dry"):
 				return float(rack_box.inst_of(sl)["dry"])
 		return -1.0
-	var paused := func() -> bool:
+	var rain_paused := func() -> bool:
 		for sl in rack_box.slot_count:
 			if rack_box.numbers[sl] == num("raw_meat") and rack_box.inst_of(sl).has("rain"):
 				return true
@@ -486,12 +486,12 @@ func _init() -> void:
 	var c0: float = clock_of.call()
 	items._spoil_in = 0.0   # whole hours only: no step left over from earlier ticks
 	items._spoil_tick(hour_s)
-	check(is_equal_approx(clock_of.call(), c0) and paused.call(), "7l. heavy rain on an open rack: the clock stops, the store shows Paused: rain (%.2f -> %.2f)" % [c0, clock_of.call()])
+	check(is_equal_approx(clock_of.call(), c0) and rain_paused.call(), "7l. heavy rain on an open rack: the clock stops, the store shows Paused: rain (%.2f -> %.2f)" % [c0, clock_of.call()])
 	items.cover_at = func(_p): return 2.0
 	items._spoil_in = 0.0   # whole hours only: no step left over from earlier ticks
 	items._spoil_tick(hour_s)
 	var c1: float = clock_of.call()
-	check(absf(c0 - c1 - rate) < 0.05 and not paused.call(), "7m. under a roof the rack keeps drying in the rain (Dave 31 Dec 2026): %.2f h off" % (c0 - c1))
+	check(absf(c0 - c1 - rate) < 0.05 and not rain_paused.call(), "7m. under a roof the rack keeps drying in the rain (Dave 31 Dec 2026): %.2f h off" % (c0 - c1))
 	var heat_id: int = items._next_id   # a lit campfire beside the rack (as in 2i)
 	items._items[heat_id] = {"number": num("campfire_kit"), "count": 1, "pos": rack_pos + Vector3(1.5, 0.0, 0.0), "left": 1.0e9, "fire": {"state": 1, "burn_left": 1.0e6, "covered": false, "recheck": 5.0}}
 	items._next_id += 1

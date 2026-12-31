@@ -31,7 +31,7 @@ class FakeItems:
 	var dry_room: int = 100   # what the rack still takes, in items
 
 	func town_fills(group: String) -> Array:
-		return ["porcini", "chanterelles", "dried_mushrooms", "dried_apples"] if group == "mushrooms" else [group]   # dried apples: a keeping food in the group (guard test)
+		return ["mushrooms", "porcini", "chanterelles", "dried_mushrooms", "dried_apples"] if group == "mushrooms" else [group]   # the group's own item first, as the server lists it; dried apples: a keeping food in the group (guard tests)
 
 	func town_item_number(id: String) -> int:
 		for n in IDS:
@@ -222,12 +222,14 @@ func _init() -> void:
 	# the walk home does not bring back what is already on it; a job saved by the old recipe build still brings its product home.
 	town.yard["dried_mushrooms"] = 5
 	town.yard["dried_apples"] = 10
+	town.yard["mushrooms"] = 30   # the shop's plain Mushrooms (the group's own item): the rack refuses them
 	town.cfg["berry_dry"]["on"] = false
 	town.clock += 3600.0
 	check(D.plan(town, t, rec, npc).is_empty() and not rec.has("dry"), "switched off with dries rows set: nothing")
 	town.cfg["berry_dry"]["on"] = true
 	job = trip(town, t, rec, npc)
-	check(job.get("took", {}) == {"chanterelles": 12} and int(town.yard["dried_apples"]) == 10 and int(town.yard["dried_mushrooms"]) == 5, "dried apples keep by themselves (a reserve food): they stay on the yard (%s)" % str(job))
+	check(job.get("took", {}) == {"chanterelles": 12} and int(town.yard["dried_apples"]) == 10 and int(town.yard["mushrooms"]) == 30 and int(town.yard["dried_mushrooms"]) == 5, "dried apples keep by themselves (a reserve food): they stay on the yard; so do plain Mushrooms, which do not dry (%s)" % str(job))
+	town.yard.erase("mushrooms")
 	town.cfg["reserve"]["min_days"] = 1000   # nothing counts as a reserve food now: only the dried-item rule keeps dried mushrooms off the rack
 	town.yard["dried_apples"] = 0
 	town.yard["chanterelles"] = 12
