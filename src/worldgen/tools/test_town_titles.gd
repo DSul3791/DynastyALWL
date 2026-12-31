@@ -145,6 +145,8 @@ func _init() -> void:
 	check(not Titles.skip(town, t, logger, crew), "a logger holding a building crew's last seat keeps it (interdiff review 0721b402)")
 	crew["workers"] = ["town_b9", "town_b8"]
 	check(Titles.skip(town, t, logger, crew), "a full crew without him: his own title first")
+	crew["workers"] = ["town_b9", "town_b8", str(logger.get("id", ""))]
+	check(Titles.skip(town, t, logger, crew), "a surplus helper on a full crew: his own title first (interdiff review e884b469)")
 	check(not Titles.skip(town, t, logger, tools), "the morning tools are anyone's")
 	logs["state"] = "done"
 	town.now_s += 1.0
