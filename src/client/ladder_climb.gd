@@ -86,14 +86,26 @@ func _grab(rows: Array, feet: Vector3, forward: Vector3, clear: Callable = Calla
 		if flat.dot(toward) < 0.5:
 			continue
 
-		if clear.is_valid():   # the hands reach the rails at chest height with no wall between
-			var chest: Vector3 = feet + Vector3(0.0, 1.2, 0.0)
-			var rail: Vector3 = base + basis * Vector3(clampf(local.x, -HALF_WIDTH_M, HALF_WIDTH_M), clampf(chest.y - base.y, 0.3, HEIGHT_M - 0.3), 0.0)
-
-			if not bool(clear.call(chest, rail)):
-				continue
+		if clear.is_valid() and not _open_to(base, basis, local.x, feet, clear):
+			continue
 
 		_side = side
 		return row
 
 	return {}
+
+
+# Whether nothing solid lies between the body and the rails: at the knee and the chest, and from the chest up to near the ladder's top (a low wall,
+# a window or a doorway lets one ray through, not all three).
+func _open_to(base: Vector3, basis: Basis, across_x: float, feet: Vector3, clear: Callable) -> bool:
+	var x: float = clampf(across_x, -HALF_WIDTH_M, HALF_WIDTH_M)
+	var chest: Vector3 = feet + Vector3(0.0, 1.2, 0.0)
+
+	for pair in [[feet + Vector3(0.0, 0.5, 0.0), 0.5], [chest, 1.2], [chest, HEIGHT_M - 0.5]]:
+		var from: Vector3 = pair[0]
+		var rail: Vector3 = base + basis * Vector3(x, clampf(from.y - base.y if float(pair[1]) < 2.0 else float(pair[1]), 0.3, HEIGHT_M - 0.3), 0.0)
+
+		if not bool(clear.call(from, rail)):
+			return false
+
+	return true

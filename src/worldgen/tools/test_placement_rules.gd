@@ -1142,3 +1142,5 @@ func _snap_all_2_checks(cfg: Dictionary) -> void:
 	var lone_fence: Array = [{"pos": Vector3(140.0, 10.0, 140.0), "state": fence_state, "yaw": 0.0}]
 	var under_fence: Array = Rules.snap(cfg, "foundation_section_kit", Vector3(140.9, 10.0, 142.1), 0, lone_fence)
 	check(fence_state >= 0 and bool(under_fence[2]) and under_fence[0].is_equal_approx(Vector3(141.0, 10.0 - top_m, 142.0)), "a foundation snaps under a lone fence, the fence on its edge (%s)" % str(under_fence))
+	var tri_point: Array = [{"pos": Vector3(2.3, 10.0, 0.0), "state": int(st["thatch_triangle_foundation"]["state"]), "yaw": 90.0}]   # a corner pointing -x, 2 m into the square
+	check(Rules._slab_overlaps(cfg, found, Vector3(0.0, 10.0, 0.0), 0.0, tri_point), "a triangle's corner reaching into the new slab is seen")

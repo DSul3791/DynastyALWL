@@ -11333,7 +11333,7 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 			level_y = _beside_ground(at)
 
 			if is_nan(level_y):
-				level_y = at.y   # a foundation snapped under a piece with no slab beside (R-BUILD-SNAP-ALL, PlacementRules.foundation_under): the ground is levelled to its bottom, so it rests on the ground
+				level_y = at.y   # a foundation snapped under a piece with no slab beside (R-BUILD-SNAP-ALL, PlacementRules.foundation_under): the ground is levelled to its spot (as under a foundation on the ground), so it rests on the ground
 
 	var spot: Vector3 = Vector3(at.x, at.y if on_base else seat + lift, at.z)
 
