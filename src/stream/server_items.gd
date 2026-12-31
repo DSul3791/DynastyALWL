@@ -23064,7 +23064,59 @@ func _holds_up(base: Dictionary, base_id: int) -> bool:
 			if not bool(alone[2]) or (alone[0] as Vector3).distance_to(row["pos"]) > 0.05:
 				return true
 
+			if not _grounded_without(row, rows, base_id, flat):
+				return true   # still snapped, but only to pieces that rest on `base` or float (a row of ceilings off one wall: TODO B6)
+
 			break
+
+	return false
+
+
+# TODO B6 (support rule after R-BUILD-SNAP-ALL): whether piece `start` still traces down to the ground with `base_id` gone. Breadth-first over "rests on"
+# links (snap with that one row gives the piece's own spot on a base, or it stands on that floor's top) from `start`, `base_id` left out, until a grounded
+# piece: a foundation, or a foot within PlacementRules.GROUND_REACH_M of the ground. A search that reaches SUPPORT_SEARCH_MAX pieces or the edge of the
+# rows read (`rows` lie within HOLDS_UP_ROWS_M of `centre`) counts as grounded, so a big hall is never refused by mistake.
+const SUPPORT_SEARCH_MAX := 48
+const SUPPORT_LINK_M := 7.0   # a piece rests on pieces this near across the ground (a 12 m beam's end cell from its middle, with reach)
+
+
+func _grounded_without(start: Dictionary, rows: Array, base_id: int, centre: Vector2) -> bool:
+	var pool: Array = rows.filter(func(r): return int(r["id"]) != base_id)
+	var seen: Dictionary = {int(start["id"]): true}
+	var queue: Array = [start]
+	var visited: int = 0
+
+	while not queue.is_empty():
+		var cur: Dictionary = queue.pop_front()
+		var cur_pos: Vector3 = cur["pos"]
+		var cur_def: Dictionary = _structures.get(str(_items[int(cur["id"])]["struct"]["kind"]), {})
+		visited += 1
+
+		if visited > SUPPORT_SEARCH_MAX or Vector2(cur_pos.x, cur_pos.z).distance_to(centre) > HOLDS_UP_ROWS_M - SUPPORT_LINK_M:
+			return true
+
+		if bool(cur_def.get("foundation", false)) or absf(cur_pos.y - _ground_top(cur_pos.x, cur_pos.z)) <= PlacementRules.GROUND_REACH_M:
+			return true
+
+		var kit: String = str(cur_def.get("kit", ""))
+		var roof: bool = str(cur_def.get("piece_kind", "")) in [PlacementRules.ROOF_PANEL_KIND, PlacementRules.ROOF_HIP_KIND]
+
+		for q in pool:
+			if seen.has(int(q["id"])) or Vector2(q["pos"].x, q["pos"].z).distance_to(Vector2(cur_pos.x, cur_pos.z)) > SUPPORT_LINK_M:
+				continue
+
+			var rests: bool = absf(PlacementRules.support_top(_structures_cfg, cur_pos, [q], true) - cur_pos.y) <= 0.05   # stands on that floor's top (placed free too)
+
+			for mode in ([0, 1] if roof else [0]):
+				if rests:
+					break
+
+				var on_q: Array = PlacementRules.snap(_structures_cfg, kit, cur_pos, int(round(float(cur["yaw"]))), [q], mode)
+				rests = bool(on_q[2]) and (on_q[0] as Vector3).distance_to(cur_pos) <= 0.05
+
+			if rests:
+				seen[int(q["id"])] = true
+				queue.append(q)
 
 	return false
 

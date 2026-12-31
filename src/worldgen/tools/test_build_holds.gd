@@ -281,6 +281,25 @@ func _init() -> void:
 	check(not take_down(deck) and said.has("Take down what stands on it first."), "the ceiling stays while the fence stands on its edge (%s)" % str(said))
 	check(take_down(rail) and take_down(deck), "the fence comes down, then the ceiling")
 
+	# TODO B6 support rule: a row of ceilings off one lone wall rests on that wall alone (each cell is snapped to the next, but none reaches the ground
+	# without it), so the wall stays; a row between two walls lets either wall come down.
+	var solo: int = place("wall_section_kit", Vector3(1800.0, 10.0, 500.0))
+	var solo_top: float = (float(items._items[solo]["pos"].y) if solo > 0 else 10.0) + float(items._structures["wall_section"]["height_m"])
+	var row_cells: Array = []
+
+	for z in [501.0, 503.0, 505.0]:
+		row_cells.append(place("floor_section_kit", Vector3(1800.1, solo_top, z + 0.1)))
+
+	check(solo > 0 and row_cells.all(func(id): return id > 0 and absf(float(items._items[id]["pos"].y) - solo_top) < 0.01), "a row of three ceilings goes out from a lone wall's top (%s)" % str(said))
+	check(not take_down(solo) and said.has("Take down what stands on it first."), "the lone wall stays while the row rests on it alone (%s)" % str(said))
+	check(take_down(int(row_cells[2])) and take_down(int(row_cells[1])) and take_down(int(row_cells[0])) and take_down(solo), "the row comes down from its far end, then the wall")
+	var wall_a: int = place("wall_section_kit", Vector3(1820.0, 10.0, 500.0))
+	var wall_b: int = place("wall_section_kit", Vector3(1820.0, 10.0, 504.0))
+	var span_a: int = place("floor_section_kit", Vector3(1820.1, solo_top, 501.1))
+	var span_b: int = place("floor_section_kit", Vector3(1820.1, solo_top, 503.1))
+	check(wall_a > 0 and wall_b > 0 and span_a > 0 and span_b > 0, "two ceilings span between two walls (%s)" % str(said))
+	check(take_down(wall_a), "one of the two walls comes down: the row still rests on the other (%s)" % str(said))
+
 	# No daylight through a closed room of any tier.
 	var view = load("res://src/client/inventory_view.gd").new()
 	var x: float = 1100.0
