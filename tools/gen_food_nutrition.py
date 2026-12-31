@@ -10,7 +10,8 @@ Without --write it is a report and writes nothing into data/.
   recipes.json the dish's cook_, prep_ and also_cook recipes follow the new gives; any other recipe that makes a food
                (a dish, or an item several recipes make) gives round(its batch kcal / the item's kcal), at least 1;
   vitals.json  food.by_id kcal for every food: the plan's kcal rounded, at least 1 (VitalsRules.food_value is an int and
-               0 means "not food"); raw_feeds_zero grain stays 0; a food with no row keeps its number.
+               0 means "not food"); raw_feeds_zero grain stays 0; a food with no row keeps its number;
+  cooking.json cooks_need: raw items one campfire roast takes (a radish into roast_roots takes 8).
 - Weight of one item as the game counts it (carry_rules.gd weight_of): weights.json by_id, else the first by_suffix
   match, else default_kg.
 - Order: nutrition.json per_item (fixed values a piece), by_id kind row, a recipe ingredient group (wood_species.json
@@ -22,6 +23,8 @@ Without --write it is a report and writes nothing into data/.
 - A meal (a dishes.json dish, a cooking.json cooks_into roast, or an id ending in a meal.meal_suffix such as
   "_roasted") made at a meal station gives meal.kcal_mult x the inputs' p, f, c, s; v and m are not scaled.
   keep_100 ids, prefixes and suffixes (intermediates and preserves) keep 100 %.
+- A roast_portion_kg item (roast_fish, roast_fish_large) is one steak: the server cooks a weighed fish into one per
+  fishing.json portion_g (400 g), so its kcal are that much of its raw fishes' mean kind row x kcal_mult.
 - A cooks_into target is always a roast of ONE raw item (the mean when several raw foods roast into it), even when a
   dish recipe also makes it (roast_roots, baked_potato): that recipe then gives round(batch kcal / item kcal).
 - Servings of a meal = clamp(round(batch kcal / serving_kcal), station range). Bands per serving from nutrition.json.
@@ -145,6 +148,15 @@ class Food:
 				for k in KEYS:
 					out[k] += n[k] / len(members)
 			out.update(how="group", src=item)
+		elif item in self.nut.get("roast_portion_kg", {}):  # a fish steak: one portion of its raw fish's kind (fishing.json portion_g)
+			kg = float(self.nut["roast_portion_kg"][item])
+			raws = [m[1] for m in self.makers[item] if m[0] == "roast"]
+			out = zero()
+			for raw in raws:
+				row = self.nut["kinds"][self.kind(raw)]
+				for k in KEYS:
+					out[k] += row[k] * kg * 10.0 * (float(self.meal["kcal_mult"]) if k in KCAL else 1.0) / len(raws)
+			out.update(how="meal", src=item, station="campfire", gives=1, in_kcal=kcal_of(out) / float(self.meal["kcal_mult"]), meal_inputs=[], roast=True)
 		elif item in self.roast_targets:  # a campfire roast of one raw item, even when a dish recipe also makes it
 			ways = [self._made(item, *m) for m in self.makers[item] if m[0] == "roast"]
 			out = dict(ways[0])  # a roast from several raw foods (roast_fish: trout, perch ...) is their mean
@@ -410,6 +422,25 @@ def write():
 			continue
 		vit_txt = set_vital(vit_txt, item, kcal)
 	open(path("data/items/vitals.json"), "w", encoding="utf-8").write(vit_txt)
+	# 4. cooking.json cooks_need: how many of a raw food one campfire roast takes, so a roast never makes kcal (a radish of
+	#    9 kcal into roast_roots of 86 takes 8). Steaks (roast_portion_kg) follow the fish's weight instead. The server reads
+	#    it once the server_items patch lands (food/nutrition/cooks_need_server_items.patch).
+	need = {}
+	for raw, roast in sorted(f.cooks_into.items()):
+		if roast in f.nut.get("roast_portion_kg", {}):
+			continue
+		rk = kcal_of(f.item(raw)) * float(f.meal["kcal_mult"])
+		n = max(1, int(round(kcal_of(f.item(roast)) / rk))) if rk > 0 else 1
+		if n > 1:
+			need[raw] = n
+	cook_txt = open(path("data/items/cooking.json"), encoding="utf-8").read()
+	block = '\t"cooks_need": {%s},\n' % ", ".join('"%s": %d' % kv for kv in sorted(need.items()))
+	import re
+	if '\t"cooks_need": {' in cook_txt:
+		cook_txt = re.sub(r'\t"cooks_need": \{[^}]*\},\n', lambda _m: block, cook_txt, count=1)
+	else:
+		cook_txt = cook_txt.replace('\t"cooks_into": {', block + '\t"cooks_into": {', 1)
+	open(path("data/items/cooking.json"), "w", encoding="utf-8").write(cook_txt)
 
 
 def main(argv):

@@ -58,6 +58,8 @@ def selftest():
 	# Servings stay in the station range: a campfire_pot dish has 4 to 8.
 	sv = f.servings("berry_compote")
 	assert sv and 4 <= sv[0] <= 8, sv
+	# A fish steak is one 400 g portion of its fishes' mean kind: roast_fish_large (carp, cod, pike: lean) = 425 kcal.
+	assert abs(kcal_of(f.item("roast_fish_large")) - 0.4 * 10 * 85 * 1.25) < 0.01, f.item("roast_fish_large")
 	# The checks find an injected fault: a meal made from a meal, and a fed food with no row.
 	f2 = Food()
 	f2.dishes["test_meal_pie"] = {}
@@ -83,7 +85,7 @@ def run(f):
 		for how, rid, r in f.makers.get(item, []) if n["how"] in ("meal", "made") else []:
 			if how == "also":
 				continue
-			if now > 0:
+			if now > 0 and not (how == "roast" and item in f.nut.get("roast_portion_kg", {})):  # steaks: one per portion_g
 				inputs = \
 					sum(kcal_of(f.item(x[0])) * float(x[1]) for x in r.get("needs", []))
 				out_now = now * float(r["gives"][1])
@@ -121,7 +123,7 @@ def run(f):
 	for raw, roast in f.cooks_into.items():
 		by_roast.setdefault(roast, []).append(raw)
 	for roast, raws in sorted(by_roast.items()):
-		if len(raws) < 2:
+		if len(raws) < 2 or roast in f.nut.get("roast_portion_kg", {}):
 			continue
 		ks = [(kcal_of(f.item(x)) * float(f.meal["kcal_mult"]), x) for x in raws]
 		lo, hi = min(ks), max(ks)

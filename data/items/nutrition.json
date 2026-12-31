@@ -76,6 +76,7 @@
 		"salt": {"p": 0, "f": 0, "c": 0, "s": 0, "v": 0, "m": 10},
 		"sea_salt": {"p": 0, "f": 0, "c": 0, "s": 0, "v": 0, "m": 10}
 	},
+	"roast_portion_kg": {"note": "A weighed fish cooks into one roast per fishing.json portion_g (400 g): these roasts are one portion of their raw fishes' mean kind. roast_fish_small (smelt, herring: under one portion) stays one whole fish.", "roast_fish": 0.4, "roast_fish_large": 0.4},
 	"raw_feeds_zero": ["wheat", "barley", "oats", "rye"],
 	"meal": {
 		"note": "Plan 3.5: a meal (a dishes.json dish or a cooking.json cooks_into roast) made at a meal station gives kcal_mult x its inputs' kcal; p, f, c, s scale with it, v and m do not. A meal_suffix id (nut roasts made by recipes.json) counts as a roast. keep_100 ids, prefixes and suffixes (intermediates and preserves: jam, paste, fruit leather, candied, preserved) keep 100 %. Servings = clamp(round(kcal / serving_kcal), range), range by station. --write (N2) first scales a meal dish's food ingredients so one batch gives batch_kcal by station, only up, when the batch is under batch_kcal / batch_slack; no_scale items stay; scaling stops at batch_max_kg of food (a greens dish stays light).",
