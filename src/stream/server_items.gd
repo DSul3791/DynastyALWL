@@ -11155,7 +11155,7 @@ static func place_reach_of(def: Dictionary, is_blueprint: bool, from_plan: bool)
 func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps: int = 0, blueprint: Dictionary = {}) -> void:
 	var number: int = 0
 	var kit_id: String = ""
-	var from_plan: bool = lift_steps >= PlacementRules.PLAN_PLACE_FLAG and not blueprint.is_empty()   # a piece of a saved building plan (R-BUILD-SAVED-PLANS): a site from up to PLAN_REACH_M
+	var from_plan: bool = lift_steps >= PlacementRules.PLAN_PLACE_FLAG and not blueprint.is_empty()   # a piece of a saved building plan (R-BUILD-SAVED-PLANS): a site from up to PLAN_PIECE_REACH_M
 
 	if lift_steps >= PlacementRules.PLAN_PLACE_FLAG:
 		lift_steps -= PlacementRules.PLAN_PLACE_FLAG
@@ -11484,7 +11484,7 @@ func _wheel_ask(peer: int, yaw_deg: int, kit_number: int, at: Vector3) -> void:
 
 	if near_why != "" or (not def.has("needs_running_water") and water_piece(def, at, float(posmod(yaw_deg, 360))).is_empty() and not def.is_empty()):
 		# Any other structure's ghost (R-BUILD-CLAN-OWN): placing's own refusal near another player's building, percent -1 as a water piece's.
-		if send_wheel_share.is_valid() and at.is_finite() and _peer_pos.has(peer) and _peer_pos[peer].distance_to(at) <= PLACE_REACH_M:
+		if send_wheel_share.is_valid() and at.is_finite() and _peer_pos.has(peer) and _peer_pos[peer].distance_to(at) <= PlacementRules.BLUEPRINT_REACH_M:   # a blueprint ghost aims this far (an item's only 5 m)
 			send_wheel_share.call(peer, at, yaw_deg, -1, near_why)
 
 		return
@@ -11492,8 +11492,8 @@ func _wheel_ask(peer: int, yaw_deg: int, kit_number: int, at: Vector3) -> void:
 	# A water piece's ghost (a barrel, a tank, a well...) asks the same way: the answer is placing's own refusal (_water_refusal: a loop, too many
 	# sources, no ground water), percent -1, so a green ghost always places (hands-on screens, 23 Nov 2026: these showed green and were refused).
 	if not def.has("needs_running_water") and send_wheel_share.is_valid() and not water_piece(def, at, float(posmod(yaw_deg, 360))).is_empty():
-		if not at.is_finite() or not _peer_pos.has(peer) or _peer_pos[peer].distance_to(at) > PLACE_REACH_M:
-			return   # only where it could be placed (placing refuses farther first): no far reads of the ground water for a moving ghost
+		if not at.is_finite() or not _peer_pos.has(peer) or _peer_pos[peer].distance_to(at) > PlacementRules.BLUEPRINT_REACH_M:
+			return   # only where it could be placed (placing refuses farther first; a blueprint BLUEPRINT_REACH_M): no far reads of the ground water
 
 		var judged: Array = _water_ghost_spot(def, at, yaw_deg)
 		send_wheel_share.call(peer, at, yaw_deg, -1, _water_refusal(def, judged[0], int(judged[1])))
@@ -22763,7 +22763,7 @@ func _plan_pipe(peer: int, inv, bp: int, code: int, yaw_cd: int, at: Vector3) ->
 	if inv == null or not _peer_pos.has(peer) or not at.is_finite() or str(def.get("hand_laid", "")) == "" or not _can_blueprint(peer, inv, row):
 		return
 
-	if (_peer_pos[peer] as Vector3).distance_to(at) > PlacementRules.PLAN_REACH_M:
+	if (_peer_pos[peer] as Vector3).distance_to(at) > PlacementRules.PLAN_PIECE_REACH_M:   # as a plan's other pieces (place_reach_of)
 		_say(peer, "Too far to place that.")
 		return
 

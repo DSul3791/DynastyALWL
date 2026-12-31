@@ -569,8 +569,7 @@ func _sync_build_tool() -> void:
 	if tool != "" and tool != blueprints.tool:
 		blueprints.clear()
 		blueprints.category = ""   # the other list has other groups
-		blueprints.tool = tool
-		_plan_queue.clear()
+		blueprints.tool = tool   # a plan being set down goes on (as above)
 
 
 func _hoe_in_hand() -> bool:
@@ -695,7 +694,7 @@ func _clear_sites_here() -> void:
 
 
 # A saved plan placed: the anchor goes where the ghost is and the other pieces follow, one every PLAN_STEP_MSEC so nothing stalls a frame and
-# the server has each piece in place before the next arrives. The server checks every piece (ground, blocks) as if placed by hand; it takes nothing and allows PLAN_REACH_M.
+# the server has each piece in place before the next arrives. The server checks every piece (ground, blocks) as if placed by hand; it takes nothing and allows PLAN_PIECE_REACH_M.
 const PLAN_STEP_MSEC := 150
 const ROPE_BED_PROBE_M := 300.0   # how far down the ghost of a trap on a rope looks for the bed: its rope pays out to any depth (R-FISH-TRAP-ROPE)
 const PLACE_REACH_M := 6.0   # the server's PLACE_REACH_M (server_items.gd): a spot farther from the player's feet is refused
@@ -2708,8 +2707,9 @@ func _update_blueprint() -> void:
 	_sync_build_tool()
 
 	if (blueprints.picked > 0 or blueprints.is_open or blueprints.mode != blueprints.DEFAULT_MODE) and _build_tier() <= 0:
-		blueprints.clear()   # the hammer or knife is put away: the pick and the list go with it
-		_plan_queue.clear()
+		blueprints.clear()   # the hammer or knife is put away: the pick and the list go with it, but a plan being set down goes on (one piece
+		                     # each PLAN_STEP_MSEC; the server asks for the hammer on the hand bar, not in the hand). Dave 31 Dec 2026: only the
+		                     # pieces nearest him went down.
 
 	if not _is_placeable() and not _blueprinting():
 		if _blueprint != null:
@@ -2949,7 +2949,7 @@ func _update_blueprint() -> void:
 			_plan_blocked_n = int(plan_check[0])
 			blueprint_state = str(plan_check[1])   # the first piece's reason: the server would refuse it and leave the pieces on it unsupported
 
-	# The server refuses a spot more than PLACE_REACH_M (6 m) from the player's feet; the ghost's ray starts at the camera, which in third person
+	# The server refuses a spot more than PLACE_REACH_M (6 m; a blueprint BLUEPRINT_REACH_M) from the player's feet; the ghost's ray starts at the camera, which in third person
 	# is behind the body, so a green ghost could still be refused with "Too far to place that".
 	if (blueprint_state == "open" or blueprint_state == "covered") and _inv._player_position.is_valid() and (_inv._player_position.call() as Vector3).distance_to(Interact.place_reach_point(PlacementRules.structure_of_kit(_placement, kit), _blueprint_at, _inv._player_position.call())) > (maxf(PlacementRules.BLUEPRINT_REACH_M, Interact.place_reach_m(PlacementRules.structure_of_kit(_placement, kit), PLACE_REACH_M)) if _blueprinting() else Interact.place_reach_m(PlacementRules.structure_of_kit(_placement, kit), PLACE_REACH_M)):   # the server's place_reach_of
 		blueprint_state = "far"   # a trap on a rope is measured from straight over it, as the server does (R-FISH-TRAP-ROPE)

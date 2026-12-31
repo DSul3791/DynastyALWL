@@ -210,6 +210,8 @@ func _init() -> void:
 		var stock: int = have(member)
 		items.action(1, Net.ACT_REPAIR_STRUCT, far_ids[0], hammer_slot + 1, 0, Vector3.ZERO)
 		check(have(member) == stock and items._items[far_ids[0]]["struct"].has("site"), "but the hammer cannot put materials in from 25 m")
+		HeldTool.hit_site(items, far_ids[0])   # walks up beside it, then hits
+		check(have(member) < stock, "walked up beside it, the hammer puts materials in (%d of %d left in the pack)" % [have(member), stock])
 
 	var too_far: Vector3 = HERE + Vector3(0.0, 0.0, Rules.BLUEPRINT_REACH_M + 10.0)
 	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bp["number"]), 0, 0, too_far)
