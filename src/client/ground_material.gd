@@ -20,6 +20,12 @@ uniform vec3 palette[64];
 // assets/pbr/ground, packed by tools/pack_ground_pbr.py: R brightness, G and B the normal, A roughness). Each palette
 // entry names the layer it uses; a mix of materials mixes the layers.
 global uniform sampler2DArray ground_detail : filter_linear_mipmap, repeat_enable;
+const float WIDE_TILE = 4.33;     // W3 G1: the second tile is 13 m when tile_m is 3 m
+const float WIDE_SHARE = 0.4;     // its share of the 60/40 mix
+const float WIDE_LIFT = 1.35;     // two uncorrelated copies mixed 60/40 keep about 0.72 of the contrast; this gives it back
+const float HEIGHT_BLEND = 0.6;   // W3 G4: how much the photo height moves a layer's weight
+const float HEIGHT_EDGE = 0.2;    // the width of the meeting band, in weight
+const float VAST_SHADE = 0.12;    // W3 G3: brightness swing of the 300 m patches, either way
 uniform float layer_of[64];
 uniform float layer_mean[6];
 uniform float layer_strength[6];
@@ -276,20 +282,63 @@ void fragment() {
 	vec2 uv_top = world_pos.xz / tile_m;
 	vec2 uv_x = world_pos.zy / tile_m;
 	vec2 uv_z = world_pos.xy / tile_m;
+	// World looks W3 (WORLD_LOOKS_PLAN.md 4.1, Dave 30 Dec 2026: "missing textures and roughness ... overly smooth and bland"). G2, Medium and
+	// up: the 3 m tile wanders by up to 0.6 of a tile over about 14 m, so its grid never lines up into rows across a field. Low skips it.
+	if (ground_triplanar) {
+		uv_top += (vec2(vnoise(world_pos * 0.07), vnoise(world_pos * 0.07 + 19.0)) - 0.5) * 0.6;
+	}
+	// G1: a second, 13 m tile of the same photo on the top projection, mixed 60/40, so patch-size detail shows with the pebble-size detail
+	// and the 3 m repeat breaks up. The mix of two copies is flatter than one, so the detail is pushed back by WIDE_LIFT. One tap a layer.
+	vec2 uv_wide = world_pos.xz / (tile_m * WIDE_TILE) + vec2(0.37, 0.71);
+	vec4 tk[6];
+	float dk[6];
+	for (int k = 0; k < 6; k++) {
+		tk[k] = vec4(0.5);
+		dk[k] = 0.0;
+		if (lw[k] < 0.02) {
+			continue;
+		}
+		vec4 t = mix(texture(ground_detail, vec3(uv_top, float(k))), texture(ground_detail, vec3(uv_wide, float(k))), WIDE_SHARE);
+		float d = layer_mean[k] + (t.r - layer_mean[k]) * WIDE_LIFT;
+		if (tw.y < 0.99) {
+			d = d * tw.y + texture(ground_detail, vec3(uv_x, float(k))).r * tw.x + texture(ground_detail, vec3(uv_z, float(k))).r * tw.z;
+		}
+		tk[k] = t;
+		dk[k] = d;
+	}
+	// G4, Medium and up: where two layers meet, the one whose texture stands higher there wins (the photo brightness stands in for height):
+	// pebbles show through soil at their tops, not as a fade. hw keeps each layer's share of the whole; Low keeps the plain mix.
+	float hw[6];
+	float h_top = -1.0;
+	for (int k = 0; k < 6; k++) {
+		hw[k] = lw[k];
+		if (ground_triplanar && lw[k] >= 0.02) {
+			h_top = max(h_top, lw[k] + HEIGHT_BLEND * (dk[k] - layer_mean[k]));
+		}
+	}
+	if (ground_triplanar && h_top > -1.0) {
+		float h_sum = 0.0;
+		float l_sum = 0.0;
+		for (int k = 0; k < 6; k++) {
+			if (lw[k] >= 0.02) {
+				hw[k] = max(lw[k] + HEIGHT_BLEND * (dk[k] - layer_mean[k]) - h_top + HEIGHT_EDGE, 0.0);
+				h_sum += hw[k];
+				l_sum += lw[k];
+			}
+		}
+		for (int k = 0; k < 6; k++) {
+			hw[k] = lw[k] >= 0.02 ? hw[k] * l_sum / max(h_sum, 0.0001) : lw[k];
+		}
+	}
 	for (int k = 0; k < 6; k++) {
 		if (lw[k] < 0.02) {
 			continue;
 		}
-		vec4 t = texture(ground_detail, vec3(uv_top, float(k)));
-		float d = t.r;
-		vec2 b = t.gb * 2.0 - 1.0;
-		if (tw.y < 0.99) {
-			d = d * tw.y + texture(ground_detail, vec3(uv_x, float(k))).r * tw.x + texture(ground_detail, vec3(uv_z, float(k))).r * tw.z;
-		}
-		detail += (d - layer_mean[k]) * layer_strength[k] * lw[k];
-		slope_push += b * tw.y * layer_bump[k] * lw[k];
-		tex_rough += t.a * lw[k];
-		rough_w += lw[k];
+		vec2 b = tk[k].gb * 2.0 - 1.0;
+		detail += (dk[k] - layer_mean[k]) * layer_strength[k] * hw[k];
+		slope_push += b * tw.y * layer_bump[k] * hw[k];
+		tex_rough += tk[k].a * hw[k];
+		rough_w += hw[k];
 	}
 	color *= 1.0 + detail * closeness;
 	// Grassy ground takes the colour of the grass drawn on it (grass_view.gd), so the meadow reads
@@ -310,6 +359,10 @@ void fragment() {
 	}
 	// Broad patches of dry and lush, so wide fields are not one flat color.
 	color *= mix(vec3(1.06, 1.0, 0.86), vec3(0.92, 1.04, 0.94), large);
+	// G3 and G6: a second, 300 m scale of the same, plus brightness by up to VAST_SHADE either way: soil water and sun change the ground over
+	// hundreds of metres, so a far valley shows broad patches past the grass cards, not one flat colour. Every distance and tier (ALU only).
+	float vast = smoothstep(0.25, 0.75, vnoise(world_pos * vec3(0.0033, 0.0, 0.0033) + 41.0));
+	color *= mix(vec3(1.04, 1.0, 0.9), vec3(0.95, 1.03, 0.97), vast) * (1.0 + VAST_SHADE * (2.0 * vnoise(world_pos * vec3(0.0041, 0.0, 0.0041) + 77.0) - 1.0));
 
 	// Fen, bog and swamp (Dave 21 Nov 2026: "make fens, bogs and swamps stand out"): dark, wet ground that reads as a dark patch from far off,
 	// each its own: fen near-black peat with sedge-green flecks, bog brown with rust-red and ochre-green moss, swamp black mud. Linear colours.
@@ -759,7 +812,7 @@ const PBR_FILES := ["turf", "litter", "gravel", "mud_sand", "mud_sand", "rock"]
 const PBR_MEAN := [0.309, 0.513, 0.841, 0.591, 0.591, 0.451]
 const PBR_STRENGTH := [3.5, 1.9, 3.5, 3.1, 1.9, 2.2]           # photo brightness varies less than the old tiles, so it is pushed harder
 const PBR_BUMP := [0.9, 1.1, 1.0, 0.8, 0.7, 1.1]
-const TEXTURE_PX := [256, 512, 1024, 1024]                       # per quality level (Low, Medium, High, Ultra)
+const TEXTURE_PX := [512, 512, 1024, 1024]                       # per quality level (Low, Medium, High, Ultra); Low 256 -> 512 (WORLD_LOOKS_PLAN G5, about +6 MB)
 
 
 static func layers() -> PackedFloat32Array:

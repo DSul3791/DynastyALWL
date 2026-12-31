@@ -1,11 +1,13 @@
 extends SceneTree
 
-# World looks slice W2 (WORLD_LOOKS_PLAN.md, Dave 31 Dec 2026): hardwoods turn colour by stand, the same for every player, and every
-# player's clouds drift on the shared game clock.
+# World looks slices W2 and W3 (WORLD_LOOKS_PLAN.md, Dave 31 Dec 2026): hardwoods turn colour by stand, the same for every player, and every
+# player's clouds drift on the shared game clock; the ground keeps or raises its texture size on every tier.
 #   godot --headless --path . --script res://src/worldgen/tools/test_world_looks.gd
 
 const FloraView := preload("res://src/flora/flora_view.gd")
 const SkyClouds := preload("res://src/client/sky_clouds.gd")
+const GroundMaterial := preload("res://src/client/ground_material.gd")
+const GROUND_PX_BASELINE := [256, 512, 1024, 1024]   # ground texture size per tier at the W1 baseline (f724d704e): never lower (Dave: never downgrade textures)
 
 var _failures: int = 0
 
@@ -114,7 +116,7 @@ func _init() -> void:
 		cache_ok = cache_ok and FloraView.stand_autumn_color(n, p, FloraView.AUTUMN, cache) == FloraView.stand_autumn_color(n, p)
 		cache_ok = cache_ok and FloraView.stand_autumn_color(n, p, gold, cache) == FloraView.stand_autumn_color(n, p, gold)
 
-	_check(cache_ok and cache.size() > 9, "the stand cache gives the same colours as no cache (%d entries)" % cache.size())
+	_check(cache_ok and cache.size() > 30, "the stand cache gives the same colours as no cache (%d entries)" % cache.size())
 
 	# Two clients that started at different times see the clouds at the same place: TIME + offset (wrapped at 3600) agree.
 	var hour: float = 14.25
@@ -125,6 +127,15 @@ func _init() -> void:
 	var a_cloud: float = fposmod(a_time + SkyClouds.cloud_clock_offset(hour, a_ticks), 3600.0)
 	var b_cloud: float = fposmod(b_time + SkyClouds.cloud_clock_offset(hour, b_ticks), 3600.0)
 	_check(absf(a_cloud - b_cloud) < 0.01 and absf(a_cloud - hour * 150.0) < 0.01, "two clients' cloud clocks agree (%.2f, %.2f)" % [a_cloud, b_cloud])
+
+	# W3 ground: no tier's ground texture is smaller than the baseline, and Low is 512 px (G5).
+	var px_ok: bool = GroundMaterial.TEXTURE_PX.size() == GROUND_PX_BASELINE.size()
+
+	for q in range(GROUND_PX_BASELINE.size()):
+		px_ok = px_ok and int(GroundMaterial.TEXTURE_PX[q]) >= int(GROUND_PX_BASELINE[q])
+
+	_check(px_ok and int(GroundMaterial.TEXTURE_PX[0]) >= 512, "ground textures never below the baseline; Low 512 px (%s)" % str(GroundMaterial.TEXTURE_PX))
+	_check(GroundMaterial.SHADER.contains("uv_wide") and GroundMaterial.SHADER.contains("HEIGHT_BLEND") and GroundMaterial.SHADER.contains("VAST_SHADE"), "ground shader has the two tile sizes, height blend and 300 m patches")
 
 	print("test_world_looks: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	quit(1 if _failures > 0 else 0)
