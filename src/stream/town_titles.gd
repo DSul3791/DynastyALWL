@@ -193,6 +193,17 @@ static func skip(town, t: Dictionary, rec: Dictionary, job: Dictionary) -> bool:
 	return duty != "" and duty != str(rec["title"]) and has_work(town, t, str(rec["title"]))
 
 
+# skip, and the order put down when he holds it (ServerTown._take_order: one line there).
+static func skip_put(town, t: Dictionary, rec: Dictionary, job: Dictionary, id: String) -> bool:
+	if not skip(town, t, rec, job):
+		return false
+
+	if (job.get("workers", []) as Array).has(id):
+		town._put_down(t, job, id, "his own title has work")
+
+	return true
+
+
 # Whether a title has an order on the board that can be worked now (claimable, not held for the roads).
 static func has_work(town, t: Dictionary, title: String) -> bool:
 	var now: float = town._now()

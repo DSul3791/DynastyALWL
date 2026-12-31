@@ -3836,8 +3836,11 @@ func eat_slot(slot: int) -> bool:
 	var entry: Dictionary = table.entry(table.id_of(number))
 
 	if knowledge != null and not entry.get("look_alikes", []).is_empty() and not knowledge.is_known("i%d" % number):
-		_on_notice("You are not sure what %s really is. Press %s for inspection mode and hover it before you use it." % [table.sentence_name(number), KeyBindings.shown_key("inspect")])
-		return false
+		var seen: String = close_look(number)
+
+		if seen != "":
+			_on_notice("You look closely but are not sure what %s really is (%s). Look again in a minute." % [table.sentence_name(number), seen])
+			return false
 
 	_eat_item = table.id_of(number)
 	net.inventory_action.rpc_id(1, Net.ACT_EAT, slot, 0, 0, Vector3.ZERO)
@@ -9604,8 +9607,11 @@ func _start_craft(number: int, count: int = 1, variant: int = 0) -> void:
 
 	for item in recipes.recipe(number).get("identify", []):
 		if knowledge != null and not knowledge.is_known("i%d" % item):
-			_on_notice("You are not sure what %s really is. Press %s for inspection mode and hover it before you use it." % [table.sentence_name(item), KeyBindings.shown_key("inspect")])
-			return
+			var seen: String = close_look(item)
+
+			if seen != "":
+				_on_notice("You look closely but are not sure what %s really is (%s). Look again in a minute." % [table.sentence_name(item), seen])
+				return
 
 	net.inventory_action.rpc_id(1, Net.ACT_CRAFT_QUEUE, number, variant, count, Vector3(float(_hand_slot() + 1), 0.0, 0.0))   # at.x: the hand slot + 1 (126; no longer needed: a kept tool counts from the pack)
 
@@ -9643,6 +9649,18 @@ func _split_selected() -> void:
 
 	net.inventory_action.rpc_id(1, Net.ACT_SPLIT, _selected, 0, inventory.counts[_selected] / 2, Vector3.ZERO)
 	_selected = -1
+
+
+# Using or crafting with a herb that looks like something else is a close look at it: the same roll as hovering it in inspection mode
+# (InspectionKnowledge.reveal, its 60 s retry shared). "" when it is known (now or before), else what the character sees: "Unknown" or
+# "Might be ...". Thread's pick after Dave's 31 Dec 2026 report (the pack named his Yarrow, the mortar and pestle refused it).
+func close_look(number: int) -> String:
+	if knowledge == null or knowledge.is_known("i%d" % number):
+		return ""
+
+	var entry: Dictionary = table.entry(table.id_of(number))
+	var seen: String = knowledge.reveal("i%d" % number, table.name_of(number), int(entry.get("familiarity", 100)), "horticulture", entry.get("look_alikes", []))
+	return "" if knowledge.is_known("i%d" % number) else seen
 
 
 # Hover text for a slot. In inspection mode the name follows what the character knows (the truth,

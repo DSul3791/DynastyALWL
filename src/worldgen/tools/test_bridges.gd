@@ -135,6 +135,14 @@ func _tiers() -> void:
 	var calm: Dictionary = BridgeRules.shape(sturdy, Vector3.ZERO, 0.0, 3, bed, river, slow)
 	check(str(calm["why"]) == "" and is_equal_approx(float(calm["sup"][0]), 5.75), "in water running 4 m/s its pier stands, 4.75 m down to the bed and 1 m in (%s)" % str(calm.get("sup")))
 	check(str(BridgeRules.shape(rustic, Vector3.ZERO, 0.0, 10, flat, brook, fast)["why"]) == "", "fast water where no support stands does not matter")
+	# The drawn speed on steep brooks reads 7 to 12 m/s; the foot meets at most critical flow, sqrt(9.81 x depth) (Dave 31 Dec 2026: every bridge
+	# was refused for fast water).
+	check(is_equal_approx(BridgeRules.current_m_s(10.0, 0.5), sqrt(9.81 * 0.5)) and is_equal_approx(BridgeRules.current_m_s(1.0, 0.5), 1.0), "a drawn 10 m/s in 0.5 m of water is capped at critical flow, 2.21 m/s; a slow 1 m/s is kept")
+	var shallow_bed: Callable = func(_x: float, z: float) -> float: return -1.5 if z < -1.0 and z > -9.0 else 0.0
+	var shallow: Callable = func(_x: float, z: float) -> float: return 0.5 if z < -1.0 and z > -9.0 else 0.0
+	var steep: Callable = func(_x: float, _z: float) -> float: return 10.0
+	check(str(BridgeRules.shape(_cfg("rustic_log_bridge_10"), Vector3.ZERO, 0.0, 4, shallow_bed, shallow, steep)["why"]) == "", "a 10 m Rustic bridge over a brook 0.5 m deep drawn at 10 m/s: its crib meets 2.21 m/s, under the 3 m/s it holds")
+	check(str(BridgeRules.shape(sturdy, Vector3.ZERO, 0.0, 3, bed, river, func(_x: float, _z: float) -> float: return 12.0)["why"]) == "bridge_current", "in a 3 m deep river critical flow is 5.42 m/s: a drawn 12 m/s still refuses the 5 m/s stone pier")
 
 	# The bill: the deck and ramps by the metre, every support by the metre of its height, one line an item.
 	var row: Dictionary = _bp_row("rustic_log_bridge_20")

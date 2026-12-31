@@ -8,7 +8,7 @@ a copper, rounded to a plain number (the first-day lot rule, docs/ECONOMY_FIRST_
 Berries go by the bowl (Dave 2 Dec 2026: "hobb will buy them for 2 cp per /250 berries and sells a bowl of 250 for 5cp"; "cherries are much
 larger so can only fit say 20 in a bowl"): a berry up to BOWL_SMALL_KG fills a bowl at 250, a bigger one at 20; a bowl is worth BOWL_VALUE
 copper, which Hob's usual rates (coins.json trade) turn into about 2 paid and 5 asked for raspberries. Each berry row also gets the
-"seasons" it is picked in: out of them it is dearer both ways (coins.json trade.off_season). Bowls are set again on every run.
+"seasons" it is picked in (no price change out of season: Dave 30 Dec 2026, no winter pricing). Bowls are set again on every run.
 Run from the repo root after tools/gen_gathered_items.py adds yields:  python3 tools/price_gathered.py
 """
 import json, math
@@ -77,7 +77,7 @@ def main():
         if name in BERRIES:
             size = "small" if float(kg_of.get(name, 0.0)) <= BOWL_SMALL_KG else "large"
             row["value"], row["sell_lot"], row["lot_name"] = BOWL_VALUE[name] * UNITS["bowl"], BOWL[size], "bowl"
-            row["seasons"] = sorted(seasons.get(name, {"summer", "autumn"}) - ({"spring"} if name in NO_SPRING else set()))   # off season he pays and asks more (coins.json off_season)
+            row["seasons"] = sorted(seasons.get(name, {"summer", "autumn"}) - ({"spring"} if name in NO_SPRING else set()))   # the seasons it is picked in (no off-season price: Dave 30 Dec 2026)
             print(name, "bowl of", BOWL[size], "value", row["value"], row["seasons"])
             continue
         if int(row.get("value", 0)) > 0 or name in NEVER:

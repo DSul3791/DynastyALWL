@@ -323,7 +323,9 @@ var _melee_cfg: Dictionary = {}       # data/items/melee.json: the blow of an it
 var _cooking: Dictionary = {}
 var _structures: Dictionary = {}    # structures.json: kind -> definition
 var _struct_gap_m: float = 2.5
-var _placing_plan: bool = false   # _place is putting down a saved plan's piece: its site is marked "plan"
+var _placing_plan: bool = false   # _place is putting down a saved plan's piece: its site is marked "plan" with its batch (_plan_batch_of)
+var _plan_batch: Dictionary = {}   # peer -> [batch id (its first site's item id), last plan piece msec]
+const PLAN_BATCH_GAP_MSEC := 20000  # a plan's pieces come every 150 ms (held_item _plan_step) and its first says so (PLAN_FIRST_FLAG); a longer pause also starts a new batch
 var _blueprints: Dictionary = {}    # blueprints.json: number -> row (with its "id"), placed from the hammer instead of a kit item
 var _blueprint_of_kit: Dictionary = {}   # kit item id -> blueprint number (a piece takes down into its materials, not a kit)
 var _retired_blueprint_of_kit: Dictionary = {}   # kit item id -> a retired clear_at_load blueprint row: such a piece in a saved world is cleared at load (PLUMBING_DESIGN s10)
@@ -9528,6 +9530,71 @@ func crew_fire_tend(id: int, wood: String, count: int, town_id: String) -> int:
 	return put
 
 
+# --- A town household's Fireplace (winter savings W2, town_home_wood.gd): found, read and fed with its fuel as a player does (E) ---
+
+# The id of the nearest placed light (structures.json use "light") within r of at whose fuel is `fuel` (-1: none).
+func crew_light_near(at: Vector3, r: float, fuel: String) -> int:
+	var best: int = -1
+	var best_d: float = r
+
+	for id in _ids_near(at, r):
+		if not _items.has(id) or not _items[id].has("struct") or _items[id]["struct"].has("site"):
+			continue   # a blueprint site is no light yet
+
+		var it: Dictionary = _items[id]
+		var def: Dictionary = _structures.get(str(it["struct"].get("kind", "")), {})
+		var d: float = Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length()
+
+		if str(def.get("use", "")) == "light" and str(def.get("fuel", "")) == fuel and d <= best_d:
+			best_d = d
+			best = int(id)
+
+	return best
+
+
+# Seconds of light the fixture has left (0 when out; -1: no such light).
+func crew_light_left(id: int) -> float:
+	if not _items.has(id) or not _items[id].has("struct"):
+		return -1.0
+
+	return float(_items[id]["struct"].get("fuel_left", 0.0)) if bool(_items[id]["struct"].get("lit", false)) else 0.0
+
+
+# One of the light's fuel into it and lit, as a player's E (_light_fixture: refused while more than one fuel's burn is left): 1 when it
+# went in, 0 when refused, -1 no such light.
+func crew_light_fuel(id: int, town_id: String) -> int:
+	if not _items.has(id) or not _items[id].has("struct"):
+		return -1
+
+	var def: Dictionary = _structures.get(str(_items[id]["struct"].get("kind", "")), {})
+	var number: int = table.number_of(str(def.get("fuel", "")))
+
+	if number <= 0:
+		return -1
+
+	if _crew_inv == null:
+		_crew_inv = InventoryScript.new(table)
+		_crew_inv.hotbar_slots = 10
+		_crew_inv.add(table.number_of("iron_hammer"), 1)
+
+	_crew_inv.add(number, 1)
+	var before: int = _crew_inv.count_of(number)
+	var notice: Callable = send_notice
+	send_notice = _crew_hear
+	_peer_pos[CREW_PEER] = _items[id]["pos"]
+	_peer_key[CREW_PEER] = town_id
+	_light_fixture(CREW_PEER, _crew_inv, _items[id], def)
+	var put: int = before - _crew_inv.count_of(number)
+
+	if _crew_inv.count_of(number) > 0:
+		_crew_inv.remove(number, _crew_inv.count_of(number))   # refused: it goes back to the household's woodpile (the caller's count)
+
+	_peer_pos.erase(CREW_PEER)
+	_peer_key.erase(CREW_PEER)
+	send_notice = notice
+	return put
+
+
 # --- The town's warehouse crates (server_town.gd warehouse part 2): a built store's contents, read and changed by the town's keeper ---
 
 func _crew_box(id: int):
@@ -9773,6 +9840,30 @@ func crew_store_take_one(id: int, item_id: String) -> Array:
 	save_soon([id])
 	_push_box(id, box)
 	return [item_id, (taken[0][1] as Dictionary).duplicate(true), int(taken[0][2])]
+
+
+# Takes every stack of item_id in the built store whose freshness is at or below `fresh` (its real age: the store's place and the season aged
+# it; winter savings W4, the reserve's rotation). -> the units taken. A food that never spoils has freshness 1.0, so it never comes out.
+func crew_store_take_old(id: int, item_id: String, fresh: float) -> int:
+	var box = _crew_box(id)
+	var number: int = table.number_of(item_id)
+
+	if box == null or number <= 0:
+		return 0
+
+	var n: int = 0
+
+	for i in box.slot_count:
+		if box.numbers[i] == number and table.freshness(number, box.wear[i]) <= fresh:
+			n += box.counts[i]
+			box.clear_slot(i)
+
+	if n > 0:
+		_dirty = true
+		save_soon([id])
+		_push_box(id, box)
+
+	return n
 
 
 # Puts an item taken by crew_store_take_one back into the built store, as it was. -> true when it went in.
@@ -11219,7 +11310,11 @@ func _cave_ground(at: Vector3, surface: float) -> float:
 func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps: int = 0, blueprint: Dictionary = {}) -> void:
 	var number: int = 0
 	var kit_id: String = ""
-	var from_plan: bool = lift_steps >= PlacementRules.PLAN_PLACE_FLAG and not blueprint.is_empty()   # a piece of a saved building plan (R-BUILD-SAVED-PLANS): a site from up to PLAN_REACH_M
+	if lift_steps >= PlacementRules.PLAN_FIRST_FLAG:   # the first piece of a plan: a new plan batch
+		lift_steps -= PlacementRules.PLAN_FIRST_FLAG
+		_plan_batch.erase(peer)
+
+	var from_plan: bool = lift_steps >= PlacementRules.PLAN_PLACE_FLAG and not blueprint.is_empty()   # a piece of a saved building plan (R-BUILD-SAVED-PLANS): a site from up to PLAN_PIECE_REACH_M
 
 	if lift_steps >= PlacementRules.PLAN_PLACE_FLAG:
 		lift_steps -= PlacementRules.PLAN_PLACE_FLAG
@@ -11292,7 +11387,7 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 
 		return
 
-	if _peer_pos[peer].distance_to(Interact.place_reach_point(_structure_of_kit(kit_id), at, _peer_pos[peer])) > (PlacementRules.PLAN_REACH_M if from_plan else Interact.place_reach_m(_structure_of_kit(kit_id), PLACE_REACH_M)):   # a trap on a rope: from straight over it (R-FISH-TRAP-ROPE)
+	if _peer_pos[peer].distance_to(Interact.place_reach_point(_structure_of_kit(kit_id), at, _peer_pos[peer])) > PlacementRules.place_reach_of(not blueprint.is_empty(), from_plan, Interact.place_reach_m(_structure_of_kit(kit_id), PLACE_REACH_M)):   # a trap on a rope: from straight over it (R-FISH-TRAP-ROPE)
 		_say(peer, "Too far to place that.")   # every refusal below says why, so the ghost doing nothing is never a mystery (Dave 31 Oct 2026)
 		return
 
@@ -11548,7 +11643,7 @@ func _wheel_ask(peer: int, yaw_deg: int, kit_number: int, at: Vector3) -> void:
 
 	if near_why != "" or (not def.has("needs_running_water") and water_piece(def, at, float(posmod(yaw_deg, 360))).is_empty() and not def.is_empty()):
 		# Any other structure's ghost (R-BUILD-CLAN-OWN): placing's own refusal near another player's building, percent -1 as a water piece's.
-		if send_wheel_share.is_valid() and at.is_finite() and _peer_pos.has(peer) and _peer_pos[peer].distance_to(at) <= PLACE_REACH_M:
+		if send_wheel_share.is_valid() and at.is_finite() and _peer_pos.has(peer) and _peer_pos[peer].distance_to(at) <= (PlacementRules.BLUEPRINT_REACH_M if near_why != "" else PLACE_REACH_M):   # a refusal reaches a blueprint ghost (40 m); a plain -1 only within hand reach, as before
 			send_wheel_share.call(peer, at, yaw_deg, -1, near_why)
 
 		return
@@ -11556,8 +11651,8 @@ func _wheel_ask(peer: int, yaw_deg: int, kit_number: int, at: Vector3) -> void:
 	# A water piece's ghost (a barrel, a tank, a well...) asks the same way: the answer is placing's own refusal (_water_refusal: a loop, too many
 	# sources, no ground water), percent -1, so a green ghost always places (hands-on screens, 23 Nov 2026: these showed green and were refused).
 	if not def.has("needs_running_water") and send_wheel_share.is_valid() and not water_piece(def, at, float(posmod(yaw_deg, 360))).is_empty():
-		if not at.is_finite() or not _peer_pos.has(peer) or _peer_pos[peer].distance_to(at) > PLACE_REACH_M:
-			return   # only where it could be placed (placing refuses farther first): no far reads of the ground water for a moving ghost
+		if not at.is_finite() or not _peer_pos.has(peer) or _peer_pos[peer].distance_to(at) > PlacementRules.BLUEPRINT_REACH_M:
+			return   # only where it could be placed (placing refuses farther first; a blueprint BLUEPRINT_REACH_M): no far reads of the ground water
 
 		var judged: Array = _water_ghost_spot(def, at, yaw_deg)
 		send_wheel_share.call(peer, at, yaw_deg, -1, _water_refusal(def, judged[0], int(judged[1])))
@@ -12383,6 +12478,16 @@ func _wet_fire_wood(fire: Dictionary) -> void:
 var _wood_job: Dictionary = {}
 
 
+# The wet-wood pass's cover of each loose wood piece in the rain: id -> [pass, covered, pos]. A town's log piles in rain made one cover call
+# a log a pass (Lane A probe 81eda308: 22-34k calls, up to 1.2 s per 60 s). A piece keeps its answer for wet_wood.cover_keep_passes passes
+# (default 4: 60 real s at tick_s 15) while it does not move, so a roof built over a pile keeps its logs dry from at most that late.
+# Each pass keeps only the pieces it looked at (_wood_cover_was: the pass before).
+const WOOD_COVER_KEEP_PASSES := 4
+var _wood_cover: Dictionary = {}
+var _wood_cover_was: Dictionary = {}
+var _wood_pass: int = 0
+
+
 func _wood_tick(spent: float) -> void:
 	var cfg: Dictionary = table.wet_wood()
 
@@ -12422,7 +12527,10 @@ func _wood_tick(spent: float) -> void:
 	for row in _heat_rows():   # lit campfires and lit Fireplaces and braziers dry the wood round them alike
 		heat.append([row[0], float((row[1] as Dictionary).get("heat_radius_m", 4.0))])
 
-	_wood_job = {"units": units, "fire_x": maxi(int(round(float(cfg.get("fire_dry_x", 6.0)))), 1),
+	_wood_pass += 1
+	_wood_cover_was = _wood_cover
+	_wood_cover = {}
+	_wood_job = {"units": units, "fire_x": maxi(int(round(float(cfg.get("fire_dry_x", 6.0)))), 1), "cover_keep": maxi(int(cfg.get("cover_keep_passes", WOOD_COVER_KEEP_PASSES)), 1),
 		"rain_from": float(cfg.get("rain_from", 0.2)),   # rain where each piece lies (_rain_here): snow up a mountain wets no wood
 		"heat": heat, "rain": {}, "fire_box": {}, "ids": _wood_ids(), "at": 0}
 	_wood_slice(float(cfg.get("budget_ms", 2.0)))
@@ -12488,7 +12596,7 @@ func _wood_slice(budget_ms: float) -> void:
 		if not wet_here and wear <= 0:   # dry and no rain: nothing changes, so no cover call
 			continue
 
-		if wet_here and not (cover_at.is_valid() and float(cover_at.call(pos)) > 0.5):
+		if wet_here and not _wood_covered(id, pos, int(job["cover_keep"])):
 			if wear < full:
 				it["wear"] = full
 				_dirty = true
@@ -12508,6 +12616,19 @@ func _wood_slice(budget_ms: float) -> void:
 			_dirty = true
 
 	_wood_job = {}
+
+
+# Whether a loose wood piece in the rain is under cover (cover_at over 0.5), asked again after keep passes or when it moved (_wood_cover).
+func _wood_covered(id: int, pos: Vector3, keep: int) -> bool:
+	var kept: Variant = _wood_cover.get(id, _wood_cover_was.get(id))
+
+	if kept != null and _wood_pass - int(kept[0]) < keep and kept[2] == pos:
+		_wood_cover[id] = kept
+		return bool(kept[1])
+
+	var covered: bool = cover_at.is_valid() and float(cover_at.call(pos)) > 0.5
+	_wood_cover[id] = [_wood_pass, covered, pos]
+	return covered
 
 
 func _wood_tick_fire(id: int, it: Dictionary, units: int, fire_x: int, raining: bool) -> void:
@@ -14462,8 +14583,12 @@ func _load_world_items() -> void:
 
 				if typeof(saved_site) == TYPE_DICTIONARY:
 					entry["struct"]["site"] = {"bp": int((saved_site as Dictionary).get("bp", 0)), "have": (saved_site as Dictionary).get("have", {})}
-					if bool((saved_site as Dictionary).get("plan", false)):
-						entry["struct"]["site"]["plan"] = true
+					var plan_v: Variant = (saved_site as Dictionary).get("plan", false)
+
+					if typeof(plan_v) == TYPE_FLOAT or typeof(plan_v) == TYPE_INT:
+						entry["struct"]["site"]["plan"] = maxi(int(plan_v), 1)   # its plan batch (_plan_batch_of)
+					elif bool(plan_v):
+						entry["struct"]["site"]["plan"] = 1   # an older save: a plan piece of no known batch
 
 					if typeof((saved_site as Dictionary).get("kinds", null)) == TYPE_DICTIONARY:
 						entry["struct"]["site"]["kinds"] = saved_site["kinds"]   # which items went in (_note_kinds); a 9257 site has none
@@ -21712,7 +21837,7 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 		entry["struct"]["site"] = {"bp": int(site_row["number"]), "have": {}}
 
 		if _placing_plan:
-			entry["struct"]["site"]["plan"] = true   # its station check waits for the hammer hit (_site_station_missing)
+			entry["struct"]["site"]["plan"] = _plan_batch_of(peer, _next_id)   # its station check waits for the hammer hit (_site_station_missing); "Remove blueprints" takes its batch only
 
 		_say(peer, "Blueprint down. Hit it with a hammer to add the materials.")
 
@@ -22803,7 +22928,7 @@ func _take_down_site(peer: int, _inv, id: int, for_builder: bool = false) -> voi
 
 # A saved plan's pipe run or tap set down as a blueprint site (Dave 19 Dec 2026: "Pipes are blueprints also or they should be so you should be able
 # to put them in the plans"). The plan holds a laid run's pose (middle, yaw, pitch, length) or a tap's spot; it goes down as a blue site, taking
-# nothing, from up to PLAN_REACH_M, and the hammer fills it like any blueprint: a run with as many pipes as its length takes (_pipe_site_cost), a
+# nothing, from up to PLAN_PIECE_REACH_M, and the hammer fills it like any blueprint: a run with as many pipes as its length takes (_pipe_site_cost), a
 # tap with one tap. Built (_finish_site), it joins the water pieces as a laid one does. The hand still lays pipes as before (pipe_lay).
 func _plan_pipe(peer: int, inv, bp: int, code: int, yaw_cd: int, at: Vector3) -> void:
 	var row: Dictionary = _blueprints.get(bp, {})
@@ -22813,7 +22938,7 @@ func _plan_pipe(peer: int, inv, bp: int, code: int, yaw_cd: int, at: Vector3) ->
 	if inv == null or not _peer_pos.has(peer) or not at.is_finite() or str(def.get("hand_laid", "")) == "" or not _can_blueprint(peer, inv, row):
 		return
 
-	if (_peer_pos[peer] as Vector3).distance_to(at) > PlacementRules.PLAN_REACH_M:
+	if (_peer_pos[peer] as Vector3).distance_to(at) > PlacementRules.PLAN_PIECE_REACH_M:   # as a plan's other pieces (place_reach_of)
 		_say(peer, "Too far to place that.")
 		return
 
@@ -22831,6 +22956,7 @@ func _plan_pipe(peer: int, inv, bp: int, code: int, yaw_cd: int, at: Vector3) ->
 		struct["paid"] = 0
 
 	var id: int = _next_id
+	struct["site"]["plan"] = _plan_batch_of(peer, id)   # a plan's pipe or tap is one of its pieces ("Remove blueprints" takes it with them)
 	_next_id += 1
 	_items[id] = {"number": table.number_of(str(def.get("item", kind))), "count": 1, "pos": at, "left": 1.0e9, "struct": struct}
 
@@ -22855,8 +22981,31 @@ func _pipe_site_cost(it: Dictionary) -> Array:
 # aimed at, up to PLAN_REACH_M away, and every site joined to it (each within CLEAR_LINK_M of one already taken, as a saved plan links its pieces)
 # come down, each giving back what was put in. Only the player's own sites, or any in admin mode; built pieces never. A doorway site with a built
 # door in it stays (BUGLIST-002), as do sites of another player on your foundation (take those down one by one).
+# Dave 31 Dec 2026 ("I just had two sets of blueprints down and when I tried to delete one it deleted both including the house beside it that
+# was half built"): a site joins only sites of the same plan batch (site "plan", _plan_batch_of); hand-placed sites join only hand-placed ones.
 const CLEAR_LINK_M := 6.0
 const CLEAR_MAX := 400
+
+
+# Which plan batch put a site down (_plan_batch_of): 0 hand-placed, 1 a plan piece from an older save, else the batch's first site id.
+static func _plan_batch_id(row: Dictionary) -> int:
+	var plan_v: Variant = (row["struct"]["site"] as Dictionary).get("plan", 0)
+	return int(plan_v) if typeof(plan_v) == TYPE_INT or typeof(plan_v) == TYPE_FLOAT else (1 if bool(plan_v) else 0)
+
+
+# The batch of a plan piece this peer puts down now: the batch of their last plan piece, or a new one (`id`, the new site's) after a pause of
+# PLAN_BATCH_GAP_MSEC, so two plans set down one after the other stay apart.
+func _plan_batch_of(peer: int, id: int) -> int:
+	var now: int = Time.get_ticks_msec()
+	var last: Array = _plan_batch.get(peer, [])
+
+	if last.is_empty() or now - int(last[1]) > PLAN_BATCH_GAP_MSEC:
+		last = [id, now]
+	else:
+		last[1] = now
+
+	_plan_batch[peer] = last
+	return int(last[0])
 
 
 func _clear_sites(peer: int, inv, id: int) -> void:
@@ -22878,10 +23027,11 @@ func _clear_sites(peer: int, inv, id: int) -> void:
 		_say(peer, "Only the one who built it can take it down.")
 		return
 
-	var near: Array = []   # one walk of the world: the player's sites within reach of the aimed one, then the joins among those only
+	var near: Array = []   # one walk of the world: the player's sites of the same plan batch within reach of the aimed one, then the joins among those only
+	var batch: int = _plan_batch_id(it)
 
 	for other in _items:
-		if other != id and own.call(_items[other]) and (_items[other]["pos"] as Vector3).distance_to(it["pos"]) < 2.0 * PlacementRules.PLAN_REACH_M:
+		if other != id and own.call(_items[other]) and _plan_batch_id(_items[other]) == batch and (_items[other]["pos"] as Vector3).distance_to(it["pos"]) < 2.0 * PlacementRules.PLAN_REACH_M:
 			near.append(other)
 
 	var group: Array = [id]

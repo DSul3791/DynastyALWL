@@ -569,8 +569,7 @@ func _sync_build_tool() -> void:
 	if tool != "" and tool != blueprints.tool:
 		blueprints.clear()
 		blueprints.category = ""   # the other list has other groups
-		blueprints.tool = tool
-		_plan_queue.clear()
+		blueprints.tool = tool   # a plan being set down goes on (as above)
 
 
 func _hoe_in_hand() -> bool:
@@ -680,8 +679,9 @@ func _save_plan_here() -> void:
 
 
 # "Remove blueprints" (Dave 18 Dec 2026): the blueprint under the crosshair, up to the plan reach (the upper floor seen from the ground), goes to
-# the server, which takes it down with every blueprint of the player's own joined to it (server_items._clear_sites).
+# the server, which takes it down with the player's own sites of its plan batch joined to it (server_items._clear_sites).
 func _clear_sites_here() -> void:
+	_plan_queue.clear()   # a plan still being set down stops: "Remove blueprints" is the way to cancel it
 	var from: Vector3 = _camera.global_position
 	var aim: Vector3 = -_camera.global_transform.basis.z
 	var hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + aim * PlacementRules.PLAN_REACH_M))
@@ -695,7 +695,7 @@ func _clear_sites_here() -> void:
 
 
 # A saved plan placed: the anchor goes where the ghost is and the other pieces follow, one every PLAN_STEP_MSEC so nothing stalls a frame and
-# the server has each piece in place before the next arrives. The server checks every piece (ground, blocks) as if placed by hand; it takes nothing and allows PLAN_REACH_M.
+# the server has each piece in place before the next arrives. The server checks every piece (ground, blocks) as if placed by hand; it takes nothing and allows PLAN_PIECE_REACH_M.
 const PLAN_STEP_MSEC := 150
 const ROPE_BED_PROBE_M := 300.0   # how far down the ghost of a trap on a rope looks for the bed: its rope pays out to any depth (R-FISH-TRAP-ROPE)
 const PLACE_REACH_M := 6.0   # the server's PLACE_REACH_M (server_items.gd): a spot farther from the player's feet is refused
@@ -713,6 +713,7 @@ func _start_plan_place() -> void:
 		_inv._on_notice("%s holds only pieces a knife builds now. Pick them from the knife's list" % plan["name"])
 		return
 
+	_plan_queue[0]["first"] = true   # the server starts a new plan batch with it (PLAN_FIRST_FLAG)
 	_plan_queue[0]["lift"] = clampi(int(_plan_queue[0].get("lift", 0)) + lift_steps, 0, PlacementRules.LIFT_MAX_STEPS)   # the plan's own lift (a raised building), plus the wheel
 	_inv._on_notice("Placing %s: %d pieces%s" % [plan["name"], _plan_queue.size(), " (%d left out: a knife builds them now)" % left_out if left_out > 0 else ""])
 
@@ -732,9 +733,12 @@ func _plan_step() -> void:
 	if piece.has("yaw_f"):   # a pipe run or a tap (Dave 19 Dec 2026): its length, slope and exact turn packed as Net.ACT_PLAN_PIPE reads them
 		var code: int = int(round(float(piece["len"]) * 1000.0)) + 100000 * int(round((float(piece["pitch"]) + 90.0) * 100.0))
 		_net.inventory_action.rpc_id(1, Net.ACT_PLAN_PIPE, int(piece["bp"]), code, int(round(float(piece["yaw_f"]) * 100.0)) % 36000, piece["pos"])
+
+		if bool(piece.get("first", false)) and not _plan_queue.is_empty():
+			_plan_queue[0]["first"] = true   # a pipe carries no flag: the next piece starts the batch (shortcut: a plan that starts with a pipe puts that pipe in the batch before it, for PLAN_BATCH_GAP_MSEC)
 		return
 
-	_net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, int(piece["bp"]), int(piece.get("lift", 0)) + PlacementRules.PLAN_PLACE_FLAG, int(piece["yaw"]), piece["pos"])   # the far pieces of a building are in reach (R-BUILD-SAVED-PLANS)
+	_net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, int(piece["bp"]), int(piece.get("lift", 0)) + PlacementRules.PLAN_PLACE_FLAG + (PlacementRules.PLAN_FIRST_FLAG if bool(piece.get("first", false)) else 0), int(piece["yaw"]), piece["pos"])   # the far pieces of a building are in reach (R-BUILD-SAVED-PLANS)
 
 
 # Right click with a hammer or a knife in hand opens or shuts its blueprint list (only right click: Dave 5 Dec 2026, "the hammer menu should only be
@@ -2708,8 +2712,9 @@ func _update_blueprint() -> void:
 	_sync_build_tool()
 
 	if (blueprints.picked > 0 or blueprints.is_open or blueprints.mode != blueprints.DEFAULT_MODE) and _build_tier() <= 0:
-		blueprints.clear()   # the hammer or knife is put away: the pick and the list go with it
-		_plan_queue.clear()
+		blueprints.clear()   # the hammer or knife is put away: the pick and the list go with it, but a plan being set down goes on (one piece
+		                     # each PLAN_STEP_MSEC; the server asks for the hammer on the hand bar, not in the hand). A possible cause of Dave's
+		                     # 31 Dec 2026 report (only the pieces nearest him went down), not reproduced. "Remove blueprints" stops it.
 
 	if not _is_placeable() and not _blueprinting():
 		if _blueprint != null:
@@ -2765,12 +2770,13 @@ func _update_blueprint() -> void:
 		_bridge_drawn = []
 
 	var from: Vector3 = _camera.global_position
-	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from - _camera.global_transform.basis.z * 5.0)
+	var aim_m: float = PlacementRules.BLUEPRINT_REACH_M if _blueprinting() else 5.0   # a blueprint goes down anywhere in sight (Dave 31 Dec 2026); an item from the pack within hand reach
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from - _camera.global_transform.basis.z * aim_m)
 	var hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(query)
 	var aim_dir: Vector3 = -_camera.global_transform.basis.z
 	var solid_m: float = from.distance_to(hit["position"]) if not hit.is_empty() else INF
 
-	if _inv.site_on_ray(from, aim_dir, 5.0, solid_m) != 0:   # a blueprint has no collider: the aim meets its drawn parts, so a piece snaps onto it as onto a built one (Dave 17 Dec 2026, R-BUILD-BLUEPRINT-ORDER)
+	if _inv.site_on_ray(from, aim_dir, aim_m, solid_m) != 0:   # a blueprint has no collider: the aim meets its drawn parts, so a piece snaps onto it as onto a built one (Dave 17 Dec 2026, R-BUILD-BLUEPRINT-ORDER)
 		hit = {"position": from + aim_dir * _inv.site_meet_m, "normal": Vector3.UP}
 
 	if hit.is_empty() and bool(PlacementRules.structure_of_kit(_placement, kit).get("on_rope", false)):   # a trap on a rope (R-FISH-TRAP-ROPE): the bed under the aim, up to its rope's length down
@@ -2948,9 +2954,9 @@ func _update_blueprint() -> void:
 			_plan_blocked_n = int(plan_check[0])
 			blueprint_state = str(plan_check[1])   # the first piece's reason: the server would refuse it and leave the pieces on it unsupported
 
-	# The server refuses a spot more than PLACE_REACH_M (6 m) from the player's feet; the ghost's ray starts at the camera, which in third person
+	# The server refuses a spot more than PLACE_REACH_M (6 m; a blueprint BLUEPRINT_REACH_M) from the player's feet; the ghost's ray starts at the camera, which in third person
 	# is behind the body, so a green ghost could still be refused with "Too far to place that".
-	if (blueprint_state == "open" or blueprint_state == "covered") and _inv._player_position.is_valid() and (_inv._player_position.call() as Vector3).distance_to(Interact.place_reach_point(PlacementRules.structure_of_kit(_placement, kit), _blueprint_at, _inv._player_position.call())) > Interact.place_reach_m(PlacementRules.structure_of_kit(_placement, kit), PLACE_REACH_M):
+	if (blueprint_state == "open" or blueprint_state == "covered") and _inv._player_position.is_valid() and (_inv._player_position.call() as Vector3).distance_to(Interact.place_reach_point(PlacementRules.structure_of_kit(_placement, kit), _blueprint_at, _inv._player_position.call())) > (maxf(PlacementRules.BLUEPRINT_REACH_M, Interact.place_reach_m(PlacementRules.structure_of_kit(_placement, kit), PLACE_REACH_M)) if _blueprinting() else Interact.place_reach_m(PlacementRules.structure_of_kit(_placement, kit), PLACE_REACH_M)):   # the server's place_reach_of
 		blueprint_state = "far"   # a trap on a rope is measured from straight over it, as the server does (R-FISH-TRAP-ROPE)
 
 	var blocked: bool = blueprint_state != "open" and blueprint_state != "covered"   # every reason is red, so a new one can never leave a green ghost that will not place
@@ -4520,7 +4526,7 @@ func _caption() -> String:
 		return "Save building plan: left click a building to keep it; right click: the menu"
 
 	if _hammer_tier() > 0 and blueprints.mode == "clear":
-		return "Remove blueprints: left click a blueprint to take it down with every blueprint of yours joined to it; right click: the menu"
+		return "Remove blueprints: left click a blueprint to take it down with the rest of its plan (hand-placed: the hand-placed ones joined to it); right click: the menu"
 
 	if _is_placeable() and _reason() != "":
 		return "Red: %s" % _reason()

@@ -147,6 +147,8 @@ static func line(town, t: Dictionary) -> String:
 	var book: Dictionary = _book(t)
 	var sup: String = str(book.get("supplier", {}).get("name", ""))
 	var tail: String = (" Our supplier: %s." % sup) if sup != "" else ""
+	var stores: String = preload("res://src/stream/town_inn_cache.gd").line(town, t)   # winter savings W3
+	tail += (" " + stores) if stores != "" else ""
 
 	if open.is_empty():
 		if int(book.get("day", -1)) != town._day(town._now()):

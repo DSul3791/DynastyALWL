@@ -7985,9 +7985,7 @@ static func _goods_slot(y: Dictionary, num: String) -> int:
 
 # Goods pile slot k along the yard's near end (the logs are at the far end), 4 m apart.
 func _goods_spot(y: Dictionary, k: int) -> Vector3:
-	if y.has("store"):
-		return _v3(TownZones.slot(y["store"], k, 4.0, 4.0))   # the store square on the town centre (root-cause plan R3)
-
+	if y.has("store"): return _v3(TownZones.slot(y["store"], k, 4.0, 4.0))   # the store square on the town centre (root-cause plan R3)
 	var dir: Vector2 = Vector2.from_angle(float(y["dir"]))
 	return _v3(Vector2(float(y["x"]), float(y["z"])) - dir * (float(y["half_l"]) - 4.0) + dir.orthogonal() * (-float(y["half_w"]) + 4.0 + 4.0 * float(k)))
 
@@ -9591,11 +9589,7 @@ func _take_order(rec: Dictionary) -> Dictionary:
 		if (_job_role(str(job.get("kind", ""))) != str(rec.get("role", "worker")) and not (miner_builds and str(job.get("kind", "")) == "build") and not (_is_mine_road(job) and str(rec.get("role", "")) == "miner") and not (str(job.get("kind", "")) == "wagon" and preload("res://src/stream/town_wagon_run.gd").relief(self, t, rec)) and not (_job_role(str(job.get("kind", ""))) == "worker" and preload("res://src/stream/town_wagon_run.gd").parked_carter(self, t, rec))) or (_is_mine_road(job) and str(rec.get("role", "")) != "miner" and _road_stage(t) == "mountain"):   # a mine road takes no Mountain Rd hand (Lane A 656d3011)
 			continue   # the miners mine, the sawyer saws; the other workers do the rest
 
-		if preload("res://src/stream/town_titles.gd").skip(self, t, rec, job):
-			if (job["workers"] as Array).has(id):
-				_put_down(t, job, id, "his own title has work")
-
-			continue   # his title's duties first (TOWN_ROOT_CAUSES_PLAN.md R1; Dave: loggers log until every felled tree is in the log lot)
+		if preload("res://src/stream/town_titles.gd").skip_put(self, t, rec, job, id): continue   # his title's duties first (TOWN_ROOT_CAUSES_PLAN.md R1; Dave: loggers log until every felled tree is in the log lot)
 
 		if str(job.get("kind", "")) == "farm" and TownFarmer.other_farm(self, t, rec, job):
 			continue   # a farmer works his own farm only (food plan F8b-2)
@@ -9673,6 +9667,13 @@ func order_of(rec: Dictionary) -> Dictionary:
 
 
 # End of the shift: every order with workers stops; its work front (i, row) stays, and each worker takes it again first tomorrow.
+# Off shift the tick stops orders each frame (a carter's overtime order is stopped when it ends), but the road camps are planned at most once
+# each FRONT_PLAN_EVERY_S game seconds a town: town_front_camp.plan walks every camp worker's drop-offs and the board (Lane A hirefix f724d704:
+# "shift" 24.5 s per 60 s off shift, 25 staff). The first off-shift tick plans at once.
+const FRONT_PLAN_EVERY_S := 60.0
+var _front_plan_s: Dictionary = {}   # town id -> game second of its last road camp plan (not saved: after a restart it plans at once)
+
+
 func _stop_orders(t: Dictionary) -> void:
 	for job in t.get("jobs", []):
 		if str(job.get("state", "")) in ["claimed", "working"] and not preload("res://src/stream/town_wagon_run.gd").kept(self, t, job):   # a carter in overtime keeps his wagon order
@@ -9683,7 +9684,11 @@ func _stop_orders(t: Dictionary) -> void:
 			job.erase("hitched")   # the carter walks back up to the wagon next shift
 			_dirty = true
 
-	preload("res://src/stream/town_front_camp.gd").plan(self, t)   # the road camps: fires, lean-tos and beds for the far-front workers (logistics plan L1b)
+	var now: float = _now()
+
+	if now - float(_front_plan_s.get(str(t["id"]), -1.0e12)) >= FRONT_PLAN_EVERY_S or now < float(_front_plan_s.get(str(t["id"]), -1.0e12)):
+		_front_plan_s[str(t["id"])] = now
+		preload("res://src/stream/town_front_camp.gd").plan(self, t)   # the road camps: fires, lean-tos and beds for the far-front workers (logistics plan L1b)
 
 
 # --- The far-front camp (Dave 21 Dec 2026, mine standards v1.4: "distance decides day mine vs camp (travel only before/after the work
@@ -10396,9 +10401,7 @@ func _yard_logs(t: Dictionary, number: int, count: int) -> void:
 # Log pile slot k along the yard's far end, 4 m apart. With the yard's kinds known (_yard_logs: y["hard"]), the hardwood piles fill the far
 # end from one side and the softwood piles from the other (Dave 21 Dec 2026: "different areas for hardwood vs softwood"), one pile a kind.
 func _pile_spot(y: Dictionary, k: int) -> Vector3:
-	if y.has("log_lot"):
-		return _v3(TownZones.slot(y["log_lot"], k, 4.0, 5.0))   # the log lot beside Mountain Rd (root-cause plan R3)
-
+	if y.has("log_lot"): return _v3(TownZones.slot(y["log_lot"], k, 4.0, 5.0))   # the log lot beside Mountain Rd (root-cause plan R3)
 	var dir: Vector2 = Vector2.from_angle(float(y["dir"]))
 	var order: Array = y.get("pile_order", [])
 	var hard: Array = y.get("hard", [])
@@ -10414,9 +10417,7 @@ func _pile_spot(y: Dictionary, k: int) -> Vector3:
 
 # Where the wagon stands to unload in the yard: on its loop, on the goods side (the near end).
 func _yard_unload_spot(y: Dictionary) -> Vector2:
-	if y.has("store"):   # the goods go to the store square: the wagon stands on the circle road beside it (root-cause plan R3)
-		return Vector2(float(y["store"]["x"]), float(y["store"]["z"])) + Vector2.from_angle(float(y["store"]["dir"])) * (float(y["store"]["half_l"]) + 3.0)
-
+	if y.has("store"): return Vector2(float(y["store"]["x"]), float(y["store"]["z"])) + Vector2.from_angle(float(y["store"]["dir"])) * (float(y["store"]["half_l"]) + 3.0)   # the goods go to the store square: the wagon stands on the circle road beside it (R3)
 	var dir: Vector2 = Vector2.from_angle(float(y["dir"]))
 	return Vector2(float(y["x"]), float(y["z"])) - dir * float(cfg.get("yard", {}).get("loop_r", 14.0))
 
