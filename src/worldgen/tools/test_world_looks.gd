@@ -105,6 +105,17 @@ func _init() -> void:
 
 	_check(own_ok, "a species palette stays its own colour")
 
+	# The per-chunk stand cache changes nothing: 400 trees over several stands, with and without one cache, default and species palette.
+	var cache: Dictionary = FloraView.stand_cache()
+	var cache_ok: bool = true
+
+	for n in range(400):
+		var p: Vector3 = spot + Vector3(float(n % 20) * 13.0 - 130.0, 0.0, floorf(float(n) / 20.0) * 13.0 - 130.0)
+		cache_ok = cache_ok and FloraView.stand_autumn_color(n, p, FloraView.AUTUMN, cache) == FloraView.stand_autumn_color(n, p)
+		cache_ok = cache_ok and FloraView.stand_autumn_color(n, p, gold, cache) == FloraView.stand_autumn_color(n, p, gold)
+
+	_check(cache_ok and cache.size() > 9, "the stand cache gives the same colours as no cache (%d entries)" % cache.size())
+
 	# Two clients that started at different times see the clouds at the same place: TIME + offset (wrapped at 3600) agree.
 	var hour: float = 14.25
 	var a_ticks: int = 123456
