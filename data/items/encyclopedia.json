@@ -5496,14 +5496,6 @@
 			"used_for": [],
 			"obtainable_now": true
 		},
-		"town_dropoff": {
-			"name": "Drop-off square",
-			"kind": "structure",
-			"description": "A chalk square by the town store. Leave goods here, then ask the Store Master to buy them.",
-			"how_to_get": [],
-			"used_for": [],
-			"obtainable_now": true
-		},
 		"path_patch": {
 			"name": "Path",
 			"kind": "structure",
