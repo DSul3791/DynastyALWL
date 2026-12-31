@@ -1187,3 +1187,6 @@ func _snap_all_3_checks(cfg: Dictionary) -> void:
 	check(not (is_equal_approx(next_free[0].x, 102.0) and is_equal_approx(next_free[0].z, 100.0)), "a wall end's taken fence spot is passed over (%s)" % str(next_free))
 	var end_cell: Array = Rules.snap(cfg, "floor_section_kit", Vector3(155.0, 12.3, 151.0), 0, long_beam)
 	check(bool(end_cell[2]) and end_cell[0].is_equal_approx(Vector3(155.0, 12.0 + Rules.BEAM_TOP_M, 151.0)), "a ceiling snaps beside a 12 m beam's end cell, and re-snaps there (%s)" % str(end_cell))
+	var hung_post: Array = span + [{"pos": Vector3(100.0, 10.0 + top, 107.0), "state": ceiling, "yaw": 0.0}, {"pos": Vector3(101.0, 10.0 + top - 4.0, 108.0), "state": int(st["wooden_pillar"]["state"]), "yaw": 0.0}]
+	var past_post: Array = Rules.snap(cfg, "floor_section_kit", Vector3(100.2, 10.0 + top, 109.2), 0, hung_post)
+	check(not (bool(past_post[2]) and past_post[0].is_equal_approx(Vector3(100.0, 10.0 + top, 109.0))), "a pillar hung under the last cell does not open more cells (%s)" % str(past_post))
