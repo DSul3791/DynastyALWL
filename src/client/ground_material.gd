@@ -330,16 +330,16 @@ void fragment() {
 				dk[k] = d;
 			}
 			// G4, Medium and up: where two layers meet, the one whose texture stands higher there wins (the photo brightness stands in for height):
-			// pebbles show through soil at their tops, not as a fade. hw keeps each layer's share of the whole; Low keeps the plain mix.
+			// pebbles show through soil at their tops, not as a fade. hw keeps each layer's share of the whole (Low takes the path above).
 			float hw[6];
 			float h_top = -1.0;
 			for (int k = 0; k < 6; k++) {
 				hw[k] = lw[k];
-				if (ground_triplanar && lw[k] >= 0.02) {
+				if (lw[k] >= 0.02) {
 					h_top = max(h_top, lw[k] + HEIGHT_BLEND * (dk[k] - layer_mean[k]));
 				}
 			}
-			if (ground_triplanar && h_top > -1.0) {
+			if (h_top > -1.0) {
 				float h_sum = 0.0;
 				float l_sum = 0.0;
 				for (int k = 0; k < 6; k++) {
