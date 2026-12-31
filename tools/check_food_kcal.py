@@ -7,6 +7,8 @@ Lists:
                 (x1.05 slack), or whose inputs have 0 kcal now (the fault plan 3.5 removes).
   MEAL_IN_MEAL  a meal recipe with a meal as an input (125 % would compound; plan 3.5).
   NO_ROW        a food the game feeds now that has no nutrition row and no recipe.
+  ZERO_KCAL     a food the game feeds now that comes to 0 kcal by the plan (its recipe inputs give nothing), except
+                raw_feeds_zero grain.
   NO_ROW_INPUT  an ingredient (at any depth of a food's first live recipe) with no row, group or recipe; mark a
                 non-food ingredient "none" in nutrition.json by_id.
   NO_WEIGHT     a food with a nutrition row but no weights.json row (it uses default_kg).
@@ -48,9 +50,11 @@ def selftest():
 	pulp, seed = f.item("blueberry_pulp"), f.item("blueberry_seed")
 	berries = kcal_of(f.item("blueberries")) * 30
 	assert pulp["s"] > 0 and abs(kcal_of(pulp) * 4 + kcal_of(seed) * 40 - berries) < 0.01, (pulp, seed, berries)
-	# Station gate: a dish at a non-meal station keeps 100 % (dishes at the drying rack).
-	rack = [d for d, x in f.dishes.items() if x.get("station") == "drying_rack"]
-	assert rack and all(f.item(d)["how"] == "made" for d in rack), rack
+	# Station gate: a dish at a non-meal station keeps 100 %; the same dish at a meal station is a meal.
+	assert not f.is_meal("berry_compote", "recipe", {"station": "drying_rack"})
+	assert f.is_meal("berry_compote", "recipe", {"station": "campfire_pot"})
+	# A beehive by-product keeps its own row: honeycomb is honey, not 0 from the hive.
+	assert kcal_of(f.item("honeycomb")) > 0, f.item("honeycomb")
 	# Servings stay in the station range: a campfire_pot dish has 4 to 8.
 	sv = f.servings("berry_compote")
 	assert sv and 4 <= sv[0] <= 8, sv
@@ -59,9 +63,14 @@ def selftest():
 	f2.dishes["test_meal_pie"] = {}
 	f2.makers["test_meal_pie"] = [("recipe", "test_pie", {"needs": [["roast_meat", 1]], "gives": ["test_meal_pie", 1], "station": "oven"})]
 	f2.vitals["by_id"]["test_mystery"] = 50
+	f2.vitals["by_id"]["test_empty_dish"] = 50
+	f2.makers["test_empty_dish"] = [("recipe", "test_empty", {"needs": [["water", 1]], "gives": ["test_empty_dish", 1], "station": "oven"})]
+	f2.groups["test_group"] = ["test_group_member"]
+	f2.makers["test_meal_pie"][0][2]["needs"].append(["test_group", 1])
 	f2.makers["test_meal_pie"][0][2]["needs"].append(["test_unknown_seed", 1])
 	tags = {t for t, _, _ in run(f2)}
-	assert "MEAL_IN_MEAL" in tags and "NO_ROW" in tags and "NO_ROW_INPUT" in tags, tags
+	assert {"MEAL_IN_MEAL", "NO_ROW", "NO_ROW_INPUT", "ZERO_KCAL"} <= tags, tags
+	assert ("NO_ROW_INPUT", "test_group_member", "in group test_group") in run(f2)
 	print("selftest ok")
 
 
@@ -85,12 +94,20 @@ def run(f):
 					out.append(("MEAL_IN_MEAL", item, "%s uses %s" % (rid, ", ".join(meals))))
 		if n["how"] == "none" and now > 0:
 			out.append(("NO_ROW", item, "feeds %.0f kcal now" % now))
+		elif now > 0 and kcal_of(n) <= 0 and item not in f.nut["raw_feeds_zero"]:
+			out.append(("ZERO_KCAL", item, "feeds %.0f kcal now, 0 by the plan (%s)" % (now, n.get("src", ""))))
 	seen, todo = set(), list(f.foods())
 	while todo:
 		item = todo.pop()
 		if item in seen:
 			continue
 		seen.add(item)
+		if item in f.groups and item not in f.nut["by_id"]:
+			for mem in f.groups[item]:
+				todo.append(mem)
+				if f.item(mem)["how"] == "none" and f.kind(mem) is None:
+					out.append(("NO_ROW_INPUT", mem, "in group %s" % item))
+			continue
 		for _, rid, r in f.makers.get(item, [])[:1]:
 			for need in r.get("needs", []):
 				todo.append(need[0])

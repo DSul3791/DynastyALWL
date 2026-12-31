@@ -47,7 +47,7 @@
 	},
 	"by_id": {
 		"raw_meat": "meat", "animal_fat": "fat", "seal_meat": "seal",
-		"wheat": "grain", "barley": "grain", "oats": "grain", "rye": "grain", "honey": "honey",
+		"wheat": "grain", "barley": "grain", "oats": "grain", "rye": "grain", "honey": "honey", "honeycomb": "honey",
 		"carp": "fish_lean", "cod": "fish_lean", "perch": "fish_lean", "pike": "fish_lean", "trout": "fish_lean", "smelt": "fish_lean",
 		"eel": "fish_oily", "herring": "fish_oily", "mackerel": "fish_oily", "salmon": "fish_oily",
 		"shellfish": "shellfish", "crab": "shellfish", "crab_meat": "shellfish", "lobster": "shellfish",
