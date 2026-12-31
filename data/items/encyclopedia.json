@@ -4139,7 +4139,7 @@
 			"obtainable_now": true
 		},
 		"roast_fish_small": {
-			"name": "Roast small fish",
+			"name": "Small roast fish",
 			"kind": "food",
 			"description": "Small fish (smelt or herring) cooked over a fire. A light meal; it keeps 4 to 6 game days in a pack.",
 			"how_to_get": [
@@ -4149,7 +4149,7 @@
 			"obtainable_now": true
 		},
 		"roast_fish_large": {
-			"name": "Roast large fish",
+			"name": "Large roast fish",
 			"kind": "food",
 			"description": "A large fish (carp, cod or pike) cooked over a fire. Feeds a lot; it keeps 4 to 6 game days in a pack.",
 			"how_to_get": [

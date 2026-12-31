@@ -1000,7 +1000,7 @@
 		},
 		"roast_fish_small": {
 			"number": 1843,
-			"name": "Roast small fish",
+			"name": "Small roast fish",
 			"description": "Small fish (smelt or herring) cooked over a fire. A light meal; it keeps 4 to 6 game days in a pack.",
 			"kind": "food",
 			"stack": 10000,
@@ -1009,7 +1009,7 @@
 		},
 		"roast_fish_large": {
 			"number": 1844,
-			"name": "Roast large fish",
+			"name": "Large roast fish",
 			"description": "A large fish (carp, cod or pike) cooked over a fire. Feeds a lot; it keeps 4 to 6 game days in a pack.",
 			"kind": "food",
 			"stack": 10000,
@@ -2161,7 +2161,7 @@
 			"description": "Mushrooms and wild garlic grilled on a stick.",
 			"kind": "food",
 			"stack": 10000,
-			"value": 7,
+			"value": 10,
 			"look_alikes": []
 		},
 		"herb_fish": {
@@ -3262,7 +3262,7 @@
 			"description": "A sweet loaf baked in the oven. Keeps well.",
 			"kind": "food",
 			"stack": 10000,
-			"value": 19,
+			"value": 5,
 			"look_alikes": []
 		},
 		"roast_joint": {
@@ -3271,7 +3271,7 @@
 			"description": "Meat roasted whole in the oven with herbs.",
 			"kind": "food",
 			"stack": 10000,
-			"value": 12,
+			"value": 4,
 			"look_alikes": []
 		},
 		"snare": {
@@ -4607,7 +4607,7 @@
 			"description": "Boiled turnip mashed with fat.",
 			"kind": "food",
 			"stack": 10000,
-			"value": 8,
+			"value": 4,
 			"look_alikes": []
 		},
 		"baked_potato": {
@@ -4616,7 +4616,7 @@
 			"description": "A potato baked in the embers and split with fat.",
 			"kind": "food",
 			"stack": 10000,
-			"value": 8,
+			"value": 2,
 			"look_alikes": []
 		},
 		"cabbage_stew": {
@@ -4706,7 +4706,7 @@
 			"description": "Meat and fat baked in a flour crust.",
 			"kind": "food",
 			"stack": 10000,
-			"value": 19,
+			"value": 5,
 			"look_alikes": []
 		},
 		"fish_pie": {
@@ -4715,7 +4715,7 @@
 			"description": "Fish and onion baked in a flour crust.",
 			"kind": "food",
 			"stack": 10000,
-			"value": 18,
+			"value": 7,
 			"look_alikes": []
 		},
 		"juniper_trout": {
@@ -5190,7 +5190,7 @@
 			"description": "Cooking apples and fat baked in a flour crust.",
 			"kind": "food",
 			"stack": 10000,
-			"value": 25,
+			"value": 6,
 			"look_alikes": []
 		},
 		"blueberry_pulp": {
@@ -5223,8 +5223,8 @@
 			"look_alikes": []
 		},
 		"berry_jam": {"number": 1829, "name": "Berry jam", "description": "Berries boiled down with honey. Keeps through winter in a crock.", "kind": "food", "stack": 10000, "value": 9, "look_alikes": []},
-		"berry_pie": {"number": 1830, "name": "Berry pie", "description": "Berries baked in a flour crust with fat. Sweet and filling.", "kind": "food", "stack": 10000, "value": 22, "look_alikes": []},
-		"berry_tart": {"number": 1831, "name": "Berry tart", "description": "An open crust of flour and fat, filled with berries and baked.", "kind": "food", "stack": 10000, "value": 14, "look_alikes": []},
+		"berry_pie": {"number": 1830, "name": "Berry pie", "description": "Berries baked in a flour crust with fat. Sweet and filling.", "kind": "food", "stack": 10000, "value": 6, "look_alikes": []},
+		"berry_tart": {"number": 1831, "name": "Berry tart", "description": "An open crust of flour and fat, filled with berries and baked.", "kind": "food", "stack": 10000, "value": 6, "look_alikes": []},
 		"apples": {"number": 1832, "name": "Apples", "description": "Any apple: early, summer, autumn, keeping, cooking, wild or crab apples.", "kind": "material", "stack": 10000, "look_alikes": [], "value": 2, "note": "An ingredient group (wood_species.json ingredient_groups): a recipe asking for it takes any member. Never given itself."},
 		"plum_jam": {
 			"number": 453,
@@ -11112,16 +11112,16 @@
 			"unbaked_flatbread": {"number": 1209, "name": "Unbaked flatbread", "description": "Flat dough, ready for the hearth or griddle.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 7},
 			"unbaked_rye_flatbread": {"number": 1210, "name": "Unbaked rye flatbread", "description": "Flat rye dough, ready for the hearth or griddle.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 15},
 			"unbaked_garlic_flatbread": {"number": 1211, "name": "Unbaked garlic flatbread", "description": "Flat dough rubbed with wild garlic, ready for the hearth or griddle.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 13},
-			"unbaked_honey_loaf": {"number": 1212, "name": "Unbaked honey loaf", "description": "A honeyed loaf of dough, ready for the oven.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 15},
+			"unbaked_honey_loaf": {"number": 1212, "name": "Unbaked honey loaf", "description": "A honeyed loaf of dough, ready for the oven.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 4},
 			"unbaked_trail_bread": {"number": 1213, "name": "Unbaked trail bread", "description": "A dense dough of nuts and grain, ready to bake.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 7, "sell_lot": 2},
 			"unbaked_oatcakes": {"number": 1214, "name": "Unbaked oatcakes", "description": "Shaped oat dough, ready for the griddle or hearth.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 6},
 			"unbaked_chestnut_cakes": {"number": 1215, "name": "Unbaked chestnut cakes", "description": "Shaped chestnut dough, ready for the griddle or hearth.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 6, "sell_lot": 2},
-			"unbaked_apple_pie": {"number": 1216, "name": "Unbaked apple pie", "description": "An apple pie ready for the oven.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 19},
-			"unbaked_fish_pie": {"number": 1217, "name": "Unbaked fish pie", "description": "A fish pie ready for the oven.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 14},
-			"unbaked_venison_pie": {"number": 1218, "name": "Unbaked venison pie", "description": "A venison pie ready for the oven.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 14},
+			"unbaked_apple_pie": {"number": 1216, "name": "Unbaked apple pie", "description": "An apple pie ready for the oven.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 5},
+			"unbaked_fish_pie": {"number": 1217, "name": "Unbaked fish pie", "description": "A fish pie ready for the oven.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 6},
+			"unbaked_venison_pie": {"number": 1218, "name": "Unbaked venison pie", "description": "A venison pie ready for the oven.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 4},
 			"uncooked_sausages": {"number": 1219, "name": "Uncooked sausages", "description": "Seasoned minced meat in casings, ready to cook.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 15},
 			"uncooked_meat_skewers": {"number": 1220, "name": "Uncooked meat skewers", "description": "Pieces of meat on sticks, ready to grill.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 11},
-			"uncooked_mushroom_skewers": {"number": 1221, "name": "Uncooked mushroom skewers", "description": "Mushrooms on sticks, ready to grill.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 5},
+			"uncooked_mushroom_skewers": {"number": 1221, "name": "Uncooked mushroom skewers", "description": "Mushrooms on sticks, ready to grill.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 8},
 			"uncooked_crab_cakes": {"number": 1222, "name": "Uncooked crab cakes", "description": "Shaped crab meat, ready to fry.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 12},
 			"banana_fritter_batter": {"number": 1223, "name": "Banana fritter batter", "description": "Mashed banana in batter, ready to fry.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 11},
 			"uncooked_meatballs": {"number": 1224, "name": "Uncooked meatballs", "description": "Seasoned minced meat rolled into balls, ready to cook.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 16},
@@ -11147,7 +11147,7 @@
 			"warehouse_crate": {"number": 1239, "name": "Warehouse crate", "description": "A sturdy freight crate that can be moved while full and loaded onto a wagon or ship.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 274 (Mission 001 phase 9, master s3.13).", "slots": 20},
 			"warehouse_desk": {"number": 1240, "name": "Warehouse desk", "description": "A desk that keeps the account of the crates in a warehouse.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 275 (Mission 001 phase 9, master s3.13)."},
 			"smoked_meat": {"number": 1241, "name": "Smoked meat", "description": "A joint of meat smoked with salt. Keeps well and feeds many.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 27},
-			"dried_mushrooms": {"number": 1242, "name": "Dried mushrooms", "description": "Mushrooms dried until they keep for months.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 8},
+			"dried_mushrooms": {"number": 1242, "name": "Dried mushrooms", "description": "Mushrooms dried until they keep for months.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 10},
 			"seafood_platter": {"number": 1243, "name": "Seafood platter", "description": "A platter of cooked fish, shellfish and crab. Each piece is one portion.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 14},
 			"roast_platter": {"number": 1244, "name": "Roast platter", "description": "A platter of roast meat with roots and vegetables. Each piece is one portion.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 13},
 			"mixed_grill_platter": {"number": 1245, "name": "Mixed grill platter", "description": "A platter of sausage, skewers and grilled meats. Each piece is one portion.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 20},
@@ -11155,7 +11155,7 @@
 			"harvest_platter": {"number": 1247, "name": "Harvest platter", "description": "A platter of roasted vegetables, roots and mushrooms. Each piece is one portion.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 9},
 			"tavern_supper_board": {"number": 1248, "name": "Tavern supper board", "description": "A board of savoury pies, bread and vegetable sides. Each piece is one portion.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 18},
 			"breakfast_platter": {"number": 1249, "name": "Breakfast platter", "description": "A platter of eggs, oatcakes and sausage. Each piece is one portion.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 12},
-			"dessert_platter": {"number": 1250, "name": "Dessert platter", "description": "A platter of apple pie, sweet cakes and fruit. Each piece is one portion.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 18},
+			"dessert_platter": {"number": 1250, "name": "Dessert platter", "description": "A platter of apple pie, sweet cakes and fruit. Each piece is one portion.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 8},
 			"serving_platter": {"number": 1251, "name": "Serving platter", "description": "A wide wooden platter. Set it on a table and put a food board on it: anyone at the table can eat a portion.", "kind": "placeable", "stack": 1, "unstackable": true, "look_alikes": [], "value": 6},
 			"ploughmans_board": {
 				"number": 1252,
@@ -14621,13 +14621,13 @@
 		"unripe_olives": {"number": 1766, "name": "Unripe olives", "description": "Hard, sour olives picked too early. They taste bad and upset the stomach.", "kind": "food", "stack": 10000, "value": 5, "look_alikes": ["olives"], "sell_lot": 5},
 		"unripe_pomegranates": {"number": 1767, "name": "Unripe pomegranates", "description": "Hard, sour pomegranates picked too early. They taste bad and upset the stomach.", "kind": "food", "stack": 10000, "value": 5, "look_alikes": ["pomegranates"], "sell_lot": 5},
 		"unbaked_cheese_onion_bread": {"number": 1816, "name": "Unbaked cheese loaf", "description": "Dough with cheese and onion, ready for the hearth or oven.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 18},
-		"unbaked_rose_honey_cake": {"number": 1817, "name": "Unbaked rose honey cake", "description": "Cake batter with rose petals, ready for the oven.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 14},
-		"spring_greens": {"number": 1818, "name": "Spring greens", "description": "Fresh wild leaves torn together. No fire needed.", "kind": "food", "stack": 10000, "value": 4, "look_alikes": []},
+		"unbaked_rose_honey_cake": {"number": 1817, "name": "Unbaked rose honey cake", "description": "Cake batter with rose petals, ready for the oven.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 5},
+		"spring_greens": {"number": 1818, "name": "Spring greens", "description": "Fresh wild leaves torn together. No fire needed.", "kind": "food", "stack": 10000, "value": 7, "look_alikes": []},
 		"shore_greens": {"number": 1819, "name": "Shore greens", "description": "Samphire and brinebells fried in fat. Salty and crisp.", "kind": "food", "stack": 10000, "value": 7, "look_alikes": []},
 		"garden_stew": {"number": 1820, "name": "Garden stew", "description": "Carrot, cabbage, onion and turnip stewed soft. Warms you through.", "kind": "food", "stack": 10000, "value": 13, "look_alikes": []},
 		"cheese_onion_bread": {"number": 1821, "name": "Cheese and onion bread", "description": "A round loaf baked with cheese and onion.", "kind": "food", "stack": 10000, "value": 21, "look_alikes": []},
 		"hedgerow_cordial": {"number": 1822, "name": "Hedgerow cordial", "description": "A sweet drink of rose hips and hawthorn blossom.", "kind": "food", "stack": 10000, "value": 6, "look_alikes": []},
-		"rose_honey_cake": {"number": 1823, "name": "Rose honey cake", "description": "A sweet cake with rose petals and honey. Quick energy.", "kind": "food", "stack": 10000, "value": 17, "look_alikes": []},
+		"rose_honey_cake": {"number": 1823, "name": "Rose honey cake", "description": "A sweet cake with rose petals and honey. Quick energy.", "kind": "food", "stack": 10000, "value": 6, "look_alikes": []},
 		"garden_salad": {"number": 1827, "name": "Garden salad", "description": "Lettuce, carrot and onion cut together. No fire needed.", "kind": "food", "stack": 10000, "value": 12, "look_alikes": []},
 		"candied_angelica": {"number": 1828, "name": "Candied angelica", "description": "Angelica stems boiled in honey until sweet. Keeps a long time.", "kind": "food", "stack": 10000, "value": 4, "look_alikes": []},
 		"clan_map": {"number": 1833, "name": "Clan map", "description": "A big frame with a bark sheet for a clan's map. Hang it on a wall.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "value": 60, "note": "Placed piece: row state 646, hung with the hammer (blueprint 518), snug on a wall (QA #211, Dave 24 Dec 2026, R-MAP-CLAN-WALL). E opens its page: the owner's clan adds their map (1 Charcoal) or copies it into their map book (clan_map.gd, server_map.gd wall_add, wall_copy). Take-down refunds its cost; the wall map goes with it."}

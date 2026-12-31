@@ -57,6 +57,7 @@ func _init() -> void:
 	items.season_now = func(): return season[0]
 	items.rain_now = func(): return rain[0]
 	items.setup(ItemTableScript.load_default(), DIR)
+	items._vitals_cfg = preload("res://src/worldgen/tools/town_food_pin.gd").vitals()   # the town reads food kcal from the item server first (TownFood.kcal_of): pin it too
 
 	var town = TownScript.new()
 	town.game_seconds = func(): return clock[0]

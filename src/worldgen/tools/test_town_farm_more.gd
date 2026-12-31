@@ -123,6 +123,7 @@ class FakeTown:
 
 
 func _init() -> void:
+	preload("res://src/stream/town_food.gd")._vitals = preload("res://src/worldgen/tools/town_food_pin.gd").vitals()   # food plan N2: town logic runs on pinned food kcal (town_food_pin.gd)
 	var town := FakeTown.new()
 	town.cfg = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/town.json"))
 	town.staff = {"f": {"id": "f", "role": "farmer", "ledger_extra": {"lease_price": 500, "lease_paid": 0, "lease_left": 300}}}

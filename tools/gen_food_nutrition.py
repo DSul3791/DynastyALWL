@@ -459,6 +459,14 @@ def write():
 				vit_txt = set_vital(vit_txt, item, kcal)
 				written[item] = kcal
 	open(path("data/items/vitals.json"), "w", encoding="utf-8").write(vit_txt)
+	# A dish row's "kcal" is what the item feeds (vitals.json), after the floor above (test_cooking_loop 1: berry_jam 264 vs 239).
+	import re
+	dishes_txt = open(path("data/items/dishes.json"), encoding="utf-8").read()
+	for dish in f.dishes:
+		if dish in written:
+			a, b = _span(dishes_txt, '\n\t\t"%s": {' % dish)
+			dishes_txt = dishes_txt[:a] + re.sub(r'"kcal": \d+', '"kcal": %d' % written[dish], dishes_txt[a:b], count=1) + dishes_txt[b:]
+	open(path("data/items/dishes.json"), "w", encoding="utf-8").write(dishes_txt)
 	# 4. cooking.json cooks_need: how many of a raw food one campfire roast takes, so a roast never makes kcal (a radish of
 	#    9 kcal into roast_roots of 86 takes 8). Steaks (roast_portion_kg) follow the fish's weight instead. The server reads
 	#    it once the server_items patch lands (food/nutrition/cooks_need_server_items.patch).
