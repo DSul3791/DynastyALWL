@@ -968,12 +968,15 @@ func _beds_free(t: Dictionary) -> int:
 # and the funds hold cfg[key].hire_days of wages.
 func _hire_trade(t: Dictionary, role: String, key: String) -> void:
 	var hc: Dictionary = cfg.get(key, {})
-	var ready: bool = not hc.is_empty() and not _has_role(t, role) and int(t.get("funds_copper", 0)) >= growth.cash_a_day(t) * int(hc.get("hire_days", 3)) and _larder_holds(t)
+
+	if hc.is_empty() or _has_role(t, role):
+		return
 
 	for w in hc.get("after_works", []):
-		ready = ready and (t.get("works", []) as Array).has(str(w))
+		if not (t.get("works", []) as Array).has(str(w)):
+			return   # the shop first, then the larder count (every food pile and crate): Lane A f724d704 put this part at 52% of the town tick, 25 staff, no shops yet
 
-	if not ready:
+	if int(t.get("funds_copper", 0)) < growth.cash_a_day(t) * int(hc.get("hire_days", 3)) or not _larder_holds(t):
 		return
 
 	if not _hire_role(t, role).is_empty() and roster_changed.is_valid():
