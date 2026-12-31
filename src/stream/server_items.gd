@@ -9455,6 +9455,71 @@ func crew_fire_tend(id: int, wood: String, count: int, town_id: String) -> int:
 	return put
 
 
+# --- A town household's Fireplace (winter savings W2, town_home_wood.gd): found, read and fed with its fuel as a player does (E) ---
+
+# The id of the nearest placed light (structures.json use "light") within r of at whose fuel is `fuel` (-1: none).
+func crew_light_near(at: Vector3, r: float, fuel: String) -> int:
+	var best: int = -1
+	var best_d: float = r
+
+	for id in _ids_near(at, r):
+		if not _items.has(id) or not _items[id].has("struct") or _items[id]["struct"].has("site"):
+			continue   # a blueprint site is no light yet
+
+		var it: Dictionary = _items[id]
+		var def: Dictionary = _structures.get(str(it["struct"].get("kind", "")), {})
+		var d: float = Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length()
+
+		if str(def.get("use", "")) == "light" and str(def.get("fuel", "")) == fuel and d <= best_d:
+			best_d = d
+			best = int(id)
+
+	return best
+
+
+# Seconds of light the fixture has left (0 when out; -1: no such light).
+func crew_light_left(id: int) -> float:
+	if not _items.has(id) or not _items[id].has("struct"):
+		return -1.0
+
+	return float(_items[id]["struct"].get("fuel_left", 0.0)) if bool(_items[id]["struct"].get("lit", false)) else 0.0
+
+
+# One of the light's fuel into it and lit, as a player's E (_light_fixture: refused while more than one fuel's burn is left): 1 when it
+# went in, 0 when refused, -1 no such light.
+func crew_light_fuel(id: int, town_id: String) -> int:
+	if not _items.has(id) or not _items[id].has("struct"):
+		return -1
+
+	var def: Dictionary = _structures.get(str(_items[id]["struct"].get("kind", "")), {})
+	var number: int = table.number_of(str(def.get("fuel", "")))
+
+	if number <= 0:
+		return -1
+
+	if _crew_inv == null:
+		_crew_inv = InventoryScript.new(table)
+		_crew_inv.hotbar_slots = 10
+		_crew_inv.add(table.number_of("iron_hammer"), 1)
+
+	_crew_inv.add(number, 1)
+	var before: int = _crew_inv.count_of(number)
+	var notice: Callable = send_notice
+	send_notice = _crew_hear
+	_peer_pos[CREW_PEER] = _items[id]["pos"]
+	_peer_key[CREW_PEER] = town_id
+	_light_fixture(CREW_PEER, _crew_inv, _items[id], def)
+	var put: int = before - _crew_inv.count_of(number)
+
+	if _crew_inv.count_of(number) > 0:
+		_crew_inv.remove(number, _crew_inv.count_of(number))   # refused: it goes back to the household's woodpile (the caller's count)
+
+	_peer_pos.erase(CREW_PEER)
+	_peer_key.erase(CREW_PEER)
+	send_notice = notice
+	return put
+
+
 # --- The town's warehouse crates (server_town.gd warehouse part 2): a built store's contents, read and changed by the town's keeper ---
 
 func _crew_box(id: int):
@@ -9700,6 +9765,30 @@ func crew_store_take_one(id: int, item_id: String) -> Array:
 	save_soon([id])
 	_push_box(id, box)
 	return [item_id, (taken[0][1] as Dictionary).duplicate(true), int(taken[0][2])]
+
+
+# Takes every stack of item_id in the built store whose freshness is at or below `fresh` (its real age: the store's place and the season aged
+# it; winter savings W4, the reserve's rotation). -> the units taken. A food that never spoils has freshness 1.0, so it never comes out.
+func crew_store_take_old(id: int, item_id: String, fresh: float) -> int:
+	var box = _crew_box(id)
+	var number: int = table.number_of(item_id)
+
+	if box == null or number <= 0:
+		return 0
+
+	var n: int = 0
+
+	for i in box.slot_count:
+		if box.numbers[i] == number and table.freshness(number, box.wear[i]) <= fresh:
+			n += box.counts[i]
+			box.clear_slot(i)
+
+	if n > 0:
+		_dirty = true
+		save_soon([id])
+		_push_box(id, box)
+
+	return n
 
 
 # Puts an item taken by crew_store_take_one back into the built store, as it was. -> true when it went in.
