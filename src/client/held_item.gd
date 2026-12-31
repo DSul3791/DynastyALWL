@@ -681,6 +681,7 @@ func _save_plan_here() -> void:
 # "Remove blueprints" (Dave 18 Dec 2026): the blueprint under the crosshair, up to the plan reach (the upper floor seen from the ground), goes to
 # the server, which takes it down with every blueprint of the player's own joined to it (server_items._clear_sites).
 func _clear_sites_here() -> void:
+	_plan_queue.clear()   # a plan still being set down stops: "Remove blueprints" is the way to cancel it
 	var from: Vector3 = _camera.global_position
 	var aim: Vector3 = -_camera.global_transform.basis.z
 	var hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + aim * PlacementRules.PLAN_REACH_M))
@@ -2708,8 +2709,8 @@ func _update_blueprint() -> void:
 
 	if (blueprints.picked > 0 or blueprints.is_open or blueprints.mode != blueprints.DEFAULT_MODE) and _build_tier() <= 0:
 		blueprints.clear()   # the hammer or knife is put away: the pick and the list go with it, but a plan being set down goes on (one piece
-		                     # each PLAN_STEP_MSEC; the server asks for the hammer on the hand bar, not in the hand). Dave 31 Dec 2026: only the
-		                     # pieces nearest him went down.
+		                     # each PLAN_STEP_MSEC; the server asks for the hammer on the hand bar, not in the hand). A possible cause of Dave's
+		                     # 31 Dec 2026 report (only the pieces nearest him went down), not reproduced. "Remove blueprints" stops it.
 
 	if not _is_placeable() and not _blueprinting():
 		if _blueprint != null:

@@ -22753,7 +22753,7 @@ func _take_down_site(peer: int, _inv, id: int, for_builder: bool = false) -> voi
 
 # A saved plan's pipe run or tap set down as a blueprint site (Dave 19 Dec 2026: "Pipes are blueprints also or they should be so you should be able
 # to put them in the plans"). The plan holds a laid run's pose (middle, yaw, pitch, length) or a tap's spot; it goes down as a blue site, taking
-# nothing, from up to PLAN_REACH_M, and the hammer fills it like any blueprint: a run with as many pipes as its length takes (_pipe_site_cost), a
+# nothing, from up to PLAN_PIECE_REACH_M, and the hammer fills it like any blueprint: a run with as many pipes as its length takes (_pipe_site_cost), a
 # tap with one tap. Built (_finish_site), it joins the water pieces as a laid one does. The hand still lays pipes as before (pipe_lay).
 func _plan_pipe(peer: int, inv, bp: int, code: int, yaw_cd: int, at: Vector3) -> void:
 	var row: Dictionary = _blueprints.get(bp, {})
