@@ -101,7 +101,7 @@ func _initialize() -> void:
 	body.velocity = Vector3.ZERO
 	best_y = 0.0
 
-	for i in 120:
+	for i in 360:   # the same 6 s as the first flight (Lane B d1c13d46: 120 frames ended mid-climb at feet y 1.69)
 		body.velocity = Vector3(0.0, body.velocity.y - 20.0 * delta, -3.0)
 
 		if body.is_on_floor():
