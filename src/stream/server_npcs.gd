@@ -930,11 +930,30 @@ func _step_wary(npc: Dictionary, w: Dictionary, dt: float) -> bool:
 	return true
 
 
+# S5 (NPC_PATHING_PLAN.md 3.1, upper floors): true when the walk world stands him within a step of the town's scripted floor height (a built
+# floor, the upper storey, a stair run). His feet go to that stand. False (no walk world, the pieces not there or a plan that does not match
+# them): the scripted floor_y walk as before.
+func _walk_floor(npc: Dictionary, floor_y: float) -> bool:
+	if walk == null:
+		return false
+
+	var at: Vector3 = npc["pos"]
+	var stand: float = walk.stand_y(walk.shapes_near(at), at.x, at.z, at.y)   # from his own feet: one on the ground under the upper floor is not lifted onto it
+
+	if absf(stand - floor_y) > NpcWalkWorld.STEP_UP_M:
+		return false
+
+	npc["pos"].y = stand
+	return true
+
+
 # A tribe member's round (ServerTribes.chore_plan): walk to a point, gather or tend there (WORK), rest at its spot, or be away hunting (not sent).
 func _step_chore(npc: Dictionary, plan: Dictionary, dt: float) -> void:
 	npc["away"] = bool(plan.get("away", false))
 
-	if plan.has("floor_y"):   # a town worker inside the inn: its floor, the stairs rising under him (server_town._floor_y)
+	if plan.has("floor_y") and _walk_floor(npc, float(plan["floor_y"])):
+		npc.erase("floor_y")   # S5: the built floor or stairs are under him there: he walks the real pieces (walls, stairs sides) like a player
+	elif plan.has("floor_y"):   # a town worker inside the inn: its floor, the stairs rising under him (server_town._floor_y); no piece there
 		npc["floor_y"] = float(plan["floor_y"])
 
 		if not npc.has("floor_gh"):

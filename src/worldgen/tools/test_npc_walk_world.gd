@@ -440,5 +440,35 @@ func _init() -> void:
 
 	check(gate_items.gates.is_empty() and npcs.npcs["east"]["pos"].distance_to(goals["east"]) < 0.6, "a door a player left open stays open (%s)" % str(gate_items.gates))
 
+	# S5: a town worker sent upstairs (the town's scripted floor_y) walks the real stairs and stands on the real upper floor.
+	var inn_stair: Dictionary = WalkWorld.rect(400.0, 100.0, 0.0, 0.6, 2.0, G, G + 4.0)
+	inn_stair["top_kind"] = WalkWorld.Top.RAMP
+	inn_stair["rise"] = 4.0
+	var upper: Dictionary = WalkWorld.rect(400.0, 94.0, 0.0, 3.0, 4.0, G + 3.8, G + 4.0)
+	npcs.walk = world([inn_stair, upper])
+	npcs.npcs["east"]["pos"] = Vector3(400.0, G, 103.0)
+	goals["east"] = Vector3(400.0, G + 4.0, 93.0)
+	var climb = func(n: Dictionary) -> Vector3:   # server_town._climb's goals in turn: the stairs' foot, their top, then the room
+		var z: float = float(n["pos"].z)
+		return Vector3(400.0, G, 102.5) if z > 102.6 else (Vector3(400.0, G + 4.0, 97.9) if z > 98.0 else Vector3(400.0, G + 4.0, 93.0))
+	npcs.town_plan = func(n): return {"goal": climb.call(n), "mps": 1.1, "floor_y": G + 4.0 * clampf((102.0 - float(n["pos"].z)) / 4.0, 0.0, 1.0)} if n["id"] == "east" else {"goal": goals[n["id"]], "mps": 1.1}
+	var had_script: bool = false
+
+	for i in 300:
+		npcs.tick(0.1)
+		had_script = had_script or npcs.npcs["east"].has("floor_y")
+
+	e_end = npcs.npcs["east"]["pos"]
+	check(Vector2(e_end.x - 400.0, e_end.z - 93.0).length() < 0.6 and absf(e_end.y - (G + 4.0)) < 0.05 and not had_script, "a town worker climbs the real stairs to the upper floor (%s, scripted floor used: %s)" % [str(e_end), str(had_script)])
+
+	# No pieces where the town says a floor is (a plan that does not match the building): the old scripted floor.
+	npcs.walk = world([])
+	npcs.npcs["east"]["pos"] = Vector3(400.0, G + 4.0, 95.0)
+
+	for i in 20:
+		npcs.tick(0.1)
+
+	check(npcs.npcs["east"].has("floor_y"), "with no floor pieces the scripted floor walk stays")
+
 	print("npc walk world: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

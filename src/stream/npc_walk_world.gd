@@ -377,14 +377,25 @@ func crosses(shapes: Array, x0: float, z0: float, x1: float, z1: float, y_from: 
 		var tall: bool = sh.has("fire") or (int(sh["top_kind"]) == Top.FLAT and float(sh["top"]) > y + STEP_UP_M + 0.01)
 
 		if not tall and int(sh["top_kind"]) != Top.FLAT:
+			var feet: float = y   # the feet climb with the top while on it (a stair run walked up from its foot, S5)
+
 			for i in range(0, n + 1):
 				var t: float = float(i) / float(n)
 				var px: float = lerpf(x0, x1, t)
 				var pz: float = lerpf(z0, z1, t)
+				var off: float = outside(sh, px, pz)
 
-				if outside(sh, px, pz) <= BODY_M and top_at(sh, px, pz) > y + STEP_UP_M + 0.01:
+				if off > BODY_M:
+					continue
+
+				var tt: float = top_at(sh, px, pz)
+
+				if tt > feet + STEP_UP_M + 0.01:
 					tall = true
 					break
+
+				if off <= 0.0:
+					feet = maxf(feet, tt)
 
 		if not tall:
 			continue
@@ -586,6 +597,9 @@ func _mark_shapes(grid: AStarGrid2D, size: Vector2i, lo: Vector2, shapes: Array,
 
 				if not meets(sh, cx, cz, cx, cz, BODY_M):
 					continue   # the same square growth as crosses(), so a route never ends in a corner a stride refuses (review #3203)
+
+				if int(sh["top_kind"]) == Top.RAMP and outside(sh, cx, cz) <= 0.0:
+					continue   # on the stair run: walked up from its foot (crosses() climbs it); its sides and high end stay shut (S5)
 
 				if sh.has("fire") or top_at(sh, cx, cz) > y + STEP_UP_M + 0.01:
 					grid.set_point_solid(Vector2i(i, j))
