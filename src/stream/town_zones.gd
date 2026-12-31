@@ -63,7 +63,7 @@ static func plan_centre(town, t: Dictionary) -> void:
 	var half: float = float(c["half_m"]) * (2.0 / 3.0 if str(c.get("layout", "")) == "courtyard" else 1.0)   # the store and works lie across the centre: a courtyard is 2/3 as wide (ServerTown._centre_ring)
 	var dir: Vector2 = Vector2.from_angle(float(c.get("dir", 0.0)))
 	var side: Vector2 = dir.orthogonal()
-	var store_at: Vector2 = stone + side * half * float(zc.get("store_out_share", 0.45))
+	var store_mid: Vector2 = stone + side * half * float(zc.get("store_out_share", 0.45))
 	var drop_half: float = float(zc.get("dropoff_half_m", 2.5))
 	var drop_at: Vector2 = stone + side * (half - drop_half - float(zc.get("dropoff_in_m", 1.0)))   # its outer side just inside the circle road's near lane
 	var works: Array = []
@@ -75,9 +75,9 @@ static func plan_centre(town, t: Dictionary) -> void:
 		var at: Vector2 = stone + (-side).rotated(turn) * r
 		works.append([snappedf(at.x, 0.1), snappedf(at.y, 0.1)])
 
-	t["zones"] = {"store": {"x": snappedf(store_at.x, 0.1), "z": snappedf(store_at.y, 0.1), "dir": side.angle(), "half_m": snappedf(half * float(zc.get("store_half_share", 0.25)), 0.1)},
+	t["zones"] = {"store": {"x": snappedf(store_mid.x, 0.1), "z": snappedf(store_mid.y, 0.1), "dir": side.angle(), "half_m": snappedf(half * float(zc.get("store_half_share", 0.25)), 0.1)},
 		"works": works, "dropoff": {"x": snappedf(drop_at.x, 0.1), "z": snappedf(drop_at.y, 0.1), "dir": side.angle(), "half_m": drop_half}}
-	town._log(t, "Pax: zone map: store square at %d, %d; %d works spots; drop-off at %d, %d" % [int(store_at.x), int(store_at.y), works.size(), int(drop_at.x), int(drop_at.y)])
+	town._log(t, "Pax: zone map: store square at %d, %d; %d works spots; drop-off at %d, %d" % [int(store_mid.x), int(store_mid.y), works.size(), int(drop_at.x), int(drop_at.y)])
 
 
 # The log lot (Dave 30 Dec 2026: "an open lot along the mountain rd close to town ... it does not need to be leveled"): along Mountain Rd
