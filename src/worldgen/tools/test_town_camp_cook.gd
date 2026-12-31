@@ -73,6 +73,9 @@ class FakeItems:
 		if got > 0:
 			piles[id]["count"] = int(piles[id]["count"]) - got
 
+			if int(piles[id]["count"]) <= 0:   # as server_items: an emptied pile is gone
+				piles.erase(id)
+
 		return [0, got]
 
 	func crew_pile_goods(id: int, at: Vector3, number: int, n: int, tid: String) -> int:
@@ -216,6 +219,13 @@ func _init() -> void:
 	town.clock += 2.0 * 240.0 + 1.0
 	C._roast(town, t, cook, npc, rcamp, "201", Vector2(100.0, 0.0))
 	check(town.items.crew_pile_count(int(rcamp["food"].get("roast_roots", -1)), "tt") == 2 and C._raw(town, t, rcamp).is_empty(), "2 Roast roots onto the pile; 4 radishes do not roast")
+	# cooks_give: an unweighed cod roasts into 3 fish steaks.
+	var cod: int = town.items.crew_pile_goods(-1, Vector3(103.0, 0.0, 2.0), 0, 1, "tt")
+	var ccamp: Dictionary = {"food": {"cod": cod}}
+	C._roast(town, t, cook, npc, ccamp, "201", Vector2(100.0, 0.0))
+	town.clock += 240.0 + 1.0
+	C._roast(town, t, cook, npc, ccamp, "201", Vector2(100.0, 0.0))
+	check(C.cooks_give("cod") == 3 and town.items.crew_pile_count(int(ccamp["food"].get("roast_fish_large", -1)), "tt") == 3, "one cod roasts into 3 large fish steaks (cooks_give)")
 	town.clock = 100.0 * DAY + 23.0 * 3600.0
 	check(C.plan(town, t, cook, npc).get("sleep", false), "23:00: his bed at the camp")
 	town.clock = 101.0 * DAY + 0.5 * 3600.0

@@ -8,7 +8,7 @@ Without --write it is a report and writes nothing into data/.
   dishes.json  a meal dish's food ingredients scale so one batch gives meal.batch_kcal (only up, when under
                target / meal.batch_slack; meal.no_scale items such as water, salt and herbs stay); then "gives" = its servings and "kcal" = kcal a serving (a dish at a non-meal station keeps its gives);
   recipes.json the dish's cook_, prep_ and also_cook recipes follow the new gives; any other recipe that makes a food
-               (a dish, or an item several recipes make) gives round(its batch kcal / the item's kcal), at least 1;
+               (a dish, or an item several recipes make) gives floor(its batch kcal / the item's kcal); under 1 its needs rise;
   vitals.json  food.by_id kcal for every food: the plan's kcal rounded, at least 1 (VitalsRules.food_value is an int and
                0 means "not food"); raw_feeds_zero grain stays 0; a food with no row keeps its number;
   cooking.json cooks_need: raw items one campfire roast takes (a radish into roast_roots takes 8).
@@ -28,7 +28,7 @@ Without --write it is a report and writes nothing into data/.
   perch never gains kcal; an oily salmon loses some). An unweighed fish (town and home cooks) roasts by cooking.json
   cooks_give: floor(raw kcal x kcal_mult / steak kcal) steaks, when above 1.
 - A cooks_into target is always a roast of ONE raw item (the mean when several raw foods roast into it), even when a
-  dish recipe also makes it (roast_roots, baked_potato): that recipe then gives round(batch kcal / item kcal).
+  dish recipe also makes it (roast_roots, baked_potato): that recipe then gives floor(batch kcal / item kcal).
 - Servings of a meal = clamp(round(batch kcal / serving_kcal), station range). Bands per serving from nutrition.json.
 """
 import argparse
