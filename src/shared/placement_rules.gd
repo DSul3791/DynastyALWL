@@ -304,7 +304,7 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 # above (snap) give the same points where a foundation is, and the nearer point wins. Each returns [[spot, yaw, ground distance], ...] within
 # ANCHOR_REACH_M of the cursor across the ground, at most one a point, never where its kind already lies. `gables`: gables_within near the cursor.
 # Support (TODO B6): take-down (server _holds_up, _supported_ids) also traces every piece above down to the ground, and a ceiling held only by
-# ceilings goes at most CEILING_SPAN_CELLS out from a held one (_span_ok), so a row never floats or reaches out without end.
+# ceilings goes at most CEILING_SPAN_CELLS out from a held one (_span_ok), so a row never floats, and reaches out without end only by hung pillars (_pillar_stands).
 const SNAP_ALL_BELOW_M := 1.0   # a point on a ceiling (its edge, the cell beside it) is offered only to a cursor at most this far below the ceiling
 const SNAP_ALL_LOOK_M := 5.0   # rows this near the cursor across the ground are read (a 4 m piece's far cell and the reach to it)
 
@@ -652,7 +652,7 @@ static func pillar_on_tops(cfg: Dictionary, spot: Vector3, rows: Array) -> Array
 
 
 # TODO B6 part B (coordinator pick B1, 31 Dec 2026; the number is Dave's R-BUILD-CEILING-REACH, 9 Dec 2026): a ceiling held only by other ceilings goes
-# at most CEILING_SPAN_CELLS cells out from a ceiling that a wall, a beam, a roof top, a pillar or a foundation holds. `_span_ok`: whether a new cell beside
+# at most CEILING_SPAN_CELLS cells out from a ceiling that a wall, a beam, a roof top, a pillar or a foundation holds (except by hung pillars: _pillar_stands). `_span_ok`: whether a new cell beside
 # ceiling `row` stays within that, i.e. a held ceiling lies within CEILING_SPAN_CELLS - 1 steps of `row` along ceilings at its height.
 const CEILING_SPAN_CELLS := 3
 
@@ -721,7 +721,8 @@ static func _ceiling_held(cfg: Dictionary, c: Dictionary, rows: Array) -> bool:
 # Whether pillar row `p` stands on a foundation's or a floor's top, a wall's or a beam's top, or (up to `depth` pillars down) on a pillar that does.
 # shortcut: placement rules cannot read the ground, so a pillar on bare ground does not hold a cell for the span limit; a deck on ground pillars grows
 # by the cells round each pillar's top (ceiling_on_pillars, Dave 19 Dec 2026: "pillars dont need foundations"). For the same reason a pillar hung under
-# the last cell of a row still offers the cells round its top (one cell a pillar, each of them out of span itself): a known hole, accepted for now.
+# the last cell of a row still offers the free cells round its top (up to three), and another pillar hung under one of those offers more, so a row
+# can reach out without limit, one hung pillar at a time: a known hole (bugs thread, 31 Dec 2026; reported to the coordinator, not Dave's ruling).
 static func _pillar_stands(cfg: Dictionary, p: Dictionary, rows: Array, depth: int) -> bool:
 	var foot: Vector3 = p["pos"]
 
