@@ -88,12 +88,11 @@ func _game_s() -> float:
 	return float(game_seconds.call()) if game_seconds.is_valid() else Time.get_unix_time_from_system() * 24.0
 
 
-# Out of season, stored fruit is dearer both ways (TradePrices.season_mult): the season at the trader's own place (Dave: nothing goes by spawn).
+# The Harvest Festival's price multiple (G9). No winter or out-of-season price (Dave 30 Dec 2026: "there should be no winter pricing").
 # `get_mult` > 0: the multiple for what he PAYS at that pay multiple (the festival raise capped below the cheapest shelf, TradePrices.festival_get_mult).
-func _season_mult(entry: Dictionary, npc_id: String, get_mult: float = 0.0) -> float:
+func _festival_mult(entry: Dictionary, get_mult: float = 0.0) -> float:
 	var gs: float = float(items.game_seconds.call()) if items.game_seconds.is_valid() else 0.0
-	return TradePrices.season_mult(entry, items._season_of(_post_of(npc_id)), float(_cfg().get("off_season", 1.0))) \
-			* (TradePrices.festival_get_mult(entry, gs, get_mult) if get_mult > 0.0 else TradePrices.festival_mult(entry, gs))   # G9 the Harvest Festival
+	return TradePrices.festival_get_mult(entry, gs, get_mult) if get_mult > 0.0 else TradePrices.festival_mult(entry, gs)   # G9 the Harvest Festival
 
 
 func _stock_cfg() -> Dictionary:
@@ -199,7 +198,7 @@ func orders_today(npc_id: String) -> Array:
 
 
 # Town audit 2 T4 (23 Dec 2026): an NPC pays no more for goods than the going rate on a shelf. The going rate is the least any player can
-# ever pay for `count` of the item on any trader's shelf that lists it (best buy factor min_sell x supply_min, that trader's season).
+# ever pay for `count` of the item on any trader's shelf that lists it (best buy factor min_sell x supply_min).
 # Returns [copper, trader id], or [-1, ""] when no trader sells the item.
 func market_cost(item_id: String, count: int) -> Array:
 	var row: Dictionary = items.table.entry(item_id)
@@ -227,7 +226,7 @@ func market_cost(item_id: String, count: int) -> Array:
 		if not (_shops[npc_id].get("stock", []) as Array).has(item_id):
 			continue
 
-		var cost: int = TradePrices.total_to_pay(price_to_pay(TradePrices.shelf_value(row, _season_mult(row, str(npc_id))), mult), TradePrices.shelf_lot(row), count)
+		var cost: int = TradePrices.total_to_pay(price_to_pay(TradePrices.shelf_value(row, _festival_mult(row)), mult), TradePrices.shelf_lot(row), count)
 
 		if int(best[0]) < 0 or cost < int(best[0]):
 			best = [cost, str(npc_id)]
@@ -669,7 +668,7 @@ func town_tool_offers(tool_class: String) -> Array:
 			if String(row.get("tool_class", "")) != tool_class or stock_of(npc_id, str(id)) < 1:
 				continue
 
-			var price: int = price_to_pay(TradePrices.shelf_value(row, _season_mult(row, npc_id)), float(_cfg().get("sell_markup", 1.3)) * supply(npc_id, str(id)))
+			var price: int = price_to_pay(TradePrices.shelf_value(row, _festival_mult(row)), float(_cfg().get("sell_markup", 1.3)) * supply(npc_id, str(id)))
 			out.append([str(npc_id), str(id), price, int(row.get("durability", 0)), int(row.get("value", 0))])
 
 	if items.stalls != null:
@@ -695,7 +694,7 @@ func town_item_offers(item_id: String) -> Array:
 		if not (_shops[npc_id].get("stock", []) as Array).has(item_id) or stock_of(npc_id, item_id) < lot:
 			continue
 
-		out.append([str(npc_id), item_id, price_to_pay(TradePrices.shelf_value(row, _season_mult(row, npc_id)), float(_cfg().get("sell_markup", 1.3)) * supply(npc_id, item_id)), lot])
+		out.append([str(npc_id), item_id, price_to_pay(TradePrices.shelf_value(row, _festival_mult(row)), float(_cfg().get("sell_markup", 1.3)) * supply(npc_id, item_id)), lot])
 
 	if items.stalls != null:
 		out.append_array(items.stalls.item_offers(item_id))   # players' sales stalls in a town (R-TRADE-SALES-STALL)
@@ -1071,7 +1070,7 @@ func _deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 
 		var number: int = items.table.number_of(str(ids[a]))
 		var row: Dictionary = items.table.entry(str(ids[a]))
-		var each: int = price_to_pay(TradePrices.shelf_value(row, _season_mult(row, npc_id)), float(m["pay"]) * supply(npc_id, str(ids[a])))   # a lot's price (one unit for most goods)
+		var each: int = price_to_pay(TradePrices.shelf_value(row, _festival_mult(row)), float(m["pay"]) * supply(npc_id, str(ids[a])))   # a lot's price (one unit for most goods)
 		if _price_moved(peer, npc_id, str(ids[a]), float(m["pay"]) * supply(npc_id, str(ids[a])), true):
 			return PRICE_MOVED_SAY
 
@@ -1165,7 +1164,7 @@ func _deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 	count = mini(count, inv.counts[a])
 	var item_id: String = items.table.id_of(number2)
 	var brule: Dictionary = _buy_rule(npc_id, item_id)
-	var terms: Array = TradePrices.sell_terms(entry, brule, SmithingRules.value_mult(inv.inst_of(a)) * _season_mult(entry, npc_id, float(m["get"])))   # craftsmanship raises it (master s2.9 item 3); a lot (Dave 1 Nov: sell_lot, one price per lot, a single stone pays nothing) or his own buy rule
+	var terms: Array = TradePrices.sell_terms(entry, brule, SmithingRules.value_mult(inv.inst_of(a)) * _festival_mult(entry, float(m["get"])))   # craftsmanship raises it (master s2.9 item 3); a lot (Dave 1 Nov: sell_lot, one price per lot, a single stone pays nothing) or his own buy rule
 	var lot: int = int(terms[0])
 	var value: int = int(terms[1])
 

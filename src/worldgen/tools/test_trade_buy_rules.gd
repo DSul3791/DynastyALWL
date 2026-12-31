@@ -91,15 +91,15 @@ func _init() -> void:
 	said = trade.deal(1, "hob", 0, shop_ids.find("blueberries"), 250)
 	check(start - items.coins_of(1) == 5 and items.count_for(1, "blueberries") == 250, "a bowl of blueberries off his shelf costs 5 copper (%s)" % said)
 
-	# Out of season (autumn) stored berries are dearer both ways (coins.json trade.off_season): a bowl pays 3 and costs 7.
+	# Out of season (autumn) berries keep their price both ways: no winter or out-of-season pricing (Dave 30 Dec 2026: "there should be no winter pricing").
 	season[0] = "autumn"
 	start = items.coins_of(1)
 	said = trade.deal(1, "hob", 1, items.inventory_of(1).numbers.find(items.table.number_of("blueberries")), 250)
-	check(items.coins_of(1) - start == 3 and items.count_for(1, "blueberries") == 0, "in autumn a bowl of blueberries sells for 3 copper (%s)" % said)
+	check(items.coins_of(1) - start == 2 and items.count_for(1, "blueberries") == 0, "in autumn a bowl of blueberries still sells for 2 copper (%s)" % said)
 	trade._refresh("hob")["stock"]["blueberries"] = 500.0
 	start = items.coins_of(1)
 	said = trade.deal(1, "hob", 0, shop_ids.find("blueberries"), 250)
-	check(start - items.coins_of(1) == 7, "and costs 7 off his shelf (%s)" % said)
+	check(start - items.coins_of(1) == 5, "and still costs 5 off his shelf (%s)" % said)
 	season[0] = "summer"
 	items.give_to(1, "wooden_club", 1)
 	said = trade.deal(1, "hob", 1, items.inventory_of(1).numbers.find(items.table.number_of("wooden_club")), 1)

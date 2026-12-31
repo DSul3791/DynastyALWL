@@ -1452,9 +1452,6 @@ def trade_buys_all():
         check("R-TRADE-BUYS-ALL", row.get("lot_name") == "bowl" and int(row["sell_lot"]) == size, f"{berry} go by the bowl of {size} (sell_lot {row.get('sell_lot')})")
         check("R-TRADE-BUYS-ALL", paid == 2 and asked == 5, f"Hob pays 2 copper a bowl of {berry} and asks 5 off a full shelf (pays {paid}, asks {asked})")
         check("R-TRADE-BUYS-ALL", berry in data("data/npcs/shops.json")["hob"]["stock"], f"Hob sells bowls of {berry}")
-        off = round(value * float(trade["off_season"]))
-        off_paid, off_asked = int(off * float(trade["buy_discount"]) + 0.0001), math.ceil(off * float(trade["sell_markup"]) * float(trade["stock"]["supply_min"]) - 0.0001)
-        check("R-TRADE-BUYS-ALL", row.get("seasons") and paid < off_paid < off_asked and off_asked > asked, f"out of season a bowl of {berry} pays more and costs more, and still costs more than it pays ({off_paid} / {off_asked})")
 
 
 def trade_shelf_min():
@@ -2304,6 +2301,12 @@ def town_no_hard_prices():
     for rel, name in (("src/stream/town_trades.gd", "buy_value"), ("src/stream/town_trades.gd", "town_price"), ("src/stream/town_market_food.gd", "lot_price"), ("src/stream/town_inn_wants.gd", "give")):
         hit = [w for w in words if w in body(rel, name)]
         check("R-NPC-TOWN-NO-HARD-PRICES", not hit, f"{rel} {name} (a town food price) reads no season or hard-times level ({hit})")
+    trade = data("data/items/coins.json")["trade"]
+    check("R-NPC-TOWN-NO-HARD-PRICES", "off_season" not in trade, "no out-of-season price multiple in coins.json trade (Dave 30 Dec 2026: no winter pricing)")
+    winter = sorted(k for k, r in data("data/items/items.json")["items"].items() if isinstance(r, dict) and "winter_mult" in r)
+    check("R-NPC-TOWN-NO-HARD-PRICES", not winter, f"no item has a winter price multiple (winter_mult: {winter})")
+    prices = (ROOT / "src/shared/trade_prices.gd").read_text(encoding="utf-8")
+    check("R-NPC-TOWN-NO-HARD-PRICES", "season_mult" not in prices and "winter" not in "\n".join(l.split("#")[0] for l in prices.splitlines()), "TradePrices has no season or winter price factor")
 
 
 def main():
