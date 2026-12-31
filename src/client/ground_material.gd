@@ -282,63 +282,80 @@ void fragment() {
 	vec2 uv_top = world_pos.xz / tile_m;
 	vec2 uv_x = world_pos.zy / tile_m;
 	vec2 uv_z = world_pos.xy / tile_m;
-	// World looks W3 (WORLD_LOOKS_PLAN.md 4.1, Dave 30 Dec 2026: "missing textures and roughness ... overly smooth and bland"). G2, Medium and
-	// up: the 3 m tile wanders by up to 0.6 of a tile over about 14 m, so its grid never lines up into rows across a field. Low skips it.
-	if (ground_triplanar) {
-		uv_top += (vec2(vnoise(world_pos * 0.07), vnoise(world_pos * 0.07 + 19.0)) - 0.5) * 0.6;
-	}
-	// G1: a second, 13 m tile of the same photo on the top projection, mixed 60/40, so patch-size detail shows with the pebble-size detail
-	// and the 3 m repeat breaks up. The mix of two copies is flatter than one, so the detail is pushed back by WIDE_LIFT. One tap a layer.
-	vec2 uv_wide = world_pos.xz / (tile_m * WIDE_TILE) + vec2(0.37, 0.71);
-	vec4 tk[6];
-	float dk[6];
-	for (int k = 0; k < 6; k++) {
-		tk[k] = vec4(0.5);
-		dk[k] = 0.0;
-		if (lw[k] < 0.02) {
-			continue;
+	// Past 260 m (closeness 0) the photo detail, bump and roughness all fade to nothing below, so no texture is read there at all.
+	if (closeness > 0.0) {
+		// World looks W3 (WORLD_LOOKS_PLAN.md 4.1, Dave 30 Dec 2026: "missing textures and roughness ... overly smooth and bland"). G2, Medium and
+		// up: the 3 m tile wanders by up to 0.6 of a tile over about 14 m, so its grid never lines up into rows across a field. Low skips it.
+		if (ground_triplanar) {
+			uv_top += (vec2(vnoise(world_pos * 0.07), vnoise(world_pos * 0.07 + 19.0)) - 0.5) * 0.6;
 		}
-		vec4 t = mix(texture(ground_detail, vec3(uv_top, float(k))), texture(ground_detail, vec3(uv_wide, float(k))), WIDE_SHARE);
-		float d = layer_mean[k] + (t.r - layer_mean[k]) * WIDE_LIFT;
-		if (tw.y < 0.99) {
-			d = d * tw.y + texture(ground_detail, vec3(uv_x, float(k))).r * tw.x + texture(ground_detail, vec3(uv_z, float(k))).r * tw.z;
-		}
-		tk[k] = t;
-		dk[k] = d;
-	}
-	// G4, Medium and up: where two layers meet, the one whose texture stands higher there wins (the photo brightness stands in for height):
-	// pebbles show through soil at their tops, not as a fade. hw keeps each layer's share of the whole; Low keeps the plain mix.
-	float hw[6];
-	float h_top = -1.0;
-	for (int k = 0; k < 6; k++) {
-		hw[k] = lw[k];
-		if (ground_triplanar && lw[k] >= 0.02) {
-			h_top = max(h_top, lw[k] + HEIGHT_BLEND * (dk[k] - layer_mean[k]));
-		}
-	}
-	if (ground_triplanar && h_top > -1.0) {
-		float h_sum = 0.0;
-		float l_sum = 0.0;
-		for (int k = 0; k < 6; k++) {
-			if (lw[k] >= 0.02) {
-				hw[k] = max(lw[k] + HEIGHT_BLEND * (dk[k] - layer_mean[k]) - h_top + HEIGHT_EDGE, 0.0);
-				h_sum += hw[k];
-				l_sum += lw[k];
+		// G1: a second, 13 m tile of the same photo on the top projection, mixed 60/40, so patch-size detail shows with the pebble-size detail
+		// and the 3 m repeat breaks up. The mix of two copies is flatter than one, so the detail is pushed back by WIDE_LIFT. One tap a layer.
+		vec2 uv_wide = world_pos.xz / (tile_m * WIDE_TILE) + vec2(0.37, 0.71);
+		if (!ground_triplanar) {
+			// Low: top projection only, no height blend, so one pass with no arrays (Lane A W3: the array path cost Low frame time).
+			for (int k = 0; k < 6; k++) {
+				if (lw[k] < 0.02) {
+					continue;
+				}
+				vec4 t = mix(texture(ground_detail, vec3(uv_top, float(k))), texture(ground_detail, vec3(uv_wide, float(k))), WIDE_SHARE);
+				detail += (t.r - layer_mean[k]) * WIDE_LIFT * layer_strength[k] * lw[k];
+				slope_push += (t.gb * 2.0 - 1.0) * WIDE_LIFT * layer_bump[k] * lw[k];
+				tex_rough += t.a * lw[k];
+				rough_w += lw[k];
+			}
+		} else {
+			vec4 tk[6];
+			float dk[6];
+			for (int k = 0; k < 6; k++) {
+				tk[k] = vec4(0.5);
+				dk[k] = 0.0;
+				if (lw[k] < 0.02) {
+					continue;
+				}
+				vec4 t = mix(texture(ground_detail, vec3(uv_top, float(k))), texture(ground_detail, vec3(uv_wide, float(k))), WIDE_SHARE);
+				float d = layer_mean[k] + (t.r - layer_mean[k]) * WIDE_LIFT;
+				if (tw.y < 0.99) {
+					d = d * tw.y + texture(ground_detail, vec3(uv_x, float(k))).r * tw.x + texture(ground_detail, vec3(uv_z, float(k))).r * tw.z;
+				}
+				tk[k] = t;
+				dk[k] = d;
+			}
+			// G4, Medium and up: where two layers meet, the one whose texture stands higher there wins (the photo brightness stands in for height):
+			// pebbles show through soil at their tops, not as a fade. hw keeps each layer's share of the whole; Low keeps the plain mix.
+			float hw[6];
+			float h_top = -1.0;
+			for (int k = 0; k < 6; k++) {
+				hw[k] = lw[k];
+				if (ground_triplanar && lw[k] >= 0.02) {
+					h_top = max(h_top, lw[k] + HEIGHT_BLEND * (dk[k] - layer_mean[k]));
+				}
+			}
+			if (ground_triplanar && h_top > -1.0) {
+				float h_sum = 0.0;
+				float l_sum = 0.0;
+				for (int k = 0; k < 6; k++) {
+					if (lw[k] >= 0.02) {
+						hw[k] = max(lw[k] + HEIGHT_BLEND * (dk[k] - layer_mean[k]) - h_top + HEIGHT_EDGE, 0.0);
+						h_sum += hw[k];
+						l_sum += lw[k];
+					}
+				}
+				for (int k = 0; k < 6; k++) {
+					hw[k] = lw[k] >= 0.02 ? hw[k] * l_sum / max(h_sum, 0.0001) : lw[k];
+				}
+			}
+			for (int k = 0; k < 6; k++) {
+				if (lw[k] < 0.02) {
+					continue;
+				}
+				vec2 b = (tk[k].gb * 2.0 - 1.0) * WIDE_LIFT;   // the 60/40 mix flattens the bump as it does the brightness
+				detail += (dk[k] - layer_mean[k]) * layer_strength[k] * hw[k];
+				slope_push += b * tw.y * layer_bump[k] * hw[k];
+				tex_rough += tk[k].a * hw[k];
+				rough_w += hw[k];
 			}
 		}
-		for (int k = 0; k < 6; k++) {
-			hw[k] = lw[k] >= 0.02 ? hw[k] * l_sum / max(h_sum, 0.0001) : lw[k];
-		}
-	}
-	for (int k = 0; k < 6; k++) {
-		if (lw[k] < 0.02) {
-			continue;
-		}
-		vec2 b = (tk[k].gb * 2.0 - 1.0) * WIDE_LIFT;   // the 60/40 mix flattens the bump as it does the brightness
-		detail += (dk[k] - layer_mean[k]) * layer_strength[k] * hw[k];
-		slope_push += b * tw.y * layer_bump[k] * hw[k];
-		tex_rough += tk[k].a * hw[k];
-		rough_w += hw[k];
 	}
 	color *= 1.0 + detail * closeness;
 	// Grassy ground takes the colour of the grass drawn on it (grass_view.gd), so the meadow reads
