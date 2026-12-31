@@ -19,6 +19,7 @@
 	},
 	"place_mult": {
 		"pack": 1.0,
+		"drying_rack": 1.0,
 		"chest": 0.8,
 		"plank_chest": 0.6,
 		"crude_chest": 0.6,
