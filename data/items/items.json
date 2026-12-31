@@ -999,7 +999,7 @@
 			"look_alikes": []
 		},
 		"roast_fish_small": {
-			"number": 1836,
+			"number": 1837,
 			"name": "Roast small fish",
 			"description": "Small fish (smelt or herring) cooked over a fire. A light meal; it keeps 4 to 6 game days in a pack.",
 			"kind": "food",
@@ -1008,7 +1008,7 @@
 			"look_alikes": []
 		},
 		"roast_fish_large": {
-			"number": 1837,
+			"number": 1838,
 			"name": "Roast large fish",
 			"description": "A large fish (carp, cod or pike) cooked over a fire. Feeds a lot; it keeps 4 to 6 game days in a pack.",
 			"kind": "food",
@@ -2788,6 +2788,17 @@
 			"look_alikes": [],
 			"material": "earth",
 			"note": "Hoe path: row state 32; no kit, cannot be picked up."
+		},
+		"town_dropoff": {
+			"number": 1836,
+			"name": "Drop-off square",
+			"description": "A chalk square by the town store. Leave goods here, then ask the Store Master to buy them.",
+			"kind": "structure",
+			"stack": 1,
+			"unstackable": true,
+			"look_alikes": [],
+			"material": "earth",
+			"note": "Town drop-off chalk square: row state 407; no kit, cannot be picked up (Dave 30 Dec 2026)."
 		},
 		"sea_water": {
 			"number": 430,
