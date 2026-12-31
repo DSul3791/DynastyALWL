@@ -132,8 +132,8 @@ vec4 clouds(vec3 dir, vec3 eye, int octaves, int light_samples, bool cirrus, flo
 		vec2 along = normalize(wind_m_s);
 		vec2 s = vec2(dot(p2, along) * 0.6, dot(p2, vec2(-along.y, along.x)) * 1.8);
 		float n2 = fbm(s, CIRRUS_OCTAVES, t2 * pixel / (cloud_scale_m * 3.0), vec2(0.0));
-		float low_sun = LIGHT0_ENABLED ? low_sun_share(sun_dir.y) : 0.0;   // dawn and dusk: the streaks show more and take a pink cast (M5)
-		float a2 = smoothstep(0.58, 0.85, n2) * cirrus_amount * (1.0 + DUSK_STREAK_BOOST * low_sun) * haze * haze;
+		float low_sun = LIGHT0_ENABLED ? low_sun_share(sun_dir.y) * (1.0 - night) : 0.0;   // dawn and dusk (not a low moon): the streaks show more and take a pink cast (M5)
+		float a2 = smoothstep(0.58, 0.85, n2) * cirrus_amount * (CIRRUS ? 1.0 + DUSK_STREAK_BOOST * low_sun : low_sun * (1.0 + DUSK_STREAK_BOOST)) * haze * haze;   // Low: they fade in and out with the low sun
 		vec3 c2 = mix(cloud_shadow_color, sun, 0.75 + 0.25 * toward_sun) * mix(vec3(1.0), DUSK_STREAK_PINK, low_sun);
 		result = vec4(c2, a2);
 	}
@@ -241,7 +241,7 @@ void sky() {
 		vec4 c = clouds(EYEDIR, POSITION, 3, 1, false, 0.01);
 		COLOR = weather_grade(mix(base_sky(EYEDIR, true), c.rgb, c.a), c.a);
 	} else {
-		bool streaks = CIRRUS || (LIGHT0_ENABLED && low_sun_share(LIGHT0_DIRECTION.y) > 0.0);   // Low: the high streaks at dawn and dusk only
+		bool streaks = CIRRUS || (LIGHT0_ENABLED && night < 1.0 && low_sun_share(LIGHT0_DIRECTION.y) > 0.0);   // Low: the high streaks at dawn and dusk only
 		vec4 c = clouds(EYEDIR, POSITION, OCTAVES, LIGHT_SAMPLES, streaks, 0.001);
 		COLOR = weather_grade(mix(base_sky(EYEDIR, true), c.rgb, c.a), c.a);
 		COLOR = rainbow_on(COLOR, EYEDIR);
@@ -309,5 +309,6 @@ static func set_quality(sky: Sky, quality: int) -> void:
 # The sky's clock_offset for game hour `hour` (WORLD_LOOKS_PLAN.md S3): a game day is one real hour, so the hour gives the shared second of the
 # day (0 to 3600). Shader TIME counts from this client's start and wraps every 3600 s (Godot's default roll-over), so TIME + offset, wrapped
 # at 3600, is the same for every player. Changes only when the game clock is corrected, so it is sent rarely.
+# shortcut: shader TIME sums frame steps, which Godot clips on long frames, so a client that froze drifts by the lost time; revisit if friends report different clouds.
 static func cloud_clock_offset(hour: float, ticks_msec: int) -> float:
 	return fposmod(hour * 150.0 - float(ticks_msec) / 1000.0, 3600.0)
