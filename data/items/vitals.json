@@ -304,7 +304,9 @@
 			"wild_carrot_roots": 44,
 			"wild_garlic_bulbs": 20,
 			"wild_pears": 78,
-			"wolfsbane_roots": 110
+			"wolfsbane_roots": 110,
+			"puffball": 48,
+			"sloes": 2
 		},
 		"by_suffix": {
 			"berries": 4,

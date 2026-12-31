@@ -1028,7 +1028,7 @@
 		"dried_herbs": {
 			"number": 1846,
 			"name": "Dried herbs",
-			"description": "Herbs dried on a Drying rack. They season a dish like fresh herbs and keep for a year.",
+			"description": "Herbs dried on a Drying rack. They season a dish like fresh herbs and keep for months.",
 			"kind": "material",
 			"stack": 10000,
 			"value": 1,
@@ -4775,7 +4775,7 @@
 		"jerky": {
 			"number": 406,
 			"name": "Jerky",
-			"description": "Salted meat strips dried over smoke. Keeps for weeks.",
+			"description": "Meat strips dried hard on a Drying rack. Keeps for months.",
 			"kind": "food",
 			"stack": 10000,
 			"value": 14,
@@ -4793,7 +4793,7 @@
 		"dried_berries": {
 			"number": 408,
 			"name": "Dried berries",
-			"description": "Berries dried by the fire. Sweet and long lasting.",
+			"description": "Berries dried on a Drying rack. Sweet and long lasting.",
 			"kind": "food",
 			"stack": 10000,
 			"value": 4,
@@ -5196,7 +5196,7 @@
 		"dried_apples": {
 			"number": 450,
 			"name": "Dried apples",
-			"description": "Autumn apples sliced and dried by the fire. Chewy and sweet, they keep for months.",
+			"description": "Apples sliced and dried on a Drying rack. Chewy and sweet, they keep for months.",
 			"kind": "food",
 			"stack": 10000,
 			"value": 11,

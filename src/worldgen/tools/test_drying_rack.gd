@@ -68,9 +68,17 @@ func _init() -> void:
 	box.add(n.call("raw_meat"), 6, 0, Dry.start_inst(table, n.call("raw_meat"), {}))
 	box.add(n.call("cod"), 1, 0, Dry.start_inst(table, n.call("cod"), {}))
 	check(Dry.status(box.inst_of(0)) == "Drying: 24 h left", "a put stack shows its clock (%s)" % Dry.status(box.inst_of(0)))
+	var saved = InventoryScript.new(table, 20)
+	saved.from_json_array(JSON.parse_string(JSON.stringify(box.to_json_array())))
+	var wire = InventoryScript.new(table, 20)
+	wire.from_bytes(box.to_bytes())
+	check(float(saved.inst_of(0).get("dry", 0.0)) == 24.0 and float(wire.inst_of(0).get("dry", 0.0)) == 24.0, "the clock survives a save and the wire")
 	check(Dry.room(box, table, carry, n.call("raw_meat"), 100) < int(floor(Dry.max_kg() / meat_kg)), "the meat on it takes room")
 	Dry.step(box, table, 10.0, "spring", true, 0)
 	check(float(box.inst_of(0)["dry"]) == 24.0 and Dry.status(box.inst_of(0)) == "Paused: rain", "rain on an open rack stops the clock")
+	var wet = InventoryScript.new(table, 20)
+	wet.from_json_array(JSON.parse_string(JSON.stringify(box.to_json_array())))
+	check(Dry.status(wet.inst_of(0)) == "Paused: rain", "the rain pause survives a save")
 	Dry.step(box, table, 12.0, "summer", false, 0)
 	check(is_equal_approx(float(box.inst_of(0)["dry"]), 6.0) and Dry.status(box.inst_of(0)) == "Drying: 6 h left", "summer dries 1.5 x as fast (12 h -> 18 h)")
 	Dry.step(box, table, 6.0, "spring", false, 0)
@@ -84,6 +92,13 @@ func _init() -> void:
 	check(j >= 0 and not box.inst_of(j).has("dry") and box.wear[j] == 0, "the jerky is plain and fresh (fresh meat in)")
 	Dry.step(box, table, 12.0, "spring", false, 0)
 	check(box.count_of(n.call("dried_fish")) == Dry.give_of("cod") and Dry.give_of("cod") >= 2, "the cod dries into %d dried fish (36 h)" % Dry.give_of("cod"))
+
+	# A part batch (some taken off early) stays raw with no clock when the rest dries.
+	var box3 = InventoryScript.new(table, 20)
+	var bn: int = Dry.need_of("blueberries")
+	box3.add(n.call("blueberries"), bn * 2 + 1, 0, Dry.start_inst(table, n.call("blueberries"), {}))
+	Dry.step(box3, table, 30.0, "spring", false, 0)
+	check(box3.count_of(n.call("dried_berries")) == 2 * Dry.give_of("blueberries") and box3.count_of(n.call("blueberries")) == 1, "2 batches dry; the 1 left over stays raw")
 
 	# Freshness carries: meat at half its life gives jerky at half its life.
 	var box2 = InventoryScript.new(table, 20)

@@ -73,6 +73,8 @@ class Reach:
         self.shore = read("shore_nodes.json")
         self.carcass = read("carcass.json")
         self.cooking = read("cooking.json")
+        self.drying = read("drying.json")   # the Drying rack (src/stream/drying_rack.gd): what is put in dries by itself
+        self.dry_groups = {k: v for k, v in read("wood_species.json").get("ingredient_groups", {}).items() if isinstance(v, list)}
         self.spoilage = read("spoilage.json")
         self.fishing = read("fishing.json")
         self.schools = read("fish_schools.json")
@@ -280,6 +282,10 @@ class Reach:
                     changed |= g(cooked, "%s cooked at a fire" % raw)
             if self.cooking.get("gives"):
                 changed |= g(self.cooking["gives"], "forage roasted at a fire")
+        if self.station_level("drying_rack") >= 1:
+            for key, row in self.drying.get("rows", {}).items():
+                if (self.has(key) or any(self.has(m) for m in self.dry_groups.get(key, []) if m != row["into"])) and (not row.get("keeps") or self.has(row["keeps"])):
+                    changed |= g(row["into"], "%s dried on a Drying rack" % key)
         if any(self.has(i) for i in self.spoilage.get("by_id", {})):
             changed |= g(self.spoilage.get("rotten_item"), "what food rots into")
         for iid, it in self.all.items():

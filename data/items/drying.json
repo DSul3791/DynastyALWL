@@ -10,7 +10,6 @@
 		"pike": {"into": "dried_fish", "hours": 36, "keep": 0.25},
 		"perch": {"into": "dried_fish", "hours": 36, "keep": 0.25},
 		"carp": {"into": "dried_fish", "hours": 36, "keep": 0.25},
-		"smelt": {"into": "dried_fish", "hours": 36, "keep": 0.25},
 		"trout": {"into": "dried_fish", "hours": 36, "keep": 0.25},
 		"berries": {"into": "dried_berries", "hours": 24, "keep": 0.15},
 		"apple_early": {"into": "dried_apples", "hours": 24, "keep": 0.15},
@@ -34,6 +33,6 @@
 		"herbs": {"into": "dried_herbs", "hours": 12, "keep": 0.2},
 		"hide": {"into": "processed_hide", "hours": 24, "keep": 0.75, "keeps": "hide_scraper"}
 	},
-	"need": {"apple_autumn": 2, "apple_early": 2, "apple_keeping": 2, "apple_summer": 2, "blackberries": 4, "blueberries": 13, "chanterelles": 12, "cherries": 18, "cloudberries": 4, "crab_apples": 2, "cranberries": 4, "crowberries": 7, "damsons": 2, "lingonberries": 7, "morels": 16, "plums": 2, "porcini": 4, "puffball": 3, "raspberries": 4, "sloes": 48, "smelt": 8, "sour_cherries": 2, "wild_apples": 2},
+	"need": {"apple_autumn": 2, "apple_early": 2, "apple_keeping": 2, "apple_summer": 2, "blackberries": 3, "blueberries": 3, "chanterelles": 12, "cherries": 20, "cloudberries": 3, "crab_apples": 2, "cranberries": 3, "crowberries": 3, "damsons": 2, "lingonberries": 3, "morels": 18, "plums": 2, "porcini": 4, "puffball": 3, "raspberries": 3, "sloes": 39, "sour_cherries": 2, "wild_apples": 2},
 	"give": {"carp": 3, "cod": 3, "pike": 3}
 }

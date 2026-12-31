@@ -4137,7 +4137,7 @@
 		"dried_herbs": {
 			"name": "Dried herbs",
 			"kind": "material",
-			"description": "Herbs dried on a Drying rack. They season a dish like fresh herbs and keep for a year.",
+			"description": "Herbs dried on a Drying rack. They season a dish like fresh herbs and keep for months.",
 			"how_to_get": [
 				"Put Thyme, Rosemary, Marjoram, Sage or Mint on a Drying rack. They dry by themselves."
 			],
@@ -8503,7 +8503,7 @@
 		"jerky": {
 			"name": "Jerky",
 			"kind": "food",
-			"description": "Salted meat strips dried over smoke. Keeps for weeks.",
+			"description": "Meat strips dried hard on a Drying rack. Keeps for months.",
 			"how_to_get": [
 				"Put Raw meat or Seal meat on a Drying rack. It dries by itself."
 			],
@@ -8525,7 +8525,7 @@
 		"dried_berries": {
 			"name": "Dried berries",
 			"kind": "food",
-			"description": "Berries dried by the fire. Sweet and long lasting.",
+			"description": "Berries dried on a Drying rack. Sweet and long lasting.",
 			"how_to_get": [
 				"Put berries on a Drying rack. They dry by themselves."
 			],
@@ -9183,7 +9183,7 @@
 		"dried_apples": {
 			"name": "Dried apples",
 			"kind": "food",
-			"description": "Autumn apples sliced and dried by the fire. Chewy and sweet, they keep for months.",
+			"description": "Apples sliced and dried on a Drying rack. Chewy and sweet, they keep for months.",
 			"how_to_get": [
 				"Put apples on a Drying rack. They dry by themselves."
 			],

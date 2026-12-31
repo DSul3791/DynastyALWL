@@ -271,6 +271,7 @@ class Food:
 		"""Every item the game feeds now (vitals by_id, or an item id a vitals by_suffix matches) or that a food recipe makes."""
 		ids = set(self.vitals["by_id"]) | set(self.dishes) | set(self.cooks_into) | set(self.cooks_into.values())
 		ids |= {row["into"] for raw, row in self.dries.items() if self.current_kcal(raw) > 0}   # dried herbs stay seasoning, as fresh herbs
+		ids |= {raw for raw, row in self.dries.items() if self.current_kcal(row["into"]) > 0 and kcal_of(self.item(raw)) > 0}   # what dries into a food feeds too (sloes, puffball)
 		ids |= {i for i in self.item_ids if any(i.endswith(s) for s in self.vitals["by_suffix"])}
 		return sorted(ids)
 
@@ -520,8 +521,8 @@ def write():
 	f = Food()
 	need, give = {}, {}
 	for raw, row in sorted(f.dries.items()):
-		rk = kcal_of(f.item(raw))
-		dk = kcal_of(f.item(row["into"]))
+		rk = vitals_kcal(f, raw)   # the game feeds the written, rounded kcal
+		dk = vitals_kcal(f, row["into"])
 		if rk <= 0 or dk <= 0:
 			continue
 		if rk >= dk:
@@ -529,7 +530,7 @@ def write():
 			if g > 1:
 				give[raw] = g
 		else:
-			n = max(1, math.ceil(dk / (rk * 1.05) - 0.01))
+			n = max(1, math.ceil(dk / rk - 0.0001))
 			if n > 1:
 				need[raw] = n
 	dry_txt = open(path("data/items/drying.json"), encoding="utf-8").read()

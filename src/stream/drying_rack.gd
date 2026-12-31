@@ -33,7 +33,7 @@ static func row_of(table, number: int) -> Dictionary:
 	for key in rows:
 		var group: int = table.number_of(str(key))
 
-		if group > 0 and group != number and table.group_members(group).has(number):
+		if group > 0 and group != number and str(rows[key]["into"]) != id and table.group_members(group).has(number):   # dried herbs (in the herbs group) do not dry again
 			return rows[key]
 
 	return {}
@@ -70,14 +70,16 @@ static func kg_in(chest, table, carry_cfg: Dictionary) -> float:
 
 	for s in chest.slot_count:
 		if chest.numbers[s] != 0:
-			kg += CarryRules.weight_of(table.id_of(chest.numbers[s]), carry_cfg) * float(chest.counts[s])
+			var unit: float = CarryRules.weight_of(table.id_of(chest.numbers[s]), carry_cfg)
+			kg += unit * float(chest.counts[s]) + CarryRules.fish_kg_delta(chest.inst_of(s), unit, chest.counts[s])   # a caught fish weighs its own grams
 
 	return kg
 
 
-# How many of `amount` the rack takes: whole batches (need raw items each) within max_kg.
-static func room(chest, table, carry_cfg: Dictionary, number: int, amount: int) -> int:
-	var each: float = maxf(CarryRules.weight_of(table.id_of(number), carry_cfg), 0.0001)
+# How many of `amount` (inst held_inst) the rack takes: whole batches (need raw items each) within max_kg.
+static func room(chest, table, carry_cfg: Dictionary, number: int, amount: int, held_inst: Dictionary = {}) -> int:
+	var unit: float = CarryRules.weight_of(table.id_of(number), carry_cfg)
+	var each: float = maxf(unit + CarryRules.fish_kg_delta(held_inst, unit, 1), 0.0001)
 	var fits: int = clampi(int(floor((max_kg() - kg_in(chest, table, carry_cfg)) / each + 0.0001)), 0, amount)
 	var need: int = need_of(table.id_of(number))
 	@warning_ignore("integer_division")
@@ -155,7 +157,7 @@ static func _finish(chest, table, s: int, row: Dictionary) -> void:
 	var fresh: float = table.freshness(raw, chest.wear[s])
 	@warning_ignore("integer_division")
 	var batches: int = chest.counts[s] / need_of(id)
-	var left: int = chest.counts[s] - batches * need_of(id)   # 0: a put takes whole batches
+	var left: int = chest.counts[s] - batches * need_of(id)   # a part batch (some taken off early) stays raw, with no clock
 	var age: int = int(round((1.0 - fresh) * float(table.shelf_units(out))))
 	var wear_raw: int = chest.wear[s]
 	chest.clear_slot(s)
