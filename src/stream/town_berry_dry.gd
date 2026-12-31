@@ -76,7 +76,7 @@ static func plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dicti
 		return {"goal": town._via_road(rec, npc, at), "mps": 1.6}
 
 	if str(job["state"]) == "home":
-		var out: Dictionary = job.get("out", {})
+		var out: Dictionary = job.get("out", {str(job["gives"]): int(job.get("n", 0))} if job.has("gives") else {})   # a job saved by the old recipe build: its product
 		_put(town, t, out)
 		var dried: int = 0
 

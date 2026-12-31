@@ -23,15 +23,15 @@ func check(ok: bool, what: String) -> void:
 
 
 class FakeItems:
-	const IDS := {1: "porcini", 2: "chanterelles", 3: "dried_mushrooms", 4: "potato"}
+	const IDS := {1: "porcini", 2: "chanterelles", 3: "dried_mushrooms", 4: "potato", 5: "dried_apples"}
 	@warning_ignore("unused_private_class_variable")
-	var _vitals_cfg: Dictionary = {"food": {"by_id": {"potato": 100, "porcini": 30, "chanterelles": 20, "dried_mushrooms": 120}}}
+	var _vitals_cfg: Dictionary = {"food": {"by_id": {"potato": 100, "porcini": 30, "chanterelles": 20, "dried_mushrooms": 120, "dried_apples": 104}}}
 	var season: String = "summer"
 	var stores: Dictionary = {}   # store id -> {item: count}
 	var dry_room: int = 100   # what the rack still takes, in items
 
 	func town_fills(group: String) -> Array:
-		return ["porcini", "chanterelles", "dried_mushrooms"] if group == "mushrooms" else [group]
+		return ["porcini", "chanterelles", "dried_mushrooms", "dried_apples"] if group == "mushrooms" else [group]   # dried apples: a keeping food in the group (guard test)
 
 	func town_item_number(id: String) -> int:
 		for n in IDS:
@@ -86,7 +86,7 @@ class FakeTown:
 		return Vector3(40.0, 0.0, 0.0)
 
 	func _larder_foods() -> Array:
-		return ["porcini", "chanterelles", "dried_mushrooms", "potato"]
+		return ["porcini", "chanterelles", "dried_mushrooms", "potato", "dried_apples"]
 
 	func _camp_has(_t: Dictionary, _id: String) -> int:
 		return 0
@@ -216,6 +216,39 @@ func _init() -> void:
 	town.yard["dried_mushrooms"] = 40
 	town.clock += 3600.0
 	check(D.plan(town, t, rec, npc).is_empty(), "40 dried mushrooms on the yard: at the keep")
+
+	# 8. Guards: switched off with rows set; a keeping food of the group stays on the yard; the dried item never goes back on; the rack gone on
+	# the walk home does not bring back what is already on it; a job saved by the old recipe build still brings its product home.
+	town.yard["dried_mushrooms"] = 5
+	town.yard["dried_apples"] = 10
+	town.cfg["berry_dry"]["on"] = false
+	town.clock += 3600.0
+	check(D.plan(town, t, rec, npc).is_empty() and not rec.has("dry"), "switched off with dries rows set: nothing")
+	town.cfg["berry_dry"]["on"] = true
+	job = trip(town, t, rec, npc)
+	check(job.get("took", {}) == {"chanterelles": 12} and int(town.yard["dried_apples"]) == 10 and int(town.yard["dried_mushrooms"]) == 5, "dried apples keep by themselves (a reserve food): they stay on the yard (%s)" % str(job))
+	town.cfg["reserve"]["min_days"] = 1000   # nothing counts as a reserve food now: only the dried-item rule keeps dried mushrooms off the rack
+	town.yard["dried_apples"] = 0
+	town.yard["chanterelles"] = 12
+	town.clock += 3600.0
+	job = trip(town, t, rec, npc)
+	check(job.get("took", {}) == {"chanterelles": 12} and int(town.yard["dried_mushrooms"]) == 5, "dried mushrooms never go back on the rack (%s)" % str(job))
+	town.cfg["reserve"]["min_days"] = 60
+	town.yard["chanterelles"] = 12
+	var on_rack: int = int(town.items.stores[RACK].get("chanterelles", 0))
+	town.clock += 3600.0
+	D.plan(town, t, rec, npc)
+	npc["pos"] = AT_RACK
+	D.plan(town, t, rec, npc)
+	t["drying_rack"]["state"] = "site"
+	D.plan(town, t, rec, npc)
+	npc["pos"] = AT_YARD
+	D.plan(town, t, rec, npc)
+	check(int(town.yard["chanterelles"]) == 0 and int(town.items.stores[RACK].get("chanterelles", 0)) == on_rack + 12 and not rec.has("dry"), "the rack taken down on his walk home: the 12 put on stay counted once")
+	t["drying_rack"]["state"] = "built"
+	rec["dry"] = {"state": "home", "sets": 4, "gives": "dried_mushrooms", "n": 4, "took": {"porcini": 8}, "from": town.clock}
+	D.plan(town, t, rec, npc)
+	check(int(town.yard["dried_mushrooms"]) == 9 and not rec.has("dry"), "a job saved by the old build: its 4 dried mushrooms come home")
 
 	print("FAILURES: %d" % failures)
 	print("test_town_berry_dry: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
