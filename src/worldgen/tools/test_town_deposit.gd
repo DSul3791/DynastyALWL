@@ -133,5 +133,12 @@ func _init() -> void:
 	it.piles[9] = {"item": "log", "count": 100, "by": "p1", "x": 0.5, "z": 0.5}
 	Deposit.deal(town, "sm", 7)
 	check(it.coins - coins_was <= 10 and int(t["funds_copper"]) >= 100, "only what the till pays (%d copper)" % (it.coins - coins_was))
+	# One stone pays under a copper: nothing is taken for nothing (review 29a1e803 #6).
+	t["funds_copper"] = 1100
+	it.piles.clear()
+	it.piles[20] = {"item": "stone", "count": 1, "by": "p1", "x": 0.0, "z": 0.0}
+	var c0: int = it.coins
+	var one: String = Deposit.deal(town, "sm", 7)
+	check(str(it.piles[20]["by"]) == "p1" and it.coins == c0 and one.contains("less than a copper"), "a deal under one copper takes nothing (%s)" % one)
 	print("test_town_deposit: %d failure(s)" % failures)
 	quit(1 if failures > 0 else 0)

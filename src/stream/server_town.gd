@@ -10417,7 +10417,6 @@ func _pile_spot(y: Dictionary, k: int) -> Vector3:
 
 # Where the wagon stands to unload in the yard: on its loop, on the goods side (the near end).
 func _yard_unload_spot(y: Dictionary) -> Vector2:
-	if y.has("store"): return Vector2(float(y["store"]["x"]), float(y["store"]["z"])) + Vector2.from_angle(float(y["store"]["dir"])) * (float(y["store"]["half_l"]) + 3.0)   # the goods go to the store square: the wagon stands on the circle road beside it (R3)
 	var dir: Vector2 = Vector2.from_angle(float(y["dir"]))
 	return Vector2(float(y["x"]), float(y["z"])) - dir * float(cfg.get("yard", {}).get("loop_r", 14.0))
 

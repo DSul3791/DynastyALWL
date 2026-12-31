@@ -42,6 +42,15 @@ static func each(town, item: String) -> float:
 	return float(row.get("value", 0)) / float(maxi(int(row.get("sell_lot", 1)), 1)) * float(_dc(town).get("price_share", 0.6))
 
 
+static func spent_of(plan: Array) -> float:
+	var out: float = 0.0
+
+	for step in plan:
+		out += float(step[2]) * float(step[3])
+
+	return out
+
+
 # The deal: what the Store Master `npc_id` says back to the player `peer`.
 static func deal(town, npc_id: String, peer: int) -> String:
 	if not bool(_dc(town).get("on", false)) or town.items == null or town.items.get("table") == null:
@@ -69,27 +78,43 @@ static func deal(town, npc_id: String, peer: int) -> String:
 	var spent: float = 0.0
 	var took: Dictionary = {}
 	var left: Dictionary = {}
+	var plan: Array = []   # [world id, item, n, price]: worked out first, flagged only if the deal pays at least a copper
 
 	for row in rows:
 		var item: String = str(row[1])
 		var price: float = each(town, item)
 		var room: int = maxi(int(wants.get(item, 0)) - int(waiting.get(item, 0)) - int(took.get(item, 0)), 0)
-		var n: int = mini(int(row[2]), room)
-
-		if price > 0.0:
-			n = mini(n, floori((till - spent) / price + 0.0001))   # only what the till still pays
+		var n: int = mini(int(row[2]), mini(room, floori((till - spent) / price + 0.0001))) if price > 0.0 else 0   # a good worth nothing is not taken
 
 		if n > 0:
-			n = int(town.items.crew_flag(int(row[0]), n, str(t["id"])))   # flag first...
+			plan.append([int(row[0]), item, n, price])
 			took[item] = int(took.get(item, 0)) + n
 			spent += float(n) * price
 
-		if int(row[2]) > n:
-			left[item] = int(left.get(item, 0)) + int(row[2]) - n
+	took.clear()
+	spent = 0.0
+
+	if floori(spent_of(plan) + 0.0001) >= 1:
+		for step in plan:
+			var got: int = int(town.items.crew_flag(int(step[0]), int(step[2]), str(t["id"])))   # flag first...
+			took[str(step[1])] = int(took.get(str(step[1]), 0)) + got
+			spent += float(got) * float(step[3])
+
+	var planned: Dictionary = {}   # world id -> how many of that pile the town takes
+
+	for step in plan:
+		planned[int(step[0])] = int(step[2])
+
+	for row in rows:
+		if int(row[2]) > int(planned.get(int(row[0]), 0)):
+			left[str(row[1])] = true
 
 	var pay: int = floori(spent + 0.0001)
 
 	if took.is_empty():
+		if not plan.is_empty():
+			return "That is worth less than a copper to the town. Bring more."
+
 		return "The town needs none of that now. It is still yours: take it back." if till > 0.0 else "The town has no coin to spare today. Come back tomorrow."
 
 	if pay > 0:   # ...then pay

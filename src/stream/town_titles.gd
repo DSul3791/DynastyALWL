@@ -14,6 +14,7 @@ const DUTY := {"road": "road", "path": "road", "log": "logger", "cart": "logger"
 	"build": "builder", "lot": "builder", "yard": "builder", "drop": "builder"}
 
 static var _work_memo: Dictionary = {}   # town id -> {"at": game seconds, "work": {title: true}}: once a game moment, not once an order
+static var _open_memo: Dictionary = {}  # town id -> {"at": game seconds, "open": bool}: roads_open once a game moment
 static var _shown: Dictionary = {}       # town id -> true: the titles are on the NPCs' name plates since this server start
 
 
@@ -34,17 +35,31 @@ static func duty_of(job: Dictionary) -> String:
 	if str(job.get("kind", "")) == "build" and LOGGER_WORKS.has(str(job.get("works", ""))):
 		return "logger"
 
+	if bool(job.get("bridge", false)):
+		return "road"   # a road's bridge: the road builders whose road waits on it (review 29a1e803 #7)
+
 	return str(DUTY.get(str(job.get("kind", "")), ""))
 
 
 # The road builders keep their share while a road can be worked: the main roads, and Sea Lane once it opens (Lane A e06d849a: all 4 road
 # builders were made builders after Mountain Rd, and Sea Lane got 0 of 11 pieces).
 static func roads_open(town, t: Dictionary) -> bool:
+	var memo: Dictionary = _open_memo.get(str(t["id"]), {})
+
+	if float(memo.get("at", -1.0)) == town._now():
+		return bool(memo["open"])   # once a game moment (review 29a1e803 #14: each waiting piece reads the road stage again)
+
+	var open: bool = _roads_open(town, t)
+	_open_memo[str(t["id"])] = {"at": town._now(), "open": open}
+	return open
+
+
+static func _roads_open(town, t: Dictionary) -> bool:
 	if town._road_stage(t) in ["plan", "fresh", "mountain"]:
 		return true
 
 	for job in t.get("jobs", []):   # a road piece not done and not held back (worked by others counts: no swap each time one is taken)
-		if duty_of(job) == "road" and str(job.get("state", "")) != "done" and not town._waits_for_roads(t, job):
+		if duty_of(job) == "road" and str(job.get("state", "")) != "done" and not bool(job.get("rocks_only", false)) and not bool(job.get("parked", false)) and not town._waits_for_roads(t, job):
 			return true
 
 	return false
@@ -190,7 +205,11 @@ static func skip(town, t: Dictionary, rec: Dictionary, job: Dictionary) -> bool:
 		return false
 
 	var duty: String = duty_of(job)
-	return duty != "" and duty != str(rec["title"]) and has_work(town, t, str(rec["title"]))
+
+	if duty == "" or duty == str(rec["title"]) or preload("res://src/stream/build_order.gd").crew_wants(town, job):
+		return false   # an early works' or building crew's hands come from any title (the day-2 smithy crew of 2; review 29a1e803 #7)
+
+	return has_work(town, t, str(rec["title"]))
 
 
 # skip, and the order put down when he holds it (ServerTown._take_order: one line there).

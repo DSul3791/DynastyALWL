@@ -9121,12 +9121,14 @@ func crew_flag(id: int, n: int, town_id: String) -> int:
 		part["left"] = 1.0e9
 		_items[_next_id] = part
 		_zone_add(_next_id)
+		_save_now(_next_id)   # in the same save as the pay that follows: no good is kept and paid for after a hard stop
 		_next_id += 1
 	else:
 		n = int(it["count"])
 		it["by"] = town_id
 		it["left"] = 1.0e9
 
+	_save_now(id)
 	_dirty = true
 	return n
 
@@ -39712,7 +39714,12 @@ func _bulk_drop_all(peer: int, id: int, box, at: Vector3) -> int:
 		var back: Vector2 = Vector2.from_angle(float(a.get("heading", 0.0)))
 		spot = a["pos"] - Vector3(back.x, 0.0, back.y) * DROP_ALL_BEHIND_ANIMAL_M
 		spot.y = _drop_height(spot, here)
-		return _drop_stacks(peer, box, spot)
+		var bag_dropped: int = _drop_stacks(peer, box, spot)
+
+		if bag_dropped > 0 and send_chest.is_valid():
+			send_chest.call(peer, id, box.to_bytes())   # the open window shows the emptied bags (_end_bag_edit stores them)
+
+		return bag_dropped
 
 	var it: Dictionary = _items.get(id, {})
 
@@ -39726,7 +39733,7 @@ func _bulk_drop_all(peer: int, id: int, box, at: Vector3) -> int:
 		spot = it["pos"] - Vector3(sin(yaw), 0.0, cos(yaw)) * (float(def.get("footprint_z", 2.0)) * 0.5 + DROP_ALL_REAR_M)
 
 	spot.y = _drop_height(spot, here)
-	var dropped: int = _drop_stacks(peer, box, spot)
+	var dropped: int = _drop_stacks(peer, box, spot, _cooking.get("fuel", {}) if it.has("fire") else {})   # a fire keeps its wood: the fire burns on (root-cause plan R6 2a)
 
 	if dropped > 0:
 		if it.has("struct"):
@@ -39742,14 +39749,15 @@ const DROP_ALL_REAR_M := 0.8           # Drop all from a vehicle: this far past 
 const DROP_ALL_BEHIND_ANIMAL_M := 1.8  # Drop all from saddlebags: this far behind the animal
 
 
-# Every stack of `box` onto the ground at `spot` (one ring round it for stacks that cannot join one pile); live animals stay. Returns the stacks.
-func _drop_stacks(peer: int, box, spot: Vector3) -> int:
+# Every stack of `box` onto the ground at `spot` (one ring round it for stacks that cannot join one pile); live animals and the item ids in
+# `keep` stay. Returns the stacks.
+func _drop_stacks(peer: int, box, spot: Vector3, keep: Dictionary = {}) -> int:
 	var dropped: int = 0
 
 	for slot in box.slot_count:
 		var number: int = box.numbers[slot]
 
-		if number == 0 or table.entry(table.id_of(number)).has("live_of"):
+		if number == 0 or table.entry(table.id_of(number)).has("live_of") or keep.has(table.id_of(number)):
 			continue   # a live animal stays in its coop or cage: set down near one, drop_in_world puts it straight back in
 
 		var had: int = box.counts[slot]

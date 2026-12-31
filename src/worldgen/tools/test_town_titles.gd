@@ -80,15 +80,22 @@ func _init() -> void:
 	check(Titles.targets(town, t, 3) == {"builder": 1, "road": 1, "logger": 1}, "3 workers: one of each title")
 	check(Titles.targets(town, t, 8) == {"builder": 2, "road": 4, "logger": 2}, "8 workers with the roads open: road builders 4, loggers 2, builders 2")
 	town.stage = "harvest"
+	town.now_s += 1.0   # a new game moment: roads_open is kept once a moment
 	check(Titles.targets(town, t, 6) == {"builder": 4, "logger": 2}, "6 workers after the main roads: builders 4, loggers 2, no road builders")
 	t["jobs"] = [{"id": "t1_sea_1", "kind": "road", "state": "open", "workers": ["x"]}]
 	check(Titles.roads_open(town, t) and int(Titles.targets(town, t, 8).get("road", 0)) == 4, "Sea Lane open (even while worked): the road builders keep their share (Lane A e06d849a)")
 	t["jobs"][0]["state"] = "done"
+	town.now_s += 1.0   # roads_open is kept once a game moment
 	check(not Titles.roads_open(town, t), "every road piece done: the shares after the roads")
+	t["jobs"] = [{"id": "t1_rk", "kind": "road", "state": "open", "rocks_only": true, "workers": []}, {"id": "t1_p", "kind": "road", "state": "open", "parked": true, "workers": []}]
+	town.now_s += 1.0
+	check(not Titles.roads_open(town, t), "a rocks or stone-haul order and a parked piece keep no road share (review 29a1e803 #8)")
+	check(Titles.duty_of({"kind": "build", "bridge": true}) == "road", "a road's bridge is the road builders' (review 29a1e803 #7)")
 	t["jobs"] = []
 	check(Titles.duty_of({"kind": "build", "works": "sleigh"}) == "logger" and Titles.duty_of({"kind": "build", "works": "handcart"}) == "logger" and Titles.duty_of({"kind": "build", "works": "inn"}) == "builder",
 		"the loggers build their own sleigh and handcart (Lane A e06d849a: the sleigh stood d7)")
 	town.stage = "fresh"
+	town.now_s += 1.0   # a new game moment: roads_open is kept once a moment
 
 	for n in 6:
 		var id: String = "town_w%d" % n
@@ -118,6 +125,7 @@ func _init() -> void:
 	var log_job: Dictionary = {"id": "j_road", "kind": "road", "state": "working", "workers": [road_ids[0]]}
 	t["jobs"].append(log_job)
 	town.stage = "harvest"
+	town.now_s += 1.0   # a new game moment: roads_open is kept once a moment
 	Titles.tick(town, t)
 	c = _count(town, t)
 	check(int(c.get("builder", 0)) == 4 and int(c.get("logger", 0)) == 2 and not c.has("road"), "roads built: 4 builders, 2 loggers (%s)" % str(c))
