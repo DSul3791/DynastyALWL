@@ -1367,7 +1367,7 @@ func _crowd_add(at: Vector3, id: String, n = null) -> void:
 
 # On its way or held by people this moment: a stopped NPC (asleep, seated, knocked out) is never waited for, whatever keys it kept.
 func _walking(n: Dictionary) -> bool:
-	return int(n.get("state", STAND)) == WALK or float(n.get("aside_until", -1.0)) > _t or float(n.get("crowd_t", -9.0)) > _t - 0.6
+	return int(n.get("state", STAND)) == WALK or float(n.get("aside_until", -1.0)) > _t or float(n.get("crowd_t", -9.0)) > _t - 2.5   # 2.5 s: a far NPC steps every 2 s
 
 
 # [x, y, z] of a crowd entry now.
