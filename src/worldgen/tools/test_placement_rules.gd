@@ -1177,3 +1177,5 @@ func _snap_all_3_checks(cfg: Dictionary) -> void:
 	var fenced: Array = lone_wall + [{"pos": Vector3(102.0, 10.0, 100.0), "state": int(st["thatch_fence"]["state"]), "yaw": 0.0}]
 	var next_free: Array = Rules.snap(cfg, "thatch_fence_kit", Vector3(102.9, 10.0, 100.1), 0, fenced)
 	check(not (is_equal_approx(next_free[0].x, 102.0) and is_equal_approx(next_free[0].z, 100.0)), "a wall end's taken fence spot is passed over (%s)" % str(next_free))
+	var end_cell: Array = Rules.snap(cfg, "floor_section_kit", Vector3(155.0, 12.3, 151.0), 0, long_beam)
+	check(bool(end_cell[2]) and end_cell[0].is_equal_approx(Vector3(155.0, 12.0 + Rules.BEAM_TOP_M, 151.0)), "a ceiling snaps beside a 12 m beam's end cell, and re-snaps there (%s)" % str(end_cell))

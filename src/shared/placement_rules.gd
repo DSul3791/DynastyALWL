@@ -323,7 +323,7 @@ static func ceiling_on_pieces(cfg: Dictionary, def: Dictionary, spot: Vector3, r
 	for row in rows:
 		var pos: Vector3 = row["pos"]
 
-		if Vector2(spot.x - pos.x, spot.z - pos.z).length() > SNAP_ALL_LOOK_M:
+		if Vector2(spot.x - pos.x, spot.z - pos.z).length() > SNAP_ALL_LOOK_M + 4.0:   # a 12 m beam's end cell lies 5 m from its middle
 			continue   # the cheap test first: the ghost asks this every frame
 
 		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
@@ -385,7 +385,7 @@ static func wall_on_pieces(cfg: Dictionary, def: Dictionary, spot: Vector3, rows
 	for row in rows:
 		var pos: Vector3 = row["pos"]
 
-		if Vector2(spot.x - pos.x, spot.z - pos.z).length() > SNAP_ALL_LOOK_M:
+		if Vector2(spot.x - pos.x, spot.z - pos.z).length() > SNAP_ALL_LOOK_M + 4.0:
 			continue
 
 		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
@@ -557,7 +557,7 @@ static func ladder_spot(cfg: Dictionary, spot: Vector3, rows: Array) -> Array:
 	for row in rows:
 		var pos: Vector3 = row["pos"]
 
-		if Vector2(spot.x - pos.x, spot.z - pos.z).length() > SNAP_ALL_LOOK_M:
+		if Vector2(spot.x - pos.x, spot.z - pos.z).length() > SNAP_ALL_LOOK_M + 4.0:
 			continue
 
 		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
