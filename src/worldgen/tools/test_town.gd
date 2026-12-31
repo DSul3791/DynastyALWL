@@ -455,6 +455,10 @@ class ButchItems extends FakeItems:   # the butcher's goods by name (the base fa
 
 		return super.town_item_number(item_id)
 
+	func crew_dry_put(id: int, item: String, count: int) -> int:   # the Drying rack's put: up to 24 raw meat (12 kg) on its store
+		var room: int = 24 - int(stores.get(id, {}).get(item, 0))
+		return crew_store_add(id, item, clampi(count, 0, room))
+
 
 class FakeTrade:
 	var bought: int = 0
@@ -3804,18 +3808,45 @@ func _test_butcher_make(town, t: Dictionary, rec: Dictionary, npc: Dictionary, f
 	clock += 20.0 * 60.0 * 5.0 + 1.0
 	town.butcher.plan(t, rec, npc)
 	check(int(b["pack"].get("sea_salt", 0)) == 5, "5 sea salt boiled down (%s)" % str(b["pack"]))
-	t["drying_rack"] = {"state": "built", "spot": [20039.5, 5034.0]}
+	t["drying_rack"] = {"state": "built", "spot": [20039.5, 5034.0], "id": 7700}
+	fi.stores[7700] = {}   # the rack's own store (drying rack plan, 31 Dec 2026: no recipes, what is put on it dries)
 	town._yard_goods(t, "90", 6)   # raw meat
 	npc["pos"] = yard
-	check(town.butcher.meat_wanted(t) == 0, "no salt on the yard yet: no raw meat kept for jerky")
+	check(town.butcher.meat_wanted(t) == 10, "the rack stands: a batch of raw meat (10) is kept for jerky, no salt needed (%d)" % town.butcher.meat_wanted(t))
 	town.butcher.plan(t, rec, npc)
-	check(str(b.get("job", {}).get("recipe", "")) == "cook_jerky" and town._yard_count(t, "raw_meat") == 0 and town._yard_count(t, "sea_salt") == 2 and int(b["job"]["sets"]) == 3,
-		"the salt on the yard: the raw meat is kept for jerky, not roasted: 3 sets of 2 raw meat and 1 salt at the rack (%s)" % str(b.get("job", {})))
+	check(str(b.get("job", {}).get("dry", "")) == "raw_meat" and town._yard_count(t, "raw_meat") == 0 and town._yard_count(t, "sea_salt") == 5 and int(b["job"]["took"].get("raw_meat", 0)) == 6,
+		"the raw meat is kept for jerky, not roasted: all 6 to the rack, the salt stays (%s)" % str(b.get("job", {})))
+	var dry_job: Dictionary = (b["job"] as Dictionary).duplicate(true)
+	p = town.butcher.plan(t, rec, npc)
+	check(p.has("goal") and (p["goal"] as Vector3).distance_to(town._v3(Vector2(20039.5, 5034.0))) < 0.01, "he walks to the rack with the meat (%s)" % str(p))
+	npc["pos"] = p["goal"]
+	town.butcher.plan(t, rec, npc)
+	check(not b.has("job") and int(fi.stores[7700].get("raw_meat", 0)) == 6, "at the rack: the 6 raw meat go on its store to dry (%s)" % str(fi.stores[7700]))
+	fi.stores[7700] = {"jerky": 6}   # a day later the server's spoil tick has dried it
+	npc["pos"] = yard
+	check(not town.butcher.next_recipe(t, b).is_empty(), "jerky on the rack: he has a job to take it off")
+	town.butcher.plan(t, rec, npc)
+	p = town.butcher.plan(t, rec, npc)
+	npc["pos"] = p["goal"]
+	town.butcher.plan(t, rec, npc)
+	check(int(fi.stores[7700].get("jerky", 0)) == 0 and int(b["pack"].get("jerky", 0)) == 6, "at the rack: the 6 jerky into his pack for the yard (%s)" % str(b["pack"]))
+	b["pack"].erase("jerky")
+	fi.stores[7700] = {"raw_meat": 24}   # the rack is full
+	town._yard_goods(t, "90", 6)   # more raw meat on the yard: only the full rack stops the next job
+	b["job"] = dry_job
+	town.butcher.make_step(t, rec, b, npc)
+	check(int(b["pack"].get("raw_meat", 0)) == 6 and town.butcher.meat_wanted(t) == 0 and str(town.butcher.next_recipe(t, b).get("row", {}).get("dry", "")) == "", "the rack is full: the meat goes back with him, and no meat is kept for it for a while")
+	b["pack"].erase("raw_meat")
+	t["drying_rack"].erase("full_until")
+	fi.stores[7700] = {}
+	npc["pos"] = yard
+	town.butcher.plan(t, rec, npc)
+	check(str(b.get("job", {}).get("dry", "")) == "raw_meat", "a new jerky job (%s)" % str(b.get("job", {})))
 	clock += 3.0 * DAY   # stuck past job_most_s and longer than the night just past
 	town.butcher.make_step(t, rec, b, npc)
-	check(not b.has("job") and town._yard_count(t, "raw_meat") == 6 and town._yard_count(t, "sea_salt") == 5, "a job past job_most_s ends; its meat and salt go back to the yard")
+	check(not b.has("job") and town._yard_count(t, "raw_meat") == 6 and town._yard_count(t, "sea_salt") == 5, "a job past job_most_s ends; its meat goes back to the yard")
 	var clock_was: float = clock   # town audit 22 Dec 2026: a job left at the shift's end is not ended the next morning (the night is longer than job_most_s)
-	b["job"] = {"recipe": "cook_jerky", "work": "drying_rack", "sets": 1, "sea": 0, "filled": 0, "took": {}, "give_up": clock + 14400.0}
+	b["job"] = {"recipe": "tallow", "work": "butcher_pot", "sets": 1, "sea": 0, "filled": 0, "took": {}, "give_up": clock + 14400.0}
 	town.butcher.make_step(t, rec, b, npc)
 	clock += 86400.0
 	town.butcher.make_step(t, rec, b, npc)
