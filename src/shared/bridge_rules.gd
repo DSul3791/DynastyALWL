@@ -12,6 +12,7 @@ extends RefCounted
 
 const STEP_M := 0.25          # ramps and the ground under the deck are sampled this often
 const ENDS_FREE_M := 0.5      # the deck's ends rest on the banks: the clearance check skips this much at each end
+const FROUDE_MAX := 1.0       # the current is capped at critical flow (data/water_flow.json froude_max, the water wheel's cap)
 
 
 static func cfg_of(def: Dictionary) -> Dictionary:
@@ -93,7 +94,7 @@ static func shape(c: Dictionary, near: Vector3, yaw_deg: float, lift: int, groun
 		if is_nan(g) or under - g > float(c.get("max_drop_m", 5.0)):
 			return {"why": "bridge_deep"}   # a support reaches at most 5 m below the deck (Dave 24 Oct 2026: "make the poles 5 m long")
 
-		if _depth(water, p) > 0.05 and flow.is_valid() and float(flow.call(p.x, p.z)) > float(c.get("flow_max_m_s", 99.0)):
+		if _depth(water, p) > 0.05 and flow.is_valid() and current_m_s(float(flow.call(p.x, p.z)), _depth(water, p)) > float(c.get("flow_max_m_s", 99.0)):
 			return {"why": "bridge_current"}   # the plan: no support foot in water running faster than its tier holds
 
 		sup.append(snappedf(maxf(under - g, 0.0) + float(c.get("bury_m", 1.0)), 0.01))
@@ -104,6 +105,14 @@ static func shape(c: Dictionary, near: Vector3, yaw_deg: float, lift: int, groun
 
 # How far the deck's underside must stand over the water: the flood height (the water + flood_rise_m, 1 m, until floods exist) and flood_clear_m
 # (0.5 m) over it, the building tiers plan s7. Over dry ground nothing more than the bank rule.
+# The current a support foot meets: the drawn speed (WaterFlow.speed_at, the fastest of 4 cells of the 8 m grid) capped at critical flow,
+# FROUDE_MAX x sqrt(9.81 x depth), as the water wheel caps it (data/water_flow.json froude_max; Sonny's water rules section 10 point 9). The drawn
+# speed on steep brooks reads 7 to 12 m/s, so with no cap every pier in running water was refused (Dave 31 Dec 2026: "whenever I try to make a
+# bridge it reports the water is running to quickly").
+static func current_m_s(drawn: float, depth_m: float) -> float:
+	return minf(drawn, FROUDE_MAX * sqrt(9.81 * maxf(depth_m, 0.0)))
+
+
 static func flood_m(c: Dictionary) -> float:
 	return float(c.get("flood_rise_m", 1.0)) + float(c.get("flood_clear_m", 0.5))
 
