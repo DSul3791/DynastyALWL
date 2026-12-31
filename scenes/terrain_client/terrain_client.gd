@@ -5805,6 +5805,12 @@ func _inspect_target() -> String:
 	if species >= 0:
 		var product: String = harvest.product_name_at(point) if harvest != null else ""
 		var named: String = product if product != "" else knowledge.reveal("f%d" % species, flora.label_of(species), flora.familiarity_of(species), "horticulture", flora.lookalikes(species))
+
+		if product != "":   # the look names the ripe plant's product, so the plant is known (and through it the item; Dave 31 Dec 2026, yarrow)
+			var picked: Array = flora.instance_near(point, 1.3)   # the plant that named it (harvest.product_name_at), not a trunk beside it
+
+			if not picked.is_empty():
+				knowledge.learn("f%d" % (int(picked[1]) >> 16))
 		var state: String = harvest.harvest_state_at(point, species) if harvest != null else ""   # can it be picked now (Dave 14 Dec 2026)
 		return named if state == "" else "%s\n%s" % [named, state]
 

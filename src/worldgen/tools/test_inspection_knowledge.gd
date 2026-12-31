@@ -7,6 +7,9 @@ extends SceneTree
 
 const KnowledgeScript := preload("res://src/client/inspection_knowledge.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
+const TINDER_ID := 79        # data/tables/flora.json ids
+const OAK_ID := 0
+const MANGROVE_ID := 10
 
 var failures: int = 0
 
@@ -41,6 +44,24 @@ func _init() -> void:
 	# An item only one plant yields knows that plant.
 	k._notebook = {"i%d" % yarrow: {"state": "known"}}
 	check(k.is_known(plant), "an item from one plant only knows that plant")
+
+	# What a plant is picked for counts too (drops.json harvest_yield): the Tinder fungus plant gives the Tinder fungus item; oak and mangrove
+	# both give Tanbark, so Tanbark gives neither away.
+	var tinder: String = "i%d" % table.number_of("tinder_fungus")
+	k._notebook = {"f%d" % TINDER_ID: {"state": "known"}}
+	check(k.is_known(tinder), "knowing the Tinder fungus plant knows the Tinder fungus item it is picked for (%s)" % str(k.links.get(tinder, [])))
+	k._notebook = {"i%d" % table.number_of("tannin_bark"): {"state": "known"}}
+	check(not k.is_known("f%d" % OAK_ID) and not k.is_known("f%d" % MANGROVE_ID), "Tanbark from an oak or a mangrove gives neither tree away")
+
+	# The look names a ripe yarrow from the item table ("Yarrow"): learn() keeps the plant, and with it the item, as known; the admin look does not.
+	k._notebook = {"i%d" % yarrow: {"state": "wrong", "guess": "Wild carrot"}}
+	k.learn(plant)
+	check(k.is_known(plant) and k.is_known("i%d" % yarrow), "a ripe yarrow named by the look is learned, and the Yarrow item with it")
+	var a = _fresh()
+	a.admin = true
+	a.learn("f1")
+	a.admin = false
+	check(not a.is_known("f1"), "the admin look learns nothing")
 
 	# A shared item does not give away every plant that yields it.
 	var s = _fresh()

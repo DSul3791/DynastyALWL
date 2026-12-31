@@ -12,8 +12,9 @@ extends RefCounted
 #   2. Otherwise a second check: d20 + skill + the better of wisdom and
 #      intelligence against FIGURE_OUT_DC. On success they know they don't
 #      know: "Unknown" (asked again after a while). On failure the game makes
-#      up a wrong guess ("Might be Nightshade") that is kept, and shown every
-#      time, until the character is corrected.
+#      up a wrong guess ("Might be Nightshade") that is kept and shown until
+#      a later look passes the memory check (at most once a UNKNOWN_RETRY_MSEC)
+#      or the character is corrected.
 #
 # Keys are strings like "f12" (flora species), "i1175" item, "s3" soil, "r5" rock, "o1" ore.
 #
@@ -26,6 +27,7 @@ const SAVE_PATH := "user://character_knowledge.json"
 const FIGURE_OUT_DC := 10
 const UNKNOWN_RETRY_MSEC := 60000
 const FLORA_PATH := "res://data/tables/flora.json"
+const DROPS_PATH := "res://data/items/drops.json"
 
 # Placeholder character sheet; skills belong to the coming skills system.
 var stats: Dictionary = {"memory": 1, "wisdom": 1, "intelligence": 0, "horticulture": 0, "geology": 0}
@@ -106,14 +108,13 @@ func _linked_known(key: String) -> bool:
 	return false
 
 
-# Links each wild plant (flora.json "yields") with the items it gives. `number_of` is (item id) -> item number, 0 when none. An item is known
-# once any plant that yields it is known; a plant is known from its item only when no other plant yields that item. `rows` defaults to flora.json.
-func link_yields(number_of: Callable, rows: Array = []) -> void:
+# Links each wild plant with the items it gives: flora.json "yields" and what it is picked for (drops.json berry_yield and harvest_yield, by
+# the plant's name, every season's item). `number_of` is (item id) -> item number, 0 when none. An item is known once any plant that gives it
+# is known; a plant is known from its item only when no other plant gives that item. `rows` defaults to flora.json, `drops` to drops.json.
+func link_yields(number_of: Callable, rows: Array = [], drops: Dictionary = {}) -> void:
 	if rows.is_empty():
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(FLORA_PATH)) if FileAccess.file_exists(FLORA_PATH) else null
-
-		if typeof(parsed) == TYPE_DICTIONARY:
-			rows = (parsed as Dictionary).get("entries", [])
+		rows = (_json(FLORA_PATH) as Dictionary).get("entries", [])
+		drops = _json(DROPS_PATH)
 
 	var growers: Dictionary = {}   # item key -> plant keys
 
@@ -121,7 +122,16 @@ func link_yields(number_of: Callable, rows: Array = []) -> void:
 		if typeof(row) != TYPE_DICTIONARY or not (row as Dictionary).has("id") or bool((row as Dictionary).get("retired", false)):
 			continue
 
-		for id in (row as Dictionary).get("yields", []):
+		var gives: Array = (row as Dictionary).get("yields", []).duplicate()
+
+		for table in ["berry_yield", "harvest_yield"]:
+			var picked: Dictionary = (drops.get(table, {}) as Dictionary).get(str(row.get("name", "")), {})
+
+			for one in [picked] + (picked.get("by_season", {}) as Dictionary).values():
+				if typeof(one) == TYPE_DICTIONARY and (one as Dictionary).has("item") and not gives.has(str(one["item"])):
+					gives.append(str(one["item"]))
+
+		for id in gives:
 			var number: int = int(number_of.call(str(id)))
 
 			if number > 0:
@@ -135,6 +145,18 @@ func link_yields(number_of: Callable, rows: Array = []) -> void:
 
 		if plants.size() == 1:
 			links[plants[0]] = (links.get(plants[0], []) as Array) + [item]
+
+
+# A plant whose ripe product the look already names (harvest.product_name_at: "Yarrow" from the item table, not from the notebook): the
+# character has it right in front of them, so it is kept as known. The admin look remembers nothing.
+func learn(key: String) -> void:
+	if not admin and not is_known(key):
+		correct(key)
+
+
+static func _json(path: String) -> Dictionary:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
 
 
 # Puts right a wrong belief (a teacher, a book, a reference): the thing is now known.
