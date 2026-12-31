@@ -27,6 +27,7 @@ const COMMON := """
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 uniform float bump = 0.012;   // metres of grain on a 1 m rock; scaled with the rock
+uniform float cover = 1.0;    // how much of the rock the ore covers, from the row's grade (cover_of): a poor rock shows more host rock
 varying vec3 rock_pos;
 varying vec3 world_normal;
 varying float rock_scale;
@@ -65,7 +66,7 @@ void fragment() {
 	float grain = noise3(rock_pos * 26.0) * 0.6 + noise3(rock_pos * 61.0) * 0.4;
 	vec3 col = mix(malachite, teal, smoothstep(0.35, 0.7, n1));
 	col = mix(col, dark, smoothstep(0.6, 0.82, n2) * 0.85);
-	col = mix(col, host, smoothstep(0.8, 0.9, n1) * 0.7);
+	col = mix(col, host, smoothstep(0.8 - 0.55 * (1.0 - cover), 0.9 - 0.45 * (1.0 - cover), n1) * mix(0.95, 0.7, cover));   // cover 1: as the photo
 	float up = clamp(world_normal.y, 0.0, 1.0);
 	col = mix(col, dust, smoothstep(0.62, 0.85, grain) * up * 0.6);
 	ALBEDO = col * (0.7 + 0.6 * grain);
@@ -97,7 +98,7 @@ void fragment() {
 	float band = dot(rock_pos, normalize(vec3(0.7, 0.4, 0.3))) * 1.6 + 0.5 * noise3(rock_pos * 2.0);
 	float v = abs(sin(band * 3.14159));
 	float vein = 1.0 - smoothstep(0.22, 0.34, v);
-	float cryst = (1.0 - smoothstep(0.1, 0.2, v)) * smoothstep(0.42, 0.55, noise3(rock_pos * 13.0));
+	float cryst = (1.0 - smoothstep(0.1, 0.2, v)) * smoothstep(0.42 + 0.3 * (1.0 - cover), 0.55 + 0.3 * (1.0 - cover), noise3(rock_pos * 13.0));   // fewer crystals in a poor rock
 	float stain = (1.0 - smoothstep(0.3, 0.5, v)) * smoothstep(0.45, 0.8, noise3(rock_pos * 6.0 + 2.3));
 	col = mix(col, rust * (0.7 + 0.3 * grain), stain * 0.6);
 	col = mix(col, quartz * (0.9 + 0.1 * grain), vein);
@@ -129,7 +130,7 @@ void fragment() {
 	float grain = noise3(rock_pos * 28.0) * 0.6 + noise3(rock_pos * 63.0) * 0.4;
 	vec3 col = mix(rust, ochre, smoothstep(0.55, 0.8, n2) * 0.7);
 	col = mix(col, red_brown, smoothstep(0.5, 0.72, n1) * 0.85);
-	col = mix(col, pale, smoothstep(0.72, 0.86, noise3(rock_pos * 4.3 + 9.1)) * 0.85);
+	col = mix(col, pale, smoothstep(0.72 - 0.4 * (1.0 - cover), 0.86 - 0.3 * (1.0 - cover), noise3(rock_pos * 4.3 + 9.1)) * 0.85);   // more pale rock in a poor rock
 	// Thin dark lines all over: where two wandering noises cross their middle (a crack network, like the copper and limestone lines).
 	float l1 = 1.0 - smoothstep(0.0, 0.035, abs(noise3(rock_pos * 3.4 + 1.3) - 0.5));
 	float l2 = 1.0 - smoothstep(0.0, 0.025, abs(noise3(rock_pos * 7.1 + 6.2) - 0.5));
@@ -204,7 +205,7 @@ void fragment() {
 }
 
 static var _meshes: Array = []   # per shape (SHAPES), VARIANTS meshes
-static var _materials: Dictionary = {}   # ore -> ShaderMaterial
+static var _materials: Dictionary = {}   # "ore@cover" -> ShaderMaterial
 static var _low: Dictionary = {}   # a mesh of mesh_for -> its 80-face copy (low_of)
 
 
@@ -254,15 +255,34 @@ static func has_look(ore: String) -> bool:
 	return FRAGMENT.has(ore)
 
 
-# The material for an ore's rocks (has_look first), made once.
-static func material(ore: String) -> ShaderMaterial:
-	if not _materials.has(ore):
-		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(COMMON + str(FRAGMENT[ore]))
-		var m: ShaderMaterial = ShaderMaterial.new()
-		m.shader = shader
-		_materials[ore] = m
+# How much of a rock its ore covers, from the row's grade (Dave 31 Dec 2026: a rock that looked pure copper gave 1 ore in 35 blows; the look
+# must tell a poor rock from a rich one). COVER_STEPS steps, so a block draws at most that many materials an ore (GTX 1050 Ti Low). A grade
+# under COVER_FULL_FROM shows host rock through the ore; no grade (below 0) or a pure ore lump is fully covered, as before. PROVISIONAL.
+const COVER_STEPS := 4
+const COVER_ZERO_AT := 0.1      # grade where the cover would reach 0 (never drawn under 1 / COVER_STEPS)
+const COVER_FULL_FROM := 0.6    # grade from which a rock is fully covered (the photo look)
 
-	return _materials[ore]
+
+static func cover_of(grade: float) -> float:
+	if grade < 0.0:
+		return 1.0
+
+	var step: float = 1.0 / float(COVER_STEPS)
+	return clampf(snappedf((grade - COVER_ZERO_AT) / (COVER_FULL_FROM - COVER_ZERO_AT), step), step, 1.0)
+
+
+# The material for an ore's rocks of this grade (has_look first; cover_of), made once per ore and cover step; one shader per ore.
+static func material(ore: String, grade: float = -1.0) -> ShaderMaterial:
+	var cover: float = cover_of(grade)
+	var key: String = "%s@%.2f" % [ore, cover]
+
+	if not _materials.has(key):
+		var m: ShaderMaterial = ShaderMaterial.new()
+		m.shader = preload("res://src/client/shader_pool.gd").shared(COMMON + str(FRAGMENT[ore]))
+		m.set_shader_parameter("cover", cover)
+		_materials[key] = m
+
+	return _materials[key]
 
 
 # An icosphere split twice (320 faces; `splits` 1 gives 80, for the small talus chunks of the rocky ground), each corner pushed in or out by a few broad lumps, then cut by a few random planes (the broken
