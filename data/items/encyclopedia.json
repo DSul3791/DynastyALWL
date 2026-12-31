@@ -4129,7 +4129,7 @@
 			"kind": "food",
 			"description": "Lean fish split and dried hard in the wind on a Drying rack. Light to carry; it keeps for months.",
 			"how_to_get": [
-				"Put Cod, Pike, Perch, Carp, Smelt or Trout on a Drying rack. It dries by itself."
+				"Put Cod, Pike, Perch, Carp or Trout on a Drying rack. It dries by itself."
 			],
 			"used_for": [],
 			"obtainable_now": true
