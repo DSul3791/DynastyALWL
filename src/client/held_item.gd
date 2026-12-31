@@ -2765,12 +2765,13 @@ func _update_blueprint() -> void:
 		_bridge_drawn = []
 
 	var from: Vector3 = _camera.global_position
-	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from - _camera.global_transform.basis.z * 5.0)
+	var aim_m: float = PlacementRules.BLUEPRINT_REACH_M if _blueprinting() else 5.0   # a blueprint goes down anywhere in sight (Dave 31 Dec 2026); an item from the pack within hand reach
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from - _camera.global_transform.basis.z * aim_m)
 	var hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(query)
 	var aim_dir: Vector3 = -_camera.global_transform.basis.z
 	var solid_m: float = from.distance_to(hit["position"]) if not hit.is_empty() else INF
 
-	if _inv.site_on_ray(from, aim_dir, 5.0, solid_m) != 0:   # a blueprint has no collider: the aim meets its drawn parts, so a piece snaps onto it as onto a built one (Dave 17 Dec 2026, R-BUILD-BLUEPRINT-ORDER)
+	if _inv.site_on_ray(from, aim_dir, aim_m, solid_m) != 0:   # a blueprint has no collider: the aim meets its drawn parts, so a piece snaps onto it as onto a built one (Dave 17 Dec 2026, R-BUILD-BLUEPRINT-ORDER)
 		hit = {"position": from + aim_dir * _inv.site_meet_m, "normal": Vector3.UP}
 
 	if hit.is_empty() and bool(PlacementRules.structure_of_kit(_placement, kit).get("on_rope", false)):   # a trap on a rope (R-FISH-TRAP-ROPE): the bed under the aim, up to its rope's length down
@@ -2950,7 +2951,7 @@ func _update_blueprint() -> void:
 
 	# The server refuses a spot more than PLACE_REACH_M (6 m) from the player's feet; the ghost's ray starts at the camera, which in third person
 	# is behind the body, so a green ghost could still be refused with "Too far to place that".
-	if (blueprint_state == "open" or blueprint_state == "covered") and _inv._player_position.is_valid() and (_inv._player_position.call() as Vector3).distance_to(Interact.place_reach_point(PlacementRules.structure_of_kit(_placement, kit), _blueprint_at, _inv._player_position.call())) > Interact.place_reach_m(PlacementRules.structure_of_kit(_placement, kit), PLACE_REACH_M):
+	if (blueprint_state == "open" or blueprint_state == "covered") and _inv._player_position.is_valid() and (_inv._player_position.call() as Vector3).distance_to(Interact.place_reach_point(PlacementRules.structure_of_kit(_placement, kit), _blueprint_at, _inv._player_position.call())) > (maxf(PlacementRules.BLUEPRINT_REACH_M, Interact.place_reach_m(PlacementRules.structure_of_kit(_placement, kit), PLACE_REACH_M)) if _blueprinting() else Interact.place_reach_m(PlacementRules.structure_of_kit(_placement, kit), PLACE_REACH_M)):   # the server's place_reach_of
 		blueprint_state = "far"   # a trap on a rope is measured from straight over it, as the server does (R-FISH-TRAP-ROPE)
 
 	var blocked: bool = blueprint_state != "open" and blueprint_state != "covered"   # every reason is red, so a new one can never leave a green ghost that will not place

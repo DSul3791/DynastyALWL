@@ -11143,6 +11143,15 @@ func _cave_ground(at: Vector3, surface: float) -> float:
 	return surface if is_nan(floor_y) else floor_y
 
 
+# How far from the player's feet a placement may be: a blueprint site BLUEPRINT_REACH_M, a saved plan's piece PLAN_PIECE_REACH_M (Dave 31 Dec 2026:
+# no hand reach when placing a blueprint; filling it keeps the hammer's reach, _site_reach_m), an item from the pack its hand reach.
+static func place_reach_of(def: Dictionary, is_blueprint: bool, from_plan: bool) -> float:
+	if from_plan:
+		return PlacementRules.PLAN_PIECE_REACH_M
+
+	return maxf(PlacementRules.BLUEPRINT_REACH_M, Interact.place_reach_m(def, PLACE_REACH_M)) if is_blueprint else Interact.place_reach_m(def, PLACE_REACH_M)
+
+
 func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps: int = 0, blueprint: Dictionary = {}) -> void:
 	var number: int = 0
 	var kit_id: String = ""
@@ -11219,7 +11228,7 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 
 		return
 
-	if _peer_pos[peer].distance_to(Interact.place_reach_point(_structure_of_kit(kit_id), at, _peer_pos[peer])) > (PlacementRules.PLAN_REACH_M if from_plan else Interact.place_reach_m(_structure_of_kit(kit_id), PLACE_REACH_M)):   # a trap on a rope: from straight over it (R-FISH-TRAP-ROPE)
+	if _peer_pos[peer].distance_to(Interact.place_reach_point(_structure_of_kit(kit_id), at, _peer_pos[peer])) > place_reach_of(_structure_of_kit(kit_id), not blueprint.is_empty(), from_plan):   # a trap on a rope: from straight over it (R-FISH-TRAP-ROPE)
 		_say(peer, "Too far to place that.")   # every refusal below says why, so the ghost doing nothing is never a mystery (Dave 31 Oct 2026)
 		return
 

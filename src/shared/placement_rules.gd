@@ -2729,6 +2729,10 @@ const FREE_NEVER := [WALL_TOP_KIND, ROOF_PANEL_KIND, ROOF_HIP_KIND, ROOF_GABLE_K
 const FREE_PLACE_FLAG := 65536   # added to an ACT_PLACE / ACT_PLACE_BLUEPRINT b (lift steps) when the client places with snap off (R-BUILD-SNAP-TOGGLE)
 const PLAN_PLACE_FLAG := 131072  # added to an ACT_PLACE_BLUEPRINT b for a piece of a saved building plan: the piece may be PLAN_REACH_M from the player (R-BUILD-SAVED-PLANS)
 const PLAN_REACH_M := 40.0       # a saved plan's far pieces: a whole building is set down from where the player stands (Dave 17 Dec 2026)
+const BLUEPRINT_REACH_M := 40.0  # a blueprint site (hammer or knife: nothing taken) is set down this far from the player; the hammer filling it keeps its hand reach
+                                 # (Dave 31 Dec 2026: "it shouldn't check range when placing a blueprint. it should check range for putting materials into a blueprint").
+                                 # The cap only keeps the spot inside the drawn, loaded world: the ghost's aim ray is this long.
+const PLAN_PIECE_REACH_M := 80.0 # a saved plan's piece: its anchor up to BLUEPRINT_REACH_M away and the building up to PLAN_REACH_M across
 
 static func floor_grid_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: int, rows: Array, top: float) -> Array:
 	for row in rows:
