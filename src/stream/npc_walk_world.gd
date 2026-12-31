@@ -408,7 +408,8 @@ func crosses(shapes: Array, x0: float, z0: float, x1: float, z1: float, y_from: 
 # One move of at most speed x dt metres from `pos` toward `target`, in the shape of Steering.step's answer ({pos, heading, moved, arrived}).
 # A long stride is walked in SUB_M pieces, each turning aside up to 90 degrees from what blocks it. Bare ground keeps the slope rule
 # (MAX_SLOPE); a step onto or off a shape (a foundation, a stair, a log) may rise STEP_UP_M or drop DROP_M whatever its run.
-func step(pos: Vector3, target: Vector3, speed: float, dt: float, arrive_m: float, heading: float, goal: Vector3 = Vector3.INF, town: bool = false) -> Dictionary:
+# `people`: other bodies as circles (server_npcs.gd _people_near, S3): refused like any tall shape, never stood on, never routed round (they move).
+func step(pos: Vector3, target: Vector3, speed: float, dt: float, arrive_m: float, heading: float, goal: Vector3 = Vector3.INF, town: bool = false, people: Array = []) -> Dictionary:
 	var near_m: float = speed * dt + BODY_M + 0.5
 	var shapes: Array = []
 
@@ -421,6 +422,8 @@ func step(pos: Vector3, target: Vector3, speed: float, dt: float, arrive_m: floa
 
 	if absf(here - at.y) > 0.05:
 		at.y = here   # feet to what is under them (a walker of the old, undug ground, or one on a floor taken down): no move across the ground
+
+	shapes.append_array(people)   # after the feet settle: nobody stands on a person
 
 	var left: float = minf(speed * dt, Vector2(target.x - at.x, target.z - at.z).length())
 	var moved: bool = false

@@ -343,5 +343,64 @@ func _init() -> void:
 	var end: Vector3 = npcs.npcs["walker"]["pos"]
 	check(Vector2(end.x - goal.x, end.z - goal.z).length() < 0.6 and in_wall == 0, "the town walker reaches its goal round the wall (%s, %d moves across the wall, %d routes)" % [str(end), in_wall, npcs.walk.paths_made])
 
+	# S3 people. A standing person in the line is walked round, never into.
+	var person: Dictionary = WalkWorld.circle(3.0, 0.0, WalkWorld.BODY_M, G, G + 1.8)
+	var open = world([])
+	pos = Vector3(0.0, G, 0.0)
+	var too_near: int = 0
+
+	for i in 120:
+		pos = open.step(pos, Vector3(6.0, G, 0.0), 1.1, 0.1, 0.4, 0.0, Vector3(6.0, G, 0.0), false, [person])["pos"]
+		too_near += 1 if Vector2(pos.x - 3.0, pos.z).length() < 2.0 * WalkWorld.BODY_M - 0.01 else 0
+
+	check(Vector2(pos.x - 6.0, pos.z).length() < 0.6 and too_near == 0, "a walker goes round a standing person (%s, %d steps too near)" % [str(pos), too_near])
+
+	# Two town NPCs meet head on: both reach their goals and never walk into each other.
+	npcs.walk = world([])
+	npcs.add_town_npc("east", "Bran Tollow", "labourer", "", Vector3(200.0, G, 100.0))
+	npcs.add_town_npc("west", "Edda Marsh", "labourer", "", Vector3(210.0, G, 100.0))
+
+	for id in ["walker", "east", "west"]:
+		npcs.npcs[id]["placed"] = true
+
+	npcs.npcs["walker"]["pos"] = Vector3(150.0, G, 150.0)
+	npcs.npcs["east"]["pos"] = Vector3(200.0, G, 100.0)
+	npcs.npcs["west"]["pos"] = Vector3(210.0, G, 100.0)
+	var goals: Dictionary = {"walker": Vector3(150.0, G, 150.0), "east": Vector3(210.0, G, 100.0), "west": Vector3(200.0, G, 100.0)}
+	npcs.town_plan = func(n): return {"goal": goals[n["id"]], "mps": 1.1}
+	var closest: float = INF
+
+	for i in 400:
+		npcs.tick(0.1)
+		closest = minf(closest, Vector2(npcs.npcs["east"]["pos"].x - npcs.npcs["west"]["pos"].x, npcs.npcs["east"]["pos"].z - npcs.npcs["west"]["pos"].z).length())
+
+	var e_end: Vector3 = npcs.npcs["east"]["pos"]
+	var w_end: Vector3 = npcs.npcs["west"]["pos"]
+	check(e_end.distance_to(goals["east"]) < 0.6 and w_end.distance_to(goals["west"]) < 0.6, "two walkers meeting head on both arrive (%s, %s)" % [str(e_end), str(w_end)])
+	check(closest >= 2.0 * WalkWorld.BODY_M - 0.05, "and never walk into each other (closest %.2f m)" % closest)
+
+	# A player stands in a 1.2 m gap on the NPC's way: the NPC never walks into the player, and goes through once the player leaves.
+	npcs.walk = world([WalkWorld.rect(255.0, 103.6, 0.0, 0.15, 3.0, G, G + 3.0), WalkWorld.rect(255.0, 96.4, 0.0, 0.15, 3.0, G, G + 3.0),
+		WalkWorld.rect(255.0, 120.0, 0.0, 0.15, 14.0, G, G + 3.0), WalkWorld.rect(255.0, 80.0, 0.0, 0.15, 14.0, G, G + 3.0)])
+	var player_at: Array = [Vector3(255.0, G, 100.0)]
+	npcs.player_positions = func(): return player_at
+	npcs.npcs["east"]["pos"] = Vector3(250.0, G, 100.0)
+	goals["east"] = Vector3(260.0, G, 100.0)
+	goals["west"] = npcs.npcs["west"]["pos"]
+	var into_player: int = 0
+
+	for i in 300:
+		npcs.tick(0.1)
+		into_player += 1 if Vector2(npcs.npcs["east"]["pos"].x - 255.0, npcs.npcs["east"]["pos"].z - 100.0).length() < 2.0 * WalkWorld.BODY_M - 0.05 else 0
+
+	check(into_player == 0, "an NPC never walks into a player in a gap (%d steps)" % into_player)
+	player_at.clear()
+
+	for i in 400:
+		npcs.tick(0.1)
+
+	e_end = npcs.npcs["east"]["pos"]
+	check(e_end.distance_to(goals["east"]) < 0.6, "and goes through once the player leaves (%s)" % str(e_end))
+
 	print("npc walk world: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

@@ -21,10 +21,12 @@ const TOWN := "town"            # a hired town NPC's one package (server_town.gd
 const TOWN_PACKAGE := {"marker": "", "state": "stand"}
 const HURT_BIT := 16            # protocol 175: added to a row's state while the NPC is hurt (npc_view.gd: it limps, slower, with blood on it)
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
+const NpcWalkWorld := preload("res://src/stream/npc_walk_world.gd")   # body size and circles for people (S3)
 
 var hour_now: Callable          # () -> hour of the game day, 0..24
 var ground_height: Callable     # (x, z) -> height
 var blocked: Callable           # (x, z) -> bool: water or anything an NPC may not enter (may be invalid)
+var _crowd: Dictionary = {}     # Vector2i 2 m cell -> [[x, y, z, id]]: this tick's people (players id "", awake NPCs) for give-way (S3)
 var walk = null                 # npc_walk_world.gd (terrain_server): the solid world every NPC walks in and its way finding; null: ground_height and blocked only (tests)
 var player_positions: Callable  # () -> Array of Vector3
 var rain_now: Callable          # () -> rain strength 0..1 over the world (may be invalid: no rain); tests
@@ -277,6 +279,9 @@ func tick(delta: float) -> void:
 		walk.frame_start()   # this frame's way-finding time (npc_walk_world.gd path_budget_usec)
 	var hour: float = float(hour_now.call()) if hour_now.is_valid() else 12.0
 	var players: Array = player_positions.call() if player_positions.is_valid() else []
+
+	if walk != null:
+		_crowd_build(players)
 	var active_r: float = float(cfg.get("active_radius_m", 200.0))
 	var near_m: float = float(cfg.get("near_m", 60.0))
 	var mid_m: float = float(cfg.get("mid_m", 120.0))
@@ -1230,7 +1235,111 @@ func _walk_step(npc: Dictionary, target: Vector3, speed: float, dt: float, arriv
 	if walk == null or npc.has("floor_y"):
 		return Steering.step(npc["pos"], target, speed, dt, npc["floor_gh"] if npc.has("floor_y") else ground_height, blocked, arrive_m, npc["heading"])
 
-	return walk.step(npc["pos"], target, speed, dt, arrive_m, npc["heading"], target if walk_goal == Vector3.INF else walk_goal, bool(npc.get("town", false)))
+	var goal: Vector3 = target if walk_goal == Vector3.INF else walk_goal
+	var town: bool = bool(npc.get("town", false))
+
+	if npc.has("aside_until"):   # giving way: stand 1.5 m to the right of its line for a moment, then walk on
+		if _t < float(npc["aside_until"]):
+			var side: Dictionary = walk.step(npc["pos"], npc["aside_to"], speed, dt, 0.2, npc["heading"], npc["aside_to"], town, _people_near(npc, npc["aside_to"]))
+			side["arrived"] = false
+			return side
+
+		npc.erase("aside_until")
+		npc.erase("aside_to")
+
+	var people: Array = _people_near(npc, goal)
+	var r: Dictionary = walk.step(npc["pos"], target, speed, dt, arrive_m, npc["heading"], goal, town, people)
+	_crowd_wait(npc, r, people, target, dt)
+	return r
+
+
+# --- People give way (NPC_PATHING_PLAN.md 3.3, S3) ---
+# Every player and every awake NPC is a body of NpcWalkWorld.BODY_M: a stride is refused within two bodies of another's middle. Refused only
+# by people for CROWD_WAIT_S, the NPC with the later id steps CROWD_ASIDE_M to its right and waits; an NPC always gives way to a player.
+
+const CROWD_CELL_M := 2.0
+const CROWD_NEAR_M := 2.5
+const CROWD_WAIT_S := 1.5
+const CROWD_ASIDE_M := 1.5
+const CROWD_ASIDE_S := 2.0
+
+
+func _crowd_build(players: Array) -> void:
+	_crowd.clear()
+
+	for p in players:
+		_crowd_add(p, "")
+
+	for id in npcs:
+		var n: Dictionary = npcs[id]
+
+		if not n["dormant"] and n["placed"] and not bool(n.get("hidden", false)) and not bool(n.get("away", false)) and not bool(n.get("inside", false)):
+			_crowd_add(n["pos"], str(id))
+
+
+func _crowd_add(at: Vector3, id: String) -> void:
+	var cell: Vector2i = Vector2i(floori(at.x / CROWD_CELL_M), floori(at.z / CROWD_CELL_M))
+
+	if not _crowd.has(cell):
+		_crowd[cell] = []
+
+	_crowd[cell].append([at.x, at.y, at.z, id])
+
+
+# Bodies near this NPC as walk-world circles, minus itself, people on another storey, and the person it walks up to (a seller to a buyer).
+func _people_near(npc: Dictionary, goal: Vector3) -> Array:
+	var out: Array = []
+	var at: Vector3 = npc["pos"]
+	var me: String = str(npc.get("id", ""))
+	var c: Vector2i = Vector2i(floori(at.x / CROWD_CELL_M), floori(at.z / CROWD_CELL_M))
+
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for p in _crowd.get(c + Vector2i(dx, dz), []):
+				var px: float = float(p[0])
+				var pz: float = float(p[2])
+				var d: float = Vector2(px - at.x, pz - at.z).length()
+
+				if d < 0.05 or d > CROWD_NEAR_M or str(p[3]) == me or absf(float(p[1]) - at.y) > 1.8:
+					continue   # itself (same spot or id), out of reach, another floor
+
+				if goal != Vector3.INF and Vector2(px - goal.x, pz - goal.z).length() <= NpcWalkWorld.BODY_M * 2.0:
+					continue
+
+				var body: Dictionary = NpcWalkWorld.circle(px, pz, NpcWalkWorld.BODY_M, float(p[1]), float(p[1]) + 1.8)
+				body["who"] = str(p[3])
+				out.append(body)
+
+	return out
+
+
+# Counts the time a walk is held by people only; at CROWD_WAIT_S the NPC that must give way steps aside (a player never has to).
+func _crowd_wait(npc: Dictionary, r: Dictionary, people: Array, target: Vector3, dt: float) -> void:
+	if bool(r["moved"]) or bool(r["arrived"]) or people.is_empty():
+		npc.erase("crowd_s")
+		return
+
+	var at: Vector3 = npc["pos"]
+	var block: Dictionary = {}
+
+	for b in people:
+		if NpcWalkWorld.outside(b, at.x, at.z) <= NpcWalkWorld.BODY_M + 0.4 and (block.is_empty() or str(b["who"]) < str(block["who"])):
+			block = b   # a player ("") first
+
+	if block.is_empty():
+		npc.erase("crowd_s")
+		return
+
+	npc["crowd_s"] = float(npc.get("crowd_s", 0.0)) + dt
+
+	if float(npc["crowd_s"]) < CROWD_WAIT_S or (str(block["who"]) != "" and str(block["who"]) > str(npc.get("id", ""))):
+		return   # wait; the other (a later id) gives way
+
+	var line: Vector2 = Vector2(target.x - at.x, target.z - at.z).normalized()
+	var right: Vector2 = Vector2(-line.y, line.x) * CROWD_ASIDE_M
+	npc["aside_to"] = Vector3(at.x + right.x, at.y, at.z + right.y)
+	npc["aside_until"] = _t + CROWD_ASIDE_S + CROWD_ASIDE_M / maxf(_walk_mps(npc), 0.5)
+	npc.erase("crowd_s")
 
 
 func _halt(npc: Dictionary, dt: float) -> void:
