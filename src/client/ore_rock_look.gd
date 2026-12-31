@@ -256,11 +256,13 @@ static func has_look(ore: String) -> bool:
 
 
 # How much of a rock its ore covers, from the row's grade (Dave 31 Dec 2026: a rock that looked pure copper gave 1 ore in 35 blows; the look
-# must tell a poor rock from a rich one). COVER_STEPS steps, so a block draws at most that many materials an ore (GTX 1050 Ti Low). A grade
-# under COVER_FULL_FROM shows host rock through the ore; no grade (below 0) or a pure ore lump is fully covered, as before. PROVISIONAL.
+# must tell a poor rock from a rich one). COVER_STEPS steps, so a block draws at most that many materials an ore (GTX 1050 Ti Low). Steps
+# round down: grade under 0.3 a quarter (poor), 0.3 a half (fair), 0.4 three quarters (good), COVER_FULL_FROM and up full (rich, the photo
+# look). River copper 0.35-0.75 is fair to rich, river tin 0.2-0.5 poor to rich, vein rocks 0.12-0.55 poor to rich. No grade (below 0) or a
+# pure ore lump is fully covered, as before. PROVISIONAL.
 const COVER_STEPS := 4
 const COVER_ZERO_AT := 0.1      # grade where the cover would reach 0 (never drawn under 1 / COVER_STEPS)
-const COVER_FULL_FROM := 0.6    # grade from which a rock is fully covered (the photo look)
+const COVER_FULL_FROM := 0.5    # grade from which a rock is fully covered
 
 
 static func cover_of(grade: float) -> float:
@@ -268,7 +270,7 @@ static func cover_of(grade: float) -> float:
 		return 1.0
 
 	var step: float = 1.0 / float(COVER_STEPS)
-	return clampf(snappedf((grade - COVER_ZERO_AT) / (COVER_FULL_FROM - COVER_ZERO_AT), step), step, 1.0)
+	return clampf(floorf((grade - COVER_ZERO_AT) / (COVER_FULL_FROM - COVER_ZERO_AT) * COVER_STEPS + 0.0001) * step, step, 1.0)
 
 
 # The material for an ore's rocks of this grade (has_look first; cover_of), made once per ore and cover step; one shader per ore.

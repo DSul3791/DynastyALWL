@@ -6013,8 +6013,6 @@ func _skirt_hulls(variant: int, radius: float) -> Array:
 const VEIN_GRADE_PLAIN := 0.3   # the grade the OUTCROP_LOOK line widths are drawn at; a row without a grade looks as before
 
 
-# The boulder material for a row's "ore": the plain granite for "" (or an ore with no OUTCROP_LOOK), else that ore's own copy, made once per
-# grade step. More ore, thicker lines and more wash (Dave 9 Dec 2026: "the more ore content the thicker the lines").
 # The look label of a boulder (Dave 31 Dec 2026: a rock that looked pure copper gave 1 copper ore in 35 blows): "Rock", or its ore and how rich
 # it is, in the same steps as its drawn ore cover (OreRockLook.cover_of), e.g. "Copper rock (poor)". Limestone, chalk and marble are their
 # own rock (a fixed share, boulders.json ore rock_piece_share), so they show no grade.
@@ -6042,6 +6040,8 @@ func boulder_label(id: int) -> String:
 	return "%s (%s)" % [named, GRADE_WORDS[step]]
 
 
+# The boulder material for a row's "ore": the plain granite for "" (or an ore with no OUTCROP_LOOK), else that ore's own copy, made once per
+# grade step. More ore, thicker lines and more wash (Dave 9 Dec 2026: "the more ore content the thicker the lines").
 func _boulder_material(ore: String, grade: float = VEIN_GRADE_PLAIN) -> ShaderMaterial:
 	if not OUTCROP_LOOK.has(ore):
 		return _boulder_rock
