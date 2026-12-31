@@ -161,6 +161,22 @@ func _init() -> void:
 	check(not spot.is_empty() and (spot["dir"] as Vector2).dot(-(spot["at"] as Vector2).normalized()) > 0.99, "the smithy faces the founding stone")
 	check(Zones.works_at(town, t, "blacksmith", 5).is_empty(), "every spot tried: none")
 	check(Zones.works_at(town, t, "wagon", 0).is_empty() and not Zones.ring_ok(town, t, "wagon"), "the wagon is no ring works")
+	# A path through the ring's first spot (Lane A e06d849a: the smithy stood on a road): that spot is skipped, the next taken.
+	var w0: Vector2 = Vector2(float(z["works"][0][0]), float(z["works"][0][1]))
+	var w1: Vector2 = Vector2(float(z["works"][1][0]), float(z["works"][1][1]))
+	t["jobs"] = [{"id": "t1_path_x", "kind": "path", "a": [0.0, 0.0], "b": [w0.x * 1.5, w0.y * 1.5]}]
+	var off_path: Dictionary = Zones.works_at(town, t, "blacksmith", 0)
+	check(not off_path.is_empty() and (off_path["at"] as Vector2).distance_to(w1) < 0.01 and Zones.near_road(t, w0, 6.0), "a path on the first spot: the smithy goes on the next")
+	t.erase("jobs")
+	# A courtyard is 2/3 as wide: the store, works and drop-off lie inside its path ring.
+	var tc: Dictionary = _town()
+	tc["centre"]["layout"] = "courtyard"
+	tc["centre"]["half_m"] = 30.0
+	tc["roads_todo"] = ["mountain"]
+	Zones.catch_up(town, tc)
+	var drop_c: Dictionary = tc["zones"]["dropoff"]
+	check(Vector2(float(drop_c["x"]), float(drop_c["z"])).length() + 2.5 <= 20.0 - 0.9 and Vector2(float(tc["zones"]["works"][0][0]), float(tc["zones"]["works"][0][1])).length() < 20.0 - 6.0,
+		"courtyard: drop-off and works spots inside its 20 m half width")
 	check(Zones.ring_ok(town, t, "blacksmith") and not Zones.ring_ok(town, {}, "blacksmith"), "ring_ok: once the ring is planned, no yard needed")
 	var town_json: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/town.json"))
 	var kiln: Dictionary = town_json["works"]["kiln"]

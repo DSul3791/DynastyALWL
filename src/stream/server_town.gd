@@ -5879,7 +5879,7 @@ func _place_in_yard(t: Dictionary, w: String) -> void:
 	_mark_site(t["jobs"].back())   # its kind and place: found again after a restart (_site_live)
 	BuildOrder.buy_now(self, t, t["jobs"].back())   # an early works: Tom goes for its goods today (Lane A 739f1cb2)
 	BuildOrder.yard_pad(self, t, w, k, at, dir, what)   # its pad, 10 m past it, levelled once it stands (Dave 27 Dec 2026)
-	_log(t, "Pax: %s to be built in the yard" % what)
+	_log(t, "Pax: %s to be built %s" % [what, "in the yard" if ring.is_empty() else "on the works ring at %d, %d" % [int(at.x), int(at.y)]])
 
 
 # A plan building's left-out sites (a good nobody sold and the town could not make, _build_step) go back to the builders once one of them has a

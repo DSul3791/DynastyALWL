@@ -81,6 +81,13 @@ func _init() -> void:
 	check(Titles.targets(town, t, 8) == {"builder": 2, "road": 4, "logger": 2}, "8 workers with the roads open: road builders 4, loggers 2, builders 2")
 	town.stage = "harvest"
 	check(Titles.targets(town, t, 6) == {"builder": 4, "logger": 2}, "6 workers after the main roads: builders 4, loggers 2, no road builders")
+	t["jobs"] = [{"id": "t1_sea_1", "kind": "road", "state": "open", "workers": ["x"]}]
+	check(Titles.roads_open(town, t) and int(Titles.targets(town, t, 8).get("road", 0)) == 4, "Sea Lane open (even while worked): the road builders keep their share (Lane A e06d849a)")
+	t["jobs"][0]["state"] = "done"
+	check(not Titles.roads_open(town, t), "every road piece done: the shares after the roads")
+	t["jobs"] = []
+	check(Titles.duty_of({"kind": "build", "works": "sleigh"}) == "logger" and Titles.duty_of({"kind": "build", "works": "handcart"}) == "logger" and Titles.duty_of({"kind": "build", "works": "inn"}) == "builder",
+		"the loggers build their own sleigh and handcart (Lane A e06d849a: the sleigh stood d7)")
 	town.stage = "fresh"
 
 	for n in 6:

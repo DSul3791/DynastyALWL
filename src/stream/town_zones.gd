@@ -60,7 +60,7 @@ static func plan_centre(town, t: Dictionary) -> void:
 	var zc: Dictionary = _zc(town)
 	var c: Dictionary = t["centre"]
 	var stone: Vector2 = Vector2(float(c["stone"][0]), float(c["stone"][1]))
-	var half: float = float(c["half_m"])
+	var half: float = float(c["half_m"]) * (2.0 / 3.0 if str(c.get("layout", "")) == "courtyard" else 1.0)   # the store and works lie across the centre: a courtyard is 2/3 as wide (ServerTown._centre_ring)
 	var dir: Vector2 = Vector2.from_angle(float(c.get("dir", 0.0)))
 	var side: Vector2 = dir.orthogonal()
 	var store_at: Vector2 = stone + side * half * float(zc.get("store_out_share", 0.45))
@@ -217,13 +217,32 @@ static func works_at(town, t: Dictionary, w: String, k: int) -> Dictionary:
 		return {}
 
 	var spots: Array = t["zones"].get("works", [])
+	var clear: float = float(_zc(town).get("works_road_clear_m", 6.0))
+	var free: Array = spots.filter(func(s): return not near_road(t, Vector2(float(s[0]), float(s[1])), clear))   # off every road and path (Lane A e06d849a: the smithy stood on one)
 
-	if k >= spots.size():
+	if k >= free.size():
 		return {}
 
-	var at: Vector2 = Vector2(float(spots[k][0]), float(spots[k][1]))
+	var at: Vector2 = Vector2(float(free[k][0]), float(free[k][1]))
 	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
 	return {"at": at, "dir": (stone - at).normalized() if stone.distance_to(at) > 0.1 else Vector2.RIGHT}
+
+
+# Whether a point lies within m of a road's line (t.roads) or of a road or path order's piece (a to b: the centre paths, the yard road).
+static func near_road(t: Dictionary, at: Vector2, m: float) -> bool:
+	for r in t.get("roads", []):
+		var pts: Array = r.get("points", [])
+
+		for n in range(pts.size() - 1):
+			if at.distance_to(Geometry2D.get_closest_point_to_segment(at, Vector2(float(pts[n][0]), float(pts[n][1])), Vector2(float(pts[n + 1][0]), float(pts[n + 1][1])))) < m:
+				return true
+
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) in ["road", "path"] and job.has("a") and job.has("b") and not bool(job.get("rocks_only", false)):
+			if at.distance_to(Geometry2D.get_closest_point_to_segment(at, Vector2(float(job["a"][0]), float(job["a"][1])), Vector2(float(job["b"][0]), float(job["b"][1])))) < m:
+				return true
+
+	return false
 
 
 # Whether a ring works can be laid now: the ring is planned (no yard needed).

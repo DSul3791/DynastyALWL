@@ -25,8 +25,29 @@ static func on(town) -> bool:
 	return bool(_tc(town).get("on", false))
 
 
+# The haulers' own vehicles: built by the loggers who drag them (Lane A e06d849a: the log sleigh, laid d2, stood only d7 behind the one
+# builder's works, so no softwood was hauled d4-d7).
+const LOGGER_WORKS := ["sleigh", "donkey_sleigh", "horse_sleigh", "handcart"]
+
+
 static func duty_of(job: Dictionary) -> String:
+	if str(job.get("kind", "")) == "build" and LOGGER_WORKS.has(str(job.get("works", ""))):
+		return "logger"
+
 	return str(DUTY.get(str(job.get("kind", "")), ""))
+
+
+# The road builders keep their share while a road can be worked: the main roads, and Sea Lane once it opens (Lane A e06d849a: all 4 road
+# builders were made builders after Mountain Rd, and Sea Lane got 0 of 11 pieces).
+static func roads_open(town, t: Dictionary) -> bool:
+	if town._road_stage(t) in ["plan", "fresh", "mountain"]:
+		return true
+
+	for job in t.get("jobs", []):   # a road piece not done and not held back (worked by others counts: no swap each time one is taken)
+		if duty_of(job) == "road" and str(job.get("state", "")) != "done" and not town._waits_for_roads(t, job):
+			return true
+
+	return false
 
 
 # The workers who hold a title: the town's own (not a player's hire), in hiring order.
@@ -48,7 +69,7 @@ static func tick(town, t: Dictionary) -> void:
 			if town.staff[str(id)].has("title") and town.npcs.npcs.has(str(id)):
 				town.npcs.npcs[str(id)]["role"] = "worker:" + str(town.staff[str(id)]["title"])
 
-	var key: String = "%d:%d:%s" % [town._day(town._now()), ids.size(), town._road_stage(t) in ["plan", "fresh", "mountain"]]
+	var key: String = "%d:%d:%s" % [town._day(town._now()), ids.size(), roads_open(town, t)]
 
 	if str(t.get("titles_key", "")) != key:
 		if not str(t.get("titles_key", "")).begins_with("%d:" % town._day(town._now())):
@@ -78,8 +99,7 @@ static func loose_log(town, t: Dictionary) -> void:
 # How many of each title for n workers: the fill order one each first (n permitting), then the rest by the largest share short.
 static func targets(town, t: Dictionary, n: int) -> Dictionary:
 	var tc: Dictionary = _tc(town)
-	var roads_open: bool = town._road_stage(t) in ["plan", "fresh", "mountain"]
-	var shares: Dictionary = tc.get("shares", {}) if roads_open else tc.get("shares_after", {})
+	var shares: Dictionary = tc.get("shares", {}) if roads_open(town, t) else tc.get("shares_after", {})
 	var out: Dictionary = {}
 
 	for title in tc.get("fill", ["builder", "road", "logger"]):
