@@ -76,6 +76,7 @@ func _near(a: Vector3, b: Vector2) -> bool:
 
 
 func _init() -> void:
+	preload("res://src/stream/town_food.gd")._vitals = preload("res://src/worldgen/tools/town_food_pin.gd").vitals()   # food plan N2: town logic runs on pinned food kcal (town_food_pin.gd)
 	DirAccess.make_dir_recursive_absolute(DIR)
 
 	for f in ["town.json", "town.json.prev", "town.json.tmp"]:

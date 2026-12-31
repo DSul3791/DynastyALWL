@@ -31,7 +31,7 @@ class FakeTable:
 
 class FakeItems:
 	@warning_ignore("unused_private_class_variable")
-	var _vitals_cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/vitals.json"))
+	var _vitals_cfg: Dictionary = preload("res://src/worldgen/tools/town_food_pin.gd").vitals()
 	var table := FakeTable.new()
 	var stores: Dictionary = {}   # store id -> {item: n}
 	@warning_ignore("unused_private_class_variable")
@@ -138,6 +138,7 @@ class FakeTown:
 
 
 func _init() -> void:
+	preload("res://src/stream/town_food.gd")._vitals = preload("res://src/worldgen/tools/town_food_pin.gd").vitals()   # food plan N2: town logic runs on pinned food kcal (town_food_pin.gd)
 	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/town.json"))
 	cfg["stagger_days_off"] = false
 	cfg["days_off"] = [5, 6]

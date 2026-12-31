@@ -1,7 +1,8 @@
 extends SceneTree
 
 # Campfire dishes (Radar, 2026-10-22): every dish in data/items/dishes.json is made at a lit campfire (the hearth and oven dishes at an oven) from its ingredients, not away from
-# one, feeds the stomach by its food points, and a dish with more kinds of ingredient is better (food points never fall as kinds rise).
+# one, and feeds the stomach by its food points. Food plan N2 (31 Dec 2026): a dish feeds at most 125 % of what its ingredients fed
+# (the old rule "more kinds of ingredient = more food points" went with real kcal; kinds now add nutrients, plan slice N3).
 #   godot --headless --path . --script res://src/worldgen/tools/test_dishes.gd
 
 const ItemsScript := preload("res://src/stream/server_items.gd")
@@ -111,8 +112,6 @@ func _init() -> void:
 		items._next_id += 1
 		items._items[items._next_id] = {"number": items.table.number_of(kind), "count": 1, "pos": Vector3(-1.0, 10.0, 1.0), "left": 1.0e9, "struct": {"kind": kind, "yaw": 0.0}}
 
-	var best_by_kinds: Dictionary = {}
-
 	for dish_id in dishes:
 		var d: Dictionary = dishes[dish_id]
 		_stock(dish_id, d)
@@ -153,20 +152,26 @@ func _init() -> void:
 			items.action(1, Net.ACT_CRAFT_QUEUE, int(way_recipe["number"]), 0, 1, CraftHand.at(items, 1, int(way_recipe["number"])))
 			_pass(float(way.get("craft_s", d["craft_s"])) + 4.0)
 			check(items.count_for(1, dish_id) - had == int(d["gives"]) * times and (way_recipe.get("keeps", []) as Array).is_empty(), "%s is made at the %s, keeping nothing (%d)" % [dish_id, way["station"], items.count_for(1, dish_id) - had])
-		var kinds: int = (d["needs"] as Array).size()
 		var points: int = int(vitals["food"]["by_id"].get(dish_id, 0))
-		check(points > 0 and float(points) / float(kinds) > 100.0, "%s gives food points (%d)" % [dish_id, points])
-		best_by_kinds[kinds] = maxi(int(best_by_kinds.get(kinds, 0)), points)
+		check(points > 0, "%s gives food points (%d)" % [dish_id, points])
+		var fed_in: int = 0
+		var pieces: int = 0
+		var all_known: bool = true   # every ingredient feeds, or is water or salt (flour and herbs are not eaten alone: no bound)
+
+		for need in d["needs"]:
+			var k: int = VitalsRules.food_value(str(need[0]), vitals)
+			all_known = all_known and (k > 0 or ["water", "salt", "sea_salt"].has(str(need[0])))
+			fed_in += k * int(need[1])
+			pieces += int(need[1])
+
+		if all_known:   # slack: 5 %, and half a kcal a piece and a serving for the whole-kcal rounding (a 1.3 kcal berry feeds 1)
+			check(points * int(d["gives"]) <= ceili((float(fed_in) + 0.5 * float(pieces)) * 1.25 * 1.05) + int(d["gives"]), "%s feeds at most 125 %% of its ingredients (%d x %d from %d kcal)" % [dish_id, points, int(d["gives"]), fed_in])
 
 		if int(d["shelf_h"]) <= 0:
 			check(false, "%s has a shelf life" % dish_id)
 
 		if dish_id != "hunters_stew":   # keep the pack from filling up as the dish set grows; the stew is eaten below
 			items.inventory_of(1).remove(items.table.number_of(dish_id), items.count_for(1, dish_id))
-
-	for k in range(3, 6):
-		if best_by_kinds.has(k) and best_by_kinds.has(k - 1):
-			check(int(best_by_kinds[k]) > int(best_by_kinds[k - 1]), "%d kinds of ingredient beat %d (%d > %d)" % [k, k - 1, best_by_kinds[k], best_by_kinds[k - 1]])
 
 	# Eating one fills the stomach.
 	var stew: String = "hunters_stew"

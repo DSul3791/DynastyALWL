@@ -40,6 +40,12 @@ static func cooks_into(item: String) -> String:
 	return str(_cooking.get("cooks_into", {}).get(item, ""))
 
 
+# Raw items one roast takes (cooking.json cooks_need; food plan N2): 8 radishes make one Roast roots, as at a player's campfire.
+static func cooks_need(item: String) -> int:
+	cooks_into(item)   # reads cooking.json once
+	return maxi(int(_cooking.get("cooks_need", {}).get(item, 1)), 1)
+
+
 # The workers who sleep at each road camp: {camp key: [staff ids]} (rec camp_drop with a far front, rec camp_at; cooks left out).
 static func crews(town, t: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
@@ -181,7 +187,7 @@ static func _fire_spot(town, fire: Vector2) -> Vector3:
 # The camp's first raw pile that cooks (cooking.json cooks_into): [item, pile id], [] none.
 static func _raw(town, t: Dictionary, camp: Dictionary) -> Array:
 	for item in camp.get("food", {}):
-		if cooks_into(str(item)) != "" and town.items.crew_pile_count(int(camp["food"][item]), str(t["id"])) > 0:
+		if cooks_into(str(item)) != "" and town.items.crew_pile_count(int(camp["food"][item]), str(t["id"])) >= cooks_need(str(item)):
 			return [str(item), int(camp["food"][item])]
 
 	return []
@@ -207,14 +213,22 @@ static func _roast(town, t: Dictionary, rec: Dictionary, npc: Dictionary, camp: 
 		if raw.is_empty():
 			return {"face": town._v3(fire), "work": false}
 
-		var took: int = int(town.items.crew_pile_take(int(raw[1]), str(t["id"]), int(_c(town).get("roast_most", 12)))[1])
+		var need: int = cooks_need(str(raw[0]))
+		var took: int = int(town.items.crew_pile_take(int(raw[1]), str(t["id"]), int(_c(town).get("roast_most", 12)) * need)[1])
+		var left: int = took % need   # a part roast's raw items go back on their pile
 
-		if took <= 0:
+		if left > 0:
+			town.items.crew_pile_goods(int(raw[1]), town.items.crew_item_pos(int(raw[1])), town.items.town_item_number(str(raw[0])), left, str(t["id"]))
+
+		@warning_ignore("integer_division")
+		var roasts: int = took / need
+
+		if roasts <= 0:
 			return {"face": town._v3(fire), "work": false}
 
 		b["item"] = str(raw[0])
-		b["n"] = took
-		b["until"] = town._now() + float(_c(town).get("roast_s", 240.0)) * float(took)
+		b["n"] = roasts
+		b["until"] = town._now() + float(_c(town).get("roast_s", 240.0)) * float(roasts)
 		town._dirty = true
 		return {"face": town._v3(fire), "work": true}
 
@@ -243,7 +257,7 @@ static func _source(town, t: Dictionary, rec: Dictionary) -> Array:
 	for kind in y.get("goods", []):
 		var item: String = str(town.items.town_item_id(int(kind)))
 		var pile: int = int(y.get("piles", {}).get(kind, -1))
-		var n: int = town.items.crew_pile_count(pile, str(t["id"])) * TownFood.kcal_of(town, item) if pile >= 0 and cooks_into(item) != "" else 0
+		var n: int = town.items.crew_pile_count(pile, str(t["id"])) * TownFood.kcal_of(town, item) if pile >= 0 and cooks_into(item) != "" and town.items.crew_pile_count(pile, str(t["id"])) >= cooks_need(item) else 0
 
 		if n > best_n:
 			best_n = n

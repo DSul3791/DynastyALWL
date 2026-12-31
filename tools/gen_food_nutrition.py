@@ -315,6 +315,17 @@ def set_vital(text, item, kcal):
 	return text[:a] + body + text[b:]
 
 
+def vitals_kcal(f, item):
+	"""kcal vitals.json gives item now (VitalsRules.food_value: by_id, else the first by_suffix match), as a float."""
+	v = f.vitals
+	if item in v["by_id"]:
+		return float(v["by_id"][item])
+	for suf, k in v["by_suffix"].items():
+		if item.endswith(suf):
+			return float(k)
+	return 0.0
+
+
 def write():
 	f = Food()
 	path = lambda rel: os.path.join(ROOT, rel)
@@ -413,6 +424,7 @@ def write():
 	open(path("data/items/recipes.json"), "w", encoding="utf-8").write(rec_txt)
 	f = Food()
 	vit_txt = open(path("data/items/vitals.json"), encoding="utf-8").read()
+	written = {}
 	for item in f.foods():
 		n = f.item(item)
 		if n["how"] == "none":
@@ -421,6 +433,20 @@ def write():
 		if kcal_of(n) <= 0 and item not in f.nut["raw_feeds_zero"]:
 			continue
 		vit_txt = set_vital(vit_txt, item, kcal)
+		written[item] = kcal
+	# A made food at 100 % (a platter of dishes, a preserve) feeds at most what its inputs feed as written: the floor of their
+	# whole kcal over its gives, so rounding never makes a kcal (test_serving_platter: a board <= its dishes).
+	for item in f.foods():
+		n = f.item(item)
+		if n["how"] != "made" or item not in f.makers:
+			continue
+		how, rid, r = f.makers[item][0]
+		ins = [written.get(x[0], vitals_kcal(f, x[0])) * float(x[1]) for x in r.get("needs", [])]
+		if how == "recipe" and not r.get("also") and all(v > 0 for v in ins):
+			kcal = max(1, int(sum(ins) // float(r["gives"][1])))
+			if kcal < written.get(item, 1 << 30):
+				vit_txt = set_vital(vit_txt, item, kcal)
+				written[item] = kcal
 	open(path("data/items/vitals.json"), "w", encoding="utf-8").write(vit_txt)
 	# 4. cooking.json cooks_need: how many of a raw food one campfire roast takes, so a roast never makes kcal (a radish of
 	#    9 kcal into roast_roots of 86 takes 8). Steaks (roast_portion_kg) follow the fish's weight instead. The server reads
