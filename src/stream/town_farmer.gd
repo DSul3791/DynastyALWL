@@ -236,8 +236,10 @@ static func other_farm(town, t: Dictionary, rec: Dictionary, job: Dictionary) ->
 
 
 static func _farm_job(_town, t: Dictionary, k: int) -> Dictionary:
+	var id: String = "%s_farm%d" % [t.get("id", ""), k]   # made once, not once a board order (Lane A f724d704: the board holds every done order)
+
 	for job in t.get("jobs", []):
-		if str(job["id"]) == "%s_farm%d" % [t["id"], k]:
+		if str(job["id"]) == id:
 			return job
 
 	return {}
@@ -794,9 +796,10 @@ static func _farmstead_lease(town, t: Dictionary, sc: Dictionary, fk: int = 0) -
 			continue
 
 		var built: Dictionary = {}
+		var build_id: String = "%s_%s_build" % [t["id"], w]
 
 		for job in t["jobs"]:
-			if str(job["id"]) == "%s_%s_build" % [t["id"], w]:
+			if str(job["id"]) == build_id:
 				built = job
 
 		var ex: Dictionary = rec.get("ledger_extra", {"lease_price": 0, "lease_paid": 0, "lease_left": 0})

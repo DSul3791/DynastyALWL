@@ -139,6 +139,23 @@ func _init() -> void:
 	Camp.plan(town, t)
 	check((t["jobs"] as Array).size() == jobs_n and fake.calls.size() == calls_n, "the next shift end: nothing laid twice")
 
+	# 2b. Off shift the tick stops orders each frame; the road camps are planned at most once each FRONT_PLAN_EVERY_S game seconds a town (perf).
+	var at_clock: float = clock
+	town.staff["fc_a"].erase("camp_drop")
+	town._stop_orders(t)
+	check(int(town.staff["fc_a"].get("camp_drop", -1)) == 1, "the first off-shift stop plans the road camps at once")
+	town.staff["fc_a"].erase("camp_drop")
+	town._stop_orders(t)
+	check(not town.staff["fc_a"].has("camp_drop"), "the next frame, same game second: no plan again")
+	clock = at_clock + TownScript.FRONT_PLAN_EVERY_S
+	town._stop_orders(t)
+	check(int(town.staff["fc_a"].get("camp_drop", -1)) == 1, "%d game seconds later: planned again" % int(TownScript.FRONT_PLAN_EVERY_S))
+	town.staff["fc_a"].erase("camp_drop")
+	clock = at_clock - 1000.0
+	town._stop_orders(t)
+	check(int(town.staff["fc_a"].get("camp_drop", -1)) == 1, "a clock set back: planned at once")
+	clock = at_clock
+
 	# 3. Where each sleeps.
 	var a: Array = Camp.camp_spot(town, t, town.staff["fc_a"])
 	check(not a.is_empty() and _near(a[0], Vector2(421.0, -2.5)) and _near(a[1], fire0), "no lean-to yet: on the ground by his fire, facing it (%s)" % str(a))
