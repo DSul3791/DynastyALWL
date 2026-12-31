@@ -17,7 +17,8 @@ class FakeItems extends RefCounted:
 	const GOLDEN_ANGLE := 2.399963
 	var _items: Dictionary = {}
 	var _structures: Dictionary = {}
-	var _carts = null
+	@warning_ignore("unused_private_class_variable")
+	var _carts = null   # read by the walk world as items._carts
 
 	func _ids_near(_at: Vector3, _r: float) -> Array:
 		return _items.keys()
