@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1836,
+	"next_number": 1842,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -5448,6 +5448,16 @@
 			"unstackable": true,
 			"look_alikes": []
 		},
+		"stairs_wood_2x2": {
+			"number": 1836,
+			"name": "Refined - Stairs 2x2",
+			"description": "A wooden flight of eight steps, 2 m wide, up half a storey to a landing.",
+			"kind": "structure",
+			"stack": 1,
+			"unstackable": true,
+			"look_alikes": [],
+			"note": "Placed piece: row state 647. Dave 31 Dec 2026: a 2x2 stairs (design/STAIRS_2X2_PLAN.md)."
+		},
 		"log_wall_kit": {
 			"number": 464,
 			"retired": true,
@@ -7434,6 +7444,16 @@
 				"look_alikes": [],
 				"note": "Placed piece: row state 134."
 			},
+			"log_stairs_2x2": {
+				"number": 1837,
+				"name": "Rustic - Stairs 2x2",
+				"description": "A hewn log flight of eight steps, 2 m wide, up half a storey to a landing.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 648. Dave 31 Dec 2026: a 2x2 stairs (design/STAIRS_2X2_PLAN.md)."
+			},
 			"log_steps": {
 				"number": 1770,
 				"name": "Rustic - Steps",
@@ -7465,6 +7485,16 @@
 				"look_alikes": [],
 				"note": "Placed piece: row state 135."
 			},
+			"stone_stairs_2x2": {
+				"number": 1838,
+				"name": "Sturdy - Stairs 2x2",
+				"description": "A stone flight of eight steps, 2 m wide, up half a storey to a landing.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 649. Dave 31 Dec 2026: a 2x2 stairs (design/STAIRS_2X2_PLAN.md)."
+			},
 			"brick_stairs_kit": {
 				"number": 654,
 				"retired": true,
@@ -7485,6 +7515,16 @@
 				"unstackable": true,
 				"look_alikes": [],
 				"note": "Placed piece: row state 136."
+			},
+			"brick_stairs_2x2": {
+				"number": 1839,
+				"name": "Superior - Stairs 2x2",
+				"description": "A brick flight of eight steps, 2 m wide, up half a storey to a landing.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 650. Dave 31 Dec 2026: a 2x2 stairs (design/STAIRS_2X2_PLAN.md)."
 			},
 			"wooden_railing_kit": {
 				"number": 656,
@@ -10079,6 +10119,16 @@
 				"look_alikes": [],
 				"note": "Placed piece: row state 217."
 			},
+			"engineered_stairs_2x2": {
+				"number": 1840,
+				"name": "Engineered - Stairs 2x2",
+				"description": "A concrete flight of eight steps, 2 m wide, up half a storey to a landing.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 651. Dave 31 Dec 2026: a 2x2 stairs (design/STAIRS_2X2_PLAN.md)."
+			},
 			"engineered_floor_kit": {
 				"number": 874,
 				"retired": true,
@@ -11728,6 +11778,16 @@
 				"unstackable": true,
 				"look_alikes": [],
 				"note": "Placed piece: row state 402 (PROVISIONAL (GOALS-REPAIR A-40), for Dave to confirm): the missing Fortified - Stairs of the enclosing set (buildables_plan.md s1), built with the hammer (blueprint 322)."
+			},
+			"fortified_stairs_2x2": {
+				"number": 1841,
+				"name": "Fortified - Stairs 2x2",
+				"description": "A concrete and iron flight of eight steps, 2 m wide, up half a storey to a landing.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 652. Dave 31 Dec 2026: a 2x2 stairs (design/STAIRS_2X2_PLAN.md)."
 			},
 			"fortified_fence": {
 				"number": 1333,

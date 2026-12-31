@@ -83,5 +83,34 @@ func _initialize() -> void:
 		await physics_frame
 
 	_check(best_y - 0.9 > 3.8, "a slow walker at 1.4 m/s climbs it too (highest feet y %.2f)" % (best_y - 0.9))
+	# A Rustic - Stairs 2x2 (Dave 31 Dec 2026, design/STAIRS_2X2_PLAN.md): 2 m wide, eight 0.25 m steps from z +1.0 to z -1.0, 2 m up, beside the first
+	# flight at x 20; a landing (a ceiling cell on Pillar 2 m) at its top. Walked up off centre (x +0.6) at walking pace.
+	var wide: Node3D = PieceLook.tier_stairs("log", 2.0, 8)
+	wide.position = Vector3(20.0, 0.0, 0.0)
+	root_node.add_child(wide)
+	var half_landing: StaticBody3D = StaticBody3D.new()
+	var half_shape: CollisionShape3D = CollisionShape3D.new()
+	var half_box: BoxShape3D = BoxShape3D.new()
+	half_box.size = Vector3(2.0, 0.2, 2.0)
+	half_shape.shape = half_box
+	half_landing.add_child(half_shape)
+	half_landing.position = Vector3(20.0, 1.9, -2.0)
+	root_node.add_child(half_landing)
+	await physics_frame
+	body.global_position = Vector3(20.6, 0.95, 3.3)
+	body.velocity = Vector3.ZERO
+	best_y = 0.0
+
+	for i in 360:   # the same 6 s as the first flight (Lane B d1c13d46: 120 frames ended mid-climb at feet y 1.69)
+		body.velocity = Vector3(0.0, body.velocity.y - 20.0 * delta, -3.0)
+
+		if body.is_on_floor():
+			StepUp.try(body, Vector3(body.velocity.x, 0.0, body.velocity.z) * delta, step_limit)
+
+		body.move_and_slide()
+		best_y = maxf(best_y, body.global_position.y)
+		await physics_frame
+
+	_check(best_y - 0.9 > 1.8, "a walker climbs a Stairs 2x2 off centre to its 2 m landing (highest feet y %.2f of 2.0)" % (best_y - 0.9))
 	print("stairs climb: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
