@@ -2734,6 +2734,16 @@ const BLUEPRINT_REACH_M := 40.0  # a blueprint site (hammer or knife: nothing ta
                                  # The cap only keeps the spot inside the drawn, loaded world: the ghost's aim ray is this long.
 const PLAN_PIECE_REACH_M := 80.0 # a saved plan's piece (and its pipe runs): its anchor up to BLUEPRINT_REACH_M away and 40 m more of building
 
+
+# How far from the player's feet a placement may be (server_items._place): a saved plan's piece PLAN_PIECE_REACH_M, a blueprint site
+# BLUEPRINT_REACH_M (Dave 31 Dec 2026: no hand reach when placing a blueprint; filling it keeps the hammer's reach), an item from the pack
+# `hand_m`, its own hand reach (Interact.place_reach_m).
+static func place_reach_of(is_blueprint: bool, from_plan: bool, hand_m: float) -> float:
+	if from_plan and is_blueprint:
+		return PLAN_PIECE_REACH_M
+
+	return maxf(BLUEPRINT_REACH_M, hand_m) if is_blueprint else hand_m
+
 static func floor_grid_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: int, rows: Array, top: float) -> Array:
 	for row in rows:
 		var base: Dictionary = structure_of_state(cfg, int(row["state"]))

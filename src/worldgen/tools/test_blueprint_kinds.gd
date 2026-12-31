@@ -190,7 +190,7 @@ func _init() -> void:
 
 	# 5. Reach (Dave 31 Dec 2026: "it shouldn't check range when placing a blueprint. it should check range for putting materials into a blueprint"):
 	# a blueprint goes down 25 m away, the hammer cannot fill it from there, and an item from the pack keeps its hand reach.
-	check(ItemsScript.place_reach_of({}, true, false) == Rules.BLUEPRINT_REACH_M and ItemsScript.place_reach_of({}, true, true) == Rules.PLAN_PIECE_REACH_M and ItemsScript.place_reach_of({}, false, false) == ItemsScript.PLACE_REACH_M, "reach: a blueprint %.0f m, a plan's piece %.0f m, an item from the pack %.0f m" % [Rules.BLUEPRINT_REACH_M, Rules.PLAN_PIECE_REACH_M, ItemsScript.PLACE_REACH_M])
+	check(Rules.place_reach_of(true, false, 6.0) == Rules.BLUEPRINT_REACH_M and Rules.place_reach_of(true, true, 6.0) == Rules.PLAN_PIECE_REACH_M and Rules.place_reach_of(false, false, 6.0) == 6.0 and Rules.place_reach_of(false, true, 6.0) == 6.0, "reach: a blueprint %.0f m, a plan's piece %.0f m, an item from the pack its hand reach" % [Rules.BLUEPRINT_REACH_M, Rules.PLAN_PIECE_REACH_M])
 	items = make_server()
 	clear_pack()
 	items.give(1, hammer, 1)
