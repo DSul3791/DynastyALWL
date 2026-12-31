@@ -1,13 +1,16 @@
 extends SceneTree
 
-# The gatherer dries fruit for the reserve (winter savings W5; src/stream/town_berry_dry.gd): off by default; in summer with the rack standing
-# and the reserve short he takes fresh berries (not a keeping food) out of the larder's kcal surplus, walks to the rack, dries a batch for
-# craft_s x time_x a set and carries it to the yard; one look an hour; none in winter, with the reserve full, with no surplus; the rack gone:
-# the fruit back. Real recipes.json and spoilage.json; a fake town and item server.
+# The gatherer dries forage for the reserve (winter savings W5; src/stream/town_berry_dry.gd; drying rack plan 31 Dec 2026: the rack is a
+# store): off by default; in summer with the rack standing and the reserve short he takes fresh mushrooms (not a keeping food) out of the
+# larder's kcal surplus in whole drying batches, walks to the rack, puts them on its store, takes the dried food off and carries it to the yard;
+# one look an hour; a full rack: the food back; the rack gone or the job too long: the food back; in winter or with the reserve full only a
+# trip to take dried food off. Real drying.json and spoilage.json; a fake town and item server.
 #   godot --headless --path . --script res://src/worldgen/tools/test_town_berry_dry.gd
 
 const D := preload("res://src/stream/town_berry_dry.gd")
+const DryingRack := preload("res://src/shared/drying_rack.gd")
 const DAY := 86400.0
+const RACK := 77
 
 var failures: int = 0
 
@@ -20,13 +23,15 @@ func check(ok: bool, what: String) -> void:
 
 
 class FakeItems:
-	const IDS := {1: "blueberries", 2: "raspberries", 3: "dried_berries", 4: "potato"}
+	const IDS := {1: "porcini", 2: "chanterelles", 3: "dried_mushrooms", 4: "potato"}
 	@warning_ignore("unused_private_class_variable")
-	var _vitals_cfg: Dictionary = {"food": {"by_id": {"potato": 100, "dried_berries": 260}, "by_suffix": {"berries": 4}}}
+	var _vitals_cfg: Dictionary = {"food": {"by_id": {"potato": 100, "porcini": 30, "chanterelles": 20, "dried_mushrooms": 120}}}
 	var season: String = "summer"
+	var stores: Dictionary = {}   # store id -> {item: count}
+	var dry_room: int = 100   # what the rack still takes, in items
 
 	func town_fills(group: String) -> Array:
-		return ["blueberries", "raspberries"] if group == "berries" else [group]
+		return ["porcini", "chanterelles", "dried_mushrooms"] if group == "mushrooms" else [group]
 
 	func town_item_number(id: String) -> int:
 		for n in IDS:
@@ -37,6 +42,26 @@ class FakeItems:
 
 	func _season_of(_at: Vector3) -> String:
 		return season
+
+	func crew_store_count(id: int, item: String) -> int:
+		return int(stores[id].get(item, 0)) if stores.has(id) else -1
+
+	func crew_store_take(id: int, item: String, count: int) -> int:
+		var n: int = mini(count, int(stores.get(id, {}).get(item, 0)))
+
+		if n > 0:
+			stores[id][item] = int(stores[id][item]) - n
+
+		return n
+
+	func crew_dry_put(id: int, item: String, count: int) -> int:
+		if not stores.has(id):
+			return 0
+
+		var n: int = clampi(count, 0, dry_room)
+		dry_room -= n
+		stores[id][item] = int(stores[id].get(item, 0)) + n
+		return n
 
 
 class FakeTown:
@@ -61,7 +86,7 @@ class FakeTown:
 		return Vector3(40.0, 0.0, 0.0)
 
 	func _larder_foods() -> Array:
-		return ["blueberries", "raspberries", "dried_berries", "potato"]
+		return ["porcini", "chanterelles", "dried_mushrooms", "potato"]
 
 	func _camp_has(_t: Dictionary, _id: String) -> int:
 		return 0
@@ -82,87 +107,115 @@ class FakeTown:
 		logs.append(text)
 
 
+const AT_RACK := Vector3(20.0, 0.0, 0.0)
+const AT_YARD := Vector3(40.0, 0.0, 0.0)
+
+
+# One whole trip from the yard: the plan at the yard, at the rack, back at the yard. -> the job as it left the yard.
+func trip(town: FakeTown, t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
+	npc["pos"] = AT_YARD
+	D.plan(town, t, rec, npc)
+	var job: Dictionary = (rec.get("dry", {}) as Dictionary).duplicate(true)
+	npc["pos"] = AT_RACK
+	D.plan(town, t, rec, npc)
+	npc["pos"] = AT_YARD
+	D.plan(town, t, rec, npc)
+	return job
+
+
 func _init() -> void:
+	check(DryingRack.need_of("porcini") == 4 and DryingRack.need_of("chanterelles") == 12, "drying.json: a porcini batch is 4, a chanterelle batch 12 (the numbers below)")
 	var town := FakeTown.new()
 	town.cfg = {"forage": {"meal_items": 4, "full_days": 10}, "reserve": {"days": 30, "min_days": 60}}
-	town.yard = {"blueberries": 30, "raspberries": 2, "potato": 300}
-	var t: Dictionary = {"id": "t1", "staff": ["a"], "works": ["warehouse"], "yard": {}, "drying_rack": {"state": "built", "spot": [20.0, 0.0]}}
+	town.yard = {"porcini": 10, "chanterelles": 30, "potato": 300}
+	town.items.stores = {RACK: {}}
+	var t: Dictionary = {"id": "t1", "staff": ["a"], "works": ["warehouse"], "yard": {}, "drying_rack": {"state": "built", "spot": [20.0, 0.0], "id": RACK}}
 	var rec: Dictionary = {"id": "g1", "name": "Kesska"}
-	var npc: Dictionary = {"pos": Vector3(40.0, 0.0, 0.0)}
+	var npc: Dictionary = {"pos": AT_YARD}
 
-	# 1. Off by default.
+	# 1. Off by default; on with no dries rows; away from the yard; no warehouse (no reserve) and nothing dried on the rack.
 	check(D.plan(town, t, rec, npc).is_empty() and not rec.has("dry"), "off by default: nothing")
-
-	# 2. On, summer, the reserve short (0 of 72,000 kcal), surplus 30,128 - 24,000: 4 sets of 3 berries, the first member first.
-	town.cfg["berry_dry"] = {"on": true, "keep": 40, "batch": 4, "time_x": 60.0, "look_h": 1.0}
-	check(D.plan(town, t, rec, npc).is_empty() and not rec.has("dry") and int(town.yard["blueberries"]) == 30, "no recipes listed: none (the default list is empty)")
+	town.cfg["berry_dry"] = {"on": true, "keep": 40, "carry": 24, "look_h": 1.0}
+	check(D.plan(town, t, rec, npc).is_empty() and not rec.has("dry") and int(town.yard["porcini"]) == 10, "no dries rows: none")
 	rec.erase("dry_look_s")
-	town.cfg["berry_dry"]["recipes"] = ["cook_dried_berries"]
+	town.cfg["berry_dry"]["dries"] = ["mushrooms"]
 	npc["pos"] = Vector3(0.0, 0.0, 0.0)
-	check(D.plan(town, t, rec, npc).is_empty() and int(town.yard["blueberries"]) == 30 and not rec.has("dry_look_s"), "away from the yard's goods piles: no take, no look used")
+	check(D.plan(town, t, rec, npc).is_empty() and not rec.has("dry_look_s"), "away from the yard's goods piles: no take, no look used")
 	t["works"] = []
-	npc["pos"] = Vector3(40.0, 0.0, 0.0)
-	check(D.plan(town, t, rec, npc).is_empty() and int(town.yard["blueberries"]) == 30, "no warehouse: no reserve, no drying")
+	npc["pos"] = AT_YARD
+	check(D.plan(town, t, rec, npc).is_empty() and int(town.yard["porcini"]) == 10, "no warehouse and nothing on the rack: no trip")
 	t["works"] = ["warehouse"]
 	rec.erase("dry_look_s")
+
+	# 2. Surplus 30,900 - 24,000 = 6,900 kcal. Porcini: 8 of 10 (whole batches of 4); chanterelles: 12 of the 16 he can still carry (a batch of 12).
 	var p: Dictionary = D.plan(town, t, rec, npc)
-	check(p.get("goal", Vector3.INF) == Vector3(20.0, 0.0, 0.0) and int(rec["dry"]["sets"]) == 4 and int(town.yard["blueberries"]) == 18 and int(town.yard["raspberries"]) == 2,
-		"12 blueberries taken, off to the rack (%s)" % str(rec.get("dry", {})))
-	npc["pos"] = Vector3(20.0, 0.0, 0.0)
-	check(D.plan(town, t, rec, npc).get("work", false) and float(rec["dry"]["until"]) == town.clock + 2400.0, "at the rack: 4 sets x 10 s x 60 = 2,400 s")
-	town.clock += 2400.0
+	check(p.get("goal", Vector3.INF) == AT_RACK and rec["dry"]["took"] == {"porcini": 8, "chanterelles": 12} and int(town.yard["porcini"]) == 2 and int(town.yard["chanterelles"]) == 18,
+		"8 porcini and 12 chanterelles taken, off to the rack (%s)" % str(rec.get("dry", {})))
+	npc["pos"] = AT_RACK
+	check(D.plan(town, t, rec, npc).get("work", false) and int(town.items.stores[RACK].get("porcini", 0)) == 8 and int(town.items.stores[RACK].get("chanterelles", 0)) == 12,
+		"at the rack: all 20 on its store to dry (%s)" % str(town.items.stores[RACK]))
+	check(str(town.logs).contains("put 20 fresh food on the drying rack"), "logged")
+	check(D.plan(town, t, rec, npc).get("goal", Vector3.INF) == AT_YARD, "then back to the yard")
+	npc["pos"] = AT_YARD
 	D.plan(town, t, rec, npc)
-	check(str(rec["dry"]["state"]) == "home" and D.plan(town, t, rec, npc).get("goal", Vector3.INF) == Vector3(40.0, 0.0, 0.0), "done: back to the yard")
-	npc["pos"] = Vector3(40.0, 0.0, 0.0)
-	D.plan(town, t, rec, npc)
-	check(int(town.yard.get("dried_berries", 0)) == 4 and not rec.has("dry") and str(town.logs).contains("dried 4 dried_berries"), "4 dried berries on the yard, logged")
+	check(not rec.has("dry") and int(town.yard.get("dried_mushrooms", 0)) == 0, "at the yard: the job ends, nothing dried yet")
 
-	# 3. One look an hour; the next hour, another batch.
+	# 3. One look an hour. A day later the rack holds dried mushrooms: they come off, and the next batch goes on.
 	check(D.plan(town, t, rec, npc).is_empty(), "the same hour: no new look")
+	town.items.stores[RACK] = {"dried_mushrooms": 5}
 	town.clock += 3600.0
-	check(not D.plan(town, t, rec, npc).is_empty() and int(town.yard["blueberries"]) == 6, "an hour on: the next 12 berries")
+	var job: Dictionary = trip(town, t, rec, npc)
+	check(job.get("took", {}) == {"chanterelles": 12} and int(town.yard["porcini"]) == 2, "the next hour: 12 chanterelles (2 porcini are under a batch) (%s)" % str(job))
+	check(int(town.yard.get("dried_mushrooms", 0)) == 5 and int(town.items.stores[RACK].get("dried_mushrooms", 0)) == 0 and int(town.items.stores[RACK].get("chanterelles", 0)) == 12 and not rec.has("dry"),
+		"the 5 dried mushrooms off the rack and on the yard, the 12 chanterelles on the rack")
+	check(str(town.logs).contains("brought 5 dried food"), "logged")
 
-	# 4. The rack gone mid-job: he carries the fruit back (he is at the yard: it goes down at once). A job past job_most_s: the same.
+	# 4. A full rack: the food goes back to the yard.
+	town.items.dry_room = 0
+	town.yard["chanterelles"] = 12
+	town.clock += 3600.0
+	trip(town, t, rec, npc)
+	check(int(town.yard["chanterelles"]) == 12 and not rec.has("dry"), "the rack is full: the 12 chanterelles back on the yard")
+	town.items.dry_room = 100
+
+	# 5. The rack gone mid-job, and a job past job_most_s: the food back.
+	town.yard["chanterelles"] = 18
+	town.clock += 3600.0
+	D.plan(town, t, rec, npc)
+	check(int(town.yard["chanterelles"]) == 6, "a new job takes 12")
 	t["drying_rack"]["state"] = "site"
-	check(D.plan(town, t, rec, npc).get("work", false) and not rec.has("dry") and int(town.yard["blueberries"]) == 18 and int(town.yard["dried_berries"]) == 4, "the rack gone: the 12 berries back, no dried ones")
+	check(D.plan(town, t, rec, npc).get("work", false) and not rec.has("dry") and int(town.yard["chanterelles"]) == 18, "the rack gone: the 12 back (he is at the yard: at once)")
 	t["drying_rack"]["state"] = "built"
 	town.clock += 3600.0
 	D.plan(town, t, rec, npc)
-	npc["pos"] = Vector3(20.0, 0.0, 0.0)
+	npc["pos"] = Vector3(0.0, 0.0, 0.0)
 	town.clock += 14400.0
-	check(D.plan(town, t, rec, npc).get("goal", Vector3.INF) == Vector3(40.0, 0.0, 0.0) and str(rec["dry"]["state"]) == "home", "4 game hours on: the job given up, back to the yard")
-	npc["pos"] = Vector3(40.0, 0.0, 0.0)
+	check(D.plan(town, t, rec, npc).get("goal", Vector3.INF) == AT_YARD and str(rec["dry"]["state"]) == "home", "4 game hours on the way: the job given up, back to the yard")
+	npc["pos"] = AT_YARD
 	D.plan(town, t, rec, npc)
-	check(int(town.yard["blueberries"]) == 18 and int(town.yard["dried_berries"]) == 4, "the berries back, no dried ones")
-	# A batch already drying is not given up (left over a night): the dried fruit comes home.
-	town.clock += 3600.0
-	D.plan(town, t, rec, npc)
-	npc["pos"] = Vector3(20.0, 0.0, 0.0)
-	D.plan(town, t, rec, npc)
-	town.clock += 14400.0
-	D.plan(town, t, rec, npc)
-	npc["pos"] = Vector3(40.0, 0.0, 0.0)
-	D.plan(town, t, rec, npc)
-	check(int(town.yard["blueberries"]) == 6 and int(town.yard["dried_berries"]) == 8 and not rec.has("dry"), "a batch at the rack 4 hours on: 4 more dried berries home")
-	town.yard["blueberries"] = 18
+	check(int(town.yard["chanterelles"]) == 18 and int(town.items.stores[RACK].get("chanterelles", 0)) == 12, "the chanterelles back, the rack unchanged")
 
-	# 5. None in winter; none with the reserve at its target (no staff: target 0); none with no kcal surplus.
+	# 6. Winter: no fresh food taken, but dried food still comes off.
 	town.items.season = "winter"
 	town.clock += 3600.0
-	check(D.plan(town, t, rec, npc).is_empty(), "winter: no drying")
+	check(D.plan(town, t, rec, npc).is_empty(), "winter, nothing dried on the rack: no trip")
+	town.items.stores[RACK]["dried_mushrooms"] = 3
+	town.clock += 3600.0
+	job = trip(town, t, rec, npc)
+	check((job.get("took", {}) as Dictionary).is_empty() and int(town.yard["dried_mushrooms"]) == 8 and int(town.yard["chanterelles"]) == 18, "winter: a trip only to take the 3 dried off (%s)" % str(job))
 	town.items.season = "summer"
+
+	# 7. The reserve at its target (no staff: target 0); no kcal surplus; the dried item at its keep.
 	town.clock += 3600.0
 	t["staff"] = []
 	check(D.plan(town, t, rec, npc).is_empty(), "the reserve at its target: no drying")
 	t["staff"] = ["a", "b"]
 	town.clock += 3600.0
-	check(D.plan(town, t, rec, npc).is_empty() and int(town.yard["blueberries"]) == 18, "larder 30,000 + 80 + 2,080 under the keep 48,000: no drying")
-
-	# 6. The product at its keep: no drying.
+	check(D.plan(town, t, rec, npc).is_empty() and int(town.yard["chanterelles"]) == 18, "larder under the 48,000 kcal keep: no drying")
 	t["staff"] = ["a"]
-	town.yard["dried_berries"] = 40
+	town.yard["dried_mushrooms"] = 40
 	town.clock += 3600.0
-	check(D.plan(town, t, rec, npc).is_empty(), "40 dried berries on the yard: at the keep")
+	check(D.plan(town, t, rec, npc).is_empty(), "40 dried mushrooms on the yard: at the keep")
 
 	print("FAILURES: %d" % failures)
 	print("test_town_berry_dry: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
