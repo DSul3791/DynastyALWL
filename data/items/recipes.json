@@ -2444,7 +2444,7 @@
 			"known": true,
 			"station": "saw_mill"
 		},
-		"cook_berry_compote": {"number": 102, "name": "Berry compote", "category": "Food and drink", "needs": [["berries", 100], ["honey", 1], ["water", 1]], "gives": ["berry_compote", 2], "craft_s": 6.0, "station": "campfire_pot", "known": true},
+		"cook_berry_compote": {"number": 102, "name": "Berry compote", "category": "Food and drink", "needs": [["berries", 208], ["honey", 2], ["water", 1]], "gives": ["berry_compote", 4], "craft_s": 6.0, "station": "campfire_pot", "known": true},
 		"cook_nut_paste": {
 			"number": 103,
 			"name": "Nut paste",
@@ -2483,7 +2483,7 @@
 			],
 			"gives": [
 				"roast_roots",
-				2
+				4
 			],
 			"craft_s": 8.0,
 			"station": "clay_hearth",
@@ -2496,7 +2496,7 @@
 			"needs": [
 				[
 					"acorns",
-					3
+					80
 				],
 				[
 					"water",
@@ -2505,7 +2505,7 @@
 			],
 			"gives": [
 				"acorn_mash",
-				2
+				4
 			],
 			"craft_s": 8.0,
 			"station": "campfire_pot",
@@ -2518,22 +2518,22 @@
 			"needs": [
 				[
 					"apples",
-					3
+					5
 				],
 				[
 					"honey",
-					1
+					2
 				]
 			],
 			"gives": [
 				"baked_apples",
-				2
+				5
 			],
 			"craft_s": 8.0,
 			"station": "oven",
 			"known": true
 		},
-		"cook_mushroom_skewer": {"number": 107, "name": "Mushroom skewer", "category": "Food and drink", "needs": [["uncooked_mushroom_skewers", 2]], "gives": ["mushroom_skewer", 2], "craft_s": 8.0, "station": "campfire", "known": true},
+		"cook_mushroom_skewer": {"number": 107, "name": "Mushroom skewer", "category": "Food and drink", "needs": [["uncooked_mushroom_skewers", 1]], "gives": ["mushroom_skewer", 1], "craft_s": 8.0, "station": "campfire", "known": true},
 		"cook_herb_fish": {
 			"number": 108,
 			"name": "Herb fish",
@@ -2550,7 +2550,7 @@
 			],
 			"gives": [
 				"herb_fish",
-				1
+				2
 			],
 			"craft_s": 8.0,
 			"station": "campfire",
@@ -2576,13 +2576,13 @@
 			],
 			"gives": [
 				"garlic_meat",
-				1
+				2
 			],
 			"craft_s": 8.0,
 			"station": "campfire",
 			"known": true
 		},
-		"cook_chestnut_cakes": {"number": 110, "name": "Chestnut cakes", "category": "Food and drink", "needs": [["unbaked_chestnut_cakes", 3]], "gives": ["chestnut_cakes", 3], "craft_s": 10.0, "station": "clay_hearth", "known": true},
+		"cook_chestnut_cakes": {"number": 110, "name": "Chestnut cakes", "category": "Food and drink", "needs": [["unbaked_chestnut_cakes", 2]], "gives": ["chestnut_cakes", 2], "craft_s": 10.0, "station": "clay_hearth", "known": true},
 		"cook_fruit_leather": {
 			"number": 111,
 			"name": "Fruit leather",
@@ -2651,7 +2651,7 @@
 			],
 			"gives": [
 				"hunters_stew",
-				2
+				4
 			],
 			"craft_s": 12.0,
 			"station": "campfire_pot",
@@ -2664,20 +2664,20 @@
 			"needs": [
 				[
 					"nettles",
-					2
+					15
 				],
 				[
 					"burdock_roots",
-					1
+					8
 				],
 				[
 					"chanterelles",
-					1
+					8
 				]
 			],
 			"gives": [
 				"forager_stew",
-				2
+				4
 			],
 			"craft_s": 12.0,
 			"station": "campfire_pot",
@@ -2690,26 +2690,26 @@
 			"needs": [
 				[
 					"perch",
-					1
+					2
 				],
 				[
 					"watercress",
-					1
+					2
 				],
 				[
 					"wild_carrot_roots",
-					1
+					2
 				]
 			],
 			"gives": [
 				"fish_stew",
-				2
+				4
 			],
 			"craft_s": 12.0,
 			"station": "campfire_pot",
 			"known": true
 		},
-		"cook_trail_bread": {"number": 116, "name": "Trail bread", "category": "Food and drink", "needs": [["unbaked_trail_bread", 3]], "gives": ["trail_bread", 3], "craft_s": 12.0, "station": "clay_hearth", "known": true},
+		"cook_trail_bread": {"number": 116, "name": "Trail bread", "category": "Food and drink", "needs": [["unbaked_trail_bread", 2]], "gives": ["trail_bread", 2], "craft_s": 12.0, "station": "clay_hearth", "known": true},
 		"cook_hearty_pottage": {
 			"number": 117,
 			"name": "Hearty pottage",
@@ -2734,7 +2734,7 @@
 			],
 			"gives": [
 				"hearty_pottage",
-				3
+				7
 			],
 			"craft_s": 14.0,
 			"station": "campfire_pot",
@@ -3670,7 +3670,7 @@
 			]
 		},
 		"cook_flatbread": {"number": 174, "name": "Flatbread", "category": "Food and drink", "needs": [["unbaked_flatbread", 2]], "gives": ["flatbread", 2], "craft_s": 8.0, "station": "clay_hearth", "known": true},
-		"cook_honey_loaf": {"number": 175, "name": "Honey loaf", "category": "Food and drink", "needs": [["unbaked_honey_loaf", 2]], "gives": ["honey_loaf", 2], "craft_s": 12.0, "station": "oven", "known": true},
+		"cook_honey_loaf": {"number": 175, "name": "Honey loaf", "category": "Food and drink", "needs": [["unbaked_honey_loaf", 8]], "gives": ["honey_loaf", 8], "craft_s": 12.0, "station": "oven", "known": true},
 		"cook_roast_joint": {
 			"number": 176,
 			"name": "Rosemary joint",
@@ -3691,7 +3691,7 @@
 			],
 			"gives": [
 				"roast_joint",
-				2
+				6
 			],
 			"craft_s": 14.0,
 			"station": "oven",
@@ -4886,7 +4886,7 @@
 			"needs": [
 				[
 					"oats",
-					2300
+					8287
 				],
 				[
 					"water",
@@ -4895,7 +4895,7 @@
 			],
 			"gives": [
 				"oat_porridge",
-				2
+				4
 			],
 			"craft_s": 12.0,
 			"station": "campfire_pot",
@@ -4908,7 +4908,7 @@
 			"needs": [
 				[
 					"oats",
-					2300
+					7366
 				],
 				[
 					"water",
@@ -4916,12 +4916,12 @@
 				],
 				[
 					"berries",
-					25
+					80
 				]
 			],
 			"gives": [
 				"oat_porridge_berries",
-				3
+				4
 			],
 			"craft_s": 12.0,
 			"station": "campfire_pot",
@@ -4934,7 +4934,7 @@
 			"needs": [
 				[
 					"oats",
-					2300
+					3478
 				],
 				[
 					"water",
@@ -4942,11 +4942,11 @@
 				],
 				[
 					"berries",
-					25
+					38
 				],
 				[
 					"nuts",
-					12
+					18
 				]
 			],
 			"gives": [
@@ -4964,11 +4964,11 @@
 			"needs": [
 				[
 					"barley",
-					2200
+					5682
 				],
 				[
 					"wild_carrot_roots",
-					1
+					3
 				],
 				[
 					"water",
@@ -4977,7 +4977,7 @@
 			],
 			"gives": [
 				"barley_broth",
-				2
+				4
 			],
 			"craft_s": 12.0,
 			"station": "campfire_pot",
@@ -4991,11 +4991,11 @@
 			"needs": [
 				[
 					"peas",
-					2
+					9
 				],
 				[
 					"onion",
-					1
+					5
 				],
 				[
 					"water",
@@ -5004,7 +5004,7 @@
 			],
 			"gives": [
 				"pea_soup",
-				2
+				4
 			],
 			"craft_s": 12.0,
 			"station": "campfire_pot",
@@ -5026,7 +5026,7 @@
 			],
 			"gives": [
 				"turnip_mash",
-				2
+				4
 			],
 			"craft_s": 10.0,
 			"station": "campfire_pot",
@@ -5048,7 +5048,7 @@
 			],
 			"gives": [
 				"baked_potato",
-				2
+				9
 			],
 			"craft_s": 10.0,
 			"station": "clay_hearth",
@@ -5074,7 +5074,7 @@
 			],
 			"gives": [
 				"cabbage_stew",
-				2
+				4
 			],
 			"craft_s": 14.0,
 			"station": "campfire_pot",
@@ -5087,7 +5087,7 @@
 			"needs": [
 				[
 					"beet",
-					2
+					3
 				],
 				[
 					"thyme",
@@ -5131,11 +5131,11 @@
 			"needs": [
 				[
 					"seaweed",
-					2
+					12
 				],
 				[
 					"shellfish",
-					1
+					6
 				],
 				[
 					"water",
@@ -5144,7 +5144,7 @@
 			],
 			"gives": [
 				"seaweed_soup",
-				2
+				4
 			],
 			"craft_s": 10.0,
 			"station": "campfire_pot",
@@ -5157,11 +5157,11 @@
 			"needs": [
 				[
 					"shellfish",
-					3
+					11
 				],
 				[
 					"wild_garlic_leaves",
-					1
+					4
 				],
 				[
 					"water",
@@ -5170,7 +5170,7 @@
 			],
 			"gives": [
 				"mussel_stew",
-				2
+				4
 			],
 			"craft_s": 12.0,
 			"station": "campfire_pot",
@@ -5178,7 +5178,7 @@
 		},
 		"cook_crab_cakes": {"number": 259, "name": "Crab cakes", "category": "Food and drink", "needs": [["uncooked_crab_cakes", 2]], "gives": ["crab_cakes", 2], "craft_s": 10.0, "station": "griddle", "known": true},
 		"cook_egg_nettle_fry": {"number": 260, "name": "Egg and nettle fry", "category": "Food and drink", "needs": [["egg", 2], ["nettles", 1], ["animal_fat", 1]], "gives": ["egg_nettle_fry", 2], "craft_s": 8.0, "station": "griddle", "known": true},
-		"cook_herb_omelette": {"number": 261, "name": "Herb omelette", "category": "Food and drink", "needs": [["egg", 3], ["thyme", 1]], "gives": ["herb_omelette", 2], "craft_s": 8.0, "station": "griddle", "known": true},
+		"cook_herb_omelette": {"number": 261, "name": "Herb omelette", "category": "Food and drink", "needs": [["egg", 5], ["thyme", 1]], "gives": ["herb_omelette", 2], "craft_s": 8.0, "station": "griddle", "known": true},
 		"cook_seal_stew": {
 			"number": 262,
 			"name": "Seal stew",
@@ -5199,14 +5199,14 @@
 			],
 			"gives": [
 				"seal_stew",
-				2
+				4
 			],
 			"craft_s": 14.0,
 			"station": "campfire_pot",
 			"known": true
 		},
-		"cook_venison_pie": {"number": 263, "name": "Venison pie", "category": "Food and drink", "needs": [["unbaked_venison_pie", 2]], "gives": ["venison_pie", 2], "craft_s": 14.0, "station": "oven", "known": true},
-		"cook_fish_pie": {"number": 264, "name": "Fish pie", "category": "Food and drink", "needs": [["unbaked_fish_pie", 2]], "gives": ["fish_pie", 2], "craft_s": 14.0, "station": "oven", "known": true},
+		"cook_venison_pie": {"number": 263, "name": "Venison pie", "category": "Food and drink", "needs": [["unbaked_venison_pie", 8]], "gives": ["venison_pie", 8], "craft_s": 14.0, "station": "oven", "known": true},
+		"cook_fish_pie": {"number": 264, "name": "Fish pie", "category": "Food and drink", "needs": [["unbaked_fish_pie", 5]], "gives": ["fish_pie", 5], "craft_s": 14.0, "station": "oven", "known": true},
 		"cook_juniper_trout": {
 			"number": 265,
 			"name": "Juniper trout",
@@ -5223,7 +5223,7 @@
 			],
 			"gives": [
 				"juniper_trout",
-				1
+				2
 			],
 			"craft_s": 10.0,
 			"station": "campfire",
@@ -5338,16 +5338,16 @@
 			"needs": [
 				[
 					"prickly_pears",
-					1
+					3
 				],
 				[
 					"onion",
-					1
+					3
 				]
 			],
 			"gives": [
 				"cactus_fry",
-				1
+				2
 			],
 			"craft_s": 8.0,
 			"station": "griddle",
@@ -5505,13 +5505,13 @@
 			"station": "drying_rack",
 			"known": true
 		},
-		"cook_apple_sauce": {"number": 283, "name": "Apple sauce", "category": "Food and drink", "needs": [["apple_cooking", 3], ["honey", 1]], "gives": ["apple_sauce", 2], "craft_s": 10.0, "station": "campfire_pot", "known": true},
-		"cook_apple_pie": {"number": 284, "name": "Apple pie", "category": "Food and drink", "needs": [["unbaked_apple_pie", 2]], "gives": ["apple_pie", 2], "craft_s": 14.0, "station": "oven", "known": true},
+		"cook_apple_sauce": {"number": 283, "name": "Apple sauce", "category": "Food and drink", "needs": [["apple_cooking", 3], ["honey", 1]], "gives": ["apple_sauce", 4], "craft_s": 10.0, "station": "campfire_pot", "known": true},
+		"cook_apple_pie": {"number": 284, "name": "Apple pie", "category": "Food and drink", "needs": [["unbaked_apple_pie", 8]], "gives": ["apple_pie", 8], "craft_s": 14.0, "station": "oven", "known": true},
 		"cook_blueberry_jam": {"number": 813, "name": "Blueberry jam", "category": "Food and drink", "needs": [["blueberry_pulp", 4], ["honey", 1]], "gives": ["blueberry_jam", 2], "craft_s": 12.0, "station": "campfire_pot", "known": true},
-		"cook_blueberry_compote": {"number": 814, "name": "Blueberry compote", "category": "Food and drink", "needs": [["blueberry_pulp", 3], ["honey", 1]], "gives": ["blueberry_compote", 2], "craft_s": 6.0, "station": "campfire_pot", "known": true},
+		"cook_blueberry_compote": {"number": 814, "name": "Blueberry compote", "category": "Food and drink", "needs": [["blueberry_pulp", 9], ["honey", 3]], "gives": ["blueberry_compote", 4], "craft_s": 6.0, "station": "campfire_pot", "known": true},
 		"cook_berry_jam": {"number": 857, "name": "Berry jam", "category": "Food and drink", "needs": [["berries", 150], ["honey", 1]], "gives": ["berry_jam", 2], "craft_s": 12.0, "station": "campfire_pot", "known": true},
-		"cook_berry_pie": {"number": 858, "name": "Berry pie", "category": "Food and drink", "needs": [["berries", 100], ["flour", 1], ["animal_fat", 1]], "gives": ["berry_pie", 2], "craft_s": 14.0, "station": "oven", "known": true},
-		"cook_berry_tart": {"number": 859, "name": "Berry tart", "category": "Food and drink", "needs": [["berries", 60], ["flour", 1], ["animal_fat", 1]], "gives": ["berry_tart", 3], "craft_s": 12.0, "station": "oven", "known": true},
+		"cook_berry_pie": {"number": 858, "name": "Berry pie", "category": "Food and drink", "needs": [["berries", 100], ["flour", 1], ["animal_fat", 1]], "gives": ["berry_pie", 7], "craft_s": 14.0, "station": "oven", "known": true},
+		"cook_berry_tart": {"number": 859, "name": "Berry tart", "category": "Food and drink", "needs": [["berries", 60], ["flour", 1], ["animal_fat", 1]], "gives": ["berry_tart", 7], "craft_s": 12.0, "station": "oven", "known": true},
 		"cook_plum_jam": {"number": 285, "name": "Plum jam", "category": "Food and drink", "needs": [["plums", 3], ["honey", 1]], "gives": ["plum_jam", 2], "craft_s": 12.0, "station": "campfire_pot", "known": true},
 		"cook_stewed_pears": {
 			"number": 286,
@@ -5520,16 +5520,16 @@
 			"needs": [
 				[
 					"pear_autumn",
-					2
+					4
 				],
 				[
 					"honey",
-					1
+					2
 				]
 			],
 			"gives": [
 				"stewed_pears",
-				2
+				4
 			],
 			"craft_s": 10.0,
 			"station": "campfire_pot",
@@ -6196,7 +6196,7 @@
 			],
 			"gives": [
 				"boiled_egg",
-				2
+				1
 			],
 			"craft_s": 8.0,
 			"known": true,
@@ -6218,7 +6218,7 @@
 			],
 			"gives": [
 				"boiled_egg",
-				2
+				1
 			],
 			"craft_s": 8.0,
 			"known": true,
@@ -6363,14 +6363,14 @@
 			"station": "griddle"
 		},
 		"roast_wild_apples": {"number": 755, "name": "Roasted wild apples", "category": "Food and drink", "needs": [["wild_apples", 3]], "gives": ["wild_apples_roasted", 2], "craft_s": 10.0, "known": true, "station": "griddle"},
-		"roast_apple_early": {"number": 756, "name": "Roasted early apples", "category": "Food and drink", "needs": [["apple_early", 3]], "gives": ["wild_apples_roasted", 3], "craft_s": 10.0, "known": true, "station": "griddle"},
+		"roast_apple_early": {"number": 756, "name": "Roasted early apples", "category": "Food and drink", "needs": [["apple_early", 3]], "gives": ["wild_apples_roasted", 2], "craft_s": 10.0, "known": true, "station": "griddle"},
 		"roast_apple_summer": {"number": 757, "name": "Roasted summer apples", "category": "Food and drink", "needs": [["apple_summer", 3]], "gives": ["wild_apples_roasted", 3], "craft_s": 10.0, "known": true, "station": "griddle"},
 		"roast_apple_autumn": {"number": 758, "name": "Roasted autumn apples", "category": "Food and drink", "needs": [["apple_autumn", 3]], "gives": ["wild_apples_roasted", 3], "craft_s": 10.0, "known": true, "station": "griddle"},
 		"roast_apple_keeping": {"number": 759, "name": "Roasted keeping apples", "category": "Food and drink", "needs": [["apple_keeping", 3]], "gives": ["wild_apples_roasted", 3], "craft_s": 10.0, "known": true, "station": "griddle"},
-		"roast_apple_cooking": {"number": 760, "name": "Roasted cooking apples", "category": "Food and drink", "needs": [["apple_cooking", 3]], "gives": ["wild_apples_roasted", 3], "craft_s": 10.0, "known": true, "station": "griddle"},
+		"roast_apple_cooking": {"number": 760, "name": "Roasted cooking apples", "category": "Food and drink", "needs": [["apple_cooking", 3]], "gives": ["wild_apples_roasted", 4], "craft_s": 10.0, "known": true, "station": "griddle"},
 		"roast_pear_summer": {"number": 761, "name": "Roasted summer pears", "category": "Food and drink", "needs": [["pear_summer", 3]], "gives": ["wild_pears_roasted", 3], "craft_s": 10.0, "known": true, "station": "griddle"},
-		"roast_pear_autumn": {"number": 762, "name": "Roasted autumn pears", "category": "Food and drink", "needs": [["pear_autumn", 3]], "gives": ["wild_pears_roasted", 3], "craft_s": 10.0, "known": true, "station": "griddle"},
-		"roast_pear_winter": {"number": 763, "name": "Roasted winter pears", "category": "Food and drink", "needs": [["pear_winter", 3]], "gives": ["wild_pears_roasted", 3], "craft_s": 10.0, "known": true, "station": "griddle"},
+		"roast_pear_autumn": {"number": 762, "name": "Roasted autumn pears", "category": "Food and drink", "needs": [["pear_autumn", 3]], "gives": ["wild_pears_roasted", 4], "craft_s": 10.0, "known": true, "station": "griddle"},
+		"roast_pear_winter": {"number": 763, "name": "Roasted winter pears", "category": "Food and drink", "needs": [["pear_winter", 3]], "gives": ["wild_pears_roasted", 4], "craft_s": 10.0, "known": true, "station": "griddle"},
 		"log_seat_kit": {
 			"number": 319,
 			"name": "Seat",
@@ -8508,37 +8508,37 @@
 			"known": true,
 			"station": "brick_forge", "station_level": 3
 		},
-		"prep_mushroom_skewer": {"number": 430, "name": "Uncooked mushroom skewers", "category": "Food and drink", "needs": [["mushrooms", 3], ["wild_garlic_leaves", 1]], "gives": ["uncooked_mushroom_skewers", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
-		"cook_mushroom_skewer_grill": {"number": 431, "name": "Mushroom skewer (grill)", "category": "Food and drink", "needs": [["uncooked_mushroom_skewers", 4]], "gives": ["mushroom_skewer", 4], "craft_s": 8.0, "station": "grill", "known": true},
-		"prep_chestnut_cakes": {"number": 432, "name": "Unbaked chestnut cakes", "category": "Food and drink", "needs": [["chestnuts", 3], ["honey", 1], ["linseed", 100]], "gives": ["unbaked_chestnut_cakes", 3], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
-		"cook_chestnut_cakes_griddle": {"number": 433, "name": "Chestnut cakes (griddle)", "category": "Food and drink", "needs": [["unbaked_chestnut_cakes", 3]], "gives": ["chestnut_cakes", 3], "craft_s": 10.0, "station": "griddle", "known": true},
-		"cook_hunters_stew_cooking_pot": {"number": 434, "name": "Hunter's stew (cooking pot)", "category": "Food and drink", "needs": [["raw_meat", 3], ["wild_carrot_roots", 3], ["wild_garlic_leaves", 3]], "gives": ["hunters_stew", 6], "craft_s": 24.0, "station": "cooking_pot", "known": true},
-		"cook_forager_stew_cooking_pot": {"number": 435, "name": "Forager's stew (cooking pot)", "category": "Food and drink", "needs": [["nettles", 6], ["burdock_roots", 3], ["chanterelles", 3]], "gives": ["forager_stew", 6], "craft_s": 24.0, "station": "cooking_pot", "known": true},
-		"cook_fish_stew_cooking_pot": {"number": 436, "name": "Fish stew (cooking pot)", "category": "Food and drink", "needs": [["perch", 3], ["watercress", 3], ["wild_carrot_roots", 3]], "gives": ["fish_stew", 6], "craft_s": 24.0, "station": "cooking_pot", "known": true},
-		"prep_trail_bread": {"number": 437, "name": "Unbaked trail bread", "category": "Food and drink", "needs": [["linseed", 200], ["hazelnuts", 2], ["animal_fat", 1]], "gives": ["unbaked_trail_bread", 3], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
-		"cook_hearty_pottage_cooking_pot": {"number": 438, "name": "Hearty pottage (cooking pot)", "category": "Food and drink", "needs": [["flour", 3], ["wild_carrot_roots", 3], ["herbs", 3], ["animal_fat", 3]], "gives": ["hearty_pottage", 9], "craft_s": 28.0, "station": "cooking_pot", "known": true},
+		"prep_mushroom_skewer": {"number": 430, "name": "Uncooked mushroom skewers", "category": "Food and drink", "needs": [["mushrooms", 9], ["wild_garlic_leaves", 3]], "gives": ["uncooked_mushroom_skewers", 1], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
+		"cook_mushroom_skewer_grill": {"number": 431, "name": "Mushroom skewer (grill)", "category": "Food and drink", "needs": [["uncooked_mushroom_skewers", 2]], "gives": ["mushroom_skewer", 2], "craft_s": 8.0, "station": "grill", "known": true},
+		"prep_chestnut_cakes": {"number": 432, "name": "Unbaked chestnut cakes", "category": "Food and drink", "needs": [["chestnuts", 3], ["honey", 1], ["linseed", 100]], "gives": ["unbaked_chestnut_cakes", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
+		"cook_chestnut_cakes_griddle": {"number": 433, "name": "Chestnut cakes (griddle)", "category": "Food and drink", "needs": [["unbaked_chestnut_cakes", 2]], "gives": ["chestnut_cakes", 2], "craft_s": 10.0, "station": "griddle", "known": true},
+		"cook_hunters_stew_cooking_pot": {"number": 434, "name": "Hunter's stew (cooking pot)", "category": "Food and drink", "needs": [["raw_meat", 3], ["wild_carrot_roots", 3], ["wild_garlic_leaves", 3]], "gives": ["hunters_stew", 12], "craft_s": 24.0, "station": "cooking_pot", "known": true},
+		"cook_forager_stew_cooking_pot": {"number": 435, "name": "Forager's stew (cooking pot)", "category": "Food and drink", "needs": [["nettles", 45], ["burdock_roots", 24], ["chanterelles", 24]], "gives": ["forager_stew", 12], "craft_s": 24.0, "station": "cooking_pot", "known": true},
+		"cook_fish_stew_cooking_pot": {"number": 436, "name": "Fish stew (cooking pot)", "category": "Food and drink", "needs": [["perch", 6], ["watercress", 6], ["wild_carrot_roots", 6]], "gives": ["fish_stew", 12], "craft_s": 24.0, "station": "cooking_pot", "known": true},
+		"prep_trail_bread": {"number": 437, "name": "Unbaked trail bread", "category": "Food and drink", "needs": [["linseed", 200], ["hazelnuts", 2], ["animal_fat", 1]], "gives": ["unbaked_trail_bread", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
+		"cook_hearty_pottage_cooking_pot": {"number": 438, "name": "Hearty pottage (cooking pot)", "category": "Food and drink", "needs": [["flour", 3], ["wild_carrot_roots", 3], ["herbs", 3], ["animal_fat", 3]], "gives": ["hearty_pottage", 21], "craft_s": 28.0, "station": "cooking_pot", "known": true},
 		"prep_flatbread": {"number": 439, "name": "Unbaked flatbread", "category": "Food and drink", "needs": [["flour", 1], ["water", 1]], "gives": ["unbaked_flatbread", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"cook_flatbread_griddle": {"number": 440, "name": "Flatbread (griddle)", "category": "Food and drink", "needs": [["unbaked_flatbread", 2]], "gives": ["flatbread", 2], "craft_s": 8.0, "station": "griddle", "known": true},
-		"prep_honey_loaf": {"number": 441, "name": "Unbaked honey loaf", "category": "Food and drink", "needs": [["flour", 2], ["honey", 1]], "gives": ["unbaked_honey_loaf", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
-		"cook_roast_joint_grill": {"number": 442, "name": "Rosemary joint (grill)", "category": "Food and drink", "needs": [["raw_meat", 2], ["rosemary", 1], ["wild_garlic_leaves", 1]], "gives": ["roast_joint", 2], "craft_s": 14.0, "station": "grill", "known": true},
+		"prep_honey_loaf": {"number": 441, "name": "Unbaked honey loaf", "category": "Food and drink", "needs": [["flour", 2], ["honey", 1]], "gives": ["unbaked_honey_loaf", 8], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
+		"cook_roast_joint_grill": {"number": 442, "name": "Rosemary joint (grill)", "category": "Food and drink", "needs": [["raw_meat", 2], ["rosemary", 1], ["wild_garlic_leaves", 1]], "gives": ["roast_joint", 6], "craft_s": 14.0, "station": "grill", "known": true},
 		"prep_rye_flatbread": {"number": 443, "name": "Unbaked rye flatbread", "category": "Food and drink", "needs": [["flour", 2], ["water", 1], ["sea_salt", 1]], "gives": ["unbaked_rye_flatbread", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"cook_rye_flatbread_griddle": {"number": 444, "name": "Rye flatbread (griddle)", "category": "Food and drink", "needs": [["unbaked_rye_flatbread", 2]], "gives": ["rye_flatbread", 2], "craft_s": 8.0, "station": "griddle", "known": true},
-		"cook_cabbage_stew_cooking_pot": {"number": 445, "name": "Cabbage stew (cooking pot)", "category": "Food and drink", "needs": [["cabbage", 3], ["raw_meat", 3], ["onion", 3]], "gives": ["cabbage_stew", 6], "craft_s": 28.0, "station": "cooking_pot", "known": true},
-		"cook_mussel_stew_cooking_pot": {"number": 446, "name": "Mussel stew (cooking pot)", "category": "Food and drink", "needs": [["shellfish", 9], ["wild_garlic_leaves", 3], ["water", 3]], "gives": ["mussel_stew", 6], "craft_s": 24.0, "station": "cooking_pot", "known": true},
+		"cook_cabbage_stew_cooking_pot": {"number": 445, "name": "Cabbage stew (cooking pot)", "category": "Food and drink", "needs": [["cabbage", 3], ["raw_meat", 3], ["onion", 3]], "gives": ["cabbage_stew", 12], "craft_s": 28.0, "station": "cooking_pot", "known": true},
+		"cook_mussel_stew_cooking_pot": {"number": 446, "name": "Mussel stew (cooking pot)", "category": "Food and drink", "needs": [["shellfish", 33], ["wild_garlic_leaves", 12], ["water", 3]], "gives": ["mussel_stew", 12], "craft_s": 24.0, "station": "cooking_pot", "known": true},
 		"prep_crab_cakes": {"number": 447, "name": "Uncooked crab cakes", "category": "Food and drink", "needs": [["crab_meat", 2], ["flour", 1]], "gives": ["uncooked_crab_cakes", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"cook_crab_cakes_griddle": {"number": 448, "name": "Crab cakes (griddle)", "category": "Food and drink", "needs": [["uncooked_crab_cakes", 2]], "gives": ["crab_cakes", 2], "craft_s": 10.0, "station": "griddle", "known": true, "retired": true, "note_retired": "Dave 3 Dec 2026 (R-FOOD-FIRE-OR-POT): fried food needs a pan, so cook_crab_cakes itself is at the Griddle now (dishes.json)"},
 		"cook_egg_nettle_fry_griddle": {"number": 449, "name": "Egg-nettle fry (griddle)", "category": "Food and drink", "needs": [["egg", 2], ["nettles", 1], ["animal_fat", 1]], "gives": ["egg_nettle_fry", 2], "craft_s": 8.0, "station": "griddle", "known": true, "retired": true, "note_retired": "Dave 3 Dec 2026 (R-FOOD-FIRE-OR-POT): fried food needs a pan, so cook_egg_nettle_fry itself is at the Griddle now (dishes.json)"},
 		"cook_herb_omelette_griddle": {"number": 450, "name": "Herb omelette (griddle)", "category": "Food and drink", "needs": [["egg", 3], ["thyme", 1]], "gives": ["herb_omelette", 2], "craft_s": 8.0, "station": "griddle", "known": true, "retired": true, "note_retired": "Dave 3 Dec 2026 (R-FOOD-FIRE-OR-POT): fried food needs a pan, so cook_herb_omelette itself is at the Griddle now (dishes.json)"},
-		"cook_seal_stew_cooking_pot": {"number": 451, "name": "Seal stew (cooking pot)", "category": "Food and drink", "needs": [["seal_meat", 3], ["turnip", 3], ["water", 3]], "gives": ["seal_stew", 6], "craft_s": 28.0, "station": "cooking_pot", "known": true},
-		"prep_venison_pie": {"number": 452, "name": "Unbaked venison pie", "category": "Food and drink", "needs": [["raw_meat", 1], ["flour", 1], ["animal_fat", 1]], "gives": ["unbaked_venison_pie", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
-		"prep_fish_pie": {"number": 453, "name": "Unbaked fish pie", "category": "Food and drink", "needs": [["trout", 1], ["flour", 1], ["onion", 1]], "gives": ["unbaked_fish_pie", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
+		"cook_seal_stew_cooking_pot": {"number": 451, "name": "Seal stew (cooking pot)", "category": "Food and drink", "needs": [["seal_meat", 3], ["turnip", 3], ["water", 3]], "gives": ["seal_stew", 12], "craft_s": 28.0, "station": "cooking_pot", "known": true},
+		"prep_venison_pie": {"number": 452, "name": "Unbaked venison pie", "category": "Food and drink", "needs": [["raw_meat", 1], ["flour", 1], ["animal_fat", 1]], "gives": ["unbaked_venison_pie", 8], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
+		"prep_fish_pie": {"number": 453, "name": "Unbaked fish pie", "category": "Food and drink", "needs": [["trout", 1], ["flour", 1], ["onion", 1]], "gives": ["unbaked_fish_pie", 5], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"prep_garlic_bread": {"number": 454, "name": "Unbaked garlic flatbread", "category": "Food and drink", "needs": [["flour", 2], ["wild_garlic_leaves", 1]], "gives": ["unbaked_garlic_flatbread", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"cook_garlic_bread_griddle": {"number": 455, "name": "Garlic bread (griddle)", "category": "Food and drink", "needs": [["unbaked_garlic_flatbread", 2]], "gives": ["garlic_bread", 2], "craft_s": 8.0, "station": "griddle", "known": true},
 		"prep_oat_cakes": {"number": 456, "name": "Unbaked oatcakes", "category": "Food and drink", "needs": [["oats", 2900], ["animal_fat", 1]], "gives": ["unbaked_oatcakes", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"cook_oat_cakes_griddle": {"number": 457, "name": "Oat cakes (griddle)", "category": "Food and drink", "needs": [["unbaked_oatcakes", 2]], "gives": ["oat_cakes", 2], "craft_s": 8.0, "station": "griddle", "known": true},
 		"prep_banana_fritter": {"number": 458, "name": "Banana fritter batter", "category": "Food and drink", "needs": [["bananas", 2], ["flour", 1]], "gives": ["banana_fritter_batter", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"cook_banana_fritter_griddle": {"number": 459, "name": "Banana fritter (griddle)", "category": "Food and drink", "needs": [["banana_fritter_batter", 2]], "gives": ["banana_fritter", 2], "craft_s": 8.0, "station": "griddle", "known": true, "retired": true, "note_retired": "Dave 3 Dec 2026 (R-FOOD-FIRE-OR-POT): fried food needs a pan, so cook_banana_fritter itself is at the Griddle now (dishes.json)"},
-		"prep_apple_pie": {"number": 460, "name": "Unbaked apple pie", "category": "Food and drink", "needs": [["apple_cooking", 2], ["flour", 1], ["animal_fat", 1]], "gives": ["unbaked_apple_pie", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
+		"prep_apple_pie": {"number": 460, "name": "Unbaked apple pie", "category": "Food and drink", "needs": [["apple_cooking", 2], ["flour", 1], ["animal_fat", 1]], "gives": ["unbaked_apple_pie", 8], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"prep_meat_skewer": {"number": 461, "name": "Uncooked meat skewers", "category": "Food and drink", "needs": [["raw_meat", 2], ["stick", 1], ["wild_garlic_leaves", 1]], "gives": ["uncooked_meat_skewers", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"cook_meat_skewer_grill": {"number": 462, "name": "Meat skewer (grill)", "category": "Food and drink", "needs": [["uncooked_meat_skewers", 4]], "gives": ["meat_skewer", 4], "craft_s": 8.0, "station": "grill", "known": true},
 		"prep_sausage": {"number": 463, "name": "Uncooked sausages", "category": "Food and drink", "needs": [["raw_meat", 2], ["gut", 1], ["sea_salt", 1]], "gives": ["uncooked_sausages", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
@@ -8552,8 +8552,8 @@
 		"cook_meatballs_griddle": {"number": 471, "name": "Meatballs (griddle)", "category": "Food and drink", "needs": [["uncooked_meatballs", 3]], "gives": ["meatballs", 3], "craft_s": 12.0, "station": "griddle", "known": true},
 		"smoked_meat": {"number": 472, "name": "Smoked meat", "category": "Food and drink", "needs": [["raw_meat", 2], ["sea_salt", 1]], "gives": ["smoked_meat", 1], "craft_s": 14.0, "station": "smoker", "known": true},
 		"dried_mushrooms_porcini": {"number": 473, "name": "Dried mushrooms (porcini)", "category": "Food and drink", "needs": [["porcini", 3]], "gives": ["dried_mushrooms", 1], "craft_s": 10.0, "station": "drying_rack", "known": true},
-		"dried_mushrooms_chanterelles": {"number": 474, "name": "Dried mushrooms (chanterelles)", "category": "Food and drink", "needs": [["chanterelles", 3]], "gives": ["dried_mushrooms", 1], "craft_s": 10.0, "station": "drying_rack", "known": true},
-		"dried_mushrooms_morels": {"number": 475, "name": "Dried mushrooms (morels)", "category": "Food and drink", "needs": [["morels", 3]], "gives": ["dried_mushrooms", 1], "craft_s": 10.0, "station": "drying_rack", "known": true},
+		"dried_mushrooms_chanterelles": {"number": 474, "name": "Dried mushrooms (chanterelles)", "category": "Food and drink", "needs": [["chanterelles", 12]], "gives": ["dried_mushrooms", 1], "craft_s": 10.0, "station": "drying_rack", "known": true},
+		"dried_mushrooms_morels": {"number": 475, "name": "Dried mushrooms (morels)", "category": "Food and drink", "needs": [["morels", 15]], "gives": ["dried_mushrooms", 1], "craft_s": 10.0, "station": "drying_rack", "known": true},
 		"dried_mushrooms_puffball": {"number": 476, "name": "Dried mushrooms (puffball)", "category": "Food and drink", "needs": [["puffball", 3]], "gives": ["dried_mushrooms", 1], "craft_s": 10.0, "station": "drying_rack", "known": true},
 		"prep_mushroom_skewer_dried": {"number": 477, "name": "Uncooked mushroom skewers (dried)", "category": "Food and drink", "needs": [["dried_mushrooms", 2], ["wild_garlic_leaves", 1], ["water", 1]], "gives": ["uncooked_mushroom_skewers", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"iron_shortsword": {"number": 500, "name": "Iron - Shortsword", "category": "Weapons", "needs": [["iron_ingot", 1], ["leather", 1]], "gives": ["iron_shortsword", 1], "craft_s": 16.0, "known": true, "station": "brick_forge", "station_level": 2},
@@ -8717,16 +8717,16 @@
 		"iron_window_frame": {"number": 838, "name": "Iron window frame", "category": "Materials", "needs": [["iron_ingot", 3]], "gives": ["iron_window_frame", 1], "craft_s": 30.0, "known": true, "station": "brick_forge", "note": "Dave 18 Dec 2026 (QA #181 greenhouses, thread \"Add glass windows and glass roofs\"): \"they would require iron frames be made\". At any smithy, as the other iron work; cost is Claude's pick."},
 		"metal_window": {"number": 839, "name": "Metal window", "category": "Materials", "needs": [["iron_window_frame", 1], ["glass_pane", 4]], "gives": ["metal_window", 1], "craft_s": 10.0, "known": true, "note": "Dave 18 Dec 2026 (QA #181 greenhouses, thread \"Add glass windows and glass roofs\"): \"put the metal window frame together with glass panes to create metal window\". By hand; 4 panes is Claude's pick."},
 		"beeswax_candle": {"number": 840, "name": "Beeswax - Candle", "category": "Containers and furniture", "needs": [["beeswax", 1], ["plant_fibre", 1]], "gives": ["candle", 3], "craft_s": 8.0, "known": true, "note": "QA #147 (Dave yes 19 Dec 2026): the same Candle as the tallow recipe (277), from hive wax."},
-		"cook_spring_greens": {"number": 846, "name": "Spring greens", "category": "Food and drink", "needs": [["dandelion_leaves", 2], ["sorrel_leaves", 2], ["wild_garlic_leaves", 1]], "gives": ["spring_greens", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
+		"cook_spring_greens": {"number": 846, "name": "Spring greens", "category": "Food and drink", "needs": [["dandelion_leaves", 20], ["sorrel_leaves", 20], ["wild_garlic_leaves", 10]], "gives": ["spring_greens", 1], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"cook_shore_greens": {"number": 847, "name": "Shore greens", "category": "Food and drink", "needs": [["samphire", 2], ["brinebells", 2], ["animal_fat", 1]], "gives": ["shore_greens", 2], "craft_s": 6.0, "station": "griddle", "known": true},
 		"cook_shore_greens_campfire_pot": {"number": 848, "name": "Shore greens (pot)", "category": "Food and drink", "needs": [["samphire", 2], ["brinebells", 2], ["animal_fat", 1]], "gives": ["shore_greens", 2], "craft_s": 6.0, "station": "campfire_pot", "known": true},
-		"cook_garden_stew": {"number": 849, "name": "Garden stew", "category": "Food and drink", "needs": [["carrot", 2], ["cabbage", 1], ["onion", 1], ["turnip", 1], ["water", 1]], "gives": ["garden_stew", 3], "craft_s": 12.0, "station": "campfire_pot", "known": true},
-		"prep_cheese_onion_bread": {"number": 850, "name": "Unbaked cheese loaf", "category": "Food and drink", "needs": [["flour", 2], ["cheese", 1], ["onion", 1], ["water", 1]], "gives": ["unbaked_cheese_onion_bread", 3], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
-		"cook_cheese_onion_bread": {"number": 851, "name": "Cheese and onion bread", "category": "Food and drink", "needs": [["unbaked_cheese_onion_bread", 3]], "gives": ["cheese_onion_bread", 3], "craft_s": 10.0, "station": "clay_hearth", "known": true},
-		"cook_hedgerow_cordial": {"number": 852, "name": "Hedgerow cordial", "category": "Food and drink", "needs": [["rose_hips", 6], ["hawthorn_blossom", 2], ["honey", 1], ["water", 1]], "gives": ["hedgerow_cordial", 3], "craft_s": 8.0, "station": "campfire_pot", "known": true},
-		"prep_rose_honey_cake": {"number": 853, "name": "Unbaked rose honey cake", "category": "Food and drink", "needs": [["flour", 1], ["rose_petals", 3], ["honey", 1], ["egg", 2]], "gives": ["unbaked_rose_honey_cake", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
-		"cook_rose_honey_cake": {"number": 854, "name": "Rose honey cake", "category": "Food and drink", "needs": [["unbaked_rose_honey_cake", 2]], "gives": ["rose_honey_cake", 2], "craft_s": 14.0, "station": "oven", "known": true},
-		"cook_garden_salad": {"number": 855, "name": "Garden salad", "category": "Food and drink", "needs": [["lettuce", 3], ["carrot", 1], ["onion", 1]], "gives": ["garden_salad", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
+		"cook_garden_stew": {"number": 849, "name": "Garden stew", "category": "Food and drink", "needs": [["carrot", 5], ["cabbage", 3], ["onion", 3], ["turnip", 3], ["water", 1]], "gives": ["garden_stew", 4], "craft_s": 12.0, "station": "campfire_pot", "known": true},
+		"prep_cheese_onion_bread": {"number": 850, "name": "Unbaked cheese loaf", "category": "Food and drink", "needs": [["flour", 2], ["cheese", 1], ["onion", 1], ["water", 1]], "gives": ["unbaked_cheese_onion_bread", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
+		"cook_cheese_onion_bread": {"number": 851, "name": "Cheese and onion bread", "category": "Food and drink", "needs": [["unbaked_cheese_onion_bread", 2]], "gives": ["cheese_onion_bread", 2], "craft_s": 10.0, "station": "clay_hearth", "known": true},
+		"cook_hedgerow_cordial": {"number": 852, "name": "Hedgerow cordial", "category": "Food and drink", "needs": [["rose_hips", 17], ["hawthorn_blossom", 6], ["honey", 3], ["water", 1]], "gives": ["hedgerow_cordial", 4], "craft_s": 8.0, "station": "campfire_pot", "known": true},
+		"prep_rose_honey_cake": {"number": 853, "name": "Unbaked rose honey cake", "category": "Food and drink", "needs": [["flour", 1], ["rose_petals", 3], ["honey", 1], ["egg", 2]], "gives": ["unbaked_rose_honey_cake", 6], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
+		"cook_rose_honey_cake": {"number": 854, "name": "Rose honey cake", "category": "Food and drink", "needs": [["unbaked_rose_honey_cake", 6]], "gives": ["rose_honey_cake", 6], "craft_s": 14.0, "station": "oven", "known": true},
+		"cook_garden_salad": {"number": 855, "name": "Garden salad", "category": "Food and drink", "needs": [["lettuce", 4], ["carrot", 1], ["onion", 1]], "gives": ["garden_salad", 1], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"cook_candied_angelica": {"number": 856, "name": "Candied angelica", "category": "Food and drink", "needs": [["angelica_stems", 4], ["honey", 1], ["water", 1]], "gives": ["candied_angelica", 2], "craft_s": 8.0, "station": "campfire_pot", "known": true}
 	}
 }

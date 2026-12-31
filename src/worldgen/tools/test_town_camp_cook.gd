@@ -47,7 +47,7 @@ class FakeItems:
 		coins += copper
 
 	@warning_ignore("unused_private_class_variable")
-	var _vitals_cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/vitals.json"))
+	var _vitals_cfg: Dictionary = preload("res://src/worldgen/tools/town_food_pin.gd").vitals()
 	var piles: Dictionary = {}   # id -> {by, number, count, pos}
 	var next_id: int = 100
 	const NUM := {"turnip": 1, "raw_meat": 3, "roast_meat": 5}
@@ -72,6 +72,9 @@ class FakeItems:
 
 		if got > 0:
 			piles[id]["count"] = int(piles[id]["count"]) - got
+
+			if int(piles[id]["count"]) <= 0:   # as server_items: an emptied pile is gone
+				piles.erase(id)
 
 		return [0, got]
 
@@ -145,6 +148,7 @@ class FakeTown:
 
 
 func _init() -> void:
+	preload("res://src/stream/town_food.gd")._vitals = preload("res://src/worldgen/tools/town_food_pin.gd").vitals()   # food plan N2: town logic runs on pinned food kcal (town_food_pin.gd)
 	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/town.json"))
 	var town := FakeTown.new()
 	town.cfg = cfg
@@ -202,6 +206,26 @@ func _init() -> void:
 	town.clock += 12.0 * 240.0 + 1.0
 	C.plan(town, t, cook, npc)
 	check(town.items.crew_pile_count(int(food.get("roast_meat", -1)), "tt") == 12 and not cook["cook"].has("until"), "the roast meat onto the camp's piles (%s)" % str(town.logs.back()))
+	# Food plan N2 (cooking.json cooks_need): one roast takes 8 radishes; a pile under 8 does not roast.
+	var radish: int = town.items.crew_pile_goods(-1, Vector3(103.0, 0.0, 1.0), 0, 7, "tt")
+	check(C.cooks_need("radish") == 8 and C.cooks_need("raw_meat") == 1 and C._raw(town, t, {"food": {"radish": radish}}).is_empty(), "7 radishes are short of one roast (cooks_need 8)")
+	town.items.crew_pile_goods(radish, Vector3.ZERO, 0, 1, "tt")
+	check(C._raw(town, t, {"food": {"radish": radish}}) == ["radish", radish], "8 radishes make one roast")
+	town.items.crew_pile_goods(radish, Vector3.ZERO, 0, 12, "tt")
+	var rcamp: Dictionary = {"food": {"radish": radish}}
+	npc["pos"] = Vector3(101.5, 0.0, 0.0)
+	C._roast(town, t, cook, npc, rcamp, "201", Vector2(100.0, 0.0))
+	check(int(cook["cook"].get("n", 0)) == 2 and town.items.crew_pile_count(radish, "tt") == 4, "20 radishes: 2 roasts take 16, 4 stay on the pile (n %s)" % str(cook["cook"].get("n")))
+	town.clock += 2.0 * 240.0 + 1.0
+	C._roast(town, t, cook, npc, rcamp, "201", Vector2(100.0, 0.0))
+	check(town.items.crew_pile_count(int(rcamp["food"].get("roast_roots", -1)), "tt") == 2 and C._raw(town, t, rcamp).is_empty(), "2 Roast roots onto the pile; 4 radishes do not roast")
+	# cooks_give: an unweighed cod roasts into 3 fish steaks.
+	var cod: int = town.items.crew_pile_goods(-1, Vector3(103.0, 0.0, 2.0), 0, 1, "tt")
+	var ccamp: Dictionary = {"food": {"cod": cod}}
+	C._roast(town, t, cook, npc, ccamp, "201", Vector2(100.0, 0.0))
+	town.clock += 240.0 + 1.0
+	C._roast(town, t, cook, npc, ccamp, "201", Vector2(100.0, 0.0))
+	check(C.cooks_give("cod") == 3 and town.items.crew_pile_count(int(ccamp["food"].get("roast_fish_large", -1)), "tt") == 3, "one cod roasts into 3 large fish steaks (cooks_give)")
 	town.clock = 100.0 * DAY + 23.0 * 3600.0
 	check(C.plan(town, t, cook, npc).get("sleep", false), "23:00: his bed at the camp")
 	town.clock = 101.0 * DAY + 0.5 * 3600.0

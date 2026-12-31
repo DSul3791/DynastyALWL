@@ -3,8 +3,8 @@
 
 Run from the repo root:  python3 tools/check_food_kcal.py [--strict] [--selftest]
 Lists:
-  FROM_NOTHING  a food recipe whose current output kcal (vitals.json) is over meal.kcal_mult x its inputs' current kcal
-                (x1.05 slack), or whose inputs have 0 kcal now (the fault plan 3.5 removes).
+  FROM_NOTHING  a food recipe whose output kcal in vitals.json is over meal.kcal_mult x its inputs' kcal by the plan
+                (x1.05 slack + 1 kcal for the 1 kcal floor), or whose inputs give 0 (the fault plan 3.5 removes).
   MEAL_IN_MEAL  a meal recipe with a meal as an input (125 % would compound; plan 3.5).
   NO_ROW        a food the game feeds now that has no nutrition row and no recipe.
   ZERO_KCAL     a food the game feeds now that comes to 0 kcal by the plan (its recipe inputs give nothing), except
@@ -13,14 +13,15 @@ Lists:
                 non-food ingredient "none" in nutrition.json by_id.
   NO_WEIGHT     a food with a nutrition row but no weights.json row (it uses default_kg).
   ROAST_SPREAD  a roast made from several raw foods whose planned kcal differ by more than 25 %.
-Every live recipe that gives a food is checked, not only the first. --strict (slice N2) exits 1 when MEAL_IN_MEAL, NO_ROW or
-NO_ROW_INPUT lines exist; FROM_NOTHING measures today's vitals.json numbers, which N2 replaces, so it stays a report line.
+Every live recipe that gives a food is checked, not only the first. A campfire roast takes cooking.json cooks_need raw
+items and gives cooks_give roasts (an unweighed fish's steaks). --strict exits 1 when MEAL_IN_MEAL, NO_ROW, NO_ROW_INPUT
+or FROM_NOTHING lines exist.
 """
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from gen_food_nutrition import Food, kcal_of  # noqa: E402
+from gen_food_nutrition import Food, kcal_of, load  # noqa: E402
 
 
 def selftest():
@@ -58,6 +59,8 @@ def selftest():
 	# Servings stay in the station range: a campfire_pot dish has 4 to 8.
 	sv = f.servings("berry_compote")
 	assert sv and 4 <= sv[0] <= 8, sv
+	# A fish steak is one 400 g portion of its leanest fish's kind: roast_fish_large (carp, cod, pike: lean) = 425 kcal.
+	assert abs(kcal_of(f.item("roast_fish_large")) - 0.4 * 10 * 85 * 1.25) < 0.01, f.item("roast_fish_large")
 	# The checks find an injected fault: a meal made from a meal, and a fed food with no row.
 	f2 = Food()
 	f2.dishes["test_meal_pie"] = {}
@@ -71,12 +74,17 @@ def selftest():
 	tags = {t for t, _, _ in run(f2)}
 	assert {"MEAL_IN_MEAL", "NO_ROW", "NO_ROW_INPUT", "ZERO_KCAL"} <= tags, tags
 	assert ("NO_ROW_INPUT", "test_group_member", "in group test_group") in run(f2)
+	real = run(Food())
+	assert not [x for x in real if x[0] == "FROM_NOTHING"], [x for x in real if x[0] == "FROM_NOTHING"][:3]
+	cook = load("data/items/cooking.json")
+	assert cook["cooks_need"]["radish"] >= 8 and cook["cooks_give"]["cod"] >= 2, "cooks_need / cooks_give written"
 	print("selftest ok")
 
 
 def run(f):
 	"""The check lines (tag, item, why) for one Food."""
 	out = []
+	cooking = load("data/items/cooking.json")
 	for item in f.foods():
 		n = f.item(item)
 		now = f.current_kcal(item)
@@ -84,10 +92,12 @@ def run(f):
 			if how == "also":
 				continue
 			if now > 0:
-				inputs_now = sum(f.current_kcal(x[0]) * float(x[1]) for x in r.get("needs", []))
-				out_now = now * float(r["gives"][1])
-				if inputs_now <= 0 or out_now > inputs_now * float(f.meal["kcal_mult"]) * 1.05:
-					out.append(("FROM_NOTHING", item, "%s: inputs %.0f kcal now, output %.0f" % (rid, inputs_now, out_now)))
+				need = int(cooking.get("cooks_need", {}).get(rid, 1)) if how == "roast" else 1
+				give = int(cooking.get("cooks_give", {}).get(rid, 1)) if how == "roast" else 1
+				inputs = sum(kcal_of(f.item(x[0])) * float(x[1]) * need for x in r.get("needs", []))
+				out_now = now * float(r["gives"][1]) * give
+				if inputs <= 0 or out_now > inputs * float(f.meal["kcal_mult"]) * 1.05 + 1.0:
+					out.append(("FROM_NOTHING", item, "%s: inputs %.0f kcal by the plan, output %.0f in vitals.json" % (rid, inputs, out_now)))
 			if f.is_meal(item, how, r):
 				meals = [x[0] for x in r.get("needs", []) if f.item(x[0]).get("how") == "meal"]
 				if meals:
@@ -120,7 +130,7 @@ def run(f):
 	for raw, roast in f.cooks_into.items():
 		by_roast.setdefault(roast, []).append(raw)
 	for roast, raws in sorted(by_roast.items()):
-		if len(raws) < 2:
+		if len(raws) < 2 or roast in f.nut.get("roast_portion_kg", {}):
 			continue
 		ks = [(kcal_of(f.item(x)) * float(f.meal["kcal_mult"]), x) for x in raws]
 		lo, hi = min(ks), max(ks)
@@ -140,7 +150,7 @@ def main(argv):
 	for tag, _, _ in out:
 		counts[tag] = counts.get(tag, 0) + 1
 	print("total: " + (", ".join("%s %d" % kv for kv in sorted(counts.items())) or "none"))
-	if "--strict" in argv and (counts.get("MEAL_IN_MEAL") or counts.get("NO_ROW") or counts.get("NO_ROW_INPUT")):
+	if "--strict" in argv and (counts.get("MEAL_IN_MEAL") or counts.get("NO_ROW") or counts.get("NO_ROW_INPUT") or counts.get("FROM_NOTHING")):
 		return 1
 	return 0
 

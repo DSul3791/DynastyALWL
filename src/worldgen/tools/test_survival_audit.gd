@@ -79,7 +79,7 @@ func _init() -> void:
 	items.action(1, Net.ACT_EAT, items.inventory_of(1).numbers.find(stew), 0, 0, Vector3.ZERO)
 	check(items.inventory_of(1).count_of(stew) == stews and said.has("You cannot eat another bite."), "a used allowance, 3 kcal burnt: the stew is refused")
 
-	v["over_kcal"] = 400.0   # 250 kcal of the allowance left in use after 150 kcal burnt
+	v["over_kcal"] = 700.0   # 550 kcal of the allowance in use after 150 kcal burnt (food plan N2: a stew is about 240 kcal, so the room left is 50)
 	v["over_fed"] = cap
 	v["fed"] = cap - 150.0
 	var nuts_had: int = items.inventory_of(1).count_of(nuts)

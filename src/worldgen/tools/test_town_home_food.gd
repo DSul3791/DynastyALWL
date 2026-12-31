@@ -30,7 +30,7 @@ class FakeTable:
 
 class FakeItems:
 	@warning_ignore("unused_private_class_variable")
-	var _vitals_cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/vitals.json"))
+	var _vitals_cfg: Dictionary = preload("res://src/worldgen/tools/town_food_pin.gd").vitals()
 	var table := FakeTable.new()
 	var stores: Dictionary = {}
 	@warning_ignore("unused_private_class_variable")
@@ -112,6 +112,7 @@ class FakeTown:
 
 
 func _init() -> void:
+	preload("res://src/stream/town_food.gd")._vitals = preload("res://src/worldgen/tools/town_food_pin.gd").vitals()   # food plan N2: town logic runs on pinned food kcal (town_food_pin.gd)
 	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/town.json"))
 	var town := FakeTown.new()
 	town.cfg = cfg
@@ -203,6 +204,11 @@ func _init() -> void:
 	check(H.eat_day(town, t, a) and H.pantry_kcal(town, t, "house_1", true) <= before - TownFood.day_kcal(town), "the daily meal charge takes a staff day off the pantry")
 	before = H.pantry_kcal(town, t, "house_1", true)
 	check(H.eat_child(town, t, "k1") and H.pantry_kcal(town, t, "house_1", true) <= before - TownFood.ration_kcal(town), "a child eats a ration off it")
+	# Food plan N2 (cooking.json cooks_need): 8 radishes make one Roast roots, so a radish counts as an eighth of it and 7 do not roast.
+	@warning_ignore("integer_division")
+	var radish_kcal: int = TownFood.kcal_of(town, "roast_roots") / 8
+	check(H.meal_kcal(town, "radish") == radish_kcal and H._raw(town, {"homes": {"h": {"pantry": {"radish": 7}}}}, "h") == "" and H._raw(town, {"homes": {"h": {"pantry": {"radish": 8}}}}, "h") == "radish",
+		"a radish counts as 1/8 of a Roast roots (%d kcal); 7 radishes are short of a roast, 8 roast" % radish_kcal)
 	t["homes"]["house_1"]["pantry"] = {"raw_meat": 20}
 	check(not H.eat_day(town, t, a) and int(t["homes"]["house_1"]["pantry"]["raw_meat"]) == 20, "raw food only: no meal off the pantry (the charge falls back), nothing taken")
 	t["house_1"]["state"] = "build"

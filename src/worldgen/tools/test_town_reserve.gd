@@ -32,7 +32,7 @@ class FakeTable:
 
 class FakeItems:
 	@warning_ignore("unused_private_class_variable")
-	var _vitals_cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/vitals.json"))
+	var _vitals_cfg: Dictionary = preload("res://src/worldgen/tools/town_food_pin.gd").vitals()
 	var table := FakeTable.new()
 	var stores: Dictionary = {}   # crate id -> {item: n}
 	var season: String = "summer"
@@ -91,6 +91,7 @@ class FakeTown:
 
 
 func _init() -> void:
+	preload("res://src/stream/town_food.gd")._vitals = preload("res://src/worldgen/tools/town_food_pin.gd").vitals()   # food plan N2: town logic runs on pinned food kcal (town_food_pin.gd)
 	var town := FakeTown.new()
 	town.cfg = {"forage": {"foods": ["blueberries"], "meal_items": 4, "full_days": 10}, "food": {"ration_kcal": 1200, "rations_day": 2},
 		"reserve": {"crates": 2, "min_days": 60, "days": 30, "buy_seasons": ["summer", "autumn"], "list_most": 5, "foods": ["blueberries", "potato", "smoked_meat"]}, "works": {"warehouse": {"crate_bp": 234}}}
