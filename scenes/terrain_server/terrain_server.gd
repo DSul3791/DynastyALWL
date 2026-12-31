@@ -64,6 +64,7 @@ const TribesScript := preload("res://src/stream/server_tribes.gd")
 const RuinsScript := preload("res://src/stream/server_ruins.gd")
 const AnimalsScript := preload("res://src/stream/server_animals.gd")
 const EditedGroundScript := preload("res://src/stream/edited_ground.gd")
+const NpcWalkWorld := preload("res://src/stream/npc_walk_world.gd")   # the solid world NPCs walk in (Dave 31 Dec 2026: walls, trees, logs, floors, stairs)
 const CoarseGroundScript := preload("res://src/stream/server_coarse_ground.gd")
 const FogGroundScript := preload("res://src/shared/fog_ground.gd")
 const TrailsScript := preload("res://src/stream/server_trails.gd")
@@ -887,6 +888,11 @@ func _ready() -> void:
 	edited_ground.ops = store.ops
 	edited_ground.surface = func(x, z): return generator.surface_height(x, z)
 	animals.ground_height = edited_ground.height   # the ground with every dig and fill (edited_ground.gd): animals walk on and drop to it
+	npcs.walk = NpcWalkWorld.new()   # NPCs stand on the dug ground, foundations, floors and stairs, and go round walls, trunks, log piles and heaps (npc_walk_world.gd)
+	npcs.walk.ground = func(x, z): return town_work.tunnel_floor(x, z, edited_ground.height(x, z)) if town_work != null else edited_ground.height(x, z)   # town miners walk on their tunnel's floor
+	npcs.walk.deep_water = npcs.blocked
+	npcs.walk.trunks = _arrow_trunks
+	npcs.walk.items = items
 	items.ground_now = edited_ground.height   # where carcasses, arrows, thrown things, litter and regrown plants come down (round 7)
 	animals.ground_edited = edited_ground.is_edited
 	animals.blocked = npcs.blocked
