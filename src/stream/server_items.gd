@@ -3388,7 +3388,7 @@ func gather(peer: int, species_name: String, kind: String, flora_key: String, fl
 
 	var plant_season: String = _plant_season(flora_key) if season_now.is_valid() or season_at.is_valid() else ""
 
-	if not entry.is_empty() and plant_season != "" and not GatherRules.in_season(entry, plant_season):
+	if not entry.is_empty() and plant_season != "" and not GatherRules.in_season(entry, plant_season) and not GatherRules.picks_all_year(entry, rows):
 		return false   # out of season: nothing to pick (the client shows no prompt either); refused quietly, no item and no tool wear
 	var natural: String = ""
 

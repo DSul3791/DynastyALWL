@@ -7,6 +7,8 @@ extends SceneTree
 #   godot --headless --path . --script res://src/worldgen/tools/test_grass_pick.gd
 
 const FloraView := preload("res://src/flora/flora_view.gd")
+const GatherRules := preload("res://src/shared/gather_rules.gd")
+const TreeBuilder := preload("res://src/flora/tree_builder.gd")
 
 var failures: int = 0
 
@@ -24,6 +26,17 @@ func _drawn(plan: Dictionary, species_id: int) -> int:
 	for draw_plan in plan["draws"]:
 		if int(draw_plan[0][0]) == species_id:
 			total += int(draw_plan[1])
+
+	return total
+
+
+# Vertices in a TreeBuilder.build_surfaces result (surface arrays, as to_mesh takes them).
+func _verts(surfaces: Array) -> int:
+	var total: int = 0
+
+	for surface in surfaces:
+		var arrays: Array = surface[0]
+		total += (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 
 	return total
 
@@ -129,6 +142,30 @@ func _init() -> void:
 
 	check(dots == 1, "a picked chamomile leaves no far dot, the other one has its dot (%d)" % dots)
 	view.free()
+
+	# Follow-up (coordinator 1 Jan 2027): a visible grass or reed with a plain yield picks all year. Out of season it gives plant fibre only;
+	# cotton grass tinder and stormreed stalks keep their season. A fern-shaped herb with no plain row keeps its season.
+	var yes := func(_a): return true
+
+	for grass in ["cotton_grass", "stormreed", "tussock_sedge", "cattail"]:
+		check(bool(GatherRules.check(rows[grass], "plant", drops, "winter", yes, yes)["ok"]), "%s picks in winter" % grass)
+		check(((drops["by_species"] as Dictionary).get(grass, []) as Array).any(func(r): return str(r[0]) == "plant_fibre"), "%s gives plant fibre (drops.json by_species)" % grass)
+
+	check(not bool(GatherRules.check(rows["hushfern"], "plant", drops, "winter", yes, yes)["ok"]), "a fern-shaped herb with no plain yield still keeps its season")
+
+	# A picked wild banana or prickly pear drops its fruit: both are built per season (flora.json "seasonal"), and the stripped model has fewer
+	# vertices (no bunch, no red fruit). Rosemary waits for a new look.
+	var materials: Dictionary = {}
+
+	for key in ["bark", "birch_bark", "smooth_bark", "chrome", "ember", "greens", "twig", "fungus", "berry", "fruit", "petal", "broad", "conifer", "palm", "grass", "oak", "willow", "rowan", "maple", "witness", "fern", "herb"]:
+		materials[key] = StandardMaterial3D.new()
+
+	var seasonal: Dictionary = FloraView.seasonal_names([], rows.values(), false)
+
+	for shrub in ["wild_banana", "prickly_pear"]:
+		var full: int = _verts(TreeBuilder.build_surfaces(rows[shrub], 2.0, 0, false, materials, "summer", false))
+		var bare: int = _verts(TreeBuilder.build_surfaces(rows[shrub], 2.0, 0, false, materials, "summer", true))
+		check(seasonal.has(shrub) and bare < full, "a picked %s is drawn without its fruit (%d -> %d vertices; seasonal %s)" % [shrub, full, bare, str(seasonal.has(shrub))])
 
 	print("test_grass_pick: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

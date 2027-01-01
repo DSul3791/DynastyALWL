@@ -357,6 +357,14 @@ func _init() -> void:
 	check(g.gather(1, "wolfsbane", "plant", "0,0,90", 90, Vector3(501.0, 70.0, 500.0)) and g.inventory_of(1).count_of(g.table.number_of("wolfsbane_roots")) >= 1, "with a shovel the roots come up")
 	check(g.inventory_of(1).wear[g.inventory_of(1).numbers.find(g.table.number_of("wooden_shovel"))] == 1, "picking roots wears the shovel one use")
 	check(g.gather(1, "comfrey", "plant", "0,0,91", 91, Vector3(501.0, 70.0, 500.0)), "comfrey still gives by hand")
+	# Visible grass always picks (Dave 1 Jan 2027, R-FARM-PICK-GONE): cotton grass in winter gives plant fibre, not its summer tinder or stuffing.
+	g.season_now = func(): return "winter"
+	var grass_fibre_before: int = g.inventory_of(1).count_of(g.table.number_of("plant_fibre"))
+	var grass_tinder_before: int = g.inventory_of(1).count_of(g.table.number_of("tinder")) + g.inventory_of(1).count_of(g.table.number_of("stuffing"))
+	check(g.gather(1, "cotton_grass", "plant", "0,0,92", 92, Vector3(501.0, 70.0, 500.0)) and g.inventory_of(1).count_of(g.table.number_of("plant_fibre")) > grass_fibre_before
+		and g.inventory_of(1).count_of(g.table.number_of("tinder")) + g.inventory_of(1).count_of(g.table.number_of("stuffing")) == grass_tinder_before, "cotton grass in winter gives plant fibre only")
+	check(not g.gather(1, "hushfern", "plant", "0,0,93", 93, Vector3(501.0, 70.0, 500.0)), "a herb out of season still gives nothing")
+	g.season_now = func(): return "summer"
 	check(not g.gather(1, "flax", "plant", "0,0,77", 77, Vector3(501.0, 70.0, 500.0)), "a picked plant is bare until it regrows")
 	clock[0] += ItemsScript.REGROW_GAME_S + 1.0
 	check(g.gather(1, "flax", "plant", "0,0,77", 77, Vector3(501.0, 70.0, 500.0)), "and bears again after 3 game days")

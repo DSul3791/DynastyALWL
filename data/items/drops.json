@@ -257,6 +257,10 @@
 			["straw", 1, 3]
 		],
 		"dune_grass": [["plant_fibre", 1, 3]],
+		"cotton_grass": [["plant_fibre", 1, 3]],
+		"stormreed": [["plant_fibre", 1, 3]],
+		"tussock_sedge": [["plant_fibre", 1, 3]],
+		"cattail": [["plant_fibre", 1, 3]],
 		"heather": [["thatch", 4, 4]],
 		"fallen_log": [["stick", 3, 6], ["firewood", 1, 2]],
 		"hollow_log": [["stick", 2, 4], ["firewood", 1, 3]],

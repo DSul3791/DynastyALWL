@@ -104,6 +104,13 @@ static func unripe(flora_row: Dictionary, season: String) -> bool:
 const ALWAYS_DRAWN_SHAPES := ["grass", "fern", "reed"]
 
 
+# A grass or reed (or other always-drawn plant) with a plain drops.json by_species yield (plant fibre) picks all year: Dave 1 Jan 2027, "I expect
+# to always be able to pick grass if its there and visible" and "they should all pick" (R-FARM-PICK-GONE). Out of its season it gives only the
+# plain rows (and seeds in their own season); its special yields (cotton grass tinder, stormreed stalks) keep their season.
+static func picks_all_year(flora_row: Dictionary, rows: Array) -> bool:
+	return not rows.is_empty() and str(flora_row.get("kind", "")) == "plant" and ALWAYS_DRAWN_SHAPES.has(str(flora_row.get("shape", "")))
+
+
 static func hidden_out_of_season(flora_row: Dictionary, season: String, berry_bush: bool) -> bool:
 	if str(flora_row.get("kind", "")) != "plant" or berry_bush or ALWAYS_DRAWN_SHAPES.has(str(flora_row.get("shape", ""))):
 		return false
@@ -122,7 +129,7 @@ static func check(flora_row: Dictionary, kind: String, drops: Dictionary, season
 		return {"ok": true, "reason": ""} if in_berry_season and not harvest_row(drops, name, season).is_empty() else {"ok": false, "reason": "not in season"}
 
 	if not rows.is_empty():
-		return {"ok": true, "reason": ""} if in_season(flora_row, season) else {"ok": false, "reason": "not in season"}
+		return {"ok": true, "reason": ""} if in_season(flora_row, season) or picks_all_year(flora_row, rows) else {"ok": false, "reason": "not in season"}
 
 	var yields: Array = flora_row.get("yields", [])
 	var seasons: Array = flora_row.get("season", [])
