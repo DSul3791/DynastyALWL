@@ -8048,19 +8048,32 @@ func _site_lines(site: Array, title: String = "") -> String:
 
 
 # Where a missing material is made, for the blueprint list's red lines (QA #201, DungeonMaster: "wooden pins? where are they, where do I look, how
-# do I build it?"): the station of the first recipe that gives it, "made at a wooden workbench" (_station_label), or "made by hand"; "" for a material no recipe makes
-# (gathered: logs, stones, clay). One recipe only: a material with several makers names the lowest numbered one not retired, the one a new player meets first.
+# do I build it?"): "made by hand" when any recipe that gives it needs no station (planks: recipe 159, not the sawmill), else the station of the
+# lowest numbered recipe, "made at a wooden workbench" (_station_label). "" for a material no recipe makes (logs, stones, clay) and for one the
+# player gathers off the ground though a recipe also gives it (GATHERED_TOO: sticks, also cut from blackthorn).
+const GATHERED_TOO := ["stick"]
+
+
 func made_where(item_id: String) -> String:
-	if recipes == null:
+	if recipes == null or GATHERED_TOO.has(item_id):
 		return ""
 
-	for number in recipes.makers_of(table.number_of(item_id)):
+	var first: Dictionary = {}
+
+	for number in recipes.makers_of(table.number_of(item_id)):   # recipe_table never loads retired rows
 		var r: Dictionary = recipes.recipe(int(number))
 
-		if not bool(r.get("retired", false)):
-			return " - made by hand" if str(r.get("station", "")) == "" else " - made at a %s" % _station_label(r)
+		if str(r.get("station", "")) == "":
+			return " - made by hand"
 
-	return ""
+		if first.is_empty():
+			first = r
+
+	if first.is_empty():
+		return ""
+
+	var label: String = _station_label(first)
+	return " - made at %s %s" % ["an" if "aeiou".contains(label.left(1).to_lower()) else "a", label]
 
 
 # A blueprint's name for its list: the piece it builds, "Wall - Crude (blueprint)".
