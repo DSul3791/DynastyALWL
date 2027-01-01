@@ -13,7 +13,7 @@ class FakeTable:
 	extends RefCounted
 
 	func entry(id: String) -> Dictionary:
-		return {"stone": {"value": 10, "sell_lot": 10}, "log": {"value": 25, "sell_lot": 10}, "copper_ore": {"value": 50, "sell_lot": 10}}.get(id, {})
+		return {"stone": {"value": 10, "sell_lot": 10}, "log": {"value": 25, "sell_lot": 10}, "copper_ore": {"value": 50, "sell_lot": 10}, "flint": {"value": 20, "sell_lot": 10}}.get(id, {})
 
 
 class FakeItems:
@@ -111,34 +111,53 @@ func _init() -> void:
 	check(Deposit.deal(town, "sm", 7) == town.closed and it.coins == 0, "closed on his day off: nothing taken")
 	town.closed = ""
 	var said: String = Deposit.deal(town, "sm", 7)
-	# 40 stone x 0.6 copper + 20 logs x 1.5 copper = 24 + 30 = 54.
-	check(it.coins == 54 and int(t["funds_copper"]) == 1100 - 54, "paid 0.6 of the value for what the town wants (%d copper; %s)" % [it.coins, said])
-	check(str(it.piles[1]["by"]) == "p1" and int(it.piles[1]["count"]) == 30, "stone past the want stays his, on the square")
-	var town_stone: int = 0
-
-	for id in it.piles:
-		if str(it.piles[id]["by"]) == "t1" and str(it.piles[id]["item"]) == "stone":
-			town_stone += int(it.piles[id]["count"])
-
-	check(town_stone == 40 and str(it.piles[2]["by"]) == "t1", "the taken goods are flagged the town's in place")
-	check(str(it.piles[3]["by"]) == "p2" and str(it.piles[4]["by"]) == "p1", "another player's drop and a drop outside the line are not taken")
-	check(said.contains("still yours"), "he says the rest is still his")
+	# Dave 1 Jan 2027: he buys everything the player dropped. 40 stone (the want: 100 less 60 in store) x 0.6 + 30 stone past it x 0.3
+	# + 20 logs x 1.5 = 24 + 9 + 30 = 63.
+	check(it.coins == 63 and int(t["funds_copper"]) == 1100 - 63, "he buys all his drops: the want at 0.6 of the value, the rest at 0.3 (%d copper; %s)" % [it.coins, said])
+	check(str(it.piles[1]["by"]) == "t1" and int(it.piles[1]["count"]) == 70 and str(it.piles[2]["by"]) == "t1", "all of it is flagged the town's in place")
+	check(str(it.piles[3]["by"]) == "p2" and str(it.piles[4]["by"]) == "p1", "another player's drop and a drop outside the line are not bought")
+	check(said.contains("70 stone") and said.contains("20 log") and said.contains("63 copper") and not said.contains("still yours"), "he says what he bought and what he paid (%s)" % said)
 	check(town._dirty and town.logs.size() == 1, "the deal is saved and logged")
-	# Again: the goods already taken count against the want, so nothing is paid twice.
+	# Again: nothing of his is left on the square, so nothing is paid twice.
 	var coins_was: int = it.coins
-	Deposit.deal(town, "sm", 7)
-	check(it.coins == coins_was and int(it.piles[1]["count"]) == 30, "a second ask takes no more stone: the taken goods still wait on the square")
-	# The till: funds over the spend floor (100).
+	var again: String = Deposit.deal(town, "sm", 7)
+	check(it.coins == coins_was and again.contains("Sell my goods in the drop-off"), "a second ask buys nothing and says the two steps (%s)" % again)
+	# The till: funds over the spend floor (100). 80 logs more are wanted: 6 x 1.5 = 9 copper; no wanted log goes at the surplus price; the rest stays his.
 	t["funds_copper"] = 110
 	it.piles[9] = {"item": "log", "count": 100, "by": "p1", "x": 0.5, "z": 0.5}
-	Deposit.deal(town, "sm", 7)
-	check(it.coins - coins_was <= 10 and int(t["funds_copper"]) >= 100, "only what the till pays (%d copper)" % (it.coins - coins_was))
-	# One stone pays under a copper: nothing is taken for nothing (review 29a1e803 #6).
+	var till_said: String = Deposit.deal(town, "sm", 7)
+	check(it.coins - coins_was <= 10 and int(t["funds_copper"]) >= 100 and int(it.piles[9]["count"]) == 94 and till_said.contains("cannot pay for the rest"),
+		"only what the till pays; the rest stays his in the square (%d copper; %s)" % [it.coins - coins_was, till_said])
+	# A till of 1 copper cannot pay for one log (1.5): he says the town has no coin, not that it is worth nothing.
+	t["funds_copper"] = 101
+	var poor: String = Deposit.deal(town, "sm", 7)
+	check(int(it.piles[9]["count"]) == 94 and poor.contains("no coin"), "a till under one good's price: nothing bought, \"no coin\" (%s)" % poor)
+	# A good the town does not stock still pays the lower price, never nothing; a good with no value is left.
 	t["funds_copper"] = 1100
+	it.piles.clear()
+	it.piles[30] = {"item": "flint", "count": 10, "by": "p1", "x": 0.0, "z": 0.0}
+	it.piles[31] = {"item": "pebble", "count": 5, "by": "p1", "x": 1.0, "z": 0.0}
+	var c1: int = it.coins
+	var odd: String = Deposit.deal(town, "sm", 7)
+	check(it.coins - c1 == 6 and str(it.piles[30]["by"]) == "t1" and str(it.piles[31]["by"]) == "p1" and odd.contains("worth nothing"),
+		"flint the town does not want: 10 x 0.6 = 6 copper; a good with no value stays his (%s)" % odd)
+	# One stone pays under a copper: nothing is taken for nothing (review 29a1e803 #6).
 	it.piles.clear()
 	it.piles[20] = {"item": "stone", "count": 1, "by": "p1", "x": 0.0, "z": 0.0}
 	var c0: int = it.coins
 	var one: String = Deposit.deal(town, "sm", 7)
 	check(str(it.piles[20]["by"]) == "p1" and it.coins == c0 and one.contains("less than a copper"), "a deal under one copper takes nothing (%s)" % one)
+	# Nothing bought on a shelf sells back at a profit: a shelf takes at least the value a lot (TradePrices.lot_to_pay); he pays at most 0.6 of it.
+	check(Deposit.each(town, "log", true) < 25.0 / 10.0 and Deposit.each(town, "log", false) < Deposit.each(town, "log", true), "both deposit prices are under the shelf price")
+	# The talk path: one choice on the Store Master's first page runs the deal (ServerDialogue effect "deposit").
+	var talk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/town_talk.json"))
+	var keeper: Dictionary = talk["roles"]["keeper"]["nodes"]
+	var sell_choice: Array = keeper["post"]["choices"].filter(func(c): return str(c.get("goto", "")) == "deposit")
+	check(sell_choice.size() == 1 and not sell_choice[0].has("if") and keeper["deposit"]["effects"][0].get("deposit", false) == true,
+		"the Store Master's first page has one \"Sell my goods in the drop-off\" choice that runs the deal")
+	check(keeper["post"]["choices"].size() <= 6, "his first page keeps room under the 9-choice limit for the board, yard and debt choices")
+	var dialogue_src: String = FileAccess.get_file_as_string("res://src/stream/server_dialogue.gd")
+	var server_src: String = FileAccess.get_file_as_string("res://scenes/terrain_server/terrain_server.gd")
+	check(dialogue_src.contains("e.has(\"deposit\")") and server_src.contains("dialogue.deposit = "), "the effect is handled and wired to deal()")
 	print("test_town_deposit: %d failure(s)" % failures)
 	quit(1 if failures > 0 else 0)
