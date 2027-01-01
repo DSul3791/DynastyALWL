@@ -179,6 +179,16 @@ var _blueprint_yaw: int = 0               # the turn (degrees) the ghost will be
 var snap_off: bool = false               # free placement (V, Dave 16 Dec 2026, R-BUILD-SNAP-TOGGLE): the ghost keeps the aimed spot and the exact turn; stays until V again
 var build_turn: int = 0                   # R's turn (degrees) on top of the way the player faces, for the piece picked or held (Dave 5 Dec 2026); back to 0 for another piece
 var _turn_asked_yaw: int = -1             # the ghost's turn when R was last pressed: the next ghost says when R could not turn it (-1: nothing asked)
+# The ghost keeps its world turn while it moves (QA #241, 1 Jan 2027: "expected blue print to move but not rotate"): the camera's turn when the
+# ghost first shows, then only R turns it (-1: take the camera's turn at the next ghost). A new piece or a hidden ghost starts again.
+var _ghost_facing: int = -1
+# The snap the ghost holds (PlacementRules.snap's answer [spot, yaw, on_base]) and what it was for ([kit, build_turn, lift_steps]): it stays
+# until the aim is SNAP_HOLD_M from that spot, so the ghost does not flicker between two neighbours (QA #241).
+var _snap_held: Array = []
+var _snap_held_for: Array = []
+const SNAP_HOLD_M := 0.75
+const SNAP_NEAR_M := 5.0   # the old ghost reach: inside it every snap is as before; beyond it (the 40 m blueprint reach) a snap counts only
+const SNAP_FAR_ANCHOR_M := 1.0   # within this of the aim, so a sweep of the view far off does not jump the ghost from piece to piece (QA #241)
 var _first_person: bool = true
 var _avatar_rig                          # the full body (ragdoll_body.gd) drawn in third person, or null
 var carrying_log: bool = false             # a large log on the shoulder (terrain_client sets it every frame): the right hand steadies it, so its tool is put away and comes back when the log is laid down (TEST-010)
@@ -800,6 +810,22 @@ func _snap_free() -> bool:
 
 
 # The degrees one press of R turns the piece `kit` places.
+# The snap the ghost shows (QA #241): a snap far off (past SNAP_NEAR_M from the eye) counts only within SNAP_FAR_ANCHOR_M of the aim, else the
+# piece stays free at the aim with its own turn; a snap held (same piece, turn and lift) stays while the aim is within SNAP_HOLD_M of it.
+func held_snap(snapped: Array, aim_at: Vector3, aim_m: float, yaw: int, asked: Array) -> Array:
+	var answer: Array = snapped
+
+	if bool(snapped[2]) and aim_m > SNAP_NEAR_M and (snapped[0] as Vector3).distance_to(aim_at) > SNAP_FAR_ANCHOR_M:
+		answer = [aim_at, yaw, false]
+
+	if not _snap_held.is_empty() and _snap_held_for == asked and (_snap_held[0] as Vector3).distance_to(aim_at) <= SNAP_HOLD_M and (not bool(answer[2]) or answer[0] != _snap_held[0]):
+		return _snap_held   # still on the anchor it snapped to: no flicker to a neighbour (or off it) until the aim clearly leaves
+
+	_snap_held = answer if bool(answer[2]) else []
+	_snap_held_for = asked
+	return answer
+
+
 func turn_step(kit: String) -> int:
 	var def: Dictionary = PlacementRules.structure_of_kit(_placement, kit)
 	var kind: String = str(def.get("piece_kind", ""))
@@ -2721,6 +2747,8 @@ func _update_blueprint() -> void:
 			_blueprint.visible = false
 
 		_blueprint_ok = false
+		_ghost_facing = -1
+		_snap_held = []
 		return
 
 	var kit: String = _placing_id()
@@ -2751,6 +2779,7 @@ func _update_blueprint() -> void:
 		if _blueprint_kit != "" and (group == "" or group != str(PlacementRules.structure_of_kit(_placement, _blueprint_kit).get("variant_group", ""))):
 			build_turn = 0   # R's turn belongs to the piece it was pressed for (the wheel's wall, doorway and window of one group keep it)
 			_turn_asked_yaw = -1
+			_ghost_facing = -1
 
 		_blueprint_kit = kit
 
@@ -2812,7 +2841,10 @@ func _update_blueprint() -> void:
 	_blueprint.rotation.z = 0.0   # only a mine shaft's ghost tilts
 	var attach: String = str(PlacementRules.structure_of_kit(_placement, kit).get("attach_to", ""))
 	var snap_rows: Array = _inv.placement_rows() if attach == "fire" else (_inv.surface_rows(PlacementRules.attach_states(_placement, kit)) if attach == "table" else _inv.foundation_rows())
-	var facing: int = posmod(int(round(rad_to_deg(_camera.global_rotation.y))), 360)
+	if _ghost_facing < 0:
+		_ghost_facing = posmod(int(round(rad_to_deg(_camera.global_rotation.y))), 360)
+
+	var facing: int = _ghost_facing
 
 	if _is_roof_panel(kit):   # from inside a room the panel is first offered over the room (Dave 5 Dec 2026); R turns it half round from there
 		facing = posmod(facing + PlacementRules.roof_panel_room_turn(_placement, PlacementRules.structure_of_kit(_placement, kit), hit["position"], facing, clampi(lift_steps, 0, 1), snap_rows), 360)
@@ -2825,7 +2857,7 @@ func _update_blueprint() -> void:
 		var floor_hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(drop)
 		aim_at = aim_at if floor_hit.is_empty() else (floor_hit["position"] as Vector3)
 
-	var on_grid: Array = PlacementRules.snap(_placement, kit, aim_at, posmod(facing + build_turn, 360), snap_rows, clampi(lift_steps, 0, 1), _snap_free())
+	var on_grid: Array = held_snap(PlacementRules.snap(_placement, kit, aim_at, posmod(facing + build_turn, 360), snap_rows, clampi(lift_steps, 0, 1), _snap_free()), aim_at, from.distance_to(aim_at), posmod(facing + build_turn, 360), [kit, build_turn, lift_steps])
 	_blueprint_at = on_grid[0]
 	_blueprint_yaw = int(on_grid[1])
 
@@ -2837,7 +2869,7 @@ func _update_blueprint() -> void:
 	if bool(PlacementRules.structure_of_kit(_placement, kit).get("foundation", false)) and not bool(on_grid[2]):
 		_blueprint_at.y += float(lift_steps) * PlacementRules.LIFT_STEP_M
 	_blueprint.global_position = _blueprint_at
-	_blueprint.rotation.y = deg_to_rad(float(_blueprint_yaw)) if PlacementRules.structure_of_kit(_placement, kit).get("piece", false) or PlacementRules.structure_of_kit(_placement, kit).get("floor_grid", false) or PlacementRules.in_frame(PlacementRules.structure_of_kit(_placement, kit)) else _camera.global_rotation.y + deg_to_rad(float(build_turn))   # Window shutters (not a piece) take the window's turn too
+	_blueprint.rotation.y = deg_to_rad(float(_blueprint_yaw)) if PlacementRules.structure_of_kit(_placement, kit).get("piece", false) or PlacementRules.structure_of_kit(_placement, kit).get("floor_grid", false) or PlacementRules.in_frame(PlacementRules.structure_of_kit(_placement, kit)) else deg_to_rad(float(facing + build_turn))   # Window shutters (not a piece) take the window's turn too
 	var on_base: bool = bool(on_grid[2])
 	_ghost_on_base = on_base
 	blueprint_state = PlacementRules.blocked(_placement, kit, _blueprint_at, _inv.placement_rows(), float(_blueprint_yaw))   # every fire and structure, at the turn it goes down at, as the server checks them
@@ -4512,7 +4544,7 @@ func _caption() -> String:
 		if wheel_note != "":
 			text += "   (%s)" % wheel_note
 
-		return text + "   (left click: set down a blue blueprint, then hit it with a hammer to add the materials; right click: the list; %s)" % _snap_hint()   # placing never takes materials (Dave 18 Nov 2026)
+		return text + "   (left click: set down a blue blueprint, then hit it with a hammer to add the materials; R: turn it; right click: the list; %s)" % _snap_hint()   # placing never takes materials (Dave 18 Nov 2026)
 
 	if _hammer_tier() > 0 and blueprints.mode == "repair":
 		var look: String = _repair_look()
