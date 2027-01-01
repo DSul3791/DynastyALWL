@@ -46,7 +46,7 @@ const AUTUMN: Array[Color] = [
 const FOLIAGE_SHADER := """
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_disabled;
-uniform sampler2D leaves : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D leaves : source_color, filter_linear_mipmap_anisotropic, repeat_disable;   // anisotropic: a card seen edge-on stays sharp with mipmaps (W5 round 2 pictures: blurred)
 uniform float sway = 0.012;
 // Sway by wind (FloraView.set_wind): until its first call the old two sines.
 uniform bool wind_on = false;
@@ -124,7 +124,9 @@ void fragment() {
 	vec4 t = texture(leaves, UV);
 	if (mip_keep > 0.0) {
 		vec2 texels = UV * vec2(textureSize(leaves, 0));
-		float level = 0.5 * log2(max(max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels))), 1.0));
+		float d_max = max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels)));
+		float d_min = min(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels)));
+		float level = 0.5 * log2(max(max(d_min, d_max / 16.0), 1.0));   // the level a 4x anisotropic read takes (Godot default level): the short slope, or the long one over 4
 		t.a *= 1.0 + level * mip_keep;
 	}
 	// Light every card the same from both sides, using the crown's soft normals. The relief takes screen slopes, so it comes before the discard.
