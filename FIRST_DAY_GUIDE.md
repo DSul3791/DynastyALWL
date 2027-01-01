@@ -7,7 +7,7 @@ What a new player does, in order, with what it costs after the pacing pass. Ever
 | 1 | Drink fresh water | nothing | - | "Drink fresh water from a river or lake: stand at its edge and press E." |
 | 2 | Pick sticks, stones and plant fibre | about 12 fibre from nettles or grass, 8 sticks | gathering | "Press E to pick things up." |
 | 3 | Twist twine | 3 fibre each (2 s) | 2 s | "Press I, pick Twine..." |
-| 4 | Make a Stone axe | 1 stone, 1 stick, 2 twine | 10 s | goal: make an axe |
+| 4 | Make a Stone axe | 2 stones, 1 stick, 2 twine | 10 s | goal: make an axe |
 | 5 | Fell a tree; about 2 s after it lands it breaks into logs, sticks, leaves and bark (3 Nov) | by species while `felling.size_scaled` is off: about birch 5, pine 8, beech 9, oak 12 blows | - | goal: fell a tree |
 | 6 | Make and place a Campfire | 6 sticks, 16 stones | 8 s | goal: light a fire |
 | 7 | Put wood in with F, light it with E and plant fibre; raw meat in the store (F) cooks (3 Nov) | 1 fibre | - | goal: light a fire, then eat something wild |

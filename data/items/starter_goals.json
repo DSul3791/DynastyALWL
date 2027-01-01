@@ -112,7 +112,7 @@
 		{
 			"id": "hammer",
 			"title": "Make a Stone - Hammer",
-			"hint": "Make a Stone - Hammer from a stone, a stick and a twine. You build and repair with it, and it breaks stones, copper ore, tin ore and coal from boulders (iron needs a bronze or better pick).",
+			"hint": "Make a Stone - Hammer from 2 stones, a stick and a twine. You build and repair with it, and it breaks stones, copper ore, tin ore and coal from boulders (iron needs a bronze or better pick).",
 			"after": [
 				"axe"
 			],
