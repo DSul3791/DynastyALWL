@@ -368,7 +368,7 @@ Flag counts: fantasy 38, retired item rows 56, `future` item rows 137, unconfirm
 
 | Name | What | Where | How made | Stage | Evidence / flags |
 |---|---|---|---|---|---|
-| Felled trunk and stump | A tree cut by the axe: stump and falling trunk | src/client/inventory_view.gd _make_felled (line 894) | built in code (_make_felled): tapered bark cylinders plus pale cut faces with a darker core, branch stubs and root swell; trunk tilts over 1.5 s | 2 | redrawn from bare drums in this pass; compiled, not seen in game |
+| Felled trunk and stump | A tree cut by the axe: stump and falling trunk | src/client/inventory_view.gd _make_felled (line 894) | built in code (_make_felled): tapered bark cylinders plus one plain cut-wood face (assets/trees/log_end.png, as the lying logs), branch stubs and root swell; trunk tilts over 1.5 s | 2 | redrawn from bare drums in this pass; compiled, not seen in game |
 
 ### boulders (1)
 
