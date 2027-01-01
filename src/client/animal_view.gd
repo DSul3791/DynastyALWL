@@ -24,6 +24,7 @@ const AnimalContact := preload("res://src/shared/animal_contact.gd")   # how nea
 const AnimalGait := preload("res://src/client/animal_gait.gd")   # which leg clip and how fast, smoothed (Dave 21 Nov 2026: no running without moving the feet)
 const BanditLook := preload("res://src/client/bandit_look.gd")   # camp bandits (species 52) are drawn as the human ragdoll (docs/design/BANDIT_CAMPS.md)
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
+const AnimLod := preload("res://src/client/anim_lod.gd")   # clips and skeletons stepped less often far off or behind the camera (CLIENT_LOOPS_1JAN.md item 1)
 const LIE := 19        # lying down to rest: a companion at heel, or a wild grazer bedded down (protocol 148)
 const TETHERED := 22   # a horse tethered at a bandit camp: its saddle is shown (server_bandits.gd)
 const GRAZE := 0
@@ -695,6 +696,7 @@ func _die(b: Dictionary) -> bool:
 # The node that now holds the body (the tipping pivot, or the body itself).
 func _fall(b: Dictionary) -> Node3D:
 	var node: Node3D = b["node"]
+	AnimLod.release(node, node.get_meta("player") if node.has_meta("player") else null)   # its death clip and its carcass step every frame, as before
 
 	if node.has_meta("head_look"):
 		(node.get_meta("head_look") as SkeletonModifier3D).active = false      # a dead head watches nobody
@@ -1448,6 +1450,9 @@ func _process_body(delta: float) -> void:
 	var drawn_at: float = now_s - MotionBuffer.clock_delay(_clock)
 	var present: float = now_s - float(_clock["late"])   # where the newest rows say it is now: every animal on the ground is drawn there (protocol 168), a committed charge too (AHEAD_STATES)
 	var me: Vector3 = player_at.call() if player_at.is_valid() else Vector3.INF
+	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	var eye: Vector3 = cam.global_position if cam != null else me   # where the bodies are seen from (AnimLod.animal_every)
+	var look: Vector3 = -cam.global_basis.z if cam != null else Vector3.ZERO
 	_frame += 1
 
 	if int(clock_ms.call()) - _report_ms >= REPORT_MS:
@@ -1525,8 +1530,10 @@ func _process_body(delta: float) -> void:
 
 				for bird in birds:
 					_animate_model(bird, b, state, model_speed, clock_step, bird == birds[0])      # the flock's gait (footsteps) counts once, not once a bird
+					_lod_step(bird, int(id), eye, look, clock_step)
 			else:
 				_animate_model(node, b, state, model_speed, clock_step)
+				_lod_step(node, int(id), eye, look, clock_step)
 			_emit_steps(b, node, state, model_speed)
 			continue
 
@@ -1550,6 +1557,30 @@ func _process_body(delta: float) -> void:
 			_animate_gulls(rig, state == 15)
 
 		_emit_steps(b, node, state, spd)
+
+
+# A model body's clip and skeleton stepped by its distance (AnimLod): every frame within 15 m, every 2nd to 40 m, every 4th beyond, every 8th
+# behind the camera; a skipped frame is owed to the next step, so the clip keeps its time. 30 bodies each stepped their clip and their
+# skeleton (head look, bone fixes) every frame, at any distance (CLIENT_LOOPS_1JAN.md item 1). Drawing only: position and facing are set above every frame.
+func _lod_step(node: Node3D, key: int, eye: Vector3, look: Vector3, delta: float) -> void:
+	if not node.has_meta("player"):
+		return
+
+	var player: AnimationPlayer = node.get_meta("player")
+
+	if not node.has_meta("lod_owed"):
+		player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		node.set_meta("lod_owed", 0.0)
+
+	var owed: float = float(node.get_meta("lod_owed")) + delta
+
+	if not AnimLod.due(_frame, key, AnimLod.animal_every(eye, look, node.global_position if node.is_inside_tree() else node.position)):
+		node.set_meta("lod_owed", owed)
+		return
+
+	node.set_meta("lod_owed", 0.0)
+	player.advance(owed)
+	AnimLod.skel_step(node, owed)
 
 
 # Realistic animal models (Dave 6 Nov 2026: aim for photorealism; design/realistic_animals_plan.md): a species listed in

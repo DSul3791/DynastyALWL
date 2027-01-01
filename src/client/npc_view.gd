@@ -25,6 +25,7 @@ const HISS_GAP_S := 9.0                   # at most one squaring-up hiss per gob
 const SEAT_TOP_M := 0.45                 # the chair's seat top above its feet (building_look.gd chair: slats at 0.43, 0.045 thick)
 const SEAT_HIPS_ABOVE_M := 0.07          # the hips joint over the seat top, as the player sits (terrain_client.gd, #517)
 const SEAT_LIFT_MAX_M := 0.6             # never move the body more than this to meet the seat
+const AnimLod := preload("res://src/client/anim_lod.gd")
 const MotionBuffer := preload("res://src/client/motion_buffer.gd")   # goblins are drawn between sent points, as the animals are (Dave 20 Nov 2026: "keep their motions fluid and smooth")
 const GeneratedBodyScript := preload("res://src/client/character/generated_body.gd")
 const BodyGenerator := preload("res://src/client/character/body_generator.gd")
@@ -496,6 +497,7 @@ func _process_body(delta: float) -> void:
 
 		if every > 0 and (frame + int(id.hash() & 3)) % every == 0:
 			player.advance(float(body["owed"]))
+			AnimLod.skel_step(ragdoll, float(body["owed"]))   # its skeleton modifiers (proportions, breath, legs, grip) step with the clip, not every frame (CLIENT_LOOPS_1JAN.md item 5)
 			body["owed"] = 0.0
 		elif every == 0:
 			body["owed"] = 0.0
