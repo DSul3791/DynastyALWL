@@ -21,6 +21,9 @@ const CharacterStore := preload("res://src/client/character/character_store.gd")
 const HISTORY_PATH := "res://data/update_history.json"   # tools/make_history_page.py: every build's new features, fixes and ideas
 
 const SHOW_ADMIN := true
+const JoinAddress := preload("res://src/client/join_address.gd")
+const SAVED_NOTE := "The server saves your character when you leave."
+const LOGOUT_SEND_S := 0.3
 const BUTTON_W := 300.0
 
 var root: Control
@@ -254,11 +257,27 @@ func _build_main() -> void:
 	ask.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ask.add_theme_font_size_override("font_size", 22)
 	quit.add_child(ask)
-	_button(quit, "Yes, leave", func():
+	var saved: Label = Label.new()
+	saved.text = SAVED_NOTE   # QA #221 asked for a save button: the server already saves on leave (server_items note_logout), so the page says so
+	saved.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	quit.add_child(saved)
+
+	if JoinAddress.client_only():   # the testers' game: the server list is its main menu (a Play that hosts its own server starts the game again instead)
+		_button(quit, "Leave to the server list", leave_to_servers)
+
+	_button(quit, "Quit the game", func():
 		_c._say_logout()
 		_c.quitting = true
 		_c.get_tree().quit())
 	_button(quit, "No, stay", func(): show_page("main"))
+
+
+# QA #221 (DungeonMaster: "maybe a 'exit to main menu' button?"): leave this server for the server list without closing the game. The logout goes
+# first, so the server saves the character where it stands ("deliberate"), then the line closes as Back to servers does.
+func leave_to_servers() -> void:
+	_c._say_logout()
+	await _c.get_tree().create_timer(LOGOUT_SEND_S, true).timeout   # let the reliable logout leave before the line closes
+	_c._back_to_servers()
 
 
 func _build_controls() -> void:
