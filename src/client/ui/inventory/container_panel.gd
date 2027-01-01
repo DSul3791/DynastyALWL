@@ -281,7 +281,7 @@ func open_autoload() -> void:
 	var def: Dictionary = view._structure_by_state(int(view._world.get(view.chest_id, {}).get("state", -1)))
 	fire_takes("")   # loads cooking.json once
 	var fuel: Dictionary = view._cooking_cfg.get("fuel", {}) if is_fire() else {}
-	var rows: Array = view.autoload_choices(func(number: int) -> bool: return fuel.has(view.table.id_of(number)) if is_fire() else StoreRules.takes(def, number, view.table))
+	var rows: Array = view.autoload_choices(func(number: int) -> bool: return (fuel.has(view.table.id_of(number)) and fire_takes(view.table.id_of(number))) if is_fire() else StoreRules.takes(def, number, view.table))   # a Fireplace's hearth: no logs
 	var menu: PopupMenu = PopupMenu.new()
 	menu.theme = view._panel.theme if view._panel != null else null
 	menu.add_theme_font_size_override("font_size", view._px(view.BODY_PX - 4))
@@ -577,4 +577,4 @@ func fire_takes(item_id: String) -> bool:
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/cooking.json"))
 		view._cooking_cfg = parsed if typeof(parsed) == TYPE_DICTIONARY else {"raw_sick": {}}
 
-	return StoreRules.fire_takes(item_id, view._cooking_cfg)
+	return StoreRules.fire_takes(item_id, view._cooking_cfg, bool(view._world.get(view.chest_id, {}).get("hearth", false)))   # a Fireplace's hearth fire takes no logs (Dave 1 Jan 2027)

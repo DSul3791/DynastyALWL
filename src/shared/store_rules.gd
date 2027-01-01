@@ -20,9 +20,16 @@ static func cookable(item_id: String, cooking: Dictionary) -> bool:
 	return false
 
 
-# Wood a fire burns (cooking.json fuel) or food it cooks: all a fire's store takes.
-static func fire_takes(item_id: String, cooking: Dictionary) -> bool:
-	return item_id != "" and (cooking.get("fuel", {}).has(item_id) or cookable(item_id, cooking))
+# Wood a fire burns (cooking.json fuel) or food it cooks: all a fire's store takes. A Fireplace's hearth fire (`hearth`) takes only the wood in
+# cooking.json hearth_fuel (Dave 1 Jan 2027: "it cant take logs. it can only take kindling, sticks and firewood"), and the same food.
+static func fire_takes(item_id: String, cooking: Dictionary, hearth: bool = false) -> bool:
+	if item_id == "":
+		return false
+
+	if cooking.get("fuel", {}).has(item_id):
+		return not hearth or (cooking.get("hearth_fuel", []) as Array).has(item_id)
+
+	return cookable(item_id, cooking)
 
 
 const CarryRules := preload("res://src/shared/carry_rules.gd")
