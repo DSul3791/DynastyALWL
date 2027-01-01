@@ -131,16 +131,17 @@ def save(card, name, size):
 
 
 def broad(pool, size, seed):
-    # Same layout as make_tree_textures.broad, with fewer, bigger leaves: the photo leaves are whole blades, not the painter's slivers.
+    # Same layout as make_tree_textures.broad. Leaf size and tone spread as the painter's card (W5 picture review, 1 Jan 2027: leaves 0.14-0.2 of
+    # the card read as big round blotches on the beech; the painter's are about 0.1-0.14, with dark and light leaves side by side).
     rng = random.Random(seed)
     card = new_card(size)
     w, h = size[0] * SS, size[1] * SS
-    for n in range(340):
-        r = rng.random() ** 0.55 * 0.42
+    for n in range(620):
+        r = rng.random() ** 0.55 * 0.43
         a = rng.uniform(0, math.tau)
         cx, cy = w * (0.5 + r * math.cos(a)), h * (0.5 + r * math.sin(a))
         name, sp = rng.choice(pool)
-        stamp(card, sp, SETS[name], cx, cy, w * rng.uniform(0.14, 0.2), rng.uniform(0, math.tau), rng.uniform(120, 235) * (1.0 - 0.3 * r))
+        stamp(card, sp, SETS[name], cx, cy, w * rng.uniform(0.1, 0.14), rng.uniform(0, math.tau), rng.uniform(100, 250) * (1.0 - 0.25 * r))
     save(card, "leaf_broad", size)
 
 

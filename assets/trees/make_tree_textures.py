@@ -221,6 +221,8 @@ def rowan(name, size, seed):
 
 def birch_bark(name, size, seed):
     # Paper birch (owner's photos, 2026-10-18; redrawn W5, coordinator 1 Jan 2027: real proportions, soft peel edges, no hard black shapes).
+    # W5 picture review (1 Jan 2027, w5_7c31b94e): the first redraw lost the white-and-black read at tree distance, so the scars and lenticels are
+    # near black again (soft edged, not stencils), with twice as many scars and bolder lenticels.
     # Tiles both ways. Sizes are in real units: one tile is about 0.5 m round a 30 cm trunk and 2 m up it (tree_builder.gd: u 0..2 round, v = height / 2),
     # so a pixel is about 1 mm across and 2 mm up at 512x1024. Chalk white with faint cream and grey mottling; thin lens-shaped lenticels
     # 2-8 cm long; a few curled peel strips, warm underneath with a soft lit lip and a soft shadow; soft grey-brown scar patches with rough,
@@ -258,30 +260,30 @@ def birch_bark(name, size, seed):
     # Scar patches under old branches: wide on top, tapering down, rough edged, then blurred soft.
     scar = layer()
     d = ImageDraw.Draw(scar)
-    for n in range(6):
+    for n in range(12):
         x, y = rng.uniform(0, w), rng.uniform(0, h)
-        half = rng.uniform(0.05, 0.12) * mx
-        tall = rng.uniform(0.05, 0.1) * my
+        half = rng.uniform(0.06, 0.14) * mx
+        tall = rng.uniform(0.05, 0.11) * my
         pts = [(x - half + 2 * half * k / 10 + rng.uniform(-0.05, 0.05) * half, y + rng.uniform(-0.2, 0.2) * tall) for k in range(11)]
         pts += [(x + half * (1 - 2 * k / 6) * 0.55, y + tall * (0.55 + 0.45 * math.sin(k / 6 * math.pi)) + rng.uniform(-0.2, 0.2) * tall) for k in range(7)]
-        v = rng.uniform(0.75, 1.0)
+        v = rng.uniform(0.9, 1.0)
         tiled(d, lambda dd, dx, dy: dd.polygon([(px + dx, py + dy) for px, py in pts], fill=v))
-    scar_a = wrap_blur(np.asarray(scar, dtype=np.float32), 0.006 * mx) * (0.75 + 0.5 * noise(60, 120))
+    scar_a = wrap_blur(np.asarray(scar, dtype=np.float32), 0.0025 * mx) * (0.88 + 0.24 * noise(16, 30))
     dark = np.maximum(dark, np.clip(scar_a, 0, 1))
 
     # Lenticels: thin horizontal lenses, thickest in the middle.
     len_l = layer()
     d = ImageDraw.Draw(len_l)
-    for n in range(260):
+    for n in range(420):
         x, y = rng.uniform(0, w), rng.uniform(0, h)
-        length = rng.uniform(0.02, 0.08) * mx
-        thick = rng.uniform(0.0025, 0.005) * my
-        v = rng.uniform(0.55, 0.9)
+        length = rng.uniform(0.02, 0.09) * mx
+        thick = rng.uniform(0.004, 0.009) * my
+        v = rng.uniform(0.75, 1.0)
         pts = [(x + length * k / 8, y - thick * 0.5 * math.sin(math.pi * k / 8) ** 0.7) for k in range(9)]
         pts += [(x + length * k / 8, y + thick * 0.5 * math.sin(math.pi * k / 8) ** 0.7) for k in range(8, -1, -1)]
         tiled(d, lambda dd, dx, dy: dd.polygon([(px + dx, py + dy) for px, py in pts], fill=v))
     len_a = wrap_blur(np.asarray(len_l, dtype=np.float32), 1.2)
-    dark = np.maximum(dark, np.clip(len_a, 0, 1) * 0.8)
+    dark = np.maximum(dark, np.clip(len_a, 0, 1))
 
     # Peel strips: a band of lifted paper, warm underneath, a lit lip on top, a soft shadow below.
     strip = layer()
@@ -297,7 +299,7 @@ def birch_bark(name, size, seed):
     lip = np.clip(peel - np.roll(peel, 4, axis=0), 0, 1)        # the top edge of each strip
     shadow = np.clip(np.roll(peel, 6, axis=0) - peel, 0, 1)      # just below it
 
-    lum = white * (1.0 - 0.68 * dark) * (1.0 - 0.1 * peel)   # the darkest mark about a third of the white: charcoal grey, not black
+    lum = white * (1.0 - 0.86 * dark) * (1.0 - 0.1 * peel)   # the darkest mark about a seventh of the white: near black, as the base card read
     lum = lum * (1.0 - 0.3 * shadow) + 0.12 * lip
     r = lum.copy(); g = lum.copy(); b = lum.copy()
     # Cream warmth in broad patches; the peel underside warm tan; the dark marks grey-brown, not black.
