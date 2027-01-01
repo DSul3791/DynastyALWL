@@ -1812,9 +1812,9 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 			if Vector2(inn_seat[0].x - npc["pos"].x, inn_seat[0].z - npc["pos"].z).length() > 0.6:
 				return {"goal": _via_road(rec, npc, inn_seat[0]), "mps": 1.3}
 
-			TownEvening.sat_down(self, t_home, rec)
+			TownEvening.sat_down(self, t_home, rec); preload("res://src/stream/town_fire_evening.gd").news(self, t_home, rec, inn_seat[0])   # Tom's "Today in town" (PR-B E2)
 			return {"face": inn_seat[1], "sit": true}
-
+		if preload("res://src/stream/town_fire_evening.gd").wet(self, t_home): return _camp_night(t_home, rec, npc) if not inn_built else _night(t_home, rec, npc)   # rain or a storm: nobody sits at the fire; the camp, as at night
 		var seat: Vector3 = fire_spot(rec)
 
 		if seat == Vector3.INF:
@@ -1823,7 +1823,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		if Vector2(seat.x - npc["pos"].x, seat.z - npc["pos"].z).length() > 0.6:
 			return {"goal": _via_road(rec, npc, seat), "mps": 1.3}
 
-		TownEvening.sat_down(self, t_home, rec, false)   # no inn yet, or a fire pick (R0): the evening at the town fire, no drink from the inn shelf
+		TownEvening.sat_down(self, t_home, rec, false); preload("res://src/stream/town_fire_evening.gd").news(self, t_home, rec, seat)   # no inn yet, or a fire pick (R0): the evening at the town fire, no drink; Tom's "Today in town" (PR-B E2)
 		var tt: Dictionary = town_of(str(rec["town"]))
 		var mid: Vector2 = Vector2(float(tt["centre"]["stone"][0]), float(tt["centre"]["stone"][1])) if tt.has("centre") else Vector2(float(tt["x"]), float(tt["z"]))
 		return {"face": Vector3(mid.x, seat.y, mid.y), "work": false, "sit": TownCamp.camp_seats(tt)}   # a meal at the fire, or a day off spent awake by it (on his bench)
