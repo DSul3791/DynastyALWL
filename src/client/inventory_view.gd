@@ -1173,14 +1173,30 @@ func _probe_fire() -> Dictionary:
 	if id == 0:
 		return {}
 
+	if bool(_world[id].get("hearth", false)):   # a Fireplace's hearth fire (Dave 1 Jan 2027): the Fireplace's own probe, the fire's words and hold E takes the Fireplace down
+		var fireplace: int = _fireplace_of(id)
+		var on_fireplace: Dictionary = _probe_structure_for(fireplace) if fireplace != 0 else _fire_probe_for(id)
+
+		if not on_fireplace.is_empty():
+			on_fireplace["kind"] = "fire"
+			on_fireplace["point"] = aim_point(id, _player_position.call())
+
+		return on_fireplace
+
+	return _fire_probe_for(id)
+
+
+# What E does at the fire `id`: light it, put it out, light a torch at it; hold E picks a campfire up (not a Fireplace's hearth fire).
+func _fire_probe_for(id: int) -> Dictionary:
 	var state: int = _world[id]["state"]
+	var hearth: bool = bool(_world[id].get("hearth", false))
 
 	if _lit_state(state) and _out_flame_slot() >= 0:
 		# A torch that went out in the pack: E at a burning fire lights it again (Dave, 4 Nov 2026), instead of putting the fire out.
 		return {"kind": "fire", "point": aim_point(id, _player_position.call()), "prompt": "Press E to light your torch", "tap": func():
 			net.inventory_action.rpc_id(1, Net.ACT_RELIGHT, id, 0, 0, Vector3.ZERO)}
 
-	var found: Dictionary = {"kind": "fire", "point": aim_point(id, _player_position.call()), "prompt": _fire_prompt(state), "tap": func():
+	var found: Dictionary = {"kind": "fire", "point": aim_point(id, _player_position.call()), "prompt": _fire_prompt(state, hearth), "tap": func():
 		if state == 9 or state == StructureLook.FIRE_ASH:
 			net.inventory_action.rpc_id(1, Net.ACT_LIGHT, id, 0, 0, Vector3.ZERO)
 		elif _lit_state(state):
@@ -1188,7 +1204,7 @@ func _probe_fire() -> Dictionary:
 		else:
 			show_notice("Press F to put wood in the fire")}
 
-	if not _lit_state(state):
+	if not _lit_state(state) and not hearth:
 		found["hold"] = pick_up_fire   # a fire that is not burning: hold E takes it up again (Dave 2 Nov 2026); wood and food go in with F, a burning fire cooks what is in its store
 
 	return found
@@ -1425,6 +1441,11 @@ func _probe_structure_for(id: int) -> Dictionary:
 		return {"prompt": "Press E or F to use the %s%s" % [table.sentence_name(_world[id]["number"]), wheel_note(id)], "tap": _open_station.bind(id), "hold": take_down}
 
 	# A light (a torch stuck in the ground or on a wall, a wall torch, a chandelier): E lights it with its fuel from the pack (a stick for a torch), hold E takes it down.
+	if str(station_def.get("use", "")) == "light" and station_def.has("hearth_at") and _hearth_of(id) != 0:
+		var on_hearth: Dictionary = _fire_probe_for(_hearth_of(id))   # a Fireplace works as a campfire (Dave 1 Jan 2027): its hearth fire's E and F
+		on_hearth["hold"] = take_down
+		return on_hearth
+
 	if str(station_def.get("use", "")) == "light":
 		var burning: bool = _world[id].get("light") != null or bool(_world[id].get("fix_lit", false))
 		var what: String = "the torch" if bool(station_def.get("hand_placed", false)) else "it"
@@ -1893,7 +1914,10 @@ func _hold_e_check() -> void:
 
 
 # What E will do at a fire (Dave 2 Nov 2026): burning -> put out, loaded -> light, empty -> nothing (F puts wood in); hold E picks up a fire that is not burning.
-func _fire_prompt(state: int) -> String:
+func _fire_prompt(state: int, hearth: bool = false) -> String:
+	if hearth:   # a Fireplace's hearth fire: the same words, but hold E takes the Fireplace down
+		return _fire_prompt(state).replace("hold E to pick it up", "hold E to take the fireplace down").replace("Press E to put out (F for wood and food)", "Press E to put out (F for wood and food, hold E to take the fireplace down)")
+
 	if state == 8:
 		return "Press F to add wood (hold E to pick it up)"
 
@@ -2461,6 +2485,23 @@ func _nearest_fire() -> int:
 			ids.append(id)
 
 	return _aimed_or_nearest(ids, here)
+
+
+# A Fireplace's hearth fire, and the Fireplace of a hearth fire (0 when none): the one within 1 m (server_items HEARTH_LINK_M is 0.3 m).
+func _hearth_of(fireplace: int) -> int:
+	for id in _rows_near(_world[fireplace]["pos"], 2.0):
+		if bool(_world[id].get("hearth", false)) and (_world[id]["pos"] as Vector3).distance_to(_world[fireplace]["pos"]) <= 1.0:
+			return int(id)
+
+	return 0
+
+
+func _fireplace_of(hearth: int) -> int:
+	for id in _rows_near(_world[hearth]["pos"], 2.0):
+		if int(_world[id]["state"]) >= 5 and _structure_by_state(int(_world[id]["state"])).has("hearth_at") and _world[id].get("site") == null and (_world[id]["pos"] as Vector3).distance_to(_world[hearth]["pos"]) <= 1.0:
+			return int(id)
+
+	return 0
 
 
 func pick_up_fire() -> void:
@@ -4462,8 +4503,8 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		else:
 			var fire_extra: Dictionary = row[5] if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else {}
 
-			if bool(fire_extra.get("marks", false)):
-				node = Node3D.new()   # a bandit camp's boot prints leading off the road, no pit (docs/design/BANDIT_CAMPS.md stage 3)
+			if bool(fire_extra.get("marks", false)) or bool(fire_extra.get("hearth", false)):
+				node = Node3D.new()   # a bandit camp's boot prints; a Fireplace's hearth fire (the Fireplace draws its flames as it is lit) leading off the road, no pit (docs/design/BANDIT_CAMPS.md stage 3)
 			else:
 				node = BuildingLook.coals_fire(float(fire_extra.get("glow", 1.0))) if state == StructureLook.FIRE_COALS else _make_fire(_lit_state(state), state == 9, _fire_tier(state))
 
@@ -4484,6 +4525,9 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		_world[id] = {"node": node, "number": row[1], "count": row[2], "pos": row[3], "state": state, "light": light}
 		_close_note(id)
 		_note_first_shown(int(row[1]), state)
+
+		if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and bool((row[5] as Dictionary).get("hearth", false)):
+			_world[id]["hearth"] = true   # a Fireplace's hearth fire: no pick up, its window takes no logs
 
 		if state == 0 and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("trunk_m"):
 			_world[id]["trunk_m"] = float(row[5]["trunk_m"])   # a Felled trunk: item_spot finds the nearest point of it, a saw cut draws it again
@@ -7411,7 +7455,7 @@ func station_use() -> Dictionary:
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/cooking.json"))
 		_cooking_cfg = parsed if typeof(parsed) == TYPE_DICTIONARY else {"raw_sick": {}}
 
-	return StationUse.usable(stations, fire, fuels, recipes, table, _cooking_cfg, str(def.get("state", "")), def)
+	return StationUse.usable(stations, fire, fuels, recipes, table, _cooking_cfg, str(def.get("state", "")), def, bool(_world[chest_id].get("hearth", false)))
 
 
 # Is a placed station of this kind within its reach? Display only (the server decides): greys recipes that need one.

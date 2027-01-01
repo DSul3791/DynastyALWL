@@ -9506,7 +9506,7 @@ func crew_fire_near(at: Vector3, r: float) -> int:
 
 		var it: Dictionary = _items[id]
 
-		if it.has("fire") and not it["fire"].has("camp") and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= best_d:
+		if it.has("fire") and not it["fire"].has("camp") and not _is_hearth(it) and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= best_d:   # a house Fireplace is tended as a light (crew_light_fuel)
 			best_d = Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length()
 			best = int(id)
 
@@ -9580,6 +9580,10 @@ func crew_light_left(id: int) -> float:
 	if not _items.has(id) or not _items[id].has("struct"):
 		return -1.0
 
+	if _hearth_kind(str(_items[id]["struct"].get("kind", ""))):   # a Fireplace: its hearth fire's burn time while it burns (Dave 1 Jan 2027)
+		var hid: int = _hearth_ensure(id)
+		return float(_items[hid]["fire"].get("burn_left", 0.0)) if hid >= 0 and fire_is_lit(int(_items[hid]["fire"]["state"])) else 0.0
+
 	return float(_items[id]["struct"].get("fuel_left", 0.0)) if bool(_items[id]["struct"].get("lit", false)) else 0.0
 
 
@@ -9606,7 +9610,7 @@ func crew_light_fuel(id: int, town_id: String) -> int:
 	send_notice = _crew_hear
 	_peer_pos[CREW_PEER] = _items[id]["pos"]
 	_peer_key[CREW_PEER] = town_id
-	_light_fixture(CREW_PEER, _crew_inv, _items[id], def)
+	_light_fixture(CREW_PEER, _crew_inv, _items[id], def, id)
 	var put: int = before - _crew_inv.count_of(number)
 
 	if _crew_inv.count_of(number) > 0:
@@ -12126,7 +12130,15 @@ func _fires(delta: float) -> void:
 		if fire.has("camp"):
 			continue   # Edda and Hob's fire burns as it is: no wood runs down, no rain puts it out
 
-		_room_smoke(id, it, fire, delta)
+		if _is_hearth(it):
+			if _hearth_gone(int(id), it, fire, delta):
+				continue   # its Fireplace was taken down: the fire went with it
+
+			fire["covered"] = true   # under the Fireplace's breast and chimney: rain never reaches it, and its smoke leaves by the chimney (no room smoke)
+			fire["recheck"] = COVER_RECHECK_S
+		else:
+			_room_smoke(id, it, fire, delta)
+
 		var rain_v: float = _rain_here(it["pos"])   # the rain where it burns: snow on a mountain puts no fire out
 		var raining: bool = rain_v >= RAIN_PUTS_OUT
 
@@ -12323,6 +12335,9 @@ func _fire_extra(it: Dictionary) -> Dictionary:
 
 	var extra: Dictionary = {"burn": snappedf(float(it["fire"]["burn_left"]), 0.1)}
 	var state: int = int(it["fire"]["state"])
+
+	if _is_hearth(it):
+		extra["hearth"] = true   # a Fireplace's hearth fire: the client draws no campfire (the Fireplace draws its own flames) and offers no pick up
 
 	if int(it["fire"].get("smoke", 0)) > 0 and fire_is_lit(state):
 		extra["smoke"] = int(it["fire"]["smoke"])
@@ -12757,6 +12772,10 @@ func _fire_expire(it: Dictionary) -> bool:
 		_fire_cold(it, it["fire"])
 		return true
 
+	if _is_hearth(it):
+		it["left"] = 1.0e9   # a Fireplace's hearth fire stays as long as its Fireplace (_hearth_gone)
+		return true
+
 	if not it["fire"].has("camp") and int(it.get("number", 0)) == table.number_of("campfire_kit"):
 		it["left"] = 1.0e9   # a player's campfire never wears out or goes (QA #94, Dave 8 Dec 2026: "Camp fires shouldnt have durability"); it stays until picked up
 		return true
@@ -13125,6 +13144,10 @@ func _pick_up_fire(peer: int, inv, id: int) -> void:
 
 	var fire: Dictionary = it["fire"]
 
+	if _is_hearth(it):
+		_say(peer, "That fire is part of the fireplace.")
+		return
+
 	if fire_is_lit(int(fire["state"])):
 		_say(peer, "Let the fire burn out first.")
 		return
@@ -13488,7 +13511,7 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 		var at: Vector3 = it["pos"]
 		var fc: Vector2i = Vector2i(int(floor(at.x / FINE_M)), int(floor(at.z / FINE_M)))
 
-		if it.has("fire") and fire_is_lit(int(it["fire"]["state"])):
+		if it.has("fire") and fire_is_lit(int(it["fire"]["state"])) and not _is_hearth(it):   # a Fireplace's hearth fire glows from its house, not as a far campfire
 			lit.append([at, fire_tier_of(int(it["fire"]["state"]))])
 
 		if not fine.has(fc):
@@ -20907,11 +20930,16 @@ func _fuel(peer: int, inv, id: int) -> void:
 	_fire_sum(fire)
 
 	var refused_log: bool = false
+	var refused_hearth: bool = false
 
 	for wood in _cooking.get("fuel_order", ["stick", "log"]):
 		var number: int = table.number_of(wood)
 
 		if inv.has(number, 1):
+			if _is_hearth(_items[id]) and not StoreRules.fire_takes(str(wood), _cooking, true):
+				refused_hearth = true   # a Fireplace takes only kindling, sticks and firewood (Dave 1 Jan 2027)
+				continue
+
 			if bool(fire.get("pot", false)) and _fire_wood_class(wood) == "log":
 				refused_log = true   # a pot hangs over this fire: no logs, the fire would be too big for it
 				continue
@@ -20941,7 +20969,9 @@ func _fuel(peer: int, inv, id: int) -> void:
 
 			return
 
-	if refused_log:
+	if refused_hearth:
+		_say(peer, HEARTH_REFUSE_SAY)
+	elif refused_log:
 		_say(peer, "Take the pot down before you put logs on. The fire would be too big for it.")
 	else:
 		_say(peer, "You have no wood, sticks or logs to put on the fire.")
@@ -21770,6 +21800,10 @@ func _structure_of_kit(kit_id: String) -> Dictionary:
 func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, def: Dictionary, site_row: Dictionary = {}) -> void:
 	var attaching: bool = str(def.get("attach_to", "")) == "fire"
 
+	if str(def.get("attach_to", "")) == "fireplace" and _hearth_pot_near(spot, float(def.get("attach_m", 2.5))):
+		_say(peer, HEARTH_CRANE_SAY)   # a campfire pot already hangs in the fireplace
+		return
+
 	if attaching:
 		spot = _snap_to_fire(peer, spot)
 
@@ -21979,6 +22013,10 @@ func _snap_to_fire(peer: int, spot: Vector3) -> Vector3:
 		if _is_pot(_items[id]) and (_items[id]["pos"] as Vector3).distance_to(at) <= POT_ON_FIRE_M:
 			_say(peer, "That fire already has a pot.")
 			return Vector3(spot.x, NAN, spot.z)
+
+	if _is_hearth(_items[best]) and _hearth_crane_near(at):
+		_say(peer, HEARTH_CRANE_SAY)   # one pot over a fireplace: the campfire pot or the cooking crane's (coordinator 1 Jan 2027)
+		return Vector3(spot.x, NAN, spot.z)
 
 	return at
 
@@ -23741,7 +23779,7 @@ func _use_struct(peer: int, inv, id: int, choice: int = 0, held_slot: int = -1) 
 		return
 
 	if str(def.get("use", "")) == "light":   # a torch, chandelier or fireplace: E with its fuel in the pack lights it (comfort counts only lit lights)
-		_light_fixture(peer, inv, it, def)
+		_light_fixture(peer, inv, it, def, id)
 		return
 
 	if str(def.get("use", "")) == "set_spawn":   # E on a bed: it becomes this character's spawn point (set_spawn_bed)
@@ -24639,8 +24677,8 @@ func _sync_fire_from_box(peer: int, id: int) -> void:
 
 
 # Wood or food a fire's store accepts.
-func _fire_takes(item_id: String) -> bool:
-	return StoreRules.fire_takes(item_id, _cooking)
+func _fire_takes(item_id: String, fire_item: Dictionary = {}) -> bool:
+	return StoreRules.fire_takes(item_id, _cooking, _is_hearth(fire_item))   # a Fireplace's hearth: no logs, blocks, driftwood, roots or tinder (Dave 1 Jan 2027)
 
 
 # Once every couple of seconds: wood in the store feeds a fire that is nearly out (or loads a cold one), and raw food on a lit fire cooks, one item per box_cook_s.
@@ -24850,7 +24888,7 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 	if kind == Net.ACT_CHEST_PUT and a == -1:   # slot -1 was the log on the shoulder: it is now the pack slot that holds it
 		a = _shoulder_slot(peer)
 
-	var fire_refuses: bool = kind == Net.ACT_CHEST_PUT and _items.get(id, {}).has("fire") and a >= 0 and a < inv.slot_count and inv.numbers[a] != 0 and not _fire_takes(table.id_of(inv.numbers[a]))
+	var fire_refuses: bool = kind == Net.ACT_CHEST_PUT and _items.get(id, {}).has("fire") and a >= 0 and a < inv.slot_count and inv.numbers[a] != 0 and not _fire_takes(table.id_of(inv.numbers[a]), _items[id])
 
 	if fire_refuses:
 		_say(peer, "A fire takes wood and food.")
@@ -36684,7 +36722,11 @@ func swath_swing(peer: int, held_slot: int) -> Dictionary:
 
 # Lights (wall torch: a stick, chandelier: a candle, fireplace: firewood; structures.json fuel and fuel_s = burning seconds per fuel item, topped up to twice that). Lit lights count
 # for comfort; the flag and the fuel left live on the placed row and burn down on the slow tick (not saved: a restart puts them out).
-func _light_fixture(peer: int, inv, it: Dictionary, def: Dictionary) -> void:
+func _light_fixture(peer: int, inv, it: Dictionary, def: Dictionary, id: int = -1) -> void:
+	if def.has("hearth_at"):   # a Fireplace burns as a campfire in its hearth (Dave 1 Jan 2027): E with its fuel puts one piece in and lights it
+		_hearth_feed(peer, inv, id)
+		return
+
 	var fuel: int = table.number_of(str(def.get("fuel", "")))
 	var burn: float = light_burn_s(def)
 	var left: float = float(it["struct"].get("fuel_left", 0.0)) if bool(it["struct"].get("lit", false)) else 0.0
@@ -36702,6 +36744,174 @@ func _light_fixture(peer: int, inv, it: Dictionary, def: Dictionary) -> void:
 	it["struct"]["fuel_left"] = left + burn
 	_dirty = true
 	_say(peer, "It burns.")
+
+
+# --- The Fireplace's hearth fire (Dave 1 Jan 2027: "the fireplace should act exactly the same as a campfire but it cant take logs. it can only
+# take kindling, sticks and firewood. it should also have the same inventory type interface and can be used to make clay items like a campfire";
+# plan /mnt/project-files/design/FIREPLACE_CAMPFIRE_PLAN.md). A finished Fireplace (structures.json "hearth_at") owns a fire record at its hearth:
+# the campfire's own store, lighting, burn by wood class, tiers, roasting, campfire recipes, charcoal and a campfire pot all run on it. It is a fire
+# record whose item number is the Fireplace's (nothing new is saved: the number marks it), found at its hearth spot. Its store takes only
+# cooking.json hearth_fuel (StoreRules.fire_takes). Rain never reaches it, it leaves no room smoke, it cannot be picked up, and it goes (its store
+# spilled beside it) when its Fireplace is taken down. The Fireplace's "lit" follows it (flames, chimney smoke, comfort, the cooking crane).
+# An older save's Fireplace lit with fuel_left (lights.json) gets that fuel back as whole firewood in the new hearth store, lit.
+const HEARTH_LINK_M := 0.3          # a hearth fire this close to its Fireplace's hearth spot is its fire
+const HEARTH_CHECK_S := 5.0         # how often a hearth fire looks for its Fireplace
+const HEARTH_REFUSE_SAY := "A fireplace takes only kindling, sticks and firewood. Split logs into firewood first."
+const HEARTH_CRANE_SAY := "One pot at a time hangs over a fireplace: take the cooking crane or the campfire pot down first."
+var _hearth_n: int = 0              # the Fireplace's item number, the mark of a hearth fire record
+
+
+func _hearth_kind(kind: String) -> bool:
+	return (_structures.get(kind, {}) as Dictionary).has("hearth_at")
+
+
+func _is_hearth(it: Dictionary) -> bool:
+	if not it.has("fire"):
+		return false
+
+	if _hearth_n == 0:
+		_hearth_n = table.number_of("fireplace")
+
+	return _hearth_n > 0 and int(it.get("number", 0)) == _hearth_n
+
+
+# Where a Fireplace's hearth fire burns: structures.json hearth_at, turned with the piece.
+func _hearth_spot(it: Dictionary) -> Vector3:
+	var at: Array = (_structures.get(str(it["struct"].get("kind", "")), {}) as Dictionary).get("hearth_at", [0.0, 0.0, 0.0])
+	return (it["pos"] as Vector3) + Basis(Vector3.UP, deg_to_rad(float(it["struct"].get("yaw", 0.0)))) * Vector3(float(at[0]), float(at[1]), float(at[2]))
+
+
+func _hearth_id_at(spot: Vector3) -> int:
+	for id in _ids_near(spot, HEARTH_LINK_M + 1.0):
+		if _items.has(id) and _is_hearth(_items[id]) and (_items[id]["pos"] as Vector3).distance_to(spot) <= HEARTH_LINK_M:
+			return int(id)
+
+	return -1
+
+
+# The world id of the finished Fireplace's hearth fire, laid now when it has none (-1 for a blueprint site).
+func _hearth_ensure(id: int) -> int:
+	var it: Dictionary = _items[id]
+
+	if it["struct"].has("site"):
+		return -1
+
+	var spot: Vector3 = _hearth_spot(it)
+	var hid: int = int(it["struct"].get("hid", -1))
+
+	if not (_items.has(hid) and _is_hearth(_items[hid]) and (_items[hid]["pos"] as Vector3).distance_to(spot) <= HEARTH_LINK_M):
+		hid = _hearth_id_at(spot)
+
+	if hid < 0:
+		hid = _lay_hearth(it, spot)
+
+	it["struct"]["hid"] = hid   # not saved: found again by its spot after a load
+	return hid
+
+
+func _lay_hearth(it: Dictionary, spot: Vector3) -> int:
+	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
+	var fire: Dictionary = {"state": 8, "burn_left": 0.0, "wood": {"log": 0.0, "firewood": 0.0, "weak": 0.0}, "covered": true, "recheck": COVER_RECHECK_S, "synced": true}
+	var hid: int = _next_id
+	_items[hid] = {"number": table.number_of(str(def.get("item", "fireplace"))), "count": 1, "pos": spot, "left": 1.0e9, "fire": fire}
+	_next_id += 1
+	_zone_add(hid)
+	var box = _fire_store(fire)
+	var left: float = float(it["struct"].get("fuel_left", 0.0)) if bool(it["struct"].get("lit", false)) else 0.0
+
+	if left > 0.0:   # an older save's lit Fireplace (or dev_place "lit"): its fuel back as whole firewood, rounded up, and burning
+		var pieces: int = ceili(left / maxf(light_burn_s(def), 1.0) - 0.0001)
+		box.add(table.number_of(str(def.get("fuel", "firewood"))), pieces)
+		_fire_apply_store(fire, box)
+
+		if float(fire["burn_left"]) > 0.0:
+			fire["state"] = _fire_best_state(fire)
+			_lit_valid = false
+
+		if float(it["struct"].get("char", 0.0)) > 0.0:
+			fire["char"] = clampf(float(it["struct"]["char"]), 0.0, 1.0)   # the part-made Charcoal goes on in the fire
+
+	it["struct"].erase("fuel_left")
+	it["struct"].erase("char")
+	it["struct"]["lit"] = fire_is_lit(int(fire["state"]))
+	_dirty = true
+	return hid
+
+
+# The slow tick's look at a Fireplace: its hearth fire is there, and its lit is the fire's.
+func _hearth_tick(id: int, it: Dictionary) -> void:
+	var hid: int = _hearth_ensure(id)
+
+	if hid < 0:
+		return
+
+	var lit: bool = fire_is_lit(int(_items[hid]["fire"]["state"]))
+
+	if bool(it["struct"].get("lit", false)) != lit:
+		it["struct"]["lit"] = lit   # the row is sent again: the flames, light and chimney smoke follow
+		_dirty = true
+
+	it["struct"].erase("fuel_left")
+
+
+# A hearth fire whose Fireplace is gone goes too, its store spilled beside it (as a fire that goes, _fire_spill_store). True when it went.
+func _hearth_gone(id: int, it: Dictionary, fire: Dictionary, delta: float) -> bool:
+	fire["hchk"] = float(fire.get("hchk", 0.0)) - delta
+
+	if float(fire["hchk"]) > 0.0:
+		return false
+
+	fire["hchk"] = HEARTH_CHECK_S
+
+	for fid in _ids_near(it["pos"], 3.0):
+		if _items.has(fid) and _items[fid].has("struct") and not _items[fid]["struct"].has("site") and _hearth_kind(str(_items[fid]["struct"].get("kind", ""))) \
+				and _hearth_spot(_items[fid]).distance_to(it["pos"]) <= HEARTH_LINK_M:
+			return false
+
+	_fire_spill_store(it)
+	_items.erase(id)
+	_lit_valid = false
+	_dirty = true
+	_save_now(id)   # the spilled goods and the fire's going in one save
+	return true
+
+
+# E on a Fireplace with its fuel in the pack (the client opens the hearth fire instead; the town's winter fire, crew_light_fuel): one piece
+# into the hearth store as F does, and the fire lit as E does.
+func _hearth_feed(peer: int, inv, fid: int) -> void:
+	var hid: int = _hearth_ensure(fid) if _items.has(fid) and _items[fid].has("struct") else -1
+
+	if hid < 0:
+		return
+
+	_fuel(peer, inv, hid)
+	var state: int = int(_items[hid]["fire"]["state"])
+
+	if state == 9 or state == FIRE_STATE_ASH:
+		_light(peer, inv, hid)
+
+	_hearth_tick(fid, _items[fid])
+
+
+# A Fireplace cooking crane stands by the fireplace whose hearth is at `at`.
+func _hearth_crane_near(at: Vector3) -> bool:
+	for id in _ids_near(at, 4.0):
+		if _items.has(id) and _items[id].has("struct"):
+			var def: Dictionary = _structures.get(str(_items[id]["struct"].get("kind", "")), {})
+
+			if str(def.get("attach_to", "")) == "fireplace" and (_items[id]["pos"] as Vector3).distance_to(at) <= float(def.get("attach_m", 2.5)):
+				return true
+
+	return false
+
+
+# A campfire pot hangs over a hearth fire within `reach` of a cooking crane set down at `at`.
+func _hearth_pot_near(at: Vector3, reach: float) -> bool:
+	for id in _ids_near(at, reach + 1.0):
+		if _items.has(id) and _is_hearth(_items[id]) and (_items[id]["pos"] as Vector3).distance_to(at) <= reach and bool(_items[id]["fire"].get("pot", false)):
+			return true
+
+	return false
 
 
 # How long one of a light's fuel items burns (buildables plan, batch B4: burn times in game days): structures.json fuel_days game days
@@ -36747,6 +36957,10 @@ func _lights_tick(spent: float) -> void:
 			continue   # gone since the list was made
 
 		var it: Dictionary = _items[id]
+
+		if it.has("struct") and _hearth_kind(str(it["struct"].get("kind", ""))):
+			_hearth_tick(int(id), it)   # a Fireplace's fire is its hearth fire record: its lit only follows it
+			continue
 
 		if it.has("struct") and bool(it["struct"].get("lit", false)):
 			var lit_def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
@@ -36849,7 +37063,7 @@ func comfort_at(peer: int, force: bool = false) -> Dictionary:
 		var kind_id: String = ""
 
 		if it.has("fire"):
-			if fire_is_lit(int(it["fire"]["state"])):
+			if fire_is_lit(int(it["fire"]["state"])) and not _is_hearth(it):   # a Fireplace's hearth fire counts as the Fireplace (its lit), not a campfire too
 				kind_id = "campfire"
 		elif it.has("struct"):
 			var skind: String = str(it["struct"].get("kind", ""))
@@ -37572,10 +37786,15 @@ func dev_place(spec: String) -> int:
 	if _smelters.is_smelter(def):
 		_smelters.note(_next_id)
 
+	var placed_id: int = _next_id
 	_next_id += 1
 	_add_roof(entry)
 	_dirty = true
-	return _next_id - 1
+
+	if def.has("hearth_at"):
+		_hearth_ensure(placed_id)   # a Fireplace's hearth fire now, lit with the fuel "lit" gave it (_lay_hearth)
+
+	return placed_id
 
 
 # Testing only (`--dev-place=plan:inn@x,z,yaw`): a whole town building plan (data/npcs/plans/<name>.json) laid as the town crew lays it and every
@@ -39876,7 +40095,7 @@ func _bulk_store_all(peer: int, inv, id: int, _box) -> int:
 	for slot in range(inv.hotbar_slots, inv.slot_count):
 		var number: int = inv.numbers[slot]
 
-		if number == 0 or inv.is_fav(slot) or is_shoulder_item(number) or (it.has("fire") and not _fire_takes(table.id_of(number))) or not _box_takes(str(it.get("struct", {}).get("kind", "")), number) or (id < 0 and _bag_refusal(peer, id, number) != ""):
+		if number == 0 or inv.is_fav(slot) or is_shoulder_item(number) or (it.has("fire") and not _fire_takes(table.id_of(number), it)) or not _box_takes(str(it.get("struct", {}).get("kind", "")), number) or (id < 0 and _bag_refusal(peer, id, number) != ""):
 			continue
 
 		if _box_room(id, number, inv.counts[slot]) == 0:

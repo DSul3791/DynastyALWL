@@ -283,12 +283,15 @@ func _init() -> void:
 	give_needs("cook_hunters_stew")
 	craft("cook_hunters_stew", 1, 40)
 	check(have("hunters_stew") == 0 and crane >= 0, "4a. a cold fireplace with its crane cooks nothing")
-	items._items[fireplace]["struct"]["lit"] = true
-	items._items[fireplace]["struct"]["fuel_left"] = 1.0e6   # a fireplace burns while it has fuel (ServerItems._lights_tick)
+	var fp_hearth: int = items._hearth_ensure(fireplace)   # a Fireplace burns in its hearth fire, as a campfire (Dave 1 Jan 2027)
+	items._fire_store(items._items[fp_hearth]["fire"]).add(num("firewood"), 20)
+	items._fire_apply_store(items._items[fp_hearth]["fire"], items._fire_store(items._items[fp_hearth]["fire"]))
+	items._light(1, inv, fp_hearth)
+	items._lights_tick(0.25)
 	craft("cook_hunters_stew", 1, 40)
 	check(have("hunters_stew") == int(recipe("cook_hunters_stew")["gives"][1]), "4b. with the fireplace burning the crane cooks the stew (campfire pot work)")
-	items._items[fireplace]["struct"]["lit"] = false
-	items._items[fireplace]["struct"].erase("fuel_left")
+	items._put_out_fire(1, fp_hearth)
+	items._lights_tick(0.25)
 	check(not items.station_near(1, "campfire_pot"), "4c. the fire out, the crane stops")
 	inv.remove(num("hunters_stew"), have("hunters_stew"))
 

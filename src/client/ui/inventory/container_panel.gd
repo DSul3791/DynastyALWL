@@ -577,4 +577,4 @@ func fire_takes(item_id: String) -> bool:
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/cooking.json"))
 		view._cooking_cfg = parsed if typeof(parsed) == TYPE_DICTIONARY else {"raw_sick": {}}
 
-	return StoreRules.fire_takes(item_id, view._cooking_cfg)
+	return StoreRules.fire_takes(item_id, view._cooking_cfg, bool(view._world.get(view.chest_id, {}).get("hearth", false)))   # a Fireplace's hearth fire takes no logs (Dave 1 Jan 2027)

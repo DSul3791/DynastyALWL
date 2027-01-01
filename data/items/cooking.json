@@ -374,6 +374,8 @@
 		"classes": ["log", "firewood"],
 		"keep_s": 86400.0
 	},
+	"hearth_fuel_note": "A Fireplace burns as a campfire in its hearth (Dave 1 Jan 2027: \"it cant take logs. it can only take kindling, sticks and firewood\"; server_items _lay_hearth, StoreRules.fire_takes). Only these fuel ids go into its store; tinder only lights a fire (coordinator 1 Jan 2027). Food it cooks as any fire.",
+	"hearth_fuel": ["kindling", "stick", "firewood"],
 	"fire_slots": 30,
 	"feed_below_s": 20.0,
 	"box_cook_s": 8.0,
