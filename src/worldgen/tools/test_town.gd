@@ -7598,6 +7598,42 @@ func _test_build_crews() -> void:
 	for k in 8:
 		town.staff["hb_w%d" % k] = {"id": "hb_w%d" % k, "town": "hb", "role": "worker"}
 
+	# Coordinator picks 1 Jan 2027 (Lane A 28f70c68): the wagon after the hall unless the sites run short for want of carrying; the morning tools
+	# order is Tom's and Pax's once the sawmill stands, one worker only while someone is short of a tool.
+	var hall_p: int = int(town.cfg["works"]["town_hall"]["prio"])
+	var tw_wagon: Dictionary = {"id": "tw_wagon_build", "kind": "build", "works": "wagon", "prio": 420, "state": "open", "after": [], "workers": []}
+	var tw: Dictionary = {"id": "tw", "jobs": [tw_wagon], "log": [], "staff": [], "sea_go": true, "town_hall": {"state": "site"}}
+	TownScript.BuildOrder.pick_crews(town, tw)
+	check(TownScript.BuildOrder.take_prio(town, tw_wagon) == hall_p + 1, "the hall not built: the wagon goes after it (%d)" % TownScript.BuildOrder.take_prio(town, tw_wagon))
+	tw["wagon_short"] = [5]
+	tw.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, tw)
+	check(TownScript.BuildOrder.take_prio(town, tw_wagon) == 420, "the sites ran short for want of carrying (wagon_short): the wagon comes forward")
+	tw["wagon_short"] = []
+	tw["town_hall"]["state"] = "built"
+	tw.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, tw)
+	check(TownScript.BuildOrder.take_prio(town, tw_wagon) == 420, "the hall built: the wagon at its own prio")
+	var tt_tools: Dictionary = {"id": "tt_tools", "kind": "tools", "state": "claimed", "workers": [], "after": []}
+	var tt: Dictionary = {"id": "tt", "jobs": [tt_tools], "log": [], "staff": ["tt_a", "tt_b"], "works": []}
+	town.staff["tt_a"] = {"id": "tt_a", "town": "tt", "role": "worker", "name": "A", "tools": []}
+	town.staff["tt_b"] = {"id": "tt_b", "town": "tt", "role": "worker", "name": "B", "tools": []}
+	check(not TownScript.BuildOrder.tools_off(town, tt, town.staff["tt_a"], tt_tools), "no sawmill yet: every worker makes the morning tools")
+	tt["works"] = ["sawmill"]
+	check(town._tools_wanted(tt).values().any(func(n): return int(n) > 0), "(the two workers have no tools)")
+	check(not TownScript.BuildOrder.tools_off(town, tt, town.staff["tt_a"], tt_tools), "the sawmill stands, a worker short of a tool: one worker still makes tools")
+	tt_tools["workers"] = ["tt_a", "tt_b"]
+	check(TownScript.BuildOrder.tools_off(town, tt, town.staff["tt_b"], tt_tools) and tt_tools["workers"] == ["tt_a"], "a second worker puts the tools order down (%s)" % str(tt_tools["workers"]))
+	for k in ["tt_a", "tt_b"]:
+		for cls in town._role_classes("worker"):
+			for _n in int(town.cfg["tools"].get("keep", 2)):
+				town.staff[k]["tools"].append({"id": "stone_axe", "class": cls, "uses": 50.0})
+
+	check(TownScript.BuildOrder.tools_off(town, tt, town.staff["tt_a"], tt_tools) and tt_tools["workers"].is_empty(), "nobody short of a tool: the worker leaves the tools to Tom and Pax (%s)" % str(tt_tools["workers"]))
+	check(not TownScript.BuildOrder.tools_off(town, tt, {"id": "tt_tom", "role": "manager"}, tt_tools), "Tom keeps the morning tools")
+	town.staff.erase("tt_a")
+	town.staff.erase("tt_b")
+
 	hb["staff"] = range(8).map(func(k): return "hb_w%d" % k)
 	hb.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, hb)

@@ -9567,7 +9567,7 @@ func _take_order(rec: Dictionary) -> Dictionary:
 			if str(rec.get("role", "")) == "worker" and not (job["workers"] as Array).has(id) and not _broke_crew(rec) and (_camp_wants_hand(t) or _holds_camp(t, id)):
 				continue   # the camp (or the fire's fuel) wants a worker first, or he holds it already: he keeps that (Lane A 21 Dec 2026)
 
-			if str(rec.get("role", "")) in (cfg.get("startup", {}).get("roles", ["worker"]) as Array) and _claimable(t, job) and not rec.has("camp_at"):   # a far-front camp hand goes to his front, not the town fire (G1, MOUNTAIN_RD_SPEED: about 2 h a day lost)
+			if str(rec.get("role", "")) in (cfg.get("startup", {}).get("roles", ["worker"]) as Array) and _claimable(t, job) and not rec.has("camp_at") and not BuildOrder.tools_off(self, t, rec, job):   # tools_off: after the sawmill, Tom and Pax (BuildOrder); a far-front camp hand goes to his front, not the town fire (G1, MOUNTAIN_RD_SPEED: about 2 h a day lost)
 				if not (job["workers"] as Array).has(id):
 					(job["workers"] as Array).append(id)
 
