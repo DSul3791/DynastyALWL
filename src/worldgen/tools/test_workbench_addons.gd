@@ -49,7 +49,10 @@ func _client() -> void:
 	var hint: String = view.addon_hint(level2)
 	check(hint.contains(vice_name) and hint.contains(rack_name) and hint.contains("5 m"), "a level 2 row names both add-ons and the reach (%s)" % hint)
 
-	view._world[2] = {"node": null, "number": 0, "count": 1, "pos": Vector3(2.0, 0.0, 0.0), "state": int(kinds["vice"]["state"]), "light": null}
+	view._world[2] = {"node": null, "number": 0, "count": 1, "pos": Vector3(2.0, 0.0, 0.0), "state": int(kinds["vice"]["state"]), "light": null, "site": {}}
+	view._forget_near()
+	check(view.bench_level_line().begins_with("Level 1 of 3") and view.addon_hint(level2).contains(vice_name), "a Vice blueprint site raises nothing yet (the server counts no sites)")
+	view._world[2].erase("site")
 	view._forget_near()
 	check(view.bench_level_line() == "Level 2 of 3: %s + %s" % [bench_name, vice_name], "with a Vice: level 2 (%s)" % view.bench_level_line())
 	check(view.addon_hint(level2) == "", "level 2 rows are ready now: no hint")
