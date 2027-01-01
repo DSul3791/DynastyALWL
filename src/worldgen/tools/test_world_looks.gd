@@ -142,6 +142,16 @@ func _init() -> void:
 	_check(shader.contains("if (ground_triplanar) {\n\t\t\tuv_top +="), "ground shader warps the 3 m tile on Medium and up (G2)")
 	_check(shader.contains("HEIGHT_BLEND * (dk[k] - layer_mean[k]) - h_top"), "ground shader blends layers by height (G4)")
 	_check(shader.contains("(1.0 + mix(VAST_SHADE, VAST_FAR, vast_far) * (1.0 - 2.0 * vast))"), "ground shader draws the 300 m patches (G3)")
+	# W4 cliffs (W4_CLIFFS_PLAN.md): each part has its switch bit, all on by default, and Low stays at one tap a layer.
+	for bit in ["CLIFF_STRETCH", "CLIFF_SEAMS", "CLIFF_LEDGES", "CLIFF_MOSS", "CLIFF_VALUE", "CLIFF_CRACKS"]:
+		_check(shader.contains("const int %s = " % bit) and shader.contains("(cliff_parts & %s)" % bit), "cliff part %s has a switch" % bit)
+	_check(shader.contains("uniform int cliff_parts = 63;") and GroundMaterial.cliff_parts_arg() == 63, "every cliff part is on unless a picture job turns one off")
+	var low_path: String = shader.substr(shader.find("if (!ground_triplanar) {"), shader.find("} else {\n\t\t\tvec4 tk[6];") - shader.find("if (!ground_triplanar) {"))
+	_check(low_path.count("texture(ground_detail") == 2 and low_path.contains("uv_top = side_x ? uv_x : uv_z;"), "Low reads a steep face from its side with the same taps (C1)")
+	_check(shader.contains("float px = fwidth(b);") and shader.contains("BED_M = 2.75") and shader.contains("BED_JIT = 0.45"), "rock beds 1.5 to 4 m, faded by pixel size (C3)")
+	_check(shader.find("color *= mix(1.0, ROCK_VALUE, steep_rock);") > 0 and shader.find("color *= mix(1.0, ROCK_VALUE, steep_rock);") < shader.find("snow whitens level ground"), "rock value is set before the snow (C6)")
+	var moss_at: int = shader.find("color = mix(color, MOSS_C")
+	_check(moss_at > 0 and moss_at < shader.find("Sea bed and shallows"), "moss sits on the rock before the sea bed and snow (C5)")
 
 	print("test_world_looks: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	quit(1 if _failures > 0 else 0)

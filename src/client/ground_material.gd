@@ -27,6 +27,20 @@ const float HEIGHT_BLEND = 0.6;   // W3 G4: how much the photo height moves a la
 const float HEIGHT_EDGE = 0.2;    // the width of the meeting band, in weight
 const float VAST_SHADE = 0.12;    // W3 G3: brightness swing of the 300 m patches, either way
 const float VAST_FAR = 0.22;      // the same past three grass-card radii, where the patch is the only thing that breaks a far field
+// World looks W4 (WORLD_LOOKS_PLAN.md 4.2, world-looks/W4_CLIFFS_PLAN.md): cliff and mountain faces. Each part can be switched off for a picture
+// (cliff_parts bits; GroundMaterial.cliff_parts_arg, --cliff-parts=N), so one weak part does not hold back the others (coordinator 1 Jan 2027).
+const int CLIFF_STRETCH = 1;      // C1: Low reads a face from the side that faces it most, not the stretched top projection
+const int CLIFF_SEAMS = 2;        // C2: Medium and up: sharper projection blend and wandering side tiles (the W1 peak's chevrons)
+const int CLIFF_LEDGES = 4;       // C3: rock beds 1.5 to 4 m thick, lit lip and dark undercut
+const int CLIFF_MOSS = 8;         // C5: moss on shaded ledges and gentle bare rock
+const int CLIFF_VALUE = 16;       // C6: rock about twice as bright as lit turf (the W1 peak read near white)
+const int CLIFF_CRACKS = 32;      // C4: joints and cracks cool blue-grey on the shaded side
+uniform int cliff_parts = 63;
+const float BED_M = 2.75;         // C3: mean bed thickness; each bed's lower edge moves by up to BED_JIT of it, so beds run 1.5 to 4 m
+const float BED_JIT = 0.45;
+const float BED_TILT_M = 12.0;    // C3: the beds rise and fall by this much over about 125 m (about 5 degrees)
+const float ROCK_VALUE = 0.72;    // C6: rock albedo scale on steep rock
+const vec3 MOSS_C = vec3(0.065, 0.085, 0.03);   // C5: dark moss (linear), under the turf's 0.15-0.22 green
 const float LOW_WIDE_M = 60.0;    // Low reads the 13 m tile only this near (the photo detail is at full strength to 60 m)
 uniform float layer_of[64];
 uniform float layer_mean[6];
@@ -273,7 +287,7 @@ void fragment() {
 	vec3 tri_normal = normalize(mix(abs(world_normal), abs(face_normal), sliver));
 	vec3 tw = vec3(0.0, 1.0, 0.0);
 	if (ground_triplanar && tri_normal.y < 0.93) {
-		tw = pow(tri_normal, vec3(4.0));
+		tw = pow(tri_normal, vec3((cliff_parts & CLIFF_SEAMS) != 0 ? 8.0 : 4.0));   // C2: power 8 keeps two crossing copies to a narrow seam
 		tw /= tw.x + tw.y + tw.z;
 	}
 	float detail = 0.0;
@@ -290,6 +304,11 @@ void fragment() {
 		// up: the 3 m tile wanders by up to 0.6 of a tile over about 14 m, so its grid never lines up into rows across a field. Low skips it.
 		if (ground_triplanar) {
 			uv_top += (vec2(vnoise(world_pos * 0.07), vnoise(world_pos * 0.07 + 19.0)) - 0.5) * 0.6;
+			if ((cliff_parts & CLIFF_SEAMS) != 0 && tw.y < 0.99) {   // C2: the side tiles wander too, so a face's 3 m grid does not line up into chevrons
+				vec2 side_wander = (vec2(vnoise(world_pos * 0.07 + 37.0), vnoise(world_pos * 0.07 + 53.0)) - 0.5) * 0.6;
+				uv_x += side_wander;
+				uv_z += side_wander;
+			}
 		}
 		// G1: a second, 13 m tile of the same photo on the top projection, mixed 60/40, so patch-size detail shows with the pebble-size detail
 		// and the 3 m repeat breaks up. The mix of two copies is flatter than one, so the detail is pushed back by WIDE_LIFT. One tap a layer.
@@ -299,6 +318,15 @@ void fragment() {
 			// tap only within LOW_WIDE_M (fading out over its last 15 m), so Low pays the second tap only on the near ground.
 			float wide_w = WIDE_SHARE * (1.0 - smoothstep(LOW_WIDE_M - 15.0, LOW_WIDE_M, dist));
 			float lift = mix(1.0, WIDE_LIFT, wide_w / WIDE_SHARE);
+			// C1: on a face steeper than about 55 degrees the top projection stretches into streaks; Low reads the side that faces it most
+			// instead (the same one tap, so no extra cost). The bump is in the top projection's frame, so it is dropped there.
+			float push_w = 1.0;
+			if ((cliff_parts & CLIFF_STRETCH) != 0 && tri_normal.y < 0.57) {
+				bool side_x = tri_normal.x > tri_normal.z;
+				uv_top = side_x ? uv_x : uv_z;
+				uv_wide = (side_x ? world_pos.zy : world_pos.xy) / (tile_m * WIDE_TILE) + vec2(0.37, 0.71);
+				push_w = 0.0;
+			}
 			for (int k = 0; k < 6; k++) {
 				if (lw[k] < 0.02) {
 					continue;
@@ -308,7 +336,7 @@ void fragment() {
 					t = mix(t, texture(ground_detail, vec3(uv_wide, float(k))), wide_w);
 				}
 				detail += (t.r - layer_mean[k]) * lift * layer_strength[k] * lw[k];
-				slope_push += (t.gb * 2.0 - 1.0) * lift * layer_bump[k] * lw[k];
+				slope_push += (t.gb * 2.0 - 1.0) * lift * layer_bump[k] * lw[k] * push_w;
 				tex_rough += t.a * lw[k];
 				rough_w += lw[k];
 			}
@@ -410,11 +438,38 @@ void fragment() {
 	}
 
 	// Rock strata on steep faces: bands that wander with the surface.
-	float strata = vnoise(vec3(world_pos.x * 0.03, world_pos.y * 0.4 + large * 3.0, world_pos.z * 0.03));
 	// The bands are about 2.5 m thick, so from far away they alias into wavy ripples across a cliff
 	// (owner screenshot, build 393): they fade out with distance and are a little gentler near.
 	float strata_fade = 1.0 - smoothstep(60.0, 220.0, dist);
-	color *= mix(1.0, 0.86 + 0.28 * strata, rock_mask * strata_fade);
+	float bed_lip = 0.0;   // C3 and C5: 1 on the lit top lip of a bed
+	if ((cliff_parts & CLIFF_LEDGES) == 0) {
+		float strata = vnoise(vec3(world_pos.x * 0.03, world_pos.y * 0.4 + large * 3.0, world_pos.z * 0.03));
+		color *= mix(1.0, 0.86 + 0.28 * strata, rock_mask * strata_fade);
+	} else {
+		// C3: beds of rock. b counts beds up the face; a slow noise tilts them. Each bed's lower edge moves by a hash of its number, so the
+		// beds run 1.5 to 4 m thick. t is the height inside the bed, 0 at its foot and 1 at its top: the top is a lit lip (the shelf) and
+		// the foot just above it a dark undercut, so each ledge reads as a light line over a dark one. Each bed has its own tone.
+		// The lines fade by the pixel's size in beds (fwidth), not by distance, so they never shimmer; the bed tone stays to twice as far
+		// at half strength, so a far cliff reads layered (plan pass 14).
+		float b = (world_pos.y + (vnoise(world_pos * vec3(0.008, 0.0, 0.008) + 71.0) - 0.5) * BED_TILT_M) / BED_M;
+		float bi = floor(b);
+		float f = b - bi;
+		float o0 = hash3(vec3(bi, 3.0, 7.0)) * BED_JIT;
+		float o1 = hash3(vec3(bi + 1.0, 3.0, 7.0)) * BED_JIT;
+		float om = hash3(vec3(bi - 1.0, 3.0, 7.0)) * BED_JIT;
+		bool lower = f < o0;   // below this bed's moved foot: still the bed under it
+		float bed_t = lower ? (f + 1.0 - om) / (1.0 + o0 - om) : (f - o0) / (1.0 + o1 - o0);
+		float bed_id = lower ? bi - 1.0 : bi;
+		float px = fwidth(b);
+		float line_k = 1.0 - smoothstep(0.04, 0.12, px);
+		float tone_k = (1.0 - smoothstep(0.25, 0.6, px)) * mix(1.0, 0.5, smoothstep(60.0, 220.0, dist));
+		bed_lip = smoothstep(0.86, 0.97, bed_t) * line_k;
+		float under = (1.0 - smoothstep(0.0, 0.07, bed_t)) * line_k;
+		float bed_w = rock_mask * smoothstep(0.26, 0.45, slope);   // the same faces as steep_rock below
+		float bed_shade = (1.0 + 0.22 * (hash3(vec3(bed_id, 11.0, 5.0)) - 0.5) * 2.0 * tone_k) * (1.0 + 0.3 * bed_lip) * (1.0 - 0.45 * under);
+		color *= mix(1.0, bed_shade, bed_w);
+		bed_lip *= bed_w;
+	}
 
 	// Mountain macro look (Tyler, 2026-10-21: far rock was one smooth lilac blob once the detail faded):
 	// colour and shading that survive distance. Broad patches of warm, cool and rusty rock on steep faces, and
@@ -425,6 +480,10 @@ void fragment() {
 	rock_color = mix(rock_color, vec3(0.34, 0.22, 0.15), smoothstep(0.62, 0.8, macro_b) * 0.5);
 	float steep_rock = rock_mask * smoothstep(0.26, 0.45, slope);   // from the same 42 degrees as the face above, so far mountainsides read as rock
 	color = mix(color, rock_color * (0.8 + 0.5 * macro_b), steep_rock * 0.8);   // 0.6 left the faces pale (rocks8)
+	if ((cliff_parts & CLIFF_VALUE) != 0) {
+		color *= mix(1.0, ROCK_VALUE, steep_rock);   // C6: before the snow, so snow keeps its brightness; ore and coal outcrops are models, not this
+	}
+	float shade_side = 1.0 - clamp(dot(world_normal, ground_sun_toward), 0.0, 1.0);   // C4 and C5: 1 on the side away from the sun
 	// The rocky texture itself (Dave 27 Nov 2026: "can we put a texture on the mountain side its just smooth gray"): blocks a few metres
 	// across, each its own shade, with dark joints between and a finer set of cracks near, on all bare mountainside from about 25 degrees (the
 	// terrain's smoothed normals put most mountain foot slopes at 30 to 40 degrees, under the 42 of steep_rock: rocks9 showed no blocks
@@ -445,9 +504,20 @@ void fragment() {
 		}
 		float block_shade = 0.66 + 0.6 * big.x;
 		color *= mix(1.0, block_shade * (1.0 - 0.6 * joints) * (1.0 - 0.4 * cracks), rocky);
+		if ((cliff_parts & CLIFF_CRACKS) != 0) {   // C4: in shade a crack takes the sky's blue-grey light; in sun it stays warm (plan pass 16)
+			color *= mix(vec3(1.0), vec3(0.86, 0.93, 1.12), clamp(joints * 0.7 + cracks, 0.0, 1.0) * shade_side * rocky);
+		}
 	}
 	float crease = clamp(length(fwidth(world_normal)) * 4.0, 0.0, 1.0);
 	color *= 1.0 - 0.3 * crease * rock_mask;
+	if ((cliff_parts & CLIFF_MOSS) != 0) {
+		// C5: moss holds where water and shade stay: on bed lips and on bare rock gentler than about 35 degrees, more on the side away from
+		// the sun, in patches, thinning out above 700 m. Not on a vertical face. The snow below covers it.
+		float gentle = rock_mask * (1.0 - smoothstep(0.12, 0.2, slope));
+		float moss_w = max(gentle, bed_lip * 0.7) * (0.35 + 0.65 * shade_side) * smoothstep(0.35, 0.65, vnoise(world_pos * 0.15 + 29.0));
+		moss_w *= 1.0 - smoothstep(700.0, 1000.0, world_pos.y);
+		color = mix(color, MOSS_C * (0.8 + 0.4 * medium), moss_w * 0.75);
+	}
 
 	// Sea bed and shallows: wet, muddy.
 	color = mix(vec3(0.07, 0.065, 0.05), color, smoothstep(-3.0, 0.0, world_pos.y));
@@ -969,7 +1039,17 @@ static func make(tables, quality: int = 2) -> ShaderMaterial:
 	material.set_shader_parameter("pool_level", POOL_LEVEL)
 	set_layer_params(material)
 	apply_quality(material, quality)
+	material.set_shader_parameter("cliff_parts", cliff_parts_arg())
 	return material
+
+
+# W4 picture switch: --cliff-parts=N (the CLIFF_* bits in SHADER; 63 all on, the default). A picture job turns one part off to judge it alone.
+static func cliff_parts_arg() -> int:
+	for arg in OS.get_cmdline_user_args() + OS.get_cmdline_args():
+		if str(arg).begins_with("--cliff-parts="):
+			return clampi(int(str(arg).get_slice("=", 1)), 0, 63)
+
+	return 63
 
 
 static func set_layer_params(material: ShaderMaterial) -> void:
