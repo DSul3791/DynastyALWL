@@ -4649,6 +4649,7 @@
 		{
 			"id": 80,
 			"name": "wild_banana",
+			"seasonal": true,
 			"display": "Wild banana",
 			"kind": "shrub",
 			"shape": "palm",
@@ -4753,6 +4754,7 @@
 		{
 			"id": 82,
 			"name": "prickly_pear",
+			"seasonal": true,
 			"display": "Prickly pear",
 			"kind": "shrub",
 			"shape": "cactus",

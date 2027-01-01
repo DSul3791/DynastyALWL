@@ -437,7 +437,7 @@ func _refresh_look(capacity: int, fire: bool) -> void:
 		_lock.visible = view.chest_keep_out and not fire
 
 	if is_instance_valid(_drop_all):
-		_drop_all.visible = autoload_shown() and not fire   # a fire keeps what burns in it
+		_drop_all.visible = autoload_shown() or view.chest_id == RideRules.SADDLEBAG_ID   # a campfire's store and a horse's saddlebags too (Dave 30 Dec 2026); the wood burning now stays in the fire
 
 	if is_instance_valid(_autoload):
 		var shown: bool = autoload_shown()

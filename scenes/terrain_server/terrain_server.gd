@@ -64,6 +64,7 @@ const TribesScript := preload("res://src/stream/server_tribes.gd")
 const RuinsScript := preload("res://src/stream/server_ruins.gd")
 const AnimalsScript := preload("res://src/stream/server_animals.gd")
 const EditedGroundScript := preload("res://src/stream/edited_ground.gd")
+const NpcWalkWorld := preload("res://src/stream/npc_walk_world.gd")   # the solid world NPCs walk in (Dave 31 Dec 2026: walls, trees, logs, floors, stairs)
 const CoarseGroundScript := preload("res://src/stream/server_coarse_ground.gd")
 const FogGroundScript := preload("res://src/shared/fog_ground.gd")
 const TrailsScript := preload("res://src/stream/server_trails.gd")
@@ -887,6 +888,11 @@ func _ready() -> void:
 	edited_ground.ops = store.ops
 	edited_ground.surface = func(x, z): return generator.surface_height(x, z)
 	animals.ground_height = edited_ground.height   # the ground with every dig and fill (edited_ground.gd): animals walk on and drop to it
+	npcs.walk = NpcWalkWorld.new()   # NPCs stand on the dug ground, foundations, floors and stairs, and go round walls, trunks, log piles and heaps (npc_walk_world.gd)
+	npcs.walk.ground = func(x, z): return town_work.tunnel_floor(x, z, edited_ground.height(x, z)) if town_work != null else edited_ground.height(x, z)   # town miners walk on their tunnel's floor
+	npcs.walk.deep_water = npcs.blocked
+	npcs.walk.trunks = _arrow_trunks
+	npcs.walk.items = items
 	items.ground_now = edited_ground.height   # where carcasses, arrows, thrown things, litter and regrown plants come down (round 7)
 	animals.ground_edited = edited_ground.is_edited
 	animals.blocked = npcs.blocked
@@ -1351,6 +1357,7 @@ func _ready() -> void:
 	items.town_rank_changed = func(peer, town_id, rank): TownStanding.trusted_say(items, peer, str(rank), str(town_work.town_of(str(town_id)).get("name", "the town")))
 	dialogue.inn_room = town_work.inn_room   # the innkeeper rents a bed at the inn (Dave 21 Dec 2026)
 	dialogue.town = town_work   # table games with a townsman seated at the inn: his seat and purse (inn_cards.gd, G17 slice 3b)
+	dialogue.deposit = func(peer: int, npc_id: String) -> String: return preload("res://src/stream/town_deposit.gd").deal(town_work, npc_id, peer)   # drop-off sale (Dave 1 Jan 2027)
 	dialogue.temple = town_work.temple.talk   # the temple keeper's meal and gifts (town_temple.gd)
 	dialogue.board_talk = town_work.board.talk   # the town job board's page (town_board.gd; town audit 23 Dec 2026: lost in merge a36407023)
 	dialogue.hire_talk = town_work.hire.talk   # G14: players hire a town worker (town_hire.gd)

@@ -102,6 +102,7 @@ class FakeTown:
 
 
 func _init() -> void:
+	preload("res://src/stream/town_food.gd")._vitals = preload("res://src/worldgen/tools/town_food_pin.gd").vitals()   # food plan N2: town logic runs on pinned food kcal (town_food_pin.gd)
 	var town := FakeTown.new()
 	town.cfg = {"inn_wants": {"write_h": 13.0, "keep_days": 2, "part_share": 0.25, "supplier_rows": 2, "hold_h": 1.0}, "trades": {"markup": 1.2},
 		"inn_staff": {"shop": {"stock_rules": {"fruit_juice": [10, 6], "fish_stew": [10, 6]}},

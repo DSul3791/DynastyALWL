@@ -68,7 +68,8 @@
 	],
 	"hint_wet": [
 		"I'm soaked right through.",
-		"These wet clothes are making me miserable. I should dry off."
+		"These wet clothes are making me miserable. I should dry off.",
+		"A hide cloak would keep most of the rain off."
 	],
 	"hint_tired": [
 		"I can barely keep my eyes open.",
@@ -106,9 +107,9 @@
 		"twine": "Now I can twist that fibre into twine. Three fibre to a twine.",
 		"torch_night": "Nights here are long and dark. I should make a torch before this one comes.",
 		"hoe": "A wooden hoe and a wooden shovel next. A few sticks and some twine.",
-		"axe": "I want a stone axe. A stone, a stick and two twine should do it. Stone tied on with twine won't last, and it can't be sharpened. When it breaks, I'll make another.",
+		"axe": "I want a stone axe. Two stones, a stick and two twine should do it. Stone tied on with twine won't last, and it can't be sharpened. When it breaks, I'll make another.",
 		"hammer": "A stone hammer next. With it I can build things.",
-		"knife": "I could use a knife. Two stones and a stick.",
+		"knife": "I could use a knife. One stone and a stick.",
 		"stone_tools": "I should finish the stone set with a pickaxe.",
 		"fell": "Time to put the axe to work. A tree, or a rock.",
 		"rock_hammer": "That hammer should break a rock better than the axe does.",
@@ -235,7 +236,7 @@
 		"food_basket": "Food keeps better stored than in my pack. A basket would do.",
 		"fruit_store": "Winter is long. I should start storing food that keeps.",
 		"winter_food": "I need enough food stored for the whole winter.",
-		"jerky": "Raw meat and salt on the drying rack make jerky.",
+		"jerky": "A drying rack. Berries and jerky would keep far longer.",
 		"salted_fish": "A fish cured with salt would keep through the winter.",
 		"winter_store": "I should carry a few foods that keep.",
 		"sewing_needle": "A bone needle, and I could sew hides into clothes.",

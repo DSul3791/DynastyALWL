@@ -382,12 +382,14 @@ func _init() -> void:
 		if raw_n == 0 or out_n == 0 or bool(items.table.entry(str(raw_id)).get("future", false)):
 			continue
 
-		items.inventory_of(cook).add(raw_n, 1)
+		var need: int = items._cooks_need(str(raw_id))   # food plan N2: 8 radishes make one Roast roots
+		var gives: int = 1 if need > 1 else maxi(int(items._cooking.get("cooks_give", {}).get(raw_id, 1)), 1)   # an unweighed cod: 3 steaks
+		items.inventory_of(cook).add(raw_n, need)
 		var before: int = have(cook, out_n)
 		items._last_cook.clear()
 		items.action(cook, Net.ACT_COOK, fire, 0, 0, Vector3.ZERO)
 
-		if have(cook, out_n) != before + 1 or have(cook, raw_n) != 0:
+		if have(cook, out_n) != before + gives or have(cook, raw_n) != 0:
 			wrong.append(raw_id)
 			items.inventory_of(cook).remove(raw_n, have(cook, raw_n))
 

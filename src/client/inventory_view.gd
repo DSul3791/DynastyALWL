@@ -45,6 +45,7 @@ const InventoryScript := preload("res://src/shared/inventory.gd")
 const RecipeTableScript := preload("res://src/shared/recipe_table.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const StructureLook := preload("res://src/shared/structure_look.gd")
+const DryingRack := preload("res://src/shared/drying_rack.gd")   # a Drying rack stack's line: its drying time left, or paused by rain (drying rack plan, 31 Dec 2026)
 const BinRules := preload("res://src/shared/bin_rules.gd")   # resource bins: the resource surface (_note_bin, GOALS-REPAIR R6)
 const StationUse := preload("res://src/client/ui/inventory/station_use.gd")
 const StoreRules := preload("res://src/shared/store_rules.gd")   # what a store takes (the server's rule)
@@ -1329,6 +1330,9 @@ func _probe_structure_for(id: int) -> Dictionary:
 
 		return {"prompt": "Press E to put out", "tap": use_tap}
 
+	if bool(store_def.get("drying", false)):   # the Drying rack (Dave 31 Dec 2026: "it needs an inventory and it doesnt need a menu"): E and F open its store
+		return {"prompt": "Press E or F to open the %s%s (hold E to take it down)" % [table.sentence_name(_world[id]["number"]), wheel_note(id)], "tap": func(): _ask_open(id), "hold": take_down}
+
 	if str(store_def.get("station", "")) != "" and (int(store_def.get("out_slots", 0)) > 0 or bool(store_def.get("one_store", false))):   # a station with a store (master s2.5): E opens the store, F crafts
 		return {"prompt": "Press E to open the %s%s, F to use it%s (hold E to take it down)" % [table.sentence_name(_world[id]["number"]), _fill_note(id), wheel_note(id)], "tap": func(): _ask_open(id), "hold": take_down}
 
@@ -1422,7 +1426,7 @@ func _probe_structure_for(id: int) -> Dictionary:
 
 	# A light (a torch stuck in the ground or on a wall, a wall torch, a chandelier): E lights it with its fuel from the pack (a stick for a torch), hold E takes it down.
 	if str(station_def.get("use", "")) == "light":
-		var burning: bool = _world[id].get("light") != null
+		var burning: bool = _world[id].get("light") != null or bool(_world[id].get("fix_lit", false))
 		var what: String = "the torch" if bool(station_def.get("hand_placed", false)) else "it"
 		var tap: Callable = func():
 			if burning:
@@ -1975,6 +1979,10 @@ func open_container() -> bool:
 	var best_def: Dictionary = _structure_by_state(int(_world[best]["state"]))
 
 	if str(best_def.get("use", "")) == "smelt":   # a Smelter: its store (hopper, input, rack); it crafts nothing
+		_ask_open(best)
+		return true
+
+	if bool(best_def.get("drying", false)):   # the Drying rack: its store only, no Craft tab first
 		_ask_open(best)
 		return true
 
@@ -2648,7 +2656,7 @@ func _felled_bark(species: String, radius: float, span: float) -> Material:
 	return mat
 
 
-# A stump (state 4): a short bark drum with a pale cut face and a darker ring on top and root swell round its foot. A felled tree's logs are ordinary loose
+# A stump (state 4): a short bark drum with the logs' plain cut face on top and root swell round its foot. A felled tree's logs are ordinary loose
 # items (_swing_down brings them down). A stump the server still marks "fresh" belongs to a tree that is falling now: its crown's grass lies flat once the
 # tree is down (FALL_S).
 func _make_felled(extra: Dictionary) -> Node3D:
@@ -2665,29 +2673,12 @@ func _make_felled(extra: Dictionary) -> Node3D:
 	mesh_node.mesh = cyl
 	mesh_node.position = Vector3(0.0, height * 0.5, 0.0)
 	root.add_child(mesh_node)
-	# Looks (Kathleen, stage-1 pass): a pale cut face with a darker ring on the stump top and root swell round its foot, so a stump is not a bare drum.
-	var cut: StandardMaterial3D = StandardMaterial3D.new()
-	cut.albedo_color = Color(0.72, 0.58, 0.38)
-	var ring: StandardMaterial3D = StandardMaterial3D.new()
-	ring.albedo_color = Color(0.5, 0.36, 0.2)
+	# Looks (Kathleen, stage-1 pass): a pale cut face on the stump top and root swell round its foot, so a stump is not a bare drum. The face is the
+	# logs' one cut-wood face (cut_end_material; Dave 1 Jan 2027: the old hard dark ring read as a hole), on the drum's own top ring.
 	var face: MeshInstance3D = MeshInstance3D.new()
-	var disc: CylinderMesh = CylinderMesh.new()
-	disc.top_radius = cyl.top_radius * 0.93
-	disc.bottom_radius = cyl.top_radius * 0.93
-	disc.height = 0.012
-	disc.material = cut
-	face.mesh = disc
-	face.position = Vector3(0.0, height * 0.5 + 0.004, 0.0)
+	face.mesh = cut_face(cyl.top_radius, cyl.radial_segments)
+	face.position = Vector3(0.0, height * 0.5 + 0.003, 0.0)
 	mesh_node.add_child(face)
-	var core: MeshInstance3D = MeshInstance3D.new()
-	var inner: CylinderMesh = CylinderMesh.new()
-	inner.top_radius = cyl.top_radius * 0.55
-	inner.bottom_radius = cyl.top_radius * 0.55
-	inner.height = 0.016
-	inner.material = ring
-	core.mesh = inner
-	core.position = face.position + Vector3(0.0, 0.001, 0.0)
-	mesh_node.add_child(core)
 	var stub_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	stub_rng.seed = int(radius * 1000.0) + int(float(extra.get("length", 8.0)))
 
@@ -4263,6 +4254,8 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				smelter_lit_changed = smelter_lit_changed or (row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("done") and bool(row[5]["done"]) != bool(_world[id].get("mine_done", false)))
 				# A Log raft's sail raised, lowered or furled is drawn again (raft_look.gd draws the sail by its step).
 				smelter_lit_changed = smelter_lit_changed or (row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("raft") and str(row[5]["raft"]) != str(_world[id].get("raft", "")))
+				# A light (fireplace, wall torch, chandelier) lit or put out is drawn again: its flames, light and chimney smoke are added only as it is built (Dave 1 Jan 2027: "it says it burns but there is no fire in it").
+				smelter_lit_changed = smelter_lit_changed or (str(_structure_by_state(state).get("use", "")) == "light" and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and bool(row[5].get("lit", false)) != bool(_world[id].get("fix_lit", false)))
 				_note_platter(id, row, state)
 				_note_store(id, row)
 				_note_saw(id, row)
@@ -4345,6 +4338,9 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			_world[id] = {"node": node, "number": row[1], "count": 1, "pos": row[3], "state": state, "light": fixture_light, "roof": roof_key, "yaw": rad_to_deg(yaw), "on": row.size() > 5 and bool((row[5] as Dictionary).get("on", false)), "label": str((row[5] as Dictionary).get("label", "")) if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else ""}
 			_close_note(id)
 			_note_first_shown(int(row[1]), state)
+
+			if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and bool((row[5] as Dictionary).get("lit", false)):
+				_world[id]["fix_lit"] = true   # drawn lit: a later row that puts it out draws it again (above)
 
 			if site_extra == null and StructureLook.look_of(state) == "fireplace":
 				_fireplaces[id] = true
@@ -5378,8 +5374,9 @@ uniform vec3 moss_color").replace("\tALBEDO = mix(stone * (0.85 + 0.3 * mottle),
 	var field: bool = int(extra.get("field", 0)) == 1 and not ore_rock   # a rock of the rocky ground (PR #1988): broken grey rock, as tall as wide
 	var entry: Dictionary = {"node": null, "shape": null, "lump": null, "pos": row[3], "left": left, "total": maxi(int(extra.get("total", left)), 1), "radius": float(extra.get("radius", 0.5)),
 		"ore": str(extra.get("ore", "")),   # what its look shows (a copper rock is green): the robot play-tester picks the rock for the ore it needs
+		"grade": float(extra.get("grade", -1.0)),   # its share of ore (server rows; -1 none): the look label and the ore cover (boulder_label, OreRockLook.cover_of)
 		"mesh": OreRockLook.mesh_for(float(extra.get("yaw", 0.0)), ang) if ore_rock or field or OreRockLook.shape_of(ang) == 2 else _boulder_mesh,
-		"material": OreRockLook.material(str(extra.get("ore", ""))) if ore_rock else (_field_rock_material() if field and not OUTCROP_LOOK.has(str(extra.get("ore", ""))) else _boulder_material(str(extra.get("ore", "")), float(extra.get("grade", VEIN_GRADE_PLAIN)))),
+		"material": OreRockLook.material(str(extra.get("ore", "")), float(extra.get("grade", -1.0))) if ore_rock else (_field_rock_material() if field and not OUTCROP_LOOK.has(str(extra.get("ore", ""))) else _boulder_material(str(extra.get("ore", "")), float(extra.get("grade", VEIN_GRADE_PLAIN)))),
 		"tall": FIELD_TALL if field and OreRockLook.shape_of(ang) != 0 else 1.0,
 		"yaw": float(extra.get("yaw", 0.0)), "tilt": extra.get("tilt", []), "skirt": extra.get("skirt", []),
 		"variant": maxi(RockSkirt.variant_of(extra), 0),   # 4 skirt values: the foot band's boulder field
@@ -5497,7 +5494,7 @@ func _rock_body(id: int) -> void:
 
 	_rock_added_frame += 1 + ((_skirt_mesh(int(entry["variant"]))[1] as Array).size() if (entry["skirt"] as Array).size() >= 3 else 0)
 	var body: StaticBody3D = StaticBody3D.new()
-	body.set_meta("boulder", true)   # the look label names it (terrain_client _inspect_target: it showed the soil under it, TEST-013)
+	body.set_meta("boulder", id)   # the look label names it (terrain_client _inspect_target -> boulder_label; it showed the soil under it, TEST-013)
 	var shape: CollisionShape3D = CollisionShape3D.new()
 	shape.shape = ConvexPolygonShape3D.new()   # the drawn rock's own hull (_size_boulder)
 	body.add_child(shape)
@@ -6010,6 +6007,33 @@ func _skirt_hulls(variant: int, radius: float) -> Array:
 
 
 const VEIN_GRADE_PLAIN := 0.3   # the grade the OUTCROP_LOOK line widths are drawn at; a row without a grade looks as before
+
+
+# The look label of a boulder (Dave 31 Dec 2026: a rock that looked pure copper gave 1 copper ore in 35 blows): "Rock", or its ore and how rich
+# it is, in the same steps as its drawn ore cover (OreRockLook.cover_of), e.g. "Copper rock (poor)". Limestone, chalk and marble are their
+# own rock (a fixed share, boulders.json ore rock_piece_share), so they show no grade.
+const GRADE_WORDS := ["poor", "fair", "good", "rich"]   # one per OreRockLook.COVER_STEPS step
+const OWN_ROCKS := ["limestone", "chalk", "marble", "meteorite"]
+
+
+func boulder_label(id: int) -> String:
+	var entry: Dictionary = _boulders.get(id, {})
+	var ore: String = str(entry.get("ore", ""))
+
+	if ore == "":
+		return "Rock"
+
+	if OWN_ROCKS.has(ore):
+		return ore.capitalize()
+
+	var named: String = "%s rock" % ore.capitalize()
+	var grade: float = float(entry.get("grade", -1.0))
+
+	if grade < 0.0:
+		return named
+
+	var step: int = clampi(int(round(OreRockLook.cover_of(grade) * OreRockLook.COVER_STEPS)) - 1, 0, GRADE_WORDS.size() - 1)
+	return "%s (%s)" % [named, GRADE_WORDS[step]]
 
 
 # The boulder material for a row's "ore": the plain granite for "" (or an ore with no OUTCROP_LOOK), else that ore's own copy, made once per
@@ -6707,7 +6731,7 @@ const DROP_ALL_BEHIND_M := 1.5   # Drop all lands this far behind the player (aw
 # Drop all (ACT_BULK kind 4): the server drops every stack of the open container at a spot behind the player. Auto pickup leaves those items
 # alone for its usual 15 s, as after a pack drop.
 func drop_all() -> void:
-	if net == null or not chest_mode or chest_id < 0 or _player_position.is_null():
+	if net == null or not chest_mode or (chest_id < 0 and chest_id != RideRules.SADDLEBAG_ID) or _player_position.is_null():   # saddlebags too (Dave 30 Dec 2026)
 		return
 
 	var here: Vector3 = _player_position.call()
@@ -6720,10 +6744,15 @@ func drop_all() -> void:
 	var now_msec: int = Time.get_ticks_msec()
 	var box = chest_inv
 
+	var row_at: Variant = _world.get(chest_id, {}).get("pos", null) if chest_id >= 0 else null   # a vehicle drops behind its rear (Dave 30 Dec 2026): near it, not behind the player
+
 	if box != null and auto_pickup != null:
 		for slot in box.slot_count:
 			if box.numbers[slot] != 0:
 				auto_pickup.note_drop(box.numbers[slot], at, now_msec)
+
+				if row_at is Vector3:
+					auto_pickup.note_drop(box.numbers[slot], row_at, now_msec)
 
 	net.inventory_action.rpc_id(1, Net.ACT_BULK, 4, 0, 0, at)
 
@@ -7936,6 +7965,8 @@ func _model_for_look(look: String, state: int, extra: Dictionary) -> Node3D:
 		return piece
 
 	match look:
+		"chalk_square":
+			return preload("res://src/client/chalk_look.gd").square(StructureLook.foot_of(state))   # the town drop-off's chalk line (Dave 30 Dec 2026)
 		"log_raft":
 			return RaftLook.build(_structure_by_state(state).get("raft", {}), extra.get("raft", [0, 1]))   # the sail by its step (LOG_RAFT.md)
 		"outrigged_canoe":
@@ -7998,9 +8029,39 @@ func _site_lines(site: Array, title: String = "") -> String:
 			continue
 
 		var colour: String = "#55ee66" if int(line[2]) >= need else "#ff5555"
-		lines.append("[color=%s]%d %s  (%d to hand)[/color]" % [colour, need, table.cost_sentence(table.number_of(str(line[0]))), int(line[2])])
+		var where: String = "" if int(line[2]) >= need else made_where(str(line[0]))
+		lines.append("[color=%s]%d %s  (%d to hand)%s[/color]" % [colour, need, table.cost_sentence(table.number_of(str(line[0]))), int(line[2]), where])
 
 	return "[center]%s[/center]" % "\n".join(lines)
+
+
+# Where a missing material is made, for the blueprint list's red lines (QA #201, DungeonMaster: "wooden pins? where are they, where do I look, how
+# do I build it?"): "made by hand" when any recipe that gives it needs no station (planks: recipe 159, not the sawmill), else the station of the
+# lowest numbered recipe, "made at a wooden workbench" (_station_label). "" for a material no recipe makes (logs, stones, clay) and for one the
+# player gathers off the ground though a recipe also gives it (GATHERED_TOO: sticks, also cut from blackthorn).
+const GATHERED_TOO := ["stick"]
+
+
+func made_where(item_id: String) -> String:
+	if recipes == null or GATHERED_TOO.has(item_id):
+		return ""
+
+	var first: Dictionary = {}
+
+	for number in recipes.makers_of(table.number_of(item_id)):   # recipe_table never loads retired rows
+		var r: Dictionary = recipes.recipe(int(number))
+
+		if str(r.get("station", "")) == "":
+			return " - made by hand"
+
+		if first.is_empty():
+			first = r
+
+	if first.is_empty():
+		return ""
+
+	var label: String = _station_label(first)
+	return " - made at %s %s" % ["an" if "aeiou".contains(label.left(1).to_lower()) else "a", label]
 
 
 # A blueprint's name for its list: the piece it builds, "Wall - Crude (blueprint)".
@@ -8141,22 +8202,40 @@ func _mesh_for(number: int) -> Mesh:
 	return _meshes[number]
 
 
-# A cut log lying along X: bark on the sides (species texture and tint, as the felled trunk), pale cut faces with a darker heart at both ends. 3.0 m for every log, the plain Log too (drops.json log_length_m).
+# A cut log lying along X: bark on the sides (species texture and tint, as the felled trunk) and a plain cut face at both ends. 3.0 m for every log,
+# the plain Log too (drops.json log_length_m). The CylinderMesh's top (r1) lies at -x once turned, its bottom (r0, the butt) at +x.
+# Dave 1 Jan 2027 ("some of the ends dont match the diameter of the actual logs"; they read as hollow pipes): each end disc took the other end's
+# radius (r1 at +x), so at the butt the disc sat inside an open side (a see-through ring) and at the top it stuck out like a flange, and a hard dark
+# heart disc read as a hole. Each cap is now built from the side's own end ring (log_caps), so it cannot differ, with one cut-wood face (cut_end_material).
+const LOG_SIDES := 16   # 10 read as flat-sided ends close up; 16 is about 100 triangles a log
+static var _cut_end_material: StandardMaterial3D = null
+
+
 func _log_mesh(id: String) -> ArrayMesh:
 	var plain: bool = id == "log"
 	var length: float = 3.0
 	var r0: float = 0.28
 	var r1: float = 0.22
+	var mesh: ArrayMesh = ArrayMesh.new()
+	var side: Array = log_side(r0, r1, length)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, side)
+	mesh.surface_set_material(0, _felled_bark("" if plain else id.substr(4), r0, length))
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, log_caps(side[Mesh.ARRAY_VERTEX], length * 0.5))
+	mesh.surface_set_material(1, cut_end_material())
+	return mesh
+
+
+# A log's bark side lying along x: an open tapered tube, r1 at -x, r0 (the butt) at +x.
+static func log_side(r0: float, r1: float, length: float) -> Array:
 	var cyl: CylinderMesh = CylinderMesh.new()
 	cyl.top_radius = r1
 	cyl.bottom_radius = r0
 	cyl.height = length
-	cyl.radial_segments = 10
+	cyl.radial_segments = LOG_SIDES
 	cyl.rings = 1
 	cyl.cap_top = false
 	cyl.cap_bottom = false
 	var turn: Transform3D = Transform3D(Basis.from_euler(Vector3(0.0, 0.0, PI * 0.5)), Vector3.ZERO)   # the cylinder's axis y becomes x
-	var mesh: ArrayMesh = ArrayMesh.new()
 	var side: Array = cyl.get_mesh_arrays()
 	var verts: PackedVector3Array = side[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = side[Mesh.ARRAY_NORMAL]
@@ -8167,40 +8246,87 @@ func _log_mesh(id: String) -> ArrayMesh:
 
 	side[Mesh.ARRAY_VERTEX] = verts
 	side[Mesh.ARRAY_NORMAL] = normals
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, side)
-	mesh.surface_set_material(0, _felled_bark("" if plain else id.substr(4), r0, length))
-	var cut: StandardMaterial3D = StandardMaterial3D.new()
-	cut.albedo_color = Color(0.72, 0.58, 0.38)
-	cut.roughness = 1.0
-	var heart: StandardMaterial3D = StandardMaterial3D.new()
-	heart.albedo_color = Color(0.5, 0.36, 0.2)
-	heart.roughness = 1.0
+	return side
+
+
+# The two cut faces of a log lying along x, from the side's own vertices: every vertex at x = +-half is an end ring point; each end is a fan from
+# its centre through those points in order round the axis, so a cap's edge IS the side's edge. Normals +-x; UV maps the end's radius to 0.5
+# (the texture puts the bark rim at the edge). Each end is wound clockwise seen from outside, so it is lit from its own side.
+static func log_caps(side_verts: PackedVector3Array, half: float) -> Array:
+	var out_v: PackedVector3Array = PackedVector3Array()
+	var out_n: PackedVector3Array = PackedVector3Array()
+	var out_uv: PackedVector2Array = PackedVector2Array()
 
 	for end in [-1.0, 1.0]:
-		var r_end: float = r1 if end > 0.0 else r0
+		var ring: Array = []
+		var r_end: float = 0.0
 
-		for layer in range(2):
-			var disc: CylinderMesh = CylinderMesh.new()
-			disc.top_radius = r_end * (0.97 if layer == 0 else 0.5)
-			disc.bottom_radius = disc.top_radius
-			disc.height = 0.006
-			disc.radial_segments = 10
-			disc.rings = 1
-			var arrays: Array = disc.get_mesh_arrays()
-			var dv: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var dn: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-			var place: Transform3D = Transform3D(Basis.from_euler(Vector3(0.0, 0.0, PI * 0.5)), Vector3(end * (length * 0.5 + 0.002 + 0.001 * float(layer)), 0.0, 0.0))
+		for v in side_verts:
+			if absf(v.x - end * half) < 0.001:
+				var a: float = atan2(v.z, v.y)
 
-			for k in range(dv.size()):
-				dv[k] = place * dv[k]
-				dn[k] = place.basis * dn[k]
+				if ring.all(func(q: Array) -> bool: return absf(angle_difference(float(q[0]), a)) > 0.0001):   # the seam repeats a point
+					ring.append([a, v])
+					r_end = maxf(r_end, Vector2(v.y, v.z).length())
 
-			arrays[Mesh.ARRAY_VERTEX] = dv
-			arrays[Mesh.ARRAY_NORMAL] = dn
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			mesh.surface_set_material(mesh.get_surface_count() - 1, cut if layer == 0 else heart)
+		ring.sort_custom(func(p: Array, q: Array) -> bool: return float(p[0]) < float(q[0]))
+		var centre: Vector3 = Vector3(end * half, 0.0, 0.0)
 
+		for k in range(ring.size()):
+			var this_v: Vector3 = ring[k][1]
+			var next_v: Vector3 = ring[(k + 1) % ring.size()][1]
+
+			for v in ([centre, next_v, this_v] if end > 0.0 else [centre, this_v, next_v]):   # clockwise seen from outside at each end (Godot's front face)
+				out_v.append(v)
+				out_n.append(Vector3(end, 0.0, 0.0))
+				out_uv.append(Vector2(0.5 + 0.5 * v.y / maxf(r_end, 0.001), 0.5 + 0.5 * v.z / maxf(r_end, 0.001)))
+
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = out_v
+	arrays[Mesh.ARRAY_NORMAL] = out_n
+	arrays[Mesh.ARRAY_TEX_UV] = out_uv
+	return arrays
+
+
+# A flat cut face facing +y: a fan of `sides` points at `radius` (as a CylinderMesh of that many radial segments rings its top), UV as log_caps.
+static func cut_face(radius: float, sides: int) -> ArrayMesh:
+	var v: PackedVector3Array = PackedVector3Array()
+
+	for k in range(sides):
+		var a0: float = TAU * float(k) / float(sides)
+		var a1: float = TAU * float(k + 1) / float(sides)
+		v.append(Vector3.ZERO)
+		v.append(Vector3(sin(a1) * radius, 0.0, cos(a1) * radius))   # clockwise seen from above (Godot's front face)
+		v.append(Vector3(sin(a0) * radius, 0.0, cos(a0) * radius))
+
+	var n: PackedVector3Array = PackedVector3Array()
+	var uv: PackedVector2Array = PackedVector2Array()
+
+	for p in v:
+		n.append(Vector3.UP)
+		uv.append(Vector2(0.5 + 0.5 * p.x / radius, 0.5 + 0.5 * p.z / radius))
+
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_NORMAL] = n
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, cut_end_material())
 	return mesh
+
+
+# One cut-wood face for every log end (assets/trees/log_end.png, painted by make_log_end.py, no download): pale wood, faint growth rings, a heart
+# only a little darker with a soft edge (never a dark hole; Dave 1 Jan 2027: "I want normal logs"), fine checks from the centre and a thin bark rim.
+static func cut_end_material() -> StandardMaterial3D:
+	if _cut_end_material == null:
+		_cut_end_material = StandardMaterial3D.new()
+		_cut_end_material.albedo_texture = load("res://assets/trees/log_end.png") as Texture2D
+		_cut_end_material.roughness = 0.95
+
+	return _cut_end_material
 
 
 # A thin tapered, slightly bent branch lying along X (six sides, four segments), r0 at the base, r1 at the tip.
@@ -9437,7 +9563,8 @@ func _store_with_recipes() -> bool:
 	if not chest_mode or not _world.has(chest_id):
 		return false
 
-	return bool(_structure_by_state(int(_world[chest_id]["state"])).get("one_store", false))
+	var def: Dictionary = _structure_by_state(int(_world[chest_id]["state"]))
+	return bool(def.get("one_store", false)) and not bool(def.get("drying", false))   # the Drying rack: a store only (Dave 31 Dec 2026: "it doesnt need a menu")
 
 
 # A container that makes nothing (chests, shelves, racks, carts, smelters: no station, no "also", not a fire) shows only its store, no Craft tab, list or
@@ -9455,7 +9582,7 @@ func _store_only() -> bool:
 
 
 func _makes_nothing(def: Dictionary) -> bool:
-	return str(def.get("station", "")) == "" and (def.get("also", {}) as Dictionary).is_empty()
+	return bool(def.get("drying", false)) or str(def.get("station", "")) == "" and (def.get("also", {}) as Dictionary).is_empty()
 
 
 # A tab on the Craft panel's title row (4.4): a raised plate of 118 x 36, the word in Cinzel; lit when it is the one showing.
@@ -9699,6 +9826,9 @@ func inst_lines(item_inst: Dictionary, number: int = 0) -> PackedStringArray:
 	if InventoryScript.trophy_words(item_inst) != "":
 		out.append(InventoryScript.trophy_words(item_inst))   # a Trophy head: the animal and who took it (G10 slice 3)
 
+	if DryingRack.status(item_inst) != "":
+		out.append(DryingRack.status(item_inst))   # on a Drying rack: "Drying: N h left" or "Paused: rain"
+
 	return out
 
 
@@ -9739,6 +9869,8 @@ func _tooltip(number: int, count: int, fill_ml: int = 0, item_inst: Dictionary =
 
 		if float(entry.get("warmth", 0.0)) > 0.0:
 			text += " Keeps %d%% of your body heat in." % int(round(float(entry["warmth"]) * 100.0))
+
+		text += preload("res://src/shared/rain_gear_text.gd").shed_line(entry)   # QA #196: the cloaks and the coat shed rain (items.json rain_shed)
 
 		if _stealth_cfg.is_empty():
 			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/clothing.json"))

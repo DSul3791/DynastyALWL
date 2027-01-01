@@ -21,10 +21,13 @@ const TOWN := "town"            # a hired town NPC's one package (server_town.gd
 const TOWN_PACKAGE := {"marker": "", "state": "stand"}
 const HURT_BIT := 16            # protocol 175: added to a row's state while the NPC is hurt (npc_view.gd: it limps, slower, with blood on it)
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
+const NpcWalkWorld := preload("res://src/stream/npc_walk_world.gd")   # body size and circles for people (S3)
 
 var hour_now: Callable          # () -> hour of the game day, 0..24
 var ground_height: Callable     # (x, z) -> height
 var blocked: Callable           # (x, z) -> bool: water or anything an NPC may not enter (may be invalid)
+var _crowd: Dictionary = {}     # Vector2i 2 m cell -> [[x, y, z, id]]: this tick's people (players id "", awake NPCs) for give-way (S3)
+var walk = null                 # npc_walk_world.gd (terrain_server): the solid world every NPC walks in and its way finding; null: ground_height and blocked only (tests)
 var player_positions: Callable  # () -> Array of Vector3
 var rain_now: Callable          # () -> rain strength 0..1 over the world (may be invalid: no rain); tests
 var rain_at: Callable           # (pos) -> rain strength 0..1 over that spot (terrain_server _weather_here); set, it is used instead
@@ -165,10 +168,20 @@ func _add_tribes(data: Dictionary) -> void:
 			npcs[id]["tribe"] = str(tribe)
 
 
+# Where feet stand at (x, z): with the walk world the dug ground or a floor, foundation or stair top within a step of `from_y` (NAN: of the
+# ground); else ground_height; else `fallback` (tests with no ground).
+func _feet_y(x: float, z: float, fallback: float, from_y: float = NAN) -> float:
+	if walk != null:
+		var base: float = float(walk.ground.call(x, z)) if walk.ground.is_valid() else fallback
+		return walk.stand_y(walk.shapes_near(Vector3(x, 0.0, z)), x, z, base if is_nan(from_y) else from_y)
+
+	return float(ground_height.call(x, z)) if ground_height.is_valid() else fallback
+
+
 # --- Markers: slots so two NPCs never take one chair ---
 
 func _marker_pos(marker: Dictionary) -> Vector3:
-	var y: float = float(ground_height.call(marker["x"], marker["z"])) if ground_height.is_valid() else 0.0
+	var y: float = _feet_y(marker["x"], marker["z"], 0.0)
 	return Vector3(marker["x"], 0.0 if is_nan(y) else y, marker["z"])
 
 
@@ -261,8 +274,14 @@ func _package(name: String) -> Dictionary:
 # Run the NPCs a little: dormant ones (no player within active_radius_m) are not touched; the rest tick at their rate.
 func tick(delta: float) -> void:
 	_t += delta
+
+	if walk != null:
+		walk.frame_start()   # this frame's way-finding time (npc_walk_world.gd path_budget_usec)
 	var hour: float = float(hour_now.call()) if hour_now.is_valid() else 12.0
 	var players: Array = player_positions.call() if player_positions.is_valid() else []
+
+	if walk != null:
+		_crowd_build(players)
 	var active_r: float = float(cfg.get("active_radius_m", 200.0))
 	var near_m: float = float(cfg.get("near_m", 60.0))
 	var mid_m: float = float(cfg.get("mid_m", 120.0))
@@ -305,6 +324,9 @@ func tick(delta: float) -> void:
 		npc["acc"] = 0.0
 		_step(npc, hour, dt)
 
+		if npc.has("doors"):
+			_town_doors(npc)   # a door it opened shuts behind it even when it stopped near it (review S4)
+
 
 # Where a dormant NPC counts as standing: the marker of its package now, else its home or the first marker.
 func _anchor(npc: Dictionary) -> Vector3:
@@ -333,7 +355,7 @@ func _activate(npc: Dictionary, hour: float) -> void:
 
 	if not wagon.is_empty():   # asleep in its wagon (R-NPC-CAMP-WAGONS): it is in, at its door
 		var door: Vector2 = NpcCamp.wagon_door(wagon)
-		npc["pos"] = Vector3(door.x, float(ground_height.call(door.x, door.y)) if ground_height.is_valid() else 0.0, door.y)
+		npc["pos"] = Vector3(door.x, _feet_y(door.x, door.y, 0.0), door.y)
 		npc["state"] = SLEEP
 		npc["inside"] = true
 	elif id != "":
@@ -342,9 +364,12 @@ func _activate(npc: Dictionary, hour: float) -> void:
 		npc["state"] = _state_code(str(pkg.get("state", "stand")))
 	elif not npc["placed"]:
 		var spot: Vector3 = npc["home"] if npc["home"] != Vector3.INF else Vector3.ZERO
-		npc["pos"] = Vector3(spot.x, float(ground_height.call(spot.x, spot.z)) if ground_height.is_valid() else spot.y, spot.z)
+		npc["pos"] = Vector3(spot.x, _feet_y(spot.x, spot.z, spot.y), spot.z)
 
 	npc["placed"] = true
+	npc.erase("way")   # routes are planned again from where it now stands (_way_walk)
+	npc.erase("way_goal")
+	npc.erase("way_held_until")
 	npc.erase("chore")   # a tribe member woken by a player comes in at its own spot and starts its round afresh
 	npc.erase("fleeing")
 	npc.erase("flee_by")
@@ -443,7 +468,7 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 		return
 
 	var target: Vector3 = Vector3(marker["x"], 0.0, marker["z"])
-	var r: Dictionary = Steering.step(npc["pos"], target, _walk_mps(npc), dt, ground_height, blocked, float(cfg.get("arrive_m", 0.4)), npc["heading"])
+	var r: Dictionary = _walk_step(npc, target, _walk_mps(npc), dt, float(cfg.get("arrive_m", 0.4)))
 
 	if r["arrived"]:
 		npc["pos"] = _marker_pos(marker)
@@ -485,7 +510,7 @@ func _step_wagon_sleep(npc: Dictionary, pkg_name: String, dt: float) -> bool:
 		return false
 
 	var door: Vector2 = NpcCamp.wagon_door(w)
-	var r: Dictionary = Steering.step(npc["pos"], Vector3(door.x, 0.0, door.y), _walk_mps(npc), dt, ground_height, blocked, float(cfg.get("arrive_m", 0.4)), npc["heading"])
+	var r: Dictionary = _walk_step(npc, Vector3(door.x, 0.0, door.y), _walk_mps(npc), dt, float(cfg.get("arrive_m", 0.4)))
 
 	if r["arrived"] or int(npc.get("stuck", 0)) >= 20:   # boxed in on the way: it is in all the same
 		npc["inside"] = true
@@ -518,11 +543,11 @@ func _step_busy(npc: Dictionary, marker_id: String, pkg: Dictionary, dt: float) 
 		npc["task"] = task
 		npc["stuck"] = 0
 
-	var r: Dictionary = Steering.step(npc["pos"], task["pos"], _walk_mps(npc), dt, ground_height, blocked, float(cfg.get("arrive_m", 0.4)), npc["heading"])
+	var r: Dictionary = _walk_step(npc, task["pos"], _walk_mps(npc), dt, float(cfg.get("arrive_m", 0.4)))
 
 	if r["arrived"]:
 		var kind: String = str(task["kind"])
-		npc["pos"] = _marker_pos(marker) if kind == "post" else (Vector3(task["pos"].x, float(ground_height.call(task["pos"].x, task["pos"].z)), task["pos"].z) if kind == "seat" and ground_height.is_valid() else r["pos"])   # right on its fixed chair
+		npc["pos"] = _marker_pos(marker) if kind == "post" else (Vector3(task["pos"].x, _feet_y(task["pos"].x, task["pos"].z, r["pos"].y), task["pos"].z) if kind == "seat" else r["pos"])   # right on its fixed chair
 		npc["heading"] = deg_to_rad(marker["yaw"]) if kind == "post" else float(task["heading"])
 		npc["state"] = _state_code(str(pkg.get("state", "stand"))) if kind == "post" else (SIT if kind == "seat" else (WORK if kind == "task" else STAND))   # "stand": warming at the fire, stretching, watching the birds
 		npc["stuck"] = 0
@@ -746,7 +771,7 @@ func _defend(npc: Dictionary, dt: float) -> bool:
 
 	if not (d.get("fighters", []) as Array).has(str(npc["id"])):
 		var tree: Vector2 = NpcCamp.tree_spot()
-		var r: Dictionary = Steering.step(npc["pos"], Vector3(tree.x, 0.0, tree.y), _walk_mps(npc) * 1.5, dt, ground_height, blocked, 2.0, npc["heading"])
+		var r: Dictionary = _walk_step(npc, Vector3(tree.x, 0.0, tree.y), _walk_mps(npc) * 1.5, dt, 2.0)
 		npc["pos"] = r["pos"]
 		npc["heading"] = r["heading"] if r["moved"] else _facing(npc["pos"], foe["pos"], npc["heading"])
 		npc["state"] = WALK if r["moved"] else STAND
@@ -771,7 +796,7 @@ func _defend(npc: Dictionary, dt: float) -> bool:
 	var side: Vector3 = Vector3(-back.z, 0.0, back.x)
 	var k: float = float(team.find(str(npc["id"]))) - float(team.size() - 1) * 0.5
 	var spot: Vector3 = centre + back * float(d.get("stand_m", 1.6)) + side * k * float(d.get("gap_m", 1.2))
-	var step: Dictionary = Steering.step(npc["pos"], spot, _walk_mps(npc) * 1.5, dt, ground_height, blocked, 0.5, npc["heading"])
+	var step: Dictionary = _walk_step(npc, spot, _walk_mps(npc) * 1.5, dt, 0.5)
 	npc["pos"] = step["pos"]
 	npc["heading"] = _facing(npc["pos"], foe["pos"], npc["heading"])
 	npc["state"] = WALK if step["moved"] and not step["arrived"] else GUARD
@@ -827,7 +852,7 @@ func _guard_fight(npc: Dictionary, dt: float) -> bool:
 	away.y = 0.0
 	away = away.normalized() if away.length() > 0.1 else Vector3(1.0, 0.0, 0.0)
 	var spot: Vector3 = foe["pos"] + away * float(d.get("stand_m", 1.6))
-	var step: Dictionary = Steering.step(npc["pos"], spot, _walk_mps(npc) * 1.5, dt, ground_height, blocked, 0.5, npc["heading"])
+	var step: Dictionary = _walk_step(npc, spot, _walk_mps(npc) * 1.5, dt, 0.5)
 	npc["pos"] = step["pos"]
 	npc["heading"] = _facing(npc["pos"], foe["pos"], npc["heading"])
 	npc["state"] = WALK if step["moved"] and not step["arrived"] else GUARD
@@ -909,11 +934,30 @@ func _step_wary(npc: Dictionary, w: Dictionary, dt: float) -> bool:
 	return true
 
 
+# S5 (NPC_PATHING_PLAN.md 3.1, upper floors): true when the walk world stands him within a step of the town's scripted floor height (a built
+# floor, the upper storey, a stair run). His feet go to that stand. False (no walk world, the pieces not there or a plan that does not match
+# them): the scripted floor_y walk as before.
+func _walk_floor(npc: Dictionary, floor_y: float) -> bool:
+	if walk == null:
+		return false
+
+	var at: Vector3 = npc["pos"]
+	var stand: float = walk.stand_y(walk.shapes_near(at), at.x, at.z, at.y)   # from his own feet: one on the ground under the upper floor is not lifted onto it
+
+	if absf(stand - floor_y) > NpcWalkWorld.STEP_UP_M:
+		return false
+
+	npc["pos"].y = stand
+	return true
+
+
 # A tribe member's round (ServerTribes.chore_plan): walk to a point, gather or tend there (WORK), rest at its spot, or be away hunting (not sent).
 func _step_chore(npc: Dictionary, plan: Dictionary, dt: float) -> void:
 	npc["away"] = bool(plan.get("away", false))
 
-	if plan.has("floor_y"):   # a town worker inside the inn: its floor, the stairs rising under him (server_town._floor_y)
+	if plan.has("floor_y") and _walk_floor(npc, float(plan["floor_y"])):
+		npc.erase("floor_y")   # S5: the built floor or stairs are under him there: he walks the real pieces (walls, stairs sides) like a player
+	elif plan.has("floor_y"):   # a town worker inside the inn: its floor, the stairs rising under him (server_town._floor_y); no piece there
 		npc["floor_y"] = float(plan["floor_y"])
 
 		if not npc.has("floor_gh"):
@@ -922,7 +966,7 @@ func _step_chore(npc: Dictionary, plan: Dictionary, dt: float) -> void:
 		npc["pos"].y = float(plan["floor_y"])
 	elif npc.has("floor_y"):
 		npc.erase("floor_y")
-		npc["pos"].y = float(ground_height.call(npc["pos"].x, npc["pos"].z))   # out of the door: back on the ground (gate review #2799: a 0.6 m drop was refused, he stood stuck)
+		npc["pos"].y = _feet_y(npc["pos"].x, npc["pos"].z, npc["pos"].y, npc["pos"].y)   # out of the door: back on the ground (gate review #2799: a 0.6 m drop was refused, he stood stuck)
 
 	if npc["away"]:
 		npc["speed"] = 0.0
@@ -948,13 +992,16 @@ func _step_chore(npc: Dictionary, plan: Dictionary, dt: float) -> void:
 # detour_m to one side and back (the other side the next time), then on to the goal. It walks round; it never jumps (Dave: no teleporting).
 # Each pair of tries goes wider, up to detour_most_m, and each side leg has time to end; at the goal the count starts again.
 func _chore_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
+	if walk != null and not npc.has("floor_y") and _way_walk(npc, goal, top, dt):
+		return
+
 	if npc.has("round") and str(npc.get("round_for", "")) == str(goal):
 		_round_walk(npc, goal, top, dt)
 		return
 
 	npc.erase("round")
 	var detour: Vector3 = npc.get("detour", Vector3.INF)
-	var r: Dictionary = _move(npc, detour if detour != Vector3.INF else goal, top, dt, Vector3.INF)
+	var r: Dictionary = _move(npc, detour if detour != Vector3.INF else goal, top, dt, Vector3.INF, goal)   # the real goal: a side point or a coarse cell inside a building opens no wall
 	var d: float = Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).length()
 
 	if d < 0.5:
@@ -984,15 +1031,27 @@ func _chore_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
 		return
 
 	if str(npc.get("round_for", "")) != str(goal):   # once for each goal: a way round on the ground's own cells; none, the side tries
+		if walk != null and not walk.has_budget():
+			return   # this frame's route time is spent: next step (its many water reads, Lane A 8e8775c3 p99)
+
 		npc["round_for"] = str(goal)
+		var round_t: int = Time.get_ticks_usec()
 		var way: Array = _round_path(npc["pos"], goal)
+
+		if walk != null:
+			walk.charge(Time.get_ticks_usec() - round_t)
 
 		if not way.is_empty():
 			npc["round"] = way
 			npc["round_s"] = 0.0
 			npc.erase("round_best")
 			npc.erase("round_slow_s")
-			npc["round_most_s"] = maxf(30.0, 2.0 * float(way.size()) * float(cfg.get("round_cell_m", 4.0)) / maxf(top, 0.1))
+			var way_m: float = Vector2(way[0].x - npc["pos"].x, way[0].z - npc["pos"].z).length()
+
+			for k in range(1, way.size()):
+				way_m += Vector2(way[k].x - way[k - 1].x, way[k].z - way[k - 1].z).length()   # cells can be larger with the walk world on
+
+			npc["round_most_s"] = maxf(30.0, 2.0 * way_m / maxf(top, 0.1))
 			npc["slow_s"] = 0.0
 			return
 
@@ -1007,11 +1066,108 @@ func _chore_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
 	npc["slow_s"] = 0.0
 
 
+# A town walk by a route round what stands in the way (npc_walk_world.way: walls, buildings, trees, log piles; plan 3.4, 3.7). A new goal (more
+# than WAY_NEW_M from the last) gets a route; a corner not neared for WAY_STUCK_S gets a new route from where it stands. False when routes have
+# failed WAY_FAILS times for this goal: the old side tries and coarse cells take over (_chore_walk), still on the solid world.
+const WAY_NEW_M := 1.5
+const WAY_STUCK_S := 3.0
+const WAY_FAILS := 3
+const WAY_REACH_M := 2.0   # a player's E reach: a goal inside something is worked from the nearest open spot this near (plan 3.4 item 5)
+const WAY_HOLD_S := 10.0
+
+
+func _way_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> bool:
+	var was: Vector3 = npc.get("way_goal", Vector3.INF)
+
+	if was == Vector3.INF or Vector2(goal.x - was.x, goal.z - was.z).length() > WAY_NEW_M:
+		npc["way_goal"] = goal
+		npc["way_fails"] = 0
+		npc.erase("way")
+		npc.erase("way_held_until")
+
+	if int(npc.get("way_fails", 0)) >= WAY_FAILS:
+		return false
+
+	if float(npc.get("way_held_until", -1.0)) > _t:   # at the open spot nearest a goal inside something (an E reach from it): the job decides
+		_halt(npc, dt)
+		npc["state"] = STAND
+		return true
+
+	if Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).length() < 0.5:
+		npc.erase("way")
+		_move(npc, goal, top, dt, Vector3.INF)
+		return true
+
+	if not npc.has("way"):
+		var got: Variant = walk.way(npc["pos"], goal, goal, bool(npc.get("town", false)))
+
+		if got == null:
+			_move(npc, goal, top, dt, Vector3.INF)   # no way-finding time left this frame: the straight line, and a route next step
+			return true
+
+		if (got as Array).is_empty():
+			npc["way_fails"] = int(npc.get("way_fails", 0)) + 1
+			_walk_note(npc, goal, "no route")
+			return false
+
+		npc["way"] = got
+		npc["way_short"] = walk.last_short
+		npc["way_slow_s"] = 0.0
+		npc.erase("way_best")
+
+	var way: Array = npc["way"]
+	var at: Vector3 = goal if way.size() == 1 and not bool(npc.get("way_short", false)) and Vector2((way[0] as Vector3).x - goal.x, (way[0] as Vector3).z - goal.z).length() < WAY_NEW_M else way[0]
+	var r: Dictionary = _move(npc, at, top, dt, Vector3.INF, goal)
+	var to_at: float = Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length()
+
+	if r["arrived"] or to_at < 0.6:
+		way.pop_front()
+		npc.erase("way_best")
+		npc["way_slow_s"] = 0.0
+
+		if way.is_empty():
+			npc.erase("way")   # the end of a leg short of the goal: the next leg from here
+
+			if bool(npc.get("way_short", false)) and Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).length() <= WAY_REACH_M:
+				npc["way_held_until"] = _t + WAY_HOLD_S   # no replanning every step into the same wall (Lane A 8e8775c3: 88 stuck lines, p99)
+				npc["way_fails"] = int(npc.get("way_fails", 0)) + 1   # a job that wants it nearer gets the old walk after WAY_FAILS holds (review)
+				_walk_note(npc, goal, "goal inside something, held at its nearest open spot")
+			elif bool(npc.get("way_short", false)):
+				npc["way_fails"] = int(npc.get("way_fails", 0)) + 1   # short and still out of reach (deep water round the goal): no endless replans
+				_walk_note(npc, goal, "goal out of reach")
+
+		return true
+
+	if to_at < float(npc.get("way_best", INF)) - 0.1:
+		npc["way_best"] = to_at
+		npc["way_slow_s"] = 0.0
+		return true
+
+	npc["way_slow_s"] = float(npc.get("way_slow_s", 0.0)) + dt
+
+	if float(npc["way_slow_s"]) > WAY_STUCK_S:
+		npc.erase("way")
+		npc["way_fails"] = int(npc.get("way_fails", 0)) + 1
+
+		if int(npc["way_fails"]) >= WAY_FAILS:
+			_walk_note(npc, goal, "route blocked %d times" % WAY_FAILS)
+
+	return true
+
+
+# One log line for each goal a walker gives up routing to (Lane A runs list them).
+func _walk_note(npc: Dictionary, goal: Vector3, why: String) -> void:
+	if int(npc.get("way_fails", 0)) < WAY_FAILS:
+		return
+
+	print("walk: %s stuck at %d,%d for goal %d,%d (%s; last refused by %s)" % [str(npc.get("name", npc.get("id", "?"))), int(npc["pos"].x), int(npc["pos"].z), int(goal.x), int(goal.z), why, str(npc.get("blocked_by", "?"))])
+
+
 # A stuck chore walk follows its way round (_round_path) point by point; at its end, or after round_most_s, the goal again.
 func _round_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
 	var way: Array = npc["round"]
 	var at: Vector3 = way[0]
-	var r: Dictionary = _move(npc, at, top, dt, Vector3.INF)
+	var r: Dictionary = _move(npc, at, top, dt, Vector3.INF, goal)
 
 	var to_at: float = Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length()
 
@@ -1036,19 +1192,48 @@ func _round_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
 
 # A way round what blocks a walker (Lane A d23e9ba4: Cedric stood 12 days behind a pond by the sawmill; side tries never went round it):
 # A* on round_cell_m cells over the box of the walker and the goal, round_pad_m more each side, at most round_cells cells.
-# A cell is closed when blocked holds at its middle or a quarter cell from it. The walk starts and ends at the nearest open cell.
+# A cell is closed when blocked holds at its middle or a quarter cell from it. The walk starts and ends at the nearest open cell. With the walk
+# world on, a box with no way round (the pad too small for a long pond) gets one more try at ROUND_PAD_FAR_M (after-deploy fix, 1 Jan 2027).
 # Empty: no way, too big a box (a cap on the blocked reads: 5 a cell, once for each stuck goal), or no blocked to read.
+const ROUND_CELLS_WALK := 800   # coarse cells at most with the walk world on: 4,000 water reads a try (two tries at most), not 20,000
+const ROUND_PAD_WALK_M := 20.0
+const ROUND_CELL_MOST_M := 16.0  # far goals get cells up to this size (about 400 m off on both axes)
+
+
+const ROUND_PAD_FAR_M := 100.0   # the second try's pad when the first box holds no way round (a pond longer than the 20 m pad each side)
+
+
 func _round_path(from: Vector3, goal: Vector3) -> Array:
 	if not blocked.is_valid():
 		return []
 
-	var cell: float = float(cfg.get("round_cell_m", 4.0))
 	var pad: float = float(cfg.get("round_pad_m", 60.0))
+
+	if walk == null:
+		return _round_try(from, goal, pad)
+
+	var way: Array = _round_try(from, goal, minf(pad, ROUND_PAD_WALK_M))   # walk world on: a smaller box leaves cells for a longer way round
+	return way if not way.is_empty() else _round_try(from, goal, ROUND_PAD_FAR_M)   # no way in it: one larger box, larger cells (at most ROUND_CELLS_WALK again)
+
+
+func _round_try(from: Vector3, goal: Vector3, pad: float) -> Array:
+	var cell: float = float(cfg.get("round_cell_m", 4.0))
 	var lo: Vector2 = Vector2(minf(from.x, goal.x) - pad, minf(from.z, goal.z) - pad)
+	var most: int = int(cfg.get("round_cells", 4000))
+
+	if walk != null and most > 0:
+		most = mini(most, ROUND_CELLS_WALK)
+		var area: float = (absf(goal.x - from.x) + 2.0 * pad) * (absf(goal.z - from.z) + 2.0 * pad)
+		cell = maxf(cell, minf(ROUND_CELL_MOST_M, ceilf(sqrt(area / float(most)))))   # a far goal: larger cells, the same read count (review 3215 #1)
+
 	var size: Vector2i = Vector2i(ceili((absf(goal.x - from.x) + 2.0 * pad) / cell), ceili((absf(goal.z - from.z) + 2.0 * pad) / cell))
 
-	if size.x * size.y > int(cfg.get("round_cells", 4000)):
-		return []
+	while walk != null and size.x * size.y > most and cell < ROUND_CELL_MOST_M:   # a long thin box: rounding up each side adds cells
+		cell = minf(ROUND_CELL_MOST_M, cell + 1.0)
+		size = Vector2i(ceili((absf(goal.x - from.x) + 2.0 * pad) / cell), ceili((absf(goal.z - from.z) + 2.0 * pad) / cell))
+
+	if size.x * size.y > most:
+		return []   # walk world on: at most ROUND_CELLS_WALK cells, 4,000 water reads (Lane A 33b3f13c: 108 ms frames)
 
 	var grid: AStarGrid2D = AStarGrid2D.new()
 	grid.region = Rect2i(Vector2i.ZERO, size)
@@ -1106,11 +1291,11 @@ static func _open_cell(grid: AStarGrid2D, lo: Vector2, cell: float, size: Vector
 
 	return best
 
-func _move(npc: Dictionary, goal: Vector3, top: float, dt: float, look: Vector3) -> Dictionary:
+func _move(npc: Dictionary, goal: Vector3, top: float, dt: float, look: Vector3, walk_goal: Vector3 = Vector3.INF) -> Dictionary:
 	var left: float = Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).length()
 	var speed: float = move_toward(float(npc.get("speed", 0.0)), minf(top, left * 1.5 + 0.3), accel_mps2 * dt)
 	npc["speed"] = speed
-	var r: Dictionary = Steering.step(npc["pos"], goal, maxf(speed, 0.1), dt, npc["floor_gh"] if npc.has("floor_y") else ground_height, blocked, float(cfg.get("arrive_m", 0.4)), npc["heading"])   # inside a town building: its floor (floor_y)
+	var r: Dictionary = _walk_step(npc, goal, maxf(speed, 0.1), dt, float(cfg.get("arrive_m", 0.4)), walk_goal)
 
 	if r["moved"]:
 		npc["pos"] = r["pos"]
@@ -1121,6 +1306,196 @@ func _move(npc: Dictionary, goal: Vector3, top: float, dt: float, look: Vector3)
 		npc["state"] = STAND
 
 	return r
+
+
+# One step of a walk toward `target` (Steering.step's answer). With the walk world (terrain_server): walls, stations, trunks, log piles, heaps
+# and boulders block it, and it stands on the dug ground, foundations, floors and stairs (npc_walk_world.gd; Dave 31 Dec 2026, R-NPC-SAME-RULES).
+# `walk_goal`: the walk's own end (default `target`): the thing it is going to (a chair, a tree, a station) never blocks it. Inside a town
+# building on the town's scripted floor (floor_y, server_town._floor_y) and without a walk world (tests): the old Steering on ground_height.
+func _walk_step(npc: Dictionary, target: Vector3, speed: float, dt: float, arrive_m: float, walk_goal: Vector3 = Vector3.INF) -> Dictionary:
+	if walk == null or npc.has("floor_y"):
+		return Steering.step(npc["pos"], target, speed, dt, npc["floor_gh"] if npc.has("floor_y") else ground_height, blocked, arrive_m, npc["heading"])
+
+	var goal: Vector3 = target if walk_goal == Vector3.INF else walk_goal
+	var town: bool = bool(npc.get("town", false))
+
+	if npc.has("aside_until"):   # giving way: stand 1.5 m to the right of its line for a moment, then walk on
+		if _t < float(npc["aside_until"]):
+			var side: Dictionary = walk.step(npc["pos"], npc["aside_to"], speed, dt, 0.2, npc["heading"], Vector3.INF, town, _people_near(npc, Vector3.INF))
+
+			if not bool(side["moved"]) and npc.has("aside_back") and Vector2(npc["aside_to"].x - npc["pos"].x, npc["aside_to"].z - npc["pos"].z).length() > 0.3:
+				npc["aside_to"] = npc["aside_back"]   # no room to its right (a wall, a doorway): it steps back the way it came
+				npc.erase("aside_back")
+
+			side["arrived"] = false
+			return side
+
+		npc.erase("aside_until")
+		npc.erase("aside_to")
+		npc.erase("aside_back")
+
+	var people: Array = _people_near(npc, goal)
+
+	if town:
+		_town_doors(npc)
+	walk.blocked_by = ""
+	var r: Dictionary = walk.step(npc["pos"], target, speed, dt, arrive_m, npc["heading"], goal, town, people)
+
+	if not bool(r["moved"]) and walk.blocked_by != "":
+		npc["blocked_by"] = walk.blocked_by   # this walker's own last refusal, for its stuck note
+	_crowd_wait(npc, r, people, target, dt)
+	return r
+
+
+# --- Town doors (NPC_PATHING_PLAN.md 3.5, S4) ---
+# A town NPC opens a town building's shut door it comes within DOOR_OPEN_M of, as a player's E does (ServerItems.crew_gate: the guards' gate
+# call), and shuts it once DOOR_SHUT_M past. A player's door is never a "town_door" shape (npc_walk_world.gd _add_piece): never opened.
+
+const DOOR_OPEN_M := 1.0
+const DOOR_SHUT_M := 1.5
+
+
+func _town_doors(npc: Dictionary) -> void:
+	if walk.items == null or not walk.items.has_method("crew_gate"):
+		return
+
+	var at: Vector3 = npc["pos"]
+	var mine: Dictionary = npc.get("doors", {})   # world id -> the door's middle, opened by this NPC
+
+	for sh in walk.shapes_near(at):
+		if sh.has("town_door") and int(sh["town_door"]) >= 0 and not mine.has(int(sh["town_door"])) and NpcWalkWorld.outside(sh, at.x, at.z) <= DOOR_OPEN_M:
+			if int(walk.items.crew_gate(int(sh["town_door"]), -1)) == 1 and int(walk.items.crew_gate(int(sh["town_door"]), 0)) == 0:
+				mine[int(sh["town_door"])] = Vector2(float(sh["x"]), float(sh["z"]))   # only a door it found shut: one a player left open stays open
+
+	for id in mine.keys():
+		if Vector2(at.x, at.z).distance_to(mine[id]) >= DOOR_SHUT_M + 0.6 and not _body_near(mine[id], 1.0):
+			if int(walk.items.crew_gate(int(id), -1)) == 0:
+				walk.items.crew_gate(int(id), 1)   # shut behind it: it opened this door itself; a door gone answers -1
+			mine.erase(id)
+
+	if mine.is_empty():
+		npc.erase("doors")
+	else:
+		npc["doors"] = mine
+
+
+# True when a player or awake NPC stands within `m` of `at` (this tick's list): a door is held open for it.
+func _body_near(at: Vector2, m: float) -> bool:
+	var c: Vector2i = Vector2i(floori(at.x / CROWD_CELL_M), floori(at.y / CROWD_CELL_M))
+
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for p in _crowd.get(c + Vector2i(dx, dz), []):
+				var now: Vector3 = _crowd_at(p)
+
+				if Vector2(now.x - at.x, now.z - at.y).length() <= m:
+					return true
+
+	return false
+
+
+# --- People give way (NPC_PATHING_PLAN.md 3.3, S3) ---
+# Every player and every awake NPC is a body of NpcWalkWorld.BODY_M: a stride is refused within two bodies of another's middle. Refused only
+# by people for CROWD_WAIT_S, the NPC with the later id steps CROWD_ASIDE_M to its right and waits; an NPC always gives way to a player.
+
+const CROWD_CELL_M := 2.0
+const CROWD_NEAR_M := 2.5
+const CROWD_WAIT_S := 1.5
+const CROWD_ASIDE_M := 1.5
+const CROWD_ASIDE_S := 2.0
+
+
+func _crowd_build(players: Array) -> void:
+	_crowd.clear()
+
+	for p in players:
+		_crowd_add(p, "")
+
+	for id in npcs:
+		var n: Dictionary = npcs[id]
+
+		if not n["dormant"] and n["placed"] and not bool(n.get("hidden", false)) and not bool(n.get("away", false)) and not bool(n.get("inside", false)):
+			_crowd_add(n["pos"], str(id), n)
+
+
+# Filed by its start-of-tick cell (a 3 x 3 cell look covers a stride); read live (review S3: two walkers in one tick overlapped).
+func _crowd_add(at: Vector3, id: String, n = null) -> void:
+	var cell: Vector2i = Vector2i(floori(at.x / CROWD_CELL_M), floori(at.z / CROWD_CELL_M))
+
+	if not _crowd.has(cell):
+		_crowd[cell] = []
+
+	_crowd[cell].append([at.x, at.y, at.z, id, n])   # n: the NPC's record (live position and walking); null: a player
+
+
+# On its way or held by people this moment: a stopped NPC (asleep, seated, knocked out) is never waited for, whatever keys it kept.
+func _walking(n: Dictionary) -> bool:
+	return int(n.get("state", STAND)) == WALK or float(n.get("aside_until", -1.0)) > _t or float(n.get("crowd_t", -9.0)) > _t - 2.5   # 2.5 s: a far NPC steps every 2 s
+
+
+# [x, y, z] of a crowd entry now.
+static func _crowd_at(p: Array) -> Vector3:
+	return p[4]["pos"] if p[4] != null else Vector3(float(p[0]), float(p[1]), float(p[2]))
+
+
+# Bodies near this NPC as walk-world circles, minus itself, people on another storey, and the person it walks up to (a seller to a buyer).
+func _people_near(npc: Dictionary, goal: Vector3) -> Array:
+	var out: Array = []
+	var at: Vector3 = npc["pos"]
+	var me: String = str(npc.get("id", ""))
+	var c: Vector2i = Vector2i(floori(at.x / CROWD_CELL_M), floori(at.z / CROWD_CELL_M))
+
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for p in _crowd.get(c + Vector2i(dx, dz), []):
+				var now: Vector3 = _crowd_at(p)
+				var px: float = now.x
+				var pz: float = now.z
+				var d: float = Vector2(px - at.x, pz - at.z).length()
+
+				if d < 0.05 or d > CROWD_NEAR_M or str(p[3]) == me or absf(now.y - at.y) > 1.8:
+					continue   # itself (same spot or id), out of reach, another floor
+
+				if goal != Vector3.INF and Vector2(px - goal.x, pz - goal.z).length() <= NpcWalkWorld.BODY_M * 2.0:
+					continue
+
+				var body: Dictionary = NpcWalkWorld.circle(px, pz, NpcWalkWorld.BODY_M, now.y, now.y + 1.8)
+				body["who"] = str(p[3])
+				body["walking"] = p[4] == null or _walking(p[4])
+				out.append(body)
+
+	return out
+
+
+# Counts the time a walk is held by people only; at CROWD_WAIT_S the NPC that must give way steps aside (a player never has to).
+func _crowd_wait(npc: Dictionary, r: Dictionary, people: Array, target: Vector3, dt: float) -> void:
+	if bool(r["moved"]) or bool(r["arrived"]) or people.is_empty():
+		npc.erase("crowd_s")
+		return
+
+	var at: Vector3 = npc["pos"]
+	var block: Dictionary = {}
+
+	for b in people:
+		if NpcWalkWorld.outside(b, at.x, at.z) <= NpcWalkWorld.BODY_M + 0.4 and (block.is_empty() or str(b["who"]) < str(block["who"])):
+			block = b   # a player ("") first
+
+	if block.is_empty():
+		npc.erase("crowd_s")
+		return
+
+	npc["crowd_s"] = float(npc.get("crowd_s", 0.0)) + dt
+	npc["crowd_t"] = _t
+
+	if float(npc["crowd_s"]) < CROWD_WAIT_S or (str(block["who"]) != "" and bool(block["walking"]) and str(block["who"]) > str(npc.get("id", ""))):
+		return   # wait; the other walker (a later id) gives way. One standing, sitting or asleep never does: this one steps aside (review S3)
+
+	var line: Vector2 = Vector2(target.x - at.x, target.z - at.z).normalized()
+	var right: Vector2 = Vector2(-line.y, line.x) * CROWD_ASIDE_M
+	npc["aside_to"] = Vector3(at.x + right.x, at.y, at.z + right.y)
+	npc["aside_back"] = Vector3(at.x - line.x * CROWD_ASIDE_M, at.y, at.z - line.y * CROWD_ASIDE_M)
+	npc["aside_until"] = _t + CROWD_ASIDE_S + CROWD_ASIDE_M / maxf(_walk_mps(npc), 0.5)
+	npc.erase("crowd_s")
 
 
 func _halt(npc: Dictionary, dt: float) -> void:

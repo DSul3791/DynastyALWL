@@ -40,6 +40,7 @@ func check(ok: bool, what: String) -> void:
 
 
 func _init() -> void:
+	preload("res://src/stream/town_food.gd")._vitals = preload("res://src/worldgen/tools/town_food_pin.gd").vitals()   # food plan N2: town logic runs on pinned food kcal (town_food_pin.gd)
 	DirAccess.make_dir_recursive_absolute(DIR)
 
 	for f in ["town.json", "town.json.prev", "town.json.tmp"]:
@@ -56,6 +57,7 @@ func _init() -> void:
 	items.season_now = func(): return season[0]
 	items.rain_now = func(): return rain[0]
 	items.setup(ItemTableScript.load_default(), DIR)
+	items._vitals_cfg = preload("res://src/worldgen/tools/town_food_pin.gd").vitals()   # the town reads food kcal from the item server first (TownFood.kcal_of): pin it too
 
 	var town = TownScript.new()
 	town.game_seconds = func(): return clock[0]
@@ -249,10 +251,24 @@ func _farmstead(town, items, t: Dictionary, job: Dictionary) -> void:
 	check(int(farmer["ledger_extra"]["lease_price"]) == 420 and int(farmer["ledger_extra"]["lease_left"]) == 120 and (f["leased"] as Array).has("farm_fence"), "the fence stands: its 120 copper go onto the lease (%s)" % str(farmer["ledger_extra"]))
 	town._farmstead_tick(t, town.cfg["farm"])
 	check(int(farmer["ledger_extra"]["lease_price"]) == 420, "once only")
+	fjob["value_in"] = 150   # the fence's lantern comes in after it stands (R-NPC-TOWN-BUILD-PARTS)
+	town._farmstead_tick(t, town.cfg["farm"])
+	check(int(farmer["ledger_extra"]["lease_price"]) == 450 and int(farmer["ledger_extra"]["lease_left"]) == 150, "a fitting built in after it stands goes onto the lease too (%s)" % str(farmer["ledger_extra"]))
+	town._farmstead_tick(t, town.cfg["farm"])
+	check(int(farmer["ledger_extra"]["lease_price"]) == 450, "the fitting once only")
+	t["jobs"].append({"id": "town_9_farm_fence_rest1", "kind": "build", "works": "farm_fence", "value_in": 20})   # a left-out part built later
+	town._farmstead_tick(t, town.cfg["farm"])
+	check(int(farmer["ledger_extra"]["lease_price"]) == 470, "a left-out part built later under its own order goes onto the lease (%s)" % str(farmer["ledger_extra"]))
+	f.erase("lease_v")   # a save from before lease_v: leased once already
+	town._farmstead_tick(t, town.cfg["farm"])
+	check(int(farmer["ledger_extra"]["lease_price"]) == 470, "an old save's leased building is not charged again")
+	fjob["value_in"] = 160
+	town._farmstead_tick(t, town.cfg["farm"])
+	check(int(farmer["ledger_extra"]["lease_price"]) == 480, "then only the goods built in after it (%s)" % str(farmer["ledger_extra"]))
 	t["works"].append("barn")
 	t["jobs"].append({"id": "town_9_barn_build", "kind": "build", "works": "barn", "value_in": 250})
 	town._farmstead_tick(t, town.cfg["farm"])
-	check(int(farmer["ledger_extra"]["lease_price"]) == 670 and (f["leased"] as Array).has("barn"), "the barn stands: its 250 copper go onto the lease (%s)" % str(farmer["ledger_extra"]))
+	check(int(farmer["ledger_extra"]["lease_price"]) == 730 and (f["leased"] as Array).has("barn"), "the barn stands: its 250 copper go onto the lease (%s)" % str(farmer["ledger_extra"]))
 	t["works"].append("farmhouse")
 	town._farmstead_tick(t, town.cfg["farm"])
 	check(t.has("barn") and (f["leased"] as Array).has("farmhouse"), "the farmhouse stands: Pax lays the barn, and the lease loop still runs (%s)" % str(t.get("barn", {})))

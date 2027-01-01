@@ -23,6 +23,8 @@ const Net := preload("res://src/stream/terrain_net.gd")
 const TradeScript := preload("res://src/stream/server_trade.gd")
 const CraftHand := preload("res://src/worldgen/tools/craft_hand.gd")   # the hand slot a craft holds its tool in (protocol 126)
 const HeldTool := preload("res://src/worldgen/tools/held_tool.gd")
+const DryingHand := preload("res://src/worldgen/tools/drying_hand.gd")   # put food on a Drying rack, wait, take it off
+const DryingRack := preload("res://src/shared/drying_rack.gd")
 
 const HERE := Vector3(0.0, 10.0, 0.0)
 const PRE_SAW := ["log", "stick", "twine", "stone", "clay"]   # master s3.12 reconciliation: the table needs no Planks or metal
@@ -431,21 +433,103 @@ func _init() -> void:
 	give_needs("smoked_meat")
 	craft("smoked_meat", 1, 40)
 	check(have("smoked_meat") == 0, "7a. no Smoker: no smoked meat")
-	build("smoker", smoke_at + Vector3(2.0, 0.0, 0.0))
+	var smoker: int = build("smoker", smoke_at + Vector3(2.0, 0.0, 0.0))
 	craft("smoked_meat", 1, 40)
 	check(have("smoked_meat") == int(recipe("smoked_meat")["gives"][1]) and have("raw_meat") == 0, "7b. the Smoker smokes raw meat and salt into Smoked meat")
 	var vit: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/vitals.json"))["food"]["by_id"]
 	var kg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/weights.json"))["by_id"]
 	check(int(vit.get("smoked_meat", 0)) > int(vit.get("jerky", 0)) and float(kg.get("smoked_meat", 0.0)) > float(kg.get("jerky", 0.0)) and items.table.shelf_units(num("smoked_meat")) > 0, "7c. Smoked meat is a heavier joint with more food than Jerky, and it keeps")
-	build("drying_rack", smoke_at + Vector3(-2.0, 0.0, 0.0))
+	var rack: int = build("drying_rack", smoke_at + Vector3(-2.0, 0.0, 0.0))
+	var dried_want: int = 0
 
-	for id in ["porcini", "chanterelles", "morels", "puffball"]:
-		give_needs("dried_mushrooms_" + id)
-		craft("dried_mushrooms_" + id, 1, 30)
+	for id in ["porcini", "chanterelles", "morels", "puffball"]:   # drying rack plan (31 Dec 2026): put on the rack's store, it dries by itself
+		items.give(1, num(id), DryingRack.need_of(id))
+		dried_want += DryingRack.give_of(id)
+		DryingHand.dry(items, 1, rack, id, DryingRack.need_of(id))
 
-	check(have("dried_mushrooms") == 4 * int(recipe("dried_mushrooms_porcini")["gives"][1]) and have("porcini") == 0 and have("puffball") == 0, "7d. each fresh mushroom dries at the Drying rack (%d Dried mushrooms)" % have("dried_mushrooms"))
+	check(have("dried_mushrooms") == dried_want and have("porcini") == 0 and have("puffball") == 0, "7d. each fresh mushroom dries on the Drying rack (%d Dried mushrooms)" % have("dried_mushrooms"))
 	check(not inv.fills_of(num("mushrooms")).has(num("dried_mushrooms")) and items.table.shelf_units(num("mushrooms")) > 0 and items.table.shelf_units(num("puffball")) > 0, "7e. Dried mushrooms are outside the mushrooms group; Mushrooms and Puffball spoil")
 	check(items.table.shelf_units(num("dried_mushrooms")) > items.table.shelf_units(num("porcini")), "7f. dried mushrooms keep longer than fresh")
+	# The town butcher's put (server_items.crew_dry_put): the player's rules, no Scraper in hand, only on a rack.
+	var fits: int = int(floor(DryingRack.max_kg() / float(kg.get("raw_meat", 0.5)) + 0.0001))
+	check(items.crew_dry_put(rack, "raw_meat", fits + 6) == fits, "7g. a crew puts raw meat on the rack up to its %d kg: %d pieces" % [int(DryingRack.max_kg()), fits])
+	var rack_box = items._chests[int(items._items[rack]["struct"]["uid"])]
+	var clocked: bool = true
+
+	for sl in rack_box.slot_count:
+		if rack_box.numbers[sl] == num("raw_meat") and not rack_box.inst_of(sl).has("dry"):
+			clocked = false
+
+	check(clocked, "7h. the crew's raw meat gets its drying clock")
+	check(items.crew_dry_put(rack, "raw_meat", 1) == 0, "7i. the full rack takes no more")
+	rack_box.remove(num("raw_meat"), fits)
+	check(items.crew_dry_put(rack, "hide", 1) == 0 and items.crew_dry_put(rack, "stick", 1) == 0 and items.crew_dry_put(smoker, "raw_meat", 1) == 0,
+		"7j. no crew put for a hide (it wants a Scraper in hand), a stick (it does not dry), or a store that is not a rack")
+
+	# The rack on the server's spoil tick (review of #3213): rain, cover, heat, a player's put and take.
+	var rack_pos: Vector3 = items._items[rack]["pos"]
+	var hour_s: float = 3600.0 / items.GAME_RATE   # one game hour of real seconds
+	var rate: float = float(DryingRack.data()["season_mult"].get(items._season(), 1.0))
+	var clock_of := func() -> float:   # the raw meat's drying clock on the rack; -1 when none
+		for sl in rack_box.slot_count:
+			if rack_box.numbers[sl] == num("raw_meat") and rack_box.inst_of(sl).has("dry"):
+				return float(rack_box.inst_of(sl)["dry"])
+		return -1.0
+	var rain_paused := func() -> bool:
+		for sl in rack_box.slot_count:
+			if rack_box.numbers[sl] == num("raw_meat") and rack_box.inst_of(sl).has("rain"):
+				return true
+		return false
+	items.rain_now = func(): return 1.0
+	items.cover_at = func(_p): return 0.0
+	check(items.crew_dry_put(rack, "raw_meat", 2) == 2, "7k. two raw meat on the rack")
+	var c0: float = clock_of.call()
+	items._spoil_in = 0.0   # whole hours only: no step left over from earlier ticks
+	items._spoil_tick(hour_s)
+	check(is_equal_approx(clock_of.call(), c0) and rain_paused.call(), "7l. heavy rain on an open rack: the clock stops, the store shows Paused: rain (%.2f -> %.2f)" % [c0, clock_of.call()])
+	items.cover_at = func(_p): return 2.0
+	items._spoil_in = 0.0   # whole hours only: no step left over from earlier ticks
+	items._spoil_tick(hour_s)
+	var c1: float = clock_of.call()
+	check(absf(c0 - c1 - rate) < 0.05 and not rain_paused.call(), "7m. under a roof the rack keeps drying in the rain (Dave 31 Dec 2026): %.2f h off" % (c0 - c1))
+	var heat_id: int = items._next_id   # a lit campfire beside the rack (as in 2i)
+	items._items[heat_id] = {"number": num("campfire_kit"), "count": 1, "pos": rack_pos + Vector3(1.5, 0.0, 0.0), "left": 1.0e9, "fire": {"state": 1, "burn_left": 1.0e6, "covered": false, "recheck": 5.0}}
+	items._next_id += 1
+	items._lit_valid = false
+	items._spoil_in = 0.0   # whole hours only: no step left over from earlier ticks
+	items._spoil_tick(hour_s)
+	var c2: float = clock_of.call()
+	check(absf(c1 - c2 - rate * float(DryingRack.data().get("heat_mult", 1.25))) < 0.05, "7n. a lit fire beside the rack speeds it up (Dave 31 Dec 2026): %.2f h off in an hour" % (c1 - c2))
+	items._items.erase(heat_id)
+	items._lit_valid = false
+	items.rain_now = func(): return 0.0
+	var meat_slot: int = -1
+	for sl in rack_box.slot_count:
+		if rack_box.numbers[sl] == num("raw_meat"):
+			meat_slot = sl
+	var had_meat: int = have("raw_meat")
+	items.report_position(1, rack_pos + Vector3(1.0, 0.0, 0.0))
+	items.action(1, Net.ACT_CHEST_OPEN, rack, 0, 0, Vector3.ZERO)
+	items.action(1, Net.ACT_CHEST_TAKE, meat_slot, rack, 2, Vector3.ZERO)
+	var stripped: bool = have("raw_meat") == had_meat + 2
+	for sl in inv.slot_count:
+		if inv.numbers[sl] == num("raw_meat") and (inv.inst_of(sl).has("dry") or inv.inst_of(sl).has("rain")):
+			stripped = false
+	check(stripped, "7o. raw meat taken off the rack loses its drying clock in the pack")
+	var stone_slot: int = -1
+	items.give(1, num("stone"), 1)
+	for sl in inv.slot_count:
+		if inv.numbers[sl] == num("stone"):
+			stone_slot = sl
+	items.action(1, Net.ACT_CHEST_PUT, stone_slot, rack, 1, Vector3.ZERO)
+	var meat_slot2: int = -1
+	items.give(1, num("raw_meat"), fits + 4)
+	for sl in inv.slot_count:
+		if inv.numbers[sl] == num("raw_meat"):
+			meat_slot2 = sl
+	items.action(1, Net.ACT_CHEST_PUT, meat_slot2, rack, inv.counts[meat_slot2], Vector3.ZERO)
+	check(rack_box.count_of(num("stone")) == 0 and rack_box.count_of(num("raw_meat")) == fits and clock_of.call() > 0.0,
+		"7p. a player's put: a stone is refused; raw meat goes on up to the %d kg, with its clock; the rest stays in the pack (%d on the rack)" % [int(DryingRack.max_kg()), rack_box.count_of(num("raw_meat"))])
 
 	print("cooking route: %d failures" % failures)
 	items._finish_writer()

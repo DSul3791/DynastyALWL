@@ -305,6 +305,7 @@ const WIDE_PILE_M := 0.5            # a rock pile wider than this (about 270 sto
 var _sync_grid: Dictionary = {}     # the last world sync's NEAR_M grid, cell -> [world ids] (at most SYNC_EVERY_S old); the hammer list's stock polls read it
 var _sync_fine: Dictionary = {}     # the same sync's FINE_M cells of the records not still, cell -> [world ids]; with _still_fine (kept live) they answer _ids_near for a small reach (scan audit 29 Dec 2026)
 var _sync_fine_of: Dictionary = {}  # the NEAR_M grid _sync_fine was filed with (the same sync)
+var _long_log_piles: Array = []     # the same sync's log piles of more than LogPile.PYRAMID logs (_log_near_ids)
 var _sync_grid_next: int = 0        # _next_id when that grid was filed: ids from here on came since and are not in it
 var _sync_grid_size: int = 0        # _items.size() then: more records now than that and the new ids means one came in another way (a test, a tool)
 var _stock_sig: Dictionary = {}     # peer -> hash of the last craft stock sent (a hammer poll that would send the same is skipped)
@@ -563,6 +564,7 @@ const CoopsScript := preload("res://src/stream/server_coops.gd")   # chicken coo
 const StallsScript := preload("res://src/stream/server_stalls.gd")   # sales stalls (Dave 21 Dec 2026, R-TRADE-SALES-STALL)
 const TamingScript := preload("res://src/stream/server_taming.gd")   # taming by feeding at a Food bowl (Dave 2 Dec 2026)
 const SmelterScript := preload("res://src/stream/server_smelter.gd")   # the Smelters: hopper, input, output or ground, bellows (master s2.5, s2.7)
+const DryingRack := preload("res://src/shared/drying_rack.gd")   # the Drying rack's store: what dries, its clock, its weight (drying rack plan, 31 Dec 2026)
 const StoreRules := preload("res://src/shared/store_rules.gd")   # what a fire, container or station store takes; the pack's station line asks the same
 const BinRules := preload("res://src/shared/bin_rules.gd")             # resource bins: one kind, units capacity (master s2.5, R6)
 const SmithyScript := preload("res://src/stream/server_smithy.gd")     # the Smithies' use wear (master s2.7 items 5-8)
@@ -2911,6 +2913,12 @@ func _save_sig_of(it: Dictionary) -> int:
 	if has_left:
 		it["left"] = floorf(float(left) / AREA_STEP_S)
 
+	var wear_kept: Variant = null
+
+	if it.has("wear") and not it.has("struct") and not it.has("fire") and int(it["wear"]) > 0 and table.wood_class(int(it.get("number", 0))) != "":
+		wear_kept = it["wear"]   # loose wood drying: its wet tenths in steps of WOOD_WEAR_STEP (dry stays exact: 0 is its own step)
+		it["wear"] = ceili(float(wear_kept) / WOOD_WEAR_STEP)
+
 	var fire: Dictionary = it.get("fire", {})
 	var st: Dictionary = it.get("struct", {})
 	var fire_kept: Dictionary = {}
@@ -2947,6 +2955,9 @@ func _save_sig_of(it: Dictionary) -> int:
 	if has_left:
 		it["left"] = left
 
+	if wear_kept != null:
+		it["wear"] = wear_kept
+
 	for field in fire_kept:
 		fire[field] = fire_kept[field]
 
@@ -2956,6 +2967,11 @@ func _save_sig_of(it: Dictionary) -> int:
 	return sig
 
 
+# Loose wood dries one tenth of a game hour each wet-wood pass, so a town's drying logs changed their save hash at every pass and every save
+# wrote their areas again (Lane A hirefix f724d704: 1.5-5.3k new copies a save, 32-47 ms of hashing). The hash counts their wet tenths in
+# steps of 10 (a game hour), as the countdowns in AREA_STEP_S steps: a kept copy is within one step of the log (wetter while it dries, drier
+# after rain within a step); wet to dry always shows. An exact save (shutdown, when anything is dirty) copies every item fresh.
+const WOOD_WEAR_STEP := 10.0
 const FIRE_STEPPED := ["burn_left", "lit_s", "wood", "burnt", "char", "recheck", "covered", "cmade", "cburn"]   # a fire's running fields (_save_sig_of)
 const STRUCT_SIDE_FIELDS := ["fuel_left", "kiln", "char"]   # in lights.json and kilns.json, which every save writes (char: a lit light's part lump, lights.json row [4])
 var _side_kind: Dictionary = {}   # structure kind -> true when it is a light or a kiln (tree_states, lights, kilns.json come from these)
@@ -3373,7 +3389,7 @@ func gather(peer: int, species_name: String, kind: String, flora_key: String, fl
 
 	var plant_season: String = _plant_season(flora_key) if season_now.is_valid() or season_at.is_valid() else ""
 
-	if not entry.is_empty() and plant_season != "" and not GatherRules.in_season(entry, plant_season):
+	if not entry.is_empty() and plant_season != "" and not GatherRules.in_season(entry, plant_season) and not GatherRules.picks_all_year(entry, rows):
 		return false   # out of season: nothing to pick (the client shows no prompt either); refused quietly, no item and no tool wear
 	var natural: String = ""
 
@@ -3610,12 +3626,34 @@ func _gather_fruit_tree(peer: int, species_name: String, flora_key: String, plan
 	return true
 
 
+# An all-year grass-tuft herb picked out of its season (GatherRules.off_season_rows): its plain rows; it stays, stripped like a picked harvest plant,
+# so FloraView does not draw it until the season changes (#3218), and its food or medicine comes back in its season.
+func _gather_off_season(peer: int, chunk_key: String, plant: int, stamp: int, rows: Array, seed_value: int) -> bool:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var more: float = skill_factor(peer, "gather_plant") * maxf(swath_mult, 1.0)
+	practice(peer, "gather_plant")
+
+	for row in rows:
+		give(peer, table.number_of(str(row[0])), maxi(1, int(round(float(roll_amount(peer, rng, int(row[1]), int(row[2]))) * more))))
+
+	if not _stripped.has(chunk_key):
+		_stripped[chunk_key] = {}
+
+	_stripped[chunk_key][plant] = stamp
+	plant_stays = true
+	_dirty = true
+	return true
+
+
 func _gather_berries(peer: int, species_name: String, flora_key: String, berry: Dictionary, plant_height: float, plant_position: Vector3 = Vector3.INF) -> bool:
 	var entry: Dictionary = _flora_by_name.get(species_name, {})
 	var seasons: Array = entry.get("season", [])
 	var season: String = _plant_season(flora_key) if season_now.is_valid() or season_at.is_valid() else "all"
+	var plain: Array = GatherRules.off_season_rows(entry, _drops)
+	var off_season: bool = not plain.is_empty() and not ((seasons.is_empty() or seasons.has("all") or seasons.has(season)) and not GatherRules.harvest_row(_drops, species_name, season).is_empty())
 
-	if not (seasons.is_empty() or seasons.has("all") or seasons.has(season)):
+	if not off_season and not (seasons.is_empty() or seasons.has("all") or seasons.has(season)):
 		_say(peer, "Not in season")
 		return false
 
@@ -3626,6 +3664,9 @@ func _gather_berries(peer: int, species_name: String, flora_key: String, berry: 
 	if int((_stripped.get(parts[0], {}) as Dictionary).get(plant, -1)) == stamp:
 		_say(peer, "Nothing left to pick this season")
 		return false
+
+	if off_season:
+		return _gather_off_season(peer, parts[0], plant, stamp, plain, hash(flora_key) ^ stamp ^ 0x5bd1e995)   # a grass-tuft herb out of season: plain fibre, bare (not drawn) until the season changes
 
 	berry = GatherRules.harvest_row(_drops, species_name, season)   # a by-season row (wild rose) gives this season's product
 
@@ -4113,6 +4154,7 @@ func reset_world() -> int:
 	_sync_grid = {}
 	_still_valid = false   # every record filed again at the next full sync
 	_sync_fine = {}
+	_long_log_piles = []
 	_wide_piles.clear()
 	_wide_piles_built = false
 
@@ -5990,15 +6032,19 @@ func _log_supported(it: Dictionary, undermined: bool = false) -> bool:
 	return false
 
 
-# The world ids filed near a point (the last sync's grid; every item when no sync has run).
-# shortcut: the grid is up to SYNC_EVERY_S old, so a log or boulder dropped since is not seen by a log already rolling until the next sync.
+# The world ids filed near a point (_ids_near: the last sync's 20 m cells, and the ids made since; every item when no sync has run), and the log
+# piles longer than a short pile's run (_long_log_piles): a long pile's first log can lie beyond the cells while its far end is in reach.
+# The 100 m cells read here before held most of a town for each awake log, four times a second (live 16460, 1 Jan 2027: roll-look in 2,153 slow ticks).
 func _log_near_ids(at: Vector3, reach: float) -> Array:
 	if _sync_grid.is_empty():
 		return _items.keys()
 
 	var seen: Dictionary = {}
 
-	for sid in _stock_cells(Vector3(at.x, 0.0, at.z), reach / maxf(maxf(CraftStock.LOOSE_STOCK_M, CraftStock.CRAFT_REACH_M), 0.01)):
+	for sid in _ids_near(Vector3(at.x, 0.0, at.z), reach):
+		seen[sid] = true
+
+	for sid in _long_log_piles:
 		seen[sid] = true
 
 	return seen.keys()
@@ -6465,8 +6511,8 @@ func _fish_words(species: String, fish_inst: Dictionary) -> String:
 func _fish_portions(raw: Dictionary) -> int:
 	var item_inst: Dictionary = raw.get("inst", {})
 
-	if not item_inst.has("g"):
-		return 1
+	if not item_inst.has("g"):   # an unweighed fish (an old save, a bought fish): cooking.json cooks_give steaks (food plan N2)
+		return maxi(int(_cooking.get("cooks_give", {}).get(table.id_of(int(raw.get("number", 0))), 1)), 1)
 
 	var cfg: Dictionary = _fishing_data().get("weight", {})
 	return clampi(int(round(float(item_inst["g"]) / maxf(float(cfg.get("portion_g", 400.0)), 1.0))), 1, int(cfg.get("most", 8)))
@@ -6906,6 +6952,7 @@ const PATH_BOULDER_MARGIN_M := 1.0   # a path patch is laid no nearer a boulder'
 const PATH_TREE_MARGIN_M := 0.5      # the patch's strong middle (1 m across) stays off the trunk's edge
 const PATH_TRAMPLE_M := 1.25         # a sapling or young tree this close (flat) to a new patch is trodden out: the patch's whole brown reaches this far
 const PLANT_PATH_GAP_M := 1.25       # nothing is planted this close (flat) to a path patch
+const CREW_PLANT_PATH_CLEAR_M := 3.0  # a town logger plants no tree seed within this of a path's edge (R-NPC-TOWN-PLANT-PATHS, Dave 1 Jan 2027; crew_plant_tree)
 
 
 # The name of the standing tree a path patch at `spot` would be laid on, or "" when there is none. Trees from made chunks only (trees_near): the
@@ -8154,10 +8201,15 @@ func crew_pick_litter(seg: Dictionary, reach: float, most: int) -> Array:
 
 
 # A town logger plants a tree seed (the item id of a drops.json trunk.felled_seeds seed) at `at` (flat; set on the ground). False when it is no
-# tree seed. The sapling grows as a player's does (_plant_sapling).
+# tree seed, or when a path (a town road, street or yard road, or a player's trodden or hoed path: any path_patch) is within
+# CREW_PLANT_PATH_CLEAR_M of the spot (R-NPC-TOWN-PLANT-PATHS, Dave 1 Jan 2027: "they should not plant trees withing 3m of any path"). The sapling
+# grows as a player's does (_plant_sapling).
 func crew_plant_tree(item_id: String, at: Vector2) -> bool:
 	if tree_seed_species(item_id) == "":
 		return false
+
+	if _spawn_zones.kind_near(at.x, at.y, CREW_PLANT_PATH_CLEAR_M + PATH_TRAMPLE_M, _items, "path_patch"):
+		return false   # 3 m from the path's edge: a patch's brown reaches PATH_TRAMPLE_M from its spot (piece_look.gd)
 
 	var y: float = float(_ground_top(at.x, at.y)) if ground_height.is_valid() or ground_now.is_valid() else 0.0
 	_plant_sapling(CREW_PEER, item_id, Vector3(at.x, 0.0 if is_nan(y) else y, at.y))
@@ -8930,6 +8982,20 @@ static func _town_owned(it: Dictionary) -> bool:
 	return town_key(str(it.get("by", "")))
 
 
+var town_store_at: Callable   # (town id, position) -> bool: the town's store area (town_zones.gd store_at, set by server_town.gd); unset: everywhere
+
+
+# A town's pile a player may not take (Dave 22 Dec 2026: players may not take from town stores): only in its store area (Dave 30 Dec 2026:
+# ground goods belong to the town only once they are back in the storage area, where guards protect them; root-cause plan R5).
+func _town_locked(it: Dictionary) -> bool:
+	return _town_owned(it) and (not town_store_at.is_valid() or bool(town_store_at.call(str(it["by"]), it.get("pos", Vector3.ZERO))))
+
+
+# _keeper for a player's take: a town pile outside its store area has none (a world good).
+func _take_keeper(it: Dictionary) -> String:
+	return "" if _town_owned(it) and not _town_locked(it) else _keeper(it)
+
+
 # A town's own key: its id ("town_<n>", server_town.gd), or the "town:<id>" owner form of its snares and fish traps.
 static func town_key(key: String) -> bool:
 	return key.begins_with("town_") or key.begins_with("town:")
@@ -9056,6 +9122,67 @@ func crew_place_free(bp_id: String, at: Vector3, yaw_deg: int, town_id: String) 
 		return {"why": "The ground there is not ready yet."}
 
 	return _crew_place(row, Vector3(at.x, ground, at.z), yaw_deg, PlacementRules.FREE_PLACE_FLAG, town_id)
+
+
+# A town's ground mark (the drop-off's chalk square, structures.json "town_dropoff"; Dave 30 Dec 2026): a finished row on the ground, walked
+# over, never picked up. Returns its world id, or -1 when the kind is unknown or the ground is not ready.
+func crew_place_mark(kind: String, at: Vector3, yaw_deg: float) -> int:
+	var def: Dictionary = _structures.get(kind, {})
+	var ground: float = _ground_top(at.x, at.z)
+
+	if def.is_empty() or is_nan(ground):
+		return -1
+
+	var id: int = _next_id
+	_items[id] = {"number": table.number_of(str(def.get("item", kind))), "count": 1, "pos": Vector3(at.x, ground + 0.01, at.z), "left": 1.0e9, "struct": {"kind": kind, "yaw": fposmod(yaw_deg, 360.0)}}   # no kit: never picked up (as a path patch)
+	_zone_add(id)
+	_next_id += 1
+	_dirty = true
+	return id
+
+
+# The loose goods on a town's drop-off square (town_deposit.gd; Dave 30 Dec 2026) dropped by `key` (a player's key, or a town id for the
+# goods it took): [[world id, item id, count]]. `inside` is (x, z) -> bool, the square; `at` and `r` bound the search.
+func crew_pad_goods(inside: Callable, at: Vector3, r: float, key: String) -> Array:
+	var out: Array = []
+
+	for id in _ids_near(at, r):
+		var it: Dictionary = _items.get(id, {})
+
+		if it.is_empty() or it.has("struct") or it.has("boulder") or str(it.get("by", "")) != key or not bool(inside.call(it["pos"].x, it["pos"].z)):
+			continue
+
+		out.append([int(id), table.id_of(int(it["number"])), int(it["count"])])
+
+	return out
+
+
+# The town takes n of a ground pile in place (a deposit): it becomes the town's (its "by" the town id, kept, never rots away). Part of a
+# pile is split off as a new pile at the same spot. Returns how many it took.
+func crew_flag(id: int, n: int, town_id: String) -> int:
+	var it: Dictionary = _items.get(id, {})
+
+	if it.is_empty() or n <= 0 or it.has("struct"):
+		return 0
+
+	if n < int(it["count"]):
+		it["count"] = int(it["count"]) - n
+		var part: Dictionary = it.duplicate(true)
+		part["count"] = n
+		part["by"] = town_id
+		part["left"] = 1.0e9
+		_items[_next_id] = part
+		_zone_add(_next_id)
+		_save_now(_next_id)   # in the same save as the pay that follows: no good is kept and paid for after a hard stop
+		_next_id += 1
+	else:
+		n = int(it["count"])
+		it["by"] = town_id
+		it["left"] = 1.0e9
+
+	_save_now(id)
+	_dirty = true
+	return n
 
 
 # A town's gate shut or opened by its guards (town_walls.gd), as E does (structures.json "toggle"), with no player pace. `shut` 1 shuts it,
@@ -9791,6 +9918,29 @@ func crew_store_take_old(id: int, item_id: String, fresh: float) -> int:
 		_push_box(id, box)
 
 	return n
+
+
+# Puts up to count of item_id on a Drying rack's store as a crew does (town butcher's jerky): the player's rules (what dries, whole batches within
+# its max_kg, the drying clock; drying rack plan, 31 Dec 2026). -> how many went on.
+func crew_dry_put(id: int, item_id: String, count: int) -> int:
+	var box = _crew_box(id)
+	var number: int = table.number_of(item_id)
+
+	if box == null or count <= 0 or number <= 0 or not _items.has(id) or not bool(_structures.get(str((_items[id] as Dictionary).get("struct", {}).get("kind", "")), {}).get("drying", false)):
+		return 0
+
+	if DryingRack.refusal(table, number, 1) != "" or DryingRack.row_of(table, number).has("keeps"):
+		return 0   # a hide wants a Scraper in hand: not a crew put
+
+	var n: int = DryingRack.room(box, table, _carry_cfg, number, count)
+	var put: int = n - int(box.add(number, n, 0, DryingRack.start_inst(table, number, {}))) if n > 0 else 0
+
+	if put > 0:
+		_dirty = true
+		save_soon([id])
+		_push_box(id, box)
+
+	return put
 
 
 # Puts an item taken by crew_store_take_one back into the built store, as it was. -> true when it went in.
@@ -13118,11 +13268,11 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 	if it.is_empty() or it.has("tree") or it.has("boulder") or not _peer_pos.has(peer):
 		return
 
-	if _town_owned(it) and str(it["by"]) != key_of(peer):
-		_say(peer, _town_pile_say(it))   # Dave 22 Dec 2026: players may not take from town stores
+	if _town_locked(it) and str(it["by"]) != key_of(peer):
+		_say(peer, _town_pile_say(it))   # Dave 22 Dec 2026: players may not take from town stores (only in its store area: root-cause plan R5)
 		return
 
-	if _keeper(it) != "" and _keeper(it) != key_of(peer):
+	if _take_keeper(it) != "" and _take_keeper(it) != key_of(peer):
 		_say(peer, HIRE_PILE_SAY)   # a hired worker's pile is the hirer's (G14, town_hire.gd)
 		return
 
@@ -13356,6 +13506,7 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 	var site_usec: int = 0          # _site_view time, while part_profile is on
 	var infos: Dictionary = {}      # fine cell -> [sum, every record the same for every player, lowest y, highest y], once this sync
 	var cell_ids: Dictionary = {}   # fine cell -> its ids, still and rest, once this sync
+	var long_piles: Array = []
 	_site_cells_due = true   # filed at the first building site a player sees this sync (_site_memo_of), not every sync: a walk of every record
 
 	_still_file()
@@ -13371,6 +13522,9 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 
 		if it.has("fire") and fire_is_lit(int(it["fire"]["state"])):
 			lit.append([at, fire_tier_of(int(it["fire"]["state"]))])
+
+		if int(it["count"]) > LogPileScript.PYRAMID and _is_log_pile(it):
+			long_piles.append(id)   # past its first block a pile's run can outgrow NEAR_SLACK_M (_log_near_ids)
 
 		if not fine.has(fc):
 			fine[fc] = [id]
@@ -13396,6 +13550,7 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 	_sync_grid = grid
 	_sync_fine = fine
 	_sync_fine_of = grid
+	_long_log_piles = long_piles
 	_in_full_sync = true   # the site lists read these cells (_file_site_cells)
 	_sync_grid_next = _next_id
 	_sync_grid_size = _items.size()
@@ -20924,25 +21079,37 @@ func _cook(peer: int, inv, id: int) -> void:
 	if float(now - int(_last_cook.get(peer, -100000))) < float(_cooking.get("pace_ms", 1200)) / skill_effect_mult(peer, "cook"):   # Cooking roasts faster
 		return
 
+	var short: String = ""   # food plan N2: a raw food with too few for one roast (3 of the 8 radishes it takes)
+
 	for slot in range(inv.slot_count):
 		if inv.numbers[slot] != 0 and _cookable(table.id_of(inv.numbers[slot])):
+			var need: int = _cooks_need(table.id_of(inv.numbers[slot]))
+
+			if need > 1 and inv.count_of(inv.numbers[slot]) < need:   # too few to roast one (a radish alone): try the next slot
+				short = "One roast takes %d %s." % [need, str(table.entry(table.id_of(inv.numbers[slot])).get("name", ""))]
+				continue
+
 			_last_cook[peer] = now
 			var raw: Dictionary = inv.take_from_slot(slot, 1)
+
+			if need > 1:
+				inv.remove(int(raw["number"]), need - 1)
+
 			var cooked: int = table.number_of(str(_cooking.get("cooks_into", {}).get(table.id_of(int(raw["number"])), _cooking.get("gives", "roast_forage"))))
 			var age: int = _cooked_age(raw, cooked)
 			var was_src: String = _gain_source
 			_gain_source = SRC_CRAFT   # a roast is made, not gathered (goal got: counter)
-			_take_in(peer, inv, cooked, _fish_portions(raw), age)
+			_take_in(peer, inv, cooked, 1 if need > 1 else _fish_portions(raw), age)
 			_gain_source = was_src
 			practice(peer, "cook")   # Cooking (R-SKILLS, Dave 5 Dec 2026)
-			_goal_event(peer, "cooked_on_fire", table.id_of(cooked))   # ADD-03: a roast made on the campfire (cooking.json cooks_into: meat, fish, food roots, potatoes, nuts; R-FOOD-FIRE-OR-POT); what = the roast, so the fishing goal (docs/TODO.md F4) counts a Roast fish
+			_goal_event(peer, "cooked_on_fire", _goal_roast(table.id_of(cooked)))   # ADD-03: a roast made on the campfire (cooking.json cooks_into: meat, fish, food roots, potatoes, nuts; R-FOOD-FIRE-OR-POT); what = the roast, so the fishing goal (docs/TODO.md F4) counts a Roast fish
 
 			return
 
 	# Nothing in the pack the fire can cook: say what it does cook, at most every 5 s while E is held (Sal: the refusal for plants was silent).
 	if now - int(_last_cook.get(peer, -100000)) > 5000:
 		_last_cook[peer] = now
-		_say(peer, "The campfire roasts meat, fish, roots, potatoes and nuts. Other plants go in a pot or on the griddle.")
+		_say(peer, short if short != "" else "The campfire roasts meat, fish, roots, potatoes and nuts. Other plants go in a pot or on the griddle.")
 
 
 # Cooking (R-FOOD-COOKED-FRESH, Dave 1 Dec 2026: "as long as you cook the fish before it become rotten it should start its cooked food
@@ -23694,7 +23861,7 @@ func _chop_loose_log(peer: int, inv, id: int, tool: Array) -> void:   # `tool`: 
 	if it.is_empty() or it.has("struct") or it.has("tree") or it.has("fire") or it.has("scatter") or not _peer_pos.has(peer):
 		return
 
-	if _keeper(it) != "" and _keeper(it) != key_of(peer):
+	if _take_keeper(it) != "" and _take_keeper(it) != key_of(peer):
 		_say(peer, _town_pile_say(it) if _town_owned(it) else HIRE_PILE_SAY)
 		return
 
@@ -24535,15 +24702,28 @@ func _tend_fire(id: int, _it: Dictionary, fire: Dictionary, delta: float) -> voi
 
 	for slot in range(box.usable):
 		if box.numbers[slot] != 0 and _cookable(table.id_of(box.numbers[slot])):
+			var need: int = _cooks_need(table.id_of(box.numbers[slot]))
+
+			if need > 1 and box.count_of(box.numbers[slot]) < need:   # too few to roast one: the next slot
+				continue
+
 			fire["cook_t"] = 0.0
 			var raw: Dictionary = box.take_from_slot(slot, 1)
+			var taken: Array = []
+
+			if need > 1:
+				box.remove(int(raw["number"]), need - 1, taken)
+
 			var cooked: int = table.number_of(str(_cooking.get("cooks_into", {}).get(table.id_of(int(raw["number"])), _cooking.get("gives", "roast_forage"))))
-			var portions: int = _fish_portions(raw)
+			var portions: int = 1 if need > 1 else _fish_portions(raw)
 			var left: int = box.add(cooked, portions, _cooked_age(raw, cooked))
 
-			if left > 0:   # no room for every portion: what went in comes out again and the raw piece stays
+			if left > 0:   # no room for every portion: what went in comes out again and the raw pieces stay
 				box.remove(cooked, portions - left)
 				box.add(int(raw["number"]), 1, int(raw.get("wear", 0)), raw.get("inst", {}))
+
+				for back in taken:
+					box.add(int(back[0]), int(back[3]), int(back[2]), back[1])
 
 			_dirty = true
 			_push_box(id, box)
@@ -24759,7 +24939,7 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 				_goal_event(peer, "fish_kind_caught", trap_fish, true)
 
 			if roast != "":
-				_goal_event(peer, "cooked_on_fire", roast)   # ADD-03: a roast the fire's store cooked (F puts raw food in; _tend_fire), counted when its cook takes it out
+				_goal_event(peer, "cooked_on_fire", _goal_roast(roast))   # ADD-03: a roast the fire's store cooked (F puts raw food in; _tend_fire), counted when its cook takes it out
 
 	# Wood moved in or out of a fire's store counts at once (Dave 5 Nov 2026), not only when the window closes: the burn time, the tier and the laid state follow.
 	# A burning fire waits for the window to close (its burn debt must not take wood put in meanwhile, test_fire_store); a fire that is not burning has no debt.
@@ -24888,6 +25068,18 @@ func _box_put(peer: int, inv, id: int, chest, a: int, count: int, target: int = 
 			_say(peer, "The %s cannot carry more." % _carts.noun_for(id))
 			_reject(peer, 2)
 
+	if id >= 0 and amount > 0 and bool(_structures.get(kind, {}).get("drying", false)):   # the Drying rack: whole batches within its max_kg; each put gets its drying clock
+		var dry_no: String = DryingRack.refusal(table, number, inv.count_of(table.number_of(str(DryingRack.row_of(table, number).get("keeps", "")))) if DryingRack.row_of(table, number).has("keeps") else 1)
+		var dry_room: int = DryingRack.room(chest, table, _carry_cfg, number, amount, held_inst) if dry_no == "" else 0
+
+		if dry_room == 0:
+			_say(peer, dry_no if dry_no != "" else DryingRack.full_line(table, number, amount))
+			_reject(peer, 2)
+			return 0
+
+		amount = dry_room
+		held_inst = DryingRack.start_inst(table, number, held_inst)
+
 	var left: int = 0
 
 	if amount > 0:
@@ -24915,6 +25107,17 @@ func _box_put(peer: int, inv, id: int, chest, a: int, count: int, target: int = 
 			_goal_event_act(peer, "platter_served")   # ADD-21: once per act; a food board set out on a Serving platter (it stands on a table, _place), by its owner (_platter_mine)
 
 	return amount - left
+
+
+# The goal name of a roast: every fish steak size (roast_fish_small, roast_fish_large) counts as "roast_fish" (starter goal cook_fish).
+func _goal_roast(roast: String) -> String:
+	return "roast_fish" if roast.begins_with("roast_fish") else roast
+
+
+# How many of a raw food one campfire roast takes (cooking.json cooks_need; food plan N2): a roast holds what its raw food fed, so
+# 8 radishes make one Roast roots. Default 1.
+func _cooks_need(raw_id: String) -> int:
+	return maxi(int(_cooking.get("cooks_need", {}).get(raw_id, 1)), 1)
 
 
 # The roast in slot `a` of a fire's store (cooking.json cooks_into values: what the fire cooked), else "".
@@ -24948,6 +25151,11 @@ func _box_take(peer: int, inv, chest, a: int, count: int, weighed: bool = false)
 	var held_wear: int = chest.wear[a]
 	var held_inst: Dictionary = chest.inst_of(a)
 	var amount: int = mini(count, chest.counts[a])
+
+	if held_inst.has("dry"):   # taken off a Drying rack before it dried: plain raw food again (its clock is the rack's, not the item's)
+		held_inst = held_inst.duplicate()
+		held_inst.erase("dry")
+		held_inst.erase("rain")
 
 	if is_shoulder_item(number):   # a large log goes on the shoulder, never into the pack
 		if _shoulder_full(peer):
@@ -29760,12 +29968,14 @@ func _spoil_tick(spent: float, slice: bool = false) -> void:
 	_slow_mark("spoil-packs", 0)
 	var kind_of_uid: Dictionary = {}
 	var pos_of_uid: Dictionary = {}
+	var id_of_uid: Dictionary = {}   # a Drying rack's store is pushed to whoever has it open
 	var riding: Array = []   # crates on a cart, found in the same pass (no second pass when none ride)
 
 	for id in _items:
 		if _items[id].has("struct") and _items[id]["struct"].has("uid"):
 			kind_of_uid[int(_items[id]["struct"]["uid"])] = str(_items[id]["struct"]["kind"])
 			pos_of_uid[int(_items[id]["struct"]["uid"])] = _items[id]["pos"]
+			id_of_uid[int(_items[id]["struct"]["uid"])] = id
 
 			if _items[id]["struct"].has("on"):
 				riding.append(id)
@@ -29774,6 +29984,8 @@ func _spoil_tick(spent: float, slice: bool = false) -> void:
 		kind_of_uid[int(_items[id]["struct"]["uid"])] = _carts.place_kind(_items[id], kind_of_uid)   # a crate on a cart ages at the cart's place_mult (s3.13: in transit)
 
 	var place_units: Dictionary = {}
+	var dry_heat: Array = []   # [position, reach m] of every heat source, for the Drying racks (read once a tick, only when a rack stands)
+	var dry_heat_read: bool = false
 
 	for uid in _chests:
 		var kind: String = str(kind_of_uid.get(uid, "chest"))
@@ -29797,6 +30009,32 @@ func _spoil_tick(spent: float, slice: bool = false) -> void:
 
 		if units > 0 and _spoil_inventory(_chests[uid], units):
 			_dirty = true
+
+		if bool(_structures.get(str(kind_of_uid.get(uid, "")), {}).get("drying", false)) and pos_of_uid.has(uid):   # kind_of_uid: a rack in a cellar or cave still dries (kind reads cold@ there)   # the Drying rack dries on the same tick, with nobody near
+			var at: Vector3 = pos_of_uid[uid]
+			var wet: bool = DryingRack.rain_blocks(_rain_here(at), RAIN_PUTS_OUT, float(cover_at.call(at)) if cover_at.is_valid() else 0.0)   # a rack under a roof or a tree keeps drying (Dave 31 Dec 2026)
+			var damp: int = int(round(float(units) * (float(DryingRack.data().get("damp_mult", 2.0)) - 1.0))) if wet else 0
+
+			if not dry_heat_read:   # lit fires, Fireplaces and braziers by their heat reach; lit kilns, smelters and forges (Dave 31 Dec 2026: any heat source)
+				dry_heat_read = true
+				var scope_was: bool = _lit_scope
+				_lit_valid = false   # one walk of the world for both lists, as the goals tick does
+				_lit_scope = true
+
+				for row in _heat_rows():
+					dry_heat.append([row[0], float((row[1] as Dictionary).get("heat_radius_m", 4.0))])
+
+				for p in _work_heat_rows():
+					dry_heat.append([p, float(DryingRack.data().get("work_heat_m", 4.0))])
+
+				_lit_scope = scope_was
+				_lit_valid = false
+
+			if DryingRack.step(_chests[uid], table, float(steps) * every * GAME_RATE / 3600.0, str(season_for.call(at)), wet, damp, DryingRack.near_heat(at, dry_heat)):
+				_dirty = true
+
+				if id_of_uid.has(uid):
+					_push_box(int(id_of_uid[uid]), _chests[uid])
 
 	if _cold_of_uid.size() > _chests.size() + 64:
 		for uid in _cold_of_uid.keys():
@@ -33431,13 +33669,24 @@ func _plots_tick() -> void:
 	_plots_at_s = now_s
 	_crop_table()
 	var seen: Dictionary = {}
+	var beds: Array = []
+	var glass: Array = []   # the finished glass roofs' spots: each bed in the rain is looked up here, not with _under_glass (_ids_near per bed)
 
 	for id in _items:
 		var it: Dictionary = _items[id]
 
-		if not it.has("struct") or not _is_plot_kind(str(it["struct"].get("kind", ""))):
+		if not it.has("struct"):
 			continue
 
+		var kind: String = str(it["struct"].get("kind", ""))
+
+		if _is_plot_kind(kind):
+			beds.append(id)
+		elif FarmRules.GLASS_KINDS.has(kind) and not it["struct"].has("site"):
+			glass.append(it["pos"])
+
+	for id in beds:
+		var it: Dictionary = _items[id]
 		var key: String = _bed_key(it["pos"])
 		var row: Array = _plot_water.get(key, [float(_moisture_cfg.get("start_pct", 50.0)), now_s])
 		var factor: float = float(_structures.get(str(it["struct"]["kind"]), {}).get("moisture_factor", 1.0))
@@ -33445,7 +33694,7 @@ func _plots_tick() -> void:
 		var weather: Dictionary = _weather_here(it["pos"])   # the bed's own sky: rain or snow, and the air at its height
 		var rain: float = float(weather.get("rain", 0.0)) if weather_at.is_valid() else _rain_here(it["pos"])
 
-		if rain > 0.0 and _under_glass(it["pos"]):
+		if rain > 0.0 and _glass_over(glass, it["pos"]):
 			rain = 0.0   # a greenhouse bed takes its water by hand, pipe or drip head only (Dave 19 Dec 2026)
 		_plot_water[key] = [PlotWater.step(_moisture_cfg, float(row[0]), dt_days, float(weather.get("temp_c", 15.0)), float(weather.get("wind", 0.0)), rain, factor), now_s]
 		seen[key] = true
@@ -33462,7 +33711,7 @@ func _plots_tick() -> void:
 	for id in _water_kind:
 		if _irrigates(str(_water_kind[id])) and _items.has(id):   # a trench or drip head taken away since the last water tick is pruned there
 			if not plots_read:
-				plots = _plot_ids()
+				plots = beds.filter(func(b): return not _items[b]["struct"].has("site"))   # _plot_ids, from the walk above
 				plots_read = true
 
 			_trench_beds[id] = _beds_by_trench(_items[id]["pos"], plots, str(_water_kind[id]))
@@ -36228,6 +36477,15 @@ func _under_glass(at: Vector3) -> bool:
 	return false
 
 
+# _under_glass against `spots`, the glass roofs' positions gathered in one walk (_plots_tick): the same answer, without an _ids_near per bed.
+func _glass_over(spots: Array, at: Vector3) -> bool:
+	for p in spots:
+		if Vector2(p.x - at.x, p.z - at.z).length() <= FarmRules.GLASS_REACH_M:
+			return true
+
+	return false
+
+
 # The season at `at` `offset_s` game seconds from now (season_shift_at), else the season there now.
 func _season_shifted(at: Vector3, offset_s: float) -> String:
 	return str(season_shift_at.call(at, offset_s)) if season_shift_at.is_valid() else _season_of(at)
@@ -36715,11 +36973,13 @@ func _slow_tick(spent: float, t0: int, traps: bool = true) -> void:
 	_fall_tick(spent)
 	_slow_mark("falls", t0)
 	_crops_tick()
+	_slow_mark("crops", t0)   # "crops-water" split in three (live 16460, 1 Jan 2027: 255 slow ticks named it; which part was not known)
 	_garden_jobs_tick()
 	_foundation_levels_tick()
+	_slow_mark("levelling", t0)
 	_water_tick(spent)
 	_bog_holes_tick()
-	_slow_mark("crops-water", t0)
+	_slow_mark("water", t0)
 	_lights_tick(spent)
 	_slow_mark("lights", t0)   # one mark "lights-dev" covered these five parts; split (scan thread, 29 Dec 2026, NEXT_COSTS.md rank 6: 50 -> 350 ms a minute as the town grew)
 	_smelters.tick_all(spent)
@@ -37484,7 +37744,7 @@ func _hint_trigger_true(peer: int, st: Dictionary, trigger: String) -> bool:
 		"12_fibre":
 			return inv.count_of(table.number_of("plant_fibre")) >= 12
 		"2_twine_1_stone_1_stick":
-			return inv.count_of(table.number_of("twine")) >= 2 and inv.count_of(table.number_of("stone")) >= 1 and inv.count_of(table.number_of("stick")) >= 1
+			return inv.count_of(table.number_of("twine")) >= 2 and inv.count_of(table.number_of("stone")) >= 2 and inv.count_of(table.number_of("stick")) >= 1   # a Stone - Axe takes 2 stones (Dave 1 Jan 2027); the trigger name is kept
 		"axe_made":   # not when the axe is already on the hotbar: a new tool goes up by itself (QA #60, 7 Dec 2026)
 			return _hint_count(st, "made:stone_axe") >= 1 and range(inv.hotbar_slots).all(func(i: int) -> bool: return not table.id_of(inv.numbers[i]).ends_with("_axe"))
 		"tree_down":
@@ -39582,25 +39842,71 @@ func _bulk_take_all(peer: int, inv, id: int, box) -> int:
 # Drop all (Dave 15 Dec 2026: "drops everything ... at once on the ground behind the player"; 17 Dec: on every container with an Autoload
 # button): every stack of the open container goes onto the ground at `at` (the client's spot behind the player; the player's own spot when it is
 # further than DROP_REACH_M), by the same drop_in_world as a pack drop. A slot is emptied only after its stack is on the ground, so nothing is lost
-# or doubled. Only containers that autoload (StoreRules.autoloads), never a fire, a station or remains; live animals stay. Returns the stacks dropped.
+# or doubled. Only containers that autoload (StoreRules.autoloads), a campfire's store and a horse's saddlebags (Dave 30 Dec 2026), never a station or
+# remains; live animals stay. A vehicle drops behind its rear, saddlebags behind the animal (root-cause plan R6). Returns the stacks dropped.
 const DROP_ALL_SPREAD_M := 0.5   # stacks that cannot join one pile (tools, bags) lie on a small ring round the spot, not all in one point
 
 
 func _bulk_drop_all(peer: int, id: int, box, at: Vector3) -> int:
-	var it: Dictionary = _items.get(id, {})
-
-	if it.is_empty() or it.has("fire") or not _autoloads(it) or not _peer_pos.has(peer):
+	if not _peer_pos.has(peer):
 		return 0
 
 	var here: Vector3 = _peer_pos[peer]
 	var spot: Vector3 = at if at.distance_to(here) <= DROP_REACH_M else here
+
+	if id == RideRules.SADDLEBAG_ID:   # a horse's saddlebags (Dave 30 Dec 2026, root-cause plan R6): behind the animal
+		var a: Dictionary = taming.animals.animals.get(int(taming.bag_animal.get(peer, 0)), {}) if taming != null and taming.animals != null else {}
+
+		if a.is_empty():
+			return 0
+
+		var back: Vector2 = Vector2.from_angle(float(a.get("heading", 0.0)))
+		spot = a["pos"] - Vector3(back.x, 0.0, back.y) * DROP_ALL_BEHIND_ANIMAL_M
+		spot.y = _drop_height(spot, here)
+		var bag_dropped: int = _drop_stacks(peer, box, spot)
+
+		if bag_dropped > 0 and send_chest.is_valid():
+			send_chest.call(peer, id, box.to_bytes())   # the open window shows the emptied bags (_end_bag_edit stores them)
+
+		return bag_dropped
+
+	var it: Dictionary = _items.get(id, {})
+
+	if it.is_empty() or not (it.has("fire") or _autoloads(it)):   # a campfire too (Dave 30 Dec 2026): its store, not the wood burning now
+		return 0
+
+	var def: Dictionary = _structures.get(str(it.get("struct", {}).get("kind", "")), {}) if it.has("struct") else {}
+
+	if def.has("vehicle"):   # a cart, sled, sleigh or wagon: behind its rear (Dave 30 Dec 2026: "everything should land on the ground behind the cart or wagon")
+		var yaw: float = deg_to_rad(float(it["struct"].get("yaw", 0.0)))
+		spot = it["pos"] - Vector3(sin(yaw), 0.0, cos(yaw)) * (float(def.get("footprint_z", 2.0)) * 0.5 + DROP_ALL_REAR_M)
+
 	spot.y = _drop_height(spot, here)
+	var dropped: int = _drop_stacks(peer, box, spot, _cooking.get("fuel", {}) if it.has("fire") else {})   # a fire keeps its wood: the fire burns on (root-cause plan R6 2a)
+
+	if dropped > 0:
+		if it.has("struct"):
+			it["struct"].erase("autoload")   # an emptied container does not fill itself again from the pile it just dropped
+
+		_push_box(id, box)
+		_send_autoload_info(peer, id)
+
+	return dropped
+
+
+const DROP_ALL_REAR_M := 0.8           # Drop all from a vehicle: this far past its rear end
+const DROP_ALL_BEHIND_ANIMAL_M := 1.8  # Drop all from saddlebags: this far behind the animal
+
+
+# Every stack of `box` onto the ground at `spot` (one ring round it for stacks that cannot join one pile); live animals and the item ids in
+# `keep` stay. Returns the stacks.
+func _drop_stacks(peer: int, box, spot: Vector3, keep: Dictionary = {}) -> int:
 	var dropped: int = 0
 
 	for slot in box.slot_count:
 		var number: int = box.numbers[slot]
 
-		if number == 0 or table.entry(table.id_of(number)).has("live_of"):
+		if number == 0 or table.entry(table.id_of(number)).has("live_of") or keep.has(table.id_of(number)):
 			continue   # a live animal stays in its coop or cage: set down near one, drop_in_world puts it straight back in
 
 		var had: int = box.counts[slot]
@@ -39610,11 +39916,6 @@ func _bulk_drop_all(peer: int, id: int, box, at: Vector3) -> int:
 		if drop_in_world(number, had, place, box.wear[slot], 0.0, NAN, NAN, key_of(peer), box.inst_of(slot)):
 			box.take_from_slot(slot, had)   # only what went to the ground
 			dropped += 1
-
-	if dropped > 0:
-		it["struct"].erase("autoload")   # an emptied container does not fill itself again from the pile it just dropped
-		_push_box(id, box)
-		_send_autoload_info(peer, id)
 
 	return dropped
 
@@ -39883,8 +40184,8 @@ func _bulk_stack_nearby(peer: int, inv) -> Array:
 	for sid in _items:
 		var s: Dictionary = _items[sid]
 
-		if not _is_storage(s) or not _same_side(str(s["struct"].get("owner", "")), key):
-			continue
+		if not _is_storage(s) or not _same_side(str(s["struct"].get("owner", "")), key) or bool(_structures.get(str(s["struct"]["kind"]), {}).get("drying", false)):
+			continue   # a Drying rack takes food only by hand (its batches, weight and clock: _box_put)
 
 		var d: float = (s["pos"] as Vector3).distance_to(_peer_pos[peer])
 

@@ -37,7 +37,7 @@ static func _log_step(town, t: Dictionary, job: Dictionary) -> bool:
 	var a2: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
 	var b2: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
 	var may: Callable = func(info: Dictionary) -> bool: return town._may_cut(info) and TownSoftwood.log_ok(job, str(info.get("name", ""))) and town._in_strip(a2, b2, Vector2(info["position"].x, info["position"].z))   # a softwood spoke: softwood only (town_softwood.gd)
-	var tree: Dictionary = town.items.crew_log_fell(seg, float(lc.get("strip_m", 120.0)), may, town._blow_tool_id(job), float(lc.get("blows_a_step", 3.0)))   # his own axe, by the player's chop (NPC same rules, Dave 23 Dec 2026)
+	var tree: Dictionary = town.items.crew_log_fell(seg, float(job.get("strip_m", lc.get("strip_m", 120.0))), may, town._blow_tool_id(job), float(lc.get("blows_a_step", 3.0)))   # his own axe, by the player's chop (NPC same rules, Dave 23 Dec 2026)
 
 	if tree.has("listed") or tree.has("no_tool"):
 		return false   # this step listed the trees round the piece, or looked at many it may not cut: the felling goes on next step
@@ -83,7 +83,7 @@ static func _clean_step(town, t: Dictionary, job: Dictionary) -> bool:
 	if bool(job.get("deliver", false)):
 		return false   # on the way to the yard with the litter
 
-	var rows: Array = town.items.crew_pick_litter(town._seg(job), float(lc.get("strip_m", 120.0)), int(lc.get("litter_a_step", 4)))
+	var rows: Array = town.items.crew_pick_litter(town._seg(job), float(job.get("strip_m", lc.get("strip_m", 120.0))), int(lc.get("litter_a_step", 4)))
 	var pack: Dictionary = job.get("pack", {})
 	var seeds: Dictionary = job.get("seeds", {})
 
@@ -131,14 +131,13 @@ static func _plant_step(town, t: Dictionary, job: Dictionary) -> bool:
 		var kind: String = str(seeds.keys()[0])
 		var p: Array = grid.pop_back()
 
-		if town.items.crew_plant_tree(kind, Vector2(float(p[0]), float(p[1]))):
+		if town.items.crew_plant_tree(kind, Vector2(float(p[0]), float(p[1]))):   # refused near a path (R-NPC-TOWN-PLANT-PATHS): the seed is kept
 			job["planted"] = int(job.get("planted", 0)) + 1
 			job["at"] = p
+			seeds[kind] = int(seeds[kind]) - 1
 
-		seeds[kind] = int(seeds[kind]) - 1
-
-		if int(seeds[kind]) <= 0:
-			seeds.erase(kind)
+			if int(seeds[kind]) <= 0:
+				seeds.erase(kind)
 
 		n -= 1
 
@@ -182,6 +181,7 @@ static func _plant_grid(town, t: Dictionary, job: Dictionary) -> Array:
 	var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
 	var seen: Dictionary = {}
 	var out: Array = []
+	var paths: Array = _path_lines(town, t, a, b, float(lc.get("strip_m", 120.0)) + g * 2.0 + PLANT_PATH_CLEAR_M + 4.0)
 
 	for s in job.get("stood", []):
 		for i in range(-1, 2):
@@ -193,10 +193,61 @@ static func _plant_grid(town, t: Dictionary, job: Dictionary) -> Array:
 
 				seen[p] = true
 
-				if SurveyLine.offset(a, b, p).x >= keep_off and not town._wet(p) and town._in_strip(a, b, p) and not town.growth.built_up(t, p):   # never on a street, a lot or a building's lot
+				if SurveyLine.offset(a, b, p).x >= keep_off and not town._wet(p) and town._in_strip(a, b, p) and not town.growth.built_up(t, p) and not _near_path(paths, p):   # never on a street, a lot or a building's lot, nor within 3 m of a path
 					out.append([p.x, p.y])
 
 	return out
+
+
+# R-NPC-TOWN-PLANT-PATHS (Dave 1 Jan 2027: "they should not plant trees withing 3m of any path"). Thread's reading: the 3 m counts from the
+# path's edge; every town road and path line counts, built or only planned (a later road never runs through young trees). The built
+# patches (also a player's paths) are checked again where the seed goes in (ServerItems.crew_plant_tree).
+const PLANT_PATH_CLEAR_M := 3.0
+const PATH_HALF_M := 1.25   # a path patch's brown reaches this far from its line (ServerItems.PATH_TRAMPLE_M; piece_look.gd)
+
+
+# The town's road and path lines near the log order's line a-b (within `near` of it): [[a, b, keep], ...], keep = the distance from the line
+# inside which no tree goes (the farthest lane, half a path, then PLANT_PATH_CLEAR_M). From the job board (road and path orders, done or
+# not) and the planned main roads (t.roads points).
+static func _path_lines(town, t: Dictionary, a: Vector2, b: Vector2, near: float) -> Array:
+	var out: Array = []
+	var lanes_m: Array = town.cfg.get("roads", {}).get("lanes_m", [0.0])
+
+	for j in t.get("jobs", []):
+		var kind: String = str(j.get("kind", ""))
+
+		if (kind == "road" or kind == "path") and j.has("a") and j.has("b") and not bool(j.get("rocks_only", false)):
+			_add_line(out, Vector2(float(j["a"][0]), float(j["a"][1])), Vector2(float(j["b"][0]), float(j["b"][1])), j.get("lanes", [0.0]), a, b, near)
+
+	for road in t.get("roads", []):
+		var pts: Array = road.get("points", [])
+
+		for k in range(pts.size() - 1):
+			_add_line(out, Vector2(float(pts[k][0]), float(pts[k][1])), Vector2(float(pts[k + 1][0]), float(pts[k + 1][1])), lanes_m, a, b, near)
+
+	return out
+
+
+static func _add_line(out: Array, p: Vector2, q: Vector2, lanes: Array, a: Vector2, b: Vector2, near: float) -> void:
+	var cp: PackedVector2Array = Geometry2D.get_closest_points_between_segments(p, q, a, b)
+
+	if cp[0].distance_to(cp[1]) > near:
+		return   # far from this log order's strip
+
+	var widest: float = 0.0
+
+	for side in lanes:
+		widest = maxf(widest, absf(float(side)))
+
+	out.append([p, q, widest + PATH_HALF_M + PLANT_PATH_CLEAR_M])
+
+
+static func _near_path(paths: Array, p: Vector2) -> bool:
+	for line in paths:
+		if SurveyLine.offset(line[0], line[1], p).x < float(line[2]):
+			return true
+
+	return false
 
 
 static func _reopen_cart(_town, t: Dictionary, log_id: String) -> void:

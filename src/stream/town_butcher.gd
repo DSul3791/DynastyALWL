@@ -5,11 +5,13 @@ extends RefCounted
 # rolls a player's knife gets), roasts the raw meat at the town fire (cooking.json: raw meat cooks into roast meat; raw meat does not keep),
 # and carries the parts and the roast meat back to the yard's goods piles. Numbers: town.json "butcher", the thread's picks, open to Dave.
 # Slice 2 (T4b plan section 5): at his shop's stations he makes the game's own recipes (recipes.json) from the yard's stock: tallow from fat,
-# candles from tallow, sea salt from sea water he fills himself at the sea, jerky and smoked meat from raw meat and salt.
+# candles from tallow, sea salt from sea water he fills himself at the sea, smoked meat from raw meat and salt. Jerky: he puts raw meat on the
+# Drying rack's store and later takes the jerky off (a "dry" row; drying rack plan, 31 Dec 2026: the rack has no recipes, it dries by itself).
 
 const CARCASS_PATH := "res://data/items/carcass.json"
 const TownHunt := preload("res://src/stream/town_hunt.gd")
 const RECIPES_PATH := "res://data/items/recipes.json"
+const DryingRack := preload("res://src/shared/drying_rack.gd")
 
 var town_ref: WeakRef   # the ServerTown (weak: no RefCounted cycle)
 var town:
@@ -36,7 +38,7 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 			if not rec.has("knife") and not bool(rec.get("knife_kit", false)):
 				rec["knife"] = "stone_knife"   # his own stone knife, the kit a hire brings (as the workers' stone tools, _start_tools)
 				rec["knife_kit"] = true
-			elif not rec.has("knife") and (town.hunt._fetch_for(b) == "knife" or (town.hunt._have(t, "stone") >= 2 and town.hunt._have(t, "stick") >= 1)):
+			elif not rec.has("knife") and (town.hunt._fetch_for(b) == "knife" or (town.hunt._have(t, "stone") >= 1 and town.hunt._have(t, "stick") >= 1)):
 				var got: Variant = town.hunt._fetch(t, rec, npc, b, TownHunt.KNIFE_NEEDS, "knife")   # his next stone knife by hand (recipes.json stone_knife): the goods taken at the piles by the fire in person
 
 				if got is Dictionary:
@@ -45,13 +47,13 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 				if bool(got):
 					rec["knife"] = "stone_knife"
 					town._log(t, "%s made a stone knife by the fire" % str(rec.get("name", "")))
-			elif not rec.has("knife") and t.has("yard") and town._yard_count(t, "stone") >= 2 and town._yard_count(t, "stick") >= 1:
+			elif not rec.has("knife") and t.has("yard") and town._yard_count(t, "stone") >= 1 and town._yard_count(t, "stick") >= 1:
 				var yd: Vector3 = town._v3(Vector2(float(t["yard"]["x"]), float(t["yard"]["z"])))   # or from the yard's goods, taken there in person
 
 				if _far(npc, yd, 4.0):
 					return {"goal": town._via_road(rec, npc, yd), "mps": 1.3}
 
-				town._yard_take(t, "stone", 2)
+				town._yard_take(t, "stone", 1)
 				town._yard_take(t, "stick", 1)
 				rec["knife"] = "stone_knife"
 				town._log(t, "%s made a stone knife at the yard" % str(rec.get("name", "")))
@@ -196,12 +198,15 @@ func _unpack(t: Dictionary, rec: Dictionary, pack: Dictionary) -> void:
 # he has his bucket, or the stock the bucket's goods, and the town knows the sea), and its product on the yard is under its keep. {} for none.
 func next_recipe(t: Dictionary, b: Dictionary) -> Dictionary:
 	for row in town.cfg.get("butcher", {}).get("recipes", []):
-		var r: Dictionary = _recipe(str(row.get("recipe", "")))
+		var r: Dictionary = _row_recipe(row)
 
 		if r.is_empty() or (r.get("gives", []) as Array).size() < 2:
 			continue
 
-		if town._yard_count(t, str(r["gives"][0])) >= int(row.get("keep", 20)) or not _can_work(t, row):
+		if r.has("dry") and _can_work(t, row) and town.items.crew_store_count(_rack_id(t, row), str(r["gives"][0])) > 0:
+			return {"row": row, "r": r, "sets": _sets(t, b, r, int(row.get("batch", 4))) if town._yard_count(t, str(r["gives"][0])) < int(row.get("keep", 20)) and not _rack_full(t, row) else 0}   # dried on the rack: he takes it off (and puts on more raw meat if the stock has it)
+
+		if town._yard_count(t, str(r["gives"][0])) >= int(row.get("keep", 20)) or not _can_work(t, row) or _rack_full(t, row):
 			continue
 
 		var sets: int = _sets(t, b, r, int(row.get("batch", 4)))
@@ -322,7 +327,7 @@ func meat_wanted(t: Dictionary) -> int:
 	var salt_left: int = _count(t, "sea_salt")
 
 	for row in town.cfg.get("butcher", {}).get("recipes", []):
-		var r: Dictionary = _recipe(str(row.get("recipe", "")))
+		var r: Dictionary = _row_recipe(row)
 		var meat: int = 0
 		var salt: int = 0
 
@@ -330,7 +335,7 @@ func meat_wanted(t: Dictionary) -> int:
 			meat += int(need[1]) if str(need[0]) == "raw_meat" else 0
 			salt += int(need[1]) if str(need[0]) == "sea_salt" else 0
 
-		if meat == 0 or (r.get("gives", []) as Array).size() < 2 or not _can_work(t, row):
+		if meat == 0 or (r.get("gives", []) as Array).size() < 2 or not _can_work(t, row) or _rack_full(t, row):
 			continue
 
 		if town._yard_count(t, str(r["gives"][0])) >= int(row.get("keep", 20)):
@@ -374,7 +379,7 @@ func start_recipe(t: Dictionary, b: Dictionary) -> void:
 	if str(row.get("fuel", "")) != "":
 		took[str(row["fuel"])] = int(took.get(str(row["fuel"]), 0)) + town._yard_take(t, str(row["fuel"]), 1)
 
-	b["job"] = {"recipe": str(row["recipe"]), "work": str(row.get("work", "")), "sets": sets, "sea": sea, "filled": 0, "took": took, "camp": camp, "bucket_due": bucket_due, "bucket_took": bucket_took,
+	b["job"] = {"recipe": str(row.get("recipe", "jerky_on_the_rack" if row.has("dry") else "")), "dry": str(r.get("dry", "")), "into": str(r["gives"][0]), "work": str(row.get("work", "")), "sets": sets, "sea": sea, "filled": 0, "took": took, "camp": camp, "bucket_due": bucket_due, "bucket_took": bucket_took,
 		"give_up": town._now() + float(town.cfg.get("butcher", {}).get("job_most_s", 14400.0)), "day": town._day(town._now())}   # day: a job started at the shift's last tick gets a new give-up the next morning
 	town._dirty = true
 
@@ -405,6 +410,9 @@ func make_step(t: Dictionary, rec: Dictionary, b: Dictionary, npc: Dictionary) -
 
 	if job.is_empty():
 		return {}
+
+	if str(job.get("dry", "")) != "":
+		return _dry_step(t, rec, b, npc, job)
 
 	var bc: Dictionary = town.cfg.get("butcher", {})
 	var r: Dictionary = _recipe(str(job.get("recipe", "")))
@@ -476,6 +484,73 @@ func make_step(t: Dictionary, rec: Dictionary, b: Dictionary, npc: Dictionary) -
 		town._dirty = true
 
 	return {"work": true}
+
+
+# A "dry" job at the Drying rack: he walks there, takes off what has dried (into his pack, for the yard), and puts the raw meat he took on
+# the rack's store (server_items.crew_dry_put: the rack's weight and whole batches, its drying clock). What does not fit goes in his pack.
+func _dry_step(t: Dictionary, rec: Dictionary, b: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
+	var at: Vector3 = station_spot(t, str(job.get("work", "")))
+	var id: int = _rack_id(t, job)
+
+	if at == Vector3.INF or id < 0:
+		_cancel_job(t, b, "its station is gone")
+		return {}
+
+	var today: int = town._day(town._now())
+
+	if int(job.get("day", today)) == today - 1:   # a job left at the shift's end goes on the next day (as make_step)
+		job["give_up"] = town._now() + float(town.cfg.get("butcher", {}).get("job_most_s", 14400.0))
+
+	job["day"] = today
+
+	if town._now() >= float(job.get("give_up", INF)):
+		_cancel_job(t, b, "it took too long")
+		return {}
+
+	if _far(npc, at, 1.2):
+		return {"goal": town._via_road(rec, npc, at), "mps": 1.3}
+
+	var pack: Dictionary = b.get("pack", {})
+	var raw: String = str(job["dry"])
+	var into: String = str(job.get("into", ""))
+	var got: int = town.items.crew_store_take(id, into, 1 << 20) if into != "" else 0
+	town.items.crew_store_take(id, "rotten_food", 1 << 20)   # meat that rotted on the rack (rain paused it too long) goes out, so it never fills the rack for good   # shortcut: thrown away, not carried to a midden
+
+	if got > 0:
+		pack[into] = int(pack.get(into, 0)) + got
+
+	var n: int = int(job.get("took", {}).get(raw, 0))
+	var left: int = n - (int(town.items.crew_dry_put(id, raw, n)) if n > 0 else 0)
+
+	if left > 0:
+		pack[raw] = int(pack.get(raw, 0)) + left   # the rack is full: the raw meat goes back to the yard with him
+		t[str(job.get("work", ""))]["full_until"] = town._now() + float(town.cfg.get("butcher", {}).get("rack_full_s", 14400.0))   # no more trips with meat until it has dried some
+
+	b["pack"] = pack
+	b.erase("job")
+	town._dirty = true
+	return {"work": true}
+
+
+# A "dry" row's rack was full at his last put (works[w].full_until): no raw meat is kept for it until then.
+func _rack_full(t: Dictionary, row: Dictionary) -> bool:
+	return str(row.get("dry", "")) != "" and town._now() < float(t.get(str(row.get("work", "")), {}).get("full_until", -INF))
+
+
+# The built store id of a row's (or job's) station: works[w].id, -1 when none.
+func _rack_id(t: Dictionary, row: Dictionary) -> int:
+	return int(t.get(str(row.get("work", "")), {}).get("id", -1))
+
+
+# A butcher.recipes row's recipe: recipes.json, or for a "dry" row the Drying rack's rule (drying.json: need_of raw in, give_of dried out).
+func _row_recipe(row: Dictionary) -> Dictionary:
+	var raw: String = str(row.get("dry", ""))
+
+	if raw == "":
+		return _recipe(str(row.get("recipe", "")))
+
+	var into: String = str(DryingRack.data().get("rows", {}).get(raw, {}).get("into", ""))
+	return {} if into == "" else {"needs": [[raw, DryingRack.need_of(raw)]], "gives": [into, DryingRack.give_of(raw)], "dry": raw}
 
 
 # Where a station of the shop stands (works[w].spot, or its build site's spot): Vector3.INF before it is built. "" = the shop's work spot.

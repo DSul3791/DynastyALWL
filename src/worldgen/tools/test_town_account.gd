@@ -34,6 +34,11 @@ class KeepItems:   # the next builds' goods (StoreMaster.build_keep): one bluepr
 		return {"needs": [["copper_ingot", 1]], "gives": 100} if item == "copper_nails" else {}
 
 
+class WindowItems extends KeepItems:   # the player recipes of a metal window and its frame (recipes.json 838, 839)
+	func crew_recipe(item: String) -> Dictionary:
+		return {"metal_window": {"needs": [["iron_window_frame", 1], ["glass_pane", 4]], "gives": 1}, "iron_window_frame": {"needs": [["iron_ingot", 3]], "gives": 1}}.get(item, super(item))
+
+
 class AheadItems:   # no yard, no crates: the town holds none of the goods
 	func town_item_id(_kind: int) -> String:
 		return ""
@@ -209,6 +214,7 @@ func check(ok: bool, what: String) -> void:
 
 
 func _init() -> void:
+	preload("res://src/stream/town_food.gd")._vitals = preload("res://src/worldgen/tools/town_food_pin.gd").vitals()   # food plan N2: town logic runs on pinned food kcal (town_food_pin.gd)
 	DirAccess.make_dir_recursive_absolute(DIR)
 
 	for f in ["town.json", "town.json.prev", "town.json.tmp"]:
@@ -366,8 +372,18 @@ func _init() -> void:
 	town.trade = ShelfTrade.new()
 	check((town.cfg.get("fit_later", []) as Array).has("metal_window") and town._no_source(t, [["metal_window", 1]]) == "metal_window" and town._no_source(t, [["twine", 1]]) == "",
 		"a trader stocks metal windows, but they are fitted later: the window site is left out; twine on the shelf still has a source")
+	# Live 16460 (hall stopped at 217/642): the Improved smithy alone makes no window; its iron and glass need the Improved smelter and its ore
+	# (R-NPC-TOWN-BUILD-PARTS, town_fit.gd inputs_ok). With those, the left-out window sites have a source again (_reopen_left_out).
+	var keep_items = town.items
+	var free_goods_was: Array = town.cfg.get("free_goods", [])
+	town.items = WindowItems.new()
 	t["works"] = ["town_hall", "smelter", "blacksmith", "blacksmithy"]
-	check(town._no_source(t, [["metal_window", 1]]) == "", "the Improved smithy makes metal windows: the left-out window sites have a source again")
+	check(town._no_source(t, [["metal_window", 1]]) == "metal_window", "the Improved smithy alone: no iron or glass made in town, so the window site stays left out")
+	t["works"] = ["town_hall", "smelter", "blacksmith", "blacksmithy", "kiln", "smithy_shop", "improved_smelter"]
+	town.cfg["free_goods"] = ["iron_ore", "sand"]
+	check(town._no_source(t, [["metal_window", 1]]) == "", "the Improved smithy makes metal windows from the Improved smelter's iron and glass: the left-out window sites have a source again")
+	town.cfg["free_goods"] = free_goods_was
+	town.items = keep_items
 	town.trade = null
 
 	# The town pays the full price for a farmer's food only to the larder's need for trades.food_buy_days in portions and the food's keep
