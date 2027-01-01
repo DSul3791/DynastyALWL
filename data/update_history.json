@@ -9,6 +9,49 @@
    "ideas": []
   },
   {
+   "build": 16815,
+   "date": "2027-01-01",
+   "new_features": [
+    "Town folk work by zones and job titles, and keep the town's goods in one town store.",
+    "Drop all now drops behind a cart or wagon, behind a horse with saddlebags, and from a campfire (it keeps its wood).",
+    "Town buildings go up structure first (foundations, walls, ceilings, stairs, roofs), then doors, windows and furniture.",
+    "A missing good no longer stops a town building: the builders go on with the parts they have.",
+    "Town folk no longer plant trees within 3 m of roads and paths.",
+    "Town folk walk round walls, trees, log piles and people, and use the doors, stairs and upper floors of town buildings.",
+    "The town feeds itself: farmers, hunters and fishers sell at market stalls by the warehouse; households cook at home.",
+    "Buy a hot bowl from the camp cook, or give food to the temple pantry for those in need.",
+    "A second farm with its own farmer, farmhouse, barn and cellar appears as the town grows.",
+    "Town folk save money, firewood and food for winter.",
+    "One price all year: traders and town shops no longer raise prices in winter.",
+    "Food now has real calories; recipes keep the calories of what goes in. Roast fish feeds by its size.",
+    "Stairs 2x2: 2 m wide and 2 m up, in six tiers.",
+    "Ceilings and walls snap on walls, ceilings, beams and roof tops.",
+    "Autumn colours by tree stand, a deeper sky, and clouds that every player sees the same.",
+    "The town moves logs by sleigh and donkey, and buys a handcart and the hall lot earlier.",
+    "A bush you move bears fruit again from the next season.",
+    "Ore rocks show their grade: the look label and the rock say poor, fair, good or rich ore.",
+    "Dry food on a drying rack."
+   ],
+   "fixes": [
+    {
+     "by": "*Dev",
+     "what": "Compost made in a compost bin could not be taken out.",
+     "how": "The compost bin has a store: press E to open it and take the compost. (QA #225)"
+    },
+    {
+     "by": "*Dev",
+     "what": "A pulled log sled did not look attached.",
+     "how": "A rope runs from the sled or sleigh to your hands while you pull it. (QA #226)"
+    },
+    {
+     "by": "*Dev",
+     "what": "A ceiling would not snap next to roof tiles.",
+     "how": "A ceiling snaps beside a roof panel's high edge, like on a wall top. (QA #227)"
+    }
+   ],
+   "ideas": []
+  },
+  {
    "build": 16460,
    "date": "2026-12-29",
    "new_features": [
