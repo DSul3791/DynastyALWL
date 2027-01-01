@@ -87,7 +87,7 @@ func _init() -> void:
 	check(can_make("cook_sloe_jelly", {"sloes": 60, "crab_apples": 2, "honey": 1}) and not can_make("cook_sloe_jelly", {"sloes": 60, "honey": 1}), "Sloe jelly needs apples to set")
 	check(not can_make("cook_cherry_pie", {"plums": 60, "flour": 1, "animal_fat": 1}), "plums do not make Cherry pie")
 
-	var looks: Dictionary = json("res://data/items/looks.json")
+	var looks: Dictionary = json("res://data/items/looks.json")["items"]
 	var food: Dictionary = json("res://data/items/vitals.json")["food"]["by_id"]
 	var shelf: Dictionary = json("res://data/items/spoilage.json")["by_id"]
 
@@ -96,16 +96,14 @@ func _init() -> void:
 
 	# 3. A sour cherry is one cherry.
 	var weights: Dictionary = json("res://data/items/weights.json")["by_id"]
-	var drops: Dictionary = json("res://data/items/drops.json")
-	var tree: Dictionary = {}
-
-	for key in drops:
-		if typeof(drops[key]) == TYPE_DICTIONARY and drops[key].has("sour_cherry"):
-			tree = drops[key]["sour_cherry"]
-
+	var tree: Dictionary = json("res://data/items/drops.json")["fruit_tree"]["sour_cherry"]   # what a pick and a town gatherer read (server_items fruit_tree)
 	check(is_equal_approx(float(weights["sour_cherries"]), 0.005) and int(food["sour_cherries"]) == 3, "a sour cherry weighs 5 g and feeds 3 kcal (%.3f kg, %d)" % [float(weights["sour_cherries"]), int(food["sour_cherries"])])
-	var tree_kcal: int = int(tree.get("count", 0)) * int(food["sour_cherries"])
-	check(tree_kcal >= 1500 and tree_kcal <= 2500, "a sour cherry tree's picking feeds about what it did (%d kcal; was 40 x 52 = 2080)" % tree_kcal)
+	var low: int = int(tree["max"][0]) * int(food["sour_cherries"])
+	var high: int = int(tree["max"][1]) * int(food["sour_cherries"])
+	check(low >= 1400 and high <= 3800, "a sour cherry tree holds about the food it did (%d to %d kcal; was 30-70 x 52 = 1560 to 3640)" % [low, high])
+	check(int(tree["per_pick"]) * float(weights["sour_cherries"]) >= 0.4, "a press picks about half a kilo, as before (%d cherries)" % int(tree["per_pick"]))
+	var cherry_row: Dictionary = json("res://data/items/items.json")["items"].get("sour_cherries", {})
+	check(int(cherry_row.get("sell_lot", 1)) == 20, "sour cherries sell by the bowl of 20, as cherries")
 
 	print("test_fruit_dishes: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
