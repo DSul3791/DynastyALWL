@@ -591,3 +591,24 @@ static func tools_off(town, t: Dictionary, rec: Dictionary, job: Dictionary) -> 
 		town._put_down(t, job, id, "the sawmill stands: his own duties")
 
 	return true
+
+
+# The soil walk of a lot's crew (ServerTown's lot step): {"n", "at"}, and with store_master.by_kg on {"per", "hands", "s"} as a builders' walk
+# (town_haul_kg.gd go, take_n): each hand at the patch carries a player's free load by weight (hand_kg 42 kg: 420 Soil at 0.1 kg), and at
+# the yard each hand who came takes his own load (NPC same rules, Dave 23 Dec 2026). Before, the crew brought yard.soil_carry (20 Soil,
+# 2 kg) a walk (Lane A 28f70c68: the hall lot 93 hand-hours). A load is never less than yard.soil_carry.
+static func soil_go(town, job: Dictionary, at: Vector3) -> Dictionary:
+	var per: int = int(town.cfg.get("yard", {}).get("soil_carry", 20))
+	var out: Dictionary = {"n": per, "at": [at.x, at.y, at.z]}
+	var bc: Dictionary = town.cfg.get("store_master", {}).get("by_kg", {})
+
+	if not bool(bc.get("on", false)) or town.items == null or not town.items.has_method("crew_item_kg"):
+		return out
+
+	per = maxi(floori(float(bc.get("hand_kg", 42.0)) / maxf(float(town.items.crew_item_kg("soil")), 0.001)), per)
+	var hands: int = maxi(preload("res://src/stream/town_haul_kg.gd")._here(town, job), 1)
+	out["n"] = per * hands
+	out["per"] = per
+	out["hands"] = hands
+	out["s"] = town._now()
+	return out

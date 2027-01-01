@@ -10302,12 +10302,12 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 		job["patch_y"] = clampf(want, g - cut, g + cut)   # never a pit or a mound more than max_cut_m from the ground (Dave 21 Dec 2026: "a giant hole")
 
 	if job.has("go"):   # the crew stands at the yard's soil (work_spot): a load, then back to the patch (NPC same rules, Dave 23 Dec 2026)
-		var go: Dictionary = job["go"]
-		job.erase("go")
+		var go: Dictionary = job["go"]; var n_go: int = preload("res://src/stream/town_haul_kg.gd").take_n(self, job, go)   # one load for each hand who came (-1: the rest are on the way)
+		if n_go >= 0: job.erase("go")
 		var src_now: Vector3 = _fetch_spot(t, job, "soil")
 
-		if src_now != Vector3.INF and Vector2(src_now.x - float(go["at"][0]), src_now.z - float(go["at"][2])).length() <= 0.5:
-			job["soil"] = int(job.get("soil", 0)) + (_crate_take(t, "soil", int(go["n"])) if _crate_count(t, "soil") > 0 else _pile_take(t, "soil", int(go["n"])))   # from that place only
+		if n_go >= 0 and src_now != Vector3.INF and Vector2(src_now.x - float(go["at"][0]), src_now.z - float(go["at"][2])).length() <= 0.5:
+			job["soil"] = int(job.get("soil", 0)) + (_crate_take(t, "soil", n_go) if _crate_count(t, "soil") > 0 else _pile_take(t, "soil", n_go))   # from that place only
 
 		return false
 
@@ -10328,7 +10328,7 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 		var src: Vector3 = _fetch_spot(t, job, "soil")
 
 		if src != Vector3.INF:   # too little soil for the next fill: the crew walks to the yard's soil and carries a load back, as a player would
-			job["go"] = {"n": int(cfg.get("yard", {}).get("soil_carry", 20)), "at": [src.x, src.y, src.z]}
+			job["go"] = BuildOrder.soil_go(self, job, src)
 			_dirty = true
 			return false   # the patch stays: they fill on when back (patch_tries bounds the trips a patch)
 

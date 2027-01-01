@@ -5117,6 +5117,31 @@ func _init() -> void:
 	town._step_job(lvt, lv3)
 	var laid_n: int = lv_items.goods_laid.size()
 	check(town._step_job(lvt, lv3) and lv_items.goods_laid.size() == laid_n + 2 and not lv3.has("dug"), "levelled: the soil and the 4 cut stones go to the yard")
+	# NPC same rules (Dave 23 Dec 2026): each hand carries a player's load of Soil by weight (hand_kg; the fake's Soil is 10 kg, so hand_kg 400 = 40),
+	# and at the yard each hand who came takes his own load only (Lane A 28f70c68: the hall lot 93 hand-hours at 20 Soil a walk).
+	var bk: Dictionary = town.cfg["store_master"]["by_kg"]
+	var bk_was: Array = [bk.get("on", false), bk.get("hand_kg", 42.0)]
+	bk["on"] = true
+	bk["hand_kg"] = 400.0
+	town.staff["lv_x"] = {"id": "lv_x", "town": "lvt", "role": "worker", "name": "Lex", "tools": [{"id": "wooden_shovel", "class": "shovel", "uses": 100.0}]}
+	var lv4: Dictionary = {"id": "lv4", "kind": "lot", "rows": 0, "row": 0, "patches": [[0.0, 0.0]], "i": 0, "tries": 0.0, "workers": ["lv_w", "lv_x"], "y": 10.0}
+	lvt["jobs"] = [lv4]
+	lv_items.piles[900] = 200
+	lv_items.item_pos[900] = Vector3(-12.0, 10.0, -8.0)
+	lv_items.level_short = true
+	town._step_job(lvt, lv4)
+	check(int(lv4.get("go", {}).get("n", 0)) == 80 and int(lv4["go"].get("per", 0)) == 40 and int(lv4["go"].get("hands", 0)) == 2, "a crew of 2 sets off for a player's load of Soil each by weight (%s)" % str(lv4.get("go", {})))
+	town.staff["lv_x"]["lie_down"] = true   # one hand lies down on the way
+	town._step_job(lvt, lv4)
+	check(lv4.has("go") and int(lv4.get("soil", 0)) == 0 and int(lv_items.piles[900]) == 200, "one hand at the pile: he waits for the other, nothing taken")
+	clock += float(bk.get("wait_h", 0.5)) * 3600.0 + 1.0
+	town._step_job(lvt, lv4)
+	check(not lv4.has("go") and int(lv4["soil"]) == 40 and int(lv_items.piles[900]) == 160, "past wait_h the one there takes his own load only, not the crew's (%d)" % int(lv4.get("soil", 0)))
+	lv_items.level_short = false
+	lv_items.item_pos.erase(900)
+	town.staff.erase("lv_x")
+	bk["on"] = bk_was[0]
+	bk["hand_kg"] = bk_was[1]
 	town.towns.erase(lvt)
 	town.staff.erase("lv_w")
 	town.items = road_items
