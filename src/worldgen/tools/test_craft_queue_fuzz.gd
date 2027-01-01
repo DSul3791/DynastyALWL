@@ -6,7 +6,7 @@ extends SceneTree
 # hand recipes made from those (twine, rope two ways, the stone tools, a torch, a spear, a shovel; a stone axe or rope with no twine queues
 # its twine first as a chain), cancel a queue line (a chain's part takes its waiting craft with it), let crafting time pass, drop and pick up.
 # Bad recipe numbers, variants, counts and line numbers are mixed in.
-# Everything is counted in its raw materials (BASE: a twine is 3 fibre, a stone axe 1 stone, 1 stick and 6 fibre), so a finished craft
+# Everything is counted in its raw materials (BASE: a twine is 3 fibre, a stone axe 2 stones, 1 stick and 6 fibre), so a finished craft
 # changes no total. Checked after every request: the raw totals in both packs and on the ground never rise (what a queue line holds is out
 # of the packs, so a total may fall). Checked at the end, after every line is cancelled: the totals are what was given, so no cancel
 # refunded more or less than the line took, and nothing was made or lost.
@@ -25,7 +25,7 @@ const RECIPES := ["twine", "stone_axe", "wooden_spear", "stone_knife", "torch", 
 # Each item in raw materials [fibre, stick, stone], as recipes.json makes it.
 const BASE := {
 	"plant_fibre": [1, 0, 0], "stick": [0, 1, 0], "stone": [0, 0, 1], "twine": [3, 0, 0], "rope": [12, 0, 0],
-	"stone_axe": [6, 1, 1], "wooden_spear": [0, 1, 0], "stone_knife": [0, 1, 2], "torch": [4, 1, 0], "wooden_shovel": [0, 2, 0],
+	"stone_axe": [6, 1, 2], "wooden_spear": [0, 1, 0], "stone_knife": [0, 1, 1], "torch": [4, 1, 0], "wooden_shovel": [0, 2, 0],
 	"stone_pickaxe": [6, 2, 3],
 }
 

@@ -1679,7 +1679,7 @@ func _camp_night(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 		t["camp_rolls"] = rolls
 		_dirty = true
 
-	return {"sleep": true}
+	return {"sleep": true, "bed": "roll"}   # on his bedroll by the fire (QA #214)
 
 
 # The inn stands (Dave 21 Dec 2026: "then pick up the bedrolls and keep the bonfire"): before he goes to the inn, a staff member walks to his
@@ -1718,7 +1718,7 @@ func fire_spot(rec: Dictionary) -> Vector3:
 func plan(npc: Dictionary) -> Dictionary:
 	npc["want_hold"] = []
 	var rec: Dictionary = staff.get(str(npc["id"]), {})
-	var out: Dictionary = _plan_of(npc)
+	var out: Dictionary = preload("res://src/stream/town_centre_logs.gd").moved(self, npc, _plan_of(npc))   # a log blocking his way moved first (R-NPC-TOWN-CENTRE-LOGS)
 	preload("res://src/stream/npc_needs.gd").observe(self, rec, out)   # food, rest, company, purpose (NPC_NEEDS_PLAN N4)
 
 	if not rec.is_empty() and int(rec.get("storey", 0)) != 0 and not bool(out.get("upstairs", false)):
@@ -2122,7 +2122,7 @@ func _night_in(t: Dictionary, rec: Dictionary, npc: Dictionary, w: String, bed: 
 	if Vector2(spot.x - npc["pos"].x, spot.z - npc["pos"].z).length() > 0.4:
 		return {"goal": _via_road(rec, npc, spot) if not up else spot, "mps": 1.1, "upstairs": up}
 
-	return {"sleep": true, "upstairs": up}
+	return {"sleep": true, "upstairs": up, "bed": "frame"}   # in his real bed (QA #214: no bedroll drawn)
 
 
 # A building's stairs, as a walk (its _indoor stairs: [bottom x, z], [top x, z] in the plan's frame; floors floor_dy and upper_dy over the
@@ -5718,7 +5718,7 @@ func _build_take(t: Dictionary, job: Dictionary, item: String, want: int, depth:
 
 		if item == "log" and (bool(job.get("camp", false)) or BuildOrder.early(self, job)) and t.has("centre"):   # the camp before the haul: a log the centre clearing felled (Lane A #2738)
 			var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
-			var loose: Array = items.crew_take_logs(_v3(stone), float(cfg.get("startup", {}).get("clear_m", 40.0)), 1)
+			var loose: Array = preload("res://src/stream/town_centre_logs.gd").take_one(self, t, _v3(stone))   # a loose one, else one off a centre pile (R-NPC-TOWN-CENTRE-LOGS)
 
 			if not loose.is_empty():
 				return 1
@@ -8052,12 +8052,12 @@ func _routines(t: Dictionary) -> void:
 	_rerank_roads(t)
 	_far_roads_later(t)
 	_extend_crossing(t)
-	_road_hauls(t); preload("res://src/stream/town_road_rocks.gd").day(self, t)   # rocks back on a finished road (R-NPC-TOWN-ROAD-CLEAR)
+	_road_hauls(t); preload("res://src/stream/town_road_rocks.gd").day(self, t); preload("res://src/stream/town_road_trees.gd").day(self, t)   # rocks back on a finished road (R-NPC-TOWN-ROAD-CLEAR); grown trees on it (town_road_trees.gd)
 	_quota_day(t); preload("res://src/stream/town_softwood.gd").morning(self, t)   # Tom's morning count, the quotas and the day's mode (Dave 24 Dec 2026); Pax's softwood spokes while the builds lack lumber
 
 	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) != "log" or bool(job.get("softwood", false)):
-			continue   # a done softwood spoke is not regrown and holds no road logging (town_softwood.gd opens the next)
+		if str(job.get("kind", "")) != "log" or bool(job.get("softwood", false)) or bool(job.get("road_clear", false)):
+			continue   # a done softwood spoke is not regrown and holds no road logging (town_softwood.gd opens the next); nor a road's tree clearing
 
 		if str(job["state"]) != "done":
 			open = true
@@ -8341,8 +8341,8 @@ func _claimable(t: Dictionary, job: Dictionary) -> bool:
 	if _quota_held(t, job):
 		return false   # the wood is at its quota (gather or builders' day), or a builders' day holds the gathering
 
-	if str(job.get("kind", "")) == "haul" and not t.has("yard"):
-		return false   # the logs go to the yard: none set yet
+	if str(job.get("kind", "")) == "haul" and not t.has("yard") and not (str(job.get("centre_logs", "")) == "sweep" and preload("res://src/stream/town_centre_logs.gd").on(self)):
+		return false   # the logs go to the yard: none set yet (the centre's sweep piles them in the centre, R-NPC-TOWN-CENTRE-LOGS)
 
 	if str(job.get("kind", "")) == "cart":   # one hauler a sleigh, and no more sleighs out than the town has
 		if not (job["workers"] as Array).is_empty():
@@ -8403,7 +8403,7 @@ func _plan_startup(t: Dictionary) -> void:
 
 		u += 10.0
 
-	jobs.append({"id": "%s_haul0" % t["id"], "kind": "haul", "name": "the centre's logs to the yard", "stops": stops, "i": 0, "prio": 2, "after": ["%s_clear0" % t["id"]]})
+	jobs.append({"id": "%s_haul0" % t["id"], "kind": "haul", "name": "the centre's logs to the yard", "stops": stops, "i": 0, "prio": 2, "after": ["%s_clear0" % t["id"]], "centre_logs": "sweep"})
 	_order_ready(jobs.back())
 	t["jobs"] = jobs
 	TownCamp._plan_camp(self, t)
@@ -9752,7 +9752,7 @@ func _front_camp(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 	if _meal_now(rec, _now()) != "":
 		return {"face": road_camp[1] if not road_camp.is_empty() else _v3(front), "work": false}   # his meal by the camp (the road camp: by his fire)
 
-	return {"sleep": true}
+	return {"sleep": true, "bed": "roll"}   # asleep in the open at the front (QA #214)
 
 # --- Walking on the roads (Dave 20 Dec 2026: "I do want them to follow the road"; "walk on the right side of the road like just slightly right
 # of centre so they can pass each other"). A walker whose goal is more than roads.walk_direct_m away goes to the nearest point of the town's
@@ -10233,7 +10233,7 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 
 	if int(job["row"]) < int(job["rows"]):
 		var row: Dictionary = _row_seg(t, job, int(job["row"]))
-
+		if preload("res://src/stream/town_centre_logs.gd").before(self, t, job): return false   # the last tree's logs onto the piles before the next tree (R-NPC-TOWN-CENTRE-LOGS)
 		var look: int = int(job.get("look", 0))   # the row's ends and middle in turn, one a step: the flora chunks round each list their trees (trees_along)
 
 		var blows: float = float(cfg.get("tools", {}).get("clear_blows_a_step", 3.0))
@@ -10253,7 +10253,7 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 			job.erase("chop")
 
 			if str(job.get("kind", "")) in ["clear", "path"]:
-				_wake_smith(t)   # a felled log at the centre or on its paths: the camp's benches may wait for one (Lane A #2738, 6bcd5350)
+				_wake_smith(t); preload("res://src/stream/town_centre_logs.gd").mark(self, t, job, (row["a"] as Vector3).lerp(row["b"], [0.0, 0.5, 1.0][look]))   # a felled log at the centre or on its paths: the camp's benches may wait for one (Lane A #2738, 6bcd5350); its crew piles its logs next
 
 			return false   # one tree a step
 
@@ -10354,6 +10354,7 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 # The haulers pick up the logs the road and the yard's clearing left lying near this stop and lay them on the yard's piles, one pile per log kind
 # in a row along the yard's far end (Dave 19 Dec 2026: "the logs can be piled up along outside the building on the warehouse lot").
 func _haul_step(t: Dictionary, job: Dictionary) -> bool:
+	if job.has("dropoff") or str(job.get("centre_logs", "")) != "": return (preload("res://src/stream/town_deposit.gd") if job.has("dropoff") else preload("res://src/stream/town_centre_logs.gd")).carry_step(self, t, job)   # the drop-off's bought goods to the store (slice 5b); the centre's log piles to the yard
 	var stops: Array = job["stops"]
 
 	if int(job["i"]) >= stops.size():

@@ -3,7 +3,7 @@ extends RefCounted
 # The build screen of the hammers and the knife (Dave 16 Nov 2026: "can we give the right click its own screen similar to crafting so we can have a
 # search bar"; "you just pick it and it closes the screen"). Right click with a hammer or a knife in hand opens it (right click only, R-BUILD-HAMMER-MENU): a search box at the top that
 # filters as you type, the groups of blueprints down the side, and the list sorted by item name, then by tier up the ladder, so every smelter or every
-# wall sits together. The materials (have/need) of the row under the mouse show on the right. One left click on a row picks it and shuts the screen
+# wall sits together. The materials (need, have) of the row under the mouse show on the right. One left click on a row picks it and shuts the screen
 # (no confirm step: Dave). Right click or Esc shuts it without a pick. The screen remembers the last group. It replaces the old wheel-driven text
 # list (Dave 3 Nov 2026), which is gone. Blueprints come from data/items/blueprints.json, those the hammer is strong enough for, with what the pack
 # and the craft stock in reach hold of each material. Pure rows live in rows() and entries() so a test can read them without a screen.
@@ -146,7 +146,7 @@ static func book_before(a: String, b: String, order: Array) -> bool:
 	return rank_a < rank_b or (rank_a == rank_b and a.naturalnocasecmp_to(b) < 0)
 
 
-# One row per blueprint this hammer tier can place: its name, the materials as "have/need" (text, and needs as [name, have, need] for the screen),
+# One row per blueprint this hammer tier can place: its name, the materials as "5 plank (have 0)" (text, and needs as [name, have, need] for the screen),
 # and whether the pack covers them all.
 func rows(hammer_tier: int) -> Array:
 	var out: Array = []
@@ -164,7 +164,7 @@ func rows(hammer_tier: int) -> Array:
 			var have: int = _have(number)   # a group cost (log, nails) counts any member, as the server does
 			var cost_name: String = _table.cost_sentence(number) if number > 0 else str(need[0])
 			all = all and have >= int(need[1])
-			parts.append("%s %d/%d" % [cost_name, have, int(need[1])])
+			parts.append("%d %s (have %d)" % [int(need[1]), cost_name, have])   # need first, then have: "15/2" read as a cost of 15 (Dave 1 Jan 2027)
 			needs.append([cost_name, have, int(need[1])])
 
 		out.append({"number": int(row["number"]), "name": str(row["name"]), "shown": str(row["shown_name"]), "kit": str(row["kit"]), "text": ", ".join(parts), "needs": needs, "can": all, "station": str(row.get("station", "")), "category": str(row.get("category", "Other"))})
@@ -277,7 +277,7 @@ func plan_text(plan: Dictionary) -> String:
 	var parts: PackedStringArray = []
 
 	for id in cost:
-		parts.append("%s %d/%d" % [_table.cost_sentence(_table.number_of(str(id))) if _table.number_of(str(id)) > 0 else str(id), _have(_table.number_of(str(id))), int(cost[id])])
+		parts.append("%d %s (have %d)" % [int(cost[id]), _table.cost_sentence(_table.number_of(str(id))) if _table.number_of(str(id)) > 0 else str(id), _have(_table.number_of(str(id)))])
 
 	return "%d pieces: %s" % [hammer_pieces(plan).size(), ", ".join(parts)]
 
@@ -713,7 +713,7 @@ func _unhover(entry: Dictionary) -> void:
 		_show_detail()
 
 
-# The card on the right: the materials (have/need, green when covered, red when short) of the row under the mouse, or what an action line does;
+# The card on the right: the materials ("need N, have N", green when covered, red when short) of the row under the mouse, or what an action line does;
 # with nothing under the mouse, what the tool does now.
 func _show_detail() -> void:
 	if _detail == null:
@@ -733,7 +733,7 @@ func detail_text() -> String:
 		for need in row["needs"]:
 			var need_name: String = str(need[0])
 			var colour: Color = (DynastyTheme.GOOD if int(need[1]) >= int(need[2]) else DynastyTheme.BAD).lightened(0.25)
-			lines.append("[color=#%s]%s  %d / %d[/color]" % [colour.to_html(false), need_name.left(1).to_upper() + need_name.substr(1), int(need[1]), int(need[2])])
+			lines.append("[color=#%s]%s  need %d, have %d[/color]" % [colour.to_html(false), need_name.left(1).to_upper() + need_name.substr(1), int(need[2]), int(need[1])])
 
 		lines.append("")
 		lines.append("From your pack, the ground and your containers in reach. Short? It is set down as a blueprint to fill.")

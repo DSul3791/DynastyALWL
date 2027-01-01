@@ -13,7 +13,13 @@ class FakeTable:
 	extends RefCounted
 
 	func entry(id: String) -> Dictionary:
-		return {"stone": {"value": 10, "sell_lot": 10}, "log": {"value": 25, "sell_lot": 10}, "copper_ore": {"value": 50, "sell_lot": 10}, "flint": {"value": 20, "sell_lot": 10}}.get(id, {})
+		return {"stone": {"value": 10, "sell_lot": 10}, "log": {"value": 25, "sell_lot": 10}, "copper_ore": {"value": 50, "sell_lot": 10}, "flint": {"value": 20, "sell_lot": 10}, "stone_pickaxe": {"value": 40, "sell_lot": 1}}.get(id, {})
+
+	func number_of(id: String) -> int:
+		return {"stone": 1, "log": 2, "copper_ore": 3, "flint": 4, "log_oak": 5, "stone_pickaxe": 6}.get(id, 0)
+
+	func group_members(number: int) -> PackedInt32Array:
+		return PackedInt32Array([5]) if number == 2 else PackedInt32Array()
 
 
 class FakeItems:
@@ -36,9 +42,34 @@ class FakeItems:
 			var p: Dictionary = piles[id]
 
 			if str(p["by"]) == key and bool(inside.call(float(p["x"]), float(p["z"]))):
-				out.append([int(id), str(p["item"]), int(p["count"])])
+				out.append([int(id), str(p["item"]), int(p["count"]), float(p.get("worth", 1.0)), int(p.get("wear", 0)) > 0])
 
 		return out
+
+	func town_item_number(id: String) -> int:
+		return table.number_of(id)
+
+	func crew_pile_take(id: int, town_id: String, most: int) -> Array:
+		if not piles.has(id) or str(piles[id]["by"]) != town_id:
+			return [0, 0]
+
+		var n: int = mini(int(piles[id]["count"]), most)
+		piles[id]["count"] = int(piles[id]["count"]) - n
+
+		if int(piles[id]["count"]) <= 0:
+			piles.erase(id)
+
+		return [id, n]
+
+	var carried_whole: Array = []
+
+	func crew_carry_item(id: int, town_id: String, _at: Vector3) -> int:
+		if not piles.has(id) or str(piles[id]["by"]) != town_id:
+			return -1
+
+		carried_whole.append(piles[id].duplicate())
+		piles.erase(id)
+		return id + 1000
 
 	func crew_flag(id: int, n: int, town_id: String) -> int:
 		var p: Dictionary = piles[id]
@@ -68,7 +99,7 @@ class FakeTown:
 	extends RefCounted
 	var items := FakeItems.new()
 	var growth := FakeGrowth.new()
-	var cfg: Dictionary = {"deposit": {"on": true, "price_share": 0.6}, "works": {"warehouse": {"buys": ["stone", "log", "copper_ore"], "buy_keep": 100, "buy_reserve_days": 3}}}
+	var cfg: Dictionary = {"deposit": {"on": true, "price_share": 0.6, "carry_a_step": 20}, "roads": {"haul_prio": 404}, "works": {"warehouse": {"buys": ["stone", "log", "copper_ore"], "buy_keep": 100, "buy_reserve_days": 3}}}
 	var staff: Dictionary = {"sm": {"town": "t1", "name": "Ada", "role": "keeper"}}
 	var towns: Dictionary = {}
 	var closed: String = ""
@@ -87,8 +118,30 @@ class FakeTown:
 	func _camp_has(_t: Dictionary, _item: String) -> int:
 		return 0
 
+	var yard_logs: Dictionary = {}    # item number -> count laid on the yard's log piles
+	var yard_goods: Dictionary = {}   # item number (String) -> count on the yard's goods piles
+	var finished: Array = []
+
 	func _log(_t: Dictionary, text: String) -> void:
 		logs.append(text)
+
+	func _order_ready(job: Dictionary) -> void:
+		job["state"] = "open"
+		job["workers"] = []
+
+	func _finish(_t: Dictionary, job: Dictionary, what: String) -> bool:
+		job["state"] = "done"
+		finished.append(what)
+		return true
+
+	func _yard_logs(_t: Dictionary, number: int, count: int) -> void:
+		yard_logs[number] = int(yard_logs.get(number, 0)) + count
+
+	func _goods_spot(_y: Dictionary, k: int) -> Vector3:
+		return Vector3(float(k) * 4.0, 0.0, 0.0)
+
+	func _yard_goods(_t: Dictionary, kind: String, count: int) -> void:
+		yard_goods[kind] = int(yard_goods.get(kind, 0)) + count
 
 
 func check(ok: bool, what: String) -> void:
@@ -118,6 +171,9 @@ func _init() -> void:
 	check(str(it.piles[3]["by"]) == "p2" and str(it.piles[4]["by"]) == "p1", "another player's drop and a drop outside the line are not bought")
 	check(said.contains("70 stone") and said.contains("20 log") and said.contains("63 copper") and not said.contains("still yours"), "he says what he bought and what he paid (%s)" % said)
 	check(town._dirty and town.logs.size() == 1, "the deal is saved and logged")
+	var carry: Array = (t.get("jobs", []) as Array).filter(func(j): return str(j["id"]) == "t1_dropoff_carry")
+	check(carry.size() == 1 and str(carry[0]["kind"]) == "haul" and bool(carry[0]["dropoff"]) and str(carry[0]["state"]) == "open" and int(carry[0]["prio"]) == 404,
+		"a deal opens one carry order at the square (slice 5b)")
 	# Again: nothing of his is left on the square, so nothing is paid twice.
 	var coins_was: int = it.coins
 	var again: String = Deposit.deal(town, "sm", 7)
@@ -159,5 +215,45 @@ func _init() -> void:
 	var dialogue_src: String = FileAccess.get_file_as_string("res://src/stream/server_dialogue.gd")
 	var server_src: String = FileAccess.get_file_as_string("res://scenes/terrain_server/terrain_server.gd")
 	check(dialogue_src.contains("e.has(\"deposit\")") and server_src.contains("dialogue.deposit = "), "the effect is handled and wired to deal()")
+	# Slice 5b: the carry order takes the town's goods off the square to the yard: logs to the log piles, the rest to the goods piles.
+	it.piles.clear()
+	t["jobs"] = []
+	it.piles[40] = {"item": "stone", "count": 45, "by": "t1", "x": 0.0, "z": 0.0}
+	it.piles[41] = {"item": "log_oak", "count": 3, "by": "t1", "x": 1.0, "z": 1.0}
+	it.piles[42] = {"item": "log", "count": 2, "by": "t1", "x": -1.0, "z": 1.0}
+	it.piles[43] = {"item": "stone", "count": 9, "by": "p1", "x": 0.5, "z": 0.0}   # a player's own drop stays
+	it.piles[44] = {"item": "stone", "count": 7, "by": "t1", "x": 9.0, "z": 0.0}   # a town pile off the square is not this order's
+	Deposit.carry_order(town, t)
+	Deposit.carry_order(town, t)
+	var job: Dictionary = t["jobs"][0]
+	check((t["jobs"] as Array).size() == 1, "one carry order a town while it is open")
+	var steps: int = 0
+
+	while steps < 20 and not Deposit.carry_step(town, t, job):
+		steps += 1
+
+	check(str(job["state"]) == "done" and town.yard_goods.get("1", 0) == 45 and town.yard_logs.get(5, 0) == 3 and town.yard_logs.get(2, 0) == 2,
+		"the carry order lays the stone on the goods piles and the logs on the log piles (%s %s)" % [town.yard_goods, town.yard_logs])
+	check(int(job.get("carried", 0)) == 50, "each step marks the order's progress (%d carried)" % int(job.get("carried", 0)))
+	check(steps == 5 and it.piles.has(43) and int(it.piles[44]["count"]) == 7, "20 a step; the player's drop and a pile off the square stay (%d steps)" % steps)
+	Deposit.carry_order(town, t)
+	check((t["jobs"] as Array).size() == 1 and str(t["jobs"][0]["state"]) == "open", "the next deal opens a fresh carry order in place of the done one")
+	# A worn tool pays by what is left of it, as a shop does (coordinator 1 Jan 2027: no new price for a nearly broken tool), and keeps its wear.
+	t["jobs"] = []
+	t["yard"] = {"goods": []}
+	it.piles.clear()
+	it.piles[50] = {"item": "stone_pickaxe", "count": 1, "by": "p1", "x": 0.0, "z": 0.0, "worth": 0.1, "wear": 90}
+	it.piles[51] = {"item": "stone_pickaxe", "count": 1, "by": "p1", "x": 1.0, "z": 0.0, "worth": 1.0}
+	var c2: int = it.coins
+	var worn: String = Deposit.deal(town, "sm", 7)
+	# Not wanted: 40 x 0.3 = 12 for the new one, 1.2 for the worn one: 13.2 -> 13 copper.
+	check(it.coins - c2 == 13, "a worn pickaxe pays a tenth of a new one's price (%d copper; %s)" % [it.coins - c2, worn])
+	var job2: Dictionary = t["jobs"][0]
+	var n2: int = 0
+
+	while n2 < 10 and not Deposit.carry_step(town, t, job2):
+		n2 += 1
+
+	check(it.carried_whole.size() == 1 and int(it.carried_whole[0].get("wear", 0)) == 90 and int(town.yard_goods.get("6", 0)) == 1, "the worn one is carried whole with its wear, not piled as new; the new one goes on the pile (%s)" % str(it.carried_whole))
 	print("test_town_deposit: %d failure(s)" % failures)
 	quit(1 if failures > 0 else 0)

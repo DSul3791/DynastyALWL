@@ -20,6 +20,8 @@ const OWN_PACKAGE := {"marker": OWN, "state": "stand"}
 const TOWN := "town"            # a hired town NPC's one package (server_town.gd plan decides where it goes and what it does)
 const TOWN_PACKAGE := {"marker": "", "state": "stand"}
 const HURT_BIT := 16            # protocol 175: added to a row's state while the NPC is hurt (npc_view.gd: it limps, slower, with blood on it)
+const BEDROLL_BIT := 32         # protocol 209: added while it sleeps in the open on a bedroll (a town camp or a far front; npc_view.gd shows the open bedroll under it)
+const IN_BED_BIT := 64          # protocol 209: added while it sleeps in a real bed (an inn or house bed; npc_view.gd lies it on that bed, no bedroll)
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
 const NpcWalkWorld := preload("res://src/stream/npc_walk_world.gd")   # body size and circles for people (S3)
 
@@ -954,6 +956,7 @@ func _walk_floor(npc: Dictionary, floor_y: float) -> bool:
 # A tribe member's round (ServerTribes.chore_plan): walk to a point, gather or tend there (WORK), rest at its spot, or be away hunting (not sent).
 func _step_chore(npc: Dictionary, plan: Dictionary, dt: float) -> void:
 	npc["away"] = bool(plan.get("away", false))
+	npc["bed"] = str(plan.get("bed", "")) if bool(plan.get("sleep", false)) else ""   # "roll" (in the open) or "frame" (a real bed): how npc_view draws the sleeper (QA #214)
 
 	if plan.has("floor_y") and _walk_floor(npc, float(plan["floor_y"])):
 		npc.erase("floor_y")   # S5: the built floor or stairs are under him there: he walks the real pieces (walls, stairs sides) like a player
@@ -1160,6 +1163,9 @@ func _walk_note(npc: Dictionary, goal: Vector3, why: String) -> void:
 	if int(npc.get("way_fails", 0)) < WAY_FAILS:
 		return
 
+	if bool(npc.get("town", false)) and str(npc.get("blocked_by", "")).begins_with("item "):
+		npc["move_log"] = int(str(npc["blocked_by"]).substr(5))   # the town plan hook moves it onto a pile if it is a loose log (R-NPC-TOWN-CENTRE-LOGS)
+
 	print("walk: %s stuck at %d,%d for goal %d,%d (%s; last refused by %s)" % [str(npc.get("name", npc.get("id", "?"))), int(npc["pos"].x), int(npc["pos"].z), int(goal.x), int(goal.z), why, str(npc.get("blocked_by", "?"))])
 
 
@@ -1192,23 +1198,32 @@ func _round_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
 
 # A way round what blocks a walker (Lane A d23e9ba4: Cedric stood 12 days behind a pond by the sawmill; side tries never went round it):
 # A* on round_cell_m cells over the box of the walker and the goal, round_pad_m more each side, at most round_cells cells.
-# A cell is closed when blocked holds at its middle or a quarter cell from it. The walk starts and ends at the nearest open cell.
+# A cell is closed when blocked holds at its middle or a quarter cell from it. The walk starts and ends at the nearest open cell. With the walk
+# world on, a box with no way round (the pad too small for a long pond) gets one more try at ROUND_PAD_FAR_M (after-deploy fix, 1 Jan 2027).
 # Empty: no way, too big a box (a cap on the blocked reads: 5 a cell, once for each stuck goal), or no blocked to read.
-const ROUND_CELLS_WALK := 800   # coarse cells at most with the walk world on: 4,000 water reads, not 20,000
+const ROUND_CELLS_WALK := 800   # coarse cells at most with the walk world on: 4,000 water reads a try (two tries at most), not 20,000
 const ROUND_PAD_WALK_M := 20.0
 const ROUND_CELL_MOST_M := 16.0  # far goals get cells up to this size (about 400 m off on both axes)
+
+
+const ROUND_PAD_FAR_M := 100.0   # the second try's pad when the first box holds no way round (a pond longer than the 20 m pad each side)
 
 
 func _round_path(from: Vector3, goal: Vector3) -> Array:
 	if not blocked.is_valid():
 		return []
 
-	var cell: float = float(cfg.get("round_cell_m", 4.0))
 	var pad: float = float(cfg.get("round_pad_m", 60.0))
 
-	if walk != null:
-		pad = minf(pad, ROUND_PAD_WALK_M)   # walk world on: a smaller box leaves cells for a longer way round
+	if walk == null:
+		return _round_try(from, goal, pad)
 
+	var way: Array = _round_try(from, goal, minf(pad, ROUND_PAD_WALK_M))   # walk world on: a smaller box leaves cells for a longer way round
+	return way if not way.is_empty() else _round_try(from, goal, ROUND_PAD_FAR_M)   # no way in it: one larger box, larger cells (at most ROUND_CELLS_WALK again)
+
+
+func _round_try(from: Vector3, goal: Vector3, pad: float) -> Array:
+	var cell: float = float(cfg.get("round_cell_m", 4.0))
 	var lo: Vector2 = Vector2(minf(from.x, goal.x) - pad, minf(from.z, goal.z) - pad)
 	var most: int = int(cfg.get("round_cells", 4000))
 
@@ -1523,6 +1538,20 @@ func roster() -> Array:
 	return rows
 
 
+# The sleeper's bed on its row (QA #214): BEDROLL_BIT in the open (a town camp, a far front, a camp NPC's sleep marker), IN_BED_BIT in a
+# real bed, 0 otherwise (knocked out, lying down at work).
+static func _bed_bits(npc: Dictionary) -> int:
+	if int(npc.get("state", 0)) != SLEEP:
+		return 0
+
+	var bed: String = str(npc.get("bed", ""))
+
+	if bed == "" and str(npc.get("package", "")) == "sleep":
+		bed = "roll"   # a camp NPC asleep on its camp bed marker (Corwin's bed_corwin: no bed in his cart)
+
+	return {"roll": BEDROLL_BIT, "frame": IN_BED_BIT}.get(bed, 0)
+
+
 # Rows [id, position, heading radians, state] for the placed, active NPCs within send_radius_m of a point, but those in `leave_out` (ids: the
 # ghosts at rest for that player, server_ruins.gd rested).
 func rows_near(point: Vector3, leave_out: Dictionary = {}) -> Array:
@@ -1536,7 +1565,7 @@ func rows_near(point: Vector3, leave_out: Dictionary = {}) -> Array:
 			continue
 
 		if Vector2(npc["pos"].x - point.x, npc["pos"].z - point.z).length() <= radius:
-			rows.append([id, npc["pos"], snappedf(npc["heading"], 0.01), int(npc["state"]) + (HURT_BIT if hurt(npc) else 0)])
+			rows.append([id, npc["pos"], snappedf(npc["heading"], 0.01), int(npc["state"]) + (HURT_BIT if hurt(npc) else 0) + _bed_bits(npc)])
 
 	return rows
 

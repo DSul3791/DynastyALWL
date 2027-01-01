@@ -293,7 +293,7 @@ var _sync_seen: Dictionary = {}     # peer -> what the full sync last found for 
 var _still_fine: Dictionary = {}    # FINE_M cell -> {id: true}
 var _still_near: Dictionary = {}    # NEAR_M cell -> {id: true}
 var _still_at: Dictionary = {}      # id -> [FINE_M cell, NEAR_M cell]
-var _rest: Dictionary = {}          # id -> true: every other record, filed again each full sync
+var _rest: Dictionary = {}          # id -> Vector4(pos, count + fire state and lit flag below the point) at the last full sync (true until then): every other record, filed again each full sync; a change marks its cell (_cell_mark)
 var _still_next: int = 0            # ids below this have been filed (still or rest)
 var _still_valid: bool = false      # false: file everything again at the next full sync (a load, a reset)
 var _still_queue: Array = []        # the still ids left to check this round
@@ -306,6 +306,7 @@ const WIDE_PILE_M := 0.5            # a rock pile wider than this (about 270 sto
 var _sync_grid: Dictionary = {}     # the last world sync's NEAR_M grid, cell -> [world ids] (at most SYNC_EVERY_S old); the hammer list's stock polls read it
 var _sync_fine: Dictionary = {}     # the same sync's FINE_M cells of the records not still, cell -> [world ids]; with _still_fine (kept live) they answer _ids_near for a small reach (scan audit 29 Dec 2026)
 var _sync_fine_of: Dictionary = {}  # the NEAR_M grid _sync_fine was filed with (the same sync)
+var _long_log_piles: Array = []     # the same sync's log piles of more than LogPile.PYRAMID logs (_log_near_ids)
 var _sync_grid_next: int = 0        # _next_id when that grid was filed: ids from here on came since and are not in it
 var _sync_grid_size: int = 0        # _items.size() then: more records now than that and the new ids means one came in another way (a test, a tool)
 var _stock_sig: Dictionary = {}     # peer -> hash of the last craft stock sent (a hammer poll that would send the same is skipped)
@@ -3389,7 +3390,7 @@ func gather(peer: int, species_name: String, kind: String, flora_key: String, fl
 
 	var plant_season: String = _plant_season(flora_key) if season_now.is_valid() or season_at.is_valid() else ""
 
-	if not entry.is_empty() and plant_season != "" and not GatherRules.in_season(entry, plant_season):
+	if not entry.is_empty() and plant_season != "" and not GatherRules.in_season(entry, plant_season) and not GatherRules.picks_all_year(entry, rows):
 		return false   # out of season: nothing to pick (the client shows no prompt either); refused quietly, no item and no tool wear
 	var natural: String = ""
 
@@ -3626,12 +3627,34 @@ func _gather_fruit_tree(peer: int, species_name: String, flora_key: String, plan
 	return true
 
 
+# An all-year grass-tuft herb picked out of its season (GatherRules.off_season_rows): its plain rows; it stays, stripped like a picked harvest plant,
+# so FloraView does not draw it until the season changes (#3218), and its food or medicine comes back in its season.
+func _gather_off_season(peer: int, chunk_key: String, plant: int, stamp: int, rows: Array, seed_value: int) -> bool:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var more: float = skill_factor(peer, "gather_plant") * maxf(swath_mult, 1.0)
+	practice(peer, "gather_plant")
+
+	for row in rows:
+		give(peer, table.number_of(str(row[0])), maxi(1, int(round(float(roll_amount(peer, rng, int(row[1]), int(row[2]))) * more))))
+
+	if not _stripped.has(chunk_key):
+		_stripped[chunk_key] = {}
+
+	_stripped[chunk_key][plant] = stamp
+	plant_stays = true
+	_dirty = true
+	return true
+
+
 func _gather_berries(peer: int, species_name: String, flora_key: String, berry: Dictionary, plant_height: float, plant_position: Vector3 = Vector3.INF) -> bool:
 	var entry: Dictionary = _flora_by_name.get(species_name, {})
 	var seasons: Array = entry.get("season", [])
 	var season: String = _plant_season(flora_key) if season_now.is_valid() or season_at.is_valid() else "all"
+	var plain: Array = GatherRules.off_season_rows(entry, _drops)
+	var off_season: bool = not plain.is_empty() and not ((seasons.is_empty() or seasons.has("all") or seasons.has(season)) and not GatherRules.harvest_row(_drops, species_name, season).is_empty())
 
-	if not (seasons.is_empty() or seasons.has("all") or seasons.has(season)):
+	if not off_season and not (seasons.is_empty() or seasons.has("all") or seasons.has(season)):
 		_say(peer, "Not in season")
 		return false
 
@@ -3642,6 +3665,9 @@ func _gather_berries(peer: int, species_name: String, flora_key: String, berry: 
 	if int((_stripped.get(parts[0], {}) as Dictionary).get(plant, -1)) == stamp:
 		_say(peer, "Nothing left to pick this season")
 		return false
+
+	if off_season:
+		return _gather_off_season(peer, parts[0], plant, stamp, plain, hash(flora_key) ^ stamp ^ 0x5bd1e995)   # a grass-tuft herb out of season: plain fibre, bare (not drawn) until the season changes
 
 	berry = GatherRules.harvest_row(_drops, species_name, season)   # a by-season row (wild rose) gives this season's product
 
@@ -4129,6 +4155,7 @@ func reset_world() -> int:
 	_sync_grid = {}
 	_still_valid = false   # every record filed again at the next full sync
 	_sync_fine = {}
+	_long_log_piles = []
 	_wide_piles.clear()
 	_wide_piles_built = false
 
@@ -6058,15 +6085,19 @@ func _log_supported(it: Dictionary, undermined: bool = false) -> bool:
 	return false
 
 
-# The world ids filed near a point (the last sync's grid; every item when no sync has run).
-# shortcut: the grid is up to SYNC_EVERY_S old, so a log or boulder dropped since is not seen by a log already rolling until the next sync.
+# The world ids filed near a point (_ids_near: the last sync's 20 m cells, and the ids made since; every item when no sync has run), and the log
+# piles longer than a short pile's run (_long_log_piles): a long pile's first log can lie beyond the cells while its far end is in reach.
+# The 100 m cells read here before held most of a town for each awake log, four times a second (live 16460, 1 Jan 2027: roll-look in 2,153 slow ticks).
 func _log_near_ids(at: Vector3, reach: float) -> Array:
 	if _sync_grid.is_empty():
 		return _items.keys()
 
 	var seen: Dictionary = {}
 
-	for sid in _stock_cells(Vector3(at.x, 0.0, at.z), reach / maxf(maxf(CraftStock.LOOSE_STOCK_M, CraftStock.CRAFT_REACH_M), 0.01)):
+	for sid in _ids_near(Vector3(at.x, 0.0, at.z), reach):
+		seen[sid] = true
+
+	for sid in _long_log_piles:
 		seen[sid] = true
 
 	return seen.keys()
@@ -8935,7 +8966,7 @@ func crew_pile_find(pile_id: int, at: Vector3, number: int, town_id: String) -> 
 		return pile_id
 
 	for id in _ids_near(at, 2.0):
-		if _items.has(id) and str(_items[id].get("by", "")) == town_id and int(_items[id]["number"]) == number and Vector2(_items[id]["pos"].x - at.x, _items[id]["pos"].z - at.z).length() < 2.0:
+		if _items.has(id) and str(_items[id].get("by", "")) == town_id and int(_items[id]["number"]) == number and Vector2(_items[id]["pos"].x - at.x, _items[id]["pos"].z - at.z).length() < 2.0 and not _keeps_self(_items[id]):   # a worn or crafted tool the town keeps whole is not a pile (the drop-off's carry)
 			return id
 
 	return -1
@@ -9174,9 +9205,62 @@ func crew_pad_goods(inside: Callable, at: Vector3, r: float, key: String) -> Arr
 		if it.is_empty() or it.has("struct") or it.has("boulder") or str(it.get("by", "")) != key or not bool(inside.call(it["pos"].x, it["pos"].z)):
 			continue
 
-		out.append([int(id), table.id_of(int(it["number"])), int(it["count"])])
+		out.append([int(id), table.id_of(int(it["number"])), int(it["count"]), _ground_worth(it), _keeps_self(it)])
 
 	return out
+
+
+# What one unit of a ground pile is worth against a new one, by the shop's rule (ServerTrade sell: life by wear against its durability, a
+# food's freshness, craftsmanship's value_mult): a worn tool is worth less, a crafted one more. 0 for a bag that holds anything (the shop
+# refuses it too). The drop-off sale pays by it (town_deposit.gd; coordinator 1 Jan 2027: a nearly broken tool sold at the new price).
+func _ground_worth(it: Dictionary) -> float:
+	var inst: Dictionary = it.get("inst", {})
+
+	var number: int = int(it["number"])
+	var wear: int = int(it.get("wear", 0))
+
+	if inst.has("bag") or table.maturing(number, wear):
+		return 0.0   # a bag that holds anything, a sealed batch not yet Ready: the shop refuses them too
+
+	var life: float = 1.0
+	var durability: int = int(inst["max_d"]) if inst.has("max_d") else int(table.entry(table.id_of(number)).get("durability", 0))
+
+	if durability > 0:
+		life = clampf(1.0 - float(wear) / float(durability), 0.0, 1.0)
+
+	if table.shelf_units(number) > 0:
+		life = minf(life, table.freshness(number, wear))
+
+	return life * SmithingRules.value_mult(inst)
+
+
+# A tool or other item with durability that is worn or has its own instance data (repaired, tempered, crafted): it is carried and kept
+# whole, never merged into a pile (crew_carry_item, crew_pile_find). Food and plain goods are not: their price already counts their age.
+func _keeps_self(it: Dictionary) -> bool:
+	var inst: Dictionary = it.get("inst", {})
+	var durability: int = int(inst["max_d"]) if inst.has("max_d") else int(table.entry(table.id_of(int(it["number"]))).get("durability", 0))
+	return durability > 0 and (int(it.get("wear", 0)) > 0 or not inst.is_empty())
+
+
+# A town crew carries one whole town item to `at`, its wear and instance data kept (a worn or crafted tool the drop-off bought: it is never
+# merged into a pile as a new one). Returns its new id; -1 when it is not the town's.
+func crew_carry_item(id: int, town_id: String, at: Vector3) -> int:
+	if not _items.has(id) or str(_items[id].get("by", "")) != town_id or _items[id].has("struct"):
+		return -1
+
+	var it: Dictionary = _items[id].duplicate(true)
+	crew_pile_take(id, town_id, int(it["count"]))   # the old one goes, synced and saved
+	var ground: float = _ground_top(at.x, at.z)
+	it["pos"] = Vector3(at.x, at.y if is_nan(ground) else ground, at.z)
+	var nid: int = _next_id
+	_items[nid] = it
+	_zone_add(nid)
+	_next_id += 1
+	_dirty = true
+	_save_now(nid)
+	_road_fresh.append(nid)
+	_road_near.append(it["pos"])
+	return nid
 
 
 # The town takes n of a ground pile in place (a deposit): it becomes the town's (its "by" the town id, kept, never rots away). Part of a
@@ -13526,9 +13610,16 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 	var row_memo: Dictionary = {}   # world id -> its row, built once this sync for every player it goes to when it is the same for all (no site list, no bellows)
 	var rows_built: int = 0         # _sync_row calls this sync (soak: sync_parts)
 	var site_usec: int = 0          # _site_view time, while part_profile is on
-	var infos: Dictionary = {}      # fine cell -> [sum, every record the same for every player, lowest y, highest y], once this sync
+	var infos: Dictionary = {}      # fine cell -> [sum, every record the same for every player, lowest y, highest y, summed in this sync], once this sync
 	var cell_ids: Dictionary = {}   # fine cell -> its ids, still and rest, once this sync
+	var long_piles: Array = []
 	_site_cells_due = true   # filed at the first building site a player sees this sync (_site_memo_of), not every sync: a walk of every record
+	_sum_sync_no += 1
+
+	if _sum_sync_no % SUM_TURNS == 0:
+		for fc in _cell_sums.keys():
+			if _sum_sync_no - int(_cell_sums[fc][5]) >= sum_turns:
+				_cell_sums.erase(fc)   # too old to be used: summed again when next looked at
 
 	_still_file()
 
@@ -13543,6 +13634,21 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 
 		if it.has("fire") and fire_is_lit(int(it["fire"]["state"])):
 			lit.append([at, fire_tier_of(int(it["fire"]["state"]))])
+
+		# w: the count, and below the point the fire's state and a fixture's lit flag (8 bits; exact in a float for counts under 65,536).
+		# A fire, torch or lantern lit or put out, from any file, marks its cell at the next sync at every distance (coordinator 1 Jan 2027,
+		# Dave's late flames, #3220): the lit state is written in ~40 places, and this loop sees every such record each second.
+		var flame: int = (clampi(int(it["fire"]["state"]) + 1, 0, 127) if it.has("fire") else 0) * 2 + (1 if it.has("struct") and bool(it["struct"].get("lit", false)) else 0)
+		var now_at: Vector4 = Vector4(at.x, at.y, at.z, float(it["count"]) + float(flame) / 256.0)
+		var was_at: Variant = _rest[id]
+
+		if not (was_at is Vector4) or was_at != now_at:
+			if was_at is Vector4:
+				_cell_mark(at)   # moved, counted, lit or put out since the last sync, from any file: its cell is summed again
+			_rest[id] = now_at
+
+		if int(it["count"]) > LogPileScript.PYRAMID and _is_log_pile(it):
+			long_piles.append(id)   # past its first block a pile's run can outgrow NEAR_SLACK_M (_log_near_ids)
 
 		if not fine.has(fc):
 			fine[fc] = [id]
@@ -13568,6 +13674,7 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 	_sync_grid = grid
 	_sync_fine = fine
 	_sync_fine_of = grid
+	_long_log_piles = long_piles
 	_in_full_sync = true   # the site lists read these cells (_file_site_cells)
 	_sync_grid_next = _next_id
 	_sync_grid_size = _items.size()
@@ -13616,6 +13723,7 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 					cell_ids[fc] = ids
 
 				if ids.is_empty():
+					_cell_sums.erase(fc)
 					continue
 
 				var south: float = float(cz) * FINE_M - here.z
@@ -13634,9 +13742,17 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 
 					if info.is_empty():
 						var t_info: int = Time.get_ticks_usec() if part_profile else 0
-						info = _cell_info(ids, rec_memo)
+						info = _cell_row(fc, ids, rec_memo, false)   # the kept row when the cell cannot have changed (SYNC_CELLS_PLAN.md)
 						infos[fc] = info
 						info_usec += Time.get_ticks_usec() - t_info if part_profile else 0
+
+					# A kept row is summed again near this player, and before a player would store it or walk the cell: cells_seen holds only
+					# a sum made in this sync, so a stale sum is never paired with fresh rows (plan review 1 Jan 2027, finding 2).
+					if not bool(info[4]) and (gap_x * gap_x + gap_z * gap_z <= NEAR_FULL_M * NEAR_FULL_M or (bool(info[1]) and cells_seen.get(fc, -1) != info[0])):
+						var t_fresh: int = Time.get_ticks_usec() if part_profile else 0
+						info = _cell_row(fc, ids, rec_memo, true)
+						infos[fc] = info
+						info_usec += Time.get_ticks_usec() - t_fresh if part_profile else 0
 
 					var dy: float = maxf(absf(float(info[2]) - here.y), absf(float(info[3]) - here.y))
 					inside = bool(info[1]) and far_x * far_x + far_z * far_z + dy * dy <= reach2
@@ -13816,6 +13932,8 @@ func _still_file() -> void:
 		_still_at = {}
 		_rest = {}
 		_still_queue = []
+		_cell_sums = {}
+		_cell_marks = {}
 
 		for id in _items:
 			_file_one(int(id))
@@ -13859,6 +13977,7 @@ func _file_one(id: int) -> void:
 func _refile(id: int) -> void:
 	if _still_at.has(id) and _items.has(id):
 		_still_put(id)
+		_cell_mark(_items[id]["pos"])   # a move inside its cell changes no cell list
 
 
 func _still_put(id: int) -> void:
@@ -14006,6 +14125,53 @@ func _seen_drop(seen: Dictionary, id: int) -> void:
 		(seen["in"][fc] as Dictionary).erase(id)
 		(seen["cells"] as Dictionary).erase(fc)
 		(seen["where"] as Dictionary).erase(id)
+
+
+# Kept cell sums (SYNC_CELLS_PLAN.md, 1 Jan 2027). The scan's cost was _cell_info for every cell inside NEAR_M of a player, each second (live 16460:
+# sync-world-items in 496 slow ticks; scan 59-82 ms with only ~250 records looked at). A cell's row is kept and used again while its id list is the
+# same and every id is still there, it is not marked, and it is not its turn (one cell in SUM_TURNS each sync, so any change shows within
+# SUM_TURNS seconds); within NEAR_FULL_M of a player it is always summed. Marks: the full sync's _rest loop (a non-still record moved, counted,
+# lit or put out, from any file), _refile (a still record moved in its cell) and the busy flare. A change that moves none of these (a fill step, a struct field) 40-100 m
+# from every player shows up to SUM_TURNS seconds late, and so does a count change on a still record (a leaf pile partly taken, boulder
+# wear). A record put in or taken away is never late (the id list); a still record moved without _refile waits for the still check or its turn.
+const SUM_TURNS := 8
+const NEAR_FULL_M := 40.0
+var cell_sum_cache: bool = true     # tests: false sums every cell every sync, as before
+var sum_turns: int = SUM_TURNS      # tests: a huge value turns the turns off, to test the marks and id lists alone
+var cell_sums_made: int = 0         # _cell_info calls by the sync (tests, probes)
+var _cell_sums: Dictionary = {}     # fine cell -> [sum, same, low y, high y, ids, _sum_sync_no when summed]
+var _cell_marks: Dictionary = {}    # fine cell -> true: something in it changed since its row was kept
+var _sum_sync_no: int = 0
+
+
+func _cell_mark(at: Vector3) -> void:
+	_cell_marks[Vector2i(int(floor(at.x / FINE_M)), int(floor(at.z / FINE_M)))] = true
+
+
+# -> [sum, same, low y, high y, summed in this sync]. `fresh` true: always summed.
+func _cell_row(fc: Vector2i, ids: Array, rec_memo: Dictionary, fresh: bool) -> Array:
+	if cell_sum_cache and not fresh:
+		var row: Array = _cell_sums.get(fc, [])
+
+		if not row.is_empty() and not _cell_marks.has(fc) and _sum_sync_no - int(row[5]) < sum_turns and posmod(fc.x * 7 + fc.y * 3 + _sum_sync_no, sum_turns) != 0 and row[4] == ids:
+			if _items.has_all(ids):
+				return [row[0], row[1], row[2], row[3], false]
+
+			for id in ids:
+				if not _items.has(id) and _still_at.has(id):
+					_still_out(id)   # a still record taken since: out of its cell now, not at the still check's turn (plan review finding 1)
+
+			ids = ids.filter(func(id): return _items.has(id))   # the list the next sync files, so the row is kept from then on
+
+	var info: Array = _cell_info(ids, rec_memo)
+	cell_sums_made += 1
+	_cell_marks.erase(fc)
+
+	if cell_sum_cache:
+		_cell_sums[fc] = [info[0], info[1], info[2], info[3], ids, _sum_sync_no]
+
+	info.append(true)
+	return info
 
 
 # One fine cell's [sum, every record the same for every player, lowest y, highest y]. The sum is of every id in it and its signature, in
@@ -31611,6 +31777,7 @@ func _smithy_burn(id: int, spent: float) -> bool:
 		if def.has("needs_running_water"):   # a sawmill: its saw is seen working (the world row's "saw", MillMotion)
 			if not _busy_ms.has(id):
 				_dirty = true
+				_cell_mark(it["pos"])
 
 			_busy_ms[id] = SimTime.msec()
 
@@ -31628,6 +31795,7 @@ func _smithy_burn(id: int, spent: float) -> bool:
 
 			if _busy_ms.erase(id):
 				_dirty = true   # back to cold: its row goes out again
+				_cell_mark(it["pos"])
 
 			return false
 
@@ -31640,6 +31808,7 @@ func _smithy_burn(id: int, spent: float) -> bool:
 
 	if not _busy_ms.has(id):
 		_dirty = true   # the flare: its row goes out again
+		_cell_mark(it["pos"])
 
 	_busy_ms[id] = SimTime.msec()
 	return true
@@ -31656,6 +31825,9 @@ func _settle_busy() -> void:
 		if not _items.has(id) or now - int(_busy_ms[id]) > BUSY_HOLD_MS:
 			_busy_ms.erase(id)
 			_dirty = true   # back to its idle coals: its row goes out again
+
+			if _items.has(id):
+				_cell_mark(_items[id]["pos"])
 
 
 # --- Fuel sources (GOALS-REPAIR R6; A-28, A-30, A-31; master s2.5) ---
@@ -33698,13 +33870,24 @@ func _plots_tick() -> void:
 	_plots_at_s = now_s
 	_crop_table()
 	var seen: Dictionary = {}
+	var beds: Array = []
+	var glass: Array = []   # the finished glass roofs' spots: each bed in the rain is looked up here, not with _under_glass (_ids_near per bed)
 
 	for id in _items:
 		var it: Dictionary = _items[id]
 
-		if not it.has("struct") or not _is_plot_kind(str(it["struct"].get("kind", ""))):
+		if not it.has("struct"):
 			continue
 
+		var kind: String = str(it["struct"].get("kind", ""))
+
+		if _is_plot_kind(kind):
+			beds.append(id)
+		elif FarmRules.GLASS_KINDS.has(kind) and not it["struct"].has("site"):
+			glass.append(it["pos"])
+
+	for id in beds:
+		var it: Dictionary = _items[id]
 		var key: String = _bed_key(it["pos"])
 		var row: Array = _plot_water.get(key, [float(_moisture_cfg.get("start_pct", 50.0)), now_s])
 		var factor: float = float(_structures.get(str(it["struct"]["kind"]), {}).get("moisture_factor", 1.0))
@@ -33712,7 +33895,7 @@ func _plots_tick() -> void:
 		var weather: Dictionary = _weather_here(it["pos"])   # the bed's own sky: rain or snow, and the air at its height
 		var rain: float = float(weather.get("rain", 0.0)) if weather_at.is_valid() else _rain_here(it["pos"])
 
-		if rain > 0.0 and _under_glass(it["pos"]):
+		if rain > 0.0 and _glass_over(glass, it["pos"]):
 			rain = 0.0   # a greenhouse bed takes its water by hand, pipe or drip head only (Dave 19 Dec 2026)
 		_plot_water[key] = [PlotWater.step(_moisture_cfg, float(row[0]), dt_days, float(weather.get("temp_c", 15.0)), float(weather.get("wind", 0.0)), rain, factor), now_s]
 		seen[key] = true
@@ -33729,7 +33912,7 @@ func _plots_tick() -> void:
 	for id in _water_kind:
 		if _irrigates(str(_water_kind[id])) and _items.has(id):   # a trench or drip head taken away since the last water tick is pruned there
 			if not plots_read:
-				plots = _plot_ids()
+				plots = beds.filter(func(b): return not _items[b]["struct"].has("site"))   # _plot_ids, from the walk above
 				plots_read = true
 
 			_trench_beds[id] = _beds_by_trench(_items[id]["pos"], plots, str(_water_kind[id]))
@@ -36495,6 +36678,15 @@ func _under_glass(at: Vector3) -> bool:
 	return false
 
 
+# _under_glass against `spots`, the glass roofs' positions gathered in one walk (_plots_tick): the same answer, without an _ids_near per bed.
+func _glass_over(spots: Array, at: Vector3) -> bool:
+	for p in spots:
+		if Vector2(p.x - at.x, p.z - at.z).length() <= FarmRules.GLASS_REACH_M:
+			return true
+
+	return false
+
+
 # The season at `at` `offset_s` game seconds from now (season_shift_at), else the season there now.
 func _season_shifted(at: Vector3, offset_s: float) -> String:
 	return str(season_shift_at.call(at, offset_s)) if season_shift_at.is_valid() else _season_of(at)
@@ -36982,11 +37174,13 @@ func _slow_tick(spent: float, t0: int, traps: bool = true) -> void:
 	_fall_tick(spent)
 	_slow_mark("falls", t0)
 	_crops_tick()
+	_slow_mark("crops", t0)   # "crops-water" split in three (live 16460, 1 Jan 2027: 255 slow ticks named it; which part was not known)
 	_garden_jobs_tick()
 	_foundation_levels_tick()
+	_slow_mark("levelling", t0)
 	_water_tick(spent)
 	_bog_holes_tick()
-	_slow_mark("crops-water", t0)
+	_slow_mark("water", t0)
 	_lights_tick(spent)
 	_slow_mark("lights", t0)   # one mark "lights-dev" covered these five parts; split (scan thread, 29 Dec 2026, NEXT_COSTS.md rank 6: 50 -> 350 ms a minute as the town grew)
 	_smelters.tick_all(spent)
@@ -37751,7 +37945,7 @@ func _hint_trigger_true(peer: int, st: Dictionary, trigger: String) -> bool:
 		"12_fibre":
 			return inv.count_of(table.number_of("plant_fibre")) >= 12
 		"2_twine_1_stone_1_stick":
-			return inv.count_of(table.number_of("twine")) >= 2 and inv.count_of(table.number_of("stone")) >= 1 and inv.count_of(table.number_of("stick")) >= 1
+			return inv.count_of(table.number_of("twine")) >= 2 and inv.count_of(table.number_of("stone")) >= 2 and inv.count_of(table.number_of("stick")) >= 1   # a Stone - Axe takes 2 stones (Dave 1 Jan 2027); the trigger name is kept
 		"axe_made":   # not when the axe is already on the hotbar: a new tool goes up by itself (QA #60, 7 Dec 2026)
 			return _hint_count(st, "made:stone_axe") >= 1 and range(inv.hotbar_slots).all(func(i: int) -> bool: return not table.id_of(inv.numbers[i]).ends_with("_axe"))
 		"tree_down":

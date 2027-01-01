@@ -1670,7 +1670,7 @@ func species_near(point: Vector3, radius: float) -> int:
 		var d: Vector3 = positions[n] - point
 		var squared: float = d.x * d.x + d.z * d.z + 0.25 * d.y * d.y
 
-		if squared < best:
+		if squared < best and not picked_gone(chunk, ids[n]):   # a picked plant not drawn is not there to name or pick
 			best = squared
 			found = ids[n] >> 16
 
@@ -1694,7 +1694,7 @@ func instance_near(point: Vector3, radius: float) -> Array:
 		var d: Vector3 = positions[n] - point
 		var squared: float = d.x * d.x + d.z * d.z + 0.25 * d.y * d.y
 
-		if squared < best:
+		if squared < best and not picked_gone(chunk, ids[n]):   # a picked plant not drawn is not there to name or pick
 			best = squared
 			found = ids[n]
 
@@ -2309,6 +2309,27 @@ func is_stripped(chunk: Vector2i, id: int) -> bool:
 	return (stripped.get(chunk, {}) as Dictionary).has(id)
 
 
+# A small ground plant the server keeps standing bare after a pick (a harvest_yield herb, root, mushroom or thatching grass) is not drawn once picked,
+# and comes back, drawn and pickable together, when the season changes and the bare set clears (Dave 1 Jan 2027: "I expect to always be able to
+# pick grass if its there and visible and it should just disappear if I pick it"; thatch grass and sorrel: "they should all pick"). Berry plants
+# (drops.json berry_yield, set_fruiting) keep their plant and are drawn bare; shrubs and trees always stay.
+var keep_bare: Dictionary = {}   # species name -> true: the berry plants, drawn bare once picked
+
+
+# Whether a plant picked bare this season is drawn at all: a small plant is not, unless it is a berry plant.
+static func hidden_when_picked(kind: int, slug: String, berries: Dictionary) -> bool:
+	return kind == KIND_PLANT and not berries.has(slug)
+
+
+# True for a plant picked bare this season that is not drawn (hidden_when_picked): the pick prompt, Inspect and a swing skip it.
+func picked_gone(chunk: Vector2i, id: int) -> bool:
+	if not is_stripped(chunk, id):
+		return false
+
+	var row: Dictionary = _species.get(id >> 16, {})
+	return hidden_when_picked(int(row.get("kind", -1)), str(row.get("name", "")), keep_bare)
+
+
 # Bare broadleaves in winter (docs/design/trees_weather_design.md part B, never-see 2; always, since Dave's 8 Nov ruling): the temperate deciduous
 # broadleaves are built per season like the fruit trees, so winter draws their bare build (tree_builder season == "winter").
 # Evergreen broadleaves (tropical hardwood, mangrove, acacia, olive, orange, lemon, mango, fig, pomegranate, the fantasy evergreens) keep their leaves.
@@ -2337,6 +2358,11 @@ static func seasonal_names(berry_names: Array, entries: Array, bare_winter: bool
 
 # The berry bush species (names from drops.json "berry_yield"), set once by the client.
 func set_fruiting(names: Array) -> void:
+	keep_bare = {}
+
+	for plant_name in names:
+		keep_bare[str(plant_name)] = true
+
 	var picked: Dictionary = seasonal_names(names, _setup_entries, false)
 	fruiting = seasonal_names(names, _setup_entries, true)
 	_leaf_only = {}
@@ -3331,7 +3357,11 @@ func _plan(items: Dictionary, level: int, masks: Dictionary = {}) -> Dictionary:
 		if info.is_empty():
 			continue
 
-		if (level & FAR_FLOWER_BIT) != 0 and info.has("far_flower") and GatherRules.in_season(info["season_row"], season):
+		var picked: bool = (items.get("stripped", {}) as Dictionary).has(int(ids[n]))
+		# A picked mushroom (#195), herb or grass is gone until its next season (Dave 1 Jan 2027: a plant you see can be picked); berry plants draw bare.
+		var gone: bool = picked and hidden_when_picked(int(info["kind"]), str(_slugs.get(species_id, "")), keep_bare)
+
+		if (level & FAR_FLOWER_BIT) != 0 and info.has("far_flower") and not gone and GatherRules.in_season(info["season_row"], season):
 			far_flowers.append(n)
 
 		if (level & (1 << int(info["kind"]))) == 0:
@@ -3392,10 +3422,7 @@ func _plan(items: Dictionary, level: int, masks: Dictionary = {}) -> Dictionary:
 		if season != "" and info["kind"] == KIND_PLANT and GatherRules.hidden_out_of_season(info["season_row"], season, fruiting.has(str(_slugs.get(species_id, "")))):
 			continue
 
-		var picked: bool = (items.get("stripped", {}) as Dictionary).has(int(ids[n]))
-
-		# A picked mushroom is gone until its next season (#195): it has no bare build to draw.
-		if picked and info["kind"] == KIND_PLANT and str(info["season_row"]["shape"]) == "mushroom":
+		if gone:
 			continue
 
 		var bare: bool = picked and fruiting.has(str(_slugs.get(species_id, "")))

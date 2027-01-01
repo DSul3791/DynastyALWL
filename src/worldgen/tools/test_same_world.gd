@@ -53,6 +53,7 @@ func _init() -> void:
 	items.send_slots = func(_p, _b): pass
 	items.send_world_items = func(p, added, removed): _note(p, added, removed)
 	items.setup(ItemTableScript.load_default(), dir)
+	items.cell_sum_cache = false   # in-place changes 40-100 m off (fills, doors, game hours) compared one sync later; test_sync_cell_marks tests the kept sums
 	items.ground_height = func(_x, _z): return 10.0
 	items.game_seconds = func(): return clock[0]
 	items.peer_connected_hello(1, "sameworld0001")
