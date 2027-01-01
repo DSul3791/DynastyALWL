@@ -6265,6 +6265,15 @@ func _init() -> void:
 	var kiln_t: Dictionary = {"works": ["kiln"], "station_s": {"kiln": scan_town._now()}}
 	var kiln_job: Dictionary = {"hold": {"log": 1}}
 	check(not scan_town._kiln_step(kiln_t, kiln_job) and int(kiln_job["hold"]["log"]) == 1 and (kiln_job.get("smith_fetch", {}) as Dictionary).is_empty(), "the kiln still burns: he keeps his log and fetches no other")
+	# A busy smelter with the ore in his hands: nothing smelted, and the order is marked station_busy (no blocked day, no buy for Tom: town_smith.gd).
+	var busy_job: Dictionary = {"hold": {"iron_ore": 4, "charcoal": 4}}
+	st["station_s"] = {"smelter": scan_town._now(), "improved_smelter": scan_town._now()}
+	var smelted_was: int = int(st.get("ingots_smelted", 0))
+	check(not scan_town._smelt_step(st, busy_job, []) and bool(busy_job.get("station_busy", false)) and int(st.get("ingots_smelted", 0)) == smelted_was and int(busy_job["hold"]["iron_ore"]) == 4,
+		"the smelter still works on its last load: no ingot, he keeps the ore and waits (%s)" % str(busy_job))
+	st.erase("station_s")
+	busy_job.erase("station_busy")
+	check(scan_town._smelt_step(st, busy_job, []) and int(st.get("ingots_smelted", 0)) == smelted_was + 4 and not busy_job.has("station_busy"), "an idle smelter smelts his 4 iron ore at once")
 	clock = sta_clock
 	wet.item_pos.erase(int(st["yard"]["piles"]["45"]))
 	wet.item_pos.erase(int(st["yard"]["piles"]["49"]))

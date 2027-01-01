@@ -53,6 +53,17 @@ static func due(town, t: Dictionary, works: String) -> int:
 	return clampi(floori((town._now() - from) / maxf(float(u[0]), 1.0)), 0, int(u[1]))
 
 
+# want units wanted now: the units the time allows. None allowed while some are wanted: job["station_busy"] (the smith waits for the
+# station; not a missing good, so no blocked day and no buy: town_smith.gd).
+static func cap(town, t: Dictionary, job: Dictionary, works: String, want: int) -> int:
+	var n: int = mini(want, due(town, t, works))
+
+	if want > 0 and n <= 0:
+		job["station_busy"] = true
+
+	return n
+
+
 # n units delivered: their time comes off the bank.
 static func used(town, t: Dictionary, works: String, n: int) -> void:
 	var u: Array = unit(town, works)

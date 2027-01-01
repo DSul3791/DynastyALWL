@@ -3622,7 +3622,7 @@ func _smelt_step(t: Dictionary, job: Dictionary, needs: Array) -> bool:
 			var free: bool = (cfg.get("free_goods", []) as Array).has(ore)
 			var have: int = int(mc.get("smelt_a_step", 4)) if free else int(hold.get(ore, 0)) + _yard_count(t, ore) + int(job.get("stock", {}).get(ore, 0))
 			var ore_n: int = mini(have, int(mc.get("smelt_a_step", 4)))
-			var n: int = mini(floori(float(ore_n) / float(per)), preload("res://src/stream/town_station_time.gd").due(self, t, w))   # the ingots the smelter's own time allows (NPC same rules: smelt.ingot_s an ingot)
+			var n: int = preload("res://src/stream/town_station_time.gd").cap(self, t, job, w, floori(float(ore_n) / float(per)))   # the ingots the smelter's own time allows (NPC same rules: smelt.ingot_s an ingot)
 
 			if n <= 0 or _yard_count(t, out) >= int(mc.get("keep_ingots", 20)):
 				continue
@@ -3677,7 +3677,7 @@ func _kiln_step(t: Dictionary, job: Dictionary) -> bool:
 	var hold: Dictionary = job.get("hold", {})
 
 	if int(hold.get("log", 0)) > 0:
-		if preload("res://src/stream/town_station_time.gd").due(self, t, "kiln") <= 0: return false   # the kiln still burns the last log (NPC same rules: kilns.piece_s a Charcoal); he does other work
+		if preload("res://src/stream/town_station_time.gd").cap(self, t, job, "kiln", 1) <= 0: return false   # the kiln still burns the last log (NPC same rules: kilns.piece_s a Charcoal); he does other work
 		_smith_out(job, "charcoal", int(kc.get("charcoal_a_log", 100)))
 		_log(t, "the smith burnt a log to %d charcoal" % int(kc.get("charcoal_a_log", 100))); hold["log"] = int(hold["log"]) - 1; preload("res://src/stream/town_station_time.gd").used(self, t, "kiln", 1)
 		return true
@@ -10101,7 +10101,7 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 
 			for id in job["workers"]:
 				if _counts_as_hand(staff.get(str(id), {}), job) and not bool(staff.get(str(id), {}).get("lie_down", false)) and has_tool(staff.get(str(id), {}), _tool_kind(staff.get(str(id), {}), job)) and _at_work(staff.get(str(id), {}), job):
-					hands += _speed(staff.get(str(id), {}), str(job["kind"]))
+					hands += _speed(staff.get(str(id), {}), "rocks" if job.has("rock") else str(job["kind"]))
 					staff[str(id)]["at_s"] = now   # he worked at the spot this hour (crew check: the spot moves on delivery trips)
 
 			if hands > 0.0:
