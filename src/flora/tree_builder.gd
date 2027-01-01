@@ -594,7 +594,7 @@ static func _root_flare(acc: Acc, main_rng: RandomNumberGenerator, at: Vector3, 
 		_branch(acc, start, end, trunk_r * 0.38, trunk_r * 0.12, color, 4)
 
 
-const WILLOW_LIMB_SEGS := 8   # pieces of a willow limb's curve
+const WILLOW_LIMB_SEGS := 6   # pieces of a willow limb's curve
 const BIRCH_WHITE_T := 0.78   # a birch limb is white bark up to this share of its curve, then the dark twig
 
 
@@ -991,8 +991,8 @@ static func _birch(white: Acc, bark: Acc, leaves: Acc, twigs: Acc, rng: RandomNu
 
 		if not far:
 			var r0: float = trunk_r * lerpf(0.42, 0.22, g)
-			_curve_branch(white, arc, r0, r0 * 0.3, BARK_TINT_BIRCH, 6, 6, 0.0, BIRCH_WHITE_T)   # white up the limb ...
-			_curve_branch(bark, arc, r0 * 0.3, 0.01, TWIG_TINT_BIRCH, 4, 2, BIRCH_WHITE_T, 1.0)   # ... dark twig at its tip
+			_curve_branch(white, arc, r0, r0 * 0.3, BARK_TINT_BIRCH, 5, 4, 0.0, BIRCH_WHITE_T)   # white up the limb ... (58 vertices a limb with the tip, was 36: birch stands hold hundreds)
+			_curve_branch(bark, arc, r0 * 0.3, 0.01, TWIG_TINT_BIRCH, 4, 1, BIRCH_WHITE_T, 1.0)   # ... dark twig at its tip
 
 		var shade: float = lerpf(0.72, 1.0, clampf((p2.y - crown_base) / (h - crown_base), 0.0, 1.0)) * rng.randf_range(0.92, 1.06)
 		var curtains: int = 3 if far else 9
@@ -2248,7 +2248,7 @@ static func _willow(bark: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenerat
 
 		if not far:
 			var r0: float = trunk_r * (0.3 if young else 0.5)
-			_curve_branch(bark, arc, r0, maxf(r0 * 0.12, 0.02), BARK_TINT_WILLOW, 7, WILLOW_LIMB_SEGS)
+			_curve_branch(bark, arc, r0, maxf(r0 * 0.12, 0.02), BARK_TINT_WILLOW, 6, WILLOW_LIMB_SEGS)   # 84 vertices a limb (was 36)
 
 		var curtains: int = (3 if far else 6) if young else (5 if far else 10)
 
