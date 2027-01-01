@@ -107,11 +107,11 @@ func _init() -> void:
 	check(int(job.get("log", 0)) == 2 and int(fake.piles[11]) == 0, "two logs off the spruce pile (on the shoulder)")
 	var steps: int = 0
 
-	while int(job.get("log", 0)) > 0 and steps < 40:
+	while int(job.get("log", 0)) > 0 and steps < 80:
 		HandSaw.saw_step(town, t, job)
 		steps += 1
 
-	check(steps == 20 and int(job.get("lumber", 0)) == 12 and float(rec["tools"][0]["uses"]) == 1198.0, "20 cuts: both logs sawn, 12 lumber, two saw uses (%d steps)" % steps)
+	check(steps == 48 and int(job.get("lumber", 0)) == 12 and float(rec["tools"][0]["uses"]) == 1198.0, "48 cuts (a player's Planks by hand time): both logs sawn, 12 lumber, two saw uses (%d steps)" % steps)
 	check(str(job.get("go", {}).get("to", "")) == "goods", "then the 12 lumber (36 kg) go to the goods end in one walk")
 
 	# The mill: far, the sawyer stays by hand; near, only the first saw order moves.
