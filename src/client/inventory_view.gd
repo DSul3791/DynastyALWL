@@ -1498,13 +1498,19 @@ func bed_id_at(point: Vector3) -> int:
 
 # Every bed and plot standing (not a blueprint site) as [id, position, half footprint + 5 cm, yaw degrees], read once for a whole hoe grid (held_item._grid_request).
 func bed_rows(near: Vector3 = Vector3.INF, radius: float = 0.0) -> Array:   # `near`/`radius`: only the beds within that flat distance (the hoe grid's area)
+	var every: Array = _cached_rows("beds", _beds_walk)   # every bed, kept until the rows change (the hoe grid asks ten times a second)
+
+	if not near.is_finite():
+		return every
+
+	return every.filter(func(row: Array) -> bool: return Vector2((row[1] as Vector3).x - near.x, (row[1] as Vector3).z - near.z).length() <= radius)
+
+
+func _beds_walk() -> Array:
 	var rows: Array = []
 
 	for id in _world:
 		if not _world[id].has("yaw") or int(_world[id]["state"]) < 5 or _world[id].get("site") != null:   # a plot's blueprint site is not a bed yet (the server refuses it)
-			continue
-
-		if near.is_finite() and Vector2(_world[id]["pos"].x - near.x, _world[id]["pos"].z - near.z).length() > radius:
 			continue
 
 		var def: Dictionary = _structure_by_state(int(_world[id]["state"]))
@@ -5059,6 +5065,10 @@ func structure_rows() -> Array:
 
 # Every foundation and building piece standing as {"pos", "state", "yaw"}: what new pieces snap to and stand on.
 func foundation_rows() -> Array:
+	return _cached_rows("foundation", _foundation_walk)
+
+
+func _foundation_walk() -> Array:
 	var rows: Array = []
 
 	for id in _world:
@@ -5155,6 +5165,10 @@ func _bin_material(number: int) -> StandardMaterial3D:
 
 # The table tops a Serving Platter's ghost may snap to: the placed structures of `states` (its attach_kinds) with their turn, as the server's _surface_rows.
 func surface_rows(states: Dictionary) -> Array:
+	return _cached_rows("surface " + str(states.keys()), _surface_walk.bind(states))
+
+
+func _surface_walk(states: Dictionary) -> Array:
 	var rows: Array = []
 
 	for id in _world:
@@ -5197,6 +5211,26 @@ func mine_left_at(feet: Vector3) -> int:
 
 
 func placement_rows() -> Array:
+	return _cached_rows("placement", _placement_walk)
+
+
+# The walks behind the building ghost's rows (placement, foundation, surface, beds), kept until the rows change (world_serial: a row made, drawn
+# again, moved or forgotten; or the row count). The ghost asked for them ten times a second while a hammer, a kit or a hoe was held, each a walk
+# of every row making a dictionary a piece (CLIENT_LOOPS_1JAN.md item 2). The rows are shared: read them, never change them.
+var _rows_cache: Dictionary = {}   # name -> [world_serial, row count, rows]
+
+
+func _cached_rows(key: String, walk: Callable) -> Array:
+	var kept: Array = _rows_cache.get(key, [])
+
+	if kept.is_empty() or int(kept[0]) != world_serial or int(kept[1]) != _world.size():
+		kept = [world_serial, _world.size(), walk.call()]
+		_rows_cache[key] = kept
+
+	return kept[2]
+
+
+func _placement_walk() -> Array:
 	var rows: Array = []
 
 	for id in _world:
