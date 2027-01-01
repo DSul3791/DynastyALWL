@@ -59,6 +59,7 @@ var cost_print_s: float = 300.0   # a "walk cost:" line this often (0: never)
 
 const REBUILDS_A_FRAME := 3   # shared lists rebuilt in one frame at most; past it a stale list serves on, up to SNAP_MOST_MS old
 const SNAP_MOST_MS := 10000
+const REBUILD_USEC := 2000     # past this much walk time in a frame, a stale list serves on (Lane A 33b3f13c: a 108 ms walk frame on d101)
 
 
 # True while this frame has route time left (server_npcs: its coarse way round waits for it too).
@@ -190,7 +191,7 @@ func shapes_near(at: Vector3) -> Array:
 	var now: int = SimTime.msec()
 	var kept: Dictionary = _snaps.get(cell, {})
 
-	if not kept.is_empty() and (now - int(kept["ms"]) < SNAP_LIFE_MS or (_rebuilds_left <= 0 and now - int(kept["ms"]) < SNAP_MOST_MS)):
+	if not kept.is_empty() and (now - int(kept["ms"]) < SNAP_LIFE_MS or ((_rebuilds_left <= 0 or _frame_usec >= REBUILD_USEC) and now - int(kept["ms"]) < SNAP_MOST_MS)):
 		return kept["shapes"]   # fresh, or this frame's rebuilds are spent (a stale list one frame more)
 
 	var started: int = Time.get_ticks_usec()
