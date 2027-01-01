@@ -124,7 +124,7 @@ func _init() -> void:
 				blocks_exact += int(absf(float(look["ts"]) - target) < 0.01)
 
 	check(fit_ok, "each rock's shown top is the size rule x its family's factor, or its stretch is at the 30% limit")
-	check(blocks > 0 and blocks_exact * 10 >= blocks * 8, "most blocky boulders meet today's height rule exactly (%d of %d): a 3 m block still stands about 1.8 m" % [blocks_exact, blocks])
+	check(blocks > 0 and blocks_exact * 10 >= blocks * 6, "most blocky boulders meet today's height rule exactly (%d of %d; a deep-sunk one stops at the stretch limit, a little lower)" % [blocks_exact, blocks])
 
 	# The drawn shape's top and underside are what the row says, whole and worn.
 	var place_ok: bool = true
@@ -220,9 +220,21 @@ func _init() -> void:
 				inside_ok = inside_ok and Vector2(p.x, p.z).length() <= 1.03
 
 	check(wound_ok, "touch faces wind clockwise from outside (Godot's solid side): 40 rocks")
+	var buried_ok: bool = true
+
+	for k in 200:
+		var look3: Dictionary = RockShape.look(k * 104729 + 17, float(k % 10) * 0.1, k % 5 == 0, "shale" if k % 2 == 0 else "granite", 0.3 + float(k % 9) * 0.4, Vector3(k * 20.0, 0.0, k * 13.0))
+		var xf3: Transform3D = RockShape.lump_xf(look3, 1.0)
+
+		for hull in RockShape.shapes()[int(look3["sh"])]["hulls"]:
+			for p in (hull as PackedVector3Array):
+				if p.y < RockShape.BASE_Y:
+					buried_ok = buried_ok and (xf3 * p).y <= 0.001
+
+	check(buried_ok, "every rock's underside stays under the ground, tipped or not (no daylight under a raised side): 200 rocks")
 	check(inside_ok, "every part over the ground keeps inside the rock's radius, tipped or not (NPC paths and spacing take a rock as its circle)")
-	var flat: Dictionary = RockShape.look(11, 0.9, false, "granite", 1.0, Vector3.ZERO)
-	flat["yaw"] = 0.0
+	var flat_fit: Array = RockShape.fit(RockShape.BLOCK, [0.0, 0.0], 0.2, 0.7)
+	var flat: Dictionary = {"sh": RockShape.BLOCK, "tp": [0.0, 0.0], "v": flat_fit[0], "ts": flat_fit[1], "fs": flat_fit[2], "hk": flat_fit[3], "yaw": 0.0}
 	var centre_top: float = RockShape.top_at(flat, 1.0, Vector2.ZERO)
 	check(not is_nan(centre_top) and absf(centre_top - float(flat["ts"])) <= 0.08, "the server reads a shaped rock's top at its centre as its drawn top")
 	check(is_nan(RockShape.top_at(flat, 1.0, Vector2(1.5, 0.0))), "the server finds no rock top past its radius")

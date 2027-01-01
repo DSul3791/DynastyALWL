@@ -27,6 +27,7 @@ const SHAPES := ["river_round_a", "river_round_b", "block_a", "block_b", "crag_a
 # Shown height against today's rule: water keeps river rocks low, crags stand tall, beds lie flat (plan 3.2). PROVISIONAL RSH-1
 const FACTOR := {RIVER: 0.6, BLOCK: 1.0, CRAG: 1.4, SLAB: 0.7}
 const STRETCH_MOST := 0.3   # a shape is stretched or squashed at most this share of its own height to meet its shown height
+const BASE_Y := 0.05        # hull points this low (of a unit shape) are its underside: all of them stay buried, tipped or not
 
 # "ang" bands, as OreRockLook: under ROUND_UNDER water-worn, from ANGULAR_FROM freshly broken.
 const ROUND_UNDER := 0.35
@@ -163,7 +164,7 @@ static func tip_basis(tip: Array) -> Basis:
 	return Basis.from_euler(Vector3(deg_to_rad(float(tip[0])), 0.0, deg_to_rad(float(tip[1]))))
 
 
-# A shape's hull points tipped, split so a stretch `v` is cheap: each point's height is a + v x b, its place across x + v x dx, z + v x dz.
+# A shape's hull points tipped, split so a stretch `v` is cheap: point = a + v x b. The third value marks a point of the underside (it must be buried).
 static func _tipped(shape: int, tip: Array) -> Array:
 	var table: Array = shapes()
 	var out: Array = []
@@ -175,7 +176,7 @@ static func _tipped(shape: int, tip: Array) -> Array:
 
 	for hull in table[shape]["hulls"]:
 		for p in (hull as PackedVector3Array):
-			out.append([turn * Vector3(p.x, 0.0, p.z), turn * Vector3(0.0, p.y, 0.0)])
+			out.append([turn * Vector3(p.x, 0.0, p.z), turn * Vector3(0.0, p.y, 0.0), p.y < BASE_Y])
 
 	return out
 
@@ -222,7 +223,8 @@ static func fit(shape: int, tip: Array, sink: float, target: float) -> Array:
 
 	var s: Vector2 = _span_of(points, v)
 	var tall: float = s.x - s.y
-	var shown: float = tall * (1.0 - sink)
+	var depth: float = _depth_of(points, v, sink, s)
+	var shown: float = tall - depth
 	var reach: float = 0.0
 
 	for q in points:
@@ -231,12 +233,24 @@ static func fit(shape: int, tip: Array, sink: float, target: float) -> Array:
 		if at.y - s.x + shown > 0.0:   # over the ground
 			reach = maxf(reach, Vector2(at.x, at.z).length())
 
-	return [snappedf(v, 0.0001), snappedf(shown, 0.0001), snappedf(tall * sink, 0.0001), snappedf(minf(1.0, 1.0 / maxf(reach, 0.01)), 0.0001)]
+	return [snappedf(v, 0.0001), snappedf(shown, 0.0001), snappedf(depth, 0.0001), snappedf(minf(1.0, 1.0 / maxf(reach, 0.01)), 0.0001)]
 
 
 static func _shown_of(points: Array, v: float, sink: float) -> float:
 	var s: Vector2 = _span_of(points, v)
-	return (s.x - s.y) * (1.0 - sink)
+	return s.x - s.y - _depth_of(points, v, sink, s)
+
+
+# How deep a tipped shape goes under the ground: `sink` of its height, or deeper where a tip lifts one side of its underside (review 1 Jan 2027:
+# a slab tipped 10 degrees and sunk a tenth showed daylight under its raised side, 0.33 radii).
+static func _depth_of(points: Array, v: float, sink: float, s: Vector2) -> float:
+	var base_top: float = s.y
+
+	for q in points:
+		if q[2]:
+			base_top = maxf(base_top, (q[0] as Vector3).y + v * (q[1] as Vector3).y)
+
+	return maxf((s.x - s.y) * sink, base_top - s.y)
 
 
 # The shape's place inside the rock's node (the node at the rock's spot, turned by its yaw and a crag's lean) for radius NOW `r`: stretched,

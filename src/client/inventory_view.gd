@@ -5492,7 +5492,12 @@ func _rock_basis(entry: Dictionary) -> Basis:
 # A whole rock's drawn mesh within its place: scaled to its radius and sunk a fifth, as _size_boulder sizes the lump.
 func _rock_lump_xf(entry: Dictionary) -> Transform3D:
 	if not (entry["look"] as Dictionary).is_empty():
-		return RockShape.lump_xf(entry["look"], float(entry["radius"]))   # stretched, tipped and lifted to the top the server reads
+		if not entry.has("xf1"):   # worked out once at radius 1 (a block refill places every rock of the block): the place is linear in the radius
+			entry["xf1"] = RockShape.lump_xf(entry["look"], 1.0)
+
+		var r: float = float(entry["radius"])
+		var one: Transform3D = entry["xf1"]
+		return Transform3D(one.basis * r, one.origin * r)   # stretched, tipped and lifted to the top the server reads
 
 	var box: AABB = (entry["mesh"] as Mesh).get_aabb()
 	var size_k: float = float(entry["radius"]) / maxf(maxf(box.size.x, box.size.z) * 0.5, 0.01)

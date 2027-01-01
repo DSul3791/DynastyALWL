@@ -4500,6 +4500,16 @@ func _settle_skirt(id: int, centre: Vector3, radius: float) -> void:
 # comes down leaves them at BoulderFall.GLANCE_HP, and from a big drop knocks them out (the strain faint, as a long fall). The players, the
 # NPCs and the animals round it are looked at. An NPC (NPC same rules, Dave 23 Dec 2026) is left at 1 health crushed, GLANCE_HP struck, and
 # knocked out as a player (crushed, or struck from GLANCE_FAINT_M). shortcut: an NPC is never killed (ServerNpcs.hit_npc keeps 1).
+# The rock's top share over a body at `at` as the rock comes down: for a shaped rock the surface right there (a player on a crag's shoulder, under
+# its peak, rides it down: review 1 Jan 2027), else its highest point.
+func _fall_share(row: Dictionary, r: float, from: Vector3, at: Vector3, share: float) -> float:
+	if not row.has("sh") or r <= 0.0:
+		return share
+
+	var over: float = RockShape.top_at(row, r, Vector2(at.x - from.x, at.z - from.z))
+	return over / r if not is_nan(over) else share
+
+
 func _boulder_fell(from: Vector3, to: Vector3, r: float, row: Dictionary = {}) -> void:
 	var drop: float = from.y - to.y
 	var share: float = _rock_share_of(row, r)
@@ -4508,7 +4518,7 @@ func _boulder_fell(from: Vector3, to: Vector3, r: float, row: Dictionary = {}) -
 		return
 
 	for peer in _peer_pos.keys():
-		var what: int = BoulderFall.hit(r, from, to, share, _peer_pos[peer])
+		var what: int = BoulderFall.hit(r, from, to, _fall_share(row, r, from, _peer_pos[peer], share), _peer_pos[peer])
 
 		if respawn_safe(peer):
 			continue   # just back from a death or a rescue (RESPAWN_SAFE_S)
@@ -4534,7 +4544,7 @@ func _boulder_fell(from: Vector3, to: Vector3, r: float, row: Dictionary = {}) -
 
 	if npcs_near.is_valid() and hurt_npc.is_valid():
 		for row in npcs_near.call(to, r + BoulderFall.GLANCE_M + 1.0):
-			var npc_hit: int = BoulderFall.hit(r, from, to, share, row[1])
+			var npc_hit: int = BoulderFall.hit(r, from, to, _fall_share(row, r, from, row[1], share), row[1])
 			var left: float = 1.0 if npc_hit == BoulderFall.CRUSHED else BoulderFall.GLANCE_HP
 
 			if npc_hit != BoulderFall.NONE:   # knocked out as a player is (the strain faint, then waking): crushed, or struck from a big drop
@@ -4545,7 +4555,7 @@ func _boulder_fell(from: Vector3, to: Vector3, r: float, row: Dictionary = {}) -
 		return
 
 	for row in animals_near.call(to, r + BoulderFall.GLANCE_M + 1.0):
-		var what: int = BoulderFall.hit(r, from, to, share, row["pos"])
+		var what: int = BoulderFall.hit(r, from, to, _fall_share(row, r, from, row["pos"], share), row["pos"])
 
 		if what != BoulderFall.NONE:
 			crush_animal.call(int(row["id"]), 1.0 if what == BoulderFall.CRUSHED else BoulderFall.GLANCE_ANIMAL_SHARE)
@@ -16915,7 +16925,7 @@ func _lay_out_rock_fields(cell: Vector2i, cell_m: float, reads: Dictionary) -> v
 				var hi: Array = river.get("d_max", [0.8, 5.0])
 				var d: float = lerpf(lerpf(float(lo[0]), float(lo[1]), journey_mid), lerpf(float(hi[0]), float(hi[1]), journey_mid), pow(size_draw, float(river.get("power", 1.5))))
 				radius = _rock_radius(FIELD_KEY | BOULDER_KEY | cell_bits | (FIELD_WATER_FIRST + n), 0.5 * d, old_r)
-				deepest = maxf(deepest, float(river.get("depth_share", 0.4)) * _rock_top_share(radius) * radius)
+				deepest = maxf(deepest, float(river.get("depth_share", 0.4)) * _rock_top_share(radius) * RockShape.FACTOR[RockShape.RIVER] * radius)   # a river rock's shape stands 0.6 of the old height
 
 				if journey_mid < float(river.get("boat_journey", 0.7)) and 2.0 * radius > float(river.get("boat_d", 1.5)) and depth > float(river.get("boat_depth_m", 0.3)):
 					continue   # the lower river's deep channel stays open
