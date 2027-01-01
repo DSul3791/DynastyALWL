@@ -75,6 +75,11 @@ uniform float snow = 0.0;
 // bump 0 (Low, or a card with no normal map) reads no texture. The tangent frame comes from the screen slopes: the cards carry no tangents.
 uniform sampler2D leaf_normal : hint_normal, filter_linear_mipmap, repeat_disable;
 uniform float bump = 0.0;
+// Full cards at a distance (W5 Ultra cost): the 512 px photo cards have mipmaps, so a far card reads a small level, not scattered texels of the
+// full picture. A mip level averages the leaf edges to part cover, so a plain alpha cut would thin the far crowns: mip_keep raises the alpha by
+// this much a level (the card's own level from the UV slopes), so a crown keeps its cover at every distance. 0 for cards with no mipmaps.
+uniform float mip_keep = 0.0;
+const float RELIEF_FAR = 45.0;   // no leaf relief past this (metres): a vein is under a pixel there
 varying vec3 tint;
 varying float glow_amount;
 varying vec3 view_normal;
@@ -103,11 +108,8 @@ void vertex() {
 
 // A normal-mapped normal without mesh tangents (W5): the tangent frame from the screen slopes of the view position and the UV.
 // m is the map's red and green (OpenGL: green up the picture, against v); the blue is rebuilt.
-vec3 relief(vec3 n, vec3 pos, vec2 uv, vec2 m, float depth) {
-	vec3 dp1 = dFdx(pos);
-	vec3 dp2 = dFdy(pos);
-	vec2 duv1 = dFdx(uv);
-	vec2 duv2 = dFdy(uv);
+// The slopes come in from outside the distance test (a derivative inside a branch that differs between pixels is undefined).
+vec3 relief_d(vec3 n, vec3 dp1, vec3 dp2, vec2 duv1, vec2 duv2, vec2 m, float depth) {
 	vec3 p2 = cross(dp2, n);
 	vec3 p1 = cross(n, dp1);
 	float s = sign(dot(dp1, p2));   // screen y runs down in Godot 4: without this the frame flips and ridges read as dents (review of #3237)
@@ -120,10 +122,21 @@ vec3 relief(vec3 n, vec3 pos, vec2 uv, vec2 m, float depth) {
 
 void fragment() {
 	vec4 t = texture(leaves, UV);
+	if (mip_keep > 0.0) {
+		vec2 texels = UV * vec2(textureSize(leaves, 0));
+		float level = max(0.5 * log2(max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels)))), 0.0);
+		t.a *= 1.0 + level * mip_keep;
+	}
 	// Light every card the same from both sides, using the crown's soft normals. The relief takes screen slopes, so it comes before the discard.
+	// The slopes are taken for every pixel; only the map read and the tilt stop past RELIEF_FAR, faded over its last fifth.
 	vec3 n = view_normal;
-	if (bump > 0.0) {
-		n = relief(n, VERTEX, UV, texture(leaf_normal, UV).rg, bump);
+	float near = bump * (1.0 - smoothstep(RELIEF_FAR * 0.8, RELIEF_FAR, -VERTEX.z));
+	vec3 dp1 = dFdx(VERTEX);
+	vec3 dp2 = dFdy(VERTEX);
+	vec2 duv1 = dFdx(UV);
+	vec2 duv2 = dFdy(UV);
+	if (near > 0.0) {
+		n = relief_d(n, dp1, dp2, duv1, duv2, textureGrad(leaf_normal, UV, duv1, duv2).rg, near);   // explicit slopes: the read sits in a branch
 	}
 	if (t.a < 0.5) {
 		discard;
@@ -901,6 +914,8 @@ func water_material() -> Material:
 const LEAF_NORMALS := ["broad", "conifer", "palm", "twig", "oak", "willow", "rowan", "maple"]   # cards with a <card>_normal.png
 const BARK_RELIEF := {"bark": 1.0, "pine_bark": 1.0, "smooth_bark": 0.8, "birch_bark": 0.6}   # material: bump depth
 const LEAF_RELIEF := 0.7
+const LEAF_MIPMAPS := ["broad", "conifer", "palm", "twig", "oak", "willow", "rowan", "maple"]   # the W5 512 px cards, imported with mipmaps (their .import)
+const LEAF_MIP_KEEP := 0.25   # alpha raised by a quarter a mip level (FOLIAGE_SHADER mip_keep), so far crowns keep their cover
 var relief_on: bool = true   # set_quality
 
 
@@ -1614,6 +1629,8 @@ func _make_tree_materials() -> void:
 		material.set_shader_parameter("leaves", _load_texture(pair[1]))
 		if LEAF_NORMALS.has(pair[0]):
 			material.set_shader_parameter("leaf_normal", _load_texture(str(pair[1]).replace(".png", "_normal.png")))
+		if LEAF_MIPMAPS.has(pair[0]):
+			material.set_shader_parameter("mip_keep", LEAF_MIP_KEEP)
 		_tree_materials[pair[0]] = material
 	_apply_relief()
 
