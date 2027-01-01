@@ -4241,7 +4241,7 @@ func _rock_stamp(row: Dictionary, key: int, spot: Vector3) -> Dictionary:
 
 # The rocks.json name of the bedrock at a rock's own spot ("" unknown). Read at the spot each time (a few lookups): a cache by column made the
 # look depend on which rock of the column was laid first (review 1 Jan 2027).
-var _bedrock_read: Callable   # the last cell's bound bedrock read (exact anywhere: a spot off its tile takes the general path)
+var _bedrock_read: Callable   # the laying-out cell's bound bedrock read (exact anywhere: a spot off its tile takes the general path), else none
 
 
 func _bedrock_at(spot: Vector3) -> String:
@@ -4524,7 +4524,8 @@ func _boulder_fell(from: Vector3, to: Vector3, r: float, rock_row: Dictionary = 
 		return
 
 	for peer in _peer_pos.keys():
-		var what: int = BoulderFall.hit(r, from, to, _fall_share(rock_row, r, from, _peer_pos[peer], share), _peer_pos[peer])
+		var feet: Vector3 = (_peer_pos[peer] as Vector3) - Vector3(0.0, SwimRules.BODY_HEIGHT_M * 0.5, 0.0)   # a player's spot is its middle; BoulderFall reads feet (a player under a thin slab counted as on it)
+		var what: int = BoulderFall.hit(r, from, to, _fall_share(rock_row, r, from, feet, share), feet)
 
 		if respawn_safe(peer):
 			continue   # just back from a death or a rescue (RESPAWN_SAFE_S)
@@ -15849,6 +15850,7 @@ func _lay_out_cell(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void:
 	_ore_usec = PackedInt64Array([0, 0, 0, 0, 0, 0, 0])
 	_ore_split.clear()
 	var reads: Dictionary = _cell_reads(cell, cell_m)   # one tile look for the boulders and both ores
+	_bedrock_read = reads.get("rock_near", Callable())   # the rocks stamped while this cell lays out read their bedrock off its bound tile
 	_ore_usec[0] = Time.get_ticks_usec() - part_usec
 	_lay_out_boulders(cell, cell_m, reads)
 	part_usec = _cell_part("boulders", part_usec)
@@ -15862,6 +15864,7 @@ func _lay_out_cell(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void:
 	_lay_out_vein_signs(cell, cell_m, reads)
 	part_usec = _cell_part("copper, tin and iron rocks and meteorites", part_usec)
 	_lay_out_rock_fields(cell, cell_m, reads)
+	_bedrock_read = Callable()   # only while this cell lays out: a later bake's new tiles are never read through an old one
 	_cell_part("rocky ground", part_usec)
 	_seat_cell_on_edits(cell, cell_m, _cell_first_id)
 	var by_ore: PackedStringArray = PackedStringArray()
@@ -16113,7 +16116,6 @@ func _cell_reads(cell: Vector2i, cell_m: float) -> Dictionary:
 	if cell_reads.is_valid():
 		var mid: Vector2 = (Vector2(cell) + Vector2(0.5, 0.5)) * cell_m
 		reads.merge(cell_reads.call(mid.x, mid.y), true)
-		_bedrock_read = reads.get("rock_near", Callable())   # the rocks stamped while this cell lays out read their bedrock off its bound tile
 
 	return reads
 

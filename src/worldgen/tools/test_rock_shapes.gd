@@ -305,6 +305,23 @@ func _init() -> void:
 
 		check(absf(top_y - float(extra["ts"]) * 1.2) <= 0.1, "the client collider's top is the server's top (ts x radius)")
 
+	# The block's MultiMesh draws a whole shaped rock with its stone colour as custom data (how most rocks are drawn).
+	var cell_of: Vector2i = view._rock_cell_of(entry)
+	var rock_block: Vector2i = Vector2i(floori(cell_of.x / float(view.ROCK_BLOCK)), floori(cell_of.y / float(view.ROCK_BLOCK)))
+	view._rock_refill(rock_block)
+	var coloured: bool = false
+	var want: Color = entry["colour"]
+
+	for node in view._rock_draws.get(rock_block, []):
+		var multi: MultiMesh = (node as MultiMeshInstance3D).multimesh
+
+		if multi.use_custom_data:
+			for n in multi.instance_count:
+				var got: Color = multi.get_instance_custom_data(n)
+				coloured = coloured or (got.a > 0.5 and absf(got.r - want.r) < 0.01 and absf(got.g - want.g) < 0.01 and absf(got.b - want.b) < 0.01)
+
+	check(int(entry["left"]) < int(entry["total"]) or coloured, "the rock_block's MultiMesh carries the whole shaped rock's stone colour (custom data)")
+
 	holder.free()
 	view.free()
 
