@@ -216,7 +216,7 @@ static func build_surfaces(entry: Dictionary, h: float, variant: int, far: bool,
 		"conifer":
 			_conifer(bark, leaves, rng, h, crown, trunk, far)
 		"palm":
-			_palm(bark, leaves, rng, h, crown, trunk, far, str(entry["name"]), stripped)
+			_palm(bark, leaves, rng, h, crown, trunk, far, str(entry["name"]), stripped, greens)
 		"acacia":
 			_acacia(bark, leaves, rng, h, crown, trunk, far)
 		"mangrove":
@@ -2770,7 +2770,7 @@ static func acc_bough(acc: Acc, at: Vector3, right: Vector3, up: Vector3, half_w
 # frond bases, a dense crown of stiffer, more upright fronds with orange date bunches. Wild banana: a thick soft pale-green pseudostem, few very
 # broad leaves, a hanging bunch of green bananas. Heights, crowns and trunk widths come from flora.json unchanged.
 # picked: a wild banana picked bare this season (flora.json "seasonal", so FloraView builds a stripped model) has no bunch (grass follow-up, 1 Jan 2027).
-static func _palm(bark: Acc, leaves: Acc, rng: RandomNumberGenerator, h: float, crown: float, trunk: float, far: bool, kind: String = "coconut_palm", picked: bool = false) -> void:
+static func _palm(bark: Acc, leaves: Acc, rng: RandomNumberGenerator, h: float, crown: float, trunk: float, far: bool, kind: String = "coconut_palm", picked: bool = false, greens: Acc = null) -> void:
 	var banana: bool = kind == "wild_banana"
 	var date: bool = kind == "date_palm"
 	var tint: Color = Color(0.46, 0.5, 0.3) if banana else (Color(0.5, 0.42, 0.32) if date else BARK_TINT_PALM)
@@ -2795,7 +2795,14 @@ static func _palm(bark: Acc, leaves: Acc, rng: RandomNumberGenerator, h: float, 
 		var a: float = TAU * float(k) / float(fronds) + rng.randf_range(-0.2, 0.2)
 		var rise: float = rng.randf_range(0.6, 1.0) if date and k % 2 == 0 else (rng.randf_range(0.9, 1.3) if banana else rng.randf_range(0.1, 0.55))
 		var tone: Color = Color(0.9, 1.0, 0.75) if banana else Color.WHITE
-		_frond(leaves, rng, top, Vector3(cos(a), 0.0, sin(a)), length * rng.randf_range(0.85, 1.1), rise, 1 if far else (4 if not banana else 3), width, tone)
+
+		if banana and greens != null:
+			# Broad paddle leaves in their own colour with a pale midrib (fruit pass, 1 Jan 2027: the feather-frond card on a wide strip read as flat grey);
+			# the lowest leaves hang down and dry brown, as on a real banana. Picked or not, the draws match, so the plant does not move when picked.
+			var length_k: float = rng.randf_range(0.85, 1.1)
+			_banana_leaf(greens, top, Vector3(cos(a), 0.0, sin(a)), length * length_k, rise if k >= 2 else -0.4, 3 if far else 6, width * 0.5, k < 2)
+		else:
+			_frond(leaves, rng, top, Vector3(cos(a), 0.0, sin(a)), length * rng.randf_range(0.85, 1.1), rise, 1 if far else (4 if not banana else 3), width, tone)
 
 	if far:
 		return
@@ -2804,11 +2811,22 @@ static func _palm(bark: Acc, leaves: Acc, rng: RandomNumberGenerator, h: float, 
 		return
 
 	if banana:
-		var bunch: Vector3 = top + Vector3(0.0, -h * 0.05, 0.0) + Vector3(cos(0.7), 0.0, sin(0.7)) * trunk * 0.9
+		# A hanging stem from the crown with hands of green fingers curving up, and the dark red bell at its end (was nine diamonds).
+		var out0: Vector3 = Vector3(cos(0.7), 0.0, sin(0.7))
+		var stem_top: Vector3 = top + out0 * trunk * 0.9
+		var stem_end: Vector3 = stem_top + out0 * 0.25 + Vector3(0.0, -h * 0.16, 0.0)
+		var into: Acc = greens if greens != null else bark
+		_branch(into, stem_top, stem_end, 0.03, 0.02, Color(0.42, 0.5, 0.24), 5)
 
-		for k in range(9):
-			var p: Vector3 = bunch + Vector3(rng.randf_range(-0.12, 0.12), -float(k % 3) * 0.1, rng.randf_range(-0.12, 0.12))
-			_bead(bark, p, Vector3(0.05, 0.12, 0.05), Color(0.55, 0.65, 0.22))
+		for hand in range(4):
+			var at: Vector3 = stem_top.lerp(stem_end, 0.3 + 0.16 * float(hand))
+			var turn: float = rng.randf() * TAU
+
+			for f in range(6):
+				var a: float = turn + TAU * float(f) / 6.0 * 0.55
+				_banana_finger(into, at, Vector3(cos(a), 0.0, sin(a)), 0.16 - 0.02 * float(hand), Color(0.5, 0.62, 0.2) * rng.randf_range(0.92, 1.08))
+
+		_fruit_lathe(into, rng, stem_end + Vector3(0.0, -0.08, 0.0), 0.06, CONE_PROFILE, 6, Color(0.45, 0.1, 0.18), 1.4)
 	else:
 		var fruit: Color = Color(0.85, 0.5, 0.12) if date else Color(0.45, 0.5, 0.2)
 
@@ -2961,6 +2979,75 @@ static func _frond(leaves: Acc, rng: RandomNumberGenerator, top: Vector3, out: V
 		var q3: int = leaves.vert(mid - right * seg_len * 0.5 + side * length * half_width, normal, Vector2(t0, 0), color)
 		leaves.tri(q0, q1, q2)
 		leaves.tri(q0, q2, q3)
+
+
+# A banana leaf: a paddle along an arching midrib (`segs` stations), a short bare stalk, widest in the middle, a round tip, each half sloping down
+# from the pale midrib; drawn from both sides in vertex colour on the plant-body surface. `dry`: a hanging old leaf, yellow-brown.
+static func _banana_leaf(acc: Acc, top: Vector3, out: Vector3, length: float, rise: float, segs: int, half_width: float, dry: bool) -> void:
+	var blade: Color = Color(0.55, 0.45, 0.2) if dry else Color(0.3, 0.55, 0.16)
+	var rib: Color = Color(0.7, 0.6, 0.35) if dry else Color(0.62, 0.72, 0.36)
+	var side: Vector3 = out.cross(Vector3.UP).normalized()
+	var rows: Array = []
+
+	for k in range(segs + 1):
+		var t: float = float(k) / float(segs)
+		var p: Vector3 = top + out * length * t + Vector3(0.0, (rise * t - 0.9 * t * t) * length * 0.5, 0.0)
+		var wide: float = 0.0 if t < 0.15 else sin(PI * clampf((t - 0.15) / 0.85, 0.0, 1.0) * 0.92 + 0.1) * length * half_width
+		var sag: float = wide * 0.35
+		rows.append([acc.vert(p - side * wide - Vector3(0.0, sag, 0.0), Vector3.UP, Vector2(0.0, t), blade * 0.9),
+			acc.vert(p, Vector3.UP, Vector2(0.5, t), rib),
+			acc.vert(p + side * wide - Vector3(0.0, sag, 0.0), Vector3.UP, Vector2(1.0, t), blade)])
+
+	for k in range(segs):
+		for j in range(2):
+			var a: int = rows[k][j]
+			var b: int = rows[k][j + 1]
+			var c: int = rows[k + 1][j + 1]
+			var d: int = rows[k + 1][j]
+			acc.tri(a, b, c)
+			acc.tri(a, c, d)
+			acc.tri(a, c, b)
+			acc.tri(a, d, c)
+
+
+# One banana: a four-sided finger, bent up from the hand, thick in the middle, pointed at the tip (16 triangles).
+static func _banana_finger(acc: Acc, at: Vector3, out: Vector3, length: float, c: Color) -> void:
+	var p1: Vector3 = at + out * length * 0.45 + Vector3(0.0, length * 0.05, 0.0)
+	var p2: Vector3 = at + out * length * 0.75 + Vector3(0.0, length * 0.45, 0.0)
+	_branch(acc, at, p1, 0.012, 0.018, c, 4)
+	_branch(acc, p1, p2, 0.018, 0.004, c * 1.05, 4)
+
+
+# A prickly pear pad: a flat oval (`sides` rim points) that bulges a little at the centre, spine dots on a ring between, both faces.
+static func _pad(acc: Acc, centre: Vector3, up: Vector3, side: Vector3, half_h: float, half_w: float, thick: float, c: Color, sides: int) -> void:
+	var normal: Vector3 = up.cross(side).normalized()
+
+	for face in [1.0, -1.0]:
+		var n: Vector3 = normal * face
+		var mid: int = acc.vert(centre + n * thick, n, Vector2(0.5, 0.5), c * 1.05)
+		var inner: Array = []
+		var rim: Array = []
+
+		for k in range(sides):
+			var a: float = TAU * float(k) / float(sides)
+			var d: Vector3 = up * cos(a) * half_h + side * sin(a) * half_w
+			var dot: Color = Color(0.85, 0.82, 0.55) if k % 2 == 0 else c
+			inner.append(acc.vert(centre + d * 0.55 + n * thick * 0.7, (n + d.normalized() * 0.3).normalized(), Vector2(0.5, 0.5), dot))
+			rim.append(acc.vert(centre + d, (n * 0.4 + d.normalized()).normalized(), Vector2(0.5, 0.5), c * 0.85))
+
+		for k in range(sides):
+			var k2: int = (k + 1) % sides
+			var first: int = inner[k]
+			var second: int = inner[k2]
+
+			if face < 0.0:   # clockwise seen from the face side (Godot front face)
+				acc.tri(mid, first, second)
+				acc.tri(first, rim[k], rim[k2])
+				acc.tri(first, rim[k2], second)
+			else:
+				acc.tri(mid, second, first)
+				acc.tri(first, rim[k2], rim[k])
+				acc.tri(first, second, rim[k2])
 
 
 # Grass and reeds: a tuft of upright crossed cards painted with blades.
@@ -4174,21 +4261,41 @@ static func _succulent(kind: String, bark: Acc, rng: RandomNumberGenerator, h: f
 				_branch(bark, base, mid, maxf(h * 0.05, 0.01), maxf(h * 0.035, 0.007), leaf_color * rng.randf_range(0.9, 1.1), 3)
 				_branch(bark, mid, tip, maxf(h * 0.035, 0.007), maxf(h * 0.004, 0.001), leaf_color.lightened(0.1), 3)
 		"prickly_pear":
+			# Flat oval pads, each growing from the rim of the one below (fruit pass, coordinator 1 Jan 2027: it was a stack of green diamonds), pale spine
+			# dots (areoles) on the faces, and red-purple fruit (tunas) standing on the upper rims.
 			var pad: Color = Color(0.35, 0.58, 0.3)
-			var pads: Array = [[Vector3(0.0, 0.18, 0.0), 0.0]]
+			var half_h: float = h * 0.13
+			var half_w: float = h * 0.1
+			var yaw: float = rng.randf() * TAU
+			var up0: Vector3 = Vector3(rng.randf_range(-0.15, 0.15), 1.0, rng.randf_range(-0.15, 0.15)).normalized()
+			var side0: Vector3 = Vector3(cos(yaw), 0.0, sin(yaw)).cross(up0).normalized()
+			var pads: Array = [[up0 * half_h, up0, side0, 1.0]]   # [centre, long axis, width axis, size]
 			var count: int = 5 if far else 10
 
 			for k in range(1, count):
 				var parent: Array = pads[rng.randi_range(0, pads.size() - 1)]
-				var at: Vector3 = parent[0] + Vector3(rng.randf_range(-0.5, 0.5) * crown * 0.5, h * rng.randf_range(0.18, 0.28), rng.randf_range(-0.5, 0.5) * crown * 0.5)
-				pads.append([at, float(k)])
+				var theta: float = rng.randf_range(-0.9, 0.9)
+				var p_up: Vector3 = parent[1]
+				var p_side: Vector3 = parent[2]
+				var size: float = float(parent[3]) * rng.randf_range(0.8, 1.0)
+				var rim: Vector3 = parent[0] + (p_up * cos(theta) * half_h + p_side * sin(theta) * half_w) * float(parent[3]) * 0.92
+				var up: Vector3 = (p_up * cos(theta) + p_side * sin(theta)).lerp(Vector3.UP, 0.35).normalized()
+				var side: Vector3 = p_side.rotated(up, rng.randf_range(-0.9, 0.9))
+				side = (side - up * side.dot(up)).normalized()
+				pads.append([rim + up * half_h * size, up, side, size])
 
-			for entry in pads:
-				var at: Vector3 = entry[0]
-				_bead(bark, at, Vector3(h * 0.17, h * 0.2, h * 0.04), pad * rng.randf_range(0.9, 1.1))
+			for one in pads:
+				_pad(bark, one[0], one[1], one[2], half_h * float(one[3]), half_w * float(one[3]), h * 0.022, pad * rng.randf_range(0.9, 1.1), 6 if far else 10)
+				var fruit_roll: float = rng.randf()
+				var fruit_n: int = rng.randi_range(1, 3)
 
-				if not far and rng.randf() < 0.35 and not picked:
-					_bead(bark, at + Vector3(h * 0.08, h * 0.2, 0.0), Vector3(h * 0.04, h * 0.05, h * 0.04), Color(0.75, 0.15, 0.3))
+				if not far and fruit_roll < 0.45 and not picked:
+					for j in range(fruit_n):
+						var t: float = (float(j) - float(fruit_n - 1) * 0.5) * 0.45
+						var u: Vector3 = one[1]
+						var w: Vector3 = one[2]
+						var on_rim: Vector3 = one[0] + (u * cos(t) * half_h + w * sin(t) * half_w) * float(one[3])
+						_fruit_lathe(bark, rng, on_rim + u * h * 0.028, h * 0.02, BERRY_PROFILE, 6, Color(0.72, 0.14, 0.32), 1.35)
 		_:
 			# Dave 12 Dec 2026 (live 13174): a pale plain column read as "what is this". The arms were inside the trunk (elbow 0.35 x crown out,
 			# trunk 0.3 m): now they reach past the bark, the top is rounded and the green is a real cactus green.
