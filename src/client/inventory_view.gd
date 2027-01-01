@@ -4182,14 +4182,24 @@ func _release_model_rows() -> void:
 			if near_player:
 				near_ids[id] = true
 
+	var started: int = Time.get_ticks_usec()
+	var front: Array = []   # close rows past this frame's slice: first in the backlog
+
 	for id in due:
 		var row: Array = _model_wait[id]
 		_model_wait.erase(id)
 
-		if near_ids.has(id) and not _backlog_has(id):
-			_on_world_items([row], PackedInt32Array())
-		else:
+		if not near_ids.has(id):
 			_world_backlog.append(row)
+		elif Time.get_ticks_usec() - started < WORLD_SLICE_USEC and not _backlog_has(id):
+			_on_world_items([row], PackedInt32Array())   # a teleport into a town: at most one slice of close rows a frame
+		elif _backlog_has(id):
+			_world_backlog.append(row)
+		else:
+			front.append(row)
+
+	if not front.is_empty():
+		_world_backlog = front + _world_backlog
 
 
 func _backlog_has(id: int) -> bool:
