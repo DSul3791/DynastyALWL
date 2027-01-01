@@ -2978,6 +2978,9 @@ func _boat_aim(from: Vector3, look: Vector3) -> Vector3:
 	var p: Vector3 = feet + flat * BOAT_AIM_M
 	var here: float = float(water_surface_at.call(from.x, from.z))
 
+	if is_nan(here) and _blueprinting():
+		here = float(water_surface_at.call(p.x, p.z))   # aimed from the shore: the water ahead, so a raft blueprint reaches past BOAT_AIM_M (R-BUILD-BLUEPRINT-REACH)
+
 	if not is_nan(here) and from.y > here and look.y < -0.01:
 		p = from + look * ((from.y - here) / -look.y)   # where the aim meets the water
 		var off: Vector2 = Vector2(p.x - feet.x, p.z - feet.z).limit_length(PlacementRules.BLUEPRINT_REACH_M - 1.0 if _blueprinting() else BOAT_AIM_M)   # a raft blueprint as far as server_rafts.place allows it (R-BUILD-BLUEPRINT-REACH)
