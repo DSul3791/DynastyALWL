@@ -2906,6 +2906,40 @@ static func _kept_transient(st: Dictionary) -> bool:
 # Written out field by field, with no arrays made, since it runs for every item once a pass. The hash is 32 bits: a change that hashes the
 # same as before (about one in four billion) waits for the next change of that item (its kept copy, _area_copy) or the shutdown save, which writes every area exactly.
 func _save_sig_of(it: Dictionary) -> int:
+	if not it.has("fire") and not it.has("struct"):
+		return _save_sig_plain(it)
+
+	return _save_sig_full(it)
+
+
+# _save_sig_of for a record with no fire and no struct (loose goods, rocks, logs: most of a town area), the same hash without the four
+# dictionaries the full path makes for every record (SAVE_COPY_PLAN.md row 1; live 16460: save in 671 slow ticks). test_save_sig_cost holds
+# the two equal.
+func _save_sig_plain(it: Dictionary) -> int:
+	var has_left: bool = it.has("left")
+	var left: Variant = it.get("left")
+
+	if has_left:
+		it["left"] = floorf(float(left) / AREA_STEP_S)
+
+	var wear_kept: Variant = null
+
+	if it.has("wear") and int(it["wear"]) > 0 and table.wood_class(int(it.get("number", 0))) != "":
+		wear_kept = it["wear"]
+		it["wear"] = ceili(float(wear_kept) / WOOD_WEAR_STEP)
+
+	var sig: int = it.hash()
+
+	if has_left:
+		it["left"] = left
+
+	if wear_kept != null:
+		it["wear"] = wear_kept
+
+	return sig
+
+
+func _save_sig_full(it: Dictionary) -> int:
 	var has_left: bool = it.has("left")
 	var left: Variant = it.get("left")
 
