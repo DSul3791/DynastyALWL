@@ -204,17 +204,27 @@ func _init() -> void:
 	check(is_equal_approx(items._rock_share_of(plain, 1.0), items._rock_top_share(1.0)), "a row without a shape keeps the old top rule")
 	# A rock dug under comes down: a body on a crag's shoulder, under its peak, rides it down; a body under it is crushed (review 1 Jan 2027).
 	var crag_fit: Array = RockShape.fit(RockShape.CRAG, [0.0, 0.0], 0.2, 0.98)
-	var crag: Dictionary = {"radius": 1.5, "sh": RockShape.CRAG, "tp": [0.0, 0.0], "v": crag_fit[0], "ts": crag_fit[1], "fs": crag_fit[2], "hk": crag_fit[3], "yaw": 0.0}
+	var crag_row: Dictionary = {"radius": 1.5, "sh": RockShape.CRAG, "tp": [0.0, 0.0], "v": crag_fit[0], "ts": crag_fit[1], "fs": crag_fit[2], "hk": crag_fit[3], "yaw": 0.0}
 	var fall_from: Vector3 = Vector3(0.0, 11.5, 0.0)
 	var fall_to: Vector3 = Vector3(0.0, 9.5, 0.0)
-	var shoulder: float = RockShape.top_at(crag, 1.5, Vector2(0.9, 0.0))
+	var shoulder: float = NAN
+	var out_m: float = 0.0
 
-	if check_has(not is_nan(shoulder), "a crag has a surface 0.9 m from its middle"):
-		var on: Vector3 = Vector3(0.9, 11.5 + shoulder, 0.0)
-		check(BoulderFall.hit(1.5, fall_from, fall_to, items._fall_share(crag, 1.5, fall_from, on, float(crag["ts"])), on) == BoulderFall.NONE, "a body on a crag's shoulder (%.2f m under its peak) rides it down" % (float(crag["ts"]) * 1.5 - shoulder))
+	for step in range(4, 14):   # the first point out from the middle well under the peak
+		var at_top: float = RockShape.top_at(crag_row, 1.5, Vector2(step * 0.1, 0.0))
+
+		if not is_nan(at_top) and float(crag_row["ts"]) * 1.5 - at_top > 0.3:
+			shoulder = at_top
+			out_m = step * 0.1
+			break
+
+
+	if check_has(not is_nan(shoulder), "a crag has a shoulder over 0.3 m under its peak (the case the old rule crushed)"):
+		var on: Vector3 = Vector3(out_m, 11.5 + shoulder, 0.0)
+		check(BoulderFall.hit(1.5, fall_from, fall_to, items._fall_share(crag_row, 1.5, fall_from, on, float(crag_row["ts"])), on) == BoulderFall.NONE, "a body on a crag's shoulder (%.2f m under its peak) rides it down" % (float(crag_row["ts"]) * 1.5 - shoulder))
 
 	var under: Vector3 = Vector3(0.2, 9.6, 0.0)
-	check(BoulderFall.hit(1.5, fall_from, fall_to, items._fall_share(crag, 1.5, fall_from, under, float(crag["ts"])), under) == BoulderFall.CRUSHED, "a body under a shaped rock is crushed")
+	check(BoulderFall.hit(1.5, fall_from, fall_to, items._fall_share(crag_row, 1.5, fall_from, under, float(crag_row["ts"])), under) == BoulderFall.CRUSHED, "a body under a shaped rock is crushed")
 
 	var again: Dictionary = {"radius": 1.2, "yaw": 30.0, "ang": 0.5}
 	items._rock_stamp(again, 987654, Vector3(40.0, 11.5, 40.0))

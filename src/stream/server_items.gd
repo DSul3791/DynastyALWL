@@ -4510,15 +4510,15 @@ func _fall_share(row: Dictionary, r: float, from: Vector3, at: Vector3, share: f
 	return over / r if not is_nan(over) else share
 
 
-func _boulder_fell(from: Vector3, to: Vector3, r: float, row: Dictionary = {}) -> void:
+func _boulder_fell(from: Vector3, to: Vector3, r: float, rock_row: Dictionary = {}) -> void:
 	var drop: float = from.y - to.y
-	var share: float = _rock_share_of(row, r)
+	var share: float = _rock_share_of(rock_row, r)
 
 	if drop < BoulderFall.HARM_DROP_M:
 		return
 
 	for peer in _peer_pos.keys():
-		var what: int = BoulderFall.hit(r, from, to, _fall_share(row, r, from, _peer_pos[peer], share), _peer_pos[peer])
+		var what: int = BoulderFall.hit(r, from, to, _fall_share(rock_row, r, from, _peer_pos[peer], share), _peer_pos[peer])
 
 		if respawn_safe(peer):
 			continue   # just back from a death or a rescue (RESPAWN_SAFE_S)
@@ -4544,7 +4544,7 @@ func _boulder_fell(from: Vector3, to: Vector3, r: float, row: Dictionary = {}) -
 
 	if npcs_near.is_valid() and hurt_npc.is_valid():
 		for row in npcs_near.call(to, r + BoulderFall.GLANCE_M + 1.0):
-			var npc_hit: int = BoulderFall.hit(r, from, to, _fall_share(row, r, from, row[1], share), row[1])
+			var npc_hit: int = BoulderFall.hit(r, from, to, _fall_share(rock_row, r, from, row[1], share), row[1])
 			var left: float = 1.0 if npc_hit == BoulderFall.CRUSHED else BoulderFall.GLANCE_HP
 
 			if npc_hit != BoulderFall.NONE:   # knocked out as a player is (the strain faint, then waking): crushed, or struck from a big drop
@@ -4555,7 +4555,7 @@ func _boulder_fell(from: Vector3, to: Vector3, r: float, row: Dictionary = {}) -
 		return
 
 	for row in animals_near.call(to, r + BoulderFall.GLANCE_M + 1.0):
-		var what: int = BoulderFall.hit(r, from, to, _fall_share(row, r, from, row["pos"], share), row["pos"])
+		var what: int = BoulderFall.hit(r, from, to, _fall_share(rock_row, r, from, row["pos"], share), row["pos"])
 
 		if what != BoulderFall.NONE:
 			crush_animal.call(int(row["id"]), 1.0 if what == BoulderFall.CRUSHED else BoulderFall.GLANCE_ANIMAL_SHARE)
