@@ -12,6 +12,7 @@ const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const InventoryScript := preload("res://src/shared/inventory.gd")
 const CarryRules := preload("res://src/shared/carry_rules.gd")
+const SortRules := preload("res://src/shared/sort_rules.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 
 var failures: int = 0
@@ -292,6 +293,29 @@ func _init() -> void:
 	var heavy_first: Callable = func(inv, i: int) -> Variant: return -CarryRules.weight_of(items.table.id_of(inv.numbers[i]), items._carry_cfg) * float(inv.counts[i])
 	bulk(3, 3)
 	check(in_order(pack(), 10, pack().slot_count, true, heavy_first) and pack().numbers[11] == flint, "Sort by weight, heaviest first, round the favourite")
+
+	# 6. Spoils first (QA #190 "could we sort by spoil timer?"): the food nearest to rotten first, then fresher food, then what never spoils;
+	# the open store by the same rule (QA #191: one sort rule for the pack and the stores, sort_rules.gd).
+	reset()
+	var meat: int = items.table.number_of("raw_meat")
+	var life: int = items.table.shelf_units(meat)
+	check(life > 5, "raw meat spoils (shelf %d units)" % life)
+	put(10, stone, 2)
+	put(12, meat, 1)
+	put(14, meat, 1)
+	pack().wear[14] = life - 5
+	var food_chest: int = chest_at(2.0, 1)
+	box(food_chest).numbers[0] = stone
+	box(food_chest).counts[0] = 1
+	box(food_chest).numbers[1] = meat   # fresh, before the stale one: name order would keep it first
+	box(food_chest).counts[1] = 1
+	box(food_chest).numbers[2] = meat
+	box(food_chest).counts[2] = 1
+	box(food_chest).wear[2] = life - 3
+	open(food_chest)
+	bulk(3, SortRules.SPOILS_FIRST)
+	check(pack().numbers[10] == meat and pack().wear[10] == life - 5 and pack().numbers[11] == meat and pack().wear[11] == 0 and pack().numbers[12] == stone, "Spoils first: the stale meat, the fresh meat, then the stone")
+	check(box(food_chest).numbers[0] == meat and box(food_chest).wear[0] == life - 3 and box(food_chest).numbers[1] == meat and box(food_chest).wear[1] == 0 and box(food_chest).numbers[2] == stone, "the open store by the same rule: stale meat, fresh meat, stone")
 
 	print("bulk ops: %s" % ("all passed" if failures == 0 else "%d FAILED" % failures))
 	quit(1 if failures > 0 else 0)
