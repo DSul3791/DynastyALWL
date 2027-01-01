@@ -28,13 +28,24 @@ func _entry(rows: Array, tree_name: String) -> Dictionary:
 func _init() -> void:
 	var constants: Dictionary = (load("res://src/flora/flora_view.gd") as Script).get_script_constant_map()
 
-	for shader_name in ["FOLIAGE_SHADER", "BARK_SHADER"]:
-		var code: String = str(constants.get(shader_name, ""))
-		_check(code.contains("uniform float bump = 0.0;") and code.contains("vec3 relief("), "%s has the relief (bump 0 by default)" % shader_name)
-		_check(code.contains("if (bump > 0.0)"), "%s reads the normal map only when bump > 0" % shader_name)
-
+	var bark: String = str(constants.get("BARK_SHADER", ""))
+	_check(bark.contains("uniform float bump = 0.0;") and bark.contains("vec3 relief("), "BARK_SHADER has the relief (bump 0 by default)")
+	_check(bark.contains("if (bump > 0.0)"), "BARK_SHADER reads the normal map only when bump > 0")
 	var foliage: String = str(constants.get("FOLIAGE_SHADER", ""))
-	_check(foliage.find("n = relief(") > 0 and foliage.find("n = relief(") < foliage.find("discard;"), "the leaf relief (screen slopes) comes before the discard")
+	_check(foliage.contains("uniform float bump = 0.0;") and foliage.contains("vec3 relief_d("), "FOLIAGE_SHADER has the relief (bump 0 by default)")
+	_check(foliage.contains("float near = bump *") and foliage.contains("if (near > 0.0)"), "FOLIAGE_SHADER reads the normal map only when bump > 0 and the card is within RELIEF_FAR")
+	_check(foliage.find("vec3 dp1 = dFdx(VERTEX);") > 0 and foliage.find("vec3 dp1 = dFdx(VERTEX);") < foliage.find("if (near > 0.0)") and foliage.contains("textureGrad(leaf_normal"), "the leaf slopes are taken outside the distance branch; the map read inside it uses them")
+	_check(foliage.find("n = relief_d(") > 0 and foliage.find("n = relief_d(") < foliage.find("discard;"), "the leaf relief (screen slopes) comes before the discard")
+	_check(foliage.contains("uniform float mip_keep = 0.0;") and foliage.find("t.a *= 1.0 + level * mip_keep;") < foliage.find("discard;"), "far cards keep their cover: the alpha rises by mip level before the cut")
+	var mip_keep: Array = constants.get("LEAF_MIPMAPS", [])
+	var files: Dictionary = {"broad": "leaf_broad", "conifer": "leaf_conifer", "palm": "leaf_palm", "twig": "twig_birch", "oak": "leaf_oak", "willow": "leaf_willow", "rowan": "leaf_rowan", "maple": "leaf_maple"}
+	var mipped: bool = not mip_keep.is_empty()
+
+	for card in mip_keep:
+		var text: String = FileAccess.get_file_as_string("res://assets/trees/%s.png.import" % files.get(card, "?"))
+		mipped = mipped and text.contains("mipmaps/generate=true")
+
+	_check(mipped, "every card with mip_keep is imported with mipmaps (%d cards)" % mip_keep.size())
 
 	for shader_name in ["FOLIAGE_SHADER", "BARK_SHADER"]:
 		_check(str(constants.get(shader_name, "")).contains("float s = sign(dot(dp1, p2));"), "%s turns the frame by the screen's handedness" % shader_name)
