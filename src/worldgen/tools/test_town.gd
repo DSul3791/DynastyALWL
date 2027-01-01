@@ -2214,6 +2214,30 @@ class TanItems extends FakeItems:
 	func crew_recipe(item: String) -> Dictionary:
 		return {"leather_strap": {"needs": [["leather", 1]], "gives": 2}}.get(item, {})
 
+	var rack: Dictionary = {}   # the tanner's drying rack store (id 11): item -> count
+
+	func crew_store_count(id: int, item: String) -> int:
+		return int(rack.get(item, 0)) if id == 11 else super.crew_store_count(id, item)
+
+	func crew_store_take(id: int, item: String, count: int) -> int:
+		if id != 11:
+			return super.crew_store_take(id, item, count)
+
+		var n: int = mini(count, int(rack.get(item, 0)))
+		rack[item] = int(rack.get(item, 0)) - n
+		return n
+
+	func crew_dry_put(id: int, item: String, count: int, scraper: bool = false) -> int:   # server_items: a hide goes on only with a Scraper
+		if id != 11 or count <= 0 or (item == "hide" and not scraper):
+			return 0
+
+		rack[item] = int(rack.get(item, 0)) + count
+		return count
+
+	func dry_all() -> void:   # 24 game hours on the rack (the spoil tick's DryingRack.step)
+		rack["processed_hide"] = int(rack.get("processed_hide", 0)) + int(rack.get("hide", 0))
+		rack["hide"] = 0
+
 
 # Slice 2 fakes: an item table with a log group, and the crew piles (logs on the yard's log piles, goods on the yard's goods piles).
 class CrewTable extends BoardTable:
@@ -2398,37 +2422,45 @@ func _test_tanner() -> void:
 	var rec: Dictionary = town.staff[str(tanners[0])]
 	var npc: Dictionary = {"pos": town._goods_spot(t["yard"], 0)}
 	var walks: Array = []
+	var run := func(n: int) -> void:
+		for i in n:
+			clock += 2000.0
+			var p: Dictionary = town._tanner_plan(t, rec, npc)
+
+			if p.has("goal"):
+				npc["pos"] = p["goal"]
+				walks.append(Vector2(p["goal"].x, p["goal"].z).round())
+			elif p.is_empty():
+				break
 
 	var game_x: float = 3600.0 / float(town.cfg["npc_exertion"]["real_s_a_game_h"])
 	check(is_equal_approx(float(town.cfg["tanner"]["time_x"]), game_x) and is_equal_approx(float(town.cfg["butcher"]["time_x"]), game_x), "the tanner and the butcher work a recipe in a player's craft time (craft_s real s = x%.0f game s)" % game_x)
 
-	for i in 80:   # a player's craft times (tanner.time_x 24): a leather batch of 4 is 2880 game s
-		clock += 2000.0
-		var p: Dictionary = town._tanner_plan(t, rec, npc)
-
-		if p.has("goal"):
-			npc["pos"] = p["goal"]
-			walks.append(Vector2(p["goal"].x, p["goal"].z).round())
-		elif p.is_empty():
-			break
-
+	run.call(80)
+	# B3 review (1 Jan 2027): hides dry 24 game hours on the rack, as a player's (drying.json hide); he no longer scrapes them at once.
+	check(int(fake.rack.get("hide", 0)) == 4 and int(rec["bag"].get("processed_hide", 0)) == 0 and town._yard_count(t, "leather") == 0, "he puts a batch of 4 hides on the drying rack and waits for them to dry (%s, rack %s)" % [str(rec["bag"]), str(fake.rack)])
+	check(int(rec["bag"].get("hide_scraper", 0)) == 1, "a hired tanner brings his own Scraper (%s)" % str(rec["bag"]))
+	fake.dry_all()
+	run.call(80)
+	fake.dry_all()
+	run.call(80)
 	check(town._yard_count(t, "leather") == 4 and town._yard_count(t, "leather_strap") == 4, "6 hides in 2 batches: 4 leather and 4 straps (one leather a batch) on the yard (%d, %d; %s)" % [town._yard_count(t, "leather"), town._yard_count(t, "leather_strap"), str(rec.get("bag", {}))])
-	check(town._yard_count(t, "hide") == 0 and town._yard_count(t, "tannin_bark") == 8 and (rec.get("bag", {}) as Dictionary).is_empty(), "he used 12 bark and holds nothing (%s)" % str(rec.get("bag", {})))
+	check(town._yard_count(t, "hide") == 0 and town._yard_count(t, "tannin_bark") == 8 and rec.get("bag", {}) == {"hide_scraper": 1} and fake.rack.get("hide", 0) == 0, "he used 12 bark and holds only his Scraper (%s)" % str(rec.get("bag", {})))
 	check(walks.has(Vector2(60.0, 60.0)) and walks.has(Vector2(30.0, 0.0)) and walks.has(Vector2(32.0, 0.0)) and walks.has(Vector2(30.0, 6.0)), "he walked to the well, the drying rack, the tanning rack and the table (%s)" % str(walks))
 	fake.piles[701] = 2
 	t["tan_rack"]["state"] = "build"
 	rec.erase("yard_hour")
-
-	for i in 10:
-		clock += 2000.0
-		var p2: Dictionary = town._tanner_plan(t, rec, npc)
-
-		if p2.has("goal"):
-			npc["pos"] = p2["goal"]
-		elif p2.is_empty():
-			break
-
+	run.call(40)
+	fake.dry_all()
+	run.call(40)
 	check(int(rec["bag"].get("processed_hide", 0)) == 2 and town._yard_count(t, "leather") == 4, "no tanning rack yet: he scrapes the hides and keeps them till it stands (%s)" % str(rec["bag"]))
+	# No Scraper: he puts no hide on the rack (NPC same rules; coordinator 1 Jan 2027).
+	rec["bag"] = {"hide": 2}
+	rec["busy_until"] = 0.0
+	rec.erase("rack_hour")
+	npc["pos"] = town._goods_spot(t["yard"], 0)   # away from the rack, so a walk to it would show
+	var no_tool: Dictionary = town._tanner_plan(t, rec, npc)
+	check(not (no_tool.has("goal") and Vector2(no_tool["goal"].x, no_tool["goal"].z).round() == Vector2(30.0, 0.0)) and int(fake.rack.get("hide", 0)) == 0, "without a Scraper he does not go to put hides on the rack (%s)" % str(no_tool))
 	# The warehouse stands: he sells at the keeper's desk; no desk found yet, at the yard's goods piles.
 	(t["works"] as Array).append("warehouse")
 	t["warehouse"] = {"keep": {"235": [901]}}

@@ -7,6 +7,7 @@ extends RefCounted
 const SmithingRules := preload("res://src/shared/smithing_rules.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const CarryRules := preload("res://src/shared/carry_rules.gd")
+const SortRules := preload("res://src/shared/sort_rules.gd")   # one sort rule for the pack and the stores (QA #190, #191)
 const InventoryLook := preload("res://src/client/ui/inventory/inventory_look.gd")
 const ItemSlot := preload("res://src/client/ui/inventory/item_slot.gd")
 const LOOK_COLUMNS := 6     # slots across the pack column
@@ -71,8 +72,8 @@ func build() -> Control:
 	view._sort_menu = OptionButton.new()
 	view._style(view._sort_menu, view.BODY_PX - 6)
 
-	for sort_name in ["Sort: unsorted (picked up order)", "Sort: name", "Sort: weight (ascending)", "Sort: weight (descending)", "Sort: value (ascending)", "Sort: value (descending)"]:
-		view._sort_menu.add_item(sort_name)
+	for sort_name in SortRules.MODES:
+		view._sort_menu.add_item("Sort: " + str(sort_name).to_lower())
 
 	view._sort_menu.select(view.sort_index)
 	view._sort_menu.item_selected.connect(func(index):
@@ -432,21 +433,11 @@ func arrange_slots() -> void:
 
 	var key: Callable = func(slot: int) -> Variant:
 		var number: int = view.inventory.numbers[slot]
-		var count: int = view.inventory.counts[slot]
 
-		match view.sort_index:
-			1:
-				return view.table.name_of(number).to_lower()
-			2:
-				return CarryRules.weight_of(view.table.id_of(number), cfg) * float(count)
-			3:
-				return -CarryRules.weight_of(view.table.id_of(number), cfg) * float(count)
-			4:
-				return view.table.value_of(number) * count
-			5:
-				return -view.table.value_of(number) * count
+		if view.sort_index == SortRules.UNSORTED:
+			return int(view._first_seen.get(number, 0))
 
-		return int(view._first_seen.get(number, 0))
+		return SortRules.key(view.sort_index, view.table, number, view.inventory.counts[slot], view.inventory.wear[slot], cfg)
 
 	order.sort_custom(func(a, b):
 		var empty_a: bool = view.inventory.numbers[a] == 0

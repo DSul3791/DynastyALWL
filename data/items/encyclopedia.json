@@ -4262,7 +4262,11 @@
 			"how_to_get": [
 				"Hold a knife, right click and pick Tool rack: 10 Stick, 4 Twine."
 			],
-			"used_for": [],
+			"used_for": [
+				"Raises a workbench within 5 m one level (different add-ons add up, 2 in all)",
+				"Opens at level 2: Axle, Wooden - Cart wheel, Wooden - Shield",
+				"Opens at level 3: Water wheel, Wooden - Spyglass"
+			],
 			"obtainable_now": true
 		},
 		"vice_kit": {
@@ -4280,7 +4284,11 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Vice: 8 Stick, 8 Stone."
 			],
-			"used_for": [],
+			"used_for": [
+				"Raises a workbench within 5 m one level (different add-ons add up, 2 in all)",
+				"Opens at level 2: Axle, Wooden - Cart wheel, Wooden - Shield",
+				"Opens at level 3: Water wheel, Wooden - Spyglass"
+			],
 			"obtainable_now": true
 		},
 		"log_workbench_kit": {
