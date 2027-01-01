@@ -5558,14 +5558,17 @@
 		"cook_berry_jam": {"number": 857, "name": "Berry jam", "category": "Food and drink", "needs": [["berries", 150], ["honey", 1]], "gives": ["berry_jam", 2], "craft_s": 12.0, "station": "campfire_pot", "known": true},
 		"cook_berry_pie": {"number": 858, "name": "Berry pie", "category": "Food and drink", "needs": [["berries", 100], ["flour", 1], ["animal_fat", 1]], "gives": ["berry_pie", 7], "craft_s": 14.0, "station": "oven", "known": true},
 		"cook_berry_tart": {"number": 859, "name": "Berry tart", "category": "Food and drink", "needs": [["berries", 60], ["flour", 1], ["animal_fat", 1]], "gives": ["berry_tart", 7], "craft_s": 12.0, "station": "oven", "known": true},
-		"cook_plum_jam": {"number": 285, "name": "Plum jam", "category": "Food and drink", "needs": [["plums", 3], ["honey", 1]], "gives": ["plum_jam", 2], "craft_s": 12.0, "station": "campfire_pot", "known": true},
+		"cook_plum_jam": {"number": 285, "name": "Plum jam", "category": "Food and drink", "needs": [["plums_or_damsons", 3], ["honey", 1]], "gives": ["plum_jam", 2], "craft_s": 12.0, "station": "campfire_pot", "known": true},
+		"cook_cherry_pie": {"number": 862, "name": "Cherry pie", "category": "Food and drink", "needs": [["cherries_any", 60], ["flour", 1], ["animal_fat", 1]], "gives": ["cherry_pie", 8], "craft_s": 14.0, "station": "oven", "known": true},
+		"cook_cherry_preserve": {"number": 863, "name": "Cherry preserve", "category": "Food and drink", "needs": [["cherries_any", 60], ["honey", 1]], "gives": ["cherry_preserve", 2], "craft_s": 12.0, "station": "campfire_pot", "known": true},
+		"cook_sloe_jelly": {"number": 864, "name": "Sloe jelly", "category": "Food and drink", "needs": [["sloes", 60], ["apples", 2], ["honey", 1]], "gives": ["sloe_jelly", 2], "craft_s": 12.0, "station": "campfire_pot", "known": true},
 		"cook_stewed_pears": {
 			"number": 286,
 			"name": "Stewed pears",
 			"category": "Food and drink",
 			"needs": [
 				[
-					"pear_autumn",
+					"pears",
 					4
 				],
 				[

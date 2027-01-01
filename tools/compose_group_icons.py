@@ -23,6 +23,9 @@ GROUPS = {
 	"knife": ("stone_knife", "copper_knife", "bronze_knife"),   # any knife (#941)
 	"fruit": ("plums", "pear_summer", "apple_summer"),   # any juicy fruit or berry (#940)
 	"vegetable": ("cabbage", "beet", "carrot"),   # any root or cabbage-type vegetable (#955)
+	"pears": ("wild_pears", "pear_winter", "pear_summer"),   # any pear (QA #202)
+	"plums_or_damsons": ("damsons", "plums"),   # plum jam (QA #202)
+	"cherries_any": ("sour_cherries", "cherries"),   # cherry pie and preserve (QA #202)
 }
 NAMES = tuple(GROUPS)
 SIZE = 128
