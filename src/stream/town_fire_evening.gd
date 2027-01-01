@@ -158,7 +158,9 @@ static func thanks_lines(town, t: Dictionary) -> Array:
 
 		if not by.has(b):
 			by[b] = [[], []]
-			order.push_front(b)
+
+		order.erase(b)
+		order.push_front(b)   # the building with the newest row first
 
 		if not (by[b][0] as Array).has(str(r[1])):
 			by[b][0].append(str(r[1]))

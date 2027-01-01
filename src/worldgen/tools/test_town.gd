@@ -2089,7 +2089,8 @@ func _test_board() -> void:
 	town.towns = [t]
 	town.staff = {"bd_k": {"id": "bd_k", "town": "bd", "name": "Bren", "role": "keeper", "wage_copper": 30, "slot": 0}, "bd_w": {"id": "bd_w", "town": "bd", "name": "Ivo", "role": "worker", "wage_copper": 20, "slot": 1}}
 	var wc: Dictionary = town.cfg["works"]["job_board"]
-	check(int(wc["prio"]) > int(town.cfg["works"]["town_hall"]["prio"]) and int(wc["prio"]) < int(town.cfg["works"]["inn"]["prio"]), "the board comes right after the hall, before the inn (PR-A: it shows what the next building waits for) (%d)" % int(wc["prio"]))
+	check(int(wc["prio"]) - 5 > int(town.cfg["works"]["butcher_pot"]["prio"]) and int(wc["prio"]) < 500, "the board's lot comes after the trades' works, before logging")
+	check((town.cfg["board"]["items"] as Array).has("lumber") and (town.cfg["board"]["items"] as Array).has("candle"), "the board asks for lumber and candles too (PR-A)")
 	check(int(town._plan_pieces(str(wc["plan"]))[0]["bp"]) == 160, "the board is a Sign")
 	t["store"] = {"iron_ore": 4}
 	bd.post(t, [["iron_ore", 30, "bd_hall_build"]])
@@ -2120,6 +2121,10 @@ func _test_board() -> void:
 	var said: String = bd.effect(7, "bd_k", "deliver")
 	check((t.get("thanks", []) as Array).size() == 1 and str(t["thanks"][0][1]) == "Mara", "12 ore (thanks_min 10): the Notices thank her by her character name (%s)" % str(t.get("thanks", [])))
 	check(preload("res://src/stream/town_fire_evening.gd").thanks_lines(town, t) == ["Thanks to Mara: iron ore for the town hall."], "the thank-you line (%s)" % str(preload("res://src/stream/town_fire_evening.gd").thanks_lines(town, t)))
+	var td: int = town._day(town._now())
+	var fe_t: Dictionary = {"thanks": [[td, "Mara", 12, "iron_ore", "the town hall"], [td, "Jon", 20, "lumber", "the inn"], [td, "Ria", 10, "lumber", "the town hall"], [td - 2, "Old", 10, "clay", "the kiln"]]}
+	check(preload("res://src/stream/town_fire_evening.gd").thanks_lines(town, fe_t) == ["Thanks to Mara and Ria: iron ore and lumber for the town hall.", "Thanks to Jon: lumber for the inn."],
+		"two givers share the hall's line, the newest building first; rows past thanks_days are gone (%s)" % str(preload("res://src/stream/town_fire_evening.gd").thanks_lines(town, fe_t)))
 	check(not t["jobs"][0].has("blocked_day"), "a hand-in unblocks the order")
 	check(town.rep_group_name("town:bd") == "Ashby", "town reputation is named for the town")
 	check(fake.coins == 25 and int(t["jobs"][0]["stock"]["iron_ore"]) == 12 and int(t["funds_copper"]) == 975 and int(fake.rep.get("town:bd", 0)) == 1 and said.contains("25 copper"),
