@@ -2106,6 +2106,7 @@ func _welcome_body(info: Dictionary) -> void:
 	add_child(_player_view)
 	net.player_look_received.connect(_player_view.on_look)
 	net.players_received.connect(_player_view.on_rows)
+	net.clan_page_received.connect(_player_view.on_clan_page)   # clan mates' names read farther (player_view.gd CLAN_NAME_FADE_M)
 	net.flight_seen_received.connect(func(number: int, from: Vector3, velocity: Vector3, fire: bool) -> void:
 		if held != null:
 			held.add_seen_flight(number, from, velocity, fire))   # another player's arrow or thrown spear in the air (protocol 159)
