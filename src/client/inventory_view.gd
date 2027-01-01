@@ -4504,7 +4504,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			var fire_extra: Dictionary = row[5] if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else {}
 
 			if bool(fire_extra.get("marks", false)) or bool(fire_extra.get("hearth", false)):
-				node = Node3D.new()   # a bandit camp's boot prints; a Fireplace's hearth fire (the Fireplace draws its flames as it is lit) leading off the road, no pit (docs/design/BANDIT_CAMPS.md stage 3)
+				node = Node3D.new()   # a bandit camp's boot prints leading off the road, no pit (docs/design/BANDIT_CAMPS.md stage 3); a Fireplace's hearth fire (the Fireplace draws its flames as it is lit)
 			else:
 				node = BuildingLook.coals_fire(float(fire_extra.get("glow", 1.0))) if state == StructureLook.FIRE_COALS else _make_fire(_lit_state(state), state == 9, _fire_tier(state))
 

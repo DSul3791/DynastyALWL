@@ -12182,7 +12182,7 @@ func _fires(delta: float) -> void:
 
 		if fire["recheck"] <= 0.0:
 			fire["recheck"] = COVER_RECHECK_S
-			fire["covered"] = cover_at.is_valid() and float(cover_at.call(it["pos"])) > 0.5
+			fire["covered"] = _is_hearth(it) or (cover_at.is_valid() and float(cover_at.call(it["pos"])) > 0.5)   # a fireplace hearth is under its own hood
 
 		if fire["burn_left"] <= 0.0:
 			_fire_burnt_out(it, fire)
@@ -12697,7 +12697,7 @@ func _wood_tick_fire(id: int, it: Dictionary, units: int, fire_x: int, raining: 
 	var lit: bool = fire_is_lit(int(fire["state"]))
 	var box = _chests.get(int(fire.get("uid", 0))) if bool(fire.get("synced", false)) else null
 	var tracked: bool = lit or int(fire["state"]) == FIRE_STATE_COALS or int(fire["state"]) == FIRE_STATE_ASH   # these keep fire["covered"] fresh (_fires)
-	var covered: bool = bool(fire.get("covered", false)) if tracked else (cover_at.is_valid() and float(cover_at.call(it["pos"])) > 0.5)
+	var covered: bool = _is_hearth(it) or (bool(fire.get("covered", false)) if tracked else (cover_at.is_valid() and float(cover_at.call(it["pos"])) > 0.5))   # a fireplace hearth's wood stays dry
 
 	if raining and not covered and not lit:
 		_wet_fire_wood(fire)
@@ -12830,7 +12830,7 @@ func _fire_embers(it: Dictionary, fire: Dictionary, delta: float, raining: bool)
 
 	if float(fire["recheck"]) <= 0.0:
 		fire["recheck"] = COVER_RECHECK_S
-		fire["covered"] = cover_at.is_valid() and float(cover_at.call(it["pos"])) > 0.5
+		fire["covered"] = _is_hearth(it) or (cover_at.is_valid() and float(cover_at.call(it["pos"])) > 0.5)   # a fireplace hearth is under its own hood
 
 	if raining and not bool(fire.get("covered", false)):
 		fire["wet_s"] = float(fire.get("wet_s", 0.0)) + delta

@@ -206,7 +206,17 @@ func _init() -> void:
 	said.clear()
 	f._light(1, inv, hid)
 	check(bool(f._items[hid]["fire"]["covered"]) and f.fire_is_lit(int(f._items[hid]["fire"]["state"])), "E in heavy rain with no roof: the hearth is covered and lights (%s)" % str(said))
+
+	for _k in 3:
+		f._fires(60.0)   # night-skip steps pass the 30 s roof recheck
+
+	check(f.fire_is_lit(int(f._items[hid]["fire"]["state"])) and bool(f._items[hid]["fire"]["covered"]), "60 s steps in heavy rain: the roof recheck keeps the hearth covered and it burns on")
 	rain = 0.0
+	f._peer_pos[1] = hat
+	f._in_fire_s.erase(1)
+	f._fire_burn_tick(1, {}, 5.0)
+	check(not f._in_fire_s.has(1), "a player at the hearth spot is not burned (the Fireplace's box is in the way)")
+	f._peer_pos[1] = HOME
 
 	# 7. An older save's lit Fireplace.
 	var old: int = f._next_id
