@@ -1163,6 +1163,9 @@ func _walk_note(npc: Dictionary, goal: Vector3, why: String) -> void:
 	if int(npc.get("way_fails", 0)) < WAY_FAILS:
 		return
 
+	if bool(npc.get("town", false)) and str(npc.get("blocked_by", "")).begins_with("item "):
+		npc["move_log"] = int(str(npc["blocked_by"]).substr(5))   # the town plan hook moves it onto a pile if it is a loose log (R-NPC-TOWN-CENTRE-LOGS)
+
 	print("walk: %s stuck at %d,%d for goal %d,%d (%s; last refused by %s)" % [str(npc.get("name", npc.get("id", "?"))), int(npc["pos"].x), int(npc["pos"].z), int(goal.x), int(goal.z), why, str(npc.get("blocked_by", "?"))])
 
 

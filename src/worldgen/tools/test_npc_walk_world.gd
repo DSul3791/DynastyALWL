@@ -646,5 +646,33 @@ func _init() -> void:
 
 	check(npcs.npcs["east"].has("floor_y"), "with no floor pieces the scripted floor walk stays")
 
+	# A town centre full of fallen logs (R-NPC-TOWN-CENTRE-LOGS; Dave 1 Jan 2027: "the npcs are getting stuck on the logs"): 80 logs of any
+	# girth and heading in a 40 m circle; six walkers cross it by their routes; every one arrives and none walks into a log.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 16460
+	var fallen: Array = []
+	var ends: Array = []
+
+	for i in 6:
+		var a: float = TAU * float(i) / 6.0
+		ends.append([Vector3(cos(a) * 46.0, G, sin(a) * 46.0), Vector3(-cos(a) * 46.0, G, -sin(a) * 46.0)])
+
+	while fallen.size() < 80:
+		var c: Vector2 = Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * 40.0
+		var r_log: float = 0.15 * rng.randf_range(0.6, 2.4)
+		fallen.append(WalkWorld.rect(c.x, c.y, rng.randf() * 360.0, rng.randf_range(1.0, 2.5), r_log, G, G + 2.0 * r_log))
+
+	var tangle = world(fallen)
+	var thick: Array = fallen.filter(func(sh): return float(sh["top"]) - G > WalkWorld.STEP_UP_M)
+	var arrived: int = 0
+	var into: int = 0
+
+	for e in ends:
+		var crossed: Array = walk_route(tangle, e[0], e[1], true, 240.0, 0.1, thick)
+		arrived += 1 if Vector2((crossed[0] as Vector3).x - (e[1] as Vector3).x, (crossed[0] as Vector3).z - (e[1] as Vector3).z).length() <= 0.6 else 0
+		into += int(crossed[1])
+
+	check(arrived == 6 and into == 0, "six walkers cross a centre of 80 fallen logs: %d of 6 arrive, %d steps inside a thick log (%d thick)" % [arrived, into, thick.size()])
+
 	print("npc walk world: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

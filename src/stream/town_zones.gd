@@ -26,6 +26,7 @@ static func tick(town, t: Dictionary) -> void:
 		town.items.town_store_at = func(id: String, pos: Vector3) -> bool: return store_at(id, pos, town)
 
 	catch_up(town, t)
+	preload("res://src/stream/town_centre_logs.gd").tick(town, t)   # the centre's logs piled, then moved to the yard (R-NPC-TOWN-CENTRE-LOGS)
 	preload("res://src/stream/town_titles.gd").tick(town, t)
 
 
