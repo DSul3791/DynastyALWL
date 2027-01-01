@@ -6,7 +6,7 @@ extends RefCounted
 # - After a clear or path step fells a tree, its crew picks up the loose logs round it before the next tree (pick_step).
 # - Logs go to the yard's piles; before the yard exists they go on stacked log piles (a player's pile, R-RES-LOG-PILES) at the circle's edge,
 #   clear of roads, paths, lots, the works spots, the drop-off, the store square, the hall site and the well (lay).
-# - The centre sweep (the centre's haul order, centre_logs "sweep") may run before the yard and lays the same way; an old save gets one sweep.
+# - The centre sweep (the centre's haul order, centre_logs "sweep") may run before the yard and lays the same way; an old save whose centre was cleared gets one sweep.
 # - Once the yard exists one haul order moves the centre piles there (centre_logs "piles", carry_step).
 # - A town worker whose route stays blocked by a loose log moves that log onto a pile (moved).
 # t["centre_logs"] = {"piles": [[world id, log number, spot k]], "swept": true}
@@ -184,7 +184,7 @@ static func clear(town, t: Dictionary, p: Vector2) -> bool:
 	return not preload("res://src/stream/town_lots.gd")._in_lots(town, t, p, m)
 
 
-# Once a town tick: an old save's centre sweep (once), and the order that moves the centre piles once the yard exists.
+# Once a town tick: the centre sweep of an old save whose centre was cleared (once), and the order that moves the centre piles once the yard exists.
 static func tick(town, t: Dictionary) -> void:
 	if not on(town) or not t.has("centre") or not t.has("id"):
 		return
