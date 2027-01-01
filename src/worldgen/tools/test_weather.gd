@@ -525,7 +525,7 @@ func _off_winter_snow_checks() -> void:
 	check(Weather.winter_lie_share(0.8) == 1.0 and Weather.winter_lie_share(0.9999) == 1.0 and Weather.winter_lie_share(0.75) == 1.0, "all of winter keeps the winter rules")
 	check(Weather.winter_lie_share(0.1) == 0.0 and Weather.winter_lie_share(0.4) == 0.0 and Weather.winter_lie_share(0.7) == 0.0, "spring, summer and autumn do not")
 	check(is_equal_approx(Weather.lying_step(0.0, true, -2.0, Weather.LIE_RISE_H), Weather.lying_step(0.0, true, -2.0, Weather.LIE_RISE_H, 1.0)), "the default is the winter rule")
-	check(is_equal_approx(Weather.lying_step(0.0, true, -2.0, 5.0, 0.0), Weather.OFF_WINTER_LIE_CAP), "in spring a snowfall lies only to %.1f" % Weather.OFF_WINTER_LIE_CAP)
+	check(is_equal_approx(Weather.lying_step(0.0, true, 1.0, 5.0, 0.0), Weather.OFF_WINTER_LIE_CAP), "in spring a snowfall at 1 C snow air lies only to %.1f" % Weather.OFF_WINTER_LIE_CAP)
 	check(Weather.lying_step(1.0, true, -2.0, 1.0, 0.0) < 1.0, "full winter snow carried into spring melts toward the cap, even while it snows")
 	var spring_day: float = Weather.lying_step(Weather.OFF_WINTER_LIE_CAP, false, 4.84, 12.0, 0.0)
 	check(spring_day == 0.0, "the spring day-1 case (snow air 4.8 C) clears patchy snow within 12 game hours (%.2f left)" % spring_day)
