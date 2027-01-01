@@ -3055,8 +3055,8 @@ func _savings(rec: Dictionary) -> int:
 func _speed(rec: Dictionary, kind: String) -> float:
 	var cls: String = _tool_class(kind)
 
-	if cls == "" or cls == "hammer" or items == null or not ("table" in items) or items.table == null:
-		return NpcSkills.factor(self, rec, kind)   # a player's better hammer gives reach and durability, not speed (server_items _hammer_x); a speed skill still counts (N3)
+	if cls in ["", "hammer"] or kind in ["log", "clear", "mine", "rocks"] or items == null or not ("table" in items) or items.table == null:
+		return NpcSkills.factor(self, rec, kind)   # a better hammer gives reach, not speed (_hammer_x); a felling or mining blow already has its tool's material (_wood_rate, _rock_rate), as a player's swing, so not again here (NPC same rules); a speed skill counts (N3)
 
 	var tier: int = 2
 
@@ -3622,7 +3622,7 @@ func _smelt_step(t: Dictionary, job: Dictionary, needs: Array) -> bool:
 			var free: bool = (cfg.get("free_goods", []) as Array).has(ore)
 			var have: int = int(mc.get("smelt_a_step", 4)) if free else int(hold.get(ore, 0)) + _yard_count(t, ore) + int(job.get("stock", {}).get(ore, 0))
 			var ore_n: int = mini(have, int(mc.get("smelt_a_step", 4)))
-			var n: int = floori(float(ore_n) / float(per))
+			var n: int = preload("res://src/stream/town_station_time.gd").cap(self, t, job, w, floori(float(ore_n) / float(per)))   # the ingots the smelter's own time allows (NPC same rules: smelt.ingot_s an ingot)
 
 			if n <= 0 or _yard_count(t, out) >= int(mc.get("keep_ingots", 20)):
 				continue
@@ -3659,7 +3659,7 @@ func _smelt_step(t: Dictionary, job: Dictionary, needs: Array) -> bool:
 
 			job["hold"] = hold
 			_smith_out(job, out, n)
-			t["ingots_smelted"] = int(t.get("ingots_smelted", 0)) + n
+			t["ingots_smelted"] = int(t.get("ingots_smelted", 0)) + n; preload("res://src/stream/town_station_time.gd").used(self, t, w, n)
 			_log(t, "the smith smelted %d %s into %d %s" % [ore_n, ore, n, out])
 			return true
 
@@ -3677,9 +3677,9 @@ func _kiln_step(t: Dictionary, job: Dictionary) -> bool:
 	var hold: Dictionary = job.get("hold", {})
 
 	if int(hold.get("log", 0)) > 0:
-		hold["log"] = int(hold["log"]) - 1
+		if preload("res://src/stream/town_station_time.gd").cap(self, t, job, "kiln", 1) <= 0: return false   # the kiln still burns the last log (NPC same rules: kilns.piece_s a Charcoal); he does other work
 		_smith_out(job, "charcoal", int(kc.get("charcoal_a_log", 100)))
-		_log(t, "the smith burnt a log to %d charcoal" % int(kc.get("charcoal_a_log", 100)))
+		_log(t, "the smith burnt a log to %d charcoal" % int(kc.get("charcoal_a_log", 100))); hold["log"] = int(hold["log"]) - 1; preload("res://src/stream/town_station_time.gd").used(self, t, "kiln", 1)
 		return true
 
 	if not _smith_spot(t, job, "log").is_empty():
@@ -5585,7 +5585,7 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 	if preload("res://src/stream/town_fit.gd").wait_fit(self, t, job, site): return false   # a fitting waits at the back; structure first (Dave 1 Jan 2027)
 	if job.has("sites"):   # a building from a plan: this site waits; the next goes on if it is no higher than layer_m over the lowest waiting site
 		var waiting: Array = job.get("waiting", [])   # (Lane A #2724: sent to the back, roofs went in before the walls under them)
-		waiting.append([site, float(job["at"][0]), float(job["at"][1]), float(job.get("y", 0.0))])
+		waiting.append([site, float(job["at"][0]), float(job["at"][1]), float(job.get("y", 0.0))]); job["wait_on"] = BuildOrder.wait_on(self, t, job, need["needs"])   # what it waits for, for the wake (BuildOrder.wakes)
 		job["waiting"] = waiting
 		var low: float = INF
 
@@ -5602,7 +5602,7 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 		job["waiting"] = []
 		_next_site(job, (job["sites"] as Array).pop_front())
 
-	job["blocked_day"] = _day(_now())
+	job["blocked_day"] = _day(_now()); job["blocked_on"] = BuildOrder.wait_on(self, t, job, need["needs"]); job.erase("wait_on")   # what wakes it before the next day (_wake_smith): every waiting site's needs and their inputs
 	_log(t, "%s waits for %s" % [str(job.get("name", "the sawmill")), ", ".join((need["needs"] as Array).map(func(r): return "%d %s" % [int(r[1]), str(r[0])]))])
 	return false
 
@@ -7260,7 +7260,7 @@ func _miners_switch(t: Dictionary) -> void:
 		piled += _drop_kg(d)
 
 	var day_kg: float = maxf(float(t.get("haul_day_kg", mc.get("day_kg", 1200.0))), 100.0)
-	var building: bool = t.get("jobs", []).any(func(j): return str(j.get("kind", "")) == "build" and str(j.get("state", "")) != "done")
+	var building: bool = piled > day_kg * float(mc.get("resume_days", 1.0)) and t.get("jobs", []).any(func(j): return str(j.get("kind", "")) == "build" and _claimable(t, j) and not _waits_for_roads(t, j))   # a build the miners can work now, not one blocked for the day or parked (live 16460: the stalled hall kept them off the digs 20 days)
 	var was: bool = bool(t.get("miners_build", false))
 	var now_on: bool = building and (piled > day_kg * float(mc.get("backlog_days", 3.0)) or (was and piled > day_kg * float(mc.get("resume_days", 1.0))))
 
@@ -7755,7 +7755,7 @@ func _yard_goods(t: Dictionary, kind: String, count: int) -> void:
 	t["goods_piled"] = int(t.get("goods_piled", 0)) + count
 	y["piles"] = piles
 	y["goods"] = goods
-	_wake_smith(t)
+	_wake_smith(t, items.town_item_id(int(kind)) if items.has_method("town_item_id") else "")   # a test fake with no id map: "" wakes all
 
 
 # --- The warehouse, part 2 (Dave 20 Dec 2026: crates inside, a warehouse manager sorts the goods into the proper crates; coordinator 20 Dec:
@@ -7972,9 +7972,9 @@ func _keep_warehouse(t: Dictionary) -> void:
 
 # Something came onto the yard's piles (ore, a log, goods): a smith who waits for the day tries again (Lane A #2726: ore that came after he
 # had waited sat until the next morning).
-func _wake_smith(t: Dictionary) -> void:   # and the build orders (Lane A #2728: the inn waited a day for metal windows already on the yard)
+func _wake_smith(t: Dictionary, item: String = "") -> void:   # and the build orders (Lane A #2728: the inn waited a day for metal windows already on the yard); only those waiting on `item` (BuildOrder.wakes)
 	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) in ["smith", "build"] and not (bool(job.get("bridge", false)) and int(job.get("site", -1)) < 0):   # a bridge Pax could not lay waits its day (review #3110)
+		if str(job.get("kind", "")) in ["smith", "build"] and not (bool(job.get("bridge", false)) and int(job.get("site", -1)) < 0) and BuildOrder.wakes(self, job, item):   # a bridge Pax could not lay waits its day (review #3110)
 			job.erase("blocked_day")
 
 
@@ -9563,11 +9563,11 @@ func _take_order(rec: Dictionary) -> Dictionary:
 
 		var miner_builds: bool = bool(t.get("miners_build", false)) and str(rec.get("role", "")) == "miner"   # the digs are backed up (_miners_switch)
 
-		if str(job.get("kind", "")) == "tools":   # the morning's tool making takes every hand, Tom and Pax too (Dave 21 Dec 2026)
+		if str(job.get("kind", "")) == "tools":   # the morning's tool making takes every hand, Tom and Pax too (Dave 21 Dec 2026); once the sawmill stands Tom's and Pax's (BuildOrder.tools_off)
 			if str(rec.get("role", "")) == "worker" and not (job["workers"] as Array).has(id) and not _broke_crew(rec) and (_camp_wants_hand(t) or _holds_camp(t, id)):
 				continue   # the camp (or the fire's fuel) wants a worker first, or he holds it already: he keeps that (Lane A 21 Dec 2026)
 
-			if str(rec.get("role", "")) in (cfg.get("startup", {}).get("roles", ["worker"]) as Array) and _claimable(t, job) and not rec.has("camp_at"):   # a far-front camp hand goes to his front, not the town fire (G1, MOUNTAIN_RD_SPEED: about 2 h a day lost)
+			if str(rec.get("role", "")) in (cfg.get("startup", {}).get("roles", ["worker"]) as Array) and _claimable(t, job) and not rec.has("camp_at") and not BuildOrder.tools_off(self, t, rec, job):   # tools_off: after the sawmill, Tom and Pax (BuildOrder); a far-front camp hand goes to his front, not the town fire (G1, MOUNTAIN_RD_SPEED: about 2 h a day lost)
 				if not (job["workers"] as Array).has(id):
 					(job["workers"] as Array).append(id)
 
@@ -10101,7 +10101,7 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 
 			for id in job["workers"]:
 				if _counts_as_hand(staff.get(str(id), {}), job) and not bool(staff.get(str(id), {}).get("lie_down", false)) and has_tool(staff.get(str(id), {}), _tool_kind(staff.get(str(id), {}), job)) and _at_work(staff.get(str(id), {}), job):
-					hands += _speed(staff.get(str(id), {}), str(job["kind"]))
+					hands += _speed(staff.get(str(id), {}), "rocks" if job.has("rock") and str(job["kind"]) in ["road", "path"] else str(job["kind"]))
 					staff[str(id)]["at_s"] = now   # he worked at the spot this hour (crew check: the spot moves on delivery trips)
 
 			if hands > 0.0:
@@ -10253,7 +10253,7 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 			job.erase("chop")
 
 			if str(job.get("kind", "")) in ["clear", "path"]:
-				_wake_smith(t); preload("res://src/stream/town_centre_logs.gd").mark(self, t, job, (row["a"] as Vector3).lerp(row["b"], [0.0, 0.5, 1.0][look]))   # a felled log at the centre or on its paths: the camp's benches may wait for one (Lane A #2738, 6bcd5350); its crew piles its logs next
+				_wake_smith(t, "log"); preload("res://src/stream/town_centre_logs.gd").mark(self, t, job, (row["a"] as Vector3).lerp(row["b"], [0.0, 0.5, 1.0][look]))   # a felled log at the centre or on its paths: the camp's benches may wait for one (Lane A #2738, 6bcd5350); its crew piles its logs next
 
 			return false   # one tree a step
 
@@ -10302,12 +10302,12 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 		job["patch_y"] = clampf(want, g - cut, g + cut)   # never a pit or a mound more than max_cut_m from the ground (Dave 21 Dec 2026: "a giant hole")
 
 	if job.has("go"):   # the crew stands at the yard's soil (work_spot): a load, then back to the patch (NPC same rules, Dave 23 Dec 2026)
-		var go: Dictionary = job["go"]
-		job.erase("go")
+		var go: Dictionary = job["go"]; var n_go: int = preload("res://src/stream/town_haul_kg.gd").take_n(self, job, go)   # one load for each hand who came (-1: the rest are on the way)
+		if n_go >= 0: job.erase("go")
 		var src_now: Vector3 = _fetch_spot(t, job, "soil")
 
-		if src_now != Vector3.INF and Vector2(src_now.x - float(go["at"][0]), src_now.z - float(go["at"][2])).length() <= 0.5:
-			job["soil"] = int(job.get("soil", 0)) + (_crate_take(t, "soil", int(go["n"])) if _crate_count(t, "soil") > 0 else _pile_take(t, "soil", int(go["n"])))   # from that place only
+		if n_go >= 0 and src_now != Vector3.INF and Vector2(src_now.x - float(go["at"][0]), src_now.z - float(go["at"][2])).length() <= 0.5:
+			job["soil"] = int(job.get("soil", 0)) + (_crate_take(t, "soil", n_go) if _crate_count(t, "soil") > 0 else _pile_take(t, "soil", n_go))   # from that place only
 
 		return false
 
@@ -10328,7 +10328,7 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 		var src: Vector3 = _fetch_spot(t, job, "soil")
 
 		if src != Vector3.INF:   # too little soil for the next fill: the crew walks to the yard's soil and carries a load back, as a player would
-			job["go"] = {"n": int(cfg.get("yard", {}).get("soil_carry", 20)), "at": [src.x, src.y, src.z]}
+			job["go"] = BuildOrder.soil_go(self, job, src)
 			_dirty = true
 			return false   # the patch stays: they fill on when back (patch_tries bounds the trips a patch)
 
@@ -10397,7 +10397,7 @@ func _yard_logs(t: Dictionary, number: int, count: int) -> void:
 	piles[kind] = items.crew_pile_logs(int(piles[kind]), _pile_spot(y, order.find(kind)), number, count, -dir.orthogonal().angle(), str(t["id"]))
 	t["logs_piled"] = int(t.get("logs_piled", 0)) + count
 	y["piles"] = piles
-	_wake_smith(t)
+	_wake_smith(t, items.town_item_id(number) if items.has_method("town_item_id") else "")
 
 
 # Log pile slot k along the yard's far end, 4 m apart. With the yard's kinds known (_yard_logs: y["hard"]), the hardwood piles fill the far
