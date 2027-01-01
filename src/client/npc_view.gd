@@ -616,8 +616,8 @@ func _camp_fight(node: Node3D, ragdoll: Node3D, body: Dictionary, guarding: bool
 
 # A hurt NPC (HURT_BIT; Dave: "If they get hurt they should limp, move slow and have blood stains on them"): the server walks it at half speed,
 # its walk sways side to side in a limp, and dark red stains show on its body. shortcut: the stains are blotches on the body, not a decal on the clothes.
-func _hurt_look(node: Node3D, ragdoll: Node3D, hurt: bool, clip: String, delta: float) -> void:
-	var stains: Node3D = node.get_node_or_null("Blood") as Node3D
+func _hurt_look(_node: Node3D, ragdoll: Node3D, hurt: bool, clip: String, delta: float) -> void:
+	var stains: Node3D = ragdoll.get_node_or_null("Blood") as Node3D   # the stains hang on the rig (below): a look on the body node never found them, so a hurt NPC got new stains every frame and kept them once healed
 
 	if not hurt and stains == null and ragdoll.rotation.z == 0.0:
 		return   # never hurt: nothing to do
