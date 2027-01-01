@@ -3055,8 +3055,8 @@ func _savings(rec: Dictionary) -> int:
 func _speed(rec: Dictionary, kind: String) -> float:
 	var cls: String = _tool_class(kind)
 
-	if cls == "" or cls == "hammer" or items == null or not ("table" in items) or items.table == null:
-		return NpcSkills.factor(self, rec, kind)   # a player's better hammer gives reach and durability, not speed (server_items _hammer_x); a speed skill still counts (N3)
+	if cls in ["", "hammer"] or kind in ["log", "clear", "mine", "rocks"] or items == null or not ("table" in items) or items.table == null:
+		return NpcSkills.factor(self, rec, kind)   # a better hammer gives reach, not speed (_hammer_x); a felling or mining blow already has its tool's material (_wood_rate, _rock_rate), as a player's swing, so not again here (NPC same rules); a speed skill counts (N3)
 
 	var tier: int = 2
 

@@ -2049,6 +2049,11 @@ class BoardTable:
 		return {"value": 10, "sell_lot": 5} if item == "iron_ore" else ({"value": 1, "sell_lot": 20} if item == "clay" else {"value": 4, "sell_lot": 1})
 
 
+class TierTable extends BoardTable:   # tools at their items.json tiers (the town's _speed reads them)
+	func entry(item: String) -> Dictionary:
+		return {"tier": {"bronze_axe": 3, "bronze_pickaxe": 3, "copper_hoe": 3}.get(item, 2)}
+
+
 class BoardDialogue:
 	var said: Array = []
 	var flags: Dictionary = {}
@@ -7666,6 +7671,16 @@ func _test_build_crews() -> void:
 	town.staff["tt_a"]["broke_day"] = town._day(town._now())
 	check(not TownScript.BuildOrder.tools_off(town, tt, town.staff["tt_a"], tt_tools), "an unpaid day (no coin for his wage): he keeps the tools order for the sales")
 	check(not TownScript.BuildOrder.tools_off(town, tt, {"id": "tt_tom", "role": "manager"}, tt_tools), "Tom keeps the morning tools")
+	# NPC same rules (Dave 23 Dec 2026): a felling or mining blow already has its tool's material (_wood_rate, _rock_rate), so the tier adds no pace
+	# (a player's swing is the same with a bronze axe; its blows do more). Other tools keep the tier pace.
+	var tier_items = town.items
+	town.items = FakeItems.new()
+	town.items.table = TierTable.new()
+	var tier_rec: Dictionary = {"id": "tier_w", "role": "worker", "tools": [{"id": "bronze_axe", "class": "axe", "uses": 10.0}, {"id": "bronze_pickaxe", "class": "pick", "uses": 10.0}, {"id": "copper_hoe", "class": "hoe", "uses": 10.0}]}
+	check(is_equal_approx(town._speed(tier_rec, "log"), TownScript.NpcSkills.factor(town, tier_rec, "log")) and is_equal_approx(town._speed(tier_rec, "mine"), TownScript.NpcSkills.factor(town, tier_rec, "mine")),
+		"a bronze axe or pick: no tier pace on top of the blow's material (%.2f, %.2f)" % [town._speed(tier_rec, "log"), town._speed(tier_rec, "mine")])
+	check(town._speed(tier_rec, "road") > TownScript.NpcSkills.factor(town, tier_rec, "road"), "a better hoe still works faster on a road (%.2f)" % town._speed(tier_rec, "road"))
+	town.items = tier_items
 	town.staff.erase("tt_a")
 	town.staff.erase("tt_b")
 
