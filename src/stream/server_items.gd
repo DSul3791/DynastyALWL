@@ -11699,11 +11699,11 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 				_say(peer, "Too close to another fire.")
 				return
 		elif _items[id].has("struct") and _items[id]["pos"].distance_to(spot) < _struct_gap_m and PlacementRules.blocks_fire(_structures_cfg, int(_structures.get(str(_items[id]["struct"]["kind"]), {}).get("state", -1))):   # the ghost's own rule: a foundation is a floor the fire may stand on
-			_say(peer, "Something is in the way.")
+			_say(peer, "Something is in the way: %s." % _in_the_way(_items[id]))
 			return
 
 	if not blueprint.is_empty() and not free_build:   # with the hammer: a site that one or more players fill with hammer hits (_gather_site)
-		_place_fire_site(peer, spot, blueprint)
+		_place_fire_site(peer, spot, blueprint, not from_plan)
 		return
 
 	if blueprint.is_empty():
@@ -11732,14 +11732,17 @@ func _is_fire_site(it: Dictionary) -> bool:
 	return it.has("struct") and bool(_structures.get(str(it["struct"]["kind"]), {}).get("fire_site", false))
 
 
-func _place_fire_site(peer: int, spot: Vector3, row: Dictionary) -> void:
+func _place_fire_site(peer: int, spot: Vector3, row: Dictionary, say: bool = true) -> void:   # say false: a plan piece (QA #243)
 	var entry: Dictionary = {"number": table.number_of(_kit_of_blueprint(row)), "count": 1, "pos": spot, "left": 1.0e9,
 		"struct": {"kind": str(row["structure"]), "yaw": 0.0, "owner": str(_peer_key.get(peer, "")), "site": {"bp": int(row["number"]), "have": {}}}}
 	_items[_next_id] = entry
 	_grid_add(_next_id, entry)
 	_bare_skirts_near(entry["pos"], 1.0)
 	_next_id += 1
-	_say(peer, "Blueprint down. Hit it with a hammer to add the materials.")
+
+	if say:
+		_say(peer, "Blueprint down. Hit it with a hammer to add the materials.")
+
 	_dirty = true
 
 
@@ -22036,7 +22039,7 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 			yaw_deg = int(round(float(row["yaw"])))   # the bed lies along the lean-to (1 x 2 m inside 2.6 x 2.4 m), whatever way the player faced
 
 		if PlacementRules.one_to_a_point(str(def.get("piece_kind", ""))) and other.has("struct") and PlacementRules.point_family(str(_structures.get(str(other["struct"]["kind"]), {}).get("piece_kind", ""))) == PlacementRules.point_family(str(def.get("piece_kind", ""))) and PlacementRules.point_of(_structures.get(str(other["struct"]["kind"]), {}), other["pos"]).distance_to(PlacementRules.point_of(def, spot)) < PlacementRules.ANCHOR_TAKEN_M:
-			_say(peer, "Something is in the way.")   # one pillar to a point, one wall top to a wall (PlacementRules.blocked)
+			_say(peer, "Something is in the way: %s." % _in_the_way(other))   # one pillar to a point, one wall top to a wall (PlacementRules.blocked)
 			return
 
 		if PlacementRules.plots_clash(_structures_cfg, def, spot, float(yaw_deg), row):
@@ -22046,7 +22049,7 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 		var why: String = PlacementRules.keeps_off(_structures_cfg, def, spot, float(yaw_deg), row)   # the ghost's own rule, so a green ghost always places
 
 		if why != "":
-			_say(peer, "Something is in the way." if why == "close" else PlacementRules.reason_text(why).left(1).to_upper() + PlacementRules.reason_text(why).substr(1) + ".")
+			_say(peer, ("Something is in the way: %s." % _in_the_way(other)) if why == "close" or why == "overlap" else PlacementRules.reason_text(why).left(1).to_upper() + PlacementRules.reason_text(why).substr(1) + ".")
 			return
 
 	var water_why: String = _water_refusal(def, spot, yaw_deg)
@@ -22088,8 +22091,8 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 
 		if _placing_plan:
 			entry["struct"]["site"]["plan"] = _plan_batch_of(peer, _next_id)   # its station check waits for the hammer hit (_site_station_missing); "Remove blueprints" takes its batch only
-
-		_say(peer, "Blueprint down. Hit it with a hammer to add the materials.")
+		else:
+			_say(peer, "Blueprint down. Hit it with a hammer to add the materials.")   # not for each plan piece (the client says "Placing <plan>: N pieces"): one each 150 ms hid a refusal that names what is in the way (QA #243)
 
 	_items[_next_id] = entry
 	_grid_add(_next_id, entry)
@@ -23104,6 +23107,18 @@ func _make_site_parts(peer: int, inv, site: Dictionary, it: Dictionary) -> Packe
 	return out
 
 
+# What stands in the way of a placement, named (QA #243, 1 Jan 2027: a saved plan "indicates objects are intersecting but gives not indication of
+# which objects"): "a fire", or the piece's name, "the blueprint of" it when it is a site. The refusal says which thing to move or take down.
+func _in_the_way(other: Dictionary) -> String:
+	if other.has("fire"):
+		return "a fire"
+
+	var kind: String = str(other["struct"]["kind"])
+	var number: int = table.number_of(str(_structures.get(kind, {}).get("item", kind)))
+	var named: String = table.name_of(number) if number > 0 else kind.replace("_", " ")
+	return ("the blueprint of %s" % named) if other["struct"].has("site") else named
+
+
 # A cost line's name in a sentence: a group reads under its label ("bronze nails or better"), so the player sees which items fill it.
 func _item_name_lower(item_id: String) -> String:
 	var number: int = table.number_of(item_id)
@@ -23282,8 +23297,7 @@ func _plan_pipe(peer: int, inv, bp: int, code: int, yaw_cd: int, at: Vector3) ->
 		_next_uid += 1
 
 	_grid_add(id, _items[id])
-	_dirty = true
-	_say(peer, "Blueprint down. Hit it with a hammer to add the materials.")
+	_dirty = true   # no "Blueprint down": a plan's pipe or tap is a plan piece (QA #243, as _place_structure)
 
 
 # What a pipe run's site takes: as many of its pipe item as its length needs (PipeRules.pieces_for, as the hand lays it).

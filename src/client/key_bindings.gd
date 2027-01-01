@@ -311,8 +311,11 @@ static func _garden_alt(id: String) -> bool:
 static func matches(event: InputEventKey, id: String) -> bool:
 	var bind: Dictionary = binding(id)
 
-	if int(bind["key"]) == KEY_NONE or event.keycode != int(bind["key"]):
+	if int(bind["key"]) == KEY_NONE:
 		return false
+
+	if event.keycode != int(bind["key"]):
+		return typed_slash(event, bind)
 
 	var row: Array = _row(id)
 
@@ -331,6 +334,16 @@ static func matches(event: InputEventKey, id: String) -> bool:
 		_chord_lock = true
 
 	return hit
+
+
+# The / and ? keys by the character typed (QA #240, 1 Jan 2027: "/" did nothing for a tester). On many keyboards / and ? are not the US key
+# (German and Nordic: Shift+7 and Shift+ß or Shift++; Canadian French: Shift+3 and Shift+6), so the key code is another key's. A binding
+# on the / key (reticle: /, inspect: Shift+/ = ?) also takes the typed character / or ?, with no Ctrl. Other keys are matched by key code only.
+static func typed_slash(event: InputEventKey, bind: Dictionary) -> bool:
+	if int(bind["key"]) != KEY_SLASH or bool(bind["ctrl"]) or event.ctrl_pressed or event.unicode == 0:
+		return false
+
+	return String.chr(event.unicode) == ("?" if bool(bind["shift"]) else "/")
 
 
 static func _garden_key(key: int) -> bool:
