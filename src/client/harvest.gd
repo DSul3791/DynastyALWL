@@ -44,6 +44,7 @@ func setup(client, items, net) -> void:
 	if _client.flora != null:
 		_client.flora.fruit_cfg = _drops.get("fruit_tree", {})      # the trees whose drawn fruit follows the store
 		_client.flora.set_fruiting((_drops.get("berry_yield", {}) as Dictionary).keys())      # the bushes drawn per season and bare once picked
+		_client.flora.set_gone_when_picked((_drops.get("swath", {}) as Dictionary).get("grasses", []))   # grasses: not drawn once picked (Dave 1 Jan 2027)
 
 
 # Called every frame. `e_down` is whether E is held now.
@@ -275,8 +276,8 @@ func harvest_state_at(point: Vector3, species: int = -1) -> String:
 	var tree_cfg: Dictionary = (_drops.get("fruit_tree", {}) as Dictionary).get(name, {})
 	var berry: Dictionary = GatherRules.harvest_row(_drops, name)
 
-	if row.is_empty() or (berry.is_empty() and tree_cfg.is_empty()):
-		return ""
+	if row.is_empty() or (berry.is_empty() and tree_cfg.is_empty()) or _client.flora.picked_gone(chunk, id):
+		return ""   # a picked grass is not drawn: nothing to say about it
 
 	var season: String = _season()
 	var now_row: Dictionary = GatherRules.harvest_row(_drops, name, season)
@@ -402,8 +403,8 @@ func _candidates(radius: float, view_only: bool = false) -> Array:
 			var verdict: Dictionary
 			var name: String = str(row.get("display", row.get("name", "plant")))
 
-			# Picked plants say nothing at all until they bear again.
-			if float(_picked_until.get(key, -1.0)) > now_s:
+			# Picked plants say nothing at all until they bear again. A picked grass is not drawn, so it is not there to pick or cut (Dave 1 Jan 2027).
+			if float(_picked_until.get(key, -1.0)) > now_s or _client.flora.picked_gone(chunk, id):
 				continue
 
 			verdict = GatherRules.check(row, "shrub" if kind == 1 else "plant", _drops, season, has_tool, exists)
