@@ -64,5 +64,21 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	check(GrassView.ground_moved(space, 1.0, 1.0, 10.0), "the ground is gone: moved")
+	# Grass grows on the ground only (Dave 1 Jan 2027: "the grass is growing on top of the pile randomly"). The terrain's collision belongs to the
+	# VoxelLodTerrain (no CollisionObject3D); a log pile, wagon, boulder or building piece is a body of its own and gets no grass on top.
+	var pile: StaticBody3D = StaticBody3D.new()
+	pile.set_meta("placed_structure", true)
+	var plain_node: Node3D = Node3D.new()
+	check(GrassView.is_ground(plain_node) and GrassView.is_ground(null), "the terrain's own collision (a plain node, or none attached) is ground")
+	check(not GrassView.is_ground(pile), "a log pile's solid is not ground: no grass on its logs")
+	var tree_node: Node3D = Node3D.new()
+	tree_node.set_meta("species_ids", [1])
+	check(not GrassView.is_ground(tree_node), "a tree is not ground")
+	tree_node.free()
+	var client_src: String = FileAccess.get_file_as_string("res://scenes/terrain_client/terrain_client.gd")
+	check(client_src.contains("if bool(row.get(\"log_pile\", false)) and _switches.on(\"log_grass\"):") and client_src.contains("StructureLook.foot_patches(pile_mid, rad_to_deg(pile_yaw), pile_foot)"), "a log pile keeps the grass out of its whole footprint")
+	check(FileAccess.get_file_as_string("res://src/client/grass_view.gd").contains("if not is_ground(collider) or hit[\"normal\"].y < MIN_SLOPE_Y:"), "a cell lays grass only on ground hits")
+	pile.free()
+	plain_node.free()
 	print("grass ground check: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
