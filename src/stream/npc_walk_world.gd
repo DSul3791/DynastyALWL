@@ -273,6 +273,9 @@ func _add_item(out: Array, id: int, it: Dictionary) -> void:
 		if (it["fire"] as Dictionary).has("marks"):
 			return   # a bandit camp's boot prints: walked over
 
+		if items != null and items.has_method("_is_hearth") and items._is_hearth(it):
+			return   # a Fireplace's hearth fire (Dave 1 Jan 2027): the Fireplace's own box is the obstacle
+
 		var f: Dictionary = circle(p.x, p.z, FIRE_R, p.y - 0.2, p.y + 0.4)
 		f["fire"] = true
 		out.append(f)

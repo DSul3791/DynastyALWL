@@ -20,6 +20,7 @@ const ItemTableScript := preload("res://src/shared/item_table.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const StoreRules := preload("res://src/shared/store_rules.gd")
 const PlacementRules := preload("res://src/shared/placement_rules.gd")
+const WalkWorld := preload("res://src/stream/npc_walk_world.gd")
 
 const DIR := "user://test_fireplace_hearth"
 const HOME := Vector3(100.0, 5.0, 100.0)
@@ -176,6 +177,14 @@ func _init() -> void:
 	# 9. The hearth is not a campfire where that would be wrong (review 1 Jan 2027).
 	var hat: Vector3 = f._items[hid]["pos"]
 	check(f.crew_fire_near(hat, 5.0) == -1, "the town's camp cook does not take the hearth fire for a campfire")
+	var walk = WalkWorld.new()
+	walk.items = f
+	walk.ground = func(_x, _z): return HOME.y
+	walk.cost_print_s = 0.0
+	var out_dir: Vector3 = Vector3(hat.x - f._items[fp]["pos"].x, 0.0, hat.z - f._items[fp]["pos"].z).normalized()
+	var cook_at: Vector3 = Vector3(hat.x, HOME.y, hat.z) + out_dir * 1.05   # the inn cook's fire_at stands 1.05 m out from the hearth (town.json kitchen)
+	check(walk._item_shapes(hid, f._items[hid]).is_empty(), "NPC walking: the hearth fire adds no never-walk ring (the Fireplace's box is the obstacle)")
+	check(not walk.solid(walk.gather(cook_at, 4.0), cook_at.x, cook_at.z, HOME.y, Vector3.INF, true, false), "an NPC can stand at the inn cook's fire spot in front of the fireplace")
 	var marks: Array = f.map_marks_near(hat, 5.0)
 	check(marks.filter(func(m): return str(m[0]) == "campfire").is_empty(), "the Map shows no campfire at the fireplace")
 	var hearth_rows: Array = f._lit_rows().filter(func(r): return (r[0] as Vector3).distance_to(hat) < 0.01)
