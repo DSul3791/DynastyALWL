@@ -102,6 +102,8 @@ func setup(terrain_generator, store_dir: String) -> String:
 		return ops_error
 
 	print("server: %d ground edits loaded from digs.dat" % ops.count)
+	var saved_spheres: Array = ops.spheres()
+	_file_tile_edits(saved_spheres[0], saved_spheres[1])   # the join catch-up's tile lists, before anyone joins (edits_since)
 
 	if not ops.dropped.is_empty():
 		_drop_settled()   # copies made with the cut edits in them: a later log that grows past their number again must not take them
@@ -386,6 +388,8 @@ const CATCH_UP_SPARE := 64     # edits sent beyond the count: revisions.json is 
 # before the reset is dropped whole at its next join (edits_since cannot list edits the log no longer holds). Returns "" or an error.
 func reset_edits() -> String:
 	var error: String = ops.reset()
+	_tile_edits = {}   # the log starts again at edit 0 (ops.reset empties it even when its file write fails)
+	_tile_edits_upto = 0
 
 	if error != "":
 		return error
@@ -396,8 +400,6 @@ func reset_edits() -> String:
 		tile_revisions[key] = int(tile_revisions[key]) + CATCH_UP_MAX + 1
 
 	_revisions_dirty = true
-	_tile_edits = {}   # the log starts again at edit 0
-	_tile_edits_upto = 0
 	_edit_mutex.unlock()
 	save_revisions()
 	return ""

@@ -8,7 +8,6 @@ extends SceneTree
 const BlockStore := preload("res://src/stream/server_block_store.gd")
 const GroundOps := preload("res://src/stream/ground_ops.gd")
 const DIR := "user://test_edits_since_index"
-const TILES := 20
 
 
 class SeamWorld:
@@ -117,6 +116,7 @@ func _init() -> void:
 	check(store.reset_edits() == "" and store._tile_edits.is_empty(), "a reset forgets the filed edits")
 	edit_some(store, 200)
 	same_answers(store, "200 edits after a reset")
+	store._tile_edits = {}
 	store._tile_edits_upto = store.ops.count + 50   # as if the log were cut back below what was filed
 	same_answers(store, "a log shorter than filed")
 
