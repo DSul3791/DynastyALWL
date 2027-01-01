@@ -36,7 +36,7 @@ The old long version (31 Oct build) is archived at `docs/archive/2026-10/MORNING
 11. [ ] **Cook:** you need raw meat, fish or shellfish. The campfire **only cooks meat**: berries and nuts are refused with a message (they go in a pot or on a hearth). Put raw meat in the fire's store (F) and it cooks while the fire burns (no hold-E roasting any more). A plant food at the fire shows a hint: press 6 clay into a Clay pot, then with the hammer (R) pick Campfire pot and click on the fire (3 sticks, 3 twine, 1 clay pot).
 12. [ ] **Lean-to** (30 sticks, 200 leaves, 10 twine, 25 s). Place it. You should be able to lie down inside it.
 13. [ ] **Rough bed** (8 bedding from ferns, 4 sticks, 2 twine). Place it **inside** the lean-to, press **E on the bed** ("Spawn point set"), then **Z** to lie down and hold **Z** 3 s to sleep.
-14. [ ] **Bench** (Camp bench: 16 sticks, 6 twine, 4 stones, 60 s), then **wooden spear** (1 stick, 6 s; the stone is kept, not used up), **stone spear** (wooden spear + 2 twine, 10 s) and **stone knife** (1 stone, 1 stick, 8 s).
+14. [ ] **Bench** (Camp bench: 16 sticks, 6 twine, 4 stones, 60 s), then **wooden spear** (1 stick, 6 s; the stone is kept, not used up), **stone spear** (wooden spear + 2 twine + 1 stone, 10 s) and **stone knife** (1 stone, 1 stick, 8 s).
 
 ## Known broken or not yet checked by a person (3 Nov; bug numbers from `docs/BUGS_FOUND_IN_PLAY.md`, checks in `docs/handoff/DINO_BUG_CHECKS.md`)
 - **Fire left alone:** a burnt-out fire is removed 5 real minutes later, kit and store and all; an unlit laid fire after 30 minutes (by design in the code, not yet in any hint). Feed it before you walk off.
