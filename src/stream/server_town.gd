@@ -2185,14 +2185,14 @@ func _inn_bed(t: Dictionary, rec: Dictionary) -> Array:
 
 	if beds.is_empty() or _spot_in(t, "inn", [0.0, 0.0]) == Vector3.INF:
 		return []
-
 	var k: int = 0
+	var homes: Dictionary = _home_maps.get(str(t["id"]), {}).get("map", {}) if _home_of(t, "") == "" and not t.get("homes", {}).is_empty() else {}   # the home map made fresh once a call, not re-summed for each staff member before him (NPC scale A2)
 
 	for sid in t.get("staff", []):
 		if str(sid) == str(rec.get("id", "")):
 			break
 
-		if _home_of(t, str(sid)) == "":
+		if not homes.has(str(sid)):
 			k += 1
 
 	return _bed_at(t, "inn", beds[posmod(k, beds.size())])

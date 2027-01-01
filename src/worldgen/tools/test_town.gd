@@ -1451,6 +1451,17 @@ func _test_houses() -> void:
 	check(town._home_of(t, tom) == "house_1" and town._beds_free(t) == beds_before + 2 and int(tom_bed[1]) == 1 and (tom_bed[0] as Vector3).is_equal_approx(Vector3(99.2, 14.42, 201.3))
 		and (ann_bed[0] as Vector3).is_equal_approx(Vector3(100.6, 14.42, 201.3)) and far.has("goal") and (far["goal"] as Vector3).distance_to(town._spot_in(t, "house_1", [0.0, -5.5])) < 0.01,
 		"the house stands: they sleep in its two beds upstairs; at night he walks to its stairs; two inn beds come free (%s / %s)" % [str(tom_bed), str(far)])
+	var inn_was: Variant = t.get("inn")
+	t["inn"] = {"state": "built", "anchor": [0.0, 10.0, 0.0], "yaw": 0.0}   # NPC scale A2: the inn bed turn skips staff with a house
+	var inn_beds: Array = town._plan_beds(str(town.cfg.get("works", {}).get("inn", {}).get("plan", "")))
+	var pax_bed: Array = town._inn_bed(t, town.staff[pax])
+	check(not inn_beds.is_empty() and pax_bed == town._bed_at(t, "inn", inn_beds[0]), "Pax (after Tom, who has a house) takes the first inn bed (%s)" % str(pax_bed))
+
+	if inn_was == null:
+		t.erase("inn")
+	else:
+		t["inn"] = inn_was
+
 	var funds: int = int(t["funds_copper"])
 	var purse: int = int(ann.get("purse", 0))
 	town._pay_inn(t, ann)
