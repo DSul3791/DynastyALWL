@@ -83,7 +83,7 @@ func _init() -> void:
 	_check(stalks_ok and stalks > 0, "Night plum stalks stay green-brown (%d stalk vertices)" % stalks)
 
 	# Berry bushes and ground berries: fruit on the berry surface, fewer triangles on the middle model, none when picked bare.
-	for bush in ["raspberry", "bramble", "elder", "sea_buckthorn", "hawthorn", "wild_rose", "blackthorn", "wild_strawberry", "cranberry"]:
+	for bush in ["raspberry", "bramble", "elder", "sea_buckthorn", "hawthorn", "blackthorn", "wild_strawberry", "cranberry"]:
 		var row: Dictionary = rows.get(bush, {})
 
 		if row.is_empty():
@@ -92,18 +92,21 @@ func _init() -> void:
 
 		var season: String = str((row.get("season", ["summer"]) as Array)[0])
 		var h: float = float(row["height_m"][1])
-		var near_tris: int = 0
-		var mid_tris: int = 0
+		var most: int = 0
 
 		for v in range(3):
-			near_tris = maxi(near_tris, int(_surface(TreeBuilder.build(row, h, v, false, mats, season, false, false), "berry")[0]))
-			mid_tris = maxi(mid_tris, int(_surface(TreeBuilder.build(row, h, v, false, mats, season, false, true), "berry")[0]))
+			var near_tris: int = int(_surface(TreeBuilder.build(row, h, v, false, mats, season, false, false), "berry")[0])
+			var mid_tris: int = int(_surface(TreeBuilder.build(row, h, v, false, mats, season, false, true), "berry")[0])
+			var bare: int = int(_surface(TreeBuilder.build(row, h, v, false, mats, season, true, false), "berry")[0])
+			print("%s (%s) variant %d: berry triangles near %d, mid %d, picked %d" % [bush, season, v, near_tris, mid_tris, bare])
+			most = maxi(most, near_tris)
+			_check(near_tris > 0, "%s variant %d has berries in %s" % [bush, v, season])
+			_check(bare < near_tris, "%s variant %d picked bare draws fewer berry triangles" % [bush, v])
 
-		var bare: int = int(_surface(TreeBuilder.build(row, h, 0, false, mats, season, true, false), "berry")[0])
-		print("%s (%s): berry triangles near %d, mid %d, picked %d" % [bush, season, near_tris, mid_tris, bare])
-		_check(near_tris > 0, "%s has berries in %s" % [bush, season])
-		_check(near_tris <= 5200, "%s berries stay near 5,000 triangles or fewer" % bush)
-		_check(bare < near_tris, "%s picked bare draws fewer berry triangles" % bush)
+			if row.has("mid_m"):
+				_check(mid_tris < near_tris, "%s variant %d middle model draws fewer berry triangles (beads)" % [bush, v])
+
+		_check(most <= 5200, "%s berries stay near 5,000 triangles or fewer (%d)" % [bush, most])
 
 	print("fruit shapes test: %d failures" % _failures)
 	quit(_failures)

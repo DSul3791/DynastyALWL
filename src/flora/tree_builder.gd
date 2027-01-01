@@ -2572,7 +2572,7 @@ const STONE_FRUIT_TINT := {
 # Bush and ground berries by species: [radius m, shape, fewest, most on one bunch, height share]. About 1.4 times life size.
 const BERRY_SHAPES := {
 	"raspberry": [0.013, "aggregate", 1, 3, 1.0], "bramble": [0.014, "aggregate", 1, 3, 1.25], "wild_rose": [0.011, "round", 1, 2, 1.5], "blueberry": [0.0075, "round", 3, 5, 0.9],
-	"juniper": [0.0055, "round", 3, 5, 1.0], "elder": [0.0045, "round", 6, 8, 1.0], "hawthorn": [0.0075, "round", 3, 5, 1.1], "sea_buckthorn": [0.0055, "round", 5, 7, 1.15],
+	"juniper": [0.0055, "round", 3, 5, 1.0], "elder": [0.0045, "round", 4, 5, 1.0], "hawthorn": [0.0075, "round", 3, 5, 1.1], "sea_buckthorn": [0.0055, "round", 3, 5, 1.15],
 	"drakethorn": [0.008, "round", 3, 4, 1.0], "sunberry": [0.008, "round", 3, 5, 1.0], "honeyspindle": [0.009, "round", 2, 4, 1.4], "sleetberry": [0.006, "round", 3, 5, 1.0],
 	"sunsilver_vine": [0.008, "round", 2, 4, 1.0], "blackthorn": [0.0085, "round", 2, 3, 1.05],
 	"wild_strawberry": [0.0105, "cone", 1, 2, 1.0], "lingonberry": [0.006, "round", 3, 5, 1.0], "cranberry": [0.0075, "round", 2, 3, 1.0],
