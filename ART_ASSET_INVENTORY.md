@@ -428,7 +428,7 @@ Flag counts: fantasy 38, retired item rows 56, `future` item rows 137, unconfirm
 | Forest litter leaf cards | fallen leaves under tree crowns | grass_view.gd layer "leaves" (litter.png) | built in code, flat cards | 2 | ART_DIRECTION.md section 24, 38 |
 | Shore reeds | reeds where still water meets land | grass_view.gd layer "reeds" | built in code, tall-grass cards | 2 | ART_DIRECTION.md section 26 |
 
-### tree textures (13; normal maps beside 12 of them)
+### tree textures (13; normal maps beside 5 of them: bark, bark_pine, bark_smooth, leaf_oak, leaf_maple)
 
 | Name | What | Where | How made | Stage | Evidence / flags |
 |---|---|---|---|---|---|

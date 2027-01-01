@@ -9,7 +9,8 @@ them by a per-tree color (autumn leaf color, species green, bark brown).
 Replace with real hand-painted art under the same names and sizes any time.
 World looks W5 (Dave 30 Dec 2026 / 1 Jan 2027, WORLD_LOOKS_PLAN.md 4.3 T2): leaf cards at 512 px with side veins, a lighter and a darker
 half to each leaf, fine mottling, and a <name>_normal.png beside each card. The rough, pine and smooth bark are photo sets now
-(tools/pack_tree_bark.py), and so are the broad, maple and conifer leaf cards (tools/pack_tree_leaves.py); this script no longer writes them. Needs numpy and Pillow.
+(tools/pack_tree_bark.py), and so is the maple leaf card (tools/pack_tree_leaves.py). The older painted leaf_broad and leaf_conifer came from
+this script's earlier version (git history); this script no longer writes them. Needs numpy and Pillow.
 """
 import math
 import os
@@ -418,6 +419,6 @@ def witness(name, size, seed, leaves=4, span=(0.52, 0.58), mid=0.05, side_w=0.02
 
 
 if __name__ == "__main__":
-    # leaf_broad, leaf_maple and leaf_conifer are photo cards now (tools/pack_tree_leaves.py).
+    # leaf_maple is a photo card (tools/pack_tree_leaves.py); leaf_broad and leaf_conifer are the older painted cards (W5 round 3).
     oak("leaf_oak.png", (512, 512), 13)
     print("wrote tree textures to", HERE)
