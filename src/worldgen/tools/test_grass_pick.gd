@@ -163,8 +163,8 @@ func _init() -> void:
 
 	check(GatherRules.off_season_rows(rows["comfrey"], drops).is_empty(), "a fern-shaped herb (comfrey) has no off-season yield")
 	# Inspect says so: not "Out of season" (which reads as nothing to pick) but what E gives; picked bare says picked.
-	check(Harvest.harvest_state(false, -1, "Samphire", false, "Plant fibre") == "Out of season: picks for Plant fibre", "Inspect on samphire out of season names the plant fibre pick")
-	check(Harvest.harvest_state(false, 0, "Samphire", false, "Plant fibre") == Harvest.PICKED_LINE, "Inspect on picked samphire out of season says picked")
+	check(Harvest.harvest_state(false, -1, "Samphire", false, "Plant fiber") == "Out of season: picks for Plant fiber", "Inspect on samphire out of season names the plant fibre pick")
+	check(Harvest.harvest_state(false, 0, "Samphire", false, "Plant fiber") == Harvest.PICKED_LINE, "Inspect on picked samphire out of season says picked")
 	check(Harvest.harvest_state(false, -1, "Raspberries") == Harvest.OUT_OF_SEASON_LINE, "a plant with no off-season pick still says Out of season")
 
 	# A picked wild banana or prickly pear drops its fruit: both are built per season (flora.json "seasonal"), and the stripped model has fewer
