@@ -2399,7 +2399,10 @@ func _test_tanner() -> void:
 	var npc: Dictionary = {"pos": town._goods_spot(t["yard"], 0)}
 	var walks: Array = []
 
-	for i in 40:
+	var game_x: float = 3600.0 / float(town.cfg["npc_exertion"]["real_s_a_game_h"])
+	check(is_equal_approx(float(town.cfg["tanner"]["time_x"]), game_x) and is_equal_approx(float(town.cfg["butcher"]["time_x"]), game_x), "the tanner and the butcher work a recipe in a player's craft time (craft_s real s = x%.0f game s)" % game_x)
+
+	for i in 80:   # a player's craft times (tanner.time_x 24): a leather batch of 4 is 2880 game s
 		clock += 2000.0
 		var p: Dictionary = town._tanner_plan(t, rec, npc)
 
