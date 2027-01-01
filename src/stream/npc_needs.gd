@@ -83,6 +83,7 @@ static func observe(town, rec: Dictionary, out: Dictionary) -> void:
 	if seated or (bool(out.get("at_fire", false)) and not working):   # PR-C: at the fire with no bench yet (after the hall) counts too
 		Friends.seated(town, rec, dt_h, shared)   # N7: liking rises with the others seated at the same place
 		preload("res://src/stream/npc_player_friends.gd").company(town, rec, dt_h)   # PR-C E5: and with the players seated beside him
+		preload("res://src/stream/npc_dice.gd").ask(preload("res://src/stream/npc_dice.gd").rule_data(), town, rec)   # PR-D E3: once an evening, a game to a seated player near him
 
 	for k in ["food", "rest", "social", "purpose"]:
 		n[k] = clampf(float(n[k]), 0.0, 100.0)

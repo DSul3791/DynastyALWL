@@ -17,6 +17,7 @@ extends RefCounted
 # at that character's next talk (the player is not online at load). The take stays at the deal: a pack emptied mid-hand cannot dodge a bust.
 
 const PACE_MSEC := 250
+const NpcDice := preload("res://src/stream/npc_dice.gd")   # PR-D E3: the money rule for a game with a townsman (inn_games.json cards.npc_rule)
 
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()   # cards and dice; the player's through luck, the townsman's luck-exempt
 var _cfg: Dictionary = {}
@@ -86,7 +87,12 @@ func active(peer: int, npc_id: String) -> bool:
 	return str(_games.get(peer, {}).get("npc", "")) == npc_id
 
 
-# True while this town staff member holds a seat at an inn this evening (TownEvening).
+# PR-D E3: the money rule ({} with no rule: off).
+func rule() -> Dictionary:
+	return cfg().get("npc_rule", {})
+
+
+# True while this town staff member holds a seat at an inn this evening (TownEvening), or, with the E3 rule on, sits out at the town fire.
 func seated(dlg, npc_id: String) -> bool:
 	if dlg.town == null:
 		return false
@@ -95,7 +101,7 @@ func seated(dlg, npc_id: String) -> bool:
 		if (held as Dictionary).values().has(npc_id):
 			return true
 
-	return false
+	return NpcDice.on(rule()) and NpcDice.at_fire(dlg.town, dlg.get("npcs"), npc_id)
 
 
 func purse(dlg, npc_id: String) -> int:
@@ -113,7 +119,7 @@ func open(dlg, peer: int, key: String, npc_id: String) -> void:
 	_settle(dlg, peer)
 
 	if not seated(dlg, npc_id):
-		_end(dlg, peer, npc_id, str(cfg().get("line_not_seated", "I am not at the table now. Find me at the inn in the evening.")))
+		_end(dlg, peer, npc_id, str(cfg().get("line_not_seated", "I am not at the table now. Find me at the inn or the town fire in the evening.")))
 		return
 
 	_games[peer] = {"npc": npc_id, "key": key, "phase": "pick", "at": SimTime.msec()}
@@ -131,7 +137,7 @@ func pick(dlg, peer: int, npc_id: String, choice: int) -> void:
 		"cards", "dice", "arm":
 			g["game"] = str(act[0])
 			g["phase"] = "stake"
-			var stakes: Array = cfg().get("stakes", [1, 5, 10])
+			var stakes: Array = [NpcDice.stake(rule(), purse(dlg, npc_id))] if NpcDice.on(rule()) else cfg().get("stakes", [1, 5, 10])   # E3: his one stake
 			var a: Array = []
 			var c: Array = []
 
@@ -177,12 +183,22 @@ func _deal(dlg, peer: int, npc_id: String, stake: int) -> void:
 		_end(dlg, peer, npc_id, str(cfg().get("line_arm_tired", "My arm is done for tonight, friend.")))
 		return
 
+	var no: String = NpcDice.why_not(rule(), dlg.town, dlg.npcs, items, peer, npc_id, stake)   # E3: his sociability, the player's seat, one game, his winter coin
+
+	if no != "":
+		_games.erase(peer)
+		_end(dlg, peer, npc_id, no)
+		return
+
 	if not items.take_coins(peer, stake):
 		_games.erase(peer)
 		_end(dlg, peer, npc_id, "Come back with %d copper, friend." % stake)
 		return
 
 	_pay_npc(dlg, npc_id, -stake)
+
+	if NpcDice.on(rule()):
+		NpcDice.note_game(dlg.town, npc_id, str(items.key_of(peer)))
 	g["stake"] = stake
 
 	if str(g.get("game", "")) == "arm":   # slice 4: strength plus a pull; the bout ends at once, nothing is left open
@@ -372,6 +388,11 @@ func _page_end(dlg, peer: int, _npc_id: String, text: String) -> void:
 	g["phase"] = "done"
 	var stake: int = int(g.get("stake", 1))
 	var cards: bool = str(g.get("game", "")) == "cards"
+
+	if NpcDice.on(rule()):   # E3: one game a night with him, so no "Again"
+		_page(dlg, peer, text, [["bye", 0]], ["Good night."])
+		return
+
 	_page(dlg, peer, text, [["again", stake], ["dice" if cards else "cards", 0], ["bye", 0]], ["Again, %d copper." % stake, "Dice instead." if cards else "Twenty-one instead.", "Good night."])
 
 

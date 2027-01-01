@@ -121,6 +121,7 @@ func choice_of(dlg: FakeDlg, text: String) -> int:
 
 func _init() -> void:
 	var cards = InnCardsScript.new()
+	cards.cfg()["npc_rule"] = {"on": false}   # the old rule in this test (any stake his purse covers); the PR-D E3 rule: test_npc_dice.gd
 	var dlg: FakeDlg = FakeDlg.new()
 	cards.rng.seed = 2312
 	dlg.town.staff["tomas"] = {"purse": 30}
@@ -369,6 +370,7 @@ func _init() -> void:
 	var state: Dictionary = cards.save_state()
 	check(state["open"] == [["p_a", "tomas", 5]] and dlg.items.copper == 45 and int(dlg.town.staff["tomas"]["purse"]) == 45, "an open hand is in the save with its stake")
 	var after = InnCardsScript.new()   # the server after a crash: the pack and the purse as saved, stakes out
+	after.cfg()["npc_rule"] = {"on": false}
 	dlg.items.saved_set = JSON.parse_string(JSON.stringify(state))   # through JSON, as the file is read
 	dlg.items.set_extras = {}
 	after.in_save_set(dlg.items)

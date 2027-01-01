@@ -12,6 +12,7 @@ extends RefCounted
 
 const LABEL := "Dice table"
 const PACE_MSEC := 250
+const NpcDice := preload("res://src/stream/npc_dice.gd")   # PR-D E3: a townsman joins only for his one stake, once a player an evening
 
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()   # the dice; every throw goes through the thrower's luck (items.roll_amount)
 var _cfg: Dictionary = {}
@@ -105,7 +106,7 @@ func _show(dlg, peer: int, id: int) -> void:
 		text = "You offer a game for %d copper. Stay at the table: a player can join for %d s." % [int(offer["stake"]), int(cfg().get("offer_s", 60))]
 		acts.append(["take_back", 0])
 		choices.append("Take back my offer")
-		var npc_id: String = _townsman(dlg, id, int(offer["stake"]))
+		var npc_id: String = _townsman(dlg, id, int(offer["stake"]), int(offer.get("peer", -1)))
 
 		if npc_id != "":
 			acts.append(["townsman", int(offer["stake"]), npc_id])
@@ -206,7 +207,7 @@ func _note_win(dlg, peer: int, copper: int) -> void:
 
 
 # The nearest townsman seated at the inn this evening within npc_m of table `id`, with `stake` in his purse; "" = none.
-func _townsman(dlg, id: int, stake: int) -> String:
+func _townsman(dlg, id: int, stake: int, peer: int = -1) -> String:   # peer: the offer's player (E3 one game each)
 	if dlg.get("town") == null or dlg.town == null or dlg.get("inn_cards") == null:
 		return ""
 
@@ -220,7 +221,7 @@ func _townsman(dlg, id: int, stake: int) -> String:
 
 	for held in dlg.town.evening_seats.values():
 		for npc_id in (held as Dictionary).values():
-			var d: float = _townsman_m(dlg, spot, stake, str(npc_id))
+			var d: float = _townsman_m(dlg, spot, stake, str(npc_id), peer)
 
 			if d <= best_d:
 				best_d = d
@@ -230,11 +231,14 @@ func _townsman(dlg, id: int, stake: int) -> String:
 
 
 # How far townsman npc_id is from the table at `spot`, or INF when he cannot cover `stake`.
-func _townsman_m(dlg, spot: Vector3, stake: int, npc_id: String) -> float:
+func _townsman_m(dlg, spot: Vector3, stake: int, npc_id: String, peer: int = -1) -> float:
 	var npc: Dictionary = dlg.npcs.npcs.get(npc_id, {})
 
 	if npc.is_empty() or int(dlg.inn_cards.purse(dlg, npc_id)) < stake:
 		return INF
+
+	if dlg.inn_cards.has_method("rule") and NpcDice.why_not(dlg.inn_cards.rule(), dlg.town, dlg.npcs, dlg.items, peer, npc_id, stake, false) != "":
+		return INF   # PR-D E3: his one stake, sociability, winter coin, one game with this player tonight
 
 	return Vector2(npc["pos"].x - spot.x, npc["pos"].z - spot.z).length()
 
@@ -254,12 +258,19 @@ func _townsman_join(dlg, peer: int, id: int, stake: int, npc_id: String) -> void
 		_show(dlg, peer, id)   # he left or cannot cover it now: the page again (the offer stays open)
 		return
 
+	if dlg.inn_cards.has_method("rule") and NpcDice.why_not(dlg.inn_cards.rule(), dlg.town, dlg.npcs, items, peer, npc_id, stake, false) != "":
+		_show(dlg, peer, id)   # PR-D E3: he already played this player tonight: the page again (the offer stays open)
+		return
+
 	if not items.take_coins(peer, stake):
 		_end(dlg, peer, id, "Come back with %d copper for the stake." % stake)
 		return
 
 	_offers.erase(id)
 	dlg.inn_cards._pay_npc(dlg, npc_id, -stake)
+
+	if dlg.inn_cards.has_method("rule") and NpcDice.on(dlg.inn_cards.rule()):
+		NpcDice.note_game(dlg.town, npc_id, str(items.key_of(peer)))
 	var name: String = str(dlg.npcs.npcs[npc_id]["name"])
 	var mine: int = int(items.roll_amount(peer, rng, 1, 6)) + int(items.roll_amount(peer, rng, 1, 6))
 	var his: int = rng.randi_range(1, 6) + rng.randi_range(1, 6)   # luck-exempt: a townsman's own throw
