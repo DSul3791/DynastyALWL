@@ -75,7 +75,7 @@ func _init() -> void:
 	var host = _host(items, fake)
 	var inv = items.inventory_of(1)
 	var flower: int = items.table.number_of("yarrow")
-	var seed: int = items.table.number_of("yarrow_seed")
+	var seed_id: int = items.table.number_of("yarrow_seed")
 	var home := Vector2i(0, 0)
 	var ones: bool = true
 
@@ -85,7 +85,7 @@ func _init() -> void:
 		ones = host._pick_flora(1, home, id) and inv.count_of(flower) - before == 1 and ones
 
 	check(ones, "each of %d drift yarrow picks gives 1 flower" % SPOTS)
-	check(inv.count_of(seed) == 0, "no drift pick gives a seed (%d)" % inv.count_of(seed))
+	check(inv.count_of(seed_id) == 0, "no drift pick gives a seed (%d)" % inv.count_of(seed_id))
 	check(host.net.stripped.size() == SPOTS and drift_ids.all(func(id): return host.net.stripped.has(id)), "every picked drift plant is sent bare to the clients")
 	check(FloraView.hidden_when_picked(PlacerScript.KIND_PLANT, "yarrow", {}), "a client hides a picked yarrow (it vanishes)")
 	items._last_gather.clear()
@@ -102,7 +102,7 @@ func _init() -> void:
 		patch_gave += inv.count_of(flower) - before
 
 	check(patch_each, "each patch yarrow pick gives its full count (%d flowers from %d picks)" % [patch_gave, SPOTS])
-	check(inv.count_of(seed) > 0, "patch picks give seed at the seed chance (%d seeds): only drift plants give none" % inv.count_of(seed))
+	check(inv.count_of(seed_id) > 0, "patch picks give seed at the seed chance (%d seeds): only drift plants give none" % inv.count_of(seed_id))
 
 	# Save and load: the drift plants picked stay picked.
 	items._dirty = true
