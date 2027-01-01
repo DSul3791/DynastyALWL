@@ -9496,7 +9496,7 @@ func open_station_name() -> String:
 		number = table.number_of(str(_structure_by_state(int(row.get("state", -1))).get("item", "")))
 
 	if number <= 0 and int(row.get("state", -1)) in StructureLook.CAMPFIRE_STATES:
-		number = table.number_of("campfire_kit")   # a campfire row (lit, out, coals) has no structure row of its own: "Campfire"
+		number = table.number_of("fireplace" if bool(row.get("hearth", false)) else "campfire_kit")   # a fire row has no structure row: "Campfire", or "Fireplace" for a Fireplace's hearth fire
 
 	return table.name_of(number) if number > 0 else ""
 

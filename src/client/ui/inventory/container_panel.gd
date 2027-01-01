@@ -513,7 +513,9 @@ func smelter_parts() -> String:
 # The name on the Craft plate while the container shows: the fire's name ("CAMPFIRE"), the container's name, or "CHEST".
 func title() -> String:
 	if is_fire():
-		return "CAMPFIRE"   # QA #204 ("campfire and hearth look alot alike"): every CAMPFIRE_STATES row is a campfire; a clay hearth or fireplace has its own row and name
+		if bool(view._world.get(view.chest_id, {}).get("hearth", false)):
+			return "FIREPLACE"   # a Fireplace's hearth fire is a campfire row with "hearth" (Dave 1 Jan 2027: the fireplace works as a campfire)
+		return "CAMPFIRE"   # QA #204 ("campfire and hearth look alot alike"): every other CAMPFIRE_STATES row is a campfire; a clay hearth has its own row and name
 
 	var container_name: String = view.table.name_of(container_number())
 	var label: String = str(view._world.get(view.chest_id, {}).get("label", "")) if view.chest_id >= 0 else ""

@@ -43,6 +43,9 @@ func _init() -> void:
 	view._station_screen = 4
 	check(view.open_station_name() == view.table.name_of(view.table.number_of("campfire_kit")), "a campfire names itself (%s)" % view.open_station_name())
 	check(view.open_station_name() != view.table.name_of(view.table.number_of("clay_hearth")), "campfire and clay hearth read differently")
+	view._world[6] = {"node": null, "number": 0, "count": 1, "pos": Vector3(120.0, 0.0, 0.0), "state": 1, "light": null, "hearth": true}   # a Fireplace's hearth fire
+	view._station_screen = 6
+	check(view.open_station_name() == view.table.name_of(view.table.number_of("fireplace")), "a Fireplace's hearth fire names the Fireplace (%s)" % view.open_station_name())
 	view._station_screen = 5
 	check(view.open_station_name() == "Tools", "a chest's own label wins")
 	view._station_screen = 99
