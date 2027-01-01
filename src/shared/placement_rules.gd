@@ -3258,6 +3258,9 @@ static func keeps_off(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: 
 	if not fire and other.is_empty():
 		return ""
 
+	if fire and bool(row.get("hearth", false)):
+		return ""   # a Fireplace's own hearth fire (Dave 1 Jan 2027) keeps nothing off: its Fireplace is the piece in the way
+
 	if bool(other.get("walkover", false)) or (fire and str(def.get("attach_to", "")) == "fire") or bed_in_shelter(cfg, def, row, spot):
 		return ""
 

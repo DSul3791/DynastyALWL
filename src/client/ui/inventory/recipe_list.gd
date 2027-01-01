@@ -1023,6 +1023,9 @@ func _stats_of(entry: Dictionary, variant: int = 0) -> Array:
 	if float(entry.get("warmth", 0.0)) > 0.0:
 		stats.append(["Warmth", "%d %%" % int(round(float(entry["warmth"]) * 100.0))])
 
+	if float(entry.get("rain_shed", 0.0)) > 0.0:   # QA #196: how much rain the piece keeps off (src/shared/rain_gear_text.gd)
+		stats.append(["Sheds rain", "%d %%" % preload("res://src/shared/rain_gear_text.gd").shed_percent(entry)])
+
 	if int(entry.get("capacity_ml", 0)) > 0:
 		stats.append(["Holds", view._litres(int(entry["capacity_ml"]))])
 
@@ -1075,7 +1078,7 @@ func _hint_button(text: String) -> Button:
 	return button
 
 
-# What a recipe still needs, for its dim row: "needs twine 2 / 5" (the first short ingredient, and how many more are short).
+# What a recipe still needs, for its dim row: "needs 5 twine (have 2)" (the first short ingredient, and how many more are short).
 # A kept tool is named first (QA #68, 7 Dec 2026): a missing part can be made for you, a missing tool cannot, so the Wooden hoe with no Stone
 # said "twine 0 / 1" and read as if the Twine would not be made first.
 func missing_text(r: Dictionary) -> String:
@@ -1087,7 +1090,7 @@ func missing_text(r: Dictionary) -> String:
 		var have: int = view.stock_fill(int(need[0]))
 
 		if have < int(need[1]) and view.table.cost_sentence(int(need[0])) != hand_tool:   # a tool named as wanted in hand is said once
-			short.append("%s %d / %d" % [view.table.cost_sentence(int(need[0])), have, int(need[1])])
+			short.append("%d %s (have %d)" % [int(need[1]), view.table.cost_sentence(int(need[0])), have])   # need first, then have: "15 / 2" read as a cost of 15 (Dave 1 Jan 2027)
 
 	if hand_tool != "":
 		short.push_front("%s in your pack" % hand_tool)   # first, so the card says it even when a log is short too (a broken one does not count)
@@ -1098,8 +1101,8 @@ func missing_text(r: Dictionary) -> String:
 	return "needs " + str(short[0]) + (" and %d more" % (short.size() - 1) if short.size() > 1 else "")
 
 
-# One requirement (redesign 4.3): an 80 px well with the item, greyed while short; its name under it, then have / need in cream,
-# red while short; "kept" for a tool the recipe keeps; the chest mark when some of it comes from your chests in reach.
+# One requirement (redesign 4.3): an 80 px well with the item, greyed while short; its name under it, then "need N" and "have N"
+# (red while short); "kept" for a tool the recipe keeps; the chest mark when some of it comes from your chests in reach.
 func _need_well(number: int, need: int, have: int, kept: bool) -> Control:
 	var box: VBoxContainer = VBoxContainer.new()
 	box.add_theme_constant_override("separation", 2)
@@ -1122,7 +1125,11 @@ func _need_well(number: int, need: int, have: int, kept: bool) -> Control:
 	item_name.clip_text = true
 	item_name.custom_minimum_size = Vector2(NEED_PX, 0.0)
 	box.add_child(item_name)
-	var count: Label = _text("%d / %d%s" % [have, need, " kept" if kept else ""], 18, ArtKit.CREAM if have >= need else ArtKit.BAD, "garamond_semibold")
+	# Need, then have, each on its own line: "15 / 2" read as a cost of 15 stones (Dave 1 Jan 2027).
+	var count: Label = _text("need %d%s" % [need, " kept" if kept else ""], 18, ArtKit.CREAM, "garamond_semibold")
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(count)
+	var held: Label = _text("have %d" % have, 18, ArtKit.CREAM if have >= need else ArtKit.BAD, "garamond_semibold")
+	held.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(held)
 	return box

@@ -3,8 +3,8 @@ extends RefCounted
 # keep the fireplace lit through the winter"; plan /mnt/project-files/design/WINTER_SAVINGS_PLAN.md v1.1 3.3, slice W2; coordinator
 # approved the picks 30 Dec 22:00Z: households split their own logs).
 # - Each built house keeps a woodpile (t.homes[w].wood, firewood). Its need: the winter days counted (TownWinterSave.days) x
-#   (home_wood.burn_a_day + home_wood.cook_a_day). The Fireplace (structures.json fireplace: fuel firewood, fuel_s 7200 = 2 game days a
-#   firewood, topped up to twice that) burns burn_a_day 0.5 a winter day.
+#   (home_wood.burn_a_day + home_wood.cook_a_day). The Fireplace burns as a campfire (Dave 1 Jan 2027: a firewood burns cooking.json fuel
+#   firewood, 8 game hours, no longer 2 game days), so the one firewood put in each winter evening is all burned by the next: burn_a_day 1.
 # - The log trip: on his day off, in home_wood.trip_hours, outside winter while the woodpile is under the need (in winter only when it is
 #   empty), one adult with a saw and an axe walks to a hardwood log pile in the yard (yard.hard: softwood stays for the builds), buys
 #   one log there at R (TownTrades.town_price, purse then account as TownHomeFood), carries it home, saws it into 6 wooden blocks
@@ -15,7 +15,7 @@ extends RefCounted
 #   hand_saw.gd; review 94d65ab4: _check_tools gives no saw to anyone but the sawyer).
 # - A walk that takes over home_wood.walk_h game hours ends the trip (a pile or stall he cannot reach); a bought log is still cut.
 # - The winter fire: on a winter evening (shift end to fire_until_h), one adult goes home and puts one firewood into the Fireplace as a
-#   player's E (server_items crew_light_fuel; refused while it burns well, so no wood is wasted), once a day. No firewood and the fire
+#   player's E (server_items crew_light_fuel: into the hearth fire's store, and lit), once a day. No firewood and the fire
 #   out: the house is cold that night (logged once; the notice counts cold houses).
 # - Home cooking takes its batch firewood from the woodpile first (TownHomeFood._roast).
 # - Logs kept: while the houses still want logs (keep_logs), Tom's daily log sale leaves the hardwood piles alone (sale_order; hook by patch).
@@ -44,7 +44,7 @@ static func wood(t: Dictionary, w: String) -> int:
 
 
 static func need(town, t: Dictionary) -> int:
-	return ceili(float(TownWinterSave.days(town, t)) * (float(_c(town).get("burn_a_day", 0.5)) + float(_c(town).get("cook_a_day", 0.5))))
+	return ceili(float(TownWinterSave.days(town, t)) * (float(_c(town).get("burn_a_day", 1.0)) + float(_c(town).get("cook_a_day", 0.5))))
 
 
 static func add(town, t: Dictionary, w: String, n: int) -> void:

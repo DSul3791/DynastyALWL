@@ -103,7 +103,7 @@ func _init() -> void:
 	queue(items, 2, 1)
 	var rows: Array = entries(items)
 	check(rows.size() == 2 and int(rows[0][0]) == 1 and int(rows[0][1]) == 2 and int(rows[1][0]) == 2, "6 fiber, no twine: the queue is twine x2 then the stone axe (%s)" % str(rows.map(func(e): return [e[0], e[1]])))
-	check(count(items, "plant_fibre") == 0 and count(items, "stone") == 4 and count(items, "stick") == 4, "the fiber, stone and stick are taken when it is queued")
+	check(count(items, "plant_fibre") == 0 and count(items, "stone") == 3 and count(items, "stick") == 4, "the fiber, stone and stick are taken when it is queued")
 	run(items, 40.0)
 	check(count(items, "stone_axe") == 1 and count(items, "twine") == 0 and count(items, "plant_fibre") == 0 and entries(items).is_empty(), "the axe is made and no twine is left over (%s)" % str(pack_totals(items)))
 
@@ -261,7 +261,7 @@ func _init() -> void:
 	var full_thought: Array = []
 	items.send_notice = func(_p, text): full_said.append(str(text))
 	items.send_thought = func(_p, _i, text, _k): full_thought.append(str(text))
-	give(items, "stone", 1)
+	give(items, "stone", 2)   # a stone axe's 2 stones (recipes.json, Dave 1 Jan 2027), so the refusal is the full queue, not a missing stone
 	give(items, "stick", 1)
 	give(items, "plant_fibre", 6)
 
@@ -288,7 +288,7 @@ func _init() -> void:
 	again.report_position(1, Vector3(100.0, 10.0, 100.0))
 	var shape_after: Array = entries(again).map(func(e): return [e[0], e[1], e[2], e[3], e[4]])
 	check(shape_after == shape, "the queue is the same after save and load (%s / %s)" % [str(shape), str(shape_after)])
-	check(count(again, "plant_fibre") == 0 and count(again, "stone") == 4, "the taken ingredients are still taken after the load")
+	check(count(again, "plant_fibre") == 0 and count(again, "stone") == 3, "the taken ingredients are still taken after the load")
 	run(again, 30.0)
 	check(count(again, "stone_axe") == 1 and entries(again).is_empty(), "the reloaded queue finishes: the axe is made")
 

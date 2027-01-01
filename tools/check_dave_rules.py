@@ -129,6 +129,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-FARM-GARDEN-LEVEL": ["test_farming"],
     "R-FARM-WILD-CARROT": ["test_garden_loop", "test_flora_density", "test_every_plant"],
     "R-FARM-SEED-CHANCE": ["test_garden_loop"],
+    "R-FARM-PICK-GONE": ["test_grass_pick", "test_flora_density"],
     "R-JOIN-PASSWORD-ONCE": ["test_server_auth"],
     "R-JOIN-PLAYER-PASSWORDS": ["test_server_auth"],
     "R-SOUND-MENU-MUSIC": ["test_title_music"],
