@@ -1426,7 +1426,7 @@ func _probe_structure_for(id: int) -> Dictionary:
 
 	# A light (a torch stuck in the ground or on a wall, a wall torch, a chandelier): E lights it with its fuel from the pack (a stick for a torch), hold E takes it down.
 	if str(station_def.get("use", "")) == "light":
-		var burning: bool = _world[id].get("light") != null
+		var burning: bool = _world[id].get("light") != null or bool(_world[id].get("fix_lit", false))
 		var what: String = "the torch" if bool(station_def.get("hand_placed", false)) else "it"
 		var tap: Callable = func():
 			if burning:
@@ -4271,6 +4271,8 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				smelter_lit_changed = smelter_lit_changed or (row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("done") and bool(row[5]["done"]) != bool(_world[id].get("mine_done", false)))
 				# A Log raft's sail raised, lowered or furled is drawn again (raft_look.gd draws the sail by its step).
 				smelter_lit_changed = smelter_lit_changed or (row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("raft") and str(row[5]["raft"]) != str(_world[id].get("raft", "")))
+				# A light (fireplace, wall torch, chandelier) lit or put out is drawn again: its flames, light and chimney smoke are added only as it is built (Dave 1 Jan 2027: "it says it burns but there is no fire in it").
+				smelter_lit_changed = smelter_lit_changed or (str(_structure_by_state(state).get("use", "")) == "light" and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and bool(row[5].get("lit", false)) != bool(_world[id].get("fix_lit", false)))
 				_note_platter(id, row, state)
 				_note_store(id, row)
 				_note_saw(id, row)
@@ -4353,6 +4355,9 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			_world[id] = {"node": node, "number": row[1], "count": 1, "pos": row[3], "state": state, "light": fixture_light, "roof": roof_key, "yaw": rad_to_deg(yaw), "on": row.size() > 5 and bool((row[5] as Dictionary).get("on", false)), "label": str((row[5] as Dictionary).get("label", "")) if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else ""}
 			_close_note(id)
 			_note_first_shown(int(row[1]), state)
+
+			if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and bool((row[5] as Dictionary).get("lit", false)):
+				_world[id]["fix_lit"] = true   # drawn lit: a later row that puts it out draws it again (above)
 
 			if site_extra == null and StructureLook.look_of(state) == "fireplace":
 				_fireplaces[id] = true
