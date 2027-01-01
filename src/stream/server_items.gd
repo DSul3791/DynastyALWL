@@ -1100,7 +1100,8 @@ func peer_left(peer: int) -> void:
 	# gets a new peer id, so these never carried a rule across one; the rules that must (animal calls a minute, the idle grace of fitness)
 	# are kept by character (key_of), and the raid gap by character in server_raiders.
 	for per_connection in [_last_fall, _last_queue_act, _last_strike, _training_sent, _work_level, _swath_ms, _last_shot, _shoulder_sent, _rake_at,
-			_dull_said, _symptoms_seen, _voice_last, _snow_packed, _pipe_lay_msec, _night_last_pos, _hint_origin, _autoload_pressed]:
+			_dull_said, _symptoms_seen, _voice_last, _snow_packed, _pipe_lay_msec, _night_last_pos, _hint_origin, _autoload_pressed, _plan_batch,
+			_limp_sent, _sick_sent, _warmth_sent, _death_cause, _inn_told]:
 		(per_connection as Dictionary).erase(peer)
 
 	_mines.forget(peer)
@@ -42194,7 +42195,8 @@ var _train_rest: Dictionary = {}     # character key -> seconds continuously at 
 # Only effort below rest_effort held for rest_grace_s loses fitness, one point per decay_s_per_point. Effort between the two lines is neutral, and so is sleep.
 func _train_fitness(peer: int, effort: float, spent: float) -> void:
 	var cfg: Dictionary = _fitness_cfg.get("train", {})
-	var row: Dictionary = _characters.get(_peer_key.get(peer, ""), {})
+	var key: String = key_of(peer)
+	var row: Dictionary = _characters.get(key, {})
 
 	if cfg.is_empty() or row.is_empty():
 		return
@@ -42222,12 +42224,12 @@ func _train_fitness(peer: int, effort: float, spent: float) -> void:
 		var pending: float = float(row.get("xp_today", 0.0)) + xp_per_tick * spent / maxf(float(cfg.get("tick_s", 10.0)), 1.0)
 		row["xp_today"] = minf(pending, float(cfg.get("max_gain", 10)) * float(cfg.get("xp_per_point", 1000.0)))
 		_dirty = true
-		_train_rest[str(_peer_key.get(peer, ""))] = 0.0
+		_train_rest[key] = 0.0
 	elif _asleep.has(peer):
-		_train_rest[str(_peer_key.get(peer, ""))] = 0.0   # sleep is recovery, not idleness: a night in bed (about 20 real minutes) neither earns nor costs, and the grace starts again on waking
+		_train_rest[key] = 0.0   # sleep is recovery, not idleness: a night in bed (about 20 real minutes) neither earns nor costs, and the grace starts again on waking
 	elif effort <= float(cfg.get("rest_effort", 0.02)):
-		var rested: float = float(_train_rest.get(str(_peer_key.get(peer, "")), 0.0)) + spent
-		_train_rest[str(_peer_key.get(peer, ""))] = rested
+		var rested: float = float(_train_rest.get(key, 0.0)) + spent
+		_train_rest[key] = rested
 
 		if rested > float(cfg.get("rest_grace_s", 600.0)):
 			var step: float = spent / maxf(float(cfg.get("decay_s_per_point", 43200.0)), 1.0)
@@ -42236,7 +42238,7 @@ func _train_fitness(peer: int, effort: float, spent: float) -> void:
 			row["train"] = rested_train   # saved with the next write; only a whole point lost marks the save dirty (below), not every idle tick
 			train = rested_train
 	else:
-		_train_rest[str(_peer_key.get(peer, ""))] = 0.0   # a dawdle between the lines neither earns nor costs
+		_train_rest[key] = 0.0   # a dawdle between the lines neither earns nor costs
 
 	if train != float(row.get("train", 0.0)):
 		row["train"] = train
