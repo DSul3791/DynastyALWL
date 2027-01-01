@@ -2656,7 +2656,7 @@ func _felled_bark(species: String, radius: float, span: float) -> Material:
 	return mat
 
 
-# A stump (state 4): a short bark drum with a pale cut face and a darker ring on top and root swell round its foot. A felled tree's logs are ordinary loose
+# A stump (state 4): a short bark drum with the logs' plain cut face on top and root swell round its foot. A felled tree's logs are ordinary loose
 # items (_swing_down brings them down). A stump the server still marks "fresh" belongs to a tree that is falling now: its crown's grass lies flat once the
 # tree is down (FALL_S).
 func _make_felled(extra: Dictionary) -> Node3D:
@@ -8216,7 +8216,7 @@ static func log_side(r0: float, r1: float, length: float) -> Array:
 
 # The two cut faces of a log lying along x, from the side's own vertices: every vertex at x = +-half is an end ring point; each end is a fan from
 # its centre through those points in order round the axis, so a cap's edge IS the side's edge. Normals +-x; UV maps the end's radius to 0.5
-# (cut_end_texture puts the bark rim at the edge). Drawn both sides (no winding to get wrong).
+# (the texture puts the bark rim at the edge). Each end is wound clockwise seen from outside, so it is lit from its own side.
 static func log_caps(side_verts: PackedVector3Array, half: float) -> Array:
 	var out_v: PackedVector3Array = PackedVector3Array()
 	var out_n: PackedVector3Array = PackedVector3Array()
@@ -8238,7 +8238,10 @@ static func log_caps(side_verts: PackedVector3Array, half: float) -> Array:
 		var centre: Vector3 = Vector3(end * half, 0.0, 0.0)
 
 		for k in range(ring.size()):
-			for v in [centre, ring[k][1], ring[(k + 1) % ring.size()][1]]:
+			var this_v: Vector3 = ring[k][1]
+			var next_v: Vector3 = ring[(k + 1) % ring.size()][1]
+
+			for v in ([centre, next_v, this_v] if end > 0.0 else [centre, this_v, next_v]):   # clockwise seen from outside at each end (Godot's front face)
 				out_v.append(v)
 				out_n.append(Vector3(end, 0.0, 0.0))
 				out_uv.append(Vector2(0.5 + 0.5 * v.y / maxf(r_end, 0.001), 0.5 + 0.5 * v.z / maxf(r_end, 0.001)))
@@ -8259,8 +8262,8 @@ static func cut_face(radius: float, sides: int) -> ArrayMesh:
 		var a0: float = TAU * float(k) / float(sides)
 		var a1: float = TAU * float(k + 1) / float(sides)
 		v.append(Vector3.ZERO)
+		v.append(Vector3(sin(a1) * radius, 0.0, cos(a1) * radius))   # clockwise seen from above (Godot's front face)
 		v.append(Vector3(sin(a0) * radius, 0.0, cos(a0) * radius))
-		v.append(Vector3(sin(a1) * radius, 0.0, cos(a1) * radius))
 
 	var n: PackedVector3Array = PackedVector3Array()
 	var uv: PackedVector2Array = PackedVector2Array()
@@ -8287,7 +8290,6 @@ static func cut_end_material() -> StandardMaterial3D:
 		_cut_end_material = StandardMaterial3D.new()
 		_cut_end_material.albedo_texture = load("res://assets/trees/log_end.png") as Texture2D
 		_cut_end_material.roughness = 0.95
-		_cut_end_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 	return _cut_end_material
 

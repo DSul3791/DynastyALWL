@@ -25,6 +25,18 @@ func _radius_at(verts: PackedVector3Array, at: float) -> float:
 	return r
 
 
+# True when every triangle is clockwise seen from the side its normal points to (Godot's front face), so it is lit from that side.
+func _wound_out(arrays: Array) -> bool:
+	var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+
+	for i in range(0, v.size(), 3):
+		if (v[i + 2] - v[i]).cross(v[i + 1] - v[i]).dot(n[i]) <= 0.0:
+			return false
+
+	return true
+
+
 # The set of rounded (y, z) points at x = at.
 func _ring_at(verts: PackedVector3Array, at: float) -> Dictionary:
 	var out: Dictionary = {}
@@ -42,7 +54,8 @@ func _init() -> void:
 		var r1: float = dims[1]
 		var half: float = float(dims[2]) * 0.5
 		var side: PackedVector3Array = InventoryView.log_side(r0, r1, float(dims[2]))[Mesh.ARRAY_VERTEX]
-		var caps: PackedVector3Array = InventoryView.log_caps(side, half)[Mesh.ARRAY_VERTEX]
+		var cap_arrays: Array = InventoryView.log_caps(side, half)
+		var caps: PackedVector3Array = cap_arrays[Mesh.ARRAY_VERTEX]
 		var tag: String = "r0 %.2f r1 %.2f" % [r0, r1]
 		_check(absf(_radius_at(side, half) - r0) < 0.001 and absf(_radius_at(side, -half) - r1) < 0.001, tag + ": the butt r0 is at +x, the top r1 at -x")
 		_check(absf(_radius_at(caps, half) - _radius_at(side, half)) < 0.0005 and absf(_radius_at(caps, -half) - _radius_at(side, -half)) < 0.0005, tag + ": each cap is as wide as the side at its end")
@@ -55,11 +68,22 @@ func _init() -> void:
 			ok_ring = ok_ring and side_ring.size() == InventoryView.LOG_SIDES and cap_ring.size() == side_ring.size() and side_ring.keys().all(func(k: Vector2i) -> bool: return cap_ring.has(k))
 
 		_check(ok_ring, tag + ": each cap's edge is the side's own end ring (%d points)" % InventoryView.LOG_SIDES)
+		_check(_wound_out(cap_arrays), tag + ": both caps face out (lit from their own side)")
 
+	# The drawn log itself (the pile, loose and felled logs share it): its caps match its side at both ends of its 3 m.
+	var view: Node = InventoryView.new()
+	var log_mesh: ArrayMesh = view.call("_log_mesh", "log")
+	view.free()
+	var drawn_side: PackedVector3Array = log_mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var drawn_caps: Array = log_mesh.surface_get_arrays(1)
+	var dv: PackedVector3Array = drawn_caps[Mesh.ARRAY_VERTEX]
+	_check(log_mesh.get_surface_count() == 2 and absf(_radius_at(dv, 1.5) - _radius_at(drawn_side, 1.5)) < 0.0005 and absf(_radius_at(dv, -1.5) - _radius_at(drawn_side, -1.5)) < 0.0005 and _radius_at(dv, 1.5) > _radius_at(dv, -1.5), "the drawn 3 m log: caps as wide as its side at both ends (butt %.3f, top %.3f)" % [_radius_at(dv, 1.5), _radius_at(dv, -1.5)])
+	_check(_wound_out(drawn_caps), "the drawn log's caps face out")
 	_check(InventoryView.LOG_SIDES >= 16, "log ends are round (%d sides)" % InventoryView.LOG_SIDES)
 	var face: ArrayMesh = InventoryView.cut_face(0.3, 64)
 	_check(face.get_surface_count() == 1 and absf(_radius_at_y(face) - 0.3) < 0.001, "a stump's cut face is as wide as its drum top")
-	_check(ResourceLoader.exists("res://assets/trees/log_end.png"), "the cut-wood face texture is in the project")
+	_check(_wound_out(face.surface_get_arrays(0)), "a stump's cut face faces up")
+	_check(InventoryView.cut_end_material().albedo_texture != null, "the cut-wood face texture loads")
 	print("test_log_ends: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	quit(1 if _failures > 0 else 0)
 
