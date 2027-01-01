@@ -520,7 +520,8 @@ static func works_of(t: Dictionary, job: Dictionary) -> String:
 
 # Whether a good reaching the town's store wakes this blocked build or smith order before the next day (GATE_3210 follow-up a; live 16460:
 # the town hall "waits for 1 metal_window" was woken by every log haul, 77 times, and held its crew). `item` "" wakes all, as before. An
-# order wakes for a good it waits on (a build's blocked_on, a smith's needs) or a member of that group (a substitute: log_oak for log).
+# build wakes for a good it waits on (blocked_on), a member of that group (a substitute: log_oak for log) or a log for lumber; a smith
+# wakes for any arrival (his ore, logs for charcoal).
 # An order with no list (an old save, or blocked for another reason) wakes as before. Every blocked_day ends with its day: the daily
 # check stays, so no order sleeps for ever.
 static func wakes(town, job: Dictionary, item: String) -> bool:
