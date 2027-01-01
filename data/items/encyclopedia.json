@@ -21440,7 +21440,7 @@
 				"Hold a hammer, right click and pick Wardrobe: 8 Hardwood board, 12 Bronze nails, 2 Bronze hinges."
 			],
 			"used_for": [
-				"Stores 16 stacks of things."
+				"Stores 16 stacks of clothes or gear."
 			],
 			"obtainable_now": true
 		},
@@ -21476,7 +21476,7 @@
 				"Hold a hammer, right click and pick Apothecary cabinet: 4 Hardwood board, 8 Bronze nails, 2 Bronze hinges."
 			],
 			"used_for": [
-				"Stores 16 stacks, only of some things, such as Herbal tea, Chamomile tea and Willow bark tea."
+				"Stores 16 stacks, only of some things, such as medicines, Herbal tea and Chamomile tea."
 			],
 			"obtainable_now": true
 		},
@@ -21488,7 +21488,7 @@
 				"Hold a hammer, right click and pick Bottle and jar rack: 4 Hardwood board, 8 Copper nails."
 			],
 			"used_for": [
-				"Stores 12 stacks of Plum jam or Preserved damsons."
+				"Stores 12 stacks of containers, Plum jam or Preserved damsons."
 			],
 			"obtainable_now": true
 		},
@@ -21500,7 +21500,7 @@
 				"Hold a hammer, right click and pick Tool cabinet: 6 Hardwood board, 12 Bronze nails, 2 Bronze hinges."
 			],
 			"used_for": [
-				"Stores 16 stacks, only of some things, such as Copper nails, Bronze nails and Iron nails."
+				"Stores 16 stacks, only of some things, such as tools, Copper nails and Bronze nails."
 			],
 			"obtainable_now": true
 		},

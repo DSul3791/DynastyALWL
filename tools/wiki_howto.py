@@ -180,6 +180,9 @@ def _a(word):
 	return ("an " if word[:1].lower() in "aeiou" else "a ") + word
 
 
+KIND_STORE_WORDS = {"clothing": "clothes", "gear": "gear", "medicine": "medicines", "container": "containers", "tool": "tools"}   # items.json kinds a store takes (structures.json takes_kinds)
+
+
 def _things(n, one, many):
 	return f"{n:g} {one if n == 1 else many}"
 
@@ -335,7 +338,8 @@ def data_uses(load, items):
 				what = " logs" if st.get("takes") == ["log"] else ""
 				lines.append(f"Carries up to {st['max_kg']:g} kg{what} in {st.get('slots', 0)} slots.")
 			elif int(st.get("slots", 0)) >= 2 and not st.get("station") and not st.get("fish_trap") and not st.get("sap_tap") and not st.get("water") and st.get("use") not in ("smelt", "tap"):   # one slot: a mount, a platter, a tap; a smelter's or a barrel's slots are its work
-				takes = [_nm(t) for t in st.get("takes", [])]
+				kinds = [KIND_STORE_WORDS.get(k, k) for k in st.get("takes_kinds", [])]   # store_rules.gd takes: items.json kinds, then ids or groups
+				takes = kinds + [_nm(t) for t in st.get("takes", [])]
 				lines.append(f"Stores {st['slots']} stacks of {_and(takes, 'or')}." if 0 < len(takes) <= 3 else (f"Stores {st['slots']} stacks, only of some things, such as {_and(takes[:3])}." if takes else f"Stores {st['slots']} stacks of things."))
 			if st.get("floor_grid") and not st.get("piece") and float(st.get("height_m", 0)) > 0:
 				lines.append(f"Built: stairs (or steps) that climb {st['height_m']:g} m.")
