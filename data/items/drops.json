@@ -87,7 +87,7 @@
 		"pear_summer": {"item": "pear_summer", "count": 40},
 		"pear_autumn": {"item": "pear_autumn", "count": 40},
 		"pear_winter": {"item": "pear_winter", "count": 40},
-		"sour_cherry": {"item": "sour_cherries", "count": 40},
+		"sour_cherry": {"item": "sour_cherries", "count": 700},
 		"plum": {"item": "plums", "count": 40},
 		"night_plum": {"item": "night_plums", "count": 30},
 		"damson": {"item": "damsons", "count": 40},

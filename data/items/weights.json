@@ -189,6 +189,9 @@
 		"berry_pie": 0.3,
 		"berry_tart": 0.2,
 		"plum_jam": 0.3,
+		"cherry_pie": 0.3,
+		"cherry_preserve": 0.3,
+		"sloe_jelly": 0.3,
 		"blueberry_jam": 0.3,
 		"blueberry_compote": 0.1,
 		"blueberry_pulp": 0.1,
@@ -204,7 +207,7 @@
 		"pear_summer": 0.18,
 		"pear_autumn": 0.2,
 		"pear_winter": 0.2,
-		"sour_cherries": 0.1,
+		"sour_cherries": 0.005,
 		"plums": 0.1,
 		"night_plums": 0.06,
 		"sour_night_plums": 0.06,
@@ -1320,7 +1323,10 @@
 		"clay_griddle": 2.0,
 		"campfire_roasting_spit": 1.0,
 		"iron_grill_grate": 3.0,
-		"apples": 0.15
+		"apples": 0.15,
+		"pears": 0.18,
+		"plums_or_damsons": 0.1,
+		"cherries_any": 0.008
 	},
 	"by_suffix": {
 		"berries": 0.005,
