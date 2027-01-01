@@ -71,6 +71,11 @@ class FakeItems:
 	var _dirty: bool = false
 	var _raw: Dictionary = {}
 	var _asleep: Dictionary = {}
+	var _voice_at: Dictionary = {}   # peer -> guide clock s of the last thought
+	var clock: float = 0.0
+
+	func _guide_now() -> float:
+		return clock
 
 	func _init() -> void:
 		inv = Inventory.new(table, 20)
@@ -282,5 +287,10 @@ func _test_town_hint() -> void:
 	PF.town_hint(town, town.staff["m1"])
 	check(town.items.thoughts.size() == 1, "once per character; 50 m away, before the hello, just after the hello or asleep: not said")
 	town.items._asleep = {}
+	town.items._voice_at = {5: 100.0}
+	town.items.clock = 105.0
+	PF.town_hint(town, town.staff["m1"])
+	check(town.items.thoughts.size() == 1, "awake, but a thought went out 5 s ago: not over it")
+	town.items.clock = 120.0
 	PF.town_hint(town, town.staff["m1"])
 	check(town.items.thoughts.size() == 2 and int(town.items.thoughts[1][0]) == 5, "the sleeper hears it once awake (%s)" % str(town.items.thoughts))

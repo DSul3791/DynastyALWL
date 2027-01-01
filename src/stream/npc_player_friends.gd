@@ -162,6 +162,9 @@ static func town_hint(town, rec: Dictionary) -> void:
 		if Time.get_unix_time_from_system() - float(st["hints_seen"]["inner_voice_hello"]) < float(c.get("hint_after_hello_s", 30.0)) or (items.get("_asleep") is Dictionary and (items._asleep as Dictionary).has(int(peer))):
 			continue
 
+		if items.get("_voice_at") is Dictionary and items.has_method("_guide_now") and float(items._guide_now()) - float((items._voice_at as Dictionary).get(int(peer), -1.0e9)) < float(c.get("hint_gap_s", 12.0)):
+			continue   # another thought (a "new features" line) went out just now: not over it
+
 		st["hints_seen"]["town_near"] = Time.get_unix_time_from_system()   # saved with the character: once ever
 		items._dirty = true
 		var paid: bool = false   # he buys stone or logs today, with coin for them (Tom's own "What does the town need?" rules)

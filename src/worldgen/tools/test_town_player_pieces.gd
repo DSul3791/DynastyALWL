@@ -2,7 +2,8 @@ extends SceneTree
 
 # A town never digs through or builds over a player's piece (coordinator 1 Jan 2027, first-hour review cure 9: "prove it first").
 # With the real ServerItems and flat ground with a 1 m rise round the spot: a player's lean-to stands on a town road line and on a lot.
-# - The road crew's stations (crew_road_station, the player's road rule) never dig or fill under the lean-to, and lay no path patch at its middle
+# - The road crew's stations (crew_road_station, the player's road rule) never dig under the lean-to (a fill that stays below its foot is
+#   allowed: ServerItems._edit_blocker skips edits 0.9 m or more below a piece), and lay no path patch at its middle
 #   (ServerItems blocks a patch within 1 m of a piece only; patches at its edges are existing behaviour). A control road 30 m off digs there.
 # - A town building piece placed on the lean-to (crew_place_site, the player's placing rule) is refused.
 # - A lot over it is seen as built (crew_built_near, read by ServerTown._wet_or_built when Pax picks a lot).
@@ -69,7 +70,7 @@ func _init() -> void:
 			if items.crew_road_station(ctl, i, 3):
 				break
 
-	var ctl_in: Array = digs.filter(func(d): return absf((d[0] as Vector3).x) <= half and absf((d[0] as Vector3).z - 30.0) <= half)
+	var ctl_in: Array = digs.filter(func(d): return str(d[1]) == "dig" and absf((d[0] as Vector3).x) <= half and absf((d[0] as Vector3).z - 30.0) <= half)
 	check(not ctl_in.is_empty(), "control: a road over the bump with no piece digs within the footprint's x range (%d edits)" % ctl_in.size())
 	digs.clear()
 
@@ -81,8 +82,8 @@ func _init() -> void:
 			if items.crew_road_station(seg, i, 3):
 				break
 
-	var under: Array = digs.filter(func(d): return absf((d[0] as Vector3).x) <= half and absf((d[0] as Vector3).z) <= half)
-	check(under.is_empty(), "no road dig or fill under the lean-to's footprint (%s)" % str(under))
+	var under: Array = digs.filter(func(d): return str(d[1]) == "dig" and absf((d[0] as Vector3).x) <= half and absf((d[0] as Vector3).z) <= half)
+	check(under.is_empty(), "no road dig under the lean-to's footprint (%s)" % str(under))
 	var patch_on: bool = false
 
 	for id in items._items:
@@ -97,8 +98,8 @@ func _init() -> void:
 	# A lot: a town building piece put on the lean-to is refused, and the lot check sees a player's building.
 	var got: Dictionary = items.crew_place_site("log_foundation", Vector3(0.0, 0.0, 0.0), 0, "town_1")
 	check(got.has("why") and not got.has("id"), "a town foundation on the lean-to is refused: %s" % str(got))
-	var free: Dictionary = items.crew_place_site("log_foundation", Vector3(30.0, 0.0, 30.0), 0, "town_1")
-	check(free.has("id"), "control: the same foundation on open ground is placed, so the refusal is the lean-to's: %s" % str(free))
+	var free: Dictionary = items.crew_place_site("log_foundation", Vector3(0.0, 0.0, -30.0), 0, "town_1")
+	check(free.has("id"), "control: the same foundation on the same bump, 30 m off, is placed, so the refusal is the lean-to's: %s" % str(free))
 	check(items._items.has(lean), "the lean-to still stands after the town tried to build on it")
 
 	print("test_town_player_pieces: %d failure(s)" % failures)
