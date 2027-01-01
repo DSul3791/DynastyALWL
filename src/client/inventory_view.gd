@@ -5386,8 +5386,9 @@ uniform vec3 moss_color").replace("\tALBEDO = mix(stone * (0.85 + 0.3 * mottle),
 	var field: bool = int(extra.get("field", 0)) == 1 and not ore_rock   # a rock of the rocky ground (PR #1988): broken grey rock, as tall as wide
 	var entry: Dictionary = {"node": null, "shape": null, "lump": null, "pos": row[3], "left": left, "total": maxi(int(extra.get("total", left)), 1), "radius": float(extra.get("radius", 0.5)),
 		"ore": str(extra.get("ore", "")),   # what its look shows (a copper rock is green): the robot play-tester picks the rock for the ore it needs
+		"grade": float(extra.get("grade", -1.0)),   # its share of ore (server rows; -1 none): the look label and the ore cover (boulder_label, OreRockLook.cover_of)
 		"mesh": OreRockLook.mesh_for(float(extra.get("yaw", 0.0)), ang) if ore_rock or field or OreRockLook.shape_of(ang) == 2 else _boulder_mesh,
-		"material": OreRockLook.material(str(extra.get("ore", ""))) if ore_rock else (_field_rock_material() if field and not OUTCROP_LOOK.has(str(extra.get("ore", ""))) else _boulder_material(str(extra.get("ore", "")), float(extra.get("grade", VEIN_GRADE_PLAIN)))),
+		"material": OreRockLook.material(str(extra.get("ore", "")), float(extra.get("grade", -1.0))) if ore_rock else (_field_rock_material() if field and not OUTCROP_LOOK.has(str(extra.get("ore", ""))) else _boulder_material(str(extra.get("ore", "")), float(extra.get("grade", VEIN_GRADE_PLAIN)))),
 		"tall": FIELD_TALL if field and OreRockLook.shape_of(ang) != 0 else 1.0,
 		"yaw": float(extra.get("yaw", 0.0)), "tilt": extra.get("tilt", []), "skirt": extra.get("skirt", []),
 		"variant": maxi(RockSkirt.variant_of(extra), 0),   # 4 skirt values: the foot band's boulder field
@@ -5505,7 +5506,7 @@ func _rock_body(id: int) -> void:
 
 	_rock_added_frame += 1 + ((_skirt_mesh(int(entry["variant"]))[1] as Array).size() if (entry["skirt"] as Array).size() >= 3 else 0)
 	var body: StaticBody3D = StaticBody3D.new()
-	body.set_meta("boulder", true)   # the look label names it (terrain_client _inspect_target: it showed the soil under it, TEST-013)
+	body.set_meta("boulder", id)   # the look label names it (terrain_client _inspect_target -> boulder_label; it showed the soil under it, TEST-013)
 	var shape: CollisionShape3D = CollisionShape3D.new()
 	shape.shape = ConvexPolygonShape3D.new()   # the drawn rock's own hull (_size_boulder)
 	body.add_child(shape)
@@ -6018,6 +6019,33 @@ func _skirt_hulls(variant: int, radius: float) -> Array:
 
 
 const VEIN_GRADE_PLAIN := 0.3   # the grade the OUTCROP_LOOK line widths are drawn at; a row without a grade looks as before
+
+
+# The look label of a boulder (Dave 31 Dec 2026: a rock that looked pure copper gave 1 copper ore in 35 blows): "Rock", or its ore and how rich
+# it is, in the same steps as its drawn ore cover (OreRockLook.cover_of), e.g. "Copper rock (poor)". Limestone, chalk and marble are their
+# own rock (a fixed share, boulders.json ore rock_piece_share), so they show no grade.
+const GRADE_WORDS := ["poor", "fair", "good", "rich"]   # one per OreRockLook.COVER_STEPS step
+const OWN_ROCKS := ["limestone", "chalk", "marble", "meteorite"]
+
+
+func boulder_label(id: int) -> String:
+	var entry: Dictionary = _boulders.get(id, {})
+	var ore: String = str(entry.get("ore", ""))
+
+	if ore == "":
+		return "Rock"
+
+	if OWN_ROCKS.has(ore):
+		return ore.capitalize()
+
+	var named: String = "%s rock" % ore.capitalize()
+	var grade: float = float(entry.get("grade", -1.0))
+
+	if grade < 0.0:
+		return named
+
+	var step: int = clampi(int(round(OreRockLook.cover_of(grade) * OreRockLook.COVER_STEPS)) - 1, 0, GRADE_WORDS.size() - 1)
+	return "%s (%s)" % [named, GRADE_WORDS[step]]
 
 
 # The boulder material for a row's "ore": the plain granite for "" (or an ore with no OUTCROP_LOOK), else that ore's own copy, made once per
