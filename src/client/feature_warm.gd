@@ -575,6 +575,18 @@ static var _pass_have: int = 0
 static var _pass_written: int = 0
 
 
+# The client leaves the world (to the menus, a rejoin, a retry): the passes stop, and the materials a pass held are let go. The next world's
+# record() starts them again.
+static func pass_reset() -> void:
+	_passes_on = false
+	_pass_next_msec = 0
+	_pass_stack = []
+	_pass_signed = {}
+	_pass_found = {}
+	_pass_write = PackedStringArray()
+	_pass_written = 0
+
+
 # Called every frame by the client; does nothing until record() ran, and between passes.
 static func record_step(root: Node) -> void:
 	if not _passes_on or root == null or not root.is_inside_tree():
@@ -629,10 +641,10 @@ static func record_step(root: Node) -> void:
 
 		return
 
-	var file: String = _pass_write[_pass_write.size() - 1]
+	var out_name: String = _pass_write[_pass_write.size() - 1]
 	_pass_write.remove_at(_pass_write.size() - 1)
 
-	if _pass_have + _pass_written < MAX_FILES and _save_pair(file, _pass_found[file]):
+	if _pass_have + _pass_written < MAX_FILES and _save_pair(out_name, _pass_found[out_name]):
 		_pass_written += 1
 
 	if _pass_write.is_empty():
@@ -641,9 +653,10 @@ static func record_step(root: Node) -> void:
 		FreezeWatchScript.printer.line("Terrain client: feature warm: a later pass recorded %d new materials, %d model files" % [_pass_written, models])
 
 
-# The model files drawn from this run go first in MODEL_LIST, then the older ones, at most MAX_MODELS. Returns how many are listed.
+# The model files drawn from this run go first in MODEL_LIST (the newest read first), then the older ones, at most MAX_MODELS. Returns how many are listed.
 static func _record_models() -> int:
-	var files: PackedStringArray = ModelFiles.read_files()   # in the order first asked for: the pieces near the spawn first
+	var files: PackedStringArray = ModelFiles.read_files()
+	files.reverse()   # the newest first: a later pass keeps the town the player walked to (the next join starts where the player left)
 
 	for file in _model_list():
 		if not files.has(file):
