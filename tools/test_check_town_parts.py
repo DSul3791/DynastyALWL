@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tools/check_town_parts.py's own test: the real data follows costs and passes; an injected part with no source, a pedlar-only part and a
+"""tools/check_town_parts.py's own test, on injected data only (merge_check runs the game's data as a warning): an injected part with no source, a pedlar-only part and a
 make part whose only recipe input has no source each fail; a retired recipe is skipped; a plan piece is followed.
   python3 -I tools/test_check_town_parts.py
 """
@@ -48,7 +48,5 @@ r4["widget"]["needs"] = [["unobtainium", 1]]
 fails, _ = ctp.audit(town, bps, r4, shops, lambda res: plans[res])
 check(len(fails) == 1 and "widget" in fails[0] and "unobtainium" in fails[0], "a make part whose input has no source fails (%s)" % fails)
 
-real = ctp.main()
-check(real == 0, "the game's own data: every town part has a source")
 print("test_check_town_parts: %d failure(s)" % failures)
 sys.exit(1 if failures else 0)

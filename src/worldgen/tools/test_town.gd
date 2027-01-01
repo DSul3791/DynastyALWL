@@ -6522,12 +6522,14 @@ func _init() -> void:
 
 	ht["drops"][0]["held"] = {"3": 3200}
 	scan_town._miners_switch(ht)
-	check(not bool(ht.get("miners_build", false)), "3.2 days at the digs but every build is blocked for the day: the miners keep mining (live 16460: the stalled hall held them 20 days)")
+	check(not bool(ht.get("miners_build", false)), "6.4 days at the digs but every build is blocked for the day: the miners keep mining (live 16460: the stalled hall held them 20 days)")
 	for j in held_builds:
 		j["blocked_day"] = j["blocked_day_was"]
 		j.erase("blocked_day_was")
 
 	scan_town.cfg["roads_first"] = roads_first
+	scan_town._miners_switch(ht)
+	check(not bool(ht.get("miners_build", false)), "6.4 days at the digs but every build waits for the main roads: the miners keep mining")
 
 	scan_town.towns.erase(ht)
 	var pav: Dictionary = scan_town._plan_spot(ht, "pavilion", 0)
