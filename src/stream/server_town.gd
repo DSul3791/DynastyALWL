@@ -5693,7 +5693,7 @@ func _build_take(t: Dictionary, job: Dictionary, item: String, want: int, depth:
 		return heap_got
 
 	if _hand_gathered(job, item):
-		var got_here: int = _camp_take(t, item, want)   # off the piles by the fire (Dave 21 Dec 2026: no goods out of the air; 23 Dec: same rules)
+		var got_here: int = 0 if BuildOrder.own_site(self, job) and not BuildOrder.early(self, job) else _camp_take(t, item, want)   # off the piles by the fire (Dave 21 Dec 2026: no goods out of the air; 23 Dec: same rules); a road camp far off: its own (review #3219)
 
 		if got_here <= 0 and str(job.get("none", "")) == item:
 			job.erase("none")   # none within gather_m: the site waits (blocked for the day) as for a good nobody sells
@@ -8052,12 +8052,12 @@ func _routines(t: Dictionary) -> void:
 	_rerank_roads(t)
 	_far_roads_later(t)
 	_extend_crossing(t)
-	_road_hauls(t); preload("res://src/stream/town_road_rocks.gd").day(self, t)   # rocks back on a finished road (R-NPC-TOWN-ROAD-CLEAR)
+	_road_hauls(t); preload("res://src/stream/town_road_rocks.gd").day(self, t); preload("res://src/stream/town_road_trees.gd").day(self, t)   # rocks back on a finished road (R-NPC-TOWN-ROAD-CLEAR); grown trees on it (town_road_trees.gd)
 	_quota_day(t); preload("res://src/stream/town_softwood.gd").morning(self, t)   # Tom's morning count, the quotas and the day's mode (Dave 24 Dec 2026); Pax's softwood spokes while the builds lack lumber
 
 	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) != "log" or bool(job.get("softwood", false)):
-			continue   # a done softwood spoke is not regrown and holds no road logging (town_softwood.gd opens the next)
+		if str(job.get("kind", "")) != "log" or bool(job.get("softwood", false)) or bool(job.get("road_clear", false)):
+			continue   # a done softwood spoke is not regrown and holds no road logging (town_softwood.gd opens the next); nor a road's tree clearing
 
 		if str(job["state"]) != "done":
 			open = true
@@ -10354,6 +10354,7 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 # The haulers pick up the logs the road and the yard's clearing left lying near this stop and lay them on the yard's piles, one pile per log kind
 # in a row along the yard's far end (Dave 19 Dec 2026: "the logs can be piled up along outside the building on the warehouse lot").
 func _haul_step(t: Dictionary, job: Dictionary) -> bool:
+	if job.has("dropoff"): return preload("res://src/stream/town_deposit.gd").carry_step(self, t, job)   # the drop-off's bought goods to the store (slice 5b)
 	var stops: Array = job["stops"]
 
 	if int(job["i"]) >= stops.size():

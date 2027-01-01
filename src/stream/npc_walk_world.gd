@@ -342,7 +342,7 @@ func _add_piece(out: Array, it: Dictionary, id: int = -1) -> void:
 		return
 
 	var pk: String = str(def.get("piece_kind", ""))
-	var stairs: bool = _is_stairs(kind, def)
+	var stairs: bool = _is_stairs(def)
 	var floorish: bool = bool(def.get("foundation", false)) or pk == "floor" or stairs
 	var drawn: bool = bool(def.get("solid_drawn", false))
 
@@ -379,8 +379,11 @@ func _add_piece(out: Array, it: Dictionary, id: int = -1) -> void:
 	out.append(shape)
 
 
-static func _is_stairs(kind: String, def: Dictionary) -> bool:
-	return kind.ends_with("stairs") or str(def.get("look", "")).ends_with("stairs")
+# A stair flight by its own data, not its name (Dave 1 Jan 2027, live: NPCs ignored the 2x2 stairs): the placement stairs rule's mark
+# (floor_grid: its top end snaps to a landing, PlacementRules.stair_top_spot) and a rise (height_m). Every flight, steps and 2x2 ones too,
+# and any future one, is a ramp from its foot to height_m with no walk code of its own.
+static func _is_stairs(def: Dictionary) -> bool:
+	return bool(def.get("floor_grid", false)) and not bool(def.get("piece", false)) and float(def.get("height_m", 0.0)) > 0.0
 
 
 # --- Reads on a shape list ---
