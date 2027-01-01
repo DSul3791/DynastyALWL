@@ -5693,7 +5693,7 @@ func _build_take(t: Dictionary, job: Dictionary, item: String, want: int, depth:
 		return heap_got
 
 	if _hand_gathered(job, item):
-		var got_here: int = _camp_take(t, item, want)   # off the piles by the fire (Dave 21 Dec 2026: no goods out of the air; 23 Dec: same rules)
+		var got_here: int = 0 if BuildOrder.own_site(self, job) and not BuildOrder.early(self, job) else _camp_take(t, item, want)   # off the piles by the fire (Dave 21 Dec 2026: no goods out of the air; 23 Dec: same rules); a road camp far off: its own (review #3219)
 
 		if got_here <= 0 and str(job.get("none", "")) == item:
 			job.erase("none")   # none within gather_m: the site waits (blocked for the day) as for a good nobody sells

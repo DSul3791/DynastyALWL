@@ -102,9 +102,10 @@ static func drop(town, t: Dictionary, job: Dictionary, item: String, n: int) -> 
 		town._camp_put(t, item, n)
 		return
 
-	var stock: Dictionary = job.get("stock", {})
-	stock[item] = int(stock.get(item, 0)) + n
-	job["stock"] = stock
+	var store: String = "stock" if early(town, job) else "spare"   # a road camp's: on its site (spare; stock is Tom's buys at the yard, _fetch_spot)
+	var held: Dictionary = job.get(store, {})
+	held[item] = int(held.get(item, 0)) + n
+	job[store] = held
 
 
 # An early works' goods are bought the day Pax lays it (Lane A 739f1cb2: the smithy was laid after Tom's buy of the day, its clay came two days
