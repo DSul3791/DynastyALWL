@@ -34,23 +34,23 @@ func _init() -> void:
 	var table_ok: bool = true
 
 	for n in table.size():
-		var row: Dictionary = table[n]
+		var entry_row: Dictionary = table[n]
 		var reach: float = 0.0
 		var low: float = INF
 		var count: int = 0
 
-		for hull in row["hulls"]:
+		for hull in entry_row["hulls"]:
 			count += (hull as PackedVector3Array).size()
 
 			for p in (hull as PackedVector3Array):
 				reach = maxf(reach, maxf(absf(p.x), absf(p.z)))
 				low = minf(low, p.y)
 
-		var tris: int = int((row["far"] as PackedVector3Array).size() / 3.0)
-		var ok: bool = row["name"] == RockShape.SHAPES[n] and count >= 8 and count <= 48 and absf(reach - 1.0) < 0.05 and absf(low) < 0.05 and tris >= 60 and tris <= 200
+		var tris: int = int((entry_row["far"] as PackedVector3Array).size() / 3.0)
+		var ok: bool = entry_row["name"] == RockShape.SHAPES[n] and count >= 8 and count <= 48 and absf(reach - 1.0) < 0.05 and absf(low) < 0.05 and tris >= 60 and tris <= 200
 
 		if not ok:
-			print("  shape %d %s: hull points %d, half-width %.3f, underside %.3f, far faces %d" % [n, row["name"], count, reach, low, tris])
+			print("  shape %d %s: hull points %d, half-width %.3f, underside %.3f, far faces %d" % [n, entry_row["name"], count, reach, low, tris])
 
 		table_ok = table_ok and ok
 
@@ -287,6 +287,8 @@ func _init() -> void:
 	extra.merge(RockShape.look(987654, 0.5, false, "limestone", 1.2, Vector3(40.0, 11.5, 40.0)))
 	view._show_boulder(4243, [4243, 0, int(extra["total"]), Vector3(40.0, 11.5, 40.0), view.BOULDER_STATE, extra])
 	var entry: Dictionary = view._boulders[4243]
+	var view_text: String = FileAccess.get_file_as_string("res://src/client/inventory_view.gd")
+	check(view_text.contains("lump_stone : instance_index(2)") and view_text.contains("crack : instance_index(0)") and view_text.contains("crack_scale : instance_index(1)"), "the stone colour and the crack overlay keep their own instance slots (one lump carries both materials)")
 	var touch = (entry["shape"] as CollisionShape3D).shape
 	check(touch is ConcavePolygonShape3D, "the client's collider for a shaped rock is its far version (concave: no air under ledges)")
 	var drawn: Transform3D = (entry["lump"] as MeshInstance3D).transform

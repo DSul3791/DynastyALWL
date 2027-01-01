@@ -4260,8 +4260,8 @@ func _floor_top_below(at: Vector3, near: Array = [], rocks: bool = true) -> floa
 		if it.has("boulder") and not rocks:
 			continue
 
-		if it.has("boulder"):   # a boulder's drawn top (inventory_view _size_boulder: its hull rises BOULDER_TOP_SHARE x its radius over its spot), rounded off to its edge
-			# shortcut: a crag (rock_fields, "tilt") is taken upright here though the client leans it with its steep face; a stack dropped on one may rest a little off its drawn top
+		if it.has("boulder"):   # a boulder's drawn top: a shaped rock's touch faces (RockShape.top_at, with its yaw and crag lean); an old row's dome (BOULDER_TOP_SHARE x its radius over its spot), rounded off to its edge
+			# shortcut: an old unshaped crag (rock_fields, "tilt") is taken upright here though the client leans it; a stack dropped on one may rest a little off its drawn top
 			var r: float = BoulderWear.size_left(float(it["boulder"].get("radius", 0.0)), int(it["count"]), int(it["boulder"].get("total", it["count"])))
 			var d: float = Vector2(at.x - it["pos"].x, at.z - it["pos"].z).length()
 
@@ -16925,7 +16925,8 @@ func _lay_out_rock_fields(cell: Vector2i, cell_m: float, reads: Dictionary) -> v
 				var hi: Array = river.get("d_max", [0.8, 5.0])
 				var d: float = lerpf(lerpf(float(lo[0]), float(lo[1]), journey_mid), lerpf(float(hi[0]), float(hi[1]), journey_mid), pow(size_draw, float(river.get("power", 1.5))))
 				radius = _rock_radius(FIELD_KEY | BOULDER_KEY | cell_bits | (FIELD_WATER_FIRST + n), 0.5 * d, old_r)
-				deepest = maxf(deepest, float(river.get("depth_share", 0.4)) * _rock_top_share(radius) * RockShape.FACTOR[RockShape.RIVER] * radius)   # a river rock's shape stands 0.6 of the old height
+				var shape_k: float = 1.0 if _rock_worked(FIELD_KEY | BOULDER_KEY | cell_bits | (FIELD_WATER_FIRST + n)) else RockShape.FACTOR[RockShape.RIVER]   # a river rock's shape stands 0.6 of the old height; a worked one keeps the old limit (it stays where it was)
+				deepest = maxf(deepest, float(river.get("depth_share", 0.4)) * _rock_top_share(radius) * shape_k * radius)
 
 				if journey_mid < float(river.get("boat_journey", 0.7)) and 2.0 * radius > float(river.get("boat_d", 1.5)) and depth > float(river.get("boat_depth_m", 0.3)):
 					continue   # the lower river's deep channel stays open

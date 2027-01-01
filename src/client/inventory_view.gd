@@ -5366,7 +5366,7 @@ func _show_boulder(id: int, row: Array) -> void:
 		# boulder shader of grass_view.gd (stone mottle, moss on the tops and north side) is used instead, with its per-instance custom data turned into
 		# uniforms and its distance fade switched off (a boulder the server sends must not melt away at 18 m).
 		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(String(load("res://src/client/grass_view.gd").BOULDER_SHADER).replace("stone = INSTANCE_CUSTOM.rgb;", "stone = INSTANCE_CUSTOM.a > 0.5 ? INSTANCE_CUSTOM.rgb : (lump_stone.r >= 0.0 ? lump_stone : stone_color);").replace("mossy = INSTANCE_CUSTOM.a;", "mossy = mossiness;").replace("uniform vec3 moss_color", "uniform vec3 stone_color = vec3(0.30, 0.29, 0.27);
-instance uniform vec3 lump_stone = vec3(-1.0);
+instance uniform vec3 lump_stone : instance_index(2) = vec3(-1.0);   # slots 0 and 1 are the crack overlay's (CRACK_SHADER): one lump carries both materials
 uniform float mossiness = 0.65;
 uniform vec3 ore_tint = vec3(0.30, 0.29, 0.27);
 uniform float tint_share = 0.0;
@@ -6272,8 +6272,8 @@ func _size_shaped_rock(entry: Dictionary) -> void:
 # size of cracks"); the unseen cracks of 7 Dec were client-only rocks, fixed by QA #77 (server rows), not a too-thin line.
 const CRACK_SHADER := """shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back, unshaded, shadows_disabled;
-instance uniform float crack = 0.0;
-instance uniform float crack_scale = 1.0;
+instance uniform float crack : instance_index(0) = 0.0;
+instance uniform float crack_scale : instance_index(1) = 1.0;
 varying vec3 obj;
 void vertex() { obj = VERTEX; }
 vec3 h3(vec3 p) {
@@ -6323,6 +6323,9 @@ func _crumble_boulder(entry: Dictionary) -> void:
 		var bit: MeshInstance3D = MeshInstance3D.new()
 		bit.mesh = lump.mesh
 		bit.material_override = lump.material_override
+
+		if entry.has("colour") and (entry["colour"] as Color).a > 0.0:
+			bit.set_instance_shader_parameter("lump_stone", Vector3(entry["colour"].r, entry["colour"].g, entry["colour"].b))   # its bits keep its stone colour
 		bit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_root.add_child(bit)
 		bit.global_position = at
