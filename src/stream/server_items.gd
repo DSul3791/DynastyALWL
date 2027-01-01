@@ -9891,15 +9891,15 @@ func crew_store_take_old(id: int, item_id: String, fresh: float) -> int:
 
 # Puts up to count of item_id on a Drying rack's store as a crew does (town butcher's jerky): the player's rules (what dries, whole batches within
 # its max_kg, the drying clock; drying rack plan, 31 Dec 2026). -> how many went on.
-func crew_dry_put(id: int, item_id: String, count: int) -> int:
+func crew_dry_put(id: int, item_id: String, count: int, scraper: bool = false) -> int:   # scraper: the crew member carries a Scraper (the town tanner)
 	var box = _crew_box(id)
 	var number: int = table.number_of(item_id)
 
 	if box == null or count <= 0 or number <= 0 or not _items.has(id) or not bool(_structures.get(str((_items[id] as Dictionary).get("struct", {}).get("kind", "")), {}).get("drying", false)):
 		return 0
 
-	if DryingRack.refusal(table, number, 1) != "" or DryingRack.row_of(table, number).has("keeps"):
-		return 0   # a hide wants a Scraper in hand: not a crew put
+	if DryingRack.refusal(table, number, 1) != "" or (DryingRack.row_of(table, number).has("keeps") and not scraper):
+		return 0   # a hide wants a Scraper in hand, as a player's put
 
 	var n: int = DryingRack.room(box, table, _carry_cfg, number, count)
 	var put: int = n - int(box.add(number, n, 0, DryingRack.start_inst(table, number, {}))) if n > 0 else 0
