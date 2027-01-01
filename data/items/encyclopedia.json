@@ -2189,6 +2189,7 @@
 				"Used in Rock pile",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Triangle foundation",
+				"Used in Sand (ground stone)",
 				"Used in Sawmill",
 				"Used in Smoker",
 				"Used in Stone - Arrow",
@@ -3500,7 +3501,11 @@
 			"name": "Sand",
 			"kind": "material",
 			"description": "A shovelful of sand.",
-			"how_to_get": [],
+			"how_to_get": [
+				"Make by hand in the inventory (I): 1 Gravel. Keep 1 Stone in your pack (not used up).",
+				"Make at the Mortar and pestle: 3 Stone.",
+				"Dig sand or beach ground with a shovel: 1 to 3 a dig."
+			],
 			"used_for": [
 				"Used in Clay mortar",
 				"Used in Concrete"
@@ -3511,8 +3516,11 @@
 			"name": "Gravel",
 			"kind": "material",
 			"description": "A shovelful of small stones and grit.",
-			"how_to_get": [],
+			"how_to_get": [
+				"Dig gravel ground with a shovel: 1 to 2 a dig, with a stone."
+			],
 			"used_for": [
+				"Used in Sand (crushed gravel)",
 				"Used in Sling stone",
 				"Dug gravel. Dig and fill the ground with it; planned for paths and cobble floors."
 			],
