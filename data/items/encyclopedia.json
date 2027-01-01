@@ -2872,7 +2872,7 @@
 			],
 			"used_for": [
 				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
-				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m while it is lit."
 			],
 			"obtainable_now": true
 		},
@@ -2894,7 +2894,7 @@
 			],
 			"used_for": [
 				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
-				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m while it is lit."
 			],
 			"obtainable_now": true
 		},
@@ -4115,7 +4115,7 @@
 				"Used in Uncooked meat skewers",
 				"Used in Uncooked meatballs",
 				"Used in Uncooked sausages",
-				"Eaten: 710 kcal when fresh. Eaten raw, it makes you sick for 24 game hours."
+				"Eaten: 710 kcal when fresh. Eaten raw, it can make you sick for 24 game hours, a day or more later."
 			],
 			"obtainable_now": true
 		},
@@ -4305,7 +4305,7 @@
 				"Used in Salted fish",
 				"Used in Smoked fish",
 				"Used in Unbaked fish pie",
-				"Eaten: 425 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
+				"Eaten: 425 kcal when fresh. Eaten raw, it can make you sick for 12 game hours, a day or more later."
 			],
 			"obtainable_now": true
 		},
@@ -4325,7 +4325,7 @@
 				"Used in Juniper trout",
 				"Used in Salted fish",
 				"Used in Smoked fish",
-				"Eaten: 340 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
+				"Eaten: 340 kcal when fresh. Eaten raw, it can make you sick for 12 game hours, a day or more later."
 			],
 			"obtainable_now": true
 		},
@@ -4343,7 +4343,7 @@
 				"Used in Juniper trout",
 				"Used in Salted fish",
 				"Used in Smoked fish",
-				"Eaten: 1020 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
+				"Eaten: 1020 kcal when fresh. Eaten raw, it can make you sick for 12 game hours, a day or more later."
 			],
 			"obtainable_now": true
 		},
@@ -4361,7 +4361,7 @@
 				"Used in Juniper trout",
 				"Used in Salted fish",
 				"Used in Smoked fish",
-				"Eaten: 1275 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
+				"Eaten: 1275 kcal when fresh. Eaten raw, it can make you sick for 12 game hours, a day or more later."
 			],
 			"obtainable_now": true
 		},
@@ -4617,7 +4617,7 @@
 			"description": "A big arched forge with a riveted iron frame, ready to raise.",
 			"how_to_get": [],
 			"used_for": [
-				"Stores 8 stacks of things."
+				"Station: smelts ore into metal; put ore and its fuel in its 8 slots."
 			],
 			"obtainable_now": true
 		},
@@ -4629,7 +4629,7 @@
 				"Hold a hammer, right click and pick Advanced smelter: 40 Brick, 40 Stone, 8 Clay mortar, 6 Iron ingot."
 			],
 			"used_for": [
-				"Stores 8 stacks of things."
+				"Station: smelts ore into metal; put ore and its fuel in its 8 slots."
 			],
 			"obtainable_now": true
 		},
@@ -5864,7 +5864,6 @@
 				"Hold a hammer, right click and pick Ladder: 4 Plank, 2 Twine."
 			],
 			"used_for": [
-				"Set flat against a wall, it climbs one storey: face it and hold W to climb, S to go down, Space to let go.",
 				"Set flat against a wall, it climbs one storey, 4 m: face it and hold W to climb, S to go down, Space to let go."
 			],
 			"obtainable_now": true
@@ -8373,7 +8372,7 @@
 				"Used in Mussel stew",
 				"Used in Mussel stew (cooking pot)",
 				"Used in Seaweed soup",
-				"Eaten: 89 kcal when fresh. Eaten raw, it makes you sick for 24 game hours."
+				"Eaten: 89 kcal when fresh. Eaten raw, it can make you sick for 24 game hours, a day or more later."
 			],
 			"obtainable_now": true
 		},
@@ -8386,7 +8385,7 @@
 			],
 			"used_for": [
 				"Used in Uncooked crab cakes",
-				"Eaten: 89 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
+				"Eaten: 89 kcal when fresh. Eaten raw, it can make you sick for 12 game hours, a day or more later."
 			],
 			"obtainable_now": true
 		},
@@ -8404,7 +8403,7 @@
 				"Used in Egg and nettle fry",
 				"Used in Herb omelette",
 				"Used in Unbaked rose honey cake",
-				"Eaten: 88 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
+				"Eaten: 88 kcal when fresh. Eaten raw, it can make you sick for 12 game hours, a day or more later."
 			],
 			"obtainable_now": true
 		},
@@ -8418,7 +8417,7 @@
 			"used_for": [
 				"Used in Seal stew",
 				"Used in Seal stew (cooking pot)",
-				"Eaten: 950 kcal when fresh. Eaten raw, it makes you sick for 24 game hours."
+				"Eaten: 950 kcal when fresh. Eaten raw, it can make you sick for 24 game hours, a day or more later."
 			],
 			"obtainable_now": true
 		},
@@ -8465,7 +8464,7 @@
 				"Caught in a Quality fish trap set in the sea"
 			],
 			"used_for": [
-				"Eaten: 668 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
+				"Eaten: 668 kcal when fresh. Eaten raw, it can make you sick for 12 game hours, a day or more later."
 			],
 			"obtainable_now": true
 		},
@@ -8477,7 +8476,7 @@
 				"Caught in a Quality fish trap set in the sea"
 			],
 			"used_for": [
-				"Eaten: 534 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
+				"Eaten: 534 kcal when fresh. Eaten raw, it can make you sick for 12 game hours, a day or more later."
 			],
 			"obtainable_now": true
 		},
@@ -9383,7 +9382,7 @@
 				"Used in Juniper trout",
 				"Used in Salted fish",
 				"Used in Smoked fish",
-				"Eaten: 1504 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
+				"Eaten: 1504 kcal when fresh. Eaten raw, it can make you sick for 12 game hours, a day or more later."
 			],
 			"obtainable_now": true
 		},
@@ -9402,7 +9401,7 @@
 				"Used in Lamp oil",
 				"Used in Salted fish",
 				"Used in Smoked fish",
-				"Eaten: 376 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
+				"Eaten: 376 kcal when fresh. Eaten raw, it can make you sick for 12 game hours, a day or more later."
 			],
 			"obtainable_now": true
 		},
@@ -9420,7 +9419,7 @@
 				"Used in Juniper trout",
 				"Used in Salted fish",
 				"Used in Smoked fish",
-				"Eaten: 752 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
+				"Eaten: 752 kcal when fresh. Eaten raw, it can make you sick for 12 game hours, a day or more later."
 			],
 			"obtainable_now": true
 		},
@@ -9438,7 +9437,7 @@
 				"Used in Juniper trout",
 				"Used in Salted fish",
 				"Used in Smoked fish",
-				"Eaten: 42 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
+				"Eaten: 42 kcal when fresh. Eaten raw, it can make you sick for 12 game hours, a day or more later."
 			],
 			"obtainable_now": true
 		},
@@ -9456,7 +9455,7 @@
 				"Used in Juniper trout",
 				"Used in Salted fish",
 				"Used in Smoked fish",
-				"Eaten: 1128 kcal when fresh. Eaten raw, it makes you sick for 24 game hours."
+				"Eaten: 1128 kcal when fresh. Eaten raw, it can make you sick for 24 game hours, a day or more later."
 			],
 			"obtainable_now": true
 		},
@@ -9474,7 +9473,7 @@
 				"Used in Juniper trout",
 				"Used in Salted fish",
 				"Used in Smoked fish",
-				"Eaten: 1275 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
+				"Eaten: 1275 kcal when fresh. Eaten raw, it can make you sick for 12 game hours, a day or more later."
 			],
 			"obtainable_now": true
 		},
@@ -10474,8 +10473,7 @@
 				"Found in the world"
 			],
 			"used_for": [
-				"Placed: sleep in it with E and you wake there after you die.",
-				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+				"Placed: sleep in it with E and you wake there after you die."
 			],
 			"obtainable_now": true
 		},
@@ -10488,8 +10486,7 @@
 				"Found in the world"
 			],
 			"used_for": [
-				"Placed: sleep in it with E and you wake there after you die.",
-				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+				"Placed: sleep in it with E and you wake there after you die."
 			],
 			"obtainable_now": true
 		},
@@ -10502,8 +10499,7 @@
 				"Found in the world"
 			],
 			"used_for": [
-				"Placed: sleep in it with E and you wake there after you die.",
-				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+				"Placed: sleep in it with E and you wake there after you die."
 			],
 			"obtainable_now": true
 		},
@@ -10517,7 +10513,7 @@
 			],
 			"used_for": [
 				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
-				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m while it is lit."
 			],
 			"obtainable_now": true
 		},
@@ -10530,7 +10526,7 @@
 			],
 			"used_for": [
 				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
-				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m while it is lit."
 			],
 			"obtainable_now": true
 		},
@@ -10543,7 +10539,7 @@
 			],
 			"used_for": [
 				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
-				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m while it is lit."
 			],
 			"obtainable_now": true
 		},
@@ -10556,7 +10552,7 @@
 			],
 			"used_for": [
 				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
-				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m while it is lit."
 			],
 			"obtainable_now": true
 		},
@@ -10569,7 +10565,7 @@
 			],
 			"used_for": [
 				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
-				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m while it is lit."
 			],
 			"obtainable_now": true
 		},
@@ -10583,7 +10579,7 @@
 			],
 			"used_for": [
 				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
-				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m while it is lit."
 			],
 			"obtainable_now": true
 		},
@@ -10596,8 +10592,7 @@
 				"Found in the world"
 			],
 			"used_for": [
-				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
-				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+				"Placed: light it with E and its fuel in your pack; it lights the ground around it."
 			],
 			"obtainable_now": true
 		},
@@ -11904,7 +11899,6 @@
 				"Hold a hammer, right click and pick Water barrel: 6 Hardwood board, 2 Iron ingot."
 			],
 			"used_for": [
-				"Stores 3 stacks of things.",
 				"Built: holds up to 60 litres of water from rain, a channel or a pipe."
 			],
 			"obtainable_now": true
@@ -12190,7 +12184,7 @@
 			],
 			"used_for": [
 				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
-				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m while it is lit."
 			],
 			"obtainable_now": true
 		},
@@ -12213,7 +12207,7 @@
 			],
 			"used_for": [
 				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
-				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m while it is lit."
 			],
 			"obtainable_now": true
 		},
@@ -12236,7 +12230,7 @@
 			],
 			"used_for": [
 				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
-				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m while it is lit."
 			],
 			"obtainable_now": true
 		},
@@ -12259,7 +12253,7 @@
 			],
 			"used_for": [
 				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
-				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m while it is lit."
 			],
 			"obtainable_now": true
 		},
@@ -12282,7 +12276,7 @@
 			],
 			"used_for": [
 				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
-				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m while it is lit."
 			],
 			"obtainable_now": true
 		},
@@ -12305,7 +12299,7 @@
 			],
 			"used_for": [
 				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
-				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m while it is lit."
 			],
 			"obtainable_now": true
 		},
@@ -12328,7 +12322,7 @@
 			],
 			"used_for": [
 				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
-				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m while it is lit."
 			],
 			"obtainable_now": true
 		},
@@ -12351,7 +12345,7 @@
 			],
 			"used_for": [
 				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
-				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m while it is lit."
 			],
 			"obtainable_now": true
 		},
@@ -12374,7 +12368,7 @@
 			],
 			"used_for": [
 				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
-				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m while it is lit."
 			],
 			"obtainable_now": true
 		},
@@ -12397,7 +12391,7 @@
 			],
 			"used_for": [
 				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
-				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m while it is lit."
 			],
 			"obtainable_now": true
 		},
@@ -12420,7 +12414,7 @@
 			],
 			"used_for": [
 				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
-				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m while it is lit."
 			],
 			"obtainable_now": true
 		},
@@ -12588,7 +12582,6 @@
 				"Hold a hammer, right click and pick Trellis: 10 Stick, 4 Twine."
 			],
 			"used_for": [
-				"Set beside a bed, it makes a climbing crop within 1.5 m give half again at harvest.",
 				"Set beside a bed, it makes a climbing crop such as peas within 1.5 m give half again at harvest."
 			],
 			"obtainable_now": true
@@ -12777,7 +12770,7 @@
 				"Hold a hammer, right click and pick Wooden - Trough: 4 Plank, 1 Twine."
 			],
 			"used_for": [
-				"Built: holds up to 100 litres of water from rain, a channel or a pipe."
+				"Built: holds up to 100 litres of water from a channel or a pipe."
 			],
 			"obtainable_now": true
 		},
@@ -12927,7 +12920,6 @@
 				"Hold a hammer, right click and pick Copper - Tap: 1 Copper - Tap."
 			],
 			"used_for": [
-				"Stores 3 stacks of things.",
 				"Placed: fill a water container at it."
 			],
 			"obtainable_now": true
@@ -12975,7 +12967,7 @@
 				"Hold a hammer, right click and pick Stone - Trough: 12 Cobblestone, 3 Clay mortar."
 			],
 			"used_for": [
-				"Built: holds up to 200 litres of water from rain, a channel or a pipe."
+				"Built: holds up to 200 litres of water from a channel or a pipe."
 			],
 			"obtainable_now": true
 		},
@@ -13195,7 +13187,7 @@
 				"Hold a hammer, right click and pick Cistern: 24 Cobblestone, 6 Clay mortar."
 			],
 			"used_for": [
-				"Built: holds up to 2000 litres of water from rain, a channel or a pipe."
+				"Built: holds up to 2000 litres of water from a channel or a pipe."
 			],
 			"obtainable_now": true
 		},
@@ -13512,7 +13504,7 @@
 				"Hold a hammer, right click and pick Drying rack: 8 Stick, 4 Twine."
 			],
 			"used_for": [
-				"Station: dries the meat, fish and fruit put in its store."
+				"Station: dries the meat, fish, fruit, mushrooms, herbs and hides put in its store."
 			],
 			"obtainable_now": true
 		},
@@ -15356,7 +15348,7 @@
 		"elder_seed": {
 			"name": "Elder seed",
 			"kind": "material",
-			"description": "Seeds from a elder. Sow them with the hoe in a tilled bed or a planter and a elder grows.",
+			"description": "Seeds from an elder. Sow them with the hoe in a tilled bed or a planter and an elder grows.",
 			"how_to_get": [
 				"From a wild elder picked late in its season",
 				"From a ripe elder in a garden"
@@ -19351,7 +19343,7 @@
 		"iron_rake": {
 			"name": "Iron - Rake",
 			"kind": "tool",
-			"description": "A iron rake. Click or hold on the ground under hardwood trees to heap up leaves faster.",
+			"description": "An iron rake. Click or hold on the ground under hardwood trees to heap up leaves faster.",
 			"how_to_get": [
 				"Make at the Improved smithy: 2 Iron ingot, 2 Stick."
 			],
@@ -19381,7 +19373,7 @@
 			],
 			"used_for": [
 				"Used in Boiled egg (pheasant eggs)",
-				"Eaten: 44 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
+				"Eaten: 44 kcal when fresh. Eaten raw, it can make you sick for 12 game hours, a day or more later."
 			],
 			"obtainable_now": true
 		},
@@ -19394,7 +19386,7 @@
 			],
 			"used_for": [
 				"Used in Boiled egg (grouse eggs)",
-				"Eaten: 29 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
+				"Eaten: 29 kcal when fresh. Eaten raw, it can make you sick for 12 game hours, a day or more later."
 			],
 			"obtainable_now": true
 		},
@@ -20215,7 +20207,7 @@
 				"Hold a hammer, right click and pick Primitive smelter: 24 Clay, 20 Stone."
 			],
 			"used_for": [
-				"Stores 3 stacks of things."
+				"Station: smelts ore into metal; put ore and its fuel in its 3 slots."
 			],
 			"obtainable_now": true
 		},
@@ -20227,7 +20219,7 @@
 				"Hold a hammer, right click and pick Improved smelter: 24 Clay, 32 Stone, 2 Log, 3 Hide, 2 Bronze hinges, 20 Bronze nails."
 			],
 			"used_for": [
-				"Stores 6 stacks of things."
+				"Station: smelts ore into metal; put ore and its fuel in its 6 slots."
 			],
 			"obtainable_now": true
 		},
@@ -21484,7 +21476,7 @@
 				"Hold a hammer, right click and pick Apothecary cabinet: 4 Hardwood board, 8 Bronze nails, 2 Bronze hinges."
 			],
 			"used_for": [
-				"Stores 16 stacks of things."
+				"Stores 16 stacks, only of some things, such as Herbal tea, Chamomile tea and Willow bark tea."
 			],
 			"obtainable_now": true
 		},
@@ -21496,7 +21488,7 @@
 				"Hold a hammer, right click and pick Bottle and jar rack: 4 Hardwood board, 8 Copper nails."
 			],
 			"used_for": [
-				"Stores 12 stacks of things."
+				"Stores 12 stacks of Plum jam or Preserved damsons."
 			],
 			"obtainable_now": true
 		},
@@ -21508,7 +21500,7 @@
 				"Hold a hammer, right click and pick Tool cabinet: 6 Hardwood board, 12 Bronze nails, 2 Bronze hinges."
 			],
 			"used_for": [
-				"Stores 16 stacks of things."
+				"Stores 16 stacks, only of some things, such as Copper nails, Bronze nails and Iron nails."
 			],
 			"obtainable_now": true
 		},
@@ -21520,7 +21512,7 @@
 				"Hold a hammer, right click and pick Small resource bin: 16 Plank, 32 Iron nails."
 			],
 			"used_for": [
-				"Stores 8 stacks of things."
+				"Stores 8 stacks, only of some things, such as Stone, Flint and Clay."
 			],
 			"obtainable_now": true
 		},
@@ -21532,7 +21524,7 @@
 				"Hold a hammer, right click and pick Medium resource bin: 32 Plank, 64 Iron nails."
 			],
 			"used_for": [
-				"Stores 8 stacks of things."
+				"Stores 8 stacks, only of some things, such as Stone, Flint and Clay."
 			],
 			"obtainable_now": true
 		},
@@ -21544,7 +21536,7 @@
 				"Hold a hammer, right click and pick Large resource bin: 64 Plank, 128 Iron nails."
 			],
 			"used_for": [
-				"Stores 8 stacks of things."
+				"Stores 8 stacks, only of some things, such as Stone, Flint and Clay."
 			],
 			"obtainable_now": true
 		},
@@ -21556,7 +21548,7 @@
 				"Hold a hammer, right click and pick Firewood rack: 2 Log, 10 Stick, 2 Twine."
 			],
 			"used_for": [
-				"Stores 10 stacks of things."
+				"Stores 10 stacks of Firewood."
 			],
 			"obtainable_now": true
 		},
@@ -21568,7 +21560,7 @@
 				"Hold a hammer, right click and pick Log rack: 4 Log, 4 Twine."
 			],
 			"used_for": [
-				"Stores 6 stacks of things."
+				"Stores 6 stacks of Log."
 			],
 			"obtainable_now": true
 		},
@@ -21619,7 +21611,7 @@
 				"Hold a hammer, right click and pick Board rack: 2 Log, 4 Plank, 8 Wooden pin."
 			],
 			"used_for": [
-				"Stores 10 stacks of things."
+				"Stores 10 stacks of Plank or Hardwood board."
 			],
 			"obtainable_now": true
 		},
@@ -21631,7 +21623,7 @@
 				"Hold a hammer, right click and pick Mason's pallet: 6 Plank, 12 Wooden pin."
 			],
 			"used_for": [
-				"Stores 8 stacks of things."
+				"Stores 8 stacks, only of some things, such as Stone, Stone block and Carved stone block."
 			],
 			"obtainable_now": true
 		},
@@ -21643,7 +21635,7 @@
 				"Hold a hammer, right click and pick Ore and metal rack: 6 Hardwood board, 12 Iron nails, 2 Iron band."
 			],
 			"used_for": [
-				"Stores 10 stacks of things."
+				"Stores 10 stacks, only of some things, such as Copper ore, Tin ore and Iron ore."
 			],
 			"obtainable_now": true
 		},

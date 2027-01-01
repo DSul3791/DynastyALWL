@@ -238,7 +238,10 @@ def data_uses(load, items):
 	tinder_ids = {cooking.get("tinder")} | set(cooking.get("tinder_also", []))
 	comfort_cfg = load("comfort.json")
 	comfort_r = float(comfort_cfg.get("radius_m", 9.0))
-	comfort_kinds = {k.get("id") for k in comfort_cfg.get("kinds", []) if isinstance(k, dict)}
+	comfort_kinds = {k.get("id") for k in comfort_cfg.get("kinds", []) if isinstance(k, dict) and k.get("class") not in ("bed", "fire")}   # beds and fires have their own point, not furniture's (comfort.json points_note)
+	comfort_lit = {k.get("id") for k in comfort_cfg.get("kinds", []) if isinstance(k, dict) and k.get("needs_lit")}
+	infection = load("sickness.json").get("infection", {})
+	sick_odds = infection.get("odds", {}) if infection.get("enabled") else {}   # server_items._raw_sickness: these roll a chance, the rest always
 	unfit = {y for e in _flora_entries() if "poison" in e.get("uses", []) for y in e.get("yields", [])}   # server_items._unfit: never feed anyone
 	raw_sick = cooking.get("raw_sick", {})
 	def sick_h(key):   # cooking.json raw_sick: by_id, else the first by_suffix the id ends with
@@ -266,7 +269,7 @@ def data_uses(load, items):
 		lines = []
 		if kcal(key) > 0 and key not in unfit:
 			sick = sick_h(key)
-			raw = f" Eaten raw, it makes you sick for {sick:g} game hours." if sick else ""
+			raw = (f" Eaten raw, it can make you sick for {sick:g} game hours, a day or more later." if key in sick_odds else f" Eaten raw, it makes you sick for {sick:g} game hours.") if sick else ""
 			lines.append(f"Eaten: {kcal(key):g} kcal when fresh.{raw}")
 		if it.get("kill_to") and it.get("live_of"):
 			lines.append(f"Placed: use it (E) to kill it for a {items.get(it['kill_to'], {}).get('name', it['kill_to']).lower()}, or set it down to let it go.")
@@ -331,8 +334,9 @@ def data_uses(load, items):
 			if st.get("vehicle") and st.get("max_kg"):
 				what = " logs" if st.get("takes") == ["log"] else ""
 				lines.append(f"Carries up to {st['max_kg']:g} kg{what} in {st.get('slots', 0)} slots.")
-			elif int(st.get("slots", 0)) >= 2 and not st.get("station") and not st.get("fish_trap") and not st.get("sap_tap"):   # one slot: a mount, a platter, a tap
-				lines.append(f"Stores {st['slots']} stacks of things.")
+			elif int(st.get("slots", 0)) >= 2 and not st.get("station") and not st.get("fish_trap") and not st.get("sap_tap") and not st.get("water") and st.get("use") not in ("smelt", "tap"):   # one slot: a mount, a platter, a tap; a smelter's or a barrel's slots are its work
+				takes = [_nm(t) for t in st.get("takes", [])]
+				lines.append(f"Stores {st['slots']} stacks of {_and(takes, 'or')}." if 0 < len(takes) <= 3 else (f"Stores {st['slots']} stacks, only of some things, such as {_and(takes[:3])}." if takes else f"Stores {st['slots']} stacks of things."))
 			if st.get("floor_grid") and not st.get("piece") and float(st.get("height_m", 0)) > 0:
 				lines.append(f"Built: stairs (or steps) that climb {st['height_m']:g} m.")
 			if st.get("bridge"):
@@ -345,11 +349,13 @@ def data_uses(load, items):
 				lines.append(f"Placed: {USE_WORDS[st['use']]}.")
 			if st.get("fish_trap"):
 				lines.append(f"Placed: set in water at least {st.get('min_water_m', 0.3):g} m deep, it catches fish.")
+			if st.get("use") == "smelt" and st.get("takes"):
+				lines.append(f"Station: smelts ore into metal; put ore and its fuel in its {st.get('slots', 0)} slots.")
 			if st.get("drying"):
-				lines.append("Station: dries the meat, fish and fruit put in its store.")
+				lines.append("Station: dries the meat, fish, fruit, mushrooms, herbs and hides put in its store.")
 			water = st.get("water") if isinstance(st.get("water"), dict) else {}
 			if water.get("role") == "tank" and water.get("litres_max"):
-				lines.append(f"Built: holds up to {water['litres_max']:g} litres of water from rain, a channel or a pipe.")
+				lines.append(f"Built: holds up to {water['litres_max']:g} litres of water from {'rain, ' if float(water.get('rain_m2', 0)) > 0 else ''}a channel or a pipe.")
 			elif water.get("role") == "conduit" and water.get("cap_lpm"):
 				lines.append(f"Built: carries up to {water['cap_lpm']:g} litres of water a minute to the next piece.")
 			elif water.get("role") == "source" and water.get("ground_water"):
@@ -371,7 +377,8 @@ def data_uses(load, items):
 				trees = _and(st.get("on_tree", []), "or")
 				lines.append(f"Placed: set on a {trees} trunk, it drips sap, most in spring; it holds up to {st.get('sap_max', 0):g} sap.")
 			if st.get("comfort") and st.get("comfort") in comfort_kinds:
-				lines.append(f"Placed: furniture; inside a shelter it adds to your comfort within {comfort_r:g} m.")
+				lit = " while it is lit" if st.get("comfort") in comfort_lit else ""
+				lines.append(f"Placed: furniture; inside a shelter it adds to your comfort within {comfort_r:g} m{lit}.")
 			break
 		if lines:
 			out[key] = lines
