@@ -194,9 +194,14 @@ func _init() -> void:
 
 	# An old save: one sweep (the centre's logs lying there), allowed before the yard; once only.
 	t["centre_logs"].erase("swept")
+	t["jobs"] = (t["jobs"] as Array).filter(func(j): return str(j.get("id", "")) != "tc_clear0")
+	CL.tick(town, t)
+	check(t["jobs"].filter(func(j): return str(j["id"]) == "tc_centre_sweep").is_empty(), "a town without the startup clearing felled no centre trees: no sweep (Lane B 36ba70f6: the sweep took the road crew in test_town)")
+	t["centre_logs"].erase("swept")
+	t["jobs"].append({"id": "tc_clear0", "kind": "clear", "state": "done"})
 	CL.tick(town, t)
 	var sweep: Array = t["jobs"].filter(func(j): return str(j["id"]) == "tc_centre_sweep")
-	check(sweep.size() == 1 and str(sweep[0]["centre_logs"]) == "sweep" and (sweep[0]["stops"] as Array).size() == 81, "an old save gets one centre sweep over the 80 m square")
+	check(sweep.size() == 1 and str(sweep[0]["centre_logs"]) == "sweep" and (sweep[0]["stops"] as Array).size() == 81, "an old save whose centre was cleared gets one centre sweep over the 80 m square")
 	CL.tick(town, t)
 	check(t["jobs"].filter(func(j): return str(j["id"]) == "tc_centre_sweep").size() == 1, "no second sweep")
 	var t2: Dictionary = {"id": "td", "jobs": [{"id": "td_haul0", "kind": "haul", "state": "open"}], "centre": t["centre"]}

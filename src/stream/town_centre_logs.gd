@@ -199,7 +199,7 @@ static func tick(town, t: Dictionary) -> void:
 
 		if not haul0.is_empty():
 			haul0[0]["centre_logs"] = "sweep"   # the centre's haul runs before the yard too
-		elif not jobs.any(func(j): return str(j.get("id", "")) == "%s_centre_sweep" % t["id"]):
+		elif jobs.any(func(j): return str(j.get("id", "")) == "%s_clear0" % t["id"] and str(j.get("state", "")) == "done") and not jobs.any(func(j): return str(j.get("id", "")) == "%s_centre_sweep" % t["id"]):   # an old save whose centre was cleared: its felled trees may lie there still (a town without the startup clearing felled none: Lane B 36ba70f6)
 			jobs.append({"id": "%s_centre_sweep" % t["id"], "kind": "haul", "name": "the logs lying in the centre piled", "centre_logs": "sweep",
 				"stops": sweep_stops(town, t), "i": 0, "prio": 2, "after": []})
 			town._order_ready(jobs.back())

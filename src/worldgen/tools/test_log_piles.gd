@@ -218,7 +218,7 @@ func _initialize() -> void:
 	var pick: int = town.table.number_of("stone_pickaxe")
 	var worn_pick: int = town.crew_pile_goods(-1, Vector3(60.0, 10.0, 0.0), pick, 1, "town_1")
 	town._items[worn_pick]["wear"] = 4050   # 90 % of its 4500 uses
-	var pad_rows: Array = town.crew_pad_goods(func(_x, _z): return true, Vector3(60.0, 10.0, 0.0), 3.0, "town_1").filter(func(r): return int(r[0]) == worn_pick)
+	var pad_rows: Array = town.crew_pad_goods(func(_x, _z): return true, Vector3(60.0, 10.0, 0.0), 3.0, "town_1").filter(func(row): return int(row[0]) == worn_pick)
 	check(pad_rows.size() == 1 and absf(float(pad_rows[0][3]) - 0.1) < 0.01 and bool(pad_rows[0][4]), "a worn pickaxe on the drop-off is worth a tenth of a new one and is kept whole (%s)" % str(pad_rows))
 	var new_pick: int = town.crew_pile_goods(-1, Vector3(60.0, 10.0, 0.0), pick, 1, "town_1")
 	check(new_pick != worn_pick and int(town._items[worn_pick]["count"]) == 1 and int(town._items[worn_pick]["wear"]) == 4050, "a new pickaxe laid on its spot starts its own pile: it never takes the worn one's wear")
