@@ -66,8 +66,8 @@ func _initialize() -> void:
 	var mine_id: int = next_id
 	_add(view, mine_id, MINE_STATE, 0, mine_at, {"yaw": 0.0, "pitch": 0.0, "mine_left": 64})
 	next_id += 1
-	var pile_id: int = next_id   # a log pile of 300 logs: its far end is near a spot though its first log is far
-	_add(view, pile_id, 0, log_n, Vector3(-30.0, 0.0, -60.0), {"log": true, "log_pile": true, "count": 300, "pile_yaw": 0.0, "girth": 1.0})
+	# A Felled trunk 24 m long along x: its ends are near two spots though its middle is 11 m away.
+	_add(view, next_id, 0, log_n, Vector3(-30.0, 0.0, -60.0), {"log": true, "trunk_m": 24.0, "trunk_yaw": 0.0, "girth": 1.0})
 	next_id += 1
 	check(view._world.size() >= ViewScript.CLOSE_MIN_ROWS, "%d rows: the near rows are used" % view._world.size())
 
@@ -75,9 +75,9 @@ func _initialize() -> void:
 	var in_mine: Vector3 = MineShaft.to_world(mine_at, 0.0, 0.0, Vector3(3.0, 0.3, 0.0))   # 3 m in, within the 8 m the strip reads
 	check(MineShaft.standing_in(cfg, mine_at, 0.0, 0.0, in_mine, 0.0), "the spot in the mine guide stands in it")
 
-	var spots: Array = [in_mine, Vector3(-30.0, 0.0, -60.0 + 20.0), Vector3(-30.0, 0.0, -60.0 + 40.0)]
+	var spots: Array = [in_mine, Vector3(-30.0 + 11.0, 0.0, -60.0 + 1.0), Vector3(-30.0 - 11.5, 0.0, -60.0 - 1.0)]
 
-	for k in 9:
+	for _k in 9:
 		spots.append(Vector3(rng.randf_range(-SIDE_M, SIDE_M) * 0.4, 0.0, rng.randf_range(-SIDE_M, SIDE_M) * 0.4))
 
 	var same: int = 0

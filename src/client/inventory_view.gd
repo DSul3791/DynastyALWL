@@ -1068,7 +1068,7 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 		_logs_near_msec = now
 		_logs_near = []
 
-		for id in _rows_near(feet, PUSH_NEAR_M + 2.0):   # the near rows (a log pile by its whole run, _close_pad), not every row (CLIENT_LOOPS_1JAN.md item 3)
+		for id in _rows_near(feet, PUSH_NEAR_M + 2.0):   # the near rows (a Felled trunk filed by its length, _close_pad), not every row (CLIENT_LOOPS_1JAN.md item 3)
 			var entry: Dictionary = _world[id]
 
 			if not entry.get("log", false) or _falling.has(id):   # a log pile is a solid body of its own (_dress_log_pile): the walker stands on it and walks on it
@@ -1078,6 +1078,8 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 
 			if Vector2(spot.x - feet.x, spot.z - feet.z).length() <= PUSH_NEAR_M + 2.0:
 				_logs_near.append(id)
+
+		_logs_near.sort()   # id order, as the walk of every row gave: the pushes add up in the same order
 
 	var out: Vector3 = Vector3.ZERO
 	var level: Vector3 = Vector3(move.x, 0.0, move.z)
@@ -5221,7 +5223,10 @@ func mine_left_at(feet: Vector3) -> int:
 	var rows: Array = []
 	var left: Array = []
 
-	for id in _rows_near(feet, 8.0):   # the near rows, not every row four times a second (CLIENT_LOOPS_1JAN.md item 4)
+	var near: Array = _rows_near(feet, 8.0).keys()   # the near rows, not every row four times a second (CLIENT_LOOPS_1JAN.md item 4)
+	near.sort()   # id order, as the walk of every row gave: stand_pick takes the first guide that holds the feet
+
+	for id in near:
 		var w: Dictionary = _world[id]
 
 		if w.has("mine_left") and not bool(w.get("mine_done", false)) and (w["pos"] as Vector3).distance_to(feet) < 8.0:
