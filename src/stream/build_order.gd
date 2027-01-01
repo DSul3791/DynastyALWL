@@ -168,7 +168,7 @@ static func crew_wants(town, job: Dictionary) -> bool:
 
 # The prio a worker picks a free order by: crew_prio for an early works short of its crew, else the order's own.
 static func take_prio(town, job: Dictionary) -> int:
-	if bool(job.get("after_hall", false)):   # the wagon after the hall (pick_crews marks it)
+	if bool(job.get("after_hall", str(job.get("kind", "")) == "build" and str(job.get("works", "")).begins_with("wagon"))):   # the wagon after the hall (pick_crews sets it; a new wagon order is after the hall until then)
 		return maxi(int(job.get("prio", 0)), int(town.cfg.get("works", {}).get("town_hall", {}).get("prio", 430)) + 1)
 
 	var loose: int = preload("res://src/stream/town_titles.gd").loose_prio(town, job)
@@ -254,17 +254,16 @@ static func pick_crews(town, t: Dictionary) -> void:
 	var own: Array = []
 	var bridges: Array = []
 
-	var wagon_later: bool = str(t.get("town_hall", {}).get("state", "")) != "built" and (t.get("wagon_short", []) as Array).is_empty()   # the wagon after the hall, unless the handcart and sleighs leave the sites short (wagon_short, TownWagonRun.note_short; coordinator pick 1 Jan 2027: Lane A 28f70c68, the wagon took a builder d7 as the hall was laid)
+	var short_from: int = town._day(now) - int(town.cfg.get("wagon_run", {}).get("short_days_look", 3))
+	var wagon_later: bool = str(t.get("town_hall", {}).get("state", "")) != "built" and not (t.get("wagon_short", []) as Array).any(func(d): return int(d) > short_from)   # the wagon after the hall, unless the handcart and sleighs leave the sites short (wagon_short, TownWagonRun.note_short; coordinator pick 1 Jan 2027: Lane A 28f70c68, the wagon took a builder d7 as the hall was laid)
 
 	for j in t.get("jobs", []):
 		j.erase("crew_now")
 		j.erase("crew_n")
 		j.erase("budget_hold")
 
-		if wagon_later and str(j.get("kind", "")) == "build" and str(j.get("works", "")).begins_with("wagon"):
-			j["after_hall"] = true
-		else:
-			j.erase("after_hall")
+		if str(j.get("kind", "")) == "build" and str(j.get("works", "")).begins_with("wagon"):
+			j["after_hall"] = wagon_later
 		var kind: String = str(j.get("kind", ""))
 
 		if on and bool(j.get("bridge", false)) and str(j.get("state", "")) != "done" and not town._waits_for_roads(t, j) and (j.get("after", []) as Array).all(func(id): return town._done(t, str(id))):
@@ -574,15 +573,18 @@ static func wait_on(town, t: Dictionary, job: Dictionary, rows: Array) -> Array:
 
 # The morning tools order (ServerTown._take_order): once the sawmill stands, a worker leaves it to Tom and Pax and goes to his duties
 # (coordinator pick 1 Jan 2027: Lane A 28f70c68, 14-15 worker-hours a morning on d6-d7). Guard: while a staff member is short of a tool he
-# needs (ServerTown._tools_wanted), one worker may still make tools. True: this worker skips the order.
+# needs and this order makes (an axe or a pick, ServerTown._tools_wanted), one worker may still make tools. A worker on an unpaid day
+# (_broke_crew) keeps the order: he works it unpaid for the sales. True: this worker skips the order.
 static func tools_off(town, t: Dictionary, rec: Dictionary, job: Dictionary) -> bool:
-	if str(rec.get("role", "")) != "worker" or not (t.get("works", []) as Array).has("sawmill"):
+	if str(rec.get("role", "")) != "worker" or not (t.get("works", []) as Array).has("sawmill") or town._broke_crew(rec):
 		return false
 
 	var id: String = str(rec.get("id", ""))
 	var others: Array = (job.get("workers", []) as Array).filter(func(w): return str(w) != id and str(town.staff.get(str(w), {}).get("role", "")) == "worker")
 
-	if others.is_empty() and town._tools_wanted(t).values().any(func(n): return int(n) > 0):
+	var wanted: Dictionary = town._tools_wanted(t)
+
+	if others.is_empty() and (int(wanted.get("axe", 0)) > 0 or int(wanted.get("pick", 0)) > 0):
 		return false
 
 	if (job.get("workers", []) as Array).has(id):

@@ -146,7 +146,7 @@ Dave: "make sure things are built in the correct order from now on". The rule an
 | 401 to 403 | Yard road, yard, the yard's log haul | The yard holds all town stock. |
 | 412 | Primitive smithy in the yard (`works.blacksmith`, early) | Dave 26 Dec 2026: by day 2. The first tools and parts; the smith starts when it stands. Skips the roads hold. |
 | 418 | Smelter beside it (early) | Ingots from the ore; fuel charcoal or coal. Skips the roads hold. |
-| 420 | The wagon | It carries the ore. Before the hall (Lane A 21 Dec 2026: the hall starved it). |
+| 420 | The wagon | It carries the ore. Before the hall (Lane A 21 Dec 2026: the hall starved it). Coordinator pick 1 Jan 2027 (Lane A 28f70c68): while the hall is not built, the wagon ranks after it (431), unless the sites ran short in the last 3 days with more than a wagon load waiting at the drop sites (`wagon_short`); then it comes forward at 420. |
 | 421 | Drop-off sites, once the wagon is planned (PR #2785, not merged yet: until then 590 and up) | The wagon loads only at a made site. |
 | 425 to 435 | Town hall, inn (lots 5 before) | Dave 20 Dec 2026: the hall and the inn are the first two buildings. The first workers sleep in the camp beds round the fire until the inn stands (Dave 22 Dec 2026). |
 | 438 | Sawmill | Lumber; the warehouse (mostly planks), the wagon and the smithy wait for it. |

@@ -7608,12 +7608,17 @@ func _test_build_crews() -> void:
 	tw["wagon_short"] = [5]
 	tw.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, tw)
-	check(TownScript.BuildOrder.take_prio(town, tw_wagon) == 420, "the sites ran short for want of carrying (wagon_short): the wagon comes forward")
+	check(not bool(tw_wagon.get("after_hall", true)) and TownScript.BuildOrder.take_prio(town, tw_wagon) < hall_p, "the sites ran short for want of carrying (wagon_short): the wagon comes forward (%d)" % TownScript.BuildOrder.take_prio(town, tw_wagon))
+	tw["wagon_short"] = [town._day(town._now()) - 10]
+	tw.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, tw)
+	check(TownScript.BuildOrder.take_prio(town, tw_wagon) == hall_p + 1, "a short day long ago: the wagon after the hall again")
 	tw["wagon_short"] = []
 	tw["town_hall"]["state"] = "built"
 	tw.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, tw)
-	check(TownScript.BuildOrder.take_prio(town, tw_wagon) == 420, "the hall built: the wagon at its own prio")
+	check(not bool(tw_wagon.get("after_hall", true)) and TownScript.BuildOrder.take_prio(town, tw_wagon) < hall_p, "the hall built: the wagon at its own prio")
+	check(TownScript.BuildOrder.take_prio(town, {"id": "tw2_wagon2_build", "kind": "build", "works": "wagon2", "prio": 420}) == hall_p + 1, "a new wagon order, not yet seen by pick_crews: after the hall")
 	var tt_tools: Dictionary = {"id": "tt_tools", "kind": "tools", "state": "claimed", "workers": [], "after": []}
 	var tt: Dictionary = {"id": "tt", "jobs": [tt_tools], "log": [], "staff": ["tt_a", "tt_b"], "works": []}
 	town.staff["tt_a"] = {"id": "tt_a", "town": "tt", "role": "worker", "name": "A", "tools": []}
@@ -7630,6 +7635,8 @@ func _test_build_crews() -> void:
 				town.staff[k]["tools"].append({"id": "stone_axe", "class": cls, "uses": 50.0})
 
 	check(TownScript.BuildOrder.tools_off(town, tt, town.staff["tt_a"], tt_tools) and tt_tools["workers"].is_empty(), "nobody short of a tool: the worker leaves the tools to Tom and Pax (%s)" % str(tt_tools["workers"]))
+	town.staff["tt_a"]["tools"] = (town.staff["tt_a"]["tools"] as Array).filter(func(tool): return str(tool["class"]) != "shovel")
+	check(TownScript.BuildOrder.tools_off(town, tt, town.staff["tt_a"], tt_tools), "short only of a shovel, which this order does not make: he still leaves it")
 	check(not TownScript.BuildOrder.tools_off(town, tt, {"id": "tt_tom", "role": "manager"}, tt_tools), "Tom keeps the morning tools")
 	town.staff.erase("tt_a")
 	town.staff.erase("tt_b")
