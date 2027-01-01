@@ -713,6 +713,8 @@ func _start_plan_place() -> void:
 		_inv._on_notice("%s holds only pieces a knife builds now. Pick them from the knife's list" % plan["name"])
 		return
 
+	var pipes: Array = _plan_queue.filter(func(piece): return piece.has("yaw_f"))
+	_plan_queue = _plan_queue.filter(func(piece): return not piece.has("yaw_f")) + pipes   # pipe runs and taps last: the first piece sent then carries PLAN_FIRST_FLAG (a pipe cannot), so a plan that began with a pipe no longer joins the plan before it
 	_plan_queue[0]["first"] = true   # the server starts a new plan batch with it (PLAN_FIRST_FLAG)
 	_plan_queue[0]["lift"] = clampi(int(_plan_queue[0].get("lift", 0)) + lift_steps, 0, PlacementRules.LIFT_MAX_STEPS)   # the plan's own lift (a raised building), plus the wheel
 	_inv._on_notice("Placing %s: %d pieces%s" % [plan["name"], _plan_queue.size(), " (%d left out: a knife builds them now)" % left_out if left_out > 0 else ""])
@@ -735,7 +737,7 @@ func _plan_step() -> void:
 		_net.inventory_action.rpc_id(1, Net.ACT_PLAN_PIPE, int(piece["bp"]), code, int(round(float(piece["yaw_f"]) * 100.0)) % 36000, piece["pos"])
 
 		if bool(piece.get("first", false)) and not _plan_queue.is_empty():
-			_plan_queue[0]["first"] = true   # a pipe carries no flag: the next piece starts the batch (shortcut: a plan that starts with a pipe puts that pipe in the batch before it, for PLAN_BATCH_GAP_MSEC)
+			_plan_queue[0]["first"] = true   # a pipe carries no flag: the next piece starts the batch (shortcut: only a plan of pipes alone still starts with one, and its pipes join the batch before it for PLAN_BATCH_GAP_MSEC)
 		return
 
 	_net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, int(piece["bp"]), int(piece.get("lift", 0)) + PlacementRules.PLAN_PLACE_FLAG + (PlacementRules.PLAN_FIRST_FLAG if bool(piece.get("first", false)) else 0), int(piece["yaw"]), piece["pos"])   # the far pieces of a building are in reach (R-BUILD-SAVED-PLANS)

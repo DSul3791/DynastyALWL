@@ -223,6 +223,8 @@ func _server() -> void:
 	items.place_piece(1, "mine_shaft", Vector3(-3.0, 12.0, 0.0), 0, mines.PITCH_OFFSET)
 	check(said.has("There is no ground to dig there: a mine shaft goes into the ground."), "a mine shaft in the open air is refused (%s)" % str(said))
 	check(mines.place(1, Vector3(40.0, 8.0, 0.0), 0, mines.PITCH_OFFSET, {}) == "Too far to place that.", "out of reach: refused, and the refusal returned (the rig prints it)")
+	check(mines.place(1, Vector3(60.0, 8.0, 0.0), 0, mines.PITCH_OFFSET, items._blueprints[int(items._blueprint_of_kit["mine_shaft"])]) == "Too far to place that.", "a blueprint past BLUEPRINT_REACH_M: refused")
+	check(mines.place(1, Vector3(12.0, 30.0, 0.0), 0, mines.PITCH_OFFSET, items._blueprints[int(items._blueprint_of_kit["mine_shaft"])]) != "Too far to place that.", "a blueprint past the hand reach but within BLUEPRINT_REACH_M: not refused for reach (R-BUILD-BLUEPRINT-REACH)")
 	check(inv.count_of(items.table.number_of("stone")) > 0, "digging in rock brought up stone")
 	check(mines.guide_at(Vector3(3.0, 8.0, 0.0)) == -1, "a done shaft is no guide: digging past it is ordinary digging")
 

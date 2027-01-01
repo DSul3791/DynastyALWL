@@ -610,6 +610,8 @@ def blueprint_reach():
     server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     held = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
     check("R-BUILD-BLUEPRINT-REACH", "static func place_reach_of(" in rules and "PlacementRules.place_reach_of(not blueprint.is_empty(), from_plan" in server, "placing a blueprint uses the blueprint reach, not the hand reach")
+    own = [(ROOT / ("src/stream/server_%s.gd" % k)).read_text(encoding="utf-8") for k in ("rafts", "mines", "bridges")]
+    check("R-BUILD-BLUEPRINT-REACH", all("PlacementRules.place_reach_of(not blueprint.is_empty(), false" in t for t in own), "rafts, mine shafts and bridges place a blueprint from the blueprint reach too")
     check("R-BUILD-BLUEPRINT-REACH", "BLUEPRINT_REACH_M if _blueprinting()" in held, "the ghost aims as far as a blueprint may go")
     check("R-BUILD-BLUEPRINT-REACH", "_site_reach_m(" in server and "the hammer cannot put materials in from 25 m" in (ROOT / "src/worldgen/tools/test_blueprint_kinds.gd").read_text(encoding="utf-8"), "materials go in only by a hammer hit within the hand reach (test_blueprint_kinds)")
 

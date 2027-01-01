@@ -99,7 +99,7 @@ func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionar
 		host._say(peer, refused)
 		return refused
 
-	if not any_reach and (host._peer_pos[peer] as Vector3).distance_to(at) > host.PLACE_REACH_M:
+	if not any_reach and (host._peer_pos[peer] as Vector3).distance_to(at) > PlacementRules.place_reach_of(not blueprint.is_empty(), false, host.PLACE_REACH_M):   # a blueprint from BLUEPRINT_REACH_M (R-BUILD-BLUEPRINT-REACH)
 		var refused: String = "Too far to place that."
 		host._say(peer, refused)
 		return refused

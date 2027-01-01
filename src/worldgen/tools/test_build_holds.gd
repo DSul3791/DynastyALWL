@@ -292,6 +292,7 @@ func _init() -> void:
 
 	check(solo > 0 and row_cells.all(func(id): return id > 0 and absf(float(items._items[id]["pos"].y) - solo_top) < 0.01), "a row of three ceilings goes out from a lone wall's top (%s)" % str(said))
 	check(not take_down(solo) and said.has("Take down what stands on it first."), "the lone wall stays while the row rests on it alone (%s)" % str(said))
+	check(not take_down(int(row_cells[1])) and said.has("Take down what stands on it first."), "the middle cell stays while the end cell rests on it alone (review of #3201's RULINGS line; %s)" % str(said))
 	check(take_down(int(row_cells[2])) and take_down(int(row_cells[1])) and take_down(int(row_cells[0])) and take_down(solo), "the row comes down from its far end, then the wall")
 	var wall_a: int = place("wall_section_kit", Vector3(1820.0, 10.0, 500.0))
 	var wall_b: int = place("wall_section_kit", Vector3(1820.0, 10.0, 504.0))

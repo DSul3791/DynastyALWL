@@ -70,7 +70,7 @@ func place(peer: int, at: Vector3, yaw_deg: int, lift: int, kind: String, bluepr
 	if not host._peer_pos.has(peer) or not at.is_finite():
 		return _refuse(peer, "The game does not know where you are yet. Try again in a moment.")
 
-	if (host._peer_pos[peer] as Vector3).distance_to(at) > host.PLACE_REACH_M:
+	if (host._peer_pos[peer] as Vector3).distance_to(at) > PlacementRules.place_reach_of(not blueprint.is_empty(), false, host.PLACE_REACH_M):   # a blueprint from BLUEPRINT_REACH_M (R-BUILD-BLUEPRINT-REACH)
 		return _refuse(peer, "Too far to place that.")
 
 	if not host.ground_height.is_valid():
