@@ -91,11 +91,28 @@ func _test_tom_points() -> void:
 
 func _test_conditions() -> void:
 	var sp = StaticProvider.new()
+	var dlg_src: String = FileAccess.get_file_as_string("res://src/stream/server_dialogue.gd")   # the live talk builds these hooks; a missing one hides the choice for all
+	check(dlg_src.contains("\"coins\": func() -> int: return int(items.coins_of(peer))") and dlg_src.contains("\"inn_seated\": func() -> bool: return inn_cards.seated(self, npc_id)"), "server_dialogue gives the talk its purse and inn seat hooks")
 	check(not sp.test({"coins_at_least": 2}, {"coins": func() -> int: return 1}), "1 copper: the hire choice is hidden")
 	check(sp.test({"coins_at_least": 2}, {"coins": func() -> int: return 2}), "2 copper: the hire choice shows")
 	check(not sp.test({"coins_at_least": 2}, {}), "no purse hook: hidden")
 	check(sp.test({"inn_seated": true}, {"inn_seated": func() -> bool: return true}) and not sp.test({"inn_seated": true}, {"inn_seated": func() -> bool: return false}), "the table game shows only while he holds an inn seat")
 	check(sp.test({"hour_between": [20, 6]}, {"hour": 23.0}) and sp.test({"hour_between": [20, 6]}, {"hour": 3.0}) and not sp.test({"hour_between": [20, 6]}, {"hour": 12.0}), "the night choice: 20:00 to 06:00")
+
+
+# World-looks item 2: every outfit the town roster names is a real row with clothes on the body, not only boots and a pack.
+func _test_outfits() -> void:
+	var outfits: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/outfits.json"))
+	var town_src: String = FileAccess.get_file_as_string("res://data/npcs/town.json")
+	var rx := RegEx.create_from_string("\"outfit\": \"([a-z_]+)\"")
+	var names: Dictionary = {}
+
+	for m in rx.search_all(town_src):
+		names[m.get_string(1)] = true
+
+	for o in names:
+		var worn: Array = outfits.get(o, [])
+		check(worn.size() >= 3 and worn.any(func(i): return str(i).contains("shirt") or str(i).contains("tunic") or str(i).contains("dress") or str(i).contains("jerkin") or str(i).contains("apron")), "outfit %s is dressed: %s" % [o, str(worn)])
 
 
 func _test_talk_data() -> void:
@@ -105,7 +122,8 @@ func _test_talk_data() -> void:
 	var games: int = 0
 
 	for r in roles:
-		check((roles[r]["barks"].get("asleep", []) as Array).size() > 0 and str(roles[r]["barks"]["asleep"][0]).contains("first light"), "%s: an asleep line says when the town wakes" % r)
+		var zz: Array = roles[r]["barks"].get("asleep", [])
+		check(zz.size() > 0 and zz.all(func(l): return not str(l).contains("dawn") and not str(l).contains("start work")), "%s: asleep lines are true at any hour (a night guard sleeps by day): %s" % [r, str(zz)])
 
 		for c in roles[r]["nodes"]["post"]["choices"]:
 			if str(c["text"]) == "Will you work for me?":
@@ -134,5 +152,6 @@ func _init() -> void:
 	_test_tom_points()
 	_test_conditions()
 	_test_talk_data()
+	_test_outfits()
 	print("test_town_first_hour: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

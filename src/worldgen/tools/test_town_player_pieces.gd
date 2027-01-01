@@ -2,7 +2,8 @@ extends SceneTree
 
 # A town never digs through or builds over a player's piece (coordinator 1 Jan 2027, first-hour review cure 9: "prove it first").
 # With the real ServerItems and flat ground with a 1 m rise round the spot: a player's lean-to stands on a town road line and on a lot.
-# - The road crew's stations (crew_road_station, the player's road rule) never dig or fill under the lean-to, and lay no path patch on it.
+# - The road crew's stations (crew_road_station, the player's road rule) never dig or fill under the lean-to, and lay no path patch at its middle
+#   (ServerItems blocks a patch within 1 m of a piece only; patches at its edges are existing behaviour). A control road 30 m off digs there.
 # - A town building piece placed on the lean-to (crew_place_site, the player's placing rule) is refused.
 # - A lot over it is seen as built (crew_built_near, read by ServerTown._wet_or_built when Pax picks a lot).
 #   godot --headless --path . --script res://src/worldgen/tools/test_town_player_pieces.gd
@@ -23,9 +24,9 @@ func check(ok: bool, what: String) -> void:
 		print("ok ", what)
 
 
-# 1 m higher within 6 m of x = 0 (the lean-to sits on the rise), so the road wants to dig there.
+# 1 m higher within 1 m of x = 0 (the lean-to sits on the bump), so a road wants to dig under its footprint.
 func _ground(x: float, _z: float) -> float:
-	return 11.0 if absf(x) < 6.0 else 10.0
+	return 11.0 if absf(x) < 1.0 else 10.0
 
 
 func _init() -> void:
@@ -56,6 +57,22 @@ func _init() -> void:
 	var def: Dictionary = items._structures.get("lean_to", {})
 	var half: float = maxf(float(def.get("footprint_x", 3.0)), float(def.get("footprint_z", 3.0))) * 0.5
 
+	# The lot check first (the road's own patches would count as built): the lean-to is seen, open ground is not.
+	check(items.crew_built_near(Vector3(2.0, 0.0, 2.0), 4.0, "town_1"), "a lot over the lean-to is seen as built (Pax moves the lot)")
+	check(not items.crew_built_near(Vector3(60.0, 0.0, -60.0), 4.0, "town_1"), "control: a lot on open ground is not seen as built")
+
+	# Control road 30 m off, the same bump: it digs inside the footprint's x range, so the guard below is what stops the dig.
+	var ctl: Dictionary = {"a": Vector3(-20.0, 10.0, 30.0), "b": Vector3(20.0, 10.0, 30.0), "n": 41}
+
+	for i in 41:
+		for k in 6:
+			if items.crew_road_station(ctl, i, 3):
+				break
+
+	var ctl_in: Array = digs.filter(func(d): return absf((d[0] as Vector3).x) <= half and absf((d[0] as Vector3).z - 30.0) <= half)
+	check(not ctl_in.is_empty(), "control: a road over the bump with no piece digs within the footprint's x range (%d edits)" % ctl_in.size())
+	digs.clear()
+
 	# The road: a town line straight through the lean-to, every station, a player's whole station of edits each.
 	var seg: Dictionary = {"a": Vector3(-20.0, 10.0, 0.0), "b": Vector3(20.0, 10.0, 0.0), "n": 41}
 
@@ -65,8 +82,6 @@ func _init() -> void:
 				break
 
 	var under: Array = digs.filter(func(d): return absf((d[0] as Vector3).x) <= half and absf((d[0] as Vector3).z) <= half)
-	var near: Array = digs.filter(func(d): return absf((d[0] as Vector3).x) < 6.0)
-	check(not near.is_empty() or digs.is_empty(), "the rise round the lean-to asks for digging (%d edits in all, %d on the rise)" % [digs.size(), near.size()])
 	check(under.is_empty(), "no road dig or fill under the lean-to's footprint (%s)" % str(under))
 	var patch_on: bool = false
 
@@ -84,7 +99,6 @@ func _init() -> void:
 	check(got.has("why") and not got.has("id"), "a town foundation on the lean-to is refused: %s" % str(got))
 	var free: Dictionary = items.crew_place_site("log_foundation", Vector3(30.0, 0.0, 30.0), 0, "town_1")
 	check(free.has("id"), "control: the same foundation on open ground is placed, so the refusal is the lean-to's: %s" % str(free))
-	check(items.crew_built_near(Vector3(2.0, 0.0, 2.0), 4.0, "town_1"), "a lot over the lean-to is seen as built (Pax moves the lot)")
 	check(items._items.has(lean), "the lean-to still stands after the town tried to build on it")
 
 	print("test_town_player_pieces: %d failure(s)" % failures)

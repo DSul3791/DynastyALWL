@@ -218,7 +218,7 @@
 		{"role": "innkeeper", "name": "Wynn", "woman": true, "outfit": "cook", "wage_copper": 30},
 		{"role": "farmer", "outfit": "woodsman", "wage_copper": 0},
 		{"role": "farmer", "outfit": "woodsman", "wage_copper": 0, "note": "Food plan F8b-2: the second farmer, own lease, once the first farm has its most fields and the town wants more (farm.more_fields)."},
-		{"role": "temple_keeper", "name": "Elda", "woman": true, "outfit": "merchant", "wage_copper": 20},
+		{"role": "temple_keeper", "name": "Elda", "woman": true, "outfit": "temple", "wage_copper": 20},
 		{"role": "camp_cook", "outfit": "cook", "wage_copper": 24},
 		{"role": "camp_cook", "outfit": "cook", "wage_copper": 24},
 		{"role": "camp_cook", "outfit": "cook", "wage_copper": 24}

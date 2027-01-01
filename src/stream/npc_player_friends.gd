@@ -158,6 +158,10 @@ static func town_hint(town, rec: Dictionary) -> void:
 		if st.is_empty() or not st.get("hints_seen") is Dictionary or not st["hints_seen"].has("inner_voice_hello") or st["hints_seen"].has("town_near"):
 			continue
 
+		# Not over the last hello line (the client shows one thought at a time), and not to a sleeping player (the guide waits too).
+		if Time.get_unix_time_from_system() - float(st["hints_seen"]["inner_voice_hello"]) < float(c.get("hint_after_hello_s", 30.0)) or (items.get("_asleep") is Dictionary and (items._asleep as Dictionary).has(int(peer))):
+			continue
+
 		st["hints_seen"]["town_near"] = Time.get_unix_time_from_system()   # saved with the character: once ever
 		items._dirty = true
 		var paid: bool = false   # he buys stone or logs today, with coin for them (Tom's own "What does the town need?" rules)

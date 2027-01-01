@@ -70,6 +70,7 @@ class FakeItems:
 	@warning_ignore("unused_private_class_variable")
 	var _dirty: bool = false
 	var _raw: Dictionary = {}
+	var _asleep: Dictionary = {}
 
 	func _init() -> void:
 		inv = Inventory.new(table, 20)
@@ -268,11 +269,18 @@ func _test_town_hint() -> void:
 	town.staff["m1"] = {"id": "m1", "town": "t1", "name": "Tom", "role": "manager"}
 	town.npcs.npcs["m1"] = {"pos": Vector3.ZERO}
 	town.items.peers = {1: Vector3(10, 0, 0), 2: Vector3(50, 0, 0), 3: Vector3(5, 0, 0)}
-	town.items.states = {1: {"hints_seen": {"inner_voice_hello": 1}}, 2: {"hints_seen": {"inner_voice_hello": 1}}, 3: {"hints_seen": {}}}
+	var now: float = Time.get_unix_time_from_system()
+	town.items.states = {1: {"hints_seen": {"inner_voice_hello": 1}}, 2: {"hints_seen": {"inner_voice_hello": 1}}, 3: {"hints_seen": {}}, 4: {"hints_seen": {"inner_voice_hello": now}}, 5: {"hints_seen": {"inner_voice_hello": 1}}}
+	town.items.peers[4] = Vector3(0, 0, 5)   # the hello's last line was just said: not over it
+	town.items.peers[5] = Vector3(0, 0, 6)   # asleep: not now
+	town.items._asleep = {5: {"rested": 0.0}}
 	PF.town_hint(town, town.staff["w1"])
 	check(town.items.thoughts.is_empty(), "only the manager gives the hint")
 	PF.town_hint(town, town.staff["m1"])
 	check(town.items.thoughts.size() == 1 and int(town.items.thoughts[0][0]) == 1 and str(town.items.thoughts[0][1]).contains("Tom") and str(town.items.thoughts[0][2]) == "hint_guide", "a player within 30 m after the hello hears it, naming Tom (%s)" % str(town.items.thoughts))
 	check(not str(town.items.thoughts[0][1]).contains("pay"), "no promise of pay when the town does not buy today")
 	PF.town_hint(town, town.staff["m1"])
-	check(town.items.thoughts.size() == 1, "once per character; 50 m away or before the hello: not said")
+	check(town.items.thoughts.size() == 1, "once per character; 50 m away, before the hello, just after the hello or asleep: not said")
+	town.items._asleep = {}
+	PF.town_hint(town, town.staff["m1"])
+	check(town.items.thoughts.size() == 2 and int(town.items.thoughts[1][0]) == 5, "the sleeper hears it once awake (%s)" % str(town.items.thoughts))
