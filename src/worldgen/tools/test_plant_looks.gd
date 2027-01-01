@@ -40,10 +40,13 @@ func _init() -> void:
 	fruit.resource_name = "fruit"
 	var bark: StandardMaterial3D = StandardMaterial3D.new()
 	bark.resource_name = "bark"
-	var mats: Dictionary = {"bark": bark, "broad": plain, "conifer": plain, "fruit": fruit, "berry": plain}
+	var berry: StandardMaterial3D = StandardMaterial3D.new()
+	berry.resource_name = "berry"
+	var mats: Dictionary = {"bark": bark, "broad": plain, "conifer": plain, "fruit": fruit, "berry": berry}
 
-	# Item 6: blossom in spring, on the fruit surface. The old diamonds: about 80 buds x 72 triangles (apple), three times the buds on the cherry.
-	for tree in [["apple_early", 7000], ["pear_summer", 7000], ["sour_cherry", 15000]]:
+	# Item 6: blossom in spring (species ripe in autumn: in spring they bloom), on the berry surface. The old diamonds: 80-100 buds x 64-80
+	# triangles (up to 8,000); now 68 a bud (up to 6,800). The cherry model blooms on its leaf cards: 40 triangles a card, as before.
+	for tree in [["apple_autumn", 7000], ["pear_autumn", 7000], ["wild_apple", 7000]]:
 		var row: Dictionary = rows.get(tree[0], {})
 		_check(not row.is_empty(), "%s row found" % tree[0])
 
@@ -53,7 +56,7 @@ func _init() -> void:
 		var most: int = 0
 
 		for v in range(4):
-			most = maxi(most, _triangles(TreeBuilder.build(row, float(row["height_m"][1]), v, false, mats, "spring", false, false, 1.0), "fruit"))
+			most = maxi(most, _triangles(TreeBuilder.build(row, float(row["height_m"][1]), v, false, mats, "spring", false, false, 1.0), "berry"))
 
 		print("COUNT %s spring blossom triangles (most of 4 variants): %d" % [tree[0], most])
 		_check(most > 300, "%s blossoms in spring" % tree[0])

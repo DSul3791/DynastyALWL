@@ -656,7 +656,8 @@ const LIMB_CURVE_SEGS := [3, 2]
 
 
 # The Bezier control points of a smooth limb from `from` to `to`: it leaves along `came` (the parent limb's end direction; none: straight at
-# `to`) blended with its own line, and passes near `mid` when one is given (the oak's old kink point), so the crown keeps its old shape.
+# `to`) blended with its own line, and passes through `mid` when one is given and `came` is none (near it, within about a tenth of the
+# length, when `came` bends the start), so the crown keeps its old shape.
 static func _limb_curve(from: Vector3, to: Vector3, came: Vector3, mid: Variant = null) -> Array:
 	var line: Vector3 = to - from
 	var reach: float = line.length()
@@ -2567,7 +2568,13 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 		for k in range(0, foliage.v.size(), 4):
 			var mid: Vector3 = (foliage.v[k] + foliage.v[k + 2]) * 0.5
 			var reach: float = foliage.v[k].distance_to(foliage.v[k + 2]) * 0.4
-			_cluster(crop, rng, mid, reach, CHERRY_BLOSSOM_TINT, false, 2 if far else 5)
+			if far:
+				_cluster(crop, rng, mid, reach, CHERRY_BLOSSOM_TINT, false, 2)
+			else:
+				# WORST_TEN item 6 (1 Jan 2027): five diamonds a leaf card (40 triangles) read as paper cut-outs. Two flowers now, no centre bead (40).
+				for f in range(2):
+					var off: Vector3 = Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.3, 0.3), rng.randf_range(-1.0, 1.0)) * reach * 0.6
+					_flat_blossom(crop, rng, mid + off, rng.randf_range(0.045, 0.06), CHERRY_BLOSSOM_TINT, false)
 		return
 
 	# Fruit shows only while it can be picked (Dave 14 Dec 2026: "trees that are out of season shouldnt have fruit on them"): `ripe` is the
@@ -2620,10 +2627,10 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 				at = clumps[rng.randi() % clumps.size()]   # the stalk starts at the card's corner itself, so the fruit hangs from the clump (it floated up to 10 cm off it)
 		if blossom:
 			# WORST_TEN item 6 (1 Jan 2027): a blossom bud was a _cluster heap of 8-10 diamonds 30 cm across (64-80 triangles). Now a spray of
-			# BLOSSOM_SPRAY five-petal flowers, 9-12 cm across (20 triangles each, the yellow centre (8) on the first only): 68 a bud, 48 on the
-			# cherry (two flowers, three times the buds). Fewer triangles than before, and it reads as flowers.
+			# BLOSSOM_SPRAY five-petal flowers, 9-12 cm across (20 triangles each, the yellow centre (8) on the first only): 68 a bud. Fewer
+			# triangles than before, and it reads as flowers. (The cherry model blooms in the in_bloom branch above.)
 			var petal: Color = BLOSSOM_TINT_PEAR if pear or cherry else BLOSSOM_TINT
-			for f in range(BLOSSOM_SPRAY - (1 if cherry else 0)):
+			for f in range(BLOSSOM_SPRAY):
 				var off: Vector3 = Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.5, 0.3), rng.randf_range(-1.0, 1.0)) * 0.09
 				var shade: float = rng.randf_range(0.9, 1.1)
 				_flat_blossom(crop, rng, at + off, rng.randf_range(0.045, 0.06), Color(petal.r * shade, petal.g * shade, petal.b * shade, petal.a), f == 0)
@@ -4230,9 +4237,8 @@ static func _reed_stand(look: Dictionary, bark: Acc, leaves: Acc, rng: RandomNum
 				else:
 					# WORST_TEN item 1 (1 Jan 2027): one octahedron 0.6 m tall at h 3 m read as a pale spear. A soft plume 0.2-0.3 m long now: REED_PLUME_GRAINS
 					# small grains that arch out and droop from the stem top, thinner toward the tip, darker at the base (40 triangles a stem, was 8).
-					var hash_r: float = fposmod(sin(tip.x * 12.9898 + tip.z * 78.233) * 43758.5453, 1.0)   # not rng: the other stems keep their old places
-					var plen: float = lerpf(0.2, 0.3, hash_r)
-					var tone: float = lerpf(0.8, 1.0, fposmod(hash_r * 7919.0, 1.0))
+					var tone: float = rng.randf_range(0.9, 1.1)   # the old plume's one rng draw a stem, kept so the other stems keep their places
+					var plen: float = lerpf(0.2, 0.3, fposmod(sin(tip.x * 12.9898 + tip.z * 78.233) * 43758.5453, 1.0))
 					for g in range(REED_PLUME_GRAINS):
 						var t: float = float(g) / float(REED_PLUME_GRAINS - 1)
 						var at: Vector3 = tip + out * plen * 0.45 * t + Vector3(0.0, plen * (0.35 * t - 0.75 * t * t), 0.0)
