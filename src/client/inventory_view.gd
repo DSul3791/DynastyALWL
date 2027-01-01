@@ -4099,8 +4099,18 @@ const WORLD_SLICE_MIN := 24
 const WORLD_SLICE_USEC := 4000
 var _world_backlog: Array = []        # rows to dress, and PackedInt32Array removals, in arrival order
 
+# A town piece whose model file is not read yet is held back, not drawn, while a loader thread reads the file (ModelFiles.file_to_wait; perf
+# thread 1 Jan 2027: one .glb read on the main thread cost up to 1073 ms when a new town came into view). It is drawn once the file is read,
+# in arrival order behind the backlog. A piece this close to the player is drawn at once (its read finished here), so nothing close appears late.
+const MODEL_WAIT_CLOSE_M := 40.0
+var model_streaming: bool = false     # terrain_client sets it once the world's first draw is released; before (the Joining window, tests) rows draw at once
+var _model_wait: Dictionary = {}      # id -> its newest row, held until its model file is read
+
 
 func _queue_world_items(added: Array, removed: PackedInt32Array) -> void:
+	if model_streaming or not _model_wait.is_empty():
+		added = _hold_for_models(added, removed)
+
 	if added.size() <= WORLD_SLICE_MIN and _world_backlog.is_empty():
 		_on_world_items(added, removed)
 		return
@@ -4112,7 +4122,61 @@ func _queue_world_items(added: Array, removed: PackedInt32Array) -> void:
 		_world_backlog.append(removed)
 
 
+# The rows to draw now; a row whose model file is still read far from the player is held (newest row per id). A removal drops a held row.
+func _hold_for_models(added: Array, removed: PackedInt32Array) -> Array:
+	for id in removed:
+		_model_wait.erase(id)
+
+	if not model_streaming:
+		return added
+
+	var now: Array = []
+	var here: Vector3 = _player_position.call() if _player_position.is_valid() else Vector3.INF
+
+	for row in added:
+		var state: int = int(row[4]) if row.size() > 4 else 0
+		var file: String = ModelFiles.file_to_wait(state) if state != 0 else ""
+
+		if file == "":
+			_model_wait.erase(int(row[0]))   # a newer look needs no wait: an older held row must not follow it
+			now.append(row)
+		elif row[3] is Vector3 and (row[3] as Vector3).distance_to(here) > MODEL_WAIT_CLOSE_M:
+			_model_wait[int(row[0])] = row
+		else:
+			ModelFiles.file_ready(file, true)
+			_model_wait.erase(int(row[0]))
+			now.append(row)
+
+	return now
+
+
+# Held rows whose file is read now, or which the player has come close to, go to the end of the backlog (after any removal queued before them).
+func _release_model_rows() -> void:
+	var here: Vector3 = _player_position.call() if _player_position.is_valid() else Vector3.INF
+	var due: Array = []
+	var read: Dictionary = {}   # file -> read: each file is asked once a frame, however many pieces wait for it
+
+	for id in _model_wait:
+		var row: Array = _model_wait[id]
+		var file: String = str(ModelFiles.placed_row(int(row[4])).get("file", ""))
+
+		var close: bool = not (row[3] is Vector3) or (row[3] as Vector3).distance_to(here) <= MODEL_WAIT_CLOSE_M
+
+		if not read.get(file, false) and (close or not read.has(file)):
+			read[file] = ModelFiles.file_ready(file, close)   # close: the read is finished here, so the piece is not drawn late in sight
+
+		if read[file]:
+			due.append(id)
+
+	for id in due:
+		_world_backlog.append(_model_wait[id])
+		_model_wait.erase(id)
+
+
 func _drain_world_backlog() -> void:
+	if not _model_wait.is_empty():
+		_release_model_rows()
+
 	if _world_backlog.is_empty():
 		return
 

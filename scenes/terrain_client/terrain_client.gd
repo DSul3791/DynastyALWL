@@ -7976,6 +7976,9 @@ func _process(delta: float) -> void:
 		DynastyBodyScript.queue_open = true
 		FeatureWarmScript.record(self)
 
+		if items != null:
+			items.model_streaming = true   # town pieces now wait for their model file on a loader thread (inventory_view _hold_for_models)
+
 		if is_instance_valid(_feature_warm):
 			_feature_warm.queue_free()   # its materials may go now: the world's own hold the shared shaders
 	_log_frame(delta)

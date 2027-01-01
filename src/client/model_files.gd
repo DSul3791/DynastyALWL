@@ -22,6 +22,14 @@ static var _scenes: Dictionary = {}   # file -> its PackedScene, or null when it
 static var _held: Dictionary = {}     # item id -> the looks fields its model adds, {} when it has none here (looked up once a run)
 static var _used: Dictionary = {}     # file -> true: asked for by scene() in this run (read_files: the next join's warm list)
 static var _backing_meshes: Dictionary = {}   # a row's backing boxes and colour -> their one shared mesh
+static var _loading: Dictionary = {}  # file -> its path, asked on a loader thread (file_to_wait) and not yet taken (file_ready)
+
+# Town pieces whose model file is not read yet wait for a loader thread instead of reading it on the main thread (perf thread 1 Jan 2027,
+# /mnt/project-files/lane2/perf/WORLD_LOAD_STUTTER.md: one .glb read in one frame cost up to 1073 ms). Only the kinds the world view never
+# changes after the dress wait: the moving kinds (lids, gates, cages), the mill, lit fixtures (fixture_shift), fireplaces (chimney_z) and
+# ember rows are set up from the dressed model by the view, so they still read at once.
+const WAIT_KINDS := ["whole", "door"]
+const WAIT_KEYS := ["fixture_shift", "chimney_z", "embers"]
 
 
 static func data() -> Dictionary:
@@ -33,7 +41,7 @@ static func data() -> Dictionary:
 
 
 static func path_of(file: String) -> String:
-	return file if file.begins_with("res://") else str(data().get("root", "res://assets/models/")) + file   # a full path: a model already in the game (the starter torch)
+	return file if file.begins_with("res://") or file.begins_with("user://") else str(data().get("root", "res://assets/models/")) + file   # a full path: a model already in the game (the starter torch)
 
 
 # The model file's scene, or null while it is not in the project. Held so the resource cache keeps it.
@@ -45,6 +53,52 @@ static func scene(file: String) -> PackedScene:
 		_scenes[file] = load(path) as PackedScene if ResourceLoader.exists(path) else null
 
 	return _scenes[file]
+
+
+# The model file a placed state must wait for before it is drawn, or "" when it need not wait: no model row, the file is read already (or
+# is not in the project: the code-built look is drawn at once, as on Lane B), or a kind that reads at once (WAIT_KINDS, WAIT_KEYS). The first
+# call for a file asks a loader thread for it; file_ready says when it is read.
+static func file_to_wait(state: int) -> String:
+	var row: Dictionary = placed_row(state)
+	var file: String = str(row.get("file", ""))
+
+	if file == "" or _scenes.has(file) or not (str(row.get("kind", "whole")) in WAIT_KINDS):
+		return ""
+
+	for key in WAIT_KEYS:
+		if row.has(key):
+			return ""
+
+	if not _loading.has(file):
+		var path: String = path_of(file)
+
+		if not ResourceLoader.exists(path) or ResourceLoader.load_threaded_request(path, "", false) != OK:
+			return ""   # scene() reads it at once, as before
+
+		_loading[file] = path
+
+	_used[file] = true   # the next join's warm lists it (read_files), as scene() does
+	return file
+
+
+# True once `file` is read and kept for scene(). `at_once`: finish the read here on the main thread (it blocks only for what is left of it;
+# a piece close to the player is never drawn late). A file nobody asked a loader thread for counts as ready: scene() reads it as before.
+static func file_ready(file: String, at_once: bool = false) -> bool:
+	if _scenes.has(file) or not _loading.has(file):
+		return true
+
+	var path: String = _loading[file]
+
+	if not at_once and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		return false
+
+	var packed: PackedScene = ResourceLoader.load_threaded_get(path) as PackedScene   # a failed read is taken too, so its request ends (null: the code-built look)
+	_loading.erase(file)
+
+	if not _scenes.has(file):
+		_scenes[file] = packed
+
+	return true
 
 
 # The looks.json fields a held item's model adds (basic_look.gd entry merges them): the model path, its turn, length and grip, and the shape it is
