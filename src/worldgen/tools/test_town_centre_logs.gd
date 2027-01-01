@@ -74,6 +74,13 @@ class FakeTown:
 	var towns: Array = []
 	var yard_laid: Array = []   # [number, count]
 	var done: Array = []
+	var _dirty: bool = false
+
+	func _pile_spot(_y: Dictionary, k: int) -> Vector3:
+		return Vector3(100.0 + 4.0 * float(k), 0.0, 0.0)
+
+	func _at_work(_rec: Dictionary, _job: Dictionary) -> bool:
+		return true
 
 	func town_of(id: String) -> Dictionary:
 		for t in towns:
@@ -215,8 +222,14 @@ func _init() -> void:
 	var move: Array = t["jobs"].filter(func(j): return str(j["id"]) == "tc_centre_piles")
 	check(move.size() == 1 and str(move[0]["centre_logs"]) == "piles" and int(move[0]["prio"]) == 404, "the yard exists: one haul order moves the centre piles")
 	var steps: int = 0
+	town.staff["cw"] = {"id": "cw"}
+	move[0]["workers"] = ["cw"]   # one hand: a player's load of 2 logs (42 kg, 18 kg a log) a walk (town_log_carry.gd)
+	CL.carry_step(town, t, move[0])
+	check(town.yard_laid.is_empty() and move[0].has("go") and int(move[0]["go"]["n"]) == 2 and (move[0]["go"]["at"] as Array)[0] >= 100.0, "he picks up 2 logs and walks them to the yard's pile; none laid yet (%s)" % str(move[0].get("go", {})))
+	CL.carry_step(town, t, move[0])
+	check(town.yard_laid.size() == 1 and int(town.yard_laid[0][1]) == 2 and not move[0].has("go"), "at the pile he lays his 2 logs (%s)" % str(town.yard_laid))
 
-	while str(move[0].get("state", "")) != "done" and steps < 100:
+	while str(move[0].get("state", "")) != "done" and steps < 200:
 		CL.carry_step(town, t, move[0])
 		steps += 1
 

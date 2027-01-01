@@ -10022,7 +10022,7 @@ func work_spot(rec: Dictionary) -> Vector3:
 				return _v3(safe)
 	elif str(job["kind"]) == "haul":
 		var stop: Array = job["stops"][mini(int(job["i"]), (job["stops"] as Array).size() - 1)]
-		at = Vector2(float(stop[0]), float(stop[1]))
+		at = Vector2(float(job["go"]["at"][0]), float(job["go"]["at"][2])) if job.has("go") else Vector2(float(stop[0]), float(stop[1]))   # carrying logs to the yard's pile (town_log_carry.gd)
 	elif str(job["kind"]) == "tools":
 		var trip: Dictionary = (job.get("trips", {}) as Dictionary).get(str(rec.get("id", "")), {})
 
@@ -10361,14 +10361,14 @@ func _haul_step(t: Dictionary, job: Dictionary) -> bool:
 		return _finish(t, job, "logs hauled to the yard")
 
 	var stop: Array = stops[int(job["i"])]
-	var taken: Array = items.crew_take_logs(_v3(Vector2(float(stop[0]), float(stop[1]))), float(cfg.get("haul_reach_m", 8.0)), int(cfg.get("haul_logs_a_step", 4)))
+	var taken: Array = preload("res://src/stream/town_log_carry.gd").step(self, t, job, func(n): return items.crew_take_logs(_v3(Vector2(float(stop[0]), float(stop[1]))), float(cfg.get("haul_reach_m", 8.0)), n))   # by hand, a player's load each, walked to the pile (NPC same rules)
 
 	if taken.is_empty():
 		job["i"] = int(job["i"]) + 1   # nothing left here: the next stop
 		return false
 
 	for row in taken:
-		_yard_logs(t, int(row[0]), int(row[1]))
+		if int(row[0]) >= 0: _yard_logs(t, int(row[0]), int(row[1]))   # BUSY rows are -1: carrying or waiting
 
 	return false
 
