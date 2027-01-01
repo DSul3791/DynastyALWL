@@ -1,6 +1,6 @@
 extends SceneTree
 
-# The hammer's blueprint list (src/client/hammer_blueprints.gd): rows with have/need counts, the hammer tier filter, the Item - Tier order, the search, the groups, the one-click pick and the build screen.
+# The hammer's blueprint list (src/client/hammer_blueprints.gd): rows with need/have counts, the hammer tier filter, the Item - Tier order, the search, the groups, the one-click pick and the build screen.
 #   godot --headless --path . --script res://src/worldgen/tools/test_hammer_list.gd
 
 const ListScript := preload("res://src/client/hammer_blueprints.gd")
@@ -45,13 +45,13 @@ func _init() -> void:
 		if str(row["name"]) == "Crate":
 			wall = row
 
-	check(wall.get("kit", "") == "wooden_crate_kit" and str(wall["text"]) == "plank 0/5, copper nails or better 0/8", "crate row: kit and have/need text (%s)" % str(wall.get("text", "")))
+	check(wall.get("kit", "") == "wooden_crate_kit" and str(wall["text"]) == "5 plank (have 0), 8 copper nails or better (have 0)", "crate row: kit and have/need text (%s)" % str(wall.get("text", "")))
 	pack.add(table.number_of("lumber"), 4)
 	pack.add(table.number_of("nails"), 8)
 	check(not list.rows(1).filter(func(r): return r["name"] == "Crate")[0]["can"], "4 of 5 planks is short")
 	pack.add(table.number_of("lumber"), 1)
 	var wall_now: Dictionary = list.rows(1).filter(func(r): return r["name"] == "Crate")[0]
-	check(bool(wall_now["can"]) and str(wall_now["text"]) == "plank 5/5, copper nails or better 8/8", "5 planks (lumber, shown as Plank since the item system renames 10 Nov 2026) and 8 nails cover the crate (%s)" % str(wall_now["text"]))
+	check(bool(wall_now["can"]) and str(wall_now["text"]) == "5 plank (have 5), 8 copper nails or better (have 8)", "5 planks (lumber, shown as Plank since the item system renames 10 Nov 2026) and 8 nails cover the crate (%s)" % str(wall_now["text"]))
 	# A group cost counts every member in the pack, as the server does (Inventory.count_fill): oak logs cover a blueprint asking for logs.
 	var log_row: Dictionary = {}
 
@@ -67,7 +67,7 @@ func _init() -> void:
 		if int(row["number"]) == int(log_row.get("number", -1)):
 			log_text = str(row["text"])
 
-	var log_part: String = "%s %d/%d" % [table.in_sentence(str(table.entry("log").get("name", "log"))), int(log_row.get("count", 0)), int(log_row.get("count", 0))]
+	var log_part: String = "%d %s (have %d)" % [int(log_row.get("count", 0)), table.in_sentence(str(table.entry("log").get("name", "log"))), int(log_row.get("count", 0))]
 	check(not log_row.is_empty() and log_text.contains(log_part), "oak logs in the pack count for a log cost (%s, wanted %s)" % [log_text, log_part])
 	pack.remove(table.number_of("log_oak"), int(log_row.get("count", 0)))
 	# The list counts what a build draws on, the pack and the craft stock in reach (held_item.gd sets stock_count to InventoryView.stock_fill).
@@ -77,7 +77,7 @@ func _init() -> void:
 	list.stock_count = func(number: int) -> int:
 		return pack.count_fill(number) + int(in_chest.get(number, 0))
 	var stocked: Dictionary = list.rows(1).filter(func(r): return r["name"] == "Crate")[0]
-	check(bool(stocked["can"]) and str(stocked["text"]) == "plank 5/5, copper nails or better 8/8", "8 nails in a chest in reach cover the crate with none in the pack (%s)" % str(stocked["text"]))
+	check(bool(stocked["can"]) and str(stocked["text"]) == "5 plank (have 5), 8 copper nails or better (have 8)", "8 nails in a chest in reach cover the crate with none in the pack (%s)" % str(stocked["text"]))
 	list.stock_count = Callable()
 	pack.add(nails_n, 60)
 
@@ -122,7 +122,7 @@ func _init() -> void:
 	check(visible_rows == found.size(), "typing filters the rows on screen (%d)" % visible_rows)
 	var crate_no: int = int(shown.rows(1).filter(func(r): return r["name"] == "Crate")[0]["number"])
 	shown._hover({"kind": "bp", "number": crate_no})
-	check(shown.detail_text().contains("Plank  5 / 5") and shown.detail_text().contains("Copper nails or better"), "pointing at a row shows its materials, have / need (%s)" % shown.detail_text().left(80))
+	check(shown.detail_text().contains("Plank  need 5, have 5") and shown.detail_text().contains("Copper nails or better"), "pointing at a row shows its materials, have / need (%s)" % shown.detail_text().left(80))
 	# Esc empties the search box first, then shuts the screen; a tab click empties the search; right click shuts it (BS-4).
 	var esc: InputEventKey = InputEventKey.new()
 	esc.keycode = KEY_ESCAPE
