@@ -814,14 +814,14 @@ func _snap_free() -> bool:
 # The snap the ghost shows (QA #241): an anchored snap (a building piece or a foundation) taken at one aim is held while the aim stays within
 # SNAP_HOLD_M (or SNAP_HOLD_SHARE of the aim's distance, far off) of that aim and nothing it was for changed (the piece, R's turn, the lift, snap off, the rows near: a piece set down or taken
 # away drops it). The server snaps the sent spot again, so a held spot goes down where it shows. Every other answer is snap()'s own.
-func held_snap(snapped: Array, aim_at: Vector3, anchored: bool, aim_m: float, asked: Array) -> Array:
+func held_snap(found: Array, aim_at: Vector3, anchored: bool, aim_m: float, asked: Array) -> Array:
 	if not _snap_held.is_empty() and _snap_held_for == asked and _snap_held_aim.distance_to(aim_at) <= maxf(SNAP_HOLD_M, SNAP_HOLD_SHARE * aim_m):
 		return _snap_held   # still on the anchor it snapped to: no flicker to a neighbour (or off it) until the aim clearly leaves
 
-	_snap_held = snapped if anchored and bool(snapped[2]) else []
+	_snap_held = found if anchored and bool(found[2]) else []
 	_snap_held_aim = aim_at
 	_snap_held_for = asked
-	return snapped
+	return found
 
 
 # The degrees one press of R turns the piece `kit` places.
