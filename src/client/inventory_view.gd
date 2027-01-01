@@ -9787,6 +9787,8 @@ func _tooltip(number: int, count: int, fill_ml: int = 0, item_inst: Dictionary =
 		if float(entry.get("warmth", 0.0)) > 0.0:
 			text += " Keeps %d%% of your body heat in." % int(round(float(entry["warmth"]) * 100.0))
 
+		text += preload("res://src/shared/rain_gear_text.gd").shed_line(entry)   # QA #196: the cloaks and the coat shed rain (items.json rain_shed)
+
 		if _stealth_cfg.is_empty():
 			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/clothing.json"))
 			_stealth_cfg = (parsed as Dictionary).get("stealth", {"none": true}) if typeof(parsed) == TYPE_DICTIONARY else {"none": true}
