@@ -10101,7 +10101,7 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 
 			for id in job["workers"]:
 				if _counts_as_hand(staff.get(str(id), {}), job) and not bool(staff.get(str(id), {}).get("lie_down", false)) and has_tool(staff.get(str(id), {}), _tool_kind(staff.get(str(id), {}), job)) and _at_work(staff.get(str(id), {}), job):
-					hands += _speed(staff.get(str(id), {}), "rocks" if job.has("rock") else str(job["kind"]))
+					hands += _speed(staff.get(str(id), {}), "rocks" if job.has("rock") and str(job["kind"]) in ["road", "path"] else str(job["kind"]))
 					staff[str(id)]["at_s"] = now   # he worked at the spot this hour (crew check: the spot moves on delivery trips)
 
 			if hands > 0.0:
