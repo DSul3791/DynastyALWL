@@ -1004,7 +1004,7 @@ func call_checks() -> void:
 	items._calls_at.clear()
 	for n in 4:
 		items._animal_call(1, inv, slot)
-		items._calls_at[1] = (items._calls_at[1] as Array).map(func(t): return int(t) - items.CALL_GAP_MS - 1)   # past the gap between calls
+		items._calls_at[items.key_of(1)] = (items._calls_at[items.key_of(1)] as Array).map(func(t): return int(t) - items.CALL_GAP_MS - 1)   # past the gap between calls
 
 	check(said.any(func(t): return str(t).begins_with("Too much calling")), "a fourth call within a minute draws nothing: the animals grow wary")
 	near = []

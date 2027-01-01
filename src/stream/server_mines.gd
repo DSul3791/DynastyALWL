@@ -750,3 +750,8 @@ func crew_done_rows(town_id: String) -> Array:
 			out.append({"pos": it["pos"], "yaw": float(it["struct"]["yaw"]), "pitch": float(it["struct"].get("pitch", 0.0))})
 
 	return out
+
+
+# A player's connection left: its last "breaks ore to stone" word time goes (a new connection has a new peer id).
+func forget(peer: int) -> void:
+	_told_ms.erase(peer)
