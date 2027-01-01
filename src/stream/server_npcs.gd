@@ -317,7 +317,7 @@ func tick(delta: float) -> void:
 
 		npc["acc"] += delta
 
-		if npc["acc"] < 1.0 / hz:
+		if not _due(npc, id, hz):
 			continue
 
 		var dt: float = npc["acc"]
@@ -326,6 +326,28 @@ func tick(delta: float) -> void:
 
 		if npc.has("doors"):
 			_town_doors(npc)   # a door it opened shuts behind it even when it stopped near it (review S4)
+
+
+# True once in each 1 / hz s for this NPC, at its own offset in that time (perf thread 1 Jan 2027): every NPC's acc started at 0 and was reset
+# together, so all town staff near a player planned on the same tick at 10 Hz (and all far ones on one tick every 2 s at 0.5 Hz): the whole
+# town's plan cost in one tick. Offsets are given in turn by the golden ratio, so any number of NPCs spread evenly over the ticks whatever the hz
+# (random offsets bunched: 40 NPCs at 0.5 Hz put 3 or more on one tick in most runs).
+const STEP_PHASE_GAP := 0.6180339887
+var _phases_given: int = 0
+
+
+func _due(npc: Dictionary, _id: Variant, hz: float) -> bool:
+	if not npc.has("step_ph"):
+		npc["step_ph"] = fmod(float(_phases_given) * STEP_PHASE_GAP, 1.0)
+		_phases_given += 1
+
+	var slot: int = floori(_t * hz + float(npc["step_ph"]))
+
+	if slot == int(npc.get("step_slot", -1)):
+		return false
+
+	npc["step_slot"] = slot
+	return true
 
 
 # Where a dormant NPC counts as standing: the marker of its package now, else its home or the first marker.
