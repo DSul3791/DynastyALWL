@@ -3388,7 +3388,7 @@ func gather(peer: int, species_name: String, kind: String, flora_key: String, fl
 
 	var plant_season: String = _plant_season(flora_key) if season_now.is_valid() or season_at.is_valid() else ""
 
-	if not entry.is_empty() and plant_season != "" and not GatherRules.in_season(entry, plant_season):
+	if not entry.is_empty() and plant_season != "" and not GatherRules.in_season(entry, plant_season) and not GatherRules.picks_all_year(entry, rows):
 		return false   # out of season: nothing to pick (the client shows no prompt either); refused quietly, no item and no tool wear
 	var natural: String = ""
 
@@ -3625,12 +3625,34 @@ func _gather_fruit_tree(peer: int, species_name: String, flora_key: String, plan
 	return true
 
 
+# An all-year grass-tuft herb picked out of its season (GatherRules.off_season_rows): its plain rows; it stays, stripped like a picked harvest plant,
+# so FloraView does not draw it until the season changes (#3218), and its food or medicine comes back in its season.
+func _gather_off_season(peer: int, chunk_key: String, plant: int, stamp: int, rows: Array, seed_value: int) -> bool:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var more: float = skill_factor(peer, "gather_plant") * maxf(swath_mult, 1.0)
+	practice(peer, "gather_plant")
+
+	for row in rows:
+		give(peer, table.number_of(str(row[0])), maxi(1, int(round(float(roll_amount(peer, rng, int(row[1]), int(row[2]))) * more))))
+
+	if not _stripped.has(chunk_key):
+		_stripped[chunk_key] = {}
+
+	_stripped[chunk_key][plant] = stamp
+	plant_stays = true
+	_dirty = true
+	return true
+
+
 func _gather_berries(peer: int, species_name: String, flora_key: String, berry: Dictionary, plant_height: float, plant_position: Vector3 = Vector3.INF) -> bool:
 	var entry: Dictionary = _flora_by_name.get(species_name, {})
 	var seasons: Array = entry.get("season", [])
 	var season: String = _plant_season(flora_key) if season_now.is_valid() or season_at.is_valid() else "all"
+	var plain: Array = GatherRules.off_season_rows(entry, _drops)
+	var off_season: bool = not plain.is_empty() and not ((seasons.is_empty() or seasons.has("all") or seasons.has(season)) and not GatherRules.harvest_row(_drops, species_name, season).is_empty())
 
-	if not (seasons.is_empty() or seasons.has("all") or seasons.has(season)):
+	if not off_season and not (seasons.is_empty() or seasons.has("all") or seasons.has(season)):
 		_say(peer, "Not in season")
 		return false
 
@@ -3641,6 +3663,9 @@ func _gather_berries(peer: int, species_name: String, flora_key: String, berry: 
 	if int((_stripped.get(parts[0], {}) as Dictionary).get(plant, -1)) == stamp:
 		_say(peer, "Nothing left to pick this season")
 		return false
+
+	if off_season:
+		return _gather_off_season(peer, parts[0], plant, stamp, plain, hash(flora_key) ^ stamp ^ 0x5bd1e995)   # a grass-tuft herb out of season: plain fibre, bare (not drawn) until the season changes
 
 	berry = GatherRules.harvest_row(_drops, species_name, season)   # a by-season row (wild rose) gives this season's product
 
