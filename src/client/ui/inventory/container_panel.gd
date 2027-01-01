@@ -30,7 +30,7 @@ var _prices: Button       # the owner's price window for a sales stall (R-TRADE-
 var _grid: GridContainer  # the container's wells, one per slot of chest_inv (a body's remains can hold a pack that grew past 30)
 var _parts: Label         # a Smelter's parts under its wells: which slots are the fuel hopper, the ore input and the rack (master s2.7)
 var _scroll: ScrollContainer   # the wells' scroll
-var _tools: HBoxContainer      # Sort both and Stack into my chests under the wells
+var _stack_hint: Button        # Stack into my chests (hidden on a station's compact store)
 var compact: bool = false      # shown under a crafting station's recipe list (set_compact), not in place of it
 var _autoload: Button         # Autoload: a list of what lies on the ground round the container; a pick loads it (protocol 139)
 var _autoload_keep: CheckBox   # beside it: keep loading the picked item every 10 minutes
@@ -176,12 +176,12 @@ func build() -> void:
 
 	# The tools under the grid.
 	var tools: HBoxContainer = HBoxContainer.new()
-	_tools = tools
 	tools.custom_minimum_size = Vector2(0.0, 32.0)
 	tools.add_theme_constant_override("separation", 24)
 	box.add_child(tools)
 	tools.add_child(_hint("Sort both", "sort_both", "Sort your pack and this container in the pack's order", sort_pack))
-	tools.add_child(_hint("Stack into my chests", "stack_nearby", "Add to stacks your own chests nearby already hold", stack_nearby))
+	_stack_hint = _hint("Stack into my chests", "stack_nearby", "Add to stacks your own chests nearby already hold", stack_nearby)
+	tools.add_child(_stack_hint)
 
 	view._frame.craft_column.add_child(box)     # the Craft column; InventoryView._show_tab shows it or the recipes
 
@@ -189,7 +189,7 @@ func build() -> void:
 # A crafting station's store (Dave 17 Nov 2026: "I just used the primative smithy and didnt like the way there is a separate chest inventory. it
 # should be combined so when it makes items they appear so the player can see them"; "on the left it lists the items you can craft"): on, the
 # station's one store moves beside its recipe list, over the recipe card (recipe_list.store_holder), its wells 60 px and 5 across, so what the
-# station makes is seen landing in it; Sort both and Stack into my chests step aside for the room. Off, the full-size store of a chest or fire,
+# station makes is seen landing in it; Stack into my chests steps aside for the room, Sort both stays (QA #191). Off, the full-size store of a chest or fire,
 # back in the Craft column. InventoryView._show_tab sets it.
 func set_compact(on: bool) -> void:
 	if root == null or not is_instance_valid(root):
@@ -207,7 +207,7 @@ func set_compact(on: bool) -> void:
 
 	root.size_flags_vertical = Control.SIZE_SHRINK_BEGIN if on else Control.SIZE_EXPAND_FILL
 	_grid.columns = COMPACT_COLUMNS if on else LOOK_COLUMNS
-	_tools.visible = not on
+	_stack_hint.visible = not on   # QA #191 ("could we sort inventories of workbenches by weight?"): a station's store keeps Sort both; only Stack steps aside
 
 	for slot in view._chest_buttons:
 		slot.set_unit(_well_px() / ItemSlot.SLOT_PX)

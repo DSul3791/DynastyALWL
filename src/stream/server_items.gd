@@ -9,6 +9,7 @@ extends RefCounted
 # Until accounts exist an inventory is filed under the key the client made for itself.
 
 const FlameRules := preload("res://src/shared/flame_rules.gd")
+const SortRules := preload("res://src/shared/sort_rules.gd")   # Sort both: the pack's own sort rule (QA #190, #191)
 const RoomSmoke := preload("res://src/shared/room_smoke.gd")   # smoke fills a closed room (QA #172)
 const MineSites := preload("res://src/worldgen/runtime/mine_sites.gd")   # what an abandoned mine left behind (cave scatter kind 2)
 const Mentors := preload("res://src/stream/server_mentors.gd")   # mentor and apprentice: faster practice beside a much better player
@@ -40280,8 +40281,8 @@ func _bulk_stack_nearby(peer: int, inv) -> Array:
 	return [moved, touched.keys()]
 
 
-# Sort: the stacks in slots [from, to) of an inventory are put in order by the client's sort key (1 name, 2 and 3 weight up and down, 4 and 5 value
-# up and down; 0, the picked-up order the server does not know, sorts by name), empty slots last. In the pack (keep_favs) favourites keep their slots
+# Sort: the stacks in slots [from, to) of an inventory are put in order by the client's sort key (sort_rules.gd: 1 name, 2 and 3 weight up and down,
+# 4 and 5 value up and down, 6 spoils first; 0, the picked-up order the server does not know, sorts by name), empty slots last. In the pack (keep_favs) favourites keep their slots
 # and the rest flow round them. Stacks are only reordered, never joined. Returns how many stacks changed slot.
 func _sort_slots(inv, from: int, to: int, sort_key: int, keep_favs: bool) -> int:
 	var open_slots: Array = []
@@ -40298,19 +40299,7 @@ func _sort_slots(inv, from: int, to: int, sort_key: int, keep_favs: bool) -> int
 
 	var cfg: Dictionary = _carry_cfg
 	var order_key: Callable = func(row: Array) -> Variant:
-		var number: int = int(row[0])
-
-		match sort_key:
-			2:
-				return CarryRules.weight_of(table.id_of(number), cfg) * float(row[1])
-			3:
-				return -CarryRules.weight_of(table.id_of(number), cfg) * float(row[1])
-			4:
-				return table.value_of(number) * int(row[1])
-			5:
-				return -table.value_of(number) * int(row[1])
-
-		return table.name_of(number).to_lower()
+		return SortRules.key(sort_key, table, int(row[0]), int(row[1]), int(row[2]), cfg)
 
 	stacks.sort_custom(func(a, b):
 		var ka: Variant = order_key.call(a)
