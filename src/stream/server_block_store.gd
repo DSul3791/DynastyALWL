@@ -60,6 +60,8 @@ var settle:
 	get:
 		return _settle_now()
 var ops = GroundOps.new()               # the ground edit log (digs.dat, DIGS2): digs and fills replayed over every block
+var _tile_edits: Dictionary = {}        # tile -> Array of the log's edit numbers that reach it, oldest first (edits_since; not saved)
+var _tile_edits_upto: int = 0           # how many edits of the log _tile_edits has filed
 
 
 # Returns "" or an error.
@@ -394,6 +396,8 @@ func reset_edits() -> String:
 		tile_revisions[key] = int(tile_revisions[key]) + CATCH_UP_MAX + 1
 
 	_revisions_dirty = true
+	_tile_edits = {}   # the log starts again at edit 0
+	_tile_edits_upto = 0
 	_edit_mutex.unlock()
 	save_revisions()
 	return ""
@@ -411,33 +415,20 @@ func edits_since(tile: Vector2i, since: int) -> Dictionary:
 		out["whole"] = true
 		return out
 
-	# The newest edits on the tile, read from the end of the log back and only as many as are sent: the whole log was copied and read
-	# before (the server stopped for every player at each join, longer as the world aged and town crews levelled ground).
+	# The newest edits on the tile, read from the tile's own list of edit numbers back and only as many as are sent. The walk went back
+	# through the whole log before: a tile with few edits in an old world read every edit of every town (NPC_SCALE_AND_LONG_RUN.md B,
+	# GROUND_OPS_LOG_PLAN.md step 0). An edit is on the tile when one of its blocks is (GroundOps.blocks_of, generator.tile_of), as before.
 	var newest: Array = []   # [centre, radius] of the tile's edits, newest first
 	var keep: int = wanted + CATCH_UP_SPARE
-	# An edit's blocks reach at most this far from its centre (GroundOps.blocks_of), so one farther from the tile cannot lie on it.
-	var margin: float = GroundOps.MAX_RADIUS_M + 2.0 + float(BLOCK_SIZE)
-	var lo: Vector2 = Vector2(float(tile.x), float(tile.y)) * generator.tile_size_m - Vector2.ONE * margin
-	var hi: Vector2 = Vector2(float(tile.x + 1), float(tile.y + 1)) * generator.tile_size_m + Vector2.ONE * margin
-	var seam_lo: float = generator.world_min_m + margin
-	var seam_hi: float = generator.world_min_m + generator.period_m - margin
 	var saved: Array = ops.spheres()
 	var centres: PackedVector3Array = saved[0]
 	var radii: PackedFloat32Array = saved[1]
+	_file_tile_edits(centres, radii)
+	var mine: Array = _tile_edits.get(tile, [])
 
-	for n in range(centres.size() - 1, -1, -1):
-		var centre: Vector3 = centres[n]
-		var wx: float = generator.wrap_x(centre.x)
-		var wz: float = generator.wrap_x(centre.z)
-		var near_seam: bool = wx < seam_lo or wx > seam_hi or wz < seam_lo or wz > seam_hi   # checked in full: its blocks may wrap onto the tile
-
-		if not near_seam and (wx < lo.x or wx > hi.x or wz < lo.y or wz > hi.y):
-			continue
-
-		for block in GroundOps.blocks_of(centre, radii[n]):
-			if generator.tile_of(float(block.x * BLOCK_SIZE), float(block.z * BLOCK_SIZE)) == tile:
-				newest.append([centre, radii[n]])
-				break
+	for at in range(mine.size() - 1, -1, -1):
+		var n: int = int(mine[at])
+		newest.append([centres[n], radii[n]])
 
 		if newest.size() >= keep:
 			break
@@ -454,6 +445,35 @@ func edits_since(tile: Vector2i, since: int) -> Dictionary:
 
 	out["spheres"] = spheres
 	return out
+
+
+# Files the log's edits from _tile_edits_upto on under each tile they reach. The log only grows (reset_edits starts it again), so each edit is
+# filed once: one walk of the log at the first join, then only the new edits.
+func _file_tile_edits(centres: PackedVector3Array, radii: PackedFloat32Array) -> void:
+	if centres.size() < _tile_edits_upto:
+		_tile_edits = {}   # a shorter log than filed (cut back or reset): file it again
+		_tile_edits_upto = 0
+
+	for n in range(_tile_edits_upto, centres.size()):
+		var tiles: Dictionary = {}
+		var reach: float = radii[n] + 2.0   # GroundOps.blocks_of looks in the blocks from these corners, and always takes the centre's block
+		var low: Vector2 = (Vector2(centres[n].x, centres[n].z) - Vector2.ONE * reach) / float(BLOCK_SIZE)
+		var high: Vector2 = (Vector2(centres[n].x, centres[n].z) + Vector2.ONE * reach) / float(BLOCK_SIZE)
+		var corner: Vector2i = generator.tile_of(floorf(low.x) * BLOCK_SIZE, floorf(low.y) * BLOCK_SIZE)
+
+		if corner == generator.tile_of(floorf(high.x) * BLOCK_SIZE, floorf(low.y) * BLOCK_SIZE) and corner == generator.tile_of(floorf(low.x) * BLOCK_SIZE, floorf(high.y) * BLOCK_SIZE) and corner == generator.tile_of(floorf(high.x) * BLOCK_SIZE, floorf(high.y) * BLOCK_SIZE):
+			tiles[corner] = true   # all its blocks on one tile (nearly every edit: a tile is 960 blocks wide): no block walk
+		else:
+			for block in GroundOps.blocks_of(centres[n], radii[n]):
+				tiles[generator.tile_of(float(block.x * BLOCK_SIZE), float(block.z * BLOCK_SIZE))] = true
+
+		for tile in tiles:
+			if not _tile_edits.has(tile):
+				_tile_edits[tile] = []
+
+			(_tile_edits[tile] as Array).append(n)
+
+	_tile_edits_upto = centres.size()
 
 
 func revisions() -> Dictionary:
