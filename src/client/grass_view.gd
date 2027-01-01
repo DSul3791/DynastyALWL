@@ -1384,6 +1384,44 @@ func hide_branch(cell: Vector2i, at: int) -> void:
 	_dirty[_group_of(cell)] = true
 
 
+# A drawn branch's basis floats (the nine hide_branch zeroes), so a pick the server refuses can put it back (show_branch); [] when not drawn.
+func branch_basis(cell: Vector2i, at: int) -> PackedFloat32Array:
+	var entry: Dictionary = _cells.get(cell, {})
+	var layer: int = GRASS_LAYERS + 1
+
+	if entry.is_empty() or not entry.get("bufs", {}).has(layer) or at * 16 + 16 > (entry["bufs"][layer] as PackedFloat32Array).size():
+		return PackedFloat32Array()
+
+	var buffer: PackedFloat32Array = entry["bufs"][layer]
+	var out: PackedFloat32Array = PackedFloat32Array()
+
+	for k in [0, 1, 2, 4, 5, 6, 8, 9, 10]:
+		out.append(buffer[at * 16 + k])
+
+	return out
+
+
+# This player's own pick the server refused (silent-actions row 6, harvest.gd): the branch is drawn again and its taken row forgotten.
+func show_branch(at_point: Vector3, cell: Vector2i, at: int, basis: PackedFloat32Array) -> void:
+	var key: Vector2i = _cell_at(at_point)
+	_taken_branches[key] = (_taken_branches.get(key, []) as Array).filter(func(r): return (r[0] as Vector3).distance_to(at_point) > TAKEN_SAME_M)
+	var entry: Dictionary = _cells.get(cell, {})
+	var layer: int = GRASS_LAYERS + 1
+
+	if basis.size() != 9 or entry.is_empty() or not entry.get("bufs", {}).has(layer) or at * 16 + 16 > (entry["bufs"][layer] as PackedFloat32Array).size():
+		return   # the cell was built again since: the build drew it (the taken row is gone)
+
+	var buffer: PackedFloat32Array = entry["bufs"][layer]
+	var n: int = 0
+
+	for k in [0, 1, 2, 4, 5, 6, 8, 9, 10]:
+		buffer[at * 16 + k] = basis[n]
+		n += 1
+
+	entry["bufs"][layer] = buffer
+	_dirty[_group_of(cell)] = true
+
+
 func _group_of(cell: Vector2i) -> Vector2i:
 	return Vector2i(int(floor(float(cell.x) / float(merge_cells))), int(floor(float(cell.y) / float(merge_cells))))
 
