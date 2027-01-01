@@ -279,6 +279,12 @@ static func pick_crews(town, t: Dictionary) -> void:
 
 	var first: Array = bc.get("first", ["sawmill"])
 	cands.sort_custom(func(a, b): return [_crew_rank(t, a, first), int(a.get("prio", 0))] < [_crew_rank(t, b, first), int(b.get("prio", 0))])
+
+	if str(t.get("town_hall", {}).get("state", "")) == "built":   # its structure stands: its fittings go after the next building (R-NPC-TOWN-BUILD-PARTS; Lane B dbd4d0d6)
+		for j in cands.filter(func(c): return works_of(t, c) == "town_hall"):
+			cands.erase(j)
+			cands.append(j)
+
 	var n: int = 2 if (t.get("staff", []) as Array).size() >= int(bc.get("two_at", 12)) else 1
 
 	var hands: int = 0
