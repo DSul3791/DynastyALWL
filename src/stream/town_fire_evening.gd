@@ -135,7 +135,42 @@ static func news(town, t: Dictionary, rec: Dictionary, at: Vector3) -> String:
 	return line
 
 
-# The Notices' first line today ("" when none said today): town_notice.gd lines().
+# The Notices' first lines today ("" when none): today's news, then the thank-you lines (PR-A). town_notice.gd lines().
 static func notice_line(town, t: Dictionary) -> String:
 	var n: Array = t.get("news", [])
-	return str(n[1]) if n.size() == 2 and int(n[0]) == town._day(town._now()) else ""
+	var out: Array = [str(n[1])] if n.size() == 2 and int(n[0]) == town._day(town._now()) else []
+	out.append_array(thanks_lines(town, t))   # PR-A: the players who brought the board's goods
+	return "\n".join(PackedStringArray(out))
+
+
+# The Notices' thank-you lines (rows written by town_board.gd _thank): one a building, the givers' names joined, newest first.
+static func thanks_lines(town, t: Dictionary) -> Array:
+	var today: int = town._day(town._now())
+	var keep: int = int(town.cfg.get("board", {}).get("thanks_days", 2))
+	var by: Dictionary = {}   # building -> [names, items]
+	var order: Array = []
+
+	for r in t.get("thanks", []):
+		if int(r[0]) <= today - keep:
+			continue
+
+		var b: String = str(r[4])
+
+		if not by.has(b):
+			by[b] = [[], []]
+			order.push_front(b)
+
+		if not (by[b][0] as Array).has(str(r[1])):
+			by[b][0].append(str(r[1]))
+
+		if not (by[b][1] as Array).has(str(r[3]).replace("_", " ")):
+			by[b][1].append(str(r[3]).replace("_", " "))
+
+	var out: Array = []
+
+	for b in order:
+		var names: Array = by[b][0]
+		var who: String = str(names[0]) if names.size() == 1 else "%s and %s" % [", ".join(PackedStringArray(names.slice(0, names.size() - 1))), str(names.back())]
+		out.append("Thanks to %s: %s for %s." % [who, " and ".join(PackedStringArray(by[b][1])), b])
+
+	return out

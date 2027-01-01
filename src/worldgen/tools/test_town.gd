@@ -2089,7 +2089,7 @@ func _test_board() -> void:
 	town.towns = [t]
 	town.staff = {"bd_k": {"id": "bd_k", "town": "bd", "name": "Bren", "role": "keeper", "wage_copper": 30, "slot": 0}, "bd_w": {"id": "bd_w", "town": "bd", "name": "Ivo", "role": "worker", "wage_copper": 20, "slot": 1}}
 	var wc: Dictionary = town.cfg["works"]["job_board"]
-	check(int(wc["prio"]) - 5 > int(town.cfg["works"]["butcher_pot"]["prio"]) and int(wc["prio"]) < 500, "the board's lot comes after the trades' works, before logging")
+	check(int(wc["prio"]) > int(town.cfg["works"]["town_hall"]["prio"]) and int(wc["prio"]) < int(town.cfg["works"]["inn"]["prio"]), "the board comes right after the hall, before the inn (PR-A: it shows what the next building waits for) (%d)" % int(wc["prio"]))
 	check(int(town._plan_pieces(str(wc["plan"]))[0]["bp"]) == 160, "the board is a Sign")
 	t["store"] = {"iron_ore": 4}
 	bd.post(t, [["iron_ore", 30, "bd_hall_build"]])
@@ -2115,13 +2115,20 @@ func _test_board() -> void:
 	check(talk.said.size() == n_said, "a sign that is not a town board: no page")
 	t["jobs"][0]["blocked_day"] = 0
 	fake.pack = {"iron_ore": 12}
+	town.caravan.name_of = func(_p): return "Mara"   # the player's shown character name (server_players.name_of)
+	t["jobs"][0]["name"] = "the town hall"
 	var said: String = bd.effect(7, "bd_k", "deliver")
+	check((t.get("thanks", []) as Array).size() == 1 and str(t["thanks"][0][1]) == "Mara", "12 ore (thanks_min 10): the Notices thank her by her character name (%s)" % str(t.get("thanks", [])))
+	check(preload("res://src/stream/town_fire_evening.gd").thanks_lines(town, t) == ["Thanks to Mara: iron ore for the town hall."], "the thank-you line (%s)" % str(preload("res://src/stream/town_fire_evening.gd").thanks_lines(town, t)))
 	check(not t["jobs"][0].has("blocked_day"), "a hand-in unblocks the order")
 	check(town.rep_group_name("town:bd") == "Ashby", "town reputation is named for the town")
 	check(fake.coins == 25 and int(t["jobs"][0]["stock"]["iron_ore"]) == 12 and int(t["funds_copper"]) == 975 and int(fake.rep.get("town:bd", 0)) == 1 and said.contains("25 copper"),
 		"the keeper takes 12 ore at value +5%% (12 x 10 / 5 x 1.05 = 25 copper), into the hall's stock, +1 town reputation (%d, %s)" % [fake.coins, said])
 	fake.pack = {"iron_ore": 6}
-	bd.effect(7, "bd_k", "deliver")
+	town.cfg["board"]["thanks_min"] = 5   # 6 ore would be thanked ...
+	bd.effect(7, "bd_k", "deliver_quiet")
+	town.cfg["board"]["thanks_min"] = 10
+	check((t.get("thanks", []) as Array).size() == 1, "... but she asked to leave her name off: no new thank-you row")
 	check(fake.coins == 37 and int(fake.rep.get("town:bd", 0)) == 1 and int(t["board"]["jobs"][0]["got"]) == 18, "the same job the same day: paid, no second reputation")
 	fake.pack = {"iron_ore": 50}
 	shops.offers = {"iron_ore": [["hob", "iron_ore", 3, 5]]}
