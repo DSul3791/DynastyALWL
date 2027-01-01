@@ -133,6 +133,42 @@ static func pick(items, inv) -> Array:
 	return [-1, 0]
 
 
+# First-hour review cure 1 (town-health/FIRST_HOUR.md): once per character, a player within players.hint_m of the town manager hears one
+# inner-voice thought (kind hint_guide, so the Hints switch mutes it) that there is a town and who runs it; it promises pay only while the
+# town has coin over its buy reserve. After the hello. No goal: a player with no town near never hears it, and the survival goals keep their order.
+static func town_hint(town, rec: Dictionary) -> void:
+	var items = town.get("items")
+
+	if str(rec.get("role", "")) != "manager" or items == null or not items.has_method("_goal_state_of") or town.get("npcs") == null or not (town.npcs.npcs as Dictionary).has(str(rec.get("id", ""))):
+		return
+
+	var at: Vector3 = town.npcs.npcs[str(rec["id"])]["pos"]
+	var t: Dictionary = town.town_of(str(rec.get("town", "")))
+	var c: Dictionary = cfg()
+	var lines: Dictionary = c.get("lines", {})
+
+	for peer in items.peer_ids():
+		var p: Variant = items.position_of(int(peer))
+
+		if not p is Vector3 or (p as Vector3).distance_to(at) > float(c.get("hint_m", 30.0)):
+			continue
+
+		var st: Dictionary = items._goal_state_of(int(peer))
+
+		if st.is_empty() or not st.get("hints_seen") is Dictionary or not st["hints_seen"].has("inner_voice_hello") or st["hints_seen"].has("town_near"):
+			continue
+
+		st["hints_seen"]["town_near"] = Time.get_unix_time_from_system()   # saved with the character: once ever
+		items._dirty = true
+		var paid: bool = false   # he buys stone or logs today, with coin for them (Tom's own "What does the town need?" rules)
+
+		if town.get("board") != null and town.board.get("yard_buy") != null and town.has_method("_buy_reserve"):
+			var w: Dictionary = town.board.yard_buy.wants(t)
+			paid = int(t.get("funds_copper", 0)) - int(town._buy_reserve(t)) > 0 and int(w.get("log", 0)) + int(w.get("stone", 0)) > 0
+
+		items._send_thought(int(peer), str(lines.get("town_pay" if paid else "town", "There's a town here. I could ask %s, its manager, what the town needs.")) % str(rec.get("name", "the manager")), "hint_guide")
+
+
 # "How are you today?" for every player (town_board.gd effect "how"): his needs in a word (npc_needs.how_are_you), and a player he likes
 # players.friend_at (60) or more is greeted by name first.
 static func how(town, peer: int, npc_id: String) -> String:

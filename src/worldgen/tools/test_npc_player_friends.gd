@@ -100,6 +100,15 @@ class FakeItems:
 	func _send_changes(_peer: int, _inv, _before: Array) -> void:
 		pass
 
+	var states: Dictionary = {}   # peer -> goal state ({"hints_seen": {...}})
+	var thoughts: Array = []      # [peer, text, kind]
+
+	func _goal_state_of(peer: int) -> Dictionary:
+		return states.get(peer, {})
+
+	func _send_thought(peer: int, text: String, kind: String) -> void:
+		thoughts.append([peer, text, kind])
+
 
 class FakeNpcs:
 	extends RefCounted
@@ -140,6 +149,7 @@ func _initialize() -> void:
 	_test_unsafe()
 	_test_real_foods()
 	_test_talk()
+	_test_town_hint()
 	print("test_npc_player_friends: %d failure(s)" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -250,3 +260,19 @@ func _test_talk() -> void:
 	check(bool(hows[0]["if"]["friend_gift_ready"]) != bool(hows[1]["if"]["friend_gift_ready"]) and hows[1]["if"].get("amends_owed") == false, "the twin shows when the Friend's does not; Tom's amends rule stays")
 	check(str(tree["nodes"]["how_needs"]["choices"][0]["goto"]) == "share_food" and str(tree["nodes"]["friend_gift"]["choices"][0]["goto"]) == "share_food" and not tree["nodes"]["friend_gift"].has("end"), "both answers go on to the food gift")
 	check(tree["nodes"]["share_food"]["effects"][0]["board"] == "share", "the food choice runs the board effect share")
+
+
+# First-hour cure 1: a new player near the town manager hears once that there is a town (after the hello); never far off, never twice.
+func _test_town_hint() -> void:
+	var town := FakeTown.new()
+	town.staff["m1"] = {"id": "m1", "town": "t1", "name": "Tom", "role": "manager"}
+	town.npcs.npcs["m1"] = {"pos": Vector3.ZERO}
+	town.items.peers = {1: Vector3(10, 0, 0), 2: Vector3(50, 0, 0), 3: Vector3(5, 0, 0)}
+	town.items.states = {1: {"hints_seen": {"inner_voice_hello": 1}}, 2: {"hints_seen": {"inner_voice_hello": 1}}, 3: {"hints_seen": {}}}
+	PF.town_hint(town, town.staff["w1"])
+	check(town.items.thoughts.is_empty(), "only the manager gives the hint")
+	PF.town_hint(town, town.staff["m1"])
+	check(town.items.thoughts.size() == 1 and int(town.items.thoughts[0][0]) == 1 and str(town.items.thoughts[0][1]).contains("Tom") and str(town.items.thoughts[0][2]) == "hint_guide", "a player within 30 m after the hello hears it, naming Tom (%s)" % str(town.items.thoughts))
+	check(not str(town.items.thoughts[0][1]).contains("pay"), "no promise of pay when the town does not buy today")
+	PF.town_hint(town, town.staff["m1"])
+	check(town.items.thoughts.size() == 1, "once per character; 50 m away or before the hello: not said")

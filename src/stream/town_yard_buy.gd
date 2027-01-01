@@ -89,6 +89,24 @@ func _each(item: String) -> float:
 	return board.unit_value(item) * float(town.cfg.get("board", {}).get("crew", {}).get("pay_mult", 0.85))
 
 
+# First-hour review cure 2 (town-health/FIRST_HOUR.md): with the yard full, where else a player can help. The chalk square only once it is
+# marked and the Store Master has coin in his till; else the job board only once its Sign stands and the town has coin; else "".
+func _elsewhere(t: Dictionary) -> String:
+	var keeper: String = ""
+
+	for id in t.get("staff", []):
+		if str(town.staff.get(str(id), {}).get("role", "")) == "keeper":
+			keeper = str(id)
+
+	if keeper != "" and bool(town.cfg.get("deposit", {}).get("on", false)) and t.get("zones", {}).has("dropoff") and preload("res://src/stream/town_store_master.gd").till(town, keeper) >= 1:
+		return " The Store Master buys goods you leave in the chalk square by the road."
+
+	if board != null and board.sign_of(t) != 0 and _funds(t) > 0:
+		return " Or look at the job board."
+
+	return ""
+
+
 func _funds(t: Dictionary) -> int:
 	return int(t.get("funds_copper", 0)) - town._buy_reserve(t)
 
@@ -113,7 +131,7 @@ func need_line(t: Dictionary) -> String:
 	var no_yard: String = "" if t.has("yard") else " We have no yard for logs yet. Pax lays it out soon."
 
 	if parts.is_empty():
-		return "The yard is full for now. Come back when we have built some of it." + no_yard
+		return "The yard is full for now. Come back when we have built some of it." + no_yard + _elsewhere(t)
 
 	var line: String = "We need %s. Bring them to me and I pay: %s." % [" and ".join(parts), ", ".join(prices)]
 

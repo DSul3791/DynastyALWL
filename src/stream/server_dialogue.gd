@@ -190,6 +190,7 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 		"trainer": func() -> String: return trainer_state(peer, npc_id), "napping": bool(npc.get("napping", false)),
 		"amends_owed": func() -> bool: return amends_owed.is_valid() and bool(amends_owed.call(peer, npc_id)),
 		"friend_gift_ready": func() -> bool: return friend_gift_ready.is_valid() and bool(friend_gift_ready.call(peer, npc_id)),
+		"coins": func() -> int: return int(items.coins_of(peer)) if items.has_method("coins_of") else 0, "inn_seated": func() -> bool: return inn_cards.seated(self, npc_id),   # first-hour cures 8, 11
 		"admin": func() -> bool: return _admin(peer)}
 	var line: Dictionary = {}
 

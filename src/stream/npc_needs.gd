@@ -78,6 +78,7 @@ static func observe(town, rec: Dictionary, out: Dictionary) -> void:
 		n["social"] = float(n["social"]) + float(fill.get("meal_social", 10.0))
 
 	Friends.fade(rec, town._day(now_s))   # N7: liking fades a day with no contact
+	preload("res://src/stream/npc_player_friends.gd").town_hint(town, rec)   # first-hour cure 1: the manager, near a new player
 
 	if seated or (bool(out.get("at_fire", false)) and not working):   # PR-C: at the fire with no bench yet (after the hall) counts too
 		Friends.seated(town, rec, dt_h, shared)   # N7: liking rises with the others seated at the same place
