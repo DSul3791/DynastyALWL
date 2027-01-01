@@ -7541,6 +7541,16 @@ func _test_build_crews() -> void:
 	hb.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, hb)
 	check(int(hb.get("hands_short", -1)) == 0, "8 workers for the hall's 6: none short (%s)" % str(hb.get("hands_short")))
+	hb["town_hall"] = {"state": "built"}   # its structure stands; its fittings wait for goods (town_fit.gd stands)
+	hb.erase("crews_at")
+
+	for j in [hb_hall, hb_inn]:
+		for key in ["crew_now", "crew_n"]:
+			j.erase(key)
+
+	TownScript.BuildOrder.pick_crews(town, hb)
+	check(bool(hb_inn.get("crew_now", false)), "the hall's structure stands: it no longer takes the building crews alone; the inn gets a crew (R-NPC-TOWN-BUILD-PARTS) (%s, %s)" % [str(hb_hall), str(hb_inn)])
+	hb.erase("town_hall")
 
 	# The buyer (review #3135): Tom on his work day; on his day off the Store Master; both off: Pax.
 	var bt2: Dictionary = {"id": "by", "staff": ["by_tom", "by_keep", "by_pax"]}
