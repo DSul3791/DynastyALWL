@@ -3,7 +3,7 @@ extends RefCounted
 # The build screen of the hammers and the knife (Dave 16 Nov 2026: "can we give the right click its own screen similar to crafting so we can have a
 # search bar"; "you just pick it and it closes the screen"). Right click with a hammer or a knife in hand opens it (right click only, R-BUILD-HAMMER-MENU): a search box at the top that
 # filters as you type, the groups of blueprints down the side, and the list sorted by item name, then by tier up the ladder, so every smelter or every
-# wall sits together. The materials (have/need) of the row under the mouse show on the right. One left click on a row picks it and shuts the screen
+# wall sits together. The materials (need, have) of the row under the mouse show on the right. One left click on a row picks it and shuts the screen
 # (no confirm step: Dave). Right click or Esc shuts it without a pick. The screen remembers the last group. It replaces the old wheel-driven text
 # list (Dave 3 Nov 2026), which is gone. Blueprints come from data/items/blueprints.json, those the hammer is strong enough for, with what the pack
 # and the craft stock in reach hold of each material. Pure rows live in rows() and entries() so a test can read them without a screen.
@@ -146,7 +146,7 @@ static func book_before(a: String, b: String, order: Array) -> bool:
 	return rank_a < rank_b or (rank_a == rank_b and a.naturalnocasecmp_to(b) < 0)
 
 
-# One row per blueprint this hammer tier can place: its name, the materials as "have/need" (text, and needs as [name, have, need] for the screen),
+# One row per blueprint this hammer tier can place: its name, the materials as "5 plank (have 0)" (text, and needs as [name, have, need] for the screen),
 # and whether the pack covers them all.
 func rows(hammer_tier: int) -> Array:
 	var out: Array = []

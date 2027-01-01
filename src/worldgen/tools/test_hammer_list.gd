@@ -1,6 +1,6 @@
 extends SceneTree
 
-# The hammer's blueprint list (src/client/hammer_blueprints.gd): rows with have/need counts, the hammer tier filter, the Item - Tier order, the search, the groups, the one-click pick and the build screen.
+# The hammer's blueprint list (src/client/hammer_blueprints.gd): rows with need/have counts, the hammer tier filter, the Item - Tier order, the search, the groups, the one-click pick and the build screen.
 #   godot --headless --path . --script res://src/worldgen/tools/test_hammer_list.gd
 
 const ListScript := preload("res://src/client/hammer_blueprints.gd")
@@ -67,7 +67,7 @@ func _init() -> void:
 		if int(row["number"]) == int(log_row.get("number", -1)):
 			log_text = str(row["text"])
 
-	var log_part: String = "%s %d/%d" % [table.in_sentence(str(table.entry("log").get("name", "log"))), int(log_row.get("count", 0)), int(log_row.get("count", 0))]
+	var log_part: String = "%d %s (have %d)" % [int(log_row.get("count", 0)), table.in_sentence(str(table.entry("log").get("name", "log"))), int(log_row.get("count", 0))]
 	check(not log_row.is_empty() and log_text.contains(log_part), "oak logs in the pack count for a log cost (%s, wanted %s)" % [log_text, log_part])
 	pack.remove(table.number_of("log_oak"), int(log_row.get("count", 0)))
 	# The list counts what a build draws on, the pack and the craft stock in reach (held_item.gd sets stock_count to InventoryView.stock_fill).
