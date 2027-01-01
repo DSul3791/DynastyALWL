@@ -24,6 +24,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-RES-LOGS-STAY": ["test_server_items"],
     "R-SOUND-SOFT-STEPS": ["test_slot_sounds"],
     "R-BUILD-FIREPLACE-FIRE": ["test_lit_fixture"],
+    "R-BUILD-FIREPLACE-CAMPFIRE": ["test_fireplace_hearth"],
     "R-ANIMAL-BEAR": ["test_bear_threat"],
     "R-ANIMAL-GOBLIN-RAIDERS": ["test_goblin_raiders"],
     "R-ANIMAL-BEAR-SPEED": ["test_bear_threat", "test_flee_lope"],
