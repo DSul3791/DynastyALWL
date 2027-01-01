@@ -183,7 +183,8 @@
 	"works_sell": {"month_days": 30, "most": 0.2, "least": 0.1, "low_days": 7.0, "high_days": 30.0},
 	"buy_in_person": true, "sell_to": ["hob", "edda", "cadoc", "tobin", "marga", "durgrim", "kesska", "ithren", "wren"],
 	"steps_a_tick": 4,
-	"level_ops": 1,
+	"level_ops": 4,
+	"level_ops_note": "NPC same rules (Dave 23 Dec 2026): a crew lot step makes up to ServerItems.LEVEL_MAX_OPS (4) ground edits, as a player's Level stroke; was 1 (a quarter of a player's stroke). crew_level stops after CREW_LEVEL_BUDGET_MS once it made one edit, so a slow step stays short.",
 	"patch_tries": 48,
 	"staff": [
 		{"role": "manager", "name": "Tom", "woman": false, "outfit": "merchant", "wage_copper": 27},

@@ -7437,6 +7437,7 @@ func _test_harvest_orders_later() -> void:
 
 func _test_build_crews() -> void:
 	var town = _make()[0]
+	check(int(town.cfg.get("level_ops", 1)) == 4, "a crew lot step makes a player's Level stroke of edits (ServerItems.LEVEL_MAX_OPS 4), not 1 (NPC same rules)")
 	check(float(town.cfg.get("lot_steps_per_hour", 30.0)) >= 100.0, "a lot levels at a player's Level pace, not the 30 default (Lane A 37bcd57a: the smithy pad took 76 hand-hours, levelled d7)")
 	var today: int = town._day(town._now())
 	var saw: Dictionary = {"id": "bc_saw", "kind": "build", "works": "sawmill", "prio": 438, "after": [], "workers": []}
