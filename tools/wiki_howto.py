@@ -88,7 +88,7 @@ def entries(load, items):
 	crops = load("crops.json")["crops"]
 	tips = _goal_hints(load, structures)
 	made, used = made_and_used(load, items)
-	fish = {raw for raw, cooked in cooking["cooks_into"].items() if cooked == "roast_fish"}
+	fish = {raw for raw, cooked in cooking["cooks_into"].items() if cooked.startswith("roast_fish")}
 	return _rows(items, enc, made, used, uses_note, crops, fish, tips)
 
 

@@ -226,7 +226,8 @@ static func sell_round(town, t: Dictionary, rec: Dictionary, npc: Dictionary) ->
 		if Vector2(at_yard.x - npc["pos"].x, at_yard.z - npc["pos"].z).length() > near_m + 1.0:
 			return {"goal": town._via_road(rec, npc, at_yard), "mps": 1.6} if BuildOrder.yard_walk_on(town, t, walk) else {"work": false}   # after walk_s: on to the stalls without the lot
 
-		walk["lot"] = town._load_lot(t, y.get("pile_order", []), false, int(town.cfg.get("sell_logs_a_day", 20)) + town._over_quota(t, "log")) + town._load_lot(t, y.get("goods", []), true, int(town.cfg.get("sell_goods_a_day", 60))) + StoreMaster.food_lot(town, t)
+		# winter savings W2: the hardwood log piles are kept while the houses want logs (TownHomeWood.sale_order)
+		walk["lot"] = town._load_lot(t, preload("res://src/stream/town_home_wood.gd").sale_order(town, t), false, int(town.cfg.get("sell_logs_a_day", 20)) + town._over_quota(t, "log")) + town._load_lot(t, y.get("goods", []), true, int(town.cfg.get("sell_goods_a_day", 60))) + StoreMaster.food_lot(town, t)
 		walk["yard"] = false
 		town._dirty = true
 		return {"work": true}   # he loads the lot

@@ -3,7 +3,7 @@ extends SceneTree
 # Things a player can get that did nothing (coordinator 23 Nov 2026: "a tester who crafts fodder or builds a trough and finds it does nothing
 # will file it as a bug"): make the small, obvious ones work, mark the rest where the player sees it.
 #   1. Amadou ("takes a spark and holds an ember") is tinder: it lights warm ash like tinder fungus, and is used up.
-#   2. The raw greens whose text says "eaten raw" or "eaten fresh" can be eaten (40 kcal, as fiddleheads).
+#   2. The raw greens whose text says "eaten raw" or "eaten fresh" can be eaten (real kcal from their weight, food plan N2).
 #   3. A skill with nothing to practise it (skills.json "placeholder") says "planned" in the skills screen (none since 13 Dec 2026, TODO item 5).
 #   4. Every shield blocks (items.json block) and its text says how much.
 #   5. Comfrey roots, "not for eating", cannot be eaten; a mortar and pestle grinds one into a poultice.

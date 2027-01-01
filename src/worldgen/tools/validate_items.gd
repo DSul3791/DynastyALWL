@@ -1104,6 +1104,22 @@ func _init() -> void:
 		if obtainable.has(String(raw_id)):
 			obtainable[String(cooking["cooks_into"][raw_id])] = true
 
+	# What a Drying rack dries (drying.json rows: a raw id or an ingredient group) is obtainable when the raw item, or a group member, is.
+	var drying_rows: Dictionary = _read("drying.json").get("rows", {})
+	var dry_groups: Dictionary = wood_file.get("ingredient_groups", {})
+
+	for key in drying_rows:
+		var into: String = String(drying_rows[key].get("into", ""))
+		var dry_from: Array = [String(key)] + (Array(dry_groups.get(key, [])) if typeof(dry_groups.get(key, [])) == TYPE_ARRAY else [])
+
+		if into == "" or not all.has(into):
+			fail("drying.json %s: dries into '%s', which is not an item" % [key, into])
+			continue
+
+		for raw_id in dry_from:
+			if String(raw_id) != into and obtainable.has(String(raw_id)):
+				obtainable[into] = true
+
 	var changed: bool = true
 
 	while changed:

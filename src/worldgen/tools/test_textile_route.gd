@@ -16,6 +16,7 @@ const HeldTool := preload("res://src/worldgen/tools/held_tool.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
+const DryingHand := preload("res://src/worldgen/tools/drying_hand.gd")   # put a hide on a Drying rack, wait, take it off
 const CraftHand := preload("res://src/worldgen/tools/craft_hand.gd")   # the hand slot a craft holds its tool in (protocol 126)
 
 const HERE := Vector3(0.0, 10.0, 0.0)
@@ -260,11 +261,10 @@ func _init() -> void:
 	# 4. Leather, then the Leatherworking table and a Leather strap there.
 	items.give(1, items.table.number_of("hide_scraper"), 1)
 	items.give(1, items.table.number_of("stone_hammer"), 1)
-	craft("processed_hide", 1, 30)
-	check(have("processed_hide") == 0 and have("hide") >= 1, "4. no Drying rack: the hide is not scraped and dried (master s3.4: the rack adds the hide drying step)")
 	var rack: int = build("drying_rack", HERE + Vector3(-2.6, 0.0, 0.5))
-	craft("processed_hide", 1, 40)
-	check(have("processed_hide") == 1, "4. at the Drying rack the hide is scraped and dried")
+	DryingHand.dry(items, 1, rack, "hide", 1)   # drying rack plan (31 Dec 2026): put on the rack's store with the Scraper in the pack, it dries by itself
+	items.report_position(1, HERE)
+	check(have("processed_hide") == 1, "4. on the Drying rack the hide is scraped and dried (master s3.4: the rack adds the hide drying step)")
 	items._items.erase(rack)   # cleared away so the Tailor's table can stand on that side later
 	build("tanning_rack", HERE + Vector3(0.0, 0.0, -3.0))
 	bark_from_oak()   # the bark: a felled oak gives it as it comes down (GOALS-REPAIR GA-01)

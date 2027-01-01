@@ -236,8 +236,10 @@ static func other_farm(town, t: Dictionary, rec: Dictionary, job: Dictionary) ->
 
 
 static func _farm_job(_town, t: Dictionary, k: int) -> Dictionary:
+	var id: String = "%s_farm%d" % [t.get("id", ""), k]   # made once, not once a board order (Lane A f724d704: the board holds every done order)
+
 	for job in t.get("jobs", []):
-		if str(job["id"]) == "%s_farm%d" % [t["id"], k]:
+		if str(job["id"]) == id:
 			return job
 
 	return {}
@@ -782,32 +784,56 @@ static func _farmstead_tick(town, t: Dictionary, fc: Dictionary) -> void:
 		_lay_root_cellar(town, t, sc)
 
 
-# Each farmstead building that stands puts its goods' W onto the farmer's lease (once); then his winter store into the root cellar.
+# Each farmstead building that stands puts its goods' W onto the farmer's lease; then his winter store into the root cellar. A building
+# stands before its fittings are in (R-NPC-TOWN-BUILD-PARTS: a lantern can wait), so the goods built in later go onto the lease too
+# (f.lease_v: works id -> the copper leased so far). A save leased before lease_v counts as fully leased at its value now.
 static func _farmstead_lease(town, t: Dictionary, sc: Dictionary, fk: int = 0) -> void:
 	var f: Dictionary = t["farms"][fk]
 	var leased: Array = f.get("leased", [])
+	var lease_v: Dictionary = f.get("lease_v", {})
 	var rec: Dictionary = TownFarmMore.farmer_of(town, t, fk)   # farm fk's farmer (hire order)
 	var sfx: String = sfx_of(fk)   # farm fk's keys: farmhouse_2, barn_2, farm_fence_2, root_cellar_2
 
 	for w in ["farmhouse" + sfx, "barn" + sfx, "farm_fence" + sfx, "root_cellar" + sfx]:
-		if leased.has(w) or not (t.get("works", []) as Array).has(w) or rec.is_empty():
+		if not (t.get("works", []) as Array).has(w) or rec.is_empty():
 			continue
 
 		var built: Dictionary = {}
+		var build_id: String = "%s_%s_build" % [t["id"], w]
+		var rest: int = 0   # a left-out part built later under its own order (ServerTown._reopen_left_out: <t>_<w>_rest<n>)
 
 		for job in t["jobs"]:
-			if str(job["id"]) == "%s_%s_build" % [t["id"], w]:
+			if str(job["id"]) == build_id:
 				built = job
+			elif str(job["id"]).begins_with("%s_%s_rest" % [t["id"], w]):
+				rest += int(job.get("value_in", 0))
+
+		var value: int = int(built.get("value_in", 0)) + rest
+
+		if leased.has(w) and not lease_v.has(w):
+			lease_v[w] = value   # an old save: leased once already
+			f["lease_v"] = lease_v
+			continue
+
+		var add: int = value - int(lease_v.get(w, 0))
+
+		if leased.has(w) and add <= 0:
+			continue
 
 		var ex: Dictionary = rec.get("ledger_extra", {"lease_price": 0, "lease_paid": 0, "lease_left": 0})
-		var add: int = int(built.get("value_in", 0))
 		ex["lease_price"] = int(ex.get("lease_price", 0)) + add
 		ex["lease_left"] = int(ex.get("lease_left", 0)) + add
 		rec["ledger_extra"] = ex
-		leased.append(w)
+		var said: String = "stands; its" if not leased.has(w) else "has more goods built in; their"
+
+		if not leased.has(w):
+			leased.append(w)
+
+		lease_v[w] = value
 		f["leased"] = leased
+		f["lease_v"] = lease_v
 		town._dirty = true
-		town._log(t, "%s stands; its %d copper of goods go onto %s's lease (now %d copper, %d left)" % [str(town.cfg.get("works", {}).get(w, {}).get("name", sc.get("names", {}).get(w, w))), add, str(rec.get("name", "the farmer")), int(ex["lease_price"]), int(ex["lease_left"])])
+		town._log(t, "%s %s %d copper of goods go onto %s's lease (now %d copper, %d left)" % [str(town.cfg.get("works", {}).get(w, {}).get("name", sc.get("names", {}).get(w, w))), said, add, str(rec.get("name", "the farmer")), int(ex["lease_price"]), int(ex["lease_left"])])
 
 	_cellar_store(town, t, fk)
 

@@ -83,13 +83,15 @@
 		{
 			"id": "dry_berries",
 			"title": "Dry berries for winter",
-			"hint": "Dry berries on the drying rack so they keep: three times, 3 berries each.",
+			"hint": "Put berries on the drying rack. They dry by themselves in about a day and keep for months. Have 3 Dried berries.",
 			"after": [
 				"berries",
 				"drying_rack"
 			],
 			"check": {
-				"made_item": "dried_berries",
+				"have_item_any": [
+					"dried_berries"
+				],
 				"count": 3
 			},
 			"stage": "start",
@@ -185,14 +187,15 @@
 		{
 			"id": "jerky",
 			"title": "Make jerky",
-			"hint": "Dry raw meat with Salt on the Drying rack two times: each time takes 2 raw meat and 1 Salt. Salt is boiled from sea water at the Campfire pot.",
+			"hint": "Put raw meat on the Drying rack. It dries into jerky by itself in about a day. Have 2 Jerky.",
 			"after": [
 				"hunt",
-				"drying_rack",
-				"sea_salt"
+				"drying_rack"
 			],
 			"check": {
-				"made_item": "jerky",
+				"have_item_any": [
+					"jerky"
+				],
 				"count": 2
 			},
 			"stage": "start",

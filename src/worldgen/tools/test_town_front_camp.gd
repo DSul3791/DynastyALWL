@@ -76,6 +76,7 @@ func _near(a: Vector3, b: Vector2) -> bool:
 
 
 func _init() -> void:
+	preload("res://src/stream/town_food.gd")._vitals = preload("res://src/worldgen/tools/town_food_pin.gd").vitals()   # food plan N2: town logic runs on pinned food kcal (town_food_pin.gd)
 	DirAccess.make_dir_recursive_absolute(DIR)
 
 	for f in ["town.json", "town.json.prev", "town.json.tmp"]:
@@ -138,6 +139,23 @@ func _init() -> void:
 	var calls_n: int = fake.calls.size()
 	Camp.plan(town, t)
 	check((t["jobs"] as Array).size() == jobs_n and fake.calls.size() == calls_n, "the next shift end: nothing laid twice")
+
+	# 2b. Off shift the tick stops orders each frame; the road camps are planned at most once each FRONT_PLAN_EVERY_S game seconds a town (perf).
+	var at_clock: float = clock
+	town.staff["fc_a"].erase("camp_drop")
+	town._stop_orders(t)
+	check(int(town.staff["fc_a"].get("camp_drop", -1)) == 1, "the first off-shift stop plans the road camps at once")
+	town.staff["fc_a"].erase("camp_drop")
+	town._stop_orders(t)
+	check(not town.staff["fc_a"].has("camp_drop"), "the next frame, same game second: no plan again")
+	clock = at_clock + TownScript.FRONT_PLAN_EVERY_S
+	town._stop_orders(t)
+	check(int(town.staff["fc_a"].get("camp_drop", -1)) == 1, "%d game seconds later: planned again" % int(TownScript.FRONT_PLAN_EVERY_S))
+	town.staff["fc_a"].erase("camp_drop")
+	clock = at_clock - 1000.0
+	town._stop_orders(t)
+	check(int(town.staff["fc_a"].get("camp_drop", -1)) == 1, "a clock set back: planned at once")
+	clock = at_clock
 
 	# 3. Where each sleeps.
 	var a: Array = Camp.camp_spot(town, t, town.staff["fc_a"])

@@ -5,13 +5,14 @@ extends RefCounted
 #   his day off walks to a stocked producer stall in market hours (one trip a household a day) and buys stock_days of rations at M, the
 #   most kcal a copper first, from his purse, then his town account (the town funds pay the till that part). He carries it home.
 # - Cooking: in a meal window an adult at home roasts the pantry's raw food (cooking.json cooks_into: meat, fish, roots) at the house
-#   Fireplace, roast_s game seconds a piece, up to roast_most a time; each batch burns one firewood he buys from the yard at R (TownTrades.town_price; a tradesperson on his overdraft; no firewood or no coin: no roast).
+#   Fireplace, roast_s game seconds a piece, up to roast_most a time; each batch burns one firewood from the house woodpile (TownHomeWood, winter savings W2), else one he buys from the yard at R (TownTrades.town_price; a tradesperson on his overdraft; no firewood or no coin: no roast).
 # - Eating: in a meal window the residents eat at home while the pantry holds food to eat (food with no cooks_into, or cooked).
 #   The daily meal charge (ServerTown._buy_meals, _account_meals) takes a staff day of kcal from the pantry first: then he pays nothing
 #   to the larder or the kitchen. A child eats a ration from it before the larder (TownFamily._child_food). Short: the charge as before.
 # shortcut: the pantry is data, not the house chest's slots, and keeps no freshness (as the larder piles, TownFood).
-# shortcut: the Fireplace is not lit as a structure; a roast batch takes one firewood from the yard in its place.
-# shortcut: the residents eat seated at the Fireplace spot (no table seats yet). An adult with raw food and yard firewood cooks there first.
+# shortcut: a roast batch does not light the Fireplace structure; it takes one firewood (woodpile, else yard) in its place. The winter
+# evening fire (TownHomeWood) lights it for real.
+# shortcut: the residents eat seated at the Fireplace spot (no table seats yet). An adult with raw food and firewood cooks there first.
 # shortcut: a resident with no purse and no account credit does not shop (no overdraft for food yet).
 # shortcut: a worker away at a front camp eats at the camp first (the charge's order); a pantry meal does not check where he is.
 # Barter (slice F5b): see barter() below.
@@ -23,6 +24,7 @@ const TownMarketFood := preload("res://src/stream/town_market_food.gd")
 const TownCampCook := preload("res://src/stream/town_camp_cook.gd")
 const TradePrices := preload("res://src/shared/trade_prices.gd")
 const TownEvening := preload("res://src/stream/town_evening.gd")
+const TownHomeWood := preload("res://src/stream/town_home_wood.gd")   # winter savings W2: the woodpile, the log trip, the winter fire
 
 
 static func _c(town) -> Dictionary:
@@ -63,10 +65,10 @@ static func _eats_now(town, item: String) -> bool:
 	return TownCampCook.cooks_into(item) == "" and TownFood.kcal_of(town, item) > 0
 
 
-# Kcal an item gives at the table: food that cooks counts as its roast (cooking.json cooks_into, one roast a piece, as a player's fire).
+# Kcal an item gives at the table: food that cooks counts as its share of a roast (cooking.json cooks_into, cooks_need,
+# cooks_give: 8 radishes make one Roast roots, as at a player's fire).
 static func meal_kcal(town, item: String) -> int:
-	var roast: String = TownCampCook.cooks_into(item)
-	return TownFood.kcal_of(town, roast if roast != "" else item)
+	return TownCampCook.roast_kcal(town, item) if TownCampCook.cooks_into(item) != "" else TownFood.kcal_of(town, item)
 
 
 # Kcal in the pantry: all food (raw food as its roast), or (ready) only food to eat now.
@@ -156,11 +158,18 @@ static func plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary, meal: St
 		TownEvening.leave_seat(town, t, str(rec["id"]))
 		return trip
 
+	var wood: Dictionary = TownHomeWood.plan(town, t, rec, npc, w)
+
+	if not wood.is_empty():
+		TownEvening.leave_seat(town, t, str(rec["id"]))
+		return wood
+
 	if meal == "":
 		return {}
 
 	var fs: Array = fire_spot(town, t, w)
-	var cooks: bool = t["homes"][w].has("roast") or (_raw(town, t, w) != "" and _fuel(town, t) != "" and _can_pay(town, rec, TownTrades.town_price(town, _fuel(town, t))))
+	var home_fuel: bool = TownHomeWood.on(town) and TownHomeWood.wood(t, w) > 0
+	var cooks: bool = t["homes"][w].has("roast") or (_raw(town, t, w) != "" and (home_fuel or (_fuel(town, t) != "" and _can_pay(town, rec, TownTrades.town_price(town, _fuel(town, t))))))
 
 	if fs.is_empty() or (not cooks and pantry_kcal(town, t, w, true) <= 0):
 		return {}   # no Fireplace, or nothing to cook or eat at home: the inn or the fire as before
@@ -177,12 +186,12 @@ static func plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary, meal: St
 	return {"face": fs[1], "sit": true}   # the meal at home: seated, so the food need fills (npc_needs.gd)
 
 
-# The pantry's first raw food that cooks, or "".
+# The pantry's first raw food that cooks with at least one batch (cooking.json cooks_need), or "".
 static func _raw(_town, t: Dictionary, w: String) -> String:
 	var p: Dictionary = _pantry(t, w)
 
 	for item in p:
-		if int(p[item]) > 0 and TownCampCook.cooks_into(str(item)) != "":
+		if TownCampCook.cooks_into(str(item)) != "" and int(p[item]) >= TownCampCook.cooks_need(str(item)):
 			return str(item)
 
 	return ""
@@ -200,22 +209,26 @@ static func _roast(town, t: Dictionary, rec: Dictionary, w: String) -> bool:
 		if item == "":
 			return false
 
-		var fuel: String = _fuel(town, t)
+		var own: bool = TownHomeWood.take(town, t, w, 1) > 0   # winter savings W2: his woodpile first
+		var fuel: String = _fuel(town, t) if not own else ""
 		var price: int = TownTrades.town_price(town, fuel) if fuel != "" else 0   # he buys the firewood from the town at R (gap: it was free)
 
 		var can_pay: bool = fuel != "" and _can_pay(town, rec, price)
 
-		if not can_pay or town._yard_take(t, fuel, 1) <= 0:
+		if not own and (not can_pay or town._yard_take(t, fuel, 1) <= 0):
 			if int(hh.get("no_fuel_day", -1)) != town._day(now):
 				hh["no_fuel_day"] = town._day(now)
 				town._log(t, "%s has no firewood to cook at home%s" % [str(rec.get("name", "")), " (no coin for it)" if fuel != "" and not can_pay else ""])
 			return false
 
-		_pay_town(town, t, rec, price, fuel)
+		if not own:
+			_pay_town(town, t, rec, price, fuel)
 
 		var p: Dictionary = _pantry(t, w)
-		var n: int = mini(int(p[item]), int(_c(town).get("roast_most", 6)))
-		p[item] = int(p[item]) - n
+		var need: int = TownCampCook.cooks_need(item)
+		@warning_ignore("integer_division")
+		var n: int = mini(int(p[item]) / need, int(_c(town).get("roast_most", 6)))   # batches of cooks_need raw items
+		p[item] = int(p[item]) - n * need
 
 		if int(p[item]) <= 0:
 			p.erase(item)
@@ -230,10 +243,10 @@ static func _roast(town, t: Dictionary, rec: Dictionary, w: String) -> bool:
 
 	var cooked: String = TownCampCook.cooks_into(str(b["item"]))
 	var pp: Dictionary = _pantry(t, w)
-	pp[cooked] = int(pp.get(cooked, 0)) + int(b["n"])
+	pp[cooked] = int(pp.get(cooked, 0)) + int(b["n"]) * TownCampCook.cooks_give(str(b["item"]))
 	hh.erase("roast")
 	town._dirty = true
-	town._log(t, "%s roasted %d %s at home" % [str(rec.get("name", "")), int(b["n"]), str(b["item"])])
+	town._log(t, "%s roasted %d %s at home" % [str(rec.get("name", "")), int(b["n"]) * TownCampCook.cooks_need(str(b["item"])), str(b["item"])])
 	return false
 
 
