@@ -3,6 +3,7 @@
 	"titles": {
 		"manager": "Town Manager", "planner": "Town Planner", "keeper": "The Store Master",
 		"worker": "Labourer", "worker:woodsman": "Logger", "worker:miner": "Road Builder",
+		"worker:road": "Road Builder", "worker:logger": "Logger", "worker:builder": "Builder",
 		"miner": "Miner", "sawyer": "Sawyer", "carter": "Carter", "smith": "Smith",
 		"gatherer": "Gatherer", "guard": "Town Guard", "hunter": "Hunter", "butcher": "Butcher",
 		"innkeeper": "Innkeeper", "farmer": "Farmer", "temple_keeper": "Temple Keeper",

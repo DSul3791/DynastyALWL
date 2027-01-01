@@ -5001,6 +5001,13 @@ func _init() -> void:
 	check(town._build_take(rk_t, heap_hall, "stone", 20) == 20 and rk_items.crew_pile_count(heap_id, "rkt") == 10,
 		"the hall needs 20 stone, the yard has none: the builder takes them off the roadside heap (town thread review 27 Dec 2026) (%d left)" % rk_items.crew_pile_count(heap_id, "rkt"))
 	rk_t.erase("stone_piles")
+	rk_items.rock_stones = 4
+	var rk_field: Dictionary = {"id": "rk_field", "kind": "road", "workers": ["rk_w"], "a": [20095.0, 5005.0], "b": [20105.0, 5005.0], "n": 5, "i": 0, "lanes": [0.0]}
+	rk_t["places"] = {"rock": [20100.0, 5005.0, 300.0]}
+	rk_t["jobs"] = [rk_field]
+	town._step_job(rk_t, rk_field)
+	check(not rk_field.has("rock"), "a boulder of the field at the road's end is the miners': the road station does not stop for it (Lane A f203b5eb) (%s)" % str(rk_field))
+	rk_t.erase("places")
 	town.items = st_items
 	town.staff.erase("rk_w")   # the rock test's worker leaves (a reload below counts the staff)
 	# NPC same rules (Dave 23 Dec 2026): a levelling edit wears the shovel 0.25 (a player's Level stroke: 4 edits, 1 wear), the cut soil is the crew's own and
@@ -6370,19 +6377,27 @@ func _init() -> void:
 	check(hall_steps == 641 and (ht["works"] as Array).has("town_hall") and str(ht["town_hall"]["state"]) == "built", "site by site the town hall stands (%d steps)" % hall_steps)
 	# A station by a plan building (Lane A #2726: the built state dropped the anchor, so no smelter was ever laid): from the plan's anchor and turn.
 	check(ht["town_hall"].has("anchor"), "the built town hall keeps its plan anchor")
-	ht["smithy_shop"] = (ht["town_hall"] as Dictionary).duplicate(true)
+	# The kiln stands by the blacksmith on the centre's works ring, on the ground (root-cause plan R4, Dave 30 Dec 2026).
+	var smith_was: Variant = ht.get("blacksmith", null)
+	ht["blacksmith"] = (ht["town_hall"] as Dictionary).duplicate(true)
 	ht["kiln"] = {"state": "site"}
 	var jobs_before: int = (ht["jobs"] as Array).size()
 	scan_town._place_beside(ht, "kiln")
-	var hb: Vector3 = Vector3(float(ht["smithy_shop"]["anchor"][0]), float(ht["smithy_shop"]["anchor"][1]), float(ht["smithy_shop"]["anchor"][2]))
+	var hb: Vector3 = Vector3(float(ht["blacksmith"]["anchor"][0]), float(ht["blacksmith"]["anchor"][1]), float(ht["blacksmith"]["anchor"][2]))
 	var kiln_call: Array = wet.piece_calls.back()
-	check(str(ht["kiln"]["state"]) == "build" and int(kiln_call[0]) == 150 and (kiln_call[1] as Vector3).distance_to(hb + Vector3(24.0, 0.3, -4.0).rotated(Vector3.UP, deg_to_rad(float(ht["smithy_shop"]["yaw"])))) < 0.01 and (ht["jobs"] as Array).size() == jobs_before + 1, "Pax lays the kiln at the smithy shop plan's free spot by its anchor")
-	ht["smithy_shop"].erase("anchor")
+	var kiln_want: Vector3 = hb + Vector3(0.0, 0.0, -6.0).rotated(Vector3.UP, deg_to_rad(float(ht["blacksmith"]["yaw"])))
+	var kiln_at: Vector3 = kiln_call[1]
+	check(str(ht["kiln"]["state"]) == "build" and int(kiln_call[0]) == 150 and Vector2(kiln_at.x, kiln_at.z).distance_to(Vector2(kiln_want.x, kiln_want.z)) < 0.01 and is_nan(kiln_at.y) and (ht["jobs"] as Array).size() == jobs_before + 1, "Pax lays the kiln at the blacksmith's free spot, on the ground")
+	ht["blacksmith"].erase("anchor")
 	ht["kiln"] = {"state": "site"}
 	scan_town._place_beside(ht, "kiln")
-	check(str(ht["kiln"]["state"]) == "build" and ht["smithy_shop"].has("anchor"), "a town saved without the anchor finds it from the plan's home")
+	check(str(ht["kiln"]["state"]) == "build" and ht["blacksmith"].has("anchor"), "a works saved without the anchor finds it from its home")
 	(ht["jobs"] as Array).resize(jobs_before)
-	ht.erase("smithy_shop")
+
+	if smith_was == null:
+		ht.erase("blacksmith")
+	else:
+		ht["blacksmith"] = smith_was
 	ht.erase("kiln")
 	# A site that needs a good sold out for now (iron ingots: the smith test left copper ingots on the yard) waits; the next site goes on only if
 	# it is no higher than layer_m over it (Lane A #2724: sites sent to the back let roofs go in before the walls under them). Sticks are gathered by hand.
@@ -7071,6 +7086,10 @@ func _test_road_order() -> void:
 	var hall: Dictionary = _order_job("ro_hall", "build")
 	var yard: Dictionary = _order_job("ro_yard1", "yard")
 	t["jobs"] = [fresh, mtn, past, quarry, sea, haul, logj, mine, hall, yard]
+	# With job titles (root-cause R2, Dave 30 Dec 2026) the loggers haul the road logs from day 1; the rest of this test reads the old order.
+	check(not town._waits_for_roads(t, haul), "job titles on: the road log haul does not wait for the roads")
+	var titles_was: Dictionary = town.cfg.get("titles", {})
+	town.cfg["titles"] = {"on": false}
 	check(town._road_stage(t) == "fresh" and not town._waits_for_roads(t, fresh) and not town._waits_for_roads(t, yard) and _all_wait(town, t, [mtn, quarry, sea, past, haul, logj, mine, hall]),
 		"River Rd first: only River Rd and the yard are open")
 	var forge: Dictionary = _order_job("ro_blacksmith_build", "build")
@@ -7122,6 +7141,7 @@ func _test_road_order() -> void:
 		"100 logs in stock: Sea Lane and the hall start; Mountain Rd past the boulders waits for Sea Lane")
 	sea["state"] = "done"
 	check(not town._waits_for_roads(t, past), "then Mountain Rd goes on to the mountains")
+	town.cfg["titles"] = titles_was
 
 
 func _order_job(id: String, kind: String) -> Dictionary:
@@ -7285,8 +7305,13 @@ func _test_harvest_orders_later() -> void:
 	check(int(hauls.call()) == 2, "the road plan lays a haul a main road piece (%d)" % int(hauls.call()))
 	HO.defer(town, t)
 	check(HO.later(t) and int(hauls.call()) == 0, "at the end of the roads plan the hauls no one began come off; the harvest's orders wait")
+	town.cfg["titles"]["on"] = false
 	town._road_hauls(t)
 	check(int(hauls.call()) == 0, "while they wait, _road_hauls lays none (the daily and extension calls too)")
+	town.cfg["titles"]["on"] = true
+	town._road_hauls(t)
+	check(int(hauls.call()) == 2, "with job titles the loggers haul at once: _road_hauls lays them again (root-cause R2)")
+	(t["jobs"] as Array).assign((t["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) != "haul"))
 	check(town._road_stage(t) == "mountain" and not HO.ready(town, t), "Mountain Rd open and workable: still waiting")
 	HO.tick(town, t)
 	check(HO.later(t) and int(hauls.call()) == 0, "the plan tick lays nothing yet")

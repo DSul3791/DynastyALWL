@@ -404,6 +404,18 @@
 			"sound": "timber",
 			"clears_grass": false
 		},
+		"town_dropoff": {
+			"kit": "",
+			"item": "town_dropoff",
+			"state": 407,
+			"footprint_x": 5.0,
+			"footprint_z": 5.0,
+			"look": "chalk_square",
+			"sound": "thump",
+			"clears_grass": false,
+			"walkover": true,
+			"note": "Town drop-off square, a white chalk line (Dave 30 Dec 2026). Server-placed by the town (TownZones); no kit, cannot be picked up."
+		},
 		"path_patch": {
 			"kit": "",
 			"item": "path_patch",

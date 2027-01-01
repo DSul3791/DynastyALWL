@@ -110,7 +110,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-NPC-TOWN-GATHERER": ["test_town"],
     "R-RES-TOWN-DIG-PITS": ["test_town"],
     "R-RES-LOG-PILES": ["test_log_piles"],
-    "R-NPC-TOWN-STORES": ["test_log_piles", "test_trade", "test_town"],
+    "R-NPC-TOWN-STORES": ["test_log_piles", "test_trade", "test_town", "test_town_zones"],
     "R-NPC-TOWN-DAYS-OFF": ["test_town"],
     "R-NPC-TOWN-EARLY-MINING": ["test_town_account"],
     "R-NPC-TOWN-NEAREST-ROCK": ["test_town"],
@@ -2258,12 +2258,12 @@ def town_build_order():
 
 
 def town_stores():
-    """R-NPC-TOWN-STORES (Dave 22 Dec 2026): players may not take from town stores; the warehouse keeper sells the warehouse's goods."""
+    """R-NPC-TOWN-STORES (Dave 22 Dec 2026, 30 Dec 2026): players may not take from town stores (a place: centre, log lot, yard); loose goods outside it are anyone's; the keeper sells the warehouse's goods."""
     items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     trade = (ROOT / "src/stream/server_trade.gd").read_text(encoding="utf-8")
     talk = data("data/npcs/town_talk.json")["roles"]["keeper"]["nodes"]
     shop = data("data/npcs/town.json")["works"]["warehouse"].get("shop", {})
-    check("R-NPC-TOWN-STORES", "if _town_owned(it) and str(it[\"by\"]) != key_of(peer):" in items and "and not _town_owned(it)   # a town's pile is never a player's stock" in items and "if _town_store(it):" in items,
+    check("R-NPC-TOWN-STORES", "if _town_locked(it) and str(it[\"by\"]) != key_of(peer):" in items and "town_store_at.call(" in items and "and not _town_owned(it)   # a town's pile is never a player's stock" in items and "if _town_store(it):" in items,
           "E, crafting and building stock and containers refuse a town's piles and stores")
     check("R-NPC-TOWN-STORES", bool(shop.get("warehouse")) and any(e.get("open_shop") for e in talk.get("sell", {}).get("effects", [])) and "warehouse_paid.call(npc_id, cost)" in trade,
           "the keeper's \"What do you have for sale?\" opens the warehouse list; the coin goes to the town")

@@ -8945,6 +8945,20 @@ static func _town_owned(it: Dictionary) -> bool:
 	return town_key(str(it.get("by", "")))
 
 
+var town_store_at: Callable   # (town id, position) -> bool: the town's store area (town_zones.gd store_at, set by server_town.gd); unset: everywhere
+
+
+# A town's pile a player may not take (Dave 22 Dec 2026: players may not take from town stores): only in its store area (Dave 30 Dec 2026:
+# ground goods belong to the town only once they are back in the storage area, where guards protect them; root-cause plan R5).
+func _town_locked(it: Dictionary) -> bool:
+	return _town_owned(it) and (not town_store_at.is_valid() or bool(town_store_at.call(str(it["by"]), it.get("pos", Vector3.ZERO))))
+
+
+# _keeper for a player's take: a town pile outside its store area has none (a world good).
+func _take_keeper(it: Dictionary) -> String:
+	return "" if _town_owned(it) and not _town_locked(it) else _keeper(it)
+
+
 # A town's own key: its id ("town_<n>", server_town.gd), or the "town:<id>" owner form of its snares and fish traps.
 static func town_key(key: String) -> bool:
 	return key.begins_with("town_") or key.begins_with("town:")
@@ -9071,6 +9085,67 @@ func crew_place_free(bp_id: String, at: Vector3, yaw_deg: int, town_id: String) 
 		return {"why": "The ground there is not ready yet."}
 
 	return _crew_place(row, Vector3(at.x, ground, at.z), yaw_deg, PlacementRules.FREE_PLACE_FLAG, town_id)
+
+
+# A town's ground mark (the drop-off's chalk square, structures.json "town_dropoff"; Dave 30 Dec 2026): a finished row on the ground, walked
+# over, never picked up. Returns its world id, or -1 when the kind is unknown or the ground is not ready.
+func crew_place_mark(kind: String, at: Vector3, yaw_deg: float) -> int:
+	var def: Dictionary = _structures.get(kind, {})
+	var ground: float = _ground_top(at.x, at.z)
+
+	if def.is_empty() or is_nan(ground):
+		return -1
+
+	var id: int = _next_id
+	_items[id] = {"number": table.number_of(str(def.get("item", kind))), "count": 1, "pos": Vector3(at.x, ground + 0.01, at.z), "left": 1.0e9, "struct": {"kind": kind, "yaw": fposmod(yaw_deg, 360.0)}}   # no kit: never picked up (as a path patch)
+	_zone_add(id)
+	_next_id += 1
+	_dirty = true
+	return id
+
+
+# The loose goods on a town's drop-off square (town_deposit.gd; Dave 30 Dec 2026) dropped by `key` (a player's key, or a town id for the
+# goods it took): [[world id, item id, count]]. `inside` is (x, z) -> bool, the square; `at` and `r` bound the search.
+func crew_pad_goods(inside: Callable, at: Vector3, r: float, key: String) -> Array:
+	var out: Array = []
+
+	for id in _ids_near(at, r):
+		var it: Dictionary = _items.get(id, {})
+
+		if it.is_empty() or it.has("struct") or it.has("boulder") or str(it.get("by", "")) != key or not bool(inside.call(it["pos"].x, it["pos"].z)):
+			continue
+
+		out.append([int(id), table.id_of(int(it["number"])), int(it["count"])])
+
+	return out
+
+
+# The town takes n of a ground pile in place (a deposit): it becomes the town's (its "by" the town id, kept, never rots away). Part of a
+# pile is split off as a new pile at the same spot. Returns how many it took.
+func crew_flag(id: int, n: int, town_id: String) -> int:
+	var it: Dictionary = _items.get(id, {})
+
+	if it.is_empty() or n <= 0 or it.has("struct"):
+		return 0
+
+	if n < int(it["count"]):
+		it["count"] = int(it["count"]) - n
+		var part: Dictionary = it.duplicate(true)
+		part["count"] = n
+		part["by"] = town_id
+		part["left"] = 1.0e9
+		_items[_next_id] = part
+		_zone_add(_next_id)
+		_save_now(_next_id)   # in the same save as the pay that follows: no good is kept and paid for after a hard stop
+		_next_id += 1
+	else:
+		n = int(it["count"])
+		it["by"] = town_id
+		it["left"] = 1.0e9
+
+	_save_now(id)
+	_dirty = true
+	return n
 
 
 # A town's gate shut or opened by its guards (town_walls.gd), as E does (structures.json "toggle"), with no player pace. `shut` 1 shuts it,
@@ -13156,11 +13231,11 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 	if it.is_empty() or it.has("tree") or it.has("boulder") or not _peer_pos.has(peer):
 		return
 
-	if _town_owned(it) and str(it["by"]) != key_of(peer):
-		_say(peer, _town_pile_say(it))   # Dave 22 Dec 2026: players may not take from town stores
+	if _town_locked(it) and str(it["by"]) != key_of(peer):
+		_say(peer, _town_pile_say(it))   # Dave 22 Dec 2026: players may not take from town stores (only in its store area: root-cause plan R5)
 		return
 
-	if _keeper(it) != "" and _keeper(it) != key_of(peer):
+	if _take_keeper(it) != "" and _take_keeper(it) != key_of(peer):
 		_say(peer, HIRE_PILE_SAY)   # a hired worker's pile is the hirer's (G14, town_hire.gd)
 		return
 
@@ -23744,7 +23819,7 @@ func _chop_loose_log(peer: int, inv, id: int, tool: Array) -> void:   # `tool`: 
 	if it.is_empty() or it.has("struct") or it.has("tree") or it.has("fire") or it.has("scatter") or not _peer_pos.has(peer):
 		return
 
-	if _keeper(it) != "" and _keeper(it) != key_of(peer):
+	if _take_keeper(it) != "" and _take_keeper(it) != key_of(peer):
 		_say(peer, _town_pile_say(it) if _town_owned(it) else HIRE_PILE_SAY)
 		return
 
@@ -39703,25 +39778,71 @@ func _bulk_take_all(peer: int, inv, id: int, box) -> int:
 # Drop all (Dave 15 Dec 2026: "drops everything ... at once on the ground behind the player"; 17 Dec: on every container with an Autoload
 # button): every stack of the open container goes onto the ground at `at` (the client's spot behind the player; the player's own spot when it is
 # further than DROP_REACH_M), by the same drop_in_world as a pack drop. A slot is emptied only after its stack is on the ground, so nothing is lost
-# or doubled. Only containers that autoload (StoreRules.autoloads), never a fire, a station or remains; live animals stay. Returns the stacks dropped.
+# or doubled. Only containers that autoload (StoreRules.autoloads), a campfire's store and a horse's saddlebags (Dave 30 Dec 2026), never a station or
+# remains; live animals stay. A vehicle drops behind its rear, saddlebags behind the animal (root-cause plan R6). Returns the stacks dropped.
 const DROP_ALL_SPREAD_M := 0.5   # stacks that cannot join one pile (tools, bags) lie on a small ring round the spot, not all in one point
 
 
 func _bulk_drop_all(peer: int, id: int, box, at: Vector3) -> int:
-	var it: Dictionary = _items.get(id, {})
-
-	if it.is_empty() or it.has("fire") or not _autoloads(it) or not _peer_pos.has(peer):
+	if not _peer_pos.has(peer):
 		return 0
 
 	var here: Vector3 = _peer_pos[peer]
 	var spot: Vector3 = at if at.distance_to(here) <= DROP_REACH_M else here
+
+	if id == RideRules.SADDLEBAG_ID:   # a horse's saddlebags (Dave 30 Dec 2026, root-cause plan R6): behind the animal
+		var a: Dictionary = taming.animals.animals.get(int(taming.bag_animal.get(peer, 0)), {}) if taming != null and taming.animals != null else {}
+
+		if a.is_empty():
+			return 0
+
+		var back: Vector2 = Vector2.from_angle(float(a.get("heading", 0.0)))
+		spot = a["pos"] - Vector3(back.x, 0.0, back.y) * DROP_ALL_BEHIND_ANIMAL_M
+		spot.y = _drop_height(spot, here)
+		var bag_dropped: int = _drop_stacks(peer, box, spot)
+
+		if bag_dropped > 0 and send_chest.is_valid():
+			send_chest.call(peer, id, box.to_bytes())   # the open window shows the emptied bags (_end_bag_edit stores them)
+
+		return bag_dropped
+
+	var it: Dictionary = _items.get(id, {})
+
+	if it.is_empty() or not (it.has("fire") or _autoloads(it)):   # a campfire too (Dave 30 Dec 2026): its store, not the wood burning now
+		return 0
+
+	var def: Dictionary = _structures.get(str(it.get("struct", {}).get("kind", "")), {}) if it.has("struct") else {}
+
+	if def.has("vehicle"):   # a cart, sled, sleigh or wagon: behind its rear (Dave 30 Dec 2026: "everything should land on the ground behind the cart or wagon")
+		var yaw: float = deg_to_rad(float(it["struct"].get("yaw", 0.0)))
+		spot = it["pos"] - Vector3(sin(yaw), 0.0, cos(yaw)) * (float(def.get("footprint_z", 2.0)) * 0.5 + DROP_ALL_REAR_M)
+
 	spot.y = _drop_height(spot, here)
+	var dropped: int = _drop_stacks(peer, box, spot, _cooking.get("fuel", {}) if it.has("fire") else {})   # a fire keeps its wood: the fire burns on (root-cause plan R6 2a)
+
+	if dropped > 0:
+		if it.has("struct"):
+			it["struct"].erase("autoload")   # an emptied container does not fill itself again from the pile it just dropped
+
+		_push_box(id, box)
+		_send_autoload_info(peer, id)
+
+	return dropped
+
+
+const DROP_ALL_REAR_M := 0.8           # Drop all from a vehicle: this far past its rear end
+const DROP_ALL_BEHIND_ANIMAL_M := 1.8  # Drop all from saddlebags: this far behind the animal
+
+
+# Every stack of `box` onto the ground at `spot` (one ring round it for stacks that cannot join one pile); live animals and the item ids in
+# `keep` stay. Returns the stacks.
+func _drop_stacks(peer: int, box, spot: Vector3, keep: Dictionary = {}) -> int:
 	var dropped: int = 0
 
 	for slot in box.slot_count:
 		var number: int = box.numbers[slot]
 
-		if number == 0 or table.entry(table.id_of(number)).has("live_of"):
+		if number == 0 or table.entry(table.id_of(number)).has("live_of") or keep.has(table.id_of(number)):
 			continue   # a live animal stays in its coop or cage: set down near one, drop_in_world puts it straight back in
 
 		var had: int = box.counts[slot]
@@ -39731,11 +39852,6 @@ func _bulk_drop_all(peer: int, id: int, box, at: Vector3) -> int:
 		if drop_in_world(number, had, place, box.wear[slot], 0.0, NAN, NAN, key_of(peer), box.inst_of(slot)):
 			box.take_from_slot(slot, had)   # only what went to the ground
 			dropped += 1
-
-	if dropped > 0:
-		it["struct"].erase("autoload")   # an emptied container does not fill itself again from the pile it just dropped
-		_push_box(id, box)
-		_send_autoload_info(peer, id)
 
 	return dropped
 

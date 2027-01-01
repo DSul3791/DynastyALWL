@@ -10,8 +10,8 @@ static func smithy_sites(town, t: Dictionary, placed: bool) -> bool:
 	var go_early: bool = bool(town.cfg.get("works", {}).get("blacksmith", {}).get("early", false)) or (t.get("works", []) as Array).has("sawmill")   # no early flag: after the sawmill, as before
 	var can_lay: bool = town.items != null and town.items.has_method("crew_place_site")
 
-	if go_early and can_lay and t.has("yard") and not t.has("blacksmith") and str(t.get("camp", {}).get("state", "built")) == "built" and town._near_lot_ready(t, "blacksmith"):   # after the camp: both draw on the fire's stone pile (Lane A 9572333c: the smithy took it, the camp stood still)
-		t["blacksmith"] = {"state": "site"}   # the Primitive smithy in the yard (Dave 26 Dec 2026: "the smithy with a smelter to be built by day 2")
+	if go_early and can_lay and (t.has("yard") or preload("res://src/stream/town_zones.gd").ring_ok(town, t, "blacksmith")) and not t.has("blacksmith") and str(t.get("camp", {}).get("state", "built")) == "built" and town._near_lot_ready(t, "blacksmith"):   # after the camp: both draw on the fire's stone pile (Lane A 9572333c: the smithy took it, the camp stood still)
+		t["blacksmith"] = {"state": "site"}   # the Primitive smithy on the centre's works ring (root-cause plan R4), else in the yard (Dave 26 Dec 2026: by day 2)
 		town._dirty = true
 
 	if (t.get("works", []) as Array).has("blacksmith") and (t.get("works", []) as Array).has("sawmill") and not t.has("smithy_shop") \
@@ -161,6 +161,11 @@ static func crew_wants(town, job: Dictionary) -> bool:
 
 # The prio a worker picks a free order by: crew_prio for an early works short of its crew, else the order's own.
 static func take_prio(town, job: Dictionary) -> int:
+	var loose: int = preload("res://src/stream/town_titles.gd").loose_prio(town, job)
+
+	if loose >= 0:
+		return loose   # felled logs in before new felling (titles on)
+
 	if not crew_wants(town, job):
 		return int(job.get("prio", 0))
 
