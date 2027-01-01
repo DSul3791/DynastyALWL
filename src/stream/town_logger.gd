@@ -203,7 +203,7 @@ static func _plant_grid(town, t: Dictionary, job: Dictionary) -> Array:
 # path's edge; every town road and path line counts, built or only planned (a later road never runs through young trees). The built
 # patches (also a player's paths) are checked again where the seed goes in (ServerItems.crew_plant_tree).
 const PLANT_PATH_CLEAR_M := 3.0
-const PATH_HALF_M := 0.5   # a path patch's strong middle is 1 m across (ServerItems.PATH_TREE_MARGIN_M)
+const PATH_HALF_M := 1.25   # a path patch's brown reaches this far from its line (ServerItems.PATH_TRAMPLE_M; piece_look.gd)
 
 
 # The town's road and path lines near the log order's line a-b (within `near` of it): [[a, b, keep], ...], keep = the distance from the line

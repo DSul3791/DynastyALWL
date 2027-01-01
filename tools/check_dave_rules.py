@@ -2298,10 +2298,10 @@ def town_roads():
 def town_plant_paths():
     """R-NPC-TOWN-PLANT-PATHS (Dave 1 Jan 2027): town loggers plant no tree within 3 m of any path (from its edge; built or planned)."""
     items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
-    check("R-NPC-TOWN-PLANT-PATHS", "const CREW_PLANT_PATH_CLEAR_M := 3.0" in items and 'if _spawn_zones.kind_near(at.x, at.y, CREW_PLANT_PATH_CLEAR_M + PATH_TREE_MARGIN_M, _items, "path_patch"):' in items,
+    check("R-NPC-TOWN-PLANT-PATHS", "const CREW_PLANT_PATH_CLEAR_M := 3.0" in items and 'if _spawn_zones.kind_near(at.x, at.y, CREW_PLANT_PATH_CLEAR_M + PATH_TRAMPLE_M, _items, "path_patch"):' in items,
           "crew_plant_tree refuses a seed within 3 m of a built path patch's edge")
     logger = (ROOT / "src/stream/town_logger.gd").read_text(encoding="utf-8")
-    check("R-NPC-TOWN-PLANT-PATHS", "const PLANT_PATH_CLEAR_M := 3.0" in logger and "and not _near_path(paths, p):" in logger and 'for road in t.get("roads", []):' in logger,
+    check("R-NPC-TOWN-PLANT-PATHS", "const PLANT_PATH_CLEAR_M := 3.0" in logger and "and not _near_path(paths, p):" in logger and '_add_line(out, Vector2(float(pts[k][0]), float(pts[k][1]))' in logger,
           "the logger's replant grid keeps 3 m off every town road and path line, built or planned")
 
 

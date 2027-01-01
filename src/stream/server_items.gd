@@ -8177,8 +8177,8 @@ func crew_plant_tree(item_id: String, at: Vector2) -> bool:
 	if tree_seed_species(item_id) == "":
 		return false
 
-	if _spawn_zones.kind_near(at.x, at.y, CREW_PLANT_PATH_CLEAR_M + PATH_TREE_MARGIN_M, _items, "path_patch"):
-		return false   # 3 m from the path's edge: a patch's strong middle is 1 m across (PATH_TREE_MARGIN_M each side of its spot)
+	if _spawn_zones.kind_near(at.x, at.y, CREW_PLANT_PATH_CLEAR_M + PATH_TRAMPLE_M, _items, "path_patch"):
+		return false   # 3 m from the path's edge: a patch's brown reaches PATH_TRAMPLE_M from its spot (piece_look.gd)
 
 	var y: float = float(_ground_top(at.x, at.y)) if ground_height.is_valid() or ground_now.is_valid() else 0.0
 	_plant_sapling(CREW_PEER, item_id, Vector3(at.x, 0.0 if is_nan(y) else y, at.y))
