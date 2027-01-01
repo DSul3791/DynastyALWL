@@ -423,6 +423,7 @@ func _init() -> void:
 	check(spring_sea > 0.0 and spring_sea > 3.0 * autumn_sea, "late spring has far more sea fog than mid autumn (%.1f vs %.1f)" % [spring_sea, autumn_sea])
 	_lying_snow_checks()
 	_winter_snow_checks()
+	_off_winter_snow_checks()
 	print("weather: sea fog spring %.1f autumn %.1f" % [spring_sea, autumn_sea])
 	print("weather: desert %s temperate %s" % [str(desert), str(temperate)])
 	print("weather: high %s neutral %s low %s" % [str(high), str(neutral), str(low)])
@@ -456,7 +457,7 @@ func _lying_snow_checks() -> void:
 
 		var w: Dictionary = Weather.state(777, t, "temperate")
 		var snowing: bool = float(w["snow"]) > 0.1
-		lying = Weather.lying_step(lying, snowing, float(w["snow_c"]), 1.0)
+		lying = Weather.lying_step(lying, snowing, float(w["snow_c"]), 1.0, float(w["snow_winter"]))
 		var old_melt_h: float = lerpf(6.0, 0.8, smoothstep(1.0, 8.0, float(w["snow_c"])))
 		old_lying = move_toward(old_lying, 1.0, 1.0 / 0.4) if snowing else move_toward(old_lying, 0.0, 1.0 / old_melt_h)
 		hours += 1
@@ -485,11 +486,14 @@ func _winter_snow_checks() -> void:
 	var covered: int = 0
 	var day_cov: bool = false
 	var summer_snow: int = 0
+	var spring_most: float = 0.0
 
 	for h in range(365 * 24 * 2):
 		var t: float = float(h) * 3600.0
 		var w: Dictionary = Weather.state(777, t, "temperate")
-		lying = Weather.lying_step(lying, float(w["snow"]) > 0.1, float(w["snow_c"]), 1.0)
+		lying = Weather.lying_step(lying, float(w["snow"]) > 0.1, float(w["snow_c"]), 1.0, float(w["snow_winter"]))
+		var ph: float = Weather.year_phase(t)
+		spring_most = maxf(spring_most, lying) if ph >= 0.02 and ph < 0.73 else spring_most   # a week into spring (winter's snow is gone) to before the winter edge
 
 		if h < 365 * 24:
 			continue
@@ -510,3 +514,16 @@ func _winter_snow_checks() -> void:
 	print("weather: winter days with snow lying %d of %d, summer snow hours %d" % [covered, days, summer_snow])
 	check(days > 0 and covered * 10 >= days * 7, "snow lies on at least 7 winter days in 10 on the start coast (%d of %d)" % [covered, days])
 	check(summer_snow == 0, "no snow in summer on the start coast (%d hours)" % summer_snow)
+	check(spring_most <= Weather.OFF_WINTER_LIE_CAP + 0.001, "outside winter lying snow stays patchy, at most %.2f (%.2f)" % [Weather.OFF_WINTER_LIE_CAP, spring_most])
+
+
+# Lying snow outside winter (world looks WORST_TEN item 3, 1 Jan 2027): patchy and quicker to melt; winter keeps its rules.
+func _off_winter_snow_checks() -> void:
+	check(Weather.winter_lie_share(0.8) == 1.0 and Weather.winter_lie_share(0.9999) == 1.0 and Weather.winter_lie_share(0.75) == 1.0, "all of winter keeps the winter rules")
+	check(Weather.winter_lie_share(0.1) == 0.0 and Weather.winter_lie_share(0.4) == 0.0 and Weather.winter_lie_share(0.7) == 0.0, "spring, summer and autumn do not")
+	check(is_equal_approx(Weather.lying_step(0.0, true, -2.0, Weather.LIE_RISE_H), Weather.lying_step(0.0, true, -2.0, Weather.LIE_RISE_H, 1.0)), "the default is the winter rule")
+	check(is_equal_approx(Weather.lying_step(0.0, true, -2.0, 5.0, 0.0), Weather.OFF_WINTER_LIE_CAP), "in spring a snowfall lies only to %.1f" % Weather.OFF_WINTER_LIE_CAP)
+	check(Weather.lying_step(1.0, true, -2.0, 1.0, 0.0) < 1.0, "full winter snow carried into spring melts toward the cap, even while it snows")
+	var spring_day: float = Weather.lying_step(Weather.OFF_WINTER_LIE_CAP, false, 4.84, 12.0, 0.0)
+	check(spring_day == 0.0, "the spring day-1 case (snow air 4.8 C) clears patchy snow within 12 game hours (%.2f left)" % spring_day)
+	check(Weather.lying_step(1.0, false, 4.84, 12.0, 1.0) > 0.8, "the same air in winter leaves most of it (winter rule unchanged)")

@@ -138,6 +138,14 @@ const LIE_MELT_H := 6.0          # bare from full at LIE_MELT_FAST_C and above
 const LIE_MELT_C := 3.0
 const LIE_MELT_FAST_C := 11.0
 const LIE_LOOKBACK_H := 96       # as long as full cover takes to melt in the cold (LIE_STAY_H): any older snow is gone
+# Outside winter (world looks WORST_TEN item 3, 1 Jan 2027: on spring day 1 the town lay pure white under trees in full leaf and blossom, the
+# server said "spring, snow 0.51, 10 C"): lying snow rises only to OFF_WINTER_LIE_CAP (patchy; ground_material.gd draws a share as patches)
+# and melts faster, in OFF_WINTER_STAY_H game hours at a snow air of 0 C or below, down to LIE_MELT_H from OFF_WINTER_FAST_C. Winter (year
+# phase 0.75 to 1.0, winter_lie_share 1) keeps the rules above (R-WORLD-SNOW). Falling snow (SNOW_FALL_C) does not change. Claude's picks.
+const OFF_WINTER_LIE_CAP := 0.4
+const OFF_WINTER_STAY_H := 24.0
+const OFF_WINTER_FAST_C := 8.0
+const WINTER_LIE_EDGE := 0.0025   # year phase (about 0.9 game day) over which the winter rules fade in before winter starts and out after it ends: winter itself is unchanged
 # Winter snow (Dave 22 Dec 2026, R-WORLD-SNOW: "winter needs much more snow"): with the lying snow above, the start coast still had snow on
 # the ground on only about half its winter days, and about as many winter hours of rain as of snow. In winter the snow layer's air
 # (snowing, snow_c, the thunderstorm's warm line) is colder by winter_snow_c: WINTER_SNOW_C at midwinter, half of it at the start and
@@ -367,12 +375,29 @@ static func lying_melt_h(snow_c: float) -> float:
 	return lerpf(LIE_STAY_H, LIE_MELT_H, smoothstep(LIE_MELT_C, LIE_MELT_FAST_C, snow_c))
 
 
-# Lying snow after `hours` game hours: up while snow falls, down by lying_melt_h otherwise.
-static func lying_step(lying: float, snowing: bool, snow_c: float, hours: float) -> float:
-	if snowing:
-		return move_toward(lying, 1.0, hours / LIE_RISE_H)
+# 1 in winter (year phase 0.75 to 1.0), 0 from spring to autumn, faded over WINTER_LIE_EDGE before winter starts and after it ends.
+static func winter_lie_share(phase: float) -> float:
+	var p: float = fposmod(phase, 1.0)
 
-	return move_toward(lying, 0.0, hours / lying_melt_h(snow_c))
+	if p >= 0.5:
+		return smoothstep(0.75 - WINTER_LIE_EDGE, 0.75, p)
+
+	return 1.0 - smoothstep(0.0, WINTER_LIE_EDGE, p)
+
+
+# Lying snow after `hours` game hours: up while snow falls, down by lying_melt_h otherwise. `winter` is winter_lie_share (Weather.state
+# "snow_winter"); 1 keeps the winter rules. Outside winter the snow rises to OFF_WINTER_LIE_CAP only and melts faster; snow above the cap
+# (carried over from winter) melts at the same rate down to it.
+static func lying_step(lying: float, snowing: bool, snow_c: float, hours: float, winter: float = 1.0) -> float:
+	var w: float = clampf(winter, 0.0, 1.0)
+	var cap: float = lerpf(OFF_WINTER_LIE_CAP, 1.0, w)
+	var off_h: float = lerpf(OFF_WINTER_STAY_H, LIE_MELT_H, smoothstep(0.0, OFF_WINTER_FAST_C, snow_c))
+	var melt_h: float = lerpf(off_h, lying_melt_h(snow_c), w)
+
+	if snowing and lying <= cap:
+		return move_toward(lying, cap, hours / LIE_RISE_H)
+
+	return move_toward(lying, cap if snowing else 0.0, hours / melt_h)
 
 
 # The lying snow at `game_s` for a client that has just come: the last LIE_LOOKBACK_H game hours of this spot's weather, an hour a step
@@ -382,7 +407,7 @@ static func lying_snow_at(seed_value: int, game_s: float, group: String, altitud
 
 	for back in range(LIE_LOOKBACK_H, 0, -1):
 		var w: Dictionary = state(seed_value, game_s - float(back) * 3600.0, group, altitude_m, 0.0, row, equator_row, spot, wet_scale)
-		lying = lying_step(lying, float(w["snow"]) > 0.1, float(w["snow_c"]), 1.0)
+		lying = lying_step(lying, float(w["snow"]) > 0.1, float(w["snow_c"]), 1.0, float(w["snow_winter"]))
 
 	return lying
 
@@ -484,6 +509,7 @@ static func state(seed_value: int, game_s: float, group: String, altitude_m: flo
 		"wind_squall": front_squall(seed_value, game_s, group),
 		"temp_c": temp - RAIN_COOL_C * (0.0 if snowing else precip),
 		"snow_c": temp + snow_bias,   # the snow layer's air: lying snow melts by it (weather_sounds.gd), not by temp_c
+		"snow_winter": winter_lie_share(phase),   # 1 in winter: lying snow keeps the winter rules (lying_step); 0 outside: patchy, melts faster
 		"season": GameClockScript.SEASON_NAMES[int(phase * 4.0) % 4],
 		"mist": mist,
 		"mist_depth_m": mist_depth_m(seed_value, game_s, mist),
