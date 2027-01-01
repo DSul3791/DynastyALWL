@@ -3,7 +3,8 @@ extends SceneTree
 # Kept cell sums in the full world sync (SYNC_CELLS_PLAN.md, 1 Jan 2027). Two servers get the same town and the same changes each second:
 # A keeps cell sums (cell_sum_cache, the default), B sums every cell every sync (the old way). Each player's copy (what send_world_items
 # gave them) is compared between the two:
-#   1. with the turns off (sum_turns huge), puts, takes (still records too), moves and count changes of the records: A equals B after
+#   1. with the turns off (sum_turns huge), puts, takes (still records too), moves, count changes, and a fire and a fixture lit and put
+#      out (Dave's late flames, 1 Jan 2027: at every distance): A equals B after
 #      every sync (the id lists and the _rest marks alone keep it right);
 #   2. with the turns on, a change that moves nothing (a struct label): the ids each player holds are the same every sync, and after
 #      SUM_TURNS quiet syncs every row is the same;
@@ -73,6 +74,12 @@ func build(items, plain_kind: String, struct_number: int) -> void:
 
 		items._next_id += 1
 
+	# A fire and a plain fixture in the town's far corner: lit and put out in part 1, with no mark by the caller.
+	items._items[items._next_id] = {"number": items.table.number_of("campfire_kit"), "count": 1, "pos": Vector3(1195.0, 10.0, 1195.0), "left": 1.0e9, "struct": {"kind": "path_patch", "yaw": 0.0}, "fire": {"state": 8}}
+	items._next_id += 1
+	items._items[items._next_id] = {"number": struct_number, "count": 1, "pos": Vector3(1193.0, 10.0, 1195.0), "left": 1.0e9, "struct": {"kind": plain_kind, "yaw": 0.0}}
+	items._next_id += 1
+
 
 func join(a, b, peer: int, at: Vector3) -> void:
 	for pair in [[a, "A"], [b, "B"]]:
@@ -130,11 +137,14 @@ func _init() -> void:
 	build(b, plain_kind, struct_number)
 	join(a, b, 10, Vector3(1100.0, 11.7, 1100.0))   # in the town
 	join(a, b, 11, Vector3(1170.0, 11.7, 1100.0))   # 70 m off
+	join(a, b, 14, Vector3(1150.0, 11.7, 1150.0))   # stands still: the fire's cell is wholly in its reach and 42 m from it at the nearest
 	sync(a, b)
 	check(same(true, "first sync"), "the first sync sends the same rows on both")
 
 	# 1. Turns off: only the id lists and the _rest marks keep A right.
 	a.sum_turns = 1000000
+	var flames: Array = [b._next_id - 2, b._next_id - 1]   # the fire and the fixture, last in build()
+	check(b._items[flames[0]].has("fire") and b._items[flames[1]]["struct"]["kind"] == plain_kind, "the fire and the fixture are found")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1012030
 	var stone: int = a.table.number_of("stone")
@@ -150,7 +160,7 @@ func _init() -> void:
 			var nudge := Vector3(rng.randf_range(-6.0, 6.0), 0.0, rng.randf_range(-6.0, 6.0))
 
 			for s in [a, b]:
-				if not s._items.has(id):
+				if not s._items.has(id) or flames.has(id):
 					continue
 
 				var it: Dictionary = s._items[id]
@@ -167,6 +177,11 @@ func _init() -> void:
 				else:
 					s._items[s._next_id] = {"number": stone, "count": 1, "pos": drop, "left": 1.0e9}
 					s._next_id += 1
+
+		if step % 3 == 0:
+			for s in [a, b]:   # lit or put out with no mark, 64 m from player 14
+				s._items[flames[0]]["fire"]["state"] = 1 if int(s._items[flames[0]]["fire"]["state"]) == 8 else 8
+				s._items[flames[1]]["struct"]["lit"] = not bool(s._items[flames[1]]["struct"].get("lit", false))
 
 		for peer in [10, 11]:
 			var walk := Vector3(rng.randf_range(-8.0, 8.0), 0.0, rng.randf_range(-8.0, 8.0))
@@ -261,7 +276,7 @@ func _init() -> void:
 		check(same(true, "changed, joined, put back"), "a player who came into range during a change holds B's rows after the turns")
 
 	# 4. A still world, one player (the live server's case): the cost.
-	for peer in [11, 12, 13]:
+	for peer in [11, 12, 13, 14]:
 		for pair in [[a, "A"], [b, "B"]]:
 			pair[0]._known.erase(peer)
 			pair[0]._peer_pos.erase(peer)

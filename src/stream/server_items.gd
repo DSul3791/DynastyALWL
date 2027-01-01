@@ -292,7 +292,7 @@ var _sync_seen: Dictionary = {}     # peer -> what the full sync last found for 
 var _still_fine: Dictionary = {}    # FINE_M cell -> {id: true}
 var _still_near: Dictionary = {}    # NEAR_M cell -> {id: true}
 var _still_at: Dictionary = {}      # id -> [FINE_M cell, NEAR_M cell]
-var _rest: Dictionary = {}          # id -> Vector4(pos, count) at the last full sync (true until then): every other record, filed again each full sync; a change marks its cell (_cell_mark)
+var _rest: Dictionary = {}          # id -> Vector4(pos, count + flame bits) at the last full sync (true until then): every other record, filed again each full sync; a change marks its cell (_cell_mark)
 var _still_next: int = 0            # ids below this have been filed (still or rest)
 var _still_valid: bool = false      # false: file everything again at the next full sync (a load, a reset)
 var _still_queue: Array = []        # the still ids left to check this round
@@ -13497,12 +13497,16 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 		if it.has("fire") and fire_is_lit(int(it["fire"]["state"])):
 			lit.append([at, fire_tier_of(int(it["fire"]["state"]))])
 
-		var now_at: Vector4 = Vector4(at.x, at.y, at.z, float(it["count"]))
+		# w: the count, and below the point the fire's state and a fixture's lit flag (8 bits; exact in a float for counts under 65,536).
+		# A fire, torch or lantern lit or put out, from any file, marks its cell at the next sync at every distance (coordinator 1 Jan 2027,
+		# Dave's late flames, #3220): the lit state is written in ~40 places, and this loop sees every such record each second.
+		var flame: int = (clampi(int(it["fire"]["state"]) + 1, 0, 127) if it.has("fire") else 0) * 2 + (1 if it.has("struct") and bool(it["struct"].get("lit", false)) else 0)
+		var now_at: Vector4 = Vector4(at.x, at.y, at.z, float(it["count"]) + float(flame) / 256.0)
 		var was_at: Variant = _rest[id]
 
 		if not (was_at is Vector4) or was_at != now_at:
 			if was_at is Vector4:
-				_cell_mark(at)   # moved or counted since the last sync, from any file: its cell is summed again
+				_cell_mark(at)   # moved, counted, lit or put out since the last sync, from any file: its cell is summed again
 			_rest[id] = now_at
 
 		if not fine.has(fc):
@@ -13984,8 +13988,8 @@ func _seen_drop(seen: Dictionary, id: int) -> void:
 # Kept cell sums (SYNC_CELLS_PLAN.md, 1 Jan 2027). The scan's cost was _cell_info for every cell inside NEAR_M of a player, each second (live 16460:
 # sync-world-items in 496 slow ticks; scan 59-82 ms with only ~250 records looked at). A cell's row is kept and used again while its id list is the
 # same and every id is still there, it is not marked, and it is not its turn (one cell in SUM_TURNS each sync, so any change shows within
-# SUM_TURNS seconds); within NEAR_FULL_M of a player it is always summed. Marks: the full sync's _rest loop (a non-still record moved or counted,
-# from any file), _refile (a still record moved in its cell) and the busy flare. A change that moves neither (a fire lit, a fill step) 40-100 m
+# SUM_TURNS seconds); within NEAR_FULL_M of a player it is always summed. Marks: the full sync's _rest loop (a non-still record moved, counted,
+# lit or put out, from any file), _refile (a still record moved in its cell) and the busy flare. A change that moves none of these (a fill step, a struct field) 40-100 m
 # from every player shows up to SUM_TURNS seconds late, and so does a count change on a still record (a leaf pile partly taken, boulder
 # wear). A record put in or taken away is never late (the id list); a still record moved without _refile waits for the still check or its turn.
 const SUM_TURNS := 8
