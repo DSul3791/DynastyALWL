@@ -2738,39 +2738,36 @@ func _felled_bark(species: String, radius: float, span: float) -> Material:
 # A stump (state 4): a short bark drum with the logs' plain cut face on top and root swell round its foot. A felled tree's logs are ordinary loose
 # items (_swing_down brings them down). A stump the server still marks "fresh" belongs to a tree that is falling now: its crown's grass lies flat once the
 # tree is down (FALL_S).
+static var _stump_meshes: Dictionary = {}   # "radius cm/2, height cm/5, variant" -> ArrayMesh (surface 1 carries cut_end_material)
+
+
+func _stump_mesh(radius: float, height: float, variant_seed: int) -> ArrayMesh:
+	var key: String = "%d_%d_%d" % [roundi(radius * 50.0), roundi(height * 20.0), variant_seed % 4]
+
+	if not _stump_meshes.has(key):
+		var parts: Array = (load("res://src/flora/tree_builder.gd") as GDScript).stump_surfaces(float(roundi(radius * 50.0)) / 50.0, float(roundi(height * 20.0)) / 20.0, variant_seed % 4)
+		var mesh: ArrayMesh = ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parts[0])
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parts[1])
+		mesh.surface_set_material(1, cut_end_material())
+		_stump_meshes[key] = mesh
+
+	return _stump_meshes[key]
+
+
 func _make_felled(extra: Dictionary) -> Node3D:
 	var root: Node3D = Node3D.new()
 	var radius: float = float(extra.get("radius", 0.3))
 	var height: float = maxf(radius * 1.2, 0.5)
 	var bark: Material = _felled_bark(str(extra.get("species", "")), radius, height)
+	# Wood shapes (Dave 1 Jan 2027, "yes build the wood shapes"; WOOD_SHAPES_PLAN.md shape 4): one stump mesh, a short trunk flaring into
+	# buttress roots that run into the ground with the cut face on its own top ring (TreeBuilder.stump_surfaces). It was a cylinder, a face
+	# disc and five box "roots" (7 draws); now 2 draws, and the mesh is shared by stumps of the same size and variant (_stump_meshes).
+	var stump_seed: int = int(radius * 1000.0) + int(float(extra.get("length", 8.0)))   # the same on every client (the row's own numbers)
 	var mesh_node: MeshInstance3D = MeshInstance3D.new()
-	var cyl: CylinderMesh = CylinderMesh.new()
-	cyl.top_radius = radius * 0.95
-	cyl.bottom_radius = radius
-	cyl.height = height
-	cyl.material = bark
-	mesh_node.mesh = cyl
-	mesh_node.position = Vector3(0.0, height * 0.5, 0.0)
+	mesh_node.mesh = _stump_mesh(radius, height, stump_seed)
+	mesh_node.set_surface_override_material(0, bark)
 	root.add_child(mesh_node)
-	# Looks (Kathleen, stage-1 pass): a pale cut face on the stump top and root swell round its foot, so a stump is not a bare drum. The face is the
-	# logs' one cut-wood face (cut_end_material; Dave 1 Jan 2027: the old hard dark ring read as a hole), on the drum's own top ring.
-	var face: MeshInstance3D = MeshInstance3D.new()
-	face.mesh = cut_face(cyl.top_radius, cyl.radial_segments)
-	face.position = Vector3(0.0, height * 0.5 + 0.003, 0.0)
-	mesh_node.add_child(face)
-	var stub_rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	stub_rng.seed = int(radius * 1000.0) + int(float(extra.get("length", 8.0)))
-
-	for k in range(5):
-		var swell: MeshInstance3D = MeshInstance3D.new()
-		var fin: BoxMesh = BoxMesh.new()
-		fin.size = Vector3(radius * 0.9, radius * 0.35, radius * 0.22)
-		fin.material = bark
-		swell.mesh = fin
-		var a2: float = TAU * float(k) / 5.0 + stub_rng.randf() * 0.5
-		swell.position = Vector3(cos(a2) * radius * 0.95, radius * 0.1, sin(a2) * radius * 0.95)
-		swell.rotation = Vector3(0.0, -a2, 0.0)
-		root.add_child(swell)
 
 	var circle: Array = extra.get("crown", [])
 
