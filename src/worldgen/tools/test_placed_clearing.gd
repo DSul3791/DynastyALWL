@@ -51,6 +51,14 @@ func _init() -> void:
 	check(inside == 2000, "everything inside the radius minus the edge is cleared (%d of 2000)" % inside)
 	check(outside == 2000, "nothing outside the radius is cleared (%d of 2000)" % outside)
 	check(edge_cleared > 300 and edge_cleared < 1700, "the edge thins out, half cleared at its middle (%d of %d)" % [edge_cleared, edge_total])
+	# WORST_TEN item 7: the grass kept in the edge band slopes down toward the clearing, full height at the radius and beyond.
+	var spots: Array = [Vector3(100.0, 5.0, 200.0)]
+	check(is_equal_approx(grass._clear_height(spots, 100.0 + radius + 0.5, 200.0), 1.0), "outside the radius the grass keeps its full height")
+	check(absf(grass._clear_height(spots, 100.0 + radius - edge, 200.0) - GrassScript.CLEAR_LOW_MIN) < 0.01, "at the inner edge the grass is CLEAR_LOW_MIN tall")
+	var h_in: float = grass._clear_height(spots, 100.0 + radius - edge * 0.75, 200.0)
+	var h_out: float = grass._clear_height(spots, 100.0 + radius - edge * 0.25, 200.0)
+	check(h_in < h_out and h_out < 1.0, "the grass rises toward the radius (%.2f < %.2f < 1)" % [h_in, h_out])
+	check(edge >= 1.5, "the edge band is at least 1.5 m wide (placed_clearing.json edge_m)")
 	# A felled trunk: flat under it and 0.3 m out each side along its line, not beyond its ends or further out.
 	grass.trunks = [[10.0, 10.0, 10.0, 18.0, 0.4, 0.2]]
 	grass.trunk_margin_m = float(cfg.get("trunk_margin_m", 0.3))

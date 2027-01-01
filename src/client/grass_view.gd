@@ -1696,6 +1696,24 @@ func _cleared_in(spots: Array, x: float, z: float) -> bool:
 	return false
 
 
+# How tall the grass may stand at (x, z) near the given placed spots, 1 outside every edge band (WORST_TEN item 7, 1 Jan 2027: the blades kept in
+# the edge band stood at full height, so the grass ended in a wall round each bench and fire). In the band it slopes from CLEAR_LOW_MIN at the
+# inner edge up to full height at clear_m. The clearing rule itself (which blades stay) is unchanged.
+const CLEAR_LOW_MIN := 0.25
+
+
+func _clear_height(spots: Array, x: float, z: float) -> float:
+	var low: float = 1.0
+
+	for spot in spots:
+		var d: float = Vector2(x - spot.x, z - spot.z).length()
+
+		if d < clear_m:
+			low = minf(low, lerpf(CLEAR_LOW_MIN, 1.0, smoothstep(clear_m - clear_edge_m, clear_m, d)))
+
+	return low
+
+
 # Felled trunks (Dave 2026-10-21): the grass under a lying trunk and trunk_margin_m out on each side is pressed flat (kept low, below
 # the trunk's surface) for as long as the trunk lies there. The strip follows the trunk's real line, not a circle.
 func set_trunks(list: Array, margin: float, squash: float) -> void:
@@ -2421,6 +2439,9 @@ func _build(cell: Vector2i) -> int:
 					var size: float = rng.randf_range(0.75, 1.15)
 					var yaw: float = rng.randf() * TAU
 					var sy: float = size * rng.randf_range(0.8, 1.15) * (1.0 + LUSH_TALL * wet)
+
+					if not clear_near.is_empty():
+						sy *= _clear_height(clear_near["spots"], ox, oz)   # the grass slopes down to a clearing, no wall
 					var cy: float = cos(yaw) * size * width_scale
 					var sny: float = sin(yaw) * size * width_scale
 					var shade: float = rng.randf_range(0.82, 1.15)

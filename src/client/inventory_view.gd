@@ -2701,6 +2701,10 @@ func _update_trunk_colliders() -> void:
 # One Shader shared by every stump and log: a new Shader per call made the GPU compile the same bark shader again on each cut of a fallen tree (the old trunk was rebuilt when it
 # gets shorter), a lock-up of about 2 s in the windowed game (Dave's bug 6, 2 Nov 2026; the server side of a cut costs under 30 ms with 3000 items).
 static var _felled_bark_shader: Shader = null
+# Brighter and a little warmer than the plain shader: standing trunks carry baked warm shading (tree_builder _crown_shading), a plain felled one read
+# cool grey. Was (3.0, 2.0, 1.3): it tripled the red, so every log, stump and log pile read bright peach-pink (WORST_TEN item 4, 1 Jan 2027). With the
+# hardwood tint and the old or W5 bark (mean 0.66 both) the log is now about (0.61, 0.47, 0.32) before the plate and furrow tones: warm brown wood.
+const FELLED_LIFT := Vector3(1.5, 1.35, 1.2)
 
 
 func _felled_bark(species: String, radius: float, span: float) -> Material:
@@ -2731,7 +2735,7 @@ func _felled_bark(species: String, radius: float, span: float) -> Material:
 	mat.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
 	mat.set_shader_parameter("uv_scale", Vector2(maxf(radius * 4.0, 1.0), maxf(span / 1.6, 1.0)))
 	mat.set_shader_parameter("foot_offset", span * 0.5)
-	mat.set_shader_parameter("lift", Vector3(3.0, 2.0, 1.3))   # brighter and warmer: standing trunks carry baked warm shading (tree_builder _crown_shading), a plain felled one read cool grey
+	mat.set_shader_parameter("lift", FELLED_LIFT)
 	return mat
 
 
@@ -8911,6 +8915,9 @@ static func pickup_mesh(group: String, file: String, grey_over: bool = true) -> 
 				# The glb material does not use the mesh's vertex colours on its own, so every stone drew as flat white (with the glow below): the "white sphere" in the rig
 				# pictures. Vertex colours are switched on (Kathleen, 2026-10-30), which is what the tint and the brightness here were meant to multiply into.
 				lit.vertex_color_use_as_albedo = true
+				# The stick models store their bark brown as sRGB bytes, but vertex colours are read as linear: brown (108, 81, 57) drew as pale pink-beige
+				# (174, 153, 130), long "bones" on the town ground (WORST_TEN item 10, 1 Jan 2027). Stones and driftwood were tuned as they draw now and stay.
+				lit.vertex_color_is_srgb = group == "stick"
 				var bright: float = 1.05 if group == "stick" else (1.0 if group == "driftwood" else PICKUP_BRIGHT)   # the mesh colours are already stone grey, bark brown and bleached wood
 				lit.albedo_color = Color(bright, bright, bright)
 				lit.emission_enabled = true
