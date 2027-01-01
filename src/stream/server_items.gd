@@ -1095,6 +1095,19 @@ func peer_left(peer: int) -> void:
 	_goal_sent.erase(peer)
 	_goal_what.erase(peer)
 	_goal_poll_sig.erase(peer)
+
+	# Per-connection clocks and last-sent values (perf thread 1 Jan 2027: kept for every connection a multi-day server ever saw). A reconnect
+	# gets a new peer id, so these never carried a rule across one; the rules that must (animal calls a minute, the idle grace of fitness)
+	# are kept by character (key_of), and the raid gap by character in server_raiders.
+	for per_connection in [_last_fall, _last_queue_act, _last_strike, _training_sent, _work_level, _swath_ms, _last_shot, _shoulder_sent, _rake_at,
+			_dull_said, _symptoms_seen, _voice_last, _snow_packed, _pipe_lay_msec, _night_last_pos, _hint_origin, _autoload_pressed]:
+		(per_connection as Dictionary).erase(peer)
+
+	_mines.forget(peer)
+
+	if taming != null:
+		taming.forget_peer(peer)
+
 	if not still_in:
 		_note_spot(peer, "deliberate" if _logout_peers.has(peer) else "disconnect")   # a stale connection never writes its old spot over the live one's
 
@@ -18925,7 +18938,7 @@ const CALL_RUT_CHANCE := 0.9
 const CALL_GAP_MS := 4000
 const CALL_TOO_MANY := 3
 const CALL_WINDOW_MS := 60000
-var _calls_at: Dictionary = {}   # peer -> [msec of each recent call]
+var _calls_at: Dictionary = {}   # character key -> [msec of each recent call] (by character: a reconnect does not reset the minute)
 
 
 # The rake (Dave 12 Dec 2026, R-RES-LEAF-LITTER: "the rake doesn't actually pick them up. it just slowly makes piles of leaves you can pick up... if you use a rake on the
@@ -18985,13 +18998,14 @@ func _animal_call(peer: int, inv, slot: int) -> int:
 		return 0
 
 	var now: int = SimTime.msec()
-	var recent: Array = (_calls_at.get(peer, []) as Array).filter(func(t): return now - int(t) < CALL_WINDOW_MS)
+	var caller: String = key_of(peer)
+	var recent: Array = (_calls_at.get(caller, []) as Array).filter(func(t): return now - int(t) < CALL_WINDOW_MS)
 
 	if not recent.is_empty() and now - int(recent[-1]) < CALL_GAP_MS:
 		return 0
 
 	recent.append(now)
-	_calls_at[peer] = recent
+	_calls_at[caller] = recent
 	_wear_slot(peer, inv, hand, "")
 	var row: Dictionary = table.entry(table.id_of(inv.numbers[hand]))
 	_say(peer, "You blow the %s." % str(row.get("name", "call")).to_lower())
@@ -26402,7 +26416,7 @@ func wolf_info() -> Array:
 
 		gear_now[peer] = gear
 		var v: Dictionary = vitals_of(peer)
-		out.append({"peer": peer, "pos": _peer_pos[peer], "stance": int(_stance.get(peer, 0)),
+		out.append({"peer": peer, "key": str(_peer_key.get(peer, "")), "pos": _peer_pos[peer], "stance": int(_stance.get(peer, 0)),
 			"hp": float(v.get("health", 100.0)) / maxf(float(_vitals_cfg.get("health_max", 100)), 1.0),
 			"meat": gear[1], "meat_cooked": gear[2], "spear": gear[3], "torch": torch_burning(peer)})   # a torch or lantern burning in hand, as the keep-off ring (fire_spots): not one put out or left on the hotbar
 
@@ -42170,7 +42184,7 @@ func fitness_of(peer: int) -> int:
 # point takes seconds_per_point of full-effort time. True rest takes training back, a point per decay_s_per_point, and may take
 # fitness below the creation value, down to the bottom of the range (Dave 21 Nov 2026: "being Idle can lower it below your start.
 # that was not my rule. remove it."). The whole-number change is sent to the client.
-var _train_rest: Dictionary = {}     # peer -> seconds continuously at rest (below rest_effort)
+var _train_rest: Dictionary = {}     # character key -> seconds continuously at rest (below rest_effort); by character, so a reconnect does not start the idle grace again
 
 
 # Fitness XP (Dave 4 Nov, BUG-023). Every 10-second tick above min_effort (0.1) gives xp_base + xp_per_effort x effort XP (1 at the line,
@@ -42208,12 +42222,12 @@ func _train_fitness(peer: int, effort: float, spent: float) -> void:
 		var pending: float = float(row.get("xp_today", 0.0)) + xp_per_tick * spent / maxf(float(cfg.get("tick_s", 10.0)), 1.0)
 		row["xp_today"] = minf(pending, float(cfg.get("max_gain", 10)) * float(cfg.get("xp_per_point", 1000.0)))
 		_dirty = true
-		_train_rest[peer] = 0.0
+		_train_rest[str(_peer_key.get(peer, ""))] = 0.0
 	elif _asleep.has(peer):
-		_train_rest[peer] = 0.0   # sleep is recovery, not idleness: a night in bed (about 20 real minutes) neither earns nor costs, and the grace starts again on waking
+		_train_rest[str(_peer_key.get(peer, ""))] = 0.0   # sleep is recovery, not idleness: a night in bed (about 20 real minutes) neither earns nor costs, and the grace starts again on waking
 	elif effort <= float(cfg.get("rest_effort", 0.02)):
-		var rested: float = float(_train_rest.get(peer, 0.0)) + spent
-		_train_rest[peer] = rested
+		var rested: float = float(_train_rest.get(str(_peer_key.get(peer, "")), 0.0)) + spent
+		_train_rest[str(_peer_key.get(peer, ""))] = rested
 
 		if rested > float(cfg.get("rest_grace_s", 600.0)):
 			var step: float = spent / maxf(float(cfg.get("decay_s_per_point", 43200.0)), 1.0)
@@ -42222,7 +42236,7 @@ func _train_fitness(peer: int, effort: float, spent: float) -> void:
 			row["train"] = rested_train   # saved with the next write; only a whole point lost marks the save dirty (below), not every idle tick
 			train = rested_train
 	else:
-		_train_rest[peer] = 0.0   # a dawdle between the lines neither earns nor costs
+		_train_rest[str(_peer_key.get(peer, ""))] = 0.0   # a dawdle between the lines neither earns nor costs
 
 	if train != float(row.get("train", 0.0)):
 		row["train"] = train
