@@ -1068,7 +1068,7 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 		_logs_near_msec = now
 		_logs_near = []
 
-		for id in _world:
+		for id in _rows_near(feet, PUSH_NEAR_M + 2.0):   # the near rows (a log pile by its whole run, _close_pad), not every row (CLIENT_LOOPS_1JAN.md item 3)
 			var entry: Dictionary = _world[id]
 
 			if not entry.get("log", false) or _falling.has(id):   # a log pile is a solid body of its own (_dress_log_pile): the walker stands on it and walks on it
@@ -4813,8 +4813,8 @@ func structure_id_near(point: Vector3, reach: float = 3.5, skip_sites: bool = fa
 func site_on_ray(from: Vector3, dir: Vector3, reach: float, solid_m: float = INF) -> int:
 	var rows: Array = []
 
-	for id in _rows_near(from, reach + 6.0):
-		if _world[id].get("site") != null and _world[id].has("yaw") and (_world[id]["pos"] as Vector3).distance_to(from) <= reach + 6.0:
+	for id in (_rows_near(from, reach + 6.0) if close_off else _site_rows()):
+		if _world.has(id) and _world[id].get("site") != null and _world[id].has("yaw") and (_world[id]["pos"] as Vector3).distance_to(from) <= reach + 6.0:
 			rows.append([int(id), site_shapes(int(id))])
 
 	var met: Array = pick_site_meet(rows, from, dir, reach, solid_m)
@@ -4823,6 +4823,26 @@ func site_on_ray(from: Vector3, dir: Vector3, reach: float, solid_m: float = INF
 
 
 var site_meet_m: float = INF   # how far along the ray the last site_on_ray met its blueprint (INF for none)
+var _site_ids: Array = []         # the rows with a blueprint site, as of _site_serial (site_on_ray)
+var _site_serial: int = -1
+var _site_size: int = -1
+
+
+# The ids of the rows with a site, walked again only after the rows changed (world_serial: a row made, drawn again or forgotten; a site
+# begun or finished draws its row again). site_on_ray's 46 m reach is wider than the near rows' cap, so it walked every row ten times a second
+# while a hammer or a kit was held (CLIENT_LOOPS_1JAN.md item 2).
+func _site_rows() -> Array:
+	if _site_serial != world_serial or _site_size != _world.size():
+		_site_ids = []
+
+		for id in _world:
+			if _world[id].get("site") != null:
+				_site_ids.append(id)
+
+		_site_serial = world_serial
+		_site_size = _world.size()
+
+	return _site_ids
 
 
 # How far along the ray from `from` the first solid thing stands (a finished wall, the ground), within `reach`; INF with nothing hit or no world.
@@ -5201,7 +5221,7 @@ func mine_left_at(feet: Vector3) -> int:
 	var rows: Array = []
 	var left: Array = []
 
-	for id in _world:
+	for id in _rows_near(feet, 8.0):   # the near rows, not every row four times a second (CLIENT_LOOPS_1JAN.md item 4)
 		var w: Dictionary = _world[id]
 
 		if w.has("mine_left") and not bool(w.get("mine_done", false)) and (w["pos"] as Vector3).distance_to(feet) < 8.0:
