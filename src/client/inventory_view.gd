@@ -45,6 +45,7 @@ const InventoryScript := preload("res://src/shared/inventory.gd")
 const RecipeTableScript := preload("res://src/shared/recipe_table.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const StructureLook := preload("res://src/shared/structure_look.gd")
+const DryingRack := preload("res://src/shared/drying_rack.gd")   # a Drying rack stack's line: its drying time left, or paused by rain (drying rack plan, 31 Dec 2026)
 const BinRules := preload("res://src/shared/bin_rules.gd")   # resource bins: the resource surface (_note_bin, GOALS-REPAIR R6)
 const StationUse := preload("res://src/client/ui/inventory/station_use.gd")
 const StoreRules := preload("res://src/shared/store_rules.gd")   # what a store takes (the server's rule)
@@ -1329,6 +1330,9 @@ func _probe_structure_for(id: int) -> Dictionary:
 
 		return {"prompt": "Press E to put out", "tap": use_tap}
 
+	if bool(store_def.get("drying", false)):   # the Drying rack (Dave 31 Dec 2026: "it needs an inventory and it doesnt need a menu"): E and F open its store
+		return {"prompt": "Press E or F to open the %s%s (hold E to take it down)" % [table.sentence_name(_world[id]["number"]), wheel_note(id)], "tap": func(): _ask_open(id), "hold": take_down}
+
 	if str(store_def.get("station", "")) != "" and (int(store_def.get("out_slots", 0)) > 0 or bool(store_def.get("one_store", false))):   # a station with a store (master s2.5): E opens the store, F crafts
 		return {"prompt": "Press E to open the %s%s, F to use it%s (hold E to take it down)" % [table.sentence_name(_world[id]["number"]), _fill_note(id), wheel_note(id)], "tap": func(): _ask_open(id), "hold": take_down}
 
@@ -1978,6 +1982,10 @@ func open_container() -> bool:
 		_ask_open(best)
 		return true
 
+	if bool(best_def.get("drying", false)):   # the Drying rack: its store only, no Craft tab first
+		_ask_open(best)
+		return true
+
 	if str(best_def.get("station", "")) != "" and (int(best_def.get("out_slots", 0)) > 0 or bool(best_def.get("one_store", false))):   # a station with a store: its window, on the Craft tab (the Kiln: on its store)
 		_ask_open(best, str(best_def.get("use", "")) != "kiln")
 		return true
@@ -2177,6 +2185,7 @@ func _process_body(_delta: float) -> void:
 	t = FrameProbe.start()
 	_roll_tick(_delta, now)
 	_glide_tick(_delta)
+	_tow_rope_tick()
 	_snap_tick(now)
 	_tilt_tick(now)
 	_hold_e_check()
@@ -3097,6 +3106,65 @@ func _on_items_moved(ids: PackedInt32Array, positions: PackedVector3Array, yaws:
 			_glide(ids[i], positions[i], yaws[i])
 
 
+# QA #226 (30 Dec 2026, tester: "log sled is not connected to the character ... like by hand, or with a rope"): while this player pulls a sleigh, a
+# rope from its tie point (structures.json vehicle "rope_from", in the sleigh's own space) to the player's hands. Limit: another player's sleigh
+# shows no rope (the client knows only its own pull, cart_pull). With a horse or donkey hitched, the player walks past the animal (animal_hitch_m), so
+# the rope shows only while the player is 0.4 m short of the animal's hitch (animal_hitch_m); the animal's own traces are not drawn. Limit: the client
+# is not told an animal is hitched, so with the player close to the sleigh (just taking the handle) the rope can pass through the animal.
+const TOW_ROPE_HANDS_M := 0.05   # the hands above the body's middle (player_position)
+const TOW_ROPE_RADIUS_M := 0.015
+var _tow_rope: MeshInstance3D = null
+
+
+func _tow_rope_tick() -> void:
+	var from: Vector3 = Vector3.INF
+	var to: Vector3 = Vector3.INF
+	var sleigh: Node3D = _world.get(pulling_id, {}).get("node") as Node3D if pulling_id != 0 and _world.has(pulling_id) else null
+
+	if sleigh != null and sleigh.is_inside_tree() and _player_position.is_valid():
+		var vehicle: Dictionary = _structure_by_state(int(_world[pulling_id]["state"])).get("vehicle", {})
+		var tie: Array = vehicle.get("rope_from", [])
+		var hands: Vector3 = (_player_position.call() as Vector3) + Vector3(0.0, TOW_ROPE_HANDS_M, 0.0)
+		var walk_m: float = float(vehicle.get("animal_hitch_m", 4.4)) - 0.4   # the client's hand leash reaches animal_hitch_m (terrain_client): short of it
+
+		if tie.size() == 3 and Vector2(hands.x - sleigh.global_position.x, hands.z - sleigh.global_position.z).length() <= walk_m:
+			from = sleigh.to_global(Vector3(float(tie[0]), float(tie[1]), float(tie[2])))
+			to = hands
+
+	if from == Vector3.INF or from.distance_to(to) < 0.05:
+		if _tow_rope != null:
+			_tow_rope.visible = false
+
+		return
+
+	if _tow_rope == null:
+		var mesh: CylinderMesh = CylinderMesh.new()
+		mesh.top_radius = TOW_ROPE_RADIUS_M
+		mesh.bottom_radius = TOW_ROPE_RADIUS_M
+		mesh.height = 1.0   # stretched to the rope's length below
+		mesh.radial_segments = 6
+		mesh.rings = 1
+		var rope_mat: StandardMaterial3D = StandardMaterial3D.new()
+		rope_mat.albedo_color = Color(0.55, 0.45, 0.3)   # hemp
+		rope_mat.roughness = 1.0
+		mesh.material = rope_mat
+		_tow_rope = MeshInstance3D.new()
+		_tow_rope.name = "TowRope"
+		_tow_rope.mesh = mesh
+		_tow_rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	if _tow_rope.get_parent() != sleigh.get_parent():
+		if _tow_rope.get_parent() != null:
+			_tow_rope.get_parent().remove_child(_tow_rope)
+
+		sleigh.get_parent().add_child(_tow_rope)
+
+	var run: Vector3 = to - from
+	var turn: Basis = Basis(Quaternion(Vector3.UP, run.normalized())) if absf(run.normalized().dot(Vector3.UP)) < 0.999 else Basis.IDENTITY
+	_tow_rope.global_transform = Transform3D(turn * Basis.from_scale(Vector3(1.0, run.length(), 1.0)), (from + to) * 0.5)
+	_tow_rope.visible = true
+
+
 func _glide(id: int, to: Vector3, yaw_deg: float) -> void:
 	_world[id]["pos"] = to
 	_world[id]["yaw"] = yaw_deg
@@ -3776,8 +3844,11 @@ func eat_slot(slot: int) -> bool:
 	var entry: Dictionary = table.entry(table.id_of(number))
 
 	if knowledge != null and not entry.get("look_alikes", []).is_empty() and not knowledge.is_known("i%d" % number):
-		_on_notice("You are not sure what %s really is. Press %s for inspection mode and hover it before you use it." % [table.sentence_name(number), KeyBindings.shown_key("inspect")])
-		return false
+		var seen: String = close_look(number)
+
+		if seen != "":
+			_on_notice("You look closely but are not sure what %s really is (%s). Look again in a minute." % [table.sentence_name(number), seen])
+			return false
 
 	_eat_item = table.id_of(number)
 	net.inventory_action.rpc_id(1, Net.ACT_EAT, slot, 0, 0, Vector3.ZERO)
@@ -5315,8 +5386,9 @@ uniform vec3 moss_color").replace("\tALBEDO = mix(stone * (0.85 + 0.3 * mottle),
 	var field: bool = int(extra.get("field", 0)) == 1 and not ore_rock   # a rock of the rocky ground (PR #1988): broken grey rock, as tall as wide
 	var entry: Dictionary = {"node": null, "shape": null, "lump": null, "pos": row[3], "left": left, "total": maxi(int(extra.get("total", left)), 1), "radius": float(extra.get("radius", 0.5)),
 		"ore": str(extra.get("ore", "")),   # what its look shows (a copper rock is green): the robot play-tester picks the rock for the ore it needs
+		"grade": float(extra.get("grade", -1.0)),   # its share of ore (server rows; -1 none): the look label and the ore cover (boulder_label, OreRockLook.cover_of)
 		"mesh": OreRockLook.mesh_for(float(extra.get("yaw", 0.0)), ang) if ore_rock or field or OreRockLook.shape_of(ang) == 2 else _boulder_mesh,
-		"material": OreRockLook.material(str(extra.get("ore", ""))) if ore_rock else (_field_rock_material() if field and not OUTCROP_LOOK.has(str(extra.get("ore", ""))) else _boulder_material(str(extra.get("ore", "")), float(extra.get("grade", VEIN_GRADE_PLAIN)))),
+		"material": OreRockLook.material(str(extra.get("ore", "")), float(extra.get("grade", -1.0))) if ore_rock else (_field_rock_material() if field and not OUTCROP_LOOK.has(str(extra.get("ore", ""))) else _boulder_material(str(extra.get("ore", "")), float(extra.get("grade", VEIN_GRADE_PLAIN)))),
 		"tall": FIELD_TALL if field and OreRockLook.shape_of(ang) != 0 else 1.0,
 		"yaw": float(extra.get("yaw", 0.0)), "tilt": extra.get("tilt", []), "skirt": extra.get("skirt", []),
 		"variant": maxi(RockSkirt.variant_of(extra), 0),   # 4 skirt values: the foot band's boulder field
@@ -5434,7 +5506,7 @@ func _rock_body(id: int) -> void:
 
 	_rock_added_frame += 1 + ((_skirt_mesh(int(entry["variant"]))[1] as Array).size() if (entry["skirt"] as Array).size() >= 3 else 0)
 	var body: StaticBody3D = StaticBody3D.new()
-	body.set_meta("boulder", true)   # the look label names it (terrain_client _inspect_target: it showed the soil under it, TEST-013)
+	body.set_meta("boulder", id)   # the look label names it (terrain_client _inspect_target -> boulder_label; it showed the soil under it, TEST-013)
 	var shape: CollisionShape3D = CollisionShape3D.new()
 	shape.shape = ConvexPolygonShape3D.new()   # the drawn rock's own hull (_size_boulder)
 	body.add_child(shape)
@@ -5947,6 +6019,33 @@ func _skirt_hulls(variant: int, radius: float) -> Array:
 
 
 const VEIN_GRADE_PLAIN := 0.3   # the grade the OUTCROP_LOOK line widths are drawn at; a row without a grade looks as before
+
+
+# The look label of a boulder (Dave 31 Dec 2026: a rock that looked pure copper gave 1 copper ore in 35 blows): "Rock", or its ore and how rich
+# it is, in the same steps as its drawn ore cover (OreRockLook.cover_of), e.g. "Copper rock (poor)". Limestone, chalk and marble are their
+# own rock (a fixed share, boulders.json ore rock_piece_share), so they show no grade.
+const GRADE_WORDS := ["poor", "fair", "good", "rich"]   # one per OreRockLook.COVER_STEPS step
+const OWN_ROCKS := ["limestone", "chalk", "marble", "meteorite"]
+
+
+func boulder_label(id: int) -> String:
+	var entry: Dictionary = _boulders.get(id, {})
+	var ore: String = str(entry.get("ore", ""))
+
+	if ore == "":
+		return "Rock"
+
+	if OWN_ROCKS.has(ore):
+		return ore.capitalize()
+
+	var named: String = "%s rock" % ore.capitalize()
+	var grade: float = float(entry.get("grade", -1.0))
+
+	if grade < 0.0:
+		return named
+
+	var step: int = clampi(int(round(OreRockLook.cover_of(grade) * OreRockLook.COVER_STEPS)) - 1, 0, GRADE_WORDS.size() - 1)
+	return "%s (%s)" % [named, GRADE_WORDS[step]]
 
 
 # The boulder material for a row's "ore": the plain granite for "" (or an ore with no OUTCROP_LOOK), else that ore's own copy, made once per
@@ -6644,7 +6743,7 @@ const DROP_ALL_BEHIND_M := 1.5   # Drop all lands this far behind the player (aw
 # Drop all (ACT_BULK kind 4): the server drops every stack of the open container at a spot behind the player. Auto pickup leaves those items
 # alone for its usual 15 s, as after a pack drop.
 func drop_all() -> void:
-	if net == null or not chest_mode or chest_id < 0 or _player_position.is_null():
+	if net == null or not chest_mode or (chest_id < 0 and chest_id != RideRules.SADDLEBAG_ID) or _player_position.is_null():   # saddlebags too (Dave 30 Dec 2026)
 		return
 
 	var here: Vector3 = _player_position.call()
@@ -6657,10 +6756,15 @@ func drop_all() -> void:
 	var now_msec: int = Time.get_ticks_msec()
 	var box = chest_inv
 
+	var row_at: Variant = _world.get(chest_id, {}).get("pos", null) if chest_id >= 0 else null   # a vehicle drops behind its rear (Dave 30 Dec 2026): near it, not behind the player
+
 	if box != null and auto_pickup != null:
 		for slot in box.slot_count:
 			if box.numbers[slot] != 0:
 				auto_pickup.note_drop(box.numbers[slot], at, now_msec)
+
+				if row_at is Vector3:
+					auto_pickup.note_drop(box.numbers[slot], row_at, now_msec)
 
 	net.inventory_action.rpc_id(1, Net.ACT_BULK, 4, 0, 0, at)
 
@@ -7873,6 +7977,8 @@ func _model_for_look(look: String, state: int, extra: Dictionary) -> Node3D:
 		return piece
 
 	match look:
+		"chalk_square":
+			return preload("res://src/client/chalk_look.gd").square(StructureLook.foot_of(state))   # the town drop-off's chalk line (Dave 30 Dec 2026)
 		"log_raft":
 			return RaftLook.build(_structure_by_state(state).get("raft", {}), extra.get("raft", [0, 1]))   # the sail by its step (LOG_RAFT.md)
 		"outrigged_canoe":
@@ -9374,7 +9480,8 @@ func _store_with_recipes() -> bool:
 	if not chest_mode or not _world.has(chest_id):
 		return false
 
-	return bool(_structure_by_state(int(_world[chest_id]["state"])).get("one_store", false))
+	var def: Dictionary = _structure_by_state(int(_world[chest_id]["state"]))
+	return bool(def.get("one_store", false)) and not bool(def.get("drying", false))   # the Drying rack: a store only (Dave 31 Dec 2026: "it doesnt need a menu")
 
 
 # A container that makes nothing (chests, shelves, racks, carts, smelters: no station, no "also", not a fire) shows only its store, no Craft tab, list or
@@ -9392,7 +9499,7 @@ func _store_only() -> bool:
 
 
 func _makes_nothing(def: Dictionary) -> bool:
-	return str(def.get("station", "")) == "" and (def.get("also", {}) as Dictionary).is_empty()
+	return bool(def.get("drying", false)) or str(def.get("station", "")) == "" and (def.get("also", {}) as Dictionary).is_empty()
 
 
 # A tab on the Craft panel's title row (4.4): a raised plate of 118 x 36, the word in Cinzel; lit when it is the one showing.
@@ -9537,8 +9644,11 @@ func _start_craft(number: int, count: int = 1, variant: int = 0) -> void:
 
 	for item in recipes.recipe(number).get("identify", []):
 		if knowledge != null and not knowledge.is_known("i%d" % item):
-			_on_notice("You are not sure what %s really is. Press %s for inspection mode and hover it before you use it." % [table.sentence_name(item), KeyBindings.shown_key("inspect")])
-			return
+			var seen: String = close_look(item)
+
+			if seen != "":
+				_on_notice("You look closely but are not sure what %s really is (%s). Look again in a minute." % [table.sentence_name(item), seen])
+				return
 
 	net.inventory_action.rpc_id(1, Net.ACT_CRAFT_QUEUE, number, variant, count, Vector3(float(_hand_slot() + 1), 0.0, 0.0))   # at.x: the hand slot + 1 (126; no longer needed: a kept tool counts from the pack)
 
@@ -9576,6 +9686,18 @@ func _split_selected() -> void:
 
 	net.inventory_action.rpc_id(1, Net.ACT_SPLIT, _selected, 0, inventory.counts[_selected] / 2, Vector3.ZERO)
 	_selected = -1
+
+
+# Using or crafting with a herb that looks like something else is a close look at it: the same roll as hovering it in inspection mode
+# (InspectionKnowledge.reveal, its 60 s retry shared). "" when it is known (now or before), else what the character sees: "Unknown" or
+# "Might be ...". Thread's pick after Dave's 31 Dec 2026 report (the pack named his Yarrow, the mortar and pestle refused it).
+func close_look(number: int) -> String:
+	if knowledge == null or knowledge.is_known("i%d" % number):
+		return ""
+
+	var entry: Dictionary = table.entry(table.id_of(number))
+	var seen: String = knowledge.reveal("i%d" % number, table.name_of(number), int(entry.get("familiarity", 100)), "horticulture", entry.get("look_alikes", []))
+	return "" if knowledge.is_known("i%d" % number) else seen
 
 
 # Hover text for a slot. In inspection mode the name follows what the character knows (the truth,
@@ -9620,6 +9742,9 @@ func inst_lines(item_inst: Dictionary, number: int = 0) -> PackedStringArray:
 
 	if InventoryScript.trophy_words(item_inst) != "":
 		out.append(InventoryScript.trophy_words(item_inst))   # a Trophy head: the animal and who took it (G10 slice 3)
+
+	if DryingRack.status(item_inst) != "":
+		out.append(DryingRack.status(item_inst))   # on a Drying rack: "Drying: N h left" or "Paused: rain"
 
 	return out
 

@@ -40,6 +40,7 @@ func check(ok: bool, what: String) -> void:
 
 
 func _init() -> void:
+	preload("res://src/stream/town_food.gd")._vitals = preload("res://src/worldgen/tools/town_food_pin.gd").vitals()   # food plan N2: town logic runs on pinned food kcal (town_food_pin.gd)
 	DirAccess.make_dir_recursive_absolute(DIR)
 
 	for f in ["town.json", "town.json.prev", "town.json.tmp"]:
@@ -56,6 +57,7 @@ func _init() -> void:
 	items.season_now = func(): return season[0]
 	items.rain_now = func(): return rain[0]
 	items.setup(ItemTableScript.load_default(), DIR)
+	items._vitals_cfg = preload("res://src/worldgen/tools/town_food_pin.gd").vitals()   # the town reads food kcal from the item server first (TownFood.kcal_of): pin it too
 
 	var town = TownScript.new()
 	town.game_seconds = func(): return clock[0]
@@ -262,9 +264,18 @@ func _farmstead(town, items, t: Dictionary, job: Dictionary) -> void:
 		items.crew_site_add(cellar, str(need[0]), int(need[1]))
 
 	t["works"].append("root_cellar")
+	season[0] = "autumn"   # food plan F1: the winter keep (his household's rations for 91 days, in kcal) in autumn and winter only
 	job["own"] = {"turnip": 60}
 	town._cellar_store(t)
-	check(items.crew_store_count(cellar, "turnip") == 60 and town._cellar_count(t, "turnip") == 60 and not job["own"].has("turnip"), "his winter turnips go into the root cellar")
+	check(items.crew_store_count(cellar, "turnip") == 60 and town._cellar_count(t, "turnip") == 60 and not job["own"].has("turnip"), "autumn: his winter turnips go into the root cellar")
+	season[0] = "spring"
+	town._cellar_store(t)
+	check(town._cellar_count(t, "turnip") == 0 and int(job["own"].get("turnip", 0)) == 60, "spring: last winter's store comes out of the cellar, back to his sale")
+	season[0] = "autumn"
+	town._cellar_store(t)
+	check(town._cellar_count(t, "turnip") == 60, "autumn again: into the cellar")
+	t["root_cellar"]["id"] = cellar + 100000   # a server restart gives world ids again: the saved id names nothing now
+	check(town._cellar_count(t, "turnip") == 60 and int(t["root_cellar"]["id"]) == cellar, "after a restart: the cellar is found again where Pax laid it (%s)" % str(t["root_cellar"]))
 	items.report_position(2, items.crew_item_pos(cellar))   # in reach: only the town-store rule refuses him
 	check(items._chest_of(2, cellar) == null, "a player may not open the town's root cellar")
 	season[0] = "autumn"
@@ -277,6 +288,8 @@ func _farmstead(town, items, t: Dictionary, job: Dictionary) -> void:
 func _money(town, items, t: Dictionary, job: Dictionary) -> void:
 	t["yard"] = {"x": 0.0, "z": -40.0, "dir": 0.0, "half_l": 12.0, "half_w": 8.0, "goods": [], "piles": {}}
 	t["funds_copper"] = 5000
+	var gw: Dictionary = town.cfg["goodwill"]
+	town.cfg["goodwill"] = {}   # the sale checks first, with no goodwill gift; the gift is checked after them (food plan F6a)
 	var farmer: Dictionary = town.staff["town_9_npc9"]
 	farmer["purse"] = 0
 	farmer["ledger_extra"] = {"lease_price": 300, "lease_paid": 0, "lease_left": 300}
@@ -284,9 +297,13 @@ func _money(town, items, t: Dictionary, job: Dictionary) -> void:
 	job["pack"] = {turnip: 200}
 	job["deliver"] = true
 	town._deliver(t, job)
-	check(int(job["own"].get("turnip", 0)) == 60 and town._yard_count(t, "turnip") == 140 and not bool(job["deliver"]), "60 turnips kept for his winter, 140 sold onto the yard (%s)" % str(t["log"].back()))
+	check(int(job["own"].get("turnip", 0)) == 0 and town._yard_count(t, "turnip") == 200 and not bool(job["deliver"]), "spring: no winter keep (food plan F1: autumn and winter only), all 200 sold onto the yard (%s)" % str(t["log"].back()))
 	check(int(farmer["ledger_extra"]["lease_paid"]) > 0 and int(farmer["ledger_extra"]["lease_left"]) == 300 - int(farmer["ledger_extra"]["lease_paid"]) and int(farmer["purse"]) >= 20, "a payment on the lease from his purse (%s)" % str(farmer["ledger_extra"]))
-	check(int(t["funds_copper"]) < 5000, "the town paid for the turnips (funds %d)" % int(t["funds_copper"]))
+	var paid: int = 5000 - int(t["funds_copper"]) + int(farmer["ledger_extra"]["lease_paid"])   # the lease payment goes back into the funds
+	check(int(t.get("food_buy", {}).get("spent", -1)) == paid and paid == 33, "paid by kcal and booked as the day's food buys: no staff, no need, all 200 at the surplus share, 200 x 0.66 x 0.25 = 33 (at W: 150) (paid %d, %s)" % [paid, str(t.get("food_buy", {}))])
+	check(int(t["funds_copper"]) < 5000 and int(t["funds_copper"]) >= 5000 - 132, "the town paid for the turnips by kcal: at most 200 x 55 kcal x 12 / 1,000 = 132 (at W 3, at least 150) (funds %d)" % int(t["funds_copper"]))
+	check(is_equal_approx(TownTrades.buy_value(town, "turnip"), 0.66) and is_equal_approx(TownTrades.buy_value(town, "carrot"), 0.36) and is_equal_approx(TownTrades.buy_value(town, "worm"), TownTrades._value(town, "worm")),
+		"the town pays a larder food by kcal (12 copper the 1,000: turnip 0.66, carrot 0.36), not W 3; other goods at W (21-day run 98ef17af)")
 	var most: int = int(town.cfg.get("trades", {}).get("surplus_most", 500))   # Lane A d23e9ba4: the town bought 3,700 roots over a full larder
 	town._yard_goods(t, turnip, most)
 	var yard0: int = town._yard_count(t, "turnip")
@@ -304,6 +321,15 @@ func _money(town, items, t: Dictionary, job: Dictionary) -> void:
 	town._deliver(t, job)
 	check(town._yard_count(t, "turnip") == yard1 + 150 and int(job["own"].get("turnip", 0)) == own1 + 100 - 150, "room for 150: the yard fills to the cap, his kept surplus goes in first (%d -> %d kept)" % [own1, int(job["own"].get("turnip", 0))])
 	town.cfg["trades"].erase("surplus_most")
+	town.cfg["goodwill"] = gw
+	var share: float = preload("res://src/stream/town_goodwill.gd").share(town, farmer)
+	job["pack"] = {turnip: 100}
+	job["deliver"] = true
+	town._deliver(t, job)
+	var lots: Array = t.get("temple_pantry", {}).get("lots", [])
+	check(lots.size() == 1 and str(lots[0][0]) == "turnip" and int(lots[0][1]) == floori(100.0 * share + 0.0001) and int(lots[0][1]) >= 7,
+		"goodwill (food plan F6a): his share (%.3f) of a harvest over his winter keep goes to the temple pantry (%s)" % [share, str(lots)])
+	town.cfg["goodwill"] = {}
 	t["staff"] = ["town_9_npc9"]
 	TownTrades.ledger_day(town, t, town._day(clock[0]))
 	check(TownTrades.said(town, t).contains("lease paid %d of 300" % int(farmer["ledger_extra"]["lease_paid"])), "the admin town report shows his lease (%s)" % TownTrades.said(town, t))

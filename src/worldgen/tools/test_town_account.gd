@@ -34,6 +34,11 @@ class KeepItems:   # the next builds' goods (StoreMaster.build_keep): one bluepr
 		return {"needs": [["copper_ingot", 1]], "gives": 100} if item == "copper_nails" else {}
 
 
+class WindowItems extends KeepItems:   # the player recipes of a metal window and its frame (recipes.json 838, 839)
+	func crew_recipe(item: String) -> Dictionary:
+		return {"metal_window": {"needs": [["iron_window_frame", 1], ["glass_pane", 4]], "gives": 1}, "iron_window_frame": {"needs": [["iron_ingot", 3]], "gives": 1}}.get(item, super(item))
+
+
 class AheadItems:   # no yard, no crates: the town holds none of the goods
 	func town_item_id(_kind: int) -> String:
 		return ""
@@ -209,6 +214,7 @@ func check(ok: bool, what: String) -> void:
 
 
 func _init() -> void:
+	preload("res://src/stream/town_food.gd")._vitals = preload("res://src/worldgen/tools/town_food_pin.gd").vitals()   # food plan N2: town logic runs on pinned food kcal (town_food_pin.gd)
 	DirAccess.make_dir_recursive_absolute(DIR)
 
 	for f in ["town.json", "town.json.prev", "town.json.tmp"]:
@@ -366,15 +372,26 @@ func _init() -> void:
 	town.trade = ShelfTrade.new()
 	check((town.cfg.get("fit_later", []) as Array).has("metal_window") and town._no_source(t, [["metal_window", 1]]) == "metal_window" and town._no_source(t, [["twine", 1]]) == "",
 		"a trader stocks metal windows, but they are fitted later: the window site is left out; twine on the shelf still has a source")
+	# Live 16460 (hall stopped at 217/642): the Improved smithy alone makes no window; its iron and glass need the Improved smelter and its ore
+	# (R-NPC-TOWN-BUILD-PARTS, town_fit.gd inputs_ok). With those, the left-out window sites have a source again (_reopen_left_out).
+	var keep_items = town.items
+	var free_goods_was: Array = town.cfg.get("free_goods", [])
+	town.items = WindowItems.new()
 	t["works"] = ["town_hall", "smelter", "blacksmith", "blacksmithy"]
-	check(town._no_source(t, [["metal_window", 1]]) == "", "the Improved smithy makes metal windows: the left-out window sites have a source again")
+	check(town._no_source(t, [["metal_window", 1]]) == "metal_window", "the Improved smithy alone: no iron or glass made in town, so the window site stays left out")
+	t["works"] = ["town_hall", "smelter", "blacksmith", "blacksmithy", "kiln", "smithy_shop", "improved_smelter"]
+	town.cfg["free_goods"] = ["iron_ore", "sand"]
+	check(town._no_source(t, [["metal_window", 1]]) == "", "the Improved smithy makes metal windows from the Improved smelter's iron and glass: the left-out window sites have a source again")
+	town.cfg["free_goods"] = free_goods_was
+	town.items = keep_items
 	town.trade = null
 
 	# The town pays the full price for a farmer's food only to the larder's need for trades.food_buy_days in portions and the food's keep
 	# (Lane A da20ac34: 420 turnips for 1,265 copper on day 8; MONEY_MODEL.md s7 F2); leather only to its keep (F3).
 	town.cfg["forage"] = forage_cfg   # erased above for the larder check
 	var fw: Dictionary = {"id": "fw", "staff": ["a", "b"], "log": [], "jobs": []}
-	var fneed: int = mini(int(town.cfg["forage"].get("meal_items", 4)) * 2 * int(town.cfg.get("trades", {}).get("food_buy_days", 3)) * preload("res://src/stream/town_money.gd").portion(town, "turnip"), town._keep_ore(fw, "turnip"))
+	const Food := preload("res://src/stream/town_food.gd")   # food plan F1b: the larder's need in kcal, in turnips (55 kcal)
+	var fneed: int = mini(ceili(float(int(town.cfg["forage"].get("meal_items", 4)) * 2 * int(town.cfg.get("trades", {}).get("food_buy_days", 3)) * Food.portion_kcal(town)) / float(Food.kcal_of(town, "turnip"))), town._keep_ore(fw, "turnip"))
 	check(TownScript.TownTrades.town_wants(town, fw, "turnip", 5000) == fneed and TownScript.TownTrades.town_wants(town, fw, "turnip", 3) == mini(3, fneed) and TownScript.TownTrades.town_wants(town, fw, "worm", 5000) == 5000
 		and TownScript.TownTrades.town_wants(town, fw, "leather", 50) == 20, "an empty larder buys %d turnips of 5,000 (2 staff); leather to its keep of 20; a good that is no larder food is bought in full" % fneed)
 
@@ -521,7 +538,7 @@ func _init() -> void:
 	var fl: Dictionary = {"id": "fl", "staff": ["a", "b"], "log": [], "jobs": [], "x": 0.0, "z": 0.0, "centre": {"stone": [0.0, 0.0]}, "camp_piles": {"blueberries": 2, "apple_summer": 1}}
 	var food_lot: Array = TownScript.StoreMaster.food_lot(town, fl)
 	check(food_lot.size() == 1 and food_lot[0] == ["apple_summer", 11, 200, false, "camp"] and int(fi.piles[1]) == 300,
-		"3,500 food over a keep of 80: Tom takes 200, the most valued food first (%s)" % str(food_lot))
+		"72,000 kcal (120 portions) over a keep of 80: Tom takes 40 portions (24,000 kcal), 200 apples, the most valued food first (%s)" % str(food_lot))
 	food_lot[0][2] = 50
 	TownScript.StoreMaster.lot_back(town, fl, food_lot[0])
 	check(int(fi.piles[1]) == 350, "the 50 apples nobody bought go back to their larder pile (%d)" % int(fi.piles[1]))
@@ -532,15 +549,15 @@ func _init() -> void:
 	for row in food_lot:
 		food_n += int(row[2])
 
-	check(food_n == 282 and int(fi.piles[1]) == 68 and int(fi.piles[2]) == 3000, "a big day's most: 350 apples and 12 bowls of blueberries are 362 portions; the keep of 80 portions stays, the rest is apples (%d)" % food_n)
+	check(food_n == 50 and int(fi.piles[1]) == 300 and int(fi.piles[2]) == 3000, "a big day's most: 350 apples and 3,000 blueberries are 54,000 kcal, 90 portions of 600; the keep of 80 stays, the rest (6,000 kcal) is 50 apples (%d)" % food_n)
 	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "at the keep: nothing more")
 	town.cfg["trades"]["food_sale_a_day"] = 200
 	fi.piles = {1: 0, 2: 30000}
 	food_lot = TownScript.StoreMaster.food_lot(town, fl)
-	check(food_lot.size() == 1 and int(food_lot[0][2]) == 10000 and int(fi.piles[2]) == 20000, "120 bowls of blueberries over a keep of 80 portions: Tom takes 40 whole bowls (%s)" % str(food_lot))
+	check(food_lot.size() == 1 and int(food_lot[0][2]) == 18000 and int(fi.piles[2]) == 12000, "30,000 blueberries are 200 portions over a keep of 80: Tom takes 120 portions (72,000 kcal), 72 whole bowls (%s)" % str(food_lot))
 	fi.piles = {1: 0, 2: 3000}
-	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "12 bowls of blueberries are under the keep of 80 portions: no food sale (Lane B 7873c876: 15,328 blueberries held the gatherers off)")
-	check(preload("res://src/stream/town_money.gd").larder_portions(town, fl) == 12, "the larder counts portions: 3,000 blueberries are 12 bowls (%d)" % preload("res://src/stream/town_money.gd").larder_portions(town, fl))
+	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "3,000 blueberries (20 portions) are under the keep of 80 portions: no food sale (Lane B 7873c876: 15,328 blueberries held the gatherers off)")
+	check(preload("res://src/stream/town_money.gd").larder_portions(town, fl) == 20, "the larder counts portions of 600 kcal (food plan F1b): 3,000 blueberries are 12,000 kcal, 20 portions (%d)" % preload("res://src/stream/town_money.gd").larder_portions(town, fl))
 	fi.piles = {1: 500, 2: 3000}
 	town.cfg["trades"]["food_sale_a_day"] = 0
 	check(TownScript.StoreMaster.food_lot(town, fl).is_empty(), "trades.food_sale_a_day 0: no food sale")

@@ -43,6 +43,7 @@ var _ids: Dictionary = {}       # world id -> true for every placed smelter (not
 const MELT_CATEGORIES := ["Tools", "Weapons", "Armour"]
 var _melt: Dictionary = {}      # ingot id -> its melt job ids (old gear melted back, _add_melt_jobs)
 var _pull_t: float = 0.0        # seconds toward the next fuel pull (not saved: a restart starts the wait again)
+var _jobs_of: Dictionary = {}   # str(smelt.jobs) -> [its station job list, true when every job in it needs input ore, its job checks for _pick] (_station_jobs; cleared by _add_melt_jobs)
 
 
 func setup(structures_cfg: Dictionary) -> void:
@@ -55,6 +56,7 @@ func setup(structures_cfg: Dictionary) -> void:
 # ingot's bellows. Built from the recipes, so new gear melts too.
 func _add_melt_jobs() -> void:
 	_melt.clear()
+	_jobs_of.clear()
 
 	if host == null or host.get("recipes") == null:
 		return
@@ -97,15 +99,57 @@ func _add_melt_jobs() -> void:
 
 
 # A station's jobs: its smelt.jobs, then the melt jobs of every ingot those make.
+# Made once a jobs list and kept: every gear melt job made the list long, and its list.has() check walked it for each job, on every smelter's
+# slow tick (scan thread, 30 Dec 2026: one town smelter cost ~220 ms a minute). Callers only read the list.
 func _station_jobs(def: Dictionary) -> Array:
+	return _station_row(def)[0]
+
+
+func _station_row(def: Dictionary) -> Array:
+	var key: String = str(def["smelt"].get("jobs", []))
+
+	if _jobs_of.has(key):
+		return _jobs_of[key]
+
 	var list: Array = def["smelt"].get("jobs", []).duplicate()
+	var seen: Dictionary = {}
+
+	for job_id in list:
+		seen[job_id] = true
 
 	for job_id in def["smelt"].get("jobs", []):
 		for melt_id in _melt.get(str(_job(str(job_id)).get("out", [""])[0]), []):
-			if not list.has(melt_id):
+			if not seen.has(melt_id):
+				seen[melt_id] = true
 				list.append(melt_id)
 
-	return list
+	var needs_input: bool = true
+
+	for job_id in list:
+		var ore: bool = false
+
+		for need in _job(str(job_id)).get("in", []):
+			ore = ore or int(need[1]) >= 1
+
+		needs_input = needs_input and ore
+
+	var checks: Array = []   # [job id, [[item number, count], ...], carbon, bellows] for _pick: the numbers looked up once, not each slow tick
+
+	for job_id in list:
+		var job: Dictionary = _job(str(job_id))
+
+		if job.is_empty():
+			continue
+
+		var needs: Array = []
+
+		for need in job.get("in", []):
+			needs.append([host.table.number_of(str(need[0])), int(need[1])])
+
+		checks.append([str(job_id), needs, int(job.get("carbon", 0)), bool(job.get("bellows", false))])
+
+	_jobs_of[key] = [list, needs_input, checks]
+	return _jobs_of[key]
 
 
 func is_smelter(def: Dictionary) -> bool:
@@ -361,13 +405,46 @@ func _pick(def: Dictionary, box, air: bool, current: String, held: Dictionary) -
 	if current != "" and _has_ore(def, box, _job(current), held):
 		return current if air or not bool(_job(current).get("bellows", false)) else ""
 
-	for job_id in _station_jobs(def):
-		var job: Dictionary = _job(str(job_id))
+	var row: Array = _station_row(def)
 
-		if not job.is_empty() and (air or not bool(job.get("bellows", false))) and _has_ore(def, box, job, held):
-			return str(job_id)
+	if bool(row[1]) and _units(box, _span(def, "input")) <= 0:
+		return ""   # an empty input starts no job: the same answer as the walk below, without walking every melt job each slow tick
+
+	var counts: Dictionary = _input_counts(def, box)   # the input counted once for the whole walk, not once a job (scan thread, 30 Dec 2026: coal in a large forge's input cost 0.71 ms a slow tick)
+
+	for check in row[2]:
+		if (air or not bool(check[3])) and _has_ore_in(counts, check[1], int(check[2]), held):
+			return str(check[0])
 
 	return ""
+
+
+# The input part's units by item number (0: all of it, as _units with number 0) and -1 its carbon (as _carbon_units).
+func _input_counts(def: Dictionary, box) -> Dictionary:
+	var span: Vector2i = _span(def, "input")
+	var counts: Dictionary = {0: 0}
+
+	for i in range(span.x, mini(span.y, box.slot_count)):
+		if box.numbers[i] != 0:
+			counts[box.numbers[i]] = int(counts.get(box.numbers[i], 0)) + box.counts[i]
+			counts[0] = int(counts[0]) + box.counts[i]
+
+	var carbon: int = 0
+
+	for id in _cfg.get("fuel", []):
+		carbon += int(counts.get(host.table.number_of(str(id)), 0))
+
+	counts[-1] = carbon
+	return counts
+
+
+# _has_ore on counts made by _input_counts and a job's needs as [item number, count] rows: the same answer.
+func _has_ore_in(counts: Dictionary, needs: Array, carbon: int, held: Dictionary) -> bool:
+	for need in needs:
+		if int(counts.get(need[0], 0)) - int(held.get(need[0], 0)) < int(need[1]):
+			return false
+
+	return int(counts[-1]) - int(held.get(-1, 0)) >= carbon
 
 
 func _has_ore(def: Dictionary, box, job: Dictionary, held: Dictionary = {}) -> bool:

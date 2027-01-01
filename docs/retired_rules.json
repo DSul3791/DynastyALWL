@@ -1,6 +1,8 @@
 {
 	"note": "Old rules Dave replaced. Each phrase must not appear in an active file (tools/check_rulings.py): when a ruling in docs/RULINGS.md replaces an older one, add the older rule's telltale phrase here and remove it from every active file in the same PR. Lower case; matched without case.",
 	"retired": [
+		{"phrase": "e on a town pile (its \"by\" a town id) takes nothing", "replaced_by": "R-NPC-TOWN-STORES", "since": "2026-12-30"},
+		{"phrase": "no winter price yet", "replaced_by": "R-NPC-TOWN-NO-HARD-PRICES", "since": "2026-12-30"},
 		{"phrase": "the nearest boulders should be up near the mountains", "replaced_by": "R-NPC-TOWN-NEAREST-ROCK", "since": "2026-12-28"},
 		{"phrase": "a short rest at noon", "replaced_by": "R-NPC-EXERTION", "since": "2026-12-26"},
 		{"phrase": "only shelter dries", "replaced_by": "R-SURV-DRY-OPEN", "since": "2026-12-25"},

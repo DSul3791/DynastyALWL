@@ -8,6 +8,7 @@ extends SceneTree
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
+const Rules := preload("res://src/shared/placement_rules.gd")
 const HeldTool := preload("res://src/worldgen/tools/held_tool.gd")
 const DIR := "user://test_blueprint_kinds"
 const HERE := Vector3(200.0, 10.0, 200.0)
@@ -185,6 +186,36 @@ func _init() -> void:
 			was_n = int(need[1])
 
 	check(site_ids(bp).is_empty() and have(cheapest) == was_n, "and takes down as before: %d %s (the old cost, %d)" % [have(cheapest), items.table.id_of(cheapest), was_n])
+	items._finish_writer()
+
+	# 5. Reach (Dave 31 Dec 2026: "it shouldn't check range when placing a blueprint. it should check range for putting materials into a blueprint"):
+	# a blueprint goes down 25 m away, the hammer cannot fill it from there, and an item from the pack keeps its hand reach.
+	check(Rules.place_reach_of(true, false, 6.0) == Rules.BLUEPRINT_REACH_M and Rules.place_reach_of(true, true, 6.0) == Rules.PLAN_PIECE_REACH_M and Rules.place_reach_of(false, false, 6.0) == 6.0 and Rules.place_reach_of(false, true, 6.0) == 6.0, "reach: a blueprint %.0f m, a plan's piece %.0f m, an item from the pack its hand reach" % [Rules.BLUEPRINT_REACH_M, Rules.PLAN_PIECE_REACH_M])
+	items = make_server()
+	clear_pack()
+	items.give(1, hammer, 1)
+	give_cost(bp, group_id, member, 1.0)
+	var hammer_slot: int = -1
+
+	for slot in items.inventory_of(1).slot_count:
+		if items.inventory_of(1).numbers[slot] == hammer:
+			hammer_slot = slot
+
+	var away: Vector3 = HERE + Vector3(0.0, 0.0, 25.0)
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bp["number"]), 0, 0, away)
+	var far_ids: Array = site_ids(bp).filter(func(id): return (items._items[id]["pos"] as Vector3).distance_to(away) < 3.0)
+	check(far_ids.size() == 1 and items._items[far_ids[0]]["struct"].has("site"), "a blueprint is set down 25 m from the player")
+
+	if far_ids.size() == 1:
+		var stock: int = have(member)
+		items.action(1, Net.ACT_REPAIR_STRUCT, far_ids[0], hammer_slot + 1, 0, Vector3.ZERO)
+		check(have(member) == stock and items._items[far_ids[0]]["struct"].has("site"), "but the hammer cannot put materials in from 25 m")
+		HeldTool.hit_site(items, far_ids[0])   # walks up beside it, then hits
+		check(have(member) < stock, "walked up beside it, the hammer puts materials in (%d of %d left in the pack)" % [have(member), stock])
+
+	var too_far: Vector3 = HERE + Vector3(0.0, 0.0, Rules.BLUEPRINT_REACH_M + 10.0)
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bp["number"]), 0, 0, too_far)
+	check(site_ids(bp).filter(func(id): return (items._items[id]["pos"] as Vector3).distance_to(too_far) < 3.0).is_empty(), "past %.0f m it is refused (the spot must be in sight)" % Rules.BLUEPRINT_REACH_M)
 	items._finish_writer()
 
 	print("blueprint kinds: %d failures" % failures)

@@ -1,6 +1,8 @@
 extends RefCounted
 
 const TownRestock := preload("res://src/stream/town_restock.gd")
+const TownMarketFood := preload("res://src/stream/town_market_food.gd")
+const TownInnCache := preload("res://src/stream/town_inn_cache.gd")
 
 # The innkeeper's instruction set (Dave 25 Dec 2026, R-NPC-JOB-SETS: one set a job title, never combined): his place at the counter
 # and his cooking (the fire's fuel, the larder batches). Static functions; `town` is the ServerTown node. Moved out of server_town.gd
@@ -27,10 +29,16 @@ static func _innkeeper_plan(town, rec: Dictionary, npc: Dictionary) -> Dictionar
 
 		return {"away": true}
 
+	TownInnCache.day(town, t)   # once a day: the inn's own stores topped up from the town (winter savings W3)
 	var cooking: Dictionary = _inn_cook_plan(town, t, rec, npc)   # a batch due: he cooks it in person in the inn's kitchen (T5)
 
 	if not cooking.is_empty():
 		return cooking
+
+	var market: Dictionary = TownMarketFood.inn_plan(town, t, rec, npc)   # the morning market: his kitchen's lack bought at the stalls, in person (food plan F4c)
+
+	if not market.is_empty():
+		return market
 
 	var stocking: Dictionary = TownRestock.plan(town, t, rec, npc, counter)   # the shelf's rows the town does not cook: from the yard, or bought outside, in person
 
@@ -108,13 +116,24 @@ static func _inn_cook_plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary
 	return {"face": town._inn_spot(t, kc.get(station + "_face", [0.0, 0.0])), "work": true}
 
 
-# True when the inn's fire has fuel for one more batch: its fuel left (t.inn.fuel_batches), a yard log or a spare stick.
+# True when the inn's fire has fuel for one more batch: its fuel left (t.inn.fuel_batches), a yard log, a log of its own stores or a spare stick.
 static func _inn_fuel_ok(town, t: Dictionary) -> bool:
-	return int(t.get("inn", {}).get("fuel_batches", 0)) > 0 or _inn_yard_log(town, t) != "" or town._camp_has(t, "stick") > town._sticks_kept(t)
+	return int(t.get("inn", {}).get("fuel_batches", 0)) > 0 or _inn_yard_log(town, t) != "" or int(t.get("inn", {}).get("cache_logs", 0)) > 0 \
+		or town._camp_has(t, "stick") > town._sticks_kept(t)
 
 
-# Fuel for one batch at the inn's fire: from its fuel left, else one yard log (log_batches batches), else one spare stick (one batch).
+# Fuel for one batch at the inn's fire: from its fuel left, else one yard log (log_batches batches), else one log of the inn's own stores
+# (winter savings W3: only when the yard has none), else one spare stick (one batch). Each batch counts in the inn's day of use.
 static func _inn_fuel_take(town, t: Dictionary) -> bool:
+	var ok: bool = _inn_fuel_next(town, t)
+
+	if ok:
+		TownInnCache.burned(town, t)
+
+	return ok
+
+
+static func _inn_fuel_next(town, t: Dictionary) -> bool:
 	var inn: Dictionary = t["inn"]
 
 	if int(inn.get("fuel_batches", 0)) > 0:
@@ -123,7 +142,7 @@ static func _inn_fuel_take(town, t: Dictionary) -> bool:
 
 	var kind: String = _inn_yard_log(town, t)
 
-	if kind != "" and int((town.items.crew_pile_take(int(t["yard"]["piles"][kind]), str(t["id"]), 1) as Array)[1]) > 0:
+	if (kind != "" and int((town.items.crew_pile_take(int(t["yard"]["piles"][kind]), str(t["id"]), 1) as Array)[1]) > 0) or TownInnCache.take_log(town, t):
 		inn["fuel_batches"] = int(town.cfg.get("inn_staff", {}).get("kitchen", {}).get("log_batches", 4)) - 1
 		return true
 
@@ -141,13 +160,13 @@ static func _inn_yard_log(town, t: Dictionary) -> String:
 	return ""
 
 
-# True when the larder holds one batch of these needs (an ingredient group counts all its members).
+# True when the larder and the inn's own stores hold one batch of these needs (an ingredient group counts all its members).
 static func _inn_batch_ok(town, t: Dictionary, needs: Array) -> bool:
 	for need in needs:
 		var have: int = 0
 
 		for id in town.items.town_fills(str(need[0])):
-			have += town._yard_count(t, str(id))
+			have += town._yard_count(t, str(id)) + TownInnCache.count(t, str(id))
 
 		if have < int(need[1]):
 			return false
@@ -155,13 +174,20 @@ static func _inn_batch_ok(town, t: Dictionary, needs: Array) -> bool:
 	return true
 
 
-# Takes n of a need from the larder, member by member of its group.
+# Takes n of a need, member by member of its group: the inn's own lots past half their shelf life first, then the larder, then the rest of
+# its own stores (winter savings W3). The take counts in the inn's day of use.
 static func _inn_take(town, t: Dictionary, item: String, n: int) -> void:
-	for id in town.items.town_fills(item):
-		if n <= 0:
-			return
+	TownInnCache.used(town, t, item, n)
+	var ids: Array = town.items.town_fills(item)
 
-		n -= town._yard_take(t, str(id), n)
+	for id in ids:
+		n -= TownInnCache.take(town, t, str(id), n, true) if n > 0 else 0
+
+	for id in ids:
+		n -= town._yard_take(t, str(id), n) if n > 0 else 0
+
+	for id in ids:
+		n -= TownInnCache.take(town, t, str(id), n, false) if n > 0 else 0
 
 
 # True when this staff NPC stands at the inn's counter.

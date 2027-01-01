@@ -180,6 +180,12 @@ const GOLDEN := {
 	"rock_pile": "rock_pile",
 }
 const TIERS := {
+	"log_stairs_2x2": "log_stairs_2x2",
+	"stone_stairs_2x2": "stone_stairs_2x2",
+	"brick_stairs_2x2": "brick_stairs_2x2",
+	"engineered_stairs_2x2": "engineered_stairs_2x2",
+	"fortified_stairs_2x2": "fortified_stairs_2x2",
+	"stairs_wood_2x2": "stairs_wood_2x2",
 	"stairs_wood": "stairs",
 	"log_wall": "log_wall",
 	"log_floor": "log_floor",

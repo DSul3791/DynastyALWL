@@ -10,8 +10,8 @@ static func smithy_sites(town, t: Dictionary, placed: bool) -> bool:
 	var go_early: bool = bool(town.cfg.get("works", {}).get("blacksmith", {}).get("early", false)) or (t.get("works", []) as Array).has("sawmill")   # no early flag: after the sawmill, as before
 	var can_lay: bool = town.items != null and town.items.has_method("crew_place_site")
 
-	if go_early and can_lay and t.has("yard") and not t.has("blacksmith") and str(t.get("camp", {}).get("state", "built")) == "built" and town._near_lot_ready(t, "blacksmith"):   # after the camp: both draw on the fire's stone pile (Lane A 9572333c: the smithy took it, the camp stood still)
-		t["blacksmith"] = {"state": "site"}   # the Primitive smithy in the yard (Dave 26 Dec 2026: "the smithy with a smelter to be built by day 2")
+	if go_early and can_lay and (t.has("yard") or preload("res://src/stream/town_zones.gd").ring_ok(town, t, "blacksmith")) and not t.has("blacksmith") and str(t.get("camp", {}).get("state", "built")) == "built" and town._near_lot_ready(t, "blacksmith"):   # after the camp: both draw on the fire's stone pile (Lane A 9572333c: the smithy took it, the camp stood still)
+		t["blacksmith"] = {"state": "site"}   # the Primitive smithy on the centre's works ring (root-cause plan R4), else in the yard (Dave 26 Dec 2026: by day 2)
 		town._dirty = true
 
 	if (t.get("works", []) as Array).has("blacksmith") and (t.get("works", []) as Array).has("sawmill") and not t.has("smithy_shop") \
@@ -161,6 +161,11 @@ static func crew_wants(town, job: Dictionary) -> bool:
 
 # The prio a worker picks a free order by: crew_prio for an early works short of its crew, else the order's own.
 static func take_prio(town, job: Dictionary) -> int:
+	var loose: int = preload("res://src/stream/town_titles.gd").loose_prio(town, job)
+
+	if loose >= 0:
+		return loose   # felled logs in before new felling (titles on)
+
 	if not crew_wants(town, job):
 		return int(job.get("prio", 0))
 
@@ -274,6 +279,12 @@ static func pick_crews(town, t: Dictionary) -> void:
 
 	var first: Array = bc.get("first", ["sawmill"])
 	cands.sort_custom(func(a, b): return [_crew_rank(t, a, first), int(a.get("prio", 0))] < [_crew_rank(t, b, first), int(b.get("prio", 0))])
+
+	if str(t.get("town_hall", {}).get("state", "")) == "built":   # its structure stands: its fittings go after the next building (R-NPC-TOWN-BUILD-PARTS; Lane B dbd4d0d6)
+		for j in cands.filter(func(c): return works_of(t, c) == "town_hall"):
+			cands.erase(j)
+			cands.append(j)
+
 	var n: int = 2 if (t.get("staff", []) as Array).size() >= int(bc.get("two_at", 12)) else 1
 
 	var hands: int = 0
@@ -290,6 +301,10 @@ static func pick_crews(town, t: Dictionary) -> void:
 	var spare: int = hands - mini(int(bc.get("road_min", 3)), hands) if budget < 999 else 999   # Mountain Rd keeps road_min hands whatever the "at least 1" rules below add (Lane A 37bcd57a: pad, softwood, first crew and own crews left it 0-2)
 	var saw_seat: int = 1 if spare < 999 and spare >= 1 and cands.slice(0, n).any(func(j): return works_of(t, j) == "sawmill") else 0   # the sawmill's first hand before the pad's (coordinator 28 Dec 2026: 5 workers, the pad took the only spare hand)
 	spare -= saw_seat
+	var hall_lot: Array = cands.filter(func(j): return works_of(t, j) == "town_hall" and str(j.get("kind", "")) == "lot")
+	var hall_seat: int = mini(int(bc.get("hall_lot_seat", 0)), maxi(spare, 0)) if spare < 999 and saw_up and not hall_lot.is_empty() else 0   # the hall lot's hand before the pad and the softwood crew (21-day run 98ef17af: no hand d2-d7; coordinator 30 Dec 2026)
+	spare -= hall_seat
+	budget -= hall_seat
 
 	for j in t.get("jobs", []):   # an early works' pad takes its hands from the budget (Lane A 7873c876: the smithy pad's 3 hands left Mountain Rd none on d3-d4)
 		if j.has("pad_of") and str(j.get("state", "")) != "done" and not town._waits_for_roads(t, j):
@@ -302,7 +317,11 @@ static func pick_crews(town, t: Dictionary) -> void:
 
 	var seats: Dictionary = {}   # job id -> hands held for it before the softwood crew (build_crews.own_seat; coordinator 28 Dec 2026: the Improved smithy's iron bands for the handcart and wagon)
 
-	for j in own:
+	var seat_order: Array = (bc.get("own_seat", {}) as Dictionary).keys()   # the Improved smithy's seat before the bench's (its iron bands go into the bench's wheels; review)
+	var by_seat: Array = own.duplicate()
+	by_seat.sort_custom(func(a, b): return seat_order.find(works_of(t, a)) < seat_order.find(works_of(t, b)))
+
+	for j in by_seat:
 		var seat: int = mini(int(bc.get("own_seat", {}).get(works_of(t, j), 0)), spare) if spare < 999 else 0
 
 		if seat > 0:
@@ -358,7 +377,7 @@ static func pick_crews(town, t: Dictionary) -> void:
 			j["crew_now"] = true
 			j["crew_n"] = own_n
 
-	var hall: Array = cands.filter(func(j): return works_of(t, j) == "town_hall" and not bool(j.get("parked", false)) and int(j.get("day_hold", -1)) < town._day(town._now()))   # a held or parked hall stops no crew (review 3153 #3)
+	var hall: Array = cands.filter(func(j): return works_of(t, j) == "town_hall" and str(t.get("town_hall", {}).get("state", "")) != "built" and not bool(j.get("parked", false)) and int(j.get("day_hold", -1)) < town._day(town._now()))   # a held or parked hall stops no crew (review 3153 #3); nor one whose structure stands (town_fit.gd)
 	var road_on: bool = town._road_stage(t) == "mountain"   # Mountain Rd open: the hall's crew stays within hall_crew_after_saw (a pad is not the road: review 3153 #10)
 
 	if saw_up and not hall.is_empty():   # the sawmill stands: the hall first and alone among the building crews till it stands (coordinator 28 Dec 2026; Lane A d23e9ba4: the inn's crew took 2-3 of the hall's hands from d13, hall 81 of 642 by d21)
@@ -373,6 +392,11 @@ static func pick_crews(town, t: Dictionary) -> void:
 		if saw_seat > 0 and works_of(t, j) == "sawmill":
 			spare += saw_seat
 			saw_seat = 0
+
+		if hall_seat > 0 and j == hall_lot[0]:
+			spare += hall_seat   # its held seat back: taken first below (the first crew keeps 1 hand)
+			budget += hall_seat
+			hall_seat = 0
 
 		var lot_size: int = int(bc.get("lot_crew_after_saw", bc.get("lot_crew", 4))) if saw_up else int(bc.get("lot_crew", 4))
 		var size: int = lot_size if str(j.get("kind", "")) in ["lot", "yard"] else (int(bc.get("hall_build_crew", 6)) if works_of(t, j) == "town_hall" else int(bc.get("crew", 2)))   # the hall's sites: 561 in 10 days at ~11 a hand-day (Lane A d23e9ba4 d12-d13: 44 sites with 2 hands) wants 6 hands
@@ -421,7 +445,7 @@ static func soft_hand(town, t: Dictionary, j: Dictionary, carts: int) -> bool:
 	if bool(j.get("softwood", false)):
 		return true
 
-	return str(j.get("kind", "")) == "cart" and str(j.get("id", "")).contains("_soft_cart") and int(j.get("blocked_day", -1)) < town._day(town._now()) and carts < int(t.get("sleighs", 0))
+	return str(j.get("kind", "")) == "cart" and str(j.get("id", "")).contains("_soft_cart") and int(j.get("blocked_day", -1)) < town._day(town._now()) and carts < preload("res://src/stream/town_sleigh_run.gd").count(t)
 
 
 # The morning crew also gathers what the log sleigh still waits for (hauling.sleigh_goods; Lane A 777b1b02: "the log sleigh waits for twine"
@@ -431,7 +455,7 @@ static func soft_hand(town, t: Dictionary, j: Dictionary, carts: int) -> bool:
 # levelled d3, once a day, and for sticks): fewer than hauling.sleighs, and the yard done or laid out with River Rd done (the softwood spokes
 # start then too). Carting needs the yard done, so it is covered.
 static func sleigh_due(town, t: Dictionary) -> bool:
-	return int(t.get("sleighs", 0)) < int(town.cfg.get("hauling", {}).get("sleighs", 1)) and (town._yard_done(t) or ((t.get("yard", {}) as Dictionary).has("half_l") and river_done(town, t)))
+	return int(t.get("sleighs", 0)) < preload("res://src/stream/town_sleigh_run.gd").want(town, t) and (town._yard_done(t) or ((t.get("yard", {}) as Dictionary).has("half_l") and river_done(town, t)))
 
 
 # True while the sleigh's goods are got for it apart from a build order: due, and no sleigh site in build yet (its build order then buys and

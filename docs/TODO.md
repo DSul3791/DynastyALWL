@@ -67,6 +67,7 @@ Round 2 (22 Dec 2026, Dave: "start working on our to-do list"): a second gap che
 ### Building
 B4. **Tier materials above Refined.** R-BUILD-TIER-MATERIALS. Done 15 Dec 2026 (Dave's list, thread's amounts): Sturdy, Superior, Engineered and Fortified pieces take their own nails, planks, boards and ingots. Not yet played.
 B5. **House life goals.** Done 22 Dec 2026: "Sleep through a night" and "Put things in your chest". No goal teaches the hammer repair. The hammer can repair a Crude piece only after about 44 real hours of play. The goal would hold the Goals box that long. Not yet played.
+B6. **Structural support after every piece snaps (R-BUILD-SNAP-ALL follow-up, coordinator 30 Dec 2026).** Since every piece snaps to every other, take-down (server `_holds_up`) lets a piece held only by a neighbour of its own kind stay up, for example a row of ceilings after the wall under it comes down. Also a ceiling beside a ceiling takes its height with the ground checks skipped, so a row of ceilings can reach out over air or water. A support rule (each piece must trace down to a foundation or the ground) is not built. Marked `shortcut:` in `placement_rules.gd`.
 
 ### Fishing
 F3 (lobster and crab at sea): Dave 15 Dec 2026, the Quality fish trap catches them (R-FISH-TRAP-SHELLFISH).
@@ -77,6 +78,7 @@ Farming goals are in dev (#2572). QA #136 (which plants give food) is in dev (#2
 G2. **Grain and bush goals.** Done 22 Dec 2026: "Thresh grain" and "Build a Hand mill" teach the grain loop (R-FARM-GRAIN-LOOP); "Move a bush to your camp" teaches the pickaxe dig and replant. Not yet played.
 W1. **Irrigation pipes to sprinklers (later idea).** Dave 29 Dec 2026 (QA #223): "a bucket is not the efficient way to water a garden. this should not change. eventually we want to be able to run irrigation or plumbing pipes to sprinklers to water gardens. mostly the rain handles it though." The bucket stays as it is. Not started.
 W2. **Season icon on screen (later idea).** QA #222 (DungeonMaster): a small icon that shows the season. Dave 29 Dec 2026: "season icon later". Not started.
+W3. **Transplant shock.** A berry bush picked bare, dug up and replanted gave a full crop again at once (found in review of Dave's 30 Dec 2026 replanted-raspberry fix, PR #3162). Coordinator's pick: a natural limit. Built 30 Dec 2026: a bush picked bare this season, dug up and planted again, stays bare until the season changes; a bush dug up unpicked bears as before. Not yet played.
 
 ### Logging
 Logging goals are in dev (#2572 and #2582: shoulder carry, log pile, Stone - Workbench, Sawmill).

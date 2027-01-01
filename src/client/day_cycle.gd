@@ -45,7 +45,8 @@ var moon_elevation: float = -1.0                # sin of the moon's height
 const STARS_DARK := 1.35                        # the stars on a moonless night, against a full moon's (1, as before): a bright moon washes out the faint ones
 
 # Sky palettes: top, horizon, below the horizon, cloud shadow.
-const DAY := [Color(0.33, 0.47, 0.68), Color(0.63, 0.68, 0.75), Color(0.63, 0.68, 0.75), Color(0.46, 0.52, 0.62)]
+# Day top deeper and horizon paler (WORLD_LOOKS_PLAN.md S1, Dave 31 Dec 2026): clear air shows a deep blue overhead fading to pale at the horizon.
+const DAY := [Color(0.22, 0.39, 0.68), Color(0.66, 0.72, 0.80), Color(0.66, 0.72, 0.80), Color(0.46, 0.52, 0.62)]
 const DUSK := [Color(0.27, 0.32, 0.55), Color(0.92, 0.58, 0.42), Color(0.7, 0.45, 0.35), Color(0.45, 0.36, 0.45)]
 const NIGHT := [Color(0.015, 0.025, 0.06), Color(0.05, 0.07, 0.13), Color(0.04, 0.05, 0.09), Color(0.02, 0.03, 0.06)]
 

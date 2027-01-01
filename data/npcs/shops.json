@@ -13,6 +13,7 @@
 			"torch",
 			"twine",
 			"rope",
+			"fibre_cloth",
 			"plant_fibre",
 			"bandage",
 			"waterskin",
@@ -118,6 +119,10 @@
 			"rope": [
 				6,
 				3
+			],
+			"fibre_cloth": [
+				16,
+				8
 			],
 			"bandage": [
 				6,

@@ -18,7 +18,9 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-BUILD-BLUEPRINT-ORDER": ["test_blueprint_order"],
     "R-BUILD-STAIR-TOP": ["test_placement_rules"],
     "R-BUILD-SNAP-TOGGLE": ["test_placement_rules"],
-    "R-BUILD-SAVED-PLANS": ["test_building_plans"],
+    "R-BUILD-SAVED-PLANS": ["test_building_plans", "test_clear_sites"],
+    "R-BUILD-BLUEPRINT-REACH": ["test_blueprint_kinds", "test_blueprints"],
+    "R-BUILD-SNAP-ALL": ["test_placement_rules"],
     "R-RES-LOGS-STAY": ["test_server_items"],
     "R-SOUND-SOFT-STEPS": ["test_slot_sounds"],
     "R-BUILD-FIREPLACE-FIRE": ["test_lit_fixture"],
@@ -108,11 +110,13 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-NPC-TOWN-GATHERER": ["test_town"],
     "R-RES-TOWN-DIG-PITS": ["test_town"],
     "R-RES-LOG-PILES": ["test_log_piles"],
-    "R-NPC-TOWN-STORES": ["test_log_piles", "test_trade", "test_town"],
+    "R-NPC-TOWN-STORES": ["test_log_piles", "test_trade", "test_town", "test_town_zones"],
     "R-NPC-TOWN-DAYS-OFF": ["test_town"],
     "R-NPC-TOWN-EARLY-MINING": ["test_town_account"],
     "R-NPC-TOWN-NEAREST-ROCK": ["test_town"],
-    "R-NPC-SAME-RULES": ["test_town", "test_town_founding_items"],
+    "R-NPC-TOWN-PLANT-PATHS": ["test_town", "test_survey_road"],
+    "R-NPC-TOWN-BUILD-PARTS": ["test_town_fit", "test_town"],
+    "R-NPC-SAME-RULES": ["test_town", "test_town_founding_items", "test_npc_walk_world"],
     "R-RES-COPPER-TIN": ["test_resource_landscape", "test_copper_rocks"],
     "R-PLAYER-CRAWL": ["test_crawl", "test_crawl_server", "test_animal_senses", "test_remote_players"],
     "R-CLOTH-STEALTH-GEAR": ["test_stealth_gear"],
@@ -596,7 +600,25 @@ def saved_plans():
     """R-BUILD-SAVED-PLANS: a saved plan sets down blueprint sites without the materials, and its far pieces are in reach."""
     held = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
     server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
-    check("R-BUILD-SAVED-PLANS", "blueprints.can_afford(" not in held and "PlacementRules.PLAN_PLACE_FLAG" in held and "PlacementRules.PLAN_REACH_M if from_plan" in server, "a plan places as sites without the materials, far pieces in reach")
+    check("R-BUILD-SAVED-PLANS", "blueprints.can_afford(" not in held and "PlacementRules.PLAN_PLACE_FLAG" in held and "PlacementRules.place_reach_of(" in server, "a plan places as sites without the materials, far pieces in reach")
+    check("R-BUILD-SAVED-PLANS", "_plan_batch_id(_items[other]) == batch" in server and "PlacementRules.PLAN_FIRST_FLAG" in held, "Remove blueprints takes the aimed plan only (plan batch; the first piece starts one)")
+
+
+def blueprint_reach():
+    """R-BUILD-BLUEPRINT-REACH: a blueprint is placed without the hand reach; filling it keeps the hand reach."""
+    rules = (ROOT / "src/shared/placement_rules.gd").read_text(encoding="utf-8")
+    server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    held = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
+    check("R-BUILD-BLUEPRINT-REACH", "static func place_reach_of(" in rules and "PlacementRules.place_reach_of(not blueprint.is_empty(), from_plan" in server, "placing a blueprint uses the blueprint reach, not the hand reach")
+    check("R-BUILD-BLUEPRINT-REACH", "BLUEPRINT_REACH_M if _blueprinting()" in held, "the ghost aims as far as a blueprint may go")
+    check("R-BUILD-BLUEPRINT-REACH", "_site_reach_m(" in server and "the hammer cannot put materials in from 25 m" in (ROOT / "src/worldgen/tools/test_blueprint_kinds.gd").read_text(encoding="utf-8"), "materials go in only by a hammer hit within the hand reach (test_blueprint_kinds)")
+
+
+def snap_all():
+    """R-BUILD-SNAP-ALL (slice 1): ceilings and walls snap on pieces with no foundation; a wall end snaps to a pillar."""
+    rules = (ROOT / "src/shared/placement_rules.gd").read_text(encoding="utf-8")
+    check("R-BUILD-SNAP-ALL", "static func ceiling_on_pieces(" in rules and "static func wall_on_pieces(" in rules and 'piece_kind == "wall" and other == PILLAR_KIND' in rules, "ceilings and walls snap on other pieces, a wall end to a pillar (slice 1)")
+    check("R-BUILD-SNAP-ALL", 'ceiling_on_pieces(cfg, def, spot, rows, gables) if piece_kind == "floor" else wall_on_pieces(cfg, def, spot, rows, gables)' in rules, "snap() offers the slice 1 joins")
 
 
 def tier_materials():
@@ -1452,9 +1474,6 @@ def trade_buys_all():
         check("R-TRADE-BUYS-ALL", row.get("lot_name") == "bowl" and int(row["sell_lot"]) == size, f"{berry} go by the bowl of {size} (sell_lot {row.get('sell_lot')})")
         check("R-TRADE-BUYS-ALL", paid == 2 and asked == 5, f"Hob pays 2 copper a bowl of {berry} and asks 5 off a full shelf (pays {paid}, asks {asked})")
         check("R-TRADE-BUYS-ALL", berry in data("data/npcs/shops.json")["hob"]["stock"], f"Hob sells bowls of {berry}")
-        off = round(value * float(trade["off_season"]))
-        off_paid, off_asked = int(off * float(trade["buy_discount"]) + 0.0001), math.ceil(off * float(trade["sell_markup"]) * float(trade["stock"]["supply_min"]) - 0.0001)
-        check("R-TRADE-BUYS-ALL", row.get("seasons") and paid < off_paid < off_asked and off_asked > asked, f"out of season a bowl of {berry} pays more and costs more, and still costs more than it pays ({off_paid} / {off_asked})")
 
 
 def trade_shelf_min():
@@ -2241,12 +2260,12 @@ def town_build_order():
 
 
 def town_stores():
-    """R-NPC-TOWN-STORES (Dave 22 Dec 2026): players may not take from town stores; the warehouse keeper sells the warehouse's goods."""
+    """R-NPC-TOWN-STORES (Dave 22 Dec 2026, 30 Dec 2026): players may not take from town stores (a place: centre, log lot, yard); loose goods outside it are anyone's; the keeper sells the warehouse's goods."""
     items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     trade = (ROOT / "src/stream/server_trade.gd").read_text(encoding="utf-8")
     talk = data("data/npcs/town_talk.json")["roles"]["keeper"]["nodes"]
     shop = data("data/npcs/town.json")["works"]["warehouse"].get("shop", {})
-    check("R-NPC-TOWN-STORES", "if _town_owned(it) and str(it[\"by\"]) != key_of(peer):" in items and "and not _town_owned(it)   # a town's pile is never a player's stock" in items and "if _town_store(it):" in items,
+    check("R-NPC-TOWN-STORES", "if _town_locked(it) and str(it[\"by\"]) != key_of(peer):" in items and "town_store_at.call(" in items and "and not _town_owned(it)   # a town's pile is never a player's stock" in items and "if _town_store(it):" in items,
           "E, crafting and building stock and containers refuse a town's piles and stores")
     check("R-NPC-TOWN-STORES", bool(shop.get("warehouse")) and any(e.get("open_shop") for e in talk.get("sell", {}).get("effects", [])) and "warehouse_paid.call(npc_id, cost)" in trade,
           "the keeper's \"What do you have for sale?\" opens the warehouse list; the coin goes to the town")
@@ -2276,6 +2295,16 @@ def town_roads():
     check("R-NPC-TOWN-ROADS", float(data("data/npcs/town.json")["roads"].get("water_clear_m", 0)) >= 15.0, "town.json roads water_clear_m keeps roads 15 m or more from the water")
 
 
+def town_plant_paths():
+    """R-NPC-TOWN-PLANT-PATHS (Dave 1 Jan 2027): town loggers plant no tree within 3 m of any path (from its edge; built or planned)."""
+    items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-NPC-TOWN-PLANT-PATHS", "const CREW_PLANT_PATH_CLEAR_M := 3.0" in items and 'if _spawn_zones.kind_near(at.x, at.y, CREW_PLANT_PATH_CLEAR_M + PATH_TRAMPLE_M, _items, "path_patch"):' in items,
+          "crew_plant_tree refuses a seed within 3 m of a built path patch's edge")
+    logger = (ROOT / "src/stream/town_logger.gd").read_text(encoding="utf-8")
+    check("R-NPC-TOWN-PLANT-PATHS", "const PLANT_PATH_CLEAR_M := 3.0" in logger and "and not _near_path(paths, p):" in logger and '_add_line(out, Vector2(float(pts[k][0]), float(pts[k][1]))' in logger,
+          "the logger's replant grid keeps 3 m off every town road and path line, built or planned")
+
+
 def town_nearest_rock():
     """R-NPC-TOWN-NEAREST-ROCK (Dave 28 Dec 2026): Mountain Rd goes straight from the camp to the nearest boulder field, no bridge."""
     src = (ROOT / "src/stream/town_rock_seek.gd").read_text(encoding="utf-8")
@@ -2292,15 +2321,35 @@ def town_nearest_rock():
     check("R-NPC-TOWN-NEAREST-ROCK", "\n\t_test_rock_seek()" in test and "func _test_rock_seek() -> void:" in test, "test_town runs _test_rock_seek")
 
 
+def town_no_hard_prices():
+    """R-NPC-TOWN-NO-HARD-PRICES (Dave 30 Dec 2026): no winter price ramp; no food price that rises in winter or in hard times."""
+    def body(rel, name):
+        src = (ROOT / rel).read_text(encoding="utf-8")
+        i = src.index(f"static func {name}(")
+        m = re.search(r"^(static func|func) ", src[i + 1:], re.M)
+        text = src[i:i + 1 + m.start()] if m else src[i:]
+        return "\n".join(line.split("#")[0] for line in text.splitlines())   # code only: a comment may say "winter"
+    words = ("season", "winter", "off_season", "hard_times", "TownHardTimes", "larder_days", "level(")
+    for rel, name in (("src/stream/town_trades.gd", "buy_value"), ("src/stream/town_trades.gd", "town_price"), ("src/stream/town_market_food.gd", "lot_price"), ("src/stream/town_inn_wants.gd", "give")):
+        hit = [w for w in words if w in body(rel, name)]
+        check("R-NPC-TOWN-NO-HARD-PRICES", not hit, f"{rel} {name} (a town food price) reads no season or hard-times level ({hit})")
+    trade = data("data/items/coins.json")["trade"]
+    check("R-NPC-TOWN-NO-HARD-PRICES", "off_season" not in trade, "no out-of-season price multiple in coins.json trade (Dave 30 Dec 2026: no winter pricing)")
+    winter = sorted(k for k, r in data("data/items/items.json")["items"].items() if isinstance(r, dict) and "winter_mult" in r)
+    check("R-NPC-TOWN-NO-HARD-PRICES", not winter, f"no item has a winter price multiple (winter_mult: {winter})")
+    prices = (ROOT / "src/shared/trade_prices.gd").read_text(encoding="utf-8")
+    check("R-NPC-TOWN-NO-HARD-PRICES", "season_mult" not in prices and "winter" not in "\n".join(l.split("#")[0] for l in prices.splitlines()), "TradePrices has no season or winter price factor")
+
+
 def main():
     steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds, "R-ITEM-BERRY-WEIGHTS": berry_weights,
              "R-STORE": names_and_storage, "R-FOOD-ONE-HONEY": one_honey, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
              "R-FLORA-WITNESS-GLOW": witness_glow, "R-PLAYER-CRAWL": stealth, "R-HUNT-DEAD-NAME": dead_names, "R-HUNT-SIGN-SOUND": sign_sound, "R-CORE-PASS-OUT": pass_out,
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-STRIDE": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-TEAM-LESSONS": lessons_block, "R-ITEM-IRON-LOOK": iron_look,
-             "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-FLORA-SOFTWOOD-HILLS": softwood_hills, "R-BUILD-ROOF-COVER-DOWN": roof_cover_down, "R-BUILD-BLUEPRINT-ORDER": blueprint_order, "R-BUILD-STAIR-TOP": stair_top, "R-BUILD-SNAP-TOGGLE": snap_toggle, "R-BUILD-ROOM-SMOKE": room_smoke, "R-BUILD-GLASS-WINDOWS": glass_windows, "R-BUILD-FIREPLACE-FIRE": fireplace_chimney, "R-BUILD-SAVED-PLANS": saved_plans, "R-BUILD-TIER-MATERIALS": tier_materials, "R-FARM-PLANT-NO-LIMIT": plant_no_limit, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
+             "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-FLORA-SOFTWOOD-HILLS": softwood_hills, "R-BUILD-ROOF-COVER-DOWN": roof_cover_down, "R-BUILD-BLUEPRINT-ORDER": blueprint_order, "R-BUILD-STAIR-TOP": stair_top, "R-BUILD-SNAP-TOGGLE": snap_toggle, "R-BUILD-ROOM-SMOKE": room_smoke, "R-BUILD-GLASS-WINDOWS": glass_windows, "R-BUILD-FIREPLACE-FIRE": fireplace_chimney, "R-BUILD-SAVED-PLANS": saved_plans, "R-BUILD-BLUEPRINT-REACH": blueprint_reach, "R-BUILD-SNAP-ALL": snap_all, "R-BUILD-TIER-MATERIALS": tier_materials, "R-FARM-PLANT-NO-LIMIT": plant_no_limit, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-ITEM-PILE-HEAP": pile_heap, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SKILLS-ATHLETICS": athletics_physical, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-BARN-DOORS": barn_doors, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-TRADE-BEAST-MASTER": beast_master, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-IN-WATER": build_in_water, "R-BUILD-SAWMILL-BASE": sawmill_base, "R-BUILD-FOUNDATION-SLOPE": foundation_slope, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-ITEM-DECONSTRUCT": deconstruct, "R-UI-SCALE": ui_scale, "R-UI-NO-ADMIN-KEYS": no_admin_keys, "R-BUILD-KNIFE-SMALL": knife_small, "R-BUILD-BARREL-HAMMER": barrel_hammer, "R-UI-SCREENSHOTS": screenshots, "R-ITEM-PICKUP-100": pickup_100, "R-CREATURE-DRAGON-TALK": dragon_talk, "R-COMFORT-REST": comfort_rest, "R-NPC-CAMP-WAGONS": camp_wagons, "R-NPC-TOWN-BUILD-ORDER": town_build_order, "R-NPC-TOWN-STORES": town_stores, "R-NPC-TOWN-DAYS-OFF": town_days_off, "R-NPC-TOWN-ROADS": town_roads, "R-NPC-TOWN-NEAREST-ROCK": town_nearest_rock, "R-FISH-RIVER-NET": river_net, "R-FISH-TRAP-ROPE": trap_rope, "R-FISH-TRAP-SHELLFISH": trap_shellfish, "R-BUILD-WALL-SIZES": wall_sizes, "R-ITEM-CRAFT-QUALITY": craft_quality, "R-CRAFT-SAWMILL-WHEEL": sawmill_wheel, "R-ANIMAL-LOG-SKID": log_skid, "R-FARM-BLUEBERRY": blueberry_bush, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-BARN-DOORS": barn_doors, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-TRADE-BEAST-MASTER": beast_master, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-IN-WATER": build_in_water, "R-BUILD-SAWMILL-BASE": sawmill_base, "R-BUILD-FOUNDATION-SLOPE": foundation_slope, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-ITEM-DECONSTRUCT": deconstruct, "R-UI-SCALE": ui_scale, "R-UI-NO-ADMIN-KEYS": no_admin_keys, "R-BUILD-KNIFE-SMALL": knife_small, "R-BUILD-BARREL-HAMMER": barrel_hammer, "R-UI-SCREENSHOTS": screenshots, "R-ITEM-PICKUP-100": pickup_100, "R-CREATURE-DRAGON-TALK": dragon_talk, "R-COMFORT-REST": comfort_rest, "R-NPC-CAMP-WAGONS": camp_wagons, "R-NPC-TOWN-BUILD-ORDER": town_build_order, "R-NPC-TOWN-STORES": town_stores, "R-NPC-TOWN-DAYS-OFF": town_days_off, "R-NPC-TOWN-ROADS": town_roads, "R-NPC-TOWN-NEAREST-ROCK": town_nearest_rock, "R-NPC-TOWN-PLANT-PATHS": town_plant_paths, "R-NPC-TOWN-NO-HARD-PRICES": town_no_hard_prices, "R-FISH-RIVER-NET": river_net, "R-FISH-TRAP-ROPE": trap_rope, "R-FISH-TRAP-SHELLFISH": trap_shellfish, "R-BUILD-WALL-SIZES": wall_sizes, "R-ITEM-CRAFT-QUALITY": craft_quality, "R-CRAFT-SAWMILL-WHEEL": sawmill_wheel, "R-ANIMAL-LOG-SKID": log_skid, "R-FARM-BLUEBERRY": blueberry_bush, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose, "R-ITEM-NO-HORN-PANES": lanterns, "R-ITEM-HAND-LANTERNS": lanterns, "R-UI-FAVOURITE": favourites, "R-UI-NAME-STORAGE": name_storage, "R-SKILLS-TITLES": skill_titles, "R-TRADE-SALES-STALL": sales_stall,
              "R-ASSET-NO-REMAKE": no_remake, "R-CHAR-STYLES": player_styles, "R-CHAR-HAIR-STYLES": hair_any_body, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-COMBAT-SWORD": sword, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-CTRL-PICKUP-RETICLE": pickup_reticle, "R-CTRL-GATHER-FROM-VIEW": gather_from_view, "R-HAUL-NO-BREAKAWAY": haul_no_breakaway, "R-BUILD-ROOF-65": roofs,

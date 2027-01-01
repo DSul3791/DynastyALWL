@@ -323,7 +323,9 @@ var _melee_cfg: Dictionary = {}       # data/items/melee.json: the blow of an it
 var _cooking: Dictionary = {}
 var _structures: Dictionary = {}    # structures.json: kind -> definition
 var _struct_gap_m: float = 2.5
-var _placing_plan: bool = false   # _place is putting down a saved plan's piece: its site is marked "plan"
+var _placing_plan: bool = false   # _place is putting down a saved plan's piece: its site is marked "plan" with its batch (_plan_batch_of)
+var _plan_batch: Dictionary = {}   # peer -> [batch id (its first site's item id), last plan piece msec]
+const PLAN_BATCH_GAP_MSEC := 20000  # a plan's pieces come every 150 ms (held_item _plan_step) and its first says so (PLAN_FIRST_FLAG); a longer pause also starts a new batch
 var _blueprints: Dictionary = {}    # blueprints.json: number -> row (with its "id"), placed from the hammer instead of a kit item
 var _blueprint_of_kit: Dictionary = {}   # kit item id -> blueprint number (a piece takes down into its materials, not a kit)
 var _retired_blueprint_of_kit: Dictionary = {}   # kit item id -> a retired clear_at_load blueprint row: such a piece in a saved world is cleared at load (PLUMBING_DESIGN s10)
@@ -561,6 +563,7 @@ const CoopsScript := preload("res://src/stream/server_coops.gd")   # chicken coo
 const StallsScript := preload("res://src/stream/server_stalls.gd")   # sales stalls (Dave 21 Dec 2026, R-TRADE-SALES-STALL)
 const TamingScript := preload("res://src/stream/server_taming.gd")   # taming by feeding at a Food bowl (Dave 2 Dec 2026)
 const SmelterScript := preload("res://src/stream/server_smelter.gd")   # the Smelters: hopper, input, output or ground, bellows (master s2.5, s2.7)
+const DryingRack := preload("res://src/shared/drying_rack.gd")   # the Drying rack's store: what dries, its clock, its weight (drying rack plan, 31 Dec 2026)
 const StoreRules := preload("res://src/shared/store_rules.gd")   # what a fire, container or station store takes; the pack's station line asks the same
 const BinRules := preload("res://src/shared/bin_rules.gd")             # resource bins: one kind, units capacity (master s2.5, R6)
 const SmithyScript := preload("res://src/stream/server_smithy.gd")     # the Smithies' use wear (master s2.7 items 5-8)
@@ -648,6 +651,10 @@ var _rot_in: float = 60.0
 var rot_scanned: int = 0              # felled records looked at in the last rot pass (the work done; the catch-up test reads it)
 var rot_removed: int = 0              # and how many rotted away in it
 var _saplings: Array = []           # {slot, chunk [cx, cz], species (flora id), pos, planted_at}
+var _freed_slots: Dictionary = {}     # "cx,cz" -> {slot: true}: planted slots emptied since the server started; not given to a planted bush or seed again while it runs (wild regrowth, _maybe_sapling, may still take one: rare, a stump rots in 168 game days) (a client keeps a removed id's bare mark and hides its chunk rows for a minute)
+var _dug_bare: Dictionary = {}        # player key -> {"<species>_bush": [[source "cx,cz", season stamp], ...]}: bushes that player dug up picked bare; one planted again in that season stays bare
+# shortcut: the mark follows the digger, not the bush (a bare bush handed to another player bears; the digger's next bush of that kind dug unpicked is
+# marked instead), and it is memory only (after a server restart a bare bush in a pack bears). A full fix tags the item instance.
 var _flora_by_id: Dictionary = {}
 var _mined: Dictionary = {}         # Vector2i patch -> {taken blows, since msec, part: the stone fraction carried between blows}
 var _taken: Dictionary = {}         # scatter key int -> true: loose items already picked up (stay gone)
@@ -2905,6 +2912,12 @@ func _save_sig_of(it: Dictionary) -> int:
 	if has_left:
 		it["left"] = floorf(float(left) / AREA_STEP_S)
 
+	var wear_kept: Variant = null
+
+	if it.has("wear") and not it.has("struct") and not it.has("fire") and int(it["wear"]) > 0 and table.wood_class(int(it.get("number", 0))) != "":
+		wear_kept = it["wear"]   # loose wood drying: its wet tenths in steps of WOOD_WEAR_STEP (dry stays exact: 0 is its own step)
+		it["wear"] = ceili(float(wear_kept) / WOOD_WEAR_STEP)
+
 	var fire: Dictionary = it.get("fire", {})
 	var st: Dictionary = it.get("struct", {})
 	var fire_kept: Dictionary = {}
@@ -2941,6 +2954,9 @@ func _save_sig_of(it: Dictionary) -> int:
 	if has_left:
 		it["left"] = left
 
+	if wear_kept != null:
+		it["wear"] = wear_kept
+
 	for field in fire_kept:
 		fire[field] = fire_kept[field]
 
@@ -2950,6 +2966,11 @@ func _save_sig_of(it: Dictionary) -> int:
 	return sig
 
 
+# Loose wood dries one tenth of a game hour each wet-wood pass, so a town's drying logs changed their save hash at every pass and every save
+# wrote their areas again (Lane A hirefix f724d704: 1.5-5.3k new copies a save, 32-47 ms of hashing). The hash counts their wet tenths in
+# steps of 10 (a game hour), as the countdowns in AREA_STEP_S steps: a kept copy is within one step of the log (wetter while it dries, drier
+# after rain within a step); wet to dry always shows. An exact save (shutdown, when anything is dirty) copies every item fresh.
+const WOOD_WEAR_STEP := 10.0
 const FIRE_STEPPED := ["burn_left", "lit_s", "wood", "burnt", "char", "recheck", "covered", "cmade", "cburn"]   # a fire's running fields (_save_sig_of)
 const STRUCT_SIDE_FIELDS := ["fuel_left", "kiln", "char"]   # in lights.json and kilns.json, which every save writes (char: a lit light's part lump, lights.json row [4])
 var _side_kind: Dictionary = {}   # structure kind -> true when it is a light or a kiln (tree_states, lights, kilns.json come from these)
@@ -4080,6 +4101,7 @@ func reset_world() -> int:
 	_seam_y.clear()
 	_picked.clear()
 	_stripped.clear()
+	_dug_bare.clear()
 	_fruit.clear()
 	_shore_taken.clear()
 	_nest_taken.clear()
@@ -5271,6 +5293,7 @@ func _process_carcass(peer: int, inv, id: int, held_slot: int) -> void:   # held
 			_goal_event(peer, "snare_catch")   # a catch from a snare, worked (starter goal "Snare a rabbit", D-TRAP-1)
 
 	_dirty = true
+	_save_now(id)   # in the same save as the pack or store that gained the goods (a hard stop must not give them twice)
 
 
 func _throw(peer: int, inv, slot: int, direction: Vector3) -> void:
@@ -5813,6 +5836,7 @@ func _join_aimed_log(peer: int, number: int, count: int, aim: int, item_inst: Di
 		pile["by"] = key_of(peer)   # a town's pile stays the town's: a player's log on it is the town's now (else the town loses its yard pile)
 
 	_dirty = true
+	_save_now(aim)   # the pile with the logs from the pack, in the same save as the pack (a hard stop must not lose them)
 	_goal_event(peer, "log_piled")
 	return added
 
@@ -6456,8 +6480,8 @@ func _fish_words(species: String, fish_inst: Dictionary) -> String:
 func _fish_portions(raw: Dictionary) -> int:
 	var item_inst: Dictionary = raw.get("inst", {})
 
-	if not item_inst.has("g"):
-		return 1
+	if not item_inst.has("g"):   # an unweighed fish (an old save, a bought fish): cooking.json cooks_give steaks (food plan N2)
+		return maxi(int(_cooking.get("cooks_give", {}).get(table.id_of(int(raw.get("number", 0))), 1)), 1)
 
 	var cfg: Dictionary = _fishing_data().get("weight", {})
 	return clampi(int(round(float(item_inst["g"]) / maxf(float(cfg.get("portion_g", 400.0)), 1.0))), 1, int(cfg.get("most", 8)))
@@ -6897,6 +6921,7 @@ const PATH_BOULDER_MARGIN_M := 1.0   # a path patch is laid no nearer a boulder'
 const PATH_TREE_MARGIN_M := 0.5      # the patch's strong middle (1 m across) stays off the trunk's edge
 const PATH_TRAMPLE_M := 1.25         # a sapling or young tree this close (flat) to a new patch is trodden out: the patch's whole brown reaches this far
 const PLANT_PATH_GAP_M := 1.25       # nothing is planted this close (flat) to a path patch
+const CREW_PLANT_PATH_CLEAR_M := 3.0  # a town logger plants no tree seed within this of a path's edge (R-NPC-TOWN-PLANT-PATHS, Dave 1 Jan 2027; crew_plant_tree)
 
 
 # The name of the standing tree a path patch at `spot` would be laid on, or "" when there is none. Trees from made chunks only (trees_near): the
@@ -8138,16 +8163,22 @@ func crew_pick_litter(seg: Dictionary, reach: float, most: int) -> Array:
 		out.append([int(it["number"]), int(it["count"])])
 		_road_near.append(it["pos"])
 		_items.erase(id)
+		_save_now(id)   # in the same save as the town's goods it went to
 		_dirty = true
 
 	return out
 
 
 # A town logger plants a tree seed (the item id of a drops.json trunk.felled_seeds seed) at `at` (flat; set on the ground). False when it is no
-# tree seed. The sapling grows as a player's does (_plant_sapling).
+# tree seed, or when a path (a town road, street or yard road, or a player's trodden or hoed path: any path_patch) is within
+# CREW_PLANT_PATH_CLEAR_M of the spot (R-NPC-TOWN-PLANT-PATHS, Dave 1 Jan 2027: "they should not plant trees withing 3m of any path"). The sapling
+# grows as a player's does (_plant_sapling).
 func crew_plant_tree(item_id: String, at: Vector2) -> bool:
 	if tree_seed_species(item_id) == "":
 		return false
+
+	if _spawn_zones.kind_near(at.x, at.y, CREW_PLANT_PATH_CLEAR_M + PATH_TRAMPLE_M, _items, "path_patch"):
+		return false   # 3 m from the path's edge: a patch's brown reaches PATH_TRAMPLE_M from its spot (piece_look.gd)
 
 	var y: float = float(_ground_top(at.x, at.y)) if ground_height.is_valid() or ground_now.is_valid() else 0.0
 	_plant_sapling(CREW_PEER, item_id, Vector3(at.x, 0.0 if is_nan(y) else y, at.y))
@@ -8790,6 +8821,7 @@ func crew_pile_goods(pile_id: int, at: Vector3, number: int, count: int, town_id
 	if found >= 0:
 		_items[found]["count"] = int(_items[found]["count"]) + count
 		_dirty = true
+		_save_now(found)   # in the same save as the town stock it came from
 		_road_fresh.append(found)
 		_road_near.append(_items[found]["pos"])
 		return found
@@ -8800,6 +8832,7 @@ func crew_pile_goods(pile_id: int, at: Vector3, number: int, count: int, town_id
 	_zone_add(id)
 	_next_id += 1
 	_dirty = true
+	_save_now(id)   # a new town pile in the same save as the town stock it came from
 	_road_fresh.append(id)
 	_road_near.append(_items[id]["pos"])
 	return id
@@ -8864,6 +8897,7 @@ func crew_pile_logs(pile_id: int, at: Vector3, number: int, count: int, rot_y: f
 	if not pile.is_empty() and str(pile.get("by", "")) == town_id and _loose_log(pile) and int(pile["number"]) == number and int(pile["count"]) + count <= LogPileScript.CAP:
 		pile["count"] = int(pile["count"]) + count
 		_dirty = true
+		_save_now(found)   # in the same save as the town stock it came from
 		_road_fresh.append(found)   # the bigger pile goes out with the road's quick sync
 		_road_near.append(pile["pos"])
 		return found
@@ -8874,12 +8908,33 @@ func crew_pile_logs(pile_id: int, at: Vector3, number: int, count: int, rot_y: f
 	_zone_add(id)
 	_next_id += 1
 	_dirty = true
+	_save_now(id)   # a new town pile in the same save as the town stock it came from
 	_road_fresh.append(id)
 	_road_near.append(_items[id]["pos"])
 	return id
 
 
-const TOWN_STORE_SAY := "That belongs to the town. The Store Master sells the town's goods."
+const TOWN_STORE_SAY := "That belongs to the town. The Store Master sells what the town can spare."   # not all of it: the town keeps what it needs (Dave play-test 30 Dec 2026)
+const TOWN_NEEDS_SAY := "That belongs to the town, and the town needs all of it for its own work now. The Store Master sells only what it can spare."
+const TOWN_OWN_SAY := "That belongs to the town."   # a town with no Store Master yet: nobody to send the player to
+const TOWN_LOGS_SAY := "That belongs to the town. The Store Master does not sell logs."   # keeper_stock never lists logs (R-NPC-TOWN-STORES)
+var town_spare: Callable   # (town id, item id) -> how much of it the town's Store Master sells now, -1 when the town has none (ServerTrade.town_spare)
+
+
+# The note for a town's pile or drop a player tried to take (Dave play-test 30 Dec 2026: the stone pile sent him to the Store Master, who had none
+# to sell): TOWN_STORE_SAY while she sells some of that good, TOWN_NEEDS_SAY while the town keeps all of it, TOWN_OWN_SAY with no Store Master
+# in that town, TOWN_LOGS_SAY for logs (never on her list). With no hook (some tests) the plain TOWN_STORE_SAY.
+func _town_pile_say(it: Dictionary) -> String:
+	if _loose_log(it):
+		return TOWN_LOGS_SAY
+
+	if not town_spare.is_valid():
+		return TOWN_STORE_SAY
+
+	var spare: int = int(town_spare.call(str(it.get("by", "")), town_item_id(int(it.get("number", 0)))))
+	return TOWN_OWN_SAY if spare < 0 else (TOWN_NEEDS_SAY if spare == 0 else TOWN_STORE_SAY)
+
+
 const HIRE_PILE_SAY := "Those logs were cut for another player."
 const HIRE_BY := "hire:"   # a hired worker's pile (G14, town_hire.gd): by "hire:<player key>", kept for that player as a town keeps its own
 
@@ -8894,6 +8949,20 @@ static func _keeper(it: Dictionary) -> String:
 # A town's own pile or drop ("by" is a town id, "town_<n>", server_town.gd). Player keys never begin "town_" (_valid_key refuses it).
 static func _town_owned(it: Dictionary) -> bool:
 	return town_key(str(it.get("by", "")))
+
+
+var town_store_at: Callable   # (town id, position) -> bool: the town's store area (town_zones.gd store_at, set by server_town.gd); unset: everywhere
+
+
+# A town's pile a player may not take (Dave 22 Dec 2026: players may not take from town stores): only in its store area (Dave 30 Dec 2026:
+# ground goods belong to the town only once they are back in the storage area, where guards protect them; root-cause plan R5).
+func _town_locked(it: Dictionary) -> bool:
+	return _town_owned(it) and (not town_store_at.is_valid() or bool(town_store_at.call(str(it["by"]), it.get("pos", Vector3.ZERO))))
+
+
+# _keeper for a player's take: a town pile outside its store area has none (a world good).
+func _take_keeper(it: Dictionary) -> String:
+	return "" if _town_owned(it) and not _town_locked(it) else _keeper(it)
 
 
 # A town's own key: its id ("town_<n>", server_town.gd), or the "town:<id>" owner form of its snares and fish traps.
@@ -9022,6 +9091,67 @@ func crew_place_free(bp_id: String, at: Vector3, yaw_deg: int, town_id: String) 
 		return {"why": "The ground there is not ready yet."}
 
 	return _crew_place(row, Vector3(at.x, ground, at.z), yaw_deg, PlacementRules.FREE_PLACE_FLAG, town_id)
+
+
+# A town's ground mark (the drop-off's chalk square, structures.json "town_dropoff"; Dave 30 Dec 2026): a finished row on the ground, walked
+# over, never picked up. Returns its world id, or -1 when the kind is unknown or the ground is not ready.
+func crew_place_mark(kind: String, at: Vector3, yaw_deg: float) -> int:
+	var def: Dictionary = _structures.get(kind, {})
+	var ground: float = _ground_top(at.x, at.z)
+
+	if def.is_empty() or is_nan(ground):
+		return -1
+
+	var id: int = _next_id
+	_items[id] = {"number": table.number_of(str(def.get("item", kind))), "count": 1, "pos": Vector3(at.x, ground + 0.01, at.z), "left": 1.0e9, "struct": {"kind": kind, "yaw": fposmod(yaw_deg, 360.0)}}   # no kit: never picked up (as a path patch)
+	_zone_add(id)
+	_next_id += 1
+	_dirty = true
+	return id
+
+
+# The loose goods on a town's drop-off square (town_deposit.gd; Dave 30 Dec 2026) dropped by `key` (a player's key, or a town id for the
+# goods it took): [[world id, item id, count]]. `inside` is (x, z) -> bool, the square; `at` and `r` bound the search.
+func crew_pad_goods(inside: Callable, at: Vector3, r: float, key: String) -> Array:
+	var out: Array = []
+
+	for id in _ids_near(at, r):
+		var it: Dictionary = _items.get(id, {})
+
+		if it.is_empty() or it.has("struct") or it.has("boulder") or str(it.get("by", "")) != key or not bool(inside.call(it["pos"].x, it["pos"].z)):
+			continue
+
+		out.append([int(id), table.id_of(int(it["number"])), int(it["count"])])
+
+	return out
+
+
+# The town takes n of a ground pile in place (a deposit): it becomes the town's (its "by" the town id, kept, never rots away). Part of a
+# pile is split off as a new pile at the same spot. Returns how many it took.
+func crew_flag(id: int, n: int, town_id: String) -> int:
+	var it: Dictionary = _items.get(id, {})
+
+	if it.is_empty() or n <= 0 or it.has("struct"):
+		return 0
+
+	if n < int(it["count"]):
+		it["count"] = int(it["count"]) - n
+		var part: Dictionary = it.duplicate(true)
+		part["count"] = n
+		part["by"] = town_id
+		part["left"] = 1.0e9
+		_items[_next_id] = part
+		_zone_add(_next_id)
+		_save_now(_next_id)   # in the same save as the pay that follows: no good is kept and paid for after a hard stop
+		_next_id += 1
+	else:
+		n = int(it["count"])
+		it["by"] = town_id
+		it["left"] = 1.0e9
+
+	_save_now(id)
+	_dirty = true
+	return n
 
 
 # A town's gate shut or opened by its guards (town_walls.gd), as E does (structures.json "toggle"), with no player pace. `shut` 1 shuts it,
@@ -9248,9 +9378,12 @@ func crew_snare_check(id: int) -> int:
 	if number <= 0:
 		return 0
 
-	_items.erase(int(st["catch"]))   # shortcut: the whole item's age (whole_age) is not kept on the town's goods piles
+	var catch_id: int = int(st["catch"])
+	_items.erase(catch_id)   # shortcut: the whole item's age (whole_age) is not kept on the town's goods piles
 	st.erase("catch")
 	_dirty = true
+	_save_now(catch_id)   # the catch and the snare in the same save as the town's goods
+	_save_now(id)
 	return number
 
 
@@ -9277,6 +9410,7 @@ func crew_pit_check(id: int, at: Vector3) -> Dictionary:
 
 		var species: String = str(body["struct"].get("species", ""))
 		_items.erase(bid)
+		_save_now(bid)   # in the same save as the town's goods
 		_road_near.append(at)   # the players near it see it go
 		_dirty = true
 		return {"cover": cover, "species": species}
@@ -9419,6 +9553,71 @@ func crew_fire_tend(id: int, wood: String, count: int, town_id: String) -> int:
 	return put
 
 
+# --- A town household's Fireplace (winter savings W2, town_home_wood.gd): found, read and fed with its fuel as a player does (E) ---
+
+# The id of the nearest placed light (structures.json use "light") within r of at whose fuel is `fuel` (-1: none).
+func crew_light_near(at: Vector3, r: float, fuel: String) -> int:
+	var best: int = -1
+	var best_d: float = r
+
+	for id in _ids_near(at, r):
+		if not _items.has(id) or not _items[id].has("struct") or _items[id]["struct"].has("site"):
+			continue   # a blueprint site is no light yet
+
+		var it: Dictionary = _items[id]
+		var def: Dictionary = _structures.get(str(it["struct"].get("kind", "")), {})
+		var d: float = Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length()
+
+		if str(def.get("use", "")) == "light" and str(def.get("fuel", "")) == fuel and d <= best_d:
+			best_d = d
+			best = int(id)
+
+	return best
+
+
+# Seconds of light the fixture has left (0 when out; -1: no such light).
+func crew_light_left(id: int) -> float:
+	if not _items.has(id) or not _items[id].has("struct"):
+		return -1.0
+
+	return float(_items[id]["struct"].get("fuel_left", 0.0)) if bool(_items[id]["struct"].get("lit", false)) else 0.0
+
+
+# One of the light's fuel into it and lit, as a player's E (_light_fixture: refused while more than one fuel's burn is left): 1 when it
+# went in, 0 when refused, -1 no such light.
+func crew_light_fuel(id: int, town_id: String) -> int:
+	if not _items.has(id) or not _items[id].has("struct"):
+		return -1
+
+	var def: Dictionary = _structures.get(str(_items[id]["struct"].get("kind", "")), {})
+	var number: int = table.number_of(str(def.get("fuel", "")))
+
+	if number <= 0:
+		return -1
+
+	if _crew_inv == null:
+		_crew_inv = InventoryScript.new(table)
+		_crew_inv.hotbar_slots = 10
+		_crew_inv.add(table.number_of("iron_hammer"), 1)
+
+	_crew_inv.add(number, 1)
+	var before: int = _crew_inv.count_of(number)
+	var notice: Callable = send_notice
+	send_notice = _crew_hear
+	_peer_pos[CREW_PEER] = _items[id]["pos"]
+	_peer_key[CREW_PEER] = town_id
+	_light_fixture(CREW_PEER, _crew_inv, _items[id], def)
+	var put: int = before - _crew_inv.count_of(number)
+
+	if _crew_inv.count_of(number) > 0:
+		_crew_inv.remove(number, _crew_inv.count_of(number))   # refused: it goes back to the household's woodpile (the caller's count)
+
+	_peer_pos.erase(CREW_PEER)
+	_peer_key.erase(CREW_PEER)
+	send_notice = notice
+	return put
+
+
 # --- The town's warehouse crates (server_town.gd warehouse part 2): a built store's contents, read and changed by the town's keeper ---
 
 func _crew_box(id: int):
@@ -9518,7 +9717,7 @@ func crew_sow_count(seed_id: String) -> int:
 	return FarmRules.sow_count(_crop_table()[crop_id], seed_id) if crop_id != "" else 0
 
 
-const TOWN_FIELD_SAY := "That field belongs to the town. The Store Master sells the town's goods."
+const TOWN_FIELD_SAY := "That field belongs to the town. The Store Master sells what the town can spare."
 
 
 # A bed a town tilled, or a beehive it built (its owner a town id, "town_<n>": crew_till_block, crew_place_site). Players may not harvest, sow
@@ -9664,6 +9863,53 @@ func crew_store_take_one(id: int, item_id: String) -> Array:
 	save_soon([id])
 	_push_box(id, box)
 	return [item_id, (taken[0][1] as Dictionary).duplicate(true), int(taken[0][2])]
+
+
+# Takes every stack of item_id in the built store whose freshness is at or below `fresh` (its real age: the store's place and the season aged
+# it; winter savings W4, the reserve's rotation). -> the units taken. A food that never spoils has freshness 1.0, so it never comes out.
+func crew_store_take_old(id: int, item_id: String, fresh: float) -> int:
+	var box = _crew_box(id)
+	var number: int = table.number_of(item_id)
+
+	if box == null or number <= 0:
+		return 0
+
+	var n: int = 0
+
+	for i in box.slot_count:
+		if box.numbers[i] == number and table.freshness(number, box.wear[i]) <= fresh:
+			n += box.counts[i]
+			box.clear_slot(i)
+
+	if n > 0:
+		_dirty = true
+		save_soon([id])
+		_push_box(id, box)
+
+	return n
+
+
+# Puts up to count of item_id on a Drying rack's store as a crew does (town butcher's jerky): the player's rules (what dries, whole batches within
+# its max_kg, the drying clock; drying rack plan, 31 Dec 2026). -> how many went on.
+func crew_dry_put(id: int, item_id: String, count: int) -> int:
+	var box = _crew_box(id)
+	var number: int = table.number_of(item_id)
+
+	if box == null or count <= 0 or number <= 0 or not _items.has(id) or not bool(_structures.get(str((_items[id] as Dictionary).get("struct", {}).get("kind", "")), {}).get("drying", false)):
+		return 0
+
+	if DryingRack.refusal(table, number, 1) != "" or DryingRack.row_of(table, number).has("keeps"):
+		return 0   # a hide wants a Scraper in hand: not a crew put
+
+	var n: int = DryingRack.room(box, table, _carry_cfg, number, count)
+	var put: int = n - int(box.add(number, n, 0, DryingRack.start_inst(table, number, {}))) if n > 0 else 0
+
+	if put > 0:
+		_dirty = true
+		save_soon([id])
+		_push_box(id, box)
+
+	return put
 
 
 # Puts an item taken by crew_store_take_one back into the built store, as it was. -> true when it went in.
@@ -11110,7 +11356,11 @@ func _cave_ground(at: Vector3, surface: float) -> float:
 func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps: int = 0, blueprint: Dictionary = {}) -> void:
 	var number: int = 0
 	var kit_id: String = ""
-	var from_plan: bool = lift_steps >= PlacementRules.PLAN_PLACE_FLAG and not blueprint.is_empty()   # a piece of a saved building plan (R-BUILD-SAVED-PLANS): a site from up to PLAN_REACH_M
+	if lift_steps >= PlacementRules.PLAN_FIRST_FLAG:   # the first piece of a plan: a new plan batch
+		lift_steps -= PlacementRules.PLAN_FIRST_FLAG
+		_plan_batch.erase(peer)
+
+	var from_plan: bool = lift_steps >= PlacementRules.PLAN_PLACE_FLAG and not blueprint.is_empty()   # a piece of a saved building plan (R-BUILD-SAVED-PLANS): a site from up to PLAN_PIECE_REACH_M
 
 	if lift_steps >= PlacementRules.PLAN_PLACE_FLAG:
 		lift_steps -= PlacementRules.PLAN_PLACE_FLAG
@@ -11183,7 +11433,7 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 
 		return
 
-	if _peer_pos[peer].distance_to(Interact.place_reach_point(_structure_of_kit(kit_id), at, _peer_pos[peer])) > (PlacementRules.PLAN_REACH_M if from_plan else Interact.place_reach_m(_structure_of_kit(kit_id), PLACE_REACH_M)):   # a trap on a rope: from straight over it (R-FISH-TRAP-ROPE)
+	if _peer_pos[peer].distance_to(Interact.place_reach_point(_structure_of_kit(kit_id), at, _peer_pos[peer])) > PlacementRules.place_reach_of(not blueprint.is_empty(), from_plan, Interact.place_reach_m(_structure_of_kit(kit_id), PLACE_REACH_M)):   # a trap on a rope: from straight over it (R-FISH-TRAP-ROPE)
 		_say(peer, "Too far to place that.")   # every refusal below says why, so the ghost doing nothing is never a mystery (Dave 31 Oct 2026)
 		return
 
@@ -11381,6 +11631,7 @@ func _lay_fire(peer: int, number: int, spot: Vector3) -> void:
 	_fire_apply_store(laid_fire, _fire_store(laid_fire))
 	_next_id += 1
 	_dirty = true
+	_save_now(_next_id - 1)   # a finished campfire site is erased for this fire: both in the same save, or a hard stop loses the campfire
 	_goal_event(peer, "placed", "campfire")   # the fire hint and goals count a laid fire
 
 
@@ -11438,7 +11689,7 @@ func _wheel_ask(peer: int, yaw_deg: int, kit_number: int, at: Vector3) -> void:
 
 	if near_why != "" or (not def.has("needs_running_water") and water_piece(def, at, float(posmod(yaw_deg, 360))).is_empty() and not def.is_empty()):
 		# Any other structure's ghost (R-BUILD-CLAN-OWN): placing's own refusal near another player's building, percent -1 as a water piece's.
-		if send_wheel_share.is_valid() and at.is_finite() and _peer_pos.has(peer) and _peer_pos[peer].distance_to(at) <= PLACE_REACH_M:
+		if send_wheel_share.is_valid() and at.is_finite() and _peer_pos.has(peer) and _peer_pos[peer].distance_to(at) <= (PlacementRules.BLUEPRINT_REACH_M if near_why != "" else PLACE_REACH_M):   # a refusal reaches a blueprint ghost (40 m); a plain -1 only within hand reach, as before
 			send_wheel_share.call(peer, at, yaw_deg, -1, near_why)
 
 		return
@@ -11446,8 +11697,8 @@ func _wheel_ask(peer: int, yaw_deg: int, kit_number: int, at: Vector3) -> void:
 	# A water piece's ghost (a barrel, a tank, a well...) asks the same way: the answer is placing's own refusal (_water_refusal: a loop, too many
 	# sources, no ground water), percent -1, so a green ghost always places (hands-on screens, 23 Nov 2026: these showed green and were refused).
 	if not def.has("needs_running_water") and send_wheel_share.is_valid() and not water_piece(def, at, float(posmod(yaw_deg, 360))).is_empty():
-		if not at.is_finite() or not _peer_pos.has(peer) or _peer_pos[peer].distance_to(at) > PLACE_REACH_M:
-			return   # only where it could be placed (placing refuses farther first): no far reads of the ground water for a moving ghost
+		if not at.is_finite() or not _peer_pos.has(peer) or _peer_pos[peer].distance_to(at) > PlacementRules.BLUEPRINT_REACH_M:
+			return   # only where it could be placed (placing refuses farther first; a blueprint BLUEPRINT_REACH_M): no far reads of the ground water
 
 		var judged: Array = _water_ghost_spot(def, at, yaw_deg)
 		send_wheel_share.call(peer, at, yaw_deg, -1, _water_refusal(def, judged[0], int(judged[1])))
@@ -11726,7 +11977,7 @@ func _tick_index() -> Dictionary:
 		if _expire_wide and not _tick_index_kept.is_empty() and int(_tick_index_kept["upto"]) <= _next_id:
 			_tick_sort_new()   # the ids made since are given back their buckets' owed time first (wide turns), as on any tick
 
-		_tick_index_kept = {"fires": [], "lit": [], "pots": [], "warm": [], "ageing": _ageing_buckets(), "upto": _next_id, "ticks": 0}
+		_tick_index_kept = {"fires": [], "lit": [], "pots": [], "warm": [], "wood": [], "spoil": [], "ageing": _ageing_buckets(), "upto": _next_id, "ticks": 0}
 
 		for id in _items:
 			_sort_into(_tick_index_kept, id)
@@ -11782,6 +12033,19 @@ func _sort_into(index: Dictionary, id) -> void:
 
 	if not it.has("scatter") and (it.has("fire") or float(it["left"]) <= 1.0e8):
 		index["ageing"][int(id) % EXPIRE_BUCKETS][id] = true
+
+	# wood and spoil (scan thread, 29 Dec 2026, NEXT_COSTS.md ranks 5 and 7): the wet-wood and ground-spoil passes walked every record each 15 s.
+	# By the item number, which changes in place only on a structure (skipped by both) or to rotten food (no shelf life: it ages no more, so the next full sort drops it); an "inst" is set in
+	# place only by the spoil pass itself. A scatter heap taken in part loses "scatter" in place (_scatter_part_taken); heaps of
+	# count above 1 are only stones and leaves, never wood, so the wood list misses nothing. So the lists hold every item either pass would act on.
+	if not it.has("fire") and not it.has("struct") and not it.has("tree") and not it.has("boulder"):
+		var number: int = int(it["number"])
+
+		if not it.has("scatter") and table.wood_class(number) != "":
+			index["wood"].append(id)   # loose wood (_wood_slice); fires are on "fires"
+
+		if it.has("inst") or table.shelf_units(number) > 0:
+			index["spoil"].append(id)   # food, or a bag that may hold food (_spoil_ground_slice)
 
 
 func _ageing_buckets() -> Array:
@@ -12260,6 +12524,16 @@ func _wet_fire_wood(fire: Dictionary) -> void:
 var _wood_job: Dictionary = {}
 
 
+# The wet-wood pass's cover of each loose wood piece in the rain: id -> [pass, covered, pos]. A town's log piles in rain made one cover call
+# a log a pass (Lane A probe 81eda308: 22-34k calls, up to 1.2 s per 60 s). A piece keeps its answer for wet_wood.cover_keep_passes passes
+# (default 4: 60 real s at tick_s 15) while it does not move, so a roof built over a pile keeps its logs dry from at most that late.
+# Each pass keeps only the pieces it looked at (_wood_cover_was: the pass before).
+const WOOD_COVER_KEEP_PASSES := 4
+var _wood_cover: Dictionary = {}
+var _wood_cover_was: Dictionary = {}
+var _wood_pass: int = 0
+
+
 func _wood_tick(spent: float) -> void:
 	var cfg: Dictionary = table.wet_wood()
 
@@ -12299,10 +12573,23 @@ func _wood_tick(spent: float) -> void:
 	for row in _heat_rows():   # lit campfires and lit Fireplaces and braziers dry the wood round them alike
 		heat.append([row[0], float((row[1] as Dictionary).get("heat_radius_m", 4.0))])
 
-	_wood_job = {"units": units, "fire_x": maxi(int(round(float(cfg.get("fire_dry_x", 6.0)))), 1),
+	_wood_pass += 1
+	_wood_cover_was = _wood_cover
+	_wood_cover = {}
+	_wood_job = {"units": units, "fire_x": maxi(int(round(float(cfg.get("fire_dry_x", 6.0)))), 1), "cover_keep": maxi(int(cfg.get("cover_keep_passes", WOOD_COVER_KEEP_PASSES)), 1),
 		"rain_from": float(cfg.get("rain_from", 0.2)),   # rain where each piece lies (_rain_here): snow up a mountain wets no wood
-		"heat": heat, "rain": {}, "fire_box": {}, "ids": _items.keys(), "at": 0}
+		"heat": heat, "rain": {}, "fire_box": {}, "ids": _wood_ids(), "at": 0}
 	_wood_slice(float(cfg.get("budget_ms", 2.0)))
+
+
+# The ids the wet-wood pass looks at: every fire and every loose piece of wood (tick lists), or every id outside the tick (tests, the old walk).
+func _wood_ids() -> Array:
+	if _tick_ids.is_empty():
+		return _items.keys()
+
+	var ids: Array = _tick_list("fires")
+	ids.append_array(_tick_list("wood"))
+	return ids
 
 
 func _wood_slice(budget_ms: float) -> void:
@@ -12355,7 +12642,7 @@ func _wood_slice(budget_ms: float) -> void:
 		if not wet_here and wear <= 0:   # dry and no rain: nothing changes, so no cover call
 			continue
 
-		if wet_here and not (cover_at.is_valid() and float(cover_at.call(pos)) > 0.5):
+		if wet_here and not _wood_covered(id, pos, int(job["cover_keep"])):
 			if wear < full:
 				it["wear"] = full
 				_dirty = true
@@ -12375,6 +12662,19 @@ func _wood_slice(budget_ms: float) -> void:
 			_dirty = true
 
 	_wood_job = {}
+
+
+# Whether a loose wood piece in the rain is under cover (cover_at over 0.5), asked again after keep passes or when it moved (_wood_cover).
+func _wood_covered(id: int, pos: Vector3, keep: int) -> bool:
+	var kept: Variant = _wood_cover.get(id, _wood_cover_was.get(id))
+
+	if kept != null and _wood_pass - int(kept[0]) < keep and kept[2] == pos:
+		_wood_cover[id] = kept
+		return bool(kept[1])
+
+	var covered: bool = cover_at.is_valid() and float(cover_at.call(pos)) > 0.5
+	_wood_cover[id] = [_wood_pass, covered, pos]
+	return covered
 
 
 func _wood_tick_fire(id: int, it: Dictionary, units: int, fire_x: int, raining: bool) -> void:
@@ -12853,6 +13153,7 @@ func _pick_up_fire(peer: int, inv, id: int) -> void:
 	_chests.erase(int(fire.get("uid", 0)))
 	_items.erase(id)
 	_dirty = true
+	_save_now(id)   # in the same save as the pack or store that gained the goods (a hard stop must not give them twice)
 
 
 # The sticks a freshly laid fire holds in its store (_place): its kit's first fuel, start_burn_game_s of burning.
@@ -12936,11 +13237,11 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 	if it.is_empty() or it.has("tree") or it.has("boulder") or not _peer_pos.has(peer):
 		return
 
-	if _town_owned(it) and str(it["by"]) != key_of(peer):
-		_say(peer, TOWN_STORE_SAY)   # Dave 22 Dec 2026: players may not take from town stores
+	if _town_locked(it) and str(it["by"]) != key_of(peer):
+		_say(peer, _town_pile_say(it))   # Dave 22 Dec 2026: players may not take from town stores (only in its store area: root-cause plan R5)
 		return
 
-	if _keeper(it) != "" and _keeper(it) != key_of(peer):
+	if _take_keeper(it) != "" and _take_keeper(it) != key_of(peer):
 		_say(peer, HIRE_PILE_SAY)   # a hired worker's pile is the hirer's (G14, town_hire.gd)
 		return
 
@@ -14328,8 +14629,12 @@ func _load_world_items() -> void:
 
 				if typeof(saved_site) == TYPE_DICTIONARY:
 					entry["struct"]["site"] = {"bp": int((saved_site as Dictionary).get("bp", 0)), "have": (saved_site as Dictionary).get("have", {})}
-					if bool((saved_site as Dictionary).get("plan", false)):
-						entry["struct"]["site"]["plan"] = true
+					var plan_v: Variant = (saved_site as Dictionary).get("plan", false)
+
+					if typeof(plan_v) == TYPE_FLOAT or typeof(plan_v) == TYPE_INT:
+						entry["struct"]["site"]["plan"] = maxi(int(plan_v), 1)   # its plan batch (_plan_batch_of)
+					elif bool(plan_v):
+						entry["struct"]["site"]["plan"] = 1   # an older save: a plan piece of no known batch
 
 					if typeof((saved_site as Dictionary).get("kinds", null)) == TYPE_DICTIONARY:
 						entry["struct"]["site"]["kinds"] = saved_site["kinds"]   # which items went in (_note_kinds); a 9257 site has none
@@ -19933,6 +20238,21 @@ func _hit_shrub(peer: int, inv, flora_id: int, chunk: Vector2i, held_slot: int) 
 
 	if pick:
 		give(peer, table.number_of(dug_id), 1)
+		var home_key: String = "%d,%d" % [int(floor(spot.x / FLORA_CHUNK_M)), int(floor(spot.z / FLORA_CHUNK_M))]
+
+		if int((_stripped.get(home_key, {}) as Dictionary).get(flora_id, -1)) == _stamp_at(_chunk_middle(home_key)):
+			var who: String = str(_peer_key.get(peer, ""))
+
+			if not _dug_bare.has(who):
+				_dug_bare[who] = {}
+
+			var bare_digs: Dictionary = _dug_bare[who]
+
+			if not bare_digs.has(dug_id):
+				bare_digs[dug_id] = []
+
+			(bare_digs[dug_id] as Array).append([home_key, _stamp_at(_chunk_middle(home_key))])   # picked bare this season: planted again in it, it stays bare (TODO W3)
+
 		return
 
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -20033,6 +20353,7 @@ func _plant_sapling(peer: int, item_id: String, spot: Vector3) -> void:
 		if sapling["chunk"] == [home.x, home.y]:
 			used[sapling["slot"]] = true
 
+	used.merge(_freed_slots.get("%d,%d" % [home.x, home.y], {}))
 	var new_slot: int = 0
 
 	# Past the old 64, a slot's number can match a dense stand tree of the same species in the chunk's last rows (flora_placer STAND_BASE cells):
@@ -20040,6 +20361,12 @@ func _plant_sapling(peer: int, item_id: String, spot: Vector3) -> void:
 	while used.has(new_slot) or (new_slot >= SAPLINGS_PER_CHUNK and _slot_taken_by_placer(home, (int(entry["id"]) << 16) | (0xFFFF - new_slot))):
 		new_slot += 1
 
+	# After a restart a freed slot can give the new plant an old plant's id: it starts fresh, not picked, bare or emptied of fruit (review of
+	# Dave's play-test fix 30 Dec 2026: E took a replanted bush whose id was picked before, and gave nothing).
+	var new_id: int = (int(entry["id"]) << 16) | (0xFFFF - new_slot)
+	_picked.erase("%d,%d,%d" % [home.x, home.y, new_id])
+	(_stripped.get("%d,%d" % [home.x, home.y], {}) as Dictionary).erase(new_id)
+	(_fruit.get("%d,%d" % [home.x, home.y], {}) as Dictionary).erase(new_id)
 	var now_s: float = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
 	_saplings.append({"slot": new_slot, "chunk": [home.x, home.y], "species": int(entry["id"]), "pos": spot, "planted_at": now_s if tree_species != "" else now_s - SAPLING_GROWN_S})   # a dug bush goes in full size; a seed starts as a sapling and grows like wild regrowth
 	_dirty = true
@@ -20051,6 +20378,26 @@ func _plant_sapling(peer: int, item_id: String, spot: Vector3) -> void:
 
 	if flora_changed.is_valid():
 		flora_changed.call(home)
+
+	# Transplant shock (TODO W3, coordinator's pick 30 Dec 2026): a bush picked bare this season, dug up and planted again, stays bare until the
+	# season changes, so it never gives a second crop in a season. A bush dug up unpicked bears as before (R-CORE-NO-GATEKEEPING).
+	var home_key: String = "%d,%d" % [home.x, home.y]
+	var digs: Array = (_dug_bare.get(str(_peer_key.get(peer, "")), {}) as Dictionary).get(item_id, [])
+	var fresh: Array = digs.filter(func(dig: Array) -> bool: return _stamp_at(_chunk_middle(str(dig[0]))) == int(dig[1]))   # a dig from a past season no longer counts (stamps by the dug bush's own place)
+	digs.clear()
+	digs.append_array(fresh)
+
+	if tree_species == "" and not digs.is_empty():
+		digs.pop_back()
+
+		if not _stripped.has(home_key):
+			_stripped[home_key] = {}
+
+		_stripped[home_key][new_id] = _stamp_at(_chunk_middle(home_key))
+		_say(peer, "That bush was picked this season: no crop from it until the next.")
+
+		if strip_plant.is_valid():
+			strip_plant.call(home, new_id)   # the players near it see it bare
 
 
 # The tree species whose seed `item_id` is (drops.json trunk.felled_seeds by_species: each tree's own "<Tree> seed" item), "" for none. The
@@ -20070,6 +20417,12 @@ func remove_dynamic(home: Vector2i, id: int) -> bool:
 	for sapling in _saplings:
 		if sapling["chunk"] == [home.x, home.y] and ((int(sapling["species"]) << 16) | (0xFFFF - int(sapling["slot"]))) == id:
 			_saplings.erase(sapling)
+			var freed_key: String = "%d,%d" % [home.x, home.y]
+
+			if not _freed_slots.has(freed_key):
+				_freed_slots[freed_key] = {}
+
+			(_freed_slots[freed_key] as Dictionary)[sapling["slot"]] = true
 			_dirty = true
 
 			if flora_changed.is_valid():
@@ -20690,25 +21043,37 @@ func _cook(peer: int, inv, id: int) -> void:
 	if float(now - int(_last_cook.get(peer, -100000))) < float(_cooking.get("pace_ms", 1200)) / skill_effect_mult(peer, "cook"):   # Cooking roasts faster
 		return
 
+	var short: String = ""   # food plan N2: a raw food with too few for one roast (3 of the 8 radishes it takes)
+
 	for slot in range(inv.slot_count):
 		if inv.numbers[slot] != 0 and _cookable(table.id_of(inv.numbers[slot])):
+			var need: int = _cooks_need(table.id_of(inv.numbers[slot]))
+
+			if need > 1 and inv.count_of(inv.numbers[slot]) < need:   # too few to roast one (a radish alone): try the next slot
+				short = "One roast takes %d %s." % [need, str(table.entry(table.id_of(inv.numbers[slot])).get("name", ""))]
+				continue
+
 			_last_cook[peer] = now
 			var raw: Dictionary = inv.take_from_slot(slot, 1)
+
+			if need > 1:
+				inv.remove(int(raw["number"]), need - 1)
+
 			var cooked: int = table.number_of(str(_cooking.get("cooks_into", {}).get(table.id_of(int(raw["number"])), _cooking.get("gives", "roast_forage"))))
 			var age: int = _cooked_age(raw, cooked)
 			var was_src: String = _gain_source
 			_gain_source = SRC_CRAFT   # a roast is made, not gathered (goal got: counter)
-			_take_in(peer, inv, cooked, _fish_portions(raw), age)
+			_take_in(peer, inv, cooked, 1 if need > 1 else _fish_portions(raw), age)
 			_gain_source = was_src
 			practice(peer, "cook")   # Cooking (R-SKILLS, Dave 5 Dec 2026)
-			_goal_event(peer, "cooked_on_fire", table.id_of(cooked))   # ADD-03: a roast made on the campfire (cooking.json cooks_into: meat, fish, food roots, potatoes, nuts; R-FOOD-FIRE-OR-POT); what = the roast, so the fishing goal (docs/TODO.md F4) counts a Roast fish
+			_goal_event(peer, "cooked_on_fire", _goal_roast(table.id_of(cooked)))   # ADD-03: a roast made on the campfire (cooking.json cooks_into: meat, fish, food roots, potatoes, nuts; R-FOOD-FIRE-OR-POT); what = the roast, so the fishing goal (docs/TODO.md F4) counts a Roast fish
 
 			return
 
 	# Nothing in the pack the fire can cook: say what it does cook, at most every 5 s while E is held (Sal: the refusal for plants was silent).
 	if now - int(_last_cook.get(peer, -100000)) > 5000:
 		_last_cook[peer] = now
-		_say(peer, "The campfire roasts meat, fish, roots, potatoes and nuts. Other plants go in a pot or on the griddle.")
+		_say(peer, short if short != "" else "The campfire roasts meat, fish, roots, potatoes and nuts. Other plants go in a pot or on the griddle.")
 
 
 # Cooking (R-FOOD-COOKED-FRESH, Dave 1 Dec 2026: "as long as you cook the fish before it become rotten it should start its cooked food
@@ -21518,7 +21883,7 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 		entry["struct"]["site"] = {"bp": int(site_row["number"]), "have": {}}
 
 		if _placing_plan:
-			entry["struct"]["site"]["plan"] = true   # its station check waits for the hammer hit (_site_station_missing)
+			entry["struct"]["site"]["plan"] = _plan_batch_of(peer, _next_id)   # its station check waits for the hammer hit (_site_station_missing); "Remove blueprints" takes its batch only
 
 		_say(peer, "Blueprint down. Hit it with a hammer to add the materials.")
 
@@ -21947,6 +22312,7 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 		return
 
 	it["struct"]["born"] = _now_game_s()
+	_save_now(id)   # the repaired piece in the same save as the piles and pack its materials came from
 
 	if it["struct"].has("raft"):
 		it["struct"]["raft"].erase("dmg")   # the hammer mends the hits too
@@ -22005,6 +22371,7 @@ func _upgrade_coop(peer: int, inv, id: int, hammer: int) -> void:
 	_free_trapped(it["pos"])   # anyone now inside the bigger coop steps out (the doors' rule)
 	coops.settle(id)   # birds that waited in the store and now have room count as already there: no one's taming starts again
 	_dirty = true
+	_save_now(id)   # the bigger coop in the same save as the piles and pack its materials came from
 	_say(peer, "Your coop is now the %s. It holds %d birds." % [next_name, int(coops.pen(next)["room"])])
 	_goal_event(peer, "placed", next)   # counts as building that tier
 
@@ -22040,12 +22407,8 @@ func _ground_take(number: int, want: int, at: Vector3, radius: float) -> int:
 
 		var g: Dictionary = _items[gid]
 		var took: int = mini(int(g["count"]), want - taken)
-
-		if took >= int(g["count"]):
-			_items.erase(gid)
-		else:
-			g["count"] = int(g["count"]) - took
-
+		_take_from(gid, took)   # as a pickup: a natural scatter pile is marked taken, so its cell never lays it full again (review 30 Dec 2026: the goods came twice)
+		_save_now(gid)   # a world-item take: the next save writes this area with the pack or site that gained the goods (a hard stop must not give them twice)
 		taken += took
 
 	return taken
@@ -22383,6 +22746,8 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 					if g.has("scatter"):
 						_scatter_part_taken(g, int(src[1]))
 
+				_save_now(int(src[1]))   # a world-item take: the next save writes this area with the pack or site that gained the goods (a hard stop must not give them twice)
+
 		if put > 0:
 			have[str(need[0])] = int(have.get(str(need[0]), 0)) + put
 			_note_kinds(site, str(need[0]), taken)
@@ -22409,6 +22774,7 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 		return
 
 	_dirty = true
+	_save_now(id)   # the site record holds the goods pulled in now: in the same save as the piles and packs they came from
 
 	if done and _would_shut_in(str(it["struct"].get("owner", "")), _structures.get(str(it["struct"]["kind"]), {}), it["pos"], float(it["struct"]["yaw"])) >= 0:
 		_say(peer, "Pulled %s. Someone is in the way: finished, this would shut them in. It stays a blueprint until they move." % ", ".join(pulled))   # R-BUILD-NO-WALL-IN
@@ -22608,7 +22974,7 @@ func _take_down_site(peer: int, _inv, id: int, for_builder: bool = false) -> voi
 
 # A saved plan's pipe run or tap set down as a blueprint site (Dave 19 Dec 2026: "Pipes are blueprints also or they should be so you should be able
 # to put them in the plans"). The plan holds a laid run's pose (middle, yaw, pitch, length) or a tap's spot; it goes down as a blue site, taking
-# nothing, from up to PLAN_REACH_M, and the hammer fills it like any blueprint: a run with as many pipes as its length takes (_pipe_site_cost), a
+# nothing, from up to PLAN_PIECE_REACH_M, and the hammer fills it like any blueprint: a run with as many pipes as its length takes (_pipe_site_cost), a
 # tap with one tap. Built (_finish_site), it joins the water pieces as a laid one does. The hand still lays pipes as before (pipe_lay).
 func _plan_pipe(peer: int, inv, bp: int, code: int, yaw_cd: int, at: Vector3) -> void:
 	var row: Dictionary = _blueprints.get(bp, {})
@@ -22618,7 +22984,7 @@ func _plan_pipe(peer: int, inv, bp: int, code: int, yaw_cd: int, at: Vector3) ->
 	if inv == null or not _peer_pos.has(peer) or not at.is_finite() or str(def.get("hand_laid", "")) == "" or not _can_blueprint(peer, inv, row):
 		return
 
-	if (_peer_pos[peer] as Vector3).distance_to(at) > PlacementRules.PLAN_REACH_M:
+	if (_peer_pos[peer] as Vector3).distance_to(at) > PlacementRules.PLAN_PIECE_REACH_M:   # as a plan's other pieces (place_reach_of)
 		_say(peer, "Too far to place that.")
 		return
 
@@ -22636,6 +23002,7 @@ func _plan_pipe(peer: int, inv, bp: int, code: int, yaw_cd: int, at: Vector3) ->
 		struct["paid"] = 0
 
 	var id: int = _next_id
+	struct["site"]["plan"] = _plan_batch_of(peer, id)   # a plan's pipe or tap is one of its pieces ("Remove blueprints" takes it with them)
 	_next_id += 1
 	_items[id] = {"number": table.number_of(str(def.get("item", kind))), "count": 1, "pos": at, "left": 1.0e9, "struct": struct}
 
@@ -22660,8 +23027,31 @@ func _pipe_site_cost(it: Dictionary) -> Array:
 # aimed at, up to PLAN_REACH_M away, and every site joined to it (each within CLEAR_LINK_M of one already taken, as a saved plan links its pieces)
 # come down, each giving back what was put in. Only the player's own sites, or any in admin mode; built pieces never. A doorway site with a built
 # door in it stays (BUGLIST-002), as do sites of another player on your foundation (take those down one by one).
+# Dave 31 Dec 2026 ("I just had two sets of blueprints down and when I tried to delete one it deleted both including the house beside it that
+# was half built"): a site joins only sites of the same plan batch (site "plan", _plan_batch_of); hand-placed sites join only hand-placed ones.
 const CLEAR_LINK_M := 6.0
 const CLEAR_MAX := 400
+
+
+# Which plan batch put a site down (_plan_batch_of): 0 hand-placed, 1 a plan piece from an older save, else the batch's first site id.
+static func _plan_batch_id(row: Dictionary) -> int:
+	var plan_v: Variant = (row["struct"]["site"] as Dictionary).get("plan", 0)
+	return int(plan_v) if typeof(plan_v) == TYPE_INT or typeof(plan_v) == TYPE_FLOAT else (1 if bool(plan_v) else 0)
+
+
+# The batch of a plan piece this peer puts down now: the batch of their last plan piece, or a new one (`id`, the new site's) after a pause of
+# PLAN_BATCH_GAP_MSEC, so two plans set down one after the other stay apart.
+func _plan_batch_of(peer: int, id: int) -> int:
+	var now: int = Time.get_ticks_msec()
+	var last: Array = _plan_batch.get(peer, [])
+
+	if last.is_empty() or now - int(last[1]) > PLAN_BATCH_GAP_MSEC:
+		last = [id, now]
+	else:
+		last[1] = now
+
+	_plan_batch[peer] = last
+	return int(last[0])
 
 
 func _clear_sites(peer: int, inv, id: int) -> void:
@@ -22683,10 +23073,11 @@ func _clear_sites(peer: int, inv, id: int) -> void:
 		_say(peer, "Only the one who built it can take it down.")
 		return
 
-	var near: Array = []   # one walk of the world: the player's sites within reach of the aimed one, then the joins among those only
+	var near: Array = []   # one walk of the world: the player's sites of the same plan batch within reach of the aimed one, then the joins among those only
+	var batch: int = _plan_batch_id(it)
 
 	for other in _items:
-		if other != id and own.call(_items[other]) and (_items[other]["pos"] as Vector3).distance_to(it["pos"]) < 2.0 * PlacementRules.PLAN_REACH_M:
+		if other != id and own.call(_items[other]) and _plan_batch_id(_items[other]) == batch and (_items[other]["pos"] as Vector3).distance_to(it["pos"]) < 2.0 * PlacementRules.PLAN_REACH_M:
 			near.append(other)
 
 	var group: Array = [id]
@@ -23369,6 +23760,7 @@ func _use_struct(peer: int, inv, id: int, choice: int = 0, held_slot: int = -1) 
 		_gain_source = was_src
 		_items.erase(id)
 		_dirty = true
+		_save_now(id)   # in the same save as the pack or store that gained the goods (a hard stop must not give them twice)
 		return
 
 	if str(def.get("use", "")) == "kiln":   # E lights the Kiln while it holds wood and puts it out (master s2.6)
@@ -23433,8 +23825,8 @@ func _chop_loose_log(peer: int, inv, id: int, tool: Array) -> void:   # `tool`: 
 	if it.is_empty() or it.has("struct") or it.has("tree") or it.has("fire") or it.has("scatter") or not _peer_pos.has(peer):
 		return
 
-	if _keeper(it) != "" and _keeper(it) != key_of(peer):
-		_say(peer, TOWN_STORE_SAY if _town_owned(it) else HIRE_PILE_SAY)
+	if _take_keeper(it) != "" and _take_keeper(it) != key_of(peer):
+		_say(peer, _town_pile_say(it) if _town_owned(it) else HIRE_PILE_SAY)
 		return
 
 	var item_id: String = table.id_of(int(it["number"]))
@@ -24274,15 +24666,28 @@ func _tend_fire(id: int, _it: Dictionary, fire: Dictionary, delta: float) -> voi
 
 	for slot in range(box.usable):
 		if box.numbers[slot] != 0 and _cookable(table.id_of(box.numbers[slot])):
+			var need: int = _cooks_need(table.id_of(box.numbers[slot]))
+
+			if need > 1 and box.count_of(box.numbers[slot]) < need:   # too few to roast one: the next slot
+				continue
+
 			fire["cook_t"] = 0.0
 			var raw: Dictionary = box.take_from_slot(slot, 1)
+			var taken: Array = []
+
+			if need > 1:
+				box.remove(int(raw["number"]), need - 1, taken)
+
 			var cooked: int = table.number_of(str(_cooking.get("cooks_into", {}).get(table.id_of(int(raw["number"])), _cooking.get("gives", "roast_forage"))))
-			var portions: int = _fish_portions(raw)
+			var portions: int = 1 if need > 1 else _fish_portions(raw)
 			var left: int = box.add(cooked, portions, _cooked_age(raw, cooked))
 
-			if left > 0:   # no room for every portion: what went in comes out again and the raw piece stays
+			if left > 0:   # no room for every portion: what went in comes out again and the raw pieces stay
 				box.remove(cooked, portions - left)
 				box.add(int(raw["number"]), 1, int(raw.get("wear", 0)), raw.get("inst", {}))
+
+				for back in taken:
+					box.add(int(back[0]), int(back[3]), int(back[2]), back[1])
 
 			_dirty = true
 			_push_box(id, box)
@@ -24335,7 +24740,7 @@ func _chest_of(peer: int, id: int):
 		return _fire_box(peer, it)
 
 	if it.has("struct") and _town_field(it) and ((_structures.get(str(it["struct"].get("kind", "")), {}) as Dictionary).has("beehive") or str(it["struct"].get("kind", "")) == "root_cellar"):
-		_say(peer, "That store belongs to the town. The Store Master sells the town's goods.")   # Dave 22 Dec 2026: players may not take from town stores
+		_say(peer, "That store belongs to the town. The Store Master sells what the town can spare.")   # Dave 22 Dec 2026: players may not take from town stores
 		return null
 
 	if not it.has("struct") or not it["struct"].has("uid") or it["struct"].has("site"):
@@ -24437,6 +24842,7 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 
 		rec_struct["coins"] = 0
 		_dirty = true
+		_save_now(id)   # in the same save as the pack (a hard stop must not give the coins twice)
 
 	if kind != Net.ACT_CHEST_PUT and _structures.get(str(rec_struct.get("kind", "")), {}).has("hoard"):
 		_hoard_opened(peer, id)   # an old mine chest: its copper to the first opener's purse
@@ -24497,7 +24903,7 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 				_goal_event(peer, "fish_kind_caught", trap_fish, true)
 
 			if roast != "":
-				_goal_event(peer, "cooked_on_fire", roast)   # ADD-03: a roast the fire's store cooked (F puts raw food in; _tend_fire), counted when its cook takes it out
+				_goal_event(peer, "cooked_on_fire", _goal_roast(roast))   # ADD-03: a roast the fire's store cooked (F puts raw food in; _tend_fire), counted when its cook takes it out
 
 	# Wood moved in or out of a fire's store counts at once (Dave 5 Nov 2026), not only when the window closes: the burn time, the tier and the laid state follow.
 	# A burning fire waits for the window to close (its burn debt must not take wood put in meanwhile, test_fire_store); a fire that is not burning has no debt.
@@ -24626,6 +25032,18 @@ func _box_put(peer: int, inv, id: int, chest, a: int, count: int, target: int = 
 			_say(peer, "The %s cannot carry more." % _carts.noun_for(id))
 			_reject(peer, 2)
 
+	if id >= 0 and amount > 0 and bool(_structures.get(kind, {}).get("drying", false)):   # the Drying rack: whole batches within its max_kg; each put gets its drying clock
+		var dry_no: String = DryingRack.refusal(table, number, inv.count_of(table.number_of(str(DryingRack.row_of(table, number).get("keeps", "")))) if DryingRack.row_of(table, number).has("keeps") else 1)
+		var dry_room: int = DryingRack.room(chest, table, _carry_cfg, number, amount, held_inst) if dry_no == "" else 0
+
+		if dry_room == 0:
+			_say(peer, dry_no if dry_no != "" else DryingRack.full_line(table, number, amount))
+			_reject(peer, 2)
+			return 0
+
+		amount = dry_room
+		held_inst = DryingRack.start_inst(table, number, held_inst)
+
 	var left: int = 0
 
 	if amount > 0:
@@ -24653,6 +25071,17 @@ func _box_put(peer: int, inv, id: int, chest, a: int, count: int, target: int = 
 			_goal_event_act(peer, "platter_served")   # ADD-21: once per act; a food board set out on a Serving platter (it stands on a table, _place), by its owner (_platter_mine)
 
 	return amount - left
+
+
+# The goal name of a roast: every fish steak size (roast_fish_small, roast_fish_large) counts as "roast_fish" (starter goal cook_fish).
+func _goal_roast(roast: String) -> String:
+	return "roast_fish" if roast.begins_with("roast_fish") else roast
+
+
+# How many of a raw food one campfire roast takes (cooking.json cooks_need; food plan N2): a roast holds what its raw food fed, so
+# 8 radishes make one Roast roots. Default 1.
+func _cooks_need(raw_id: String) -> int:
+	return maxi(int(_cooking.get("cooks_need", {}).get(raw_id, 1)), 1)
 
 
 # The roast in slot `a` of a fire's store (cooking.json cooks_into values: what the fire cooked), else "".
@@ -24686,6 +25115,11 @@ func _box_take(peer: int, inv, chest, a: int, count: int, weighed: bool = false)
 	var held_wear: int = chest.wear[a]
 	var held_inst: Dictionary = chest.inst_of(a)
 	var amount: int = mini(count, chest.counts[a])
+
+	if held_inst.has("dry"):   # taken off a Drying rack before it dried: plain raw food again (its clock is the rack's, not the item's)
+		held_inst = held_inst.duplicate()
+		held_inst.erase("dry")
+		held_inst.erase("rain")
 
 	if is_shoulder_item(number):   # a large log goes on the shoulder, never into the pack
 		if _shoulder_full(peer):
@@ -25951,6 +26385,7 @@ func take_loose(id: int) -> Array:
 	var it: Dictionary = _items[id]
 	var out: Array = [int(it["number"]), int(it["count"])]
 	_items.erase(id)
+	_save_now(id)   # in the same save as the pack or store that gained the goods (a hard stop must not give them twice)
 	_dirty = true
 	return out
 
@@ -26042,6 +26477,7 @@ func take_one(id: int) -> Array:
 	if int(it["count"]) <= 0:
 		_items.erase(id)
 
+	_save_now(id)   # in the same save as the pack or store that gained the goods (a hard stop must not give them twice)
 	_dirty = true
 	return [int(it["number"]), 1]
 
@@ -29496,12 +29932,14 @@ func _spoil_tick(spent: float, slice: bool = false) -> void:
 	_slow_mark("spoil-packs", 0)
 	var kind_of_uid: Dictionary = {}
 	var pos_of_uid: Dictionary = {}
+	var id_of_uid: Dictionary = {}   # a Drying rack's store is pushed to whoever has it open
 	var riding: Array = []   # crates on a cart, found in the same pass (no second pass when none ride)
 
 	for id in _items:
 		if _items[id].has("struct") and _items[id]["struct"].has("uid"):
 			kind_of_uid[int(_items[id]["struct"]["uid"])] = str(_items[id]["struct"]["kind"])
 			pos_of_uid[int(_items[id]["struct"]["uid"])] = _items[id]["pos"]
+			id_of_uid[int(_items[id]["struct"]["uid"])] = id
 
 			if _items[id]["struct"].has("on"):
 				riding.append(id)
@@ -29510,6 +29948,8 @@ func _spoil_tick(spent: float, slice: bool = false) -> void:
 		kind_of_uid[int(_items[id]["struct"]["uid"])] = _carts.place_kind(_items[id], kind_of_uid)   # a crate on a cart ages at the cart's place_mult (s3.13: in transit)
 
 	var place_units: Dictionary = {}
+	var dry_heat: Array = []   # [position, reach m] of every heat source, for the Drying racks (read once a tick, only when a rack stands)
+	var dry_heat_read: bool = false
 
 	for uid in _chests:
 		var kind: String = str(kind_of_uid.get(uid, "chest"))
@@ -29534,13 +29974,39 @@ func _spoil_tick(spent: float, slice: bool = false) -> void:
 		if units > 0 and _spoil_inventory(_chests[uid], units):
 			_dirty = true
 
+		if bool(_structures.get(str(kind_of_uid.get(uid, "")), {}).get("drying", false)) and pos_of_uid.has(uid):   # kind_of_uid: a rack in a cellar or cave still dries (kind reads cold@ there)   # the Drying rack dries on the same tick, with nobody near
+			var at: Vector3 = pos_of_uid[uid]
+			var wet: bool = DryingRack.rain_blocks(_rain_here(at), RAIN_PUTS_OUT, float(cover_at.call(at)) if cover_at.is_valid() else 0.0)   # a rack under a roof or a tree keeps drying (Dave 31 Dec 2026)
+			var damp: int = int(round(float(units) * (float(DryingRack.data().get("damp_mult", 2.0)) - 1.0))) if wet else 0
+
+			if not dry_heat_read:   # lit fires, Fireplaces and braziers by their heat reach; lit kilns, smelters and forges (Dave 31 Dec 2026: any heat source)
+				dry_heat_read = true
+				var scope_was: bool = _lit_scope
+				_lit_valid = false   # one walk of the world for both lists, as the goals tick does
+				_lit_scope = true
+
+				for row in _heat_rows():
+					dry_heat.append([row[0], float((row[1] as Dictionary).get("heat_radius_m", 4.0))])
+
+				for p in _work_heat_rows():
+					dry_heat.append([p, float(DryingRack.data().get("work_heat_m", 4.0))])
+
+				_lit_scope = scope_was
+				_lit_valid = false
+
+			if DryingRack.step(_chests[uid], table, float(steps) * every * GAME_RATE / 3600.0, str(season_for.call(at)), wet, damp, DryingRack.near_heat(at, dry_heat)):
+				_dirty = true
+
+				if id_of_uid.has(uid):
+					_push_box(int(id_of_uid[uid]), _chests[uid])
+
 	if _cold_of_uid.size() > _chests.size() + 64:
 		for uid in _cold_of_uid.keys():
 			if not _chests.has(uid):
 				_cold_of_uid.erase(uid)   # chests taken away
 
 	_slow_mark("spoil-chests", 0)
-	_spoil_ground_ids = _items.keys()
+	_spoil_ground_ids = _tick_list("spoil")   # every id outside the tick (tests, the old walk), as _items.keys() was
 	_spoil_ground_at = 0
 	_spoil_ground_units = units_at
 	_spoil_ground_slice(ceili(float(_spoil_ground_ids.size()) * spent / SPOIL_GROUND_S) if slice else -1)
@@ -36457,11 +36923,15 @@ func _slow_tick(spent: float, t0: int, traps: bool = true) -> void:
 	_bog_holes_tick()
 	_slow_mark("crops-water", t0)
 	_lights_tick(spent)
+	_slow_mark("lights", t0)   # one mark "lights-dev" covered these five parts; split (scan thread, 29 Dec 2026, NEXT_COSTS.md rank 6: 50 -> 350 ms a minute as the town grew)
 	_smelters.tick_all(spent)
+	_slow_mark("smelters", t0)
 	_dev_pending_tick(spent)
+	_slow_mark("dev-pending", t0)
 	_camp_fire_tick()
+	_slow_mark("camp-fire", t0)
 	_tribe_props_tick()
-	_slow_mark("lights-dev", t0)
+	_slow_mark("tribe-props", t0)
 	_comfort_tick(spent)
 	_slow_mark("comfort", t0)
 	_goals_tick(false)   # the goals themselves: _goals_spread, every frame
@@ -38489,6 +38959,7 @@ func _stock_take(inv, number: int, want: int, stock: Dictionary, taken_inst: Arr
 		else:
 			_items.erase(int(ground[i][0]))
 
+		_save_now(int(ground[i][0]))   # a world-item take: the next save writes this area with the pack or site that gained the goods (a hard stop must not give them twice)
 		took += share
 		_dirty = true
 
@@ -39313,25 +39784,71 @@ func _bulk_take_all(peer: int, inv, id: int, box) -> int:
 # Drop all (Dave 15 Dec 2026: "drops everything ... at once on the ground behind the player"; 17 Dec: on every container with an Autoload
 # button): every stack of the open container goes onto the ground at `at` (the client's spot behind the player; the player's own spot when it is
 # further than DROP_REACH_M), by the same drop_in_world as a pack drop. A slot is emptied only after its stack is on the ground, so nothing is lost
-# or doubled. Only containers that autoload (StoreRules.autoloads), never a fire, a station or remains; live animals stay. Returns the stacks dropped.
+# or doubled. Only containers that autoload (StoreRules.autoloads), a campfire's store and a horse's saddlebags (Dave 30 Dec 2026), never a station or
+# remains; live animals stay. A vehicle drops behind its rear, saddlebags behind the animal (root-cause plan R6). Returns the stacks dropped.
 const DROP_ALL_SPREAD_M := 0.5   # stacks that cannot join one pile (tools, bags) lie on a small ring round the spot, not all in one point
 
 
 func _bulk_drop_all(peer: int, id: int, box, at: Vector3) -> int:
-	var it: Dictionary = _items.get(id, {})
-
-	if it.is_empty() or it.has("fire") or not _autoloads(it) or not _peer_pos.has(peer):
+	if not _peer_pos.has(peer):
 		return 0
 
 	var here: Vector3 = _peer_pos[peer]
 	var spot: Vector3 = at if at.distance_to(here) <= DROP_REACH_M else here
+
+	if id == RideRules.SADDLEBAG_ID:   # a horse's saddlebags (Dave 30 Dec 2026, root-cause plan R6): behind the animal
+		var a: Dictionary = taming.animals.animals.get(int(taming.bag_animal.get(peer, 0)), {}) if taming != null and taming.animals != null else {}
+
+		if a.is_empty():
+			return 0
+
+		var back: Vector2 = Vector2.from_angle(float(a.get("heading", 0.0)))
+		spot = a["pos"] - Vector3(back.x, 0.0, back.y) * DROP_ALL_BEHIND_ANIMAL_M
+		spot.y = _drop_height(spot, here)
+		var bag_dropped: int = _drop_stacks(peer, box, spot)
+
+		if bag_dropped > 0 and send_chest.is_valid():
+			send_chest.call(peer, id, box.to_bytes())   # the open window shows the emptied bags (_end_bag_edit stores them)
+
+		return bag_dropped
+
+	var it: Dictionary = _items.get(id, {})
+
+	if it.is_empty() or not (it.has("fire") or _autoloads(it)):   # a campfire too (Dave 30 Dec 2026): its store, not the wood burning now
+		return 0
+
+	var def: Dictionary = _structures.get(str(it.get("struct", {}).get("kind", "")), {}) if it.has("struct") else {}
+
+	if def.has("vehicle"):   # a cart, sled, sleigh or wagon: behind its rear (Dave 30 Dec 2026: "everything should land on the ground behind the cart or wagon")
+		var yaw: float = deg_to_rad(float(it["struct"].get("yaw", 0.0)))
+		spot = it["pos"] - Vector3(sin(yaw), 0.0, cos(yaw)) * (float(def.get("footprint_z", 2.0)) * 0.5 + DROP_ALL_REAR_M)
+
 	spot.y = _drop_height(spot, here)
+	var dropped: int = _drop_stacks(peer, box, spot, _cooking.get("fuel", {}) if it.has("fire") else {})   # a fire keeps its wood: the fire burns on (root-cause plan R6 2a)
+
+	if dropped > 0:
+		if it.has("struct"):
+			it["struct"].erase("autoload")   # an emptied container does not fill itself again from the pile it just dropped
+
+		_push_box(id, box)
+		_send_autoload_info(peer, id)
+
+	return dropped
+
+
+const DROP_ALL_REAR_M := 0.8           # Drop all from a vehicle: this far past its rear end
+const DROP_ALL_BEHIND_ANIMAL_M := 1.8  # Drop all from saddlebags: this far behind the animal
+
+
+# Every stack of `box` onto the ground at `spot` (one ring round it for stacks that cannot join one pile); live animals and the item ids in
+# `keep` stay. Returns the stacks.
+func _drop_stacks(peer: int, box, spot: Vector3, keep: Dictionary = {}) -> int:
 	var dropped: int = 0
 
 	for slot in box.slot_count:
 		var number: int = box.numbers[slot]
 
-		if number == 0 or table.entry(table.id_of(number)).has("live_of"):
+		if number == 0 or table.entry(table.id_of(number)).has("live_of") or keep.has(table.id_of(number)):
 			continue   # a live animal stays in its coop or cage: set down near one, drop_in_world puts it straight back in
 
 		var had: int = box.counts[slot]
@@ -39341,11 +39858,6 @@ func _bulk_drop_all(peer: int, id: int, box, at: Vector3) -> int:
 		if drop_in_world(number, had, place, box.wear[slot], 0.0, NAN, NAN, key_of(peer), box.inst_of(slot)):
 			box.take_from_slot(slot, had)   # only what went to the ground
 			dropped += 1
-
-	if dropped > 0:
-		it["struct"].erase("autoload")   # an emptied container does not fill itself again from the pile it just dropped
-		_push_box(id, box)
-		_send_autoload_info(peer, id)
 
 	return dropped
 
@@ -39614,8 +40126,8 @@ func _bulk_stack_nearby(peer: int, inv) -> Array:
 	for sid in _items:
 		var s: Dictionary = _items[sid]
 
-		if not _is_storage(s) or not _same_side(str(s["struct"].get("owner", "")), key):
-			continue
+		if not _is_storage(s) or not _same_side(str(s["struct"].get("owner", "")), key) or bool(_structures.get(str(s["struct"]["kind"]), {}).get("drying", false)):
+			continue   # a Drying rack takes food only by hand (its batches, weight and clock: _box_put)
 
 		var d: float = (s["pos"] as Vector3).distance_to(_peer_pos[peer])
 

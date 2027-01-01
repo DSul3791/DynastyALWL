@@ -70,7 +70,7 @@ static func observe(town, rec: Dictionary, out: Dictionary) -> void:
 	var meal: String = town._meal_now(rec, now_s)
 	var meal_key: String = "%d:%s" % [town._day(now_s), meal]
 
-	var shared: bool = meal != "" and seated and str(n.get("ate", "")) != meal_key
+	var shared: bool = meal != "" and seated and str(n.get("ate", "")) != meal_key and preload("res://src/stream/town_food.gd").fed(town, rec)   # food plan F1: a seat fills the need only when the day's meals were served
 
 	if shared:
 		n["ate"] = meal_key   # one meal fills once
