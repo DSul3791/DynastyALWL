@@ -145,6 +145,7 @@ const LIE_LOOKBACK_H := 96       # as long as full cover takes to melt in the co
 const OFF_WINTER_LIE_CAP := 0.4
 const OFF_WINTER_STAY_H := 24.0
 const OFF_WINTER_FAST_C := 8.0
+const OFF_WINTER_FROST_C := -4.0   # at or below this snow air the winter rules hold in any season (hard frost), blended up to 0 C
 const WINTER_LIE_EDGE := 0.0025   # year phase (about 0.9 game day) over which the winter rules fade in before winter starts and out after it ends: winter itself is unchanged
 # Winter snow (Dave 22 Dec 2026, R-WORLD-SNOW: "winter needs much more snow"): with the lying snow above, the start coast still had snow on
 # the ground on only about half its winter days, and about as many winter hours of rain as of snow. In winter the snow layer's air
@@ -387,9 +388,9 @@ static func winter_lie_share(phase: float) -> float:
 
 # Lying snow after `hours` game hours: up while snow falls, down by lying_melt_h otherwise. `winter` is winter_lie_share (Weather.state
 # "snow_winter"); 1 keeps the winter rules. Outside winter the snow rises to OFF_WINTER_LIE_CAP only and melts faster; snow above the cap
-# (carried over from winter) melts at the same rate down to it.
+# (carried over from winter) melts at the same rate down to it. A hard frost (snow air OFF_WINTER_FROST_C or colder) keeps the winter rules.
 static func lying_step(lying: float, snowing: bool, snow_c: float, hours: float, winter: float = 1.0) -> float:
-	var w: float = clampf(winter, 0.0, 1.0)
+	var w: float = maxf(clampf(winter, 0.0, 1.0), 1.0 - smoothstep(OFF_WINTER_FROST_C, 0.0, snow_c))   # hard frost (mountains, the far north) keeps the winter rules in any season
 	var cap: float = lerpf(OFF_WINTER_LIE_CAP, 1.0, w)
 	var off_h: float = lerpf(OFF_WINTER_STAY_H, LIE_MELT_H, smoothstep(0.0, OFF_WINTER_FAST_C, snow_c))
 	var melt_h: float = lerpf(off_h, lying_melt_h(snow_c), w)

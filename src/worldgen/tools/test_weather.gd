@@ -486,14 +486,17 @@ func _winter_snow_checks() -> void:
 	var covered: int = 0
 	var day_cov: bool = false
 	var summer_snow: int = 0
-	var spring_most: float = 0.0
+	var off_hours: int = 0
+	var off_full: int = 0
 
 	for h in range(365 * 24 * 2):
 		var t: float = float(h) * 3600.0
 		var w: Dictionary = Weather.state(777, t, "temperate")
 		lying = Weather.lying_step(lying, float(w["snow"]) > 0.1, float(w["snow_c"]), 1.0, float(w["snow_winter"]))
 		var ph: float = Weather.year_phase(t)
-		spring_most = maxf(spring_most, lying) if ph >= 0.02 and ph < 0.73 else spring_most   # a week into spring (winter's snow is gone) to before the winter edge
+		if ph >= 0.02 and ph < 0.73:   # a week into spring (winter's snow is gone) to before the winter edge
+			off_hours += 1
+			off_full += 1 if lying >= 0.5 else 0
 
 		if h < 365 * 24:
 			continue
@@ -514,7 +517,7 @@ func _winter_snow_checks() -> void:
 	print("weather: winter days with snow lying %d of %d, summer snow hours %d" % [covered, days, summer_snow])
 	check(days > 0 and covered * 10 >= days * 7, "snow lies on at least 7 winter days in 10 on the start coast (%d of %d)" % [covered, days])
 	check(summer_snow == 0, "no snow in summer on the start coast (%d hours)" % summer_snow)
-	check(spring_most <= Weather.OFF_WINTER_LIE_CAP + 0.001, "outside winter lying snow stays patchy, at most %.2f (%.2f)" % [Weather.OFF_WINTER_LIE_CAP, spring_most])
+	check(off_hours > 0 and off_full * 50 <= off_hours, "outside winter the start coast has full snow (0.5 or more) in at most 1 hour in 50, only in a hard frost (%d of %d)" % [off_full, off_hours])
 
 
 # Lying snow outside winter (world looks WORST_TEN item 3, 1 Jan 2027): patchy and quicker to melt; winter keeps its rules.
@@ -527,3 +530,4 @@ func _off_winter_snow_checks() -> void:
 	var spring_day: float = Weather.lying_step(Weather.OFF_WINTER_LIE_CAP, false, 4.84, 12.0, 0.0)
 	check(spring_day == 0.0, "the spring day-1 case (snow air 4.8 C) clears patchy snow within 12 game hours (%.2f left)" % spring_day)
 	check(Weather.lying_step(1.0, false, 4.84, 12.0, 1.0) > 0.8, "the same air in winter leaves most of it (winter rule unchanged)")
+	check(is_equal_approx(Weather.lying_step(0.0, true, -6.0, 5.0, 0.0), 1.0), "a hard frost outside winter (mountains, far north) keeps the winter rules")

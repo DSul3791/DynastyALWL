@@ -579,7 +579,7 @@ void fragment() {
 	float snow_here = ground_snow;
 	if (ground_snow > 0.001 && ground_snow < 0.999) {
 		float snow_n = 0.65 * vnoise(world_pos * 0.31 + 17.0) + 0.35 * vnoise(world_pos * 1.7 + 3.0);
-		float snow_patch = smoothstep(snow_n - 0.08, snow_n + 0.08, ground_snow * 1.4) * 0.9;
+		float snow_patch = smoothstep(snow_n - 0.08, snow_n + 0.08, ground_snow * 1.2) * 0.9;   // 1.2: about 45% of the ground at the 0.4 cap (review of 6a5ee927)
 		snow_here = mix(snow_patch, ground_snow, smoothstep(0.6, 1.0, ground_snow));
 	}
 	float lying = snow_here * (1.0 - 0.75 * shelter) * smoothstep(0.62, 0.9, world_normal.y) * smoothstep(0.0, 1.0, world_pos.y) * (1.0 - 0.6 * rock_mask);
