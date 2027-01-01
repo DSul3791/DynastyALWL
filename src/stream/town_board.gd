@@ -314,7 +314,7 @@ func _deliver(peer: int, t: Dictionary, _npc_id: String, quiet: bool = false) ->
 	town._dirty = true
 
 	if said.is_empty():
-		return "You have nothing the board asks for. Read the board by the founding stone."
+		return "You have nothing the board asks for. Read the board by the founding stone." if sign_of(t) != 0 else "You have nothing the town asks for now. Tom says at supper what it waits for."   # no Sign yet (it comes late: R-NPC-TOWN-BUILD-ORDER)
 
 	return "Thank you. " + " ".join(said)
 
