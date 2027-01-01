@@ -9,6 +9,8 @@ const PF := preload("res://src/stream/npc_player_friends.gd")
 const Inventory := preload("res://src/shared/inventory.gd")
 const VitalsRules := preload("res://src/shared/vitals_rules.gd")
 const DAY_S := 86400.0
+const ItemTable := preload("res://src/shared/item_table.gd")
+const Board := preload("res://src/stream/town_board.gd")
 
 var failures: int = 0
 
@@ -43,7 +45,8 @@ class FakeTable:
 
 class FakeItems:
 	extends RefCounted
-	var table := FakeTable.new()
+	var table = FakeTable.new()
+	var _unfit: Dictionary = {}
 	var _vitals_cfg: Dictionary = VitalsRules.load_config()
 	var _stance: Dictionary = {}
 	var peers: Dictionary = {}   # peer -> position
@@ -90,7 +93,7 @@ class FakeTown:
 	extends RefCounted
 	var items := FakeItems.new()
 	var npcs := FakeNpcs.new()
-	var staff: Dictionary = {"w1": {"id": "w1", "town": "t1", "name": "Bram", "needs": {"food": 50.0}}}
+	var staff: Dictionary = {"w1": {"id": "w1", "town": "t1", "name": "Bram", "needs": {"food": 50.0}, "sat": [20.0 * 3600.0, "fire"]}}
 	var towns: Dictionary = {"t1": {"id": "t1"}}
 	var now: float = 20.0 * 3600.0
 	var _dirty: bool = false
@@ -117,6 +120,8 @@ func _initialize() -> void:
 	_test_company()
 	_test_gift()
 	_test_unsafe()
+	_test_real_foods()
+	_test_talk()
 	print("test_npc_player_friends: %d failure(s)" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -138,6 +143,7 @@ func _test_company() -> void:
 	PF.company(town, rec, 0.25)
 	check(is_equal_approx(PF.liking(rec, "char_1"), 32.25), "3 days apart: -3, then a new day's company (%s)" % str(PF.liking(rec, "char_1")))
 	check(not rec.has("known"), "players stay out of rec.known (an NPC friend is never pushed out)")
+	check(is_equal_approx(PF.liking(rec, "char_1", town._day(town.now) + 10), 22.25), "read 10 days later, the liking shows the fade")
 
 
 func _test_gift() -> void:
@@ -159,9 +165,23 @@ func _test_gift() -> void:
 	said = PF.share(town, 2, "w1")
 	check(said.contains("today already") and inv.count_of(2) == 2, "one gift a day for each NPC, from any player: %s" % said)
 	town.now += DAY_S
+	rec["sat"] = [town.now, "fire"]
 	rec["needs"]["food"] = 85.0
 	said = PF.share(town, 1, "w1")
 	check(said.contains("full") and inv.count_of(2) == 2 and is_equal_approx(PF.liking(rec, "char_1"), 33.0), "a full NPC says so and takes nothing: %s" % said)
+	rec["needs"]["food"] = 10.0
+	town.now += 3600.0   # an hour later: not seated now (at work)
+	said = PF.share(town, 1, "w1")
+	check(said.contains("evening") and inv.count_of(2) == 2, "he takes a gift only while seated at the fire or the inn: %s" % said)
+	inv.add(2, 5, 0, {}, 0)   # more roast meat (it joins the stack), then marked favourite
+	rec["sat"] = [town.now, "fire"]
+
+	for i in inv.slot_count:
+		if int(inv.numbers[i]) == 2:
+			inv.set_fav(i, true)   # every roast stack a favourite
+
+	said = PF.share(town, 1, "w1")
+	check(said.contains("safe to eat") and inv.count_of(2) == 7, "a favourite stack is never given: %s" % said)
 
 
 func _test_unsafe() -> void:
@@ -177,3 +197,38 @@ func _test_unsafe() -> void:
 	check(said.contains("safe to eat") and inv.count_of(1) == 5 and inv.count_of(5) == 5 and inv.count_of(2) == 1, "only raw, rotten or stale food: nothing taken: %s" % said)
 	check(not rec.has("gift_day") and is_equal_approx(float(rec["needs"]["food"]), 50.0), "no gift is marked and the need stays")
 	check(not PF.safe(town.items, 1, 0) and not PF.safe(town.items, 3, 0) and not PF.safe(town.items, 5, 0) and PF.safe(town.items, 4, 0), "safe: blueberries yes; raw meat, rotten food and raw fish no")
+
+
+# The real item table and poisonous-plant list: berries and roots (kind material) can be given; wolfsbane roots (110 kcal) and raw meat never.
+func _test_real_foods() -> void:
+	var items := FakeItems.new()
+	items.table = ItemTable.load_default()
+	var unfit: Dictionary = {}
+	var flora: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/tables/flora.json"))
+
+	for entry in flora["entries"]:
+		if (entry.get("uses", []) as Array).has("poison"):
+			for y in entry.get("yields", []):
+				unfit[str(y)] = true
+
+	items._unfit = unfit
+	var n := func(id: String) -> int: return int(items.table.number_of(id))
+	check(n.call("blueberries") > 0 and PF.safe(items, n.call("blueberries"), 0), "blueberries (kind material) are safe to give")
+	check(n.call("wolfsbane_roots") > 0 and not PF.safe(items, n.call("wolfsbane_roots"), 0), "wolfsbane roots are never given")
+	check(not PF.safe(items, n.call("raw_meat"), 0) and PF.safe(items, n.call("roast_meat"), 0), "raw meat never; roast meat yes")
+
+
+# The talk: every player sees one "How are you today?" (the Friend's or its twin), and both go on to "Have some of my food."
+func _test_talk() -> void:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/town_talk.json"))
+	var tree: Dictionary = (parsed["roles"]["manager"] as Dictionary).duplicate(true)
+	var before: int = (tree["nodes"]["post"]["choices"] as Array).size()
+	var host := RefCounted.new()
+	var board = Board.new(host)
+	var choices: Array = tree["nodes"]["post"]["choices"]
+	board._add_share(tree, choices, [{"text": "Goodbye.", "goto": "bye"}])
+	var hows: Array = choices.filter(func(c): return str(c["text"]).begins_with("How are you"))
+	check(hows.size() == 2 and choices.size() == before + 1, "Tom's page: the Friend's choice and its twin (%s)" % str(hows))
+	check(bool(hows[0]["if"]["friend_gift_ready"]) != bool(hows[1]["if"]["friend_gift_ready"]) and hows[1]["if"].get("amends_owed") == false, "the twin shows when the Friend's does not; Tom's amends rule stays")
+	check(str(tree["nodes"]["how_needs"]["choices"][0]["goto"]) == "share_food" and str(tree["nodes"]["friend_gift"]["choices"][0]["goto"]) == "share_food" and not tree["nodes"]["friend_gift"].has("end"), "both answers go on to the food gift")
+	check(tree["nodes"]["share_food"]["effects"][0]["board"] == "share", "the food choice runs the board effect share")

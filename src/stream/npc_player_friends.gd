@@ -3,7 +3,7 @@ extends RefCounted
 # PR-C (TOWN_HALL_TO_DAY21_PLAN.md E5, E6; coordinator 1 Jan 2027): players become NPC friends as NPCs do (npc_friends.gd).
 # - Company (E5): a staff member seated at the fire or the inn likes each player who sits (stance 2) within players.company_m of him
 #   players.company_h more a game hour (+1), at most players.day_max (+5) a day from company.
-# - A food gift (E6): "Have some of my food." gives him food from the pack worth players.gift_kcal (200) or more: once a game day for each NPC,
+# - A food gift (E6): "Have some of my food." (after "How are you today?", which every player now sees) gives a seated NPC food from the pack worth players.gift_kcal (200) or more: once a game day for each NPC,
 #   from any player. He eats it: his food need fills by the kcal (players.kcal_a_point), and he likes the giver players.gift_pts (+3) more.
 #   Never a food that harms (Dave, via the coordinator): not rotten, not a food that must be cooked (raw meat, fish, unripe fruit: the
 #   cooking raw_sick rows), not medicine, not stale past players.fresh_min. He refuses when he is full (food need players.full_at or more).
@@ -21,7 +21,7 @@ const START := 30.0
 static var _cfg: Dictionary = {}
 
 
-# needs.json "players" (read here, not through npc_needs.gd, which calls this file: no preload cycle).
+# needs.json "players" (read here, not through npc_needs.gd, which preloads this file: how() loads npc_needs at call time, so no preload cycle).
 static func cfg() -> Dictionary:
 	if _cfg.is_empty():
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/needs.json"))
@@ -50,10 +50,15 @@ static func _row(rec: Dictionary, key: String, day: int) -> Array:
 	return row
 
 
-# His liking of the player with this character key (0 when they never met).
-static func liking(rec: Dictionary, key: String) -> float:
+# His liking of the player with this character key (0 when they never met); with today's day, less the days apart since (the fade).
+static func liking(rec: Dictionary, key: String, day: int = -1) -> float:
 	var p: Variant = rec.get("players")
-	return float(p[key][0]) if p is Dictionary and p.has(key) else 0.0
+
+	if not p is Dictionary or not p.has(key):
+		return 0.0
+
+	var row: Array = p[key]
+	return maxf(float(row[0]) - float(maxi(day - int(row[1]), 0)), FLOOR) if day >= 0 else float(row[0])
 
 
 # One seated look (npc_needs.observe): each player seated within company_m of him adds liking for dt_h game hours.
@@ -86,14 +91,14 @@ static func company(town, rec: Dictionary, dt_h: float) -> void:
 			row[0] = minf(float(row[0]) + add, 100.0)
 
 
-# True when this food is safe to give: it feeds, needs no cooking, is not rotten, not medicine, and not stale past fresh_min.
+# True when this food is safe to give: it feeds, needs no cooking, is not rotten, not poisonous, not medicine, not stale past fresh_min.
 static func safe(items, number: int, wear: int) -> bool:
 	var table = items.table
 	var id: String = str(table.id_of(number))
 	var spoil: Dictionary = table.spoilage() if table.has_method("spoilage") else {}
 
-	if id == "" or id == str(spoil.get("rotten_item", "rotten_food")) or str(table.entry(id).get("kind", "")) != "food":
-		return false
+	if id == "" or id == str(spoil.get("rotten_item", "rotten_food")) or (items.get("_unfit") is Dictionary and items._unfit.has(id)):
+		return false   # rotten food; a poisonous plant's yield (wolfsbane roots have kcal). Not kind "food" only: berries, nuts and roots are material
 
 	if VitalsRules.food_value(id, items._vitals_cfg) <= 0 or not VitalsRules.medicine(id, items._vitals_cfg).is_empty():
 		return false
@@ -104,7 +109,8 @@ static func safe(items, number: int, wear: int) -> bool:
 	return not table.has_method("freshness") or float(table.freshness(number, wear)) >= float(cfg().get("fresh_min", 0.25))
 
 
-# The pack slot and count to give: the first safe stack (past the hotbar first, as InnFeast.food_slot) that holds gift_kcal; [-1, 0] none.
+# The pack slot and count to give: the first safe stack (past the hotbar first, as InnFeast.food_slot; never a favourite) that holds
+# gift_kcal; [-1, 0] none.
 static func pick(items, inv) -> Array:
 	if inv == null:
 		return [-1, 0]
@@ -115,7 +121,7 @@ static func pick(items, inv) -> Array:
 	for k in n:
 		var i: int = (k + Inventory.HOTBAR_KEYS) % n
 
-		if int(inv.numbers[i]) == 0 or int(inv.counts[i]) <= 0 or inv.maturing_at(i) or not safe(items, int(inv.numbers[i]), int(inv.wear[i])):
+		if int(inv.numbers[i]) == 0 or int(inv.counts[i]) <= 0 or inv.maturing_at(i) or inv.is_fav(i) or not safe(items, int(inv.numbers[i]), int(inv.wear[i])):
 			continue
 
 		var kcal: int = VitalsRules.food_value(str(items.table.id_of(int(inv.numbers[i]))), items._vitals_cfg)
@@ -125,6 +131,23 @@ static func pick(items, inv) -> Array:
 			return [i, count]
 
 	return [-1, 0]
+
+
+# "How are you today?" for every player (town_board.gd effect "how"): his needs in a word (npc_needs.how_are_you), and a player he likes
+# players.friend_at (60) or more is greeted by name first.
+static func how(town, peer: int, npc_id: String) -> String:
+	var rec: Dictionary = town.staff.get(npc_id, {})
+
+	if rec.is_empty():
+		return "Good, thank you."
+
+	var said: String = load("res://src/stream/npc_needs.gd").how_are_you(rec, town)   # load, not preload: npc_needs.gd preloads this file
+	var key: String = str(town.items.key_of(peer)) if town.items != null else ""
+
+	if key != "" and liking(rec, key, town._day(town._now())) >= float(cfg().get("friend_at", 60.0)):
+		said = str(cfg().get("lines", {}).get("friend", "Good to see you, %s.")) % str(town.items._shown_name(peer)) + " " + said
+
+	return said
 
 
 # "Have some of my food." (town_board.gd effect "share"): what he says back.
@@ -137,6 +160,11 @@ static func share(town, peer: int, npc_id: String) -> String:
 
 	if rec.is_empty() or items == null:
 		return "Not now, friend."
+
+	var sat: Variant = rec.get("sat")
+
+	if not sat is Array or town._now() - float(sat[0]) > 1200.0:
+		return str(lines.get("busy", "Thank you, but I eat with the others in the evening. Come and sit with us then."))   # plan E6: a seated NPC
 
 	if int(rec.get("gift_day", -1)) == day:
 		return str(lines.get("had", "Someone shared food with me today already. Thank you all the same."))

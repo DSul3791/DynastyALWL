@@ -181,17 +181,14 @@ func add_choices(role: String, tree: Dictionary) -> void:
 		return
 
 	var choices: Array = node.get("choices", [])
-	var at: int = maxi(choices.size() - 1, 0)   # before "Goodbye."
 	var after: Array = [{"text": "Anything else?", "goto": "post"}, {"text": "Goodbye.", "goto": "bye"}]
+
+	if not role in ["innkeeper", "keeper", "temple_keeper"]:   # their first pages reach MAX_CHOICES with a word job (review r36): Friends only there
+		_add_share(tree, choices, after)
+
+	var at: int = maxi(choices.size() - 1, 0)   # before "Goodbye."
 	choices.insert(at, {"text": "I bring word from the job board.", "goto": "board_word", "if": {"flag": FLAG}})
 	tree["nodes"]["board_word"] = {"text": "Thank you.", "effects": [{"board": "word"}], "choices": after}
-
-	var how: Dictionary = tree["nodes"].get("friend_gift", {})   # "How are you today?": its answer, then "Have some of my food." (PR-C E6;
-																	# here, not on the first page: Tom's, the keeper's and the innkeeper's are full)
-	if not how.is_empty():
-		how.erase("end")
-		how["choices"] = [{"text": "Have some of my food.", "goto": "share_food"}] + after
-		tree["nodes"]["share_food"] = {"text": "Oh?", "effects": [{"board": "share"}], "choices": after}
 
 	for crew in _crews():
 		if role == str(_crews()[crew].get("role", "")):
@@ -213,6 +210,29 @@ func add_choices(role: String, tree: Dictionary) -> void:
 		tree["nodes"]["board_deliver_quiet"] = {"text": "As you wish. Let me see.", "effects": [{"board": "deliver_quiet"}], "choices": after}
 
 	node["choices"] = choices
+
+
+# PR-C E6: "How are you today?" then "Have some of my food." for every player. The Friend's "How are you today?" (friend_gift_ready, the
+# G7 gift) gets a twin with friend_gift_ready false, so each player sees one of the two (Tom's page keeps its worst-case count). Both
+# answers go on to the food gift. Not for the innkeeper, the keeper or the temple keeper: their full pages keep the Friend's choice only.
+func _add_share(tree: Dictionary, choices: Array, after: Array) -> void:
+	var nodes: Dictionary = tree["nodes"]
+	var food: Array = [{"text": "Have some of my food.", "goto": "share_food"}] + after
+
+	for k in choices.size():
+		var c: Dictionary = choices[k]
+
+		if str(c.get("goto", "")) != "friend_gift" or not nodes.has("friend_gift"):
+			continue
+
+		var cond: Dictionary = (c.get("if", {}) as Dictionary).duplicate()
+		cond["friend_gift_ready"] = false
+		choices.insert(k + 1, {"text": str(c.get("text", "How are you today?")), "goto": "how_needs", "if": cond})
+		nodes["how_needs"] = {"text": "Good, thank you.", "effects": [{"board": "how"}], "choices": food}
+		nodes["friend_gift"].erase("end")
+		nodes["friend_gift"]["choices"] = food
+		nodes["share_food"] = {"text": "Oh?", "effects": [{"board": "share"}], "choices": after}
+		return
 
 
 # A staff member's board effect (ServerDialogue {"board": what}): what she or he says back.
@@ -240,6 +260,9 @@ func effect(peer: int, npc_id: String, what: String) -> String:
 
 	if what == "word":
 		return _word(peer, t, npc_id)
+
+	if what == "how":
+		return preload("res://src/stream/npc_player_friends.gd").how(town, peer, npc_id)   # PR-C: his needs in a word; a friend by name
 
 	if what == "share":
 		return preload("res://src/stream/npc_player_friends.gd").share(town, peer, npc_id)   # PR-C E6: "Have some of my food."
