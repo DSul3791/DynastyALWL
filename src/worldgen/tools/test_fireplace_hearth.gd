@@ -183,7 +183,7 @@ func _init() -> void:
 	walk.cost_print_s = 0.0
 	var out_dir: Vector3 = Vector3(hat.x - f._items[fp]["pos"].x, 0.0, hat.z - f._items[fp]["pos"].z).normalized()
 	var cook_at: Vector3 = Vector3(hat.x, HOME.y, hat.z) + out_dir * 1.05   # the inn cook's fire_at stands 1.05 m out from the hearth (town.json kitchen)
-	check(walk._item_shapes(hid, f._items[hid]).is_empty(), "NPC walking: the hearth fire adds no never-walk ring (the Fireplace's box is the obstacle)")
+	check(walk._item_shapes(hid, f._items[hid]).is_empty(), "NPC walking: the hearth fire adds no never-walk ring in front of the fireplace")
 	check(not walk.solid(walk.gather(cook_at, 4.0), cook_at.x, cook_at.z, HOME.y, Vector3.INF, true, false), "an NPC can stand at the inn cook's fire spot in front of the fireplace")
 	var marks: Array = f.map_marks_near(hat, 5.0)
 	check(marks.filter(func(m): return str(m[0]) == "campfire").is_empty(), "the Map shows no campfire at the fireplace")
