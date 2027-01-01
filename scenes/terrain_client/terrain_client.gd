@@ -2971,8 +2971,9 @@ func _cleared_rows() -> Array:
 				key_lying = key_lying ^ hash(Vector2(seg[0], seg[1])) ^ int(id)
 				continue
 
-		if int(row.get("state", 0)) == 0 and bool(row.get("pile", false)) and items.table.id_of(int(row.get("number", 0))) == "stone":
-			# A heap of stones (the ground scatter's, QA #28, or one a player dropped): the grass round it is pressed out like a path's, so it shows.
+		if int(row.get("state", 0)) == 0 and bool(row.get("pile", false)):
+			# A heap on the ground (stones: the ground scatter's, QA #28, or one a player dropped; also soil, clay, sand, gravel; Dave 1 Jan 2027: no grass
+			# grows through a pile): the grass round it is pressed out like a path's, so it shows.
 			var heap_at: Vector3 = row["pos"]
 
 			for offset: Vector2 in HEAP_BARE_OFFSETS:   # five path patches: about 3.5 to 4 m of short ground round it (grass_view BARE_M and BARE_EDGE_M)

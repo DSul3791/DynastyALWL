@@ -2139,7 +2139,7 @@ var ground_rebuilds: int = 0             # cells built again because their groun
 
 
 # True when a ray hit `collider` is the ground, where grass may grow (Dave 1 Jan 2027: "the grass is growing on top of the pile randomly").
-# The terrain's collision belongs to the VoxelLodTerrain, which is no CollisionObject3D. Every game body is one: a log pile's logs, a wagon, a
+# The terrain's collision belongs to the VoxelLodTerrain, which is not a CollisionObject3D. Every game body is one: a log pile's logs, a wagon, a
 # boulder, a rock chunk, a building piece, the player. A tree trunk (species_ids) is not the ground either. No grass is laid on any of them.
 static func is_ground(collider: Object) -> bool:
 	return collider == null or not (collider is CollisionObject3D or collider.has_meta("species_ids"))
