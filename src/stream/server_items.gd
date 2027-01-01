@@ -305,6 +305,7 @@ const WIDE_PILE_M := 0.5            # a rock pile wider than this (about 270 sto
 var _sync_grid: Dictionary = {}     # the last world sync's NEAR_M grid, cell -> [world ids] (at most SYNC_EVERY_S old); the hammer list's stock polls read it
 var _sync_fine: Dictionary = {}     # the same sync's FINE_M cells of the records not still, cell -> [world ids]; with _still_fine (kept live) they answer _ids_near for a small reach (scan audit 29 Dec 2026)
 var _sync_fine_of: Dictionary = {}  # the NEAR_M grid _sync_fine was filed with (the same sync)
+var _long_log_piles: Array = []     # the same sync's log piles of more than LogPile.PYRAMID logs (_log_near_ids)
 var _sync_grid_next: int = 0        # _next_id when that grid was filed: ids from here on came since and are not in it
 var _sync_grid_size: int = 0        # _items.size() then: more records now than that and the new ids means one came in another way (a test, a tool)
 var _stock_sig: Dictionary = {}     # peer -> hash of the last craft stock sent (a hammer poll that would send the same is skipped)
@@ -4128,6 +4129,7 @@ func reset_world() -> int:
 	_sync_grid = {}
 	_still_valid = false   # every record filed again at the next full sync
 	_sync_fine = {}
+	_long_log_piles = []
 	_wide_piles.clear()
 	_wide_piles_built = false
 
@@ -6005,15 +6007,19 @@ func _log_supported(it: Dictionary, undermined: bool = false) -> bool:
 	return false
 
 
-# The world ids filed near a point (the last sync's grid; every item when no sync has run).
-# shortcut: the grid is up to SYNC_EVERY_S old, so a log or boulder dropped since is not seen by a log already rolling until the next sync.
+# The world ids filed near a point (_ids_near: the last sync's 20 m cells, and the ids made since; every item when no sync has run), and the log
+# piles longer than a short pile's run (_long_log_piles): a long pile's first log can lie beyond the cells while its far end is in reach.
+# The 100 m cells read here before held most of a town for each awake log, four times a second (live 16460, 1 Jan 2027: roll-look in 2,153 slow ticks).
 func _log_near_ids(at: Vector3, reach: float) -> Array:
 	if _sync_grid.is_empty():
 		return _items.keys()
 
 	var seen: Dictionary = {}
 
-	for sid in _stock_cells(Vector3(at.x, 0.0, at.z), reach / maxf(maxf(CraftStock.LOOSE_STOCK_M, CraftStock.CRAFT_REACH_M), 0.01)):
+	for sid in _ids_near(Vector3(at.x, 0.0, at.z), reach):
+		seen[sid] = true
+
+	for sid in _long_log_piles:
 		seen[sid] = true
 
 	return seen.keys()
@@ -13475,6 +13481,7 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 	var site_usec: int = 0          # _site_view time, while part_profile is on
 	var infos: Dictionary = {}      # fine cell -> [sum, every record the same for every player, lowest y, highest y, summed in this sync], once this sync
 	var cell_ids: Dictionary = {}   # fine cell -> its ids, still and rest, once this sync
+	var long_piles: Array = []
 	_site_cells_due = true   # filed at the first building site a player sees this sync (_site_memo_of), not every sync: a walk of every record
 	_sum_sync_no += 1
 
@@ -13509,6 +13516,9 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 				_cell_mark(at)   # moved, counted, lit or put out since the last sync, from any file: its cell is summed again
 			_rest[id] = now_at
 
+		if int(it["count"]) > LogPileScript.PYRAMID and _is_log_pile(it):
+			long_piles.append(id)   # past its first block a pile's run can outgrow NEAR_SLACK_M (_log_near_ids)
+
 		if not fine.has(fc):
 			fine[fc] = [id]
 		else:
@@ -13533,6 +13543,7 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 	_sync_grid = grid
 	_sync_fine = fine
 	_sync_fine_of = grid
+	_long_log_piles = long_piles
 	_in_full_sync = true   # the site lists read these cells (_file_site_cells)
 	_sync_grid_next = _next_id
 	_sync_grid_size = _items.size()
@@ -33716,13 +33727,24 @@ func _plots_tick() -> void:
 	_plots_at_s = now_s
 	_crop_table()
 	var seen: Dictionary = {}
+	var beds: Array = []
+	var glass: Array = []   # the finished glass roofs' spots: each bed in the rain is looked up here, not with _under_glass (_ids_near per bed)
 
 	for id in _items:
 		var it: Dictionary = _items[id]
 
-		if not it.has("struct") or not _is_plot_kind(str(it["struct"].get("kind", ""))):
+		if not it.has("struct"):
 			continue
 
+		var kind: String = str(it["struct"].get("kind", ""))
+
+		if _is_plot_kind(kind):
+			beds.append(id)
+		elif FarmRules.GLASS_KINDS.has(kind) and not it["struct"].has("site"):
+			glass.append(it["pos"])
+
+	for id in beds:
+		var it: Dictionary = _items[id]
 		var key: String = _bed_key(it["pos"])
 		var row: Array = _plot_water.get(key, [float(_moisture_cfg.get("start_pct", 50.0)), now_s])
 		var factor: float = float(_structures.get(str(it["struct"]["kind"]), {}).get("moisture_factor", 1.0))
@@ -33730,7 +33752,7 @@ func _plots_tick() -> void:
 		var weather: Dictionary = _weather_here(it["pos"])   # the bed's own sky: rain or snow, and the air at its height
 		var rain: float = float(weather.get("rain", 0.0)) if weather_at.is_valid() else _rain_here(it["pos"])
 
-		if rain > 0.0 and _under_glass(it["pos"]):
+		if rain > 0.0 and _glass_over(glass, it["pos"]):
 			rain = 0.0   # a greenhouse bed takes its water by hand, pipe or drip head only (Dave 19 Dec 2026)
 		_plot_water[key] = [PlotWater.step(_moisture_cfg, float(row[0]), dt_days, float(weather.get("temp_c", 15.0)), float(weather.get("wind", 0.0)), rain, factor), now_s]
 		seen[key] = true
@@ -33747,7 +33769,7 @@ func _plots_tick() -> void:
 	for id in _water_kind:
 		if _irrigates(str(_water_kind[id])) and _items.has(id):   # a trench or drip head taken away since the last water tick is pruned there
 			if not plots_read:
-				plots = _plot_ids()
+				plots = beds.filter(func(b): return not _items[b]["struct"].has("site"))   # _plot_ids, from the walk above
 				plots_read = true
 
 			_trench_beds[id] = _beds_by_trench(_items[id]["pos"], plots, str(_water_kind[id]))
@@ -36513,6 +36535,15 @@ func _under_glass(at: Vector3) -> bool:
 	return false
 
 
+# _under_glass against `spots`, the glass roofs' positions gathered in one walk (_plots_tick): the same answer, without an _ids_near per bed.
+func _glass_over(spots: Array, at: Vector3) -> bool:
+	for p in spots:
+		if Vector2(p.x - at.x, p.z - at.z).length() <= FarmRules.GLASS_REACH_M:
+			return true
+
+	return false
+
+
 # The season at `at` `offset_s` game seconds from now (season_shift_at), else the season there now.
 func _season_shifted(at: Vector3, offset_s: float) -> String:
 	return str(season_shift_at.call(at, offset_s)) if season_shift_at.is_valid() else _season_of(at)
@@ -37000,11 +37031,13 @@ func _slow_tick(spent: float, t0: int, traps: bool = true) -> void:
 	_fall_tick(spent)
 	_slow_mark("falls", t0)
 	_crops_tick()
+	_slow_mark("crops", t0)   # "crops-water" split in three (live 16460, 1 Jan 2027: 255 slow ticks named it; which part was not known)
 	_garden_jobs_tick()
 	_foundation_levels_tick()
+	_slow_mark("levelling", t0)
 	_water_tick(spent)
 	_bog_holes_tick()
-	_slow_mark("crops-water", t0)
+	_slow_mark("water", t0)
 	_lights_tick(spent)
 	_slow_mark("lights", t0)   # one mark "lights-dev" covered these five parts; split (scan thread, 29 Dec 2026, NEXT_COSTS.md rank 6: 50 -> 350 ms a minute as the town grew)
 	_smelters.tick_all(spent)
