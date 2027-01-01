@@ -9499,7 +9499,38 @@ func _show_tab() -> void:
 		(button as Control).visible = not chest_mode
 
 	if _frame != null and is_instance_valid(_frame):
-		_frame.set_title(2, _container_part.title() if chest else "CRAFT")
+		_frame.set_title(2, _container_part.title() if chest else station_title())
+
+
+# The Craft plate with a station open that shows its recipes (QA #204, DungeonMaster: "hard to tell if you miss clicked on a nearby bench"):
+# the station's name ("WOODEN WORKBENCH"); "CRAFT" for your own inventory.
+func station_title() -> String:
+	var station_name: String = open_station_name()
+	return station_name.to_upper() if station_name != "" else "CRAFT"
+
+
+# The name of the station, fire or container whose window is open ("" for your own inventory): its owner's label (QA #146) or its item's name.
+func open_station_name() -> String:
+	if _station_screen == 0 or not _world.has(_station_screen):
+		return ""
+
+	var row: Dictionary = _world[_station_screen]
+
+	if str(row.get("label", "")) != "":
+		return str(row["label"])
+
+	if bool(row.get("hearth", false)):
+		return table.name_of(table.number_of("fireplace"))   # a Fireplace's hearth fire: its row's number is the campfire kit (Dave 1 Jan 2027: the fireplace works as a campfire)
+
+	var number: int = int(row.get("number", 0))
+
+	if number <= 0:
+		number = table.number_of(str(_structure_by_state(int(row.get("state", -1))).get("item", "")))
+
+	if number <= 0 and int(row.get("state", -1)) in StructureLook.CAMPFIRE_STATES:
+		number = table.number_of("campfire_kit")   # a fire row with no number (tests): the server sends the campfire kit's
+
+	return table.name_of(number) if number > 0 else ""
 
 
 # A crafting station's store window shows its store under its recipe list, no Chest and Craft tabs (Dave 17 Nov 2026: "I just used the
