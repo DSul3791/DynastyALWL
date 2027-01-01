@@ -10,6 +10,8 @@ extends RefCounted
 
 const FireWeather := preload("res://src/client/fire_weather.gd")   # fire lights in fog and snow
 const PieceLookScript := preload("res://src/client/piece_look.gd")   # the B4 lights' flame spots (LIGHT_SPOTS)
+const FlameRules := preload("res://src/shared/flame_rules.gd")   # the held torch's light (a standing torch gives the same, QA #217)
+const HELD_TORCH_LIGHT_M := 12.0   # items.json torch light_m (held_item reads it from the item; a placed torch has no item row)
 const WOOD_DARK := Color(0.30, 0.20, 0.11)
 const WOOD := Color(0.42, 0.29, 0.16)
 const WOOD_PALE := Color(0.62, 0.48, 0.30)
@@ -1198,6 +1200,7 @@ static func lit_fixture(kind: String) -> Node3D:
 	var light_at: Vector3 = Vector3(0.0, 1.0, 0.5)
 	var range_m: float = 8.0
 	var energy: float = 1.2
+	var falloff: float = LIGHT_FALLOFF
 
 	match kind:
 		"wall_torch":
@@ -1211,10 +1214,12 @@ static func lit_fixture(kind: String) -> Node3D:
 			range_m = 6.5
 			energy = 1.9
 		"standing_torch":
+			# QA #217 (DungeonMaster 26 Dec 2026): a torch stuck in the ground gives the light it gave in the hand (was 6.5 m, about a third).
 			spots = [[Vector3(0.0, 0.89, 0.08), Vector3(0.9, 0.72, 0.9)], [Vector3(0.05, 0.88, 0.07), Vector3(0.5, 0.45, 0.5)]]
 			light_at = Vector3(0.0, 1.2, 0.15)
-			range_m = 6.5
-			energy = 1.9
+			range_m = HELD_TORCH_LIGHT_M * FlameRules.TORCH_REACH_MULT
+			energy = FlameRules.TORCH_LIGHT_ENERGY
+			falloff = FlameRules.TORCH_LIGHT_ATTENUATION
 		"chandelier":
 			for k in 6:
 				var a: float = TAU * float(k) / 6.0
@@ -1278,7 +1283,7 @@ static func lit_fixture(kind: String) -> Node3D:
 	light.light_color = Color(1.0, 0.62, 0.3)
 	light.omni_range = range_m
 	light.light_energy = energy
-	light.omni_attenuation = LIGHT_FALLOFF
+	light.omni_attenuation = falloff
 	light.set_meta("base_energy", energy)
 	light.shadow_enabled = false
 	light.position = light_at

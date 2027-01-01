@@ -8041,9 +8041,39 @@ func _site_lines(site: Array, title: String = "") -> String:
 			continue
 
 		var colour: String = "#55ee66" if int(line[2]) >= need else "#ff5555"
-		lines.append("[color=%s]%d %s  (%d to hand)[/color]" % [colour, need, table.cost_sentence(table.number_of(str(line[0]))), int(line[2])])
+		var where: String = "" if int(line[2]) >= need else made_where(str(line[0]))
+		lines.append("[color=%s]%d %s  (%d to hand)%s[/color]" % [colour, need, table.cost_sentence(table.number_of(str(line[0]))), int(line[2]), where])
 
 	return "[center]%s[/center]" % "\n".join(lines)
+
+
+# Where a missing material is made, for the blueprint list's red lines (QA #201, DungeonMaster: "wooden pins? where are they, where do I look, how
+# do I build it?"): "made by hand" when any recipe that gives it needs no station (planks: recipe 159, not the sawmill), else the station of the
+# lowest numbered recipe, "made at a wooden workbench" (_station_label). "" for a material no recipe makes (logs, stones, clay) and for one the
+# player gathers off the ground though a recipe also gives it (GATHERED_TOO: sticks, also cut from blackthorn).
+const GATHERED_TOO := ["stick"]
+
+
+func made_where(item_id: String) -> String:
+	if recipes == null or GATHERED_TOO.has(item_id):
+		return ""
+
+	var first: Dictionary = {}
+
+	for number in recipes.makers_of(table.number_of(item_id)):   # recipe_table never loads retired rows
+		var r: Dictionary = recipes.recipe(int(number))
+
+		if str(r.get("station", "")) == "":
+			return " - made by hand"
+
+		if first.is_empty():
+			first = r
+
+	if first.is_empty():
+		return ""
+
+	var label: String = _station_label(first)
+	return " - made at %s %s" % ["an" if "aeiou".contains(label.left(1).to_lower()) else "a", label]
 
 
 # A blueprint's name for its list: the piece it builds, "Wall - Crude (blueprint)".
