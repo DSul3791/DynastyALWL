@@ -5428,6 +5428,9 @@ func _flame_near(at: Vector3, reach: float) -> bool:
 # A burning fire arrow comes down (Part C plan 6): a laid fire with wood on it, or an unlit placed light (a torch post), within
 # fire_arrow.ignite_m of where it fell catches. Open rain still beats it, as with a lit hand. No spread: nothing else burns.
 func _arrow_ignite(at: Vector3) -> String:
+	if _bow == null:
+		_bow = BowScript.new()   # its cfg holds fire_arrow (as _shoot makes it at the first shot; a test may land an arrow with no shot)
+
 	var reach: float = float(_bow.cfg.get("fire_arrow", {}).get("ignite_m", 0.6))
 	var raining: bool = _rain_here(at) >= RAIN_PUTS_OUT
 
@@ -36769,7 +36772,7 @@ func _is_hearth(it: Dictionary) -> bool:
 	if not it.has("fire"):
 		return false
 
-	if _hearth_n == 0:
+	if _hearth_n == 0 and table != null:   # a bare test server may have no item table
 		_hearth_n = table.number_of("fireplace")
 
 	return _hearth_n > 0 and int(it.get("number", 0)) == _hearth_n

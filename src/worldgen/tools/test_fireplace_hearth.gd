@@ -121,7 +121,7 @@ func _init() -> void:
 	# 3. Lit as a campfire; the Fireplace follows; campfire recipes; roasting.
 	check(not f.station_near(1, "campfire"), "cold: it serves no campfire recipe")
 	f._light(1, inv, hid)
-	check(f.fire_is_lit(int(f._items[hid]["fire"]["state"])), "E lights it as a campfire")
+	check(ItemsScript.fire_is_lit(int(f._items[hid]["fire"]["state"])), "E lights it as a campfire")
 	check(f._fire_class_of_state(int(f._items[hid]["fire"]["state"])) == "firewood", "three or more firewood: the medium (firewood) fire")
 	f._lights_tick(0.25)
 	check(bool(f._items[fp]["struct"].get("lit", false)), "the Fireplace is lit with it (its flames, smoke, comfort and crane)")
@@ -141,7 +141,7 @@ func _init() -> void:
 	for _k in 10:
 		f._fires(1.0)
 
-	check(f.fire_is_lit(int(f._items[hid]["fire"]["state"])), "heavy rain with no roof: the hearth burns on (under its breast and chimney)")
+	check(ItemsScript.fire_is_lit(int(f._items[hid]["fire"]["state"])), "heavy rain with no roof: the hearth burns on (under its breast and chimney)")
 	rain = 0.0
 	f._put_out_fire(1, hid)
 	said.clear()
@@ -193,9 +193,11 @@ func _init() -> void:
 	check(float(f._items[hid].get("left", 0.0)) >= 1.0e8, "a lit hearth fire never runs out of world time")
 	var hrow: Dictionary = {"state": int(f._items[hid]["fire"]["state"]), "pos": hat, "yaw": 0.0}
 	var bench: Dictionary = f._structures["workbench"]
-	check(PlacementRules.keeps_off(f._structures_cfg, bench, hat + Vector3(1.5, 0.0, 0.0), 0.0, hrow) != "", "a campfire keeps a workbench 2.5 m off")
+	var gap: float = float(f._structures_cfg.get("gap_m", 2.5))   # structures.json gap_m (1 m now)
+	var near: Vector3 = hat + Vector3(gap * 0.6, 0.0, 0.0)
+	check(PlacementRules.keeps_off(f._structures_cfg, bench, near, 0.0, hrow) != "", "a campfire keeps a workbench %.1f m off" % gap)
 	hrow["hearth"] = true
-	check(PlacementRules.keeps_off(f._structures_cfg, bench, hat + Vector3(1.5, 0.0, 0.0), 0.0, hrow) == "", "the hearth fire keeps nothing off (the Fireplace is the piece in the way)")
+	check(PlacementRules.keeps_off(f._structures_cfg, bench, near, 0.0, hrow) == "", "the hearth fire keeps nothing off (the Fireplace is the piece in the way)")
 	said.clear()
 	f._autoload_fire(1, hid, store_of(f, hid), n.call("log"))
 	check(store_of(f, hid).count_of(n.call("log")) == 0 and said.has(ItemsScript.HEARTH_REFUSE_SAY), "Load from nearby piles refuses logs at the hearth (%s)" % str(said))
@@ -205,7 +207,7 @@ func _init() -> void:
 	f._lights_tick(0.25)
 	check(int(f._items[hid]["fire"]["state"]) == 9 and not bool(f._items[fp]["struct"].get("lit", false)), "put out with firewood in: a laid, cold hearth")
 	var arrow: String = f._arrow_ignite(hat)
-	check(arrow == "fire" and f.fire_is_lit(int(f._items[hid]["fire"]["state"])), "a fire arrow lights the hearth fire, not the Fireplace alone (%s)" % arrow)
+	check(arrow == "fire" and ItemsScript.fire_is_lit(int(f._items[hid]["fire"]["state"])), "a fire arrow lights the hearth fire, not the Fireplace alone (%s)" % arrow)
 	f._lights_tick(0.25)
 	check(bool(f._items[fp]["struct"].get("lit", false)), "and the Fireplace follows it")
 	f._put_out_fire(1, hid)
@@ -214,12 +216,12 @@ func _init() -> void:
 	inv.add(n.call("firewood"), 2)
 	said.clear()
 	f._light(1, inv, hid)
-	check(bool(f._items[hid]["fire"]["covered"]) and f.fire_is_lit(int(f._items[hid]["fire"]["state"])), "E in heavy rain with no roof: the hearth is covered and lights (%s)" % str(said))
+	check(bool(f._items[hid]["fire"]["covered"]) and ItemsScript.fire_is_lit(int(f._items[hid]["fire"]["state"])), "E in heavy rain with no roof: the hearth is covered and lights (%s)" % str(said))
 
 	for _k in 3:
 		f._fires(60.0)   # night-skip steps pass the 30 s roof recheck
 
-	check(f.fire_is_lit(int(f._items[hid]["fire"]["state"])) and bool(f._items[hid]["fire"]["covered"]), "60 s steps in heavy rain: the roof recheck keeps the hearth covered and it burns on")
+	check(ItemsScript.fire_is_lit(int(f._items[hid]["fire"]["state"])) and bool(f._items[hid]["fire"]["covered"]), "60 s steps in heavy rain: the roof recheck keeps the hearth covered and it burns on")
 	rain = 0.0
 	f._peer_pos[1] = hat
 	f._in_fire_s.erase(1)
@@ -236,7 +238,7 @@ func _init() -> void:
 	var old_h: int = hearth_of(f, old)
 	var want: int = ceili(10000.0 / fuel_s - 0.0001)
 	check(old_h >= 0 and store_of(f, old_h).count_of(n.call("firewood")) == want, "its 10000 s of fuel comes back as %d whole firewood (%d)" % [want, store_of(f, old_h).count_of(n.call("firewood")) if old_h >= 0 else -1])
-	check(old_h >= 0 and f.fire_is_lit(int(f._items[old_h]["fire"]["state"])) and bool(f._items[old]["struct"].get("lit", false)), "and it burns on")
+	check(old_h >= 0 and ItemsScript.fire_is_lit(int(f._items[old_h]["fire"]["state"])) and bool(f._items[old]["struct"].get("lit", false)), "and it burns on")
 	check(old_h >= 0 and absf(float(f._items[old_h]["fire"].get("char", 0.0)) - 0.4) < 0.001 and not f._items[old]["struct"].has("fuel_left"), "the part-made charcoal goes on in the fire; fuel_left is gone")
 	store_of(f, old_h).add(n.call("raw_meat"), 3)
 	var kept_wood: int = store_of(f, old_h).count_of(n.call("firewood"))
@@ -255,7 +257,7 @@ func _init() -> void:
 	var h2: int = hearth_of(f, old2) if old2 >= 0 else -1
 	check(h2 >= 0, "after a restart the Fireplace has exactly one hearth fire (%d)" % h2)
 	check(h2 >= 0 and (f._items[h2]["pos"] as Vector3).distance_to(spot) < 0.01 and store_of(f, h2).count_of(n.call("firewood")) == kept_wood and store_of(f, h2).count_of(n.call("raw_meat")) == 3, "its store is kept: %d firewood, 3 raw meat" % kept_wood)
-	check(h2 >= 0 and f.fire_is_lit(int(f._items[h2]["fire"]["state"])) and bool(f._items[old2]["struct"].get("lit", false)), "and it still burns")
+	check(h2 >= 0 and ItemsScript.fire_is_lit(int(f._items[h2]["fire"]["state"])) and bool(f._items[old2]["struct"].get("lit", false)), "and it still burns")
 
 	# 8. Taken down.
 	f._items.erase(old2)

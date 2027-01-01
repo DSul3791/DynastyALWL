@@ -286,8 +286,11 @@ func _init() -> void:
 	var fp_hearth: int = items._hearth_ensure(fireplace)   # a Fireplace burns in its hearth fire, as a campfire (Dave 1 Jan 2027)
 	items._fire_store(items._items[fp_hearth]["fire"]).add(num("firewood"), 20)
 	items._fire_apply_store(items._items[fp_hearth]["fire"], items._fire_store(items._items[fp_hearth]["fire"]))
+	items.report_position(1, items._items[fp_hearth]["pos"])   # E lights a fire within reach, as a player at the hearth
 	items._light(1, inv, fp_hearth)
+	items.report_position(1, hearth_at)
 	items._lights_tick(0.25)
+	check(ItemsScript.fire_is_lit(int(items._items[fp_hearth]["fire"]["state"])), "4b-0. the fireplace's hearth fire is lit")
 	craft("cook_hunters_stew", 1, 40)
 	check(have("hunters_stew") == int(recipe("cook_hunters_stew")["gives"][1]), "4b. with the fireplace burning the crane cooks the stew (campfire pot work)")
 	items._put_out_fire(1, fp_hearth)

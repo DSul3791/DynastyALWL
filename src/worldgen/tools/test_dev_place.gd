@@ -41,7 +41,7 @@ func _init() -> void:
 	check(lean != 0 and bed != 0 and CoverScript.at(Vector3(10.0, 11.0, 10.0), index) > 0.5, "a lean-to with a bed in it is placed and has its roof")
 	var fireplace: int = items.dev_place("fireplace@15,10,90,lit")
 	var hearth: int = items._hearth_ensure(fireplace) if fireplace != 0 else -1
-	check(fireplace != 0 and bool(items._items[fireplace]["struct"].get("lit", false)) and hearth >= 0 and items.fire_is_lit(int(items._items[hearth]["fire"]["state"])), "a fireplace placed lit burns (in its hearth fire)")
+	check(fireplace != 0 and bool(items._items[fireplace]["struct"].get("lit", false)) and hearth >= 0 and ItemsScript.fire_is_lit(int(items._items[hearth]["fire"]["state"])), "a fireplace placed lit burns (in its hearth fire)")
 	var torch: int = items.dev_place("wall_torch@16,10,0")
 	check(torch != 0 and not bool(items._items[torch]["struct"].get("lit", false)), "a torch placed without `lit` is out")
 	var fire: int = items.dev_place("campfire@20,20,0,lit")
