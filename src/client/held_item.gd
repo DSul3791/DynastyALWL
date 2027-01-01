@@ -190,6 +190,7 @@ var _snap_held: Array = []
 var _snap_held_aim: Vector3 = Vector3.ZERO
 var _snap_held_for: Array = []
 const SNAP_HOLD_M := 0.75
+const SNAP_HOLD_SHARE := 0.04   # far off the hold grows with the aim's distance (1.6 m at the 40 m blueprint reach), so a small mouse move there does not jump the ghost
 var _first_person: bool = true
 var _avatar_rig                          # the full body (ragdoll_body.gd) drawn in third person, or null
 var carrying_log: bool = false             # a large log on the shoulder (terrain_client sets it every frame): the right hand steadies it, so its tool is put away and comes back when the log is laid down (TEST-010)
@@ -811,10 +812,10 @@ func _snap_free() -> bool:
 
 
 # The snap the ghost shows (QA #241): an anchored snap (a building piece or a foundation) taken at one aim is held while the aim stays within
-# SNAP_HOLD_M of that aim and nothing it was for changed (the piece, R's turn, the lift, snap off, the rows near: a piece set down or taken
+# SNAP_HOLD_M (or SNAP_HOLD_SHARE of the aim's distance, far off) of that aim and nothing it was for changed (the piece, R's turn, the lift, snap off, the rows near: a piece set down or taken
 # away drops it). The server snaps the sent spot again, so a held spot goes down where it shows. Every other answer is snap()'s own.
-func held_snap(snapped: Array, aim_at: Vector3, anchored: bool, asked: Array) -> Array:
-	if not _snap_held.is_empty() and _snap_held_for == asked and _snap_held_aim.distance_to(aim_at) <= SNAP_HOLD_M:
+func held_snap(snapped: Array, aim_at: Vector3, anchored: bool, aim_m: float, asked: Array) -> Array:
+	if not _snap_held.is_empty() and _snap_held_for == asked and _snap_held_aim.distance_to(aim_at) <= maxf(SNAP_HOLD_M, SNAP_HOLD_SHARE * aim_m):
 		return _snap_held   # still on the anchor it snapped to: no flicker to a neighbour (or off it) until the aim clearly leaves
 
 	_snap_held = snapped if anchored and bool(snapped[2]) else []
@@ -2855,8 +2856,8 @@ func _update_blueprint() -> void:
 		var floor_hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(drop)
 		aim_at = aim_at if floor_hit.is_empty() else (floor_hit["position"] as Vector3)
 
-	var anchored: bool = bool(PlacementRules.structure_of_kit(_placement, kit).get("piece", false)) or bool(PlacementRules.structure_of_kit(_placement, kit).get("foundation", false))
-	var on_grid: Array = held_snap(PlacementRules.snap(_placement, kit, aim_at, posmod(facing + build_turn, 360), snap_rows, clampi(lift_steps, 0, 1), _snap_free()), aim_at, anchored, [kit, build_turn, lift_steps, _snap_free(), snap_rows.size()])
+	var anchored: bool = (bool(PlacementRules.structure_of_kit(_placement, kit).get("piece", false)) or bool(PlacementRules.structure_of_kit(_placement, kit).get("foundation", false))) and not _snap_free()   # with V the piece keeps the aimed spot (R-BUILD-SNAP-TOGGLE)
+	var on_grid: Array = held_snap(PlacementRules.snap(_placement, kit, aim_at, posmod(facing + build_turn, 360), snap_rows, clampi(lift_steps, 0, 1), _snap_free()), aim_at, anchored, from.distance_to(aim_at), [kit, build_turn, lift_steps, _snap_free(), snap_rows.size()])
 	_blueprint_at = on_grid[0]
 	_blueprint_yaw = int(on_grid[1])
 
