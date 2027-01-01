@@ -36440,15 +36440,6 @@ func _cold_frame_over(at: Vector3) -> bool:
 # panel within FarmRules.GLASS_REACH_M of `at` on the ground plan. Rain does not reach the soil under it; the crop sows a month earlier, grows a
 # month longer, keeps its seedlings through the frost and gives FarmRules.GLASS_YIELD.
 # shortcut: one glass piece over the spot counts, whatever its height and the walls; a 10 m garden block asks at its middle only.
-# _under_glass against `spots`, the glass roofs' positions gathered in one walk (_plots_tick): the same answer, without an _ids_near per bed.
-func _glass_over(spots: Array, at: Vector3) -> bool:
-	for p in spots:
-		if Vector2(p.x - at.x, p.z - at.z).length() <= FarmRules.GLASS_REACH_M:
-			return true
-
-	return false
-
-
 func _under_glass(at: Vector3) -> bool:
 	var reach: float = FarmRules.GLASS_REACH_M
 
@@ -36456,6 +36447,15 @@ func _under_glass(at: Vector3) -> bool:
 		var it: Dictionary = _items.get(id, {})
 
 		if it.has("struct") and FarmRules.GLASS_KINDS.has(str(it["struct"].get("kind", ""))) and not it["struct"].has("site") and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= reach:
+			return true
+
+	return false
+
+
+# _under_glass against `spots`, the glass roofs' positions gathered in one walk (_plots_tick): the same answer, without an _ids_near per bed.
+func _glass_over(spots: Array, at: Vector3) -> bool:
+	for p in spots:
+		if Vector2(p.x - at.x, p.z - at.z).length() <= FarmRules.GLASS_REACH_M:
 			return true
 
 	return false
