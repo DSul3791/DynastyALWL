@@ -516,3 +516,27 @@ static func works_of(t: Dictionary, job: Dictionary) -> String:
 		return ""
 
 	return id.substr(head.length(), id.rfind("_lot") - head.length())
+
+
+# Whether a good reaching the town's store wakes this blocked build or smith order before the next day (GATE_3210 follow-up a; live 16460:
+# the town hall "waits for 1 metal_window" was woken by every log haul, 77 times, and held its crew). `item` "" wakes all, as before. An
+# order wakes for a good it waits on (a build's blocked_on, a smith's needs) or a member of that group (a substitute: log_oak for log).
+# An order with no list (an old save, or blocked for another reason) wakes as before. Every blocked_day ends with its day: the daily
+# check stays, so no order sleeps for ever.
+static func wakes(town, job: Dictionary, item: String) -> bool:
+	if item == "":
+		return true
+
+	var wait: Array = job.get("blocked_on", []) if str(job.get("kind", "")) == "build" else (job.get("needs", []) as Array).map(func(r): return str(r[0]))
+
+	if wait.is_empty():
+		return true
+
+	var table = town.items.get("table") if town.items != null else null
+	var n: int = int(table.number_of(item)) if table != null else 0
+
+	for w in wait:
+		if str(w) == item or (table != null and n > 0 and table.group_members(int(table.number_of(str(w)))).has(n)):
+			return true
+
+	return false

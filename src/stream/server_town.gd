@@ -5602,7 +5602,7 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 		job["waiting"] = []
 		_next_site(job, (job["sites"] as Array).pop_front())
 
-	job["blocked_day"] = _day(_now())
+	job["blocked_day"] = _day(_now()); job["blocked_on"] = (need["needs"] as Array).map(func(r): return str(r[0]))   # what wakes it before the next day (_wake_smith)
 	_log(t, "%s waits for %s" % [str(job.get("name", "the sawmill")), ", ".join((need["needs"] as Array).map(func(r): return "%d %s" % [int(r[1]), str(r[0])]))])
 	return false
 
@@ -7755,7 +7755,7 @@ func _yard_goods(t: Dictionary, kind: String, count: int) -> void:
 	t["goods_piled"] = int(t.get("goods_piled", 0)) + count
 	y["piles"] = piles
 	y["goods"] = goods
-	_wake_smith(t)
+	_wake_smith(t, items.town_item_id(int(kind)))
 
 
 # --- The warehouse, part 2 (Dave 20 Dec 2026: crates inside, a warehouse manager sorts the goods into the proper crates; coordinator 20 Dec:
@@ -7972,9 +7972,9 @@ func _keep_warehouse(t: Dictionary) -> void:
 
 # Something came onto the yard's piles (ore, a log, goods): a smith who waits for the day tries again (Lane A #2726: ore that came after he
 # had waited sat until the next morning).
-func _wake_smith(t: Dictionary) -> void:   # and the build orders (Lane A #2728: the inn waited a day for metal windows already on the yard)
+func _wake_smith(t: Dictionary, item: String = "") -> void:   # and the build orders (Lane A #2728: the inn waited a day for metal windows already on the yard); only those waiting on `item` (BuildOrder.wakes)
 	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) in ["smith", "build"] and not (bool(job.get("bridge", false)) and int(job.get("site", -1)) < 0):   # a bridge Pax could not lay waits its day (review #3110)
+		if str(job.get("kind", "")) in ["smith", "build"] and not (bool(job.get("bridge", false)) and int(job.get("site", -1)) < 0) and BuildOrder.wakes(self, job, item):   # a bridge Pax could not lay waits its day (review #3110)
 			job.erase("blocked_day")
 
 
@@ -10253,7 +10253,7 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 			job.erase("chop")
 
 			if str(job.get("kind", "")) in ["clear", "path"]:
-				_wake_smith(t); preload("res://src/stream/town_centre_logs.gd").mark(self, t, job, (row["a"] as Vector3).lerp(row["b"], [0.0, 0.5, 1.0][look]))   # a felled log at the centre or on its paths: the camp's benches may wait for one (Lane A #2738, 6bcd5350); its crew piles its logs next
+				_wake_smith(t, "log"); preload("res://src/stream/town_centre_logs.gd").mark(self, t, job, (row["a"] as Vector3).lerp(row["b"], [0.0, 0.5, 1.0][look]))   # a felled log at the centre or on its paths: the camp's benches may wait for one (Lane A #2738, 6bcd5350); its crew piles its logs next
 
 			return false   # one tree a step
 
@@ -10397,7 +10397,7 @@ func _yard_logs(t: Dictionary, number: int, count: int) -> void:
 	piles[kind] = items.crew_pile_logs(int(piles[kind]), _pile_spot(y, order.find(kind)), number, count, -dir.orthogonal().angle(), str(t["id"]))
 	t["logs_piled"] = int(t.get("logs_piled", 0)) + count
 	y["piles"] = piles
-	_wake_smith(t)
+	_wake_smith(t, items.town_item_id(number))
 
 
 # Log pile slot k along the yard's far end, 4 m apart. With the yard's kinds known (_yard_logs: y["hard"]), the hardwood piles fill the far
