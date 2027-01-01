@@ -6594,7 +6594,7 @@ func _yard_has(t: Dictionary, item: String) -> bool:
 # The sawyer's step (NPC same rules, Dave 23 Dec 2026: no goods out of the air): he walks to a yard log pile, takes one log of that pile's kind,
 # carries it to the mill and saws it there (works.sawmill.lumber_a_log, the Sawmill's lumber recipe yield); with lumber in hand he walks to the
 # yard's goods end first and lays it there, then on to a log pile for the next log. No log in the yard and no lumber in hand: he waits at the mill.
-# Each log is three steps and three walks (saw_steps_per_hour 30: at most about 10 logs a game hour, fewer the farther the mill).
+# A trip: the logs taken at the pile, works.sawmill.cuts_a_log steps a log at the mill (saw_steps_per_hour 75: 144 game s, a player's Lumber recipe), the lumber laid; walks between.
 func _saw_step(t: Dictionary, job: Dictionary) -> bool:
 	if bool(job.get("by_hand", false)): return HandSaw.saw_step(self, t, job)   # before the mill: by hand at the yard bench
 
@@ -6619,7 +6619,7 @@ func _saw_step(t: Dictionary, job: Dictionary) -> bool:
 		job["log"] = int(items.crew_pile_take(int(y.get("piles", {}).get(kind, -1)), str(t["id"]), MillRun.logs_a_trip(self, t, HandSaw.logs_a_trip(self)))[1])   # one or two softwood logs on the shoulder (hand_saw.gd); a sleigh load to a far mill (town_mill_run.gd)
 		_dirty = true
 		return false
-
+	if int(job.get("log", 0)) > 0 and preload("res://src/stream/town_station_time.gd").saw_more(self, job): return false   # still sawing: works.sawmill.cuts_a_log steps a log (a player's recipe time)
 	if int(job.get("log", 0)) > 0 and bool(job.get("hardwood", false)):   # hardwood logs: Hardwood boards (town_boards.gd)
 		job["boards"] = int(job.get("boards", 0)) + TownBoards.saw(self, t, int(job["log"]), "hardwood_board")
 		job["log"] = 0
@@ -10135,7 +10135,7 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 				var went: String = str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", "")) + str(job.get("rock", "")) + str(job.get("loose", ""))
 				var finished: bool = _step_job(t, job)
 
-				if str(job.get("kind", "")) in ["build", "yard", "lot", "drop", "saw", "smith", "farm", "bake", "shaft", "mine"] \
+				if str(job.get("kind", "")) in ["build", "yard", "lot", "drop", "saw", "smith", "farm", "bake", "shaft", "mine", "haul"] \
 						and str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", "")) + str(job.get("rock", "")) + str(job.get("loose", "")) != went:   # shaft: off for the timbers, or back with them; mine: to the next rock or loose ore piece (review #3143)
 					job["acc"] = fmod(float(job["acc"]), 1.0)   # the builders walk now (to the pile, or back to the site): no more steps until they stand there; the part step is kept (NPC_NEEDS_PLAN 3.13)
 					job["step_s"] = _now()   # a trip is work: Tom's crew check does not call them back for it

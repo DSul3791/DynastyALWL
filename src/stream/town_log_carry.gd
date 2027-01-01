@@ -51,7 +51,7 @@ static func step(town, t: Dictionary, job: Dictionary, take: Callable) -> Array:
 			job.erase("carry")
 			job.erase("go")   # back to the logs
 		else:
-			job["go"]["hands"] = 0   # the ones who came laid theirs: the rest lay the others when they come
+			job["go"]["hands"] = 0   # the ones who came laid theirs; the next step lays the rest for whoever is there (a straggler's load may land a little early)
 
 		return out if not out.is_empty() else BUSY
 
@@ -68,7 +68,7 @@ static func step(town, t: Dictionary, job: Dictionary, take: Callable) -> Array:
 		count += int(row[1])
 
 	var at: Vector3 = drop_at(town, t, int(taken[0][0]))
-	job["carry"] = taken
+	job["carry"] = taken.map(func(r): return [int(r[0]), int(r[1])])   # [number, count] only: crew_take_logs adds a girth (NAN for a plain log), and the job is saved
 	job["go"] = {"at": [at.x, at.y, at.z], "n": count, "per": per, "hands": hands, "s": town._now()}
 	town._dirty = true
 	return BUSY

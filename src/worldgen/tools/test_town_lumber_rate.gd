@@ -134,7 +134,8 @@ func _init() -> void:
 	town._saw_step(t, job)
 	check(int(job.get("log", 0)) == 2 and int(fake.piles[11]) == 1, "two logs a trip to the mill")
 	var sawn_was: int = int(t.get("lumber_sawn", 0))
-	town._saw_step(t, job)
+	for _c in 6:   # works.sawmill.cuts_a_log 3 steps a log, 2 logs: a player's Lumber recipe time each
+		town._saw_step(t, job)
 	check(int(job.get("lumber", 0)) == 12 and int(t.get("lumber_sawn", 0)) == sawn_was + 12 and str(job.get("go", {}).get("to", "")) == "goods", "at the mill: 12 lumber, then to the goods end")
 	fake.piles[11] = 0
 	job.erase("go")
