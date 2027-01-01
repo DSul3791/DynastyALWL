@@ -32,13 +32,16 @@ MADE_LINE = wiki_howto.MADE_LINE
 USED_LINE = re.compile(r"Used (in|to build) ")   # "Used to build X" is an older form of the same line
 ADDON_LINE = re.compile(r"(Raises a .* one level|Opens at level \d+: )")   # a station add-on's lines (QA #236), made here from the data
 DATA_LINE = wiki_howto.DATA_LINE   # what an item does, read from the data (wiki_howto.data_uses)
-# Held by an open PR that writes their entries and lines itself (coordinator 1 Jan 2027): #3231 the rain cloaks, the fireplace thread's sand PR
-# the sand and gravel lines. shortcut: drop a key from here when its PR merges.
-HELD_ELSEWHERE = {"wool_cloak", "wool_coat", "oilcloth_cloak", "sand", "gravel"}
+HELD_ELSEWHERE = wiki_howto.HELD_ELSEWHERE   # the rain cloaks, sand and gravel: held by their own PRs
 
 
 def _name(game, iid):
     return game.get(iid, {}).get("name", iid.replace("_", " ")).lower()
+
+
+def _wild(plant):
+    """'a wild X', or 'a X' when X already starts with 'wild' (wild banana, wild rose)."""
+    return wiki_howto._a(plant if plant.startswith("wild ") else "wild " + plant)
 
 
 def world_lines(game):
@@ -54,8 +57,8 @@ def world_lines(game):
         d = structures.get(kind, {})
         return _name(game, d.get("item") or d.get("kit") or kind) if isinstance(d, dict) else kind.replace("_", " ")
     rules = [
-        (r"a flora yield$", lambda m, k: "Gather it from a wild %s." % wiki_howto._and(sorted({(e.get("display") or e["name"]).lower() for e in flora if k in e.get("yields", []) and e.get("kind") != "tree"})[:3], "or")),
-        (r"a shrub dug up whole \((\w+)\)$", lambda m, k: "Dig up a wild %s whole with a %s." % (_name(game, k).replace(" bush", "").rstrip(), _name(game, m.group(1)).split(" - ")[-1] if " - " in _name(game, m.group(1)) else "pick")),
+        (r"a flora yield$", lambda m, k: "Gather it from %s." % wiki_howto._and([_wild(n) for n in sorted({(e.get("display") or e["name"]).lower() for e in flora if k in e.get("yields", []) and e.get("kind") != "tree"})[:3]], "or")),
+        (r"a shrub dug up whole \((\w+)\)$", lambda m, k: "Dig up %s whole with a %s." % (_wild(_name(game, k).replace(" bush", "").rstrip()), _name(game, m.group(1)).split(" - ")[-1] if " - " in _name(game, m.group(1)) else "pick")),
         (r"grown from (\w+) \((\w+)\)$", lambda m, k: "Grow it in a garden from %s, then reap it." % _name(game, m.group(1))),
         (r"a (\w+) hen's brood in a coop$", lambda m, k: "Hatched by a %s hen kept in a coop." % m.group(1)),
         (r"a young (\w+) grown in a coop$", lambda m, k: "A young %s grows into one in a coop." % m.group(1)),
@@ -78,10 +81,14 @@ def world_lines(game):
     return out
 
 
-def listed(key, it, groups, placed):
+def listed(key, it, groups, placed, game):
     """Whether an item should have an encyclopedia entry: a live item a player can hold. Not an ingredient group (a recipe's "any of"), a
-    placed piece's own item (its kit has the entry), a beast sold as a live animal, a future placeholder or wiki_howto.SKIP."""
-    return not (it.get("retired") or it.get("future") or it.get("beast_of") or key in groups or key in placed or key in wiki_howto.SKIP)
+    placed piece's own item when its kit has the entry (a piece whose kit is retired or future keeps its own), a beast sold as a live animal,
+    a future placeholder or wiki_howto.SKIP."""
+    if it.get("retired") or it.get("future") or it.get("beast_of") or key in groups or key in wiki_howto.SKIP:
+        return False
+    kit = placed.get(key)
+    return not (kit and kit in game and listed(kit, game[kit], groups, {}, game))
 
 
 def _addon_lines():
@@ -135,7 +142,7 @@ def _synced():
     groups, placed = _groups_placed()
     uses_note = _load("item_uses.json")["uses"]
     for key, it in game.items():   # a live item with no entry gets one (its obtainable_now comes from tools/encyclopedia_reach.py --write)
-        if key not in enc["items"] and key not in HELD_ELSEWHERE and listed(key, it, groups, placed):
+        if key not in enc["items"] and key not in HELD_ELSEWHERE and listed(key, it, groups, placed, game):
             diffs.append("encyclopedia.json %s: no entry" % key)
             enc["items"][key] = {"name": it.get("name", key), "kind": it.get("kind", "material"), "description": it.get("description", ""), "how_to_get": [], "used_for": [], "obtainable_now": False}
     world_of = None
@@ -175,7 +182,7 @@ def _synced():
 
 def _groups_placed():
     groups = {k for k, v in _load("wood_species.json").get("ingredient_groups", {}).items() if isinstance(v, list)}
-    placed = {d["item"] for d in _load("structures.json")["structures"].values() if isinstance(d, dict) and d.get("item") and d.get("kit") and d["item"] != d["kit"]}
+    placed = {d["item"]: d["kit"] for d in _load("structures.json")["structures"].values() if isinstance(d, dict) and d.get("item") and d.get("kit") and d["item"] != d["kit"]}
     return groups, placed
 
 
@@ -192,7 +199,7 @@ def gaps():
     groups, placed = _groups_placed()
     out = []
     for key, it in sorted(items.items()):
-        if key in HELD_ELSEWHERE or not listed(key, it, groups, placed):
+        if key in HELD_ELSEWHERE or not listed(key, it, groups, placed, items):
             continue
         e = enc.get(key)
         if e is None:
@@ -209,10 +216,8 @@ def gaps():
 # Gaps owed when the check came in (1 Jan 2027): each needs a fact the data does not hold (a use that is not built yet, a tool's world use
 # that is not in TOOL_USE). check_player_text fails on any gap NOT in this list, so a new item without text fails; remove a line when it is filled.
 KNOWN_GAPS = {
-    "advanced_well: no used_for line",
     "bee_smoker_dark: no used_for line",
     "beeswax: no how_to_get line",
-    "belladonna_leaves: no used_for line",
     "bellows: no used_for line",
     "bird_trap: no used_for line",
     "blueberry_pulp: no how_to_get line",
@@ -225,7 +230,6 @@ KNOWN_GAPS = {
     "clay_jug: no used_for line",
     "compost: no used_for line",
     "copper_drip_head: no used_for line",
-    "crude_table: no used_for line",
     "deer_call: no used_for line",
     "dye: no used_for line",
     "echo_moss: no used_for line",
@@ -235,31 +239,24 @@ KNOWN_GAPS = {
     "felled_trunk: no used_for line",
     "fishing_bait: no used_for line",
     "fodder: no used_for line",
-    "foxglove_leaves: no used_for line",
     "frostglass_petals: no used_for line",
     "gloaming_star: no used_for line",
     "gloomthistle_down: no used_for line",
     "gloomthistle_heads: no used_for line",
     "grindstone: no used_for line",
     "grouse_chick: no used_for line",
-    "henbane_leaves: no used_for line",
-    "henbane_seeds: no used_for line",
     "hide_scraper: no used_for line",
     "honey_flowers: no used_for line",
     "horn: no used_for line",
-    "hushfern_fronds: no used_for line",
     "irrigation_trench: no used_for line",
     "lantern_dew: no used_for line",
     "large_bowl: no used_for line",
-    "large_garden_plot: no used_for line",
     "lavender_flowers: no used_for line",
     "logging_bridle: no used_for line",
-    "mine_shaft: no used_for line",
     "mournbloom_petals: no used_for line",
     "mug: no used_for line",
     "nightcrown_blooms: no used_for line",
     "oil: no used_for line",
-    "ornate_table: no used_for line",
     "owlpetals: no used_for line",
     "pheasant_chick: no used_for line",
     "pilgrims_cup_pitchers: no used_for line",
@@ -270,7 +267,6 @@ KNOWN_GAPS = {
     "pit_spiked: no used_for line",
     "pit_spiked_huge: no used_for line",
     "pit_spiked_large: no used_for line",
-    "primitive_well: no used_for line",
     "quenchbell_heads: no used_for line",
     "quenching_trough: no used_for line",
     "rope_net: no used_for line",
@@ -278,7 +274,7 @@ KNOWN_GAPS = {
     "seeds: no used_for line",
     "sevenyear_blossoms: no used_for line",
     "shore_net: no used_for line",
-    "small_garden_plot: no used_for line",
+    "sign: no used_for line",
     "snare: no used_for line",
     "snowball: no how_to_get line",
     "snowball: no used_for line",
@@ -290,10 +286,9 @@ KNOWN_GAPS = {
     "storage_sign: no used_for line",
     "stuffing: no used_for line",
     "sunsilver_leaves: no used_for line",
-    "tent: no used_for line",
+    "thatch_scarecrow: no used_for line",
     "tidecrown_pearls: no used_for line",
     "tilled_bed: no used_for line",
-    "tilled_block: no used_for line",
     "warehouse_desk: no used_for line",
     "waterskin: no used_for line",
     "whetstone: no used_for line",
@@ -303,12 +298,13 @@ KNOWN_GAPS = {
     "window_shutters_2x2: no used_for line",
     "wispbloom_heads: no used_for line",
     "wooden_bowl: no used_for line",
-    "wooden_pipe: no used_for line",
 }
 
 
 def new_gaps():
-    return [g for g in gaps() if g not in KNOWN_GAPS]
+    """New gaps, and KNOWN_GAPS lines that are filled now (remove them, so the gap cannot come back unseen)."""
+    now = gaps()
+    return [g for g in now if g not in KNOWN_GAPS] + ["%s (filled: remove it from KNOWN_GAPS in tools/sync_text_sources.py)" % g for g in sorted(KNOWN_GAPS - set(now))]
 
 
 def main():

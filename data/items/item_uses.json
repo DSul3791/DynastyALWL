@@ -36,6 +36,9 @@
 		"lumber_walnut": "Old species board, kept for old saves. New boards are plain Planks; building blueprints use Planks.",
 		"beam_walnut": "Old species board, kept for old saves. New boards are plain Planks; building blueprints use Planks.",
 		"lumber_maple": "Old species board, kept for old saves. New boards are plain Planks; building blueprints use Planks.",
-		"beam_maple": "Old species board, kept for old saves. New boards are plain Planks; building blueprints use Planks."
+		"beam_maple": "Old species board, kept for old saves. New boards are plain Planks; building blueprints use Planks.",
+		"ladder": "Set flat against a wall, it climbs one storey, 4 m: face it and hold W to climb, S to go down, Space to let go.",
+		"wooden_cold_frame": "Set over a square metre of a garden bed, it keeps the frost off a young crop there in winter.",
+		"wooden_trellis": "Set beside a bed, it makes a climbing crop such as peas within 1.5 m give half again at harvest."
 	}
 }

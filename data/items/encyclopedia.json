@@ -10,7 +10,7 @@
 			],
 			"used_for": [
 				"Used in Acorn mash",
-				"Eaten: 12 kcal when fresh."
+				"Eaten: 12 kcal when fresh. Eaten raw, it makes you sick for 6 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -80,7 +80,7 @@
 			"kind": "material",
 			"description": "Broad glossy leaves of the wild banana.",
 			"how_to_get": [
-				"Gather it from a wild wild banana."
+				"Gather it from a wild banana."
 			],
 			"used_for": [
 				"Used in Plant fiber (banana leaf)"
@@ -136,7 +136,7 @@
 				"Picked from belladonna (summer/autumn)"
 			],
 			"used_for": [
-				"Eaten: 3 kcal when fresh."
+				"Poisonous: not food; eaten, it tastes bitter and you spit it out."
 			],
 			"obtainable_now": true
 		},
@@ -147,7 +147,9 @@
 			"how_to_get": [
 				"Picked from belladonna (summer/autumn)"
 			],
-			"used_for": [],
+			"used_for": [
+				"Poisonous: not food; eaten, it tastes bitter and you spit it out."
+			],
 			"obtainable_now": true
 		},
 		"birch_bark": {
@@ -274,7 +276,7 @@
 				"Used in Forager's stew",
 				"Used in Forager's stew (cooking pot)",
 				"Used in Uncooked mushroom skewers",
-				"Eaten: 10 kcal when fresh."
+				"Eaten: 10 kcal when fresh. Eaten raw, it makes you sick for 6 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -335,7 +337,7 @@
 				"Picked from cinderfoot (all)"
 			],
 			"used_for": [
-				"Eaten: 12 kcal when fresh."
+				"Eaten: 12 kcal when fresh. Eaten raw, it makes you sick for 6 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -410,7 +412,7 @@
 				"Used in Baked apples",
 				"Used in Fruit juice",
 				"Used in Fruit leather",
-				"Eaten: 52 kcal when fresh."
+				"Eaten: 52 kcal when fresh. Eaten raw, it makes you sick for 6 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -652,7 +654,7 @@
 			],
 			"used_for": [
 				"Used in Boiled fiddleheads",
-				"Eaten: 3 kcal when fresh."
+				"Eaten: 3 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -673,7 +675,7 @@
 				"Harvested from fly agaric"
 			],
 			"used_for": [
-				"Eaten: 12 kcal when fresh."
+				"Poisonous: not food; eaten, it tastes bitter and you spit it out."
 			],
 			"obtainable_now": true
 		},
@@ -704,7 +706,9 @@
 			"how_to_get": [
 				"Harvested from foxglove"
 			],
-			"used_for": [],
+			"used_for": [
+				"Poisonous: not food; eaten, it tastes bitter and you spit it out."
+			],
 			"obtainable_now": true
 		},
 		"frostglass_petals": {
@@ -882,7 +886,9 @@
 			"how_to_get": [
 				"Picked from henbane (summer)"
 			],
-			"used_for": [],
+			"used_for": [
+				"Poisonous: not food; eaten, it tastes bitter and you spit it out."
+			],
 			"obtainable_now": true
 		},
 		"henbane_seeds": {
@@ -892,7 +898,9 @@
 			"how_to_get": [
 				"Picked from henbane (summer)"
 			],
-			"used_for": [],
+			"used_for": [
+				"Poisonous: not food; eaten, it tastes bitter and you spit it out."
+			],
 			"obtainable_now": true
 		},
 		"herbs": {
@@ -1006,7 +1014,9 @@
 			"how_to_get": [
 				"Picked from hushfern (summer/autumn)"
 			],
-			"used_for": [],
+			"used_for": [
+				"Poisonous: not food; eaten, it tastes bitter and you spit it out."
+			],
 			"obtainable_now": true
 		},
 		"juniper_berries": {
@@ -1099,7 +1109,7 @@
 				"Harvested from lumencap"
 			],
 			"used_for": [
-				"Eaten: 12 kcal when fresh."
+				"Eaten: 12 kcal when fresh. Eaten raw, it makes you sick for 6 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -1186,7 +1196,7 @@
 				"Picked from mirrorcap (autumn)"
 			],
 			"used_for": [
-				"Eaten: 12 kcal when fresh."
+				"Eaten: 12 kcal when fresh. Eaten raw, it makes you sick for 6 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -1200,7 +1210,7 @@
 			"used_for": [
 				"Used in Stewed morels",
 				"Used in Uncooked mushroom skewers",
-				"Eaten: 7 kcal when fresh."
+				"Eaten: 7 kcal when fresh. Eaten raw, it makes you sick for 6 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -1340,7 +1350,7 @@
 			],
 			"used_for": [
 				"Used in Uncooked mushroom skewers",
-				"Eaten: 36 kcal when fresh."
+				"Eaten: 36 kcal when fresh. Eaten raw, it makes you sick for 6 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -1352,7 +1362,7 @@
 				"Picked from field mushroom (summer/autumn)"
 			],
 			"used_for": [
-				"Eaten: 36 kcal when fresh."
+				"Eaten: 36 kcal when fresh. Eaten raw, it makes you sick for 6 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -1470,7 +1480,7 @@
 				"Picked from rimecap (autumn/winter)"
 			],
 			"used_for": [
-				"Eaten: 12 kcal when fresh."
+				"Eaten: 12 kcal when fresh. Eaten raw, it makes you sick for 6 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -2252,7 +2262,7 @@
 				"Picked from wolfsbane (summer)"
 			],
 			"used_for": [
-				"Eaten: 110 kcal when fresh."
+				"Poisonous: not food; eaten, it tastes bitter and you spit it out."
 			],
 			"obtainable_now": true
 		},
@@ -2861,7 +2871,8 @@
 				"Make by hand in the inventory (I): 1 Stick, 1 Twine, 1 Plant fiber."
 			],
 			"used_for": [
-				"Placed: light it with E and its fuel in your pack; it lights the ground around it."
+				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -2882,7 +2893,8 @@
 				"Make by hand in the inventory (I): 1 Stick, 1 Twine, 1 Plant fiber, 1 Tree sap."
 			],
 			"used_for": [
-				"Placed: light it with E and its fuel in your pack; it lights the ground around it."
+				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -3035,7 +3047,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Lean-to: 20 Stick, 60 Leaves, 6 Twine."
 			],
-			"used_for": [],
+			"used_for": [
+				"Placed: a shelter; under its roof you are out of the weather."
+			],
 			"obtainable_now": true
 		},
 		"chest_kit": {
@@ -4101,7 +4115,7 @@
 				"Used in Uncooked meat skewers",
 				"Used in Uncooked meatballs",
 				"Used in Uncooked sausages",
-				"Eaten: 710 kcal when fresh."
+				"Eaten: 710 kcal when fresh. Eaten raw, it makes you sick for 24 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -4291,7 +4305,7 @@
 				"Used in Salted fish",
 				"Used in Smoked fish",
 				"Used in Unbaked fish pie",
-				"Eaten: 425 kcal when fresh."
+				"Eaten: 425 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -4311,7 +4325,7 @@
 				"Used in Juniper trout",
 				"Used in Salted fish",
 				"Used in Smoked fish",
-				"Eaten: 340 kcal when fresh."
+				"Eaten: 340 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -4329,7 +4343,7 @@
 				"Used in Juniper trout",
 				"Used in Salted fish",
 				"Used in Smoked fish",
-				"Eaten: 1020 kcal when fresh."
+				"Eaten: 1020 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -4347,7 +4361,7 @@
 				"Used in Juniper trout",
 				"Used in Salted fish",
 				"Used in Smoked fish",
-				"Eaten: 1275 kcal when fresh."
+				"Eaten: 1275 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -4571,7 +4585,7 @@
 				"Hold a hammer, right click and pick Improved smithy: 32 Stone, 10 Clay, 4 Log, 6 Bronze ingot, 20 Bronze nails, 2 Bronze hinges."
 			],
 			"used_for": [
-				"Station: makes 45 things, such as Heavy crossbow, Iron - Arrow and Iron - Axe."
+				"Station: makes 84 things, such as Bronze - Arrow, Bronze - Axe and Bronze - Chisel."
 			],
 			"obtainable_now": true
 		},
@@ -4583,7 +4597,7 @@
 				"Hold a hammer, right click and pick Advanced smithy: 48 Stone, 12 Clay, 6 Log, 1 Iron anvil, 30 Iron nails, 4 Iron hinges."
 			],
 			"used_for": [
-				"Station: makes 80 things, such as Advanced - Backpack, Heavy crossbow and Iron - Arrow."
+				"Station: makes 119 things, such as Advanced - Backpack, Bronze - Arrow and Bronze - Axe."
 			],
 			"obtainable_now": true
 		},
@@ -4624,7 +4638,9 @@
 			"kind": "placeable",
 			"description": "An ornate black iron and gold forge set with red gems, ready to raise.",
 			"how_to_get": [],
-			"used_for": [],
+			"used_for": [
+				"Station: makes 119 things, such as Advanced - Backpack, Bronze - Arrow and Bronze - Axe."
+			],
 			"obtainable_now": true
 		},
 		"master_forge": {
@@ -4634,7 +4650,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Master smithy: 30 Brick, 40 Stone, 6 Log, 10 Iron ingot, 1 Steel anvil."
 			],
-			"used_for": [],
+			"used_for": [
+				"Station: makes 119 things, such as Advanced - Backpack, Bronze - Arrow and Bronze - Axe."
+			],
 			"obtainable_now": true
 		},
 		"log_oak": {
@@ -5554,7 +5572,8 @@
 				"Hold a hammer, right click and pick Refined - Roof 45: 2 Plank, 1 Hardwood board, 16 Copper nails, 18 Wooden shingle."
 			],
 			"used_for": [
-				"Built: a roof piece of a building."
+				"Built: a roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -5566,7 +5585,8 @@
 				"Hold a hammer, right click and pick Refined - Roof 65: 2 Plank, 1 Hardwood board, 16 Copper nails, 18 Wooden shingle."
 			],
 			"used_for": [
-				"Built: a roof piece of a building."
+				"Built: a roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -5653,7 +5673,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Post: 1 Log, 1 Twine."
 			],
-			"used_for": [],
+			"used_for": [
+				"Built: holds up the ground of a mine within 5 m; it wears out in 60 game days."
+			],
 			"obtainable_now": true
 		},
 		"timber_set_kit": {
@@ -5673,7 +5695,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Beam: 4 Plank, 1 Twine, 1 Stick."
 			],
-			"used_for": [],
+			"used_for": [
+				"Built: holds up the ground of a mine within 7.5 m; it wears out in 120 game days."
+			],
 			"obtainable_now": true
 		},
 		"cut_stone_block": {
@@ -5839,7 +5863,10 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Ladder: 4 Plank, 2 Twine."
 			],
-			"used_for": [],
+			"used_for": [
+				"Set flat against a wall, it climbs one storey: face it and hold W to climb, S to go down, Space to let go.",
+				"Set flat against a wall, it climbs one storey, 4 m: face it and hold W to climb, S to go down, Space to let go."
+			],
 			"obtainable_now": true
 		},
 		"wooden_hoe": {
@@ -6372,7 +6399,7 @@
 				"Hold a hammer, right click and pick Sawmill: 40 Plank, 100 Iron nails, 1 Water wheel, 4 Iron ingot, 24 Stone, 3 Clay."
 			],
 			"used_for": [
-				"Station: makes 2 things, such as Hardwood board and Plank."
+				"Station: makes Hardwood board and Plank."
 			],
 			"obtainable_now": true
 		},
@@ -6531,7 +6558,7 @@
 				"Hold a hammer, right click and pick Clay hearth: 10 Brick, 6 Clay, 8 Stone."
 			],
 			"used_for": [
-				"Station: makes 16 things, such as Baked potato, Beet roast and Cheese and onion bread."
+				"Station: makes 27 things, such as Baked potato, Beet roast and Brick."
 			],
 			"obtainable_now": true
 		},
@@ -6575,7 +6602,8 @@
 				"Hold a hammer, right click and pick Crude - Roof 45: 6 Twine, 30 Thatch, 12 Stick."
 			],
 			"used_for": [
-				"Built: a roof piece of a building."
+				"Built: a roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -6587,7 +6615,8 @@
 				"Hold a hammer, right click and pick Crude - Roof 65: 6 Twine, 30 Thatch, 12 Stick."
 			],
 			"used_for": [
-				"Built: a roof piece of a building."
+				"Built: a roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -6660,7 +6689,7 @@
 				"Make by hand in the inventory (I): 2 Hide, 2 Thread. Keep 1 Bone - Needle in your pack (not used up)."
 			],
 			"used_for": [
-				"Worn on the waist; it holds 2 arrow things."
+				"Worn on the waist; it holds 2 stacks of arrows."
 			],
 			"obtainable_now": true
 		},
@@ -6672,7 +6701,7 @@
 				"Hold a hammer, right click and pick Oven: 24 Brick, 10 Clay, 16 Stone."
 			],
 			"used_for": [
-				"Station: makes 9 things, such as Apple pie, Baked apples and Berry pie."
+				"Station: makes 36 things, such as Apple pie, Baked apples and Baked potato."
 			],
 			"obtainable_now": true
 		},
@@ -7285,7 +7314,8 @@
 				"Broken from a copper rock or a green outcrop at a copper source with any pick or the Stone Hammer"
 			],
 			"used_for": [
-				"Smelted into Bronze ingot and Copper ingot in a smelter."
+				"Smelted: 1 Copper ore and 1 Tin ore for 2 Bronze ingot, in an Advanced smelter, an Improved smelter or a Primitive smelter.",
+				"Smelted: 1 Copper ore for 1 Copper ingot, in an Advanced smelter, an Improved smelter or a Primitive smelter."
 			],
 			"obtainable_now": true
 		},
@@ -7298,7 +7328,8 @@
 				"Broken from a tin rock or an outcrop at a tin source with any pick or the Stone Hammer"
 			],
 			"used_for": [
-				"Smelted into Bronze ingot and Tin ingot in a smelter."
+				"Smelted: 1 Copper ore and 1 Tin ore for 2 Bronze ingot, in an Advanced smelter, an Improved smelter or a Primitive smelter.",
+				"Smelted: 1 Tin ore for 1 Tin ingot, in an Advanced smelter, an Improved smelter or a Primitive smelter."
 			],
 			"obtainable_now": true
 		},
@@ -7311,7 +7342,8 @@
 				"Broken from larger iron rocks and rusty outcrops at an iron source with a bronze or better pick"
 			],
 			"used_for": [
-				"Smelted into Iron ingot and Steel ingot in a smelter."
+				"Smelted: 1 Iron ore for 1 Iron ingot, in an Advanced smelter or an Improved smelter (its bellows worked, or its windmill turning).",
+				"Smelted: 1 Iron ore for 1 Steel ingot, in an Advanced smelter, with 1 Coal or Charcoal as carbon (its bellows worked, or its windmill turning)."
 			],
 			"obtainable_now": true
 		},
@@ -7534,7 +7566,8 @@
 			],
 			"used_for": [
 				"Used in Black dye",
-				"Smelted into Iron ingot and Steel ingot in a smelter."
+				"Smelted: 2 Bog iron ore for 1 Iron ingot, in an Advanced smelter or an Improved smelter (its bellows worked, or its windmill turning).",
+				"Smelted: 2 Bog iron ore for 1 Steel ingot, in an Advanced smelter, with 1 Coal or Charcoal as carbon (its bellows worked, or its windmill turning)."
 			],
 			"obtainable_now": true
 		},
@@ -8340,7 +8373,7 @@
 				"Used in Mussel stew",
 				"Used in Mussel stew (cooking pot)",
 				"Used in Seaweed soup",
-				"Eaten: 89 kcal when fresh."
+				"Eaten: 89 kcal when fresh. Eaten raw, it makes you sick for 24 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -8353,7 +8386,7 @@
 			],
 			"used_for": [
 				"Used in Uncooked crab cakes",
-				"Eaten: 89 kcal when fresh."
+				"Eaten: 89 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -8371,7 +8404,7 @@
 				"Used in Egg and nettle fry",
 				"Used in Herb omelette",
 				"Used in Unbaked rose honey cake",
-				"Eaten: 88 kcal when fresh."
+				"Eaten: 88 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -8385,7 +8418,7 @@
 			"used_for": [
 				"Used in Seal stew",
 				"Used in Seal stew (cooking pot)",
-				"Eaten: 950 kcal when fresh."
+				"Eaten: 950 kcal when fresh. Eaten raw, it makes you sick for 24 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -8432,7 +8465,7 @@
 				"Caught in a Quality fish trap set in the sea"
 			],
 			"used_for": [
-				"Eaten: 668 kcal when fresh."
+				"Eaten: 668 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -8444,7 +8477,7 @@
 				"Caught in a Quality fish trap set in the sea"
 			],
 			"used_for": [
-				"Eaten: 534 kcal when fresh."
+				"Eaten: 534 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -9283,7 +9316,9 @@
 			"how_to_get": [
 				"Found in the world"
 			],
-			"used_for": [],
+			"used_for": [
+				"Placed: plant a seed or a plant in its soil."
+			],
 			"obtainable_now": true
 		},
 		"fallow_soil": {
@@ -9348,7 +9383,7 @@
 				"Used in Juniper trout",
 				"Used in Salted fish",
 				"Used in Smoked fish",
-				"Eaten: 1504 kcal when fresh."
+				"Eaten: 1504 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -9367,7 +9402,7 @@
 				"Used in Lamp oil",
 				"Used in Salted fish",
 				"Used in Smoked fish",
-				"Eaten: 376 kcal when fresh."
+				"Eaten: 376 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -9385,7 +9420,7 @@
 				"Used in Juniper trout",
 				"Used in Salted fish",
 				"Used in Smoked fish",
-				"Eaten: 752 kcal when fresh."
+				"Eaten: 752 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -9403,7 +9438,7 @@
 				"Used in Juniper trout",
 				"Used in Salted fish",
 				"Used in Smoked fish",
-				"Eaten: 42 kcal when fresh."
+				"Eaten: 42 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -9421,7 +9456,7 @@
 				"Used in Juniper trout",
 				"Used in Salted fish",
 				"Used in Smoked fish",
-				"Eaten: 1128 kcal when fresh."
+				"Eaten: 1128 kcal when fresh. Eaten raw, it makes you sick for 24 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -9439,7 +9474,7 @@
 				"Used in Juniper trout",
 				"Used in Salted fish",
 				"Used in Smoked fish",
-				"Eaten: 1275 kcal when fresh."
+				"Eaten: 1275 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -10069,7 +10104,8 @@
 				"Found in the world"
 			],
 			"used_for": [
-				"Built: a roof piece of a building."
+				"Built: a roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -10081,7 +10117,8 @@
 				"Hold a hammer, right click and pick Rustic - Roof 65: 11 Plank, 16 Copper nails."
 			],
 			"used_for": [
-				"Built: a roof piece of a building."
+				"Built: a roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -10150,7 +10187,8 @@
 				"Found in the world"
 			],
 			"used_for": [
-				"Built: a roof piece of a building."
+				"Built: a roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -10162,7 +10200,8 @@
 				"Hold a hammer, right click and pick Sturdy - Roof 65: 20 Stone shingle, 6 Plank, 16 Copper nails, 2 Clay."
 			],
 			"used_for": [
-				"Built: a roof piece of a building."
+				"Built: a roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -10231,7 +10270,8 @@
 				"Found in the world"
 			],
 			"used_for": [
-				"Built: a roof piece of a building."
+				"Built: a roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -10243,7 +10283,8 @@
 				"Hold a hammer, right click and pick Superior - Roof 65: 5 Hardwood board, 24 Carved stone shingle, 2 Plank, 16 Bronze nails."
 			],
 			"used_for": [
-				"Built: a roof piece of a building."
+				"Built: a roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -10340,7 +10381,8 @@
 				"Found in the world"
 			],
 			"used_for": [
-				"Placed: sit on it with E."
+				"Placed: sit on it with E.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -10353,7 +10395,8 @@
 				"Found in the world"
 			],
 			"used_for": [
-				"Placed: sit on it with E."
+				"Placed: sit on it with E.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -10366,7 +10409,8 @@
 				"Found in the world"
 			],
 			"used_for": [
-				"Placed: sit on it with E."
+				"Placed: sit on it with E.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -10379,7 +10423,8 @@
 				"Found in the world"
 			],
 			"used_for": [
-				"Placed: sit on it with E."
+				"Placed: sit on it with E.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -10391,7 +10436,9 @@
 				"Hold a hammer, right click and pick Rustic - Table: 4 Hardwood board, 12 Bronze nails.",
 				"Found in the world"
 			],
-			"used_for": [],
+			"used_for": [
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+			],
 			"obtainable_now": true
 		},
 		"hide_rug": {
@@ -10402,7 +10449,9 @@
 				"Hold a hammer, right click and pick Hide - Rug: 3 Hide, 1 Sinew.",
 				"Found in the world"
 			],
-			"used_for": [],
+			"used_for": [
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+			],
 			"obtainable_now": true
 		},
 		"wool_rug": {
@@ -10425,7 +10474,8 @@
 				"Found in the world"
 			],
 			"used_for": [
-				"Placed: sleep in it with E and you wake there after you die."
+				"Placed: sleep in it with E and you wake there after you die.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -10438,7 +10488,8 @@
 				"Found in the world"
 			],
 			"used_for": [
-				"Placed: sleep in it with E and you wake there after you die."
+				"Placed: sleep in it with E and you wake there after you die.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -10451,7 +10502,8 @@
 				"Found in the world"
 			],
 			"used_for": [
-				"Placed: sleep in it with E and you wake there after you die."
+				"Placed: sleep in it with E and you wake there after you die.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -10464,7 +10516,8 @@
 				"Found in the world"
 			],
 			"used_for": [
-				"Placed: light it with E and its fuel in your pack; it lights the ground around it."
+				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -10476,7 +10529,8 @@
 				"Hold a torch and right click the ground"
 			],
 			"used_for": [
-				"Placed: light it with E and its fuel in your pack; it lights the ground around it."
+				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -10488,7 +10542,8 @@
 				"Hold a torch and right click a wall"
 			],
 			"used_for": [
-				"Placed: light it with E and its fuel in your pack; it lights the ground around it."
+				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -10500,7 +10555,8 @@
 				"Hold an Improved - Torch and right click the ground"
 			],
 			"used_for": [
-				"Placed: light it with E and its fuel in your pack; it lights the ground around it."
+				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -10512,7 +10568,8 @@
 				"Hold an Improved - Torch and right click a wall"
 			],
 			"used_for": [
-				"Placed: light it with E and its fuel in your pack; it lights the ground around it."
+				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -10525,7 +10582,8 @@
 				"Found in the world"
 			],
 			"used_for": [
-				"Placed: light it with E and its fuel in your pack; it lights the ground around it."
+				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -10538,7 +10596,8 @@
 				"Found in the world"
 			],
 			"used_for": [
-				"Placed: light it with E and its fuel in your pack; it lights the ground around it."
+				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -10550,7 +10609,10 @@
 				"Hold a hammer, right click and pick Flower pot: 2 Clay, 1 Soil.",
 				"Found in the world"
 			],
-			"used_for": [],
+			"used_for": [
+				"Placed: plant a seed or a plant in its soil.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+			],
 			"obtainable_now": true
 		},
 		"antler_mount": {
@@ -10561,7 +10623,9 @@
 				"Hold a hammer, right click and pick Antler mount: 2 Antler, 1 Plank, 1 Twine.",
 				"Found in the world"
 			],
-			"used_for": [],
+			"used_for": [
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+			],
 			"obtainable_now": true
 		},
 		"bench_kit": {
@@ -11489,7 +11553,8 @@
 				"Hold a hammer, right click and pick Crude - Roof corner: 4 Twine, 18 Thatch, 8 Stick."
 			],
 			"used_for": [
-				"Built: a roof corner piece of a building."
+				"Built: a roof corner piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -11511,7 +11576,8 @@
 				"Hold a hammer, right click and pick Refined - Roof corner: 1 Plank, 1 Hardwood board, 8 Copper nails, 11 Wooden shingle."
 			],
 			"used_for": [
-				"Built: a roof corner piece of a building."
+				"Built: a roof corner piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -11533,7 +11599,8 @@
 				"Hold a hammer, right click and pick Rustic - Roof corner: 8 Plank, 16 Copper nails."
 			],
 			"used_for": [
-				"Built: a roof corner piece of a building."
+				"Built: a roof corner piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -11555,7 +11622,8 @@
 				"Hold a hammer, right click and pick Sturdy - Roof corner: 12 Stone shingle, 4 Plank, 16 Copper nails, 2 Clay."
 			],
 			"used_for": [
-				"Built: a roof corner piece of a building."
+				"Built: a roof corner piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -11577,7 +11645,8 @@
 				"Hold a hammer, right click and pick Superior - Roof corner: 3 Hardwood board, 15 Carved stone shingle, 2 Plank, 16 Bronze nails."
 			],
 			"used_for": [
-				"Built: a roof corner piece of a building."
+				"Built: a roof corner piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -11599,7 +11668,8 @@
 				"Hold a hammer, right click and pick Log - Bench: 1 Log."
 			],
 			"used_for": [
-				"Placed: sit on it with E."
+				"Placed: sit on it with E.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -11620,7 +11690,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Log - Table: 3 Log, 2 Twine."
 			],
-			"used_for": [],
+			"used_for": [
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+			],
 			"obtainable_now": true
 		},
 		"stone_bench_kit": {
@@ -11641,7 +11713,8 @@
 				"Hold a hammer, right click and pick Stone - Bench: 10 Cobblestone, 2 Clay mortar."
 			],
 			"used_for": [
-				"Placed: sit on it with E."
+				"Placed: sit on it with E.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -11662,7 +11735,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Stone - Table: 14 Cobblestone, 3 Clay mortar, 2 Plank."
 			],
-			"used_for": [],
+			"used_for": [
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+			],
 			"obtainable_now": true
 		},
 		"iron_bench_kit": {
@@ -11683,7 +11758,8 @@
 				"Hold a hammer, right click and pick Fine - Bench: 4 Hardwood board, 12 Bronze nails, 1 Leather."
 			],
 			"used_for": [
-				"Placed: sit on it with E."
+				"Placed: sit on it with E.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -11705,7 +11781,8 @@
 				"Hold a hammer, right click and pick Fine - Chair: 4 Hardwood board, 12 Bronze nails, 1 Leather."
 			],
 			"used_for": [
-				"Placed: sit on it with E."
+				"Placed: sit on it with E.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -11726,7 +11803,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Fine - Table: 6 Hardwood board, 20 Bronze nails."
 			],
-			"used_for": [],
+			"used_for": [
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+			],
 			"obtainable_now": true
 		},
 		"stone_workbench_kit": {
@@ -11825,7 +11904,8 @@
 				"Hold a hammer, right click and pick Water barrel: 6 Hardwood board, 2 Iron ingot."
 			],
 			"used_for": [
-				"Stores 3 stacks of things."
+				"Stores 3 stacks of things.",
+				"Built: holds up to 60 litres of water from rain, a channel or a pipe."
 			],
 			"obtainable_now": true
 		},
@@ -12109,7 +12189,8 @@
 				"Hold a hammer, right click and pick Wooden - Hanging lantern: 1 Plank, 1 Twine, 2 Glass pane, 1 Candle."
 			],
 			"used_for": [
-				"Placed: light it with E and its fuel in your pack; it lights the ground around it."
+				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -12131,7 +12212,8 @@
 				"Hold a hammer, right click and pick Iron - Hanging lantern: 1 Iron ingot, 2 Glass pane, 1 Lamp oil."
 			],
 			"used_for": [
-				"Placed: light it with E and its fuel in your pack; it lights the ground around it."
+				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -12153,7 +12235,8 @@
 				"Hold a hammer, right click and pick Wall lantern: 1 Iron ingot, 2 Glass pane, 1 Lamp oil."
 			],
 			"used_for": [
-				"Placed: light it with E and its fuel in your pack; it lights the ground around it."
+				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -12175,7 +12258,8 @@
 				"Hold a hammer, right click and pick Torch post: 1 Log, 1 Twine, 2 Tallow."
 			],
 			"used_for": [
-				"Placed: light it with E and its fuel in your pack; it lights the ground around it."
+				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -12197,7 +12281,8 @@
 				"Hold a hammer, right click and pick Torch pillar: 8 Cobblestone, 2 Clay mortar, 1 Iron ingot, 2 Tallow."
 			],
 			"used_for": [
-				"Placed: light it with E and its fuel in your pack; it lights the ground around it."
+				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -12219,7 +12304,8 @@
 				"Hold a hammer, right click and pick Torch stand: 2 Iron ingot, 2 Tallow."
 			],
 			"used_for": [
-				"Placed: light it with E and its fuel in your pack; it lights the ground around it."
+				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -12241,7 +12327,8 @@
 				"Hold a hammer, right click and pick Wooden - Lamp post: 3 Plank, 2 Twine, 1 Tin - Candle lantern."
 			],
 			"used_for": [
-				"Placed: light it with E and its fuel in your pack; it lights the ground around it."
+				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -12263,7 +12350,8 @@
 				"Hold a hammer, right click and pick Iron - Lamp post: 4 Iron ingot, 1 Iron - Oil lantern."
 			],
 			"used_for": [
-				"Placed: light it with E and its fuel in your pack; it lights the ground around it."
+				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -12285,7 +12373,8 @@
 				"Hold a hammer, right click and pick Stone - Lamp post: 8 Cobblestone, 2 Clay mortar, 1 Iron - Oil lantern."
 			],
 			"used_for": [
-				"Placed: light it with E and its fuel in your pack; it lights the ground around it."
+				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -12307,7 +12396,8 @@
 				"Hold a hammer, right click and pick Stone - Brazier: 12 Cobblestone, 3 Clay mortar."
 			],
 			"used_for": [
-				"Placed: light it with E and its fuel in your pack; it lights the ground around it."
+				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -12329,7 +12419,8 @@
 				"Hold a hammer, right click and pick Iron - Brazier: 3 Iron ingot."
 			],
 			"used_for": [
-				"Placed: light it with E and its fuel in your pack; it lights the ground around it."
+				"Placed: light it with E and its fuel in your pack; it lights the ground around it.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -12368,7 +12459,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Medium gardening plot: 3 Plank, 8 Copper nails."
 			],
-			"used_for": [],
+			"used_for": [
+				"Placed: plant a seed or a plant in its soil."
+			],
 			"obtainable_now": true
 		},
 		"small_garden_plot": {
@@ -12378,7 +12471,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Small gardening plot: 2 Plank, 8 Copper nails."
 			],
-			"used_for": [],
+			"used_for": [
+				"Placed: plant a seed or a plant in its soil."
+			],
 			"obtainable_now": true
 		},
 		"large_garden_plot": {
@@ -12388,7 +12483,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Large gardening plot: 4 Plank, 8 Copper nails."
 			],
-			"used_for": [],
+			"used_for": [
+				"Placed: plant a seed or a plant in its soil."
+			],
 			"obtainable_now": true
 		},
 		"stone_garden_plot_kit": {
@@ -12444,7 +12541,10 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Planter box: 2 Plank, 2 Soil."
 			],
-			"used_for": [],
+			"used_for": [
+				"Placed: plant a seed or a plant in its soil.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+			],
 			"obtainable_now": true
 		},
 		"stone_planter_kit": {
@@ -12464,7 +12564,10 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Stone - Planter: 6 Cobblestone, 1 Clay mortar, 3 Soil."
 			],
-			"used_for": [],
+			"used_for": [
+				"Placed: plant a seed or a plant in its soil.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+			],
 			"obtainable_now": true
 		},
 		"wooden_trellis_kit": {
@@ -12484,7 +12587,10 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Trellis: 10 Stick, 4 Twine."
 			],
-			"used_for": [],
+			"used_for": [
+				"Set beside a bed, it makes a climbing crop within 1.5 m give half again at harvest.",
+				"Set beside a bed, it makes a climbing crop such as peas within 1.5 m give half again at harvest."
+			],
 			"obtainable_now": true
 		},
 		"wooden_compost_bin_kit": {
@@ -12505,7 +12611,7 @@
 				"Hold a hammer, right click and pick Compost bin: 4 Plank, 1 Twine."
 			],
 			"used_for": [
-				"Station: makes 3 things, such as Compost bin - Manure, Compost bin - Plant waste and Compost bin - Rotten food."
+				"Station: makes Compost bin - Manure, Compost bin - Plant waste and Compost bin - Rotten food."
 			],
 			"obtainable_now": true
 		},
@@ -12546,7 +12652,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Cold frame: 3 Plank, 1 Twine, 4 Glass pane."
 			],
-			"used_for": [],
+			"used_for": [
+				"Set over a square metre of a garden bed, it keeps the frost off a young crop there in winter."
+			],
 			"obtainable_now": true
 		},
 		"primitive_well": {
@@ -12556,7 +12664,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Primitive - Well: 8 Log, 4 Twine, 1 Clay - Pot."
 			],
-			"used_for": [],
+			"used_for": [
+				"Placed: draws clean ground water, up to 100 litres a game day."
+			],
 			"obtainable_now": true
 		},
 		"advanced_well": {
@@ -12566,7 +12676,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Advanced - Well: 60 Cobblestone, 16 Clay mortar, 12 Plank, 4 Log, 16 Bark shingle, 2 Rope, 2 Bucket."
 			],
-			"used_for": [],
+			"used_for": [
+				"Placed: draws clean ground water, up to 600 litres a game day."
+			],
 			"obtainable_now": true
 		},
 		"stone_well_kit": {
@@ -12586,7 +12698,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Improved - Well: 30 Cobblestone, 8 Clay mortar, 4 Plank, 1 Rope, 1 Bucket."
 			],
-			"used_for": [],
+			"used_for": [
+				"Placed: draws clean ground water, up to 200 litres a game day."
+			],
 			"obtainable_now": true
 		},
 		"wooden_hand_pump_kit": {
@@ -12662,7 +12776,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Wooden - Trough: 4 Plank, 1 Twine."
 			],
-			"used_for": [],
+			"used_for": [
+				"Built: holds up to 100 litres of water from rain, a channel or a pipe."
+			],
 			"obtainable_now": true
 		},
 		"wooden_channel_kit": {
@@ -12682,7 +12798,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Wooden - Channel: 3 Plank, 1 Twine."
 			],
-			"used_for": [],
+			"used_for": [
+				"Built: carries up to 120 litres of water a minute to the next piece."
+			],
 			"obtainable_now": true
 		},
 		"wooden_channel_corner_kit": {
@@ -12702,7 +12820,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Wooden - Channel corner: 3 Plank, 1 Twine."
 			],
-			"used_for": [],
+			"used_for": [
+				"Built: carries up to 120 litres of water a minute to the next piece."
+			],
 			"obtainable_now": true
 		},
 		"wooden_channel_tee_kit": {
@@ -12722,7 +12842,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Wooden - Channel tee: 4 Plank, 1 Twine."
 			],
-			"used_for": [],
+			"used_for": [
+				"Built: carries up to 120 litres of water a minute to the next piece."
+			],
 			"obtainable_now": true
 		},
 		"wooden_sluice_kit": {
@@ -12742,7 +12864,10 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Sluice: 2 Plank, 1 Bronze hinges."
 			],
-			"used_for": [],
+			"used_for": [
+				"Built: carries up to 120 litres of water a minute to the next piece.",
+				"Placed: open or shut it with E to let water through."
+			],
 			"obtainable_now": true
 		},
 		"wooden_pipe": {
@@ -12752,7 +12877,9 @@
 			"how_to_get": [
 				"Make at the Wood carving station: 1 Log. Keep 1 Knife in your pack (not used up)."
 			],
-			"used_for": [],
+			"used_for": [
+				"Built: carries up to 60 litres of water a minute to the next piece."
+			],
 			"obtainable_now": true
 		},
 		"wooden_pipe_elbow": {
@@ -12786,7 +12913,8 @@
 				"Hold a hammer, right click and pick Copper - Pipe run: 1 Copper - Pipe."
 			],
 			"used_for": [
-				"Used in Copper - Pipe run"
+				"Used in Copper - Pipe run",
+				"Built: carries up to 180 litres of water a minute to the next piece."
 			],
 			"obtainable_now": true
 		},
@@ -12846,7 +12974,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Stone - Trough: 12 Cobblestone, 3 Clay mortar."
 			],
-			"used_for": [],
+			"used_for": [
+				"Built: holds up to 200 litres of water from rain, a channel or a pipe."
+			],
 			"obtainable_now": true
 		},
 		"stone_channel_kit": {
@@ -12866,7 +12996,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Stone - Channel: 8 Cobblestone, 2 Clay mortar."
 			],
-			"used_for": [],
+			"used_for": [
+				"Built: carries up to 300 litres of water a minute to the next piece."
+			],
 			"obtainable_now": true
 		},
 		"stone_channel_corner_kit": {
@@ -12886,7 +13018,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Stone - Channel corner: 8 Cobblestone, 2 Clay mortar."
 			],
-			"used_for": [],
+			"used_for": [
+				"Built: carries up to 300 litres of water a minute to the next piece."
+			],
 			"obtainable_now": true
 		},
 		"stone_channel_tee_kit": {
@@ -12906,7 +13040,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Stone - Channel tee: 10 Cobblestone, 2 Clay mortar."
 			],
-			"used_for": [],
+			"used_for": [
+				"Built: carries up to 300 litres of water a minute to the next piece."
+			],
 			"obtainable_now": true
 		},
 		"clay_pipe_run_kit": {
@@ -13058,7 +13194,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Cistern: 24 Cobblestone, 6 Clay mortar."
 			],
-			"used_for": [],
+			"used_for": [
+				"Built: holds up to 2000 litres of water from rain, a channel or a pipe."
+			],
 			"obtainable_now": true
 		},
 		"raised_cistern_kit": {
@@ -13078,7 +13216,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Raised cistern: 16 Plank, 20 Hardwood board, 30 Copper ingot, 40 Copper nails."
 			],
-			"used_for": [],
+			"used_for": [
+				"Built: holds up to 700 litres of water from rain, a channel or a pipe."
+			],
 			"obtainable_now": true
 		},
 		"sewing_needle": {
@@ -13159,7 +13299,7 @@
 				"Make at the Leatherworking table: 2 Leather, 2 Leather strap. Keep 1 Bone - Needle in your pack (not used up)."
 			],
 			"used_for": [
-				"Worn on the waist; it holds 3 arrow things."
+				"Worn on the waist; it holds 3 stacks of arrows."
 			],
 			"obtainable_now": true
 		},
@@ -13262,7 +13402,7 @@
 				"Hold a hammer, right click and pick Primitive kiln: 40 Stone, 10 Clay."
 			],
 			"used_for": [
-				"Station: makes 3 things, such as Brick, Clay roof tile and Lime powder.",
+				"Station: makes Brick, Clay roof tile and Lime powder.",
 				"Holds two logs' worth of wood: logs, wooden blocks, firewood, sticks, driftwood or kindling (kindling burns but gives no charcoal)"
 			],
 			"obtainable_now": true
@@ -13275,7 +13415,7 @@
 				"Hold a hammer, right click and pick Improved kiln: 60 Stone, 15 Clay, 4 Iron ingot."
 			],
 			"used_for": [
-				"Station: makes 3 things, such as Brick, Clay roof tile and Lime powder.",
+				"Station: makes Brick, Clay roof tile and Lime powder.",
 				"Fires bricks and lime, and burns any wood to charcoal"
 			],
 			"obtainable_now": true
@@ -13288,7 +13428,7 @@
 				"Hold a hammer, right click and pick Advanced kiln: 80 Stone, 20 Clay, 6 Iron ingot, 4 Steel ingot."
 			],
 			"used_for": [
-				"Station: makes 3 things, such as Brick, Clay roof tile and Lime powder.",
+				"Station: makes Brick, Clay roof tile and Lime powder.",
 				"Fires bricks and lime, and burns any wood to charcoal"
 			],
 			"obtainable_now": true
@@ -13314,7 +13454,7 @@
 				"Hold a hammer, right click and pick Cooking pot: 5 Iron ingot, 2 Iron band."
 			],
 			"used_for": [
-				"Station: makes 7 things, such as Cabbage stew (cooking pot), Fish stew (cooking pot) and Forager's stew (cooking pot).",
+				"Station: makes 63 things, such as Acorn mash, Apple sauce and Barley broth.",
 				"Cooks big batches of Hunter's stew, Forager's stew, Fish stew, Cabbage stew, Mussel stew, Seal stew and Hearty pottage, and everything a campfire pot cooks"
 			],
 			"obtainable_now": true
@@ -13350,7 +13490,7 @@
 				"Hold a hammer, right click and pick Tanning rack: 6 Log, 4 Twine."
 			],
 			"used_for": [
-				"Station: makes 3 things, such as Black dye, Heavy leather and Leather."
+				"Station: makes Black dye, Heavy leather and Leather."
 			],
 			"obtainable_now": true
 		},
@@ -13371,7 +13511,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Drying rack: 8 Stick, 4 Twine."
 			],
-			"used_for": [],
+			"used_for": [
+				"Station: dries the meat, fish and fruit put in its store."
+			],
 			"obtainable_now": true
 		},
 		"smoker_kit": {
@@ -13392,7 +13534,7 @@
 				"Hold a hammer, right click and pick Smoker: 32 Stone, 6 Clay."
 			],
 			"used_for": [
-				"Station: makes 2 things, such as Smoked fish and Smoked meat."
+				"Station: makes Smoked fish and Smoked meat."
 			],
 			"obtainable_now": true
 		},
@@ -13414,7 +13556,7 @@
 				"Hold a hammer, right click and pick Oil press: 24 Stone, 4 Log."
 			],
 			"used_for": [
-				"Station: makes 2 things, such as Lamp oil (linseed) and Lamp oil (walnuts)."
+				"Station: makes Lamp oil (linseed) and Lamp oil (walnuts)."
 			],
 			"obtainable_now": true
 		},
@@ -13565,7 +13707,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Tusk mount: 2 Tusk, 1 Plank, 1 Twine."
 			],
-			"used_for": [],
+			"used_for": [
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+			],
 			"obtainable_now": true
 		},
 		"clay_bloomery_kit": {
@@ -13606,7 +13750,7 @@
 				"Hold a hammer, right click and pick Stonecutter's bench: 20 Cobblestone, 4 Log."
 			],
 			"used_for": [
-				"Station: makes 3 things, such as Carved stone block, Carved stone shingle and Stone block (stonecutter's bench)."
+				"Station: makes Carved stone block, Carved stone shingle and Stone block (stonecutter's bench)."
 			],
 			"obtainable_now": true
 		},
@@ -14037,7 +14181,7 @@
 				"Hold a hammer, right click and pick Preserving jar: 6 Clay."
 			],
 			"used_for": [
-				"Station: makes 2 things, such as Pickled vegetables and Sauerkraut."
+				"Station: makes Pickled vegetables and Sauerkraut."
 			],
 			"obtainable_now": true
 		},
@@ -14183,7 +14327,7 @@
 				"Hold a hammer, right click and pick Sap tap: 1 Stick, 1 Bucket."
 			],
 			"used_for": [
-				"Stores 1 stacks of things."
+				"Placed: set on a birch or maple trunk, it drips sap, most in spring; it holds up to 8 sap."
 			],
 			"obtainable_now": true
 		},
@@ -14204,7 +14348,7 @@
 				"Hold a hammer, right click and pick Spinning wheel: 1 Log, 8 Stick, 4 Twine."
 			],
 			"used_for": [
-				"Station: makes 2 things, such as Thread (flax) and Thread (wool)."
+				"Station: makes Thread (flax) and Thread (wool)."
 			],
 			"obtainable_now": true
 		},
@@ -14216,7 +14360,7 @@
 				"Hold a hammer, right click and pick Loom: 2 Log, 10 Stick, 6 Twine, 4 Clay."
 			],
 			"used_for": [
-				"Station: makes 3 things, such as Fiber cloth, Linen and Wool cloth."
+				"Station: makes Fiber cloth, Linen and Wool cloth."
 			],
 			"obtainable_now": true
 		},
@@ -14292,7 +14436,8 @@
 				"Hold a hammer, right click and pick Ornate - Chest: 10 Hardwood board, 24 Steel nails, 2 Iron hinges, 2 Iron band."
 			],
 			"used_for": [
-				"Stores 48 stacks of things."
+				"Stores 48 stacks of things.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -14314,7 +14459,7 @@
 				"Hold a hammer, right click and pick Mixer: 9 Plank, 8 Cobblestone, 2 Clay mortar."
 			],
 			"used_for": [
-				"Station: makes 1 things, such as Concrete."
+				"Station: makes Concrete."
 			],
 			"obtainable_now": true
 		},
@@ -14490,7 +14635,8 @@
 				"Hold a hammer, right click and pick Engineered - Roof 45: 5 Plank, 24 Clay roof tile, 16 Iron nails, 5 Hardwood board."
 			],
 			"used_for": [
-				"Built: a roof piece of a building."
+				"Built: a roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -14502,7 +14648,8 @@
 				"Hold a hammer, right click and pick Engineered - Roof 65: 5 Plank, 24 Clay roof tile, 16 Iron nails, 5 Hardwood board."
 			],
 			"used_for": [
-				"Built: a roof piece of a building."
+				"Built: a roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -14514,7 +14661,8 @@
 				"Hold a hammer, right click and pick Fortified - Roof 45: 5 Plank, 24 Clay roof tile, 16 Iron nails, 4 Iron ingot."
 			],
 			"used_for": [
-				"Built: a roof piece of a building."
+				"Built: a roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -15214,7 +15362,7 @@
 				"From a ripe elder in a garden"
 			],
 			"used_for": [
-				"Sown with the hoe (Garden) to grow a elder"
+				"Sown with the hoe (Garden) to grow an elder"
 			],
 			"obtainable_now": true
 		},
@@ -15275,7 +15423,7 @@
 			"kind": "material",
 			"description": "Seeds from a wild banana. Sow them with the hoe in a tilled bed or a planter and a wild banana grows.",
 			"how_to_get": [
-				"From a wild wild banana picked late in its season",
+				"From a wild banana picked late in its season",
 				"From a ripe wild banana in a garden"
 			],
 			"used_for": [
@@ -16255,7 +16403,8 @@
 				"Hold a hammer, right click and pick Fortified - Roof 65: 5 Plank, 24 Clay roof tile, 16 Iron nails, 4 Iron ingot."
 			],
 			"used_for": [
-				"Built: a roof piece of a building."
+				"Built: a roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -16267,7 +16416,8 @@
 				"Hold a hammer, right click and pick Fortified - Roof corner: 3 Plank, 15 Clay roof tile, 10 Iron nails, 2 Iron ingot."
 			],
 			"used_for": [
-				"Built: a roof corner piece of a building."
+				"Built: a roof corner piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -16279,7 +16429,8 @@
 				"Hold a hammer, right click and pick Crude - Roof 45 inside-corner: 4 Twine, 18 Thatch, 8 Stick."
 			],
 			"used_for": [
-				"Built: a roof corner piece of a building."
+				"Built: a roof corner piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -16291,7 +16442,8 @@
 				"Hold a hammer, right click and pick Crude - Roof 65 inside-corner: 4 Twine, 18 Thatch, 8 Stick."
 			],
 			"used_for": [
-				"Built: a roof corner piece of a building."
+				"Built: a roof corner piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -16303,7 +16455,8 @@
 				"Hold a hammer, right click and pick Rustic - Roof 45 inside-corner: 8 Plank, 16 Copper nails."
 			],
 			"used_for": [
-				"Built: a roof corner piece of a building."
+				"Built: a roof corner piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -16315,7 +16468,8 @@
 				"Hold a hammer, right click and pick Rustic - Roof 65 inside-corner: 8 Plank, 16 Copper nails."
 			],
 			"used_for": [
-				"Built: a roof corner piece of a building."
+				"Built: a roof corner piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -16327,7 +16481,8 @@
 				"Hold a hammer, right click and pick Refined - Roof 45 inside-corner: 1 Plank, 1 Hardwood board, 8 Copper nails, 11 Wooden shingle."
 			],
 			"used_for": [
-				"Built: a roof corner piece of a building."
+				"Built: a roof corner piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -16339,7 +16494,8 @@
 				"Hold a hammer, right click and pick Refined - Roof 65 inside-corner: 1 Plank, 1 Hardwood board, 8 Copper nails, 11 Wooden shingle."
 			],
 			"used_for": [
-				"Built: a roof corner piece of a building."
+				"Built: a roof corner piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -16351,7 +16507,8 @@
 				"Hold a hammer, right click and pick Sturdy - Roof 45 inside-corner: 12 Stone shingle, 4 Plank, 16 Copper nails, 2 Clay."
 			],
 			"used_for": [
-				"Built: a roof corner piece of a building."
+				"Built: a roof corner piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -16363,7 +16520,8 @@
 				"Hold a hammer, right click and pick Sturdy - Roof 65 inside-corner: 12 Stone shingle, 4 Plank, 16 Copper nails, 2 Clay."
 			],
 			"used_for": [
-				"Built: a roof corner piece of a building."
+				"Built: a roof corner piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -16375,7 +16533,8 @@
 				"Hold a hammer, right click and pick Superior - Roof 45 inside-corner: 3 Hardwood board, 15 Carved stone shingle, 2 Plank, 16 Bronze nails."
 			],
 			"used_for": [
-				"Built: a roof corner piece of a building."
+				"Built: a roof corner piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -16387,7 +16546,8 @@
 				"Hold a hammer, right click and pick Superior - Roof 65 inside-corner: 3 Hardwood board, 15 Carved stone shingle, 2 Plank, 16 Bronze nails."
 			],
 			"used_for": [
-				"Built: a roof corner piece of a building."
+				"Built: a roof corner piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -16399,7 +16559,8 @@
 				"Hold a hammer, right click and pick Engineered - Roof 45 inside-corner: 3 Plank, 15 Clay roof tile, 10 Iron nails, 3 Hardwood board."
 			],
 			"used_for": [
-				"Built: a roof corner piece of a building."
+				"Built: a roof corner piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -16411,7 +16572,8 @@
 				"Hold a hammer, right click and pick Engineered - Roof 65 inside-corner: 3 Plank, 15 Clay roof tile, 10 Iron nails, 3 Hardwood board."
 			],
 			"used_for": [
-				"Built: a roof corner piece of a building."
+				"Built: a roof corner piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -16423,7 +16585,8 @@
 				"Hold a hammer, right click and pick Fortified - Roof 45 inside-corner: 3 Plank, 15 Clay roof tile, 10 Iron nails, 2 Iron ingot."
 			],
 			"used_for": [
-				"Built: a roof corner piece of a building."
+				"Built: a roof corner piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -16435,7 +16598,8 @@
 				"Hold a hammer, right click and pick Fortified - Roof 65 inside-corner: 3 Plank, 15 Clay roof tile, 10 Iron nails, 2 Iron ingot."
 			],
 			"used_for": [
-				"Built: a roof corner piece of a building."
+				"Built: a roof corner piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -17107,7 +17271,8 @@
 				"Hold a hammer, right click and pick Crude - Triangle roof 45: 11 Twine, 53 Thatch, 21 Stick."
 			],
 			"used_for": [
-				"Built: a triangle roof piece of a building."
+				"Built: a triangle roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -17119,7 +17284,8 @@
 				"Hold a hammer, right click and pick Crude - Triangle roof 65: 11 Twine, 53 Thatch, 21 Stick."
 			],
 			"used_for": [
-				"Built: a triangle roof piece of a building."
+				"Built: a triangle roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -17131,7 +17297,8 @@
 				"Hold a hammer, right click and pick Rustic - Triangle roof 45: 20 Plank, 28 Copper nails."
 			],
 			"used_for": [
-				"Built: a triangle roof piece of a building."
+				"Built: a triangle roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -17143,7 +17310,8 @@
 				"Hold a hammer, right click and pick Rustic - Triangle roof 65: 20 Plank, 28 Copper nails."
 			],
 			"used_for": [
-				"Built: a triangle roof piece of a building."
+				"Built: a triangle roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -17155,7 +17323,8 @@
 				"Hold a hammer, right click and pick Refined - Triangle roof 45: 4 Plank, 2 Hardwood board, 28 Copper nails, 32 Wooden shingle."
 			],
 			"used_for": [
-				"Built: a triangle roof piece of a building."
+				"Built: a triangle roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -17167,7 +17336,8 @@
 				"Hold a hammer, right click and pick Refined - Triangle roof 65: 4 Plank, 2 Hardwood board, 28 Copper nails, 32 Wooden shingle."
 			],
 			"used_for": [
-				"Built: a triangle roof piece of a building."
+				"Built: a triangle roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -17179,7 +17349,8 @@
 				"Hold a hammer, right click and pick Sturdy - Triangle roof 45: 35 Stone shingle, 11 Plank, 28 Copper nails, 4 Clay."
 			],
 			"used_for": [
-				"Built: a triangle roof piece of a building."
+				"Built: a triangle roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -17191,7 +17362,8 @@
 				"Hold a hammer, right click and pick Sturdy - Triangle roof 65: 35 Stone shingle, 11 Plank, 28 Copper nails, 4 Clay."
 			],
 			"used_for": [
-				"Built: a triangle roof piece of a building."
+				"Built: a triangle roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -17203,7 +17375,8 @@
 				"Hold a hammer, right click and pick Superior - Triangle roof 45: 9 Hardwood board, 42 Carved stone shingle, 4 Plank, 28 Bronze nails."
 			],
 			"used_for": [
-				"Built: a triangle roof piece of a building."
+				"Built: a triangle roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -17215,7 +17388,8 @@
 				"Hold a hammer, right click and pick Superior - Triangle roof 65: 9 Hardwood board, 42 Carved stone shingle, 4 Plank, 28 Bronze nails."
 			],
 			"used_for": [
-				"Built: a triangle roof piece of a building."
+				"Built: a triangle roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -17227,7 +17401,8 @@
 				"Hold a hammer, right click and pick Engineered - Triangle roof 45: 9 Plank, 42 Clay roof tile, 28 Iron nails, 9 Hardwood board."
 			],
 			"used_for": [
-				"Built: a triangle roof piece of a building."
+				"Built: a triangle roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -17239,7 +17414,8 @@
 				"Hold a hammer, right click and pick Engineered - Triangle roof 65: 9 Plank, 42 Clay roof tile, 28 Iron nails, 9 Hardwood board."
 			],
 			"used_for": [
-				"Built: a triangle roof piece of a building."
+				"Built: a triangle roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -17251,7 +17427,8 @@
 				"Hold a hammer, right click and pick Fortified - Triangle roof 45: 9 Plank, 42 Clay roof tile, 28 Iron nails, 7 Iron ingot."
 			],
 			"used_for": [
-				"Built: a triangle roof piece of a building."
+				"Built: a triangle roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -17263,7 +17440,8 @@
 				"Hold a hammer, right click and pick Fortified - Triangle roof 65: 9 Plank, 42 Clay roof tile, 28 Iron nails, 7 Iron ingot."
 			],
 			"used_for": [
-				"Built: a triangle roof piece of a building."
+				"Built: a triangle roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -17537,7 +17715,8 @@
 				"Hold a hammer, right click and pick Engineered - Roof corner: 3 Plank, 15 Clay roof tile, 10 Iron nails, 3 Hardwood board."
 			],
 			"used_for": [
-				"Built: a roof corner piece of a building."
+				"Built: a roof corner piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -18908,7 +19087,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Mine shaft: 20 Plank."
 			],
-			"used_for": [],
+			"used_for": [
+				"Built: holds up the ground of a mine within 21 m; it wears out in 120 game days."
+			],
 			"obtainable_now": true
 		},
 		"steel_nails": {
@@ -19200,7 +19381,7 @@
 			],
 			"used_for": [
 				"Used in Boiled egg (pheasant eggs)",
-				"Eaten: 44 kcal when fresh."
+				"Eaten: 44 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -19213,7 +19394,7 @@
 			],
 			"used_for": [
 				"Used in Boiled egg (grouse eggs)",
-				"Eaten: 29 kcal when fresh."
+				"Eaten: 29 kcal when fresh. Eaten raw, it makes you sick for 12 game hours."
 			],
 			"obtainable_now": true
 		},
@@ -19476,7 +19657,7 @@
 				"Dig up a wild elder whole with a pickaxe."
 			],
 			"used_for": [
-				"Placed: plant it in the ground to grow a elder there."
+				"Placed: plant it in the ground to grow an elder there."
 			],
 			"obtainable_now": true
 		},
@@ -19485,7 +19666,7 @@
 			"kind": "material",
 			"description": "A wild rose bush dug up whole, roots and all. Plant it again somewhere else.",
 			"how_to_get": [
-				"Dig up a wild wild rose whole with a pickaxe."
+				"Dig up a wild rose whole with a pickaxe."
 			],
 			"used_for": [
 				"Placed: plant it in the ground to grow a wild rose there."
@@ -19545,7 +19726,7 @@
 			"kind": "material",
 			"description": "A wild banana bush dug up whole, roots and all. Plant it again somewhere else.",
 			"how_to_get": [
-				"Dig up a wild wild banana whole with a pickaxe."
+				"Dig up a wild banana whole with a pickaxe."
 			],
 			"used_for": [
 				"Placed: plant it in the ground to grow a wild banana there."
@@ -19721,7 +19902,8 @@
 				"Hold a hammer, right click and pick Head mount: 2 Plank, 1 Twine."
 			],
 			"used_for": [
-				"Stores 1 stacks of things."
+				"Placed: hang one trophy head on it to show it.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -19733,7 +19915,8 @@
 				"Hold a hammer, right click and pick Fish mount: 1 Plank, 1 Twine."
 			],
 			"used_for": [
-				"Stores 1 stacks of things."
+				"Placed: hang one fish on it to show it.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -20170,7 +20353,8 @@
 				"Hold a hammer, right click and pick Crude - Chair: 2 Hardwood board, 4 Wooden pin."
 			],
 			"used_for": [
-				"Placed: sit on it with E."
+				"Placed: sit on it with E.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -20182,7 +20366,8 @@
 				"Hold a hammer, right click and pick Ornate - Chair: 5 Hardwood board, 16 Bronze nails, 2 Leather, 1 Wool cloth."
 			],
 			"used_for": [
-				"Placed: sit on it with E."
+				"Placed: sit on it with E.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -20193,7 +20378,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Crude - Table: 3 Hardwood board, 6 Wooden pin, 2 Twine."
 			],
-			"used_for": [],
+			"used_for": [
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+			],
 			"obtainable_now": true
 		},
 		"ornate_table": {
@@ -20203,7 +20390,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Ornate - Table: 8 Hardwood board, 28 Bronze nails."
 			],
-			"used_for": [],
+			"used_for": [
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
+			],
 			"obtainable_now": true
 		},
 		"iron_shortsword": {
@@ -20286,7 +20475,7 @@
 				"Make at the Improved smithy: 2 Iron ingot, 1 Stick, 1 Leather strap."
 			],
 			"used_for": [
-				"Weapon: a axe, 17 slashing damage."
+				"Weapon: an axe, 17 slashing damage."
 			],
 			"obtainable_now": true
 		},
@@ -20298,7 +20487,7 @@
 				"Make at the Advanced smithy: 2 Steel ingot, 1 Stick, 1 Leather strap."
 			],
 			"used_for": [
-				"Weapon: a axe, 23 slashing damage."
+				"Weapon: an axe, 23 slashing damage."
 			],
 			"obtainable_now": true
 		},
@@ -20310,7 +20499,7 @@
 				"Make at the Improved smithy: 3 Iron ingot, 2 Stick, 1 Leather strap."
 			],
 			"used_for": [
-				"Weapon: a axe, 24 slashing damage."
+				"Weapon: an axe, 24 slashing damage."
 			],
 			"obtainable_now": true
 		},
@@ -20322,7 +20511,7 @@
 				"Make at the Advanced smithy: 3 Steel ingot, 2 Stick, 1 Leather strap."
 			],
 			"used_for": [
-				"Weapon: a axe, 32 slashing damage."
+				"Weapon: an axe, 32 slashing damage."
 			],
 			"obtainable_now": true
 		},
@@ -20911,7 +21100,7 @@
 				"Make at the Leatherworking table: 2 Leather, 1 Leather strap, 1 Thread. Keep 1 Bone - Needle in your pack (not used up)."
 			],
 			"used_for": [
-				"Worn on the shoulder; it holds 6 small things."
+				"Worn on the shoulder; it holds 6 stacks of small things."
 			],
 			"obtainable_now": true
 		},
@@ -20924,7 +21113,7 @@
 				"Make at the Leatherworking table: 1 Leather, 1 Thread. Keep 1 Bone - Needle in your pack (not used up)."
 			],
 			"used_for": [
-				"Worn on the waist; it holds 4 small things."
+				"Worn on the waist; it holds 4 stacks of small things."
 			],
 			"obtainable_now": true
 		},
@@ -20937,7 +21126,7 @@
 				"Make at the Leatherworking table: 2 Leather, 1 Leather strap. Keep 1 Bone - Needle in your pack (not used up)."
 			],
 			"used_for": [
-				"Worn on the waist; it holds 6 small tool things."
+				"Worn on the waist; it holds 6 stacks of small tools."
 			],
 			"obtainable_now": true
 		},
@@ -20949,7 +21138,7 @@
 				"Make at the Leatherworking table: 2 Leather, 1 Leather strap. Keep 1 Bone - Needle in your pack (not used up)."
 			],
 			"used_for": [
-				"Worn on the waist; it holds 1 blade things."
+				"Worn on the waist; it holds 1 stack of blades."
 			],
 			"obtainable_now": true
 		},
@@ -20961,7 +21150,7 @@
 				"Make at the Leatherworking table: 2 Leather, 2 Leather strap. Keep 1 Bone - Needle in your pack (not used up)."
 			],
 			"used_for": [
-				"Worn on the shoulder strap; it holds 6 consumable things."
+				"Worn on the shoulder strap; it holds 6 stacks of food or medicine."
 			],
 			"obtainable_now": true
 		},
@@ -21620,7 +21809,7 @@
 				"Make at the Wood carving station: 2 Wooden block. Keep 1 Knife, 1 Copper - Chisel in your pack (not used up)."
 			],
 			"used_for": [
-				"Stores 1 stacks of things."
+				"Placed: set it on a table and put a platter dish on it to serve."
 			],
 			"obtainable_now": true
 		},
@@ -21690,7 +21879,8 @@
 				"Hold a hammer, right click and pick Log - Double bench: 2 Log."
 			],
 			"used_for": [
-				"Placed: sit on it with E."
+				"Placed: sit on it with E.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -21702,7 +21892,8 @@
 				"Hold a hammer, right click and pick Log - Backed bench: 3 Log, 2 Twine."
 			],
 			"used_for": [
-				"Placed: sit on it with E."
+				"Placed: sit on it with E.",
+				"Placed: furniture; inside a shelter it adds to your comfort within 9 m."
 			],
 			"obtainable_now": true
 		},
@@ -22367,7 +22558,9 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Tent: 8 Hide, 16 Stick, 8 Twine."
 			],
-			"used_for": [],
+			"used_for": [
+				"Placed: a shelter; under its roof you are out of the weather."
+			],
 			"obtainable_now": true
 		},
 		"wicker_bird_cage": {
@@ -22858,7 +23051,8 @@
 				"Hold a hammer, right click and pick Glass roof 45: 1 Metal window."
 			],
 			"used_for": [
-				"Built: a roof piece of a building."
+				"Built: a roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},
@@ -22870,7 +23064,8 @@
 				"Hold a hammer, right click and pick Glass roof 65: 1 Metal window."
 			],
 			"used_for": [
-				"Built: a roof piece of a building."
+				"Built: a roof piece of a building.",
+				"Placed: a shelter; under its roof you are out of the weather."
 			],
 			"obtainable_now": true
 		},

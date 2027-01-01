@@ -147,7 +147,7 @@ def made_and_used(load, items):
 
 # What an item does, from the data, for items no recipe spends (encyclopedia gaps, coordinator 1 Jan 2027: "players cannot learn what those
 # things are for"). Each line starts with one of DATA_LINE's words, so tools/sync_text_sources.py can make them again after a data change.
-DATA_LINE = re.compile(r"(Smelted |Worn on the |Eaten: |Kept in your pack |Weapon: |Shield: |Station: |Tool: |Carries |Built: |Placed: |Stores |Fire: |Medicine: |Ammunition: )")
+DATA_LINE = re.compile(r"(Poisonous: |Smelted:? |Worn on the |Eaten: |Kept in your pack |Weapon: |Shield: |Station: |Tool: |Carries |Built: |Placed: |Stores |Fire: |Medicine: |Ammunition: )")
 # The one thing the data cannot say: what a tool class does in the world (each checked against server_items.gd, 1 Jan 2027).
 TOOL_USE = {
 	"axe": "fells trees and cuts up logs",
@@ -168,7 +168,20 @@ PIECE_WORDS = {"wall": "wall", "door": "door", "roof_hip": "roof corner", "roof_
 USE_WORDS = {"sit": "sit on it with E", "light": "light it with E and its fuel in your pack; it lights the ground around it",
 	"set_spawn": "sleep in it with E and you wake there after you die", "split_log": "split logs on it into firewood",
 	"tap": "fill a water container at it", "unpile": "take its stones back with E"}
+# Held by an open PR that writes their entries and lines itself (coordinator 1 Jan 2027): #3231 the rain cloaks, the fireplace thread's sand PR
+# the sand and gravel lines. No data lines are added for them here or in tools/sync_text_sources.py. shortcut: drop a key when its PR merges.
+HELD_ELSEWHERE = {"wool_cloak", "wool_coat", "oilcloth_cloak", "sand", "gravel"}
+BAG_WORDS = {"any": "things", "small": "small things", "small_tool": "small tools", "arrow": "arrows", "consumable": "food or medicine", "blade": "blades"}   # bag_rules.gd bag_takes
 SLOT_WORDS = {"body": "body", "legs": "legs", "feet": "feet", "head": "head", "hands": "hands", "waist": "waist", "back": "back", "neck": "neck", "shoulder": "shoulder", "strap": "shoulder strap"}
+
+
+def _a(word):
+	"""'a' or 'an' before a word: an axe, an elder, a wild rose."""
+	return ("an " if word[:1].lower() in "aeiou" else "a ") + word
+
+
+def _things(n, one, many):
+	return f"{n:g} {one if n == 1 else many}"
 
 
 def _and(names, word="and"):
@@ -204,14 +217,34 @@ def data_uses(load, items):
 		shooters.setdefault(a, ["a bow"])
 	fuel_ids = set(cooking.get("fuel", {}))
 	smelting = structures.get("smelting", {}) if isinstance(structures.get("smelting"), dict) else load("structures.json").get("smelting", {})
-	smelt_in = {}   # ore -> ingot names (server_smelter.gd: a built smelter runs structures.json smelting jobs by itself)
-	for job in smelting.get("jobs", {}).values():
-		for row in job.get("in", []):
-			smelt_in.setdefault(row[0], set()).add(items.get(job["out"][0], {}).get("name", job["out"][0]))
+	smelt_in = {}   # ore -> its smelt lines (server_smelter.gd: a built smelter runs the jobs its structures.json "smelt".jobs lists)
+	def _nm(i):
+		return items.get(i, {}).get("name", i.replace("_", " "))
+	for job_key, job in smelting.get("jobs", {}).items():
+		at = sorted(_nm(st.get("item", k)) for k, st in structures.items() if isinstance(st, dict) and st.get("use") == "smelt" and not st.get("retired") and job_key in st.get("smelt", {}).get("jobs", []))
+		if not at:
+			continue
+		ins = _and([f"{n:g} {_nm(i)}" for i, n in job.get("in", [])])
+		line = f"Smelted: {ins} for {job['out'][1]:g} {_nm(job['out'][0])}, in {_and([_a(a) for a in at], 'or')}"
+		if job.get("carbon"):
+			line += f", with {job['carbon']:g} Coal or Charcoal as carbon"
+		if job.get("bellows"):
+			line += " (its bellows worked, or its windmill turning)"
+		for i, _n in job.get("in", []):
+			smelt_in.setdefault(i, []).append(line + ".")
 	smelt_fuel = set(smelting.get("fuel", []))
 	dig_suffix = str(load("drops.json").get("shrub_work", {}).get("dig_suffix", "_bush"))   # a shrub dug up whole, planted again (ACT_PLANT_BUSH)
 	shrubs = {e["name"]: (e.get("display") or e["name"]).lower() for e in _flora_entries() if e.get("kind") != "tree"}
 	tinder_ids = {cooking.get("tinder")} | set(cooking.get("tinder_also", []))
+	comfort_cfg = load("comfort.json")
+	comfort_r = float(comfort_cfg.get("radius_m", 9.0))
+	comfort_kinds = {k.get("id") for k in comfort_cfg.get("kinds", []) if isinstance(k, dict)}
+	unfit = {y for e in _flora_entries() if "poison" in e.get("uses", []) for y in e.get("yields", [])}   # server_items._unfit: never feed anyone
+	raw_sick = cooking.get("raw_sick", {})
+	def sick_h(key):   # cooking.json raw_sick: by_id, else the first by_suffix the id ends with
+		if key in raw_sick.get("by_id", {}):
+			return raw_sick["by_id"][key]
+		return next((v for sfx, v in raw_sick.get("by_suffix", {}).items() if key.endswith(sfx)), 0)
 	def kcal(key):   # vitals_rules.gd food_value: by_id, else the first by_suffix the id ends with; 0 = not food
 		if key in food.get("by_id", {}):
 			return food["by_id"][key]
@@ -231,28 +264,31 @@ def data_uses(load, items):
 		if it.get("retired"):
 			continue
 		lines = []
-		if kcal(key) > 0:
-			lines.append(f"Eaten: {kcal(key):g} kcal when fresh.")
+		if kcal(key) > 0 and key not in unfit:
+			sick = sick_h(key)
+			raw = f" Eaten raw, it makes you sick for {sick:g} game hours." if sick else ""
+			lines.append(f"Eaten: {kcal(key):g} kcal when fresh.{raw}")
 		if it.get("kill_to") and it.get("live_of"):
 			lines.append(f"Placed: use it (E) to kill it for a {items.get(it['kill_to'], {}).get('name', it['kill_to']).lower()}, or set it down to let it go.")
 		if it.get("carcass_of"):
 			lines.append(f"Placed: lay it on the ground and work it with a knife, as a {it['carcass_of'].replace('_', ' ')} carcass.")
 		if key.endswith(dig_suffix) and key[: -len(dig_suffix)] in shrubs:
-			lines.append(f"Placed: plant it in the ground to grow a {shrubs[key[: -len(dig_suffix)]]} there.")
-		if key in smelt_in:
-			lines.append(f"Smelted into {_and(sorted(smelt_in[key]))} in a smelter.")
+			lines.append(f"Placed: plant it in the ground to grow {_a(shrubs[key[: -len(dig_suffix)]])} there.")
+		lines += smelt_in.get(key, [])
 		if key in smelt_fuel:
 			lines.append("Smelted with: it fuels a smelter's hopper, and gives steel its carbon.")
 		if key in tinder_ids:
 			lines.append("Fire: it takes a spark and lights a fire.")
 		elif key in fuel_ids or key + "s" in fuel_ids:
 			lines.append("Fire: it burns as fuel.")
-		cure = vitals.get("medicines", {}).get(key, {})
+		if key in unfit:
+			lines.append("Poisonous: not food; eaten, it tastes bitter and you spit it out.")
+		cure = {} if key in unfit else vitals.get("medicines", {}).get(key, {})
 		if cure.get("cure_h"):
 			lines.append(f"Medicine: it takes away {cure['cure_h']:g} game hours of sickness.")
-		if vitals.get("energy_aids", {}).get(key, {}).get("energy"):
+		if vitals.get("energy_aids", {}).get(key, {}).get("energy") and key not in unfit:
 			lines.append(f"Medicine: it gives {vitals['energy_aids'][key]['energy']:g} energy at once.")
-		if vitals.get("heal", {}).get(key):
+		if vitals.get("heal", {}).get(key) and key not in unfit:
 			lines.append(f"Medicine: it heals {vitals['heal'][key]:g} health.")
 		if key in shooters:
 			lines.append(f"Ammunition: shot from {_and(sorted(set(n if n == 'a bow' else 'a ' + n.lower() for n in shooters[key])), 'or')}.")
@@ -263,16 +299,16 @@ def data_uses(load, items):
 			if guard:
 				line += f"; it protects against {_and(guard)} blows"
 			if it.get("bag_slots"):
-				line += f"; it holds {it['bag_slots']} {str(it.get('bag_takes', 'small')).replace('_', ' ')} things"
+				line += f"; it holds {_things(it['bag_slots'], 'stack', 'stacks')} of {BAG_WORDS.get(str(it.get('bag_takes', 'any')), 'things')}"
 			lines.append(line + ".")
 		if it.get("kind") == "weapon" and it.get("tool_class") == "shield":
 			lines.append("Shield: held in the off hand to block blows.")
 		elif it.get("kind") == "weapon":
 			what = str(it.get("weapon_class") or "weapon").replace("_", " ")
 			if it.get("damage"):
-				lines.append(f"Weapon: a {what}, {it['damage']:g} {it.get('damage_mode', '')} damage.".replace("  ", " "))
+				lines.append(f"Weapon: {_a(what)}, {it['damage']:g} {it.get('damage_mode', '')} damage.".replace("  ", " "))
 			else:
-				lines.append(f"Weapon: a {what}.")
+				lines.append(f"Weapon: {_a(what)}.")
 		tc = it.get("tool_class")
 		if tc in TOOL_USE and it.get("kind") == "tool":
 			lines.append(f"Tool: it {TOOL_USE[tc]}.")
@@ -288,14 +324,14 @@ def data_uses(load, items):
 			if not isinstance(st, dict) or key not in (st.get("item"), st.get("kit")):
 				continue
 			if st.get("station"):
-				lv = int(st.get("station_level", 1))
-				makes = [r["name"] for r in live if r.get("station") == st["station"] and int(r.get("station_level", 0)) <= lv]
+				works = dict(st.get("also", {}), **{st["station"]: int(st.get("station_level", 1))})   # server_items: a station also works its "also" stations up to their levels
+				makes = sorted({r["name"] for r in live if r.get("station") in works and int(r.get("station_level", 0)) <= int(works[r["station"]])})
 				if makes:
-					lines.append(f"Station: makes {len(makes)} things, such as {_and(sorted(makes)[:3])}.")
+					lines.append(f"Station: makes {_and(makes)}." if len(makes) <= 3 else f"Station: makes {len(makes)} things, such as {_and(makes[:3])}.")
 			if st.get("vehicle") and st.get("max_kg"):
 				what = " logs" if st.get("takes") == ["log"] else ""
 				lines.append(f"Carries up to {st['max_kg']:g} kg{what} in {st.get('slots', 0)} slots.")
-			elif st.get("slots") and not st.get("station") and not st.get("fish_trap"):
+			elif int(st.get("slots", 0)) >= 2 and not st.get("station") and not st.get("fish_trap") and not st.get("sap_tap"):   # one slot: a mount, a platter, a tap
 				lines.append(f"Stores {st['slots']} stacks of things.")
 			if st.get("floor_grid") and not st.get("piece") and float(st.get("height_m", 0)) > 0:
 				lines.append(f"Built: stairs (or steps) that climb {st['height_m']:g} m.")
@@ -309,6 +345,33 @@ def data_uses(load, items):
 				lines.append(f"Placed: {USE_WORDS[st['use']]}.")
 			if st.get("fish_trap"):
 				lines.append(f"Placed: set in water at least {st.get('min_water_m', 0.3):g} m deep, it catches fish.")
+			if st.get("drying"):
+				lines.append("Station: dries the meat, fish and fruit put in its store.")
+			water = st.get("water") if isinstance(st.get("water"), dict) else {}
+			if water.get("role") == "tank" and water.get("litres_max"):
+				lines.append(f"Built: holds up to {water['litres_max']:g} litres of water from rain, a channel or a pipe.")
+			elif water.get("role") == "conduit" and water.get("cap_lpm"):
+				lines.append(f"Built: carries up to {water['cap_lpm']:g} litres of water a minute to the next piece.")
+			elif water.get("role") == "source" and water.get("ground_water"):
+				lines.append(f"Placed: draws clean ground water, up to {water.get('yield_l_day', 0):g} litres a game day.")
+			if st.get("use") == "water_gate":
+				lines.append("Placed: open or shut it with E to let water through.")
+			if st.get("plot"):
+				lines.append("Placed: plant a seed or a plant in its soil.")
+			support = st.get("support") if isinstance(st.get("support"), dict) else {}
+			if support.get("reach_m"):
+				lines.append(f"Built: holds up the ground of a mine within {support['reach_m']:g} m; it wears out in {support.get('wear_game_days', 0):g} game days.")
+			if st.get("shelter"):
+				lines.append("Placed: a shelter; under its roof you are out of the weather.")
+			if st.get("trophy") and st.get("takes"):
+				lines.append(f"Placed: hang one {'trophy head' if st['takes'] == ['trophy_head'] else 'fish'} on it to show it.")
+			if st.get("use") == "serve":
+				lines.append("Placed: set it on a table and put a platter dish on it to serve.")
+			if st.get("sap_tap"):
+				trees = _and(st.get("on_tree", []), "or")
+				lines.append(f"Placed: set on a {trees} trunk, it drips sap, most in spring; it holds up to {st.get('sap_max', 0):g} sap.")
+			if st.get("comfort") and st.get("comfort") in comfort_kinds:
+				lines.append(f"Placed: furniture; inside a shelter it adds to your comfort within {comfort_r:g} m.")
 			break
 		if lines:
 			out[key] = lines
@@ -362,7 +425,7 @@ def _rows(items, enc, made, used, uses_note, crops, fish, tips, data={}):
 		note = re.sub(r"\s*\([^)]*\)", "", uses_note.get(key, ""))   # a bracket holds team notes (dates, file names)
 		if note and not TEAM_TEXT.search(note):
 			use.append(note)
-		use += [d for d in data.get(key, []) if d not in use]   # what it does, from the data (DATA_LINE)
+		use += [d for d in data.get(key, []) if d not in use and key not in HELD_ELSEWHERE]   # what it does, from the data (DATA_LINE)
 		rows.append({"key": key, "name": it["name"], "desc": it.get("description", ""), "get": get, "use": use, "tip": "" if key in NO_TIP else tips.get(key, "")})
 	rows.sort(key=lambda r: r["name"].lower())
 	return rows
