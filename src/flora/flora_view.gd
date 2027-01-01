@@ -3022,6 +3022,11 @@ func _close_masks(chunk: Vector2i, from_position: Vector3) -> Dictionary:
 	var cells: int = int(chunk_m / CLOSE_CELL_M)
 	var x0: float = float(chunk.x) * chunk_m
 	var z0: float = float(chunk.y) * chunk_m
+	var cdx: float = maxf(maxf(x0 - from_position.x, from_position.x - (x0 + chunk_m)), 0.0)
+	var cdz: float = maxf(maxf(z0 - from_position.z, from_position.z - (z0 + chunk_m)), 0.0)
+
+	if sqrt(cdx * cdx + cdz * cdz) > float(wanted.max()):
+		return masks   # the whole chunk is past the widest ring: no cell of it is (the cells' own walk, 64 cells a ring, for ~95 chunks twice a second; CLIENT_LOOPS_1JAN.md item 7)
 
 	for close_m in wanted:
 		var mask: int = 0
