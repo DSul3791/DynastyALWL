@@ -6,7 +6,9 @@ extends SceneTree
 #   2. Drift numbers are free: no other plant of a drift species has a number below DRIFT_END; no drift species is a bank shrub or spring cover.
 #   3. One species per drift; a drift grows within 150 m of the starter camp.
 #   4. A drift plant gives its drift count (1) and a patch plant keeps its count (GatherRules); both sides use the same DRIFT_END.
-#   5. A client on the previous build places exactly the items of drifts_on = false, so it draws no drift plant and none of its ids move.
+#   5. The bank clump rule keeps drift plants numbered in the bank range, in clumps of any size.
+# A client on the previous build gets each chunk's placed list from the server (ServerFlora.chunk_bytes): drift plants are plants of known
+# species, drawn and picked as any wildflower, so there is nothing new for it to refuse (no check needed here).
 #   godot --headless --path . --script res://src/worldgen/tools/test_flower_drifts.gd
 
 const GeneratorScript := preload("res://src/worldgen/runtime/terrain_generator.gd")
@@ -81,6 +83,7 @@ func _init() -> void:
 	var unique_ok: bool = true
 	var drift_total: int = 0
 	var in_bank_range: int = 0   # drift plants numbered where bank shrubs are (RIPARIAN_BASE..SPRING_BASE): the bank clump rule must not drop them
+	var small_clumps: int = 0    # of those, plants in a would-be clump (the bank rule's species << 16 | spot) of under RIPARIAN_CLUMP_MIN: kept only by the guard
 	var near_camp: int = 0
 	var species_at: Dictionary = {}   # Vector2i(x / 3 m, z / 3 m) -> species: one species per spot, so circles of two species never mix
 	var mixed: int = 0
@@ -103,6 +106,7 @@ func _init() -> void:
 				same_all = false
 
 		var seen: Dictionary = {}
+		var clumps: Dictionary = {}   # would-be bank clump -> drift plants kept in it
 
 		for n in range(n_before, n_after):
 			var id: int = after["ids"][n]
@@ -116,6 +120,9 @@ func _init() -> void:
 
 			if (id & 0xFFFF) >= PlacerScript.RIPARIAN_BASE and (id & 0xFFFF) < PlacerScript.SPRING_BASE:
 				in_bank_range += 1
+				@warning_ignore("integer_division")
+				var clump: int = (id & ~0xFFFF) | (((id & 0xFFFF) - PlacerScript.RIPARIAN_BASE) / PlacerScript.RIPARIAN_CLUMP_MAX)
+				clumps[clump] = int(clumps.get(clump, 0)) + 1
 
 			if seen.has(id):
 				unique_ok = false
@@ -133,6 +140,11 @@ func _init() -> void:
 
 			species_at[key] = id >> 16
 
+		for clump in clumps:
+			if int(clumps[clump]) < PlacerScript.RIPARIAN_CLUMP_MIN:
+				small_clumps += int(clumps[clump])
+
+	check(small_clumps > 0, "drift plants in would-be bank clumps of under %d are kept (%d plants; without the guard the bank rule drops them)" % [PlacerScript.RIPARIAN_CLUMP_MIN, small_clumps])
 	check(same_all, "with drifts on, every other item keeps its id, position, height, yaw and place in the list (%d chunks)" % chunks.size())
 	check(after_all, "every added item is a drift species plant, after all other items")
 	check(numbers_ok and unique_ok, "drift plant numbers are below DRIFT_END and never repeat in a chunk")

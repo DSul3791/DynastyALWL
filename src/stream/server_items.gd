@@ -3683,7 +3683,9 @@ func _gather_berries(peer: int, species_name: String, flora_key: String, berry: 
 	count = maxi(count, int(round(float(count) * swath_mult)))   # thatching grass cut by a sickle or scythe: more by its tier
 	var drift: bool = GatherRules.drift_plant(entry, plant)
 	count = GatherRules.drift_count(entry, plant, count)   # a drift flower gives 1 (W6: a drift is no free store)
-	practice(peer, "gather_plant")
+
+	if not drift or plant % 4 == 0:
+		practice(peer, "gather_plant")   # a drift flower counts one pick in four: dense drifts are no fast skill field (W6 review)
 	give(peer, number, count)
 	_goal_event(peer, "foraged_new", str(berry["item"]), true)   # ADD-24: a berry bush or other harvest plant stripped by hand
 
@@ -8702,11 +8704,14 @@ func crew_forage_find(at: Vector3, r: float, foods: Array, skip: Array = []) -> 
 	var best_d: float = INF
 
 	for plant in plants_near.call(_gather_plants[names_key], at, r):
-		var key: String = "%d,%d,%d" % [plant[0].x, plant[0].y, int(plant[1])]
 		var d: float = Vector2(plant[2].x - at.x, plant[2].z - at.z).length()
 
-		if d < best_d and not skip.has(key) and not GatherRules.drift_plant(_flora_by_name.get(str(plant[3]), {}), int(plant[1])) \
-				and not _forage_row(str(plant[3]), key, foods, _plant_h(plant)).is_empty():   # a drift flower gives 1 a pick: the gatherer walks on to a full plant (W6)
+		if d >= best_d or GatherRules.drift_plant(_flora_by_name.get(str(plant[3]), {}), int(plant[1])):
+			continue   # a drift flower gives 1 a pick: the gatherer walks on to a full plant (W6)
+
+		var key: String = "%d,%d,%d" % [plant[0].x, plant[0].y, int(plant[1])]
+
+		if not skip.has(key) and not _forage_row(str(plant[3]), key, foods, _plant_h(plant)).is_empty():
 			best = plant
 			best_d = d
 

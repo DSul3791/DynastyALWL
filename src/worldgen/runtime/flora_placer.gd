@@ -2113,7 +2113,7 @@ const DRIFT_SPAWN_M := 90.0           # the starter drift's distance from the ca
 const DRIFT_SPAWN_R := 14.0
 
 
-# True when plant number `number` of a species is a drift plant (the server and the town gatherer give a drift plant its drift count).
+# True when plant number `number` of a drift species is a drift plant (test_flower_drifts; GatherRules.drift_plant is the runtime check).
 static func is_drift_number(number: int) -> bool:
 	return number >= 0 and number < DRIFT_END
 
