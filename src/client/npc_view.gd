@@ -453,9 +453,13 @@ func _process_body(delta: float) -> void:
 		var before: Vector3 = node.position
 		node.position = node.position.lerp(body["target"], clampf(delta * 6.0, 0.0, 1.0))
 		node.rotation.y = lerp_angle(node.rotation.y, -float(body["heading"]) - PI * 0.5, clampf(delta * 8.0, 0.0, 1.0))
-		var ragdoll: Node3D = node.get_node("Rig")
-		node.get_node("Chair").visible = false   # a sitter sits on the camp's own fixed chairs (caravan_wagons.gd, R-NPC-CAMP-WAGONS): no chair comes out with it
-		node.get_node("Bed").visible = state == SLEEP and int(body.get("bed", 0)) == 1   # the open bedroll only in the open, never over a real bed (QA #214)
+		if not body.has("rig"):   # the body's parts, found once (client loops audit item 6: three node lookups a frame an NPC)
+			body["rig"] = node.get_node("Rig")
+			body["bed_node"] = node.get_node("Bed")
+			(node.get_node("Chair") as Node3D).visible = false   # a sitter sits on the camp's own fixed chairs (caravan_wagons.gd, R-NPC-CAMP-WAGONS): no chair comes out with it
+
+		var ragdoll: Node3D = body["rig"]
+		(body["bed_node"] as Node3D).visible = state == SLEEP and int(body.get("bed", 0)) == 1   # the open bedroll only in the open, never over a real bed (QA #214)
 		var pace: float = lerpf(float(body.get("pace", 0.0)), Vector2(node.position.x - before.x, node.position.z - before.z).length() / maxf(delta, 0.001), clampf(delta * 5.0, 0.0, 1.0))
 		body["pace"] = pace
 		# On the chair, not on the ground inside it (Dave 10 Nov 2026: "Edda is still sitting on the ground"): the chair clip, hips on the seat.
