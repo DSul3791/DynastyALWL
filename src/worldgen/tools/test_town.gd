@@ -723,7 +723,7 @@ func _test_routines() -> void:
 	var sig_was: int = town._job_sig(lj2)
 	town._wear(t, lj2)
 	town._step_job(t, lj2)
-	check(fi.last_log == ["copper_axe", float(town.cfg["logging"]["blows_a_step"])], "the logger's step: his copper axe, 3 blows (%s)" % str(fi.last_log))
+	check(fi.last_log == ["copper_axe", float(town.cfg["logging"]["blows_a_step"])], "the logger's step: his copper axe, logging.blows_a_step blows (%s)" % str(fi.last_log))
 	check(int(lj2.get("felled", 0)) == felled_was and lj2["at"] == [20105.0, 5025.0] and town._job_sig(lj2) != sig_was, "a chopping step: no tree down yet; he stands at the tree, and the blows count as progress (%s)" % str(lj2.get("at")))
 	town._wear(t, lj2)
 	town._step_job(t, lj2)
@@ -5855,6 +5855,9 @@ func _init() -> void:
 	scan_town._saw_step(st, saw_job)
 	check(not saw_job.has("go") and int(saw_job.get("log", 0)) == 1 and int(wet.piles[log_pile]) == 2, "at the pile he takes one log and carries it to the mill")
 	scan_town._saw_step(st, saw_job)
+	check(int(saw_job.get("log", 0)) == 1 and int(st.get("lumber_sawn", 0)) == 0 and not saw_job.has("go"), "at the mill: the first cut of works.sawmill.cuts_a_log, no lumber yet")
+	scan_town._saw_step(st, saw_job)
+	scan_town._saw_step(st, saw_job)
 	var goods_end: Vector3 = scan_town._goods_spot(st["yard"], 0)
 	check(int(st.get("lumber_sawn", 0)) == 6 and int(saw_job.get("lumber", 0)) == 6 and str(saw_job.get("go", {}).get("to", "")) == "goods"
 		and Vector2(float(saw_job["go"]["at"][0]), float(saw_job["go"]["at"][2])).distance_to(Vector2(goods_end.x, goods_end.z)) < 0.01 and int(wet.piles[lumber_n]) == 0,
@@ -6267,7 +6270,7 @@ func _init() -> void:
 	check(scan_town._keep_ore(st, "iron_ore") == 200 and scan_town._keep_ore(st, "copper_ore") == 200 and scan_town._keep_ore(st, "stone") == 0 and scan_town._keep_ore(st, "sand") == 200, "with a smithy Tom keeps 200 of each ore the smelters use off his sales (sand too)")
 	scan_town._yard_goods(st, "45", 8)
 	scan_town._yard_goods(st, "43", 100)
-	wet.piles[int(st["yard"]["piles"]["42"])] = 40   # copper ingots in hand: the copper smelt waits
+	wet.piles[int(st["yard"]["piles"]["42"])] = 300   # copper ingots in hand, over smelt.copper_ingot.keep (240): the copper smelt waits
 	var smelt_needs: Array = []
 	wet.item_pos[int(st["yard"]["piles"]["45"])] = Vector3(5.0, 0.0, 5.0)
 	wet.item_pos[int(st["yard"]["piles"]["49"])] = Vector3(5.0, 0.0, 5.0)   # sand is dug now, not free: it lies on the yard's pile too
@@ -6306,6 +6309,13 @@ func _init() -> void:
 	st.erase("station_s")
 	busy_job.erase("station_busy")
 	check(scan_town._smelt_step(st, busy_job, []) and int(st.get("ingots_smelted", 0)) == smelted_was + 4 and not busy_job.has("station_busy"), "an idle smelter smelts his 4 iron ore at once")
+	wet.piles[int(st["yard"]["piles"]["42"])] = 40   # 40 copper ingots: over keep_ingots 20, under the copper keep 240
+	var cu_job: Dictionary = {"hold": {"copper_ore": 4, "charcoal": 4}}
+	var cu_was: int = int(st.get("ingots_smelted", 0))
+	check(scan_town._smelt_step(st, cu_job, []) and int(st.get("ingots_smelted", 0)) == cu_was + 4 and int(cu_job["hold"]["copper_ore"]) == 0, "40 copper ingots on the yard: he still smelts copper for the hall (smelt.copper_ingot.keep 240)")
+	wet.piles[int(st["yard"]["piles"]["42"])] = 300
+	check(int(scan_town.cfg["works"]["smelter"]["smelt"]["copper_ingot"]["keep"]) >= 205 and scan_town.cfg["works"]["improved_smelter"]["smelt"].has("copper_ingot"),
+		"the hall's 205 copper ingots: the smelter keeps smelting copper past 20, and the Improved smelter smelts copper too")
 	clock = sta_clock
 	wet.item_pos.erase(int(st["yard"]["piles"]["45"]))
 	wet.item_pos.erase(int(st["yard"]["piles"]["49"]))
