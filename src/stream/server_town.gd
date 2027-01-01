@@ -1679,7 +1679,7 @@ func _camp_night(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 		t["camp_rolls"] = rolls
 		_dirty = true
 
-	return {"sleep": true}
+	return {"sleep": true, "bed": "roll"}   # on his bedroll by the fire (QA #214)
 
 
 # The inn stands (Dave 21 Dec 2026: "then pick up the bedrolls and keep the bonfire"): before he goes to the inn, a staff member walks to his
@@ -2122,7 +2122,7 @@ func _night_in(t: Dictionary, rec: Dictionary, npc: Dictionary, w: String, bed: 
 	if Vector2(spot.x - npc["pos"].x, spot.z - npc["pos"].z).length() > 0.4:
 		return {"goal": _via_road(rec, npc, spot) if not up else spot, "mps": 1.1, "upstairs": up}
 
-	return {"sleep": true, "upstairs": up}
+	return {"sleep": true, "upstairs": up, "bed": "frame"}   # in his real bed (QA #214: no bedroll drawn)
 
 
 # A building's stairs, as a walk (its _indoor stairs: [bottom x, z], [top x, z] in the plan's frame; floors floor_dy and upper_dy over the
@@ -9752,7 +9752,7 @@ func _front_camp(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 	if _meal_now(rec, _now()) != "":
 		return {"face": road_camp[1] if not road_camp.is_empty() else _v3(front), "work": false}   # his meal by the camp (the road camp: by his fire)
 
-	return {"sleep": true}
+	return {"sleep": true, "bed": "roll"}   # asleep in the open at the front (QA #214)
 
 # --- Walking on the roads (Dave 20 Dec 2026: "I do want them to follow the road"; "walk on the right side of the road like just slightly right
 # of centre so they can pass each other"). A walker whose goal is more than roads.walk_direct_m away goes to the nearest point of the town's

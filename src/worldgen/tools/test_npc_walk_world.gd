@@ -480,6 +480,27 @@ func _init() -> void:
 	check(e_end.distance_to(goals["east"]) < 0.6 and w_end.distance_to(goals["west"]) < 0.6, "two walkers meeting head on both arrive (%s, %s)" % [str(e_end), str(w_end)])
 	check(closest >= 2.0 * WalkWorld.BODY_M - 0.05, "and never walk into each other (closest %.2f m)" % closest)
 
+	# QA #214 (protocol 209): a sleeper's row says its bed: a bedroll in the open, a real bed, or none (knocked out, lying down at work).
+	var plan_was: Callable = npcs.town_plan
+	var bed_bits: Array = []
+
+	for bed in ["roll", "frame", ""]:
+		npcs.town_plan = func(_n): return {"sleep": true, "bed": bed}
+		npcs.tick(2.0)   # no player near: a far NPC steps every 2 s (hz_far)
+		var st: int = -1
+
+		for row in npcs.rows_near(npcs.npcs["walker"]["pos"]):
+			if str(row[0]) == "walker":
+				st = int(row[3])
+
+		bed_bits.append(st)
+
+	check((bed_bits[0] & NpcsScript.BEDROLL_BIT) != 0 and (bed_bits[1] & NpcsScript.IN_BED_BIT) != 0 and (bed_bits[1] & NpcsScript.BEDROLL_BIT) == 0
+		and bed_bits[2] >= 0 and (bed_bits[2] & (NpcsScript.BEDROLL_BIT | NpcsScript.IN_BED_BIT)) == 0 and (bed_bits[0] & 15) == NpcsScript.SLEEP,
+		"a sleeper's row carries its bed: bedroll, real bed, none (%s)" % str(bed_bits))
+	npcs.town_plan = plan_was
+	check(NpcsScript._bed_bits({"state": NpcsScript.SLEEP, "package": "sleep"}) == NpcsScript.BEDROLL_BIT, "a camp NPC asleep on its sleep marker gets the bedroll (Corwin)")
+
 	# The coarse way round with the walk world on: at most ROUND_CELLS_WALK cells; a far goal gets larger cells (Lane A 33b3f13c: 108 ms frames).
 	var old_blocked: Callable = npcs.blocked
 	npcs.blocked = func(x, z): return x > 310.0 and x < 318.0 and z < 112.0   # a pond tongue between walker and goal

@@ -20,6 +20,8 @@ const OWN_PACKAGE := {"marker": OWN, "state": "stand"}
 const TOWN := "town"            # a hired town NPC's one package (server_town.gd plan decides where it goes and what it does)
 const TOWN_PACKAGE := {"marker": "", "state": "stand"}
 const HURT_BIT := 16            # protocol 175: added to a row's state while the NPC is hurt (npc_view.gd: it limps, slower, with blood on it)
+const BEDROLL_BIT := 32         # protocol 209: added while it sleeps in the open on a bedroll (a town camp or a far front; npc_view.gd shows the open bedroll under it)
+const IN_BED_BIT := 64          # protocol 209: added while it sleeps in a real bed (an inn or house bed; npc_view.gd lies it on that bed, no bedroll)
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
 const NpcWalkWorld := preload("res://src/stream/npc_walk_world.gd")   # body size and circles for people (S3)
 
@@ -954,6 +956,7 @@ func _walk_floor(npc: Dictionary, floor_y: float) -> bool:
 # A tribe member's round (ServerTribes.chore_plan): walk to a point, gather or tend there (WORK), rest at its spot, or be away hunting (not sent).
 func _step_chore(npc: Dictionary, plan: Dictionary, dt: float) -> void:
 	npc["away"] = bool(plan.get("away", false))
+	npc["bed"] = str(plan.get("bed", "")) if bool(plan.get("sleep", false)) else ""   # "roll" (in the open) or "frame" (a real bed): how npc_view draws the sleeper (QA #214)
 
 	if plan.has("floor_y") and _walk_floor(npc, float(plan["floor_y"])):
 		npc.erase("floor_y")   # S5: the built floor or stairs are under him there: he walks the real pieces (walls, stairs sides) like a player
@@ -1532,6 +1535,20 @@ func roster() -> Array:
 	return rows
 
 
+# The sleeper's bed on its row (QA #214): BEDROLL_BIT in the open (a town camp, a far front, a camp NPC's sleep marker), IN_BED_BIT in a
+# real bed, 0 otherwise (knocked out, lying down at work).
+static func _bed_bits(npc: Dictionary) -> int:
+	if int(npc.get("state", 0)) != SLEEP:
+		return 0
+
+	var bed: String = str(npc.get("bed", ""))
+
+	if bed == "" and str(npc.get("package", "")) == "sleep":
+		bed = "roll"   # a camp NPC asleep on its camp bed marker (Corwin's bed_corwin: no bed in his cart)
+
+	return {"roll": BEDROLL_BIT, "frame": IN_BED_BIT}.get(bed, 0)
+
+
 # Rows [id, position, heading radians, state] for the placed, active NPCs within send_radius_m of a point, but those in `leave_out` (ids: the
 # ghosts at rest for that player, server_ruins.gd rested).
 func rows_near(point: Vector3, leave_out: Dictionary = {}) -> Array:
@@ -1545,7 +1562,7 @@ func rows_near(point: Vector3, leave_out: Dictionary = {}) -> Array:
 			continue
 
 		if Vector2(npc["pos"].x - point.x, npc["pos"].z - point.z).length() <= radius:
-			rows.append([id, npc["pos"], snappedf(npc["heading"], 0.01), int(npc["state"]) + (HURT_BIT if hurt(npc) else 0)])
+			rows.append([id, npc["pos"], snappedf(npc["heading"], 0.01), int(npc["state"]) + (HURT_BIT if hurt(npc) else 0) + _bed_bits(npc)])
 
 	return rows
 
