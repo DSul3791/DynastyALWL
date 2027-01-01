@@ -153,6 +153,15 @@ func _init() -> void:
 
 	check(not bool(GatherRules.check(rows["hushfern"], "plant", drops, "winter", yes, yes)["ok"]), "a fern-shaped herb with no plain yield still keeps its season")
 
+	# Samphire and plantain look like grass tufts all year: out of season they pick for plain fibre (drops.json off_season) and are cut; their
+	# food or medicine keeps its season (coordinator's pick, 1 Jan 2027).
+	for tuft in ["samphire", "plantain"]:
+		check(bool(GatherRules.check(rows[tuft], "plant", drops, "winter", yes, yes)["ok"]), "%s picks in winter" % tuft)
+		var plain: Array = GatherRules.off_season_rows(rows[tuft], drops)
+		check(plain.size() > 0 and plain.all(func(r): return str(r[0]) == "plant_fibre"), "%s out of season gives plant fibre only (%s)" % [tuft, str(plain)])
+
+	check(GatherRules.off_season_rows(rows["comfrey"], drops).is_empty(), "a fern-shaped herb (comfrey) has no off-season yield")
+
 	# A picked wild banana or prickly pear drops its fruit: both are built per season (flora.json "seasonal"), and the stripped model has fewer
 	# vertices (no bunch, no red fruit). Rosemary waits for a new look.
 	var materials: Dictionary = {}
