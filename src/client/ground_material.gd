@@ -448,7 +448,7 @@ void fragment() {
 	} else {
 		// C3: beds of rock. b counts beds up the face; a slow noise tilts them. Each bed's lower edge moves by a hash of its number, so the
 		// beds run 1.5 to 4 m thick. t is the height inside the bed, 0 at its foot and 1 at its top: the top is a lit lip (the shelf) and
-		// the foot just above it a dark undercut, so each ledge reads as a light line over a dark one. Each bed has its own tone.
+		// just under it the face is cut back into shadow, so each ledge reads as a light line over a dark one. Each bed has its own tone.
 		// The lines fade by the pixel's size in beds (fwidth), not by distance, so they never shimmer; the bed tone stays to twice as far
 		// at half strength, so a far cliff reads layered (plan pass 14).
 		float b = (world_pos.y + (vnoise(world_pos * vec3(0.008, 0.0, 0.008) + 71.0) - 0.5) * BED_TILT_M) / BED_M;
@@ -463,8 +463,8 @@ void fragment() {
 		float px = fwidth(b);
 		float line_k = 1.0 - smoothstep(0.04, 0.12, px);
 		float tone_k = (1.0 - smoothstep(0.25, 0.6, px)) * mix(1.0, 0.5, smoothstep(60.0, 220.0, dist));
-		bed_lip = smoothstep(0.86, 0.97, bed_t) * line_k;
-		float under = (1.0 - smoothstep(0.0, 0.07, bed_t)) * line_k;
+		bed_lip = smoothstep(0.9, 0.97, bed_t) * line_k;
+		float under = smoothstep(0.76, 0.84, bed_t) * (1.0 - smoothstep(0.87, 0.92, bed_t)) * line_k;   // the undercut, under the lip (review of #3248)
 		float bed_w = rock_mask * smoothstep(0.26, 0.45, slope);   // the same faces as steep_rock below
 		float bed_shade = (1.0 + 0.22 * (hash3(vec3(bed_id, 11.0, 5.0)) - 0.5) * 2.0 * tone_k) * (1.0 + 0.3 * bed_lip) * (1.0 - 0.45 * under);
 		color *= mix(1.0, bed_shade, bed_w);
@@ -513,10 +513,13 @@ void fragment() {
 	if ((cliff_parts & CLIFF_MOSS) != 0) {
 		// C5: moss holds where water and shade stay: on bed lips and on bare rock gentler than about 35 degrees, more on the side away from
 		// the sun, in patches, thinning out above 700 m. Not on a vertical face. The snow below covers it.
-		float gentle = rock_mask * (1.0 - smoothstep(0.12, 0.2, slope));
-		float moss_w = max(gentle, bed_lip * 0.7) * (0.35 + 0.65 * shade_side) * smoothstep(0.35, 0.65, vnoise(world_pos * 0.15 + 29.0));
-		moss_w *= 1.0 - smoothstep(700.0, 1000.0, world_pos.y);
-		color = mix(color, MOSS_C * (0.8 + 0.4 * medium), moss_w * 0.75);
+		// Stone ground counts as rock here (rock_mask is 0 on gentle stone); only from about 15 degrees, so flat floors (caves) stay bare.
+		float gentle = max(rock_mask, stone * smoothstep(0.04, 0.1, slope)) * (1.0 - smoothstep(0.12, 0.2, slope));
+		float moss_w = max(gentle, bed_lip * 0.7) * (0.35 + 0.65 * shade_side) * (1.0 - smoothstep(700.0, 1000.0, world_pos.y)) * (1.0 - ground_snow);
+		if (moss_w > 0.0) {   // the patch noise only where moss can be (turf skips it)
+			moss_w *= smoothstep(0.35, 0.65, vnoise(world_pos * 0.15 + 29.0));
+			color = mix(color, MOSS_C * (0.8 + 0.4 * medium), moss_w * 0.75);
+		}
 	}
 
 	// Sea bed and shallows: wet, muddy.
