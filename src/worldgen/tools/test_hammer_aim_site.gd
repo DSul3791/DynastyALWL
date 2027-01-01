@@ -138,6 +138,9 @@ func _initialize() -> void:   # not _init: the drawn ghost below needs the scene
 	check(probe_right.get("point", Vector3.ZERO) != probe.get("point", Vector3.ZERO), "turning the crosshair to the other blueprint picks the other one")
 	view.view_direction = Callable()
 	check(view._site_lines([["stick", 1, 0]], "Wall (blueprint)").count("\n") == 1 and view._site_lines([["stick", 1, 0]]).contains("[color=#ff5555]"), "one material needed: still a list line, red when not to hand")
+	# QA #201 ("wooden pins? where are they, where do I look, how do I build it?"): a red line says where the material is made; a green line and a gathered material say nothing more.
+	var pins: String = view._site_lines([["wooden_pin", 10, 0]])
+	check(pins.contains(" - made at a ") and not view._site_lines([["wooden_pin", 10, 10]]).contains("made at") and not view._site_lines([["stone", 4, 0]]).contains("made"), "a missing material names where it is made (%s)" % pins)
 
 		# The hammer's repair asks for the site on the aim before the piece nearest the hit.
 	var src: String = FileAccess.get_file_as_string("res://src/client/held_item.gd")
