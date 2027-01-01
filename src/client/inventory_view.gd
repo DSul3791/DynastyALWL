@@ -2601,21 +2601,12 @@ func _on_notice(text: String, ms: int = 4000) -> void:   # ms: how long it stays
 	if hint_card != null and hint_card.offer(text):
 		return   # it waits for its OK box (R-HUD-HINT-BOX)
 
-	if not stays_over(_prompt.text, text, Time.get_ticks_msec() < _notice_until_msec):
-		return
-
 	_prompt.text = KeyBindings.localize(text)
 	_prompt.move_to_front()   # over the inventory window, which is built later on the same layer: a refusal while crafting was hidden under it (Dave 23 Nov 2026)
 
 	if _site_list != null:
 		_site_list.visible = false
 	_notice_until_msec = Time.get_ticks_msec() + ms
-
-
-# False when a new notice must not replace the one on screen: a saved plan sends a piece each 150 ms, and the next piece's "Blueprint down" line
-# hid the refusal that names what is in the way (QA #243). A refusal stays for its time; later refusals still replace it.
-static func stays_over(shown: String, text: String, shown_live: bool) -> bool:
-	return not (shown_live and shown.begins_with("Something is in the way") and text.begins_with("Blueprint down"))
 
 
 # Trunks are solid, but only the ones near the player keep a collider (cost cap).

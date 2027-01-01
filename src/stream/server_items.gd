@@ -21920,8 +21920,8 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 
 		if _placing_plan:
 			entry["struct"]["site"]["plan"] = _plan_batch_of(peer, _next_id)   # its station check waits for the hammer hit (_site_station_missing); "Remove blueprints" takes its batch only
-
-		_say(peer, "Blueprint down. Hit it with a hammer to add the materials.")
+		else:
+			_say(peer, "Blueprint down. Hit it with a hammer to add the materials.")   # not for each plan piece (the client says "Placing <plan>: N pieces"): one each 150 ms hid a refusal that names what is in the way (QA #243)
 
 	_items[_next_id] = entry
 	_grid_add(_next_id, entry)
