@@ -17299,7 +17299,7 @@ func _seam_host_ok(spot: Vector3) -> bool:
 		for row in (parsed.get("entries", []) if typeof(parsed) == TYPE_DICTIONARY else []):
 			_rock_family[str(row.get("name", ""))] = str(row.get("family", ""))
 
-	var rock: String = str(rock_near.call(spot))
+	var rock: String = _bedrock_at(spot)   # the bound tile while a cell lays out (no generator lock), else rock_near
 	return rock == "" or not _rock_family.has(rock) or _rock_family[rock] == "none" or families.has(_rock_family[rock])
 
 
@@ -17771,7 +17771,7 @@ func _boulder_ore(spot: Vector3, key: int, body_at: Callable) -> String:
 	if rocks.is_empty() or not rock_near.is_valid() or float(hash([key, "rock"]) % 1000) >= 1000.0 * float(cfg.get("rock_boulder_share", 0.0)):
 		return ""
 
-	var rock: String = str(rock_near.call(spot))
+	var rock: String = _bedrock_at(spot)   # the bound tile while a cell lays out (no generator lock), else rock_near
 	return rock if rocks.has(rock) else ""
 
 
