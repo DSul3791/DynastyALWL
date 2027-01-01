@@ -3624,7 +3624,7 @@ func _smelt_step(t: Dictionary, job: Dictionary, needs: Array) -> bool:
 			var ore_n: int = mini(have, int(mc.get("smelt_a_step", 4)))
 			var n: int = preload("res://src/stream/town_station_time.gd").cap(self, t, job, w, floori(float(ore_n) / float(per)))   # the ingots the smelter's own time allows (NPC same rules: smelt.ingot_s an ingot)
 
-			if n <= 0 or _yard_count(t, out) >= int(mc.get("keep_ingots", 20)):
+			if n <= 0 or _yard_count(t, out) >= int(sm.get("keep", mc.get("keep_ingots", 20))):   # smelt.<out>.keep: a good the next builds need many of (the hall's copper)
 				continue
 
 			ore_n = n * per
