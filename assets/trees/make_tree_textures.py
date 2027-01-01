@@ -221,8 +221,10 @@ def rowan(name, size, seed):
         length = w * rng.uniform(0.38, 0.5)
         x0, y0 = cx - math.cos(angle) * length / 2, cy - math.sin(angle) * length / 2
         ca, sa = math.cos(angle), math.sin(angle)
-        rd.line([(x0, y0), (x0 + ca * length, y0 + sa * length)], fill=grey(110), width=max(2, int(w * 0.006)))
-        ad.line([(x0, y0), (x0 + ca * length, y0 + sa * length)], fill=255, width=max(2, int(w * 0.006)))
+        # The stalk 0.011 of the card wide (was 0.006, under a texel at a few metres): thinner, the alpha cut lost it and the outer leaflets
+        # floated in the sky, not joined to the crown (W5 picture review, 1 Jan 2027).
+        rd.line([(x0, y0), (x0 + ca * length, y0 + sa * length)], fill=grey(110), width=max(3, int(w * 0.011)))
+        ad.line([(x0, y0), (x0 + ca * length, y0 + sa * length)], fill=255, width=max(3, int(w * 0.011)))
         pairs = rng.choice((6, 7))
         for k in range(pairs):
             t = 0.12 + 0.8 * k / pairs
