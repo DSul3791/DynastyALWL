@@ -21868,7 +21868,7 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 			yaw_deg = int(round(float(row["yaw"])))   # the bed lies along the lean-to (1 x 2 m inside 2.6 x 2.4 m), whatever way the player faced
 
 		if PlacementRules.one_to_a_point(str(def.get("piece_kind", ""))) and other.has("struct") and PlacementRules.point_family(str(_structures.get(str(other["struct"]["kind"]), {}).get("piece_kind", ""))) == PlacementRules.point_family(str(def.get("piece_kind", ""))) and PlacementRules.point_of(_structures.get(str(other["struct"]["kind"]), {}), other["pos"]).distance_to(PlacementRules.point_of(def, spot)) < PlacementRules.ANCHOR_TAKEN_M:
-			_say(peer, "Something is in the way.")   # one pillar to a point, one wall top to a wall (PlacementRules.blocked)
+			_say(peer, "Something is in the way: %s." % _in_the_way(other))   # one pillar to a point, one wall top to a wall (PlacementRules.blocked)
 			return
 
 		if PlacementRules.plots_clash(_structures_cfg, def, spot, float(yaw_deg), row):
@@ -21878,7 +21878,7 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 		var why: String = PlacementRules.keeps_off(_structures_cfg, def, spot, float(yaw_deg), row)   # the ghost's own rule, so a green ghost always places
 
 		if why != "":
-			_say(peer, "Something is in the way." if why == "close" else PlacementRules.reason_text(why).left(1).to_upper() + PlacementRules.reason_text(why).substr(1) + ".")
+			_say(peer, ("Something is in the way: %s." % _in_the_way(other)) if why == "close" or why == "overlap" else PlacementRules.reason_text(why).left(1).to_upper() + PlacementRules.reason_text(why).substr(1) + ".")
 			return
 
 	var water_why: String = _water_refusal(def, spot, yaw_deg)
@@ -22868,6 +22868,18 @@ func _make_site_parts(peer: int, inv, site: Dictionary, it: Dictionary) -> Packe
 			break
 
 	return out
+
+
+# What stands in the way of a placement, named (QA #243, 1 Jan 2027: a saved plan "indicates objects are intersecting but gives not indication of
+# which objects"): "a fire", or the piece's name, "the blueprint of" it when it is a site. The refusal says which thing to move or take down.
+func _in_the_way(other: Dictionary) -> String:
+	if other.has("fire"):
+		return "a fire"
+
+	var kind: String = str(other["struct"]["kind"])
+	var number: int = table.number_of(str(_structures.get(kind, {}).get("item", kind)))
+	var named: String = table.name_of(number) if number > 0 else kind.replace("_", " ")
+	return ("the blueprint of %s" % named) if other["struct"].has("site") else named
 
 
 # A cost line's name in a sentence: a group reads under its label ("bronze nails or better"), so the player sees which items fill it.

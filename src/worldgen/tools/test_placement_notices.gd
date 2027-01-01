@@ -96,7 +96,7 @@ func _init() -> void:
 	items._fire_gap_m = gap_was
 	give("chest_kit", 1)
 	place("chest_kit", Vector3(2.6, 10.0, 0.5))   # 0.78 m from the fire, inside the 1 m gap (Dave 9 Dec)
-	check(said.has("Something is in the way."), "a chest within the gap of a fire: told so (%s)" % str(said))
+	check(said.has("Something is in the way: a fire."), "a chest within the gap of a fire: told so, and what is in the way (QA #243) (%s)" % str(said))
 
 	# Lean-to and bed.
 	place("lean_to_kit", Vector3(8.0, 10.0, 6.0))
@@ -110,7 +110,7 @@ func _init() -> void:
 	place("rough_bed_kit", Vector3(8.0, 10.0, 6.0), 37)
 	check(rows("rough_bed") == 1 and said.is_empty(), "a rough bed goes inside the lean-to (%s)" % str(said))
 	place("rough_bed_kit", Vector3(8.9, 10.0, 6.0))
-	check(rows("rough_bed") == 1 and said.has("Something is in the way."), "a second bed 0.9 m to the side, within the 1 m gap, is refused (%s)" % str(said))
+	check(rows("rough_bed") == 1 and said.has("Something is in the way: %s." % items.table.name_of(items.table.number_of("rough_bed"))), "a second bed 0.9 m to the side, within the 1 m gap, is refused (%s)" % str(said))
 	var bed_row: Dictionary = {}
 
 	for k in items._items:
@@ -146,7 +146,7 @@ func _init() -> void:
 		if items._items[k].has("fire") and Vector2(items._items[k]["pos"].x + 9.5, items._items[k]["pos"].z - 20.5).length() < 0.1:
 			laid = items._items[k]
 
-	check(rows("campfire_kit") == fires_before + 1 and not said.has("Something is in the way."), "a fire on a foundation is laid (%s)" % str(said))
+	check(rows("campfire_kit") == fires_before + 1 and not said.any(func(s): return str(s).begins_with("Something is in the way")), "a fire on a foundation is laid (%s)" % str(said))
 	var top_m: float = float(items._structures["foundation_section"].get("top_m", 0.3))
 	check(not laid.is_empty() and absf(float(laid["pos"].y) - (base_at.y + top_m)) < 0.01, "on the foundation's top, %.2f m (%s)" % [base_at.y + top_m, str(laid.get("pos", "none"))])
 	# R-BUILD-PLACE-FREE (Dave 10 Dec 2026): near another player's permanent things only a clan mate builds; the ghost's ask says the same.
