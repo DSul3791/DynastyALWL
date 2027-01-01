@@ -456,7 +456,7 @@ func _process_body(delta: float) -> void:
 		if not body.has("rig"):   # the body's parts, found once (client loops audit item 6: three node lookups a frame an NPC)
 			body["rig"] = node.get_node("Rig")
 			body["bed_node"] = node.get_node("Bed")
-			(node.get_node("Chair") as Node3D).visible = false   # a sitter sits on the camp's own fixed chairs (caravan_wagons.gd, R-NPC-CAMP-WAGONS): no chair comes out with it
+			node.get_node("Chair").visible = false   # a sitter sits on the camp's own fixed chairs (caravan_wagons.gd, R-NPC-CAMP-WAGONS): no chair comes out with it
 
 		var ragdoll: Node3D = body["rig"]
 		(body["bed_node"] as Node3D).visible = state == SLEEP and int(body.get("bed", 0)) == 1   # the open bedroll only in the open, never over a real bed (QA #214)
