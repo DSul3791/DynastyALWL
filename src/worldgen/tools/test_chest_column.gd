@@ -144,6 +144,12 @@ func _initialize() -> void:
 	check(is_equal_approx(seventh.position.y - first.position.y, ArtKit.SLOT + ArtKit.SLOT_GAP) and is_equal_approx(seventh.position.x, first.position.x), "6 across with 10 px gaps")
 	check(frame.columns_fit(), "the container column fits the Craft panel")
 	check(part.title() == "STORAGE CHEST", "the plate takes the container's name")
+	view._world[40]["state"] = 1
+	check(part.title() == "CAMPFIRE", "a campfire's plate says CAMPFIRE, not FIRE (QA #204: campfire and hearth look alike)")
+	view._world[40]["hearth"] = true
+	check(part.title() == "FIREPLACE", "a Fireplace's hearth fire says FIREPLACE")
+	view._world[40].erase("hearth")
+	view._world[40]["state"] = 0
 	check(view._pack_view.size() == FakeStore.SLOTS and view._pack_buttons.is_empty(), "a chest shows every pack slot in place, in the Pack column")
 	view.chest_inv.resize_to(45)
 	part.refresh()

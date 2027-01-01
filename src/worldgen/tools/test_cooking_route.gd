@@ -470,6 +470,8 @@ func _init() -> void:
 	rack_box.remove(num("raw_meat"), fits)
 	check(items.crew_dry_put(rack, "hide", 1) == 0 and items.crew_dry_put(rack, "stick", 1) == 0 and items.crew_dry_put(smoker, "raw_meat", 1) == 0,
 		"7j. no crew put for a hide (it wants a Scraper in hand), a stick (it does not dry), or a store that is not a rack")
+	check(items.crew_dry_put(rack, "hide", 1, true) == 1 and rack_box.count_of(num("hide")) == 1, "7j2. a crew member who carries a Scraper (the town tanner) puts a hide on the rack")
+	rack_box.remove(num("hide"), 1)
 
 	# The rack on the server's spoil tick (review of #3213): rain, cover, heat, a player's put and take.
 	var rack_pos: Vector3 = items._items[rack]["pos"]

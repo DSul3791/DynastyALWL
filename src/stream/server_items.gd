@@ -9,6 +9,7 @@ extends RefCounted
 # Until accounts exist an inventory is filed under the key the client made for itself.
 
 const FlameRules := preload("res://src/shared/flame_rules.gd")
+const SortRules := preload("res://src/shared/sort_rules.gd")   # Sort both: the pack's own sort rule (QA #190, #191)
 const RoomSmoke := preload("res://src/shared/room_smoke.gd")   # smoke fills a closed room (QA #172)
 const MineSites := preload("res://src/worldgen/runtime/mine_sites.gd")   # what an abandoned mine left behind (cave scatter kind 2)
 const Mentors := preload("res://src/stream/server_mentors.gd")   # mentor and apprentice: faster practice beside a much better player
@@ -9982,15 +9983,15 @@ func crew_store_take_old(id: int, item_id: String, fresh: float) -> int:
 
 # Puts up to count of item_id on a Drying rack's store as a crew does (town butcher's jerky): the player's rules (what dries, whole batches within
 # its max_kg, the drying clock; drying rack plan, 31 Dec 2026). -> how many went on.
-func crew_dry_put(id: int, item_id: String, count: int) -> int:
+func crew_dry_put(id: int, item_id: String, count: int, scraper: bool = false) -> int:   # scraper: the crew member carries a Scraper (the town tanner)
 	var box = _crew_box(id)
 	var number: int = table.number_of(item_id)
 
 	if box == null or count <= 0 or number <= 0 or not _items.has(id) or not bool(_structures.get(str((_items[id] as Dictionary).get("struct", {}).get("kind", "")), {}).get("drying", false)):
 		return 0
 
-	if DryingRack.refusal(table, number, 1) != "" or DryingRack.row_of(table, number).has("keeps"):
-		return 0   # a hide wants a Scraper in hand: not a crew put
+	if DryingRack.refusal(table, number, 1) != "" or (DryingRack.row_of(table, number).has("keeps") and not scraper):
+		return 0   # a hide wants a Scraper in hand, as a player's put
 
 	var n: int = DryingRack.room(box, table, _carry_cfg, number, count)
 	var put: int = n - int(box.add(number, n, 0, DryingRack.start_inst(table, number, {}))) if n > 0 else 0
@@ -22153,8 +22154,70 @@ func _after_built(peer: int, entry: Dictionary, def: Dictionary) -> void:
 	if float(def.get("pulls_logs_m", 0.0)) > 0.0 and entry["struct"].has("uid"):
 		_pull_logs_in(entry, float(def["pulls_logs_m"]))
 
+	if def.has("addon_of") and bool(def.get("adds_level", true)) and peer > 0:
+		_say(peer, addon_placed_text(entry, def))   # QA #236: the builder is told what the add-on did
+
 	_goal_event(peer, "placed", str(entry["struct"]["kind"]))   # the piece's own kind: a finished site passes the raw structures row, which has none (GOALS-REPAIR F1)
 	practice(peer, "build")   # putting a piece up is physical work: Athleticism (R-SKILLS-ATHLETICS)
+
+
+# QA #236 (DungeonMaster: "what do vice and toolrack do? they seem to be decorative"): what a station add-on just placed did, for its builder. The
+# nearest station it serves within that station's addon_reach_m: "The Wooden - Workbench is now level 2. It can make 14 more things, such as Plank chest
+# and Stone forge."; a second add-on of a kind the station already has adds nothing; with no station in reach, where to put it.
+func addon_placed_text(entry: Dictionary, def: Dictionary) -> String:
+	var station: String = str(def["addon_of"])
+	var own_kind: String = str(entry["struct"]["kind"])
+	var own_name: String = table.name_of(table.number_of(str(def.get("item", own_kind))))
+	var best: Dictionary = {}
+	var best_d: float = INF
+
+	for id in _items:
+		var other: Dictionary = _items[id]
+
+		if not other.has("struct") or other["struct"].has("site"):
+			continue
+
+		var other_def: Dictionary = _structures.get(str(other["struct"]["kind"]), {})
+		var d: float = (other["pos"] as Vector3).distance_to(entry["pos"])
+
+		if str(other_def.get("station", "")) == station and d <= float(other_def.get("addon_reach_m", 5.0)) and d < best_d:
+			best = other
+			best_d = d
+
+	if best.is_empty():
+		return "Put the %s within 5 m of a %s: it raises the %s a level." % [own_name, station, station]
+
+	var bench_def: Dictionary = _structures.get(str(best["struct"]["kind"]), {})
+	var bench_name: String = table.name_of(table.number_of(str(bench_def.get("item", best["struct"]["kind"]))))
+	var reach: float = float(bench_def.get("addon_reach_m", 5.0))
+
+	for id in _items:
+		var other: Dictionary = _items[id]
+
+		if other != entry and other.has("struct") and not other["struct"].has("site") and str(other["struct"]["kind"]) == own_kind and (other["pos"] as Vector3).distance_to(best["pos"]) <= reach:
+			return "The %s already has a %s: a second one adds nothing." % [bench_name, own_name]
+
+	var level: int = station_level_of(best, bench_def, station)
+	var top: int = 1
+	var opened: Array = []
+
+	for number in recipes.numbers():
+		var r: Dictionary = recipes.recipe(int(number))
+
+		if str(r.get("station", "")) == station:
+			top = maxi(top, int(r.get("station_level", 1)))
+
+			if int(r.get("station_level", 1)) == level:
+				opened.append(str(r.get("name", "")))
+
+	if level > top:
+		return "The %s is already at its top level (%d): the %s adds nothing more." % [bench_name, top, own_name]
+
+	if opened.is_empty():
+		return "The %s is now level %d." % [bench_name, level]
+
+	opened.sort()
+	return "The %s is now level %d. It can make %d more things, such as %s." % [bench_name, level, opened.size(), " and ".join(opened.slice(0, 2))]
 
 
 # A campfire pot goes onto the nearest small fire (laid, lit or burnt out; never a bonfire) within POT_ATTACH_M of where it was put and
@@ -40604,8 +40667,8 @@ func _bulk_stack_nearby(peer: int, inv) -> Array:
 	return [moved, touched.keys()]
 
 
-# Sort: the stacks in slots [from, to) of an inventory are put in order by the client's sort key (1 name, 2 and 3 weight up and down, 4 and 5 value
-# up and down; 0, the picked-up order the server does not know, sorts by name), empty slots last. In the pack (keep_favs) favourites keep their slots
+# Sort: the stacks in slots [from, to) of an inventory are put in order by the client's sort key (sort_rules.gd: 1 name, 2 and 3 weight up and down,
+# 4 and 5 value up and down, 6 spoils first; 0, the picked-up order the server does not know, sorts by name), empty slots last. In the pack (keep_favs) favourites keep their slots
 # and the rest flow round them. Stacks are only reordered, never joined. Returns how many stacks changed slot.
 func _sort_slots(inv, from: int, to: int, sort_key: int, keep_favs: bool) -> int:
 	var open_slots: Array = []
@@ -40622,19 +40685,7 @@ func _sort_slots(inv, from: int, to: int, sort_key: int, keep_favs: bool) -> int
 
 	var cfg: Dictionary = _carry_cfg
 	var order_key: Callable = func(row: Array) -> Variant:
-		var number: int = int(row[0])
-
-		match sort_key:
-			2:
-				return CarryRules.weight_of(table.id_of(number), cfg) * float(row[1])
-			3:
-				return -CarryRules.weight_of(table.id_of(number), cfg) * float(row[1])
-			4:
-				return table.value_of(number) * int(row[1])
-			5:
-				return -table.value_of(number) * int(row[1])
-
-		return table.name_of(number).to_lower()
+		return SortRules.key(sort_key, table, int(row[0]), int(row[1]), int(row[2]), cfg)
 
 	stacks.sort_custom(func(a, b):
 		var ka: Variant = order_key.call(a)
