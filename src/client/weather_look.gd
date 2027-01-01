@@ -323,12 +323,14 @@ const PuddlesScript := preload("res://src/client/puddles.gd")
 const SummitsScript := preload("res://src/client/summits.gd")
 const FogGroundScript := preload("res://src/shared/fog_ground.gd")
 const CapCloudScript := preload("res://src/client/cap_cloud.gd")
+const MistPocketsScript := preload("res://src/client/mist_pockets.gd")
 const WeatherRules := preload("res://src/shared/weather.gd")
 const HazeScript := preload("res://src/client/haze.gd")
 var haze = HazeScript.new()             # Haze: the clear-air haze follows temperature and humidity, (art_weather_light.md 7.2)
 var fog_ground = FogGroundScript.new()   # FogGround: where land fog lies (the cold-air floor, steam by the water), from the server's tiles
 var summits                             # Summits: the tops near the player, from the server (cap cloud, summit snow)
 var cap_cloud                           # CapCloud: caps on high summits, (art_weather_light.md 7.1)
+var mist_pockets                        # MistPockets: thin morning mist in hollows and over water (W7, WORLD_LOOKS_PLAN.md 4.6 A-1)
 var summit_snow: Vector2 = Vector2.ZERO # what the ground was last told: summit height, lowest share (for checks)
 var _summit_next_msec: int = 0
 var _summits_set: bool = false
@@ -398,6 +400,9 @@ func setup(client) -> void:
 	cap_cloud = CapCloudScript.new()
 	add_child(cap_cloud)
 	cap_cloud.setup(client)
+	mist_pockets = MistPocketsScript.new()
+	add_child(mist_pockets)
+	mist_pockets.setup()
 	FrameProbe.stop("weather setup: summits and cap cloud", tq_sub7_summitsand)
 	_bolt_material = StandardMaterial3D.new()
 	_bolt_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -940,6 +945,7 @@ func _process_body(delta: float) -> void:
 		if SimTime.speed() == 1.0 and (_clock_sent < 0.0 or minf(clock_moved, 3600.0 - clock_moved) > 1.0):   # a sped-up test clock would resend every frame
 			_clock_sent = clock_offset
 			sky_material.set_shader_parameter("clock_offset", clock_offset)
+			cap_cloud.set_clock(clock_offset)   # W7: the cap's puffs on the same clock
 
 		# Sent only when they change (23 Nov 2026): a changed sky parameter may redraw the sky's lighting cubemap (sky_clouds.gd make_sky).
 		var coverage: float = lerpf(0.62, 0.30, cloud_cover)
@@ -1499,10 +1505,13 @@ func _update_summits(delta: float, heading: float) -> void:
 		fog_ground.setup(func(origin: Vector2) -> void: _client.net.ask_fog_cells.rpc_id(1, origin))
 		_client.net.summits_received.connect(summits.receive)
 		_client.net.fog_cells_received.connect(fog_ground.receive)
+		cap_cloud.low_at = func(x: float, z: float) -> float: return FogGroundScript.sample(fog_ground.grid, "view", x, z, NAN)   # W7 A-4: the low ground round a summit
 
 	var eye: Vector3 = _client.camera.global_position
 	summits.update(eye)
-	cap_cloud.update(delta, float(_s["cloud"]), float(_s["rain"]), float(_s["storm"]), float(_s["wind"]), Vector2(cos(heading), sin(heading)), summits)
+	cap_cloud.update(delta, float(_s["cloud"]), float(_s["rain"]), float(_s["storm"]), float(_s["wind"]), Vector2(cos(heading), sin(heading)), summits, day.elevation)
+	# The pockets go by the weather's own mist, not the fog drawn at this tier, so every tier draws the same (A-3, A-9).
+	mist_pockets.update(delta, eye, day.elevation, _client.game_clock.hour() < 12.0, float(_s["wind"]), float(_s["rain"]), float(_s["mist"]), _cave_factor, heading, fog_ground)
 	var now: int = Time.get_ticks_msec()
 
 	if now < _summit_next_msec:
