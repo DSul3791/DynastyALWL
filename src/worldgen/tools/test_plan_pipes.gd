@@ -86,6 +86,7 @@ func _init() -> void:
 	# The run: a site, nothing taken, its length kept; its cost is its pipes by length.
 	var run: int = send(pipe_bp, pose)
 	check(run > 0 and items._items[run]["struct"].has("site") and absf(float(items._items[run]["struct"]["len"]) - 4.0) < 0.01, "a plan's 4 m pipe run goes down as a blueprint site of its run (%s)" % str(said))
+	check(not said.any(func(s): return str(s).begins_with("Blueprint down")), "a plan's pipe run says no Blueprint down (QA #243: one a piece hid a refusal) (%s)" % str(said))
 
 	if run < 0:
 		quit(1)

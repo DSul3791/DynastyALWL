@@ -35,6 +35,11 @@
 			"tests": ["test_dialogue"]
 		},
 		{
+			"why": "drying rack data (drying_rack.gd reads it by a PATH const the scan does not follow from the data file; #3213 drying rack, 1 Jan 2027)",
+			"paths": ["data/items/drying.json"],
+			"tests": ["test_drying_rack", "test_town_berry_dry"]
+		},
+		{
 			"why": "ground scatter (drops.json ground_scatter, laid by server_items.gd): test_save_9257 pins the scattered counts at the join spot (#2132 review: the change plan missed it; #2073 the same counts)",
 			"paths": ["data/items/drops.json", "src/stream/server_items.gd"],
 			"tests": ["test_save_9257"]

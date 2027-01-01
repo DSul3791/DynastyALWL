@@ -2663,7 +2663,7 @@
 			"kind": "tool",
 			"description": "A stone bound to a handle. Fells trees, breaks rock and works wood.",
 			"how_to_get": [
-				"Make by hand in the inventory (I): 1 Stone, 1 Stick, 2 Twine."
+				"Make by hand in the inventory (I): 2 Stone, 1 Stick, 2 Twine."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -2708,7 +2708,7 @@
 			"kind": "tool",
 			"description": "A flaked stone on a handle. Dresses a kill and cuts bark.",
 			"how_to_get": [
-				"Make by hand in the inventory (I): 2 Stone, 1 Stick."
+				"Make by hand in the inventory (I): 1 Stone, 1 Stick."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -3804,7 +3804,7 @@
 		"grass_cloak": {
 			"name": "Fiber - Cloak",
 			"kind": "clothing",
-			"description": "Woven grass over the shoulders. Keeps a little wind off.",
+			"description": "Woven grass over the shoulders. Keeps a little wind and rain off.",
 			"how_to_get": [
 				"Make by hand in the inventory (I): 16 Plant fiber, 1 Twine."
 			],
@@ -3829,6 +3829,36 @@
 			"description": "A wrapped animal hide. Warm over the shoulders, and sheds most of the rain.",
 			"how_to_get": [
 				"Make by hand in the inventory (I): 3 Hide, 2 Thread. Keep 1 Bone - Needle in your pack (not used up)."
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"wool_cloak": {
+			"name": "Wool - Cloak",
+			"kind": "clothing",
+			"description": "A wool cloak for everyday warmth that sheds a little rain.",
+			"how_to_get": [
+				"Make at the Tailor's table: 5 Wool cloth, 1 Thread. Keep 1 Bone - Needle in your pack (not used up)."
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"wool_coat": {
+			"name": "Wool - Coat",
+			"kind": "clothing",
+			"description": "A fitted wool coat for cold weather that sheds a little rain.",
+			"how_to_get": [
+				"Make at the Tailor's table: 7 Wool cloth, 3 Thread. Keep 1 Bone - Needle in your pack (not used up)."
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"oilcloth_cloak": {
+			"name": "Oilcloth - Cloak",
+			"kind": "clothing",
+			"description": "A linen cloak finished with oil. Sheds nearly all the rain, and needs care.",
+			"how_to_get": [
+				"Make at the Tailor's table: 10 Linen, 2 Lamp oil, 1 Thread. Keep 1 Bone - Needle in your pack (not used up)."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4248,7 +4278,11 @@
 			"how_to_get": [
 				"Hold a knife, right click and pick Tool rack: 10 Stick, 4 Twine."
 			],
-			"used_for": [],
+			"used_for": [
+				"Raises a workbench within 5 m one level (different add-ons add up, 2 in all)",
+				"Opens at level 2: Axle, Wooden - Cart wheel, Wooden - Shield",
+				"Opens at level 3: Water wheel, Wooden - Spyglass"
+			],
 			"obtainable_now": true
 		},
 		"vice_kit": {
@@ -4266,7 +4300,11 @@
 			"how_to_get": [
 				"Hold a hammer, right click and pick Vice: 8 Stick, 8 Stone."
 			],
-			"used_for": [],
+			"used_for": [
+				"Raises a workbench within 5 m one level (different add-ons add up, 2 in all)",
+				"Opens at level 2: Axle, Wooden - Cart wheel, Wooden - Shield",
+				"Opens at level 3: Water wheel, Wooden - Spyglass"
+			],
 			"obtainable_now": true
 		},
 		"log_workbench_kit": {
@@ -6092,7 +6130,7 @@
 			"kind": "tool",
 			"description": "A hafted stone hammer. Builds from blueprints, repairs, and breaks stone and ore from boulders.",
 			"how_to_get": [
-				"Make by hand in the inventory (I): 1 Stone, 1 Stick, 1 Twine."
+				"Make by hand in the inventory (I): 2 Stone, 1 Stick, 1 Twine."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -6288,7 +6326,7 @@
 			"kind": "material",
 			"description": "An arrow with a flaked stone point. Hits harder than wood.",
 			"how_to_get": [
-				"Make by hand in the inventory (I): 2 Stick, 2 Feather, 2 Stone. Makes 4."
+				"Make by hand in the inventory (I): 2 Stick, 2 Feather, 1 Stone. Makes 4."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -7267,7 +7305,7 @@
 			"kind": "weapon",
 			"description": "A heavy stone lashed to a stick. Cracks armour and bone.",
 			"how_to_get": [
-				"Make by hand in the inventory (I): 1 Stone, 1 Stick, 2 Twine."
+				"Make by hand in the inventory (I): 2 Stone, 1 Stick, 2 Twine."
 			],
 			"used_for": [],
 			"obtainable_now": true
