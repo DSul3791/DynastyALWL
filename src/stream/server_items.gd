@@ -11642,7 +11642,7 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 			return
 
 	if not blueprint.is_empty() and not free_build:   # with the hammer: a site that one or more players fill with hammer hits (_gather_site)
-		_place_fire_site(peer, spot, blueprint)
+		_place_fire_site(peer, spot, blueprint, not from_plan)
 		return
 
 	if blueprint.is_empty():
@@ -11671,14 +11671,17 @@ func _is_fire_site(it: Dictionary) -> bool:
 	return it.has("struct") and bool(_structures.get(str(it["struct"]["kind"]), {}).get("fire_site", false))
 
 
-func _place_fire_site(peer: int, spot: Vector3, row: Dictionary) -> void:
+func _place_fire_site(peer: int, spot: Vector3, row: Dictionary, say: bool = true) -> void:   # say false: a plan piece (QA #243)
 	var entry: Dictionary = {"number": table.number_of(_kit_of_blueprint(row)), "count": 1, "pos": spot, "left": 1.0e9,
 		"struct": {"kind": str(row["structure"]), "yaw": 0.0, "owner": str(_peer_key.get(peer, "")), "site": {"bp": int(row["number"]), "have": {}}}}
 	_items[_next_id] = entry
 	_grid_add(_next_id, entry)
 	_bare_skirts_near(entry["pos"], 1.0)
 	_next_id += 1
-	_say(peer, "Blueprint down. Hit it with a hammer to add the materials.")
+
+	if say:
+		_say(peer, "Blueprint down. Hit it with a hammer to add the materials.")
+
 	_dirty = true
 
 
@@ -23060,8 +23063,7 @@ func _plan_pipe(peer: int, inv, bp: int, code: int, yaw_cd: int, at: Vector3) ->
 		_next_uid += 1
 
 	_grid_add(id, _items[id])
-	_dirty = true
-	_say(peer, "Blueprint down. Hit it with a hammer to add the materials.")
+	_dirty = true   # no "Blueprint down": a plan's pipe or tap is a plan piece (QA #243, as _place_structure)
 
 
 # What a pipe run's site takes: as many of its pipe item as its length needs (PipeRules.pieces_for, as the hand lays it).
