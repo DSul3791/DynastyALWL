@@ -21994,13 +21994,20 @@ func addon_placed_text(entry: Dictionary, def: Dictionary) -> String:
 			return "The %s already has a %s: a second one adds nothing." % [bench_name, own_name]
 
 	var level: int = station_level_of(best, bench_def, station)
+	var top: int = 1
 	var opened: Array = []
 
 	for number in recipes.numbers():
 		var r: Dictionary = recipes.recipe(int(number))
 
-		if str(r.get("station", "")) == station and int(r.get("station_level", 1)) == level:
-			opened.append(str(r.get("name", "")))
+		if str(r.get("station", "")) == station:
+			top = maxi(top, int(r.get("station_level", 1)))
+
+			if int(r.get("station_level", 1)) == level:
+				opened.append(str(r.get("name", "")))
+
+	if level > top:
+		return "The %s is already at its top level (%d): the %s adds nothing more." % [bench_name, top, own_name]
 
 	if opened.is_empty():
 		return "The %s is now level %d." % [bench_name, level]

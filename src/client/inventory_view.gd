@@ -1503,12 +1503,24 @@ func addon_note(id: int) -> String:
 
 	var own: String = table.sentence_name(table.number_of(str(def.get("item", ""))))
 
+	if _world[id].get("site") != null:
+		return ""   # a blueprint site: its own build prompt
+
+	var best: int = 0
+	var best_d: float = INF
+
 	for bench in _placed():
 		var bench_def: Dictionary = _structure_by_state(int(_world[bench]["state"]))
+		var d: float = (_world[bench]["pos"] as Vector3).distance_to(_world[id]["pos"])
 
-		if str(bench_def.get("station", "")) == station and (_world[bench]["pos"] as Vector3).distance_to(_world[id]["pos"]) <= float(bench_def.get("addon_reach_m", 5.0)):
-			var level: int = int(bench_def.get("station_level", 1)) + _addons_near(bench, station, float(bench_def.get("addon_reach_m", 5.0)))
-			return "The %s raises the %s to level %d" % [own, table.sentence_name(table.number_of(str(bench_def.get("item", "")))), mini(level, _top_level(station))]
+		if str(bench_def.get("station", "")) == station and _world[bench].get("site") == null and d <= float(bench_def.get("addon_reach_m", 5.0)) and d < best_d:
+			best = bench   # the nearest, as the server's message
+			best_d = d
+
+	if best != 0:
+		var best_def: Dictionary = _structure_by_state(int(_world[best]["state"]))
+		var level: int = int(best_def.get("station_level", 1)) + _addons_near(best, station, float(best_def.get("addon_reach_m", 5.0)))
+		return "The %s raises the %s to level %d" % [own, table.sentence_name(table.number_of(str(best_def.get("item", "")))), mini(level, _top_level(station))]
 
 	return "The %s raises a %s a level: put it within 5 m of one" % [own, station]
 
@@ -7632,7 +7644,7 @@ func addons_missing(station: String, bench_id: int) -> Array:
 	var reach: float = float(def.get("addon_reach_m", 5.0))
 
 	for id in _placed():
-		if _world[bench_id]["pos"].distance_to(_world[id]["pos"]) <= reach:
+		if _world[id].get("site") == null and _world[bench_id]["pos"].distance_to(_world[id]["pos"]) <= reach:   # a blueprint site raises nothing yet
 			near[int(_world[id]["state"])] = true
 
 	_near_memo[key] = addon_kinds(station).filter(func(pair): return not near.has(int(pair[0]))).map(func(pair): return str(pair[1]))
@@ -7713,7 +7725,7 @@ func _addons_near(bench_id: int, station: String, reach: float) -> int:
 	for id in _placed():
 		var def: Dictionary = _structure_by_state(int(_world[id]["state"]))
 
-		if not def.is_empty() and str(def.get("addon_of", "")) == station and bool(def.get("adds_level", true)) and _world[bench_id]["pos"].distance_to(_world[id]["pos"]) <= reach:
+		if not def.is_empty() and str(def.get("addon_of", "")) == station and bool(def.get("adds_level", true)) and _world[id].get("site") == null and _world[bench_id]["pos"].distance_to(_world[id]["pos"]) <= reach:   # a blueprint site raises nothing (server _addon_kinds)
 			kinds[int(_world[id]["state"])] = true
 
 	return kinds.size()

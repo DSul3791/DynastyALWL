@@ -239,13 +239,14 @@ func step() -> void:
 		var ready: bool = k < int(_pass["ready"])
 		var makeable: bool = ready or (bool(_pass["can"][number]) and view._station_ok(r))
 		var two_line: bool = not view._station_ok(r) and not ready
+		var hint: String = "" if ready else view.addon_hint(r)   # QA #236: the add-on line changes with the window (a bench or your own), not only the state
 		var row: Dictionary = _rows.get(number, {})
 
-		if row.is_empty() or not is_instance_valid(row["button"]) or bool(row["makeable"]) != makeable or bool(row["ready"]) != ready or bool(row["two_line"]) != two_line:
+		if row.is_empty() or not is_instance_valid(row["button"]) or bool(row["makeable"]) != makeable or bool(row["ready"]) != ready or bool(row["two_line"]) != two_line or str(row.get("hint", "")) != hint:
 			if not row.is_empty() and is_instance_valid(row["button"]):
 				_drop_row(number, row["button"])
 
-			row = {"button": _make_row(r, ready, makeable), "makeable": makeable, "ready": ready, "two_line": two_line, "lit": number == view._selected_recipe}
+			row = {"button": _make_row(r, ready, makeable), "makeable": makeable, "ready": ready, "two_line": two_line, "hint": hint, "lit": number == view._selected_recipe}
 			_rows[number] = row
 			list.add_child(row["button"])
 
@@ -349,7 +350,7 @@ func _finish_pass() -> void:
 # "Make at camp bench" (short: the dim row already says it can't be made here). A line too long for the 226 px list ends in "...".
 func _make_row(r: Dictionary, ready: bool, makeable: bool) -> Button:
 	var entry: Button = Button.new()
-	var hint: String = view.addon_hint(r)   # QA #236: a row one level above the open bench says which add-on raises it
+	var hint: String = "" if ready else view.addon_hint(r)   # QA #236: a row one level above the open bench says which add-on raises it
 	entry.text = str(r["name"]) + (("\n" + hint) if hint != "" else ("\nMake at %s" % view._station_label(r)) if not view._station_ok(r) and not ready else "")   # Dave 24 Dec 2026: "Include stations", said as the tool rows are
 	entry.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	entry.clip_text = true
@@ -370,7 +371,7 @@ func _make_row(r: Dictionary, ready: bool, makeable: bool) -> Button:
 
 # A row's tooltip: where a station craft takes you, or what a dim row still needs (it follows the pack, so every pass sets it).
 func _row_tip(r: Dictionary, ready: bool, makeable: bool) -> String:
-	var hint: String = view.addon_hint(r)
+	var hint: String = "" if ready else view.addon_hint(r)
 
 	if hint != "":
 		return hint + ": each one raises the bench a level"
@@ -945,6 +946,12 @@ func _refresh_detail() -> void:
 	var station: String = str(r.get("station", ""))
 	var at_text: String = "By hand, anywhere" if station == "" else (view._station_label(r).capitalize() + (", you are near one" if view._station_ok(r) else ", none in reach"))
 	_detail.add_child(_text(at_text, 18, ArtKit.CREAM if station == "" or view._station_ok(r) else ArtKit.HEADING))
+	var addon_words: String = view.addon_hint(r)   # QA #236: what raises this bench to the recipe's level
+
+	if addon_words != "":
+		var addon_label: Label = _text(addon_words + ".", 18, ArtKit.HEADING)
+		addon_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_detail.add_child(addon_label)
 	var users: Array = used_in(made)
 
 	if not users.is_empty():
