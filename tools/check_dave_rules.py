@@ -602,6 +602,7 @@ def saved_plans():
     server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     check("R-BUILD-SAVED-PLANS", "blueprints.can_afford(" not in held and "PlacementRules.PLAN_PLACE_FLAG" in held and "PlacementRules.place_reach_of(" in server, "a plan places as sites without the materials, far pieces in reach")
     check("R-BUILD-SAVED-PLANS", "_plan_batch_id(_items[other]) == batch" in server and "PlacementRules.PLAN_FIRST_FLAG" in held, "Remove blueprints takes the aimed plan only (plan batch; the first piece starts one)")
+    check("R-BUILD-SAVED-PLANS", '_plan_queue.filter(func(piece): return not piece.has("yaw_f")) + pipes' in held, "a plan's pipes go after its pieces, so the first piece sent carries PLAN_FIRST_FLAG (a pipe-first plan joined the plan before it)")
 
 
 def blueprint_reach():
@@ -611,7 +612,7 @@ def blueprint_reach():
     held = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
     check("R-BUILD-BLUEPRINT-REACH", "static func place_reach_of(" in rules and "PlacementRules.place_reach_of(not blueprint.is_empty(), from_plan" in server, "placing a blueprint uses the blueprint reach, not the hand reach")
     own = [(ROOT / ("src/stream/server_%s.gd" % k)).read_text(encoding="utf-8") for k in ("rafts", "mines", "bridges")]
-    check("R-BUILD-BLUEPRINT-REACH", all("PlacementRules.place_reach_of(not blueprint.is_empty(), false" in t for t in own), "rafts, mine shafts and bridges place a blueprint from the blueprint reach too")
+    check("R-BUILD-BLUEPRINT-REACH", all("PlacementRules.place_reach_of(not blueprint.is_empty(), from_plan" in t for t in own) and "blueprint, from_plan)" in server and "place_reach_of(_blueprinting(), false, PLACE_REACH_M)" in held and "BLUEPRINT_REACH_M - 1.0 if _blueprinting() else BOAT_AIM_M" in held, "rafts, mine shafts and bridges place a blueprint (and a plan's piece) from the blueprint reach too, and their ghosts aim that far")
     check("R-BUILD-BLUEPRINT-REACH", "BLUEPRINT_REACH_M if _blueprinting()" in held, "the ghost aims as far as a blueprint may go")
     check("R-BUILD-BLUEPRINT-REACH", "_site_reach_m(" in server and "the hammer cannot put materials in from 25 m" in (ROOT / "src/worldgen/tools/test_blueprint_kinds.gd").read_text(encoding="utf-8"), "materials go in only by a hammer hit within the hand reach (test_blueprint_kinds)")
 

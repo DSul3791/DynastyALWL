@@ -63,14 +63,14 @@ func _surface(at: Vector3, deck: float) -> Callable:
 
 # Placing one with the hammer (server_items._place hands it over once the blueprint is known and allowed). at: the near end of the deck the
 # ghost showed, yaw_deg the way it runs, lift the wheel's steps. Returns the refusal said to the player, "" when placed.
-func place(peer: int, at: Vector3, yaw_deg: int, lift: int, kind: String, blueprint: Dictionary) -> String:
+func place(peer: int, at: Vector3, yaw_deg: int, lift: int, kind: String, blueprint: Dictionary, from_plan: bool = false) -> String:   # from_plan: a saved plan's piece, from PLAN_PIECE_REACH_M
 	var def: Dictionary = host._structures.get(kind, {})
 	var c: Dictionary = BridgeRules.cfg_of(def)
 
 	if not host._peer_pos.has(peer) or not at.is_finite():
 		return _refuse(peer, "The game does not know where you are yet. Try again in a moment.")
 
-	if (host._peer_pos[peer] as Vector3).distance_to(at) > PlacementRules.place_reach_of(not blueprint.is_empty(), false, host.PLACE_REACH_M):   # a blueprint from BLUEPRINT_REACH_M (R-BUILD-BLUEPRINT-REACH)
+	if (host._peer_pos[peer] as Vector3).distance_to(at) > PlacementRules.place_reach_of(not blueprint.is_empty(), from_plan, host.PLACE_REACH_M):   # a blueprint from BLUEPRINT_REACH_M (R-BUILD-BLUEPRINT-REACH)
 		return _refuse(peer, "Too far to place that.")
 
 	if not host.ground_height.is_valid():

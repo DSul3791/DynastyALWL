@@ -311,6 +311,33 @@ func _init() -> void:
 
 	check(wall_c > 0 and wall_d > 0 and site_a > 0 and site_b > 0 and take_down(wall_c), "under two blueprint ceilings between two walls, one wall comes down (%s)" % str(said))
 
+	# A field of ceilings round a room (6 x 6 cells, review of the middle-cell fix): a take-down asks every ceiling beside the cell at its height, so
+	# time one in the field's inner ring; it stays under 50 ms, as a wall's does.
+	room(1900.0, "wall_section_kit", "foundation_section_kit")
+	var field: Array = []
+
+	for ring in [0, 1, 2]:
+		for ix in range(-3, 3):
+			for iz in range(-3, 3):
+				if maxi(absi(ix * 2 + 1), absi(iz * 2 + 1)) == ring * 2 + 1:
+					var cell: int = place("floor_section_kit", Vector3(1901.0 + ix * 2.0 + 0.1, top, 501.0 + iz * 2.0 + 0.1))
+
+					if cell > 0:
+						field.append(cell)
+
+	var inner: int = -1
+
+	for id in field:
+		var at: Vector3 = items._items[id]["pos"]
+
+		if absf(at.x - 1903.0) < 0.05 and absf(at.z - 501.0) < 0.05:
+			inner = id
+
+	var t_field: int = Time.get_ticks_usec()
+	take_down(inner)
+	var field_ms: float = float(Time.get_ticks_usec() - t_field) / 1000.0
+	check(field.size() >= 30 and inner > 0 and field_ms < 50.0, "a take-down in a field of %d ceilings checks its neighbours in %.1f ms (under 50)" % [field.size(), field_ms])
+
 	# No daylight through a closed room of any tier.
 	var view = load("res://src/client/inventory_view.gd").new()
 	var x: float = 1100.0

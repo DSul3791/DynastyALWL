@@ -91,7 +91,7 @@ func _share_left(st: Dictionary) -> float:
 
 # Placing one with the hammer (server_items._place hands it over once the blueprint is known and allowed). at: the ghost's spot, yaw_deg its
 # turn (section yaw), code: pitch + PITCH_OFFSET. Snapped again here from the sections standing, so the client's ghost only proposes. Returns the refusal said to the player, "" when placed. any_reach: the look rig's (admin_lay), no reach limit.
-func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionary, any_reach: bool = false) -> String:
+func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionary, any_reach: bool = false, from_plan: bool = false) -> String:   # from_plan: a saved plan's piece, from PLAN_PIECE_REACH_M
 	var c: Dictionary = cfg()
 
 	if not host._peer_pos.has(peer) or not at.is_finite():
@@ -99,7 +99,7 @@ func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionar
 		host._say(peer, refused)
 		return refused
 
-	if not any_reach and (host._peer_pos[peer] as Vector3).distance_to(at) > PlacementRules.place_reach_of(not blueprint.is_empty(), false, host.PLACE_REACH_M):   # a blueprint from BLUEPRINT_REACH_M (R-BUILD-BLUEPRINT-REACH)
+	if not any_reach and (host._peer_pos[peer] as Vector3).distance_to(at) > PlacementRules.place_reach_of(not blueprint.is_empty(), from_plan, host.PLACE_REACH_M):   # a blueprint from BLUEPRINT_REACH_M (R-BUILD-BLUEPRINT-REACH)
 		var refused: String = "Too far to place that."
 		host._say(peer, refused)
 		return refused

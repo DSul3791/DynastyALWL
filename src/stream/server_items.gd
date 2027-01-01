@@ -11403,19 +11403,19 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 
 	if _mines.is_mine(str(_structure_of_kit(kit_id).get("kind", ""))):
 		var first_new: int = _next_id
-		_mines.place(peer, at, yaw_deg, lift_steps, blueprint)   # a mine shaft: its own snap and checks; lift_steps carries its tilt (server_mines.PITCH_OFFSET)
+		_mines.place(peer, at, yaw_deg, lift_steps, blueprint, false, from_plan)   # a mine shaft: its own snap and checks; lift_steps carries its tilt (server_mines.PITCH_OFFSET)
 		_mark_plan_sites(peer, first_new, from_plan)
 		return
 
 	if _rafts.is_raft_kind(str(_structure_of_kit(kit_id).get("kind", ""))):
 		var first_new: int = _next_id
-		_rafts.place(peer, at, yaw_deg, str(_structure_of_kit(kit_id)["kind"]), blueprint)   # a raft: set on the water's surface (server_rafts.gd)
+		_rafts.place(peer, at, yaw_deg, str(_structure_of_kit(kit_id)["kind"]), blueprint, from_plan)   # a raft: set on the water's surface (server_rafts.gd)
 		_mark_plan_sites(peer, first_new, from_plan)
 		return
 
 	if _bridges.is_bridge_kind(str(_structure_of_kit(kit_id).get("kind", ""))):
 		var first_new: int = _next_id
-		_bridges.place(peer, at, yaw_deg, lift_steps, str(_structure_of_kit(kit_id)["kind"]), blueprint)   # a bridge: its ramps worked out from the ground here (server_bridges.gd)
+		_bridges.place(peer, at, yaw_deg, lift_steps, str(_structure_of_kit(kit_id)["kind"]), blueprint, from_plan)   # a bridge: its ramps worked out from the ground here (server_bridges.gd)
 		_mark_plan_sites(peer, first_new, from_plan)
 		return
 

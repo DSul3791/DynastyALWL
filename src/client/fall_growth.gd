@@ -145,7 +145,7 @@ func _process_body(_delta: float) -> void:
 		var hit: Dictionary = space.intersect_ray(query)
 
 		if hit.is_empty() or hit["collider"] == null or hit["collider"] is CollisionObject3D or hit["collider"].has_meta("species_ids"):
-			continue   # the ground only (its collision is the VoxelLodTerrain's, no CollisionObject3D): no ferns on a log pile, a wagon, a boulder or a building piece (grass_view is_ground)
+			continue   # the ground only (its collision is the VoxelLodTerrain's, no CollisionObject3D): no ferns on a log pile, a wagon, a boulder or a building piece (as the grass lays, Dave 1 Jan 2027: grass on a log pile)
 
 		var point: Vector3 = hit["position"]
 		var normal: Vector3 = hit["normal"]

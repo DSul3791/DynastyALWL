@@ -2969,7 +2969,7 @@ func _update_blueprint() -> void:
 # Where a boat's ghost lies (Dave 15 Dec 2026: "it should be trying to place it on the waters surface"): where the aim meets the water's surface,
 # at most BOAT_AIM_M ahead of the player's feet on the flat; from under the water or looking level, BOAT_AIM_M ahead of the feet. INF when there
 # is no water there.
-const BOAT_AIM_M := 4.5   # inside the ghost's 6 m "far" check from the feet; the server allows PLACE_REACH_M + 3 m on the flat (server_rafts.place)
+const BOAT_AIM_M := 4.5   # inside the ghost's 6 m "far" check from the feet; the server allows PLACE_REACH_M + 3 m on the flat, a blueprint BLUEPRINT_REACH_M (server_rafts.place)
 
 
 func _boat_aim(from: Vector3, look: Vector3) -> Vector3:
@@ -2980,7 +2980,7 @@ func _boat_aim(from: Vector3, look: Vector3) -> Vector3:
 
 	if not is_nan(here) and from.y > here and look.y < -0.01:
 		p = from + look * ((from.y - here) / -look.y)   # where the aim meets the water
-		var off: Vector2 = Vector2(p.x - feet.x, p.z - feet.z).limit_length(BOAT_AIM_M)
+		var off: Vector2 = Vector2(p.x - feet.x, p.z - feet.z).limit_length(PlacementRules.BLUEPRINT_REACH_M - 1.0 if _blueprinting() else BOAT_AIM_M)   # a raft blueprint as far as server_rafts.place allows it (R-BUILD-BLUEPRINT-REACH)
 		p = Vector3(feet.x + off.x, p.y, feet.z + off.y)
 
 	var y: float = float(water_surface_at.call(p.x, p.z))
@@ -3020,7 +3020,7 @@ func _mine_ghost(cfg: Dictionary, aim: Vector3) -> void:
 	_door_shape = ""
 	blueprint_state = "open"
 
-	if _inv._player_position.is_valid() and (_inv._player_position.call() as Vector3).distance_to(_blueprint_at) > PLACE_REACH_M:
+	if _inv._player_position.is_valid() and (_inv._player_position.call() as Vector3).distance_to(_blueprint_at) > PlacementRules.place_reach_of(_blueprinting(), false, PLACE_REACH_M):   # server_mines.place: a blueprint from BLUEPRINT_REACH_M (R-BUILD-BLUEPRINT-REACH)
 		blueprint_state = "far"
 	elif NpcCampRules.within_keep(_blueprint_at) or NpcCampRules.within_keep(MineShaft.middle(cfg, _blueprint_at, float(_blueprint_yaw), float(_mine_code - MINE_PITCH_OFFSET))):
 		blueprint_state = "camp"   # the server refuses the camp keep too (server_mines.place)
@@ -3076,7 +3076,7 @@ func _bridge_ghost(def: Dictionary, aim: Vector3) -> void:
 
 	var far_end: Vector3 = aim + BridgeRules.forward(float(_blueprint_yaw)) * BridgeRules.deck_m(c)
 
-	if blueprint_state == "" and _inv._player_position.is_valid() and (_inv._player_position.call() as Vector3).distance_to(aim) > PLACE_REACH_M:
+	if blueprint_state == "" and _inv._player_position.is_valid() and (_inv._player_position.call() as Vector3).distance_to(aim) > PlacementRules.place_reach_of(_blueprinting(), false, PLACE_REACH_M):   # server_bridges.place: a blueprint from BLUEPRINT_REACH_M
 		blueprint_state = "far"
 	elif blueprint_state == "" and (NpcCampRules.within_keep(aim) or NpcCampRules.within_keep(far_end)):
 		blueprint_state = "camp"

@@ -194,8 +194,8 @@ func _server() -> void:
 	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bp["number"]), 99, 0, Vector3(0.0, 10.0, -1.0))
 	check(_bridges(items).is_empty() and said.size() > 0 and str(said[-1]).contains("5 m"), "lifted past the wheel's top, its ramps would fall more than 5 m: refused with why (%s)" % str(said))
 	said.clear()
-	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bp["number"]), 0, 0, Vector3(0.0, 10.0, -20.0))
-	check(_bridges(items).is_empty() and said.size() > 0 and str(said[-1]).contains("far"), "aimed 20 m off: too far (%s)" % str(said))
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bp["number"]), 0, 0, Vector3(0.0, 10.0, -50.0))
+	check(_bridges(items).is_empty() and said.size() > 0 and str(said[-1]).contains("far"), "aimed 50 m off, past the blueprint reach: too far (%s)" % str(said))
 
 	# Another clan's land (G13 clan land): refused with the land's words.
 	said.clear()
