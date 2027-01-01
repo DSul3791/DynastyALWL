@@ -7712,6 +7712,44 @@ func _test_build_crews() -> void:
 	check(town._road_stage(hb) != "mountain" and int(hb_hall.get("crew_n", 0)) == int(town.cfg["build_crews"].get("hall_build_crew", 6)) and not hb_inn.has("crew_now"),
 		"Mountain Rd done, the sawmill stands: the hall's sites get hall_build_crew hands and the only building crew; the inn waits (Lane A d23e9ba4: 2 hands, the inn took the rest, hall 81 of 642 by d21) (%s, %s)" % [str(hb_hall), str(hb_inn)])
 	check(int(hb.get("hands_short", -1)) == int(hb_hall.get("crew_n", 0)), "no worker on staff: the hall's %d hands count as short, so hire by need goes on past Mountain Rd (coordinator 29 Dec 2026) (%s)" % [int(hb_hall.get("crew_n", 0)), str(hb.get("hands_short"))])
+	# Part 4 B1 (TOWN_HALL_TO_DAY21_PART4; coordinator 1 Jan 2027): the hall stands, the inn (661 pieces, a big building) gets the hall's crew,
+	# the warehouse (204) keeps crew 2; the big crew leaves big_keep workers for felling and hauls, and with fewer hands takes what there is.
+	# An old saved town (the hall built, the inn laid, no crew keys) gets it at the next crew pick, with no reset.
+	var bc4: Dictionary = town.cfg["build_crews"]
+	var b4_inn: Dictionary = {"id": "b4_inn_build", "kind": "build", "works": "inn", "prio": 435, "state": "open", "after": [], "workers": []}
+	var b4_wh: Dictionary = {"id": "b4_warehouse_build", "kind": "build", "works": "warehouse", "prio": 445, "state": "open", "after": [], "workers": []}
+	var b4_ids: Array = []
+
+	for k in 14:
+		town.staff["b4_s%d" % k] = {"id": "b4_s%d" % k, "town": "b4", "role": "worker" if k < 8 else "gatherer"}
+		b4_ids.append("b4_s%d" % k)
+
+	var b4: Dictionary = {"id": "b4", "jobs": [{"id": "b4_sawmill", "kind": "build", "works": "sawmill", "state": "done", "after": [], "workers": []}, b4_inn, b4_wh],
+		"log": [], "staff": b4_ids, "sea_go": true, "works": ["town_hall", "sawmill"], "town_hall": {"state": "built"}}
+	TownScript.BuildOrder.pick_crews(town, b4)
+	check(TownScript.BuildOrder.big_works(town, "inn") and not TownScript.BuildOrder.big_works(town, "warehouse") and int(bc4.get("big_sites", 0)) == 300,
+		"the inn is a big building (%d pieces), the warehouse is not" % town._plan_pieces(str(town.cfg["works"]["inn"]["plan"])).size())
+	check(int(b4_inn.get("crew_n", 0)) == int(bc4["hall_build_crew"]) and int(b4_inn.get("crew_cap", 0)) == 8 - int(bc4["big_keep"]) and int(b4_wh.get("crew_n", 0)) == int(bc4["crew"]) and not b4_wh.has("crew_cap"),
+		"8 workers: the inn's crew is the hall's 6 (it takes at most 8 - big_keep 2), the warehouse crew 2 (%s, %s)" % [str(b4_inn), str(b4_wh)])
+
+	for k in range(3, 8):
+		town.staff["b4_s%d" % k]["role"] = "gatherer"   # 3 workers left
+
+	b4.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, b4)
+	check(int(b4_inn.get("crew_n", 0)) == int(bc4["hall_build_crew"]) and int(b4_inn.get("crew_cap", 0)) == int(bc4["crew"]) and int(b4.get("hands_short", 0)) > 0,
+		"3 workers: the inn still wants 6 (hire by need: %d short) but takes at most 2 now, so 1 worker still fells and hauls (%s)" % [int(b4.get("hands_short", 0)), str(b4_inn)])
+	b4_inn["workers"] = ["b4_s0"]
+	check(TownScript.BuildOrder.crew_wants(town, b4_inn), "1 builder on it: the inn takes the next worker and does not wait for 6")
+	b4_inn["workers"] = ["b4_s0", "b4_s1"]
+	check(not TownScript.BuildOrder.crew_wants(town, b4_inn), "2 builders on it with 3 workers: the third stays free for felling and hauls (big_keep)")
+	b4_inn["workers"] = []
+	check((b4["log"] as Array).filter(func(l): return str(l[2]).begins_with("big crew day")).size() == 1, "one \"big crew day\" line a game day for the long-run pass lines (%s)" % str(b4["log"]))
+	b4["works"].append("inn")   # the inn's structure stands: its fittings order keeps crew 2, the big crew is free
+	b4.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, b4)
+	check(int(b4_inn.get("crew_n", 0)) == int(bc4["crew"]) and not b4_inn.has("crew_cap"), "the inn stands: its fittings get crew 2, not 6 (R-NPC-TOWN-BUILD-PARTS) (%s)" % str(b4_inn))
+
 	for k in 8:
 		town.staff["hb_w%d" % k] = {"id": "hb_w%d" % k, "town": "hb", "role": "worker"}
 
