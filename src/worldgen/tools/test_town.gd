@@ -6243,6 +6243,26 @@ func _init() -> void:
 		"he walks to the ore pile; the ore stays there until he stands at it (%s)" % str(smith_job.get("go", {})))
 	check(_smelt_round(scan_town, st, smith_job, smelt_needs) and scan_town._yard_count(st, "iron_ingot") == 8 and scan_town._yard_count(st, "iron_ore") == 0, "he smelts the miners' 8 iron ore into 8 iron ingots")
 	check(_smelt_round(scan_town, st, smith_job, smelt_needs) and scan_town._yard_count(st, "glass_pane") == 2 and scan_town._yard_count(st, "sand") == 0, "then fires the yard's 8 sand into 2 glass panes (4 a pane)")
+	# NPC same rules (Dave 23 Dec 2026): a station works at its own pace, as a player's: smelt.ingot_s 20 real s an ingot (480 game s at 24x),
+	# a kiln kilns.piece_s 3 real s a Charcoal (a log of 100: 7200 game s). The bank holds at most a full load (smelter input 20, kiln batch_logs 2).
+	var StationTime = load("res://src/stream/town_station_time.gd")
+	var sta: Dictionary = {}
+	var sta_clock: float = clock
+	check(StationTime.due(scan_town, sta, "smelter") == 20, "an idle smelter: a full load is due (%d)" % StationTime.due(scan_town, sta, "smelter"))
+	StationTime.used(scan_town, sta, "smelter", 20)
+	check(StationTime.due(scan_town, sta, "smelter") == 0, "20 ingots out: the smelter's time is spent")
+	clock += 480.0
+	check(StationTime.due(scan_town, sta, "smelter") == 1, "480 game s later: one more ingot (%d)" % StationTime.due(scan_town, sta, "smelter"))
+	clock += 480.0 * 40.0
+	check(StationTime.due(scan_town, sta, "smelter") == 20, "a long wait banks one load only (%d)" % StationTime.due(scan_town, sta, "smelter"))
+	StationTime.used(scan_town, sta, "kiln", 2)
+	check(StationTime.due(scan_town, sta, "kiln") == 0, "2 logs burnt: the kiln is busy")
+	clock += 7200.0
+	check(StationTime.due(scan_town, sta, "kiln") == 1, "a log burns in 2 game hours (%d)" % StationTime.due(scan_town, sta, "kiln"))
+	var kiln_t: Dictionary = {"works": ["kiln"], "station_s": {"kiln": scan_town._now()}}
+	var kiln_job: Dictionary = {"hold": {"log": 1}}
+	check(not scan_town._kiln_step(kiln_t, kiln_job) and int(kiln_job["hold"]["log"]) == 1 and (kiln_job.get("smith_fetch", {}) as Dictionary).is_empty(), "the kiln still burns: he keeps his log and fetches no other")
+	clock = sta_clock
 	wet.item_pos.erase(int(st["yard"]["piles"]["45"]))
 	wet.item_pos.erase(int(st["yard"]["piles"]["49"]))
 	(st["jobs"] as Array).append(nail_job)

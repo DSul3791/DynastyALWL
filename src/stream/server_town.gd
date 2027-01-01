@@ -3622,7 +3622,7 @@ func _smelt_step(t: Dictionary, job: Dictionary, needs: Array) -> bool:
 			var free: bool = (cfg.get("free_goods", []) as Array).has(ore)
 			var have: int = int(mc.get("smelt_a_step", 4)) if free else int(hold.get(ore, 0)) + _yard_count(t, ore) + int(job.get("stock", {}).get(ore, 0))
 			var ore_n: int = mini(have, int(mc.get("smelt_a_step", 4)))
-			var n: int = floori(float(ore_n) / float(per))
+			var n: int = mini(floori(float(ore_n) / float(per)), preload("res://src/stream/town_station_time.gd").due(self, t, w))   # the ingots the smelter's own time allows (NPC same rules: smelt.ingot_s an ingot)
 
 			if n <= 0 or _yard_count(t, out) >= int(mc.get("keep_ingots", 20)):
 				continue
@@ -3659,7 +3659,7 @@ func _smelt_step(t: Dictionary, job: Dictionary, needs: Array) -> bool:
 
 			job["hold"] = hold
 			_smith_out(job, out, n)
-			t["ingots_smelted"] = int(t.get("ingots_smelted", 0)) + n
+			t["ingots_smelted"] = int(t.get("ingots_smelted", 0)) + n; preload("res://src/stream/town_station_time.gd").used(self, t, w, n)
 			_log(t, "the smith smelted %d %s into %d %s" % [ore_n, ore, n, out])
 			return true
 
@@ -3677,9 +3677,9 @@ func _kiln_step(t: Dictionary, job: Dictionary) -> bool:
 	var hold: Dictionary = job.get("hold", {})
 
 	if int(hold.get("log", 0)) > 0:
-		hold["log"] = int(hold["log"]) - 1
+		if preload("res://src/stream/town_station_time.gd").due(self, t, "kiln") <= 0: return false   # the kiln still burns the last log (NPC same rules: kilns.piece_s a Charcoal); he does other work
 		_smith_out(job, "charcoal", int(kc.get("charcoal_a_log", 100)))
-		_log(t, "the smith burnt a log to %d charcoal" % int(kc.get("charcoal_a_log", 100)))
+		_log(t, "the smith burnt a log to %d charcoal" % int(kc.get("charcoal_a_log", 100))); hold["log"] = int(hold["log"]) - 1; preload("res://src/stream/town_station_time.gd").used(self, t, "kiln", 1)
 		return true
 
 	if not _smith_spot(t, job, "log").is_empty():
