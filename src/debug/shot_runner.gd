@@ -2722,7 +2722,7 @@ func _plan_quiet(now: int) -> bool:
 		_plan_quiet_msec = now
 		return false
 
-	return now - _plan_quiet_msec >= PLAN_QUIET_MSEC and now - _plan_msec >= (PLAN_QUIET_MSEC if sites > 0 else 3 * PLAN_QUIET_MSEC)   # no site seen yet: wait longer for late first sites
+	return now - _plan_quiet_msec >= PLAN_QUIET_MSEC and now - _plan_msec >= (PLAN_QUIET_MSEC if sites > 1 else 3 * PLAN_QUIET_MSEC)   # only the anchor site seen yet: wait longer for late sites
 
 
 func _report_plan() -> void:
