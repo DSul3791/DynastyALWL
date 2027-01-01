@@ -105,6 +105,8 @@ func _init() -> void:
 	var twine: int = table.number_of("twine")
 	check(SmithingScript.take_apart({"needs": [[ingot, 2], [stick, 1]]}, ids) == [[ingot, 2], [stick, 1]], "a copper axe comes apart into 2 Copper ingots and a Stick")
 	check(twine > 0 and SmithingScript.take_apart({"needs": [[stone, 1], [stick, 1], [twine, 2]]}, ids) == [[stone, 1], [stick, 1]], "the twine that bound a stone axe is used up")
+	check(SmithingScript.take_apart({"needs": [[stone, 2], [stick, 1], [twine, 2]], "waste": [[stone, 1]]}, ids) == [[stone, 1], [stick, 1]], "a stone axe gives back its head's one stone, not the stone knapped away (recipes.json waste)")
+	check(SmithingScript.take_apart({"needs": [[stone, 1], [stick, 1]], "waste": [[stone, 1]]}, ids) == [[stick, 1]], "a stone knife's blade is a flake: only the stick comes back")
 	check(SmithingScript.rolls(axe_row) and not SmithingScript.rolls(table.entry(table.id_of(fibre))), "a tool can be taken apart, a material cannot")
 	check(SmithingScript.quality_roll(table.entry(table.id_of(fibre)), 1, 50.0, top) == 0 and SmithingScript.quality_roll(axe_row, 2, 50.0, top) == 0, "a material, or a craft giving two, never rolls")
 	var fine: Dictionary = SmithingScript.with_quality(axe_row, {}, 20)

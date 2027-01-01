@@ -32,7 +32,7 @@
 			"needs": [
 				[
 					"stone",
-					1
+					2
 				],
 				[
 					"stick",
@@ -48,7 +48,14 @@
 				1
 			],
 			"craft_s": 10.0,
-			"known": true
+			"known": true,
+			"waste": [
+				[
+					"stone",
+					1
+				]
+			],
+			"stone_note": "Dave 1 Jan 2027 (\"a stone knife should not take 15 stones\"): stone counts from real life, one hand stone 0.5 kg (weights.json). The shaped head is about 0.75 kg, pecked and ground from two stones; the rest of the stone is knapped or pecked away, so waste says what Deconstruct never gives back (R-ITEM-DECONSTRUCT: nothing destroyed in the making comes back)."
 		},
 		"wooden_spear": {
 			"number": 5,
@@ -96,7 +103,14 @@
 				1
 			],
 			"craft_s": 10.0,
-			"known": true
+			"known": true,
+			"waste": [
+				[
+					"stone",
+					1
+				]
+			],
+			"stone_note": "Dave 1 Jan 2027 (\"a stone knife should not take 15 stones\"): stone counts from real life, one hand stone 0.5 kg (weights.json). The shaped head is a point of about 0.1 kg knapped from one stone; the rest of the stone is knapped or pecked away, so waste says what Deconstruct never gives back (R-ITEM-DECONSTRUCT: nothing destroyed in the making comes back)."
 		},
 		"stone_knife": {
 			"number": 6,
@@ -105,7 +119,7 @@
 			"needs": [
 				[
 					"stone",
-					2
+					1
 				],
 				[
 					"stick",
@@ -117,7 +131,14 @@
 				1
 			],
 			"craft_s": 8.0,
-			"known": true
+			"known": true,
+			"waste": [
+				[
+					"stone",
+					1
+				]
+			],
+			"stone_note": "Dave 1 Jan 2027 (\"a stone knife should not take 15 stones\"): stone counts from real life, one hand stone 0.5 kg (weights.json). The shaped head is a flake blade of about 0.1 kg from one stone; the rest of the stone is knapped or pecked away, so waste says what Deconstruct never gives back (R-ITEM-DECONSTRUCT: nothing destroyed in the making comes back)."
 		},
 		"torch": {
 			"number": 7,
@@ -3554,7 +3575,7 @@
 			"needs": [
 				[
 					"stone",
-					1
+					2
 				],
 				[
 					"stick",
@@ -3570,7 +3591,14 @@
 				1
 			],
 			"craft_s": 15.0,
-			"known": true
+			"known": true,
+			"waste": [
+				[
+					"stone",
+					1
+				]
+			],
+			"stone_note": "Dave 1 Jan 2027 (\"a stone knife should not take 15 stones\"): stone counts from real life, one hand stone 0.5 kg (weights.json). The shaped head is about 0.9 kg, a lashed hammerstone trimmed from two stones; the rest of the stone is knapped or pecked away, so waste says what Deconstruct never gives back (R-ITEM-DECONSTRUCT: nothing destroyed in the making comes back)."
 		},
 		"hand_saw": {"number": 157, "name": "Iron - Saw", "category": "Tools", "needs": [["iron_ingot", 2], ["stick", 2]], "gives": ["hand_saw", 1], "craft_s": 10.0, "known": true, "station": "brick_forge", "station_level": 2},
 		"stone_adze": {
@@ -3645,11 +3673,12 @@
 			"needs": [
 				["stick", 2],
 				["feather", 2],
-				["stone", 2]
+				["stone", 1]
 			],
 			"gives": ["stone_arrow", 4],
 			"craft_s": 6.0,
-			"known": true
+			"known": true,
+			"stone_note": "Dave 1 Jan 2027: four arrowheads of about 5 g each are knapped from one hand stone (was 2)."
 		},
 		"quiver": {
 			"number": 173,
@@ -3751,7 +3780,14 @@
 				1
 			],
 			"craft_s": 25.0,
-			"known": true
+			"known": true,
+			"waste": [
+				[
+					"stone",
+					1
+				]
+			],
+			"stone_note": "Dave 1 Jan 2027 (\"a stone knife should not take 15 stones\"): stone counts from real life, one hand stone 0.5 kg (weights.json). The shaped head is about 1 kg, pecked to a point from three stones; the rest of the stone is knapped or pecked away, so waste says what Deconstruct never gives back (R-ITEM-DECONSTRUCT: nothing destroyed in the making comes back)."
 		},
 		"sickle": {
 			"number": 187,
@@ -4024,7 +4060,7 @@
 			"needs": [
 				[
 					"stone",
-					1
+					2
 				],
 				[
 					"stick",
@@ -4040,7 +4076,14 @@
 				1
 			],
 			"craft_s": 14.0,
-			"known": true
+			"known": true,
+			"waste": [
+				[
+					"stone",
+					1
+				]
+			],
+			"stone_note": "Dave 1 Jan 2027 (\"a stone knife should not take 15 stones\"): stone counts from real life, one hand stone 0.5 kg (weights.json). The shaped head is about 0.8 kg, a round head pecked from two stones; the rest of the stone is knapped or pecked away, so waste says what Deconstruct never gives back (R-ITEM-DECONSTRUCT: nothing destroyed in the making comes back)."
 		},
 		"plank_shield": {
 			"number": 203,
