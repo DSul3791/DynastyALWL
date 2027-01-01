@@ -7755,7 +7755,7 @@ func _yard_goods(t: Dictionary, kind: String, count: int) -> void:
 	t["goods_piled"] = int(t.get("goods_piled", 0)) + count
 	y["piles"] = piles
 	y["goods"] = goods
-	_wake_smith(t, items.town_item_id(int(kind)))
+	_wake_smith(t, items.town_item_id(int(kind)) if items.has_method("town_item_id") else "")   # a test fake with no id map: "" wakes all
 
 
 # --- The warehouse, part 2 (Dave 20 Dec 2026: crates inside, a warehouse manager sorts the goods into the proper crates; coordinator 20 Dec:
@@ -10397,7 +10397,7 @@ func _yard_logs(t: Dictionary, number: int, count: int) -> void:
 	piles[kind] = items.crew_pile_logs(int(piles[kind]), _pile_spot(y, order.find(kind)), number, count, -dir.orthogonal().angle(), str(t["id"]))
 	t["logs_piled"] = int(t.get("logs_piled", 0)) + count
 	y["piles"] = piles
-	_wake_smith(t, items.town_item_id(number))
+	_wake_smith(t, items.town_item_id(number) if items.has_method("town_item_id") else "")
 
 
 # Log pile slot k along the yard's far end, 4 m apart. With the yard's kinds known (_yard_logs: y["hard"]), the hardwood piles fill the far

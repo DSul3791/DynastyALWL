@@ -543,6 +543,10 @@ static func wakes(town, job: Dictionary, item: String) -> bool:
 		return true
 
 	var table = town.items.get("table") if town.items != null else null
+
+	if table != null and not (table.has_method("number_of") and table.has_method("group_members")):
+		table = null   # a test table with no id map (Lane B 66a11786): match by name only
+
 	var n: int = int(table.number_of(item)) if table != null else 0
 
 	for w in wait:
