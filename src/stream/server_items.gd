@@ -5451,7 +5451,7 @@ func _arrow_ignite(at: Vector3) -> String:
 			var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
 			var sheltered: bool = cover_at.is_valid() and float(cover_at.call(it["pos"])) > 0.5
 
-			if str(def.get("use", "")) == "light" and def.has("fuel") and not (raining and bool(def.get("rain_douses", false)) and not sheltered):
+			if str(def.get("use", "")) == "light" and def.has("fuel") and not def.has("hearth_at") and not (raining and bool(def.get("rain_douses", false)) and not sheltered):   # a Fireplace catches by its hearth fire (the fire branch above)
 				it["struct"]["lit"] = true
 				it["struct"]["fuel_left"] = maxf(float(it["struct"].get("fuel_left", 0.0)), light_burn_s(def))
 				_lit_valid = false
@@ -9587,8 +9587,8 @@ func crew_light_left(id: int) -> float:
 	return float(_items[id]["struct"].get("fuel_left", 0.0)) if bool(_items[id]["struct"].get("lit", false)) else 0.0
 
 
-# One of the light's fuel into it and lit, as a player's E (_light_fixture: refused while more than one fuel's burn is left): 1 when it
-# went in, 0 when refused, -1 no such light.
+# One of the light's fuel into it and lit, as a player's E (_light_fixture: refused while more than one fuel's burn is left; a Fireplace's
+# firewood goes into its hearth fire's store as F, refused only when the store is full): 1 when it went in, 0 when refused, -1 no such light.
 func crew_light_fuel(id: int, town_id: String) -> int:
 	if not _items.has(id) or not _items[id].has("struct"):
 		return -1
@@ -21005,7 +21005,7 @@ func _light(peer: int, inv, id: int) -> void:
 
 	# The cover is asked again now: a roof built over a laid fire since it was set down shelters it at once (Dave's play test 12 Dec 2026).
 	if _items.has(id) and cover_at.is_valid():
-		fire["covered"] = float(cover_at.call(_items[id]["pos"])) > 0.5
+		fire["covered"] = _is_hearth(_items[id]) or float(cover_at.call(_items[id]["pos"])) > 0.5   # a fireplace hearth sits under its own hood
 
 	var rain_cfg: Dictionary = _cooking.get("rain_light_chance", {})
 
@@ -21860,7 +21860,7 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 		if def_piece and d2 > PIECE_NEAR_M * PIECE_NEAR_M and other.has("struct") and bool(_structures.get(str(other["struct"]["kind"]), {}).get("piece", false)) and not _structures.get(str(other["struct"]["kind"]), {}).has("bridge"):
 			continue   # two building pieces this far apart cannot meet (12 m log beam: 6 m from its middle to a corner)
 
-		var row: Dictionary = {"pos": other["pos"], "state": int(other["fire"]["state"]) if other.has("fire") else int(_structures.get(str(other["struct"]["kind"]), {}).get("state", -1)), "yaw": float(other["struct"].get("yaw", 0.0)) if other.has("struct") else 0.0}
+		var row: Dictionary = {"pos": other["pos"], "state": int(other["fire"]["state"]) if other.has("fire") else int(_structures.get(str(other["struct"]["kind"]), {}).get("state", -1)), "yaw": float(other["struct"].get("yaw", 0.0)) if other.has("struct") else 0.0, "hearth": _is_hearth(other)}   # a hearth fire keeps nothing off (PlacementRules.keeps_off)
 
 		if PlacementRules.bed_in_shelter(_structures_cfg, def, row, spot):   # a rough bed goes INSIDE a lean-to (Dave 31 Oct 2026), whatever the gap
 			yaw_deg = int(round(float(row["yaw"])))   # the bed lies along the lean-to (1 x 2 m inside 2.6 x 2.4 m), whatever way the player faced
@@ -24891,7 +24891,7 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 	var fire_refuses: bool = kind == Net.ACT_CHEST_PUT and _items.get(id, {}).has("fire") and a >= 0 and a < inv.slot_count and inv.numbers[a] != 0 and not _fire_takes(table.id_of(inv.numbers[a]), _items[id])
 
 	if fire_refuses:
-		_say(peer, "A fire takes wood and food.")
+		_say(peer, HEARTH_REFUSE_SAY if _is_hearth(_items[id]) and _cooking.get("fuel", {}).has(table.id_of(inv.numbers[a])) else "A fire takes wood and food.")
 		_reject(peer, 3)
 	elif kind == Net.ACT_CHEST_MOVE:
 		_box_move(peer, id, chest, a, target)
@@ -27752,7 +27752,7 @@ func map_marks_near(at: Vector3, r: float) -> Array:
 			continue
 
 		if it.has("fire"):
-			if not it["fire"].has("camp") and not it["fire"].has("marks"):
+			if not it["fire"].has("camp") and not it["fire"].has("marks") and not _is_hearth(it):   # a fireplace hearth is not a campfire on the Map
 				out.append(["campfire", it["pos"].x, it["pos"].z, ""])
 		elif it.has("boulder"):
 			var info: Dictionary = it["boulder"]
@@ -29163,7 +29163,7 @@ func _lit_rows(lists: bool = false) -> Array:
 		var it: Dictionary = _items[id]
 
 		if it.has("fire") and fire_is_lit(int(it["fire"]["state"])):
-			found.append([it["pos"], int(it["fire"]["state"]), it["fire"].has("camp")])   # [2]: a camp's own fire (a passed-out player wakes in its warmth)
+			found.append([it["pos"], int(it["fire"]["state"]), it["fire"].has("camp"), _is_hearth(it)])   # [2]: a camp's own fire (a passed-out player wakes in its warmth); [3]: a Fireplace's hearth fire
 		elif it.has("fire") and int(it["fire"]["state"]) == FIRE_STATE_COALS:
 			_coal_cache_rows.append(it["pos"])
 		elif it.has("struct") and bool(it["struct"].get("lit", false)):
@@ -31236,7 +31236,7 @@ func _fire_burn_tick(peer: int, v: Dictionary, spent: float) -> void:
 		for row in _lit_rows():
 			var at: Vector3 = row[0]
 
-			if Vector2(at.x - feet.x, at.z - feet.z).length() <= BURN_R_M and absf(feet.y - at.y) <= 1.5:
+			if Vector2(at.x - feet.x, at.z - feet.z).length() <= BURN_R_M and absf(feet.y - at.y) <= 1.5 and not (row.size() > 3 and bool(row[3])):   # a hearth fire is behind its Fireplace's solid box: nobody stands in it
 				in_fire = true
 				break
 
@@ -40266,6 +40266,10 @@ func _autoload_fire(peer: int, id: int, box, number: int) -> void:
 
 	if not _cooking.get("fuel", {}).has(wood):
 		_say(peer, "The fire does not burn %s." % what)
+		return
+
+	if not _fire_takes(wood, it):
+		_say(peer, HEARTH_REFUSE_SAY)   # a Fireplace's hearth fire: no logs, blocks, driftwood, roots or tinder (Dave 1 Jan 2027)
 		return
 
 	if bool(it["fire"].get("pot", false)) and _fire_wood_class(wood) == "log":

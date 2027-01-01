@@ -5264,7 +5264,7 @@ func placement_rows() -> Array:
 		var state: int = int(_world[id]["state"])
 
 		if StructureLook.CAMPFIRE_STATES.has(state) or (state >= 5 and _world[id].has("yaw") and not _structure_by_state(state).is_empty()):
-			rows.append({"pos": _world[id]["pos"], "state": state, "yaw": float(_world[id].get("yaw", 0.0))})
+			rows.append({"pos": _world[id]["pos"], "state": state, "yaw": float(_world[id].get("yaw", 0.0)), "hearth": bool(_world[id].get("hearth", false))})   # a Fireplace's hearth fire keeps nothing off, a pot still hangs over it
 
 	return rows
 

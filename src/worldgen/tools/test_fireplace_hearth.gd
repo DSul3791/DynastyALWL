@@ -11,12 +11,15 @@ extends SceneTree
 #   6. the town's winter fire (crew_light_fuel) feeds and lights it;
 #   7. an older save's lit Fireplace (lights.json fuel_left) gets its fuel back as whole firewood, lit, and the part-made charcoal; save and load keep
 #      one hearth fire with its store, lit;
-#   8. the Fireplace taken down: its hearth fire goes and its store lies on the ground.
+#   8. the Fireplace taken down: its hearth fire goes and its store lies on the ground;
+#   9. (run before 7) the hearth is no campfire for the camp cook, the Map, placement gaps or burns; it keeps its world time; Load from piles refuses
+#      logs; a fire arrow lights the hearth; E in the rain lights it under its hood.
 #   godot --headless --path . --script res://src/worldgen/tools/test_fireplace_hearth.gd
 
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const StoreRules := preload("res://src/shared/store_rules.gd")
+const PlacementRules := preload("res://src/shared/placement_rules.gd")
 
 const DIR := "user://test_fireplace_hearth"
 const HOME := Vector3(100.0, 5.0, 100.0)
@@ -169,6 +172,41 @@ func _init() -> void:
 	check(f.crew_light_fuel(fp, "tt") == 1 and f.crew_light_left(fp) > 0.0, "a household's firewood goes into the hearth and lights it (%.0f s)" % f.crew_light_left(fp))
 	f._lights_tick(0.25)
 	check(bool(f._items[fp]["struct"].get("lit", false)), "and the Fireplace shows lit")
+
+	# 9. The hearth is not a campfire where that would be wrong (review 1 Jan 2027).
+	var hat: Vector3 = f._items[hid]["pos"]
+	check(f.crew_fire_near(hat, 5.0) == -1, "the town's camp cook does not take the hearth fire for a campfire")
+	var marks: Array = f.map_marks_near(hat, 5.0)
+	check(marks.filter(func(m): return str(m[0]) == "campfire").is_empty(), "the Map shows no campfire at the fireplace")
+	var hearth_rows: Array = f._lit_rows().filter(func(r): return (r[0] as Vector3).distance_to(hat) < 0.01)
+	check(hearth_rows.size() == 1 and hearth_rows[0].size() > 3 and bool(hearth_rows[0][3]), "its lit row is marked a hearth, so it burns nobody through the Fireplace")
+	f._fire_expire(f._items[hid])
+	check(float(f._items[hid].get("left", 0.0)) >= 1.0e8, "a lit hearth fire never runs out of world time")
+	var hrow: Dictionary = {"state": int(f._items[hid]["fire"]["state"]), "pos": hat, "yaw": 0.0}
+	var bench: Dictionary = f._structures["workbench"]
+	check(PlacementRules.keeps_off(f._structures_cfg, bench, hat + Vector3(1.5, 0.0, 0.0), 0.0, hrow) != "", "a campfire keeps a workbench 2.5 m off")
+	hrow["hearth"] = true
+	check(PlacementRules.keeps_off(f._structures_cfg, bench, hat + Vector3(1.5, 0.0, 0.0), 0.0, hrow) == "", "the hearth fire keeps nothing off (the Fireplace is the piece in the way)")
+	said.clear()
+	f._autoload_fire(1, hid, store_of(f, hid), n.call("log"))
+	check(store_of(f, hid).count_of(n.call("log")) == 0 and said.has(ItemsScript.HEARTH_REFUSE_SAY), "Load from nearby piles refuses logs at the hearth (%s)" % str(said))
+	f._put_out_fire(1, hid)
+	store_of(f, hid).add(n.call("firewood"), 3)
+	f._fire_apply_store(f._items[hid]["fire"], store_of(f, hid))
+	f._lights_tick(0.25)
+	check(int(f._items[hid]["fire"]["state"]) == 9 and not bool(f._items[fp]["struct"].get("lit", false)), "put out with firewood in: a laid, cold hearth")
+	var arrow: String = f._arrow_ignite(hat)
+	check(arrow == "fire" and f.fire_is_lit(int(f._items[hid]["fire"]["state"])), "a fire arrow lights the hearth fire, not the Fireplace alone (%s)" % arrow)
+	f._lights_tick(0.25)
+	check(bool(f._items[fp]["struct"].get("lit", false)), "and the Fireplace follows it")
+	f._put_out_fire(1, hid)
+	f._fire_apply_store(f._items[hid]["fire"], store_of(f, hid))
+	rain = 1.0
+	inv.add(n.call("firewood"), 2)
+	said.clear()
+	f._light(1, inv, hid)
+	check(bool(f._items[hid]["fire"]["covered"]) and f.fire_is_lit(int(f._items[hid]["fire"]["state"])), "E in heavy rain with no roof: the hearth is covered and lights (%s)" % str(said))
+	rain = 0.0
 
 	# 7. An older save's lit Fireplace.
 	var old: int = f._next_id
