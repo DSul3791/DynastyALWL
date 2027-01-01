@@ -496,6 +496,11 @@ func craft_selected(count: int = 0) -> void:
 
 
 # A craft time in words short enough for a half-width button: "8 s" under a minute, "2:40" from one minute up.
+# The second Craft button's words for the Make box's number: "" at 1 (the first button already says "Craft 1").
+static func many_words(count: int, each_s: float) -> String:
+	return "Craft %d  (%s)" % [count, time_words(each_s * count)] if count > 1 else ""
+
+
 static func time_words(seconds: float) -> String:
 	var whole: int = int(round(seconds))
 	return "%d s" % whole if whole < 60 else "%d:%02d" % [floori(whole / 60.0), whole % 60]
@@ -523,8 +528,7 @@ func _craft_button(words: String, off: bool) -> Button:
 	make.disabled = off
 	make.custom_minimum_size = Vector2(0.0, 58.0)
 	make.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	make.clip_text = true
-	make.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	make.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # a long count and time go onto a second line, never trimmed (at the largest text size, 1.2, two buttons side by side cut "Craft 12 (1 min 36 s)" to "Craft 1...")
 	make.add_theme_font_override("font", ArtKit.font("cinzel_bold"))
 	make.add_theme_font_size_override("font_size", view._px(view.BODY_PX - 6))
 
@@ -946,6 +950,7 @@ func _refresh_detail() -> void:
 			links.add_child(_text("+%d more" % (users.size() - 2), 18, ArtKit.DIM))
 
 	# Two Craft buttons side by side (Dave 17 Nov 2026): "Craft 1" makes one, "Craft x" makes the Make box's number and follows it as it changes.
+	# With 1 in the box the second would say "Craft 1" too: its place is kept empty until the box says 2 or more (coordinator 1 Jan 2027).
 	# Cast brass, the word engraved; dim when that amount cannot be made here now (provisional CB-1..CB-3, craft_list_order_design.md).
 	var each_s: float = float(r["craft_s"]) * SmithingRules.time_mult(variant)
 	var one_ok: bool = (view._can_craft(view._selected_recipe) if variant == 0 else view._free_craft() or short == "") and view._station_ok(r)
@@ -960,9 +965,13 @@ func _refresh_detail() -> void:
 	var many_number: int = view._selected_recipe
 	var many_needs: Array = made_as["needs"]
 	var set_many: Callable = func(count: int) -> void:
-		many.text = "Craft %d  (%s)" % [count, time_words(each_s * count)]
+		many.text = many_words(count, each_s)
+		var shown: bool = many.text != ""   # at 1 it would be a second "Craft 1": held clear (not removed), so "Craft 1" never moves under the pointer
 		many.tooltip_text = many.text
-		many.disabled = not one_ok or not _covers(many_number, many_needs, count)
+		many.disabled = not shown or not one_ok or not _covers(many_number, many_needs, count)
+		many.modulate.a = 1.0 if shown else 0.0
+		many.mouse_filter = Control.MOUSE_FILTER_STOP if shown else Control.MOUSE_FILTER_IGNORE
+		many.focus_mode = Control.FOCUS_ALL if shown else Control.FOCUS_NONE
 	set_many.call(_qty)
 	_quantity.value_changed.connect(func(v) -> void: set_many.call(int(v)))
 	many.pressed.connect(func() -> void: craft_selected())
