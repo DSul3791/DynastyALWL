@@ -512,22 +512,7 @@ static func record(root: Node) -> int:
 		for child in node.get_children():
 			stack.append(child)
 
-		for pair in _materials_of(node):
-			var material: Material = pair[0]
-			var shape: Array = pair[1]
-			var seen: String = "%d %s" % [material.get_instance_id(), str(shape)]
-
-			if signed.has(seen):
-				continue   # most pieces share a few materials and meshes: each pair is signed once
-
-			signed[seen] = true
-			var key: String = _signature(material)
-
-			if key != "":
-				if not shape.is_empty():
-					key += " | shape %d %d" % [shape[0], shape[1]]
-
-				found["%s.tres" % key.md5_text()] = pair
+		_note_node(node, signed, found)
 
 	var written: int = 0
 
@@ -535,17 +520,125 @@ static func record(root: Node) -> int:
 		if have.has(file) or have.size() + written >= MAX_FILES:
 			continue
 
-		var copy: Material = _stand_in(found[file][0])
-
-		if copy != null and not (found[file][1] as Array).is_empty():
-			copy.set_meta("shape", found[file][1])
-
-		if copy != null and ResourceSaver.save(copy, DIR + file) == OK:
+		if _save_pair(file, found[file]):
 			written += 1
 
+	_passes_on = true
+	_pass_next_msec = Time.get_ticks_msec() + PASS_EVERY_MS
 	var models: int = _record_models()
 	FreezeWatchScript.printer.line("Terrain client: feature warm: recorded %d new materials (%d seen, %d on file before), %d model files, in %d ms" % [written, found.size(), have.size(), models, Time.get_ticks_msec() - t0])
 	return written
+
+
+# One node's [material, shape] pairs, each signed once into `found` (file name -> pair).
+static func _note_node(node: Node, signed: Dictionary, found: Dictionary) -> void:
+	for pair in _materials_of(node):
+		var material: Material = pair[0]
+		var shape: Array = pair[1]
+		var seen: String = "%d %s" % [material.get_instance_id(), str(shape)]
+
+		if signed.has(seen):
+			continue   # most pieces share a few materials and meshes: each pair is signed once
+
+		signed[seen] = true
+		var key: String = _signature(material)
+
+		if key != "":
+			if not shape.is_empty():
+				key += " | shape %d %d" % [shape[0], shape[1]]
+
+			found["%s.tres" % key.md5_text()] = pair
+
+
+static func _save_pair(file: String, pair: Array) -> bool:
+	var copy: Material = _stand_in(pair[0])
+
+	if copy != null and not (pair[1] as Array).is_empty():
+		copy.set_meta("shape", pair[1])
+
+	return copy != null and ResourceSaver.save(copy, DIR + file) == OK
+
+
+# Later record passes (perf thread 1 Jan 2027, /mnt/project-files/lane2/perf/WORLD_LOAD_STUTTER.md): record() runs once, at the first world
+# draw, so the materials and model files of a town reached later in a run were never drawn behind the next join's Joining window: their
+# shaders compiled in a world frame when the town came into view. Every PASS_EVERY_MS of play the world is walked again, PASS_USEC a frame,
+# then the new materials are written one a frame and the model list is written again (the run's files first). Nothing is drawn here.
+const PASS_EVERY_MS := 120000
+const PASS_USEC := 500
+static var _passes_on: bool = false   # record() ran: the world's first draw is done
+static var _pass_next_msec: int = 0
+static var _pass_stack: Array = []    # nodes still to walk (a node freed meanwhile is skipped)
+static var _pass_signed: Dictionary = {}
+static var _pass_found: Dictionary = {}
+static var _pass_write: PackedStringArray = PackedStringArray()   # new file names still to write
+static var _pass_have: int = 0
+static var _pass_written: int = 0
+
+
+# Called every frame by the client; does nothing until record() ran, and between passes.
+static func record_step(root: Node) -> void:
+	if not _passes_on or root == null or not root.is_inside_tree():
+		return
+
+	if _pass_stack.is_empty() and _pass_write.is_empty():
+		if Time.get_ticks_msec() < _pass_next_msec:
+			return
+
+		_pass_next_msec = Time.get_ticks_msec() + PASS_EVERY_MS
+		_pass_have = _list().size()
+
+		if _pass_have >= MAX_FILES:
+			_record_models()
+			return
+
+		_pass_stack = [root]
+		_pass_signed = {}
+		_pass_found = {}
+		_pass_written = 0
+		return
+
+	var t0: int = Time.get_ticks_usec()
+
+	if not _pass_stack.is_empty():
+		while not _pass_stack.is_empty() and Time.get_ticks_usec() - t0 < PASS_USEC:
+			var node: Variant = _pass_stack.pop_back()
+
+			if not is_instance_valid(node):
+				continue
+
+			for child in (node as Node).get_children():
+				_pass_stack.append(child)
+
+			_note_node(node as Node, _pass_signed, _pass_found)
+
+		if _pass_stack.is_empty():
+			var have: Dictionary = {}
+
+			for path in _list():
+				have[path.get_file()] = true
+
+			for file in _pass_found:
+				if not have.has(file):
+					_pass_write.append(str(file))
+
+			_pass_signed = {}
+
+			if _pass_write.is_empty():
+				_pass_found = {}
+				_record_models()
+
+		return
+
+	var file: String = _pass_write[_pass_write.size() - 1]
+	_pass_write.remove_at(_pass_write.size() - 1)
+
+	if _pass_have + _pass_written < MAX_FILES and _save_pair(file, _pass_found[file]):
+		_pass_written += 1
+
+	if _pass_write.is_empty():
+		_pass_found = {}
+		var models: int = _record_models()
+		FreezeWatchScript.printer.line("Terrain client: feature warm: a later pass recorded %d new materials, %d model files" % [_pass_written, models])
 
 
 # The model files drawn from this run go first in MODEL_LIST, then the older ones, at most MAX_MODELS. Returns how many are listed.

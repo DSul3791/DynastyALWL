@@ -7978,6 +7978,8 @@ func _process(delta: float) -> void:
 
 		if is_instance_valid(_feature_warm):
 			_feature_warm.queue_free()   # its materials may go now: the world's own hold the shared shaders
+
+	FeatureWarmScript.record_step(self)   # later record passes: a town reached later is warmed at the next join (nothing until record ran)
 	_log_frame(delta)
 	if _water_spam_per_s > 0.0 and flora != null and Time.get_ticks_msec() >= _dig_spam_next_msec and Time.get_ticks_msec() - connected_msec > 8000:
 		_dig_spam_next_msec = Time.get_ticks_msec() + int(1000.0 / _water_spam_per_s)
