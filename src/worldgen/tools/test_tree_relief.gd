@@ -36,9 +36,9 @@ func _init() -> void:
 	_check(foliage.contains("float near = bump *") and foliage.contains("if (near > 0.0)"), "FOLIAGE_SHADER reads the normal map only when bump > 0 and the card is within RELIEF_FAR")
 	_check(foliage.find("vec3 dp1 = dFdx(VERTEX);") > 0 and foliage.find("vec3 dp1 = dFdx(VERTEX);") < foliage.find("if (near > 0.0)") and foliage.contains("textureGrad(leaf_normal"), "the leaf slopes are taken outside the distance branch; the map read inside it uses them")
 	_check(foliage.find("n = relief_d(") > 0 and foliage.find("n = relief_d(") < foliage.find("discard;"), "the leaf relief (screen slopes) comes before the discard")
-	_check(foliage.contains("uniform float mip_keep = 0.0;") and foliage.find("t.a *= 1.0 + level * mip_keep;") < foliage.find("discard;"), "far cards keep their cover: the alpha rises by mip level before the cut")
+	_check(foliage.contains("uniform float mip_keep = 0.0;") and foliage.find("t.a *= 1.0 + level * mip_keep;") > 0 and foliage.find("t.a *= 1.0 + level * mip_keep;") < foliage.find("discard;"), "far cards keep their cover: the alpha rises by mip level before the cut")
 	var mip_keep: Array = constants.get("LEAF_MIPMAPS", [])
-	var files: Dictionary = {"broad": "leaf_broad", "conifer": "leaf_conifer", "palm": "leaf_palm", "twig": "twig_birch", "oak": "leaf_oak", "willow": "leaf_willow", "rowan": "leaf_rowan", "maple": "leaf_maple"}
+	var files: Dictionary = {"broad": "leaf_broad", "conifer": "leaf_conifer", "palm": "leaf_palm", "oak": "leaf_oak", "willow": "leaf_willow", "rowan": "leaf_rowan", "maple": "leaf_maple"}
 	var mipped: bool = not mip_keep.is_empty()
 
 	for card in mip_keep:

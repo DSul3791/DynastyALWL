@@ -124,7 +124,7 @@ void fragment() {
 	vec4 t = texture(leaves, UV);
 	if (mip_keep > 0.0) {
 		vec2 texels = UV * vec2(textureSize(leaves, 0));
-		float level = max(0.5 * log2(max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels)))), 0.0);
+		float level = 0.5 * log2(max(max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels))), 1.0));
 		t.a *= 1.0 + level * mip_keep;
 	}
 	// Light every card the same from both sides, using the crown's soft normals. The relief takes screen slopes, so it comes before the discard.
@@ -914,7 +914,7 @@ func water_material() -> Material:
 const LEAF_NORMALS := ["broad", "conifer", "palm", "twig", "oak", "willow", "rowan", "maple"]   # cards with a <card>_normal.png
 const BARK_RELIEF := {"bark": 1.0, "pine_bark": 1.0, "smooth_bark": 0.8, "birch_bark": 0.6}   # material: bump depth
 const LEAF_RELIEF := 0.7
-const LEAF_MIPMAPS := ["broad", "conifer", "palm", "twig", "oak", "willow", "rowan", "maple"]   # the W5 512 px cards, imported with mipmaps (their .import)
+const LEAF_MIPMAPS := ["broad", "conifer", "palm", "oak", "willow", "rowan", "maple"]   # the W5 512 px cards, imported with mipmaps (their .import); not the twig card: its thin lines would fade out
 const LEAF_MIP_KEEP := 0.25   # alpha raised by a quarter a mip level (FOLIAGE_SHADER mip_keep), so far crowns keep their cover
 var relief_on: bool = true   # set_quality
 
