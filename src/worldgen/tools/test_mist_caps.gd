@@ -37,7 +37,7 @@ func _init() -> void:
 	_check(picked == [Vector3(10, 0, 0), Vector3(60, 0, 0)], "pockets within reach are drawn, nearest first (%s)" % [picked])
 	# A drawn pocket keeps its node when the order changes; a new one takes a freed node.
 	var held: Array = MistPockets.assign([], [Vector3(1, 0, 0), Vector3(2, 0, 0)])
-	var moved: Array = MistPockets.assign(held, [Vector3(2, 0, 0), Vector3(3, 0, 0)])
+	var moved: Array = MistPockets.assign(held, [Vector3(2, 0.01, 0), Vector3(3, 0, 0)])   # a new ray put the height 1 cm off
 	_check(held[1] == Vector3(2, 0, 0) and moved[1] == Vector3(2, 0, 0) and moved[0] == Vector3(3, 0, 0), "a pocket keeps its node; the freed node takes the new one (%s)" % [moved])
 	# Shared (review of the W7 PR): a block's cells come in the same order for everyone, and two players near each other try the same blocks.
 	_check(MistPockets.block_cells(Vector2i(812, 1064)) == MistPockets.block_cells(Vector2i(812, 1064)) and MistPockets.block_cells(Vector2i(812, 1064)).size() == MistPockets.CELLS * MistPockets.CELLS, "a block's cells have one fixed order")

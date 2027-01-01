@@ -189,12 +189,12 @@ static func assign(held: Array, wanted: Array) -> Array:
 	var taken: Array = []
 
 	for n in range(mini(held.size(), PATCHES)):
-		if held[n] != null and wanted.has(held[n]):
+		if held[n] != null and _find(wanted, held[n]) >= 0:   # the same spot again, even if a new ray put its height a little off
 			out[n] = held[n]
 			taken.append(held[n])
 
 	for spot in wanted:
-		if taken.has(spot):
+		if _find(taken, spot) >= 0:
 			continue
 
 		for n in range(PATCHES):
@@ -204,6 +204,15 @@ static func assign(held: Array, wanted: Array) -> Array:
 				break
 
 	return out
+
+
+# The index of the spot in `spots` within 1 m across (x, z), or -1. A block's spot is one of its fixed cells, so x and z never drift.
+static func _find(spots: Array, spot: Vector3) -> int:
+	for k in range(spots.size()):
+		if Vector2(spots[k].x - spot.x, spots[k].z - spot.z).length() < 1.0:
+			return k
+
+	return -1
 
 
 # Each block's pocket round `at`: its cells in their fixed order, one ray down each, until one is a spot (floor and water from the window).
