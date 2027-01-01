@@ -3454,9 +3454,9 @@
    "size": 1.0
   },
   "nettle_tea": {
-   "shape": "chunk",
-   "color": "#8a8a8a",
-   "size": 1.0
+   "shape": "bottle",
+   "color": "#5f8a2a",
+   "size": 0.8
   },
   "log_seat_kit": {
    "shape": "chunk",

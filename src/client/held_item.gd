@@ -5165,6 +5165,10 @@ func _kit_material(color: Color) -> StandardMaterial3D:
 # A water container: a plain drum, wider for the bigger ones, until Art draws them (job 89).
 func _make_container_model() -> Node3D:
 	var id: String = held_id()
+
+	if str(BasicLook.entry(id).get("shape", "")) == "bucket":
+		return _make_bucket_model(id)
+
 	var cap: float = float(_inv.table.entry(id).get("capacity_ml", 500))
 	var node: Node3D = Node3D.new()
 	var body: MeshInstance3D = MeshInstance3D.new()
@@ -5177,6 +5181,24 @@ func _make_container_model() -> Node3D:
 	drum.material = skin
 	body.mesh = drum
 	node.add_child(body)
+	return node
+
+
+# QA #237 (DungeonMaster 31 Dec 2026: the held bucket "seems to be at the wrong angle, and missing a handle"): a bucket is its own look, stave body and
+# rope bail, carried by the bail: the top of the bail sits in the hand and the "hang" meta keeps it upright with the world (_hang_net), as the net hangs.
+# Before, it was the plain drum above, laid along the hand's +Y like a tool's haft (tilted), with no bail.
+func _make_bucket_model(id: String) -> Node3D:
+	var node: Node3D = Node3D.new()
+	var body: MeshInstance3D = MeshInstance3D.new()
+	body.mesh = BasicLook.mesh_for(id)
+
+	if body.mesh != null:
+		var box: AABB = body.mesh.get_aabb()
+		body.position = Vector3(0.0, -(box.position.y + box.size.y), 0.0)   # the bail's top at the model's origin, in the hand
+
+	node.add_child(body)
+	node.set_meta("grip_y", 0.0)
+	node.set_meta("hang", true)
 	return node
 
 
