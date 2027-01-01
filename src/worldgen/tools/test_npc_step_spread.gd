@@ -40,7 +40,6 @@ func _initialize() -> void:
 
 
 func _run(npcs, staff: Dictionary, hz: float) -> void:
-	var total: int = 0
 	var worst: int = 0
 	var per: Dictionary = {}
 	var ticks: int = int(RUN_S / TICK_S)
@@ -50,17 +49,16 @@ func _run(npcs, staff: Dictionary, hz: float) -> void:
 		var this_tick: int = 0
 
 		for id in staff:
-			if npcs._due(staff[id], id, hz):
+			if npcs._due(staff[id], hz):
 				this_tick += 1
 				per[id] = int(per.get(id, 0)) + 1
 
 		if _k > 0:   # the first tick after a change of hz steps everyone whose slot moved (as the old clock did)
 			worst = maxi(worst, this_tick)
-			total += this_tick
 
 	var share: float = float(STAFF) * hz * TICK_S
 	var want: int = int(RUN_S * hz)
-	var counts_ok: bool = true
+	var counts_ok: bool = per.size() == STAFF   # every NPC stepped
 
 	for id in per:
 		counts_ok = counts_ok and absi(int(per[id]) - want) <= 2

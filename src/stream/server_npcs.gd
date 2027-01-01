@@ -289,8 +289,7 @@ func tick(delta: float) -> void:
 	var hz_mid: float = float(cfg.get("hz_mid", 3.0))
 	var hz_far: float = float(cfg.get("hz_far", 0.5))
 	# A camp NPC that rests (no move last step: on its fixed marker, no marker free, in its wagon, away, knocked out) steps at most hz_rest.
-	# Nothing it does then needs 10 Hz: the next step sees a new package, a free marker or a foe within about 1 / hz_rest s (0.3 s at 0.1 s
-	# ticks; its foe look then comes every 0.6 s, not 0.5 s); heal and knock-out time run on dt. test_npcs cost (Lane A 7631744e: 1.195 of 1.2 ms): 56 of its 74 NPCs stood with no chair free and
+	# Nothing it does then needs 10 Hz: the next step sees a new package, a free marker or a foe within about 1 / hz_rest s (0.25 s; _due); heal and knock-out time run on dt. test_npcs cost (Lane A 7631744e: 1.195 of 1.2 ms): 56 of its 74 NPCs stood with no chair free and
 	# each took a full step 10 times a second. A raid call (on_raid) wakes all at once.
 	var hz_rest: float = 0.0 if rest_off or _t < _alarm_until else float(cfg.get("hz_rest", 4.0))
 
@@ -317,7 +316,7 @@ func tick(delta: float) -> void:
 
 		npc["acc"] += delta
 
-		if not _due(npc, id, hz):
+		if not _due(npc, hz):
 			continue
 
 		var dt: float = npc["acc"]
@@ -331,14 +330,15 @@ func tick(delta: float) -> void:
 # True once in each 1 / hz s for this NPC, at its own offset in that time (perf thread 1 Jan 2027): every NPC's acc started at 0 and was reset
 # together, so all town staff near a player planned on the same tick at 10 Hz (and all far ones on one tick every 2 s at 0.5 Hz): the whole
 # town's plan cost in one tick. Offsets are given in turn by the golden ratio, so any number of NPCs spread evenly over the ticks whatever the hz
-# (random offsets bunched: 40 NPCs at 0.5 Hz put 3 or more on one tick in most runs).
+# (random offsets bunched: 40 NPCs at 0.5 Hz put 3 or more on one tick in most runs). The rate is now the hz as set: the old clock lost part of
+# a tick each step (at 60 ticks a second its 10 Hz was about 8.6 Hz; at 0.1 s ticks hz_rest 4 was 3.3 Hz and hz_mid 3 was 2.5 Hz).
 const STEP_PHASE_GAP := 0.6180339887
 var _phases_given: int = 0
 
 
-func _due(npc: Dictionary, _id: Variant, hz: float) -> bool:
+func _due(npc: Dictionary, hz: float) -> bool:
 	if not npc.has("step_ph"):
-		npc["step_ph"] = fmod(float(_phases_given) * STEP_PHASE_GAP, 1.0)
+		npc["step_ph"] = fmod(0.5 + float(_phases_given) * STEP_PHASE_GAP, 1.0)   # 0.5 + : no offset sits on a slot edge, where float error on exact test ticks could skip or double a slot
 		_phases_given += 1
 
 	var slot: int = floori(_t * hz + float(npc["step_ph"]))
