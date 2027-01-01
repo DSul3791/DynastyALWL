@@ -1,0 +1,204 @@
+extends SceneTree
+
+# Real rock shapes and colours (Dave 1 Jan 2027, /mnt/project-files/design/ROCK_SHAPES_PLAN.md; src/shared/rock_shape.gd, data/items/rock_shapes.json):
+# eight shapes in four families picked from the rock's key, "ang", a crag's lean and the bedrock; tip, sink and colour from the key and the area;
+# the shown top and buried depth the server reads are the ones the client draws and touches; the same key always gives the same rock; a river
+# ore rock keeps its own look; a row without a shape keeps the old top rule.
+#   godot --headless --path . --script res://src/worldgen/tools/test_rock_shapes.gd
+
+const RockShape := preload("res://src/shared/rock_shape.gd")
+const BoulderWear := preload("res://src/shared/boulder_wear.gd")
+const ItemsScript := preload("res://src/stream/server_items.gd")
+const ItemTableScript := preload("res://src/shared/item_table.gd")
+
+var failures: int = 0
+
+
+func check(ok: bool, what: String) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+
+	if not ok:
+		failures += 1
+
+
+func _init() -> void:
+	# The table.
+	var table: Array = RockShape.shapes()
+	check(table.size() == RockShape.SHAPES.size(), "the table holds the %d shapes (%d)" % [RockShape.SHAPES.size(), table.size()])
+	var table_ok: bool = true
+
+	for n in table.size():
+		var row: Dictionary = table[n]
+		var reach: float = 0.0
+		var low: float = INF
+		var count: int = 0
+
+		for hull in row["hulls"]:
+			count += (hull as PackedVector3Array).size()
+
+			for p in (hull as PackedVector3Array):
+				reach = maxf(reach, maxf(absf(p.x), absf(p.z)))
+				low = minf(low, p.y)
+
+		var tris: int = int((row["far"] as PackedVector3Array).size() / 3.0)
+		var ok: bool = row["name"] == RockShape.SHAPES[n] and count >= 8 and count <= 48 and absf(reach - 1.0) < 0.05 and absf(low) < 0.05 and tris >= 60 and tris <= 200
+
+		if not ok:
+			print("  shape %d %s: hull points %d, half-width %.3f, underside %.3f, far faces %d" % [n, row["name"], count, reach, low, tris])
+
+		table_ok = table_ok and ok
+
+	check(table_ok, "each shape: its name, a hull of 8 to 48 points, half-width 1 across its footprint, underside at 0, a far version of 60 to 200 faces")
+
+	# The same key gives the same rock, every time.
+	var same: bool = true
+
+	for k in 200:
+		var a: Dictionary = RockShape.look(k * 7919, 0.5, false, "granite", 1.0, Vector3(k * 13.0, 0.0, k * 7.0))
+		var b: Dictionary = RockShape.look(k * 7919, 0.5, false, "granite", 1.0, Vector3(k * 13.0, 0.0, k * 7.0))
+		same = same and a == b
+
+	check(same, "the same key, place and bedrock give the same shape, tip, sink, stretch, top and colour (every player sees the same rock)")
+
+	# Families.
+	var river: bool = true
+	var crag: bool = true
+	var block: bool = true
+	var giants: bool = true
+	var slabs: int = 0
+
+	for k in 400:
+		river = river and RockShape.family_of(RockShape.pick_shape(k, 0.1, false, "granite", 0.6)) == RockShape.RIVER
+		crag = crag and RockShape.family_of(RockShape.pick_shape(k, 0.9, false, "granite", 0.6)) == RockShape.CRAG and RockShape.family_of(RockShape.pick_shape(k, 0.5, true, "shale", 0.6)) == RockShape.CRAG
+		block = block and RockShape.family_of(RockShape.pick_shape(k, 0.5, false, "granite", 0.6)) == RockShape.BLOCK
+		giants = giants and RockShape.pick_shape(k, 0.5, false, "granite", 2.5) % 2 == 0 and RockShape.pick_shape(k, 0.9, false, "granite", 2.5) % 2 == 0
+		slabs += int(RockShape.family_of(RockShape.pick_shape(k, 0.5, false, "limestone", 0.6)) == RockShape.SLAB)
+
+	check(river, "a water-worn rock (\"ang\" under 0.35) is a river rock")
+	check(crag, "a freshly broken rock (\"ang\" 0.7 and up) or a leaning crag is a crag")
+	check(block, "a mid rock on granite is a blocky boulder")
+	check(slabs > 200 and slabs < 280, "about 60%% of mid rocks on bedded rock lie as slabs (%d of 400)" % slabs)
+	check(giants, "a rock 4 m across and over is variant A: landmarks stand out")
+	var both: Dictionary = {}
+
+	for k in 400:
+		both[RockShape.pick_shape(k, 0.5, false, "granite", 0.6)] = true
+
+	check(both.size() == 2, "small and mid rocks use both variants")
+
+	# Tip and sink.
+	var tips_ok: bool = true
+	var sink_ok: bool = true
+
+	for k in 300:
+		for ang in [0.1, 0.5, 0.9]:
+			for rock in ["granite", "limestone"]:
+				for r in [0.3, 1.0, 2.2]:
+					var look: Dictionary = RockShape.look(k, ang, false, rock, r, Vector3(k, 0.0, k))
+					var family: int = RockShape.family_of(int(look["sh"]))
+					var most: float = float(RockShape.TIP_MOST[family])
+					tips_ok = tips_ok and absf(float(look["tp"][0])) <= most + 0.05 and absf(float(look["tp"][1])) <= most + 0.05
+					var band: Array = RockShape.SMALL_SINK if r < RockShape.SMALL_R and family != RockShape.RIVER else RockShape.SINK[family]
+					sink_ok = sink_ok and float(look["sk"]) >= float(band[0]) - 0.005 and float(look["sk"]) <= float(band[1]) + 0.005
+
+	check(tips_ok, "tips stay in their family's range (river 8, block 15, slab 10 degrees; a crag none: it keeps its slope lean)")
+	check(sink_ok, "sink stays in range: river rocks 20-35%, small rocks 10-20%, others 10-40% of their height")
+
+	# Shown height: the size rule times the family's factor, unless the stretch limit holds it.
+	var fit_ok: bool = true
+	var blocks_exact: int = 0
+	var blocks: int = 0
+
+	for k in 300:
+		for ang in [0.1, 0.5, 0.9]:
+			var r: float = 0.3 + float(k % 10) * 0.25
+			var look: Dictionary = RockShape.look(k, ang, false, "granite", r, Vector3(k, 0.0, k))
+			var family: int = RockShape.family_of(int(look["sh"]))
+			var target: float = RockShape.TOP_SHARE * BoulderWear.tall_of(r) * float(RockShape.FACTOR[family])
+			var v: float = float(look["v"])
+			var at_limit: bool = absf(v - (1.0 - RockShape.STRETCH_MOST)) < 0.001 or absf(v - (1.0 + RockShape.STRETCH_MOST)) < 0.001
+			fit_ok = fit_ok and (absf(float(look["ts"]) - target) < 0.01 or at_limit)
+
+			if family == RockShape.BLOCK:
+				blocks += 1
+				blocks_exact += int(absf(float(look["ts"]) - target) < 0.01)
+
+	check(fit_ok, "each rock's shown top is the size rule x its family's factor, or its stretch is at the 30% limit")
+	check(blocks > 0 and blocks_exact * 10 >= blocks * 8, "most blocky boulders meet today's height rule exactly (%d of %d): a 3 m block still stands about 1.8 m" % [blocks_exact, blocks])
+
+	# The drawn shape's top and underside are what the row says, whole and worn.
+	var place_ok: bool = true
+	var touch_ok: bool = true
+
+	for k in 200:
+		var r: float = 0.4 + float(k % 8) * 0.3
+		var look: Dictionary = RockShape.look(k * 31, [0.1, 0.5, 0.9][k % 3], false, ["granite", "shale", "limestone"][k % 3], r, Vector3(k, 0.0, -k))
+
+		for share in [1.0, 0.6, 0.2]:
+			var now: float = r * share
+			var xf: Transform3D = RockShape.lump_xf(look, now)
+			var top: float = -INF
+			var bottom: float = INF
+
+			for hull in RockShape.shapes()[int(look["sh"])]["hulls"]:
+				for p in (hull as PackedVector3Array):
+					var y: float = (xf * p).y
+					top = maxf(top, y)
+					bottom = minf(bottom, y)
+
+			place_ok = place_ok and absf(top - float(look["ts"]) * now) < 0.002 * maxf(now, 1.0) and absf(bottom + float(look["fs"]) * now) < 0.002 * maxf(now, 1.0)
+
+		var faces: PackedVector3Array = RockShape.touch_faces(look, r)
+		var face_top: float = -INF
+
+		for p in faces:
+			face_top = maxf(face_top, p.y)
+
+		touch_ok = touch_ok and face_top <= (float(look["ts"]) + 0.04) * r and face_top >= (float(look["ts"]) - 0.08) * r
+
+	check(place_ok, "drawn top = ts x radius now and underside = fs x radius now, whole and worn to 60% and 20% (server and client read the same)")
+	check(touch_ok, "what a player touches (the far version) tops out at the drawn top, within 4-8% of the radius")
+
+	# Colours.
+	check(RockShape.pick_colour("limestone", Vector3(10, 0, 10)) == RockShape.PALE_LIMESTONE and RockShape.pick_colour("shale", Vector3(10, 0, 10)) == RockShape.DARK_GREY and RockShape.pick_colour("", Vector3(10, 0, 10)) == RockShape.LIGHT_GREY, "limestone is pale, shale dark grey, unknown bedrock light grey")
+	var red_granite: bool = false
+	var sediment: Dictionary = {}
+
+	for k in 200:
+		red_granite = red_granite or RockShape.pick_colour("granite", Vector3(k * 300.0, 0.0, k * 170.0)) == RockShape.RED_SANDSTONE
+		sediment[RockShape.pick_colour("sediment", Vector3(k * 300.0, 0.0, k * 170.0))] = true
+
+	check(not red_granite, "red sandstone never shows on granite")
+	check(sediment.size() == 2 and sediment.has(RockShape.BROWN_GREY) and sediment.has(RockShape.RED_SANDSTONE), "sediment areas are brown-grey or red sandstone")
+	check(RockShape.pick_colour("granite", Vector3(5, 0, 5)) == RockShape.pick_colour("granite", Vector3(250, 0, 250)), "one area (256 m) keeps one colour for its bedrock")
+
+	# The server stamps its rows and reads the top from them.
+	var dir: String = "user://test_rock_shapes"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var items = ItemsScript.new()
+	items.send_full = func(_p, _b): pass
+	items.send_slots = func(_p, _b): pass
+	items.send_world_items = func(_p, _a, _r): pass
+	items.send_notice = func(_p, _t): pass
+	items.ground_height = func(_x, _z): return 11.5
+	items.respawn_point = Vector3(5000.0, 20.0, 5000.0)
+	items.setup(ItemTableScript.load_default(), dir)
+	items.rock_near = func(_p): return "limestone"
+	var row: Dictionary = {"radius": 1.2, "yaw": 30.0, "ang": 0.5}
+	items._rock_stamp(row, 987654, Vector3(40.0, 11.5, 40.0))
+	check(row.has("sh") and row.has("ts") and row.has("fs") and int(row["st"]) == RockShape.PALE_LIMESTONE, "the server gives a rock row its shape, top, foot and colour (limestone: pale)")
+	check(is_equal_approx(items._rock_share_of(row, 1.2), float(row["ts"])) and is_equal_approx(items._rock_foot_share(row, 1.2), float(row["fs"])), "the server's top and foot of a shaped rock are its stamped ones")
+	var copper: Dictionary = {"radius": 0.6, "yaw": 0.0, "ang": 0.2, "ore": "copper"}
+	items._rock_stamp(copper, 5, Vector3(0.0, 11.5, 0.0))
+	check(not copper.has("sh"), "a river copper rock keeps its own look (never stamped)")
+	var vein: Dictionary = {"radius": 0.9, "yaw": 0.0, "ang": 0.5, "ore": "copper", "vein": 1}
+	items._rock_stamp(vein, 6, Vector3(0.0, 11.5, 0.0))
+	check(vein.has("sh"), "a rock by a vein is stone with ore lines: it takes a shape")
+	var plain: Dictionary = {"radius": 1.0}
+	check(is_equal_approx(items._rock_share_of(plain, 1.0), items._rock_top_share(1.0)), "a row without a shape keeps the old top rule")
+	var again: Dictionary = {"radius": 1.2, "yaw": 30.0, "ang": 0.5}
+	items._rock_stamp(again, 987654, Vector3(40.0, 11.5, 40.0))
+	check(again == row, "laid again (a restart) the rock gets the same values: nothing to save")
+
+	print("test_rock_shapes: %d failures" % failures)
+	quit(1 if failures > 0 else 0)
