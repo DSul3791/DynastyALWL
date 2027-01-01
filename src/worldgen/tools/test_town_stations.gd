@@ -18,6 +18,11 @@ class RecipeItems:   # the player recipes _raw_needs reads (server_items.crew_re
 	func town_item_id(_kind: int) -> String:
 		return ""
 
+class IronTrade:   # a trader whose shelf lists iron ingots (Tom buys the smith's goods: town_manager.gd buy_for_builds)
+	func town_item_stocked(item: String) -> bool:
+		return item == "iron_ingot"
+
+
 class RefindItems:   # world ids given again at load: site 5 is now 15, site 6 is gone (built or taken down)
 	func crew_refind(id: int, kind: String, town_id: String, near: Vector3, _r: float, built: int = -1) -> int:
 		if kind != "crate" or town_id != "lo" or built != 0:
@@ -140,7 +145,10 @@ func _init() -> void:
 	t["works"] = ["blacksmith", "smelter", "blacksmithy"]
 	raw = {}
 	town._raw_needs("iron_band", 2, raw, 0, t)
-	check(raw.get("iron_band", 0) == 2 and town._no_source(t, [["iron_band", 2]]) == "", "the Improved smithy stands: the smith makes the bands; a source (%s)" % str(raw))
+	check(raw.get("iron_band", 0) == 2 and town._no_source(t, [["iron_band", 2]]) == "iron_band", "the Improved smithy stands, but no iron: no trader stocks it, no Improved smelter; still left out (town_fit.gd inputs_ok)")
+	town.trade = IronTrade.new()
+	check(town._no_source(t, [["iron_band", 2]]) == "", "the Improved smithy stands and a trader stocks iron ingots: the smith makes the bands; a source (%s)" % str(raw))
+	town.trade = null
 	town.items = null
 	t["works"] = []
 	check(not TownScript.BuildOrder.sleigh_goods_due(town, {"id": "ps", "sleigh": {"state": "build"}, "jobs": [], "works": []}), "a sleigh site in build: its goods come by its build order, not bought or kept again (review xp6pna f40b1d69)")

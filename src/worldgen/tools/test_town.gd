@@ -6357,17 +6357,24 @@ func _init() -> void:
 			hall_job = j
 
 	check(str(ht["town_hall"]["state"]) == "build" and wet.piece_calls.size() == 643 and (hall_job.get("sites", []) as Array).size() == 641, "all 642 pieces are laid out as sites (%d calls, %d ticks)" % [wet.piece_calls.size(), place_ticks])
-	var hall_ys: Array = [float(wet.piece_y[int(hall_job["site"])])]
-
-	for r in hall_job.get("sites", []):
-		hall_ys.append(float(wet.piece_y[int(r[0])]))
-
+	var hall_ys: Array = [float(wet.piece_y[int(hall_job["site"])])]   # structure first, then fittings; each from the ground up (R-NPC-TOWN-BUILD-PARTS)
+	var fit_ys: Array = []
+	var hall_pieces: Array = town._plan_pieces(str(town.cfg["works"]["town_hall"].get("plan", "")))
 	var up_order: bool = true
 
-	for n in range(1, hall_ys.size()):
-		up_order = up_order and float(hall_ys[n]) >= float(hall_ys[n - 1]) - 0.06
+	for r in hall_job.get("sites", []):
+		if preload("res://src/stream/town_fit.gd").fitting_bp(int((hall_pieces[int(r[4])] as Dictionary).get("bp", -1))):
+			fit_ys.append(float(wet.piece_y[int(r[0])]))
+		else:
+			up_order = up_order and fit_ys.is_empty()   # no structure after a fitting
+			hall_ys.append(float(wet.piece_y[int(r[0])]))
 
-	check(up_order and float(hall_ys[0]) == 30.0 and float(hall_ys.back()) > 40.0, "the order builds from the ground up (%.1f m to %.1f m)" % [float(hall_ys[0]), float(hall_ys.back())])
+	for ys in [hall_ys, fit_ys]:
+		for n in range(1, ys.size()):
+			up_order = up_order and float(ys[n]) >= float(ys[n - 1]) - 0.06
+
+	check(up_order and float(hall_ys[0]) == 30.0 and float(hall_ys.back()) > 40.0 and not fit_ys.is_empty(), "the order builds the structure from the ground up (%.1f m to %.1f m), then its %d fittings from the ground up"
+		% [float(hall_ys[0]), float(hall_ys.back()), fit_ys.size()])
 	hall_job["state"] = "working"
 	var hall_steps: int = 0
 
@@ -6424,7 +6431,7 @@ func _init() -> void:
 	wet.site_need = {"metal_window": 1}
 	scan_town._step_job(ht, hall_stuck)
 	scan_town._step_job(ht, hall_stuck)
-	check(int(hall_stuck["site"]) == 2 and str(hall_stuck.get("left_out", [[0, 0, 0, 0, ""]])[0][4]) != "" and not hall_stuck.has("blocked_day"),
+	check(int(hall_stuck["site"]) == 2 and str(hall_stuck.get("left_out", [[0, 0, 0, 0, ""]])[0][4]) == "metal_window" and int(hall_stuck.get("blocked_day", -1)) < scan_town._day(scan_town._now()),   # the old day does not block
 		"a kept hall stalled on a metal window (smith stands, no glass anywhere): the window site is left out and the next site goes on (%s)" % str(hall_stuck))
 	ht["works"] = hall_works_was
 	check(scan_town._no_source(ht, [["bronze_ingot", 4]]) == "tin_ingot" and scan_town._no_source(ht, [["horn_pane", 1]]) == "horn_pane", "bronze ingots are made from copper and tin ingots (part_recipes): no tin on a shelf list, no bronze")

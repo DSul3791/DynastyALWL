@@ -38,10 +38,17 @@ static func fitting(kind: String) -> bool:
 	if kind == "" or not _cat.has(kind):
 		return false
 
+	if kind.contains("bed"):
+		return false   # a bed is the building's use (inn rooms, homes): it goes in with the structure, as before
+
 	if FIT_CATS.has(str(_cat[kind])):
 		return true
 
 	return (kind.contains("_door") and not kind.contains("doorway")) or kind.begins_with("metal_window") or kind.contains("shutters")
+
+
+static func _kind(town, site: int) -> String:
+	return str(town.items.crew_item_kind(site)) if town.items != null and town.items.has_method("crew_item_kind") else ""
 
 
 static func fitting_bp(bp: int) -> bool:
@@ -60,20 +67,33 @@ static func _key(r: Array, pieces: Array) -> Array:
 
 # The wait of a plan building's site for goods (ServerTown._build_step): a fitting goes to the back while any structure site is left (true:
 # the next site is set). With only fittings left the building stands (t.works, once) and the order waits for its goods as before (false).
+# Only a building from a plan (works[w].plan): camp and bed orders keep their own rules (review 1be753da #4).
 static func wait_fit(town, t: Dictionary, job: Dictionary, site: int) -> bool:
-	if not job.has("sites") or not fitting(town.items.crew_item_kind(site)):
+	var wc: Dictionary = town.cfg.get("works", {}).get(str(job.get("works", "")), {})
+
+	if not job.has("sites") or str(wc.get("plan", "")) == "" or not fitting(_kind(town, site)):
 		return false
 
 	var sites: Array = job["sites"]
 
-	if sites.any(func(r): return not fitting(town.items.crew_item_kind(int(r[0])))):
+	if sites.any(func(r): return not fitting(_kind(town, int(r[0])))):
 		sites.append([site, float(job["at"][0]), float(job["at"][1]), float(job.get("y", 0.0))])
+		var waiting: Array = job.get("waiting", [])
+		var low: float = INF
+
+		for r in waiting:
+			low = minf(low, float(r[3]))
+
+		if not waiting.is_empty() and float(sites[0][3]) > low + float(wc.get("layer_m", 1.0)):
+			sites = waiting + sites   # the layer rule still holds (review 1be753da #2): no ceiling over a wall that waits; the lowest first
+			job["waiting"] = []
+
 		job["sites"] = sites
 		town._next_site(job, sites.pop_front())
 		town._dirty = true
 		return true
 
-	if not (job.get("waiting", []) as Array).any(func(r): return not fitting(town.items.crew_item_kind(int(r[0])))):
+	if not (job.get("waiting", []) as Array).any(func(r): return not fitting(_kind(town, int(r[0])))):
 		stands(town, t, job)   # only fittings left (structure waiting for goods goes round the layer rule as before)
 
 	return false
@@ -89,6 +109,9 @@ static func stands(town, t: Dictionary, job: Dictionary) -> void:
 
 	works.append(w)
 	t["works"] = works
+
+	if t.get(w) is Dictionary:
+		t[w]["state"] = "built"   # its use goes on: the inn's keeper, the shop's trade, the hall ends camp days (review 1be753da #3)
 	town._log(t, "%s stands; its fittings follow as their goods come" % str(job.get("name", "the building")))
 	town._dirty = true
 

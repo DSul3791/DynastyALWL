@@ -28,7 +28,7 @@ class FakeTrade:
 
 class FakeTown:
 	extends RefCounted
-	var cfg: Dictionary = {"fit_later": ["metal_window"], "free_goods": []}
+	var cfg: Dictionary = {"fit_later": ["metal_window"], "free_goods": [], "works": {"town_hall": {"plan": "res://data/plans/hall.json", "layer_m": 1.0}}}
 	var items := FakeItems.new()
 	var trade := FakeTrade.new()
 	var smith: Array = []
@@ -36,7 +36,10 @@ class FakeTown:
 	var yard: Dictionary = {}
 	var recipes: Dictionary = {"metal_window": {"needs": [["iron_ingot", 1], ["glass_pane", 2]], "gives": 1}, "hinges": {"needs": [["iron_ingot", 1]], "gives": 20}}
 	var logs: Array = []
-	var _dirty: bool = false
+	var _dirty: bool   # read from outside, as ServerTown._dirty: set in _init, or Godot warns UNUSED_PRIVATE_CLASS_VARIABLE (Lane B 7b519d54)
+
+	func _init() -> void:
+		_dirty = false
 
 	func _smith_makes(_t: Dictionary, item: String) -> bool:
 		return smith.has(item)
@@ -78,17 +81,25 @@ func _init() -> void:
 	# A fitting that waits goes to the back while structure is left.
 	var town := FakeTown.new()
 	town.items.kinds = {1: "metal_window_2x4", 2: "wall_section", 3: "rustic_door"}
-	var t: Dictionary = {"id": "ft", "works": ["camp"]}
+	var t: Dictionary = {"id": "ft", "works": ["camp"], "town_hall": {"state": "build"}}
 	var job: Dictionary = {"id": "ft_hall", "works": "town_hall", "name": "the town hall", "site": 1, "at": [1.0, 1.0], "y": 0.0, "sites": [[2, 2.0, 2.0, 0.0], [3, 3.0, 3.0, 0.0]], "waiting": []}
+	var camp_job: Dictionary = {"id": "ft_camp", "works": "camp", "site": 1, "at": [1.0, 1.0], "sites": [[2, 2.0, 2.0, 0.0]], "waiting": []}
+	check(not Fit.wait_fit(town, t, camp_job, 1) and int(camp_job["site"]) == 1, "an order with no plan (the camp) keeps its own rules")
+	check(not Fit.fitting("straw_bed") and not Fit.fitting("rough_bed"), "beds go in with the structure: they are the building's use")
 	check(Fit.wait_fit(town, t, job, 1) and int(job["site"]) == 2 and int((job["sites"] as Array).back()[0]) == 1 and not (t["works"] as Array).has("town_hall"),
 		"the window waits: it goes to the back and the wall goes on; the hall does not stand yet")
 	check(not Fit.wait_fit(town, t, job, 2), "a wall that waits goes round the layer rule as before")
+	var layer_job: Dictionary = {"id": "ft_layer", "works": "town_hall", "site": 1, "at": [1.0, 1.0], "y": 0.0, "sites": [[4, 4.0, 4.0, 3.0]], "waiting": [[2, 2.0, 2.0, 0.0]]}
+	town.items.kinds[4] = "wall_section"
+	check(Fit.wait_fit(town, t, layer_job, 1) and int(layer_job["site"]) == 2 and (layer_job["waiting"] as Array).is_empty() and int((layer_job["sites"] as Array).back()[0]) == 1,
+		"a wall waits at the ground: the window goes to the back, but no 3 m wall over the waiting one; the waiting wall goes next (%s)" % str(layer_job))
 	job["site"] = 3
 	job["sites"] = [[1, 1.0, 1.0, 0.0]]
-	check(not Fit.wait_fit(town, t, job, 3) and (t["works"] as Array).has("town_hall") and str(town.logs.back()).contains("stands"),
+	check(not Fit.wait_fit(town, t, job, 3) and (t["works"] as Array).has("town_hall") and str(t["town_hall"]["state"]) == "built" and str(town.logs.back()).contains("stands"),
 		"only fittings left: the hall stands (the next building and its use go on) and the order waits for the door's goods")
 	job["waiting"] = [[2, 2.0, 2.0, 0.0]]
 	t["works"] = ["camp"]
+	t["town_hall"]["state"] = "build"
 	check(not Fit.wait_fit(town, t, job, 3) and not (t["works"] as Array).has("town_hall"), "a wall still waiting for goods: the hall does not stand")
 	# A smith's part: its goods too.
 	town.smith = ["metal_window", "hinges"]
