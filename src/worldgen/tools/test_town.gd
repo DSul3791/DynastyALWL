@@ -6357,17 +6357,23 @@ func _init() -> void:
 			hall_job = j
 
 	check(str(ht["town_hall"]["state"]) == "build" and wet.piece_calls.size() == 643 and (hall_job.get("sites", []) as Array).size() == 641, "all 642 pieces are laid out as sites (%d calls, %d ticks)" % [wet.piece_calls.size(), place_ticks])
-	var hall_ys: Array = [float(wet.piece_y[int(hall_job["site"])])]
-
-	for r in hall_job.get("sites", []):
-		hall_ys.append(float(wet.piece_y[int(r[0])]))
-
+	var hall_ys: Array = [float(wet.piece_y[int(hall_job["site"])])]   # structure first, then fittings; each from the ground up (R-NPC-TOWN-BUILD-PARTS)
+	var fit_ys: Array = []
 	var up_order: bool = true
 
-	for n in range(1, hall_ys.size()):
-		up_order = up_order and float(hall_ys[n]) >= float(hall_ys[n - 1]) - 0.06
+	for r in hall_job.get("sites", []):
+		if preload("res://src/stream/town_fit.gd").fitting_bp(int(wet.piece_calls[int(r[0]) - 5001][0])):   # the site's blueprint (site id 5000 + its crew_place_piece call)
+			fit_ys.append(float(wet.piece_y[int(r[0])]))
+		else:
+			up_order = up_order and fit_ys.is_empty()   # no structure after a fitting
+			hall_ys.append(float(wet.piece_y[int(r[0])]))
 
-	check(up_order and float(hall_ys[0]) == 30.0 and float(hall_ys.back()) > 40.0, "the order builds from the ground up (%.1f m to %.1f m)" % [float(hall_ys[0]), float(hall_ys.back())])
+	for ys in [hall_ys, fit_ys]:
+		for n in range(1, ys.size()):
+			up_order = up_order and float(ys[n]) >= float(ys[n - 1]) - 0.06
+
+	check(up_order and float(hall_ys[0]) == 30.0 and float(hall_ys.back()) > 40.0 and not fit_ys.is_empty(), "the order builds the structure from the ground up (%.1f m to %.1f m), then its %d fittings from the ground up"
+		% [float(hall_ys[0]), float(hall_ys.back()), fit_ys.size()])
 	hall_job["state"] = "working"
 	var hall_steps: int = 0
 
@@ -6415,6 +6421,18 @@ func _init() -> void:
 	scan_town._step_job(ht, gap_job)
 	scan_town._step_job(ht, gap_job)
 	check(int(gap_job["site"]) == 2 and str(gap_job["left_out"][0][4]) == "metal_window" and not gap_job.has("blocked_day"), "no metal window anywhere: site 1 is left out and site 2 goes on")
+	# A kept world stalled like live 16460 (hall 217/642 since day 131): the Improved smithy stands, the hall's window site has waited days for a
+	# metal window whose glass has no source. With the fix the window site is left out and the next site goes on (town_fit.gd inputs_ok).
+	var hall_works_was: Array = (ht.get("works", []) as Array).duplicate()
+	ht["works"] = hall_works_was + ["blacksmith", "blacksmithy"]
+	var hall_stuck: Dictionary = {"id": "hall_stuck", "kind": "build", "works": "town_hall", "name": "the town hall", "state": "working", "site": 1, "y": 0.0, "sites": [[2, 0.0, 0.0, 0.0], [3, 0.0, 0.0, 0.5]],
+		"waiting": [], "at": [0.0, 0.0], "stock": {}, "spare": {}, "prio": 430, "after": [], "workers": [], "blocked_day": scan_town._day(scan_town._now()) - 20}
+	wet.site_need = {"metal_window": 1}
+	scan_town._step_job(ht, hall_stuck)
+	scan_town._step_job(ht, hall_stuck)
+	check(int(hall_stuck["site"]) == 2 and str(hall_stuck.get("left_out", [[0, 0, 0, 0, ""]])[0][4]) == "metal_window" and int(hall_stuck.get("blocked_day", -1)) < scan_town._day(scan_town._now()),   # the old day does not block
+		"a kept hall stalled on a metal window (smith stands, no glass anywhere): the window site is left out and the next site goes on (%s)" % str(hall_stuck))
+	ht["works"] = hall_works_was
 	check(scan_town._no_source(ht, [["bronze_ingot", 4]]) == "tin_ingot" and scan_town._no_source(ht, [["horn_pane", 1]]) == "horn_pane", "bronze ingots are made from copper and tin ingots (part_recipes): no tin on a shelf list, no bronze")
 	mill_trade.stocked = ["iron_ingot", "copper_ingot", "tin_ingot"]
 	check(scan_town._no_source(ht, [["bronze_ingot", 4], ["stick", 3]]) == "", "with tin on a shelf list the bronze has a source")
@@ -7523,6 +7541,16 @@ func _test_build_crews() -> void:
 	hb.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, hb)
 	check(int(hb.get("hands_short", -1)) == 0, "8 workers for the hall's 6: none short (%s)" % str(hb.get("hands_short")))
+	hb["town_hall"] = {"state": "built"}   # its structure stands; its fittings wait for goods (town_fit.gd stands)
+	hb.erase("crews_at")
+
+	for j in [hb_hall, hb_inn]:
+		for key in ["crew_now", "crew_n"]:
+			j.erase(key)
+
+	TownScript.BuildOrder.pick_crews(town, hb)
+	check(bool(hb_inn.get("crew_now", false)), "the hall's structure stands: it no longer takes the building crews alone; the inn gets a crew (R-NPC-TOWN-BUILD-PARTS) (%s, %s)" % [str(hb_hall), str(hb_inn)])
+	hb.erase("town_hall")
 
 	# The buyer (review #3135): Tom on his work day; on his day off the Store Master; both off: Pax.
 	var bt2: Dictionary = {"id": "by", "staff": ["by_tom", "by_keep", "by_pax"]}

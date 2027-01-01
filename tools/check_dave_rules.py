@@ -114,6 +114,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-NPC-TOWN-DAYS-OFF": ["test_town"],
     "R-NPC-TOWN-EARLY-MINING": ["test_town_account"],
     "R-NPC-TOWN-NEAREST-ROCK": ["test_town"],
+    "R-NPC-TOWN-BUILD-PARTS": ["test_town_fit", "test_town"],
     "R-NPC-SAME-RULES": ["test_town", "test_town_founding_items", "test_npc_walk_world"],
     "R-RES-COPPER-TIN": ["test_resource_landscape", "test_copper_rocks"],
     "R-PLAYER-CRAWL": ["test_crawl", "test_crawl_server", "test_animal_senses", "test_remote_players"],
