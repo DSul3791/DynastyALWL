@@ -81,6 +81,11 @@ func join(a, b, peer: int, at: Vector3) -> void:
 		copies[pair[1]][peer] = {}
 
 
+# The cell's turn `ahead` syncs from now (server_items _cell_row).
+func turn(items, fc: Vector2i, ahead: int) -> bool:
+	return posmod(fc.x * 7 + fc.y * 3 + items._sum_sync_no + ahead, items.sum_turns) == 0
+
+
 func sync(a, b) -> void:
 	a._sync_world_items()
 	b._sync_world_items()
@@ -155,7 +160,7 @@ func _init() -> void:
 				elif roll < 0.5 and not it.has("scatter"):
 					it["pos"] = it["pos"] + nudge   # a cart pulled, a log rolled, no mark by the caller
 				elif roll < 0.5:
-					it["pos"] = it["pos"] + nudge
+					it["pos"] = it["pos"] + nudge + Vector3(0.0, -0.5, 0.0)   # a height change: a still record's sum reads y, not x and z
 					s._refile(id)   # a still record is moved as the server moves one
 				elif roll < 0.8:
 					s._items.erase(id)   # taken, still records too
@@ -209,24 +214,37 @@ func _init() -> void:
 
 	check(same(true, "after the turns"), "SUM_TURNS quiet syncs later every row is the same on A and B")
 
-	# 3. A change, a player coming into range of it, the change put back.
+	# 3. A kept row, an unmarked change, a player coming into range, the change put back. Without the fresh-sum rule the newcomer stores
+	# the stale kept sum beside the changed rows and, once the change is put back, skips the cell for good.
 	var far_id: int = -1
 
 	for id in structs:
-		if b._items.has(id) and (b._items[id]["pos"] as Vector3).distance_to(Vector3(1000.0, 10.0, 1000.0)) < 15.0:
+		if b._items.has(id) and (b._items[id]["pos"] as Vector3).distance_to(Vector3(1005.0, 10.0, 1005.0)) < 5.0:
 			far_id = id
 			break
 
-	check(far_id >= 0, "a structure near the town's corner is found")
+	check(far_id >= 0, "a structure in the town's corner cell is found")
 
 	if far_id >= 0:
+		var p: Vector3 = b._items[far_id]["pos"]
+		var fc := Vector2i(int(floor(p.x / ItemsScript.FINE_M)), int(floor(p.z / ItemsScript.FINE_M)))
+		var spot := Vector3(1060.0, 11.7, 1060.0)   # the corner cell is inside this spot's reach and farther than NEAR_FULL_M
+		join(a, b, 13, spot)
+		sync(a, b)   # player 13 sums the corner cell: its row is kept
+
+		while turn(a, fc, 1) or turn(a, fc, 2):
+			sync(a, b)   # the change's sync and the join's sync are not the cell's turn
+
+		check(a._cell_sums.has(fc), "the corner cell's row is kept")
+		var kept_at: int = int(a._cell_sums[fc][5]) if a._cell_sums.has(fc) else -1
 		var was: Variant = b._items[far_id]["struct"].get("label")
 
 		for s in [a, b]:
 			s._items[far_id]["struct"]["label"] = "Changed"
 
 		sync(a, b)
-		join(a, b, 12, Vector3(1060.0, 11.7, 1060.0))   # the corner cell is inside this player's reach and farther than NEAR_FULL_M
+		check(a._cell_sums.has(fc) and int(a._cell_sums[fc][5]) == kept_at, "the change's sync used the kept row (the case under test)")
+		join(a, b, 12, spot)
 		sync(a, b)
 
 		for s in [a, b]:
@@ -241,7 +259,7 @@ func _init() -> void:
 		check(same(true, "changed, joined, put back"), "a player who came into range during a change holds B's rows after the turns")
 
 	# 4. A still world, one player (the live server's case): the cost.
-	for peer in [11, 12]:
+	for peer in [11, 12, 13]:
 		for pair in [[a, "A"], [b, "B"]]:
 			pair[0]._known.erase(peer)
 			pair[0]._peer_pos.erase(peer)

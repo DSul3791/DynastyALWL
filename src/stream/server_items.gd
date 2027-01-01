@@ -13473,7 +13473,7 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 	var row_memo: Dictionary = {}   # world id -> its row, built once this sync for every player it goes to when it is the same for all (no site list, no bellows)
 	var rows_built: int = 0         # _sync_row calls this sync (soak: sync_parts)
 	var site_usec: int = 0          # _site_view time, while part_profile is on
-	var infos: Dictionary = {}      # fine cell -> [sum, every record the same for every player, lowest y, highest y], once this sync
+	var infos: Dictionary = {}      # fine cell -> [sum, every record the same for every player, lowest y, highest y, summed in this sync], once this sync
 	var cell_ids: Dictionary = {}   # fine cell -> its ids, still and rest, once this sync
 	_site_cells_due = true   # filed at the first building site a player sees this sync (_site_memo_of), not every sync: a walk of every record
 	_sum_sync_no += 1
@@ -13577,6 +13577,7 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 					cell_ids[fc] = ids
 
 				if ids.is_empty():
+					_cell_sums.erase(fc)
 					continue
 
 				var south: float = float(cz) * FINE_M - here.z
@@ -13980,15 +13981,13 @@ func _seen_drop(seen: Dictionary, id: int) -> void:
 		(seen["where"] as Dictionary).erase(id)
 
 
-# One fine cell's [sum, every record the same for every player, lowest y, highest y]. The sum is of every id in it and its signature, in
-# their order, so a record that comes, goes, moves in or out, or changes how it is sent changes the sum. Two 31-bit sums, no overflow.
 # Kept cell sums (SYNC_CELLS_PLAN.md, 1 Jan 2027). The scan's cost was _cell_info for every cell inside NEAR_M of a player, each second (live 16460:
 # sync-world-items in 496 slow ticks; scan 59-82 ms with only ~250 records looked at). A cell's row is kept and used again while its id list is the
 # same and every id is still there, it is not marked, and it is not its turn (one cell in SUM_TURNS each sync, so any change shows within
 # SUM_TURNS seconds); within NEAR_FULL_M of a player it is always summed. Marks: the full sync's _rest loop (a non-still record moved or counted,
 # from any file), _refile (a still record moved in its cell) and the busy flare. A change that moves neither (a fire lit, a fill step) 40-100 m
-# from every player shows up to SUM_TURNS seconds late. A record put in or taken away is never late (the id list); a still record moved
-# without _refile waits for the still check or its cell's turn.
+# from every player shows up to SUM_TURNS seconds late, and so does a count change on a still record (a leaf pile partly taken, boulder
+# wear). A record put in or taken away is never late (the id list); a still record moved without _refile waits for the still check or its turn.
 const SUM_TURNS := 8
 const NEAR_FULL_M := 40.0
 var cell_sum_cache: bool = true     # tests: false sums every cell every sync, as before
@@ -14016,6 +14015,8 @@ func _cell_row(fc: Vector2i, ids: Array, rec_memo: Dictionary, fresh: bool) -> A
 				if not _items.has(id) and _still_at.has(id):
 					_still_out(id)   # a still record taken since: out of its cell now, not at the still check's turn (plan review finding 1)
 
+			ids = ids.filter(func(id): return _items.has(id))   # the list the next sync files, so the row is kept from then on
+
 	var info: Array = _cell_info(ids, rec_memo)
 	cell_sums_made += 1
 	_cell_marks.erase(fc)
@@ -14027,6 +14028,8 @@ func _cell_row(fc: Vector2i, ids: Array, rec_memo: Dictionary, fresh: bool) -> A
 	return info
 
 
+# One fine cell's [sum, every record the same for every player, lowest y, highest y]. The sum is of every id in it and its signature, in
+# their order, so a record that comes, goes, moves in or out, or changes how it is sent changes the sum. Two 31-bit sums, no overflow.
 func _cell_info(ids: Array, rec_memo: Dictionary) -> Array:
 	var a: int = 17
 	var b: int = 29
