@@ -4886,7 +4886,7 @@ func structure_id_near(point: Vector3, reach: float = 3.5, skip_sites: bool = fa
 func site_on_ray(from: Vector3, dir: Vector3, reach: float, solid_m: float = INF) -> int:
 	var rows: Array = []
 
-	for id in (_rows_near(from, reach + 6.0) if close_off else _site_rows()):
+	for id in (_rows_near(from, reach + 6.0).keys() if close_off else _site_rows()):
 		if _world.has(id) and _world[id].get("site") != null and _world[id].has("yaw") and (_world[id]["pos"] as Vector3).distance_to(from) <= reach + 6.0:
 			rows.append([int(id), site_shapes(int(id))])
 
