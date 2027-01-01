@@ -40,7 +40,7 @@ func _initialize() -> void:
 	var leave: int = menu.find("func leave_to_servers() -> void:")
 	var leave_body: String = menu.substr(leave, menu.find("\nfunc ", leave + 10) - leave)
 	check(menu.contains("\"Leave to the server list\", leave_to_servers") and leave > 0, "the quit page offers Leave to the server list")
-	check(leave_body.find("_c._say_logout()") > 0 and leave_body.find("_c._say_logout()") < leave_body.find("_c._back_to_servers()") and not leave_body.contains("quitting = true"), "the logout goes before the line closes, and the game stays open")
+	check(leave_body.find("_c._say_logout()") > 0 and leave_body.find("_c._say_logout()") < leave_body.find("await ") and leave_body.find("await ") < leave_body.find("_c._back_to_servers()") and leave_body.find("if _leaving:") > 0 and not leave_body.contains("quitting = true"), "the logout goes and is given time before the line closes, once only, and the game stays open")
 	check(menu.contains("saved.text = SAVED_NOTE") and menu.contains("saves your character when you leave"), "the quit page says the server saves on leave")
 	check(src.contains("get_tree().reload_current_scene()") and not src.contains("quitting = true\n\t\tget_tree().reload_current_scene()"), "Retry reloads without closing")
 	check(body.find("Probe.context = Callable()") > 0 and body.find("Probe.context = Callable()") < early, "the freeze lines' context (a lambda in a static var) is let go before the client goes")
