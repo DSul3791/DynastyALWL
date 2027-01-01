@@ -319,6 +319,46 @@ func _init() -> void:
 
 	check(not run.is_empty() and float(run["x"]) > 200.5 and absf(float(run["z"])) < 0.01 and float(run["top"]) > G + 1.0, "a 15-log run turned a quarter lies along +x and is too high to step onto (%s)" % str(run))
 
+	# Every stair flight in structures.json (the placement stairs rule, floor_grid: 4 m, 2x2 and steps) is a ramp by its data, not its name,
+	# and a walker climbs it from its foot to its top (Dave 1 Jan 2027: NPCs ignored the 2x2 stairs; live 16460).
+	var flights: Dictionary = {}   # x -> kind
+	var flight_items: FakeItems = FakeItems.new()
+	flight_items._structures = fake._structures
+
+	for kind in fake._structures:
+		if bool((fake._structures[kind] as Dictionary).get("floor_grid", false)):
+			var fx: float = 1000.0 + 20.0 * float(flights.size())
+			flights[int(fx)] = str(kind)
+			flight_items._items[flights.size()] = {"pos": Vector3(fx, G, 0.0), "count": 1, "struct": {"kind": kind, "yaw": 0.0}}
+
+	var flight_world = world([])
+	flight_world.items = flight_items
+	var flight_shapes: Array = flight_world.gather(Vector3(1000.0 + 10.0 * float(flights.size()), G, 0.0), 20.0 * float(flights.size()) + 20.0)
+	var climbed_all: Array = []
+
+	for sh in flight_shapes:
+		var kind_at: String = str(flights.get(int(round(float(sh["x"]))), ""))
+		var def: Dictionary = fake._structures.get(kind_at, {})
+		var rise: float = float(def.get("height_m", 0.0))
+		var half_z: float = float(def.get("footprint_z", 1.0)) * 0.5
+
+		if kind_at == "" or int(sh.get("top_kind", -1)) != WalkWorld.Top.RAMP or absf(float(sh.get("rise", 0.0)) - rise) > 0.01:
+			continue
+
+		var one = world([sh])
+		var at: Vector3 = Vector3(float(sh["x"]), G, half_z + 1.0)
+
+		for i in 200:
+			at = one.step(at, Vector3(float(sh["x"]), G, -half_z + 0.05), 1.1, 0.1, 0.05, 0.0)["pos"]   # to the top end (log steps are 1.2 m deep)
+
+		if at.y > G + rise * 0.7:
+			climbed_all.append(kind_at)
+
+	check(flights.size() >= 13 and climbed_all.size() == flights.size(), "every stair flight (%d, 2x2 and steps too) is a ramp by its data and is climbed; not climbed: %s"
+		% [flights.size(), str(flights.values().filter(func(k): return not climbed_all.has(k)))])
+	check(fake._structures.keys().filter(func(k): return (str(k).contains("stairs") or str(k).ends_with("_steps")) and not bool((fake._structures[k] as Dictionary).get("floor_grid", false))).is_empty(),
+		"every stairs or steps piece carries the stairs rule's mark (floor_grid), so the walk finds it with no name check")
+
 	# A piece's shapes are built once and built again when it moves (Lane A 8e8775c3 p99: list rebuilds made every shape anew).
 	var again: Array = built.gather(Vector3(100.0, G, 0.0), 200.0)
 	var same: bool = false
