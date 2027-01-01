@@ -42,7 +42,7 @@ func _init() -> void:
 	occ._targets[eased.get_instance_id()] = 3000.0
 	occ.update(0.05, null, false)
 	var first: float = eased.attenuation_filter_cutoff_hz
-	check(first > 700.0 and first < 3000.0, "a new target: it eases again (%.1f)" % first)
+	check(first > 702.0 and first < 3000.0, "a new target: it eases again (%.1f)" % first)
 
 	eased.free()
 	other.free()
