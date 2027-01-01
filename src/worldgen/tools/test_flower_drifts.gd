@@ -65,6 +65,9 @@ func _init() -> void:
 
 	check(kinds_ok, "every drift species is a small patch plant (no room taken, no main grid numbers)")
 	check(not placer._drift_spawn.is_empty(), "the starter camp has a drift spot")
+
+	if not placer._drift_spawn.is_empty():
+		print("drift spawn: x %.0f z %.0f radius %.0f species %s" % [placer._drift_spawn[0].x, placer._drift_spawn[0].y, placer._drift_spawn[1], drift_ids.get(int(placer._drift_spawn[2]), "?")])   # for the lane's look_rig --at
 	var camp: Vector2 = placer._trodden[0] if not placer._trodden.is_empty() else Vector2.ZERO
 	# The starter camp, its drift, open grass west of the town, the woods round it, and the oak wood south of it.
 	var spots: Array = [camp, placer._drift_spawn[0] if not placer._drift_spawn.is_empty() else camp, Vector2(58075.0, 71128.0),
