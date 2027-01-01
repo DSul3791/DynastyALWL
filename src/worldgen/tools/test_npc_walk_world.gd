@@ -440,7 +440,7 @@ func _init() -> void:
 	check(e_end.distance_to(goals["east"]) < 0.6 and w_end.distance_to(goals["west"]) < 0.6, "two walkers meeting head on both arrive (%s, %s)" % [str(e_end), str(w_end)])
 	check(closest >= 2.0 * WalkWorld.BODY_M - 0.05, "and never walk into each other (closest %.2f m)" % closest)
 
-	# The coarse way round with the walk world on: a small box still goes round water near by; a far goal is left to the fine legs (Lane A 33b3f13c: 108 ms frames).
+	# The coarse way round with the walk world on: at most ROUND_CELLS_WALK cells; a far goal gets larger cells (Lane A 33b3f13c: 108 ms frames).
 	var old_blocked: Callable = npcs.blocked
 	npcs.blocked = func(x, z): return x > 310.0 and x < 318.0 and z < 112.0   # a pond tongue between walker and goal
 	var near_round: Array = npcs._round_path(Vector3(300.0, G, 100.0), Vector3(330.0, G, 100.0))
@@ -457,7 +457,7 @@ func _init() -> void:
 		far_dry = far_dry and not bool(npcs.blocked.call(p.x, p.z))
 
 	var far_step: float = far_round[1].distance_to(far_round[0]) if far_round.size() > 1 else 0.0
-	check(far_dry and far_step > 4.5 and Vector2(far_round[-1].x - 600.0, far_round[-1].z - 400.0).length() < 16.0, "a far goal still gets a dry way round, on larger cells (step %.1f m)" % far_step)
+	check(far_dry and far_step > 12.0 and Vector2(far_round[-1].x - 600.0, far_round[-1].z - 400.0).length() < 16.0, "a far goal still gets a dry way round, on larger cells (step %.1f m)" % far_step)
 	npcs.blocked = old_blocked
 
 	# A player stands in a 1.2 m gap on the NPC's way: the NPC never walks into the player, and goes through once the player leaves.

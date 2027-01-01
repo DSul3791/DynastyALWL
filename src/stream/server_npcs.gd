@@ -1196,7 +1196,7 @@ func _round_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
 # Empty: no way, too big a box (a cap on the blocked reads: 5 a cell, once for each stuck goal), or no blocked to read.
 const ROUND_CELLS_WALK := 800   # coarse cells at most with the walk world on: 4,000 water reads, not 20,000
 const ROUND_PAD_WALK_M := 20.0
-const ROUND_CELL_MOST_M := 16.0  # far goals get cells up to this size (about 430 m off on both axes)
+const ROUND_CELL_MOST_M := 16.0  # far goals get cells up to this size (about 400 m off on both axes)
 
 
 func _round_path(from: Vector3, goal: Vector3) -> Array:
