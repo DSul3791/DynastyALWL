@@ -2655,7 +2655,7 @@
 			"kind": "tool",
 			"description": "A stone bound to a handle. Fells trees, breaks rock and works wood.",
 			"how_to_get": [
-				"Make by hand in the inventory (I): 1 Stone, 1 Stick, 2 Twine."
+				"Make by hand in the inventory (I): 2 Stone, 1 Stick, 2 Twine."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -2700,7 +2700,7 @@
 			"kind": "tool",
 			"description": "A flaked stone on a handle. Dresses a kill and cuts bark.",
 			"how_to_get": [
-				"Make by hand in the inventory (I): 2 Stone, 1 Stick."
+				"Make by hand in the inventory (I): 1 Stone, 1 Stick."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -6106,7 +6106,7 @@
 			"kind": "tool",
 			"description": "A hafted stone hammer. Builds from blueprints, repairs, and breaks stone and ore from boulders.",
 			"how_to_get": [
-				"Make by hand in the inventory (I): 1 Stone, 1 Stick, 1 Twine."
+				"Make by hand in the inventory (I): 2 Stone, 1 Stick, 1 Twine."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -6302,7 +6302,7 @@
 			"kind": "material",
 			"description": "An arrow with a flaked stone point. Hits harder than wood.",
 			"how_to_get": [
-				"Make by hand in the inventory (I): 2 Stick, 2 Feather, 2 Stone. Makes 4."
+				"Make by hand in the inventory (I): 2 Stick, 2 Feather, 1 Stone. Makes 4."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -7280,7 +7280,7 @@
 			"kind": "weapon",
 			"description": "A heavy stone lashed to a stick. Cracks armour and bone.",
 			"how_to_get": [
-				"Make by hand in the inventory (I): 1 Stone, 1 Stick, 2 Twine."
+				"Make by hand in the inventory (I): 2 Stone, 1 Stick, 2 Twine."
 			],
 			"used_for": [],
 			"obtainable_now": true
