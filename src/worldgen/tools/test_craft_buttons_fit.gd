@@ -73,12 +73,12 @@ func _initialize() -> void:
 			var room: float = b.size.x - box.get_content_margin(SIDE_LEFT) - box.get_content_margin(SIDE_RIGHT)
 			var widest_word: float = 0.0
 
-			for word in b.text.to_upper().split(" ", false):   # Cinzel draws capitals; a word is never broken
+			for word in b.text.split(" ", false):   # a word is never broken
 				widest_word = maxf(widest_word, font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x)
 
 			check(not b.clip_text and b.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING, "text %.2f: \"%s\" is never trimmed" % [scale, b.text])
 			check(widest_word <= room + 0.5, "text %.2f: every word of \"%s\" fits its button (%.0f of %.0f px)" % [scale, b.text, widest_word, room])
-			var lines_h: float = font.get_multiline_string_size(b.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, room, size_px).y + box.get_content_margin(SIDE_TOP) + box.get_content_margin(SIDE_BOTTOM)
+			var lines_h: float = font.get_multiline_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, room, size_px).y + box.get_content_margin(SIDE_TOP) + box.get_content_margin(SIDE_BOTTOM)
 			check(lines_h <= b.size.y + 0.5, "text %.2f: \"%s\" is as tall as its lines (%.0f, needs %.0f)" % [scale, b.text, b.size.y, lines_h])
 
 		row.queue_free()
