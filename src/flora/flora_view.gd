@@ -913,10 +913,10 @@ func water_material() -> Material:
 
 
 # Bark and leaf relief (W5): the normal maps, Medium and up (Low keeps one texture read per pixel for the GTX 1050 Ti rule).
-# W5 round 3 (fresh picture review 1 Jan 2027): only the oak and maple cards and the rough, pine and smooth bark are new; the other cards and the
-# birch bark are the older pictures (the new ones read worse in play), with no normal map and no mipmaps.
+# W5 round 3 (fresh picture reviews 1 Jan 2027): only the oak and maple cards and the rough and pine bark are new; the other cards and the
+# birch and smooth bark are the older pictures (the new ones read worse in play), with no normal map and no mipmaps.
 const LEAF_NORMALS := ["oak", "maple"]   # cards with a <card>_normal.png
-const BARK_RELIEF := {"bark": 1.0, "pine_bark": 1.0, "smooth_bark": 0.8}   # material: bump depth (birch_bark has no map)
+const BARK_RELIEF := {"bark": 1.0, "pine_bark": 1.0}   # material: bump depth (birch_bark and smooth_bark keep the older pictures, no map)
 const LEAF_RELIEF := 0.7
 const LEAF_MIPMAPS := ["oak", "maple"]   # the W5 512 px cards, imported with mipmaps (their .import); the older small cards keep none
 const LEAF_MIP_KEEP := 0.25   # alpha raised by a quarter a mip level (FOLIAGE_SHADER mip_keep), so far crowns keep their cover
@@ -1584,7 +1584,6 @@ func _make_tree_materials() -> void:
 	var smooth_material: ShaderMaterial = ShaderMaterial.new()
 	smooth_material.shader = bark
 	smooth_material.set_shader_parameter("bark", _load_texture("res://assets/trees/bark_smooth.png"))
-	smooth_material.set_shader_parameter("bark_normal", _load_texture("res://assets/trees/bark_smooth_normal.png"))
 	_tree_materials["smooth_bark"] = smooth_material
 	var fruit_shader: Shader = preload("res://src/client/shader_pool.gd").shared(FRUIT_SHADER)
 	var fruit_material: ShaderMaterial = ShaderMaterial.new()

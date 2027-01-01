@@ -52,11 +52,11 @@ func _init() -> void:
 
 	# Sizes: the new bark 512x1024, the new leaf cards 512, each with a normal map of the same size (W5 round 3: only these are new).
 	var sizes: Dictionary = {
-		"bark": Vector2i(512, 1024), "bark_pine": Vector2i(512, 1024), "bark_smooth": Vector2i(512, 1024),
+		"bark": Vector2i(512, 1024), "bark_pine": Vector2i(512, 1024),
 		"leaf_oak": Vector2i(512, 512), "leaf_maple": Vector2i(512, 512),
 	}
 	# The older pictures the game keeps (round 3) have no normal map and no mipmaps, so no shader reads a map that does not match them.
-	for kept in ["leaf_broad", "leaf_conifer", "leaf_palm", "leaf_willow", "leaf_rowan", "twig_birch", "bark_birch"]:
+	for kept in ["leaf_broad", "leaf_conifer", "leaf_palm", "leaf_willow", "leaf_rowan", "twig_birch", "bark_birch", "bark_smooth"]:
 		_check(not FileAccess.file_exists("res://assets/trees/%s_normal.png" % kept), "%s has no normal map (older picture kept)" % kept)
 		_check(not FileAccess.get_file_as_string("res://assets/trees/%s.png.import" % kept).contains("mipmaps/generate=true"), "%s has no mipmaps (older picture kept)" % kept)
 
@@ -128,18 +128,19 @@ func _init() -> void:
 	var inv = InventoryView.new()
 	view.set_quality(2)
 
-	for pair in [["scots_pine", "bark_pine"], ["spruce", "bark_pine"], ["oak", "bark"], ["beech", "bark_smooth"]]:
+	for pair in [["scots_pine", "bark_pine"], ["spruce", "bark_pine"], ["oak", "bark"]]:
 		var felled: ShaderMaterial = inv._felled_bark(pair[0], 0.3, 3.0) as ShaderMaterial
 		var tex: Texture2D = felled.get_shader_parameter("bark") as Texture2D
 		var nor: Texture2D = felled.get_shader_parameter("bark_normal") as Texture2D
 		_check(tex != null and tex.resource_path.ends_with("/%s.png" % pair[1]) and nor != null and nor.resource_path.ends_with("/%s_normal.png" % pair[1]), "felled %s: %s and its normal map" % [pair[0], pair[1]])
 		_check(float(felled.get_shader_parameter("bump")) > 0.0, "felled %s: relief on at High" % pair[0])
 
-	# Birch keeps the older bark picture with no normal map (W5 round 3): no map read, bump 0.
-	var birch: ShaderMaterial = inv._felled_bark("birch", 0.3, 3.0) as ShaderMaterial
-	var birch_tex: Texture2D = birch.get_shader_parameter("bark") as Texture2D
-	_check(birch_tex != null and birch_tex.resource_path.ends_with("/bark_birch.png") and birch.get_shader_parameter("bark_normal") == null, "felled birch: bark_birch and no normal map")
-	_check(float(birch.get_shader_parameter("bump")) == 0.0, "felled birch: bump 0 (no map)")
+	# Birch and beech keep the older bark pictures with no normal map (W5 round 3): no map read, bump 0.
+	for pair in [["birch", "bark_birch"], ["beech", "bark_smooth"]]:
+		var old: ShaderMaterial = inv._felled_bark(pair[0], 0.3, 3.0) as ShaderMaterial
+		var old_tex: Texture2D = old.get_shader_parameter("bark") as Texture2D
+		_check(old_tex != null and old_tex.resource_path.ends_with("/%s.png" % pair[1]) and old.get_shader_parameter("bark_normal") == null, "felled %s: %s and no normal map" % pair)
+		_check(float(old.get_shader_parameter("bump")) == 0.0, "felled %s: bump 0 (no map)" % pair[0])
 
 	var early: ShaderMaterial = inv._felled_bark("oak", 0.3, 3.0) as ShaderMaterial
 	view.set_quality(0)

@@ -20,7 +20,7 @@ TREES = os.path.join(HERE, "..", "assets", "trees")
 PICKS = {
     "bark": ("Bark001", 0.652, 0.553, 0.15),          # rough furrowed plates: oak, maple, most hardwoods
     "bark_pine": ("Bark004", 0.652, 0.553, 0.22),     # scaly plates: pines and other softwoods (coordinator 1 Jan 2027: pine and oak must not share one bark); plates are small, so a wider furrow spread (W5 picture review: flat at tree distance)
-    "bark_smooth": ("Bark010", 0.715, 0.51, 0.215),   # smooth grey: beech, fir
+    # bark_smooth (Bark010) was tried and left out: W5 round 3 picture review, flatter than the painted bark on beech and rowan.
 }
 SATURATION = 0.2   # a trace of the photo's own hue; the rest comes from the species tint
 

@@ -428,14 +428,14 @@ Flag counts: fantasy 38, retired item rows 56, `future` item rows 137, unconfirm
 | Forest litter leaf cards | fallen leaves under tree crowns | grass_view.gd layer "leaves" (litter.png) | built in code, flat cards | 2 | ART_DIRECTION.md section 24, 38 |
 | Shore reeds | reeds where still water meets land | grass_view.gd layer "reeds" | built in code, tall-grass cards | 2 | ART_DIRECTION.md section 26 |
 
-### tree textures (13; normal maps beside 5 of them: bark, bark_pine, bark_smooth, leaf_oak, leaf_maple)
+### tree textures (13; normal maps beside 4 of them: bark, bark_pine, leaf_oak, leaf_maple)
 
 | Name | What | Where | How made | Stage | Evidence / flags |
 |---|---|---|---|---|---|
 | bark.png | furrowed bark (hardwood trunks, ember tree); A = furrow map; bark_normal.png beside it | assets/trees/bark.png | photo, ambientCG Bark001 CC0 (tools/pack_tree_bark.py; assets/trees/CREDITS_TREES.csv), 512x1024 | 2 | W5 world looks (Dave 31 Dec 2026 Q2 yes): photo bark with normal maps, ART_DIRECTION.md section 13 |
 | bark_birch.png | white birch bark | assets/trees/bark_birch.png | generated image (assets/trees/make_tree_textures.py, tools/make_bark_textures.py), 128x256 | 2 | ART_DIRECTION.md section 13, 46: three bark textures only |
 | bark_pine.png | scaly plated bark (pines, spruces); bark_pine_normal.png beside it | assets/trees/bark_pine.png | photo, ambientCG Bark004 CC0 (tools/pack_tree_bark.py), 512x1024 | 2 | W5 (coordinator 1 Jan 2027: pine and oak must not share one bark) |
-| bark_smooth.png | smooth grey bark (beech, rowan, alder...); bark_smooth_normal.png beside it | assets/trees/bark_smooth.png | photo, ambientCG Bark010 CC0 (tools/pack_tree_bark.py), 512x1024 | 2 | W5 world looks |
+| bark_smooth.png | smooth grey bark (beech, rowan, alder...) | assets/trees/bark_smooth.png | generated image (assets/trees/make_tree_textures.py, tools/make_bark_textures.py), 128x256 | 2 | ART_DIRECTION.md section 13, 46: three bark textures only |
 | leaf_broad.png | painted leaf card | assets/trees/leaf_broad.png | generated image on alpha-scissor cards (tree_builder.gd/flora_view.gd) | 2 | ART_DIRECTION.md sections 13, 46; cards read as clumps; not seen rendered |
 | leaf_conifer.png | painted leaf card | assets/trees/leaf_conifer.png | generated image on alpha-scissor cards (tree_builder.gd/flora_view.gd) | 2 | ART_DIRECTION.md sections 13, 46; cards read as clumps; not seen rendered |
 | leaf_maple.png | photo maple leaf card; leaf_maple_normal.png beside it | assets/trees/leaf_maple.png | photo, ambientCG LeafSet027 CC0 (tools/pack_tree_leaves.py), 512x512, alpha-scissor | 2 | W5 world looks |
