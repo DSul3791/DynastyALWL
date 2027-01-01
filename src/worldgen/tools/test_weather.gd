@@ -522,7 +522,7 @@ func _winter_snow_checks() -> void:
 
 # Lying snow outside winter (world looks WORST_TEN item 3, 1 Jan 2027): patchy and quicker to melt; winter keeps its rules.
 func _off_winter_snow_checks() -> void:
-	check(Weather.winter_lie_share(0.8) == 1.0 and Weather.winter_lie_share(0.9999) == 1.0 and Weather.winter_lie_share(0.75) == 1.0, "all of winter keeps the winter rules")
+	check(Weather.winter_lie_share(0.8) == 1.0 and Weather.winter_lie_share(0.99) == 1.0 and Weather.winter_lie_share(0.75) == 1.0 and Weather.winter_lie_share(0.0) == 0.0, "winter keeps the winter rules up to its last day; spring day 1 has the spring rules")
 	check(Weather.winter_lie_share(0.1) == 0.0 and Weather.winter_lie_share(0.4) == 0.0 and Weather.winter_lie_share(0.7) == 0.0, "spring, summer and autumn do not")
 	check(is_equal_approx(Weather.lying_step(0.0, true, -2.0, Weather.LIE_RISE_H), Weather.lying_step(0.0, true, -2.0, Weather.LIE_RISE_H, 1.0)), "the default is the winter rule")
 	check(is_equal_approx(Weather.lying_step(0.0, true, 1.0, 5.0, 0.0), Weather.OFF_WINTER_LIE_CAP), "in spring a snowfall at 1 C snow air lies only to %.1f" % Weather.OFF_WINTER_LIE_CAP)

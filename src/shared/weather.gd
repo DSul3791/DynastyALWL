@@ -146,7 +146,7 @@ const OFF_WINTER_LIE_CAP := 0.4
 const OFF_WINTER_STAY_H := 24.0
 const OFF_WINTER_FAST_C := 8.0
 const OFF_WINTER_FROST_C := -4.0   # at or below this snow air the winter rules hold in any season (hard frost), blended up to 0 C
-const WINTER_LIE_EDGE := 0.0025   # year phase (about 0.9 game day) over which the winter rules fade in before winter starts and out after it ends: winter itself is unchanged
+const WINTER_LIE_EDGE := 0.0025   # year phase (about 0.9 game day) over which the winter rules fade in before winter starts and out in winter's last day, so spring day 1 (a fresh world's first day) already has the spring rules
 # Winter snow (Dave 22 Dec 2026, R-WORLD-SNOW: "winter needs much more snow"): with the lying snow above, the start coast still had snow on
 # the ground on only about half its winter days, and about as many winter hours of rain as of snow. In winter the snow layer's air
 # (snowing, snow_c, the thunderstorm's warm line) is colder by winter_snow_c: WINTER_SNOW_C at midwinter, half of it at the start and
@@ -376,14 +376,14 @@ static func lying_melt_h(snow_c: float) -> float:
 	return lerpf(LIE_STAY_H, LIE_MELT_H, smoothstep(LIE_MELT_C, LIE_MELT_FAST_C, snow_c))
 
 
-# 1 in winter (year phase 0.75 to 1.0), 0 from spring to autumn, faded over WINTER_LIE_EDGE before winter starts and after it ends.
+# 1 in winter (year phase 0.75 to 1.0), 0 from spring to autumn, faded over WINTER_LIE_EDGE before winter starts and in winter's last day.
 static func winter_lie_share(phase: float) -> float:
 	var p: float = fposmod(phase, 1.0)
 
 	if p >= 0.5:
-		return smoothstep(0.75 - WINTER_LIE_EDGE, 0.75, p)
+		return smoothstep(0.75 - WINTER_LIE_EDGE, 0.75, p) * (1.0 - smoothstep(1.0 - WINTER_LIE_EDGE, 1.0, p))
 
-	return 1.0 - smoothstep(0.0, WINTER_LIE_EDGE, p)
+	return 0.0
 
 
 # Lying snow after `hours` game hours: up while snow falls, down by lying_melt_h otherwise. `winter` is winter_lie_share (Weather.state
