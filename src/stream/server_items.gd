@@ -3681,6 +3681,8 @@ func _gather_berries(peer: int, species_name: String, flora_key: String, berry: 
 
 	var count: int = GatherRules.harvest_count(berry, GatherRules.harvest_scale(_drops, plant_height, entry))      # the one count rule (Dave: size scaled, 3x cap, rounded up, never 0)
 	count = maxi(count, int(round(float(count) * swath_mult)))   # thatching grass cut by a sickle or scythe: more by its tier
+	var drift: bool = GatherRules.drift_plant(entry, plant)
+	count = GatherRules.drift_count(entry, plant, count)   # a drift flower gives 1 (W6: a drift is no free store)
 	practice(peer, "gather_plant")
 	give(peer, number, count)
 	_goal_event(peer, "foraged_new", str(berry["item"]), true)   # ADD-24: a berry bush or other harvest plant stripped by hand
@@ -3688,10 +3690,10 @@ func _gather_berries(peer: int, species_name: String, flora_key: String, berry: 
 	var seed_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	seed_rng.seed = hash(flora_key) ^ stamp ^ 0x2545f491
 
-	for row in _seed_rows(species_name, flora_key, plant_position):   # wild seeds beside the harvest (drops.json seed_drops, e.g. wild carrot)
+	for row in ([] if drift else _seed_rows(species_name, flora_key, plant_position)):   # wild seeds beside the harvest (drops.json seed_drops, e.g. wild carrot); none from a drift flower
 		give(peer, table.number_of(str(row[0])), roll_amount(peer, seed_rng, int(row[1]), int(row[2])))
 
-	if _seedless:
+	if _seedless and not drift:
 		_say(peer, "No seed on this one this year.")
 
 	if not _stripped.has(parts[0]):
@@ -8836,12 +8838,15 @@ func crew_forage_take(found: Dictionary, foods: Array) -> Array:
 	bare[int(parts[1])] = stamp
 	_stripped[parts[0]] = bare
 	_dirty = true
-	_crew_seeds_of(species, key)   # a harvest plant's wild seeds beside the harvest (wild carrot), as a player's pick
+	var entry: Dictionary = _flora_by_name.get(species, {})
+
+	if not GatherRules.drift_plant(entry, int(parts[1])):
+		_crew_seeds_of(species, key)   # a harvest plant's wild seeds beside the harvest (wild carrot), as a player's pick; none from a drift flower
 
 	if strip_plant.is_valid():
 		strip_plant.call(found["plant"][0], int(found["plant"][1]))   # the players near it see it bare
 
-	return [str(row["item"]), GatherRules.harvest_count(row, GatherRules.harvest_scale(_drops, -1.0, _flora_by_name.get(species, {})))]
+	return [str(row["item"]), GatherRules.drift_count(entry, int(parts[1]), GatherRules.harvest_count(row, GatherRules.harvest_scale(_drops, -1.0, entry)))]   # a drift flower gives 1, as a player's pick (W6)
 
 
 # A town's pile of goods (stone, flint, ore: server_town.gd's yard): `count` of item `number` on the town's pile `pile_id` when it is still one

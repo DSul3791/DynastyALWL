@@ -97,6 +97,10 @@ var _trodden: Array = []                # [Vector2 centre, core radius, soft edg
 var _riparian: Dictionary = {}          # data/water/riparian.json read for the placer (_riparian_rules): the bank shrubs by distance from the water
 var _cover: Dictionary = {}             # the spring cover rules (tile_rules runtime_flora.spring_cover, see _spring_cover); "species" holds the species Dictionaries in order
 var _spring_seed: int = 0
+var _drift_seed: int = 0
+var _drift_species: Array = []          # the species Dictionaries with a "drift" block, by id (_drift_circles)
+var _drift_spawn: Array = []            # [centre, radius, species id] of the drift near the starter camp, or [] (_spawn_drift)
+var drifts_on: bool = true              # test_flower_drifts turns it off to compare every other plant
 var _soft_flat: PackedFloat32Array = PackedFloat32Array()   # biome id -> softwood chance multiplier on fertile flat land (see the header)
 var _soft_hill: PackedFloat32Array = PackedFloat32Array()   # biome id -> on full hill ground (also the largest it gets)
 var _equator_z: float = NAN             # world z of the equator line and half the world's z length (world.json), for the sunny side
@@ -120,6 +124,7 @@ func setup(terrain_generator, tables, tile_rules: Dictionary) -> void:
 	_stand_seed = SeedUtil.purpose_seed(int(generator.master_seed), "flora_stands")
 	_patch_seed = SeedUtil.purpose_seed(int(generator.master_seed), "flora_patches")
 	_spring_seed = SeedUtil.purpose_seed(int(generator.master_seed), "flora_springs")
+	_drift_seed = SeedUtil.purpose_seed(int(generator.master_seed), "flora_drifts")
 	_clearings = _starter_clearings()
 	_trodden = _trodden_camp()
 	var biome_ids: Dictionary = {}
@@ -318,6 +323,28 @@ func setup(terrain_generator, tables, tile_rules: Dictionary) -> void:
 				"mix_share": float((patch.get("mix", ["", 0.0]) as Array)[1]),
 			}
 
+		# Flower drifts (W6, WORLD_LOOKS_PLAN.md 4.5; coordinator 1 Jan 2027: real, pickable plants): a patch flower may also grow in drifts, big
+		# loose circles of its own plants (_drift_plants). Only a patch plant: its main grid numbers are free for the drift's numbers.
+		if entry.has("drift") and entry.has("patch") and str(entry["kind"]) == "plant":
+			var drift: Dictionary = entry["drift"]
+			var drift_r: Vector2 = _range_of(drift.get("radius_m", [8.0, 30.0]))
+			var drift_n: Vector2 = _range_of(drift.get("per_region", [2, 6]))
+			var drift_h: Vector2 = _range_of(drift.get("height", [0.8, 1.0]))
+			var drift_mask: PackedByteArray = PackedByteArray()   # open ground only (F1: meadow, not under the woods); all of the species' biomes when none are listed
+			drift_mask.resize(256)
+
+			for b in range(256):
+				drift_mask[b] = 1 if per_biome[b] > 0.0 and not drift.has("biomes") else 0
+
+			for name in drift.get("biomes", []):
+				if biome_ids.has(name) and per_biome[biome_ids[name]] > 0.0:
+					drift_mask[biome_ids[name]] = 1
+
+			item["drift"] = {
+				"weight": float(drift.get("weight", 1.0)), "radius_min": drift_r.x, "radius_max": drift_r.y, "fill": float(drift.get("fill", 0.5)),
+				"count_min": int(drift_n.x), "count_max": int(drift_n.y), "height_min": drift_h.x, "height_max": drift_h.y, "mask": drift_mask,
+			}
+
 		if entry.has("young_height_m"):
 			item["young_share"] = float(entry.get("young_share", 0.0))
 			item["young_min"] = float(entry["young_height_m"][0])
@@ -338,6 +365,14 @@ func setup(terrain_generator, tables, tile_rules: Dictionary) -> void:
 				if str(other["name"]) == str(item["patch"]["mix_name"]):
 					item["patch"]["mix_item"] = other
 
+	_drift_species = []
+
+	for item in species:
+		if item.has("drift"):
+			_drift_species.append(item)
+
+	_drift_species.sort_custom(func(a, b): return a["id"] < b["id"])
+	_drift_spawn = _spawn_drift()
 	_cover = _cover_rules(rules.get("spring_cover", {}))
 	_riparian = _riparian_rules()
 	_softwood_shares()
@@ -783,6 +818,8 @@ func chunk_items(chunk: Vector2i, trees_only: bool = false) -> Dictionary:
 		_spring_cover(origin, data, found)
 		_riparian_shrubs(chunk, origin, data, wet, brooks, found)
 
+	var drift_found: Array = _drift_plants(chunk, origin, data) if drifts_on and not trees_only and not _drift_species.is_empty() else []
+
 	# Landmark trees first, then grown trees, young trees, shrubs and plants;
 	# within a tier by species and cell, so the result never changes.
 	var by_order: Callable = func(a, b): return a[0] < b[0] or (a[0] == b[0] and (a[1] < b[1] or (a[1] == b[1] and a[2] < b[2])))
@@ -797,6 +834,12 @@ func chunk_items(chunk: Vector2i, trees_only: bool = false) -> Dictionary:
 			at += 1
 
 		found = found.slice(0, at) + extra_found + found.slice(at)
+
+	# Drift flowers last of all (W6): every plant that grew before keeps its number, place and place in the list, so a save's picks and removals
+	# still name the same plants (they are plants: they take no room from anything and nothing after them is placed).
+	if not drift_found.is_empty():
+		drift_found.sort_custom(by_order)
+		found.append_array(drift_found)
 	var occupied: Dictionary = {}       # occupancy cell -> Array of [x, z, spacing radius, stand spacing, species]
 	var canopies: Dictionary = {}       # occupancy cell -> Array of [x, z, canopy radius, dense]
 
@@ -870,7 +913,7 @@ func chunk_items(chunk: Vector2i, trees_only: bool = false) -> Dictionary:
 			var own: float = float(item["trunk"]) * height / float(item["height_ref"])
 			trunks[tkey].append([x, z, maxf(own, TreeTrunks.standing_collider(str(item["name"]), (int(f[1]) << 16) | int(f[2]), height, collider_radius(KIND_TREE, float(item["trunk"]), height / float(item["height_ref"]), height)))])
 
-		if f[2] >= RIPARIAN_BASE and f[2] < SPRING_BASE:
+		if f[2] >= RIPARIAN_BASE and f[2] < SPRING_BASE and not item.has("drift"):   # a drift plant's number can fall here (W6); it is no bank shrub
 			@warning_ignore("integer_division")
 			var clump: int = (int(f[1]) << 16) | ((int(f[2]) - RIPARIAN_BASE) / RIPARIAN_CLUMP_MAX)
 			bank_clumps[clump] = int(bank_clumps.get(clump, 0)) + 1
@@ -884,7 +927,7 @@ func chunk_items(chunk: Vector2i, trees_only: bool = false) -> Dictionary:
 	for row in kept:
 		var number: int = int(row[0]) & 0xffff
 
-		if number >= RIPARIAN_BASE and number < SPRING_BASE:
+		if number >= RIPARIAN_BASE and number < SPRING_BASE and not (_by_id[int(row[0]) >> 16] as Dictionary).has("drift"):
 			@warning_ignore("integer_division")
 			var spot: int = (number - RIPARIAN_BASE) / RIPARIAN_CLUMP_MAX
 
@@ -2054,6 +2097,162 @@ func _make_room(occupied: Dictionary, x: float, z: float, radius: float, stand: 
 
 	occupied[key].append([x, z, radius, stand, species_id, kind])
 	return true
+
+
+# ---------------------------------------------------------------- flower drifts (W6)
+# A drift is a big loose circle of one flower (WORLD_LOOKS_PLAN.md 4.5, F1 to F6): each 300 m region picks one drift species by weight, so a view
+# shows one accent colour, and holds a few circles 8 to 30 m across, thinning to their rim. The plants are ordinary plants of that species
+# (picked, stored and regrown as any other), numbered from 0 on a 1.2 m grid per chunk (214 x 214 = 45,796 numbers, below STAND_BASE, where its
+# patch numbers start). A patch species uses no main grid numbers, and no patch plant is a bank shrub or spring cover (test_flower_drifts checks),
+# so these numbers are free. Own seed and draws, placed after every other plant. One drift is always within 150 m of the starter camp (F6).
+const DRIFT_REGION_M := 300.0
+const DRIFT_SPACING_M := 1.2
+const DRIFT_END := STAND_BASE          # drift numbers stay below this (a patch species' patch numbers start here)
+const DRIFT_SALT := 7 << 16           # the cells' random stream (stand cells use STAND_BASE + index, below 65536)
+const DRIFT_SPAWN_M := 90.0           # the starter drift's distance from the camp fire
+const DRIFT_SPAWN_R := 14.0
+
+
+# True when plant number `number` of a species is a drift plant (the server and the town gatherer give a drift plant its drift count).
+static func is_drift_number(number: int) -> bool:
+	return number >= 0 and number < DRIFT_END
+
+
+func _drift_pick(h: int) -> Dictionary:
+	var total: float = 0.0
+
+	for item in _drift_species:
+		total += float(item["drift"]["weight"])
+
+	var roll: float = float(h % 100003) / 100003.0 * total
+
+	for item in _drift_species:
+		roll -= float(item["drift"]["weight"])
+
+		if roll < 0.0:
+			return item
+
+	return _drift_species[_drift_species.size() - 1]
+
+
+# The drift circles that may reach this chunk: [centre, radius, species id], region by region, then the starter drift.
+func _drift_circles(origin: Vector2) -> Array:
+	var out: Array = []
+	var reach: float = 0.0
+
+	for item in _drift_species:
+		reach = maxf(reach, float(item["drift"]["radius_max"]))
+
+	for rj in range(int(floor((origin.y - reach) / DRIFT_REGION_M)), int(floor((origin.y + chunk_m + reach) / DRIFT_REGION_M)) + 1):
+		for ri in range(int(floor((origin.x - reach) / DRIFT_REGION_M)), int(floor((origin.x + chunk_m + reach) / DRIFT_REGION_M)) + 1):
+			var item: Dictionary = _drift_pick(_mix(_drift_seed, ri, rj, 0))
+			var drift: Dictionary = item["drift"]
+			var h: int = _mix(_drift_seed, ri, rj, 1)
+			var n: int = int(drift["count_min"]) + int(h % (int(drift["count_max"]) - int(drift["count_min"]) + 1))
+
+			for c in range(n):
+				var hc: int = _mix(_drift_seed, ri * 16 + c, rj, 2)
+				var radius: float = lerpf(drift["radius_min"], drift["radius_max"], float((hc >> 24) % 1000) / 1000.0)
+				var centre: Vector2 = Vector2((float(ri) + float(hc % 1000) / 1000.0) * DRIFT_REGION_M, (float(rj) + float((hc >> 12) % 1000) / 1000.0) * DRIFT_REGION_M)
+
+				if centre.x + radius > origin.x and centre.x - radius < origin.x + chunk_m and centre.y + radius > origin.y and centre.y - radius < origin.y + chunk_m:
+					out.append([centre, radius, int(item["id"])])
+
+	if not _drift_spawn.is_empty():
+		var c0: Vector2 = _drift_spawn[0]
+		var r0: float = _drift_spawn[1]
+
+		if c0.x + r0 > origin.x and c0.x - r0 < origin.x + chunk_m and c0.y + r0 > origin.y and c0.y - r0 < origin.y + chunk_m:
+			out.append(_drift_spawn)
+
+	return out
+
+
+# The starter drift (F6): the first of 8 spots DRIFT_SPAWN_M from the camp fire, starting east and turning, where a drift species grows on
+# open ground (its biome, gentle slope); the first such species by id. [] with no camp or no such spot.
+func _spawn_drift() -> Array:
+	if _trodden.is_empty() or _drift_species.is_empty() or generator == null:
+		return []
+
+	var camp: Vector2 = _trodden[0]
+
+	for turn in range(8):
+		var at: Vector2 = camp + Vector2.from_angle(float(turn) * TAU / 8.0) * DRIFT_SPAWN_M
+		var data = generator.get_tile(generator.tile_of(at.x, at.y))
+
+		if data == null or data.placeholder or _slope_at(data, at.x, at.y) > 0.3:
+			continue
+
+		var k: int = data.nearest(at.x, at.y)
+
+		for item in _drift_species:
+			if (item["drift"]["mask"] as PackedByteArray)[data.biome[k]] != 0:
+				return [at, DRIFT_SPAWN_R, int(item["id"])]
+
+	return []
+
+
+# The drift plants of a chunk, as found rows [tier, species, number, x, y, z, height, yaw, 0].
+func _drift_plants(chunk: Vector2i, origin: Vector2, data) -> Array:
+	var out: Array = []
+	var per_row: int = int(ceil(chunk_m / DRIFT_SPACING_M))
+	var used: Dictionary = {}   # species << 16 | number -> true: overlapping circles of one species never repeat a plant
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+	if per_row * per_row > DRIFT_END:
+		return out
+
+	for circle in _drift_circles(origin):
+		var centre: Vector2 = circle[0]
+		var radius: float = circle[1]
+		var species_id: int = circle[2]
+		var item: Dictionary = _by_id[species_id]
+		var drift: Dictionary = item["drift"]
+		var mask: PackedByteArray = drift["mask"]
+		var z0: int = maxi(int(floor((centre.y - radius - origin.y) / DRIFT_SPACING_M)), 0)
+		var z1: int = mini(int(floor((centre.y + radius - origin.y) / DRIFT_SPACING_M)), per_row - 1)
+		var x0: int = maxi(int(floor((centre.x - radius - origin.x) / DRIFT_SPACING_M)), 0)
+		var x1: int = mini(int(floor((centre.x + radius - origin.x) / DRIFT_SPACING_M)), per_row - 1)
+
+		for cz in range(z0, z1 + 1):
+			for cx in range(x0, x1 + 1):
+				var number: int = cz * per_row + cx
+				var key: int = (species_id << 16) | number
+
+				if used.has(key):
+					continue
+
+				rng.seed = _mix(data.flora_seed, chunk.x * 65536 + chunk.y, species_id, DRIFT_SALT + number)
+				var x: float = origin.x + (float(cx) + rng.randf_range(0.1, 0.9)) * DRIFT_SPACING_M
+				var z: float = origin.y + (float(cz) + rng.randf_range(0.1, 0.9)) * DRIFT_SPACING_M
+				var keep: float = rng.randf()
+				var size: float = rng.randf()
+				var yaw: float = rng.randf() * TAU
+				var tall: float = rng.randf()
+				var d: float = Vector2(x, z).distance_to(centre) / radius
+
+				if d >= 1.0 or x >= origin.x + chunk_m or z >= origin.y + chunk_m:
+					continue
+
+				used[key] = true
+
+				if keep >= float(drift["fill"]) * (1.0 - smoothstep(0.5, 1.0, d)):   # full in the middle, thinning out to the rim
+					continue
+
+				var k: int = data.nearest(x, z)
+
+				if mask[data.biome[k]] == 0:
+					continue
+
+				var y: float = _ground_ok(item, data, k, x, z)
+
+				if is_nan(y):
+					continue
+
+				var height: float = lerpf(item["height_min"], item["height_max"], size) * lerpf(drift["height_min"], drift["height_max"], tall)
+				out.append([TIER_PLANT, species_id, number, x, y, z, height, yaw, 0.0])
+
+	return out
 
 
 static func _mix(a: int, b: int, c: int, d: int) -> int:
