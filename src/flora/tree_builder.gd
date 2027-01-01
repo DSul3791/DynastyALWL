@@ -4402,6 +4402,9 @@ static func _succulent(kind: String, bark: Acc, rng: RandomNumberGenerator, h: f
 				side = (side - up * side.dot(up)).normalized()
 				pads.append([rim + up * half_h * size, up, side, size])
 
+			var fruit_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # the tunas' own draws: picked or not, the pads' shades stay the same
+			fruit_rng.seed = rng.seed ^ 0x5bd1e995
+
 			for one in pads:
 				_pad(bark, one[0], one[1], one[2], half_h * float(one[3]), half_w * float(one[3]), h * 0.022, pad * rng.randf_range(0.9, 1.1), 6 if far else 10)
 				var fruit_roll: float = rng.randf()
@@ -4413,7 +4416,7 @@ static func _succulent(kind: String, bark: Acc, rng: RandomNumberGenerator, h: f
 						var u: Vector3 = one[1]
 						var w: Vector3 = one[2]
 						var on_rim: Vector3 = one[0] + (u * cos(t) * half_h + w * sin(t) * half_w) * float(one[3])
-						_fruit_lathe(bark, rng, on_rim + u * h * 0.028, h * 0.02, BERRY_PROFILE, 6, Color(0.72, 0.14, 0.32), 1.35)
+						_fruit_lathe(bark, fruit_rng, on_rim + u * h * 0.028, h * 0.02, BERRY_PROFILE, 6, Color(0.72, 0.14, 0.32), 1.35)
 		_:
 			# Dave 12 Dec 2026 (live 13174): a pale plain column read as "what is this". The arms were inside the trunk (elbow 0.35 x crown out,
 			# trunk 0.3 m): now they reach past the bark, the top is rounded and the green is a real cactus green.
