@@ -594,6 +594,23 @@ static func _root_flare(acc: Acc, main_rng: RandomNumberGenerator, at: Vector3, 
 		_branch(acc, start, end, trunk_r * 0.38, trunk_r * 0.12, color, 4)
 
 
+const WILLOW_LIMB_SEGS := 8   # pieces of a willow limb's curve
+const BIRCH_WHITE_T := 0.78   # a birch limb is white bark up to this share of its curve, then the dark twig
+
+
+# A curved branch: `segs` straight pieces along the Bezier curve through `points` (_bezier) from t_from to t_to, its radius tapering
+# from r0 to r1 over that part.
+static func _curve_branch(acc: Acc, points: Array, r0: float, r1: float, color: Color, sides: int, segs: int, t_from: float = 0.0, t_to: float = 1.0) -> void:
+	var last: Vector3 = _bezier(points, t_from)
+
+	for k in range(segs):
+		var t0: float = float(k) / float(segs)
+		var t1: float = float(k + 1) / float(segs)
+		var next: Vector3 = _bezier(points, lerpf(t_from, t_to, t1))
+		_branch(acc, last, next, lerpf(r0, r1, t0), lerpf(r0, r1, t1), color, sides)
+		last = next
+
+
 static func _branch(acc: Acc, from: Vector3, to: Vector3, r0: float, r1: float, color: Color, sides: int) -> void:
 	var axis: Vector3 = (to - from)
 	var length: float = axis.length()
@@ -970,11 +987,12 @@ static func _birch(white: Acc, bark: Acc, leaves: Acc, twigs: Acc, rng: RandomNu
 		p2.y = minf(p2.y, h * 0.98)
 		p3.y = minf(p3.y, h * 0.96)
 
+		var arc: Array = [p0, p1, p2, p3]   # one smooth curve (W5 picture review 1 Jan 2027: the straight pieces read as kinked strips)
+
 		if not far:
 			var r0: float = trunk_r * lerpf(0.42, 0.22, g)
-			_branch(white, p0, p1, r0, r0 * 0.6, BARK_TINT_BIRCH, 6)
-			_branch(white, p1, p2, r0 * 0.6, r0 * 0.3, BARK_TINT_BIRCH, 5)
-			_branch(bark, p2, p3, r0 * 0.3, 0.01, TWIG_TINT_BIRCH, 4)
+			_curve_branch(white, arc, r0, r0 * 0.3, BARK_TINT_BIRCH, 6, 6, 0.0, BIRCH_WHITE_T)   # white up the limb ...
+			_curve_branch(bark, arc, r0 * 0.3, 0.01, TWIG_TINT_BIRCH, 4, 2, BIRCH_WHITE_T, 1.0)   # ... dark twig at its tip
 
 		var shade: float = lerpf(0.72, 1.0, clampf((p2.y - crown_base) / (h - crown_base), 0.0, 1.0)) * rng.randf_range(0.92, 1.06)
 		var curtains: int = 3 if far else 9
@@ -982,7 +1000,7 @@ static func _birch(white: Acc, bark: Acc, leaves: Acc, twigs: Acc, rng: RandomNu
 		# Hanging curtains of twigs and leaves along the outer part of the limb.
 		for m in range(curtains):
 			var t: float = lerpf(0.25, 1.0, float(m) / float(curtains - 1))
-			var top: Vector3 = p1.lerp(p2, t * 2.0) if t < 0.5 else p2.lerp(p3, (t - 0.5) * 2.0)
+			var top: Vector3 = _bezier(arc, lerpf(0.33, 1.0, t))   # on the curved limb
 			top += Vector3(rng.randfn(), rng.randfn() * 0.3, rng.randfn()) * length * 0.1
 			var hang: float = minf(length * rng.randf_range(0.3, 0.5) * lerpf(1.0, 0.6, g) + 0.4, top.y - 1.8)
 
@@ -2223,20 +2241,21 @@ static func _willow(bark: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenerat
 		var p3: Vector3 = p0 + out * reach + Vector3.UP * climb * 0.8
 		p2.y = minf(p2.y, h * 0.99)
 		p1.y = minf(p1.y, h * 0.95)
-		dome_y = maxf(dome_y, p2.y)
+		var arc: Array = [p0, p1, p2, p3]   # one smooth curve through the climb and the arch (W5 picture review 1 Jan 2027: three straight pieces read as flat kinked strips)
+
+		for q in range(WILLOW_LIMB_SEGS + 1):   # the curve's own top (it runs under p2), so the dome's cap rests on the limbs
+			dome_y = maxf(dome_y, _bezier(arc, float(q) / float(WILLOW_LIMB_SEGS)).y)
 
 		if not far:
 			var r0: float = trunk_r * (0.3 if young else 0.5)
-			_branch(bark, p0, p1, r0, r0 * 0.65, BARK_TINT_WILLOW, 6)
-			_branch(bark, p1, p2, r0 * 0.65, r0 * 0.35, BARK_TINT_WILLOW, 5)
-			_branch(bark, p2, p3, r0 * 0.35, 0.02, BARK_TINT_WILLOW, 4)
+			_curve_branch(bark, arc, r0, maxf(r0 * 0.12, 0.02), BARK_TINT_WILLOW, 7, WILLOW_LIMB_SEGS)
 
 		var curtains: int = (3 if far else 6) if young else (5 if far else 10)
 
 		# Curtains of strands hanging from the arching limb and its side shoots.
 		for m in range(curtains):
 			var t: float = rng.randf_range(0.2, 1.0)
-			var top: Vector3 = p1.lerp(p2, t * 2.0) if t < 0.5 else p2.lerp(p3, (t - 0.5) * 2.0)
+			var top: Vector3 = _bezier(arc, lerpf(0.33, 1.0, t))   # on the curved limb, from about p1 to its end
 			top += Vector3(rng.randfn(), 0.0, rng.randfn()) * reach * 0.12
 			var hang: float = (top.y - floor_y) * rng.randf_range(0.7, 1.0)
 
