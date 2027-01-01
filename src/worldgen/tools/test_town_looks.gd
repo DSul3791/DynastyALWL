@@ -38,11 +38,12 @@ func _init() -> void:
 	view._bodies[7] = {"label": plate}
 	view.on_clan_page({"members": [["t1", "Dana", false, true, false], ["t2", "Me", true, true, true]]})
 	check(is_equal_approx(plate.visibility_range_end, float(pv["CLAN_NAME_FADE_M"])), "a clan mate's name reads to %.0f m" % float(pv["CLAN_NAME_FADE_M"]))
+	check(plate.fixed_size and plate.pixel_size < float(pv["NAME_PIXEL_M"]), "a clan mate's plate keeps one screen size (fixed_size)")
 	var other: Label3D = Label3D.new()
 	view._name_label(other, 8)
 	check(is_equal_approx(other.visibility_range_end, float(pv["NAME_FADE_M"])), "a player outside the clan fades at %.1f m" % float(pv["NAME_FADE_M"]))
 	view.on_clan_page({"members": []})
-	check(is_equal_approx(plate.visibility_range_end, float(pv["NAME_FADE_M"])), "after leaving the clan the name fades as anyone's")
+	check(is_equal_approx(plate.visibility_range_end, float(pv["NAME_FADE_M"])) and not plate.fixed_size and is_equal_approx(plate.pixel_size, float(pv["NAME_PIXEL_M"])), "after leaving the clan the name fades and scales as anyone's")
 	plate.free()
 	other.free()
 	view.free()

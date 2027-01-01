@@ -66,6 +66,7 @@ const NAME_HEIGHT_M := 2.05
 const NAME_PIXEL_M := 0.004
 const NAME_FADE_M := 32.5   # Godot fades over end +- margin: gone by about 35 m
 const NAME_FADE_MARGIN_M := 2.5
+const CLAN_NAME_SCREEN_M := 10.0   # a clan mate's plate (fixed_size) always looks as big as a plain plate 10 m away
 const CLAN_NAME_FADE_M := 150.0   # a clan mate's name (coordinator 1 Jan 22:37Z: clan mates readable farther than 35 m; 150 m is the thread's pick)
 var _clan_names: Dictionary = {}   # display name -> true for this player's clan mates (on_clan_page)
 const NO_NAME := "Traveller"
@@ -1157,7 +1158,12 @@ func _drop(peer: int) -> void:
 func _name_label(label: Label3D, peer: int) -> void:
 	var title: String = str(_looks.get(peer, {}).get("title", ""))
 	label.text = _name_of(peer) + ("\n" + title if title != "" else "")
-	label.visibility_range_end = CLAN_NAME_FADE_M if _clan_names.has(_name_of(peer)) else NAME_FADE_M   # a clan mate's name reads farther
+	var clan: bool = _clan_names.has(_name_of(peer))
+	label.visibility_range_end = CLAN_NAME_FADE_M if clan else NAME_FADE_M   # a clan mate's name reads farther
+	# Range alone does not make a far name readable (0.19 m text is about 4 px at 35 m on 1080p): a clan mate's plate keeps one screen size,
+	# the size a plate has at CLAN_NAME_SCREEN_M (about 13 px tall on 1080p at FOV 75).
+	label.fixed_size = clan
+	label.pixel_size = NAME_PIXEL_M / CLAN_NAME_SCREEN_M if clan else NAME_PIXEL_M
 
 
 # The Journal's Clan page (protocol 172, server_clans.gd page_of; terrain_client connects net.clan_page_received here too): the names of this
