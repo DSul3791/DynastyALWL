@@ -157,7 +157,6 @@
 				"Used in Berry jam",
 				"Used in Berry pie",
 				"Used in Berry tart",
-				"Used in Dried berries",
 				"Used in Fruit juice",
 				"Used in Porridge & Berries",
 				"Used in Porridge & Nuts & Berries"
@@ -176,7 +175,6 @@
 				"Used in Berry jam",
 				"Used in Berry pie",
 				"Used in Berry tart",
-				"Used in Dried berries",
 				"Used in Fruit juice",
 				"Used in Porridge & Berries",
 				"Used in Porridge & Nuts & Berries",
@@ -248,7 +246,6 @@
 				"Harvested from chanterelle"
 			],
 			"used_for": [
-				"Used in Dried mushrooms (chanterelles)",
 				"Used in Forager's stew",
 				"Used in Forager's stew (cooking pot)",
 				"Used in Uncooked mushroom skewers"
@@ -324,7 +321,6 @@
 				"Used in Berry jam",
 				"Used in Berry pie",
 				"Used in Berry tart",
-				"Used in Dried berries",
 				"Used in Fruit juice",
 				"Used in Porridge & Berries",
 				"Used in Porridge & Nuts & Berries"
@@ -394,7 +390,6 @@
 				"Used in Berry jam",
 				"Used in Berry pie",
 				"Used in Berry tart",
-				"Used in Dried berries",
 				"Used in Fruit juice",
 				"Used in Fruit leather",
 				"Used in Porridge & Berries",
@@ -414,7 +409,6 @@
 				"Used in Berry jam",
 				"Used in Berry pie",
 				"Used in Berry tart",
-				"Used in Dried berries",
 				"Used in Fruit juice",
 				"Used in Porridge & Berries",
 				"Used in Porridge & Nuts & Berries"
@@ -1003,7 +997,6 @@
 				"Used in Berry jam",
 				"Used in Berry pie",
 				"Used in Berry tart",
-				"Used in Dried berries",
 				"Used in Fruit juice",
 				"Used in Porridge & Berries",
 				"Used in Porridge & Nuts & Berries"
@@ -1125,7 +1118,6 @@
 				"Harvested from morel"
 			],
 			"used_for": [
-				"Used in Dried mushrooms (morels)",
 				"Used in Stewed morels",
 				"Used in Uncooked mushroom skewers"
 			],
@@ -1264,7 +1256,6 @@
 				"Harvested from porcini"
 			],
 			"used_for": [
-				"Used in Dried mushrooms (porcini)",
 				"Used in Uncooked mushroom skewers"
 			],
 			"obtainable_now": true
@@ -1312,7 +1303,6 @@
 				"Harvested from puffball"
 			],
 			"used_for": [
-				"Used in Dried mushrooms (puffball)",
 				"Used in Uncooked mushroom skewers"
 			],
 			"obtainable_now": true
@@ -1339,7 +1329,6 @@
 				"Used in Berry jam",
 				"Used in Berry pie",
 				"Used in Berry tart",
-				"Used in Dried berries",
 				"Used in Fruit juice",
 				"Used in Porridge & Berries",
 				"Used in Porridge & Nuts & Berries"
@@ -1667,7 +1656,6 @@
 				"Used in Berry jam",
 				"Used in Berry pie",
 				"Used in Berry tart",
-				"Used in Dried berries",
 				"Used in Fruit juice",
 				"Used in Porridge & Berries",
 				"Used in Porridge & Nuts & Berries"
@@ -3599,7 +3587,6 @@
 				"Used in Hide - Tunic",
 				"Used in Hide glue",
 				"Used in Improved smelter",
-				"Used in Scraped hide",
 				"Used in Simple - Backpack",
 				"Used in Sling",
 				"Used in Tent",
@@ -3890,7 +3877,6 @@
 				"Used in Garlic meat",
 				"Used in Hunter's stew",
 				"Used in Hunter's stew (cooking pot)",
-				"Used in Jerky",
 				"Used in Roast beast",
 				"Used in Rosemary joint",
 				"Used in Rosemary joint (grill)",
@@ -4136,6 +4122,41 @@
 			"used_for": [
 				"Used in Seafood platter"
 			],
+			"obtainable_now": true
+		},
+		"dried_fish": {
+			"name": "Dried fish",
+			"kind": "food",
+			"description": "Lean fish split and dried hard in the wind on a Drying rack. Light to carry; it keeps for months.",
+			"how_to_get": [
+				"Put Cod, Pike, Perch, Carp or Trout on a Drying rack. It dries by itself."
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"dried_herbs": {
+			"name": "Dried herbs",
+			"kind": "material",
+			"description": "Herbs dried on a Drying rack. They season a dish like fresh herbs and keep for months.",
+			"how_to_get": [
+				"Put Thyme, Rosemary, Marjoram, Sage or Mint on a Drying rack. They dry by themselves."
+			],
+			"used_for": [
+				"Used in Hearty pottage",
+				"Used in Hearty pottage (cooking pot)",
+				"Used in Herb fish",
+				"Used in Roast beast"
+			],
+			"obtainable_now": true
+		},
+		"dried_fruit": {
+			"name": "Dried fruit",
+			"kind": "food",
+			"description": "Pears, plums or cherries dried on a Drying rack. Sweet and chewy; it keeps for months.",
+			"how_to_get": [
+				"Put pears, plums, damsons, cherries or sloes on a Drying rack. They dry by themselves."
+			],
+			"used_for": [],
 			"obtainable_now": true
 		},
 		"roast_fish_small": {
@@ -6521,7 +6542,7 @@
 			"kind": "material",
 			"description": "A hide scraped clean of flesh and hair, ready for the tannery.",
 			"how_to_get": [
-				"Make at the Drying rack: 1 Hide. Keep 1 Scraper in your pack (not used up)."
+				"Put a Hide on a Drying rack with a Scraper in your pack. It is scraped and dries by itself."
 			],
 			"used_for": [
 				"Used in Leather"
@@ -7905,7 +7926,6 @@
 			],
 			"used_for": [
 				"Used in Fish soup",
-				"Used in Jerky",
 				"Used in Pickled vegetables",
 				"Used in Salted fish",
 				"Used in Sauerkraut",
@@ -8492,9 +8512,9 @@
 		"jerky": {
 			"name": "Jerky",
 			"kind": "food",
-			"description": "Salted meat strips dried over smoke. Keeps for weeks.",
+			"description": "Meat strips dried hard on a Drying rack. Keeps for months.",
 			"how_to_get": [
-				"Make at the Drying rack: 2 Raw meat, 1 Salt. Makes 2."
+				"Put Raw meat or Seal meat on a Drying rack. It dries by itself."
 			],
 			"used_for": [
 				"Used in Charcuterie board"
@@ -8514,9 +8534,9 @@
 		"dried_berries": {
 			"name": "Dried berries",
 			"kind": "food",
-			"description": "Berries dried by the fire. Sweet and long lasting.",
+			"description": "Berries dried on a Drying rack. Sweet and long lasting.",
 			"how_to_get": [
-				"Make at the Drying rack: 3 Berries."
+				"Put berries on a Drying rack. They dry by themselves."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -8948,7 +8968,6 @@
 			],
 			"used_for": [
 				"Used in Baked apples",
-				"Used in Dried apples",
 				"Used in Fruit juice",
 				"Used in Fruit leather",
 				"Used in Roasted autumn apples"
@@ -9114,9 +9133,7 @@
 			"how_to_get": [
 				"Picked from fig"
 			],
-			"used_for": [
-				"Used in Dried figs"
-			],
+			"used_for": [],
 			"obtainable_now": true
 		},
 		"olives": {
@@ -9175,9 +9192,9 @@
 		"dried_apples": {
 			"name": "Dried apples",
 			"kind": "food",
-			"description": "Autumn apples sliced and dried by the fire. Chewy and sweet, they keep for months.",
+			"description": "Apples sliced and dried on a Drying rack. Chewy and sweet, they keep for months.",
 			"how_to_get": [
-				"Make at the Drying rack: 3 Autumn apple. Makes 3."
+				"Put apples on a Drying rack. They dry by themselves."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9239,7 +9256,7 @@
 			"kind": "food",
 			"description": "Figs dried until sticky and sweet. They last for months.",
 			"how_to_get": [
-				"Make at the Drying rack: 3 Figs. Makes 3."
+				"Put Figs on a Drying rack. They dry by themselves."
 			],
 			"used_for": [],
 			"obtainable_now": true

@@ -77,7 +77,7 @@
 			"crab_apples": 52,
 			"wild_apples": 62,
 			"stewed_berries": 156,
-			"dried_apples": 94,
+			"dried_apples": 104,
 			"apple_sauce": 224,
 			"apple_pie": 295,
 			"berry_jam": 239,
@@ -160,6 +160,8 @@
 			"candied_angelica": 184,
 			"oat_cakes": 716,
 			"jerky": 710,
+			"dried_fish": 340,
+			"dried_fruit": 78,
 			"salted_fish": 814,
 			"dried_berries": 3,
 			"sauerkraut": 160,
@@ -233,7 +235,7 @@
 			"hearty_pottage": 301,
 			"feast_roast": 1406,
 			"smoked_meat": 1420,
-			"dried_mushrooms": 108,
+			"dried_mushrooms": 120,
 			"seafood_platter": 339,
 			"roast_platter": 463,
 			"mixed_grill_platter": 787,
@@ -302,7 +304,9 @@
 			"wild_carrot_roots": 44,
 			"wild_garlic_bulbs": 20,
 			"wild_pears": 78,
-			"wolfsbane_roots": 110
+			"wolfsbane_roots": 110,
+			"puffball": 48,
+			"sloes": 2
 		},
 		"by_suffix": {
 			"berries": 4,

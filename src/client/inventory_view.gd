@@ -45,6 +45,7 @@ const InventoryScript := preload("res://src/shared/inventory.gd")
 const RecipeTableScript := preload("res://src/shared/recipe_table.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const StructureLook := preload("res://src/shared/structure_look.gd")
+const DryingRack := preload("res://src/shared/drying_rack.gd")   # a Drying rack stack's line: its drying time left, or paused by rain (drying rack plan, 31 Dec 2026)
 const BinRules := preload("res://src/shared/bin_rules.gd")   # resource bins: the resource surface (_note_bin, GOALS-REPAIR R6)
 const StationUse := preload("res://src/client/ui/inventory/station_use.gd")
 const StoreRules := preload("res://src/shared/store_rules.gd")   # what a store takes (the server's rule)
@@ -1329,6 +1330,9 @@ func _probe_structure_for(id: int) -> Dictionary:
 
 		return {"prompt": "Press E to put out", "tap": use_tap}
 
+	if bool(store_def.get("drying", false)):   # the Drying rack (Dave 31 Dec 2026: "it needs an inventory and it doesnt need a menu"): E and F open its store
+		return {"prompt": "Press E or F to open the %s%s (hold E to take it down)" % [table.sentence_name(_world[id]["number"]), wheel_note(id)], "tap": func(): _ask_open(id), "hold": take_down}
+
 	if str(store_def.get("station", "")) != "" and (int(store_def.get("out_slots", 0)) > 0 or bool(store_def.get("one_store", false))):   # a station with a store (master s2.5): E opens the store, F crafts
 		return {"prompt": "Press E to open the %s%s, F to use it%s (hold E to take it down)" % [table.sentence_name(_world[id]["number"]), _fill_note(id), wheel_note(id)], "tap": func(): _ask_open(id), "hold": take_down}
 
@@ -1975,6 +1979,10 @@ func open_container() -> bool:
 	var best_def: Dictionary = _structure_by_state(int(_world[best]["state"]))
 
 	if str(best_def.get("use", "")) == "smelt":   # a Smelter: its store (hopper, input, rack); it crafts nothing
+		_ask_open(best)
+		return true
+
+	if bool(best_def.get("drying", false)):   # the Drying rack: its store only, no Craft tab first
 		_ask_open(best)
 		return true
 
@@ -9444,7 +9452,8 @@ func _store_with_recipes() -> bool:
 	if not chest_mode or not _world.has(chest_id):
 		return false
 
-	return bool(_structure_by_state(int(_world[chest_id]["state"])).get("one_store", false))
+	var def: Dictionary = _structure_by_state(int(_world[chest_id]["state"]))
+	return bool(def.get("one_store", false)) and not bool(def.get("drying", false))   # the Drying rack: a store only (Dave 31 Dec 2026: "it doesnt need a menu")
 
 
 # A container that makes nothing (chests, shelves, racks, carts, smelters: no station, no "also", not a fire) shows only its store, no Craft tab, list or
@@ -9462,7 +9471,7 @@ func _store_only() -> bool:
 
 
 func _makes_nothing(def: Dictionary) -> bool:
-	return str(def.get("station", "")) == "" and (def.get("also", {}) as Dictionary).is_empty()
+	return bool(def.get("drying", false)) or str(def.get("station", "")) == "" and (def.get("also", {}) as Dictionary).is_empty()
 
 
 # A tab on the Craft panel's title row (4.4): a raised plate of 118 x 36, the word in Cinzel; lit when it is the one showing.
@@ -9705,6 +9714,9 @@ func inst_lines(item_inst: Dictionary, number: int = 0) -> PackedStringArray:
 
 	if InventoryScript.trophy_words(item_inst) != "":
 		out.append(InventoryScript.trophy_words(item_inst))   # a Trophy head: the animal and who took it (G10 slice 3)
+
+	if DryingRack.status(item_inst) != "":
+		out.append(DryingRack.status(item_inst))   # on a Drying rack: "Drying: N h left" or "Paused: rain"
 
 	return out
 
