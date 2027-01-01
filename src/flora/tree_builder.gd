@@ -594,21 +594,50 @@ static func _root_flare(acc: Acc, main_rng: RandomNumberGenerator, at: Vector3, 
 		_branch(acc, start, end, trunk_r * 0.38, trunk_r * 0.12, color, 4)
 
 
-const WILLOW_LIMB_SEGS := 6   # pieces of a willow limb's curve
+const WILLOW_LIMB_SEGS := 3   # pieces of a willow limb's curve (shared rings: 24 vertices, 30 triangles, as the old three pieces)
 const BIRCH_WHITE_T := 0.78   # a birch limb is white bark up to this share of its curve, then the dark twig
 
 
-# A curved branch: `segs` straight pieces along the Bezier curve through `points` (_bezier) from t_from to t_to, its radius tapering
-# from r0 to r1 over that part.
+# A curved branch: `segs` pieces along the Bezier curve through `points` (_bezier) from t_from to t_to, its radius tapering from r0 to r1.
+# The pieces share their rings (one ring a joint, set square to the curve there, normals smooth across it), so the joints do not show:
+# (segs + 1) x (sides + 1) vertices and segs x sides x 2 triangles. The old limbs ran straight along the control points and kinked there.
 static func _curve_branch(acc: Acc, points: Array, r0: float, r1: float, color: Color, sides: int, segs: int, t_from: float = 0.0, t_to: float = 1.0) -> void:
+	var first: int = acc.v.size()
+	var side: Vector3 = Vector3.ZERO
+	var along: float = 0.0
 	var last: Vector3 = _bezier(points, t_from)
 
+	for k in range(segs + 1):
+		var t: float = lerpf(t_from, t_to, float(k) / float(segs))
+		var at: Vector3 = _bezier(points, t)
+		var tangent: Vector3 = _bezier(points, minf(t + 0.02, 1.0)) - _bezier(points, maxf(t - 0.02, 0.0))
+
+		if tangent.length() < 0.0001:
+			tangent = Vector3.UP
+
+		tangent = tangent.normalized()
+
+		if k == 0:
+			var ref: Vector3 = Vector3.UP if absf(tangent.y) < 0.9 else Vector3.RIGHT
+			side = tangent.cross(ref).normalized()
+		else:
+			side = (side - tangent * side.dot(tangent)).normalized()   # carried along the curve, so the ring does not twist
+
+		var other: Vector3 = tangent.cross(side).normalized()
+		var radius: float = lerpf(r0, r1, float(k) / float(segs))
+		along += at.distance_to(last)
+		last = at
+
+		for q in range(sides + 1):
+			var a: float = TAU * float(q) / float(sides)
+			var dir: Vector3 = side * cos(a) + other * sin(a)
+			acc.vert(at + dir * radius, dir, Vector2(float(q) / float(sides), along * 0.5), color)
+
 	for k in range(segs):
-		var t0: float = float(k) / float(segs)
-		var t1: float = float(k + 1) / float(segs)
-		var next: Vector3 = _bezier(points, lerpf(t_from, t_to, t1))
-		_branch(acc, last, next, lerpf(r0, r1, t0), lerpf(r0, r1, t1), color, sides)
-		last = next
+		for q in range(sides):
+			var a: int = first + k * (sides + 1) + q
+			acc.tri(a, a + 1, a + sides + 1)
+			acc.tri(a + 1, a + sides + 2, a + sides + 1)
 
 
 static func _branch(acc: Acc, from: Vector3, to: Vector3, r0: float, r1: float, color: Color, sides: int) -> void:
@@ -991,7 +1020,7 @@ static func _birch(white: Acc, bark: Acc, leaves: Acc, twigs: Acc, rng: RandomNu
 
 		if not far:
 			var r0: float = trunk_r * lerpf(0.42, 0.22, g)
-			_curve_branch(white, arc, r0, r0 * 0.3, BARK_TINT_BIRCH, 5, 4, 0.0, BIRCH_WHITE_T)   # white up the limb ... (58 vertices a limb with the tip, was 36: birch stands hold hundreds)
+			_curve_branch(white, arc, r0, r0 * 0.3, BARK_TINT_BIRCH, 5, 2, 0.0, BIRCH_WHITE_T)   # white up the limb ... (28 vertices, 28 triangles a limb with the tip, was 36 and 30)
 			_curve_branch(bark, arc, r0 * 0.3, 0.01, TWIG_TINT_BIRCH, 4, 1, BIRCH_WHITE_T, 1.0)   # ... dark twig at its tip
 
 		var shade: float = lerpf(0.72, 1.0, clampf((p2.y - crown_base) / (h - crown_base), 0.0, 1.0)) * rng.randf_range(0.92, 1.06)
@@ -2243,12 +2272,12 @@ static func _willow(bark: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenerat
 		p1.y = minf(p1.y, h * 0.95)
 		var arc: Array = [p0, p1, p2, p3]   # one smooth curve through the climb and the arch (W5 picture review 1 Jan 2027: three straight pieces read as flat kinked strips)
 
-		for q in range(WILLOW_LIMB_SEGS + 1):   # the curve's own top (it runs under p2), so the dome's cap rests on the limbs
-			dome_y = maxf(dome_y, _bezier(arc, float(q) / float(WILLOW_LIMB_SEGS)).y)
+		for q in range(9):   # the curve's own top (it runs under p2), so the dome's cap rests on the limbs
+			dome_y = maxf(dome_y, _bezier(arc, float(q) / 8.0).y)
 
 		if not far:
 			var r0: float = trunk_r * (0.3 if young else 0.5)
-			_curve_branch(bark, arc, r0, maxf(r0 * 0.12, 0.02), BARK_TINT_WILLOW, 6, WILLOW_LIMB_SEGS)   # 84 vertices a limb (was 36)
+			_curve_branch(bark, arc, r0, maxf(r0 * 0.12, 0.02), BARK_TINT_WILLOW, 5, WILLOW_LIMB_SEGS)   # 24 vertices, 30 triangles a limb (was 36 and 30)
 
 		var curtains: int = (3 if far else 6) if young else (5 if far else 10)
 
