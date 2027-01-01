@@ -626,7 +626,7 @@
 		"tool_sickle": {"radius_m": 1.5, "swing_ms": 450},
 		"tool_scythe": {"radius_m": 3.0, "swing_ms": 1100},
 		"yield": {"copper": 1.5, "bronze": 2.0, "iron": 2.5, "steel": 3.0},
-		"grasses": ["tall_grass", "thatch_grass", "dune_grass", "cotton_grass", "reeds", "stormreed"],
+		"grasses": ["tall_grass", "thatch_grass", "dune_grass", "cotton_grass", "reeds", "stormreed", "tussock_sedge", "cattail"],
 		"crops": ["wheat", "barley", "oats", "rye"]
 	},
 	"tool_rules": {

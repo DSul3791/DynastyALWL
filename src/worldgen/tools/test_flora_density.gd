@@ -121,7 +121,8 @@ func _init() -> void:
 			if hidden and bool(verdict["ok"]):
 				disagree.append("%s %s hidden but pickable" % [row["name"], season_name])
 
-			if not GatherRulesScript.in_season(row, season_name) and bool(verdict["ok"]) and str(row["kind"]) != "tree":
+			# A visible grass or reed with a plain yield picks all year (Dave 1 Jan 2027: "they should all pick"; GatherRules.picks_all_year).
+			if not GatherRulesScript.in_season(row, season_name) and bool(verdict["ok"]) and str(row["kind"]) != "tree" and not GatherRulesScript.picks_all_year(row, (drops_json.get("by_species", {}) as Dictionary).get(str(row["name"]), [])):
 				disagree.append("%s %s out of season but pickable" % [row["name"], season_name])
 
 			if season_name == "spring":
