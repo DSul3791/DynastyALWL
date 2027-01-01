@@ -1357,6 +1357,7 @@ func _ready() -> void:
 	items.town_rank_changed = func(peer, town_id, rank): TownStanding.trusted_say(items, peer, str(rank), str(town_work.town_of(str(town_id)).get("name", "the town")))
 	dialogue.inn_room = town_work.inn_room   # the innkeeper rents a bed at the inn (Dave 21 Dec 2026)
 	dialogue.town = town_work   # table games with a townsman seated at the inn: his seat and purse (inn_cards.gd, G17 slice 3b)
+	dialogue.deposit = func(peer: int, npc_id: String) -> String: return preload("res://src/stream/town_deposit.gd").deal(town_work, npc_id, peer)   # drop-off sale (Dave 1 Jan 2027)
 	dialogue.temple = town_work.temple.talk   # the temple keeper's meal and gifts (town_temple.gd)
 	dialogue.board_talk = town_work.board.talk   # the town job board's page (town_board.gd; town audit 23 Dec 2026: lost in merge a36407023)
 	dialogue.hire_talk = town_work.hire.talk   # G14: players hire a town worker (town_hire.gd)
