@@ -2270,7 +2270,7 @@ func _welcome_body(info: Dictionary) -> void:
 	# (data/items/shore_nodes.json) E gathers it. Shown only where the server would not refuse (ShoreRules.prompt), so before the plain drink prompt.
 	items.register_interactable("gather_edge", 34, func():
 		var text: String = _shore_prompt()
-		return {"prompt": text, "tap": _shore_tap} if text != "" else {})
+		return {"prompt": text, "tap": _shore_tap, "held": true} if text != "" else {})   # "held": an unaimed piece near by does not take its E (current_interaction)
 	# Snowballs (SNOWBALL_PLAN.md, 23 Dec 2026; the server half is ACT_GATHER_EDGE b 1): on lying snow, out in the open, with an empty hand,
 	# E packs one (a snowball in hand packs more). Priority 48: the last fallback, so it hides no other E action (a plant, a print, a sign).
 	items.register_interactable("snowball", 48, func():

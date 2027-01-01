@@ -3686,10 +3686,11 @@ func _pick_flora(peer_id: int, chunk: Vector2i, id: int, near_m: float = -1.0) -
 	# A plant picked bare before this rule (still in the saved "picked" list) goes now, giving nothing.
 	var gave: bool = items.was_picked(key) or items.gather(peer_id, str(species["name"]), PlacerScript.KINDS[int(species["kind"])], key, id, plant_at, plant_h)
 
-	if not gave and by_hand and not items.gather_told:
-		items._reject_said(peer_id, 3, "Nothing to pick there.")   # a refusal gather() did not explain: still one answer, never silence
-	elif not gave and by_hand and not items.gather_rejected:
-		items._reject(peer_id, 3)   # gather() said why (_say) but sent no reject: the client needs it to offer the plant again at once
+	if not gave and by_hand and not items.gather_rejected:   # gather() sent no reject: send one, so the client offers the plant again at once
+		if items.gather_told:
+			items._reject(peer_id, 3)   # it said why (_say)
+		else:
+			items._reject_said(peer_id, 3, "Nothing to pick there.")   # a refusal gather() did not explain: still one answer, never silence
 
 	if gave and cues != null:
 		cues.cue(peer_id, CuesScript.CUE_PICK, id >> 16, plant_at + Vector3(0.0, minf(plant_h * 0.5, 1.5), 0.0))   # the others nearby hear it picked (protocol 156; a swath's many plants give one: the cue gap)

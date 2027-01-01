@@ -1402,20 +1402,20 @@ func branch_basis(cell: Vector2i, at: int) -> PackedFloat32Array:
 
 
 # This player's own pick the server refused (silent-actions row 6, harvest.gd): the branch is drawn again and its taken row forgotten.
-func show_branch(at_point: Vector3, cell: Vector2i, at: int, basis: PackedFloat32Array) -> void:
+func show_branch(at_point: Vector3, cell: Vector2i, at: int, saved: PackedFloat32Array) -> void:
 	var key: Vector2i = _cell_at(at_point)
 	_taken_branches[key] = (_taken_branches.get(key, []) as Array).filter(func(r): return (r[0] as Vector3).distance_to(at_point) > TAKEN_SAME_M)
 	var entry: Dictionary = _cells.get(cell, {})
 	var layer: int = GRASS_LAYERS + 1
 
-	if basis.size() != 9 or entry.is_empty() or not entry.get("bufs", {}).has(layer) or at * 16 + 16 > (entry["bufs"][layer] as PackedFloat32Array).size():
+	if saved.size() != 9 or entry.is_empty() or not entry.get("bufs", {}).has(layer) or at * 16 + 16 > (entry["bufs"][layer] as PackedFloat32Array).size():
 		return   # the cell was built again since: the build drew it (the taken row is gone)
 
 	var buffer: PackedFloat32Array = entry["bufs"][layer]
 	var n: int = 0
 
 	for k in [0, 1, 2, 4, 5, 6, 8, 9, 10]:
-		buffer[at * 16 + k] = basis[n]
+		buffer[at * 16 + k] = saved[n]
 		n += 1
 
 	entry["bufs"][layer] = buffer

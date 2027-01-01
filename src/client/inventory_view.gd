@@ -789,9 +789,10 @@ func current_interaction() -> Dictionary:
 
 	# Nothing aimed (silent-actions rows 4 and 5, coordinator 1 Jan 2027). The order of choice for E:
 	#   1. a blueprint under the crosshair; 2. the thing the reticle is on (best centred in the aim cone; the door and wall rules above);
-	#   3. with nothing aimed, an action with what is in hand (drink from the waterskin or jug); 4. else the first probe's thing, never a fire:
-	# lighting or putting out a fire, or taking a campfire up, needs the fire aimed (E at camp put the fire out by accident).
-	return first_held if not first_held.is_empty() else first
+	#   3. with nothing aimed, the first probe's thing (an item, the tide line, a nest, water with no point), except that an unaimed piece
+	#      (a wall, a door, a chopping block) gives way to an action with what is in hand (drink from the waterskin or jug, fill it, the tide line);
+	#   4. never a fire: lighting or putting out a fire, or taking a campfire up, needs the fire aimed (E at camp put the fire out by accident).
+	return first_held if not first_held.is_empty() and str(first.get("kind", "")) in ["structure", "block"] else first
 
 
 # Whether a point lies inside the aim cone round the reticle (interact.json aim_cos, about 25 degrees). Only the angle counts: each probe has already kept

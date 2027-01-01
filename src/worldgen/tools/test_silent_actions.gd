@@ -11,6 +11,8 @@ const ItemsScript := preload("res://src/stream/server_items.gd")
 const ViewScript := preload("res://src/client/inventory_view.gd")
 const Interact := preload("res://src/shared/interact_rules.gd")
 const GatherRules := preload("res://src/shared/gather_rules.gd")
+const HarvestScript := preload("res://src/client/harvest.gd")
+const Net := preload("res://src/stream/terrain_net.gd")
 
 var failures: int = 0
 var items
@@ -65,7 +67,8 @@ func _init() -> void:
 	var edge: float = Interact.reach_m() + items.HAND_SLACK_M
 	check(items.hand_reach_ok(feet, Vector3(edge - 0.1, 10.0, 0.0)), "a plant just inside the reach and its lag slack counts (%.1f m)" % (edge - 0.1))
 	check(not items.hand_reach_ok(feet, Vector3(edge + 0.1, 10.0, 0.0)), "a plant past the slack is far (%.1f m)" % (edge + 0.1))
-	check(items.hand_reach_ok(feet, Vector3(2.5, 8.0, 0.0)), "a plant 2.5 m away and 2 m down a slope counts (the old 3D rule refused it: %.2f m)" % feet.distance_to(Vector3(2.5, 8.0, 0.0)))
+	check(items.hand_reach_ok(feet, Vector3(3.4, 8.0, 0.0)), "a plant 3.4 m away and 2 m down a slope counts (the old 3D rule refused it: %.2f m)" % feet.distance_to(Vector3(3.4, 8.0, 0.0)))
+	check(items.hand_reach_ok(feet, Vector3(1.0, 8.0, 0.0)), "a plant 1 m away and 2 m below (off a boulder or bank) counts, as before")
 	check(not items.hand_reach_ok(feet, Vector3(1.0, 6.0, 0.0)), "a plant 4 m below the feet is not in reach")
 	check(not items.hand_reach_ok(feet, Vector3(1.0, 14.0, 0.0)), "a plant 4 m above the feet is not in reach")
 
@@ -111,7 +114,30 @@ func _init() -> void:
 	check(herb != "", "a herb that does not pick in winter is found")
 	check(not items.gather(1, herb, "plant", "0,0,80", 80, Vector3(-2.0, 10.0, 1.0)), "%s out of season gives nothing" % herb)
 	check(said.has("Out of season.") and rejects.size() >= 1, "out of season says so (%s)" % str(said))
+
+	# The same through terrain_server _pick_flora (E on one plant): one answer a press, never two rejects or a second text.
+	var host = load("res://scenes/terrain_server/terrain_server.gd").new()
+	var fake: FakeFlora = FakeFlora.new()
+	var herb_id: int = (int(items._flora_by_name[herb]["id"]) << 16) | 5
+	fake.placer._by_id[herb_id >> 16] = {"kind": 2, "name": herb}
+	fake.plant_id = herb_id
+	fake.plant_at = Vector3(51.0, 10.0, 50.0)
+	host.flora = fake
+	host.items = items
+	host.net = FakeNet.new()
+	items.report_position(1, Vector3(50.0, 10.0, 50.0))
+	clear_heard()
+	check(not host._pick_flora(1, Vector2i(0, 0), herb_id), "E on %s out of season gives nothing" % herb)
+	check(said == ["Out of season."] and rejects.size() == 1, "one press: one text, one reject (%s, %d)" % [str(said), rejects.size()])
+	items._last_gather.clear()
+	host._pick_flora(1, Vector2i(0, 0), herb_id)
+	check(said.size() == 1 and rejects.size() == 2, "a second press within 3 s: no new text and one more reject, not 'Nothing to pick there.' (%s, %d)" % [str(said), rejects.size()])
+	clear_heard()
+	check(not host._pick_flora(1, Vector2i(0, 0), herb_id + 1), "an id the server does not hold gives nothing")
+	check(said == ["Someone took it."] and rejects.size() == 1, "a plant gone from the server's lists: 'Someone took it.' (%s)" % str(said))
+	host.free()
 	items.season_now = func(): return "summer"
+	items.report_position(1, feet)
 
 	# A swath swing answers nothing per plant (swath_swing speaks for the swing).
 	clear_heard()
@@ -129,12 +155,15 @@ func _init() -> void:
 	items._pick_litter(1, inv, Vector3(3.0, 10.0, 0.0))
 	check(said == ["Something is in the way."] and rejects.size() == 1, "a branch behind the wall says so (%s)" % str(said))
 	clear_heard()
+	var taken: Array = []
+	items.send_taken = func(_p, kind, points, _days): taken.append([kind, points])
 	var sticks: int = inv.count_of(items.table.number_of("stick"))
 	items._pick_litter(1, inv, Vector3(-1.0, 10.0, -1.0))
 	check(inv.count_of(items.table.number_of("stick")) == sticks + 1 and rejects.is_empty(), "a branch in reach gives a stick")
 	items._last_gather.clear()
 	items._pick_litter(1, inv, Vector3(-1.0, 10.0, -1.0))
 	check(said == ["Someone took it."] and rejects.size() == 1, "the same branch again: 'Someone took it.' (%s)" % str(said))
+	check(taken.size() == 1 and int(taken[0][0]) == items.TAKEN_BRANCH, "and it is told taken again, so the branch the reject drew is hidden again (%s)" % str(taken))
 
 	# 5. E on a piece: 0.5 m slack over use_reach_m for lag; past it, "Too far away".
 	var lamp: int = add_struct("wall_torch", Vector3(-3.3, 10.0, 6.0))
@@ -171,5 +200,146 @@ func _init() -> void:
 	check(view.current_interaction().is_empty(), "only an unaimed fire near: E does nothing (it never puts a campfire out by accident)")
 	view.free()
 
+	# 7. Row 2: the prompt and E mean the same plant. Row 1 and 6: a refusal shows the plant's prompt, or the hidden branch, again.
+	var v2 = ViewScript.new()
+	v2._player_position = func(): return Vector3.ZERO
+	v2._prompt = Label.new()
+	var look: Array = [Vector3(0.0, 0.0, 1.0)]
+	v2.view_direction = func(): return look[0]
+	var h: TestHarvest = TestHarvest.new()
+	var client: FakeClient = FakeClient.new()
+	var hnet: HarvestNet = HarvestNet.new()
+	h._client = client
+	h._items = v2
+	h._net = hnet
+	var bare: Dictionary = {"d": 2.0, "pos": Vector3(0.0, 0.0, 2.0), "chunk": Vector2i(0, 0), "id": 101, "key": "0,0,101", "name": "Sorrel", "ok": false, "reason": "nothing left to pick this season", "berry": false, "left": -1, "tall": 0.0, "item": ""}
+	var ripe: Dictionary = {"d": 1.8, "pos": Vector3(1.5, 0.0, 1.0), "chunk": Vector2i(0, 0), "id": 102, "key": "0,0,102", "name": "Thatch grass", "ok": true, "reason": "", "berry": false, "left": -1, "tall": 0.0, "item": ""}
+	h.plants = [ripe, bare]
+	look[0] = (bare["pos"] + HarvestScript.AIM_UP - Vector3(0.0, 1.6, 0.0)).normalized()
+	check(h._hint() == "", "the reticle on a bare plant with a ripe one beside: no prompt (it offered the ripe one) (%s)" % h._hint())
+	h.tap()
+	check(hnet.cut_flora.calls.is_empty(), "and E picks nothing beside it (%s)" % str(hnet.cut_flora.calls))
+	look[0] = (ripe["pos"] + HarvestScript.AIM_UP - Vector3(0.0, 1.6, 0.0)).normalized()
+	check(h._hint() == "Press E to gather", "the reticle on the ripe plant: its prompt")
+	h.tap()
+	check(hnet.cut_flora.calls == [[Vector2i(0, 0), 102]] and client.sent == 1, "E picks that plant, after sending where the player stands (%s, %d)" % [str(hnet.cut_flora.calls), client.sent])
+	h.tap()
+	check(hnet.cut_flora.calls.size() == 1, "a second E within %d ms sends nothing (the server would refuse it)" % HarvestScript.PICK_GAP_MS)
+	check(h._picked_until.has("0,0,102"), "the picked plant waits for the server's answer (no prompt)")
+	h._on_reject(3)
+	check(not h._picked_until.has("0,0,102"), "a refusal offers it again at once")
+	h.plants = []
+	h.branch_row = {"pos": Vector3(0.0, 0.0, 1.5), "d": 1.5, "cell": Vector2i(0, 0), "at": 3}
+	look[0] = (Vector3(0.0, 0.0, 1.5) - Vector3(0.0, 1.6, 0.0)).normalized()
+	h._pick_ms = -100000
+	check(h._hint() == "Press E to gather", "the reticle on a fallen branch: its prompt")
+	h.tap()
+	check(hnet.inventory_action.calls.size() == 1 and int(hnet.inventory_action.calls[0][0]) == Net.ACT_LITTER and client.grass.took == 1, "E asks for the branch and hides it at once")
+	h._on_reject(3)
+	check(client.grass.shown.size() == 1 and (client.grass.shown[0][3] as PackedFloat32Array).size() == 9, "a refusal draws that branch again (%s)" % str(client.grass.shown))
+	h._pick_ms = -100000
+	h.tap()
+	h._waiting["msec"] = Time.get_ticks_msec() - HarvestScript.RESTORE_MS - 100
+	h._on_reject(3)
+	check(client.grass.shown.size() == 1, "a refusal long after the pick is not that pick's: the branch stays hidden")
+	v2.free()
+
 	print("%d failures" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+class TestHarvest:
+	extends "res://src/client/harvest.gd"
+	var plants: Array = []
+	var branch_row: Dictionary = {}
+
+	func _candidates(_radius: float, _view_only: bool = false) -> Array:
+		return plants.duplicate()
+
+	func _branch(_radius: float, _view_only: bool) -> Dictionary:
+		return branch_row
+
+
+class FakeBody:
+	var global_position: Vector3 = Vector3.ZERO
+
+
+class FakeClock:
+	var seconds: float = 1000.0
+
+
+class FakePickSound:
+	func pick(_row, _at) -> void:
+		pass
+
+
+class FakeSound:
+	var harvestfx: FakePickSound = FakePickSound.new()
+
+
+class FakeGrass:
+	var took: int = 0
+	var shown: Array = []
+
+	func branch_basis(_cell: Vector2i, _at: int) -> PackedFloat32Array:
+		return PackedFloat32Array([1, 0, 0, 0, 1, 0, 0, 0, 1])
+
+	func take_branch(_at: Vector3, _day: int = -1, _drawn: Array = []) -> void:
+		took += 1
+
+	func show_branch(at_point: Vector3, cell: Vector2i, at: int, saved: PackedFloat32Array) -> void:
+		shown.append([at_point, cell, at, saved])
+
+
+class FakeClient:
+	var body: FakeBody = FakeBody.new()
+	var game_clock: FakeClock = FakeClock.new()
+	var sound: FakeSound = FakeSound.new()
+	var grass: FakeGrass = FakeGrass.new()
+	var sent: int = 0
+
+	func send_position_now() -> void:
+		sent += 1
+
+
+class Calls:
+	var calls: Array = []
+
+	func rpc_id(_peer, a = null, b = null, _c = null, _d = null, _e = null) -> void:
+		calls.append([a, b])
+
+
+class HarvestNet:
+	var cut_flora: Calls = Calls.new()
+	var inventory_action: Calls = Calls.new()
+
+
+class FakePlacer:
+	var chunk_m: float = 256.0
+	var _by_id: Dictionary = {}
+
+	func normalize(chunk: Vector2i) -> Vector2i:
+		return chunk
+
+
+class FakeFlora:
+	var placer: FakePlacer = FakePlacer.new()
+	var plant_id: int = 0
+	var plant_at: Vector3 = Vector3.ZERO
+
+	func items_of(_chunk: Vector2i) -> Dictionary:
+		return {"ids": PackedInt32Array([plant_id]), "positions": PackedVector3Array([plant_at]), "heights": PackedFloat32Array([0.5])}
+
+	func cut(_chunk: Vector2i, _id: int) -> bool:
+		return false
+
+
+class FakeRpc:
+	func rpc(_a = null, _b = null, _c = null) -> void:
+		pass
+
+
+class FakeNet:
+	var flora_cut: FakeRpc = FakeRpc.new()
+	var flora_stripped: FakeRpc = FakeRpc.new()
+	var flora_fruit: FakeRpc = FakeRpc.new()

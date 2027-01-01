@@ -4037,8 +4037,8 @@ var gather_rejected: bool = false   # gather() sent the reject (the client's cue
 func hand_reach_ok(feet: Vector3, at: Vector3) -> bool:
 	var flat: float = Vector2(at.x - feet.x, at.z - feet.z).length()
 
-	if flat > Interact.reach_m() + HAND_SLACK_M or at.y < feet.y - maxf(HAND_DROP_M, flat) or at.y > feet.y + Interact.EYE_UP_M + 1.0:
-		return false
+	if feet.distance_to(at) > Interact.server_reach_m() and (flat > Interact.reach_m() + HAND_SLACK_M or at.y < feet.y - maxf(HAND_DROP_M, flat) or at.y > feet.y + Interact.EYE_UP_M + 1.0):
+		return false   # within the old 3D reach always; past it, on a slope (45 degrees down, a metre over the eyes) up to the flat reach and slack
 
 	return not wall_between(feet, at)
 
@@ -11096,6 +11096,10 @@ func _pick_litter(peer: int, inv, at: Vector3) -> void:
 
 	if _branch_gone(at):
 		_reject_said(peer, 3, "Someone took it.")
+
+		if send_taken.is_valid():   # the reject draws the branch again on this client (harvest.gd): this hides it again, as taken
+			send_taken.call(peer, TAKEN_BRANCH, PackedVector3Array([at]), PackedInt32Array([_game_day()]))
+
 		return   # this branch was taken today (protocol 160: the clients hide one there)
 
 	_last_gather[peer] = now_ms
@@ -24049,10 +24053,11 @@ func _remove_struct(id: int, it: Dictionary, def: Dictionary) -> void:
 			support_changed.call(it["pos"])
 
 
-# E at a chopping block: one log becomes firewood; the axe wears one use. The server checks the reach,
-# a log in the pack, a usable axe on the hotbar and the pace.
 const USE_SLACK_M := 0.5   # E on a piece: the client offers use_reach_m; this covers lag only (the same slack as chests and fires; silent-actions row 3)
 
+
+# E at a chopping block: one log becomes firewood; the axe wears one use. The server checks the reach,
+# a log in the pack, a usable axe on the hotbar and the pace.
 
 func _use_struct(peer: int, inv, id: int, choice: int = 0, held_slot: int = -1) -> void:   # held_slot: the pack slot in hand (the chopping block's axe)
 	var it: Dictionary = _items.get(id, {})
