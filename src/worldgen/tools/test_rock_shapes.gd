@@ -288,6 +288,8 @@ func _init() -> void:
 	view._show_boulder(4243, [4243, 0, int(extra["total"]), Vector3(40.0, 11.5, 40.0), view.BOULDER_STATE, extra])
 	var entry: Dictionary = view._boulders[4243]
 	var view_text: String = FileAccess.get_file_as_string("res://src/client/inventory_view.gd")
+	var rock_mat = entry.get("material")
+	check(rock_mat is ShaderMaterial and not (rock_mat as ShaderMaterial).shader.code.contains("#") and (rock_mat as ShaderMaterial).shader.code.contains("lump_stone"), "the rock shader holds the stone colour and no # (a shader takes only // comments)")
 	check(view_text.contains("lump_stone : instance_index(2)") and view_text.contains("crack : instance_index(0)") and view_text.contains("crack_scale : instance_index(1)"), "the stone colour and the crack overlay keep their own instance slots (one lump carries both materials)")
 	var touch = (entry["shape"] as CollisionShape3D).shape
 	check(touch is ConcavePolygonShape3D, "the client's collider for a shaped rock is its far version (concave: no air under ledges)")

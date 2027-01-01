@@ -5364,9 +5364,10 @@ func _show_boulder(id: int, row: Array) -> void:
 	if _boulder_rock == null:
 		# Granite with moss (Kathleen, white-sphere fix): the plain mid-grey material drew server boulders near white in full sun, big smooth pale eggs. The scenery
 		# boulder shader of grass_view.gd (stone mottle, moss on the tops and north side) is used instead, with its per-instance custom data turned into
-		# uniforms and its distance fade switched off (a boulder the server sends must not melt away at 18 m).
+		# uniforms and its distance fade switched off (a boulder the server sends must not melt away at 18 m). A shaped rock's stone colour is the
+		# instance uniform lump_stone in slot 2: slots 0 and 1 are the crack overlay's (CRACK_SHADER), and one lump carries both materials.
 		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(String(load("res://src/client/grass_view.gd").BOULDER_SHADER).replace("stone = INSTANCE_CUSTOM.rgb;", "stone = INSTANCE_CUSTOM.a > 0.5 ? INSTANCE_CUSTOM.rgb : (lump_stone.r >= 0.0 ? lump_stone : stone_color);").replace("mossy = INSTANCE_CUSTOM.a;", "mossy = mossiness;").replace("uniform vec3 moss_color", "uniform vec3 stone_color = vec3(0.30, 0.29, 0.27);
-instance uniform vec3 lump_stone : instance_index(2) = vec3(-1.0);   # slots 0 and 1 are the crack overlay's (CRACK_SHADER): one lump carries both materials
+instance uniform vec3 lump_stone : instance_index(2) = vec3(-1.0);
 uniform float mossiness = 0.65;
 uniform vec3 ore_tint = vec3(0.30, 0.29, 0.27);
 uniform float tint_share = 0.0;

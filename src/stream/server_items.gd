@@ -4241,7 +4241,13 @@ func _rock_stamp(row: Dictionary, key: int, spot: Vector3) -> Dictionary:
 
 # The rocks.json name of the bedrock at a rock's own spot ("" unknown). Read at the spot each time (a few lookups): a cache by column made the
 # look depend on which rock of the column was laid first (review 1 Jan 2027).
+var _bedrock_read: Callable   # the last cell's bound bedrock read (exact anywhere: a spot off its tile takes the general path)
+
+
 func _bedrock_at(spot: Vector3) -> String:
+	if _bedrock_read.is_valid():
+		return str(_bedrock_read.call(spot))   # no generator lock per rock (cell_reads.gd: a lock a read stalled a cell 409 ms)
+
 	return str(rock_near.call(spot)) if rock_near.is_valid() else ""
 
 
@@ -16107,6 +16113,7 @@ func _cell_reads(cell: Vector2i, cell_m: float) -> Dictionary:
 	if cell_reads.is_valid():
 		var mid: Vector2 = (Vector2(cell) + Vector2(0.5, 0.5)) * cell_m
 		reads.merge(cell_reads.call(mid.x, mid.y), true)
+		_bedrock_read = reads.get("rock_near", Callable())   # the rocks stamped while this cell lays out read their bedrock off its bound tile
 
 	return reads
 
