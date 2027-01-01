@@ -1192,23 +1192,32 @@ func _round_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
 
 # A way round what blocks a walker (Lane A d23e9ba4: Cedric stood 12 days behind a pond by the sawmill; side tries never went round it):
 # A* on round_cell_m cells over the box of the walker and the goal, round_pad_m more each side, at most round_cells cells.
-# A cell is closed when blocked holds at its middle or a quarter cell from it. The walk starts and ends at the nearest open cell.
+# A cell is closed when blocked holds at its middle or a quarter cell from it. The walk starts and ends at the nearest open cell. With the walk
+# world on, a box with no way round (the pad too small for a long pond) gets one more try at ROUND_PAD_FAR_M (after-deploy fix, 1 Jan 2027).
 # Empty: no way, too big a box (a cap on the blocked reads: 5 a cell, once for each stuck goal), or no blocked to read.
-const ROUND_CELLS_WALK := 800   # coarse cells at most with the walk world on: 4,000 water reads, not 20,000
+const ROUND_CELLS_WALK := 800   # coarse cells at most with the walk world on: 4,000 water reads a try (two tries at most), not 20,000
 const ROUND_PAD_WALK_M := 20.0
 const ROUND_CELL_MOST_M := 16.0  # far goals get cells up to this size (about 400 m off on both axes)
+
+
+const ROUND_PAD_FAR_M := 100.0   # the second try's pad when the first box holds no way round (a pond longer than the 20 m pad each side)
 
 
 func _round_path(from: Vector3, goal: Vector3) -> Array:
 	if not blocked.is_valid():
 		return []
 
-	var cell: float = float(cfg.get("round_cell_m", 4.0))
 	var pad: float = float(cfg.get("round_pad_m", 60.0))
 
-	if walk != null:
-		pad = minf(pad, ROUND_PAD_WALK_M)   # walk world on: a smaller box leaves cells for a longer way round
+	if walk == null:
+		return _round_try(from, goal, pad)
 
+	var way: Array = _round_try(from, goal, minf(pad, ROUND_PAD_WALK_M))   # walk world on: a smaller box leaves cells for a longer way round
+	return way if not way.is_empty() else _round_try(from, goal, ROUND_PAD_FAR_M)   # no way in it: one larger box, larger cells (at most ROUND_CELLS_WALK again)
+
+
+func _round_try(from: Vector3, goal: Vector3, pad: float) -> Array:
+	var cell: float = float(cfg.get("round_cell_m", 4.0))
 	var lo: Vector2 = Vector2(minf(from.x, goal.x) - pad, minf(from.z, goal.z) - pad)
 	var most: int = int(cfg.get("round_cells", 4000))
 

@@ -498,6 +498,14 @@ func _init() -> void:
 
 	var far_step: float = far_round[1].distance_to(far_round[0]) if far_round.size() > 1 else 0.0
 	check(far_dry and far_step > 12.0 and Vector2(far_round[-1].x - 600.0, far_round[-1].z - 400.0).length() < 16.0, "a far goal still gets a dry way round, on larger cells (step %.1f m)" % far_step)
+	npcs.blocked = func(x, z): return x > 310.0 and x < 318.0 and z > 40.0 and z < 135.0   # a long pond: past the 20 m pad on both sides
+	var long_round: Array = npcs._round_path(Vector3(300.0, G, 100.0), Vector3(330.0, G, 100.0))
+	var long_dry: bool = not long_round.is_empty()
+
+	for p in long_round:
+		long_dry = long_dry and not bool(npcs.blocked.call(p.x, p.z))
+
+	check(long_dry and Vector2(long_round[-1].x - 330.0, long_round[-1].z - 100.0).length() < 16.0, "a pond longer than the pad: the second, larger box finds the way round (%d points)" % long_round.size())
 	npcs.blocked = old_blocked
 
 	# A player stands in a 1.2 m gap on the NPC's way: the NPC never walks into the player, and goes through once the player leaves.

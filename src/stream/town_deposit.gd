@@ -8,8 +8,8 @@ extends RefCounted
 # up to the town's want (StoreMaster.wants less what already waits on the square) at deposit.price_share (0.6) of the good's value, the rest
 # at deposit.surplus_share (0.3). He flags each pile first and pays second (no good is paid twice), from his till (the funds over the
 # reserve days); what the till cannot pay for stays the player's. A good with no value (it sells free on a shelf) is left. Both prices are
-# under a shelf's price (TradePrices.lot_to_pay: at least the value), so nothing bought from a town shelf sells back at a profit. The store
-# hand will carry the flagged goods to the store (slice 5b, not built yet). Closed on his day off.
+# under a shelf's price (TradePrices.lot_to_pay: at least the value), so nothing bought from a town shelf sells back at a profit. Closed on
+# his day off. After a deal the town's workers carry the bought goods from the square to the store (slice 5b: carry_order, carry_step).
 # Static functions; `town` is ServerTown. ServerDialogue's effect {"deposit": true} calls deal().
 
 const StoreMaster := preload("res://src/stream/town_store_master.gd")
@@ -134,6 +134,7 @@ static func deal(town, npc_id: String, peer: int) -> String:
 
 	town._log(t, "%s took %s from the drop-off for %d copper" % [str(town.staff[npc_id].get("name", "the Store Master")), ", ".join(said), pay])
 	town._dirty = true
+	carry_order(town, t)
 	var line: String = "Done. I bought %s: %d copper for you." % [", ".join(said), pay]
 
 	if left:
@@ -149,3 +150,56 @@ static func _plan_copper(plan: Array) -> float:
 		out += float(step[3])
 
 	return out
+
+
+# Slice 5b (root-cause plan R6 step 8; coordinator 1 Jan 2027: the bought goods go from the square to the store piles, or the square fills
+# and the goods are no use to the town). One carry order a town, opened after a deal: a haul order (kind "haul", so the loggers' loose-goods
+# duty takes it before new felling, TownTitles.loose_job) that stands at the square. Each step carries deposit.carry_a_step units of one town
+# pile off the square: logs onto the yard's log piles, other goods onto the yard's goods piles, where the town's stock counts them
+# (ServerTown._yard_count, so StoreMaster.wants falls). Done when no town goods lie on the square. Thread pick: no new store hand trade yet;
+# the loggers already own the loose goods.
+static func carry_order(town, t: Dictionary) -> void:
+	var d: Dictionary = t.get("zones", {}).get("dropoff", {})
+	var id: String = "%s_dropoff_carry" % str(t["id"])   # not "_haul": the road-log haul code keys on that suffix
+	var jobs: Array = t.get("jobs", [])
+
+	if d.is_empty():
+		return
+
+	for job in jobs:
+		if str(job.get("id", "")) == id and str(job.get("state", "")) != "done":
+			return   # open already: it carries every town pile on the square
+
+	jobs = jobs.filter(func(j): return str(j.get("id", "")) != id)
+	var job: Dictionary = {"id": id, "kind": "haul", "dropoff": true, "name": "the drop-off goods to the store", "stops": [[snappedf(float(d["x"]), 0.1), snappedf(float(d["z"]), 0.1)]],
+		"i": 0, "prio": int(town.cfg.get("roads", {}).get("haul_prio", 404)), "after": []}
+	town._order_ready(job)
+	jobs.append(job)
+	t["jobs"] = jobs
+	town._dirty = true
+
+
+# One step of the carry order (ServerTown._haul_step hands a "dropoff" haul here). True when the square holds no town goods.
+static func carry_step(town, t: Dictionary, job: Dictionary) -> bool:
+	var tid: String = str(t["id"])
+	var rows: Array = _pad_rows(town, t, tid)
+
+	if rows.is_empty():
+		return town._finish(t, job, "the drop-off goods are in the store")
+
+	var row: Array = rows[0]
+	var number: int = int(town.items.town_item_number(str(row[1])))
+	var got: int = int(town.items.crew_pile_take(int(row[0]), tid, int(_dc(town).get("carry_a_step", 20)))[1])
+
+	if got <= 0 or number <= 0:
+		return false
+
+	job["carried"] = int(job.get("carried", 0)) + got   # the job changes each step: Tom's crew check sees progress (ServerTown step_s)
+
+	if town.items.table.group_members(town.items.table.number_of("log")).has(number) or str(row[1]) == "log":
+		town._yard_logs(t, number, got)
+	else:
+		town._yard_goods(t, str(number), got)
+
+	town._dirty = true
+	return false
