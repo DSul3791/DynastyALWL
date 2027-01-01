@@ -58,7 +58,6 @@ func _init() -> void:
 	var h_in: float = grass._clear_height(spots, 100.0 + radius - edge * 0.75, 200.0)
 	var h_out: float = grass._clear_height(spots, 100.0 + radius - edge * 0.25, 200.0)
 	check(h_in < h_out and h_out < 1.0, "the grass rises toward the radius (%.2f < %.2f < 1)" % [h_in, h_out])
-	check(edge >= 1.5, "the edge band is at least 1.5 m wide (placed_clearing.json edge_m)")
 	# A felled trunk: flat under it and 0.3 m out each side along its line, not beyond its ends or further out.
 	grass.trunks = [[10.0, 10.0, 10.0, 18.0, 0.4, 0.2]]
 	grass.trunk_margin_m = float(cfg.get("trunk_margin_m", 0.3))

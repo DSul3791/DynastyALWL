@@ -64,8 +64,8 @@ const NAME_HEIGHT_M := 2.05
 # WORST_TEN item 5 (1 Jan 2027): half the old size (0.008), as the NPC plates (npc_view.gd PLATE_PIXEL_M). A player's name fades out farther than an
 # NPC's (35 m against 20 m), so friends still find each other across a camp (thread's pick).
 const NAME_PIXEL_M := 0.004
-const NAME_FADE_M := 35.0
-const NAME_FADE_MARGIN_M := 5.0
+const NAME_FADE_M := 32.5   # Godot fades over end +- margin: gone by about 35 m
+const NAME_FADE_MARGIN_M := 2.5
 const NO_NAME := "Traveller"
 const STEP_M := [1.2, 2.45]              # terrain_client.gd STEP_M: metres per step walking, running (the clips' own steps, R-MOVE-RUN-STRIDE)
 const RUN_FROM_MPS: float = AvatarDriver.RUN_FROM   # drawn pace from which the run clip plays (5 m/s), so its footsteps take the run step: they follow the feet drawn

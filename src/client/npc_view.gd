@@ -882,10 +882,10 @@ func _make_body(id: String) -> Node3D:
 
 
 # Name plates (WORST_TEN item 5, 1 Jan 2027): 48 px at 0.008 m a pixel made a line about 0.38 m tall, taller than a head, printed over the next
-# name and over far trees. Half size now, and the plate fades out between PLATE_FADE_M - PLATE_FADE_MARGIN_M and PLATE_FADE_M.
+# name and over far trees. Half size now, and gone by about 20 m: Godot fades over PLATE_FADE_M +- PLATE_FADE_MARGIN_M (16 to 20 m).
 const PLATE_PIXEL_M := 0.004
-const PLATE_FADE_M := 20.0
-const PLATE_FADE_MARGIN_M := 4.0
+const PLATE_FADE_M := 18.0
+const PLATE_FADE_MARGIN_M := 2.0
 
 
 static func plate_look(label: Label3D) -> void:
