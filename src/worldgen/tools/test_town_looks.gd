@@ -22,7 +22,7 @@ func _init() -> void:
 	var inv_src: String = FileAccess.get_file_as_string("res://src/client/inventory_view.gd")
 	var lift_text: String = "Vector3(1.5, 1.35, 1.2)"
 	check(inv_src.contains("const FELLED_LIFT := " + lift_text) and body_src.contains("\"lift\", " + lift_text + ")"), "a carried log uses the same lift as a felled one")
-	check(inv_src.contains("lit.vertex_color_is_srgb = group == \"stick\""), "the stick models read their vertex colours as sRGB (brown, not pale)")
+	check(inv_src.contains("lit.vertex_color_is_srgb = true"), "the natural pickup models read their vertex colours as sRGB (sticks brown, not pale)")
 	var npc: Dictionary = (load("res://src/client/npc_view.gd") as GDScript).get_script_constant_map()
 	var label: Label3D = Label3D.new()
 	(load("res://src/client/npc_view.gd") as GDScript).plate_look(label)
