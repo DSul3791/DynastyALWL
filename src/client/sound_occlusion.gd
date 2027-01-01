@@ -113,11 +113,11 @@ func update(delta: float, body: CharacterBody3D, flying: bool) -> void:
 		var id: int = player.get_instance_id()
 		var want_hz: float = float(_targets.get(id, player.attenuation_filter_cutoff_hz))
 
-		if player.attenuation_filter_cutoff_hz != want_hz:
+		if not is_equal_approx(player.attenuation_filter_cutoff_hz, want_hz):   # the cutoff is held as a 32-bit float
 			var hz: float = lerpf(player.attenuation_filter_cutoff_hz, want_hz, ease_k)
 			player.attenuation_filter_cutoff_hz = want_hz if absf(hz - want_hz) < 1.0 else hz   # within 1 Hz: at the target, and left there
 
-		if _air_targets.has(id) and float(player.get_meta("air_db", 0.0)) != float(_air_targets[id]):
+		if _air_targets.has(id) and (float(player.get_meta("air_db", 0.0)) != float(_air_targets[id]) or not is_equal_approx(player.unit_size, float(player.get_meta("air_set", -1.0)))):   # a reused voice's new size (water_sounds.gd) takes the level again
 			_set_air_db(player, move_toward(float(player.get_meta("air_db", 0.0)), float(_air_targets[id]), AIR_EASE_DB_PER_SEC * ease_k / EASE_PER_SEC))
 
 

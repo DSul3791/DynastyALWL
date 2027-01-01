@@ -24,18 +24,21 @@ func _init() -> void:
 	var gone := AudioStreamPlayer3D.new()
 	eased.attenuation_filter_cutoff_hz = 9000.0
 	other.attenuation_filter_cutoff_hz = 5000.0
-	occ._targets[eased.get_instance_id()] = 700.0
+	occ._targets[eased.get_instance_id()] = 701.37   # not a 32-bit float: the cutoff reads back a little off
 	occ._targets[gone.get_instance_id()] = 700.0
 	occ._air_targets[eased.get_instance_id()] = -4.0
-	occ._eased = [eased, gone]
+	occ._eased = [gone, eased]   # the freed voice first: without the check the loop stops with a script error
 	gone.free()
 
 	for _k in 200:   # 10 s at 20 Hz
 		occ.update(0.05, null, false)
 
-	check(eased.attenuation_filter_cutoff_hz == 700.0, "the voice eases to its cutoff and is left exactly there (%.3f)" % eased.attenuation_filter_cutoff_hz)
+	check(is_equal_approx(eased.attenuation_filter_cutoff_hz, 701.37), "the voice eases to its cutoff and is left there (%.3f)" % eased.attenuation_filter_cutoff_hz)
 	check(is_equal_approx(float(eased.get_meta("air_db", 0.0)), -4.0), "its open-air level reaches the target (%.3f)" % float(eased.get_meta("air_db", 0.0)))
 	check(other.attenuation_filter_cutoff_hz == 5000.0 and not other.has_meta("air_db"), "a voice the scan gave no target is not touched")
+	eased.unit_size = 9.0   # a pooled voice reused with its own new size (water_sounds.gd), same air target
+	occ.update(0.05, null, false)
+	check(is_equal_approx(eased.unit_size, 9.0 * db_to_linear(-4.0)), "a reused voice's new size takes the open-air level again (%.3f)" % eased.unit_size)
 	occ._targets[eased.get_instance_id()] = 3000.0
 	occ.update(0.05, null, false)
 	var first: float = eased.attenuation_filter_cutoff_hz
