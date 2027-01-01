@@ -2942,6 +2942,12 @@ static func keeps_off(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: 
 		if ((bool(def.get("floor_grid", false)) and str(other.get("piece_kind", "")) == "wall") or (bool(other.get("floor_grid", false)) and str(def.get("piece_kind", "")) == "wall")) and _parallel(yaw_deg + 90.0, other_yaw):
 			return ""   # a flight run along a wall, flush against it (Dave 18 Dec 2026, R-BUILD-STAIR-TOP: "walls should not block stairs"); one across a wall still meets it (a flight's run is its local z, a wall's its local x)
 
+		if bool(def.get("floor_grid", false)) and str(other.get("piece_kind", "")) == PILLAR_KIND:
+			return "overlap" if _boxes_meet(_box(def, spot, yaw_deg), _point_box(other, row["pos"])) else ""   # any flight (stairs, steps; first for the Stairs 2x2 up to a landing on Pillar 2 m, Dave 31 Dec 2026): a pillar at its corner or side, up to half the pillar into it, is no clash; one whose middle stands in the flight is
+
+		if bool(other.get("floor_grid", false)) and str(def.get("piece_kind", "")) == PILLAR_KIND:
+			return "overlap" if _boxes_meet(_box(other, row["pos"], other_yaw), _point_box(def, spot)) else ""
+
 		return "overlap" if _boxes_meet(_box(def, spot, yaw_deg), _box(other, row["pos"], other_yaw)) else ""
 
 	var gap: float = float(cfg.get("gap_m", 2.5))
@@ -3005,6 +3011,13 @@ static func _box(def: Dictionary, pos: Vector3, yaw_deg: float) -> Array:
 		tall = float(def.get("height_m", WALL_HEIGHT_M))
 
 	return [Vector2(pos.x, pos.z), Vector2(float(def.get("footprint_x", 1.0)), float(def.get("footprint_z", 1.0))) * 0.5, deg_to_rad(yaw_deg), pos.y, pos.y + tall]
+
+
+# A pillar's _box shrunk to its middle line (no width): a flight meets it only where that middle stands inside the flight.
+static func _point_box(def: Dictionary, pos: Vector3) -> Array:
+	var box: Array = _box(def, pos, 0.0)
+	box[1] = Vector2.ZERO
+	return box
 
 
 # Whether two _box rooms overlap by more than OVERLAP_SLACK_M: up and down, then across the ground on the four sides of the two turned rectangles.

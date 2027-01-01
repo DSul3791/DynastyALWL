@@ -30,6 +30,8 @@ const BagRules := preload("res://src/shared/bag_rules.gd")
 const Carts := preload("res://src/stream/server_carts.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const Weather := preload("res://src/shared/weather.gd")
+const DryingHand := preload("res://src/worldgen/tools/drying_hand.gd")   # put food on a Drying rack, wait, take it off
+const DryingRack := preload("res://src/shared/drying_rack.gd")
 const CraftHand := preload("res://src/worldgen/tools/craft_hand.gd")   # the hand slot a craft holds its tool in (protocol 126)
 const DIR := "user://test_mission001_walkthrough"
 const KEYS := {1: "walkthrough01", 2: "walkthrough02"}
@@ -783,8 +785,9 @@ func step3_construction_and_equipment() -> void:
 
 	# Leather: the hide scraped and dried at a Drying rack, tanned at a Tanning rack (tannin bark: felled oaks cut up with the axe, bark_from_oaks; water: a bucket filled with the real fill action, fill_water).
 	give_cost("drying_rack", ["stick"])
-	build("drying_rack", WORKSHOP + Vector3(-3.0, 0.0, 0.5), "3c")
-	craft("processed_hide", 2)
+	var hide_rack: int = build("drying_rack", WORKSHOP + Vector3(-3.0, 0.0, 0.5), "3c")
+	DryingHand.dry(items, 1, hide_rack, "hide", 2)   # drying rack plan (31 Dec 2026): the hides go on the rack's store with the Scraper in the pack, and dry by themselves
+	go(WORKSHOP)
 	give_cost("tanning_rack", ["log"])   # logs felled and worked (test_first_hour)
 	build("tanning_rack", WORKSHOP + Vector3(0.0, 0.0, -3.5), "3c")
 	bark_from_oaks(need_of("leather", "tannin_bark") * 2)
@@ -1111,11 +1114,10 @@ func step4_cooking_and_preservation() -> void:
 	check(have("smoked_meat") == gives_of("smoked_meat"), "4h. the Smoker smokes the deer's meat into Smoked meat")
 	go(KITCHEN)
 	give_cost("drying_rack", ["stick"])
-	build("drying_rack", KITCHEN + Vector3(3.0, 0.0, 3.5), "4i")
-	give_needs("dried_mushrooms_porcini", ["porcini"])
-	go(KITCHEN + Vector3(1.5, 0.0, 2.0))
-	craft("dried_mushrooms_porcini", 1)
-	check(have("dried_mushrooms") == gives_of("dried_mushrooms_porcini"), "4i. the Drying rack dries porcini into Dried mushrooms")
+	var food_rack: int = build("drying_rack", KITCHEN + Vector3(3.0, 0.0, 3.5), "4i")
+	items.give(1, n("porcini"), DryingRack.need_of("porcini"))
+	check(DryingHand.dry(items, 1, food_rack, "porcini", DryingRack.need_of("porcini")) == DryingRack.give_of("porcini") and have("dried_mushrooms") == DryingRack.give_of("porcini"), "4i. porcini put on the Drying rack dry into Dried mushrooms by themselves")
+	go(KITCHEN)
 
 	# A Roast platter: roast meat at the campfire, a roast joint on a built Grill (no spit: Dave 17 Nov 2026, "we use cooking stations"), roast roots and onion roast at the hearth (onions a crop as in test_farming; rosemary,
 	# wild garlic, burdock and wild carrot given: no route test proves foraging them, T19_RESULTS gaps), assembled at the table.

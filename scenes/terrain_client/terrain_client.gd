@@ -5784,9 +5784,9 @@ func _inspect_target() -> String:
 	var species: int = -1
 
 	# A boulder (TEST-013, Dave 12 Nov 2026): it is drawn apart from the world items, so the look fell through to the ground under it and read
-	# "Forest humus". It is rock to break with a pick.
+	# "Forest humus". It is rock to break with a pick; an ore rock names its ore and how rich it is (Dave 31 Dec 2026).
 	if collider != null and collider.has_meta("boulder"):
-		return "Rock"
+		return items.boulder_label(int(collider.get_meta("boulder"))) if items != null else "Rock"
 
 	# A tree trunk: its shape number says which species it is.
 	if collider != null and collider.has_meta("species_ids"):

@@ -250,8 +250,8 @@ func _init() -> void:
 		return rec.keys().filter(func(k): return typeof(rec[k]) == TYPE_DICTIONARY and (rec[k].get("needs", []) as Array).any(func(n): return str(n[0]) == item))
 	var made_by: Callable = func(item: String) -> Array:
 		return rec.keys().filter(func(k): return typeof(rec[k]) == TYPE_DICTIONARY and typeof(rec[k].get("gives", null)) == TYPE_ARRAY and str(rec[k]["gives"][0]) == item)
-	var scraped: Array = made_by.call("processed_hide")
-	check(not scraped.is_empty() and str(rec[scraped[0]].get("station", "")) == "drying_rack" and str(rec[scraped[0]]["needs"][0][0]) == "hide", "a hide is scraped on the drying rack")
+	var dry_hide: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/drying.json")) as Dictionary)["rows"].get("hide", {})
+	check(str(dry_hide.get("into", "")) == "processed_hide" and str(dry_hide.get("keeps", "")) == "hide_scraper", "a hide is scraped onto the drying rack (with a Scraper) and dries (drying.json)")
 	var leather: Array = made_by.call("leather")
 	check(not leather.is_empty() and str(rec[leather[0]].get("station", "")) == "tanning_rack" and (rec[leather[0]]["needs"] as Array).any(func(n): return str(n[0]) == "processed_hide"), "and tanned to leather on the tanning rack")
 	var gathered: String = FileAccess.get_file_as_string("res://data/items/gathered.json")

@@ -40,6 +40,7 @@ func check(ok: bool, what: String) -> void:
 
 
 func _init() -> void:
+	preload("res://src/stream/town_food.gd")._vitals = preload("res://src/worldgen/tools/town_food_pin.gd").vitals()   # food plan N2: town logic runs on pinned food kcal (town_food_pin.gd)
 	DirAccess.make_dir_recursive_absolute(DIR)
 
 	for f in ["town.json", "town.json.prev", "town.json.tmp"]:
@@ -56,6 +57,7 @@ func _init() -> void:
 	items.season_now = func(): return season[0]
 	items.rain_now = func(): return rain[0]
 	items.setup(ItemTableScript.load_default(), DIR)
+	items._vitals_cfg = preload("res://src/worldgen/tools/town_food_pin.gd").vitals()   # the town reads food kcal from the item server first (TownFood.kcal_of): pin it too
 
 	var town = TownScript.new()
 	town.game_seconds = func(): return clock[0]

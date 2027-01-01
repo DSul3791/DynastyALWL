@@ -34,7 +34,7 @@ static func apply(environment: Environment, sun: DirectionalLight3D, viewport: V
 
 	environment.adjustment_enabled = true
 	environment.adjustment_saturation = 1.12
-	environment.adjustment_contrast = 1.05
+	environment.adjustment_contrast = 1.08     # a little more light-dark contrast (WORLD_LOOKS_PLAN.md S5); W1 pictures may move it
 
 	environment.ssao_enabled = quality >= SSAO_FROM
 	environment.ssao_radius = 1.4
