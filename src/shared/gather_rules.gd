@@ -63,12 +63,13 @@ static func harvest_count(row: Dictionary, scale: float) -> int:
 
 # Flower drifts (W6; coordinator 1 Jan 2027: no free store): a drift plant (flora_placer drift numbers, below DRIFT_END, of a species with a
 # "drift" block) gives its drift count, 1 by default, and no seeds; a lone or patch plant keeps the full count. Player and town gatherer alike.
-static func drift_plant(flora_entry: Dictionary, plant_number: int) -> bool:
-	return flora_entry.has("drift") and plant_number >= 0 and plant_number < DRIFT_END
+# plant_id: the flora item id as the flora key carries it (species << 16 | plant number); only the plant number is read.
+static func drift_plant(flora_entry: Dictionary, plant_id: int) -> bool:
+	return flora_entry.has("drift") and plant_id >= 0 and (plant_id & 0xFFFF) < DRIFT_END
 
 
-static func drift_count(flora_entry: Dictionary, plant_number: int, count: int) -> int:
-	return mini(count, maxi(1, int((flora_entry["drift"] as Dictionary).get("count", 1)))) if drift_plant(flora_entry, plant_number) else count
+static func drift_count(flora_entry: Dictionary, plant_id: int, count: int) -> int:
+	return mini(count, maxi(1, int((flora_entry["drift"] as Dictionary).get("count", 1)))) if drift_plant(flora_entry, plant_id) else count
 
 
 # Can this plant be picked now? {"ok": bool, "reason": String}. `flora_row` is the flora table row,

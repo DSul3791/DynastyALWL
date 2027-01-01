@@ -15,6 +15,8 @@ const TileHeightScript := preload("res://src/worldgen/tile/tile_height.gd")
 const TableSetScript := preload("res://src/worldgen/tables/table_set.gd")
 const PlacerScript := preload("res://src/worldgen/runtime/flora_placer.gd")
 const GatherRules := preload("res://src/shared/gather_rules.gd")
+const ItemTableScript := preload("res://src/shared/item_table.gd")
+const ItemsScript := preload("res://src/stream/server_items.gd")
 
 var failures: int = 0
 
@@ -146,8 +148,53 @@ func _init() -> void:
 		if str(entry.get("name", "")) == "yarrow":
 			yarrow = entry
 
-	check(GatherRules.drift_plant(yarrow, 5) and not GatherRules.drift_plant(yarrow, PlacerScript.STAND_BASE + 3), "a yarrow drift number is a drift plant; a yarrow patch number is not")
-	check(GatherRules.drift_count(yarrow, 5, 3) == 1 and GatherRules.drift_count(yarrow, PlacerScript.STAND_BASE + 3, 3) == 3, "a drift plant gives 1; a patch plant keeps its count (3)")
+	# The server reads the flora key's item id (species << 16 | number: src/client/harvest.gd), so the checks use whole ids.
+	var yid: int = int(yarrow.get("id", 57)) << 16
+	check(GatherRules.drift_plant(yarrow, yid | 5) and GatherRules.drift_plant(yarrow, yid | 20000) and not GatherRules.drift_plant(yarrow, yid | (PlacerScript.STAND_BASE + 3)), "a yarrow drift id is a drift plant (numbers 5 and 20000); a yarrow patch id is not")
+	check(GatherRules.drift_count(yarrow, yid | 5, 12) == 1 and GatherRules.drift_count(yarrow, yid | (PlacerScript.STAND_BASE + 3), 12) == 12, "a drift plant gives 1; a patch plant keeps its count (12)")
 	check(not GatherRules.drift_plant({"name": "bramble"}, 5), "a species with no drift block has no drift plants")
+	_check_town_gatherer(tables)
 	print("test_flower_drifts: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+# The town gatherer on the real server (as test_forage_finder): a wild thyme drift plant beside it and a patch plant farther off. It walks on to
+# the patch plant (a drift flower gives 1 a pick); the patch pick keeps its full count. A drift plant it is sent to still gives 1 and no seeds.
+func _check_town_gatherer(tables) -> void:
+	var thyme_id: int = -1
+
+	for entry in tables.get_entries("flora"):
+		if str(entry.get("name", "")) == "wild_thyme":
+			thyme_id = int(entry["id"])
+
+	var dir: String = "user://test_flower_drifts"
+	DirAccess.make_dir_recursive_absolute(dir)
+
+	for file in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir + "/" + file)
+
+	var items = ItemsScript.new()
+	items.send_full = func(_p, _b): pass
+	items.send_slots = func(_p, _b): pass
+	items.send_world_items = func(_p, _a, _r): pass
+	items.send_carry = func(_p, _id): pass
+	items.send_notice = func(_p, _text): pass
+	items.ground_height = func(_x, _z): return 10.0
+	items.game_seconds = func(): return 5000.0
+	items.setup(ItemTableScript.load_default(), dir)
+	items.season_now = func(): return "summer"
+	var c := Vector2i(0, 0)
+	var drift_id: int = (thyme_id << 16) | 300
+	var patch_id: int = (thyme_id << 16) | (PlacerScript.STAND_BASE + 7)
+	var plants: Array = [[c, drift_id, Vector3(3.0, 10.0, 0.0), "wild_thyme"], [c, patch_id, Vector3(20.0, 10.0, 0.0), "wild_thyme"]]
+	items.plants_near = func(names: Array, point: Vector3, r: float) -> Array:
+		return plants.filter(func(p): return names.has(p[3]) and Vector2(p[2].x - point.x, p[2].z - point.z).length() <= r)
+	items.strip_plant = func(_chunk: Vector2i, _id: int) -> void: pass
+	var foods: Array = ["thyme"]
+	var found: Dictionary = items.crew_forage_find(Vector3.ZERO, 50.0, foods)
+	check(int((found.get("plant", [c, -1]) as Array)[1]) == patch_id, "the town gatherer passes the near drift plant and picks the patch plant (%s)" % str(found.get("key", "none")))
+	var got: Array = items.crew_forage_take(found, foods) if not found.is_empty() else []
+	check(got.size() == 2 and str(got[0]) == "thyme" and int(got[1]) > 1, "the patch plant gives its full count (%s)" % str(got))
+	var sent: Dictionary = {"pos": plants[0][2], "plant": [c, drift_id], "name": "wild_thyme", "d": 3.0, "key": "%d,%d,%d" % [c.x, c.y, drift_id], "h": -1.0}
+	var one: Array = items.crew_forage_take(sent, foods)
+	check(one.size() == 2 and int(one[1]) == 1, "a drift plant picked by the town gives 1 (%s)" % str(one))

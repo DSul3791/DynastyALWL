@@ -8705,7 +8705,8 @@ func crew_forage_find(at: Vector3, r: float, foods: Array, skip: Array = []) -> 
 		var key: String = "%d,%d,%d" % [plant[0].x, plant[0].y, int(plant[1])]
 		var d: float = Vector2(plant[2].x - at.x, plant[2].z - at.z).length()
 
-		if d < best_d and not skip.has(key) and not _forage_row(str(plant[3]), key, foods, _plant_h(plant)).is_empty():
+		if d < best_d and not skip.has(key) and not GatherRules.drift_plant(_flora_by_name.get(str(plant[3]), {}), int(plant[1])) \
+				and not _forage_row(str(plant[3]), key, foods, _plant_h(plant)).is_empty():   # a drift flower gives 1 a pick: the gatherer walks on to a full plant (W6)
 			best = plant
 			best_d = d
 
