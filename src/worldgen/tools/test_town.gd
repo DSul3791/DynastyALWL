@@ -1054,8 +1054,8 @@ func _test_inn() -> void:
 	check(town.inn_shift_now(t, "inn_a", 110.0 * DAY + 22.0 * 3600.0), "one keeper alone keeps the inn open at night too")
 	t["staff"] = ["inn_a", "inn_x1", "inn_x2", "inn_x3", "inn_w"]   # the beds go in turn to the staff with no home: the fifth gets an upstairs bed
 	var w: Dictionary = town.staff["inn_w"]
-	var low: Vector3 = town._inn_spot(t, [14.5, -8.0])
-	var high: Vector3 = town._inn_spot(t, [14.5, -4.0])
+	var low: Vector3 = town._inn_spot(t, [14.5, -4.0])   # the stair piece's foot (local +z; town.json inn_staff.stairs)
+	var high: Vector3 = town._inn_spot(t, [14.5, -8.0])
 	var bed: Array = town._inn_bed(t, w)
 	var to_stairs: Dictionary = town._night(t, w, {"pos": Vector3(60.0, 10.0, 260.0)})
 	var up_run: Dictionary = town._night(t, w, {"pos": low})
@@ -1408,7 +1408,7 @@ func _test_houses() -> void:
 	var ann_bed: Array = town._home_bed(t, ann, "house_1")
 	var far: Dictionary = town._night(t, town.staff[tom], {"pos": Vector3(60.0, 10.0, 260.0)})
 	check(town._home_of(t, tom) == "house_1" and town._beds_free(t) == beds_before + 2 and int(tom_bed[1]) == 1 and (tom_bed[0] as Vector3).is_equal_approx(Vector3(99.2, 14.42, 201.3))
-		and (ann_bed[0] as Vector3).is_equal_approx(Vector3(100.6, 14.42, 201.3)) and far.has("goal") and (far["goal"] as Vector3).distance_to(town._spot_in(t, "house_1", [4.0, -5.5])) < 0.01,
+		and (ann_bed[0] as Vector3).is_equal_approx(Vector3(100.6, 14.42, 201.3)) and far.has("goal") and (far["goal"] as Vector3).distance_to(town._spot_in(t, "house_1", [0.0, -5.5])) < 0.01,
 		"the house stands: they sleep in its two beds upstairs; at night he walks to its stairs; two inn beds come free (%s / %s)" % [str(tom_bed), str(far)])
 	var funds: int = int(t["funds_copper"])
 	var purse: int = int(ann.get("purse", 0))
