@@ -75,6 +75,27 @@ static func _site_need(town, t: Dictionary) -> String:
 	return ""
 
 
+# The next building on Dave's ladder (town.json town_list, by prio) that is not built and has no build order yet: its name ("" for none).
+# Part 4 P4-3 (TOWN_HALL_TO_DAY21_PART4_TOWN_WORK.md): with nothing built or waited for, Tom names what comes next.
+static func next_building(town, t: Dictionary) -> String:
+	var rows: Array = (town.cfg.get("town_list", {}).get("rows", []) as Array).duplicate()
+	rows.sort_custom(func(a, b): return int(a[1]) < int(b[1]))
+	var laid: Dictionary = {}
+
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) in ["build", "lot"] and str(job.get("state", "")) != "done":
+			laid[preload("res://src/stream/build_order.gd").works_of(t, job)] = true   # a lot order has no works key, only its id (town_lots.gd)
+
+	for row in rows:
+		var w: String = str(row[0])
+		var name: String = str(town.cfg.get("works", {}).get(w, {}).get("name", ""))
+
+		if name != "" and not (t.get("works", []) as Array).has(w) and not laid.has(w):
+			return name
+
+	return ""
+
+
 # The sentences for today, in the order tried: the first one that is not yesterday's is said.
 static func sentences(town, t: Dictionary) -> Array:
 	var f: Array = facts(town, t)
@@ -94,6 +115,11 @@ static func sentences(town, t: Dictionary) -> Array:
 		out.append("The town waits for %s. Anyone who brings %s to the Store Master is paid for it." % [g, g])
 		out.append("We are short of %s. Bring %s to the drop-off square and the town pays." % [g, g])
 	else:
+		var next: String = next_building(town, t)
+
+		if next != "":
+			out.append("A steady day. Next the town builds %s." % next)   # part 4 P4-3: the next building named before it starts
+
 		out.append("A steady day. The crews go on tomorrow where they stopped.")
 		out.append("Nothing new stands today. Tomorrow the crews go on.")
 

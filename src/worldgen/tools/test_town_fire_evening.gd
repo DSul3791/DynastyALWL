@@ -123,5 +123,16 @@ func _init() -> void:
 	var b: String = FE.news(town, t, tom, Vector3.ZERO)
 	check(a != "" and b != "" and a != b, "quiet days: two different sentences (%s / %s)" % [a, b])
 
+	# Part 4 P4-3: on a quiet day Tom names the next building on the ladder that is neither built nor laid.
+	town.cfg["town_list"] = {"rows": [["inn", 435, "", ""], ["town_hall", 430, "", ""], ["warehouse", 445, "", ""]]}
+	town.cfg["works"] = {"town_hall": {"name": "the town hall"}, "inn": {"name": "the inn"}, "warehouse": {"name": "the warehouse"}}
+	t["works"] = ["town_hall"]
+	t["jobs"] = [{"id": "tf_inn_lot0", "kind": "lot", "state": "open"}]   # a real lot order: no works key (town_lots.gd)
+	check(FE.next_building(town, t) == "the warehouse", "the hall built, the inn's lot laid: the next is the warehouse (%s)" % FE.next_building(town, t))
+	t["jobs"] = []
+	town.now = 9.0 * DAY_S + 18.5 * 3600.0
+	var c: String = FE.news(town, t, tom, Vector3.ZERO)
+	check(c.contains("Next the town builds the inn"), "a quiet day: Tom names the next building, the inn (%s)" % c)
+
 	print("town fire evening: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
