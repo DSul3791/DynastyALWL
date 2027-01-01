@@ -219,7 +219,9 @@ func _init() -> void:
 	var far_id: int = -1
 
 	for id in structs:
-		if b._items.has(id) and (b._items[id]["pos"] as Vector3).distance_to(Vector3(1005.0, 10.0, 1005.0)) < 5.0:
+		var at: Vector3 = b._items[id]["pos"] if b._items.has(id) else Vector3.ZERO
+
+		if at.x >= 1000.0 and at.x < 1020.0 and at.z >= 1000.0 and at.z < 1020.0:
 			far_id = id
 			break
 
