@@ -8,6 +8,7 @@ extends SceneTree
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
+const ViewScript := preload("res://src/client/inventory_view.gd")
 
 var failures: int = 0
 var items
@@ -173,6 +174,15 @@ func _init() -> void:
 	items._next_id += 1
 	check(not items.others_in("placenotice01", theirs + Vector3(100.0, 0.0, 0.0), 8.0), "a town's own thing does not stop a claim")
 	check(items.others_in("placenotice01", theirs + Vector3(4.0, 0.0, 0.0), 8.0) and not items.others_in("placenotice01", theirs + Vector3(40.0, 0.0, 0.0), 8.0), "others_in finds another player's foundation within 8 m, not 40 m away")
+	# QA #243: the refusal names what is in the way: a fire, the piece, or the blueprint of the piece; a saved plan's next "Blueprint down" does not hide it.
+	var piece_name: String = items.table.name_of(items.table.number_of(str(items._structures["foundation_section"].get("item", "foundation_section"))))
+	check(items._in_the_way({"fire": {}, "pos": Vector3.ZERO}) == "a fire", "a fire is named \"a fire\"")
+	check(items._in_the_way({"struct": {"kind": "foundation_section"}}) == piece_name, "a piece is named by its item name (%s)" % piece_name)
+	check(items._in_the_way({"struct": {"kind": "foundation_section", "site": {}}}) == "the blueprint of " + piece_name, "a site is \"the blueprint of\" its piece")
+	check(items._in_the_way({"struct": {"kind": "no_such_piece"}}) == "no such piece", "an unknown kind falls back to its key with spaces")
+	check(not ViewScript.stays_over("Something is in the way: %s." % piece_name, "Blueprint down. Hit it with a hammer to add the materials.", true), "a plan's next piece does not hide the refusal while it shows")
+	check(ViewScript.stays_over("Something is in the way: %s." % piece_name, "Blueprint down. Hit it with a hammer to add the materials.", false), "after its time the next line shows")
+	check(ViewScript.stays_over("Something is in the way: a fire.", "Something is in the way: %s." % piece_name, true), "a second refusal replaces the first")
 	print("placement notices: %d failures" % failures)
 	items._finish_writer()
 	quit(1 if failures > 0 else 0)
