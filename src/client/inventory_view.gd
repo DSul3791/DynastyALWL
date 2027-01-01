@@ -1079,7 +1079,7 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 			if Vector2(spot.x - feet.x, spot.z - feet.z).length() <= PUSH_NEAR_M + 2.0:
 				_logs_near.append(id)
 
-		_logs_near.sort()   # id order, as the walk of every row gave: the pushes add up in the same order
+		_logs_near.sort()   # id order, so the pushes do not depend on the cell order
 
 	var out: Vector3 = Vector3.ZERO
 	var level: Vector3 = Vector3(move.x, 0.0, move.z)
@@ -5224,7 +5224,7 @@ func mine_left_at(feet: Vector3) -> int:
 	var left: Array = []
 
 	var near: Array = _rows_near(feet, 8.0).keys()   # the near rows, not every row four times a second (CLIENT_LOOPS_1JAN.md item 4)
-	near.sort()   # id order, as the walk of every row gave: stand_pick takes the first guide that holds the feet
+	near.sort()   # id order, so stand_pick (the first guide that holds the feet) does not depend on the cell order
 
 	for id in near:
 		var w: Dictionary = _world[id]

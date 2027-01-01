@@ -5,7 +5,7 @@ extends SceneTree
 #   - mine_left_at (the status strip's shovel, 4 times a second) walked every row: now the near rows;
 #   - site_on_ray (the hammer's and a kit's ghost, 10 times a second) read a 46 m reach, past the near rows' cap, so every row: now the
 #     site rows, walked again only after the rows change (world_serial).
-# A town of 6,000 rows with logs, a log pile, mine shaft guides and blueprint sites: at 12 spots each answer is the same from the near rows
+# A town of 6,000 rows with logs, a Felled trunk, mine shaft guides and blueprint sites: at 12 spots each answer is the same from the near rows
 # as from every row (close_off), a site made or forgotten is seen at once, and the three cost at most half of walking every row.
 #   godot --headless --path . --script res://src/worldgen/tools/test_client_walks_cost.gd      Prints "Test done: N pass, N fail".
 
@@ -58,7 +58,7 @@ func _initialize() -> void:
 
 		next_id += 1
 
-	for n in 20:   # blueprint sites
+	for _k in 20:   # blueprint sites
 		_add(view, next_id, wall, 0, Vector3(rng.randf_range(-SIDE_M, SIDE_M) * 0.4, 0.0, rng.randf_range(-SIDE_M, SIDE_M) * 0.4), {"yaw": 0.0, "site": []})
 		next_id += 1
 
