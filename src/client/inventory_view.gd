@@ -2735,7 +2735,7 @@ func _felled_bark(species: String, radius: float, span: float) -> Material:
 	return mat
 
 
-# A stump (state 4): a short bark drum with the logs' plain cut face on top and root swell round its foot. A felled tree's logs are ordinary loose
+# A stump (state 4): a short trunk flaring into buttress roots, with the logs' cut face on top (TreeBuilder.stump_surfaces). A felled tree's logs are ordinary loose
 # items (_swing_down brings them down). A stump the server still marks "fresh" belongs to a tree that is falling now: its crown's grass lies flat once the
 # tree is down (FALL_S).
 static var _stump_meshes: Dictionary = {}   # "radius cm/2, height cm/5, variant" -> ArrayMesh (surface 1 carries cut_end_material)
@@ -2766,6 +2766,13 @@ func _make_felled(extra: Dictionary) -> Node3D:
 	var stump_seed: int = int(radius * 1000.0) + int(float(extra.get("length", 8.0)))   # the same on every client (the row's own numbers)
 	var mesh_node: MeshInstance3D = MeshInstance3D.new()
 	mesh_node.mesh = _stump_mesh(radius, height, stump_seed)
+	var stump_bark: ShaderMaterial = bark as ShaderMaterial
+
+	if stump_bark != null:   # _felled_bark is set for a centred log: this mesh has its origin at the foot, goes twice round (wood_lathe u 0-2) and stands still
+		stump_bark.set_shader_parameter("foot_offset", 0.0)
+		stump_bark.set_shader_parameter("uv_scale", Vector2(maxf(radius * 2.0, 0.5), maxf(height / 1.6, 1.0)))
+		stump_bark.set_shader_parameter("sway", 0.0)
+
 	mesh_node.set_surface_override_material(0, bark)
 	root.add_child(mesh_node)
 
@@ -8476,35 +8483,6 @@ static func log_caps(side_verts: PackedVector3Array, half: float) -> Array:
 	arrays[Mesh.ARRAY_NORMAL] = out_n
 	arrays[Mesh.ARRAY_TEX_UV] = out_uv
 	return arrays
-
-
-# A flat cut face facing +y: a fan of `sides` points at `radius` (as a CylinderMesh of that many radial segments rings its top), UV as log_caps.
-static func cut_face(radius: float, sides: int) -> ArrayMesh:
-	var v: PackedVector3Array = PackedVector3Array()
-
-	for k in range(sides):
-		var a0: float = TAU * float(k) / float(sides)
-		var a1: float = TAU * float(k + 1) / float(sides)
-		v.append(Vector3.ZERO)
-		v.append(Vector3(sin(a1) * radius, 0.0, cos(a1) * radius))   # clockwise seen from above (Godot's front face)
-		v.append(Vector3(sin(a0) * radius, 0.0, cos(a0) * radius))
-
-	var n: PackedVector3Array = PackedVector3Array()
-	var uv: PackedVector2Array = PackedVector2Array()
-
-	for p in v:
-		n.append(Vector3.UP)
-		uv.append(Vector2(0.5 + 0.5 * p.x / radius, 0.5 + 0.5 * p.z / radius))
-
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = v
-	arrays[Mesh.ARRAY_NORMAL] = n
-	arrays[Mesh.ARRAY_TEX_UV] = uv
-	var mesh: ArrayMesh = ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	mesh.surface_set_material(0, cut_end_material())
-	return mesh
 
 
 # One cut-wood face for every log end (assets/trees/log_end.png, painted by make_log_end.py, no download): pale wood, faint growth rings, a heart

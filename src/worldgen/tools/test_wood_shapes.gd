@@ -2,7 +2,7 @@ extends SceneTree
 
 # Wood shapes, group (a): the stump and the root base (Dave 1 Jan 2027 "yes build the wood shapes"; world-looks/wood/WOOD_SHAPES_PLAN.md).
 # Checks the stump mesh (cap on its own top ring, front faces outward, triangle budget) and prints the near-model bark triangles of the
-# trees that draw a root base (run it on the base too for the before numbers).
+# trees that draw a root base. The root base stays below 1.0 m, where TreeTrunks.measure reads the trunk width for collision.
 #   godot --headless --path . --script res://src/worldgen/tools/test_wood_shapes.gd
 
 const TreeBuilder := preload("res://src/flora/tree_builder.gd")
@@ -64,6 +64,7 @@ func _init() -> void:
 
 		_check(r < 0.15 or widest > r * 1.4, "stump r %.1f: buttress roots spread at the ground (%.2f m against %.2f)" % [r, widest, r])
 
+	_check(TreeBuilder.ROOT_BASE_TOP_M < 1.0, "the root base stays below 1.0 m (TreeTrunks.measure height; run test_tree_trunks for the widths)")
 	var rows: Dictionary = {}
 
 	for row in JSON.parse_string(FileAccess.get_file_as_string("res://data/tables/flora.json")).get("entries", []):
