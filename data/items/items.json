@@ -5277,7 +5277,7 @@
 			"look_alikes": []
 		},
 		"cherry_pie": {"number": 1848, "name": "Cherry pie", "description": "Sweet or sour cherries baked in a flour crust with fat.", "kind": "food", "stack": 10000, "value": 6, "look_alikes": []},
-		"cherry_preserve": {"number": 1849, "name": "Cherry preserve", "description": "Cherries cooked down with honey. Keeps a month in a crock.", "kind": "food", "stack": 10000, "value": 6, "look_alikes": []},
+		"cherry_preserve": {"number": 1849, "name": "Cherry preserve", "description": "Cherries cooked down with honey. Keeps 80 to 120 game days in a crock.", "kind": "food", "stack": 10000, "value": 6, "look_alikes": []},
 		"sloe_jelly": {"number": 1850, "name": "Sloe jelly", "description": "Sloes set with apples and honey. Too sharp raw; good all winter.", "kind": "food", "stack": 10000, "value": 10, "look_alikes": []},
 		"pears": {"number": 1851, "name": "Pears", "description": "Any pear: summer, autumn, winter or wild pears.", "kind": "material", "stack": 10000, "look_alikes": [], "value": 7, "note": "An ingredient group (wood_species.json ingredient_groups): a recipe asking for it takes any member. Never given itself."},
 		"plums_or_damsons": {"number": 1852, "name": "Plums or damsons", "description": "Plums or damsons.", "kind": "material", "stack": 10000, "look_alikes": [], "value": 6, "note": "An ingredient group (wood_species.json ingredient_groups): a recipe asking for it takes any member. Never given itself."},
