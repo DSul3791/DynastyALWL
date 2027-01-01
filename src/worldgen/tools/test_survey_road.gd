@@ -297,6 +297,16 @@ func _crew_log() -> void:
 	var litter: Array = m.crew_pick_litter(seg, 40.0, 100)
 	check(not litter.is_empty() and m._items.values().all(func(it): return it.has("rot_y")) and m.crew_pick_litter(seg, 40.0, 100).is_empty(), "then the crown and stump pieces are picked up, the logs left (%s)" % str(litter))
 	check(m.crew_plant_tree("oak_seed", Vector2(30.0, 20.0)) and not m.crew_plant_tree("stick", Vector2(34.0, 20.0)), "a logger plants a tree seed, not a stick")
+	# R-NPC-TOWN-PLANT-PATHS (Dave 1 Jan 2027: "they should not plant trees withing 3m of any path"): 3 m from a path patch's edge (its 1 m
+	# strong middle), a town road's patch and a player's trodden path alike.
+	m._items[910001] = {"number": m.table.number_of("path_patch"), "count": 1, "pos": Vector3(30.0, 10.0, 40.0), "left": 1.0e9, "struct": {"kind": "path_patch", "yaw": 0.0, "road": true}}
+	m._items[910002] = {"number": m.table.number_of("path_patch"), "count": 1, "pos": Vector3(70.0, 10.0, 40.0), "left": 1.0e9, "struct": {"kind": "path_patch", "yaw": 0.0}}
+	m._zone_add(910001)
+	m._zone_add(910002)
+	check(not m.crew_plant_tree("oak_seed", Vector2(30.0, 40.0 + 0.5 + 2.9)) and m.crew_plant_tree("oak_seed", Vector2(30.0, 40.0 + 0.5 + 3.1)),
+		"a logger plants no tree 2.9 m from a town road's edge; 3.1 m is allowed")
+	check(not m.crew_plant_tree("oak_seed", Vector2(70.0 - 0.5 - 2.9, 40.0)) and m.crew_plant_tree("oak_seed", Vector2(70.0 - 0.5 - 3.1, 40.0)),
+		"a logger plants no tree 2.9 m from a player's trodden path; 3.1 m is allowed")
 	var second: Dictionary = m.crew_log_fell(seg, 40.0, may, "stone_axe", 100.0)
 	check(not second.is_empty() and is_equal_approx(second["pos"].z, 12.0), "then the next nearest")
 	check(m.crew_log_fell(seg, 40.0, may, "stone_axe", 100.0).is_empty() and standing.has(23), "the food tree stays; no tree left")

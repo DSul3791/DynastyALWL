@@ -10,6 +10,7 @@ const TownEvening := preload("res://src/stream/town_evening.gd")
 #   godot --headless --path . --script res://src/worldgen/tools/test_town.gd
 
 const TownScript := preload("res://src/stream/server_town.gd")
+const TownLoggerScript := preload("res://src/stream/town_logger.gd")
 const CarryRules := preload("res://src/shared/carry_rules.gd")
 const NpcsScript := preload("res://src/stream/server_npcs.gd")
 const LogPile := preload("res://src/shared/log_pile.gd")
@@ -671,6 +672,17 @@ func _test_routines() -> void:
 		"a log section: 2 trees felled, the 5 sticks to the yard, the 4 seeds planted, then it rests (%d steps, %d planted)" % [steps, fi.planted.size()])
 	var grid_ok: bool = fi.planted.all(func(p): return is_equal_approx(fmod(absf((p[1] as Vector2).x), 4.0), 0.0) and absf((p[1] as Vector2).y) >= 6.0)
 	check(grid_ok, "the seeds go in on the 4 m grid, clear of the road (%s)" % str(fi.planted.map(func(p): return p[1])))
+	# R-NPC-TOWN-PLANT-PATHS (Dave 1 Jan 2027: "they should not plant trees withing 3m of any path"): 3 m from the edge of every town road and
+	# path line, built or planned (a main road's two lanes at 1 m, a patch 0.5 m each side of its line); replanting goes on away from them.
+	var pt: Dictionary = {"jobs": [{"kind": "road", "a": [0.0, 50.0], "b": [200.0, 50.0], "lanes": [-1.0, 1.0], "state": "open"},
+		{"kind": "road", "street": true, "a": [130.0, 0.0], "b": [130.0, 100.0], "state": "done"}, {"kind": "path", "a": [0.0, -40.0], "b": [60.0, -40.0]}], "roads": []}
+	var pl: Array = TownLoggerScript._path_lines(town, pt, Vector2(100.0, 0.0), Vector2(150.0, 0.0), 200.0)
+	check(TownLoggerScript._near_path(pl, Vector2(20.0, 50.0 - 1.5 - 2.9)) and not TownLoggerScript._near_path(pl, Vector2(20.0, 50.0 - 1.5 - 3.1)),
+		"no tree 2.9 m from a planned road's edge; 3.1 m is allowed")
+	check(TownLoggerScript._near_path(pl, Vector2(130.0 + 0.5 + 2.9, 20.0)) and not TownLoggerScript._near_path(pl, Vector2(130.0 + 0.5 + 3.1, 20.0)),
+		"no tree 2.9 m from a side street's edge; 3.1 m is allowed")
+	check(TownLoggerScript._near_path(pl, Vector2(30.0, -40.0 + 0.5 + 2.9)) and not TownLoggerScript._near_path(pl, Vector2(30.0, -40.0 + 0.5 + 3.1)),
+		"no tree 2.9 m from a town path's edge; 3.1 m is allowed")
 	# NPC same rules (Dave 23 Dec 2026): the logger chops with the axe this step wore, logging.blows_a_step blows a step.
 	var lj2: Dictionary = t["jobs"][1]
 	town.staff["rt_w"] = {"id": "rt_w", "town": "rt", "role": "worker", "name": "Rolf", "tools": [{"id": "copper_axe", "class": "axe", "uses": 900.0}]}
