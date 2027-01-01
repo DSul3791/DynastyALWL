@@ -371,7 +371,7 @@ static func pick_crews(town, t: Dictionary) -> void:
 			j["crew_now"] = true
 			j["crew_n"] = own_n
 
-	var hall: Array = cands.filter(func(j): return works_of(t, j) == "town_hall" and not bool(j.get("parked", false)) and int(j.get("day_hold", -1)) < town._day(town._now()))   # a held or parked hall stops no crew (review 3153 #3)
+	var hall: Array = cands.filter(func(j): return works_of(t, j) == "town_hall" and str(t.get("town_hall", {}).get("state", "")) != "built" and not bool(j.get("parked", false)) and int(j.get("day_hold", -1)) < town._day(town._now()))   # a held or parked hall stops no crew (review 3153 #3); nor one whose structure stands (town_fit.gd)
 	var road_on: bool = town._road_stage(t) == "mountain"   # Mountain Rd open: the hall's crew stays within hall_crew_after_saw (a pad is not the road: review 3153 #10)
 
 	if saw_up and not hall.is_empty():   # the sawmill stands: the hall first and alone among the building crews till it stands (coordinator 28 Dec 2026; Lane A d23e9ba4: the inn's crew took 2-3 of the hall's hands from d13, hall 81 of 642 by d21)

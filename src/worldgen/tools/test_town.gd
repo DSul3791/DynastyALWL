@@ -6359,11 +6359,10 @@ func _init() -> void:
 	check(str(ht["town_hall"]["state"]) == "build" and wet.piece_calls.size() == 643 and (hall_job.get("sites", []) as Array).size() == 641, "all 642 pieces are laid out as sites (%d calls, %d ticks)" % [wet.piece_calls.size(), place_ticks])
 	var hall_ys: Array = [float(wet.piece_y[int(hall_job["site"])])]   # structure first, then fittings; each from the ground up (R-NPC-TOWN-BUILD-PARTS)
 	var fit_ys: Array = []
-	var hall_pieces: Array = town._plan_pieces(str(town.cfg["works"]["town_hall"].get("plan", "")))
 	var up_order: bool = true
 
 	for r in hall_job.get("sites", []):
-		if preload("res://src/stream/town_fit.gd").fitting_bp(int((hall_pieces[int(r[4])] as Dictionary).get("bp", -1))):
+		if preload("res://src/stream/town_fit.gd").fitting_bp(int(wet.piece_calls[int(r[0]) - 5001][0])):   # the site's blueprint (site id 5000 + its crew_place_piece call)
 			fit_ys.append(float(wet.piece_y[int(r[0])]))
 		else:
 			up_order = up_order and fit_ys.is_empty()   # no structure after a fitting
