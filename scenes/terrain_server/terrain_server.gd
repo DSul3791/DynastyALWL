@@ -1321,6 +1321,7 @@ func _ready() -> void:
 	dialogue.refuse = tribes.refuse
 	dialogue.setup(store_dir)
 	town_work.dialogue = dialogue
+	town_work.board_index_on = true   # take_order reads one board index a frame a town (NPC scale A1)
 	town_work.plan_every_ms = 50   # Tom's and Pax's planning at 20 Hz, not every frame (perf audit 22 Dec 2026: ~1 ms a town a frame)
 	dialogue.amends = func(peer, npc_id, what):   # G7 slice 3: amends at the town manager
 		var said: String = TownStanding.amends(items, peer, town_work.town_of(items.rep_town_of(str(npc_id))), str(what))

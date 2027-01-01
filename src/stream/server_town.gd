@@ -107,7 +107,9 @@ var _roster_due: bool = false        # a worker's held tool changed (plan): the 
 var _roster_ms: int = -1000000       # Time.get_ticks_msec() of the last roster push for held tools
 var _in_set: bool = false   # town.json is written by the world save's file set (_load; building audit finding 17)
 var _saved_ms: int = -1000000   # Time.get_ticks_msec() of the last save (_save_soon)
-var _done_map: Dictionary = {}     # order id -> done, for one take_order call (_done)
+var _done_map: Dictionary = {}     # order id -> the order, for one take_order call (_done reads its state now; town_board_index.gd)
+var board_index_on: bool = false   # live only (terrain_server): the board index is kept for the frame; tests make it each call
+var _board_index: Dictionary = {}  # town id -> the board index of this frame (town_board_index.gd; not saved)
 var dev_mine: String = ""      # testing only (--dev-town-mine[=adit|pit]): each town with a yard opens a mine at the nearest vein once the resources load
 var _in_take: bool = false         # inside take_order: _roads_done and the carts out are read once a call (_board_memo)
 var _board_memo: Dictionary = {}   # "roads" / "carts" -> the answer, for one take_order call (a mature board: each land order scanned the whole board)
@@ -8314,7 +8316,7 @@ static func _order_ready(job: Dictionary) -> void:
 
 func _done(t: Dictionary, id: String) -> bool:
 	if not _done_map.is_empty():
-		return bool(_done_map.get(id, true))   # inside take_order: one pass over the board, not one per "after" of every order
+		return str((_done_map[id] as Dictionary).get("state", "")) == "done" if _done_map.has(id) else true   # inside take_order: the order's state now
 
 	for job in t.get("jobs", []):
 		if str(job["id"]) == id:
@@ -9527,14 +9529,10 @@ func _far_roads_later(t: Dictionary) -> void:
 # The order this worker holds, or the one it takes now: the free order with the lowest prio (the one it held yesterday first), else it helps
 # the claimable order with the fewest hands (a worker never stands idle while the board has work). {} when the board has nothing for it.
 func take_order(rec: Dictionary) -> Dictionary:
-	var tt: Dictionary = town_of(str(rec["town"]))
-	_done_map = {}
-
-	for job in tt.get("jobs", []):
-		_done_map[str(job.get("id", ""))] = str(job.get("state", "")) == "done"   # each NPC plans up to 10 times a second: the board's done list once a call
-
+	var ix: Dictionary = preload("res://src/stream/town_board_index.gd").of(self, town_of(str(rec["town"])))   # the live orders and the done list, once a frame a town (NPC scale A1)
+	_done_map = ix["by_id"]
 	_in_take = true
-	_board_memo = {}
+	_board_memo = {"live_rows": ix["rows"]}   # _take_order walks the live orders only (a grown board is mostly done orders)
 	var got: Dictionary = _take_order(rec)
 	_in_take = false
 	_board_memo = {}
@@ -9552,7 +9550,7 @@ func _take_order(rec: Dictionary) -> Dictionary:
 	var free: Dictionary = {}
 	var help: Dictionary = {}
 
-	for job in t.get("jobs", []):
+	for job in _board_memo.get("live_rows", t.get("jobs", [])):
 		_order_ready(job)
 
 		if float((rec.get("chk_hold", {}) as Dictionary).get(str(job.get("id", "")), -1.0)) > _now():
