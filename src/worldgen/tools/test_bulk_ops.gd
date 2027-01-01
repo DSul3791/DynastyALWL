@@ -307,13 +307,15 @@ func _init() -> void:
 	var food_chest: int = chest_at(2.0, 1)
 	box(food_chest).numbers[0] = stone
 	box(food_chest).counts[0] = 1
+	box(food_chest).numbers[1] = meat   # fresh, before the stale one: name order would keep it first
+	box(food_chest).counts[1] = 1
 	box(food_chest).numbers[2] = meat
 	box(food_chest).counts[2] = 1
 	box(food_chest).wear[2] = life - 3
 	open(food_chest)
 	bulk(3, SortRules.SPOILS_FIRST)
 	check(pack().numbers[10] == meat and pack().wear[10] == life - 5 and pack().numbers[11] == meat and pack().wear[11] == 0 and pack().numbers[12] == stone, "Spoils first: the stale meat, the fresh meat, then the stone")
-	check(box(food_chest).numbers[0] == meat and box(food_chest).numbers[1] == stone, "the open store: its meat before its stone")
+	check(box(food_chest).numbers[0] == meat and box(food_chest).wear[0] == life - 3 and box(food_chest).numbers[1] == meat and box(food_chest).wear[1] == 0 and box(food_chest).numbers[2] == stone, "the open store by the same rule: stale meat, fresh meat, stone")
 
 	print("bulk ops: %s" % ("all passed" if failures == 0 else "%d FAILED" % failures))
 	quit(1 if failures > 0 else 0)

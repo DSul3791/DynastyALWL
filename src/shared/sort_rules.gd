@@ -2,7 +2,7 @@ extends RefCounted
 
 # One sort rule for the pack and every store (QA #190 "could we sort by spoil timer?", QA #191 "could we sort inventories of workbenches by
 # weight?"): the pack's sort menu (pack_grid.gd) orders the pack grid with key(), and Sort both (server_items.gd _sort_slots) orders the pack
-# and the open chest, fire or station store with the same key(). The modes are the menu's rows, in order; the client sends the index.
+# and the open chest or station store with the same key() (a fire's store is not sorted). A bag counts as one stack that never spoils. The modes are the menu's rows, in order; the client sends the index.
 
 const CarryRules := preload("res://src/shared/carry_rules.gd")
 const MODES := ["Unsorted (picked up order)", "Name", "Weight (ascending)", "Weight (descending)", "Value (ascending)", "Value (descending)", "Spoils first"]

@@ -30,7 +30,6 @@ var _prices: Button       # the owner's price window for a sales stall (R-TRADE-
 var _grid: GridContainer  # the container's wells, one per slot of chest_inv (a body's remains can hold a pack that grew past 30)
 var _parts: Label         # a Smelter's parts under its wells: which slots are the fuel hopper, the ore input and the rack (master s2.7)
 var _scroll: ScrollContainer   # the wells' scroll
-var _tools: HBoxContainer      # Sort both and Stack into my chests under the wells
 var _stack_hint: Button        # Stack into my chests (hidden on a station's compact store)
 var compact: bool = false      # shown under a crafting station's recipe list (set_compact), not in place of it
 var _autoload: Button         # Autoload: a list of what lies on the ground round the container; a pick loads it (protocol 139)
@@ -177,7 +176,6 @@ func build() -> void:
 
 	# The tools under the grid.
 	var tools: HBoxContainer = HBoxContainer.new()
-	_tools = tools
 	tools.custom_minimum_size = Vector2(0.0, 32.0)
 	tools.add_theme_constant_override("separation", 24)
 	box.add_child(tools)
