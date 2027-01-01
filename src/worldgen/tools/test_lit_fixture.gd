@@ -7,6 +7,7 @@ extends SceneTree
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const BuildingLook := preload("res://src/client/building_look.gd")
+const FlameRules := preload("res://src/shared/flame_rules.gd")
 const PieceLook := preload("res://src/client/piece_look.gd")
 const Cover := preload("res://src/shared/cover.gd")
 
@@ -72,6 +73,10 @@ func _init() -> void:
 	for kind in limits:
 		var l: OmniLight3D = BuildingLook.lit_fixture(kind).get_node("Light")
 		check(l.omni_range <= float(limits[kind]) and l.omni_attenuation >= 2.0 and l.has_meta("base_energy"), "%s light: range %.1f m (max %.0f), falloff %.1f" % [kind, l.omni_range, float(limits[kind]), l.omni_attenuation])
+
+	# QA #217: a standing torch gives the light of the torch in the hand (held_item: items.json torch light_m 12 x FlameRules.TORCH_REACH_MULT, its energy and falloff).
+	var stood: OmniLight3D = BuildingLook.lit_fixture("standing_torch").get_node("Light")
+	check(is_equal_approx(stood.omni_range, 12.0 * FlameRules.TORCH_REACH_MULT) and is_equal_approx(stood.light_energy, FlameRules.TORCH_LIGHT_ENERGY) and is_equal_approx(stood.omni_attenuation, FlameRules.TORCH_LIGHT_ATTENUATION), "standing torch light = the held torch's: range %.1f m, energy %.1f, falloff %.1f" % [stood.omni_range, stood.light_energy, stood.omni_attenuation])
 
 	# The fireplace shines only out of its opening (Dave 31 Oct: light cannot go through the bricks; 9 Dec: the campfire's light, only forward, no glow
 	# back through it): a shadow-casting spot cone facing +z with the medium campfire's reach, strength and falloff, and no other light.
