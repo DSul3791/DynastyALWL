@@ -85,7 +85,7 @@
 		"batch_kcal": {"campfire_pot": 1200, "cooking_pot": 1200, "oven": 1200, "default": 600},
 		"batch_slack": 1.5,
 		"batch_max_kg": {"campfire_pot": 4.0, "cooking_pot": 4.0, "oven": 3.0, "default": 1.0},
-		"no_scale": ["water", "salt", "sea_salt", "herbs", "thyme", "rosemary", "marjoram", "sage", "mint", "sea_water"],
+		"no_scale": ["water", "salt", "sea_salt", "herbs", "thyme", "rosemary", "marjoram", "sage", "mint", "dried_herbs", "sea_water"],
 		"stations": ["campfire", "campfire_pot", "clay_hearth", "griddle", "cooking_pot", "oven", "grill", "food_preparation_table"],
 		"servings": {"campfire_pot": [4, 8], "cooking_pot": [4, 8], "oven": [4, 8], "default": [1, 2], "roast": [1, 1]},
 		"keep_100_prefix": ["dried_", "smoked_", "salted_", "pickled_", "preserved_", "candied_"],

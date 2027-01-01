@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1845,
+	"next_number": 1848,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -1014,6 +1014,33 @@
 			"kind": "food",
 			"stack": 10000,
 			"value": 30,
+			"look_alikes": []
+		},
+		"dried_fish": {
+			"number": 1845,
+			"name": "Dried fish",
+			"description": "Lean fish split and dried hard in the wind on a Drying rack. Light to carry; it keeps for months.",
+			"kind": "food",
+			"stack": 10000,
+			"value": 6,
+			"look_alikes": []
+		},
+		"dried_herbs": {
+			"number": 1846,
+			"name": "Dried herbs",
+			"description": "Herbs dried on a Drying rack. They season a dish like fresh herbs and keep for months.",
+			"kind": "material",
+			"stack": 10000,
+			"value": 1,
+			"look_alikes": []
+		},
+		"dried_fruit": {
+			"number": 1847,
+			"name": "Dried fruit",
+			"description": "Pears, plums or cherries dried on a Drying rack. Sweet and chewy; it keeps for months.",
+			"kind": "food",
+			"stack": 10000,
+			"value": 5,
 			"look_alikes": []
 		},
 		"coin_copper": {
@@ -4748,7 +4775,7 @@
 		"jerky": {
 			"number": 406,
 			"name": "Jerky",
-			"description": "Salted meat strips dried over smoke. Keeps for weeks.",
+			"description": "Meat strips dried hard on a Drying rack. Keeps for months.",
 			"kind": "food",
 			"stack": 10000,
 			"value": 14,
@@ -4766,7 +4793,7 @@
 		"dried_berries": {
 			"number": 408,
 			"name": "Dried berries",
-			"description": "Berries dried by the fire. Sweet and long lasting.",
+			"description": "Berries dried on a Drying rack. Sweet and long lasting.",
 			"kind": "food",
 			"stack": 10000,
 			"value": 4,
@@ -5169,7 +5196,7 @@
 		"dried_apples": {
 			"number": 450,
 			"name": "Dried apples",
-			"description": "Autumn apples sliced and dried by the fire. Chewy and sweet, they keep for months.",
+			"description": "Apples sliced and dried on a Drying rack. Chewy and sweet, they keep for months.",
 			"kind": "food",
 			"stack": 10000,
 			"value": 11,

@@ -607,6 +607,14 @@ static func clean_inst(raw: Variant, in_bag: bool = false) -> Dictionary:
 		if _whole(raw, "big", 0) == 1:
 			out["big"] = 1   # G10 slice 5: a big one of its kind (trophies.json size.big_at)
 
+	var dry: Variant = raw.get("dry", null)
+
+	if typeof(dry) in [TYPE_INT, TYPE_FLOAT] and float(dry) > 0.0:
+		out["dry"] = minf(float(dry), 1000.0)   # game hours left on a Drying rack (src/shared/drying_rack.gd)
+
+		if raw.get("rain", false) == true:
+			out["rain"] = true   # its clock is paused by rain on an open rack
+
 	if _whole(raw, "out", 0) == 1:
 		out["out"] = 1   # a torch that went out (flame_rules.gd is_out; Dave 16 Nov 2026: it stays the same torch)
 

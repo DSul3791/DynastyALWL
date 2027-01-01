@@ -533,6 +533,21 @@
    "color": "#a8703a",
    "size": 1.0
   },
+  "dried_fish": {
+   "shape": "fish",
+   "color": "#b89a6a",
+   "size": 0.8
+  },
+  "dried_herbs": {
+   "shape": "chunk",
+   "color": "#6f7a4a",
+   "size": 0.5
+  },
+  "dried_fruit": {
+   "shape": "chunk",
+   "color": "#7a4a3a",
+   "size": 0.8
+  },
   "roast_fish_small": {
    "shape": "fish",
    "color": "#a8703a",

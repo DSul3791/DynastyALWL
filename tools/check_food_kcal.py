@@ -92,11 +92,15 @@ def run(f):
 			if how == "also":
 				continue
 			if now > 0:
-				need = int(cooking.get("cooks_need", {}).get(rid, 1)) if how == "roast" else 1
-				give = int(cooking.get("cooks_give", {}).get(rid, 1)) if how == "roast" else 1
-				inputs = sum(kcal_of(f.item(x[0])) * float(x[1]) * need for x in r.get("needs", []))
+				src = cooking.get("cooks_need", {}), cooking.get("cooks_give", {})
+				if how == "dry":  # the Drying rack: drying.json need / give
+					src = f.drying.get("need", {}), f.drying.get("give", {})
+				need = int(src[0].get(rid, 1)) if how in ("roast", "dry") else 1
+				give = int(src[1].get(rid, 1)) if how in ("roast", "dry") else 1
+				inputs = sum((f.current_kcal(x[0]) if how == "dry" else kcal_of(f.item(x[0]))) * float(x[1]) * need for x in r.get("needs", []))   # the rack: what the game feeds (rounded, at least 1)
 				out_now = now * float(r["gives"][1]) * give
-				if inputs <= 0 or out_now > inputs * float(f.meal["kcal_mult"]) * 1.05 + 1.0:
+				slack = 1.0 if how == "dry" else float(f.meal["kcal_mult"]) * 1.05   # a Drying rack keeps kcal, no meal rule
+				if inputs <= 0 or out_now > inputs * slack + (0.0 if how == "dry" else 1.0):
 					out.append(("FROM_NOTHING", item, "%s: inputs %.0f kcal by the plan, output %.0f in vitals.json" % (rid, inputs, out_now)))
 			if f.is_meal(item, how, r):
 				meals = [x[0] for x in r.get("needs", []) if f.item(x[0]).get("how") == "meal"]

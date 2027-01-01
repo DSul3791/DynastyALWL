@@ -563,6 +563,7 @@ const CoopsScript := preload("res://src/stream/server_coops.gd")   # chicken coo
 const StallsScript := preload("res://src/stream/server_stalls.gd")   # sales stalls (Dave 21 Dec 2026, R-TRADE-SALES-STALL)
 const TamingScript := preload("res://src/stream/server_taming.gd")   # taming by feeding at a Food bowl (Dave 2 Dec 2026)
 const SmelterScript := preload("res://src/stream/server_smelter.gd")   # the Smelters: hopper, input, output or ground, bellows (master s2.5, s2.7)
+const DryingRack := preload("res://src/shared/drying_rack.gd")   # the Drying rack's store: what dries, its clock, its weight (drying rack plan, 31 Dec 2026)
 const StoreRules := preload("res://src/shared/store_rules.gd")   # what a fire, container or station store takes; the pack's station line asks the same
 const BinRules := preload("res://src/shared/bin_rules.gd")             # resource bins: one kind, units capacity (master s2.5, R6)
 const SmithyScript := preload("res://src/stream/server_smithy.gd")     # the Smithies' use wear (master s2.7 items 5-8)
@@ -9805,6 +9806,29 @@ func crew_store_take_old(id: int, item_id: String, fresh: float) -> int:
 		_push_box(id, box)
 
 	return n
+
+
+# Puts up to count of item_id on a Drying rack's store as a crew does (town butcher's jerky): the player's rules (what dries, whole batches within
+# its max_kg, the drying clock; drying rack plan, 31 Dec 2026). -> how many went on.
+func crew_dry_put(id: int, item_id: String, count: int) -> int:
+	var box = _crew_box(id)
+	var number: int = table.number_of(item_id)
+
+	if box == null or count <= 0 or number <= 0 or not _items.has(id) or not bool(_structures.get(str((_items[id] as Dictionary).get("struct", {}).get("kind", "")), {}).get("drying", false)):
+		return 0
+
+	if DryingRack.refusal(table, number, 1) != "" or DryingRack.row_of(table, number).has("keeps"):
+		return 0   # a hide wants a Scraper in hand: not a crew put
+
+	var n: int = DryingRack.room(box, table, _carry_cfg, number, count)
+	var put: int = n - int(box.add(number, n, 0, DryingRack.start_inst(table, number, {}))) if n > 0 else 0
+
+	if put > 0:
+		_dirty = true
+		save_soon([id])
+		_push_box(id, box)
+
+	return put
 
 
 # Puts an item taken by crew_store_take_one back into the built store, as it was. -> true when it went in.
@@ -24927,6 +24951,18 @@ func _box_put(peer: int, inv, id: int, chest, a: int, count: int, target: int = 
 			_say(peer, "The %s cannot carry more." % _carts.noun_for(id))
 			_reject(peer, 2)
 
+	if id >= 0 and amount > 0 and bool(_structures.get(kind, {}).get("drying", false)):   # the Drying rack: whole batches within its max_kg; each put gets its drying clock
+		var dry_no: String = DryingRack.refusal(table, number, inv.count_of(table.number_of(str(DryingRack.row_of(table, number).get("keeps", "")))) if DryingRack.row_of(table, number).has("keeps") else 1)
+		var dry_room: int = DryingRack.room(chest, table, _carry_cfg, number, amount, held_inst) if dry_no == "" else 0
+
+		if dry_room == 0:
+			_say(peer, dry_no if dry_no != "" else DryingRack.full_line(table, number, amount))
+			_reject(peer, 2)
+			return 0
+
+		amount = dry_room
+		held_inst = DryingRack.start_inst(table, number, held_inst)
+
 	var left: int = 0
 
 	if amount > 0:
@@ -24998,6 +25034,11 @@ func _box_take(peer: int, inv, chest, a: int, count: int, weighed: bool = false)
 	var held_wear: int = chest.wear[a]
 	var held_inst: Dictionary = chest.inst_of(a)
 	var amount: int = mini(count, chest.counts[a])
+
+	if held_inst.has("dry"):   # taken off a Drying rack before it dried: plain raw food again (its clock is the rack's, not the item's)
+		held_inst = held_inst.duplicate()
+		held_inst.erase("dry")
+		held_inst.erase("rain")
 
 	if is_shoulder_item(number):   # a large log goes on the shoulder, never into the pack
 		if _shoulder_full(peer):
@@ -29810,12 +29851,14 @@ func _spoil_tick(spent: float, slice: bool = false) -> void:
 	_slow_mark("spoil-packs", 0)
 	var kind_of_uid: Dictionary = {}
 	var pos_of_uid: Dictionary = {}
+	var id_of_uid: Dictionary = {}   # a Drying rack's store is pushed to whoever has it open
 	var riding: Array = []   # crates on a cart, found in the same pass (no second pass when none ride)
 
 	for id in _items:
 		if _items[id].has("struct") and _items[id]["struct"].has("uid"):
 			kind_of_uid[int(_items[id]["struct"]["uid"])] = str(_items[id]["struct"]["kind"])
 			pos_of_uid[int(_items[id]["struct"]["uid"])] = _items[id]["pos"]
+			id_of_uid[int(_items[id]["struct"]["uid"])] = id
 
 			if _items[id]["struct"].has("on"):
 				riding.append(id)
@@ -29824,6 +29867,8 @@ func _spoil_tick(spent: float, slice: bool = false) -> void:
 		kind_of_uid[int(_items[id]["struct"]["uid"])] = _carts.place_kind(_items[id], kind_of_uid)   # a crate on a cart ages at the cart's place_mult (s3.13: in transit)
 
 	var place_units: Dictionary = {}
+	var dry_heat: Array = []   # [position, reach m] of every heat source, for the Drying racks (read once a tick, only when a rack stands)
+	var dry_heat_read: bool = false
 
 	for uid in _chests:
 		var kind: String = str(kind_of_uid.get(uid, "chest"))
@@ -29847,6 +29892,32 @@ func _spoil_tick(spent: float, slice: bool = false) -> void:
 
 		if units > 0 and _spoil_inventory(_chests[uid], units):
 			_dirty = true
+
+		if bool(_structures.get(str(kind_of_uid.get(uid, "")), {}).get("drying", false)) and pos_of_uid.has(uid):   # kind_of_uid: a rack in a cellar or cave still dries (kind reads cold@ there)   # the Drying rack dries on the same tick, with nobody near
+			var at: Vector3 = pos_of_uid[uid]
+			var wet: bool = DryingRack.rain_blocks(_rain_here(at), RAIN_PUTS_OUT, float(cover_at.call(at)) if cover_at.is_valid() else 0.0)   # a rack under a roof or a tree keeps drying (Dave 31 Dec 2026)
+			var damp: int = int(round(float(units) * (float(DryingRack.data().get("damp_mult", 2.0)) - 1.0))) if wet else 0
+
+			if not dry_heat_read:   # lit fires, Fireplaces and braziers by their heat reach; lit kilns, smelters and forges (Dave 31 Dec 2026: any heat source)
+				dry_heat_read = true
+				var scope_was: bool = _lit_scope
+				_lit_valid = false   # one walk of the world for both lists, as the goals tick does
+				_lit_scope = true
+
+				for row in _heat_rows():
+					dry_heat.append([row[0], float((row[1] as Dictionary).get("heat_radius_m", 4.0))])
+
+				for p in _work_heat_rows():
+					dry_heat.append([p, float(DryingRack.data().get("work_heat_m", 4.0))])
+
+				_lit_scope = scope_was
+				_lit_valid = false
+
+			if DryingRack.step(_chests[uid], table, float(steps) * every * GAME_RATE / 3600.0, str(season_for.call(at)), wet, damp, DryingRack.near_heat(at, dry_heat)):
+				_dirty = true
+
+				if id_of_uid.has(uid):
+					_push_box(int(id_of_uid[uid]), _chests[uid])
 
 	if _cold_of_uid.size() > _chests.size() + 64:
 		for uid in _cold_of_uid.keys():
@@ -39933,8 +40004,8 @@ func _bulk_stack_nearby(peer: int, inv) -> Array:
 	for sid in _items:
 		var s: Dictionary = _items[sid]
 
-		if not _is_storage(s) or not _same_side(str(s["struct"].get("owner", "")), key):
-			continue
+		if not _is_storage(s) or not _same_side(str(s["struct"].get("owner", "")), key) or bool(_structures.get(str(s["struct"]["kind"]), {}).get("drying", false)):
+			continue   # a Drying rack takes food only by hand (its batches, weight and clock: _box_put)
 
 		var d: float = (s["pos"] as Vector3).distance_to(_peer_pos[peer])
 
