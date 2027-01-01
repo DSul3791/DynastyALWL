@@ -58,6 +58,29 @@ func _initialize() -> void:
 	view._forget(next_id)
 	check(not str(view.foundation_rows()).contains("(4.0, 0.0, 4.0)"), "a piece forgotten is gone at once")
 	_same(view, walls, "after a make, a move and a forget")
+
+	# In-place changes with the row count unchanged (coordinator 1 Jan 2027: an old list lets a player build through a wall, or refuses a free
+	# spot), each done as the row sync does it: turned (a glide to the same spot), upgraded (forgotten and drawn again as another state),
+	# finished from a blueprint (drawn again without its site), and one removed while another is added in the same update.
+	var piece: int = next_id + 1
+	_add(view, piece, wall, Vector3(6.0, 0.0, 6.0), {"yaw": 0.0})
+	view.placement_rows()
+	view._glide(piece, Vector3(6.0, 0.0, 6.0), 90.0)
+	check(str(view.placement_rows()).contains("\"yaw\": 90.0") and str(view.placement_rows()) == str(view._placement_walk()), "a piece turned in place shows its new turn at once")
+	view._forget(piece)
+	_add(view, piece, floor_s, Vector3(6.0, 0.0, 6.0), {"yaw": 90.0})
+	check(str(view.foundation_rows()) == str(view._foundation_walk()) and str(view.placement_rows()) == str(view._placement_walk()), "a piece upgraded (drawn again as a foundation) is in the rows at once")
+	var plot: int = next_id + 2
+	_add(view, plot, bed, Vector3(8.0, 0.0, 8.0), {"yaw": 0.0, "site": []})
+	var before: int = view.bed_rows().size()
+	view._forget(plot)
+	_add(view, plot, bed, Vector3(8.0, 0.0, 8.0), {"yaw": 0.0})
+	check(view.bed_rows().size() == before + 1 and str(view.bed_rows()) == str(view._beds_walk()), "a bed finished from its blueprint is a bed at once")
+	var size_was: int = view._world.size()
+	view.placement_rows()
+	view._forget(piece)
+	_add(view, next_id + 3, wall, Vector3(10.0, 0.0, 10.0), {"yaw": 0.0})
+	check(view._world.size() == size_was and str(view.placement_rows()) == str(view._placement_walk()) and str(view.foundation_rows()) == str(view._foundation_walk()), "one removed and another added in the same update (same row count): the rows follow")
 	var near: Array = view.bed_rows(Vector3.ZERO, 20.0)
 	var fresh_near: Array = view._beds_walk().filter(func(row: Array) -> bool: return Vector2((row[1] as Vector3).x, (row[1] as Vector3).z).length() <= 20.0)
 	check(str(near) == str(fresh_near) and not near.is_empty(), "the beds near a point are those of a fresh walk (%d)" % near.size())
