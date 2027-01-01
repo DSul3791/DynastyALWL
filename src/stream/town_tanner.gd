@@ -54,7 +54,7 @@ static func plan(town, t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dicti
 	if int(bag.get("leather", 0)) > 0 and table != Vector3.INF and not bool(rec.get("cut", false)) and town._yard_count(t, "leather_strap") + int(bag.get("leather_strap", 0)) < int(tc.get("strap_keep", 10)):
 		return _tanner_at(town, t, rec, npc, table, "leather_strap", 1)
 
-	var room: int = int(tc.get("batch", 4)) - hides - scraped - on_rack
+	var room: int = int(tc.get("batch", 4)) - hides - scraped - on_rack - dried
 	var want: bool = int(bag.get("leather", 0)) + int(bag.get("leather_strap", 0)) > 0 \
 		or (room > 0 and town._yard_count(t, "processed_hide") + town._yard_count(t, "hide") > 0) \
 		or (scraped > tan_n and town._yard_count(t, "tannin_bark") > 0)
@@ -87,7 +87,7 @@ static func _tanner_at(town, t: Dictionary, rec: Dictionary, npc: Dictionary, at
 			paid += TownTrades.town_sell(town, t, rec, item, int(bag.get(item, 0)))
 			bag.erase(item)
 
-		var drying: int = _on_rack(town, t, "hide")
+		var drying: int = _on_rack(town, t, "hide") + _on_rack(town, t, "processed_hide")   # his hides on the rack, drying or dried
 		var room: int = int(tc.get("batch", 4)) - int(bag.get("hide", 0)) - int(bag.get("processed_hide", 0)) - drying
 
 		for item in ["processed_hide", "hide"]:   # the scraped ones first: they wait for bark
@@ -109,7 +109,8 @@ static func _tanner_at(town, t: Dictionary, rec: Dictionary, npc: Dictionary, at
 		bag["processed_hide"] = int(bag.get("processed_hide", 0)) + got
 		bag["hide"] = int(bag.get("hide", 0)) - put
 		secs = _tan_secs(town, "processed_hide", put)   # the scraping as each hide goes on the rack
-		town._log(t, "%s took %d dried hides off the drying rack and put %d hides on it" % [name, got, put])
+		if got + put > 0:
+			town._log(t, "%s took %d dried hides off the drying rack and put %d hides on it" % [name, got, put])
 	elif what == "leather":
 		bag["processed_hide"] = int(bag["processed_hide"]) - n
 		bag["tannin_bark"] = int(bag["tannin_bark"]) - n * int(tc.get("bark_a_leather", 2))

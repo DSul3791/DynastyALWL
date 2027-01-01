@@ -2450,6 +2450,7 @@ func _test_tanner() -> void:
 	rec["bag"] = {"hide": 2}
 	rec["busy_until"] = 0.0
 	rec.erase("rack_hour")
+	npc["pos"] = town._goods_spot(t["yard"], 0)   # away from the rack, so a walk to it would show
 	var no_tool: Dictionary = town._tanner_plan(t, rec, npc)
 	check(not (no_tool.has("goal") and Vector2(no_tool["goal"].x, no_tool["goal"].z).round() == Vector2(30.0, 0.0)) and int(fake.rack.get("hide", 0)) == 0, "without a Scraper he does not go to put hides on the rack (%s)" % str(no_tool))
 	# The warehouse stands: he sells at the keeper's desk; no desk found yet, at the yard's goods piles.
