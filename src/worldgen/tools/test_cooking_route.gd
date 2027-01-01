@@ -82,6 +82,7 @@ func craft(id: String, times: int, seconds: int) -> void:
 	collect()
 
 	for k in range(items.craft_queue_of(1).size()):   # a craft still waiting would hold up every later one: cancel it (refunded), the check then fails alone
+		items._last_queue_act.clear()   # the server drops a queue or cancel act within 100 ms of the last one
 		items.action(1, Net.ACT_CRAFT_CANCEL, 0, 0, 0, Vector3.ZERO)
 
 
@@ -285,10 +286,8 @@ func _init() -> void:
 	check(have("hunters_stew") == 0 and crane >= 0, "4a. a cold fireplace with its crane cooks nothing")
 	var fp_hearth: int = items._hearth_ensure(fireplace)   # a Fireplace burns in its hearth fire, as a campfire (Dave 1 Jan 2027)
 	items._fire_store(items._items[fp_hearth]["fire"]).add(num("firewood"), 20)
-	items._fire_apply_store(items._items[fp_hearth]["fire"], items._fire_store(items._items[fp_hearth]["fire"]))
-	items.report_position(1, items._items[fp_hearth]["pos"])   # E lights a fire within reach, as a player at the hearth
+	items._sync_fire_from_box(1, fp_hearth)   # wood in: a laid fire (state 9), as after F
 	items._light(1, inv, fp_hearth)
-	items.report_position(1, hearth_at)
 	items._lights_tick(0.25)
 	check(ItemsScript.fire_is_lit(int(items._items[fp_hearth]["fire"]["state"])), "4b-0. the fireplace's hearth fire is lit")
 	craft("cook_hunters_stew", 1, 40)
