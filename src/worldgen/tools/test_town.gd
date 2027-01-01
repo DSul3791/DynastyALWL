@@ -3510,7 +3510,7 @@ func _test_hunt_pits() -> void:
 		"centre": {"stone": [20000.0, 5000.0]}, "yard": {"x": 20050.0, "z": 5000.0, "dir": 0.0, "half_l": 15.0, "half_w": 10.0}, "kit": {"twine": 13}, "camp_piles": {"stick": 1, "stone": 2},
 		"founded_unix": 0, "jobs": []}
 	fi.piles[1] = 35   # sticks for one snare (2), one pit (32) and his knife (1)
-	fi.piles[2] = 3   # stones: 2 for his knife, 1 the shovel keeps
+	fi.piles[2] = 2   # stones: 1 for his knife (recipes.json stone_knife), 1 the shovel keeps
 	town.towns = [t]
 	town.staff = {"hp_m": {"id": "hp_m", "town": "hp", "role": "manager", "name": "Tom", "wage_copper": 27, "slot": 0}}
 	fi.trail_cells = func(_c, _r, _lo): return [[Vector2(20300.0, 5000.0), 0.9], [Vector2(20400.0, 5000.0), 0.8]]
@@ -3543,13 +3543,13 @@ func _test_hunt_pits() -> void:
 	check(p.has("goal") and int(fi.piles[1]) == 33 and town.hunt._fetch_for(h) == "pit", "the kit's twine off the kit; to the stick pile for 33 sticks (%s)" % str(p))
 	npc["pos"] = town._camp_pile_spot(t, "stick")
 	p = town.hunt.plan(t, rec, npc)
-	check(int(fi.piles[1]) == 0 and int(fi.piles[2]) == 3 and p.has("goal"), "the sticks taken at their pile; then to the stone pile")
+	check(int(fi.piles[1]) == 0 and int(fi.piles[2]) == 2 and p.has("goal"), "the sticks taken at their pile; then to the stone pile")
 	npc["pos"] = town._camp_pile_spot(t, "stone")
 	town.hunt.plan(t, rec, npc)
 	npc["pos"] = town._bench_seat(t, rec)
 	town.hunt.plan(t, rec, npc)
 	check(h.has("pit_until") and int(t["kit"]["twine"]) == 0 and int(fi.piles[1]) == 0 and int(fi.piles[2]) == 1 and str(rec.get("knife", "")) == "stone_knife",
-		"the kit made at the bench: 10 twine, 32 sticks (30 and the shovel); his stone knife first (2 stones, 1 stick); the shovel's stone kept")
+		"the kit made at the bench: 10 twine, 32 sticks (30 and the shovel); his stone knife first (1 stone, 1 stick); the shovel's stone kept")
 	clock += 3700.0
 	town.hunt.plan(t, rec, npc)
 	check(int(h.get("pit_kits", 0)) == 1, "a spiked pit trap in his hands")
@@ -3737,20 +3737,20 @@ func _test_butcher() -> void:
 		pack.merge(held)
 		npc["pos"] = Vector3(20030.0, 10.0, 5030.0)
 
-	# NPC same rules: his next stone knife from 2 stones and a stick he takes at their piles by the fire, not from afar.
-	town._camp_put(t, "stone", 2)
+	# NPC same rules: his next stone knife from 1 stone and a stick he takes at their piles by the fire, not from afar.
+	town._camp_put(t, "stone", 1)
 	town._camp_put(t, "stick", 1)
 	var kn: Dictionary = town.butcher.plan(t, rec, npc)
-	check(kn.has("goal") and not rec.has("knife") and town._camp_has(t, "stone") == 2, "no knife, stone and a stick by the fire: he walks to the stone pile (%s)" % str(kn))
+	check(kn.has("goal") and not rec.has("knife") and town._camp_has(t, "stone") == 1, "no knife, stone and a stick by the fire: he walks to the stone pile (%s)" % str(kn))
 	npc["pos"] = town._camp_pile_spot(t, "stone")
 	town.butcher.plan(t, rec, npc)
 	npc["pos"] = town._camp_pile_spot(t, "stick")
 	kn = town.butcher.plan(t, rec, npc)
 	check(str(rec.get("knife", "")) == "stone_knife" and town._camp_has(t, "stone") == 0 and town._camp_has(t, "stick") == 0 and kn.has("goal"),
-		"at the piles: 2 stones and a stick taken, the stone knife made; then to his shop (%s)" % str(kn))
+		"at the piles: 1 stone and a stick taken, the stone knife made; then to his shop (%s)" % str(kn))
 	npc["pos"] = Vector3(20030.0, 10.0, 5030.0)
 	rec.erase("knife")
-	town._yard_goods(t, "3", 2)
+	town._yard_goods(t, "3", 1)
 	town._yard_goods(t, "60", 1)
 	kn = town.butcher.plan(t, rec, npc)
 	check(kn.has("goal") and not rec.has("knife"), "none by the fire, stone and a stick on the yard: he walks to the yard (%s)" % str(kn))
