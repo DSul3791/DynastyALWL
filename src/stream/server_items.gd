@@ -21950,8 +21950,63 @@ func _after_built(peer: int, entry: Dictionary, def: Dictionary) -> void:
 	if float(def.get("pulls_logs_m", 0.0)) > 0.0 and entry["struct"].has("uid"):
 		_pull_logs_in(entry, float(def["pulls_logs_m"]))
 
+	if def.has("addon_of") and bool(def.get("adds_level", true)) and peer > 0:
+		_say(peer, addon_placed_text(entry, def))   # QA #236: the builder is told what the add-on did
+
 	_goal_event(peer, "placed", str(entry["struct"]["kind"]))   # the piece's own kind: a finished site passes the raw structures row, which has none (GOALS-REPAIR F1)
 	practice(peer, "build")   # putting a piece up is physical work: Athleticism (R-SKILLS-ATHLETICS)
+
+
+# QA #236 (DungeonMaster: "what do vice and toolrack do? they seem to be decorative"): what a station add-on just placed did, for its builder. The
+# nearest station it serves within that station's addon_reach_m: "The Wooden - Workbench is now level 2. It can make 14 more things, such as Plank chest
+# and Stone forge."; a second add-on of a kind the station already has adds nothing; with no station in reach, where to put it.
+func addon_placed_text(entry: Dictionary, def: Dictionary) -> String:
+	var station: String = str(def["addon_of"])
+	var own_kind: String = str(entry["struct"]["kind"])
+	var own_name: String = table.name_of(table.number_of(str(def.get("item", own_kind))))
+	var best: Dictionary = {}
+	var best_d: float = INF
+
+	for id in _items:
+		var other: Dictionary = _items[id]
+
+		if not other.has("struct") or other["struct"].has("site"):
+			continue
+
+		var other_def: Dictionary = _structures.get(str(other["struct"]["kind"]), {})
+		var d: float = (other["pos"] as Vector3).distance_to(entry["pos"])
+
+		if str(other_def.get("station", "")) == station and d <= float(other_def.get("addon_reach_m", 5.0)) and d < best_d:
+			best = other
+			best_d = d
+
+	if best.is_empty():
+		return "Put the %s within 5 m of a %s: it raises the %s a level." % [own_name, station, station]
+
+	var bench_def: Dictionary = _structures.get(str(best["struct"]["kind"]), {})
+	var bench_name: String = table.name_of(table.number_of(str(bench_def.get("item", best["struct"]["kind"]))))
+	var reach: float = float(bench_def.get("addon_reach_m", 5.0))
+
+	for id in _items:
+		var other: Dictionary = _items[id]
+
+		if other != entry and other.has("struct") and not other["struct"].has("site") and str(other["struct"]["kind"]) == own_kind and (other["pos"] as Vector3).distance_to(best["pos"]) <= reach:
+			return "The %s already has a %s: a second one adds nothing." % [bench_name, own_name]
+
+	var level: int = station_level_of(best, bench_def, station)
+	var opened: Array = []
+
+	for number in recipes.numbers():
+		var r: Dictionary = recipes.recipe(int(number))
+
+		if str(r.get("station", "")) == station and int(r.get("station_level", 1)) == level:
+			opened.append(str(r.get("name", "")))
+
+	if opened.is_empty():
+		return "The %s is now level %d." % [bench_name, level]
+
+	opened.sort()
+	return "The %s is now level %d. It can make %d more things, such as %s." % [bench_name, level, opened.size(), " and ".join(opened.slice(0, 2))]
 
 
 # A campfire pot goes onto the nearest small fire (laid, lit or burnt out; never a bonfire) within POT_ATTACH_M of where it was put and

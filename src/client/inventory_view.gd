@@ -1484,7 +1484,33 @@ func _probe_structure_for(id: int) -> Dictionary:
 
 		return {"prompt": "Cut the %s with a knife" % CarcassLook.dead_name(str(_world[id].get("sp", ""))).to_lower(), "tap": func(): show_notice("Cut it with a knife")}
 
+	var addon_words: String = addon_note(id)
+
+	if addon_words != "":
+		return {"prompt": "%s (hold E to take it down)" % addon_words, "tap": func(): show_notice(addon_words), "hold": take_down}
+
 	return {"prompt": "Hold E to take down the %s" % table.sentence_name(_world[id]["number"]), "tap": func(): show_notice("Hold E to take it down"), "hold": take_down}
+
+
+# A placed station add-on (QA #236: "what do vice and toolrack do?"): "The vice raises the wooden - workbench to level 2", or where to put it; "" for
+# anything else.
+func addon_note(id: int) -> String:
+	var def: Dictionary = _structure_by_state(int(_world[id]["state"]))
+	var station: String = str(def.get("addon_of", ""))
+
+	if station == "" or not bool(def.get("adds_level", true)):
+		return ""
+
+	var own: String = table.sentence_name(table.number_of(str(def.get("item", ""))))
+
+	for bench in _placed():
+		var bench_def: Dictionary = _structure_by_state(int(_world[bench]["state"]))
+
+		if str(bench_def.get("station", "")) == station and (_world[bench]["pos"] as Vector3).distance_to(_world[id]["pos"]) <= float(bench_def.get("addon_reach_m", 5.0)):
+			var level: int = int(bench_def.get("station_level", 1)) + _addons_near(bench, station, float(bench_def.get("addon_reach_m", 5.0)))
+			return "The %s raises the %s to level %d" % [own, table.sentence_name(table.number_of(str(bench_def.get("item", "")))), mini(level, _top_level(station))]
+
+	return "The %s raises a %s a level: put it within 5 m of one" % [own, station]
 
 
 func _is_bed_def(def: Dictionary) -> bool:
@@ -7566,9 +7592,119 @@ func station_makes(r: Dictionary) -> bool:
 		if not _near_memo.has(key):
 			_near_memo[key] = _addons_near(_station_screen, station, float(def.get("addon_reach_m", 5.0)))
 
-		return int(def.get("station_level", 1)) + int(_near_memo[key]) >= level
+		var have: int = int(def.get("station_level", 1)) + int(_near_memo[key])
+		return have >= level or (have + 1 == level and not addons_missing(station, _station_screen).is_empty())   # QA #236: the next level shows dim, with what raises it
 
 	return int(def.get("also", {}).get(station, 0)) >= level
+
+
+# QA #236 (DungeonMaster: "what do vice and toolrack do? they seem to be decorative"): the add-on kinds of `station` (structures.json addon_of, the
+# ones that add a level), as [state, name] pairs in structures.json order.
+func addon_kinds(station: String) -> Array:
+	if _label_memo.has("addons|" + station):
+		return _label_memo["addons|" + station]   # structures.json does not change while the game runs
+
+	var out: Array = []
+
+	if _structures_cfg.is_empty():
+		_structure_by_state(-1)   # loads structures.json
+
+	for kind in _structures_cfg:
+		var def: Dictionary = _structures_cfg[kind]
+
+		if str(def.get("addon_of", "")) == station and bool(def.get("adds_level", true)) and not bool(def.get("retired", false)):
+			out.append([int(def.get("state", -1)), table.name_of(table.number_of(str(def.get("item", kind))))])
+
+	_label_memo["addons|" + station] = out
+	return out
+
+
+# The names of the add-on kinds of `station` not yet within reach of the station `bench_id` (each one more raises it a level).
+func addons_missing(station: String, bench_id: int) -> Array:
+	_memo_frame()   # asked once per recipe row: the world is walked once per refresh
+	var key: String = "missing|%s|%d" % [station, bench_id]
+
+	if _near_memo.has(key):
+		return _near_memo[key]
+
+	var near: Dictionary = {}
+	var def: Dictionary = _structure_by_state(int(_world[bench_id]["state"])) if _world.has(bench_id) else {}
+	var reach: float = float(def.get("addon_reach_m", 5.0))
+
+	for id in _placed():
+		if _world[bench_id]["pos"].distance_to(_world[id]["pos"]) <= reach:
+			near[int(_world[id]["state"])] = true
+
+	_near_memo[key] = addon_kinds(station).filter(func(pair): return not near.has(int(pair[0]))).map(func(pair): return str(pair[1]))
+	return _near_memo[key]
+
+
+# The open station's level line (QA #236): "Level 2 of 3: Wooden - Workbench + Vice"; "" when the open window is not a station that add-ons raise.
+func bench_level_line() -> String:
+	if _station_screen == 0 or not _world.has(_station_screen):
+		return ""
+
+	var def: Dictionary = _structure_by_state(int(_world[_station_screen]["state"]))
+	var station: String = str(def.get("station", ""))
+	var kinds: Array = addon_kinds(station) if station != "" else []
+
+	if kinds.is_empty():
+		return ""
+
+	var missing: Array = addons_missing(station, _station_screen)
+	var have: Array = kinds.map(func(pair): return str(pair[1])).filter(func(n): return not missing.has(n))
+	var base: int = int(def.get("station_level", 1))
+	var top: int = maxi(base, mini(base + kinds.size(), _top_level(station)))
+	var level: int = mini(base + have.size(), top)
+	return "Level %d of %d: %s" % [level, top, " + ".join([open_station_label()] + have)]
+
+
+# The open station's own name (its owner's label first).
+func open_station_label() -> String:
+	var row: Dictionary = _world.get(_station_screen, {})
+
+	if str(row.get("label", "")) != "":
+		return str(row["label"])
+
+	var number: int = int(row.get("number", 0))
+	return table.name_of(number if number > 0 else table.number_of(str(_structure_by_state(int(row.get("state", -1))).get("item", ""))))
+
+
+# The highest station level a recipe of `station` asks for (3 for the workbench).
+func _top_level(station: String) -> int:
+	var key: String = "top|" + station
+
+	if not _label_memo.has(key):
+		var top: int = 1
+
+		for number in recipes.numbers():
+			var r: Dictionary = recipes.recipe(int(number))
+
+			if str(r.get("station", "")) == station:
+				top = maxi(top, int(r.get("station_level", 1)))
+
+		_label_memo[key] = top
+
+	return int(_label_memo[key])
+
+
+# A dim row's words for a recipe one level above the open station (QA #236): "Needs a Vice or Tool rack beside this bench"; "" for any other row.
+func addon_hint(r: Dictionary) -> String:
+	if _station_screen == 0 or not _world.has(_station_screen) or _free_craft():
+		return ""
+
+	var def: Dictionary = _structure_by_state(int(_world[_station_screen]["state"]))
+	var station: String = str(r.get("station", ""))
+
+	if station == "" or str(def.get("station", "")) != station or _station_ok(r):
+		return ""
+
+	var missing: Array = addons_missing(station, _station_screen)
+
+	if missing.is_empty():
+		return ""
+
+	return "Needs a %s within %d m of this bench" % [" or ".join(missing), int(float(def.get("addon_reach_m", 5.0)))]
 
 
 func _addons_near(bench_id: int, station: String, reach: float) -> int:

@@ -27,6 +27,7 @@ var _quantity: SpinBox                    # the How many box (null while no reci
 var _qty: int = 1                         # the last quantity chosen, kept between refreshes
 var _variant: int = 0                     # the variant chosen on the card (SmithingRules code: Tempered, +1, +2), kept between refreshes
 var store_holder: VBoxContainer           # right of the recipe list, over the card: a crafting station's own store sits here (container_panel.set_compact)
+var level_line: Label                      # QA #236: "Level 2 of 3: Wooden - Workbench + Vice" over a station's list (view.bench_level_line)
 
 
 func _init(owner_view) -> void:
@@ -44,6 +45,13 @@ func build(queue_root: Control) -> Control:
 	var left: VBoxContainer = VBoxContainer.new()
 	left.custom_minimum_size = Vector2(LIST_PX, 0.0)
 	left.add_theme_constant_override("separation", 8)
+	level_line = Label.new()   # QA #236: a station's level and the add-ons that raise it, over its list
+	level_line.visible = false
+	level_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	level_line.add_theme_font_override("font", ArtKit.font("garamond_semibold"))
+	level_line.add_theme_font_size_override("font_size", view._px(18))
+	level_line.add_theme_color_override("font_color", ArtKit.CREAM)
+	left.add_child(level_line)
 	left.add_child(_build_recipe_filter())
 	var list_scroll: ScrollContainer = ScrollContainer.new()
 	list_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -140,6 +148,10 @@ func show_category(category: String) -> void:
 func refresh() -> void:
 	if view._station_screen != 0:
 		_picked_build = {}   # a station's menu lists no build rows, so it shows no build card
+
+	if level_line != null and is_instance_valid(level_line):
+		level_line.text = view.bench_level_line()
+		level_line.visible = level_line.text != ""
 
 	var typing: bool = view._recipe_search != null and view._recipe_search.text.strip_edges() != ""   # words typed search every tab, so none is lit
 
@@ -337,7 +349,8 @@ func _finish_pass() -> void:
 # "Make at camp bench" (short: the dim row already says it can't be made here). A line too long for the 226 px list ends in "...".
 func _make_row(r: Dictionary, ready: bool, makeable: bool) -> Button:
 	var entry: Button = Button.new()
-	entry.text = str(r["name"]) + (("\nMake at %s" % view._station_label(r)) if not view._station_ok(r) and not ready else "")   # Dave 24 Dec 2026: "Include stations", said as the tool rows are
+	var hint: String = view.addon_hint(r)   # QA #236: a row one level above the open bench says which add-on raises it
+	entry.text = str(r["name"]) + (("\n" + hint) if hint != "" else ("\nMake at %s" % view._station_label(r)) if not view._station_ok(r) and not ready else "")   # Dave 24 Dec 2026: "Include stations", said as the tool rows are
 	entry.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	entry.clip_text = true
 	entry.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -357,6 +370,11 @@ func _make_row(r: Dictionary, ready: bool, makeable: bool) -> Button:
 
 # A row's tooltip: where a station craft takes you, or what a dim row still needs (it follows the pack, so every pass sets it).
 func _row_tip(r: Dictionary, ready: bool, makeable: bool) -> String:
+	var hint: String = view.addon_hint(r)
+
+	if hint != "":
+		return hint + ": each one raises the bench a level"
+
 	if not makeable and view._station_ok(r):
 		return missing_text(r)
 
