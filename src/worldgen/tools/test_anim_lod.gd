@@ -78,6 +78,11 @@ func _initialize() -> void:
 		await process_frame
 
 	check(count.runs == 0, "manual: no step, no run (%d)" % count.runs)
+	sk.set_bone_pose_position(0, Vector3.ONE)   # a bone set another way (a clip seek, a swap) on a frame with no step
+	await process_frame
+	check(count.runs == 1, "manual: a bone set another way still runs the modifiers that frame (%d)" % count.runs)
+	count.runs = 0
+	count.time = 0.0
 	AnimLod.skel_step(body, 0.1)
 	await process_frame
 	check(count.runs == 1 and absf(count.time - 0.1) < 0.0001, "a step runs it once with the time owed (%d runs, %.3f s)" % [count.runs, count.time])

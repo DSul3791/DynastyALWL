@@ -7,13 +7,12 @@ extends RefCounted
 
 const FULL_M := 15.0      # every frame within this
 const HALF_M := 40.0      # every 2nd frame within this
-const BEHIND_M := 6.0     # a body this far behind the camera (outside any view cone) is stepped every BEHIND_EVERY frames
-const BEHIND_DOT := -0.5  # behind: its way from the camera is more than 120 degrees off the camera's look
+const BEHIND_DOT := -0.5  # behind (past FULL_M): its way from the camera is more than 120 degrees off the camera's look, outside any view cone
 const BEHIND_EVERY := 8
 
 
 # Every how many frames an animal's clip is stepped: 1 near, 2 to HALF_M, 4 beyond (never 0: an animal in view always moves its legs),
-# BEHIND_EVERY behind the camera. No camera or no player spot (eye INF, the tests): every frame, as before.
+# BEHIND_EVERY behind the camera past FULL_M. No camera or no player spot (eye INF, the tests): every frame, as before.
 static func animal_every(eye: Vector3, look: Vector3, at: Vector3) -> int:
 	if eye == Vector3.INF:
 		return 1
@@ -24,7 +23,7 @@ static func animal_every(eye: Vector3, look: Vector3, at: Vector3) -> int:
 	if d <= FULL_M:
 		return 1
 
-	if d > BEHIND_M and look != Vector3.ZERO and way.dot(look) < BEHIND_DOT * d * look.length():
+	if look != Vector3.ZERO and way.dot(look) < BEHIND_DOT * d * look.length():
 		return BEHIND_EVERY
 
 	return 2 if d <= HALF_M else 4

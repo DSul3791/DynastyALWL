@@ -659,6 +659,9 @@ func _play_once(b: Dictionary, role: String, cap_s: float, land_in_s: float = 0.
 	player.play(clip, 0.1)
 	player.speed_scale = rate
 
+	if node.has_meta("lod_owed"):
+		node.set_meta("lod_owed", 0.0)   # time owed to the clip before is not played into this one (AnimLod)
+
 	if into > 0.0:
 		player.seek(into, true)
 
@@ -1560,7 +1563,7 @@ func _process_body(delta: float) -> void:
 
 
 # A model body's clip and skeleton stepped by its distance (AnimLod): every frame within 15 m, every 2nd to 40 m, every 4th beyond, every 8th
-# behind the camera; a skipped frame is owed to the next step, so the clip keeps its time. 30 bodies each stepped their clip and their
+# behind the camera past 15 m; a skipped frame is owed to the next step, so the clip keeps its time. 30 bodies each stepped their clip and their
 # skeleton (head look, bone fixes) every frame, at any distance (CLIENT_LOOPS_1JAN.md item 1). Drawing only: position and facing are set above every frame.
 func _lod_step(node: Node3D, key: int, eye: Vector3, look: Vector3, delta: float) -> void:
 	if not node.has_meta("player"):
@@ -1568,13 +1571,15 @@ func _lod_step(node: Node3D, key: int, eye: Vector3, look: Vector3, delta: float
 
 	var player: AnimationPlayer = node.get_meta("player")
 
-	if not node.has_meta("lod_owed"):
+	var first: bool = not node.has_meta("lod_owed")   # a new body is posed on its first frame, whatever its distance (no rest pose shown)
+
+	if first:
 		player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		node.set_meta("lod_owed", 0.0)
 
 	var owed: float = float(node.get_meta("lod_owed")) + delta
 
-	if not AnimLod.due(_frame, key, AnimLod.animal_every(eye, look, node.global_position if node.is_inside_tree() else node.position)):
+	if not first and not AnimLod.due(_frame, key, AnimLod.animal_every(eye, look, node.global_position if node.is_inside_tree() else node.position)):
 		node.set_meta("lod_owed", owed)
 		return
 
