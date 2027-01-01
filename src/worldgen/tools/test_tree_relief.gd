@@ -7,6 +7,7 @@ extends SceneTree
 
 const FloraView := preload("res://src/flora/flora_view.gd")
 const TreeBuilder := preload("res://src/flora/tree_builder.gd")
+const InventoryView := preload("res://src/client/inventory_view.gd")
 
 var _failures: int = 0
 
@@ -33,7 +34,10 @@ func _init() -> void:
 		_check(code.contains("if (bump > 0.0)"), "%s reads the normal map only when bump > 0" % shader_name)
 
 	var foliage: String = str(constants.get("FOLIAGE_SHADER", ""))
-	_check(foliage.find("relief(") < foliage.find("discard;"), "the leaf relief (screen slopes) comes before the discard")
+	_check(foliage.find("n = relief(") > 0 and foliage.find("n = relief(") < foliage.find("discard;"), "the leaf relief (screen slopes) comes before the discard")
+
+	for shader_name in ["FOLIAGE_SHADER", "BARK_SHADER"]:
+		_check(str(constants.get(shader_name, "")).contains("float s = sign(dot(dp1, p2));"), "%s turns the frame by the screen's handedness" % shader_name)
 
 	# Sizes: bark 512x1024, leaf cards 512 (conifer and palm 512x256), each with a normal map of the same size.
 	var sizes: Dictionary = {
@@ -106,6 +110,20 @@ func _init() -> void:
 		else:
 			_check(on_pine and not on_rough, "%s: pine bark, no rough-bark surface (same draw count as before)" % tree_name)
 
+	# Felled trunks, stumps and logs (coordinator 1 Jan 2027: a log matches the tree it came from): the same bark, normal map and Low rule.
+	var inv = InventoryView.new()
+	view.set_quality(2)
+
+	for pair in [["scots_pine", "bark_pine"], ["spruce", "bark_pine"], ["oak", "bark"], ["birch", "bark_birch"], ["beech", "bark_smooth"]]:
+		var felled: ShaderMaterial = inv._felled_bark(pair[0], 0.3, 3.0) as ShaderMaterial
+		var tex: Texture2D = felled.get_shader_parameter("bark") as Texture2D
+		var nor: Texture2D = felled.get_shader_parameter("bark_normal") as Texture2D
+		_check(tex != null and tex.resource_path.ends_with("/%s.png" % pair[1]) and nor != null and nor.resource_path.ends_with("/%s_normal.png" % pair[1]), "felled %s: %s and its normal map" % [pair[0], pair[1]])
+		_check(float(felled.get_shader_parameter("bump")) > 0.0, "felled %s: relief on at High" % pair[0])
+
+	view.set_quality(0)
+	_check(float((inv._felled_bark("oak", 0.3, 3.0) as ShaderMaterial).get_shader_parameter("bump")) == 0.0, "felled oak: relief off on Low")
+	inv.free()
 	view.free()
 	print("tree relief: %s" % ("PASS" if _failures == 0 else "%d FAIL" % _failures))
 	quit(1 if _failures > 0 else 0)

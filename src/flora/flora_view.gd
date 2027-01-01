@@ -110,9 +110,10 @@ vec3 relief(vec3 n, vec3 pos, vec2 uv, vec2 m, float depth) {
 	vec2 duv2 = dFdy(uv);
 	vec3 p2 = cross(dp2, n);
 	vec3 p1 = cross(n, dp1);
-	vec3 t = p2 * duv1.x + p1 * duv2.x;
-	vec3 b = p2 * duv1.y + p1 * duv2.y;
-	float k = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-12));
+	float s = sign(dot(dp1, p2));   // screen y runs down in Godot 4: without this the frame flips and ridges read as dents (review of #3237)
+	vec3 t = (p2 * duv1.x + p1 * duv2.x) * s;
+	vec3 b = (p2 * duv1.y + p1 * duv2.y) * s;
+	float k = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-24));   // t is tiny (metres x UV per pixel): a 1e-12 floor halved the relief up close
 	vec2 xy = (m * 2.0 - 1.0) * depth;
 	return normalize(t * k * xy.x - b * k * xy.y + n * sqrt(max(1.0 - dot(m * 2.0 - 1.0, m * 2.0 - 1.0), 0.0)));
 }
@@ -205,9 +206,10 @@ vec3 relief(vec3 n, vec3 pos, vec2 uv, vec2 m, float depth) {
 	vec2 duv2 = dFdy(uv);
 	vec3 p2 = cross(dp2, n);
 	vec3 p1 = cross(n, dp1);
-	vec3 t = p2 * duv1.x + p1 * duv2.x;
-	vec3 b = p2 * duv1.y + p1 * duv2.y;
-	float k = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-12));
+	float s = sign(dot(dp1, p2));   // screen y runs down in Godot 4: without this the frame flips and ridges read as dents (review of #3237)
+	vec3 t = (p2 * duv1.x + p1 * duv2.x) * s;
+	vec3 b = (p2 * duv1.y + p1 * duv2.y) * s;
+	float k = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-24));   // t is tiny (metres x UV per pixel): a 1e-12 floor halved the relief up close
 	vec2 xy = (m * 2.0 - 1.0) * depth;
 	return normalize(t * k * xy.x - b * k * xy.y + n * sqrt(max(1.0 - dot(m * 2.0 - 1.0, m * 2.0 - 1.0), 0.0)));
 }
@@ -220,7 +222,7 @@ void fragment() {
 	vec3 c = t.rgb * COLOR.rgb * tint * 1.3 * lift;                                // was 1.8: the bark read pale and flat (Dave 2026-10-31)
 	c *= vec3(1.06, 0.97, 0.88);                                     // warmer
 	c *= mix(0.62, 1.12, t.a);                                       // furrows darker, ridges lighter
-	vec2 patch = floor(UV * vec2(5.0, 12.0));
+	vec2 patch = floor(UV * uv_scale * vec2(5.0, 12.0));   // uv_scale: a felled log's patches keep the standing trunk's size (they read as big squares on logs; coordinator 1 Jan 2027)
 	c *= 0.86 + 0.28 * fract(sin(dot(patch, vec2(12.9898, 78.233))) * 43758.5453);   // plates and patches of different tone, no two alike
 	c *= mix(0.62, 1.0, smoothstep(0.0, 1.6, base_h));               // shade where the trunk meets the ground
 	float moss = (1.0 - smoothstep(0.1, 1.1, base_h)) * (0.35 + 0.65 * (1.0 - t.a));   // damp moss at the foot
@@ -927,6 +929,7 @@ func set_quality(quality: int) -> void:
 	far_flower_m = FAR_FLOWER_M[quality]
 
 	relief_on = quality >= 1
+	Engine.set_meta("tree_relief", relief_on)   # for the felled trunks, stumps and logs (inventory_view.gd _felled_bark), which are not FloraView materials
 	_apply_relief()
 
 	if _far_flower_material != null:

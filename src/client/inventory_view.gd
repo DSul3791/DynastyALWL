@@ -2634,21 +2634,27 @@ func _felled_bark(species: String, radius: float, span: float) -> Material:
 	var mat: ShaderMaterial = ShaderMaterial.new()
 	mat.shader = _felled_bark_shader
 	var texture: String = "bark"
+	var softwood: bool = false
+
+	for word in ["pine", "spruce", "larch", "cedar", "hemlock", "cypress", "juniper", "yew", "conifer"]:
+		softwood = softwood or species.contains(word)
 
 	if species.contains("birch"):
 		texture = "bark_birch"
 	elif species.contains("beech") or species.contains("fir"):
 		texture = "bark_smooth"
+	elif softwood:
+		texture = "bark_pine"   # the standing pines and spruces wear it (W5), so a felled one matches its tree
 
 	mat.set_shader_parameter("bark", load("res://assets/trees/%s.png" % texture))
+	mat.set_shader_parameter("bark_normal", load("res://assets/trees/%s_normal.png" % texture))
+	var depth: float = float((flora_script.get_script_constant_map()["BARK_RELIEF"] as Dictionary).get({"bark_birch": "birch_bark", "bark_smooth": "smooth_bark", "bark_pine": "pine_bark"}.get(texture, "bark"), 1.0))
+	mat.set_shader_parameter("bump", depth if bool(Engine.get_meta("tree_relief", true)) else 0.0)   # as the standing trees: off on Low (FloraView.set_quality; a log made before a quality change keeps its look)
 	var tints: Dictionary = builder_script.get_script_constant_map()
 	var tint: Color = tints.get("BARK_TINT_" + species.to_upper(), Color(0.46, 0.40, 0.34))
 
-	if not tints.has("BARK_TINT_" + species.to_upper()):   # the species name has no tint constant of its own: softwoods take the brown softwood tint, as the standing conifers do (real game: a felled spruce read cool grey)
-		for word in ["pine", "spruce", "larch", "cedar", "hemlock", "cypress", "juniper", "yew", "conifer"]:
-			if species.contains(word):
-				tint = tints.get("BARK_TINT_SOFT", tint)
-				break
+	if not tints.has("BARK_TINT_" + species.to_upper()) and softwood:   # the species name has no tint constant of its own: softwoods take the brown softwood tint, as the standing conifers do (real game: a felled spruce read cool grey)
+		tint = tints.get("BARK_TINT_SOFT", tint)
 	mat.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
 	mat.set_shader_parameter("uv_scale", Vector2(maxf(radius * 4.0, 1.0), maxf(span / 1.6, 1.0)))
 	mat.set_shader_parameter("foot_offset", span * 0.5)
