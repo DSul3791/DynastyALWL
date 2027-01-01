@@ -1670,10 +1670,7 @@ func species_near(point: Vector3, radius: float) -> int:
 		var d: Vector3 = positions[n] - point
 		var squared: float = d.x * d.x + d.z * d.z + 0.25 * d.y * d.y
 
-		if squared < best and picked_gone(chunk, ids[n]):
-			continue   # picked and not drawn: not there to name or pick
-
-		if squared < best:
+		if squared < best and not picked_gone(chunk, ids[n]):   # a picked plant not drawn is not there to name or pick
 			best = squared
 			found = ids[n] >> 16
 
@@ -1697,10 +1694,7 @@ func instance_near(point: Vector3, radius: float) -> Array:
 		var d: Vector3 = positions[n] - point
 		var squared: float = d.x * d.x + d.z * d.z + 0.25 * d.y * d.y
 
-		if squared < best and picked_gone(chunk, ids[n]):
-			continue   # picked and not drawn: not there to name or pick
-
-		if squared < best:
+		if squared < best and not picked_gone(chunk, ids[n]):   # a picked plant not drawn is not there to name or pick
 			best = squared
 			found = ids[n]
 
@@ -3363,7 +3357,11 @@ func _plan(items: Dictionary, level: int, masks: Dictionary = {}) -> Dictionary:
 		if info.is_empty():
 			continue
 
-		if (level & FAR_FLOWER_BIT) != 0 and info.has("far_flower") and GatherRules.in_season(info["season_row"], season):
+		var picked: bool = (items.get("stripped", {}) as Dictionary).has(int(ids[n]))
+		# A picked mushroom (#195), herb or grass is gone until its next season (Dave 1 Jan 2027: a plant you see can be picked); berry plants draw bare.
+		var gone: bool = picked and hidden_when_picked(int(info["kind"]), str(_slugs.get(species_id, "")), keep_bare)
+
+		if (level & FAR_FLOWER_BIT) != 0 and info.has("far_flower") and not gone and GatherRules.in_season(info["season_row"], season):
 			far_flowers.append(n)
 
 		if (level & (1 << int(info["kind"]))) == 0:
@@ -3424,10 +3422,7 @@ func _plan(items: Dictionary, level: int, masks: Dictionary = {}) -> Dictionary:
 		if season != "" and info["kind"] == KIND_PLANT and GatherRules.hidden_out_of_season(info["season_row"], season, fruiting.has(str(_slugs.get(species_id, "")))):
 			continue
 
-		var picked: bool = (items.get("stripped", {}) as Dictionary).has(int(ids[n]))
-
-		# A picked mushroom (#195), herb or grass is gone until its next season (Dave 1 Jan 2027: a plant you see can be picked); berry plants draw bare.
-		if picked and hidden_when_picked(int(info["kind"]), str(_slugs.get(species_id, "")), keep_bare):
+		if gone:
 			continue
 
 		var bare: bool = picked and fruiting.has(str(_slugs.get(species_id, "")))

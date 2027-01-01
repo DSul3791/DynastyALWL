@@ -100,6 +100,34 @@ func _init() -> void:
 	items["stripped"] = {grass_plant: true, berry_plant: true}
 	check(_drawn(view._plan(items, 1 << FloraView.KIND_PLANT), thatch_id) == 1, "a picked thatching grass is not drawn, its neighbour is")
 	check(_drawn(view._plan(items, 1 << FloraView.KIND_PLANT), strawberry_id) == 1, "a picked ground berry is still drawn (bare)")
+
+	# Inspect and the E prompt find the nearest plant (instance_near): a hidden picked grass is skipped and its neighbour named.
+	view._chunks[Vector2i(0, 0)] = {"items": items}
+	view.stripped[Vector2i(0, 0)] = {grass_plant: true}
+	var found: Array = view.instance_near(Vector3(10.0, 2.0, 20.0), 1.3)
+	check(found.size() == 2 and int(found[1]) == (thatch_id << 16) | 10, "Inspect at a picked grass names the standing one beside it (%s)" % str(found))
+	check(view.species_near(Vector3(10.0, 2.0, 20.0), 0.5) == -1, "nothing is named where only a picked grass stood")
+
+	# A picked wildflower leaves no far dot (as test_far_flowers: summer, a summer flower).
+	view.season = "summer"
+	var flower_id: int = int(rows["chamomile"]["id"])
+	view._species[flower_id] = {"kind": FloraView.KIND_PLANT, "name": "chamomile", "far_flower": Color(1.0, 1.0, 1.0),
+		"season_row": {"kind": "plant", "shape": "flower", "season": ["summer"]}}
+	view._slugs[flower_id] = "chamomile"
+	var flowers: Dictionary = {
+		"ids": PackedInt32Array([(flower_id << 16) | 1, (flower_id << 16) | 2]),
+		"positions": PackedVector3Array([Vector3(10.0, 2.0, 20.0), Vector3(30.0, 2.0, 40.0)]),
+		"heights": PackedFloat32Array([0.4, 0.4]),
+		"yaws": PackedFloat32Array([0.0, 0.0]),
+		"stripped": {(flower_id << 16) | 1: true},
+	}
+	var dots: int = 0
+
+	for draw_plan in view._plan(flowers, FloraView.FAR_FLOWER_BIT)["draws"]:
+		if int(draw_plan[0][4]) == FloraView.TIER_FAR_FLOWER:
+			dots += int(draw_plan[1])
+
+	check(dots == 1, "a picked chamomile leaves no far dot, the other one has its dot (%d)" % dots)
 	view.free()
 
 	print("test_grass_pick: %d failures" % failures)
