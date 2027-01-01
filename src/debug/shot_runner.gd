@@ -2707,6 +2707,7 @@ func _plan_quiet(now: int) -> bool:
 		return false
 
 	var seen: int = 0
+	var sites: int = 0
 
 	for text in _plan_notices:   # every notice (refusals; plan pieces say no "Blueprint down" since QA #243, so new sites count below). The first sites can reach the client more than 12 s after the pieces go (Lane A 19 Dec 2026)
 		seen += int(_plan_notices[text])
@@ -2714,13 +2715,14 @@ func _plan_quiet(now: int) -> bool:
 	for wid in client.items._world:
 		if client.items._world[wid].get("site") != null:
 			seen += 1
+			sites += 1
 
 	if seen != _plan_seen:
 		_plan_seen = seen
 		_plan_quiet_msec = now
 		return false
 
-	return now - _plan_quiet_msec >= PLAN_QUIET_MSEC and now - _plan_msec >= (PLAN_QUIET_MSEC if _plan_seen > 0 else 3 * PLAN_QUIET_MSEC)   # nothing seen yet: wait longer for late first sites
+	return now - _plan_quiet_msec >= PLAN_QUIET_MSEC and now - _plan_msec >= (PLAN_QUIET_MSEC if sites > 0 else 3 * PLAN_QUIET_MSEC)   # no site seen yet: wait longer for late first sites
 
 
 func _report_plan() -> void:
