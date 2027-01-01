@@ -42,9 +42,7 @@ func _init() -> void:
 			check(node != null and (lights > 0) == lit and bool(entry.get("fix_lit", false)) == lit, "%s sent %s: %d lights drawn" % [kind, "lit" if lit else "cold", lights])
 
 			var prompt: Dictionary = view._probe_structure_for(id)
-
-			if not prompt.is_empty():
-				check(str(prompt.get("prompt", "")).begins_with("Hold E") == lit, "%s %s: prompt \"%s\"" % [kind, "lit" if lit else "cold", str(prompt.get("prompt", ""))])
+			check(str(prompt.get("prompt", "")).begins_with("Hold E") == lit and str(prompt.get("prompt", "")) != "", "%s %s: prompt \"%s\"" % [kind, "lit" if lit else "cold", str(prompt.get("prompt", ""))])
 
 		id += 1
 
