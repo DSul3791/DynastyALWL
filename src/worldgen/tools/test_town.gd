@@ -2964,6 +2964,11 @@ func _test_smithy_day2() -> void:
 	var hall_mid: Vector2 = TownScript.BuildOrder.gather_mid(town, fire_t, {"kind": "build", "works": "town_hall", "at": [5.0, 70.0]})
 	check(site_mid == Vector2(5.0, 70.0) and int(site_job["stock"].get("stone", 0)) == 3 and hall_mid == Vector2(100.0, 0.0),
 		"the day-2 smithy gathers round its own site into its site stock; other orders gather round the fire (Lane A 8cc822eb: the fire 180 m off)")
+	var bed_job: Dictionary = {"kind": "build", "works": "rcamp11_1_beds", "at": [900.0, 40.0], "stock": {}}
+	var bed_mid: Vector2 = TownScript.BuildOrder.gather_mid(town, fire_t, bed_job)
+	TownScript.BuildOrder.drop(town, fire_t, bed_job, "straw", 2)
+	check(bed_mid == Vector2(900.0, 40.0) and int(bed_job["stock"].get("straw", 0)) == 2 and TownScript.BuildOrder.drop_spot(town, fire_t, bed_job, "straw") == town._v3(Vector2(900.0, 40.0)),
+		"a road camp's beds gather straw round their camp into the site stock, not round the town fire (live 16460 d148-151: trips 900 m off timed out, 6 hands, no progress)")
 	var buy_t: Dictionary = {"id": "bn", "staff": [], "log": []}
 	TownScript.BuildOrder.buy_now(town, buy_t, {"kind": "build", "works": "town_hall"})
 	var hall_buy: bool = buy_t.has("buy_due")

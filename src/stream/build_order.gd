@@ -80,19 +80,25 @@ static func early(town, job: Dictionary) -> bool:
 # An early works' hand-gathering happens at its own site (Lane A 8cc822eb: the yard smithy stood 180 m from the fire; each carry to the fire's
 # pile and back took more than Tom's crew-check hour): the search starts at the order's spot and the carry goes into the site's stock, which
 # _build_take reads first. Every other order keeps the fire: the search round the centre stone, the carry to the fire's piles.
+# A road camp's own order (town_front_camp.gd: works "rcamp<site>_<k>", its beds "..._beds") gathers at its camp too (live 16460 d148-151: the
+# beds' straw was looked for round the town fire 900 m away; each trip timed out on the walk, so 6 hands made no progress and Sea Lane had none).
+static func own_site(town, job: Dictionary) -> bool:
+	return job.has("at") and (early(town, job) or (str(job.get("kind", "")) == "build" and str(job.get("works", "")).begins_with("rcamp")))
+
+
 static func gather_mid(town, t: Dictionary, job: Dictionary) -> Vector2:
-	if early(town, job) and job.has("at"):
+	if own_site(town, job):
 		return Vector2(float(job["at"][0]), float(job["at"][1]))
 
 	return Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
 
 
 static func drop_spot(town, t: Dictionary, job: Dictionary, item: String) -> Vector3:
-	return town._v3(gather_mid(town, t, job)) if early(town, job) and job.has("at") else town._camp_pile_spot(t, item)
+	return town._v3(gather_mid(town, t, job)) if own_site(town, job) else town._camp_pile_spot(t, item)
 
 
 static func drop(town, t: Dictionary, job: Dictionary, item: String, n: int) -> void:
-	if not (early(town, job) and job.has("at")):
+	if not own_site(town, job):
 		town._camp_put(t, item, n)
 		return
 
