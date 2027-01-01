@@ -79,7 +79,7 @@ uniform float bump = 0.0;
 // full picture. A mip level averages the leaf edges to part cover, so a plain alpha cut would thin the far crowns: mip_keep raises the alpha by
 // this much a level (the card's own level from the UV slopes), so a crown keeps its cover at every distance. 0 for cards with no mipmaps.
 uniform float mip_keep = 0.0;
-const float RELIEF_FAR = 45.0;   // no leaf relief past this (metres): a vein is under a pixel there
+const float RELIEF_FAR = 20.0;   // no leaf relief past this (metres): a vein is under a pixel there. Was 45 (W5 Ultra cost, Lane A 8963dc0b); a 5 cm leaf is about 3 px at 20 m on 1080p
 varying vec3 tint;
 varying float glow_amount;
 varying vec3 view_normal;
@@ -122,23 +122,27 @@ vec3 relief_d(vec3 n, vec3 dp1, vec3 dp2, vec2 duv1, vec2 duv2, vec2 m, float de
 
 void fragment() {
 	vec4 t = texture(leaves, UV);
-	if (mip_keep > 0.0) {
-		vec2 texels = UV * vec2(textureSize(leaves, 0));
-		float d_max = max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels)));
-		float d_min = min(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels)));
-		float level = 0.5 * log2(max(max(d_min, d_max / 16.0), 1.0));   // the level a 4x anisotropic read takes (Godot default level): the short slope, or the long one over 4
-		t.a *= 1.0 + level * mip_keep;
-	}
 	// Light every card the same from both sides, using the crown's soft normals. The relief takes screen slopes, so it comes before the discard.
-	// The slopes are taken for every pixel; only the map read and the tilt stop past RELIEF_FAR, faded over its last fifth.
 	vec3 n = view_normal;
-	float near = bump * (1.0 - smoothstep(RELIEF_FAR * 0.8, RELIEF_FAR, -VERTEX.z));
-	vec3 dp1 = dFdx(VERTEX);
-	vec3 dp2 = dFdy(VERTEX);
-	vec2 duv1 = dFdx(UV);
-	vec2 duv2 = dFdy(UV);
-	if (near > 0.0) {
-		n = relief_d(n, dp1, dp2, duv1, duv2, textureGrad(leaf_normal, UV, duv1, duv2).rg, near);   // explicit slopes: the read sits in a branch
+	// W5 Ultra cost (Lane A 8963dc0b, +2.7 ms p99): the slopes are taken only for the W5 cards (mip_keep or bump above 0). Both are uniforms, so
+	// the test is the same for every pixel of a draw and the slopes stay defined. The older cards (most of the forest) pay nothing.
+	if (mip_keep > 0.0 || bump > 0.0) {
+		vec2 duv1 = dFdx(UV);
+		vec2 duv2 = dFdy(UV);
+		if (mip_keep > 0.0) {
+			vec2 size = vec2(textureSize(leaves, 0));
+			float dx = dot(duv1 * size, duv1 * size);
+			float dy = dot(duv2 * size, duv2 * size);
+			float level = 0.5 * log2(max(max(min(dx, dy), max(dx, dy) / 16.0), 1.0));   // the level a 4x anisotropic read takes (Godot default level): the short slope, or the long one over 4
+			t.a *= 1.0 + level * mip_keep;
+		}
+		// The map read and the tilt stop past RELIEF_FAR, faded over its last fifth.
+		float near = bump * (1.0 - smoothstep(RELIEF_FAR * 0.8, RELIEF_FAR, -VERTEX.z));
+		vec3 dp1 = dFdx(VERTEX);
+		vec3 dp2 = dFdy(VERTEX);
+		if (near > 0.0) {
+			n = relief_d(n, dp1, dp2, duv1, duv2, textureGrad(leaf_normal, UV, duv1, duv2).rg, near);   // explicit slopes: the read sits in a branch
+		}
 	}
 	if (t.a < 0.5) {
 		discard;
@@ -187,6 +191,7 @@ uniform vec2 wet_wind = vec2(1.0, 0.0);     // where the wind blows toward (x, z
 // Bark relief (W5, WORLD_LOOKS_PLAN.md 4.3): the photo bark's normal map (<bark>_normal.png). bump 0 (Low, a bark with no map) reads no texture.
 uniform sampler2D bark_normal : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform float bump = 0.0;
+const float BARK_RELIEF_FAR = 30.0;   // metres: past this a furrow is a pixel or two
 varying float base_h;
 varying float north_face;
 varying float up_face;
@@ -214,11 +219,8 @@ void vertex() {
 
 // A normal-mapped normal without mesh tangents (W5): the tangent frame from the screen slopes of the view position and the UV.
 // m is the map's red and green (OpenGL: green up the picture, against v); the blue is rebuilt.
-vec3 relief(vec3 n, vec3 pos, vec2 uv, vec2 m, float depth) {
-	vec3 dp1 = dFdx(pos);
-	vec3 dp2 = dFdy(pos);
-	vec2 duv1 = dFdx(uv);
-	vec2 duv2 = dFdy(uv);
+// The slopes come in from outside the distance test (a derivative inside a branch that differs between pixels is undefined).
+vec3 relief(vec3 n, vec3 dp1, vec3 dp2, vec2 duv1, vec2 duv2, vec2 m, float depth) {
 	vec3 p2 = cross(dp2, n);
 	vec3 p1 = cross(n, dp1);
 	float s = sign(dot(dp1, p2));   // screen y runs down in Godot 4: without this the frame flips and ridges read as dents (review of #3237)
@@ -231,8 +233,16 @@ vec3 relief(vec3 n, vec3 pos, vec2 uv, vec2 m, float depth) {
 
 void fragment() {
 	vec4 t = texture(bark, UV * uv_scale);
-	if (bump > 0.0) {
-		NORMAL = relief(NORMAL, VERTEX, UV * uv_scale, texture(bark_normal, UV * uv_scale).rg, bump);
+	if (bump > 0.0) {   // a uniform: the slopes inside relief() stay defined
+		float near = bump * (1.0 - smoothstep(BARK_RELIEF_FAR * 0.8, BARK_RELIEF_FAR, -VERTEX.z));   // W5 Ultra cost: no furrow relief past BARK_RELIEF_FAR
+		vec2 buv = UV * uv_scale;
+		vec2 duv1 = dFdx(buv);
+		vec2 duv2 = dFdy(buv);
+		vec3 dp1 = dFdx(VERTEX);
+		vec3 dp2 = dFdy(VERTEX);
+		if (near > 0.0) {
+			NORMAL = relief(NORMAL, dp1, dp2, duv1, duv2, textureGrad(bark_normal, buv, duv1, duv2).rg, near);   // explicit slopes: the read sits in a branch
+		}
 	}
 	vec3 c = t.rgb * COLOR.rgb * tint * 1.3 * lift;                                // was 1.8: the bark read pale and flat (Dave 2026-10-31)
 	c *= vec3(1.06, 0.97, 0.88);                                     // warmer
@@ -921,6 +931,7 @@ const LEAF_RELIEF := 0.7
 const LEAF_MIPMAPS := ["oak", "maple"]   # the W5 512 px cards, imported with mipmaps (their .import); the older small cards keep none
 const LEAF_MIP_KEEP := 0.25   # alpha raised by a quarter a mip level (FOLIAGE_SHADER mip_keep), so far crowns keep their cover
 var relief_on: bool = true   # set_quality
+const NO_RELIEF_ARG := "--no-tree-relief"   # a user argument (after --): all tree relief off at every quality, for a Lane A A/B of its cost
 
 
 func _apply_relief() -> void:
@@ -958,7 +969,7 @@ func set_quality(quality: int) -> void:
 	shadow_m = SHADOW_M[quality]
 	far_flower_m = FAR_FLOWER_M[quality]
 
-	relief_on = quality >= 1
+	relief_on = quality >= 1 and not (NO_RELIEF_ARG in OS.get_cmdline_user_args())   # the switch: Lane A A/B of the relief cost alone
 	Engine.set_meta("tree_relief", relief_on)   # for the felled trunks, stumps and logs (inventory_view.gd _felled_bark), which are not FloraView materials
 	_apply_relief()
 
