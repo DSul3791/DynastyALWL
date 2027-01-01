@@ -168,11 +168,11 @@ static func build_surfaces(entry: Dictionary, h: float, variant: int, far: bool,
 		"wardpine":
 			_wardpine(bark, leaves, rng, h, crown, trunk, variant, far)
 		"wild_apple":
-			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, false, false, fruit, orchard, berries, in_season(entry, season), EVERGREEN_FRUIT.has(str(entry["name"])), GatherRules.unripe(entry, season))
+			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, false, false, fruit, orchard, berries, in_season(entry, season), EVERGREEN_FRUIT.has(str(entry["name"])), GatherRules.unripe(entry, season), str(entry["name"]))
 		"wild_pear":
-			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, true, false, fruit, orchard, berries, in_season(entry, season), EVERGREEN_FRUIT.has(str(entry["name"])), GatherRules.unripe(entry, season))
+			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, true, false, fruit, orchard, berries, in_season(entry, season), EVERGREEN_FRUIT.has(str(entry["name"])), GatherRules.unripe(entry, season), str(entry["name"]))
 		"wild_cherry":
-			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, false, true, fruit, orchard, berries, in_season(entry, season), EVERGREEN_FRUIT.has(str(entry["name"])), GatherRules.unripe(entry, season))
+			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, false, true, fruit, orchard, berries, in_season(entry, season), EVERGREEN_FRUIT.has(str(entry["name"])), GatherRules.unripe(entry, season), str(entry["name"]))
 		"rowan":
 			_rowan(smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, berries)
 		"willow":
@@ -455,6 +455,8 @@ static func _crown_variety(entry: Dictionary, leaves: Acc, twigs: Acc, bark: Acc
 # half way to its own grey, then a third of the way to white. The rank in alpha is kept.
 static func _unripe_finish(fruit: Acc) -> void:
 	for k in range(fruit.c.size()):
+		if fruit.uv[k] == FRUIT_STALK_UV:
+			continue
 		var col: Color = fruit.c[k]
 		var grey: float = col.get_luminance()
 		var muted: Color = Color(lerpf(col.r, grey, 0.5), lerpf(col.g, grey, 0.5), lerpf(col.b, grey, 0.5)).lerp(Color.WHITE, 0.33)
@@ -476,6 +478,8 @@ static func _fruit_finish(fruit: Acc, entry: Dictionary, share: float) -> void:
 		var base: Color = CHERRY_TINT if model == "wild_cherry" else APPLE_TINT
 
 		for k in range(fruit.c.size()):
+			if fruit.uv[k] == FRUIT_STALK_UV:
+				continue
 			var col: Color = fruit.c[k]
 			fruit.c[k] = Color(col.r / base.r * float(want[0]), col.g / base.g * float(want[1]), col.b / base.b * float(want[2]), col.a)
 
@@ -2387,7 +2391,7 @@ static func _bead(acc: Acc, p: Vector3, size: Vector3, c: Color) -> void:
 const EVERGREEN_FRUIT: Array[String] = ["fig", "olive", "pomegranate", "mango", "orange", "lemon"]
 
 
-static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenerator, h: float, crown: float, trunk: float, variant: int, far: bool, season: String, pear: bool = false, cherry: bool = false, fruit: Acc = null, orchard: bool = false, berries: Acc = null, ripe: bool = true, evergreen: bool = false, unripe: bool = false) -> void:
+static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenerator, h: float, crown: float, trunk: float, variant: int, far: bool, season: String, pear: bool = false, cherry: bool = false, fruit: Acc = null, orchard: bool = false, berries: Acc = null, ripe: bool = true, evergreen: bool = false, unripe: bool = false, kind: String = "") -> void:
 	var crop: Acc = berries if berries != null else smooth      # blossom on the berry shader (#234): on the smooth bark it wore the bark grain
 	if fruit == null:
 		fruit = smooth
@@ -2487,7 +2491,10 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 			# Cherry blossom smothers the whole crown.
 			count *= 3
 	elif cherry:
-		count *= 2
+		# Real-size cherries hang two or three on a bud (fruit pass, 1 Jan 2027): fewer buds than the old doubled diamond count keep a tree near 5,000 fruit triangles.
+		count = rng.randi_range(14, 18) if young else rng.randi_range(40, 50)
+	elif pear:
+		count = mini(count, rng.randi_range(45, 55))
 
 	# Fruit hangs from the leaf clumps the tree really has (Dave 11 Dec 2026: "the apples arent even on the branches"; on a young or open tree the crown sum reached past its limbs).
 	var clumps: PackedVector3Array = PackedVector3Array()   # the lowest corner of each leaf card (of each twig card on a bare tree): fruit hangs there, under the clump
@@ -2513,18 +2520,24 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 		var at: Vector3 = center + Vector3(cos(a) * ring * crown_w * depth, v * half_h * depth, sin(a) * ring * crown_w * depth)
 		if not clumps.is_empty():
 			at = clumps[rng.randi() % clumps.size()] + Vector3(rng.randf_range(-0.06, 0.06), rng.randf_range(-0.1, 0.0), rng.randf_range(-0.06, 0.06))   # at a card's lowest corner, under the clump
+			if not blossom and (cherry or pear):
+				at = clumps[rng.randi() % clumps.size()]   # the stalk starts at the card's corner itself, so the fruit hangs from the clump (it floated up to 10 cm off it)
 		if blossom:
 			_cluster(crop, rng, at, rng.randf_range(0.35, 0.5), BLOSSOM_TINT_PEAR if pear or cherry else BLOSSOM_TINT, true)
 		elif cherry:
-			# Cherries hang in small bunches; real ones are 1 to 2 cm, drawn larger so they read.
-			_cluster(fruit, rng, at, 0.28 if orchard else 0.2, CHERRY_TINT, false, rng.randi_range(2, 4), fposmod(float(n) * 0.618034, 1.0))
+			# Cherries (and the plums, figs, citrus... on the cherry model) hang on stalks from the bud, about 1.4 times life size (fruit pass, 1 Jan 2027: they were
+			# 20 cm diamonds). One rank for the bud, so a picked share hides the whole bunch with its stalks.
+			var stone: Array = STONE_FRUIT.get(kind, STONE_FRUIT["cherry"])
+			var tint: Color = STONE_FRUIT_TINT.get(kind, CHERRY_TINT)
+			_hang_bud(fruit, rng, at, float(stone[0]) * (1.0 if orchard else 0.9), float(stone[1]), rng.randi_range(1, int(stone[2])) if int(stone[2]) < 3 else [2, 2, 3][rng.randi() % 3], tint, fposmod(float(n) * 0.618034, 1.0))
 		elif pear:
-			# A small pear, about life size (Dave 11 Dec 2026: fruit looked oversized): a round body under a narrower neck, 9 cm across in an orchard.
+			# A pear about life size (Dave 11 Dec 2026: fruit looked oversized): a fat body under a narrow neck on a short stem, 8 cm across in an orchard (fruit pass: was two diamonds).
 			var c: Color = PEAR_TINT.lerp(Color(0.6, 0.24, 0.1), rng.randf() * 0.4)
 			c.a = fposmod(float(n) * 0.618034, 1.0)
-			var pk: float = 0.6 if orchard else 0.5
-			_bead(fruit, at, Vector3(0.075, 0.08, 0.075) * pk, c)
-			_bead(fruit, at + Vector3(0.0, 0.09, 0.0) * pk, Vector3(0.045, 0.06, 0.045) * pk, c)
+			var pr: float = 0.04 if orchard else 0.032
+			var hang: Vector3 = at + Vector3(rng.randf_range(-0.01, 0.01), -0.03 - PEAR_PROFILE[0][1] * pr, rng.randf_range(-0.01, 0.01))
+			_stalk(fruit, at, hang + Vector3(0.0, PEAR_PROFILE[0][1] * pr * 0.95, 0.0), 0.003, Color(0.3, 0.22, 0.12, c.a))
+			_fruit_lathe(fruit, rng, hang, pr, PEAR_PROFILE, 6, c)
 		else:
 			# Real crab apples are 3 to 4 cm; drawn about twice that so they read.
 			# Round apples (moderator 2026-10-31: not flat red diamonds): a squat sphere with a dimple, a stem and a bright highlight on the shoulder, 9 cm across in an orchard, 7 cm wild.
@@ -2533,6 +2546,175 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 				var apple: Color = APPLE_TINT * rng.randf_range(0.92, 1.1)
 				apple.a = fposmod(float(n) * 0.618034, 1.0)
 				_round_fruit(fruit, at + off, 0.045 if orchard else 0.035, apple, rng)   # life size: an apple 9 cm, a wild one 7 cm (Dave 11 Dec 2026: they looked oversized)
+
+
+# Fruit and berry shapes (world looks fruit pass, coordinator 1 Jan 2027; sheet world-looks/fruit/FRUIT_BEFORE_AFTER.png, shapes designed in Blender,
+# world-looks/fruit/fruit.py). The old shapes were `_bead` diamonds heaped by `_cluster`: cherries 20 cm across, berries heaped in the air under the leaves.
+# Now each fruit is a small lathe body on a stalk from the twig, cane or stalk tip, about 1.4 times life size so a ripe plant still shows at 15 m.
+# Stalk vertices carry FRUIT_STALK_UV, so the fruit recolour (_fruit_finish) and the unripe muting keep their own green-brown colour.
+# Winding: clockwise seen from outside (Godot's front face), as `_bead`.
+const FRUIT_STALK_UV := Vector2(-1.0, -1.0)
+const CHERRY_PROFILE := [[0.0, 0.6], [0.6, 0.82], [1.0, 0.1], [0.72, -0.65], [0.0, -0.92]]      # a heart top round the stalk: 6 sides, 36 triangles
+const BERRY_PROFILE := [[0.0, 1.0], [0.85, 0.5], [0.95, -0.35], [0.0, -0.9]]                   # a small berry: 4 or 5 sides, 16 or 20 triangles
+const AGGREGATE_PROFILE := [[0.0, 0.95], [0.7, 0.7], [1.0, 0.0], [0.75, -0.65], [0.0, -0.9]]   # raspberry, blackberry, cloudberry: 5 sides, 30 triangles, drupelets by vertex
+const CONE_PROFILE := [[0.0, 0.55], [0.75, 0.45], [1.0, 0.0], [0.6, -0.6], [0.0, -1.15]]       # wild strawberry: 6 sides, 36 triangles, seed dots by vertex
+const PEAR_PROFILE := [[0.0, 1.5], [0.3, 1.42], [0.45, 1.0], [0.7, 0.4], [1.0, -0.2], [0.85, -0.8], [0.0, -0.95]]   # pear: 6 sides, 60 triangles
+# Fruit on the cherry model by species: [radius m, height share, most on one bud]. Cherries about 1.4 times life; big fruit at life size.
+const STONE_FRUIT := {
+	"cherry": [0.015, 1.0, 3], "plum": [0.026, 1.15, 1], "damson": [0.017, 1.2, 2], "night_plum": [0.024, 1.1, 1], "fig": [0.026, 1.2, 1], "olive": [0.012, 1.3, 2],
+	"pomegranate": [0.045, 0.95, 1], "mango": [0.05, 1.35, 1], "orange": [0.04, 0.95, 1], "lemon": [0.035, 1.3, 1],
+}
+# Their colours (the old diamonds were all cherry red). The Night plum keeps CHERRY_TINT: its flora.json fruit_color recolours it in _fruit_finish.
+const STONE_FRUIT_TINT := {
+	"plum": Color(0.36, 0.14, 0.36), "damson": Color(0.2, 0.12, 0.32), "fig": Color(0.36, 0.2, 0.3), "olive": Color(0.26, 0.32, 0.12), "pomegranate": Color(0.7, 0.1, 0.1),
+	"mango": Color(0.9, 0.55, 0.15), "orange": Color(1.0, 0.5, 0.05), "lemon": Color(0.95, 0.85, 0.2),
+}
+# Bush and ground berries by species: [radius m, shape, fewest, most on one bunch, height share]. About 1.4 times life size.
+const BERRY_SHAPES := {
+	"raspberry": [0.013, "aggregate", 1, 3, 1.0], "bramble": [0.014, "aggregate", 1, 3, 1.25], "wild_rose": [0.011, "round", 1, 2, 1.5], "blueberry": [0.0075, "round", 3, 5, 0.9],
+	"juniper": [0.0055, "round", 3, 5, 1.0], "elder": [0.0045, "round", 6, 8, 1.0], "hawthorn": [0.0075, "round", 3, 5, 1.1], "sea_buckthorn": [0.0055, "round", 5, 7, 1.15],
+	"drakethorn": [0.008, "round", 3, 4, 1.0], "sunberry": [0.008, "round", 3, 5, 1.0], "honeyspindle": [0.009, "round", 2, 4, 1.4], "sleetberry": [0.006, "round", 3, 5, 1.0],
+	"sunsilver_vine": [0.008, "round", 2, 4, 1.0], "blackthorn": [0.0085, "round", 2, 3, 1.05],
+	"wild_strawberry": [0.0105, "cone", 1, 2, 1.0], "lingonberry": [0.006, "round", 3, 5, 1.0], "cranberry": [0.0075, "round", 2, 3, 1.0],
+	"crowberry": [0.005, "round", 2, 4, 1.0], "cloudberry": [0.011, "aggregate", 1, 1, 1.0],
+}
+
+
+# A lathe body round a vertical axis at `at` (leaning a little at random): `profile` [[radius share, height share], ...] top to bottom, a share of 0 is a
+# pole. Shaded darker underneath. `pattern`: "" plain, "bumps" (drupelets: every other vertex out and lighter), "dots" (seeds: every other vertex pale).
+static func _fruit_lathe(acc: Acc, rng: RandomNumberGenerator, at: Vector3, r: float, profile: Array, segs: int, c: Color, tall: float = 1.0, pattern: String = "") -> void:
+	var turn: float = rng.randf() * TAU
+	var lean: Basis = Basis(Vector3(cos(turn), 0.0, sin(turn)), rng.randf_range(0.0, 0.25))
+	var rings: Array = []
+
+	for i in range(profile.size()):
+		var rx: float = float(profile[i][0])
+		var ry: float = float(profile[i][1]) * tall
+		var shade: float = 1.0 - 0.35 * clampf((0.3 - ry) / 0.9, 0.0, 1.0)
+		var ring: Array = []
+
+		if rx <= 0.0:
+			var pole: Vector3 = Vector3.UP if ry > 0.0 else Vector3.DOWN
+			ring.append(acc.vert(at + lean * Vector3(0.0, ry * r, 0.0), lean * pole, Vector2(0.5, 0.5), Color(c.r * shade, c.g * shade, c.b * shade, c.a)))
+		else:
+			for k in range(segs):
+				var a: float = turn + TAU * (float(k) + (0.5 if i % 2 == 1 else 0.0)) / float(segs)
+				var d: Vector3 = Vector3(cos(a), 0.0, sin(a))
+				var out: float = 1.0
+				var tone: float = shade
+
+				if pattern == "bumps":
+					out = 1.06 if k % 2 == 0 else 0.96
+					tone *= 1.12 if k % 2 == 0 else 0.78
+				var col: Color = Color(c.r * tone, c.g * tone, c.b * tone, c.a)
+
+				if pattern == "dots" and k % 2 == 1 and i > 0 and i < profile.size() - 2:
+					col = Color(lerpf(col.r, 0.95, 0.45), lerpf(col.g, 0.85, 0.45), lerpf(col.b, 0.35, 0.45), c.a)
+				var normal: Vector3 = lean * (d * rx + Vector3.UP * ry * 0.7).normalized()
+				ring.append(acc.vert(at + lean * (d * rx * r * out + Vector3(0.0, ry * r, 0.0)), normal, Vector2(0.5 + d.x * rx * 0.5, 0.5 + d.z * rx * 0.5), col))
+
+		rings.append(ring)
+
+	for i in range(rings.size() - 1):
+		var top: Array = rings[i]
+		var low: Array = rings[i + 1]
+
+		for k in range(segs):
+			var k2: int = (k + 1) % segs
+
+			if top.size() == 1:
+				acc.tri(top[0], low[k], low[k2])
+			elif low.size() == 1:
+				acc.tri(top[k], low[0], top[k2])
+			else:
+				acc.tri(top[k], low[k], top[k2])
+				acc.tri(top[k2], low[k], low[k2])
+
+
+# A thin three-sided stalk from `a` to `b` (6 triangles), marked FRUIT_STALK_UV.
+static func _stalk(acc: Acc, a: Vector3, b: Vector3, r: float, c: Color) -> void:
+	var d: Vector3 = b - a
+
+	if d.length() < 0.001:
+		return
+
+	d = d.normalized()
+	var u: Vector3 = d.cross(Vector3.RIGHT if absf(d.x) < 0.9 else Vector3.BACK).normalized()
+	var w: Vector3 = d.cross(u)
+	var first: int = acc.v.size()
+
+	for end in [a, b]:
+		for k in range(3):
+			var dir: Vector3 = u * cos(TAU * float(k) / 3.0) + w * sin(TAU * float(k) / 3.0)
+			acc.vert(end + dir * r, dir, FRUIT_STALK_UV, c)
+
+	for k in range(3):
+		var k2: int = (k + 1) % 3
+		acc.tri(first + k, first + 3 + k, first + k2)
+		acc.tri(first + k2, first + 3 + k, first + 3 + k2)
+
+
+# One to three stone fruits on long stalks from one bud at `bud` (a cherry: 36 + 6 triangles). `rank` in alpha for every vertex of the bud.
+static func _hang_bud(acc: Acc, rng: RandomNumberGenerator, bud: Vector3, r: float, tall: float, n: int, tint: Color, rank: float) -> void:
+	var long: float = clampf(r * 3.2, 0.03, 0.06)
+	var stalk_c: Color = Color(0.34, 0.38, 0.14, rank)
+
+	for j in range(n):
+		var a: float = rng.randf() * TAU
+		var spread: float = long * (0.45 if n > 1 else 0.15)
+		var end: Vector3 = bud + Vector3(cos(a) * spread, -long * rng.randf_range(0.85, 1.0), sin(a) * spread)
+		var top: float = float(CHERRY_PROFILE[1][1]) * tall * r
+		_stalk(acc, bud, end, maxf(r * 0.08, 0.0012), stalk_c)
+		var shade: float = rng.randf_range(0.9, 1.1)
+		_fruit_lathe(acc, rng, end - Vector3(0.0, top * 0.9, 0.0), r, CHERRY_PROFILE, 6, Color(tint.r * shade, tint.g * shade, tint.b * shade, rank), tall)
+
+
+# A bunch of berries on one stalk from `from` (a cane, twig or plant stalk) to `head`: `shape` is a BERRY_SHAPES row. The middle model (30-60 m) draws one
+# 8-triangle bead the size of the bunch, a little brighter, so a ripe bush still reads by its colour there.
+static func _berry_bunch(acc: Acc, rng: RandomNumberGenerator, from: Vector3, head: Vector3, shape: Array, c: Color, mid: bool) -> void:
+	var r: float = float(shape[0])
+	var kind: String = str(shape[1])
+	var n: int = rng.randi_range(int(shape[2]), int(shape[3]))
+	var tall: float = float(shape[4])
+	var spread: float = r * (1.0 + 0.55 * float(n - 1))
+
+	if mid:
+		var size: float = r * (1.3 + 0.35 * float(n - 1))
+		_bead(acc, head - Vector3(0.0, r, 0.0), Vector3(size, size * tall, size), Color(minf(c.r * 1.15, 1.0), minf(c.g * 1.15, 1.0), minf(c.b * 1.15, 1.0), c.a))
+		return
+
+	_stalk(acc, from, head, maxf(r * 0.12, 0.001), Color(0.36, 0.34, 0.18, c.a))
+
+	for j in range(n):
+		var a: float = rng.randf() * TAU
+		var d: float = 0.0 if n == 1 else sqrt(rng.randf()) * spread
+		var at: Vector3 = head + Vector3(cos(a) * d, -r * tall * rng.randf_range(0.8, 1.6), sin(a) * d)
+		var shade: float = rng.randf_range(0.88, 1.1)
+		var col: Color = Color(c.r * shade, c.g * shade, c.b * shade, c.a)
+
+		match kind:
+			"aggregate":
+				_fruit_lathe(acc, rng, at, r, AGGREGATE_PROFILE, 5, col, tall, "bumps")
+			"cone":
+				_fruit_lathe(acc, rng, at, r, CONE_PROFILE, 6, col, tall, "dots")
+				_calyx(acc, at + Vector3(0.0, 0.5 * r * tall, 0.0), r)
+			_:
+				_fruit_lathe(acc, rng, at, r, BERRY_PROFILE, 4 if r < 0.006 else 5, col, tall)
+
+
+# A green five-point star on top of a strawberry (5 triangles, both faces).
+static func _calyx(acc: Acc, at: Vector3, r: float) -> void:
+	var green: Color = Color(0.22, 0.4, 0.12, 1.0)
+	var hub: int = acc.vert(at + Vector3(0.0, r * 0.08, 0.0), Vector3.UP, FRUIT_STALK_UV, green)
+	var tips: Array = []
+
+	for k in range(5):
+		var a: float = TAU * float(k) / 5.0
+		tips.append(acc.vert(at + Vector3(cos(a) * r * 1.05, -r * 0.15, sin(a) * r * 1.05), Vector3.UP, FRUIT_STALK_UV, green))
+
+	for k in range(5):
+		acc.tri(hub, tips[(k + 1) % 5], tips[k])
+		acc.tri(hub, tips[k], tips[(k + 1) % 5])
 
 
 # A round fruit (Dave 1 Nov: "not apple shaped, make them smooth"): an apple profile turned on a lathe, 12 segments and 6 ring bands (144 triangles), widest above the middle, a dimple at the
@@ -2941,10 +3123,10 @@ static func in_season(entry: Dictionary, season: String) -> bool:
 # `bare`: leafless (winter). An empty season keeps the old always-fruiting look (offline checks).
 static func _fruit_state(entry: Dictionary, season: String, stripped: bool, bloom_in: Array, mid: bool = false) -> Dictionary:
 	if season == "":
-		return {"fruit": not stripped, "bloom": true, "bare": false, "legacy": true, "mid": mid}
+		return {"fruit": not stripped, "bloom": true, "bare": false, "legacy": true, "mid": mid, "name": str(entry.get("name", ""))}
 
 	var ripe_in: Array = entry.get("season", [])
-	return {"fruit": (ripe_in.has(season) or ripe_in.has("all")) and not stripped, "bloom": bloom_in.has(season), "bare": season == "winter", "legacy": false, "mid": mid}
+	return {"fruit": (ripe_in.has(season) or ripe_in.has("all")) and not stripped, "bloom": bloom_in.has(season), "bare": season == "winter", "legacy": false, "mid": mid, "name": str(entry.get("name", ""))}
 
 
 # A shrub-only leaf spray (Dave 2026-10-23: leaves were round puffs): two narrow cards in a shallow V pointing along `along`, like a
@@ -3059,7 +3241,8 @@ static func _cane_shrub(look: Dictionary, bark: Acc, leaves: Acc, rng: RandomNum
 			if not far and show_bloom and bloom_color != null and bool(state["bloom"]):
 				_flat_blossom(crop, rng, at + Vector3(0.0, leaf_size * 0.3, 0.0) + out * leaf_size * 0.3, crown * 0.045, bloom_color)
 
-			if far or rng.randf() > float(look.get("rate", 0.45)):
+			var shape: Array = BERRY_SHAPES.get(str(state.get("name", "")), [])
+			if far or rng.randf() > float(look.get("rate", 0.45)) * (1.25 if not shape.is_empty() else 1.0):   # real-size bunches: a quarter more of them, so a ripe bush still shows
 				continue
 
 			var low: Vector3 = at + Vector3(0.0, -leaf_size * 0.95, 0.0) + out * leaf_size * 0.3
@@ -3069,6 +3252,10 @@ static func _cane_shrub(look: Dictionary, bark: Acc, leaves: Acc, rng: RandomNum
 			# Old look (no season): flowers and fruit mixed. Otherwise fruit only when ripe in this season (and not picked bare).
 			if legacy and look["flower"] != null and flower_roll:
 				_cluster(crop, rng, low + Vector3(0.0, leaf_size * 1.1, 0.0), crown * float(look.get("cluster", 0.14)), look["flower"], true, rng.randi_range(5, 7))
+			elif bool(state["fruit"]) and look["fruit"] != null and not shape.is_empty():
+				# A bunch on its own stalk from the cane (fruit pass, 1 Jan 2027: diamonds heaped under the leaves).
+				var on_cane: Vector3 = at + out * minf(leaf_size * 0.15, 0.03)
+				_berry_bunch(crop, rng, on_cane, on_cane + Vector3(0.0, -minf(leaf_size * 0.45, 0.07), 0.0), shape, look["fruit"] if ripe else look["unripe"], mid)
 			elif bool(state["fruit"]) and look["fruit"] != null:
 				_cluster(crop, rng, low, crown * float(look.get("cluster", 0.14)), look["fruit"] if ripe else look["unripe"], false, rng.randi_range(3, 8) if look.has("cluster") else rng.randi_range(6, 9))
 
@@ -3134,6 +3321,13 @@ static func _ground_berry(look: Dictionary, bark: Acc, leaves: Acc, rng: RandomN
 			continue
 
 		var ripe: bool = rng.randf() < 0.7
+		var shape: Array = BERRY_SHAPES.get(str(state.get("name", "")), [])
+
+		if not shape.is_empty():
+			# The berry hangs from the stalk tip (fruit pass, 1 Jan 2027).
+			_berry_bunch(crop, rng, tip, tip + Vector3(0.0, -0.03, 0.0) + out * 0.01, shape, look["berry"] if ripe else look["unripe"], bool(state.get("mid", false)))
+			continue
+
 		var hang: Vector3 = tip + Vector3(0.0, -bead * 0.6, 0.0)
 		_cluster(crop, rng, hang, bead * 1.1, look["berry"] if ripe else look["unripe"], false, int(look["count"]) + 1)
 
@@ -3364,7 +3558,7 @@ static func _blackthorn(bark: Acc, leaves: Acc, rng: RandomNumberGenerator, h: f
 				_leaf_spray(leaves, rng, n, Vector3(rng.randfn(), rng.randf_range(-0.3, 0.5), rng.randfn()), crown * 0.11, shade * 1.05)
 
 				if not far and rng.randf() < 0.22 and bool(state["fruit"]):
-					_cluster(crop, rng, n + Vector3(0.0, -crown * 0.04, 0.0), crown * 0.0085, SLOE_COLOR, false, rng.randi_range(3, 4))
+					_berry_bunch(crop, rng, n, n + Vector3(0.0, -0.025, 0.0), BERRY_SHAPES["blackthorn"], SLOE_COLOR, bool(state.get("mid", false)))   # sloes on short stalks (fruit pass: diamonds)
 
 	# Leaf sprays low in the bush as well, so it is full from the top down to the ground (Dave 2026-10-23).
 	if not far and not small and not bloom and not bare:
