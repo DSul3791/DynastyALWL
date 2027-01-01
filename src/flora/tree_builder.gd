@@ -618,10 +618,16 @@ static func _curve_branch(acc: Acc, points: Array, r0: float, r1: float, color: 
 		tangent = tangent.normalized()
 
 		if k == 0:
-			var ref: Vector3 = Vector3.UP if absf(tangent.y) < 0.9 else Vector3.RIGHT
-			side = tangent.cross(ref).normalized()
-		else:
-			side = (side - tangent * side.dot(tangent)).normalized()   # carried along the curve, so the ring does not twist
+			# The limb's own plane (its control points lie in one upright plane): square to every tangent, so no ring twists.
+			var chord: Vector3 = (points[3] as Vector3) - (points[0] as Vector3)
+			side = chord.cross(Vector3.UP)
+
+			if side.length() < 0.001:
+				side = tangent.cross(Vector3.RIGHT)
+
+			side = side.normalized()
+
+		side = (side - tangent * side.dot(tangent)).normalized()   # kept square to the curve
 
 		var other: Vector3 = tangent.cross(side).normalized()
 		var radius: float = lerpf(r0, r1, float(k) / float(segs))
