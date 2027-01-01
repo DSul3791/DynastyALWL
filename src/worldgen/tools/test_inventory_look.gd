@@ -114,8 +114,8 @@ func _check_step_c() -> void:
 	var pinned = PinnedRecipe.new(view)
 	pinned.number = 9
 	var lines: Array = pinned.lines()
-	check(lines.size() == 2 and str(lines[0]["text"]) == "Twine  2 / 5" and not bool(lines[0]["done"]), "the pinned card lists what is short, with the count")
-	check(bool(lines[1]["done"]) and str(lines[1]["text"]) == "Stick  2 / 2", "and ticks what is met")
+	check(lines.size() == 2 and str(lines[0]["text"]) == "Twine  need 5, have 2" and not bool(lines[0]["done"]), "the pinned card lists what is short, with the count")
+	check(bool(lines[1]["done"]) and str(lines[1]["text"]) == "Stick  need 2, have 3", "and ticks what is met")
 	view.stock[1] = 5
 	check(bool(pinned.lines()[0]["done"]), "it ticks once you have gathered enough")
 	view.stock[1] = 2
