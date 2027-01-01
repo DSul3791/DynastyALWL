@@ -111,7 +111,7 @@ const ART_OVERRIDES := {
 	"flower_pot_kit": {"shape": "parcel", "color": "#b8703a", "size": 1.0, "bits": ["pot"]},
 	"antler_mount_kit": {"shape": "parcel", "color": "#c8b890", "size": 1.0, "bits": ["prop"]},
 	"nettles": {"shape": "leaves", "color": "#4a8a3a", "size": 1.0},
-	"nettle_tea": {"shape": "bottle", "color": "#5f8a2a", "size": 0.8},   # QA #220: a flask like the other teas (was a bowl of soup, "looks like a white pie")
+	"nettle_tea": {"shape": "dish", "color": "#7a9a3a", "size": 1.0, "bits": ["soup", "#a0b860"]},
 	"wild_apples": {"shape": "fruit", "color": "#8aa83a", "size": 0.62, "bits": ["blush"]},
 	"clay_jug": {"shape": "jug", "color": "#b8703a", "size": 1.0},
 	"candle": {"shape": "candle", "color": "#d6c493", "size": 1.0},

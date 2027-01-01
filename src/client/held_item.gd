@@ -5184,8 +5184,9 @@ func _make_container_model() -> Node3D:
 	return node
 
 
-# QA #237 (DungeonMaster 31 Dec 2026: the held bucket "seems to be at the wrong angle, and missing a handle"): a bucket is its own look, stave body and
-# rope bail, carried by the bail: the top of the bail sits in the hand and the "hang" meta keeps it upright with the world (_hang_net), as the net hangs.
+# QA #237 (DungeonMaster 31 Dec 2026: the held bucket "seems to be at the wrong angle, and missing a handle"): a bucket is its own look (its model file,
+# hand_gear/bucket.glb, or the basic_look stave bucket with its rope bail), carried from the top: the look's top sits in the hand and the "hang" meta
+# keeps it upright with the world (_hang_net), as the net hangs.
 # Before, it was the plain drum above, laid along the hand's +Y like a tool's haft (tilted), with no bail.
 func _make_bucket_model(id: String) -> Node3D:
 	var node: Node3D = Node3D.new()
