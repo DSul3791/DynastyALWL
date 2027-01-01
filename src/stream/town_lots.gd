@@ -331,3 +331,17 @@ static func level_lot(town, t: Dictionary, w: String, k: int, rect: Dictionary, 
 	town._order_ready(t["jobs"].back())
 	town._dirty = true
 	town._log(t, "Pax: %s's lot to be cleared and levelled %s" % [what, when])
+
+
+# True when p is within r of the centreline of any road or path order of the town, open or done (moved from ServerTown._near_road, which
+# still calls it).
+static func near_road(t: Dictionary, p: Vector2, r: float) -> bool:
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) in ["road", "path"] and job.has("a"):
+			var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
+			var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
+
+			if Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p) < r:
+				return true
+
+	return false

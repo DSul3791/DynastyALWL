@@ -6560,15 +6560,7 @@ func _level_lot(t: Dictionary, w: String, k: int, rect: Dictionary, what: String
 
 
 func _near_road(t: Dictionary, p: Vector2, r: float) -> bool:
-	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) in ["road", "path"] and job.has("a"):
-			var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
-			var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
-
-			if Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p) < r:
-				return true
-
-	return false
+	return TownLots.near_road(t, p, r)   # moved to town_lots.gd for the line cap
 
 
 func _plan_pieces(path: String) -> Array:
