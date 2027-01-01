@@ -292,7 +292,7 @@ var _sync_seen: Dictionary = {}     # peer -> what the full sync last found for 
 var _still_fine: Dictionary = {}    # FINE_M cell -> {id: true}
 var _still_near: Dictionary = {}    # NEAR_M cell -> {id: true}
 var _still_at: Dictionary = {}      # id -> [FINE_M cell, NEAR_M cell]
-var _rest: Dictionary = {}          # id -> true: every other record, filed again each full sync
+var _rest: Dictionary = {}          # id -> Vector4(pos, count + fire state and lit flag below the point) at the last full sync (true until then): every other record, filed again each full sync; a change marks its cell (_cell_mark)
 var _still_next: int = 0            # ids below this have been filed (still or rest)
 var _still_valid: bool = false      # false: file everything again at the next full sync (a load, a reset)
 var _still_queue: Array = []        # the still ids left to check this round
@@ -13504,10 +13504,16 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 	var row_memo: Dictionary = {}   # world id -> its row, built once this sync for every player it goes to when it is the same for all (no site list, no bellows)
 	var rows_built: int = 0         # _sync_row calls this sync (soak: sync_parts)
 	var site_usec: int = 0          # _site_view time, while part_profile is on
-	var infos: Dictionary = {}      # fine cell -> [sum, every record the same for every player, lowest y, highest y], once this sync
+	var infos: Dictionary = {}      # fine cell -> [sum, every record the same for every player, lowest y, highest y, summed in this sync], once this sync
 	var cell_ids: Dictionary = {}   # fine cell -> its ids, still and rest, once this sync
 	var long_piles: Array = []
 	_site_cells_due = true   # filed at the first building site a player sees this sync (_site_memo_of), not every sync: a walk of every record
+	_sum_sync_no += 1
+
+	if _sum_sync_no % SUM_TURNS == 0:
+		for fc in _cell_sums.keys():
+			if _sum_sync_no - int(_cell_sums[fc][5]) >= sum_turns:
+				_cell_sums.erase(fc)   # too old to be used: summed again when next looked at
 
 	_still_file()
 
@@ -13522,6 +13528,18 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 
 		if it.has("fire") and fire_is_lit(int(it["fire"]["state"])):
 			lit.append([at, fire_tier_of(int(it["fire"]["state"]))])
+
+		# w: the count, and below the point the fire's state and a fixture's lit flag (8 bits; exact in a float for counts under 65,536).
+		# A fire, torch or lantern lit or put out, from any file, marks its cell at the next sync at every distance (coordinator 1 Jan 2027,
+		# Dave's late flames, #3220): the lit state is written in ~40 places, and this loop sees every such record each second.
+		var flame: int = (clampi(int(it["fire"]["state"]) + 1, 0, 127) if it.has("fire") else 0) * 2 + (1 if it.has("struct") and bool(it["struct"].get("lit", false)) else 0)
+		var now_at: Vector4 = Vector4(at.x, at.y, at.z, float(it["count"]) + float(flame) / 256.0)
+		var was_at: Variant = _rest[id]
+
+		if not (was_at is Vector4) or was_at != now_at:
+			if was_at is Vector4:
+				_cell_mark(at)   # moved, counted, lit or put out since the last sync, from any file: its cell is summed again
+			_rest[id] = now_at
 
 		if int(it["count"]) > LogPileScript.PYRAMID and _is_log_pile(it):
 			long_piles.append(id)   # past its first block a pile's run can outgrow NEAR_SLACK_M (_log_near_ids)
@@ -13599,6 +13617,7 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 					cell_ids[fc] = ids
 
 				if ids.is_empty():
+					_cell_sums.erase(fc)
 					continue
 
 				var south: float = float(cz) * FINE_M - here.z
@@ -13617,9 +13636,17 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 
 					if info.is_empty():
 						var t_info: int = Time.get_ticks_usec() if part_profile else 0
-						info = _cell_info(ids, rec_memo)
+						info = _cell_row(fc, ids, rec_memo, false)   # the kept row when the cell cannot have changed (SYNC_CELLS_PLAN.md)
 						infos[fc] = info
 						info_usec += Time.get_ticks_usec() - t_info if part_profile else 0
+
+					# A kept row is summed again near this player, and before a player would store it or walk the cell: cells_seen holds only
+					# a sum made in this sync, so a stale sum is never paired with fresh rows (plan review 1 Jan 2027, finding 2).
+					if not bool(info[4]) and (gap_x * gap_x + gap_z * gap_z <= NEAR_FULL_M * NEAR_FULL_M or (bool(info[1]) and cells_seen.get(fc, -1) != info[0])):
+						var t_fresh: int = Time.get_ticks_usec() if part_profile else 0
+						info = _cell_row(fc, ids, rec_memo, true)
+						infos[fc] = info
+						info_usec += Time.get_ticks_usec() - t_fresh if part_profile else 0
 
 					var dy: float = maxf(absf(float(info[2]) - here.y), absf(float(info[3]) - here.y))
 					inside = bool(info[1]) and far_x * far_x + far_z * far_z + dy * dy <= reach2
@@ -13799,6 +13826,8 @@ func _still_file() -> void:
 		_still_at = {}
 		_rest = {}
 		_still_queue = []
+		_cell_sums = {}
+		_cell_marks = {}
 
 		for id in _items:
 			_file_one(int(id))
@@ -13842,6 +13871,7 @@ func _file_one(id: int) -> void:
 func _refile(id: int) -> void:
 	if _still_at.has(id) and _items.has(id):
 		_still_put(id)
+		_cell_mark(_items[id]["pos"])   # a move inside its cell changes no cell list
 
 
 func _still_put(id: int) -> void:
@@ -13989,6 +14019,53 @@ func _seen_drop(seen: Dictionary, id: int) -> void:
 		(seen["in"][fc] as Dictionary).erase(id)
 		(seen["cells"] as Dictionary).erase(fc)
 		(seen["where"] as Dictionary).erase(id)
+
+
+# Kept cell sums (SYNC_CELLS_PLAN.md, 1 Jan 2027). The scan's cost was _cell_info for every cell inside NEAR_M of a player, each second (live 16460:
+# sync-world-items in 496 slow ticks; scan 59-82 ms with only ~250 records looked at). A cell's row is kept and used again while its id list is the
+# same and every id is still there, it is not marked, and it is not its turn (one cell in SUM_TURNS each sync, so any change shows within
+# SUM_TURNS seconds); within NEAR_FULL_M of a player it is always summed. Marks: the full sync's _rest loop (a non-still record moved, counted,
+# lit or put out, from any file), _refile (a still record moved in its cell) and the busy flare. A change that moves none of these (a fill step, a struct field) 40-100 m
+# from every player shows up to SUM_TURNS seconds late, and so does a count change on a still record (a leaf pile partly taken, boulder
+# wear). A record put in or taken away is never late (the id list); a still record moved without _refile waits for the still check or its turn.
+const SUM_TURNS := 8
+const NEAR_FULL_M := 40.0
+var cell_sum_cache: bool = true     # tests: false sums every cell every sync, as before
+var sum_turns: int = SUM_TURNS      # tests: a huge value turns the turns off, to test the marks and id lists alone
+var cell_sums_made: int = 0         # _cell_info calls by the sync (tests, probes)
+var _cell_sums: Dictionary = {}     # fine cell -> [sum, same, low y, high y, ids, _sum_sync_no when summed]
+var _cell_marks: Dictionary = {}    # fine cell -> true: something in it changed since its row was kept
+var _sum_sync_no: int = 0
+
+
+func _cell_mark(at: Vector3) -> void:
+	_cell_marks[Vector2i(int(floor(at.x / FINE_M)), int(floor(at.z / FINE_M)))] = true
+
+
+# -> [sum, same, low y, high y, summed in this sync]. `fresh` true: always summed.
+func _cell_row(fc: Vector2i, ids: Array, rec_memo: Dictionary, fresh: bool) -> Array:
+	if cell_sum_cache and not fresh:
+		var row: Array = _cell_sums.get(fc, [])
+
+		if not row.is_empty() and not _cell_marks.has(fc) and _sum_sync_no - int(row[5]) < sum_turns and posmod(fc.x * 7 + fc.y * 3 + _sum_sync_no, sum_turns) != 0 and row[4] == ids:
+			if _items.has_all(ids):
+				return [row[0], row[1], row[2], row[3], false]
+
+			for id in ids:
+				if not _items.has(id) and _still_at.has(id):
+					_still_out(id)   # a still record taken since: out of its cell now, not at the still check's turn (plan review finding 1)
+
+			ids = ids.filter(func(id): return _items.has(id))   # the list the next sync files, so the row is kept from then on
+
+	var info: Array = _cell_info(ids, rec_memo)
+	cell_sums_made += 1
+	_cell_marks.erase(fc)
+
+	if cell_sum_cache:
+		_cell_sums[fc] = [info[0], info[1], info[2], info[3], ids, _sum_sync_no]
+
+	info.append(true)
+	return info
 
 
 # One fine cell's [sum, every record the same for every player, lowest y, highest y]. The sum is of every id in it and its signature, in
@@ -31582,6 +31659,7 @@ func _smithy_burn(id: int, spent: float) -> bool:
 		if def.has("needs_running_water"):   # a sawmill: its saw is seen working (the world row's "saw", MillMotion)
 			if not _busy_ms.has(id):
 				_dirty = true
+				_cell_mark(it["pos"])
 
 			_busy_ms[id] = SimTime.msec()
 
@@ -31599,6 +31677,7 @@ func _smithy_burn(id: int, spent: float) -> bool:
 
 			if _busy_ms.erase(id):
 				_dirty = true   # back to cold: its row goes out again
+				_cell_mark(it["pos"])
 
 			return false
 
@@ -31611,6 +31690,7 @@ func _smithy_burn(id: int, spent: float) -> bool:
 
 	if not _busy_ms.has(id):
 		_dirty = true   # the flare: its row goes out again
+		_cell_mark(it["pos"])
 
 	_busy_ms[id] = SimTime.msec()
 	return true
@@ -31627,6 +31707,9 @@ func _settle_busy() -> void:
 		if not _items.has(id) or now - int(_busy_ms[id]) > BUSY_HOLD_MS:
 			_busy_ms.erase(id)
 			_dirty = true   # back to its idle coals: its row goes out again
+
+			if _items.has(id):
+				_cell_mark(_items[id]["pos"])
 
 
 # --- Fuel sources (GOALS-REPAIR R6; A-28, A-30, A-31; master s2.5) ---
