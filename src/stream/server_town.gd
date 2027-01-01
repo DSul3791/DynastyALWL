@@ -10354,6 +10354,7 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 # The haulers pick up the logs the road and the yard's clearing left lying near this stop and lay them on the yard's piles, one pile per log kind
 # in a row along the yard's far end (Dave 19 Dec 2026: "the logs can be piled up along outside the building on the warehouse lot").
 func _haul_step(t: Dictionary, job: Dictionary) -> bool:
+	if job.has("dropoff"): return preload("res://src/stream/town_deposit.gd").carry_step(self, t, job)   # the drop-off's bought goods to the store (slice 5b)
 	var stops: Array = job["stops"]
 
 	if int(job["i"]) >= stops.size():
