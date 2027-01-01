@@ -5582,6 +5582,7 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 		_dirty = true
 		return false
 
+	if preload("res://src/stream/town_fit.gd").wait_fit(self, t, job, site): return false   # a fitting waits at the back; structure first (Dave 1 Jan 2027)
 	if job.has("sites"):   # a building from a plan: this site waits; the next goes on if it is no higher than layer_m over the lowest waiting site
 		var waiting: Array = job.get("waiting", [])   # (Lane A #2724: sent to the back, roofs went in before the walls under them)
 		waiting.append([site, float(job["at"][0]), float(job["at"][1]), float(job.get("y", 0.0))])
@@ -5828,7 +5829,7 @@ func _no_source(t: Dictionary, rows: Array, job: Dictionary = {}) -> String:
 		_raw_needs(str(row[0]), int(row[1]), raw, 0, t)
 
 		for item in raw:
-			if item in ["lumber", "log"] or str(item).begins_with("log_") or _gathered(job, item) or (_yard_has(t, item) and not ((cfg.get("fit_later", []) as Array).has(item) and _yard_count(t, item) <= 0)) or _town_makes(t, item):
+			if item in ["lumber", "log"] or str(item).begins_with("log_") or _gathered(job, item) or (_yard_has(t, item) and not ((cfg.get("fit_later", []) as Array).has(item) and _yard_count(t, item) <= 0)) or (_town_makes(t, item) and preload("res://src/stream/town_fit.gd").inputs_ok(self, t, item)):   # a smith's part: its goods too (town_fit.gd)
 				continue
 
 			if trade == null or not trade.town_item_stocked(item) or (cfg.get("fit_later", []) as Array).has(item):   # fit_later (metal windows): left out until the town makes them; Tom never buys them (coordinator 27 Dec 2026)
@@ -6095,7 +6096,7 @@ func _place_plan(t: Dictionary, w: String) -> bool:   # true when it laid or tri
 		return true
 
 	var sites: Array = b["sites"]
-	sites.sort_custom(func(p, q): return snappedf(float(p[3]), 0.1) < snappedf(float(q[3]), 0.1) or (snappedf(float(p[3]), 0.1) == snappedf(float(q[3]), 0.1) and int(p[4]) < int(q[4])))   # from the ground up; at one height, in the plan's order
+	preload("res://src/stream/town_fit.gd").sort_sites(sites, pieces)   # structure first, then fittings (Dave 1 Jan 2027); each from the ground up, at one height in the plan's order
 	var keep: Dictionary = {}   # the plan pieces the town uses later, by blueprint (the warehouse's crates and desk; Lane A #2735: the sites list lost them)
 
 	for bp in wc.get("keep_bps", []):

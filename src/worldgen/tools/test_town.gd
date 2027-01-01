@@ -6415,6 +6415,18 @@ func _init() -> void:
 	scan_town._step_job(ht, gap_job)
 	scan_town._step_job(ht, gap_job)
 	check(int(gap_job["site"]) == 2 and str(gap_job["left_out"][0][4]) == "metal_window" and not gap_job.has("blocked_day"), "no metal window anywhere: site 1 is left out and site 2 goes on")
+	# A kept world stalled like live 16460 (hall 217/642 since day 131): the Improved smithy stands, the hall's window site has waited days for a
+	# metal window whose glass has no source. With the fix the window site is left out and the next site goes on (town_fit.gd inputs_ok).
+	var hall_works_was: Array = (ht.get("works", []) as Array).duplicate()
+	ht["works"] = hall_works_was + ["blacksmith", "blacksmithy"]
+	var hall_stuck: Dictionary = {"id": "hall_stuck", "kind": "build", "works": "town_hall", "name": "the town hall", "state": "working", "site": 1, "y": 0.0, "sites": [[2, 0.0, 0.0, 0.0], [3, 0.0, 0.0, 0.5]],
+		"waiting": [], "at": [0.0, 0.0], "stock": {}, "spare": {}, "prio": 430, "after": [], "workers": [], "blocked_day": scan_town._day(scan_town._now()) - 20}
+	wet.site_need = {"metal_window": 1}
+	scan_town._step_job(ht, hall_stuck)
+	scan_town._step_job(ht, hall_stuck)
+	check(int(hall_stuck["site"]) == 2 and str(hall_stuck.get("left_out", [[0, 0, 0, 0, ""]])[0][4]) != "" and not hall_stuck.has("blocked_day"),
+		"a kept hall stalled on a metal window (smith stands, no glass anywhere): the window site is left out and the next site goes on (%s)" % str(hall_stuck))
+	ht["works"] = hall_works_was
 	check(scan_town._no_source(ht, [["bronze_ingot", 4]]) == "tin_ingot" and scan_town._no_source(ht, [["horn_pane", 1]]) == "horn_pane", "bronze ingots are made from copper and tin ingots (part_recipes): no tin on a shelf list, no bronze")
 	mill_trade.stocked = ["iron_ingot", "copper_ingot", "tin_ingot"]
 	check(scan_town._no_source(ht, [["bronze_ingot", 4], ["stick", 3]]) == "", "with tin on a shelf list the bronze has a source")
