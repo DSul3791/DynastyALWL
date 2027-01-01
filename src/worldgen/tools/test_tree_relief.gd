@@ -1,0 +1,111 @@
+extends SceneTree
+
+# World looks W5 (WORLD_LOOKS_PLAN.md 4.3): photo bark and leaf cards with normal maps. Checks that every bark and leaf material gets its normal
+# map, that the normal maps switch off on Low (the GTX 1050 Ti rule) and on at Medium, that pines and spruces wear the pine bark and oaks do not,
+# and that the textures keep their sizes (never smaller than before: NEVER downgrade models or textures).
+#   godot --headless --path . --script res://src/worldgen/tools/test_tree_relief.gd
+
+const FloraView := preload("res://src/flora/flora_view.gd")
+const TreeBuilder := preload("res://src/flora/tree_builder.gd")
+
+var _failures: int = 0
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+	_failures += 0 if ok else 1
+
+
+func _entry(rows: Array, tree_name: String) -> Dictionary:
+	for row in rows:
+		if str(row.get("name", "")) == tree_name:
+			return row
+
+	return {}
+
+
+func _init() -> void:
+	var constants: Dictionary = (load("res://src/flora/flora_view.gd") as Script).get_script_constant_map()
+
+	for shader_name in ["FOLIAGE_SHADER", "BARK_SHADER"]:
+		var code: String = str(constants.get(shader_name, ""))
+		_check(code.contains("uniform float bump = 0.0;") and code.contains("vec3 relief("), "%s has the relief (bump 0 by default)" % shader_name)
+		_check(code.contains("if (bump > 0.0)"), "%s reads the normal map only when bump > 0" % shader_name)
+
+	var foliage: String = str(constants.get("FOLIAGE_SHADER", ""))
+	_check(foliage.find("relief(") < foliage.find("discard;"), "the leaf relief (screen slopes) comes before the discard")
+
+	# Sizes: bark 512x1024, leaf cards 512 (conifer and palm 512x256), each with a normal map of the same size.
+	var sizes: Dictionary = {
+		"bark": Vector2i(512, 1024), "bark_pine": Vector2i(512, 1024), "bark_smooth": Vector2i(512, 1024), "bark_birch": Vector2i(512, 1024),
+		"leaf_broad": Vector2i(512, 512), "leaf_oak": Vector2i(512, 512), "leaf_maple": Vector2i(512, 512), "leaf_willow": Vector2i(512, 512),
+		"leaf_rowan": Vector2i(512, 512), "twig_birch": Vector2i(512, 512), "leaf_conifer": Vector2i(512, 256), "leaf_palm": Vector2i(512, 256),
+	}
+
+	for tex_name in sizes:
+		for suffix in ["", "_normal"]:
+			var tex: Texture2D = FloraView._load_texture("res://assets/trees/%s%s.png" % [tex_name, suffix])
+			var got: Vector2i = Vector2i(tex.get_width(), tex.get_height()) if tex != null else Vector2i.ZERO
+			_check(got == sizes[tex_name], "%s%s.png is %dx%d (%dx%d)" % [tex_name, suffix, sizes[tex_name].x, sizes[tex_name].y, got.x, got.y])
+
+	# Materials: each bark and each card with a map gets it; Low turns the relief off, Medium on.
+	var view = FloraView.new()
+	view._make_tree_materials()
+
+	for key in FloraView.BARK_RELIEF:
+		var material: ShaderMaterial = view._tree_materials.get(key) as ShaderMaterial
+		_check(material != null and material.get_shader_parameter("bark_normal") is Texture2D, "%s has its bark normal map" % key)
+
+	for key in FloraView.LEAF_NORMALS:
+		var material: ShaderMaterial = view._tree_materials.get(key) as ShaderMaterial
+		_check(material != null and material.get_shader_parameter("leaf_normal") is Texture2D, "%s card has its normal map" % key)
+
+	view.set_quality(0)
+	var low_off: bool = true
+
+	for key in view._tree_materials:
+		var material: ShaderMaterial = view._tree_materials[key] as ShaderMaterial
+
+		if material != null and material.get_shader_parameter("bump") != null:
+			low_off = low_off and float(material.get_shader_parameter("bump")) == 0.0
+
+	_check(low_off, "Low: every bump is 0 (no normal map reads)")
+	view.set_quality(1)
+	var med_on: bool = true
+
+	for key in FloraView.BARK_RELIEF.keys() + FloraView.LEAF_NORMALS:
+		var material: ShaderMaterial = view._tree_materials.get(key) as ShaderMaterial
+		med_on = med_on and material != null and float(material.get_shader_parameter("bump")) > 0.0
+
+	_check(med_on, "Medium: every bark and mapped leaf card has bump > 0")
+	var fern: ShaderMaterial = view._tree_materials.get("fern") as ShaderMaterial
+	_check(fern != null and float(fern.get_shader_parameter("bump") if fern.get_shader_parameter("bump") != null else 0.0) == 0.0, "a card with no normal map (fern) keeps bump 0")
+
+	# Pine bark: the pines and spruces draw their trunks with it; the oak keeps the rough bark.
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string("res://data/tables/flora.json"))
+	var rows: Array = parsed["entries"] if parsed is Dictionary else []
+	var pine: Material = view._tree_materials["pine_bark"]
+	var rough: Material = view._tree_materials["bark"]
+
+	for tree_name in ["scots_pine", "spruce", "oak"]:
+		var entry: Dictionary = _entry(rows, tree_name)
+		_check(not entry.is_empty(), "%s is a flora.json species" % tree_name)
+
+		if entry.is_empty():
+			continue
+
+		var on_pine: bool = false
+		var on_rough: bool = false
+
+		for surface in TreeBuilder.build_surfaces(entry, 12.0, 0, false, view._tree_materials):
+			on_pine = on_pine or surface[1] == pine
+			on_rough = on_rough or surface[1] == rough
+
+		if tree_name == "oak":
+			_check(on_rough and not on_pine, "oak: rough bark, no pine bark")
+		else:
+			_check(on_pine, "%s: pine bark" % tree_name)
+
+	view.free()
+	print("tree relief: %s" % ("PASS" if _failures == 0 else "%d FAIL" % _failures))
+	quit(1 if _failures > 0 else 0)

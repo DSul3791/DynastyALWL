@@ -71,6 +71,10 @@ uniform float glow_energy = 0.0;
 uniform float core_boost = 1.0;     // how much brighter the line centres glow than the violet round them
 // Snow lying on the crown (art_weather_light.md 8.2.2), 0 none .. 1 full: the ground's snow memory (weather_look.gd, set_snow).
 uniform float snow = 0.0;
+// Leaf relief (W5, WORLD_LOOKS_PLAN.md 4.3): the card's normal map (<card>_normal.png) tilts the crown's soft normal by each leaf's veins and edges.
+// bump 0 (Low, or a card with no normal map) reads no texture. The tangent frame comes from the screen slopes: the cards carry no tangents.
+uniform sampler2D leaf_normal : hint_normal, filter_linear_mipmap, repeat_disable;
+uniform float bump = 0.0;
 varying vec3 tint;
 varying float glow_amount;
 varying vec3 view_normal;
@@ -97,13 +101,33 @@ void vertex() {
 	view_normal = normalize((MODELVIEW_NORMAL_MATRIX * NORMAL));
 }
 
+// A normal-mapped normal without mesh tangents (W5): the tangent frame from the screen slopes of the view position and the UV.
+// m is the map's red and green (OpenGL: green up the picture, against v); the blue is rebuilt.
+vec3 relief(vec3 n, vec3 pos, vec2 uv, vec2 m, float depth) {
+	vec3 dp1 = dFdx(pos);
+	vec3 dp2 = dFdy(pos);
+	vec2 duv1 = dFdx(uv);
+	vec2 duv2 = dFdy(uv);
+	vec3 p2 = cross(dp2, n);
+	vec3 p1 = cross(n, dp1);
+	vec3 t = p2 * duv1.x + p1 * duv2.x;
+	vec3 b = p2 * duv1.y + p1 * duv2.y;
+	float k = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-12));
+	vec2 xy = (m * 2.0 - 1.0) * depth;
+	return normalize(t * k * xy.x - b * k * xy.y + n * sqrt(max(1.0 - dot(m * 2.0 - 1.0, m * 2.0 - 1.0), 0.0)));
+}
+
 void fragment() {
 	vec4 t = texture(leaves, UV);
+	// Light every card the same from both sides, using the crown's soft normals. The relief takes screen slopes, so it comes before the discard.
+	vec3 n = view_normal;
+	if (bump > 0.0) {
+		n = relief(n, VERTEX, UV, texture(leaf_normal, UV).rg, bump);
+	}
 	if (t.a < 0.5) {
 		discard;
 	}
-	// Light every card the same from both sides, using the crown's soft normals.
-	NORMAL = view_normal;
+	NORMAL = n;
 	// Crown shading: undersides sit in the crown's own shadow, and each patch of leaves
 	// gets its own tone so a crown reads as clusters, not one smooth lump.
 	float under = mix(0.72, 1.0, smoothstep(-0.7, 0.5, crown_up));      // undersides 0.72, was 0.6: the crowns read as dark walls (starter-area critique 3 Nov)
@@ -144,6 +168,9 @@ uniform float foot_offset = 0.0;            // metres from the model origin up t
 uniform float snow = 0.0;                   // snow lying on the upper side of branches (art_weather_light.md 8.2.2), set by set_snow
 uniform float wet = 0.0;                    // (rain_look_design.md 3.4 item 5): rain on the bark, set by set_wet
 uniform vec2 wet_wind = vec2(1.0, 0.0);     // where the wind blows toward (x, z): the side facing into it is wetter
+// Bark relief (W5, WORLD_LOOKS_PLAN.md 4.3): the photo bark's normal map (<bark>_normal.png). bump 0 (Low, felled logs, a bark with no map) reads no texture.
+uniform sampler2D bark_normal : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform float bump = 0.0;
 varying float base_h;
 varying float north_face;
 varying float up_face;
@@ -169,8 +196,27 @@ void vertex() {
 	}
 }
 
+// A normal-mapped normal without mesh tangents (W5): the tangent frame from the screen slopes of the view position and the UV.
+// m is the map's red and green (OpenGL: green up the picture, against v); the blue is rebuilt.
+vec3 relief(vec3 n, vec3 pos, vec2 uv, vec2 m, float depth) {
+	vec3 dp1 = dFdx(pos);
+	vec3 dp2 = dFdy(pos);
+	vec2 duv1 = dFdx(uv);
+	vec2 duv2 = dFdy(uv);
+	vec3 p2 = cross(dp2, n);
+	vec3 p1 = cross(n, dp1);
+	vec3 t = p2 * duv1.x + p1 * duv2.x;
+	vec3 b = p2 * duv1.y + p1 * duv2.y;
+	float k = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-12));
+	vec2 xy = (m * 2.0 - 1.0) * depth;
+	return normalize(t * k * xy.x - b * k * xy.y + n * sqrt(max(1.0 - dot(m * 2.0 - 1.0, m * 2.0 - 1.0), 0.0)));
+}
+
 void fragment() {
 	vec4 t = texture(bark, UV * uv_scale);
+	if (bump > 0.0) {
+		NORMAL = relief(NORMAL, VERTEX, UV * uv_scale, texture(bark_normal, UV * uv_scale).rg, bump);
+	}
 	vec3 c = t.rgb * COLOR.rgb * tint * 1.3 * lift;                                // was 1.8: the bark read pale and flat (Dave 2026-10-31)
 	c *= vec3(1.06, 0.97, 0.88);                                     // warmer
 	c *= mix(0.62, 1.12, t.a);                                       // furrows darker, ridges lighter
@@ -849,6 +895,26 @@ func water_material() -> Material:
 	return _water_material
 
 
+# Bark and leaf relief (W5): the normal maps, Medium and up (Low keeps one texture read per pixel for the GTX 1050 Ti rule).
+const LEAF_NORMALS := ["broad", "conifer", "palm", "twig", "oak", "willow", "rowan", "maple"]   # cards with a <card>_normal.png
+const BARK_RELIEF := {"bark": 1.0, "pine_bark": 1.0, "smooth_bark": 0.8, "birch_bark": 0.6}   # material: bump depth
+const LEAF_RELIEF := 0.7
+var relief_on: bool = true   # set_quality
+
+
+func _apply_relief() -> void:
+	for key in _tree_materials:
+		var material: ShaderMaterial = _tree_materials[key] as ShaderMaterial
+
+		if material == null:
+			continue
+
+		if BARK_RELIEF.has(key):
+			material.set_shader_parameter("bump", float(BARK_RELIEF[key]) if relief_on else 0.0)
+		elif LEAF_NORMALS.has(key):
+			material.set_shader_parameter("bump", LEAF_RELIEF if relief_on else 0.0)
+
+
 # Quality (F2): the distance where trees turn into impostors, their shadows, and the size of
 # the impostor images (rendered once; again when the size changes). Safe to call again.
 func set_quality(quality: int) -> void:
@@ -859,6 +925,9 @@ func set_quality(quality: int) -> void:
 	shrub_share = SHRUB_SHARE[clampi(quality, 0, SHRUB_SHARE.size() - 1)]
 	shadow_m = SHADOW_M[quality]
 	far_flower_m = FAR_FLOWER_M[quality]
+
+	relief_on = quality >= 1
+	_apply_relief()
 
 	if _far_flower_material != null:
 		_far_flower_fade()
@@ -1468,14 +1537,22 @@ func _make_tree_materials() -> void:
 	var bark_material: ShaderMaterial = ShaderMaterial.new()
 	bark_material.shader = bark
 	bark_material.set_shader_parameter("bark", _load_texture("res://assets/trees/bark.png"))
+	bark_material.set_shader_parameter("bark_normal", _load_texture("res://assets/trees/bark_normal.png"))
 	_tree_materials["bark"] = bark_material
+	var pine_material: ShaderMaterial = ShaderMaterial.new()
+	pine_material.shader = bark
+	pine_material.set_shader_parameter("bark", _load_texture("res://assets/trees/bark_pine.png"))
+	pine_material.set_shader_parameter("bark_normal", _load_texture("res://assets/trees/bark_pine_normal.png"))
+	_tree_materials["pine_bark"] = pine_material
 	var birch_material: ShaderMaterial = ShaderMaterial.new()
 	birch_material.shader = bark
 	birch_material.set_shader_parameter("bark", _load_texture("res://assets/trees/bark_birch.png"))
+	birch_material.set_shader_parameter("bark_normal", _load_texture("res://assets/trees/bark_birch_normal.png"))
 	_tree_materials["birch_bark"] = birch_material
 	var smooth_material: ShaderMaterial = ShaderMaterial.new()
 	smooth_material.shader = bark
 	smooth_material.set_shader_parameter("bark", _load_texture("res://assets/trees/bark_smooth.png"))
+	smooth_material.set_shader_parameter("bark_normal", _load_texture("res://assets/trees/bark_smooth_normal.png"))
 	_tree_materials["smooth_bark"] = smooth_material
 	var fruit_shader: Shader = preload("res://src/client/shader_pool.gd").shared(FRUIT_SHADER)
 	var fruit_material: ShaderMaterial = ShaderMaterial.new()
@@ -1521,7 +1598,10 @@ func _make_tree_materials() -> void:
 		var material: ShaderMaterial = ShaderMaterial.new()
 		material.shader = foliage
 		material.set_shader_parameter("leaves", _load_texture(pair[1]))
+		if LEAF_NORMALS.has(pair[0]):
+			material.set_shader_parameter("leaf_normal", _load_texture(str(pair[1]).replace(".png", "_normal.png")))
 		_tree_materials[pair[0]] = material
+	_apply_relief()
 
 	# Conifer boughs hang from the trunk, so they sway less; palms sway more.
 	_tree_materials["conifer"].set_shader_parameter("sway", 0.006)

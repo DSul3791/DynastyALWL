@@ -109,7 +109,7 @@ class Acc:
 
 
 # `materials`: {"bark": Material, "broad": Material, "conifer": Material, "palm": Material,
-# "birch_bark": Material, "twig": Material, "oak": Material, "smooth_bark": Material}. `season`: "winter" gives species that
+# "birch_bark": Material, "twig": Material, "oak": Material, "smooth_bark": Material, "pine_bark": Material}. `season`: "winter" gives species that
 # have a bare model (birch) no leaves; anything else gives the leafy model (the
 # leaf color is the per-tree tint, so summer and autumn share one model).
 static func build(entry: Dictionary, h: float, variant: int, far: bool, materials: Dictionary, season: String = "", stripped: bool = false, mid: bool = false, fruit_share: float = 1.0) -> ArrayMesh:
@@ -144,6 +144,7 @@ static func build_surfaces(entry: Dictionary, h: float, variant: int, far: bool,
 	var white: Acc = Acc.new()   # birch bark
 	var twigs: Acc = Acc.new()   # bare winter twig curtains
 	var smooth: Acc = Acc.new()  # smooth gray bark (beech)
+	var pine: Acc = Acc.new()    # scaly plated bark of the pines and spruces (bark_pine.png; W5, coordinator 1 Jan 2027: pine and oak must not share one bark)
 	var orchard: bool = bool(entry.get("orchard", str(entry["name"]) != str(entry.get("model", "")) and str(entry.get("model", "")) in ["wild_apple", "wild_pear", "wild_cherry"]))   # a named variety (apple_early, plum, quince...) is an orchard tree: lower crown, open umbrella, big low fruit; the wild rows keep their wild look
 	var fruit: Acc = Acc.new()   # the apples, pears and cherries of the fruit trees on their own surface: vertex alpha = a per-fruit rank 0..1, so a shader can hide the highest ranks as the tree is picked (5 levels 100/66/33/10/0 percent)
 	var chrome: Acc = Acc.new()  # mirror-polished bark (mirrorbark)
@@ -162,11 +163,11 @@ static func build_surfaces(entry: Dictionary, h: float, variant: int, far: bool,
 		"birch":
 			_birch(white, bark, leaves, twigs, rng, h, crown, trunk, variant, far, season == "winter")
 		"spruce":
-			_spruce(bark, leaves, rng, h, crown, trunk, variant, far)
+			_spruce(pine, leaves, rng, h, crown, trunk, variant, far)
 		"scots_pine":
-			_scots_pine(bark, leaves, rng, h, crown, trunk, variant, far)
+			_scots_pine(pine, leaves, rng, h, crown, trunk, variant, far)
 		"wardpine":
-			_wardpine(bark, leaves, rng, h, crown, trunk, variant, far)
+			_wardpine(pine, leaves, rng, h, crown, trunk, variant, far)
 		"wild_apple":
 			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, false, false, fruit, orchard, berries, in_season(entry, season), EVERGREEN_FRUIT.has(str(entry["name"])), GatherRules.unripe(entry, season))
 		"wild_pear":
@@ -214,7 +215,7 @@ static func build_surfaces(entry: Dictionary, h: float, variant: int, far: bool,
 		"broadleaf":
 			_broadleaf(bark, leaves, rng, h, crown, trunk, far)
 		"conifer":
-			_conifer(bark, leaves, rng, h, crown, trunk, far)
+			_conifer(pine, leaves, rng, h, crown, trunk, far)
 		"palm":
 			_palm(bark, leaves, rng, h, crown, trunk, far, str(entry["name"]))
 		"acacia":
@@ -259,7 +260,7 @@ static func build_surfaces(entry: Dictionary, h: float, variant: int, far: bool,
 		_unripe_finish(fruit)
 
 	if h >= 3.0 and str(entry["shape"]) not in ["grass", "reed", "fern", "flower", "mushroom"]:
-		_crown_shading(leaves, twigs, [bark, white, smooth], orchard)
+		_crown_shading(leaves, twigs, [bark, white, smooth, pine], orchard)
 
 	_crown_variety(entry, leaves, twigs, bark, variant, h, crown, far)
 
@@ -267,6 +268,7 @@ static func build_surfaces(entry: Dictionary, h: float, variant: int, far: bool,
 	bark.commit(surfaces, materials["bark"])
 	white.commit(surfaces, materials.get("birch_bark", materials["bark"]))
 	smooth.commit(surfaces, materials.get("smooth_bark", materials["bark"]))
+	pine.commit(surfaces, materials.get("pine_bark", materials["bark"]))
 	fruit.commit(surfaces, materials.get("fruit", materials.get("smooth_bark", materials["bark"])))
 	chrome.commit(surfaces, materials.get("chrome", materials["bark"]))
 	ember.commit(surfaces, materials.get("ember", materials["bark"]))
