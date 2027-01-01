@@ -180,15 +180,16 @@ var snap_off: bool = false               # free placement (V, Dave 16 Dec 2026, 
 var build_turn: int = 0                   # R's turn (degrees) on top of the way the player faces, for the piece picked or held (Dave 5 Dec 2026); back to 0 for another piece
 var _turn_asked_yaw: int = -1             # the ghost's turn when R was last pressed: the next ghost says when R could not turn it (-1: nothing asked)
 # The ghost keeps its world turn while it moves (QA #241, 1 Jan 2027: "expected blue print to move but not rotate"): the camera's turn when the
-# ghost first shows, then only R turns it (-1: take the camera's turn at the next ghost). A new piece or a hidden ghost starts again.
+# ghost first shows, then only R turns it (-1: take the camera's turn at the next ghost). A new piece, or the tool put away, starts again.
+# A roof panel still takes the camera's turn: it snaps to the wall edge the player faces (PlacementRules roof edges within 45 degrees).
 var _ghost_facing: int = -1
-# The snap the ghost holds (PlacementRules.snap's answer [spot, yaw, on_base]) and what it was for ([kit, build_turn, lift_steps]): it stays
-# until the aim is SNAP_HOLD_M from that spot, so the ghost does not flicker between two neighbours (QA #241).
+# The anchored snap the ghost holds (PlacementRules.snap's answer [spot, yaw, on_base]), the aim it was taken at, and what it was for
+# ([kit, build_turn, lift_steps, snap_off, rows seen]): it stays while the aim is within SNAP_HOLD_M of that aim, so the ghost does not flicker
+# between two neighbours (QA #241). Only a building piece or a foundation holds; a chest or a fire on a floor follows the aim.
 var _snap_held: Array = []
+var _snap_held_aim: Vector3 = Vector3.ZERO
 var _snap_held_for: Array = []
 const SNAP_HOLD_M := 0.75
-const SNAP_NEAR_M := 5.0   # the old ghost reach: inside it every snap is as before; beyond it (the 40 m blueprint reach) a snap counts only
-const SNAP_FAR_ANCHOR_M := 1.0   # within this of the aim, so a sweep of the view far off does not jump the ghost from piece to piece (QA #241)
 var _first_person: bool = true
 var _avatar_rig                          # the full body (ragdoll_body.gd) drawn in third person, or null
 var carrying_log: bool = false             # a large log on the shoulder (terrain_client sets it every frame): the right hand steadies it, so its tool is put away and comes back when the log is laid down (TEST-010)
@@ -809,23 +810,20 @@ func _snap_free() -> bool:
 	return snap_off and not (_blueprinting() and blueprints.plan_picked >= 0)
 
 
-# The degrees one press of R turns the piece `kit` places.
-# The snap the ghost shows (QA #241): a snap far off (past SNAP_NEAR_M from the eye) counts only within SNAP_FAR_ANCHOR_M of the aim, else the
-# piece stays free at the aim with its own turn; a snap held (same piece, turn and lift) stays while the aim is within SNAP_HOLD_M of it.
-func held_snap(snapped: Array, aim_at: Vector3, aim_m: float, yaw: int, asked: Array) -> Array:
-	var answer: Array = snapped
-
-	if bool(snapped[2]) and aim_m > SNAP_NEAR_M and (snapped[0] as Vector3).distance_to(aim_at) > SNAP_FAR_ANCHOR_M:
-		answer = [aim_at, yaw, false]
-
-	if not _snap_held.is_empty() and _snap_held_for == asked and (_snap_held[0] as Vector3).distance_to(aim_at) <= SNAP_HOLD_M and (not bool(answer[2]) or answer[0] != _snap_held[0]):
+# The snap the ghost shows (QA #241): an anchored snap (a building piece or a foundation) taken at one aim is held while the aim stays within
+# SNAP_HOLD_M of that aim and nothing it was for changed (the piece, R's turn, the lift, snap off, the rows near: a piece set down or taken
+# away drops it). The server snaps the sent spot again, so a held spot goes down where it shows. Every other answer is snap()'s own.
+func held_snap(snapped: Array, aim_at: Vector3, anchored: bool, asked: Array) -> Array:
+	if not _snap_held.is_empty() and _snap_held_for == asked and _snap_held_aim.distance_to(aim_at) <= SNAP_HOLD_M:
 		return _snap_held   # still on the anchor it snapped to: no flicker to a neighbour (or off it) until the aim clearly leaves
 
-	_snap_held = answer if bool(answer[2]) else []
+	_snap_held = snapped if anchored and bool(snapped[2]) else []
+	_snap_held_aim = aim_at
 	_snap_held_for = asked
-	return answer
+	return snapped
 
 
+# The degrees one press of R turns the piece `kit` places.
 func turn_step(kit: String) -> int:
 	var def: Dictionary = PlacementRules.structure_of_kit(_placement, kit)
 	var kind: String = str(def.get("piece_kind", ""))
@@ -2844,7 +2842,7 @@ func _update_blueprint() -> void:
 	if _ghost_facing < 0:
 		_ghost_facing = posmod(int(round(rad_to_deg(_camera.global_rotation.y))), 360)
 
-	var facing: int = _ghost_facing
+	var facing: int = posmod(int(round(rad_to_deg(_camera.global_rotation.y))), 360) if _is_roof_panel(kit) else _ghost_facing
 
 	if _is_roof_panel(kit):   # from inside a room the panel is first offered over the room (Dave 5 Dec 2026); R turns it half round from there
 		facing = posmod(facing + PlacementRules.roof_panel_room_turn(_placement, PlacementRules.structure_of_kit(_placement, kit), hit["position"], facing, clampi(lift_steps, 0, 1), snap_rows), 360)
@@ -2857,7 +2855,8 @@ func _update_blueprint() -> void:
 		var floor_hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(drop)
 		aim_at = aim_at if floor_hit.is_empty() else (floor_hit["position"] as Vector3)
 
-	var on_grid: Array = held_snap(PlacementRules.snap(_placement, kit, aim_at, posmod(facing + build_turn, 360), snap_rows, clampi(lift_steps, 0, 1), _snap_free()), aim_at, from.distance_to(aim_at), posmod(facing + build_turn, 360), [kit, build_turn, lift_steps])
+	var anchored: bool = bool(PlacementRules.structure_of_kit(_placement, kit).get("piece", false)) or bool(PlacementRules.structure_of_kit(_placement, kit).get("foundation", false))
+	var on_grid: Array = held_snap(PlacementRules.snap(_placement, kit, aim_at, posmod(facing + build_turn, 360), snap_rows, clampi(lift_steps, 0, 1), _snap_free()), aim_at, anchored, [kit, build_turn, lift_steps, _snap_free(), snap_rows.size()])
 	_blueprint_at = on_grid[0]
 	_blueprint_yaw = int(on_grid[1])
 

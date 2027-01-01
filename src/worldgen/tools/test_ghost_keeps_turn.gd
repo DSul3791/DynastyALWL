@@ -1,8 +1,8 @@
 extends SceneTree
 
 # QA #241 (1 Jan 2027): "character turns at sharp angles when attempting to move placement blue print, expected blue print to move but not
-# rotate". The building ghost keeps its world turn while it moves (held_item.gd _ghost_facing; only R turns it), a snap far off (past
-# SNAP_NEAR_M, the old 5 m reach) counts only within SNAP_FAR_ANCHOR_M of the aim, and a snap is held until the aim is SNAP_HOLD_M from it.
+# rotate". The building ghost keeps its world turn while it moves (held_item.gd _ghost_facing; only R turns it; a roof panel still faces the
+# wall edge the player faces), and an anchored snap is held until the aim moves SNAP_HOLD_M from where it snapped (held_snap).
 #   godot --headless --path . --script res://src/worldgen/tools/test_ghost_keeps_turn.gd
 
 const HeldScript := preload("res://src/client/held_item.gd")
@@ -19,34 +19,31 @@ func check(ok: bool, what: String) -> void:
 
 func _init() -> void:
 	var held = HeldScript.new()
-	var wall: Array = ["wooden_wall_kit", 0, 0]
+	var wall: Array = ["wooden_wall_kit", 0, 0, false, 12]
 	var anchor: Vector3 = Vector3(10.0, 1.0, 0.0)
-	# Near (inside the old 5 m reach): a snap is as before.
-	var near: Array = held.held_snap([anchor, 90, true], anchor + Vector3(0.6, 0.0, 0.0), 3.0, 30, wall)
-	check(near[0] == anchor and int(near[1]) == 90 and bool(near[2]), "near: the snap is kept (%s)" % str(near))
-	held._snap_held = []
-	# Far (20 m off): a snap 2 m from the aim does not pull the ghost; it stays at the aim with its own turn.
-	var aim: Vector3 = anchor + Vector3(2.0, 0.0, 0.0)
-	var far: Array = held.held_snap([anchor, 90, true], aim, 20.0, 30, wall)
-	check(far[0] == aim and int(far[1]) == 30 and not bool(far[2]), "far: a snap 2 m from the aim is not taken; the ghost keeps its turn (%s)" % str(far))
-	# Far, within 1 m of the anchor: the snap counts.
-	var close: Array = held.held_snap([anchor, 90, true], anchor + Vector3(0.5, 0.0, 0.0), 20.0, 30, wall)
-	check(close[0] == anchor and bool(close[2]), "far: a snap within 1 m of the aim is taken (%s)" % str(close))
-	# Held: the aim moves a little and snap offers the neighbour (or nothing); the ghost stays on its anchor.
-	var neighbour: Vector3 = anchor + Vector3(1.0, 0.0, 0.0)
-	var flick: Array = held.held_snap([neighbour, 0, true], anchor + Vector3(0.6, 0.0, 0.0), 3.0, 30, wall)
-	check(flick[0] == anchor and int(flick[1]) == 90, "held: no flicker to the neighbour while the aim is within 0.75 m (%s)" % str(flick))
-	var off: Array = held.held_snap([anchor + Vector3(0.6, 0.0, 0.0), 30, false], anchor + Vector3(0.6, 0.0, 0.0), 3.0, 30, wall)
-	check(off[0] == anchor and bool(off[2]), "held: no flicker off the anchor while the aim is within 0.75 m (%s)" % str(off))
-	# The aim clearly leaves: the new answer shows.
-	var left: Array = held.held_snap([neighbour, 0, true], anchor + Vector3(1.2, 0.0, 0.0), 3.0, 30, wall)
-	check(left[0] == neighbour and int(left[1]) == 0, "the aim leaves the anchor: the neighbour's snap shows (%s)" % str(left))
-	# Another turn (R) or piece drops the hold.
-	var turned: Array = held.held_snap([anchor + Vector3(0.9, 0.0, 0.0), 120, false], neighbour + Vector3(0.2, 0.0, 0.0), 3.0, 120, ["wooden_wall_kit", 90, 0])
-	check(not bool(turned[2]) and int(turned[1]) == 120, "after R the hold is dropped (%s)" % str(turned))
+	var neighbour: Vector3 = anchor + Vector3(2.0, 0.0, 0.0)
+	var aim: Vector3 = anchor + Vector3(0.9, 0.0, 0.3)   # the hold is measured from the aim at the snap, not the anchor (a roof or a neighbour snaps from over 0.75 m)
+	var first: Array = held.held_snap([anchor, 90, true], aim, true, wall)
+	check(first[0] == anchor and int(first[1]) == 90, "a wall snaps to its anchor (%s)" % str(first))
+	var flick: Array = held.held_snap([neighbour, 0, true], aim + Vector3(0.5, 0.0, 0.0), true, wall)
+	check(flick[0] == anchor and int(flick[1]) == 90, "held: no flicker to the neighbour while the aim moves under 0.75 m (%s)" % str(flick))
+	var off: Array = held.held_snap([aim, 30, false], aim + Vector3(-0.5, 0.0, 0.2), true, wall)
+	check(off[0] == anchor, "held: no flicker off the anchor (%s)" % str(off))
+	var left: Array = held.held_snap([neighbour, 0, true], aim + Vector3(1.0, 0.0, 0.0), true, wall)
+	check(left[0] == neighbour and int(left[1]) == 0, "the aim moves 1 m: the neighbour's snap shows (%s)" % str(left))
+	var turned: Array = held.held_snap([anchor, 180, true], aim + Vector3(1.0, 0.0, 0.0), true, ["wooden_wall_kit", 90, 0, false, 12])
+	check(int(turned[1]) == 180, "after R the hold is dropped (%s)" % str(turned))
+	var freed: Array = held.held_snap([aim, 30, false], aim + Vector3(1.0, 0.0, 0.0), true, ["wooden_wall_kit", 90, 0, true, 12])
+	check(not bool(freed[2]), "snap off (V) drops the hold (%s)" % str(freed))
+	held.held_snap([anchor, 90, true], aim, true, wall)
+	var placed: Array = held.held_snap([neighbour, 0, true], aim, true, ["wooden_wall_kit", 0, 0, false, 13])
+	check(placed[0] == neighbour, "a piece set down near (the rows change) drops the hold: the ghost moves to the free cell (%s)" % str(placed))
+	var chest: Array = held.held_snap([anchor, 0, true], aim, false, ["plank_chest_kit", 0, 0, false, 13])
+	var chest2: Array = held.held_snap([aim + Vector3(0.3, 0.0, 0.0), 0, true], aim + Vector3(0.3, 0.0, 0.0), false, ["plank_chest_kit", 0, 0, false, 13])
+	check(chest[0] == anchor and chest2[0] == aim + Vector3(0.3, 0.0, 0.0), "a chest on a floor follows the aim (no hold) (%s, %s)" % [str(chest), str(chest2)])
 	# The ghost's turn: taken from the camera once, then kept (source: the facing line reads _ghost_facing, the non-piece ghost turns by it).
 	var src: String = FileAccess.get_file_as_string("res://src/client/held_item.gd")
-	check(src.contains("var facing: int = _ghost_facing") and src.contains("else deg_to_rad(float(facing + build_turn))"), "the ghost's turn is its own, not the live camera's")
+	check(src.contains("if _is_roof_panel(kit) else _ghost_facing") and src.contains("else deg_to_rad(float(facing + build_turn))"), "the ghost's turn is its own, not the live camera's (a roof panel's is the camera's)")
 	check(src.contains("R: turn it;"), "the placing hint says R turns it")
 	held.free()
 	print("ghost keeps turn: %d failures" % failures)

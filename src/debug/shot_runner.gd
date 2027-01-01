@@ -2521,7 +2521,6 @@ const READY_STAND_MS := 1500
 const READY_IDLE_MS := 500
 
 
-# from_y: where the ray starts going down (the sky by default; the ground guard starts just above the camera, so in a cave it finds the floor).
 # --shot-ghost: an iron hammer in hand (given when --shot-plan did not give one) and blueprint `ghost_bp` picked, so the placing ghost shows. True once set.
 func _pick_ghost(now: int) -> bool:
 	if client.items.inventory == null or client.held == null or now - client.connected_msec < 8000:
@@ -2538,7 +2537,10 @@ func _pick_ghost(now: int) -> bool:
 		return false
 
 	if key > 9:
-		client.items.move_slot(key, 0)   # in the backpack: to key 1
+		if not _ghost_moved:
+			client.items.move_slot(key, 0)   # in the backpack: to key 1, once (a swap each frame could put it back)
+			_ghost_moved = true
+
 		return false
 
 	var rows: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/blueprints.json")) as Dictionary)["blueprints"]
@@ -2558,8 +2560,10 @@ func _pick_ghost(now: int) -> bool:
 
 
 var _ghost_give_msec: int = 0
+var _ghost_moved: bool = false
 
 
+# from_y: where the ray starts going down (the sky by default; the ground guard starts just above the camera, so in a cave it finds the floor).
 # --shot-plan: a hammer, then the saved plan's pieces sent as held_item._plan_step sends them (ACT_PLACE_BLUEPRINT + PLAN_PLACE_FLAG), all at once
 # (the line is reliable and in order, so the server takes them one after another as it would 0.15 s apart). The anchor stands on the ground at plan_at.
 func _place_plan(now: int) -> void:
