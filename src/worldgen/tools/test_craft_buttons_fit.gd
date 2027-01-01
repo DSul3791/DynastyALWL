@@ -35,12 +35,19 @@ func check(ok: bool, what: String) -> void:
 
 func _initialize() -> void:
 	check(RecipeList.many_words(1, 8.0) == "", "with 1 in the Make box the second button has no words")
-	check(RecipeList.many_words(3, 8.0) == "Craft 3  (24 s)", "with 3 it says Craft 3 (24 s) (%s)" % RecipeList.many_words(3, 8.0))
+	check(RecipeList.many_words(3, 8.0) == "Craft 3  (24\u00a0s)", "with 3 it says Craft 3 (24 s) (%s)" % RecipeList.many_words(3, 8.0))
 	check(RecipeList.many_words(12, 8.0) == "Craft 12  (1:36)", "with 12 it says Craft 12 (1:36) (%s)" % RecipeList.many_words(12, 8.0))
 	var font: Font = ArtKit.font("cinzel_bold")
-	var list = RecipeList.new()
 	var view: FakeView = FakeView.new()
-	list.view = view
+	var list = RecipeList.new(view)
+	var held: Button = Button.new()
+	RecipeList.show_many(held, RecipeList.many_words(1, 8.0), true)
+	check(held.disabled and held.modulate.a == 0.0 and held.mouse_filter == Control.MOUSE_FILTER_IGNORE and held.focus_mode == Control.FOCUS_NONE, "at 1 the second button is held clear: no click, no focus, not seen")
+	RecipeList.show_many(held, RecipeList.many_words(3, 8.0), true)
+	check(not held.disabled and held.modulate.a == 1.0 and held.mouse_filter == Control.MOUSE_FILTER_STOP and held.focus_mode == Control.FOCUS_ALL and held.text.begins_with("Craft 3"), "at 3 it is shown and can be pressed")
+	RecipeList.show_many(held, RecipeList.many_words(3, 8.0), false)
+	check(held.disabled and held.modulate.a == 1.0, "at 3 with too little to hand it is shown dim")
+	held.free()
 
 	for scale in TEXT_SCALES:
 		view.text_scale = scale
@@ -71,7 +78,8 @@ func _initialize() -> void:
 
 			check(not b.clip_text and b.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING, "text %.2f: \"%s\" is never trimmed" % [scale, b.text])
 			check(widest_word <= room + 0.5, "text %.2f: every word of \"%s\" fits its button (%.0f of %.0f px)" % [scale, b.text, widest_word, room])
-			check(b.size.y + 0.5 >= b.get_combined_minimum_size().y, "text %.2f: \"%s\" is as tall as its lines (%.0f, needs %.0f)" % [scale, b.text, b.size.y, b.get_combined_minimum_size().y])
+			var lines_h: float = font.get_multiline_string_size(b.text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, room, size_px).y + box.get_content_margin(SIDE_TOP) + box.get_content_margin(SIDE_BOTTOM)
+			check(lines_h <= b.size.y + 0.5, "text %.2f: \"%s\" is as tall as its lines (%.0f, needs %.0f)" % [scale, b.text, b.size.y, lines_h])
 
 		row.queue_free()
 

@@ -495,15 +495,28 @@ func craft_selected(count: int = 0) -> void:
 	view._start_craft(view._selected_recipe, count if count > 0 else chosen_quantity(), chosen_variant())
 
 
-# A craft time in words short enough for a half-width button: "8 s" under a minute, "2:40" from one minute up.
 # The second Craft button's words for the Make box's number: "" at 1 (the first button already says "Craft 1").
 static func many_words(count: int, each_s: float) -> String:
 	return "Craft %d  (%s)" % [count, time_words(each_s * count)] if count > 1 else ""
 
 
+# The second Craft button set for `words`: with none it is held clear (invisible, no click, no focus), its place kept so "Craft 1" never moves
+# under the pointer; `can`: that many can be made here now.
+static func show_many(many: Button, words: String, can: bool) -> void:
+	var shown: bool = words != ""
+	many.text = words
+	many.tooltip_text = words
+	many.disabled = not shown or not can
+	many.modulate.a = 1.0 if shown else 0.0
+	many.mouse_filter = Control.MOUSE_FILTER_STOP if shown else Control.MOUSE_FILTER_IGNORE
+	many.focus_mode = Control.FOCUS_ALL if shown else Control.FOCUS_NONE
+
+
+# A craft time in words short enough for a half-width button: "8 s" under a minute, "2:40" from one minute up. The space is a no-break
+# space, so a wrapped button never leaves the "s" alone on its line.
 static func time_words(seconds: float) -> String:
 	var whole: int = int(round(seconds))
-	return "%d s" % whole if whole < 60 else "%d:%02d" % [floori(whole / 60.0), whole % 60]
+	return "%d\u00a0s" % whole if whole < 60 else "%d:%02d" % [floori(whole / 60.0), whole % 60]
 
 
 # Whether the stock in reach covers `count` crafts of recipe `number` (CB-2). A recipe that one craft cannot cover from stock alone (logs, parts
@@ -528,7 +541,7 @@ func _craft_button(words: String, off: bool) -> Button:
 	make.disabled = off
 	make.custom_minimum_size = Vector2(0.0, 58.0)
 	make.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	make.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # a long count and time go onto a second line, never trimmed (at the largest text size, 1.2, two buttons side by side cut "Craft 12 (1 min 36 s)" to "Craft 1...")
+	make.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # a long count and time go onto a second line, never trimmed (at the largest text size, 1.2, two buttons side by side cut "Craft 12 (1:36)" short with "...")
 	make.add_theme_font_override("font", ArtKit.font("cinzel_bold"))
 	make.add_theme_font_size_override("font_size", view._px(view.BODY_PX - 6))
 
@@ -965,13 +978,7 @@ func _refresh_detail() -> void:
 	var many_number: int = view._selected_recipe
 	var many_needs: Array = made_as["needs"]
 	var set_many: Callable = func(count: int) -> void:
-		many.text = many_words(count, each_s)
-		var shown: bool = many.text != ""   # at 1 it would be a second "Craft 1": held clear (not removed), so "Craft 1" never moves under the pointer
-		many.tooltip_text = many.text
-		many.disabled = not shown or not one_ok or not _covers(many_number, many_needs, count)
-		many.modulate.a = 1.0 if shown else 0.0
-		many.mouse_filter = Control.MOUSE_FILTER_STOP if shown else Control.MOUSE_FILTER_IGNORE
-		many.focus_mode = Control.FOCUS_ALL if shown else Control.FOCUS_NONE
+		show_many(many, many_words(count, each_s), one_ok and _covers(many_number, many_needs, count))   # at 1 it would be a second "Craft 1"
 	set_many.call(_qty)
 	_quantity.value_changed.connect(func(v) -> void: set_many.call(int(v)))
 	many.pressed.connect(func() -> void: craft_selected())
