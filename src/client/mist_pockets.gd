@@ -19,8 +19,8 @@ extends Node3D
 const FallMist := preload("res://src/client/fall_mist.gd")
 const FogGroundScript := preload("res://src/shared/fog_ground.gd")
 
-const PATCHES := 9
-const PUFFS := 20                     # per pocket, the same on every tier (A-3)
+const PATCHES := 12
+const PUFFS := 14                     # per pocket, the same on every tier (A-3)
 const BLOCK_M := 64.0                 # one pocket at most per block of the world
 const CELLS := 4                      # cells each way in a block (16 m apart), tried in a fixed order
 const SHOW_M := 110.0                 # blocks whose pocket lies this near are drawn
@@ -45,6 +45,7 @@ var _scanned_at: Vector3 = Vector3(INF, 0.0, INF)
 var _scanned_msec: int = 0
 var _since_rain_s: float = INF
 var _spots: Array = []                # the block pockets found by the last scan (world-fixed spots)
+var _held: Array = []                 # per node: the spot it draws (Vector3), or null when free; a node keeps its spot while it is drawn
 
 
 # The share of full mist. sun_up: sin of the sun's height; morning: before noon; since_rain_s: seconds since the rain stopped (INF: none);
@@ -165,18 +166,44 @@ func update(delta: float, at: Vector3, sun_up: float, morning: bool, wind: float
 	patches = pick_patches(_spots, at)
 
 	var drift: Vector3 = Vector3(cos(heading), 0.0, sin(heading)) * (0.03 + 0.3 * wind)
+	_held = assign(_held, patches)
 
 	for n in range(_nodes.size()):
 		var particles: GPUParticles3D = _nodes[n]
 
-		if n >= patches.size():
+		if _held[n] == null:
 			particles.emitting = false
 			continue
 
-		particles.global_position = Vector3(patches[n]) + Vector3(0.0, 0.9, 0.0)
+		particles.global_position = Vector3(_held[n]) + Vector3(0.0, 0.9, 0.0)
 		particles.amount_ratio = clampf(strength, 0.05, 1.0)
 		(particles.process_material as ParticleProcessMaterial).gravity = drift
 		particles.emitting = true
+
+
+# Which spot each node draws (review of the W7 PR): a node keeps a spot that is still wanted, so a drawn pocket never jumps to another
+# node (its puffs would be cut off and rebuilt over 16 s); new spots take the freed nodes. held: the last answer (any size); wanted: spots.
+static func assign(held: Array, wanted: Array) -> Array:
+	var out: Array = []
+	out.resize(PATCHES)
+	var taken: Array = []
+
+	for n in range(mini(held.size(), PATCHES)):
+		if held[n] != null and wanted.has(held[n]):
+			out[n] = held[n]
+			taken.append(held[n])
+
+	for spot in wanted:
+		if taken.has(spot):
+			continue
+
+		for n in range(PATCHES):
+			if out[n] == null:
+				out[n] = spot
+				taken.append(spot)
+				break
+
+	return out
 
 
 # Each block's pocket round `at`: its cells in their fixed order, one ray down each, until one is a spot (floor and water from the window).

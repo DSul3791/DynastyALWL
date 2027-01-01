@@ -118,12 +118,9 @@ static func cap_want(cloud: float, rain: float, storm: float, wind: float, sun_u
 	return Vector2(want, windy / want if want > 0.0 else 0.0)
 
 
-# Does this summit take a cap (A-4)? low: the low ground round it (NAN: not known, the sea is used).
-static func takes_cap(top: Vector3, low: float, absolute_m: float) -> bool:
-	if absolute_m >= 0.0:
-		return top.y >= absolute_m
-
-	return top.y - (low if is_finite(low) else 0.0) >= CAP_RISE_M
+# Does this summit take a cap (A-4)? absolute_m: the --cap-cloud check value, or -1 for the CAP_RISE_M rule (over the sea).
+static func takes_cap(top: Vector3, absolute_m: float) -> bool:
+	return top.y >= (absolute_m if absolute_m >= 0.0 else CAP_RISE_M)
 
 
 # Every frame from weather_look.gd: the weather now (eased), the sun's height (sin) and the summits found (summits.gd).
@@ -141,7 +138,7 @@ func update(delta: float, cloud: float, rain: float, storm: float, wind: float, 
 		for top in summits.list:
 			var at: Vector3 = top
 
-			if takes_cap(at, NAN, min_m) and Vector2(at.x - eye.x, at.z - eye.z).length() <= NEAR_M:
+			if takes_cap(at, min_m) and Vector2(at.x - eye.x, at.z - eye.z).length() <= NEAR_M:
 				tops.append(at)
 
 	tops.sort_custom(func(a: Vector3, b: Vector3) -> bool: return Vector2(a.x - eye.x, a.z - eye.z).length() < Vector2(b.x - eye.x, b.z - eye.z).length())

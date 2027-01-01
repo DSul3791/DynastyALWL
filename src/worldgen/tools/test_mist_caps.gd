@@ -35,6 +35,10 @@ func _init() -> void:
 	_check(not MistPockets.is_spot(12.0, NAN, 0.0), "no spot where the window is not known")
 	var picked: Array = MistPockets.pick_patches([Vector3(60, 0, 0), Vector3(10, 0, 0), Vector3(200, 0, 0)], Vector3.ZERO)
 	_check(picked == [Vector3(10, 0, 0), Vector3(60, 0, 0)], "pockets within reach are drawn, nearest first (%s)" % [picked])
+	# A drawn pocket keeps its node when the order changes; a new one takes a freed node.
+	var held: Array = MistPockets.assign([], [Vector3(1, 0, 0), Vector3(2, 0, 0)])
+	var moved: Array = MistPockets.assign(held, [Vector3(2, 0, 0), Vector3(3, 0, 0)])
+	_check(held[1] == Vector3(2, 0, 0) and moved[1] == Vector3(2, 0, 0) and moved[0] == Vector3(3, 0, 0), "a pocket keeps its node; the freed node takes the new one (%s)" % [moved])
 	# Shared (review of the W7 PR): a block's cells come in the same order for everyone, and two players near each other try the same blocks.
 	_check(MistPockets.block_cells(Vector2i(812, 1064)) == MistPockets.block_cells(Vector2i(812, 1064)) and MistPockets.block_cells(Vector2i(812, 1064)).size() == MistPockets.CELLS * MistPockets.CELLS, "a block's cells have one fixed order")
 	var a_blocks: Array = MistPockets.blocks_near(Vector3(52000, 0, 68000))
@@ -47,10 +51,10 @@ func _init() -> void:
 	_check(FallMist.SHADER.contains("ALPHA = soft * soft * 0.07"), "each puff is at most 0.07 opacity (A-2: thin)")
 
 	# A-4: a summit 600 m over the low ground round it takes a cap, at any height; far summits are measured from the sea.
-	_check(CapCloud.takes_cap(Vector3(0, 1430, 0), NAN, -1.0), "the 1430 m starter peak takes a cap (it had none at 2000 m)")
-	_check(not CapCloud.takes_cap(Vector3(0, 550, 0), NAN, -1.0), "a 550 m hill does not")
-	_check(CapCloud.takes_cap(Vector3(0, 650, 0), NAN, -1.0), "a 650 m top: measured from the sea, the same for every player")
-	_check(not CapCloud.takes_cap(Vector3(0, 1430, 0), 0.0, 2000.0), "--cap-cloud=2000 keeps the old absolute rule for checks")
+	_check(CapCloud.takes_cap(Vector3(0, 1430, 0), -1.0), "the 1430 m starter peak takes a cap (it had none at 2000 m)")
+	_check(not CapCloud.takes_cap(Vector3(0, 550, 0), -1.0), "a 550 m hill does not")
+	_check(CapCloud.takes_cap(Vector3(0, 650, 0), -1.0), "a 650 m top: measured from the sea, the same for every player")
+	_check(not CapCloud.takes_cap(Vector3(0, 1430, 0), 2000.0), "--cap-cloud=2000 keeps the old absolute rule for checks")
 	# The weather: windy moist air gives a full cap with banner; a humid dawn or dusk a lens only; none at noon on a clear day.
 	var windy: Vector2 = CapCloud.cap_want(0.7, 0.0, 0.0, 0.4, 0.8)
 	_check(windy.x > 0.9 and windy.y > 0.99, "moist wind: full cap and banner (%s)" % windy)
