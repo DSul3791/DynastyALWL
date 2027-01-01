@@ -402,8 +402,8 @@ func _candidates(radius: float, view_only: bool = false) -> Array:
 			var verdict: Dictionary
 			var name: String = str(row.get("display", row.get("name", "plant")))
 
-			# Picked plants say nothing at all until they bear again.
-			if float(_picked_until.get(key, -1.0)) > now_s:
+			# Picked plants say nothing at all until they bear again. A picked small plant is not drawn, so it is not there to pick or cut (Dave 1 Jan 2027).
+			if float(_picked_until.get(key, -1.0)) > now_s or _client.flora.picked_gone(chunk, id):
 				continue
 
 			verdict = GatherRules.check(row, "shrub" if kind == 1 else "plant", _drops, season, has_tool, exists)
