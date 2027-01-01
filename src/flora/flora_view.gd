@@ -169,7 +169,7 @@ uniform float foot_offset = 0.0;            // metres from the model origin up t
 uniform float snow = 0.0;                   // snow lying on the upper side of branches (art_weather_light.md 8.2.2), set by set_snow
 uniform float wet = 0.0;                    // (rain_look_design.md 3.4 item 5): rain on the bark, set by set_wet
 uniform vec2 wet_wind = vec2(1.0, 0.0);     // where the wind blows toward (x, z): the side facing into it is wetter
-// Bark relief (W5, WORLD_LOOKS_PLAN.md 4.3): the photo bark's normal map (<bark>_normal.png). bump 0 (Low, felled logs, a bark with no map) reads no texture.
+// Bark relief (W5, WORLD_LOOKS_PLAN.md 4.3): the photo bark's normal map (<bark>_normal.png). bump 0 (Low, a bark with no map) reads no texture.
 uniform sampler2D bark_normal : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform float bump = 0.0;
 varying float base_h;
@@ -915,6 +915,17 @@ func _apply_relief() -> void:
 			material.set_shader_parameter("bump", float(BARK_RELIEF[key]) if relief_on else 0.0)
 		elif LEAF_NORMALS.has(key):
 			material.set_shader_parameter("bump", LEAF_RELIEF if relief_on else 0.0)
+
+	var kept: Array = []
+
+	for ref in Engine.get_meta("felled_bark", []):   # felled trunks, stumps and logs (inventory_view.gd _felled_bark)
+		var felled: ShaderMaterial = (ref as WeakRef).get_ref() as ShaderMaterial
+
+		if felled != null:
+			felled.set_shader_parameter("bump", float(felled.get_meta("relief_depth", 1.0)) if relief_on else 0.0)
+			kept.append(ref)
+
+	Engine.set_meta("felled_bark", kept)
 
 
 # Quality (F2): the distance where trees turn into impostors, their shadows, and the size of

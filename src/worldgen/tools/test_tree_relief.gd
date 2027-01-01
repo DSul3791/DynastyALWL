@@ -121,8 +121,12 @@ func _init() -> void:
 		_check(tex != null and tex.resource_path.ends_with("/%s.png" % pair[1]) and nor != null and nor.resource_path.ends_with("/%s_normal.png" % pair[1]), "felled %s: %s and its normal map" % [pair[0], pair[1]])
 		_check(float(felled.get_shader_parameter("bump")) > 0.0, "felled %s: relief on at High" % pair[0])
 
+	var early: ShaderMaterial = inv._felled_bark("oak", 0.3, 3.0) as ShaderMaterial
 	view.set_quality(0)
 	_check(float((inv._felled_bark("oak", 0.3, 3.0) as ShaderMaterial).get_shader_parameter("bump")) == 0.0, "felled oak: relief off on Low")
+	_check(float(early.get_shader_parameter("bump")) == 0.0, "a log made on High turns its relief off when the quality drops to Low (log meshes are cached)")
+	view.set_quality(1)
+	_check(float(early.get_shader_parameter("bump")) > 0.0, "and on again at Medium")
 	inv.free()
 	view.free()
 	print("tree relief: %s" % ("PASS" if _failures == 0 else "%d FAIL" % _failures))

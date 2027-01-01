@@ -2649,7 +2649,13 @@ func _felled_bark(species: String, radius: float, span: float) -> Material:
 	mat.set_shader_parameter("bark", load("res://assets/trees/%s.png" % texture))
 	mat.set_shader_parameter("bark_normal", load("res://assets/trees/%s_normal.png" % texture))
 	var depth: float = float((flora_script.get_script_constant_map()["BARK_RELIEF"] as Dictionary).get({"bark_birch": "birch_bark", "bark_smooth": "smooth_bark", "bark_pine": "pine_bark"}.get(texture, "bark"), 1.0))
-	mat.set_shader_parameter("bump", depth if bool(Engine.get_meta("tree_relief", true)) else 0.0)   # as the standing trees: off on Low (FloraView.set_quality; a log made before a quality change keeps its look)
+	mat.set_shader_parameter("bump", depth if bool(Engine.get_meta("tree_relief", true)) else 0.0)   # as the standing trees: off on Low
+	mat.set_meta("relief_depth", depth)
+	var felled: Array = Engine.get_meta("felled_bark", [])   # FloraView._apply_relief turns these on and off too: log meshes are cached for the session
+	if felled.size() > 256:   # a long session cuts many trunks: drop the freed ones
+		felled = felled.filter(func(ref): return (ref as WeakRef).get_ref() != null)
+	felled.append(weakref(mat))
+	Engine.set_meta("felled_bark", felled)
 	var tints: Dictionary = builder_script.get_script_constant_map()
 	var tint: Color = tints.get("BARK_TINT_" + species.to_upper(), Color(0.46, 0.40, 0.34))
 
