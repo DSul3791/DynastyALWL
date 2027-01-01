@@ -2647,8 +2647,12 @@ func _felled_bark(species: String, radius: float, span: float) -> Material:
 		texture = "bark_pine"   # the standing pines and spruces wear it (W5), so a felled one matches its tree
 
 	mat.set_shader_parameter("bark", load("res://assets/trees/%s.png" % texture))
-	mat.set_shader_parameter("bark_normal", load("res://assets/trees/%s_normal.png" % texture))
-	var depth: float = float((flora_script.get_script_constant_map()["BARK_RELIEF"] as Dictionary).get({"bark_birch": "birch_bark", "bark_smooth": "smooth_bark", "bark_pine": "pine_bark"}.get(texture, "bark"), 1.0))
+	var relief: Dictionary = flora_script.get_script_constant_map()["BARK_RELIEF"]
+	var relief_key: String = {"bark_birch": "birch_bark", "bark_smooth": "smooth_bark", "bark_pine": "pine_bark"}.get(texture, "bark")
+	var depth: float = float(relief.get(relief_key, 0.0))   # 0: this bark has no normal map (birch, W5 round 3)
+
+	if depth > 0.0:
+		mat.set_shader_parameter("bark_normal", load("res://assets/trees/%s_normal.png" % texture))
 	mat.set_shader_parameter("bump", depth if bool(Engine.get_meta("tree_relief", true)) else 0.0)   # as the standing trees: off on Low
 	mat.set_meta("relief_depth", depth)
 	var felled: Array = Engine.get_meta("felled_bark", [])   # FloraView._apply_relief turns these on and off too: log meshes are cached for the session

@@ -50,12 +50,15 @@ func _init() -> void:
 	for shader_name in ["FOLIAGE_SHADER", "BARK_SHADER"]:
 		_check(str(constants.get(shader_name, "")).contains("float s = sign(dot(dp1, p2));"), "%s turns the frame by the screen's handedness" % shader_name)
 
-	# Sizes: bark 512x1024, leaf cards 512 (conifer and palm 512x256), each with a normal map of the same size.
+	# Sizes: the new bark 512x1024, the new leaf cards 512, each with a normal map of the same size (W5 round 3: only these are new).
 	var sizes: Dictionary = {
-		"bark": Vector2i(512, 1024), "bark_pine": Vector2i(512, 1024), "bark_smooth": Vector2i(512, 1024), "bark_birch": Vector2i(512, 1024),
-		"leaf_broad": Vector2i(512, 512), "leaf_oak": Vector2i(512, 512), "leaf_maple": Vector2i(512, 512), "leaf_willow": Vector2i(512, 512),
-		"leaf_rowan": Vector2i(512, 512), "twig_birch": Vector2i(512, 512), "leaf_conifer": Vector2i(512, 256), "leaf_palm": Vector2i(512, 256),
+		"bark": Vector2i(512, 1024), "bark_pine": Vector2i(512, 1024), "bark_smooth": Vector2i(512, 1024),
+		"leaf_oak": Vector2i(512, 512), "leaf_maple": Vector2i(512, 512),
 	}
+	# The older pictures the game keeps (round 3) have no normal map and no mipmaps, so no shader reads a map that does not match them.
+	for kept in ["leaf_broad", "leaf_conifer", "leaf_palm", "leaf_willow", "leaf_rowan", "twig_birch", "bark_birch"]:
+		_check(not FileAccess.file_exists("res://assets/trees/%s_normal.png" % kept), "%s has no normal map (older picture kept)" % kept)
+		_check(not FileAccess.get_file_as_string("res://assets/trees/%s.png.import" % kept).contains("mipmaps/generate=true"), "%s has no mipmaps (older picture kept)" % kept)
 
 	for tex_name in sizes:
 		for suffix in ["", "_normal"]:

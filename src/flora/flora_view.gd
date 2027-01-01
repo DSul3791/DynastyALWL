@@ -913,10 +913,12 @@ func water_material() -> Material:
 
 
 # Bark and leaf relief (W5): the normal maps, Medium and up (Low keeps one texture read per pixel for the GTX 1050 Ti rule).
-const LEAF_NORMALS := ["broad", "conifer", "palm", "twig", "oak", "willow", "rowan", "maple"]   # cards with a <card>_normal.png
-const BARK_RELIEF := {"bark": 1.0, "pine_bark": 1.0, "smooth_bark": 0.8, "birch_bark": 0.6}   # material: bump depth
+# W5 round 3 (fresh picture review 1 Jan 2027): only the oak and maple cards and the rough, pine and smooth bark are new; the other cards and the
+# birch bark are the older pictures (the new ones read worse in play), with no normal map and no mipmaps.
+const LEAF_NORMALS := ["oak", "maple"]   # cards with a <card>_normal.png
+const BARK_RELIEF := {"bark": 1.0, "pine_bark": 1.0, "smooth_bark": 0.8}   # material: bump depth (birch_bark has no map)
 const LEAF_RELIEF := 0.7
-const LEAF_MIPMAPS := ["broad", "conifer", "palm", "oak", "willow", "rowan", "maple"]   # the W5 512 px cards, imported with mipmaps (their .import); not the twig card: its thin lines would fade out
+const LEAF_MIPMAPS := ["oak", "maple"]   # the W5 512 px cards, imported with mipmaps (their .import); the older small cards keep none
 const LEAF_MIP_KEEP := 0.25   # alpha raised by a quarter a mip level (FOLIAGE_SHADER mip_keep), so far crowns keep their cover
 var relief_on: bool = true   # set_quality
 
@@ -1578,7 +1580,6 @@ func _make_tree_materials() -> void:
 	var birch_material: ShaderMaterial = ShaderMaterial.new()
 	birch_material.shader = bark
 	birch_material.set_shader_parameter("bark", _load_texture("res://assets/trees/bark_birch.png"))
-	birch_material.set_shader_parameter("bark_normal", _load_texture("res://assets/trees/bark_birch_normal.png"))
 	_tree_materials["birch_bark"] = birch_material
 	var smooth_material: ShaderMaterial = ShaderMaterial.new()
 	smooth_material.shader = bark

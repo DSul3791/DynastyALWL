@@ -1,8 +1,9 @@
 """Paints the tree textures (hand-painted style, made in code).
 
 Run: python3 assets/trees/make_tree_textures.py
-Writes leaf_palm.png, bark_birch.png,
-twig_birch.png, leaf_oak.png, leaf_willow.png, leaf_rowan.png, leaf_witness.png and its glow mask leaf_witness_veins.png next to this file.
+Writes leaf_oak.png (and leaf_oak_normal.png) next to this file.
+W5 round 3 (fresh picture review 1 Jan 2027): the game keeps the older leaf_palm, leaf_willow, leaf_rowan, twig_birch and bark_birch pictures
+(the 512 px redraws were not proven better in play). Their functions below are kept for a later try and are not run; the older versions are in git history.
 Foliage and bark are painted in light neutral values; the tree shader multiplies
 them by a per-tree color (autumn leaf color, species green, bark brown).
 Replace with real hand-painted art under the same names and sizes any time.
@@ -418,11 +419,5 @@ def witness(name, size, seed, leaves=4, span=(0.52, 0.58), mid=0.05, side_w=0.02
 
 if __name__ == "__main__":
     # leaf_broad, leaf_maple and leaf_conifer are photo cards now (tools/pack_tree_leaves.py).
-    palm("leaf_palm.png", (512, 256), 3)
-    birch_bark("bark_birch.png", (512, 1024), 7)   # painted: the W5 photo search found no birch set
-    twig_birch("twig_birch.png", (512, 512), 9)
     oak("leaf_oak.png", (512, 512), 13)
-    willow("leaf_willow.png", (512, 512), 19)
-    rowan("leaf_rowan.png", (512, 512), 23)
-    witness("leaf_witness.png", (256, 256), 31)   # kept: its night glow was scored at this size (tools/score_witness_night.py)
     print("wrote tree textures to", HERE)

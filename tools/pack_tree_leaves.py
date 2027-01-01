@@ -185,6 +185,6 @@ if __name__ == "__main__":
     pools = {name: [(name, s) for s in sprites(root, name)] for name in SETS}
     for name, pool in pools.items():
         print("%s: %d leaves" % (name, len(pool)))
-    broad(pools["LeafSet024"] + pools["LeafSet022"], (512, 512), 11)   # target cover: the painted card's 0.70
+    # W5 round 3 (fresh picture review 1 Jan 2027): the photo broad and conifer cards read worse than the painted ones in play (blobs, no
+    # needles), so the game keeps the painted leaf_broad.png and leaf_conifer.png. broad() and conifer() stay here for a later try; they are not run.
     maple(pools["LeafSet027"], (512, 512), 29)
-    conifer(pools["LeafSet019"], (512, 256), 5)
