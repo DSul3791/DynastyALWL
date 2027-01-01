@@ -74,6 +74,7 @@ class FakeTown:
 	var towns: Array = []
 	var yard_laid: Array = []   # [number, count]
 	var done: Array = []
+	@warning_ignore("unused_private_class_variable")
 	var _dirty: bool = false
 
 	func _pile_spot(_y: Dictionary, k: int) -> Vector3:
@@ -221,6 +222,9 @@ func _init() -> void:
 	CL.tick(town, t)
 	var move: Array = t["jobs"].filter(func(j): return str(j["id"]) == "tc_centre_piles")
 	check(move.size() == 1 and str(move[0]["centre_logs"]) == "piles" and int(move[0]["prio"]) == 404, "the yard exists: one haul order moves the centre piles")
+	var nan_job: Dictionary = {"workers": []}
+	preload("res://src/stream/town_log_carry.gd").step(town, t, nan_job, func(_n): return [[7, 2, NAN]])
+	check(nan_job.get("carry", []) == [[7, 2]], "carried logs are kept as [number, count]: no NAN girth in the saved job (%s)" % str(nan_job.get("carry", [])))
 	var steps: int = 0
 	town.staff["cw"] = {"id": "cw"}
 	move[0]["workers"] = ["cw"]   # one hand: a player's load of 2 logs (42 kg, 18 kg a log) a walk (town_log_carry.gd)
