@@ -46,6 +46,8 @@ extends Node
 #                       --shot-plan-yaw=DEG (0: its front faces +Z, south): a hammer is given, then every piece is sent as the hammer's plan placing sends it, and the
 #                       shots wait 12 s for the sites; --shot-plan-rel=DX,DZ sets the anchor DX, DZ metres from the first shot's spot instead; a plan file of
 #                       one plan ({"name", "pieces"}) is taken whatever the name; each piece and what the server said is printed (the office plan thread, 18 Dec 2026)
+#   --shot-ghost=BP     the hammer's placing ghost of blueprint BP (data/items/blueprints.json key) shows in every shot (after --shot-plan's sites, if any):
+#                       the hammer is held and BP picked, and each shot prints "shot runner: ghost BP at POS turned DEG snapped BOOL state S" (QA #241)
 #   --shot-angles="name:deg:dist;..."  with a third-person shot: one picture per entry, all in one start, the camera deg round the body from its front
 #                       (0 front, 90 its left, -90 its right, 180 behind) dist m away (under 2 m it aims at the held item); frames <name>_<angle>.png
 #
@@ -141,6 +143,8 @@ var _stance_msec: int = 0
 var stance_index: int = -1      # --shot-stance=stand|crouch|sit|lie: holds that stance for the whole run (third-person body poses; the stance script is client.stance)
 var _given: bool = false
 var plan_name: String = ""          # --shot-plan=NAME: a saved plan placed before the shots
+var ghost_bp: String = ""           # --shot-ghost=BP: the placing ghost of this blueprint shows in the shots (QA #241)
+var _ghost_set: bool = false
 var plan_file: String = "user://building_plans.json"
 var plan_at: Vector2 = Vector2.ZERO
 var plan_yaw: float = 0.0
@@ -372,6 +376,8 @@ func setup(owner_client, args: Array) -> void:
 			plan_at = Vector2(float(argument.trim_prefix("--shot-plan-rel=").get_slice(",", 0)), float(argument.trim_prefix("--shot-plan-rel=").get_slice(",", 1)))
 		elif argument.begins_with("--shot-plan-yaw="):
 			plan_yaw = float(argument.trim_prefix("--shot-plan-yaw="))
+		elif argument.begins_with("--shot-ghost="):
+			ghost_bp = argument.trim_prefix("--shot-ghost=")
 		elif argument.begins_with("--shot-plan="):
 			plan_name = argument.trim_prefix("--shot-plan=")
 		elif argument.begins_with("--shot-give="):
@@ -997,6 +1003,9 @@ func _process(delta: float) -> void:
 	if plan_name != "" and not _plan_reported:
 		_report_plan()
 
+	if ghost_bp != "" and not _ghost_set and not _pick_ghost(now):
+		return
+
 	if not showroom_rows.is_empty() and _showroom_t == 0:
 		_show_showroom(now)
 		return
@@ -1066,6 +1075,9 @@ func _process(delta: float) -> void:
 
 	if not flora_names.is_empty():
 		_print_flora_row()
+
+	if ghost_bp != "" and client.held != null and client.held._blueprint != null:
+		print("shot runner: ghost %s at %s turned %d snapped %s state %s" % [ghost_bp, str(client.held._blueprint_at.snapped(Vector3(0.01, 0.01, 0.01))), client.held._blueprint_yaw, str(client.held._ghost_on_base), client.held.blueprint_state])
 
 	var image: Image = get_viewport().get_texture().get_image()
 	var path: String = "%s/%s%s.png" % [dir, shots[_index]["name"], "_FAILED" if _land_failed else ""]
@@ -2510,6 +2522,44 @@ const READY_IDLE_MS := 500
 
 
 # from_y: where the ray starts going down (the sky by default; the ground guard starts just above the camera, so in a cave it finds the floor).
+# --shot-ghost: an iron hammer in hand (given when --shot-plan did not give one) and blueprint `ghost_bp` picked, so the placing ghost shows. True once set.
+func _pick_ghost(now: int) -> bool:
+	if client.items.inventory == null or client.held == null or now - client.connected_msec < 8000:
+		return false
+
+	var hammer: int = client.items.table.number_of("iron_hammer")
+	var key: int = client.items.inventory.numbers.find(hammer)
+
+	if key < 0:
+		if _ghost_give_msec == 0:
+			client.items.net.inventory_action.rpc_id(1, Net.ACT_ADMIN_GIVE, hammer, 0, 1, Vector3.ZERO)
+			_ghost_give_msec = now
+
+		return false
+
+	if key > 9:
+		client.items.move_slot(key, 0)   # in the backpack: to key 1
+		return false
+
+	var rows: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/blueprints.json")) as Dictionary)["blueprints"]
+
+	if not rows.has(ghost_bp):
+		print("shot runner: ghost FAIL no blueprint %s" % ghost_bp)
+		_ghost_set = true
+		return true
+
+	client.held.select(key)
+	client.held.blueprints.mode = "place"
+	client.held.blueprints.plan_picked = -1
+	client.held.blueprints.picked = int(rows[ghost_bp]["number"])
+	_ghost_set = true
+	print("shot runner: ghost %s picked (blueprint %d), hammer on key %d" % [ghost_bp, int(rows[ghost_bp]["number"]), key + 1])
+	return true
+
+
+var _ghost_give_msec: int = 0
+
+
 # --shot-plan: a hammer, then the saved plan's pieces sent as held_item._plan_step sends them (ACT_PLACE_BLUEPRINT + PLAN_PLACE_FLAG), all at once
 # (the line is reliable and in order, so the server takes them one after another as it would 0.15 s apart). The anchor stands on the ground at plan_at.
 func _place_plan(now: int) -> void:
