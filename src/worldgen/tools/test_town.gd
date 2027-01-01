@@ -7605,7 +7605,7 @@ func _test_build_crews() -> void:
 	var tw: Dictionary = {"id": "tw", "jobs": [tw_wagon], "log": [], "staff": [], "sea_go": true, "town_hall": {"state": "site"}}
 	TownScript.BuildOrder.pick_crews(town, tw)
 	check(TownScript.BuildOrder.take_prio(town, tw_wagon) == hall_p + 1, "the hall not built: the wagon goes after it (%d)" % TownScript.BuildOrder.take_prio(town, tw_wagon))
-	tw["wagon_short"] = [5]
+	tw["wagon_short"] = [town._day(town._now())]
 	tw.erase("crews_at")
 	TownScript.BuildOrder.pick_crews(town, tw)
 	check(not bool(tw_wagon.get("after_hall", true)) and TownScript.BuildOrder.take_prio(town, tw_wagon) < hall_p, "the sites ran short for want of carrying (wagon_short): the wagon comes forward (%d)" % TownScript.BuildOrder.take_prio(town, tw_wagon))
@@ -7637,6 +7637,8 @@ func _test_build_crews() -> void:
 	check(TownScript.BuildOrder.tools_off(town, tt, town.staff["tt_a"], tt_tools) and tt_tools["workers"].is_empty(), "nobody short of a tool: the worker leaves the tools to Tom and Pax (%s)" % str(tt_tools["workers"]))
 	town.staff["tt_a"]["tools"] = (town.staff["tt_a"]["tools"] as Array).filter(func(tool): return str(tool["class"]) != "shovel")
 	check(TownScript.BuildOrder.tools_off(town, tt, town.staff["tt_a"], tt_tools), "short only of a shovel, which this order does not make: he still leaves it")
+	town.staff["tt_a"]["broke_day"] = town._day(town._now())
+	check(not TownScript.BuildOrder.tools_off(town, tt, town.staff["tt_a"], tt_tools), "an unpaid day (no coin for his wage): he keeps the tools order for the sales")
 	check(not TownScript.BuildOrder.tools_off(town, tt, {"id": "tt_tom", "role": "manager"}, tt_tools), "Tom keeps the morning tools")
 	town.staff.erase("tt_a")
 	town.staff.erase("tt_b")
