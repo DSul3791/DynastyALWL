@@ -221,6 +221,12 @@ static func loose_job(job: Dictionary) -> bool:
 	return (kind in ["haul", "cart"] and not bool(job.get("stone_haul", false))) or (kind == "build" and LOGGER_WORKS.has(str(job.get("works", ""))))
 
 
+# Felled logs that lie loose: a loose-goods order that is not a vehicle to build. Only these hold the felling (Dave 30 Dec 2026: the felled
+# trees in first). Lane A 28f70c68: the handcart and the 2nd and 3rd log sleighs held it d5-d7, 0 softwood felled in 7 days, the sawyer idle.
+static func loose_logs(job: Dictionary) -> bool:
+	return loose_job(job) and str(job.get("kind", "")) != "build"
+
+
 # The take prio of a loose-goods order with titles on: titles.loose_prio (below the felling's prio); -1 for other orders (BuildOrder.take_prio).
 static func loose_prio(town, job: Dictionary) -> int:
 	if not on(town) or not loose_job(job):
@@ -259,14 +265,14 @@ static func has_work(town, t: Dictionary, title: String) -> bool:
 		for job in t.get("jobs", []):
 			var duty: String = duty_of(job)
 
-			if duty == "" or (work.has(duty) and (work.has("loose") or not loose_job(job))):
+			if duty == "" or (work.has(duty) and (work.has("loose") or not loose_logs(job))):
 				continue
 
 			if town._claimable(t, job) and not town._waits_for_roads(t, job):
 				work[duty] = true
 
-				if loose_job(job):
-					work["loose"] = true
+				if loose_logs(job):
+					work["loose"] = true   # felled logs lie loose (skip: the felling waits)
 
 		memo = {"at": now, "work": work}
 		_work_memo[str(t["id"])] = memo

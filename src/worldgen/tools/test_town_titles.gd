@@ -170,6 +170,10 @@ func _init() -> void:
 	haul["state"] = "done"
 	town.now_s += 1.0
 	check(not Titles.skip(town, t, logger, logs), "no loose logs left: he fells again")
+	t["jobs"] = [logs, haul, {"id": "j_sleigh", "kind": "build", "works": "sleigh", "state": "open", "prio": 421, "workers": []}]
+	town.now_s += 1.0
+	check(not Titles.skip(town, t, logger, logs), "a log sleigh to build is no loose log: he fells (Lane A 28f70c68: 0 softwood felled in 7 days)")
+	check(Titles.loose_prio(town, t["jobs"][2]) == 40, "the sleigh build keeps loose_prio 40 for whoever takes it")
 	town.cfg["titles"]["on"] = false
 	check(Titles.loose_prio(town, haul) == -1, "switched off: the haul keeps its own prio")
 	var lt: Dictionary = {"jobs": [{"kind": "haul", "state": "open"}, {"kind": "haul", "state": "done"}, {"kind": "road", "state": "open"}], "stone_piles": {"a": {}, "b": {}}}

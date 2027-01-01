@@ -21,6 +21,9 @@
 		"vegetable": ["carrot", "beet", "onion", "turnip", "cabbage", "parsnip", "radish"],
 		"apples": ["apple_early", "apple_summer", "apple_autumn", "apple_keeping", "apple_cooking", "wild_apples", "crab_apples"],
 		"fruit": ["apple_early", "apple_summer", "apple_autumn", "apple_keeping", "apple_cooking", "wild_apples", "crab_apples", "pear_summer", "pear_autumn", "pear_winter", "wild_pears", "plums", "damsons", "cherries", "sour_cherries", "sloes", "prickly_pears", "raspberries", "blueberries", "blackberries", "strawberries", "cranberries", "cloudberries", "lingonberries", "crowberries"],
+		"pears": ["pear_summer", "pear_autumn", "pear_winter", "wild_pears"],
+		"plums_or_damsons": ["plums", "damsons"],
+		"cherries_any": ["cherries", "sour_cherries"],
 		"fuel": ["charcoal", "coal"],
 		"pitch": ["resin", "pine_tar", "animal_fat"],
 		"herbs": ["thyme", "rosemary", "marjoram", "sage", "mint", "dried_herbs"]

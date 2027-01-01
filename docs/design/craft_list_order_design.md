@@ -66,7 +66,7 @@ He picked "Station's slots on the craft screen" (17 Nov 02:12Z) over products go
 ### For Dave (provisional, assumed on his behalf; change any of them by saying so)
 
 - **SC-1, size.** Beside the recipes the store's wells are 60 px, 5 across, four rows (its first 20 slots) in view; a store grown past 20 scrolls. A chest's are 100 px, 6 across.
-- **SC-2, what steps aside.** The store keeps Keep out of crafting, Take all, Store all and Lock (on two lines); Sort both and Stack into my chests are left off for the room (their keys still work).
+- **SC-2, what steps aside.** The store keeps Keep out of crafting, Take all, Store all, Lock and Sort both (QA #191, 1 Jan 2027); Stack into my chests is left off for the room (its key still works).
 - **SC-3, what keeps its old store.** The Kiln (a batch of logs into its output, being rebuilt in three tiers), the chopping block (E splits blocks into its output; no recipes), the smelters (fuel hopper, ore input, ingot rack), chests and fires.
 - **SC-4, no weight limit.** A station's store has no kilogram limit (it is never carried); the 250-slot protocol limit is the only cap.
 - **SC-5, the saw mill** still takes only logs from you; its planks land in the same store.

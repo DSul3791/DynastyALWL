@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1848,
+	"next_number": 1854,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -5086,7 +5086,10 @@
 			"description": "Dark tart cherries of July. Good cooked, sharp raw. In summer they spoil in about 5 game days.",
 			"kind": "food",
 			"stack": 10000,
-			"value": 6,
+			"value": 4,
+			"sell_lot": 20,
+			"lot_name": "bowl",
+			"note": "One cherry, 5 g, about 3 kcal (coordinator pick 1 Jan 2027, QA #202: was one 100 g lot of 52 kcal, unlike Cherries); sold by the bowl of 20 as Cherries.",
 			"look_alikes": []
 		},
 		"plums": {
@@ -5267,16 +5270,22 @@
 		"plum_jam": {
 			"number": 453,
 			"name": "Plum jam",
-			"description": "Plums boiled down with honey. Keeps through winter in a crock.",
+			"description": "Plums or damsons boiled down with honey. Keeps through winter in a crock.",
 			"kind": "food",
 			"stack": 10000,
 			"value": 14,
 			"look_alikes": []
 		},
+		"cherry_pie": {"number": 1848, "name": "Cherry pie", "description": "Sweet or sour cherries baked in a flour crust with fat.", "kind": "food", "stack": 10000, "value": 6, "look_alikes": []},
+		"cherry_preserve": {"number": 1849, "name": "Cherry preserve", "description": "Cherries cooked down with honey. Keeps 80 to 120 game days in a crock.", "kind": "food", "stack": 10000, "value": 6, "look_alikes": []},
+		"sloe_jelly": {"number": 1850, "name": "Sloe jelly", "description": "Sloes set with apples and honey. Too sharp raw; good all winter.", "kind": "food", "stack": 10000, "value": 10, "look_alikes": []},
+		"pears": {"number": 1851, "name": "Pears", "description": "Any pear: summer, autumn, winter or wild pears.", "kind": "material", "stack": 10000, "look_alikes": [], "value": 7, "note": "An ingredient group (wood_species.json ingredient_groups): a recipe asking for it takes any member. Never given itself."},
+		"plums_or_damsons": {"number": 1852, "name": "Plums or damsons", "description": "Plums or damsons.", "kind": "material", "stack": 10000, "look_alikes": [], "value": 6, "note": "An ingredient group (wood_species.json ingredient_groups): a recipe asking for it takes any member. Never given itself."},
+		"cherries_any": {"number": 1853, "name": "Any cherries", "description": "Sweet or sour cherries.", "kind": "material", "stack": 10000, "look_alikes": [], "value": 4, "sell_lot": 20, "lot_name": "bowl", "note": "An ingredient group (wood_species.json ingredient_groups): a recipe asking for it takes any member. Never given itself."},
 		"stewed_pears": {
 			"number": 454,
 			"name": "Stewed pears",
-			"description": "Pears stewed soft in honey. Good hot or cold.",
+			"description": "Any pears stewed soft in honey. Good hot or cold.",
 			"kind": "food",
 			"stack": 10000,
 			"value": 13,
@@ -14651,7 +14660,7 @@
 		"beeswax": {"number": 1758, "name": "Beeswax", "description": "Clean yellow wax from your own hive. It makes candles.", "kind": "material", "stack": 10000, "look_alikes": [], "value": 5, "note": "QA #147 (TINY idea, Dave yes 19 Dec 2026): a Wooden beehive makes wax_per_honey Beeswax for each Honey (server_items._beehive_catch_up). Recipe beeswax_candle makes Candles from it."},
 		"unripe_apples": {"number": 1759, "name": "Unripe apples", "description": "Hard, sour apples picked too early. They taste bad and upset the stomach.", "kind": "food", "stack": 10000, "value": 5, "look_alikes": ["apple_autumn"], "sell_lot": 5},
 		"unripe_pears": {"number": 1760, "name": "Unripe pears", "description": "Hard, sour pears picked too early. They taste bad and upset the stomach.", "kind": "food", "stack": 10000, "value": 5, "look_alikes": ["pear_autumn"], "sell_lot": 5},
-		"unripe_cherries": {"number": 1761, "name": "Unripe cherries", "description": "Hard, sour cherries picked too early. They taste bad and upset the stomach.", "kind": "food", "stack": 10000, "value": 5, "look_alikes": ["sour_cherries"], "sell_lot": 5},
+		"unripe_cherries": {"number": 1761, "name": "Unripe cherries", "description": "Hard, sour cherries picked too early. They taste bad and upset the stomach.", "kind": "food", "stack": 10000, "value": 5, "look_alikes": ["sour_cherries"], "sell_lot": 100},
 		"unripe_plums": {"number": 1762, "name": "Unripe plums", "description": "Hard, sour plums picked too early. They taste bad and upset the stomach.", "kind": "food", "stack": 10000, "value": 5, "look_alikes": ["plums"], "sell_lot": 5},
 		"unripe_quinces": {"number": 1763, "name": "Unripe quinces", "description": "Hard, sour quinces picked too early. They taste bad and upset the stomach.", "kind": "food", "stack": 10000, "value": 5, "look_alikes": ["quince"], "sell_lot": 5},
 		"unripe_medlars": {"number": 1764, "name": "Unripe medlars", "description": "Hard, sour medlars picked too early. They taste bad and upset the stomach.", "kind": "food", "stack": 10000, "value": 5, "look_alikes": ["medlar"], "sell_lot": 5},
