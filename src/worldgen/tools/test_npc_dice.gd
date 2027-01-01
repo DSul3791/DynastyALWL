@@ -229,6 +229,18 @@ func _init() -> void:
 	# He asks once an evening, one seated player near him; a no moves no liking.
 	dlg = _fresh()
 	var rec: Dictionary = dlg.town.staff["kel"]
+	rec["out_day"] = 3
+	rec["out_until"] = dlg.town.now + 3600.0
+	dlg.town.now -= 12.0 * 3600.0   # 07:00, breakfast at the inn: seated, but not out tonight
+	rec["out_until"] = 0.0
+	NpcDice.ask(rule, dlg.town, rec)
+	check(dlg.items.notices.is_empty() and not rec.has("dice_ask"), "at breakfast: no ask, and the evening's ask is kept")
+	dlg.town.now += 12.0 * 3600.0
+	rec["out_until"] = dlg.town.now + 3600.0
+	rec["role"] = "guard"
+	NpcDice.ask(rule, dlg.town, rec)
+	check(dlg.items.notices.is_empty(), "a guard (no game in his talk) does not ask")
+	rec["role"] = "worker"
 	rec["players"] = {"p_a": [42.0, 3, 0.0, 3]}   # his liking of p_a (npc_player_friends.gd rows)
 	var liking_before: String = JSON.stringify(rec["players"]) + JSON.stringify(rec.get("known", {}))
 	NpcDice.ask(rule, dlg.town, rec)
@@ -239,6 +251,8 @@ func _init() -> void:
 	cards.pick(dlg, 7, "kel", choice_of(dlg, "Not now."))
 	check(str(dlg.last()[0]).contains("Good night") and dlg.items.copper == 100 and JSON.stringify(rec["players"]) + JSON.stringify(rec.get("known", {})) == liking_before, "the player says no: nothing moves, no liking lost")
 	dlg.town.now += DAY_S
+	rec["out_day"] = 4
+	rec["out_until"] = dlg.town.now + 3600.0
 	dlg.items._stance = {7: 0, 8: 0}
 	NpcDice.ask(rule, dlg.town, rec)
 	check(dlg.items.notices.size() == 1, "nobody seated near him: no ask")

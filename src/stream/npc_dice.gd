@@ -13,8 +13,9 @@ extends RefCounted
 #   need is food.winter_days (91) of meals, more than a worker holds in his first season; with it all year no townsman would ever play.
 # - Once an evening he may ask one seated player within near_m: one spoken line (ask). Saying no, or nothing, costs no liking: no code
 #   here or in npc_friends touches liking for a game or a no.
-# A day's wage is pay.base_copper (16). With stake_rich 2 and at most about 6 townsmen within 3 m of one seat, a player risks at most
-# 12 copper an evening, and the even game (luck only nudges) wins much less than that on average.
+# A day's wage is pay.base_copper (16). From one seat about 6 townsmen sit within 3 m: 12 copper at risk, and the even dice game (luck
+# only nudges) wins about nothing on average. shortcut: a player who changes seats can play more townsmen, and arm wrestling is not even
+# odds for a very strong player; each game is still 1 or 2 copper and once a night.
 # A player-rule call for an LLM later: "throw dice" is the same game a player plays with a player.
 
 const TownWinterSave := preload("res://src/stream/town_winter_save.gd")
@@ -60,7 +61,7 @@ static func at_fire(town, npcs, npc_id: String) -> bool:
 		return false
 
 	var stone: Array = t["centre"]["stone"]
-	var ring: float = float(town.cfg.get("day", {}).get("fire_ring_m", 4.0)) + 2.5   # the inner ring 4 m out, the next 1.2 m further (fire_spot)
+	var ring: float = float(town.cfg.get("day", {}).get("fire_ring_m", 4.0)) + 4.0   # rings 4, 5.2, 6.4 and 7.6 m out (fire_spot: nine a ring, the next 1.2 m further)
 	return Vector2(npc["pos"].x - float(stone[0]), npc["pos"].z - float(stone[1])).length() <= ring
 
 
@@ -137,6 +138,9 @@ static func ask(rule: Dictionary, town, rec: Dictionary) -> void:
 
 	if not on(rule) or not bool(rule.get("ask", true)) or items == null or npcs == null or not items.has_method("peer_ids") or int(rec.get("dice_ask", -1)) == _day(town):
 		return
+
+	if int(rec.get("out_day", -1)) != _day(town) or float(rec.get("out_until", 0.0)) < float(town._now()) or str(rec.get("role", "")) in rule.get("no_ask_roles", ["guard", "temple_keeper", "innkeeper"]):
+		return   # only out tonight (TownEvening.sat_down sets both, in the evening, at the inn or the fire); not a role whose talk has no game
 
 	var amount: int = stake(rule, int(rec.get("purse", 0)))
 
