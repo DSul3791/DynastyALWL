@@ -5585,7 +5585,7 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 	if preload("res://src/stream/town_fit.gd").wait_fit(self, t, job, site): return false   # a fitting waits at the back; structure first (Dave 1 Jan 2027)
 	if job.has("sites"):   # a building from a plan: this site waits; the next goes on if it is no higher than layer_m over the lowest waiting site
 		var waiting: Array = job.get("waiting", [])   # (Lane A #2724: sent to the back, roofs went in before the walls under them)
-		waiting.append([site, float(job["at"][0]), float(job["at"][1]), float(job.get("y", 0.0))])
+		waiting.append([site, float(job["at"][0]), float(job["at"][1]), float(job.get("y", 0.0))]); job["wait_on"] = BuildOrder.wait_on(self, t, job, need["needs"])   # what it waits for, for the wake (BuildOrder.wakes)
 		job["waiting"] = waiting
 		var low: float = INF
 
@@ -5602,7 +5602,7 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 		job["waiting"] = []
 		_next_site(job, (job["sites"] as Array).pop_front())
 
-	job["blocked_day"] = _day(_now()); job["blocked_on"] = (need["needs"] as Array).map(func(r): return str(r[0]))   # what wakes it before the next day (_wake_smith)
+	job["blocked_day"] = _day(_now()); job["blocked_on"] = BuildOrder.wait_on(self, t, job, need["needs"]); job.erase("wait_on")   # what wakes it before the next day (_wake_smith): every waiting site's needs and their inputs
 	_log(t, "%s waits for %s" % [str(job.get("name", "the sawmill")), ", ".join((need["needs"] as Array).map(func(r): return "%d %s" % [int(r[1]), str(r[0])]))])
 	return false
 

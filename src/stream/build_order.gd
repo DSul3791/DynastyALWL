@@ -524,10 +524,10 @@ static func works_of(t: Dictionary, job: Dictionary) -> String:
 # An order with no list (an old save, or blocked for another reason) wakes as before. Every blocked_day ends with its day: the daily
 # check stays, so no order sleeps for ever.
 static func wakes(town, job: Dictionary, item: String) -> bool:
-	if item == "":
-		return true
+	if item == "" or str(job.get("kind", "")) != "build":
+		return true   # a smith turns ore into the ingot he listed and logs into charcoal: any arrival may serve him (review r9)
 
-	var wait: Array = job.get("blocked_on", []) if str(job.get("kind", "")) == "build" else (job.get("needs", []) as Array).map(func(r): return str(r[0]))
+	var wait: Array = job.get("blocked_on", [])
 
 	if wait.is_empty():
 		return true
@@ -536,7 +536,26 @@ static func wakes(town, job: Dictionary, item: String) -> bool:
 	var n: int = int(table.number_of(item)) if table != null else 0
 
 	for w in wait:
-		if str(w) == item or (table != null and n > 0 and table.group_members(int(table.number_of(str(w)))).has(n)):
-			return true
+		if str(w) == item or (str(w) == "lumber" and (item == "log" or item.begins_with("log_"))):
+			return true   # the builders saw lumber from any yard log (_build_take)
+
+		if table != null and n > 0 and table.group_members(int(table.number_of(str(w)))).has(n):
+			return true   # a member of the group it waits for (a substitute)
 
 	return false
+
+
+# What a blocked build waits for (blocked_on, read by wakes): the needs of every site that went to the waiting list since the last block
+# (job.wait_on) and of this one, each with the goods a part the builders make is made from (_raw_needs), so an input's arrival wakes it too.
+static func wait_on(town, t: Dictionary, job: Dictionary, rows: Array) -> Array:
+	var out: Array = (job.get("wait_on", []) as Array).duplicate()
+
+	for r in rows:
+		var raw: Dictionary = {}
+		town._raw_needs(str(r[0]), int(r[1]), raw, 0, t, false)
+
+		for item in [str(r[0])] + raw.keys():
+			if not out.has(str(item)):
+				out.append(str(item))
+
+	return out
