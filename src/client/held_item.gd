@@ -2967,8 +2967,8 @@ func _update_blueprint() -> void:
 
 
 # Where a boat's ghost lies (Dave 15 Dec 2026: "it should be trying to place it on the waters surface"): where the aim meets the water's surface,
-# at most BOAT_AIM_M ahead of the player's feet on the flat; from under the water or looking level, BOAT_AIM_M ahead of the feet. INF when there
-# is no water there.
+# at most BOAT_AIM_M ahead of the player's feet on the flat (a blueprint: BLUEPRINT_REACH_M - 1, also aimed from the shore); from under the water or
+# looking level, BOAT_AIM_M ahead of the feet. INF when there is no water there.
 const BOAT_AIM_M := 4.5   # inside the ghost's 6 m "far" check from the feet; the server allows PLACE_REACH_M + 3 m on the flat, a blueprint BLUEPRINT_REACH_M (server_rafts.place)
 
 
@@ -2978,8 +2978,12 @@ func _boat_aim(from: Vector3, look: Vector3) -> Vector3:
 	var p: Vector3 = feet + flat * BOAT_AIM_M
 	var here: float = float(water_surface_at.call(from.x, from.z))
 
-	if is_nan(here) and _blueprinting():
-		here = float(water_surface_at.call(p.x, p.z))   # aimed from the shore: the water ahead, so a raft blueprint reaches past BOAT_AIM_M (R-BUILD-BLUEPRINT-REACH)
+	if is_nan(here) and _blueprinting():   # aimed from the shore: the first water ahead, so a raft blueprint reaches past BOAT_AIM_M (R-BUILD-BLUEPRINT-REACH)
+		for ahead in [BOAT_AIM_M, 12.0, 24.0, PlacementRules.BLUEPRINT_REACH_M - 1.0]:
+			here = float(water_surface_at.call(feet.x + flat.x * ahead, feet.z + flat.z * ahead))
+
+			if not is_nan(here):
+				break
 
 	if not is_nan(here) and from.y > here and look.y < -0.01:
 		p = from + look * ((from.y - here) / -look.y)   # where the aim meets the water
