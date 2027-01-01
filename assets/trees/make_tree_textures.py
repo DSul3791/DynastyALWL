@@ -8,7 +8,7 @@ Foliage and bark are painted in light neutral values; the tree shader multiplies
 them by a per-tree color (autumn leaf color, species green, bark brown).
 Replace with real hand-painted art under the same names and sizes any time.
 World looks W5 (Dave 30 Dec 2026 / 1 Jan 2027, WORLD_LOOKS_PLAN.md 4.3 T2): leaf cards at 512 px with side veins, a lighter and a darker
-half to each leaf, fine mottling, and a <name>_normal.png beside each card. The rough, pine and smooth bark are photo sets now
+half to each leaf, fine mottling, and a <name>_normal.png beside each card. The rough and pine bark are photo sets now (smooth bark stays painted, tools/make_bark_textures.py)
 (tools/pack_tree_bark.py), and so is the maple leaf card (tools/pack_tree_leaves.py). The older painted leaf_broad and leaf_conifer came from
 this script's earlier version (git history); this script no longer writes them. Needs numpy and Pillow.
 """
