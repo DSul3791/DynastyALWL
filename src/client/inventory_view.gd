@@ -9,6 +9,7 @@ const LyingLogs := preload("res://src/shared/lying_logs.gd")
 const LogPile := preload("res://src/shared/log_pile.gd")
 const BoulderWear := preload("res://src/shared/boulder_wear.gd")
 const RockSkirt := preload("res://src/shared/rock_skirt.gd")
+const RockShape := preload("res://src/shared/rock_shape.gd")   # real rock shapes and colours (Dave 1 Jan 2027, ROCK_SHAPES_PLAN.md)
 const BoulderFall := preload("res://src/shared/boulder_fall.gd")   # how long a dug-under rock takes to drop (boulders step 2)
 const DisplaySettingsScript := preload("res://src/client/display_settings.gd")
 const CraftPlanner := preload("res://src/shared/craft_planner.gd")
@@ -5364,7 +5365,8 @@ func _show_boulder(id: int, row: Array) -> void:
 		# Granite with moss (Kathleen, white-sphere fix): the plain mid-grey material drew server boulders near white in full sun, big smooth pale eggs. The scenery
 		# boulder shader of grass_view.gd (stone mottle, moss on the tops and north side) is used instead, with its per-instance custom data turned into
 		# uniforms and its distance fade switched off (a boulder the server sends must not melt away at 18 m).
-		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(String(load("res://src/client/grass_view.gd").BOULDER_SHADER).replace("stone = INSTANCE_CUSTOM.rgb;", "stone = stone_color;").replace("mossy = INSTANCE_CUSTOM.a;", "mossy = mossiness;").replace("uniform vec3 moss_color", "uniform vec3 stone_color = vec3(0.30, 0.29, 0.27);
+		var shader: Shader = preload("res://src/client/shader_pool.gd").shared(String(load("res://src/client/grass_view.gd").BOULDER_SHADER).replace("stone = INSTANCE_CUSTOM.rgb;", "stone = INSTANCE_CUSTOM.a > 0.5 ? INSTANCE_CUSTOM.rgb : (lump_stone.r >= 0.0 ? lump_stone : stone_color);").replace("mossy = INSTANCE_CUSTOM.a;", "mossy = mossiness;").replace("uniform vec3 moss_color", "uniform vec3 stone_color = vec3(0.30, 0.29, 0.27);
+instance uniform vec3 lump_stone = vec3(-1.0);
 uniform float mossiness = 0.65;
 uniform vec3 ore_tint = vec3(0.30, 0.29, 0.27);
 uniform float tint_share = 0.0;
@@ -5384,6 +5386,13 @@ uniform vec3 moss_color").replace("\tALBEDO = mix(stone * (0.85 + 0.3 * mottle),
 	var ore_rock: bool = OreRockLook.has_look(str(extra.get("ore", ""))) and not extra.has("vein")   # copper, tin and iron rocks: Dave's photos; a rock by a vein is stone with lines (Dave 9 Dec 2026)
 	var ang: float = float(extra.get("ang", -1.0))   # how broken the rock is (the resource landscape, Dave 21 Nov 2026): round by the shore, jagged inland
 	var field: bool = int(extra.get("field", 0)) == 1 and not ore_rock   # a rock of the rocky ground (PR #1988): broken grey rock, as tall as wide
+	var look: Dictionary = {}
+
+	if extra.has("sh") and not ore_rock:   # a shaped rock (RockShape.look on the server): its shape, tip, stretch, top and colour as the server stamped them
+		for k in ["sh", "tp", "v", "ts", "fs", "st", "hk", "yaw", "tilt"]:
+			if extra.has(k):
+				look[k] = extra[k]
+
 	var entry: Dictionary = {"node": null, "shape": null, "lump": null, "pos": row[3], "left": left, "total": maxi(int(extra.get("total", left)), 1), "radius": float(extra.get("radius", 0.5)),
 		"ore": str(extra.get("ore", "")),   # what its look shows (a copper rock is green): the robot play-tester picks the rock for the ore it needs
 		"grade": float(extra.get("grade", -1.0)),   # its share of ore (server rows; -1 none): the look label and the ore cover (boulder_label, OreRockLook.cover_of)
@@ -5392,8 +5401,13 @@ uniform vec3 moss_color").replace("\tALBEDO = mix(stone * (0.85 + 0.3 * mottle),
 		"tall": FIELD_TALL if field and OreRockLook.shape_of(ang) != 0 else 1.0,
 		"yaw": float(extra.get("yaw", 0.0)), "tilt": extra.get("tilt", []), "skirt": extra.get("skirt", []),
 		"variant": maxi(RockSkirt.variant_of(extra), 0),   # 4 skirt values: the foot band's boulder field
+		"look": look, "colour": RockShape.COLOURS[clampi(int(look.get("st", 0)), 0, RockShape.COLOURS.size() - 1)] if not look.is_empty() else Color(0, 0, 0, 0),
 		"chunks": (extra.get("chunks", {}) as Dictionary).duplicate(true),   # its broken rock's worked chunks, {n: [left, total]} (RockSkirt.worked)
 		"drops": (extra.get("drops", {}) as Dictionary).duplicate(true)}   # how far each chunk came down onto dug ground (RockSkirt.drop_of)
+	if not look.is_empty():
+		entry["mesh"] = RockShape.near_mesh(int(look["sh"]))
+		entry["far"] = RockShape.far_mesh(int(look["sh"]))
+
 	_boulders[id] = entry
 	_rock_cell_dirty(id)
 
@@ -5472,17 +5486,14 @@ func _field_rock_material() -> ShaderMaterial:
 
 # The rock's own place and turn: at its spot, turned by its yaw, leaning with a steep face when it is a crag.
 func _rock_basis(entry: Dictionary) -> Basis:
-	var turn: Basis = Basis(Vector3.UP, deg_to_rad(float(entry["yaw"])))
-	var tilt: Array = entry["tilt"]
-
-	if tilt.size() >= 2:   # a crag on a steep mountainside leans with the face (PR #1988): its up is the ground's normal, from its fall per metre along x and z
-		return Basis(Quaternion(Vector3.UP, Vector3(-float(tilt[0]), 1.0, -float(tilt[1])).normalized())) * turn
-
-	return turn
+	return RockShape.node_basis(float(entry["yaw"]), entry["tilt"])   # a crag on a steep mountainside leans with the face (PR #1988); the server reads shaped rock tops with the same turn
 
 
 # A whole rock's drawn mesh within its place: scaled to its radius and sunk a fifth, as _size_boulder sizes the lump.
 func _rock_lump_xf(entry: Dictionary) -> Transform3D:
+	if not (entry["look"] as Dictionary).is_empty():
+		return RockShape.lump_xf(entry["look"], float(entry["radius"]))   # stretched, tipped and lifted to the top the server reads
+
 	var box: AABB = (entry["mesh"] as Mesh).get_aabb()
 	var size_k: float = float(entry["radius"]) / maxf(maxf(box.size.x, box.size.z) * 0.5, 0.01)
 	var tall_k: float = size_k * BoulderWear.tall_of(float(entry["radius"]), float(entry["tall"]))   # as _size_boulder
@@ -5793,7 +5804,7 @@ func _rock_refill(block: Vector2i) -> void:
 	for node in _rock_draws.get(block, []):
 		(node as Node).queue_free()
 
-	var groups: Dictionary = {}   # [mesh, material, shadows, range] key -> [mesh, material, shadows, range, transforms]
+	var groups: Dictionary = {}   # [mesh, material, shadows, range] key -> [mesh, material, shadows, range, transforms, from, {place number: stone colour}]
 
 	for bx in ROCK_BLOCK:
 		for bz in ROCK_BLOCK:
@@ -5844,11 +5855,13 @@ func _rock_refill(block: Vector2i) -> void:
 
 				if int(entry["left"]) >= int(entry["total"]) and not entry.has("fall"):   # a worked or falling rock draws itself
 					var place: Transform3D = Transform3D(_rock_basis(entry), entry["pos"]) * _rock_lump_xf(entry)
+					var far: Mesh = entry["far"] if entry.has("far") else OreRockLook.low_of(entry["mesh"])
+					var colour: Color = entry["colour"]   # a shaped rock's stone colour (MultiMesh custom data); none for the others
 					if _rock_low:   # every rock light (Low has no sun shadows anyway); the small ones only near, the big ones as far as ever
-						_rock_group(groups, OreRockLook.low_of(entry["mesh"]), entry["material"], false, ROCK_DRAW_M if float(entry["radius"]) >= ROCK_LOW_SMALL_R else ROCK_FULL_M).append(place)
+						_rock_put(groups, far, entry["material"], false, ROCK_DRAW_M if float(entry["radius"]) >= ROCK_LOW_SMALL_R else ROCK_FULL_M, 0.0, place, colour)
 					else:
-						_rock_group(groups, entry["mesh"], entry["material"], true, ROCK_FULL_M).append(place)
-						_rock_group(groups, OreRockLook.low_of(entry["mesh"]), entry["material"], false, ROCK_DRAW_M, ROCK_FULL_M).append(place)
+						_rock_put(groups, entry["mesh"], entry["material"], true, ROCK_FULL_M, 0.0, place, colour)
+						_rock_put(groups, far, entry["material"], false, ROCK_DRAW_M, ROCK_FULL_M, place, colour)
 
 			if ids.is_empty():
 				_rock_cells.erase(cell)
@@ -5860,11 +5873,16 @@ func _rock_refill(block: Vector2i) -> void:
 		var transforms: Array = group[4]
 		var multi: MultiMesh = MultiMesh.new()
 		multi.transform_format = MultiMesh.TRANSFORM_3D
+		var colours: Dictionary = group[6]
+		multi.use_custom_data = not colours.is_empty()   # shaped rocks: each its stone colour (the boulder shader reads INSTANCE_CUSTOM)
 		multi.mesh = group[0]
 		multi.instance_count = transforms.size()
 
 		for n in range(transforms.size()):
 			multi.set_instance_transform(n, transforms[n])
+
+			if multi.use_custom_data:
+				multi.set_instance_custom_data(n, colours.get(n, Color(0, 0, 0, 0)))
 
 		var drawn: MultiMeshInstance3D = MultiMeshInstance3D.new()
 		drawn.multimesh = multi
@@ -5885,11 +5903,26 @@ func _rock_refill(block: Vector2i) -> void:
 		_rock_draws[block] = nodes
 
 
+# Adds a whole rock's place to its group, with its stone colour when it has one (a shaped rock: alpha 1), kept by place number for the
+# MultiMesh's custom data (the group's 7th value).
+func _rock_put(groups: Dictionary, mesh: Mesh, material: Material, shadows: bool, reach: float, from: float, place: Transform3D, colour: Color) -> void:
+	var places: Array = _rock_group(groups, mesh, material, shadows, reach, from)
+
+	if colour.a > 0.5:
+		groups[_rock_group_key(mesh, material, shadows, reach, from)][6][places.size()] = colour
+
+	places.append(place)
+
+
+func _rock_group_key(mesh: Mesh, material: Material, shadows: bool, reach: float, from: float) -> String:
+	return "%d:%d:%s:%.0f:%.0f" % [mesh.get_instance_id(), material.get_instance_id(), str(shadows), from, reach]   # reach too: at Low small and big rocks share a mesh but not a reach
+
+
 func _rock_group(groups: Dictionary, mesh: Mesh, material: Material, shadows: bool, reach: float, from: float = 0.0) -> Array:
-	var key: String = "%d:%d:%s:%.0f:%.0f" % [mesh.get_instance_id(), material.get_instance_id(), str(shadows), from, reach]   # reach too: at Low small and big rocks share a mesh but not a reach
+	var key: String = _rock_group_key(mesh, material, shadows, reach, from)
 
 	if not groups.has(key):
-		groups[key] = [mesh, material, shadows, reach, [], from]
+		groups[key] = [mesh, material, shadows, reach, [], from, {}]
 
 	return groups[key][4]
 
@@ -6092,6 +6125,9 @@ func _queue_rock_hulls() -> void:
 		_boulder_mesh = load("res://src/client/grass_view.gd")._make_boulder()
 
 	OreRockLook.mesh_for(0.0)   # builds every rock shape (7 ms)
+
+	for shape in RockShape.SHAPES.size():   # the real rock shapes (reads data/items/rock_shapes.json once)
+		RockShape.near_mesh(shape)
 	_hull_queue = [_boulder_mesh]
 
 	for shape in OreRockLook._meshes:
@@ -6116,6 +6152,10 @@ func _boulder_hull(mesh: Mesh) -> PackedVector3Array:
 
 # Scale to the radius still left (BoulderWear: in a straight line with the stones left, from the first blow), sunk a fifth into the ground like Art's scenery boulders.
 func _size_boulder(entry: Dictionary) -> void:
+	if not (entry["look"] as Dictionary).is_empty():
+		_size_shaped_rock(entry)
+		return
+
 	var box: AABB = (entry["lump"].mesh as Mesh).get_aabb()
 	var radius: float = BoulderWear.radius_now(float(entry["radius"]), int(entry["left"]), int(entry["total"]))
 	var unit: float = maxf(maxf(box.size.x, box.size.z) * 0.5, 0.01)
@@ -6176,6 +6216,49 @@ func _size_boulder(entry: Dictionary) -> void:
 	lump_node.material_overlay = _crack_material() if crack >= 0.01 else null   # the overlay draws nothing under 0.01 (CRACK_SHADER discards): a whole rock skips that second pass
 	lump_node.set_instance_shader_parameter("crack", crack)   # cracks from the first blow, more and wider as the rock is used up
 	lump_node.set_instance_shader_parameter("crack_scale", 1.0 / unit)
+
+
+# A shaped rock (RockShape, ROCK_SHAPES_PLAN.md) at the radius still left: the whole shape shrinks evenly about its spot, its top at the stamped
+# "ts" share of that radius, as the server reads it. What the player touches is the far version itself (a concave shape of its ~120 faces):
+# a convex hull left air under a slab's ledges (up to 12% of its width, gap check 1 Jan 2027), so a player bumped into nothing.
+func _size_shaped_rock(entry: Dictionary) -> void:
+	var radius: float = BoulderWear.radius_now(float(entry["radius"]), int(entry["left"]), int(entry["total"]))
+	var was: float = float(entry.get("now", -1.0))
+	entry["now"] = radius
+	var place: Transform3D = RockShape.lump_xf(entry["look"], radius)
+	var lump_node: MeshInstance3D = entry["lump"]
+
+	if was >= 0.0 and is_equal_approx(was, radius) and entry.get("shrink") is Tween and (entry["shrink"] as Tween).is_valid():
+		pass   # same size: leave a running ease to finish
+	elif was >= 0.0 and not is_equal_approx(was, radius) and lump_node.is_inside_tree():
+		if entry.get("shrink") is Tween:
+			(entry["shrink"] as Tween).kill()
+
+		var shrink: Tween = lump_node.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		shrink.tween_property(lump_node, "transform", place, SHRINK_EASE_S)
+		entry["shrink"] = shrink
+	else:
+		lump_node.transform = place
+
+	if not (was >= 0.0 and is_equal_approx(was, radius)):
+		var faces: ConcavePolygonShape3D = entry["shape"].shape as ConcavePolygonShape3D
+
+		if faces == null:
+			faces = ConcavePolygonShape3D.new()
+			entry["shape"].shape = faces
+			entry["shape"].position = Vector3.ZERO
+
+		faces.set_faces(RockShape.touch_faces(entry["look"], radius))
+
+	if int(entry["left"]) <= 0:
+		(entry["shape"] as CollisionShape3D).disabled = true   # broken up: nothing of the rock itself left to touch
+		lump_node.visible = false
+
+	var crack: float = BoulderWear.crack(int(entry["left"]), int(entry["total"]))
+	lump_node.material_overlay = _crack_material() if crack >= 0.01 else null
+	lump_node.set_instance_shader_parameter("crack", crack)
+	lump_node.set_instance_shader_parameter("crack_scale", 1.0)   # the shapes are 1 across their half-width, as the crack pattern expects of a unit rock
+	lump_node.set_instance_shader_parameter("lump_stone", Vector3(entry["colour"].r, entry["colour"].g, entry["colour"].b))   # its stone colour while it draws itself
 
 
 # Cracks over a worked boulder (BugsList entry 3, Dave 18 Nov 2026: a rock must visibly use up as it is mined). Drawn as an overlay on whatever rock

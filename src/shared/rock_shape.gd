@@ -142,7 +142,7 @@ static func pick_colour(rock: String, pos: Vector3) -> int:
 
 
 # Every look value of a rock, to merge into its row: "sh" shape, "tp" tip [x, z] degrees, "sk" sink share, "st" colour, "v" vertical stretch,
-# "ts" top and "fs" foot (buried depth) over and under its spot as shares of its radius.
+# "ts" top and "fs" foot (buried depth) over and under its spot as shares of its radius, "hk" squeeze across (keeps it inside its radius).
 static func look(key: int, ang: float, leans: bool, rock: String, radius: float, pos: Vector3) -> Dictionary:
 	var sh: int = pick_shape(key, ang, leans, rock, radius)
 	var family: int = family_of(sh)
@@ -152,7 +152,7 @@ static func look(key: int, ang: float, leans: bool, rock: String, radius: float,
 	var sink: float = snappedf(lerpf(float(band[0]), float(band[1]), unit(key, "sink")), 0.01)
 	var target: float = TOP_SHARE * BoulderWear.tall_of(radius) * float(FACTOR[family])
 	var fitted: Array = fit(sh, tip, sink, target)
-	return {"sh": sh, "tp": tip, "sk": sink, "st": pick_colour(rock, pos), "v": fitted[0], "ts": fitted[1], "fs": fitted[2]}
+	return {"sh": sh, "tp": tip, "sk": sink, "st": pick_colour(rock, pos), "v": fitted[0], "ts": fitted[1], "fs": fitted[2], "hk": fitted[3]}
 
 
 # The tip as a basis (x then z, degrees).
@@ -163,53 +163,79 @@ static func tip_basis(tip: Array) -> Basis:
 	return Basis.from_euler(Vector3(deg_to_rad(float(tip[0])), 0.0, deg_to_rad(float(tip[1]))))
 
 
-# The highest and lowest point of a shape's hulls stretched by `v` and tipped: [top, bottom] at radius 1.
-static func span(shape: int, tip: Array, v: float) -> Vector2:
+# A shape's hull points tipped, split so a stretch `v` is cheap: each point's height is a + v x b, its place across x + v x dx, z + v x dz.
+static func _tipped(shape: int, tip: Array) -> Array:
 	var table: Array = shapes()
+	var out: Array = []
 
 	if shape < 0 or shape >= table.size():
-		return Vector2(1.0, 0.0)
+		return out
 
 	var turn: Basis = tip_basis(tip)
-	var top: float = -INF
-	var bottom: float = INF
 
 	for hull in table[shape]["hulls"]:
 		for p in (hull as PackedVector3Array):
-			var y: float = (turn * Vector3(p.x, p.y * v, p.z)).y
-			top = maxf(top, y)
-			bottom = minf(bottom, y)
+			out.append([turn * Vector3(p.x, 0.0, p.z), turn * Vector3(0.0, p.y, 0.0)])
 
-	return Vector2(top, bottom)
+	return out
 
 
-# Sizes a shape: the stretch `v` (within STRETCH_MOST) that brings its shown height to `target` with `sink` of it under the ground.
-# [v, shown top, buried depth], both as shares of the radius.
+# The highest and lowest point of a shape's hulls stretched by `v` and tipped: [top, bottom] at radius 1.
+static func span(shape: int, tip: Array, v: float) -> Vector2:
+	return _span_of(_tipped(shape, tip), v)
+
+
+static func _span_of(points: Array, v: float) -> Vector2:
+	var top: float = -INF
+	var bottom: float = INF
+
+	for q in points:
+		var y: float = (q[0] as Vector3).y + v * (q[1] as Vector3).y
+		top = maxf(top, y)
+		bottom = minf(bottom, y)
+
+	return Vector2(top, bottom) if not points.is_empty() else Vector2(1.0, 0.0)
+
+
+# Sizes a shape: the stretch `v` (within STRETCH_MOST) that brings its shown height to `target` with `sink` of it under the ground, and the
+# squeeze across `hk` (at most 1) that keeps all of it over the ground inside its radius (a tip pivots at the underside and swings the top out:
+# review 1 Jan 2027 found a tipped block reaching 1.26 radii), so NPC paths, stacks and spacing, which take a rock as a circle of its radius,
+# still hold. [v, shown top, buried depth, squeeze], top and depth as shares of the radius.
 static func fit(shape: int, tip: Array, sink: float, target: float) -> Array:
+	var points: Array = _tipped(shape, tip)
 	var lo: float = 1.0 - STRETCH_MOST
 	var hi: float = 1.0 + STRETCH_MOST
 	var v: float = 1.0
 
-	if _shown(shape, tip, lo, sink) >= target:
+	if _shown_of(points, lo, sink) >= target:
 		v = lo
-	elif _shown(shape, tip, hi, sink) <= target:
+	elif _shown_of(points, hi, sink) <= target:
 		v = hi
 	else:
-		for _n in 24:
+		for _n in 16:
 			v = (lo + hi) * 0.5
 
-			if _shown(shape, tip, v, sink) < target:
+			if _shown_of(points, v, sink) < target:
 				lo = v
 			else:
 				hi = v
 
-	var s: Vector2 = span(shape, tip, v)
+	var s: Vector2 = _span_of(points, v)
 	var tall: float = s.x - s.y
-	return [snappedf(v, 0.0001), snappedf(tall * (1.0 - sink), 0.0001), snappedf(tall * sink, 0.0001)]
+	var shown: float = tall * (1.0 - sink)
+	var reach: float = 0.0
+
+	for q in points:
+		var at: Vector3 = (q[0] as Vector3) + v * (q[1] as Vector3)
+
+		if at.y - s.x + shown > 0.0:   # over the ground
+			reach = maxf(reach, Vector2(at.x, at.z).length())
+
+	return [snappedf(v, 0.0001), snappedf(shown, 0.0001), snappedf(tall * sink, 0.0001), snappedf(minf(1.0, 1.0 / maxf(reach, 0.01)), 0.0001)]
 
 
-static func _shown(shape: int, tip: Array, v: float, sink: float) -> float:
-	var s: Vector2 = span(shape, tip, v)
+static func _shown_of(points: Array, v: float, sink: float) -> float:
+	var s: Vector2 = _span_of(points, v)
 	return (s.x - s.y) * (1.0 - sink)
 
 
@@ -220,8 +246,37 @@ static func lump_xf(row: Dictionary, r: float) -> Transform3D:
 	var tip: Array = row.get("tp", [])
 	var v: float = float(row.get("v", 1.0))
 	var s: Vector2 = span(shape, tip, v)
-	var basis: Basis = tip_basis(tip) * Basis.from_scale(Vector3(r, r * v, r))
+	var hk: float = float(row.get("hk", 1.0))
+	var basis: Basis = Basis.from_scale(Vector3(hk, 1.0, hk)) * tip_basis(tip) * Basis.from_scale(Vector3(r, r * v, r))   # the squeeze is across only: top and underside stay
 	return Transform3D(basis, Vector3(0.0, (float(row.get("ts", TOP_SHARE)) - s.x) * r, 0.0))
+
+
+# The rock's node turn: its yaw, and a crag leaning with the face (its up the ground's normal from its fall per metre along x and z). The client's
+# node and the server's top reading use this same turn (inventory_view _rock_basis).
+static func node_basis(yaw: float, tilt: Array) -> Basis:
+	var turn: Basis = Basis(Vector3.UP, deg_to_rad(yaw))
+
+	if tilt.size() >= 2:
+		return Basis(Quaternion(Vector3.UP, Vector3(-float(tilt[0]), 1.0, -float(tilt[1])).normalized())) * turn
+
+	return turn
+
+
+# The height of what a player touches over the point `off` (x, z from the rock's spot) for a rock of radius now `r`, over its spot; NAN where
+# the point is off the rock. The server puts a dropped stack there (a flat-topped block or slab is flat, not a dome: review 1 Jan 2027).
+static func top_at(row: Dictionary, r: float, off: Vector2) -> float:
+	var faces: PackedVector3Array = touch_faces(row, r)
+	var turn: Basis = node_basis(float(row.get("yaw", 0.0)), row.get("tilt", []))
+	var from: Vector3 = Vector3(off.x, 1000.0, off.y)
+	var best: float = NAN
+
+	for k in range(0, faces.size() - 2, 3):
+		var hit = Geometry3D.ray_intersects_triangle(from, Vector3.DOWN, turn * faces[k], turn * faces[k + 1], turn * faces[k + 2])
+
+		if hit is Vector3 and (is_nan(best) or (hit as Vector3).y > best):
+			best = (hit as Vector3).y
+
+	return best
 
 
 # The far version as a mesh (flat shaded; also drawn near until the near GLB is in the game).
@@ -285,7 +340,9 @@ static func touch_faces(row: Dictionary, r: float) -> PackedVector3Array:
 	var out: PackedVector3Array = PackedVector3Array()
 	out.resize(tris.size())
 
-	for k in tris.size():
+	for k in range(0, tris.size() - 2, 3):   # the table is counter-clockwise from outside; Godot's front (and its concave shapes' solid side) is clockwise
 		out[k] = xf * tris[k]
+		out[k + 1] = xf * tris[k + 2]
+		out[k + 2] = xf * tris[k + 1]
 
 	return out

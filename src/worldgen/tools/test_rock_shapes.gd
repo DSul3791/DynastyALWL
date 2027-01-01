@@ -200,5 +200,57 @@ func _init() -> void:
 	items._rock_stamp(again, 987654, Vector3(40.0, 11.5, 40.0))
 	check(again == row, "laid again (a restart) the rock gets the same values: nothing to save")
 
+	# Touch faces face out (review 1 Jan 2027: inside out, a player fell through), every shape keeps inside its radius over the ground, and
+	# the server's drop top over a shaped rock is the touched top.
+	var wound_ok: bool = true
+	var inside_ok: bool = true
+
+	for k in 40:
+		var look2: Dictionary = RockShape.look(k * 7919 + 3, 0.1 + float(k % 9) * 0.1, k % 3 == 0, "granite" if k % 2 == 0 else "sandstone", 0.4 + float(k % 7) * 0.5, Vector3(k * 50.0, 0.0, k * 31.0))
+		var faces2: PackedVector3Array = RockShape.touch_faces(look2, 1.0)
+		var vol: float = 0.0
+
+		for j in range(0, faces2.size() - 2, 3):
+			vol += faces2[j].dot(faces2[j + 1].cross(faces2[j + 2]))
+
+		wound_ok = wound_ok and vol < 0.0   # clockwise from outside (Godot's front face)
+
+		for p in faces2:
+			if p.y > 0.02:
+				inside_ok = inside_ok and Vector2(p.x, p.z).length() <= 1.03
+
+	check(wound_ok, "touch faces wind clockwise from outside (Godot's solid side): 40 rocks")
+	check(inside_ok, "every part over the ground keeps inside the rock's radius, tipped or not (NPC paths and spacing take a rock as its circle)")
+	var flat: Dictionary = RockShape.look(11, 0.9, false, "granite", 1.0, Vector3.ZERO)
+	flat["yaw"] = 0.0
+	var centre_top: float = RockShape.top_at(flat, 1.0, Vector2.ZERO)
+	check(not is_nan(centre_top) and absf(centre_top - float(flat["ts"])) <= 0.08, "the server reads a shaped rock's top at its centre as its drawn top")
+	check(is_nan(RockShape.top_at(flat, 1.0, Vector2(1.5, 0.0))), "the server finds no rock top past its radius")
+
+	# The client draws a stamped row: the far version as its collider, top at ts x radius, the stone colour set.
+	var view = load("res://src/client/inventory_view.gd").new()
+	var holder: Node3D = Node3D.new()
+	view._root = holder
+	view._queue_rock_hulls()
+	var extra: Dictionary = {"radius": 1.2, "yaw": 30.0, "total": int(row.get("total", 40)), "ang": 0.5}
+	extra.merge(RockShape.look(987654, 0.5, false, "limestone", 1.2, Vector3(40.0, 11.5, 40.0)))
+	view._show_boulder(4243, [4243, 0, int(extra["total"]), Vector3(40.0, 11.5, 40.0), view.BOULDER_STATE, extra])
+	var entry: Dictionary = view._boulders[4243]
+	var touch = (entry["shape"] as CollisionShape3D).shape
+	check(touch is ConcavePolygonShape3D, "the client's collider for a shaped rock is its far version (concave: no air under ledges)")
+	var drawn: Transform3D = (entry["lump"] as MeshInstance3D).transform
+	check(is_equal_approx(drawn.origin.y, RockShape.lump_xf(extra, 1.2).origin.y), "the client places the drawn rock by the shared rule (top = ts x radius)")
+
+	if touch is ConcavePolygonShape3D:
+		var top_y: float = -INF
+
+		for p in (touch as ConcavePolygonShape3D).get_faces():
+			top_y = maxf(top_y, p.y)
+
+		check(absf(top_y - float(extra["ts"]) * 1.2) <= 0.1, "the client collider's top is the server's top (ts x radius)")
+
+	holder.free()
+	view.free()
+
 	print("test_rock_shapes: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

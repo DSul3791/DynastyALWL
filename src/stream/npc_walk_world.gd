@@ -282,7 +282,7 @@ func _add_item(out: Array, id: int, it: Dictionary) -> void:
 		var r: float = BoulderWear.size_left(float(it["boulder"].get("radius", 0.0)), int(it["count"]), int(it["boulder"].get("total", it["count"])))
 
 		if r > 0.0:
-			var b: Dictionary = circle(p.x, p.z, r, p.y, p.y + items._rock_top_share(r) * r)
+			var b: Dictionary = circle(p.x, p.z, r, p.y, p.y + items._rock_share_of(it["boulder"], r) * r)   # a shaped rock: its stamped top (RockShape)
 			b["top_kind"] = Top.DOME
 			out.append(b)
 
