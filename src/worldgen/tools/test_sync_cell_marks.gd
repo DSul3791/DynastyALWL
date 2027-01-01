@@ -178,9 +178,10 @@ func _init() -> void:
 					s._items[s._next_id] = {"number": stone, "count": 1, "pos": drop, "left": 1.0e9}
 					s._next_id += 1
 
-		if step % 3 == 0:
-			for s in [a, b]:   # lit or put out with no mark, 64 m from player 14
+		for s in [a, b]:   # lit or put out with no mark, 64 m from player 14; on different steps, so each half of the mark is tested alone
+			if step % 6 == 0:
 				s._items[flames[0]]["fire"]["state"] = 1 if int(s._items[flames[0]]["fire"]["state"]) == 8 else 8
+			elif step % 6 == 3:
 				s._items[flames[1]]["struct"]["lit"] = not bool(s._items[flames[1]]["struct"].get("lit", false))
 
 		for peer in [10, 11]:
