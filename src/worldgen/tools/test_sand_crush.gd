@@ -27,10 +27,10 @@ func _init() -> void:
 		return float(entry.get("value", 2)) * n / float(maxi(int(entry.get("sell_lot", 1)), 1))
 
 	var crush: Dictionary = recipes.get("crush_sand", {})
-	check(crush.get("needs", []) == [["gravel", 1]] and crush.get("gives", []) == ["sand", 1], "1 gravel crushes into 1 sand")
-	check(crush.get("keeps", []) == [["stone", 1]] and not crush.has("station") and bool(crush.get("known", false)), "by hand, with a Stone kept as the hammer stone, known from the start")
+	check(crush.get("needs", []) == [["gravel", 1.0]] and crush.get("gives", []) == ["sand", 1.0], "1 gravel crushes into 1 sand")
+	check(crush.get("keeps", []) == [["stone", 1.0]] and not crush.has("station") and bool(crush.get("known", false)), "by hand, with a Stone kept as the hammer stone, known from the start")
 	var grind: Dictionary = recipes.get("grind_sand_stone", {})
-	check(grind.get("needs", []) == [["stone", 3]] and grind.get("gives", []) == ["sand", 1], "3 stone grind into 1 sand")
+	check(grind.get("needs", []) == [["stone", 3.0]] and grind.get("gives", []) == ["sand", 1.0], "3 stone grind into 1 sand")
 	check(str(grind.get("station", "")) == "mortar_pestle" and bool(grind.get("known", false)), "at the Mortar and pestle, known from the start")
 
 	for rid in ["crush_sand", "grind_sand_stone"]:
