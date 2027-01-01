@@ -339,12 +339,43 @@ func _fill(shape: String, rows: Array, tint: Color = PRINT_COLOR) -> void:
 		_nodes[shape] = node
 
 	var mm: MultiMesh = (_nodes[shape] as MultiMeshInstance3D).multimesh
-	mm.instance_count = rows.size()
+
+	if mm.instance_count != rows.size():
+		mm.instance_count = rows.size()
+
+	if not rows.is_empty():
+		mm.buffer = pack(rows, tint, float(cfg.get("alpha", 0.85)))   # one write for every print, not two a print (CLIENT_LOOPS_1JAN.md item 9: up to 1,500 prints twice a second)
+
+
+# The prints as a MultiMesh buffer (TRANSFORM_3D with colours: 12 floats of the transform by rows, then 4 of the colour, a print): each turned so
+# its long side (z) lies along its heading, just over the ground, its colour `tint` at `alpha` times its fade.
+static func pack(rows: Array, tint: Color, alpha: float) -> PackedFloat32Array:
+	var out: PackedFloat32Array = PackedFloat32Array()
+	out.resize(rows.size() * 16)
 
 	for n in rows.size():
 		var row: Array = rows[n]
-		mm.set_instance_transform(n, Transform3D(Basis(Vector3.UP, PI * 0.5 - float(row[1])), row[0] + Vector3(0.0, 0.012, 0.0)))   # the long side (z) along the heading
-		mm.set_instance_color(n, Color(tint.r, tint.g, tint.b, float(cfg.get("alpha", 0.85)) * float(row[2])))
+		var b: Basis = Basis(Vector3.UP, PI * 0.5 - float(row[1]))
+		var at: Vector3 = (row[0] as Vector3) + Vector3(0.0, 0.012, 0.0)
+		var i: int = n * 16
+		out[i] = b.x.x
+		out[i + 1] = b.y.x
+		out[i + 2] = b.z.x
+		out[i + 3] = at.x
+		out[i + 4] = b.x.y
+		out[i + 5] = b.y.y
+		out[i + 6] = b.z.y
+		out[i + 7] = at.y
+		out[i + 8] = b.x.z
+		out[i + 9] = b.y.z
+		out[i + 10] = b.z.z
+		out[i + 11] = at.z
+		out[i + 12] = tint.r
+		out[i + 13] = tint.g
+		out[i + 14] = tint.b
+		out[i + 15] = alpha * float(row[2])
+
+	return out
 
 
 func _mesh(shape: String) -> Mesh:
