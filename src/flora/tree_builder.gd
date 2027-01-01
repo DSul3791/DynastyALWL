@@ -2568,13 +2568,7 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 		for k in range(0, foliage.v.size(), 4):
 			var mid: Vector3 = (foliage.v[k] + foliage.v[k + 2]) * 0.5
 			var reach: float = foliage.v[k].distance_to(foliage.v[k + 2]) * 0.4
-			if far:
-				_cluster(crop, rng, mid, reach, CHERRY_BLOSSOM_TINT, false, 2)
-			else:
-				# WORST_TEN item 6 (1 Jan 2027): five diamonds a leaf card (40 triangles) read as paper cut-outs. Two flowers now, no centre bead (40).
-				for f in range(2):
-					var off: Vector3 = Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.3, 0.3), rng.randf_range(-1.0, 1.0)) * reach * 0.6
-					_flat_blossom(crop, rng, mid + off, rng.randf_range(0.045, 0.06), CHERRY_BLOSSOM_TINT, false)
+			_cluster(crop, rng, mid, reach, CHERRY_BLOSSOM_TINT, false, 2 if far else 5)
 		return
 
 	# Fruit shows only while it can be picked (Dave 14 Dec 2026: "trees that are out of season shouldnt have fruit on them"): `ripe` is the
@@ -2628,7 +2622,8 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 		if blossom:
 			# WORST_TEN item 6 (1 Jan 2027): a blossom bud was a _cluster heap of 8-10 diamonds 30 cm across (64-80 triangles). Now a spray of
 			# BLOSSOM_SPRAY five-petal flowers, 9-12 cm across (20 triangles each, the yellow centre (8) on the first only): 68 a bud. Fewer
-			# triangles than before, and it reads as flowers. (The cherry model blooms in the in_bloom branch above.)
+			# triangles than before, and it reads as flowers. (The cherry model blooms in the in_bloom branch above, unchanged: it covers
+			# whole leaf cards, a later pass.)
 			var petal: Color = BLOSSOM_TINT_PEAR if pear or cherry else BLOSSOM_TINT
 			for f in range(BLOSSOM_SPRAY):
 				var off: Vector3 = Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.5, 0.3), rng.randf_range(-1.0, 1.0)) * 0.09
