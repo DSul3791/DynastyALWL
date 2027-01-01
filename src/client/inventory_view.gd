@@ -4143,39 +4143,68 @@ func _hold_for_models(added: Array, removed: PackedInt32Array) -> Array:
 		elif row[3] is Vector3 and (row[3] as Vector3).distance_to(here) > MODEL_WAIT_CLOSE_M:
 			_model_wait[int(row[0])] = row
 		else:
-			ModelFiles.file_ready(file, true)
+			ModelFiles.state_ready(state, true)
 			_model_wait.erase(int(row[0]))
 			now.append(row)
 
 	return now
 
 
-# Held rows whose file is read now, or which the player has come close to, go to the end of the backlog (after any removal queued before them).
+# Held rows whose files are read now, or which the player has come close to, are drawn: at the end of the backlog (after any removal queued
+# before them), or at once when close and nothing for that id waits in the backlog. Scanned every MODEL_WAIT_SCAN_MS.
+const MODEL_WAIT_SCAN_MS := 100
+var _model_wait_next_msec: int = 0
+
+
 func _release_model_rows() -> void:
+	var now_msec: int = Time.get_ticks_msec()
+
+	if now_msec < _model_wait_next_msec:
+		return
+
+	_model_wait_next_msec = now_msec + MODEL_WAIT_SCAN_MS
 	var here: Vector3 = _player_position.call() if _player_position.is_valid() else Vector3.INF
 	var due: Array = []
-	var read: Dictionary = {}   # file -> read: each file is asked once a frame, however many pieces wait for it
+	var near_ids: Dictionary = {}
+	var read: Dictionary = {}   # state -> read: each state's files are asked once a scan, however many pieces wait for them
 
 	for id in _model_wait:
 		var row: Array = _model_wait[id]
-		var file: String = str(ModelFiles.placed_row(int(row[4])).get("file", ""))
+		var state: int = int(row[4])
+		var near_player: bool = not (row[3] is Vector3) or (row[3] as Vector3).distance_to(here) <= MODEL_WAIT_CLOSE_M
 
-		var close: bool = not (row[3] is Vector3) or (row[3] as Vector3).distance_to(here) <= MODEL_WAIT_CLOSE_M
+		if not read.get(state, false) and (near_player or not read.has(state)):
+			read[state] = ModelFiles.state_ready(state, near_player)   # near: the read is finished here, so the piece is not drawn late in sight
 
-		if not read.get(file, false) and (close or not read.has(file)):
-			read[file] = ModelFiles.file_ready(file, close)   # close: the read is finished here, so the piece is not drawn late in sight
-
-		if read[file]:
+		if read[state]:
 			due.append(id)
 
+			if near_player:
+				near_ids[id] = true
+
 	for id in due:
-		_world_backlog.append(_model_wait[id])
+		var row: Array = _model_wait[id]
 		_model_wait.erase(id)
+
+		if near_ids.has(id) and not _backlog_has(id):
+			_on_world_items([row], PackedInt32Array())
+		else:
+			_world_backlog.append(row)
+
+
+func _backlog_has(id: int) -> bool:
+	for entry in _world_backlog:
+		if (entry is PackedInt32Array and (entry as PackedInt32Array).has(id)) or (entry is Array and int(entry[0]) == id):
+			return true
+
+	return false
 
 
 func _drain_world_backlog() -> void:
 	if not _model_wait.is_empty():
 		_release_model_rows()
+	elif ModelFiles.loading_count() > 0:
+		ModelFiles.take_done()
 
 	if _world_backlog.is_empty():
 		return

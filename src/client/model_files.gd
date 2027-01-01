@@ -55,42 +55,91 @@ static func scene(file: String) -> PackedScene:
 	return _scenes[file]
 
 
-# The model file a placed state must wait for before it is drawn, or "" when it need not wait: no model row, the file is read already (or
-# is not in the project: the code-built look is drawn at once, as on Lane B), or a kind that reads at once (WAIT_KINDS, WAIT_KEYS). The first
-# call for a file asks a loader thread for it; file_ready says when it is read.
-static func file_to_wait(state: int) -> String:
-	var row: Dictionary = placed_row(state)
-	var file: String = str(row.get("file", ""))
+# True in the model stream test only: a headless run asks no loader thread (test_worker_resources: a mesh read on a loader thread headless
+# crashed the lane), so the test's stand-in model is meshless.
+static var stream_headless: bool = false
 
-	if file == "" or _scenes.has(file) or not (str(row.get("kind", "whole")) in WAIT_KINDS):
+
+# The model files a placed row draws from: its own and the one drawn above it (a window's wall), [] when it has none.
+static func _files_of(row: Dictionary) -> Array:
+	var out: Array = []
+
+	if str(row.get("file", "")) != "":
+		out.append(str(row["file"]))
+
+	if row.get("above") is Dictionary and str(row["above"].get("file", "")) != "":
+		out.append(str(row["above"]["file"]))
+
+	return out
+
+
+# The first model file a placed state must wait for before it is drawn, or "" when it need not wait: no model row, its files are read
+# already (or are not in the project: the code-built look is drawn at once, as on Lane B), a kind that reads at once (WAIT_KINDS,
+# WAIT_KEYS, rows with parts), or a headless run. Each unread file is asked of a loader thread once; state_ready says when all are read.
+static func file_to_wait(state: int) -> String:
+	if DisplayServer.get_name() == "headless" and not stream_headless:
+		return ""
+
+	var row: Dictionary = placed_row(state)
+
+	if row.is_empty() or row.has("parts") or not (str(row.get("kind", "whole")) in WAIT_KINDS):
 		return ""
 
 	for key in WAIT_KEYS:
 		if row.has(key):
 			return ""
 
-	if not _loading.has(file):
-		var path: String = path_of(file)
+	var first: String = ""
 
-		if not ResourceLoader.exists(path) or ResourceLoader.load_threaded_request(path, "", false) != OK:
-			return ""   # scene() reads it at once, as before
+	for file in _files_of(row):
+		if _scenes.has(file) and not _loading.has(file):
+			continue
 
-		_loading[file] = path
+		if not _loading.has(file):
+			var path: String = path_of(file)
 
-	_used[file] = true   # the next join's warm lists it (read_files), as scene() does
-	return file
+			if not ResourceLoader.exists(path) or ResourceLoader.load_threaded_request(path, "", false) != OK:
+				continue   # scene() reads it at once, as before
+
+			_loading[file] = path
+
+		_used[file] = true   # the next join's warm lists it (read_files), as scene() does
+		first = file if first == "" else first
+
+	return first
 
 
-# True once `file` is read and kept for scene(). `at_once`: finish the read here on the main thread (it blocks only for what is left of it;
-# a piece close to the player is never drawn late). A file nobody asked a loader thread for counts as ready: scene() reads it as before.
+# True once every model file of a placed state is read (state_ready) or `file` is (file_ready), kept for scene(). `at_once`: finish the
+# read here on the main thread (it blocks for what is left; a piece close to the player is never drawn late). A file nobody asked a
+# loader thread for counts as read: scene() reads it as before. A request is always taken once done, even when scene() read the file first.
+static func state_ready(state: int, at_once: bool = false) -> bool:
+	var ready_all: bool = true
+
+	for file in _files_of(placed_row(state)):
+		ready_all = file_ready(file, at_once) and ready_all
+
+	return ready_all
+
+
+# Takes every finished loader request (one whose pieces were all drawn or removed meanwhile), so none stays open.
+static func take_done() -> void:
+	for file in _loading.keys():
+		if ResourceLoader.load_threaded_get_status(_loading[file]) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			file_ready(file)
+
+
+static func loading_count() -> int:
+	return _loading.size()
+
+
 static func file_ready(file: String, at_once: bool = false) -> bool:
-	if _scenes.has(file) or not _loading.has(file):
+	if not _loading.has(file):
 		return true
 
 	var path: String = _loading[file]
 
 	if not at_once and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		return false
+		return _scenes.has(file)   # read already by scene(): the request is taken on a later call
 
 	var packed: PackedScene = ResourceLoader.load_threaded_get(path) as PackedScene   # a failed read is taken too, so its request ends (null: the code-built look)
 	_loading.erase(file)

@@ -40,6 +40,7 @@ func _initialize() -> void:
 	var wall: int = _wall_state(view)
 	check(wall >= 5, "a wall state is found (%d)" % wall)
 	check(_make_model(), "the stand-in model file is saved")
+	ModelFiles.stream_headless = true   # a headless run asks no loader thread otherwise; the stand-in has no mesh (test_worker_resources)
 	ModelFiles.placed_row(0)   # fills the state -> kind map from structures.json first
 	ModelFiles._kind_by_state[wall] = "test_stream_wall"
 	(ModelFiles.data()["placed"] as Dictionary)["test_stream_wall"] = {"file": FILE}
@@ -64,6 +65,7 @@ func _initialize() -> void:
 	check(view._model_wait.has(3) and str(view._model_wait[3][5].get("label", "")) == "newest", "a newer row replaces the held one")
 	view._world_backlog.append(PackedInt32Array([3]))   # a removal queued before the piece comes out of the wait: it must not delete the piece
 	check(_wait_read(), "the loader thread reads the file")
+	view._model_wait_next_msec = 0
 	view._drain_world_backlog()
 	check(view._world.has(3) and _dressed(view, 3), "once read, the held piece is drawn from its model, after the removal queued before it")
 	check(view._world.has(3) and str(view._world[3].get("label", "")) == "newest", "the newest row is the one drawn")
@@ -78,18 +80,44 @@ func _initialize() -> void:
 	# The player comes close to a held piece: drawn at once.
 	view._queue_world_items([_row(5, wall, FAR)], PackedInt32Array())
 	check(view._model_wait.has(5), "a far piece is held")
+	for n in 400:   # a long backlog (a town arriving): the close piece must not wait behind it
+		view._world_backlog.append([20000 + n, view.table.number_of("stone"), 1, FAR + Vector3(0.0, 0.0, 50.0), 0])
+
 	here[0] = FAR + Vector3(5.0, 0.0, 0.0)
-	view._drain_world_backlog()
-	check(view._world.has(5) and _dressed(view, 5), "a held piece is drawn from its model once the player is close")
+	view._model_wait_next_msec = 0
+	view._release_model_rows()
+	check(view._world.has(5) and _dressed(view, 5), "a held piece is drawn from its model at once when the player comes close, not behind the backlog")
+	view._world_backlog.clear()
 	here[0] = Vector3.ZERO
+	_forget_file()
+
+	# The file is read by scene() first (a window's wall, a ghost): the loader request is still taken, and the held piece drawn.
+	view._queue_world_items([_row(7, wall, FAR)], PackedInt32Array())
+	check(view._model_wait.has(7), "a far piece is held")
+	check(ModelFiles.scene(FILE) != null, "scene() reads the file on the main thread")
+	for _k in 300:
+		view._model_wait_next_msec = 0
+		view._drain_world_backlog()
+
+		if not ModelFiles._loading.has(FILE):
+			break
+
+		OS.delay_msec(10)
+
+	check(not ModelFiles._loading.has(FILE), "the loader request is taken though scene() read the file first")
+	check(view._world.has(7) and _dressed(view, 7), "the held piece is drawn")
 	_forget_file()
 
 	# Never wait: embers kind, loose items.
 	check(ModelFiles.file_to_wait(ember_state) == "", "a kind set up from its dressed model (embers) reads at once")
 	check(not ModelFiles._loading.has(FILE), "and asks no loader thread")
+	ModelFiles.stream_headless = false
+	check(ModelFiles.file_to_wait(wall) == "", "a headless run never waits")
+	ModelFiles.stream_headless = true
 	view._queue_world_items([[6, view.table.number_of("stone"), 1, FAR, 0]], PackedInt32Array())
 	check(view._world.has(6), "a loose item is drawn at once")
 
+	ModelFiles.stream_headless = false
 	view.free()
 	town.queue_free()
 	print("Test done: %d pass, %d fail" % [passes, failures])
@@ -108,9 +136,8 @@ func _dressed(view: Node, id: int) -> bool:
 func _make_model() -> bool:
 	var root: Node3D = Node3D.new()
 	root.name = "StandIn"
-	var body: MeshInstance3D = MeshInstance3D.new()
+	var body: Marker3D = Marker3D.new()   # no mesh: nothing to make on the loader thread headless
 	body.name = "Body"
-	body.mesh = BoxMesh.new()
 	root.add_child(body)
 	body.owner = root
 	var packed: PackedScene = PackedScene.new()
