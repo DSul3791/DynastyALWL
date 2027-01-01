@@ -1221,7 +1221,7 @@ func _test_evening() -> void:
 	bar.stock = {"herbal_tea": 10, "fruit_juice": 10, "milk": 10}   # full rows: an inn seat here would take a drink
 	var taken_before: int = bar.taken.size()
 	var at_fire: Dictionary = town._plan_of(dd)
-	check(not bool(at_fire.get("sit", false)) and at_fire.has("face") and bar.taken.size() == taken_before and int(town.staff["eve_d"]["purse"]) == 20 and int(town.staff["eve_d"].get("out_day", -1)) == d, "at the fire his evening is set; no inn drink, no pay (%s)" % str(at_fire))
+	check(not bool(at_fire.get("sit", false)) and bool(at_fire.get("at_fire", false)) and at_fire.has("face") and bar.taken.size() == taken_before and int(town.staff["eve_d"]["purse"]) == 20 and int(town.staff["eve_d"].get("out_day", -1)) == d, "at the fire his evening is set; no inn drink, no pay (%s)" % str(at_fire))
 	var f13: Vector3 = town.fire_spot({"town": "eve", "slot": 13})
 	check(f13.distance_to(fire_d) > 0.5, "fire seats: slot 4 and slot 13 are different spots (second ring)")
 	town.free_time = real_free

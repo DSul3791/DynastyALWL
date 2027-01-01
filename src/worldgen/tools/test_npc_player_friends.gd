@@ -42,6 +42,22 @@ class FakeTable:
 	func stack_of(_n: int) -> int:
 		return 99
 
+	# What Inventory asks the real ItemTable when stacks join or count (Lane B 7fd6be30: wood_class was missing).
+	func wood_class(_n: int) -> String:
+		return ""
+
+	func wet_wood() -> Dictionary:
+		return {}
+
+	func shelf_units(_n: int) -> int:
+		return 0
+
+	func group_members(_n: int) -> PackedInt32Array:
+		return PackedInt32Array()
+
+	func container_cap(_n: int) -> int:
+		return 0
+
 
 class FakeItems:
 	extends RefCounted
@@ -51,6 +67,7 @@ class FakeItems:
 	var _stance: Dictionary = {}
 	var peers: Dictionary = {}   # peer -> position
 	var inv = null
+	@warning_ignore("unused_private_class_variable")
 	var _dirty: bool = false
 	var _raw: Dictionary = {}
 
@@ -96,6 +113,7 @@ class FakeTown:
 	var staff: Dictionary = {"w1": {"id": "w1", "town": "t1", "name": "Bram", "needs": {"food": 50.0}, "sat": [20.0 * 3600.0, "fire"]}}
 	var towns: Dictionary = {"t1": {"id": "t1"}}
 	var now: float = 20.0 * 3600.0
+	@warning_ignore("unused_private_class_variable")
 	var _dirty: bool = false
 
 	func _now() -> float:
