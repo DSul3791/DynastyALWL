@@ -22,7 +22,8 @@ static func wet(town, t: Dictionary) -> bool:
 		return false
 
 	var stone: Array = t["centre"]["stone"]
-	var w: Dictionary = town.items._weather_here(Vector3(float(stone[0]), 0.0, float(stone[1])))
+	var y: float = float(town.ground_height.call(float(stone[0]), float(stone[1]))) if town.get("ground_height") is Callable and town.ground_height.is_valid() else 0.0
+	var w: Dictionary = town.items._weather_here(Vector3(float(stone[0]), y, float(stone[1])))   # at the ground: a highland town's own weather
 	return float(w.get("rain", 0.0)) >= float(_cfg(town).get("rain_from", 0.4)) or float(w.get("storm", 0.0)) >= float(_cfg(town).get("storm_from", 0.5))
 
 
@@ -40,14 +41,15 @@ static func facts(town, t: Dictionary) -> Array:
 		var cut: int = text.find(" waits for ")
 
 		if cut > 0:
-			var good: String = text.substr(cut + 11).get_slice(" ", 0).get_slice(";", 0).get_slice(",", 0)
+			var words: PackedStringArray = text.substr(cut + 11).get_slice(",", 0).get_slice(";", 0).split(" ", false)   # "60 lumber, 4 glass_pane" (ServerTown._build_step)
+			var good: String = "" if words.is_empty() else (words[1] if words[0].is_valid_int() and words.size() > 1 else words[0])
 
 			if good != "" and not ["its", "the", "a", "an", "roads", "more", "his", "her"].has(good) and not waits.has(good):   # a good's id, not "waits for its ground to load"
 				waits.append(good)
 		elif text.ends_with(" built") or text.find(" stands") > 0:
 			var what: String = text.trim_suffix(" built").get_slice(" stands", 0)
 
-			if not built.has(what) and not what.begins_with("Pax"):
+			if not built.has(what) and what.find(":") < 0:   # not a hire note or a put-down ("<job> stopped: the sawmill stands: ...")
 				built.append(what)
 
 	return [built, waits]
@@ -67,7 +69,8 @@ static func _site_need(town, t: Dictionary) -> String:
 	var need: Dictionary = town.items.crew_site_needs(int(best["site"]))
 
 	for row in need.get("needs", []):
-		return str(row[0])
+		if not town.has_method("_yard_count") or town._yard_count(t, str(row[0])) < int(row[1]):
+			return str(row[0])   # short at the yard: a player's goods are wanted
 
 	return ""
 

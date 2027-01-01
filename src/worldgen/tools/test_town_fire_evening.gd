@@ -39,7 +39,12 @@ class FakeTown:
 	var cfg: Dictionary = {"evening": {"out_max_h": 4.0, "rain_from": 0.4, "storm_from": 0.5, "news_m": 15.0}}
 	var items: FakeItems = FakeItems.new()
 	var now: float = 0.0
+	@warning_ignore("unused_private_class_variable")
 	var _dirty: bool = false
+	var yard: Dictionary = {}
+
+	func _yard_count(_t: Dictionary, item: String) -> int:
+		return int(yard.get(item, 0))
 
 	func _now() -> float:
 		return now
@@ -77,6 +82,8 @@ func _init() -> void:
 	town.now = 3.0 * DAY_S + 19.0 * 3600.0
 	t["log"].append([0, int(3.0 * DAY_S + 11.0 * 3600.0), "the town hall stands; its fittings follow as their goods come"])
 	t["log"].append([0, int(2.0 * DAY_S + 11.0 * 3600.0), "Mountain Rd section 4 built"])   # yesterday: not today's news
+	t["log"].append([0, int(3.0 * DAY_S + 8.0 * 3600.0), "Tom hires a sawyer: lumber by hand in the yard until the sawmill stands"])   # not a building that stood
+	t["log"].append([0, int(3.0 * DAY_S + 9.0 * 3600.0), "tf_saw stopped: the sawmill stands: his own duties"])
 	check(FE.news(town, t, kel, Vector3.ZERO) == "", "a worker says no news")
 	var line: String = FE.news(town, t, tom, Vector3.ZERO)
 	check(line == "Tom: Today in town: the town hall.", "Tom names what rose today (%s)" % line)
@@ -89,13 +96,13 @@ func _init() -> void:
 	check(FE.news(town, t, tom, Vector3.ZERO) == "", "no line outside the evening window")
 	check(FE.notice_line(town, t) == "", "yesterday's line is gone from the Notices")
 	town.now = 4.0 * DAY_S + 18.5 * 3600.0
-	t["log"].append([0, int(4.0 * DAY_S + 10.0 * 3600.0), "the town hall waits for glass_pane"])
+	t["log"].append([0, int(4.0 * DAY_S + 10.0 * 3600.0), "the town hall waits for 4 glass_pane, 60 lumber"])
 	line = FE.news(town, t, tom, Vector3.ZERO)
 	check(line.find("waits for glass pane") > 0 and line.find("Store Master") > 0, "nothing built: what the town waits for, and where a player brings it (%s)" % line)
 
 	# Day 5: the same wait again: a different sentence (never the same two evenings running).
 	town.now = 5.0 * DAY_S + 18.5 * 3600.0
-	t["log"].append([0, int(5.0 * DAY_S + 10.0 * 3600.0), "the town hall waits for glass_pane"])
+	t["log"].append([0, int(5.0 * DAY_S + 10.0 * 3600.0), "the town hall waits for 4 glass_pane, 60 lumber"])
 	var line5: String = FE.news(town, t, {"id": "pax", "name": "Pax", "role": "planner"}, Vector3.ZERO)
 	check(line5 != "" and line5.get_slice(": ", 1) != line.get_slice(": ", 1) and line5.find("glass pane") > 0, "the same wait: another sentence, said by Pax (%s)" % line5)
 
@@ -103,8 +110,10 @@ func _init() -> void:
 	town.now = 6.0 * DAY_S + 18.5 * 3600.0
 	t["jobs"] = [{"kind": "build", "state": "open", "site": 77, "prio": 435, "name": "the inn"}, {"kind": "build", "state": "done", "site": 78, "prio": 400}]
 	town.items.needs = {77: {"needs": [["lumber", 60]]}}
+	town.items.needs = {77: {"needs": [["stone", 10], ["lumber", 60]]}}
+	town.yard = {"stone": 50, "lumber": 5}
 	line = FE.news(town, t, tom, Vector3.ZERO)
-	check(line.find("lumber") > 0, "no wait logged: the first open build's need (%s)" % line)
+	check(line.find("lumber") > 0 and line.find("stone") < 0, "no wait logged: the first need the yard is short of, not stone it holds (%s)" % line)
 
 	# Day 7: nothing at all: a steady day, and the next evening another sentence.
 	town.now = 7.0 * DAY_S + 18.5 * 3600.0

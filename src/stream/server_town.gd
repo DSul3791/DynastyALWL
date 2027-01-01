@@ -1793,7 +1793,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		var inn_built: bool = str(t_home.get("inn", {}).get("state", "")) == "built"
 		var block: String = "%d:%s" % [_day(_now()), "evening" if evening else ("day" if daylight else meal)]
 		var free: String = preload("res://src/stream/npc_free_brain.gd").pick(self, rec, block, free_time.pick(rec, block, ["inn", "fire"]) if inn_built else "fire", hour_now) if (evening or daylight) and meal != "breakfast" and t_home.has("centre") else ""   # N5b: the brain picks company or an early bed by his needs; R0 (traits) the place
-		var to_fire: bool = inn_built and free == "fire"   # R0: shy or civic staff may keep to the fire
+		var to_fire: bool = inn_built and free == "fire" and not preload("res://src/stream/town_fire_evening.gd").wet(self, t_home)   # R0: shy or civic staff may keep to the fire (in rain: the inn)
 		var inn_seat: Array = TownEvening.take_seat(self, t_home, rec, npc["pos"]) if (evening or daylight or meal == "breakfast") and inn_built and not to_fire and free != "bed" else []
 
 		if to_fire:
