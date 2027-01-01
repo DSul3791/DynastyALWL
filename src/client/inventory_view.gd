@@ -2149,6 +2149,7 @@ func _process(_delta: float) -> void:
 func _process_body(_delta: float) -> void:
 	_redo_crop_looks()
 	_flicker_flames()
+	_mark_open_station()
 
 	if _recipe_part.running():
 		var t_list: int = FrameProbe.start()
@@ -9469,7 +9470,67 @@ func _show_tab() -> void:
 		(button as Control).visible = not chest_mode
 
 	if _frame != null and is_instance_valid(_frame):
-		_frame.set_title(2, _container_part.title() if chest else "CRAFT")
+		_frame.set_title(2, _container_part.title() if chest else station_title())
+
+
+# The Craft plate with a station open that shows its recipes (QA #204, DungeonMaster: "hard to tell if you miss clicked on a nearby bench"):
+# the station's name ("WOODEN WORKBENCH"); "CRAFT" for your own inventory.
+func station_title() -> String:
+	var station_name: String = open_station_name()
+	return station_name.to_upper() if station_name != "" else "CRAFT"
+
+
+# The name of the station, fire or container whose window is open ("" for your own inventory): its owner's label (QA #146) or its item's name.
+func open_station_name() -> String:
+	if _station_screen == 0 or not _world.has(_station_screen):
+		return ""
+
+	var row: Dictionary = _world[_station_screen]
+
+	if str(row.get("label", "")) != "":
+		return str(row["label"])
+
+	var number: int = int(row.get("number", 0))
+
+	if number <= 0:
+		number = table.number_of(str(_structure_by_state(int(row.get("state", -1))).get("item", "")))
+
+	if number <= 0 and int(row.get("state", -1)) in StructureLook.CAMPFIRE_STATES:
+		number = table.number_of("campfire_kit")   # a campfire row (lit, out, coals) has no structure row of its own: "Campfire"
+
+	return table.name_of(number) if number > 0 else ""
+
+
+# QA #204 ("maybe highlight the workbench you've selected?"): while a station, fire or container window is open, its name floats over it
+# in the world (one tag, this client only). Plan: /mnt/project-files/design/STATION_OPEN_MARK_PLAN.md.
+const OPEN_TAG_UP_M := 1.5   # over the top of a workbench, hearth or chest (a forge's chimney may cover it from behind: good enough)
+var _open_tag: Label3D
+
+
+func _mark_open_station() -> void:
+	var id: int = _station_screen if open else 0
+	var name_now: String = open_station_name() if id != 0 else ""
+
+	if name_now == "" or not is_instance_valid(_root):
+		if _open_tag != null and is_instance_valid(_open_tag):
+			_open_tag.visible = false
+		return
+
+	if _open_tag == null or not is_instance_valid(_open_tag):
+		_open_tag = Label3D.new()
+		_open_tag.name = "OpenStationTag"
+		_open_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_open_tag.no_depth_test = true
+		_open_tag.font_size = 40
+		_open_tag.pixel_size = 0.006
+		_open_tag.outline_size = 8
+		_open_tag.modulate = Color(1.0, 0.95, 0.8)
+		_root.add_child(_open_tag)
+
+	if _open_tag.text != name_now:
+		_open_tag.text = name_now
+	_open_tag.position = (_world[id]["pos"] as Vector3) + Vector3(0.0, OPEN_TAG_UP_M, 0.0)   # world pieces are placed in _root's frame (the world origin)
+	_open_tag.visible = true
 
 
 # A crafting station's store window shows its store under its recipe list, no Chest and Craft tabs (Dave 17 Nov 2026: "I just used the

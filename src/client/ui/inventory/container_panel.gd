@@ -510,10 +510,10 @@ func smelter_parts() -> String:
 	return text + " Press E beside it to light it."
 
 
-# The name on the Craft plate while the container shows: "FIRE", the container's name, or "CHEST".
+# The name on the Craft plate while the container shows: the fire's name ("CAMPFIRE"), the container's name, or "CHEST".
 func title() -> String:
 	if is_fire():
-		return "FIRE"
+		return "CAMPFIRE"   # QA #204 ("campfire and hearth look alot alike"): every CAMPFIRE_STATES row is a campfire; a clay hearth or fireplace has its own row and name
 
 	var container_name: String = view.table.name_of(container_number())
 	var label: String = str(view._world.get(view.chest_id, {}).get("label", "")) if view.chest_id >= 0 else ""
