@@ -8052,12 +8052,12 @@ func _routines(t: Dictionary) -> void:
 	_rerank_roads(t)
 	_far_roads_later(t)
 	_extend_crossing(t)
-	_road_hauls(t); preload("res://src/stream/town_road_rocks.gd").day(self, t)   # rocks back on a finished road (R-NPC-TOWN-ROAD-CLEAR)
+	_road_hauls(t); preload("res://src/stream/town_road_rocks.gd").day(self, t); preload("res://src/stream/town_road_trees.gd").day(self, t)   # rocks back on a finished road (R-NPC-TOWN-ROAD-CLEAR); grown trees on it (town_road_trees.gd)
 	_quota_day(t); preload("res://src/stream/town_softwood.gd").morning(self, t)   # Tom's morning count, the quotas and the day's mode (Dave 24 Dec 2026); Pax's softwood spokes while the builds lack lumber
 
 	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) != "log" or bool(job.get("softwood", false)):
-			continue   # a done softwood spoke is not regrown and holds no road logging (town_softwood.gd opens the next)
+		if str(job.get("kind", "")) != "log" or bool(job.get("softwood", false)) or bool(job.get("road_clear", false)):
+			continue   # a done softwood spoke is not regrown and holds no road logging (town_softwood.gd opens the next); nor a road's tree clearing
 
 		if str(job["state"]) != "done":
 			open = true
