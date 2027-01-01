@@ -1,17 +1,17 @@
 extends Node3D
 
-# Cap cloud on high summits (docs/design/art_weather_light.md 7.1), always on (Dave 8 Nov: no flags). --cap-cloud=METRES sets the lowest summit that takes a cap (default
-# MIN_M, the cloud layer), so the starter hero peak (about 1430 m) can be checked with --cap-cloud=1200.
+# Cap cloud on summits (docs/design/art_weather_light.md 7.1), always on (Dave 8 Nov: no flags). --cap-cloud=METRES sets an absolute lowest
+# summit that takes a cap, for checks (default: the CAP_RISE_M rule below).
 #
 # Moist air pushed up over a summit condenses into a lens on the top and a banner trailing downwind. The air blows through it
 # and the cloud stays put, re-forming: the puffs keep their places and only their detail turns. Up to CAPS caps on the nearest
 # summits that are high enough (summits.gd), PUFFS soft camera-facing cards each, one shared material, lit by hand from the
 # sun and the sky's ambient light (so it never glows), faded softly where it meets the rock and near the eye. Client only.
 
-const MIN_M := 2000.0                 # the old rule (a summit at the cloud layer); now only a floor for --cap-cloud checks, see CAP_RISE_M
-# World looks W7 (WORLD_LOOKS_PLAN.md 4.6 A-4): a summit takes a cap when it rises CAP_RISE_M over the low ground round it, at any height: air
-# lifted 300 to 600 m cools to its dew point. The low ground is the valley-fog window's wide floor (fog_ground.gd view_floor_at) where that
-# window covers the summit, else the sea. Assumption: the server sends only each summit's top, so a far summit is measured from the sea.
+# World looks W7 (WORLD_LOOKS_PLAN.md 4.6 A-4): a summit takes a cap when it rises CAP_RISE_M over the low ground, at any height: air lifted
+# 300 to 600 m cools to its dew point (the old rule was 2000 m, the cloud layer, so the 1430 m starter peak had none). Deviation from the plan
+# (review of the W7 PR): the low ground is the sea, not the lowest ground within 3 km. The server sends only each summit's top, and a
+# window-based floor made a cap pop in and out as the player moved. Sea level is the same for every player and every distance.
 const CAP_RISE_M := 600.0
 # A-4 with the story (plan section 2): on a humid, calm-to-breezy morning or evening a small lens sits on the top (no banner).
 const GOLDEN_SUN := 0.34              # sin of 20 degrees: the lens comes while the sun is lower than this, at dawn or dusk
@@ -73,9 +73,8 @@ void fragment() {
 
 var _client
 var min_m: float = -1.0               # --cap-cloud=METRES: the old absolute rule for checks; -1 uses CAP_RISE_M
-var low_at: Callable                  # (x, z) -> the low ground round a point, NAN where not known (weather_look.gd: fog_ground)
 var strength: float = 0.0             # 0 .. 1 the caps now, eased (for checks)
-var banner: float = 1.0               # 0 .. 1 the banner's share now, eased (W7: 0 for a calm dawn lens)
+var banner: float = 0.0               # 0 .. 1 the banner's share now, eased (W7: 0 for a calm dawn lens)
 var caps_drawn: int = 0               # for checks
 var _cards: Array = []                # MeshInstance3D, CAPS * PUFFS
 var _material: ShaderMaterial
@@ -142,9 +141,7 @@ func update(delta: float, cloud: float, rain: float, storm: float, wind: float, 
 		for top in summits.list:
 			var at: Vector3 = top
 
-			var low: float = float(low_at.call(at.x, at.z)) if low_at.is_valid() else NAN
-
-			if takes_cap(at, low, min_m) and Vector2(at.x - eye.x, at.z - eye.z).length() <= NEAR_M:
+			if takes_cap(at, NAN, min_m) and Vector2(at.x - eye.x, at.z - eye.z).length() <= NEAR_M:
 				tops.append(at)
 
 	tops.sort_custom(func(a: Vector3, b: Vector3) -> bool: return Vector2(a.x - eye.x, a.z - eye.z).length() < Vector2(b.x - eye.x, b.z - eye.z).length())

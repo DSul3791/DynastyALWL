@@ -1505,13 +1505,12 @@ func _update_summits(delta: float, heading: float) -> void:
 		fog_ground.setup(func(origin: Vector2) -> void: _client.net.ask_fog_cells.rpc_id(1, origin))
 		_client.net.summits_received.connect(summits.receive)
 		_client.net.fog_cells_received.connect(fog_ground.receive)
-		cap_cloud.low_at = func(x: float, z: float) -> float: return FogGroundScript.sample(fog_ground.grid, "view", x, z, NAN)   # W7 A-4: the low ground round a summit
 
 	var eye: Vector3 = _client.camera.global_position
 	summits.update(eye)
 	cap_cloud.update(delta, float(_s["cloud"]), float(_s["rain"]), float(_s["storm"]), float(_s["wind"]), Vector2(cos(heading), sin(heading)), summits, day.elevation)
-	# The pockets go by the weather's own mist, not the fog drawn at this tier, so every tier draws the same (A-3, A-9).
-	mist_pockets.update(delta, eye, day.elevation, _client.game_clock.hour() < 12.0, float(_s["wind"]), float(_s["rain"]), float(_s["mist"]), _cave_factor, heading, fog_ground)
+	# The pockets go by the weather's own valley and sea fog, not the fog drawn at this tier, so every tier draws the same (A-3, A-9).
+	mist_pockets.update(delta, eye, day.elevation, _client.game_clock.hour() < 12.0, float(_s["wind"]), float(_s["rain"]), maxf(float(_s["mist"]), float(_s["sea_fog_land"])), _cave_factor, heading, fog_ground)
 	var now: int = Time.get_ticks_msec()
 
 	if now < _summit_next_msec:

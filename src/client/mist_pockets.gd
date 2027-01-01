@@ -4,9 +4,11 @@ extends Node3D
 # Thin morning mist in the low ground and over rivers and lakes: from a little before sunrise until the sun is 20 degrees up, in calm air,
 # and for a game hour after rain stops. Real reason: on a calm clear night the cold air pools in low ground and over water and its moisture
 # condenses; the sun burns it off.
-# Where: on a coarse grid round the player, the cells whose ground lies within HOLLOW_M of the cold-air floor (fog_ground.gd floor_at: the
-# lowest ground within 320 m) or near fresh water (steam_near). The grid comes from the server's valley-fog window, so every player's
-# pockets stand in the same places; their strength follows the shared weather and clock.
+# Where: the world is cut into fixed BLOCK_M blocks; in each, the first cell (in a fixed order) whose ground lies within HOLLOW_M of the
+# cold-air floor (fog_ground.gd floor_at: the lowest ground within 320 m) or near fresh water (steam_near) holds the block's one pocket.
+# Every block within SHOW_M of the player draws its pocket, so two players near each other see the same pockets in the same places
+# (review of the W7 PR); their strength follows the shared weather and clock. More than PATCHES in reach (rare): the nearest.
+# shortcut: a late joiner misses the after-rain mist of a shower that stopped before it joined; puffs can drift into a house built in a pocket.
 # Fair (A-2, A-3): look only. Each puff is at most FallMist's 0.07 opacity and a pocket a few puffs deep, so a player sees through it past
 # 30 m; animal and player sight do not change (the server's sight uses the weather fog only, fog_shape.gd). Every tier draws the same
 # pockets with the same puffs, so no tier sees through the mist better than another.
@@ -17,13 +19,15 @@ extends Node3D
 const FallMist := preload("res://src/client/fall_mist.gd")
 const FogGroundScript := preload("res://src/shared/fog_ground.gd")
 
-const PATCHES := 6
-const PUFFS := 28                     # per patch, the same on every tier (A-3)
-const SCAN_STEP_M := 20.0
-const SCAN_CELLS := 6                 # cells each way (about 130 m)
+const PATCHES := 9
+const PUFFS := 20                     # per pocket, the same on every tier (A-3)
+const BLOCK_M := 64.0                 # one pocket at most per block of the world
+const CELLS := 4                      # cells each way in a block (16 m apart), tried in a fixed order
+const SHOW_M := 110.0                 # blocks whose pocket lies this near are drawn
 const SCAN_MOVE_M := 30.0
 const SCAN_EMPTY_MSEC := 20000
-const PATCH_GAP_M := 32.0
+const RAY_UP_M := 300.0               # the rays reach this far above the eye ...
+const RAY_DOWN_M := 400.0             # ... and below it, so a valley far below still has its pockets
 const HOLLOW_M := 3.0                 # ground this close over the cold-air floor is a hollow
 const WATER_NEAR := 0.6               # steam_near from this (about 24 m from the water's edge)
 const SUN_FROM := -0.06               # sin of the sun's height: the mist is full from a little before sunrise ...
@@ -40,6 +44,7 @@ var _material: ShaderMaterial = null
 var _scanned_at: Vector3 = Vector3(INF, 0.0, INF)
 var _scanned_msec: int = 0
 var _since_rain_s: float = INF
+var _spots: Array = []                # the block pockets found by the last scan (world-fixed spots)
 
 
 # The share of full mist. sun_up: sin of the sun's height; morning: before noon; since_rain_s: seconds since the rain stopped (INF: none);
@@ -56,27 +61,45 @@ static func is_spot(ground_y: float, floor_m: float, near: float) -> bool:
 	return near >= WATER_NEAR or (is_finite(floor_m) and ground_y - floor_m <= HOLLOW_M and ground_y > 0.5)
 
 
-# Up to PATCHES spots PATCH_GAP_M apart, nearest the player first.
-static func pick_patches(spots: Array, at: Vector3) -> Array:
-	var sorted: Array = spots.duplicate()
-	sorted.sort_custom(func(a, b): return Vector2(a.x - at.x, a.z - at.z).length() < Vector2(b.x - at.x, b.z - at.z).length())
+# The blocks whose square comes within SHOW_M of `at`.
+static func blocks_near(at: Vector3) -> Array:
 	var out: Array = []
+	var reach: int = int(ceil(SHOW_M / BLOCK_M))
+	var bx: int = int(floor(at.x / BLOCK_M))
+	var bz: int = int(floor(at.z / BLOCK_M))
 
-	for spot in sorted:
-		var apart: bool = true
-
-		for kept in out:
-			if Vector2(spot.x - kept.x, spot.z - kept.z).length() < PATCH_GAP_M:
-				apart = false
-				break
-
-		if apart:
-			out.append(spot)
-
-			if out.size() >= PATCHES:
-				break
+	for dz in range(-reach, reach + 1):
+		for dx in range(-reach, reach + 1):
+			out.append(Vector2i(bx + dx, bz + dz))
 
 	return out
+
+
+# A block's cells in its own fixed order (a hash of the block), so every player tries them the same way.
+static func block_cells(block: Vector2i) -> Array:
+	var cells: Array = []
+	var step: float = BLOCK_M / float(CELLS)
+
+	for k in range(CELLS * CELLS):
+		cells.append(Vector2((float(block.x) * float(CELLS) + float(k % CELLS) + 0.5) * step, (float(block.y) * float(CELLS) + floorf(float(k) / float(CELLS)) + 0.5) * step))
+
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = (block.x * 73856093) ^ (block.y * 19349663)   # plain integers: the same on every machine
+
+	for k in range(cells.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, k)
+		var keep: Vector2 = cells[k]
+		cells[k] = cells[j]
+		cells[j] = keep
+
+	return cells
+
+
+# The pockets to draw: those within SHOW_M, at most PATCHES, nearest first.
+static func pick_patches(spots: Array, at: Vector3) -> Array:
+	var near: Array = spots.filter(func(p): return Vector2(p.x - at.x, p.z - at.z).length() <= SHOW_M)
+	near.sort_custom(func(a, b): return Vector2(a.x - at.x, a.z - at.z).length() < Vector2(b.x - at.x, b.z - at.z).length())
+	return near.slice(0, PATCHES)
 
 
 func setup() -> void:
@@ -123,7 +146,7 @@ func setup() -> void:
 # Every frame from weather_look.gd. fog_ground: the valley-fog window (its grid may still be empty); heading: where the wind blows toward.
 func update(delta: float, at: Vector3, sun_up: float, morning: bool, wind: float, rain: float, fog: float, under_rock: float, heading: float, fog_ground) -> void:
 	_since_rain_s = 0.0 if rain > 0.15 else _since_rain_s + delta
-	strength = strength_of(sun_up, morning, _since_rain_s, wind, rain, fog) * under_rock
+	strength = strength_of(sun_up, morning, _since_rain_s, wind, rain, fog) * smoothstep(0.9, 1.0, under_rock)   # A-8: none under rock, even near a cave mouth
 
 	if strength <= 0.02:
 		for particles in _nodes:
@@ -137,7 +160,9 @@ func update(delta: float, at: Vector3, sun_up: float, morning: bool, wind: float
 	if Vector2(at.x - _scanned_at.x, at.z - _scanned_at.z).length() >= SCAN_MOVE_M or (patches.is_empty() and now - _scanned_msec >= SCAN_EMPTY_MSEC):
 		_scanned_at = at
 		_scanned_msec = now
-		patches = pick_patches(_scan(at, fog_ground.grid), at)
+		_spots = _scan(at, fog_ground.grid)
+
+	patches = pick_patches(_spots, at)
 
 	var drift: Vector3 = Vector3(cos(heading), 0.0, sin(heading)) * (0.03 + 0.3 * wind)
 
@@ -154,7 +179,8 @@ func update(delta: float, at: Vector3, sun_up: float, morning: bool, wind: float
 		particles.emitting = true
 
 
-# The pocket spots on the grid round `at`: one ray down per cell, then the window's floor and water nearness at the hit.
+# Each block's pocket round `at`: its cells in their fixed order, one ray down each, until one is a spot (floor and water from the window).
+# At most blocks x CELLS^2 rays (25 x 16), usually far fewer: a block stops at its first spot.
 func _scan(at: Vector3, grid: Dictionary) -> Array:
 	var spots: Array = []
 
@@ -163,19 +189,26 @@ func _scan(at: Vector3, grid: Dictionary) -> Array:
 
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 
-	for dz in range(-SCAN_CELLS, SCAN_CELLS + 1):
-		for dx in range(-SCAN_CELLS, SCAN_CELLS + 1):
-			var x: float = (floorf(at.x / SCAN_STEP_M) + float(dx) + 0.5) * SCAN_STEP_M
-			var z: float = (floorf(at.z / SCAN_STEP_M) + float(dz) + 0.5) * SCAN_STEP_M
-			var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, at.y + 60.0, z), Vector3(x, at.y - 80.0, z), 1))
+	for block in blocks_near(at):
+		for cell in block_cells(block):
+			# The window's lowest ground near the cell is under the cell's own ground: past HOLLOW_M over the floor there, and away from
+			# water, the cell cannot be a spot, so no ray is cast (most of a hillside).
+			var floor_m: float = FogGroundScript.sample(grid, "floor", cell.x, cell.y, NAN)
+			var near: float = FogGroundScript.sample(grid, "near", cell.x, cell.y, 0.0)
+
+			if near < WATER_NEAR and (not is_finite(floor_m) or FogGroundScript.sample(grid, "low", cell.x, cell.y, INF) - floor_m > HOLLOW_M):
+				continue
+
+			var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(cell.x, at.y + RAY_UP_M, cell.y), Vector3(cell.x, at.y - RAY_DOWN_M, cell.y), 1))
 
 			if hit.is_empty():
 				continue
 
 			var ground: Vector3 = hit["position"]
 
-			if is_spot(ground.y, FogGroundScript.sample(grid, "floor", x, z, NAN), FogGroundScript.sample(grid, "near", x, z, 0.0)):
+			if is_spot(ground.y, floor_m, near):
 				spots.append(ground)
+				break
 
 	return spots
 
