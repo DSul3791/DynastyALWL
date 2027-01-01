@@ -1,0 +1,176 @@
+extends RefCounted
+
+# PR-C (TOWN_HALL_TO_DAY21_PLAN.md E5, E6; coordinator 1 Jan 2027): players become NPC friends as NPCs do (npc_friends.gd).
+# - Company (E5): a staff member seated at the fire or the inn likes each player who sits (stance 2) within players.company_m of him
+#   players.company_h more a game hour (+1), at most players.day_max (+5) a day from company.
+# - A food gift (E6): "Have some of my food." gives him food from the pack worth players.gift_kcal (200) or more: once a game day for each NPC,
+#   from any player. He eats it: his food need fills by the kcal (players.kcal_a_point), and he likes the giver players.gift_pts (+3) more.
+#   Never a food that harms (Dave, via the coordinator): not rotten, not a food that must be cooked (raw meat, fish, unripe fruit: the
+#   cooking raw_sick rows), not medicine, not stale past players.fresh_min. He refuses when he is full (food need players.full_at or more).
+# - rec.players: {character key: [liking 0-100, last day met, company points today, that day]}. It fades 1 a day apart, never below FLOOR,
+#   as npc_friends fade. Kept apart from rec.known, so a player never pushes an NPC friend out of MOST.
+# Player-rule calls only: a seat, a hand-over from the pack and a spoken line; an LLM can later drive the same calls.
+# shortcut: the larder's daily meal charge (TownFood.eat_day) does not fall by a gift's kcal; the gift fills the need only (plan E6 said both).
+
+const Inventory := preload("res://src/shared/inventory.gd")   # HOTBAR_KEYS
+const VitalsRules := preload("res://src/shared/vitals_rules.gd")
+const FLOOR := 10.0
+const START := 30.0
+
+
+static var _cfg: Dictionary = {}
+
+
+# needs.json "players" (read here, not through npc_needs.gd, which calls this file: no preload cycle).
+static func cfg() -> Dictionary:
+	if _cfg.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/needs.json"))
+		_cfg = parsed.get("players", {}) if parsed is Dictionary else {}
+
+	return _cfg
+
+
+static func _row(rec: Dictionary, key: String, day: int) -> Array:
+	var p: Dictionary = rec.get("players", {}) if rec.get("players") is Dictionary else {}
+
+	if not p.has(key):
+		p[key] = [START, day, 0.0, day]
+
+	var row: Array = p[key]
+
+	if int(row[1]) < day:
+		row[0] = maxf(float(row[0]) - float(day - int(row[1])), FLOOR)   # apart since the last meeting: 1 a day
+
+	if int(row[3]) != day:
+		row[2] = 0.0
+		row[3] = day
+
+	row[1] = day
+	rec["players"] = p
+	return row
+
+
+# His liking of the player with this character key (0 when they never met).
+static func liking(rec: Dictionary, key: String) -> float:
+	var p: Variant = rec.get("players")
+	return float(p[key][0]) if p is Dictionary and p.has(key) else 0.0
+
+
+# One seated look (npc_needs.observe): each player seated within company_m of him adds liking for dt_h game hours.
+static func company(town, rec: Dictionary, dt_h: float) -> void:
+	var items = town.items
+
+	if items == null or town.npcs == null or not items.has_method("peer_ids") or not (town.npcs.npcs as Dictionary).has(str(rec.get("id", ""))):
+		return
+
+	var at: Vector3 = town.npcs.npcs[str(rec["id"])]["pos"]
+	var stance: Variant = items.get("_stance")
+	var c: Dictionary = cfg()
+	var day: int = town._day(town._now())
+
+	for peer in items.peer_ids():
+		var p: Variant = items.position_of(int(peer))
+		var key: String = str(items.key_of(int(peer)))
+
+		if key == "" or not p is Vector3 or not stance is Dictionary or int(stance.get(peer, 0)) != 2:
+			continue
+
+		if (p as Vector3).distance_to(at) > float(c.get("company_m", 2.0)):
+			continue
+
+		var row: Array = _row(rec, key, day)
+		var add: float = minf(dt_h * float(c.get("company_h", 1.0)), float(c.get("day_max", 5.0)) - float(row[2]))
+
+		if add > 0.0:
+			row[2] = float(row[2]) + add
+			row[0] = minf(float(row[0]) + add, 100.0)
+
+
+# True when this food is safe to give: it feeds, needs no cooking, is not rotten, not medicine, and not stale past fresh_min.
+static func safe(items, number: int, wear: int) -> bool:
+	var table = items.table
+	var id: String = str(table.id_of(number))
+	var spoil: Dictionary = table.spoilage() if table.has_method("spoilage") else {}
+
+	if id == "" or id == str(spoil.get("rotten_item", "rotten_food")) or str(table.entry(id).get("kind", "")) != "food":
+		return false
+
+	if VitalsRules.food_value(id, items._vitals_cfg) <= 0 or not VitalsRules.medicine(id, items._vitals_cfg).is_empty():
+		return false
+
+	if items.has_method("_raw_hours") and float(items._raw_hours(id)) > 0.0:
+		return false   # raw meat or fish, unripe fruit, crab apples: they make the eater sick (_raw_sickness)
+
+	return not table.has_method("freshness") or float(table.freshness(number, wear)) >= float(cfg().get("fresh_min", 0.25))
+
+
+# The pack slot and count to give: the first safe stack (past the hotbar first, as InnFeast.food_slot) that holds gift_kcal; [-1, 0] none.
+static func pick(items, inv) -> Array:
+	if inv == null:
+		return [-1, 0]
+
+	var n: int = inv.numbers.size()
+	var want: int = int(cfg().get("gift_kcal", 200))
+
+	for k in n:
+		var i: int = (k + Inventory.HOTBAR_KEYS) % n
+
+		if int(inv.numbers[i]) == 0 or int(inv.counts[i]) <= 0 or inv.maturing_at(i) or not safe(items, int(inv.numbers[i]), int(inv.wear[i])):
+			continue
+
+		var kcal: int = VitalsRules.food_value(str(items.table.id_of(int(inv.numbers[i]))), items._vitals_cfg)
+		var count: int = ceili(float(want) / float(kcal))
+
+		if count <= int(inv.counts[i]):
+			return [i, count]
+
+	return [-1, 0]
+
+
+# "Have some of my food." (town_board.gd effect "share"): what he says back.
+static func share(town, peer: int, npc_id: String) -> String:
+	var rec: Dictionary = town.staff.get(npc_id, {})
+	var items = town.items
+	var c: Dictionary = cfg()
+	var lines: Dictionary = c.get("lines", {})
+	var day: int = town._day(town._now())
+
+	if rec.is_empty() or items == null:
+		return "Not now, friend."
+
+	if int(rec.get("gift_day", -1)) == day:
+		return str(lines.get("had", "Someone shared food with me today already. Thank you all the same."))
+
+	var n: Dictionary = rec.get("needs", {}) if rec.get("needs") is Dictionary else {}
+
+	if float(n.get("food", 80.0)) >= float(c.get("full_at", 80.0)):
+		return str(lines.get("full", "Thank you, but I am full. Keep it for yourself."))
+
+	var inv = items.inventory_of(peer)
+	var got: Array = pick(items, inv)
+
+	if int(got[0]) < 0:
+		return str(lines.get("none", "That is kind, but you have nothing filling that is safe to eat."))
+
+	var before: Array = items._snapshot(inv)
+	var took: Dictionary = inv.take_from_slot(int(got[0]), int(got[1]))
+	items._send_changes(peer, inv, before)
+	var id: String = str(items.table.id_of(int(took.get("number", 0))))
+	var kcal: int = VitalsRules.food_value(id, items._vitals_cfg) * int(took.get("count", 0))
+
+	if "_dirty" in items:
+		items._dirty = true
+
+	rec["needs"] = n
+	n["food"] = clampf(float(n.get("food", 80.0)) + float(kcal) / float(c.get("kcal_a_point", 20.0)), 0.0, 100.0)
+	rec["gift_day"] = day
+	var key: String = str(items.key_of(peer))
+
+	if key != "":
+		var row: Array = _row(rec, key, day)
+		row[0] = minf(float(row[0]) + float(c.get("gift_pts", 3.0)), 100.0)
+
+	var t: Dictionary = town.town_of(str(rec.get("town", "")))
+	t["gifts_shared"] = int(t.get("gifts_shared", 0)) + 1   # the daily log counter (plan: each PR adds its own)
+	town._dirty = true
+	return str(lines.get("thanks", "Thank you, %s. That is kind of you.")) % str(items._shown_name(peer))

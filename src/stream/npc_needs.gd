@@ -81,6 +81,7 @@ static func observe(town, rec: Dictionary, out: Dictionary) -> void:
 
 	if seated:
 		Friends.seated(town, rec, dt_h, shared)   # N7: liking rises with the others seated at the same place
+		preload("res://src/stream/npc_player_friends.gd").company(town, rec, dt_h)   # PR-C E5: and with the players seated beside him
 
 	for k in ["food", "rest", "social", "purpose"]:
 		n[k] = clampf(float(n[k]), 0.0, 100.0)

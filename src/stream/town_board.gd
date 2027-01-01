@@ -186,6 +186,13 @@ func add_choices(role: String, tree: Dictionary) -> void:
 	choices.insert(at, {"text": "I bring word from the job board.", "goto": "board_word", "if": {"flag": FLAG}})
 	tree["nodes"]["board_word"] = {"text": "Thank you.", "effects": [{"board": "word"}], "choices": after}
 
+	var how: Dictionary = tree["nodes"].get("friend_gift", {})   # "How are you today?": its answer, then "Have some of my food." (PR-C E6;
+																	# here, not on the first page: Tom's, the keeper's and the innkeeper's are full)
+	if not how.is_empty():
+		how.erase("end")
+		how["choices"] = [{"text": "Have some of my food.", "goto": "share_food"}] + after
+		tree["nodes"]["share_food"] = {"text": "Oh?", "effects": [{"board": "share"}], "choices": after}
+
 	for crew in _crews():
 		if role == str(_crews()[crew].get("role", "")):
 			choices.insert(at, {"text": "I came to help the crew.", "goto": "board_crew"})
@@ -233,6 +240,9 @@ func effect(peer: int, npc_id: String, what: String) -> String:
 
 	if what == "word":
 		return _word(peer, t, npc_id)
+
+	if what == "share":
+		return preload("res://src/stream/npc_player_friends.gd").share(town, peer, npc_id)   # PR-C E6: "Have some of my food."
 
 	if what == "crew":
 		return _crew(peer, t, npc_id)
