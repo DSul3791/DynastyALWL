@@ -6921,6 +6921,7 @@ const PATH_BOULDER_MARGIN_M := 1.0   # a path patch is laid no nearer a boulder'
 const PATH_TREE_MARGIN_M := 0.5      # the patch's strong middle (1 m across) stays off the trunk's edge
 const PATH_TRAMPLE_M := 1.25         # a sapling or young tree this close (flat) to a new patch is trodden out: the patch's whole brown reaches this far
 const PLANT_PATH_GAP_M := 1.25       # nothing is planted this close (flat) to a path patch
+const CREW_PLANT_PATH_CLEAR_M := 3.0  # a town logger plants no tree seed within this of a path's edge (R-NPC-TOWN-PLANT-PATHS, Dave 1 Jan 2027; crew_plant_tree)
 
 
 # The name of the standing tree a path patch at `spot` would be laid on, or "" when there is none. Trees from made chunks only (trees_near): the
@@ -8169,10 +8170,15 @@ func crew_pick_litter(seg: Dictionary, reach: float, most: int) -> Array:
 
 
 # A town logger plants a tree seed (the item id of a drops.json trunk.felled_seeds seed) at `at` (flat; set on the ground). False when it is no
-# tree seed. The sapling grows as a player's does (_plant_sapling).
+# tree seed, or when a path (a town road, street or yard road, or a player's trodden or hoed path: any path_patch) is within
+# CREW_PLANT_PATH_CLEAR_M of the spot (R-NPC-TOWN-PLANT-PATHS, Dave 1 Jan 2027: "they should not plant trees withing 3m of any path"). The sapling
+# grows as a player's does (_plant_sapling).
 func crew_plant_tree(item_id: String, at: Vector2) -> bool:
 	if tree_seed_species(item_id) == "":
 		return false
+
+	if _spawn_zones.kind_near(at.x, at.y, CREW_PLANT_PATH_CLEAR_M + PATH_TRAMPLE_M, _items, "path_patch"):
+		return false   # 3 m from the path's edge: a patch's brown reaches PATH_TRAMPLE_M from its spot (piece_look.gd)
 
 	var y: float = float(_ground_top(at.x, at.y)) if ground_height.is_valid() or ground_now.is_valid() else 0.0
 	_plant_sapling(CREW_PEER, item_id, Vector3(at.x, 0.0 if is_nan(y) else y, at.y))

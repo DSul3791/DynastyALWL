@@ -10,6 +10,7 @@ const TownEvening := preload("res://src/stream/town_evening.gd")
 #   godot --headless --path . --script res://src/worldgen/tools/test_town.gd
 
 const TownScript := preload("res://src/stream/server_town.gd")
+const TownLoggerScript := preload("res://src/stream/town_logger.gd")
 const CarryRules := preload("res://src/shared/carry_rules.gd")
 const NpcsScript := preload("res://src/stream/server_npcs.gd")
 const LogPile := preload("res://src/shared/log_pile.gd")
@@ -226,7 +227,12 @@ class FakeItems:
 		litter_rows = []
 		return out
 
+	var refuse_plant: bool = false   # crew_plant_tree refuses every spot (a path near: R-NPC-TOWN-PLANT-PATHS)
+
 	func crew_plant_tree(item_id: String, at: Vector2) -> bool:
+		if refuse_plant:
+			return false
+
 		planted.append([item_id, at])
 		return true
 
@@ -671,6 +677,41 @@ func _test_routines() -> void:
 		"a log section: 2 trees felled, the 5 sticks to the yard, the 4 seeds planted, then it rests (%d steps, %d planted)" % [steps, fi.planted.size()])
 	var grid_ok: bool = fi.planted.all(func(p): return is_equal_approx(fmod(absf((p[1] as Vector2).x), 4.0), 0.0) and absf((p[1] as Vector2).y) >= 6.0)
 	check(grid_ok, "the seeds go in on the 4 m grid, clear of the road (%s)" % str(fi.planted.map(func(p): return p[1])))
+	# R-NPC-TOWN-PLANT-PATHS (Dave 1 Jan 2027: "they should not plant trees withing 3m of any path"): 3 m from the edge of every town road and
+	# path line, built or planned (a main road's two lanes at 1 m, a patch's brown 1.25 m each side of its line); replanting goes on away from them.
+	var pt: Dictionary = {"jobs": [{"kind": "road", "a": [0.0, 50.0], "b": [200.0, 50.0], "lanes": [-1.0, 1.0], "state": "open"},
+		{"kind": "road", "street": true, "a": [130.0, 0.0], "b": [130.0, 100.0], "state": "done"}, {"kind": "path", "a": [0.0, -40.0], "b": [60.0, -40.0]}],
+		"roads": [{"name": "Sea Lane", "points": [[0.0, -80.0], [60.0, -80.0]]}]}
+	var pl: Array = TownLoggerScript._path_lines(town, pt, Vector2(100.0, 0.0), Vector2(150.0, 0.0), 200.0)
+	check(TownLoggerScript._near_path(pl, Vector2(20.0, 50.0 - 2.25 - 2.9)) and not TownLoggerScript._near_path(pl, Vector2(20.0, 50.0 - 2.25 - 3.1)),
+		"no tree 2.9 m from a planned road's edge; 3.1 m is allowed")
+	check(TownLoggerScript._near_path(pl, Vector2(130.0 + 1.25 + 2.9, 20.0)) and not TownLoggerScript._near_path(pl, Vector2(130.0 + 1.25 + 3.1, 20.0)),
+		"no tree 2.9 m from a side street's edge; 3.1 m is allowed")
+	check(TownLoggerScript._near_path(pl, Vector2(30.0, -40.0 + 1.25 + 2.9)) and not TownLoggerScript._near_path(pl, Vector2(30.0, -40.0 + 1.25 + 3.1)),
+		"no tree 2.9 m from a town path's edge; 3.1 m is allowed")
+	check(TownLoggerScript._near_path(pl, Vector2(30.0, -80.0 + 2.25 + 2.9)) and not TownLoggerScript._near_path(pl, Vector2(30.0, -80.0 + 2.25 + 3.1)),
+		"no tree 2.9 m from a planned main road's edge (t.roads, no order yet); 3.1 m is allowed")
+	var gt: Dictionary = t.duplicate()
+	var gjob: Dictionary = {"kind": "log", "a": [100.0, 0.0], "b": [150.0, 0.0], "stood": [[120.0, 12.0]]}
+	gt["jobs"] = []
+	gt["roads"] = []
+	var free_grid: Array = town._plant_grid(gt, gjob)
+	gt["jobs"] = [{"kind": "path", "a": [100.0, 12.0], "b": [150.0, 12.0]}]
+	var path_grid: Array = town._plant_grid(gt, gjob)
+	check(not free_grid.is_empty() and path_grid.is_empty(), "the replant grid round a stump by a path keeps 3 m off it; with no path it plants there (%s, %s)" % [str(free_grid), str(path_grid)])
+	var was_planted: int = fi.planted.size()
+	fi.refuse_plant = true
+	var rjob: Dictionary = {"kind": "log", "state": "working", "phase": "plant", "a": [100.0, 0.0], "b": [150.0, 0.0], "stood": [[120.0, 20.0]], "seeds": {"oak_seed": 3}}
+	gt["jobs"] = []
+	for _k in 6:   # logging.plant_a_step spots a step, 9 spots round the stump
+		if bool(rjob.get("deliver", false)):
+			break
+
+		TownLoggerScript._plant_step(town, gt, rjob)
+
+	fi.refuse_plant = false
+	check(fi.planted.size() == was_planted and int((rjob.get("pack", {}) as Dictionary).get("61", 0)) == 3 and bool(rjob.get("deliver", false)),
+		"a seed the planter refuses (near a path) is kept and goes to the yard, not lost (%s)" % str(rjob.get("pack", {})))
 	# NPC same rules (Dave 23 Dec 2026): the logger chops with the axe this step wore, logging.blows_a_step blows a step.
 	var lj2: Dictionary = t["jobs"][1]
 	town.staff["rt_w"] = {"id": "rt_w", "town": "rt", "role": "worker", "name": "Rolf", "tools": [{"id": "copper_axe", "class": "axe", "uses": 900.0}]}
