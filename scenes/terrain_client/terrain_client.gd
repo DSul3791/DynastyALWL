@@ -2769,6 +2769,7 @@ const FOOT_CLEAR_NOT := [11, 12, 19, 550, 552]   # remains and a carcass: not se
 var _foot_patches: Dictionary = {}   # id -> [[state, pos, yaw], bare patches] (_sync_cleared)
 const StructureLook := preload("res://src/shared/structure_look.gd")
 const LyingLogs := preload("res://src/shared/lying_logs.gd")
+const LogPile := preload("res://src/shared/log_pile.gd")   # a log pile's footprint (_cleared_rows)
 var wet_gap_override: float = -1.0     # look rig (--shot-wet=GAP): pretend this many metres of rock lie between the tunnel ceiling and the water; -1 = the real drip view
 var cavein_death                      # the cave-in death sequence (src/client/cavein_death.gd), made at the first one
 var showroom                          # the admin showroom at spawn (src/client/showroom.gd), shown while Admin mode is on
@@ -2931,6 +2932,19 @@ func _cleared_rows() -> Array:
 			var stump_r: float = float(row.get("extra", {}).get("radius", 0.3))
 			lying.append(LyingLogs.round_segment(stump_at, stump_r * 0.95))
 			key_lying = key_lying ^ hash(Vector2(stump_at.x, stump_at.z)) ^ int(id)
+			continue
+
+		if bool(row.get("log_pile", false)) and _switches.on("log_grass"):
+			# A log pile (Dave 1 Jan 2027: "the grass is growing on top of the pile randomly"): no grass in its whole footprint, as a placed piece's,
+			# so none stands up between its logs; the patches go with the pile and the grass grows back.
+			var pile_at: Vector3 = row["pos"]
+			var pile_count: int = int(row.get("count", 1))
+			var pile_yaw: float = float(row.get("pile_yaw", 0.0))
+			var across: Vector2 = LogPile.span(pile_count, LyingLogs.LOG_R * float(row.get("girth", 1.0)))
+			var pile_mid: Vector3 = pile_at + Basis(Vector3.UP, pile_yaw) * Vector3(0.0, 0.0, (across.x + across.y) * 0.5)   # the run grows along its +z
+			var pile_foot: Vector2 = Vector2(LyingLogs.LOG_HALF_M * 2.0, across.y - across.x) + Vector2(FOOT_PAD_M, FOOT_PAD_M) * 2.0
+			paths.append_array(StructureLook.foot_patches(pile_mid, rad_to_deg(pile_yaw), pile_foot))
+			key_bare = key_bare ^ hash(Vector3(pile_at.x, pile_at.z, pile_yaw)) ^ int(id) ^ (pile_count << 8)
 			continue
 
 		if int(row.get("state", 0)) == 0 and _switches.on("log_grass") and row.get("node") is Node3D:
