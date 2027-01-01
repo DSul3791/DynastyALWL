@@ -262,7 +262,7 @@ static func build_surfaces(entry: Dictionary, h: float, variant: int, far: bool,
 	if h >= 3.0 and str(entry["shape"]) not in ["grass", "reed", "fern", "flower", "mushroom"]:
 		_crown_shading(leaves, twigs, [bark, white, smooth, pine], orchard)
 
-	_crown_variety(entry, leaves, twigs, bark, variant, h, crown, far)
+	_crown_variety(entry, leaves, twigs, pine if not pine.v.is_empty() else bark, variant, h, crown, far)   # dead limbs on the trunk's own bark: no extra surface
 
 	var surfaces: Array = []
 	bark.commit(surfaces, materials["bark"])

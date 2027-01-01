@@ -104,7 +104,7 @@ func _init() -> void:
 		if tree_name == "oak":
 			_check(on_rough and not on_pine, "oak: rough bark, no pine bark")
 		else:
-			_check(on_pine, "%s: pine bark" % tree_name)
+			_check(on_pine and not on_rough, "%s: pine bark, no rough-bark surface (same draw count as before)" % tree_name)
 
 	view.free()
 	print("tree relief: %s" % ("PASS" if _failures == 0 else "%d FAIL" % _failures))
