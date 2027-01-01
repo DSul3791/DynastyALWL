@@ -8,6 +8,7 @@ extends SceneTree
 
 const RockShape := preload("res://src/shared/rock_shape.gd")
 const BoulderWear := preload("res://src/shared/boulder_wear.gd")
+const BoulderFall := preload("res://src/shared/boulder_fall.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 
@@ -19,6 +20,11 @@ func check(ok: bool, what: String) -> void:
 
 	if not ok:
 		failures += 1
+
+
+func check_has(ok: bool, what: String) -> bool:
+	check(ok, what)
+	return ok
 
 
 func _init() -> void:
@@ -196,6 +202,20 @@ func _init() -> void:
 	check(vein.has("sh"), "a rock by a vein is stone with ore lines: it takes a shape")
 	var plain: Dictionary = {"radius": 1.0}
 	check(is_equal_approx(items._rock_share_of(plain, 1.0), items._rock_top_share(1.0)), "a row without a shape keeps the old top rule")
+	# A rock dug under comes down: a body on a crag's shoulder, under its peak, rides it down; a body under it is crushed (review 1 Jan 2027).
+	var crag_fit: Array = RockShape.fit(RockShape.CRAG, [0.0, 0.0], 0.2, 0.98)
+	var crag: Dictionary = {"radius": 1.5, "sh": RockShape.CRAG, "tp": [0.0, 0.0], "v": crag_fit[0], "ts": crag_fit[1], "fs": crag_fit[2], "hk": crag_fit[3], "yaw": 0.0}
+	var fall_from: Vector3 = Vector3(0.0, 11.5, 0.0)
+	var fall_to: Vector3 = Vector3(0.0, 9.5, 0.0)
+	var shoulder: float = RockShape.top_at(crag, 1.5, Vector2(0.9, 0.0))
+
+	if check_has(not is_nan(shoulder), "a crag has a surface 0.9 m from its middle"):
+		var on: Vector3 = Vector3(0.9, 11.5 + shoulder, 0.0)
+		check(BoulderFall.hit(1.5, fall_from, fall_to, items._fall_share(crag, 1.5, fall_from, on, float(crag["ts"])), on) == BoulderFall.NONE, "a body on a crag's shoulder (%.2f m under its peak) rides it down" % (float(crag["ts"]) * 1.5 - shoulder))
+
+	var under: Vector3 = Vector3(0.2, 9.6, 0.0)
+	check(BoulderFall.hit(1.5, fall_from, fall_to, items._fall_share(crag, 1.5, fall_from, under, float(crag["ts"])), under) == BoulderFall.CRUSHED, "a body under a shaped rock is crushed")
+
 	var again: Dictionary = {"radius": 1.2, "yaw": 30.0, "ang": 0.5}
 	items._rock_stamp(again, 987654, Vector3(40.0, 11.5, 40.0))
 	check(again == row, "laid again (a restart) the rock gets the same values: nothing to save")
@@ -224,14 +244,23 @@ func _init() -> void:
 
 	for k in 200:
 		var look3: Dictionary = RockShape.look(k * 104729 + 17, float(k % 10) * 0.1, k % 5 == 0, "shale" if k % 2 == 0 else "granite", 0.3 + float(k % 9) * 0.4, Vector3(k * 20.0, 0.0, k * 13.0))
+
+		if RockShape.family_of(int(look3["sh"])) == RockShape.RIVER:
+			continue   # round underneath: its sides curve up off the ground
+
 		var xf3: Transform3D = RockShape.lump_xf(look3, 1.0)
+		var lows: Dictionary = {}
 
 		for hull in RockShape.shapes()[int(look3["sh"])]["hulls"]:
 			for p in (hull as PackedVector3Array):
-				if p.y < RockShape.BASE_Y:
-					buried_ok = buried_ok and (xf3 * p).y <= 0.001
+				if absf(p.x) > RockShape.CORNER and absf(p.z) > RockShape.CORNER:   # the footprint's four corners, through the drawn place (lump_xf)
+					var corner: int = (0 if p.x > 0.0 else 1) + (0 if p.z > 0.0 else 2)
+					lows[corner] = minf(float(lows.get(corner, INF)), (xf3 * p).y)
 
-	check(buried_ok, "every rock's underside stays under the ground, tipped or not (no daylight under a raised side): 200 rocks")
+		for corner in lows:
+			buried_ok = buried_ok and float(lows[corner]) <= 0.01
+
+	check(buried_ok, "every block, crag and slab has each corner of its foot at or under the ground, tipped or not (no daylight under a raised side): 200 rocks")
 	check(inside_ok, "every part over the ground keeps inside the rock's radius, tipped or not (NPC paths and spacing take a rock as its circle)")
 	var flat_fit: Array = RockShape.fit(RockShape.BLOCK, [0.0, 0.0], 0.2, 0.7)
 	var flat: Dictionary = {"sh": RockShape.BLOCK, "tp": [0.0, 0.0], "v": flat_fit[0], "ts": flat_fit[1], "fs": flat_fit[2], "hk": flat_fit[3], "yaw": 0.0}
@@ -252,6 +281,7 @@ func _init() -> void:
 	check(touch is ConcavePolygonShape3D, "the client's collider for a shaped rock is its far version (concave: no air under ledges)")
 	var drawn: Transform3D = (entry["lump"] as MeshInstance3D).transform
 	check(is_equal_approx(drawn.origin.y, RockShape.lump_xf(extra, 1.2).origin.y), "the client places the drawn rock by the shared rule (top = ts x radius)")
+	check(view._rock_lump_xf(entry).is_equal_approx(RockShape.lump_xf(extra, 1.2)), "the block refill's place (worked out once at radius 1) is the shared rule's")
 
 	if touch is ConcavePolygonShape3D:
 		var top_y: float = -INF

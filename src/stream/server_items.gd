@@ -4503,8 +4503,8 @@ func _settle_skirt(id: int, centre: Vector3, radius: float) -> void:
 # The rock's top share over a body at `at` as the rock comes down: for a shaped rock the surface right there (a player on a crag's shoulder, under
 # its peak, rides it down: review 1 Jan 2027), else its highest point.
 func _fall_share(row: Dictionary, r: float, from: Vector3, at: Vector3, share: float) -> float:
-	if not row.has("sh") or r <= 0.0:
-		return share
+	if not row.has("sh") or r <= 0.0 or Vector2(at.x - from.x, at.z - from.z).length() >= r + BoulderFall.GLANCE_M:
+		return share   # no shape, or too far off for the top to matter
 
 	var over: float = RockShape.top_at(row, r, Vector2(at.x - from.x, at.z - from.z))
 	return over / r if not is_nan(over) else share

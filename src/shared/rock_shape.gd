@@ -27,7 +27,8 @@ const SHAPES := ["river_round_a", "river_round_b", "block_a", "block_b", "crag_a
 # Shown height against today's rule: water keeps river rocks low, crags stand tall, beds lie flat (plan 3.2). PROVISIONAL RSH-1
 const FACTOR := {RIVER: 0.6, BLOCK: 1.0, CRAG: 1.4, SLAB: 0.7}
 const STRETCH_MOST := 0.3   # a shape is stretched or squashed at most this share of its own height to meet its shown height
-const BASE_Y := 0.05        # hull points this low (of a unit shape) are its underside: all of them stay buried, tipped or not
+const RING := 0.6           # hull points this far out (of a unit shape) make its foot ring: a block, crag or slab buries the lowest of each quarter
+const CORNER := 0.3         # and the lowest point of each footprint corner (x and z both past this)
 
 # "ang" bands, as OreRockLook: under ROUND_UNDER water-worn, from ANGULAR_FROM freshly broken.
 const ROUND_UNDER := 0.35
@@ -164,7 +165,8 @@ static func tip_basis(tip: Array) -> Basis:
 	return Basis.from_euler(Vector3(deg_to_rad(float(tip[0])), 0.0, deg_to_rad(float(tip[1]))))
 
 
-# A shape's hull points tipped, split so a stretch `v` is cheap: point = a + v x b. The third value marks a point of the underside (it must be buried).
+# A shape's hull points tipped, split so a stretch `v` is cheap: point = a + v x b. The third value lists the foot regions of a block, crag or slab
+# point (0-3 ring quarters, 4-7 corners): the lowest point of each region goes under the ground (river rocks are round underneath: sides curve up).
 static func _tipped(shape: int, tip: Array) -> Array:
 	var table: Array = shapes()
 	var out: Array = []
@@ -173,10 +175,20 @@ static func _tipped(shape: int, tip: Array) -> Array:
 		return out
 
 	var turn: Basis = tip_basis(tip)
+	var flat_foot: bool = family_of(shape) != RIVER
 
 	for hull in table[shape]["hulls"]:
 		for p in (hull as PackedVector3Array):
-			out.append([turn * Vector3(p.x, 0.0, p.z), turn * Vector3(0.0, p.y, 0.0), p.y < BASE_Y])
+			var regions: Array = []
+			var side: int = (0 if p.x >= 0.0 else 1) + (0 if p.z >= 0.0 else 2)
+
+			if flat_foot and Vector2(p.x, p.z).length() > RING:
+				regions.append(side)
+
+			if flat_foot and absf(p.x) > CORNER and absf(p.z) > CORNER:
+				regions.append(4 + side)
+
+			out.append([turn * Vector3(p.x, 0.0, p.z), turn * Vector3(0.0, p.y, 0.0), regions])
 
 	return out
 
@@ -241,16 +253,22 @@ static func _shown_of(points: Array, v: float, sink: float) -> float:
 	return s.x - s.y - _depth_of(points, v, sink, s)
 
 
-# How deep a tipped shape goes under the ground: `sink` of its height, or deeper where a tip lifts one side of its underside (review 1 Jan 2027:
-# a slab tipped 10 degrees and sunk a tenth showed daylight under its raised side, 0.33 radii).
+# How deep a tipped shape goes under the ground: `sink` of its height, or deeper so the lowest foot point of every region is buried (review 1 Jan
+# 2027: a tipped block or slab, or slab_b built on a slant, showed daylight under its raised side, up to half a radius).
 static func _depth_of(points: Array, v: float, sink: float, s: Vector2) -> float:
-	var base_top: float = s.y
+	var lows: Array = [INF, INF, INF, INF, INF, INF, INF, INF]
 
 	for q in points:
-		if q[2]:
-			base_top = maxf(base_top, (q[0] as Vector3).y + v * (q[1] as Vector3).y)
+		for region in (q[2] as Array):
+			lows[region] = minf(lows[region], (q[0] as Vector3).y + v * (q[1] as Vector3).y)
 
-	return maxf((s.x - s.y) * sink, base_top - s.y)
+	var foot: float = s.y
+
+	for low in lows:
+		if low < INF:
+			foot = maxf(foot, low)
+
+	return maxf((s.x - s.y) * sink, foot - s.y)
 
 
 # The shape's place inside the rock's node (the node at the rock's spot, turned by its yaw and a crag's lean) for radius NOW `r`: stretched,
