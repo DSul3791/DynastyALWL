@@ -8,6 +8,7 @@ extends SceneTree
 
 const FloraView := preload("res://src/flora/flora_view.gd")
 const GatherRules := preload("res://src/shared/gather_rules.gd")
+const Harvest := preload("res://src/client/harvest.gd")
 const TreeBuilder := preload("res://src/flora/tree_builder.gd")
 
 var failures: int = 0
@@ -161,6 +162,10 @@ func _init() -> void:
 		check(plain.size() > 0 and plain.all(func(r): return str(r[0]) == "plant_fibre"), "%s out of season gives plant fibre only (%s)" % [tuft, str(plain)])
 
 	check(GatherRules.off_season_rows(rows["comfrey"], drops).is_empty(), "a fern-shaped herb (comfrey) has no off-season yield")
+	# Inspect says so: not "Out of season" (which reads as nothing to pick) but what E gives; picked bare says picked.
+	check(Harvest.harvest_state(false, -1, "Samphire", false, "Plant fibre") == "Out of season: picks for Plant fibre", "Inspect on samphire out of season names the plant fibre pick")
+	check(Harvest.harvest_state(false, 0, "Samphire", false, "Plant fibre") == Harvest.PICKED_LINE, "Inspect on picked samphire out of season says picked")
+	check(Harvest.harvest_state(false, -1, "Raspberries") == Harvest.OUT_OF_SEASON_LINE, "a plant with no off-season pick still says Out of season")
 
 	# A picked wild banana or prickly pear drops its fruit: both are built per season (flora.json "seasonal"), and the stripped model has fewer
 	# vertices (no bunch, no red fruit). Rosemary waits for a new look.

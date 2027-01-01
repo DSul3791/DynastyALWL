@@ -249,11 +249,16 @@ const RIPE_LINE := "Ripe %s"
 const UNRIPE_LINE := "Unripened %s"
 const OUT_OF_SEASON_LINE := "Out of season"
 const PICKED_LINE := "Picked: nothing left this season"
+const OFF_SEASON_PICK_LINE := "Out of season: picks for %s"   # samphire, plantain (drops.json off_season): E still picks their plain rows
 
 
-static func harvest_state(in_season_now: bool, left: int, product: String, unripe_now: bool = false) -> String:
+# `off_season_product`: the plain row's item name for a plant that picks out of season too ("" for the rest).
+static func harvest_state(in_season_now: bool, left: int, product: String, unripe_now: bool = false, off_season_product: String = "") -> String:
 	if not in_season_now and not unripe_now:
-		return OUT_OF_SEASON_LINE
+		if off_season_product == "":
+			return OUT_OF_SEASON_LINE
+
+		return PICKED_LINE if left == 0 else OFF_SEASON_PICK_LINE % off_season_product
 
 	if left == 0:
 		return PICKED_LINE
@@ -294,7 +299,10 @@ func harvest_state_at(point: Vector3, species: int = -1) -> String:
 	elif _client.flora.is_stripped(chunk, id):
 		left = 0
 
-	return harvest_state(ripe, left, product, unripe_now)
+	var plain: Array = GatherRules.off_season_rows(row, _drops)
+	var plain_id: String = str((plain[0] as Array)[0]) if not plain.is_empty() else ""
+	var plain_name: String = _items.table.name_of(_items.table.number_of(plain_id)) if plain_id != "" and _items != null and _items.table != null else plain_id
+	return harvest_state(ripe, left, product, unripe_now, plain_name)
 
 
 func _season() -> String:
