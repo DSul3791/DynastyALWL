@@ -238,7 +238,7 @@
 		"sea_holly": {"seasons": ["summer"], "rows": [["sea_holly_seed", 10, 25]]},
 		"wild_rose": {"always": true, "seasons": ["autumn"], "rows": [["wild_rose_seed", 4, 10]]}
 	},
-	"off_season_note": "Grass-tuft harvest plants drawn all year (gather_rules.gd off_season_rows; coordinator's pick under Dave's 1 Jan 2027 \"they should all pick\"): out of season E or a sickle cuts them for these plain rows; their food or medicine keeps its season.",
+	"off_season_note": "Grass-tuft harvest plants drawn all year (gather_rules.gd off_season_rows; coordinator's pick under Dave's 1 Jan 2027 \"they should all pick\"): out of season E picks them for these plain rows and they are not drawn until the season changes (kept bare, as a picked harvest plant); their food or medicine keeps its season.",
 	"off_season": {"samphire": [["plant_fibre", 1, 2]], "plantain": [["plant_fibre", 1, 2]]},
 	"by_species": {
 		"wild_rose": [],

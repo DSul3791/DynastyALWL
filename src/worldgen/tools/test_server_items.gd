@@ -366,8 +366,8 @@ func _init() -> void:
 	check(not g.gather(1, "hushfern", "plant", "0,0,93", 93, Vector3(501.0, 70.0, 500.0)), "a herb out of season still gives nothing")
 	var tuft_leaves_before: int = g.inventory_of(1).count_of(g.table.number_of("plantain_leaves"))
 	var tuft_fibre_before: int = g.inventory_of(1).count_of(g.table.number_of("plant_fibre"))
-	check(g.gather(1, "plantain", "plant", "0,0,94", 94, Vector3(501.0, 70.0, 500.0)) and not g.plant_stays and g.inventory_of(1).count_of(g.table.number_of("plant_fibre")) > tuft_fibre_before
-		and g.inventory_of(1).count_of(g.table.number_of("plantain_leaves")) == tuft_leaves_before, "plantain in winter: plant fibre, no leaves, and it is cut")
+	check(g.gather(1, "plantain", "plant", "0,0,94", 94, Vector3(501.0, 70.0, 500.0)) and g.plant_stays and g.stripped_ids("0,0").has(94) and g.inventory_of(1).count_of(g.table.number_of("plant_fibre")) > tuft_fibre_before
+		and g.inventory_of(1).count_of(g.table.number_of("plantain_leaves")) == tuft_leaves_before, "plantain in winter: plant fibre, no leaves; it stays bare (not drawn) till the season changes")
 	g.season_now = func(): return "summer"
 	check(not g.gather(1, "flax", "plant", "0,0,77", 77, Vector3(501.0, 70.0, 500.0)), "a picked plant is bare until it regrows")
 	clock[0] += ItemsScript.REGROW_GAME_S + 1.0
