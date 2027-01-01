@@ -3789,7 +3789,7 @@
 		"grass_cloak": {
 			"name": "Fiber - Cloak",
 			"kind": "clothing",
-			"description": "Woven grass over the shoulders. Keeps a little wind off.",
+			"description": "Woven grass over the shoulders. Keeps a little wind and rain off.",
 			"how_to_get": [
 				"Make by hand in the inventory (I): 16 Plant fiber, 1 Twine."
 			],
@@ -3814,6 +3814,36 @@
 			"description": "A wrapped animal hide. Warm over the shoulders, and sheds most of the rain.",
 			"how_to_get": [
 				"Make by hand in the inventory (I): 3 Hide, 2 Thread. Keep 1 Bone - Needle in your pack (not used up)."
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"wool_cloak": {
+			"name": "Wool - Cloak",
+			"kind": "clothing",
+			"description": "A wool cloak for everyday warmth that sheds a little rain.",
+			"how_to_get": [
+				"Make at the Tailor's table: 5 Wool cloth, 1 Thread. Keep 1 Bone - Needle in your pack (not used up)."
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"wool_coat": {
+			"name": "Wool - Coat",
+			"kind": "clothing",
+			"description": "A fitted wool coat for cold weather that sheds a little rain.",
+			"how_to_get": [
+				"Make at the Tailor's table: 7 Wool cloth, 3 Thread. Keep 1 Bone - Needle in your pack (not used up)."
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"oilcloth_cloak": {
+			"name": "Oilcloth - Cloak",
+			"kind": "clothing",
+			"description": "A linen cloak finished with oil. Sheds nearly all the rain, and needs care.",
+			"how_to_get": [
+				"Make at the Tailor's table: 10 Linen, 2 Lamp oil, 1 Thread. Keep 1 Bone - Needle in your pack (not used up)."
 			],
 			"used_for": [],
 			"obtainable_now": true

@@ -1023,6 +1023,9 @@ func _stats_of(entry: Dictionary, variant: int = 0) -> Array:
 	if float(entry.get("warmth", 0.0)) > 0.0:
 		stats.append(["Warmth", "%d %%" % int(round(float(entry["warmth"]) * 100.0))])
 
+	if float(entry.get("rain_shed", 0.0)) > 0.0:   # QA #196: how much rain the piece keeps off (src/shared/rain_gear_text.gd)
+		stats.append(["Sheds rain", "%d %%" % preload("res://src/shared/rain_gear_text.gd").shed_percent(entry)])
+
 	if int(entry.get("capacity_ml", 0)) > 0:
 		stats.append(["Holds", view._litres(int(entry["capacity_ml"]))])
 
