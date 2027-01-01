@@ -342,6 +342,31 @@ func _init() -> void:
 	w.frame_start()
 	check(w.way(Vector3(0.0, G, 0.0), Vector3(10.0, G, 0.0)) != null, "and comes the next frame")
 
+	# Walk time cap: past REBUILD_USEC in a frame, a stale shared list serves on; a fresh frame rebuilds it (Lane A 33b3f13c: 108 ms walk frame).
+	w.frame_start()
+	var first_list: Array = w.shapes_near(Vector3(1.0, G, 1.0))
+
+	for c in w._snaps:
+		w._snaps[c]["ms"] = int(w._snaps[c]["ms"]) - 3000   # older than SNAP_LIFE_MS
+
+	w._frame_usec = WalkWorld.REBUILD_USEC
+	var capped: bool = is_same(w.shapes_near(Vector3(1.0, G, 1.0)), first_list)
+	w.frame_start()
+	check(capped and not is_same(w.shapes_near(Vector3(1.0, G, 1.0)), first_list), "past the frame's walk time a stale list serves; the next frame rebuilds it")
+	w._frame_usec = WalkWorld.REBUILD_USEC
+	var new_cell: Vector3 = Vector3(41.0, G, 41.0)
+	var new_key: Vector2i = Vector2i(floori(new_cell.x / WalkWorld.SNAP_CELL_M), floori(new_cell.z / WalkWorld.SNAP_CELL_M))
+	var no_list_before: bool = not w._snaps.has(new_key)
+	w.shapes_near(new_cell)
+	var built_new: bool = w._snaps.has(new_key)
+	var kept_list: Array = w.shapes_near(Vector3(1.0, G, 1.0))
+
+	for c in w._snaps:
+		w._snaps[c]["ms"] = int(w._snaps[c]["ms"]) - WalkWorld.SNAP_MOST_MS - 100   # older than SNAP_MOST_MS
+
+	w._frame_usec = WalkWorld.REBUILD_USEC
+	check(no_list_before and built_new and not is_same(w.shapes_near(Vector3(1.0, G, 1.0)), kept_list), "over the time cap a first list still builds, and a list past SNAP_MOST_MS rebuilds")
+
 	# A goal inside a solid block: the route ends at the open cell nearest it, not in the block (plan 3.4 item 5; Lane A stuck lines).
 	var block = world([WalkWorld.rect(10.0, 0.0, 0.0, 1.0, 1.0, G, G + 2.0)])
 	block.frame_start()
@@ -414,6 +439,26 @@ func _init() -> void:
 	var w_end: Vector3 = npcs.npcs["west"]["pos"]
 	check(e_end.distance_to(goals["east"]) < 0.6 and w_end.distance_to(goals["west"]) < 0.6, "two walkers meeting head on both arrive (%s, %s)" % [str(e_end), str(w_end)])
 	check(closest >= 2.0 * WalkWorld.BODY_M - 0.05, "and never walk into each other (closest %.2f m)" % closest)
+
+	# The coarse way round with the walk world on: at most ROUND_CELLS_WALK cells; a far goal gets larger cells (Lane A 33b3f13c: 108 ms frames).
+	var old_blocked: Callable = npcs.blocked
+	npcs.blocked = func(x, z): return x > 310.0 and x < 318.0 and z < 112.0   # a pond tongue between walker and goal
+	var near_round: Array = npcs._round_path(Vector3(300.0, G, 100.0), Vector3(330.0, G, 100.0))
+	var dry: bool = not near_round.is_empty()
+
+	for p in near_round:
+		dry = dry and not bool(npcs.blocked.call(p.x, p.z))
+
+	check(dry and Vector2(near_round[-1].x - 330.0, near_round[-1].z - 100.0).length() < 4.0, "the coarse way round still finds a dry way round near water with the walk world on")
+	var far_round: Array = npcs._round_path(Vector3(300.0, G, 100.0), Vector3(600.0, G, 400.0))
+	var far_dry: bool = not far_round.is_empty()
+
+	for p in far_round:
+		far_dry = far_dry and not bool(npcs.blocked.call(p.x, p.z))
+
+	var far_step: float = far_round[1].distance_to(far_round[0]) if far_round.size() > 1 else 0.0
+	check(far_dry and far_step > 12.0 and Vector2(far_round[-1].x - 600.0, far_round[-1].z - 400.0).length() < 16.0, "a far goal still gets a dry way round, on larger cells (step %.1f m)" % far_step)
+	npcs.blocked = old_blocked
 
 	# A player stands in a 1.2 m gap on the NPC's way: the NPC never walks into the player, and goes through once the player leaves.
 	npcs.walk = world([WalkWorld.rect(255.0, 103.6, 0.0, 0.15, 3.0, G, G + 3.0), WalkWorld.rect(255.0, 96.4, 0.0, 0.15, 3.0, G, G + 3.0),

@@ -1046,7 +1046,12 @@ func _chore_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
 			npc["round_s"] = 0.0
 			npc.erase("round_best")
 			npc.erase("round_slow_s")
-			npc["round_most_s"] = maxf(30.0, 2.0 * float(way.size()) * float(cfg.get("round_cell_m", 4.0)) / maxf(top, 0.1))
+			var way_m: float = Vector2(way[0].x - npc["pos"].x, way[0].z - npc["pos"].z).length()
+
+			for k in range(1, way.size()):
+				way_m += Vector2(way[k].x - way[k - 1].x, way[k].z - way[k - 1].z).length()   # cells can be larger with the walk world on
+
+			npc["round_most_s"] = maxf(30.0, 2.0 * way_m / maxf(top, 0.1))
 			npc["slow_s"] = 0.0
 			return
 
@@ -1189,17 +1194,37 @@ func _round_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
 # A* on round_cell_m cells over the box of the walker and the goal, round_pad_m more each side, at most round_cells cells.
 # A cell is closed when blocked holds at its middle or a quarter cell from it. The walk starts and ends at the nearest open cell.
 # Empty: no way, too big a box (a cap on the blocked reads: 5 a cell, once for each stuck goal), or no blocked to read.
+const ROUND_CELLS_WALK := 800   # coarse cells at most with the walk world on: 4,000 water reads, not 20,000
+const ROUND_PAD_WALK_M := 20.0
+const ROUND_CELL_MOST_M := 16.0  # far goals get cells up to this size (about 400 m off on both axes)
+
+
 func _round_path(from: Vector3, goal: Vector3) -> Array:
 	if not blocked.is_valid():
 		return []
 
 	var cell: float = float(cfg.get("round_cell_m", 4.0))
 	var pad: float = float(cfg.get("round_pad_m", 60.0))
+
+	if walk != null:
+		pad = minf(pad, ROUND_PAD_WALK_M)   # walk world on: a smaller box leaves cells for a longer way round
+
 	var lo: Vector2 = Vector2(minf(from.x, goal.x) - pad, minf(from.z, goal.z) - pad)
+	var most: int = int(cfg.get("round_cells", 4000))
+
+	if walk != null and most > 0:
+		most = mini(most, ROUND_CELLS_WALK)
+		var area: float = (absf(goal.x - from.x) + 2.0 * pad) * (absf(goal.z - from.z) + 2.0 * pad)
+		cell = maxf(cell, minf(ROUND_CELL_MOST_M, ceilf(sqrt(area / float(most)))))   # a far goal: larger cells, the same read count (review 3215 #1)
+
 	var size: Vector2i = Vector2i(ceili((absf(goal.x - from.x) + 2.0 * pad) / cell), ceili((absf(goal.z - from.z) + 2.0 * pad) / cell))
 
-	if size.x * size.y > int(cfg.get("round_cells", 4000)):
-		return []
+	while walk != null and size.x * size.y > most and cell < ROUND_CELL_MOST_M:   # a long thin box: rounding up each side adds cells
+		cell = minf(ROUND_CELL_MOST_M, cell + 1.0)
+		size = Vector2i(ceili((absf(goal.x - from.x) + 2.0 * pad) / cell), ceili((absf(goal.z - from.z) + 2.0 * pad) / cell))
+
+	if size.x * size.y > most:
+		return []   # walk world on: at most ROUND_CELLS_WALK cells, 4,000 water reads (Lane A 33b3f13c: 108 ms frames)
 
 	var grid: AStarGrid2D = AStarGrid2D.new()
 	grid.region = Rect2i(Vector2i.ZERO, size)
