@@ -213,6 +213,17 @@ func _initialize() -> void:
 	check(own_stone != town_stones and int(town._items[town_stones]["count"]) == 10 and town.crew_pile_count(town_stones, "town_1") == 10, "a player's stone dropped by the town's stone pile starts the player's own pile; the town's stays the town's (by %s)" % str(town._items.get(town_stones, {}).get("by", "")))
 	town.crew_pile_goods(town_stones, Vector3(40.0, 10.0, 0.0), stone, 1, "town_1")
 	check(town.crew_pile_count(town_stones, "town_1") == 11, "the town still adds to its own pile (11)")
+	# The drop-off (coordinator 1 Jan 2027: a nearly broken tool sold at the new price): a worn tool is priced by its wear, as a shop prices
+	# it (ServerItems._ground_worth), kept whole (_keeps_self): a new one of its kind never merges into it, and a carry keeps its wear.
+	var pick: int = town.table.number_of("stone_pickaxe")
+	var worn_pick: int = town.crew_pile_goods(-1, Vector3(60.0, 10.0, 0.0), pick, 1, "town_1")
+	town._items[worn_pick]["wear"] = 4050   # 90 % of its 4500 uses
+	var pad_rows: Array = town.crew_pad_goods(func(_x, _z): return true, Vector3(60.0, 10.0, 0.0), 3.0, "town_1").filter(func(r): return int(r[0]) == worn_pick)
+	check(pad_rows.size() == 1 and absf(float(pad_rows[0][3]) - 0.1) < 0.01 and bool(pad_rows[0][4]), "a worn pickaxe on the drop-off is worth a tenth of a new one and is kept whole (%s)" % str(pad_rows))
+	var new_pick: int = town.crew_pile_goods(-1, Vector3(60.0, 10.0, 0.0), pick, 1, "town_1")
+	check(new_pick != worn_pick and int(town._items[worn_pick]["count"]) == 1 and int(town._items[worn_pick]["wear"]) == 4050, "a new pickaxe laid on its spot starts its own pile: it never takes the worn one's wear")
+	var carried: int = town.crew_carry_item(worn_pick, "town_1", Vector3(64.0, 10.0, 0.0))
+	check(carried >= 0 and not town._items.has(worn_pick) and int(town._items[carried]["wear"]) == 4050 and str(town._items[carried]["by"]) == "town_1", "the carry moves it whole, its wear kept")
 	# Dave 22 Dec 2026: "players may not take stuff from town stores" (they buy from the warehouse keeper, test_trade)
 	var stones_held: int = town.inventory_of(1).count_of(stone)
 	town.action(1, Net.ACT_PICKUP, town_stones, 0, 0, Vector3.ZERO)

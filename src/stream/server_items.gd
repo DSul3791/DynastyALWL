@@ -8882,7 +8882,7 @@ func crew_pile_find(pile_id: int, at: Vector3, number: int, town_id: String) -> 
 		return pile_id
 
 	for id in _ids_near(at, 2.0):
-		if _items.has(id) and str(_items[id].get("by", "")) == town_id and int(_items[id]["number"]) == number and Vector2(_items[id]["pos"].x - at.x, _items[id]["pos"].z - at.z).length() < 2.0:
+		if _items.has(id) and str(_items[id].get("by", "")) == town_id and int(_items[id]["number"]) == number and Vector2(_items[id]["pos"].x - at.x, _items[id]["pos"].z - at.z).length() < 2.0 and not _keeps_self(_items[id]):   # a worn or crafted tool the town keeps whole is not a pile (the drop-off's carry)
 			return id
 
 	return -1
@@ -9121,9 +9121,62 @@ func crew_pad_goods(inside: Callable, at: Vector3, r: float, key: String) -> Arr
 		if it.is_empty() or it.has("struct") or it.has("boulder") or str(it.get("by", "")) != key or not bool(inside.call(it["pos"].x, it["pos"].z)):
 			continue
 
-		out.append([int(id), table.id_of(int(it["number"])), int(it["count"])])
+		out.append([int(id), table.id_of(int(it["number"])), int(it["count"]), _ground_worth(it), _keeps_self(it)])
 
 	return out
+
+
+# What one unit of a ground pile is worth against a new one, by the shop's rule (ServerTrade sell: life by wear against its durability, a
+# food's freshness, craftsmanship's value_mult): a worn tool is worth less, a crafted one more. 0 for a bag that holds anything (the shop
+# refuses it too). The drop-off sale pays by it (town_deposit.gd; coordinator 1 Jan 2027: a nearly broken tool sold at the new price).
+func _ground_worth(it: Dictionary) -> float:
+	var inst: Dictionary = it.get("inst", {})
+
+	var number: int = int(it["number"])
+	var wear: int = int(it.get("wear", 0))
+
+	if inst.has("bag") or table.maturing(number, wear):
+		return 0.0   # a bag that holds anything, a sealed batch not yet Ready: the shop refuses them too
+
+	var life: float = 1.0
+	var durability: int = int(inst["max_d"]) if inst.has("max_d") else int(table.entry(table.id_of(number)).get("durability", 0))
+
+	if durability > 0:
+		life = clampf(1.0 - float(wear) / float(durability), 0.0, 1.0)
+
+	if table.shelf_units(number) > 0:
+		life = minf(life, table.freshness(number, wear))
+
+	return life * SmithingRules.value_mult(inst)
+
+
+# A tool or other item with durability that is worn or has its own instance data (repaired, tempered, crafted): it is carried and kept
+# whole, never merged into a pile (crew_carry_item, crew_pile_find). Food and plain goods are not: their price already counts their age.
+func _keeps_self(it: Dictionary) -> bool:
+	var inst: Dictionary = it.get("inst", {})
+	var durability: int = int(inst["max_d"]) if inst.has("max_d") else int(table.entry(table.id_of(int(it["number"]))).get("durability", 0))
+	return durability > 0 and (int(it.get("wear", 0)) > 0 or not inst.is_empty())
+
+
+# A town crew carries one whole town item to `at`, its wear and instance data kept (a worn or crafted tool the drop-off bought: it is never
+# merged into a pile as a new one). Returns its new id; -1 when it is not the town's.
+func crew_carry_item(id: int, town_id: String, at: Vector3) -> int:
+	if not _items.has(id) or str(_items[id].get("by", "")) != town_id or _items[id].has("struct"):
+		return -1
+
+	var it: Dictionary = _items[id].duplicate(true)
+	crew_pile_take(id, town_id, int(it["count"]))   # the old one goes, synced and saved
+	var ground: float = _ground_top(at.x, at.z)
+	it["pos"] = Vector3(at.x, at.y if is_nan(ground) else ground, at.z)
+	var nid: int = _next_id
+	_items[nid] = it
+	_zone_add(nid)
+	_next_id += 1
+	_dirty = true
+	_save_now(nid)
+	_road_fresh.append(nid)
+	_road_near.append(it["pos"])
+	return nid
 
 
 # The town takes n of a ground pile in place (a deposit): it becomes the town's (its "by" the town id, kept, never rots away). Part of a
