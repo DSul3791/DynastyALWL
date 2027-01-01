@@ -2149,7 +2149,6 @@ func _process(_delta: float) -> void:
 func _process_body(_delta: float) -> void:
 	_redo_crop_looks()
 	_flicker_flames()
-	_mark_open_station()
 
 	if _recipe_part.running():
 		var t_list: int = FrameProbe.start()
@@ -9490,47 +9489,18 @@ func open_station_name() -> String:
 	if str(row.get("label", "")) != "":
 		return str(row["label"])
 
+	if bool(row.get("hearth", false)):
+		return table.name_of(table.number_of("fireplace"))   # a Fireplace's hearth fire: its row's number is the campfire kit (Dave 1 Jan 2027: the fireplace works as a campfire)
+
 	var number: int = int(row.get("number", 0))
 
 	if number <= 0:
 		number = table.number_of(str(_structure_by_state(int(row.get("state", -1))).get("item", "")))
 
 	if number <= 0 and int(row.get("state", -1)) in StructureLook.CAMPFIRE_STATES:
-		number = table.number_of("fireplace" if bool(row.get("hearth", false)) else "campfire_kit")   # a fire row has no structure row: "Campfire", or "Fireplace" for a Fireplace's hearth fire
+		number = table.number_of("campfire_kit")   # a fire row with no number (tests): the server sends the campfire kit's
 
 	return table.name_of(number) if number > 0 else ""
-
-
-# QA #204 ("maybe highlight the workbench you've selected?"): while a station, fire or container window is open, its name floats over it
-# in the world (one tag, this client only). Plan: /mnt/project-files/design/STATION_OPEN_MARK_PLAN.md.
-const OPEN_TAG_UP_M := 1.5   # over the top of a workbench, hearth or chest (a forge's chimney may cover it from behind: good enough)
-var _open_tag: Label3D
-
-
-func _mark_open_station() -> void:
-	var id: int = _station_screen if open else 0
-	var name_now: String = open_station_name() if id != 0 else ""
-
-	if name_now == "" or not is_instance_valid(_root):
-		if _open_tag != null and is_instance_valid(_open_tag):
-			_open_tag.visible = false
-		return
-
-	if _open_tag == null or not is_instance_valid(_open_tag):
-		_open_tag = Label3D.new()
-		_open_tag.name = "OpenStationTag"
-		_open_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_open_tag.no_depth_test = true
-		_open_tag.font_size = 40
-		_open_tag.pixel_size = 0.006
-		_open_tag.outline_size = 8
-		_open_tag.modulate = Color(1.0, 0.95, 0.8)
-		_root.add_child(_open_tag)
-
-	if _open_tag.text != name_now:
-		_open_tag.text = name_now
-	_open_tag.position = (_world[id]["pos"] as Vector3) + Vector3(0.0, OPEN_TAG_UP_M, 0.0)   # world pieces are placed in _root's frame (the world origin)
-	_open_tag.visible = true
 
 
 # A crafting station's store window shows its store under its recipe list, no Chest and Craft tabs (Dave 17 Nov 2026: "I just used the
