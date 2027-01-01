@@ -255,6 +255,9 @@ def main():
     for d in sync_text_sources.drift():
         print("copy out of step: %s (run python3 tools/sync_text_sources.py --write)" % d)
         bad += 1
+    for gap in sync_text_sources.new_gaps():   # a live item a player cannot learn about (coordinator 1 Jan 2027)
+        print("encyclopedia gap: %s (write the data, then python3 tools/sync_text_sources.py --write and python3 tools/encyclopedia_reach.py --write)" % gap)
+        bad += 1
     print("player text: %d problem(s)" % bad)
     return 1 if bad else 0
 
