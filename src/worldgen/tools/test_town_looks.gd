@@ -31,5 +31,20 @@ func _init() -> void:
 	label.free()
 	var pv: Dictionary = (load("res://src/client/player_view.gd") as GDScript).get_script_constant_map()
 	check(is_equal_approx(float(pv["NAME_PIXEL_M"]), 0.004) and float(pv["NAME_FADE_M"]) > float(npc["PLATE_FADE_M"]), "a player's name is half size and fades farther than an NPC's")
+	var view = (load("res://src/client/player_view.gd") as GDScript).new()
+	var plate: Label3D = Label3D.new()
+	view._looks[7] = {"name": "Dana"}
+	view._looks[8] = {"name": "Rook"}
+	view._bodies[7] = {"label": plate}
+	view.on_clan_page({"members": [["t1", "Dana", false, true, false], ["t2", "Me", true, true, true]]})
+	check(is_equal_approx(plate.visibility_range_end, float(pv["CLAN_NAME_FADE_M"])), "a clan mate's name reads to %.0f m" % float(pv["CLAN_NAME_FADE_M"]))
+	var other: Label3D = Label3D.new()
+	view._name_label(other, 8)
+	check(is_equal_approx(other.visibility_range_end, float(pv["NAME_FADE_M"])), "a player outside the clan fades at %.1f m" % float(pv["NAME_FADE_M"]))
+	view.on_clan_page({"members": []})
+	check(is_equal_approx(plate.visibility_range_end, float(pv["NAME_FADE_M"])), "after leaving the clan the name fades as anyone's")
+	plate.free()
+	other.free()
+	view.free()
 	print("test_town_looks: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

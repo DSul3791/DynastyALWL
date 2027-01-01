@@ -66,6 +66,8 @@ const NAME_HEIGHT_M := 2.05
 const NAME_PIXEL_M := 0.004
 const NAME_FADE_M := 32.5   # Godot fades over end +- margin: gone by about 35 m
 const NAME_FADE_MARGIN_M := 2.5
+const CLAN_NAME_FADE_M := 150.0   # a clan mate's name (coordinator 1 Jan 22:37Z: clan mates readable farther than 35 m; 150 m is the thread's pick)
+var _clan_names: Dictionary = {}   # display name -> true for this player's clan mates (on_clan_page)
 const NO_NAME := "Traveller"
 const STEP_M := [1.2, 2.45]              # terrain_client.gd STEP_M: metres per step walking, running (the clips' own steps, R-MOVE-RUN-STRIDE)
 const RUN_FROM_MPS: float = AvatarDriver.RUN_FROM   # drawn pace from which the run clip plays (5 m/s), so its footsteps take the run step: they follow the feet drawn
@@ -1155,6 +1157,23 @@ func _drop(peer: int) -> void:
 func _name_label(label: Label3D, peer: int) -> void:
 	var title: String = str(_looks.get(peer, {}).get("title", ""))
 	label.text = _name_of(peer) + ("\n" + title if title != "" else "")
+	label.visibility_range_end = CLAN_NAME_FADE_M if _clan_names.has(_name_of(peer)) else NAME_FADE_M   # a clan mate's name reads farther
+
+
+# The Journal's Clan page (protocol 172, server_clans.gd page_of; terrain_client connects net.clan_page_received here too): the names of this
+# player's clan mates, so their name plates read to CLAN_NAME_FADE_M. Members rows are [tag, name, elder, online, is me].
+func on_clan_page(page: Dictionary) -> void:
+	_clan_names.clear()
+
+	for member in page.get("members", []):
+		if member is Array and (member as Array).size() >= 5 and not bool(member[4]):
+			_clan_names[str(member[1]).strip_edges()] = true
+
+	for peer in _bodies:
+		var label: Label3D = _bodies[peer].get("label") as Label3D
+
+		if label != null:
+			_name_label(label, int(peer))
 
 
 func _name_of(peer: int) -> String:
