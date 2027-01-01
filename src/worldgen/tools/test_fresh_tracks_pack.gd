@@ -47,12 +47,18 @@ func _initialize() -> void:
 	var many: Array = []
 
 	for n in 1500:
-		many.append([Vector3(float(n % 40), 0.0, float(n / 40.0)), float(n) * 0.01, 1.0])
+		many.append([Vector3(float(n % 40), 0.0, n / 40.0), float(n) * 0.01, 1.0])
 
 	tracks._fill("hoof", many)
 	check((tracks._nodes["hoof"] as MultiMeshInstance3D).multimesh.instance_count == 1500, "1,500 prints drawn")
 	tracks._fill("hoof", many.slice(0, 10))
-	check((tracks._nodes["hoof"] as MultiMeshInstance3D).multimesh.instance_count == 10, "and 10 after most faded")
+	var mm: MultiMesh = (tracks._nodes["hoof"] as MultiMeshInstance3D).multimesh
+	check(mm.instance_count == 10, "and 10 after most faded")
+
+	if mm.buffer.is_empty():
+		print("  (this renderer keeps no MultiMesh buffer: the written buffer is not read back)")
+	else:
+		check(mm.buffer == FreshTracks.pack(many.slice(0, 10), FreshTracks.PRINT_COLOR, float(tracks.cfg.get("alpha", 0.85))), "the node holds the packed prints")
 	tracks.queue_free()
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)
