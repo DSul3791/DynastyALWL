@@ -5,8 +5,9 @@ For each town work with a plan (data/npcs/plans/*.json) or a blueprint (works.<w
 ServerTown._raw_needs and _no_source do: lumber and logs; hand-gathered goods (gather_goods); parts the workers make (make_parts, their recipe's
 goods); the smiths' parts (works.blacksmith/blacksmithy.makes, their recipe's goods); smelted goods (a smelter's smelt table: its ore must
 have a source); charcoal (the kiln); boards (the sawyer); dug goods (dig_pits); mined goods (the miners); a trader's shelf (shops.json, not
-the town's own warehouse). A good with none fails. A good whose only source is the travelling pedlar (one day a week) is a warning.
-fit_later goods (left out until the town makes them) count when the smith makes them.
+the town's own warehouse). A good with none fails. So does a good only the travelling pedlar sells: the town never buys from a visitor
+(ServerTrade.traders). fit_later goods (left out until the town makes them) count when the smith makes them. The houses (houses.works.plan)
+are followed too. Retired recipes are skipped, as the game skips them (recipe_table.gd).
 
   python3 tools/check_town_parts.py          # exit 1 when a part has no source
 """
@@ -22,19 +23,18 @@ def load(rel):
         return json.load(f)
 
 
-def main():
-    town = load("data/npcs/town.json")
-    bps = load("data/items/blueprints.json")["blueprints"]
+def audit(town, bps, recipes, shops, plan_of):
+    """[fail lines] for the data given (tools/test_check_town_parts.py calls it with its own)."""
     by_number = {int(b["number"]): b for b in bps.values() if isinstance(b, dict) and "number" in b}
-    recipes = load("data/items/recipes.json")["recipes"]
-    shops = load("data/npcs/shops.json")
-    works = town["works"]
+    works = dict(town["works"])
+    if isinstance(town.get("houses", {}).get("works"), dict):
+        works["house"] = town["houses"]["works"]
 
     def recipe_of(item):
         own = town.get("part_recipes", {}).get(item)
         if own:
             return own.get("needs", [])
-        for r in sorted((r for r in recipes.values() if isinstance(r, dict) and isinstance(r.get("gives"), list) and r["gives"][0] == item), key=lambda r: int(r.get("number", 0))):
+        for r in sorted((r for r in recipes.values() if isinstance(r, dict) and not r.get("retired") and isinstance(r.get("gives"), list) and r["gives"][0] == item), key=lambda r: int(r.get("number", 0))):
             return r.get("needs", [])
         return None
 
@@ -57,8 +57,7 @@ def main():
         if isinstance(v, dict):
             dug.add(k)
     dug |= {"sand", "clay"}
-    mined = set(town.get("board", {}).get("jobs", {}).get("mine", {}).get("items", [])) if isinstance(town.get("board", {}).get("jobs"), dict) else set()
-    mined |= {"stone", "copper_ore", "tin_ore", "iron_ore", "coal"}
+    mined = {"stone", "copper_ore", "tin_ore", "iron_ore", "coal"}   # the miners' rocks (world-dependent: a guess that the world has them)
     make_parts = set(town.get("make_parts", []))
     fit_later = set(town.get("fit_later", []))
 
@@ -100,13 +99,12 @@ def main():
         return memo[item]
 
     fails = []
-    warns = []
     for w, wc in works.items():
         if not isinstance(wc, dict):
             continue
         costs = []
         if wc.get("plan"):
-            plan = load(wc["plan"].replace("res://", ""))
+            plan = plan_of(wc["plan"])
             for p in plan.get("pieces", []):
                 b = by_number.get(int(p.get("bp", -1)))
                 if b:
@@ -125,16 +123,21 @@ def main():
                 seen.add((w, item))
                 s = source(item)
                 if s == "pedlar":
-                    warns.append("%s: %s (in %s) only from the travelling pedlar" % (w, item, name))
+                    fails.append("%s: %s (in %s) only from the travelling pedlar: the town never buys from him" % (w, item, name))
                 elif s:
                     note = " (fit_later: left out until the town makes it)" if item in fit_later else ""
                     fails.append("%s: %s (in %s) has no source: %s%s" % (w, item, name, s, note))
 
-    for line in warns:
-        print("WARN " + line)
+    checked = len([w for w in works if isinstance(works[w], dict)])
+    return fails, checked
+
+
+def main():
+    fails, checked = audit(load("data/npcs/town.json"), load("data/items/blueprints.json")["blueprints"], load("data/items/recipes.json")["recipes"],
+        load("data/npcs/shops.json"), lambda res: load(res.replace("res://", "")))
     for line in fails:
         print("FAIL " + line)
-    print("town parts: %d works, %d no-source, %d pedlar-only" % (len([w for w in works if isinstance(works[w], dict)]), len(fails), len(warns)))
+    print("town parts: %d works, %d without a source" % (checked, len(fails)))
     return 1 if fails else 0
 
 

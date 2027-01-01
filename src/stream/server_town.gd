@@ -7260,7 +7260,7 @@ func _miners_switch(t: Dictionary) -> void:
 		piled += _drop_kg(d)
 
 	var day_kg: float = maxf(float(t.get("haul_day_kg", mc.get("day_kg", 1200.0))), 100.0)
-	var building: bool = t.get("jobs", []).any(func(j): return str(j.get("kind", "")) == "build" and _claimable(t, j) and not _waits_for_roads(t, j))   # a build the miners can work now, not one blocked for the day or parked (live 16460: the stalled hall kept them off the digs 20 days)
+	var building: bool = piled > day_kg * float(mc.get("resume_days", 1.0)) and t.get("jobs", []).any(func(j): return str(j.get("kind", "")) == "build" and _claimable(t, j) and not _waits_for_roads(t, j))   # a build the miners can work now, not one blocked for the day or parked (live 16460: the stalled hall kept them off the digs 20 days)
 	var was: bool = bool(t.get("miners_build", false))
 	var now_on: bool = building and (piled > day_kg * float(mc.get("backlog_days", 3.0)) or (was and piled > day_kg * float(mc.get("resume_days", 1.0))))
 

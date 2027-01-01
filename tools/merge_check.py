@@ -332,8 +332,11 @@ if job_sets.returncode != 0:   # warn-only first (R-TEAM-WARN-TO-BLOCK): job log
     print("WARNING:", job_sets.stdout.strip() or job_sets.stderr.strip()[-300:])   # a crash prints only to stderr
 
 parts = subprocess.run([sys.executable, "-I", "tools/check_town_parts.py"], capture_output=True, text=True)
-if parts.returncode != 0:   # a town building part nobody makes, gathers or sells (live 16460: the hall stalled on glass_pane and metal_window)
-    bad("tools/check_town_parts.py (a town part with no source):\n" + (parts.stdout.strip()[-2000:] or parts.stderr.strip()[-300:]))
+if parts.returncode != 0:   # warn-only first (TEST_GATES.md, R-TEAM-WARN-TO-BLOCK): a town building part nobody makes, gathers or sells (live 16460: the hall stalled on glass_pane and metal_window)
+    print("WARNING:", parts.stdout.strip()[-2000:] or parts.stderr.strip()[-300:])
+parts_self = subprocess.run([sys.executable, "-I", "tools/test_check_town_parts.py"], capture_output=True, text=True)
+if parts_self.returncode != 0:
+    bad("tools/test_check_town_parts.py (the parts check's own test):\n" + (parts_self.stdout.strip()[-1000:] or parts_self.stderr.strip()[-300:]))
 
 if problems:
     print("MERGE CHECK FAILED:")
