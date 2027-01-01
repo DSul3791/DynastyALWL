@@ -6516,6 +6516,18 @@ func _init() -> void:
 	ht["drops"][0]["held"] = {"3": 400}
 	scan_town._miners_switch(ht)
 	check(not bool(ht.get("miners_build", false)), "under a day: they mine again")
+	var held_builds: Array = (ht["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "build")
+	for j in held_builds:
+		j["blocked_day_was"] = j.get("blocked_day", -1)
+		j["blocked_day"] = scan_town._day(scan_town._now())
+
+	ht["drops"][0]["held"] = {"3": 3200}
+	scan_town._miners_switch(ht)
+	check(not bool(ht.get("miners_build", false)), "3.2 days at the digs but every build is blocked for the day: the miners keep mining (live 16460: the stalled hall held them 20 days)")
+	for j in held_builds:
+		j["blocked_day"] = j["blocked_day_was"]
+		j.erase("blocked_day_was")
+
 	scan_town.towns.erase(ht)
 	var pav: Dictionary = scan_town._plan_spot(ht, "pavilion", 0)
 	var stone_at: Vector2 = Vector2(float(ht["centre"]["stone"][0]), float(ht["centre"]["stone"][1]))
