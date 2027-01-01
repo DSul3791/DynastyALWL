@@ -1826,7 +1826,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		TownEvening.sat_down(self, t_home, rec, false); preload("res://src/stream/town_fire_evening.gd").news(self, t_home, rec, seat)   # no inn yet, or a fire pick (R0): the evening at the town fire, no drink; Tom's "Today in town" (PR-B E2)
 		var tt: Dictionary = town_of(str(rec["town"]))
 		var mid: Vector2 = Vector2(float(tt["centre"]["stone"][0]), float(tt["centre"]["stone"][1])) if tt.has("centre") else Vector2(float(tt["x"]), float(tt["z"]))
-		return {"face": Vector3(mid.x, seat.y, mid.y), "work": false, "sit": TownCamp.camp_seats(tt)}   # a meal at the fire, or a day off spent awake by it (on his bench)
+		return {"face": Vector3(mid.x, seat.y, mid.y), "work": false, "sit": TownCamp.camp_seats(tt), "at_fire": true}   # a meal at the fire, or a day off spent awake by it (on his bench; at_fire: company even standing, PR-C)
 
 	if not evening_seats.is_empty():
 		TownEvening.leave_seat(self, town_of(str(rec["town"])), str(rec["id"]))   # on shift: the inn seat is free again

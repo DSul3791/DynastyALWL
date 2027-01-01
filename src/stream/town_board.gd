@@ -183,8 +183,7 @@ func add_choices(role: String, tree: Dictionary) -> void:
 	var choices: Array = node.get("choices", [])
 	var after: Array = [{"text": "Anything else?", "goto": "post"}, {"text": "Goodbye.", "goto": "bye"}]
 
-	if not role in ["innkeeper", "keeper", "temple_keeper"]:   # their first pages reach MAX_CHOICES with a word job (review r36): Friends only there
-		_add_share(tree, choices, after)
+	_add_share(tree, choices, after, not role in ["innkeeper", "keeper", "temple_keeper"])   # their full first pages (review r36): no twin, Friends only
 
 	var at: int = maxi(choices.size() - 1, 0)   # before "Goodbye."
 	choices.insert(at, {"text": "I bring word from the job board.", "goto": "board_word", "if": {"flag": FLAG}})
@@ -214,8 +213,8 @@ func add_choices(role: String, tree: Dictionary) -> void:
 
 # PR-C E6: "How are you today?" then "Have some of my food." for every player. The Friend's "How are you today?" (friend_gift_ready, the
 # G7 gift) gets a twin with friend_gift_ready false, so each player sees one of the two (Tom's page keeps its worst-case count). Both
-# answers go on to the food gift. Not for the innkeeper, the keeper or the temple keeper: their full pages keep the Friend's choice only.
-func _add_share(tree: Dictionary, choices: Array, after: Array) -> void:
+# answers go on to the food gift. No twin for the innkeeper, the keeper or the temple keeper (full first pages): only their Friends share food.
+func _add_share(tree: Dictionary, choices: Array, after: Array, twin: bool = true) -> void:
 	var nodes: Dictionary = tree["nodes"]
 	var food: Array = [{"text": "Have some of my food.", "goto": "share_food"}] + after
 
@@ -225,10 +224,12 @@ func _add_share(tree: Dictionary, choices: Array, after: Array) -> void:
 		if str(c.get("goto", "")) != "friend_gift" or not nodes.has("friend_gift"):
 			continue
 
-		var cond: Dictionary = (c.get("if", {}) as Dictionary).duplicate()
-		cond["friend_gift_ready"] = false
-		choices.insert(k + 1, {"text": str(c.get("text", "How are you today?")), "goto": "how_needs", "if": cond})
-		nodes["how_needs"] = {"text": "Good, thank you.", "effects": [{"board": "how"}], "choices": food}
+		if twin:
+			var cond: Dictionary = (c.get("if", {}) as Dictionary).duplicate()
+			cond["friend_gift_ready"] = false
+			choices.insert(k + 1, {"text": str(c.get("text", "How are you today?")), "goto": "how_needs", "if": cond})
+			nodes["how_needs"] = {"text": "Good, thank you.", "effects": [{"board": "how"}], "choices": food}
+
 		nodes["friend_gift"].erase("end")
 		nodes["friend_gift"]["choices"] = food
 		nodes["share_food"] = {"text": "Oh?", "effects": [{"board": "share"}], "choices": after}

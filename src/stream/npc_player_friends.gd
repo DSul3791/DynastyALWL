@@ -63,9 +63,9 @@ static func liking(rec: Dictionary, key: String, day: int = -1) -> float:
 
 # One seated look (npc_needs.observe): each player seated within company_m of him adds liking for dt_h game hours.
 static func company(town, rec: Dictionary, dt_h: float) -> void:
-	var items = town.items
+	var items = town.get("items")   # get: test towns may have no items or npcs (test_npc_needs)
 
-	if items == null or town.npcs == null or not items.has_method("peer_ids") or not (town.npcs.npcs as Dictionary).has(str(rec.get("id", ""))):
+	if items == null or town.get("npcs") == null or not items.has_method("peer_ids") or not (town.npcs.npcs as Dictionary).has(str(rec.get("id", ""))):
 		return
 
 	var at: Vector3 = town.npcs.npcs[str(rec["id"])]["pos"]

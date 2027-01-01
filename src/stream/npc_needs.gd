@@ -79,7 +79,7 @@ static func observe(town, rec: Dictionary, out: Dictionary) -> void:
 
 	Friends.fade(rec, town._day(now_s))   # N7: liking fades a day with no contact
 
-	if seated:
+	if seated or (bool(out.get("at_fire", false)) and not working):   # PR-C: at the fire with no bench yet (after the hall) counts too
 		Friends.seated(town, rec, dt_h, shared)   # N7: liking rises with the others seated at the same place
 		preload("res://src/stream/npc_player_friends.gd").company(town, rec, dt_h)   # PR-C E5: and with the players seated beside him
 
