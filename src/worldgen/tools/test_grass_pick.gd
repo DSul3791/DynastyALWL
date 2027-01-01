@@ -1,12 +1,12 @@
 extends SceneTree
 
-# Picked grass goes from view (Dave 1 Jan 2027: "I expect to always be able to pick grass if its there and visible and it should just disappear if
-# I pick it"). Thatching grass is a harvest plant: the server keeps it standing, bare until the season changes. The client must not draw it, and
-# the pick prompt, Inspect and a sickle swing must skip it. Berry bushes stay drawn (bare).
+# A picked small plant goes from view (Dave 1 Jan 2027: "I expect to always be able to pick grass if its there and visible and it should just
+# disappear if I pick it"; thatch grass and sorrel: "they should all pick"). A harvest plant (drops.json harvest_yield: herbs, roots, mushrooms,
+# thatching grass) is kept standing bare by the server until the season changes. The client must not draw it, and the pick prompt, Inspect and a
+# sickle swing must skip it. Berry plants (berry_yield), shrubs and trees stay drawn (bare).
 #   godot --headless --path . --script res://src/worldgen/tools/test_grass_pick.gd
 
 const FloraView := preload("res://src/flora/flora_view.gd")
-const GatherRules := preload("res://src/shared/gather_rules.gd")
 
 var failures: int = 0
 
@@ -17,52 +17,89 @@ func check(ok: bool, what: String) -> void:
 		print("FAIL ", what)
 
 
+# How many of `species` the chunk plan draws (as test_far_flowers).
+func _drawn(plan: Dictionary, species_id: int) -> int:
+	var total: int = 0
+
+	for draw_plan in plan["draws"]:
+		if int(draw_plan[0][0]) == species_id:
+			total += int(draw_plan[1])
+
+	return total
+
+
 func _init() -> void:
 	var drops: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/drops.json"))
-	var grasses: Array = (drops.get("swath", {}) as Dictionary).get("grasses", [])
+	var berries: Dictionary = {}
+
+	for berry_name in (drops.get("berry_yield", {}) as Dictionary).keys():
+		berries[str(berry_name)] = true
+
 	var rows: Dictionary = {}
 
 	for entry in JSON.parse_string(FileAccess.get_file_as_string("res://data/tables/flora.json")).get("entries", []):
 		rows[str(entry["name"])] = entry
 
-	var gone: Dictionary = {}
+	var kinds: Dictionary = {"tree": FloraView.KIND_TREE, "shrub": FloraView.KIND_SHRUB, "plant": FloraView.KIND_PLANT}
 
-	for grass in grasses:
-		gone[str(grass)] = true
+	# Every small harvest plant (the ones the server keeps standing bare) is hidden once picked; berry plants, shrubs and trees are not.
+	var hidden: int = 0
 
-	# Every grass that a pick leaves standing (a harvest row) is hidden once picked.
-	var standing: int = 0
-
-	for grass in grasses:
-		if GatherRules.harvest_row(drops, str(grass)).is_empty() or not rows.has(str(grass)):
+	for plant_name in (drops.get("harvest_yield", {}) as Dictionary).keys():
+		if not rows.has(str(plant_name)) or (drops.get("fruit_tree", {}) as Dictionary).has(str(plant_name)):
 			continue
 
-		standing += 1
-		var row: Dictionary = rows[str(grass)]
-		check(str(row.get("kind", "")) == "plant", "%s is a plant (kind plant)" % str(grass))
-		check(FloraView.hidden_when_picked(FloraView.KIND_PLANT, str(row.get("shape", "")), str(grass), gone), "%s is not drawn once picked" % str(grass))
+		var kind: int = int(kinds.get(str(rows[plant_name]["kind"]), -1))
+		var gone: bool = FloraView.hidden_when_picked(kind, str(plant_name), berries)
+		check(gone == (kind == FloraView.KIND_PLANT), "%s (%s) hidden once picked: %s" % [str(plant_name), str(rows[plant_name]["kind"]), str(gone)])
+		hidden += 1 if gone else 0
 
-	check(standing >= 1, "thatching grass (a harvest row) is in the swath grasses (%d)" % standing)
-	check(FloraView.hidden_when_picked(FloraView.KIND_PLANT, "mushroom", "morel", gone), "a picked mushroom is still not drawn (#195)")
-	check(not FloraView.hidden_when_picked(1, "bush", "raspberry", gone), "a picked berry bush stays drawn, bare")
-	check(not FloraView.hidden_when_picked(FloraView.KIND_PLANT, "herb", "wild_thyme", gone), "a picked herb stays drawn (not a grass)")
+	check(FloraView.hidden_when_picked(FloraView.KIND_PLANT, "thatch_grass", berries), "thatching grass is not drawn once picked")
+	check(FloraView.hidden_when_picked(FloraView.KIND_PLANT, "sorrel", berries), "sorrel is not drawn once picked")
+	check(FloraView.hidden_when_picked(FloraView.KIND_PLANT, "morel", berries), "a picked mushroom is still not drawn (#195)")
+	check(not FloraView.hidden_when_picked(FloraView.KIND_PLANT, "wild_strawberry", berries), "a picked ground berry stays drawn, bare")
+	check(not FloraView.hidden_when_picked(FloraView.KIND_SHRUB, "raspberry", berries), "a picked berry bush stays drawn, bare")
+	check(hidden >= 30, "the small harvest plants were read (%d hidden)" % hidden)
 
-	# picked_gone: only a picked (stripped) listed grass.
+	# The view: set_fruiting gives the berry plants; picked_gone only for a picked small non-berry plant.
 	var view = FloraView.new()
+	view.chunk_m = 256.0
+	view.view_m = PackedFloat32Array([450.0, 45.0, 60.0])
+	view.set_fruiting((drops.get("berry_yield", {}) as Dictionary).keys())
 	var thatch_id: int = int(rows["thatch_grass"]["id"])
-	var berry_id: int = int(rows["raspberry"]["id"])
-	view._species[thatch_id] = {"kind": FloraView.KIND_PLANT, "name": "thatch_grass", "shape": str(rows["thatch_grass"]["shape"])}
-	view._species[berry_id] = {"kind": 1, "name": "raspberry", "shape": str(rows["raspberry"]["shape"])}
-	view.set_gone_when_picked(grasses)
+	var strawberry_id: int = int(rows["wild_strawberry"]["id"])
+	var bush_id: int = int(rows["raspberry"]["id"])
+	view._species[thatch_id] = {"kind": FloraView.KIND_PLANT, "name": "thatch_grass", "near": [null], "tinted": false, "height": 1.0,
+		"season_row": {"kind": "plant", "shape": "grass", "season": []}}
+	view._species[strawberry_id] = {"kind": FloraView.KIND_PLANT, "name": "wild_strawberry", "near": [null], "tinted": false, "height": 0.2,
+		"season_row": {"kind": "plant", "shape": "berry", "season": []}}
+	view._species[bush_id] = {"kind": FloraView.KIND_SHRUB, "name": "raspberry"}
+	view._slugs[thatch_id] = "thatch_grass"
+	view._slugs[strawberry_id] = "wild_strawberry"
 	var chunk := Vector2i(3, 4)
 	var grass_plant: int = (thatch_id << 16) | 7
-	var bush_plant: int = (berry_id << 16) | 8
+	var berry_plant: int = (strawberry_id << 16) | 8
+	var bush_plant: int = (bush_id << 16) | 9
 	check(not view.picked_gone(chunk, grass_plant), "thatching grass not yet picked is there to pick")
-	view.stripped[chunk] = {grass_plant: true, bush_plant: true}
+	view.stripped[chunk] = {grass_plant: true, berry_plant: true, bush_plant: true}
 	check(view.picked_gone(chunk, grass_plant), "thatching grass picked is gone (no prompt, no Inspect line, no swing)")
+	check(not view.picked_gone(chunk, berry_plant), "a picked ground berry is not gone")
 	check(not view.picked_gone(chunk, bush_plant), "a picked berry bush is not gone")
 	view.stripped = {}   # the season changes: the bare set clears
 	check(not view.picked_gone(chunk, grass_plant), "the new season brings the grass back, drawn and pickable together")
+
+	# What is drawn (the chunk plan): a picked thatching grass is left out, its neighbour and the picked ground berry stay.
+	view.season = ""
+	var items: Dictionary = {
+		"ids": PackedInt32Array([grass_plant, (thatch_id << 16) | 10, berry_plant]),
+		"positions": PackedVector3Array([Vector3(10.0, 2.0, 20.0), Vector3(11.0, 2.0, 20.0), Vector3(12.0, 2.0, 20.0)]),
+		"heights": PackedFloat32Array([1.0, 1.0, 0.2]),
+		"yaws": PackedFloat32Array([0.0, 0.0, 0.0]),
+	}
+	check(_drawn(view._plan(items, 1 << FloraView.KIND_PLANT), thatch_id) == 2, "two unpicked thatching grasses are drawn")
+	items["stripped"] = {grass_plant: true, berry_plant: true}
+	check(_drawn(view._plan(items, 1 << FloraView.KIND_PLANT), thatch_id) == 1, "a picked thatching grass is not drawn, its neighbour is")
+	check(_drawn(view._plan(items, 1 << FloraView.KIND_PLANT), strawberry_id) == 1, "a picked ground berry is still drawn (bare)")
 	view.free()
 
 	print("test_grass_pick: %d failures" % failures)
