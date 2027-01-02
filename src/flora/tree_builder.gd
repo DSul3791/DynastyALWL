@@ -2612,7 +2612,7 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 			reach.append(Vector2(p.x - center.x, p.z - center.z).length())
 		var sorted_reach: Array = reach.duplicate()
 		sorted_reach.sort()
-		var cut: float = float(sorted_reach[sorted_reach.size() / 2])
+		var cut: float = float(sorted_reach[sorted_reach.size() >> 1])   # the median (>> 1: no integer-division warning)
 		var outer: PackedVector3Array = PackedVector3Array()
 		for i in range(clumps.size()):
 			if float(reach[i]) >= cut:
