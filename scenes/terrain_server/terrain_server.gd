@@ -3588,6 +3588,7 @@ func _on_cut_flora_requested(peer_id: int, chunk: Vector2i, id: int) -> void:
 	var tick: int = Time.get_ticks_msec()
 
 	if tick - int(_gather_msec.get(peer_id, -100000)) < GATHER_MIN_MSEC:
+		net.reject.rpc_id(peer_id, 3)   # too soon: no words (the client keeps a slower pace, harvest.gd PICK_GAP_MS), but the client shows the plant's prompt again
 		return
 
 	_gather_msec[peer_id] = tick
@@ -3659,8 +3660,12 @@ func _chunk_in_reach(player_at: Vector3, chunk: Vector2i) -> bool:
 # stands that close (flat) to the player (a swing), and never a tree. True when it gave something.
 func _pick_flora(peer_id: int, chunk: Vector2i, id: int, near_m: float = -1.0) -> bool:
 	var player_at: Variant = items.position_of(peer_id)
+	var by_hand: bool = near_m < 0.0   # E on one plant (a swath swing answers for all its plants at once)
 
 	if player_at == null or not _chunk_in_reach(player_at, chunk):
+		if by_hand:
+			items._reject_far(peer_id)   # silent-actions row 1: every refused pick answers once with words; the reject shows the plant's prompt again
+
 		return false
 
 	var home: Vector2i = flora.placer.normalize(chunk)
@@ -3679,6 +3684,9 @@ func _pick_flora(peer_id: int, chunk: Vector2i, id: int, near_m: float = -1.0) -
 	var plant_h: float = float(all["heights"][at]) if at >= 0 else float(planted.get("height", 0.0))
 
 	if (at < 0 and planted.is_empty()) or species.is_empty() or (int(species["kind"]) == PlacerScript.KIND_TREE and not fruit_tree):
+		if by_hand:
+			items._reject_said(peer_id, 3, "Someone took it.")   # gone from the server's lists: picked or cut by someone else
+
 		return false
 
 	if near_m >= 0.0 and (int(species["kind"]) == PlacerScript.KIND_TREE or Vector2((player_at as Vector3).x - plant_at.x, (player_at as Vector3).z - plant_at.z).length() > near_m):
@@ -3690,6 +3698,12 @@ func _pick_flora(peer_id: int, chunk: Vector2i, id: int, near_m: float = -1.0) -
 
 	# A plant picked bare before this rule (still in the saved "picked" list) goes now, giving nothing.
 	var gave: bool = items.was_picked(key) or items.gather(peer_id, str(species["name"]), PlacerScript.KINDS[int(species["kind"])], key, id, plant_at, plant_h)
+
+	if not gave and by_hand and not items.gather_rejected:   # gather() sent no reject: send one, so the client offers the plant again at once
+		if items.gather_told:
+			items._reject(peer_id, 3)   # it said why (_say)
+		else:
+			items._reject_said(peer_id, 3, "Nothing to pick there.")   # a refusal gather() did not explain: still one answer, never silence
 
 	if gave and cues != null:
 		cues.cue(peer_id, CuesScript.CUE_PICK, id >> 16, plant_at + Vector3(0.0, minf(plant_h * 0.5, 1.5), 0.0))   # the others nearby hear it picked (protocol 156; a swath's many plants give one: the cue gap)
