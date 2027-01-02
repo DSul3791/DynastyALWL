@@ -1468,3 +1468,9 @@ func load_dens() -> void:
 
 	if typeof(parsed) == TYPE_DICTIONARY:
 		dens = parsed.get("dens", {})
+
+
+# A player's connection left: its speed marks go (a new connection has a new peer id).
+func forget(peer: int) -> void:
+	_peer_speed.erase(peer)
+	_peer_last.erase(peer)

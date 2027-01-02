@@ -2341,6 +2341,12 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_fine_told.erase(peer_id)
 	_fine_named.erase(peer_id)
 	_animal_sent.erase(peer_id)
+	_npc_sent_ms.erase(peer_id)
+	_animal_sent_ms.erase(peer_id)
+	_dump_last.erase(peer_id)
+
+	if animals != null and animals.wolves != null:
+		animals.wolves.forget(peer_id)   # its speed marks (a new connection gets a new peer id); the raid gap is kept by character (server_raiders)
 	trails.forget_peer(peer_id)
 	bandits.forget(peer_id)
 
@@ -2385,6 +2391,14 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_flora_queue = _flora_queue.filter(func(item): return item[0] != peer_id)
 	_water_queue = _water_queue.filter(func(item): return item[0] != peer_id)
 	_key_budget.erase(peer_id)
+
+	for k in _queued.keys():   # its queued and running block marks (perf thread 1 Jan 2027: kept for every peer that left mid-join, up to 20000 each)
+		if int(k[0]) == peer_id:
+			_queued.erase(k)
+
+	for k in _flora_queued.keys():
+		if int(k[0]) == peer_id:
+			_flora_queued.erase(k)
 	_queue_mutex.unlock()
 
 
