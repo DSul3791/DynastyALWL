@@ -991,7 +991,7 @@ func _refresh_detail() -> void:
 	# With 1 in the box the second would say "Craft 1" too: its place is kept empty until the box says 2 or more (coordinator 1 Jan 2027).
 	# Cast brass, the word engraved; dim when that amount cannot be made here now (provisional CB-1..CB-3, craft_list_order_design.md).
 	var each_s: float = float(r["craft_s"]) * SmithingRules.time_mult(variant)
-	var one_ok: bool = (view._can_craft(view._selected_recipe) if variant == 0 else view._free_craft() or short == "") and view._station_ok(r)
+	var one_ok: bool = view._can_craft(view._selected_recipe) and (variant == 0 or view._free_craft() or short == "") and view._station_ok(r)   # a variant also needs what the plain craft needs (the tool; silent-actions row 18: Craft 1 was on and did nothing)
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 8)
 	_footer.add_child(buttons)
