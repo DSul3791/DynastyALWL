@@ -47,6 +47,7 @@ var bad_blocks: int = 0                 # built blocks that failed the sanity ch
 
 var _store_dir: String = ""
 var _generation: int = 0
+var _settle_round: int = 0        # settled_round.txt: a town reset drops only the settled copies and starts their files under a new name (settled_g<gen>_r<round>)
 var _cache: VoxelStreamSQLite
 var _edits: VoxelStreamSQLite
 var _mutex: Mutex = Mutex.new()
@@ -108,6 +109,7 @@ func setup(terrain_generator, store_dir: String) -> String:
 	if not ops.dropped.is_empty():
 		_drop_settled()   # copies made with the cut edits in them: a later log that grows past their number again must not take them
 
+	_settle_round = int(FileAccess.get_file_as_string(store_dir + "/settled_round.txt").strip_edges()) if FileAccess.file_exists(store_dir + "/settled_round.txt") else 0
 	_purge_old_settled()
 	var settle_error: String = _open_settle()
 
@@ -260,17 +262,47 @@ func _drop_settled() -> void:
 			DirAccess.remove_absolute(folder + "/" + file)
 
 
+func _settled_name() -> String:
+	return "settled_g%d" % _generation if _settle_round == 0 else "settled_g%d_r%d" % [_generation, _settle_round]
+
+
 func _settled_stem() -> String:
-	return ProjectSettings.globalize_path(_store_dir) + "/settled_g%d" % _generation
+	return ProjectSettings.globalize_path(_store_dir) + "/" + _settled_name()
 
 
-# The settled copies of earlier generations (a bake, a cleared cache) are deleted: they were made from other ground.
+# The settled copies of earlier generations (a bake, a cleared cache) or earlier rounds (a town reset) are deleted: they were made from other
+# ground or another edit numbering.
 func _purge_old_settled() -> void:
 	var folder: String = ProjectSettings.globalize_path(_store_dir)
 
 	for file in DirAccess.get_files_at(folder):
-		if file.begins_with("settled_g") and not file.begins_with("settled_g%d." % _generation):
+		if file.begins_with("settled_g") and not file.begins_with(_settled_name() + "."):
 			DirAccess.remove_absolute(folder + "/" + file)
+
+
+# A town reset renumbers the edit log: the settled copies (made over the old numbering) are dropped and new ones start under a new file
+# name; the generated-ground cache holds no edits and stays (the live server's is about 9 GB). The round is written first, so a restart
+# never opens the old copies again even if Windows could not delete them yet (a worker may still hold one open: purged at the next start).
+# The old settle object is closed (it waits for a worker's settle in progress), so no copy over the old numbering lands after this.
+func drop_settled_copies() -> void:
+	var file: FileAccess = FileAccess.open(_store_dir + "/settled_round.txt", FileAccess.WRITE)
+
+	if file == null:
+		clear_generated()   # the round cannot be kept: a new generation renames the copies instead (slower: the ground is generated again)
+		return
+
+	_settle_round += 1
+	file.store_string(str(_settle_round))
+	file.close()
+	var old = _settle_now()
+
+	if old != null:
+		old.close()
+
+	_purge_old_settled()
+	var fresh = GroundSettle.new()
+	_open_settle(fresh)
+	set_settle(fresh)
 
 
 func _open_settle(target = null) -> String:
@@ -411,20 +443,9 @@ func town_edit_plan(maker: int, keep: Callable) -> PackedInt32Array:
 
 
 # Takes the planned edits out of the log (plan 4.5 steps 3-5). Each tile a removed edit touches jumps past CATCH_UP_MAX first, written
-# before the swap (a stop after the swap still has them bumped, so a client's saved copy is dropped whole at its next join). The generated
-# cache and settled copies are dropped before and after the swap (their edit numbers go wrong; a settle worker may copy over the old
-# numbering between). Returns "" or an error (the log is left whole when ops.count has not changed).
-var cache_drops: int = 0            # how many times remove_town_edits dropped the generated cache (test_town_reset.gd)
-var cache_drop_off: bool = false    # tests with no generated cache set this: remove_town_edits only counts the drops
-
-
-func _drop_cache() -> void:
-	cache_drops += 1
-
-	if not cache_drop_off:
-		clear_generated()
-
-
+# before the swap (a stop after the swap still has them bumped, so a client's saved copy is dropped whole at its next join). The settled
+# copies are dropped before and after the swap (their edit numbers go wrong; a settle worker may copy over the old numbering between);
+# the generated-ground cache stays. Returns "" or an error (the log is left whole when ops.count has not changed).
 func remove_town_edits(indices: PackedInt32Array, tag: String) -> String:
 	if indices.is_empty():
 		return ""
@@ -445,7 +466,7 @@ func remove_town_edits(indices: PackedInt32Array, tag: String) -> String:
 	_revisions_dirty = true
 	_edit_mutex.unlock()
 	save_revisions()
-	_drop_cache()
+	drop_settled_copies()
 	_edit_mutex.lock()
 	var before: int = ops.count
 	var error: String = ops.remove(indices, tag)
@@ -457,7 +478,7 @@ func remove_town_edits(indices: PackedInt32Array, tag: String) -> String:
 
 	_tile_edits = {}   # the log numbering changed: edits_since files it again
 	_tile_edits_upto = 0
-	_drop_cache()
+	drop_settled_copies()
 	_revisions_dirty = true
 	save_revisions()   # "_ops" = the new count
 	return error

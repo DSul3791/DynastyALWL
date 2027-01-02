@@ -16,7 +16,7 @@ extends SceneTree
 # - settle_after_reset: a pile left in the air by a removed town fill comes down; one left in the ground by a removed town dig comes up.
 # - remove() stops with nothing changed when the old log cannot be kept or the .tmp cannot be written.
 # - remove_town_edits bumps the touched tiles past CATCH_UP_MAX (written before the swap), leaves others, files the log again, writes
-#   "_ops" = the new count and drops the generated cache before and after the swap.
+#   "_ops" = the new count, drops the settled copies before and after the swap (new file round) and keeps the generated cache's generation.
 # - ACT_TOWN_RESET: outside every town's land it refuses; a player is refused; the admin's first press only asks, a second press for another town asks again, the same press within
 #   the time resets, a late press asks again.
 # - reset_one: the town keeps its id, name, flag, land and founder and what it owes players off line; hall, funds, staff and log are fresh;
@@ -194,12 +194,16 @@ func _world_rows() -> void:
 	var keep: Callable = items.player_pieces_keep()
 	check(keep.call(Vector3(92.0, 9.0, 80.0), 0.5) and not keep.call(Vector3(80.0, 9.0, 80.0), 0.5), "player_pieces_keep holds the ground by a player's piece, not by a town's")
 	check(keep.call(Vector3(93.8, 10.0, 80.0), 0.5) and keep.call(Vector3(92.0, 4.0, 80.0), 0.5) and not keep.call(Vector3(94.5, 10.0, 80.0), 0.5), "it reaches 1 m past the piece's footprint across the ground, at any depth, and no further")
+	var unowned_piece: int = _add({"number": chest, "count": 1, "pos": Vector3(60.0, 10.0, 140.0), "left": 1.0e9, "struct": {"kind": "chest", "yaw": 0.0}})
+	var unowned_keep: Callable = items.player_pieces_keep()
+	check(unowned_keep.call(Vector3(60.0, 9.0, 140.0), 0.5), "a piece with no owner (an old save) counts as a player's: its ground stays")
+	check(not unowned_keep.call(Vector3(-20.0, 9.0, 40.0), 0.5), "an unowned road patch keeps no town ground")
 	items.town_reset_rows("town_2")
 	check(not items._items.has(town_piece) and not items._items.has(snare) and not items._items.has(town_pile), "the town's piece, snare and pile are gone")
 	check(items._items.values().filter(func(it): return str(it.get("by", "")) == "town_2" and not it.has("tree")).is_empty(), "no pile the town laid is left")
 	check(_road_patches(0.0).is_empty(), "the town's road patches are gone")
 	check(items._items.values().filter(func(it): return it.has("struct") and str(it["struct"]["kind"]) == "town_dropoff").is_empty(), "the town's mark is gone")
-	check(items._items.has(other_town) and items._items.has(player_piece) and items._items.has(player_pile) and items._items.has(tree), "town_3's piece, the player's piece and pile and the tree stay")
+	check(items._items.has(other_town) and items._items.has(player_piece) and items._items.has(player_pile) and items._items.has(tree) and items._items.has(unowned_piece), "town_3's piece, the unowned piece, the player's piece and pile and the tree stay")
 	check(_road_patches(40.0).size() == free_patches, "the road with no owner stays")
 	check(not items._chests.has(9901), "the town piece's store goes with it")
 
@@ -310,9 +314,9 @@ func _store_removal() -> void:
 	var store = BlockStore.new()
 	store.generator = TileWorld.new()
 	store.settle_enabled = false
-	store.cache_drop_off = true
 	store._store_dir = dir
 	store.ops.open(ProjectSettings.globalize_path(dir) + "/digs.dat")
+	check(store._open_settle() == "" and FileAccess.file_exists(dir + "/settled_g0.idx"), "setup: the settled copies open")
 	store._load_revisions(dir + "/revisions.json")
 	store.fill_sphere(Vector3(50.0, 10.0, 50.0), 1.0, 3, 0)    # a player's, tile 0,0
 	store.fill_sphere(Vector3(250.0, 10.0, 50.0), 1.0, 3, 1)   # town 1's, tile 2,0
@@ -323,7 +327,9 @@ func _store_removal() -> void:
 	var plan: PackedInt32Array = store.town_edit_plan(1, Callable())
 	check(store.remove_town_edits(plan, "town_1_1") == "" and store.ops.count == 1, "remove_town_edits takes the town's two edits")
 	check(store.revision_of(Vector2i(2, 0)) == town_rev + BlockStore.CATCH_UP_MAX + 1 and store.revision_of(Vector2i(0, 0)) == player_rev, "the town's tile jumps past CATCH_UP_MAX once; the player's tile does not move")
-	check(store._tile_edits_upto == 0 and store.cache_drops == 2, "the log is filed again and the generated cache dropped before and after the swap")
+	check(store._tile_edits_upto == 0, "the log is filed again")
+	check(store._generation == 0 and not FileAccess.file_exists(dir + "/generated_generation.txt"), "the generated-ground cache and its generation stay")
+	check(store._settle_round == 2 and FileAccess.get_file_as_string(dir + "/settled_round.txt").strip_edges() == "2" and FileAccess.file_exists(dir + "/settled_g0_r2.idx") and not FileAccess.file_exists(dir + "/settled_g0.idx"), "the settled copies are dropped before and after the swap and start under a new name (round 2)")
 	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(dir + "/revisions.json"))
 	check(typeof(saved) == TYPE_DICTIONARY and int(saved.get(BlockStore.OPS_KEY, -1)) == 1 and int(saved.get("2,0", 0)) == store.revision_of(Vector2i(2, 0)), "revisions.json holds the bump and \"_ops\" = the new count")
 	check(bool(store.edits_since(Vector2i(2, 0), town_rev)["whole"]), "a client's old copy of the town's tile is dropped whole")

@@ -4347,6 +4347,17 @@ func save_whole() -> void:
 const RESET_KEEP_CELL_M := 8.0
 
 
+# A piece whose ground a town reset keeps: every piece but a town's, a path patch and a drop-off mark. A piece with no owner counts as a
+# player's (old saves; pieces the server laid), so its ground stays; town road patches and marks from before TOWN_RESET_PLAN.md 4.2 have none.
+static func _reset_keeps_ground(it: Dictionary) -> bool:
+	var owner: String = str(it["struct"].get("owner", ""))
+
+	if owner == "":
+		return not str(it["struct"]["kind"]) in ["path_patch", "town_dropoff"]
+
+	return not town_key(owner)
+
+
 func player_pieces_keep() -> Callable:
 	var cells: Dictionary = {}   # Vector2i -> Array of [Vector2 middle, footprint half-diagonal]
 	var widest: Array = [0.0]
@@ -4357,9 +4368,7 @@ func player_pieces_keep() -> Callable:
 		if not it.has("struct"):
 			continue
 
-		var owner: String = str(it["struct"].get("owner", ""))
-
-		if owner == "" or town_key(owner):
+		if not _reset_keeps_ground(it):
 			continue
 
 		var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
@@ -4424,7 +4433,7 @@ func town_reset_rows(town_id: String, apply: bool = true, near: Vector3 = Vector
 			var owner: String = str(it["struct"].get("owner", ""))
 
 			if not owner in owners:
-				if owner != "" and not town_key(owner) and (near == Vector3.INF or Vector2(it["pos"].x - near.x, it["pos"].z - near.z).length() <= reach):
+				if _reset_keeps_ground(it) and (near == Vector3.INF or Vector2(it["pos"].x - near.x, it["pos"].z - near.z).length() <= reach):
 					counts["player_pieces"] += 1
 				continue
 
