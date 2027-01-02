@@ -15,6 +15,15 @@ Fetch current `origin/NPCs_Useful_Branch` and read this file there before starti
 
 **Every release and deploy**: follow `docs/DEPLOY_CHECKLIST.md` step by step, in order (Dave, 23 Dec 2026: a checklist and a rule "that forces the ai to follow it whenever we deploy"). Thread's reading: keep a run record; only Dave can skip a step, for one release.
 
+## The Sully Review
+
+When Dave says "review", he means the Sully Review (R-TEAM-SULLY-REVIEW). Every new feature gets a short plan and three deep reviews before any code:
+- **True**: check every claim against the real code, old worlds, buildings, roads, NPCs and other players' things.
+- **Fun**: new, casual and long-time players, friends, a quiet server, cheats, value, skill payoff and real life, all together.
+- **Lean**: a reviewer who did not write the plan tries to break it and cut it down.
+
+If review 3 finds a serious problem, fix it and check that part once more; then build. A small bug fix skips the plan and gets one good code review. Full text: `docs/SULLY_REVIEW.md`.
+
 Use `docs/DOC_MAP.md` for topic designs and the current mission's state for scope. Report actual SHAs and observed results; short updates to Dave, durable evidence in task state. Historical records, handoffs and redirects are not rulebooks. `AGENTS.md` is intentionally omitted.
 
 ## Handling Dave's corrections

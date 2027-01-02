@@ -1,0 +1,38 @@
+# The Sully Review (plan method v2)
+
+State: approved by Dave, 2 Jan 2027 (`RULINGS.md` R-TEAM-SULLY-REVIEW). It replaces plan method v1.1 and its list of review passes; git history and the project files keep the old text.
+Named by Dave, 2 Jan 2027. When Dave says "review", he means this.
+Use it for every new feature, before any code. A small bug fix skips it and gets one good code review.
+
+Order of authority: Dave's rulings, then the fun rules, then neat code.
+
+## The plan (keep it short)
+State line; player story (one casual evening = 1 real hour = 1 game day); how it works, with numbers; value table (reward, cost, evenings to get it); repeat table (Fun, Planned grind with its payoff at skill 24/49/74 and hand-off, or Bad chore); files and owners; build slices and tests; open questions, each with a pick; review table.
+
+## Review 1: True (is it correct?)
+Read the real code first. Check every claim; write no assumption as a fact. Answer each: old saves and old worlds; buildings, roads, water, plants; NPCs and towns; other players' things; server and client agree; lag on Low; rulings; does it already exist?
+
+## Review 2: Fun (is it worth playing?)
+Answer all of these together, because they affect each other:
+- New player: first win in 10 minutes? How do they find it?
+- Casual player: a visible step each evening? Is a week away punished?
+- Long-time player: mastery, a new goal or status in month three?
+- Friends: can others see it, join it or watch it? Solo still works.
+- Quiet server: does it work with 2 players online?
+- Cheats: money loops, free items, griefing. Use a natural limit first; a hard cap only if a casual player never reaches it.
+- Value: not free (a choice, risk or time), never more than 1 evening with no visible progress, not a chore.
+- Skill payoff: named at 24/49/74, with a hand-off.
+- Real life: would a real person do it, pay it or wait for it?
+
+## Review 3: Lean (can it break or be smaller?)
+A reviewer who did not write the plan tries to break it, and cuts what adds work but no fun. Never cut the fun, social or visible part.
+
+## Stop rule
+Record each review in the table: what was checked, what changed. If review 3 finds a serious problem, fix it and check that part once more. Then stop. The coordinator answers open questions for Dave, and the build starts.
+
+## Fun rules
+- Every loss has a way back. A reward is seen by others.
+- Fair play: skills that tip luck work against NPCs, not against other players.
+- A feature that needs another player has an NPC fallback.
+- Never drop a fun or social part because another thread owns the file.
+- When Dave overrules a pick, or a play test finds a fun problem, add one line here.
