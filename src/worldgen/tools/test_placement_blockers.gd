@@ -313,7 +313,7 @@ func _init() -> void:
 	var flora = FloraScript.new()
 	flora.setup(placer, dir)
 	flora.items_of(chunk)   # placed, as a chunk round a player is
-	items.plants_near = flora.plants_near
+	items.flora_plants_near = flora.plants_near
 	items.cut_tree = func(c: Vector2i, id: int): flora.cut(c, id)
 	items.uncut_plants = func(c: Vector2i, ids: Array):
 		for id in ids:

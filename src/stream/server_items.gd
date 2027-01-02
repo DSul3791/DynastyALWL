@@ -208,7 +208,7 @@ var trees_near_cached: Callable # (point, radius) -> Array of [position, species
 var hive_trees: Callable        # (point, radius) -> Array of [root Vector3, trunk radius m, height m, species name]: standing trees from flora chunks already made (wild hives, _lay_hives); unset: no wild hives
 var swarm_out: Callable         # (at: Vector3, peer, home: Vector3) -> animal id: an angry swarm after that player (server_bees.release); home Vector3.INF: its hive is gone
 var trunks_near: Callable       # (point, radius) -> Array of [root position, trunk radius m, height m]: standing trunks an arrow can stick in (terrain_server _arrow_trunks)
-var plants_near: Callable       # (point, radius) -> [[home chunk, id, position, height, planted]]: every plant there (server_flora.plants_near)
+var flora_plants_near: Callable      # (point, radius) -> [[home chunk, id, position, height, planted]]: every plant there (server_flora.plants_near)
 var level_bury_for: Array = []  # [peer, drop spot, site id] while a foundation's levelling digs and fills: for what that cuts (level_cut)
 var uncut_plants: Callable       # (chunk, ids): plants a blueprint cut stand again, and the clients near get the chunk (terrain_server _uncut_plants)
 var _break_take: Variant = null          # a Dictionary while a blueprint breaks a plant: what it yields is counted there, not given (_break_plant)
@@ -11841,8 +11841,8 @@ func _footprint_refusal(kit_id: String, at: Vector3, yaw_deg: int, on_ground: bo
 			var stump: Vector3 = it["pos"]
 			things.append([stump.x, stump.z, float(it["tree"].get("radius", 0.3)), stump.y - 0.5, stump.y + STUMP_H_M, "stump"])
 
-	if plants_near.is_valid():
-		for plant in plants_near.call(at, reach):
+	if flora_plants_near.is_valid():
+		for plant in flora_plants_near.call(at, reach):
 			var thing: Array = _plant_blocks(plant)
 
 			if not thing.is_empty():
@@ -11904,8 +11904,8 @@ func _clear_under(peer: int, kit_id: String, at: Vector3, yaw_deg: int, drop: Ve
 	var take: Dictionary = {}
 	var spots: Array = []
 
-	if plants_near.is_valid() and cut_tree.is_valid():
-		for plant in plants_near.call(at, PlacementRules.footprint_reach(_structures_cfg, kit_id)):
+	if flora_plants_near.is_valid() and cut_tree.is_valid():
+		for plant in flora_plants_near.call(at, PlacementRules.footprint_reach(_structures_cfg, kit_id)):
 			var p: Vector3 = plant[2]
 			var tall_tree: bool = str(_flora_by_id.get(int(plant[1]) >> 16, {}).get("kind", "")) == "tree" and float(plant[3]) >= FLOAT_FELL_MIN_M
 
