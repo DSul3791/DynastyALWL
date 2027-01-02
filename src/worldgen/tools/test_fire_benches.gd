@@ -22,6 +22,11 @@ const DIR := "user://test_fire_benches"
 var failures: int = 0
 
 
+class FakeTable:
+	func number_of(_id: String) -> int:
+		return 7
+
+
 class FakeItems:
 	var next: int = 100
 	var laid: Array = []   # [blueprint, at, yaw]
@@ -46,6 +51,24 @@ class FakeItems:
 
 		built.erase(id)
 		return [1, [["log", 1]]]
+
+	var table: FakeTable = FakeTable.new()
+	var fire_room: int = 2   # logs the camp fire still takes
+	var fed: int = 0
+	var piled: Array = []    # [at, number, count]
+
+	func crew_fire_near(_at: Vector3, _r: float) -> int:
+		return 99
+
+	func crew_fire_tend(id: int, wood: String, count: int, _town: String) -> int:
+		var put: int = mini(count, fire_room) if id == 99 and wood == "log" else 0
+		fire_room -= put
+		fed += put
+		return put
+
+	func crew_pile_logs(_pile: int, at: Vector3, number: int, count: int, _rot: float, _town: String) -> int:
+		piled.append([at, number, count])
+		return 1
 
 
 class FakeTown:
@@ -159,6 +182,8 @@ func _old_world() -> void:
 	TownCamp.old_benches_off(town, t)
 	check(fi.built.keys().size() == 3 and fi.built.has(2) and fi.built.has(5) and fi.built.has(6) and (t["camp"]["old"] as Array).size() == 1,
 		"the ring built: the town takes its old benches away, not a player's bench, not one a player is by, not a ring bench beside an old one (%s)" % str(fi.built.keys()))
+	check(fi.fed == 2 and fi.piled.size() == 1 and int(fi.piled[0][2]) == 1 and int(fi.piled[0][1]) == 7 and (fi.piled[0][0] as Vector3).distance_to(Vector3(1.2, 0.0, 0.0)) < 0.01,
+		"their logs go on the camp fire; the one it cannot take lies 1.2 m from it (fed %d, piled %s)" % [fi.fed, str(fi.piled)])
 	fi.busy = []
 	TownCamp.old_benches_off(town, t)
 	check(fi.built.size() == 2 and fi.built.has(5) and fi.built.has(6) and not t["camp"].has("old"), "the next morning the last old bench goes; the player's and the ring's stay")

@@ -200,14 +200,8 @@ static func old_benches_off(town, t: Dictionary) -> void:
 				if fire >= 0 and str(row[0]) == "log":
 					n -= maxi(int(town.items.crew_fire_tend(fire, "log", n, str(t["id"]))), 0)
 
-				if n > 0 and town.items.has_method("crew_pile_logs"):
-					var by: Vector3 = town._v3(mid + Vector2(1.2, 0.0))
-					var number: int = int(town.items.table.number_of(str(row[0])))
-
-					if str(row[0]) == "log":
-						town.items.crew_pile_logs(-1, by, number, n, 0.0, str(t["id"]))
-					else:
-						town.items.crew_pile_goods(-1, by, number, n, str(t["id"]))
+				if n > 0 and town.items.has_method("crew_pile_logs"):   # a log bench gives back only logs
+					town.items.crew_pile_logs(-1, town._v3(mid + Vector2(1.2, 0.0)), int(town.items.table.number_of(str(row[0]))), n, 0.0, str(t["id"]))
 
 		if wait:
 			left.append(spot)
