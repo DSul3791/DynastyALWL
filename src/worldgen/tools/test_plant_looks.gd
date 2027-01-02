@@ -1,7 +1,7 @@
 extends SceneTree
 
 # World looks WORST_TEN items 8 and 9 (coordinator 1 Jan 2027): smooth oak and maple limbs, drooping pine pads. (Items 6 blossom and 1 reed plumes
-# were split out on 2 Jan 2027 with the fruit pass: world-looks/plants/FRUIT_LOOKS_PLAN_IMPLEMENTATION.md.)
+# were split out on 2 Jan 2027 with the fruit pass: /mnt/project-files/world-looks/plants/FRUIT_LOOKS_PLAN_IMPLEMENTATION.md (project files).)
 # Prints the triangle count of each near model (run it on the base too, for the before numbers).
 #   godot --headless --path . --script res://src/worldgen/tools/test_plant_looks.gd
 

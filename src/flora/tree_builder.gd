@@ -4225,8 +4225,8 @@ const CONE_PROFILE := [[0.0, 0.55], [0.75, 0.45], [1.0, 0.0], [0.6, -0.6], [0.0,
 
 
 # A lathe body round a vertical axis at `at` (leaning a little at random): `profile` [[radius share, height share], ...] top to bottom, a share of 0 is a
-# pole. Shaded darker underneath. `pattern`: "" plain, "bumps" (drupelets: every other vertex out and lighter), "dots" (seeds: every other vertex pale).
-static func _fruit_lathe(acc: Acc, rng: RandomNumberGenerator, at: Vector3, r: float, profile: Array, segs: int, c: Color, tall: float = 1.0, pattern: String = "") -> void:
+# pole. Shaded darker underneath.
+static func _fruit_lathe(acc: Acc, rng: RandomNumberGenerator, at: Vector3, r: float, profile: Array, segs: int, c: Color, tall: float = 1.0) -> void:
 	var turn: float = rng.randf() * TAU
 	var lean: Basis = Basis(Vector3(cos(turn), 0.0, sin(turn)), rng.randf_range(0.0, 0.25))
 	var rings: Array = []
@@ -4244,18 +4244,9 @@ static func _fruit_lathe(acc: Acc, rng: RandomNumberGenerator, at: Vector3, r: f
 			for k in range(segs):
 				var a: float = turn + TAU * (float(k) + (0.5 if i % 2 == 1 else 0.0)) / float(segs)
 				var d: Vector3 = Vector3(cos(a), 0.0, sin(a))
-				var out: float = 1.0
-				var tone: float = shade
-
-				if pattern == "bumps":
-					out = 1.06 if k % 2 == 0 else 0.96
-					tone *= 1.12 if k % 2 == 0 else 0.78
-				var col: Color = Color(c.r * tone, c.g * tone, c.b * tone, c.a)
-
-				if pattern == "dots" and k % 2 == 1 and i > 0 and i < profile.size() - 2:
-					col = Color(lerpf(col.r, 0.95, 0.45), lerpf(col.g, 0.85, 0.45), lerpf(col.b, 0.35, 0.45), c.a)
+				var col: Color = Color(c.r * shade, c.g * shade, c.b * shade, c.a)
 				var normal: Vector3 = lean * (d * rx + Vector3.UP * ry * 0.7).normalized()
-				ring.append(acc.vert(at + lean * (d * rx * r * out + Vector3(0.0, ry * r, 0.0)), normal, Vector2(0.5 + d.x * rx * 0.5, 0.5 + d.z * rx * 0.5), col))
+				ring.append(acc.vert(at + lean * (d * rx * r + Vector3(0.0, ry * r, 0.0)), normal, Vector2(0.5 + d.x * rx * 0.5, 0.5 + d.z * rx * 0.5), col))
 
 		rings.append(ring)
 
