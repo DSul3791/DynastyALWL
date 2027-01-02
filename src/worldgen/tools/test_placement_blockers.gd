@@ -82,7 +82,7 @@ func server(dir: String):
 	made.send_vitals = func(_p, _h, _he, _w, _t, _l, _f): pass
 	made.send_notice = func(_p, t): said.append(str(t))
 	made.ground_height = func(_x, _z): return 10.0
-	made.plants_near = func(at: Vector3, reach: float): return plants.filter(func(row): return Vector2(row[2].x - at.x, row[2].z - at.z).length() <= reach)
+	made.flora_plants_near = func(at: Vector3, reach: float): return plants.filter(func(row): return Vector2(row[2].x - at.x, row[2].z - at.z).length() <= reach)
 	made.cut_tree = cut
 	made.uncut_plants = uncut
 	made.game_seconds = func(): return days * 86400.0
