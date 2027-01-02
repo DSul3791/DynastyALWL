@@ -119,10 +119,7 @@ static func boxes_gap(boxes: Array, at: Vector2) -> float:
 
 
 # The whole plan on a 1 m grid: {"ok", "why", "spots": [[x, z, height, radius], ...]}. The callers edit the spots with their own soil rules.
-# kept_m (optional, else keep_m): what refuses a box cell as "kept" (a caller may leave out a trunk at the box edge that its tree rows fell;
-# keep_m still keeps the cell's spheres off it).
-static func targets(box: Dictionary, level_y: float, ground: Callable, keep_m: Callable, cfg: Dictionary = {}, kept_m: Callable = Callable()) -> Dictionary:
-	var refuse: Callable = kept_m if kept_m.is_valid() else keep_m
+static func targets(box: Dictionary, level_y: float, ground: Callable, keep_m: Callable, cfg: Dictionary = {}) -> Dictionary:
 	var max_w: float = _c(cfg, "max_w")
 	var slope: float = _c(cfg, "max_slope")
 	var hl: int = ceili(float(box["half_l"]) + max_w)
@@ -139,7 +136,7 @@ static func targets(box: Dictionary, level_y: float, ground: Callable, keep_m: C
 			var g: float = float(ground.call(at.x, at.y))
 			var out: float = gap(box, at)
 
-			if out <= 0.0 and refuse.is_valid() and float(refuse.call(at)) <= 0.0:
+			if out <= 0.0 and keep_m.is_valid() and float(keep_m.call(at)) <= 0.0:
 				why = "kept"   # a road, water or another building under the footprint
 
 			var wr: Array = reach(box, level_y, at, ground, cfg) if out > 0.0 and out < max_w else [0.0, true]

@@ -40,7 +40,7 @@ static func level_patches(town, t: Dictionary, w: String, rect: Dictionary) -> A
 		return [patches, level_y, true, ""]
 
 	var job: Dictionary = {"id": "%s_%s_lot" % [t["id"], w], "rect": rect, "y": level_y}
-	var plan: Dictionary = LevelPlan.targets(rect, level_y, _ground_fn(town), keep_fn(town, t, job, centre, hl + hw + 20.0), _lc(town), keep_fn(town, t, job, centre, hl + hw + 20.0, false))
+	var plan: Dictionary = LevelPlan.targets(rect, level_y, _ground_fn(town), keep_fn(town, t, job, centre, hl + hw + 20.0, true), _lc(town))
 	var squares: Dictionary = {}   # Vector2i -> true: the 4 m squares (in the box's frame) that hold a cell to change
 
 	for sp in plan["spots"]:
@@ -70,9 +70,11 @@ static func _ground_xz(x: float, z: float, town) -> float:
 
 # keep_m for a lot's buffer (LevelPlan): how far a point is from the nearest road or path surface, another building's lot box, a placed
 # piece (any building: coordinator 1 Jan 2027), a standing tree's trunk or the work yard; 0 on water. Read once for the area round `at`
-# (radius r). A piece counts in the lot's own box too (#3277 review: a player's wall under a new lot refuses it as "kept"). edge_trunks
-# false (the "kept" refusal only): a trunk just past the box edge does not refuse the spot; the crew's spheres still keep off its foot.
-static func keep_fn(town, t: Dictionary, job: Dictionary, at: Vector2, r: float, edge_trunks: bool = true) -> Callable:
+# (radius r). plan (level_patches, whether Pax may take the spot): every piece counts, in the lot's own box too (#3277 review: a player's
+# wall under a new lot refuses it as "kept"), and trunks do not (a tree at the box edge or in the buffer does not refuse a spot; the crew
+# keeps off its foot). Not plan (the crew's spots, spot_plan and ring_want): trunks count, and a piece centred in the lot's own box does
+# not (the building itself, or repair 6 would flatten its own buffer).
+static func keep_fn(town, t: Dictionary, job: Dictionary, at: Vector2, r: float, plan: bool = false) -> Callable:
 	var rows: Array = road_rows(town, t).filter(func(row): return Geometry2D.get_closest_point_to_segment(at, row[0], row[1]).distance_to(at) < float(row[2]) + r)
 	var lots: Array = (t.get("jobs", []) as Array).filter(_other_lot.bind(str(job.get("of", job.get("id", ""))).get_slice("_lot", 0) + "_lot")).map(func(j): return j["rect"])
 
@@ -86,30 +88,30 @@ static func keep_fn(town, t: Dictionary, job: Dictionary, at: Vector2, r: float,
 		for b in items.crew_piece_boxes(Vector3(at.x, 0.0, at.y), r):
 			var br: Dictionary = LevelPlan.box_rect(b)
 
-			if not boxes.has(br) and LevelPlan.gap(br, at) < r:   # near ones only, a stacked piece once (#3277 review: cost)
-				boxes.append(br)
+			if plan or not job.has("rect") or LevelPlan.gap(job["rect"], Vector2(float(br["x"]), float(br["z"]))) > 0.0:
+				if not boxes.has(br) and LevelPlan.gap(br, at) < r:   # near ones only, a stacked piece once (#3277 review: cost)
+					boxes.append(br)
 
 	var trunks: Array = []
 
-	if items != null and items.has_method("_standing_trees"):
+	if items != null and not plan and items.has_method("_standing_trees"):
 		for tree in items._standing_trees(Vector3(at.x, 0.0, at.y), r):
 			var foot: Vector2 = Vector2((tree[0] as Vector3).x, (tree[0] as Vector3).z)
 
 			if not job.has("rect") or LevelPlan.gap(job["rect"], foot) > 0.0:
 				trunks.append(foot)   # a tree in the lot's own box is felled first (its tree rows): not kept (r49)
 
-	return _keep_at.bind(town, t, rows, lots + boxes, trunks, job.get("rect", {}) if not edge_trunks else {})
+	return _keep_at.bind(town, t, rows, lots + boxes, trunks)
 
 
-static func _keep_at(p: Vector2, town, t: Dictionary, rows: Array, rects: Array, trunks: Array, own: Dictionary) -> float:
+static func _keep_at(p: Vector2, town, t: Dictionary, rows: Array, rects: Array, trunks: Array) -> float:
 	var k: float = road_gap(town, t, p, rows)
 
 	for rect in rects:   # other lots, the yard, placed pieces
 		k = minf(k, LevelPlan.gap(rect, p))
 
-	if own.is_empty() or LevelPlan.gap(own, p) > 0.0:   # own set: the "kept" refusal, where a trunk at the box edge is felled, not kept
-		for foot in trunks:
-			k = minf(k, (foot as Vector2).distance_to(p) - 0.5)
+	for foot in trunks:   # none when planning
+		k = minf(k, (foot as Vector2).distance_to(p) - 0.5)
 
 	var wet: Variant = town.get("water_depth")
 

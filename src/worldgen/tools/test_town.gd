@@ -7584,6 +7584,10 @@ func _test_lot_pad() -> void:
 	pc.top = func(_x, _z): return 0.9   # changed since (a later lot's buffer, a pit, a player's dig)
 	var changed: int = (TL.spot_plan(town, rp, mends[0], far_p, grid_spots)[0] as Array).size() if not mends.is_empty() else -1
 	check(still == 25 and changed == 0, "repair 6 mends only ground still at the old pad's height (%d on the pad, %d changed since)" % [still, changed])
+	pc.top = func(_x, _z): return 0.0
+	pc.boxes = [[Vector2(4.0, 0.0), Vector2(1.5, 1.0), 0.0]]   # the building's own wall, 0.5 m in from the box edge
+	var own_n: int = (TL.spot_plan(town, rp, mends[0], [8.0, 0.0, 0.0, 3], grid_spots)[0] as Array).size() if not mends.is_empty() else 0
+	check(own_n == 20, "repair 6: the building's own pieces do not flatten its buffer (%d spots of 20)" % own_n)
 	pc.top = Callable()
 	pc.boxes = [[Vector2(0.0, 0.0), Vector2(1.0, 1.0), 0.0]]   # a player's piece under the new lot's box
 	var under: Array = TL.level_patches(town, {"id": "lp", "jobs": [], "log": []}, "inn", rect)
