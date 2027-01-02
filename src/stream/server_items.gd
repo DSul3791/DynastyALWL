@@ -12039,8 +12039,10 @@ func _drop_cleared(id: int, peer: int) -> void:
 	var at: Vector3 = _items[id]["pos"]
 	var yaw: float = float(struct.get("yaw", 0.0))
 	var take: Dictionary = site["cleared"].get("yield", {})
-	var ground: float = _ground_top(at.x, at.z)   # the loose things lie on the ground, not at a lifted foundation's height
-	_sweep_loose(PlacementRules.clear_box_of(_structures.get(str(struct["kind"]), {}), at if is_nan(ground) else Vector3(at.x, ground, at.z), yaw, true), take)
+	# The loose things lie on the ground, not at a lifted foundation's height. The ground top is the highest solid span, so only a top below the
+	# piece is used: in a cave it is the hill overhead, and the cave floor (the piece's own height) is kept. NaN also keeps the piece's height.
+	var ground: float = _ground_top(at.x, at.z)
+	_sweep_loose(PlacementRules.clear_box_of(_structures.get(str(struct["kind"]), {}), Vector3(at.x, ground if ground < at.y else at.y, at.z), yaw, true), take)
 
 	if peer != CREW_PEER and _peer_pos.has(peer):
 		at = _clear_spot(peer, _kit_of_blueprint(_blueprints.get(int(site["bp"]), {"structure": ""})), at, int(yaw))
