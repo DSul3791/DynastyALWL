@@ -4347,9 +4347,12 @@ func save_whole() -> void:
 const RESET_KEEP_CELL_M := 8.0
 
 
-# A piece whose ground a town reset keeps: every piece but a town's, a path patch and a drop-off mark. A piece with no owner counts as a
-# player's (old saves; pieces the server laid), so its ground stays; town road patches and marks from before TOWN_RESET_PLAN.md 4.2 have none.
+# A piece whose ground a town reset keeps: every piece but a town's, a path patch, a drop-off mark and what the server laid. A piece with no
+# owner counts as a player's (old saves), so its ground stays; town road patches and marks from before TOWN_RESET_PLAN.md 4.2 have none.
 static func _reset_keeps_ground(it: Dictionary) -> bool:
+	if it.has("world") or bool(it["struct"].get("transient", false)) or str(it["struct"]["kind"]) == "remains":
+		return false   # what the server laid (ruins, camps, carcasses) is nobody's house
+
 	var owner: String = str(it["struct"].get("owner", ""))
 
 	if owner == "":

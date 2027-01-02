@@ -109,7 +109,7 @@ func setup(terrain_generator, store_dir: String) -> String:
 	if not ops.dropped.is_empty():
 		_drop_settled()   # copies made with the cut edits in them: a later log that grows past their number again must not take them
 
-	_settle_round = int(FileAccess.get_file_as_string(store_dir + "/settled_round.txt").strip_edges()) if FileAccess.file_exists(store_dir + "/settled_round.txt") else 0
+	_load_settle_round()
 	_purge_old_settled()
 	var settle_error: String = _open_settle()
 
@@ -260,6 +260,10 @@ func _drop_settled() -> void:
 	for file in DirAccess.get_files_at(folder):
 		if file.begins_with("settled_g"):
 			DirAccess.remove_absolute(folder + "/" + file)
+
+
+func _load_settle_round() -> void:
+	_settle_round = int(FileAccess.get_file_as_string(_store_dir + "/settled_round.txt").strip_edges()) if FileAccess.file_exists(_store_dir + "/settled_round.txt") else 0
 
 
 func _settled_name() -> String:
@@ -571,12 +575,17 @@ func load_block(buffer: VoxelBuffer, block: Vector3i, lod: int, trace = null) ->
 	if lod == 0:
 		# A busy block has a settled copy with its first `upto` edits in it: replay only the rest (the same ground as replaying
 		# them all, ground_settle.gd).
-		var upto: int = _settle_now().try_load(buffer, block) if settle_enabled else -1
+		var copies = _settle_now()
+		var upto: int = copies.try_load(buffer, block) if settle_enabled else -1
 
 		if upto >= 0:
 			ops.apply_range(buffer, block, upto, 1 << 30)
-			_path(trace, "the settled copy plus edits")
-			return
+
+			if is_same(_settle_now(), copies):
+				_path(trace, "the settled copy plus edits")
+				return
+
+			# A town reset dropped the copies while this worker read one: its `upto` may count the old numbering. Made the long way.
 
 	_load_base(buffer, block, lod, trace)
 
