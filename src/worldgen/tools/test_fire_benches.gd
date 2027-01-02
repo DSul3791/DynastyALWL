@@ -6,7 +6,9 @@ extends SceneTree
 #   2. NPC seats: staff k and k + 20 share bench k; k sits on the left (facing the fire), k + 20 on the right; the two seats 0.6 m apart.
 #   3. Old worlds: ring_fix lays the ring once in camp days; the old benches stay the seats until the ring's order is done; none in hall days.
 #   4. SeatPick: the left spot first, then the right; a full bench gives none; the Log - Bench has two spots.
-#   5. Server: two players on one seat spot: the second stands up again; another spot is fine.
+#   5. Server: two players on one seat spot: the second stands up again; another spot is fine; a plain sit or a far spot holds no claim.
+#   6. An NPC whose plan says sit lands on its seat spot (within 1.6 m), at his own ground height.
+#   Not here: the client's _hold_seat (terrain_client.gd) taking the server's refusal after the ask window needs a running client: PC check.
 #   godot --headless --path . --script res://src/worldgen/tools/test_fire_benches.gd
 
 const TownCamp := preload("res://src/stream/town_camp.gd")
@@ -14,6 +16,7 @@ const SeatPick := preload("res://src/shared/seat_pick.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
+const NpcsScript := preload("res://src/stream/server_npcs.gd")
 const DIR := "user://test_fire_benches"
 
 var failures: int = 0
@@ -63,6 +66,7 @@ func _init() -> void:
 	_old_world()
 	_seat_pick()
 	_server()
+	_snap()
 	print("test_fire_benches: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
 
@@ -186,3 +190,27 @@ func _server() -> void:
 	items.action(2, Net.ACT_STANCE, 0, 0, 0, Vector3.ZERO)
 	items.action(2, Net.ACT_STANCE, 2, 0, 0, spot)
 	check(items.stance_of(2) == 2, "the first player stood up: his spot is free again")
+	items.action(2, Net.ACT_STANCE, 0, 0, 0, Vector3.ZERO)
+	items.action(1, Net.ACT_STANCE, 2, 0, 0, spot)
+	items.action(1, Net.ACT_STANCE, 2, 0, 0, Vector3.ZERO)   # a plain sit after a seat: no claim left
+	items.action(2, Net.ACT_STANCE, 2, 0, 0, spot)
+	check(items.stance_of(1) == 2 and items.stance_of(2) == 2, "a plain sit holds no seat spot (no stale claim)")
+	items.action(1, Net.ACT_STANCE, 0, 0, 0, Vector3.ZERO)
+	items.action(2, Net.ACT_STANCE, 0, 0, 0, Vector3.ZERO)
+	var far: Vector3 = spot + Vector3(0.0, 0.0, 10.0)
+	items.action(1, Net.ACT_STANCE, 2, 0, 0, far)   # 10 m from where he stands: not a seat he is at
+	items.action(2, Net.ACT_STANCE, 2, 0, 0, far)
+	check(items.stance_of(2) == 2, "a seat spot more than 3 m from its sitter claims nothing")
+
+
+func _snap() -> void:
+	var npcs = NpcsScript.new()
+	npcs.setup("")
+	npcs.ground_height = func(_x, _z): return 0.0
+	var seat: Vector3 = Vector3(4.6, 0.0, 0.3)
+	var npc: Dictionary = {"pos": Vector3(4.6, 0.2, 0.8), "heading": 0.0, "speed": 0.0, "state": 0}
+	npcs._step_chore(npc, {"sit": true, "seat": seat, "face": Vector3.ZERO}, 0.5)
+	check(is_equal_approx(npc["pos"].x, seat.x) and is_equal_approx(npc["pos"].z, seat.z) and is_equal_approx(npc["pos"].y, 0.2), "a sitting NPC 0.5 m off lands on his seat spot, at his own height (%s)" % str(npc["pos"]))
+	var far_npc: Dictionary = {"pos": Vector3(4.6, 0.0, 2.3), "heading": 0.0, "speed": 0.0, "state": 0}
+	npcs._step_chore(far_npc, {"sit": true, "seat": seat, "face": Vector3.ZERO}, 0.5)
+	check(absf(far_npc["pos"].z - 2.3) < 0.5, "2 m off: no jump onto the seat (%s)" % str(far_npc["pos"]))

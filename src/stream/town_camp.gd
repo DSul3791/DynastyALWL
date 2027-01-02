@@ -69,7 +69,7 @@ static func _plan_camp(town, t: Dictionary) -> void:
 		return
 
 	var mid: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
-	var want: Array = [["campfire", mid, 0]] + _ring_want(cc, mid)
+	var want: Array = [["campfire", mid, 0, [Vector2.ZERO]]] + _ring_want(cc, mid)
 	var laid: Array = _lay(town, t, want)
 	var rows: Array = laid[0]
 
@@ -81,19 +81,21 @@ static func _plan_camp(town, t: Dictionary) -> void:
 	t["jobs"].append(_camp_job(t, "%s_camp" % t["id"], "the town camp", first, rows))
 
 
-# The ring of benches round the fire: [blueprint, spot, yaw], each bench side-on to the fire.
+# The ring of benches round the fire: [blueprint, spot, yaw, nudges], each bench side-on to the fire. A tree in the way (Lane A #2738): a
+# step out or in along its own spoke, never sideways into the next bench (placement lets two benches overlap: gap_exempt).
 static func _ring_want(cc: Dictionary, mid: Vector2) -> Array:
 	var want: Array = []
 	var n_b: int = int(cc.get("benches", 20))
 
 	for k in n_b:
 		var a: float = TAU * float(k) / float(maxi(n_b, 1)) + 0.4
-		want.append(["log_bench", ring_spot(mid, k, n_b, float(cc.get("bench_m", 4.6))), int(round(rad_to_deg(-a - PI * 0.5)))])
+		var out: Vector2 = Vector2.from_angle(a)
+		want.append(["log_bench", ring_spot(mid, k, n_b, float(cc.get("bench_m", 4.6))), int(round(rad_to_deg(-a - PI * 0.5))), [Vector2.ZERO, out * 0.6, -out * 0.6]])
 
 	return want
 
 
-# Lays the sites of `want`, each at its spot or a step aside (a tree in the way, Lane A #2738). -> [[site id, x, z, y] rows, bench spots].
+# Lays the sites of `want`, each at its spot or at one of its nudges. -> [[site id, x, z, y] rows, bench spots].
 static func _lay(town, t: Dictionary, want: Array) -> Array:
 	var rows: Array = []
 	var benches: Array = []
@@ -102,7 +104,7 @@ static func _lay(town, t: Dictionary, want: Array) -> Array:
 		var got: Dictionary = {}
 		var at: Vector2 = w[1]
 
-		for nudge in [Vector2.ZERO, Vector2(0.6, 0.0), Vector2(-0.6, 0.0), Vector2(0.0, 0.6), Vector2(0.0, -0.6)]:   # a short step: the ring's benches are 1.7 m apart
+		for nudge in w[3]:
 			at = (w[1] as Vector2) + nudge
 			got = town.items.crew_place_site(str(w[0]), town._v3(at), int(w[2]), str(t["id"]))
 
