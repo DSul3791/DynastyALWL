@@ -6,6 +6,7 @@ extends SceneTree
 #   allowed: ServerItems._edit_blocker skips edits 0.9 m or more below a piece), and lay no path patch at its middle
 #   (ServerItems blocks a patch within 1 m of a piece only; patches at its edges are existing behaviour). A control road 30 m off digs there.
 # - A town building piece placed on the lean-to (crew_place_site, the player's placing rule) is refused.
+#   (ServerItems._crew_over_player: a town foundation is held off any player's piece under its plan box, at any height.)
 # - A lot over it is seen as built (crew_built_near, read by ServerTown._wet_or_built when Pax picks a lot).
 #   godot --headless --path . --script res://src/worldgen/tools/test_town_player_pieces.gd
 
@@ -101,6 +102,12 @@ func _init() -> void:
 	var free: Dictionary = items.crew_place_site("log_foundation", Vector3(0.0, 0.0, -30.0), 0, "town_1")
 	check(free.has("id"), "control: the same foundation on the same bump, 30 m off, is placed, so the refusal is the lean-to's: %s" % str(free))
 	check(items._items.has(lean), "the lean-to still stands after the town tried to build on it")
+	# The guard's own bounds (_crew_over_player): a foundation only (it levels the ground), a player's piece only (not a town's).
+	check(items._crew_over_player("log_foundation", Vector3.ZERO, 0, "town_1"), "guard: a town foundation over the player's lean-to is held off")
+	check(not items._crew_over_player("wall_section", Vector3.ZERO, 0, "town_1"), "guard: a wall is not (keeps_off's heights decide)")
+	items._items[lean]["struct"]["owner"] = "town_2"
+	check(not items._crew_over_player("log_foundation", Vector3.ZERO, 0, "town_1"), "guard: another town's lean-to is not a player's")
+	items._items[lean]["struct"]["owner"] = "player0001"
 
 	print("test_town_player_pieces: %d failure(s)" % failures)
 	quit(1 if failures > 0 else 0)
