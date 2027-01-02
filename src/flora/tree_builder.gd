@@ -586,8 +586,32 @@ static func _trunk(acc: Acc, _rng: RandomNumberGenerator, height: float, base_r:
 # exactly as before. Roots reach about `reach` x trunk_r out at the ground and blend into the trunk by 6 x trunk_r up, never above ROOT_BASE_TOP_M:
 # TreeTrunks.measure reads the bark width at 1.0 m for the trunk colliders (data/look/tree_trunks.json), so the lathe must stay below that
 # height, and its top then sits inside the trunk's own foot flare (no open sleeve on a tapering trunk).
-static func _root_flare(acc: Acc, main_rng: RandomNumberGenerator, at: Vector3, trunk_r: float, color: Color, count: int, reach: float = 2.2) -> void:
+# Low quality (low_wood) keeps the look from before the root base, the same pipes from the same seed (`base_reach`: the reach those calls had),
+# so Low costs nothing new (coordinator 2 Jan 2027: Lane A Low p99 +1.7 ms on 6 runs; Medium and up keep the root base).
+static var low_wood: bool = false   # set by terrain_client from the quality before the flora models are built and at every quality change (models built later follow it)
+
+
+static func _root_flare(acc: Acc, main_rng: RandomNumberGenerator, at: Vector3, trunk_r: float, color: Color, count: int, reach: float = 2.2, base_reach: float = -1.0) -> void:
+	if low_wood:
+		_root_pipes(acc, main_rng, at, trunk_r, color, count, reach if base_reach < 0.0 else base_reach)
+		return
+
 	wood_lathe(acc, at, trunk_r, -0.3, minf(trunk_r * 6.0, ROOT_BASE_TOP_M), ROOT_BASE_RINGS, ROOT_BASE_SEGS, count, trunk_r * 0.8, maxf(reach / 1.5 - 1.0, 0.3), main_rng.seed ^ 0x5eed, color)   # 1.5 x (1 + gain) = reach at the ground; flare height 0.8 x trunk_r keeps the buttresses inside the trunk flare at the top (oak 0.95 m: lathe ~1.36, trunk ~1.45 x trunk_r)
+
+
+# The root flare before the root base (base d44122ae, unchanged): `count` four-sided pipes that run out and dive under the soil. Its own random stream,
+# seeded from the tree's, so the rest of the tree is drawn exactly as before (no shift in the main stream).
+static func _root_pipes(acc: Acc, main_rng: RandomNumberGenerator, at: Vector3, trunk_r: float, color: Color, count: int, reach: float) -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = main_rng.seed ^ 0x5eed
+	var phase: float = rng.randf() * TAU
+
+	for k in range(count):
+		var a: float = phase + TAU * float(k) / float(count) + rng.randf_range(-0.25, 0.25)
+		var out: Vector3 = Vector3(cos(a), 0.0, sin(a))
+		var start: Vector3 = at + out * trunk_r * 0.55 + Vector3(0.0, trunk_r * rng.randf_range(0.6, 1.1), 0.0)
+		var end: Vector3 = at + out * trunk_r * rng.randf_range(reach * 0.75, reach) - Vector3(0.0, trunk_r * 0.25, 0.0)
+		_branch(acc, start, end, trunk_r * 0.38, trunk_r * 0.12, color, 4)
 
 
 const ROOT_BASE_TOP_M := 0.95   # a root base never reaches 1.0 m, where TreeTrunks.measure reads the trunk width for collision
@@ -1510,7 +1534,7 @@ static func _oak(bark: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenerator,
 	_trunk(bark, rng, fork_y + h * 0.05, trunk_r, trunk_r * 0.78, lean, BARK_TINT_OAK, 6 if far else 12, 1 if far else 5, 0.0 if far else 1.3)
 
 	if not far:
-		_root_flare(bark, rng, Vector3.ZERO, trunk_r, BARK_TINT_OAK, 6, 3.2)   # the oak trunk is 2.3 x trunk_r wide at the ground: the buttresses reach past it
+		_root_flare(bark, rng, Vector3.ZERO, trunk_r, BARK_TINT_OAK, 6, 3.2, 2.2)   # the oak trunk is 2.3 x trunk_r wide at the ground: the buttresses reach past it
 
 	if not far:
 		# Rugged trunk: bulges and furrows, and a twist in the grain.
@@ -2123,7 +2147,7 @@ static func _beech(smooth: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenera
 	_trunk(smooth, rng, fork_y + h * 0.05, trunk_r, trunk_r * 0.8, lean, BARK_TINT_BEECH, 6 if far else 12, 1 if far else 5, 0.0 if far else 1.2)
 
 	if not far:
-		_root_flare(smooth, rng, Vector3.ZERO, trunk_r, BARK_TINT_BEECH, 5, 3.0)   # the beech trunk is 2.2 x trunk_r wide at the ground
+		_root_flare(smooth, rng, Vector3.ZERO, trunk_r, BARK_TINT_BEECH, 5, 3.0, 1.9)   # the beech trunk is 2.2 x trunk_r wide at the ground
 
 	if not far:
 		# Fluted: smooth rounded ribs running up the trunk, deepest at the foot.

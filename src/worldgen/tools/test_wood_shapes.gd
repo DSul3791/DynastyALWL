@@ -82,18 +82,26 @@ func _init() -> void:
 			print("COUNT %s: no row" % name)
 			continue
 
-		var total: int = 0
+		var counts: Array = []
 
-		for v in range(4):
-			var mesh: ArrayMesh = TreeBuilder.build(row, float(row["height_m"][1]), v, false, mats, "summer", false, false, 1.0)
+		for low in [false, true]:   # Low (TreeBuilder.low_wood) draws the root pipes from before the wood shapes
+			TreeBuilder.low_wood = low
+			var total: int = 0
 
-			for s in range(mesh.get_surface_count()):
-				if mesh.surface_get_material(s) == bark:
-					@warning_ignore("integer_division")
-					total += (mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+			for v in range(4):
+				var mesh: ArrayMesh = TreeBuilder.build(row, float(row["height_m"][1]), v, false, mats, "summer", false, false, 1.0)
 
-		print("COUNT %s near bark triangles, sum of 4 variants: %d" % [name, total])
-		_check(total > 0, "%s builds" % name)
+				for s in range(mesh.get_surface_count()):
+					if mesh.surface_get_material(s) == bark:
+						@warning_ignore("integer_division")
+						total += (mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+
+			counts.append(total)
+
+		TreeBuilder.low_wood = false
+		print("COUNT %s near bark triangles, sum of 4 variants: %d (Low: %d, the base count)" % [name, counts[0], counts[1]])
+		_check(counts[0] > 0, "%s builds" % name)
+		_check(counts[1] < counts[0], "%s at Low draws the old root pipes (fewer triangles: %d < %d)" % [name, counts[1], counts[0]])
 
 	print("test_wood_shapes: %d failures" % _failures)
 	quit(1 if _failures > 0 else 0)
