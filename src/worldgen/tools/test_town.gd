@@ -37,6 +37,7 @@ class FakeItems:
 	var stations: int = 0
 	var rows: int = 0
 	var levels: int = 0
+	var level_at: Array = []   # Vector2 (x, z) of each crew_level call: the yard's calls are told from a lot's by place (a lot patch by a road may need no call)
 
 	var station_done: bool = true   # false: a station that keeps needing work (the crew stops after station_tries)
 
@@ -79,6 +80,7 @@ class FakeItems:
 
 	func crew_level(_at: Vector3, _spots: Array, _target: float, _max_ops: int, soil: Dictionary = {}, _targets: Array = [], _radii: Array = []) -> int:
 		levels += 1
+		level_at.append(Vector2(_at.x, _at.z))
 
 		if soil.has("have"):
 			soil["have"] = int(soil["have"]) + level_soil
@@ -5347,15 +5349,22 @@ func _init() -> void:
 	check(fake.last_edits == int(again[0].cfg.get("road_edits_a_step", 1)), "a road step makes road_edits_a_step ground edits, a player's whole station (%d)" % fake.last_edits)
 	check(bool(t2["jobs"][4].get("done", false)) and bool(t2["jobs"][5].get("done", false)), "road and yard done")
 	var lot_levels: int = 0   # the town hall's lot is levelled once the yard is (town buildings from blueprints)
-	var lot_jobs: int = 0
 
 	for j in t2["jobs"]:
 		if str(j.get("kind", "")) == "lot":
 			lot_levels += int(j["i"])
-			lot_jobs += 1
 
-	var yard_levels: int = fake.levels - lot_levels
-	check(yard_levels >= (t2["jobs"][5]["patches"] as Array).size() and yard_levels <= (t2["jobs"][5]["patches"] as Array).size() + lot_jobs, "every yard patch levelled once (%d, and %d lot patches)" % [fake.levels, lot_levels])
+	# Counted by place, not as all calls less the lot's patches: L1 (TownLots.spot_plan) passes over a lot patch whose every spot reaches a road,
+	# with no crew_level call, so "calls - lot patches" came out short (Lane B d463fb09: 155 calls, 147 lot patches).
+	var yard_patches: Array = t2["jobs"][5]["patches"]
+	var yard_keys: Dictionary = {}
+
+	for yp in yard_patches:
+		yard_keys[Vector2(float(yp[0]), float(yp[1]))] = true
+
+	var yard_levels: int = fake.level_at.filter(func(at): return yard_keys.has(at)).size()
+	var yard_missed: int = yard_keys.keys().filter(func(k): return not fake.level_at.has(k)).size()
+	check(yard_missed == 0 and yard_levels == yard_patches.size(), "every yard patch levelled once (%d yard calls for %d patches, %d missed; %d calls in all, %d lot patches)" % [yard_levels, yard_patches.size(), yard_missed, fake.levels, lot_levels])
 	check(bool(t2["jobs"][6].get("done", false)), "the logs were hauled")
 	check(fake.piles.size() == 1 and int(fake.piles.get(900, 0)) == 10 and int(t2.get("logs_piled", 0)) == 10, "ten logs on one pile (%s)" % str(fake.piles))
 
