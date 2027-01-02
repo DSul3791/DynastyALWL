@@ -10,6 +10,8 @@ extends SceneTree
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const BoulderFall := preload("res://src/shared/boulder_fall.gd")
+const RockShape := preload("res://src/shared/rock_shape.gd")
+const SwimRules := preload("res://src/shared/swim.gd")
 
 var failures: int = 0
 var died: Array = []
@@ -65,10 +67,11 @@ func _init() -> void:
 	for peer in [1, 2, 3, 4]:
 		items.peer_connected_hello(peer, "boulder-key-%04d" % peer)
 
-	items.report_position(1, Vector3(30.2, 10.1, 30.0))    # in the hole, under the rock
-	items.report_position(2, Vector3(31.15, 11.5, 30.0))   # at its edge
-	items.report_position(3, Vector3(35.0, 11.5, 30.0))    # well clear
-	items.report_position(4, Vector3(30.1, 11.5 + items._rock_top_share(1.0) + 0.1, 30.0))    # standing on top (a 2 m rock is drawn taller since 25 Dec 2026: BoulderWear.tall_of)
+	var mid: float = SwimRules.BODY_HEIGHT_M * 0.5   # a player's reported spot is its middle (feet + mid)
+	items.report_position(1, Vector3(30.2, 10.1 + mid, 30.0))    # in the hole, under the rock
+	items.report_position(2, Vector3(31.15, 11.5 + mid, 30.0))   # at its edge
+	items.report_position(3, Vector3(35.0, 11.5 + mid, 30.0))    # well clear
+	items.report_position(4, Vector3(30.1, 11.5 + items._rock_top_share(1.0) + 0.1 + mid, 30.0))    # standing on top (a 2 m rock is drawn taller since 25 Dec 2026: BoulderWear.tall_of)
 	var rock_key: int = items.FIELD_KEY | items.BOULDER_KEY | 1
 	items._items[900001] = {"number": 0, "count": 50, "pos": Vector3(30.0, 11.5, 30.0), "left": 1.0e9, "scatter": rock_key, "boulder": {"radius": 1.0, "yaw": 0.0, "total": 50, "field": 1, "skirt": [0.0, 0.0, 0.6]}}
 	var sig_before: int = items._plain_sig(items._items[900001])
@@ -91,10 +94,19 @@ func _init() -> void:
 	died.clear()
 	crushed.clear()
 	var health_2: float = float(items.vitals_of(2)["health"])
-	items.report_position(2, Vector3(31.1, 9.9, 30.0))
+	items.report_position(2, Vector3(31.1, 9.9 + mid, 30.0))
 	dug_y[0] = 9.8
 	items.settle_loose_near(Vector3(30.0, 9.5, 30.0), 1.0)
 	check(is_equal_approx(float(items._items[900001]["pos"].y), 9.8) and died.is_empty() and crushed.is_empty() and is_equal_approx(float(items.vitals_of(2)["health"]), health_2), "a rock settling 20 cm moves but hurts nobody")
+	# A thin shaped slab comes down 0.6 m onto a player in the hole under it: their middle is over its top there, their feet are not (review 1 Jan 2027).
+	var slab_fit: Array = RockShape.fit(RockShape.SLAB, [0.0, 0.0], 0.2, 0.35)
+	var slab: Dictionary = {"radius": 1.0, "sh": RockShape.SLAB, "tp": [0.0, 0.0], "v": slab_fit[0], "ts": slab_fit[1], "fs": slab_fit[2], "hk": slab_fit[3], "yaw": 0.0, "total": 50}
+	var slab_top: float = RockShape.top_at(slab, 1.0, Vector2(0.5, 0.0))
+	died.clear()
+	items.report_position(3, Vector3(60.5, 10.9 + mid, 60.0))
+	items._boulder_fell(Vector3(60.0, 11.5, 60.0), Vector3(60.0, 10.9, 60.0), 1.0, slab)
+	check(not is_nan(slab_top) and 10.9 + mid >= 11.5 + slab_top - 0.1, "the slab's top over the player (%.2f) is under their middle: the case the middle-as-feet rule let through" % slab_top)
+	check(died.any(func(d): return int(d[0]) == 3 and str(d[1]) == "crushed by a boulder"), "a player under a thin slab that comes down is crushed (%s)" % str(died))
 	items.floor_below = func(p: Vector3) -> float: return 11.5 if p.y > 11.4 else 9.0   # ground left round its middle, the hole under its underside (QA #101)
 	check(absf(items._rock_settled(Vector3(60.0, 11.5, 60.0), 1.0).y - (9.0 + 0.18 * items.BoulderWear.tall_of(1.0))) < 0.001, "a rock whose underside is dug away drops though ground is left round its middle (its underside, drawn taller for its size, on the floor at 9 m)")
 	check(is_equal_approx(items._rock_settled(Vector3(60.0, 11.5, 60.0), 0.2).y, 11.5), "a small rock still on its ground stays")

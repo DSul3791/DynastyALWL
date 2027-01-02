@@ -74,7 +74,9 @@ func make(generator, settings, calls: Dictionary, bound: bool, hub: FakeHub = nu
 	items.ore_near = func(pos, reach, names, depth_m):
 		calls["general"] = int(calls.get("general", 0)) + 1
 		return generator.get_tile(generator.tile_of(pos.x, pos.z)).ore_at(pos, reach, names, depth_m)
-	items.rock_near = func(pos): return generator.get_tile(generator.tile_of(pos.x, pos.z)).bedrock_name_at(pos)
+	items.rock_near = func(pos):
+		calls["general"] = int(calls.get("general", 0)) + 1
+		return generator.get_tile(generator.tile_of(pos.x, pos.z)).bedrock_name_at(pos)
 
 	if bound:
 		items.cell_reads = func(x: float, z: float) -> Dictionary:
@@ -99,6 +101,7 @@ func lay(items, cells: Array) -> Array:
 
 	for cell in cells:
 		var reads: Dictionary = items._cell_reads(cell, CELL_M)
+		items._bedrock_read = reads.get("rock_near", Callable())   # as the server's cell layout: shaped rocks read their bedrock off the bound tile
 		items._lay_out_boulders(cell, CELL_M, reads)
 		items._ore_usec = PackedInt64Array([0, 0, 0, 0, 0, 0, 0])
 		items._ore_split.clear()
@@ -128,7 +131,7 @@ func lay(items, cells: Array) -> Array:
 	for id in items._items:
 		var it: Dictionary = items._items[id]
 		var row: Dictionary = it.get("boulder", {})
-		rows.append([int(it["scatter"]), "%.9f %.9f %.9f" % [it["pos"].x, it["pos"].y, it["pos"].z], int(it["number"]), int(it["count"]), "%.9f" % float(row.get("radius", -1.0)), str(row.get("ore", "")), "%.9f" % float(row.get("grade", -1.0))])
+		rows.append([int(it["scatter"]), "%.9f %.9f %.9f" % [it["pos"].x, it["pos"].y, it["pos"].z], int(it["number"]), int(it["count"]), "%.9f" % float(row.get("radius", -1.0)), str(row.get("ore", "")), "%.9f" % float(row.get("grade", -1.0)), int(row.get("sh", -1)), int(row.get("st", -1))])
 
 	rows.sort_custom(func(a, b): return int(a[0]) < int(b[0]))
 	return [rows, ms, worst_ms, most_looks, met_looks, float(met_usec) / 1000.0, body_usec, body_looks]
@@ -179,7 +182,13 @@ func _init() -> void:
 	print("cell reads: %d cells, %d rows (%d copper, tin or iron), general reads %d in %.1f ms; bound: %d tile looks, %d general reads in %.1f ms" % [cells.size(), before[0].size(), rocks,
 		int(general_calls.get("general", 0)), float(before[1]), int(bound_calls.get("cells", 0)), int(bound_calls.get("general", 0)), float(after[1])])
 	check(before[0].size() > 0 and rocks > 0, "the cells lay boulders and copper, tin or iron rocks (%d rows)" % before[0].size())
-	check(str(after[0]) == str(before[0]), "the bound reads lay exactly the same rocks: keys, places, sizes, ores and grades")
+	var shaped: int = 0
+
+	for row in before[0]:
+		shaped += 1 if int(row[7]) >= 0 and int(row[8]) >= 0 else 0
+
+	check(shaped > 0, "the laid rocks take a shape and a stone colour (%d of %d rows)" % [shaped, before[0].size()])
+	check(str(after[0]) == str(before[0]), "the bound reads lay exactly the same rocks: keys, places, sizes, ores, grades, shapes and colours (bedrock read off the bound tile)")
 	check(int(bound_calls.get("general", 0)) == 0 and int(general_calls.get("general", 0)) > cells.size() * 4, "with the bound reads the layout never takes the general (locking) path (%d general reads before)" % int(general_calls.get("general", 0)))
 	check(int(bound_calls.get("cells", 0)) == cells.size(), "one tile look a cell (%d)" % int(bound_calls.get("cells", 0)))
 	# The ore rocks' cost per cell (Lane B 21 Nov 2026: slow-cell lines of 55 to 60 ms in the ore part near spawn), with the cells round spawn among

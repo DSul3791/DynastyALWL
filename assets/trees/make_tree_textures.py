@@ -1,27 +1,63 @@
 """Paints the tree textures (hand-painted style, made in code).
 
 Run: python3 assets/trees/make_tree_textures.py
-Writes leaf_broad.png, leaf_conifer.png, leaf_palm.png, bark.png, bark_birch.png
-twig_birch.png, leaf_oak.png, bark_smooth.png, leaf_willow.png, leaf_rowan.png, leaf_maple.png, leaf_witness.png and its glow mask leaf_witness_veins.png next to this file.
+Writes leaf_oak.png (and leaf_oak_normal.png) next to this file.
+W5 round 3 (fresh picture review 1 Jan 2027): the game keeps the older leaf_palm, leaf_willow, leaf_rowan, twig_birch and bark_birch pictures
+(the 512 px redraws were not proven better in play). Their functions below are kept for a later try and are not run; the older versions are in git history.
 Foliage and bark are painted in light neutral values; the tree shader multiplies
 them by a per-tree color (autumn leaf color, species green, bark brown).
 Replace with real hand-painted art under the same names and sizes any time.
+World looks W5 (Dave 30 Dec 2026 / 1 Jan 2027, WORLD_LOOKS_PLAN.md 4.3 T2): leaf cards at 512 px with side veins, a lighter and a darker
+half to each leaf, fine mottling, and a <name>_normal.png beside each card. The rough and pine bark are photo sets now (smooth bark stays painted, tools/make_bark_textures.py)
+(tools/pack_tree_bark.py), and so is the maple leaf card (tools/pack_tree_leaves.py). The older painted leaf_broad and leaf_conifer came from
+this script's earlier version (git history); this script no longer writes them. Needs numpy and Pillow.
 """
 import math
 import os
 import random
-from PIL import Image, ImageDraw
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SS = 4
 
 
-def finish(rgb, alpha, name, size, wrap=False):
+def finish(rgb, alpha, name, size, wrap=False, normal=False):
     rgb = rgb.resize(size, Image.LANCZOS)
     alpha = alpha.resize(size, Image.LANCZOS)
+    if normal:
+        rgb = mottle(rgb, alpha, name)
     img = rgb.convert("RGBA")
     img.putalpha(alpha)
     img.save(os.path.join(HERE, name))
+    if normal:
+        leaf_normal(rgb, alpha).save(os.path.join(HERE, name.replace(".png", "_normal.png")))
+
+
+def mottle(rgb, alpha, name):
+    # Fine light and dark inside each leaf (cells about 3 px and 12 px), so a blade is not one flat grey. Fixed seed per card.
+    seed = sum(ord(c) for c in name)
+    rng = np.random.default_rng(seed)
+    w, h = rgb.size
+    fine = np.asarray(Image.fromarray((rng.random((h // 3 + 1, w // 3 + 1)) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC), dtype=np.float32) / 255.0
+    broad = np.asarray(Image.fromarray((rng.random((h // 12 + 1, w // 12 + 1)) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC), dtype=np.float32) / 255.0
+    f = 1.0 + 0.07 * (fine - 0.5) * 2.0 + 0.06 * (broad - 0.5) * 2.0
+    a = np.asarray(rgb, dtype=np.float32) * f[..., None]
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
+def leaf_normal(rgb, alpha, strength=2.2):
+    # A leaf card's normal map (OpenGL, +y up the picture): each blade domes up from its edge (the alpha, blurred), and the veins and
+    # darker half sink a little (the brightness, high-passed). RGB in 0..255 with 128 flat.
+    a = np.asarray(alpha.filter(ImageFilter.GaussianBlur(2.5)), dtype=np.float32) / 255.0
+    lum = np.asarray(rgb.convert("L"), dtype=np.float32) / 255.0
+    hp = lum - np.asarray(rgb.convert("L").filter(ImageFilter.GaussianBlur(4)), dtype=np.float32) / 255.0
+    height = 0.6 * a + 0.8 * hp
+    gx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * 0.5 * strength
+    gy = (np.roll(height, 1, 0) - np.roll(height, -1, 0)) * 0.5 * strength
+    n = np.dstack([-gx, -gy, np.ones_like(gx)])
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    return Image.fromarray(((n * 0.5 + 0.5) * 255 + 0.5).astype(np.uint8), "RGB")
 
 
 def grey(v, warm=0.0):
@@ -45,56 +81,18 @@ def leaf(rd, ad, cx, cy, length, width, angle, shade):
     poly = [(cx + x * ca - y * sa, cy + x * sa + y * ca) for x, y in pts]
     rd.polygon(poly, fill=grey(shade))
     ad.polygon(poly, fill=255)
+    half = [(cx + x * ca - y * sa, cy + x * sa + y * ca) for x, y in pts[: n + 1]]
+    rd.polygon(half, fill=grey(min(shade * 1.1, 255)))   # the half toward the light, folded along the midrib
+    for k in range(1, 6):   # side veins, swept toward the tip
+        t = 0.12 + 0.14 * k
+        w = math.sin(min(t + 0.1, 0.95) * math.pi) ** 0.8 * width * 0.42
+        for side in (-1, 1):
+            a0 = (cx + t * length * ca, cy + t * length * sa)
+            x1, y1 = (t + 0.13) * length, side * w
+            rd.line([a0, (cx + x1 * ca - y1 * sa, cy + x1 * sa + y1 * ca)], fill=grey(shade * 0.82), width=max(1, int(width * 0.025)))
     mid = [(cx + x * ca, cy + x * sa) for x in (0, length)]
     rd.line(mid, fill=grey(shade * 0.72), width=max(1, int(width * 0.06)))
-    # light upper half
-    half = [(cx + x * ca - y * sa, cy + x * sa + y * ca) for x, y in pts[: n + 1]]
-    rd.line(half, fill=grey(min(shade * 1.18, 255)), width=max(1, int(width * 0.05)))
-
-
-def broad(name, size, seed):
-    rng = random.Random(seed)
-    w, h = size[0] * SS, size[1] * SS
-    rgb = Image.new("RGB", (w, h), grey(150))
-    alpha = Image.new("L", (w, h), 0)
-    rd, ad = ImageDraw.Draw(rgb), ImageDraw.Draw(alpha)
-    for n in range(300):
-        # Denser toward the middle so the card reads as a leafy clump.
-        r = rng.random() ** 0.55 * 0.46
-        a = rng.uniform(0, math.tau)
-        cx, cy = w * (0.5 + r * math.cos(a)), h * (0.5 + r * math.sin(a))
-        length = w * rng.uniform(0.11, 0.18)
-        width = length * rng.uniform(0.42, 0.6)
-        angle = rng.uniform(0, math.tau)
-        shade = rng.uniform(120, 235) * (1.0 - 0.3 * r)
-        leaf(rd, ad, cx - math.cos(angle) * length / 2, cy - math.sin(angle) * length / 2, length, width, angle, shade)
-    finish(rgb, alpha, name, size)
-
-
-def conifer(name, size, seed):
-    # A fir bough: a stem across the card with layered needle fronds.
-    rng = random.Random(seed)
-    w, h = size[0] * SS, size[1] * SS
-    rgb = Image.new("RGB", (w, h), grey(140))
-    alpha = Image.new("L", (w, h), 0)
-    rd, ad = ImageDraw.Draw(rgb), ImageDraw.Draw(alpha)
-    stem_y = h * 0.5
-    for side in (-1, 1):
-        for k in range(36):
-            t = k / 35.0
-            x = w * (0.04 + 0.92 * t)
-            length = h * 0.5 * (1.0 - 0.55 * abs(t - 0.5) * 2.0) * rng.uniform(0.8, 1.05)
-            for j in range(4):
-                spread = 0.55 + 0.25 * j
-                ang = side * (math.pi / 2 - spread * 0.5 + rng.uniform(-0.1, 0.1)) 
-                ex = x + math.sin(ang) * length * 0.35 * (j + 1) * 0.5
-                ey = stem_y + side * length * (0.45 + 0.18 * j) * math.cos(0.3)
-                shade = rng.uniform(110, 225) * (0.75 + 0.25 * (1 - abs(side) * 0.3))
-                rd.line([(x, stem_y), (ex, ey)], fill=grey(shade), width=int(w * 0.026))
-                ad.line([(x, stem_y), (ex, ey)], fill=255, width=int(w * 0.026))
-    rd.line([(0, stem_y), (w, stem_y)], fill=grey(90), width=int(h * 0.012))
-    ad.line([(0, stem_y), (w, stem_y)], fill=255, width=int(h * 0.012))
-    finish(rgb, alpha, name, size)
+    rd.line(half, fill=grey(min(shade * 1.18, 255)), width=max(1, int(width * 0.05)))   # light upper edge
 
 
 def palm(name, size, seed):
@@ -116,27 +114,7 @@ def palm(name, size, seed):
             shade = rng.uniform(130, 230)
             rd.line([(x, my), (ex, ey)], fill=grey(shade), width=int(w * 0.016))
             ad.line([(x, my), (ex, ey)], fill=255, width=int(w * 0.016))
-    finish(rgb, alpha, name, size)
-
-
-def bark(name, size, seed):
-    # Vertical bark ridges; fully opaque; tiles vertically (ridges wrap).
-    rng = random.Random(seed)
-    w, h = size[0] * SS, size[1] * SS
-    rgb = Image.new("RGB", (w, h), grey(150))
-    d = ImageDraw.Draw(rgb)
-    for n in range(46):
-        x = rng.uniform(0, w)
-        y0 = rng.uniform(0, h)
-        length = rng.uniform(0.2, 0.7) * h
-        width = rng.uniform(0.012, 0.04) * w
-        shade = rng.uniform(115, 190)
-        for dx in (-w, 0, w):
-            for dy in (-h, 0, h):
-                x0 = x + dx + math.sin(y0 * 0.01) * 6
-                d.line([(x0, y0 + dy), (x0 + rng.uniform(-6, 6), y0 + dy + length)], fill=grey(shade), width=int(width))
-    alpha = Image.new("L", (w, h), 255)
-    finish(rgb, alpha, name, size)
+    finish(rgb, alpha, name, size, normal=True)
 
 
 def oak_leaf(rd, ad, cx, cy, length, angle, shade, rng):
@@ -157,6 +135,14 @@ def oak_leaf(rd, ad, cx, cy, length, angle, shade, rng):
     poly = [(cx + x * ca - y * sa, cy + x * sa + y * ca) for x, y in pts]
     rd.polygon(poly, fill=grey(shade))
     ad.polygon(poly, fill=255)
+    top = [(cx + x * ca - y * sa, cy + x * sa + y * ca) for x, y in pts_l] + [(cx + length * ca, cy + length * sa), (cx, cy)]
+    rd.polygon(top, fill=grey(min(shade * 1.1, 255)))   # the half toward the light
+    for k in range(lobes):   # a side vein into each lobe
+        t = (k + 0.75) / (lobes + 0.5)
+        half = length * 0.3 * math.sin(min(t * 1.15, 1.0) * math.pi) ** 0.7 * 0.8
+        for side in (-1, 1):
+            x1, y1 = (t + 0.06) * length, side * half
+            rd.line([(cx + t * length * 0.9 * ca, cy + t * length * 0.9 * sa), (cx + x1 * ca - y1 * sa, cy + x1 * sa + y1 * ca)], fill=grey(shade * 0.82), width=max(1, int(length * 0.012)))
     rd.line([(cx, cy), (cx + length * ca, cy + length * sa)], fill=grey(shade * 0.75), width=max(1, int(length * 0.025)))
 
 
@@ -174,7 +160,7 @@ def oak(name, size, seed):
         angle = rng.uniform(0, math.tau)
         shade = rng.uniform(120, 235) * (1.0 - 0.3 * r)
         oak_leaf(rd, ad, cx - math.cos(angle) * length / 2, cy - math.sin(angle) * length / 2, length, angle, shade, rng)
-    finish(rgb, alpha, name, size)
+    finish(rgb, alpha, name, size, normal=True)
 
 
 def willow(name, size, seed):
@@ -202,7 +188,7 @@ def willow(name, size, seed):
             leaf(rd, ad, sx, y, length, width, angle, rng.uniform(130, 235))
             side = -side
             y += h * rng.uniform(0.025, 0.04)
-    finish(rgb, alpha, name, size)
+    finish(rgb, alpha, name, size, normal=True)
 
 
 def rowan(name, size, seed):
@@ -232,115 +218,111 @@ def rowan(name, size, seed):
                 la = angle + side * 1.05
                 leaf(rd, ad, px, py, ll, ll * 0.3, la, rng.uniform(130, 235))
         leaf(rd, ad, x0 + ca * length * 0.92, y0 + sa * length * 0.92, length * 0.22, length * 0.066, angle, rng.uniform(130, 235))
-    finish(rgb, alpha, name, size)
-
-
-def maple_leaf(rd, ad, cx, cy, size, angle, shade):
-    # A sugar maple leaf: five pointed lobes on a broad palm, the stalk at the bottom.
-    pts = []
-    n = 120
-    for i in range(n):
-        t = i / n * math.tau
-        # Lobe tips at -90 (top), -90 +/- 60 and -90 +/- 120 degrees; a notch at the stalk.
-        rel = (t + math.pi / 2) % math.tau
-        if rel > math.pi:
-            rel -= math.tau
-        lobe = abs(math.cos(rel * 2.5))
-        r = size * (0.6 + 0.4 * lobe ** 2)
-        if abs(rel) > 2.3:
-            r = size * 0.3
-        pts.append((r * math.cos(t), r * math.sin(t)))
-    ca, sa = math.cos(angle), math.sin(angle)
-    poly = [(cx + x * ca - y * sa, cy + x * sa + y * ca) for x, y in pts]
-    rd.polygon(poly, fill=grey(shade))
-    ad.polygon(poly, fill=255)
-    for k in (-2, -1, 0, 1, 2):
-        a = -math.pi / 2 + k * math.pi / 3 + angle
-        rd.line([(cx, cy), (cx + math.cos(a) * size * 0.8, cy + math.sin(a) * size * 0.8)], fill=grey(shade * 0.75), width=2)
-
-
-def maple(name, size, seed):
-    rng = random.Random(seed)
-    w, h = size[0] * SS, size[1] * SS
-    rgb = Image.new("RGB", (w, h), grey(150))
-    alpha = Image.new("L", (w, h), 0)
-    rd, ad = ImageDraw.Draw(rgb), ImageDraw.Draw(alpha)
-    for n in range(80):
-        r = rng.random() ** 0.55 * 0.42
-        a = rng.uniform(0, math.tau)
-        cx, cy = w * (0.5 + r * math.cos(a)), h * (0.5 + r * math.sin(a))
-        shade = rng.uniform(120, 235) * (1.0 - 0.3 * r)
-        maple_leaf(rd, ad, cx, cy, w * rng.uniform(0.08, 0.12), rng.uniform(-0.8, 0.8), shade)
-    finish(rgb, alpha, name, size)
-
-
-def smooth_bark(name, size, seed):
-    # Beech: smooth, pale elephant-gray bark with soft mottling and a few faint
-    # horizontal wrinkles; fully opaque, tiles both ways.
-    rng = random.Random(seed)
-    w, h = size[0] * SS, size[1] * SS
-    rgb = Image.new("RGB", (w, h), grey(196))
-    d = ImageDraw.Draw(rgb)
-    for n in range(90):
-        x, y = rng.uniform(0, w), rng.uniform(0, h)
-        rx, ry = rng.uniform(0.05, 0.22) * w, rng.uniform(0.02, 0.07) * h
-        shade = rng.uniform(165, 220)
-        for dx in (-w, 0, w):
-            for dy in (-h, 0, h):
-                d.ellipse([x + dx - rx, y + dy - ry, x + dx + rx, y + dy + ry], fill=grey(shade))
-    for n in range(30):
-        x, y = rng.uniform(0, w), rng.uniform(0, h)
-        length = rng.uniform(0.05, 0.18) * w
-        for dx in (-w, 0, w):
-            for dy in (-h, 0, h):
-                d.line([(x + dx, y + dy), (x + dx + length, y + dy + rng.uniform(-2, 2))], fill=grey(rng.uniform(140, 170)), width=2)
-    alpha = Image.new("L", (w, h), 255)
-    finish(rgb, alpha, name, size)
+    finish(rgb, alpha, name, size, normal=True)
 
 
 def birch_bark(name, size, seed):
-    # Paper birch: chalk-white bark ringed with thin dark lenticel dashes, and
-    # black wedge-shaped patches below old branch scars; fully opaque, tiles
-    # both ways (owner's photos, 2026-10-18).
+    # Paper birch (owner's photos, 2026-10-18; redrawn W5, coordinator 1 Jan 2027: real proportions, soft peel edges, no hard black shapes).
+    # W5 picture review (1 Jan 2027, w5_7c31b94e): the first redraw lost the white-and-black read at tree distance, so the scars and lenticels are
+    # near black again (soft edged, not stencils), with twice as many scars and bolder lenticels.
+    # Tiles both ways. Sizes are in real units: one tile is about 0.5 m round a 30 cm trunk and 2 m up it (tree_builder.gd: u 0..2 round, v = height / 2),
+    # so a pixel is about 1 mm across and 2 mm up at 512x1024. Chalk white with faint cream and grey mottling; thin lens-shaped lenticels
+    # 2-8 cm long; a few curled peel strips, warm underneath with a soft lit lip and a soft shadow; soft grey-brown scar patches with rough,
+    # blurred edges. RGB mean matches the painted texture's brightness once the shader's furrow term (A) is applied. Writes <name>_normal.png too.
     rng = random.Random(seed)
-    w, h = size[0] * SS, size[1] * SS
-    rgb = Image.new("RGB", (w, h), grey(236, 1.0))
-    d = ImageDraw.Draw(rgb)
+    w, h = size[0] * 2, size[1] * 2
+    mx, my = w / 0.5, h / 2.0   # pixels per metre across and up
 
-    def tiled(draw_fn):
+    def layer(fill=0.0):
+        return Image.new("F", (w, h), fill)
+
+    def tiled(draw, fn):
         for dx in (-w, 0, w):
             for dy in (-h, 0, h):
-                draw_fn(dx, dy)
+                fn(draw, dx, dy)
 
-    # Faint cream and gray mottling, so the white is not flat.
-    for n in range(70):
+    def wrap_blur(arr, r):
+        big = Image.fromarray((np.clip(np.tile(arr, (3, 3)), 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8))   # blur works on 8-bit pictures only
+        out = np.asarray(big.filter(ImageFilter.GaussianBlur(r)), dtype=np.float32) / 255.0
+        return out[h:2 * h, w:2 * w]
+
+    nprng = np.random.default_rng(seed)
+    def noise(cells_x, cells_y):
+        g = nprng.random((cells_y, cells_x)).astype(np.float32)
+        g = np.tile(g, (3, 3))
+        im = Image.fromarray(g).resize((w * 3, h * 3), Image.BICUBIC)
+        return np.asarray(im, dtype=np.float32)[h:2 * h, w:2 * w]
+
+    white = 0.93 + 0.04 * (noise(6, 10) - 0.5) + 0.03 * (noise(24, 60) - 0.5)   # broad and fine mottling, stretched round the trunk
+    warm = noise(5, 8)
+    furrow = 0.92 + 0.05 * (noise(40, 160) - 0.5)
+    dark = np.zeros((h, w), dtype=np.float32)   # how far toward the lenticel and scar colour
+    peel = np.zeros((h, w), dtype=np.float32)
+
+    # Scar patches under old branches: wide on top, tapering down, rough edged, then blurred soft.
+    scar = layer()
+    d = ImageDraw.Draw(scar)
+    for n in range(12):
         x, y = rng.uniform(0, w), rng.uniform(0, h)
-        rx, ry = rng.uniform(0.05, 0.2) * w, rng.uniform(0.01, 0.04) * h
-        shade = rng.uniform(205, 248)
-        tiled(lambda dx, dy: d.ellipse([x + dx - rx, y + dy - ry, x + dx + rx, y + dy + ry], fill=grey(shade, 1.0)))
-    # Lenticels: thin horizontal dashes running around the trunk.
-    for n in range(100):
+        half = rng.uniform(0.06, 0.14) * mx
+        tall = rng.uniform(0.05, 0.11) * my
+        pts = [(x - half + 2 * half * k / 10 + rng.uniform(-0.05, 0.05) * half, y + rng.uniform(-0.2, 0.2) * tall) for k in range(11)]
+        pts += [(x + half * (1 - 2 * k / 6) * 0.55, y + tall * (0.55 + 0.45 * math.sin(k / 6 * math.pi)) + rng.uniform(-0.2, 0.2) * tall) for k in range(7)]
+        v = rng.uniform(0.9, 1.0)
+        tiled(d, lambda dd, dx, dy: dd.polygon([(px + dx, py + dy) for px, py in pts], fill=v))
+    scar_a = wrap_blur(np.asarray(scar, dtype=np.float32), 0.0025 * mx) * (0.88 + 0.24 * noise(16, 30))
+    dark = np.maximum(dark, np.clip(scar_a, 0, 1))
+
+    # Lenticels: thin horizontal lenses, thickest in the middle.
+    len_l = layer()
+    d = ImageDraw.Draw(len_l)
+    for n in range(420):
         x, y = rng.uniform(0, w), rng.uniform(0, h)
-        length = rng.uniform(0.04, 0.22) * w
-        thick = max(2, int(rng.uniform(0.004, 0.011) * h))
-        shade = rng.uniform(40, 110)
-        tiled(lambda dx, dy: d.line([(x + dx, y + dy), (x + dx + length, y + dy + rng.uniform(-3, 3))], fill=grey(shade), width=thick))
-    # Black patches: wide on top, tapering down, rough edged.
-    for n in range(9):
+        length = rng.uniform(0.02, 0.09) * mx
+        thick = rng.uniform(0.004, 0.009) * my
+        v = rng.uniform(0.75, 1.0)
+        pts = [(x + length * k / 8, y - thick * 0.5 * math.sin(math.pi * k / 8) ** 0.7) for k in range(9)]
+        pts += [(x + length * k / 8, y + thick * 0.5 * math.sin(math.pi * k / 8) ** 0.7) for k in range(8, -1, -1)]
+        tiled(d, lambda dd, dx, dy: dd.polygon([(px + dx, py + dy) for px, py in pts], fill=v))
+    len_a = wrap_blur(np.asarray(len_l, dtype=np.float32), 1.2)
+    dark = np.maximum(dark, np.clip(len_a, 0, 1))
+
+    # Peel strips: a band of lifted paper, warm underneath, a lit lip on top, a soft shadow below.
+    strip = layer()
+    d = ImageDraw.Draw(strip)
+    for n in range(7):
         x, y = rng.uniform(0, w), rng.uniform(0, h)
-        half = rng.uniform(0.07, 0.2) * w
-        tall = rng.uniform(0.04, 0.1) * h
-        pts = []
-        for k in range(9):
-            t = k / 8.0
-            pts.append((x - half + 2 * half * t, y + rng.uniform(-0.15, 0.15) * tall))
-        for k in range(6):
-            t = k / 5.0
-            pts.append((x + half * (1 - 2 * t) * 0.6, y + tall * (0.6 + 0.4 * math.sin(t * math.pi)) + rng.uniform(-0.2, 0.2) * tall))
-        shade = rng.uniform(25, 55)
-        tiled(lambda dx, dy: d.polygon([(px + dx, py + dy) for px, py in pts], fill=grey(shade)))
-    alpha = Image.new("L", (w, h), 255)
-    finish(rgb, alpha, name, size)
+        length = rng.uniform(0.1, 0.35) * mx
+        tall = rng.uniform(0.015, 0.045) * my
+        pts = [(x + length * k / 12, y + rng.uniform(-0.15, 0.15) * tall) for k in range(13)]
+        pts += [(x + length * k / 12, y + tall * (0.6 + 0.4 * math.sin(math.pi * k / 12)) + rng.uniform(-0.15, 0.15) * tall) for k in range(12, -1, -1)]
+        tiled(d, lambda dd, dx, dy: dd.polygon([(px + dx, py + dy) for px, py in pts], fill=1.0))
+    peel = np.clip(wrap_blur(np.asarray(strip, dtype=np.float32), 2.0), 0, 1)
+    lip = np.clip(peel - np.roll(peel, 4, axis=0), 0, 1)        # the top edge of each strip
+    shadow = np.clip(np.roll(peel, 6, axis=0) - peel, 0, 1)      # just below it
+
+    lum = white * (1.0 - 0.86 * dark) * (1.0 - 0.1 * peel)   # the darkest mark about a seventh of the white: near black, as the base card read
+    lum = lum * (1.0 - 0.3 * shadow) + 0.12 * lip
+    r = lum.copy(); g = lum.copy(); b = lum.copy()
+    # Cream warmth in broad patches; the peel underside warm tan; the dark marks grey-brown, not black.
+    r += 0.02 * warm; b -= 0.03 * warm
+    r += peel * 0.02; g -= peel * 0.05; b -= peel * 0.14
+    g -= dark * 0.02; b -= dark * 0.05
+    rgb = np.dstack([r, g, b])
+    rgb *= 0.816 / max(float(rgb.mean()), 1e-4)
+    furrow = furrow * (1.0 - 0.6 * dark) * (1.0 - 0.25 * shadow) + 0.05 * lip
+    furrow = np.clip(furrow, 0.05, 1.0)
+    img = np.dstack([np.clip(rgb, 0, 1), furrow])
+    out = Image.fromarray((img * 255 + 0.5).astype(np.uint8), "RGBA").resize(size, Image.LANCZOS)
+    out.save(os.path.join(HERE, name))
+    # The normal map: the furrow term as height (lenticels and scars sink, peel lips stand up), wrapped at the edges.
+    height = furrow + 0.3 * peel
+    gx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * 0.5 * 6.0
+    gy = (np.roll(height, 1, 0) - np.roll(height, -1, 0)) * 0.5 * 6.0
+    n = np.dstack([-gx, -gy, np.ones_like(gx)])
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    nm = np.dstack([n * 0.5 + 0.5, np.full_like(gx, 0.9)])
+    Image.fromarray((nm * 255 + 0.5).astype(np.uint8), "RGBA").resize(size, Image.LANCZOS).save(os.path.join(HERE, name.replace(".png", "_normal.png")))
 
 
 def twig_birch(name, size, seed):
@@ -370,7 +352,7 @@ def twig_birch(name, size, seed):
     for n in range(10):
         x0 = rng.uniform(0.05, 0.95) * w
         twig(x0, 0, rng.uniform(-0.35, 0.35), h * rng.uniform(0.6, 0.98), w * 0.008, 2)
-    finish(rgb, alpha, name, size)
+    finish(rgb, alpha, name, size, normal=True)
 
 
 def witness_leaf(rd, ad, md, cx, cy, length, width, angle, shade, rng, mid=0.06, side_w=0.04, pairs=4):
@@ -437,16 +419,6 @@ def witness(name, size, seed, leaves=4, span=(0.52, 0.58), mid=0.05, side_w=0.02
 
 
 if __name__ == "__main__":
-    broad("leaf_broad.png", (256, 256), 11)
-    conifer("leaf_conifer.png", (256, 128), 5)
-    palm("leaf_palm.png", (256, 128), 3)
-    bark("bark.png", (128, 256), 2)
-    birch_bark("bark_birch.png", (128, 256), 7)
-    twig_birch("twig_birch.png", (256, 256), 9)
-    oak("leaf_oak.png", (256, 256), 13)
-    smooth_bark("bark_smooth.png", (128, 256), 17)
-    willow("leaf_willow.png", (256, 256), 19)
-    rowan("leaf_rowan.png", (256, 256), 23)
-    maple("leaf_maple.png", (256, 256), 29)
-    witness("leaf_witness.png", (256, 256), 31)
+    # leaf_maple is a photo card (tools/pack_tree_leaves.py); leaf_broad and leaf_conifer are the older painted cards (W5 round 3).
+    oak("leaf_oak.png", (512, 512), 13)
     print("wrote tree textures to", HERE)
