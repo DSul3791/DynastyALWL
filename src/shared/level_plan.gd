@@ -78,15 +78,15 @@ static func want(box: Dictionary, level_y: float, at: Vector2, g: float, ground:
 
 static func _want(box: Dictionary, level_y: float, at: Vector2, g: float, wr: Array, keep_m: Callable, cfg: Dictionary) -> Array:
 	var out: float = gap(box, at)
+	var w: float = float(wr[0])
+
+	if out > 0.0 and out >= w:
+		return []   # past the buffer: no keep_m read (#3277 review: its cost)
+
 	var k: float = float(keep_m.call(at)) if keep_m.is_valid() else INF
 
 	if out <= 0.0:
 		return [level_y, BOX_SPHERE_M] if k >= BOX_SPHERE_M + _c(cfg, "keep_gap") else ([level_y, RING_SPHERE_M] if k >= RING_SPHERE_M + _c(cfg, "keep_gap") else [])
-
-	var w: float = float(wr[0])
-
-	if out >= w:
-		return []
 
 	var h: float = lerpf(level_y, g, smoothstep(0.0, 1.0, out / w))
 	var room: float = k - RING_SPHERE_M - _c(cfg, "keep_gap")
@@ -102,19 +102,27 @@ static func _want(box: Dictionary, level_y: float, at: Vector2, g: float, wr: Ar
 	return [h, RING_SPHERE_M]
 
 
+# A PlacementRules._box row as a box of this file (its yaw turns the other way, PlacementRules._side).
+static func box_rect(b: Array) -> Dictionary:
+	return {"x": (b[0] as Vector2).x, "z": (b[0] as Vector2).y, "dir": -float(b[2]), "half_l": (b[1] as Vector2).x, "half_w": (b[1] as Vector2).y}
+
+
 # How far `at` lies outside the nearest of the boxes (PlacementRules._box rows: [centre, half sizes, yaw, ...]; its yaw turns the other way,
 # PlacementRules._side); 0 inside; INF with none.
 static func boxes_gap(boxes: Array, at: Vector2) -> float:
 	var best: float = INF
 
 	for b in boxes:
-		best = minf(best, gap({"x": (b[0] as Vector2).x, "z": (b[0] as Vector2).y, "dir": -float(b[2]), "half_l": (b[1] as Vector2).x, "half_w": (b[1] as Vector2).y}, at))
+		best = minf(best, gap(box_rect(b), at))
 
 	return best
 
 
 # The whole plan on a 1 m grid: {"ok", "why", "spots": [[x, z, height, radius], ...]}. The callers edit the spots with their own soil rules.
-static func targets(box: Dictionary, level_y: float, ground: Callable, keep_m: Callable, cfg: Dictionary = {}) -> Dictionary:
+# kept_m (optional, else keep_m): what refuses a box cell as "kept" (a caller may leave out a trunk at the box edge that its tree rows fell;
+# keep_m still keeps the cell's spheres off it).
+static func targets(box: Dictionary, level_y: float, ground: Callable, keep_m: Callable, cfg: Dictionary = {}, kept_m: Callable = Callable()) -> Dictionary:
+	var refuse: Callable = kept_m if kept_m.is_valid() else keep_m
 	var max_w: float = _c(cfg, "max_w")
 	var slope: float = _c(cfg, "max_slope")
 	var hl: int = ceili(float(box["half_l"]) + max_w)
@@ -131,7 +139,7 @@ static func targets(box: Dictionary, level_y: float, ground: Callable, keep_m: C
 			var g: float = float(ground.call(at.x, at.y))
 			var out: float = gap(box, at)
 
-			if out <= 0.0 and keep_m.is_valid() and float(keep_m.call(at)) <= 0.0:
+			if out <= 0.0 and refuse.is_valid() and float(refuse.call(at)) <= 0.0:
 				why = "kept"   # a road, water or another building under the footprint
 
 			var wr: Array = reach(box, level_y, at, ground, cfg) if out > 0.0 and out < max_w else [0.0, true]

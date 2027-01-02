@@ -6507,7 +6507,7 @@ func _lot_taken(t: Dictionary, w: String, rect: Dictionary) -> bool:
 	var mine: Rect2 = _lot_box(rect).grow(gap)
 
 	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) != "lot" or not job.has("rect") or str(job.get("id", "")).begins_with("%s_%s_lot" % [t["id"], w]):
+		if str(job.get("kind", "")) != "lot" or not job.has("rect") or job.has("of") or str(job.get("id", "")).begins_with("%s_%s_lot" % [t["id"], w]):
 			continue
 
 		var other: String = str(job["id"]).trim_prefix("%s_" % t["id"]).get_slice("_lot", 0)

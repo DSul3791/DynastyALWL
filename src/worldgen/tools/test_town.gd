@@ -6739,6 +6739,18 @@ class TreeItems extends FakeItems:
 		return trees
 
 
+# Placed pieces near a lot (ServerItems.crew_piece_boxes, PlacementRules._box rows) and the ground's top as edited (_ground_top).
+class PieceItems extends FakeItems:
+	var boxes: Array = []
+	var top: Callable
+
+	func crew_piece_boxes(_pos: Vector3, _r: float) -> Array:
+		return boxes
+
+	func _ground_top(x: float, z: float) -> float:
+		return float(top.call(x, z)) if top.is_valid() else NAN
+
+
 # Pax's rock survey (R-NPC-TOWN-NEAREST-ROCK, Dave 28 Dec 2026): rings out from the camp for the nearest real pile of boulders a dry
 # straight line reaches (town_rock_seek.gd); a town in the live repair keeps the 25 Dec rings round the mountains. A probe whose ground
 # is not laid out waits.
@@ -7557,7 +7569,7 @@ func _test_lot_pad() -> void:
 		back = back and is_equal_approx(float(far_per[1][n]), at_f.x * 0.1)
 
 	var near_per: Array = TL.spot_plan(town, rp, mends[0], [8.0, 0.0, 0.0, 3], grid_spots) if not mends.is_empty() else [[], [], []]
-	check((near_per[0] as Array).size() >= 10, "repair 6: next to the box the buffer is re-blended too (its own lot's rect is not kept; %d spots)" % (near_per[0] as Array).size())
+	check((near_per[0] as Array).size() == 20, "repair 6: next to the box the buffer is re-blended too (its own lot's rect is not kept; %d spots)" % (near_per[0] as Array).size())
 	town.items = tr_items
 	tr_items.trees = [[Vector3(6.3, 0.0, 0.0), "oak"]]
 	var edge_t: Dictionary = {"id": "lp", "jobs": [], "log": [], "inn": {"state": "site", "try": 0}}
@@ -7565,6 +7577,18 @@ func _test_lot_pad() -> void:
 	check(edge_t["jobs"].size() == 1, "a trunk 0.3 m outside the box does not refuse the spot (%s)" % str(edge_t["log"]))
 	town.items = was_items
 	check(back, "repair 6: past the new buffer the old pad goes back to the generated ground (%d spots)" % (far_per[0] as Array).size())
+	var pc = PieceItems.new()
+	town.items = pc
+	pc.top = func(_x, _z): return 0.0   # the old pad is still there
+	var still: int = (TL.spot_plan(town, rp, mends[0], far_p, grid_spots)[0] as Array).size() if not mends.is_empty() else 0
+	pc.top = func(_x, _z): return 0.9   # changed since (a later lot's buffer, a pit, a player's dig)
+	var changed: int = (TL.spot_plan(town, rp, mends[0], far_p, grid_spots)[0] as Array).size() if not mends.is_empty() else -1
+	check(still == 25 and changed == 0, "repair 6 mends only ground still at the old pad's height (%d on the pad, %d changed since)" % [still, changed])
+	pc.top = Callable()
+	pc.boxes = [[Vector2(0.0, 0.0), Vector2(1.0, 1.0), 0.0]]   # a player's piece under the new lot's box
+	var under: Array = TL.level_patches(town, {"id": "lp", "jobs": [], "log": []}, "inn", rect)
+	check(not bool(under[2]) and str(under[3]) == "kept", "a placed piece under the lot's box refuses the spot as kept (%s)" % str(under[3]))
+	town.items = was_items
 
 
 # Live repair 5 (Dave 27 Dec 2026, live 15950: plans laid over the roads; "Really Pax should choose the town hall location").
