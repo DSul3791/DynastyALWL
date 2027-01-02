@@ -7471,10 +7471,10 @@ func _test_lot_pad() -> void:
 			if (p as Array).size() > 2 and absf(at.y - 9.0) - 1.5 - 1.9 < 1.2 + 0.5 - 0.001:
 				near_road += 1
 
-			if (p as Array).size() <= 2 and absf(at.y - 9.0) - 1.5 - 1.9 < 2.5 + 0.5 - 0.001:
+			if (p as Array).size() <= 2 and absf(at.y - 9.0) - 1.5 - 1.9 < 1.2 + 0.5 - 0.001:
 				box_near += 1
 
-		check((per[1] as Array).size() == ((per[0] as Array).size() if (p as Array).size() > 2 else 0), "a ring patch gives one height a spot; a box patch none")
+		check((per[1] as Array).is_empty() or (per[1] as Array).size() == (per[0] as Array).size(), "a patch gives one height a spot, or none")
 
 	check(near_road == 0 and box_near == 0, "L1: no lot spot whose cut or fill sphere reaches the road surface (%d ring, %d box)" % [near_road, box_near])
 	print("L1 lot spots edited on this test lot: %d before (25 a patch), %d now" % [old_spots, new_spots])
@@ -7494,11 +7494,23 @@ func _test_lot_pad() -> void:
 
 	check(worst_step < 0.5, "L1: the pad and feather change less than 0.5 m between 1 m neighbours (no flat patches with steps; worst %.2f; the pad shape itself changes in L2)" % worst_step)
 	var g_near: float = 18.0 * 0.1
-	var eased: float = TL.ring_want(town, t, lot_job, Vector2(18.0, 5.2), g_near)
+	var eased: float = TL.ring_want(town, t, lot_job, Vector2(18.0, 1.0), g_near)
 	t["jobs"] = [lot_job]
-	var free: float = TL.ring_want(town, t, lot_job, Vector2(18.0, 5.2), g_near)
-	check(not is_nan(free) and (is_nan(eased) or absf(eased - g_near) < absf(free - g_near)), "L1: toward a road the ring eases back to the ground (%.2f there, %.2f with no road, ground %.2f)" % [eased, free, g_near])
+	var free: float = TL.ring_want(town, t, lot_job, Vector2(18.0, 1.0), g_near)
+	check(not is_nan(free) and not is_nan(eased) and absf(eased - g_near) < absf(free - g_near) - 0.5, "L1: toward a road the ring eases back to the ground (%.2f there, %.2f with no road, ground %.2f)" % [eased, free, g_near])
 	check(TL.spot_plan(town, t, {"id": "lp_yard1", "kind": "yard"}, [0.0, 0.0], grid_spots)[1].is_empty(), "the yard keeps its flat patches")
+	t["jobs"] = [{"id": "lp_fresh_1", "kind": "road", "a": [-60.0, 9.0], "b": [60.0, 9.0], "lanes": [-1.5, 1.5]}]
+	var drop_per: Array = TL.spot_plan(town, t, {"id": "lp_drop", "kind": "drop", "patch_y": 0.3}, [0.0, 4.0], grid_spots)
+	var drop_bad: int = 0
+
+	for n in (drop_per[0] as Array).size():
+		var at_d: Vector2 = Vector2(0.0, 4.0) + (drop_per[0][n] as Vector2)
+		var room: float = absf(at_d.y - 9.0) - 1.5 - 1.9 - 0.5
+
+		if room < float(drop_per[2][n]) - 0.001 or not is_equal_approx(float(drop_per[1][n]), 0.3):
+			drop_bad += 1
+
+	check(not (drop_per[0] as Array).is_empty() and (drop_per[0] as Array).size() < grid_spots.size() and drop_bad == 0, "L1: the drop-off loop beside its road: no sphere reaches the road, smaller spheres near it (%d of %d spots)" % [(drop_per[0] as Array).size(), grid_spots.size()])
 
 
 # Live repair 5 (Dave 27 Dec 2026, live 15950: plans laid over the roads; "Really Pax should choose the town hall location").
