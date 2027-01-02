@@ -79,7 +79,7 @@ static func _plan_camp(town, t: Dictionary) -> void:
 
 	var first: Array = rows.pop_front()
 	t["camp"] = {"state": "placing", "benches": laid[1], "ring": int(cc.get("benches", 20))}
-	t["jobs"].append(_camp_job(t, "%s_camp" % t["id"], "the town camp", first, rows))
+	t["jobs"].append(_camp_job("%s_camp" % t["id"], "the town camp", first, rows))
 
 
 # The ring of benches round the fire: [blueprint, spot, yaw, nudges], each bench side-on to the fire. A tree in the way (Lane A #2738): a
@@ -123,7 +123,7 @@ static func _lay(town, t: Dictionary, want: Array) -> Array:
 	return [rows, benches]
 
 
-static func _camp_job(t: Dictionary, id: String, name: String, first: Array, rows: Array) -> Dictionary:
+static func _camp_job(id: String, name: String, first: Array, rows: Array) -> Dictionary:
 	return {"id": id, "kind": "build", "works": "camp", "camp": true, "name": name, "state": "open", "workers": [], "after": [],
 		"prio": -20, "site": int(first[0]), "at": [float(first[1]), float(first[2])], "y": float(first[3]), "sites": rows, "stock": {}, "spare": {}}
 
@@ -153,7 +153,7 @@ static func ring_fix(town, t: Dictionary) -> void:
 
 	t["camp"]["next"] = laid[1]   # the seats move to the ring when its order is done (_ring_ready); the camp stays "built" (its fire is a station)
 	t["camp"]["next_job"] = "%s_camp_ring" % t["id"]
-	t["jobs"].append(_camp_job(t, str(t["camp"]["next_job"]), "the benches round the camp fire", first, rows))
+	t["jobs"].append(_camp_job(str(t["camp"]["next_job"]), "the benches round the camp fire", first, rows))
 	town._log(t, "Pax lays %d benches round the camp fire, two seats each" % (laid[1] as Array).size())
 
 

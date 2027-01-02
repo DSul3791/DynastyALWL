@@ -77,6 +77,9 @@ class FakeTown:
 	var _dirty: bool = false
 	var logged: Array = []
 
+	func saved_soon() -> bool:   # the town save is marked (town._dirty, as server_town)
+		return _dirty
+
 	func _v3(p: Vector2) -> Vector3:
 		return Vector3(p.x, 0.0, p.y)
 
@@ -165,6 +168,7 @@ func _old_world() -> void:
 	TownCamp.ring_fix(town, t)
 	check((t["jobs"] as Array).size() == 1 and str(t["jobs"][0]["id"]) == "ow_camp_ring" and (t["camp"]["next"] as Array).size() == 20 and int(t["camp"]["ring"]) == 20,
 		"an old camp gets the 20 bench ring as one camp order (%s)" % str(t["jobs"].map(func(j): return j["id"])))
+	check(town.saved_soon(), "the ring order is saved with the town")
 	check(str(t["camp"]["state"]) == "built" and TownCamp.camp_seats(t) and (t["camp"]["benches"] as Array).size() == 4, "while it builds, the camp stays built and the old 4 benches are the seats")
 	TownCamp.ring_fix(town, t)
 	check((t["jobs"] as Array).size() == 1, "the ring is laid once")
