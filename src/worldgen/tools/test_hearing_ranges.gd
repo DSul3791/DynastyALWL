@@ -171,7 +171,7 @@ func _init() -> void:
 	check(held.all(func(id): return int(st.animals[id]["state"]) == AnimalsScript.WARN + held.find(id)), "and leaves big game standing its ground, charging or recovering as it was")
 
 	# Players: the SOUND_MAP table matches the code.
-	var doc: String = FileAccess.get_file_as_string("res://docs/SOUND_MAP.md")
+	var doc: String = FileAccess.get_file_as_string("res://docs/SOUND_MAP.md").replace("\r\n", "\n")
 	check(doc.contains("## Who hears what, how far"), "SOUND_MAP has the hearing table")
 	var rows: Dictionary = {
 		"Footsteps, walking or running": SoundStage.OTHER_STEP_REACH_M,
