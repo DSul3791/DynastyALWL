@@ -199,8 +199,8 @@ func _init() -> void:
 	# 3. Camp: the sites fill from the piles and felled logs, and stand as built pieces. A player cannot take a camp pile.
 	var log_n: int = items.table.number_of("log")
 
-	for k in 6:
-		items.drop_in_world(log_n, 1, Vector3(5.0 + float(k), 10.0, 8.0), 0, 0.0, 0.0, 0.4)   # logs the centre clearing felled
+	for k in 24:   # one a bench (20 round the fire, Dave 2 Jan 2027) and the fire's
+		items.drop_in_world(log_n, 1, Vector3(5.0 + float(k % 12), 10.0, 8.0 + floorf(k / 12.0)), 0, 0.0, 0.0, 0.4)   # logs the centre clearing felled
 
 	for item in ["stone", "stick"]:
 		town._camp_put(t, item, 40)   # a full day's gathering on the piles (part 1 proved the gathering)
@@ -228,7 +228,7 @@ func _init() -> void:
 	camp_job["workers"] = ["town_1_w1"]
 	steps = 0
 
-	while steps < 600 and str(camp_job.get("state", "")) != "done":
+	while steps < 2000 and str(camp_job.get("state", "")) != "done":
 		town._build_step(t, camp_job)
 		steps += 1
 

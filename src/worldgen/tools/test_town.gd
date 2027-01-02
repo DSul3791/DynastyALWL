@@ -1967,7 +1967,7 @@ func _test_keeper_sale() -> void:
 
 	if sm_id != "":   # Dave 26 Dec 2026 (live 15950): "standing out in a field when they have benches next to the fire to sit on"
 		var sm_bench: Vector3 = town.stand_spot(town.staff[sm_id])
-		check(sm_bench.is_equal_approx(town._bench_seat(t2, town.staff[sm_id])) and Vector2(sm_bench.x, sm_bench.z).length() < 4.5,
+		check(sm_bench.is_equal_approx(town._bench_seat(t2, town.staff[sm_id])) and Vector2(sm_bench.x, sm_bench.z).length() < 6.0,
 			"with the camp set and no hall standing, he sits on a camp bench by the fire, not in the field (%s)" % str(sm_bench))
 		var sm_npc: Dictionary = {"id": sm_id, "pos": sm_bench}
 		var no_bench: Dictionary = town._plan_of(sm_npc)

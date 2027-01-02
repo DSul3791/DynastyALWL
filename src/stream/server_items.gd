@@ -11,6 +11,7 @@ extends RefCounted
 const FlameRules := preload("res://src/shared/flame_rules.gd")
 const SortRules := preload("res://src/shared/sort_rules.gd")   # Sort both: the pack's own sort rule (QA #190, #191)
 const RoomSmoke := preload("res://src/shared/room_smoke.gd")   # smoke fills a closed room (QA #172)
+const SeatPick := preload("res://src/shared/seat_pick.gd")   # left side first, two to a Log - Bench (Dave 2 Jan 2027)
 const MineSites := preload("res://src/worldgen/runtime/mine_sites.gd")   # what an abandoned mine left behind (cave scatter kind 2)
 const Mentors := preload("res://src/stream/server_mentors.gd")   # mentor and apprentice: faster practice beside a much better player
 const HeirloomRules := preload("res://src/shared/heirloom_rules.gd")   # G5 slice 3: the heirloom piece an old hoard or old remains can hold
@@ -379,6 +380,7 @@ const CRAFT_WAIT_REPAIR := 3   # the station is worn out
 const CRAFT_WAIT_ROOM := 4     # the finished craft has no room (pack, chest or the station's store)
 const CRAFT_WAIT_FIRE := 5     # the fire is out
 var _stance: Dictionary = {}        # peer -> 0 stand, 1 crouch, 2 sit, 3 lie
+var _seat_at: Dictionary = {}       # peer -> the seat spot he sits on (Vector3, from the client's sit); two never share a spot (SeatPick, Dave 2 Jan 2027)
 var _stance_set_msec: Dictionary = {}   # peer -> when the player last chose a stance (_set_stance): the walk-off rule waits STANCE_SETTLE_MS after it
 # E on a chair or a bed moves the body onto it in one frame (terrain_client _sit_on_seat, _lie_on_bed). The next position report reads that jump as a
 # sprint and the walk-off rule stood the player up at once (Dave 12 Dec 2026, live 13174: "I bounce in and then out of the bed. it does the same with a chair").
@@ -1049,6 +1051,7 @@ func note_spots_on_close() -> void:
 
 func peer_left(peer: int) -> void:
 	_site_after_craft.erase(peer)
+	_seat_at.erase(peer)
 	_in_fire_s.erase(peer)
 	_smoke_hit_s.erase(peer)
 	_smoke_told.erase(peer)
@@ -1981,7 +1984,7 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		_fuel(peer, inv, a)
 		_goal_fire_tier(peer, a, fuel_tier)
 	elif kind == Net.ACT_STANCE:
-		_set_stance(peer, a)
+		_set_stance(peer, a, at)
 	elif kind == Net.ACT_SLEEP:
 		_sleep(peer, a)
 	elif kind == Net.ACT_LIGHT:
@@ -9605,6 +9608,30 @@ func crew_site_remove(id: int, town_id: String, check: bool = false) -> bool:
 		_take_down_site(CREW_PEER, null, id, true)
 
 	return true
+
+# A town takes down one of its own built pieces, as a player takes down his (coordinator 2 Jan 2027: the camp's old benches once the 20-bench
+# ring stands, R-NPC-TOWN-CAMP-BENCHES). Never a player's piece (owner is the town); never while a player is within 1 m of it (sitting on it
+# or by it: try again later); never one with goods in it. -> [1, what it was built from ([item id, count] rows, for the town to use)] taken
+# down, [0, []] not now, [-1, []] gone or not the town's.
+func crew_take_down(id: int, town_id: String) -> Array:
+	var it: Dictionary = _items.get(id, {})
+
+	if it.is_empty() or not it.has("struct") or it["struct"].has("site") or str(it["struct"].get("owner", "")) != town_id:
+		return [-1, []]
+
+	for peer in _peer_pos:
+		if int(peer) != CREW_PEER and Vector2((_peer_pos[peer] as Vector3).x - (it["pos"] as Vector3).x, (_peer_pos[peer] as Vector3).z - (it["pos"] as Vector3).z).length() < 1.0:
+			return [0, []]
+
+	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
+
+	if not _struct_empty(id) or _holds_station(it, def) or (bool(def.get("piece", false)) and _holds_up(it, id)):
+		return [0, []]
+
+	var back: Array = _refund_cost(_blueprints[int(_blueprint_of_kit[str(def["kit"])])], it) if _blueprint_of_kit.has(str(def.get("kit", ""))) else []
+	_remove_struct(id, it, def)
+	return [1, back]
+
 
 # --- The town's camp fire (Dave 21 Dec 2026: the workers keep the town fire fed for a couple of days): found, read and fed by the crew ---
 
@@ -26322,8 +26349,22 @@ func _load_ratio(peer: int) -> float:
 
 # Stance changes (0 stand, 1 crouch, 2 sit, 3 lie). Fainted or waking players cannot choose; the answer
 # (the confirmed stance) goes back in the next strain message.
-func _set_stance(peer: int, wanted: int) -> void:
+func _set_stance(peer: int, wanted: int, seat: Vector3 = Vector3.ZERO) -> void:
 	if wanted < 0 or wanted > 3 or not _peer_key.has(peer) or _forced_sleep(peer) or knock.down(peer):
+		return
+
+	if seat != Vector3.ZERO and _peer_pos.has(peer) and Vector2(seat.x - _peer_pos[peer].x, seat.z - _peer_pos[peer].z).length() > 3.0:
+		seat = Vector3.ZERO   # not a seat he is at: a plain sit
+
+	if wanted != 2 or seat == Vector3.ZERO:
+		_seat_at.erase(peer)
+
+	if wanted == 2 and seat != Vector3.ZERO and _seat_taken(peer, seat):
+		# Dave 2 Jan 2027 ("Maximum two people per bench"): two players pressed E on the same spot; the later one stands up again
+		_say(peer, "Someone is already sitting there.")
+		_stance[peer] = 0
+		_seat_at.erase(peer)
+		_strain_sent.erase(peer)
 		return
 
 	if wanted == 3 and int(_stance.get(peer, 0)) != 3 and _is_wet(peer) and _bed_near(peer):
@@ -26339,7 +26380,19 @@ func _set_stance(peer: int, wanted: int) -> void:
 		if wanted != 3:
 			_end_sleep(peer)
 
+		if wanted == 2 and seat != Vector3.ZERO:
+			_seat_at[peer] = seat
+
 	_strain_sent.erase(peer)
+
+
+# True when another sitting player holds a seat spot within SeatPick.TAKEN_M of `seat`. NPC seats are checked by the client only.
+func _seat_taken(peer: int, seat: Vector3) -> bool:
+	for other in _seat_at:
+		if int(other) != peer and _peer_key.has(other) and int(_stance.get(other, 0)) == 2 and SeatPick.taken(seat, [_seat_at[other]]):
+			return true
+
+	return false
 
 
 # --- Sleep (job 86, data/items/sleep.json) ---

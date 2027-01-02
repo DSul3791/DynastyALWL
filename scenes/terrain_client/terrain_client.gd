@@ -38,6 +38,7 @@ extends Node
 
 const GroundEditApply := preload("res://src/client/ground_edit_apply.gd")
 const KeyBindings := preload("res://src/client/key_bindings.gd")
+const SeatPick := preload("res://src/shared/seat_pick.gd")   # which seat spot: the left side first (Dave 2 Jan 2027)
 const Screenshots := preload("res://src/client/screenshots.gd")
 const RaftBobScript := preload("res://src/client/raft_bob.gd")
 const Layout := preload("res://src/worldgen/runtime/terrain_layout.gd")
@@ -6945,12 +6946,16 @@ func _sit_on_seat(seat_pos: Vector3, yaw_deg: float, def: Dictionary) -> void:
 	var local: Vector3 = turn.inverse() * (body.global_position - seat_pos)
 	var face: String = str(def.get("sit_face", "front"))
 	var spot: Vector3 = Vector3.ZERO
-	var best: float = INF
+	var facing_z: float = (1.0 if local.z > 0.0 else -1.0) if face == "sides" else -1.0
+	var free_x: Variant = SeatPick.free_spot(seat_pos, turn, def.get("sit_spots_x", [0.0]), facing_z, _seat_sitters(seat_pos))   # Dave 2 Jan 2027: the left side first, then the right
 
-	for x in def.get("sit_spots_x", [0.0]):   # the spot along the seat nearest the player (a bench has three)
-		if absf(float(x) - local.x) < best:
-			best = absf(float(x) - local.x)
-			spot.x = float(x)
+	if free_x == null:
+		if items != null:
+			items._on_notice("This bench is full." if (def.get("sit_spots_x", [0.0]) as Array).size() > 1 else "Someone is already sitting there.")
+
+		return
+
+	spot.x = float(free_x)
 
 	var front: Vector3
 
@@ -6981,6 +6986,25 @@ func _sit_on_seat(seat_pos: Vector3, yaw_deg: float, def: Dictionary) -> void:
 		_seat = {"at": at, "front": front, "top": seat_pos.y + float(def.get("seat_m", SEAT_TOP_M))}
 		stance.seated = true
 
+		if items != null:
+			items.request_stance(StanceScript.SIT, at)   # the seat spot: the server stands up a second player who pressed E on it at the same moment
+
+
+# Where the other sitters near a seat are: NPC bodies and the other players within 2 m (SeatPick takes the spots they are on).
+func _seat_sitters(seat_pos: Vector3) -> Array:
+	var out: Array = []
+
+	if _npc_view != null:
+		for row in _npc_view.within(seat_pos, 2.0):
+			out.append(row["pos"])
+
+	if _player_view != null:
+		for row in _player_view.drawn():
+			if Vector2((row["pos"] as Vector3).x - seat_pos.x, (row["pos"] as Vector3).z - seat_pos.z).length() <= 2.0:
+				out.append(row["pos"])
+
+	return out
+
 
 # How far to raise the body so its hips joint rests on the seat top: measured from the posed skeleton each frame, so it holds for any clip, body or seat.
 func _seat_lift() -> float:
@@ -7003,6 +7027,9 @@ func _seat_lift() -> float:
 func _hold_seat() -> bool:
 	if _seat.is_empty():
 		return false
+
+	if items != null and int(items.stance_confirmed) != StanceScript.SIT and Time.get_ticks_msec() - _stance_asked_msec > STANCE_ASK_MS * 2:
+		_on_stance_from_server(int(items.stance_confirmed))   # a refusal that came inside the ask window (two on one seat spot): the server's stance wins after it
 
 	if stance.stance != StanceScript.SIT:
 		_leave_seat()
