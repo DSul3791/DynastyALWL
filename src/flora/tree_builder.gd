@@ -2634,6 +2634,11 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 			at = clumps[rng.randi() % clumps.size()] + Vector3(rng.randf_range(-0.06, 0.06), rng.randf_range(-0.1, 0.0), rng.randf_range(-0.06, 0.06))   # at a card's lowest corner, under the clump
 			if not blossom and (cherry or pear):
 				at = clumps[rng.randi() % clumps.size()]   # the stalk starts at the card's corner itself, so the fruit hangs from the clump (it floated up to 10 cm off it)
+				if cherry:   # 2.5 cm out from the corner, away from the trunk: the bunch hangs in the light at the card's edge (lane pictures 9f2da790); no rng draw
+					var away: Vector2 = Vector2(at.x - center.x, at.z - center.z)
+					if away.length() > 0.01:
+						away = away.normalized() * 0.025
+						at += Vector3(away.x, 0.0, away.y)
 		if blossom:
 			# WORST_TEN item 6 (1 Jan 2027): a blossom bud was a _cluster heap of 8-10 diamonds 30 cm across (64-80 triangles). Now a spray of
 			# BLOSSOM_SPRAY five-petal flowers, 9-12 cm across (20 triangles each, the yellow centre (8) on the first only): 68 a bud. Fewer
@@ -2679,20 +2684,22 @@ const BERRY_PROFILE := [[0.0, 1.0], [0.85, 0.5], [0.95, -0.35], [0.0, -0.9]]    
 const AGGREGATE_PROFILE := [[0.0, 0.95], [0.7, 0.7], [1.0, 0.0], [0.75, -0.65], [0.0, -0.9]]   # raspberry, blackberry, cloudberry: 5 sides, 30 triangles, drupelets by vertex
 const CONE_PROFILE := [[0.0, 0.55], [0.75, 0.45], [1.0, 0.0], [0.6, -0.6], [0.0, -1.15]]       # wild strawberry: 6 sides, 36 triangles, seed dots by vertex
 const PEAR_PROFILE := [[0.0, 1.5], [0.3, 1.42], [0.45, 1.0], [0.7, 0.4], [1.0, -0.2], [0.85, -0.8], [0.0, -0.95]]   # pear: 6 sides, 60 triangles
-# Fruit on the cherry model by species: [radius m, height share, most on one bud]. Cherries about 1.4 times life; big fruit at life size.
+# Fruit on the cherry model by species: [radius m, height share, most on one bud]. Cherries about 1.8 times life (1.4 did not show from 3 m under the crown,
+# lane pictures 9f2da790, 2 Jan 2027); big fruit at life size.
 const STONE_FRUIT := {
-	"cherry": [0.015, 1.0, 3], "plum": [0.026, 1.15, 1], "damson": [0.017, 1.2, 2], "night_plum": [0.024, 1.1, 1], "fig": [0.026, 1.2, 1], "olive": [0.012, 1.3, 2],
+	"cherry": [0.019, 1.0, 3], "plum": [0.026, 1.15, 1], "damson": [0.017, 1.2, 2], "night_plum": [0.024, 1.1, 1], "fig": [0.026, 1.2, 1], "olive": [0.012, 1.3, 2],
 	"pomegranate": [0.045, 0.95, 1], "mango": [0.05, 1.35, 1], "orange": [0.04, 0.95, 1], "lemon": [0.035, 1.3, 1],
 }
 # Their colours (the old diamonds were all cherry red). The Night plum keeps CHERRY_TINT: its flora.json fruit_color recolours it in _fruit_finish.
 const STONE_FRUIT_TINT := {
+	"sour_cherry": Color(0.86, 0.1, 0.08),   # a bright red (real sour cherries); CHERRY_TINT read black in the crown's shade
 	"plum": Color(0.36, 0.14, 0.36), "damson": Color(0.2, 0.12, 0.32), "fig": Color(0.36, 0.2, 0.3), "olive": Color(0.26, 0.32, 0.12), "pomegranate": Color(0.7, 0.1, 0.1),
 	"mango": Color(0.9, 0.55, 0.15), "orange": Color(1.0, 0.5, 0.05), "lemon": Color(0.95, 0.85, 0.2),
 }
 # Bush and ground berries by species: [radius m, shape, fewest, most on one bunch, height share]. About 1.4 times life size.
 const BERRY_SHAPES := {
 	"raspberry": [0.013, "aggregate", 1, 2, 1.0], "bramble": [0.014, "aggregate", 1, 3, 1.25], "wild_rose": [0.011, "round", 1, 2, 1.5], "blueberry": [0.0075, "round", 3, 5, 0.9],
-	"juniper": [0.0055, "round", 3, 5, 1.0], "elder": [0.0045, "round", 4, 5, 1.0], "hawthorn": [0.0075, "round", 3, 5, 1.1], "sea_buckthorn": [0.0055, "round", 3, 5, 1.15],
+	"juniper": [0.0055, "round", 3, 5, 1.0], "elder": [0.0045, "round", 4, 5, 1.0], "hawthorn": [0.0075, "round", 3, 5, 1.1], "sea_buckthorn": [0.0065, "round", 3, 5, 1.15],
 	"drakethorn": [0.008, "round", 3, 4, 1.0], "sunberry": [0.008, "round", 3, 5, 1.0], "honeyspindle": [0.009, "round", 2, 4, 1.4], "sleetberry": [0.006, "round", 3, 5, 1.0],
 	"sunsilver_vine": [0.008, "round", 2, 4, 1.0], "blackthorn": [0.0085, "round", 2, 3, 1.05],
 	"wild_strawberry": [0.0105, "cone", 1, 2, 1.0], "lingonberry": [0.006, "round", 3, 5, 1.0], "cranberry": [0.0075, "round", 2, 3, 1.0],
