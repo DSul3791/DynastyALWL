@@ -2697,12 +2697,13 @@ const STONE_FRUIT_TINT := {
 	"plum": Color(0.36, 0.14, 0.36), "damson": Color(0.2, 0.12, 0.32), "fig": Color(0.36, 0.2, 0.3), "olive": Color(0.26, 0.32, 0.12), "pomegranate": Color(0.7, 0.1, 0.1),
 	"mango": Color(0.9, 0.55, 0.15), "orange": Color(1.0, 0.5, 0.05), "lemon": Color(0.95, 0.85, 0.2),
 }
-# Bush and ground berries by species: [radius m, shape, fewest, most on one bunch, height share]. About 1.4 times life size.
+# Bush and ground berries by species: [radius m, shape, fewest, most on one bunch, height share]. About 1.4 times life size (read_radius draws small
+# ones bigger). Juniper 2-4, raspberry rate 0.35, sloes 1-2 at 0.18: test_flora_budget counts vertices (Lane B 28c08447, 2 Jan 2027).
 const BERRY_SHAPES := {
 	"raspberry": [0.013, "aggregate", 1, 2, 1.0], "bramble": [0.014, "aggregate", 1, 3, 1.25], "wild_rose": [0.011, "round", 1, 2, 1.5], "blueberry": [0.0075, "round", 3, 5, 0.9],
-	"juniper": [0.0055, "round", 3, 5, 1.0], "elder": [0.0045, "round", 4, 5, 1.0], "hawthorn": [0.0075, "round", 3, 5, 1.1], "sea_buckthorn": [0.0055, "round", 3, 5, 1.15],
+	"juniper": [0.0055, "round", 2, 4, 1.0], "elder": [0.0045, "round", 4, 5, 1.0], "hawthorn": [0.0075, "round", 3, 5, 1.1], "sea_buckthorn": [0.0055, "round", 3, 5, 1.15],
 	"drakethorn": [0.008, "round", 3, 4, 1.0], "sunberry": [0.008, "round", 3, 5, 1.0], "honeyspindle": [0.009, "round", 2, 4, 1.4], "sleetberry": [0.006, "round", 3, 5, 1.0],
-	"sunsilver_vine": [0.008, "round", 2, 4, 1.0], "blackthorn": [0.0085, "round", 2, 3, 1.05],
+	"sunsilver_vine": [0.008, "round", 2, 4, 1.0], "blackthorn": [0.0085, "round", 1, 2, 1.05],
 	"wild_strawberry": [0.0105, "cone", 1, 2, 1.0], "lingonberry": [0.006, "round", 3, 5, 1.0], "cranberry": [0.0075, "round", 2, 3, 1.0],
 	"crowberry": [0.005, "round", 2, 4, 1.0], "cloudberry": [0.011, "aggregate", 1, 1, 1.0],
 }
@@ -3332,7 +3333,7 @@ const RASPBERRY_CANE := Color(0.62, 0.50, 0.34)
 const RASPBERRY_BERRY := Color(0.82, 0.06, 0.14)
 const RASPBERRY_UNRIPE := Color(0.85, 0.75, 0.25)
 const SHRUB_LOOKS := {
-	"raspberry": {"fill": 16, "canes": [12, 14], "segs": 4, "thorn_n": 3, "base": 0.3, "arch": 0.25, "reach": 1.3, "sprays": 8, "rate": 0.4, "cluster": 0.07, "cane": RASPBERRY_CANE, "leaf": 0.55, "fruit": RASPBERRY_BERRY, "unripe": RASPBERRY_UNRIPE, "flower": Color(1.0, 0.98, 0.95), "thorns": true},
+	"raspberry": {"fill": 16, "canes": [12, 14], "segs": 4, "thorn_n": 3, "base": 0.3, "arch": 0.25, "reach": 1.3, "sprays": 8, "rate": 0.35, "cluster": 0.07, "cane": RASPBERRY_CANE, "leaf": 0.55, "fruit": RASPBERRY_BERRY, "unripe": RASPBERRY_UNRIPE, "flower": Color(1.0, 0.98, 0.95), "thorns": true},
 	"bramble": {"fill": 24, "fill_r": 0.75, "canes": [8, 9], "segs": 4, "thorn_n": 2, "arch": 0.6, "reach": 1.5, "sprays": 8, "rate": 0.6, "ripe_share": 0.6, "cluster": 0.04, "cane": Color(0.45, 0.25, 0.22), "leaf": 0.8, "fruit": Color(0.07, 0.03, 0.09), "unripe": Color(0.9, 0.08, 0.1), "flower": Color(1.0, 0.97, 0.97), "thorns": true},
 	"wild_rose": {"bloom_in": ["spring", "summer"], "fill": 14, "canes": [10, 11], "segs": 5, "thorn_n": 4, "sprays": 6, "arch": 0.35, "reach": 1.0, "rate": 0.0, "cluster": 0.045, "cane": Color(0.45, 0.30, 0.22), "leaf": 0.65, "fruit": Color(1.0, 0.18, 0.1), "unripe": Color(1.0, 0.55, 0.3), "flower": null, "blossom": Color(1.0, 0.25, 0.55), "thorns": true},
 	"blackthorn": {"canes": [14, 18], "base": 0.2, "arch": 0.55, "reach": 1.4, "rate": 0.12, "cane": Color(0.20, 0.17, 0.15), "leaf": 0.32, "fruit": Color(0.4, 0.45, 0.9), "unripe": Color(0.5, 0.6, 0.5), "flower": null, "thorns": true},
@@ -3789,7 +3790,7 @@ static func _blackthorn(bark: Acc, leaves: Acc, rng: RandomNumberGenerator, h: f
 			elif not bare:
 				_leaf_spray(leaves, rng, n, Vector3(rng.randfn(), rng.randf_range(-0.3, 0.5), rng.randfn()), crown * 0.11, shade * 1.05)
 
-				if not far and rng.randf() < 0.22 and bool(state["fruit"]):
+				if not far and rng.randf() < 0.18 and bool(state["fruit"]):   # 0.18 and 1-2 sloes a bunch: test_flora_budget (vertices), Lane B 28c08447
 					_berry_bunch(crop, rng, n, n + Vector3(0.0, -0.025, 0.0), BERRY_SHAPES["blackthorn"], SLOE_COLOR, bool(state.get("mid", false)))   # sloes on short stalks (fruit pass: diamonds)
 
 	# Leaf sprays low in the bush as well, so it is full from the top down to the ground (Dave 2026-10-23).
@@ -4381,7 +4382,7 @@ static func _reed_stand(look: Dictionary, bark: Acc, leaves: Acc, rng: RandomNum
 # Reference: juniper dense blue-green needles with blue-black cones; gorse spiny green mound with yellow flowers all year; elder tall many-stemmed with white umbels and black berries; hawthorn thorny, white May blossom, red haws;
 # sea buckthorn silvery narrow leaves with orange berries crowded on thorny stems; sage and rosemary low grey-green aromatic mounds with blue-violet flowers. The fantasy shrubs follow their listed colours.
 const CANE_SHRUBS := {
-	"juniper": {"fill": 18, "fill_r": 0.5, "canes": [12, 14], "segs": 3, "thorn_n": 0, "arch": 0.1, "reach": 0.7, "sprays": 10, "rate": 0.25, "cluster": 0.03, "cane": Color(0.35, 0.25, 0.18), "leaf": 0.35, "fruit": Color(0.2, 0.25, 0.4), "unripe": Color(0.35, 0.5, 0.3), "flower": null, "thorns": false},
+	"juniper": {"fill": 18, "fill_r": 0.5, "canes": [12, 14], "segs": 3, "thorn_n": 0, "arch": 0.1, "reach": 0.7, "sprays": 10, "rate": 0.2, "cluster": 0.03, "cane": Color(0.35, 0.25, 0.18), "leaf": 0.35, "fruit": Color(0.2, 0.25, 0.4), "unripe": Color(0.35, 0.5, 0.3), "flower": null, "thorns": false},
 	"gorse": {"bloom_in": ["spring", "summer", "autumn", "winter"], "fill": 18, "canes": [14, 16], "segs": 3, "thorn_n": 5, "arch": 0.3, "reach": 0.9, "sprays": 8, "rate": 0.0, "cane": Color(0.25, 0.3, 0.15), "leaf": 0.45, "fruit": Color(0.3, 0.25, 0.1), "unripe": Color(0.4, 0.5, 0.2), "flower": Color(1.0, 0.85, 0.1), "thorns": true},
 	"dwarf_birch": {"fill": 14, "canes": [10, 12], "segs": 3, "thorn_n": 0, "arch": 0.4, "reach": 0.9, "sprays": 7, "rate": 0.0, "cane": Color(0.35, 0.22, 0.15), "leaf": 0.7, "fruit": Color(0.5, 0.4, 0.2), "unripe": Color(0.5, 0.5, 0.3), "flower": null, "thorns": false},
 	"saltbush": {"fill": 14, "canes": [10, 12], "segs": 3, "thorn_n": 0, "arch": 0.3, "reach": 1.0, "sprays": 8, "rate": 0.0, "cane": Color(0.55, 0.55, 0.45), "leaf": 0.95, "fruit": Color(0.8, 0.8, 0.6), "unripe": Color(0.7, 0.75, 0.55), "flower": null, "thorns": false},
