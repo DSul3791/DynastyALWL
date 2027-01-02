@@ -6202,7 +6202,7 @@ func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
 
 	var mid_at: Array = wc.get("middle", [(lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5])   # the plan's own middle (the pavilion's hexagon), else its box's
 	var middle: Vector3 = Vector3(float(mid_at[0]), 0.0, float(mid_at[1])).rotated(Vector3.UP, deg_to_rad(float(yaw)))
-	var anchor: Vector2 = mid - Vector2(middle.x, middle.z)
+	var anchor: Vector2 = mid + TownLots.spot_shift(t, w, k) - Vector2(middle.x, middle.z)   # a fixed place moved off a road or building keeps its turn (TownLots.level_lot)
 	var box: Vector3 = Vector3((lo.x + hi.x) * 0.5, 0.0, (lo.y + hi.y) * 0.5).rotated(Vector3.UP, deg_to_rad(float(yaw)))
 	var margin: float = float(cfg.get("lot_margin_m", 2.0))
 	var across: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(float(yaw)))   # the plan's x
@@ -6507,7 +6507,7 @@ func _lot_taken(t: Dictionary, w: String, rect: Dictionary) -> bool:
 	var mine: Rect2 = _lot_box(rect).grow(gap)
 
 	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) != "lot" or not job.has("rect") or str(job.get("id", "")).begins_with("%s_%s_lot" % [t["id"], w]):
+		if str(job.get("kind", "")) != "lot" or not job.has("rect") or job.has("of") or str(job.get("id", "")).begins_with("%s_%s_lot" % [t["id"], w]):
 			continue
 
 		var other: String = str(job["id"]).trim_prefix("%s_" % t["id"]).get_slice("_lot", 0)
