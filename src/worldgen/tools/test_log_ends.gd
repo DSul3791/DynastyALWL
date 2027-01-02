@@ -80,18 +80,7 @@ func _init() -> void:
 	_check(log_mesh.get_surface_count() == 2 and absf(_radius_at(dv, 1.5) - _radius_at(drawn_side, 1.5)) < 0.0005 and absf(_radius_at(dv, -1.5) - _radius_at(drawn_side, -1.5)) < 0.0005 and _radius_at(dv, 1.5) > _radius_at(dv, -1.5), "the drawn 3 m log: caps as wide as its side at both ends (butt %.3f, top %.3f)" % [_radius_at(dv, 1.5), _radius_at(dv, -1.5)])
 	_check(_wound_out(drawn_caps), "the drawn log's caps face out")
 	_check(InventoryView.LOG_SIDES >= 16, "log ends are round (%d sides)" % InventoryView.LOG_SIDES)
-	var face: ArrayMesh = InventoryView.cut_face(0.3, 64)
-	_check(face.get_surface_count() == 1 and absf(_radius_at_y(face) - 0.3) < 0.001, "a stump's cut face is as wide as its drum top")
-	_check(_wound_out(face.surface_get_arrays(0)), "a stump's cut face faces up")
+	# test_wood_shapes checks the stump's cut face (it sits on the stump lathe's own top ring).
 	_check(InventoryView.cut_end_material().albedo_texture != null, "the cut-wood face texture loads")
 	print("test_log_ends: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	quit(1 if _failures > 0 else 0)
-
-
-func _radius_at_y(mesh: ArrayMesh) -> float:
-	var r: float = 0.0
-
-	for v in (mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
-		r = maxf(r, Vector2(v.x, v.z).length())
-
-	return r
