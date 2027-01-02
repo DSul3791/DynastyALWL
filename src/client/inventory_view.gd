@@ -5589,6 +5589,7 @@ uniform vec3 moss_color").replace("\tALBEDO = mix(stone * (0.85 + 0.3 * mottle),
 	if not look.is_empty():
 		entry["mesh"] = RockShape.near_mesh(int(look["sh"]))
 		entry["far"] = RockShape.far_mesh(int(look["sh"]))
+		entry["low"] = RockShape.low_mesh(int(look["sh"]))   # Low, past ROCK_LOW_NEAR_M
 
 	_boulders[id] = entry
 	_rock_cell_dirty(id)
@@ -5616,6 +5617,10 @@ const ROCK_BLOCK := 3        # cells a side of a drawing block (96 m)
 const ROCK_SKIRT_DRAW_M := 70.0    # talus chunks are small: drawn nearer than the rocks
 const ROCK_SKIRT_LOW_M := 30.0     # Low: talus only round the blocks nearest the player
 const ROCK_LOW_SMALL_R := 0.8      # Low: rocks smaller than this radius drawn only to ROCK_FULL_M
+# Low: a shaped rock draws its far version (120 faces, what the player touches) this near, past it its low version (60 faces, up to 0.24 radii off
+# on a slab's ledge, so never near; Lane A 2 Jan 2027: Low +1.0 ms with the far version everywhere). Measured like every rock reach from the block's
+# middle plus half a block (48 m): 20 keeps the far version on the player's whole block and the nearest neighbours.
+const ROCK_LOW_NEAR_M := 20.0
 const ROCK_FULL_M := 70.0          # nearer than this (block middle) whole rocks are drawn full (320 faces) with shadows; farther, 80 faces and none
 # (rocks10: +1.5 ms at Low against dev, with every rocky-ground rock at 320 faces and casting shadows to 160 m)
 const FIELD_TALL := 1.4      # a rocky-ground rock stands taller than the flat ore-rock mesh (coordinator on rocks8: "tall not flat")
@@ -6046,7 +6051,11 @@ func _rock_refill(block: Vector2i) -> void:
 					var place: Transform3D = Transform3D(_rock_basis(entry), entry["pos"]) * _rock_lump_xf(entry)
 					var far: Mesh = entry["far"] if entry.has("far") else OreRockLook.low_of(entry["mesh"])
 					var colour: Color = entry["colour"]   # a shaped rock's stone colour (MultiMesh custom data); none for the others
-					if _rock_low:   # every rock light (Low has no sun shadows anyway); the small ones only near, the big ones as far as ever
+					if _rock_low and entry.has("low"):   # a shaped rock on Low: its far version (what the player touches) near, its low version past that
+						var reach: float = ROCK_DRAW_M if float(entry["radius"]) >= ROCK_LOW_SMALL_R else ROCK_FULL_M
+						_rock_put(groups, far, entry["material"], false, ROCK_LOW_NEAR_M, 0.0, place, colour)
+						_rock_put(groups, entry["low"], entry["material"], false, reach, ROCK_LOW_NEAR_M, place, colour)
+					elif _rock_low:   # every rock light (Low has no sun shadows anyway); the small ones only near, the big ones as far as ever
 						_rock_put(groups, far, entry["material"], false, ROCK_DRAW_M if float(entry["radius"]) >= ROCK_LOW_SMALL_R else ROCK_FULL_M, 0.0, place, colour)
 					else:
 						_rock_put(groups, entry["mesh"], entry["material"], true, ROCK_FULL_M, 0.0, place, colour)

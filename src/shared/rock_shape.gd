@@ -70,6 +70,7 @@ const ORE_LOOKS := ["copper", "tin", "iron", "meteorite"]   # OreRockLook.FRAGME
 
 static var _table: Array = []   # per shape: {"name", "h", "hulls": [PackedVector3Array], "far": PackedVector3Array, "far_pts": its corners once each}
 static var _far_meshes: Dictionary = {}    # shape -> its far version's ArrayMesh
+static var _low_meshes: Dictionary = {}    # shape -> its low version's ArrayMesh (Low quality, past the near ring)
 static var _near_meshes: Dictionary = {}   # shape -> its near version (GLB mesh, or the far version until the GLB is in)
 
 
@@ -99,13 +100,19 @@ static func shapes() -> Array:
 			for k in range(0, flat.size() - 2, 3):
 				far.append(Vector3(float(flat[k]), float(flat[k + 1]), float(flat[k + 2])))
 
+			var low: PackedVector3Array = PackedVector3Array()   # the lighter far version Low draws past its near ring (never touched)
+			var low_flat: Array = row.get("low", [])
+
+			for k in range(0, low_flat.size() - 2, 3):
+				low.append(Vector3(float(low_flat[k]), float(low_flat[k + 1]), float(low_flat[k + 2])))
+
 			var far_pts: PackedVector3Array = PackedVector3Array()   # the far version's corners once each: fit() keeps them inside the radius too
 
 			for p in far:
 				if not far_pts.has(p):
 					far_pts.append(p)
 
-			_table.append({"name": str(row.get("name", "")), "h": float(row.get("h", 1.0)), "hulls": hulls, "far": far, "far_pts": far_pts})
+			_table.append({"name": str(row.get("name", "")), "h": float(row.get("h", 1.0)), "hulls": hulls, "far": far, "far_pts": far_pts, "low": low if not low.is_empty() else far})
 
 	return _table
 
@@ -331,7 +338,22 @@ static func far_mesh(shape: int) -> ArrayMesh:
 	if _far_meshes.has(shape):
 		return _far_meshes[shape]
 
-	var tris: PackedVector3Array = shapes()[shape]["far"] if shape >= 0 and shape < shapes().size() else PackedVector3Array()
+	var mesh: ArrayMesh = _flat_mesh(shapes()[shape]["far"] if shape >= 0 and shape < shapes().size() else PackedVector3Array())
+	_far_meshes[shape] = mesh
+	return mesh
+
+
+# The low version as a mesh (about half the far version's faces; Lane A 2 Jan 2027: Low drew 1.0 ms slower with the far version everywhere).
+static func low_mesh(shape: int) -> ArrayMesh:
+	if _low_meshes.has(shape):
+		return _low_meshes[shape]
+
+	var mesh: ArrayMesh = _flat_mesh(shapes()[shape]["low"] if shape >= 0 and shape < shapes().size() else PackedVector3Array())
+	_low_meshes[shape] = mesh
+	return mesh
+
+
+static func _flat_mesh(tris: PackedVector3Array) -> ArrayMesh:
 	var tool: SurfaceTool = SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 
@@ -347,9 +369,7 @@ static func far_mesh(shape: int) -> ArrayMesh:
 		tool.set_normal(n)
 		tool.add_vertex(b)
 
-	var mesh: ArrayMesh = tool.commit()
-	_far_meshes[shape] = mesh
-	return mesh
+	return tool.commit()
 
 
 # The near version: the GLB's first mesh when it is in the game, else the far version.

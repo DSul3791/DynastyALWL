@@ -339,6 +339,21 @@ func _init() -> void:
 	check(put.size() == 1 and put.has(1) and (put[1] as Color).is_equal_approx(want), "the refill keeps each shaped rock's stone colour by its own place in the MultiMesh (%s)" % str(put))
 	check(takes and (coloured or not keeps), "the rock_block's MultiMesh carries the whole shaped rock's stone colour (custom data; values read back %s)" % ("yes" if keeps else "no: dummy renderer"))
 
+	# Low draws a shaped rock's far version on the near blocks and its low version (about half the faces) past them (Lane A 2 Jan 2027: +1.0 ms).
+	var low_mesh: ArrayMesh = RockShape.low_mesh(int(extra["sh"]))
+	check(low_mesh.get_faces().size() * 10 <= RockShape.far_mesh(int(extra["sh"])).get_faces().size() * 6, "a shape's low version has at most 60% of the far version's faces")
+	view._rock_low = true
+	view._rock_refill(rock_block)
+	var low_far: bool = false
+	var low_low: bool = false
+
+	for node in view._rock_draws.get(rock_block, []):
+		var drawn_node: MultiMeshInstance3D = node as MultiMeshInstance3D
+		low_far = low_far or (drawn_node.multimesh.mesh == entry["far"] and drawn_node.visibility_range_begin == 0.0)
+		low_low = low_low or (drawn_node.multimesh.mesh == low_mesh and drawn_node.visibility_range_begin > 0.0 and drawn_node.multimesh.use_custom_data)
+
+	check(low_far and low_low, "on Low a shaped rock draws its far version near and its low version, with its stone colour, past it")
+
 	holder.free()
 	view.free()
 
