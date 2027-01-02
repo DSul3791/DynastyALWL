@@ -2551,16 +2551,36 @@ func _pick_ghost(now: int) -> bool:
 		return true
 
 	client.held.select(key)
+
+	if client.held._build_tool() == "":
+		return false   # the hammer is not in the hand yet: pick next frame
+
+	# Set the list's tool first: held_item._sync_build_tool clears the pick when the tool in hand differs from blueprints.tool, so a pick made
+	# before that sync was wiped the next frame and no ghost showed (Lane A 5ef2807b: "picked" printed, no "ghost ... turned" line).
+	client.held.blueprints.tool = client.held._build_tool()
 	client.held.blueprints.mode = "place"
 	client.held.blueprints.plan_picked = -1
 	client.held.blueprints.picked = int(rows[ghost_bp]["number"])
-	_ghost_set = true
-	print("shot runner: ghost %s picked (blueprint %d), hammer on key %d" % [ghost_bp, int(rows[ghost_bp]["number"]), key + 1])
-	return true
+
+	if _ghost_pick_msec == 0:
+		_ghost_pick_msec = now
+		print("shot runner: ghost %s picked (blueprint %d), hammer on key %d" % [ghost_bp, int(rows[ghost_bp]["number"]), key + 1])
+
+	if client.held._blueprint != null and client.held._blueprint.visible:
+		_ghost_set = true   # the ghost shows: the shots may start
+		return true
+
+	if now - _ghost_pick_msec > 10000:
+		print("shot runner: ghost FAIL %s picked but no ghost shows after 10 s" % ghost_bp)
+		_ghost_set = true
+		return true
+
+	return false
 
 
 var _ghost_give_msec: int = 0
 var _ghost_moved: bool = false
+var _ghost_pick_msec: int = 0   # when the pick was first made (the ghost may take a few frames to show)
 
 
 # from_y: where the ray starts going down (the sky by default; the ground guard starts just above the camera, so in a cave it finds the floor).
