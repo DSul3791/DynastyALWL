@@ -24,7 +24,7 @@ When Dave says "review", he means the Sully Review (R-TEAM-SULLY-REVIEW). Every 
 
 If review 3 finds a serious problem, fix it and check that part once more; then build. A small bug fix skips the plan and gets one good code review. Full text: `docs/SULLY_REVIEW.md`.
 
-Each topic has two documents (Dave, 2 Jan 2027): the master plan `X_PLAN.md`, changed only after a big Sully Review or a new ruling by Dave, and `X_PLAN_IMPLEMENTATION.md` (Done, To do, Next step, Watch out). A new agent starts from the implementation document (`docs/SULLY_REVIEW.md` "Two documents for each topic").
+Each topic has two documents (Dave, 2 Jan 2027): the master plan `X_PLAN.md`, changed only after a big Sully Review, and `X_PLAN_IMPLEMENTATION.md` (Done, To do, Next step). Coordinator's reading: a new ruling by Dave also changes the master plan, and the implementation document adds Watch out. A new agent starts from the implementation document (`docs/SULLY_REVIEW.md` "Two documents for each topic").
 
 Use `docs/DOC_MAP.md` for topic designs and the current mission's state for scope. Report actual SHAs and observed results; short updates to Dave, durable evidence in task state. Historical records, handoffs and redirects are not rulebooks. `AGENTS.md` is intentionally omitted.
 

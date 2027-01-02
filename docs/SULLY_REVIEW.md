@@ -20,7 +20,7 @@ The agent updates the implementation document with each PR, merge or stop. It is
 If the work shows that the master plan is wrong, write it under Watch out and tell the coordinator. Do not change the master plan.
 A small bug fix has no plan. Put the four parts in its PR description.
 Older plans get an implementation document when work on them starts again.
-*(Dave asked for the master plan, changed only after a big review, and the implementation document with done, to do and next step. Watch out, the new-ruling case and the update timing are the coordinator's reading.)*
+*(Dave asked for the master plan, changed only after a big review, and the implementation document with done, to do and next step. Everything else in this section is the coordinator's reading.)*
 
 ## Review 1: True (is it correct?)
 Read the real code first. Check every claim; write no assumption as a fact. Answer each: old saves and old worlds; buildings, roads, water, plants; NPCs and towns; other players' things; server and client agree; lag on Low; rulings; does it already exist?
