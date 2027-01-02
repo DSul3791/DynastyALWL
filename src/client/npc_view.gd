@@ -869,8 +869,7 @@ func _make_body(id: String) -> Node3D:
 	var label: Label3D = Label3D.new()
 	label.name = "Plate"
 	label.text = plate_text(id, info)
-	label.font_size = 48
-	label.pixel_size = 0.008
+	plate_look(label)
 	label.no_depth_test = false           # Dave, build 612: names showed through the walls of a hole
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.position = Vector3(0.0, 2.05 * float(root.get_meta("ghost_tall", 1.0)), 0.0)
@@ -884,6 +883,21 @@ func _make_body(id: String) -> Node3D:
 		ghost_look(root, 0.0)
 
 	return root
+
+
+# Name plates (WORST_TEN item 5, 1 Jan 2027): 48 px at 0.008 m a pixel made a line about 0.38 m tall, taller than a head, printed over the next
+# name and over far trees. Half size now, and gone by about 20 m: Godot fades over PLATE_FADE_M +- PLATE_FADE_MARGIN_M (16 to 20 m).
+const PLATE_PIXEL_M := 0.004
+const PLATE_FADE_M := 18.0
+const PLATE_FADE_MARGIN_M := 2.0
+
+
+static func plate_look(label: Label3D) -> void:
+	label.font_size = 48
+	label.pixel_size = PLATE_PIXEL_M
+	label.visibility_range_end = PLATE_FADE_M
+	label.visibility_range_end_margin = PLATE_FADE_MARGIN_M
+	label.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 
 # A ghost's story row (ruins.json "stories"): {"body", "height", "width"}; {} for a plain "ghost" outfit or an unknown story.
@@ -950,8 +964,7 @@ func _make_goblin(id: String, outfit: String, title: String) -> Node3D:
 		root.set_meta("spear", spear)
 	var label: Label3D = Label3D.new()
 	label.text = title
-	label.font_size = 48
-	label.pixel_size = 0.008
+	plate_look(label)
 	label.no_depth_test = false
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.position = Vector3(0.0, 1.75, 0.0)   # over a goblin's head (0.6-1.6 m tall)
