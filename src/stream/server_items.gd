@@ -12548,6 +12548,14 @@ func _saw_slow(peer: int, recipe: Dictionary) -> float:
 	return slow * (0.5 if bool(recipe.get("sawbuck", false)) and serving_station(peer, "sawbuck") >= 0 else 1.0)   # a Sawbuck in reach speeds every hand-saw recipe (W-33)
 
 
+# The extra a recipe gives when its craft is finished beside a Sawbuck (recipes.json "sawbuck_more": Planks and Hardwood boards by hand, one more
+# per log; Dave 2 Jan 2027 "it should also give you 1 more board per log"), else 0. Judged at the finish, in the same reach as the speed (_saw_slow);
+# the status strip's Sawbuck symbol shows the player is in reach (data/ui/status_strip.json).
+func _sawbuck_more(peer: int, recipe: Dictionary) -> int:
+	var more: int = int(recipe.get("sawbuck_more", 0))
+	return more if more > 0 and serving_station(peer, "sawbuck") >= 0 else 0
+
+
 # A placed piece's water wheel share in percent of full power (Sonny section 10: P / full_power_w, floored at min_power_w), or -1 for a piece with no
 # wheel (structures.json needs_running_water) or a blueprint site. The watts are worked out once per piece and kept on it ("wheel_w"). Sent on the
 # piece's world row ("wheel") so looking at a sawmill shows what its wheel gives.
@@ -42449,7 +42457,7 @@ func _craft_tick(spent: float) -> void:
 				if int(head[1]) - times <= 0:
 					_say(peer, "%s done: it is in the %s." % [str(recipe.get("name", "Your craft")), table.sentence_name(int(_items[store_id]["number"]))])
 			else:
-				var gave_n: int = made_count
+				var gave_n: int = made_count + _sawbuck_more(peer, recipe)   # one more board per log beside a Sawbuck (a store or sealed craft is never a saw recipe)
 				give(peer, made_n, gave_n, made_inst, made_age)
 
 				if free_entry:   # an admin-mode craft's product earns no goal by being held (GA-54)

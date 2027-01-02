@@ -2991,7 +2991,17 @@ func _init() -> void:
 	var blocks_recipe: Dictionary = hs.recipes.recipe(728)   # saw_blocks: a log into 6 Wooden blocks (W-4)
 	check(hs.serving_station(1, "sawbuck") == 900901 and is_equal_approx(hs._saw_slow(1, blocks_recipe), 1.0), "a Sawbuck in reach halves sawing blocks: the copper saw is back to the recipe's pace (x%.2f)" % hs._saw_slow(1, blocks_recipe))
 	check(is_equal_approx(hs._saw_slow(1, by_hand), 1.0), "the Sawbuck speeds sawing planks too (W-33; x%.2f)" % hs._saw_slow(1, by_hand))
+	# One more board per log beside a Sawbuck (Dave 2 Jan 2027): Planks and Hardwood boards by hand, not Wooden blocks; in the speed's reach (3 m + 1 m grace); not a blueprint site.
+	check(hs._sawbuck_more(1, by_hand) == 1 and hs._sawbuck_more(1, hs.recipes.recipe(408)) == 1 and hs._sawbuck_more(1, blocks_recipe) == 0, "beside a Sawbuck, Planks and Hardwood boards by hand give one more a log; Wooden blocks none")
+	hs._items[900901]["pos"] = Vector3(3.8, 10.0, 0.0)
+	check(hs._sawbuck_more(1, by_hand) == 1, "the extra board reaches as far as the speed (3 m reach + 1 m grace)")
+	hs._items[900901]["pos"] = Vector3(4.5, 10.0, 0.0)
+	check(hs._sawbuck_more(1, by_hand) == 0 and is_equal_approx(hs._saw_slow(1, by_hand), 2.0), "past the Sawbuck's reach: no extra board and no speed")
+	hs._items[900901]["pos"] = Vector3(1.0, 10.0, 0.0)
+	hs._items[900901]["struct"]["site"] = {}
+	check(hs._sawbuck_more(1, by_hand) == 0, "a Sawbuck blueprint site gives no extra board")
 	hs._items.erase(900901)
+	check(hs._sawbuck_more(1, by_hand) == 0, "with no Sawbuck: the recipe's own count")
 
 	# A part sawn on the way needs the saw in hand too (W-32): a Chopping block (1 Wooden block) from the last log plans saw_blocks first.
 	var chop_rec: Dictionary = {}
