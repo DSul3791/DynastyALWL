@@ -24,7 +24,7 @@ func check(ok: bool, what: String) -> void:
 
 func key(code: int, typed: int = 0) -> InputEventKey:
 	var ev: InputEventKey = InputEventKey.new()
-	ev.keycode = code
+	ev.keycode = code as Key
 	ev.unicode = typed
 	ev.pressed = true
 	return ev
