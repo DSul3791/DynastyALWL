@@ -238,7 +238,9 @@ static func _prep(shape: int) -> Dictionary:
 
 		out = {"pts": pts, "regions": kept}
 
-	_preps[shape] = out
+	if not table.is_empty():   # a table that failed to read is read again next time (shapes()): keep nothing from it
+		_preps[shape] = out
+
 	return out
 
 
