@@ -582,8 +582,28 @@ static func _trunk(acc: Acc, _rng: RandomNumberGenerator, height: float, base_r:
 # A thin tube from `from` toward `to`.
 # Root flare (goal 2 batch C): where a trunk meets the ground it swells into buttress roots that run out and dive under the soil.
 # Reference: mature oak and beech show 4-7 surface roots reaching about two trunk radii out; near models only (far trees keep their silhouette).
-static func _root_flare(acc: Acc, main_rng: RandomNumberGenerator, at: Vector3, trunk_r: float, color: Color, count: int, reach: float = 2.2) -> void:
-	# Its own random stream, seeded from the tree's, so the rest of the tree is drawn exactly as before (no shift in the main stream).
+# Root base (wood shapes, Dave 1 Jan 2027 "yes build the wood shapes"; world-looks/wood/WOOD_SHAPES_PLAN.md shape 1): the trunk foot flares into
+# `count` buttress roots that run into the ground, one smooth lathe round the trunk (wood_lathe), in place of `count` straight root pipes.
+# Near models only (every caller draws it when not far). Its own random stream, seeded from the tree's, so the rest of the tree is drawn
+# exactly as before. Roots reach about `reach` x trunk_r out at the ground and blend into the trunk by 6 x trunk_r up, never above ROOT_BASE_TOP_M:
+# TreeTrunks.measure reads the bark width at 1.0 m for the trunk colliders (data/look/tree_trunks.json), so the lathe must stay below that
+# height, and its top then sits inside the trunk's own foot flare (no open sleeve on a tapering trunk).
+# Low quality (low_wood) keeps the look from before the root base, the same pipes from the same seed (`base_reach`: the reach those calls had),
+# so Low costs nothing new (coordinator 2 Jan 2027: Lane A Low p99 +1.7 ms on 6 runs; Medium and up keep the root base).
+static var low_wood: bool = false   # set by terrain_client from the quality before the flora models are built and at every quality change (models built later follow it)
+
+
+static func _root_flare(acc: Acc, main_rng: RandomNumberGenerator, at: Vector3, trunk_r: float, color: Color, count: int, reach: float = 2.2, base_reach: float = -1.0) -> void:
+	if low_wood:
+		_root_pipes(acc, main_rng, at, trunk_r, color, count, reach if base_reach < 0.0 else base_reach)
+		return
+
+	wood_lathe(acc, at, trunk_r, -0.3, minf(trunk_r * 6.0, ROOT_BASE_TOP_M), ROOT_BASE_RINGS, ROOT_BASE_SEGS, count, trunk_r * 0.8, maxf(reach / 1.5 - 1.0, 0.3), main_rng.seed ^ 0x5eed, color)   # 1.5 x (1 + gain) = reach at the ground; flare height 0.8 x trunk_r keeps the buttresses inside the trunk flare at the top (oak 0.95 m: lathe ~1.36, trunk ~1.45 x trunk_r)
+
+
+# The root flare before the root base (base d44122ae, unchanged): `count` four-sided pipes that run out and dive under the soil. Its own random stream,
+# seeded from the tree's, so the rest of the tree is drawn exactly as before (no shift in the main stream).
+static func _root_pipes(acc: Acc, main_rng: RandomNumberGenerator, at: Vector3, trunk_r: float, color: Color, count: int, reach: float) -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = main_rng.seed ^ 0x5eed
 	var phase: float = rng.randf() * TAU
@@ -594,6 +614,96 @@ static func _root_flare(acc: Acc, main_rng: RandomNumberGenerator, at: Vector3, 
 		var start: Vector3 = at + out * trunk_r * 0.55 + Vector3(0.0, trunk_r * rng.randf_range(0.6, 1.1), 0.0)
 		var end: Vector3 = at + out * trunk_r * rng.randf_range(reach * 0.75, reach) - Vector3(0.0, trunk_r * 0.25, 0.0)
 		_branch(acc, start, end, trunk_r * 0.38, trunk_r * 0.12, color, 4)
+
+
+const ROOT_BASE_TOP_M := 0.95   # a root base never reaches 1.0 m, where TreeTrunks.measure reads the trunk width for collision
+const ROOT_BASE_RINGS := 7    # rings of a root base (_root_flare): 24 x 7 x 2 = 336 triangles, near model only
+const ROOT_BASE_SEGS := 24    # enough round the trunk for 6 buttresses
+const STUMP_RINGS := 8        # a stump's side (stump_surfaces): 20 x 8 x 2 + 20 cap = 340 triangles
+const STUMP_SEGS := 20
+
+
+# A wooden lathe round the y axis at `at` (wood shapes): rings from y0 to y1 (closer together near the ground), the radius r_top swelling at the
+# foot by exp(-y / flare_h): up to 1.5 times all round and by `gain` more on `roots` buttresses at uneven angles, with a little knobbly noise.
+# Front faces outward (clockwise seen from outside). UV u goes twice round, v along the height as the trunks (_branch: metres x 0.5).
+# Returns the top ring's points (for a cap).
+static func wood_lathe(acc: Acc, at: Vector3, r_top: float, y0: float, y1: float, rings: int, segs: int, roots: int, flare_h: float, gain: float, lathe_seed: int, color: Color) -> PackedVector3Array:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = lathe_seed
+	var angles: PackedFloat32Array = PackedFloat32Array()
+	var weights: PackedFloat32Array = PackedFloat32Array()
+
+	for k in range(roots):
+		angles.append(TAU * float(k) / float(maxi(roots, 1)) + rng.randf_range(-0.35, 0.35))
+		weights.append(rng.randf_range(0.6, 1.0))
+
+	var s1: float = rng.randf() * TAU
+	var s2: float = rng.randf() * TAU
+	var grid: Array = []
+
+	for k in range(rings + 1):
+		var y: float = lerpf(y0, y1, pow(float(k) / float(rings), 1.6))
+		var f: float = exp(-maxf(y, 0.0) / maxf(flare_h, 0.01))
+		var ring: PackedVector3Array = PackedVector3Array()
+
+		for q in range(segs + 1):
+			var th: float = TAU * float(q % segs) / float(segs)
+			var fin: float = 0.0
+
+			for j in range(roots):
+				var d: float = atan2(sin(th - angles[j]), cos(th - angles[j]))
+				fin = maxf(fin, weights[j] * pow(maxf(0.0, cos(d * 1.6)), 3.0))
+
+			var knob: float = 0.5 * sin(th * 3.0 + s1 + y * 2.1) + 0.5 * sin(th * 7.0 + s2 - y * 3.3)
+			var r: float = r_top * (1.0 + 0.5 * f) * (1.0 + gain * f * fin) * (1.0 + 0.05 * knob)
+			ring.append(at + Vector3(cos(th) * r, y, sin(th) * r))
+
+		grid.append(ring)
+
+	var first: int = acc.v.size()
+
+	for k in range(rings + 1):
+		var ring: PackedVector3Array = grid[k]
+		var v: float = (ring[0].y - y0) * 0.5
+
+		for q in range(segs + 1):
+			var around: Vector3 = ring[(q + 1) % (segs + 1) if q < segs else 1] - ring[q - 1 if q > 0 else segs - 1]
+			var up: Vector3 = (grid[mini(k + 1, rings)] as PackedVector3Array)[q] - (grid[maxi(k - 1, 0)] as PackedVector3Array)[q]
+			var normal: Vector3 = up.cross(around).normalized()   # outward: up x (toward +angle)
+			acc.vert(ring[q], normal, Vector2(2.0 * float(q) / float(segs), v), color)
+
+	for k in range(rings):
+		for q in range(segs):
+			var a: int = first + k * (segs + 1) + q
+			acc.tri(a, a + 1, a + segs + 1)
+			acc.tri(a + 1, a + segs + 2, a + segs + 1)
+
+	return grid[rings]
+
+
+# A felled tree's stump (wood shapes, shape 4): a short trunk flaring into `roots` buttresses that run into the ground, and a flat cut on top.
+# [side arrays, cap arrays] for an ArrayMesh: the side takes the species bark, the cap the logs' cut-wood face (inventory_view cut_end_material).
+# The cap is built from the side's own top ring, so it always matches it (Dave 1 Jan 2027: log ends that did not match read as hollow pipes).
+static func stump_surfaces(radius: float, height: float, variant_seed: int) -> Array:
+	var side: Acc = Acc.new()
+	var roots: int = 5 if radius >= 0.15 else 0   # a thin stump has no buttresses
+	var top: PackedVector3Array = wood_lathe(side, Vector3.ZERO, radius * 0.95, -0.25, height, STUMP_RINGS, STUMP_SEGS, roots, maxf(radius * 0.45, 0.1), 0.9, variant_seed, Color.WHITE)
+	var cap: Acc = Acc.new()
+	var centre: Vector3 = Vector3(0.0, height, 0.0)
+	var c0: int = cap.vert(centre, Vector3.UP, Vector2(0.5, 0.5), Color.WHITE)
+
+	for q in range(STUMP_SEGS):
+		var p: Vector3 = top[q]
+		var rim: float = maxf(Vector2(p.x, p.z).length(), 0.001)   # each rim point on the texture's own rim: the bark ring shows all round
+		cap.vert(p, Vector3.UP, Vector2(0.5 + 0.5 * p.x / rim, 0.5 + 0.5 * p.z / rim), Color.WHITE)
+
+	for q in range(STUMP_SEGS):
+		cap.tri(c0, c0 + 1 + q, c0 + 1 + (q + 1) % STUMP_SEGS)   # clockwise seen from above (x = cos, z = sin)
+
+	var out: Array = []
+	side.commit(out, null)
+	cap.commit(out, null)
+	return [out[0][0], out[1][0]]
 
 
 static func _branch(acc: Acc, from: Vector3, to: Vector3, r0: float, r1: float, color: Color, sides: int) -> void:
@@ -1426,7 +1536,7 @@ static func _oak(bark: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenerator,
 	_trunk(bark, rng, fork_y + h * 0.05, trunk_r, trunk_r * 0.78, lean, BARK_TINT_OAK, 6 if far else 12, 1 if far else 5, 0.0 if far else 1.3)
 
 	if not far:
-		_root_flare(bark, rng, Vector3.ZERO, trunk_r, BARK_TINT_OAK, 6)
+		_root_flare(bark, rng, Vector3.ZERO, trunk_r, BARK_TINT_OAK, 6, 3.2, 2.2)   # the oak trunk is 2.3 x trunk_r wide at the ground: the buttresses reach past it
 
 	if not far:
 		# Rugged trunk: bulges and furrows, and a twist in the grain.
@@ -2039,7 +2149,7 @@ static func _beech(smooth: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenera
 	_trunk(smooth, rng, fork_y + h * 0.05, trunk_r, trunk_r * 0.8, lean, BARK_TINT_BEECH, 6 if far else 12, 1 if far else 5, 0.0 if far else 1.2)
 
 	if not far:
-		_root_flare(smooth, rng, Vector3.ZERO, trunk_r, BARK_TINT_BEECH, 5, 1.9)
+		_root_flare(smooth, rng, Vector3.ZERO, trunk_r, BARK_TINT_BEECH, 5, 3.0, 1.9)   # the beech trunk is 2.2 x trunk_r wide at the ground
 
 	if not far:
 		# Fluted: smooth rounded ribs running up the trunk, deepest at the foot.
