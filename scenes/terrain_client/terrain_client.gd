@@ -6907,7 +6907,9 @@ func _sit_on_seat(seat_pos: Vector3, yaw_deg: float, def: Dictionary) -> void:
 	var free_x: Variant = SeatPick.free_spot(seat_pos, turn, def.get("sit_spots_x", [0.0]), facing_z, _seat_sitters(seat_pos))   # Dave 2 Jan 2027: the left side first, then the right
 
 	if free_x == null:
-		_menu_note.text = "This bench is full" if (def.get("sit_spots_x", [0.0]) as Array).size() > 1 else "Someone is already sitting there"
+		if items != null:
+			items._on_notice("This bench is full." if (def.get("sit_spots_x", [0.0]) as Array).size() > 1 else "Someone is already sitting there.")
+
 		return
 
 	spot.x = float(free_x)
@@ -6982,6 +6984,9 @@ func _seat_lift() -> float:
 func _hold_seat() -> bool:
 	if _seat.is_empty():
 		return false
+
+	if items != null and int(items.stance_confirmed) != StanceScript.SIT and Time.get_ticks_msec() - _stance_asked_msec > STANCE_ASK_MS * 2:
+		_on_stance_from_server(int(items.stance_confirmed))   # a refusal that came inside the ask window (two on one seat spot): the server's stance wins after it
 
 	if stance.stance != StanceScript.SIT:
 		_leave_seat()

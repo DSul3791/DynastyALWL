@@ -1042,6 +1042,7 @@ func note_spots_on_close() -> void:
 
 func peer_left(peer: int) -> void:
 	_site_after_craft.erase(peer)
+	_seat_at.erase(peer)
 	_in_fire_s.erase(peer)
 	_smoke_hit_s.erase(peer)
 	_smoke_told.erase(peer)
@@ -25786,9 +25787,13 @@ func _set_stance(peer: int, wanted: int, seat: Vector3 = Vector3.ZERO) -> void:
 	if wanted < 0 or wanted > 3 or not _peer_key.has(peer) or _forced_sleep(peer) or knock.down(peer):
 		return
 
-	if wanted != 2:
+	if seat != Vector3.ZERO and _peer_pos.has(peer) and Vector2(seat.x - _peer_pos[peer].x, seat.z - _peer_pos[peer].z).length() > 3.0:
+		seat = Vector3.ZERO   # not a seat he is at: a plain sit
+
+	if wanted != 2 or seat == Vector3.ZERO:
 		_seat_at.erase(peer)
-	elif seat != Vector3.ZERO and _seat_taken(peer, seat):
+
+	if wanted == 2 and seat != Vector3.ZERO and _seat_taken(peer, seat):
 		# Dave 2 Jan 2027 ("Maximum two people per bench"): two players pressed E on the same spot; the later one stands up again
 		_say(peer, "Someone is already sitting there.")
 		_stance[peer] = 0

@@ -86,7 +86,7 @@ func _new_camp() -> void:
 
 	var even: bool = steps.all(func(d): return absf(float(d) - float(steps[0])) < 0.01)
 	check(on_ring and even, "evenly spaced on a %.1f m ring (%.2f m apart)" % [r, float(steps[0])])
-	check(float(steps[0]) - 1.2 >= 0.5, "a walking gap between two 1.2 m benches (%.2f m)" % (float(steps[0]) - 1.2))
+	check(float(steps[0]) - 1.2 >= 0.2 and r + 0.3 < 5.0, "a gap between two 1.2 m benches (%.2f m), every seat inside a log fire's 5 m heat" % (float(steps[0]) - 1.2))
 
 
 func _seats() -> void:
@@ -127,7 +127,11 @@ func _old_world() -> void:
 	check((t["jobs"] as Array).size() == 1, "the ring is laid once")
 	t["jobs"][0]["state"] = "done"
 	var seat: Vector3 = TownCamp._bench_seat(town, t, {"id": "a"})
-	check((t["camp"]["benches"] as Array).size() == 20 and not t["camp"].has("next") and absf(Vector2(seat.x, seat.z).length() - 5.5) < 0.05, "the ring done: its benches are the seats (%s)" % str(seat))
+	check((t["camp"]["benches"] as Array).size() == 20 and not t["camp"].has("next") and absf(Vector2(seat.x, seat.z).length() - float(town.cfg["camp"]["bench_m"])) < 0.05, "the ring done: its benches are the seats (%s)" % str(seat))
+	var bare: Dictionary = {"id": "bw", "centre": {"stone": [0.0, 0.0]}, "jobs": [], "staff": ["a"], "camp": {"state": "built"}}
+	check(TownCamp.camp_seats(bare), "a camp laid before 26 Dec 2026 (no bench list) sits where its benches were aimed")
+	TownCamp.ring_fix(town, bare)
+	check(not TownCamp.camp_seats(bare) and (bare["camp"]["next"] as Array).size() == 20, "its ring laid: no old list to keep, so its staff wait at the fire ring until the ring stands")
 	var hall: Dictionary = {"id": "hw", "centre": {"stone": [0.0, 0.0]}, "jobs": [], "staff": [], "town_hall": {"state": "built"}, "camp": {"state": "built", "benches": old.duplicate(true)}}
 	TownCamp.ring_fix(town, hall)
 	check((hall["jobs"] as Array).is_empty() and not hall["camp"].has("ring"), "the hall stands (no camp days): no ring")
@@ -170,6 +174,8 @@ func _server() -> void:
 	items.peer_connected_hello(1, "benchplayer01")
 	items.peer_connected_hello(2, "benchplayer02")
 	var spot: Vector3 = Vector3(3.0, 10.5, 4.0)
+	items.report_position(1, spot)
+	items.report_position(2, spot + Vector3(1.0, 0.0, 0.0))   # both at the bench (the server takes a seat spot only within 3 m of its sitter)
 	items.action(1, Net.ACT_STANCE, 2, 0, 0, spot)
 	items.action(2, Net.ACT_STANCE, 2, 0, 0, Vector3.ZERO)   # the client's plain sit first, then its seat spot
 	items.action(2, Net.ACT_STANCE, 2, 0, 0, spot + Vector3(0.1, 0.0, 0.0))

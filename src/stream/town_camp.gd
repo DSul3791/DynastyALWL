@@ -27,7 +27,7 @@ static func _bench_seat(town, t: Dictionary, rec: Dictionary) -> Vector3:
 	var laid: Array = t.get("camp", {}).get("benches", [])
 	var n_b: int = laid.size() if not laid.is_empty() else maxi(int(cc.get("benches", 20)), 1)
 	var k: int = maxi((t.get("staff", []) as Array).find(str(rec.get("id", ""))), 0)
-	var at: Vector2 = Vector2(float(laid[k % n_b][0]), float(laid[k % n_b][1])) if not laid.is_empty() else ring_spot(mid, k % n_b, n_b, float(cc.get("bench_m", 5.5)))
+	var at: Vector2 = Vector2(float(laid[k % n_b][0]), float(laid[k % n_b][1])) if not laid.is_empty() else ring_spot(mid, k % n_b, n_b, float(cc.get("bench_m", 4.6)))
 	var face: Vector2 = (mid - at).normalized() if at.distance_to(mid) > 0.01 else Vector2.UP
 	var left: Vector2 = Vector2(face.y, -face.x)   # Vector3.UP.cross(facing) on the ground: the sitter's left hand
 	var side: float = 1.0 if posmod(floori(float(k) / float(n_b)), 2) == 0 else -1.0
@@ -88,7 +88,7 @@ static func _ring_want(cc: Dictionary, mid: Vector2) -> Array:
 
 	for k in n_b:
 		var a: float = TAU * float(k) / float(maxi(n_b, 1)) + 0.4
-		want.append(["log_bench", ring_spot(mid, k, n_b, float(cc.get("bench_m", 5.5))), int(round(rad_to_deg(-a - PI * 0.5)))])
+		want.append(["log_bench", ring_spot(mid, k, n_b, float(cc.get("bench_m", 4.6))), int(round(rad_to_deg(-a - PI * 0.5)))])
 
 	return want
 
@@ -128,7 +128,7 @@ static func _camp_job(t: Dictionary, id: String, name: String, first: Array, row
 # Old worlds (Dave 2 Jan 2027: "there needs to be 20 benches evenly spaced around the fire for now"): once, a town still in camp days whose
 # camp has no ring (laid before this rule: 4 benches at 3.5 m, or none listed) gets the ring's bench sites as a new camp order. Its old
 # benches stay where they stand (extra seats near the heat; design/FIRE_BENCHES_PLAN.md Q3). Until the ring stands the staff keep their
-# old benches until then (_ring_ready). Called each morning (town_repair.gd).
+# old benches (_ring_ready); a camp with no bench list has none to keep, so its staff wait at the fire ring. Called each morning (town_repair.gd).
 static func ring_fix(town, t: Dictionary) -> void:
 	var cc: Dictionary = town.cfg.get("camp", {})
 
@@ -145,6 +145,10 @@ static func ring_fix(town, t: Dictionary) -> void:
 		return
 
 	var first: Array = rows.pop_front()
+
+	if not (t["camp"] as Dictionary).has("benches"):
+		t["camp"]["benches"] = []   # laid before 26 Dec 2026: no list to keep (camp_seats is false until the ring stands)
+
 	t["camp"]["next"] = laid[1]   # the seats move to the ring when its order is done (_ring_ready); the camp stays "built" (its fire is a station)
 	t["camp"]["next_job"] = "%s_camp_ring" % t["id"]
 	t["jobs"].append(_camp_job(t, str(t["camp"]["next_job"]), "the benches round the camp fire", first, rows))

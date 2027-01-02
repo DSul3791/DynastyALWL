@@ -7250,7 +7250,7 @@
 			"log_bench": {
 				"number": 629,
 				"name": "Log - Bench",
-				"description": "A thick split-log seat on two log rounds. Seats one.",
+				"description": "A thick split-log seat on two log rounds. Seats two.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
