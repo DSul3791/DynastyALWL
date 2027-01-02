@@ -10126,7 +10126,7 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 				var went: String = str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", "")) + str(job.get("rock", "")) + str(job.get("loose", ""))
 				var maker: bool = items != null and "ground_maker" in items   # test fakes may have none
 				if maker:
-					items.ground_maker = maxi(str(t["id"]).trim_prefix("town_").to_int(), 0)   # its digs and fills are the town's (ground_ops maker byte, TOWN_RESET_PLAN.md 4.1)
+					items.ground_maker = items.town_number(str(t["id"]))   # its digs and fills are the town's (ground_ops maker byte, TOWN_RESET_PLAN.md 4.1)
 				var finished: bool = _step_job(t, job)
 				if maker:
 					items.ground_maker = 0
