@@ -2249,39 +2249,25 @@ static func chair() -> Node3D:
 	return root
 
 
-# A plank bed with log rails, a straw tick and a coarse blanket, 0.95 x 2.0 m, 0.25 m high, the head (pillow) toward +Z where the
-# lie pose puts the head. The sleeper's origin is under the hips, so the bed is centred on z a little toward the feet.
-static func _bed_mesh() -> ArrayMesh:
-	if _cache.has("bed"):
-		return _cache["bed"]
+# An open bedroll on the ground, 1.9 x 0.75 m (QA #214, DungeonMaster: the town staff asleep on their camp spots looked "dead on the ground"):
+# a hide laid flat with a blanket over the lower part and the rolled head end as a pillow. The Bedroll item on the ground stays the rolled model.
+static func _open_bedroll_mesh() -> ArrayMesh:
+	if _cache.has("open_bedroll"):
+		return _cache["open_bedroll"]
 
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = 52
+	rng.seed = 53
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var length: float = 2.0
-	var width: float = 0.95
-
-	for x in [-1.0, 1.0]:
-		_tube(st, Vector3(x * width * 0.5, 0.16, -length * 0.5 - 0.05), Vector3(x * width * 0.5, 0.16, length * 0.5 - 0.05), 0.055, 0.055, _tone(WOOD_DARK, rng, 0.1), 7, rng)
-
-		for z in [-0.95, 0.9]:
-			_tube(st, Vector3(x * width * 0.5, 0.0, z), Vector3(x * width * 0.5, 0.26, z), 0.05, 0.045, _tone(WOOD_DARK, rng, 0.1), 6, rng)
-
-	for n in range(8):
-		_box(st, Vector3(0.0, 0.17, -0.93 + 0.25 * float(n)), Vector3(width - 0.04, 0.035, 0.22), _tone(WOOD_PALE, rng, 0.08), rng.randf_range(-0.015, 0.015))
-
-	_blob(st, Vector3(0.0, 0.25, -0.05), Vector3(0.42, 0.075, 0.95), Color(0.66, 0.55, 0.3), rng, 9, 3, 0.07)
-	_blob(st, Vector3(0.0, 0.3, -0.38), Vector3(0.4, 0.07, 0.6), Color(0.45, 0.2, 0.15), rng, 9, 3, 0.05)
-	_blob(st, Vector3(0.0, 0.31, 0.68), Vector3(0.24, 0.08, 0.15), Color(0.78, 0.74, 0.62), rng, 8, 3, 0.08)
-	_box(st, Vector3(0.0, 0.34, -length * 0.5 - 0.0), Vector3(width, 0.38, 0.06), _tone(WOOD_DARK, rng, 0.08))
-	_box(st, Vector3(0.0, 0.42, length * 0.5 - 0.05), Vector3(width, 0.5, 0.06), _tone(WOOD_DARK, rng, 0.08))
-	return _finish_cached("bed", st, _solid_material())
+	_box(st, Vector3(0.0, 0.015, 0.0), Vector3(0.75, 0.03, 1.9), Color(0.35, 0.3, 0.22))                           # the hide, as the rolled bedroll's colour
+	_blob(st, Vector3(0.0, 0.05, 0.25), Vector3(0.34, 0.03, 0.62), Color(0.45, 0.2, 0.15), rng, 9, 3, 0.05)         # a blanket over the legs
+	_tube(st, Vector3(-0.33, 0.07, -0.82), Vector3(0.33, 0.07, -0.82), 0.07, 0.07, _tone(Color(0.35, 0.3, 0.22), rng, 0.08), 8, rng)   # the rolled head end
+	return _finish_cached("open_bedroll", st, _solid_material())
 
 
-static func bed() -> Node3D:
+static func open_bedroll() -> Node3D:
 	var root: Node3D = Node3D.new()
-	root.add_child(_instance(_bed_mesh()))
+	root.add_child(_instance(_open_bedroll_mesh()))
 	return root
 
 

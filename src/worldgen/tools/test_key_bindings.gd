@@ -161,6 +161,27 @@ func _admin_rules() -> void:
 	check(Bindings.conflict("store_all", KEY_G, false, false) == "", "Store all on plain G clashes with nothing")
 
 
+# QA #240 (1 Jan 2027): "/" did nothing for a tester. On keyboards where / and ? are not the US key, the key code is another key's, so the
+# reticle (/) and inspect (?) bindings also take the typed character (KeyBindings.typed_slash).
+func _typed_char(code: int, shift: bool, typed: String, ctrl: bool = false) -> InputEventKey:
+	var event: InputEventKey = _key(code, ctrl, shift)
+	event.unicode = typed.unicode_at(0)
+	return event
+
+
+func _typed_slash() -> void:
+	check(Bindings.matches(_typed_char(KEY_SLASH, false, "/"), "reticle") and not Bindings.matches(_typed_char(KEY_SLASH, false, "/"), "inspect"), "US keyboard: / is the reticle, not inspect")
+	check(Bindings.matches(_typed_char(KEY_SLASH, true, "?"), "inspect") and not Bindings.matches(_typed_char(KEY_SLASH, true, "?"), "reticle"), "US keyboard: Shift+/ (?) is inspect, not the reticle")
+	check(Bindings.matches(_typed_char(KEY_7, true, "/"), "reticle") and not Bindings.matches(_typed_char(KEY_7, true, "/"), "inspect"), "German keyboard: Shift+7 types / and turns the reticle on")
+	check(Bindings.matches(_typed_char(KEY_3, true, "/"), "reticle"), "Canadian French keyboard: Shift+3 types / and turns the reticle on")
+	check(Bindings.matches(_typed_char(KEY_6, true, "?"), "inspect") and not Bindings.matches(_typed_char(KEY_6, true, "?"), "reticle"), "Canadian French keyboard: Shift+6 types ? and turns inspect on")
+	check(not Bindings.matches(_typed_char(KEY_7, true, "/", true), "reticle"), "Ctrl with a typed / is not the reticle")
+	check(not Bindings.matches(_key(KEY_7, false, true), "reticle"), "Shift+7 with no typed character is not the reticle")
+	check(Bindings.set_binding("reticle", KEY_BACKSLASH, false, false) == "", "the reticle can move to the \\ key")
+	check(not Bindings.matches(_typed_char(KEY_7, true, "/"), "reticle") and Bindings.matches(_key(KEY_BACKSLASH), "reticle"), "a reticle moved to another key no longer takes the typed /")
+	Bindings.reset_all()
+
+
 func _init() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP))
 	Bindings.use_path(TEMP)
@@ -268,6 +289,7 @@ func _init() -> void:
 	_admin_rules()
 	Bindings.reset_all()
 	_no_fixed_letters()
+	_typed_slash()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP))
 	Bindings.use_path(Bindings.PATH)
 	print("Test done: %d pass, %d fail" % [passes, failures])

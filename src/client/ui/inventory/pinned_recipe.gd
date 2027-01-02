@@ -27,7 +27,7 @@ func unpin() -> void:
 	refresh()
 
 
-# The checklist as text lines (the tests read these): "Name  have / need" per ingredient, and whether each is met.
+# The checklist as text lines (the tests read these): "Name  need N, have N" per ingredient (need first: "15 / 2" read as a cost of 15, Dave 1 Jan 2027), and whether each is met.
 func lines() -> Array:
 	var out: Array = []
 	var r: Dictionary = view.recipes.recipe(number) if number != 0 else {}
@@ -37,7 +37,7 @@ func lines() -> Array:
 
 	for need in r["needs"] + r["keeps"]:
 		var have: int = view.stock_fill(int(need[0]))
-		out.append({"text": "%s  %d / %d" % [view.table.cost_name(int(need[0])), mini(have, int(need[1])), int(need[1])], "done": have >= int(need[1])})
+		out.append({"text": "%s  need %d, have %d" % [view.table.cost_name(int(need[0])), int(need[1]), have], "done": have >= int(need[1])})
 
 	return out
 

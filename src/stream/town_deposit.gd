@@ -9,7 +9,8 @@ extends RefCounted
 # at deposit.surplus_share (0.3). He flags each pile first and pays second (no good is paid twice), from his till (the funds over the
 # reserve days); what the till cannot pay for stays the player's. A good with no value (it sells free on a shelf) is left. Both prices are
 # under a shelf's price (TradePrices.lot_to_pay: at least the value), so nothing bought from a town shelf sells back at a profit. Closed on
-# his day off. After a deal the town's workers carry the bought goods from the square to the store (slice 5b: carry_order, carry_step).
+# his day off. A worn tool or stale food pays by what is left of it, as in a shop (ServerItems._ground_worth); a worn or crafted tool is
+# carried whole to the store square and keeps its wear (it lies there as a town item, not on a counted pile). After a deal the town's workers carry the bought goods from the square to the store (slice 5b: carry_order, carry_step).
 # Static functions; `town` is ServerTown. ServerDialogue's effect {"deposit": true} calls deal().
 
 const StoreMaster := preload("res://src/stream/town_store_master.gd")
@@ -84,7 +85,9 @@ static func deal(town, npc_id: String, peer: int) -> String:
 		var cost: float = 0.0
 		var row_short: bool = false
 
-		for part in [[n_want, each(town, item, true)], [int(row[2]) - n_want, each(town, item, false)]]:
+		var worth: float = float(row[3]) if row.size() > 3 else 1.0   # a worn tool or stale food pays by what is left of it, as a shop (ServerItems._ground_worth)
+
+		for part in [[n_want, each(town, item, true) * worth], [int(row[2]) - n_want, each(town, item, false) * worth]]:
 			if row_short:
 				break   # the till ran out on a wanted good: no wanted good is bought at the surplus price
 
@@ -189,9 +192,21 @@ static func carry_step(town, t: Dictionary, job: Dictionary) -> bool:
 
 	var row: Array = rows[0]
 	var number: int = int(town.items.town_item_number(str(row[1])))
+
+	if number <= 0:
+		return town._finish(t, job, "")   # an item the table does not know: left where it lies (nothing is taken and lost)
+
+	if row.size() > 4 and bool(row[4]) and town.items.has_method("crew_carry_item"):   # a worn or crafted tool keeps its wear: carried whole, never piled as new (ServerItems._keeps_self)
+		var spot: Vector3 = town._goods_spot(t["yard"], (t["yard"].get("goods", []) as Array).size())
+
+		if int(town.items.crew_carry_item(int(row[0]), tid, spot)) >= 0:
+			job["carried"] = int(job.get("carried", 0)) + int(row[2])
+			town._dirty = true
+
+		return false
 	var got: int = int(town.items.crew_pile_take(int(row[0]), tid, int(_dc(town).get("carry_a_step", 20)))[1])
 
-	if got <= 0 or number <= 0:
+	if got <= 0:
 		return false
 
 	job["carried"] = int(job.get("carried", 0)) + got   # the job changes each step: Tom's crew check sees progress (ServerTown step_s)

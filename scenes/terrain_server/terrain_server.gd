@@ -514,6 +514,7 @@ func _ready() -> void:
 	items.flora_changed = _flora_changed
 	flora.dynamic = func(home): return items.dynamic_items(home)
 	items.cut_tree = _cut_tree
+	items.uncut_plants = _uncut_plants
 	items.strip_plant = func(chunk, id): net.flora_stripped.rpc(chunk, PackedInt32Array([id]))   # a town gatherer's pick: the plant stays, bare
 	items.fruit_plant = func(chunk, id, taken): net.flora_fruit.rpc(chunk, PackedInt32Array([id]), PackedInt32Array([taken]))   # a town gatherer's fruit pick: the tree shows less
 	items.camp_fire_on = true   # Edda and Hob's fire (data/npcs/camp.json) burns in every real world
@@ -797,6 +798,7 @@ func _ready() -> void:
 	items.trees_near_cached = _trees_near_cached
 	items.hive_trees = func(point, radius): return _cached_trees(point, radius).filter(func(hive_tree): return float(hive_tree[3]) > 0.0).map(func(hive_tree): return [hive_tree[1], float(hive_tree[3]), float(hive_tree[4]), hive_tree[2]])   # wild hives hang on standing trees (saplings have no trunk)
 	items.trunks_near = _arrow_trunks
+	items.flora_plants_near = flora.plants_near
 	items.dig_support = func(base, radius, depth): return TreeSupport.solid_share(store.ops.edits_near(base, radius + depth), base, radius, depth)
 	items.setup(ItemTableScript.load_default(), store_dir)
 	items.ground_edits = func(): return store.ops.count   # the header's "digs": a hard stop drops the digs and fills after the last whole save (store.setup)
@@ -3056,6 +3058,17 @@ func _cut_tree(chunk: Vector2i, id: int) -> bool:
 	return true
 
 
+# Cleared plants of one chunk grow back: the clients near get the chunk again.
+func _uncut_plants(chunk: Vector2i, ids: Array) -> void:
+	var any: bool = false
+
+	for id in ids:
+		any = flora.uncut(chunk, int(id)) or any
+
+	if any:
+		_flora_changed(chunk)
+
+
 # Standing placer trees whose root lies within `radius` (flat) of a point, as [chunk, id] (dig under trees, job 85).
 # Only the chunks the radius reaches, and only those whose full list is made (tree_info reads that list): every dig asks this, and it used
 # to place and scan all nine 256 m chunks round the dig on the main thread (22 Nov 2026 load bots: 5.5 s on a first dig, about 50 ms on
@@ -3575,6 +3588,7 @@ func _on_cut_flora_requested(peer_id: int, chunk: Vector2i, id: int) -> void:
 	var tick: int = Time.get_ticks_msec()
 
 	if tick - int(_gather_msec.get(peer_id, -100000)) < GATHER_MIN_MSEC:
+		net.reject.rpc_id(peer_id, 3)   # too soon: no words (the client keeps a slower pace, harvest.gd PICK_GAP_MS), but the client shows the plant's prompt again
 		return
 
 	_gather_msec[peer_id] = tick
@@ -3646,8 +3660,12 @@ func _chunk_in_reach(player_at: Vector3, chunk: Vector2i) -> bool:
 # stands that close (flat) to the player (a swing), and never a tree. True when it gave something.
 func _pick_flora(peer_id: int, chunk: Vector2i, id: int, near_m: float = -1.0) -> bool:
 	var player_at: Variant = items.position_of(peer_id)
+	var by_hand: bool = near_m < 0.0   # E on one plant (a swath swing answers for all its plants at once)
 
 	if player_at == null or not _chunk_in_reach(player_at, chunk):
+		if by_hand:
+			items._reject_far(peer_id)   # silent-actions row 1: every refused pick answers once with words; the reject shows the plant's prompt again
+
 		return false
 
 	var home: Vector2i = flora.placer.normalize(chunk)
@@ -3666,6 +3684,9 @@ func _pick_flora(peer_id: int, chunk: Vector2i, id: int, near_m: float = -1.0) -
 	var plant_h: float = float(all["heights"][at]) if at >= 0 else float(planted.get("height", 0.0))
 
 	if (at < 0 and planted.is_empty()) or species.is_empty() or (int(species["kind"]) == PlacerScript.KIND_TREE and not fruit_tree):
+		if by_hand:
+			items._reject_said(peer_id, 3, "Someone took it.")   # gone from the server's lists: picked or cut by someone else
+
 		return false
 
 	if near_m >= 0.0 and (int(species["kind"]) == PlacerScript.KIND_TREE or Vector2((player_at as Vector3).x - plant_at.x, (player_at as Vector3).z - plant_at.z).length() > near_m):
@@ -3677,6 +3698,12 @@ func _pick_flora(peer_id: int, chunk: Vector2i, id: int, near_m: float = -1.0) -
 
 	# A plant picked bare before this rule (still in the saved "picked" list) goes now, giving nothing.
 	var gave: bool = items.was_picked(key) or items.gather(peer_id, str(species["name"]), PlacerScript.KINDS[int(species["kind"])], key, id, plant_at, plant_h)
+
+	if not gave and by_hand and not items.gather_rejected:   # gather() sent no reject: send one, so the client offers the plant again at once
+		if items.gather_told:
+			items._reject(peer_id, 3)   # it said why (_say)
+		else:
+			items._reject_said(peer_id, 3, "Nothing to pick there.")   # a refusal gather() did not explain: still one answer, never silence
 
 	if gave and cues != null:
 		cues.cue(peer_id, CuesScript.CUE_PICK, id >> 16, plant_at + Vector3(0.0, minf(plant_h * 0.5, 1.5), 0.0))   # the others nearby hear it picked (protocol 156; a swath's many plants give one: the cue gap)
@@ -4156,7 +4183,7 @@ func _dig_ground(center: Vector3, radius: float) -> bool:
 # sphere are removed from the world, so nothing floats over a hole or stands buried in a fill (saved edits
 # step 2, flora cleanup). They stay gone like any picked plant.
 func _bury_plants(center: Vector3, radius: float) -> void:
-	_flora_job(["bury", center, radius])
+	_flora_job(["bury", center, radius, items.level_bury_for.duplicate() if items != null else []])
 
 
 # One persistent thread does the slow flora work so the main thread never waits for it: the plant check of every dig and fill, and
@@ -4202,6 +4229,10 @@ func _bury_drain() -> void:
 			continue
 
 		var found: Array = _bury_find(job[1], job[2])
+
+		if not (job[3] as Array).is_empty():   # a player's foundation levelling: each cut yields (_send_buried)
+			for cut in found:
+				cut.append(job[3])
 
 		if not found.is_empty():
 			_bury_mutex.lock()
@@ -4249,7 +4280,7 @@ func _bury_find(center: Vector3, radius: float) -> Array:
 				var at: Vector3 = all["positions"][n]
 
 				if Vector2(at.x - center.x, at.z - center.z).length() <= radius and at.y >= center.y - radius and at.y <= center.y + radius + 0.5 and flora.cut(chunk, id):
-					found.append([chunk, id])
+					found.append([chunk, id, at, float(all["heights"][n])])
 
 	return found
 
@@ -4263,6 +4294,9 @@ func _send_buried() -> void:
 
 	for cut in out:
 		net.flora_cut.rpc(cut[0], cut[1])
+
+		if cut.size() > 4:
+			items.level_cut(cut[4], cut[0], cut[1], cut[2], cut[3])
 
 
 # The animals' ground changed round a dig or fill: its cells are read again and the animals standing there come to rest on it.

@@ -44,8 +44,8 @@ func _init() -> void:
 	var all: Array = [hand, bench1, bench2, bench3, bench4, forge1, brick2, brick3, fire, block]
 
 	check(all.all(func(r): return view.station_makes(r)), "your own inventory lists every recipe")
-	_expect(view, 1, all, [bench1], "Workbench: its level 1 recipes only, no hand or other station recipes")
-	_expect(view, 2, all, [bench1, bench2, bench3], "Carpenter's bench (workbench 2) with a vice beside it: up to level 3, not 4")
+	_expect(view, 1, all, [bench1, bench2], "Workbench: its level 1 recipes, and level 2 dim (QA #236: a Vice or Tool rack opens them); no hand or other station recipes")
+	_expect(view, 2, all, [bench1, bench2, bench3, bench4], "Carpenter's bench (workbench 2) with a vice beside it: up to level 3, and level 4 dim (a Tool rack would add one)")
 	_expect(view, 3, all, [forge1], "Primitive smithy (forge 1): forge recipes only")
 	_expect(view, 4, all, [forge1, brick2], "Improved smithy (brick forge 2, also forge 1): what it serves, not the level 3 ones (the bellows beside it adds no level)")
 	_expect(view, 5, all, [block], "Sawbuck: the recipe it speeds (Wooden block)")

@@ -211,15 +211,22 @@ static func quality_roll(entry: Dictionary, gives_count: int, skill: float, pick
 
 
 # What Deconstruct gives back for `recipe` (R-ITEM-DECONSTRUCT, Dave 11 Dec 2026: "you get back 100% of the materials that are in the actual
-# item"): each input at its full count, but the ones used up in the making (smithing.json craft keep_back). A recipe's needs hold item numbers
+# item"): each input at its full count, but the ones used up in the making (smithing.json craft keep_back) and less the
+# recipe's shaping waste (recipes.json waste, Dave 1 Jan 2027: the stone knapped off a stone tool is gone). A recipe's needs hold item numbers
 # (recipe_table.gd); `id_of` is (number) -> id. [[number, count], ...]
 static func take_apart(recipe: Dictionary, id_of: Callable) -> Array:
 	var kept: Array = cfg().get("craft", {}).get("keep_back", [])
+	var waste: Dictionary = {}
 	var out: Array = []
 
+	for part in recipe.get("waste", []):   # knapped or pecked away in the shaping (recipes.json waste; a stone knife's blade is a flake, not a stone)
+		waste[int(part[0])] = int(waste.get(int(part[0]), 0)) + int(part[1])
+
 	for need in recipe.get("needs", []):
-		if not kept.has(str(id_of.call(int(need[0])))):
-			out.append([int(need[0]), int(need[1])])
+		var count: int = int(need[1]) - int(waste.get(int(need[0]), 0))
+
+		if not kept.has(str(id_of.call(int(need[0])))) and count > 0:
+			out.append([int(need[0]), count])
 
 	return out
 

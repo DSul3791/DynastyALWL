@@ -38,13 +38,18 @@ func load_file(path: String, item_table) -> bool:
 		for keep in row.get("keeps", []):
 			keeps.append([item_table.number_of(str(keep[0])), int(keep[1])])
 
+		var waste: Array = []
+
+		for part in row.get("waste", []):   # what the shaping knaps or pecks away (Dave 1 Jan 2027 stone tools): Deconstruct never gives it back
+			waste.append([item_table.number_of(str(part[0])), int(part[1])])
+
 		var identify: Array = []
 
 		for need in row.get("identify", []):
 			identify.append(item_table.number_of(str(need)))
 
 		var entry: Dictionary = {
-			"number": int(row["number"]), "id": id, "name": str(row["name"]), "category": str(row.get("category", "")), "needs": needs, "keeps": keeps, "identify": identify,
+			"number": int(row["number"]), "id": id, "name": str(row["name"]), "category": str(row.get("category", "")), "needs": needs, "keeps": keeps, "waste": waste, "identify": identify,
 			"gives": [item_table.number_of(str(row["gives"][0])), int(row["gives"][1])],
 			"craft_s": float(row.get("craft_s", 3.0)), "known": bool(row.get("known", false)), "locked": bool(row.get("locked", false)),
 			"station": str(row.get("station", "")), "station_level": int(row.get("station_level", 1)),

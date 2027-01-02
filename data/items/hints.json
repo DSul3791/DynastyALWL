@@ -37,7 +37,7 @@
 		{
 			"id": "axe",
 			"trigger": "2_twine_1_stone_1_stick",
-			"text": "Craft a Stone - Axe: 1 stone, 1 stick, 2 twine.",
+			"text": "Craft a Stone - Axe: 2 stones, 1 stick, 2 twine.",
 			"goal": "axe"
 		},
 		{
@@ -59,7 +59,7 @@
 		{
 			"id": "hammer",
 			"trigger": "tree_down",
-			"text": "Craft a Stone - Hammer: 1 stone, 1 stick, 1 twine. You build with it.",
+			"text": "Craft a Stone - Hammer: 2 stones, 1 stick, 1 twine. You build with it.",
 			"goal": "hammer"
 		},
 		{
