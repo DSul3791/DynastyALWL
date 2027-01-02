@@ -733,6 +733,7 @@ func current_interaction() -> Dictionary:
 		return {"kind": "structure", "prompt": "Press E to let go of the %s" % str(_structure_by_state(int(_world.get(pulling_id, {}).get("state", -1))).get("vehicle", {}).get("noun", "cart")), "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_CART, 0, CART_RELEASE, 0, Vector3.ZERO)}
 
 	var first: Dictionary = {}
+	var first_held: Dictionary = {}   # the first action with what is in hand ("held": drink from the waterskin, drink or fill at water with no point)
 	var best: Dictionary = {}
 	var best_cos: float = -2.0
 	var in_cone: Array = []   # every found result in the aim cone, for a door the reticle meets behind something else
@@ -743,8 +744,11 @@ func current_interaction() -> Dictionary:
 		if found.is_empty():
 			continue
 
-		if first.is_empty():
+		if first.is_empty() and str(found.get("kind", "")) != "fire":
 			first = found
+
+		if first_held.is_empty() and bool(found.get("held", false)):
+			first_held = found
 
 		if bool(found.get("site_aimed", false)):   # the crosshair is on a blueprint: it is the only target (R-BUILD-BLUEPRINT-AIM)
 			found["aimed"] = true
@@ -783,7 +787,12 @@ func current_interaction() -> Dictionary:
 		best["aimed"] = true
 		return best
 
-	return first
+	# Nothing aimed (silent-actions rows 4 and 5, coordinator 1 Jan 2027). The order of choice for E:
+	#   1. a blueprint under the crosshair; 2. the thing the reticle is on (best centred in the aim cone; the door and wall rules above);
+	#   3. with nothing aimed, the first probe's thing (an item, the tide line, a nest, water with no point), except that an unaimed piece
+	#      (a wall, a door, a chopping block) gives way to an action with what is in hand (drink from the waterskin or jug, fill it, the tide line);
+	#   4. never a fire: lighting or putting out a fire, or taking a campfire up, needs the fire aimed (E at camp put the fire out by accident).
+	return first_held if not first_held.is_empty() and str(first.get("kind", "")) in ["structure", "block"] else first
 
 
 # Whether a point lies inside the aim cone round the reticle (interact.json aim_cos, about 25 degrees). Only the angle counts: each probe has already kept
@@ -1068,7 +1077,7 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 		_logs_near_msec = now
 		_logs_near = []
 
-		for id in _world:
+		for id in _rows_near(feet, PUSH_NEAR_M + 2.0):   # the near rows (a Felled trunk filed by its length, _close_pad), not every row (CLIENT_LOOPS_1JAN.md item 3)
 			var entry: Dictionary = _world[id]
 
 			if not entry.get("log", false) or _falling.has(id):   # a log pile is a solid body of its own (_dress_log_pile): the walker stands on it and walks on it
@@ -1078,6 +1087,8 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 
 			if Vector2(spot.x - feet.x, spot.z - feet.z).length() <= PUSH_NEAR_M + 2.0:
 				_logs_near.append(id)
+
+		_logs_near.sort()   # id order, so the pushes do not depend on the cell order
 
 	var out: Vector3 = Vector3.ZERO
 	var level: Vector3 = Vector3(move.x, 0.0, move.z)
@@ -1173,14 +1184,30 @@ func _probe_fire() -> Dictionary:
 	if id == 0:
 		return {}
 
+	if bool(_world[id].get("hearth", false)):   # a Fireplace's hearth fire (Dave 1 Jan 2027): the Fireplace's own probe, the fire's words and hold E takes the Fireplace down
+		var fireplace: int = _fireplace_of(id)
+		var on_fireplace: Dictionary = _probe_structure_for(fireplace) if fireplace != 0 else _fire_probe_for(id)
+
+		if not on_fireplace.is_empty():
+			on_fireplace["kind"] = "fire"
+			on_fireplace["point"] = aim_point(id, _player_position.call())
+
+		return on_fireplace
+
+	return _fire_probe_for(id)
+
+
+# What E does at the fire `id`: light it, put it out, light a torch at it; hold E picks a campfire up (not a Fireplace's hearth fire).
+func _fire_probe_for(id: int) -> Dictionary:
 	var state: int = _world[id]["state"]
+	var hearth: bool = bool(_world[id].get("hearth", false))
 
 	if _lit_state(state) and _out_flame_slot() >= 0:
 		# A torch that went out in the pack: E at a burning fire lights it again (Dave, 4 Nov 2026), instead of putting the fire out.
 		return {"kind": "fire", "point": aim_point(id, _player_position.call()), "prompt": "Press E to light your torch", "tap": func():
 			net.inventory_action.rpc_id(1, Net.ACT_RELIGHT, id, 0, 0, Vector3.ZERO)}
 
-	var found: Dictionary = {"kind": "fire", "point": aim_point(id, _player_position.call()), "prompt": _fire_prompt(state), "tap": func():
+	var found: Dictionary = {"kind": "fire", "point": aim_point(id, _player_position.call()), "prompt": _fire_prompt(state, hearth), "tap": func():
 		if state == 9 or state == StructureLook.FIRE_ASH:
 			net.inventory_action.rpc_id(1, Net.ACT_LIGHT, id, 0, 0, Vector3.ZERO)
 		elif _lit_state(state):
@@ -1188,7 +1215,7 @@ func _probe_fire() -> Dictionary:
 		else:
 			show_notice("Press F to put wood in the fire")}
 
-	if not _lit_state(state):
+	if not _lit_state(state) and not hearth:
 		found["hold"] = pick_up_fire   # a fire that is not burning: hold E takes it up again (Dave 2 Nov 2026); wood and food go in with F, a burning fire cooks what is in its store
 
 	return found
@@ -1425,8 +1452,13 @@ func _probe_structure_for(id: int) -> Dictionary:
 		return {"prompt": "Press E or F to use the %s%s" % [table.sentence_name(_world[id]["number"]), wheel_note(id)], "tap": _open_station.bind(id), "hold": take_down}
 
 	# A light (a torch stuck in the ground or on a wall, a wall torch, a chandelier): E lights it with its fuel from the pack (a stick for a torch), hold E takes it down.
+	if str(station_def.get("use", "")) == "light" and station_def.has("hearth_at") and _hearth_of(id) != 0:
+		var on_hearth: Dictionary = _fire_probe_for(_hearth_of(id))   # a Fireplace works as a campfire (Dave 1 Jan 2027): its hearth fire's E and F
+		on_hearth["hold"] = take_down
+		return on_hearth
+
 	if str(station_def.get("use", "")) == "light":
-		var burning: bool = _world[id].get("light") != null
+		var burning: bool = _world[id].get("light") != null or bool(_world[id].get("fix_lit", false))
 		var what: String = "the torch" if bool(station_def.get("hand_placed", false)) else "it"
 		var tap: Callable = func():
 			if burning:
@@ -1484,7 +1516,45 @@ func _probe_structure_for(id: int) -> Dictionary:
 
 		return {"prompt": "Cut the %s with a knife" % CarcassLook.dead_name(str(_world[id].get("sp", ""))).to_lower(), "tap": func(): show_notice("Cut it with a knife")}
 
+	var addon_words: String = addon_note(id)
+
+	if addon_words != "":
+		return {"prompt": "%s (hold E to take it down)" % addon_words, "tap": func(): show_notice(addon_words), "hold": take_down}
+
 	return {"prompt": "Hold E to take down the %s" % table.sentence_name(_world[id]["number"]), "tap": func(): show_notice("Hold E to take it down"), "hold": take_down}
+
+
+# A placed station add-on (QA #236: "what do vice and toolrack do?"): "The vice raises the wooden - workbench to level 2", or where to put it; "" for
+# anything else.
+func addon_note(id: int) -> String:
+	var def: Dictionary = _structure_by_state(int(_world[id]["state"]))
+	var station: String = str(def.get("addon_of", ""))
+
+	if station == "" or not bool(def.get("adds_level", true)):
+		return ""
+
+	var own: String = table.sentence_name(table.number_of(str(def.get("item", ""))))
+
+	if _world[id].get("site") != null:
+		return ""   # a blueprint site: its own build prompt
+
+	var best: int = 0
+	var best_d: float = INF
+
+	for bench in _placed():
+		var bench_def: Dictionary = _structure_by_state(int(_world[bench]["state"]))
+		var d: float = (_world[bench]["pos"] as Vector3).distance_to(_world[id]["pos"])
+
+		if str(bench_def.get("station", "")) == station and _world[bench].get("site") == null and d <= float(bench_def.get("addon_reach_m", 5.0)) and d < best_d:
+			best = bench   # the nearest, as the server's message
+			best_d = d
+
+	if best != 0:
+		var best_def: Dictionary = _structure_by_state(int(_world[best]["state"]))
+		var level: int = int(best_def.get("station_level", 1)) + _addons_near(best, station, float(best_def.get("addon_reach_m", 5.0)))
+		return "The %s raises the %s to level %d" % [own, table.sentence_name(table.number_of(str(best_def.get("item", "")))), mini(level, _top_level(station))]
+
+	return "The %s raises a %s a level: put it within 5 m of one" % [own, station]
 
 
 func _is_bed_def(def: Dictionary) -> bool:
@@ -1498,13 +1568,19 @@ func bed_id_at(point: Vector3) -> int:
 
 # Every bed and plot standing (not a blueprint site) as [id, position, half footprint + 5 cm, yaw degrees], read once for a whole hoe grid (held_item._grid_request).
 func bed_rows(near: Vector3 = Vector3.INF, radius: float = 0.0) -> Array:   # `near`/`radius`: only the beds within that flat distance (the hoe grid's area)
+	var every: Array = _cached_rows("beds", _beds_walk)   # every bed, kept until the rows change (the hoe grid asks ten times a second)
+
+	if not near.is_finite():
+		return every
+
+	return every.filter(func(row: Array) -> bool: return Vector2((row[1] as Vector3).x - near.x, (row[1] as Vector3).z - near.z).length() <= radius)
+
+
+func _beds_walk() -> Array:
 	var rows: Array = []
 
 	for id in _world:
 		if not _world[id].has("yaw") or int(_world[id]["state"]) < 5 or _world[id].get("site") != null:   # a plot's blueprint site is not a bed yet (the server refuses it)
-			continue
-
-		if near.is_finite() and Vector2(_world[id]["pos"].x - near.x, _world[id]["pos"].z - near.z).length() > radius:
 			continue
 
 		var def: Dictionary = _structure_by_state(int(_world[id]["state"]))
@@ -1893,7 +1969,10 @@ func _hold_e_check() -> void:
 
 
 # What E will do at a fire (Dave 2 Nov 2026): burning -> put out, loaded -> light, empty -> nothing (F puts wood in); hold E picks up a fire that is not burning.
-func _fire_prompt(state: int) -> String:
+func _fire_prompt(state: int, hearth: bool = false) -> String:
+	if hearth:   # a Fireplace's hearth fire: the same words, but hold E takes the Fireplace down
+		return _fire_prompt(state).replace("hold E to pick it up", "hold E to take the fireplace down").replace("Press E to put out (F for wood and food)", "Press E to put out (F for wood and food, hold E to take the fireplace down)")
+
 	if state == 8:
 		return "Press F to add wood (hold E to pick it up)"
 
@@ -2463,6 +2542,23 @@ func _nearest_fire() -> int:
 	return _aimed_or_nearest(ids, here)
 
 
+# A Fireplace's hearth fire, and the Fireplace of a hearth fire (0 when none): the one within 1 m (server_items HEARTH_LINK_M is 0.3 m).
+func _hearth_of(fireplace: int) -> int:
+	for id in _rows_near(_world[fireplace]["pos"], 2.0):
+		if bool(_world[id].get("hearth", false)) and (_world[id]["pos"] as Vector3).distance_to(_world[fireplace]["pos"]) <= 1.0:
+			return int(id)
+
+	return 0
+
+
+func _fireplace_of(hearth: int) -> int:
+	for id in _rows_near(_world[hearth]["pos"], 2.0):
+		if int(_world[id]["state"]) >= 5 and _structure_by_state(int(_world[id]["state"])).has("hearth_at") and _world[id].get("site") == null and (_world[id]["pos"] as Vector3).distance_to(_world[hearth]["pos"]) <= 1.0:
+			return int(id)
+
+	return 0
+
+
 func pick_up_fire() -> void:
 	var fire: int = _nearest_fire()
 
@@ -2672,7 +2768,7 @@ func _felled_bark(species: String, radius: float, span: float) -> Material:
 	return mat
 
 
-# A stump (state 4): a short bark drum with a pale cut face and a darker ring on top and root swell round its foot. A felled tree's logs are ordinary loose
+# A stump (state 4): a short bark drum with the logs' plain cut face on top and root swell round its foot. A felled tree's logs are ordinary loose
 # items (_swing_down brings them down). A stump the server still marks "fresh" belongs to a tree that is falling now: its crown's grass lies flat once the
 # tree is down (FALL_S).
 func _make_felled(extra: Dictionary) -> Node3D:
@@ -2689,29 +2785,12 @@ func _make_felled(extra: Dictionary) -> Node3D:
 	mesh_node.mesh = cyl
 	mesh_node.position = Vector3(0.0, height * 0.5, 0.0)
 	root.add_child(mesh_node)
-	# Looks (Kathleen, stage-1 pass): a pale cut face with a darker ring on the stump top and root swell round its foot, so a stump is not a bare drum.
-	var cut: StandardMaterial3D = StandardMaterial3D.new()
-	cut.albedo_color = Color(0.72, 0.58, 0.38)
-	var ring: StandardMaterial3D = StandardMaterial3D.new()
-	ring.albedo_color = Color(0.5, 0.36, 0.2)
+	# Looks (Kathleen, stage-1 pass): a pale cut face on the stump top and root swell round its foot, so a stump is not a bare drum. The face is the
+	# logs' one cut-wood face (cut_end_material; Dave 1 Jan 2027: the old hard dark ring read as a hole), on the drum's own top ring.
 	var face: MeshInstance3D = MeshInstance3D.new()
-	var disc: CylinderMesh = CylinderMesh.new()
-	disc.top_radius = cyl.top_radius * 0.93
-	disc.bottom_radius = cyl.top_radius * 0.93
-	disc.height = 0.012
-	disc.material = cut
-	face.mesh = disc
-	face.position = Vector3(0.0, height * 0.5 + 0.004, 0.0)
+	face.mesh = cut_face(cyl.top_radius, cyl.radial_segments)
+	face.position = Vector3(0.0, height * 0.5 + 0.003, 0.0)
 	mesh_node.add_child(face)
-	var core: MeshInstance3D = MeshInstance3D.new()
-	var inner: CylinderMesh = CylinderMesh.new()
-	inner.top_radius = cyl.top_radius * 0.55
-	inner.bottom_radius = cyl.top_radius * 0.55
-	inner.height = 0.016
-	inner.material = ring
-	core.mesh = inner
-	core.position = face.position + Vector3(0.0, 0.001, 0.0)
-	mesh_node.add_child(core)
 	var stub_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	stub_rng.seed = int(radius * 1000.0) + int(float(extra.get("length", 8.0)))
 
@@ -3538,8 +3617,8 @@ func _on_strain(strain_pm: int, state: int, fade_pm: int, stance: int) -> void:
 
 
 # Ask the server for a stance (0 stand, 1 crouch, 2 sit, 3 lie). It answers through stance_confirmed / stance_event.
-func request_stance(wanted: int) -> void:
-	net.inventory_action.rpc_id(1, Net.ACT_STANCE, wanted, 0, 0, Vector3.ZERO)
+func request_stance(wanted: int, seat: Vector3 = Vector3.ZERO) -> void:   # seat: the seat spot sat on (the server keeps two off one spot)
+	net.inventory_action.rpc_id(1, Net.ACT_STANCE, wanted, 0, 0, seat)
 
 
 # Ask to fall asleep (1) or wake (0); the server answers through the stance it sends (bit 4 = asleep).
@@ -4287,6 +4366,8 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				smelter_lit_changed = smelter_lit_changed or (row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("done") and bool(row[5]["done"]) != bool(_world[id].get("mine_done", false)))
 				# A Log raft's sail raised, lowered or furled is drawn again (raft_look.gd draws the sail by its step).
 				smelter_lit_changed = smelter_lit_changed or (row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("raft") and str(row[5]["raft"]) != str(_world[id].get("raft", "")))
+				# A light (fireplace, wall torch, chandelier) lit or put out is drawn again: its flames, light and chimney smoke are added only as it is built (Dave 1 Jan 2027: "it says it burns but there is no fire in it").
+				smelter_lit_changed = smelter_lit_changed or (str(_structure_by_state(state).get("use", "")) == "light" and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and bool(row[5].get("lit", false)) != bool(_world[id].get("fix_lit", false)))
 				_note_platter(id, row, state)
 				_note_store(id, row)
 				_note_saw(id, row)
@@ -4369,6 +4450,9 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			_world[id] = {"node": node, "number": row[1], "count": 1, "pos": row[3], "state": state, "light": fixture_light, "roof": roof_key, "yaw": rad_to_deg(yaw), "on": row.size() > 5 and bool((row[5] as Dictionary).get("on", false)), "label": str((row[5] as Dictionary).get("label", "")) if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else ""}
 			_close_note(id)
 			_note_first_shown(int(row[1]), state)
+
+			if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and bool((row[5] as Dictionary).get("lit", false)):
+				_world[id]["fix_lit"] = true   # drawn lit: a later row that puts it out draws it again (above)
 
 			if site_extra == null and StructureLook.look_of(state) == "fireplace":
 				_fireplaces[id] = true
@@ -4473,8 +4557,8 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		else:
 			var fire_extra: Dictionary = row[5] if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else {}
 
-			if bool(fire_extra.get("marks", false)):
-				node = Node3D.new()   # a bandit camp's boot prints leading off the road, no pit (docs/design/BANDIT_CAMPS.md stage 3)
+			if bool(fire_extra.get("marks", false)) or bool(fire_extra.get("hearth", false)):
+				node = Node3D.new()   # a bandit camp's boot prints leading off the road, no pit (docs/design/BANDIT_CAMPS.md stage 3); a Fireplace's hearth fire (the Fireplace draws its flames as it is lit)
 			else:
 				node = BuildingLook.coals_fire(float(fire_extra.get("glow", 1.0))) if state == StructureLook.FIRE_COALS else _make_fire(_lit_state(state), state == 9, _fire_tier(state))
 
@@ -4495,6 +4579,9 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		_world[id] = {"node": node, "number": row[1], "count": row[2], "pos": row[3], "state": state, "light": light}
 		_close_note(id)
 		_note_first_shown(int(row[1]), state)
+
+		if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and bool((row[5] as Dictionary).get("hearth", false)):
+			_world[id]["hearth"] = true   # a Fireplace's hearth fire: no pick up, its window takes no logs
 
 		if state == 0 and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("trunk_m"):
 			_world[id]["trunk_m"] = float(row[5]["trunk_m"])   # a Felled trunk: item_spot finds the nearest point of it, a saw cut draws it again
@@ -4824,8 +4911,8 @@ func structure_id_near(point: Vector3, reach: float = 3.5, skip_sites: bool = fa
 func site_on_ray(from: Vector3, dir: Vector3, reach: float, solid_m: float = INF) -> int:
 	var rows: Array = []
 
-	for id in _rows_near(from, reach + 6.0):
-		if _world[id].get("site") != null and _world[id].has("yaw") and (_world[id]["pos"] as Vector3).distance_to(from) <= reach + 6.0:
+	for id in (_rows_near(from, reach + 6.0).keys() if close_off else _site_rows()):
+		if _world.has(id) and _world[id].get("site") != null and _world[id].has("yaw") and (_world[id]["pos"] as Vector3).distance_to(from) <= reach + 6.0:
 			rows.append([int(id), site_shapes(int(id))])
 
 	var met: Array = pick_site_meet(rows, from, dir, reach, solid_m)
@@ -4834,6 +4921,26 @@ func site_on_ray(from: Vector3, dir: Vector3, reach: float, solid_m: float = INF
 
 
 var site_meet_m: float = INF   # how far along the ray the last site_on_ray met its blueprint (INF for none)
+var _site_ids: Array = []         # the rows with a blueprint site, as of _site_serial (site_on_ray)
+var _site_serial: int = -1
+var _site_size: int = -1
+
+
+# The ids of the rows with a site, walked again only after the rows changed (world_serial: a row made, drawn again or forgotten; a site
+# begun or finished draws its row again). site_on_ray's 46 m reach is wider than the near rows' cap, so it walked every row ten times a second
+# while a hammer or a kit was held (CLIENT_LOOPS_1JAN.md item 2).
+func _site_rows() -> Array:
+	if _site_serial != world_serial or _site_size != _world.size():
+		_site_ids = []
+
+		for id in _world:
+			if _world[id].get("site") != null:
+				_site_ids.append(id)
+
+		_site_serial = world_serial
+		_site_size = _world.size()
+
+	return _site_ids
 
 
 # How far along the ray from `from` the first solid thing stands (a finished wall, the ground), within `reach`; INF with nothing hit or no world.
@@ -5087,6 +5194,10 @@ func structure_rows() -> Array:
 
 # Every foundation and building piece standing as {"pos", "state", "yaw"}: what new pieces snap to and stand on.
 func foundation_rows() -> Array:
+	return _cached_rows("foundation", _foundation_walk)
+
+
+func _foundation_walk() -> Array:
 	var rows: Array = []
 
 	for id in _world:
@@ -5103,6 +5214,47 @@ func foundation_rows() -> Array:
 			rows.append({"pos": _world[id]["pos"], "state": state, "yaw": _world[id]["yaw"]})
 
 	return rows
+
+
+# Changes when a world thing or a rock comes or goes (held_item keeps its blocker looks by it).
+func block_rev() -> Vector2i:
+	return Vector2i(_world.size(), _boulders.size())
+
+
+# The rocks and stumps round a point that block a blueprint, as PlacementRules.blocker reads them: the server's _footprint_refusal from the rows
+# the client has (R-BUILD-BLUEPRINT-BLOCKERS, QA #243, coordinator 1 Jan 2027).
+func block_things(at: Vector3, reach: float) -> Array:
+	var things: Array = []
+	var span: float = reach + ROCK_SKIRT_REACH_M
+	var lo: Vector2i = _rock_cell_of({"pos": at - Vector3(span, 0.0, span)})
+	var hi: Vector2i = _rock_cell_of({"pos": at + Vector3(span, 0.0, span)})
+
+	for x in range(lo.x, hi.x + 1):
+		for z in range(lo.y, hi.y + 1):
+			for id in _rock_cells.get(Vector2i(x, z), {}):
+				var rock: Dictionary = _boulders.get(id, {})
+
+				if rock.is_empty() or Vector2(rock["pos"].x - at.x, rock["pos"].z - at.z).length() > span:
+					continue
+
+				var r: float = BoulderWear.size_left(float(rock["radius"]), int(rock["left"]), int(rock["total"]))
+
+				if r > 0.0:
+					things.append(PlacementRules.boulder_thing(rock["pos"].x, rock["pos"].z, r, rock["pos"].y + BLOCK_ROCK_TOP * BoulderWear.tall_of(r) * r))
+
+				things.append_array(PlacementRules.chunk_things(rock["pos"], {"radius": rock["radius"], "skirt": rock["skirt"], "sv": int(rock["variant"]) % RockSkirt.VARIANTS,
+					"chunks": rock["chunks"], "drops": rock["drops"]}))
+
+	var rows: Dictionary = _rows_near(at, reach + 6.0)
+
+	for id in rows:
+		var row: Dictionary = rows[id]
+
+		if is_felled_state(int(row["state"])):
+			var stump: Vector3 = row["pos"]
+			things.append([stump.x, stump.z, float((row.get("extra", {}) as Dictionary).get("radius", 0.3)), stump.y - 0.5, stump.y + 0.8, "stump"])
+
+	return things
 
 
 # A placed Serving Platter's row (catalog phase 8): the board on it and the portions left, 0 when empty.
@@ -5183,6 +5335,10 @@ func _bin_material(number: int) -> StandardMaterial3D:
 
 # The table tops a Serving Platter's ghost may snap to: the placed structures of `states` (its attach_kinds) with their turn, as the server's _surface_rows.
 func surface_rows(states: Dictionary) -> Array:
+	return _cached_rows("surface " + str(states.keys()), _surface_walk.bind(states))
+
+
+func _surface_walk(states: Dictionary) -> Array:
 	var rows: Array = []
 
 	for id in _world:
@@ -5212,7 +5368,10 @@ func mine_left_at(feet: Vector3) -> int:
 	var rows: Array = []
 	var left: Array = []
 
-	for id in _world:
+	var near: Array = _rows_near(feet, 8.0).keys()   # the near rows, not every row four times a second (CLIENT_LOOPS_1JAN.md item 4)
+	near.sort()   # id order, so stand_pick (the first guide that holds the feet) does not depend on the cell order
+
+	for id in near:
 		var w: Dictionary = _world[id]
 
 		if w.has("mine_left") and not bool(w.get("mine_done", false)) and (w["pos"] as Vector3).distance_to(feet) < 8.0:
@@ -5225,13 +5384,34 @@ func mine_left_at(feet: Vector3) -> int:
 
 
 func placement_rows() -> Array:
+	return _cached_rows("placement", _placement_walk)
+
+
+# The walks behind the building ghost's rows (placement, foundation, surface, beds), kept until the rows change (world_serial: a row made, drawn
+# again, moved or forgotten; or the row count). The ghost asked for them ten times a second while a hammer, a kit or a hoe was held, each a walk
+# of every row making a dictionary a piece (CLIENT_LOOPS_1JAN.md item 2). Each ask gets its own copy of the list (the blueprint plan preview
+# appends the plan's foundations to it); the row dictionaries are shared: read them, never change them.
+var _rows_cache: Dictionary = {}   # name -> [world_serial, row count, rows]
+
+
+func _cached_rows(key: String, walk: Callable) -> Array:
+	var kept: Array = _rows_cache.get(key, [])
+
+	if kept.is_empty() or int(kept[0]) != world_serial or int(kept[1]) != _world.size():
+		kept = [world_serial, _world.size(), walk.call()]
+		_rows_cache[key] = kept
+
+	return (kept[2] as Array).duplicate()   # a shallow copy: an append by the caller never reaches the kept rows
+
+
+func _placement_walk() -> Array:
 	var rows: Array = []
 
 	for id in _world:
 		var state: int = int(_world[id]["state"])
 
 		if StructureLook.CAMPFIRE_STATES.has(state) or (state >= 5 and _world[id].has("yaw") and not _structure_by_state(state).is_empty()):
-			rows.append({"pos": _world[id]["pos"], "state": state, "yaw": float(_world[id].get("yaw", 0.0))})
+			rows.append({"pos": _world[id]["pos"], "state": state, "yaw": float(_world[id].get("yaw", 0.0)), "hearth": bool(_world[id].get("hearth", false))})   # a Fireplace's hearth fire keeps nothing off, a pot still hangs over it
 
 	return rows
 
@@ -5430,6 +5610,8 @@ const ROCK_NEAR_M := 40.0
 const ROCK_FAR_M := 50.0
 const ROCK_DRAW_M := 160.0
 const ROCK_CELL_M := 32.0
+const ROCK_SKIRT_REACH_M := 16.5   # a foot field's chunks lie at most this far from their rock (block_things)
+const BLOCK_ROCK_TOP := 0.7       # a rock's top over its spot, in radii (the server's _rock_top_share)
 const ROCK_BLOCK := 3        # cells a side of a drawing block (96 m)
 const ROCK_SKIRT_DRAW_M := 70.0    # talus chunks are small: drawn nearer than the rocks
 const ROCK_SKIRT_LOW_M := 30.0     # Low: talus only round the blocks nearest the player
@@ -5922,8 +6104,9 @@ const SKIRT_CHUNKS := RockSkirt.SKIRT_CHUNKS
 # the ground plane (y 0). Seeded by `variant`, so every skirt of a variant is the same mesh. [mesh, each chunk's points at unit radius (its convex
 # hull, scaled per rock by _skirt_hulls)]. Two chunks either touch or leave a gap of half a radius or more: a gap a foot could stick in is not made
 # (the physics engines' advice on walking over rubble, boulders/PLAN_big_boulders.md).
-# A foot field reaches up to 4.5 radii from its rock, past the server's keep_clear_m round it: a building put up inside one takes that rock's talus
-# off (server_items _bare_skirts_near), and the client draws and builds it again without.
+# A foot field reaches up to 4.5 radii from its rock, past the server's keep_clear_m round it: its chunks block a player's blueprint
+# (R-BUILD-BLUEPRINT-BLOCKERS). A town crew's building still takes that rock's talus off (server_items _bare_skirts_near), and the client draws and
+# builds it again without.
 func _skirt_mesh(variant: int) -> Array:
 	while _skirt_meshes.size() < SKIRT_VARIANTS * 2:
 		var plan: Dictionary = RockSkirt.layout(_skirt_meshes.size())   # the server reads the same layout: every chunk is a rock to break (R-RES-ALL-ROCKS-BREAK)
@@ -7422,7 +7605,7 @@ func station_use() -> Dictionary:
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/cooking.json"))
 		_cooking_cfg = parsed if typeof(parsed) == TYPE_DICTIONARY else {"raw_sick": {}}
 
-	return StationUse.usable(stations, fire, fuels, recipes, table, _cooking_cfg, str(def.get("state", "")), def)
+	return StationUse.usable(stations, fire, fuels, recipes, table, _cooking_cfg, str(def.get("state", "")), def, bool(_world[chest_id].get("hearth", false)))
 
 
 # Is a placed station of this kind within its reach? Display only (the server decides): greys recipes that need one.
@@ -7582,9 +7765,119 @@ func station_makes(r: Dictionary) -> bool:
 		if not _near_memo.has(key):
 			_near_memo[key] = _addons_near(_station_screen, station, float(def.get("addon_reach_m", 5.0)))
 
-		return int(def.get("station_level", 1)) + int(_near_memo[key]) >= level
+		var have: int = int(def.get("station_level", 1)) + int(_near_memo[key])
+		return have >= level or (have + 1 == level and not addons_missing(station, _station_screen).is_empty())   # QA #236: the next level shows dim, with what raises it
 
 	return int(def.get("also", {}).get(station, 0)) >= level
+
+
+# QA #236 (DungeonMaster: "what do vice and toolrack do? they seem to be decorative"): the add-on kinds of `station` (structures.json addon_of, the
+# ones that add a level), as [state, name] pairs in structures.json order.
+func addon_kinds(station: String) -> Array:
+	if _label_memo.has("addons|" + station):
+		return _label_memo["addons|" + station]   # structures.json does not change while the game runs
+
+	var out: Array = []
+
+	if _structures_cfg.is_empty():
+		_structure_by_state(-1)   # loads structures.json
+
+	for kind in _structures_cfg:
+		var def: Dictionary = _structures_cfg[kind]
+
+		if str(def.get("addon_of", "")) == station and bool(def.get("adds_level", true)) and not bool(def.get("retired", false)):
+			out.append([int(def.get("state", -1)), table.name_of(table.number_of(str(def.get("item", kind))))])
+
+	_label_memo["addons|" + station] = out
+	return out
+
+
+# The names of the add-on kinds of `station` not yet within reach of the station `bench_id` (each one more raises it a level).
+func addons_missing(station: String, bench_id: int) -> Array:
+	_memo_frame()   # asked once per recipe row: the world is walked once per refresh
+	var key: String = "missing|%s|%d" % [station, bench_id]
+
+	if _near_memo.has(key):
+		return _near_memo[key]
+
+	var near: Dictionary = {}
+	var def: Dictionary = _structure_by_state(int(_world[bench_id]["state"])) if _world.has(bench_id) else {}
+	var reach: float = float(def.get("addon_reach_m", 5.0))
+
+	for id in _placed():
+		if _world[id].get("site") == null and _world[bench_id]["pos"].distance_to(_world[id]["pos"]) <= reach:   # a blueprint site raises nothing yet
+			near[int(_world[id]["state"])] = true
+
+	_near_memo[key] = addon_kinds(station).filter(func(pair): return not near.has(int(pair[0]))).map(func(pair): return str(pair[1]))
+	return _near_memo[key]
+
+
+# The open station's level line (QA #236): "Level 2 of 3: Wooden - Workbench + Vice"; "" when the open window is not a station that add-ons raise.
+func bench_level_line() -> String:
+	if _station_screen == 0 or not _world.has(_station_screen):
+		return ""
+
+	var def: Dictionary = _structure_by_state(int(_world[_station_screen]["state"]))
+	var station: String = str(def.get("station", ""))
+	var kinds: Array = addon_kinds(station) if station != "" else []
+
+	if kinds.is_empty():
+		return ""
+
+	var missing: Array = addons_missing(station, _station_screen)
+	var have: Array = kinds.map(func(pair): return str(pair[1])).filter(func(n): return not missing.has(n))
+	var base: int = int(def.get("station_level", 1))
+	var top: int = maxi(base, mini(base + kinds.size(), _top_level(station)))
+	var level: int = mini(base + have.size(), top)
+	return "Level %d of %d: %s" % [level, top, " + ".join([open_station_label()] + have)]
+
+
+# The open station's own name (its owner's label first).
+func open_station_label() -> String:
+	var row: Dictionary = _world.get(_station_screen, {})
+
+	if str(row.get("label", "")) != "":
+		return str(row["label"])
+
+	var number: int = int(row.get("number", 0))
+	return table.name_of(number if number > 0 else table.number_of(str(_structure_by_state(int(row.get("state", -1))).get("item", ""))))
+
+
+# The highest station level a recipe of `station` asks for (3 for the workbench).
+func _top_level(station: String) -> int:
+	var key: String = "top|" + station
+
+	if not _label_memo.has(key):
+		var top: int = 1
+
+		for number in recipes.numbers():
+			var r: Dictionary = recipes.recipe(int(number))
+
+			if str(r.get("station", "")) == station:
+				top = maxi(top, int(r.get("station_level", 1)))
+
+		_label_memo[key] = top
+
+	return int(_label_memo[key])
+
+
+# A dim row's words for a recipe one level above the open station (QA #236): "Needs a Vice or Tool rack beside this bench"; "" for any other row.
+func addon_hint(r: Dictionary) -> String:
+	if _station_screen == 0 or not _world.has(_station_screen) or _free_craft():
+		return ""
+
+	var def: Dictionary = _structure_by_state(int(_world[_station_screen]["state"]))
+	var station: String = str(r.get("station", ""))
+
+	if station == "" or str(def.get("station", "")) != station or _station_ok(r):
+		return ""
+
+	var missing: Array = addons_missing(station, _station_screen)
+
+	if missing.is_empty():
+		return ""
+
+	return "Needs a %s within %d m of this bench" % [" or ".join(missing), int(float(def.get("addon_reach_m", 5.0)))]
 
 
 func _addons_near(bench_id: int, station: String, reach: float) -> int:
@@ -7593,7 +7886,7 @@ func _addons_near(bench_id: int, station: String, reach: float) -> int:
 	for id in _placed():
 		var def: Dictionary = _structure_by_state(int(_world[id]["state"]))
 
-		if not def.is_empty() and str(def.get("addon_of", "")) == station and bool(def.get("adds_level", true)) and _world[bench_id]["pos"].distance_to(_world[id]["pos"]) <= reach:
+		if not def.is_empty() and str(def.get("addon_of", "")) == station and bool(def.get("adds_level", true)) and _world[id].get("site") == null and _world[bench_id]["pos"].distance_to(_world[id]["pos"]) <= reach:   # a blueprint site raises nothing (server _addon_kinds)
 			kinds[int(_world[id]["state"])] = true
 
 	return kinds.size()
@@ -8230,22 +8523,40 @@ func _mesh_for(number: int) -> Mesh:
 	return _meshes[number]
 
 
-# A cut log lying along X: bark on the sides (species texture and tint, as the felled trunk), pale cut faces with a darker heart at both ends. 3.0 m for every log, the plain Log too (drops.json log_length_m).
+# A cut log lying along X: bark on the sides (species texture and tint, as the felled trunk) and a plain cut face at both ends. 3.0 m for every log,
+# the plain Log too (drops.json log_length_m). The CylinderMesh's top (r1) lies at -x once turned, its bottom (r0, the butt) at +x.
+# Dave 1 Jan 2027 ("some of the ends dont match the diameter of the actual logs"; they read as hollow pipes): each end disc took the other end's
+# radius (r1 at +x), so at the butt the disc sat inside an open side (a see-through ring) and at the top it stuck out like a flange, and a hard dark
+# heart disc read as a hole. Each cap is now built from the side's own end ring (log_caps), so it cannot differ, with one cut-wood face (cut_end_material).
+const LOG_SIDES := 16   # 10 read as flat-sided ends close up; 16 is about 100 triangles a log
+static var _cut_end_material: StandardMaterial3D = null
+
+
 func _log_mesh(id: String) -> ArrayMesh:
 	var plain: bool = id == "log"
 	var length: float = 3.0
 	var r0: float = 0.28
 	var r1: float = 0.22
+	var mesh: ArrayMesh = ArrayMesh.new()
+	var side: Array = log_side(r0, r1, length)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, side)
+	mesh.surface_set_material(0, _felled_bark("" if plain else id.substr(4), r0, length))
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, log_caps(side[Mesh.ARRAY_VERTEX], length * 0.5))
+	mesh.surface_set_material(1, cut_end_material())
+	return mesh
+
+
+# A log's bark side lying along x: an open tapered tube, r1 at -x, r0 (the butt) at +x.
+static func log_side(r0: float, r1: float, length: float) -> Array:
 	var cyl: CylinderMesh = CylinderMesh.new()
 	cyl.top_radius = r1
 	cyl.bottom_radius = r0
 	cyl.height = length
-	cyl.radial_segments = 10
+	cyl.radial_segments = LOG_SIDES
 	cyl.rings = 1
 	cyl.cap_top = false
 	cyl.cap_bottom = false
 	var turn: Transform3D = Transform3D(Basis.from_euler(Vector3(0.0, 0.0, PI * 0.5)), Vector3.ZERO)   # the cylinder's axis y becomes x
-	var mesh: ArrayMesh = ArrayMesh.new()
 	var side: Array = cyl.get_mesh_arrays()
 	var verts: PackedVector3Array = side[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = side[Mesh.ARRAY_NORMAL]
@@ -8256,40 +8567,87 @@ func _log_mesh(id: String) -> ArrayMesh:
 
 	side[Mesh.ARRAY_VERTEX] = verts
 	side[Mesh.ARRAY_NORMAL] = normals
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, side)
-	mesh.surface_set_material(0, _felled_bark("" if plain else id.substr(4), r0, length))
-	var cut: StandardMaterial3D = StandardMaterial3D.new()
-	cut.albedo_color = Color(0.72, 0.58, 0.38)
-	cut.roughness = 1.0
-	var heart: StandardMaterial3D = StandardMaterial3D.new()
-	heart.albedo_color = Color(0.5, 0.36, 0.2)
-	heart.roughness = 1.0
+	return side
+
+
+# The two cut faces of a log lying along x, from the side's own vertices: every vertex at x = +-half is an end ring point; each end is a fan from
+# its centre through those points in order round the axis, so a cap's edge IS the side's edge. Normals +-x; UV maps the end's radius to 0.5
+# (the texture puts the bark rim at the edge). Each end is wound clockwise seen from outside, so it is lit from its own side.
+static func log_caps(side_verts: PackedVector3Array, half: float) -> Array:
+	var out_v: PackedVector3Array = PackedVector3Array()
+	var out_n: PackedVector3Array = PackedVector3Array()
+	var out_uv: PackedVector2Array = PackedVector2Array()
 
 	for end in [-1.0, 1.0]:
-		var r_end: float = r1 if end > 0.0 else r0
+		var ring: Array = []
+		var r_end: float = 0.0
 
-		for layer in range(2):
-			var disc: CylinderMesh = CylinderMesh.new()
-			disc.top_radius = r_end * (0.97 if layer == 0 else 0.5)
-			disc.bottom_radius = disc.top_radius
-			disc.height = 0.006
-			disc.radial_segments = 10
-			disc.rings = 1
-			var arrays: Array = disc.get_mesh_arrays()
-			var dv: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var dn: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-			var place: Transform3D = Transform3D(Basis.from_euler(Vector3(0.0, 0.0, PI * 0.5)), Vector3(end * (length * 0.5 + 0.002 + 0.001 * float(layer)), 0.0, 0.0))
+		for v in side_verts:
+			if absf(v.x - end * half) < 0.001:
+				var a: float = atan2(v.z, v.y)
 
-			for k in range(dv.size()):
-				dv[k] = place * dv[k]
-				dn[k] = place.basis * dn[k]
+				if ring.all(func(q: Array) -> bool: return absf(angle_difference(float(q[0]), a)) > 0.0001):   # the seam repeats a point
+					ring.append([a, v])
+					r_end = maxf(r_end, Vector2(v.y, v.z).length())
 
-			arrays[Mesh.ARRAY_VERTEX] = dv
-			arrays[Mesh.ARRAY_NORMAL] = dn
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			mesh.surface_set_material(mesh.get_surface_count() - 1, cut if layer == 0 else heart)
+		ring.sort_custom(func(p: Array, q: Array) -> bool: return float(p[0]) < float(q[0]))
+		var centre: Vector3 = Vector3(end * half, 0.0, 0.0)
 
+		for k in range(ring.size()):
+			var this_v: Vector3 = ring[k][1]
+			var next_v: Vector3 = ring[(k + 1) % ring.size()][1]
+
+			for v in ([centre, next_v, this_v] if end > 0.0 else [centre, this_v, next_v]):   # clockwise seen from outside at each end (Godot's front face)
+				out_v.append(v)
+				out_n.append(Vector3(end, 0.0, 0.0))
+				out_uv.append(Vector2(0.5 + 0.5 * v.y / maxf(r_end, 0.001), 0.5 + 0.5 * v.z / maxf(r_end, 0.001)))
+
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = out_v
+	arrays[Mesh.ARRAY_NORMAL] = out_n
+	arrays[Mesh.ARRAY_TEX_UV] = out_uv
+	return arrays
+
+
+# A flat cut face facing +y: a fan of `sides` points at `radius` (as a CylinderMesh of that many radial segments rings its top), UV as log_caps.
+static func cut_face(radius: float, sides: int) -> ArrayMesh:
+	var v: PackedVector3Array = PackedVector3Array()
+
+	for k in range(sides):
+		var a0: float = TAU * float(k) / float(sides)
+		var a1: float = TAU * float(k + 1) / float(sides)
+		v.append(Vector3.ZERO)
+		v.append(Vector3(sin(a1) * radius, 0.0, cos(a1) * radius))   # clockwise seen from above (Godot's front face)
+		v.append(Vector3(sin(a0) * radius, 0.0, cos(a0) * radius))
+
+	var n: PackedVector3Array = PackedVector3Array()
+	var uv: PackedVector2Array = PackedVector2Array()
+
+	for p in v:
+		n.append(Vector3.UP)
+		uv.append(Vector2(0.5 + 0.5 * p.x / radius, 0.5 + 0.5 * p.z / radius))
+
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_NORMAL] = n
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, cut_end_material())
 	return mesh
+
+
+# One cut-wood face for every log end (assets/trees/log_end.png, painted by make_log_end.py, no download): pale wood, faint growth rings, a heart
+# only a little darker with a soft edge (never a dark hole; Dave 1 Jan 2027: "I want normal logs"), fine checks from the centre and a thin bark rim.
+static func cut_end_material() -> StandardMaterial3D:
+	if _cut_end_material == null:
+		_cut_end_material = StandardMaterial3D.new()
+		_cut_end_material.albedo_texture = load("res://assets/trees/log_end.png") as Texture2D
+		_cut_end_material.roughness = 0.95
+
+	return _cut_end_material
 
 
 # A thin tapered, slightly bent branch lying along X (six sides, four segments), r0 at the base, r1 at the tip.
@@ -9515,7 +9873,38 @@ func _show_tab() -> void:
 		(button as Control).visible = not chest_mode
 
 	if _frame != null and is_instance_valid(_frame):
-		_frame.set_title(2, _container_part.title() if chest else "CRAFT")
+		_frame.set_title(2, _container_part.title() if chest else station_title())
+
+
+# The Craft plate with a station open that shows its recipes (QA #204, DungeonMaster: "hard to tell if you miss clicked on a nearby bench"):
+# the station's name ("WOODEN WORKBENCH"); "CRAFT" for your own inventory.
+func station_title() -> String:
+	var station_name: String = open_station_name()
+	return station_name.to_upper() if station_name != "" else "CRAFT"
+
+
+# The name of the station, fire or container whose window is open ("" for your own inventory): its owner's label (QA #146) or its item's name.
+func open_station_name() -> String:
+	if _station_screen == 0 or not _world.has(_station_screen):
+		return ""
+
+	var row: Dictionary = _world[_station_screen]
+
+	if str(row.get("label", "")) != "":
+		return str(row["label"])
+
+	if bool(row.get("hearth", false)):
+		return table.name_of(table.number_of("fireplace"))   # a Fireplace's hearth fire: its row's number is the campfire kit (Dave 1 Jan 2027: the fireplace works as a campfire)
+
+	var number: int = int(row.get("number", 0))
+
+	if number <= 0:
+		number = table.number_of(str(_structure_by_state(int(row.get("state", -1))).get("item", "")))
+
+	if number <= 0 and int(row.get("state", -1)) in StructureLook.CAMPFIRE_STATES:
+		number = table.number_of("campfire_kit")   # a fire row with no number (tests): the server sends the campfire kit's
+
+	return table.name_of(number) if number > 0 else ""
 
 
 # A crafting station's store window shows its store under its recipe list, no Chest and Craft tabs (Dave 17 Nov 2026: "I just used the
@@ -9832,6 +10221,8 @@ func _tooltip(number: int, count: int, fill_ml: int = 0, item_inst: Dictionary =
 
 		if float(entry.get("warmth", 0.0)) > 0.0:
 			text += " Keeps %d%% of your body heat in." % int(round(float(entry["warmth"]) * 100.0))
+
+		text += preload("res://src/shared/rain_gear_text.gd").shed_line(entry)   # QA #196: the cloaks and the coat shed rain (items.json rain_shed)
 
 		if _stealth_cfg.is_empty():
 			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/clothing.json"))

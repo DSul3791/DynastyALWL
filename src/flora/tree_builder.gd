@@ -217,7 +217,7 @@ static func build_surfaces(entry: Dictionary, h: float, variant: int, far: bool,
 		"conifer":
 			_conifer(pine, leaves, rng, h, crown, trunk, far)
 		"palm":
-			_palm(bark, leaves, rng, h, crown, trunk, far, str(entry["name"]))
+			_palm(bark, leaves, rng, h, crown, trunk, far, str(entry["name"]), stripped)
 		"acacia":
 			_acacia(bark, leaves, rng, h, crown, trunk, far)
 		"mangrove":
@@ -229,7 +229,7 @@ static func build_surfaces(entry: Dictionary, h: float, variant: int, far: bool,
 		"cactus":
 			_column(greens, rng, h, trunk, Color(0.7, 0.9, 0.6), 6 if far else 8, 3)
 		"succulent":
-			_succulent(str(entry["name"]), greens, rng, h, crown, trunk, far)
+			_succulent(str(entry["name"]), greens, rng, h, crown, trunk, far, stripped)
 		"cane_shrub":
 			_cane_shrub(CANE_SHRUBS[str(entry["name"])], bark, leaves, rng, h, crown, far, _fruit_state(entry, season, stripped, CANE_SHRUBS[str(entry["name"])].get("bloom_in", ["spring"]), mid), berries)
 		"fern_rosette":
@@ -2589,7 +2589,8 @@ static func acc_bough(acc: Acc, at: Vector3, right: Vector3, up: Vector3, half_w
 # loose crown of long drooping fronds, a cluster of green-brown nuts under the crown. Date palm: a straighter, thicker trunk roughened by old
 # frond bases, a dense crown of stiffer, more upright fronds with orange date bunches. Wild banana: a thick soft pale-green pseudostem, few very
 # broad leaves, a hanging bunch of green bananas. Heights, crowns and trunk widths come from flora.json unchanged.
-static func _palm(bark: Acc, leaves: Acc, rng: RandomNumberGenerator, h: float, crown: float, trunk: float, far: bool, kind: String = "coconut_palm") -> void:
+# picked: a wild banana picked bare this season (flora.json "seasonal", so FloraView builds a stripped model) has no bunch (grass follow-up, 1 Jan 2027).
+static func _palm(bark: Acc, leaves: Acc, rng: RandomNumberGenerator, h: float, crown: float, trunk: float, far: bool, kind: String = "coconut_palm", picked: bool = false) -> void:
 	var banana: bool = kind == "wild_banana"
 	var date: bool = kind == "date_palm"
 	var tint: Color = Color(0.46, 0.5, 0.3) if banana else (Color(0.5, 0.42, 0.32) if date else BARK_TINT_PALM)
@@ -2617,6 +2618,9 @@ static func _palm(bark: Acc, leaves: Acc, rng: RandomNumberGenerator, h: float, 
 		_frond(leaves, rng, top, Vector3(cos(a), 0.0, sin(a)), length * rng.randf_range(0.85, 1.1), rise, 1 if far else (4 if not banana else 3), width, tone)
 
 	if far:
+		return
+
+	if banana and picked:
 		return
 
 	if banana:
@@ -3962,7 +3966,8 @@ const CANE_SHRUBS := {
 
 # Cactus, aloe and prickly pear, family 6 of goal 1b (Kathleen, 24 Oct). Reference: saguaro-type cactus 1-5 m ribbed green column with up-curving arms; aloe 30-80 cm rosette of thick pointed grey-green leaves
 # with pale teeth; prickly pear 0.5-2 m stack of flat oval pads with red-purple fruit on the rims and yellow flowers.
-static func _succulent(kind: String, bark: Acc, rng: RandomNumberGenerator, h: float, crown: float, trunk: float, far: bool) -> void:
+# picked: a prickly pear picked bare this season draws no red fruit (the rng draws stay the same, so the pads do not move).
+static func _succulent(kind: String, bark: Acc, rng: RandomNumberGenerator, h: float, crown: float, trunk: float, far: bool, picked: bool = false) -> void:
 	match kind:
 		"aloe":
 			var leaf_color: Color = Color(0.45, 0.6, 0.45)
@@ -3990,7 +3995,7 @@ static func _succulent(kind: String, bark: Acc, rng: RandomNumberGenerator, h: f
 				var at: Vector3 = entry[0]
 				_bead(bark, at, Vector3(h * 0.17, h * 0.2, h * 0.04), pad * rng.randf_range(0.9, 1.1))
 
-				if not far and rng.randf() < 0.35:
+				if not far and rng.randf() < 0.35 and not picked:
 					_bead(bark, at + Vector3(h * 0.08, h * 0.2, 0.0), Vector3(h * 0.04, h * 0.05, h * 0.04), Color(0.75, 0.15, 0.3))
 		_:
 			# Dave 12 Dec 2026 (live 13174): a pale plain column read as "what is this". The arms were inside the trunk (elbow 0.35 x crown out,

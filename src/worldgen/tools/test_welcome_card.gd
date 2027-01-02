@@ -51,6 +51,10 @@ func _initialize() -> void:
 	root.add_child(card)
 	check(card.offer("character_a") and card.showing, "a new character sees it")
 	check(not card.take_key(_key(KEY_W)) and card.showing, "walking does not close it")
+	card.set_covered(true)   # QA #252: a screen opened over it
+	check(card.showing and not card.visible and not card.take_key(_key(KEY_ESCAPE)) and card.showing, "a screen up: the card steps aside and Esc is the screen's")
+	card.set_covered(false)
+	check(card.showing and card.visible, "the screen closed: the card is back")
 	check(card.take_key(_key(KEY_ENTER)) and not card.showing, "Enter closes it")
 	check(not card.offer("character_a") and not card.showing, "the same character never sees it again")
 	check(card.offer("character_b"), "another new character sees it")

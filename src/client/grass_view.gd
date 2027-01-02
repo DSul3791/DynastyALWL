@@ -1384,6 +1384,44 @@ func hide_branch(cell: Vector2i, at: int) -> void:
 	_dirty[_group_of(cell)] = true
 
 
+# A drawn branch's basis floats (the nine hide_branch zeroes), so a pick the server refuses can put it back (show_branch); [] when not drawn.
+func branch_basis(cell: Vector2i, at: int) -> PackedFloat32Array:
+	var entry: Dictionary = _cells.get(cell, {})
+	var layer: int = GRASS_LAYERS + 1
+
+	if entry.is_empty() or not entry.get("bufs", {}).has(layer) or at * 16 + 16 > (entry["bufs"][layer] as PackedFloat32Array).size():
+		return PackedFloat32Array()
+
+	var buffer: PackedFloat32Array = entry["bufs"][layer]
+	var out: PackedFloat32Array = PackedFloat32Array()
+
+	for k in [0, 1, 2, 4, 5, 6, 8, 9, 10]:
+		out.append(buffer[at * 16 + k])
+
+	return out
+
+
+# This player's own pick the server refused (silent-actions row 6, harvest.gd): the branch is drawn again and its taken row forgotten.
+func show_branch(at_point: Vector3, cell: Vector2i, at: int, saved: PackedFloat32Array) -> void:
+	var key: Vector2i = _cell_at(at_point)
+	_taken_branches[key] = (_taken_branches.get(key, []) as Array).filter(func(r): return (r[0] as Vector3).distance_to(at_point) > TAKEN_SAME_M)
+	var entry: Dictionary = _cells.get(cell, {})
+	var layer: int = GRASS_LAYERS + 1
+
+	if saved.size() != 9 or entry.is_empty() or not entry.get("bufs", {}).has(layer) or at * 16 + 16 > (entry["bufs"][layer] as PackedFloat32Array).size():
+		return   # the cell was built again since: the build drew it (the taken row is gone)
+
+	var buffer: PackedFloat32Array = entry["bufs"][layer]
+	var n: int = 0
+
+	for k in [0, 1, 2, 4, 5, 6, 8, 9, 10]:
+		buffer[at * 16 + k] = saved[n]
+		n += 1
+
+	entry["bufs"][layer] = buffer
+	_dirty[_group_of(cell)] = true
+
+
 func _group_of(cell: Vector2i) -> Vector2i:
 	return Vector2i(int(floor(float(cell.x) / float(merge_cells))), int(floor(float(cell.y) / float(merge_cells))))
 
@@ -2138,6 +2176,13 @@ func _check_ground(now: int) -> void:
 var ground_rebuilds: int = 0             # cells built again because their ground moved after the first build (for the tests and the debug panel)
 
 
+# True when a ray hit `collider` is the ground, where grass may grow (Dave 1 Jan 2027: "the grass is growing on top of the pile randomly").
+# The terrain's collision belongs to the VoxelLodTerrain, which is not a CollisionObject3D. Every game body is one: a log pile's logs, a wagon, a
+# boulder, a rock chunk, a building piece, the player. A tree trunk (species_ids) is not the ground either. No grass is laid on any of them.
+static func is_ground(collider: Object) -> bool:
+	return collider == null or not (collider is CollisionObject3D or collider.has_meta("species_ids"))
+
+
 # True when the ground under (x, z) is no longer where a cell found it (old_y): the first solid thing below lies more than CHECK_MOVE_M away, or
 # nothing is there any more. A trunk in the way says nothing about the ground.
 static func ground_moved(space: PhysicsDirectSpaceState3D, x: float, z: float, old_y: float) -> bool:
@@ -2297,7 +2342,7 @@ func _build(cell: Vector2i) -> int:
 
 			var collider = hit["collider"]
 
-			if collider.has_meta("species_ids") or hit["normal"].y < MIN_SLOPE_Y:
+			if not is_ground(collider) or hit["normal"].y < MIN_SLOPE_Y:
 				continue
 
 			var point: Vector3 = hit["position"]

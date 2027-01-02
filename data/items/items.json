@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1848,
+	"next_number": 1875,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -735,7 +735,7 @@
 		"grass_cloak": {
 			"number": 61,
 			"name": "Fiber - Cloak",
-			"description": "Woven grass over the shoulders. Keeps a little wind off.",
+			"description": "Woven grass over the shoulders. Keeps a little wind and rain off.",
 			"kind": "clothing",
 			"slot": "body",
 			"wear_layer": "outer",
@@ -1391,9 +1391,7 @@
 			"carry": "shoulder",
 			"species": "alder",
 			"look_alikes": [],
-			"value": 24,
-			"future": true,
-			"retired": true
+			"value": 4
 		},
 		"lumber_alder": {
 			"number": 116,
@@ -1429,9 +1427,7 @@
 			"carry": "shoulder",
 			"species": "willow",
 			"look_alikes": [],
-			"value": 24,
-			"future": true,
-			"retired": true
+			"value": 4
 		},
 		"lumber_willow": {
 			"number": 119,
@@ -1467,9 +1463,7 @@
 			"carry": "shoulder",
 			"species": "coconut_palm",
 			"look_alikes": [],
-			"value": 24,
-			"future": true,
-			"retired": true
+			"value": 3
 		},
 		"lumber_coconut_palm": {
 			"number": 122,
@@ -1541,9 +1535,7 @@
 			"carry": "shoulder",
 			"species": "acacia",
 			"look_alikes": [],
-			"value": 48,
-			"future": true,
-			"retired": true
+			"value": 4
 		},
 		"lumber_acacia": {
 			"number": 128,
@@ -1579,9 +1571,7 @@
 			"carry": "shoulder",
 			"species": "mangrove",
 			"look_alikes": [],
-			"value": 24,
-			"future": true,
-			"retired": true
+			"value": 4
 		},
 		"lumber_mangrove": {
 			"number": 131,
@@ -1617,9 +1607,7 @@
 			"carry": "shoulder",
 			"species": "rowan",
 			"look_alikes": [],
-			"value": 24,
-			"future": true,
-			"retired": true
+			"value": 4
 		},
 		"lumber_rowan": {
 			"number": 134,
@@ -1655,9 +1643,7 @@
 			"carry": "shoulder",
 			"species": "wild_apple",
 			"look_alikes": [],
-			"value": 24,
-			"future": true,
-			"retired": true
+			"value": 4
 		},
 		"lumber_wild_apple": {
 			"number": 137,
@@ -1693,9 +1679,7 @@
 			"carry": "shoulder",
 			"species": "wild_pear",
 			"look_alikes": [],
-			"value": 24,
-			"future": true,
-			"retired": true
+			"value": 4
 		},
 		"lumber_wild_pear": {
 			"number": 140,
@@ -1731,9 +1715,7 @@
 			"carry": "shoulder",
 			"species": "wild_cherry",
 			"look_alikes": [],
-			"value": 48,
-			"future": true,
-			"retired": true
+			"value": 4
 		},
 		"lumber_wild_cherry": {
 			"number": 143,
@@ -1769,9 +1751,7 @@
 			"carry": "shoulder",
 			"species": "sweet_chestnut",
 			"look_alikes": [],
-			"value": 48,
-			"future": true,
-			"retired": true
+			"value": 4
 		},
 		"lumber_sweet_chestnut": {
 			"number": 146,
@@ -1843,9 +1823,7 @@
 			"carry": "shoulder",
 			"species": "date_palm",
 			"look_alikes": [],
-			"value": 24,
-			"future": true,
-			"retired": true
+			"value": 3
 		},
 		"lumber_date_palm": {
 			"number": 152,
@@ -1881,9 +1859,7 @@
 			"carry": "shoulder",
 			"species": "mirrorbark",
 			"look_alikes": [],
-			"value": 48,
-			"future": true,
-			"retired": true
+			"value": 4
 		},
 		"lumber_mirrorbark": {
 			"number": 155,
@@ -1919,9 +1895,7 @@
 			"carry": "shoulder",
 			"species": "wardpine",
 			"look_alikes": [],
-			"value": 32,
-			"future": true,
-			"retired": true
+			"value": 3
 		},
 		"lumber_wardpine": {
 			"number": 158,
@@ -1957,9 +1931,7 @@
 			"carry": "shoulder",
 			"species": "hearthwood",
 			"look_alikes": [],
-			"value": 48,
-			"future": true,
-			"retired": true
+			"value": 4
 		},
 		"lumber_hearthwood": {
 			"number": 161,
@@ -1995,9 +1967,7 @@
 			"carry": "shoulder",
 			"species": "everember",
 			"look_alikes": [],
-			"value": 32,
-			"future": true,
-			"retired": true
+			"value": 4
 		},
 		"lumber_everember": {
 			"number": 164,
@@ -2033,9 +2003,7 @@
 			"carry": "shoulder",
 			"species": "witness_tree",
 			"look_alikes": [],
-			"value": 48,
-			"future": true,
-			"retired": true
+			"value": 4
 		},
 		"lumber_witness_tree": {
 			"number": 167,
@@ -2071,9 +2039,7 @@
 			"carry": "shoulder",
 			"species": "balsam_fir",
 			"look_alikes": [],
-			"value": 32,
-			"future": true,
-			"retired": true
+			"value": 3
 		},
 		"lumber_balsam_fir": {
 			"number": 170,
@@ -5086,7 +5052,10 @@
 			"description": "Dark tart cherries of July. Good cooked, sharp raw. In summer they spoil in about 5 game days.",
 			"kind": "food",
 			"stack": 10000,
-			"value": 6,
+			"value": 4,
+			"sell_lot": 20,
+			"lot_name": "bowl",
+			"note": "One cherry, 5 g, about 3 kcal (coordinator pick 1 Jan 2027, QA #202: was one 100 g lot of 52 kcal, unlike Cherries); sold by the bowl of 20 as Cherries.",
 			"look_alikes": []
 		},
 		"plums": {
@@ -5267,16 +5236,22 @@
 		"plum_jam": {
 			"number": 453,
 			"name": "Plum jam",
-			"description": "Plums boiled down with honey. Keeps through winter in a crock.",
+			"description": "Plums or damsons boiled down with honey. Keeps through winter in a crock.",
 			"kind": "food",
 			"stack": 10000,
 			"value": 14,
 			"look_alikes": []
 		},
+		"cherry_pie": {"number": 1848, "name": "Cherry pie", "description": "Sweet or sour cherries baked in a flour crust with fat.", "kind": "food", "stack": 10000, "value": 6, "look_alikes": []},
+		"cherry_preserve": {"number": 1849, "name": "Cherry preserve", "description": "Cherries cooked down with honey. Keeps 80 to 120 game days in a crock.", "kind": "food", "stack": 10000, "value": 6, "look_alikes": []},
+		"sloe_jelly": {"number": 1850, "name": "Sloe jelly", "description": "Sloes set with apples and honey. Too sharp raw; good all winter.", "kind": "food", "stack": 10000, "value": 10, "look_alikes": []},
+		"pears": {"number": 1851, "name": "Pears", "description": "Any pear: summer, autumn, winter or wild pears.", "kind": "material", "stack": 10000, "look_alikes": [], "value": 7, "note": "An ingredient group (wood_species.json ingredient_groups): a recipe asking for it takes any member. Never given itself."},
+		"plums_or_damsons": {"number": 1852, "name": "Plums or damsons", "description": "Plums or damsons.", "kind": "material", "stack": 10000, "look_alikes": [], "value": 6, "note": "An ingredient group (wood_species.json ingredient_groups): a recipe asking for it takes any member. Never given itself."},
+		"cherries_any": {"number": 1853, "name": "Any cherries", "description": "Sweet or sour cherries.", "kind": "material", "stack": 10000, "look_alikes": [], "value": 4, "sell_lot": 20, "lot_name": "bowl", "note": "An ingredient group (wood_species.json ingredient_groups): a recipe asking for it takes any member. Never given itself."},
 		"stewed_pears": {
 			"number": 454,
 			"name": "Stewed pears",
-			"description": "Pears stewed soft in honey. Good hot or cold.",
+			"description": "Any pears stewed soft in honey. Good hot or cold.",
 			"kind": "food",
 			"stack": 10000,
 			"value": 13,
@@ -7241,7 +7216,7 @@
 			"log_bench": {
 				"number": 629,
 				"name": "Log - Bench",
-				"description": "A thick split-log seat on two log rounds. Seats one.",
+				"description": "A thick split-log seat on two log rounds. Seats two.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -10747,8 +10722,8 @@
 			"linen_skirt": {"number": 966, "name": "Linen - Skirt", "description": "A lightweight linen skirt for warm weather.", "kind": "clothing", "slot": "legs", "wear_layer": "base", "fabric": "linen", "stack": 1, "unstackable": true, "look_alikes": [], "value": 38, "warmth": 0.05},
 			"linen_dress": {"number": 967, "name": "Linen - Dress", "description": "A linen dress that covers body and legs in one piece.", "kind": "clothing", "slot": "body", "wear_layer": "base", "spans": ["legs"], "fabric": "linen", "stack": 1, "unstackable": true, "look_alikes": [], "value": 73, "warmth": 0.15},
 			"wool_dress": {"number": 968, "name": "Wool - Dress", "description": "A warm wool dress that covers body and legs in one piece.", "kind": "clothing", "slot": "body", "wear_layer": "base", "spans": ["legs"], "fabric": "wool", "stack": 1, "unstackable": true, "look_alikes": [], "value": 136, "warmth": 0.4},
-			"wool_cloak": {"number": 969, "name": "Wool - Cloak", "description": "A wool cloak for everyday warmth.", "kind": "clothing", "slot": "body", "wear_layer": "outer", "fabric": "wool", "stack": 1, "unstackable": true, "look_alikes": [], "value": 133, "rain_shed": 0.2, "warmth": 0.3},
-			"wool_coat": {"number": 970, "name": "Wool - Coat", "description": "A fitted wool coat for cold weather.", "kind": "clothing", "slot": "body", "wear_layer": "outer", "fabric": "wool", "stack": 1, "unstackable": true, "look_alikes": [], "value": 190, "rain_shed": 0.2, "warmth": 0.38},
+			"wool_cloak": {"number": 969, "name": "Wool - Cloak", "description": "A wool cloak for everyday warmth that sheds a little rain.", "kind": "clothing", "slot": "body", "wear_layer": "outer", "fabric": "wool", "stack": 1, "unstackable": true, "look_alikes": [], "value": 133, "rain_shed": 0.2, "warmth": 0.3},
+			"wool_coat": {"number": 970, "name": "Wool - Coat", "description": "A fitted wool coat for cold weather that sheds a little rain.", "kind": "clothing", "slot": "body", "wear_layer": "outer", "fabric": "wool", "stack": 1, "unstackable": true, "look_alikes": [], "value": 190, "rain_shed": 0.2, "warmth": 0.38},
 			"wool_robe": {"number": 971, "name": "Wool - Robe", "description": "A plain wool robe, worn by scholars, clergy and anyone who likes one.", "kind": "clothing", "slot": "body", "wear_layer": "outer", "fabric": "wool", "stack": 1, "unstackable": true, "look_alikes": [], "value": 136, "warmth": 0.3},
 			"oilcloth_cloak": {"number": 972, "name": "Oilcloth - Cloak", "description": "A linen cloak finished with oil. Sheds nearly all the rain, and needs care.", "kind": "clothing", "slot": "body", "wear_layer": "outer", "fabric": "oilcloth", "stack": 1, "unstackable": true, "look_alikes": [], "value": 121, "rain_shed": 0.8, "warmth": 0.22},
 			"linen_apron": {"number": 973, "name": "Linen - Apron", "description": "A linen apron for cooking, sewing and household work.", "kind": "clothing", "slot": "body", "wear_layer": "over", "fabric": "linen", "stack": 1, "unstackable": true, "look_alikes": [], "value": 38, "warmth": 0.03},
@@ -14651,7 +14626,7 @@
 		"beeswax": {"number": 1758, "name": "Beeswax", "description": "Clean yellow wax from your own hive. It makes candles.", "kind": "material", "stack": 10000, "look_alikes": [], "value": 5, "note": "QA #147 (TINY idea, Dave yes 19 Dec 2026): a Wooden beehive makes wax_per_honey Beeswax for each Honey (server_items._beehive_catch_up). Recipe beeswax_candle makes Candles from it."},
 		"unripe_apples": {"number": 1759, "name": "Unripe apples", "description": "Hard, sour apples picked too early. They taste bad and upset the stomach.", "kind": "food", "stack": 10000, "value": 5, "look_alikes": ["apple_autumn"], "sell_lot": 5},
 		"unripe_pears": {"number": 1760, "name": "Unripe pears", "description": "Hard, sour pears picked too early. They taste bad and upset the stomach.", "kind": "food", "stack": 10000, "value": 5, "look_alikes": ["pear_autumn"], "sell_lot": 5},
-		"unripe_cherries": {"number": 1761, "name": "Unripe cherries", "description": "Hard, sour cherries picked too early. They taste bad and upset the stomach.", "kind": "food", "stack": 10000, "value": 5, "look_alikes": ["sour_cherries"], "sell_lot": 5},
+		"unripe_cherries": {"number": 1761, "name": "Unripe cherries", "description": "Hard, sour cherries picked too early. They taste bad and upset the stomach.", "kind": "food", "stack": 10000, "value": 5, "look_alikes": ["sour_cherries"], "sell_lot": 100},
 		"unripe_plums": {"number": 1762, "name": "Unripe plums", "description": "Hard, sour plums picked too early. They taste bad and upset the stomach.", "kind": "food", "stack": 10000, "value": 5, "look_alikes": ["plums"], "sell_lot": 5},
 		"unripe_quinces": {"number": 1763, "name": "Unripe quinces", "description": "Hard, sour quinces picked too early. They taste bad and upset the stomach.", "kind": "food", "stack": 10000, "value": 5, "look_alikes": ["quince"], "sell_lot": 5},
 		"unripe_medlars": {"number": 1764, "name": "Unripe medlars", "description": "Hard, sour medlars picked too early. They taste bad and upset the stomach.", "kind": "food", "stack": 10000, "value": 5, "look_alikes": ["medlar"], "sell_lot": 5},
@@ -14668,6 +14643,27 @@
 		"rose_honey_cake": {"number": 1823, "name": "Rose honey cake", "description": "A sweet cake with rose petals and honey. Quick energy.", "kind": "food", "stack": 10000, "value": 6, "look_alikes": []},
 		"garden_salad": {"number": 1827, "name": "Garden salad", "description": "Lettuce, carrot and onion cut together. No fire needed.", "kind": "food", "stack": 10000, "value": 12, "look_alikes": []},
 		"candied_angelica": {"number": 1828, "name": "Candied angelica", "description": "Angelica stems boiled in honey until sweet. Keeps a long time.", "kind": "food", "stack": 10000, "value": 4, "look_alikes": []},
-		"clan_map": {"number": 1833, "name": "Clan map", "description": "A big frame with a bark sheet for a clan's map. Hang it on a wall.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "value": 60, "note": "Placed piece: row state 646, hung with the hammer (blueprint 518), snug on a wall (QA #211, Dave 24 Dec 2026, R-MAP-CLAN-WALL). E opens its page: the owner's clan adds their map (1 Charcoal) or copies it into their map book (clan_map.gd, server_map.gd wall_add, wall_copy). Take-down refunds its cost; the wall map goes with it."}
+		"clan_map": {"number": 1833, "name": "Clan map", "description": "A big frame with a bark sheet for a clan's map. Hang it on a wall.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "value": 60, "note": "Placed piece: row state 646, hung with the hammer (blueprint 518), snug on a wall (QA #211, Dave 24 Dec 2026, R-MAP-CLAN-WALL). E opens its page: the owner's clan adds their map (1 Charcoal) or copies it into their map book (clan_map.gd, server_map.gd wall_add, wall_copy). Take-down refunds its cost; the wall map goes with it."},
+		"log_apple_early": {"number": 1854, "name": "Early summer apple log", "description": "A full-size early summer apple log. Too big for the pack: carried on the shoulder, two at most.", "kind": "material", "stack": 1, "unstackable": true, "carry": "shoulder", "species": "apple_early", "look_alikes": [], "value": 4},
+		"log_apple_summer": {"number": 1855, "name": "Summer apple log", "description": "A full-size summer apple log. Too big for the pack: carried on the shoulder, two at most.", "kind": "material", "stack": 1, "unstackable": true, "carry": "shoulder", "species": "apple_summer", "look_alikes": [], "value": 4},
+		"log_apple_autumn": {"number": 1856, "name": "Autumn apple log", "description": "A full-size autumn apple log. Too big for the pack: carried on the shoulder, two at most.", "kind": "material", "stack": 1, "unstackable": true, "carry": "shoulder", "species": "apple_autumn", "look_alikes": [], "value": 4},
+		"log_apple_keeping": {"number": 1857, "name": "Keeping apple log", "description": "A full-size keeping apple log. Too big for the pack: carried on the shoulder, two at most.", "kind": "material", "stack": 1, "unstackable": true, "carry": "shoulder", "species": "apple_keeping", "look_alikes": [], "value": 4},
+		"log_apple_cooking": {"number": 1858, "name": "Cooking apple log", "description": "A full-size cooking apple log. Too big for the pack: carried on the shoulder, two at most.", "kind": "material", "stack": 1, "unstackable": true, "carry": "shoulder", "species": "apple_cooking", "look_alikes": [], "value": 4},
+		"log_pear_summer": {"number": 1859, "name": "Summer pear log", "description": "A full-size summer pear log. Too big for the pack: carried on the shoulder, two at most.", "kind": "material", "stack": 1, "unstackable": true, "carry": "shoulder", "species": "pear_summer", "look_alikes": [], "value": 4},
+		"log_pear_autumn": {"number": 1860, "name": "Autumn pear log", "description": "A full-size autumn pear log. Too big for the pack: carried on the shoulder, two at most.", "kind": "material", "stack": 1, "unstackable": true, "carry": "shoulder", "species": "pear_autumn", "look_alikes": [], "value": 4},
+		"log_pear_winter": {"number": 1861, "name": "Winter pear log", "description": "A full-size winter pear log. Too big for the pack: carried on the shoulder, two at most.", "kind": "material", "stack": 1, "unstackable": true, "carry": "shoulder", "species": "pear_winter", "look_alikes": [], "value": 4},
+		"log_sour_cherry": {"number": 1862, "name": "Sour cherry log", "description": "A full-size sour cherry log. Too big for the pack: carried on the shoulder, two at most.", "kind": "material", "stack": 1, "unstackable": true, "carry": "shoulder", "species": "sour_cherry", "look_alikes": [], "value": 4},
+		"log_plum": {"number": 1863, "name": "Plum log", "description": "A full-size plum log. Too big for the pack: carried on the shoulder, two at most.", "kind": "material", "stack": 1, "unstackable": true, "carry": "shoulder", "species": "plum", "look_alikes": [], "value": 4},
+		"log_damson": {"number": 1864, "name": "Damson log", "description": "A full-size damson log. Too big for the pack: carried on the shoulder, two at most.", "kind": "material", "stack": 1, "unstackable": true, "carry": "shoulder", "species": "damson", "look_alikes": [], "value": 4},
+		"log_quince": {"number": 1865, "name": "Quince log", "description": "A full-size quince log. Too big for the pack: carried on the shoulder, two at most.", "kind": "material", "stack": 1, "unstackable": true, "carry": "shoulder", "species": "quince", "look_alikes": [], "value": 4},
+		"log_medlar": {"number": 1866, "name": "Medlar log", "description": "A full-size medlar log. Too big for the pack: carried on the shoulder, two at most.", "kind": "material", "stack": 1, "unstackable": true, "carry": "shoulder", "species": "medlar", "look_alikes": [], "value": 4},
+		"log_fig": {"number": 1867, "name": "Fig log", "description": "A full-size fig log. Too big for the pack: carried on the shoulder, two at most.", "kind": "material", "stack": 1, "unstackable": true, "carry": "shoulder", "species": "fig", "look_alikes": [], "value": 4},
+		"log_olive": {"number": 1868, "name": "Olive log", "description": "A full-size olive log. Too big for the pack: carried on the shoulder, two at most.", "kind": "material", "stack": 1, "unstackable": true, "carry": "shoulder", "species": "olive", "look_alikes": [], "value": 4},
+		"log_pomegranate": {"number": 1869, "name": "Pomegranate log", "description": "A full-size pomegranate log. Too big for the pack: carried on the shoulder, two at most.", "kind": "material", "stack": 1, "unstackable": true, "carry": "shoulder", "species": "pomegranate", "look_alikes": [], "value": 4},
+		"log_mango": {"number": 1870, "name": "Mango log", "description": "A full-size mango log. Too big for the pack: carried on the shoulder, two at most.", "kind": "material", "stack": 1, "unstackable": true, "carry": "shoulder", "species": "mango", "look_alikes": [], "value": 4},
+		"log_orange": {"number": 1871, "name": "Orange log", "description": "A full-size orange log. Too big for the pack: carried on the shoulder, two at most.", "kind": "material", "stack": 1, "unstackable": true, "carry": "shoulder", "species": "orange", "look_alikes": [], "value": 4},
+		"log_lemon": {"number": 1872, "name": "Lemon log", "description": "A full-size lemon log. Too big for the pack: carried on the shoulder, two at most.", "kind": "material", "stack": 1, "unstackable": true, "carry": "shoulder", "species": "lemon", "look_alikes": [], "value": 4},
+		"log_wild_apple_sweet": {"number": 1873, "name": "Wild apple log", "description": "A full-size wild apple log. Too big for the pack: carried on the shoulder, two at most.", "kind": "material", "stack": 1, "unstackable": true, "carry": "shoulder", "species": "wild_apple_sweet", "look_alikes": [], "value": 4},
+		"log_night_plum": {"number": 1874, "name": "Night plum log", "description": "A full-size night plum log. Too big for the pack: carried on the shoulder, two at most.", "kind": "material", "stack": 1, "unstackable": true, "carry": "shoulder", "species": "night_plum", "look_alikes": [], "value": 4}
 	}
 }

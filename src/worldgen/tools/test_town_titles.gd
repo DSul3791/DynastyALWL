@@ -91,6 +91,9 @@ func _init() -> void:
 	t["jobs"] = [{"id": "t1_rk", "kind": "road", "state": "open", "rocks_only": true, "workers": []}, {"id": "t1_p", "kind": "road", "state": "open", "parked": true, "workers": []}]
 	town.now_s += 1.0
 	check(not Titles.roads_open(town, t), "a rocks or stone-haul order and a parked piece keep no road share (review 29a1e803 #8)")
+	t["jobs"] = [{"id": "t1_sea_1_mend1", "kind": "road", "state": "open", "spur": true, "mend": true, "workers": []}]
+	town.now_s += 1.0
+	check(not Titles.roads_open(town, t), "L1b: an open mend order after the roads brings no road titles back")
 	check(Titles.duty_of({"kind": "build", "bridge": true}) == "road", "a road's bridge is the road builders' (review 29a1e803 #7)")
 	t["jobs"] = []
 	check(Titles.duty_of({"kind": "build", "works": "sleigh"}) == "logger" and Titles.duty_of({"kind": "build", "works": "handcart"}) == "logger" and Titles.duty_of({"kind": "build", "works": "inn"}) == "builder",
@@ -141,6 +144,15 @@ func _init() -> void:
 	town.now_s += 1.0
 	check(Titles.skip(town, t, logger, build), "a logger leaves the build order while a log order waits")
 	check(not Titles.skip(town, t, logger, logs), "a logger takes the log order")
+	var stage_was: String = town.stage
+	town.stage = "harvest"
+	var mend: Dictionary = {"id": "j_road_mend1", "kind": "road", "state": "open", "spur": true, "mend": true, "workers": []}
+	t["jobs"] = [build, logs, tools, mend]
+	town.now_s += 1.0
+	check(not Titles.skip(town, t, logger, mend), "L1b: after the roads a logger may take a mend order (no road title holds it)")
+	t["jobs"] = [build, logs, tools]
+	town.stage = stage_was
+	town.now_s += 1.0
 	var crew: Dictionary = {"id": "j_crew", "kind": "build", "state": "working", "crew_now": true, "crew_n": 2, "workers": ["town_b9", str(logger.get("id", ""))]}
 	check(not Titles.skip(town, t, logger, crew), "a logger holding a building crew's last seat keeps it (interdiff review 0721b402)")
 	crew["workers"] = ["town_b9", "town_b8"]
@@ -170,6 +182,10 @@ func _init() -> void:
 	haul["state"] = "done"
 	town.now_s += 1.0
 	check(not Titles.skip(town, t, logger, logs), "no loose logs left: he fells again")
+	t["jobs"] = [logs, haul, {"id": "j_sleigh", "kind": "build", "works": "sleigh", "state": "open", "prio": 421, "workers": []}]
+	town.now_s += 1.0
+	check(not Titles.skip(town, t, logger, logs), "a log sleigh to build is no loose log: he fells (Lane A 28f70c68: 0 softwood felled in 7 days)")
+	check(Titles.loose_prio(town, t["jobs"][2]) == 40, "the sleigh build keeps loose_prio 40 for whoever takes it")
 	town.cfg["titles"]["on"] = false
 	check(Titles.loose_prio(town, haul) == -1, "switched off: the haul keeps its own prio")
 	var lt: Dictionary = {"jobs": [{"kind": "haul", "state": "open"}, {"kind": "haul", "state": "done"}, {"kind": "road", "state": "open"}], "stone_piles": {"a": {}, "b": {}}}

@@ -38,7 +38,7 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 			if not rec.has("knife") and not bool(rec.get("knife_kit", false)):
 				rec["knife"] = "stone_knife"   # his own stone knife, the kit a hire brings (as the workers' stone tools, _start_tools)
 				rec["knife_kit"] = true
-			elif not rec.has("knife") and (town.hunt._fetch_for(b) == "knife" or (town.hunt._have(t, "stone") >= 2 and town.hunt._have(t, "stick") >= 1)):
+			elif not rec.has("knife") and (town.hunt._fetch_for(b) == "knife" or (town.hunt._have(t, "stone") >= 1 and town.hunt._have(t, "stick") >= 1)):
 				var got: Variant = town.hunt._fetch(t, rec, npc, b, TownHunt.KNIFE_NEEDS, "knife")   # his next stone knife by hand (recipes.json stone_knife): the goods taken at the piles by the fire in person
 
 				if got is Dictionary:
@@ -47,13 +47,13 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 				if bool(got):
 					rec["knife"] = "stone_knife"
 					town._log(t, "%s made a stone knife by the fire" % str(rec.get("name", "")))
-			elif not rec.has("knife") and t.has("yard") and town._yard_count(t, "stone") >= 2 and town._yard_count(t, "stick") >= 1:
+			elif not rec.has("knife") and t.has("yard") and town._yard_count(t, "stone") >= 1 and town._yard_count(t, "stick") >= 1:
 				var yd: Vector3 = town._v3(Vector2(float(t["yard"]["x"]), float(t["yard"]["z"])))   # or from the yard's goods, taken there in person
 
 				if _far(npc, yd, 4.0):
 					return {"goal": town._via_road(rec, npc, yd), "mps": 1.3}
 
-				town._yard_take(t, "stone", 2)
+				town._yard_take(t, "stone", 1)
 				town._yard_take(t, "stick", 1)
 				rec["knife"] = "stone_knife"
 				town._log(t, "%s made a stone knife at the yard" % str(rec.get("name", "")))
@@ -472,7 +472,7 @@ func make_step(t: Dictionary, rec: Dictionary, b: Dictionary, npc: Dictionary) -
 		return {"goal": town._via_road(rec, npc, at), "mps": 1.3}
 
 	if not job.has("until"):
-		job["until"] = town._now() + float(r.get("craft_s", 10.0)) * float(bc.get("time_x", 60.0)) * float(job["sets"])
+		job["until"] = town._now() + float(r.get("craft_s", 10.0)) * float(bc.get("time_x", 24.0)) * float(job["sets"])
 		town._dirty = true
 
 	if town._now() >= float(job["until"]):

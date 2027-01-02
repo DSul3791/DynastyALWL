@@ -3231,8 +3231,11 @@
    "size": 1.0
   },
   "berry_jam": {"shape": "dish", "color": "#7a2040", "size": 1.0, "bits": ["pot"]},
+  "cherry_preserve": {"shape": "dish", "color": "#9a1028", "size": 1.0, "bits": ["pot"]},
+  "sloe_jelly": {"shape": "dish", "color": "#3a2848", "size": 1.0, "bits": ["pot"]},
   "berry_pie": {"shape": "dish", "color": "#c89040", "size": 1.0, "bits": ["pie", "#8a2a4a"]},
   "berry_tart": {"shape": "dish", "color": "#d8a050", "size": 0.8, "bits": ["pie", "#6a2a5a"]},
+  "cherry_pie": {"shape": "dish", "color": "#c89040", "size": 1.0, "bits": ["pie", "#a01028"]},
   "plum_jam": {
    "shape": "chunk",
    "color": "#8a8a8a",
@@ -5949,6 +5952,9 @@
    "shape": "fruit",
    "color": "#b8302a",
    "size": 1.0
-  }
+  },
+  "pears": {"shape": "fruit", "color": "#b8c04a", "size": 1.0},
+  "plums_or_damsons": {"shape": "fruit", "color": "#5a2a5a", "size": 0.7},
+  "cherries_any": {"shape": "fruit", "color": "#a0182a", "size": 0.5}
  }
 }

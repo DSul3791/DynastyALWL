@@ -158,7 +158,7 @@ static func widen(town, job: Dictionary) -> bool:
 static func crew_wants(town, job: Dictionary) -> bool:
 	if bool(job.get("crew_now", false)) and str(job.get("state", "")) != "done":   # a building crew (pick_crews): build_crew hands at the crew prio
 		var bc: Dictionary = town.cfg.get("build_crews", {})
-		return (job.get("workers", []) as Array).size() < int(job.get("crew_n", bc.get("lot_crew" if str(job.get("kind", "")) in ["lot", "yard"] else "crew", bc.get("crew", 2))))
+		return (job.get("workers", []) as Array).size() < mini(int(job.get("crew_n", bc.get("lot_crew" if str(job.get("kind", "")) in ["lot", "yard"] else "crew", bc.get("crew", 2)))), int(job.get("crew_cap", 999)))
 
 	if job.has("pad_of"):   # an early works' pad (yard_pad): after River Rd (_waits_for_roads) works.<w>.pad_crew hands (default 1) at the crew prio
 		return str(job.get("state", "")) != "done" and (job.get("workers", []) as Array).size() < int(job.get("crew_n", town.cfg.get("works", {}).get(str(job["pad_of"]), {}).get("pad_crew", 1)))
@@ -168,6 +168,9 @@ static func crew_wants(town, job: Dictionary) -> bool:
 
 # The prio a worker picks a free order by: crew_prio for an early works short of its crew, else the order's own.
 static func take_prio(town, job: Dictionary) -> int:
+	if bool(job.get("after_hall", str(job.get("kind", "")) == "build" and str(job.get("works", "")).begins_with("wagon"))):   # the wagon after the hall (pick_crews sets it; a new wagon order is after the hall until then)
+		return maxi(int(job.get("prio", 0)), int(town.cfg.get("works", {}).get("town_hall", {}).get("prio", 430)) + 1)
+
 	var loose: int = preload("res://src/stream/town_titles.gd").loose_prio(town, job)
 
 	if loose >= 0:
@@ -183,8 +186,8 @@ static func take_prio(town, job: Dictionary) -> int:
 
 
 # An early works laid in the yard (_place_in_yard; or one with box_m) gets its pad after its build (Lane A d823b135: the pad first took the
-# crew of 2 until day 4 and the smithy missed day 2; laptop 2ac87e11: a 6 m strip; Dave 27 Dec 2026: level 10 m past the whole building,
-# feathered). The box works.<w>.box_m [half_l, half_w] (default [3, 3]) round the spot holds the building (and the smelter beside the smithy);
+# crew of 2 until day 4 and the smithy missed day 2; laptop 2ac87e11: a 6 m strip; the buffer by the one levelling rule, Dave 1 Jan 2027,
+# which replaced his 27 Dec "10 m past the whole building"). The box works.<w>.box_m [half_l, half_w] (default [3, 3]) round the spot holds the building (and the smelter beside the smithy);
 # only the pad round it is levelled, at the box's mean height, once the build is done (the box itself is not dug under the building). A lot
 # order (_level_lot) that waits for River Rd, then pad_crew hands (default 1) take it at the crew prio (coordinator 27 Dec 2026: levelled by
 # day 3-4; Lane A 79f53d48: with one hand on it from day 1 the yard road came 4.5 h later and River Rd 1 section by day 3, not 4).
@@ -251,10 +254,17 @@ static func pick_crews(town, t: Dictionary) -> void:
 	var own: Array = []
 	var bridges: Array = []
 
+	var short_from: int = town._day(now) - int(town.cfg.get("wagon_run", {}).get("short_days_look", 3))
+	var wagon_later: bool = str(t.get("town_hall", {}).get("state", "")) != "built" and not (t.get("wagon_short", []) as Array).any(func(d): return int(d) > short_from)   # the wagon after the hall, unless the handcart and sleighs leave the sites short (wagon_short, TownWagonRun.note_short; coordinator pick 1 Jan 2027: Lane A 28f70c68, the wagon took a builder d7 as the hall was laid)
+
 	for j in t.get("jobs", []):
 		j.erase("crew_now")
 		j.erase("crew_n")
+		j.erase("crew_cap")
 		j.erase("budget_hold")
+
+		if str(j.get("kind", "")) == "build" and str(j.get("works", "")).begins_with("wagon"):
+			j["after_hall"] = wagon_later
 		var kind: String = str(j.get("kind", ""))
 
 		if on and bool(j.get("bridge", false)) and str(j.get("state", "")) != "done" and not town._waits_for_roads(t, j) and (j.get("after", []) as Array).all(func(id): return town._done(t, str(id))):
@@ -395,6 +405,9 @@ static func pick_crews(town, t: Dictionary) -> void:
 		if road_on:
 			budget = maxi(budget, mini(int(bc.get("hall_crew_after_saw", 4)), hands - int(bc.get("road_min", 3)) - pads))
 
+	var big_cap: int = clampi(hands - int(bc.get("big_keep", 2)), int(bc.get("crew", 2)), int(bc.get("hall_build_crew", 6)))   # a big building's crew takes no more than leaves big_keep workers for felling and hauls (part 4 B1)
+	var big_free: bool = true   # one big crew at a time: the first big building in the ladder
+
 	for j in cands.slice(0, n):
 		if saw_seat > 0 and works_of(t, j) == "sawmill":
 			spare += saw_seat
@@ -406,7 +419,9 @@ static func pick_crews(town, t: Dictionary) -> void:
 			hall_seat = 0
 
 		var lot_size: int = int(bc.get("lot_crew_after_saw", bc.get("lot_crew", 4))) if saw_up else int(bc.get("lot_crew", 4))
-		var size: int = lot_size if str(j.get("kind", "")) in ["lot", "yard"] else (int(bc.get("hall_build_crew", 6)) if works_of(t, j) == "town_hall" else int(bc.get("crew", 2)))   # the hall's sites: 561 in 10 days at ~11 a hand-day (Lane A d23e9ba4 d12-d13: 44 sites with 2 hands) wants 6 hands
+		var big: bool = big_free and not str(j.get("kind", "")) in ["lot", "yard"] and not (t.get("works", []) as Array).has(works_of(t, j)) and big_works(town, works_of(t, j))   # a standing building's fittings: crew 2 (R-NPC-TOWN-BUILD-PARTS)
+		big_free = big_free and not big
+		var size: int = lot_size if str(j.get("kind", "")) in ["lot", "yard"] else (int(bc.get("hall_build_crew", 6)) if big else int(bc.get("crew", 2)))   # crew_n is the want (hire by need); crew_cap is what it takes now   # the hall's sites: 561 in 10 days at ~11 a hand-day (Lane A d23e9ba4 d12-d13: 44 sites with 2 hands) wants 6 hands
 		var begun: bool = str(j.get("kind", "")) == "lot" and int(j.get("i", 0)) > 0   # a lot half levelled keeps 1 hand (Lane A 37bcd57a: two softwood crews took the budget d4, the hall lot stopped at 29 of 156)
 		var take: int = mini(size, budget) if j != cands[0] and not begun else clampi(budget, 1, size)   # the first crew keeps 1 hand (coordinator 28 Dec 2026, Lane B bbf70579: road_share 0.67 left it none)
 
@@ -428,6 +443,13 @@ static func pick_crews(town, t: Dictionary) -> void:
 		spare -= take
 		j["crew_now"] = true
 		j["crew_n"] = take
+
+		if big:
+			j["crew_cap"] = big_cap
+
+			if t.has("log") and int(t.get("big_crew_day", -1)) != town._day(town._now()):   # once a game day, for the long-run pass lines (part 4 section 8b)
+				t["big_crew_day"] = town._day(town._now())
+				town._log(t, "big crew day %d: %s wants %d, given %d, takes up to %d of %d workers, has %d now" % [town._day(town._now()), works_of(t, j), size, take, big_cap, hands, (j.get("workers", []) as Array).size()])
 
 	if town._road_stage(t) != "mountain":   # past Mountain Rd every crew is given its size: short is what the crews and the softwood orders want past the town's workers (coordinator 29 Dec 2026: the hall's 6 keep hire by need going)
 		var want: int = 0
@@ -516,3 +538,104 @@ static func works_of(t: Dictionary, job: Dictionary) -> String:
 		return ""
 
 	return id.substr(head.length(), id.rfind("_lot") - head.length())
+
+
+# Whether a good reaching the town's store wakes this blocked build or smith order before the next day (GATE_3210 follow-up a; live 16460:
+# the town hall "waits for 1 metal_window" was woken by every log haul, 77 times, and held its crew). `item` "" wakes all, as before. An
+# build wakes for a good it waits on (blocked_on), a member of that group (a substitute: log_oak for log) or a log for lumber; a smith
+# wakes for any arrival (his ore, logs for charcoal).
+# An order with no list (an old save, or blocked for another reason) wakes as before. Every blocked_day ends with its day: the daily
+# check stays, so no order sleeps for ever.
+static func wakes(town, job: Dictionary, item: String) -> bool:
+	if item == "" or str(job.get("kind", "")) != "build":
+		return true   # a smith turns ore into the ingot he listed and logs into charcoal: any arrival may serve him (review r9)
+
+	var wait: Array = job.get("blocked_on", [])
+
+	if wait.is_empty():
+		return true
+
+	var table = town.items.get("table") if town.items != null else null
+
+	if table != null and not (table.has_method("number_of") and table.has_method("group_members")):
+		table = null   # a test table with no id map (Lane B 66a11786): match by name only
+
+	var n: int = int(table.number_of(item)) if table != null else 0
+
+	for w in wait:
+		if str(w) == item or (str(w) == "lumber" and (item == "log" or item.begins_with("log_"))):
+			return true   # the builders saw lumber from any yard log (_build_take)
+
+		if table != null and n > 0 and table.group_members(int(table.number_of(str(w)))).has(n):
+			return true   # a member of the group it waits for (a substitute)
+
+	return false
+
+
+# What a blocked build waits for (blocked_on, read by wakes): the needs of every site that went to the waiting list since the last block
+# (job.wait_on) and of this one, each with the goods a part the builders make is made from (_raw_needs), so an input's arrival wakes it too.
+static func wait_on(town, t: Dictionary, job: Dictionary, rows: Array) -> Array:
+	var out: Array = (job.get("wait_on", []) as Array).duplicate()
+
+	for r in rows:
+		var raw: Dictionary = {}
+		town._raw_needs(str(r[0]), int(r[1]), raw, 0, t, false)
+
+		for item in [str(r[0])] + raw.keys():
+			if not out.has(str(item)):
+				out.append(str(item))
+
+	return out
+
+
+# The morning tools order (ServerTown._take_order): once the sawmill stands, a worker leaves it to Tom and Pax and goes to his duties
+# (coordinator pick 1 Jan 2027: Lane A 28f70c68, 14-15 worker-hours a morning on d6-d7). Guard: while a staff member is short of a tool he
+# needs and this order makes (an axe or a pick, ServerTown._tools_wanted), one worker may still make tools. A worker on an unpaid day
+# (_broke_crew) keeps the order: he works it unpaid for the sales. True: this worker skips the order.
+static func tools_off(town, t: Dictionary, rec: Dictionary, job: Dictionary) -> bool:
+	if str(rec.get("role", "")) != "worker" or not (t.get("works", []) as Array).has("sawmill") or town._broke_crew(rec):
+		return false
+
+	var id: String = str(rec.get("id", ""))
+	var others: Array = (job.get("workers", []) as Array).filter(func(w): return str(w) != id and str(town.staff.get(str(w), {}).get("role", "")) == "worker")
+
+	var wanted: Dictionary = town._tools_wanted(t)
+
+	if others.is_empty() and (int(wanted.get("axe", 0)) > 0 or int(wanted.get("pick", 0)) > 0):
+		return false
+
+	if (job.get("workers", []) as Array).has(id):
+		town._put_down(t, job, id, "the sawmill stands: his own duties")
+
+	return true
+
+
+# The soil walk of a lot's crew (ServerTown's lot step): {"n", "at"}, and with store_master.by_kg on {"per", "hands", "s"} as a builders' walk
+# (town_haul_kg.gd go, take_n): each hand at the patch carries a player's free load by weight (hand_kg 42 kg: 420 Soil at 0.1 kg), and at
+# the yard each hand who came takes his own load (NPC same rules, Dave 23 Dec 2026). Before, the crew brought yard.soil_carry (20 Soil,
+# 2 kg) a walk (Lane A 28f70c68: the hall lot 93 hand-hours). A load is never less than yard.soil_carry.
+static func soil_go(town, job: Dictionary, at: Vector3) -> Dictionary:
+	var per: int = int(town.cfg.get("yard", {}).get("soil_carry", 20))
+	var out: Dictionary = {"n": per, "at": [at.x, at.y, at.z]}
+	var bc: Dictionary = town.cfg.get("store_master", {}).get("by_kg", {})
+
+	if not bool(bc.get("on", false)) or town.items == null or not town.items.has_method("crew_item_kg"):
+		return out
+
+	per = maxi(floori(float(bc.get("hand_kg", 42.0)) / maxf(float(town.items.crew_item_kg("soil")), 0.001)), per)
+	var hands: int = maxi(preload("res://src/stream/town_haul_kg.gd")._here(town, job), 1)
+	out["n"] = per * hands
+	out["per"] = per
+	out["hands"] = hands
+	out["s"] = town._now()
+	return out
+
+
+# A big building (TOWN_HALL_TO_DAY21_PART4 B1): the hall, or a works whose plan has build_crews.big_sites (300) pieces or more (the inn, 661).
+# It gets the hall's crew (hall_build_crew 6) less build_crews.big_keep hands for felling and hauls, not crew 2 (build_order.gd pick_crews).
+static func big_works(town, w: String) -> bool:
+	if w == "town_hall":
+		return true
+
+	var plan: String = str(town.cfg.get("works", {}).get(w, {}).get("plan", ""))
+	return plan != "" and town.has_method("_plan_pieces") and (town._plan_pieces(plan) as Array).size() >= int(town.cfg.get("build_crews", {}).get("big_sites", 300))

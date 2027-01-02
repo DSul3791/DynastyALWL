@@ -15,6 +15,10 @@ const SWEEP_EVERY_S := 0.2          # then one step every 0.2 s (hold_e_step kee
 const REGROW_GAME_S := 3.0 * 86400.0
 const RETRY_GAME_S := 72.0              # about 3 real seconds: a pick the server refused can be tried again
 const CHUNK_M := 256.0
+const PICK_GAP_MS := 150            # E picks by hand at most this often: the server's pace (80-100 ms) would refuse a faster one
+const RESTORE_MS := 2000            # a refusal this soon after a pick answers that pick: its plant's prompt, or the branch hidden at once, comes back
+var _pick_ms: int = -100000         # when the last hand pick went to the server
+var _waiting: Dictionary = {}       # the last pick not yet answered: {"msec", "key"} for a plant, {"msec", "branch", "basis"} for a branch
 var _swath_ms: int = -100000         # the last sickle or scythe swing sent (swath)
 
 var _client
@@ -40,6 +44,9 @@ func setup(client, items, net) -> void:
 
 	var drops: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/drops.json"))
 	_drops = drops if typeof(drops) == TYPE_DICTIONARY else {}
+
+	if _net is Object and (_net as Object).has_signal("reject_received"):
+		_net.reject_received.connect(_on_reject)
 
 	if _client.flora != null:
 		_client.flora.fruit_cfg = _drops.get("fruit_tree", {})      # the trees whose drawn fruit follows the store
@@ -96,36 +103,89 @@ func _branch(radius: float, view_only: bool) -> Dictionary:
 
 
 func _pick_branch(branch: Dictionary) -> void:
+	if not _pick_due():
+		return
+
 	_items.note_hold_took()
 	_net.inventory_action.rpc_id(1, Net.ACT_LITTER, 0, 0, 0, branch["pos"])
-	_client.grass.take_branch(branch["pos"], -1, [branch["cell"], branch["at"]])   # hidden now and when its cell is built again (protocol 160; the others are told by the server)
+	_waiting = {"msec": _pick_ms, "branch": branch, "basis": _client.grass.branch_basis(branch["cell"], int(branch["at"])) if _client.grass.has_method("branch_basis") else PackedFloat32Array()}
+	_client.grass.take_branch(branch["pos"], -1, [branch["cell"], branch["at"]])   # hidden now and when its cell is built again (protocol 160; the others are told by the server); a refusal puts it back (_on_reject)
 	_items.clear_prompt()
 	_hint_left = 0.0
 
 
-# E tapped with no loose item under the reticle: the plant or fallen branch the reticle is on, or say why not; never one beside it (R-CTRL-PICKUP-RETICLE).
-func tap() -> void:
+# A hand pick may go now (PICK_GAP_MS since the last); the server then judges it from where the player stands this moment (send_position_now).
+func _pick_due() -> bool:
+	var now: int = Time.get_ticks_msec()
+
+	if now - _pick_ms < PICK_GAP_MS:
+		return false
+
+	_pick_ms = now
+
+	if _client.has_method("send_position_now"):
+		_client.send_position_now()
+
+	return true
+
+
+# The server refused an action (net reject) within RESTORE_MS of a hand pick (silent-actions rows 1 and 6): it said why once (a notice); the plant
+# offers its prompt again at once, and the branch hidden at the press is drawn again. A lost answer still frees the plant after RETRY_GAME_S.
+func _on_reject(_reason: int) -> void:
+	if _waiting.is_empty() or Time.get_ticks_msec() - int(_waiting["msec"]) > RESTORE_MS:
+		_waiting = {}
+		return
+
+	if _waiting.has("key"):
+		_picked_until.erase(_waiting["key"])
+	elif _client.grass != null and _client.grass.has_method("show_branch"):
+		var b: Dictionary = _waiting["branch"]
+		_client.grass.show_branch(b["pos"], b["cell"], int(b["at"]), _waiting["basis"])
+
+	_waiting = {}
+	_hint_left = 0.0
+
+
+# What E does now, so what the prompt offers (silent-actions row 2: the prompt offered the next plant while E acted on the one under the
+# reticle): the plant the reticle is on, when it can be picked or needs a tool; else the fallen branch the reticle is on; else nothing.
+# Never one beside it (R-CTRL-PICKUP-RETICLE).
+func _target() -> Dictionary:
 	var found: Array = _reticle_first(_candidates(Interact.reach_m(), true))
 
-	# The reticle on a plant: E acts on that plant alone, as its prompt says (_hint), and says why when it cannot be picked.
 	if not found.is_empty() and _items.reticle_index([_aim_of(found[0])]) == 0 and not _is_nothing(found[0]):
-		if found[0]["ok"]:
-			_pick(found[0])
-		else:
-			_items.show_notice("%s: %s" % [found[0]["name"], found[0]["reason"]])
-			_items.refuse_cue("no_tool")
-
-		return
+		return {"plant": found[0]}
 
 	var branch: Dictionary = _branch(Interact.reach_m(), true)
 
 	if not branch.is_empty() and _items.reticle_index([branch["pos"]]) == 0:
-		_pick_branch(branch)
+		return {"branch": branch}
+
+	return {}
+
+
+# E tapped with no loose item under the reticle: the target _hint offered (_target), or say why not.
+func tap() -> void:
+	var target: Dictionary = _target()
+
+	if target.has("plant"):
+		var c: Dictionary = target["plant"]
+
+		if c["ok"]:
+			_pick(c)
+		else:
+			_items.show_notice("%s: %s" % [c["name"], c["reason"]])
+			_items.refuse_cue("no_tool")
+	elif target.has("branch"):
+		_pick_branch(target["branch"])
 
 
 func _pick(c: Dictionary) -> void:
+	if not _pick_due():
+		return
+
 	_items.note_hold_took()
 	_net.cut_flora.rpc_id(1, c["chunk"], c["id"])
+	_waiting = {"msec": _pick_ms, "key": c["key"]}
 	_client.sound.harvestfx.pick(_flora_by_id.get(int(c["id"]) >> 16, {}), c["pos"])
 	if int(c.get("left", -1)) < 0:   # a fruit tree stays and is picked again and again: the count the server sends is what hides it
 		_picked_until[c["key"]] = _client.game_clock.seconds + RETRY_GAME_S   # until the server's answer removes the plant
@@ -189,27 +249,22 @@ func _is_nothing(c: Dictionary) -> bool:
 
 
 func _hint() -> String:
-	var found: Array = _reticle_first(_candidates(Interact.reach_m(), true))
+	var target: Dictionary = _target()   # the same plant or branch E acts on (tap)
 
-	if found.is_empty():
-		var branch: Dictionary = _branch(Interact.reach_m(), true)
-
-		if branch.is_empty():
-			return ""
-
-		_items.plant_point = branch["pos"] + Vector3(0.0, 0.2, 0.0)
+	if target.has("branch"):
+		_items.plant_point = target["branch"]["pos"] + Vector3(0.0, 0.2, 0.0)
 		_items.plant_aimed = _items.aimed_at(_items.plant_point)
 		return "Press E to gather"
 
+	if not target.has("plant"):
+		return ""
+
 	# Dave 2026-10-21: only "Press E to gather", no name and no "hold E". A missing tool is told after the press (message and cue).
 	# Dave 2026-10-22: the text shows only while looking straight at it within the prompt reach (plant_aimed); E still works without it.
-	for c in found:
-		if c["ok"] or not _is_nothing(c):
-			_items.plant_point = _aim_of(c)
-			_items.plant_aimed = _items.aimed_at(_items.plant_point)
-			return _prompt_for(c)
-
-	return ""
+	var c: Dictionary = target["plant"]
+	_items.plant_point = _aim_of(c)
+	_items.plant_aimed = _items.aimed_at(_items.plant_point)
+	return _prompt_for(c)
 
 
 # Whether the look-at line names a plant for what it gives ("Raspberries"): bushes and herbs yes; a tree is named for itself, never for its
@@ -249,11 +304,16 @@ const RIPE_LINE := "Ripe %s"
 const UNRIPE_LINE := "Unripened %s"
 const OUT_OF_SEASON_LINE := "Out of season"
 const PICKED_LINE := "Picked: nothing left this season"
+const OFF_SEASON_PICK_LINE := "Out of season: picks for %s"   # samphire, plantain (drops.json off_season): E still picks their plain rows
 
 
-static func harvest_state(in_season_now: bool, left: int, product: String, unripe_now: bool = false) -> String:
+# `off_season_product`: the plain row's item name for a plant that picks out of season too ("" for the rest).
+static func harvest_state(in_season_now: bool, left: int, product: String, unripe_now: bool = false, off_season_product: String = "") -> String:
 	if not in_season_now and not unripe_now:
-		return OUT_OF_SEASON_LINE
+		if off_season_product == "":
+			return OUT_OF_SEASON_LINE
+
+		return PICKED_LINE if left == 0 else OFF_SEASON_PICK_LINE % off_season_product
 
 	if left == 0:
 		return PICKED_LINE
@@ -294,7 +354,10 @@ func harvest_state_at(point: Vector3, species: int = -1) -> String:
 	elif _client.flora.is_stripped(chunk, id):
 		left = 0
 
-	return harvest_state(ripe, left, product, unripe_now)
+	var plain: Array = GatherRules.off_season_rows(row, _drops)
+	var plain_id: String = str((plain[0] as Array)[0]) if not plain.is_empty() else ""
+	var plain_name: String = _items.table.name_of(_items.table.number_of(plain_id)) if plain_id != "" and _items != null and _items.table != null else plain_id
+	return harvest_state(ripe, left, product, unripe_now, plain_name)
 
 
 func _season() -> String:

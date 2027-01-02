@@ -2839,7 +2839,7 @@ func _filter_cleared(chunk: Vector2i, redraw: bool, only_trunks: Variant = null,
 
 		var species: Dictionary = _species.get(int(ids[n]) >> 16, {})
 
-		if species.is_empty() or int(species["kind"]) == KIND_TREE:
+		if species.is_empty() or int(species["kind"]) == KIND_TREE or str(species.get("name", "")) == "old_stump":   # a stump blocks a blueprint: it stays in sight (R-BUILD-BLUEPRINT-BLOCKERS)
 			continue
 
 		if not (hit[0] as Array).is_empty() and _under_trunk(p, hit[0]):

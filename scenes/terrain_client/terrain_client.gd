@@ -38,6 +38,7 @@ extends Node
 
 const GroundEditApply := preload("res://src/client/ground_edit_apply.gd")
 const KeyBindings := preload("res://src/client/key_bindings.gd")
+const SeatPick := preload("res://src/shared/seat_pick.gd")   # which seat spot: the left side first (Dave 2 Jan 2027)
 const Screenshots := preload("res://src/client/screenshots.gd")
 const RaftBobScript := preload("res://src/client/raft_bob.gd")
 const Layout := preload("res://src/worldgen/runtime/terrain_layout.gd")
@@ -182,6 +183,7 @@ const LinkBarsScript := preload("res://src/client/link_bars.gd")
 const ConnectWindowScript := preload("res://src/client/connect_window.gd")
 const PlacerScript := preload("res://src/worldgen/runtime/flora_placer.gd")
 const TreeTrunks := preload("res://src/flora/tree_trunks.gd")
+const PlacementRulesScript := preload("res://src/shared/placement_rules.gd")   # the stumps under a blueprint (_stumps_round)
 const RECENT_CUT_MSEC := 60000   # how long a cut tree is kept out of flora chunks arriving late (BUG-024)
 const WaterGridScript := preload("res://src/worldgen/runtime/water_grid.gd")
 const WaterVolume := preload("res://src/shared/water_volume.gd")
@@ -2258,26 +2260,26 @@ func _welcome_body(info: Dictionary) -> void:
 		var source: String = _record_drink_here()
 
 		if source != "":
-			return {"prompt": "%s — Press E to %s" % [source, "fill" if room else "drink"], "tap": items.drink}
+			return {"prompt": "%s — Press E to %s" % [source, "fill" if room else "drink"], "tap": items.drink, "held": true}   # no point: with nothing aimed it beats an unaimed piece (current_interaction)
 
 		if items.thirst >= 100:
 			return {}
 
 		# The sea (Dave 24 Nov 2026: "when you try to drink water from the ocean it should tell you that is too salty"): E asks, and the server
 		# answers that it is too salty (server_items _drink_water); there was no prompt and E did nothing.
-		return {"prompt": "Sea water — Press E to drink", "tap": items.drink} if not items.held_container_has_water() and _sea_in_reach() else {})
+		return {"prompt": "Sea water — Press E to drink", "tap": items.drink, "held": true} if not items.held_container_has_water() and _sea_in_reach() else {})
 	# The sea's edge (Sonny, 31 Oct 2026; the server half is ACT_GATHER_EDGE): with a container shore_nodes.json lists (bucket, clay jug, clay pot, waterskin) in the pack E fills it with sea water; otherwise on a tide-line node
 	# (data/items/shore_nodes.json) E gathers it. Shown only where the server would not refuse (ShoreRules.prompt), so before the plain drink prompt.
 	items.register_interactable("gather_edge", 34, func():
 		var text: String = _shore_prompt()
-		return {"prompt": text, "tap": _shore_tap} if text != "" else {})
+		return {"prompt": text, "tap": _shore_tap, "held": true} if text != "" else {})   # "held": an unaimed piece near by does not take its E (current_interaction)
 	# Snowballs (SNOWBALL_PLAN.md, 23 Dec 2026; the server half is ACT_GATHER_EDGE b 1): on lying snow, out in the open, with an empty hand,
 	# E packs one (a snowball in hand packs more). Priority 48: the last fallback, so it hides no other E action (a plant, a print, a sign).
 	items.register_interactable("snowball", 48, func():
 		var snow: float = float(sound.weather.ground_snow) if sound != null and sound.weather != null else 0.0
 		return {"prompt": "Press E to pack a snowball", "tap": func(): net.inventory_action.rpc_id(1, NetScript.ACT_GATHER_EDGE, 0, 1, 0, body.global_position)} if body != null and snow >= 0.5 and held != null and (held.held_id() == "" or held.held_id() == "snowball") and float(sound.weather.roofed) < 0.5 else {})
 	items.register_interactable("drink_held", 36, func():
-		return {"prompt": "Press E to drink", "tap": func(): items.eat_slot(items.held_container_slot())} if items.thirst < 100 and items.held_container_has_water() else {})
+		return {"prompt": "Press E to drink", "tap": func(): items.eat_slot(items.held_container_slot()), "held": true} if items.thirst < 100 and items.held_container_has_water() else {})   # "held": with nothing aimed it beats a wall or fire near by (silent-actions row 4)
 	# Reading a trail sign (hunting thread, 23 Nov 2026): the sign the reticle is on within read_m; E tells what it is, and with more Tracking
 	# which way its trail runs and when its animal uses it (trail_signs.gd read_text). Client only.
 	items.register_interactable("trail_sign", 46, func():
@@ -2317,6 +2319,7 @@ func _welcome_body(info: Dictionary) -> void:
 	var tq_held_item: int = Probe.start()
 	held.setup(items, net, camera, root, layer, _ground_below, sound, _tree_trunk_near, _cover_here)
 	held.trunks_round = _trunks_round
+	held.stumps_round = _stumps_round
 	held.trunks_version = func() -> int: return flora.canopy_version
 	held.report_now = send_position_now   # a fresh position report just before each blow (server_items strike_origin)
 	held.seen_ms = animal_view.seen_server_ms if animal_view != null else Callable()   # a blow is judged where the animals were drawn (protocol 155)
@@ -2769,6 +2772,7 @@ const FOOT_CLEAR_NOT := [11, 12, 19, 550, 552]   # remains and a carcass: not se
 var _foot_patches: Dictionary = {}   # id -> [[state, pos, yaw], bare patches] (_sync_cleared)
 const StructureLook := preload("res://src/shared/structure_look.gd")
 const LyingLogs := preload("res://src/shared/lying_logs.gd")
+const LogPile := preload("res://src/shared/log_pile.gd")   # a log pile's footprint (_cleared_rows)
 var wet_gap_override: float = -1.0     # look rig (--shot-wet=GAP): pretend this many metres of rock lie between the tunnel ceiling and the water; -1 = the real drip view
 var cavein_death                      # the cave-in death sequence (src/client/cavein_death.gd), made at the first one
 var showroom                          # the admin showroom at spawn (src/client/showroom.gd), shown while Admin mode is on
@@ -2933,6 +2937,19 @@ func _cleared_rows() -> Array:
 			key_lying = key_lying ^ hash(Vector2(stump_at.x, stump_at.z)) ^ int(id)
 			continue
 
+		if bool(row.get("log_pile", false)) and _switches.on("log_grass"):
+			# A log pile (Dave 1 Jan 2027: "the grass is growing on top of the pile randomly"): no grass in its whole footprint, as a placed piece's,
+			# so none stands up between its logs; the patches go with the pile and the grass grows back.
+			var pile_at: Vector3 = row["pos"]
+			var pile_count: int = int(row.get("count", 1))
+			var pile_yaw: float = float(row.get("pile_yaw", 0.0))
+			var across: Vector2 = LogPile.span(pile_count, LyingLogs.LOG_R * float(row.get("girth", 1.0)))
+			var pile_mid: Vector3 = pile_at + Basis(Vector3.UP, pile_yaw) * Vector3(0.0, 0.0, (across.x + across.y) * 0.5)   # the run grows along its +z
+			var pile_foot: Vector2 = Vector2(LyingLogs.LOG_HALF_M * 2.0, across.y - across.x) + Vector2(FOOT_PAD_M, FOOT_PAD_M) * 2.0
+			paths.append_array(StructureLook.foot_patches(pile_mid, rad_to_deg(pile_yaw), pile_foot))
+			key_bare = key_bare ^ hash(Vector3(pile_at.x, pile_at.z, pile_yaw)) ^ int(id) ^ (pile_count << 8)
+			continue
+
 		if int(row.get("state", 0)) == 0 and _switches.on("log_grass") and row.get("node") is Node3D:
 			var loose_id: String = items.table.id_of(int(row.get("number", 0)))
 
@@ -2957,8 +2974,9 @@ func _cleared_rows() -> Array:
 				key_lying = key_lying ^ hash(Vector2(seg[0], seg[1])) ^ int(id)
 				continue
 
-		if int(row.get("state", 0)) == 0 and bool(row.get("pile", false)) and items.table.id_of(int(row.get("number", 0))) == "stone":
-			# A heap of stones (the ground scatter's, QA #28, or one a player dropped): the grass round it is pressed out like a path's, so it shows.
+		if int(row.get("state", 0)) == 0 and bool(row.get("pile", false)):
+			# A heap on the ground (stones: the ground scatter's, QA #28, or one a player dropped; also soil, clay, sand, gravel; Dave 1 Jan 2027: no grass
+			# grows through a pile): the grass round it is pressed out like a path's, so it shows.
 			var heap_at: Vector3 = row["pos"]
 
 			for offset: Vector2 in HEAP_BARE_OFFSETS:   # five path patches: about 3.5 to 4 m of short ground round it (grass_view BARE_M and BARE_EDGE_M)
@@ -3348,6 +3366,9 @@ func _setup_hint_card() -> void:
 
 
 func _tick_hint_card() -> void:
+	if welcome_card != null and welcome_card.showing and items != null:   # QA #252: the welcome card steps aside while a screen is up
+		welcome_card.set_covered(menu_open or items.screen_open() or (held != null and held.blueprints.is_open))
+
 	if hint_card != null:
 		hint_card.tick(_hint_safe(), Time.get_ticks_msec())
 
@@ -4881,6 +4902,44 @@ func _trunks_round(point: Vector3, radius: float) -> Array:
 
 				if Vector2(at.x - point.x, at.z - point.z).length() <= radius + float(trunk[1]):
 					found.append(trunk)
+
+	return found
+
+
+var _stump_index: Dictionary = {}     # chunk -> [[x, z, radius, bottom, top, "stump"]]
+var _stump_index_version: int = -1
+
+
+# The wild stumps round a point that block a blueprint, as PlacementRules.blocker reads them (R-BUILD-BLUEPRINT-BLOCKERS, QA #243).
+func _stumps_round(point: Vector3, radius: float) -> Array:
+	if flora.canopy_version != _stump_index_version:
+		_stump_index.clear()
+		_stump_index_version = flora.canopy_version
+
+	var found: Array = []
+	var chunk_m: float = float(flora.chunk_m)
+	var lo: Vector2i = Vector2i(int(floor((point.x - radius) / chunk_m)), int(floor((point.z - radius) / chunk_m)))
+	var hi: Vector2i = Vector2i(int(floor((point.x + radius) / chunk_m)), int(floor((point.z + radius) / chunk_m)))
+
+	for cz in range(lo.y, hi.y + 1):
+		for cx in range(lo.x, hi.x + 1):
+			var chunk: Vector2i = Vector2i(cx, cz)
+
+			if not flora._chunks.has(chunk):
+				continue
+
+			if not _stump_index.has(chunk):
+				var list: Array = []
+				var held_items: Dictionary = flora._chunks[chunk]["items"]
+
+				for n in range(held_items["ids"].size()):
+					if str(flora._species.get(held_items["ids"][n] >> 16, {}).get("name", "")) == PlacementRulesScript.STUMP_PLANT:
+						var at: Vector3 = held_items["positions"][n]
+						list.append([at.x, at.z, PlacementRulesScript.STUMP_PLANT_R, at.y, at.y + float(held_items["heights"][n]), "stump"])
+
+				_stump_index[chunk] = list
+
+			found.append_array(_stump_index[chunk])
 
 	return found
 
@@ -6554,19 +6613,19 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 		if KeyBindings.matches(event, "goals"):
-			items.journal.show_page("goals")
+			_journal_page_key("goals")
 			return
 
 		if KeyBindings.matches(event, "skills"):
-			items.journal.show_page("skills")
+			_journal_page_key("skills")
 			return
 
 		if KeyBindings.matches(event, "map"):
-			items.journal.show_page("map")
+			_journal_page_key("map")
 			return
 
 		if KeyBindings.matches(event, "clan"):
-			items.journal.show_page("clan")
+			_journal_page_key("clan")
 			return
 
 	if items != null and items.journal != null and items.journal.open:
@@ -6678,6 +6737,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			held.press_slot(9)
 		elif KeyBindings.matches(event, "interact") and items != null:
 			if items.riding_id != 0 or not _name_tame():   # in the saddle E only gets off (G1 riding)
+				send_position_now()   # the server judges E's reach from where we stand now, not 0.2 s ago (silent-actions row 3)
 				items.press_e()
 		elif KeyBindings.matches(event, "starter_items") and items != null:
 			if items.admin_craft:   # free items only while Admin mode is on (Dave 11 Nov 2026)
@@ -6887,12 +6947,16 @@ func _sit_on_seat(seat_pos: Vector3, yaw_deg: float, def: Dictionary) -> void:
 	var local: Vector3 = turn.inverse() * (body.global_position - seat_pos)
 	var face: String = str(def.get("sit_face", "front"))
 	var spot: Vector3 = Vector3.ZERO
-	var best: float = INF
+	var facing_z: float = (1.0 if local.z > 0.0 else -1.0) if face == "sides" else -1.0
+	var free_x: Variant = SeatPick.free_spot(seat_pos, turn, def.get("sit_spots_x", [0.0]), facing_z, _seat_sitters(seat_pos))   # Dave 2 Jan 2027: the left side first, then the right
 
-	for x in def.get("sit_spots_x", [0.0]):   # the spot along the seat nearest the player (a bench has three)
-		if absf(float(x) - local.x) < best:
-			best = absf(float(x) - local.x)
-			spot.x = float(x)
+	if free_x == null:
+		if items != null:
+			items._on_notice("This bench is full." if (def.get("sit_spots_x", [0.0]) as Array).size() > 1 else "Someone is already sitting there.")
+
+		return
+
+	spot.x = float(free_x)
 
 	var front: Vector3
 
@@ -6923,6 +6987,25 @@ func _sit_on_seat(seat_pos: Vector3, yaw_deg: float, def: Dictionary) -> void:
 		_seat = {"at": at, "front": front, "top": seat_pos.y + float(def.get("seat_m", SEAT_TOP_M))}
 		stance.seated = true
 
+		if items != null:
+			items.request_stance(StanceScript.SIT, at)   # the seat spot: the server stands up a second player who pressed E on it at the same moment
+
+
+# Where the other sitters near a seat are: NPC bodies and the other players within 2 m (SeatPick takes the spots they are on).
+func _seat_sitters(seat_pos: Vector3) -> Array:
+	var out: Array = []
+
+	if _npc_view != null:
+		for row in _npc_view.within(seat_pos, 2.0):
+			out.append(row["pos"])
+
+	if _player_view != null:
+		for row in _player_view.drawn():
+			if Vector2((row["pos"] as Vector3).x - seat_pos.x, (row["pos"] as Vector3).z - seat_pos.z).length() <= 2.0:
+				out.append(row["pos"])
+
+	return out
+
 
 # How far to raise the body so its hips joint rests on the seat top: measured from the posed skeleton each frame, so it holds for any clip, body or seat.
 func _seat_lift() -> float:
@@ -6945,6 +7028,9 @@ func _seat_lift() -> float:
 func _hold_seat() -> bool:
 	if _seat.is_empty():
 		return false
+
+	if items != null and int(items.stance_confirmed) != StanceScript.SIT and Time.get_ticks_msec() - _stance_asked_msec > STANCE_ASK_MS * 2:
+		_on_stance_from_server(int(items.stance_confirmed))   # a refusal that came inside the ask window (two on one seat spot): the server's stance wins after it
 
 	if stance.stance != StanceScript.SIT:
 		_leave_seat()
@@ -7445,6 +7531,13 @@ func _show_tunnel_buttons() -> void:
 	game_menu.refresh()
 
 
+# Whether nothing solid lies between two points (ladder_climb.gd: a ladder against a wall is taken only from its open side). The ladder has no collider.
+func _ladder_clear(from: Vector3, to: Vector3) -> bool:
+	var ask: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, to)
+	ask.exclude = [body.get_rid()]
+	return body.get_world_3d().direct_space_state.intersect_ray(ask).is_empty()
+
+
 # On a placed ladder (ladder_climb.gd): W climbs, S descends, Space lets go. True while holding on (that frame does no walking).
 func _climb_ladder(delta: float, strain_cap: float) -> bool:
 	if items == null or items.riding_id != 0 or strain_cap < 0.0 or (items.ladders.is_empty() and not ladder.climbing()) or (stance.stance == StanceScript.LIE and not ladder.climbing()):   # a crawler does not start up a ladder
@@ -7452,7 +7545,7 @@ func _climb_ladder(delta: float, strain_cap: float) -> bool:
 		return false
 
 	var look: Vector3 = -body.global_transform.basis.z
-	var result: Dictionary = ladder.step(items.ladders.values(), body.global_position - Vector3(0.0, 0.9, 0.0), look, _move_held("move_forward"), _move_held("move_back"), _move_held("jump"), delta * items.worn_speed())   # a pack frame climbs slower
+	var result: Dictionary = ladder.step(items.ladders.values(), body.global_position - Vector3(0.0, 0.9, 0.0), look, _move_held("move_forward"), _move_held("move_back"), _move_held("jump"), delta * items.worn_speed(), _ladder_clear)   # a pack frame climbs slower
 	var at: Vector3 = result["position"]
 
 	if at != Vector3.INF:
@@ -10187,3 +10280,11 @@ func _flame_wet(delta: float) -> void:
 
 	_flame_asked_msec = Time.get_ticks_msec()
 	net.inventory_action.rpc_id(1, NetScript.ACT_DOUSE, slot, 1 if reason == "rain" else 0, 0, Vector3.ZERO)
+
+
+# G, O, M and L (QA #248: "Should be a toggle key, not just open"): the key of the page on show closes the Journal; any other page key turns to its page.
+func _journal_page_key(which: String) -> void:
+	if items.journal.open and items.journal.page == which:
+		items.journal.close()
+	else:
+		items.journal.show_page(which)

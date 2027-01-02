@@ -12,7 +12,8 @@ extends SceneTree
 #   3b. a half-burnt piece taken back out owes back its charcoal;
 #   4. a store with no room: the charcoal lands on the ground beside the fire;
 #   5. save and load keep the store's charcoal and the part-made lump; loading makes none (the piece burning counts as done), the next piece gives its own;
-#   6. a lit Fireplace and a Stone brazier drop the same share at their foot over the fuel they burn; a Wall torch (sticks) drops none;
+#   6. a Stone brazier drops the same share at its foot over the fuel it burns; a Wall torch (sticks) drops none; a lit Fireplace burns as a campfire
+#      in its hearth fire (Dave 1 Jan 2027): its charcoal goes into the hearth store, none at its foot;
 #   7. the campfire charcoal recipe (341) is retired: nothing crafts charcoal at a campfire.
 #   godot --headless --path . --script res://src/worldgen/tools/test_fire_charcoal.gd
 
@@ -215,13 +216,15 @@ func _init() -> void:
 	var fireplace: int = items.dev_place("fireplace@%f,%f,0,lit" % [place.x, place.z])
 	var brazier: int = items.dev_place("stone_brazier@%f,%f,0,lit" % [place.x + 6.0, place.z])
 	var torch: int = items.dev_place("wall_torch@%f,%f,0,lit" % [place.x + 12.0, place.z])
-	var fp_burn: float = items.light_burn_s(items._structures["fireplace"])
+	var fp_burn: float = items.light_burn_s(items._structures["wall_torch"]) * 2.0   # the torch burns all it was lit with (twice one fuel)
 	var br_burn: float = items.light_burn_s(items._structures["stone_brazier"])
+	var hearth: int = items._hearth_ensure(fireplace)
+	burn(firewood_s * 0.5, 10.0)   # the hearth fire burns half its first Firewood as a campfire does
 
-	for _i in range(int(ceil(fp_burn / 10.0))):   # the Fireplace burns one of its two Firewood; the torch burns all it was lit with (twice one fuel)
+	for _i in range(int(ceil(fp_burn / 10.0))):
 		items._lights_tick(10.0)
 
-	check(charcoal_near(items._items[fireplace]["pos"], 1.0) == int(round(per_firewood)), "a Fireplace that burned a Firewood leaves %d Charcoal at its foot (%d)" % [int(round(per_firewood)), charcoal_near(items._items[fireplace]["pos"], 1.0)])
+	check(hearth >= 0 and charcoal_in(hearth) >= int(round(per_firewood)) and charcoal_near(items._items[fireplace]["pos"], 0.3) == 0, "a lit Fireplace's hearth fire leaves its %d Charcoal in its own store, none at its foot (%d)" % [int(round(per_firewood)), charcoal_in(hearth) if hearth >= 0 else -1])
 	for _i in range(int(ceil(maxf(br_burn * 2.0 - fp_burn, 0.0) / 10.0))):   # a brazier burns a log as long as a campfire (3 h, the floor): on to its second log's end
 		items._lights_tick(10.0)
 

@@ -3,7 +3,8 @@ extends SceneTree
 # Fire and light walk (coordinator rulings for Dave, 23 Nov 2026), through the real ServerItems:
 #   1. wolves take a player for a torch bearer only while a torch or lantern burns in hand (the walking rule and the keep-off ring, 9 m),
 #      not for a torch that is out or only on the hotbar;
-#   2. a lit Fireplace warms like the medium campfire and dries wet clothes, a brazier like the small fire; unlit, neither;
+#   2. a lit Fireplace warms as a campfire by its hearth fire's wood (Dave 1 Jan 2027: three firewood, the medium fire) and dries wet clothes, a
+#      brazier like the small fire; unlit, neither;
 #   3. a lit Standing torch keeps wolves 8 m off; the Stone torch pillar goes out in open rain like the other posts; a brazier burns on in
 #      heavy rain, faster;
 #   4. over a restart the lit Fireplace is still lit and still warms.
@@ -100,7 +101,8 @@ func _init() -> void:
 	place(f, 901, "fireplace", HOME + Vector3(2.0, 0.0, 0.0), false)
 	check(is_equal_approx(f.warmth_target(1), cold), "an unlit Fireplace warms nobody")
 	f._items[901]["struct"]["lit"] = true
-	f._items[901]["struct"]["fuel_left"] = 3000.0
+	f._items[901]["struct"]["fuel_left"] = f.light_burn_s(f._structures["fireplace"]) * 3.0   # an older save's lit Fireplace: three firewood in its new hearth fire
+	f._lights_tick(0.25)
 	f._lit_valid = false
 	var by_fireplace: float = f.warmth_target(1)
 	check(by_fireplace > cold, "a lit Fireplace 2 m off warms (%.1f, cold %.1f)" % [by_fireplace, cold])
@@ -110,7 +112,9 @@ func _init() -> void:
 	f._update_soak(1, 3600.0)
 	check(float(f._soak.get(1, 1.0)) < 0.8, "wet clothes dry by the Fireplace (%.2f)" % float(f._soak.get(1, 1.0)))
 	f._soak[1] = 0.0   # dry again: the cold was read dry
+	var hearth: int = f._hearth_ensure(901)
 	f._items[901]["pos"] = HOME + Vector3(10.0, 0.0, 0.0)
+	f._items[hearth]["pos"] = f._hearth_spot(f._items[901])   # its hearth fire moved with it
 	f._lit_valid = false
 	check(is_equal_approx(f.warmth_target(1), cold), "10 m off it warms nothing")
 	place(f, 902, "stone_brazier", HOME + Vector3(0.0, 0.0, 2.0), true)
@@ -148,6 +152,7 @@ func _init() -> void:
 
 	# 4. A restart with the Fireplace lit beside the player.
 	f._items[901]["pos"] = HOME + Vector3(2.0, 0.0, 0.0)
+	f._items[hearth]["pos"] = f._hearth_spot(f._items[901])
 	f._dirty = true
 	f.save()
 	f._finish_writer()
@@ -182,7 +187,7 @@ func _init() -> void:
 			below.append("%s %.0f s < %.0f s" % [kind, f.light_burn_s(def), floor_s])
 
 	check(looked >= 7 and below.is_empty(), "no placed light burns a wood shorter than a campfire does (%d looked at; %s)" % [looked, ", ".join(below) if not below.is_empty() else "none below"])
-	check(is_equal_approx(f.light_burn_s(f._structures["stone_brazier"]), float(fuel_table["log"]) / ItemsScript.GAME_RATE) and f.light_burn_s(f._structures["fireplace"]) >= 7200.0, "a brazier burns a log 3 h, as a campfire; a Fireplace a firewood 2 h")
+	check(is_equal_approx(f.light_burn_s(f._structures["stone_brazier"]), float(fuel_table["log"]) / ItemsScript.GAME_RATE), "a brazier burns a log 3 h, as a campfire (a Fireplace burns in its hearth fire, as a campfire)")
 
 	print("test_fire_light_walk: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)

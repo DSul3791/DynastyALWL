@@ -1,6 +1,6 @@
 {
 	"note": "Hand crafts: at most two ingredient kinds, no station, a few seconds (DESIGN_IDEAS 5.3). Numbers are stable ids, never reused. craft_s is the time the client shows; amounts are tunable. 'keeps' lists tools or ingredients that must be in the pack but are not used up (the stone that sharpens a stick). Tiers: wooden, stone, later metal spears. 'known' true means every character knows it from day one. 'identify' lists herb items the crafter must have identified in inspection mode (client check until health and skills exist). station: the recipe is made only near that placed station (structures.json station, reach_m with 1 m grace on the server); station_level (default 1) is the lowest level of the station it needs. 'ready_age' (game hours, Mission 001 phase 6, master s3.14): a sealed batch at the Preserving jar; the whole queued count is made at once at age 0 and is Maturing (not eaten, used, sold or merged with a Ready stack) until its age reaches ready_age; its inputs must be at least half fresh.",
-	"next_number": 862,
+	"next_number": 867,
 	"hand_saw_balance": {
 		"note": "Master s2.3 item 1 (Dave [D1], Mission 001 phase 2a): a softwood or plain log gives 6 Planks and a hardwood log 4 Hardwood boards, at the sawmill and with the hand saw alike; hand sawing is four times slower. recipes.lumber / lumber_by_hand and hardwood_board / hardwood_board_by_hand must match this row (validate_items checks it); change the balance by editing this row and those recipes together.",
 		"sawmill": {"lumber_per_log": 6, "boards_per_log": 4, "craft_s": 6.0},
@@ -32,7 +32,7 @@
 			"needs": [
 				[
 					"stone",
-					1
+					2
 				],
 				[
 					"stick",
@@ -48,7 +48,14 @@
 				1
 			],
 			"craft_s": 10.0,
-			"known": true
+			"known": true,
+			"waste": [
+				[
+					"stone",
+					1
+				]
+			],
+			"stone_note": "Dave 1 Jan 2027 (\"a stone knife should not take 15 stones\"): stone counts from real life, one hand stone 0.5 kg (weights.json). The shaped head is about 0.75 kg, pecked and ground from two stones; the rest of the stone is knapped or pecked away, so waste says what Deconstruct never gives back (R-ITEM-DECONSTRUCT: nothing destroyed in the making comes back)."
 		},
 		"wooden_spear": {
 			"number": 5,
@@ -96,7 +103,14 @@
 				1
 			],
 			"craft_s": 10.0,
-			"known": true
+			"known": true,
+			"waste": [
+				[
+					"stone",
+					1
+				]
+			],
+			"stone_note": "Dave 1 Jan 2027 (\"a stone knife should not take 15 stones\"): stone counts from real life, one hand stone 0.5 kg (weights.json). The shaped head is a point of about 0.1 kg knapped from one stone; the rest of the stone is knapped or pecked away, so waste says what Deconstruct never gives back (R-ITEM-DECONSTRUCT: nothing destroyed in the making comes back)."
 		},
 		"stone_knife": {
 			"number": 6,
@@ -105,7 +119,7 @@
 			"needs": [
 				[
 					"stone",
-					2
+					1
 				],
 				[
 					"stick",
@@ -117,7 +131,14 @@
 				1
 			],
 			"craft_s": 8.0,
-			"known": true
+			"known": true,
+			"waste": [
+				[
+					"stone",
+					1
+				]
+			],
+			"stone_note": "Dave 1 Jan 2027 (\"a stone knife should not take 15 stones\"): stone counts from real life, one hand stone 0.5 kg (weights.json). The shaped head is a flake blade of about 0.1 kg from one stone; the rest of the stone is knapped or pecked away, so waste says what Deconstruct never gives back (R-ITEM-DECONSTRUCT: nothing destroyed in the making comes back)."
 		},
 		"torch": {
 			"number": 7,
@@ -2990,6 +3011,49 @@
 			"craft_s": 8.0,
 			"known": true
 		},
+		"crush_sand": {
+			"number": 865,
+			"name": "Sand (crushed gravel)",
+			"category": "Materials",
+			"needs": [
+				[
+					"gravel",
+					1
+				]
+			],
+			"gives": [
+				"sand",
+				1
+			],
+			"craft_s": 6.0,
+			"known": true,
+			"keeps": [
+				[
+					"stone",
+					1
+				]
+			],
+			"note": "QA #199 (plan /mnt/project-files/design/SAND_FROM_STONE_PLAN.md, coordinator 1 Jan 2027): gravel crushed by hand with a hammer stone; value-neutral (gravel and sand both 1 a lot of 20), so it makes no money; a beach dig stays faster."
+		},
+		"grind_sand_stone": {
+			"number": 866,
+			"name": "Sand (ground stone)",
+			"category": "Materials",
+			"needs": [
+				[
+					"stone",
+					3
+				]
+			],
+			"gives": [
+				"sand",
+				1
+			],
+			"craft_s": 10.0,
+			"known": true,
+			"station": "mortar_pestle",
+			"note": "QA #199: three stones ground at the Mortar and pestle make one sand; value-neutral (stone 1 a lot of 60, sand 1 a lot of 20); the rest is dust."
+		},
 		"ladder_kit": {
 			"number": 130,
 			"name": "Ladder",
@@ -3554,7 +3618,7 @@
 			"needs": [
 				[
 					"stone",
-					1
+					2
 				],
 				[
 					"stick",
@@ -3570,7 +3634,14 @@
 				1
 			],
 			"craft_s": 15.0,
-			"known": true
+			"known": true,
+			"waste": [
+				[
+					"stone",
+					1
+				]
+			],
+			"stone_note": "Dave 1 Jan 2027 (\"a stone knife should not take 15 stones\"): stone counts from real life, one hand stone 0.5 kg (weights.json). The shaped head is about 0.9 kg, a lashed hammerstone trimmed from two stones; the rest of the stone is knapped or pecked away, so waste says what Deconstruct never gives back (R-ITEM-DECONSTRUCT: nothing destroyed in the making comes back)."
 		},
 		"hand_saw": {"number": 157, "name": "Iron - Saw", "category": "Tools", "needs": [["iron_ingot", 2], ["stick", 2]], "gives": ["hand_saw", 1], "craft_s": 10.0, "known": true, "station": "brick_forge", "station_level": 2},
 		"stone_adze": {
@@ -3645,11 +3716,12 @@
 			"needs": [
 				["stick", 2],
 				["feather", 2],
-				["stone", 2]
+				["stone", 1]
 			],
 			"gives": ["stone_arrow", 4],
 			"craft_s": 6.0,
-			"known": true
+			"known": true,
+			"stone_note": "Dave 1 Jan 2027: four arrowheads of about 5 g each are knapped from one hand stone (was 2)."
 		},
 		"quiver": {
 			"number": 173,
@@ -3751,7 +3823,14 @@
 				1
 			],
 			"craft_s": 25.0,
-			"known": true
+			"known": true,
+			"waste": [
+				[
+					"stone",
+					1
+				]
+			],
+			"stone_note": "Dave 1 Jan 2027 (\"a stone knife should not take 15 stones\"): stone counts from real life, one hand stone 0.5 kg (weights.json). The shaped head is about 1 kg, pecked to a point from three stones; the rest of the stone is knapped or pecked away, so waste says what Deconstruct never gives back (R-ITEM-DECONSTRUCT: nothing destroyed in the making comes back)."
 		},
 		"sickle": {
 			"number": 187,
@@ -4024,7 +4103,7 @@
 			"needs": [
 				[
 					"stone",
-					1
+					2
 				],
 				[
 					"stick",
@@ -4040,7 +4119,14 @@
 				1
 			],
 			"craft_s": 14.0,
-			"known": true
+			"known": true,
+			"waste": [
+				[
+					"stone",
+					1
+				]
+			],
+			"stone_note": "Dave 1 Jan 2027 (\"a stone knife should not take 15 stones\"): stone counts from real life, one hand stone 0.5 kg (weights.json). The shaped head is about 0.8 kg, a round head pecked from two stones; the rest of the stone is knapped or pecked away, so waste says what Deconstruct never gives back (R-ITEM-DECONSTRUCT: nothing destroyed in the making comes back)."
 		},
 		"plank_shield": {
 			"number": 203,
@@ -5515,14 +5601,17 @@
 		"cook_berry_jam": {"number": 857, "name": "Berry jam", "category": "Food and drink", "needs": [["berries", 150], ["honey", 1]], "gives": ["berry_jam", 2], "craft_s": 12.0, "station": "campfire_pot", "known": true},
 		"cook_berry_pie": {"number": 858, "name": "Berry pie", "category": "Food and drink", "needs": [["berries", 100], ["flour", 1], ["animal_fat", 1]], "gives": ["berry_pie", 7], "craft_s": 14.0, "station": "oven", "known": true},
 		"cook_berry_tart": {"number": 859, "name": "Berry tart", "category": "Food and drink", "needs": [["berries", 60], ["flour", 1], ["animal_fat", 1]], "gives": ["berry_tart", 7], "craft_s": 12.0, "station": "oven", "known": true},
-		"cook_plum_jam": {"number": 285, "name": "Plum jam", "category": "Food and drink", "needs": [["plums", 3], ["honey", 1]], "gives": ["plum_jam", 2], "craft_s": 12.0, "station": "campfire_pot", "known": true},
+		"cook_plum_jam": {"number": 285, "name": "Plum jam", "category": "Food and drink", "needs": [["plums_or_damsons", 3], ["honey", 1]], "gives": ["plum_jam", 2], "craft_s": 12.0, "station": "campfire_pot", "known": true},
+		"cook_cherry_pie": {"number": 862, "name": "Cherry pie", "category": "Food and drink", "needs": [["cherries_any", 60], ["flour", 1], ["animal_fat", 1]], "gives": ["cherry_pie", 8], "craft_s": 14.0, "station": "oven", "known": true},
+		"cook_cherry_preserve": {"number": 863, "name": "Cherry preserve", "category": "Food and drink", "needs": [["cherries_any", 60], ["honey", 1]], "gives": ["cherry_preserve", 2], "craft_s": 12.0, "station": "campfire_pot", "known": true},
+		"cook_sloe_jelly": {"number": 864, "name": "Sloe jelly", "category": "Food and drink", "needs": [["sloes", 60], ["apples", 2], ["honey", 1]], "gives": ["sloe_jelly", 2], "craft_s": 12.0, "station": "campfire_pot", "known": true},
 		"cook_stewed_pears": {
 			"number": 286,
 			"name": "Stewed pears",
 			"category": "Food and drink",
 			"needs": [
 				[
-					"pear_autumn",
+					"pears",
 					4
 				],
 				[

@@ -82,6 +82,7 @@ func craft(id: String, times: int, seconds: int) -> void:
 	collect()
 
 	for k in range(items.craft_queue_of(1).size()):   # a craft still waiting would hold up every later one: cancel it (refunded), the check then fails alone
+		items._last_queue_act.clear()   # the server drops a queue or cancel act within 100 ms of the last one
 		items.action(1, Net.ACT_CRAFT_CANCEL, 0, 0, 0, Vector3.ZERO)
 
 
@@ -283,12 +284,16 @@ func _init() -> void:
 	give_needs("cook_hunters_stew")
 	craft("cook_hunters_stew", 1, 40)
 	check(have("hunters_stew") == 0 and crane >= 0, "4a. a cold fireplace with its crane cooks nothing")
-	items._items[fireplace]["struct"]["lit"] = true
-	items._items[fireplace]["struct"]["fuel_left"] = 1.0e6   # a fireplace burns while it has fuel (ServerItems._lights_tick)
+	var fp_hearth: int = items._hearth_ensure(fireplace)   # a Fireplace burns in its hearth fire, as a campfire (Dave 1 Jan 2027)
+	items._fire_store(items._items[fp_hearth]["fire"]).add(num("firewood"), 20)
+	items._sync_fire_from_box(1, fp_hearth)   # wood in: a laid fire (state 9), as after F
+	items._light(1, inv, fp_hearth)
+	items._lights_tick(0.25)
+	check(ItemsScript.fire_is_lit(int(items._items[fp_hearth]["fire"]["state"])), "4b-0. the fireplace's hearth fire is lit")
 	craft("cook_hunters_stew", 1, 40)
 	check(have("hunters_stew") == int(recipe("cook_hunters_stew")["gives"][1]), "4b. with the fireplace burning the crane cooks the stew (campfire pot work)")
-	items._items[fireplace]["struct"]["lit"] = false
-	items._items[fireplace]["struct"].erase("fuel_left")
+	items._put_out_fire(1, fp_hearth)
+	items._lights_tick(0.25)
 	check(not items.station_near(1, "campfire_pot"), "4c. the fire out, the crane stops")
 	inv.remove(num("hunters_stew"), have("hunters_stew"))
 
@@ -465,6 +470,8 @@ func _init() -> void:
 	rack_box.remove(num("raw_meat"), fits)
 	check(items.crew_dry_put(rack, "hide", 1) == 0 and items.crew_dry_put(rack, "stick", 1) == 0 and items.crew_dry_put(smoker, "raw_meat", 1) == 0,
 		"7j. no crew put for a hide (it wants a Scraper in hand), a stick (it does not dry), or a store that is not a rack")
+	check(items.crew_dry_put(rack, "hide", 1, true) == 1 and rack_box.count_of(num("hide")) == 1, "7j2. a crew member who carries a Scraper (the town tanner) puts a hide on the rack")
+	rack_box.remove(num("hide"), 1)
 
 	# The rack on the server's spoil tick (review of #3213): rain, cover, heat, a player's put and take.
 	var rack_pos: Vector3 = items._items[rack]["pos"]

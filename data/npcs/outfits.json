@@ -1,6 +1,6 @@
 {
-	"_note": "What an NPC outfit wears on top of the ragdoll's coat and trousers (src/client/worn_sync.gd). Outfit name (the roster's 'outfit') -> item ids that have a row in data/items/worn.json. An unknown id logs once and is skipped. Client only, no protocol.",
-	"merchant": ["hide_boots", "simple_backpack"],
+	"_note": "What an NPC outfit wears on top of the ragdoll's coat and trousers (src/client/worn_sync.gd). Outfit name (the roster's 'outfit') -> item ids that have a row in data/items/worn.json. An unknown id logs once and is skipped. Client only, no protocol. Town leaders (first-hour fix, 1 Jan 2027, world-looks/WORST_TEN.md 2): merchant = the Town Manager and the Store Master (and Hob); temple = the Temple Keeper; worker = the tanner. Looks only: the server keeps the outfit name, never these items, so nothing here can be looted and no warmth changes.",
+	"merchant": ["linen_shirt", "wool_trousers", "leather_belt", "belt_pouch", "leather_shoes"],
 	"guard": ["hide_boots", "hide_trousers", "hide_tunic"],
 	"bandit": ["hide_boots", "hide_trousers", "hide_tunic", "hide_hood"],
 	"ghost": ["linen_shirt", "hide_trousers"],
@@ -10,5 +10,7 @@
 	"miner": ["leather_cap", "leather_apron", "mail_shirt", "leather_trousers", "leather_boots"],
 	"forager": ["wool_cloak", "linen_shirt", "linen_trousers", "leather_gloves", "fibre_sandals", "belt_pouch"],
 	"woodsman": ["leather_jerkin", "linen_shirt", "leather_trousers", "leather_boots", "leather_gloves"],
-	"runner": ["wool_tunic", "linen_trousers", "leather_shoes", "leather_belt"]
+	"runner": ["wool_tunic", "linen_trousers", "leather_shoes", "leather_belt"],
+	"temple": ["wool_robe", "wool_dress", "leather_belt", "leather_shoes"],
+	"worker": ["leather_apron", "linen_shirt", "wool_trousers", "leather_boots"]
 }
