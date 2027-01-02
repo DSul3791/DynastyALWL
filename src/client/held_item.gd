@@ -216,6 +216,7 @@ var swath_cut: Callable                 # (held pack slot, tool class) -> radius
 var _tree_near: Callable                  # (point) -> [chunk, id] of the tree trunk standing there, or []
 var trunks_round: Callable                 # (point, radius) -> [[root, trunk radius, height]]: the ghost goes red over a standing tree (terrain_client _trunks_round)
 var trunks_version: Callable               # () -> int, rising when the held trees change (a tree felled under a still ghost)
+var stumps_round: Callable                 # (point, radius) -> the wild stumps there as PlacementRules "things" (terrain_client _stumps_round)
 var _swing_t: float = -1.0
 signal struck(side: float, weight: float)   # a tool blow reached its impact frame: the camera jolts (feel_kicks.gd)
 var _caption_age: float = 1.0
@@ -730,6 +731,8 @@ func _start_plan_place() -> void:
 		_inv._on_notice("%s holds only pieces a knife builds now. Pick them from the knife's list" % plan["name"])
 		return
 
+	var pipes: Array = _plan_queue.filter(func(piece): return piece.has("yaw_f"))
+	_plan_queue = _plan_queue.filter(func(piece): return not piece.has("yaw_f")) + pipes   # pipe runs and taps last: the first piece sent then carries PLAN_FIRST_FLAG (a pipe cannot), so a plan that began with a pipe no longer joins the plan before it
 	_plan_queue[0]["first"] = true   # the server starts a new plan batch with it (PLAN_FIRST_FLAG)
 	_plan_queue[0]["lift"] = clampi(int(_plan_queue[0].get("lift", 0)) + lift_steps, 0, PlacementRules.LIFT_MAX_STEPS)   # the plan's own lift (a raised building), plus the wheel
 	_inv._on_notice("Placing %s: %d pieces%s" % [plan["name"], _plan_queue.size(), " (%d left out: a knife builds them now)" % left_out if left_out > 0 else ""])
@@ -752,7 +755,7 @@ func _plan_step() -> void:
 		_net.inventory_action.rpc_id(1, Net.ACT_PLAN_PIPE, int(piece["bp"]), code, int(round(float(piece["yaw_f"]) * 100.0)) % 36000, piece["pos"])
 
 		if bool(piece.get("first", false)) and not _plan_queue.is_empty():
-			_plan_queue[0]["first"] = true   # a pipe carries no flag: the next piece starts the batch (shortcut: a plan that starts with a pipe puts that pipe in the batch before it, for PLAN_BATCH_GAP_MSEC)
+			_plan_queue[0]["first"] = true   # a pipe carries no flag: the next piece starts the batch (shortcut: only a plan of pipes alone still starts with one, and its pipes join the batch before it for PLAN_BATCH_GAP_MSEC)
 		return
 
 	_net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, int(piece["bp"]), int(piece.get("lift", 0)) + PlacementRules.PLAN_PLACE_FLAG + (PlacementRules.PLAN_FIRST_FLAG if bool(piece.get("first", false)) else 0), int(piece["yaw"]), piece["pos"])   # the far pieces of a building are in reach (R-BUILD-SAVED-PLANS)
@@ -2576,7 +2579,7 @@ func _firewood_mark(at: Array) -> Node3D:
 	return mark
 
 
-func _ghost_clean(node: Node) -> void:
+func _ghost_clean(node: Node, material: Material = null) -> void:
 	for child in node.get_children():
 		if child is StaticBody3D or child is Light3D or child is GPUParticles3D or child is AudioStreamPlayer3D or child is CPUParticles3D:
 			node.remove_child(child)
@@ -2584,10 +2587,10 @@ func _ghost_clean(node: Node) -> void:
 			continue
 
 		if child is MeshInstance3D:
-			child.material_override = _ghost_material
+			child.material_override = material if material != null else _ghost_material
 			child.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-		_ghost_clean(child)
+		_ghost_clean(child, material)
 
 
 # The red ghost's reason in words; a door's carries the shape of the doorway it is aimed at (_door_shape).
@@ -2624,44 +2627,151 @@ func _over_tree(kit: String) -> bool:
 	return _tree_look_over
 
 
+# The rocks and stumps round a point that block a blueprint (R-BUILD-BLUEPRINT-BLOCKERS).
+func _block_things(at: Vector3, reach: float) -> Array:
+	var things: Array = _inv.block_things(at, reach) if _inv.has_method("block_things") else []
+
+	if stumps_round.is_valid():
+		things.append_array(stumps_round.call(at, reach))
+
+	return things
+
+
+# Changes when a thing that may block appears or goes (a rock broken up, a bed lifted): the kept looks are made again.
+func _block_rev() -> Vector2i:
+	return _inv.block_rev() if _inv.has_method("block_rev") else Vector2i.ZERO
+
+
+# _blocked_why for the ghost in hand, looked at again only when it moves, turns, changes piece, or the trees or things change (as _over_tree).
+var _block_look_key: Array = []
+var _block_look_why: String = ""
+
+
+func _footprint_why(kit: String, at: Vector3, yaw_deg: int, on_ground: bool, rows: Array) -> String:
+	var key: Array = [Vector3i((at / TREE_LOOK_M).round()), yaw_deg, kit, on_ground, int(trunks_version.call()) if trunks_version.is_valid() else 0, _block_rev()]
+
+	if key != _block_look_key:
+		_block_look_key = key
+		_block_look_why = _blocked_why(kit, at, float(yaw_deg), on_ground, _block_things(at, PlacementRules.footprint_reach(_placement, kit)), _bed_rows(rows))
+
+	return _block_look_why
+
+
+# The garden beds and plots among the placed rows.
+func _bed_rows(rows: Array) -> Array:
+	return rows.filter(func(row): return PlacementRules.is_bed(PlacementRules.structure_of_state(_placement, int(row["state"]))))
+
+
+# Why a blueprint's footprint is blocked ("" clear), as the server's _footprint_refusal. `at`: the piece's base (no foundation lift). A tree with a
+# trunk is over_trunk's, checked before this.
+func _blocked_why(kit: String, at: Vector3, yaw_deg: float, on_ground: bool, things: Array, beds: Array) -> String:
+	var def: Dictionary = PlacementRules.structure_of_kit(_placement, kit)
+
+	if def.has("attach_to") or def.has("raft") or bool(def.get("hand_placed", false)):   # these go their own way on the server
+		return ""
+
+	var box: Array = PlacementRules.clear_box(_placement, kit, at, yaw_deg, on_ground)
+	var why: String = PlacementRules.blocker(box, things)
+
+	if why != "":
+		return why
+
+	for row in beds:
+		if PlacementRules.over_bed(box, def, PlacementRules.structure_of_state(_placement, int(row["state"])), row["pos"], float(row["yaw"])):
+			return "garden"
+
+	return ""
+
+
 # A saved plan's ghost (Dave 18 Dec 2026: the Office plan lost its front walls with no message; a tree and high ground refused pieces and the
 # ones above them had nothing to stand on): every piece is checked where it would go, as the server checks it, for a tree trunk through it
-# (PlacementRules.over_trunk) and, for a foundation, ground too far above or below (off_ground). Gives [pieces blocked, first piece's state].
-# Looked at again only when the ghost moves PLAN_LOOK_M, turns, or the plan or the trees change.
+# (PlacementRules.over_trunk), for what blocks its footprint (_blocked_why) and, for a foundation, ground too far above or below (off_ground).
+# Gives [pieces blocked, first blocker's state, marks]; marks (_show_plan_marks): every foundation, the anchor and every blocked piece, as
+# [state, spot, yaw, blocked]. Looked at again only when the ghost moves PLAN_LOOK_M or turns, or the plan, the lift, the trees or the things that
+# may block change (_block_rev).
+# shortcut: a piece that is not a foundation rises as the first foundation does, not snapped on its own as the server snaps it.
 const PLAN_LOOK_M := 0.25
 var _plan_look_key: Vector4 = Vector4.INF
 var _plan_look_plan: int = -1
 var _plan_look_version: int = -1
-var _plan_look: Array = [0, ""]
+var _plan_look_rev: Array = []
+var _plan_look: Array = [0, "", []]
 var _plan_blocked_n: int = 0
+var _plan_marks: Node3D                    # the see-through models of a saved plan's whole base and of its blocked pieces
+var _plan_mark_materials: Array = []       # [green, red]
 
 
 func _plan_blocked() -> Array:
 	var at: Vector3 = _blueprint_at
 	var key: Vector4 = Vector4(at.x, at.y, at.z, float(_blueprint_yaw))
 	var version: int = int(trunks_version.call()) if trunks_version.is_valid() else 0
+	var rev: Array = [lift_steps, _block_rev()]
 
-	if _plan_look_key.is_finite() and Vector3(key.x, key.y, key.z).distance_to(Vector3(_plan_look_key.x, _plan_look_key.y, _plan_look_key.z)) < PLAN_LOOK_M and key.w == _plan_look_key.w and blueprints.plan_picked == _plan_look_plan and version == _plan_look_version:
+	if _plan_look_key.is_finite() and Vector3(key.x, key.y, key.z).distance_to(Vector3(_plan_look_key.x, _plan_look_key.y, _plan_look_key.z)) < PLAN_LOOK_M and key.w == _plan_look_key.w and blueprints.plan_picked == _plan_look_plan and version == _plan_look_version and rev == _plan_look_rev:
 		return _plan_look
 
 	_plan_look_key = key
 	_plan_look_plan = blueprints.plan_picked
 	_plan_look_version = version
+	_plan_look_rev = rev
 	var count: int = 0
 	var first: String = ""
+	var marks: Array = []
+	var pieces: Array = blueprints.placements_of(blueprints.plan_picked, at, float(_blueprint_yaw))
+	var reach: float = 0.0
 
-	for piece in blueprints.placements_of(blueprints.plan_picked, at, float(_blueprint_yaw)):
+	for piece in pieces:
+		reach = maxf(reach, Vector2(piece["pos"].x - at.x, piece["pos"].z - at.z).length())
+
+	var things: Array = _block_things(at, reach + 6.0)   # read once for the whole plan
+	var beds: Array = _bed_rows(_inv.placement_rows())
+	var rows: Array = _inv.foundation_rows()   # grows as the plan's foundations go down: the next snaps onto it
+	var rise: float = NAN   # how far the first foundation stands from its height in the plan
+
+	for i in pieces.size():
+		var piece: Dictionary = pieces[i]
 		var kit: String = blueprints.kit_of(int(piece["bp"]))
 
 		if kit == "":
 			continue
 
+		var def: Dictionary = PlacementRules.structure_of_kit(_placement, kit)
+		var foundation: bool = bool(def.get("foundation", false))
 		var spot: Vector3 = piece["pos"]
+		var yaw: int = int(piece["yaw"])
+		var shown: Vector3 = spot + Vector3(0.0, 0.0 if is_nan(rise) else rise, 0.0)
+		var base: Vector3 = shown
+		var on_ground: bool = is_nan(rise) or not bool(def.get("piece", false))
 		var why: String = ""
 
-		if trunks_round.is_valid() and PlacementRules.over_trunk(_placement, kit, spot, deg_to_rad(float(piece["yaw"])), trunks_round.call(spot, PlacementRules.footprint_reach(_placement, kit))):
+		if foundation:   # as the server sets it: snapped onto a neighbour, else at the middle of its ground plus the lift
+			var lift: int = clampi(int(piece.get("lift", 0)) + (lift_steps if i == 0 else 0), 0, PlacementRules.LIFT_MAX_STEPS)
+			var grid: Array = PlacementRules.snap(_placement, kit, spot, yaw, rows, clampi(lift, 0, 1), false)
+			shown = grid[0]
+			yaw = int(grid[1])
+			base = shown
+			on_ground = grid.size() <= 3
+
+			if not bool(grid[2]):
+				var probe: Callable = func(x: float, z: float) -> float: return _terrain_y(x, z, spot.y + 5.0, 19.0)
+				var level: float = PlacementRules.foundation_ground_y(_placement, kit, shown, deg_to_rad(float(yaw)), probe)
+
+				if not is_nan(level):
+					base.y = level
+					shown.y = level + float(lift) * PlacementRules.LIFT_STEP_M
+
+			rows.append({"pos": shown, "state": int(def.get("state", 1)), "yaw": float(yaw)})
+
+			if is_nan(rise):
+				rise = shown.y - spot.y
+
+		if trunks_round.is_valid() and PlacementRules.over_trunk(_placement, kit, shown, deg_to_rad(float(yaw)), trunks_round.call(shown, PlacementRules.footprint_reach(_placement, kit))):
 			why = "tree"
-		elif bool(PlacementRules.structure_of_kit(_placement, kit).get("foundation", false)):
+
+		if why == "" and not piece.has("yaw_f"):   # a pipe run goes its own way on the server
+			why = _blocked_why(kit, base, float(yaw), on_ground, things, beds)
+
+		if why == "" and foundation:
 			var terrain: float = _terrain_y(spot.x, spot.z, spot.y, 14.0)
 
 			if not is_nan(terrain):
@@ -2671,8 +2781,56 @@ func _plan_blocked() -> Array:
 			count += 1
 			first = why if first == "" else first
 
-	_plan_look = [count, first]
+		if foundation or i == 0 or why != "":
+			marks.append([int(def.get("state", 1)), shown, yaw, why != ""])
+
+	_plan_look = [count, first, marks]
 	return _plan_look
+
+
+# Draws a saved plan's marks, each green or red (the anchor red too when the spot is refused). The nodes are kept while their piece is the same.
+func _show_plan_marks(marks: Array, anchor_refused: bool) -> void:
+	if _plan_marks == null:
+		_plan_marks = Node3D.new()
+		_root.add_child(_plan_marks)
+
+		for colour in [Color(0.3, 0.9, 0.3, 0.5), Color(0.9, 0.2, 0.2, 0.5)]:
+			var material: StandardMaterial3D = _ghost_material.duplicate()
+			material.albedo_color = colour
+			_plan_mark_materials.append(material)
+
+	_plan_marks.visible = true
+
+	for n in marks.size():
+		var mark: Array = marks[n]
+		var red: bool = bool(mark[3]) or (n == 0 and anchor_refused)
+		var drawn: Vector2i = Vector2i(int(mark[0]), 1 if red else 0)
+		var node: Node3D = _plan_marks.get_child(n) if n < _plan_marks.get_child_count() else null
+
+		if node == null or node.get_meta("drawn") != drawn:
+			var model: Node3D = _inv.ghost_model(drawn.x)
+			_ghost_clean(model, _plan_mark_materials[drawn.y])
+			model.set_meta("drawn", drawn)
+
+			if node != null:
+				_plan_marks.remove_child(node)
+				node.queue_free()
+
+			_plan_marks.add_child(model)
+			_plan_marks.move_child(model, n)
+			node = model
+
+		node.position = mark[1]
+		node.rotation.y = deg_to_rad(float(mark[2]))
+		node.visible = true
+
+	for n in range(marks.size(), _plan_marks.get_child_count()):
+		(_plan_marks.get_child(n) as Node3D).visible = false
+
+
+func _hide_plan_marks() -> void:
+	if _plan_marks != null:
+		_plan_marks.visible = false
 
 
 # The placement ghost for a held campfire: a ring on the ground where it would go, yellow in the open
@@ -2681,7 +2839,7 @@ func _plan_blocked() -> Array:
 func _say_why_not() -> void:
 	var why: String = str({
 		"close": "Something is in the way.",
-		"steep": "The ground is too steep there.",
+		"steep": "The ground is too steep there: dig or fill it level first.",
 		"water": "That cannot stand in water.",
 		"nofire": "Lay a small fire first: the pot hangs over it.",
 		"notable": "Set it on a table.",
@@ -2750,6 +2908,7 @@ func _update_blueprint() -> void:
 		if _blueprint != null:
 			_blueprint.visible = false
 
+		_hide_plan_marks()
 		_blueprint_ok = false
 		_ghost_facing = -1
 		_snap_held = []
@@ -2827,6 +2986,7 @@ func _update_blueprint() -> void:
 
 	_blueprint.visible = not hit.is_empty()
 	_blueprint_ok = not hit.is_empty()
+	_hide_plan_marks()   # shown again below, for a saved plan
 
 	if hit.is_empty():
 		return
@@ -2877,7 +3037,8 @@ func _update_blueprint() -> void:
 	_blueprint.rotation.y = deg_to_rad(float(_blueprint_yaw)) if PlacementRules.structure_of_kit(_placement, kit).get("piece", false) or PlacementRules.structure_of_kit(_placement, kit).get("floor_grid", false) or PlacementRules.in_frame(PlacementRules.structure_of_kit(_placement, kit)) else deg_to_rad(float(facing + build_turn))   # Window shutters (not a piece) take the window's turn too
 	var on_base: bool = bool(on_grid[2])
 	_ghost_on_base = on_base
-	blueprint_state = PlacementRules.blocked(_placement, kit, _blueprint_at, _inv.placement_rows(), float(_blueprint_yaw))   # every fire and structure, at the turn it goes down at, as the server checks them
+	var placed_rows: Array = _inv.placement_rows()
+	blueprint_state = PlacementRules.blocked(_placement, kit, _blueprint_at, placed_rows, float(_blueprint_yaw))   # every fire and structure, at the turn it goes down at, as the server checks them
 	_door_shape = str(PlacementRules.doorway_fit(_placement, PlacementRules.structure_of_kit(_placement, kit), _blueprint_at, _inv.foundation_rows())["opening"]) if attach in [PlacementRules.DOOR_ATTACH, PlacementRules.WINDOW_ATTACH, PlacementRules.SHUTTERS_ATTACH] else ""
 
 	if attach == "table" and not on_base:
@@ -2950,6 +3111,15 @@ func _update_blueprint() -> void:
 	if blueprint_state == "" and _over_tree(kit):
 		blueprint_state = "tree"   # the server refuses it the same way (server_items _place)
 
+	if blueprint_state == "":   # a rock, a stump or a garden bed in the footprint (R-BUILD-BLUEPRINT-BLOCKERS), as the server checks it
+		var def_here: Dictionary = PlacementRules.structure_of_kit(_placement, kit)
+		var base_at: Vector3 = _blueprint.global_position
+
+		if not on_base and bool(def_here.get("foundation", false)):
+			base_at.y -= float(lift_steps) * PlacementRules.LIFT_STEP_M
+
+		blueprint_state = _footprint_why(kit, base_at, _blueprint_yaw, not on_base or (bool(def_here.get("foundation", false)) and on_grid.size() <= 3), placed_rows)
+
 	if blueprint_state == "" and not on_base and not PlacementRules.structure_of_kit(_placement, kit).has("needs_running_water") and water_depth_at.is_valid() and PlacementRules.over_water(_placement, kit, _blueprint_at, deg_to_rad(float(_blueprint_yaw)), water_depth_at):
 		blueprint_state = "water"
 
@@ -2983,13 +3153,15 @@ func _update_blueprint() -> void:
 		blueprint_state = "covered" if covered else "open"
 
 	_plan_blocked_n = 0
+	var plan_marks: Array = []
 
-	if (blueprint_state == "open" or blueprint_state == "covered") and blueprints.plan_picked >= 0:
+	if blueprints.plan_picked >= 0:   # a saved plan shows its whole base before the click (QA #243, coordinator 1 Jan 2027)
 		var plan_check: Array = _plan_blocked()
+		plan_marks = plan_check[2]
+		_plan_blocked_n = int(plan_check[0])
 
-		if int(plan_check[0]) > 0:
-			_plan_blocked_n = int(plan_check[0])
-			blueprint_state = str(plan_check[1])   # the first piece's reason: the server would refuse it and leave the pieces on it unsupported
+		if _plan_blocked_n > 0 and (blueprint_state == "open" or blueprint_state == "covered"):
+			blueprint_state = str(plan_check[1])   # the first blocked piece's reason: the server would refuse it and leave the pieces on it unsupported
 
 	# The server refuses a spot more than PLACE_REACH_M (6 m; a blueprint BLUEPRINT_REACH_M) from the player's feet; the ghost's ray starts at the camera, which in third person
 	# is behind the body, so a green ghost could still be refused with "Too far to place that".
@@ -3000,11 +3172,15 @@ func _update_blueprint() -> void:
 	_blueprint_ok = _blueprint_ok and not blocked   # a piece or a saved plan without the materials is set down as blue blueprint sites (Dave 5 Nov 2026; a plan too, R-BUILD-SAVED-PLANS)
 	_ghost_material.albedo_color = Color(0.9, 0.2, 0.2, 0.5) if blocked else Color(0.3, 0.9, 0.3, 0.5)
 
+	if not plan_marks.is_empty():
+		_show_plan_marks(plan_marks, blocked and _plan_blocked_n == 0)
+		_blueprint.visible = false   # the anchor is the first mark
+
 
 # Where a boat's ghost lies (Dave 15 Dec 2026: "it should be trying to place it on the waters surface"): where the aim meets the water's surface,
-# at most BOAT_AIM_M ahead of the player's feet on the flat; from under the water or looking level, BOAT_AIM_M ahead of the feet. INF when there
-# is no water there.
-const BOAT_AIM_M := 4.5   # inside the ghost's 6 m "far" check from the feet; the server allows PLACE_REACH_M + 3 m on the flat (server_rafts.place)
+# at most BOAT_AIM_M ahead of the player's feet on the flat (a blueprint: BLUEPRINT_REACH_M - 1, also aimed from the shore); from under the water or
+# looking level, BOAT_AIM_M ahead of the feet. INF when there is no water there.
+const BOAT_AIM_M := 4.5   # inside the ghost's 6 m "far" check from the feet; the server allows PLACE_REACH_M + 3 m on the flat, a blueprint BLUEPRINT_REACH_M (server_rafts.place)
 
 
 func _boat_aim(from: Vector3, look: Vector3) -> Vector3:
@@ -3013,9 +3189,16 @@ func _boat_aim(from: Vector3, look: Vector3) -> Vector3:
 	var p: Vector3 = feet + flat * BOAT_AIM_M
 	var here: float = float(water_surface_at.call(from.x, from.z))
 
+	if is_nan(here) and _blueprinting():   # aimed from the shore: the first water ahead, so a raft blueprint reaches past BOAT_AIM_M (R-BUILD-BLUEPRINT-REACH)
+		for ahead in [BOAT_AIM_M, 12.0, 24.0, PlacementRules.BLUEPRINT_REACH_M - 1.0]:
+			here = float(water_surface_at.call(feet.x + flat.x * ahead, feet.z + flat.z * ahead))
+
+			if not is_nan(here):
+				break
+
 	if not is_nan(here) and from.y > here and look.y < -0.01:
 		p = from + look * ((from.y - here) / -look.y)   # where the aim meets the water
-		var off: Vector2 = Vector2(p.x - feet.x, p.z - feet.z).limit_length(BOAT_AIM_M)
+		var off: Vector2 = Vector2(p.x - feet.x, p.z - feet.z).limit_length(PlacementRules.BLUEPRINT_REACH_M - 1.0 if _blueprinting() else BOAT_AIM_M)   # a raft blueprint as far as server_rafts.place allows it (R-BUILD-BLUEPRINT-REACH)
 		p = Vector3(feet.x + off.x, p.y, feet.z + off.y)
 
 	var y: float = float(water_surface_at.call(p.x, p.z))
@@ -3055,7 +3238,7 @@ func _mine_ghost(cfg: Dictionary, aim: Vector3) -> void:
 	_door_shape = ""
 	blueprint_state = "open"
 
-	if _inv._player_position.is_valid() and (_inv._player_position.call() as Vector3).distance_to(_blueprint_at) > PLACE_REACH_M:
+	if _inv._player_position.is_valid() and (_inv._player_position.call() as Vector3).distance_to(_blueprint_at) > PlacementRules.place_reach_of(_blueprinting(), false, PLACE_REACH_M):   # server_mines.place: a blueprint from BLUEPRINT_REACH_M (R-BUILD-BLUEPRINT-REACH)
 		blueprint_state = "far"
 	elif NpcCampRules.within_keep(_blueprint_at) or NpcCampRules.within_keep(MineShaft.middle(cfg, _blueprint_at, float(_blueprint_yaw), float(_mine_code - MINE_PITCH_OFFSET))):
 		blueprint_state = "camp"   # the server refuses the camp keep too (server_mines.place)
@@ -3111,7 +3294,7 @@ func _bridge_ghost(def: Dictionary, aim: Vector3) -> void:
 
 	var far_end: Vector3 = aim + BridgeRules.forward(float(_blueprint_yaw)) * BridgeRules.deck_m(c)
 
-	if blueprint_state == "" and _inv._player_position.is_valid() and (_inv._player_position.call() as Vector3).distance_to(aim) > PLACE_REACH_M:
+	if blueprint_state == "" and _inv._player_position.is_valid() and (_inv._player_position.call() as Vector3).distance_to(aim) > PlacementRules.place_reach_of(_blueprinting(), false, PLACE_REACH_M):   # server_bridges.place: a blueprint from BLUEPRINT_REACH_M
 		blueprint_state = "far"
 	elif blueprint_state == "" and (NpcCampRules.within_keep(aim) or NpcCampRules.within_keep(far_end)):
 		blueprint_state = "camp"
