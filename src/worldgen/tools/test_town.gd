@@ -7414,90 +7414,80 @@ func _test_lot_pad() -> void:
 	check(hc_t["centre"]["hall_site"] == [-20.5, 20.5], "the hall's lot laid out: the site stays")
 	var rs_far: Array = TownScript.TownLots.road_start(town, rs_t, rs_from, 15.0, Vector2(15.0, 0.0), Vector2(900.0, 0.0))
 	check(rs_far == [Vector2(15.0, 0.0)], "a road the other way keeps its start")
+	# L2 (Dave 1 Jan 2027 23:20Z, the one levelling rule, src/shared/level_plan.gd; replaces his 27 Dec 10 m pad): the box level at its mean
+	# height, then a buffer 3 m to 8 m wide by the height step, blended into the land; none on a road, in another lot or at a trunk.
+	var TL = TownScript.TownLots
 	town.ground_height = func(x, _z): return x * 0.1   # a slope along x
 	var rect: Dictionary = {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 6.0, "half_w": 4.0}
-	var t: Dictionary = {"id": "lp", "jobs": []}
-	var made: Array = TownScript.TownLots.level_patches(town, t, "inn", rect)
+	var t: Dictionary = {"id": "lp", "jobs": [], "log": []}
+	var made: Array = TL.level_patches(town, t, "inn", rect)
 	var pts: Array = made[0]
-	var pad: Array = pts.filter(func(p): return p.size() > 2)
-	var flat: Array = pad.filter(func(p): return Vector2(maxf(absf(float(p[0])) - 6.0, 0.0), maxf(absf(float(p[1])) - 4.0, 0.0)).length() <= 10.0)
-	var rim: Array = pad.filter(func(p): return Vector2(maxf(absf(float(p[0])) - 6.0, 0.0), maxf(absf(float(p[1])) - 4.0, 0.0)).length() > 10.0)
-	check(pts.size() - pad.size() == 6 and is_zero_approx(float(made[1])) and pts[0].size() == 2, "the lot box first: 6 patches at its mean height (%d, %.2f)" % [pts.size() - pad.size(), float(made[1])])
-	check(not flat.is_empty() and flat.all(func(p): return is_zero_approx(float(p[2]))) and flat.any(func(p): return float(p[0]) >= 13.9), "a flat pad at the lot's height reaches 10 m past the box (%d patches)" % flat.size())
-	check(not rim.is_empty() and rim.all(func(p): return absf(float(p[2])) <= absf(float(p[0]) * 0.1) + 0.01) and rim.any(func(p): return absf(float(p[2])) < absf(float(p[0]) * 0.1) - 0.1), "past the pad the ring goes back toward the ground (%d patches)" % rim.size())
-	check(TownScript.TownLots.level_patches(town, t, "farm", rect)[0].size() == 6, "the farm's field has no pad")
-	var clear: Dictionary = TownScript.TownLots.clear_rect(town, "inn", rect)
-	check(is_equal_approx(float(clear["half_l"]), 16.0) and is_equal_approx(float(clear["half_w"]), 14.0) and TownScript.TownLots.clear_rect(town, "farm", rect) == rect,
-		"the lot's tree rows cover its flat pad (10 m past the box); the farm's field its box alone (coordinator pick 27 Dec 2026)")
-	var feathers: Array = rim.filter(func(p): return p.size() == 4)
+	var ring: Array = pts.filter(func(p): return p.size() > 2)
+	check(pts.size() - ring.size() == 6 and is_zero_approx(float(made[1])) and pts[0].size() == 2 and bool(made[2]), "the lot box first: 6 patches at its mean height (%d, %.2f)" % [pts.size() - ring.size(), float(made[1])])
+	check(not ring.is_empty() and ring.all(func(p): return p.size() == 4 and int(p[3]) == 2 and is_zero_approx(float(p[2])) and TL.LevelPlan.gap(rect, Vector2(float(p[0]), float(p[1]))) < 8.0 + 2.9),
+		"the buffer's patches: only the 4 m squares that hold a cell to change, none past 8 m (%d)" % ring.size())
+	check(TL.level_patches(town, t, "farm", rect)[0].size() == 6, "the farm's field has no buffer")
+	check(TL.clear_rect(town, "inn", rect) == rect, "the lot's tree rows cover the box alone: the buffer keeps its trees")
 	var treed = TreeItems.new()
 	var was_items = town.items
 	town.items = treed
-	var bare: bool = TownScript.TownLots.under_tree(town, feathers[0]) if not feathers.is_empty() else true
-	treed.trees = [[Vector3(float(feathers[0][0]), 0.0, float(feathers[0][1])), "oak"]] if not feathers.is_empty() else []
-	var treed_on: bool = TownScript.TownLots.under_tree(town, feathers[0]) if not feathers.is_empty() else false
-	check(feathers.size() == rim.size() and not bare and treed_on and not TownScript.TownLots.under_tree(town, flat[0]),
-		"a feather patch with a tree on it is left as it is; a pad patch (its trees cleared) never (%d of %d)" % [feathers.size(), rim.size()])
-	town.items = was_items
-	t["jobs"] = [{"id": "lp_fresh_1", "kind": "road", "a": [-60.0, 12.0], "b": [60.0, 12.0]}, {"id": "lp_warehouse_lot0", "kind": "lot", "rect": {"x": -14.0, "z": 0.0, "dir": 0.0, "half_l": 3.0, "half_w": 3.0}}]
-	var kept: Array = TownScript.TownLots.level_patches(town, t, "inn", rect)[0].filter(func(p): return p.size() > 2)
-	check(kept.size() < pad.size() and kept.all(func(p): return absf(float(p[1]) - 12.0) >= 3.0) and not kept.any(func(p): return absf(float(p[0]) + 14.0) <= 3.0 and absf(float(p[1])) <= 3.0),
-		"no pad patch on the road or in another building's lot (%d of %d)" % [kept.size(), pad.size()])
-	# L1 (Dave 1 Jan 2027, live 16815: lumps on a smooth path, a lot's lump out onto the road): when the crew edits a patch, no spot's sphere
-	# reaches a road surface, and each pad or feather spot has its own smooth height (TownLots.spot_plan, ring_want).
-	var TL = TownScript.TownLots
-	var lot_job: Dictionary = {"id": "lp_inn_lot0", "kind": "lot", "rect": rect, "y": 0.0}
-	t["jobs"] = [{"id": "lp_fresh_1", "kind": "road", "a": [-60.0, 9.0], "b": [60.0, 9.0], "lanes": [-1.5, 1.5]}, lot_job]
-	var ring_all: Array = TL.level_patches(town, t, "inn", rect)[0]
+	treed.trees = [[Vector3(float(ring[0][0]), 0.0, float(ring[0][1])), "oak"]]
+	check(TL.under_tree(town, [float(ring[0][0]), float(ring[0][1]), 0.0, 1]) and not TL.under_tree(town, ring[0]), "an old feather patch (flag 1) with a tree is left; the new buffer keeps trunks cell by cell")
+	var lot_t: Dictionary = {"id": "lp_inn_lot0", "kind": "lot", "rect": rect, "y": 0.0}
+	var tree_at: Vector2 = Vector2(8.0, 0.0)
+	treed.trees = [[Vector3(tree_at.x, 0.0, tree_at.y), "oak"]]
 	var grid_spots: Array = []
 
 	for i in range(-2, 3):
 		for j in range(-2, 3):
 			grid_spots.append(Vector2(float(i), float(j)))
 
+	var near_tree: Array = TL.spot_plan(town, t, lot_t, [8.0, 0.0, 0.0, 2], grid_spots)[0].filter(func(off): return (tree_at - Vector2(8.0, 0.0) - (off as Vector2)).length() < 0.5 + 1.2 + 0.5 - 0.001)
+	check(near_tree.is_empty(), "no buffer sphere reaches a standing trunk (%d)" % near_tree.size())
+	town.items = was_items
+	t["jobs"] = [{"id": "lp_fresh_1", "kind": "road", "a": [-60.0, 12.0], "b": [60.0, 12.0], "lanes": [-1.5, 1.5]}, {"id": "lp_warehouse_lot0", "kind": "lot", "rect": {"x": -17.0, "z": 0.0, "dir": 0.0, "half_l": 3.0, "half_w": 3.0}}, lot_t]
+	var ring_all: Array = TL.level_patches(town, t, "inn", rect)[0]
 	var near_road: int = 0
+	var in_lot: int = 0
 	var old_spots: int = 0
 	var new_spots: int = 0
-	var box_near: int = 0
 
 	for p in ring_all:
-		var per: Array = TL.spot_plan(town, t, lot_job, p, grid_spots)
+		var per: Array = TL.spot_plan(town, t, lot_t, p, grid_spots)
 		old_spots += grid_spots.size()
 		new_spots += (per[0] as Array).size()
-
-		for off in per[0]:
-			var at: Vector2 = Vector2(float(p[0]), float(p[1])) + (off as Vector2)
-
-			if (p as Array).size() > 2 and absf(at.y - 9.0) - 1.5 - 1.9 < 1.2 + 0.5 - 0.001:
-				near_road += 1
-
-			if (p as Array).size() <= 2 and absf(at.y - 9.0) - 1.5 - 1.9 < 1.2 + 0.5 - 0.001:
-				box_near += 1
-
 		check((per[1] as Array).is_empty() or (per[1] as Array).size() == (per[0] as Array).size(), "a patch gives one height a spot, or none")
 
-	check(near_road == 0 and box_near == 0, "L1: no lot spot whose cut or fill sphere reaches the road surface (%d ring, %d box)" % [near_road, box_near])
-	print("L1 lot spots edited on this test lot: %d before (25 a patch), %d now" % [old_spots, new_spots])
-	var worst_step: float = 0.0
+		for n in (per[0] as Array).size():
+			var at: Vector2 = Vector2(float(p[0]), float(p[1])) + (per[0][n] as Vector2)
+			var r_n: float = float(per[2][n]) if not (per[2] as Array).is_empty() else 2.5
 
-	for xi in range(-24, 25):
-		for zi in range(-22, 23):
+			if absf(at.y - 12.0) - 1.5 - 1.9 < r_n + 0.5 - 0.001:
+				near_road += 1
+
+			if TL.LevelPlan.gap(t["jobs"][1]["rect"], at) < 1.2:
+				in_lot += 1
+
+	check(near_road == 0 and in_lot == 0, "no cut or fill sphere reaches the road surface or another lot: they keep their height (%d road, %d lot)" % [near_road, in_lot])
+	print("L2 lot spots edited on this test lot: %d in its patches, %d planned" % [old_spots, new_spots])
+	var worst_step: float = 0.0
+	var keep: Callable = TL.keep_fn(town, t, lot_t, Vector2.ZERO, 40.0)
+
+	for xi in range(-20, 21):
+		for zi in range(-16, 17):
 			var a0: Vector2 = Vector2(float(xi), float(zi))
-			var w0: float = TL.ring_want(town, t, lot_job, a0, a0.x * 0.1)
+			var w0: float = TL.ring_want(town, t, lot_t, a0, a0.x * 0.1, keep)
+			w0 = w0 if not is_nan(w0) else (0.0 if TL.LevelPlan.gap(rect, a0) <= 0.0 else a0.x * 0.1)
 
 			for nb in [Vector2(1, 0), Vector2(0, 1)]:
 				var a1: Vector2 = a0 + nb
-				var w1: float = TL.ring_want(town, t, lot_job, a1, a1.x * 0.1)
+				var w1: float = TL.ring_want(town, t, lot_t, a1, a1.x * 0.1, keep)
+				w1 = w1 if not is_nan(w1) else (0.0 if TL.LevelPlan.gap(rect, a1) <= 0.0 else a1.x * 0.1)
 
-				if not is_nan(w0) and not is_nan(w1):
+				if absf(w1 - w0) > 0.1 + 0.05:   # steeper than the ground's own 0.1
 					worst_step = maxf(worst_step, absf(w1 - w0))
 
-	check(worst_step < 0.5, "L1: the pad and feather change less than 0.5 m between 1 m neighbours (no flat patches with steps; worst %.2f; the pad shape itself changes in L2)" % worst_step)
-	var g_near: float = 18.0 * 0.1
-	var eased: float = TL.ring_want(town, t, lot_job, Vector2(18.0, 1.0), g_near)
-	t["jobs"] = [lot_job]
-	var free: float = TL.ring_want(town, t, lot_job, Vector2(18.0, 1.0), g_near)
-	check(not is_nan(free) and not is_nan(eased) and absf(eased - g_near) < absf(free - g_near) - 0.5, "L1: toward a road the ring eases back to the ground (%.2f there, %.2f with no road, ground %.2f)" % [eased, free, g_near])
+	check(worst_step <= 0.45 + 0.001, "the box and its buffer change no more than an easy walk between 1 m neighbours, roads and lots round them (worst %.2f)" % worst_step)
 	check(TL.spot_plan(town, t, {"id": "lp_yard1", "kind": "yard"}, [0.0, 0.0], grid_spots)[1].is_empty(), "the yard keeps its flat patches")
 	t["jobs"] = [{"id": "lp_fresh_1", "kind": "road", "a": [-60.0, 9.0], "b": [60.0, 9.0], "lanes": [-1.5, 1.5]}]
 	var drop_per: Array = TL.spot_plan(town, t, {"id": "lp_drop", "kind": "drop", "patch_y": 0.3}, [0.0, 4.0], grid_spots)
@@ -7511,6 +7501,30 @@ func _test_lot_pad() -> void:
 			drop_bad += 1
 
 	check(not (drop_per[0] as Array).is_empty() and (drop_per[0] as Array).size() < grid_spots.size() and drop_bad == 0, "L1: the drop-off loop beside its road: no sphere reaches the road, smaller spheres near it (%d of %d spots)" % [(drop_per[0] as Array).size(), grid_spots.size()])
+	# Refused: too steep for an 8 m buffer; Pax tries the next spot (the house lot is free again).
+	town.ground_height = func(x, _z): return x * 0.6
+	var st: Dictionary = {"id": "lp", "jobs": [], "log": [], "inn": {"state": "site", "try": 0}}
+	TL.level_lot(town, st, "inn", 0, rect, "the inn", "first")
+	check(st["jobs"].is_empty() and int(st["inn"]["try"]) == 1 and str(st["log"].back()).contains("too steep"), "a spot too steep to blend in 8 m is refused: no lot order, the next spot (%s)" % str(st["log"]))
+	TL.level_lot(town, st, "inn", 1, rect, "the inn", "round it once it stands")
+	check(st["jobs"].size() == 1, "an early works' pad after its build is never refused (best effort)")
+	# Repair 6: a lot levelled the old way (the flat 10 m pad that ran out to the road) blends into the land again, once.
+	town.ground_height = func(x, _z): return x * 0.1
+	var rp: Dictionary = {"id": "lp", "log": [], "jobs": [{"id": "lp_inn_lot0", "kind": "lot", "rect": rect, "y": 0.0, "state": "done", "prio": 425}, {"id": "lp_farm_lot0", "kind": "lot", "rect": rect.merged({"x": 60.0}, true), "state": "done"}, {"id": "lp_mill_lot0", "kind": "lot", "rect": rect.merged({"x": -60.0}, true)}]}
+	TL.relevel_lots(town, rp)
+	TL.relevel_lots(town, rp)
+	var mends: Array = (rp["jobs"] as Array).filter(func(j): return str(j["id"]).ends_with("_mend"))
+	check(mends.size() == 1 and str(mends[0]["id"]) == "lp_inn_lot0_mend" and int(mends[0]["rows"]) == 0 and (mends[0]["patches"] as Array).all(func(p): return int(p[3]) == 3 and TL.LevelPlan.gap(rect, Vector2(float(p[0]), float(p[1]))) > 0.0),
+		"repair 6: one mend order for the done building lot (not the farm's field, not an open lot), ring patches only, no tree rows, once (%d)" % mends.size())
+	var far_p: Array = [16.0, 0.0, 0.0, 3]
+	var far_per: Array = TL.spot_plan(town, rp, mends[0], far_p, grid_spots) if not mends.is_empty() else [[], [], []]
+	var back: bool = not (far_per[0] as Array).is_empty()
+
+	for n in (far_per[0] as Array).size():
+		var at_f: Vector2 = Vector2(16.0, 0.0) + (far_per[0][n] as Vector2)
+		back = back and is_equal_approx(float(far_per[1][n]), at_f.x * 0.1)
+
+	check(back, "repair 6: past the new buffer the old pad goes back to the generated ground (%d spots)" % (far_per[0] as Array).size())
 
 
 # Live repair 5 (Dave 27 Dec 2026, live 15950: plans laid over the roads; "Really Pax should choose the town hall location").

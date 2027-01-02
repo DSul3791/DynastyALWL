@@ -36091,6 +36091,23 @@ func _level_under_foundation(id: int, def: Dictionary, level_y: float) -> void:
 		_foundation_levels[id] = {"centre": Vector3(pos.x, level_y, pos.z), "spots": spots, "targets": targets, "radii": radii, "edits": edits, "worked": 0, "give_up_ms": 0}
 
 
+# The footprints (_box) of the placed pieces and blueprint sites within r of pos (not ground-following kits or attachments), as
+# _level_under_foundation reads them: what a town lot's buffer keeps (LevelPlan, TownLots.keep_fn; coordinator 1 Jan 2027: other
+# buildings keep their height).
+func crew_piece_boxes(pos: Vector3, r: float) -> Array:
+	var out: Array = []
+
+	for id in _ids_near(pos, r):
+		var it: Dictionary = _items.get(id, {})
+
+		if not it.has("struct") or _follows_ground(str(it["struct"]["kind"])) or _structures.get(str(it["struct"]["kind"]), {}).has("attach_to"):
+			continue
+
+		out.append(PlacementRules._box(_structures.get(str(it["struct"]["kind"]), {}), it["pos"], float(it["struct"].get("yaw", 0.0))))
+
+	return out
+
+
 # Whether `flat` lies within `gap` of any of the boxes (_box) across the ground.
 func _near_footprint(boxes: Array, flat: Vector2, gap: float) -> bool:
 	for box in boxes:

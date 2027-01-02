@@ -14,6 +14,7 @@ static func _repair_live(town, t: Dictionary) -> void:
 	_repair_quarry(town, t)
 	_repair_mountain(town, t)
 	TownLots.repair_road_lots(town, t)   # live repair 5: unbuilt sites over a road, the admin's hall spot (Dave 27 Dec 2026)
+	TownLots.relevel_lots(town, t)   # live repair 6: a lot's old flat pad blends into the land (Dave 1 Jan 2027)
 
 	if t.has("repair_v1"):
 		return   # done
