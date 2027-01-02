@@ -59,8 +59,8 @@ static func _roads_open(town, t: Dictionary) -> bool:
 		return true
 
 	for job in t.get("jobs", []):   # a road piece not done and not held back (worked by others counts: no swap each time one is taken)
-		if duty_of(job) == "road" and str(job.get("state", "")) != "done" and not bool(job.get("rocks_only", false)) and not bool(job.get("parked", false)) and not town._waits_for_roads(t, job):
-			return true
+		if duty_of(job) == "road" and str(job.get("state", "")) != "done" and not bool(job.get("rocks_only", false)) and not bool(job.get("parked", false)) and not bool(job.get("mend", false)) and not town._waits_for_roads(t, job):
+			return true   # a mend order (town_road_mend.gd) does not bring the road titles back
 
 	return false
 
@@ -209,7 +209,7 @@ static func skip(town, t: Dictionary, rec: Dictionary, job: Dictionary) -> bool:
 	if duty == "logger" and str(rec["title"]) == "logger" and str(job.get("kind", "")) == "log":
 		return has_work(town, t, "loose")   # felling waits while felled logs lie loose (Dave 30 Dec 2026; Lane A f203b5eb: felling all day d4-d7, 59 hauls open)
 
-	if duty == "" or duty == str(rec["title"]) or crew_seat(town, rec, job):
+	if duty == "" or duty == str(rec["title"]) or crew_seat(town, rec, job) or (bool(job.get("mend", false)) and not roads_open(town, t)):   # a mend after the roads: any free hand, at its prio
 		return false   # an early works' or building crew's hands come from any title (the day-2 smithy crew of 2; review 29a1e803 #7)
 
 	return has_work(town, t, str(rec["title"]))
@@ -219,6 +219,12 @@ static func skip(town, t: Dictionary, rec: Dictionary, job: Dictionary) -> bool:
 static func loose_job(job: Dictionary) -> bool:
 	var kind: String = str(job.get("kind", ""))
 	return (kind in ["haul", "cart"] and not bool(job.get("stone_haul", false))) or (kind == "build" and LOGGER_WORKS.has(str(job.get("works", ""))))
+
+
+# Felled logs that lie loose: a loose-goods order that is not a vehicle to build. Only these hold the felling (Dave 30 Dec 2026: the felled
+# trees in first). Lane A 28f70c68: the handcart and the 2nd and 3rd log sleighs held it d5-d7, 0 softwood felled in 7 days, the sawyer idle.
+static func loose_logs(job: Dictionary) -> bool:
+	return loose_job(job) and str(job.get("kind", "")) != "build"
 
 
 # The take prio of a loose-goods order with titles on: titles.loose_prio (below the felling's prio); -1 for other orders (BuildOrder.take_prio).
@@ -259,14 +265,14 @@ static func has_work(town, t: Dictionary, title: String) -> bool:
 		for job in t.get("jobs", []):
 			var duty: String = duty_of(job)
 
-			if duty == "" or (work.has(duty) and (work.has("loose") or not loose_job(job))):
+			if duty == "" or (work.has(duty) and (work.has("loose") or not loose_logs(job))):
 				continue
 
 			if town._claimable(t, job) and not town._waits_for_roads(t, job):
 				work[duty] = true
 
-				if loose_job(job):
-					work["loose"] = true
+				if loose_logs(job):
+					work["loose"] = true   # felled logs lie loose (skip: the felling waits)
 
 		memo = {"at": now, "work": work}
 		_work_memo[str(t["id"])] = memo

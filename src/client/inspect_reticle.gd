@@ -10,7 +10,7 @@ const SettingsRead := preload("res://src/client/settings_read.gd")
 # arms 7 px from the middle, 2 px wide, a thin dark edge so it reads on snow.
 #
 # The same + outside inspection mode (tester QA #138; Dave 13 Dec 2026, R-HUD-RETICLE-KEY: "/ for reticle and ? for inspect since a question
-# mark is for question"): the / key turns it on and off. Default off (the HUD is minimalist); the choice is kept in user://input_settings.cfg.
+# mark is for question"): the / key turns it on and off. Default on since 1 Jan 2027 (QA #240/#242); the choice is kept in user://input_settings.cfg.
 
 const SETTINGS_PATH := "user://input_settings.cfg"
 
@@ -32,10 +32,11 @@ static func shown(inspecting: bool, weapon_cross_up: bool, view_in_play: bool) -
 	return inspecting and not weapon_cross_up and view_in_play
 
 
-# The saved / key choice: true when the player turned the + on outside inspection mode. Default false.
+# The saved / key choice: true when the + shows outside inspection mode. Default true for a player with no saved choice (QA #240/#242, 1 Jan 2027:
+# a new player did not know the + exists and could not aim a pick; coordinator pick, R-HUD-RETICLE-KEY). A saved "off" stays off.
 static func saved_on(path: String = SETTINGS_PATH) -> bool:
 	var file: ConfigFile = ConfigFile.new()
-	return file.load(path) == OK and SettingsRead.flag(file, "input", "reticle", false)
+	return file.load(path) != OK or SettingsRead.flag(file, "input", "reticle", true)
 
 
 static func save_on(on: bool, path: String = SETTINGS_PATH) -> void:

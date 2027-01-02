@@ -480,6 +480,27 @@ func _init() -> void:
 	check(e_end.distance_to(goals["east"]) < 0.6 and w_end.distance_to(goals["west"]) < 0.6, "two walkers meeting head on both arrive (%s, %s)" % [str(e_end), str(w_end)])
 	check(closest >= 2.0 * WalkWorld.BODY_M - 0.05, "and never walk into each other (closest %.2f m)" % closest)
 
+	# QA #214 (protocol 209): a sleeper's row says its bed: a bedroll in the open, a real bed, or none (knocked out, lying down at work).
+	var plan_was: Callable = npcs.town_plan
+	var bed_bits: Array = []
+
+	for bed in ["roll", "frame", ""]:
+		npcs.town_plan = func(_n): return {"sleep": true, "bed": bed}
+		npcs.tick(2.0)   # no player near: a far NPC steps every 2 s (hz_far)
+		var st: int = -1
+
+		for row in npcs.rows_near(npcs.npcs["walker"]["pos"]):
+			if str(row[0]) == "walker":
+				st = int(row[3])
+
+		bed_bits.append(st)
+
+	check((bed_bits[0] & NpcsScript.BEDROLL_BIT) != 0 and (bed_bits[1] & NpcsScript.IN_BED_BIT) != 0 and (bed_bits[1] & NpcsScript.BEDROLL_BIT) == 0
+		and bed_bits[2] >= 0 and (bed_bits[2] & (NpcsScript.BEDROLL_BIT | NpcsScript.IN_BED_BIT)) == 0 and (bed_bits[0] & 15) == NpcsScript.SLEEP,
+		"a sleeper's row carries its bed: bedroll, real bed, none (%s)" % str(bed_bits))
+	npcs.town_plan = plan_was
+	check(NpcsScript._bed_bits({"state": NpcsScript.SLEEP, "package": "sleep"}) == NpcsScript.BEDROLL_BIT, "a camp NPC asleep on its sleep marker gets the bedroll (Corwin)")
+
 	# The coarse way round with the walk world on: at most ROUND_CELLS_WALK cells; a far goal gets larger cells (Lane A 33b3f13c: 108 ms frames).
 	var old_blocked: Callable = npcs.blocked
 	npcs.blocked = func(x, z): return x > 310.0 and x < 318.0 and z < 112.0   # a pond tongue between walker and goal
@@ -624,6 +645,34 @@ func _init() -> void:
 		npcs.tick(0.1)
 
 	check(npcs.npcs["east"].has("floor_y"), "with no floor pieces the scripted floor walk stays")
+
+	# A town centre full of fallen logs (R-NPC-TOWN-CENTRE-LOGS; Dave 1 Jan 2027: "the npcs are getting stuck on the logs"): 80 logs of any
+	# girth and heading in a 40 m circle; six walkers cross it by their routes; every one arrives and none walks into a log.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 16460
+	var fallen: Array = []
+	var ends: Array = []
+
+	for i in 6:
+		var a: float = TAU * float(i) / 6.0
+		ends.append([Vector3(cos(a) * 46.0, G, sin(a) * 46.0), Vector3(-cos(a) * 46.0, G, -sin(a) * 46.0)])
+
+	while fallen.size() < 80:
+		var c: Vector2 = Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * 40.0
+		var r_log: float = 0.15 * rng.randf_range(0.6, 2.4)
+		fallen.append(WalkWorld.rect(c.x, c.y, rng.randf() * 360.0, rng.randf_range(1.0, 2.5), r_log, G, G + 2.0 * r_log))
+
+	var tangle = world(fallen)
+	var thick: Array = fallen.filter(func(sh): return float(sh["top"]) - G > WalkWorld.STEP_UP_M)
+	var arrived: int = 0
+	var into: int = 0
+
+	for e in ends:
+		var crossed: Array = walk_route(tangle, e[0], e[1], true, 240.0, 0.1, thick)
+		arrived += 1 if Vector2((crossed[0] as Vector3).x - (e[1] as Vector3).x, (crossed[0] as Vector3).z - (e[1] as Vector3).z).length() <= 0.6 else 0
+		into += int(crossed[1])
+
+	check(arrived == 6 and into == 0, "six walkers cross a centre of 80 fallen logs: %d of 6 arrive, %d steps inside a thick log (%d thick)" % [arrived, into, thick.size()])
 
 	print("npc walk world: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

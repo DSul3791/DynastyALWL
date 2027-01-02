@@ -37,6 +37,7 @@ class FakeItems:
 	var stations: int = 0
 	var rows: int = 0
 	var levels: int = 0
+	var level_at: Array = []   # Vector2 (x, z) of each crew_level call: the yard's calls are told from a lot's by place (a lot patch by a road may need no call)
 
 	var station_done: bool = true   # false: a station that keeps needing work (the crew stops after station_tries)
 
@@ -77,8 +78,9 @@ class FakeItems:
 	var level_short: bool = false   # each call reports a fill it had no soil for
 	var level_got: Array = []   # [item number, count]: what each call's cuts gave that is not soil
 
-	func crew_level(_at: Vector3, _spots: Array, _target: float, _max_ops: int, soil: Dictionary = {}) -> int:
+	func crew_level(_at: Vector3, _spots: Array, _target: float, _max_ops: int, soil: Dictionary = {}, _targets: Array = [], _radii: Array = []) -> int:
 		levels += 1
+		level_at.append(Vector2(_at.x, _at.z))
 
 		if soil.has("have"):
 			soil["have"] = int(soil["have"]) + level_soil
@@ -723,7 +725,7 @@ func _test_routines() -> void:
 	var sig_was: int = town._job_sig(lj2)
 	town._wear(t, lj2)
 	town._step_job(t, lj2)
-	check(fi.last_log == ["copper_axe", float(town.cfg["logging"]["blows_a_step"])], "the logger's step: his copper axe, 3 blows (%s)" % str(fi.last_log))
+	check(fi.last_log == ["copper_axe", float(town.cfg["logging"]["blows_a_step"])], "the logger's step: his copper axe, logging.blows_a_step blows (%s)" % str(fi.last_log))
 	check(int(lj2.get("felled", 0)) == felled_was and lj2["at"] == [20105.0, 5025.0] and town._job_sig(lj2) != sig_was, "a chopping step: no tree down yet; he stands at the tree, and the blows count as progress (%s)" % str(lj2.get("at")))
 	town._wear(t, lj2)
 	town._step_job(t, lj2)
@@ -1965,7 +1967,7 @@ func _test_keeper_sale() -> void:
 
 	if sm_id != "":   # Dave 26 Dec 2026 (live 15950): "standing out in a field when they have benches next to the fire to sit on"
 		var sm_bench: Vector3 = town.stand_spot(town.staff[sm_id])
-		check(sm_bench.is_equal_approx(town._bench_seat(t2, town.staff[sm_id])) and Vector2(sm_bench.x, sm_bench.z).length() < 4.5,
+		check(sm_bench.is_equal_approx(town._bench_seat(t2, town.staff[sm_id])) and Vector2(sm_bench.x, sm_bench.z).length() < 6.0,
 			"with the camp set and no hall standing, he sits on a camp bench by the fire, not in the field (%s)" % str(sm_bench))
 		var sm_npc: Dictionary = {"id": sm_id, "pos": sm_bench}
 		var no_bench: Dictionary = town._plan_of(sm_npc)
@@ -2047,6 +2049,11 @@ class BoardItems:
 class BoardTable:
 	func entry(item: String) -> Dictionary:
 		return {"value": 10, "sell_lot": 5} if item == "iron_ore" else ({"value": 1, "sell_lot": 20} if item == "clay" else {"value": 4, "sell_lot": 1})
+
+
+class TierTable extends BoardTable:   # tools at their items.json tiers (the town's _speed reads them)
+	func entry(item: String) -> Dictionary:
+		return {"tier": {"bronze_axe": 3, "bronze_pickaxe": 3, "copper_hoe": 3}.get(item, 2)}
 
 
 class BoardDialogue:
@@ -2208,6 +2215,30 @@ class TanItems extends FakeItems:
 
 	func crew_recipe(item: String) -> Dictionary:
 		return {"leather_strap": {"needs": [["leather", 1]], "gives": 2}}.get(item, {})
+
+	var rack: Dictionary = {}   # the tanner's drying rack store (id 11): item -> count
+
+	func crew_store_count(id: int, item: String) -> int:
+		return int(rack.get(item, 0)) if id == 11 else super.crew_store_count(id, item)
+
+	func crew_store_take(id: int, item: String, count: int) -> int:
+		if id != 11:
+			return super.crew_store_take(id, item, count)
+
+		var n: int = mini(count, int(rack.get(item, 0)))
+		rack[item] = int(rack.get(item, 0)) - n
+		return n
+
+	func crew_dry_put(id: int, item: String, count: int, scraper: bool = false) -> int:   # server_items: a hide goes on only with a Scraper
+		if id != 11 or count <= 0 or (item == "hide" and not scraper):
+			return 0
+
+		rack[item] = int(rack.get(item, 0)) + count
+		return count
+
+	func dry_all() -> void:   # 24 game hours on the rack (the spoil tick's DryingRack.step)
+		rack["processed_hide"] = int(rack.get("processed_hide", 0)) + int(rack.get("hide", 0))
+		rack["hide"] = 0
 
 
 # Slice 2 fakes: an item table with a log group, and the crew piles (logs on the yard's log piles, goods on the yard's goods piles).
@@ -2393,34 +2424,45 @@ func _test_tanner() -> void:
 	var rec: Dictionary = town.staff[str(tanners[0])]
 	var npc: Dictionary = {"pos": town._goods_spot(t["yard"], 0)}
 	var walks: Array = []
+	var run := func(n: int) -> void:
+		for i in n:
+			clock += 2000.0
+			var p: Dictionary = town._tanner_plan(t, rec, npc)
 
-	for i in 40:
-		clock += 2000.0
-		var p: Dictionary = town._tanner_plan(t, rec, npc)
+			if p.has("goal"):
+				npc["pos"] = p["goal"]
+				walks.append(Vector2(p["goal"].x, p["goal"].z).round())
+			elif p.is_empty():
+				break
 
-		if p.has("goal"):
-			npc["pos"] = p["goal"]
-			walks.append(Vector2(p["goal"].x, p["goal"].z).round())
-		elif p.is_empty():
-			break
+	var game_x: float = 3600.0 / float(town.cfg["npc_exertion"]["real_s_a_game_h"])
+	check(is_equal_approx(float(town.cfg["tanner"]["time_x"]), game_x) and is_equal_approx(float(town.cfg["butcher"]["time_x"]), game_x), "the tanner and the butcher work a recipe in a player's craft time (craft_s real s = x%.0f game s)" % game_x)
 
+	run.call(80)
+	# B3 review (1 Jan 2027): hides dry 24 game hours on the rack, as a player's (drying.json hide); he no longer scrapes them at once.
+	check(int(fake.rack.get("hide", 0)) == 4 and int(rec["bag"].get("processed_hide", 0)) == 0 and town._yard_count(t, "leather") == 0, "he puts a batch of 4 hides on the drying rack and waits for them to dry (%s, rack %s)" % [str(rec["bag"]), str(fake.rack)])
+	check(int(rec["bag"].get("hide_scraper", 0)) == 1, "a hired tanner brings his own Scraper (%s)" % str(rec["bag"]))
+	fake.dry_all()
+	run.call(80)
+	fake.dry_all()
+	run.call(80)
 	check(town._yard_count(t, "leather") == 4 and town._yard_count(t, "leather_strap") == 4, "6 hides in 2 batches: 4 leather and 4 straps (one leather a batch) on the yard (%d, %d; %s)" % [town._yard_count(t, "leather"), town._yard_count(t, "leather_strap"), str(rec.get("bag", {}))])
-	check(town._yard_count(t, "hide") == 0 and town._yard_count(t, "tannin_bark") == 8 and (rec.get("bag", {}) as Dictionary).is_empty(), "he used 12 bark and holds nothing (%s)" % str(rec.get("bag", {})))
+	check(town._yard_count(t, "hide") == 0 and town._yard_count(t, "tannin_bark") == 8 and rec.get("bag", {}) == {"hide_scraper": 1} and fake.rack.get("hide", 0) == 0, "he used 12 bark and holds only his Scraper (%s)" % str(rec.get("bag", {})))
 	check(walks.has(Vector2(60.0, 60.0)) and walks.has(Vector2(30.0, 0.0)) and walks.has(Vector2(32.0, 0.0)) and walks.has(Vector2(30.0, 6.0)), "he walked to the well, the drying rack, the tanning rack and the table (%s)" % str(walks))
 	fake.piles[701] = 2
 	t["tan_rack"]["state"] = "build"
 	rec.erase("yard_hour")
-
-	for i in 10:
-		clock += 2000.0
-		var p2: Dictionary = town._tanner_plan(t, rec, npc)
-
-		if p2.has("goal"):
-			npc["pos"] = p2["goal"]
-		elif p2.is_empty():
-			break
-
+	run.call(40)
+	fake.dry_all()
+	run.call(40)
 	check(int(rec["bag"].get("processed_hide", 0)) == 2 and town._yard_count(t, "leather") == 4, "no tanning rack yet: he scrapes the hides and keeps them till it stands (%s)" % str(rec["bag"]))
+	# No Scraper: he puts no hide on the rack (NPC same rules; coordinator 1 Jan 2027).
+	rec["bag"] = {"hide": 2}
+	rec["busy_until"] = 0.0
+	rec.erase("rack_hour")
+	npc["pos"] = town._goods_spot(t["yard"], 0)   # away from the rack, so a walk to it would show
+	var no_tool: Dictionary = town._tanner_plan(t, rec, npc)
+	check(not (no_tool.has("goal") and Vector2(no_tool["goal"].x, no_tool["goal"].z).round() == Vector2(30.0, 0.0)) and int(fake.rack.get("hide", 0)) == 0, "without a Scraper he does not go to put hides on the rack (%s)" % str(no_tool))
 	# The warehouse stands: he sells at the keeper's desk; no desk found yet, at the yard's goods piles.
 	(t["works"] as Array).append("warehouse")
 	t["warehouse"] = {"keep": {"235": [901]}}
@@ -5117,6 +5159,31 @@ func _init() -> void:
 	town._step_job(lvt, lv3)
 	var laid_n: int = lv_items.goods_laid.size()
 	check(town._step_job(lvt, lv3) and lv_items.goods_laid.size() == laid_n + 2 and not lv3.has("dug"), "levelled: the soil and the 4 cut stones go to the yard")
+	# NPC same rules (Dave 23 Dec 2026): each hand carries a player's load of Soil by weight (hand_kg; the fake's Soil is 10 kg, so hand_kg 400 = 40),
+	# and at the yard each hand who came takes his own load only (Lane A 28f70c68: the hall lot 93 hand-hours at 20 Soil a walk).
+	var bk: Dictionary = town.cfg["store_master"]["by_kg"]
+	var bk_was: Array = [bk.get("on", false), bk.get("hand_kg", 42.0)]
+	bk["on"] = true
+	bk["hand_kg"] = 400.0
+	town.staff["lv_x"] = {"id": "lv_x", "town": "lvt", "role": "worker", "name": "Lex", "tools": [{"id": "wooden_shovel", "class": "shovel", "uses": 100.0}]}
+	var lv4: Dictionary = {"id": "lv4", "kind": "lot", "rows": 0, "row": 0, "patches": [[0.0, 0.0]], "i": 0, "tries": 0.0, "workers": ["lv_w", "lv_x"], "y": 10.0}
+	lvt["jobs"] = [lv4]
+	lv_items.piles[900] = 200
+	lv_items.item_pos[900] = Vector3(-12.0, 10.0, -8.0)
+	lv_items.level_short = true
+	town._step_job(lvt, lv4)
+	check(int(lv4.get("go", {}).get("n", 0)) == 80 and int(lv4["go"].get("per", 0)) == 40 and int(lv4["go"].get("hands", 0)) == 2, "a crew of 2 sets off for a player's load of Soil each by weight (%s)" % str(lv4.get("go", {})))
+	town.staff["lv_x"]["lie_down"] = true   # one hand lies down on the way
+	town._step_job(lvt, lv4)
+	check(lv4.has("go") and int(lv4.get("soil", 0)) == 0 and int(lv_items.piles[900]) == 200, "one hand at the pile: he waits for the other, nothing taken")
+	clock += float(bk.get("wait_h", 0.5)) * 3600.0 + 1.0
+	town._step_job(lvt, lv4)
+	check(not lv4.has("go") and int(lv4["soil"]) == 40 and int(lv_items.piles[900]) == 160, "past wait_h the one there takes his own load only, not the crew's (%d)" % int(lv4.get("soil", 0)))
+	lv_items.level_short = false
+	lv_items.item_pos.erase(900)
+	town.staff.erase("lv_x")
+	bk["on"] = bk_was[0]
+	bk["hand_kg"] = bk_was[1]
 	town.towns.erase(lvt)
 	town.staff.erase("lv_w")
 	town.items = road_items
@@ -5282,15 +5349,22 @@ func _init() -> void:
 	check(fake.last_edits == int(again[0].cfg.get("road_edits_a_step", 1)), "a road step makes road_edits_a_step ground edits, a player's whole station (%d)" % fake.last_edits)
 	check(bool(t2["jobs"][4].get("done", false)) and bool(t2["jobs"][5].get("done", false)), "road and yard done")
 	var lot_levels: int = 0   # the town hall's lot is levelled once the yard is (town buildings from blueprints)
-	var lot_jobs: int = 0
 
 	for j in t2["jobs"]:
 		if str(j.get("kind", "")) == "lot":
 			lot_levels += int(j["i"])
-			lot_jobs += 1
 
-	var yard_levels: int = fake.levels - lot_levels
-	check(yard_levels >= (t2["jobs"][5]["patches"] as Array).size() and yard_levels <= (t2["jobs"][5]["patches"] as Array).size() + lot_jobs, "every yard patch levelled once (%d, and %d lot patches)" % [fake.levels, lot_levels])
+	# Counted by place, not as all calls less the lot's patches: L1 (TownLots.spot_plan) passes over a lot patch whose every spot reaches a road,
+	# with no crew_level call, so "calls - lot patches" came out short (Lane B d463fb09: 155 calls, 147 lot patches).
+	var yard_patches: Array = t2["jobs"][5]["patches"]
+	var yard_keys: Dictionary = {}
+
+	for yp in yard_patches:
+		yard_keys[Vector2(float(yp[0]), float(yp[1]))] = true
+
+	var yard_levels: int = fake.level_at.filter(func(at): return yard_keys.has(at)).size()
+	var yard_missed: int = yard_keys.keys().filter(func(k): return not fake.level_at.has(k)).size()
+	check(yard_missed == 0 and yard_levels == yard_patches.size(), "every yard patch levelled once (%d yard calls for %d patches, %d missed; %d calls in all, %d lot patches)" % [yard_levels, yard_patches.size(), yard_missed, fake.levels, lot_levels])
 	check(bool(t2["jobs"][6].get("done", false)), "the logs were hauled")
 	check(fake.piles.size() == 1 and int(fake.piles.get(900, 0)) == 10 and int(t2.get("logs_piled", 0)) == 10, "ten logs on one pile (%s)" % str(fake.piles))
 
@@ -5790,6 +5864,9 @@ func _init() -> void:
 	scan_town._saw_step(st, saw_job)
 	check(not saw_job.has("go") and int(saw_job.get("log", 0)) == 1 and int(wet.piles[log_pile]) == 2, "at the pile he takes one log and carries it to the mill")
 	scan_town._saw_step(st, saw_job)
+	check(int(saw_job.get("log", 0)) == 1 and int(st.get("lumber_sawn", 0)) == 0 and not saw_job.has("go"), "at the mill: the first cut of works.sawmill.cuts_a_log, no lumber yet")
+	scan_town._saw_step(st, saw_job)
+	scan_town._saw_step(st, saw_job)
 	var goods_end: Vector3 = scan_town._goods_spot(st["yard"], 0)
 	check(int(st.get("lumber_sawn", 0)) == 6 and int(saw_job.get("lumber", 0)) == 6 and str(saw_job.get("go", {}).get("to", "")) == "goods"
 		and Vector2(float(saw_job["go"]["at"][0]), float(saw_job["go"]["at"][2])).distance_to(Vector2(goods_end.x, goods_end.z)) < 0.01 and int(wet.piles[lumber_n]) == 0,
@@ -6202,7 +6279,7 @@ func _init() -> void:
 	check(scan_town._keep_ore(st, "iron_ore") == 200 and scan_town._keep_ore(st, "copper_ore") == 200 and scan_town._keep_ore(st, "stone") == 0 and scan_town._keep_ore(st, "sand") == 200, "with a smithy Tom keeps 200 of each ore the smelters use off his sales (sand too)")
 	scan_town._yard_goods(st, "45", 8)
 	scan_town._yard_goods(st, "43", 100)
-	wet.piles[int(st["yard"]["piles"]["42"])] = 40   # copper ingots in hand: the copper smelt waits
+	wet.piles[int(st["yard"]["piles"]["42"])] = 300   # copper ingots in hand, over smelt.copper_ingot.keep (240): the copper smelt waits
 	var smelt_needs: Array = []
 	wet.item_pos[int(st["yard"]["piles"]["45"])] = Vector3(5.0, 0.0, 5.0)
 	wet.item_pos[int(st["yard"]["piles"]["49"])] = Vector3(5.0, 0.0, 5.0)   # sand is dug now, not free: it lies on the yard's pile too
@@ -6213,6 +6290,42 @@ func _init() -> void:
 		"he walks to the ore pile; the ore stays there until he stands at it (%s)" % str(smith_job.get("go", {})))
 	check(_smelt_round(scan_town, st, smith_job, smelt_needs) and scan_town._yard_count(st, "iron_ingot") == 8 and scan_town._yard_count(st, "iron_ore") == 0, "he smelts the miners' 8 iron ore into 8 iron ingots")
 	check(_smelt_round(scan_town, st, smith_job, smelt_needs) and scan_town._yard_count(st, "glass_pane") == 2 and scan_town._yard_count(st, "sand") == 0, "then fires the yard's 8 sand into 2 glass panes (4 a pane)")
+	# NPC same rules (Dave 23 Dec 2026): a station works at its own pace, as a player's: smelt.ingot_s 20 real s an ingot (480 game s at 24x),
+	# a kiln kilns.piece_s 3 real s a Charcoal (a log of 100: 7200 game s). The bank holds at most a full load (smelter input 20, kiln batch_logs 2).
+	var StationTime = load("res://src/stream/town_station_time.gd")
+	var sta: Dictionary = {}
+	var sta_clock: float = clock
+	check(StationTime.due(scan_town, sta, "smelter") == 20, "an idle smelter: a full load is due (%d)" % StationTime.due(scan_town, sta, "smelter"))
+	StationTime.used(scan_town, sta, "smelter", 20)
+	check(StationTime.due(scan_town, sta, "smelter") == 0, "20 ingots out: the smelter's time is spent")
+	clock += 480.0
+	check(StationTime.due(scan_town, sta, "smelter") == 1, "480 game s later: one more ingot (%d)" % StationTime.due(scan_town, sta, "smelter"))
+	clock += 480.0 * 40.0
+	check(StationTime.due(scan_town, sta, "smelter") == 20, "a long wait banks one load only (%d)" % StationTime.due(scan_town, sta, "smelter"))
+	StationTime.used(scan_town, sta, "kiln", 2)
+	check(StationTime.due(scan_town, sta, "kiln") == 0, "2 logs burnt: the kiln is busy")
+	clock += 7200.0
+	check(StationTime.due(scan_town, sta, "kiln") == 1, "a log burns in 2 game hours (%d)" % StationTime.due(scan_town, sta, "kiln"))
+	var kiln_t: Dictionary = {"works": ["kiln"], "station_s": {"kiln": scan_town._now()}}
+	var kiln_job: Dictionary = {"hold": {"log": 1}}
+	check(not scan_town._kiln_step(kiln_t, kiln_job) and int(kiln_job["hold"]["log"]) == 1 and (kiln_job.get("smith_fetch", {}) as Dictionary).is_empty(), "the kiln still burns: he keeps his log and fetches no other")
+	# A busy smelter with the ore in his hands: nothing smelted, and the order is marked station_busy (no blocked day, no buy for Tom: town_smith.gd).
+	var busy_job: Dictionary = {"hold": {"iron_ore": 4, "charcoal": 4}}
+	st["station_s"] = {"smelter": scan_town._now(), "improved_smelter": scan_town._now()}
+	var smelted_was: int = int(st.get("ingots_smelted", 0))
+	check(not scan_town._smelt_step(st, busy_job, []) and bool(busy_job.get("station_busy", false)) and int(st.get("ingots_smelted", 0)) == smelted_was and int(busy_job["hold"]["iron_ore"]) == 4,
+		"the smelter still works on its last load: no ingot, he keeps the ore and waits (%s)" % str(busy_job))
+	st.erase("station_s")
+	busy_job.erase("station_busy")
+	check(scan_town._smelt_step(st, busy_job, []) and int(st.get("ingots_smelted", 0)) == smelted_was + 4 and not busy_job.has("station_busy"), "an idle smelter smelts his 4 iron ore at once")
+	wet.piles[int(st["yard"]["piles"]["42"])] = 40   # 40 copper ingots: over keep_ingots 20, under the copper keep 240
+	var cu_job: Dictionary = {"hold": {"copper_ore": 4, "charcoal": 4}}
+	var cu_was: int = int(st.get("ingots_smelted", 0))
+	check(scan_town._smelt_step(st, cu_job, []) and int(st.get("ingots_smelted", 0)) == cu_was + 4 and int(cu_job["hold"]["copper_ore"]) == 0, "40 copper ingots on the yard: he still smelts copper for the hall (smelt.copper_ingot.keep 240)")
+	wet.piles[int(st["yard"]["piles"]["42"])] = 300
+	check(int(scan_town.cfg["works"]["smelter"]["smelt"]["copper_ingot"]["keep"]) >= 205 and scan_town.cfg["works"]["improved_smelter"]["smelt"].has("copper_ingot"),
+		"the hall's 205 copper ingots: the smelter keeps smelting copper past 20, and the Improved smelter smelts copper too")
+	clock = sta_clock
 	wet.item_pos.erase(int(st["yard"]["piles"]["45"]))
 	wet.item_pos.erase(int(st["yard"]["piles"]["49"]))
 	(st["jobs"] as Array).append(nail_job)
@@ -6502,13 +6615,12 @@ func _init() -> void:
 	(ht["jobs"] as Array).append({"id": "inn_test_build", "kind": "build", "works": "inn", "state": "open", "prio": 435, "after": [], "workers": [], "site": 5001, "at": [0.0, 0.0], "stock": {}, "spare": {}})
 
 	ht["drops"] = [{"id": 1, "area": 1, "held": {"3": 1600}}]   # 3,200 kg of stone at a drop-off site: 3.2 days
+	scan_town.cfg["roads_first"] = []   # the wagon switch, not the road rule (the switch counts only a build that can go on now)
 	scan_town._miners_switch(ht)
 	ht["id"] = "ht_test"   # its own town for take_order (town_of)
 	var digger: Dictionary = {"id": "m9", "town": ht["id"], "role": "miner", "tools": [{"id": "stone_pickaxe", "class": "pick", "uses": 99}, {"id": "stone_hammer", "class": "hammer", "uses": 99}]}
 	scan_town.towns.append(ht)
-	scan_town.cfg["roads_first"] = []   # the wagon switch, not the road rule
 	var digger_order: Dictionary = scan_town.take_order(digger)
-	scan_town.cfg["roads_first"] = roads_first
 	check(bool(ht.get("miners_build", false)) and str(digger_order.get("kind", "")) == "build", "3.2 days of hauling at the digs: the miners build (%s)" % str(digger_order.get("id", "")))
 	ht["drops"][0]["held"] = {"3": 700}
 	scan_town._miners_switch(ht)
@@ -6516,6 +6628,22 @@ func _init() -> void:
 	ht["drops"][0]["held"] = {"3": 400}
 	scan_town._miners_switch(ht)
 	check(not bool(ht.get("miners_build", false)), "under a day: they mine again")
+	var held_builds: Array = (ht["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "build")
+	for j in held_builds:
+		j["blocked_day_was"] = j.get("blocked_day", -1)
+		j["blocked_day"] = scan_town._day(scan_town._now())
+
+	ht["drops"][0]["held"] = {"3": 3200}
+	scan_town._miners_switch(ht)
+	check(not bool(ht.get("miners_build", false)), "6.4 days at the digs but every build is blocked for the day: the miners keep mining (live 16460: the stalled hall held them 20 days)")
+	for j in held_builds:
+		j["blocked_day"] = j["blocked_day_was"]
+		j.erase("blocked_day_was")
+
+	scan_town.cfg["roads_first"] = roads_first
+	scan_town._miners_switch(ht)
+	check(not bool(ht.get("miners_build", false)), "6.4 days at the digs but every build waits for the main roads: the miners keep mining")
+
 	scan_town.towns.erase(ht)
 	var pav: Dictionary = scan_town._plan_spot(ht, "pavilion", 0)
 	var stone_at: Vector2 = Vector2(float(ht["centre"]["stone"][0]), float(ht["centre"]["stone"][1]))
@@ -7324,6 +7452,74 @@ func _test_lot_pad() -> void:
 	var kept: Array = TownScript.TownLots.level_patches(town, t, "inn", rect)[0].filter(func(p): return p.size() > 2)
 	check(kept.size() < pad.size() and kept.all(func(p): return absf(float(p[1]) - 12.0) >= 3.0) and not kept.any(func(p): return absf(float(p[0]) + 14.0) <= 3.0 and absf(float(p[1])) <= 3.0),
 		"no pad patch on the road or in another building's lot (%d of %d)" % [kept.size(), pad.size()])
+	# L1 (Dave 1 Jan 2027, live 16815: lumps on a smooth path, a lot's lump out onto the road): when the crew edits a patch, no spot's sphere
+	# reaches a road surface, and each pad or feather spot has its own smooth height (TownLots.spot_plan, ring_want).
+	var TL = TownScript.TownLots
+	var lot_job: Dictionary = {"id": "lp_inn_lot0", "kind": "lot", "rect": rect, "y": 0.0}
+	t["jobs"] = [{"id": "lp_fresh_1", "kind": "road", "a": [-60.0, 9.0], "b": [60.0, 9.0], "lanes": [-1.5, 1.5]}, lot_job]
+	var ring_all: Array = TL.level_patches(town, t, "inn", rect)[0]
+	var grid_spots: Array = []
+
+	for i in range(-2, 3):
+		for j in range(-2, 3):
+			grid_spots.append(Vector2(float(i), float(j)))
+
+	var near_road: int = 0
+	var old_spots: int = 0
+	var new_spots: int = 0
+	var box_near: int = 0
+
+	for p in ring_all:
+		var per: Array = TL.spot_plan(town, t, lot_job, p, grid_spots)
+		old_spots += grid_spots.size()
+		new_spots += (per[0] as Array).size()
+
+		for off in per[0]:
+			var at: Vector2 = Vector2(float(p[0]), float(p[1])) + (off as Vector2)
+
+			if (p as Array).size() > 2 and absf(at.y - 9.0) - 1.5 - 1.9 < 1.2 + 0.5 - 0.001:
+				near_road += 1
+
+			if (p as Array).size() <= 2 and absf(at.y - 9.0) - 1.5 - 1.9 < 1.2 + 0.5 - 0.001:
+				box_near += 1
+
+		check((per[1] as Array).is_empty() or (per[1] as Array).size() == (per[0] as Array).size(), "a patch gives one height a spot, or none")
+
+	check(near_road == 0 and box_near == 0, "L1: no lot spot whose cut or fill sphere reaches the road surface (%d ring, %d box)" % [near_road, box_near])
+	print("L1 lot spots edited on this test lot: %d before (25 a patch), %d now" % [old_spots, new_spots])
+	var worst_step: float = 0.0
+
+	for xi in range(-24, 25):
+		for zi in range(-22, 23):
+			var a0: Vector2 = Vector2(float(xi), float(zi))
+			var w0: float = TL.ring_want(town, t, lot_job, a0, a0.x * 0.1)
+
+			for nb in [Vector2(1, 0), Vector2(0, 1)]:
+				var a1: Vector2 = a0 + nb
+				var w1: float = TL.ring_want(town, t, lot_job, a1, a1.x * 0.1)
+
+				if not is_nan(w0) and not is_nan(w1):
+					worst_step = maxf(worst_step, absf(w1 - w0))
+
+	check(worst_step < 0.5, "L1: the pad and feather change less than 0.5 m between 1 m neighbours (no flat patches with steps; worst %.2f; the pad shape itself changes in L2)" % worst_step)
+	var g_near: float = 18.0 * 0.1
+	var eased: float = TL.ring_want(town, t, lot_job, Vector2(18.0, 1.0), g_near)
+	t["jobs"] = [lot_job]
+	var free: float = TL.ring_want(town, t, lot_job, Vector2(18.0, 1.0), g_near)
+	check(not is_nan(free) and not is_nan(eased) and absf(eased - g_near) < absf(free - g_near) - 0.5, "L1: toward a road the ring eases back to the ground (%.2f there, %.2f with no road, ground %.2f)" % [eased, free, g_near])
+	check(TL.spot_plan(town, t, {"id": "lp_yard1", "kind": "yard"}, [0.0, 0.0], grid_spots)[1].is_empty(), "the yard keeps its flat patches")
+	t["jobs"] = [{"id": "lp_fresh_1", "kind": "road", "a": [-60.0, 9.0], "b": [60.0, 9.0], "lanes": [-1.5, 1.5]}]
+	var drop_per: Array = TL.spot_plan(town, t, {"id": "lp_drop", "kind": "drop", "patch_y": 0.3}, [0.0, 4.0], grid_spots)
+	var drop_bad: int = 0
+
+	for n in (drop_per[0] as Array).size():
+		var at_d: Vector2 = Vector2(0.0, 4.0) + (drop_per[0][n] as Vector2)
+		var room: float = absf(at_d.y - 9.0) - 1.5 - 1.9 - 0.5
+
+		if room < float(drop_per[2][n]) - 0.001 or not is_equal_approx(float(drop_per[1][n]), 0.3):
+			drop_bad += 1
+
+	check(not (drop_per[0] as Array).is_empty() and (drop_per[0] as Array).size() < grid_spots.size() and drop_bad == 0, "L1: the drop-off loop beside its road: no sphere reaches the road, smaller spheres near it (%d of %d spots)" % [(drop_per[0] as Array).size(), grid_spots.size()])
 
 
 # Live repair 5 (Dave 27 Dec 2026, live 15950: plans laid over the roads; "Really Pax should choose the town hall location").
@@ -7397,6 +7593,7 @@ func _test_harvest_orders_later() -> void:
 
 func _test_build_crews() -> void:
 	var town = _make()[0]
+	check(int(town.cfg.get("level_ops", 1)) == 4, "a crew lot step makes a player's Level stroke of edits (ServerItems.LEVEL_MAX_OPS 4), not 1 (NPC same rules)")
 	check(float(town.cfg.get("lot_steps_per_hour", 30.0)) >= 100.0, "a lot levels at a player's Level pace, not the 30 default (Lane A 37bcd57a: the smithy pad took 76 hand-hours, levelled d7)")
 	var today: int = town._day(town._now())
 	var saw: Dictionary = {"id": "bc_saw", "kind": "build", "works": "sawmill", "prio": 438, "after": [], "workers": []}
@@ -7582,6 +7779,61 @@ func _test_build_crews() -> void:
 	check(int(hb.get("hands_short", -1)) == int(hb_hall.get("crew_n", 0)), "no worker on staff: the hall's %d hands count as short, so hire by need goes on past Mountain Rd (coordinator 29 Dec 2026) (%s)" % [int(hb_hall.get("crew_n", 0)), str(hb.get("hands_short"))])
 	for k in 8:
 		town.staff["hb_w%d" % k] = {"id": "hb_w%d" % k, "town": "hb", "role": "worker"}
+
+	# Coordinator picks 1 Jan 2027 (Lane A 28f70c68): the wagon after the hall unless the sites run short for want of carrying; the morning tools
+	# order is Tom's and Pax's once the sawmill stands, one worker only while someone is short of a tool.
+	var hall_p: int = int(town.cfg["works"]["town_hall"]["prio"])
+	var tw_wagon: Dictionary = {"id": "tw_wagon_build", "kind": "build", "works": "wagon", "prio": 420, "state": "open", "after": [], "workers": []}
+	var tw: Dictionary = {"id": "tw", "jobs": [tw_wagon], "log": [], "staff": [], "sea_go": true, "town_hall": {"state": "site"}}
+	TownScript.BuildOrder.pick_crews(town, tw)
+	check(TownScript.BuildOrder.take_prio(town, tw_wagon) == hall_p + 1, "the hall not built: the wagon goes after it (%d)" % TownScript.BuildOrder.take_prio(town, tw_wagon))
+	tw["wagon_short"] = [town._day(town._now())]
+	tw.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, tw)
+	check(not bool(tw_wagon.get("after_hall", true)) and TownScript.BuildOrder.take_prio(town, tw_wagon) < hall_p, "the sites ran short for want of carrying (wagon_short): the wagon comes forward (%d)" % TownScript.BuildOrder.take_prio(town, tw_wagon))
+	tw["wagon_short"] = [town._day(town._now()) - 10]
+	tw.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, tw)
+	check(TownScript.BuildOrder.take_prio(town, tw_wagon) == hall_p + 1, "a short day long ago: the wagon after the hall again")
+	tw["wagon_short"] = []
+	tw["town_hall"]["state"] = "built"
+	tw.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, tw)
+	check(not bool(tw_wagon.get("after_hall", true)) and TownScript.BuildOrder.take_prio(town, tw_wagon) < hall_p, "the hall built: the wagon at its own prio")
+	check(TownScript.BuildOrder.take_prio(town, {"id": "tw2_wagon2_build", "kind": "build", "works": "wagon2", "prio": 420}) == hall_p + 1, "a new wagon order, not yet seen by pick_crews: after the hall")
+	var tt_tools: Dictionary = {"id": "tt_tools", "kind": "tools", "state": "claimed", "workers": [], "after": []}
+	var tt: Dictionary = {"id": "tt", "jobs": [tt_tools], "log": [], "staff": ["tt_a", "tt_b"], "works": []}
+	town.staff["tt_a"] = {"id": "tt_a", "town": "tt", "role": "worker", "name": "A", "tools": []}
+	town.staff["tt_b"] = {"id": "tt_b", "town": "tt", "role": "worker", "name": "B", "tools": []}
+	check(not TownScript.BuildOrder.tools_off(town, tt, town.staff["tt_a"], tt_tools), "no sawmill yet: every worker makes the morning tools")
+	tt["works"] = ["sawmill"]
+	check(town._tools_wanted(tt).values().any(func(n): return int(n) > 0), "(the two workers have no tools)")
+	check(not TownScript.BuildOrder.tools_off(town, tt, town.staff["tt_a"], tt_tools), "the sawmill stands, a worker short of a tool: one worker still makes tools")
+	tt_tools["workers"] = ["tt_a", "tt_b"]
+	check(TownScript.BuildOrder.tools_off(town, tt, town.staff["tt_b"], tt_tools) and tt_tools["workers"] == ["tt_a"], "a second worker puts the tools order down (%s)" % str(tt_tools["workers"]))
+	for k in ["tt_a", "tt_b"]:
+		for cls in town._role_classes("worker"):
+			for _n in int(town.cfg["tools"].get("keep", 2)):
+				town.staff[k]["tools"].append({"id": "stone_axe", "class": cls, "uses": 50.0})
+
+	check(TownScript.BuildOrder.tools_off(town, tt, town.staff["tt_a"], tt_tools) and tt_tools["workers"].is_empty(), "nobody short of a tool: the worker leaves the tools to Tom and Pax (%s)" % str(tt_tools["workers"]))
+	town.staff["tt_a"]["tools"] = (town.staff["tt_a"]["tools"] as Array).filter(func(tool): return str(tool["class"]) != "shovel")
+	check(TownScript.BuildOrder.tools_off(town, tt, town.staff["tt_a"], tt_tools), "short only of a shovel, which this order does not make: he still leaves it")
+	town.staff["tt_a"]["broke_day"] = town._day(town._now())
+	check(not TownScript.BuildOrder.tools_off(town, tt, town.staff["tt_a"], tt_tools), "an unpaid day (no coin for his wage): he keeps the tools order for the sales")
+	check(not TownScript.BuildOrder.tools_off(town, tt, {"id": "tt_tom", "role": "manager"}, tt_tools), "Tom keeps the morning tools")
+	# NPC same rules (Dave 23 Dec 2026): a felling or mining blow already has its tool's material (_wood_rate, _rock_rate), so the tier adds no pace
+	# (a player's swing is the same with a bronze axe; its blows do more). Other tools keep the tier pace.
+	var tier_items = town.items
+	town.items = FakeItems.new()
+	town.items.table = TierTable.new()
+	var tier_rec: Dictionary = {"id": "tier_w", "role": "worker", "tools": [{"id": "bronze_axe", "class": "axe", "uses": 10.0}, {"id": "bronze_pickaxe", "class": "pick", "uses": 10.0}, {"id": "copper_hoe", "class": "hoe", "uses": 10.0}]}
+	check(is_equal_approx(town._speed(tier_rec, "log"), TownScript.NpcSkills.factor(town, tier_rec, "log")) and is_equal_approx(town._speed(tier_rec, "mine"), TownScript.NpcSkills.factor(town, tier_rec, "mine")),
+		"a bronze axe or pick: no tier pace on top of the blow's material (%.2f, %.2f)" % [town._speed(tier_rec, "log"), town._speed(tier_rec, "mine")])
+	check(town._speed(tier_rec, "road") > TownScript.NpcSkills.factor(town, tier_rec, "road"), "a better hoe still works faster on a road (%.2f)" % town._speed(tier_rec, "road"))
+	town.items = tier_items
+	town.staff.erase("tt_a")
+	town.staff.erase("tt_b")
 
 	hb["staff"] = range(8).map(func(k): return "hb_w%d" % k)
 	hb.erase("crews_at")

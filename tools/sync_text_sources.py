@@ -30,6 +30,30 @@ import wiki_howto  # noqa: E402
 
 MADE_LINE = wiki_howto.MADE_LINE
 USED_LINE = re.compile(r"Used (in|to build) ")   # "Used to build X" is an older form of the same line
+ADDON_LINE = re.compile(r"(Raises a .* one level|Opens at level \d+: )")   # a station add-on's lines (QA #236), made here from the data
+
+
+def _addon_lines():
+    """item key -> the used_for lines of a station add-on (structures.json addon_of; QA #236 "what do vice and toolrack do?"): what it raises and,
+    for each level it can reach, the recipes that level opens. Its kit item gets the same lines."""
+    structures = _load("structures.json")["structures"]
+    recipes = [r for r in _load("recipes.json")["recipes"].values() if isinstance(r, dict) and not r.get("retired")]
+    out = {}
+    for kind, d in structures.items():
+        station = d.get("addon_of")
+        if not station or d.get("adds_level", True) is False or d.get("retired"):
+            continue
+        reach = int(max((float(s.get("addon_reach_m", 5.0)) for s in structures.values() if s.get("station") == station), default=5.0))
+        kinds = sum(1 for s in structures.values() if s.get("addon_of") == station and s.get("adds_level", True) is not False and not s.get("retired"))
+        lines = ["Raises a %s within %d m one level (different add-ons add up, %d in all)" % (station, reach, kinds)]
+        for level in range(2, 2 + kinds):
+            names = sorted({r.get("name", "") for r in recipes if r.get("station") == station and int(r.get("station_level", 1)) == level})
+            if names:
+                lines.append("Opens at level %d: %s" % (level, ", ".join(names)))
+        for key in (d.get("item", kind), d.get("kit")):
+            if key:
+                out[key] = lines
+    return out
 
 
 def _load(name):
@@ -53,6 +77,7 @@ def _synced():
 
     game = dict(gathered, **items)
     made, used = wiki_howto.made_and_used(_load, game)
+    addon = _addon_lines()
     for key, e in enc["items"].items():
         it = game.get(key)
         if it is None or it.get("retired") or e.get("status") in ("retired", "planned"):
@@ -69,8 +94,8 @@ def _synced():
             diffs.append("encyclopedia.json %s how_to_get: %s is not %s" % (key, e.get("how_to_get"), get))
             e["how_to_get"] = get
         spent = sorted(set(sum((used.get(k, []) for k in twins), [])) - {it.get("name")})
-        other = [u for u in e.get("used_for", []) if not USED_LINE.match(u)]
-        use = ["Used in " + n for n in spent] + other
+        other = [u for u in e.get("used_for", []) if not USED_LINE.match(u) and not ADDON_LINE.match(u)]
+        use = addon.get(key, []) + ["Used in " + n for n in spent] + other
         if use != e.get("used_for", []):
             diffs.append("encyclopedia.json %s used_for: %s is not %s" % (key, e.get("used_for"), use))
             e["used_for"] = use

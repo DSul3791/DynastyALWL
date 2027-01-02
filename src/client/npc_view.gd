@@ -81,6 +81,9 @@ const FULL_M := 15.0
 const HALF_M := 40.0
 const QUARTER_M := 70.0
 const HURT_BIT := 16                  # protocol 175: on a row's state while the NPC is hurt (server_npcs.gd): it limps, slower, with blood on it
+const BEDROLL_BIT := 32               # protocol 209: asleep in the open: the open bedroll under it (server_npcs.gd, QA #214)
+const IN_BED_BIT := 64                # protocol 209: asleep in a real bed: on that bed, no bedroll
+const ROW_BITS := HURT_BIT | BEDROLL_BIT | IN_BED_BIT
 const CAMP_WEAPON := "wooden_club"    # what a camp fighter grabs when the camp is attacked (R-NPC-CAMP-LIFE); held only while it stands its ground
 const SHOUTS := ["To arms!", "Hold the line!", "Shoulder to shoulder!", "Drive them off!", "Get back, you brutes!"]
 const SHOUT_S := [3.0, 6.0]           # seconds between a camp fighter's shouts
@@ -205,7 +208,7 @@ func on_rows(rows: Array) -> void:
 		seen[id] = true
 
 		if not _bodies.has(id) and _fading.has(id):   # a ghost sent again while it faded: it fades back in from where it was
-			_bodies[id] = {"node": _fading[id]["node"], "target": row[1], "heading": float(row[2]), "state": int(row[3]) & ~HURT_BIT, "samples": [], "fade": float(_fading[id]["fade"])}
+			_bodies[id] = {"node": _fading[id]["node"], "target": row[1], "heading": float(row[2]), "state": int(row[3]) & ~ROW_BITS, "samples": [], "fade": float(_fading[id]["fade"])}
 			_fading.erase(id)
 
 		if not _bodies.has(id):
@@ -221,8 +224,9 @@ func on_rows(rows: Array) -> void:
 
 		_bodies[id]["target"] = row[1]
 		_bodies[id]["heading"] = float(row[2])
-		_bodies[id]["state"] = int(row[3]) & ~HURT_BIT
+		_bodies[id]["state"] = int(row[3]) & ~ROW_BITS
 		_bodies[id]["hurt"] = (int(row[3]) & HURT_BIT) != 0
+		_bodies[id]["bed"] = 1 if (int(row[3]) & BEDROLL_BIT) != 0 else (2 if (int(row[3]) & IN_BED_BIT) != 0 else 0)
 		MotionBuffer.push(_bodies[id]["samples"], row[1], float(row[2]), now_s, _gap)
 
 	for id in _bodies.keys():
@@ -296,7 +300,7 @@ func _add_body(id: String, row: Array) -> void:
 		FreezeWatchScript.printer.line("NPC view: the body of %s (%s) took %d ms to make" % [id, _body_model(id), Time.get_ticks_msec() - t0])
 	node.position = row[1]
 	add_child(node)
-	_bodies[id] = {"node": node, "target": row[1], "heading": float(row[2]), "state": int(row[3]) & ~HURT_BIT, "samples": [], "fade": 0.0}
+	_bodies[id] = {"node": node, "target": row[1], "heading": float(row[2]), "state": int(row[3]) & ~ROW_BITS, "samples": [], "fade": 0.0}
 
 
 # One waiting body a frame (see MAKE_BUDGET_US), the one nearest the camera first.
@@ -328,6 +332,7 @@ func _make_waiting() -> void:
 
 	_add_body(pick, row)
 	_bodies[pick]["hurt"] = (int(row[3]) & HURT_BIT) != 0
+	_bodies[pick]["bed"] = 1 if (int(row[3]) & BEDROLL_BIT) != 0 else (2 if (int(row[3]) & IN_BED_BIT) != 0 else 0)
 	MotionBuffer.push(_bodies[pick]["samples"], row[1], float(row[2]), _rows_at, _gap)   # stamped when its row came, as on_rows does
 
 
@@ -448,9 +453,13 @@ func _process_body(delta: float) -> void:
 		var before: Vector3 = node.position
 		node.position = node.position.lerp(body["target"], clampf(delta * 6.0, 0.0, 1.0))
 		node.rotation.y = lerp_angle(node.rotation.y, -float(body["heading"]) - PI * 0.5, clampf(delta * 8.0, 0.0, 1.0))
-		var ragdoll: Node3D = node.get_node("Rig")
-		node.get_node("Chair").visible = false   # a sitter sits on the camp's own fixed chairs (caravan_wagons.gd, R-NPC-CAMP-WAGONS): no chair comes out with it
-		node.get_node("Bed").visible = state == SLEEP
+		if not body.has("rig"):   # the body's parts, found once (client loops audit item 6: three node lookups a frame an NPC)
+			body["rig"] = node.get_node("Rig")
+			body["bed_node"] = node.get_node("Bed")
+			node.get_node("Chair").visible = false   # a sitter sits on the camp's own fixed chairs (caravan_wagons.gd, R-NPC-CAMP-WAGONS): no chair comes out with it
+
+		var ragdoll: Node3D = body["rig"]
+		(body["bed_node"] as Node3D).visible = state == SLEEP and int(body.get("bed", 0)) == 1   # the open bedroll only in the open, never over a real bed (QA #214)
 		var pace: float = lerpf(float(body.get("pace", 0.0)), Vector2(node.position.x - before.x, node.position.z - before.z).length() / maxf(delta, 0.001), clampf(delta * 5.0, 0.0, 1.0))
 		body["pace"] = pace
 		# On the chair, not on the ground inside it (Dave 10 Nov 2026: "Edda is still sitting on the ground"): the chair clip, hips on the seat.
@@ -469,7 +478,7 @@ func _process_body(delta: float) -> void:
 		_town_tool(node, ragdoll, str(id))
 		_hurt_look(node, ragdoll, bool(body.get("hurt", false)), clip, delta)
 
-		var lift: float = 0.25 if state == SLEEP else (seat_lift(node, ragdoll) if state == SIT else 0.0)   # lying on the bed, sitting on the chair
+		var lift: float = ([0.02, 0.06, 0.25][clampi(int(body.get("bed", 0)), 0, 2)] if state == SLEEP else (seat_lift(node, ragdoll) if state == SIT else 0.0))   # lying on the ground, on the open bedroll, on a real bed; sitting on the chair
 		ragdoll.position.y = lerpf(ragdoll.position.y, lift, clampf(delta * 4.0, 0.0, 1.0))
 		var player: AnimationPlayer = ragdoll.animation_player
 		player.speed_scale = (clampf(pace / 1.4, 0.5, 1.7) * (0.7 if bool(body.get("hurt", false)) else 1.0)) if clip == "walk" else (clampf(pace / 3.2, 0.8, 1.6) if clip == "jog" else (clampf(pace / 8.6, 0.55, 2.0) if clip == "run" else 1.0))   # run: the clip at its toes' own 8.6 m/s, as the player (avatar_driver RUN_CLIP_PACE, R-MOVE-RUN-STRIDE)
@@ -611,8 +620,8 @@ func _camp_fight(node: Node3D, ragdoll: Node3D, body: Dictionary, guarding: bool
 
 # A hurt NPC (HURT_BIT; Dave: "If they get hurt they should limp, move slow and have blood stains on them"): the server walks it at half speed,
 # its walk sways side to side in a limp, and dark red stains show on its body. shortcut: the stains are blotches on the body, not a decal on the clothes.
-func _hurt_look(node: Node3D, ragdoll: Node3D, hurt: bool, clip: String, delta: float) -> void:
-	var stains: Node3D = node.get_node_or_null("Blood") as Node3D
+func _hurt_look(_node: Node3D, ragdoll: Node3D, hurt: bool, clip: String, delta: float) -> void:
+	var stains: Node3D = ragdoll.get_node_or_null("Blood") as Node3D   # the stains hang on the rig (below): a look on the body node never found them, so a hurt NPC got new stains every frame and kept them once healed
 
 	if not hurt and stains == null and ragdoll.rotation.z == 0.0:
 		return   # never hurt: nothing to do
@@ -853,7 +862,7 @@ func _make_body(id: String) -> Node3D:
 	chair.name = "Chair"
 	chair.visible = false
 	root.add_child(chair)
-	var bed: Node3D = BuildingLook.bed()
+	var bed: Node3D = BuildingLook.open_bedroll()   # an open bedroll, not a wooden bed frame out in a field (QA #214: sleepers looked dead on the bare ground)
 	bed.name = "Bed"
 	bed.visible = false
 	root.add_child(bed)
