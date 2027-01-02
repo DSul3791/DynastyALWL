@@ -8637,6 +8637,35 @@ static func log_caps(side_verts: PackedVector3Array, half: float) -> Array:
 	return arrays
 
 
+# A flat cut face facing +y: a fan of `sides` points at `radius` (as a CylinderMesh of that many radial segments rings its top), UV as log_caps.
+static func cut_face(radius: float, sides: int) -> ArrayMesh:
+	var v: PackedVector3Array = PackedVector3Array()
+
+	for k in range(sides):
+		var a0: float = TAU * float(k) / float(sides)
+		var a1: float = TAU * float(k + 1) / float(sides)
+		v.append(Vector3.ZERO)
+		v.append(Vector3(sin(a1) * radius, 0.0, cos(a1) * radius))   # clockwise seen from above (Godot's front face)
+		v.append(Vector3(sin(a0) * radius, 0.0, cos(a0) * radius))
+
+	var n: PackedVector3Array = PackedVector3Array()
+	var uv: PackedVector2Array = PackedVector2Array()
+
+	for p in v:
+		n.append(Vector3.UP)
+		uv.append(Vector2(0.5 + 0.5 * p.x / radius, 0.5 + 0.5 * p.z / radius))
+
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_NORMAL] = n
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, cut_end_material())
+	return mesh
+
+
 # One cut-wood face for every log end (assets/trees/log_end.png, painted by make_log_end.py, no download): pale wood, faint growth rings, a heart
 # only a little darker with a soft edge (never a dark hole; Dave 1 Jan 2027: "I want normal logs"), fine checks from the centre and a thin bark rim.
 static func cut_end_material() -> StandardMaterial3D:
