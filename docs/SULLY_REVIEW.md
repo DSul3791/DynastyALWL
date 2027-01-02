@@ -13,9 +13,10 @@ State line; player story (one casual evening = 1 real hour = 1 game day); how it
 Every plan starts with this block. Update it in the same step as each PR, merge or stop, so the plan is the hand-over and no separate note is needed.
 - Done: what is finished, with PR numbers.
 - To do: what is left, in order.
-- Next step: one action, with the file or branch to open first.
+- Next step: one action, with the branch, its head SHA and the file to open first.
 - Watch out: traps and decisions that the code does not show.
 A new agent reads the block, then only the plan parts that the next step needs. Work without a plan (small bug fixes) puts the block in its PR description.
+*(Dave asked for done, to do and next step; Watch out and the update timing are the coordinator's reading.)*
 
 ## Review 1: True (is it correct?)
 Read the real code first. Check every claim; write no assumption as a fact. Answer each: old saves and old worlds; buildings, roads, water, plants; NPCs and towns; other players' things; server and client agree; lag on Low; rulings; does it already exist?

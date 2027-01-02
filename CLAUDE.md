@@ -24,7 +24,7 @@ When Dave says "review", he means the Sully Review (R-TEAM-SULLY-REVIEW). Every 
 
 If review 3 finds a serious problem, fix it and check that part once more; then build. A small bug fix skips the plan and gets one good code review. Full text: `docs/SULLY_REVIEW.md`.
 
-Every plan starts with a hand-over block: Done, To do, Next step, Watch out (Dave, 2 Jan 2027). Update it with each PR, merge or stop. A new agent starts from that block (`docs/SULLY_REVIEW.md` "Hand-over block").
+Every plan starts with a hand-over block: Done, To do, Next step (Dave, 2 Jan 2027), and Watch out (coordinator's reading). Update it with each PR, merge or stop. A new agent starts from that block (`docs/SULLY_REVIEW.md` "Hand-over block").
 
 Use `docs/DOC_MAP.md` for topic designs and the current mission's state for scope. Report actual SHAs and observed results; short updates to Dave, durable evidence in task state. Historical records, handoffs and redirects are not rulebooks. `AGENTS.md` is intentionally omitted.
 
