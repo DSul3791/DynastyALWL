@@ -34,7 +34,7 @@ class FakeItems:
 	var built: Dictionary = {}   # id -> [pos, owner]: built log benches (crew_find_kind, crew_take_down)
 	var busy: Array = []         # ids a player stands by (crew_take_down says "not now")
 
-	func crew_place_site(bp: String, at: Vector3, yaw: int, _town: String) -> Dictionary:
+	func crew_place_site(bp: String, at: Vector3, yaw: int, _town_id: String) -> Dictionary:
 		laid.append([bp, at, yaw])
 		next += 1
 		return {"id": next, "y": 0.0}
@@ -60,13 +60,13 @@ class FakeItems:
 	func crew_fire_near(_at: Vector3, _r: float) -> int:
 		return 99
 
-	func crew_fire_tend(id: int, wood: String, count: int, _town: String) -> int:
+	func crew_fire_tend(id: int, wood: String, count: int, _town_id: String) -> int:
 		var put: int = mini(count, fire_room) if id == 99 and wood == "log" else 0
 		fire_room -= put
 		fed += put
 		return put
 
-	func crew_pile_logs(_pile: int, at: Vector3, number: int, count: int, _rot: float, _town: String) -> int:
+	func crew_pile_logs(_pile: int, at: Vector3, number: int, count: int, _rot: float, _town_id: String) -> int:
 		piled.append([at, number, count])
 		return 1
 
