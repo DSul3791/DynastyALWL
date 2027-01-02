@@ -173,7 +173,7 @@ static func build_surfaces(entry: Dictionary, h: float, variant: int, far: bool,
 		"wild_pear":
 			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, true, false, fruit, orchard, berries, in_season(entry, season), EVERGREEN_FRUIT.has(str(entry["name"])), GatherRules.unripe(entry, season))
 		"wild_cherry":
-			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, false, true, fruit, orchard, berries, in_season(entry, season), EVERGREEN_FRUIT.has(str(entry["name"])), GatherRules.unripe(entry, season))
+			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, false, true, fruit, orchard, berries, in_season(entry, season), EVERGREEN_FRUIT.has(str(entry["name"])), GatherRules.unripe(entry, season), 0.0 if low_wood else float(BUNCH_FRUIT.get(str(entry["name"]), 0.0)))
 		"rowan":
 			_rowan(smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, berries)
 		"willow":
@@ -262,7 +262,7 @@ static func build_surfaces(entry: Dictionary, h: float, variant: int, far: bool,
 	if h >= 3.0 and str(entry["shape"]) not in ["grass", "reed", "fern", "flower", "mushroom"]:
 		_crown_shading(leaves, twigs, [bark, white, smooth, pine], orchard)
 
-	_crown_variety(entry, leaves, twigs, pine if not pine.v.is_empty() else bark, variant, h, crown, far)   # dead limbs on the trunk's own bark: no extra surface
+	_crown_variety(entry, leaves, twigs, pine if not pine.v.is_empty() else bark, variant, h, crown, far, [fruit, berries])   # dead limbs on the trunk's own bark: no extra surface
 
 	var surfaces: Array = []
 	bark.commit(surfaces, materials["bark"])
@@ -371,7 +371,7 @@ const VARIETY_SKIP := ["witness_tree", "mirrorbark", "hearthwood", "everember", 
 const VARIETY_SHRUBS := ["hazel", "blackthorn", "cane_shrub", "bramble", "wild_rose"]
 
 
-static func _crown_variety(entry: Dictionary, leaves: Acc, twigs: Acc, bark: Acc, variant: int, h: float, crown: float, far: bool) -> void:
+static func _crown_variety(entry: Dictionary, leaves: Acc, twigs: Acc, bark: Acc, variant: int, h: float, crown: float, far: bool, crops: Array = []) -> void:
 	var shape: String = str(entry["shape"])
 	var model: String = str(entry.get("model", shape))
 	var tree: bool = shape == "broadleaf" and h >= 3.0
@@ -412,6 +412,21 @@ static func _crown_variety(entry: Dictionary, leaves: Acc, twigs: Acc, bark: Acc
 			out = out.lerp(Color(0.5, 0.45, 0.32), 0.55)
 
 		leaves.c[k] = out
+
+	# Grown fruit (marked UV, _bunch) moves with its leaves: each fruit's centre takes the leaves' move, the fruit keeps its own size (fruit looks plan 3.3).
+	for crop in crops:
+		var acc: Acc = crop as Acc
+
+		if acc == null:
+			continue
+
+		for k in range(acc.v.size()):
+			if acc.uv[k].y > -1.0:
+				continue
+
+			var centre: Vector3 = acc.v[k] - acc.n[k] * acc.uv[k].x
+			var ct: float = clampf(centre.y / maxf(h, 0.1), 0.0, 1.0)
+			acc.v[k] = Vector3(centre.x * sx, pivot + (centre.y - pivot) * sy, centre.z * sz) + lean * ct * ct + (acc.v[k] - centre)
 
 	if state == 0:
 		return
@@ -2571,6 +2586,28 @@ static func _cluster(acc: Acc, rng: RandomNumberGenerator, at: Vector3, radius: 
 		_bead(acc, p, Vector3.ONE * bead, Color(color.r * shade, color.g * shade, color.b * shade, color.a if rank < 0.0 else rank))
 
 
+# Grown fruit (fruit looks plan, 2 Jan 2027: life-size fruit under the leaf cards did not read at play distance in three rounds). Medium and up only
+# (Low keeps the old `_cluster` diamonds: low_wood). Each fruit is a `_bead` of radius r whose vertices carry UV (r, -grow_max): the fruit shaders'
+# near variant (FloraView FRUIT_GROW) grows it about its own centre (VERTEX - NORMAL * r) so it is never under FRUIT_MIN_PX on the screen, up to
+# grow_max (the old diamond's size). Every other vertex has UV.y in 0..1 and never moves. Radii are about 1.2x life.
+const BUNCH_FRUIT := {"wild_cherry": 0.015, "sour_cherry": 0.015, "plum": 0.02}   # cherry-model trees with bunches (the other cherry-model fruit keep the old look for now)
+
+
+# `count` fruit of radius r touching round `at`, brighter than the old beads (no underside shade), one rank (vertex alpha) for the whole bunch.
+static func _bunch(acc: Acc, rng: RandomNumberGenerator, at: Vector3, r: float, count: int, color: Color, rank: float, grow_max: float) -> void:
+	var turn: float = rng.randf() * TAU
+
+	for k in range(count):
+		var a: float = turn + TAU * float(k) / float(count) + rng.randf_range(-0.4, 0.4)
+		var p: Vector3 = at if count == 1 else at + Vector3(cos(a) * r * 1.15, -rng.randf_range(0.0, 1.2) * r, sin(a) * r * 1.15)
+		var shade: float = rng.randf_range(1.0, 1.2)
+		var first: int = acc.v.size()
+		_bead(acc, p, Vector3.ONE * r, Color(minf(color.r * shade, 1.0), minf(color.g * shade, 1.0), minf(color.b * shade, 1.0), color.a if rank < 0.0 else rank))
+
+		for j in range(first, acc.v.size()):
+			acc.uv[j] = Vector2(r, -maxf(grow_max, 1.0))
+
+
 # A small octahedron (a berry, an apple, part of a pear) with half-extents `size`.
 static func _bead(acc: Acc, p: Vector3, size: Vector3, c: Color) -> void:
 	var tips: Array[Vector3] = [Vector3.UP, Vector3.DOWN, Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]
@@ -2594,7 +2631,7 @@ static func _bead(acc: Acc, p: Vector3, size: Vector3, c: Color) -> void:
 const EVERGREEN_FRUIT: Array[String] = ["fig", "olive", "pomegranate", "mango", "orange", "lemon"]
 
 
-static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenerator, h: float, crown: float, trunk: float, variant: int, far: bool, season: String, pear: bool = false, cherry: bool = false, fruit: Acc = null, orchard: bool = false, berries: Acc = null, ripe: bool = true, evergreen: bool = false, unripe: bool = false) -> void:
+static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenerator, h: float, crown: float, trunk: float, variant: int, far: bool, season: String, pear: bool = false, cherry: bool = false, fruit: Acc = null, orchard: bool = false, berries: Acc = null, ripe: bool = true, evergreen: bool = false, unripe: bool = false, bunch_r: float = 0.0) -> void:
 	var crop: Acc = berries if berries != null else smooth      # blossom on the berry shader (#234): on the smooth bark it wore the bark grain
 	if fruit == null:
 		fruit = smooth
@@ -2698,14 +2735,22 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 
 	# Fruit hangs from the leaf clumps the tree really has (Dave 11 Dec 2026: "the apples arent even on the branches"; on a young or open tree the crown sum reached past its limbs).
 	var clumps: PackedVector3Array = PackedVector3Array()   # the lowest corner of each leaf card (of each twig card on a bare tree): fruit hangs there, under the clump
+	var tips: PackedVector3Array = PackedVector3Array()     # bunch_r > 0 (cherry-model fruit on Medium and up, fruit looks plan 3.3): each card's outer tip, 6 cm out, where a bunch shows
 	if not blossom:
 		var cards: Acc = twigs if bare else foliage
 		for k in range(twig_first if bare else leaf_first, cards.v.size() - 3, 4):
 			var low: Vector3 = cards.v[k]
+			var tip: Vector3 = cards.v[k]
 			for j in range(1, 4):
 				if cards.v[k + j].y < low.y:
 					low = cards.v[k + j]
+				if cards.v[k + j].distance_squared_to(center) > tip.distance_squared_to(center):
+					tip = cards.v[k + j]
 			clumps.append(low)
+			if bunch_r > 0.0:
+				tips.append(tip + (tip - center).normalized() * 0.06 - Vector3(0.0, bunch_r * 2.0, 0.0))
+	var fruit_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # the bunches' own draws: the shared rng takes the same draws as before, so tree shapes stay the same
+	fruit_rng.seed = rng.seed ^ 0x2545f491
 
 	for n in range(count):
 		var a: float = rng.randf() * TAU
@@ -2718,13 +2763,24 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 		if blossom and cherry:
 			depth = rng.randf_range(0.75, 1.0)
 		var at: Vector3 = center + Vector3(cos(a) * ring * crown_w * depth, v * half_h * depth, sin(a) * ring * crown_w * depth)
+		var bunch_at: Vector3 = at
 		if not clumps.is_empty():
-			at = clumps[rng.randi() % clumps.size()] + Vector3(rng.randf_range(-0.06, 0.06), rng.randf_range(-0.1, 0.0), rng.randf_range(-0.06, 0.06))   # at a card's lowest corner, under the clump
+			var clump: int = rng.randi() % clumps.size()
+			at = clumps[clump] + Vector3(rng.randf_range(-0.06, 0.06), rng.randf_range(-0.1, 0.0), rng.randf_range(-0.06, 0.06))   # at a card's lowest corner, under the clump
+			bunch_at = tips[clump] if clump < tips.size() else at
 		if blossom:
 			_cluster(crop, rng, at, rng.randf_range(0.35, 0.5), BLOSSOM_TINT_PEAR if pear or cherry else BLOSSOM_TINT, true)
 		elif cherry:
 			# Cherries hang in small bunches; real ones are 1 to 2 cm, drawn larger so they read.
-			_cluster(fruit, rng, at, 0.28 if orchard else 0.2, CHERRY_TINT, false, rng.randi_range(2, 4), fposmod(float(n) * 0.618034, 1.0))
+			var radius: float = 0.28 if orchard else 0.2
+			var beads: int = rng.randi_range(2, 4)
+			var rank: float = fposmod(float(n) * 0.618034, 1.0)
+
+			if bunch_r > 0.0:
+				_cluster(Acc.new(), rng, at, radius, CHERRY_TINT, false, beads, rank)   # thrown away: keeps the shared rng's draws
+				_bunch(fruit, fruit_rng, bunch_at, bunch_r, beads, CHERRY_TINT, rank, radius * 0.36 / bunch_r)
+			else:
+				_cluster(fruit, rng, at, radius, CHERRY_TINT, false, beads, rank)
 		elif pear:
 			# A small pear, about life size (Dave 11 Dec 2026: fruit looked oversized): a round body under a narrower neck, 9 cm across in an orchard.
 			var c: Color = PEAR_TINT.lerp(Color(0.6, 0.24, 0.1), rng.randf() * 0.4)
@@ -3216,7 +3272,7 @@ const RASPBERRY_CANE := Color(0.62, 0.50, 0.34)
 const RASPBERRY_BERRY := Color(0.82, 0.06, 0.14)
 const RASPBERRY_UNRIPE := Color(0.85, 0.75, 0.25)
 const SHRUB_LOOKS := {
-	"raspberry": {"fill": 16, "canes": [12, 14], "segs": 4, "thorn_n": 3, "base": 0.3, "arch": 0.25, "reach": 1.3, "sprays": 8, "rate": 0.4, "cluster": 0.07, "cane": RASPBERRY_CANE, "leaf": 0.55, "fruit": RASPBERRY_BERRY, "unripe": RASPBERRY_UNRIPE, "flower": Color(1.0, 0.98, 0.95), "thorns": true},
+	"raspberry": {"fill": 16, "canes": [12, 14], "segs": 4, "thorn_n": 3, "base": 0.3, "arch": 0.25, "reach": 1.3, "sprays": 8, "rate": 0.4, "cluster": 0.07, "bunch": 0.01, "cane": RASPBERRY_CANE, "leaf": 0.55, "fruit": RASPBERRY_BERRY, "unripe": RASPBERRY_UNRIPE, "flower": Color(1.0, 0.98, 0.95), "thorns": true},
 	"bramble": {"fill": 24, "fill_r": 0.75, "canes": [8, 9], "segs": 4, "thorn_n": 2, "arch": 0.6, "reach": 1.5, "sprays": 8, "rate": 0.6, "ripe_share": 0.6, "cluster": 0.04, "cane": Color(0.45, 0.25, 0.22), "leaf": 0.8, "fruit": Color(0.07, 0.03, 0.09), "unripe": Color(0.9, 0.08, 0.1), "flower": Color(1.0, 0.97, 0.97), "thorns": true},
 	"wild_rose": {"bloom_in": ["spring", "summer"], "fill": 14, "canes": [10, 11], "segs": 5, "thorn_n": 4, "sprays": 6, "arch": 0.35, "reach": 1.0, "rate": 0.0, "cluster": 0.045, "cane": Color(0.45, 0.30, 0.22), "leaf": 0.65, "fruit": Color(1.0, 0.18, 0.1), "unripe": Color(1.0, 0.55, 0.3), "flower": null, "blossom": Color(1.0, 0.25, 0.55), "thorns": true},
 	"blackthorn": {"canes": [14, 18], "base": 0.2, "arch": 0.55, "reach": 1.4, "rate": 0.12, "cane": Color(0.20, 0.17, 0.15), "leaf": 0.32, "fruit": Color(0.4, 0.45, 0.9), "unripe": Color(0.5, 0.6, 0.5), "flower": null, "thorns": true},
@@ -3300,6 +3356,8 @@ static func _cane_shrub(look: Dictionary, bark: Acc, leaves: Acc, rng: RandomNum
 	var arch: float = float(look["arch"])
 	var az: float = rng.randf() * TAU
 	var cane_color: Color = look["cane"]
+	var fruit_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # the bunches' own draws (look "bunch"): the shared rng's draws stay the same
+	fruit_rng.seed = rng.seed ^ 0x2545f491
 
 	for k in range(canes):
 		az += TAU / float(canes) + rng.randf_range(-0.3, 0.3)
@@ -3364,7 +3422,17 @@ static func _cane_shrub(look: Dictionary, bark: Acc, leaves: Acc, rng: RandomNum
 			if legacy and look["flower"] != null and flower_roll:
 				_cluster(crop, rng, low + Vector3(0.0, leaf_size * 1.1, 0.0), crown * float(look.get("cluster", 0.14)), look["flower"], true, rng.randi_range(5, 7))
 			elif bool(state["fruit"]) and look["fruit"] != null:
-				_cluster(crop, rng, low, crown * float(look.get("cluster", 0.14)), look["fruit"] if ripe else look["unripe"], false, rng.randi_range(3, 8) if look.has("cluster") else rng.randi_range(6, 9))
+				var radius: float = crown * float(look.get("cluster", 0.14))
+				var tint: Color = look["fruit"] if ripe else look["unripe"]
+				var beads: int = rng.randi_range(3, 8) if look.has("cluster") else rng.randi_range(6, 9)
+				var bunch_r: float = 0.0 if low_wood else float(look.get("bunch", 0.0))
+
+				if bunch_r > 0.0:
+					# Medium and up (fruit looks plan 3.3): the bunch on the bush's outside, past the spray's end, 6 cm out; the old cluster's draws are kept.
+					_cluster(Acc.new(), rng, low, radius, tint, false, beads)
+					_bunch(crop, fruit_rng, at + out * (leaf_size * 0.9 + 0.06) + Vector3(0.0, -leaf_size * 0.35, 0.0), bunch_r, beads, tint, -1.0, radius * 0.36 / bunch_r)
+				else:
+					_cluster(crop, rng, low, radius, tint, false, beads)
 
 	# Leaf sprays standing up in the middle so the bush has no hollow centre.
 	if not far and not bare and look.has("fill"):
@@ -4241,9 +4309,9 @@ const CANE_SHRUBS := {
 	"gorse": {"bloom_in": ["spring", "summer", "autumn", "winter"], "fill": 18, "canes": [14, 16], "segs": 3, "thorn_n": 5, "arch": 0.3, "reach": 0.9, "sprays": 8, "rate": 0.0, "cane": Color(0.25, 0.3, 0.15), "leaf": 0.45, "fruit": Color(0.3, 0.25, 0.1), "unripe": Color(0.4, 0.5, 0.2), "flower": Color(1.0, 0.85, 0.1), "thorns": true},
 	"dwarf_birch": {"fill": 14, "canes": [10, 12], "segs": 3, "thorn_n": 0, "arch": 0.4, "reach": 0.9, "sprays": 7, "rate": 0.0, "cane": Color(0.35, 0.22, 0.15), "leaf": 0.7, "fruit": Color(0.5, 0.4, 0.2), "unripe": Color(0.5, 0.5, 0.3), "flower": null, "thorns": false},
 	"saltbush": {"fill": 14, "canes": [10, 12], "segs": 3, "thorn_n": 0, "arch": 0.3, "reach": 1.0, "sprays": 8, "rate": 0.0, "cane": Color(0.55, 0.55, 0.45), "leaf": 0.95, "fruit": Color(0.8, 0.8, 0.6), "unripe": Color(0.7, 0.75, 0.55), "flower": null, "thorns": false},
-	"elder": {"bloom_in": ["spring", "summer"], "fill": 12, "canes": [7, 9], "segs": 4, "thorn_n": 0, "arch": 0.5, "reach": 1.2, "sprays": 8, "rate": 0.5, "cluster": 0.09, "cane": Color(0.5, 0.45, 0.38), "leaf": 0.65, "fruit": Color(0.12, 0.05, 0.2), "unripe": Color(0.3, 0.5, 0.2), "flower": Color(1.0, 0.98, 0.9), "thorns": false},
+	"elder": {"bloom_in": ["spring", "summer"], "fill": 12, "canes": [7, 9], "segs": 4, "thorn_n": 0, "arch": 0.5, "reach": 1.2, "sprays": 8, "rate": 0.5, "cluster": 0.09, "bunch": 0.004, "cane": Color(0.5, 0.45, 0.38), "leaf": 0.65, "fruit": Color(0.12, 0.05, 0.2), "unripe": Color(0.3, 0.5, 0.2), "flower": Color(1.0, 0.98, 0.9), "thorns": false},
 	"hawthorn": {"fill": 14, "canes": [8, 10], "segs": 4, "thorn_n": 3, "arch": 0.45, "reach": 1.1, "sprays": 8, "rate": 0.35, "cluster": 0.05, "cane": Color(0.3, 0.22, 0.16), "leaf": 0.55, "fruit": Color(0.75, 0.08, 0.1), "unripe": Color(0.55, 0.6, 0.25), "flower": Color(1.0, 0.97, 0.97), "thorns": true},
-	"sea_buckthorn": {"fill": 12, "canes": [11, 12], "segs": 4, "thorn_n": 3, "arch": 0.3, "reach": 1.0, "sprays": 8, "rate": 0.5, "cluster": 0.05, "cane": Color(0.35, 0.3, 0.22), "leaf": 0.9, "fruit": Color(1.0, 0.55, 0.05), "unripe": Color(0.8, 0.7, 0.2), "flower": null, "thorns": true},
+	"sea_buckthorn": {"fill": 12, "canes": [11, 12], "segs": 4, "thorn_n": 3, "arch": 0.3, "reach": 1.0, "sprays": 8, "rate": 0.5, "cluster": 0.05, "bunch": 0.005, "cane": Color(0.35, 0.3, 0.22), "leaf": 0.9, "fruit": Color(1.0, 0.55, 0.05), "unripe": Color(0.8, 0.7, 0.2), "flower": null, "thorns": true},
 	"wild_sage": {"bloom_in": ["spring", "summer"], "fill": 14, "canes": [10, 12], "segs": 3, "thorn_n": 0, "arch": 0.15, "reach": 0.6, "sprays": 8, "rate": 0.0, "cane": Color(0.45, 0.5, 0.35), "leaf": 0.9, "fruit": Color(0.5, 0.4, 0.3), "unripe": Color(0.5, 0.5, 0.3), "flower": Color(0.55, 0.4, 0.8), "thorns": false},
 	"rosemary": {"bloom_in": ["spring"], "fill": 16, "canes": [12, 14], "segs": 3, "thorn_n": 0, "arch": 0.1, "reach": 0.55, "sprays": 8, "rate": 0.0, "cane": Color(0.4, 0.35, 0.25), "leaf": 0.45, "fruit": Color(0.5, 0.4, 0.3), "unripe": Color(0.5, 0.5, 0.3), "flower": Color(0.55, 0.65, 0.95), "thorns": false},
 	"drakethorn": {"fill": 14, "canes": [10, 12], "segs": 4, "thorn_n": 5, "arch": 0.4, "reach": 1.1, "sprays": 6, "rate": 0.3, "cluster": 0.05, "cane": Color(0.25, 0.05, 0.08), "leaf": 0.3, "fruit": Color(0.85, 0.1, 0.1), "unripe": Color(0.5, 0.15, 0.1), "flower": null, "thorns": true},

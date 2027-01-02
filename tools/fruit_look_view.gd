@@ -4,7 +4,8 @@ extends SceneTree
 # from several distances with the game's field of view, one PNG a distance. Picked = fruit_share 0 for a fruit tree, the stripped build for a bush.
 # Needs a window (real renderer). Not the in-game light, but the same meshes, shaders and vertex colours.
 #   godot --path . --script res://tools/fruit_look_view.gd -- --species=sour_cherry --season=summer --picked=false --mid=false --h=8
-#       --distances=3,15,25 --out=C:/DynastyLane/logs/fruit_cherry_ripe
+#       --distances=3,15,25 --out=C:/DynastyLane/logs/fruit_cherry_ripe [--quality=1]
+#   --quality: 0 Low (old fruit diamonds), 1-3 grown fruit (fruit looks plan; default 3).
 #   writes <out>_<d>m.png for each distance.
 
 const TreeBuilderScript := preload("res://src/flora/tree_builder.gd")
@@ -19,6 +20,7 @@ func _initialize() -> void:
 	var h: float = 8.0
 	var distances: Array = [3.0, 15.0, 25.0]
 	var out: String = "user://fruit"
+	var quality: int = 3
 
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--species="):
@@ -35,6 +37,8 @@ func _initialize() -> void:
 			distances = []
 			for part in a.trim_prefix("--distances=").split(","):
 				distances.append(float(part))
+		elif a.begins_with("--quality="):
+			quality = int(a.trim_prefix("--quality="))
 		elif a.begins_with("--out="):
 			out = a.trim_prefix("--out=")
 
@@ -49,8 +53,13 @@ func _initialize() -> void:
 		quit(1)
 		return
 
+	TreeBuilderScript.low_wood = quality == 0   # as terrain_client sets it
 	var view = FloraViewScript.new()
 	view._make_tree_materials()
+
+	if quality >= 1:
+		view._fruit_grow = true
+		view._apply_fruit_grow()
 	var materials: Dictionary = {}
 
 	for key in view._tree_materials:
@@ -108,6 +117,12 @@ func _initialize() -> void:
 		var dist: float = float(d)
 		cam.position = look + Vector3(0.0, 1.7 - look.y, dist + aabb.size.z * 0.5)   # eye height, in front of the plant
 		cam.look_at(look)
+
+		for key in ["fruit", "berry"]:   # the grow uniforms FloraView.update sets in the game
+			var fruit_mat: ShaderMaterial = materials.get(key) as ShaderMaterial
+			if fruit_mat != null:
+				fruit_mat.set_shader_parameter("eye_pos", cam.position)
+				fruit_mat.set_shader_parameter("m_per_px", 2.0 * tan(deg_to_rad(cam.fov * 0.5)) / 1080.0)
 		for _f in range(8):
 			await process_frame
 		var image: Image = root.get_viewport().get_texture().get_image()

@@ -397,6 +397,30 @@ void fragment() {
 }
 """
 
+# Grown fruit (fruit looks plan, world-looks/plants/FRUIT_LOOKS_PLAN.md, 2 Jan 2027): the near variant of FRUIT_SHADER and BERRY_SHADER (fruit_shaders).
+# A fruit vertex from TreeBuilder._bunch carries UV (r, -grow_max); it grows about its fruit's centre (VERTEX - NORMAL * r) so the fruit is never under
+# FRUIT_MIN_PX on the screen, up to grow_max (the old diamond's size): true size at 3 m, the old colour spot from about 25 m. Distance from the eye_pos
+# uniform (set in update), not VIEW_MATRIX, so the shadow pass grows each fruit as the light pass does. Other vertices (UV.y 0..1) never move.
+# Medium and up only: a game started on Low never uses it (its models have the old diamonds and no marks).
+const FRUIT_MIN_PX := 5.0   # the 5.0 in FRUIT_GROW_LINES
+const FRUIT_GROW_UNIFORMS := """uniform vec3 eye_pos = vec3(0.0);
+uniform float m_per_px = 0.0;   // metres per screen pixel at 1 m (0 until the first update: no growth)
+"""
+const FRUIT_GROW_LINES := """
+	if (UV.y <= -1.0 && m_per_px > 0.0) {
+		vec3 fc = VERTEX - NORMAL * UV.x;
+		float grow_d = distance((MODEL_MATRIX * vec4(fc, 1.0)).xyz, eye_pos);
+		float grow_s = clamp(5.0 * m_per_px * grow_d / max(2.0 * UV.x * length(MODEL_MATRIX[0].xyz), 0.0001), 1.0, -UV.y);
+		VERTEX = fc + (VERTEX - fc) * grow_s;
+	}
+"""
+
+
+# The near variant of a fruit shader: the grow uniforms before vertex() and the grow lines first in it (before the wind sway).
+static func fruit_grow_code(code: String) -> String:
+	return code.replace("void vertex() {\n", FRUIT_GROW_UNIFORMS + "\nvoid vertex() {" + FRUIT_GROW_LINES)
+
+
 # Green plant bodies (tree_builder `greens`: grass blades and tufts, reeds, cactus, succulents, kelp, nettles, leafy herbs and the plain flower). They used the bark shader, which multiplied their colour by
 # the bark texture (about 0.4), darkened the foot and laid foot moss on them, so a tuft of tall grass came out about a quarter as bright as its own colours
 # and much darker than the meadow grass round it (Kathreen, 3 Nov 2026). This keeps the vertex colour: a fine streak up the blade, a little shade at the foot,
@@ -969,6 +993,10 @@ func set_quality(quality: int) -> void:
 	shadow_m = SHADOW_M[quality]
 	far_flower_m = FAR_FLOWER_M[quality]
 
+	if quality >= 1 and not _fruit_grow:
+		_fruit_grow = true   # on for the rest of the session: models built on Medium and up carry grown fruit until they are rebuilt (fruit looks plan 3.8)
+		_apply_fruit_grow()
+
 	relief_on = quality >= 1 and not (NO_RELIEF_ARG in OS.get_cmdline_user_args())   # the switch: Lane A A/B of the relief cost alone
 	Engine.set_meta("tree_relief", relief_on)   # for the felled trunks, stumps and logs (inventory_view.gd _felled_bark), which are not FloraView materials
 	_apply_relief()
@@ -980,6 +1008,39 @@ func set_quality(quality: int) -> void:
 	if tile != _impostor_tile and TreeImpostor.can_render():
 		_impostor_tile = tile
 		_capture_impostors(tile)
+
+
+# Grown fruit (FRUIT_GROW_LINES): the fruit and berry materials take the near shader variant once quality is Medium or up. Low from the start never does.
+var _fruit_grow: bool = false
+
+
+func _apply_fruit_grow() -> void:
+	if not _fruit_grow:
+		return
+
+	for pair in [["fruit", FRUIT_SHADER], ["berry", BERRY_SHADER]]:
+		var material: ShaderMaterial = _tree_materials.get(pair[0]) as ShaderMaterial
+
+		if material != null:
+			material.shader = preload("res://src/client/shader_pool.gd").shared(fruit_grow_code(pair[1]))
+
+
+# The grow uniforms from the camera (its position and metres per pixel at 1 m), each update while grown fruit is on.
+func _fruit_grow_eye(from_position: Vector3) -> void:
+	var eye: Vector3 = from_position
+	var m_per_px: float = 2.0 * tan(deg_to_rad(37.5)) / 1080.0
+	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+
+	if camera != null:
+		eye = camera.global_position
+		m_per_px = 2.0 * tan(deg_to_rad(camera.fov * 0.5)) / maxf(float(get_viewport().get_visible_rect().size.y), 1.0)
+
+	for key in ["fruit", "berry"]:
+		var material: ShaderMaterial = _tree_materials.get(key) as ShaderMaterial
+
+		if material != null:
+			material.set_shader_parameter("eye_pos", eye)
+			material.set_shader_parameter("m_per_px", m_per_px)
 
 
 func _capture_impostors(tile: Vector2i) -> void:
@@ -1635,6 +1696,7 @@ func _make_tree_materials() -> void:
 	var fungus_material: ShaderMaterial = ShaderMaterial.new()
 	fungus_material.shader = fungus
 	_tree_materials["fungus"] = fungus_material
+	_apply_fruit_grow()
 
 	for pair in [["broad", "res://assets/trees/leaf_broad.png"], ["conifer", "res://assets/trees/leaf_conifer.png"], ["palm", "res://assets/trees/leaf_palm.png"], ["fern", "res://assets/trees/leaf_fern.png"], ["herb", "res://assets/trees/leaf_herb.png"], ["grass", "res://assets/grass/grass_tall.png"], ["twig", "res://assets/trees/twig_birch.png"], ["oak", "res://assets/trees/leaf_oak.png"], ["willow", "res://assets/trees/leaf_willow.png"], ["rowan", "res://assets/trees/leaf_rowan.png"], ["maple", "res://assets/trees/leaf_maple.png"], ["witness", "res://assets/trees/leaf_witness.png"]]:
 		var material: ShaderMaterial = ShaderMaterial.new()
@@ -2938,6 +3000,9 @@ func update(from_position: Vector3) -> Array:
 	var dropped: Array = []
 	_last_position = from_position
 	_check_ground()
+
+	if _fruit_grow:
+		_fruit_grow_eye(from_position)
 
 	if not _ease.is_empty():
 		_ease_water()
