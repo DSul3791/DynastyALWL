@@ -186,8 +186,8 @@ static func take_prio(town, job: Dictionary) -> int:
 
 
 # An early works laid in the yard (_place_in_yard; or one with box_m) gets its pad after its build (Lane A d823b135: the pad first took the
-# crew of 2 until day 4 and the smithy missed day 2; laptop 2ac87e11: a 6 m strip; Dave 27 Dec 2026: level 10 m past the whole building,
-# feathered). The box works.<w>.box_m [half_l, half_w] (default [3, 3]) round the spot holds the building (and the smelter beside the smithy);
+# crew of 2 until day 4 and the smithy missed day 2; laptop 2ac87e11: a 6 m strip; the buffer by the one levelling rule, Dave 1 Jan 2027,
+# which replaced his 27 Dec "10 m past the whole building"). The box works.<w>.box_m [half_l, half_w] (default [3, 3]) round the spot holds the building (and the smelter beside the smithy);
 # only the pad round it is levelled, at the box's mean height, once the build is done (the box itself is not dug under the building). A lot
 # order (_level_lot) that waits for River Rd, then pad_crew hands (default 1) take it at the crew prio (coordinator 27 Dec 2026: levelled by
 # day 3-4; Lane A 79f53d48: with one hand on it from day 1 the yard road came 4.5 h later and River Rd 1 section by day 3, not 4).

@@ -733,6 +733,7 @@ func current_interaction() -> Dictionary:
 		return {"kind": "structure", "prompt": "Press E to let go of the %s" % str(_structure_by_state(int(_world.get(pulling_id, {}).get("state", -1))).get("vehicle", {}).get("noun", "cart")), "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_CART, 0, CART_RELEASE, 0, Vector3.ZERO)}
 
 	var first: Dictionary = {}
+	var first_held: Dictionary = {}   # the first action with what is in hand ("held": drink from the waterskin, drink or fill at water with no point)
 	var best: Dictionary = {}
 	var best_cos: float = -2.0
 	var in_cone: Array = []   # every found result in the aim cone, for a door the reticle meets behind something else
@@ -743,8 +744,11 @@ func current_interaction() -> Dictionary:
 		if found.is_empty():
 			continue
 
-		if first.is_empty():
+		if first.is_empty() and str(found.get("kind", "")) != "fire":
 			first = found
+
+		if first_held.is_empty() and bool(found.get("held", false)):
+			first_held = found
 
 		if bool(found.get("site_aimed", false)):   # the crosshair is on a blueprint: it is the only target (R-BUILD-BLUEPRINT-AIM)
 			found["aimed"] = true
@@ -783,7 +787,12 @@ func current_interaction() -> Dictionary:
 		best["aimed"] = true
 		return best
 
-	return first
+	# Nothing aimed (silent-actions rows 4 and 5, coordinator 1 Jan 2027). The order of choice for E:
+	#   1. a blueprint under the crosshair; 2. the thing the reticle is on (best centred in the aim cone; the door and wall rules above);
+	#   3. with nothing aimed, the first probe's thing (an item, the tide line, a nest, water with no point), except that an unaimed piece
+	#      (a wall, a door, a chopping block) gives way to an action with what is in hand (drink from the waterskin or jug, fill it, the tide line);
+	#   4. never a fire: lighting or putting out a fire, or taking a campfire up, needs the fire aimed (E at camp put the fire out by accident).
+	return first_held if not first_held.is_empty() and str(first.get("kind", "")) in ["structure", "block"] else first
 
 
 # Whether a point lies inside the aim cone round the reticle (interact.json aim_cos, about 25 degrees). Only the angle counts: each probe has already kept
@@ -3584,8 +3593,8 @@ func _on_strain(strain_pm: int, state: int, fade_pm: int, stance: int) -> void:
 
 
 # Ask the server for a stance (0 stand, 1 crouch, 2 sit, 3 lie). It answers through stance_confirmed / stance_event.
-func request_stance(wanted: int) -> void:
-	net.inventory_action.rpc_id(1, Net.ACT_STANCE, wanted, 0, 0, Vector3.ZERO)
+func request_stance(wanted: int, seat: Vector3 = Vector3.ZERO) -> void:   # seat: the seat spot sat on (the server keeps two off one spot)
+	net.inventory_action.rpc_id(1, Net.ACT_STANCE, wanted, 0, 0, seat)
 
 
 # Ask to fall asleep (1) or wake (0); the server answers through the stance it sends (bit 4 = asleep).
@@ -5159,6 +5168,47 @@ func foundation_rows() -> Array:
 	return rows
 
 
+# Changes when a world thing or a rock comes or goes (held_item keeps its blocker looks by it).
+func block_rev() -> Vector2i:
+	return Vector2i(_world.size(), _boulders.size())
+
+
+# The rocks and stumps round a point that block a blueprint, as PlacementRules.blocker reads them: the server's _footprint_refusal from the rows
+# the client has (R-BUILD-BLUEPRINT-BLOCKERS, QA #243, coordinator 1 Jan 2027).
+func block_things(at: Vector3, reach: float) -> Array:
+	var things: Array = []
+	var span: float = reach + ROCK_SKIRT_REACH_M
+	var lo: Vector2i = _rock_cell_of({"pos": at - Vector3(span, 0.0, span)})
+	var hi: Vector2i = _rock_cell_of({"pos": at + Vector3(span, 0.0, span)})
+
+	for x in range(lo.x, hi.x + 1):
+		for z in range(lo.y, hi.y + 1):
+			for id in _rock_cells.get(Vector2i(x, z), {}):
+				var rock: Dictionary = _boulders.get(id, {})
+
+				if rock.is_empty() or Vector2(rock["pos"].x - at.x, rock["pos"].z - at.z).length() > span:
+					continue
+
+				var r: float = BoulderWear.size_left(float(rock["radius"]), int(rock["left"]), int(rock["total"]))
+
+				if r > 0.0:
+					things.append(PlacementRules.boulder_thing(rock["pos"].x, rock["pos"].z, r, rock["pos"].y + BLOCK_ROCK_TOP * BoulderWear.tall_of(r) * r))
+
+				things.append_array(PlacementRules.chunk_things(rock["pos"], {"radius": rock["radius"], "skirt": rock["skirt"], "sv": int(rock["variant"]) % RockSkirt.VARIANTS,
+					"chunks": rock["chunks"], "drops": rock["drops"]}))
+
+	var rows: Dictionary = _rows_near(at, reach + 6.0)
+
+	for id in rows:
+		var row: Dictionary = rows[id]
+
+		if is_felled_state(int(row["state"])):
+			var stump: Vector3 = row["pos"]
+			things.append([stump.x, stump.z, float((row.get("extra", {}) as Dictionary).get("radius", 0.3)), stump.y - 0.5, stump.y + 0.8, "stump"])
+
+	return things
+
+
 # A placed Serving Platter's row (catalog phase 8): the board on it and the portions left, 0 when empty.
 func _note_platter(id: int, row: Array, state: int) -> void:
 	if str(_structure_by_state(state).get("use", "")) != "serve":
@@ -5484,6 +5534,8 @@ const ROCK_NEAR_M := 40.0
 const ROCK_FAR_M := 50.0
 const ROCK_DRAW_M := 160.0
 const ROCK_CELL_M := 32.0
+const ROCK_SKIRT_REACH_M := 16.5   # a foot field's chunks lie at most this far from their rock (block_things)
+const BLOCK_ROCK_TOP := 0.7       # a rock's top over its spot, in radii (the server's _rock_top_share)
 const ROCK_BLOCK := 3        # cells a side of a drawing block (96 m)
 const ROCK_SKIRT_DRAW_M := 70.0    # talus chunks are small: drawn nearer than the rocks
 const ROCK_SKIRT_LOW_M := 30.0     # Low: talus only round the blocks nearest the player
@@ -5976,8 +6028,9 @@ const SKIRT_CHUNKS := RockSkirt.SKIRT_CHUNKS
 # the ground plane (y 0). Seeded by `variant`, so every skirt of a variant is the same mesh. [mesh, each chunk's points at unit radius (its convex
 # hull, scaled per rock by _skirt_hulls)]. Two chunks either touch or leave a gap of half a radius or more: a gap a foot could stick in is not made
 # (the physics engines' advice on walking over rubble, boulders/PLAN_big_boulders.md).
-# A foot field reaches up to 4.5 radii from its rock, past the server's keep_clear_m round it: a building put up inside one takes that rock's talus
-# off (server_items _bare_skirts_near), and the client draws and builds it again without.
+# A foot field reaches up to 4.5 radii from its rock, past the server's keep_clear_m round it: its chunks block a player's blueprint
+# (R-BUILD-BLUEPRINT-BLOCKERS). A town crew's building still takes that rock's talus off (server_items _bare_skirts_near), and the client draws and
+# builds it again without.
 func _skirt_mesh(variant: int) -> Array:
 	while _skirt_meshes.size() < SKIRT_VARIANTS * 2:
 		var plan: Dictionary = RockSkirt.layout(_skirt_meshes.size())   # the server reads the same layout: every chunk is a rock to break (R-RES-ALL-ROCKS-BREAK)

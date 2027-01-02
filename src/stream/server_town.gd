@@ -634,7 +634,7 @@ func _ledger_buildings(t: Dictionary) -> Array:
 			continue
 
 		var pre: String = "%s_%s_" % [t["id"], str(road.get("to", ""))]
-		var pieces: Array = (t.get("jobs", []) as Array).filter(func(j): return str(j.get("kind", "")) == "road" and str(j.get("id", "")).begins_with(pre))
+		var pieces: Array = (t.get("jobs", []) as Array).filter(func(j): return str(j.get("kind", "")) == "road" and str(j.get("id", "")).begins_with(pre) and not bool(j.get("mend", false)))
 		var done: int = pieces.filter(func(j): return str(j.get("state", "")) == "done").size()
 		rows.append([str(road.get("name", road.get("to", "road"))), "planned" if done == 0 else ("built" if done == pieces.size() else "under construction"), done, pieces.size()])
 
@@ -1828,7 +1828,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		TownEvening.sat_down(self, t_home, rec, false); preload("res://src/stream/town_fire_evening.gd").news(self, t_home, rec, seat)   # no inn yet, or a fire pick (R0): the evening at the town fire, no drink; Tom's "Today in town" (PR-B E2)
 		var tt: Dictionary = town_of(str(rec["town"]))
 		var mid: Vector2 = Vector2(float(tt["centre"]["stone"][0]), float(tt["centre"]["stone"][1])) if tt.has("centre") else Vector2(float(tt["x"]), float(tt["z"]))
-		return {"face": Vector3(mid.x, seat.y, mid.y), "work": false, "sit": TownCamp.camp_seats(tt), "at_fire": true}   # a meal at the fire, or a day off spent awake by it (on his bench; at_fire: company even standing, PR-C)
+		return {"face": Vector3(mid.x, seat.y, mid.y), "work": false, "sit": TownCamp.camp_seats(tt), "seat": seat, "at_fire": true}   # a meal at the fire, or a day off spent awake by it (on his bench; at_fire: company even standing, PR-C)
 
 	if not evening_seats.is_empty():
 		TownEvening.leave_seat(self, town_of(str(rec["town"])), str(rec["id"]))   # on shift: the inn seat is free again
@@ -1966,7 +1966,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		return {"face": temple.keeper_face(t, spot), "work": false}   # behind the altar, facing the door
 
 	if TownCamp.camp_days(t):
-		return {"face": _v3(Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))), "sit": TownCamp.camp_seats(t), "work": false}   # at the camp fire; on his bench once the benches stand
+		return {"face": _v3(Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))), "sit": TownCamp.camp_seats(t), "work": false, "seat": spot}   # at the camp fire; on his bench once the benches stand
 
 	var face: Vector2 = Vector2(float(t["hall"]["x"]), float(t["hall"]["z"])) if t["hall"] != null else Vector2(float(t["x"]), float(t["z"]))
 	return {"face": Vector3(face.x, spot.y, face.y), "work": false}
@@ -2592,6 +2592,7 @@ func tick(_delta: float) -> void:
 		temple.day(t)   # a temple site with no spot left looks again (town_temple.gd)
 		board.day(t)   # the job board: old word jobs end, a new one every word_days
 		_dig_pit_day(t)   # Pax: a clay pit or a beach sand dig when the yard runs low (Dave 22 Dec 2026)
+		preload("res://src/stream/town_road_mend.gd").day(self, t)   # L1b: a rough finished road piece gets a mend order (town_road_mend.gd)
 		_dirty = true
 		var reserve: int = _buy_reserve(t)   # tools come after all the wages, and only from the funds above the reserve (coordinator 20 Dec 2026: 3 copper axes took the funds from 408 to 89)
 
@@ -6203,7 +6204,7 @@ func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
 
 	var mid_at: Array = wc.get("middle", [(lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5])   # the plan's own middle (the pavilion's hexagon), else its box's
 	var middle: Vector3 = Vector3(float(mid_at[0]), 0.0, float(mid_at[1])).rotated(Vector3.UP, deg_to_rad(float(yaw)))
-	var anchor: Vector2 = mid - Vector2(middle.x, middle.z)
+	var anchor: Vector2 = mid + TownLots.spot_shift(t, w, k) - Vector2(middle.x, middle.z)   # a fixed place moved off a road or building keeps its turn (TownLots.level_lot)
 	var box: Vector3 = Vector3((lo.x + hi.x) * 0.5, 0.0, (lo.y + hi.y) * 0.5).rotated(Vector3.UP, deg_to_rad(float(yaw)))
 	var margin: float = float(cfg.get("lot_margin_m", 2.0))
 	var across: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(float(yaw)))   # the plan's x
@@ -6508,7 +6509,7 @@ func _lot_taken(t: Dictionary, w: String, rect: Dictionary) -> bool:
 	var mine: Rect2 = _lot_box(rect).grow(gap)
 
 	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) != "lot" or not job.has("rect") or str(job.get("id", "")).begins_with("%s_%s_lot" % [t["id"], w]):
+		if str(job.get("kind", "")) != "lot" or not job.has("rect") or job.has("of") or str(job.get("id", "")).begins_with("%s_%s_lot" % [t["id"], w]):
 			continue
 
 		var other: String = str(job["id"]).trim_prefix("%s_" % t["id"]).get_slice("_lot", 0)
@@ -6562,15 +6563,7 @@ func _level_lot(t: Dictionary, w: String, k: int, rect: Dictionary, what: String
 
 
 func _near_road(t: Dictionary, p: Vector2, r: float) -> bool:
-	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) in ["road", "path"] and job.has("a"):
-			var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
-			var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
-
-			if Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p) < r:
-				return true
-
-	return false
+	return TownLots.near_road(t, p, r)   # moved to town_lots.gd for the line cap
 
 
 func _plan_pieces(path: String) -> Array:
@@ -8603,9 +8596,9 @@ func _camp_pile_spot(t: Dictionary, item: String) -> Vector3:
 		return _camp_larder_spot(t, foods.find(item))
 
 	var mid: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
-	var n_b: int = maxi(int(cfg.get("camp", {}).get("benches", 4)), 1)
+	var n_b: int = maxi(int(cfg.get("camp", {}).get("pile_arcs", 4)), 1)   # its own count: the piles stay put when the bench ring grows (Dave 2 Jan 2027: 20 benches)
 	var k: int = maxi((RAW + ["straw"]).find(item), 0)
-	var a: float = TAU * (float(k) + 0.5) / float(n_b) + 0.4   # half way between bench k and bench k + 1
+	var a: float = TAU * (float(k) + 0.5) / float(n_b) + 0.4   # half way between two benches (of the old 4, and of the ring's 20)
 	return _v3(mid + Vector2.from_angle(a) * float(cfg.get("startup", {}).get("pile_m", 6.0)))
 
 
@@ -8733,7 +8726,7 @@ func _tools_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictionar
 
 	job["state"] = "working"
 	var mid: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
-	return {"sit": true, "work": true, "face": Vector3(mid.x, seat.y, mid.y)}   # on the bench, making tools
+	return {"sit": true, "work": true, "face": Vector3(mid.x, seat.y, mid.y), "seat": seat}   # on the bench, making tools
 
 
 # How far from the centre a worker looks for what he gathers: startup.gather_m for the first tools, else startup.fuel_gather_m
@@ -10310,7 +10303,8 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 		return false
 
 	var soil: Dictionary = {"have": int(job.get("soil", 0))}   # the soil his shovel cut, carried to the low spots (NPC same rules, Dave 23 Dec 2026)
-	var made: int = items.crew_level(Vector3(float(p[0]), float(job["patch_y"]), float(p[1])), spots, float(job["patch_y"]), int(cfg.get("level_ops", 4)), soil)
+	var per: Array = TownLots.spot_plan(self, t, job, p, spots)   # L1: a lot never edits a road or path; its pad and feather spots each at their own smooth height (town_lots.gd)
+	var made: int = items.crew_level(Vector3(float(p[0]), float(job["patch_y"]), float(p[1])), per[0], float(job["patch_y"]), int(cfg.get("level_ops", 4)), soil, per[1], per[2]) if not (per[0] as Array).is_empty() else 0
 	job["soil"] = int(soil["have"])
 
 	if soil.has("got"):   # cut sand, gravel or clay: not soil, kept to lay on the yard at the end

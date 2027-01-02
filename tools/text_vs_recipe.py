@@ -55,7 +55,7 @@ for f in TEXT:
         for rname, rs in [(m0.group(1), by_id[m0.group(1)])]:
             ok = {}
             for r in rs:
-                for ing, n in r["needs"]:
+                for ing, n in r["needs"] + r.get("keeps", []):   # "Keep 1 Stone in your pack": a kept tool's count is true text too (QA #199 crush_sand)
                     ok.setdefault(name.get(ing, ing).lower(), set()).add(n)
             for ing, ns in ok.items():
                 for form in plural_forms(ing):

@@ -750,15 +750,15 @@ func _deep_enough(c: Dictionary, at: Vector3, way: Vector2) -> bool:
 
 # Placing the blueprint with the hammer (server_items._place hands it over): on water of any depth under its middle and its four corners
 # (PlacementRules.boat_on_water), its origin at the water's surface. Returns the refusal said to the player, "" when placed.
-func place(peer: int, at: Vector3, yaw_deg: int, kind: String, blueprint: Dictionary) -> String:
+func place(peer: int, at: Vector3, yaw_deg: int, kind: String, blueprint: Dictionary, from_plan: bool = false) -> String:   # from_plan: a saved plan's piece, from PLAN_PIECE_REACH_M
 	var def: Dictionary = host._structures.get(kind, {})
 	var c: Dictionary = cfg_of(def)
 
 	if not host._peer_pos.has(peer) or not at.is_finite():
 		return _refuse(peer, "The game does not know where you are yet. Try again in a moment.")
 
-	if (host._peer_pos[peer] as Vector3).distance_to(Vector3(at.x, (host._peer_pos[peer] as Vector3).y, at.z)) > host.PLACE_REACH_M + 3.0:
-		return _refuse(peer, "Too far to place that.")   # a raft is wide: its middle may be a little past the usual reach
+	if (host._peer_pos[peer] as Vector3).distance_to(Vector3(at.x, (host._peer_pos[peer] as Vector3).y, at.z)) > PlacementRules.place_reach_of(not blueprint.is_empty(), from_plan, host.PLACE_REACH_M + 3.0):
+		return _refuse(peer, "Too far to place that.")   # a raft is wide: its middle may be a little past the usual reach; a blueprint from BLUEPRINT_REACH_M (R-BUILD-BLUEPRINT-REACH)
 
 	if host.water_depth_at.is_valid() and not PlacementRules.boat_on_water(def, at, deg_to_rad(float(yaw_deg)), func(x: float, z: float) -> float: return float(host.water_depth_at.call(Vector3(x, at.y, z)))):
 		return _refuse(peer, "A %s must float on water: water under all of it." % str(c.get("noun", "raft")))   # any depth (Dave 15 Dec 2026)
