@@ -1223,7 +1223,7 @@ func _test_evening() -> void:
 	bar.stock = {"herbal_tea": 10, "fruit_juice": 10, "milk": 10}   # full rows: an inn seat here would take a drink
 	var taken_before: int = bar.taken.size()
 	var at_fire: Dictionary = town._plan_of(dd)
-	check(not bool(at_fire.get("sit", false)) and at_fire.has("face") and bar.taken.size() == taken_before and int(town.staff["eve_d"]["purse"]) == 20 and int(town.staff["eve_d"].get("out_day", -1)) == d, "at the fire his evening is set; no inn drink, no pay (%s)" % str(at_fire))
+	check(not bool(at_fire.get("sit", false)) and bool(at_fire.get("at_fire", false)) and at_fire.has("face") and bar.taken.size() == taken_before and int(town.staff["eve_d"]["purse"]) == 20 and int(town.staff["eve_d"].get("out_day", -1)) == d, "at the fire his evening is set; no inn drink, no pay (%s)" % str(at_fire))
 	var f13: Vector3 = town.fire_spot({"town": "eve", "slot": 13})
 	check(f13.distance_to(fire_d) > 0.5, "fire seats: slot 4 and slot 13 are different spots (second ring)")
 	town.free_time = real_free
@@ -1453,6 +1453,17 @@ func _test_houses() -> void:
 	check(town._home_of(t, tom) == "house_1" and town._beds_free(t) == beds_before + 2 and int(tom_bed[1]) == 1 and (tom_bed[0] as Vector3).is_equal_approx(Vector3(99.2, 14.42, 201.3))
 		and (ann_bed[0] as Vector3).is_equal_approx(Vector3(100.6, 14.42, 201.3)) and far.has("goal") and (far["goal"] as Vector3).distance_to(town._spot_in(t, "house_1", [0.0, -5.5])) < 0.01,
 		"the house stands: they sleep in its two beds upstairs; at night he walks to its stairs; two inn beds come free (%s / %s)" % [str(tom_bed), str(far)])
+	var inn_was: Variant = t.get("inn")
+	t["inn"] = {"state": "built", "anchor": [0.0, 10.0, 0.0], "yaw": 0.0}   # NPC scale A2: the inn bed turn skips staff with a house
+	var inn_beds: Array = town._plan_beds(str(town.cfg.get("works", {}).get("inn", {}).get("plan", "")))
+	var pax_bed: Array = town._inn_bed(t, town.staff[pax])
+	check(not inn_beds.is_empty() and pax_bed == town._bed_at(t, "inn", inn_beds[0]), "Pax (after Tom, who has a house) takes the first inn bed (%s)" % str(pax_bed))
+
+	if inn_was == null:
+		t.erase("inn")
+	else:
+		t["inn"] = inn_was
+
 	var funds: int = int(t["funds_copper"])
 	var purse: int = int(ann.get("purse", 0))
 	town._pay_inn(t, ann)
@@ -2092,6 +2103,7 @@ func _test_board() -> void:
 	town.staff = {"bd_k": {"id": "bd_k", "town": "bd", "name": "Bren", "role": "keeper", "wage_copper": 30, "slot": 0}, "bd_w": {"id": "bd_w", "town": "bd", "name": "Ivo", "role": "worker", "wage_copper": 20, "slot": 1}}
 	var wc: Dictionary = town.cfg["works"]["job_board"]
 	check(int(wc["prio"]) - 5 > int(town.cfg["works"]["butcher_pot"]["prio"]) and int(wc["prio"]) < 500, "the board's lot comes after the trades' works, before logging")
+	check((town.cfg["board"]["items"] as Array).has("lumber") and (town.cfg["board"]["items"] as Array).has("candle"), "the board asks for lumber and candles too (PR-A)")
 	check(int(town._plan_pieces(str(wc["plan"]))[0]["bp"]) == 160, "the board is a Sign")
 	t["store"] = {"iron_ore": 4}
 	bd.post(t, [["iron_ore", 30, "bd_hall_build"]])
@@ -2117,13 +2129,24 @@ func _test_board() -> void:
 	check(talk.said.size() == n_said, "a sign that is not a town board: no page")
 	t["jobs"][0]["blocked_day"] = 0
 	fake.pack = {"iron_ore": 12}
+	town.caravan.name_of = func(_p): return "Mara"   # the player's shown character name (server_players.name_of)
+	t["jobs"][0]["name"] = "the town hall"
 	var said: String = bd.effect(7, "bd_k", "deliver")
+	check((t.get("thanks", []) as Array).size() == 1 and str(t["thanks"][0][1]) == "Mara", "12 ore (thanks_min 10): the Notices thank her by her character name (%s)" % str(t.get("thanks", [])))
+	check(preload("res://src/stream/town_fire_evening.gd").thanks_lines(town, t) == ["Thanks to Mara: iron ore for the town hall."], "the thank-you line (%s)" % str(preload("res://src/stream/town_fire_evening.gd").thanks_lines(town, t)))
+	var td: int = town._day(town._now())
+	var fe_t: Dictionary = {"thanks": [[td, "Mara", 12, "iron_ore", "the town hall"], [td, "Jon", 20, "lumber", "the inn"], [td, "Ria", 10, "lumber", "the town hall"], [td - 2, "Old", 10, "clay", "the kiln"]]}
+	check(preload("res://src/stream/town_fire_evening.gd").thanks_lines(town, fe_t) == ["Thanks to Mara and Ria: iron ore and lumber for the town hall.", "Thanks to Jon: lumber for the inn."],
+		"two givers share the hall's line, the newest building first; rows past thanks_days are gone (%s)" % str(preload("res://src/stream/town_fire_evening.gd").thanks_lines(town, fe_t)))
 	check(not t["jobs"][0].has("blocked_day"), "a hand-in unblocks the order")
 	check(town.rep_group_name("town:bd") == "Ashby", "town reputation is named for the town")
 	check(fake.coins == 25 and int(t["jobs"][0]["stock"]["iron_ore"]) == 12 and int(t["funds_copper"]) == 975 and int(fake.rep.get("town:bd", 0)) == 1 and said.contains("25 copper"),
 		"the keeper takes 12 ore at value +5%% (12 x 10 / 5 x 1.05 = 25 copper), into the hall's stock, +1 town reputation (%d, %s)" % [fake.coins, said])
 	fake.pack = {"iron_ore": 6}
-	bd.effect(7, "bd_k", "deliver")
+	town.cfg["board"]["thanks_min"] = 5   # 6 ore would be thanked ...
+	bd.effect(7, "bd_k", "deliver_quiet")
+	town.cfg["board"]["thanks_min"] = 10
+	check((t.get("thanks", []) as Array).size() == 1, "... but she asked to leave her name off: no new thank-you row")
 	check(fake.coins == 37 and int(fake.rep.get("town:bd", 0)) == 1 and int(t["board"]["jobs"][0]["got"]) == 18, "the same job the same day: paid, no second reputation")
 	fake.pack = {"iron_ore": 50}
 	shops.offers = {"iron_ore": [["hob", "iron_ore", 3, 5]]}
@@ -5403,7 +5426,11 @@ func _init() -> void:
 	check(sales.bought == 10 and int(t2["funds_copper"]) == before_sale + 20, "Tom sold the ten logs for 20 copper, once (%d logs, funds %d -> %d)" % [sales.bought, before_sale, int(t2["funds_copper"])])
 	check(int(fake.piles.get(900, -1)) == 0, "the pile is empty")
 	var miners: int = (t2["staff"] as Array).filter(func(id): return str(again[0].staff[id]["role"]) == "miner").size()
-	check(miners == 0 and (t2["staff"] as Array).filter(func(id): return str(again[0].staff[id]["role"]) != "guard").size() == 6 and (t2["jobs"] as Array).filter(func(j): return str(j["kind"]) == "mine").is_empty(), "flat ground, no road to the mountains: no miners and no mine orders (%d miners)" % miners)
+	var inn_up: bool = str(t2.get("inn", {}).get("state", "")) == "built"   # base L1/L2 with the stack: hall and inn stand by day 113 here, and Tom hires the inn's staff (server_town.gd "for the inn")
+	var first_staff: int = (t2["staff"] as Array).filter(func(id): return not str(again[0].staff[id]["role"]) in ["guard", "innkeeper"]).size()
+	var hosts: int = (t2["staff"] as Array).filter(func(id): return str(again[0].staff[id]["role"]) == "innkeeper").size()
+	check(hosts == (2 if inn_up else 0), "innkeepers come only once the inn stands (%d, inn built %s)" % [hosts, str(inn_up)])
+	check(miners == 0 and first_staff == 6 and (t2["jobs"] as Array).filter(func(j): return str(j["kind"]) == "mine").is_empty(), "flat ground, no road to the mountains: no miners and no mine orders (%d miners, %d first staff, inn built %s)" % [miners, first_staff, str(inn_up)])
 
 	# The hall set before Pax is hired: Pax plans when Tom hires him.
 	var early: String = again[0].admin_act("admin", Vector3(6000.0, 0.0, 1000.0))
@@ -7882,6 +7909,44 @@ func _test_build_crews() -> void:
 	check(town._road_stage(hb) != "mountain" and int(hb_hall.get("crew_n", 0)) == int(town.cfg["build_crews"].get("hall_build_crew", 6)) and not hb_inn.has("crew_now"),
 		"Mountain Rd done, the sawmill stands: the hall's sites get hall_build_crew hands and the only building crew; the inn waits (Lane A d23e9ba4: 2 hands, the inn took the rest, hall 81 of 642 by d21) (%s, %s)" % [str(hb_hall), str(hb_inn)])
 	check(int(hb.get("hands_short", -1)) == int(hb_hall.get("crew_n", 0)), "no worker on staff: the hall's %d hands count as short, so hire by need goes on past Mountain Rd (coordinator 29 Dec 2026) (%s)" % [int(hb_hall.get("crew_n", 0)), str(hb.get("hands_short"))])
+	# Part 4 B1 (TOWN_HALL_TO_DAY21_PART4; coordinator 1 Jan 2027): the hall stands, the inn (661 pieces, a big building) gets the hall's crew,
+	# the warehouse (204) keeps crew 2; the big crew leaves big_keep workers for felling and hauls, and with fewer hands takes what there is.
+	# An old saved town (the hall built, the inn laid, no crew keys) gets it at the next crew pick, with no reset.
+	var bc4: Dictionary = town.cfg["build_crews"]
+	var b4_inn: Dictionary = {"id": "b4_inn_build", "kind": "build", "works": "inn", "prio": 435, "state": "open", "after": [], "workers": []}
+	var b4_wh: Dictionary = {"id": "b4_warehouse_build", "kind": "build", "works": "warehouse", "prio": 445, "state": "open", "after": [], "workers": []}
+	var b4_ids: Array = []
+
+	for k in 14:
+		town.staff["b4_s%d" % k] = {"id": "b4_s%d" % k, "town": "b4", "role": "worker" if k < 8 else "gatherer"}
+		b4_ids.append("b4_s%d" % k)
+
+	var b4: Dictionary = {"id": "b4", "jobs": [{"id": "b4_sawmill", "kind": "build", "works": "sawmill", "state": "done", "after": [], "workers": []}, b4_inn, b4_wh],
+		"log": [], "staff": b4_ids, "sea_go": true, "works": ["town_hall", "sawmill"], "town_hall": {"state": "built"}}
+	TownScript.BuildOrder.pick_crews(town, b4)
+	check(TownScript.BuildOrder.big_works(town, "inn") and not TownScript.BuildOrder.big_works(town, "warehouse") and int(bc4.get("big_sites", 0)) == 300,
+		"the inn is a big building (%d pieces), the warehouse is not" % town._plan_pieces(str(town.cfg["works"]["inn"]["plan"])).size())
+	check(int(b4_inn.get("crew_n", 0)) == int(bc4["hall_build_crew"]) and int(b4_inn.get("crew_cap", 0)) == 8 - int(bc4["big_keep"]) and int(b4_wh.get("crew_n", 0)) == int(bc4["crew"]) and not b4_wh.has("crew_cap"),
+		"8 workers: the inn's crew is the hall's 6 (it takes at most 8 - big_keep 2), the warehouse crew 2 (%s, %s)" % [str(b4_inn), str(b4_wh)])
+
+	for k in range(3, 8):
+		town.staff["b4_s%d" % k]["role"] = "gatherer"   # 3 workers left
+
+	b4.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, b4)
+	check(int(b4_inn.get("crew_n", 0)) == int(bc4["hall_build_crew"]) and int(b4_inn.get("crew_cap", 0)) == int(bc4["crew"]) and int(b4.get("hands_short", 0)) > 0,
+		"3 workers: the inn still wants 6 (hire by need: %d short) but takes at most 2 now, so 1 worker still fells and hauls (%s)" % [int(b4.get("hands_short", 0)), str(b4_inn)])
+	b4_inn["workers"] = ["b4_s0"]
+	check(TownScript.BuildOrder.crew_wants(town, b4_inn), "1 builder on it: the inn takes the next worker and does not wait for 6")
+	b4_inn["workers"] = ["b4_s0", "b4_s1"]
+	check(not TownScript.BuildOrder.crew_wants(town, b4_inn), "2 builders on it with 3 workers: the third stays free for felling and hauls (big_keep)")
+	b4_inn["workers"] = []
+	check((b4["log"] as Array).filter(func(l): return str(l[2]).begins_with("big crew day")).size() == 1, "one \"big crew day\" line a game day for the long-run pass lines (%s)" % str(b4["log"]))
+	b4["works"].append("inn")   # the inn's structure stands: its fittings order keeps crew 2, the big crew is free
+	b4.erase("crews_at")
+	TownScript.BuildOrder.pick_crews(town, b4)
+	check(int(b4_inn.get("crew_n", 0)) == int(bc4["crew"]) and not b4_inn.has("crew_cap"), "the inn stands: its fittings get crew 2, not 6 (R-NPC-TOWN-BUILD-PARTS) (%s)" % str(b4_inn))
+
 	for k in 8:
 		town.staff["hb_w%d" % k] = {"id": "hb_w%d" % k, "town": "hb", "role": "worker"}
 
