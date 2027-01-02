@@ -8,6 +8,7 @@ extends SceneTree
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
+const Rules := preload("res://src/shared/placement_rules.gd")
 
 var failures: int = 0
 var items
@@ -96,7 +97,7 @@ func _init() -> void:
 	items._fire_gap_m = gap_was
 	give("chest_kit", 1)
 	place("chest_kit", Vector3(2.6, 10.0, 0.5))   # 0.78 m from the fire, inside the 1 m gap (Dave 9 Dec)
-	check(said.has("Something is in the way."), "a chest within the gap of a fire: told so (%s)" % str(said))
+	check(said.has("Something is in the way: a fire."), "a chest within the gap of a fire: told so, and what is in the way (QA #243) (%s)" % str(said))
 
 	# Lean-to and bed.
 	place("lean_to_kit", Vector3(8.0, 10.0, 6.0))
@@ -110,7 +111,7 @@ func _init() -> void:
 	place("rough_bed_kit", Vector3(8.0, 10.0, 6.0), 37)
 	check(rows("rough_bed") == 1 and said.is_empty(), "a rough bed goes inside the lean-to (%s)" % str(said))
 	place("rough_bed_kit", Vector3(8.9, 10.0, 6.0))
-	check(rows("rough_bed") == 1 and said.has("Something is in the way."), "a second bed 0.9 m to the side, within the 1 m gap, is refused (%s)" % str(said))
+	check(rows("rough_bed") == 1 and said.has("Something is in the way: %s." % items.table.name_of(items.table.number_of("rough_bed"))), "a second bed 0.9 m to the side, within the 1 m gap, is refused (%s)" % str(said))
 	var bed_row: Dictionary = {}
 
 	for k in items._items:
@@ -128,7 +129,7 @@ func _init() -> void:
 	items.water_depth_at = Callable()
 	items.ground_height = func(x, _z): return 10.0 + (float(x) - 20.0) * 4.0
 	place("chest_kit", Vector3(20.0, 10.0, 10.0))
-	check(said.has("The ground is too steep there."), "a chest on a 4 m per metre slope: told so (%s)" % str(said))
+	check(said.has("The ground is too steep there: dig or fill it level first."), "a chest on a 4 m per metre slope: told so (%s)" % str(said))
 	items.ground_height = func(_x, _z): return ground[0]
 	give("campfire_pot_kit", 1)
 	place("campfire_pot_kit", Vector3(-20.0, 10.0, -10.0))
@@ -146,7 +147,7 @@ func _init() -> void:
 		if items._items[k].has("fire") and Vector2(items._items[k]["pos"].x + 9.5, items._items[k]["pos"].z - 20.5).length() < 0.1:
 			laid = items._items[k]
 
-	check(rows("campfire_kit") == fires_before + 1 and not said.has("Something is in the way."), "a fire on a foundation is laid (%s)" % str(said))
+	check(rows("campfire_kit") == fires_before + 1 and not said.any(func(s): return str(s).begins_with("Something is in the way")), "a fire on a foundation is laid (%s)" % str(said))
 	var top_m: float = float(items._structures["foundation_section"].get("top_m", 0.3))
 	check(not laid.is_empty() and absf(float(laid["pos"].y) - (base_at.y + top_m)) < 0.01, "on the foundation's top, %.2f m (%s)" % [base_at.y + top_m, str(laid.get("pos", "none"))])
 	# R-BUILD-PLACE-FREE (Dave 10 Dec 2026): near another player's permanent things only a clan mate builds; the ghost's ask says the same.
@@ -167,12 +168,47 @@ func _init() -> void:
 	items.others_near_m = 0.0
 	var land_off: String = items._others_near(1, "foundation_section", theirs + Vector3(40.0, 0.0, 0.0))
 	items.others_near_m = keep_m
+	# The ghost's ask hears that refusal from a blueprint's reach (review of #3201): 20 m off it answers why; past BLUEPRINT_REACH_M, and a plain no-wheel
+	# kit past the hand reach, get no answer.
+	var heard: Array = []
+	items.send_wheel_share = func(_p: int, _at: Vector3, _yaw: int, percent: int, why: String) -> void: heard.append([percent, why])
+	var stood: Vector3 = items._peer_pos[1]
+	items.report_position(1, theirs + Vector3(40.0, 0.0, 20.0))
+	items._wheel_ask(1, 0, items.table.number_of("foundation_section_kit"), theirs + Vector3(40.0, 0.0, 0.0))
+	items._wheel_ask(1, 0, items.table.number_of("foundation_section_kit"), theirs + Vector3(40.0, 0.0, 20.0 + Rules.BLUEPRINT_REACH_M + 5.0))
 	items.land_why = Callable()
+	items._wheel_ask(1, 0, items.table.number_of("foundation_section_kit"), theirs + Vector3(40.0, 0.0, 0.0))
+	items.send_wheel_share = Callable()
+	items.report_position(1, stood)
+	check(heard.size() == 1 and int(heard[0][0]) == -1 and str(heard[0][1]).contains("Oak"), "the ghost hears the refusal 20 m off, not past the blueprint reach, and no plain answer past the hand reach (%s)" % str(heard))
 	check(land_far.contains("Oak") and crew_land.contains("Oak") and land_off.contains("Oak"), "another clan's land refuses; a town crew is refused too; with the 10 m rule off it still refuses (%s / %s / %s)" % [land_far, crew_land, land_off])
 	items._items[items._next_id] = {"number": items.table.number_of("foundation_section"), "count": 1, "pos": theirs + Vector3(100.0, 0.0, 0.0), "left": 1.0e9, "wear": 0, "struct": {"kind": "foundation_section", "yaw": 0.0, "owner": "town_1"}}
 	items._next_id += 1
 	check(not items.others_in("placenotice01", theirs + Vector3(100.0, 0.0, 0.0), 8.0), "a town's own thing does not stop a claim")
 	check(items.others_in("placenotice01", theirs + Vector3(4.0, 0.0, 0.0), 8.0) and not items.others_in("placenotice01", theirs + Vector3(40.0, 0.0, 0.0), 8.0), "others_in finds another player's foundation within 8 m, not 40 m away")
+	# QA #243: the refusal names what is in the way: a fire, the piece, or the blueprint of the piece. A saved plan's pieces (one each 150 ms) say no
+	# "Blueprint down", so the next piece does not hide a refusal; a hand blueprint still says it.
+	var piece_name: String = items.table.name_of(items.table.number_of(str(items._structures["foundation_section"].get("item", "foundation_section"))))
+	check(items._in_the_way({"fire": {}, "pos": Vector3.ZERO}) == "a fire", "a fire is named \"a fire\"")
+	check(items._in_the_way({"struct": {"kind": "foundation_section"}}) == piece_name, "a piece is named by its item name (%s)" % piece_name)
+	check(items._in_the_way({"struct": {"kind": "foundation_section", "site": {}}}) == "the blueprint of " + piece_name, "a site is \"the blueprint of\" its piece")
+	check(items._in_the_way({"struct": {"kind": "no_such_piece"}}) == "no such piece", "an unknown kind falls back to its key with spaces")
+	var bps: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/blueprints.json")) as Dictionary)["blueprints"]
+	var lot: Vector3 = Vector3(-20.0, 10.0, -20.0)
+	give("stone_hammer", 1)
+	items.report_position(1, Vector3(lot.x, 10.0, lot.z + 2.0))
+	said.clear()
+	var hand_id: int = items._next_id
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bps["log_foundation"]["number"]), 0, 0, lot)
+	check(items._items.has(hand_id) and said.has("Blueprint down. Hit it with a hammer to add the materials."), "a hand blueprint says Blueprint down (%s)" % str(said))
+	said.clear()
+	var plan_id: int = items._next_id
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bps["log_workbench"]["number"]), Rules.PLAN_PLACE_FLAG + Rules.PLAN_FIRST_FLAG, 0, lot + Vector3(8.0, 0.0, 0.0))
+	check(items._items.has(plan_id) and items._items[plan_id]["struct"].has("site") and not said.any(func(s): return str(s).begins_with("Blueprint down")), "a plan piece is placed with no Blueprint down line (%s)" % str(said))
+	said.clear()
+	var bench_name: String = items.table.name_of(items.table.number_of("log_workbench"))
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bps["log_workbench"]["number"]), Rules.PLAN_PLACE_FLAG, 0, lot + Vector3(8.3, 0.0, 0.0))   # two stations keep gap_m ("close")
+	check(said.has("Something is in the way: the blueprint of %s." % bench_name), "a plan piece beside another station's site names the blueprint in the way (%s)" % str(said))
 	print("placement notices: %d failures" % failures)
 	items._finish_writer()
 	quit(1 if failures > 0 else 0)

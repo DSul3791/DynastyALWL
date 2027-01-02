@@ -472,7 +472,7 @@ func make_step(t: Dictionary, rec: Dictionary, b: Dictionary, npc: Dictionary) -
 		return {"goal": town._via_road(rec, npc, at), "mps": 1.3}
 
 	if not job.has("until"):
-		job["until"] = town._now() + float(r.get("craft_s", 10.0)) * float(bc.get("time_x", 60.0)) * float(job["sets"])
+		job["until"] = town._now() + float(r.get("craft_s", 10.0)) * float(bc.get("time_x", 24.0)) * float(job["sets"])
 		town._dirty = true
 
 	if town._now() >= float(job["until"]):

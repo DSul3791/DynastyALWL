@@ -16,6 +16,7 @@ KNOWN_OPEN = {}
 GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUD-INNER-VOICE-PICK": ["test_inner_voice_profile"],
     "R-BUILD-BLUEPRINT-ORDER": ["test_blueprint_order"],
+    "R-BUILD-BLUEPRINT-BLOCKERS": ["test_placement_blockers"],
     "R-BUILD-STAIR-TOP": ["test_placement_rules"],
     "R-BUILD-SNAP-TOGGLE": ["test_placement_rules"],
     "R-BUILD-SAVED-PLANS": ["test_building_plans", "test_clear_sites"],
@@ -24,6 +25,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-RES-LOGS-STAY": ["test_server_items"],
     "R-SOUND-SOFT-STEPS": ["test_slot_sounds"],
     "R-BUILD-FIREPLACE-FIRE": ["test_lit_fixture"],
+    "R-BUILD-FIREPLACE-CAMPFIRE": ["test_fireplace_hearth"],
     "R-ANIMAL-BEAR": ["test_bear_threat"],
     "R-ANIMAL-GOBLIN-RAIDERS": ["test_goblin_raiders"],
     "R-ANIMAL-BEAR-SPEED": ["test_bear_threat", "test_flee_lope"],
@@ -115,7 +117,9 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-NPC-TOWN-EARLY-MINING": ["test_town_account"],
     "R-NPC-TOWN-NEAREST-ROCK": ["test_town"],
     "R-NPC-TOWN-PLANT-PATHS": ["test_town", "test_survey_road"],
+    "R-NPC-TOWN-CAMP-BENCHES": ["test_fire_benches"],
     "R-NPC-TOWN-DROPOFF-SALE": ["test_town_deposit"],
+    "R-NPC-TOWN-CENTRE-LOGS": ["test_town_centre_logs"],
     "R-NPC-TOWN-BUILD-PARTS": ["test_town_fit", "test_town"],
     "R-NPC-SAME-RULES": ["test_town", "test_town_founding_items", "test_npc_walk_world"],
     "R-RES-COPPER-TIN": ["test_resource_landscape", "test_copper_rocks"],
@@ -604,6 +608,7 @@ def saved_plans():
     server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     check("R-BUILD-SAVED-PLANS", "blueprints.can_afford(" not in held and "PlacementRules.PLAN_PLACE_FLAG" in held and "PlacementRules.place_reach_of(" in server, "a plan places as sites without the materials, far pieces in reach")
     check("R-BUILD-SAVED-PLANS", "_plan_batch_id(_items[other]) == batch" in server and "PlacementRules.PLAN_FIRST_FLAG" in held, "Remove blueprints takes the aimed plan only (plan batch; the first piece starts one)")
+    check("R-BUILD-SAVED-PLANS", '_plan_queue.filter(func(piece): return not piece.has("yaw_f")) + pipes' in held, "a plan's pipes go after its pieces, so the first piece sent carries PLAN_FIRST_FLAG (a pipe-first plan joined the plan before it)")
 
 
 def blueprint_reach():
@@ -612,15 +617,18 @@ def blueprint_reach():
     server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     held = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
     check("R-BUILD-BLUEPRINT-REACH", "static func place_reach_of(" in rules and "PlacementRules.place_reach_of(not blueprint.is_empty(), from_plan" in server, "placing a blueprint uses the blueprint reach, not the hand reach")
+    own = [(ROOT / ("src/stream/server_%s.gd" % k)).read_text(encoding="utf-8") for k in ("rafts", "mines", "bridges")]
+    check("R-BUILD-BLUEPRINT-REACH", all("PlacementRules.place_reach_of(not blueprint.is_empty(), from_plan" in t for t in own) and "blueprint, from_plan)" in server and "place_reach_of(_blueprinting(), false, PLACE_REACH_M)" in held and "BLUEPRINT_REACH_M - 1.0 if _blueprinting() else BOAT_AIM_M" in held and "if is_nan(here) and _blueprinting():" in held, "rafts, mine shafts and bridges place a blueprint (and a plan's piece) from the blueprint reach too, and their ghosts aim that far")
     check("R-BUILD-BLUEPRINT-REACH", "BLUEPRINT_REACH_M if _blueprinting()" in held, "the ghost aims as far as a blueprint may go")
     check("R-BUILD-BLUEPRINT-REACH", "_site_reach_m(" in server and "the hammer cannot put materials in from 25 m" in (ROOT / "src/worldgen/tools/test_blueprint_kinds.gd").read_text(encoding="utf-8"), "materials go in only by a hammer hit within the hand reach (test_blueprint_kinds)")
 
 
 def snap_all():
-    """R-BUILD-SNAP-ALL (slice 1): ceilings and walls snap on pieces with no foundation; a wall end snaps to a pillar."""
+    """R-BUILD-SNAP-ALL: every building piece snaps to every other (slices 1 to 3)."""
     rules = (ROOT / "src/shared/placement_rules.gd").read_text(encoding="utf-8")
     check("R-BUILD-SNAP-ALL", "static func ceiling_on_pieces(" in rules and "static func wall_on_pieces(" in rules and 'piece_kind == "wall" and other == PILLAR_KIND' in rules, "ceilings and walls snap on other pieces, a wall end to a pillar (slice 1)")
     check("R-BUILD-SNAP-ALL", 'ceiling_on_pieces(cfg, def, spot, rows, gables) if piece_kind == "floor" else wall_on_pieces(cfg, def, spot, rows, gables)' in rules, "snap() offers the slice 1 joins")
+    check("R-BUILD-SNAP-ALL", all(f"static func {name}(" in rules for name in ("foundation_under", "ladder_spot", "pillar_on_tops")), "a foundation under a piece, ladders on faces and edges, pillars on wall tops and beam ends (slices 2 and 3)")
 
 
 def tier_materials():

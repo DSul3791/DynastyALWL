@@ -431,13 +431,30 @@ func _init() -> void:
 	npcs.town_plan = func(_npc): return {"goal": goal, "mps": 1.1}
 	var in_wall: int = 0
 	var was: Vector3 = npcs.npcs["walker"]["pos"]
+	var still_ticks: int = 0
 
 	for i in 600:
 		npcs.tick(0.1)
 		var at: Vector3 = npcs.npcs["walker"]["pos"]
+		still_ticks += 1
 
-		if (was.x - 105.0) * (at.x - 105.0) <= 0.0 and was != at and absf(lerpf(was.z, at.z, (105.0 - was.x) / maxf(absf(at.x - was.x), 0.001) * signf(at.x - was.x)) - 100.0) < 6.3:
-			in_wall += 1   # this move crossed the wall's line within its length (a 2.2 m stride hops a 0.3 m wall unseen by a spot check)
+		if (was.x - 105.0) * (at.x - 105.0) <= 0.0 and was != at and absf(lerpf(was.z, at.z, (105.0 - was.x) / maxf(absf(at.x - was.x), 0.001) * signf(at.x - was.x)) - 100.0) < 6.0:
+			# This move's straight line crosses the wall (a 2.2 m stride hops a 0.3 m wall unseen by a spot check). A stride walked round the wall's
+			# end in 0.5 m pieces also has a straight line through the wall's end: it is a hop only if going round the nearer end is longer than
+			# the stride could be (1.1 m/s for the time since the last move, at most a 0.5 Hz step of 2.1 s).
+			var stride_m: float = minf(1.1 * 0.1 * float(still_ticks), 1.1 * 2.1) + 0.05
+			var round_m: float = minf(Vector2(was.x - 105.0, was.z - 106.0).length() + Vector2(at.x - 105.0, at.z - 106.0).length(),
+				Vector2(was.x - 105.0, was.z - 94.0).length() + Vector2(at.x - 105.0, at.z - 94.0).length())
+
+			var verdict: String = "HOP (through the wall)" if round_m > stride_m else "excused (round the wall end)"
+			print("walker move across the wall line: %s from %s to %s at tick %d, %.1f s since the last move, round the end %.2f m, stride at most %.2f m"
+				% [verdict, str(was), str(at), i, 0.1 * float(still_ticks), round_m, stride_m])
+
+			if round_m > stride_m:
+				in_wall += 1
+
+		if was != at:
+			still_ticks = 0
 
 		was = at
 
