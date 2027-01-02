@@ -92,6 +92,19 @@ func place(peer: int, at: Vector3, yaw_deg: int, lift: int, kind: String, bluepr
 
 	var ramp_a: Vector3 = at - BridgeRules.forward(float(yaw_deg)) * float(s["ra"])
 	var ramp_b: Vector3 = far + BridgeRules.forward(float(yaw_deg)) * float(s["rb"])
+	if peer != host.CREW_PEER:   # the ramps stand on the ground: they take the blockers of any piece (R-BUILD-BLUEPRINT-BLOCKERS); the deck spans
+		for ramp in [[ramp_a, at], [far, ramp_b]]:
+			var from: Vector3 = ramp[0]
+			var to: Vector3 = ramp[1]
+			var low: float = float(ground.call(from.x, from.z))
+			var high: float = float(ground.call(to.x, to.z))
+			var box: Array = [Vector2(from.x + to.x, from.z + to.z) * 0.5, Vector2(float(def.get("footprint_x", 2.0)), Vector2(to.x - from.x, to.z - from.z).length()) * 0.5,
+					deg_to_rad(float(yaw_deg)), minf(low, high) - PlacementRules.BLOCK_UNDER_M, maxf(low, high) + PlacementRules.BLOCK_OVER_M]
+			var blocked: String = host._footprint_refusal(kind, from.lerp(to, 0.5), yaw_deg, true, box)
+
+			if blocked != "":
+				return _refuse(peer, blocked)
+
 	var steps: int = maxi(2, ceili(ramp_a.distance_to(ramp_b) / 5.0))
 	var along: Array = [s["pos"]]   # the middle first (R-BUILD-CLAN-OWN asked here before), then every 5 m from ramp end to ramp end
 

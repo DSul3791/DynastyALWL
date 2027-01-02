@@ -2607,6 +2607,26 @@ func _block_things(at: Vector3, reach: float) -> Array:
 	return things
 
 
+# Changes when a thing that may block appears or goes (a rock broken up, a bed lifted): the kept looks are made again.
+func _block_rev() -> Vector2i:
+	return _inv.block_rev() if _inv.has_method("block_rev") else Vector2i.ZERO
+
+
+# _blocked_why for the ghost in hand, looked at again only when it moves, turns, changes piece, or the trees or things change (as _over_tree).
+var _block_look_key: Array = []
+var _block_look_why: String = ""
+
+
+func _footprint_why(kit: String, at: Vector3, yaw_deg: int, on_ground: bool, rows: Array) -> String:
+	var key: Array = [Vector3i((at / TREE_LOOK_M).round()), yaw_deg, kit, on_ground, int(trunks_version.call()) if trunks_version.is_valid() else 0, _block_rev()]
+
+	if key != _block_look_key:
+		_block_look_key = key
+		_block_look_why = _blocked_why(kit, at, float(yaw_deg), on_ground, _block_things(at, PlacementRules.footprint_reach(_placement, kit)), _bed_rows(rows))
+
+	return _block_look_why
+
+
 # The garden beds and plots among the placed rows.
 func _bed_rows(rows: Array) -> Array:
 	return rows.filter(func(row): return PlacementRules.is_bed(PlacementRules.structure_of_state(_placement, int(row["state"]))))
@@ -2637,15 +2657,14 @@ func _blocked_why(kit: String, at: Vector3, yaw_deg: float, on_ground: bool, thi
 # ones above them had nothing to stand on): every piece is checked where it would go, as the server checks it, for a tree trunk through it
 # (PlacementRules.over_trunk), for what blocks its footprint (_blocked_why) and, for a foundation, ground too far above or below (off_ground).
 # Gives [pieces blocked, first blocker's state, marks]; marks (_show_plan_marks): every foundation, the anchor and every blocked piece, as
-# [state, spot, yaw, blocked]. Looked at again when the ghost moves PLAN_LOOK_M, turns, the plan, the lift or the trees change, and every
-# PLAN_LOOK_MS (a rock broken, a bed lifted).
+# [state, spot, yaw, blocked]. Looked at again only when the ghost moves PLAN_LOOK_M or turns, or the plan, the lift, the trees or the things that
+# may block change (_block_rev).
 # shortcut: a piece that is not a foundation rises as the first foundation does, not snapped on its own as the server snaps it.
 const PLAN_LOOK_M := 0.25
-const PLAN_LOOK_MS := 500
 var _plan_look_key: Vector4 = Vector4.INF
 var _plan_look_plan: int = -1
 var _plan_look_version: int = -1
-var _plan_look_beat: Vector2i = Vector2i(-1, -1)
+var _plan_look_rev: Array = []
 var _plan_look: Array = [0, "", []]
 var _plan_blocked_n: int = 0
 var _plan_marks: Node3D                    # the see-through models of a saved plan's whole base and of its blocked pieces
@@ -2656,15 +2675,15 @@ func _plan_blocked() -> Array:
 	var at: Vector3 = _blueprint_at
 	var key: Vector4 = Vector4(at.x, at.y, at.z, float(_blueprint_yaw))
 	var version: int = int(trunks_version.call()) if trunks_version.is_valid() else 0
-	var beat: Vector2i = Vector2i(Time.get_ticks_msec() / PLAN_LOOK_MS, lift_steps)
+	var rev: Array = [lift_steps, _block_rev()]
 
-	if _plan_look_key.is_finite() and Vector3(key.x, key.y, key.z).distance_to(Vector3(_plan_look_key.x, _plan_look_key.y, _plan_look_key.z)) < PLAN_LOOK_M and key.w == _plan_look_key.w and blueprints.plan_picked == _plan_look_plan and version == _plan_look_version and beat == _plan_look_beat:
+	if _plan_look_key.is_finite() and Vector3(key.x, key.y, key.z).distance_to(Vector3(_plan_look_key.x, _plan_look_key.y, _plan_look_key.z)) < PLAN_LOOK_M and key.w == _plan_look_key.w and blueprints.plan_picked == _plan_look_plan and version == _plan_look_version and rev == _plan_look_rev:
 		return _plan_look
 
 	_plan_look_key = key
 	_plan_look_plan = blueprints.plan_picked
 	_plan_look_version = version
-	_plan_look_beat = beat
+	_plan_look_rev = rev
 	var count: int = 0
 	var first: String = ""
 	var marks: Array = []
@@ -3062,8 +3081,7 @@ func _update_blueprint() -> void:
 		if not on_base and bool(def_here.get("foundation", false)):
 			base_at.y -= float(lift_steps) * PlacementRules.LIFT_STEP_M
 
-		blueprint_state = _blocked_why(kit, base_at, float(_blueprint_yaw), not on_base or (bool(def_here.get("foundation", false)) and on_grid.size() <= 3),
-				_block_things(base_at, PlacementRules.footprint_reach(_placement, kit)), _bed_rows(placed_rows))
+		blueprint_state = _footprint_why(kit, base_at, _blueprint_yaw, not on_base or (bool(def_here.get("foundation", false)) and on_grid.size() <= 3), placed_rows)
 
 	if blueprint_state == "" and not on_base and not PlacementRules.structure_of_kit(_placement, kit).has("needs_running_water") and water_depth_at.is_valid() and PlacementRules.over_water(_placement, kit, _blueprint_at, deg_to_rad(float(_blueprint_yaw)), water_depth_at):
 		blueprint_state = "water"

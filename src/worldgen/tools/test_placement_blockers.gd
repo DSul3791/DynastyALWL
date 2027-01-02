@@ -9,6 +9,7 @@ extends SceneTree
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const HeldScript := preload("res://src/client/held_item.gd")
+const FloraScript := preload("res://src/stream/server_flora.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const Rules := preload("res://src/shared/placement_rules.gd")
 const RockSkirt := preload("res://src/shared/rock_skirt.gd")
@@ -16,6 +17,29 @@ const RockSkirt := preload("res://src/shared/rock_skirt.gd")
 const GRASS := 22   # data/tables/flora.json ids
 const GORSE := 14
 const STUMP := 132
+
+# One tall grass at `at` (the calls server_flora makes of the placer for cut, uncut, plants_near and their save).
+class FakePlacer:
+	var chunk_m: float = 64.0
+	var at: Vector3
+
+	func normalize(chunk: Vector2i) -> Vector2i:
+		return chunk
+
+	func chunk_origin(chunk: Vector2i) -> Vector2:
+		return Vector2(chunk) * chunk_m
+
+	func chunk_items(chunk: Vector2i, _trees_only: bool = false) -> Dictionary:
+		var here: bool = chunk == Vector2i(floori(at.x / chunk_m), floori(at.z / chunk_m))
+		return {"ids": PackedInt32Array([(22 << 16) | 1] if here else []), "positions": PackedVector3Array([at] if here else []),
+				"heights": PackedFloat32Array([0.5] if here else []), "yaws": PackedFloat32Array([0.0] if here else [])}
+
+	func species_by_id(_id: int) -> Dictionary:
+		return {}
+
+	func species_of(_id: int) -> Dictionary:
+		return {"kind": "plant"}
+
 
 var failures: int = 0
 var items
@@ -184,7 +208,7 @@ func _init() -> void:
 	check(place(lot) == 0 and said.any(func(s): return str(s).begins_with("Something is in the way: ")) and cuts.is_empty(), "a garden bed refuses (%s)" % str(said))
 	plants.clear()
 
-	# Grass and a bush go at once; what they give waits on the site; a dropped tool is moved.
+	# Grass and a bush go at once; what they give waits on the site; dropped things and loose sticks stay until the first material.
 	lot = Vector3(300.0, 10.0, 0.0)
 	var grass_a: int = plant(GRASS, 3, lot + Vector3(1.0, 0.0, 0.0))
 	var grass_b: int = plant(GRASS, 4, lot + Vector3(-1.0, 0.0, -1.0))
@@ -193,13 +217,13 @@ func _init() -> void:
 	var axe: int = items.table.number_of("stone_axe")
 	var thatch_n: int = items.table.number_of("thatch")
 	var stick_n: int = items.table.number_of("stick")
-	items.drop_in_world(axe, 1, lot + Vector3(-1.0, 0.0, 1.0))
+	var axe_at: Vector3 = lot + Vector3(-1.5, 0.0, 0.5)
+	items.drop_in_world(axe, 1, axe_at, 0, 0.0, NAN, NAN, "someoneelse99")   # another player's drop
 	var carried: Array = items.inventory_of(1).counts.duplicate()
 	site = place(lot)
 	check(site != 0, "a foundation goes down over grass and a bush (%s)" % str(said))
 	check(cuts.has(grass_a) and cuts.has(grass_b) and cuts.has(bush) and not cuts.has(beside), "what lies under it is cut, what lies beside it is not (%s)" % str(cuts))
-	var axes: Array = stacks(axe, lot)
-	check(axes.size() == 1 and int(axes[0]["count"]) == 1 and outside(axes[0]["pos"], lot), "the dropped axe is moved, not destroyed (%s)" % str(axes))
+	check((stacks(axe, lot)[0]["pos"] as Vector3).distance_to(axe_at) < 0.1, "placing moves no dropped thing (%s)" % str(stacks(axe, lot)))
 	var kept: Dictionary = items._items[site]["struct"]["site"].get("cleared", {})
 	check(stacks(thatch_n, lot).is_empty() and stacks(stick_n, lot).is_empty() and items.inventory_of(1).counts == carried, "nothing is harvested yet")
 	check(int((kept.get("yield", {}) as Dictionary).get(str(thatch_n), 0)) >= 4 and (kept.get("spots", []) as Array).size() == 3, "the site keeps two tufts' thatch and three spots (%s)" % str(kept))
@@ -208,6 +232,7 @@ func _init() -> void:
 	items._take_down_site(1, items.inventory_of(1), site)
 	look_back()
 	check(gone.is_empty() and plants.size() == 4 and stacks(thatch_n, lot).is_empty() and stacks(stick_n, lot).is_empty(), "taking the bare site down puts the plants back and drops nothing")
+	check((stacks(axe, lot)[0]["pos"] as Vector3).distance_to(axe_at) < 0.1, "and has moved nothing")
 
 	# A restart between placing and the first hit loses nothing.
 	site = place(lot)
@@ -218,7 +243,11 @@ func _init() -> void:
 	check((kept.get("spots", []) as Array).size() == 3 and (kept.get("yield", {}) as Dictionary).has(str(thatch_n)) and items._regrow.size() >= 3, "the spots and the yield come back from the save (%s)" % str(kept))
 	items.report_position(1, lot + Vector3(0.0, 0.0, 3.0))
 	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("stone"), 0, 2, Vector3.ZERO)
+	add({"number": stick_n, "count": 3, "pos": lot + Vector3(1.5, 0.0, -1.5), "left": 1.0e9, "scatter": "blockers_stick"})
 	items._gather_site(1, items.inventory_of(1), site, items.table.number_of("stone_hammer"))
+	var axes: Array = stacks(axe, lot)
+	check(axes.size() == 1 and (axes[0]["pos"] as Vector3).distance_to(lot + Vector3(-2.3, 0.0, 0.5)) < 0.1 and str(axes[0].get("by", "")) == "someoneelse99", "the first material sets the other player's axe just outside the nearest edge (%s)" % str(axes))
+	check(items._taken.has("blockers_stick") and stacks(stick_n, lot).all(func(it): return not it.has("scatter") and it["pos"].z > lot.z + 2.0), "the loose sticks drop with the yield (%s)" % str(stacks(stick_n, lot)))
 	var thatch: Array = stacks(thatch_n, lot)
 	var sticks: Array = stacks(stick_n, lot)
 	check(thatch.size() == 1 and int(thatch[0]["count"]) >= 4 and outside(thatch[0]["pos"], lot) and thatch[0]["pos"].z > lot.z, "the first material drops one stack of thatch behind the player (%s)" % str(thatch))
@@ -254,6 +283,32 @@ func _init() -> void:
 	var got: Dictionary = items.crew_place_piece(foundation, lot, 0, 0, "town_1")
 	check(got.has("id") and cuts.size() == cut_before, "a crew places over a boulder and breaks nothing (%s)" % str(got))
 	plants.clear()
+
+	# The real flora store (server_flora): the cut is saved, survives a reload, and comes off again.
+	lot = Vector3(460.0, 10.0, 0.0)
+	var placer: FakePlacer = FakePlacer.new()
+	placer.at = lot + Vector3(1.0, 0.0, 0.0)
+	var chunk: Vector2i = Vector2i(floori(placer.at.x / placer.chunk_m), floori(placer.at.z / placer.chunk_m))
+	var flora_id: int = (GRASS << 16) | 1
+	var flora = FloraScript.new()
+	flora.setup(placer, dir)
+	flora.items_of(chunk)   # placed, as a chunk round a player is
+	items.plants_near = flora.plants_near
+	items.cut_tree = func(c: Vector2i, id: int): flora.cut(c, id)
+	items.uncut_plants = func(c: Vector2i, ids: Array):
+		for id in ids:
+			flora.uncut(c, id)
+	site = place(lot)
+	flora.save_removed(true)
+	var again = FloraScript.new()
+	again.setup(placer, dir)
+	check(site != 0 and flora.plants_near(lot, 3.0).is_empty() and again.removed_in(chunk).has(flora_id), "the store cuts the grass and the cut survives a reload (%s)" % str(said))
+	items._take_down_site(1, items.inventory_of(1), site)
+	look_back()
+	flora.save_removed(true)
+	again = FloraScript.new()
+	again.setup(placer, dir)
+	check(flora.plants_near(lot, 3.0).size() == 1 and again.removed_in(chunk).is_empty(), "taking the site down puts it back, saved")
 
 	# The shared test and the ghost's.
 	var at: Vector3 = Vector3(0.0, 10.0, 0.0)

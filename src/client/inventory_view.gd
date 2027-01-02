@@ -5159,6 +5159,11 @@ func foundation_rows() -> Array:
 	return rows
 
 
+# Changes when a world thing or a rock comes or goes (held_item keeps its blocker looks by it).
+func block_rev() -> Vector2i:
+	return Vector2i(_world.size(), _boulders.size())
+
+
 # The rocks and stumps round a point that block a blueprint, as PlacementRules.blocker reads them: the server's _footprint_refusal from the rows
 # the client has (R-BUILD-BLUEPRINT-BLOCKERS, QA #243, coordinator 1 Jan 2027).
 func block_things(at: Vector3, reach: float) -> Array:

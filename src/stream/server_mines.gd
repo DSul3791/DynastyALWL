@@ -122,6 +122,13 @@ func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionar
 		host._say(peer, refused)
 		return refused
 
+	if peer != host.CREW_PEER:   # the mouth takes the blockers of any piece (R-BUILD-BLUEPRINT-BLOCKERS)
+		var blocked: String = host._footprint_refusal(KIND, origin, int(round(yaw)), true, PlacementRules.clear_box(host._structures_cfg, KIND, origin, yaw, true))
+
+		if blocked != "":
+			host._say(peer, blocked)
+			return blocked
+
 	if NpcCamp.within_keep(origin) or NpcCamp.within_keep(middle):
 		var why: String = PlacementRules.reason_text(NpcCamp.keep_reason(middle if NpcCamp.within_keep(middle) else origin))
 		var refused: String = why.left(1).to_upper() + why.substr(1) + "."   # the camp keep, as every other piece (server_items._place)
