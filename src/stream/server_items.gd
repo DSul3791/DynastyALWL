@@ -9429,15 +9429,15 @@ func _crew_place(row: Dictionary, spot: Vector3, yaw_deg: int, lift: int, town_i
 	return {"why": _crew_said if _crew_said != "" else "refused"}
 
 
-# Whether a town piece of `kind` at `spot`, turned `yaw_deg`, covers a piece that a player outside `town_id`'s side owns, across the ground at any
+# Whether a town foundation of `kind` at `spot`, turned `yaw_deg`, covers a piece that a player outside `town_id`'s side owns, across the ground at any
 # height (first-hour cure 9, test_town_player_pieces). keeps_off reads heights: a foundation seated on the low ground beside a lean-to's bump lay
 # wholly under the lean-to's base, so it placed, and its levelling then cut the ground under the player's piece. Ground-following kits and
 # attachments are skipped, as crew_piece_boxes skips them.
 func _crew_over_player(kind: String, spot: Vector3, yaw_deg: int, town_id: String) -> bool:
 	var def: Dictionary = _structures.get(kind, {})
 
-	if def.is_empty() or def.has("attach_to") or _follows_ground(kind):
-		return false
+	if not bool(def.get("foundation", false)):
+		return false   # only a foundation levels the ground under it; a wall, a floor or a bed on the town's own slab keeps keeps_off's heights (a player's chest left on an upper floor must not hold a piece out for good)
 
 	var box: Array = PlacementRules._box(def, spot, float(yaw_deg))
 	box[3] = 0.0
