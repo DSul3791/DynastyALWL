@@ -24,16 +24,18 @@ func let_go() -> void:
 	_row = {}
 
 
-# rows: ladder rows. feet: the position of the player's feet. forward: the horizontal way the player looks.
+# rows: ladder rows. feet: the position of the player's feet. forward: the horizontal way the player looks. `clear`: Callable(from, to) -> bool,
+# true when nothing solid lies between the two points; a ladder flat against a wall is taken only from its open side, never through the wall
+# (R-BUILD-SNAP-ALL, 31 Dec 2026). Left out, every ladder in reach counts.
 # Returns {"active": bool, "velocity": Vector3, "position": Vector3 (where to be, x/z hold-on snap; INF if none)}.
-func step(rows: Array, feet: Vector3, forward: Vector3, up: bool, down: bool, jump: bool, delta: float) -> Dictionary:
+func step(rows: Array, feet: Vector3, forward: Vector3, up: bool, down: bool, jump: bool, delta: float, clear: Callable = Callable()) -> Dictionary:
 	var none: Dictionary = {"active": false, "velocity": Vector3.ZERO, "position": Vector3.INF}
 
 	if _row.is_empty():
 		if not up:
 			return none
 
-		_row = _grab(rows, feet, forward)
+		_row = _grab(rows, feet, forward, clear)
 
 		if _row.is_empty():
 			return none
@@ -63,7 +65,7 @@ func step(rows: Array, feet: Vector3, forward: Vector3, up: bool, down: bool, ju
 
 
 # The ladder a player at `feet` facing `forward` can take hold of, else {}.
-func _grab(rows: Array, feet: Vector3, forward: Vector3) -> Dictionary:
+func _grab(rows: Array, feet: Vector3, forward: Vector3, clear: Callable = Callable()) -> Dictionary:
 	var flat: Vector3 = Vector3(forward.x, 0.0, forward.z).normalized()
 
 	for row in rows:
@@ -84,7 +86,26 @@ func _grab(rows: Array, feet: Vector3, forward: Vector3) -> Dictionary:
 		if flat.dot(toward) < 0.5:
 			continue
 
+		if clear.is_valid() and not _open_to(base, basis, local.x, feet, clear):
+			continue
+
 		_side = side
 		return row
 
 	return {}
+
+
+# Whether nothing solid lies between the body and the rails: at the knee and the chest, and from the chest up to near the ladder's top (a low wall,
+# a window or a doorway lets one ray through, not all three).
+func _open_to(base: Vector3, basis: Basis, across_x: float, feet: Vector3, clear: Callable) -> bool:
+	var x: float = clampf(across_x, -HALF_WIDTH_M, HALF_WIDTH_M)
+	var chest: Vector3 = feet + Vector3(0.0, 1.2, 0.0)
+
+	for pair in [[feet + Vector3(0.0, 0.5, 0.0), 0.5], [chest, 1.2], [chest, HEIGHT_M - 0.5]]:
+		var from: Vector3 = pair[0]
+		var rail: Vector3 = base + basis * Vector3(x, clampf(from.y - base.y if float(pair[1]) < 2.0 else float(pair[1]), 0.3, HEIGHT_M - 0.3), 0.0)
+
+		if not bool(clear.call(from, rail)):
+			return false
+
+	return true

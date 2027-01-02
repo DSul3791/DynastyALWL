@@ -11519,15 +11519,21 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 			return
 
 	if _mines.is_mine(str(_structure_of_kit(kit_id).get("kind", ""))):
-		_mines.place(peer, at, yaw_deg, lift_steps, blueprint)   # a mine shaft: its own snap and checks; lift_steps carries its tilt (server_mines.PITCH_OFFSET)
+		var first_new: int = _next_id
+		_mines.place(peer, at, yaw_deg, lift_steps, blueprint, false, from_plan)   # a mine shaft: its own snap and checks; lift_steps carries its tilt (server_mines.PITCH_OFFSET)
+		_mark_plan_sites(peer, first_new, from_plan)
 		return
 
 	if _rafts.is_raft_kind(str(_structure_of_kit(kit_id).get("kind", ""))):
-		_rafts.place(peer, at, yaw_deg, str(_structure_of_kit(kit_id)["kind"]), blueprint)   # a raft: set on the water's surface (server_rafts.gd)
+		var first_new: int = _next_id
+		_rafts.place(peer, at, yaw_deg, str(_structure_of_kit(kit_id)["kind"]), blueprint, from_plan)   # a raft: set on the water's surface (server_rafts.gd)
+		_mark_plan_sites(peer, first_new, from_plan)
 		return
 
 	if _bridges.is_bridge_kind(str(_structure_of_kit(kit_id).get("kind", ""))):
-		_bridges.place(peer, at, yaw_deg, lift_steps, str(_structure_of_kit(kit_id)["kind"]), blueprint)   # a bridge: its ramps worked out from the ground here (server_bridges.gd)
+		var first_new: int = _next_id
+		_bridges.place(peer, at, yaw_deg, lift_steps, str(_structure_of_kit(kit_id)["kind"]), blueprint, from_plan)   # a bridge: its ramps worked out from the ground here (server_bridges.gd)
+		_mark_plan_sites(peer, first_new, from_plan)
 		return
 
 	if kit_id != "campfire_kit" and (_structure_of_kit(kit_id).is_empty() or bool(_structure_of_kit(kit_id).get("hand_placed", false))):
@@ -11656,6 +11662,9 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 			level_y = seat
 		else:
 			level_y = _beside_ground(at)
+
+			if is_nan(level_y):
+				level_y = at.y   # a foundation snapped under a piece with no slab beside (R-BUILD-SNAP-ALL, PlacementRules.foundation_under): the ground is levelled to its spot (as under a foundation on the ground), so it rests on the ground
 
 	var spot: Vector3 = Vector3(at.x, at.y if on_base else seat + lift, at.z)
 
@@ -23692,6 +23701,16 @@ const CLEAR_LINK_M := 6.0
 const CLEAR_MAX := 400
 
 
+# A plan's mine shaft, raft or bridge is set down by its own module: its new sites (ids from `first_new`) join the plan batch like any piece.
+func _mark_plan_sites(peer: int, first_new: int, from_plan: bool) -> void:
+	if not from_plan:
+		return
+
+	for id in range(first_new, _next_id):
+		if _items.has(id) and _items[id].has("struct") and _items[id]["struct"].has("site"):
+			_items[id]["struct"]["site"]["plan"] = _plan_batch_of(peer, id)
+
+
 # Which plan batch put a site down (_plan_batch_of): 0 hand-placed, 1 a plan piece from an older save, else the batch's first site id.
 static func _plan_batch_id(row: Dictionary) -> int:
 	var plan_v: Variant = (row["struct"]["site"] as Dictionary).get("plan", 0)
@@ -23885,6 +23904,7 @@ func _holds_up(base: Dictionary, base_id: int) -> bool:
 	var pillars_hang: bool = base_kind in ["floor", "wall", PlacementRules.PILLAR_KIND, PlacementRules.BEAM_KIND]   # a pillar hangs under a ceiling, a wall, a pillar (D12) or a flat beam's end
 	var base_def: Dictionary = _structures.get(str(base["struct"]["kind"]), {})
 	var floor_top: float = float(base["pos"].y) + PlacementRules.anchor_top(base_def) if base_kind == "floor" else NAN   # a ceiling's walking top
+	var base_reach: float = float(base_def.get("footprint_x", 0.0)) * 0.5 + 0.5 if base_kind == PlacementRules.BEAM_KIND else 0.0   # a pillar or a panel on a long beam's end (R-BUILD-SNAP-ALL)
 
 	for id in _items:
 		var other: Dictionary = _items[id]
@@ -23910,9 +23930,12 @@ func _holds_up(base: Dictionary, base_id: int) -> bool:
 		# under a gable (newWallPlan.md 4 item 11), so a panel or a gable also asks the gables and walls lower than it; a ceiling, a wall or a pillar also asks
 		# the pillars lower than it (they hang under it, D12), so the sole holder of a hung pillar cannot be taken down.
 		var hung: bool = (hangs_from and str(odef.get("piece_kind", "")) in ["wall", PlacementRules.ROOF_GABLE_KIND]) or (pillars_hang and str(odef.get("piece_kind", "")) == PlacementRules.PILLAR_KIND)
+		hung = hung or (base_kind == "floor" and str(odef.get("piece_kind", "")) == "floor" and absf(float(other["pos"].y) - float(base["pos"].y)) <= 0.05)   # a ceiling beside it at its height: the middle cell of a row off one wall held the end cell up (review of #3201's RULINGS line)
 
-		if int(id) != base_id and apart <= maxf(PlacementRules.HOLDS_UP_NEAR_M, float(odef.get("footprint_x", 0.0)) * 0.5 + 0.5 if str(odef.get("piece_kind", "")) == PlacementRules.BEAM_KIND else 0.0) and (float(other["pos"].y) > float(base["pos"].y) + 0.05 or hung) and str(odef.get("kit", "")) != "" and not bool(odef.get("foundation", false)) and str(odef.get("piece_kind", "")) != PlacementRules.FENCE_KIND:
+		if int(id) != base_id and apart <= maxf(maxf(PlacementRules.HOLDS_UP_NEAR_M, base_reach), float(odef.get("footprint_x", 0.0)) * 0.5 + 0.5 if str(odef.get("piece_kind", "")) == PlacementRules.BEAM_KIND else 0.0) and (float(other["pos"].y) > float(base["pos"].y) + 0.05 or hung) and str(odef.get("kit", "")) != "" and not bool(odef.get("foundation", false)) and (str(odef.get("piece_kind", "")) != PlacementRules.FENCE_KIND or base_kind == "floor"):   # a fence on a ceiling's edge rests on it (R-BUILD-SNAP-ALL)
 			near.append(row)
+
+	var supported: Dictionary = {}   # TODO B6: the pieces that still reach the ground with `base` gone, read once, when first needed
 
 	for row in near:
 		var kit: String = str(_structures[str(_items[int(row["id"])]["struct"]["kind"])]["kit"])
@@ -23939,9 +23962,82 @@ func _holds_up(base: Dictionary, base_id: int) -> bool:
 			if not bool(alone[2]) or (alone[0] as Vector3).distance_to(row["pos"]) > 0.05:
 				return true
 
+			if _items[int(row["id"])]["struct"].has("site"):
+				break   # an unbuilt site holds nothing up and needs no trace: still snapped is enough
+
+			if supported.is_empty():
+				supported = _supported_ids(rows, base_id, flat)
+
+			if not supported.has(int(row["id"])):
+				return true   # still snapped, but only to pieces that rest on `base` or float (a row of ceilings off one wall: TODO B6)
+
 			break
 
 	return false
+
+
+# TODO B6 (support rule after R-BUILD-SNAP-ALL): the ids of `rows` that still reach the ground with `base_id` gone. The set grows from the grounded pieces
+# (a foundation, or a foot within PlacementRules.GROUND_REACH_M of the ground, the cave floor in a cave) by the placement rule itself: a piece joins when
+# PlacementRules.snap against the set gives its own spot on a base (so a roof corner on two wall tops, or a wall hung under a gable over a foundation,
+# needs both in the set), or it stands on a floor's top in the set (placed free). Unbuilt sites hold nothing. Pieces near the edge of the rows read
+# (`rows` lie within HOLDS_UP_ROWS_M of `centre`) count as supported: what holds them may lie outside.
+# shortcut: a row of ceilings reaching past HOLDS_UP_ROWS_M - SUPPORT_EDGE_M from `base` is not traced to its end (TODO B6 part B keeps rows to 3 cells).
+# shortcut: the set is read again for each _holds_up call (the wear sweep asks one per worn piece); no cache across calls. Revisit if a take-down or a
+# wear sweep over a big building shows in the tick time.
+const SUPPORT_EDGE_M := 7.0    # a piece rests on pieces this near across the ground (a 12 m beam's end cell from its middle, with reach)
+const SUPPORT_PASSES := 8      # growth passes over the rows (lowest first, so most builds settle in one or two); past this, the rest count as supported
+
+
+func _supported_ids(rows: Array, base_id: int, centre: Vector2) -> Dictionary:
+	var pool: Array = rows.filter(func(r): return int(r["id"]) != base_id and not _items[int(r["id"])]["struct"].has("site"))
+	pool.sort_custom(func(a, b): return float(a["pos"].y) < float(b["pos"].y))
+	var held: Dictionary = {}
+	var held_rows: Array = []
+
+	for r in pool:
+		var pos: Vector3 = r["pos"]
+		var def: Dictionary = _structures.get(str(_items[int(r["id"])]["struct"]["kind"]), {})
+		var under: float = _ground_top(pos.x, pos.z)
+
+		if not is_nan(under):
+			under = _cave_ground(pos, under)
+
+		if bool(def.get("foundation", false)) or Vector2(pos.x, pos.z).distance_to(centre) > HOLDS_UP_ROWS_M - SUPPORT_EDGE_M or (not is_nan(under) and pos.y - under <= PlacementRules.GROUND_REACH_M):   # a foot below the ground (a half-buried pillar, pillar_buried) stands on it too
+			held[int(r["id"])] = true
+			held_rows.append(r)
+
+	for _pass in SUPPORT_PASSES:
+		var grew: bool = false
+
+		for r in pool:
+			if held.has(int(r["id"])):
+				continue
+
+			var pos: Vector3 = r["pos"]
+			var def: Dictionary = _structures.get(str(_items[int(r["id"])]["struct"]["kind"]), {})
+			var by: Array = held_rows.filter(func(q): return Vector2(q["pos"].x, q["pos"].z).distance_to(Vector2(pos.x, pos.z)) <= PlacementRules.HOLDS_UP_SNAP_M)
+			var rests: bool = absf(PlacementRules.support_top(_structures_cfg, pos, by, true) - pos.y) <= 0.05   # stands on a floor's top (placed free too)
+			var roof: bool = str(def.get("piece_kind", "")) in [PlacementRules.ROOF_PANEL_KIND, PlacementRules.ROOF_HIP_KIND]
+
+			for mode in ([0, 1] if roof else [0]):
+				if rests or by.is_empty():
+					break
+
+				var on_set: Array = PlacementRules.snap(_structures_cfg, str(def.get("kit", "")), pos, int(round(float(r["yaw"]))), by, mode)
+				rests = bool(on_set[2]) and (on_set[0] as Vector3).distance_to(pos) <= 0.05
+
+			if rests:
+				held[int(r["id"])] = true
+				held_rows.append(r)
+				grew = true
+
+		if not grew:
+			return held
+
+	for r in pool:   # still growing after SUPPORT_PASSES: never refuse on a guess
+		held[int(r["id"])] = true
+
+	return held
 
 
 # Gate review of #2592: a column of hung pillars must not hold itself up. Pillar A hung under `base` and pillar B hung under A: without `base`, A would

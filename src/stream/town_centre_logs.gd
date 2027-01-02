@@ -282,17 +282,31 @@ static func carry_step(town, t: Dictionary, job: Dictionary) -> bool:
 	var cl: Dictionary = t.get("centre_logs", {})
 	var piles: Array = cl.get("piles", [])
 
-	if piles.is_empty() or not t.has("yard"):
+	if (piles.is_empty() and not job.has("carry")) or not t.has("yard"):   # the last load laid first
 		return town._finish(t, job, "the centre's log piles moved to the yard")
 
-	var got: Array = town.items.crew_pile_take(int(piles[0][0]), str(t["id"]), int(_c(town).get("logs_a_step", 4)))
+	var rows: Array = preload("res://src/stream/town_log_carry.gd").step(town, t, job, func(n): return _pile_rows(town, t, piles[0], n))   # by hand, a player's load each, walked to the yard (NPC same rules)
 
-	if int(got[1]) <= 0:
+	if rows.is_empty():
 		piles.pop_front()   # empty, or gone (a player took it)
+
+		if not piles.is_empty():
+			var next: Vector2 = spot(town, t, int(piles[0][2]))[0]
+			job["stops"] = [[next.x, next.y]]   # the crew walks to the next pile
+
 		return false
 
-	town._yard_logs(t, int(got[0]), int(got[1]))
+	for row in rows:
+		if int(row[0]) >= 0:
+			town._yard_logs(t, int(row[0]), int(row[1]))
+
 	return false
+
+
+# Up to n logs off centre pile row [world id, number, spot]: [[number, count]], or [] when it is empty or gone.
+static func _pile_rows(town, t: Dictionary, row: Array, n: int) -> Array:
+	var got: Array = town.items.crew_pile_take(int(row[0]), str(t["id"]), n)
+	return [[int(got[0]), int(got[1])]] if int(got[1]) > 0 else []
 
 
 # The town plan hook's first step for a walker (ServerTown.plan): a route that stayed blocked by loose log `move_log` (server_npcs._walk_note):

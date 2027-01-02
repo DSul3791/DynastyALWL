@@ -273,6 +273,71 @@ func _init() -> void:
 	check(not take_down(hung) and take_down(hung_low), "the column comes down from the bottom: the upper pillar stays while one hangs under it")
 	check(take_down(hung) and take_down(int(hold_ceilings[3])), "the pillar comes down, then the cell")
 
+	# R-BUILD-SNAP-ALL slice 3: a fence on a ceiling's edge rests on that ceiling, so the ceiling stays while the fence stands on it.
+	var deck: int = place("floor_section_kit", Vector3(1700.0, 10.0, 500.0))
+	var deck_y: float = float(items._items[deck]["pos"].y) if deck > 0 else 10.0
+	var rail: int = place("thatch_fence_kit", Vector3(1700.1, deck_y + 0.1, 501.1))
+	check(deck > 0 and rail > 0 and (items._items[rail]["pos"] as Vector3).is_equal_approx(Vector3(1700.0, deck_y + Rules.CEILING_TOP_M, 501.0)), "a fence stands on a lone ceiling's edge (%s)" % str(items._items[rail]["pos"] if rail > 0 else said))
+	check(not take_down(deck) and said.has("Take down what stands on it first."), "the ceiling stays while the fence stands on its edge (%s)" % str(said))
+	check(take_down(rail) and take_down(deck), "the fence comes down, then the ceiling")
+
+	# TODO B6 support rule: a row of ceilings off one lone wall rests on that wall alone (each cell is snapped to the next, but none reaches the ground
+	# without it), so the wall stays; a row between two walls lets either wall come down.
+	var solo: int = place("wall_section_kit", Vector3(1800.0, 10.0, 500.0))
+	var solo_top: float = (float(items._items[solo]["pos"].y) if solo > 0 else 10.0) + float(items._structures["wall_section"]["height_m"])
+	var row_cells: Array = []
+
+	for z in [501.0, 503.0, 505.0]:
+		row_cells.append(place("floor_section_kit", Vector3(1800.1, solo_top, z + 0.1)))
+
+	check(solo > 0 and row_cells.all(func(id): return id > 0 and absf(float(items._items[id]["pos"].y) - solo_top) < 0.01), "a row of three ceilings goes out from a lone wall's top (%s)" % str(said))
+	check(not take_down(solo) and said.has("Take down what stands on it first."), "the lone wall stays while the row rests on it alone (%s)" % str(said))
+	check(not take_down(int(row_cells[1])) and said.has("Take down what stands on it first."), "the middle cell stays while the end cell rests on it alone (review of #3201's RULINGS line; %s)" % str(said))
+	check(take_down(int(row_cells[2])) and take_down(int(row_cells[1])) and take_down(int(row_cells[0])) and take_down(solo), "the row comes down from its far end, then the wall")
+	var wall_a: int = place("wall_section_kit", Vector3(1820.0, 10.0, 500.0))
+	var wall_b: int = place("wall_section_kit", Vector3(1820.0, 10.0, 504.0))
+	var span_a: int = place("floor_section_kit", Vector3(1820.1, solo_top, 501.1))
+	var span_b: int = place("floor_section_kit", Vector3(1820.1, solo_top, 503.1))
+	check(wall_a > 0 and wall_b > 0 and span_a > 0 and span_b > 0, "two ceilings span between two walls (%s)" % str(said))
+	check(take_down(wall_a), "one of the two walls comes down: the row still rests on the other (%s)" % str(said))
+	var wall_c: int = place("wall_section_kit", Vector3(1840.0, 10.0, 500.0))
+	var wall_d: int = place("wall_section_kit", Vector3(1840.0, 10.0, 504.0))
+	var site_a: int = place("floor_section_kit", Vector3(1840.1, solo_top, 501.1))
+	var site_b: int = place("floor_section_kit", Vector3(1840.1, solo_top, 503.1))
+
+	for sid in [site_a, site_b]:
+		if sid > 0:
+			items._items[sid]["struct"]["site"] = {"bp": int(items._blueprint_of_kit.get("floor_section_kit", 0)), "have": {}}   # unbuilt blueprint cells
+
+	check(wall_c > 0 and wall_d > 0 and site_a > 0 and site_b > 0 and take_down(wall_c), "under two blueprint ceilings between two walls, one wall comes down (%s)" % str(said))
+
+	# A field of ceilings round a room (6 x 6 cells, review of the middle-cell fix): a take-down asks every ceiling beside the cell at its height, so
+	# time one in the field's inner ring; it stays under 50 ms, as a wall's does.
+	room(1900.0, "wall_section_kit", "foundation_section_kit")
+	var field: Array = []
+
+	for ring in [0, 1, 2]:
+		for ix in range(-3, 3):
+			for iz in range(-3, 3):
+				if maxi(absi(ix * 2 + 1), absi(iz * 2 + 1)) == ring * 2 + 1:
+					var cell: int = place("floor_section_kit", Vector3(1901.0 + ix * 2.0 + 0.1, top, 501.0 + iz * 2.0 + 0.1))
+
+					if cell > 0:
+						field.append(cell)
+
+	var inner: int = -1
+
+	for id in field:
+		var at: Vector3 = items._items[id]["pos"]
+
+		if absf(at.x - 1903.0) < 0.05 and absf(at.z - 501.0) < 0.05:
+			inner = id
+
+	var t_field: int = Time.get_ticks_usec()
+	take_down(inner)
+	var field_ms: float = float(Time.get_ticks_usec() - t_field) / 1000.0
+	check(field.size() >= 30 and inner > 0 and field_ms < 50.0, "a take-down in a field of %d ceilings checks its neighbours in %.1f ms (under 50)" % [field.size(), field_ms])
+
 	# No daylight through a closed room of any tier.
 	var view = load("res://src/client/inventory_view.gd").new()
 	var x: float = 1100.0

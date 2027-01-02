@@ -7500,6 +7500,13 @@ func _show_tunnel_buttons() -> void:
 	game_menu.refresh()
 
 
+# Whether nothing solid lies between two points (ladder_climb.gd: a ladder against a wall is taken only from its open side). The ladder has no collider.
+func _ladder_clear(from: Vector3, to: Vector3) -> bool:
+	var ask: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, to)
+	ask.exclude = [body.get_rid()]
+	return body.get_world_3d().direct_space_state.intersect_ray(ask).is_empty()
+
+
 # On a placed ladder (ladder_climb.gd): W climbs, S descends, Space lets go. True while holding on (that frame does no walking).
 func _climb_ladder(delta: float, strain_cap: float) -> bool:
 	if items == null or items.riding_id != 0 or strain_cap < 0.0 or (items.ladders.is_empty() and not ladder.climbing()) or (stance.stance == StanceScript.LIE and not ladder.climbing()):   # a crawler does not start up a ladder
@@ -7507,7 +7514,7 @@ func _climb_ladder(delta: float, strain_cap: float) -> bool:
 		return false
 
 	var look: Vector3 = -body.global_transform.basis.z
-	var result: Dictionary = ladder.step(items.ladders.values(), body.global_position - Vector3(0.0, 0.9, 0.0), look, _move_held("move_forward"), _move_held("move_back"), _move_held("jump"), delta * items.worn_speed())   # a pack frame climbs slower
+	var result: Dictionary = ladder.step(items.ladders.values(), body.global_position - Vector3(0.0, 0.9, 0.0), look, _move_held("move_forward"), _move_held("move_back"), _move_held("jump"), delta * items.worn_speed(), _ladder_clear)   # a pack frame climbs slower
 	var at: Vector3 = result["position"]
 
 	if at != Vector3.INF:

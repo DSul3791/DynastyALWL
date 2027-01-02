@@ -128,6 +128,13 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 			if not gridded.is_empty():
 				return gridded
 
+		if str(def.get("look", "")) == "ladder" and not free:   # a ladder: flat against a wall's face, a ceiling's edge or a beam (R-BUILD-SNAP-ALL)
+			var leaned: Array = ladder_spot(cfg, spot, rows)
+
+			if not leaned.is_empty():
+				var under_it: float = support_top(cfg, leaned[0], rows, true)
+				return [leaned[0], int(leaned[1]), false] if is_nan(under_it) else [Vector3((leaned[0] as Vector3).x, under_it, (leaned[0] as Vector3).z), int(leaned[1]), true]
+
 		return [spot, yaw_deg, false] if is_nan(top) else [Vector3(spot.x, top, spot.z), yaw_deg, true]
 
 	if free and bool(def.get("foundation", false)):
@@ -144,6 +151,10 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 			return stacked
 
 		var beside: Array = foundation_neighbor(def, spot, rows, cfg)
+		var under: Array = foundation_under(cfg, def, spot, rows)
+
+		if not under.is_empty() and (beside.is_empty() or Vector2(spot.x - (under[0] as Vector3).x, spot.z - (under[0] as Vector3).z).length() < Vector2(spot.x - (beside[0] as Vector3).x, spot.z - (beside[0] as Vector3).z).length()):
+			return under
 
 		if not beside.is_empty():
 			return beside
@@ -196,6 +207,8 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 				anchors = pillar_anchors(base)
 			elif piece_kind == RAILING_KIND:
 				anchors = edge_anchors(base)
+			elif piece_kind == FENCE_KIND and str(base.get("piece_kind", "")) == "floor" and not bool(base.get("foundation", false)) and spot.y >= float(row["pos"].y) - SNAP_ALL_BELOW_M:   # a fence on a ceiling's edge, as a railing (R-BUILD-SNAP-ALL); a ground aim under it stays on the ground
+				anchors = edge_anchors(base)
 			elif bool(base.get("foundation", false)):
 				anchors = base.get("anchors", {}).get("wall" if piece_kind == FENCE_KIND else (TRI_FLOOR_KEY if piece_kind == "floor" and is_triangle(def) else piece_kind), [])   # a fence or gate stands on a foundation's edge like a wall (Dave 19 Dec 2026, the barn's stall gates)
 
@@ -245,6 +258,11 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 					if best.is_empty() or d < float(best[2]) - ANCHOR_TIE_M or (d <= float(best[2]) + ANCHOR_TIE_M and absf(here.y - spot.y) < absf((best[0] as Vector3).y - spot.y)):
 						best = [here, anchor_turn, d]
 
+		if piece_kind == PILLAR_KIND:   # a pillar on a wall's top (its ends and its cells' middles) or a flat beam's ends (R-BUILD-SNAP-ALL)
+			for on_top in pillar_on_tops(cfg, spot, rows):
+				if best.is_empty() or float(on_top[2]) < float(best[2]) - ANCHOR_TIE_M or (float(on_top[2]) <= float(best[2]) + ANCHOR_TIE_M and absf((on_top[0] as Vector3).y - spot.y) < absf((best[0] as Vector3).y - spot.y)):
+					best = on_top
+
 		if piece_kind == PILLAR_KIND:   # a pillar also hangs under a ceiling, a wall or a pillar, and a ground aim looks up for one (newWallPlan.md, D12)
 			for hang in pillar_hangs(cfg, def, spot, rows):
 				if best.is_empty() or float(hang[2]) < float(best[2]) - ANCHOR_TIE_M or (float(hang[2]) <= float(best[2]) + ANCHOR_TIE_M and float(hang[3]) < (float(best[3]) if best.size() > 3 else absf((best[0] as Vector3).y - spot.y))):   # a hang's height gap is to its point (the underside, an aim) or its foot (a re-snap where it stands), whichever is nearer; a stand's is to its foot
@@ -287,16 +305,15 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 # of a square ceiling and of a wall on, beside or along the pieces near the cursor, with or without a foundation under them; the foundation anchors
 # above (snap) give the same points where a foundation is, and the nearer point wins. Each returns [[spot, yaw, ground distance], ...] within
 # ANCHOR_REACH_M of the cursor across the ground, at most one a point, never where its kind already lies. `gables`: gables_within near the cursor.
-# shortcut: take-down (server _holds_up) asks these snap points too, so a piece held only by a neighbour of its own kind (a row of ceilings) stays up
-# when the wall under it comes down; there is no structural support rule yet (docs/TODO.md B6). Likewise a ceiling beside a ceiling takes its height with
-# the ground checks skipped (as ceiling_beside did near a foundation), so a row of ceilings can reach out over air or water until that rule exists.
+# Support (TODO B6): take-down (server _holds_up, _supported_ids) also traces every piece above down to the ground, and a ceiling held only by
+# ceilings goes at most CEILING_SPAN_CELLS out from a held one (_span_ok), so a row never floats, and reaches out without end only by hung pillars (_pillar_stands).
 const SNAP_ALL_BELOW_M := 1.0   # a point on a ceiling (its edge, the cell beside it) is offered only to a cursor at most this far below the ceiling
 const SNAP_ALL_LOOK_M := 5.0   # rows this near the cursor across the ground are read (a 4 m piece's far cell and the reach to it)
 
 
 # A square ceiling cell (2 m): beside the top line of a wall or a flat beam, on either side (its foot on the top); beside a roof panel's high edge on
-# either side, past it or over the slope (QA #227 and Dave's player, 30 Dec 2026: "ceilings would not attach to the top of roof slopes"); beside a standing ceiling at its height (the
-# old 3-cell reach from a foundation, R-BUILD-CEILING-REACH, no longer limits the snap point). Triangle ceilings keep beside_spots (ceiling_beside).
+# either side, past it or over the slope (QA #227 and Dave's player, 30 Dec 2026: "ceilings would not attach to the top of roof slopes"); beside a standing ceiling at its height, at
+# most CEILING_SPAN_CELLS out from a ceiling something else holds (_span_ok, TODO B6 part B). Triangle ceilings keep beside_spots (ceiling_beside).
 static func ceiling_on_pieces(cfg: Dictionary, def: Dictionary, spot: Vector3, rows: Array, gables: Array = []) -> Array:
 	if is_triangle(def):
 		return []
@@ -307,7 +324,7 @@ static func ceiling_on_pieces(cfg: Dictionary, def: Dictionary, spot: Vector3, r
 	for row in rows:
 		var pos: Vector3 = row["pos"]
 
-		if Vector2(spot.x - pos.x, spot.z - pos.z).length() > SNAP_ALL_LOOK_M:
+		if Vector2(spot.x - pos.x, spot.z - pos.z).length() > SNAP_ALL_LOOK_M + 4.0:   # a 12 m beam's end cell lies 5 m from its middle
 			continue   # the cheap test first: the ghost asks this every frame
 
 		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
@@ -337,8 +354,15 @@ static func ceiling_on_pieces(cfg: Dictionary, def: Dictionary, spot: Vector3, r
 					for side in [1.0, -1.0]:   # past the edge, and over the slope's top (its foot on the edge, the slope falling away under it)
 						cells.append([edge + along * off + rising * (CEILING_HALF_M * side), high])
 		elif kind == "floor" and not is_triangle(base) and not bool(base.get("foundation", false)):
+			var wanted: bool = false
+
 			for step in [Vector2(CEILING_CELL_M, 0.0), Vector2(-CEILING_CELL_M, 0.0), Vector2(0.0, CEILING_CELL_M), Vector2(0.0, -CEILING_CELL_M)]:
-				cells.append([world_of(row, step), pos.y])
+				var cell: Vector2 = world_of(row, step)
+				cells.append([cell, pos.y])
+				wanted = wanted or Vector2(spot.x - cell.x, spot.z - cell.y).length() < ANCHOR_REACH_M
+
+			if wanted and not _span_ok(cfg, row, rows):   # at most CEILING_SPAN_CELLS out from a support (TODO B6 part B); asked only for a cell in reach (cost)
+				cells.clear()
 
 		if spot.y < low:
 			continue
@@ -369,7 +393,7 @@ static func wall_on_pieces(cfg: Dictionary, def: Dictionary, spot: Vector3, rows
 	for row in rows:
 		var pos: Vector3 = row["pos"]
 
-		if Vector2(spot.x - pos.x, spot.z - pos.z).length() > SNAP_ALL_LOOK_M:
+		if Vector2(spot.x - pos.x, spot.z - pos.z).length() > SNAP_ALL_LOOK_M + 4.0:
 			continue
 
 		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
@@ -411,6 +435,322 @@ static func wall_on_pieces(cfg: Dictionary, def: Dictionary, spot: Vector3, rows
 			out.append([at, int(s[2]), d])
 
 	return out
+
+
+# A foundation under the foot of a piece that stands free (R-BUILD-SNAP-ALL, Dave 30 Dec 2026: "foundations can only attach to the bottom of pieces as
+# long as the foundation also connects properly to the ground"): a wall, railing, pillar or ground ceiling not on a foundation or a ceiling gets a
+# foundation under it, its top at the piece's foot and the piece on one of the foundation's own anchors (wall/railing/fence: an edge; pillar: the middle or a
+# corner; ceiling: a quarter), turned with the piece. Returns [spot, yaw, true] like foundation_neighbor (the height comes from the piece), so the
+# server's ground reach for a foundation beside a foundation (off_ground BASE_REACH_M) holds it to the ground; [] when no such piece is near.
+static func foundation_under(cfg: Dictionary, def: Dictionary, spot: Vector3, rows: Array) -> Array:
+	if is_triangle(def) or not def.has("anchors"):
+		return []
+
+	var top_m: float = anchor_top(def)
+	var best: Array = []
+	var best_d: float = NEIGHBOR_REACH_M
+	var near: Array = rows.filter(func(r): return Vector2(spot.x - float(r["pos"].x), spot.z - float(r["pos"].z)).length() < SNAP_ALL_LOOK_M + 4.0)   # read once (the ghost asks every frame)
+
+	for row in near:
+		var pos: Vector3 = row["pos"]
+
+		if Vector2(spot.x - pos.x, spot.z - pos.z).length() > SNAP_ALL_LOOK_M or absf(pos.y - top_m - spot.y) > BASE_REACH_M:
+			continue   # far, or its foot far above or below the aimed ground (an upper storey's ceiling never takes a ground aim)
+
+		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
+		var kind: String = str(base.get("piece_kind", ""))
+		var yaw: int = posmod(int(round(float(row.get("yaw", 0.0)))), 360)
+		var picks: Array = []   # [local x, local z, foundation yaw]
+
+		if (kind == "wall" or kind == RAILING_KIND or kind == FENCE_KIND) and float(base.get("footprint_x", WALL_CELL_M)) <= WALL_CELL_M + 0.05:   # a fence stands on a foundation's edge too (snap, Dave 19 Dec 2026)
+			for a in def["anchors"].get("wall", []):
+				picks.append([float(a[0]), float(a[1]), posmod(yaw - int(a[2]), 360)])
+		elif kind == PILLAR_KIND:
+			for a in pillar_anchors(def):
+				picks.append([float(a[0]), float(a[1]), yaw])
+		elif kind == "floor" and not bool(base.get("foundation", false)) and not is_triangle(base):
+			for a in def["anchors"].get("floor", []):
+				picks.append([float(a[0]), float(a[1]), yaw])
+
+		if picks.is_empty() or _stands_on_base(cfg, row, near):
+			continue
+
+		for pk in picks:
+			var f: float = deg_to_rad(float(pk[2]))
+			var off: Vector2 = Vector2(cos(f), -sin(f)) * float(pk[0]) + Vector2(sin(f), cos(f)) * float(pk[1])   # world_of at the foundation's turn
+			var at: Vector3 = Vector3(pos.x - off.x, snappedf(pos.y - top_m, 0.001), pos.z - off.y)
+			var d: float = Vector2(spot.x - at.x, spot.z - at.z).length()
+
+			if d < best_d and not _slab_overlaps(cfg, def, at, float(pk[2]), near):
+				best_d = d
+				best = [at, int(pk[2]), true]
+
+	return best
+
+
+# Whether a foundation `def` at `at`, turned `yaw` degrees, would overlap a standing foundation (sides and corners touching are fine).
+static func _slab_overlaps(cfg: Dictionary, def: Dictionary, at: Vector3, yaw: float, rows: Array) -> bool:
+	var probe: Dictionary = {"pos": at, "yaw": yaw}
+	var points: Array = [Vector2.ZERO]
+
+	for c in corners_of(def):
+		points.append((c as Vector2) * 0.95)
+		points.append((c as Vector2) * 0.5)
+
+	for other in rows:
+		var odef: Dictionary = structure_of_state(cfg, int(other["state"]))
+
+		if not bool(odef.get("foundation", false)):
+			continue
+
+		if not is_triangle(def) and not is_triangle(odef):   # two squares: their boxes, at any turn
+			if _boxes_meet(_box(def, Vector3(at.x, float(other["pos"].y), at.z), yaw), _box(odef, other["pos"], float(other.get("yaw", 0.0)))):
+				return true
+
+			continue
+
+		for p in points:   # a triangle: sample points
+			var w: Vector2 = world_of(probe, p)
+
+			if covers(odef, local_of(other, Vector3(w.x, at.y, w.y)), -SIDE_MATCH_M):
+				return true
+
+		if covers(def, local_of(probe, other["pos"]), -SIDE_MATCH_M):
+			return true
+
+		for c in corners_of(odef):   # a standing triangle's corner pointing into the new slab
+			var w: Vector2 = world_of(other, (c as Vector2) * 0.9)
+
+			if covers(def, local_of(probe, Vector3(w.x, at.y, w.y)), -SIDE_MATCH_M):
+				return true
+
+	return false
+
+
+# Whether a piece's foot rests on a foundation's or a ceiling's top (on its footprint or edge), or on a wall's, beam's or pillar's top.
+static func _stands_on_base(cfg: Dictionary, row: Dictionary, rows: Array) -> bool:
+	for other in rows:
+		if other == row:
+			continue
+
+		var def: Dictionary = structure_of_state(cfg, int(other["state"]))
+
+		if (bool(def.get("foundation", false)) or str(def.get("piece_kind", "")) == "floor") and absf(float(other["pos"].y) + anchor_top(def) - float(row["pos"].y)) < 0.05 and covers(def, local_of(other, row["pos"]), 0.05):
+			return true
+
+		var kind: String = str(def.get("piece_kind", ""))
+
+		if kind in ["wall", BEAM_KIND, PILLAR_KIND]:   # stacked on a wall's, a beam's or a pillar's top: no ground under it to reach
+			var top: float = float(other["pos"].y) + (BEAM_TOP_M if kind == BEAM_KIND else float(def.get("height_m", WALL_HEIGHT_M)))
+			var local: Vector2 = local_of(other, row["pos"])
+
+			if absf(top - float(row["pos"].y)) < 0.05 and absf(local.x) <= float(def.get("footprint_x", WALL_CELL_M)) * 0.5 + 0.05 and absf(local.y) <= 0.5:
+				return true
+
+	return false
+
+
+# A ladder (4 m, rails along its own x) set flat against a piece near the cursor (R-BUILD-SNAP-ALL, Dave 30 Dec 2026: "ladders ... should also be able
+# to attach their bottoms or tops or sides to other pieces"): against either face of a wall, along a ceiling's edge or a beam's side, so its top meets
+# that edge. Only a piece the ladder can reach from the cursor's height: a wall face from its foot to its top, an edge whose top is within LADDER_REACH_M
+# of the ladder's top. Its foot stands on what is under it (snap: support_top, else the ground). Returns [spot, yaw] or [].
+const LADDER_HEIGHT_M := 4.0   # ladder_climb.gd HEIGHT_M
+const LADDER_GAP_M := 0.1      # the rails' middle this far out from a face or an edge
+const LADDER_REACH_M := 1.0    # how near the cursor (across the ground), and how near an edge's top to the ladder's top
+
+static func ladder_spot(cfg: Dictionary, spot: Vector3, rows: Array) -> Array:
+	var best: Array = []
+	var best_d: float = LADDER_REACH_M
+
+	for row in rows:
+		var pos: Vector3 = row["pos"]
+
+		if Vector2(spot.x - pos.x, spot.z - pos.z).length() > SNAP_ALL_LOOK_M + 4.0:
+			continue
+
+		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
+		var kind: String = str(base.get("piece_kind", ""))
+		var turn: float = deg_to_rad(float(row.get("yaw", 0.0)))
+		var along: Vector2 = Vector2(cos(turn), -sin(turn))
+		var across: Vector2 = Vector2(sin(turn), cos(turn))
+		var yaw: int = posmod(int(round(float(row.get("yaw", 0.0)))), 360)
+		var lines: Array = []   # [middle, run (unit), half length, out (unit, away from the piece), yaw]
+
+		if kind == "wall" or kind == BEAM_KIND:
+			var top: float = pos.y + (BEAM_TOP_M if kind == BEAM_KIND else float(base.get("height_m", WALL_HEIGHT_M)))
+			var reach_ok: bool = (spot.y >= pos.y - 0.5 and spot.y <= top) if kind == "wall" else absf(spot.y + LADDER_HEIGHT_M - top) <= LADDER_REACH_M
+
+			if reach_ok:
+				var half_z: float = float(base.get("footprint_z", 0.25)) * 0.5
+
+				for side in [-1.0, 1.0]:
+					lines.append([Vector2(pos.x, pos.z) + across * (side * half_z), along, float(base.get("footprint_x", WALL_CELL_M)) * 0.5, across * side, yaw])
+		elif kind == "floor" and not is_triangle(base) and absf(spot.y + LADDER_HEIGHT_M - (pos.y + anchor_top(base))) <= LADDER_REACH_M:
+			var hx: float = float(base.get("footprint_x", CEILING_CELL_M)) * 0.5
+			var hz: float = float(base.get("footprint_z", CEILING_CELL_M)) * 0.5
+			lines = [[Vector2(pos.x, pos.z) + across * hz, along, hx, across, yaw], [Vector2(pos.x, pos.z) - across * hz, along, hx, -across, yaw],
+					[Vector2(pos.x, pos.z) + along * hx, across, hz, along, posmod(yaw + 90, 360)], [Vector2(pos.x, pos.z) - along * hx, across, hz, -along, posmod(yaw + 90, 360)]]
+
+		for ln in lines:
+			var run: Vector2 = ln[1]
+			var t: float = clampf((Vector2(spot.x, spot.z) - (ln[0] as Vector2)).dot(run), -float(ln[2]), float(ln[2]))
+			var flat: Vector2 = (ln[0] as Vector2) + run * t + (ln[3] as Vector2) * LADDER_GAP_M
+			var d: float = Vector2(spot.x - flat.x, spot.z - flat.y).length()
+
+			if d < best_d and (Vector2(spot.x, spot.z) - (ln[0] as Vector2)).dot(ln[3]) > -0.05:   # the cursor on this side of the face or past the edge
+				best_d = d
+				best = [Vector3(flat.x, pos.y if kind == "wall" else spot.y, flat.y), int(ln[4])]   # against a wall: its foot at the wall's foot
+
+	return best
+
+
+# A pillar on a wall's top (each end and each 2 m cell's middle) or on either end of a flat beam's top, only to a cursor at least half way up the
+# piece (PILLAR_STACK_FROM, as a pillar on a pillar); never where a pillar stands. Returns [[spot, yaw, ground distance], ...] within ANCHOR_REACH_M.
+static func pillar_on_tops(cfg: Dictionary, spot: Vector3, rows: Array) -> Array:
+	var out: Array = []
+	var gables: Array = []
+	var gables_read: bool = false
+
+	for row in rows:
+		var pos: Vector3 = row["pos"]
+		var far: float = Vector2(spot.x - pos.x, spot.z - pos.z).length()
+
+		if far > SNAP_ALL_LOOK_M + 6.0:
+			continue   # the cheap test first (a 12 m beam's end lies 6 m from its middle)
+
+		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
+		var kind: String = str(base.get("piece_kind", ""))
+
+		if (kind != "wall" and kind != BEAM_KIND) or far > float(base.get("footprint_x", WALL_CELL_M)) * 0.5 + ANCHOR_REACH_M:
+			continue
+
+		if kind == "wall" and not gables_read:
+			gables = gables_within(cfg, rows, spot, HANG_NEAR_M)
+			gables_read = true
+
+		var top: float = pos.y + (BEAM_TOP_M if kind == BEAM_KIND else float(base.get("height_m", WALL_HEIGHT_M)))
+
+		if spot.y < pos.y + (top - pos.y) * PILLAR_STACK_FROM or (kind == "wall" and wall_hangs(cfg, row, gables, rows)):
+			continue
+
+		var length: float = float(base.get("footprint_x", WALL_CELL_M))
+		var offs: Array = [-length * 0.5, length * 0.5]
+
+		if kind == "wall":
+			offs.append_array(_cell_offsets(length))
+
+		var turn: float = deg_to_rad(float(row.get("yaw", 0.0)))
+		var along: Vector2 = Vector2(cos(turn), -sin(turn))
+
+		for off in offs:
+			var flat: Vector2 = Vector2(pos.x, pos.z) + along * float(off)
+			var at: Vector3 = Vector3(flat.x, snappedf(top, 0.001), flat.y)
+			var d: float = Vector2(spot.x - at.x, spot.z - at.z).length()
+
+			if d < ANCHOR_REACH_M and not _pillar_at(cfg, at, rows):
+				out.append([at, posmod(int(round(float(row.get("yaw", 0.0)))), 360), d])
+
+	return out
+
+
+# TODO B6 part B (coordinator pick B1, 31 Dec 2026; the number is Dave's R-BUILD-CEILING-REACH, 9 Dec 2026): a ceiling held only by other ceilings goes
+# at most CEILING_SPAN_CELLS cells out from a ceiling that a wall, a beam, a roof top, a pillar or a foundation holds (except by hung pillars: _pillar_stands). `_span_ok`: whether a new cell beside
+# ceiling `row` stays within that, i.e. a held ceiling lies within CEILING_SPAN_CELLS - 1 steps of `row` along ceilings at its height.
+const CEILING_SPAN_CELLS := 3
+
+static func _span_ok(cfg: Dictionary, row: Dictionary, rows: Array) -> bool:
+	var y: float = float(row["pos"].y)
+	var level: Array = rows.filter(func(r): return absf(float(r["pos"].y) - y) < 0.05 and str(structure_of_state(cfg, int(r["state"])).get("piece_kind", "")) == "floor" and not bool(structure_of_state(cfg, int(r["state"])).get("foundation", false)) and Vector2(float(r["pos"].x) - float(row["pos"].x), float(r["pos"].z) - float(row["pos"].z)).length() < CEILING_CELL_M * float(CEILING_SPAN_CELLS) + 0.1)
+	var frontier: Array = [row]
+	var seen: Dictionary = {(row["pos"] as Vector3): true}
+
+	for depth in CEILING_SPAN_CELLS:
+		var next: Array = []
+
+		for c in frontier:
+			if _ceiling_held(cfg, c, rows):
+				return true
+
+			for other in level:
+				if not seen.has(other["pos"]) and absf((other["pos"] as Vector3).distance_to(c["pos"]) - CEILING_CELL_M) < 0.1:
+					seen[other["pos"]] = true
+					next.append(other)
+
+		frontier = next
+
+	return false
+
+
+# Whether ceiling row `c` is held by something other than a ceiling: on a wall's or a flat beam's top along its side, beside a roof panel's high edge,
+# on a pillar's top under it, or laid on a foundation.
+static func _ceiling_held(cfg: Dictionary, c: Dictionary, rows: Array) -> bool:
+	var cpos: Vector3 = c["pos"]
+	var cdef: Dictionary = structure_of_state(cfg, int(c["state"]))
+
+	for r in rows:
+		var pos: Vector3 = r["pos"]
+
+		if Vector2(pos.x - cpos.x, pos.z - cpos.z).length() > 7.0:
+			continue
+
+		var def: Dictionary = structure_of_state(cfg, int(r["state"]))
+		var kind: String = str(def.get("piece_kind", ""))
+
+		if kind == "wall" or kind == BEAM_KIND:
+			var local: Vector2 = local_of(r, cpos)
+
+			if absf(pos.y + (BEAM_TOP_M if kind == BEAM_KIND else float(def.get("height_m", WALL_HEIGHT_M))) - cpos.y) < 0.05 and absf(local.x) <= float(def.get("footprint_x", WALL_CELL_M)) * 0.5 + 0.05 and absf(absf(local.y) - CEILING_HALF_M) < 0.1:
+				return true
+		elif kind == PILLAR_KIND:   # a pillar whose foot stands on something (a pillar hung under the ceiling holds nothing up)
+			if absf(pos.y + anchor_top(def) - cpos.y) < 0.05 and covers(cdef, local_of(c, pos), 0.05) and _pillar_stands(cfg, r, rows, 4):
+				return true
+		elif bool(def.get("foundation", false)):
+			if absf(pos.y + anchor_top(def) - cpos.y) < 0.05 and covers(def, local_of(r, cpos), 0.05):
+				return true
+		elif kind == ROOF_PANEL_KIND:
+			var turn: float = deg_to_rad(float(r.get("yaw", 0.0)))
+			var rising: Vector2 = -Vector2(sin(turn), cos(turn))
+			var edge: Vector2 = Vector2(pos.x, pos.z) + rising * float(def.get("run_m", ROOF_PANEL_WIDTH_M)) * 0.5
+			var off: float = (Vector2(cpos.x, cpos.z) - edge).dot(rising)
+			var side: float = absf((Vector2(cpos.x, cpos.z) - edge).dot(Vector2(cos(turn), -sin(turn))))
+
+			if side <= float(def.get("footprint_x", ROOF_PANEL_WIDTH_M)) * 0.5 + 0.05 and absf(snappedf(pos.y + roof_panel_rise(def) * 0.5, 0.001) - cpos.y) < 0.05 and absf(absf(off) - CEILING_HALF_M) < 0.1:
+				return true
+
+	return false
+
+
+# Whether pillar row `p` stands on a foundation's or a floor's top, a wall's or a beam's top, or (up to `depth` pillars down) on a pillar that does.
+# shortcut: placement rules cannot read the ground, so a pillar on bare ground does not hold a cell for the span limit; a deck on ground pillars grows
+# by the cells round each pillar's top (ceiling_on_pillars, Dave 19 Dec 2026: "pillars dont need foundations"). For the same reason a pillar hung under
+# the last cell of a row still offers the free cells round its top (up to three), and another pillar hung under one of those offers more, so a row
+# can reach out without limit, one hung pillar at a time: a known hole (bugs thread, 31 Dec 2026; reported to the coordinator, not Dave's ruling).
+static func _pillar_stands(cfg: Dictionary, p: Dictionary, rows: Array, depth: int) -> bool:
+	var foot: Vector3 = p["pos"]
+
+	for r in rows:
+		if r == p or Vector2(float(r["pos"].x) - foot.x, float(r["pos"].z) - foot.z).length() > 7.0:
+			continue
+
+		var def: Dictionary = structure_of_state(cfg, int(r["state"]))
+		var kind: String = str(def.get("piece_kind", ""))
+		var top: float = float(r["pos"].y) + (BEAM_TOP_M if kind == BEAM_KIND else (float(def.get("height_m", WALL_HEIGHT_M)) if kind == "wall" else anchor_top(def)))
+
+		if absf(top - foot.y) > 0.05:
+			continue
+
+		if bool(def.get("foundation", false)) or kind == "floor":
+			if covers(def, local_of(r, foot), 0.05):
+				return true
+		elif kind == "wall" or kind == BEAM_KIND:
+			var local: Vector2 = local_of(r, foot)
+
+			if absf(local.x) <= float(def.get("footprint_x", WALL_CELL_M)) * 0.5 + 0.05 and absf(local.y) <= 0.3:
+				return true
+		elif kind == PILLAR_KIND and depth > 0 and Vector2(float(r["pos"].x) - foot.x, float(r["pos"].z) - foot.z).length() < 0.1 and _pillar_stands(cfg, r, rows, depth - 1):
+			return true
+
+	return false
 
 
 # Whether a floor row lies on a foundation's top (its foot at that top, over the foundation).
@@ -1152,8 +1492,8 @@ static func roof_connections(cfg: Dictionary, rows: Array, near: Vector3) -> Arr
 		var along: Vector2 = Vector2(cos(turn), -sin(turn))
 		var across: Vector2 = Vector2(sin(turn), cos(turn))
 
-		if kind == "wall":
-			if not wall_hangs(cfg, row, gables, rows):
+		if kind == "wall" or kind == BEAM_KIND:   # a flat beam's top too, cell by cell (R-BUILD-SNAP-ALL; its height_m is its thickness)
+			if kind == BEAM_KIND or not wall_hangs(cfg, row, gables, rows):
 				out.append_array(_wall_cells(base, pos, along, across))
 		elif kind == "floor":
 			for edge in edge_anchors(base):
@@ -2263,7 +2603,7 @@ static func _covered_at(cfg: Dictionary, at: Vector3, rows: Array, foundations: 
 # Joins a piece to the pieces already standing (rows with "yaw", in degrees): a wall continues a wall end to end or turns the corner
 # at its end, and also stands on the edge of a floor; a floor sits edge to edge against its own kind; a fence section or gate
 # leaves either end of a standing section straight on or turned 45 or 90 degrees, sharing that end's post (buildables plan, batch B2). A
-# fence stands on the ground (its height is the cursor's, the server's ground), never on a foundation, and never doubles a section. Returns [spot, yaw] of the
+# fence here stands on the ground (its height is the cursor's, the server's ground; on a foundation's edge, snap() places it), and never doubles a section. Returns [spot, yaw] of the
 # candidate within JOIN_REACH_M of the cursor, or [] when none is near.
 const JOIN_REACH_M := 1.5
 
@@ -2303,6 +2643,21 @@ static func _join(cfg: Dictionary, piece_kind: String, spot: Vector3, rows: Arra
 				var turn_k: int = posmod(yaw_row + 90 * k, 360)   # square to the pillar
 				var way: Vector3 = Vector3(cos(deg_to_rad(float(turn_k))), 0.0, -sin(deg_to_rad(float(turn_k))))   # a wall's run is its own x: (cos, 0, -sin) of its yaw
 				candidates.append([row["pos"] + way * (WALL_CELL_M * 0.5), turn_k])
+		elif piece_kind == FENCE_KIND and other == PILLAR_KIND:   # a fence's end at a post, any eighth of a turn (R-BUILD-SNAP-ALL)
+			for k in 8:
+				var turn_f: int = posmod(yaw_row + FENCE_TURN_DEG * k, 360)
+				var way_f: Vector3 = Vector3(cos(deg_to_rad(float(turn_f))), 0.0, -sin(deg_to_rad(float(turn_f))))
+				var mid_f: Vector3 = row["pos"] + way_f * 1.0   # fence sections are all 2 m (FENCE_KIND rows)
+
+				if not _fence_at(cfg, mid_f, rows):
+					candidates.append([mid_f, turn_f])
+		elif piece_kind == FENCE_KIND and other == "wall":   # a fence on from a wall's end (any width), straight on or round the corner
+			var wall_half: float = float(base.get("footprint_x", WALL_CELL_M)) * 0.5
+
+			for s in [-1.0, 1.0]:
+				for c in [[row["pos"] + along * ((wall_half + 1.0) * s), yaw_row], [row["pos"] + along * (wall_half * s) + across, yaw_turned], [row["pos"] + along * (wall_half * s) - across, yaw_turned]]:
+					if not _fence_at(cfg, c[0], rows):
+						candidates.append(c)
 		elif piece_kind == "wall" and other == "floor":
 			for s in [-1.0, 1.0]:
 				candidates.append([row["pos"] + along * s, yaw_turned])
