@@ -217,7 +217,7 @@ static func build_surfaces(entry: Dictionary, h: float, variant: int, far: bool,
 		"conifer":
 			_conifer(pine, leaves, rng, h, crown, trunk, far)
 		"palm":
-			_palm(bark, leaves, rng, h, crown, trunk, far, str(entry["name"]), stripped)
+			_palm(bark, leaves, rng, h, crown, trunk, far, str(entry["name"]), stripped, greens)
 		"acacia":
 			_acacia(bark, leaves, rng, h, crown, trunk, far)
 		"mangrove":
@@ -614,6 +614,78 @@ static func _root_pipes(acc: Acc, main_rng: RandomNumberGenerator, at: Vector3, 
 		var start: Vector3 = at + out * trunk_r * 0.55 + Vector3(0.0, trunk_r * rng.randf_range(0.6, 1.1), 0.0)
 		var end: Vector3 = at + out * trunk_r * rng.randf_range(reach * 0.75, reach) - Vector3(0.0, trunk_r * 0.25, 0.0)
 		_branch(acc, start, end, trunk_r * 0.38, trunk_r * 0.12, color, 4)
+
+
+const WILLOW_LIMB_SEGS := 3   # pieces of a willow limb's curve (shared rings: 24 vertices, 30 triangles, as the old three pieces)
+const BIRCH_WHITE_T := 0.78   # a birch limb is white bark up to this share of its curve, then the dark twig
+
+
+# A curved branch: `segs` pieces along the Bezier curve through `points` (_bezier) from t_from to t_to, its radius tapering from r0 to r1.
+# The pieces share their rings (one ring a joint, set square to the curve there, normals smooth across it), so the joints do not show:
+# (segs + 1) x (sides + 1) vertices and segs x sides x 2 triangles. The old limbs ran straight along the control points and kinked there.
+static func _curve_branch(acc: Acc, points: Array, r0: float, r1: float, color: Color, sides: int, segs: int, t_from: float = 0.0, t_to: float = 1.0) -> void:
+	var first: int = acc.v.size()
+	var side: Vector3 = Vector3.ZERO
+	var along: float = 0.0
+	var last: Vector3 = _bezier(points, t_from)
+
+	for k in range(segs + 1):
+		var t: float = lerpf(t_from, t_to, float(k) / float(segs))
+		var at: Vector3 = _bezier(points, t)
+		var tangent: Vector3 = _bezier(points, minf(t + 0.02, 1.0)) - _bezier(points, maxf(t - 0.02, 0.0))
+
+		if tangent.length() < 0.0001:
+			tangent = Vector3.UP
+
+		tangent = tangent.normalized()
+
+		if k == 0:
+			# The limb's own plane (its control points lie in one upright plane): square to every tangent, so no ring twists.
+			var chord: Vector3 = (points[3] as Vector3) - (points[0] as Vector3)
+			side = chord.cross(Vector3.UP)
+
+			if side.length() < 0.001:
+				side = tangent.cross(Vector3.RIGHT)
+
+			side = side.normalized()
+
+		side = (side - tangent * side.dot(tangent)).normalized()   # kept square to the curve
+
+		var other: Vector3 = tangent.cross(side).normalized()
+		var radius: float = lerpf(r0, r1, float(k) / float(segs))
+		along += at.distance_to(last)
+		last = at
+
+		for q in range(sides + 1):
+			var a: float = TAU * float(q) / float(sides)
+			var dir: Vector3 = side * cos(a) + other * sin(a)
+			acc.vert(at + dir * radius, dir, Vector2(float(q) / float(sides), along * 0.5), color)
+
+	for k in range(segs):
+		for q in range(sides):
+			var a: int = first + k * (sides + 1) + q
+			acc.tri(a, a + 1, a + sides + 1)
+			acc.tri(a + 1, a + sides + 2, a + sides + 1)
+
+
+# WORST_TEN item 8 (oak and maple limbs of depth 0 and 1): curve pieces a limb (depth 0: 3 pieces, was 2 for oak and 1 for maple; depth 1: 2).
+const LIMB_CURVE_SEGS := [3, 2]
+
+
+# The Bezier control points of a smooth limb from `from` to `to`: it leaves along `came` (the parent limb's end direction; none: straight at
+# `to`) blended with its own line, and passes near `mid` when one is given (the oak's old kink point), so the crown keeps its old shape.
+static func _limb_curve(from: Vector3, to: Vector3, came: Vector3, mid: Variant = null) -> Array:
+	var line: Vector3 = to - from
+	var reach: float = line.length()
+	var own: Vector3 = line.normalized() if reach > 0.001 else Vector3.UP
+	var start: Vector3 = (came * 0.5 + own * 0.5).normalized() if came.length() > 0.5 else own
+	var p1: Vector3 = from + start * reach * 0.33
+	var p2: Vector3 = to - own * reach * 0.33
+	if mid != null:
+		var bend: Vector3 = (mid as Vector3) - from.lerp(to, 0.5)
+		p1 += bend * 1.33
+		p2 += bend * 1.33   # a cubic's middle moves by 0.75 of a shared control offset: 1.33 x 0.75 = 1, so the curve passes through `mid`
+	return [from, p1, p2, to]
 
 
 const ROOT_BASE_TOP_M := 0.95   # a root base never reaches 1.0 m, where TreeTrunks.measure reads the trunk width for collision
@@ -1082,11 +1154,12 @@ static func _birch(white: Acc, bark: Acc, leaves: Acc, twigs: Acc, rng: RandomNu
 		p2.y = minf(p2.y, h * 0.98)
 		p3.y = minf(p3.y, h * 0.96)
 
+		var arc: Array = [p0, p1, p2, p3]   # one smooth curve (W5 picture review 1 Jan 2027: the straight pieces read as kinked strips)
+
 		if not far:
 			var r0: float = trunk_r * lerpf(0.42, 0.22, g)
-			_branch(white, p0, p1, r0, r0 * 0.6, BARK_TINT_BIRCH, 6)
-			_branch(white, p1, p2, r0 * 0.6, r0 * 0.3, BARK_TINT_BIRCH, 5)
-			_branch(bark, p2, p3, r0 * 0.3, 0.01, TWIG_TINT_BIRCH, 4)
+			_curve_branch(white, arc, r0, r0 * 0.3, BARK_TINT_BIRCH, 5, 2, 0.0, BIRCH_WHITE_T)   # white up the limb ... (28 vertices, 28 triangles a limb with the tip, was 36 and 30)
+			_curve_branch(bark, arc, r0 * 0.3, 0.01, TWIG_TINT_BIRCH, 4, 1, BIRCH_WHITE_T, 1.0)   # ... dark twig at its tip
 
 		var shade: float = lerpf(0.72, 1.0, clampf((p2.y - crown_base) / (h - crown_base), 0.0, 1.0)) * rng.randf_range(0.92, 1.06)
 		var curtains: int = 3 if far else 9
@@ -1094,7 +1167,7 @@ static func _birch(white: Acc, bark: Acc, leaves: Acc, twigs: Acc, rng: RandomNu
 		# Hanging curtains of twigs and leaves along the outer part of the limb.
 		for m in range(curtains):
 			var t: float = lerpf(0.25, 1.0, float(m) / float(curtains - 1))
-			var top: Vector3 = p1.lerp(p2, t * 2.0) if t < 0.5 else p2.lerp(p3, (t - 0.5) * 2.0)
+			var top: Vector3 = _bezier(arc, lerpf(0.33, 1.0, t))   # on the curved limb
 			top += Vector3(rng.randfn(), rng.randfn() * 0.3, rng.randfn()) * length * 0.1
 			var hang: float = minf(length * rng.randf_range(0.3, 0.5) * lerpf(1.0, 0.6, g) + 0.4, top.y - 1.8)
 
@@ -1181,12 +1254,12 @@ static func _maple(bark: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenerato
 		var from: Vector3 = fork + Vector3(0.0, rng.randf_range(-0.05, 0.03) * h, 0.0)
 		var dir: Vector3 = (out * cos(rise) + Vector3.UP * sin(rise)).normalized()
 		var length: float = (h - fork_y) * (0.24 if k == 0 else rng.randf_range(0.17, 0.22))
-		_maple_limb(bark, leaves, twigs, rng, from, dir, length, trunk_r * (0.62 if k == 0 else 0.5), 0, 2 if far else 3, center, crown_w, h, far, bare)
+		_maple_limb(bark, leaves, twigs, rng, from, dir, length, trunk_r * (0.62 if k == 0 else 0.5), 0, 2 if far else 3, center, crown_w, h, far, bare, 0.2, BARK_TINT_MAPLE, Vector3.ZERO, true)
 
 	# Low skirt limbs (owner, 2026-10-18: hardwood crowns cover the top three
 	# quarters of the tree): they leave the trunk near level and droop at the ends.
 	_skirt_limbs(rng, fork_y, lean, trunk_r, crown_w, far, func(from: Vector3, dir: Vector3, length: float, r: float) -> void:
-		_maple_limb(bark, leaves, twigs, rng, from, dir, length, r, 0, 1 if far else 2, center, crown_w, h, far, bare, -0.3))
+		_maple_limb(bark, leaves, twigs, rng, from, dir, length, r, 0, 1 if far else 2, center, crown_w, h, far, bare, -0.3, BARK_TINT_MAPLE, Vector3.ZERO, true))
 
 	if not bare:
 		_crown_core(leaves, center, crown_w, h, 14, 0.65, far)
@@ -1194,7 +1267,7 @@ static func _maple(bark: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenerato
 
 # One limb of a maple: a tube, then two or three smaller limbs from its end that
 # spread and turn up toward the light, until the last twigs carry the leaves.
-static func _maple_limb(bark: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenerator, from: Vector3, dir: Vector3, length: float, r: float, depth: int, last: int, center: Vector3, crown_w: float, h: float, far: bool, bare: bool, climb: float = 0.2, tint: Color = BARK_TINT_MAPLE) -> void:
+static func _maple_limb(bark: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenerator, from: Vector3, dir: Vector3, length: float, r: float, depth: int, last: int, center: Vector3, crown_w: float, h: float, far: bool, bare: bool, climb: float = 0.2, tint: Color = BARK_TINT_MAPLE, came: Vector3 = Vector3.ZERO, curved: bool = false) -> void:
 	var to: Vector3 = from + dir * length
 	# Keep the crown inside its egg: pull tips that wander out back toward it.
 	var rel: Vector3 = to - center
@@ -1206,7 +1279,12 @@ static func _maple_limb(bark: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGen
 	to.y = minf(to.y, h)
 
 	if not far:
-		_branch(bark, from, to, r, r * 0.62, tint if depth == 0 else tint.lerp(LIMB_DARK, 0.5), 6 if depth == 0 else (5 if depth == 1 else 4))
+		var limb_tint: Color = tint if depth == 0 else tint.lerp(LIMB_DARK, 0.5)
+		var limb_sides: int = 6 if depth == 0 else (5 if depth == 1 else 4)
+		if curved and depth <= 1:
+			_curve_branch(bark, _limb_curve(from, to, came), r, r * 0.62, limb_tint, limb_sides, LIMB_CURVE_SEGS[depth])   # WORST_TEN item 8: no hard elbow
+		else:
+			_branch(bark, from, to, r, r * 0.62, limb_tint, limb_sides)
 
 	var shade: float = lerpf(0.66, 1.0, clampf((to.y - (center.y - half_h)) / (2.0 * half_h), 0.0, 1.0)) * rng.randf_range(0.92, 1.06)
 
@@ -1240,7 +1318,7 @@ static func _maple_limb(bark: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGen
 		var away: Vector3 = Vector3(to.x - center.x, 0.0, to.z - center.z)
 		away = away.normalized() if away.length() > 0.01 else side
 		var d: Vector3 = (dir * 0.9 + side * 0.7 + away * 0.6 + Vector3.UP * climb).normalized()
-		_maple_limb(bark, leaves, twigs, rng, to, d, length * rng.randf_range(0.85, 1.0), r * 0.62, depth + 1, last, center, crown_w, h, far, bare, climb + 0.15, tint)
+		_maple_limb(bark, leaves, twigs, rng, to, d, length * rng.randf_range(0.85, 1.0), r * 0.62, depth + 1, last, center, crown_w, h, far, bare, climb + 0.15, tint, (to - from).normalized(), curved)
 
 
 # Wardpine (fantasy, owner's picture 2026-10-18: summer, autumn, winter). An
@@ -1423,8 +1501,19 @@ static func _scots_pine(bark: Acc, leaves: Acc, rng: RandomNumberGenerator, h: f
 			for q in range(2 if far else 3):
 				var turn: float = yaw + PI * float(q) / 3.0
 				var right: Vector3 = Vector3(cos(turn), 0.0, sin(turn))
-				# A tuft: a flat pad and two steep cards with their tips turned up.
-				var up: Vector3 = Vector3(-right.z, 0.0, right.x) if q == 0 else (Vector3(-right.z, 0.0, right.x) * 0.4 + Vector3.UP).normalized()
+				# A tuft: a pad and two steep cards with their tips turned up.
+				var up: Vector3 = (Vector3(-right.z, 0.0, right.x) * 0.4 + Vector3.UP).normalized()
+				if q == 0:
+					# WORST_TEN item 9 (1 Jan 2027): the pad lay flat and level, so the crown read as a stack of striped shelves. It now runs along
+					# its shoot, its tip drooping 20-35 degrees, with a small random roll. Same card count.
+					# The two numbers come from the tuft's spot, not from rng, so the rest of the tree (limbs, tufts) keeps its old shape.
+					var hash_a: float = fposmod(sin(at.x * 12.9898 + at.y * 78.233 + at.z * 37.719) * 43758.5453, 1.0)
+					var hash_b: float = fposmod(hash_a * 7919.0, 1.0)
+					var droop: float = deg_to_rad(lerpf(20.0, 35.0, hash_a))
+					right = (side * cos(droop) - Vector3.UP * sin(droop)).normalized()
+					var across: Vector3 = Vector3(-side.z, 0.0, side.x).normalized()
+					var roll: float = deg_to_rad(lerpf(-15.0, 15.0, hash_b))
+					up = (across * cos(roll) + Vector3.UP * sin(roll)).normalized()
 				leaves.card(at, right, up, size * 0.5, size * (0.42 if q == 0 else 0.3), (side * 0.5 + Vector3.UP).normalized(), c)
 
 	# The top: a tuft on the leader.
@@ -2058,7 +2147,7 @@ static func _mirrorbark(chrome: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberG
 
 # One crooked oak limb: two kinked pieces, then two or three smaller limbs that
 # spread outward and up, until the last twigs carry the leaves.
-static func _oak_limb(bark: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenerator, from: Vector3, dir: Vector3, length: float, r: float, depth: int, last: int, center: Vector3, crown_w: float, h: float, far: bool, bare: bool, climb0: float = 0.4) -> void:
+static func _oak_limb(bark: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenerator, from: Vector3, dir: Vector3, length: float, r: float, depth: int, last: int, center: Vector3, crown_w: float, h: float, far: bool, bare: bool, climb0: float = 0.4, came: Vector3 = Vector3.ZERO) -> void:
 	var kink: Vector3 = Vector3(rng.randfn(), rng.randfn() * 0.5, rng.randfn()) * 0.28
 	var mid: Vector3 = from + (dir + kink).normalized() * length * 0.5
 	var to: Vector3 = mid + (dir - kink * 0.6).normalized() * length * 0.5
@@ -2075,8 +2164,13 @@ static func _oak_limb(bark: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGener
 	if not far:
 		var sides: int = 6 if depth == 0 else (5 if depth == 1 else 4)
 		var limb: Color = BARK_TINT_OAK if depth == 0 else BARK_TINT_OAK.lerp(LIMB_DARK, 0.5)
-		_branch(bark, from, mid, r, r * 0.8, limb, sides)
-		_branch(bark, mid, to, r * 0.8, r * 0.62, limb, sides)
+		if depth <= 1:
+			# WORST_TEN item 8 (1 Jan 2027): two straight pieces met at a hard elbow at `mid`. One smooth curve near the same line now (the
+			# #3252 method), its start following the parent limb.
+			_curve_branch(bark, _limb_curve(from, to, came, mid), r, r * 0.62, limb, sides, LIMB_CURVE_SEGS[depth])
+		else:
+			_branch(bark, from, mid, r, r * 0.8, limb, sides)
+			_branch(bark, mid, to, r * 0.8, r * 0.62, limb, sides)
 
 	var shade: float = lerpf(0.66, 1.0, clampf((to.y - (center.y - low_h)) / (half_h + low_h), 0.0, 1.0)) * rng.randf_range(0.92, 1.06)
 
@@ -2109,7 +2203,7 @@ static func _oak_limb(bark: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGener
 		# The outer twigs climb toward the light more than the big limbs.
 		var climb: float = climb0 + 0.15 * float(depth)
 		var d: Vector3 = (dir * 0.7 + side * 0.7 + away * 0.6 + Vector3.UP * climb).normalized()
-		_oak_limb(bark, leaves, twigs, rng, to, d, length * rng.randf_range(0.7, 0.85), r * 0.6, depth + 1, last, center, crown_w, h, far, bare, climb0)
+		_oak_limb(bark, leaves, twigs, rng, to, d, length * rng.randf_range(0.7, 0.85), r * 0.6, depth + 1, last, center, crown_w, h, far, bare, climb0, (to - mid).normalized())
 
 
 # Low limbs for a hardwood whose crown should reach down to about a quarter of
@@ -2335,20 +2429,21 @@ static func _willow(bark: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenerat
 		var p3: Vector3 = p0 + out * reach + Vector3.UP * climb * 0.8
 		p2.y = minf(p2.y, h * 0.99)
 		p1.y = minf(p1.y, h * 0.95)
-		dome_y = maxf(dome_y, p2.y)
+		var arc: Array = [p0, p1, p2, p3]   # one smooth curve through the climb and the arch (W5 picture review 1 Jan 2027: three straight pieces read as flat kinked strips)
+
+		for q in range(9):   # the curve's own top (it runs under p2), so the dome's cap rests on the limbs
+			dome_y = maxf(dome_y, _bezier(arc, float(q) / 8.0).y)
 
 		if not far:
 			var r0: float = trunk_r * (0.3 if young else 0.5)
-			_branch(bark, p0, p1, r0, r0 * 0.65, BARK_TINT_WILLOW, 6)
-			_branch(bark, p1, p2, r0 * 0.65, r0 * 0.35, BARK_TINT_WILLOW, 5)
-			_branch(bark, p2, p3, r0 * 0.35, 0.02, BARK_TINT_WILLOW, 4)
+			_curve_branch(bark, arc, r0, maxf(r0 * 0.12, 0.02), BARK_TINT_WILLOW, 5, WILLOW_LIMB_SEGS)   # 24 vertices, 30 triangles a limb (was 36 and 30)
 
 		var curtains: int = (3 if far else 6) if young else (5 if far else 10)
 
 		# Curtains of strands hanging from the arching limb and its side shoots.
 		for m in range(curtains):
 			var t: float = rng.randf_range(0.2, 1.0)
-			var top: Vector3 = p1.lerp(p2, t * 2.0) if t < 0.5 else p2.lerp(p3, (t - 0.5) * 2.0)
+			var top: Vector3 = _bezier(arc, lerpf(0.33, 1.0, t))   # on the curved limb, from about p1 to its end
 			top += Vector3(rng.randfn(), 0.0, rng.randfn()) * reach * 0.12
 			var hang: float = (top.y - floor_y) * rng.randf_range(0.7, 1.0)
 
@@ -2700,7 +2795,7 @@ static func acc_bough(acc: Acc, at: Vector3, right: Vector3, up: Vector3, half_w
 # frond bases, a dense crown of stiffer, more upright fronds with orange date bunches. Wild banana: a thick soft pale-green pseudostem, few very
 # broad leaves, a hanging bunch of green bananas. Heights, crowns and trunk widths come from flora.json unchanged.
 # picked: a wild banana picked bare this season (flora.json "seasonal", so FloraView builds a stripped model) has no bunch (grass follow-up, 1 Jan 2027).
-static func _palm(bark: Acc, leaves: Acc, rng: RandomNumberGenerator, h: float, crown: float, trunk: float, far: bool, kind: String = "coconut_palm", picked: bool = false) -> void:
+static func _palm(bark: Acc, leaves: Acc, rng: RandomNumberGenerator, h: float, crown: float, trunk: float, far: bool, kind: String = "coconut_palm", picked: bool = false, greens: Acc = null) -> void:
 	var banana: bool = kind == "wild_banana"
 	var date: bool = kind == "date_palm"
 	var tint: Color = Color(0.46, 0.5, 0.3) if banana else (Color(0.5, 0.42, 0.32) if date else BARK_TINT_PALM)
@@ -2725,7 +2820,14 @@ static func _palm(bark: Acc, leaves: Acc, rng: RandomNumberGenerator, h: float, 
 		var a: float = TAU * float(k) / float(fronds) + rng.randf_range(-0.2, 0.2)
 		var rise: float = rng.randf_range(0.6, 1.0) if date and k % 2 == 0 else (rng.randf_range(0.9, 1.3) if banana else rng.randf_range(0.1, 0.55))
 		var tone: Color = Color(0.9, 1.0, 0.75) if banana else Color.WHITE
-		_frond(leaves, rng, top, Vector3(cos(a), 0.0, sin(a)), length * rng.randf_range(0.85, 1.1), rise, 1 if far else (4 if not banana else 3), width, tone)
+
+		if banana and greens != null:
+			# Broad paddle leaves in their own colour with a pale midrib (fruit pass, 1 Jan 2027: the feather-frond card on a wide strip read as flat grey);
+			# the lowest leaves hang down and dry brown, as on a real banana. Picked or not, the draws match, so the plant does not move when picked.
+			var length_k: float = rng.randf_range(0.85, 1.1)
+			_banana_leaf(greens, top, Vector3(cos(a), 0.0, sin(a)), length * length_k, rise if k >= 2 else -0.4, 3 if far else 6, width * 0.5, k < 2)
+		else:
+			_frond(leaves, rng, top, Vector3(cos(a), 0.0, sin(a)), length * rng.randf_range(0.85, 1.1), rise, 1 if far else (4 if not banana else 3), width, tone)
 
 	if far:
 		return
@@ -2734,11 +2836,22 @@ static func _palm(bark: Acc, leaves: Acc, rng: RandomNumberGenerator, h: float, 
 		return
 
 	if banana:
-		var bunch: Vector3 = top + Vector3(0.0, -h * 0.05, 0.0) + Vector3(cos(0.7), 0.0, sin(0.7)) * trunk * 0.9
+		# A hanging stem from the crown with hands of green fingers curving up, and the dark red bell at its end (was nine diamonds).
+		var out0: Vector3 = Vector3(cos(0.7), 0.0, sin(0.7))
+		var stem_top: Vector3 = top + out0 * trunk * 0.9
+		var stem_end: Vector3 = stem_top + out0 * 0.25 + Vector3(0.0, -h * 0.16, 0.0)
+		var into: Acc = greens if greens != null else bark
+		_branch(into, stem_top, stem_end, 0.03, 0.02, Color(0.42, 0.5, 0.24), 5)
 
-		for k in range(9):
-			var p: Vector3 = bunch + Vector3(rng.randf_range(-0.12, 0.12), -float(k % 3) * 0.1, rng.randf_range(-0.12, 0.12))
-			_bead(bark, p, Vector3(0.05, 0.12, 0.05), Color(0.55, 0.65, 0.22))
+		for hand in range(4):
+			var at: Vector3 = stem_top.lerp(stem_end, 0.3 + 0.16 * float(hand))
+			var turn: float = rng.randf() * TAU
+
+			for f in range(6):
+				var a: float = turn + TAU * float(f) / 6.0 * 0.55
+				_banana_finger(into, at, Vector3(cos(a), 0.0, sin(a)), 0.16 - 0.02 * float(hand), Color(0.5, 0.62, 0.2) * rng.randf_range(0.92, 1.08))
+
+		_fruit_lathe(into, rng, stem_end + Vector3(0.0, -0.08, 0.0), 0.06, CONE_PROFILE, 6, Color(0.45, 0.1, 0.18), 1.4)
 	else:
 		var fruit: Color = Color(0.85, 0.5, 0.12) if date else Color(0.45, 0.5, 0.2)
 
@@ -2891,6 +3004,75 @@ static func _frond(leaves: Acc, rng: RandomNumberGenerator, top: Vector3, out: V
 		var q3: int = leaves.vert(mid - right * seg_len * 0.5 + side * length * half_width, normal, Vector2(t0, 0), color)
 		leaves.tri(q0, q1, q2)
 		leaves.tri(q0, q2, q3)
+
+
+# A banana leaf: a paddle along an arching midrib (`segs` stations), a short bare stalk, widest in the middle, a round tip, each half sloping down
+# from the pale midrib; drawn from both sides in vertex colour on the plant-body surface. `dry`: a hanging old leaf, yellow-brown.
+static func _banana_leaf(acc: Acc, top: Vector3, out: Vector3, length: float, rise: float, segs: int, half_width: float, dry: bool) -> void:
+	var blade: Color = Color(0.55, 0.45, 0.2) if dry else Color(0.3, 0.55, 0.16)
+	var rib: Color = Color(0.7, 0.6, 0.35) if dry else Color(0.62, 0.72, 0.36)
+	var side: Vector3 = out.cross(Vector3.UP).normalized()
+	var rows: Array = []
+
+	for k in range(segs + 1):
+		var t: float = float(k) / float(segs)
+		var p: Vector3 = top + out * length * t + Vector3(0.0, (rise * t - 0.9 * t * t) * length * 0.5, 0.0)
+		var wide: float = 0.0 if t < 0.15 else sin(PI * clampf((t - 0.15) / 0.85, 0.0, 1.0) * 0.92 + 0.1) * length * half_width
+		var sag: float = wide * 0.35
+		rows.append([acc.vert(p - side * wide - Vector3(0.0, sag, 0.0), Vector3.UP, Vector2(0.0, t), blade * 0.9),
+			acc.vert(p, Vector3.UP, Vector2(0.5, t), rib),
+			acc.vert(p + side * wide - Vector3(0.0, sag, 0.0), Vector3.UP, Vector2(1.0, t), blade)])
+
+	for k in range(segs):
+		for j in range(2):
+			var a: int = rows[k][j]
+			var b: int = rows[k][j + 1]
+			var c: int = rows[k + 1][j + 1]
+			var d: int = rows[k + 1][j]
+			acc.tri(a, b, c)
+			acc.tri(a, c, d)
+			acc.tri(a, c, b)
+			acc.tri(a, d, c)
+
+
+# One banana: a four-sided finger, bent up from the hand, thick in the middle, pointed at the tip (16 triangles).
+static func _banana_finger(acc: Acc, at: Vector3, out: Vector3, length: float, c: Color) -> void:
+	var p1: Vector3 = at + out * length * 0.45 + Vector3(0.0, length * 0.05, 0.0)
+	var p2: Vector3 = at + out * length * 0.75 + Vector3(0.0, length * 0.45, 0.0)
+	_branch(acc, at, p1, 0.012, 0.018, c, 4)
+	_branch(acc, p1, p2, 0.018, 0.004, c * 1.05, 4)
+
+
+# A prickly pear pad: a flat oval (`sides` rim points) that bulges a little at the centre, spine dots on a ring between, both faces.
+static func _pad(acc: Acc, centre: Vector3, up: Vector3, side: Vector3, half_h: float, half_w: float, thick: float, c: Color, sides: int) -> void:
+	var normal: Vector3 = up.cross(side).normalized()
+
+	for face in [1.0, -1.0]:
+		var n: Vector3 = normal * face
+		var mid: int = acc.vert(centre + n * thick, n, Vector2(0.5, 0.5), c * 1.05)
+		var inner: Array = []
+		var rim: Array = []
+
+		for k in range(sides):
+			var a: float = TAU * float(k) / float(sides)
+			var d: Vector3 = up * cos(a) * half_h + side * sin(a) * half_w
+			var dot: Color = Color(0.85, 0.82, 0.55) if k % 2 == 0 else c
+			inner.append(acc.vert(centre + d * 0.55 + n * thick * 0.7, (n + d.normalized() * 0.3).normalized(), Vector2(0.5, 0.5), dot))
+			rim.append(acc.vert(centre + d, (n * 0.4 + d.normalized()).normalized(), Vector2(0.5, 0.5), c * 0.85))
+
+		for k in range(sides):
+			var k2: int = (k + 1) % sides
+			var first: int = inner[k]
+			var second: int = inner[k2]
+
+			if face < 0.0:   # clockwise seen from the face side (Godot front face)
+				acc.tri(mid, first, second)
+				acc.tri(first, rim[k], rim[k2])
+				acc.tri(first, rim[k2], second)
+			else:
+				acc.tri(mid, second, first)
+				acc.tri(first, rim[k2], rim[k])
+				acc.tri(first, second, rim[k2])
 
 
 # Grass and reeds: a tuft of upright crossed cards painted with blades.
@@ -4092,21 +4274,44 @@ static func _succulent(kind: String, bark: Acc, rng: RandomNumberGenerator, h: f
 				_branch(bark, base, mid, maxf(h * 0.05, 0.01), maxf(h * 0.035, 0.007), leaf_color * rng.randf_range(0.9, 1.1), 3)
 				_branch(bark, mid, tip, maxf(h * 0.035, 0.007), maxf(h * 0.004, 0.001), leaf_color.lightened(0.1), 3)
 		"prickly_pear":
+			# Flat oval pads, each growing from the rim of the one below (fruit pass, coordinator 1 Jan 2027: it was a stack of green diamonds), pale spine
+			# dots (areoles) on the faces, and red-purple fruit (tunas) standing on the upper rims.
 			var pad: Color = Color(0.35, 0.58, 0.3)
-			var pads: Array = [[Vector3(0.0, 0.18, 0.0), 0.0]]
+			var half_h: float = h * 0.13
+			var half_w: float = h * 0.1
+			var yaw: float = rng.randf() * TAU
+			var up0: Vector3 = Vector3(rng.randf_range(-0.15, 0.15), 1.0, rng.randf_range(-0.15, 0.15)).normalized()
+			var side0: Vector3 = Vector3(cos(yaw), 0.0, sin(yaw)).cross(up0).normalized()
+			var pads: Array = [[up0 * half_h, up0, side0, 1.0]]   # [centre, long axis, width axis, size]
 			var count: int = 5 if far else 10
 
 			for k in range(1, count):
 				var parent: Array = pads[rng.randi_range(0, pads.size() - 1)]
-				var at: Vector3 = parent[0] + Vector3(rng.randf_range(-0.5, 0.5) * crown * 0.5, h * rng.randf_range(0.18, 0.28), rng.randf_range(-0.5, 0.5) * crown * 0.5)
-				pads.append([at, float(k)])
+				var theta: float = rng.randf_range(-0.9, 0.9)
+				var p_up: Vector3 = parent[1]
+				var p_side: Vector3 = parent[2]
+				var size: float = float(parent[3]) * rng.randf_range(0.8, 1.0)
+				var rim: Vector3 = parent[0] + (p_up * cos(theta) * half_h + p_side * sin(theta) * half_w) * float(parent[3]) * 0.92
+				var up: Vector3 = (p_up * cos(theta) + p_side * sin(theta)).lerp(Vector3.UP, 0.35).normalized()
+				var side: Vector3 = p_side.rotated(up, rng.randf_range(-0.9, 0.9))
+				side = (side - up * side.dot(up)).normalized()
+				pads.append([rim + up * half_h * size, up, side, size])
 
-			for entry in pads:
-				var at: Vector3 = entry[0]
-				_bead(bark, at, Vector3(h * 0.17, h * 0.2, h * 0.04), pad * rng.randf_range(0.9, 1.1))
+			var fruit_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # the tunas' own draws: picked or not, the pads' shades stay the same
+			fruit_rng.seed = rng.seed ^ 0x5bd1e995
 
-				if not far and rng.randf() < 0.35 and not picked:
-					_bead(bark, at + Vector3(h * 0.08, h * 0.2, 0.0), Vector3(h * 0.04, h * 0.05, h * 0.04), Color(0.75, 0.15, 0.3))
+			for one in pads:
+				_pad(bark, one[0], one[1], one[2], half_h * float(one[3]), half_w * float(one[3]), h * 0.022, pad * rng.randf_range(0.9, 1.1), 6 if far else 10)
+				var fruit_roll: float = rng.randf()
+				var fruit_n: int = rng.randi_range(1, 3)
+
+				if not far and fruit_roll < 0.45 and not picked:
+					for j in range(fruit_n):
+						var t: float = (float(j) - float(fruit_n - 1) * 0.5) * 0.45
+						var u: Vector3 = one[1]
+						var w: Vector3 = one[2]
+						var on_rim: Vector3 = one[0] + (u * cos(t) * half_h + w * sin(t) * half_w) * float(one[3])
+						_fruit_lathe(bark, fruit_rng, on_rim + u * h * 0.028, h * 0.02, BERRY_PROFILE, 6, Color(0.72, 0.14, 0.32), 1.35)
 		_:
 			# Dave 12 Dec 2026 (live 13174): a pale plain column read as "what is this". The arms were inside the trunk (elbow 0.35 x crown out,
 			# trunk 0.3 m): now they reach past the bark, the top is rounded and the green is a real cactus green.
@@ -4124,3 +4329,50 @@ static func _succulent(kind: String, bark: Acc, rng: RandomNumberGenerator, h: f
 					_branch(bark, Vector3(0.0, y, 0.0), elbow, arm_r, arm_r, body, 6)
 					_branch(bark, elbow - Vector3(0.0, arm_r, 0.0), top, arm_r, arm_r * 0.9, body, 6)
 					_bead(bark, top, Vector3(arm_r * 0.9, arm_r * 0.6, arm_r * 0.9), body)
+
+
+# Shared with the prickly pear tunas and the banana bunch (kept from the fruit pass, 1 Jan 2027; the fruit itself went back to the base look, 2 Jan).
+const BERRY_PROFILE := [[0.0, 1.0], [0.85, 0.5], [0.95, -0.35], [0.0, -0.9]]                   # a berry: 4 to 6 sides (the prickly pear tuna)
+const CONE_PROFILE := [[0.0, 0.55], [0.75, 0.45], [1.0, 0.0], [0.6, -0.6], [0.0, -1.15]]       # the banana bunch cone
+
+
+# A lathe body round a vertical axis at `at` (leaning a little at random): `profile` [[radius share, height share], ...] top to bottom, a share of 0 is a
+# pole. Shaded darker underneath.
+static func _fruit_lathe(acc: Acc, rng: RandomNumberGenerator, at: Vector3, r: float, profile: Array, segs: int, c: Color, tall: float = 1.0) -> void:
+	var turn: float = rng.randf() * TAU
+	var lean: Basis = Basis(Vector3(cos(turn), 0.0, sin(turn)), rng.randf_range(0.0, 0.25))
+	var rings: Array = []
+
+	for i in range(profile.size()):
+		var rx: float = float(profile[i][0])
+		var ry: float = float(profile[i][1]) * tall
+		var shade: float = 1.0 - 0.35 * clampf((0.3 - ry) / 0.9, 0.0, 1.0)
+		var ring: Array = []
+
+		if rx <= 0.0:
+			var pole: Vector3 = Vector3.UP if ry > 0.0 else Vector3.DOWN
+			ring.append(acc.vert(at + lean * Vector3(0.0, ry * r, 0.0), lean * pole, Vector2(0.5, 0.5), Color(c.r * shade, c.g * shade, c.b * shade, c.a)))
+		else:
+			for k in range(segs):
+				var a: float = turn + TAU * (float(k) + (0.5 if i % 2 == 1 else 0.0)) / float(segs)
+				var d: Vector3 = Vector3(cos(a), 0.0, sin(a))
+				var col: Color = Color(c.r * shade, c.g * shade, c.b * shade, c.a)
+				var normal: Vector3 = lean * (d * rx + Vector3.UP * ry * 0.7).normalized()
+				ring.append(acc.vert(at + lean * (d * rx * r + Vector3(0.0, ry * r, 0.0)), normal, Vector2(0.5 + d.x * rx * 0.5, 0.5 + d.z * rx * 0.5), col))
+
+		rings.append(ring)
+
+	for i in range(rings.size() - 1):
+		var top: Array = rings[i]
+		var low: Array = rings[i + 1]
+
+		for k in range(segs):
+			var k2: int = (k + 1) % segs
+
+			if top.size() == 1:
+				acc.tri(top[0], low[k], low[k2])
+			elif low.size() == 1:
+				acc.tri(top[k], low[0], top[k2])
+			else:
+				acc.tri(top[k], low[k], top[k2])
+				acc.tri(top[k2], low[k], low[k2])
