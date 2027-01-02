@@ -55,6 +55,7 @@ class FakeTown:
 	var cfg: Dictionary = {"mend": {"on": true, "checks": 3, "every_n": 3, "end_m": 3.0, "off_m": 0.15, "bad_min": 3, "tries": 3, "prio": 480}}
 	var _dirty: bool = false
 	var said: Array = []
+	var water_depth: Callable   # (Vector3) -> metres of water; unset: no water
 
 	func dirty() -> bool:
 		return _dirty
@@ -110,6 +111,11 @@ func _init() -> void:
 	town.items.held = [[20.0, 0.0], [35.0, 0.0], [50.0, 0.0]]
 	check(int(Mend.damage(town, road)[0]) == 0, "ground a player's piece holds does not count")
 	town.items.held = []
+
+	town.water_depth = func(p: Vector3) -> float: return 0.4 if p.x > 15.0 and p.x < 55.0 else 0.0   # a ford over the three lumps
+	town.items.bumps = lumps
+	check(int(Mend.damage(town, road)[0]) == 0, "lumps in a ford do not count: the road step never digs or fills in water")
+	town.water_depth = Callable()
 
 	road["mends"] = 3
 	Mend.day(town, t)

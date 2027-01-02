@@ -99,8 +99,8 @@ static func _keep_at(p: Vector2, town, t: Dictionary, rows: Array, lots: Array, 
 		k = minf(k, LevelPlan.gap(rect, p))
 
 	if own.is_empty() or LevelPlan.gap(own, p) > 0.0:   # the box itself is levelled whole: its own pieces stand there, a trunk at its edge is felled
-		for tr in trunks:
-			k = minf(k, (tr as Vector2).distance_to(p) - 0.5)
+		for foot in trunks:
+			k = minf(k, (foot as Vector2).distance_to(p) - 0.5)
 
 		if not boxes.is_empty():
 			k = minf(k, LevelPlan.boxes_gap(boxes, p))
