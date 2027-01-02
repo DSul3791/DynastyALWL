@@ -206,6 +206,14 @@ func _init() -> void:
 			if (wood_file.get("key_woods", []) as Array).has(str(entry["name"])):
 				biome_key[biome] = true
 
+	# Every tree gives its own named log (Dave 2 Jan 2027: "I expect these logs to carry the name of the tree like all other logs and to be able to be
+	# piled"): a live log_<species> item carried on the shoulder, so a felled tree never falls back to the plain Log (server_items._log_number).
+	for tree_name in trees:
+		var tree_log: Dictionary = items_file.get("items", {}).get("log_" + str(tree_name), {})
+
+		if tree_log.is_empty() or bool(tree_log.get("retired", false)) or bool(tree_log.get("future", false)) or str(tree_log.get("carry", "")) != "shoulder":
+			fail("items.json: tree %s needs a live shoulder log log_%s (no plain Log from a felled tree)" % [tree_name, tree_name])
+
 	for key_wood in wood_file.get("key_woods", []):
 		if not trees.has(str(key_wood)):
 			fail("wood_species.json: key wood %s is not a tree in flora.json" % key_wood)
