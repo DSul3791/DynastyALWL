@@ -47,6 +47,7 @@ func make(dir: String):
 		for row in added:
 			copy[int(row[0])] = row
 	items.setup(ItemTableScript.load_default(), dir)
+	items.cell_sum_cache = false   # this test changes still records with no mark and wants every copy right at once; test_sync_cell_marks tests the kept sums
 	return items
 
 

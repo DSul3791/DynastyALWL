@@ -35,6 +35,6 @@
 		"herbs": {"into": "dried_herbs", "hours": 12, "keep": 0.2},
 		"hide": {"into": "processed_hide", "hours": 24, "keep": 0.75, "keeps": "hide_scraper"}
 	},
-	"need": {"apple_autumn": 2, "apple_early": 2, "apple_keeping": 2, "apple_summer": 2, "blackberries": 3, "blueberries": 3, "chanterelles": 12, "cherries": 20, "cloudberries": 3, "crab_apples": 2, "cranberries": 3, "crowberries": 3, "damsons": 2, "lingonberries": 3, "morels": 18, "plums": 2, "porcini": 4, "puffball": 3, "raspberries": 3, "sloes": 39, "sour_cherries": 2, "wild_apples": 2},
+	"need": {"apple_autumn": 2, "apple_early": 2, "apple_keeping": 2, "apple_summer": 2, "blackberries": 3, "blueberries": 3, "chanterelles": 12, "cherries": 20, "cloudberries": 3, "crab_apples": 2, "cranberries": 3, "crowberries": 3, "damsons": 2, "lingonberries": 3, "morels": 18, "plums": 2, "porcini": 4, "puffball": 3, "raspberries": 3, "sloes": 39, "sour_cherries": 26, "wild_apples": 2},
 	"give": {"carp": 3, "cod": 3, "pike": 3}
 }

@@ -2034,3 +2034,8 @@ func _guard(id: int) -> void:
 			if str(o.get("temper", "")) == "aggressive" and wild(o) and Vector2(o["pos"].x - p.x, o["pos"].z - p.z).length() <= float(cfg.get("guard_m", 15.0)):
 				a["attack_id"] = int(oid)
 				break
+
+
+# A player's connection left: its "Attack my target" mark goes (a new connection has a new peer id).
+func forget_peer(peer: int) -> void:
+	last_hit.erase(peer)

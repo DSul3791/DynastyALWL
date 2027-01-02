@@ -181,8 +181,11 @@ func add_choices(role: String, tree: Dictionary) -> void:
 		return
 
 	var choices: Array = node.get("choices", [])
-	var at: int = maxi(choices.size() - 1, 0)   # before "Goodbye."
 	var after: Array = [{"text": "Anything else?", "goto": "post"}, {"text": "Goodbye.", "goto": "bye"}]
+
+	_add_share(tree, choices, after, not role in ["innkeeper", "keeper", "temple_keeper"])   # their full first pages (review r36): no twin, Friends only
+
+	var at: int = maxi(choices.size() - 1, 0)   # before "Goodbye."
 	choices.insert(at, {"text": "I bring word from the job board.", "goto": "board_word", "if": {"flag": FLAG}})
 	tree["nodes"]["board_word"] = {"text": "Thank you.", "effects": [{"board": "word"}], "choices": after}
 
@@ -201,9 +204,36 @@ func add_choices(role: String, tree: Dictionary) -> void:
 		choices.insert(at, {"text": "Where are the town's goods?", "goto": "store_where"})   # the Store Master keeps track of every pile (Dave 25 Dec 2026)
 		tree["nodes"]["store_where"] = {"text": "Let me tell you.", "effects": [{"board": "stores"}], "choices": after}
 		choices.insert(at, {"text": "I have goods for a board job.", "goto": "board_deliver"})
-		tree["nodes"]["board_deliver"] = {"text": "Let me see.", "effects": [{"board": "deliver"}], "choices": after}
+		tree["nodes"]["board_deliver"] = {"text": "Shall the Notices thank you by name?", "choices": [{"text": "Yes.", "goto": "board_deliver_named"}, {"text": "No, leave my name off.", "goto": "board_deliver_quiet"}]}   # PR-A: deliver quietly (a second step: the keeper's list stays within MAX_CHOICES)
+		tree["nodes"]["board_deliver_named"] = {"text": "Let me see.", "effects": [{"board": "deliver"}], "choices": after}
+		tree["nodes"]["board_deliver_quiet"] = {"text": "As you wish. Let me see.", "effects": [{"board": "deliver_quiet"}], "choices": after}
 
 	node["choices"] = choices
+
+
+# PR-C E6: "How are you today?" then "Have some of my food." for every player. The Friend's "How are you today?" (friend_gift_ready, the
+# G7 gift) gets a twin with friend_gift_ready false, so each player sees one of the two (Tom's page keeps its worst-case count). Both
+# answers go on to the food gift. No twin for the innkeeper, the keeper or the temple keeper (full first pages): only their Friends share food.
+func _add_share(tree: Dictionary, choices: Array, after: Array, twin: bool = true) -> void:
+	var nodes: Dictionary = tree["nodes"]
+	var food: Array = [{"text": "Have some of my food.", "goto": "share_food"}] + after
+
+	for k in choices.size():
+		var c: Dictionary = choices[k]
+
+		if str(c.get("goto", "")) != "friend_gift" or not nodes.has("friend_gift"):
+			continue
+
+		if twin:
+			var cond: Dictionary = (c.get("if", {}) as Dictionary).duplicate()
+			cond["friend_gift_ready"] = false
+			choices.insert(k + 1, {"text": str(c.get("text", "How are you today?")), "goto": "how_needs", "if": cond})
+			nodes["how_needs"] = {"text": "Good, thank you.", "effects": [{"board": "how"}], "choices": food}
+
+		nodes["friend_gift"].erase("end")
+		nodes["friend_gift"]["choices"] = food
+		nodes["share_food"] = {"text": "Oh?", "effects": [{"board": "share"}], "choices": after}
+		return
 
 
 # A staff member's board effect (ServerDialogue {"board": what}): what she or he says back.
@@ -226,11 +256,17 @@ func effect(peer: int, npc_id: String, what: String) -> String:
 	if what == "food":
 		return TownHardTimes.tom_says(town, t)   # Tom: "How is the town's food?" (food plan 3.15)
 
-	if what == "deliver":
-		return _deliver(peer, t, npc_id)
+	if what == "deliver" or what == "deliver_quiet":
+		return _deliver(peer, t, npc_id, what == "deliver_quiet")
 
 	if what == "word":
 		return _word(peer, t, npc_id)
+
+	if what == "how":
+		return preload("res://src/stream/npc_player_friends.gd").how(town, peer, npc_id)   # PR-C: his needs in a word; a friend by name
+
+	if what == "share":
+		return preload("res://src/stream/npc_player_friends.gd").share(town, peer, npc_id)   # PR-C E6: "Have some of my food."
 
 	if what == "crew":
 		return _crew(peer, t, npc_id)
@@ -245,7 +281,7 @@ func effect(peer: int, npc_id: String, what: String) -> String:
 
 
 # The hand-in at the keeper: every open delivery job the pack holds goods for, up to what it still wants and what the funds can pay.
-func _deliver(peer: int, t: Dictionary, _npc_id: String) -> String:
+func _deliver(peer: int, t: Dictionary, _npc_id: String, quiet: bool = false) -> String:
 	var book: Dictionary = _book(t)
 	var said: Array = []
 	var reserve: int = town._wages_a_day(t)
@@ -302,6 +338,9 @@ func _deliver(peer: int, t: Dictionary, _npc_id: String) -> String:
 		said.append("%d %s: %d copper." % [n, item.replace("_", " "), pay])
 		town._log(t, "Board: a player handed in %d %s for %d copper" % [n, item, pay])
 
+		if not quiet and n >= int(_bc().get("thanks_min", 10)):
+			_thank(t, peer, n, item, str(order.get("name", "the town")))   # the Notices name him (PR-A)
+
 		if n >= mini(int(_bc().get("rep_min", 5)), int(j["want"])) and _rep_once(book, key, str(j["id"]), today):
 			town.items.add_rep(peer, "town:%s" % str(t["id"]), 1)
 
@@ -309,9 +348,26 @@ func _deliver(peer: int, t: Dictionary, _npc_id: String) -> String:
 	town._dirty = true
 
 	if said.is_empty():
-		return "You have nothing the board asks for. Read the board by the founding stone."
+		return "You have nothing the board asks for. Read the board by the founding stone." if sign_of(t) != 0 else "You have nothing the town asks for now. Tom says at supper what it waits for."   # no Sign yet (it comes late: R-NPC-TOWN-BUILD-ORDER)
 
 	return "Thank you. " + " ".join(said)
+
+
+# A thank-you on the Notices (PR-A; TOWN_HALL_TO_DAY21_PLAN.md): t.thanks rows [day, character name, count, item, building], the last
+# thanks_days game days only. The name is the player's shown character name (server_players.name_of, wired on the caravan), never his key;
+# no name known: no row.
+func _thank(t: Dictionary, peer: int, n: int, item: String, building: String) -> void:
+	var name_of: Callable = town.caravan.name_of if town.get("caravan") != null and town.caravan.get("name_of") is Callable else Callable()
+	var shown: String = str(name_of.call(peer)) if name_of.is_valid() else ""
+
+	if shown == "":
+		return
+
+	var today: int = town._day(town._now())
+	var keep: int = int(_bc().get("thanks_days", 2))
+	var rows: Array = (t.get("thanks", []) as Array).filter(func(r): return int(r[0]) > today - keep)
+	rows.append([today, shown, n, item, building])
+	t["thanks"] = rows
 
 
 # The word job: paid once to a player who took the open job for this staff member.

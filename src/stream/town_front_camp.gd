@@ -123,10 +123,27 @@ static func plan(town, t: Dictionary) -> void:
 		var camp: Dictionary = camps.get(key, {"pairs": []})
 		var want: int = mini(ceili(float((crews[key] as Array).size()) / 2.0), int(c.get("most_pairs", 6)))
 
-		while (camp["pairs"] as Array).size() < want:
-			var pair: Dictionary = _lay_pair(town, t, d, (camp["pairs"] as Array).size())
+		var today: int = town._day(town._now())
+
+		while (camp["pairs"] as Array).size() < want and int(camp.get("fail_day", -1)) != today:   # live 16460 d133-135: one refused spot was tried 29,107 times
+			var k: int = int(camp.get("skip", 0))   # the next spot along the row: a spot Pax could not use is passed over
+			var used: Array = (camp["pairs"] as Array).map(func(p): return str(p.get("works", "")))
+
+			if k >= int(c.get("most_pairs", 6)) * 2:
+				camp["fail_day"] = today   # past the last spot: from the first spot again tomorrow
+				camp["skip"] = 0
+				break
+
+			if used.has("rcamp%d_%d" % [int(d["id"]), k + 1]):
+				camp["skip"] = k + 1   # a pair stands there already
+				continue
+
+			var pair: Dictionary = _lay_pair(town, t, d, k)
+
+			camp["skip"] = k + 1
 
 			if pair.is_empty():
+				camp["fail_day"] = today   # refused: the next spot along the row tomorrow (one try a day, not each plan)
 				break
 
 			(camp["pairs"] as Array).append(pair)

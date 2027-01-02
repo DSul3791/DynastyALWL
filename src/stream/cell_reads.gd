@@ -10,7 +10,8 @@ extends RefCounted
 const DrinkRulesScript := preload("res://src/shared/drink_rules.gd")
 
 
-# {"ground": (x, z) -> height, "water_near": (pos, reach) -> bool, "water_depth_at": (pos) -> metres, "ore_near": (pos, reach, names, depth) -> ore}
+# {"ground": (x, z) -> height, "water_near": (pos, reach) -> bool, "water_depth_at": (pos) -> metres, "ore_near": (pos, reach, names, depth) -> ore,
+# "rock_near": (pos) -> the rocks.json bedrock name (TileTerrainData.bedrock_name_at; every shaped rock reads it, rock_shape.gd)}
 # for the tile under (x, z). `water_live` may be null (no running water yet): the depth is then 0, as _water_at gives. `cut_off` as water_at's.
 static func bound(generator, water_live, x: float, z: float, cut_off: Callable = Callable()) -> Dictionary:
 	var tile: Vector2i = generator.tile_of(x, z)
@@ -23,6 +24,7 @@ static func bound(generator, water_live, x: float, z: float, cut_off: Callable =
 	var ground: Callable = func(px: float, pz: float) -> float: return generator.surface_height_on(data, px, pz)
 	var near: Callable = func(pos: Vector3, reach: float) -> bool: return DrinkRulesScript.water_near(tile_for.call(pos.x, pos.z), pos, reach, false)
 	var ore: Callable = func(pos: Vector3, reach: float, names: Dictionary, depth_m: float) -> String: return tile_for.call(pos.x, pos.z).ore_at(pos, reach, names, depth_m)
+	var rock: Callable = func(pos: Vector3) -> String: return tile_for.call(pos.x, pos.z).bedrock_name_at(pos)
 	var depth: Callable = func(pos: Vector3) -> float:   # water_at below, written out: a lambda in a static func calls no other static func of the script
 		var own: Vector2i = generator.tile_of(pos.x, pos.z)
 		var own_water = water_data if own == tile else (water_live.data_of(own) if water_live != null else null)
@@ -39,7 +41,7 @@ static func bound(generator, water_live, x: float, z: float, cut_off: Callable =
 
 		return 0.0 if is_nan(surface) else maxf(surface - ground_y, 0.0)
 
-	return {"ground": ground, "water_near": near, "water_depth_at": depth, "ore_near": ore}
+	return {"ground": ground, "water_near": near, "water_depth_at": depth, "ore_near": ore, "rock_near": rock}
 
 
 # [water surface or NAN, ground] at a position, on its tile `data` and the running water's tile `water_data` (terrain_server._water_at reads

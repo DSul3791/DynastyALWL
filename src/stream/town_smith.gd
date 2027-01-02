@@ -225,8 +225,14 @@ static func _smith_work(town, t: Dictionary, job: Dictionary) -> void:
 
 		return
 
+	job.erase("station_busy")
+
 	if town._smelt_step(t, job, needs) or town._kiln_step(t, job):
 		job.erase("needs")
+		return
+
+	if bool(job.get("station_busy", false)):
+		job.erase("needs")   # the smelter or kiln is still at work on what he needs (town_station_time.gd): he waits, Tom buys nothing
 		return
 
 	if not (job.get("smith_fetch", {}) as Dictionary).is_empty():

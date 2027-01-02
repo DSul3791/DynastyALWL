@@ -273,6 +273,9 @@ func _add_item(out: Array, id: int, it: Dictionary) -> void:
 		if (it["fire"] as Dictionary).has("marks"):
 			return   # a bandit camp's boot prints: walked over
 
+		if items != null and items.has_method("_is_hearth") and items._is_hearth(it):
+			return   # a Fireplace's hearth fire (Dave 1 Jan 2027) lies inside its Fireplace: no ring. shortcut: the Fireplace itself has no NPC walk shape yet (not in SOLID_LOOKS), as before the hearth
+
 		var f: Dictionary = circle(p.x, p.z, FIRE_R, p.y - 0.2, p.y + 0.4)
 		f["fire"] = true
 		out.append(f)
@@ -282,7 +285,7 @@ func _add_item(out: Array, id: int, it: Dictionary) -> void:
 		var r: float = BoulderWear.size_left(float(it["boulder"].get("radius", 0.0)), int(it["count"]), int(it["boulder"].get("total", it["count"])))
 
 		if r > 0.0:
-			var b: Dictionary = circle(p.x, p.z, r, p.y, p.y + items._rock_top_share(r) * r)
+			var b: Dictionary = circle(p.x, p.z, r, p.y, p.y + items._rock_share_of(it["boulder"], r) * r)   # a shaped rock: its stamped top (RockShape)
 			b["top_kind"] = Top.DOME
 			out.append(b)
 

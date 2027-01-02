@@ -61,6 +61,14 @@ const CARRY_LOG_LENGTH_M := 3.0          # terrain_client.gd CARRY_LOG_LENGTH_M
 const CARRY_LOG_RADIUS_M := 0.14
 const LOG_COLOR := Color(0.32, 0.23, 0.15)
 const NAME_HEIGHT_M := 2.05
+# WORST_TEN item 5 (1 Jan 2027): half the old size (0.008), as the NPC plates (npc_view.gd PLATE_PIXEL_M). A player's name fades out farther than an
+# NPC's (35 m against 20 m), so friends still find each other across a camp (thread's pick).
+const NAME_PIXEL_M := 0.004
+const NAME_FADE_M := 32.5   # Godot fades over end +- margin: gone by about 35 m
+const NAME_FADE_MARGIN_M := 2.5
+const CLAN_NAME_SCREEN_M := 10.0   # a clan mate's plate (fixed_size) always looks as big as a plain plate 10 m away
+const CLAN_NAME_FADE_M := 150.0   # a clan mate's name (coordinator 1 Jan 22:37Z: clan mates readable farther than 35 m; 150 m is the thread's pick)
+var _clan_names: Dictionary = {}   # display name -> true for this player's clan mates (on_clan_page)
 const NO_NAME := "Traveller"
 const STEP_M := [1.2, 2.45]              # terrain_client.gd STEP_M: metres per step walking, running (the clips' own steps, R-MOVE-RUN-STRIDE)
 const RUN_FROM_MPS: float = AvatarDriver.RUN_FROM   # drawn pace from which the run clip plays (5 m/s), so its footsteps take the run step: they follow the feet drawn
@@ -1096,11 +1104,14 @@ func _make(peer: int, at: Vector3, yaw: float) -> Dictionary:
 	var label: Label3D = Label3D.new()
 	label.name = "Name"
 	label.font_size = 48
-	label.pixel_size = 0.008
+	label.pixel_size = NAME_PIXEL_M
+	label.visibility_range_end = NAME_FADE_M
+	label.visibility_range_end_margin = NAME_FADE_MARGIN_M
+	label.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	label.no_depth_test = false
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM   # a title line grows the label up, never down over the head
-	label.position = Vector3(0.0, NAME_HEIGHT_M - 0.5 * 48 * 0.008 + rig.position.y, 0.0)   # over the head, from the feet as an NPC's name (bottom-aligned, lowered about half a line: a lone name stays near where it was)
+	label.position = Vector3(0.0, NAME_HEIGHT_M - 0.5 * 48 * NAME_PIXEL_M + rig.position.y, 0.0)   # over the head, from the feet as an NPC's name (bottom-aligned, lowered about half a line: a lone name stays near where it was)
 	_name_label(label, peer)
 	label.modulate = Color(0.85, 0.95, 1.0)   # a little bluer than an NPC's name
 	label.outline_size = 8
@@ -1147,6 +1158,28 @@ func _drop(peer: int) -> void:
 func _name_label(label: Label3D, peer: int) -> void:
 	var title: String = str(_looks.get(peer, {}).get("title", ""))
 	label.text = _name_of(peer) + ("\n" + title if title != "" else "")
+	var clan: bool = _clan_names.has(_name_of(peer))
+	label.visibility_range_end = CLAN_NAME_FADE_M if clan else NAME_FADE_M   # a clan mate's name reads farther
+	# Range alone does not make a far name readable (0.19 m text is about 4 px at 35 m on 1080p): a clan mate's plate keeps one screen size,
+	# the size a plate has at CLAN_NAME_SCREEN_M (about 13 px tall on 1080p at FOV 75).
+	label.fixed_size = clan
+	label.pixel_size = NAME_PIXEL_M / CLAN_NAME_SCREEN_M if clan else NAME_PIXEL_M
+
+
+# The Journal's Clan page (protocol 172, server_clans.gd page_of; terrain_client connects net.clan_page_received here too): the names of this
+# player's clan mates, so their name plates read to CLAN_NAME_FADE_M. Members rows are [tag, name, elder, online, is me].
+func on_clan_page(page: Dictionary) -> void:
+	_clan_names.clear()
+
+	for member in page.get("members", []):
+		if member is Array and (member as Array).size() >= 5 and not bool(member[4]):
+			_clan_names[str(member[1]).strip_edges()] = true
+
+	for peer in _bodies:
+		var label: Label3D = _bodies[peer].get("label") as Label3D
+
+		if label != null:
+			_name_label(label, int(peer))
 
 
 func _name_of(peer: int) -> String:

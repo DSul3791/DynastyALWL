@@ -24,6 +24,16 @@ class FakeTown:
 	var staff: Dictionary = {}
 	var yard: Dictionary = {"copper_ingot": 5}
 	var made: Array = []
+	var busy: bool = false   # the smelter still works on its last load (town_station_time.gd cap sets station_busy)
+
+	func _day(_s: float) -> int:
+		return 5
+
+	func _now() -> float:
+		return 5.0 * 86400.0
+
+	func _buy_reserve(_t: Dictionary) -> int:
+		return 0
 
 	func _tools_wanted(_t: Dictionary) -> Dictionary:
 		return {}
@@ -60,7 +70,9 @@ class FakeTown:
 	func _log(_t: Dictionary, _line: String) -> void:
 		pass
 
-	func _smelt_step(_t: Dictionary, _job: Dictionary, _needs: Array) -> bool:
+	func _smelt_step(_t: Dictionary, job: Dictionary, _needs: Array) -> bool:
+		if busy:
+			job["station_busy"] = true
 		return false
 
 	func _kiln_step(_t: Dictionary, _job: Dictionary) -> bool:
@@ -83,5 +95,15 @@ func _init() -> void:
 	t["jobs"][0]["state"] = "done"
 	TownSmith._smith_work(town, t, job)
 	check((t.get("weapon_store", []) as Array) == ["copper_mace"], "no site waits for a part: the guard's mace (%s)" % str(t.get("weapon_store", [])))
+	# No copper in hand or on the yard: the hall's nails want an ingot. A busy smelter is a wait, not a missing good: no blocked day, no buy.
+	t["jobs"][0]["state"] = "open"
+	town.yard = {}
+	var wait_job: Dictionary = {"id": "sp_smith2", "kind": "smith", "hold": {}}
+	town.busy = true
+	TownSmith._smith_work(town, t, wait_job)
+	check(not wait_job.has("blocked_day") and not t.has("buy_due") and not wait_job.has("needs"), "the smelter is busy: the smith waits, Tom buys nothing (%s, %s)" % [str(wait_job), str(t.get("buy_due", -1))])
+	town.busy = false
+	TownSmith._smith_work(town, t, wait_job)
+	check(int(wait_job.get("blocked_day", -1)) == 5, "no smelter at work and no copper: the order waits for Tom's buy, as before (%s)" % str(wait_job))
 	print("test_smith_parts_first: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

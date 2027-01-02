@@ -572,7 +572,17 @@ void fragment() {
 		color *= mix(keep, 1.0, ground_snow);
 		soak = clamp(soak / 0.7, 0.0, 1.0);    // the roughness mix below scales it by 0.7
 	}
-	float lying = ground_snow * (1.0 - 0.75 * shelter) * smoothstep(0.62, 0.9, world_normal.y) * smoothstep(0.0, 1.0, world_pos.y) * (1.0 - 0.6 * rock_mask);
+	// Thin snow lies in patches, not as an even grey veil (WORST_TEN item 3, 1 Jan 2027: outside winter lying snow stops at 0.4, weather.gd
+	// OFF_WINTER_LIE_CAP). Below about 0.6 the ground shows white patches where a slow noise is under the cover; from 0.6 to 1 it blends to
+	// the old even cover, so full winter snow looks as before.
+	// ground_snow is a global uniform, so the test is the same for every pixel: bare ground and full cover read no noise.
+	float snow_here = ground_snow;
+	if (ground_snow > 0.001 && ground_snow < 0.999) {
+		float snow_n = 0.65 * vnoise(world_pos * 0.31 + 17.0) + 0.35 * vnoise(world_pos * 1.7 + 3.0);
+		float snow_patch = smoothstep(snow_n - 0.08, snow_n + 0.08, ground_snow * 1.2) * 0.9;   // 1.2: about 45% of the ground at the 0.4 cap (review of 6a5ee927)
+		snow_here = mix(snow_patch, ground_snow, smoothstep(0.6, 1.0, ground_snow));
+	}
+	float lying = snow_here * (1.0 - 0.75 * shelter) * smoothstep(0.62, 0.9, world_normal.y) * smoothstep(0.0, 1.0, world_pos.y) * (1.0 - 0.6 * rock_mask);
 	// Summit snow (art_weather_light.md 8.2.1), the look of Sonny's A4 snow window until the baked window exists: patches above a
 	// share of the island's summit that falls with the season, lower on faces that look north (-Z) and on lee faces (a west wind
 	// for now), broad on gentle ground and only in creases and streaks on faces steeper than about 45 degrees. No distance fade:
