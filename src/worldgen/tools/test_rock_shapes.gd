@@ -56,6 +56,41 @@ func _init() -> void:
 
 	check(table_ok, "each shape: its name, a hull of 8 to 48 points, half-width 1 across its footprint, underside at 0, a far version of 60 to 200 faces")
 
+	# fit() reads only the points that can be the top, bottom or a foot region's lowest (slow-fit fix 2 Jan 2027): every result is the same number
+	# as the full read it replaced (_ref_fit below, the code before the fix), for every shape, over tips past the largest used.
+	var fit_same: int = 0
+	var fit_runs: int = 0
+
+	for n in 4000:
+		var fit_shape: int = n % RockShape.SHAPES.size()
+		var most: float = 40.0 if n % 5 == 0 else float(RockShape.TIP_MOST[RockShape.family_of(fit_shape)])
+		var fit_tip: Array = [snappedf((RockShape.unit(n, "tx") * 2.0 - 1.0) * most, 0.1), snappedf((RockShape.unit(n, "tz") * 2.0 - 1.0) * most, 0.1)]
+		var fit_sink: float = snappedf(lerpf(0.1, 0.4, RockShape.unit(n, "sk")), 0.01)
+		var fit_target: float = lerpf(0.05, 2.5, RockShape.unit(n, "tg"))
+		var fast: Array = RockShape.fit(fit_shape, fit_tip, fit_sink, fit_target)
+		var full: Array = _ref_fit(fit_shape, fit_tip, fit_sink, fit_target)
+		fit_runs += 1
+
+		if fast == full:
+			fit_same += 1
+		elif fit_runs - fit_same <= 3:
+			print("  fit differs: shape %d tip %s sink %.2f target %.4f: %s, full read %s" % [fit_shape, str(fit_tip), fit_sink, fit_target, str(fast), str(full)])
+
+	check(fit_same == fit_runs, "fit gives the same stretch, top, depth and squeeze as the full read (%d of %d)" % [fit_same, fit_runs])
+	# Cost of one rock's look (the server stamps every rock as a cell lays out): printed for the lane record, no limit here (test_rock_fields has it).
+	var look_from: int = Time.get_ticks_usec()
+
+	for n in 2000:
+		RockShape.look(1000 + n, RockShape.unit(n, "ang"), n % 7 == 0, "sandstone" if n % 2 == 0 else "granite", lerpf(0.2, 3.0, RockShape.unit(n, "r")), Vector3(float(n), 0.0, 0.0))
+
+	var look_us: float = float(Time.get_ticks_usec() - look_from) / 2000.0
+	var ref_from: int = Time.get_ticks_usec()
+
+	for n in 500:
+		_ref_fit(n % 8, [snappedf((RockShape.unit(n, "tx") * 2.0 - 1.0) * 10.0, 0.1), 0.0], 0.25, lerpf(0.2, 1.5, RockShape.unit(n, "tg")))
+
+	print("rock_shapes: look %.1f us a rock; the full-read fit alone %.1f us" % [look_us, float(Time.get_ticks_usec() - ref_from) / 500.0])
+
 	# The same key gives the same rock, every time.
 	var same: bool = true
 
@@ -377,3 +412,105 @@ func _init() -> void:
 
 	print("test_rock_shapes: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+# The fit before the slow-fit fix (2 Jan 2027), kept whole as the reference: every hull point read at every step.
+func _ref_tipped(shape: int, tip: Array) -> Array:
+	var table: Array = RockShape.shapes()
+	var out: Array = []
+
+	if shape < 0 or shape >= table.size():
+		return out
+
+	var turn: Basis = RockShape.tip_basis(tip)
+	var flat_foot: bool = RockShape.family_of(shape) != RockShape.RIVER
+
+	for hull in table[shape]["hulls"]:
+		for p in (hull as PackedVector3Array):
+			var regions: Array = []
+			var side: int = (0 if p.x >= 0.0 else 1) + (0 if p.z >= 0.0 else 2)
+
+			if flat_foot and Vector2(p.x, p.z).length() > RockShape.RING:
+				regions.append(side)
+
+			if flat_foot and absf(p.x) > RockShape.CORNER and absf(p.z) > RockShape.CORNER:
+				regions.append(4 + side)
+
+			out.append([turn * Vector3(p.x, 0.0, p.z), turn * Vector3(0.0, p.y, 0.0), regions])
+
+	return out
+
+
+func _ref_span_of(points: Array, v: float) -> Vector2:
+	var top: float = -INF
+	var bottom: float = INF
+
+	for q in points:
+		var y: float = (q[0] as Vector3).y + v * (q[1] as Vector3).y
+		top = maxf(top, y)
+		bottom = minf(bottom, y)
+
+	return Vector2(top, bottom) if not points.is_empty() else Vector2(1.0, 0.0)
+
+
+func _ref_depth_of(points: Array, v: float, sink: float, s: Vector2) -> float:
+	var lows: Array = [INF, INF, INF, INF, INF, INF, INF, INF]
+
+	for q in points:
+		for region in (q[2] as Array):
+			lows[region] = minf(lows[region], (q[0] as Vector3).y + v * (q[1] as Vector3).y)
+
+	var foot: float = s.y
+
+	for low in lows:
+		if low < INF:
+			foot = maxf(foot, low)
+
+	return maxf((s.x - s.y) * sink, foot - s.y)
+
+
+func _ref_shown_of(points: Array, v: float, sink: float) -> float:
+	var s: Vector2 = _ref_span_of(points, v)
+	return s.x - s.y - _ref_depth_of(points, v, sink, s)
+
+
+func _ref_fit(shape: int, tip: Array, sink: float, target: float) -> Array:
+	var points: Array = _ref_tipped(shape, tip)
+	var lo: float = 1.0 - RockShape.STRETCH_MOST
+	var hi: float = 1.0 + RockShape.STRETCH_MOST
+	var v: float = 1.0
+
+	if _ref_shown_of(points, lo, sink) >= target:
+		v = lo
+	elif _ref_shown_of(points, hi, sink) <= target:
+		v = hi
+	else:
+		for _n in 16:
+			v = (lo + hi) * 0.5
+
+			if _ref_shown_of(points, v, sink) < target:
+				lo = v
+			else:
+				hi = v
+
+	var s: Vector2 = _ref_span_of(points, v)
+	var tall: float = s.x - s.y
+	var depth: float = _ref_depth_of(points, v, sink, s)
+	var shown: float = tall - depth
+	var reach: float = 0.0
+	var turn: Basis = RockShape.tip_basis(tip)
+	var corners: PackedVector3Array = RockShape.shapes()[shape]["far_pts"] if not points.is_empty() else PackedVector3Array()
+
+	for q in points:
+		var at: Vector3 = (q[0] as Vector3) + v * (q[1] as Vector3)
+
+		if at.y - s.x + shown > 0.0:
+			reach = maxf(reach, Vector2(at.x, at.z).length())
+
+	for p in corners:
+		var at: Vector3 = turn * Vector3(p.x, p.y * v, p.z)
+
+		if at.y - s.x + shown > 0.0:
+			reach = maxf(reach, Vector2(at.x, at.z).length())
+
+	return [snappedf(v, 0.0001), snappedf(shown, 0.0001), snappedf(depth, 0.0001), snappedf(minf(1.0, 1.0 / maxf(reach, 0.01)), 0.0001)]

@@ -178,85 +178,176 @@ static func tip_basis(tip: Array) -> Basis:
 	return Basis.from_euler(Vector3(deg_to_rad(float(tip[0])), 0.0, deg_to_rad(float(tip[1]))))
 
 
-# A shape's hull points tipped, split so a stretch `v` is cheap: point = a + v x b. The third value lists the foot regions of a block, crag or slab
-# point (0-3 ring quarters, 4-7 corners): the lowest point of each region goes under the ground (river rocks are round underneath: sides curve up).
+# A shape's hull points tipped, split so a stretch `v` is cheap: point = a + v x b. Returns [a, b] (PackedVector3Array each, in hull order).
 static func _tipped(shape: int, tip: Array) -> Array:
-	var table: Array = shapes()
-	var out: Array = []
-
-	if shape < 0 or shape >= table.size():
-		return out
-
+	var prep: Dictionary = _prep(shape)
+	var pts: PackedVector3Array = prep.get("pts", PackedVector3Array())
+	var n: int = pts.size()
+	var a: PackedVector3Array = PackedVector3Array()
+	var b: PackedVector3Array = PackedVector3Array()
+	a.resize(n)
+	b.resize(n)
 	var turn: Basis = tip_basis(tip)
-	var flat_foot: bool = family_of(shape) != RIVER
 
-	for hull in table[shape]["hulls"]:
-		for p in (hull as PackedVector3Array):
-			var regions: Array = []
-			var side: int = (0 if p.x >= 0.0 else 1) + (0 if p.z >= 0.0 else 2)
+	for i in n:
+		var p: Vector3 = pts[i]
+		a[i] = turn * Vector3(p.x, 0.0, p.z)
+		b[i] = turn * Vector3(0.0, p.y, 0.0)
 
-			if flat_foot and Vector2(p.x, p.z).length() > RING:
-				regions.append(side)
+	return [a, b]
 
-			if flat_foot and absf(p.x) > CORNER and absf(p.z) > CORNER:
-				regions.append(4 + side)
 
-			out.append([turn * Vector3(p.x, 0.0, p.z), turn * Vector3(0.0, p.y, 0.0), regions])
+# Per shape, built once: its hull points in one list, and the foot regions of a block, crag or slab (0-3 ring quarters, 4-7 corners) as point
+# indexes: the lowest point of each region goes under the ground (river rocks are round underneath: sides curve up). Slow-fit finding 2 Jan 2027
+# (test_rock_fields 1.80 -> 9.1 ms a cell): fit() built these, an array per point, for every rock, and walked them 18 times.
+static var _preps: Dictionary = {}
 
+
+static func _prep(shape: int) -> Dictionary:
+	if _preps.has(shape):
+		return _preps[shape]
+
+	var table: Array = shapes()
+	var out: Dictionary = {}
+
+	if shape >= 0 and shape < table.size():
+		var pts: PackedVector3Array = PackedVector3Array()
+		var regions: Array = []
+		var flat_foot: bool = family_of(shape) != RIVER
+
+		for _r in 8:
+			regions.append([])
+
+		for hull in table[shape]["hulls"]:
+			for p in (hull as PackedVector3Array):
+				var side: int = (0 if p.x >= 0.0 else 1) + (0 if p.z >= 0.0 else 2)
+
+				if flat_foot and Vector2(p.x, p.z).length() > RING:
+					(regions[side] as Array).append(pts.size())
+
+				if flat_foot and absf(p.x) > CORNER and absf(p.z) > CORNER:
+					(regions[4 + side] as Array).append(pts.size())
+
+				pts.append(p)
+
+		var kept: Array = []   # the regions that hold a point (a river rock has none)
+
+		for region in regions:
+			if not (region as Array).is_empty():
+				kept.append(PackedInt32Array(region as Array))
+
+		out = {"pts": pts, "regions": kept}
+
+	_preps[shape] = out
 	return out
 
 
 # The highest and lowest point of a shape's hulls stretched by `v` and tipped: [top, bottom] at radius 1.
 static func span(shape: int, tip: Array, v: float) -> Vector2:
-	return _span_of(_tipped(shape, tip), v)
-
-
-static func _span_of(points: Array, v: float) -> Vector2:
+	var ab: Array = _tipped(shape, tip)
+	var a: PackedVector3Array = ab[0]
+	var b: PackedVector3Array = ab[1]
 	var top: float = -INF
 	var bottom: float = INF
 
-	for q in points:
-		var y: float = (q[0] as Vector3).y + v * (q[1] as Vector3).y
+	for i in a.size():
+		var y: float = a[i].y + v * b[i].y
 		top = maxf(top, y)
 		bottom = minf(bottom, y)
 
-	return Vector2(top, bottom) if not points.is_empty() else Vector2(1.0, 0.0)
+	return Vector2(top, bottom) if not a.is_empty() else Vector2(1.0, 0.0)
+
+
+const _KEEP_EPS := 1.0e-6   # far over rounding (about 1e-16 here), far under any real gap between two points
 
 
 # Sizes a shape: the stretch `v` (within STRETCH_MOST) that brings its shown height to `target` with `sink` of it under the ground, and the
 # squeeze across `hk` (at most 1) that keeps all of it over the ground inside its radius (a tip pivots at the underside and swings the top out:
 # review 1 Jan 2027 found a tipped block reaching 1.26 radii), so NPC paths, stacks and spacing, which take a rock as a circle of its radius,
 # still hold. [v, shown top, buried depth, squeeze], top and depth as shares of the radius.
+# The depth is `sink` of the height, or deeper so the lowest foot point of every region is buried (review 1 Jan 2027: a tipped block or slab, or
+# slab_b built on a slant, showed daylight under its raised side, up to half a radius).
+# Speed (2 Jan 2027): a point's height is a line in v, so over lo..hi only a few points can be the top, the bottom or a region's lowest; the
+# search reads only those. A point left out is lower (higher) than a kept one by more than _KEEP_EPS at every v, so every max and min, and so every
+# result, is the same number as reading all the points (test_rock_shapes checks it against the full read).
 static func fit(shape: int, tip: Array, sink: float, target: float) -> Array:
-	var points: Array = _tipped(shape, tip)
+	var ab: Array = _tipped(shape, tip)
+	var a: PackedVector3Array = ab[0]
+	var b: PackedVector3Array = ab[1]
+	var n: int = a.size()
 	var lo: float = 1.0 - STRETCH_MOST
 	var hi: float = 1.0 + STRETCH_MOST
+	var ay: PackedFloat64Array = PackedFloat64Array()
+	var by: PackedFloat64Array = PackedFloat64Array()
+	var e_lo: PackedFloat64Array = PackedFloat64Array()
+	var e_hi: PackedFloat64Array = PackedFloat64Array()
+	ay.resize(n)
+	by.resize(n)
+	e_lo.resize(n)
+	e_hi.resize(n)
+	var top_floor: float = -INF    # the top is at least this everywhere in lo..hi
+	var bottom_roof: float = INF   # the bottom is at most this everywhere in lo..hi
+
+	for i in n:
+		ay[i] = a[i].y
+		by[i] = b[i].y
+		e_lo[i] = ay[i] + lo * by[i]
+		e_hi[i] = ay[i] + hi * by[i]
+		top_floor = maxf(top_floor, minf(e_lo[i], e_hi[i]))
+		bottom_roof = minf(bottom_roof, maxf(e_lo[i], e_hi[i]))
+
+	var tops: PackedInt32Array = PackedInt32Array()
+	var bottoms: PackedInt32Array = PackedInt32Array()
+
+	for i in n:
+		if maxf(e_lo[i], e_hi[i]) >= top_floor - _KEEP_EPS:
+			tops.append(i)
+
+		if minf(e_lo[i], e_hi[i]) <= bottom_roof + _KEEP_EPS:
+			bottoms.append(i)
+
+	var regions: Array = []   # per foot region: the points that can be its lowest
+
+	for region in (_prep(shape).get("regions", []) as Array):
+		var roof: float = INF
+
+		for i in (region as PackedInt32Array):
+			roof = minf(roof, maxf(e_lo[i], e_hi[i]))
+
+		var keep: PackedInt32Array = PackedInt32Array()
+
+		for i in (region as PackedInt32Array):
+			if minf(e_lo[i], e_hi[i]) <= roof + _KEEP_EPS:
+				keep.append(i)
+
+		regions.append(keep)
+
 	var v: float = 1.0
 
-	if _shown_of(points, lo, sink) >= target:
+	if _shown_at(ay, by, tops, bottoms, regions, lo, sink)[0] >= target:
 		v = lo
-	elif _shown_of(points, hi, sink) <= target:
+	elif _shown_at(ay, by, tops, bottoms, regions, hi, sink)[0] <= target:
 		v = hi
 	else:
 		for _n in 16:
 			v = (lo + hi) * 0.5
 
-			if _shown_of(points, v, sink) < target:
+			if _shown_at(ay, by, tops, bottoms, regions, v, sink)[0] < target:
 				lo = v
 			else:
 				hi = v
 
-	var s: Vector2 = _span_of(points, v)
-	var tall: float = s.x - s.y
-	var depth: float = _depth_of(points, v, sink, s)
-	var shown: float = tall - depth
+	var got: Array = _shown_at(ay, by, tops, bottoms, regions, v, sink)
+	var s: Vector2 = got[1]
+	var shown: float = got[0]
+	var depth: float = got[2]
 	var reach: float = 0.0
 	var turn: Basis = tip_basis(tip)
 	# The far version (what a player touches) reaches up to ~10% past the hull points (Lane B 2 Jan 2027): both count.
-	var corners: PackedVector3Array = shapes()[shape]["far_pts"] if not points.is_empty() else PackedVector3Array()
+	var corners: PackedVector3Array = shapes()[shape]["far_pts"] if n > 0 else PackedVector3Array()
 
-	for q in points:
-		var at: Vector3 = (q[0] as Vector3) + v * (q[1] as Vector3)
+	for i in n:
+		var at: Vector3 = a[i] + v * b[i]
 
 		if at.y - s.x + shown > 0.0:   # over the ground
 			reach = maxf(reach, Vector2(at.x, at.z).length())
@@ -270,27 +361,34 @@ static func fit(shape: int, tip: Array, sink: float, target: float) -> Array:
 	return [snappedf(v, 0.0001), snappedf(shown, 0.0001), snappedf(depth, 0.0001), snappedf(minf(1.0, 1.0 / maxf(reach, 0.01)), 0.0001)]
 
 
-static func _shown_of(points: Array, v: float, sink: float) -> float:
-	var s: Vector2 = _span_of(points, v)
-	return s.x - s.y - _depth_of(points, v, sink, s)
+# [shown height, span (top, bottom), buried depth] at stretch `v`, from the kept points (fit).
+static func _shown_at(ay: PackedFloat64Array, by: PackedFloat64Array, tops: PackedInt32Array, bottoms: PackedInt32Array, regions: Array, v: float, sink: float) -> Array:
+	if ay.is_empty():
+		return [1.0 - maxf(sink, 0.0), Vector2(1.0, 0.0), maxf(sink, 0.0)]
 
+	var top: float = -INF
+	var bottom: float = INF
 
-# How deep a tipped shape goes under the ground: `sink` of its height, or deeper so the lowest foot point of every region is buried (review 1 Jan
-# 2027: a tipped block or slab, or slab_b built on a slant, showed daylight under its raised side, up to half a radius).
-static func _depth_of(points: Array, v: float, sink: float, s: Vector2) -> float:
-	var lows: Array = [INF, INF, INF, INF, INF, INF, INF, INF]
+	for i in tops:
+		top = maxf(top, ay[i] + v * by[i])
 
-	for q in points:
-		for region in (q[2] as Array):
-			lows[region] = minf(lows[region], (q[0] as Vector3).y + v * (q[1] as Vector3).y)
+	for i in bottoms:
+		bottom = minf(bottom, ay[i] + v * by[i])
 
+	var s: Vector2 = Vector2(top, bottom)
 	var foot: float = s.y
 
-	for low in lows:
+	for region in regions:
+		var low: float = INF
+
+		for i in (region as PackedInt32Array):
+			low = minf(low, ay[i] + v * by[i])
+
 		if low < INF:
 			foot = maxf(foot, low)
 
-	return maxf((s.x - s.y) * sink, foot - s.y)
+	var depth: float = maxf((s.x - s.y) * sink, foot - s.y)
+	return [s.x - s.y - depth, s, depth]
 
 
 # The shape's place inside the rock's node (the node at the rock's spot, turned by its yaw and a crag's lean) for radius NOW `r`: stretched,
