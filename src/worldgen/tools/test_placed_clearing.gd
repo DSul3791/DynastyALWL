@@ -51,9 +51,10 @@ func _init() -> void:
 	check(inside == 2000, "everything inside the radius minus the edge is cleared (%d of 2000)" % inside)
 	check(outside == 2000, "nothing outside the radius is cleared (%d of 2000)" % outside)
 	check(edge_cleared > 300 and edge_cleared < 1700, "the edge thins out, half cleared at its middle (%d of %d)" % [edge_cleared, edge_total])
-	# WORST_TEN item 7: the grass kept in the edge band slopes down toward the clearing, full height at the radius and beyond.
+	# WORST_TEN item 7: the grass kept in the edge band slopes down toward the clearing, full height CLEAR_SLOPE_OUT_M past the radius.
 	var spots: Array = [Vector3(100.0, 5.0, 200.0)]
-	check(is_equal_approx(grass._clear_height(spots, 100.0 + radius + 0.5, 200.0), 1.0), "outside the radius the grass keeps its full height")
+	check(is_equal_approx(grass._clear_height(spots, 100.0 + radius + GrassScript.CLEAR_SLOPE_OUT_M + 0.1, 200.0), 1.0), "past the slope the grass keeps its full height")
+	check(grass._clear_height(spots, 100.0 + radius, 200.0) < 0.95, "at the radius the grass is still sloping up (no wall at the clearing's edge)")
 	check(absf(grass._clear_height(spots, 100.0 + radius - edge, 200.0) - GrassScript.CLEAR_LOW_MIN) < 0.01, "at the inner edge the grass is CLEAR_LOW_MIN tall")
 	var h_in: float = grass._clear_height(spots, 100.0 + radius - edge * 0.75, 200.0)
 	var h_out: float = grass._clear_height(spots, 100.0 + radius - edge * 0.25, 200.0)

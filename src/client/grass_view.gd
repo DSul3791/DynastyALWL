@@ -1697,7 +1697,7 @@ func _cell_clears(cell: Vector2i, margin: float) -> Dictionary:
 		var nx: float = clampf(spot.x, x0, x1)
 		var nz: float = clampf(spot.z, z0, z1)
 
-		if Vector2(spot.x - nx, spot.z - nz).length() < clear_m:
+		if Vector2(spot.x - nx, spot.z - nz).length() < clear_m + CLEAR_SLOPE_OUT_M:   # the grass slope reaches past the clearing (_clear_height)
 			spots.append(spot)
 
 	if not near_bare and spots.is_empty():
@@ -1736,8 +1736,11 @@ func _cleared_in(spots: Array, x: float, z: float) -> bool:
 
 # How tall the grass may stand at (x, z) near the given placed spots, 1 outside every edge band (WORST_TEN item 7, 1 Jan 2027: the blades kept in
 # the edge band stood at full height, so the grass ended in a wall round each bench and fire). In the band it slopes from CLEAR_LOW_MIN at the
-# inner edge up to full height at clear_m. The clearing rule itself (which blades stay) is unchanged.
+# inner edge up to full height CLEAR_SLOPE_OUT_M past clear_m. The clearing rule itself (which blades stay) is unchanged.
+# Lane pictures ee8a06a5 (2 Jan 2027): a slope that ended at clear_m still showed a wall, because the thin band's blades are few and the full grass
+# starts at clear_m; the slope now runs on into the full grass.
 const CLEAR_LOW_MIN := 0.25
+const CLEAR_SLOPE_OUT_M := 1.5
 
 
 func _clear_height(spots: Array, x: float, z: float) -> float:
@@ -1746,8 +1749,8 @@ func _clear_height(spots: Array, x: float, z: float) -> float:
 	for spot in spots:
 		var d: float = Vector2(x - spot.x, z - spot.z).length()
 
-		if d < clear_m:
-			low = minf(low, lerpf(CLEAR_LOW_MIN, 1.0, smoothstep(clear_m - clear_edge_m, clear_m, d)))
+		if d < clear_m + CLEAR_SLOPE_OUT_M:
+			low = minf(low, lerpf(CLEAR_LOW_MIN, 1.0, smoothstep(clear_m - clear_edge_m, clear_m + CLEAR_SLOPE_OUT_M, d)))
 
 	return low
 
