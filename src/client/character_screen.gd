@@ -55,6 +55,11 @@ class HeartView extends Control:
 		draw_colored_polygon(points, Color(0.75 + 0.2 * pulse, 0.1, 0.12))
 
 
+# The skill search box, so the inventory view can give Tab back to the game while it is typed in (inventory_view._input).
+func search_box() -> LineEdit:
+	return _skill_search
+
+
 func setup(items, layer: CanvasLayer) -> void:
 	_items = items
 	_layer = layer
@@ -547,6 +552,7 @@ func _add_worn_line(label: String, i: int, number: int) -> void:
 	if number > 0:
 		var off: Button = Button.new()
 		off.text = "Take off"
+		off.focus_mode = Control.FOCUS_NONE   # a clicked button kept the focus and Tab moved it instead of closing the screen (Dave 2 Jan 2027)
 		off.add_theme_font_size_override("font_size", BODY_PX)
 		off.pressed.connect(func() -> void: _items.net.inventory_action.rpc_id(1, Net.ACT_UNWEAR, i, 0, 0, Vector3.ZERO))
 		line.add_child(off)
@@ -554,6 +560,7 @@ func _add_worn_line(label: String, i: int, number: int) -> void:
 		if int(_items.table.entry(_items.table.id_of(number)).get("bag_slots", 0)) > 0:   # a worn bag opens beside the pack (catalog Phase 5)
 			var bag: Button = Button.new()
 			bag.text = "Open"
+			bag.focus_mode = Control.FOCUS_NONE
 			bag.add_theme_font_size_override("font_size", BODY_PX)
 			bag.pressed.connect(func() -> void:
 				if open:
