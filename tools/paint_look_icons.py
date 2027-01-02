@@ -291,6 +291,68 @@ for _item, _look, _view in (("bellows", "bellows", STATION_VIEW), ("grindstone",
     ITEMS[_item] = (_look, _view)   # stations with looks of their own since 3 Dec 2026 (before: a tool rack, a chopping block, a plain table)
 for _item, _view in (("smelter", STATION_VIEW), ("improved_smelter", STATION_VIEW), ("small_chest", FURNITURE_VIEW), ("fine_chest", FURNITURE_VIEW)):
     ITEMS[_item] = (_item, _view)   # the smelters (before: the smithy's forge) and the two chests (before: the woven Chest), 3 Dec 2026
+# The pieces added since the last paint (2 Jan 2027, thread "Add the refreshed item icons"): triangle pieces and 2x2 stairs of every tier, the
+# 2x2/2x4 metal windows and shutters, glass roofs, hives, cages, mounts, the tent, the log beams. Each draws its look_table row.
+for _item, _view in (
+    ("brick_stairs_2x2", STAIR_VIEW),
+    ("brick_triangle_ceiling", SLAB_VIEW),
+    ("brick_triangle_foundation", SLAB_VIEW),
+    ("brick_triangle_roof", ROOF_VIEW),
+    ("brick_triangle_roof_65", ROOF_VIEW),
+    ("clan_map", WALL_HUNG),
+    ("engineered_stairs_2x2", STAIR_VIEW),
+    ("engineered_triangle_ceiling", SLAB_VIEW),
+    ("engineered_triangle_foundation", SLAB_VIEW),
+    ("engineered_triangle_roof", ROOF_VIEW),
+    ("engineered_triangle_roof_65", ROOF_VIEW),
+    ("fish_mount", WALL_HUNG),
+    ("fortified_stairs_2x2", STAIR_VIEW),
+    ("fortified_triangle_ceiling", SLAB_VIEW),
+    ("fortified_triangle_foundation", SLAB_VIEW),
+    ("fortified_triangle_roof", ROOF_VIEW),
+    ("fortified_triangle_roof_65", ROOF_VIEW),
+    ("glass_ceiling", SLAB_VIEW),
+    ("glass_roof", ROOF_VIEW),
+    ("glass_roof_65", ROOF_VIEW),
+    ("head_mount", WALL_HUNG),
+    ("horse_log_sleigh", STATION_VIEW),
+    ("iron_bird_cage", STATION_VIEW),
+    ("large_bowl", STATION_VIEW),
+    ("metal_window_2x2", WALL_VIEW),
+    ("rabbit_cage", STATION_VIEW),
+    ("stairs_wood_2x2", STAIR_VIEW),
+    ("stone_stairs_2x2", STAIR_VIEW),
+    ("stone_triangle_ceiling", SLAB_VIEW),
+    ("stone_triangle_foundation", SLAB_VIEW),
+    ("stone_triangle_roof", ROOF_VIEW),
+    ("stone_triangle_roof_65", ROOF_VIEW),
+    ("tent", STATION_VIEW),
+    ("thatch_triangle_foundation", SLAB_VIEW),
+    ("thatch_triangle_roof", ROOF_VIEW),
+    ("thatch_triangle_roof_65", ROOF_VIEW),
+    ("wicker_bird_cage", STATION_VIEW),
+    ("window_shutters", WALL_VIEW),
+    ("window_shutters_2x2", WALL_VIEW),
+    ("wood_triangle_ceiling", SLAB_VIEW),
+    ("wood_triangle_foundation", SLAB_VIEW),
+    ("wood_triangle_roof", ROOF_VIEW),
+    ("wood_triangle_roof_65", ROOF_VIEW),
+    ("wooden_beehive", STATION_VIEW),
+    ("wooden_bird_cage", STATION_VIEW),
+    ("log_beam_2m", STATION_VIEW),
+    ("log_stairs_2x2", STAIR_VIEW),
+    ("log_steps", STAIR_VIEW),
+    ("log_triangle_ceiling", SLAB_VIEW),
+    ("log_triangle_foundation", SLAB_VIEW),
+    ("log_triangle_roof", ROOF_VIEW),
+    ("log_triangle_roof_65", ROOF_VIEW),
+):
+    ITEMS[_item] = (_item, _view)
+for _item in ("log_beam_4m", "log_beam_8m", "log_beam_12m"):   # a long beam would be a hairline: every length shows the 2 m beam's look
+    ITEMS[_item] = ("log_beam_2m", STATION_VIEW)
+for _item in ("log_upright_beam_2m", "log_upright_beam_4m", "log_upright_beam_8m", "log_upright_beam_12m"):   # and the uprights the same beam stood on end
+    ITEMS[_item] = ("log_beam_2m", rot_x(math.radians(-10.0)) @ rot_y(math.radians(-30.0)) @ np.array([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]))
+ITEMS["metal_window_2x4"] = (lambda: look_runtime.looks() and look_runtime._space["metal_window"](1.125, 2.125), WALL_VIEW)   # its look_table args are the WINDOW_HOLE const, which the table reader skips
 NAMES = tuple(ITEMS)
 LIFT = ()   # too dark to read on the slot: brightened after the render (as paint_structure_icons LIFT)
 

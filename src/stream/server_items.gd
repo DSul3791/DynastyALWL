@@ -3371,22 +3371,29 @@ func was_picked(flora_key: String) -> bool:
 
 func gather(peer: int, species_name: String, kind: String, flora_key: String, flora_id: int, plant_position: Vector3, plant_height: float = -1.0) -> bool:
 	plant_stays = false
+	gather_told = false
+	gather_rejected = false
 	var breaking: bool = _break_take != null   # under a blueprint (_break_plant): no reach and no pace
 
-	if not _peer_pos.has(peer) or (not breaking and _peer_pos[peer].distance_to(plant_position) > Interact.server_reach_m()):
+	if not _peer_pos.has(peer) or (not breaking and not hand_reach_ok(_peer_pos[peer], plant_position)):
+		if not breaking:
+			_refuse_hand(peer, plant_position)
+
 		return false
 
 	var now_ms: int = SimTime.msec()
 
 	if not breaking:
 		if swath_mult <= 0.0 and now_ms - int(_last_gather.get(peer, -100000)) < gather_pace_ms:
-			return false   # a swing cuts its whole circle at once; the hand pace is for E
+			_refuse_pick(peer, "")   # a swing cuts its whole circle at once; the hand pace is for E (no words: the client keeps a slower pace, PICK_GAP_MS)
+			return false
 
 		_last_gather[peer] = now_ms
 
 	var now_s: float = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
 
 	if now_s - float(_picked.get(flora_key, -1.0e12)) < REGROW_GAME_S:
+		_refuse_pick(peer, "Nothing left on it.")
 		return false
 
 	var night_only: Dictionary = _flora_by_name.get(species_name, {})
@@ -3408,10 +3415,11 @@ func gather(peer: int, species_name: String, kind: String, flora_key: String, fl
 	rng.seed = hash(flora_id) ^ int(now_s / REGROW_GAME_S) ^ 0x5bd1e995
 	var entry: Dictionary = _flora_by_name.get(species_name, {})
 
-	var plant_season: String = _plant_season(flora_key) if season_now.is_valid() or season_at.is_valid() else ""
+	var plant_season: String = _season_of(plant_position) if season_now.is_valid() or season_at.is_valid() else ""   # at the plant, as the client reads it where the player stands (silent-actions row 1: the chunk middle could differ)
 
 	if not entry.is_empty() and plant_season != "" and not GatherRules.in_season(entry, plant_season) and not GatherRules.picks_all_year(entry, rows):
-		return false   # out of season: nothing to pick (the client shows no prompt either); refused quietly, no item and no tool wear
+		_refuse_pick(peer, "Out of season.")
+		return false   # out of season: nothing to pick (the client shows no prompt either); no item and no tool wear
 	var natural: String = ""
 
 	if not entry.is_empty() and not entry["yields"].is_empty():
@@ -4014,6 +4022,8 @@ func _skill_rows(peer: int, decay: bool) -> Array:
 
 
 func _reject(peer: int, reason: int) -> void:
+	gather_rejected = true
+
 	if send_reject.is_valid() and _break_take == null:
 		send_reject.call(peer, reason)
 
@@ -4039,11 +4049,80 @@ func _reject_far(peer: int) -> void:
 	_reject_said(peer, 0, "Too far away: step closer.")
 
 
+# Picking by hand (a plant, a fallen branch; silent-actions audit 1 Jan 2027 rows 1 and 6): every refusal answers once with words, and the
+# refusal (net reject) lets the client show the plant or branch again at once. The server stays the judge of reach: HAND_SLACK_M over the
+# client's reach covers lag only (the client sends its position with E), and no wall, door, window or palisade may stand between.
+const HAND_SLACK_M := 1.0
+const HAND_DROP_M := 1.5        # a plant this far below the feet still counts, or as far below as it is away (a 45 degree slope); above: a metre over the eyes
+var gather_told: bool = false       # gather() said why it gave nothing (_say); terrain_server _pick_flora answers for it otherwise
+var gather_rejected: bool = false   # gather() sent the reject (the client's cue to show the plant's prompt again); _pick_flora sends it otherwise
+
+
+func hand_reach_ok(feet: Vector3, at: Vector3) -> bool:
+	var flat: float = Vector2(at.x - feet.x, at.z - feet.z).length()
+
+	if feet.distance_to(at) > Interact.server_reach_m() and (flat > Interact.reach_m() + HAND_SLACK_M or at.y < feet.y - maxf(HAND_DROP_M, flat) or at.y > feet.y + Interact.EYE_UP_M + 1.0):
+		return false   # within the old 3D reach always; past it, on a slope (45 degrees down, a metre over the eyes) up to the flat reach and slack
+
+	return not wall_between(feet, at)
+
+
+# A hand pick refused: the words once (HANDS_FULL_SAY_GAP_MS), the reject every time. A swath swing answers nothing per plant (swath_swing says when nothing was cut).
+func _refuse_pick(peer: int, words: String) -> void:
+	if swath_mult > 0.0:
+		return
+
+	if words == "":
+		_reject(peer, 3)
+	else:
+		_reject_said(peer, 3, words)
+
+
+func _refuse_hand(peer: int, at: Vector3) -> void:
+	if swath_mult > 0.0:
+		return
+
+	if _peer_pos.has(peer) and Vector2(at.x - _peer_pos[peer].x, at.z - _peer_pos[peer].z).length() <= Interact.reach_m() + HAND_SLACK_M and wall_between(_peer_pos[peer], at):
+		_reject_said(peer, 0, "Something is in the way.")
+	else:
+		_reject_far(peer)
+
+
+# True when a wall, door, window or palisade (structures.json blocks_walk, by kind name) stands on the flat line between two points. Fences,
+# railings, pillars and stations do not count: a hand reaches over them.
+const HAND_WALL_WORDS: Array[String] = ["wall", "door", "window", "palisade"]
+
+
+func wall_between(a: Vector3, b: Vector3) -> bool:
+	var mid: Vector3 = (a + b) * 0.5
+	var half: float = Vector2(b.x - a.x, b.z - a.z).length() * 0.5
+
+	for rect in _grid.rects_near(mid.x, mid.z, half + 1.0, _items):
+		var kind: String = str(rect["kind"])
+
+		if not HAND_WALL_WORDS.any(func(w): return kind.contains(w)) or kind.ends_with("_top"):
+			continue
+
+		var steps: int = maxi(1, int(ceil(half * 2.0 / 0.1)))
+
+		for i in range(steps + 1):
+			var t: float = float(i) / float(steps)
+			var dx: float = lerpf(a.x, b.x, t) - float(rect["x"])
+			var dz: float = lerpf(a.z, b.z, t) - float(rect["z"])
+
+			if absf(dx * float(rect["cos"]) - dz * float(rect["sin"])) <= float(rect["hx"]) and absf(dx * float(rect["sin"]) + dz * float(rect["cos"])) <= float(rect["hz"]):
+				return true
+
+	return false
+
+
 func _reject_tool(peer: int, tool: String) -> void:
 	_reject_said(peer, 1, "That needs %s in your hand." % tool)
 
 
 func _say(peer: int, text: String) -> void:
+	gather_told = true
+
 	if swath_mult > 0.0 or _break_take != null:   # a blueprint breaks many plants too
 		return   # a sickle or scythe swing cuts many plants at once: what one of them refuses is not told (swath_swing says when nothing was cut)
 
@@ -11053,17 +11132,27 @@ func fill_units_of(peer: int) -> int:
 # A dead branch on the forest floor (Dave 2026-10-22: loose sticks you can see should be pickable): one stick. The branches are drawn
 # by the client, so the server only checks reach and pace (the same pace as a plant pick).
 func _pick_litter(peer: int, inv, at: Vector3) -> void:
-	if not at.is_finite() or not _peer_pos.has(peer) or _peer_pos[peer].distance_to(at) > Interact.server_reach_m():
+	if not at.is_finite() or not _peer_pos.has(peer):
+		return
+
+	if not hand_reach_ok(_peer_pos[peer], at):
+		_refuse_hand(peer, at)   # the refusal (net reject) puts the branch the client hid back (harvest.gd)
 		return
 
 	var now_ms: int = SimTime.msec()
 
 	if now_ms - int(_last_gather.get(peer, -100000)) < gather_pace_ms:
+		_reject(peer, 3)   # no words: the client keeps a slower pace (harvest.gd PICK_GAP_MS)
 		return
 
 	_branches_today()
 
 	if _branch_gone(at):
+		_reject_said(peer, 3, "Someone took it.")
+
+		if send_taken.is_valid():   # the reject draws the branch again on this client (harvest.gd): this hides it again, as taken
+			send_taken.call(peer, TAKEN_BRANCH, PackedVector3Array([at]), PackedInt32Array([_game_day()]))
+
 		return   # this branch was taken today (protocol 160: the clients hide one there)
 
 	_last_gather[peer] = now_ms
@@ -24534,8 +24623,12 @@ func _remove_struct(id: int, it: Dictionary, def: Dictionary) -> void:
 			support_changed.call(it["pos"])
 
 
+const USE_SLACK_M := 0.5   # E on a piece: the client offers use_reach_m; this covers lag only (the same slack as chests and fires; silent-actions row 3)
+
+
 # E at a chopping block: one log becomes firewood; the axe wears one use. The server checks the reach,
 # a log in the pack, a usable axe on the hotbar and the pace.
+
 func _use_struct(peer: int, inv, id: int, choice: int = 0, held_slot: int = -1) -> void:   # held_slot: the pack slot in hand (the chopping block's axe)
 	var it: Dictionary = _items.get(id, {})
 
@@ -24552,7 +24645,8 @@ func _use_struct(peer: int, inv, id: int, choice: int = 0, held_slot: int = -1) 
 
 	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
 
-	if Interact.body_distance(_peer_pos[peer], it["pos"]) > float(def.get("use_reach_m", 3.0)):   # from the feet up to the eyes, as the client offers it
+	if Interact.body_distance(_peer_pos[peer], it["pos"]) > float(def.get("use_reach_m", 3.0)) + USE_SLACK_M:   # from the feet up to the eyes, as the client offers it
+		_reject_far(peer)
 		return
 
 	if _traps != null and str(it["struct"].get("owner", "")).begins_with("town:") and _traps.is_snare(it):

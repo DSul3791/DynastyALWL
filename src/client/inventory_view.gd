@@ -733,6 +733,7 @@ func current_interaction() -> Dictionary:
 		return {"kind": "structure", "prompt": "Press E to let go of the %s" % str(_structure_by_state(int(_world.get(pulling_id, {}).get("state", -1))).get("vehicle", {}).get("noun", "cart")), "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_CART, 0, CART_RELEASE, 0, Vector3.ZERO)}
 
 	var first: Dictionary = {}
+	var first_held: Dictionary = {}   # the first action with what is in hand ("held": drink from the waterskin, drink or fill at water with no point)
 	var best: Dictionary = {}
 	var best_cos: float = -2.0
 	var in_cone: Array = []   # every found result in the aim cone, for a door the reticle meets behind something else
@@ -743,8 +744,11 @@ func current_interaction() -> Dictionary:
 		if found.is_empty():
 			continue
 
-		if first.is_empty():
+		if first.is_empty() and str(found.get("kind", "")) != "fire":
 			first = found
+
+		if first_held.is_empty() and bool(found.get("held", false)):
+			first_held = found
 
 		if bool(found.get("site_aimed", false)):   # the crosshair is on a blueprint: it is the only target (R-BUILD-BLUEPRINT-AIM)
 			found["aimed"] = true
@@ -783,7 +787,12 @@ func current_interaction() -> Dictionary:
 		best["aimed"] = true
 		return best
 
-	return first
+	# Nothing aimed (silent-actions rows 4 and 5, coordinator 1 Jan 2027). The order of choice for E:
+	#   1. a blueprint under the crosshair; 2. the thing the reticle is on (best centred in the aim cone; the door and wall rules above);
+	#   3. with nothing aimed, the first probe's thing (an item, the tide line, a nest, water with no point), except that an unaimed piece
+	#      (a wall, a door, a chopping block) gives way to an action with what is in hand (drink from the waterskin or jug, fill it, the tide line);
+	#   4. never a fire: lighting or putting out a fire, or taking a campfire up, needs the fire aimed (E at camp put the fire out by accident).
+	return first_held if not first_held.is_empty() and str(first.get("kind", "")) in ["structure", "block"] else first
 
 
 # Whether a point lies inside the aim cone round the reticle (interact.json aim_cos, about 25 degrees). Only the angle counts: each probe has already kept
