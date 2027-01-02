@@ -320,7 +320,6 @@ for _item, _view in (
     ("large_bowl", STATION_VIEW),
     ("metal_window_2x2", WALL_VIEW),
     ("rabbit_cage", STATION_VIEW),
-    ("river_net_set", STATION_VIEW),
     ("stairs_wood_2x2", STAIR_VIEW),
     ("stone_stairs_2x2", STAIR_VIEW),
     ("stone_triangle_ceiling", SLAB_VIEW),
