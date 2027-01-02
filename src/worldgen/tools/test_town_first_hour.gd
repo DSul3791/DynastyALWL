@@ -137,7 +137,7 @@ func _test_talk_data() -> void:
 	check(hires >= 2 and games >= 9, "hire and table choices found (%d, %d)" % [hires, games])
 	var guard: Dictionary = roles["guard"]["nodes"]
 	var night: Array = (guard["post"]["choices"] as Array).filter(func(c): return str(c.get("goto", "")) == "night_sleep")
-	check(night.size() == 1 and night[0]["if"]["hour_between"] == [20, 6] and guard.has("night_sleep") and str(guard["post"]["choices"].back()["text"]) == "Goodbye.", "the guard: a night choice before Goodbye")
+	check(night.size() == 1 and (night[0]["if"]["hour_between"] as Array).map(func(x): return int(x)) == [20, 6] and guard.has("night_sleep") and str(guard["post"]["choices"].back()["text"]) == "Goodbye.", "the guard: a night choice before Goodbye")
 	var greet: Array = roles["manager"]["barks"]["greeting"] + roles["keeper"]["barks"]["greeting"]
 	check(not str(greet).contains("Business is good") and not str(greet).contains("crates"), "no false greeting on day 1 (%s)" % str(greet))
 	check(not str(roles["manager"]["nodes"]["advice"]["text"]).contains("stone tools each morning"), "Tom's advice points to the town's needs")

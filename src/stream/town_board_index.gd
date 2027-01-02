@@ -13,7 +13,7 @@ static func of(town, t: Dictionary) -> Dictionary:
 	var jobs: Array = t.get("jobs", [])
 	var tid: String = str(t.get("id", ""))
 	var frame: int = Engine.get_process_frames()
-	var kept: Dictionary = town._board_index.get(tid, {})
+	var kept: Dictionary = town.board_index.get(tid, {})
 
 	if town.board_index_on and int(kept.get("frame", -1)) == frame and int(kept.get("n", -1)) == jobs.size() and is_same(kept.get("jobs"), jobs):
 		return kept
@@ -31,6 +31,6 @@ static func of(town, t: Dictionary) -> Dictionary:
 	kept = {"frame": frame, "n": jobs.size(), "jobs": jobs, "rows": rows, "by_id": by_id}
 
 	if town.board_index_on:
-		town._board_index[tid] = kept
+		town.board_index[tid] = kept
 
 	return kept

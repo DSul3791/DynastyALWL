@@ -109,7 +109,7 @@ var _in_set: bool = false   # town.json is written by the world save's file set 
 var _saved_ms: int = -1000000   # Time.get_ticks_msec() of the last save (_save_soon)
 var _done_map: Dictionary = {}     # order id -> the order, for one take_order call (_done reads its state now; town_board_index.gd)
 var board_index_on: bool = false   # live only (terrain_server): the board index is kept for the frame; tests make it each call
-var _board_index: Dictionary = {}  # town id -> the board index of this frame (town_board_index.gd; not saved)
+var board_index: Dictionary = {}   # town id -> the board index of this frame (town_board_index.gd reads it, so public: a _name only read there warned UNUSED_PRIVATE_CLASS_VARIABLE; not saved)
 var dev_mine: String = ""      # testing only (--dev-town-mine[=adit|pit]): each town with a yard opens a mine at the nearest vein once the resources load
 var _in_take: bool = false         # inside take_order: _roads_done and the carts out are read once a call (_board_memo)
 var _board_memo: Dictionary = {}   # "roads" / "carts" -> the answer, for one take_order call (a mature board: each land order scanned the whole board)

@@ -9401,6 +9401,9 @@ func _crew_place(row: Dictionary, spot: Vector3, yaw_deg: int, lift: int, town_i
 		_crew_inv.hotbar_slots = 10   # the hammer must be on a hand bar (_heaviest_hammer_slot; Lane A #2716: a container has none)
 		_crew_inv.add(table.number_of("iron_hammer"), 1)
 
+	if _crew_over_player(str(row.get("structure", "")), spot, yaw_deg, town_id):
+		return {"why": "A player's building stands there."}   # a town never builds over a player's piece (first-hour cure 9)
+
 	_rows_spot = spot
 	var notice: Callable = send_notice
 	_crew_said = ""
@@ -9424,6 +9427,43 @@ func _crew_place(row: Dictionary, spot: Vector3, yaw_deg: int, lift: int, town_i
 			return {"id": id, "y": float((_items[id]["pos"] as Vector3).y)}
 
 	return {"why": _crew_said if _crew_said != "" else "refused"}
+
+
+# Whether a town piece of `kind` at `spot`, turned `yaw_deg`, covers a piece that a player outside `town_id`'s side owns, across the ground at any
+# height (first-hour cure 9, test_town_player_pieces). keeps_off reads heights: a foundation seated on the low ground beside a lean-to's bump lay
+# wholly under the lean-to's base, so it placed, and its levelling then cut the ground under the player's piece. Ground-following kits and
+# attachments are skipped, as crew_piece_boxes skips them.
+func _crew_over_player(kind: String, spot: Vector3, yaw_deg: int, town_id: String) -> bool:
+	var def: Dictionary = _structures.get(kind, {})
+
+	if def.is_empty() or def.has("attach_to") or _follows_ground(kind):
+		return false
+
+	var box: Array = PlacementRules._box(def, spot, float(yaw_deg))
+	box[3] = 0.0
+	box[4] = 1.0
+
+	for id in _ids_near(spot, (box[1] as Vector2).length() + PIECE_NEAR_M):
+		var it: Dictionary = _items.get(id, {})
+
+		var owner: String = str(it.get("struct", {}).get("owner", ""))
+
+		if owner == "" or owner == "town:" + town_id or _same_side(owner, town_id):
+			continue   # nobody's, or this town's own (its snares and traps carry "town:<id>", #2811)
+
+		var other: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
+
+		if other.is_empty() or other.has("attach_to") or _follows_ground(str(it["struct"]["kind"])):
+			continue
+
+		var theirs: Array = PlacementRules._box(other, it["pos"], float(it["struct"].get("yaw", 0.0)))
+		theirs[3] = 0.0
+		theirs[4] = 1.0
+
+		if PlacementRules._boxes_meet(box, theirs):
+			return true
+
+	return false
 
 
 # --- The town fisher's traps (Town_Trades_Design.md T6; server_town.gd _fisher_plan) ---
