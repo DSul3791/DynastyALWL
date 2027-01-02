@@ -107,7 +107,9 @@ var _roster_due: bool = false        # a worker's held tool changed (plan): the 
 var _roster_ms: int = -1000000       # Time.get_ticks_msec() of the last roster push for held tools
 var _in_set: bool = false   # town.json is written by the world save's file set (_load; building audit finding 17)
 var _saved_ms: int = -1000000   # Time.get_ticks_msec() of the last save (_save_soon)
-var _done_map: Dictionary = {}     # order id -> done, for one take_order call (_done)
+var _done_map: Dictionary = {}     # order id -> the order, for one take_order call (_done reads its state now; town_board_index.gd)
+var board_index_on: bool = false   # live only (terrain_server): the board index is kept for the frame; tests make it each call
+var board_index: Dictionary = {}   # town id -> the board index of this frame (town_board_index.gd reads it, so public: a _name only read there warned UNUSED_PRIVATE_CLASS_VARIABLE; not saved)
 var dev_mine: String = ""      # testing only (--dev-town-mine[=adit|pit]): each town with a yard opens a mine at the nearest vein once the resources load
 var _in_take: bool = false         # inside take_order: _roads_done and the carts out are read once a call (_board_memo)
 var _board_memo: Dictionary = {}   # "roads" / "carts" -> the answer, for one take_order call (a mature board: each land order scanned the whole board)
@@ -1793,7 +1795,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		var inn_built: bool = str(t_home.get("inn", {}).get("state", "")) == "built"
 		var block: String = "%d:%s" % [_day(_now()), "evening" if evening else ("day" if daylight else meal)]
 		var free: String = preload("res://src/stream/npc_free_brain.gd").pick(self, rec, block, free_time.pick(rec, block, ["inn", "fire"]) if inn_built else "fire", hour_now) if (evening or daylight) and meal != "breakfast" and t_home.has("centre") else ""   # N5b: the brain picks company or an early bed by his needs; R0 (traits) the place
-		var to_fire: bool = inn_built and free == "fire"   # R0: shy or civic staff may keep to the fire
+		var to_fire: bool = inn_built and free == "fire" and not preload("res://src/stream/town_fire_evening.gd").wet(self, t_home)   # R0: shy or civic staff may keep to the fire (in rain: the inn)
 		var inn_seat: Array = TownEvening.take_seat(self, t_home, rec, npc["pos"]) if (evening or daylight or meal == "breakfast") and inn_built and not to_fire and free != "bed" else []
 
 		if to_fire:
@@ -1812,9 +1814,9 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 			if Vector2(inn_seat[0].x - npc["pos"].x, inn_seat[0].z - npc["pos"].z).length() > 0.6:
 				return {"goal": _via_road(rec, npc, inn_seat[0]), "mps": 1.3}
 
-			TownEvening.sat_down(self, t_home, rec)
+			TownEvening.sat_down(self, t_home, rec); preload("res://src/stream/town_fire_evening.gd").news(self, t_home, rec, inn_seat[0])   # Tom's "Today in town" (PR-B E2)
 			return {"face": inn_seat[1], "sit": true}
-
+		if preload("res://src/stream/town_fire_evening.gd").wet(self, t_home): return _camp_night(t_home, rec, npc) if not inn_built else _night(t_home, rec, npc)   # rain or a storm: nobody sits at the fire; the camp, as at night
 		var seat: Vector3 = fire_spot(rec)
 
 		if seat == Vector3.INF:
@@ -1823,10 +1825,10 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		if Vector2(seat.x - npc["pos"].x, seat.z - npc["pos"].z).length() > 0.6:
 			return {"goal": _via_road(rec, npc, seat), "mps": 1.3}
 
-		TownEvening.sat_down(self, t_home, rec, false)   # no inn yet, or a fire pick (R0): the evening at the town fire, no drink from the inn shelf
+		TownEvening.sat_down(self, t_home, rec, false); preload("res://src/stream/town_fire_evening.gd").news(self, t_home, rec, seat)   # no inn yet, or a fire pick (R0): the evening at the town fire, no drink; Tom's "Today in town" (PR-B E2)
 		var tt: Dictionary = town_of(str(rec["town"]))
 		var mid: Vector2 = Vector2(float(tt["centre"]["stone"][0]), float(tt["centre"]["stone"][1])) if tt.has("centre") else Vector2(float(tt["x"]), float(tt["z"]))
-		return {"face": Vector3(mid.x, seat.y, mid.y), "work": false, "sit": TownCamp.camp_seats(tt), "seat": seat}   # a meal at the fire, or a day off spent awake by it (on his bench)
+		return {"face": Vector3(mid.x, seat.y, mid.y), "work": false, "sit": TownCamp.camp_seats(tt), "seat": seat, "at_fire": true}   # a meal at the fire, or a day off spent awake by it (on his bench; at_fire: company even standing, PR-C)
 
 	if not evening_seats.is_empty():
 		TownEvening.leave_seat(self, town_of(str(rec["town"])), str(rec["id"]))   # on shift: the inn seat is free again
@@ -2183,14 +2185,14 @@ func _inn_bed(t: Dictionary, rec: Dictionary) -> Array:
 
 	if beds.is_empty() or _spot_in(t, "inn", [0.0, 0.0]) == Vector3.INF:
 		return []
-
 	var k: int = 0
+	var homes: Dictionary = _home_maps.get(str(t["id"]), {}).get("map", {}) if _home_of(t, "") == "" and not t.get("homes", {}).is_empty() else {}   # the home map made fresh once a call, not re-summed for each staff member before him (NPC scale A2)
 
 	for sid in t.get("staff", []):
 		if str(sid) == str(rec.get("id", "")):
 			break
 
-		if _home_of(t, str(sid)) == "":
+		if not homes.has(str(sid)):
 			k += 1
 
 	return _bed_at(t, "inn", beds[posmod(k, beds.size())])
@@ -8307,7 +8309,7 @@ static func _order_ready(job: Dictionary) -> void:
 
 func _done(t: Dictionary, id: String) -> bool:
 	if not _done_map.is_empty():
-		return bool(_done_map.get(id, true))   # inside take_order: one pass over the board, not one per "after" of every order
+		return str((_done_map[id] as Dictionary).get("state", "")) == "done" if _done_map.has(id) else true   # inside take_order: the order's state now
 
 	for job in t.get("jobs", []):
 		if str(job["id"]) == id:
@@ -9520,14 +9522,10 @@ func _far_roads_later(t: Dictionary) -> void:
 # The order this worker holds, or the one it takes now: the free order with the lowest prio (the one it held yesterday first), else it helps
 # the claimable order with the fewest hands (a worker never stands idle while the board has work). {} when the board has nothing for it.
 func take_order(rec: Dictionary) -> Dictionary:
-	var tt: Dictionary = town_of(str(rec["town"]))
-	_done_map = {}
-
-	for job in tt.get("jobs", []):
-		_done_map[str(job.get("id", ""))] = str(job.get("state", "")) == "done"   # each NPC plans up to 10 times a second: the board's done list once a call
-
+	var ix: Dictionary = preload("res://src/stream/town_board_index.gd").of(self, town_of(str(rec["town"])))   # the live orders and the done list, once a frame a town (NPC scale A1)
+	_done_map = ix["by_id"]
 	_in_take = true
-	_board_memo = {}
+	_board_memo = {"live_rows": ix["rows"]}   # _take_order walks the live orders only (a grown board is mostly done orders)
 	var got: Dictionary = _take_order(rec)
 	_in_take = false
 	_board_memo = {}
@@ -9545,7 +9543,7 @@ func _take_order(rec: Dictionary) -> Dictionary:
 	var free: Dictionary = {}
 	var help: Dictionary = {}
 
-	for job in t.get("jobs", []):
+	for job in _board_memo.get("live_rows", t.get("jobs", [])):
 		_order_ready(job)
 
 		if float((rec.get("chk_hold", {}) as Dictionary).get(str(job.get("id", "")), -1.0)) > _now():
