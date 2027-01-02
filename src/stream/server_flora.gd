@@ -35,6 +35,9 @@ const BRUSH_CHUNKS := 64              # chunks kept in the undergrowth index (ol
 var placer
 var pack = null                             # prebuilt plants (flora_pack.gd), read before the placer; null = none
 var dynamic: Callable                       # (home chunk) -> flora-style items of saplings and grown trees, {} when none (server_items.gd)
+const PLANT_CELL_M := 8.0
+const PLANT_CELL_KEPT := 9
+var _plant_cells: Dictionary = {}           # home chunk -> [its placed list, {cell -> indices}] (plants_near)
 var chunks_made: int = 0
 var layout_cleared: bool = false            # true when setup dropped saved removals because the flora layout changed
 var memory_hits: int = 0
@@ -693,6 +696,69 @@ func water_bytes(chunk: Vector2i) -> PackedByteArray:
 	return bytes
 
 
+# Every plant standing within `reach` of `at` across the ground, as [home chunk, id, position, height, planted by a player], for a blueprint's
+# footprint (R-BUILD-BLUEPRINT-BLOCKERS). Only chunks already placed (the ones round every player are, terrain_server _warm_flora).
+func plants_near(at: Vector3, reach: float) -> Array:
+	var size: float = placer.chunk_m
+	var out: Array = []
+
+	for cz in range(floori((at.z - reach) / size), floori((at.z + reach) / size) + 1):
+		for cx in range(floori((at.x - reach) / size), floori((at.x + reach) / size) + 1):
+			var home: Vector2i = placer.normalize(Vector2i(cx, cz))
+			var rows: Array = []
+
+			if has_items(home):
+				var placed: Dictionary = items_of(home)
+				var cells: Dictionary = _cells_of(home, placed)
+				_lock_noting("plants_near")
+				var gone: Dictionary = _removed.get(home, {}).duplicate()
+				_mutex.unlock()
+
+				for z in range(floori((at.z - reach) / PLANT_CELL_M), floori((at.z + reach) / PLANT_CELL_M) + 1):
+					for x in range(floori((at.x - reach) / PLANT_CELL_M), floori((at.x + reach) / PLANT_CELL_M) + 1):
+						for n in cells.get(Vector2i(x, z), []):
+							if not gone.has(placed["ids"][n]):
+								rows.append([home, placed["ids"][n], placed["positions"][n], float(placed["heights"][n]), false])
+
+			var planted: Dictionary = dynamic.call(home) if dynamic.is_valid() else {}
+
+			if not planted.is_empty():
+				for n in planted["ids"].size():
+					rows.append([home, planted["ids"][n], planted["positions"][n], float(planted["heights"][n]), true])
+
+			for row in rows:
+				if Vector2((row[2] as Vector3).x - at.x, (row[2] as Vector3).z - at.z).length() <= reach:
+					out.append(row)
+
+	return out
+
+
+# A placed chunk's plants by PLANT_CELL_M cell (a chunk holds tens of thousands: a plan's piece every 150 ms must not walk them all). Made again
+# when the chunk's list is. shortcut: PLANT_CELL_KEPT chunks kept, each made in one walk on the main thread; revisit if a placement hitches.
+func _cells_of(home: Vector2i, placed: Dictionary) -> Dictionary:
+	var kept: Array = _plant_cells.get(home, [])
+
+	if not kept.is_empty() and is_same(kept[0], placed):
+		return kept[1]
+
+	var cells: Dictionary = {}
+	var positions: PackedVector3Array = placed["positions"]
+
+	for n in positions.size():
+		var cell: Vector2i = Vector2i(floori(positions[n].x / PLANT_CELL_M), floori(positions[n].z / PLANT_CELL_M))
+
+		if not cells.has(cell):
+			cells[cell] = []
+
+		cells[cell].append(n)
+
+	if _plant_cells.size() >= PLANT_CELL_KEPT:
+		_plant_cells.erase(_plant_cells.keys()[0])
+
+	_plant_cells[home] = [placed, cells]
+	return cells
+
+
 # Removes one item. False when the chunk has no such item (or it is gone).
 func cut(chunk: Vector2i, id: int) -> bool:
 	var home: Vector2i = placer.normalize(chunk)
@@ -716,6 +782,22 @@ func cut(chunk: Vector2i, id: int) -> bool:
 	_dirty_chunks[home] = true
 	_mutex.unlock()
 	return true
+
+
+# Puts a removed item back (a blueprint's cleared plant that grows again, server_items _regrow_tick). False when it was not removed.
+func uncut(chunk: Vector2i, id: int) -> bool:
+	var home: Vector2i = placer.normalize(chunk)
+	_lock_noting("uncut")
+	var had: bool = _removed.has(home) and (_removed[home] as Dictionary).erase(id)
+
+	if had:
+		_brush.erase(home)
+		_memory.erase(Vector3i(home.x, home.y, 1))
+		_memory.erase(Vector3i(home.x, home.y, 0))
+		_dirty_chunks[home] = true
+
+	_mutex.unlock()
+	return had
 
 
 func removed_in(chunk: Vector2i) -> Array:
