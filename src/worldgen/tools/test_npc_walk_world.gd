@@ -47,8 +47,8 @@ class FakeItems extends RefCounted:
 	func _cone_radius_of(_number: int, _count: int) -> float:
 		return 0.0
 
-	func _rock_top_share(_r: float) -> float:
-		return 0.7
+	func _rock_share_of(row: Dictionary, _r: float) -> float:   # ServerItems._rock_share_of: a shaped rock's stamped top, else the plain rule
+		return float(row.get("ts", 0.7))
 
 
 func check(ok: bool, what: String) -> void:
