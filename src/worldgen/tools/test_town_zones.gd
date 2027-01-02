@@ -36,8 +36,8 @@ class FakeMarkItems:
 	var table := FakeTable.new()
 	var marks: Array = []
 
-	func crew_place_mark(kind: String, at: Vector3, yaw_deg: float) -> int:
-		marks.append([kind, at, yaw_deg])
+	func crew_place_mark(kind: String, at: Vector3, yaw_deg: float, town_id: String = "") -> int:
+		marks.append([kind, at, yaw_deg, town_id])
 		return 900 + marks.size()
 
 
@@ -107,6 +107,7 @@ func _init() -> void:
 	Zones.catch_up(mk_town, tm)
 	var dm: Dictionary = tm["zones"]["dropoff"]
 	check(mk_items.marks.size() == 1 and int(dm.get("mark", -1)) == 901, "chalk line laid once, its id kept")
+	check(mk_items.marks.size() == 1 and str(mk_items.marks[0][3]) == str(tm["id"]), "chalk line is the town's (its id, TOWN_RESET_PLAN.md 4.2)")
 	check(mk_items.marks.size() == 1 and str(mk_items.marks[0][0]) == "town_dropoff" and absf((mk_items.marks[0][1] as Vector3).x - float(dm["x"])) < 0.01, "chalk line on the drop-off square")
 	var mk_yaw: float = deg_to_rad(float(mk_items.marks[0][2])) if not mk_items.marks.is_empty() else 0.0
 	var side_x: Vector3 = Basis(Vector3.UP, mk_yaw) * Vector3.RIGHT

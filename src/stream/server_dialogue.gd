@@ -32,6 +32,7 @@ var news: Callable           # (peer, npc id) -> the town news line this townspe
 var friend_gift: Callable    # (peer, npc id) -> what a Friend says: {"friend_gift": true} gives the day's gift (TownStanding.gift, G7 slice 4)
 var friend_gift_ready: Callable   # (peer, npc id) -> true while that Friend has a gift for the player today (condition friend_gift_ready)
 var inn_room: Callable       # (peer, npc id) -> what the innkeeper says: {"inn_room": true} rents a bed at the town's inn (ServerTown.inn_room)
+var deposit: Callable        # (peer, npc id) -> what the Store Master says: {"deposit": true} buys the player's goods in the drop-off (town_deposit.gd deal)
 var temple: Callable         # (peer, npc id, what) -> what the temple keeper says: {"temple": "meal" or "give"} (town_temple.gd talk)
 var sick_talk: Callable      # (peer, npc id, choice) -> {"text", "choices", "end"} while that town person is sick, else {} (town_healer.gd talk)
 var board_talk: Callable     # (peer, "board:<sign id>", choice): the town job board's page (town_board.gd talk); it sends its own lines
@@ -189,6 +190,7 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 		"trainer": func() -> String: return trainer_state(peer, npc_id), "napping": bool(npc.get("napping", false)),
 		"amends_owed": func() -> bool: return amends_owed.is_valid() and bool(amends_owed.call(peer, npc_id)),
 		"friend_gift_ready": func() -> bool: return friend_gift_ready.is_valid() and bool(friend_gift_ready.call(peer, npc_id)),
+		"coins": func() -> int: return int(items.coins_of(peer)) if items.has_method("coins_of") else 0, "inn_seated": func() -> bool: return inn_cards.seated(self, npc_id),   # first-hour cures 8, 11
 		"admin": func() -> bool: return _admin(peer)}
 	var line: Dictionary = {}
 
@@ -337,6 +339,9 @@ func _apply(peer: int, key: String, npc_id: String, effects: Array) -> void:
 		elif e.has("inn_room"):
 			if inn_room.is_valid():
 				_line_over = str(inn_room.call(peer, npc_id))   # the innkeeper says what came of it in place of the node's text
+		elif e.has("deposit"):
+			if deposit.is_valid():
+				_line_over = str(deposit.call(peer, npc_id))   # he says what he bought and what he paid
 		elif e.has("temple"):
 			if temple.is_valid():
 				_line_over = str(temple.call(peer, npc_id, str(e["temple"])))   # the temple keeper says what came of it

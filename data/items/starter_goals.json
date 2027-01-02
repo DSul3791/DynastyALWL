@@ -98,7 +98,7 @@
 		{
 			"id": "axe",
 			"title": "Make a Stone - Axe",
-			"hint": "1 stone, 1 stick and 2 twine make a Stone - Axe. Stones lie loose on the ground (most on slopes) and sticks under the trees: press E to pick them up. The axe goes to a free hotbar slot by itself (with the hotbar full, drag it there): press its number to hold it. A stone tool is a stone bound to a stick with twine: it is not durable and it cannot be sharpened or mended. Every blow wears it down, and when it is worn out it breaks and is gone, so you make another. Copper tools, later, do the same work a blow but last twice as long, keep a sharp edge you can sharpen, and are mended at the smithy.",
+			"hint": "2 stones, 1 stick and 2 twine make a Stone - Axe. Stones lie loose on the ground (most on slopes) and sticks under the trees: press E to pick them up. The axe goes to a free hotbar slot by itself (with the hotbar full, drag it there): press its number to hold it. A stone tool is a stone bound to a stick with twine: it is not durable and it cannot be sharpened or mended. Every blow wears it down, and when it is worn out it breaks and is gone, so you make another. Copper tools, later, do the same work a blow but last twice as long, keep a sharp edge you can sharpen, and are mended at the smithy.",
 			"after": [
 				"twine"
 			],
@@ -112,7 +112,7 @@
 		{
 			"id": "hammer",
 			"title": "Make a Stone - Hammer",
-			"hint": "Make a Stone - Hammer from a stone, a stick and a twine. You build and repair with it, and it breaks stones, copper ore, tin ore and coal from boulders (iron needs a bronze or better pick).",
+			"hint": "Make a Stone - Hammer from 2 stones, a stick and a twine. You build and repair with it, and it breaks stones, copper ore, tin ore and coal from boulders (iron needs a bronze or better pick).",
 			"after": [
 				"axe"
 			],
@@ -128,7 +128,7 @@
 		{
 			"id": "knife",
 			"title": "Make a Stone - Knife",
-			"hint": "Open the inventory (I) and craft a Stone - Knife: 2 stones and a stick. You carve, skin and cut with it. When the loose stones round camp run out, hold your Stone - Hammer and strike a boulder: each blow breaks off a stone.",
+			"hint": "Open the inventory (I) and craft a Stone - Knife: 1 stone and a stick. You carve, skin and cut with it. When the loose stones round camp run out, hold your Stone - Hammer and strike a boulder: each blow breaks off a stone.",
 			"after": [
 				"hammer"
 			],
@@ -352,7 +352,7 @@
 		{
 			"id": "make_arrows",
 			"title": "Make arrows",
-			"hint": "Make arrows by hand: 2 sticks and 2 feathers give 4 Wooden arrows, or use 1 plant fiber instead of the feathers. 2 sticks, 2 feathers and 2 stones give 4 Stone arrows, which hit harder. Birds give feathers. Drag arrows onto the bow on your hotbar to load that kind.",
+			"hint": "Make arrows by hand: 2 sticks and 2 feathers give 4 Wooden arrows, or use 1 plant fiber instead of the feathers. 2 sticks, 2 feathers and 1 stone give 4 Stone arrows, which hit harder. Birds give feathers. Drag arrows onto the bow on your hotbar to load that kind.",
 			"after": [
 				"make_bow"
 			],

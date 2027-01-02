@@ -514,6 +514,7 @@ func _ready() -> void:
 	items.flora_changed = _flora_changed
 	flora.dynamic = func(home): return items.dynamic_items(home)
 	items.cut_tree = _cut_tree
+	items.uncut_plants = _uncut_plants
 	items.strip_plant = func(chunk, id): net.flora_stripped.rpc(chunk, PackedInt32Array([id]))   # a town gatherer's pick: the plant stays, bare
 	items.fruit_plant = func(chunk, id, taken): net.flora_fruit.rpc(chunk, PackedInt32Array([id]), PackedInt32Array([taken]))   # a town gatherer's fruit pick: the tree shows less
 	items.camp_fire_on = true   # Edda and Hob's fire (data/npcs/camp.json) burns in every real world
@@ -797,6 +798,7 @@ func _ready() -> void:
 	items.trees_near_cached = _trees_near_cached
 	items.hive_trees = func(point, radius): return _cached_trees(point, radius).filter(func(hive_tree): return float(hive_tree[3]) > 0.0).map(func(hive_tree): return [hive_tree[1], float(hive_tree[3]), float(hive_tree[4]), hive_tree[2]])   # wild hives hang on standing trees (saplings have no trunk)
 	items.trunks_near = _arrow_trunks
+	items.flora_plants_near = flora.plants_near
 	items.dig_support = func(base, radius, depth): return TreeSupport.solid_share(store.ops.edits_near(base, radius + depth), base, radius, depth)
 	items.setup(ItemTableScript.load_default(), store_dir)
 	items.ground_edits = func(): return store.ops.count   # the header's "digs": a hard stop drops the digs and fills after the last whole save (store.setup)
@@ -816,6 +818,9 @@ func _ready() -> void:
 	admin = AdminScript.new()
 	admin.load_keys([store_dir + "/admin.json"] if _dedicated else ["res://data/admin.json", store_dir + "/admin.json"])
 	items.reset_terrain_edits = _reset_terrain_edits
+	items.reset_town = _reset_town
+	items.town_reset_preview = _town_reset_preview
+	items.town_reset_find = func(pos: Vector3) -> Dictionary: return town_work.town_on_land(pos) if town_work != null else {}
 	items.restore_flora = func() -> void: flora.restore_all()
 	items.floor_below = _floor_below
 	items.floor_ops_near = func(c: Vector3, r: float) -> Array: return store.ops.edits_near(c, r)   # settle_loose_near reads the edits round a dig once for all its loose items
@@ -1321,6 +1326,7 @@ func _ready() -> void:
 	dialogue.refuse = tribes.refuse
 	dialogue.setup(store_dir)
 	town_work.dialogue = dialogue
+	town_work.board_index_on = true   # take_order reads one board index a frame a town (NPC scale A1)
 	town_work.plan_every_ms = 50   # Tom's and Pax's planning at 20 Hz, not every frame (perf audit 22 Dec 2026: ~1 ms a town a frame)
 	dialogue.amends = func(peer, npc_id, what):   # G7 slice 3: amends at the town manager
 		var said: String = TownStanding.amends(items, peer, town_work.town_of(items.rep_town_of(str(npc_id))), str(what))
@@ -1357,6 +1363,7 @@ func _ready() -> void:
 	items.town_rank_changed = func(peer, town_id, rank): TownStanding.trusted_say(items, peer, str(rank), str(town_work.town_of(str(town_id)).get("name", "the town")))
 	dialogue.inn_room = town_work.inn_room   # the innkeeper rents a bed at the inn (Dave 21 Dec 2026)
 	dialogue.town = town_work   # table games with a townsman seated at the inn: his seat and purse (inn_cards.gd, G17 slice 3b)
+	dialogue.deposit = func(peer: int, npc_id: String) -> String: return preload("res://src/stream/town_deposit.gd").deal(town_work, npc_id, peer)   # drop-off sale (Dave 1 Jan 2027)
 	dialogue.temple = town_work.temple.talk   # the temple keeper's meal and gifts (town_temple.gd)
 	dialogue.board_talk = town_work.board.talk   # the town job board's page (town_board.gd; town audit 23 Dec 2026: lost in merge a36407023)
 	dialogue.hire_talk = town_work.hire.talk   # G14: players hire a town worker (town_hire.gd)
@@ -2337,6 +2344,12 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_fine_told.erase(peer_id)
 	_fine_named.erase(peer_id)
 	_animal_sent.erase(peer_id)
+	_npc_sent_ms.erase(peer_id)
+	_animal_sent_ms.erase(peer_id)
+	_dump_last.erase(peer_id)
+
+	if animals != null and animals.wolves != null:
+		animals.wolves.forget(peer_id)   # its speed marks (a new connection gets a new peer id); the raid gap is kept by character (server_raiders)
 	trails.forget_peer(peer_id)
 	bandits.forget(peer_id)
 
@@ -2381,6 +2394,14 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_flora_queue = _flora_queue.filter(func(item): return item[0] != peer_id)
 	_water_queue = _water_queue.filter(func(item): return item[0] != peer_id)
 	_key_budget.erase(peer_id)
+
+	for k in _queued.keys():   # its queued and running block marks (perf thread 1 Jan 2027: kept for every peer that left mid-join, up to 20000 each)
+		if int(k[0]) == peer_id:
+			_queued.erase(k)
+
+	for k in _flora_queued.keys():
+		if int(k[0]) == peer_id:
+			_flora_queued.erase(k)
 	_queue_mutex.unlock()
 
 
@@ -3055,6 +3076,17 @@ func _cut_tree(chunk: Vector2i, id: int) -> bool:
 	return true
 
 
+# Cleared plants of one chunk grow back: the clients near get the chunk again.
+func _uncut_plants(chunk: Vector2i, ids: Array) -> void:
+	var any: bool = false
+
+	for id in ids:
+		any = flora.uncut(chunk, int(id)) or any
+
+	if any:
+		_flora_changed(chunk)
+
+
 # Standing placer trees whose root lies within `radius` (flat) of a point, as [chunk, id] (dig under trees, job 85).
 # Only the chunks the radius reaches, and only those whose full list is made (tree_info reads that list): every dig asks this, and it used
 # to place and scan all nine 256 m chunks round the dig on the main thread (22 Nov 2026 load bots: 5.5 s on a first dig, about 50 ms on
@@ -3574,6 +3606,7 @@ func _on_cut_flora_requested(peer_id: int, chunk: Vector2i, id: int) -> void:
 	var tick: int = Time.get_ticks_msec()
 
 	if tick - int(_gather_msec.get(peer_id, -100000)) < GATHER_MIN_MSEC:
+		net.reject.rpc_id(peer_id, 3)   # too soon: no words (the client keeps a slower pace, harvest.gd PICK_GAP_MS), but the client shows the plant's prompt again
 		return
 
 	_gather_msec[peer_id] = tick
@@ -3645,8 +3678,12 @@ func _chunk_in_reach(player_at: Vector3, chunk: Vector2i) -> bool:
 # stands that close (flat) to the player (a swing), and never a tree. True when it gave something.
 func _pick_flora(peer_id: int, chunk: Vector2i, id: int, near_m: float = -1.0) -> bool:
 	var player_at: Variant = items.position_of(peer_id)
+	var by_hand: bool = near_m < 0.0   # E on one plant (a swath swing answers for all its plants at once)
 
 	if player_at == null or not _chunk_in_reach(player_at, chunk):
+		if by_hand:
+			items._reject_far(peer_id)   # silent-actions row 1: every refused pick answers once with words; the reject shows the plant's prompt again
+
 		return false
 
 	var home: Vector2i = flora.placer.normalize(chunk)
@@ -3665,6 +3702,9 @@ func _pick_flora(peer_id: int, chunk: Vector2i, id: int, near_m: float = -1.0) -
 	var plant_h: float = float(all["heights"][at]) if at >= 0 else float(planted.get("height", 0.0))
 
 	if (at < 0 and planted.is_empty()) or species.is_empty() or (int(species["kind"]) == PlacerScript.KIND_TREE and not fruit_tree):
+		if by_hand:
+			items._reject_said(peer_id, 3, "Someone took it.")   # gone from the server's lists: picked or cut by someone else
+
 		return false
 
 	if near_m >= 0.0 and (int(species["kind"]) == PlacerScript.KIND_TREE or Vector2((player_at as Vector3).x - plant_at.x, (player_at as Vector3).z - plant_at.z).length() > near_m):
@@ -3676,6 +3716,12 @@ func _pick_flora(peer_id: int, chunk: Vector2i, id: int, near_m: float = -1.0) -
 
 	# A plant picked bare before this rule (still in the saved "picked" list) goes now, giving nothing.
 	var gave: bool = items.was_picked(key) or items.gather(peer_id, str(species["name"]), PlacerScript.KINDS[int(species["kind"])], key, id, plant_at, plant_h)
+
+	if not gave and by_hand and not items.gather_rejected:   # gather() sent no reject: send one, so the client offers the plant again at once
+		if items.gather_told:
+			items._reject(peer_id, 3)   # it said why (_say)
+		else:
+			items._reject_said(peer_id, 3, "Nothing to pick there.")   # a refusal gather() did not explain: still one answer, never silence
 
 	if gave and cues != null:
 		cues.cue(peer_id, CuesScript.CUE_PICK, id >> 16, plant_at + Vector3(0.0, minf(plant_h * 0.5, 1.5), 0.0))   # the others nearby hear it picked (protocol 156; a swath's many plants give one: the cue gap)
@@ -3940,6 +3986,11 @@ func _reset_terrain_edits() -> void:
 		print("server: reset: %d towns and their staff removed" % town_work.reset_all())   # their roads and lots were on this ground (Dave 21 Dec 2026)
 
 	store.clear_generated()
+	_reload_ground()
+
+
+# The server's ground read again from the generated tiles and the edit log (after a reset), and every client told to fetch it again.
+func _reload_ground() -> void:
 	edited_ground.forget()
 	animals.ground_changed(Vector3.ZERO, INF)   # every animal back onto the generated ground
 	flora.clear_memory()
@@ -3958,6 +4009,48 @@ func _reset_terrain_edits() -> void:
 
 	_cave_streams_sent.clear()
 	net.ground_reset.rpc(store.tiles_stamp, _starter_stamp())
+
+
+# Admin "Reset this town" (design/TOWN_RESET_PLAN.md 4.5), in one frame: a whole save; this town's ground edits out of the log (the ground
+# under a player's piece stays); its pieces, road patches, mark and piles out; the town record fresh; a whole save; the ground reloaded and
+# every client told. A failure before the log swap changes nothing; after it, running the reset again is safe. Returns "" or an error.
+func _reset_town(id: String) -> String:
+	if town_work == null or town_work.town_of(id).is_empty():
+		return "no town %s" % id
+
+	var n: int = items.town_number(id)
+	var t0: int = Time.get_ticks_msec()
+	items.save_whole()   # step 1: header "digs" = the log as it is
+	var plan: PackedInt32Array = store.town_edit_plan(n, items.player_pieces_keep()) if n > 0 else PackedInt32Array()
+	var removed: Array = store.ops.describe(plan)
+	var before: int = store.ops.count
+	var error: String = store.remove_town_edits(plan, "%s_%d" % [id, int(Time.get_unix_time_from_system())])
+
+	if error != "":
+		print("server: town reset %s: %s" % [id, error])
+
+		if store.ops.count == before:
+			return error   # the log was left whole: nothing changed (steps 2-4)
+
+	if not plan.is_empty():
+		_reload_ground()   # the server ground as the log is now, and ground_reset to every client
+		_edits_held.clear()   # old town digs must not replay to anyone (the clients fetch the ground again)
+		items.settle_after_reset(removed)   # step 6: goods on removed town ground come down (before the rows go: the sync grid still finds them)
+
+	var rows: Dictionary = items.town_reset_rows(id)
+	var town_error: String = town_work.reset_one(id)
+	items.save_whole()   # header "digs" = the new log count
+	print("server: town %s reset in %d ms: %d ground edits, %d pieces, %d road patches, %d marks, %d piles" % [id, Time.get_ticks_msec() - t0, plan.size(), int(rows["structures"]), int(rows["patches"]), int(rows["marks"]), int(rows["piles"])])
+	net.notice.rpc("An admin reset %s: the town starts again. Player buildings stay." % str(town_work.town_of(id).get("name", id)))
+	return error if error != "" else town_error
+
+
+# The first press of "Reset this town": what it takes and keeps (TOWN_RESET_PLAN.md 4.6).
+func _town_reset_preview(id: String) -> String:
+	var t: Dictionary = town_work.town_of(id)
+	var rows: Dictionary = items.town_reset_rows(id, false, Vector3(float(t.get("x", 0.0)), 0.0, float(t.get("z", 0.0))), float(t.get("reserve_m", 0.0)))
+	var edits: int = store.town_edit_plan(items.town_number(id), items.player_pieces_keep()).size()
+	return "It takes %d ground edits, %d pieces, %d road patches, %d marks and %d piles; %s. %d player pieces stay." % [edits, int(rows["structures"]), int(rows["patches"]), int(rows["marks"]), int(rows["piles"]), town_work.reset_said(id), int(rows["player_pieces"])]
 
 
 # An admin turns the tunnel collapse on or off and sets the cave-in duration from Esc > Settings; saved beside the world, told to everyone.
@@ -4117,7 +4210,7 @@ func _edit_near(at: Vector3, center: Vector3) -> bool:
 
 func _dig_ground(center: Vector3, radius: float) -> bool:
 	var t0: int = Time.get_ticks_usec()
-	var tiles: Array = store.dig_sphere(center, radius)
+	var tiles: Array = store.dig_sphere(center, radius, items.ground_maker)   # a town's dig carries its number (design/TOWN_RESET_PLAN.md 4.1)
 	var t1: int = Time.get_ticks_usec()
 
 	# Nothing changed (the ground there is already dug out, or the block's log is full): no message to the clients, no
@@ -4155,7 +4248,7 @@ func _dig_ground(center: Vector3, radius: float) -> bool:
 # sphere are removed from the world, so nothing floats over a hole or stands buried in a fill (saved edits
 # step 2, flora cleanup). They stay gone like any picked plant.
 func _bury_plants(center: Vector3, radius: float) -> void:
-	_flora_job(["bury", center, radius])
+	_flora_job(["bury", center, radius, items.level_bury_for.duplicate() if items != null else []])
 
 
 # One persistent thread does the slow flora work so the main thread never waits for it: the plant check of every dig and fill, and
@@ -4201,6 +4294,10 @@ func _bury_drain() -> void:
 			continue
 
 		var found: Array = _bury_find(job[1], job[2])
+
+		if not (job[3] as Array).is_empty():   # a player's foundation levelling: each cut yields (_send_buried)
+			for cut in found:
+				cut.append(job[3])
 
 		if not found.is_empty():
 			_bury_mutex.lock()
@@ -4248,7 +4345,7 @@ func _bury_find(center: Vector3, radius: float) -> Array:
 				var at: Vector3 = all["positions"][n]
 
 				if Vector2(at.x - center.x, at.z - center.z).length() <= radius and at.y >= center.y - radius and at.y <= center.y + radius + 0.5 and flora.cut(chunk, id):
-					found.append([chunk, id])
+					found.append([chunk, id, at, float(all["heights"][n])])
 
 	return found
 
@@ -4262,6 +4359,9 @@ func _send_buried() -> void:
 
 	for cut in out:
 		net.flora_cut.rpc(cut[0], cut[1])
+
+		if cut.size() > 4:
+			items.level_cut(cut[4], cut[0], cut[1], cut[2], cut[3])
 
 
 # The animals' ground changed round a dig or fill: its cells are read again and the animals standing there come to rest on it.
@@ -4281,7 +4381,7 @@ func _fill_ground(center: Vector3, radius: float, material: int) -> bool:
 	if _fill_last == [center, radius, material]:
 		return false
 
-	var tiles: Array = store.fill_sphere(center, radius, material)
+	var tiles: Array = store.fill_sphere(center, radius, material, items.ground_maker)
 
 	if not tiles.is_empty():
 		_fill_last = [center, radius, material]

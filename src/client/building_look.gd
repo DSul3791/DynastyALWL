@@ -10,6 +10,8 @@ extends RefCounted
 
 const FireWeather := preload("res://src/client/fire_weather.gd")   # fire lights in fog and snow
 const PieceLookScript := preload("res://src/client/piece_look.gd")   # the B4 lights' flame spots (LIGHT_SPOTS)
+const FlameRules := preload("res://src/shared/flame_rules.gd")   # the held torch's light (a standing torch gives the same, QA #217)
+const HELD_TORCH_LIGHT_M := 12.0   # items.json torch light_m (held_item reads it from the item; a placed torch has no item row)
 const WOOD_DARK := Color(0.30, 0.20, 0.11)
 const WOOD := Color(0.42, 0.29, 0.16)
 const WOOD_PALE := Color(0.62, 0.48, 0.30)
@@ -1198,6 +1200,7 @@ static func lit_fixture(kind: String) -> Node3D:
 	var light_at: Vector3 = Vector3(0.0, 1.0, 0.5)
 	var range_m: float = 8.0
 	var energy: float = 1.2
+	var falloff: float = LIGHT_FALLOFF
 
 	match kind:
 		"wall_torch":
@@ -1211,10 +1214,12 @@ static func lit_fixture(kind: String) -> Node3D:
 			range_m = 6.5
 			energy = 1.9
 		"standing_torch":
+			# QA #217 (DungeonMaster 26 Dec 2026): a torch stuck in the ground gives the light it gave in the hand (was 6.5 m, about a third).
 			spots = [[Vector3(0.0, 0.89, 0.08), Vector3(0.9, 0.72, 0.9)], [Vector3(0.05, 0.88, 0.07), Vector3(0.5, 0.45, 0.5)]]
 			light_at = Vector3(0.0, 1.2, 0.15)
-			range_m = 6.5
-			energy = 1.9
+			range_m = HELD_TORCH_LIGHT_M * FlameRules.TORCH_REACH_MULT
+			energy = FlameRules.TORCH_LIGHT_ENERGY
+			falloff = FlameRules.TORCH_LIGHT_ATTENUATION
 		"chandelier":
 			for k in 6:
 				var a: float = TAU * float(k) / 6.0
@@ -1278,7 +1283,7 @@ static func lit_fixture(kind: String) -> Node3D:
 	light.light_color = Color(1.0, 0.62, 0.3)
 	light.omni_range = range_m
 	light.light_energy = energy
-	light.omni_attenuation = LIGHT_FALLOFF
+	light.omni_attenuation = falloff
 	light.set_meta("base_energy", energy)
 	light.shadow_enabled = false
 	light.position = light_at
@@ -2244,39 +2249,25 @@ static func chair() -> Node3D:
 	return root
 
 
-# A plank bed with log rails, a straw tick and a coarse blanket, 0.95 x 2.0 m, 0.25 m high, the head (pillow) toward +Z where the
-# lie pose puts the head. The sleeper's origin is under the hips, so the bed is centred on z a little toward the feet.
-static func _bed_mesh() -> ArrayMesh:
-	if _cache.has("bed"):
-		return _cache["bed"]
+# An open bedroll on the ground, 1.9 x 0.75 m (QA #214, DungeonMaster: the town staff asleep on their camp spots looked "dead on the ground"):
+# a hide laid flat with a blanket over the lower part and the rolled head end as a pillow. The Bedroll item on the ground stays the rolled model.
+static func _open_bedroll_mesh() -> ArrayMesh:
+	if _cache.has("open_bedroll"):
+		return _cache["open_bedroll"]
 
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = 52
+	rng.seed = 53
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var length: float = 2.0
-	var width: float = 0.95
-
-	for x in [-1.0, 1.0]:
-		_tube(st, Vector3(x * width * 0.5, 0.16, -length * 0.5 - 0.05), Vector3(x * width * 0.5, 0.16, length * 0.5 - 0.05), 0.055, 0.055, _tone(WOOD_DARK, rng, 0.1), 7, rng)
-
-		for z in [-0.95, 0.9]:
-			_tube(st, Vector3(x * width * 0.5, 0.0, z), Vector3(x * width * 0.5, 0.26, z), 0.05, 0.045, _tone(WOOD_DARK, rng, 0.1), 6, rng)
-
-	for n in range(8):
-		_box(st, Vector3(0.0, 0.17, -0.93 + 0.25 * float(n)), Vector3(width - 0.04, 0.035, 0.22), _tone(WOOD_PALE, rng, 0.08), rng.randf_range(-0.015, 0.015))
-
-	_blob(st, Vector3(0.0, 0.25, -0.05), Vector3(0.42, 0.075, 0.95), Color(0.66, 0.55, 0.3), rng, 9, 3, 0.07)
-	_blob(st, Vector3(0.0, 0.3, -0.38), Vector3(0.4, 0.07, 0.6), Color(0.45, 0.2, 0.15), rng, 9, 3, 0.05)
-	_blob(st, Vector3(0.0, 0.31, 0.68), Vector3(0.24, 0.08, 0.15), Color(0.78, 0.74, 0.62), rng, 8, 3, 0.08)
-	_box(st, Vector3(0.0, 0.34, -length * 0.5 - 0.0), Vector3(width, 0.38, 0.06), _tone(WOOD_DARK, rng, 0.08))
-	_box(st, Vector3(0.0, 0.42, length * 0.5 - 0.05), Vector3(width, 0.5, 0.06), _tone(WOOD_DARK, rng, 0.08))
-	return _finish_cached("bed", st, _solid_material())
+	_box(st, Vector3(0.0, 0.015, 0.0), Vector3(0.75, 0.03, 1.9), Color(0.35, 0.3, 0.22))                           # the hide, as the rolled bedroll's colour
+	_blob(st, Vector3(0.0, 0.05, 0.25), Vector3(0.34, 0.03, 0.62), Color(0.45, 0.2, 0.15), rng, 9, 3, 0.05)         # a blanket over the legs
+	_tube(st, Vector3(-0.33, 0.07, -0.82), Vector3(0.33, 0.07, -0.82), 0.07, 0.07, _tone(Color(0.35, 0.3, 0.22), rng, 0.08), 8, rng)   # the rolled head end
+	return _finish_cached("open_bedroll", st, _solid_material())
 
 
-static func bed() -> Node3D:
+static func open_bedroll() -> Node3D:
 	var root: Node3D = Node3D.new()
-	root.add_child(_instance(_bed_mesh()))
+	root.add_child(_instance(_open_bedroll_mesh()))
 	return root
 
 

@@ -102,6 +102,16 @@ func test(cond: Dictionary, ctx: Dictionary) -> bool:
 
 			if (owes.is_valid() and bool(owes.call())) != bool(want):
 				return false
+		elif key == "coins_at_least":   # the player's purse is worth this much copper or more (first-hour cure 8: the town hire choice)
+			var coins: Callable = ctx.get("coins", Callable())
+
+			if not coins.is_valid() or int(coins.call()) < int(want):
+				return false
+		elif key == "inn_seated":   # true: this townsperson holds an inn seat now, so a table game can start (first-hour cure 11; inn_cards.seated)
+			var seat: Callable = ctx.get("inn_seated", Callable())
+
+			if (seat.is_valid() and bool(seat.call())) != bool(want):
+				return false
 		elif key == "friend_gift_ready":   # true: this Friend has a gift for the player today (G7 slice 4, town_standing.gd gift_ready)
 			var ready: Callable = ctx.get("friend_gift_ready", Callable())
 

@@ -79,7 +79,7 @@ func _init() -> void:
 	items._refusal_said[1]["Too far away: step closer."] -= items.HANDS_FULL_SAY_GAP_MS
 	items._reject_far(1)
 	check(said.size() == 3 and said[2] == "Too far away: step closer.", "after the gap it is said again")
-	var src_lines: PackedStringArray = FileAccess.get_file_as_string("res://src/stream/server_items.gd").split("\n")
+	var src_lines: PackedStringArray = FileAccess.get_file_as_string("res://src/stream/server_items.gd").replace("\r\n", "\n").split("\n")
 	var bare: int = 0
 
 	for i in src_lines.size():
@@ -87,7 +87,7 @@ func _init() -> void:
 			bare += 1
 
 	check(bare == 0, "no out-of-reach or wrong-tool refusal is the sound alone (%d found)" % bare)
-	var src: String = FileAccess.get_file_as_string("res://src/stream/server_items.gd")
+	var src: String = FileAccess.get_file_as_string("res://src/stream/server_items.gd").replace("\r\n", "\n")
 	check(src.contains('_say(peer, "Nothing goes back in here: you can only take from it.")'), "a put into remains or a carcass says why")
 
 	print("test_refusal_says: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])

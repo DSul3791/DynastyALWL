@@ -27,6 +27,7 @@ var _quantity: SpinBox                    # the How many box (null while no reci
 var _qty: int = 1                         # the last quantity chosen, kept between refreshes
 var _variant: int = 0                     # the variant chosen on the card (SmithingRules code: Tempered, +1, +2), kept between refreshes
 var store_holder: VBoxContainer           # right of the recipe list, over the card: a crafting station's own store sits here (container_panel.set_compact)
+var level_line: Label                      # QA #236: "Level 2 of 3: Wooden - Workbench + Vice" over a station's list (view.bench_level_line)
 
 
 func _init(owner_view) -> void:
@@ -44,6 +45,13 @@ func build(queue_root: Control) -> Control:
 	var left: VBoxContainer = VBoxContainer.new()
 	left.custom_minimum_size = Vector2(LIST_PX, 0.0)
 	left.add_theme_constant_override("separation", 8)
+	level_line = Label.new()   # QA #236: a station's level and the add-ons that raise it, over its list
+	level_line.visible = false
+	level_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	level_line.add_theme_font_override("font", ArtKit.font("garamond_semibold"))
+	level_line.add_theme_font_size_override("font_size", view._px(18))
+	level_line.add_theme_color_override("font_color", ArtKit.CREAM)
+	left.add_child(level_line)
 	left.add_child(_build_recipe_filter())
 	var list_scroll: ScrollContainer = ScrollContainer.new()
 	list_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -141,6 +149,10 @@ func refresh() -> void:
 	if view._station_screen != 0:
 		_picked_build = {}   # a station's menu lists no build rows, so it shows no build card
 
+	if level_line != null and is_instance_valid(level_line):
+		level_line.text = view.bench_level_line()
+		level_line.visible = level_line.text != ""
+
 	var typing: bool = view._recipe_search != null and view._recipe_search.text.strip_edges() != ""   # words typed search every tab, so none is lit
 
 	for tab_name in _category_buttons:
@@ -227,13 +239,14 @@ func step() -> void:
 		var ready: bool = k < int(_pass["ready"])
 		var makeable: bool = ready or (bool(_pass["can"][number]) and view._station_ok(r))
 		var two_line: bool = not view._station_ok(r) and not ready
+		var hint: String = "" if ready else view.addon_hint(r)   # QA #236: the add-on line changes with the window (a bench or your own), not only the state
 		var row: Dictionary = _rows.get(number, {})
 
-		if row.is_empty() or not is_instance_valid(row["button"]) or bool(row["makeable"]) != makeable or bool(row["ready"]) != ready or bool(row["two_line"]) != two_line:
+		if row.is_empty() or not is_instance_valid(row["button"]) or bool(row["makeable"]) != makeable or bool(row["ready"]) != ready or bool(row["two_line"]) != two_line or str(row.get("hint", "")) != hint:
 			if not row.is_empty() and is_instance_valid(row["button"]):
 				_drop_row(number, row["button"])
 
-			row = {"button": _make_row(r, ready, makeable), "makeable": makeable, "ready": ready, "two_line": two_line, "lit": number == view._selected_recipe}
+			row = {"button": _make_row(r, ready, makeable), "makeable": makeable, "ready": ready, "two_line": two_line, "hint": hint, "lit": number == view._selected_recipe}
 			_rows[number] = row
 			list.add_child(row["button"])
 
@@ -337,7 +350,8 @@ func _finish_pass() -> void:
 # "Make at camp bench" (short: the dim row already says it can't be made here). A line too long for the 226 px list ends in "...".
 func _make_row(r: Dictionary, ready: bool, makeable: bool) -> Button:
 	var entry: Button = Button.new()
-	entry.text = str(r["name"]) + (("\nMake at %s" % view._station_label(r)) if not view._station_ok(r) and not ready else "")   # Dave 24 Dec 2026: "Include stations", said as the tool rows are
+	var hint: String = "" if ready else view.addon_hint(r)   # QA #236: a row one level above the open bench says which add-on raises it
+	entry.text = str(r["name"]) + (("\n" + hint) if hint != "" else ("\nMake at %s" % view._station_label(r)) if not view._station_ok(r) and not ready else "")   # Dave 24 Dec 2026: "Include stations", said as the tool rows are
 	entry.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	entry.clip_text = true
 	entry.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -357,6 +371,11 @@ func _make_row(r: Dictionary, ready: bool, makeable: bool) -> Button:
 
 # A row's tooltip: where a station craft takes you, or what a dim row still needs (it follows the pack, so every pass sets it).
 func _row_tip(r: Dictionary, ready: bool, makeable: bool) -> String:
+	var hint: String = "" if ready else view.addon_hint(r)
+
+	if hint != "":
+		return hint + ": each one raises the bench a level"
+
 	if not makeable and view._station_ok(r):
 		return missing_text(r)
 
@@ -495,10 +514,28 @@ func craft_selected(count: int = 0) -> void:
 	view._start_craft(view._selected_recipe, count if count > 0 else chosen_quantity(), chosen_variant())
 
 
-# A craft time in words short enough for a half-width button: "8 s" under a minute, "2:40" from one minute up.
+# The second Craft button's words for the Make box's number: "" at 1 (the first button already says "Craft 1").
+static func many_words(count: int, each_s: float) -> String:
+	return "Craft %d  (%s)" % [count, time_words(each_s * count)] if count > 1 else ""
+
+
+# The second Craft button set for `words`: with none it is held clear (invisible, no click, no focus), its place kept so "Craft 1" never moves
+# under the pointer; `can`: that many can be made here now.
+static func show_many(many: Button, words: String, can: bool) -> void:
+	var shown: bool = words != ""
+	many.text = words
+	many.tooltip_text = words
+	many.disabled = not shown or not can
+	many.modulate.a = 1.0 if shown else 0.0
+	many.mouse_filter = Control.MOUSE_FILTER_STOP if shown else Control.MOUSE_FILTER_IGNORE
+	many.focus_mode = Control.FOCUS_ALL if shown else Control.FOCUS_NONE
+
+
+# A craft time in words short enough for a half-width button: "8 s" under a minute, "2:40" from one minute up. The space is a no-break
+# space, so a wrapped button never leaves the "s" alone on its line.
 static func time_words(seconds: float) -> String:
 	var whole: int = int(round(seconds))
-	return "%d s" % whole if whole < 60 else "%d:%02d" % [floori(whole / 60.0), whole % 60]
+	return "%d\u00a0s" % whole if whole < 60 else "%d:%02d" % [floori(whole / 60.0), whole % 60]
 
 
 # Whether the stock in reach covers `count` crafts of recipe `number` (CB-2). A recipe that one craft cannot cover from stock alone (logs, parts
@@ -523,8 +560,7 @@ func _craft_button(words: String, off: bool) -> Button:
 	make.disabled = off
 	make.custom_minimum_size = Vector2(0.0, 58.0)
 	make.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	make.clip_text = true
-	make.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	make.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # a long count and time go onto a second line, never trimmed (at the largest text size, 1.2, two buttons side by side cut "Craft 12 (1:36)" short with "...")
 	make.add_theme_font_override("font", ArtKit.font("cinzel_bold"))
 	make.add_theme_font_size_override("font_size", view._px(view.BODY_PX - 6))
 
@@ -927,6 +963,12 @@ func _refresh_detail() -> void:
 	var station: String = str(r.get("station", ""))
 	var at_text: String = "By hand, anywhere" if station == "" else (view._station_label(r).capitalize() + (", you are near one" if view._station_ok(r) else ", none in reach"))
 	_detail.add_child(_text(at_text, 18, ArtKit.CREAM if station == "" or view._station_ok(r) else ArtKit.HEADING))
+	var addon_words: String = view.addon_hint(r)   # QA #236: what raises this bench to the recipe's level
+
+	if addon_words != "":
+		var addon_label: Label = _text(addon_words + ".", 18, ArtKit.HEADING)
+		addon_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_detail.add_child(addon_label)
 	var users: Array = used_in(made)
 
 	if not users.is_empty():
@@ -946,9 +988,10 @@ func _refresh_detail() -> void:
 			links.add_child(_text("+%d more" % (users.size() - 2), 18, ArtKit.DIM))
 
 	# Two Craft buttons side by side (Dave 17 Nov 2026): "Craft 1" makes one, "Craft x" makes the Make box's number and follows it as it changes.
+	# With 1 in the box the second would say "Craft 1" too: its place is kept empty until the box says 2 or more (coordinator 1 Jan 2027).
 	# Cast brass, the word engraved; dim when that amount cannot be made here now (provisional CB-1..CB-3, craft_list_order_design.md).
 	var each_s: float = float(r["craft_s"]) * SmithingRules.time_mult(variant)
-	var one_ok: bool = (view._can_craft(view._selected_recipe) if variant == 0 else view._free_craft() or short == "") and view._station_ok(r)
+	var one_ok: bool = view._can_craft(view._selected_recipe) and (variant == 0 or view._free_craft() or short == "") and view._station_ok(r)   # a variant also needs what the plain craft needs (the tool; silent-actions row 18: Craft 1 was on and did nothing)
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 8)
 	_footer.add_child(buttons)
@@ -960,9 +1003,7 @@ func _refresh_detail() -> void:
 	var many_number: int = view._selected_recipe
 	var many_needs: Array = made_as["needs"]
 	var set_many: Callable = func(count: int) -> void:
-		many.text = "Craft %d  (%s)" % [count, time_words(each_s * count)]
-		many.tooltip_text = many.text
-		many.disabled = not one_ok or not _covers(many_number, many_needs, count)
+		show_many(many, many_words(count, each_s), one_ok and _covers(many_number, many_needs, count))   # at 1 it would be a second "Craft 1"
 	set_many.call(_qty)
 	_quantity.value_changed.connect(func(v) -> void: set_many.call(int(v)))
 	many.pressed.connect(func() -> void: craft_selected())
@@ -1023,6 +1064,9 @@ func _stats_of(entry: Dictionary, variant: int = 0) -> Array:
 	if float(entry.get("warmth", 0.0)) > 0.0:
 		stats.append(["Warmth", "%d %%" % int(round(float(entry["warmth"]) * 100.0))])
 
+	if float(entry.get("rain_shed", 0.0)) > 0.0:   # QA #196: how much rain the piece keeps off (src/shared/rain_gear_text.gd)
+		stats.append(["Sheds rain", "%d %%" % preload("res://src/shared/rain_gear_text.gd").shed_percent(entry)])
+
 	if int(entry.get("capacity_ml", 0)) > 0:
 		stats.append(["Holds", view._litres(int(entry["capacity_ml"]))])
 
@@ -1075,7 +1119,7 @@ func _hint_button(text: String) -> Button:
 	return button
 
 
-# What a recipe still needs, for its dim row: "needs twine 2 / 5" (the first short ingredient, and how many more are short).
+# What a recipe still needs, for its dim row: "needs 5 twine (have 2)" (the first short ingredient, and how many more are short).
 # A kept tool is named first (QA #68, 7 Dec 2026): a missing part can be made for you, a missing tool cannot, so the Wooden hoe with no Stone
 # said "twine 0 / 1" and read as if the Twine would not be made first.
 func missing_text(r: Dictionary) -> String:
@@ -1087,7 +1131,7 @@ func missing_text(r: Dictionary) -> String:
 		var have: int = view.stock_fill(int(need[0]))
 
 		if have < int(need[1]) and view.table.cost_sentence(int(need[0])) != hand_tool:   # a tool named as wanted in hand is said once
-			short.append("%s %d / %d" % [view.table.cost_sentence(int(need[0])), have, int(need[1])])
+			short.append("%d %s (have %d)" % [int(need[1]), view.table.cost_sentence(int(need[0])), have])   # need first, then have: "15 / 2" read as a cost of 15 (Dave 1 Jan 2027)
 
 	if hand_tool != "":
 		short.push_front("%s in your pack" % hand_tool)   # first, so the card says it even when a log is short too (a broken one does not count)
@@ -1098,8 +1142,8 @@ func missing_text(r: Dictionary) -> String:
 	return "needs " + str(short[0]) + (" and %d more" % (short.size() - 1) if short.size() > 1 else "")
 
 
-# One requirement (redesign 4.3): an 80 px well with the item, greyed while short; its name under it, then have / need in cream,
-# red while short; "kept" for a tool the recipe keeps; the chest mark when some of it comes from your chests in reach.
+# One requirement (redesign 4.3): an 80 px well with the item, greyed while short; its name under it, then "need N" and "have N"
+# (red while short); "kept" for a tool the recipe keeps; the chest mark when some of it comes from your chests in reach.
 func _need_well(number: int, need: int, have: int, kept: bool) -> Control:
 	var box: VBoxContainer = VBoxContainer.new()
 	box.add_theme_constant_override("separation", 2)
@@ -1122,7 +1166,11 @@ func _need_well(number: int, need: int, have: int, kept: bool) -> Control:
 	item_name.clip_text = true
 	item_name.custom_minimum_size = Vector2(NEED_PX, 0.0)
 	box.add_child(item_name)
-	var count: Label = _text("%d / %d%s" % [have, need, " kept" if kept else ""], 18, ArtKit.CREAM if have >= need else ArtKit.BAD, "garamond_semibold")
+	# Need, then have, each on its own line: "15 / 2" read as a cost of 15 stones (Dave 1 Jan 2027).
+	var count: Label = _text("need %d%s" % [need, " kept" if kept else ""], 18, ArtKit.CREAM, "garamond_semibold")
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(count)
+	var held: Label = _text("have %d" % have, 18, ArtKit.CREAM if have >= need else ArtKit.BAD, "garamond_semibold")
+	held.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(held)
 	return box

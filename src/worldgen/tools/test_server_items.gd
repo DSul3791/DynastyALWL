@@ -357,6 +357,18 @@ func _init() -> void:
 	check(g.gather(1, "wolfsbane", "plant", "0,0,90", 90, Vector3(501.0, 70.0, 500.0)) and g.inventory_of(1).count_of(g.table.number_of("wolfsbane_roots")) >= 1, "with a shovel the roots come up")
 	check(g.inventory_of(1).wear[g.inventory_of(1).numbers.find(g.table.number_of("wooden_shovel"))] == 1, "picking roots wears the shovel one use")
 	check(g.gather(1, "comfrey", "plant", "0,0,91", 91, Vector3(501.0, 70.0, 500.0)), "comfrey still gives by hand")
+	# Visible grass always picks (Dave 1 Jan 2027, R-FARM-PICK-GONE): cotton grass in winter gives plant fibre, not its summer tinder or stuffing.
+	g.season_now = func(): return "winter"
+	var grass_fibre_before: int = g.inventory_of(1).count_of(g.table.number_of("plant_fibre"))
+	var grass_tinder_before: int = g.inventory_of(1).count_of(g.table.number_of("tinder")) + g.inventory_of(1).count_of(g.table.number_of("stuffing"))
+	check(g.gather(1, "cotton_grass", "plant", "0,0,92", 92, Vector3(501.0, 70.0, 500.0)) and g.inventory_of(1).count_of(g.table.number_of("plant_fibre")) > grass_fibre_before
+		and g.inventory_of(1).count_of(g.table.number_of("tinder")) + g.inventory_of(1).count_of(g.table.number_of("stuffing")) == grass_tinder_before, "cotton grass in winter gives plant fibre only")
+	check(not g.gather(1, "hushfern", "plant", "0,0,93", 93, Vector3(501.0, 70.0, 500.0)), "a herb out of season still gives nothing")
+	var tuft_leaves_before: int = g.inventory_of(1).count_of(g.table.number_of("plantain_leaves"))
+	var tuft_fibre_before: int = g.inventory_of(1).count_of(g.table.number_of("plant_fibre"))
+	check(g.gather(1, "plantain", "plant", "0,0,94", 94, Vector3(501.0, 70.0, 500.0)) and g.plant_stays and g.stripped_ids("0,0").has(94) and g.inventory_of(1).count_of(g.table.number_of("plant_fibre")) > tuft_fibre_before
+		and g.inventory_of(1).count_of(g.table.number_of("plantain_leaves")) == tuft_leaves_before, "plantain in winter: plant fibre, no leaves; it stays bare (not drawn) till the season changes")
+	g.season_now = func(): return "summer"
 	check(not g.gather(1, "flax", "plant", "0,0,77", 77, Vector3(501.0, 70.0, 500.0)), "a picked plant is bare until it regrows")
 	clock[0] += ItemsScript.REGROW_GAME_S + 1.0
 	check(g.gather(1, "flax", "plant", "0,0,77", 77, Vector3(501.0, 70.0, 500.0)), "and bears again after 3 game days")
@@ -1639,10 +1651,12 @@ func _init() -> void:
 	w.inventory_of(1).remove(w.table.number_of("stone_pickaxe"), 1)
 	w.report_position(1, Vector3(8.0, 10.0, 0.0))
 
-	# A tree of a wood without its own log item (Dave 1 Nov: every tree gives logs) drops the plain Log.
+	# Every tree gives its own named shoulder log (Dave 2 Jan 2027: "I expect these logs to carry the name of the tree like all other logs and to be
+	# able to be piled"): a crab apple comes down in Crab apple logs, never the plain Log.
+	var plain_before: int = ground_count.call("log")
 	w._fell_record(Vector2i(0, 0), {"name": "wild_apple", "position": Vector3(40.0, 10.0, 0.0), "height": 18.0, "trunk": 0.3}, Vector2(1.0, 0.0))
-	check(ground_count.call("log") >= 1, "an apple tree comes down in plain logs (%d)" % ground_count.call("log"))
-	check(w.table.number_of("log_wild_apple") > 0 and w.table.number_of("lumber_wild_cherry") > 0, "retired wood items stay in the item table, so old stock in saves and chests still loads")
+	check(ground_count.call("log_wild_apple") >= 1 and ground_count.call("log") == plain_before, "an apple tree comes down in crab apple logs, no plain Log (%d / %d)" % [ground_count.call("log_wild_apple"), ground_count.call("log")])
+	check(w.table.number_of("lumber_wild_cherry") > 0, "retired wood items stay in the item table, so old stock in saves and chests still loads")
 	var stump_left: bool = false
 
 	for k in w._items:
@@ -2977,7 +2991,32 @@ func _init() -> void:
 	var blocks_recipe: Dictionary = hs.recipes.recipe(728)   # saw_blocks: a log into 6 Wooden blocks (W-4)
 	check(hs.serving_station(1, "sawbuck") == 900901 and is_equal_approx(hs._saw_slow(1, blocks_recipe), 1.0), "a Sawbuck in reach halves sawing blocks: the copper saw is back to the recipe's pace (x%.2f)" % hs._saw_slow(1, blocks_recipe))
 	check(is_equal_approx(hs._saw_slow(1, by_hand), 1.0), "the Sawbuck speeds sawing planks too (W-33; x%.2f)" % hs._saw_slow(1, by_hand))
+	# One more board per log beside a Sawbuck (Dave 2 Jan 2027): Planks and Hardwood boards by hand, not Wooden blocks; in the speed's reach (3 m + 1 m grace); not a blueprint site.
+	check(hs._sawbuck_more(1, by_hand) == 1 and hs._sawbuck_more(1, hs.recipes.recipe(408)) == 1 and hs._sawbuck_more(1, blocks_recipe) == 0, "beside a Sawbuck, Planks and Hardwood boards by hand give one more a log; Wooden blocks none")
+	hs._items[900901]["pos"] = Vector3(3.8, 10.0, 0.0)
+	check(hs._sawbuck_more(1, by_hand) == 1, "the extra board reaches as far as the speed (3 m reach + 1 m grace)")
+	hs._items[900901]["pos"] = Vector3(4.5, 10.0, 0.0)
+	check(hs._sawbuck_more(1, by_hand) == 0 and is_equal_approx(hs._saw_slow(1, by_hand), 2.0), "past the Sawbuck's reach: no extra board and no speed")
+	hs._items[900901]["pos"] = Vector3(1.0, 10.0, 0.0)
+	hs._items[900901]["struct"]["site"] = {}
+	check(hs._sawbuck_more(1, by_hand) == 0, "a Sawbuck blueprint site gives no extra board")
+	hs._items[900901]["struct"].erase("site")
+	var lumber_n: int = hs.table.number_of("lumber")
+	var lumber_before: int = hs.inventory_of(1).count_of(lumber_n)
+	hs.inventory_of(1).remove(lumber_n, lumber_before)   # room in the carry weight: two 18 kg logs and the 7 new Planks (21 kg) would pass the limit and drop 2 at the feet
+	hs.give(1, hs.table.number_of("log"), 1)   # its own log: the chopping block below takes the last one
+	hs._last_queue_act.clear()
+	hs.action(1, Net.ACT_CRAFT_QUEUE, int(by_hand.get("number", 0)), 0, 1, Vector3.ZERO)
+
+	for n in 200:
+		hs._craft_tick(0.25)
+
+	var sawn: int = hs.inventory_of(1).count_of(lumber_n)
+	check(sawn == 7, "a log sawn into Planks beside a Sawbuck gives 7, not 6 (Dave 2 Jan 2027; got %d)" % sawn)
+	hs.inventory_of(1).remove(lumber_n, sawn)
+	hs.give(1, lumber_n, lumber_before)   # the pack as it was for the checks below
 	hs._items.erase(900901)
+	check(hs._sawbuck_more(1, by_hand) == 0, "with no Sawbuck: the recipe's own count")
 
 	# A part sawn on the way needs the saw in hand too (W-32): a Chopping block (1 Wooden block) from the last log plans saw_blocks first.
 	var chop_rec: Dictionary = {}

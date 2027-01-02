@@ -1,11 +1,11 @@
 {
-	"note": "Town staff talk (Dave 21 Dec 2026: \"they all should have something simple. Saying Hello Friend. maybe some simple scripts for their roles\"). server_town.gd _add_talk builds each staff NPC's tree from its role; {name} and {town} are filled in. Thread's words, open to Dave. G7 slice 4: every role's post has \"How are you today?\" while a Friend has a gift today (friend_gift_ready) and, at Tom only, owes no amends (so his first page stays at the client's 9 choices; refresh 24 Dec 2026); the effect friend_gift gives it (town_standing.gd gift); greeting_friend and greeting_trusted are the warm words for a Friend or Trusted player.",
+	"note": "Town staff talk (Dave 21 Dec 2026: \"they all should have something simple. Saying Hello Friend. maybe some simple scripts for their roles\"). server_town.gd _add_talk builds each staff NPC's tree from its role; {name} and {town} are filled in. Thread's words, open to Dave. G7 slice 4: every role's post has \"How are you today?\" while a Friend has a gift today (friend_gift_ready) and, at Tom only, owes no amends (so his first page stays at the client's 9 choices; refresh 24 Dec 2026); the effect friend_gift gives it (town_standing.gd gift); greeting_friend and greeting_trusted are the warm words for a Friend or Trusted player. First-hour review (1 Jan 2027, town-health/FIRST_HOUR.md): \"Will you work for me?\" shows with 2 copper or more in the purse (coins_at_least; the cheapest hire, an hour of his time at hire.garden_day_copper 20 a work day, rounds up to 2); \"A game at the table?\" only while he holds an inn seat (inn_seated, the table game's own rule); the guard on night watch answers \"Where can I sleep tonight?\" (20:00-06:00; a sleeping guard does not talk); asleep barks are true at any hour (a night guard or innkeeper sleeps by day; rain or tiredness sends staff to rest).",
 	"roles": {
 		"manager": {
 			"barks": {
 				"greeting": [
 					"Hello, friend. Welcome to {town}.",
-					"Good day, friend. Business is good."
+					"Good day, friend. Ask me what the town needs."
 				],
 				"farewell": [
 					"Goodbye, friend.",
@@ -23,6 +23,10 @@
 					"Welcome back. The whole town knows your name.",
 					"Good to see you. You are always welcome here.",
 					"My trusted friend. What can I do for you?"
+				],
+				"asleep": [
+					"Mmh... resting, friend. The town works from first light.",
+					"Zzz... let me rest, friend..."
 				]
 			},
 			"roots": [
@@ -63,7 +67,8 @@
 								"hour_between": [
 									16,
 									2
-								]
+								],
+								"inn_seated": true
 							},
 							"goto": "table_game"
 						},
@@ -92,7 +97,7 @@
 				},
 				"advice": {
 					"text": [
-						"The traders buy our stone tools each morning.",
+						"Ask me what the town needs. I will tell you if we can pay.",
 						"Roads first. Then we build."
 					],
 					"choices": [
@@ -237,6 +242,10 @@
 					"Welcome back. The whole town knows your name.",
 					"Good to see you. You are always welcome here.",
 					"My trusted friend. What can I do for you?"
+				],
+				"asleep": [
+					"Mmh... resting, friend. The town works from first light.",
+					"Zzz... let me rest, friend..."
 				]
 			},
 			"roots": [
@@ -269,7 +278,8 @@
 								"hour_between": [
 									16,
 									2
-								]
+								],
+								"inn_seated": true
 							},
 							"goto": "table_game"
 						},
@@ -398,6 +408,10 @@
 					"Welcome back. The whole town knows your name.",
 					"Good to see you. You are always welcome here.",
 					"My trusted friend. What can I do for you?"
+				],
+				"asleep": [
+					"Mmh... resting, friend. The town works from first light.",
+					"Zzz... let me rest, friend..."
 				]
 			},
 			"roots": [
@@ -426,7 +440,10 @@
 						},
 						{
 							"text": "Will you work for me?",
-							"goto": "hire_ask"
+							"goto": "hire_ask",
+							"if": {
+								"coins_at_least": 2
+							}
 						},
 						{
 							"text": "I have orders for you.",
@@ -438,7 +455,8 @@
 								"hour_between": [
 									16,
 									2
-								]
+								],
+								"inn_seated": true
 							},
 							"goto": "table_game"
 						},
@@ -1014,6 +1032,10 @@
 					"Welcome back. The whole town knows your name.",
 					"Good to see you. You are always welcome here.",
 					"My trusted friend. What can I do for you?"
+				],
+				"asleep": [
+					"Mmh... resting, friend. The town works from first light.",
+					"Zzz... let me rest, friend..."
 				]
 			},
 			"roots": [
@@ -1042,7 +1064,10 @@
 						},
 						{
 							"text": "Will you work for me?",
-							"goto": "hire_ask"
+							"goto": "hire_ask",
+							"if": {
+								"coins_at_least": 2
+							}
 						},
 						{
 							"text": "I have orders for you.",
@@ -1054,7 +1079,8 @@
 								"hour_between": [
 									16,
 									2
-								]
+								],
+								"inn_seated": true
 							},
 							"goto": "table_game"
 						},
@@ -1316,6 +1342,10 @@
 					"Welcome back. The whole town knows your name.",
 					"Good to see you. You are always welcome here.",
 					"My trusted friend. What can I do for you?"
+				],
+				"asleep": [
+					"Mmh... resting, friend. The town works from first light.",
+					"Zzz... let me rest, friend..."
 				]
 			},
 			"roots": [
@@ -1348,7 +1378,8 @@
 								"hour_between": [
 									16,
 									2
-								]
+								],
+								"inn_seated": true
 							},
 							"goto": "table_game"
 						},
@@ -1477,6 +1508,10 @@
 					"Welcome back. The whole town knows your name.",
 					"Good to see you. You are always welcome here.",
 					"My trusted friend. What can I do for you?"
+				],
+				"asleep": [
+					"Mmh... resting, friend. The town works from first light.",
+					"Zzz... let me rest, friend..."
 				]
 			},
 			"roots": [
@@ -1509,7 +1544,8 @@
 								"hour_between": [
 									16,
 									2
-								]
+								],
+								"inn_seated": true
 							},
 							"goto": "table_game"
 						},
@@ -1638,6 +1674,10 @@
 					"Welcome back. The whole town knows your name.",
 					"Good to see you. You are always welcome here.",
 					"My trusted friend. What can I do for you?"
+				],
+				"asleep": [
+					"Mmh... resting, friend. The town works from first light.",
+					"Zzz... let me rest, friend..."
 				]
 			},
 			"roots": [
@@ -1670,7 +1710,8 @@
 								"hour_between": [
 									16,
 									2
-								]
+								],
+								"inn_seated": true
 							},
 							"goto": "table_game"
 						},
@@ -1780,7 +1821,7 @@
 		"keeper": {
 			"barks": {
 				"greeting": [
-					"Hello, friend. Do not touch the crates.",
+					"Hello, friend. I keep the town's goods.",
 					"Good day, friend."
 				],
 				"farewell": [
@@ -1799,6 +1840,10 @@
 					"Welcome back. The whole town knows your name.",
 					"Good to see you. You are always welcome here.",
 					"My trusted friend. What can I do for you?"
+				],
+				"asleep": [
+					"Mmh... resting, friend. The town works from first light.",
+					"Zzz... let me rest, friend..."
 				]
 			},
 			"roots": [
@@ -1807,6 +1852,24 @@
 				}
 			],
 			"nodes": {
+				"deposit": {
+					"text": "Let me see what you dropped.",
+					"effects": [
+						{
+							"deposit": true
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
 				"post": {
 					"text": "$greeting",
 					"choices": [
@@ -1818,6 +1881,10 @@
 							}
 						},
 						{
+							"text": "Sell my goods in the drop-off",
+							"goto": "deposit"
+						},
+						{
 							"text": "What do you have for sale?",
 							"goto": "sell"
 						},
@@ -1826,16 +1893,13 @@
 							"goto": "about"
 						},
 						{
-							"text": "Any advice?",
-							"goto": "advice"
-						},
-						{
 							"text": "A game at the table?",
 							"if": {
 								"hour_between": [
 									16,
 									2
-								]
+								],
+								"inn_seated": true
 							},
 							"goto": "table_game"
 						},
@@ -1864,11 +1928,15 @@
 					]
 				},
 				"about": {
-					"text": "I am the Store Master. I keep track of the town's goods and where each one lies. I buy and sell them.",
+					"text": "I am the Store Master. I keep track of the town's goods and where each one lies. I buy and sell them. To sell to me, drop your goods in the chalk square by the road. Then tell me, and I buy all of it.",
 					"choices": [
 						{
 							"text": "Your family?",
 							"goto": "family"
+						},
+						{
+							"text": "Any advice?",
+							"goto": "advice"
 						},
 						{
 							"text": "Anything else?",
@@ -1995,6 +2063,10 @@
 					"Welcome back. The whole town knows your name.",
 					"Good to see you. You are always welcome here.",
 					"My trusted friend. What can I do for you?"
+				],
+				"asleep": [
+					"Off shift... let me rest, friend.",
+					"Zzz... let me rest, friend..."
 				]
 			},
 			"roots": [
@@ -2020,6 +2092,16 @@
 						{
 							"text": "Any advice?",
 							"goto": "advice"
+						},
+						{
+							"text": "Where can I sleep tonight?",
+							"goto": "night_sleep",
+							"if": {
+								"hour_between": [
+									20,
+									6
+								]
+							}
 						},
 						{
 							"text": "Goodbye.",
@@ -2112,6 +2194,19 @@
 							"goto": "bye"
 						}
 					]
+				},
+				"night_sleep": {
+					"text": "By the town fire, friend. I keep watch here all night. The town starts work at first light.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
@@ -2137,6 +2232,10 @@
 					"Welcome back. The whole town knows your name.",
 					"Good to see you. You are always welcome here.",
 					"My trusted friend. What can I do for you?"
+				],
+				"asleep": [
+					"Off shift... let me rest, friend.",
+					"Zzz... let me rest, friend..."
 				]
 			},
 			"roots": [
@@ -2482,6 +2581,10 @@
 					"Welcome back. The whole town knows your name.",
 					"Good to see you. You are always welcome here.",
 					"My trusted friend. What can I do for you?"
+				],
+				"asleep": [
+					"Mmh... resting, friend. The town works from first light.",
+					"Zzz... let me rest, friend..."
 				]
 			},
 			"roots": [
@@ -2514,7 +2617,8 @@
 								"hour_between": [
 									16,
 									2
-								]
+								],
+								"inn_seated": true
 							},
 							"goto": "table_game"
 						},
@@ -2644,6 +2748,10 @@
 					"Welcome back. The whole town knows your name.",
 					"Good to see you. You are always welcome here.",
 					"My trusted friend. What can I do for you?"
+				],
+				"asleep": [
+					"Mmh... resting, friend. The town works from first light.",
+					"Zzz... let me rest, friend..."
 				]
 			},
 			"roots": [

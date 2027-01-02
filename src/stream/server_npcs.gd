@@ -20,6 +20,8 @@ const OWN_PACKAGE := {"marker": OWN, "state": "stand"}
 const TOWN := "town"            # a hired town NPC's one package (server_town.gd plan decides where it goes and what it does)
 const TOWN_PACKAGE := {"marker": "", "state": "stand"}
 const HURT_BIT := 16            # protocol 175: added to a row's state while the NPC is hurt (npc_view.gd: it limps, slower, with blood on it)
+const BEDROLL_BIT := 32         # protocol 209: added while it sleeps in the open on a bedroll (a town camp or a far front; npc_view.gd shows the open bedroll under it)
+const IN_BED_BIT := 64          # protocol 209: added while it sleeps in a real bed (an inn or house bed; npc_view.gd lies it on that bed, no bedroll)
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
 const NpcWalkWorld := preload("res://src/stream/npc_walk_world.gd")   # body size and circles for people (S3)
 
@@ -289,8 +291,7 @@ func tick(delta: float) -> void:
 	var hz_mid: float = float(cfg.get("hz_mid", 3.0))
 	var hz_far: float = float(cfg.get("hz_far", 0.5))
 	# A camp NPC that rests (no move last step: on its fixed marker, no marker free, in its wagon, away, knocked out) steps at most hz_rest.
-	# Nothing it does then needs 10 Hz: the next step sees a new package, a free marker or a foe within about 1 / hz_rest s (0.3 s at 0.1 s
-	# ticks; its foe look then comes every 0.6 s, not 0.5 s); heal and knock-out time run on dt. test_npcs cost (Lane A 7631744e: 1.195 of 1.2 ms): 56 of its 74 NPCs stood with no chair free and
+	# Nothing it does then needs 10 Hz: the next step sees a new package, a free marker or a foe within about 1 / hz_rest s (0.25 s; _due); heal and knock-out time run on dt. test_npcs cost (Lane A 7631744e: 1.195 of 1.2 ms): 56 of its 74 NPCs stood with no chair free and
 	# each took a full step 10 times a second. A raid call (on_raid) wakes all at once.
 	var hz_rest: float = 0.0 if rest_off or _t < _alarm_until else float(cfg.get("hz_rest", 4.0))
 
@@ -317,7 +318,7 @@ func tick(delta: float) -> void:
 
 		npc["acc"] += delta
 
-		if npc["acc"] < 1.0 / hz:
+		if not _due(npc, hz):
 			continue
 
 		var dt: float = npc["acc"]
@@ -326,6 +327,29 @@ func tick(delta: float) -> void:
 
 		if npc.has("doors"):
 			_town_doors(npc)   # a door it opened shuts behind it even when it stopped near it (review S4)
+
+
+# True once in each 1 / hz s for this NPC, at its own offset in that time (perf thread 1 Jan 2027): every NPC's acc started at 0 and was reset
+# together, so all town staff near a player planned on the same tick at 10 Hz (and all far ones on one tick every 2 s at 0.5 Hz): the whole
+# town's plan cost in one tick. Offsets are given in turn by the golden ratio, so any number of NPCs spread evenly over the ticks whatever the hz
+# (random offsets bunched: 40 NPCs at 0.5 Hz put 3 or more on one tick in most runs). The rate is now the hz as set: the old clock lost part of
+# a tick each step (at 60 ticks a second its 10 Hz was about 8.6 Hz; at 0.1 s ticks hz_rest 4 was 3.3 Hz and hz_mid 3 was 2.5 Hz).
+const STEP_PHASE_GAP := 0.6180339887
+var _phases_given: int = 0
+
+
+func _due(npc: Dictionary, hz: float) -> bool:
+	if not npc.has("step_ph"):
+		npc["step_ph"] = fmod(0.5 + float(_phases_given) * STEP_PHASE_GAP, 1.0)   # 0.5 + : no offset sits on a slot edge, where float error on exact test ticks could skip or double a slot
+		_phases_given += 1
+
+	var slot: int = floori(_t * hz + float(npc["step_ph"]))
+
+	if slot == int(npc.get("step_slot", -1)):
+		return false
+
+	npc["step_slot"] = slot
+	return true
 
 
 # Where a dormant NPC counts as standing: the marker of its package now, else its home or the first marker.
@@ -954,6 +978,7 @@ func _walk_floor(npc: Dictionary, floor_y: float) -> bool:
 # A tribe member's round (ServerTribes.chore_plan): walk to a point, gather or tend there (WORK), rest at its spot, or be away hunting (not sent).
 func _step_chore(npc: Dictionary, plan: Dictionary, dt: float) -> void:
 	npc["away"] = bool(plan.get("away", false))
+	npc["bed"] = str(plan.get("bed", "")) if bool(plan.get("sleep", false)) else ""   # "roll" (in the open) or "frame" (a real bed): how npc_view draws the sleeper (QA #214)
 
 	if plan.has("floor_y") and _walk_floor(npc, float(plan["floor_y"])):
 		npc.erase("floor_y")   # S5: the built floor or stairs are under him there: he walks the real pieces (walls, stairs sides) like a player
@@ -980,6 +1005,10 @@ func _step_chore(npc: Dictionary, plan: Dictionary, dt: float) -> void:
 	npc.erase("detour")
 	npc.erase("goal_was")
 	_halt(npc, dt)
+
+	if bool(plan.get("sit", false)) and plan.get("seat") is Vector3 and Vector2((plan["seat"] as Vector3).x - npc["pos"].x, (plan["seat"] as Vector3).z - npc["pos"].z).length() <= 1.6:
+		npc["pos"] = Vector3((plan["seat"] as Vector3).x, npc["pos"].y, (plan["seat"] as Vector3).z)   # onto his seat spot, at his own (edited) ground height, as a player's E does (Dave 2 Jan 2027: two to a bench, the left side first; a player sees the spot taken)
+
 	npc["state"] = SLEEP if bool(plan.get("sleep", false)) else (SIT if bool(plan.get("sit", false)) else (WORK if bool(plan.get("work", false)) else STAND))   # a town worker camping at night, or on a bench making tools (server_town.gd plan)
 	var look: Vector3 = npc.get("look", Vector3.INF)
 	_turn_to(npc, look if look != Vector3.INF else plan.get("face", Vector3.INF), dt)   # nervous: anyone inside watch_m is watched, even over a chore
@@ -1160,6 +1189,9 @@ func _walk_note(npc: Dictionary, goal: Vector3, why: String) -> void:
 	if int(npc.get("way_fails", 0)) < WAY_FAILS:
 		return
 
+	if bool(npc.get("town", false)) and str(npc.get("blocked_by", "")).begins_with("item "):
+		npc["move_log"] = int(str(npc["blocked_by"]).substr(5))   # the town plan hook moves it onto a pile if it is a loose log (R-NPC-TOWN-CENTRE-LOGS)
+
 	print("walk: %s stuck at %d,%d for goal %d,%d (%s; last refused by %s)" % [str(npc.get("name", npc.get("id", "?"))), int(npc["pos"].x), int(npc["pos"].z), int(goal.x), int(goal.z), why, str(npc.get("blocked_by", "?"))])
 
 
@@ -1192,23 +1224,32 @@ func _round_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
 
 # A way round what blocks a walker (Lane A d23e9ba4: Cedric stood 12 days behind a pond by the sawmill; side tries never went round it):
 # A* on round_cell_m cells over the box of the walker and the goal, round_pad_m more each side, at most round_cells cells.
-# A cell is closed when blocked holds at its middle or a quarter cell from it. The walk starts and ends at the nearest open cell.
+# A cell is closed when blocked holds at its middle or a quarter cell from it. The walk starts and ends at the nearest open cell. With the walk
+# world on, a box with no way round (the pad too small for a long pond) gets one more try at ROUND_PAD_FAR_M (after-deploy fix, 1 Jan 2027).
 # Empty: no way, too big a box (a cap on the blocked reads: 5 a cell, once for each stuck goal), or no blocked to read.
-const ROUND_CELLS_WALK := 800   # coarse cells at most with the walk world on: 4,000 water reads, not 20,000
+const ROUND_CELLS_WALK := 800   # coarse cells at most with the walk world on: 4,000 water reads a try (two tries at most), not 20,000
 const ROUND_PAD_WALK_M := 20.0
 const ROUND_CELL_MOST_M := 16.0  # far goals get cells up to this size (about 400 m off on both axes)
+
+
+const ROUND_PAD_FAR_M := 100.0   # the second try's pad when the first box holds no way round (a pond longer than the 20 m pad each side)
 
 
 func _round_path(from: Vector3, goal: Vector3) -> Array:
 	if not blocked.is_valid():
 		return []
 
-	var cell: float = float(cfg.get("round_cell_m", 4.0))
 	var pad: float = float(cfg.get("round_pad_m", 60.0))
 
-	if walk != null:
-		pad = minf(pad, ROUND_PAD_WALK_M)   # walk world on: a smaller box leaves cells for a longer way round
+	if walk == null:
+		return _round_try(from, goal, pad)
 
+	var way: Array = _round_try(from, goal, minf(pad, ROUND_PAD_WALK_M))   # walk world on: a smaller box leaves cells for a longer way round
+	return way if not way.is_empty() else _round_try(from, goal, ROUND_PAD_FAR_M)   # no way in it: one larger box, larger cells (at most ROUND_CELLS_WALK again)
+
+
+func _round_try(from: Vector3, goal: Vector3, pad: float) -> Array:
+	var cell: float = float(cfg.get("round_cell_m", 4.0))
 	var lo: Vector2 = Vector2(minf(from.x, goal.x) - pad, minf(from.z, goal.z) - pad)
 	var most: int = int(cfg.get("round_cells", 4000))
 
@@ -1523,6 +1564,20 @@ func roster() -> Array:
 	return rows
 
 
+# The sleeper's bed on its row (QA #214): BEDROLL_BIT in the open (a town camp, a far front, a camp NPC's sleep marker), IN_BED_BIT in a
+# real bed, 0 otherwise (knocked out, lying down at work).
+static func _bed_bits(npc: Dictionary) -> int:
+	if int(npc.get("state", 0)) != SLEEP:
+		return 0
+
+	var bed: String = str(npc.get("bed", ""))
+
+	if bed == "" and str(npc.get("package", "")) == "sleep":
+		bed = "roll"   # a camp NPC asleep on its camp bed marker (Corwin's bed_corwin: no bed in his cart)
+
+	return {"roll": BEDROLL_BIT, "frame": IN_BED_BIT}.get(bed, 0)
+
+
 # Rows [id, position, heading radians, state] for the placed, active NPCs within send_radius_m of a point, but those in `leave_out` (ids: the
 # ghosts at rest for that player, server_ruins.gd rested).
 func rows_near(point: Vector3, leave_out: Dictionary = {}) -> Array:
@@ -1536,7 +1591,7 @@ func rows_near(point: Vector3, leave_out: Dictionary = {}) -> Array:
 			continue
 
 		if Vector2(npc["pos"].x - point.x, npc["pos"].z - point.z).length() <= radius:
-			rows.append([id, npc["pos"], snappedf(npc["heading"], 0.01), int(npc["state"]) + (HURT_BIT if hurt(npc) else 0)])
+			rows.append([id, npc["pos"], snappedf(npc["heading"], 0.01), int(npc["state"]) + (HURT_BIT if hurt(npc) else 0) + _bed_bits(npc)])
 
 	return rows
 

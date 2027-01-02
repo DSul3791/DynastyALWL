@@ -1796,5 +1796,5 @@ func _log_bark() -> ShaderMaterial:
 	bark.set_shader_parameter("bark", load("res://assets/trees/bark.png"))
 	bark.set_shader_parameter("sway", 0.0)                   # it rides the shoulder; the trees' wind bend would bend it
 	bark.set_shader_parameter("foot_offset", 10.0)          # far from the ground: no foot moss or ground shade
-	bark.set_shader_parameter("lift", Vector3(3.0, 2.0, 1.3))   # the felled trunk's lift (inventory_view.gd _felled_bark), so log, trunk and pile match
+	bark.set_shader_parameter("lift", Vector3(1.5, 1.35, 1.2))   # inventory_view.gd FELLED_LIFT (keep the two the same), so log, trunk and pile match
 	return bark

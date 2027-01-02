@@ -17,7 +17,7 @@
 		"pear_summer": {"max": [30, 90], "per_pick": 5, "unripe": "unripe_pears"},
 		"pear_autumn": {"max": [30, 100], "per_pick": 5, "unripe": "unripe_pears"},
 		"pear_winter": {"max": [30, 90], "per_pick": 5, "unripe": "unripe_pears"},
-		"sour_cherry": {"max": [30, 70], "per_pick": 5, "unripe": "unripe_cherries"},
+		"sour_cherry": {"max": [520, 1200], "per_pick": 100, "unripe": "unripe_cherries"},
 		"plum": {"max": [40, 100], "per_pick": 5, "unripe": "unripe_plums"},
 		"night_plum": {"max": [30, 80], "per_pick": 5, "unripe": "unripe_plums", "day_item": "sour_night_plums"},
 		"damson": {"max": [40, 100], "per_pick": 5, "unripe": "unripe_plums"},
@@ -87,7 +87,7 @@
 		"pear_summer": {"item": "pear_summer", "count": 40},
 		"pear_autumn": {"item": "pear_autumn", "count": 40},
 		"pear_winter": {"item": "pear_winter", "count": 40},
-		"sour_cherry": {"item": "sour_cherries", "count": 40},
+		"sour_cherry": {"item": "sour_cherries", "count": 800},
 		"plum": {"item": "plums", "count": 40},
 		"night_plum": {"item": "night_plums", "count": 30},
 		"damson": {"item": "damsons", "count": 40},
@@ -238,6 +238,8 @@
 		"sea_holly": {"seasons": ["summer"], "rows": [["sea_holly_seed", 10, 25]]},
 		"wild_rose": {"always": true, "seasons": ["autumn"], "rows": [["wild_rose_seed", 4, 10]]}
 	},
+	"off_season_note": "Grass-tuft harvest plants drawn all year (gather_rules.gd off_season_rows; coordinator's pick under Dave's 1 Jan 2027 \"they should all pick\"): out of season E picks them for these plain rows and they are not drawn until the season changes (kept bare, as a picked harvest plant); their food or medicine keeps its season.",
+	"off_season": {"samphire": [["plant_fibre", 1, 2]], "plantain": [["plant_fibre", 1, 2]]},
 	"by_species": {
 		"wild_rose": [],
 		"flax": [
@@ -257,6 +259,10 @@
 			["straw", 1, 3]
 		],
 		"dune_grass": [["plant_fibre", 1, 3]],
+		"cotton_grass": [["plant_fibre", 1, 3]],
+		"stormreed": [["plant_fibre", 1, 3]],
+		"tussock_sedge": [["plant_fibre", 1, 3]],
+		"cattail": [["plant_fibre", 1, 3]],
 		"heather": [["thatch", 4, 4]],
 		"fallen_log": [["stick", 3, 6], ["firewood", 1, 2]],
 		"hollow_log": [["stick", 2, 4], ["firewood", 1, 3]],
@@ -622,7 +628,7 @@
 		"tool_sickle": {"radius_m": 1.5, "swing_ms": 450},
 		"tool_scythe": {"radius_m": 3.0, "swing_ms": 1100},
 		"yield": {"copper": 1.5, "bronze": 2.0, "iron": 2.5, "steel": 3.0},
-		"grasses": ["tall_grass", "thatch_grass", "dune_grass", "cotton_grass", "reeds", "stormreed"],
+		"grasses": ["tall_grass", "thatch_grass", "dune_grass", "cotton_grass", "reeds", "stormreed", "tussock_sedge", "cattail", "riverbraid"],
 		"crops": ["wheat", "barley", "oats", "rye"]
 	},
 	"tool_rules": {

@@ -37,7 +37,7 @@ static func _log_step(town, t: Dictionary, job: Dictionary) -> bool:
 	var a2: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
 	var b2: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
 	var may: Callable = func(info: Dictionary) -> bool: return town._may_cut(info) and TownSoftwood.log_ok(job, str(info.get("name", ""))) and town._in_strip(a2, b2, Vector2(info["position"].x, info["position"].z))   # a softwood spoke: softwood only (town_softwood.gd)
-	var tree: Dictionary = town.items.crew_log_fell(seg, float(lc.get("strip_m", 120.0)), may, town._blow_tool_id(job), float(lc.get("blows_a_step", 3.0)))   # his own axe, by the player's chop (NPC same rules, Dave 23 Dec 2026)
+	var tree: Dictionary = town.items.crew_log_fell(seg, float(job.get("strip_m", lc.get("strip_m", 120.0))), may, town._blow_tool_id(job), float(lc.get("blows_a_step", 3.0)))   # his own axe, by the player's chop (NPC same rules, Dave 23 Dec 2026)
 
 	if tree.has("listed") or tree.has("no_tool"):
 		return false   # this step listed the trees round the piece, or looked at many it may not cut: the felling goes on next step
@@ -83,7 +83,7 @@ static func _clean_step(town, t: Dictionary, job: Dictionary) -> bool:
 	if bool(job.get("deliver", false)):
 		return false   # on the way to the yard with the litter
 
-	var rows: Array = town.items.crew_pick_litter(town._seg(job), float(lc.get("strip_m", 120.0)), int(lc.get("litter_a_step", 4)))
+	var rows: Array = town.items.crew_pick_litter(town._seg(job), float(job.get("strip_m", lc.get("strip_m", 120.0))), int(lc.get("litter_a_step", 4)))
 	var pack: Dictionary = job.get("pack", {})
 	var seeds: Dictionary = job.get("seeds", {})
 

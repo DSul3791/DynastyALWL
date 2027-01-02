@@ -46,12 +46,15 @@ extends Node
 #                       --shot-plan-yaw=DEG (0: its front faces +Z, south): a hammer is given, then every piece is sent as the hammer's plan placing sends it, and the
 #                       shots wait 12 s for the sites; --shot-plan-rel=DX,DZ sets the anchor DX, DZ metres from the first shot's spot instead; a plan file of
 #                       one plan ({"name", "pieces"}) is taken whatever the name; each piece and what the server said is printed (the office plan thread, 18 Dec 2026)
+#   --shot-ghost=BP     the hammer's placing ghost of blueprint BP (data/items/blueprints.json key) shows in every shot (after --shot-plan's sites, if any):
+#                       the hammer is held and BP picked, and each shot prints "shot runner: ghost BP at POS turned DEG snapped BOOL state S" (QA #241)
 #   --shot-angles="name:deg:dist;..."  with a third-person shot: one picture per entry, all in one start, the camera deg round the body from its front
 #                       (0 front, 90 its left, -90 its right, 180 behind) dist m away (under 2 m it aims at the held item); frames <name>_<angle>.png
 #
 # yaw 0 faces -Z (north), 90 faces -X, -90 faces +X (Godot rotation about Y). Quits after the last shot.
 
 const Net := preload("res://src/stream/terrain_net.gd")
+const FreezeWatch := preload("res://src/debug/freeze_watch.gd")   # its frame parts split the frametime line (scripts, draw, physics)
 const GroundMaterial := preload("res://src/client/ground_material.gd")
 const LookTable := preload("res://src/client/look_table.gd")
 const ItemCam := preload("res://src/debug/item_cam.gd")
@@ -141,6 +144,8 @@ var _stance_msec: int = 0
 var stance_index: int = -1      # --shot-stance=stand|crouch|sit|lie: holds that stance for the whole run (third-person body poses; the stance script is client.stance)
 var _given: bool = false
 var plan_name: String = ""          # --shot-plan=NAME: a saved plan placed before the shots
+var ghost_bp: String = ""           # --shot-ghost=BP: the placing ghost of this blueprint shows in the shots (QA #241)
+var _ghost_set: bool = false
 var plan_file: String = "user://building_plans.json"
 var plan_at: Vector2 = Vector2.ZERO
 var plan_yaw: float = 0.0
@@ -372,6 +377,8 @@ func setup(owner_client, args: Array) -> void:
 			plan_at = Vector2(float(argument.trim_prefix("--shot-plan-rel=").get_slice(",", 0)), float(argument.trim_prefix("--shot-plan-rel=").get_slice(",", 1)))
 		elif argument.begins_with("--shot-plan-yaw="):
 			plan_yaw = float(argument.trim_prefix("--shot-plan-yaw="))
+		elif argument.begins_with("--shot-ghost="):
+			ghost_bp = argument.trim_prefix("--shot-ghost=")
 		elif argument.begins_with("--shot-plan="):
 			plan_name = argument.trim_prefix("--shot-plan=")
 		elif argument.begins_with("--shot-give="):
@@ -997,6 +1004,9 @@ func _process(delta: float) -> void:
 	if plan_name != "" and not _plan_reported:
 		_report_plan()
 
+	if ghost_bp != "" and not _ghost_set and not _pick_ghost(now):
+		return
+
 	if not showroom_rows.is_empty() and _showroom_t == 0:
 		_show_showroom(now)
 		return
@@ -1066,6 +1076,9 @@ func _process(delta: float) -> void:
 
 	if not flora_names.is_empty():
 		_print_flora_row()
+
+	if ghost_bp != "" and client.held != null and client.held._blueprint != null:
+		print("shot runner: ghost %s at %s turned %d snapped %s state %s" % [ghost_bp, str(client.held._blueprint_at.snapped(Vector3(0.01, 0.01, 0.01))), client.held._blueprint_yaw, str(client.held._ghost_on_base), client.held.blueprint_state])
 
 	var image: Image = get_viewport().get_texture().get_image()
 	var path: String = "%s/%s%s.png" % [dir, shots[_index]["name"], "_FAILED" if _land_failed else ""]
@@ -2509,6 +2522,68 @@ const READY_STAND_MS := 1500
 const READY_IDLE_MS := 500
 
 
+# --shot-ghost: an iron hammer in hand (given when --shot-plan did not give one) and blueprint `ghost_bp` picked, so the placing ghost shows. True once set.
+func _pick_ghost(now: int) -> bool:
+	if client.items.inventory == null or client.held == null or now - client.connected_msec < 8000:
+		return false
+
+	var hammer: int = client.items.table.number_of("iron_hammer")
+	var key: int = client.items.inventory.numbers.find(hammer)
+
+	if key < 0:
+		if _ghost_give_msec == 0:
+			client.items.net.inventory_action.rpc_id(1, Net.ACT_ADMIN_GIVE, hammer, 0, 1, Vector3.ZERO)
+			_ghost_give_msec = now
+
+		return false
+
+	if key > 9:
+		if not _ghost_moved:
+			client.items.move_slot(key, 0)   # in the backpack: to key 1, once (a swap each frame could put it back)
+			_ghost_moved = true
+
+		return false
+
+	var rows: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/blueprints.json")) as Dictionary)["blueprints"]
+
+	if not rows.has(ghost_bp):
+		print("shot runner: ghost FAIL no blueprint %s" % ghost_bp)
+		_ghost_set = true
+		return true
+
+	client.held.select(key)
+
+	if client.held._build_tool() == "":
+		return false   # the hammer is not in the hand yet: pick next frame
+
+	# Set the list's tool first: held_item._sync_build_tool clears the pick when the tool in hand differs from blueprints.tool, so a pick made
+	# before that sync was wiped the next frame and no ghost showed (Lane A 5ef2807b: "picked" printed, no "ghost ... turned" line).
+	client.held.blueprints.tool = client.held._build_tool()
+	client.held.blueprints.mode = "place"
+	client.held.blueprints.plan_picked = -1
+	client.held.blueprints.picked = int(rows[ghost_bp]["number"])
+
+	if _ghost_pick_msec == 0:
+		_ghost_pick_msec = now
+		print("shot runner: ghost %s picked (blueprint %d), hammer on key %d" % [ghost_bp, int(rows[ghost_bp]["number"]), key + 1])
+
+	if client.held._blueprint != null and client.held._blueprint.visible:
+		_ghost_set = true   # the ghost shows: the shots may start
+		return true
+
+	if now - _ghost_pick_msec > 10000:
+		print("shot runner: ghost FAIL %s picked but no ghost shows after 10 s" % ghost_bp)
+		_ghost_set = true
+		return true
+
+	return false
+
+
+var _ghost_give_msec: int = 0
+var _ghost_moved: bool = false
+var _ghost_pick_msec: int = 0   # when the pick was first made (the ghost may take a few frames to show)
+
+
 # from_y: where the ray starts going down (the sky by default; the ground guard starts just above the camera, so in a cave it finds the floor).
 # --shot-plan: a hammer, then the saved plan's pieces sent as held_item._plan_step sends them (ACT_PLACE_BLUEPRINT + PLAN_PLACE_FLAG), all at once
 # (the line is reliable and in order, so the server takes them one after another as it would 0.15 s apart). The anchor stands on the ground at plan_at.
@@ -2707,20 +2782,22 @@ func _plan_quiet(now: int) -> bool:
 		return false
 
 	var seen: int = 0
+	var sites: int = 0
 
-	for text in _plan_notices:   # every notice, "Blueprint down" too: the first sites can reach the client more than 12 s after the pieces go (Lane A 19 Dec 2026)
+	for text in _plan_notices:   # every notice (refusals; plan pieces say no "Blueprint down" since QA #243, so new sites count below). The first sites can reach the client more than 12 s after the pieces go (Lane A 19 Dec 2026)
 		seen += int(_plan_notices[text])
 
 	for wid in client.items._world:
 		if client.items._world[wid].get("site") != null:
 			seen += 1
+			sites += 1
 
 	if seen != _plan_seen:
 		_plan_seen = seen
 		_plan_quiet_msec = now
 		return false
 
-	return now - _plan_quiet_msec >= PLAN_QUIET_MSEC and now - _plan_msec >= PLAN_QUIET_MSEC
+	return now - _plan_quiet_msec >= PLAN_QUIET_MSEC and now - _plan_msec >= (PLAN_QUIET_MSEC if sites > 1 else 3 * PLAN_QUIET_MSEC)   # only the anchor site seen yet: wait longer for late sites
 
 
 func _report_plan() -> void:
@@ -2813,6 +2890,7 @@ func _measure_frames(delta: float) -> void:
 
 		_frame_state = 1
 		_frame_start_msec = now
+		FreezeWatch.window_reset()   # the frame's parts over the measurement (printed with the frametime line)
 
 	_frame_times.append(delta * 1000.0)
 
@@ -2852,6 +2930,10 @@ func _measure_frames(delta: float) -> void:
 		print("shot runner: frametime build %s quality %s spot %.0f,%.0f y %.1f (%s m above the ground) frames %d avg %.1f p95 %.1f p99 %.1f max %.1f ms over50 %d over100 %d [%s] machine: %s, %s, window %dx%d, vsync off" % [
 			build_label, client.QUALITY_NAMES[client.quality], spot.x, spot.z, spot.y, "?" if is_nan(spot_ground) else "%.1f" % (spot.y - spot_ground), sorted.size(), total / float(sorted.size()), p95, p99, sorted[sorted.size() - 1], over_50, over_100, verdict,
 			RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_driver_name(), get_window().size.x, get_window().size.y])
+		var parts: PackedFloat64Array = FreezeWatch.win_parts
+		var count: float = maxf(parts[6], 1.0)
+		print("shot runner: frametime parts (ms a frame over %d drawn frames): scripts %.2f, deferred and engine %.2f, draw %.2f, present %.2f, physics step and poll %.2f" % [
+			int(parts[6]), parts[1] / count, parts[2] / count, parts[3] / count, parts[4] / count, parts[5] / count])
 		# What the last frame drew (primitives include the shadow passes): steadier than milliseconds for comparing two builds at one camera.
 		print("shot runner: frametime draws %d calls, %d k primitives, %d objects" % [int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)),
 			roundi(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0), int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME))])

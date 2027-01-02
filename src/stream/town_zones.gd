@@ -26,6 +26,7 @@ static func tick(town, t: Dictionary) -> void:
 		town.items.town_store_at = func(id: String, pos: Vector3) -> bool: return store_at(id, pos, town)
 
 	catch_up(town, t)
+	preload("res://src/stream/town_centre_logs.gd").tick(town, t)   # the centre's logs piled, then moved to the yard (R-NPC-TOWN-CENTRE-LOGS)
 	preload("res://src/stream/town_titles.gd").tick(town, t)
 
 
@@ -191,7 +192,7 @@ static func mark_dropoff(town, t: Dictionary) -> void:
 	if d.is_empty() or d.has("mark") or not ("items" in town) or town.items == null or not town.items.has_method("crew_place_mark") or town.items.table.number_of("town_dropoff") <= 0:
 		return
 
-	var id: int = town.items.crew_place_mark("town_dropoff", Vector3(float(d["x"]), 0.0, float(d["z"])), -rad_to_deg(float(d["dir"])))
+	var id: int = town.items.crew_place_mark("town_dropoff", Vector3(float(d["x"]), 0.0, float(d["z"])), -rad_to_deg(float(d["dir"])), str(t["id"]))
 
 	if id >= 0:
 		d["mark"] = id

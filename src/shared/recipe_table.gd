@@ -38,18 +38,24 @@ func load_file(path: String, item_table) -> bool:
 		for keep in row.get("keeps", []):
 			keeps.append([item_table.number_of(str(keep[0])), int(keep[1])])
 
+		var waste: Array = []
+
+		for part in row.get("waste", []):   # what the shaping knaps or pecks away (Dave 1 Jan 2027 stone tools): Deconstruct never gives it back
+			waste.append([item_table.number_of(str(part[0])), int(part[1])])
+
 		var identify: Array = []
 
 		for need in row.get("identify", []):
 			identify.append(item_table.number_of(str(need)))
 
 		var entry: Dictionary = {
-			"number": int(row["number"]), "id": id, "name": str(row["name"]), "category": str(row.get("category", "")), "needs": needs, "keeps": keeps, "identify": identify,
+			"number": int(row["number"]), "id": id, "name": str(row["name"]), "category": str(row.get("category", "")), "needs": needs, "keeps": keeps, "waste": waste, "identify": identify,
 			"gives": [item_table.number_of(str(row["gives"][0])), int(row["gives"][1])],
 			"craft_s": float(row.get("craft_s", 3.0)), "known": bool(row.get("known", false)), "locked": bool(row.get("locked", false)),
 			"station": str(row.get("station", "")), "station_level": int(row.get("station_level", 1)),
 			"wears_tool": str(row.get("wears_tool", "")),
 			"sawbuck": bool(row.get("sawbuck", false)),   # sawn twice as fast beside a Sawbuck (server_items._saw_slow; TREE_WOOD_TOOLS_DESIGN.md W-4)
+			"sawbuck_more": int(row.get("sawbuck_more", 0)),   # more of the product per craft when it is finished beside a Sawbuck (Dave 2 Jan 2027: 1 more board per log; server_items._sawbuck_more)
 			"hand_keep": int(row.get("hand_keep", -1)),   # which kept tool goes in hand when a recipe keeps two (craft_stock.gd hand_tools; the bowl's chisel, Dave 18 Nov 2026)
 			"ready_age": float(row.get("ready_age", 0.0)),   # game hours a sealed batch matures (master s3.14): one timer for the whole batch, output at age 0
 			"also": [item_table.number_of(str(row["also"][0])), int(row["also"][1])] if row.has("also") else [],   # a second thing a craft gives (the Blueberry pulp washed off the seeds, Dave 10 Dec 2026)

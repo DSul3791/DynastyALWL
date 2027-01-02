@@ -273,6 +273,9 @@ func _add_item(out: Array, id: int, it: Dictionary) -> void:
 		if (it["fire"] as Dictionary).has("marks"):
 			return   # a bandit camp's boot prints: walked over
 
+		if items != null and items.has_method("_is_hearth") and items._is_hearth(it):
+			return   # a Fireplace's hearth fire (Dave 1 Jan 2027) lies inside its Fireplace: no ring. shortcut: the Fireplace itself has no NPC walk shape yet (not in SOLID_LOOKS), as before the hearth
+
 		var f: Dictionary = circle(p.x, p.z, FIRE_R, p.y - 0.2, p.y + 0.4)
 		f["fire"] = true
 		out.append(f)
@@ -282,7 +285,7 @@ func _add_item(out: Array, id: int, it: Dictionary) -> void:
 		var r: float = BoulderWear.size_left(float(it["boulder"].get("radius", 0.0)), int(it["count"]), int(it["boulder"].get("total", it["count"])))
 
 		if r > 0.0:
-			var b: Dictionary = circle(p.x, p.z, r, p.y, p.y + items._rock_top_share(r) * r)
+			var b: Dictionary = circle(p.x, p.z, r, p.y, p.y + items._rock_share_of(it["boulder"], r) * r)   # a shaped rock: its stamped top (RockShape)
 			b["top_kind"] = Top.DOME
 			out.append(b)
 
@@ -342,7 +345,7 @@ func _add_piece(out: Array, it: Dictionary, id: int = -1) -> void:
 		return
 
 	var pk: String = str(def.get("piece_kind", ""))
-	var stairs: bool = _is_stairs(kind, def)
+	var stairs: bool = _is_stairs(def)
 	var floorish: bool = bool(def.get("foundation", false)) or pk == "floor" or stairs
 	var drawn: bool = bool(def.get("solid_drawn", false))
 
@@ -379,8 +382,11 @@ func _add_piece(out: Array, it: Dictionary, id: int = -1) -> void:
 	out.append(shape)
 
 
-static func _is_stairs(kind: String, def: Dictionary) -> bool:
-	return kind.ends_with("stairs") or str(def.get("look", "")).ends_with("stairs")
+# A stair flight by its own data, not its name (Dave 1 Jan 2027, live: NPCs ignored the 2x2 stairs): the placement stairs rule's mark
+# (floor_grid: its top end snaps to a landing, PlacementRules.stair_top_spot) and a rise (height_m). Every flight, steps and 2x2 ones too,
+# and any future one, is a ramp from its foot to height_m with no walk code of its own.
+static func _is_stairs(def: Dictionary) -> bool:
+	return bool(def.get("floor_grid", false)) and not bool(def.get("piece", false)) and float(def.get("height_m", 0.0)) > 0.0
 
 
 # --- Reads on a shape list ---

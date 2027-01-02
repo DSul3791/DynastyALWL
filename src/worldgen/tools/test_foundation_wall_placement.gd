@@ -84,7 +84,7 @@ func _slope_checks(cfg: Dictionary) -> void:
 		check(placed == bool(c[2]), "foundation on %s ground: %s (%s)" % [str(c[0]), "placed" if placed else "refused", str(said)])
 
 		if not bool(c[2]):
-			check(said.has("The ground is too steep there."), "the steep refusal names the ground (%s)" % str(said))
+			check(said.has("The ground is too steep there: dig or fill it level first."), "the steep refusal names the ground (%s)" % str(said))
 
 		# The same ground, the ghost's rule at the turn the server uses.
 		var plane: Callable = func(px: float, _pz: float) -> float: return 10.0 + float(c[1]) * (px - x)
@@ -98,7 +98,7 @@ func _slope_checks(cfg: Dictionary) -> void:
 	check(Rules.steep(cfg, BASE_KIT, Vector3(x, 10.0, 500.0), 0.0, plane14) == "" and Rules.steep(cfg, BASE_KIT, Vector3(x, 10.0, 500.0), deg_to_rad(45.0), plane14) == "steep", "a 0.3 slope: square on passes, 45 degrees reads it as steep")
 	var before45: int = rows_of(BASE_KIND).size()
 	place(BASE_KIT, Vector3(x, 10.0, 500.0), 45)
-	check(rows_of(BASE_KIND).size() == before45 and said.has("The ground is too steep there."), "the server refuses that foundation at 45 degrees, as the ghost shows (%s)" % str(said))
+	check(rows_of(BASE_KIND).size() == before45 and said.has("The ground is too steep there: dig or fill it level first."), "the server refuses that foundation at 45 degrees, as the ghost shows (%s)" % str(said))
 	place(BASE_KIT, Vector3(x, 10.0, 500.0), 0)
 	check(rows_of(BASE_KIND).size() == before45 + 1, "and takes it square on (%s)" % str(said))
 
@@ -189,8 +189,8 @@ func _walls_on(_cfg: Dictionary, anchors: Array, base: Vector3, top: float, labe
 		break
 
 
-# R-BUILD-FOUNDATION-LEVEL (Dave 19 Dec 2026): a foundation stands at the middle of the highest and lowest ground under its footprint, and the ground
-# under it is levelled to that, blending back to the land within 8 m.
+# R-BUILD-FOUNDATION-LEVEL (Dave 1 Jan 2027): a foundation stands at the middle of the highest and lowest ground under its footprint; the ground
+# under it and 1 m round it (PLAYER_LEVEL_APRON_M) is levelled to that, blending back to the land within 8 m more (LevelPlan).
 func _level_checks(cfg: Dictionary) -> void:
 	var x0: float = 3000.0
 	var knee := func(px: float, _pz: float) -> float: return 10.0 + maxf(0.0, px - x0) * 0.3   # flat to x0, then rising: 10.0 to 10.6 under a foundation at x0
@@ -240,7 +240,79 @@ func _level_checks(cfg: Dictionary) -> void:
 			worst = maxf(worst, absf(items._edited_height(x0 - 2.0 + float(i), 500.0 - 2.0 + float(j), job["edits"]) - 10.3))
 
 	check(worst <= 0.06, "the ground under the footprint is level with it (worst %.3f m)" % worst)
-	var far: float = items._edited_height(x0 + 11.0, 500.0, job["edits"])
-	check(absf(far - float(knee.call(x0 + 11.0, 500.0))) < 0.05, "9 m out the land is as it was (%.3f)" % far)
+	var apron: float = 0.0
+
+	for j in 5:
+		for side in [-3.0, 3.0]:
+			apron = maxf(apron, absf(items._edited_height(x0 + side, 500.0 - 2.0 + float(j), job["edits"]) - 10.3))
+
+	check(apron <= 0.1, "1 m past the footprint the ground is level too, for a door step or a stair foot (worst %.3f m)" % apron)
+	var near: float = items._edited_height(x0 - 4.5, 500.0, job["edits"])
+	check(near > 10.05 and near < 10.28, "1.5 m past the apron on the flat low side the fill blends down toward the land (%.3f)" % near)
+	var far: float = items._edited_height(x0 + 12.0, 500.0, job["edits"])
+	check(absf(far - float(knee.call(x0 + 12.0, 500.0))) < 0.05, "9 m past the apron the land is as it was (%.3f)" % far)
+	_under_level_checks(x0 + 40.0)
+	_two_slab_checks(x0 + 80.0)
 	items.dig_ground = Callable()
 	items.fill_ground = Callable()
+
+
+# Two slabs side by side, the second set while the first still levels: the first's blend leaves the second's box, so the two jobs do not undo
+# each other's edits (review round 1, PR for player levelling).
+func _two_slab_checks(x2: float) -> void:
+	items.ground_height = func(px: float, _pz: float) -> float: return 10.0 + 0.1 * (px - x2)
+	var before: Array = rows_of(BASE_KIND)
+	said.clear()
+	items.report_position(1, Vector3(x2, 10.0, 497.0))
+	items.place_piece(1, BASE_KIT, Vector3(x2, 10.0, 500.0), 0, 0)
+	var first: Array = rows_of(BASE_KIND).filter(func(pid): return not before.has(pid))
+	check(first.size() == 1 and items._foundation_levels.has(int(first[0]) if first.size() == 1 else -1), "slab A goes down on the slope and starts levelling (%s)" % str(said))
+
+	if first.size() != 1 or not items._foundation_levels.has(int(first[0])):
+		return
+
+	var a: int = int(first[0])
+	var a_pos: Vector3 = items._items[a]["pos"]
+	check((items._foundation_levels[a]["spots"] as Array).any(func(o): return (o as Vector2).x > 2.5), "A's blend reaches out on its east side before B is set")
+	before = rows_of(BASE_KIND)
+	said.clear()
+	items.place_piece(1, BASE_KIT, Vector3(a_pos.x + 4.0, a_pos.y, a_pos.z), 0, 0)
+	var second: Array = rows_of(BASE_KIND).filter(func(pid): return not before.has(pid))
+	check(second.size() == 1, "slab B goes down beside A (%s)" % str(said))
+
+	if second.size() != 1 or not items._foundation_levels.has(a):
+		return
+
+	var b_box: Dictionary = items.LevelPlan.box_rect(Rules._box(items._structures_cfg["structures"][BASE_KIND], items._items[int(second[0])]["pos"], 0.0))
+	b_box["half_l"] = float(b_box["half_l"]) + items.PLAYER_LEVEL_APRON_M
+	b_box["half_w"] = float(b_box["half_w"]) + items.PLAYER_LEVEL_APRON_M
+	var inside: Array = (items._foundation_levels[a]["spots"] as Array).filter(func(o): return items.LevelPlan.gap(b_box, Vector2(a_pos.x, a_pos.z) + (o as Vector2)) <= 0.0)
+	check(inside.is_empty(), "A's levelling keeps no spot in B's box (%d left)" % inside.size())
+
+
+# A foundation snapped under a lone wall (R-BUILD-SNAP-ALL, PlacementRules.foundation_under) takes the wall's foot for its top; with no slab beside,
+# the ground under it is levelled to its spot, so it rests on the ground (server_items._place level_y = at.y).
+func _under_level_checks(x1: float) -> void:
+	items.ground_height = func(_px: float, _pz: float) -> float: return 10.0
+	var walls_before: Array = rows_of(WALL_KIND)
+	place(WALL_KIT, Vector3(x1, 10.0, 500.0))
+	var wall_ids: Array = rows_of(WALL_KIND).filter(func(pid): return not walls_before.has(pid))
+	check(wall_ids.size() == 1, "a lone wall goes down on flat ground (%s)" % str(said))
+
+	if wall_ids.size() != 1:
+		return
+
+	var foot: Vector3 = items._items[int(wall_ids[0])]["pos"]
+	var top_m: float = Rules.anchor_top(items._structures_cfg["structures"][BASE_KIND])
+	var before: Array = rows_of(BASE_KIND)
+	place(BASE_KIT, Vector3(foot.x + 0.9, 10.0, foot.z + 2.1))
+	var placed: Array = rows_of(BASE_KIND).filter(func(pid): return not before.has(pid))
+	check(placed.size() == 1, "a foundation snaps under the lone wall (%s)" % str(said))
+
+	if placed.size() != 1:
+		return
+
+	var id: int = int(placed[0])
+	var pos: Vector3 = items._items[id]["pos"]
+	check(absf(pos.y + top_m - foot.y) < 0.001, "its top is at the wall's foot (%.3f, foot %.3f)" % [pos.y + top_m, foot.y])
+	check(items._foundation_levels.has(id) and absf(float(items._foundation_levels[id]["centre"].y) - pos.y) < 0.001, "the ground under it is levelled to its spot, so it rests on the ground")

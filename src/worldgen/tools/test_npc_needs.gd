@@ -70,6 +70,10 @@ func _init() -> void:
 	var after_meal: float = float(n["food"])
 	_pass(town, rec, {"sit": true}, 0.5)
 	check(float(n["food"]) < after_meal, "the same dinner fills once")
+	var stander: Dictionary = {"id": "nn_npc4", "town": "nn"}
+	NpcNeeds.observe(town, stander, {"work": false, "sit": false, "at_fire": true})
+	_pass(town, stander, {"work": false, "sit": false, "at_fire": true}, 0.25)
+	check(stander.get("sat") is Array and is_equal_approx(float(stander["sat"][0]), town.now_s), "at the fire with no bench (after the hall) he still counts as seated for company and gifts (PR-C)")
 	rec["fed"] = false   # food plan F1 (TownFood.fed): the day's meal charge found no food
 	town.meal = "breakfast"
 	var unfed_was: float = float(n["food"])

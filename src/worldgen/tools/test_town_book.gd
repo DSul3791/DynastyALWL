@@ -75,10 +75,10 @@ func _init() -> void:
 	check(not book.is_open(), "hide closes it")
 
 	# 6. The talk window opens the book on town_book and closes it with the talk (source checks: the view needs the whole client).
-	var view: String = FileAccess.get_file_as_string("res://src/client/dialogue_view.gd")
+	var view: String = FileAccess.get_file_as_string("res://src/client/dialogue_view.gd").replace("\r\n", "\n")   # a Windows checkout has CRLF (.gitattributes text=auto): the "\n" check below failed on Lane A
 	check(view.contains("net.town_book_received.connect(_on_book)") and view.contains("_panel.visible = not _book.is_open()") and view.contains("\t_book.hide()\n"),
 		"dialogue_view: town_book opens the book, Tom's line waits behind it, closing the talk closes the book")
-	var net: String = FileAccess.get_file_as_string("res://src/stream/terrain_net.gd")
+	var net: String = FileAccess.get_file_as_string("res://src/stream/terrain_net.gd").replace("\r\n", "\n")
 	check(net.contains("func town_book(pages: Dictionary) -> void:") and net.contains("signal town_book_received(pages: Dictionary)"), "terrain_net: the town_book rpc and its signal")
 	layer.queue_free()
 

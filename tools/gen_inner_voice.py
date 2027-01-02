@@ -15,6 +15,9 @@ import soundfile as sf
 from kokoro_onnx import Kokoro
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Words Kokoro spells out letter by letter, with what it should say instead; the caption (and the line id) keep the written form.
+# QA #232 (DungeonMaster 31 Dec 2026): "Brr." was spoken "B. R. R.".
+SPOKEN = {"Brr.": "Burr."}
 
 
 def main():
@@ -22,6 +25,7 @@ def main():
     ap.add_argument("--model", required=True, help="folder holding kokoro-v1.0.onnx and voices-v1.0.bin")
     ap.add_argument("--only", help="render one set id only")
     ap.add_argument("--force", action="store_true", help="re-render lines that already have a file")
+    ap.add_argument("--line", help="render only the line with this id (8 hex), with --force to replace its files")
     args = ap.parse_args()
     sets = json.load(open(os.path.join(ROOT, "data/items/inner_voice_sets.json")))
     lines = json.load(open(os.path.join(ROOT, "data/items/inner_voice.json")))
@@ -43,6 +47,8 @@ def main():
 
                 for text in texts:
                     line_id = hashlib.md5(text.encode("utf-8")).hexdigest()[:8]
+                    if args.line and args.line != line_id:
+                        continue
                     path = os.path.join(out_dir, line_id + ".ogg")
 
                     if os.path.exists(path) and not args.force:
@@ -53,7 +59,10 @@ def main():
                     if voice.get("blend"):   # a mix of Kokoro voices, [[voice id, weight], ...]: a voice of the inner voice's own
                         style = sum(float(w) * kokoro.get_voice_style(v) for v, w in voice["blend"])
 
-                    samples, rate = kokoro.create(text, voice=style, speed=voice["speed"], lang=voice["lang"])
+                    spoken = text
+                    for written, said in SPOKEN.items():
+                        spoken = spoken.replace(written, said)
+                    samples, rate = kokoro.create(spoken, voice=style, speed=voice["speed"], lang=voice["lang"])
                     samples = np.asarray(samples, dtype=np.float32)
                     peak = float(np.max(np.abs(samples))) or 1.0
                     sf.write(path, samples / peak * 0.8, rate, format="OGG", subtype="VORBIS")

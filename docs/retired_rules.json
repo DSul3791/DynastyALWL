@@ -1,6 +1,9 @@
 {
 	"note": "Old rules Dave replaced. Each phrase must not appear in an active file (tools/check_rulings.py): when a ruling in docs/RULINGS.md replaces an older one, add the older rule's telltale phrase here and remove it from every active file in the same PR. Lower case; matched without case.",
 	"retired": [
+		{"phrase": "half-broken resource rocks", "replaced_by": "R-MAP-LOOK", "since": "2027-01-02"},
+		{"phrase": "a rock with ore in it started", "replaced_by": "R-MAP-LOOK", "since": "2027-01-02"},
+		{"phrase": "15 passes", "replaced_by": "R-TEAM-SULLY-REVIEW", "since": "2027-01-02"},
 		{"phrase": "e on a town pile (its \"by\" a town id) takes nothing", "replaced_by": "R-NPC-TOWN-STORES", "since": "2026-12-30"},
 		{"phrase": "no winter price yet", "replaced_by": "R-NPC-TOWN-NO-HARD-PRICES", "since": "2026-12-30"},
 		{"phrase": "the nearest boulders should be up near the mountains", "replaced_by": "R-NPC-TOWN-NEAREST-ROCK", "since": "2026-12-28"},

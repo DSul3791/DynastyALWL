@@ -149,7 +149,7 @@ func _run() -> void:
 	check(absf(s_lie - (s_at["position"] as Vector3).y) <= GrassView.LIE_MAX_M + 0.0001 and absf(s_lie - s_truth) < absf((s_at["position"] as Vector3).y - s_truth), "37 degree ground, card 2.8 m uphill: limited, and nearer the ground than the flat height")
 
 	# The cell build must use it: the card height line of grass_view.gd calls lie_y (a headless test cannot build a cell without the voxel terrain).
-	var source: String = FileAccess.get_file_as_string("res://src/client/grass_view.gd")
+	var source: String = FileAccess.get_file_as_string("res://src/client/grass_view.gd").replace("\r\n", "\n")
 	check(source.contains("buffer[o + 7] = lie_y(point, hit[\"normal\"], ox, oz)"), "_build lays the grass cards by lie_y, not at the hit's height")
 	check(not source.contains("buffer[o + 7] = point.y - 0.03\n"), "no grass card is still laid at the flat hit height")
 

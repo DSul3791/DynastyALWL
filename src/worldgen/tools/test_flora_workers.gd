@@ -29,7 +29,7 @@ func _bodies(path: String) -> Dictionary:
 	var out: Dictionary = {}
 	var current: String = ""
 
-	for line in FileAccess.get_file_as_string(path).split("\n"):
+	for line in FileAccess.get_file_as_string(path).replace("\r\n", "\n").split("\n"):
 		var code: String = line.split("#")[0] if not line.strip_edges().begins_with("#") else ""
 		var stripped: String = code.strip_edges()
 
@@ -47,7 +47,7 @@ func _bodies(path: String) -> Dictionary:
 
 func _init() -> void:
 	var view: Dictionary = _bodies(VIEW)
-	var source: String = FileAccess.get_file_as_string(VIEW)
+	var source: String = FileAccess.get_file_as_string(VIEW).replace("\r\n", "\n")
 	var roots: Array = []
 	var find: RegEx = RegEx.create_from_string("WorkerThreadPool\\.add_task\\((\\w+)")
 

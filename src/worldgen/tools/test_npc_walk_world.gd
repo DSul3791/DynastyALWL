@@ -47,8 +47,8 @@ class FakeItems extends RefCounted:
 	func _cone_radius_of(_number: int, _count: int) -> float:
 		return 0.0
 
-	func _rock_top_share(_r: float) -> float:
-		return 0.7
+	func _rock_share_of(row: Dictionary, _r: float) -> float:   # ServerItems._rock_share_of: a shaped rock's stamped top, else the plain rule
+		return float(row.get("ts", 0.7))
 
 
 func check(ok: bool, what: String) -> void:
@@ -319,6 +319,46 @@ func _init() -> void:
 
 	check(not run.is_empty() and float(run["x"]) > 200.5 and absf(float(run["z"])) < 0.01 and float(run["top"]) > G + 1.0, "a 15-log run turned a quarter lies along +x and is too high to step onto (%s)" % str(run))
 
+	# Every stair flight in structures.json (the placement stairs rule, floor_grid: 4 m, 2x2 and steps) is a ramp by its data, not its name,
+	# and a walker climbs it from its foot to its top (Dave 1 Jan 2027: NPCs ignored the 2x2 stairs; live 16460).
+	var flights: Dictionary = {}   # x -> kind
+	var flight_items: FakeItems = FakeItems.new()
+	flight_items._structures = fake._structures
+
+	for kind in fake._structures:
+		if bool((fake._structures[kind] as Dictionary).get("floor_grid", false)):
+			var fx: float = 1000.0 + 20.0 * float(flights.size())
+			flights[int(fx)] = str(kind)
+			flight_items._items[flights.size()] = {"pos": Vector3(fx, G, 0.0), "count": 1, "struct": {"kind": kind, "yaw": 0.0}}
+
+	var flight_world = world([])
+	flight_world.items = flight_items
+	var flight_shapes: Array = flight_world.gather(Vector3(1000.0 + 10.0 * float(flights.size()), G, 0.0), 20.0 * float(flights.size()) + 20.0)
+	var climbed_all: Array = []
+
+	for sh in flight_shapes:
+		var kind_at: String = str(flights.get(int(round(float(sh["x"]))), ""))
+		var def: Dictionary = fake._structures.get(kind_at, {})
+		var rise: float = float(def.get("height_m", 0.0))
+		var half_z: float = float(def.get("footprint_z", 1.0)) * 0.5
+
+		if kind_at == "" or int(sh.get("top_kind", -1)) != WalkWorld.Top.RAMP or absf(float(sh.get("rise", 0.0)) - rise) > 0.01:
+			continue
+
+		var one = world([sh])
+		var at: Vector3 = Vector3(float(sh["x"]), G, half_z + 1.0)
+
+		for i in 200:
+			at = one.step(at, Vector3(float(sh["x"]), G, -half_z + 0.05), 1.1, 0.1, 0.05, 0.0)["pos"]   # to the top end (log steps are 1.2 m deep)
+
+		if at.y > G + rise * 0.7:
+			climbed_all.append(kind_at)
+
+	check(flights.size() >= 13 and climbed_all.size() == flights.size(), "every stair flight (%d, 2x2 and steps too) is a ramp by its data and is climbed; not climbed: %s"
+		% [flights.size(), str(flights.values().filter(func(k): return not climbed_all.has(k)))])
+	check(fake._structures.keys().filter(func(k): return (str(k).contains("stairs") or str(k).ends_with("_steps")) and not bool((fake._structures[k] as Dictionary).get("floor_grid", false))).is_empty(),
+		"every stairs or steps piece carries the stairs rule's mark (floor_grid), so the walk finds it with no name check")
+
 	# A piece's shapes are built once and built again when it moves (Lane A 8e8775c3 p99: list rebuilds made every shape anew).
 	var again: Array = built.gather(Vector3(100.0, G, 0.0), 200.0)
 	var same: bool = false
@@ -391,13 +431,30 @@ func _init() -> void:
 	npcs.town_plan = func(_npc): return {"goal": goal, "mps": 1.1}
 	var in_wall: int = 0
 	var was: Vector3 = npcs.npcs["walker"]["pos"]
+	var still_ticks: int = 0
 
 	for i in 600:
 		npcs.tick(0.1)
 		var at: Vector3 = npcs.npcs["walker"]["pos"]
+		still_ticks += 1
 
-		if (was.x - 105.0) * (at.x - 105.0) <= 0.0 and was != at and absf(lerpf(was.z, at.z, (105.0 - was.x) / maxf(absf(at.x - was.x), 0.001) * signf(at.x - was.x)) - 100.0) < 6.3:
-			in_wall += 1   # this move crossed the wall's line within its length (a 2.2 m stride hops a 0.3 m wall unseen by a spot check)
+		if (was.x - 105.0) * (at.x - 105.0) <= 0.0 and was != at and absf(lerpf(was.z, at.z, (105.0 - was.x) / maxf(absf(at.x - was.x), 0.001) * signf(at.x - was.x)) - 100.0) < 6.0:
+			# This move's straight line crosses the wall (a 2.2 m stride hops a 0.3 m wall unseen by a spot check). A stride walked round the wall's
+			# end in 0.5 m pieces also has a straight line through the wall's end: it is a hop only if going round the nearer end is longer than
+			# the stride could be (1.1 m/s for the time since the last move, at most a 0.5 Hz step of 2.1 s).
+			var stride_m: float = minf(1.1 * 0.1 * float(still_ticks), 1.1 * 2.1) + 0.05
+			var round_m: float = minf(Vector2(was.x - 105.0, was.z - 106.0).length() + Vector2(at.x - 105.0, at.z - 106.0).length(),
+				Vector2(was.x - 105.0, was.z - 94.0).length() + Vector2(at.x - 105.0, at.z - 94.0).length())
+
+			var verdict: String = "HOP (through the wall)" if round_m > stride_m else "excused (round the wall end)"
+			print("walker move across the wall line: %s from %s to %s at tick %d, %.1f s since the last move, round the end %.2f m, stride at most %.2f m"
+				% [verdict, str(was), str(at), i, 0.1 * float(still_ticks), round_m, stride_m])
+
+			if round_m > stride_m:
+				in_wall += 1
+
+		if was != at:
+			still_ticks = 0
 
 		was = at
 
@@ -440,6 +497,27 @@ func _init() -> void:
 	check(e_end.distance_to(goals["east"]) < 0.6 and w_end.distance_to(goals["west"]) < 0.6, "two walkers meeting head on both arrive (%s, %s)" % [str(e_end), str(w_end)])
 	check(closest >= 2.0 * WalkWorld.BODY_M - 0.05, "and never walk into each other (closest %.2f m)" % closest)
 
+	# QA #214 (protocol 209): a sleeper's row says its bed: a bedroll in the open, a real bed, or none (knocked out, lying down at work).
+	var plan_was: Callable = npcs.town_plan
+	var bed_bits: Array = []
+
+	for bed in ["roll", "frame", ""]:
+		npcs.town_plan = func(_n): return {"sleep": true, "bed": bed}
+		npcs.tick(2.0)   # no player near: a far NPC steps every 2 s (hz_far)
+		var st: int = -1
+
+		for row in npcs.rows_near(npcs.npcs["walker"]["pos"]):
+			if str(row[0]) == "walker":
+				st = int(row[3])
+
+		bed_bits.append(st)
+
+	check((bed_bits[0] & NpcsScript.BEDROLL_BIT) != 0 and (bed_bits[1] & NpcsScript.IN_BED_BIT) != 0 and (bed_bits[1] & NpcsScript.BEDROLL_BIT) == 0
+		and bed_bits[2] >= 0 and (bed_bits[2] & (NpcsScript.BEDROLL_BIT | NpcsScript.IN_BED_BIT)) == 0 and (bed_bits[0] & 15) == NpcsScript.SLEEP,
+		"a sleeper's row carries its bed: bedroll, real bed, none (%s)" % str(bed_bits))
+	npcs.town_plan = plan_was
+	check(NpcsScript._bed_bits({"state": NpcsScript.SLEEP, "package": "sleep"}) == NpcsScript.BEDROLL_BIT, "a camp NPC asleep on its sleep marker gets the bedroll (Corwin)")
+
 	# The coarse way round with the walk world on: at most ROUND_CELLS_WALK cells; a far goal gets larger cells (Lane A 33b3f13c: 108 ms frames).
 	var old_blocked: Callable = npcs.blocked
 	npcs.blocked = func(x, z): return x > 310.0 and x < 318.0 and z < 112.0   # a pond tongue between walker and goal
@@ -458,6 +536,14 @@ func _init() -> void:
 
 	var far_step: float = far_round[1].distance_to(far_round[0]) if far_round.size() > 1 else 0.0
 	check(far_dry and far_step > 12.0 and Vector2(far_round[-1].x - 600.0, far_round[-1].z - 400.0).length() < 16.0, "a far goal still gets a dry way round, on larger cells (step %.1f m)" % far_step)
+	npcs.blocked = func(x, z): return x > 310.0 and x < 318.0 and z > 40.0 and z < 135.0   # a long pond: past the 20 m pad on both sides
+	var long_round: Array = npcs._round_path(Vector3(300.0, G, 100.0), Vector3(330.0, G, 100.0))
+	var long_dry: bool = not long_round.is_empty()
+
+	for p in long_round:
+		long_dry = long_dry and not bool(npcs.blocked.call(p.x, p.z))
+
+	check(long_dry and Vector2(long_round[-1].x - 330.0, long_round[-1].z - 100.0).length() < 16.0, "a pond longer than the pad: the second, larger box finds the way round (%d points)" % long_round.size())
 	npcs.blocked = old_blocked
 
 	# A player stands in a 1.2 m gap on the NPC's way: the NPC never walks into the player, and goes through once the player leaves.
@@ -576,6 +662,34 @@ func _init() -> void:
 		npcs.tick(0.1)
 
 	check(npcs.npcs["east"].has("floor_y"), "with no floor pieces the scripted floor walk stays")
+
+	# A town centre full of fallen logs (R-NPC-TOWN-CENTRE-LOGS; Dave 1 Jan 2027: "the npcs are getting stuck on the logs"): 80 logs of any
+	# girth and heading in a 40 m circle; six walkers cross it by their routes; every one arrives and none walks into a log.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 16460
+	var fallen: Array = []
+	var ends: Array = []
+
+	for i in 6:
+		var a: float = TAU * float(i) / 6.0
+		ends.append([Vector3(cos(a) * 46.0, G, sin(a) * 46.0), Vector3(-cos(a) * 46.0, G, -sin(a) * 46.0)])
+
+	while fallen.size() < 80:
+		var c: Vector2 = Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * 40.0
+		var r_log: float = 0.15 * rng.randf_range(0.6, 2.4)
+		fallen.append(WalkWorld.rect(c.x, c.y, rng.randf() * 360.0, rng.randf_range(1.0, 2.5), r_log, G, G + 2.0 * r_log))
+
+	var tangle = world(fallen)
+	var thick: Array = fallen.filter(func(sh): return float(sh["top"]) - G > WalkWorld.STEP_UP_M)
+	var arrived: int = 0
+	var into: int = 0
+
+	for e in ends:
+		var crossed: Array = walk_route(tangle, e[0], e[1], true, 240.0, 0.1, thick)
+		arrived += 1 if Vector2((crossed[0] as Vector3).x - (e[1] as Vector3).x, (crossed[0] as Vector3).z - (e[1] as Vector3).z).length() <= 0.6 else 0
+		into += int(crossed[1])
+
+	check(arrived == 6 and into == 0, "six walkers cross a centre of 80 fallen logs: %d of 6 arrive, %d steps inside a thick log (%d thick)" % [arrived, into, thick.size()])
 
 	print("npc walk world: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
