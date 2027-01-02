@@ -2604,9 +2604,9 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 					low = cards.v[k + j]
 			clumps.append(low)
 
-	# Cherries hang from the outer half of the clumps only (lane pictures 779db8d4, 2 Jan 2027: a ripe sour cherry showed one fruit from 3 m; the rest
+	# Fruit hangs from the outer half of the clumps only (lane pictures 779db8d4, 2 Jan 2027: a ripe sour cherry showed one fruit from 3 m, a plum 3 of 45; the rest
 	# hung under inner cards, hidden by the outer ones). No rng draw is added, so the tree's shape does not change.
-	if cherry and not blossom and clumps.size() > 8:
+	if not blossom and clumps.size() > 8:   # every fruit on this model (cherry model: plums, figs, citrus too; pears; apples)
 		var reach: Array = []
 		for p in clumps:
 			reach.append(Vector2(p.x - center.x, p.z - center.z).length())
