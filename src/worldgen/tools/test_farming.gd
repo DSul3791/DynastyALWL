@@ -687,6 +687,40 @@ func _garden_till_checks() -> void:
 	check(not items.till_garden(1, inv, Vector3(60.5, 10.0, 40.5), hoe, 0, 101) and notes.any(func(n): return str(n).begins_with("The next garden grid is ready in")), "the next garden waits for the 20 s countdown, wherever the player is (%s)" % str(notes))
 	items._garden_ready_ms.clear()
 
+	# Survival audit N3 (23 Dec 2026): a new garden over an old bed takes the old bed up only when the levelled garden starts to till; a job that
+	# stops before that keeps the old bed and its crop.
+	var old_bed: int = items._next_id
+	items._next_id += 1
+	items._items[old_bed] = {"number": items.table.number_of("tilled_bed"), "count": 1, "pos": Vector3(40.5, 10.0, 100.5), "left": 1.0e9, "struct": {"kind": "tilled_bed", "yaw": 0.0, "owner": str(items._peer_key.get(1, ""))}}
+	items._zone_add(old_bed)
+	items._crops[items._bed_key(items._items[old_bed]["pos"])] = {"crop": "wheat", "sown": 0, "age": 1.0, "wet": 0, "day": 0, "compost": false}
+	items.report_position(1, Vector3(40.0, 10.0, 100.0))
+	items._last_dig.clear()
+	items._hoe_check_ms.clear()
+	notes.clear()
+	check(items.till_garden(1, inv, Vector3(40.5, 10.0, 100.5), hoe, 0, 303) and items._items.has(old_bed), "a new garden over an old bed keeps the old bed while it levels (%s)" % str(notes))
+	items._garden_jobs.erase(1)   # the job stops before it tills
+	check(items._items.has(old_bed) and items._crops.has(items._bed_key(Vector3(40.5, 10.0, 100.5))), "a garden job that stops keeps the old bed and its crop")
+	items._garden_ready_ms.clear()
+	items._hoe_check_ms.clear()
+	items._last_dig.clear()
+	check(items.till_garden(1, inv, Vector3(40.5, 10.0, 100.5), hoe, 0, 303), "the garden is taken on again")
+	var n3_steps: int = 0
+
+	while items._garden_jobs.has(1) and n3_steps < 500:
+		items._garden_jobs[1]["next_ms"] = 0
+		items._garden_jobs_tick()
+		n3_steps += 1
+
+	check(not items._items.has(old_bed) and notes.has("The old garden there is taken up (1 bed), with what grew on it."), "a garden that tills takes up the old bed (%s)" % str(notes))
+
+	for k in items._items.keys().filter(func(k): return items._items[k].has("struct") and str(items._items[k]["struct"]["kind"]) == "tilled_bed" and absf(items._items[k]["pos"].z - 100.5) < 3.0):
+		items._crops.erase(items._bed_key(items._items[k]["pos"]))
+		items._items.erase(k)
+
+	items._garden_ready_ms.clear()
+	items.report_position(1, Vector3(60.5, 10.0, 40.5))
+
 	# Too steep: a slope of 0.6 m a metre never meets a 0.5 blend within 20 m: refused, red, nothing touched.
 	items.ground_height = func(x, _z): return 10.0 + 0.6 * (x - 60.5)
 	made_edits.clear()

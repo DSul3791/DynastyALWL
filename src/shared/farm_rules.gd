@@ -243,6 +243,16 @@ static func grid_points(w: int, d: int, step: float, centre: Vector2, yaw_deg: i
 	return points
 
 
+# The point of an n by n grid of 1 m squares (grid_points, step 1) nearest `here`: here turned into the grid, rounded and kept on it, turned back.
+# One sum, not a walk of every square (a 10 m tilled block has 100; survival audit N1).
+static func nearest_grid_point(n: int, centre: Vector2, yaw_deg: int, here: Vector2) -> Vector2:
+	var turn: float = -deg_to_rad(float(yaw_deg))
+	var half: float = float(n - 1) * 0.5
+	var local: Vector2 = (here - centre).rotated(-turn)
+	var cell: Vector2 = Vector2(clampf(roundf(local.x + half), 0.0, float(n - 1)) - half, clampf(roundf(local.y + half), 0.0, float(n - 1)) - half)
+	return centre + cell.rotated(turn)
+
+
 # Whether a grid turned yaw_deg runs its width (columns) to the player's right, looking along `toward`; false when its length does. The grid grows from its
 # corner to the right and forward, and Alt + Right / Alt + Up make it bigger that way (Dave 24 Nov 2026), so the keys follow the axis that points there.
 static func across_is_right(yaw_deg: int, toward: Vector2) -> bool:
