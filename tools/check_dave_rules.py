@@ -117,6 +117,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-NPC-TOWN-EARLY-MINING": ["test_town_account"],
     "R-NPC-TOWN-NEAREST-ROCK": ["test_town"],
     "R-NPC-TOWN-PLANT-PATHS": ["test_town", "test_survey_road"],
+    "R-NPC-TOWN-CAMP-BENCHES": ["test_fire_benches"],
     "R-NPC-TOWN-DROPOFF-SALE": ["test_town_deposit"],
     "R-NPC-TOWN-CENTRE-LOGS": ["test_town_centre_logs"],
     "R-NPC-TOWN-BUILD-PARTS": ["test_town_fit", "test_town"],

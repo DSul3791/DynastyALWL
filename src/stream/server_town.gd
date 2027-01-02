@@ -1826,7 +1826,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		TownEvening.sat_down(self, t_home, rec, false)   # no inn yet, or a fire pick (R0): the evening at the town fire, no drink from the inn shelf
 		var tt: Dictionary = town_of(str(rec["town"]))
 		var mid: Vector2 = Vector2(float(tt["centre"]["stone"][0]), float(tt["centre"]["stone"][1])) if tt.has("centre") else Vector2(float(tt["x"]), float(tt["z"]))
-		return {"face": Vector3(mid.x, seat.y, mid.y), "work": false, "sit": TownCamp.camp_seats(tt)}   # a meal at the fire, or a day off spent awake by it (on his bench)
+		return {"face": Vector3(mid.x, seat.y, mid.y), "work": false, "sit": TownCamp.camp_seats(tt), "seat": seat}   # a meal at the fire, or a day off spent awake by it (on his bench)
 
 	if not evening_seats.is_empty():
 		TownEvening.leave_seat(self, town_of(str(rec["town"])), str(rec["id"]))   # on shift: the inn seat is free again
@@ -1964,7 +1964,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		return {"face": temple.keeper_face(t, spot), "work": false}   # behind the altar, facing the door
 
 	if TownCamp.camp_days(t):
-		return {"face": _v3(Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))), "sit": TownCamp.camp_seats(t), "work": false}   # at the camp fire; on his bench once the benches stand
+		return {"face": _v3(Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))), "sit": TownCamp.camp_seats(t), "work": false, "seat": spot}   # at the camp fire; on his bench once the benches stand
 
 	var face: Vector2 = Vector2(float(t["hall"]["x"]), float(t["hall"]["z"])) if t["hall"] != null else Vector2(float(t["x"]), float(t["z"]))
 	return {"face": Vector3(face.x, spot.y, face.y), "work": false}
@@ -8594,9 +8594,9 @@ func _camp_pile_spot(t: Dictionary, item: String) -> Vector3:
 		return _camp_larder_spot(t, foods.find(item))
 
 	var mid: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
-	var n_b: int = maxi(int(cfg.get("camp", {}).get("benches", 4)), 1)
+	var n_b: int = maxi(int(cfg.get("camp", {}).get("pile_arcs", 4)), 1)   # its own count: the piles stay put when the bench ring grows (Dave 2 Jan 2027: 20 benches)
 	var k: int = maxi((RAW + ["straw"]).find(item), 0)
-	var a: float = TAU * (float(k) + 0.5) / float(n_b) + 0.4   # half way between bench k and bench k + 1
+	var a: float = TAU * (float(k) + 0.5) / float(n_b) + 0.4   # half way between two benches (of the old 4, and of the ring's 20)
 	return _v3(mid + Vector2.from_angle(a) * float(cfg.get("startup", {}).get("pile_m", 6.0)))
 
 
@@ -8724,7 +8724,7 @@ func _tools_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictionar
 
 	job["state"] = "working"
 	var mid: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
-	return {"sit": true, "work": true, "face": Vector3(mid.x, seat.y, mid.y)}   # on the bench, making tools
+	return {"sit": true, "work": true, "face": Vector3(mid.x, seat.y, mid.y), "seat": seat}   # on the bench, making tools
 
 
 # How far from the centre a worker looks for what he gathers: startup.gather_m for the first tools, else startup.fuel_gather_m

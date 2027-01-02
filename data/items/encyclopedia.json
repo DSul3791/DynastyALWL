@@ -10909,7 +10909,7 @@
 		"log_bench": {
 			"name": "Log - Bench",
 			"kind": "structure",
-			"description": "A thick split-log seat on two log rounds. Seats one.",
+			"description": "A thick split-log seat on two log rounds. Seats two.",
 			"how_to_get": [
 				"Hold a hammer, right click and pick Log - Bench: 1 Log."
 			],
