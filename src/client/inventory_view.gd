@@ -991,15 +991,20 @@ func _probe_pickup() -> Dictionary:
 		net.inventory_action.rpc_id(1, Net.ACT_PICKUP, id, 0, 0, Vector3.ZERO)}
 
 
-# A saw in hand at a Felled trunk (QA #106, R-ANIMAL-LOG-SKID): E saws an 8 ft log off its nearest end, held E a 12 ft one.
+# A saw on the hotbar at a Felled trunk (QA #106, R-ANIMAL-LOG-SKID): E saws an 8 ft log off its nearest end, held E a 12 ft one. The server
+# needs the saw on the hotbar only, not in hand (_saw_trunk); with none, E says so (silent-actions row 8: it said "Too heavy to carry").
 func _probe_saw_trunk() -> Dictionary:
-	var slot: int = int(held_slot_now.call()) if held_slot_now.is_valid() else -1
 	var id: int = _reticle_item()
 
-	if id == 0 or not _world[id].has("trunk_m") or slot < 0 or inventory == null or str(table.entry(table.id_of(inventory.numbers[slot])).get("tool_class", "")) != "saw":
+	if id == 0 or not _world[id].has("trunk_m") or inventory == null:
 		return {}
 
 	var spot: Vector3 = item_spot(id, _player_position.call())
+
+	if not has_tool_class("saw"):
+		return {"kind": "saw_trunk", "id": id, "point": spot, "prompt": "Needs a saw on your hotbar to cut it up", "quiet": not aimed_at(spot),
+			"tap": func(): show_notice("Needs a saw on your hotbar to cut it up")}
+
 	return {"kind": "saw_trunk", "id": id, "point": spot, "prompt": "Press E to saw off an 8 ft log (hold E for 12 ft)", "quiet": not aimed_at(spot),
 		"tap": func(): net.inventory_action.rpc_id(1, Net.ACT_PICKUP, id, 0, 8, Vector3.ZERO),
 		"hold": func(): net.inventory_action.rpc_id(1, Net.ACT_PICKUP, id, 0, 12, Vector3.ZERO)}
@@ -1531,8 +1536,14 @@ func _probe_structure_for(id: int) -> Dictionary:
 
 	if state == CARCASS_STATE:   # a carcass: a trap's catch put down again is taken whole; anything else is cut with a knife where it lies
 		if bool(_world[id].get("whole", false)):
-			return {"prompt": "Press E to pick up the %s" % CarcassLook.dead_name(str(_world[id].get("sp", ""))).to_lower(), "tap": func():
+			var dead: String = CarcassLook.dead_name(str(_world[id].get("sp", ""))).to_lower()
+
+			if reticle_index([aim_point(id, _player_position.call())]) != 0:   # only under the reticle (R-CTRL-PICKUP-RETICLE): the prompt says so (silent-actions row 9)
+				return {"prompt": "Look at the %s to pick it up" % dead, "tap": func(): show_notice("Look at the %s to pick it up" % dead)}
+
+			return {"prompt": "Press E to pick up the %s" % dead, "tap": func():
 				if reticle_index([aim_point(id, _player_position.call())]) != 0:
+					show_notice("Look at the %s to pick it up" % dead)
 					return   # only under the reticle (R-CTRL-PICKUP-RETICLE), never the nearest one beside it
 				clear_prompt()
 				net.inventory_action.rpc_id(1, Net.ACT_PICKUP, id, 0, 0, Vector3.ZERO)}
@@ -1795,9 +1806,15 @@ func _redo_crop_looks() -> void:
 			_note_crop(id, _world[id]["crop_row"], true)
 
 
+# E over a recipe crafts it: in the pack window, and in a container or station window while its recipe list shows (silent-actions row 13: a fire,
+# forge or kiln window is a container window, so E did nothing there).
+func _recipe_e_ok() -> bool:
+	return open and _hover_recipe != 0 and (not chest_mode or (_craft_root != null and is_instance_valid(_craft_root) and _craft_root.is_visible_in_tree()))
+
+
 func press_e() -> bool:
 	# In the crafting window, E over a recipe crafts it, as many as the quantity box says (Dave 2026-10-23; BUG-025, 4 Nov: a quantity of 20 made only 1).
-	if open and not chest_mode and _hover_recipe != 0:
+	if _recipe_e_ok():
 		if _can_craft(_hover_recipe):
 			_start_craft(_hover_recipe, _recipe_part.chosen_quantity())
 		else:
@@ -1833,6 +1850,7 @@ var _tear_phase: int = TEAR_NONE
 var _tear_start_msec: int = 0
 var _tear_until_msec: int = 0
 var _tear_what: String = ""
+var _tear_id: int = 0   # the piece being taken down (silent-actions row 14: walking away stops it with words)
 var _tear_pie: TearPie
 
 
@@ -1858,6 +1876,7 @@ class TearPie extends Control:
 func ask_tear_down(id: int, tear: Callable) -> void:
 	_tear_what = "this blueprint" if _world.has(id) and _world[id].get("site") != null else ("the %s" % table.sentence_name(int(_world[id]["number"])) if _world.has(id) and int(_world[id].get("number", 0)) > 0 else "this")
 	_tear_pending = tear
+	_tear_id = id
 	_tear_phase = TEAR_HOLDING
 	_tear_start_msec = _e_start_msec
 	_tear_tick(Time.get_ticks_msec(), true)
@@ -1888,6 +1907,11 @@ func _tear_tick(now: int, held: bool) -> void:
 
 	if body_out():
 		_tear_cancel()
+		return
+
+	if _tear_id != 0 and _world.has(_tear_id) and _world[_tear_id].get("site") == null and Interact.body_distance(_player_position.call(), reach_pos(_tear_id, _player_position.call())) > Interact.server_reach_m():
+		_tear_cancel()   # past the server's reach (_take_down): it would be refused; a blueprint goes as far as the hammer reaches, judged by the server
+		show_notice("Too far away: step closer.")
 		return
 
 	if _tear_phase == TEAR_HOLDING:
@@ -2292,6 +2316,7 @@ func _process_body(_delta: float) -> void:
 	_tilt_tick(now)
 	_hold_e_check()
 	_tear_tick(now, KeyBindings.held("interact"))
+	_chest_reach_tick()
 	_auto_pickup_tick(now)
 	FrameProbe.stop("inventory: roll, snap, hold E, pickup", t)
 
@@ -4214,6 +4239,22 @@ func _on_chest(id: int, bytes: PackedByteArray) -> void:
 			chest_event.call("open", _world[id]["pos"])
 
 	_container_part.refresh()
+
+
+# A container window open while the player walks away (silent-actions row 15): past the server's CHEST_REACH_M (+ lag slack) puts and takes do
+# nothing, so the window shuts and says why. A worn bag is not a world row and stays open.
+const CHEST_LEAVE_M := 4.5
+
+
+func _chest_reach_tick() -> void:
+	if not chest_mode or not _world.has(chest_id):
+		return
+
+	var here: Vector3 = _player_position.call()
+
+	if here.distance_to(reach_pos(chest_id, here)) > CHEST_LEAVE_M:
+		_close_chest()
+		_on_notice("Too far away: the window closed.")
 
 
 func _close_chest() -> void:
@@ -10175,7 +10216,7 @@ func quick_key(event: InputEventKey) -> bool:
 	# QA #43: "E wont eat if you are in an inventory. it should work anywhere"; R-INV-E-EATS-ANYWHERE). Where E means something else (a hotbar
 	# box goes to the pack; with a container open nothing else), food wins. E eats only what you carry, never out of a container's own slots.
 	if KeyBindings.matches(event, "use_item"):
-		if open and not chest_mode and _hover_recipe != 0 and _hover < 0 and hotbar_hover < 0:
+		if _recipe_e_ok() and _hover < 0 and hotbar_hover < 0:
 			press_e()   # E over a recipe crafts it (Dave 23 Oct 2026, BUG-025): with a screen open only this function sees the key, never press_e itself
 			return true
 
@@ -10254,6 +10295,7 @@ func quick_key(event: InputEventKey) -> bool:
 # `variant`: the SmithingRules code chosen on the recipe card (0 plain); the server checks it again.
 func _start_craft(number: int, count: int = 1, variant: int = 0) -> void:
 	if not _can_craft(number):
+		_on_notice(("That needs %s in your pack" % CraftStock.hand_words(recipes.recipe(number), table)) if not _free_craft() and not hand_tool_ok(number) else "You do not have what that needs")   # silent-actions row 18
 		return
 
 	if riding_id != 0:   # both hands on the reins (G1 riding): get off first

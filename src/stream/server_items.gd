@@ -2145,6 +2145,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 				_queue_craft(peer, inv, a, count, b, int(at.x) - 1)   # at.x: the held pack slot + 1 (126; a kept tool counts from the pack now)
 			else:
 				_cancel_craft(peer, a)
+		else:
+			_sync_craft_queue(peer)   # too soon after the last one (silent-actions row 12): the window gets the queue as it is, so it shows the truth
 	elif kind == Net.ACT_ADMIN_GIVE:
 		if table.id_of(a) != "" and (not admin_ok.is_valid() or admin_ok.call(peer)):
 			var bag_was: int = inv.bag_from
@@ -4143,6 +4145,17 @@ func wall_between(a: Vector3, b: Vector3) -> bool:
 
 func _reject_tool(peer: int, tool: String) -> void:
 	_reject_said(peer, 1, "That needs %s in your hand." % tool)
+
+
+# A blow with no usable tool (silent-actions row 16: a refusal sound and no words): hands full of logs or a live animal, a broken tool in hand,
+# else the tool it needs. Each line once (HANDS_FULL_SAY_GAP_MS), the refusal sound every time.
+func _refuse_tool(peer: int, inv, held_slot: int, tool: String) -> void:
+	if _hands_full(inv):
+		_reject_said(peer, 1, "Your hands are full of logs. Put them down first (Q)." if not CarryRules.shoulder_logs(inv, table).is_empty() else CarryRules.LIVE_HELD_SAY)
+	elif held_slot >= 0 and held_slot < inv.slot_count and inv.numbers[held_slot] != 0 and _is_broken(inv, held_slot):
+		_reject_said(peer, 1, "The %s is broken: repair it." % table.in_sentence(table.name_of(inv.numbers[held_slot])))
+	else:
+		_reject_tool(peer, tool)
 
 
 func _say(peer: int, text: String) -> void:
@@ -18869,8 +18882,7 @@ func _hit_boulder(peer: int, inv, id: int, held_slot: int, chunk: int = -1) -> v
 	var tool: Array = _boulder_tool(inv, held_slot)
 
 	if tool.is_empty():
-		_say_hands_full(peer, inv)
-		_reject(peer, 1)
+		_refuse_tool(peer, inv, held_slot, "a pick")
 		return
 
 	var info: Dictionary = it["boulder"]
@@ -19494,8 +19506,7 @@ func _hit(peer: int, inv, tree_id: int, chunk: Vector2i, held_slot: int) -> void
 	var tool: Array = _wood_tool(inv, held_slot)   # an axe, or (very slowly) a pick
 
 	if tool.is_empty():
-		_say_hands_full(peer, inv)
-		_reject(peer, 1)
+		_refuse_tool(peer, inv, held_slot, "an axe")
 		return
 
 	var info: Dictionary = tree_info.call(chunk, tree_id)
@@ -20738,7 +20749,7 @@ func _saw_trunk(peer: int, inv, id: int, feet: int) -> void:
 		return
 
 	if saw < 0:
-		_say(peer, "You need a saw on your hotbar to cut the trunk into logs.")
+		_reject_said(peer, 1, "You need a saw on your hotbar to cut the trunk into logs.")
 		return
 
 	var length: float = float(it["trunk_m"])
@@ -21289,8 +21300,7 @@ func _hit_shrub(peer: int, inv, flora_id: int, chunk: Vector2i, held_slot: int) 
 		slot = _held_tool(inv, held_slot, "axe")
 
 	if slot < 0:
-		_say_hands_full(peer, inv)
-		_reject(peer, 1)
+		_refuse_tool(peer, inv, held_slot, "an axe or a pick")
 		return
 
 	var info: Dictionary = shrub_info.call(chunk, flora_id)
@@ -24850,7 +24860,11 @@ func _frame_owner_at(at: Vector3) -> String:
 func _take_down(peer: int, inv, id: int) -> void:
 	var it: Dictionary = _items.get(id, {})
 
-	if it.is_empty() or not _peer_pos.has(peer) or Interact.body_distance(_peer_pos[peer], _reach_point(it, _peer_pos[peer])) > (_site_reach_m(it) if it.has("struct") and it["struct"].has("site") else Interact.server_reach_m()):   # from the feet up to the eyes; a blueprint as far as the hammer reaches it
+	if it.is_empty() or not _peer_pos.has(peer):
+		return
+
+	if Interact.body_distance(_peer_pos[peer], _reach_point(it, _peer_pos[peer])) > (_site_reach_m(it) if it.has("struct") and it["struct"].has("site") else Interact.server_reach_m()):   # from the feet up to the eyes; a blueprint as far as the hammer reaches it
+		_reject_far(peer)   # silent-actions row 14: the player drifted away during the hold
 		return
 
 	if str(it["struct"].get("kind", "")) == "carcass":
@@ -33242,7 +33256,11 @@ func _fish(peer: int, inv, slot: int, at: Vector3 = Vector3.ZERO) -> void:
 
 	var cfg: Dictionary = _fishing_data()
 
-	if cfg.has("none") or slot < 0 or slot >= inv.slot_count or inv.numbers[slot] == 0 or not _peer_pos.has(peer) or _is_broken(inv, slot):
+	if cfg.has("none") or slot < 0 or slot >= inv.slot_count or inv.numbers[slot] == 0 or not _peer_pos.has(peer):
+		return
+
+	if _is_broken(inv, slot):
+		_reject_said(peer, 1, "The %s is broken: repair it." % table.in_sentence(table.name_of(inv.numbers[slot])))   # silent-actions row 10
 		return
 
 	var entry: Dictionary = table.entry(table.id_of(inv.numbers[slot]))
@@ -33267,6 +33285,7 @@ func _fish(peer: int, inv, slot: int, at: Vector3 = Vector3.ZERO) -> void:
 		return
 
 	if now - int(_last_fish.get(peer, -100000)) < int(float(cfg.get("cooldown_s", 2.0)) * 1000.0):
+		_reject_said(peer, 3, "Wait a moment before you cast again.")   # silent-actions row 10: the client casts on every click and cannot tell a reel-in from a cast
 		return
 
 	_last_fish[peer] = now
@@ -34331,7 +34350,8 @@ func pack_snowball(peer: int, inv) -> bool:
 	var now: int = SimTime.msec()
 
 	if now - int(_snow_packed.get(peer, -100000)) < SNOWBALL_PACK_MS:
-		return false   # packing takes a moment
+		_reject_said(peer, 3, "Packing a snowball takes a moment.")   # silent-actions row 17: E did nothing for 1.5 s
+		return false
 
 	if _season_of(_peer_pos[peer]) != "winter":
 		_say(peer, "There is no snow here to pack.")
@@ -40323,9 +40343,19 @@ func _pull_nearby_logs(peer: int, inv, want: int, group_id: String = "log") -> i
 			break
 
 		var it: Dictionary = _items.get(int(row[0]), {})
-		var took: int = mini(int(row[1]), want - moved)
 
-		if it.is_empty() or inv.add(int(it["number"]), took, 0, it.get("inst", {})) > 0:
+		if it.is_empty():
+			continue
+
+		var took: int = mini(int(row[1]), want - moved)
+		var fits: int = _fit(peer, inv, int(it["number"]), took, it.get("inst", {}))   # the carry limit, as any pickup (silent-actions PR 2: the pull filled the pack past it)
+
+		if fits <= 0:
+			break   # the rest stay where they lie: a craft or repair still draws them from the ground (_stock_of, _ground_count)
+
+		took = fits - inv.add(int(it["number"]), fits, 0, it.get("inst", {}))   # what went in: a part that found no room stays on the ground (it was counted as taken)
+
+		if took <= 0:
 			continue
 
 		if int(it["count"]) > took:

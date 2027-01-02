@@ -1824,6 +1824,10 @@ func mouse_button(button: int, pressed: bool) -> bool:
 				_shovel_t = 0.0
 				_shovel_down = true   # holding the button from here keeps shoveling (_shovel_repeat)
 			elif str(_inv.table.entry(held_id()).get("tool_class", "")) == "rod":
+				if _inv.is_broken(held_slot):   # silent-actions row 10: no cast the server refuses
+					_inv._on_notice("The rod is broken: repair it.")
+					return true
+
 				_net.inventory_action.rpc_id(1, Net.ACT_FISH, held_slot, 0, 0, _camera.global_position - _camera.global_transform.basis.z * 4.0)
 				_cast_at = _camera.global_position - _camera.global_transform.basis.z * 4.0   # where the line went in (the server's cast point)
 				_cast_msec = Time.get_ticks_msec()
@@ -1839,7 +1843,11 @@ func mouse_button(button: int, pressed: bool) -> bool:
 		if button == MOUSE_BUTTON_LEFT and pressed:
 			var carcass: int = _inv.carcass_near(_camera.global_position)
 
+			if carcass != 0 and Time.get_ticks_msec() - _knife_cut_msec < KNIFE_CUT_GAP_MS:
+				return true   # inside the server's pace: this cut would be dropped
+
 			if carcass != 0:
+				_knife_cut_msec = Time.get_ticks_msec()
 				_arm_play("use", 0.6)
 
 				if _sound != null:
@@ -1946,6 +1954,8 @@ const CAST_KEEP_MS := 180000        # a rod cast this long ago is still where th
 const CAST_NEAR_M := 8.0             # and only while the angler stands by it
 var _cast_at: Vector3 = Vector3.INF
 var _cast_msec: int = 0
+const KNIFE_CUT_GAP_MS := 450     # server_items PROCESS_COOLDOWN_MS: a faster cut is dropped, so it makes no sound (silent-actions row 11)
+var _knife_cut_msec: int = -100000
 const SEEN_ARROW_RANGE_M := 200.0   # another player's arrow: its bow is not known here, so it is flown until it lands (the 6 s cap)
 const ARROW_STUCK_SHOW_S := 1.5   # the flown arrow stays where it hit this long; the server's stuck arrow is drawn by then
 
