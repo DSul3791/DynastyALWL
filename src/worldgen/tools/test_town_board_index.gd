@@ -59,9 +59,9 @@ func _init() -> void:
 	var a: Array = _picks(plain)
 	var b: Array = _picks(live)
 	check(a == b and a[0] == "bi_log_0", "the kept index gives the same orders as the plain board walk (%s / %s)" % [str(a), str(b)])
-	check(live._board_index.has("bi") and plain._board_index.is_empty(), "only the live town keeps the index")
+	check(live.board_index.has("bi") and plain.board_index.is_empty(), "only the live town keeps the index")
 	check(live._board_memo.is_empty() and live._done_map.is_empty() and not live._in_take, "nothing kept in the call memos after take_order")
-	check(not (live._board_index["bi"]["rows"] as Array).any(func(j): return str(j["id"]).begins_with("bi_road_")), "done orders with no worker are out of the live rows")
+	check(not (live.board_index["bi"]["rows"] as Array).any(func(j): return str(j["id"]).begins_with("bi_road_")), "done orders with no worker are out of the live rows")
 
 	for town in [plain, live]:   # bi_log_0 done: its worker moves on; bi_late_0 (after bi_log_0) is claimable in the same frame
 		var j0: Dictionary = town.towns[0]["jobs"][60]
@@ -99,7 +99,7 @@ func _init() -> void:
 			if str(j["id"]) == "bi_new":
 				j["state"] = "open"
 
-	live._board_index["bi"]["frame"] = -1   # as if a frame passed
+	live.board_index["bi"]["frame"] = -1   # as if a frame passed
 	var z_plain: Dictionary = plain.take_order({"id": "bi_z", "town": "bi", "role": "worker", "slot": 11, "paid_day": 100})
 	var z_live: Dictionary = live.take_order({"id": "bi_z", "town": "bi", "role": "worker", "slot": 11, "paid_day": 100})
 	check(str(z_plain.get("id", "")) == "bi_new" and str(z_live.get("id", "")) == "bi_new", "an order reopened in place is offered on the next frame (%s / %s)" % [str(z_plain.get("id", "")), str(z_live.get("id", ""))])

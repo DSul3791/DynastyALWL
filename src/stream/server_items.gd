@@ -9448,8 +9448,8 @@ func _crew_over_player(kind: String, spot: Vector3, yaw_deg: int, town_id: Strin
 
 		var owner: String = str(it.get("struct", {}).get("owner", ""))
 
-		if owner == "" or owner == "town:" + town_id or _same_side(owner, town_id):
-			continue   # nobody's, or this town's own (its snares and traps carry "town:<id>", #2811)
+		if owner == "" or town_key(owner) or _same_side(owner, town_id):
+			continue   # nobody's, or a town's (its id, or "town:<id>" on its snares and traps, #2811): only a player's piece holds the crew off
 
 		var other: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
 
