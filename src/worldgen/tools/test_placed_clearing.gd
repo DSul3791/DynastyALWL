@@ -98,7 +98,9 @@ func _init() -> void:
 	grass.set_bare([Vector3(118.7, 0.0, 303.0)])
 	check(grass._cell_clears(Vector2i(20, 50), 0.0).is_empty(), "without the far cards' reach that patch is missed (the bug)")
 	check(bool(grass._cell_clears(Vector2i(20, 50), 2.85).get("bare", false)), "a patch beyond a cell's low edge is reached by its far cards")
+	grass.cleared = [Vector3(100.0, 5.0, 199.0)]   # 5 m from the cell's edge: past the slope's reach (radius + CLEAR_SLOPE_OUT_M) for the near cards
 	check(grass._cell_clears(Vector2i(16, 34), 0.0).is_empty() and not grass._cell_clears(Vector2i(16, 34), 2.85).is_empty(), "a clearing just past a cell's edge is reached only by the far cards")
+	grass.cleared = [Vector3(100.0, 5.0, 200.0)]
 	grass.set_bare(patches)
 	check(grass._kept_off(120.0, 300.2, on_path) and grass._kept_off(100.5, 200.0, at_piece), "a card on a path patch or in a clearing is kept off")
 	check(not grass._kept_off(120.0, 302.0, on_path) and not grass._kept_off(100.0, 205.0, at_piece), "a card beside them stands")

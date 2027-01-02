@@ -1563,7 +1563,7 @@ func set_cleared(spots: Array, radius: float, edge: float) -> void:
 	clear_edge_m = edge
 
 	for spot in changed:
-		var reach: float = radius + SCATTER_M   # a far cell's cards land up to SCATTER_M outside it
+		var reach: float = radius + CLEAR_SLOPE_OUT_M + SCATTER_M   # a far cell's cards land up to SCATTER_M outside it; the grass slope reaches CLEAR_SLOPE_OUT_M past the radius
 		var cells: Array = []
 
 		for cz in range(int(floor((spot.z - reach) / CELL_M)), int(floor((spot.z + reach) / CELL_M)) + 1):
