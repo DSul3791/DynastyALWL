@@ -37,6 +37,7 @@ class FakeItems:
 	var stations: int = 0
 	var rows: int = 0
 	var levels: int = 0
+	var level_at: Array = []   # Vector2 (x, z) of each crew_level call: the yard's calls are told from a lot's by place (a lot patch by a road may need no call)
 
 	var station_done: bool = true   # false: a station that keeps needing work (the crew stops after station_tries)
 
@@ -77,8 +78,9 @@ class FakeItems:
 	var level_short: bool = false   # each call reports a fill it had no soil for
 	var level_got: Array = []   # [item number, count]: what each call's cuts gave that is not soil
 
-	func crew_level(_at: Vector3, _spots: Array, _target: float, _max_ops: int, soil: Dictionary = {}) -> int:
+	func crew_level(_at: Vector3, _spots: Array, _target: float, _max_ops: int, soil: Dictionary = {}, _targets: Array = [], _radii: Array = []) -> int:
 		levels += 1
+		level_at.append(Vector2(_at.x, _at.z))
 
 		if soil.has("have"):
 			soil["have"] = int(soil["have"]) + level_soil
@@ -723,7 +725,7 @@ func _test_routines() -> void:
 	var sig_was: int = town._job_sig(lj2)
 	town._wear(t, lj2)
 	town._step_job(t, lj2)
-	check(fi.last_log == ["copper_axe", float(town.cfg["logging"]["blows_a_step"])], "the logger's step: his copper axe, 3 blows (%s)" % str(fi.last_log))
+	check(fi.last_log == ["copper_axe", float(town.cfg["logging"]["blows_a_step"])], "the logger's step: his copper axe, logging.blows_a_step blows (%s)" % str(fi.last_log))
 	check(int(lj2.get("felled", 0)) == felled_was and lj2["at"] == [20105.0, 5025.0] and town._job_sig(lj2) != sig_was, "a chopping step: no tree down yet; he stands at the tree, and the blows count as progress (%s)" % str(lj2.get("at")))
 	town._wear(t, lj2)
 	town._step_job(t, lj2)
@@ -5347,15 +5349,22 @@ func _init() -> void:
 	check(fake.last_edits == int(again[0].cfg.get("road_edits_a_step", 1)), "a road step makes road_edits_a_step ground edits, a player's whole station (%d)" % fake.last_edits)
 	check(bool(t2["jobs"][4].get("done", false)) and bool(t2["jobs"][5].get("done", false)), "road and yard done")
 	var lot_levels: int = 0   # the town hall's lot is levelled once the yard is (town buildings from blueprints)
-	var lot_jobs: int = 0
 
 	for j in t2["jobs"]:
 		if str(j.get("kind", "")) == "lot":
 			lot_levels += int(j["i"])
-			lot_jobs += 1
 
-	var yard_levels: int = fake.levels - lot_levels
-	check(yard_levels >= (t2["jobs"][5]["patches"] as Array).size() and yard_levels <= (t2["jobs"][5]["patches"] as Array).size() + lot_jobs, "every yard patch levelled once (%d, and %d lot patches)" % [fake.levels, lot_levels])
+	# Counted by place, not as all calls less the lot's patches: L1 (TownLots.spot_plan) passes over a lot patch whose every spot reaches a road,
+	# with no crew_level call, so "calls - lot patches" came out short (Lane B d463fb09: 155 calls, 147 lot patches).
+	var yard_patches: Array = t2["jobs"][5]["patches"]
+	var yard_keys: Dictionary = {}
+
+	for yp in yard_patches:
+		yard_keys[Vector2(float(yp[0]), float(yp[1]))] = true
+
+	var yard_levels: int = fake.level_at.filter(func(at): return yard_keys.has(at)).size()
+	var yard_missed: int = yard_keys.keys().filter(func(k): return not fake.level_at.has(k)).size()
+	check(yard_missed == 0 and yard_levels == yard_patches.size(), "every yard patch levelled once (%d yard calls for %d patches, %d missed; %d calls in all, %d lot patches)" % [yard_levels, yard_patches.size(), yard_missed, fake.levels, lot_levels])
 	check(bool(t2["jobs"][6].get("done", false)), "the logs were hauled")
 	check(fake.piles.size() == 1 and int(fake.piles.get(900, 0)) == 10 and int(t2.get("logs_piled", 0)) == 10, "ten logs on one pile (%s)" % str(fake.piles))
 
@@ -5855,6 +5864,9 @@ func _init() -> void:
 	scan_town._saw_step(st, saw_job)
 	check(not saw_job.has("go") and int(saw_job.get("log", 0)) == 1 and int(wet.piles[log_pile]) == 2, "at the pile he takes one log and carries it to the mill")
 	scan_town._saw_step(st, saw_job)
+	check(int(saw_job.get("log", 0)) == 1 and int(st.get("lumber_sawn", 0)) == 0 and not saw_job.has("go"), "at the mill: the first cut of works.sawmill.cuts_a_log, no lumber yet")
+	scan_town._saw_step(st, saw_job)
+	scan_town._saw_step(st, saw_job)
 	var goods_end: Vector3 = scan_town._goods_spot(st["yard"], 0)
 	check(int(st.get("lumber_sawn", 0)) == 6 and int(saw_job.get("lumber", 0)) == 6 and str(saw_job.get("go", {}).get("to", "")) == "goods"
 		and Vector2(float(saw_job["go"]["at"][0]), float(saw_job["go"]["at"][2])).distance_to(Vector2(goods_end.x, goods_end.z)) < 0.01 and int(wet.piles[lumber_n]) == 0,
@@ -6267,7 +6279,7 @@ func _init() -> void:
 	check(scan_town._keep_ore(st, "iron_ore") == 200 and scan_town._keep_ore(st, "copper_ore") == 200 and scan_town._keep_ore(st, "stone") == 0 and scan_town._keep_ore(st, "sand") == 200, "with a smithy Tom keeps 200 of each ore the smelters use off his sales (sand too)")
 	scan_town._yard_goods(st, "45", 8)
 	scan_town._yard_goods(st, "43", 100)
-	wet.piles[int(st["yard"]["piles"]["42"])] = 40   # copper ingots in hand: the copper smelt waits
+	wet.piles[int(st["yard"]["piles"]["42"])] = 300   # copper ingots in hand, over smelt.copper_ingot.keep (240): the copper smelt waits
 	var smelt_needs: Array = []
 	wet.item_pos[int(st["yard"]["piles"]["45"])] = Vector3(5.0, 0.0, 5.0)
 	wet.item_pos[int(st["yard"]["piles"]["49"])] = Vector3(5.0, 0.0, 5.0)   # sand is dug now, not free: it lies on the yard's pile too
@@ -6306,6 +6318,13 @@ func _init() -> void:
 	st.erase("station_s")
 	busy_job.erase("station_busy")
 	check(scan_town._smelt_step(st, busy_job, []) and int(st.get("ingots_smelted", 0)) == smelted_was + 4 and not busy_job.has("station_busy"), "an idle smelter smelts his 4 iron ore at once")
+	wet.piles[int(st["yard"]["piles"]["42"])] = 40   # 40 copper ingots: over keep_ingots 20, under the copper keep 240
+	var cu_job: Dictionary = {"hold": {"copper_ore": 4, "charcoal": 4}}
+	var cu_was: int = int(st.get("ingots_smelted", 0))
+	check(scan_town._smelt_step(st, cu_job, []) and int(st.get("ingots_smelted", 0)) == cu_was + 4 and int(cu_job["hold"]["copper_ore"]) == 0, "40 copper ingots on the yard: he still smelts copper for the hall (smelt.copper_ingot.keep 240)")
+	wet.piles[int(st["yard"]["piles"]["42"])] = 300
+	check(int(scan_town.cfg["works"]["smelter"]["smelt"]["copper_ingot"]["keep"]) >= 205 and scan_town.cfg["works"]["improved_smelter"]["smelt"].has("copper_ingot"),
+		"the hall's 205 copper ingots: the smelter keeps smelting copper past 20, and the Improved smelter smelts copper too")
 	clock = sta_clock
 	wet.item_pos.erase(int(st["yard"]["piles"]["45"]))
 	wet.item_pos.erase(int(st["yard"]["piles"]["49"]))
@@ -7433,6 +7452,74 @@ func _test_lot_pad() -> void:
 	var kept: Array = TownScript.TownLots.level_patches(town, t, "inn", rect)[0].filter(func(p): return p.size() > 2)
 	check(kept.size() < pad.size() and kept.all(func(p): return absf(float(p[1]) - 12.0) >= 3.0) and not kept.any(func(p): return absf(float(p[0]) + 14.0) <= 3.0 and absf(float(p[1])) <= 3.0),
 		"no pad patch on the road or in another building's lot (%d of %d)" % [kept.size(), pad.size()])
+	# L1 (Dave 1 Jan 2027, live 16815: lumps on a smooth path, a lot's lump out onto the road): when the crew edits a patch, no spot's sphere
+	# reaches a road surface, and each pad or feather spot has its own smooth height (TownLots.spot_plan, ring_want).
+	var TL = TownScript.TownLots
+	var lot_job: Dictionary = {"id": "lp_inn_lot0", "kind": "lot", "rect": rect, "y": 0.0}
+	t["jobs"] = [{"id": "lp_fresh_1", "kind": "road", "a": [-60.0, 9.0], "b": [60.0, 9.0], "lanes": [-1.5, 1.5]}, lot_job]
+	var ring_all: Array = TL.level_patches(town, t, "inn", rect)[0]
+	var grid_spots: Array = []
+
+	for i in range(-2, 3):
+		for j in range(-2, 3):
+			grid_spots.append(Vector2(float(i), float(j)))
+
+	var near_road: int = 0
+	var old_spots: int = 0
+	var new_spots: int = 0
+	var box_near: int = 0
+
+	for p in ring_all:
+		var per: Array = TL.spot_plan(town, t, lot_job, p, grid_spots)
+		old_spots += grid_spots.size()
+		new_spots += (per[0] as Array).size()
+
+		for off in per[0]:
+			var at: Vector2 = Vector2(float(p[0]), float(p[1])) + (off as Vector2)
+
+			if (p as Array).size() > 2 and absf(at.y - 9.0) - 1.5 - 1.9 < 1.2 + 0.5 - 0.001:
+				near_road += 1
+
+			if (p as Array).size() <= 2 and absf(at.y - 9.0) - 1.5 - 1.9 < 1.2 + 0.5 - 0.001:
+				box_near += 1
+
+		check((per[1] as Array).is_empty() or (per[1] as Array).size() == (per[0] as Array).size(), "a patch gives one height a spot, or none")
+
+	check(near_road == 0 and box_near == 0, "L1: no lot spot whose cut or fill sphere reaches the road surface (%d ring, %d box)" % [near_road, box_near])
+	print("L1 lot spots edited on this test lot: %d before (25 a patch), %d now" % [old_spots, new_spots])
+	var worst_step: float = 0.0
+
+	for xi in range(-24, 25):
+		for zi in range(-22, 23):
+			var a0: Vector2 = Vector2(float(xi), float(zi))
+			var w0: float = TL.ring_want(town, t, lot_job, a0, a0.x * 0.1)
+
+			for nb in [Vector2(1, 0), Vector2(0, 1)]:
+				var a1: Vector2 = a0 + nb
+				var w1: float = TL.ring_want(town, t, lot_job, a1, a1.x * 0.1)
+
+				if not is_nan(w0) and not is_nan(w1):
+					worst_step = maxf(worst_step, absf(w1 - w0))
+
+	check(worst_step < 0.5, "L1: the pad and feather change less than 0.5 m between 1 m neighbours (no flat patches with steps; worst %.2f; the pad shape itself changes in L2)" % worst_step)
+	var g_near: float = 18.0 * 0.1
+	var eased: float = TL.ring_want(town, t, lot_job, Vector2(18.0, 1.0), g_near)
+	t["jobs"] = [lot_job]
+	var free: float = TL.ring_want(town, t, lot_job, Vector2(18.0, 1.0), g_near)
+	check(not is_nan(free) and not is_nan(eased) and absf(eased - g_near) < absf(free - g_near) - 0.5, "L1: toward a road the ring eases back to the ground (%.2f there, %.2f with no road, ground %.2f)" % [eased, free, g_near])
+	check(TL.spot_plan(town, t, {"id": "lp_yard1", "kind": "yard"}, [0.0, 0.0], grid_spots)[1].is_empty(), "the yard keeps its flat patches")
+	t["jobs"] = [{"id": "lp_fresh_1", "kind": "road", "a": [-60.0, 9.0], "b": [60.0, 9.0], "lanes": [-1.5, 1.5]}]
+	var drop_per: Array = TL.spot_plan(town, t, {"id": "lp_drop", "kind": "drop", "patch_y": 0.3}, [0.0, 4.0], grid_spots)
+	var drop_bad: int = 0
+
+	for n in (drop_per[0] as Array).size():
+		var at_d: Vector2 = Vector2(0.0, 4.0) + (drop_per[0][n] as Vector2)
+		var room: float = absf(at_d.y - 9.0) - 1.5 - 1.9 - 0.5
+
+		if room < float(drop_per[2][n]) - 0.001 or not is_equal_approx(float(drop_per[1][n]), 0.3):
+			drop_bad += 1
+
+	check(not (drop_per[0] as Array).is_empty() and (drop_per[0] as Array).size() < grid_spots.size() and drop_bad == 0, "L1: the drop-off loop beside its road: no sphere reaches the road, smaller spheres near it (%d of %d spots)" % [(drop_per[0] as Array).size(), grid_spots.size()])
 
 
 # Live repair 5 (Dave 27 Dec 2026, live 15950: plans laid over the roads; "Really Pax should choose the town hall location").

@@ -16,6 +16,11 @@ const SPECIES := {
 	"mirrorbark": TreeBuilder.CHROME_TINT, "wardpine": TreeBuilder.BARK_TINT_WARDPINE, "hearthwood": TreeBuilder.BARK_TINT_HEARTHWOOD,
 	"everember": TreeBuilder.BARK_TINT_EVEREMBER, "witness_tree": TreeBuilder.BARK_TINT_WITNESS, "balsam_fir": TreeBuilder.BARK_TINT_FIR,
 	"maple": TreeBuilder.BARK_TINT_MAPLE,
+	# Orchard trees (their own logs since 2 Jan 2027, Dave: every log carries its tree's name): the bark tree_builder.gd gives fruit trees (bark_tint)
+	"apple_early": TreeBuilder.BARK_TINT_APPLE, "apple_summer": TreeBuilder.BARK_TINT_APPLE, "apple_autumn": TreeBuilder.BARK_TINT_APPLE,
+	"apple_keeping": TreeBuilder.BARK_TINT_APPLE, "apple_cooking": TreeBuilder.BARK_TINT_APPLE, "wild_apple_sweet": TreeBuilder.BARK_TINT_APPLE,
+	"pear_summer": TreeBuilder.BARK_TINT_PEAR, "pear_autumn": TreeBuilder.BARK_TINT_PEAR, "pear_winter": TreeBuilder.BARK_TINT_PEAR,
+	"sour_cherry": TreeBuilder.BARK_TINT_CHERRY,
 }
 
 

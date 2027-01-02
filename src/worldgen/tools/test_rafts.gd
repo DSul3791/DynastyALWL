@@ -176,6 +176,16 @@ func _server() -> void:
 	var ids: Array = _rafts(items)
 	check(ids.size() == 1 and items._items[ids[0]]["struct"].has("site") and not items._rafts.is_raft(items._items[ids[0]]), "on open water the blueprint goes down as a site, not yet a raft (%s)" % str(said))
 	var site_ids: Array = ids.duplicate()
+	# A saved plan's raft (Remove blueprints takes one plan, Dave 31 Dec 2026): its site joins the plan batch like any plan piece.
+	items.report_position(1, Vector3(-80.0, 0.5, 0.0))
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bp["number"]), PlacementRules.PLAN_PLACE_FLAG + PlacementRules.PLAN_FIRST_FLAG, 0, Vector3(-80.0, 0.0, 4.0))
+	var plan_raft: Array = _rafts(items).filter(func(x): return not site_ids.has(x))
+	check(plan_raft.size() == 1 and ItemsScript._plan_batch_id(items._items[plan_raft[0]]) == int(plan_raft[0]), "a plan's raft site carries its plan batch (%s)" % str(said))
+
+	for x in plan_raft:
+		site_ids.append(x)
+
+	items.report_position(1, Vector3(-40.0, 0.5, 0.0))
 
 	for need in bp["cost"]:
 		inv.add(items.table.number_of(str(need[0])), int(need[1]))

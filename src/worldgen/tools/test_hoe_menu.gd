@@ -179,6 +179,16 @@ func run() -> void:
 	held._hoe_menu_index = 1
 	held._hoe_menu_choose()
 	_check(held.garden_pick == "carrot_seeds", "an open row is picked")
+	# QA #251: the number keys choose a row, as a left click on it would (the hotbar keys reach press_slot).
+	held.garden_pick = ""
+	held._hoe_menu_open = true
+	held._hoe_menu_index = 0
+	held.press_slot(2)
+	_check(held.garden_pick == "hazel_bush" and not held._hoe_menu_open, "key 3 picks the third plant and closes the list (%s)" % held.garden_pick)
+	held._hoe_menu_open = true
+	held.press_slot(8)
+	_check(held.garden_pick == "hazel_bush" and held._hoe_menu_open, "a key past the list's end picks nothing")
+	held._hoe_menu_open = false
 	season[0] = "winter"
 	_check(not held._garden_row_open(0) and not held._garden_row_open(1) and not held._garden_row_open(2), "winter: everything greyed out")
 	_check(held._hoe_menu_note(1).begins_with("The ground is frozen hard"), "and it says why")

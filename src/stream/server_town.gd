@@ -632,7 +632,7 @@ func _ledger_buildings(t: Dictionary) -> Array:
 			continue
 
 		var pre: String = "%s_%s_" % [t["id"], str(road.get("to", ""))]
-		var pieces: Array = (t.get("jobs", []) as Array).filter(func(j): return str(j.get("kind", "")) == "road" and str(j.get("id", "")).begins_with(pre))
+		var pieces: Array = (t.get("jobs", []) as Array).filter(func(j): return str(j.get("kind", "")) == "road" and str(j.get("id", "")).begins_with(pre) and not bool(j.get("mend", false)))
 		var done: int = pieces.filter(func(j): return str(j.get("state", "")) == "done").size()
 		rows.append([str(road.get("name", road.get("to", "road"))), "planned" if done == 0 else ("built" if done == pieces.size() else "under construction"), done, pieces.size()])
 
@@ -2590,6 +2590,7 @@ func tick(_delta: float) -> void:
 		temple.day(t)   # a temple site with no spot left looks again (town_temple.gd)
 		board.day(t)   # the job board: old word jobs end, a new one every word_days
 		_dig_pit_day(t)   # Pax: a clay pit or a beach sand dig when the yard runs low (Dave 22 Dec 2026)
+		preload("res://src/stream/town_road_mend.gd").day(self, t)   # L1b: a rough finished road piece gets a mend order (town_road_mend.gd)
 		_dirty = true
 		var reserve: int = _buy_reserve(t)   # tools come after all the wages, and only from the funds above the reserve (coordinator 20 Dec 2026: 3 copper axes took the funds from 408 to 89)
 
@@ -3624,7 +3625,7 @@ func _smelt_step(t: Dictionary, job: Dictionary, needs: Array) -> bool:
 			var ore_n: int = mini(have, int(mc.get("smelt_a_step", 4)))
 			var n: int = preload("res://src/stream/town_station_time.gd").cap(self, t, job, w, floori(float(ore_n) / float(per)))   # the ingots the smelter's own time allows (NPC same rules: smelt.ingot_s an ingot)
 
-			if n <= 0 or _yard_count(t, out) >= int(mc.get("keep_ingots", 20)):
+			if n <= 0 or _yard_count(t, out) >= int(sm.get("keep", mc.get("keep_ingots", 20))):   # smelt.<out>.keep: a good the next builds need many of (the hall's copper)
 				continue
 
 			ore_n = n * per
@@ -6560,15 +6561,7 @@ func _level_lot(t: Dictionary, w: String, k: int, rect: Dictionary, what: String
 
 
 func _near_road(t: Dictionary, p: Vector2, r: float) -> bool:
-	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) in ["road", "path"] and job.has("a"):
-			var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
-			var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
-
-			if Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p) < r:
-				return true
-
-	return false
+	return TownLots.near_road(t, p, r)   # moved to town_lots.gd for the line cap
 
 
 func _plan_pieces(path: String) -> Array:
@@ -6594,7 +6587,7 @@ func _yard_has(t: Dictionary, item: String) -> bool:
 # The sawyer's step (NPC same rules, Dave 23 Dec 2026: no goods out of the air): he walks to a yard log pile, takes one log of that pile's kind,
 # carries it to the mill and saws it there (works.sawmill.lumber_a_log, the Sawmill's lumber recipe yield); with lumber in hand he walks to the
 # yard's goods end first and lays it there, then on to a log pile for the next log. No log in the yard and no lumber in hand: he waits at the mill.
-# Each log is three steps and three walks (saw_steps_per_hour 30: at most about 10 logs a game hour, fewer the farther the mill).
+# A trip: the logs taken at the pile, works.sawmill.cuts_a_log steps a log at the mill (saw_steps_per_hour 75: 144 game s, a player's Lumber recipe), the lumber laid; walks between.
 func _saw_step(t: Dictionary, job: Dictionary) -> bool:
 	if bool(job.get("by_hand", false)): return HandSaw.saw_step(self, t, job)   # before the mill: by hand at the yard bench
 
@@ -6619,7 +6612,7 @@ func _saw_step(t: Dictionary, job: Dictionary) -> bool:
 		job["log"] = int(items.crew_pile_take(int(y.get("piles", {}).get(kind, -1)), str(t["id"]), MillRun.logs_a_trip(self, t, HandSaw.logs_a_trip(self)))[1])   # one or two softwood logs on the shoulder (hand_saw.gd); a sleigh load to a far mill (town_mill_run.gd)
 		_dirty = true
 		return false
-
+	if int(job.get("log", 0)) > 0 and preload("res://src/stream/town_station_time.gd").saw_more(self, job): return false   # still sawing: works.sawmill.cuts_a_log steps a log (a player's recipe time)
 	if int(job.get("log", 0)) > 0 and bool(job.get("hardwood", false)):   # hardwood logs: Hardwood boards (town_boards.gd)
 		job["boards"] = int(job.get("boards", 0)) + TownBoards.saw(self, t, int(job["log"]), "hardwood_board")
 		job["log"] = 0
@@ -10022,7 +10015,7 @@ func work_spot(rec: Dictionary) -> Vector3:
 				return _v3(safe)
 	elif str(job["kind"]) == "haul":
 		var stop: Array = job["stops"][mini(int(job["i"]), (job["stops"] as Array).size() - 1)]
-		at = Vector2(float(stop[0]), float(stop[1]))
+		at = Vector2(float(job["go"]["at"][0]), float(job["go"]["at"][2])) if job.has("go") else Vector2(float(stop[0]), float(stop[1]))   # carrying logs to the yard's pile (town_log_carry.gd)
 	elif str(job["kind"]) == "tools":
 		var trip: Dictionary = (job.get("trips", {}) as Dictionary).get(str(rec.get("id", "")), {})
 
@@ -10135,7 +10128,7 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 				var went: String = str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", "")) + str(job.get("rock", "")) + str(job.get("loose", ""))
 				var finished: bool = _step_job(t, job)
 
-				if str(job.get("kind", "")) in ["build", "yard", "lot", "drop", "saw", "smith", "farm", "bake", "shaft", "mine"] \
+				if str(job.get("kind", "")) in ["build", "yard", "lot", "drop", "saw", "smith", "farm", "bake", "shaft", "mine", "haul"] \
 						and str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", "")) + str(job.get("rock", "")) + str(job.get("loose", "")) != went:   # shaft: off for the timbers, or back with them; mine: to the next rock or loose ore piece (review #3143)
 					job["acc"] = fmod(float(job["acc"]), 1.0)   # the builders walk now (to the pile, or back to the site): no more steps until they stand there; the part step is kept (NPC_NEEDS_PLAN 3.13)
 					job["step_s"] = _now()   # a trip is work: Tom's crew check does not call them back for it
@@ -10312,7 +10305,8 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 		return false
 
 	var soil: Dictionary = {"have": int(job.get("soil", 0))}   # the soil his shovel cut, carried to the low spots (NPC same rules, Dave 23 Dec 2026)
-	var made: int = items.crew_level(Vector3(float(p[0]), float(job["patch_y"]), float(p[1])), spots, float(job["patch_y"]), int(cfg.get("level_ops", 4)), soil)
+	var per: Array = TownLots.spot_plan(self, t, job, p, spots)   # L1: a lot never edits a road or path; its pad and feather spots each at their own smooth height (town_lots.gd)
+	var made: int = items.crew_level(Vector3(float(p[0]), float(job["patch_y"]), float(p[1])), per[0], float(job["patch_y"]), int(cfg.get("level_ops", 4)), soil, per[1], per[2]) if not (per[0] as Array).is_empty() else 0
 	job["soil"] = int(soil["have"])
 
 	if soil.has("got"):   # cut sand, gravel or clay: not soil, kept to lay on the yard at the end
@@ -10361,14 +10355,14 @@ func _haul_step(t: Dictionary, job: Dictionary) -> bool:
 		return _finish(t, job, "logs hauled to the yard")
 
 	var stop: Array = stops[int(job["i"])]
-	var taken: Array = items.crew_take_logs(_v3(Vector2(float(stop[0]), float(stop[1]))), float(cfg.get("haul_reach_m", 8.0)), int(cfg.get("haul_logs_a_step", 4)))
+	var taken: Array = preload("res://src/stream/town_log_carry.gd").step(self, t, job, func(n): return items.crew_take_logs(_v3(Vector2(float(stop[0]), float(stop[1]))), float(cfg.get("haul_reach_m", 8.0)), n))   # by hand, a player's load each, walked to the pile (NPC same rules)
 
 	if taken.is_empty():
 		job["i"] = int(job["i"]) + 1   # nothing left here: the next stop
 		return false
 
 	for row in taken:
-		_yard_logs(t, int(row[0]), int(row[1]))
+		if int(row[0]) >= 0: _yard_logs(t, int(row[0]), int(row[1]))   # BUSY rows are -1: carrying or waiting
 
 	return false
 
