@@ -3584,8 +3584,8 @@ func _on_strain(strain_pm: int, state: int, fade_pm: int, stance: int) -> void:
 
 
 # Ask the server for a stance (0 stand, 1 crouch, 2 sit, 3 lie). It answers through stance_confirmed / stance_event.
-func request_stance(wanted: int) -> void:
-	net.inventory_action.rpc_id(1, Net.ACT_STANCE, wanted, 0, 0, Vector3.ZERO)
+func request_stance(wanted: int, seat: Vector3 = Vector3.ZERO) -> void:   # seat: the seat spot sat on (the server keeps two off one spot)
+	net.inventory_action.rpc_id(1, Net.ACT_STANCE, wanted, 0, 0, seat)
 
 
 # Ask to fall asleep (1) or wake (0); the server answers through the stance it sends (bit 4 = asleep).

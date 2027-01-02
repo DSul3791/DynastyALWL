@@ -8601,9 +8601,9 @@ func _camp_pile_spot(t: Dictionary, item: String) -> Vector3:
 		return _camp_larder_spot(t, foods.find(item))
 
 	var mid: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
-	var n_b: int = maxi(int(cfg.get("camp", {}).get("benches", 4)), 1)
+	var n_b: int = maxi(int(cfg.get("camp", {}).get("pile_arcs", 4)), 1)   # its own count: the piles stay put when the bench ring grows (Dave 2 Jan 2027: 20 benches)
 	var k: int = maxi((RAW + ["straw"]).find(item), 0)
-	var a: float = TAU * (float(k) + 0.5) / float(n_b) + 0.4   # half way between bench k and bench k + 1
+	var a: float = TAU * (float(k) + 0.5) / float(n_b) + 0.4   # half way between two benches (of the old 4, and of the ring's 20)
 	return _v3(mid + Vector2.from_angle(a) * float(cfg.get("startup", {}).get("pile_m", 6.0)))
 
 

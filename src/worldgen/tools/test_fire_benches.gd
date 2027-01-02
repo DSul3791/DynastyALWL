@@ -1,0 +1,182 @@
+extends SceneTree
+
+# The 20 benches round the town camp fire (Dave 2 Jan 2027: "there needs to be 20 benches evenly spaced around the fire for now. Maximum two
+# people per bench. when you sit on one you take either the left or the right side. start with the left side."). design/FIRE_BENCHES_PLAN.md.
+#   1. A new camp: the fire and 20 Log - Bench sites on an even ring, a walking gap between them; the ring is marked (camp.ring).
+#   2. NPC seats: staff k and k + 20 share bench k; k sits on the left (facing the fire), k + 20 on the right; the two seats 0.6 m apart.
+#   3. Old worlds: ring_fix lays the ring once in camp days; the old benches stay the seats until the ring's order is done; none in hall days.
+#   4. SeatPick: the left spot first, then the right; a full bench gives none; the Log - Bench has two spots.
+#   5. Server: two players on one seat spot: the second stands up again; another spot is fine.
+#   godot --headless --path . --script res://src/worldgen/tools/test_fire_benches.gd
+
+const TownCamp := preload("res://src/stream/town_camp.gd")
+const SeatPick := preload("res://src/shared/seat_pick.gd")
+const ItemsScript := preload("res://src/stream/server_items.gd")
+const ItemTableScript := preload("res://src/shared/item_table.gd")
+const Net := preload("res://src/stream/terrain_net.gd")
+const DIR := "user://test_fire_benches"
+
+var failures: int = 0
+
+
+class FakeItems:
+	var next: int = 100
+	var laid: Array = []   # [blueprint, at, yaw]
+
+	func crew_place_site(bp: String, at: Vector3, yaw: int, _town: String) -> Dictionary:
+		laid.append([bp, at, yaw])
+		next += 1
+		return {"id": next, "y": 0.0}
+
+
+class FakeTown:
+	var cfg: Dictionary = {}
+	var items = null
+	var _dirty: bool = false
+	var logged: Array = []
+
+	func _v3(p: Vector2) -> Vector3:
+		return Vector3(p.x, 0.0, p.y)
+
+	func _log(_t: Dictionary, line: String) -> void:
+		logged.append(line)
+
+
+func check(ok: bool, what: String) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+
+	if not ok:
+		failures += 1
+
+
+func _town() -> FakeTown:
+	var town: FakeTown = FakeTown.new()
+	var parsed: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/town.json"))
+	town.cfg = {"camp": parsed["camp"]}
+	town.items = FakeItems.new()
+	return town
+
+
+func _init() -> void:
+	_new_camp()
+	_seats()
+	_old_world()
+	_seat_pick()
+	_server()
+	print("test_fire_benches: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
+	quit(1 if failures > 0 else 0)
+
+
+func _new_camp() -> void:
+	var town: FakeTown = _town()
+	var t: Dictionary = {"id": "fb", "centre": {"stone": [10.0, -4.0]}, "jobs": [], "staff": []}
+	TownCamp._plan_camp(town, t)
+	var benches: Array = t["camp"]["benches"]
+	var mid: Vector2 = Vector2(10.0, -4.0)
+	check(int(town.cfg["camp"]["benches"]) == 20 and benches.size() == 20 and int(t["camp"].get("ring", 0)) == 20, "a new camp lays 20 benches and marks its ring (%d)" % benches.size())
+	check((t["jobs"] as Array).size() == 1 and (t["jobs"][0]["sites"] as Array).size() == 20 and bool(t["jobs"][0]["camp"]), "one camp order: the fire and 20 bench sites")
+	var r: float = float(town.cfg["camp"]["bench_m"])
+	var on_ring: bool = benches.all(func(b): return absf(Vector2(float(b[0]), float(b[1])).distance_to(mid) - r) < 0.01)
+	var steps: Array = []
+
+	for k in benches.size():
+		var a: Vector2 = Vector2(float(benches[k][0]), float(benches[k][1]))
+		var b: Vector2 = Vector2(float(benches[(k + 1) % benches.size()][0]), float(benches[(k + 1) % benches.size()][1]))
+		steps.append(a.distance_to(b))
+
+	var even: bool = steps.all(func(d): return absf(float(d) - float(steps[0])) < 0.01)
+	check(on_ring and even, "evenly spaced on a %.1f m ring (%.2f m apart)" % [r, float(steps[0])])
+	check(float(steps[0]) - 1.2 >= 0.5, "a walking gap between two 1.2 m benches (%.2f m)" % (float(steps[0]) - 1.2))
+
+
+func _seats() -> void:
+	var town: FakeTown = _town()
+	var t: Dictionary = {"id": "fb", "centre": {"stone": [0.0, 0.0]}, "jobs": [], "staff": []}
+
+	for k in 40:
+		t["staff"].append("w%d" % k)
+
+	TownCamp._plan_camp(town, t)
+	t["camp"]["state"] = "built"
+	var ok_left: bool = true
+	var ok_pair: bool = true
+
+	for k in 20:
+		var bench: Vector3 = Vector3(float(t["camp"]["benches"][k][0]), 0.0, float(t["camp"]["benches"][k][1]))
+		var first: Vector3 = TownCamp._bench_seat(town, t, {"id": "w%d" % k})
+		var second: Vector3 = TownCamp._bench_seat(town, t, {"id": "w%d" % (k + 20)})
+		var face: Vector3 = -bench.normalized()
+		var left: Vector3 = Vector3.UP.cross(face)
+		ok_left = ok_left and (first - bench).dot(left) > 0.29 and (second - bench).dot(left) < -0.29
+		ok_pair = ok_pair and is_equal_approx(first.distance_to(second), 0.6) and absf(first.distance_to(bench) - 0.3) < 0.001
+
+	check(ok_left, "the first 20 staff sit on the left of their bench (facing the fire), the next 20 on the right")
+	check(ok_pair, "two seats a bench, 0.3 m each side of its middle")
+	check(TownCamp.camp_seats(t), "camp days with the ring built: the staff sit")
+
+
+func _old_world() -> void:
+	var town: FakeTown = _town()
+	var old: Array = [[0.0, 3.5], [-3.5, 0.0], [0.0, -3.5], [3.5, 0.0]]
+	var t: Dictionary = {"id": "ow", "centre": {"stone": [0.0, 0.0]}, "jobs": [], "staff": ["a"], "camp": {"state": "built", "benches": old.duplicate(true)}}
+	TownCamp.ring_fix(town, t)
+	check((t["jobs"] as Array).size() == 1 and str(t["jobs"][0]["id"]) == "ow_camp_ring" and (t["camp"]["next"] as Array).size() == 20 and int(t["camp"]["ring"]) == 20,
+		"an old camp gets the 20 bench ring as one camp order (%s)" % str(t["jobs"].map(func(j): return j["id"])))
+	check(str(t["camp"]["state"]) == "built" and TownCamp.camp_seats(t) and (t["camp"]["benches"] as Array).size() == 4, "while it builds, the camp stays built and the old 4 benches are the seats")
+	TownCamp.ring_fix(town, t)
+	check((t["jobs"] as Array).size() == 1, "the ring is laid once")
+	t["jobs"][0]["state"] = "done"
+	var seat: Vector3 = TownCamp._bench_seat(town, t, {"id": "a"})
+	check((t["camp"]["benches"] as Array).size() == 20 and not t["camp"].has("next") and absf(Vector2(seat.x, seat.z).length() - 5.5) < 0.05, "the ring done: its benches are the seats (%s)" % str(seat))
+	var hall: Dictionary = {"id": "hw", "centre": {"stone": [0.0, 0.0]}, "jobs": [], "staff": [], "town_hall": {"state": "built"}, "camp": {"state": "built", "benches": old.duplicate(true)}}
+	TownCamp.ring_fix(town, hall)
+	check((hall["jobs"] as Array).is_empty() and not hall["camp"].has("ring"), "the hall stands (no camp days): no ring")
+
+
+func _seat_pick() -> void:
+	var def: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/structures.json")) as Dictionary)["structures"]["log_bench"]
+	var spots: Array = def["sit_spots_x"]
+	check(spots.size() == 2, "a Log - Bench seats two (%s)" % str(spots))
+	check(SeatPick.left_first(spots, 1.0) == [0.3, -0.3] and SeatPick.left_first(spots, -1.0) == [-0.3, 0.3], "the spots from the sitter's left, whichever side he sits on")
+	check(SeatPick.left_first([-0.6, 0.0, 0.6], -1.0) == [-0.6, 0.0, 0.6], "a three-seat bench: left, middle, right")
+	var turn: Basis = Basis(Vector3.UP, deg_to_rad(30.0))
+	var at: Vector3 = Vector3(4.0, 1.0, -2.0)
+	var left_at: Vector3 = at + turn * Vector3(0.3, 0.0, 0.0)
+	var right_at: Vector3 = at + turn * Vector3(-0.3, 0.0, 0.0)
+	check(is_equal_approx(float(SeatPick.free_spot(at, turn, spots, 1.0, [])), 0.3), "an empty bench: the left side")
+	check(is_equal_approx(float(SeatPick.free_spot(at, turn, spots, 1.0, [left_at])), -0.3), "the left side taken: the right side")
+	check(SeatPick.free_spot(at, turn, spots, 1.0, [left_at, right_at]) == null, "both taken: the bench is full")
+	check(is_equal_approx(float(SeatPick.free_spot(at, turn, spots, 1.0, [at + Vector3(0.0, 0.0, 2.0)])), 0.3), "someone standing 2 m off takes no seat")
+
+
+func _server() -> void:
+	DirAccess.make_dir_recursive_absolute(DIR)
+
+	for file in DirAccess.get_files_at(DIR):
+		DirAccess.remove_absolute(DIR + "/" + file)
+
+	var items = ItemsScript.new()
+	items.send_full = func(_p, _b): pass
+	items.send_slots = func(_p, _b): pass
+	items.send_world_items = func(_p, _a, _r): pass
+	items.send_vitals = func(_p, _h, _he, _w, _t, _l, _f): pass
+	items.send_notice = func(_p, _t): pass
+	items.send_chest = func(_p, _id, _b): pass
+	items.send_chest_info = func(_p, _id, _k, _m): pass
+	items.ground_height = func(_x, _z): return 10.0
+	items.game_seconds = func(): return 100.0 * 86400.0 + 12.0 * 3600.0
+	items.setup(ItemTableScript.load_default(), DIR)
+	items.admin_mode_on = func(_p): return false
+	items.peer_connected_hello(1, "benchplayer01")
+	items.peer_connected_hello(2, "benchplayer02")
+	var spot: Vector3 = Vector3(3.0, 10.5, 4.0)
+	items.action(1, Net.ACT_STANCE, 2, 0, 0, spot)
+	items.action(2, Net.ACT_STANCE, 2, 0, 0, Vector3.ZERO)   # the client's plain sit first, then its seat spot
+	items.action(2, Net.ACT_STANCE, 2, 0, 0, spot + Vector3(0.1, 0.0, 0.0))
+	check(items.stance_of(1) == 2 and items.stance_of(2) == 0, "two players on one seat spot: the second stands up again (%d, %d)" % [items.stance_of(1), items.stance_of(2)])
+	items.action(2, Net.ACT_STANCE, 2, 0, 0, spot + Vector3(0.6, 0.0, 0.0))
+	check(items.stance_of(2) == 2, "the other spot of the bench is free")
+	items.action(1, Net.ACT_STANCE, 0, 0, 0, Vector3.ZERO)
+	items.action(2, Net.ACT_STANCE, 0, 0, 0, Vector3.ZERO)
+	items.action(2, Net.ACT_STANCE, 2, 0, 0, spot)
+	check(items.stance_of(2) == 2, "the first player stood up: his spot is free again")

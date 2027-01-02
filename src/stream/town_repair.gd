@@ -8,6 +8,8 @@ const TownLots := preload("res://src/stream/town_lots.gd")
 # line count under tools/check_job_sets.py MAX_LINES.
 
 static func _repair_live(town, t: Dictionary) -> void:
+	preload("res://src/stream/town_camp.gd").ring_fix(town, t)   # once: the 20 benches round the camp fire (Dave 2 Jan 2027)
+
 	if not t.has("roads") or t.has("roads_todo"):
 		return   # a new town: it plans the roads with the survey
 

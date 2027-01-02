@@ -11,21 +11,48 @@ static func camp_days(t: Dictionary) -> bool:
 
 # True in camp days once the camp's benches are built: idle staff, meals and days off sit on them (no bench yet: they stand by its spot).
 static func camp_seats(t: Dictionary) -> bool:
+	_ring_ready(t)
 	return camp_days(t) and str(t.get("camp", {}).get("state", "")) == "built" and not (t["camp"].get("benches", [0]) as Array).is_empty()   # a camp laid before 26 Dec 2026 has no list: its benches stand where aimed
 
 
-# A worker's seat on a camp bench, by his place on the staff list: bench k, two seats a bench. The benches where _plan_camp really laid them
-# (t.camp.benches: a refused bench left out, a nudged one where it went); an older camp with no list: where _plan_camp aims them.
+# A worker's seat on a camp bench, by his place on the staff list (Dave 2 Jan 2027: 20 benches round the fire, "Maximum two people per bench.
+# when you sit on one you take either the left or the right side. start with the left side"): bench k mod n; the first n staff sit on the
+# left side (left hand when facing the fire), the next n on the right. The benches where _plan_camp really laid them (t.camp.benches: a
+# refused bench left out, a nudged one where it went); an older camp with no list: where _plan_camp aims them.
+# shortcut: the seat is fixed by the staff list; a player sitting there first is not looked at (the client keeps players off NPCs' seats); revisit if NPCs ever pick seats themselves.
 static func _bench_seat(town, t: Dictionary, rec: Dictionary) -> Vector3:
+	_ring_ready(t)
 	var mid: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
 	var cc: Dictionary = town.cfg.get("camp", {})
 	var laid: Array = t.get("camp", {}).get("benches", [])
-	var n_b: int = laid.size() if not laid.is_empty() else maxi(int(cc.get("benches", 4)), 1)
+	var n_b: int = laid.size() if not laid.is_empty() else maxi(int(cc.get("benches", 20)), 1)
 	var k: int = maxi((t.get("staff", []) as Array).find(str(rec.get("id", ""))), 0)
-	var along: float = 0.5 if posmod(floori(float(k) / float(n_b)), 2) == 0 else -0.5
-	var at: Vector2 = Vector2(float(laid[k % n_b][0]), float(laid[k % n_b][1])) if not laid.is_empty() else mid + Vector2.from_angle(TAU * float(k % n_b) / float(n_b) + 0.4) * float(cc.get("bench_m", 3.5))
-	var a: float = (at - mid).angle()
-	return town._v3(at + Vector2.from_angle(a + PI * 0.5) * along)
+	var at: Vector2 = Vector2(float(laid[k % n_b][0]), float(laid[k % n_b][1])) if not laid.is_empty() else ring_spot(mid, k % n_b, n_b, float(cc.get("bench_m", 5.5)))
+	var face: Vector2 = (mid - at).normalized() if at.distance_to(mid) > 0.01 else Vector2.UP
+	var left: Vector2 = Vector2(face.y, -face.x)   # Vector3.UP.cross(facing) on the ground: the sitter's left hand
+	var side: float = 1.0 if posmod(floori(float(k) / float(n_b)), 2) == 0 else -1.0
+	return town._v3(at + left * side * float(cc.get("seat_off_m", 0.3)))
+
+
+# An old world's ring (ring_fix) is built: its benches become the seats. Its order done or gone: built.
+static func _ring_ready(t: Dictionary) -> void:
+	var c: Dictionary = t.get("camp", {})
+
+	if not c.has("next"):
+		return
+
+	for job in t.get("jobs", []):
+		if str(job.get("id", "")) == str(c.get("next_job", "")) and str(job.get("state", "")) != "done":
+			return
+
+	c["benches"] = c["next"]
+	c.erase("next")
+	c.erase("next_job")
+
+
+# Bench k of n on the camp ring round the fire (evenly spaced; Dave 2 Jan 2027).
+static func ring_spot(mid: Vector2, k: int, n: int, r: float) -> Vector2:
+	return mid + Vector2.from_angle(TAU * float(k) / float(maxi(n, 1)) + 0.4) * r
 
 
 # The town camp (Dave 21 Dec 2026: "Start by placing a campfire and have the workers put firewood and sticks and logs in the campfire and always
@@ -42,20 +69,40 @@ static func _plan_camp(town, t: Dictionary) -> void:
 		return
 
 	var mid: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
-	var rows: Array = []
-	var benches: Array = []
-	var want: Array = [["campfire", mid, 0]]
-	var n_b: int = int(cc.get("benches", 4))
+	var want: Array = [["campfire", mid, 0]] + _ring_want(cc, mid)
+	var laid: Array = _lay(town, t, want)
+	var rows: Array = laid[0]
+
+	if rows.is_empty():
+		return
+
+	var first: Array = rows.pop_front()
+	t["camp"] = {"state": "placing", "benches": laid[1], "ring": int(cc.get("benches", 20))}
+	t["jobs"].append(_camp_job(t, "%s_camp" % t["id"], "the town camp", first, rows))
+
+
+# The ring of benches round the fire: [blueprint, spot, yaw], each bench side-on to the fire.
+static func _ring_want(cc: Dictionary, mid: Vector2) -> Array:
+	var want: Array = []
+	var n_b: int = int(cc.get("benches", 20))
 
 	for k in n_b:
 		var a: float = TAU * float(k) / float(maxi(n_b, 1)) + 0.4
-		want.append(["log_bench", mid + Vector2.from_angle(a) * float(cc.get("bench_m", 3.5)), int(round(rad_to_deg(-a - PI * 0.5)))])   # each bench side-on to the fire
+		want.append(["log_bench", ring_spot(mid, k, n_b, float(cc.get("bench_m", 5.5))), int(round(rad_to_deg(-a - PI * 0.5)))])
+
+	return want
+
+
+# Lays the sites of `want`, each at its spot or a step aside (a tree in the way, Lane A #2738). -> [[site id, x, z, y] rows, bench spots].
+static func _lay(town, t: Dictionary, want: Array) -> Array:
+	var rows: Array = []
+	var benches: Array = []
 
 	for w in want:
 		var got: Dictionary = {}
 		var at: Vector2 = w[1]
 
-		for nudge in [Vector2.ZERO, Vector2(1.5, 0.0), Vector2(-1.5, 0.0), Vector2(0.0, 1.5), Vector2(0.0, -1.5)]:   # a tree in the way (Lane A #2738): a step aside
+		for nudge in [Vector2.ZERO, Vector2(0.6, 0.0), Vector2(-0.6, 0.0), Vector2(0.0, 0.6), Vector2(0.0, -0.6)]:   # a short step: the ring's benches are 1.7 m apart
 			at = (w[1] as Vector2) + nudge
 			got = town.items.crew_place_site(str(w[0]), town._v3(at), int(w[2]), str(t["id"]))
 
@@ -70,10 +117,35 @@ static func _plan_camp(town, t: Dictionary) -> void:
 		else:
 			town._log(t, "Pax could not lay the camp's %s: %s" % [str(w[0]), str(got.get("why", "refused"))])
 
+	return [rows, benches]
+
+
+static func _camp_job(t: Dictionary, id: String, name: String, first: Array, rows: Array) -> Dictionary:
+	return {"id": id, "kind": "build", "works": "camp", "camp": true, "name": name, "state": "open", "workers": [], "after": [],
+		"prio": -20, "site": int(first[0]), "at": [float(first[1]), float(first[2])], "y": float(first[3]), "sites": rows, "stock": {}, "spare": {}}
+
+
+# Old worlds (Dave 2 Jan 2027: "there needs to be 20 benches evenly spaced around the fire for now"): once, a town still in camp days whose
+# camp has no ring (laid before this rule: 4 benches at 3.5 m, or none listed) gets the ring's bench sites as a new camp order. Its old
+# benches stay where they stand (extra seats near the heat; design/FIRE_BENCHES_PLAN.md Q3). Until the ring stands the staff keep their
+# old benches until then (_ring_ready). Called each morning (town_repair.gd).
+static func ring_fix(town, t: Dictionary) -> void:
+	var cc: Dictionary = town.cfg.get("camp", {})
+
+	if cc.is_empty() or town.items == null or not town.items.has_method("crew_place_site") or not camp_days(t) or not t.has("camp") or (t["camp"] as Dictionary).has("ring"):
+		return
+
+	var mid: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+	var laid: Array = _lay(town, t, _ring_want(cc, mid))
+	var rows: Array = laid[0]
+	t["camp"]["ring"] = int(cc.get("benches", 20))   # once, whatever was laid
+	town._dirty = true
+
 	if rows.is_empty():
 		return
 
 	var first: Array = rows.pop_front()
-	t["camp"] = {"state": "placing", "benches": benches}
-	t["jobs"].append({"id": "%s_camp" % t["id"], "kind": "build", "works": "camp", "camp": true, "name": "the town camp", "state": "open", "workers": [], "after": [],
-		"prio": -20, "site": int(first[0]), "at": [float(first[1]), float(first[2])], "y": float(first[3]), "sites": rows, "stock": {}, "spare": {}})
+	t["camp"]["next"] = laid[1]   # the seats move to the ring when its order is done (_ring_ready); the camp stays "built" (its fire is a station)
+	t["camp"]["next_job"] = "%s_camp_ring" % t["id"]
+	t["jobs"].append(_camp_job(t, str(t["camp"]["next_job"]), "the benches round the camp fire", first, rows))
+	town._log(t, "Pax lays %d benches round the camp fire, two seats each" % (laid[1] as Array).size())
