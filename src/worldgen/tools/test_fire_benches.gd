@@ -26,10 +26,26 @@ class FakeItems:
 	var next: int = 100
 	var laid: Array = []   # [blueprint, at, yaw]
 
+	var built: Dictionary = {}   # id -> [pos, owner]: built log benches (crew_find_kind, crew_take_down)
+	var busy: Array = []         # ids a player stands by (crew_take_down says "not now")
+
 	func crew_place_site(bp: String, at: Vector3, yaw: int, _town: String) -> Dictionary:
 		laid.append([bp, at, yaw])
 		next += 1
 		return {"id": next, "y": 0.0}
+
+	func crew_find_kind(at: Vector3, r: float, _kind: String) -> Array:
+		return built.keys().filter(func(id): return Vector2(built[id][0].x - at.x, built[id][0].z - at.z).length() <= r)
+
+	func crew_take_down(id: int, town_id: String) -> int:
+		if not built.has(id) or str(built[id][1]) != town_id:
+			return -1
+
+		if busy.has(id):
+			return 0
+
+		built.erase(id)
+		return 1
 
 
 class FakeTown:
@@ -132,6 +148,14 @@ func _old_world() -> void:
 	t["jobs"][0]["state"] = "done"
 	var seat: Vector3 = TownCamp._bench_seat(town, t, {"id": "a"})
 	check((t["camp"]["benches"] as Array).size() == 20 and not t["camp"].has("next") and absf(Vector2(seat.x, seat.z).length() - float(town.cfg["camp"]["bench_m"])) < 0.05, "the ring done: its benches are the seats (%s)" % str(seat))
+	var fi: FakeItems = town.items
+	fi.built = {1: [Vector3(0.0, 0.0, 3.5), "ow"], 2: [Vector3(-3.5, 0.0, 0.0), "ow"], 3: [Vector3(0.0, 0.0, -3.5), "ow"], 4: [Vector3(3.5, 0.0, 0.0), "ow"], 5: [Vector3(0.2, 0.0, 3.6), "player01"]}
+	fi.busy = [2]
+	TownCamp.old_benches_off(town, t)
+	check(fi.built.keys().size() == 2 and fi.built.has(2) and fi.built.has(5) and (t["camp"]["old"] as Array).size() == 1, "the ring built: the town takes its old benches away, not a player's bench, not one a player is by (%s)" % str(fi.built.keys()))
+	fi.busy = []
+	TownCamp.old_benches_off(town, t)
+	check(fi.built.keys() == [5] and not t["camp"].has("old"), "the next morning the last old bench goes; the player's stays")
 	var bare: Dictionary = {"id": "bw", "centre": {"stone": [0.0, 0.0]}, "jobs": [], "staff": ["a"], "camp": {"state": "built"}}
 	check(TownCamp.camp_seats(bare), "a camp laid before 26 Dec 2026 (no bench list) sits where its benches were aimed")
 	TownCamp.ring_fix(town, bare)

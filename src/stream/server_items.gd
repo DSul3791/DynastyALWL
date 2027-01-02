@@ -9584,6 +9584,40 @@ func crew_site_remove(id: int, town_id: String, check: bool = false) -> bool:
 
 	return true
 
+# A town takes down one of its own built pieces, as a player takes down his (coordinator 2 Jan 2027: the camp's old benches once the 20-bench
+# ring stands, R-NPC-TOWN-CAMP-BENCHES). Never a player's piece (owner is the town); never while a player is within 1 m of it (sitting on it
+# or by it: try again later); never one with goods in it. What it was built from lies where it stood, the town's. -> 1 taken down, 0 not
+# now, -1 gone or not the town's.
+func crew_take_down(id: int, town_id: String) -> int:
+	var it: Dictionary = _items.get(id, {})
+
+	if it.is_empty() or not it.has("struct") or it["struct"].has("site") or str(it["struct"].get("owner", "")) != town_id:
+		return -1
+
+	for peer in _peer_pos:
+		if int(peer) != CREW_PEER and Vector2((_peer_pos[peer] as Vector3).x - (it["pos"] as Vector3).x, (_peer_pos[peer] as Vector3).z - (it["pos"] as Vector3).z).length() < 1.0:
+			return 0
+
+	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
+
+	if not _struct_empty(id) or _holds_station(it, def) or (bool(def.get("piece", false)) and _holds_up(it, id)):
+		return 0
+
+	var back: Array = _refund_cost(_blueprints[int(_blueprint_of_kit[str(def["kit"])])], it) if _blueprint_of_kit.has(str(def.get("kit", ""))) else []
+
+	for row in back:
+		var number: int = table.number_of(str(row[0]))
+
+		if number > 0 and int(row[1]) > 0:
+			if str(row[0]) == "log":
+				crew_pile_logs(-1, it["pos"], number, int(row[1]), 0.0, town_id)
+			else:
+				crew_pile_goods(-1, it["pos"], number, int(row[1]), town_id)
+
+	_remove_struct(id, it, def)
+	return 1
+
+
 # --- The town's camp fire (Dave 21 Dec 2026: the workers keep the town fire fed for a couple of days): found, read and fed by the crew ---
 
 # The id of the nearest fire within r of at that is no camp's or bandits' own (-1: none).

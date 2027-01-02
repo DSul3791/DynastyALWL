@@ -45,6 +45,7 @@ static func _ring_ready(t: Dictionary) -> void:
 		if str(job.get("id", "")) == str(c.get("next_job", "")) and str(job.get("state", "")) != "done":
 			return
 
+	c["old"] = c.get("benches", [])   # the old benches the town takes away (old_benches_off)
 	c["benches"] = c["next"]
 	c.erase("next")
 	c.erase("next_job")
@@ -155,3 +156,42 @@ static func ring_fix(town, t: Dictionary) -> void:
 	t["camp"]["next_job"] = "%s_camp_ring" % t["id"]
 	t["jobs"].append(_camp_job(t, str(t["camp"]["next_job"]), "the benches round the camp fire", first, rows))
 	town._log(t, "Pax lays %d benches round the camp fire, two seats each" % (laid[1] as Array).size())
+
+
+# The ring stands (coordinator 2 Jan 2027: Dave asked for 20 benches, evenly spaced; an old world would show 24): each morning the town takes
+# away the benches of its old camp, where they were laid (camp.old) or, for a camp laid before 26 Dec 2026, where they were aimed (4 at 3.5 m).
+# Only the camp's own benches (crew_take_down refuses a player's) and never one with a person by it: that one waits for the next morning.
+# Called each morning (town_repair.gd).
+static func old_benches_off(town, t: Dictionary) -> void:
+	var c: Dictionary = t.get("camp", {})
+
+	if not c.has("old") or c.has("next") or town.items == null or not town.items.has_method("crew_take_down"):
+		return
+
+	var mid: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+	var spots: Array = c["old"]
+
+	if spots.is_empty():
+		for k in 4:
+			var aimed: Vector2 = ring_spot(mid, k, 4, 3.5)   # the old camp's aim (4 benches at 3.5 m)
+			spots.append([aimed.x, aimed.y])
+
+	var left: Array = []
+
+	for spot in spots:
+		var at: Vector2 = Vector2(float(spot[0]), float(spot[1]))
+		var wait: bool = false
+
+		for id in town.items.crew_find_kind(town._v3(at), 0.9, "log_bench"):
+			wait = wait or int(town.items.crew_take_down(int(id), str(t["id"]))) == 0
+
+		if wait:
+			left.append(spot)
+
+	if left.is_empty():
+		c.erase("old")
+		town._log(t, "Pax had the old camp benches taken away: the 20 round the fire stand")
+	else:
+		c["old"] = left
+
+	town._dirty = true
