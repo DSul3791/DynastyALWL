@@ -632,7 +632,7 @@ func _ledger_buildings(t: Dictionary) -> Array:
 			continue
 
 		var pre: String = "%s_%s_" % [t["id"], str(road.get("to", ""))]
-		var pieces: Array = (t.get("jobs", []) as Array).filter(func(j): return str(j.get("kind", "")) == "road" and str(j.get("id", "")).begins_with(pre))
+		var pieces: Array = (t.get("jobs", []) as Array).filter(func(j): return str(j.get("kind", "")) == "road" and str(j.get("id", "")).begins_with(pre) and not bool(j.get("mend", false)))
 		var done: int = pieces.filter(func(j): return str(j.get("state", "")) == "done").size()
 		rows.append([str(road.get("name", road.get("to", "road"))), "planned" if done == 0 else ("built" if done == pieces.size() else "under construction"), done, pieces.size()])
 
