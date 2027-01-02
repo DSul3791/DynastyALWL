@@ -68,7 +68,7 @@ const ROCK_COLOUR := {
 const BEDDED := ["sediment", "sandstone", "shale", "limestone", "chalk", "coal", "slate"]   # rock that splits along beds: slabs
 const ORE_LOOKS := ["copper", "tin", "iron", "meteorite"]   # OreRockLook.FRAGMENT: river ore rocks keep their own look
 
-static var _table: Array = []   # per shape: {"name", "h", "hulls": [PackedVector3Array], "far": PackedVector3Array}
+static var _table: Array = []   # per shape: {"name", "h", "hulls": [PackedVector3Array], "far": PackedVector3Array, "far_pts": its corners once each}
 static var _far_meshes: Dictionary = {}    # shape -> its far version's ArrayMesh
 static var _near_meshes: Dictionary = {}   # shape -> its near version (GLB mesh, or the far version until the GLB is in)
 
@@ -99,7 +99,13 @@ static func shapes() -> Array:
 			for k in range(0, flat.size() - 2, 3):
 				far.append(Vector3(float(flat[k]), float(flat[k + 1]), float(flat[k + 2])))
 
-			_table.append({"name": str(row.get("name", "")), "h": float(row.get("h", 1.0)), "hulls": hulls, "far": far})
+			var far_pts: PackedVector3Array = PackedVector3Array()   # the far version's corners once each: fit() keeps them inside the radius too
+
+			for p in far:
+				if not far_pts.has(p):
+					far_pts.append(p)
+
+			_table.append({"name": str(row.get("name", "")), "h": float(row.get("h", 1.0)), "hulls": hulls, "far": far, "far_pts": far_pts})
 
 	return _table
 
@@ -238,11 +244,20 @@ static func fit(shape: int, tip: Array, sink: float, target: float) -> Array:
 	var depth: float = _depth_of(points, v, sink, s)
 	var shown: float = tall - depth
 	var reach: float = 0.0
+	var turn: Basis = tip_basis(tip)
+	# The far version (what a player touches) reaches up to ~10% past the hull points (Lane B 2 Jan 2027): both count.
+	var corners: PackedVector3Array = shapes()[shape]["far_pts"] if not points.is_empty() else PackedVector3Array()
 
 	for q in points:
 		var at: Vector3 = (q[0] as Vector3) + v * (q[1] as Vector3)
 
 		if at.y - s.x + shown > 0.0:   # over the ground
+			reach = maxf(reach, Vector2(at.x, at.z).length())
+
+	for p in corners:
+		var at: Vector3 = turn * Vector3(p.x, p.y * v, p.z)
+
+		if at.y - s.x + shown > 0.0:
 			reach = maxf(reach, Vector2(at.x, at.z).length())
 
 	return [snappedf(v, 0.0001), snappedf(shown, 0.0001), snappedf(depth, 0.0001), snappedf(minf(1.0, 1.0 / maxf(reach, 0.01)), 0.0001)]

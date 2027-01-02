@@ -5225,7 +5225,8 @@ func block_things(at: Vector3, reach: float) -> Array:
 				var r: float = BoulderWear.size_left(float(rock["radius"]), int(rock["left"]), int(rock["total"]))
 
 				if r > 0.0:
-					things.append(PlacementRules.boulder_thing(rock["pos"].x, rock["pos"].z, r, rock["pos"].y + BLOCK_ROCK_TOP * BoulderWear.tall_of(r) * r))
+					var share: float = float((rock["look"] as Dictionary).get("ts", BLOCK_ROCK_TOP * BoulderWear.tall_of(r)))   # a shaped rock's stamped top, as the server's boulders_near (_rock_share_of)
+					things.append(PlacementRules.boulder_thing(rock["pos"].x, rock["pos"].z, r, rock["pos"].y + share * r))
 
 				things.append_array(PlacementRules.chunk_things(rock["pos"], {"radius": rock["radius"], "skirt": rock["skirt"], "sv": int(rock["variant"]) % RockSkirt.VARIANTS,
 					"chunks": rock["chunks"], "drops": rock["drops"]}))

@@ -305,22 +305,38 @@ func _init() -> void:
 
 		check(absf(top_y - float(extra["ts"]) * 1.2) <= 0.1, "the client collider's top is the server's top (ts x radius)")
 
-	# The block's MultiMesh draws a whole shaped rock with its stone colour as custom data (how most rocks are drawn).
+	# The block's MultiMesh draws a whole shaped rock with its stone colour as custom data (how most rocks are drawn). A headless run has the
+	# dummy renderer, which keeps no per-instance data (Lane B 2 Jan 2027: every read gave 0): there the test checks the colour the refill hands
+	# the MultiMesh (_rock_put's place map) and that the MultiMesh takes custom data; the values are read back only where the renderer keeps them.
 	var cell_of: Vector2i = view._rock_cell_of(entry)
-	var rock_block: Vector2i = Vector2i(floori(cell_of.x / float(view.ROCK_BLOCK)), floori(cell_of.y / float(view.ROCK_BLOCK)))
+	var rock_block: Vector2i = view._rock_block_of(cell_of)
 	view._rock_refill(rock_block)
-	var coloured: bool = false
 	var want: Color = entry["colour"]
+	var probe: MultiMesh = MultiMesh.new()
+	probe.transform_format = MultiMesh.TRANSFORM_3D
+	probe.use_custom_data = true
+	probe.instance_count = 1
+	probe.set_instance_custom_data(0, want)
+	var keeps: bool = probe.get_instance_custom_data(0).is_equal_approx(want)
+	var takes: bool = false
+	var coloured: bool = false
 
 	for node in view._rock_draws.get(rock_block, []):
 		var multi: MultiMesh = (node as MultiMeshInstance3D).multimesh
 
 		if multi.use_custom_data:
+			takes = true
+
 			for n in multi.instance_count:
 				var got: Color = multi.get_instance_custom_data(n)
 				coloured = coloured or (got.a > 0.5 and absf(got.r - want.r) < 0.01 and absf(got.g - want.g) < 0.01 and absf(got.b - want.b) < 0.01)
 
-	check(int(entry["left"]) < int(entry["total"]) or coloured, "the rock_block's MultiMesh carries the whole shaped rock's stone colour (custom data)")
+	var groups: Dictionary = {}
+	view._rock_put(groups, entry["far"], entry["material"], false, view.ROCK_DRAW_M, 0.0, Transform3D(), Color(0, 0, 0, 0))   # a rock with no stone colour first
+	view._rock_put(groups, entry["far"], entry["material"], false, view.ROCK_DRAW_M, 0.0, Transform3D(), want)
+	var put: Dictionary = (groups.values()[0] as Array)[6]
+	check(put.size() == 1 and put.has(1) and (put[1] as Color).is_equal_approx(want), "the refill keeps each shaped rock's stone colour by its own place in the MultiMesh (%s)" % str(put))
+	check(takes and (coloured or not keeps), "the rock_block's MultiMesh carries the whole shaped rock's stone colour (custom data; values read back %s)" % ("yes" if keeps else "no: dummy renderer"))
 
 	holder.free()
 	view.free()
