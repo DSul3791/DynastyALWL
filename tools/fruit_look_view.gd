@@ -100,7 +100,7 @@ func _initialize() -> void:
 	var cam: Camera3D = Camera3D.new()
 	cam.fov = 70.0
 	scene.add_child(cam)
-	root.get_window().size = Vector2i(1920, 1080)
+	root.size = Vector2i(1920, 1080)
 	var aabb: AABB = mesh.get_aabb()
 	var look: Vector3 = aabb.get_center()
 
