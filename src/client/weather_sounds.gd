@@ -114,6 +114,7 @@ var ground_snow: float = 0.0            # 0 bare .. 1 snow lies: footsteps crunc
 var drips_played: int = 0
 var temp_c: float = 10.0
 var snow_c: float = 10.0                # the snow layer's air (Weather.state snow_c): lying snow melts by it, as it falls by it (Dave 16 Dec 2026)
+var snow_winter: float = 1.0            # Weather.state snow_winter: 1 in winter, 0 outside (lying snow patchy and quicker to melt; Weather.lying_step)
 var ice_cover: float = 0.0              # 0 open water .. 1 still water frozen over (ice_sounds.gd)
 var roofed: float = 0.0                 # 0 no roof overhead, 1 under a roof (lean-to and the like; smoothed): its rain is the roof patter, not leaves
 var snow_fresh: float = 0.0             # --sound-outdoors: 1 snow just fell .. 0 settled (outdoor_air.gd); the hush follows it, not the snow lying
@@ -217,6 +218,7 @@ func apply_state(state: Dictionary) -> void:
 	_wind_target = float(state.get("wind", 0.35))
 	temp_c = float(state.get("temp_c", temp_c))
 	snow_c = float(state.get("snow_c", temp_c))
+	snow_winter = float(state.get("snow_winter", 1.0))
 	var snow: float = float(state.get("snow", 0.0))
 	var storm: float = float(state.get("storm", 0.0))
 	var rain_level: float = float(state.get("rain", 0.0))
@@ -342,7 +344,7 @@ func _ground(delta: float) -> void:
 	else:
 		ground_wet = move_toward(ground_wet, 0.0, delta / WET_DRY_SEC)
 
-	ground_snow = Weather.lying_step(ground_snow, kind == "snow" or kind == "blizzard", snow_c, delta * GAME_HOURS_PER_SEC)   # one rule with lying_snow_at
+	ground_snow = Weather.lying_step(ground_snow, kind == "snow" or kind == "blizzard", snow_c, delta * GAME_HOURS_PER_SEC, snow_winter)   # one rule with lying_snow_at
 
 	# ice_cover is set by the client from Ice.cover (src/shared/ice.gd), the same number the walkable ice uses.
 	var falling: float = 0.2 if kind == "snow" or kind == "blizzard" else 0.0
