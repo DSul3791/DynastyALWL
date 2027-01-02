@@ -9,6 +9,8 @@
 			"line": "In a mine shaft's green guide: {n}% of it is still to dig. Dig it out to 10% or less and put its timbers in with the hammer to finish it."},
 		{"id": "sharpen", "name": "Sharpening", "glyph": "sharpen",
 			"line": "Sharpening your {tool} {where}: sharpness {n}%. Stay where you are; if you walk away, it stops."},
+		{"id": "sawbuck", "name": "Sawbuck", "glyph": "saw",
+			"line": "Beside a Sawbuck: sawing you start here goes twice as fast, and each log you finish here gives {more} more Plank or Hardwood board."},
 		{"id": "cart", "name": "Pulling a cart", "glyph": "cart",
 			"line": "Pulling a handcart: you go no faster than the cart, {n} m/s. Let go of it to walk freely."},
 		{"id": "snow", "name": "Snow underfoot", "glyph": "snow_walk",

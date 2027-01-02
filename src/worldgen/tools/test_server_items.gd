@@ -2991,7 +2991,32 @@ func _init() -> void:
 	var blocks_recipe: Dictionary = hs.recipes.recipe(728)   # saw_blocks: a log into 6 Wooden blocks (W-4)
 	check(hs.serving_station(1, "sawbuck") == 900901 and is_equal_approx(hs._saw_slow(1, blocks_recipe), 1.0), "a Sawbuck in reach halves sawing blocks: the copper saw is back to the recipe's pace (x%.2f)" % hs._saw_slow(1, blocks_recipe))
 	check(is_equal_approx(hs._saw_slow(1, by_hand), 1.0), "the Sawbuck speeds sawing planks too (W-33; x%.2f)" % hs._saw_slow(1, by_hand))
+	# One more board per log beside a Sawbuck (Dave 2 Jan 2027): Planks and Hardwood boards by hand, not Wooden blocks; in the speed's reach (3 m + 1 m grace); not a blueprint site.
+	check(hs._sawbuck_more(1, by_hand) == 1 and hs._sawbuck_more(1, hs.recipes.recipe(408)) == 1 and hs._sawbuck_more(1, blocks_recipe) == 0, "beside a Sawbuck, Planks and Hardwood boards by hand give one more a log; Wooden blocks none")
+	hs._items[900901]["pos"] = Vector3(3.8, 10.0, 0.0)
+	check(hs._sawbuck_more(1, by_hand) == 1, "the extra board reaches as far as the speed (3 m reach + 1 m grace)")
+	hs._items[900901]["pos"] = Vector3(4.5, 10.0, 0.0)
+	check(hs._sawbuck_more(1, by_hand) == 0 and is_equal_approx(hs._saw_slow(1, by_hand), 2.0), "past the Sawbuck's reach: no extra board and no speed")
+	hs._items[900901]["pos"] = Vector3(1.0, 10.0, 0.0)
+	hs._items[900901]["struct"]["site"] = {}
+	check(hs._sawbuck_more(1, by_hand) == 0, "a Sawbuck blueprint site gives no extra board")
+	hs._items[900901]["struct"].erase("site")
+	var lumber_n: int = hs.table.number_of("lumber")
+	var lumber_before: int = hs.inventory_of(1).count_of(lumber_n)
+	hs.inventory_of(1).remove(lumber_n, lumber_before)   # room in the carry weight: two 18 kg logs and the 7 new Planks (21 kg) would pass the limit and drop 2 at the feet
+	hs.give(1, hs.table.number_of("log"), 1)   # its own log: the chopping block below takes the last one
+	hs._last_queue_act.clear()
+	hs.action(1, Net.ACT_CRAFT_QUEUE, int(by_hand.get("number", 0)), 0, 1, Vector3.ZERO)
+
+	for n in 200:
+		hs._craft_tick(0.25)
+
+	var sawn: int = hs.inventory_of(1).count_of(lumber_n)
+	check(sawn == 7, "a log sawn into Planks beside a Sawbuck gives 7, not 6 (Dave 2 Jan 2027; got %d)" % sawn)
+	hs.inventory_of(1).remove(lumber_n, sawn)
+	hs.give(1, lumber_n, lumber_before)   # the pack as it was for the checks below
 	hs._items.erase(900901)
+	check(hs._sawbuck_more(1, by_hand) == 0, "with no Sawbuck: the recipe's own count")
 
 	# A part sawn on the way needs the saw in hand too (W-32): a Chopping block (1 Wooden block) from the last log plans saw_blocks first.
 	var chop_rec: Dictionary = {}
