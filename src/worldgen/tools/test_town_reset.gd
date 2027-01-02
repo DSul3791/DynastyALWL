@@ -13,6 +13,7 @@ extends SceneTree
 #   count above the log) keeps every record at the next open.
 # - town_reset_rows counts without change, then takes the town's pieces, road patches, mark and piles; town_3's piece, the player's piece and
 #   pile, a tree and the unowned road stay; player_pieces_keep holds the ground by a player's piece.
+# - settle_after_reset: a pile left in the air by a removed town fill comes down; one left in the ground by a removed town dig comes up.
 # - remove() stops with nothing changed when the old log cannot be kept or the .tmp cannot be written.
 # - remove_town_edits bumps the touched tiles past CATCH_UP_MAX (written before the swap), leaves others, files the log again, writes
 #   "_ops" = the new count and drops the generated cache before and after the swap.
@@ -120,6 +121,7 @@ func _init() -> void:
 	_remove_aborts()
 	_store_removal()
 	_world_rows()
+	_settle()
 	_press()
 	_town_record()
 	print("town reset: %d failures" % failures)
@@ -286,7 +288,8 @@ func _remove_aborts() -> void:
 	check(ops.remove(PackedInt32Array([1]), "tmp") != "" and ops.count == 3 and FileAccess.get_file_as_bytes(path) == whole, "the .tmp cannot be written: nothing changes")
 	DirAccess.remove_absolute(path + ".tmp")
 	ops.add(GroundOps.KIND_FILL, 3, Vector3(80.0, 10.0, 0.0), 1.0, 0)
-	check(GroundOps.new().open(path) == "" and ops.count == 4, "and the log still appends")
+	var reopened = GroundOps.new()
+	check(reopened.open(path) == "" and reopened.count == 4, "and the log still appends")
 
 
 # The store's side: tiles bumped, the log filed again, revisions written (a 100 m tile world, as test_edits_since_index).
@@ -319,8 +322,20 @@ func _store_removal() -> void:
 	var town_rev: int = store.revision_of(Vector2i(2, 0))
 	var plan: PackedInt32Array = store.town_edit_plan(1, Callable())
 	check(store.remove_town_edits(plan, "town_1_1") == "" and store.ops.count == 1, "remove_town_edits takes the town's two edits")
-	check(store.revision_of(Vector2i(2, 0)) > town_rev + BlockStore.CATCH_UP_MAX and store.revision_of(Vector2i(0, 0)) == player_rev, "the town's tile jumps past CATCH_UP_MAX; the player's tile does not move")
+	check(store.revision_of(Vector2i(2, 0)) == town_rev + BlockStore.CATCH_UP_MAX + 1 and store.revision_of(Vector2i(0, 0)) == player_rev, "the town's tile jumps past CATCH_UP_MAX once; the player's tile does not move")
 	check(store._tile_edits_upto == 0 and store.cache_drops == 2, "the log is filed again and the generated cache dropped before and after the swap")
 	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(dir + "/revisions.json"))
 	check(typeof(saved) == TYPE_DICTIONARY and int(saved.get(BlockStore.OPS_KEY, -1)) == 1 and int(saved.get("2,0", 0)) == store.revision_of(Vector2i(2, 0)), "revisions.json holds the bump and \"_ops\" = the new count")
 	check(bool(store.edits_since(Vector2i(2, 0), town_rev)["whole"]), "a client's old copy of the town's tile is dropped whole")
+
+
+# Slice 2: goods on removed town ground (plan 4.5 step 6). The ground here is flat at 10 m: the fill and the dig are already gone from it.
+func _settle() -> void:
+	var stone: int = items.table.number_of("stone")
+	var on_fill: int = _add({"number": stone, "count": 3, "pos": Vector3(120.0, 12.0, 120.0), "left": 1.0e9})
+	var in_dig: int = _add({"number": stone, "count": 3, "pos": Vector3(140.0, 8.0, 120.0), "left": 1.0e9})
+	items.settle_after_reset([[GroundOps.KIND_FILL, Vector3(120.0, 10.5, 120.0), 1.5], [GroundOps.KIND_DIG, Vector3(140.0, 9.0, 120.0), 1.5]])
+	var down: float = (items._items[on_fill]["pos"] as Vector3).y
+	var up: float = (items._items[in_dig]["pos"] as Vector3).y
+	check(absf(down - 10.0) < 0.3, "a pile on a removed town fill comes down onto the ground (y %.2f)" % down)
+	check(absf(up - 10.0) < 0.3, "a pile in a removed town dig comes up onto the ground (y %.2f)" % up)

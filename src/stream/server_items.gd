@@ -4391,6 +4391,7 @@ func player_pieces_keep() -> Callable:
 # to one already done are covered by it. Call before town_reset_rows (it still finds the records through the last sync grid).
 func settle_after_reset(removed: Array) -> void:
 	var done: Dictionary = {}
+	_logs.hold_refresh()   # the rolling world's ground cells are built once at the end, not once an edit
 
 	for edit in removed:
 		var key: Vector3i = Vector3i(((edit[1] as Vector3) / 2.0).floor())
@@ -4401,6 +4402,8 @@ func settle_after_reset(removed: Array) -> void:
 
 		done[[key, raised]] = true
 		settle_loose_near(edit[1], float(edit[2]) + 1.0, raised)
+
+	_logs.release_refresh()
 
 
 # The world rows a town reset takes (TOWN_RESET_PLAN.md 4.3 part 3): pieces whose owner is the town ("town_<n>", snares "town:town_<n>"),

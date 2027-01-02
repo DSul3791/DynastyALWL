@@ -430,13 +430,17 @@ func remove_town_edits(indices: PackedInt32Array, tag: String) -> String:
 		return ""
 
 	var spheres: Array = ops.spheres()
-	_edit_mutex.lock()
+	var bumped: Dictionary = {}
 
 	for n in indices:
 		for block in GroundOps.blocks_of(spheres[0][n], spheres[1][n]):
 			var tile: Vector2i = generator.tile_of(float(block.x * BLOCK_SIZE), float(block.z * BLOCK_SIZE))
-			var key: String = "%d,%d" % [tile.x, tile.y]
-			tile_revisions[key] = int(tile_revisions.get(key, 1)) + CATCH_UP_MAX + 1
+			bumped["%d,%d" % [tile.x, tile.y]] = true
+
+	_edit_mutex.lock()
+
+	for key in bumped:
+		tile_revisions[key] = int(tile_revisions.get(key, 1)) + CATCH_UP_MAX + 1   # once a tile
 
 	_revisions_dirty = true
 	_edit_mutex.unlock()
