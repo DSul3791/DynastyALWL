@@ -158,7 +158,7 @@ static func widen(town, job: Dictionary) -> bool:
 static func crew_wants(town, job: Dictionary) -> bool:
 	if bool(job.get("crew_now", false)) and str(job.get("state", "")) != "done":   # a building crew (pick_crews): build_crew hands at the crew prio
 		var bc: Dictionary = town.cfg.get("build_crews", {})
-		return (job.get("workers", []) as Array).size() < int(job.get("crew_n", bc.get("lot_crew" if str(job.get("kind", "")) in ["lot", "yard"] else "crew", bc.get("crew", 2))))
+		return (job.get("workers", []) as Array).size() < mini(int(job.get("crew_n", bc.get("lot_crew" if str(job.get("kind", "")) in ["lot", "yard"] else "crew", bc.get("crew", 2)))), int(job.get("crew_cap", 999)))
 
 	if job.has("pad_of"):   # an early works' pad (yard_pad): after River Rd (_waits_for_roads) works.<w>.pad_crew hands (default 1) at the crew prio
 		return str(job.get("state", "")) != "done" and (job.get("workers", []) as Array).size() < int(job.get("crew_n", town.cfg.get("works", {}).get(str(job["pad_of"]), {}).get("pad_crew", 1)))
@@ -186,8 +186,8 @@ static func take_prio(town, job: Dictionary) -> int:
 
 
 # An early works laid in the yard (_place_in_yard; or one with box_m) gets its pad after its build (Lane A d823b135: the pad first took the
-# crew of 2 until day 4 and the smithy missed day 2; laptop 2ac87e11: a 6 m strip; Dave 27 Dec 2026: level 10 m past the whole building,
-# feathered). The box works.<w>.box_m [half_l, half_w] (default [3, 3]) round the spot holds the building (and the smelter beside the smithy);
+# crew of 2 until day 4 and the smithy missed day 2; laptop 2ac87e11: a 6 m strip; the buffer by the one levelling rule, Dave 1 Jan 2027,
+# which replaced his 27 Dec "10 m past the whole building"). The box works.<w>.box_m [half_l, half_w] (default [3, 3]) round the spot holds the building (and the smelter beside the smithy);
 # only the pad round it is levelled, at the box's mean height, once the build is done (the box itself is not dug under the building). A lot
 # order (_level_lot) that waits for River Rd, then pad_crew hands (default 1) take it at the crew prio (coordinator 27 Dec 2026: levelled by
 # day 3-4; Lane A 79f53d48: with one hand on it from day 1 the yard road came 4.5 h later and River Rd 1 section by day 3, not 4).
@@ -260,6 +260,7 @@ static func pick_crews(town, t: Dictionary) -> void:
 	for j in t.get("jobs", []):
 		j.erase("crew_now")
 		j.erase("crew_n")
+		j.erase("crew_cap")
 		j.erase("budget_hold")
 
 		if str(j.get("kind", "")) == "build" and str(j.get("works", "")).begins_with("wagon"):
@@ -404,6 +405,9 @@ static func pick_crews(town, t: Dictionary) -> void:
 		if road_on:
 			budget = maxi(budget, mini(int(bc.get("hall_crew_after_saw", 4)), hands - int(bc.get("road_min", 3)) - pads))
 
+	var big_cap: int = clampi(hands - int(bc.get("big_keep", 2)), int(bc.get("crew", 2)), int(bc.get("hall_build_crew", 6)))   # a big building's crew takes no more than leaves big_keep workers for felling and hauls (part 4 B1)
+	var big_free: bool = true   # one big crew at a time: the first big building in the ladder
+
 	for j in cands.slice(0, n):
 		if saw_seat > 0 and works_of(t, j) == "sawmill":
 			spare += saw_seat
@@ -415,7 +419,9 @@ static func pick_crews(town, t: Dictionary) -> void:
 			hall_seat = 0
 
 		var lot_size: int = int(bc.get("lot_crew_after_saw", bc.get("lot_crew", 4))) if saw_up else int(bc.get("lot_crew", 4))
-		var size: int = lot_size if str(j.get("kind", "")) in ["lot", "yard"] else (int(bc.get("hall_build_crew", 6)) if works_of(t, j) == "town_hall" else int(bc.get("crew", 2)))   # the hall's sites: 561 in 10 days at ~11 a hand-day (Lane A d23e9ba4 d12-d13: 44 sites with 2 hands) wants 6 hands
+		var big: bool = big_free and not str(j.get("kind", "")) in ["lot", "yard"] and not (t.get("works", []) as Array).has(works_of(t, j)) and big_works(town, works_of(t, j))   # a standing building's fittings: crew 2 (R-NPC-TOWN-BUILD-PARTS)
+		big_free = big_free and not big
+		var size: int = lot_size if str(j.get("kind", "")) in ["lot", "yard"] else (int(bc.get("hall_build_crew", 6)) if big else int(bc.get("crew", 2)))   # crew_n is the want (hire by need); crew_cap is what it takes now   # the hall's sites: 561 in 10 days at ~11 a hand-day (Lane A d23e9ba4 d12-d13: 44 sites with 2 hands) wants 6 hands
 		var begun: bool = str(j.get("kind", "")) == "lot" and int(j.get("i", 0)) > 0   # a lot half levelled keeps 1 hand (Lane A 37bcd57a: two softwood crews took the budget d4, the hall lot stopped at 29 of 156)
 		var take: int = mini(size, budget) if j != cands[0] and not begun else clampi(budget, 1, size)   # the first crew keeps 1 hand (coordinator 28 Dec 2026, Lane B bbf70579: road_share 0.67 left it none)
 
@@ -437,6 +443,13 @@ static func pick_crews(town, t: Dictionary) -> void:
 		spare -= take
 		j["crew_now"] = true
 		j["crew_n"] = take
+
+		if big:
+			j["crew_cap"] = big_cap
+
+			if t.has("log") and int(t.get("big_crew_day", -1)) != town._day(town._now()):   # once a game day, for the long-run pass lines (part 4 section 8b)
+				t["big_crew_day"] = town._day(town._now())
+				town._log(t, "big crew day %d: %s wants %d, given %d, takes up to %d of %d workers, has %d now" % [town._day(town._now()), works_of(t, j), size, take, big_cap, hands, (j.get("workers", []) as Array).size()])
 
 	if town._road_stage(t) != "mountain":   # past Mountain Rd every crew is given its size: short is what the crews and the softwood orders want past the town's workers (coordinator 29 Dec 2026: the hall's 6 keep hire by need going)
 		var want: int = 0
@@ -616,3 +629,13 @@ static func soil_go(town, job: Dictionary, at: Vector3) -> Dictionary:
 	out["hands"] = hands
 	out["s"] = town._now()
 	return out
+
+
+# A big building (TOWN_HALL_TO_DAY21_PART4 B1): the hall, or a works whose plan has build_crews.big_sites (300) pieces or more (the inn, 661).
+# It gets the hall's crew (hall_build_crew 6) less build_crews.big_keep hands for felling and hauls, not crew 2 (build_order.gd pick_crews).
+static func big_works(town, w: String) -> bool:
+	if w == "town_hall":
+		return true
+
+	var plan: String = str(town.cfg.get("works", {}).get(w, {}).get("plan", ""))
+	return plan != "" and town.has_method("_plan_pieces") and (town._plan_pieces(plan) as Array).size() >= int(town.cfg.get("build_crews", {}).get("big_sites", 300))

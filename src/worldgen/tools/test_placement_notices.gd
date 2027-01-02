@@ -129,7 +129,7 @@ func _init() -> void:
 	items.water_depth_at = Callable()
 	items.ground_height = func(x, _z): return 10.0 + (float(x) - 20.0) * 4.0
 	place("chest_kit", Vector3(20.0, 10.0, 10.0))
-	check(said.has("The ground is too steep there."), "a chest on a 4 m per metre slope: told so (%s)" % str(said))
+	check(said.has("The ground is too steep there: dig or fill it level first."), "a chest on a 4 m per metre slope: told so (%s)" % str(said))
 	items.ground_height = func(_x, _z): return ground[0]
 	give("campfire_pot_kit", 1)
 	place("campfire_pot_kit", Vector3(-20.0, 10.0, -10.0))
@@ -168,7 +168,19 @@ func _init() -> void:
 	items.others_near_m = 0.0
 	var land_off: String = items._others_near(1, "foundation_section", theirs + Vector3(40.0, 0.0, 0.0))
 	items.others_near_m = keep_m
+	# The ghost's ask hears that refusal from a blueprint's reach (review of #3201): 20 m off it answers why; past BLUEPRINT_REACH_M, and a plain no-wheel
+	# kit past the hand reach, get no answer.
+	var heard: Array = []
+	items.send_wheel_share = func(_p: int, _at: Vector3, _yaw: int, percent: int, why: String) -> void: heard.append([percent, why])
+	var stood: Vector3 = items._peer_pos[1]
+	items.report_position(1, theirs + Vector3(40.0, 0.0, 20.0))
+	items._wheel_ask(1, 0, items.table.number_of("foundation_section_kit"), theirs + Vector3(40.0, 0.0, 0.0))
+	items._wheel_ask(1, 0, items.table.number_of("foundation_section_kit"), theirs + Vector3(40.0, 0.0, 20.0 + Rules.BLUEPRINT_REACH_M + 5.0))
 	items.land_why = Callable()
+	items._wheel_ask(1, 0, items.table.number_of("foundation_section_kit"), theirs + Vector3(40.0, 0.0, 0.0))
+	items.send_wheel_share = Callable()
+	items.report_position(1, stood)
+	check(heard.size() == 1 and int(heard[0][0]) == -1 and str(heard[0][1]).contains("Oak"), "the ghost hears the refusal 20 m off, not past the blueprint reach, and no plain answer past the hand reach (%s)" % str(heard))
 	check(land_far.contains("Oak") and crew_land.contains("Oak") and land_off.contains("Oak"), "another clan's land refuses; a town crew is refused too; with the 10 m rule off it still refuses (%s / %s / %s)" % [land_far, crew_land, land_off])
 	items._items[items._next_id] = {"number": items.table.number_of("foundation_section"), "count": 1, "pos": theirs + Vector3(100.0, 0.0, 0.0), "left": 1.0e9, "wear": 0, "struct": {"kind": "foundation_section", "yaw": 0.0, "owner": "town_1"}}
 	items._next_id += 1

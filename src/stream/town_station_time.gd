@@ -64,6 +64,21 @@ static func cap(town, t: Dictionary, job: Dictionary, works: String, want: int) 
 	return n
 
 
+# The mill sawyer at the mill with his logs (ServerTown._saw_step): true while he still cuts. works.sawmill.cuts_a_log steps a log at
+# saw_steps_per_hour (3 at 75 = 144 game s, a player's Lumber recipe at the saw mill, 6 real s); the last cut saws them all. Before, one
+# step sawed every log he carried (2 on the shoulder: 72 s a log; a sleigh load of 12: 12 s a log).
+static func saw_more(town, job: Dictionary) -> bool:
+	var need: int = int(town.cfg.get("works", {}).get("sawmill", {}).get("cuts_a_log", 3)) * int(job.get("log", 0))
+	var cuts: int = int(job.get("cuts", 0)) + 1
+
+	if cuts < need:
+		job["cuts"] = cuts
+		return true
+
+	job.erase("cuts")
+	return false
+
+
 # n units delivered: their time comes off the bank.
 static func used(town, t: Dictionary, works: String, n: int) -> void:
 	var u: Array = unit(town, works)

@@ -149,3 +149,5 @@ Technical references: [network protocol](../PROTOCOL.md), [world formats](../WOR
 Operating authority: [Constitution](ai-team/CONSTITUTION.md), [Workflow](ai-team/WORKFLOW.md), [Test gates](ai-team/TEST_GATES.md), [Ponytail engineering method](PONYTAIL_RULES.md). [CLAUDE.md](../CLAUDE.md) remains the agent entry point. These own the process; the design index adds no alternate rules.
 
 Release and deploy order (step list, owners, times, pass checks): [DEPLOY_CHECKLIST](DEPLOY_CHECKLIST.md).
+
+Plan and review of every new feature (what Dave means by "review"): [The Sully Review](SULLY_REVIEW.md).

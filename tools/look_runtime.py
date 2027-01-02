@@ -98,8 +98,62 @@ Vector3.BACK = Vector3(0, 0, 1)
 
 
 class Vector2:
+    __slots__ = ("x", "y")
+
     def __init__(self, x=0.0, y=0.0):
         self.x, self.y = float(x), float(y)
+
+    def _o(self, o):   # a Vector2 or a number, as in GDScript (the triangle pieces scale their corners: _tri_prism)
+        return (o.x, o.y) if isinstance(o, Vector2) else (o, o)
+
+    def __add__(self, o):
+        u, v = self._o(o)
+        return Vector2(self.x + u, self.y + v)
+
+    def __sub__(self, o):
+        u, v = self._o(o)
+        return Vector2(self.x - u, self.y - v)
+
+    def __mul__(self, o):
+        u, v = self._o(o)
+        return Vector2(self.x * u, self.y * v)
+
+    __rmul__ = __mul__
+
+    def __truediv__(self, o):
+        u, v = self._o(o)
+        return Vector2(self.x / u, self.y / v)
+
+    def __neg__(self):
+        return Vector2(-self.x, -self.y)
+
+    def __getitem__(self, i):
+        return (self.x, self.y)[i]
+
+    def length(self):
+        return math.hypot(self.x, self.y)
+
+    def normalized(self):
+        n = self.length()
+        return Vector2(self.x / n, self.y / n) if n > 0 else Vector2()
+
+    def dot(self, o):
+        return self.x * o.x + self.y * o.y
+
+
+def _packed(values=()):   # PackedVector3Array / PackedVector2Array: a plain list here (append, index, size)
+    return _PackedList(values)
+
+
+class _PackedList(list):
+    def size(self):
+        return len(self)
+
+    def push_back(self, v):
+        self.append(v)
+
+    def duplicate(self):
+        return _PackedList(self)
 
 
 class Color:
@@ -579,6 +633,7 @@ RUNTIME = {
     "_thatch": _thatch, "_clay": _clay, "_pot": _pot, "_blocks": _blocks, "_bricks": _bricks, "_logs": _logs, "_daub": _daub, "_brick": _brick,
     "_slate": _slate, "_tile": _tile, "_flag": _flag, "_mortar": _mortar, "_concrete": _concrete, "_cedar": _cedar, "_cedar_dark": _cedar_dark, "_fine": _fine, "_it": lambda v: range(v) if isinstance(v, int) else v,
     "skin": skin, "StandardMaterial3D": StandardMaterial3D, "RandomNumberGenerator": RandomNumberGenerator, "SurfaceTool": SurfaceTool, "Callable": Callable,
+    "PackedVector3Array": _packed, "PackedVector2Array": _packed,
 }
 OWN = {k for k in RUNTIME if k.startswith("_")} | {"skin", "prewarm", "finish_prewarm", "prewarm_done", "use_terrain_only_decals"}
 

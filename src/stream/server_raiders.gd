@@ -38,7 +38,7 @@ var dens: Dictionary = {}         # den key ("x,z" of a cave mouth, as ServerAni
 var _next: int = -1
 var _check_acc: float = 0.0
 var _clock: float = 0.0
-var _last_raid: Dictionary = {}   # peer -> _clock when a band last came for them
+var _last_raid: Dictionary = {}   # character key -> _clock when a band last came for them (by character: a reconnect gets a new peer id and must not bring the next band sooner)
 var town_targets: Callable        # () -> [{id, pos (the founding stone), funds}]: the towns a band may raid (ServerTown.raid_targets; may be unset)
 var town_raid_end: Callable       # (town id, "won" or "lost", band size, where the band broke, its den): a town raid is over (ServerTown.raid_end)
 var _last_town_raid: Dictionary = {}   # town id -> _clock when a band last came for it
@@ -97,7 +97,7 @@ func _maybe_band(infos: Array) -> void:
 	for info in infos:
 		var peer: int = int(info["peer"])
 
-		if _clock - float(_last_raid.get(peer, -1.0e9)) < float(r.get("raid_gap_s", 1800.0)) or _band_near(info["pos"], float(r.get("apart_m", 400.0))):
+		if not raid_due(info, float(r.get("raid_gap_s", 1800.0))) or _band_near(info["pos"], float(r.get("apart_m", 400.0))):
 			continue
 
 		if host.rng.randf() >= float(r.get("raid_chance", 0.15)):   # luck-exempt: whether a band comes tonight, not a player outcome
@@ -114,7 +114,7 @@ func _maybe_band(infos: Array) -> void:
 			continue   # someone is at the den or watching it: not tonight from there
 
 		if spawn_band(at.x, at.z, peer, 0, key) != 0:
-			_last_raid[peer] = _clock
+			note_raid(info)
 			return
 
 	_maybe_town_band(infos)
@@ -927,3 +927,18 @@ func _walk(m: Dictionary, goal: Vector3, speed: float, dt: float, infos: Array) 
 			m["moving"] = false
 
 	return bool(res["arrived"])
+
+
+# The raid gap is kept by character, not by connection: a reconnect gets a new peer id and must not bring the next band sooner (perf thread
+# 1 Jan 2027). A player row without a character key (tests) falls back to its peer.
+static func _raid_key(info: Dictionary) -> String:
+	var key: String = str(info.get("key", ""))
+	return key if key != "" else "peer %d" % int(info.get("peer", 0))
+
+
+func raid_due(info: Dictionary, gap_s: float) -> bool:
+	return _clock - float(_last_raid.get(_raid_key(info), -1.0e9)) >= gap_s
+
+
+func note_raid(info: Dictionary) -> void:
+	_last_raid[_raid_key(info)] = _clock

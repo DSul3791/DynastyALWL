@@ -16,7 +16,7 @@ const FOOD_CHOICE := "How is the town's food?"   # Tom only, after the notice (f
 
 # The notice's lines for town t (town: ServerTown).
 static func lines(town, t: Dictionary) -> Array:
-	var out: Array = ["%s, a %s." % [str(t.get("name", "The town")), town.growth.stage_name(t)]]
+	var out: Array = ["%s, a %s." % [str(t.get("name", "The town")), town.growth.stage_name(t)]] + ([preload("res://src/stream/town_fire_evening.gd").notice_line(town, t)] if preload("res://src/stream/town_fire_evening.gd").notice_line(town, t) != "" else [])   # Tom's "Today in town" (NPC thread TEMP, PR-B)
 	var builds: Array = []
 	var first: Dictionary = {}
 
