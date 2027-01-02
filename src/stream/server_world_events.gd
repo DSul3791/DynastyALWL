@@ -290,6 +290,8 @@ func _falling_star(hours: int) -> bool:
 	if spot == Vector3.INF:
 		return false   # no dry land found: try again next hour
 
+	spot = Vector3(snappedf(spot.x, 0.1), spot.y, snappedf(spot.z, 0.1))   # the fire's spot as saved (star, 0.1 m): the pieces' 1.5 m is measured from it (it was from the unsnapped point, so a piece could lie 1.43 m off)
+
 	var left: int = rng.randi_range(int(c.get("chunks_min", 6)), int(c.get("chunks_max", 10)))   # luck-exempt: how many chunks a falling star leaves is a world roll, no player draws it
 	var piles: int = maxi(int(c.get("piles", 3)), 1)
 

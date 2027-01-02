@@ -146,7 +146,7 @@ func _initialize() -> void:   # not _init: the drawn ghost below needs the scene
 	check(view.made_where("lumber") == " - made by hand" and view.made_where("stick") == "", "planks say by hand (not the sawmill); sticks are gathered, so no hint")
 
 		# The hammer's repair asks for the site on the aim before the piece nearest the hit.
-	var src: String = FileAccess.get_file_as_string("res://src/client/held_item.gd")
+	var src: String = FileAccess.get_file_as_string("res://src/client/held_item.gd").replace("\r\n", "\n")
 	var at: int = src.find("func _repair_aim")
 	var body: String = src.substr(at, src.find("\nfunc ", at + 10) - at)
 	check(body.find("site_on_ray") > 0 and body.find("site_on_ray") < body.find("structure_id_near"), "_repair_aim asks site_on_ray before structure_id_near")

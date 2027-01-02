@@ -10124,7 +10124,12 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 				NpcSkills.practice_step(self, job)   # one hand practises the step's skill, as a player (NPC_NEEDS_PLAN N3)
 				var sig: int = _job_sig(job)
 				var went: String = str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", "")) + str(job.get("rock", "")) + str(job.get("loose", ""))
+				var maker: bool = items != null and "ground_maker" in items   # test fakes may have none
+				if maker:
+					items.ground_maker = items.town_number(str(t["id"]))   # its digs and fills are the town's (ground_ops maker byte, TOWN_RESET_PLAN.md 4.1)
 				var finished: bool = _step_job(t, job)
+				if maker:
+					items.ground_maker = 0
 
 				if str(job.get("kind", "")) in ["build", "yard", "lot", "drop", "saw", "smith", "farm", "bake", "shaft", "mine", "haul"] \
 						and str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", "")) + str(job.get("rock", "")) + str(job.get("loose", "")) != went:   # shaft: off for the timbers, or back with them; mine: to the next rock or loose ore piece (review #3143)
@@ -10739,6 +10744,105 @@ func reset_all() -> int:
 		roster_changed.call()   # every client drops the town people
 
 	return n
+
+
+# The town whose reserved land holds `pos` (the nearest when two reach), as {"id", "name"}; {} outside every town (admin "Reset this town").
+func town_on_land(pos: Vector3) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d: float = INF
+
+	for t in towns:
+		var d: float = Vector2(pos.x - float(t["x"]), pos.z - float(t["z"])).length()
+
+		if d <= float(t.get("reserve_m", 0.0)) and d < best_d:
+			best = {"id": str(t["id"]), "name": str(t["name"])}
+			best_d = d
+
+	return best
+
+
+# The town's side of the first press (TOWN_RESET_PLAN.md 4.6): its staff and the players with open board orders.
+func reset_said(id: String) -> String:
+	var t: Dictionary = town_of(id)
+	var takers: Dictionary = {}
+
+	for j in (t.get("board", {}) as Dictionary).get("jobs", []):
+		for key in (j as Dictionary).get("takers", []):
+			takers[str(key)] = true
+
+	return "%d staff go, %d players lose open board orders" % [(t.get("staff", []) as Array).size(), takers.size()]
+
+
+# Admin "Reset this town" (TOWN_RESET_PLAN.md 4.4): the town starts again as plant() made it, at the same flag with the same id and name.
+# Player-hired workers end their contracts first (the part not done is paid back, t.hire_credit kept); a vendor who moved in goes back to
+# the beach, other staff go; open board orders go with the old record. The old record is kept as town.json.before_reset_<id>_<unix>. The
+# manager is hired again at the flag. Its world rows and ground are the server scene's part (terrain_server.gd _reset_town). "" or an error.
+func reset_one(id: String) -> String:
+	var t: Dictionary = town_of(id)
+
+	if t.is_empty():
+		return "no town %s" % id
+
+	for npc_id in (t["staff"] as Array).duplicate():
+		var rec: Dictionary = staff.get(str(npc_id), {})
+
+		if not rec.is_empty() and hire.hired(rec):
+			hire.end(rec, "The town is reset. I go back to town.")   # paid back as "Go back to town" (town_hire.gd end)
+
+	var old_staff: Dictionary = {}
+
+	for npc_id in staff.keys():
+		if str(staff[npc_id].get("town", "")) == id or (t["staff"] as Array).has(npc_id):
+			old_staff[npc_id] = staff[npc_id]
+
+	if store_dir != "":
+		var unix: int = int(Time.get_unix_time_from_system())
+		var kept: bool = ItemsScript._write_file("%s/%s.before_reset_%s_%d" % [store_dir, FILE, id, unix], JSON.stringify({"version": 1, "towns": [t], "staff": old_staff}))
+
+		if not kept:
+			push_warning("town reset %s: the old record could not be kept (full disk?); the reset goes on, its world rows are already gone" % id)
+
+	for npc_id in old_staff:
+		if npcs != null and old_staff[npc_id].has("vendor"):
+			TownTrades.shelves_refill_on(self, str(npc_id))
+			npcs.release_town_npc(str(npc_id))   # as reset_all: a vendor goes back to the beach with its shop and trainer
+		elif npcs != null and (npcs.npcs as Dictionary).has(str(npc_id)):
+			(npcs.npcs as Dictionary).erase(str(npc_id))
+
+		staff.erase(npc_id)
+		_ways.erase(npc_id)
+
+	var fresh: Dictionary = {"id": id, "name": t["name"], "x": t["x"], "z": t["z"], "reserve_m": t["reserve_m"], "radius_m": t["radius_m"],
+		"founded_by": t.get("founded_by", ""), "founded_s": _now(), "founded_unix": int(Time.get_unix_time_from_system()), "funds_copper": start_funds(), "paydays": 0,
+		"hall": null, "staff": [], "paid_day": _day(_now()), "log": []}
+
+	for keep in ["hire_credit", "hire_piles", "named"]:
+		if t.has(keep):
+			fresh[keep] = t[keep]   # what the town owes players off line, the hirers' kept piles (they stay, plan 4.4), the founder's one rename
+
+	towns[towns.find(t)] = fresh
+	for per_town in [evening_seats, _shelves_set, _graphs, _home_maps, board_index, _holders, _inn_rows_hour, _front_plan_s]:
+		(per_town as Dictionary).erase(id)   # this town's caches (not saved): worked out again for the fresh record
+
+	growth._cands.erase(id)   # its side-street mouths were on the old roads
+	_segs.clear()   # rebuilt from the jobs
+
+	for key in _spots.keys():
+		if str(key).begins_with(id + "_"):
+			_spots.erase(key)
+
+	for key in _left_out_seen.keys():
+		if str(key).begins_with(id + ":"):
+			_left_out_seen.erase(key)
+
+	_log(fresh, "town reset by an admin; funds %d copper" % int(fresh["funds_copper"]))
+	_hire_role(fresh, "manager")
+	save()
+
+	if roster_changed.is_valid():
+		roster_changed.call()
+
+	return ""
 
 
 func save() -> void:

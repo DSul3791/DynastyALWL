@@ -5271,6 +5271,12 @@ func _setup_status_strip(layer: CanvasLayer) -> void:
 
 		var tool: String = items.table.sentence_name(items.inventory.numbers[items.sharpen_slot])
 		return {"value": "%d%%" % n, "vars": {"n": n, "tool": tool, "where": "at the grindstone" if items.sharpen_how == 2 else "on your whetstone"}})
+	var sawbuck_more: int = 0   # the most any recipe gives extra beside a Sawbuck (recipes.json sawbuck_more), for the hover words
+
+	for number in items.recipes.numbers():
+		sawbuck_more = maxi(sawbuck_more, int(items.recipes.recipe(int(number)).get("sawbuck_more", 0)))
+
+	status_icons.add("sawbuck", func() -> Dictionary: return {"vars": {"more": sawbuck_more}} if items.station_near("sawbuck") else {})   # a built Sawbuck within its reach (Dave 2 Jan 2027)
 	status_icons.add("cart", func() -> Dictionary: return {} if items.pulling_id == 0 else {"vars": {"n": snappedf(items.pull_pace_mps, 0.1)}})
 	status_icons.add("mine", func() -> Dictionary:   # standing in a mine shaft's green guide: the share still to dig (Dave 4 Dec 2026)
 		var left: int = items.mine_left_at(items._player_position.call()) if items._player_position.is_valid() else -1

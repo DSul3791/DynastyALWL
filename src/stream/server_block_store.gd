@@ -47,6 +47,7 @@ var bad_blocks: int = 0                 # built blocks that failed the sanity ch
 
 var _store_dir: String = ""
 var _generation: int = 0
+var _settle_round: int = 0        # settled_round.txt: a town reset drops only the settled copies and starts their files under a new name (settled_g<gen>_r<round>)
 var _cache: VoxelStreamSQLite
 var _edits: VoxelStreamSQLite
 var _mutex: Mutex = Mutex.new()
@@ -108,6 +109,7 @@ func setup(terrain_generator, store_dir: String) -> String:
 	if not ops.dropped.is_empty():
 		_drop_settled()   # copies made with the cut edits in them: a later log that grows past their number again must not take them
 
+	_load_settle_round()
 	_purge_old_settled()
 	var settle_error: String = _open_settle()
 
@@ -260,17 +262,51 @@ func _drop_settled() -> void:
 			DirAccess.remove_absolute(folder + "/" + file)
 
 
+func _load_settle_round() -> void:
+	_settle_round = int(FileAccess.get_file_as_string(_store_dir + "/settled_round.txt").strip_edges()) if FileAccess.file_exists(_store_dir + "/settled_round.txt") else 0
+
+
+func _settled_name() -> String:
+	return "settled_g%d" % _generation if _settle_round == 0 else "settled_g%d_r%d" % [_generation, _settle_round]
+
+
 func _settled_stem() -> String:
-	return ProjectSettings.globalize_path(_store_dir) + "/settled_g%d" % _generation
+	return ProjectSettings.globalize_path(_store_dir) + "/" + _settled_name()
 
 
-# The settled copies of earlier generations (a bake, a cleared cache) are deleted: they were made from other ground.
+# The settled copies of earlier generations (a bake, a cleared cache) or earlier rounds (a town reset) are deleted: they were made from other
+# ground or another edit numbering.
 func _purge_old_settled() -> void:
 	var folder: String = ProjectSettings.globalize_path(_store_dir)
 
 	for file in DirAccess.get_files_at(folder):
-		if file.begins_with("settled_g") and not file.begins_with("settled_g%d." % _generation):
+		if file.begins_with("settled_g") and not file.begins_with(_settled_name() + "."):
 			DirAccess.remove_absolute(folder + "/" + file)
+
+
+# A town reset renumbers the edit log: the settled copies (made over the old numbering) are dropped and new ones start under a new file
+# name; the generated-ground cache holds no edits and stays (the live server's is about 9 GB). The round is written first, so a restart
+# never opens the old copies again even if Windows could not delete them yet (a worker may still hold one open: purged at the next start).
+# The old settle object is closed (it waits for a worker's settle in progress), so no copy over the old numbering lands after this.
+func drop_settled_copies() -> void:
+	var file: FileAccess = FileAccess.open(_store_dir + "/settled_round.txt", FileAccess.WRITE)
+
+	if file == null:
+		clear_generated()   # the round cannot be kept: a new generation renames the copies instead (slower: the ground is generated again)
+		return
+
+	_settle_round += 1
+	file.store_string(str(_settle_round))
+	file.close()
+	var old = _settle_now()
+
+	if old != null:
+		old.close()
+
+	_purge_old_settled()
+	var fresh = GroundSettle.new()
+	_open_settle(fresh)
+	set_settle(fresh)
 
 
 func _open_settle(target = null) -> String:
@@ -405,6 +441,53 @@ func reset_edits() -> String:
 	return ""
 
 
+# A town reset (design/TOWN_RESET_PLAN.md 4.3): the log numbers of this town's edits that would go (GroundOps.plan_removal).
+func town_edit_plan(maker: int, keep: Callable) -> PackedInt32Array:
+	return ops.plan_removal(maker, keep)
+
+
+# Takes the planned edits out of the log (plan 4.5 steps 3-5). Each tile a removed edit touches jumps past CATCH_UP_MAX first, written
+# before the swap (a stop after the swap still has them bumped, so a client's saved copy is dropped whole at its next join). The settled
+# copies are dropped before and after the swap (their edit numbers go wrong; a settle worker may copy over the old numbering between);
+# the generated-ground cache stays. Returns "" or an error (the log is left whole when ops.count has not changed).
+func remove_town_edits(indices: PackedInt32Array, tag: String) -> String:
+	if indices.is_empty():
+		return ""
+
+	var spheres: Array = ops.spheres()
+	var bumped: Dictionary = {}
+
+	for n in indices:
+		for block in GroundOps.blocks_of(spheres[0][n], spheres[1][n]):
+			var tile: Vector2i = generator.tile_of(float(block.x * BLOCK_SIZE), float(block.z * BLOCK_SIZE))
+			bumped["%d,%d" % [tile.x, tile.y]] = true
+
+	_edit_mutex.lock()
+
+	for key in bumped:
+		tile_revisions[key] = int(tile_revisions.get(key, 1)) + CATCH_UP_MAX + 1   # once a tile
+
+	_revisions_dirty = true
+	_edit_mutex.unlock()
+	save_revisions()
+	drop_settled_copies()
+	_edit_mutex.lock()
+	var before: int = ops.count
+	var error: String = ops.remove(indices, tag)
+	var swapped: bool = ops.count != before
+	_edit_mutex.unlock()
+
+	if not swapped:
+		return error
+
+	_tile_edits = {}   # the log numbering changed: edits_since files it again
+	_tile_edits_upto = 0
+	drop_settled_copies()
+	_revisions_dirty = true
+	save_revisions()   # "_ops" = the new count
+	return error
+
+
 func edits_since(tile: Vector2i, since: int) -> Dictionary:
 	var now: int = revision_of(tile)
 	var out: Dictionary = {"revision": now, "spheres": PackedFloat32Array(), "whole": false}
@@ -492,12 +575,17 @@ func load_block(buffer: VoxelBuffer, block: Vector3i, lod: int, trace = null) ->
 	if lod == 0:
 		# A busy block has a settled copy with its first `upto` edits in it: replay only the rest (the same ground as replaying
 		# them all, ground_settle.gd).
-		var upto: int = _settle_now().try_load(buffer, block) if settle_enabled else -1
+		var copies = _settle_now()
+		var upto: int = copies.try_load(buffer, block) if settle_enabled else -1
 
 		if upto >= 0:
 			ops.apply_range(buffer, block, upto, 1 << 30)
-			_path(trace, "the settled copy plus edits")
-			return
+
+			if is_same(_settle_now(), copies):
+				_path(trace, "the settled copy plus edits")
+				return
+
+			# A town reset dropped the copies while this worker read one: its `upto` may count the old numbering. Made the long way.
 
 	_load_base(buffer, block, lod, trace)
 
@@ -917,20 +1005,20 @@ static func hide_buried_ore(buffer: VoxelBuffer, depth: float) -> void:
 # Digs a sphere of ground (LOD 0 blocks only): the dig is appended to the ground edit log, and the
 # tiles it touches get a new revision. Returns those tiles ([] when the log refused it: its block is
 # full, or an earlier dig already covers it).
-func dig_sphere(center: Vector3, radius: float) -> Array:
-	return edit_sphere(GroundOps.KIND_DIG, 0, center, radius)
+func dig_sphere(center: Vector3, radius: float, maker: int = GroundOps.MAKER_NONE) -> Array:
+	return edit_sphere(GroundOps.KIND_DIG, 0, center, radius, maker)
 
 
-# Adds a sphere of ground of soil number `material` (a fill: a dam, a filled ditch).
-func fill_sphere(center: Vector3, radius: float, material: int) -> Array:
-	return edit_sphere(GroundOps.KIND_FILL, material, center, radius)
+# Adds a sphere of ground of soil number `material` (a fill: a dam, a filled ditch). `maker`: the town number that made it (GroundOps.add).
+func fill_sphere(center: Vector3, radius: float, material: int, maker: int = GroundOps.MAKER_NONE) -> Array:
+	return edit_sphere(GroundOps.KIND_FILL, material, center, radius, maker)
 
 
-func edit_sphere(kind: int, material: int, center: Vector3, radius: float) -> Array:
+func edit_sphere(kind: int, material: int, center: Vector3, radius: float, maker: int = GroundOps.MAKER_NONE) -> Array:
 	var changed_tiles: Dictionary = {}
 	_edit_mutex.lock()
 
-	for block in ops.add(kind, material, center, radius):
+	for block in ops.add(kind, material, center, radius, maker):
 		changed_tiles[generator.tile_of(float(block.x * BLOCK_SIZE), float(block.z * BLOCK_SIZE))] = true
 		if settle_enabled:
 			settle.consider(block)

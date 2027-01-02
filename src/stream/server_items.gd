@@ -204,6 +204,8 @@ var fill_ground: Callable        # (centre, radius, material) -> bool: add groun
 var dig_refusal: Callable        # () -> String: why the last dig changed nothing, shown to the player; set by the server scene
 var dug_at: Callable             # (peer, Vector3) after a dig changed the ground: a ruin's ghost's buried thing found there (server_ruins.gd dug); unset: nothing
 var dig_ground: Callable         # (centre, radius) -> bool: cut a hole in the ground and tell everyone (false: nothing changed); set by the server scene
+var ground_maker: int = 0        # the town number ("town_<n>") whose work the next dig or fill is, 0 for a player's: saved with the edit (ground_ops.gd maker byte,
+                                 # design/TOWN_RESET_PLAN.md 4.1). Set round one town step at a time (with_town_maker) and back to 0 after it.
 var trees_along: Callable       # (a, b, reach, near, done) -> Array of [chunk Vector2i, id int, along 0..1]: standing placer trees that near the straight line from a to b, from the flora chunks round `near` not yet in `done` (a surveyed road, as it goes); set by the server scene
 var trees_near: Callable        # (point, radius) -> Array of [chunk Vector2i, id int]: standing placer trees whose root is that close; set by the server scene
 var tree_roots_near: Callable  # (point, radius) -> Array of Vector3: where every placer tree grows (felled ones too, so the answer never changes); set by the server scene. A new rock keeps off them (ROCKS_PLAN.md 3.3; laptop 26 Dec 2026: trunks grew through boulders)
@@ -2234,6 +2236,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 				_say(int(other), "An admin reset the world: %d dropped items and placed things are gone and the ground is rebuilding." % gone)
 		else:
 			_say(peer, "Resetting the world is for admins.")
+	elif kind == Net.ACT_TOWN_RESET:
+		_town_reset_press(peer)
 
 	_end_bag_edit(peer)
 	_action_on = false
@@ -2255,6 +2259,11 @@ var _floor_ops: Variant = null          # while settle_loose_near rests its loos
 var land_types: Callable                # set by the server: (x, z) -> String, classifies the land near a point from the live water and writes a text file
 var dump_water: Callable                # set by the server: (x, z) -> String, writes the live water cells near a point to a text file
 var reset_terrain_edits: Callable       # set by the server: () -> void, wipes every saved dig and fill
+var town_reset_find: Callable           # set by the server: (position) -> {"id", "name"} of the town whose reserve holds it, or {} (server_town.gd town_on_land)
+var town_reset_preview: Callable        # set by the server: (town id) -> String, what a reset of that town takes and keeps (the first press)
+var reset_town: Callable                # set by the server: (town id) -> String, resets that town (terrain_server.gd _reset_town); "" or an error
+var _town_reset_asked: Dictionary = {}  # peer -> [town id, msec until the second press counts] (ACT_TOWN_RESET)
+const TOWN_RESET_CONFIRM_MS := 60000    # the second press within this (TOWN_RESET_PLAN.md 4.6)
 var forgot_key: Callable                # set by the server: (key) -> void, a deleted character's other records go too (server_map.forget_key)
 var restore_flora: Callable             # set by the server: () -> void, forgets every felled tree and removed plant (server_flora.restore_all), for reset_world
 var admin_ok: Callable                  # set by the server: true when the peer may use admin gives
@@ -4298,14 +4307,225 @@ func reset_world() -> int:
 	for peer in _peer_key:
 		_sync_remains(int(peer), true)
 
+	save_whole()   # this save writes every file: nothing older may land after it
+	return gone
+
+
+# Admin "Reset this town" (ACT_TOWN_RESET; design/TOWN_RESET_PLAN.md 4.6): the first press names the town whose reserve holds the admin and
+# what a reset takes; the same press again within TOWN_RESET_CONFIRM_MS, by the same admin for the same town, does it.
+func _town_reset_press(peer: int) -> void:
+	if not admin_ok.is_valid() or not admin_ok.call(peer):
+		_say(peer, "Resetting a town is for admins.")
+		return
+
+	var town: Dictionary = town_reset_find.call(_peer_pos[peer]) if town_reset_find.is_valid() and _peer_pos.has(peer) else {}
+
+	if town.is_empty() or not reset_town.is_valid():
+		_town_reset_asked.erase(peer)
+		_say(peer, "Stand inside a town's land to reset it.")
+		return
+
+	var id: String = str(town["id"])
+	var asked: Array = _town_reset_asked.get(peer, [])
+	var now: int = SimTime.msec()
+
+	if asked.size() == 2 and str(asked[0]) == id and now <= int(asked[1]):
+		_town_reset_asked.erase(peer)
+		print("server: peer %d reset town %s (%s)" % [peer, id, str(town.get("name", ""))])
+		var error: String = str(reset_town.call(id))
+
+		if error != "":
+			_say(peer, "The town reset stopped: %s" % error)
+		return
+
+	_town_reset_asked[peer] = [id, now + TOWN_RESET_CONFIRM_MS]
+	var preview: String = str(town_reset_preview.call(id)) if town_reset_preview.is_valid() else ""
+	_say(peer, "Reset %s (%s)? %s Older ground and roads of this town stay. Press Reset again within 60 s to confirm." % [str(town.get("name", id)), id, preview])
+
+
+# The world save of reset_world's end: every file, now, with no older background write left to land after it.
+func save_whole() -> void:
 	_dirty = true
 	_finish_writer()
-	_pending_writes = []   # this save writes every file: nothing older may land after it
+	_pending_writes = []
 	var was_async: bool = _async_writes
 	_async_writes = false
 	save()
 	_async_writes = was_async
-	return gone
+
+
+# The keep rule of a town reset (TOWN_RESET_PLAN.md 4.3): keep(centre, radius) is true when a player's placed piece is within 1 m of the
+# edit across the ground (from the piece's footprint, at any depth), so the ground under and round a player's piece stays. Over a snapshot
+# of the player pieces, for many edits at once.
+const RESET_KEEP_CELL_M := 8.0
+
+
+# A piece whose ground a town reset keeps: every piece but a town's, a path patch, a drop-off mark and what the server laid. A piece with no
+# owner counts as a player's (old saves), so its ground stays; town road patches and marks from before TOWN_RESET_PLAN.md 4.2 have none.
+static func _reset_keeps_ground(it: Dictionary) -> bool:
+	if it.has("world") or bool(it["struct"].get("transient", false)) or str(it["struct"]["kind"]) == "remains":
+		return false   # what the server laid (ruins, camps, carcasses) is nobody's house
+
+	var owner: String = str(it["struct"].get("owner", ""))
+
+	if owner == "":
+		return not str(it["struct"]["kind"]) in ["path_patch", "town_dropoff"]
+
+	return not town_key(owner)
+
+
+func player_pieces_keep() -> Callable:
+	var cells: Dictionary = {}   # Vector2i -> Array of [Vector2 middle, footprint half-diagonal]
+	var widest: Array = [0.0]
+
+	for id in _items:
+		var it: Dictionary = _items[id]
+
+		if not it.has("struct"):
+			continue
+
+		if not _reset_keeps_ground(it):
+			continue
+
+		var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
+		var half: float = 0.5 * Vector2(float(def.get("footprint_x", 1.0)), float(def.get("footprint_z", 1.0))).length()
+		widest[0] = maxf(float(widest[0]), half)
+		var cell: Vector2i = Vector2i(int(floor(it["pos"].x / RESET_KEEP_CELL_M)), int(floor(it["pos"].z / RESET_KEEP_CELL_M)))
+
+		if not cells.has(cell):
+			cells[cell] = []
+
+		(cells[cell] as Array).append([Vector2(it["pos"].x, it["pos"].z), half])
+
+	return func(centre: Vector3, radius: float) -> bool:
+		var flat: Vector2 = Vector2(centre.x, centre.z)
+		var home: Vector2i = Vector2i(int(floor(centre.x / RESET_KEEP_CELL_M)), int(floor(centre.z / RESET_KEEP_CELL_M)))
+		var span: int = int(ceil((radius + 1.0 + float(widest[0])) / RESET_KEEP_CELL_M))
+
+		for dx in range(-span, span + 1):
+			for dz in range(-span, span + 1):
+				for piece in cells.get(home + Vector2i(dx, dz), []):
+					if (piece[0] as Vector2).distance_to(flat) <= radius + 1.0 + float(piece[1]):
+						return true
+
+		return false
+
+
+# After a town reset took edits out of the log (TOWN_RESET_PLAN.md 4.5 step 6): the loose goods round each removed edit settle on the
+# ground as it is now ([kind, centre, radius] each; a removed dig raises the ground, a removed fill lowers it). Edits closer than a cell
+# to one already done are covered by it. Call before town_reset_rows (it still finds the records through the last sync grid).
+func settle_after_reset(removed: Array) -> void:
+	var done: Dictionary = {}
+	_logs.hold_refresh()   # the rolling world's ground cells are built once at the end, not once an edit
+
+	for edit in removed:
+		var key: Vector3i = Vector3i(((edit[1] as Vector3) / 2.0).floor())
+		var raised: bool = int(edit[0]) == 0   # GroundOps.KIND_DIG taken out: the ground comes back
+
+		if done.has([key, raised]):
+			continue
+
+		done[[key, raised]] = true
+		settle_loose_near(edit[1], float(edit[2]) + 1.0, raised)
+
+	_logs.release_refresh()
+
+
+# The world rows a town reset takes (TOWN_RESET_PLAN.md 4.3 part 3): pieces whose owner is the town ("town_<n>", snares "town:town_<n>"),
+# its road patches and drop-off mark (owner the town since S1), and loose piles it laid (by the town). Player pieces, player piles, trees,
+# plants and rocks stay; a player piece left on no support stays where it is (Q3). With `apply` false only counts. Returns
+# {"structures", "patches", "marks", "piles", "player_pieces"}. One bulk pass, as reset_world: the grid, supports and caches once.
+func town_reset_rows(town_id: String, apply: bool = true, near: Vector3 = Vector3.INF, reach: float = INF) -> Dictionary:   # near, reach: the land whose player pieces are counted
+	var counts: Dictionary = {"structures": 0, "patches": 0, "marks": 0, "piles": 0, "player_pieces": 0}
+	var owners: Array = [town_id, "town:" + town_id]
+	var gone: Array = []
+	var floors: Array = []
+	var water: bool = false
+
+	for id in _items:
+		var it: Dictionary = _items[id]
+
+		if it.has("struct"):
+			var owner: String = str(it["struct"].get("owner", ""))
+
+			if not owner in owners:
+				if _reset_keeps_ground(it) and (near == Vector3.INF or Vector2(it["pos"].x - near.x, it["pos"].z - near.z).length() <= reach):
+					counts["player_pieces"] += 1
+				continue
+
+			var kind: String = str(it["struct"]["kind"])
+			counts["patches" if kind == "path_patch" else ("marks" if kind == "town_dropoff" else "structures")] += 1
+			gone.append(id)
+		elif str(it.get("by", "")) in owners and not (it.has("scatter") or it.has("tree") or it.has("fire") or it.has("boulder") or it.has("world")):
+			counts["piles"] += 1
+			gone.append(id)
+
+	if not apply or gone.is_empty():
+		return counts
+
+	var tanks: Dictionary = {}
+	var wells: Dictionary = {}
+
+	if gone.any(func(id): return _water_kind.has(id)):
+		tanks = _water_tanks_save()   # read before the rows go: the player tanks keep their litres
+		wells = _wells_save()
+
+	for id in gone:
+		var it: Dictionary = _items[id]
+
+		if it.has("struct"):
+			var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
+			_kiln_lit_by.erase(id)
+
+			if it["struct"].has("roof") and roof_remove.is_valid():
+				roof_remove.call(int(it["struct"]["roof"]))
+
+			_chests.erase(int(it["struct"].get("uid", 0)))
+			water = water or _water_kind.has(id)
+
+			if _is_plot_kind(str(it["struct"]["kind"])):
+				for cell in _bed_cells(it):
+					_crops.erase(_bed_key(cell))   # a town bed goes with its crops (Q2)
+
+			if bool(def.get("foundation", false)) or str(def.get("piece_kind", "")) == "floor":
+				floors.append(it["pos"])
+
+		for viewer in _chest_viewer.keys():
+			if int(_chest_viewer[viewer]) == id:
+				_chest_viewer.erase(viewer)
+
+		_items.erase(id)
+		_save_forget(id)
+
+	_grid = StructureGridScript.new()
+	_wear_ids.clear()
+	_spawn_zones.clear()
+
+	for id in _items:
+		if _items[id].has("struct"):
+			_grid_add(id, _items[id])
+		else:
+			_zone_add(id)
+
+	if water:
+		_water_rebuild(tanks, wells)
+
+	_rebuild_supports(true)
+
+	for at in floors:
+		_resettle_on(at, FLOOR_ROWS_REACH_M)   # loose goods on a town floor come down (the old sync grid still finds them)
+
+	_refresh_pots()
+	_lit_valid = false
+	_bed_cache.clear()
+	_sync_grid = {}
+	_still_valid = false   # every record filed again at the next full sync
+	_sync_fine = {}
+	_long_log_piles = []
+	_wide_piles.clear()
+	_wide_piles_built = false
+	_dirty = true
+	return counts
 
 
 # Removes the loose dropped things (not trunks, stumps, fires, structures, boulders or the natural scatter) within `radius` of `centre`;
@@ -7267,6 +7487,10 @@ func _hoe_path(peer: int, inv, at: Vector3, held_slot: int) -> void:
 			if not is_nan(old_ground) and absf(old_ground + 0.02 - old["pos"].y) > 0.03:
 				_items.erase(id)
 				_items[_next_id] = {"number": old["number"], "count": 1, "pos": Vector3(old["pos"].x, old_ground + 0.02, old["pos"].z), "left": 1.0e9, "struct": {"kind": "path_patch", "yaw": 0.0}}
+
+				for keep in ["owner", "road"]:
+					if old["struct"].has(keep):
+						_items[_next_id]["struct"][keep] = old["struct"][keep]   # a town's road patch laid again stays the town's road
 				_zone_add(_next_id)
 				_next_id += 1
 
@@ -8121,6 +8345,9 @@ func _road_station(peer: int, inv, a: Vector3, b: Vector3, i: int, n: int, max_e
 
 		if not blocked:   # no cap on path patches (Dave 17 Nov 2026)
 			_items[_next_id] = {"number": table.number_of("path_patch"), "count": 1, "pos": pos, "left": 1.0e9, "struct": {"kind": "path_patch", "yaw": 0.0, "road": true}}   # road: the grass is kept off 2 m either side
+
+			if peer < 0 and ground_maker > 0:
+				_items[_next_id]["struct"]["owner"] = "town_%d" % ground_maker   # a town crew's road is the town's (a town reset takes it out: TOWN_RESET_PLAN.md 4.2)
 			_zone_add(_next_id)
 			_trample_saplings(pos)   # no young tree grows up on the road
 			_next_id += 1
@@ -9317,7 +9544,7 @@ func crew_place_free(bp_id: String, at: Vector3, yaw_deg: int, town_id: String) 
 
 # A town's ground mark (the drop-off's chalk square, structures.json "town_dropoff"; Dave 30 Dec 2026): a finished row on the ground, walked
 # over, never picked up. Returns its world id, or -1 when the kind is unknown or the ground is not ready.
-func crew_place_mark(kind: String, at: Vector3, yaw_deg: float) -> int:
+func crew_place_mark(kind: String, at: Vector3, yaw_deg: float, town_id: String = "") -> int:
 	var def: Dictionary = _structures.get(kind, {})
 	var ground: float = _ground_top(at.x, at.z)
 
@@ -9326,6 +9553,9 @@ func crew_place_mark(kind: String, at: Vector3, yaw_deg: float) -> int:
 
 	var id: int = _next_id
 	_items[id] = {"number": table.number_of(str(def.get("item", kind))), "count": 1, "pos": Vector3(at.x, ground + 0.01, at.z), "left": 1.0e9, "struct": {"kind": kind, "yaw": fposmod(yaw_deg, 360.0)}}   # no kit: never picked up (as a path patch)
+
+	if town_id != "":
+		_items[id]["struct"]["owner"] = town_id   # the town's mark (a town reset takes it out)
 	_zone_add(id)
 	_next_id += 1
 	_dirty = true
@@ -9622,9 +9852,29 @@ func crew_snare_set(at: Vector3, town_id: String) -> Dictionary:
 	return crew_trap_set(str(_traps.cfg.get("item", "snare")), at, town_id)
 
 
+# The town number of a town key ("town_<n>", or the "town:town_<n>" owner form of its snares), 0 for any other key.
+static func town_number(key: String) -> int:
+	var id: String = key.trim_prefix("town:")
+	return maxi(id.trim_prefix("town_").to_int(), 0) if id.begins_with("town_") and id.trim_prefix("town_").is_valid_int() else 0
+
+
+# Runs `step` with ground_maker set to town `town_id`'s number, so its digs and fills are saved as that town's; ground_maker goes back to what it
+# was, whatever the step returns.
+func with_town_maker(town_id: String, step: Callable) -> Variant:
+	var was: int = ground_maker
+	ground_maker = town_number(town_id)
+	var got: Variant = step.call()
+	ground_maker = was
+	return got
+
+
 # Sets one town trap of item `item_id` (a snare, or a spiked pit trap that digs its own hole: _dig_pit, the spoil in piles beside it) at
 # `at`, by the same _place path as a player's. {"id": world id} or {"why": what refused it}.
 func crew_trap_set(item_id: String, at: Vector3, town_id: String) -> Dictionary:
+	return with_town_maker(town_id, func() -> Dictionary: return _crew_trap_set_now(item_id, at, town_id))
+
+
+func _crew_trap_set_now(item_id: String, at: Vector3, town_id: String) -> Dictionary:
 	var number: int = table.number_of(item_id)
 	var ground: float = _ground_top(at.x, at.z)
 
@@ -10292,8 +10542,8 @@ func crew_built_near(at: Vector3, r: float, town_id: String) -> bool:
 	for id in _ids_near(at, r):
 		var it: Dictionary = _items.get(id, {})
 
-		if it.has("struct") and str(it["struct"].get("owner", "")) != town_id and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= r:
-			return true
+		if it.has("struct") and (str(it["struct"].get("owner", "")) != town_id or str(it["struct"]["kind"]) in ["path_patch", "town_dropoff"]) and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= r:
+			return true   # its own road and drop-off still keep its fields off (they had no owner before TOWN_RESET_PLAN.md 4.2)
 
 	return false
 
@@ -12559,6 +12809,14 @@ func _saw_slow(peer: int, recipe: Dictionary) -> float:
 	var speed: float = float(table.entry(table.id_of(int(inv.numbers[slot]))).get("saw_speed", 1.0)) if slot >= 0 else 1.0
 	var slow: float = 1.0 / maxf(speed, 0.1)
 	return slow * (0.5 if bool(recipe.get("sawbuck", false)) and serving_station(peer, "sawbuck") >= 0 else 1.0)   # a Sawbuck in reach speeds every hand-saw recipe (W-33)
+
+
+# The extra a recipe gives when its craft is finished beside a Sawbuck (recipes.json "sawbuck_more": Planks and Hardwood boards by hand, one more
+# per log; Dave 2 Jan 2027 "it should also give you 1 more board per log"), else 0. Judged at the finish, in the same reach as the speed (_saw_slow);
+# the status strip's Sawbuck symbol shows the player is in reach (data/ui/status_strip.json).
+func _sawbuck_more(peer: int, recipe: Dictionary) -> int:
+	var more: int = int(recipe.get("sawbuck_more", 0))
+	return more if more > 0 and serving_station(peer, "sawbuck") >= 0 else 0
 
 
 # A placed piece's water wheel share in percent of full power (Sonny section 10: P / full_power_w, floored at min_power_w), or -1 for a piece with no
@@ -37015,7 +37273,9 @@ func _foundation_levels_tick() -> void:
 			continue
 
 		level_bury_for = job.get("bury_for", [])   # a player's levelling: what it cuts drops behind them; a town crew's is as before
+		ground_maker = town_number(str(_items[id].get("struct", {}).get("owner", "")))   # a town's foundation levels as the town's work (TOWN_RESET_PLAN.md 4.1)
 		var worked: int = _level_ground(job["centre"], job["spots"], float(job["centre"].y), job["edits"], job["targets"], job["radii"], Callable(), FOUNDATION_EDITS_A_STEP)
+		ground_maker = 0
 		level_bury_for = []
 
 		if worked > 0:
@@ -42483,7 +42743,7 @@ func _craft_tick(spent: float) -> void:
 				if int(head[1]) - times <= 0:
 					_say(peer, "%s done: it is in the %s." % [str(recipe.get("name", "Your craft")), table.sentence_name(int(_items[store_id]["number"]))])
 			else:
-				var gave_n: int = made_count
+				var gave_n: int = made_count + _sawbuck_more(peer, recipe)   # one more board per log beside a Sawbuck (a store or sealed craft is never a saw recipe)
 				give(peer, made_n, gave_n, made_inst, made_age)
 
 				if free_entry:   # an admin-mode craft's product earns no goal by being held (GA-54)

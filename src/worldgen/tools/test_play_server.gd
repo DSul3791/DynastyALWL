@@ -34,8 +34,8 @@ func _init() -> void:
 	check(not PlayServer.stop_is_for({"pid": 0}, 0) and not PlayServer.stop_is_for(null, 23544) and not PlayServer.stop_is_for([], 23544), "an empty or broken request is ignored")
 
 	# Source checks: the server reads its commit once at start and uses that everywhere; the launcher really asks; the server really obeys.
-	var server: String = FileAccess.get_file_as_string("res://scenes/terrain_server/terrain_server.gd")
-	var launcher: String = FileAccess.get_file_as_string("res://scenes/launcher.gd")
+	var server: String = FileAccess.get_file_as_string("res://scenes/terrain_server/terrain_server.gd").replace("\r\n", "\n")
+	var launcher: String = FileAccess.get_file_as_string("res://scenes/launcher.gd").replace("\r\n", "\n")
 	var code_lines: PackedStringArray = PackedStringArray(Array(server.split("\n")).filter(func(line: String) -> bool: return not line.strip_edges().begins_with("#")))
 	check("\n".join(code_lines).count("GitStamp.short_commit()") == 1 and server.contains("var _commit: String = GitStamp.short_commit()"), "the server reads its commit once, at start")
 	check(server.contains("\"server_commit\": _commit"), "the welcome names that commit")

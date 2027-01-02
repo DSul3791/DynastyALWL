@@ -818,6 +818,9 @@ func _ready() -> void:
 	admin = AdminScript.new()
 	admin.load_keys([store_dir + "/admin.json"] if _dedicated else ["res://data/admin.json", store_dir + "/admin.json"])
 	items.reset_terrain_edits = _reset_terrain_edits
+	items.reset_town = _reset_town
+	items.town_reset_preview = _town_reset_preview
+	items.town_reset_find = func(pos: Vector3) -> Dictionary: return town_work.town_on_land(pos) if town_work != null else {}
 	items.restore_flora = func() -> void: flora.restore_all()
 	items.floor_below = _floor_below
 	items.floor_ops_near = func(c: Vector3, r: float) -> Array: return store.ops.edits_near(c, r)   # settle_loose_near reads the edits round a dig once for all its loose items
@@ -3983,6 +3986,11 @@ func _reset_terrain_edits() -> void:
 		print("server: reset: %d towns and their staff removed" % town_work.reset_all())   # their roads and lots were on this ground (Dave 21 Dec 2026)
 
 	store.clear_generated()
+	_reload_ground()
+
+
+# The server's ground read again from the generated tiles and the edit log (after a reset), and every client told to fetch it again.
+func _reload_ground() -> void:
 	edited_ground.forget()
 	animals.ground_changed(Vector3.ZERO, INF)   # every animal back onto the generated ground
 	flora.clear_memory()
@@ -4001,6 +4009,48 @@ func _reset_terrain_edits() -> void:
 
 	_cave_streams_sent.clear()
 	net.ground_reset.rpc(store.tiles_stamp, _starter_stamp())
+
+
+# Admin "Reset this town" (design/TOWN_RESET_PLAN.md 4.5), in one frame: a whole save; this town's ground edits out of the log (the ground
+# under a player's piece stays); its pieces, road patches, mark and piles out; the town record fresh; a whole save; the ground reloaded and
+# every client told. A failure before the log swap changes nothing; after it, running the reset again is safe. Returns "" or an error.
+func _reset_town(id: String) -> String:
+	if town_work == null or town_work.town_of(id).is_empty():
+		return "no town %s" % id
+
+	var n: int = items.town_number(id)
+	var t0: int = Time.get_ticks_msec()
+	items.save_whole()   # step 1: header "digs" = the log as it is
+	var plan: PackedInt32Array = store.town_edit_plan(n, items.player_pieces_keep()) if n > 0 else PackedInt32Array()
+	var removed: Array = store.ops.describe(plan)
+	var before: int = store.ops.count
+	var error: String = store.remove_town_edits(plan, "%s_%d" % [id, int(Time.get_unix_time_from_system())])
+
+	if error != "":
+		print("server: town reset %s: %s" % [id, error])
+
+		if store.ops.count == before:
+			return error   # the log was left whole: nothing changed (steps 2-4)
+
+	if not plan.is_empty():
+		_reload_ground()   # the server ground as the log is now, and ground_reset to every client
+		_edits_held.clear()   # old town digs must not replay to anyone (the clients fetch the ground again)
+		items.settle_after_reset(removed)   # step 6: goods on removed town ground come down (before the rows go: the sync grid still finds them)
+
+	var rows: Dictionary = items.town_reset_rows(id)
+	var town_error: String = town_work.reset_one(id)
+	items.save_whole()   # header "digs" = the new log count
+	print("server: town %s reset in %d ms: %d ground edits, %d pieces, %d road patches, %d marks, %d piles" % [id, Time.get_ticks_msec() - t0, plan.size(), int(rows["structures"]), int(rows["patches"]), int(rows["marks"]), int(rows["piles"])])
+	net.notice.rpc("An admin reset %s: the town starts again. Player buildings stay." % str(town_work.town_of(id).get("name", id)))
+	return error if error != "" else town_error
+
+
+# The first press of "Reset this town": what it takes and keeps (TOWN_RESET_PLAN.md 4.6).
+func _town_reset_preview(id: String) -> String:
+	var t: Dictionary = town_work.town_of(id)
+	var rows: Dictionary = items.town_reset_rows(id, false, Vector3(float(t.get("x", 0.0)), 0.0, float(t.get("z", 0.0))), float(t.get("reserve_m", 0.0)))
+	var edits: int = store.town_edit_plan(items.town_number(id), items.player_pieces_keep()).size()
+	return "It takes %d ground edits, %d pieces, %d road patches, %d marks and %d piles; %s. %d player pieces stay." % [edits, int(rows["structures"]), int(rows["patches"]), int(rows["marks"]), int(rows["piles"]), town_work.reset_said(id), int(rows["player_pieces"])]
 
 
 # An admin turns the tunnel collapse on or off and sets the cave-in duration from Esc > Settings; saved beside the world, told to everyone.
@@ -4160,7 +4210,7 @@ func _edit_near(at: Vector3, center: Vector3) -> bool:
 
 func _dig_ground(center: Vector3, radius: float) -> bool:
 	var t0: int = Time.get_ticks_usec()
-	var tiles: Array = store.dig_sphere(center, radius)
+	var tiles: Array = store.dig_sphere(center, radius, items.ground_maker)   # a town's dig carries its number (design/TOWN_RESET_PLAN.md 4.1)
 	var t1: int = Time.get_ticks_usec()
 
 	# Nothing changed (the ground there is already dug out, or the block's log is full): no message to the clients, no
@@ -4331,7 +4381,7 @@ func _fill_ground(center: Vector3, radius: float, material: int) -> bool:
 	if _fill_last == [center, radius, material]:
 		return false
 
-	var tiles: Array = store.fill_sphere(center, radius, material)
+	var tiles: Array = store.fill_sphere(center, radius, material, items.ground_maker)
 
 	if not tiles.is_empty():
 		_fill_last = [center, radius, material]

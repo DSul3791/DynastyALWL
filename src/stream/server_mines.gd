@@ -582,11 +582,16 @@ func try_finish(peer: int, id: int) -> void:
 		for v in host.resource_context.call("metal_veins_near", mid.x, mid.z, MineShaft.half_diagonal(c) + 2.0):
 			unsure = unsure or is_nan(_vein_start(v))
 
+	var maker_was: int = host.ground_maker
+	host.ground_maker = host.town_number(str(it["struct"].get("owner", "")))   # a town's shaft: the finish cut is the town's work (TOWN_RESET_PLAN.md 4.1)
+
 	for s in ([] if unsure else spheres):   # never into a vein's ore: no pick took it, so it is left standing for one (Dave 4 Dec 2026; coordinator: no ore lost without a yield)
 		var r: float = minf(float(s[1]), float(_vein_near(s[0])[0]))
 
 		if r >= MIN_DIG_R_M:
 			host.dig_ground.call(s[0], r)
+
+	host.ground_maker = maker_was
 
 	if left > 0 and host._peer_pos.has(peer):
 		give_yield(peer, mid, 1.0, {"tool_class": "pick", "material": "bronze"}, 1)   # the last of it: one dig's worth, as a pick that takes any ore

@@ -7886,6 +7886,9 @@ func _station_near_now(station: String, level: int, reach_m: float) -> bool:
 		if def.is_empty() or here.distance_to(_world[id]["pos"]) > maxf(float(def.get("reach_m", 3.0)), reach_m):
 			continue
 
+		if _world[id].get("site") != null:
+			continue   # a blueprint site serves as nothing until it is built (ServerItems.serving_station)
+
 		if str(def.get("station", "")) == station and int(def.get("station_level", 1)) + _addons_near(id, station, float(def.get("addon_reach_m", 5.0))) >= level:
 			if str(def.get("attach_to", "")) == "fire" and not _lit_fire_near(_world[id]["pos"], 0.3):
 				continue   # the pot cooks only while the fire it hangs over is lit
