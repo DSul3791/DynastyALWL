@@ -55,6 +55,7 @@ func load_file(path: String, item_table) -> bool:
 			"station": str(row.get("station", "")), "station_level": int(row.get("station_level", 1)),
 			"wears_tool": str(row.get("wears_tool", "")),
 			"sawbuck": bool(row.get("sawbuck", false)),   # sawn twice as fast beside a Sawbuck (server_items._saw_slow; TREE_WOOD_TOOLS_DESIGN.md W-4)
+			"sawbuck_more": int(row.get("sawbuck_more", 0)),   # more of the product per craft when it is finished beside a Sawbuck (Dave 2 Jan 2027: 1 more board per log; server_items._sawbuck_more)
 			"hand_keep": int(row.get("hand_keep", -1)),   # which kept tool goes in hand when a recipe keeps two (craft_stock.gd hand_tools; the bowl's chisel, Dave 18 Nov 2026)
 			"ready_age": float(row.get("ready_age", 0.0)),   # game hours a sealed batch matures (master s3.14): one timer for the whole batch, output at age 0
 			"also": [item_table.number_of(str(row["also"][0])), int(row["also"][1])] if row.has("also") else [],   # a second thing a craft gives (the Blueberry pulp washed off the seeds, Dave 10 Dec 2026)

@@ -3694,7 +3694,8 @@
 			],
 			"craft_s": 24.0,
 			"known": true,
-			"sawbuck": true
+			"sawbuck": true,
+			"sawbuck_more": 1
 		},
 		"wooden_bow": {"number": 170, "name": "Shortbow", "category": "Weapons", "needs": [["wooden_block", 1], ["twine", 2]], "keeps": [["knife", 1]], "gives": ["wooden_bow", 1], "craft_s": 20.0, "known": true, "station": "carving_station"},
 		"wooden_arrow": {
@@ -8359,7 +8360,8 @@
 			"gives": ["hardwood_board", 4],
 			"craft_s": 24.0,
 			"known": true,
-			"sawbuck": true
+			"sawbuck": true,
+			"sawbuck_more": 1
 		},
 		"thread": {
 			"number": 409,
