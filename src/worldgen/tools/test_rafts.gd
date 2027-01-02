@@ -180,7 +180,7 @@ func _server() -> void:
 	items.report_position(1, Vector3(-80.0, 0.5, 0.0))
 	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bp["number"]), PlacementRules.PLAN_PLACE_FLAG + PlacementRules.PLAN_FIRST_FLAG, 0, Vector3(-80.0, 0.0, 4.0))
 	var plan_raft: Array = _rafts(items).filter(func(x): return not site_ids.has(x))
-	check(plan_raft.size() == 1 and items._plan_batch_id(items._items[plan_raft[0]]) == int(plan_raft[0]), "a plan's raft site carries its plan batch (%s)" % str(said))
+	check(plan_raft.size() == 1 and ItemsScript._plan_batch_id(items._items[plan_raft[0]]) == int(plan_raft[0]), "a plan's raft site carries its plan batch (%s)" % str(said))
 
 	for x in plan_raft:
 		site_ids.append(x)

@@ -173,7 +173,7 @@ func _init() -> void:
 	items._items[rock]["pos"] = lot
 	said.clear()
 	items.report_position(1, lot + Vector3(0.0, 0.0, 3.0))
-	items._gather_site(1, items.inventory_of(1), site, items.table.number_of("stone_hammer"))
+	items._gather_site(1, items.inventory_of(1), site, Array(items.inventory_of(1).numbers).find(items.table.number_of("stone_hammer")))   # the hammer's pack slot, as _repair_struct passes
 	check(items._items.has(site) and not said.any(func(s): return str(s).contains("in the way")), "a standing site in a boulder is still worked (%s)" % str(said))
 
 	# A piece of broken rock blocks as a boulder does; a player's placing strips no talus.
@@ -219,7 +219,7 @@ func _init() -> void:
 	var stick_n: int = items.table.number_of("stick")
 	var axe_at: Vector3 = lot + Vector3(-1.5, 0.0, 0.5)
 	items.drop_in_world(axe, 1, axe_at, 0, 0.0, NAN, NAN, "someoneelse99")   # another player's drop
-	var carried: Array = items.inventory_of(1).counts.duplicate()
+	var carried: PackedInt32Array = items.inventory_of(1).counts.duplicate()
 	site = place(lot)
 	check(site != 0, "a foundation goes down over grass and a bush (%s)" % str(said))
 	check(cuts.has(grass_a) and cuts.has(grass_b) and cuts.has(bush) and not cuts.has(beside), "what lies under it is cut, what lies beside it is not (%s)" % str(cuts))
@@ -244,7 +244,7 @@ func _init() -> void:
 	items.report_position(1, lot + Vector3(0.0, 0.0, 3.0))
 	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("stone"), 0, 2, Vector3.ZERO)
 	add({"number": stick_n, "count": 3, "pos": lot + Vector3(1.5, 0.0, -1.5), "left": 1.0e9, "scatter": "blockers_stick"})
-	items._gather_site(1, items.inventory_of(1), site, items.table.number_of("stone_hammer"))
+	items._gather_site(1, items.inventory_of(1), site, Array(items.inventory_of(1).numbers).find(items.table.number_of("stone_hammer")))   # the hammer's pack slot, as _repair_struct passes
 	var axes: Array = stacks(axe, lot)
 	check(axes.size() == 1 and (axes[0]["pos"] as Vector3).distance_to(lot + Vector3(-2.3, 0.0, 0.5)) < 0.1 and str(axes[0].get("by", "")) == "someoneelse99", "the first material sets the other player's axe just outside the nearest edge (%s)" % str(axes))
 	check(items._taken.has("blockers_stick") and stacks(stick_n, lot).all(func(it): return not it.has("scatter") and it["pos"].z > lot.z + 2.0), "the loose sticks drop with the yield (%s)" % str(stacks(stick_n, lot)))

@@ -11901,7 +11901,7 @@ func _clear_spot(peer: int, kit_id: String, at: Vector3, yaw_deg: int) -> Vector
 # build) both are done at once, the yield dropped at `drop`.
 func _clear_under(peer: int, kit_id: String, at: Vector3, yaw_deg: int, drop: Vector3, site_id: int) -> void:
 	var box: Array = PlacementRules.clear_box(_structures_cfg, kit_id, at, float(yaw_deg), true)
-	var take: Dictionary = {}
+	var got: Dictionary = {}
 	var spots: Array = []
 
 	if flora_plants_near.is_valid() and cut_tree.is_valid():
@@ -11912,17 +11912,17 @@ func _clear_under(peer: int, kit_id: String, at: Vector3, yaw_deg: int, drop: Ve
 			if tall_tree or not _plant_blocks(plant).is_empty() or not PlacementRules.box_takes(box, [p.x, p.z, 0.0, p.y, p.y + 0.1, ""]):
 				continue
 
-			spots.append(_break_plant(peer, plant[0], int(plant[1]), p, float(plant[3]), take))
+			spots.append(_break_plant(peer, plant[0], int(plant[1]), p, float(plant[3]), got))
 			cut_tree.call(plant[0], int(plant[1]))
 
-	if not _keep_cleared(site_id, spots, take):
-		_sweep_loose(box, take)
-		_drop_take(take, drop)
+	if not _keep_cleared(site_id, spots, got):
+		_sweep_loose(box, got)
+		_drop_take(got, drop)
 
 
-# The loose things in a footprint: ground pieces (scatter) are taken up into `take`; dropped things, whoever's, move only just outside its nearest
+# The loose things in a footprint: ground pieces (scatter) are taken up into `got`; dropped things, whoever's, move only just outside its nearest
 # edge that no other piece stands at (else the nearest; never carried further, never deleted). A wild hive stays on its trunk.
-func _sweep_loose(box: Array, take: Dictionary) -> void:
+func _sweep_loose(box: Array, got: Dictionary) -> void:
 	var middle: Vector2 = box[0]
 	var centre: Vector3 = Vector3(middle.x, float(box[3]) + PlacementRules.BLOCK_UNDER_M, middle.y)
 	var reach: float = (box[1] as Vector2).length() + 1.0
@@ -11957,7 +11957,7 @@ func _sweep_loose(box: Array, take: Dictionary) -> void:
 			var count: int = int(it["count"])
 
 			if int(it.get("wear", 0)) == 0 and not it.has("inst"):
-				take[str(it["number"])] = int(take.get(str(it["number"]), 0)) + count
+				got[str(it["number"])] = int(got.get(str(it["number"]), 0)) + count
 			else:
 				drop_in_world(int(it["number"]), count, out, int(it.get("wear", 0)), 0.0, NAN, NAN, "", it.get("inst", {}))
 
@@ -11974,10 +11974,10 @@ func _sweep_loose(box: Array, take: Dictionary) -> void:
 			_dirty = true
 
 
-# One plant a blueprint clears: it is noted to grow back (_regrow_tick), and what a hand pick would give is counted into `take` ({item number:
+# One plant a blueprint clears: it is noted to grow back (_regrow_tick), and what a hand pick would give is counted into `got` ({item number:
 # count}; the season, tool and regrow rules of gather; no practice, wear or goal; a bush gives its hand yield only). A sapling gives nothing.
 # Call it before the cut (a planted one's record goes with the cut). Gives [its key, 1 when the pick marked it picked or bare].
-func _break_plant(peer: int, chunk: Vector2i, id: int, at: Vector3, height: float, take: Dictionary) -> Array:
+func _break_plant(peer: int, chunk: Vector2i, id: int, at: Vector3, height: float, got: Dictionary) -> Array:
 	var entry: Dictionary = _flora_by_id.get(id >> 16, {})
 	var kind: String = str(entry.get("kind", ""))
 	var key: String = "%d,%d,%d" % [chunk.x, chunk.y, id]
@@ -11989,7 +11989,7 @@ func _break_plant(peer: int, chunk: Vector2i, id: int, at: Vector3, height: floa
 			planted = [sapling["slot"], sapling["species"], sapling["pos"].x, sapling["pos"].y, sapling["pos"].z, sapling["planted_at"]]
 
 	if _peer_pos.has(peer) and (kind == "plant" or kind == "shrub"):
-		_break_take = take
+		_break_take = got
 		gave = gather(peer, str(entry.get("name", "")), kind, key, id, at, height)
 		_break_take = null
 		plant_stays = false
@@ -12001,7 +12001,7 @@ func _break_plant(peer: int, chunk: Vector2i, id: int, at: Vector3, height: floa
 
 
 # Keeps what a blueprint cleared on its site, saved with it, while the site has no material. False when it cannot (no site, or material is in).
-func _keep_cleared(site_id: int, spots: Array, take: Dictionary) -> bool:
+func _keep_cleared(site_id: int, spots: Array, got: Dictionary) -> bool:
 	if not _items.has(site_id) or _site_of(_items[site_id]).is_empty():
 		return false
 
@@ -12014,17 +12014,17 @@ func _keep_cleared(site_id: int, spots: Array, take: Dictionary) -> bool:
 	var kept: Dictionary = site.get("cleared", {"spots": [], "yield": {}})
 	(kept["spots"] as Array).append_array(spots)
 
-	for number in take:
-		kept["yield"][number] = int(kept["yield"].get(number, 0)) + int(take[number])
+	for number in got:
+		kept["yield"][number] = int(kept["yield"].get(number, 0)) + int(got[number])
 
 	site["cleared"] = kept
 	save_soon([site_id])
 	return true   # kept even when empty: the first material still moves the loose things aside
 
 
-func _drop_take(take: Dictionary, at: Vector3) -> void:
-	for number in take:
-		drop_in_world(int(number), int(take[number]), at)   # one stack a kind: drop_in_world joins them
+func _drop_take(got: Dictionary, at: Vector3) -> void:
+	for number in got:
+		drop_in_world(int(number), int(got[number]), at)   # one stack a kind: drop_in_world joins them
 
 
 # The first material is in a site: the loose things in its footprint move aside, and what its blueprint cleared drops behind the player who put
@@ -12038,16 +12038,16 @@ func _drop_cleared(id: int, peer: int) -> void:
 	var struct: Dictionary = _items[id]["struct"]
 	var at: Vector3 = _items[id]["pos"]
 	var yaw: float = float(struct.get("yaw", 0.0))
-	var take: Dictionary = site["cleared"].get("yield", {})
+	var got: Dictionary = site["cleared"].get("yield", {})
 	# The loose things lie on the ground, not at a lifted foundation's height. The ground top is the highest solid span, so only a top below the
 	# piece is used: in a cave it is the hill overhead, and the cave floor (the piece's own height) is kept. NaN also keeps the piece's height.
 	var ground: float = _ground_top(at.x, at.z)
-	_sweep_loose(PlacementRules.clear_box_of(_structures.get(str(struct["kind"]), {}), Vector3(at.x, ground if ground < at.y else at.y, at.z), yaw, true), take)
+	_sweep_loose(PlacementRules.clear_box_of(_structures.get(str(struct["kind"]), {}), Vector3(at.x, ground if ground < at.y else at.y, at.z), yaw, true), got)
 
 	if peer != CREW_PEER and _peer_pos.has(peer):
 		at = _clear_spot(peer, _kit_of_blueprint(_blueprints.get(int(site["bp"]), {"structure": ""})), at, int(yaw))
 
-	_drop_take(take, at)
+	_drop_take(got, at)
 	site.erase("cleared")
 	save_soon([id])
 
@@ -12137,13 +12137,13 @@ func _stands_over(at: Vector3) -> bool:
 # A plant a foundation's levelling cut (terrain_server _send_buried). `bury_for`: [peer, drop spot, site id]. Kept on the site as a placement's
 # are; dropped behind the placer once material is in; a site taken down before that gets it back and drops nothing.
 func level_cut(bury_for: Array, chunk: Vector2i, id: int, at: Vector3, height: float) -> void:
-	var take: Dictionary = {}
+	var got: Dictionary = {}
 	var site_id: int = int(bury_for[2])
-	var spot: Array = _break_plant(int(bury_for[0]), chunk, id, at, height, take)
+	var spot: Array = _break_plant(int(bury_for[0]), chunk, id, at, height, got)
 
-	if not _keep_cleared(site_id, [spot], take):
+	if not _keep_cleared(site_id, [spot], got):
 		if _items.has(site_id):
-			_drop_take(take, bury_for[1])
+			_drop_take(got, bury_for[1])
 		else:
 			_restore_cleared({"cleared": {"spots": [spot]}})
 
@@ -24039,6 +24039,8 @@ func _supported_ids(rows: Array, base_id: int, centre: Vector2) -> Dictionary:
 			held[int(r["id"])] = true
 			held_rows.append(r)
 
+	var tried: Dictionary = {}   # id -> how many held rows were near it when it last did not rest: held rows only grow, so the same count is the same set (no snap again)
+
 	for _pass in SUPPORT_PASSES:
 		var grew: bool = false
 
@@ -24049,6 +24051,9 @@ func _supported_ids(rows: Array, base_id: int, centre: Vector2) -> Dictionary:
 			var pos: Vector3 = r["pos"]
 			var def: Dictionary = _structures.get(str(_items[int(r["id"])]["struct"]["kind"]), {})
 			var by: Array = held_rows.filter(func(q): return Vector2(q["pos"].x, q["pos"].z).distance_to(Vector2(pos.x, pos.z)) <= PlacementRules.HOLDS_UP_SNAP_M)
+
+			if int(tried.get(int(r["id"]), -1)) == by.size():
+				continue   # nothing new beside it since the last pass: it still does not rest (Lane B fcf946a1: a 32-ceiling field took 75-82 ms)
 			var rests: bool = absf(PlacementRules.support_top(_structures_cfg, pos, by, true) - pos.y) <= 0.05   # stands on a floor's top (placed free too)
 			var roof: bool = str(def.get("piece_kind", "")) in [PlacementRules.ROOF_PANEL_KIND, PlacementRules.ROOF_HIP_KIND]
 
@@ -24063,6 +24068,8 @@ func _supported_ids(rows: Array, base_id: int, centre: Vector2) -> Dictionary:
 				held[int(r["id"])] = true
 				held_rows.append(r)
 				grew = true
+			else:
+				tried[int(r["id"])] = by.size()
 
 		if not grew:
 			return held
