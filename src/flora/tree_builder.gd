@@ -2680,7 +2680,8 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 # Winding: clockwise seen from outside (Godot's front face), as `_bead`.
 const FRUIT_STALK_UV := Vector2(-1.0, -1.0)
 const CHERRY_PROFILE := [[0.0, 0.6], [0.6, 0.82], [1.0, 0.1], [0.72, -0.65], [0.0, -0.92]]      # a heart top round the stalk: 6 sides, 36 triangles
-const BERRY_PROFILE := [[0.0, 1.0], [0.85, 0.5], [0.95, -0.35], [0.0, -0.9]]                   # a small berry: 4 or 5 sides, 16 or 20 triangles
+const BERRY_PROFILE := [[0.0, 1.0], [0.85, 0.5], [0.95, -0.35], [0.0, -0.9]]                   # a berry: 4 to 6 sides (the prickly pear tuna)
+const BUSH_BERRY_PROFILE := [[0.0, 1.0], [0.95, 0.05], [0.0, -0.9]]                           # a bush berry: 4 sides, 6 vertices, 8 triangles (test_flora_budget counts vertices)
 const AGGREGATE_PROFILE := [[0.0, 0.95], [0.7, 0.7], [1.0, 0.0], [0.75, -0.65], [0.0, -0.9]]   # raspberry, blackberry, cloudberry: 5 sides, 30 triangles, drupelets by vertex
 const CONE_PROFILE := [[0.0, 0.55], [0.75, 0.45], [1.0, 0.0], [0.6, -0.6], [0.0, -1.15]]       # wild strawberry: 6 sides, 36 triangles, seed dots by vertex
 const PEAR_PROFILE := [[0.0, 1.5], [0.3, 1.42], [0.45, 1.0], [0.7, 0.4], [1.0, -0.2], [0.85, -0.8], [0.0, -0.95]]   # pear: 6 sides, 60 triangles
@@ -2834,12 +2835,12 @@ static func _berry_bunch(acc: Acc, rng: RandomNumberGenerator, from: Vector3, he
 
 		match kind:
 			"aggregate":
-				_fruit_lathe(acc, rng, at, r, AGGREGATE_PROFILE, 5, col, tall, "bumps")
+				_fruit_lathe(acc, rng, at, r, AGGREGATE_PROFILE, 4, col, tall, "bumps")   # 4 sides, 14 vertices (5 sides put raspberry over test_flora_budget)
 			"cone":
 				_fruit_lathe(acc, rng, at, r, CONE_PROFILE, 6, col, tall, "dots")
 				_calyx(acc, at + Vector3(0.0, 0.5 * r * tall, 0.0), r)
 			_:
-				_fruit_lathe(acc, rng, at, r, BERRY_PROFILE, 4 if life_r < 0.006 else 5, col, tall)   # sides by the life size: the triangle budget stays
+				_fruit_lathe(acc, rng, at, r, BUSH_BERRY_PROFILE, 4, col, tall)   # 6 vertices a berry, as the old bead (lane B 28c08447: juniper, sea buckthorn, sunberry, sleetberry and blackthorn went over test_flora_budget at 10 to 12)
 
 
 # A green five-point star on top of a strawberry (5 triangles, both faces).
@@ -3470,7 +3471,7 @@ static func _cane_shrub(look: Dictionary, bark: Acc, leaves: Acc, rng: RandomNum
 				_flat_blossom(crop, rng, at + Vector3(0.0, leaf_size * 0.3, 0.0) + out * leaf_size * 0.3, crown * 0.045, bloom_color)
 
 			var shape: Array = BERRY_SHAPES.get(str(state.get("name", "")), [])
-			if far or rng.randf() > float(look.get("rate", 0.45)) * (1.25 if not shape.is_empty() else 1.0):   # real-size bunches: a quarter more of them, so a ripe bush still shows
+			if far or rng.randf() > float(look.get("rate", 0.45)):   # (the quarter more bunches of the fruit pass went over test_flora_budget; read_radius makes each bunch show instead)
 				continue
 
 			var low: Vector3 = at + Vector3(0.0, -leaf_size * 0.95, 0.0) + out * leaf_size * 0.3
