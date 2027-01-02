@@ -3000,6 +3000,16 @@ func _init() -> void:
 	hs._items[900901]["pos"] = Vector3(1.0, 10.0, 0.0)
 	hs._items[900901]["struct"]["site"] = {}
 	check(hs._sawbuck_more(1, by_hand) == 0, "a Sawbuck blueprint site gives no extra board")
+	hs._items[900901]["struct"].erase("site")
+	var lumber_before: int = hs.inventory_of(1).count_of(hs.table.number_of("lumber"))
+	hs.give(1, hs.table.number_of("log"), 1)   # its own log: the chopping block below takes the last one
+	hs._last_queue_act.clear()
+	hs.action(1, Net.ACT_CRAFT_QUEUE, int(by_hand.get("number", 0)), 0, 1, Vector3.ZERO)
+
+	for n in 200:
+		hs._craft_tick(0.25)
+
+	check(hs.inventory_of(1).count_of(hs.table.number_of("lumber")) - lumber_before == 7, "a log sawn into Planks beside a Sawbuck gives 7, not 6 (Dave 2 Jan 2027; got %d)" % (hs.inventory_of(1).count_of(hs.table.number_of("lumber")) - lumber_before))
 	hs._items.erase(900901)
 	check(hs._sawbuck_more(1, by_hand) == 0, "with no Sawbuck: the recipe's own count")
 
