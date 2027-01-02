@@ -36765,7 +36765,7 @@ func _level_under_foundation(id: int, def: Dictionary, level_y: float) -> void:
 
 		return _bucket_height(x, z, grid)
 
-	var plan: Dictionary = LevelPlan.targets(box, level_y, ground, _player_keep_m(id, foot, pos, reach))
+	var plan: Dictionary = LevelPlan.targets(box, level_y, ground, _player_keep_m(id, foot, pos, Vector2(float(box["half_l"]), float(box["half_w"])).length() + float(LevelPlan.DEFAULTS["max_w"]) + 2.0))
 	var spots: Array = []
 	var targets: Array = []
 	var radii: Array = []
@@ -36777,6 +36777,16 @@ func _level_under_foundation(id: int, def: Dictionary, level_y: float) -> void:
 		spots.append(Vector2(float(sp[0]) - pos.x, float(sp[1]) - pos.z))
 		targets.append(float(sp[2]))
 		radii.append(float(sp[3]))
+
+	for other in _foundation_levels:   # a slab still levelling beside this one leaves this one's box (review: their blends would fight over it)
+		var job: Dictionary = _foundation_levels[other]
+		var at: Vector3 = job["centre"]
+
+		for n in range((job["spots"] as Array).size() - 1, -1, -1):
+			if LevelPlan.gap(box, Vector2(at.x, at.z) + (job["spots"][n] as Vector2)) <= 0.0:
+				job["spots"].remove_at(n)
+				job["targets"].remove_at(n)
+				job["radii"].remove_at(n)
 
 	if not spots.is_empty():
 		_foundation_levels[id] = {"centre": Vector3(pos.x, level_y, pos.z), "spots": spots, "targets": targets, "radii": radii, "edits": edits, "worked": 0, "give_up_ms": 0}
@@ -36797,7 +36807,7 @@ func _player_keep_m(id: int, foot: Array, pos: Vector3, r: float) -> Callable:
 
 		var b: Array = PlacementRules._box(_structures.get(str(it["struct"]["kind"]), {}), it["pos"], float(it["struct"].get("yaw", 0.0)))
 
-		if str(it["struct"]["kind"]) == "path_patch" and _near_footprint([foot], b[0], PLAYER_LEVEL_APRON_M):
+		if str(it["struct"]["kind"]) == "path_patch" and not bool(it["struct"].get("road", false)) and _near_footprint([foot], b[0], 0.001):
 			continue
 
 		boxes.append(LevelPlan.box_rect(b))
@@ -36830,8 +36840,7 @@ func _player_keep_m(id: int, foot: Array, pos: Vector3, r: float) -> Callable:
 		return maxf(k, 0.001) if LevelPlan.gap(own, p) <= PLAYER_LEVEL_APRON_M + 0.001 else k
 
 
-# The footprints (_box) of the placed pieces and blueprint sites within r of pos (not ground-following kits or attachments), as
-# _level_under_foundation reads them: what a town lot's buffer keeps (LevelPlan, TownLots.keep_fn; coordinator 1 Jan 2027: other
+# The footprints (_box) of the placed pieces and blueprint sites within r of pos (not ground-following kits or attachments): what a town lot's buffer keeps (LevelPlan, TownLots.keep_fn; coordinator 1 Jan 2027: other
 # buildings keep their height).
 func crew_piece_boxes(pos: Vector3, r: float) -> Array:
 	var out: Array = []
