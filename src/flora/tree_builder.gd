@@ -3462,9 +3462,11 @@ static func _cane_shrub(look: Dictionary, bark: Acc, leaves: Acc, rng: RandomNum
 				_cluster(crop, rng, low + Vector3(0.0, leaf_size * 1.1, 0.0), crown * float(look.get("cluster", 0.14)), look["flower"], true, rng.randi_range(5, 7))
 			elif bool(state["fruit"]) and look["fruit"] != null and not shape.is_empty():
 				# A bunch on its own stalk from the cane (fruit pass, 1 Jan 2027: diamonds heaped under the leaves).
-				# berry_out (sea buckthorn): the bunch sits out at the leaf spray's edge, where it shows (lane pictures 779db8d4: no berry showed from 3 m).
-				var on_cane: Vector3 = at + out * (leaf_size * float(look["berry_out"]) if look.has("berry_out") else minf(leaf_size * 0.15, 0.03))
-				_berry_bunch(crop, rng, on_cane, on_cane + Vector3(0.0, -minf(leaf_size * 0.45, 0.07), 0.0), shape, look["fruit"] if ripe else look["unripe"], mid)
+				var on_cane: Vector3 = at + out * minf(leaf_size * 0.15, 0.03)
+				var head: Vector3 = on_cane + Vector3(0.0, -minf(leaf_size * 0.45, 0.07), 0.0)
+				if look.has("berry_out"):   # sea buckthorn: the stalk runs from the cane out to the leaf spray's edge, where the bunch shows (lane pictures 779db8d4: no berry showed from 3 m); still joined to the cane
+					head = on_cane + out * minf(leaf_size * float(look["berry_out"]), 0.12) + Vector3(0.0, -0.02, 0.0)
+				_berry_bunch(crop, rng, on_cane, head, shape, look["fruit"] if ripe else look["unripe"], mid)
 			elif bool(state["fruit"]) and look["fruit"] != null:
 				_cluster(crop, rng, low, crown * float(look.get("cluster", 0.14)), look["fruit"] if ripe else look["unripe"], false, rng.randi_range(3, 8) if look.has("cluster") else rng.randi_range(6, 9))
 
@@ -4364,7 +4366,7 @@ const CANE_SHRUBS := {
 	"saltbush": {"fill": 14, "canes": [10, 12], "segs": 3, "thorn_n": 0, "arch": 0.3, "reach": 1.0, "sprays": 8, "rate": 0.0, "cane": Color(0.55, 0.55, 0.45), "leaf": 0.95, "fruit": Color(0.8, 0.8, 0.6), "unripe": Color(0.7, 0.75, 0.55), "flower": null, "thorns": false},
 	"elder": {"bloom_in": ["spring", "summer"], "fill": 12, "canes": [7, 9], "segs": 4, "thorn_n": 0, "arch": 0.5, "reach": 1.2, "sprays": 8, "rate": 0.5, "cluster": 0.09, "cane": Color(0.5, 0.45, 0.38), "leaf": 0.65, "fruit": Color(0.12, 0.05, 0.2), "unripe": Color(0.3, 0.5, 0.2), "flower": Color(1.0, 0.98, 0.9), "thorns": false},
 	"hawthorn": {"fill": 14, "canes": [8, 10], "segs": 4, "thorn_n": 3, "arch": 0.45, "reach": 1.1, "sprays": 8, "rate": 0.35, "cluster": 0.05, "cane": Color(0.3, 0.22, 0.16), "leaf": 0.55, "fruit": Color(0.75, 0.08, 0.1), "unripe": Color(0.55, 0.6, 0.25), "flower": Color(1.0, 0.97, 0.97), "thorns": true},
-	"sea_buckthorn": {"berry_out": 0.55, "fill": 12, "canes": [11, 12], "segs": 4, "thorn_n": 3, "arch": 0.3, "reach": 1.0, "sprays": 8, "rate": 0.5, "cluster": 0.05, "cane": Color(0.35, 0.3, 0.22), "leaf": 0.9, "fruit": Color(1.0, 0.55, 0.05), "unripe": Color(0.8, 0.7, 0.2), "flower": null, "thorns": true},
+	"sea_buckthorn": {"berry_out": 0.4, "fill": 12, "canes": [11, 12], "segs": 4, "thorn_n": 3, "arch": 0.3, "reach": 1.0, "sprays": 8, "rate": 0.5, "cluster": 0.05, "cane": Color(0.35, 0.3, 0.22), "leaf": 0.9, "fruit": Color(1.0, 0.55, 0.05), "unripe": Color(0.8, 0.7, 0.2), "flower": null, "thorns": true},
 	"wild_sage": {"bloom_in": ["spring", "summer"], "fill": 14, "canes": [10, 12], "segs": 3, "thorn_n": 0, "arch": 0.15, "reach": 0.6, "sprays": 8, "rate": 0.0, "cane": Color(0.45, 0.5, 0.35), "leaf": 0.9, "fruit": Color(0.5, 0.4, 0.3), "unripe": Color(0.5, 0.5, 0.3), "flower": Color(0.55, 0.4, 0.8), "thorns": false},
 	"rosemary": {"bloom_in": ["spring"], "fill": 16, "canes": [12, 14], "segs": 3, "thorn_n": 0, "arch": 0.1, "reach": 0.55, "sprays": 8, "rate": 0.0, "cane": Color(0.4, 0.35, 0.25), "leaf": 0.45, "fruit": Color(0.5, 0.4, 0.3), "unripe": Color(0.5, 0.5, 0.3), "flower": Color(0.55, 0.65, 0.95), "thorns": false},
 	"drakethorn": {"fill": 14, "canes": [10, 12], "segs": 4, "thorn_n": 5, "arch": 0.4, "reach": 1.1, "sprays": 6, "rate": 0.3, "cluster": 0.05, "cane": Color(0.25, 0.05, 0.08), "leaf": 0.3, "fruit": Color(0.85, 0.1, 0.1), "unripe": Color(0.5, 0.15, 0.1), "flower": null, "thorns": true},
