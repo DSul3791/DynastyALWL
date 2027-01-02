@@ -19932,7 +19932,7 @@ func _chop_stump(peer: int, inv, id: int, tool: Array) -> void:   # `tool`: the 
 	_dirty = true
 
 
-# The item number of a species' log; a species without its own log item (or a retired one: alder, willow...) gives the plain Log.
+# The item number of a species' log; a species without a live log item gives the plain Log (validate_items fails a flora tree with no live log).
 func _log_number(species: String) -> int:
 	var log_n: int = table.number_of("log_" + species)
 
