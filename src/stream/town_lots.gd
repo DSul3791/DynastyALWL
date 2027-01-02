@@ -505,6 +505,7 @@ static func _find_shift(town, t: Dictionary, w: String, rect: Dictionary) -> Var
 	var gap_m: float = float(town.cfg.get("lot_gap_m", 1.0))
 	var centre: Vector2 = Vector2(float(rect["x"]), float(rect["z"]))
 	var keep: Callable = keep_fn(town, t, {"id": "%s_%s_lot" % [t["id"], w], "rect": rect}, centre, far + float(rect["half_l"]) + float(rect["half_w"]) + 10.0, true)
+	var free: bool = bool(town.cfg.get("works", {}).get(w, {}).get("lot_free", false))
 	var fulls: int = 0
 	var r: float = step
 
@@ -515,8 +516,8 @@ static func _find_shift(town, t: Dictionary, w: String, rect: Dictionary) -> Var
 			var d: Vector2 = Vector2.from_angle(TAU * float(i) / float(n)) * r
 			var moved: Dictionary = rect.merged({"x": centre.x + d.x, "z": centre.y + d.y}, true)
 
-			if _box_near(moved, keep, gap_m):
-				continue
+			if _box_near(moved, keep, gap_m) or (not free and town.has_method("_lot_taken") and town._lot_taken(t, w, moved)):
+				continue   # _lot_taken: as ServerTown._plan_spot (pits, street house lots, other lots)
 
 			if bool(level_patches(town, t, w, moved)[2]):
 				return d

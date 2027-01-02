@@ -6189,7 +6189,7 @@ func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
 	if k >= mids.size():
 		return {}
 
-	var mid: Vector2 = mids[k] + TownLots.spot_shift(t, w, k)   # a fixed place moved off a road or building (TownLots.level_lot)
+	var mid: Vector2 = mids[k]
 	var face: Vector2 = (stone - mid).normalized() if mid.distance_to(stone) > 1.0 else -mdir   # the pavilion: its front away from the hall
 	var yaw: int = int(yaws[k]) if k < yaws.size() else posmod(int(round(rad_to_deg(atan2(face.x, face.y)) / 90.0)) * 90, 360)   # on the square's lines (a quarter turn)
 	var pieces: Array = _plan_pieces(str(wc.get("plan", "")))
@@ -6202,7 +6202,7 @@ func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
 
 	var mid_at: Array = wc.get("middle", [(lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5])   # the plan's own middle (the pavilion's hexagon), else its box's
 	var middle: Vector3 = Vector3(float(mid_at[0]), 0.0, float(mid_at[1])).rotated(Vector3.UP, deg_to_rad(float(yaw)))
-	var anchor: Vector2 = mid - Vector2(middle.x, middle.z)
+	var anchor: Vector2 = mid + TownLots.spot_shift(t, w, k) - Vector2(middle.x, middle.z)   # a fixed place moved off a road or building keeps its turn (TownLots.level_lot)
 	var box: Vector3 = Vector3((lo.x + hi.x) * 0.5, 0.0, (lo.y + hi.y) * 0.5).rotated(Vector3.UP, deg_to_rad(float(yaw)))
 	var margin: float = float(cfg.get("lot_margin_m", 2.0))
 	var across: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(float(yaw)))   # the plan's x

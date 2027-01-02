@@ -7608,6 +7608,12 @@ func _test_lot_pad() -> void:
 		"a road through the hall's box: Pax moves the hall to the nearest free place that passes (%s; %s)" % [str(shift), str(hall_t["log"].back())])
 	TL.level_lot(town, hall_t, "town_hall", 0, moved, "the town hall", "first")
 	check((hall_t["jobs"] as Array).size() == 2 and str(hall_t["jobs"].back()["id"]) == "lp_town_hall_lot0", "at the moved place the hall's lot is laid")
+	var ps_t: Dictionary = {"id": "lp", "jobs": [], "log": [], "lots": [], "centre": {"stone": [0.0, 0.0], "dir": 0.0, "hall_site": [30.0, 0.0], "half_m": 10.0}}
+	var ps0: Dictionary = town._plan_spot(ps_t, "town_hall", 0)
+	ps_t["lot_shift"] = {"town_hall": {"0": [0.0, 9.0]}}
+	var ps1: Dictionary = town._plan_spot(ps_t, "town_hall", 0)
+	check(not ps0.is_empty() and int(ps1["yaw"]) == int(ps0["yaw"]) and is_equal_approx(float(ps1["rect"]["dir"]), float(ps0["rect"]["dir"])) and (ps1["anchor"] as Vector2).is_equal_approx(ps0["anchor"] + Vector2(0.0, 9.0))
+		and is_equal_approx(float(ps1["rect"]["z"]), float(ps0["rect"]["z"]) + 9.0) and is_equal_approx(float(ps1["rect"]["x"]), float(ps0["rect"]["x"])), "a moved fixed place keeps its turn: the plan's anchor and lot box move by the shift alone (%s -> %s)" % [str(ps0), str(ps1)])
 	town.water_depth = func(_p): return 1.0   # no free place anywhere near
 	var wet_t: Dictionary = {"id": "lp", "log": [], "town_hall": {"state": "site", "try": 0}, "jobs": []}
 	TL.level_lot(town, wet_t, "town_hall", 0, rect, "the town hall", "first")
