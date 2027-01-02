@@ -1077,7 +1077,7 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 		_logs_near_msec = now
 		_logs_near = []
 
-		for id in _world:
+		for id in _rows_near(feet, PUSH_NEAR_M + 2.0):   # the near rows (a Felled trunk filed by its length, _close_pad), not every row (CLIENT_LOOPS_1JAN.md item 3)
 			var entry: Dictionary = _world[id]
 
 			if not entry.get("log", false) or _falling.has(id):   # a log pile is a solid body of its own (_dress_log_pile): the walker stands on it and walks on it
@@ -1087,6 +1087,8 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 
 			if Vector2(spot.x - feet.x, spot.z - feet.z).length() <= PUSH_NEAR_M + 2.0:
 				_logs_near.append(id)
+
+		_logs_near.sort()   # id order, so the pushes do not depend on the cell order
 
 	var out: Vector3 = Vector3.ZERO
 	var level: Vector3 = Vector3(move.x, 0.0, move.z)
@@ -1566,13 +1568,19 @@ func bed_id_at(point: Vector3) -> int:
 
 # Every bed and plot standing (not a blueprint site) as [id, position, half footprint + 5 cm, yaw degrees], read once for a whole hoe grid (held_item._grid_request).
 func bed_rows(near: Vector3 = Vector3.INF, radius: float = 0.0) -> Array:   # `near`/`radius`: only the beds within that flat distance (the hoe grid's area)
+	var every: Array = _cached_rows("beds", _beds_walk)   # every bed, kept until the rows change (the hoe grid asks ten times a second)
+
+	if not near.is_finite():
+		return every
+
+	return every.filter(func(row: Array) -> bool: return Vector2((row[1] as Vector3).x - near.x, (row[1] as Vector3).z - near.z).length() <= radius)
+
+
+func _beds_walk() -> Array:
 	var rows: Array = []
 
 	for id in _world:
 		if not _world[id].has("yaw") or int(_world[id]["state"]) < 5 or _world[id].get("site") != null:   # a plot's blueprint site is not a bed yet (the server refuses it)
-			continue
-
-		if near.is_finite() and Vector2(_world[id]["pos"].x - near.x, _world[id]["pos"].z - near.z).length() > radius:
 			continue
 
 		var def: Dictionary = _structure_by_state(int(_world[id]["state"]))
@@ -4887,8 +4895,8 @@ func structure_id_near(point: Vector3, reach: float = 3.5, skip_sites: bool = fa
 func site_on_ray(from: Vector3, dir: Vector3, reach: float, solid_m: float = INF) -> int:
 	var rows: Array = []
 
-	for id in _rows_near(from, reach + 6.0):
-		if _world[id].get("site") != null and _world[id].has("yaw") and (_world[id]["pos"] as Vector3).distance_to(from) <= reach + 6.0:
+	for id in (_rows_near(from, reach + 6.0).keys() if close_off else _site_rows()):
+		if _world.has(id) and _world[id].get("site") != null and _world[id].has("yaw") and (_world[id]["pos"] as Vector3).distance_to(from) <= reach + 6.0:
 			rows.append([int(id), site_shapes(int(id))])
 
 	var met: Array = pick_site_meet(rows, from, dir, reach, solid_m)
@@ -4897,6 +4905,26 @@ func site_on_ray(from: Vector3, dir: Vector3, reach: float, solid_m: float = INF
 
 
 var site_meet_m: float = INF   # how far along the ray the last site_on_ray met its blueprint (INF for none)
+var _site_ids: Array = []         # the rows with a blueprint site, as of _site_serial (site_on_ray)
+var _site_serial: int = -1
+var _site_size: int = -1
+
+
+# The ids of the rows with a site, walked again only after the rows changed (world_serial: a row made, drawn again or forgotten; a site
+# begun or finished draws its row again). site_on_ray's 46 m reach is wider than the near rows' cap, so it walked every row ten times a second
+# while a hammer or a kit was held (CLIENT_LOOPS_1JAN.md item 2).
+func _site_rows() -> Array:
+	if _site_serial != world_serial or _site_size != _world.size():
+		_site_ids = []
+
+		for id in _world:
+			if _world[id].get("site") != null:
+				_site_ids.append(id)
+
+		_site_serial = world_serial
+		_site_size = _world.size()
+
+	return _site_ids
 
 
 # How far along the ray from `from` the first solid thing stands (a finished wall, the ground), within `reach`; INF with nothing hit or no world.
@@ -5150,6 +5178,10 @@ func structure_rows() -> Array:
 
 # Every foundation and building piece standing as {"pos", "state", "yaw"}: what new pieces snap to and stand on.
 func foundation_rows() -> Array:
+	return _cached_rows("foundation", _foundation_walk)
+
+
+func _foundation_walk() -> Array:
 	var rows: Array = []
 
 	for id in _world:
@@ -5287,6 +5319,10 @@ func _bin_material(number: int) -> StandardMaterial3D:
 
 # The table tops a Serving Platter's ghost may snap to: the placed structures of `states` (its attach_kinds) with their turn, as the server's _surface_rows.
 func surface_rows(states: Dictionary) -> Array:
+	return _cached_rows("surface " + str(states.keys()), _surface_walk.bind(states))
+
+
+func _surface_walk(states: Dictionary) -> Array:
 	var rows: Array = []
 
 	for id in _world:
@@ -5316,7 +5352,10 @@ func mine_left_at(feet: Vector3) -> int:
 	var rows: Array = []
 	var left: Array = []
 
-	for id in _world:
+	var near: Array = _rows_near(feet, 8.0).keys()   # the near rows, not every row four times a second (CLIENT_LOOPS_1JAN.md item 4)
+	near.sort()   # id order, so stand_pick (the first guide that holds the feet) does not depend on the cell order
+
+	for id in near:
 		var w: Dictionary = _world[id]
 
 		if w.has("mine_left") and not bool(w.get("mine_done", false)) and (w["pos"] as Vector3).distance_to(feet) < 8.0:
@@ -5329,6 +5368,27 @@ func mine_left_at(feet: Vector3) -> int:
 
 
 func placement_rows() -> Array:
+	return _cached_rows("placement", _placement_walk)
+
+
+# The walks behind the building ghost's rows (placement, foundation, surface, beds), kept until the rows change (world_serial: a row made, drawn
+# again, moved or forgotten; or the row count). The ghost asked for them ten times a second while a hammer, a kit or a hoe was held, each a walk
+# of every row making a dictionary a piece (CLIENT_LOOPS_1JAN.md item 2). Each ask gets its own copy of the list (the blueprint plan preview
+# appends the plan's foundations to it); the row dictionaries are shared: read them, never change them.
+var _rows_cache: Dictionary = {}   # name -> [world_serial, row count, rows]
+
+
+func _cached_rows(key: String, walk: Callable) -> Array:
+	var kept: Array = _rows_cache.get(key, [])
+
+	if kept.is_empty() or int(kept[0]) != world_serial or int(kept[1]) != _world.size():
+		kept = [world_serial, _world.size(), walk.call()]
+		_rows_cache[key] = kept
+
+	return (kept[2] as Array).duplicate()   # a shallow copy: an append by the caller never reaches the kept rows
+
+
+func _placement_walk() -> Array:
 	var rows: Array = []
 
 	for id in _world:
