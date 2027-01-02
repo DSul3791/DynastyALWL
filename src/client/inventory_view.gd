@@ -669,7 +669,7 @@ func _input(event: InputEvent) -> void:
 		return
 
 	if event is InputEventMouseButton:
-		if not typing.get_global_rect().has_point(typing.get_global_mouse_position()):
+		if event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE] and not typing.get_global_rect().has_point(typing.get_global_mouse_position()):
 			typing.release_focus()
 	elif event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
 		typing.release_focus()

@@ -28812,19 +28812,20 @@ func map_marks_near(at: Vector3, r: float) -> Array:
 		elif it.has("boulder"):
 			var info: Dictionary = it["boulder"]
 
-			var kind: String = str(info.get("ore", "stone"))   # a plain rock is "stone", labelled "Rock" as the client names it
+			var kind: String = str(info.get("ore", "stone"))   # a plain rock is "stone"
 
-			if int(it["count"]) < int(info.get("total", 0)) and int(it["count"]) > 0 and MAP_ORE_LABELS.has(kind):
-				out.append(["ore_rock:" + kind, it["pos"].x, it["pos"].z, MAP_ORE_LABELS[kind]])
+			if int(it["count"]) < int(info.get("total", 0)) and int(it["count"]) > 0:
+				out.append(["ore_rock:" + kind, it["pos"].x, it["pos"].z, _map_rock_label(kind)])
 		elif it.has("struct") and str(it["struct"].get("kind", "")) == "path_patch":
 			out.append(["road" if bool(it["struct"].get("road", false)) else "path", it["pos"].x, it["pos"].z, ""])
 
 	return out
 
 
-# boulders.json ore items, the own-rock kinds of ore "rocks" and a plain rock ("stone"): every rock a person starts is marked (Dave 2 Jan 2027: "if I
-# hit a rock that says limestone or anything else it doesnt [map it]. I expect it should"). Names as the client labels the rock (inventory_view.boulder_label).
-const MAP_ORE_LABELS := {"copper": "Copper", "tin": "Tin", "iron": "Iron", "coal": "Coal", "salt": "Salt", "meteorite": "Meteorite", "limestone": "Limestone", "chalk": "Chalk", "marble": "Marble", "stone": "Rock"}
+# A started rock's Map label: every rock is marked, whatever it holds (Dave 2 Jan 2027: "if I hit a rock that says limestone or anything else it doesnt
+# [map it]. I expect it should"): an ore, an own rock (limestone, chalk, marble), a pocket find (gold, silver, a gem) by name; a plain rock "Rock".
+func _map_rock_label(kind: String) -> String:
+	return "Rock" if kind == "stone" else kind.capitalize()
 
 
 func _map_catch(peer: int, from: Variant) -> void:

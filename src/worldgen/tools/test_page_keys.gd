@@ -5,7 +5,7 @@ extends SceneTree
 # the focus instead of reaching the game. inventory_view._input gives the keys back:
 #   1. Tab in a focused search box leaves the box (the key goes on to terrain_client, which swaps or closes the screen);
 #   2. Enter leaves the box;
-#   3. a click outside the box leaves it;
+#   3. a click outside the box leaves it; the wheel does not;
 #   4. a letter still types (the box keeps the focus), and nothing happens while no screen is open.
 #   godot --headless --path . --script res://src/worldgen/tools/test_page_keys.gd
 
@@ -45,6 +45,7 @@ func _initialize() -> void:
 	root.add_child(box)
 	view._search = box
 	await process_frame   # nodes added to root enter the tree after a frame
+	view.set_process(false)   # no setup(): its frame work needs the game round it
 	view.open = true
 
 	box.grab_focus()
@@ -56,6 +57,15 @@ func _initialize() -> void:
 	box.grab_focus()
 	view._input(key(KEY_ENTER))
 	check(not focused(view), "Enter leaves the search box: I closes the inventory again")
+
+	box.grab_focus()
+	var wheel: InputEventMouseButton = InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	box.position = Vector2(5000.0, 5000.0)
+	view._input(wheel)
+	check(focused(view), "the wheel scrolls the list: the search box keeps the focus")
+	box.position = Vector2(10.0, 10.0)
 
 	box.grab_focus()
 	var click: InputEventMouseButton = InputEventMouseButton.new()
