@@ -23979,7 +23979,7 @@ func _holds_up(base: Dictionary, base_id: int) -> bool:
 		supported = _supported_ids(rows, base_id, flat, asked)   # a field of ceilings: the trace first, so a ceiling beside `base` that still reaches the ground needs no snaps (Lane A 0f82f7ce: about 20 cells, two snaps each, 114 ms)
 
 	for row in near:
-		if level.has(row) and supported.has(int(row["id"])):
+		if level.has(row) and supported.has(int(row["id"])) and not supported.has(-1):
 			continue   # a ceiling at its height that reaches the ground without `base`: it does not rest on `base`
 		var kit: String = str(_structures[str(_items[int(row["id"])]["struct"]["kind"])]["kit"])
 		var at: Vector2 = Vector2(row["pos"].x, row["pos"].z)
@@ -24107,6 +24107,7 @@ func _supported_ids(rows: Array, base_id: int, centre: Vector2, want: Dictionary
 	for r in pool:   # still growing after SUPPORT_PASSES: never refuse on a guess
 		held[int(r["id"])] = true
 
+	held[-1] = true   # marks the guess: _holds_up then skips no snap on it
 	return held
 
 
