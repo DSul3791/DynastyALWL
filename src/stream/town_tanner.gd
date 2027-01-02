@@ -149,4 +149,4 @@ static func _has_scraper(rec: Dictionary) -> bool:
 
 static func _tan_secs(town, item: String, n: int) -> float:
 	var tc: Dictionary = town.cfg.get("tanner", {})
-	return float(tc.get("craft_s", {}).get(item, 20.0)) * float(n) * float(tc.get("time_x", 6.0))   # craft_s: the recipes' own (recipes.json)
+	return float(tc.get("craft_s", {}).get(item, 20.0)) * float(n) * float(tc.get("time_x", 24.0))   # craft_s: the recipes' own (recipes.json)

@@ -270,6 +270,8 @@
 				"Harvested from wild cherry"
 			],
 			"used_for": [
+				"Used in Cherry pie",
+				"Used in Cherry preserve",
 				"Used in Fruit juice"
 			],
 			"obtainable_now": true
@@ -374,7 +376,8 @@
 			"used_for": [
 				"Used in Baked apples",
 				"Used in Fruit juice",
-				"Used in Fruit leather"
+				"Used in Fruit leather",
+				"Used in Sloe jelly"
 			],
 			"obtainable_now": true
 		},
@@ -879,6 +882,7 @@
 				"Used in Blueberry compote",
 				"Used in Blueberry jam",
 				"Used in Candied angelica",
+				"Used in Cherry preserve",
 				"Used in Fruit leather",
 				"Used in Hedgerow cordial",
 				"Used in Nut cake",
@@ -886,6 +890,7 @@
 				"Used in Plum jam",
 				"Used in Preserved damsons",
 				"Used in Quince paste",
+				"Used in Sloe jelly",
 				"Used in Stewed pears",
 				"Used in Unbaked chestnut cakes",
 				"Used in Unbaked honey loaf",
@@ -1538,7 +1543,8 @@
 				"Picked from blackthorn in season"
 			],
 			"used_for": [
-				"Used in Fruit juice"
+				"Used in Fruit juice",
+				"Used in Sloe jelly"
 			],
 			"obtainable_now": true
 		},
@@ -2054,7 +2060,8 @@
 			],
 			"used_for": [
 				"Used in Fruit juice",
-				"Used in Roasted pears"
+				"Used in Roasted pears",
+				"Used in Stewed pears"
 			],
 			"obtainable_now": true
 		},
@@ -2182,6 +2189,7 @@
 				"Used in Rock pile",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Triangle foundation",
+				"Used in Sand (ground stone)",
 				"Used in Sawmill",
 				"Used in Smoker",
 				"Used in Stone - Arrow",
@@ -3493,7 +3501,11 @@
 			"name": "Sand",
 			"kind": "material",
 			"description": "A shovelful of sand.",
-			"how_to_get": [],
+			"how_to_get": [
+				"Make by hand in the inventory (I): 1 Gravel. Keep 1 Stone in your pack (not used up).",
+				"Make at the Mortar and pestle: 3 Stone.",
+				"Dig sand or beach ground with a shovel: 1 to 3 a dig."
+			],
 			"used_for": [
 				"Used in Clay mortar",
 				"Used in Concrete"
@@ -3504,8 +3516,11 @@
 			"name": "Gravel",
 			"kind": "material",
 			"description": "A shovelful of small stones and grit.",
-			"how_to_get": [],
+			"how_to_get": [
+				"Dig gravel ground with a shovel: 1 to 2 a dig, with a stone."
+			],
 			"used_for": [
+				"Used in Sand (crushed gravel)",
 				"Used in Sling stone",
 				"Dug gravel. Dig and fill the ground with it; planned for paths and cobble floors."
 			],
@@ -3971,6 +3986,7 @@
 				"Used in Baked potato",
 				"Used in Berry pie",
 				"Used in Berry tart",
+				"Used in Cherry pie",
 				"Used in Egg and nettle fry",
 				"Used in Fire arrow",
 				"Used in Hearty pottage",
@@ -6803,6 +6819,7 @@
 				"Used in Banana fritter batter",
 				"Used in Berry pie",
 				"Used in Berry tart",
+				"Used in Cherry pie",
 				"Used in Hearty pottage",
 				"Used in Hearty pottage (cooking pot)",
 				"Used in Unbaked apple pie",
@@ -8978,7 +8995,8 @@
 				"Used in Baked apples",
 				"Used in Fruit juice",
 				"Used in Fruit leather",
-				"Used in Roasted early apples"
+				"Used in Roasted early apples",
+				"Used in Sloe jelly"
 			],
 			"obtainable_now": true
 		},
@@ -8993,7 +9011,8 @@
 				"Used in Baked apples",
 				"Used in Fruit juice",
 				"Used in Fruit leather",
-				"Used in Roasted summer apples"
+				"Used in Roasted summer apples",
+				"Used in Sloe jelly"
 			],
 			"obtainable_now": true
 		},
@@ -9008,7 +9027,8 @@
 				"Used in Baked apples",
 				"Used in Fruit juice",
 				"Used in Fruit leather",
-				"Used in Roasted autumn apples"
+				"Used in Roasted autumn apples",
+				"Used in Sloe jelly"
 			],
 			"obtainable_now": true
 		},
@@ -9023,7 +9043,8 @@
 				"Used in Baked apples",
 				"Used in Fruit juice",
 				"Used in Fruit leather",
-				"Used in Roasted keeping apples"
+				"Used in Roasted keeping apples",
+				"Used in Sloe jelly"
 			],
 			"obtainable_now": true
 		},
@@ -9040,6 +9061,7 @@
 				"Used in Fruit juice",
 				"Used in Fruit leather",
 				"Used in Roasted cooking apples",
+				"Used in Sloe jelly",
 				"Used in Unbaked apple pie"
 			],
 			"obtainable_now": true
@@ -9053,7 +9075,8 @@
 			],
 			"used_for": [
 				"Used in Fruit juice",
-				"Used in Roasted summer pears"
+				"Used in Roasted summer pears",
+				"Used in Stewed pears"
 			],
 			"obtainable_now": true
 		},
@@ -9080,7 +9103,8 @@
 			],
 			"used_for": [
 				"Used in Fruit juice",
-				"Used in Roasted winter pears"
+				"Used in Roasted winter pears",
+				"Used in Stewed pears"
 			],
 			"obtainable_now": true
 		},
@@ -9092,6 +9116,8 @@
 				"Picked from sour cherry"
 			],
 			"used_for": [
+				"Used in Cherry pie",
+				"Used in Cherry preserve",
 				"Used in Fruit juice"
 			],
 			"obtainable_now": true
@@ -9138,6 +9164,7 @@
 			],
 			"used_for": [
 				"Used in Fruit juice",
+				"Used in Plum jam",
 				"Used in Preserved damsons"
 			],
 			"obtainable_now": true
@@ -9262,9 +9289,9 @@
 		"plum_jam": {
 			"name": "Plum jam",
 			"kind": "food",
-			"description": "Plums boiled down with honey. Keeps through winter in a crock.",
+			"description": "Plums or damsons boiled down with honey. Keeps through winter in a crock.",
 			"how_to_get": [
-				"Make at the Campfire pot: 3 Plums, 1 Honey. Makes 2."
+				"Make at the Campfire pot: 3 Plums or damsons, 1 Honey. Makes 2."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9272,9 +9299,9 @@
 		"stewed_pears": {
 			"name": "Stewed pears",
 			"kind": "food",
-			"description": "Pears stewed soft in honey. Good hot or cold.",
+			"description": "Any pears stewed soft in honey. Good hot or cold.",
 			"how_to_get": [
-				"Make at the Campfire pot: 4 Autumn pear, 2 Honey. Makes 4."
+				"Make at the Campfire pot: 4 Pears, 2 Honey. Makes 4."
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9670,7 +9697,8 @@
 				"Used in Baked apples",
 				"Used in Fruit juice",
 				"Used in Fruit leather",
-				"Used in Roasted wild apples"
+				"Used in Roasted wild apples",
+				"Used in Sloe jelly"
 			],
 			"obtainable_now": true
 		},
@@ -10881,7 +10909,7 @@
 		"log_bench": {
 			"name": "Log - Bench",
 			"kind": "structure",
-			"description": "A thick split-log seat on two log rounds. Seats one.",
+			"description": "A thick split-log seat on two log rounds. Seats two.",
 			"how_to_get": [
 				"Hold a hammer, right click and pick Log - Bench: 1 Log."
 			],

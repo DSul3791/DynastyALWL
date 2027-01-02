@@ -91,7 +91,7 @@ func _share_left(st: Dictionary) -> float:
 
 # Placing one with the hammer (server_items._place hands it over once the blueprint is known and allowed). at: the ghost's spot, yaw_deg its
 # turn (section yaw), code: pitch + PITCH_OFFSET. Snapped again here from the sections standing, so the client's ghost only proposes. Returns the refusal said to the player, "" when placed. any_reach: the look rig's (admin_lay), no reach limit.
-func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionary, any_reach: bool = false) -> String:
+func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionary, any_reach: bool = false, from_plan: bool = false) -> String:   # from_plan: a saved plan's piece, from PLAN_PIECE_REACH_M
 	var c: Dictionary = cfg()
 
 	if not host._peer_pos.has(peer) or not at.is_finite():
@@ -99,7 +99,7 @@ func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionar
 		host._say(peer, refused)
 		return refused
 
-	if not any_reach and (host._peer_pos[peer] as Vector3).distance_to(at) > host.PLACE_REACH_M:
+	if not any_reach and (host._peer_pos[peer] as Vector3).distance_to(at) > PlacementRules.place_reach_of(not blueprint.is_empty(), from_plan, host.PLACE_REACH_M):   # a blueprint from BLUEPRINT_REACH_M (R-BUILD-BLUEPRINT-REACH)
 		var refused: String = "Too far to place that."
 		host._say(peer, refused)
 		return refused
@@ -121,6 +121,15 @@ func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionar
 		var refused: String = "%s stands there: a mine shaft needs open ground." % standing
 		host._say(peer, refused)
 		return refused
+
+	var mouth: bool = not host.ground_height.is_valid() or origin.y >= float(host.ground_height.call(origin.x, origin.z)) - PlacementRules.BLOCK_UNDER_M
+
+	if mouth and peer != host.CREW_PEER:   # a section that starts at the surface takes the blockers of any piece (R-BUILD-BLUEPRINT-BLOCKERS), not a deeper one
+		var blocked: String = host._footprint_refusal(KIND, origin, int(round(yaw)), true, PlacementRules.clear_box(host._structures_cfg, KIND, origin, yaw, true))
+
+		if blocked != "":
+			host._say(peer, blocked)
+			return blocked
 
 	if NpcCamp.within_keep(origin) or NpcCamp.within_keep(middle):
 		var why: String = PlacementRules.reason_text(NpcCamp.keep_reason(middle if NpcCamp.within_keep(middle) else origin))

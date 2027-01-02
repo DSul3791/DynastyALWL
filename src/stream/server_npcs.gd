@@ -1005,6 +1005,10 @@ func _step_chore(npc: Dictionary, plan: Dictionary, dt: float) -> void:
 	npc.erase("detour")
 	npc.erase("goal_was")
 	_halt(npc, dt)
+
+	if bool(plan.get("sit", false)) and plan.get("seat") is Vector3 and Vector2((plan["seat"] as Vector3).x - npc["pos"].x, (plan["seat"] as Vector3).z - npc["pos"].z).length() <= 1.6:
+		npc["pos"] = Vector3((plan["seat"] as Vector3).x, npc["pos"].y, (plan["seat"] as Vector3).z)   # onto his seat spot, at his own (edited) ground height, as a player's E does (Dave 2 Jan 2027: two to a bench, the left side first; a player sees the spot taken)
+
 	npc["state"] = SLEEP if bool(plan.get("sleep", false)) else (SIT if bool(plan.get("sit", false)) else (WORK if bool(plan.get("work", false)) else STAND))   # a town worker camping at night, or on a bench making tools (server_town.gd plan)
 	var look: Vector3 = npc.get("look", Vector3.INF)
 	_turn_to(npc, look if look != Vector3.INF else plan.get("face", Vector3.INF), dt)   # nervous: anyone inside watch_m is watched, even over a chore
