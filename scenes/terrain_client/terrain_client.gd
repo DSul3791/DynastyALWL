@@ -2260,26 +2260,26 @@ func _welcome_body(info: Dictionary) -> void:
 		var source: String = _record_drink_here()
 
 		if source != "":
-			return {"prompt": "%s — Press E to %s" % [source, "fill" if room else "drink"], "tap": items.drink}
+			return {"prompt": "%s — Press E to %s" % [source, "fill" if room else "drink"], "tap": items.drink, "held": true}   # no point: with nothing aimed it beats an unaimed piece (current_interaction)
 
 		if items.thirst >= 100:
 			return {}
 
 		# The sea (Dave 24 Nov 2026: "when you try to drink water from the ocean it should tell you that is too salty"): E asks, and the server
 		# answers that it is too salty (server_items _drink_water); there was no prompt and E did nothing.
-		return {"prompt": "Sea water — Press E to drink", "tap": items.drink} if not items.held_container_has_water() and _sea_in_reach() else {})
+		return {"prompt": "Sea water — Press E to drink", "tap": items.drink, "held": true} if not items.held_container_has_water() and _sea_in_reach() else {})
 	# The sea's edge (Sonny, 31 Oct 2026; the server half is ACT_GATHER_EDGE): with a container shore_nodes.json lists (bucket, clay jug, clay pot, waterskin) in the pack E fills it with sea water; otherwise on a tide-line node
 	# (data/items/shore_nodes.json) E gathers it. Shown only where the server would not refuse (ShoreRules.prompt), so before the plain drink prompt.
 	items.register_interactable("gather_edge", 34, func():
 		var text: String = _shore_prompt()
-		return {"prompt": text, "tap": _shore_tap} if text != "" else {})
+		return {"prompt": text, "tap": _shore_tap, "held": true} if text != "" else {})   # "held": an unaimed piece near by does not take its E (current_interaction)
 	# Snowballs (SNOWBALL_PLAN.md, 23 Dec 2026; the server half is ACT_GATHER_EDGE b 1): on lying snow, out in the open, with an empty hand,
 	# E packs one (a snowball in hand packs more). Priority 48: the last fallback, so it hides no other E action (a plant, a print, a sign).
 	items.register_interactable("snowball", 48, func():
 		var snow: float = float(sound.weather.ground_snow) if sound != null and sound.weather != null else 0.0
 		return {"prompt": "Press E to pack a snowball", "tap": func(): net.inventory_action.rpc_id(1, NetScript.ACT_GATHER_EDGE, 0, 1, 0, body.global_position)} if body != null and snow >= 0.5 and held != null and (held.held_id() == "" or held.held_id() == "snowball") and float(sound.weather.roofed) < 0.5 else {})
 	items.register_interactable("drink_held", 36, func():
-		return {"prompt": "Press E to drink", "tap": func(): items.eat_slot(items.held_container_slot())} if items.thirst < 100 and items.held_container_has_water() else {})
+		return {"prompt": "Press E to drink", "tap": func(): items.eat_slot(items.held_container_slot()), "held": true} if items.thirst < 100 and items.held_container_has_water() else {})   # "held": with nothing aimed it beats a wall or fire near by (silent-actions row 4)
 	# Reading a trail sign (hunting thread, 23 Nov 2026): the sign the reticle is on within read_m; E tells what it is, and with more Tracking
 	# which way its trail runs and when its animal uses it (trail_signs.gd read_text). Client only.
 	items.register_interactable("trail_sign", 46, func():
@@ -6737,6 +6737,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			held.press_slot(9)
 		elif KeyBindings.matches(event, "interact") and items != null:
 			if items.riding_id != 0 or not _name_tame():   # in the saddle E only gets off (G1 riding)
+				send_position_now()   # the server judges E's reach from where we stand now, not 0.2 s ago (silent-actions row 3)
 				items.press_e()
 		elif KeyBindings.matches(event, "starter_items") and items != null:
 			if items.admin_craft:   # free items only while Admin mode is on (Dave 11 Nov 2026)
