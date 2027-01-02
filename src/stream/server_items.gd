@@ -22,6 +22,7 @@ const LevelPlan := preload("res://src/shared/level_plan.gd")   # the one levelli
 const GroundCollapse := preload("res://src/stream/ground_collapse.gd")   # dug-out ground joined to nothing falls (R-WORLD-FLOATING-GROUND)
 const EditedGroundScript := preload("res://src/stream/edited_ground.gd")
 const RockSkirt := preload("res://src/shared/rock_skirt.gd")
+const RockShape := preload("res://src/shared/rock_shape.gd")   # real rock shapes and colours (Dave 1 Jan 2027, ROCK_SHAPES_PLAN.md): shape, tip, sink, colour of a rock row
 const BoulderFall := preload("res://src/shared/boulder_fall.gd")   # a dug-under boulder's drop and who it lands on (boulders step 2)   # a worked rock's size now (Dave 21 Nov 2026: shrinks from the first blow)
 const SnowWalk := preload("res://src/shared/snow_walk.gd")   # walking on snow and snowshoes (Part C plan 7)
 const FellPose := preload("res://src/flora/fell_pose.gd")
@@ -4329,13 +4330,13 @@ func _settled(position: Vector3) -> Vector3:
 # rock, so the ground left round its middle held it up over a dug hole; the look below starts at its underside (BOULDER_FOOT_SHARE x r under the spot).
 const BOULDER_FOOT_SHARE := 0.18   # the drawn rock's underside below its spot (inventory_view _size_boulder: a fifth of the lump's height under it; its top BOULDER_TOP_SHARE over)
 
-func _rock_settled(pos: Vector3, r: float) -> Vector3:
+func _rock_settled(pos: Vector3, r: float, row: Dictionary = {}) -> Vector3:
 	var rest: Vector3 = _settled(pos)
 
 	if not floor_below.is_valid() or r <= 0.0:
 		return rest
 
-	var foot: float = pos.y - BOULDER_FOOT_SHARE * BoulderWear.tall_of(r) * r   # a bigger rock is drawn taller (BoulderWear.tall_of), its underside lower
+	var foot: float = pos.y - _rock_foot_share(row, r) * r   # a bigger rock is drawn taller (BoulderWear.tall_of), its underside lower; a shaped rock as stamped (RockShape)
 	var under: float = float(floor_below.call(Vector3(pos.x, foot, pos.z)))
 
 	if not is_nan(under) and under < foot - 0.05 and pos.y - (foot - under) < rest.y:
@@ -4366,6 +4367,39 @@ func _rock_top_share(r: float) -> float:
 	return BOULDER_TOP_SHARE * BoulderWear.tall_of(r)
 
 
+# A rock row's drawn top over its spot as a share of its radius now: its shape's stamped top ("ts", RockShape.look: the client draws and
+# collides with the same number), else the plain rule above (river ore rocks, rows from before the shapes).
+func _rock_share_of(row: Dictionary, r: float) -> float:
+	return float(row["ts"]) if row.has("ts") else _rock_top_share(r)
+
+
+# A rock row's drawn underside under its spot as a share of its radius now ("fs", RockShape.look), else BOULDER_FOOT_SHARE by its size.
+func _rock_foot_share(row: Dictionary, r: float) -> float:
+	return float(row["fs"]) if row.has("fs") else BOULDER_FOOT_SHARE * BoulderWear.tall_of(r)
+
+
+# Gives a rock row its shape, tip, sink and stone colour (Dave 1 Jan 2027: "make a few of the right shapes then recolor or texture them and
+# rotate and bury them"; ROCK_SHAPES_PLAN.md): all from its key, its "ang", a crag's lean and the bedrock at its spot, so it is the same after
+# every restart and for every player (nothing saved). A river ore rock keeps its own look (RockShape.stamps). Returns the row.
+func _rock_stamp(row: Dictionary, key: int, spot: Vector3) -> Dictionary:
+	if RockShape.stamps(row):
+		row.merge(RockShape.look(key, float(row.get("ang", -1.0)), row.has("tilt"), _bedrock_at(spot), float(row.get("radius", 0.5)), spot), true)
+
+	return row
+
+
+# The rocks.json name of the bedrock at a rock's own spot ("" unknown). Read at the spot each time (a few lookups): a cache by column made the
+# look depend on which rock of the column was laid first (review 1 Jan 2027).
+var _bedrock_read: Callable   # the laying-out cell's bound bedrock read (exact anywhere: a spot off its tile takes the general path), else none
+
+
+func _bedrock_at(spot: Vector3) -> String:
+	if _bedrock_read.is_valid():
+		return str(_bedrock_read.call(spot))   # no generator lock per rock (cell_reads.gd: a lock a read stalled a cell 409 ms)
+
+	return str(rock_near.call(spot)) if rock_near.is_valid() else ""
+
+
 # The highest building floor top (a foundation's, or a floor piece's: the storey above's floor) or boulder top over `at` at most 5 cm above it, NAN
 # where none: only the records near it (`near`, else _ids_near), never a walk of every record. A stack dropped standing on a boulder lay inside the
 # rock. A blueprint site holds nothing up (as everywhere else): a stack there lies on the ground. `rocks` false: building floors only.
@@ -4381,13 +4415,20 @@ func _floor_top_below(at: Vector3, near: Array = [], rocks: bool = true) -> floa
 		if it.has("boulder") and not rocks:
 			continue
 
-		if it.has("boulder"):   # a boulder's drawn top (inventory_view _size_boulder: its hull rises BOULDER_TOP_SHARE x its radius over its spot), rounded off to its edge
-			# shortcut: a crag (rock_fields, "tilt") is taken upright here though the client leans it with its steep face; a stack dropped on one may rest a little off its drawn top
+		if it.has("boulder"):   # a boulder's drawn top: a shaped rock's touch faces (RockShape.top_at, with its yaw and crag lean); an old row's dome (BOULDER_TOP_SHARE x its radius over its spot), rounded off to its edge
+			# shortcut: an old unshaped crag (rock_fields, "tilt") is taken upright here though the client leans it; a stack dropped on one may rest a little off its drawn top
 			var r: float = BoulderWear.size_left(float(it["boulder"].get("radius", 0.0)), int(it["count"]), int(it["boulder"].get("total", it["count"])))
 			var d: float = Vector2(at.x - it["pos"].x, at.z - it["pos"].z).length()
 
 			if r > 0.0 and d < r:
-				var rock: float = float(it["pos"].y) + _rock_top_share(r) * r * sqrt(1.0 - (d / r) * (d / r))
+				var rock: float = float(it["pos"].y) + _rock_share_of(it["boulder"], r) * r * sqrt(1.0 - (d / r) * (d / r))
+
+				if it["boulder"].has("sh"):   # a shaped rock: the top of what a player touches there (a flat block or slab is flat, not a dome)
+					var over: float = RockShape.top_at(it["boulder"], r, Vector2(at.x - it["pos"].x, at.z - it["pos"].z))
+					rock = float(it["pos"].y) + over if not is_nan(over) else NAN
+
+				if is_nan(rock):
+					continue
 
 				if rock <= at.y + 0.05 and (is_nan(best) or rock > best):
 					best = rock
@@ -4473,7 +4514,7 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 			# A boulder dug under comes down into the hole (Dave 19 Nov 2026, boulders PLAN.md stage 1: boulders floated when dug under):
 			# it rests on what is left under its middle, like a loose item. Nothing is saved: laid out again it is settled on the saved digs the same way.
 			if Vector2(it["pos"].x - centre.x, it["pos"].z - centre.z).length() <= radius + size_now + 0.5:
-				var rest: Vector3 = _rock_settled(it["pos"], size_now)
+				var rest: Vector3 = _rock_settled(it["pos"], size_now, info)
 
 				if rest != it["pos"]:
 					var from: Vector3 = it["pos"]
@@ -4484,7 +4525,7 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 					if (info.get("skirt", []) as Array).size() >= 3:
 						info["skirt"][2] = snappedf(float(info["skirt"][2]) + from.y - rest.y, 0.01)   # its talus stays on the ground where it lay
 
-					_boulder_fell(from, rest, size_now)
+					_boulder_fell(from, rest, size_now, info)
 				elif fill:
 					# A boulder a fill heaped over comes up onto it (Dave 3 Dec 2026, R-WORLD-ON-GROUND: nothing that lies on the ground is hidden under it).
 					var up: Vector3 = _edit_rest(it["pos"], centre, radius, _ids_near(it["pos"], FLOOR_ROWS_REACH_M).filter(func(n): return n != id) + [-1], true)   # -1: never an empty list, which would look the boulder itself up
@@ -4614,14 +4655,26 @@ func _settle_skirt(id: int, centre: Vector3, radius: float) -> void:
 # comes down leaves them at BoulderFall.GLANCE_HP, and from a big drop knocks them out (the strain faint, as a long fall). The players, the
 # NPCs and the animals round it are looked at. An NPC (NPC same rules, Dave 23 Dec 2026) is left at 1 health crushed, GLANCE_HP struck, and
 # knocked out as a player (crushed, or struck from GLANCE_FAINT_M). shortcut: an NPC is never killed (ServerNpcs.hit_npc keeps 1).
-func _boulder_fell(from: Vector3, to: Vector3, r: float) -> void:
+# The rock's top share over a body at `at` as the rock comes down: for a shaped rock the surface right there (a player on a crag's shoulder, under
+# its peak, rides it down: review 1 Jan 2027), else its highest point.
+func _fall_share(row: Dictionary, r: float, from: Vector3, at: Vector3, share: float) -> float:
+	if not row.has("sh") or r <= 0.0 or Vector2(at.x - from.x, at.z - from.z).length() >= r + BoulderFall.GLANCE_M:
+		return share   # no shape, or too far off for the top to matter
+
+	var over: float = RockShape.top_at(row, r, Vector2(at.x - from.x, at.z - from.z))
+	return over / r if not is_nan(over) else share
+
+
+func _boulder_fell(from: Vector3, to: Vector3, r: float, rock_row: Dictionary = {}) -> void:
 	var drop: float = from.y - to.y
+	var share: float = _rock_share_of(rock_row, r)
 
 	if drop < BoulderFall.HARM_DROP_M:
 		return
 
 	for peer in _peer_pos.keys():
-		var what: int = BoulderFall.hit(r, from, to, _rock_top_share(r), _peer_pos[peer])
+		var feet: Vector3 = (_peer_pos[peer] as Vector3) - Vector3(0.0, SwimRules.BODY_HEIGHT_M * 0.5, 0.0)   # a player's spot is its middle; BoulderFall reads feet (a player under a thin slab counted as on it)
+		var what: int = BoulderFall.hit(r, from, to, _fall_share(rock_row, r, from, feet, share), feet)
 
 		if respawn_safe(peer):
 			continue   # just back from a death or a rescue (RESPAWN_SAFE_S)
@@ -4647,7 +4700,7 @@ func _boulder_fell(from: Vector3, to: Vector3, r: float) -> void:
 
 	if npcs_near.is_valid() and hurt_npc.is_valid():
 		for row in npcs_near.call(to, r + BoulderFall.GLANCE_M + 1.0):
-			var npc_hit: int = BoulderFall.hit(r, from, to, _rock_top_share(r), row[1])
+			var npc_hit: int = BoulderFall.hit(r, from, to, _fall_share(rock_row, r, from, row[1], share), row[1])
 			var left: float = 1.0 if npc_hit == BoulderFall.CRUSHED else BoulderFall.GLANCE_HP
 
 			if npc_hit != BoulderFall.NONE:   # knocked out as a player is (the strain faint, then waking): crushed, or struck from a big drop
@@ -4658,7 +4711,7 @@ func _boulder_fell(from: Vector3, to: Vector3, r: float) -> void:
 		return
 
 	for row in animals_near.call(to, r + BoulderFall.GLANCE_M + 1.0):
-		var what: int = BoulderFall.hit(r, from, to, _rock_top_share(r), row["pos"])
+		var what: int = BoulderFall.hit(r, from, to, _fall_share(rock_row, r, from, row["pos"], share), row["pos"])
 
 		if what != BoulderFall.NONE:
 			crush_animal.call(int(row["id"]), 1.0 if what == BoulderFall.CRUSHED else BoulderFall.GLANCE_ANIMAL_SHARE)
@@ -16571,6 +16624,7 @@ func _lay_out_cell(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void:
 	_ore_usec = PackedInt64Array([0, 0, 0, 0, 0, 0, 0])
 	_ore_split.clear()
 	var reads: Dictionary = _cell_reads(cell, cell_m)   # one tile look for the boulders and both ores
+	_bedrock_read = reads.get("rock_near", Callable())   # the rocks stamped while this cell lays out read their bedrock off its bound tile
 	_ore_usec[0] = Time.get_ticks_usec() - part_usec
 	_lay_out_boulders(cell, cell_m, reads)
 	part_usec = _cell_part("boulders", part_usec)
@@ -16584,6 +16638,7 @@ func _lay_out_cell(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void:
 	_lay_out_vein_signs(cell, cell_m, reads)
 	part_usec = _cell_part("copper, tin and iron rocks and meteorites", part_usec)
 	_lay_out_rock_fields(cell, cell_m, reads)
+	_bedrock_read = Callable()   # only while this cell lays out: a later bake's new tiles are never read through an old one
 	_cell_part("rocky ground", part_usec)
 	_seat_cell_on_edits(cell, cell_m, _cell_first_id)
 	var by_ore: PackedStringArray = PackedStringArray()
@@ -16933,12 +16988,13 @@ func _lay_out_boulders(cell: Vector2i, cell_m: float, reads: Dictionary = {}) ->
 		if journey >= 0.0:
 			row["ang"] = _rock_shape(journey, false, key)
 		_set_outcrop(row, spot, key, reads["ore_near"])   # an outcrop: a pick takes this ore out of it (boulders.json ore); copper and tin resized; sets its total
+		_rock_stamp(row, key, spot)
 		var left: int = _boulder_left_of(key, row)
 
 		if left <= 0:
 			continue
 
-		_items[_next_id] = {"number": 0, "count": left, "pos": _rock_settled(spot, BoulderWear.size_left(float(row["radius"]), left, int(row["total"]))), "left": 1.0e9, "scatter": key, "boulder": row}   # on the saved digs: a boulder dug under stays down
+		_items[_next_id] = {"number": 0, "count": left, "pos": _rock_settled(spot, BoulderWear.size_left(float(row["radius"]), left, int(row["total"])), row), "left": 1.0e9, "scatter": key, "boulder": row}   # on the saved digs: a boulder dug under stays down
 		_next_id += 1
 
 	_lay_out_beach_stones(cell, cell_m, reads, sizes)
@@ -17335,8 +17391,9 @@ func _lay_out_ore_rocks_of(cell: Vector2i, cell_m: float, ore: String, reads: Di
 		if left <= 0:
 			continue
 
+		_rock_stamp(row, key, spot)
 		var settle_usec: int = Time.get_ticks_usec()
-		var rest: Vector3 = _rock_settled(spot, BoulderWear.size_left(float(row["radius"]), left, int(row["total"])))   # on the saved digs: a boulder dug under stays down
+		var rest: Vector3 = _rock_settled(spot, BoulderWear.size_left(float(row["radius"]), left, int(row["total"])), row)   # on the saved digs: a boulder dug under stays down
 		_ore_usec[3] += Time.get_ticks_usec() - settle_usec
 		_items[_next_id] = {"number": 0, "count": left, "pos": rest, "left": 1.0e9, "scatter": key, "boulder": row}
 		_next_id += 1
@@ -17485,6 +17542,7 @@ func _lay_out_rock_fields(cell: Vector2i, cell_m: float, reads: Dictionary) -> v
 
 		row["ang"] = _rock_shape(journey_mid if journey_mid >= 0.0 else 1.0, kind == "water", key) if kind not in ["scree", "crag"] else _rock_shape(1.0, false, key)   # scree and crags are freshly broken
 		_set_outcrop(row, spot, key, reads["ore_near"])   # an outcrop where the geology has an ore near, limestone over limestone
+		_rock_stamp(row, key, spot)
 		var left: int = _boulder_left_of(key, row)
 		taken.append([x, z, radius])   # a mined-out rock keeps its ground too, so no other try takes its place when the cell is laid again
 
@@ -17500,7 +17558,7 @@ func _lay_out_rock_fields(cell: Vector2i, cell_m: float, reads: Dictionary) -> v
 		# A rock broken up keeps its row while any of its broken rock is left (noted in _skirt_left when it went; a rock mined out before that
 		# took its talus with it, as it did then).
 		if left > 0 or (row.has("skirt") and _skirt_left.has(key) and not RockSkirt.all_spent(row)):
-			var rest: Vector3 = _rock_settled(spot, BoulderWear.size_left(float(row["radius"]), left, int(row["total"])))
+			var rest: Vector3 = _rock_settled(spot, BoulderWear.size_left(float(row["radius"]), left, int(row["total"])), row)
 
 			if row.has("skirt") and rest.y < spot.y:
 				row["skirt"][2] = snappedf(sink + spot.y - rest.y, 0.01)   # a rock dug under lies lower, its broken rock where it lay, as when it fell (settle_loose_near); chunks that came down too ride their drops
@@ -17650,7 +17708,8 @@ func _lay_out_rock_fields(cell: Vector2i, cell_m: float, reads: Dictionary) -> v
 				var hi: Array = river.get("d_max", [0.8, 5.0])
 				var d: float = lerpf(lerpf(float(lo[0]), float(lo[1]), journey_mid), lerpf(float(hi[0]), float(hi[1]), journey_mid), pow(size_draw, float(river.get("power", 1.5))))
 				radius = _rock_radius(FIELD_KEY | BOULDER_KEY | cell_bits | (FIELD_WATER_FIRST + n), 0.5 * d, old_r)
-				deepest = maxf(deepest, float(river.get("depth_share", 0.4)) * _rock_top_share(radius) * radius)
+				var shape_k: float = 1.0 if _rock_worked(FIELD_KEY | BOULDER_KEY | cell_bits | (FIELD_WATER_FIRST + n)) else RockShape.FACTOR[RockShape.RIVER]   # a river rock's shape stands 0.6 of the old height; a worked one keeps the old limit (it stays where it was)
+				deepest = maxf(deepest, float(river.get("depth_share", 0.4)) * _rock_top_share(radius) * shape_k * radius)
 
 				if journey_mid < float(river.get("boat_journey", 0.7)) and 2.0 * radius > float(river.get("boat_d", 1.5)) and depth > float(river.get("boat_depth_m", 0.3)):
 					continue   # the lower river's deep channel stays open
@@ -17816,6 +17875,7 @@ func _lay_foot_boulders(key: int, spot: Vector3, radius: float, ground: Callable
 
 		var row: Dictionary = {"radius": r, "yaw": snappedf(rad_to_deg(float(chunks[n][4])), 0.1), "field": 1, "ang": _rock_shape(1.0, false, ckey)}   # freshly broken, like scree
 		_set_outcrop(row, on, ckey, reads["ore_near"])
+		_rock_stamp(row, ckey, on)
 		var left: int = _boulder_left_of(ckey, row)
 		taken.append([at.x, at.z, r])
 
@@ -17963,6 +18023,7 @@ func _lay_out_sources(cell: Vector2i, cell_m: float, reads: Dictionary) -> void:
 			var grades: Array = cfg.get("source_grade", [0.4, 0.8])
 			row["grade"] = snappedf(lerpf(float(grades[0]), float(grades[1]), size) * (1.0 if outcrop else 0.7), 0.01)
 			row["total"] = _boulder_stones(radius, true)
+			_rock_stamp(row, key, spot)
 			var left: int = _boulder_left_of(key, row)
 
 			if left <= 0:
@@ -18012,7 +18073,7 @@ func _seam_host_ok(spot: Vector3) -> bool:
 		for row in (parsed.get("entries", []) if typeof(parsed) == TYPE_DICTIONARY else []):
 			_rock_family[str(row.get("name", ""))] = str(row.get("family", ""))
 
-	var rock: String = str(rock_near.call(spot))
+	var rock: String = _bedrock_at(spot)   # the bound tile while a cell lays out (no generator lock), else rock_near
 	return rock == "" or not _rock_family.has(rock) or _rock_family[rock] == "none" or families.has(_rock_family[rock])
 
 
@@ -18163,6 +18224,7 @@ func _lay_out_seams(cell: Vector2i, cell_m: float, reads: Dictionary) -> void:
 			var row: Dictionary = {"radius": lerpf(float(radii[0]), float(radii[1]), u), "yaw": u * 360.0, "ang": 0.9, "seam": int(seam["id"])}
 			_set_boulder_ore(row, "coal", key)
 			row["grade"] = float(cfg.get("outcrop_grade", 0.5))
+			_rock_stamp(row, key, spot)
 			var left: int = _boulder_left_of(key, row)
 
 			if left > 0 and not is_nan(spot.y):
@@ -18359,12 +18421,13 @@ func _lay_out_vein_signs(cell: Vector2i, cell_m: float, reads: Dictionary) -> vo
 			_set_boulder_ore(row, str(v["metal"]), key)
 			row["grade"] = float(grades[0][1])
 			row["vein"] = 1
+			_rock_stamp(row, key, Vector3(p.x, y, p.y))
 			var left: int = _boulder_left_of(key, row)
 
 			if left <= 0:
 				continue
 
-			_items[_next_id] = {"number": 0, "count": left, "pos": _rock_settled(Vector3(p.x, y, p.y), BoulderWear.size_left(float(row["radius"]), left, int(row["total"]))), "left": 1.0e9, "scatter": key, "boulder": row}
+			_items[_next_id] = {"number": 0, "count": left, "pos": _rock_settled(Vector3(p.x, y, p.y), BoulderWear.size_left(float(row["radius"]), left, int(row["total"])), row), "left": 1.0e9, "scatter": key, "boulder": row}
 			_next_id += 1
 
 
@@ -18388,6 +18451,7 @@ func _place_pocket(id: int, p: Dictionary) -> void:
 		return
 
 	var spot: Array = _pockets_open[id]
+	_rock_stamp(row, key, Vector3(float(spot[0]), float(spot[1]), float(spot[2])))   # a pocket's find is an ore rock: kept as it is unless its find has no ore look
 	_items[_next_id] = {"number": 0, "count": left, "pos": Vector3(float(spot[0]), float(spot[1]), float(spot[2])), "left": 1.0e9, "scatter": key, "boulder": row}
 	_next_id += 1
 
@@ -18481,7 +18545,7 @@ func _boulder_ore(spot: Vector3, key: int, body_at: Callable) -> String:
 	if rocks.is_empty() or not rock_near.is_valid() or float(hash([key, "rock"]) % 1000) >= 1000.0 * float(cfg.get("rock_boulder_share", 0.0)):
 		return ""
 
-	var rock: String = str(rock_near.call(spot))
+	var rock: String = _bedrock_at(spot)   # the bound tile while a cell lays out (no generator lock), else rock_near
 	return rock if rocks.has(rock) else ""
 
 
@@ -18850,6 +18914,7 @@ func _lay_out_cave_items(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void
 			var radius: float = spots[n * 5 + 4]
 			var cave_row: Dictionary = {"radius": radius, "yaw": float(hash(key) % 360)}
 			_set_outcrop(cave_row, spot, key, ore_near)   # a cave boulder is an outcrop like one on the surface (Kathleen 10 Nov 2026: caves never rolled ore); sets its total
+			_rock_stamp(cave_row, key, spot)
 			var left: int = _boulder_left_of(key, cave_row)
 
 			if left > 0:
@@ -27287,7 +27352,7 @@ func boulders_near(at: Vector3, reach: float) -> Array:
 		var r: float = BoulderWear.size_left(float(it["boulder"].get("radius", 0.0)), int(it["count"]), int(it["boulder"].get("total", it["count"])))
 
 		if r > 0.0 and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= reach + r:
-			out.append([it["pos"].x, it["pos"].z, r, it["pos"].y + _rock_top_share(r) * r])
+			out.append([it["pos"].x, it["pos"].z, r, it["pos"].y + _rock_share_of(it["boulder"], r) * r])
 
 	return out
 
