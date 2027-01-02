@@ -19465,13 +19465,12 @@ func _hit(peer: int, inv, tree_id: int, chunk: Vector2i, held_slot: int) -> void
 	if chunk.x == Net.HIT_BOULDER:
 		var rock: Dictionary = _items.get(tree_id, {})
 		var rock_spot: Variant = rock.get("pos", null)
-		var ore_rock: bool = (rock.get("boulder", {}) as Dictionary).has("ore")
 		var hit_before: int = int(_last_hit.get(peer, -100000))
 		_hit_boulder(peer, inv, tree_id, chunk.y - 1, held_slot)   # a boulder blow's count is the held pack slot plus one; its at.x the chunk of the rock's broken rock + 1 (0: the rock itself)
 
-		# Only a blow the rock took (past the cooldown, reach and tool checks, which set _last_hit) on a rock with ore: a rock started is marked
-		# on the Map, and the mark goes with its last stone. A refused or spammed blow costs nothing here and shows nothing the player cannot see.
-		if ore_rock and rock_spot != null and int(_last_hit.get(peer, -100000)) != hit_before and map_look.is_valid():
+		# Only a blow the rock took (past the cooldown, reach and tool checks, which set _last_hit), on any rock (Dave 2 Jan 2027): a rock started
+		# is marked on the Map, and the mark goes with its last stone. A refused or spammed blow costs nothing here and shows nothing the player cannot see.
+		if rock_spot != null and int(_last_hit.get(peer, -100000)) != hit_before and map_look.is_valid():
 			map_look.call(peer, rock_spot)
 
 		return
@@ -29046,8 +29045,8 @@ func _note_road_trip(peer: int, position: Vector3) -> void:
 
 
 # What of the world items round `at` a person would mark on a map (server_map.gd landmarks, Dave 23 Nov 2026): [kind, x, z, label] rows.
-# A campfire (not a camp's own fire or a bandit camp's signs); a rock with ore in it (or a fallen star) started and not finished, as
-# "ore_rock:<ore>"; and every path patch as "path", or "road" for a surveyed road. The NEAR_M grid of the last world sync: no scan of the world.
+# A campfire (not a camp's own fire or a bandit camp's signs); any rock started and not finished, as "ore_rock:<ore>" (a plain rock
+# "ore_rock:stone"); and every path patch as "path", or "road" for a surveyed road. The NEAR_M grid of the last world sync: no scan of the world.
 func map_marks_near(at: Vector3, r: float) -> Array:
 	var out: Array = []
 
@@ -29063,15 +29062,20 @@ func map_marks_near(at: Vector3, r: float) -> Array:
 		elif it.has("boulder"):
 			var info: Dictionary = it["boulder"]
 
-			if info.has("ore") and int(it["count"]) < int(info.get("total", 0)) and int(it["count"]) > 0 and MAP_ORE_LABELS.has(str(info["ore"])):
-				out.append(["ore_rock:" + str(info["ore"]), it["pos"].x, it["pos"].z, MAP_ORE_LABELS[str(info["ore"])]])
+			var kind: String = str(info.get("ore", "stone"))   # a plain rock is "stone"
+
+			if int(it["count"]) < int(info.get("total", 0)) and int(it["count"]) > 0:
+				out.append(["ore_rock:" + kind, it["pos"].x, it["pos"].z, _map_rock_label(kind)])
 		elif it.has("struct") and str(it["struct"].get("kind", "")) == "path_patch":
 			out.append(["road" if bool(it["struct"].get("road", false)) else "path", it["pos"].x, it["pos"].z, ""])
 
 	return out
 
 
-const MAP_ORE_LABELS := {"copper": "Copper", "tin": "Tin", "iron": "Iron", "coal": "Coal", "salt": "Salt", "meteorite": "Meteorite"}   # boulders.json ore items
+# A started rock's Map label: every rock is marked, whatever it holds (Dave 2 Jan 2027: "if I hit a rock that says limestone or anything else it doesnt
+# [map it]. I expect it should"): an ore, an own rock (limestone, chalk, marble), a pocket find (gold, silver, a gem) by name; a plain rock "Rock".
+func _map_rock_label(kind: String) -> String:
+	return "Rock" if kind == "stone" else kind.capitalize()
 
 
 func _map_catch(peer: int, from: Variant) -> void:
