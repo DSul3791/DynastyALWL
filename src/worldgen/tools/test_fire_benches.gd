@@ -37,15 +37,15 @@ class FakeItems:
 	func crew_find_kind(at: Vector3, r: float, _kind: String) -> Array:
 		return built.keys().filter(func(id): return Vector2(built[id][0].x - at.x, built[id][0].z - at.z).length() <= r)
 
-	func crew_take_down(id: int, town_id: String) -> int:
+	func crew_take_down(id: int, town_id: String) -> Array:
 		if not built.has(id) or str(built[id][1]) != town_id:
-			return -1
+			return [-1, []]
 
 		if busy.has(id):
-			return 0
+			return [0, []]
 
 		built.erase(id)
-		return 1
+		return [1, [["log", 1]]]
 
 
 class FakeTown:
@@ -150,12 +150,18 @@ func _old_world() -> void:
 	check((t["camp"]["benches"] as Array).size() == 20 and not t["camp"].has("next") and absf(Vector2(seat.x, seat.z).length() - float(town.cfg["camp"]["bench_m"])) < 0.05, "the ring done: its benches are the seats (%s)" % str(seat))
 	var fi: FakeItems = town.items
 	fi.built = {1: [Vector3(0.0, 0.0, 3.5), "ow"], 2: [Vector3(-3.5, 0.0, 0.0), "ow"], 3: [Vector3(0.0, 0.0, -3.5), "ow"], 4: [Vector3(3.5, 0.0, 0.0), "ow"], 5: [Vector3(0.2, 0.0, 3.6), "player01"]}
+	var ring_b: Array = t["camp"]["benches"][0]
+	fi.built[6] = [Vector3(float(ring_b[0]), 0.0, float(ring_b[1])), "ow"]   # a ring bench; moved next to old bench 4 below
+	var old4: Vector2 = Vector2(3.5, 0.0)
+	t["camp"]["benches"][0] = [old4.x + 0.5, old4.y]   # stepped in round a tree: 0.5 m from the old bench
+	fi.built[6][0] = Vector3(old4.x + 0.5, 0.0, old4.y)
 	fi.busy = [2]
 	TownCamp.old_benches_off(town, t)
-	check(fi.built.keys().size() == 2 and fi.built.has(2) and fi.built.has(5) and (t["camp"]["old"] as Array).size() == 1, "the ring built: the town takes its old benches away, not a player's bench, not one a player is by (%s)" % str(fi.built.keys()))
+	check(fi.built.keys().size() == 3 and fi.built.has(2) and fi.built.has(5) and fi.built.has(6) and (t["camp"]["old"] as Array).size() == 1,
+		"the ring built: the town takes its old benches away, not a player's bench, not one a player is by, not a ring bench beside an old one (%s)" % str(fi.built.keys()))
 	fi.busy = []
 	TownCamp.old_benches_off(town, t)
-	check(fi.built.keys() == [5] and not t["camp"].has("old"), "the next morning the last old bench goes; the player's stays")
+	check(fi.built.size() == 2 and fi.built.has(5) and fi.built.has(6) and not t["camp"].has("old"), "the next morning the last old bench goes; the player's and the ring's stay")
 	var bare: Dictionary = {"id": "bw", "centre": {"stone": [0.0, 0.0]}, "jobs": [], "staff": ["a"], "camp": {"state": "built"}}
 	check(TownCamp.camp_seats(bare), "a camp laid before 26 Dec 2026 (no bench list) sits where its benches were aimed")
 	TownCamp.ring_fix(town, bare)
@@ -225,6 +231,22 @@ func _server() -> void:
 	items.action(1, Net.ACT_STANCE, 2, 0, 0, far)   # 10 m from where he stands: not a seat he is at
 	items.action(2, Net.ACT_STANCE, 2, 0, 0, far)
 	check(items.stance_of(2) == 2, "a seat spot more than 3 m from its sitter claims nothing")
+	var town_b: Dictionary = items.crew_place_site("log_bench", Vector3(20.0, 10.0, 20.0), 0, "town_9")
+	var own_b: Dictionary = items.crew_place_site("log_bench", Vector3(24.0, 10.0, 20.0), 0, "town_9")
+	check(town_b.has("id") and own_b.has("id"), "two bench sites laid for the take-down checks (%s, %s)" % [str(town_b), str(own_b)])
+
+	if town_b.has("id") and own_b.has("id"):
+		for b in [town_b, own_b]:
+			items._items[int(b["id"])]["struct"].erase("site")   # built (the hammer's filling is tested elsewhere)
+
+		items._items[int(own_b["id"])]["struct"]["owner"] = "benchplayer01"
+		check(int(items.crew_take_down(int(own_b["id"]), "town_9")[0]) == -1 and items._items.has(int(own_b["id"])), "the town never takes a player's bench")
+		items.report_position(1, Vector3(20.5, 10.0, 20.0))
+		check(int(items.crew_take_down(int(town_b["id"]), "town_9")[0]) == 0 and items._items.has(int(town_b["id"])), "a player by the town's bench: not now")
+		items.report_position(1, Vector3(30.0, 10.0, 30.0))
+		var got: Array = items.crew_take_down(int(town_b["id"]), "town_9")
+		check(int(got[0]) == 1 and not items._items.has(int(town_b["id"])) and (got[1] as Array).size() == 1 and str(got[1][0][0]) == "log" and int(got[1][0][1]) == 1,
+			"nobody by it: the town takes its bench down and gets its log back (%s)" % str(got))
 
 
 func _snap() -> void:

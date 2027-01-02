@@ -129,9 +129,8 @@ static func _camp_job(t: Dictionary, id: String, name: String, first: Array, row
 
 
 # Old worlds (Dave 2 Jan 2027: "there needs to be 20 benches evenly spaced around the fire for now"): once, a town still in camp days whose
-# camp has no ring (laid before this rule: 4 benches at 3.5 m, or none listed) gets the ring's bench sites as a new camp order. Its old
-# benches stay where they stand (extra seats near the heat; design/FIRE_BENCHES_PLAN.md Q3). Until the ring stands the staff keep their
-# old benches (_ring_ready); a camp with no bench list has none to keep, so its staff wait at the fire ring. Called each morning (town_repair.gd).
+# camp has no ring (laid before this rule: 4 benches at 3.5 m, or none listed) gets the ring's bench sites as a new camp order. Until the
+# ring stands the staff keep their old benches (_ring_ready); then the town takes the old ones away (old_benches_off, design Q3); a camp with no bench list has none to keep, so its staff wait at the fire ring. Called each morning (town_repair.gd).
 static func ring_fix(town, t: Dictionary) -> void:
 	var cc: Dictionary = town.cfg.get("camp", {})
 
@@ -177,13 +176,38 @@ static func old_benches_off(town, t: Dictionary) -> void:
 			spots.append([aimed.x, aimed.y])
 
 	var left: Array = []
+	var ring: Array = []   # the ring's own benches: never taken (a ring bench stepped in round a tree can stand 0.5 m from an old one)
+
+	for b in c.get("benches", []):
+		ring.append_array(town.items.crew_find_kind(town._v3(Vector2(float(b[0]), float(b[1]))), 0.3, "log_bench"))
+
+	var fire: int = int(town.items.crew_fire_near(town._v3(mid), 3.0)) if town.items.has_method("crew_fire_near") else -1
 
 	for spot in spots:
 		var at: Vector2 = Vector2(float(spot[0]), float(spot[1]))
 		var wait: bool = false
 
 		for id in town.items.crew_find_kind(town._v3(at), 0.9, "log_bench"):
-			wait = wait or int(town.items.crew_take_down(int(id), str(t["id"]))) == 0
+			if ring.has(id):
+				continue
+
+			var got: Array = town.items.crew_take_down(int(id), str(t["id"]))
+			wait = wait or int(got[0]) == 0
+
+			for row in got[1]:   # its log goes on the camp fire (a loose pile in the ring is not in the town's stock); what the fire cannot take lies by the fire
+				var n: int = int(row[1])
+
+				if fire >= 0 and str(row[0]) == "log":
+					n -= maxi(int(town.items.crew_fire_tend(fire, "log", n, str(t["id"]))), 0)
+
+				if n > 0 and town.items.has_method("crew_pile_logs"):
+					var by: Vector3 = town._v3(mid + Vector2(1.2, 0.0))
+					var number: int = int(town.items.table.number_of(str(row[0])))
+
+					if str(row[0]) == "log":
+						town.items.crew_pile_logs(-1, by, number, n, 0.0, str(t["id"]))
+					else:
+						town.items.crew_pile_goods(-1, by, number, n, str(t["id"]))
 
 		if wait:
 			left.append(spot)
