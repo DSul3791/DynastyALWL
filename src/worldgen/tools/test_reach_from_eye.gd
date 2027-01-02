@@ -18,7 +18,7 @@ func check(ok: bool, what: String) -> void:
 
 
 func src_of(path: String, fn: String) -> String:
-	var src: String = FileAccess.get_file_as_string(path)
+	var src: String = FileAccess.get_file_as_string(path).replace("\r\n", "\n")
 	var at: int = src.find(fn)
 	return "" if at < 0 else src.substr(at, src.find("\nfunc ", at + 10) - at)
 
@@ -69,7 +69,7 @@ func _init() -> void:
 	check(mid_src.find("PlacementRules.roof_panel_closest(") > 0, "the server's reach point is the panel's nearest part too")
 
 	# The server's take-down and repair measure the same way.
-	var src: String = FileAccess.get_file_as_string("res://src/stream/server_items.gd")
+	var src: String = FileAccess.get_file_as_string("res://src/stream/server_items.gd").replace("\r\n", "\n")
 
 	for fn in ["func _take_down(", "func _repair_struct(", "func _use_struct("]:
 		var at: int = src.find(fn)
