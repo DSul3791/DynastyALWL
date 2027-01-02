@@ -2,7 +2,7 @@ extends SceneTree
 
 # "I press the key and nothing happens", part 2 (audit/SILENT_ACTIONS_1JAN.md rows 8-18, row 7 left out). Each refusal the server makes
 # answers once with a short reason: a broken rod or tool, a recast too soon, a take-down from too far, a snowball packed too fast. A double
-# queue click sends the queue back. The craft's log pull keeps the carry limit ("Too heavy to carry any more") and never copies a log.
+# queue click sends the queue back. The craft's log pull keeps the carry limit (the rest stay on the ground for the craft) and never copies a log.
 #   godot --headless --path . --script res://src/worldgen/tools/test_silent_actions_2.gd
 
 const ItemTableScript := preload("res://src/shared/item_table.gd")
@@ -67,7 +67,7 @@ func _init() -> void:
 	check(moved < 30, "30 logs are not all pulled into the pack (%d moved)" % moved)
 	check(inv.count_of(log_n) == moved and moved + left_on_ground == 30, "each log is in the pack or on the ground, never both (pack %d, ground %d)" % [inv.count_of(log_n), left_on_ground])
 	check(items._fit(1, inv, log_n, 1) == 0 or moved == 30, "the pull stopped at the carry limit")
-	check(heard("Too heavy to carry any more"), "the player hears why the pull stopped (%s)" % str(said))
+	check(not heard("Too heavy"), "no false too-heavy line: the craft still draws the rest from the ground (%s)" % str(said))
 
 	for s in inv.slot_count:   # empty hands again for the next checks
 		if inv.numbers[s] == log_n:
@@ -125,6 +125,5 @@ func _init() -> void:
 	items.action(1, Net.ACT_CRAFT_CANCEL, 0, 0, 0, Vector3.ZERO)
 	check(queue_sends > sends_was, "a queue click inside the gap sends the queue back (%d -> %d)" % [sends_was, queue_sends])
 
-	items.free()
 	print("SILENT ACTIONS 2 TESTS: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)

@@ -40077,7 +40077,6 @@ func _pull_nearby_logs(peer: int, inv, want: int, group_id: String = "log") -> i
 		return 0
 
 	var moved: int = 0
-	var heavy: bool = false
 
 	for row in _ground_logs_near(peer, group_id):
 		if moved >= want:
@@ -40091,11 +40090,8 @@ func _pull_nearby_logs(peer: int, inv, want: int, group_id: String = "log") -> i
 		var took: int = mini(int(row[1]), want - moved)
 		var fits: int = _fit(peer, inv, int(it["number"]), took, it.get("inst", {}))   # the carry limit, as any pickup (silent-actions PR 2: the pull filled the pack past it)
 
-		if fits < took:
-			heavy = true
-
 		if fits <= 0:
-			break
+			break   # the rest stay where they lie: a craft or repair still draws them from the ground (_stock_of, _ground_count)
 
 		took = fits - inv.add(int(it["number"]), fits, 0, it.get("inst", {}))   # what went in: a part that found no room stays on the ground (it was counted as taken)
 
@@ -40111,13 +40107,9 @@ func _pull_nearby_logs(peer: int, inv, want: int, group_id: String = "log") -> i
 
 		moved += took
 
-	if heavy:
-		_reject_said(peer, 2, "Too heavy to carry any more")
-	elif moved > 0:
-		_say(peer, "Using nearby logs")
-
 	if moved > 0:
 		_dirty = true
+		_say(peer, "Using nearby logs")
 
 	return moved
 
