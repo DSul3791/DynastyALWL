@@ -89,7 +89,7 @@
 		"stations": ["campfire", "campfire_pot", "clay_hearth", "griddle", "cooking_pot", "oven", "grill", "food_preparation_table"],
 		"servings": {"campfire_pot": [4, 8], "cooking_pot": [4, 8], "oven": [4, 8], "default": [1, 2], "roast": [1, 1]},
 		"keep_100_prefix": ["dried_", "smoked_", "salted_", "pickled_", "preserved_", "candied_"],
-		"keep_100_suffix": ["_jam", "_paste", "_leather"],
+		"keep_100_suffix": ["_jam", "_paste", "_leather", "_preserve", "_jelly"],
 		"meal_suffix": ["_roasted"],
 		"keep_100": ["flour", "dough", "butter", "cheese", "jerky", "sauerkraut", "berry_jam", "sausage"]
 	},

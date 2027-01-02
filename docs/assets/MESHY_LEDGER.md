@@ -12,6 +12,7 @@ Prices from get_balance the same day (credits): geometry 20 (meshy-7.1, meshy-6)
 | Date | Dave's words (message id) | Covers | Credits |
 | --- | --- | --- | --- |
 | 2026-12-04 | Pressed "Test with the starter tools" on the card "Which models should I start making first?" (cmsg_01CXrz1MQazDDtx9aw4upYFp41QBPtzXw6b9SvmqVjruDy) | Group 1: stone axe, stone pickaxe, stone knife, stone hammer, wooden shovel, wooden hoe, torch | about 175 |
+| 2027-01-01 | "yes please try to make the models" (cmsg_01CXrz1MQazDDtx9aw4upYFp6hY4E1bkoT4RV2EgbEbajk), answer to the coordinator's ask to remake two models (one-time exception to R-ASSET-NO-REMAKE) | Nettle tea (not remade: model already right) and Boiled fiddleheads | not set |
 
 ## Jobs
 | Date | Asset | Task id | Job | Estimate | Actual | Result (kept, failed, redo) | Approval | Balance after |
@@ -36,5 +37,9 @@ Prices from get_balance the same day (credits): geometry 20 (meshy-7.1, meshy-6)
 | 2026-12-04 | stone_pickaxe | 01a23ee6-f0a0-752f-98db-f5e7e19ad92f | image_to_3d t2.5 + meshy-7 | 15 | 15 | kept | card above | |
 | 2026-12-04 | wooden_hoe | 01a23ee6-fd49-776c-a9b6-6acf9777c075 | image_to_3d t2.5 + meshy-7 | 15 | 15 | kept | card above | |
 | 2026-12-04 | torch | 01a23ee7-0895-724b-9f77-c3840964bfeb | image_to_3d t2.5 + meshy-7 | 15 | 15 | kept | card above | 14,053 |
+| 2027-01-01 | fiddleheads_roasted | 01a2d203-76e1-710d-b55c-4b6044d2740b | text preview latest (reference) | 20 | 20 | deep bowl hid the coils, not used | 1 Jan above | |
+| 2027-01-01 | fiddleheads_roasted | 01a2d204-6e12-7048-baa8-d2210922bf34 | text preview latest (reference) | 20 | 20 | kept as reference | 1 Jan above | |
+| 2027-01-01 | fiddleheads_roasted | 01a2d205-f815-7431-bb6d-c2b278f1fafd | text refine meshy-7 PBR (reference picture) | 10 | 10 | kept as reference | 1 Jan above | |
+| 2027-01-01 | fiddleheads_roasted | 01a2d209-94e0-72ec-b3a2-a3bf7027f3f8 | image_to_3d t2.5 3000 + meshy-7 | 15 | 15 | kept (PR #3240) | 1 Jan above | 9,735 (9,800 before) |
 
 Starter tools: balance 14,200 before, 14,053 after (get_balance 4 Dec 2026 01:38 and 02:37 UTC); the per-job actuals come from the price list and their sum matches the 147 drop exactly. No failed jobs. Dave approved the results 4 Dec 03:18 UTC: "they all look great. put them in".

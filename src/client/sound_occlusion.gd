@@ -40,6 +40,7 @@ var _tool: VoxelTool
 var _ease_acc: float = 0.0
 var _scan_left: float = 0.0
 var _targets: Dictionary = {}           # player instance id -> target cutoff
+var _eased: Array = []                  # the voices the last scan gave a target (the 20 Hz easing walks these, not the whole group)
 
 const AIR_EASE_DB_PER_SEC := 6.0
 const ECHO_RAYS := [0, 4, 8, 8]         # by sound tier (Low none)
@@ -103,19 +104,26 @@ func update(delta: float, body: CharacterBody3D, flying: bool) -> void:
 	var ease_k: float = clampf(_ease_acc * EASE_PER_SEC, 0.0, 1.0)
 	_ease_acc = 0.0
 
-	for node in get_tree().get_nodes_in_group("world_sounds"):
-		var player: AudioStreamPlayer3D = node as AudioStreamPlayer3D
+	# Only the voices the last scan gave a target (the group also holds every stopped voice), and only while they move: a voice at its
+	# target is not written again (client loops audit item 10: 100-200 writes at 20 Hz with a crowd).
+	for player in _eased:
+		if not is_instance_valid(player):
+			continue
 
-		if player != null and _targets.has(player.get_instance_id()):
-			player.attenuation_filter_cutoff_hz = lerpf(player.attenuation_filter_cutoff_hz, float(_targets[player.get_instance_id()]), ease_k)
+		var id: int = player.get_instance_id()
+		var want_hz: float = float(_targets.get(id, player.attenuation_filter_cutoff_hz))
 
-		if player != null and _air_targets.has(player.get_instance_id()):
-			var now_db: float = move_toward(float(player.get_meta("air_db", 0.0)), float(_air_targets[player.get_instance_id()]), AIR_EASE_DB_PER_SEC * ease_k / EASE_PER_SEC)
-			_set_air_db(player, now_db)
+		if not is_equal_approx(player.attenuation_filter_cutoff_hz, want_hz):   # the cutoff is held as a 32-bit float
+			var hz: float = lerpf(player.attenuation_filter_cutoff_hz, want_hz, ease_k)
+			player.attenuation_filter_cutoff_hz = want_hz if absf(hz - want_hz) < 1.0 else hz   # within 1 Hz: at the target, and left there
+
+		if _air_targets.has(id) and (float(player.get_meta("air_db", 0.0)) != float(_air_targets[id]) or not is_equal_approx(player.unit_size, float(player.get_meta("air_set", -1.0)))):   # a reused voice's new size (water_sounds.gd) takes the level again
+			_set_air_db(player, move_toward(float(player.get_meta("air_db", 0.0)), float(_air_targets[id]), AIR_EASE_DB_PER_SEC * ease_k / EASE_PER_SEC))
 
 
 func _scan(body: CharacterBody3D, flying: bool) -> void:
 	_targets.clear()
+	_eased.clear()
 	occluded = 0
 	filtered = 0
 	air_counts.clear()
@@ -202,6 +210,7 @@ func _scan(body: CharacterBody3D, flying: bool) -> void:
 			filtered += 1
 
 		_targets[player.get_instance_id()] = cutoff
+		_eased.append(player)
 
 
 # A voice the open air may move: positional with falloff (far thunder keeps its own level).

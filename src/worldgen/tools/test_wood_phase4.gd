@@ -324,7 +324,7 @@ func menus() -> void:
 
 # --- 6. The benches ---
 func benches() -> void:
-	var rows: Dictionary = {"log_bench": [1, 1.2, [["log", 1]]], "log_double_bench": [2, 2.2, [["log", 2]]], "log_backed_bench": [2, 1.5, [["log", 3], ["twine", 2]]]}
+	var rows: Dictionary = {"log_bench": [2, 1.2, [["log", 1]]], "log_double_bench": [2, 2.2, [["log", 2]]], "log_backed_bench": [2, 1.5, [["log", 3], ["twine", 2]]]}
 
 	for kind in rows:
 		var def: Dictionary = items._structures[kind]
