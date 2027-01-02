@@ -480,6 +480,156 @@ func reset() -> String:
 	return error
 
 
+# A town reset (design/TOWN_RESET_PLAN.md 4.3): the numbers of the edits with this maker, oldest first, less those `keep` holds back
+# (keep(centre, radius) -> true: the ground under a player's piece stays). MAKER_NONE is never planned: player and old edits always stay.
+func plan_removal(maker: int, keep: Callable) -> PackedInt32Array:
+	var out: PackedInt32Array = PackedInt32Array()
+
+	if maker <= MAKER_NONE or maker > MAKER_MAX:
+		return out
+
+	_mutex.lock()
+	var centres: PackedVector3Array = _centres.duplicate()
+	var radii: PackedFloat32Array = _radii.duplicate()
+	var makers: PackedByteArray = _makers.duplicate()
+	_mutex.unlock()
+
+	for n in range(makers.size()):
+		if int(makers[n]) == maker and not (keep.is_valid() and bool(keep.call(centres[n], radii[n]))):
+			out.append(n)
+
+	return out
+
+
+# The edits numbered in `indices` as [kind, centre, radius] each (what a town reset takes out, for settling the goods round them).
+func describe(indices: PackedInt32Array) -> Array:
+	var out: Array = []
+	_mutex.lock()
+
+	for n in indices:
+		if n >= 0 and n < count:
+			out.append([int(_kinds[n]), _centres[n], _radii[n]])
+
+	_mutex.unlock()
+	return out
+
+
+# Takes the edits numbered in `indices` out of the log (a town reset, plan 4.5 steps 2 and 4). The kept records keep their order and
+# makers; each record's seq is its new position. The whole old log is first kept as <log>.before_reset_<tag>, the kept one written to a
+# .tmp, its size checked and moved over the log (as _cut_to). Any failure leaves the log and the arrays as they were. Returns "" or an error.
+func remove(indices: PackedInt32Array, tag: String) -> String:
+	if indices.is_empty():
+		return ""
+
+	var head: int = MAGIC.length()
+	_mutex.lock()
+	var drop: Dictionary = {}
+
+	for n in indices:
+		drop[n] = true
+
+	if _file != null:
+		_file.flush()
+
+	var whole: PackedByteArray = FileAccess.get_file_as_bytes(_path)
+	var aside_path: String = "%s.before_reset_%s" % [_path, tag]
+	var step: int = 1
+
+	while FileAccess.file_exists(aside_path):
+		aside_path = "%s.before_reset_%s.%d" % [_path, tag, step]
+		step += 1
+
+	var aside: FileAccess = FileAccess.open(aside_path, FileAccess.WRITE)
+
+	if aside == null or whole.size() < head:
+		_mutex.unlock()
+		return "cannot keep the log as %s: nothing changed" % aside_path
+
+	aside.store_buffer(whole)
+	aside.close()
+
+	if FileAccess.get_file_as_bytes(aside_path).size() != whole.size():
+		DirAccess.remove_absolute(aside_path)
+		_mutex.unlock()
+		return "the copy %s is short (full disk?): nothing changed" % aside_path
+
+	var keep_list: Array = []
+
+	for n in range(count):
+		if not drop.has(n):
+			keep_list.append(n)
+
+	var tmp: FileAccess = FileAccess.open(_path + ".tmp", FileAccess.WRITE)
+
+	if tmp == null:
+		_mutex.unlock()
+		return "cannot write %s.tmp: nothing changed" % _path
+
+	tmp.store_buffer(MAGIC.to_ascii_buffer())
+
+	for at in range(keep_list.size()):
+		var n: int = keep_list[at]
+		tmp.store_32(at)   # seq = the new position
+		tmp.store_8(_kinds[n])
+		tmp.store_8(_makers[n])
+		tmp.store_16(_materials[n])
+		tmp.store_float(_centres[n].x)
+		tmp.store_float(_centres[n].y)
+		tmp.store_float(_centres[n].z)
+		tmp.store_float(_radii[n])
+
+	tmp.close()
+
+	if FileAccess.get_file_as_bytes(_path + ".tmp").size() != head + keep_list.size() * RECORD_BYTES:
+		DirAccess.remove_absolute(_path + ".tmp")
+		_mutex.unlock()
+		return "%s.tmp has the wrong size (full disk?): nothing changed" % _path
+
+	if _file != null:
+		_file.close()   # Windows cannot move a file over one held open
+		_file = null
+
+	if DirAccess.rename_absolute(_path + ".tmp", _path) != OK:
+		if not FileAccess.file_exists(_path):
+			DirAccess.copy_absolute(aside_path, _path)   # Windows: the rename removed the log before the move failed; the whole copy goes back
+
+		DirAccess.remove_absolute(_path + ".tmp")
+		_file = FileAccess.open(_path, FileAccess.READ_WRITE)
+
+		if _file != null:
+			_file.seek(head + count * RECORD_BYTES)
+
+		_mutex.unlock()
+		return "cannot move %s.tmp over the log: nothing changed" % _path
+
+	var kinds: PackedByteArray = _kinds
+	var makers: PackedByteArray = _makers
+	var materials: PackedInt32Array = _materials
+	var centres: PackedVector3Array = _centres
+	var radii: PackedFloat32Array = _radii
+	count = 0
+	_kinds = PackedByteArray()
+	_makers = PackedByteArray()
+	_materials = PackedInt32Array()
+	_centres = PackedVector3Array()
+	_radii = PackedFloat32Array()
+	_by_block.clear()
+
+	for n in keep_list:
+		_append(kinds[n], materials[n], centres[n], radii[n], makers[n])
+
+	_file = FileAccess.open(_path, FileAccess.READ_WRITE)
+	var error: String = ""
+
+	if _file == null:
+		error = "cannot append to %s after the reset" % _path
+	else:
+		_file.seek(head + count * RECORD_BYTES)
+
+	_mutex.unlock()
+	return error
+
+
 # True when an earlier dig holds this one entirely and no fill has touched the place since.
 @warning_ignore("unused_parameter")
 func _covered(blocks: Array, centre: Vector3, radius: float) -> bool:
