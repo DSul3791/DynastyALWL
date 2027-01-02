@@ -665,9 +665,10 @@ func landmark_checks() -> void:
 	items._items[6] = {"number": 1, "count": 1, "pos": Vector3(3.0, 0.0, 9.0), "left": 1.0e9, "struct": {"kind": "path_patch"}}
 	items._items[7] = {"number": 1, "count": 1, "pos": Vector3(3.0, 0.0, 12.0), "left": 1.0e9, "struct": {"kind": "path_patch", "road": true}}
 	items._items[8] = {"number": 1, "count": 1, "pos": Vector3(500.0, 0.0, 0.0), "left": 1.0e9, "fire": {"state": 9, "burn_left": 0.0}}
+	items._items[9] = {"number": 1, "count": 20, "pos": Vector3(16.0, 0.0, 3.0), "left": 1.0e9, "boulder": {"radius": 1.0, "total": 60, "ore": "limestone"}}
 	var near: Array = items.map_marks_near(Vector3.ZERO, 60.0).map(func(r): return "%s %s" % [r[0], r[3]])
 	near.sort()
-	check(near == [" ".join(["campfire", ""]), "ore_rock:copper Copper", "path ", "road "], "a campfire, a copper rock started, a path and a road; not a bandit sign, a whole rock, a plain rock or far off (%s)" % str(near))
+	check(near == [" ".join(["campfire", ""]), "ore_rock:copper Copper", "ore_rock:limestone Limestone", "ore_rock:stone Rock", "path ", "road "], "a campfire, a copper, a limestone and a plain rock started (every rock, Dave 2 Jan 2027), a path and a road; not a bandit sign, a whole rock or far off (%s)" % str(near))
 	# A blow the rock never took (out of reach, or inside the blow cooldown) makes no look: the rock's id comes from the client.
 	var looks: Array = []
 	items.map_look = func(peer, at): looks.append([peer, at])

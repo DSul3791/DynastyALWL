@@ -656,6 +656,28 @@ func close() -> void:
 		toggle_character()
 
 
+# The search boxes give the keys back to the game (Dave 2 Jan 2027: the key that opens a page closes it, "I should do the same for inventory"). A box
+# clicked once kept the focus, so I typed "i" into it and the screen stayed open. Now a click outside the box or Enter ends the typing; Tab (or
+# the inventory key, when bound to a key that types nothing) leaves the box at once and goes on to close or swap the screen (terrain_client).
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey or event is InputEventMouseButton) or not event.is_pressed() or not screen_open():
+		return
+
+	var typing: Control = get_viewport().gui_get_focus_owner()
+
+	if typing == null or not (typing == _search or typing == _recipe_search or (_character != null and typing == _character.search_box())):
+		return
+
+	if event is InputEventMouseButton:
+		if not typing.get_global_rect().has_point(typing.get_global_mouse_position()):
+			typing.release_focus()
+	elif event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
+		typing.release_focus()
+		get_viewport().set_input_as_handled()
+	elif event.unicode < 32 and (KeyBindings.matches(event, "character") or KeyBindings.matches(event, "inventory")):
+		typing.release_focus()   # not handled here: the key goes on to _unhandled_input with no box to move the focus to
+
+
 # The Tab character screen (src/client/character_screen.gd): health, exertion, heart, hunger, thirst, attributes, skills.
 func toggle_character() -> void:
 	if chest_mode or _modal_up():
@@ -9954,6 +9976,7 @@ func _build_panel() -> void:
 		var size_button: Button = Button.new()
 		size_button.text = step[1]
 		_style(size_button, BODY_PX - 12)
+		size_button.focus_mode = Control.FOCUS_NONE   # a clicked button kept the focus and Tab moved it instead of opening the character screen
 		size_button.pressed.connect(func():
 			if text_step.is_valid():
 				text_step.call(step[0]))
