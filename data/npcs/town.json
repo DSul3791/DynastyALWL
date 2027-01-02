@@ -42,6 +42,7 @@
 	"yard": {"length_m": 50.0, "width_m": 50.0, "max_spread_m": 2.0, "max_cut_m": 1.5, "loop_r": 14.0, "soil_carry": 20},
 	"drops": {"loop_r": 12.0, "off_road_m": 4.0, "flat_m": 1.5, "yard_near_m": 150.0},
 	"yard_patch_m": 4.0,
+	"mend": {"note": "L1b road mending (Dave 1 Jan 2027, live 16815: lumps on a smooth path; src/stream/town_road_mend.gd). Once a game day up to checks finished road or path pieces are read, every every_n-th station, not within end_m of their ends; bad_min stations more than off_m off the smoothed line lay one mend order at prio (after the ladder). tries mends a piece at most. Thread picks.", "on": true, "checks": 3, "every_n": 3, "end_m": 3.0, "off_m": 0.15, "bad_min": 3, "tries": 3, "prio": 480},
 	"lots": {"pad_m": 10.0, "feather_m": 8.0, "skip_m": 0.15, "road_clear_m": 3.0, "note": "A building's lot is levelled pad_m out past its box, then feathered back to the ground over feather_m (Dave 27 Dec 2026: at least 10 m past the building, feathered). No pad for the farm's field. A pad patch within skip_m of the ground, within road_clear_m of a road or path, or in another lot is left out (town_lots.gd)."},
 	"road_station_m": 0.7,
 	"road_steps_per_hour": 80.0,

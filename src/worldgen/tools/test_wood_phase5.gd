@@ -313,7 +313,7 @@ func cargo_checks() -> void:
 	var every_log: bool = true
 
 	for id in items.table.ids():
-		if str(items.table.entry(id).get("carry", "")) == "shoulder" and not bool(items.table.entry(id).get("retired", false)):   # a retired species log never drops (a felled tree gives the plain Log) and is in no group
+		if str(items.table.entry(id).get("carry", "")) == "shoulder" and not bool(items.table.entry(id).get("retired", false)):   # a retired log never drops and is in no group (since 2 Jan 2027 every tree has a live one)
 			every_log = every_log and not items._box_takes("small_log_sled", n(id)) and items._box_takes("log_sleigh", n(id)) and items._box_takes("handcart", n(id))
 
 	check(every_log and items._box_takes("small_log_sled", n("stone")) and not items._box_takes("log_sleigh", n("stone")), "every live species log goes on the Log sleigh and the Handcart, none in the Small sleigh; a stone the other way round")

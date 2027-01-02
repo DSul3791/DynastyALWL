@@ -1774,14 +1774,14 @@
    "number": 115,
    "name": "Alder log",
    "category": "material",
-   "catalog": "RETIRED",
+   "catalog": "REVIVED",
    "section": null,
    "phase": null,
    "depends": [],
-   "state": "RETIRED BEFORE CATALOG",
+   "state": "IMPLEMENTED - UNVERIFIED",
    "tests": [],
    "accepted_commit": null,
-   "note": ""
+   "note": "Revived 2 Jan 2027 (Dave: every tree gives a named shoulder log that piles). Not run: Godot tests wait for the test PC."
   },
   {
    "key": "lumber_alder",
@@ -1816,14 +1816,14 @@
    "number": 118,
    "name": "Willow log",
    "category": "material",
-   "catalog": "RETIRED",
+   "catalog": "REVIVED",
    "section": null,
    "phase": null,
    "depends": [],
-   "state": "RETIRED BEFORE CATALOG",
+   "state": "IMPLEMENTED - UNVERIFIED",
    "tests": [],
    "accepted_commit": null,
-   "note": ""
+   "note": "Revived 2 Jan 2027 (Dave: every tree gives a named shoulder log that piles). Not run: Godot tests wait for the test PC."
   },
   {
    "key": "lumber_willow",
@@ -1858,14 +1858,14 @@
    "number": 121,
    "name": "Coconut palm log",
    "category": "material",
-   "catalog": "RETIRED",
+   "catalog": "REVIVED",
    "section": null,
    "phase": null,
    "depends": [],
-   "state": "RETIRED BEFORE CATALOG",
+   "state": "IMPLEMENTED - UNVERIFIED",
    "tests": [],
    "accepted_commit": null,
-   "note": ""
+   "note": "Revived 2 Jan 2027 (Dave: every tree gives a named shoulder log that piles). Not run: Godot tests wait for the test PC."
   },
   {
    "key": "lumber_coconut_palm",
@@ -1952,14 +1952,14 @@
    "number": 127,
    "name": "Acacia log",
    "category": "material",
-   "catalog": "RETIRED",
+   "catalog": "REVIVED",
    "section": null,
    "phase": null,
    "depends": [],
-   "state": "RETIRED BEFORE CATALOG",
+   "state": "IMPLEMENTED - UNVERIFIED",
    "tests": [],
    "accepted_commit": null,
-   "note": ""
+   "note": "Revived 2 Jan 2027 (Dave: every tree gives a named shoulder log that piles). Not run: Godot tests wait for the test PC."
   },
   {
    "key": "lumber_acacia",
@@ -1994,14 +1994,14 @@
    "number": 130,
    "name": "Mangrove log",
    "category": "material",
-   "catalog": "RETIRED",
+   "catalog": "REVIVED",
    "section": null,
    "phase": null,
    "depends": [],
-   "state": "RETIRED BEFORE CATALOG",
+   "state": "IMPLEMENTED - UNVERIFIED",
    "tests": [],
    "accepted_commit": null,
-   "note": ""
+   "note": "Revived 2 Jan 2027 (Dave: every tree gives a named shoulder log that piles). Not run: Godot tests wait for the test PC."
   },
   {
    "key": "lumber_mangrove",
@@ -2036,14 +2036,14 @@
    "number": 133,
    "name": "Rowan log",
    "category": "material",
-   "catalog": "RETIRED",
+   "catalog": "REVIVED",
    "section": null,
    "phase": null,
    "depends": [],
-   "state": "RETIRED BEFORE CATALOG",
+   "state": "IMPLEMENTED - UNVERIFIED",
    "tests": [],
    "accepted_commit": null,
-   "note": ""
+   "note": "Revived 2 Jan 2027 (Dave: every tree gives a named shoulder log that piles). Not run: Godot tests wait for the test PC."
   },
   {
    "key": "lumber_rowan",
@@ -2078,14 +2078,14 @@
    "number": 136,
    "name": "Crab apple log",
    "category": "material",
-   "catalog": "RETIRED",
+   "catalog": "REVIVED",
    "section": null,
    "phase": null,
    "depends": [],
-   "state": "RETIRED BEFORE CATALOG",
+   "state": "IMPLEMENTED - UNVERIFIED",
    "tests": [],
    "accepted_commit": null,
-   "note": ""
+   "note": "Revived 2 Jan 2027 (Dave: every tree gives a named shoulder log that piles). Not run: Godot tests wait for the test PC."
   },
   {
    "key": "lumber_wild_apple",
@@ -2120,14 +2120,14 @@
    "number": 139,
    "name": "Wild pear log",
    "category": "material",
-   "catalog": "RETIRED",
+   "catalog": "REVIVED",
    "section": null,
    "phase": null,
    "depends": [],
-   "state": "RETIRED BEFORE CATALOG",
+   "state": "IMPLEMENTED - UNVERIFIED",
    "tests": [],
    "accepted_commit": null,
-   "note": ""
+   "note": "Revived 2 Jan 2027 (Dave: every tree gives a named shoulder log that piles). Not run: Godot tests wait for the test PC."
   },
   {
    "key": "lumber_wild_pear",
@@ -2162,14 +2162,14 @@
    "number": 142,
    "name": "Wild cherry log",
    "category": "material",
-   "catalog": "RETIRED",
+   "catalog": "REVIVED",
    "section": null,
    "phase": null,
    "depends": [],
-   "state": "RETIRED BEFORE CATALOG",
+   "state": "IMPLEMENTED - UNVERIFIED",
    "tests": [],
    "accepted_commit": null,
-   "note": ""
+   "note": "Revived 2 Jan 2027 (Dave: every tree gives a named shoulder log that piles). Not run: Godot tests wait for the test PC."
   },
   {
    "key": "lumber_wild_cherry",
@@ -2204,14 +2204,14 @@
    "number": 145,
    "name": "Sweet chestnut log",
    "category": "material",
-   "catalog": "RETIRED",
+   "catalog": "REVIVED",
    "section": null,
    "phase": null,
    "depends": [],
-   "state": "RETIRED BEFORE CATALOG",
+   "state": "IMPLEMENTED - UNVERIFIED",
    "tests": [],
    "accepted_commit": null,
-   "note": ""
+   "note": "Revived 2 Jan 2027 (Dave: every tree gives a named shoulder log that piles). Not run: Godot tests wait for the test PC."
   },
   {
    "key": "lumber_sweet_chestnut",
@@ -2298,14 +2298,14 @@
    "number": 151,
    "name": "Date palm log",
    "category": "material",
-   "catalog": "RETIRED",
+   "catalog": "REVIVED",
    "section": null,
    "phase": null,
    "depends": [],
-   "state": "RETIRED BEFORE CATALOG",
+   "state": "IMPLEMENTED - UNVERIFIED",
    "tests": [],
    "accepted_commit": null,
-   "note": ""
+   "note": "Revived 2 Jan 2027 (Dave: every tree gives a named shoulder log that piles). Not run: Godot tests wait for the test PC."
   },
   {
    "key": "lumber_date_palm",
@@ -2340,14 +2340,14 @@
    "number": 154,
    "name": "Mirrorbark log",
    "category": "material",
-   "catalog": "RETIRED",
+   "catalog": "REVIVED",
    "section": null,
    "phase": null,
    "depends": [],
-   "state": "RETIRED BEFORE CATALOG",
+   "state": "IMPLEMENTED - UNVERIFIED",
    "tests": [],
    "accepted_commit": null,
-   "note": ""
+   "note": "Revived 2 Jan 2027 (Dave: every tree gives a named shoulder log that piles). Not run: Godot tests wait for the test PC."
   },
   {
    "key": "lumber_mirrorbark",
@@ -2382,14 +2382,14 @@
    "number": 157,
    "name": "Wardpine log",
    "category": "material",
-   "catalog": "RETIRED",
+   "catalog": "REVIVED",
    "section": null,
    "phase": null,
    "depends": [],
-   "state": "RETIRED BEFORE CATALOG",
+   "state": "IMPLEMENTED - UNVERIFIED",
    "tests": [],
    "accepted_commit": null,
-   "note": ""
+   "note": "Revived 2 Jan 2027 (Dave: every tree gives a named shoulder log that piles). Not run: Godot tests wait for the test PC."
   },
   {
    "key": "lumber_wardpine",
@@ -2424,14 +2424,14 @@
    "number": 160,
    "name": "Hearthwood log",
    "category": "material",
-   "catalog": "RETIRED",
+   "catalog": "REVIVED",
    "section": null,
    "phase": null,
    "depends": [],
-   "state": "RETIRED BEFORE CATALOG",
+   "state": "IMPLEMENTED - UNVERIFIED",
    "tests": [],
    "accepted_commit": null,
-   "note": ""
+   "note": "Revived 2 Jan 2027 (Dave: every tree gives a named shoulder log that piles). Not run: Godot tests wait for the test PC."
   },
   {
    "key": "lumber_hearthwood",
@@ -2466,14 +2466,14 @@
    "number": 163,
    "name": "Everember log",
    "category": "material",
-   "catalog": "RETIRED",
+   "catalog": "REVIVED",
    "section": null,
    "phase": null,
    "depends": [],
-   "state": "RETIRED BEFORE CATALOG",
+   "state": "IMPLEMENTED - UNVERIFIED",
    "tests": [],
    "accepted_commit": null,
-   "note": ""
+   "note": "Revived 2 Jan 2027 (Dave: every tree gives a named shoulder log that piles). Not run: Godot tests wait for the test PC."
   },
   {
    "key": "lumber_everember",
@@ -2508,14 +2508,14 @@
    "number": 166,
    "name": "Witness tree log",
    "category": "material",
-   "catalog": "RETIRED",
+   "catalog": "REVIVED",
    "section": null,
    "phase": null,
    "depends": [],
-   "state": "RETIRED BEFORE CATALOG",
+   "state": "IMPLEMENTED - UNVERIFIED",
    "tests": [],
    "accepted_commit": null,
-   "note": ""
+   "note": "Revived 2 Jan 2027 (Dave: every tree gives a named shoulder log that piles). Not run: Godot tests wait for the test PC."
   },
   {
    "key": "lumber_witness_tree",
@@ -2550,14 +2550,14 @@
    "number": 169,
    "name": "Balsam fir log",
    "category": "material",
-   "catalog": "RETIRED",
+   "catalog": "REVIVED",
    "section": null,
    "phase": null,
    "depends": [],
-   "state": "RETIRED BEFORE CATALOG",
+   "state": "IMPLEMENTED - UNVERIFIED",
    "tests": [],
    "accepted_commit": null,
-   "note": ""
+   "note": "Revived 2 Jan 2027 (Dave: every tree gives a named shoulder log that piles). Not run: Godot tests wait for the test PC."
   },
   {
    "key": "lumber_balsam_fir",

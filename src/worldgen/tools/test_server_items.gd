@@ -1651,10 +1651,12 @@ func _init() -> void:
 	w.inventory_of(1).remove(w.table.number_of("stone_pickaxe"), 1)
 	w.report_position(1, Vector3(8.0, 10.0, 0.0))
 
-	# A tree of a wood without its own log item (Dave 1 Nov: every tree gives logs) drops the plain Log.
+	# Every tree gives its own named shoulder log (Dave 2 Jan 2027: "I expect these logs to carry the name of the tree like all other logs and to be
+	# able to be piled"): a crab apple comes down in Crab apple logs, never the plain Log.
+	var plain_before: int = ground_count.call("log")
 	w._fell_record(Vector2i(0, 0), {"name": "wild_apple", "position": Vector3(40.0, 10.0, 0.0), "height": 18.0, "trunk": 0.3}, Vector2(1.0, 0.0))
-	check(ground_count.call("log") >= 1, "an apple tree comes down in plain logs (%d)" % ground_count.call("log"))
-	check(w.table.number_of("log_wild_apple") > 0 and w.table.number_of("lumber_wild_cherry") > 0, "retired wood items stay in the item table, so old stock in saves and chests still loads")
+	check(ground_count.call("log_wild_apple") >= 1 and ground_count.call("log") == plain_before, "an apple tree comes down in crab apple logs, no plain Log (%d / %d)" % [ground_count.call("log_wild_apple"), ground_count.call("log")])
+	check(w.table.number_of("lumber_wild_cherry") > 0, "retired wood items stay in the item table, so old stock in saves and chests still loads")
 	var stump_left: bool = false
 
 	for k in w._items:
