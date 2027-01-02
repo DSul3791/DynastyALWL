@@ -5426,7 +5426,11 @@ func _init() -> void:
 	check(sales.bought == 10 and int(t2["funds_copper"]) == before_sale + 20, "Tom sold the ten logs for 20 copper, once (%d logs, funds %d -> %d)" % [sales.bought, before_sale, int(t2["funds_copper"])])
 	check(int(fake.piles.get(900, -1)) == 0, "the pile is empty")
 	var miners: int = (t2["staff"] as Array).filter(func(id): return str(again[0].staff[id]["role"]) == "miner").size()
-	check(miners == 0 and (t2["staff"] as Array).filter(func(id): return str(again[0].staff[id]["role"]) != "guard").size() == 6 and (t2["jobs"] as Array).filter(func(j): return str(j["kind"]) == "mine").is_empty(), "flat ground, no road to the mountains: no miners and no mine orders (%d miners)" % miners)
+	var inn_up: bool = str(t2.get("inn", {}).get("state", "")) == "built"   # base L1/L2 with the stack: hall and inn stand by day 113 here, and Tom hires the inn's staff (server_town.gd "for the inn")
+	var first_staff: int = (t2["staff"] as Array).filter(func(id): return not str(again[0].staff[id]["role"]) in ["guard", "innkeeper"]).size()
+	var hosts: int = (t2["staff"] as Array).filter(func(id): return str(again[0].staff[id]["role"]) == "innkeeper").size()
+	check(hosts == (2 if inn_up else 0), "innkeepers come only once the inn stands (%d, inn built %s)" % [hosts, str(inn_up)])
+	check(miners == 0 and first_staff == 6 and (t2["jobs"] as Array).filter(func(j): return str(j["kind"]) == "mine").is_empty(), "flat ground, no road to the mountains: no miners and no mine orders (%d miners, %d first staff, inn built %s)" % [miners, first_staff, str(inn_up)])
 
 	# The hall set before Pax is hired: Pax plans when Tom hires him.
 	var early: String = again[0].admin_act("admin", Vector3(6000.0, 0.0, 1000.0))
