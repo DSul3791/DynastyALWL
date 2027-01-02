@@ -1233,6 +1233,7 @@ func _connect() -> void:
 	GroundMaterialScript.start_early(quality)   # the ground photos are sized on a worker while the welcome is on its way
 	SoundStageScript.prewarm()   # every sound file starts loading now, not in the welcome frame (181 ms there in the 5 Nov lag run)
 	HobWagonScript.low = quality == 0   # Low draws the light wagon
+	(load("res://src/flora/tree_builder.gd") as GDScript).low_wood = quality == 0   # Low: the tree root flares and stumps from before the wood shapes (set before flora setup builds the models)
 	HobWagonScript.prewarm()   # Hob's wagon model loads on a worker from now, so it stands at the camp before the connect window closes
 
 
@@ -5078,6 +5079,7 @@ func _make_player(root: Node3D, start: Vector3) -> void:
 # and shadows.
 func _apply_quality() -> void:
 	HobWagonScript.low = quality == 0   # Low draws the light wagon (hob_wagon.gd swaps it in on a change)
+	(load("res://src/flora/tree_builder.gd") as GDScript).low_wood = quality == 0   # new stumps at once; tree models at their next build (season change or restart)
 	for n in range(_quality_buttons.size()):
 		_quality_buttons[n].text = QUALITY_NAMES[n] + ("  (active)" if n == quality else "")
 
