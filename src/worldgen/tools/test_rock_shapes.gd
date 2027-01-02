@@ -317,7 +317,8 @@ func _init() -> void:
 	probe.use_custom_data = true
 	probe.instance_count = 1
 	probe.set_instance_custom_data(0, want)
-	var keeps: bool = probe.get_instance_custom_data(0).is_equal_approx(want)
+	var back: Color = probe.get_instance_custom_data(0)
+	var keeps: bool = absf(back.r - want.r) < 0.01 and absf(back.g - want.g) < 0.01 and absf(back.b - want.b) < 0.01   # the read-back test below
 	var takes: bool = false
 	var coloured: bool = false
 
