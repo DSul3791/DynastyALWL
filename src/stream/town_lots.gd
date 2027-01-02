@@ -69,17 +69,25 @@ static func _ground_xz(x: float, z: float, town) -> float:
 
 
 # keep_m for a lot's buffer (LevelPlan): how far a point is from the nearest road or path surface, another building's lot box, a placed
-# piece (any building: coordinator 1 Jan 2027) or a standing tree's trunk. Read once for the area round `at` (radius r).
+# piece (any building: coordinator 1 Jan 2027), a standing tree's trunk or the work yard; 0 on water. Read once for the area round `at`
+# (radius r).
 static func keep_fn(town, t: Dictionary, job: Dictionary, at: Vector2, r: float) -> Callable:
 	var rows: Array = road_rows(town, t).filter(func(row): return Geometry2D.get_closest_point_to_segment(at, row[0], row[1]).distance_to(at) < float(row[2]) + r)
-	var lots: Array = (t.get("jobs", []) as Array).filter(_other_lot.bind(str(job.get("id", "")).get_slice("_lot", 0) + "_lot")).map(func(j): return j["rect"])
+	var lots: Array = (t.get("jobs", []) as Array).filter(_other_lot.bind(str(job.get("of", job.get("id", ""))).get_slice("_lot", 0) + "_lot")).map(func(j): return j["rect"])
+
+	if (t.get("yard", {}) as Dictionary).has("half_l"):
+		lots.append(t["yard"])   # the work yard keeps its own levelling (r49: repair 6 would take it back to the generated ground)
+
 	var items = town.get("items")
 	var boxes: Array = items.crew_piece_boxes(Vector3(at.x, 0.0, at.y), r) if items != null and items.has_method("crew_piece_boxes") else []
 	var trunks: Array = []
 
 	if items != null and items.has_method("_standing_trees"):
 		for tree in items._standing_trees(Vector3(at.x, 0.0, at.y), r):
-			trunks.append(Vector2((tree[0] as Vector3).x, (tree[0] as Vector3).z))
+			var foot: Vector2 = Vector2((tree[0] as Vector3).x, (tree[0] as Vector3).z)
+
+			if not job.has("rect") or LevelPlan.gap(job["rect"], foot) > 0.0:
+				trunks.append(foot)   # a tree in the lot's own box is felled first (its tree rows): not kept (r49)
 
 	return _keep_at.bind(town, t, rows, lots, trunks, boxes, job.get("rect", {}))
 
@@ -95,6 +103,11 @@ static func _keep_at(p: Vector2, town, t: Dictionary, rows: Array, lots: Array, 
 
 	if not boxes.is_empty() and (own.is_empty() or LevelPlan.gap(own, p) > 0.0):
 		k = minf(k, LevelPlan.boxes_gap(boxes, p))   # the lot's own pieces stand in its box: not kept there
+
+	var wet: Variant = town.get("water_depth")
+
+	if wet is Callable and (wet as Callable).is_valid() and float((wet as Callable).call(Vector3(p.x, _ground(town, p), p.y))) > 0.05:
+		k = minf(k, 0.0)   # water keeps its height (coordinator 1 Jan 2027); shortcut: only the wet cell itself, its bank is not eased
 
 	return k
 
@@ -135,7 +148,8 @@ static func _holds(job: Dictionary, p: Vector2) -> bool:
 # saved town: each building's lot levelled under the old rule (a done lot order with a rect, not the farm's field) gets a mend order: the
 # old ring out to lots.old_ring_m 18 m goes to the new buffer (LevelPlan), and past the buffer back to the generated ground. Roads, other
 # lots, pieces and trunks keep their height (keep_fn), the box under the building is not touched, and max_cut_m holds each spot. No tree
-# rows. Its prio is the lot's own.
+# rows. Its id is "<town>_relevel<n>" (no works: BuildOrder.works_of gives "", so no building crew takes it) at lots.relevel_prio 480,
+# after the building work (r49).
 static func relevel_lots(town, t: Dictionary) -> void:
 	if t.has("repair_v6"):
 		return
@@ -169,8 +183,8 @@ static func relevel_lots(town, t: Dictionary) -> void:
 
 			u += step
 
-		mends.append({"id": "%s_mend" % job["id"], "kind": "lot", "name": str(job.get("name", "a lot")), "rect": r, "clear": r, "rows": 0, "row": 0, "patches": patches, "i": 0,
-			"y": float(job.get("y", 0.0)), "tries": 0, "prio": int(job.get("prio", 425)), "after": []})
+		mends.append({"id": "%s_relevel%d" % [t["id"], mends.size()], "of": str(job["id"]), "mend": true, "kind": "lot", "name": str(job.get("name", "a lot")), "rect": r, "clear": r,
+			"rows": 0, "row": 0, "patches": patches, "i": 0, "y": float(job.get("y", 0.0)), "tries": 0, "prio": int(_lc(town).get("relevel_prio", 480)), "after": []})
 
 	for m in mends:
 		t["jobs"].append(m)
@@ -390,16 +404,23 @@ static func _in_lots(town, t: Dictionary, p: Vector2, r: float) -> bool:
 
 # The lot job for building w at spot k (ServerTown._level_lot): tree rows 2 m apart over the box, then yard_patch_m patches: the box at its
 # mean ground, then the buffer (level_patches, the one levelling rule). when: the log's words for when it is levelled ("first", or "round it
-# once it stands" for an early works' pad, never refused). A refused first spot ("steep" or "kept") sends Pax to spot k + 1; on the last spot
-# a "steep" one is levelled as far as it goes (the town is never stuck), a "kept" one (a road or a player's piece under it) never.
+# once it stands" for an early works' pad, never refused). A refused first spot ("steep" or "kept") sends Pax to spot k + 1. A spot refused as
+# "steep" in an earlier round of tries is levelled as far as it goes the next time (the town is never stuck: every spot had its chance); a
+# "kept" one (a road or a player's piece under the box) never.
 static func level_lot(town, t: Dictionary, w: String, k: int, rect: Dictionary, what: String, when: String) -> void:
 	var made: Array = level_patches(town, t, w, rect)
-	var last: bool = str(made[3]) == "steep" and t.has("centre") and town.has_method("_plan_spot") and (town._plan_spot(t, w, k + 1) as Dictionary).is_empty()
+	var steep: Dictionary = t.get("lot_steep", {})   # w -> the spots refused as too steep (kept through Pax's retry rounds)
+	var seen: bool = str(made[3]) == "steep" and (steep.get(w, []) as Array).has(k)
 
-	if not bool(made[2]) and last:
+	if seen:
 		town._log(t, "Pax: no flatter spot for %s; its ground is blended in as far as it goes" % what)   # never stuck: the last spot is levelled, best effort
 	elif not bool(made[2]) and when == "first" and t.get(w) is Dictionary:   # the one levelling rule refuses the spot: Pax tries the next one
 		t[w]["try"] = k + 1
+
+		if str(made[3]) == "steep":
+			steep[w] = (steep.get(w, []) as Array) + [k]
+			t["lot_steep"] = steep
+
 		var growth = town.get("growth")
 
 		if growth != null:
@@ -409,6 +430,7 @@ static func level_lot(town, t: Dictionary, w: String, k: int, rect: Dictionary, 
 		town._log(t, "Pax: the ground round %s's spot is %s; he tries the next spot" % [what, "too steep to blend in 8 m" if str(made[3]) == "steep" else "not free under it"])
 		return
 
+	steep.erase(w)
 	var clear: Dictionary = clear_rect(town, w, rect)
 	t["jobs"].append({"id": "%s_%s_lot%d" % [t["id"], w, k], "kind": "lot", "name": "%s's lot" % what, "rect": rect, "clear": clear, "rows": int(ceil(float(clear["half_w"]))) + 1, "row": 0,
 		"patches": made[0], "i": 0, "y": float(made[1]), "tries": 0, "prio": int(town.cfg.get("works", {}).get(w, {}).get("prio", 430)) - 5, "after": []})
@@ -480,7 +502,7 @@ static func road_gap(town, t: Dictionary, p: Vector2, rows: Variant = null) -> f
 static func ring_want(town, t: Dictionary, job: Dictionary, at: Vector2, g: float, keep: Variant = null, old: bool = false) -> float:
 	var r: Dictionary = job["rect"]
 
-	if LevelPlan.gap(r, at) <= 0.0:
+	if LevelPlan.gap(r, at) <= 0.0 or ((t.get("yard", {}) as Dictionary).has("half_l") and LevelPlan.gap(t["yard"], at) <= 0.0):
 		return NAN   # the box is its own patches' (and an early works' pad never digs under the building)
 
 	var k: Callable = keep if keep is Callable else keep_fn(town, t, job, at, 12.0)
@@ -517,8 +539,10 @@ static func spot_plan(town, t: Dictionary, job: Dictionary, p: Array, spots: Arr
 		var y: float = float(job.get("patch_y", job.get("y", 0.0)))
 		var small: bool = false
 
+		var box_keep: Callable = keep_fn(town, t, job, at0, 6.0) if kind == "lot" else Callable()   # trunks, lots and pieces past the box edge too (r49)
+
 		for off in spots:
-			var gap: float = road_gap(town, t, at0 + (off as Vector2), rows)
+			var gap: float = float(box_keep.call(at0 + (off as Vector2))) if box_keep.is_valid() else road_gap(town, t, at0 + (off as Vector2), rows)
 
 			if gap < RING_SPHERE_M + road_keep:
 				continue

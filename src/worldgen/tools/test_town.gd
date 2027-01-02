@@ -7506,15 +7506,38 @@ func _test_lot_pad() -> void:
 	var st: Dictionary = {"id": "lp", "jobs": [], "log": [], "inn": {"state": "site", "try": 0}}
 	TL.level_lot(town, st, "inn", 0, rect, "the inn", "first")
 	check(st["jobs"].is_empty() and int(st["inn"]["try"]) == 1 and str(st["log"].back()).contains("too steep"), "a spot too steep to blend in 8 m is refused: no lot order, the next spot (%s)" % str(st["log"]))
+	TL.level_lot(town, st, "inn", 0, rect, "the inn", "first")
+	check(st["jobs"].size() == 1 and (st["lot_steep"] as Dictionary).is_empty(), "the next round of tries: a spot already refused as steep is levelled as far as it goes (never stuck)")
+	st["jobs"] = []
 	TL.level_lot(town, st, "inn", 1, rect, "the inn", "round it once it stands")
 	check(st["jobs"].size() == 1, "an early works' pad after its build is never refused (best effort)")
+	town.ground_height = func(x, _z): return x * 0.1
+	var tr_items = TreeItems.new()
+	town.items = tr_items
+	tr_items.trees = [[Vector3(5.0, 0.0, 0.0), "oak"]]   # inside the box: cleared first, not kept
+	var tt: Dictionary = {"id": "lp", "jobs": [], "log": [], "inn": {"state": "site", "try": 0}}
+	TL.level_lot(town, tt, "inn", 0, rect, "the inn", "first")
+	tr_items.trees = [[Vector3(6.3, 0.0, 0.0), "oak"]]   # 0.3 m outside the box: kept, the box patch beside it leaves its foot
+	var by_tree: Array = TL.spot_plan(town, tt, {"id": "lp_inn_lot0", "kind": "lot", "rect": rect, "y": 0.0, "patch_y": 0.0}, [4.0, 0.0], grid_spots)
+	var foot: int = 0
+
+	for n in (by_tree[0] as Array).size():
+		var r_t: float = float(by_tree[2][n]) if not (by_tree[2] as Array).is_empty() else 2.5
+
+		if (Vector2(4.0, 0.0) + (by_tree[0][n] as Vector2)).distance_to(Vector2(6.3, 0.0)) - 0.5 < r_t + 0.5 - 0.001:
+			foot += 1
+
+	check(tt["jobs"].size() == 1 and foot == 0, "a tree in the box does not refuse the spot (its trees are cleared first); a box patch leaves a trunk's foot past the edge (%d)" % foot)
+	town.items = was_items
+	var yd: Dictionary = {"id": "lp", "jobs": [], "yard": {"x": 14.0, "z": 0.0, "dir": 0.0, "half_l": 4.0, "half_w": 4.0}}
+	check(is_nan(TL.ring_want(town, yd, lot_t, Vector2(12.0, 0.0), 1.2)), "the work yard keeps its own levelling: no buffer or repair spot in it")
 	# Repair 6: a lot levelled the old way (the flat 10 m pad that ran out to the road) blends into the land again, once.
 	town.ground_height = func(x, _z): return x * 0.1
 	var rp: Dictionary = {"id": "lp", "log": [], "jobs": [{"id": "lp_inn_lot0", "kind": "lot", "rect": rect, "y": 0.0, "state": "done", "prio": 425}, {"id": "lp_farm_lot0", "kind": "lot", "rect": rect.merged({"x": 60.0}, true), "state": "done"}, {"id": "lp_mill_lot0", "kind": "lot", "rect": rect.merged({"x": -60.0}, true)}]}
 	TL.relevel_lots(town, rp)
 	TL.relevel_lots(town, rp)
-	var mends: Array = (rp["jobs"] as Array).filter(func(j): return str(j["id"]).ends_with("_mend"))
-	check(mends.size() == 1 and str(mends[0]["id"]) == "lp_inn_lot0_mend" and int(mends[0]["rows"]) == 0 and (mends[0]["patches"] as Array).all(func(p): return int(p[3]) == 3 and TL.LevelPlan.gap(rect, Vector2(float(p[0]), float(p[1]))) > 0.0),
+	var mends: Array = (rp["jobs"] as Array).filter(func(j): return bool(j.get("mend", false)))
+	check(mends.size() == 1 and str(mends[0]["of"]) == "lp_inn_lot0" and int(mends[0]["rows"]) == 0 and int(mends[0]["prio"]) == 480 and TownScript.BuildOrder.works_of(rp, mends[0]) == "" and (mends[0]["patches"] as Array).all(func(p): return int(p[3]) == 3 and TL.LevelPlan.gap(rect, Vector2(float(p[0]), float(p[1]))) > 0.0),
 		"repair 6: one mend order for the done building lot (not the farm's field, not an open lot), ring patches only, no tree rows, once (%d)" % mends.size())
 	var far_p: Array = [16.0, 0.0, 0.0, 3]
 	var far_per: Array = TL.spot_plan(town, rp, mends[0], far_p, grid_spots) if not mends.is_empty() else [[], [], []]
