@@ -435,7 +435,7 @@ static func _in_lots(town, t: Dictionary, p: Vector2, r: float) -> bool:
 static func level_lot(town, t: Dictionary, w: String, k: int, rect: Dictionary, what: String, when: String) -> void:
 	var made: Array = level_patches(town, t, w, rect)
 	var steep: Dictionary = t.get("lot_steep", {})   # w -> the spots refused as too steep (kept through Pax's retry rounds)
-	var seen: bool = str(made[3]) == "steep" and (steep.get(w, []) as Array).has(float(k))   # floats: a saved town's JSON reads them back so
+	var seen: bool = str(made[3]) == "steep" and ((steep.get(w, []) as Array).has(float(k)) or w in FIXED_LOTS)   # floats: a saved town's JSON reads them back so; a fixed place (the hall) is never refused as steep (Lane B 43750273: a town on a hill got no hall)
 
 	var fixed: bool = str(made[3]) == "kept" and w in FIXED_LOTS and when == "first" and t.get(w) is Dictionary
 

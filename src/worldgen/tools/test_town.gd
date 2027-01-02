@@ -7532,6 +7532,9 @@ func _test_lot_pad() -> void:
 	st["jobs"] = []
 	TL.level_lot(town, st, "inn", 1, rect, "the inn", "round it once it stands")
 	check(st["jobs"].size() == 1, "an early works' pad after its build is never refused (best effort)")
+	var steep_hall: Dictionary = {"id": "lp", "jobs": [], "log": [], "town_hall": {"state": "site", "try": 0}}
+	TL.level_lot(town, steep_hall, "town_hall", 0, rect, "the town hall", "first")
+	check(steep_hall["jobs"].size() == 1 and int(steep_hall["town_hall"]["try"]) == 0, "the hall's fixed place is never refused as too steep: levelled as far as it goes (Lane B 43750273: a town on a hill got no hall)")
 	town.ground_height = func(x, _z): return x * 0.1
 	var tr_items = TreeItems.new()
 	town.items = tr_items
