@@ -189,8 +189,8 @@ func _walls_on(_cfg: Dictionary, anchors: Array, base: Vector3, top: float, labe
 		break
 
 
-# R-BUILD-FOUNDATION-LEVEL (Dave 19 Dec 2026): a foundation stands at the middle of the highest and lowest ground under its footprint, and the ground
-# under it is levelled to that, blending back to the land within 8 m.
+# R-BUILD-FOUNDATION-LEVEL (Dave 1 Jan 2027): a foundation stands at the middle of the highest and lowest ground under its footprint; the ground
+# under it and 1 m round it (PLAYER_LEVEL_APRON_M) is levelled to that, blending back to the land within 8 m more (LevelPlan).
 func _level_checks(cfg: Dictionary) -> void:
 	var x0: float = 3000.0
 	var knee := func(px: float, _pz: float) -> float: return 10.0 + maxf(0.0, px - x0) * 0.3   # flat to x0, then rising: 10.0 to 10.6 under a foundation at x0
@@ -240,8 +240,17 @@ func _level_checks(cfg: Dictionary) -> void:
 			worst = maxf(worst, absf(items._edited_height(x0 - 2.0 + float(i), 500.0 - 2.0 + float(j), job["edits"]) - 10.3))
 
 	check(worst <= 0.06, "the ground under the footprint is level with it (worst %.3f m)" % worst)
-	var far: float = items._edited_height(x0 + 11.0, 500.0, job["edits"])
-	check(absf(far - float(knee.call(x0 + 11.0, 500.0))) < 0.05, "9 m out the land is as it was (%.3f)" % far)
+	var apron: float = 0.0
+
+	for j in 5:
+		for side in [-3.0, 3.0]:
+			apron = maxf(apron, absf(items._edited_height(x0 + side, 500.0 - 2.0 + float(j), job["edits"]) - 10.3))
+
+	check(apron <= 0.1, "1 m past the footprint the ground is level too, for a door step or a stair foot (worst %.3f m)" % apron)
+	var near: float = items._edited_height(x0 - 4.5, 500.0, job["edits"])
+	check(near > 10.05 and near < 10.28, "1.5 m past the apron on the flat low side the fill blends down toward the land (%.3f)" % near)
+	var far: float = items._edited_height(x0 + 12.0, 500.0, job["edits"])
+	check(absf(far - float(knee.call(x0 + 12.0, 500.0))) < 0.05, "9 m past the apron the land is as it was (%.3f)" % far)
 	_under_level_checks(x0 + 40.0)
 	items.dig_ground = Callable()
 	items.fill_ground = Callable()
