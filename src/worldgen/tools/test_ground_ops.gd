@@ -138,6 +138,30 @@ func _init() -> void:
 	var reopened = GroundOps.new()
 	_check(reopened.open(dir + "/wipe.bin") == "" and reopened.count == 1, "a new dig after reset is saved on a clean log")
 
+	# Makers (design/TOWN_RESET_PLAN.md 4.1): the old shape byte holds the town number; an old log (byte 0) reads as players' edits;
+	# the maker survives a restart and the cut back to the last whole save; a number past MAKER_MAX saves 0.
+	var makers = GroundOps.new()
+	DirAccess.remove_absolute(dir + "/makers.bin")
+	makers.open(dir + "/makers.bin")
+	makers.add(GroundOps.KIND_DIG, 0, Vector3(100, 5, 100), 1.0)
+	makers.add(GroundOps.KIND_FILL, 5, Vector3(140, 5, 100), 1.0, 3)
+	makers.add(GroundOps.KIND_DIG, 0, Vector3(180, 5, 100), 1.0, 300)
+	makers.add(GroundOps.KIND_DIG, 0, Vector3(220, 5, 100), 1.0, 7)
+	var raw: PackedByteArray = FileAccess.get_file_as_bytes(dir + "/makers.bin")
+	_check(raw.size() == 5 + 4 * GroundOps.RECORD_BYTES and raw.decode_u8(5 + 5) == 0 and raw.decode_u8(5 + GroundOps.RECORD_BYTES + 5) == 3, "the maker is the record's sixth byte (0 for a player)")
+	_check(makers.maker_of(0) == 0 and makers.maker_of(1) == 3 and makers.maker_of(2) == 0 and makers.maker_of(3) == 7, "makers kept in memory; a town past %d saves 0" % GroundOps.MAKER_MAX)
+	makers = null
+	var makers2 = GroundOps.new()
+	_check(makers2.open(dir + "/makers.bin") == "" and makers2.maker_of(1) == 3 and makers2.maker_of(3) == 7 and makers2.maker_of(0) == 0, "makers survive a restart")
+	makers2 = null
+	var makers3 = GroundOps.new()
+	_check(makers3.open(dir + "/makers.bin", 2) == "" and makers3.count == 2 and makers3.maker_of(1) == 3, "a cut back to the last whole save keeps the makers")
+	makers3.add(GroundOps.KIND_DIG, 0, Vector3(260, 5, 100), 1.0, 4)
+	makers3 = null
+	var makers4 = GroundOps.new()
+	_check(makers4.open(dir + "/makers.bin") == "" and makers4.count == 3 and makers4.maker_of(2) == 4, "a maker appended after the cut back reads back")
+	_check(reread.maker_of(0) == 0 and reread.maker_of(1) == 0, "an upgraded DIGS1 log has no makers")
+
 	# The water's ground follows saved digs and fills (replayed at server start).
 	var n: int = 9
 	var flat: PackedFloat32Array = PackedFloat32Array()

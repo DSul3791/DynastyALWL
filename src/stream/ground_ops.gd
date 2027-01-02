@@ -10,8 +10,9 @@ extends RefCounted
 # overlaps, so tile borders do not matter.
 #
 # File `digs.dat` in the store folder (the one ground edit log; Ground's DIGS1 is read and upgraded):
-# "DIGS2", then fixed 24 byte records appended as they happen: seq u32, kind u8, shape u8,
-# material u16, x y z radius float32. A torn last record (server killed mid-write) is ignored.
+# "DIGS2", then fixed 24 byte records appended as they happen: seq u32, kind u8, maker u8,
+# material u16, x y z radius float32. maker (the shape byte until 2 Jan 2027, always 0 and never read): 0 = a player, a cave-in or an
+# edit from before; n = the town "town_<n>" that made it (design/TOWN_RESET_PLAN.md 4.1: a town reset takes out only its own edits). A torn last record (server killed mid-write) is ignored.
 #
 # Thread safe: add() and apply() may be called from different threads.
 
@@ -23,7 +24,8 @@ const RECORD_BYTES := 24
 const BLOCK_SIZE := 16
 const KIND_DIG := 0
 const KIND_FILL := 1
-const SHAPE_SPHERE := 0
+const MAKER_NONE := 0            # the maker byte of a player's edit (and of every edit saved before makers)
+const MAKER_MAX := 255           # a town numbered above this saves maker 0
 const MAX_PER_BLOCK := 600       # Technical direction: replay cap per block; a block this busy takes no more (200 until build 610: a minute of fast digging in one spot filled it and the shovel then did nothing, silently)
 const MAX_TOTAL_PER_BLOCK := 20000   # lifetime edits one block may hold (memory and the water replay); the settled cache lifts the replay cost, not this
 const MAX_RADIUS_M := 3.0        # Technical direction: widest hole one operation makes
@@ -33,6 +35,7 @@ var rejected: int = 0            # operations refused for a full block
 var coalesced: int = 0           # operations dropped because an earlier one already covered them
 
 var _kinds: PackedByteArray = PackedByteArray()
+var _makers: PackedByteArray = PackedByteArray()   # the maker byte of each operation
 var _materials: PackedInt32Array = PackedInt32Array()
 var _centres: PackedVector3Array = PackedVector3Array()
 var _radii: PackedFloat32Array = PackedFloat32Array()
@@ -70,7 +73,7 @@ func open(path: String, keep: int = -1) -> String:
 			@warning_ignore("integer_division")
 			for n in range((bytes.size() - head) / 16):
 				var at: int = head + n * 16
-				_append(KIND_DIG, 0, Vector3(bytes.decode_float(at), bytes.decode_float(at + 4), bytes.decode_float(at + 8)), bytes.decode_float(at + 12))
+				_append(KIND_DIG, 0, Vector3(bytes.decode_float(at), bytes.decode_float(at + 4), bytes.decode_float(at + 8)), bytes.decode_float(at + 12), MAKER_NONE)
 
 			DirAccess.rename_absolute(path, path + ".v1")
 			var error: String = _rewrite()
@@ -88,7 +91,7 @@ func open(path: String, keep: int = -1) -> String:
 				if keep >= 0 and n >= keep:
 					dropped.append([centre, bytes.decode_float(at + 20)])
 				else:
-					_append(bytes.decode_u8(at + 4), bytes.decode_u16(at + 6), centre, bytes.decode_float(at + 20))
+					_append(bytes.decode_u8(at + 4), bytes.decode_u16(at + 6), centre, bytes.decode_float(at + 20), bytes.decode_u8(at + 5))
 
 			if not dropped.is_empty():
 				var aside: String = _cut_to(bytes.slice(0, head + count * RECORD_BYTES), bytes)
@@ -172,7 +175,7 @@ func _rewrite() -> String:
 func _store(file: FileAccess, n: int) -> void:
 	file.store_32(n)
 	file.store_8(_kinds[n])
-	file.store_8(SHAPE_SPHERE)
+	file.store_8(_makers[n])
 	file.store_16(_materials[n])
 	file.store_float(_centres[n].x)
 	file.store_float(_centres[n].y)
@@ -199,8 +202,8 @@ static func blocks_of(centre: Vector3, radius: float) -> Array:
 
 
 # Saves one operation. Returns the blocks it changes: [] when it was refused (a block already holds
-# MAX_PER_BLOCK) or dropped as already covered by an earlier dig.
-func add(kind: int, material: int, centre: Vector3, radius: float) -> Array:
+# MAX_PER_BLOCK) or dropped as already covered by an earlier dig. `maker`: MAKER_NONE, or the town number that made it.
+func add(kind: int, material: int, centre: Vector3, radius: float, maker: int = MAKER_NONE) -> Array:
 	radius = clampf(radius, 0.5, MAX_RADIUS_M)
 	var blocks: Array = blocks_of(centre, radius)
 	_mutex.lock()
@@ -216,7 +219,7 @@ func add(kind: int, material: int, centre: Vector3, radius: float) -> Array:
 		_mutex.unlock()
 		return []
 
-	_append(kind, material, centre, radius)
+	_append(kind, material, centre, radius, maker if maker > 0 and maker <= MAKER_MAX else MAKER_NONE)
 
 	if _file != null:
 		_store(_file, count - 1)
@@ -266,6 +269,14 @@ func spheres() -> Array:
 	var out: Array = [_centres.duplicate(), _radii.duplicate()]
 	_mutex.unlock()
 	return out
+
+
+# The maker byte of operation `n` (MAKER_NONE, or the town number).
+func maker_of(n: int) -> int:
+	_mutex.lock()
+	var maker: int = int(_makers[n]) if n >= 0 and n < count else MAKER_NONE
+	_mutex.unlock()
+	return maker
 
 
 # Every operation, oldest first, as [kind, centre, radius] (the water thread replays them at start).
@@ -437,10 +448,11 @@ static func apply_op(buffer: VoxelBuffer, origin: Vector3, kind: int, material: 
 						buffer.set_voxel(0, x, y, z, Layout.CHANNEL_RESOURCE)
 
 
-func _append(kind: int, material: int, centre: Vector3, radius: float) -> void:
+func _append(kind: int, material: int, centre: Vector3, radius: float, maker: int) -> void:
 	var n: int = count
 	count += 1
 	_kinds.append(kind)
+	_makers.append(maker)
 	_materials.append(material)
 	_centres.append(centre)
 	_radii.append(radius)
@@ -458,6 +470,7 @@ func reset() -> String:
 	rejected = 0
 	coalesced = 0
 	_kinds = PackedByteArray()
+	_makers = PackedByteArray()
 	_materials = PackedInt32Array()
 	_centres = PackedVector3Array()
 	_radii = PackedFloat32Array()

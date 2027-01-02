@@ -10124,7 +10124,12 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 				NpcSkills.practice_step(self, job)   # one hand practises the step's skill, as a player (NPC_NEEDS_PLAN N3)
 				var sig: int = _job_sig(job)
 				var went: String = str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", "")) + str(job.get("rock", "")) + str(job.get("loose", ""))
+				var maker: bool = items != null and "ground_maker" in items   # test fakes may have none
+				if maker:
+					items.ground_maker = items.town_number(str(t["id"]))   # its digs and fills are the town's (ground_ops maker byte, TOWN_RESET_PLAN.md 4.1)
 				var finished: bool = _step_job(t, job)
+				if maker:
+					items.ground_maker = 0
 
 				if str(job.get("kind", "")) in ["build", "yard", "lot", "drop", "saw", "smith", "farm", "bake", "shaft", "mine", "haul"] \
 						and str(job.get("go", "")) + str(job.get("spot", "")) + str(job.get("fetching", false)) + str(job.get("carry", "")) + str(job.get("rock", "")) + str(job.get("loose", "")) != went:   # shaft: off for the timbers, or back with them; mine: to the next rock or loose ore piece (review #3143)

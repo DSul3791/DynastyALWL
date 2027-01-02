@@ -917,20 +917,20 @@ static func hide_buried_ore(buffer: VoxelBuffer, depth: float) -> void:
 # Digs a sphere of ground (LOD 0 blocks only): the dig is appended to the ground edit log, and the
 # tiles it touches get a new revision. Returns those tiles ([] when the log refused it: its block is
 # full, or an earlier dig already covers it).
-func dig_sphere(center: Vector3, radius: float) -> Array:
-	return edit_sphere(GroundOps.KIND_DIG, 0, center, radius)
+func dig_sphere(center: Vector3, radius: float, maker: int = GroundOps.MAKER_NONE) -> Array:
+	return edit_sphere(GroundOps.KIND_DIG, 0, center, radius, maker)
 
 
-# Adds a sphere of ground of soil number `material` (a fill: a dam, a filled ditch).
-func fill_sphere(center: Vector3, radius: float, material: int) -> Array:
-	return edit_sphere(GroundOps.KIND_FILL, material, center, radius)
+# Adds a sphere of ground of soil number `material` (a fill: a dam, a filled ditch). `maker`: the town number that made it (GroundOps.add).
+func fill_sphere(center: Vector3, radius: float, material: int, maker: int = GroundOps.MAKER_NONE) -> Array:
+	return edit_sphere(GroundOps.KIND_FILL, material, center, radius, maker)
 
 
-func edit_sphere(kind: int, material: int, center: Vector3, radius: float) -> Array:
+func edit_sphere(kind: int, material: int, center: Vector3, radius: float, maker: int = GroundOps.MAKER_NONE) -> Array:
 	var changed_tiles: Dictionary = {}
 	_edit_mutex.lock()
 
-	for block in ops.add(kind, material, center, radius):
+	for block in ops.add(kind, material, center, radius, maker):
 		changed_tiles[generator.tile_of(float(block.x * BLOCK_SIZE), float(block.z * BLOCK_SIZE))] = true
 		if settle_enabled:
 			settle.consider(block)

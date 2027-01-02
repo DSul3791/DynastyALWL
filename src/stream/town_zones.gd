@@ -192,7 +192,7 @@ static func mark_dropoff(town, t: Dictionary) -> void:
 	if d.is_empty() or d.has("mark") or not ("items" in town) or town.items == null or not town.items.has_method("crew_place_mark") or town.items.table.number_of("town_dropoff") <= 0:
 		return
 
-	var id: int = town.items.crew_place_mark("town_dropoff", Vector3(float(d["x"]), 0.0, float(d["z"])), -rad_to_deg(float(d["dir"])))
+	var id: int = town.items.crew_place_mark("town_dropoff", Vector3(float(d["x"]), 0.0, float(d["z"])), -rad_to_deg(float(d["dir"])), str(t["id"]))
 
 	if id >= 0:
 		d["mark"] = id
