@@ -16,6 +16,7 @@ KNOWN_OPEN = {}
 GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUD-INNER-VOICE-PICK": ["test_inner_voice_profile"],
     "R-BUILD-BLUEPRINT-ORDER": ["test_blueprint_order"],
+    "R-BUILD-BLUEPRINT-BLOCKERS": ["test_placement_blockers"],
     "R-BUILD-STAIR-TOP": ["test_placement_rules"],
     "R-BUILD-SNAP-TOGGLE": ["test_placement_rules"],
     "R-BUILD-SAVED-PLANS": ["test_building_plans", "test_clear_sites"],

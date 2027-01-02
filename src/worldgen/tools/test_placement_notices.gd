@@ -129,7 +129,7 @@ func _init() -> void:
 	items.water_depth_at = Callable()
 	items.ground_height = func(x, _z): return 10.0 + (float(x) - 20.0) * 4.0
 	place("chest_kit", Vector3(20.0, 10.0, 10.0))
-	check(said.has("The ground is too steep there."), "a chest on a 4 m per metre slope: told so (%s)" % str(said))
+	check(said.has("The ground is too steep there: dig or fill it level first."), "a chest on a 4 m per metre slope: told so (%s)" % str(said))
 	items.ground_height = func(_x, _z): return ground[0]
 	give("campfire_pot_kit", 1)
 	place("campfire_pot_kit", Vector3(-20.0, 10.0, -10.0))

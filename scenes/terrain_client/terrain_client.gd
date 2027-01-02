@@ -182,6 +182,7 @@ const LinkBarsScript := preload("res://src/client/link_bars.gd")
 const ConnectWindowScript := preload("res://src/client/connect_window.gd")
 const PlacerScript := preload("res://src/worldgen/runtime/flora_placer.gd")
 const TreeTrunks := preload("res://src/flora/tree_trunks.gd")
+const PlacementRulesScript := preload("res://src/shared/placement_rules.gd")   # the stumps under a blueprint (_stumps_round)
 const RECENT_CUT_MSEC := 60000   # how long a cut tree is kept out of flora chunks arriving late (BUG-024)
 const WaterGridScript := preload("res://src/worldgen/runtime/water_grid.gd")
 const WaterVolume := preload("res://src/shared/water_volume.gd")
@@ -2317,6 +2318,7 @@ func _welcome_body(info: Dictionary) -> void:
 	var tq_held_item: int = Probe.start()
 	held.setup(items, net, camera, root, layer, _ground_below, sound, _tree_trunk_near, _cover_here)
 	held.trunks_round = _trunks_round
+	held.stumps_round = _stumps_round
 	held.trunks_version = func() -> int: return flora.canopy_version
 	held.report_now = send_position_now   # a fresh position report just before each blow (server_items strike_origin)
 	held.seen_ms = animal_view.seen_server_ms if animal_view != null else Callable()   # a blow is judged where the animals were drawn (protocol 155)
@@ -4896,6 +4898,44 @@ func _trunks_round(point: Vector3, radius: float) -> Array:
 
 				if Vector2(at.x - point.x, at.z - point.z).length() <= radius + float(trunk[1]):
 					found.append(trunk)
+
+	return found
+
+
+var _stump_index: Dictionary = {}     # chunk -> [[x, z, radius, bottom, top, "stump"]]
+var _stump_index_version: int = -1
+
+
+# The wild stumps round a point that block a blueprint, as PlacementRules.blocker reads them (R-BUILD-BLUEPRINT-BLOCKERS, QA #243).
+func _stumps_round(point: Vector3, radius: float) -> Array:
+	if flora.canopy_version != _stump_index_version:
+		_stump_index.clear()
+		_stump_index_version = flora.canopy_version
+
+	var found: Array = []
+	var chunk_m: float = float(flora.chunk_m)
+	var lo: Vector2i = Vector2i(int(floor((point.x - radius) / chunk_m)), int(floor((point.z - radius) / chunk_m)))
+	var hi: Vector2i = Vector2i(int(floor((point.x + radius) / chunk_m)), int(floor((point.z + radius) / chunk_m)))
+
+	for cz in range(lo.y, hi.y + 1):
+		for cx in range(lo.x, hi.x + 1):
+			var chunk: Vector2i = Vector2i(cx, cz)
+
+			if not flora._chunks.has(chunk):
+				continue
+
+			if not _stump_index.has(chunk):
+				var list: Array = []
+				var held_items: Dictionary = flora._chunks[chunk]["items"]
+
+				for n in range(held_items["ids"].size()):
+					if str(flora._species.get(held_items["ids"][n] >> 16, {}).get("name", "")) == PlacementRulesScript.STUMP_PLANT:
+						var at: Vector3 = held_items["positions"][n]
+						list.append([at.x, at.z, PlacementRulesScript.STUMP_PLANT_R, at.y, at.y + float(held_items["heights"][n]), "stump"])
+
+				_stump_index[chunk] = list
+
+			found.append_array(_stump_index[chunk])
 
 	return found
 

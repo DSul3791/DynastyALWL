@@ -5159,6 +5159,42 @@ func foundation_rows() -> Array:
 	return rows
 
 
+# The rocks and stumps round a point that block a blueprint, as PlacementRules.blocker reads them: the server's _footprint_refusal from the rows
+# the client has (R-BUILD-BLUEPRINT-BLOCKERS, QA #243, coordinator 1 Jan 2027).
+func block_things(at: Vector3, reach: float) -> Array:
+	var things: Array = []
+	var span: float = reach + ROCK_SKIRT_REACH_M
+	var lo: Vector2i = _rock_cell_of({"pos": at - Vector3(span, 0.0, span)})
+	var hi: Vector2i = _rock_cell_of({"pos": at + Vector3(span, 0.0, span)})
+
+	for x in range(lo.x, hi.x + 1):
+		for z in range(lo.y, hi.y + 1):
+			for id in _rock_cells.get(Vector2i(x, z), {}):
+				var rock: Dictionary = _boulders.get(id, {})
+
+				if rock.is_empty() or Vector2(rock["pos"].x - at.x, rock["pos"].z - at.z).length() > span:
+					continue
+
+				var r: float = BoulderWear.size_left(float(rock["radius"]), int(rock["left"]), int(rock["total"]))
+
+				if r > 0.0:
+					things.append(PlacementRules.boulder_thing(rock["pos"].x, rock["pos"].z, r, rock["pos"].y + BLOCK_ROCK_TOP * BoulderWear.tall_of(r) * r))
+
+				things.append_array(PlacementRules.chunk_things(rock["pos"], {"radius": rock["radius"], "skirt": rock["skirt"], "sv": int(rock["variant"]) % RockSkirt.VARIANTS,
+					"chunks": rock["chunks"], "drops": rock["drops"]}))
+
+	var rows: Dictionary = _rows_near(at, reach + 6.0)
+
+	for id in rows:
+		var row: Dictionary = rows[id]
+
+		if is_felled_state(int(row["state"])):
+			var stump: Vector3 = row["pos"]
+			things.append([stump.x, stump.z, float((row.get("extra", {}) as Dictionary).get("radius", 0.3)), stump.y - 0.5, stump.y + 0.8, "stump"])
+
+	return things
+
+
 # A placed Serving Platter's row (catalog phase 8): the board on it and the portions left, 0 when empty.
 func _note_platter(id: int, row: Array, state: int) -> void:
 	if str(_structure_by_state(state).get("use", "")) != "serve":
@@ -5484,6 +5520,8 @@ const ROCK_NEAR_M := 40.0
 const ROCK_FAR_M := 50.0
 const ROCK_DRAW_M := 160.0
 const ROCK_CELL_M := 32.0
+const ROCK_SKIRT_REACH_M := 16.5   # a foot field's chunks lie at most this far from their rock (block_things)
+const BLOCK_ROCK_TOP := 0.7       # a rock's top over its spot, in radii (the server's _rock_top_share)
 const ROCK_BLOCK := 3        # cells a side of a drawing block (96 m)
 const ROCK_SKIRT_DRAW_M := 70.0    # talus chunks are small: drawn nearer than the rocks
 const ROCK_SKIRT_LOW_M := 30.0     # Low: talus only round the blocks nearest the player
@@ -5976,8 +6014,9 @@ const SKIRT_CHUNKS := RockSkirt.SKIRT_CHUNKS
 # the ground plane (y 0). Seeded by `variant`, so every skirt of a variant is the same mesh. [mesh, each chunk's points at unit radius (its convex
 # hull, scaled per rock by _skirt_hulls)]. Two chunks either touch or leave a gap of half a radius or more: a gap a foot could stick in is not made
 # (the physics engines' advice on walking over rubble, boulders/PLAN_big_boulders.md).
-# A foot field reaches up to 4.5 radii from its rock, past the server's keep_clear_m round it: a building put up inside one takes that rock's talus
-# off (server_items _bare_skirts_near), and the client draws and builds it again without.
+# A foot field reaches up to 4.5 radii from its rock, past the server's keep_clear_m round it: its chunks block a player's blueprint
+# (R-BUILD-BLUEPRINT-BLOCKERS). A town crew's building still takes that rock's talus off (server_items _bare_skirts_near), and the client draws and
+# builds it again without.
 func _skirt_mesh(variant: int) -> Array:
 	while _skirt_meshes.size() < SKIRT_VARIANTS * 2:
 		var plan: Dictionary = RockSkirt.layout(_skirt_meshes.size())   # the server reads the same layout: every chunk is a rock to break (R-RES-ALL-ROCKS-BREAK)

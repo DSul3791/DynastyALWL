@@ -84,7 +84,7 @@ func _slope_checks(cfg: Dictionary) -> void:
 		check(placed == bool(c[2]), "foundation on %s ground: %s (%s)" % [str(c[0]), "placed" if placed else "refused", str(said)])
 
 		if not bool(c[2]):
-			check(said.has("The ground is too steep there."), "the steep refusal names the ground (%s)" % str(said))
+			check(said.has("The ground is too steep there: dig or fill it level first."), "the steep refusal names the ground (%s)" % str(said))
 
 		# The same ground, the ghost's rule at the turn the server uses.
 		var plane: Callable = func(px: float, _pz: float) -> float: return 10.0 + float(c[1]) * (px - x)
@@ -98,7 +98,7 @@ func _slope_checks(cfg: Dictionary) -> void:
 	check(Rules.steep(cfg, BASE_KIT, Vector3(x, 10.0, 500.0), 0.0, plane14) == "" and Rules.steep(cfg, BASE_KIT, Vector3(x, 10.0, 500.0), deg_to_rad(45.0), plane14) == "steep", "a 0.3 slope: square on passes, 45 degrees reads it as steep")
 	var before45: int = rows_of(BASE_KIND).size()
 	place(BASE_KIT, Vector3(x, 10.0, 500.0), 45)
-	check(rows_of(BASE_KIND).size() == before45 and said.has("The ground is too steep there."), "the server refuses that foundation at 45 degrees, as the ghost shows (%s)" % str(said))
+	check(rows_of(BASE_KIND).size() == before45 and said.has("The ground is too steep there: dig or fill it level first."), "the server refuses that foundation at 45 degrees, as the ghost shows (%s)" % str(said))
 	place(BASE_KIT, Vector3(x, 10.0, 500.0), 0)
 	check(rows_of(BASE_KIND).size() == before45 + 1, "and takes it square on (%s)" % str(said))
 

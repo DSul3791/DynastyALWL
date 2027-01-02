@@ -208,6 +208,15 @@ var trees_near_cached: Callable # (point, radius) -> Array of [position, species
 var hive_trees: Callable        # (point, radius) -> Array of [root Vector3, trunk radius m, height m, species name]: standing trees from flora chunks already made (wild hives, _lay_hives); unset: no wild hives
 var swarm_out: Callable         # (at: Vector3, peer, home: Vector3) -> animal id: an angry swarm after that player (server_bees.release); home Vector3.INF: its hive is gone
 var trunks_near: Callable       # (point, radius) -> Array of [root position, trunk radius m, height m]: standing trunks an arrow can stick in (terrain_server _arrow_trunks)
+var plants_near: Callable       # (point, radius) -> [[home chunk, id, position, height, planted]]: every plant there (server_flora.plants_near)
+var level_bury_for: Array = []  # [peer, drop spot, site id] while a foundation's levelling digs and fills: for what that cuts (level_cut)
+var uncut_plants: Callable       # (chunk, ids): plants a blueprint cut stand again, and the clients near get the chunk (terrain_server _uncut_plants)
+var _break_take: Variant = null          # a Dictionary while a blueprint breaks a plant: what it yields is counted there, not given (_break_plant)
+var _regrow: Dictionary = {}             # "cx,cz,id" -> [game s it grows back, unix s the clients can show it, x, y, z, planted row or []] (saved)
+var _regrow_next_ms: int = 0
+var restore_wait_s: float = 61.0         # a client hides a cut plant's chunk rows for a minute (terrain_client RECENT_CUT_MSEC): no restore before
+var _batch_drop: Dictionary = {}         # peer -> [plan batch, drop spot]: one plan's broken things land together
+const CLEAR_BACK_M := 1.5                # how far behind the player a blueprint's broken things land
 var dig_support: Callable       # (base, radius, depth) -> share 0..1 of the ground under a tree not dug away; set by the server scene
 var ground_material: Callable   # (x, z) -> the surface material's name there ("loam", "clay", "sand", ... or "rock"); set by the server scene, feeds dig yields
 var rock_at: Callable          # (x, z) -> true when bare rock shows at the surface there (no soil cover); set by the server scene
@@ -1462,6 +1471,10 @@ func give(peer: int, number: int, count: int, item_inst: Dictionary = {}, item_w
 	if inv == null or number <= 0 or count <= 0 or table.id_of(number) == "":
 		return 0
 
+	if _break_take != null:   # a blueprint breaking a plant: counted, and dropped later (_drop_take)
+		_break_take[str(number)] = int(_break_take.get(str(number), 0)) + count
+		return count
+
 	if is_shoulder_item(number):
 		return _give_shoulder(peer, number, count)
 
@@ -2671,7 +2684,7 @@ func _item_job() -> Dictionary:
 	_note_save_part("world item copy", t0)
 	_save_gen += 1
 	return {"dir": _dir, "items": copy, "areas": areas, "all": _area_ids.keys(), "kinds": _kind_info_now(), "tilt_y": tilt_y, "saplings": _sapling_rows(), "gen": _save_gen, "sums": _area_sums, "exact": exact, "failed_out": _save_failed, "kiln_lit_by": _kiln_lit_by.duplicate(),
-		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys().map(func(k): return str(k)), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "hoards": _hoards.duplicate(true), "boulders": _boulder_left.duplicate(true), "rock_sizes": _rock_sizes_saved(), "rock_legacy": _rock_legacy.keys().map(func(k): return str(k)), "skirts": _skirt_left.duplicate(true), "skirt_drops": _skirt_drops.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "fills": _shovel_fills.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "grain_grains": true, "roof_65_low": true, "roof_65_1m": true, "walls_4m": true, "walls_4m_notes": _walls_notes.duplicate(true), "wear_from_s": _wear_from_s,
+		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys().map(func(k): return str(k)), "picked": _picked.duplicate(true), "regrow": _regrow.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "hoards": _hoards.duplicate(true), "boulders": _boulder_left.duplicate(true), "rock_sizes": _rock_sizes_saved(), "rock_legacy": _rock_legacy.keys().map(func(k): return str(k)), "skirts": _skirt_left.duplicate(true), "skirt_drops": _skirt_drops.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "fills": _shovel_fills.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "grain_grains": true, "roof_65_low": true, "roof_65_1m": true, "walls_4m": true, "walls_4m_notes": _walls_notes.duplicate(true), "wear_from_s": _wear_from_s,
 			"digs": _digs_now()}}
 
 
@@ -3355,15 +3368,19 @@ func was_picked(flora_key: String) -> bool:
 
 func gather(peer: int, species_name: String, kind: String, flora_key: String, flora_id: int, plant_position: Vector3, plant_height: float = -1.0) -> bool:
 	plant_stays = false
-	if not _peer_pos.has(peer) or _peer_pos[peer].distance_to(plant_position) > Interact.server_reach_m():
+	var breaking: bool = _break_take != null   # under a blueprint (_break_plant): no reach and no pace
+
+	if not _peer_pos.has(peer) or (not breaking and _peer_pos[peer].distance_to(plant_position) > Interact.server_reach_m()):
 		return false
 
 	var now_ms: int = SimTime.msec()
 
-	if swath_mult <= 0.0 and now_ms - int(_last_gather.get(peer, -100000)) < gather_pace_ms:
-		return false   # a swing cuts its whole circle at once; the hand pace is for E
+	if not breaking:
+		if swath_mult <= 0.0 and now_ms - int(_last_gather.get(peer, -100000)) < gather_pace_ms:
+			return false   # a swing cuts its whole circle at once; the hand pace is for E
 
-	_last_gather[peer] = now_ms
+		_last_gather[peer] = now_ms
+
 	var now_s: float = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
 
 	if now_s - float(_picked.get(flora_key, -1.0e12)) < REGROW_GAME_S:
@@ -3813,6 +3830,9 @@ func working_level(peer: int, skill: String) -> float:
 # One verified success at `action` (a skills.json action): practice for its skill (80 percent) and the parent group (20 percent).
 # Nothing for trivial work, a cooldown per skill, a soft cap per game day; returns the points the skill gained.
 func practice(peer: int, action_name: String, difficulty: float = 1.0, own_cooldown: bool = false) -> float:
+	if _break_take != null:
+		return 0.0   # a blueprint's breaking trains nothing
+
 	var def: Dictionary = _skills_cfg.get("actions", {}).get(action_name, {})
 	var records: Dictionary = _skill_records(peer)
 
@@ -3991,7 +4011,7 @@ func _skill_rows(peer: int, decay: bool) -> Array:
 
 
 func _reject(peer: int, reason: int) -> void:
-	if send_reject.is_valid():
+	if send_reject.is_valid() and _break_take == null:
 		send_reject.call(peer, reason)
 
 
@@ -4021,7 +4041,7 @@ func _reject_tool(peer: int, tool: String) -> void:
 
 
 func _say(peer: int, text: String) -> void:
-	if swath_mult > 0.0:
+	if swath_mult > 0.0 or _break_take != null:   # a blueprint breaks many plants too
 		return   # a sickle or scythe swing cuts many plants at once: what one of them refuses is not told (swath_swing says when nothing was cut)
 
 	if send_notice.is_valid():
@@ -4127,6 +4147,7 @@ func reset_world() -> int:
 	_seam_left.clear()
 	_seam_y.clear()
 	_picked.clear()
+	_regrow.clear()
 	_stripped.clear()
 	_dug_bare.clear()
 	_fruit.clear()
@@ -4235,6 +4256,9 @@ func _settled_loose(position: Vector3, near: Array = []) -> Vector3:
 	return Vector3(position.x, top, position.z) if not is_nan(top) and top > rest.y and top < position.y + 0.05 else rest
 
 
+const REGROW_LOOK_MS := 5000     # how often the cleared plants due back are looked at (_regrow_tick)
+const REGROW_GROUND_M := 0.5     # a cleared plant does not grow back where its ground moved more than this
+const BED_REACH_M := 8.0          # a garden bed's middle lies at most this far past a footprint that meets it (a 10 m Tilled block: 7.1 m)
 const FLOOR_ROWS_REACH_M := 3.0   # a foundation's or floor's middle is at most this far from a point over it (4 m footprints: half the diagonal 2.83 m; boulders 3 m at most: rock_fields cores and lone giants, test_rock_fields checks)
 const BOULDER_TOP_SHARE := 0.7   # a boulder's drawn top over its spot, as a share of its radius (world_audit --walk measured the hull), for a rock of BoulderWear.TALL_FROM_R or less
 
@@ -9556,6 +9580,7 @@ func crew_site_add(id: int, item_id: String, count: int) -> int:
 	var have: Dictionary = site.get("have", {})
 	have[item_id] = int(have.get(item_id, 0)) + put
 	site["have"] = have
+	_drop_cleared(id, CREW_PEER)
 	_dirty = true
 
 	for need in _site_needs(site, _items[id]):
@@ -11654,12 +11679,22 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		return
 
 	if not on_base and ground_height.is_valid() and PlacementRules.steep(_structures_cfg, kit_id, spot, deg_to_rad(float(yaw_deg)), surface) == "steep":
-		_say(peer, "The ground is too steep there.")
+		_say(peer, "The ground is too steep there: dig or fill it level first.")
 		return
 
 	if trunks_near.is_valid() and PlacementRules.over_trunk(_structures_cfg, kit_id, spot, deg_to_rad(float(yaw_deg)), trunks_near.call(spot, PlacementRules.footprint_reach(_structures_cfg, kit_id))):
 		_say(peer, "A tree is in the way: fell it first.")
 		return
+
+	var base_at: Vector3 = spot - Vector3(0.0, lift, 0.0)
+	var on_ground: bool = not on_base or (bool(_structure_of_kit(kit_id).get("foundation", false)) and on_grid.size() <= 3)   # a foundation always stands on the ground, unless stacked
+
+	if peer != CREW_PEER:   # a town crew builds as before; a later NPC thread change makes crews clear by hand
+		var blocked_why: String = _footprint_refusal(kit_id, base_at, yaw_deg, on_ground)
+
+		if blocked_why != "":
+			_say(peer, blocked_why)
+			return
 
 	if _structure_of_kit(kit_id).has("on_tree") and not _tree_beside(spot, _structure_of_kit(kit_id)):
 		_say(peer, "Set it against a standing %s." % " or ".join(_structure_of_kit(kit_id)["on_tree"]))   # a sap tap: on a birch or maple trunk
@@ -11682,9 +11717,18 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		var new_id: int = _next_id
 		_place_structure(peer, inv, slot, spot, yaw_deg, placed_def, blueprint if (not blueprint.is_empty() and not free_build) else {})   # every hammer placement is a blueprint site: nothing is taken, the hammer fills it (Dave 18 Nov 2026)
 		_placing_plan = false
+		var placed: bool = _items.has(new_id) and _items[new_id].has("struct") and str(_items[new_id]["struct"]["kind"]) == str(placed_def["kind"])
+		var drop: Vector3 = Vector3.INF
 
-		if not is_nan(level_y) and not _crew_levelled_lot and _items.has(new_id) and _items[new_id].has("struct") and str(_items[new_id]["struct"]["kind"]) == str(placed_def["kind"]):
+		if placed and peer != CREW_PEER and not blueprint.is_empty() and on_ground and not placed_def.has("attach_to"):
+			drop = _clear_spot(peer, kit_id, base_at, yaw_deg, int((_items[new_id]["struct"].get("site", {}) as Dictionary).get("plan", -1)))
+			_clear_under(peer, kit_id, base_at, yaw_deg, drop, new_id)
+
+		if not is_nan(level_y) and not _crew_levelled_lot and placed:
 			_level_under_foundation(new_id, placed_def, level_y)   # not on a town lot its crew has levelled (Lane A #2724: those jobs fought each other)
+
+			if drop.is_finite() and _foundation_levels.has(new_id):
+				_foundation_levels[new_id]["bury_for"] = [peer, drop, new_id]
 
 		return
 
@@ -11703,7 +11747,12 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 			return
 
 	if not blueprint.is_empty() and not free_build:   # with the hammer: a site that one or more players fill with hammer hits (_gather_site)
+		var fire_id: int = _next_id
 		_place_fire_site(peer, spot, blueprint, not from_plan)
+
+		if peer != CREW_PEER and on_ground:
+			_clear_under(peer, kit_id, spot, yaw_deg, _clear_spot(peer, kit_id, spot, yaw_deg, -1), fire_id)
+
 		return
 
 	if blueprint.is_empty():
@@ -11737,13 +11786,324 @@ func _place_fire_site(peer: int, spot: Vector3, row: Dictionary, say: bool = tru
 		"struct": {"kind": str(row["structure"]), "yaw": 0.0, "owner": str(_peer_key.get(peer, "")), "site": {"bp": int(row["number"]), "have": {}}}}
 	_items[_next_id] = entry
 	_grid_add(_next_id, entry)
-	_bare_skirts_near(entry["pos"], 1.0)
+
+	if peer == CREW_PEER:
+		_bare_skirts_near(entry["pos"], 1.0)   # a town crew keeps the old way (R-BUILD-BLUEPRINT-BLOCKERS: a player's broken rock blocks)
+
 	_next_id += 1
 
 	if say:
 		_say(peer, "Blueprint down. Hit it with a hammer to add the materials.")
 
 	_dirty = true
+
+
+# --- A blueprint's footprint (R-BUILD-BLUEPRINT-BLOCKERS, QA #243, coordinator 1 Jan 2027; the shared tests: PlacementRules clear_box) ---
+
+# Why the footprint is blocked, as the player is told it, "" when clear. `at`: the piece's base (no foundation lift). The ghost asks the same
+# (held_item _blocked_why). A tree with a trunk is over_trunk's, checked before this.
+func _footprint_refusal(kit_id: String, at: Vector3, yaw_deg: int, on_ground: bool) -> String:
+	var def: Dictionary = _structure_of_kit(kit_id)
+
+	if def.has("attach_to"):
+		return ""   # a door, a window or a pot goes into a piece that stands
+
+	var box: Array = PlacementRules.clear_box(_structures_cfg, kit_id, at, float(yaw_deg), on_ground)
+	var reach: float = PlacementRules.footprint_reach(_structures_cfg, kit_id)
+	var things: Array = []
+
+	for row in boulders_near(at, reach + FLOOR_ROWS_REACH_M):
+		things.append(PlacementRules.boulder_thing(float(row[0]), float(row[1]), float(row[2]), float(row[3])))
+
+	for id in _ids_near(at, reach + FLOOR_ROWS_REACH_M * FOOT_SKIRT_REACH):
+		var it: Dictionary = _items.get(id, {})
+
+		if it.has("boulder"):
+			things.append_array(PlacementRules.chunk_things(it["pos"], it["boulder"]))
+		elif it.has("tree") and int(it["tree"]["state"]) == 4:
+			var stump: Vector3 = it["pos"]
+			things.append([stump.x, stump.z, float(it["tree"].get("radius", 0.3)), stump.y - 0.5, stump.y + STUMP_H_M, "stump"])
+
+	if plants_near.is_valid():
+		for plant in plants_near.call(at, reach):
+			var thing: Array = _plant_blocks(plant)
+
+			if not thing.is_empty():
+				things.append(thing)
+
+	var why: String = PlacementRules.blocker(box, things)
+
+	if why != "":
+		why = PlacementRules.reason_text(why)
+		return why.left(1).to_upper() + why.substr(1) + "."
+
+	for id in _ids_near(at, reach + BED_REACH_M):
+		var it: Dictionary = _items.get(id, {})
+
+		if it.has("struct") and PlacementRules.over_bed(box, def, _structures.get(str(it["struct"]["kind"]), {}), it["pos"], float(it["struct"].get("yaw", 0.0))):
+			return "Something is in the way: %s." % _in_the_way(it)
+
+	return ""
+
+
+# The thing a plant blocks a blueprint with, [] when it breaks: a wild stump, or a player's planted tree past a sapling (a placed tree with a
+# trunk is trunks_near's).
+func _plant_blocks(plant: Array) -> Array:
+	var entry: Dictionary = _flora_by_id.get(int(plant[1]) >> 16, {})
+	var at: Vector3 = plant[2]
+
+	if str(entry.get("name", "")) == PlacementRules.STUMP_PLANT:
+		return [at.x, at.z, PlacementRules.STUMP_PLANT_R, at.y, at.y + float(plant[3]), "stump"]
+
+	if str(entry.get("kind", "")) == "tree" and bool(plant[4]) and float(plant[3]) >= FLOAT_FELL_MIN_M:
+		return [at.x, at.z, float(entry.get("trunk_m", 0.4)) * 0.5, at.y, at.y + float(plant[3]), "tree"]
+
+	return []
+
+
+# Where a blueprint's broken things land: a short way behind the player (away from the piece, which the player faces), past its footprint. A plan
+# (`batch`, -1 for none) keeps one spot while it stays clear of the pieces, so its things make few stacks.
+func _clear_spot(peer: int, kit_id: String, at: Vector3, yaw_deg: int, batch: int) -> Vector3:
+	var box: Array = PlacementRules.clear_box(_structures_cfg, kit_id, at, float(yaw_deg), true)
+	var inside := func(p: Vector3) -> bool: return PlacementRules.box_takes(box, [p.x, p.z, 0.0, at.y, at.y + 0.1, ""])
+	var kept: Array = _batch_drop.get(peer, [])
+
+	if batch >= 0 and not kept.is_empty() and int(kept[0]) == batch and not inside.call(kept[1]):
+		return kept[1]
+
+	var from: Vector3 = _peer_pos[peer]
+	var away: Vector2 = Vector2(from.x - at.x, from.z - at.z)
+	away = away.normalized() if away.length() > 0.01 else Vector2(0.0, 1.0)
+	var spot: Vector3 = from + Vector3(away.x, 0.0, away.y) * CLEAR_BACK_M
+
+	for step in 20:   # the player stands in the footprint: on out of it
+		if not inside.call(spot):
+			break
+
+		spot += Vector3(away.x, 0.0, away.y)
+
+	_batch_drop[peer] = [batch, spot]
+	return spot
+
+
+# Everything under a ground piece's footprint that does not block breaks: a plant goes, loose ground pieces are taken up, a player's dropped
+# things are moved (never deleted) to `drop`. What the plants give waits on the blueprint's site `site_id` until its first material (no harvest by
+# placing and removing a blueprint); with no site (a free build) it is dropped at once.
+func _clear_under(peer: int, kit_id: String, at: Vector3, yaw_deg: int, drop: Vector3, site_id: int) -> void:
+	var box: Array = PlacementRules.clear_box(_structures_cfg, kit_id, at, float(yaw_deg), true)
+	var reach: float = PlacementRules.footprint_reach(_structures_cfg, kit_id)
+
+	var take: Dictionary = {}
+	var spots: Array = []
+
+	if plants_near.is_valid() and cut_tree.is_valid():
+		for plant in plants_near.call(at, reach):
+			var p: Vector3 = plant[2]
+			var tall_tree: bool = str(_flora_by_id.get(int(plant[1]) >> 16, {}).get("kind", "")) == "tree" and float(plant[3]) >= FLOAT_FELL_MIN_M
+
+			if tall_tree or not _plant_blocks(plant).is_empty() or not PlacementRules.box_takes(box, [p.x, p.z, 0.0, p.y, p.y + 0.1, ""]):
+				continue
+
+			spots.append(_break_plant(peer, plant[0], int(plant[1]), p, float(plant[3]), take))
+			cut_tree.call(plant[0], int(plant[1]))
+
+	if not _keep_cleared(site_id, spots, take):
+		_drop_take(take, drop)
+
+	for id in _ids_near(at, reach):
+		var it: Dictionary = _items.get(id, {})
+
+		if it.is_empty() or it.has("struct") or it.has("fire") or it.has("tree") or it.has("boulder") or it.has("showroom") or it.has("tilt") or it.has("fall") or _keeper(it) != "" or _skidded(it):
+			continue   # a town's or a hired worker's pile stays where its keeper looks for it
+
+		var p: Vector3 = it["pos"]
+
+		if not PlacementRules.box_takes(box, [p.x, p.z, 0.0, p.y, p.y + 0.1, ""]):
+			continue
+
+		if it.has("scatter"):   # a ground stone, stick or heap: taken up (the ground never lays it again) and dropped with the rest
+			var count: int = int(it["count"])
+			drop_in_world(int(it["number"]), count, drop, int(it.get("wear", 0)), 0.0, NAN, NAN, "", it.get("inst", {}))
+			_take_from(id, count)
+		else:   # a dropped thing or pile keeps all it is; a new id sends its new place to the clients (the world sync does not see a move across the ground)
+			it["pos"] = _settled_loose(drop)
+			_items.erase(id)
+			_items[_next_id] = it
+			_tick_ageing(_next_id)
+			_wake_log(_next_id)
+			_save_note(_next_id)
+			_next_id += 1
+			_dirty = true
+
+
+# One plant a blueprint clears: it is noted to grow back (_regrow_tick), and what a hand pick would give is counted into `take` ({item number:
+# count}; the season, tool and regrow rules of gather; no practice, wear or goal; a bush gives its hand yield only). A sapling gives nothing.
+# Call it before the cut (a planted one's record goes with the cut). Gives [its key, 1 when the pick marked it picked or bare].
+func _break_plant(peer: int, chunk: Vector2i, id: int, at: Vector3, height: float, take: Dictionary) -> Array:
+	var entry: Dictionary = _flora_by_id.get(id >> 16, {})
+	var kind: String = str(entry.get("kind", ""))
+	var key: String = "%d,%d,%d" % [chunk.x, chunk.y, id]
+	var gave: bool = false
+	var planted: Array = []
+
+	for sapling in _saplings:
+		if sapling["chunk"] == [chunk.x, chunk.y] and ((int(sapling["species"]) << 16) | (0xFFFF - int(sapling["slot"]))) == id:
+			planted = [sapling["slot"], sapling["species"], sapling["pos"].x, sapling["pos"].y, sapling["pos"].z, sapling["planted_at"]]
+
+	if _peer_pos.has(peer) and (kind == "plant" or kind == "shrub"):
+		_break_take = take
+		gave = gather(peer, str(entry.get("name", "")), kind, key, id, at, height)
+		_break_take = null
+		plant_stays = false
+
+	var now_s: float = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
+	_regrow[key] = [now_s + REGROW_GAME_S, _unix() + restore_wait_s, at.x, at.y, at.z, planted]
+	_dirty = true
+	return [key, 1 if gave else 0]
+
+
+# Keeps what a blueprint cleared on its site, saved with it, while the site has no material. False when it cannot (no site, or material is in).
+func _keep_cleared(site_id: int, spots: Array, take: Dictionary) -> bool:
+	if not _items.has(site_id) or _site_of(_items[site_id]).is_empty():
+		return false
+
+	var site: Dictionary = _site_of(_items[site_id])
+
+	for item_id in site.get("have", {}):
+		if int(site["have"][item_id]) > 0:
+			return false
+
+	if spots.is_empty() and take.is_empty():
+		return true
+
+	var kept: Dictionary = site.get("cleared", {"spots": [], "yield": {}})
+	(kept["spots"] as Array).append_array(spots)
+
+	for number in take:
+		kept["yield"][number] = int(kept["yield"].get(number, 0)) + int(take[number])
+
+	site["cleared"] = kept
+	save_soon([site_id])
+	return true
+
+
+func _drop_take(take: Dictionary, at: Vector3) -> void:
+	for number in take:
+		drop_in_world(int(number), int(take[number]), at)   # one stack a kind: drop_in_world joins them
+
+
+# The first material is in a site: what its blueprint cleared drops behind the player who put it in (a crew's hit: at the site). The plants
+# can no longer be put back by taking the site down; they grow back by their timer.
+func _drop_cleared(id: int, peer: int) -> void:
+	var site: Dictionary = _site_of(_items[id]) if _items.has(id) else {}
+
+	if not site.has("cleared"):
+		return
+
+	var at: Vector3 = _items[id]["pos"]
+
+	if peer != CREW_PEER and _peer_pos.has(peer):
+		at = _clear_spot(peer, _kit_of_blueprint(_blueprints.get(int(site["bp"]), {"structure": ""})), at, int(float(_items[id]["struct"].get("yaw", 0.0))), -1)
+
+	_drop_take(site["cleared"].get("yield", {}), at)
+	site.erase("cleared")
+	save_soon([id])
+
+
+# A site taken down with no material in it: its cleared plants are due back at once (_regrow_tick), unpicked, and it drops nothing.
+func _restore_cleared(site: Dictionary) -> void:
+	for spot in (site.get("cleared", {}) as Dictionary).get("spots", []):
+		var key: String = str(spot[0])
+
+		if not _regrow.has(key):
+			continue
+
+		_regrow[key][0] = 0.0
+
+		if int(spot[1]) == 1:   # the pick's marks come off: nothing was taken
+			var parts: PackedStringArray = key.rsplit(",", true, 1)
+			_picked.erase(key)
+			(_stripped.get(parts[0], {}) as Dictionary).erase(int(parts[1]))
+
+
+# The cleared plants that are due stand again, unless a structure stands over the spot (looked at again a regrow period later; a finished piece
+# keeps its ground clear) or its ground was dug or filled since (gone for good, as any dug plant).
+# shortcut: every due plant is looked at in one tick; only players' blueprints add them.
+func _regrow_tick() -> void:
+	if _regrow.is_empty() or SimTime.msec() < _regrow_next_ms:
+		return
+
+	_regrow_next_ms = SimTime.msec() + REGROW_LOOK_MS
+	var now_s: float = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
+	var now_unix: float = _unix()
+	var back: Dictionary = {}   # chunk -> ids: each chunk is sent once
+
+	for key in _regrow.keys():
+		var row: Array = _regrow[key]
+
+		if float(row[0]) > now_s or float(row[1]) > now_unix:
+			continue
+
+		var at: Vector3 = Vector3(float(row[2]), float(row[3]), float(row[4]))
+		var ground: float = _ground_top(at.x, at.z)
+
+		if is_nan(ground):
+			continue
+
+		if _stands_over(at):
+			row[0] = now_s + REGROW_GAME_S
+			continue
+
+		_regrow.erase(key)
+		_dirty = true
+
+		if absf(ground - at.y) > REGROW_GROUND_M:
+			continue
+
+		var parts: PackedStringArray = str(key).split(",")
+		var chunk: Vector2i = Vector2i(int(parts[0]), int(parts[1]))
+		var planted: Array = row[5]
+
+		if planted.is_empty():
+			if not back.has(chunk):
+				back[chunk] = []
+
+			back[chunk].append(int(parts[2]))
+		elif not _saplings.any(func(s): return s["chunk"] == [chunk.x, chunk.y] and int(s["slot"]) == int(planted[0])):
+			_saplings.append({"slot": int(planted[0]), "chunk": [chunk.x, chunk.y], "species": int(planted[1]),
+					"pos": Vector3(float(planted[2]), float(planted[3]), float(planted[4])), "planted_at": float(planted[5])})
+			(_freed_slots.get("%d,%d" % [chunk.x, chunk.y], {}) as Dictionary).erase(int(planted[0]))
+
+			if flora_changed.is_valid():
+				flora_changed.call(chunk)
+
+	if uncut_plants.is_valid():
+		for chunk in back:
+			uncut_plants.call(chunk, back[chunk])
+
+
+func _stands_over(at: Vector3) -> bool:
+	for id in _ids_near(at, BED_REACH_M):
+		var it: Dictionary = _items.get(id, {})
+
+		if it.has("struct") and _near_footprint([PlacementRules._box(_structures.get(str(it["struct"]["kind"]), {}), it["pos"], float(it["struct"].get("yaw", 0.0)))], Vector2(at.x, at.z), 0.1):
+			return true
+
+	return false
+
+
+# A plant a foundation's levelling cut (terrain_server _send_buried). `bury_for`: [peer, drop spot, site id]. Kept on the site as a placement's
+# are; dropped behind the placer once material is in; a site taken down before that gets it back and drops nothing.
+func level_cut(bury_for: Array, chunk: Vector2i, id: int, at: Vector3, height: float) -> void:
+	var take: Dictionary = {}
+	var site_id: int = int(bury_for[2])
+	var spot: Array = _break_plant(int(bury_for[0]), chunk, id, at, height, take)
+
+	if not _keep_cleared(site_id, [spot], take):
+		if _items.has(site_id):
+			_drop_take(take, bury_for[1])
+		else:
+			_restore_cleared({"cleared": {"spots": [spot]}})
 
 
 # Placement rules of a station that brings its own foundation over running water (the sawmill, R-BUILD-SAWMILL-BASE, Dave 15 Dec 2026: "one
@@ -14680,6 +15040,7 @@ func _load_world_items() -> void:
 	_still_valid = false   # the loaded records are filed at the next full sync
 
 	_picked = parsed.get("picked", {})
+	_regrow = parsed.get("regrow", {})   # cleared plants still to grow back
 	_stripped = {}
 	var same_layout: bool = int(parsed.get("layout", 1)) == FloraLayout.VERSION
 
@@ -14687,6 +15048,7 @@ func _load_world_items() -> void:
 	# (a file from before the stamp counts as layout 1; the removed-plant marks do the same in server_flora.gd).
 	if not same_layout:
 		_picked = {}
+		_regrow = {}
 		print("server items: flora layout %d is not %d, picked and bare plant marks cleared" % [int(parsed.get("layout", 1)), FloraLayout.VERSION])
 
 	for chunk_key in (parsed.get("stripped", {}) if same_layout else {}):      # JSON gives the stamps back as floats
@@ -14831,6 +15193,9 @@ func _load_world_items() -> void:
 						entry["struct"]["site"]["plan"] = maxi(int(plan_v), 1)   # its plan batch (_plan_batch_of)
 					elif bool(plan_v):
 						entry["struct"]["site"]["plan"] = 1   # an older save: a plan piece of no known batch
+
+					if typeof((saved_site as Dictionary).get("cleared", null)) == TYPE_DICTIONARY:
+						entry["struct"]["site"]["cleared"] = saved_site["cleared"]   # what its blueprint cleared, until its first material (_keep_cleared)
 
 					if typeof((saved_site as Dictionary).get("kinds", null)) == TYPE_DICTIONARY:
 						entry["struct"]["site"]["kinds"] = saved_site["kinds"]   # which items went in (_note_kinds); a 9257 site has none
@@ -19253,6 +19618,9 @@ func _is_broken(inv, slot: int) -> bool:
 # One use spent on the first usable tool of this class on the hotbar; tells the player when it breaks.
 # Wear per use comes from drops.json "tool_wear" (per tool class and kind of work, default 1), so a tuning change is data.
 func _wear_tool(peer: int, inv, tool_class: String, use: String = "") -> void:
+	if _break_take != null:
+		return   # nor wears a tool
+
 	_wear_slot(peer, inv, _tool_slot(inv, tool_class), use)
 
 
@@ -22096,7 +22464,9 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 
 	_items[_next_id] = entry
 	_grid_add(_next_id, entry)
-	_bare_skirts_near(spot, 0.5 * Vector2(float(def.get("footprint_x", 1.0)), float(def.get("footprint_z", 1.0))).length())
+
+	if peer == CREW_PEER:
+		_bare_skirts_near(spot, 0.5 * Vector2(float(def.get("footprint_x", 1.0)), float(def.get("footprint_z", 1.0))).length())
 
 	if _smelters.is_smelter(_structures.get(str(def["kind"]), {})):
 		_smelters.note(_next_id)
@@ -23026,6 +23396,9 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 			_note_kinds(site, str(need[0]), taken)
 			pulled.append("%d %s" % [put, _item_name_lower(str(need[0]))])
 
+	if not pulled.is_empty():
+		_drop_cleared(id, peer)
+
 	var done: bool = _site_needs(site, it).all(func(n): return int(n[1]) <= 0)
 	var making: PackedStringArray = PackedStringArray() if done else _make_site_parts(peer, inv, site, it)
 
@@ -23127,6 +23500,7 @@ func _item_name_lower(item_id: String) -> String:
 
 # Every material is in: the site becomes the real piece (a campfire site becomes a laid fire, as a Campfire set down from the pack).
 func _finish_site(peer: int, id: int) -> void:
+	_drop_cleared(id, peer)   # finished with no hit that brought goods: nothing is lost
 	var it: Dictionary = _items[id]
 
 	if _is_fire_site(it):
@@ -23252,6 +23626,7 @@ func _take_down_site(peer: int, _inv, id: int, for_builder: bool = false) -> voi
 
 		_chests.erase(int(it["struct"]["uid"]))
 
+	_restore_cleared(_site_of(it))   # still holding what it cleared: no material ever went in
 	_items.erase(id)
 	_save_forget(id)   # saved with the refund in the pack (audit 22 Dec 2026)
 	_dirty = true
@@ -36129,7 +36504,9 @@ func _foundation_levels_tick() -> void:
 			_foundation_levels.erase(id)
 			continue
 
+		level_bury_for = job.get("bury_for", [])   # a player's levelling: what it cuts drops behind them; a town crew's is as before
 		var worked: int = _level_ground(job["centre"], job["spots"], float(job["centre"].y), job["edits"], job["targets"], job["radii"], Callable(), FOUNDATION_EDITS_A_STEP)
+		level_bury_for = []
 
 		if worked > 0:
 			job["worked"] = int(job["worked"]) + worked
@@ -37406,6 +37783,7 @@ func _slow_tick(spent: float, t0: int, traps: bool = true) -> void:
 	_slow_mark("crops", t0)   # "crops-water" split in three (live 16460, 1 Jan 2027: 255 slow ticks named it; which part was not known)
 	_garden_jobs_tick()
 	_foundation_levels_tick()
+	_regrow_tick()
 	_slow_mark("levelling", t0)
 	_water_tick(spent)
 	_bog_holes_tick()
@@ -38487,6 +38865,9 @@ func _goals_paused(peer: int) -> bool:
 
 # first_only: counts only the first time per `what` (a plant, a fish kind); its own "event:<name>:<what>" count is the seen mark, so nothing else is saved.
 func _goal_event(peer: int, name: String, what: String = "", first_only: bool = false) -> void:
+	if _break_take != null:
+		return   # nor counts as picking by hand
+
 	var st: Dictionary = _goal_state_of(peer)
 
 	if st.is_empty() or _goals_data().is_empty() or _goals_paused(peer):

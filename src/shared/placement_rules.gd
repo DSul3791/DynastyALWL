@@ -9,6 +9,8 @@ const CHUNK_M := 256.0
 const FarmRules := preload("res://src/shared/farm_rules.gd")   # a plot's square metres (bed_side, grid_points)
 const StructureLookScript := preload("res://src/shared/structure_look.gd")
 const NpcCamp := preload("res://src/shared/npc_camp.gd")   # nothing is put down round Edda and Hob's camp (data/npcs/camp.json keep_m)
+const RockSkirt := preload("res://src/shared/rock_skirt.gd")   # the broken rock round a mountain rock: each piece of it blocks a blueprint
+const BoulderWear := preload("res://src/shared/boulder_wear.gd")   # how big a worked piece of rock still is
 const FIRE_STATES := StructureLookScript.CAMPFIRE_STATES   # every campfire row, lit or not: the server keeps every fire its gap away (was 1, 8 and 9 only)
 const POT_FIRE_STATES := [1, 8, 9, 40]   # the small fires a campfire pot goes on (not the bonfire, 41)
 const POT_ATTACH_M := 2.0
@@ -2699,6 +2701,95 @@ const TRUNK_CLEAR_M := 3.0     # over_trunk: a piece this far over a tree's root
 const TRUNK_TOUCH_M := 0.05    # and a footprint may graze the bark this much (the trunk's measured radius is a quartile, not the widest bark)
 
 
+# --- What a blueprint's footprint takes in (R-BUILD-BLUEPRINT-BLOCKERS, QA #243, coordinator 1 Jan 2027) ---
+# Only these refuse a piece: a rock (a boulder, or a piece of the broken rock round a mountain rock), a tree an axe can fell (over_trunk, and a
+# planted one past a sapling), a stump, another building or a garden bed. Everything else under a piece that stands on the ground breaks (what
+# it gives waits for the first material, server_items _clear_under). The server and the ghost share these tests.
+# A "thing" is [x, z, radius, bottom y, top y, why it refuses].
+const BLOCK_TOUCH_M := 0.1     # a footprint may graze a rock's edge this much
+const BLOCK_UNDER_M := 1.0     # a piece on the ground takes in what has its top less than this far under its base (a slope)
+const BLOCK_OVER_M := 3.0      # ... and what starts less than this far over it (ground the levelling cuts); higher is the hill over a cave
+const STUMP_PLANT := "old_stump"   # data/tables/flora.json: a stump of the wild, a stump as a felled tree's is
+const STUMP_PLANT_R := 0.4
+const BED_ITEMS := ["tilled_bed", "tilled_block", "fallow_soil", "fallow_block", "irrigation_trench"]   # walked-over garden ground (and every "plot" row)
+const BED_EDGE_M := 0.2        # a fence or wall may stand on a bed's edge
+
+
+# The room a kit takes in at `spot`: [middle, half size, turn in radians, low y, high y]. `on_ground`: it stands on the ground (a foundation
+# always does, unless it is stacked); else on a foundation or floor, and what lies under that floor is not its concern.
+static func clear_box(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: float, on_ground: bool) -> Array:
+	var box: Array = _box(structure_of_kit(cfg, kit_id), spot, yaw_deg)
+	box[3] = spot.y - BLOCK_UNDER_M if on_ground else spot.y + OVERLAP_SLACK_M
+	box[4] = maxf(float(box[4]), spot.y + BLOCK_OVER_M) if on_ground else float(box[4])
+	return box
+
+
+static func box_takes(box: Array, thing: Array) -> bool:
+	if float(thing[4]) <= float(box[3]) or float(thing[3]) >= float(box[4]):
+		return false
+
+	var half: Vector2 = box[1]
+	var apart: Vector2 = Vector2(float(thing[0]), float(thing[1])) - (box[0] as Vector2)
+	var reach: float = maxf(float(thing[2]) - BLOCK_TOUCH_M, 0.0)
+
+	if apart.length_squared() > pow(half.x + half.y + reach, 2.0):
+		return false   # the quick no: a plan tests many things a piece
+
+	var local: Vector2 = apart.rotated(float(box[2]))
+	return local.distance_to(local.clamp(-half, half)) <= reach
+
+
+# Why the first thing in the box refuses the piece, "" when none does.
+static func blocker(box: Array, things: Array) -> String:
+	for thing in things:
+		if box_takes(box, thing):
+			return str(thing[5])
+
+	return ""
+
+
+static func boulder_thing(x: float, z: float, r: float, top: float) -> Array:
+	return [x, z, r, top - 2.0 * r, top, "boulder"]
+
+
+# The pieces of broken rock round a mountain rock (RockSkirt), each a rock to break. `info`: the rock's row ("radius", "skirt", "sv", "chunks",
+# "drops"); `pos`: its spot. Its small stones are look only and stop nothing.
+static func chunk_things(pos: Vector3, info: Dictionary) -> Array:
+	var v: int = RockSkirt.variant_of(info)
+	var out: Array = []
+
+	for n in RockSkirt.chunk_count(v):
+		var worked: Array = RockSkirt.worked(info, n)
+
+		if not worked.is_empty() and int(worked[0]) <= 0:
+			continue
+
+		var r: float = RockSkirt.chunk_radius(v, float(info["radius"]), n)
+
+		if not worked.is_empty():
+			r = BoulderWear.radius_now(r, int(worked[0]), int(worked[1]))
+
+		var at: Vector3 = RockSkirt.chunk_spot(pos, info, n)
+		out.append([at.x, at.z, r, at.y - r, at.y + r, "boulder"])
+
+	return out
+
+
+static func is_bed(def: Dictionary) -> bool:
+	return bool(def.get("plot", false)) or BED_ITEMS.has(str(def.get("item", "")))
+
+
+# Whether a new piece (its clear_box) would lie over this garden bed or plot: never a player's crops under a building. Garden things
+# ("gap_exempt": a scarecrow, a trellis), other beds (plots_clash) and walked-over pieces go on a bed as before.
+static func over_bed(box: Array, def: Dictionary, bed_def: Dictionary, bed_pos: Vector3, bed_yaw: float) -> bool:
+	if bool(def.get("gap_exempt", false)) or bool(def.get("walkover", false)) or bool(def.get("plot", false)) or not is_bed(bed_def):
+		return false
+
+	var bed: Array = _box(bed_def, bed_pos, bed_yaw)
+	bed[1] = (bed[1] as Vector2) - Vector2(BED_EDGE_M, BED_EDGE_M)
+	return _boxes_meet(box, bed)
+
+
 # The top of the building floor a station, furniture or a fire is aimed at, or NAN: a foundation, or with `floors` a ceiling too (piece_kind "floor", the
 # floor of the storey above: Dave 17 Nov 2026 "on foundations and on top of ceilings like on the second floor"), whose footprint holds `spot` across the
 # ground and whose top lies within SUPPORT_REACH_M of the aim's height; the nearest such top wins, so a ground-floor aim is not lifted to the floor above.
@@ -3297,7 +3388,13 @@ static func reason_text(state: String, opening: String = "") -> String:   # open
 		"tribe_camp":
 			return "that is a goblin camp: build away from their fire"
 		"steep":
-			return "the ground is too steep here"
+			return "the ground is too steep here: dig or fill it level first"
+		"boulder":
+			return "a boulder is in the way: break it first"
+		"stump":
+			return "a stump is in the way: dig it out first"
+		"garden":
+			return "something is in the way: a garden bed or plot"
 		"float":
 			return "it is too far above or below the ground"
 		"water":
