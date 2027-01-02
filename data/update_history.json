@@ -4,10 +4,130 @@
    "build": "next",
    "date": "",
    "note": "Coming with the next release. Not out yet.",
+   "new_features": [],
+   "fixes": [],
+   "ideas": []
+  },
+  {
+   "build": 17311,
+   "date": "2027-01-02",
    "new_features": [
+    "The fireplace works like a campfire: cook, roast and make clay items on it. It burns kindling, sticks and firewood only.",
+    "New fruit dishes: cherry pie, cherry preserve and sloe jelly. Stewed pears takes any pear; plum jam takes damsons too.",
+    "Make sand: crush gravel by hand, or grind stone at the Mortar and pestle.",
+    "A Sawbuck within 3 m gives one more board per log, and a symbol left of the hotbar shows it works.",
+    "Stone tools use real stone counts: a knife takes 1 stone, an axe 2. Shaping waste does not come back.",
+    "Rocks have real shapes and colours: river rounds, blocks, cracked crags and layered slabs, coloured by the rock below.",
+    "Many trees have photo bark and maples photo leaves. Limbs curve on willow, birch, oak and maple; stumps have roots.",
+    "Prickly pear grows real pads and wild banana real paddle leaves.",
+    "Outside winter, snow lies in patches and melts faster.",
+    "Hit any rock and it goes on your Map, not only ore rocks.",
+    "Player foundations level the ground under them and blend it into the land round them.",
+    "Sell to the town: drop goods in the drop-off square, then ask the Store Master to buy them.",
+    "The town camp has 20 benches round the fire, two seats each. You take the first free seat from the left.",
+    "Town folk mend damaged roads, clear grown trees off roads, and climb every kind of stair.",
+    "Town folk make friends with players: they like your company and gifts of food.",
+    "The job board goes up after the town hall. At the evening meal, Tom or Pax tells you the town's news.",
+    "Cloaks and the Wool coat show how much rain they shed.",
     "The aim + in the middle of the screen is now on. Press / to hide or show it. If you turned it off, it stays off."
    ],
-   "fixes": [],
+   "fixes": [
+    {
+     "by": "*Dev",
+     "what": "Some trees gave a plain Log that would not go on your shoulder or in a pile.",
+     "how": "Every tree gives its own named log. (Dave)"
+    },
+    {
+     "by": "*Dev",
+     "what": "A lit fireplace showed no flames for a while.",
+     "how": "The fire shows as soon as it is lit. (Dave)"
+    },
+    {
+     "by": "*Dev",
+     "what": "A picked small plant still looked full.",
+     "how": "It is not drawn until it grows back."
+    },
+    {
+     "by": "*Dev",
+     "what": "148 items showed a ? icon.",
+     "how": "They have icons now, and 582 other icons were made again."
+    },
+    {
+     "by": "*Dev",
+     "what": "The building ghost lost its turn and its snap when you looked around.",
+     "how": "It keeps both. (QA #241)"
+    },
+    {
+     "by": "*Dev",
+     "what": "It was not clear what stopped a blueprint or a placement.",
+     "how": "Rocks, trees, stumps and buildings block it, and the notice names what is in the way; the rest clears. (QA #243)"
+    },
+    {
+     "by": "*Dev",
+     "what": "Grass grew on log piles.",
+     "how": "Grass grows on the ground only."
+    },
+    {
+     "by": "*Dev",
+     "what": "A standing torch gave less light than a held torch.",
+     "how": "It gives the same light. (QA #217)"
+    },
+    {
+     "by": "*Dev",
+     "what": "A held bucket looked like a plain drum.",
+     "how": "It has staves, hoops and a rope bail. (QA #237)"
+    },
+    {
+     "by": "*Dev",
+     "what": "The cold line \"Brr.\" was spoken letter by letter.",
+     "how": "It is spoken as one word. (QA #232)"
+    },
+    {
+     "by": "*Dev",
+     "what": "Boiled fiddleheads and nettle tea icons looked wrong.",
+     "how": "New fiddleheads model and new icons. (QA #188, #220)"
+    },
+    {
+     "by": "*Dev",
+     "what": "The / key did not work on some keyboards.",
+     "how": "/ works on all keyboard layouts. (QA #240, #242)"
+    },
+    {
+     "by": "*Dev",
+     "what": "The Journal keys did not close the Journal.",
+     "how": "G, O, M and L close their own page. (QA #248)"
+    },
+    {
+     "by": "*Dev",
+     "what": "The welcome card stayed over other screens and took the first Esc.",
+     "how": "It steps aside while a screen is open. (QA #252)"
+    },
+    {
+     "by": "*Dev",
+     "what": "A sleeping town worker showed a bedroll in a real bed.",
+     "how": "Bedrolls show only in the open. (QA #214)"
+    },
+    {
+     "by": "*Dev",
+     "what": "The Craft button could show twice, and its words were cut at large text.",
+     "how": "One button; the words wrap."
+    },
+    {
+     "by": "*Dev",
+     "what": "The number keys did nothing in the hoe list.",
+     "how": "They choose its rows. (QA #251)"
+    },
+    {
+     "by": "*Dev",
+     "what": "Some actions failed with only a sound.",
+     "how": "Too far away or the wrong tool now says so."
+    },
+    {
+     "by": "*Dev",
+     "what": "The pinned recipe's numbers read as a cost.",
+     "how": "It says what you need, then what you have."
+    }
+   ],
    "ideas": []
   },
   {

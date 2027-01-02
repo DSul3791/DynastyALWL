@@ -2,9 +2,7 @@
   "build": "next",
   "date": "",
   "note": "Coming with the next release. Not out yet.",
-  "new_features": [
-    "The aim + in the middle of the screen is now on. Press / to hide or show it. If you turned it off, it stays off."
-  ],
+  "new_features": [],
   "fixes": [],
   "ideas": []
 }
