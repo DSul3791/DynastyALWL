@@ -497,12 +497,12 @@ static func spot_shift(t: Dictionary, w: String, k: int) -> Vector2:
 
 
 # The nearest shift of rect (rings lots.shift_step_m apart, out to lots.shift_max_m) whose box is free (no road, water, other lot or piece
-# within lot_gap_m of it) and that the one levelling rule takes; null when none. At most lots.shift_full full plans are worked out.
+# within lots.min_w of it) and that the one levelling rule takes; null when none. At most lots.shift_full full plans are worked out.
 static func _find_shift(town, t: Dictionary, w: String, rect: Dictionary) -> Variant:
 	var lc: Dictionary = _lc(town)
 	var step: float = float(lc.get("shift_step_m", 3.0))
 	var far: float = float(lc.get("shift_max_m", 24.0))
-	var gap_m: float = float(town.cfg.get("lot_gap_m", 1.0))
+	var gap_m: float = maxf(float(town.cfg.get("lot_gap_m", 1.0)), float(lc.get("min_w", 3.0)))   # room for the narrowest buffer (#3277 review: nearer, the buffer's road side is a step)
 	var centre: Vector2 = Vector2(float(rect["x"]), float(rect["z"]))
 	var keep: Callable = keep_fn(town, t, {"id": "%s_%s_lot" % [t["id"], w], "rect": rect}, centre, far + float(rect["half_l"]) + float(rect["half_w"]) + 10.0, true)
 	var free: bool = bool(town.cfg.get("works", {}).get(w, {}).get("lot_free", false))
