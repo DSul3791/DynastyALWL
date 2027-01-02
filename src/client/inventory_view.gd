@@ -5373,7 +5373,8 @@ func placement_rows() -> Array:
 
 # The walks behind the building ghost's rows (placement, foundation, surface, beds), kept until the rows change (world_serial: a row made, drawn
 # again, moved or forgotten; or the row count). The ghost asked for them ten times a second while a hammer, a kit or a hoe was held, each a walk
-# of every row making a dictionary a piece (CLIENT_LOOPS_1JAN.md item 2). The rows are shared: read them, never change them.
+# of every row making a dictionary a piece (CLIENT_LOOPS_1JAN.md item 2). Each ask gets its own copy of the list (the blueprint plan preview
+# appends the plan's foundations to it); the row dictionaries are shared: read them, never change them.
 var _rows_cache: Dictionary = {}   # name -> [world_serial, row count, rows]
 
 
@@ -5384,7 +5385,7 @@ func _cached_rows(key: String, walk: Callable) -> Array:
 		kept = [world_serial, _world.size(), walk.call()]
 		_rows_cache[key] = kept
 
-	return kept[2]
+	return (kept[2] as Array).duplicate()   # a shallow copy: an append by the caller never reaches the kept rows
 
 
 func _placement_walk() -> Array:

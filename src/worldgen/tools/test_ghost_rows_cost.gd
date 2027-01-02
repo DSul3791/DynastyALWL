@@ -85,6 +85,12 @@ func _initialize() -> void:
 	var fresh_near: Array = view._beds_walk().filter(func(row: Array) -> bool: return Vector2((row[1] as Vector3).x, (row[1] as Vector3).z).length() <= 20.0)
 	check(str(near) == str(fresh_near) and not near.is_empty(), "the beds near a point are those of a fresh walk (%d)" % near.size())
 
+	# A caller that appends to its rows (held_item's plan preview adds the plan's foundations) does not change the kept rows.
+	var grown: Array = view.foundation_rows()
+	var kept_size: int = grown.size()
+	grown.append({"pos": Vector3(99.0, 0.0, 99.0), "state": 1, "yaw": 0.0})
+	check(view.foundation_rows().size() == kept_size, "an append to the foundation rows asked does not reach the kept rows")
+
 	# The cost: 40 asks of the four with no change, against 40 walks.
 	var t0: int = Time.get_ticks_usec()
 
