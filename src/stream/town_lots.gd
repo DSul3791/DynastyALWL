@@ -98,11 +98,12 @@ static func _keep_at(p: Vector2, town, t: Dictionary, rows: Array, lots: Array, 
 	for rect in lots:
 		k = minf(k, LevelPlan.gap(rect, p))
 
-	for tr in trunks:
-		k = minf(k, (tr as Vector2).distance_to(p) - 0.5)
+	if own.is_empty() or LevelPlan.gap(own, p) > 0.0:   # the box itself is levelled whole: its own pieces stand there, a trunk at its edge is felled
+		for tr in trunks:
+			k = minf(k, (tr as Vector2).distance_to(p) - 0.5)
 
-	if not boxes.is_empty() and (own.is_empty() or LevelPlan.gap(own, p) > 0.0):
-		k = minf(k, LevelPlan.boxes_gap(boxes, p))   # the lot's own pieces stand in its box: not kept there
+		if not boxes.is_empty():
+			k = minf(k, LevelPlan.boxes_gap(boxes, p))
 
 	var wet: Variant = town.get("water_depth")
 
@@ -134,7 +135,7 @@ static func _ground(town, at: Vector2) -> float:
 
 # Another building's lot order (not this building's own tries).
 static func _other_lot(job: Dictionary, mine: String) -> bool:
-	return str(job.get("kind", "")) == "lot" and job.has("rect") and not str(job.get("id", "")).begins_with(mine)
+	return str(job.get("kind", "")) == "lot" and job.has("rect") and not job.has("of") and not str(job.get("id", "")).begins_with(mine)   # a repair 6 order has its lot's own rect
 
 
 # Whether a lot order's box holds point p (in the box's own frame).
@@ -183,7 +184,7 @@ static func relevel_lots(town, t: Dictionary) -> void:
 
 			u += step
 
-		mends.append({"id": "%s_relevel%d" % [t["id"], mends.size()], "of": str(job["id"]), "mend": true, "kind": "lot", "name": str(job.get("name", "a lot")), "rect": r, "clear": r,
+		mends.append({"id": "%s_relevel%d" % [t["id"], mends.size()], "of": str(job["id"]), "kind": "lot", "name": str(job.get("name", "a lot")), "rect": r, "clear": r,
 			"rows": 0, "row": 0, "patches": patches, "i": 0, "y": float(job.get("y", 0.0)), "tries": 0, "prio": int(_lc(town).get("relevel_prio", 480)), "after": []})
 
 	for m in mends:

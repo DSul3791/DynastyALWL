@@ -7536,7 +7536,7 @@ func _test_lot_pad() -> void:
 	var rp: Dictionary = {"id": "lp", "log": [], "jobs": [{"id": "lp_inn_lot0", "kind": "lot", "rect": rect, "y": 0.0, "state": "done", "prio": 425}, {"id": "lp_farm_lot0", "kind": "lot", "rect": rect.merged({"x": 60.0}, true), "state": "done"}, {"id": "lp_mill_lot0", "kind": "lot", "rect": rect.merged({"x": -60.0}, true)}]}
 	TL.relevel_lots(town, rp)
 	TL.relevel_lots(town, rp)
-	var mends: Array = (rp["jobs"] as Array).filter(func(j): return bool(j.get("mend", false)))
+	var mends: Array = (rp["jobs"] as Array).filter(func(j): return j.has("of"))
 	check(mends.size() == 1 and str(mends[0]["of"]) == "lp_inn_lot0" and int(mends[0]["rows"]) == 0 and int(mends[0]["prio"]) == 480 and TownScript.BuildOrder.works_of(rp, mends[0]) == "" and (mends[0]["patches"] as Array).all(func(p): return int(p[3]) == 3 and TL.LevelPlan.gap(rect, Vector2(float(p[0]), float(p[1]))) > 0.0),
 		"repair 6: one mend order for the done building lot (not the farm's field, not an open lot), ring patches only, no tree rows, once (%d)" % mends.size())
 	var far_p: Array = [16.0, 0.0, 0.0, 3]
@@ -7547,6 +7547,14 @@ func _test_lot_pad() -> void:
 		var at_f: Vector2 = Vector2(16.0, 0.0) + (far_per[0][n] as Vector2)
 		back = back and is_equal_approx(float(far_per[1][n]), at_f.x * 0.1)
 
+	var near_per: Array = TL.spot_plan(town, rp, mends[0], [8.0, 0.0, 0.0, 3], grid_spots) if not mends.is_empty() else [[], [], []]
+	check((near_per[0] as Array).size() >= 10, "repair 6: next to the box the buffer is re-blended too (its own lot's rect is not kept; %d spots)" % (near_per[0] as Array).size())
+	town.items = tr_items
+	tr_items.trees = [[Vector3(6.3, 0.0, 0.0), "oak"]]
+	var edge_t: Dictionary = {"id": "lp", "jobs": [], "log": [], "inn": {"state": "site", "try": 0}}
+	TL.level_lot(town, edge_t, "inn", 0, rect, "the inn", "first")
+	check(edge_t["jobs"].size() == 1, "a trunk 0.3 m outside the box does not refuse the spot (%s)" % str(edge_t["log"]))
+	town.items = was_items
 	check(back, "repair 6: past the new buffer the old pad goes back to the generated ground (%d spots)" % (far_per[0] as Array).size())
 
 
