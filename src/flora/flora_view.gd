@@ -416,9 +416,9 @@ const FRUIT_GROW_LINES := """
 """
 
 
-# The near variant of a fruit shader: the grow uniforms before vertex() and the grow lines first in it (before the wind sway).
+# The near variant of a fruit shader (CR removed first: a Windows checkout gives the constants CRLF endings): the grow uniforms before vertex() and the grow lines first in it (before the wind sway).
 static func fruit_grow_code(code: String) -> String:
-	return code.replace("void vertex() {\n", FRUIT_GROW_UNIFORMS + "\nvoid vertex() {" + FRUIT_GROW_LINES)
+	return code.replace("\r", "").replace("void vertex() {\n", FRUIT_GROW_UNIFORMS + "\nvoid vertex() {" + FRUIT_GROW_LINES)
 
 
 # Green plant bodies (tree_builder `greens`: grass blades and tufts, reeds, cactus, succulents, kelp, nettles, leafy herbs and the plain flower). They used the bark shader, which multiplied their colour by
@@ -996,6 +996,7 @@ func set_quality(quality: int) -> void:
 	if quality >= 1 and not _fruit_grow:
 		_fruit_grow = true   # on for the rest of the session: models built on Medium and up carry grown fruit until they are rebuilt (fruit looks plan 3.8)
 		_apply_fruit_grow()
+		set_process(true)   # the grow uniforms every frame (update runs only every 500 ms); a game on Low never processes
 
 	relief_on = quality >= 1 and not (NO_RELIEF_ARG in OS.get_cmdline_user_args())   # the switch: Lane A A/B of the relief cost alone
 	Engine.set_meta("tree_relief", relief_on)   # for the felled trunks, stumps and logs (inventory_view.gd _felled_bark), which are not FloraView materials
@@ -1023,6 +1024,15 @@ func _apply_fruit_grow() -> void:
 
 		if material != null:
 			material.shader = preload("res://src/client/shader_pool.gd").shared(fruit_grow_code(pair[1]))
+
+
+func _ready() -> void:
+	set_process(_fruit_grow)
+
+
+func _process(_delta: float) -> void:
+	if _fruit_grow:
+		_fruit_grow_eye(_last_position)
 
 
 # The grow uniforms from the camera (its position and metres per pixel at 1 m), each update while grown fruit is on.
@@ -3000,9 +3010,6 @@ func update(from_position: Vector3) -> Array:
 	var dropped: Array = []
 	_last_position = from_position
 	_check_ground()
-
-	if _fruit_grow:
-		_fruit_grow_eye(from_position)
 
 	if not _ease.is_empty():
 		_ease_water()
