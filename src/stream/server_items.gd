@@ -23963,7 +23963,7 @@ func _holds_up(base: Dictionary, base_id: int) -> bool:
 		# under a gable (newWallPlan.md 4 item 11), so a panel or a gable also asks the gables and walls lower than it; a ceiling, a wall or a pillar also asks
 		# the pillars lower than it (they hang under it, D12), so the sole holder of a hung pillar cannot be taken down.
 		var hung: bool = (hangs_from and str(odef.get("piece_kind", "")) in ["wall", PlacementRules.ROOF_GABLE_KIND]) or (pillars_hang and str(odef.get("piece_kind", "")) == PlacementRules.PILLAR_KIND)
-		hung = hung or (base_kind == "floor" and str(odef.get("piece_kind", "")) == "floor" and absf(float(other["pos"].y) - float(base["pos"].y)) <= 0.05)   # a ceiling beside it at its height: the middle cell of a row off one wall held the end cell up (review of #3201's RULINGS line)
+		hung = hung or (base_kind == "floor" and str(odef.get("piece_kind", "")) == "floor" and absf(float(other["pos"].y) - float(base["pos"].y)) <= 0.05 and apart <= (float(base_def.get("footprint_x", 2.0)) + float(odef.get("footprint_x", 2.0))) * 0.5 + 0.25)   # a ceiling edge to edge with it at its height: the middle cell of a row off one wall held the end cell up (review of #3201's RULINGS line). Edge neighbours only: a cell cut off by `base` always has one beside `base`, and _supported_ids traces the rest (Lane A 0f82f7ce: all 20 cells within HOLDS_UP_NEAR_M, two snaps each, took 114 ms)
 
 		if int(id) != base_id and apart <= maxf(maxf(PlacementRules.HOLDS_UP_NEAR_M, base_reach), float(odef.get("footprint_x", 0.0)) * 0.5 + 0.5 if str(odef.get("piece_kind", "")) == PlacementRules.BEAM_KIND else 0.0) and (float(other["pos"].y) > float(base["pos"].y) + 0.05 or hung) and str(odef.get("kit", "")) != "" and not bool(odef.get("foundation", false)) and (str(odef.get("piece_kind", "")) != PlacementRules.FENCE_KIND or base_kind == "floor"):   # a fence on a ceiling's edge rests on it (R-BUILD-SNAP-ALL)
 			near.append(row)
@@ -24025,7 +24025,6 @@ func _supported_ids(rows: Array, base_id: int, centre: Vector2) -> Dictionary:
 	var pool: Array = rows.filter(func(r): return int(r["id"]) != base_id and not _items[int(r["id"])]["struct"].has("site"))
 	pool.sort_custom(func(a, b): return float(a["pos"].y) < float(b["pos"].y))
 	var held: Dictionary = {}
-	var held_rows: Array = []
 
 	for r in pool:
 		var pos: Vector3 = r["pos"]
@@ -24037,9 +24036,13 @@ func _supported_ids(rows: Array, base_id: int, centre: Vector2) -> Dictionary:
 
 		if bool(def.get("foundation", false)) or Vector2(pos.x, pos.z).distance_to(centre) > HOLDS_UP_ROWS_M - SUPPORT_EDGE_M or (not is_nan(under) and pos.y - under <= PlacementRules.GROUND_REACH_M):   # a foot below the ground (a half-buried pillar, pillar_buried) stands on it too
 			held[int(r["id"])] = true
-			held_rows.append(r)
 
-	var tried: Dictionary = {}   # id -> how many held rows were near it when it last did not rest: held rows only grow, so the same count is the same set (no snap again)
+	var tried: Dictionary = {}   # id -> how many held rows were beside it when it last did not rest: held only grows, so the same count is the same set (no snap again)
+	var beside: Dictionary = {}   # id -> the other rows of this group within HOLDS_UP_SNAP_M of it: found once, not searched again for each row each pass
+
+	for r in pool:
+		var at: Vector2 = Vector2(r["pos"].x, r["pos"].z)
+		beside[int(r["id"])] = pool.filter(func(q): return int(q["id"]) != int(r["id"]) and Vector2(q["pos"].x, q["pos"].z).distance_to(at) <= PlacementRules.HOLDS_UP_SNAP_M)
 
 	for _pass in SUPPORT_PASSES:
 		var grew: bool = false
@@ -24050,7 +24053,7 @@ func _supported_ids(rows: Array, base_id: int, centre: Vector2) -> Dictionary:
 
 			var pos: Vector3 = r["pos"]
 			var def: Dictionary = _structures.get(str(_items[int(r["id"])]["struct"]["kind"]), {})
-			var by: Array = held_rows.filter(func(q): return Vector2(q["pos"].x, q["pos"].z).distance_to(Vector2(pos.x, pos.z)) <= PlacementRules.HOLDS_UP_SNAP_M)
+			var by: Array = (beside[int(r["id"])] as Array).filter(func(q): return held.has(int(q["id"])))
 
 			if int(tried.get(int(r["id"]), -1)) == by.size():
 				continue   # nothing new beside it since the last pass: it still does not rest (Lane B fcf946a1: a 32-ceiling field took 75-82 ms)
@@ -24066,8 +24069,7 @@ func _supported_ids(rows: Array, base_id: int, centre: Vector2) -> Dictionary:
 
 			if rests:
 				held[int(r["id"])] = true
-				held_rows.append(r)
-				grew = true
+					grew = true
 			else:
 				tried[int(r["id"])] = by.size()
 

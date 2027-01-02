@@ -106,10 +106,14 @@ func plant(species: int, slot: int, at: Vector3, height: float = 0.5) -> int:
 	return id
 
 
-func add(record: Dictionary) -> int:
+func add(record: Dictionary, filed: bool = false) -> int:   # filed: also in the server's near-lookup grid, as a loaded or dropped record is (_ids_near finds it)
 	var id: int = items._next_id
 	items._items[id] = record
 	items._next_id += 1
+
+	if filed:
+		items._grid_add(id, record)
+
 	return id
 
 
@@ -145,6 +149,26 @@ func stacks(number: int, lot: Vector3) -> Array:
 	return out
 
 
+# The blueprint site standing at `at` (a reload gives it a new id), 0 when none.
+func site_by(at: Vector3) -> int:
+	for k in items._items:
+		var it: Dictionary = items._items[k]
+
+		if it.has("struct") and (it["struct"] as Dictionary).has("site") and (it["pos"] as Vector3).distance_to(at) < 0.05:
+			return int(k)
+
+	return 0
+
+
+# A check the rest of the test needs: on a FAIL it ends the test at once (a missing record would only give script errors, then the 300 s timeout).
+func need(ok: bool, what: String) -> void:
+	check(ok, what)
+
+	if not ok:
+		print("placement blockers: stopped after a failed step, %d failures" % failures)
+		quit(1)
+
+
 func outside(at: Vector3, lot: Vector3) -> bool:
 	return absf(at.x - lot.x) > 2.0 or absf(at.z - lot.z) > 2.0
 
@@ -156,8 +180,12 @@ func _init() -> void:
 	for file in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(dir + "/" + file)
 
+	create_timer(60.0).timeout.connect(func():
+		print("FAIL placement blockers: still running after 60 s (a script error stopped _init); %d failures before" % failures)
+		quit(1))
 	items = server(dir)
 	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("stone_hammer"), 0, 1, Vector3.ZERO)
+	need(Array(items.inventory_of(1).numbers).has(items.table.number_of("stone_hammer")), "the player holds a stone hammer")
 	var bps: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/blueprints.json")) as Dictionary)["blueprints"]
 	foundation = int(bps["log_foundation"]["number"])
 
@@ -238,12 +266,19 @@ func _init() -> void:
 	site = place(lot)
 	items.save()
 	items._finish_writer()
+	var site_at: Vector3 = items._items[site]["pos"]
 	items = server(dir)
-	kept = (items._items.get(site, {}).get("struct", {}).get("site", {}) as Dictionary).get("cleared", {})
+	site = site_by(site_at)   # a player's piece takes a new world id at a load (only a town's keeps its id: _world_item_row id_rows)
+	need(site != 0, "the site comes back from the save at %s" % str(site_at))
+
+	if site == 0:
+		return
+
+	kept = (items._items[site]["struct"]["site"] as Dictionary).get("cleared", {})
 	check((kept.get("spots", []) as Array).size() == 3 and (kept.get("yield", {}) as Dictionary).has(str(thatch_n)) and items._regrow.size() >= 3, "the spots and the yield come back from the save (%s)" % str(kept))
 	items.report_position(1, lot + Vector3(0.0, 0.0, 3.0))
 	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("stone"), 0, 2, Vector3.ZERO)
-	add({"number": stick_n, "count": 3, "pos": lot + Vector3(1.5, 0.0, -1.5), "left": 1.0e9, "scatter": "blockers_stick"})
+	add({"number": stick_n, "count": 3, "pos": lot + Vector3(1.5, 0.0, -1.5), "left": 1.0e9, "scatter": "blockers_stick"}, true)   # in the grid: the sweep finds loose things by _ids_near
 	items._gather_site(1, items.inventory_of(1), site, Array(items.inventory_of(1).numbers).find(items.table.number_of("stone_hammer")))   # the hammer's pack slot, as _repair_struct passes
 	var axes: Array = stacks(axe, lot)
 	check(axes.size() == 1 and (axes[0]["pos"] as Vector3).distance_to(lot + Vector3(-2.3, 0.0, 0.5)) < 0.1 and str(axes[0].get("by", "")) == "someoneelse99", "the first material sets the other player's axe just outside the nearest edge (%s)" % str(axes))
