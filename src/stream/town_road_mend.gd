@@ -46,6 +46,11 @@ static func damage(town, job: Dictionary) -> Array:
 			if is_nan(h) or absf(h - want) <= off_m:
 				continue
 
+			var wet: Variant = town.get("water_depth")
+
+			if wet is Callable and (wet as Callable).is_valid() and float((wet as Callable).call(Vector3(at.x, want, at.z))) > 0.05:
+				continue   # a ford: the road step never digs or fills in water (ServerItems._road_station), so a mend there does nothing (#3271 review)
+
 			if items.has_method("_edit_blocker") and str(items._edit_blocker(Vector3(at.x, h, at.z), 0.9, h < want, false)) != "":
 				continue
 
