@@ -11817,6 +11817,9 @@ func _footprint_refusal(kit_id: String, at: Vector3, yaw_deg: int, on_ground: bo
 	if def.has("attach_to"):
 		return ""   # a door, a window or a pot goes into a piece that stands
 
+	if def.has("mine"):
+		def = def.merged({"gap_exempt": false}, true)   # a shaft mouth is not a garden thing: it keeps off a bed
+
 	var box: Array = span if not span.is_empty() else PlacementRules.clear_box(_structures_cfg, kit_id, at, float(yaw_deg), on_ground)
 	var reach: float = PlacementRules.footprint_reach(_structures_cfg, kit_id) if span.is_empty() else (span[1] as Vector2).length() + 2.0
 	var things: Array = []
@@ -11918,14 +11921,23 @@ func _clear_under(peer: int, kit_id: String, at: Vector3, yaw_deg: int, drop: Ve
 
 
 # The loose things in a footprint: ground pieces (scatter) are taken up into `take`; dropped things, whoever's, move only just outside its nearest
-# edge (never carried further, never deleted).
+# edge that no other piece stands at (else the nearest; never carried further, never deleted). A wild hive stays on its trunk.
 func _sweep_loose(box: Array, take: Dictionary) -> void:
 	var middle: Vector2 = box[0]
+	var centre: Vector3 = Vector3(middle.x, float(box[3]) + PlacementRules.BLOCK_UNDER_M, middle.y)
+	var reach: float = (box[1] as Vector2).length() + 1.0
+	var others: Array = []   # the footprints of the pieces and blueprints round it
 
-	for id in _ids_near(Vector3(middle.x, float(box[3]) + PlacementRules.BLOCK_UNDER_M, middle.y), (box[1] as Vector2).length() + 1.0):
+	for id in _ids_near(centre, reach + BED_REACH_M):
 		var it: Dictionary = _items.get(id, {})
 
-		if it.is_empty() or it.has("struct") or it.has("fire") or it.has("tree") or it.has("boulder") or it.has("showroom") or it.has("tilt") or it.has("fall") or _keeper(it) != "" or _skidded(it):
+		if it.has("struct") and not _follows_ground(str(it["struct"]["kind"])) and not _structures.get(str(it["struct"]["kind"]), {}).has("attach_to"):
+			others.append(PlacementRules._box(_structures.get(str(it["struct"]["kind"]), {}), it["pos"], float(it["struct"].get("yaw", 0.0))))
+
+	for id in _ids_near(centre, reach):
+		var it: Dictionary = _items.get(id, {})
+
+		if it.is_empty() or it.has("struct") or it.has("fire") or it.has("tree") or it.has("boulder") or it.has("showroom") or it.has("tilt") or it.has("fall") or is_tree_hive(it) or _keeper(it) != "" or _skidded(it):
 			continue   # a town's or a hired worker's pile stays where its keeper looks for it
 
 		var p: Vector3 = it["pos"]
@@ -11933,7 +11945,13 @@ func _sweep_loose(box: Array, take: Dictionary) -> void:
 		if not PlacementRules.box_takes(box, [p.x, p.z, 0.0, p.y, p.y + 0.1, ""]):
 			continue
 
-		var out: Vector3 = PlacementRules.beside_box(box, p, CLEAR_EDGE_M)
+		var exits: Array = PlacementRules.beside_box(box, p, CLEAR_EDGE_M)
+		var out: Vector3 = exits[0]
+
+		for exit in exits:
+			if not _near_footprint(others, Vector2(exit.x, exit.z), 0.05):
+				out = exit
+				break
 
 		if it.has("scatter"):   # the ground never lays it again
 			var count: int = int(it["count"])
@@ -12021,7 +12039,8 @@ func _drop_cleared(id: int, peer: int) -> void:
 	var at: Vector3 = _items[id]["pos"]
 	var yaw: float = float(struct.get("yaw", 0.0))
 	var take: Dictionary = site["cleared"].get("yield", {})
-	_sweep_loose(PlacementRules.clear_box_of(_structures.get(str(struct["kind"]), {}), at, yaw, true), take)
+	var ground: float = _ground_top(at.x, at.z)   # the loose things lie on the ground, not at a lifted foundation's height
+	_sweep_loose(PlacementRules.clear_box_of(_structures.get(str(struct["kind"]), {}), at if is_nan(ground) else Vector3(at.x, ground, at.z), yaw, true), take)
 
 	if peer != CREW_PEER and _peer_pos.has(peer):
 		at = _clear_spot(peer, _kit_of_blueprint(_blueprints.get(int(site["bp"]), {"structure": ""})), at, int(yaw))

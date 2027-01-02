@@ -3098,18 +3098,15 @@ static func box_takes(box: Array, thing: Array) -> bool:
 	return local.distance_to(local.clamp(-half, half)) <= reach
 
 
-# The spot `gap` past a footprint's edge nearest to `at`, which lies in it.
-static func beside_box(box: Array, at: Vector3, gap: float) -> Vector3:
+# The spots `gap` past each of a footprint's four edges, level with `at` (which lies in it), the nearest first.
+static func beside_box(box: Array, at: Vector3, gap: float) -> Array:
 	var half: Vector2 = box[1]
 	var local: Vector2 = (Vector2(at.x, at.z) - (box[0] as Vector2)).rotated(float(box[2]))
-
-	if half.x - absf(local.x) < half.y - absf(local.y):
-		local.x = (half.x + gap) * (1.0 if local.x >= 0.0 else -1.0)
-	else:
-		local.y = (half.y + gap) * (1.0 if local.y >= 0.0 else -1.0)
-
-	var flat: Vector2 = (box[0] as Vector2) + local.rotated(-float(box[2]))
-	return Vector3(flat.x, at.y, flat.y)
+	var exits: Array = [Vector2(half.x + gap, local.y), Vector2(-half.x - gap, local.y), Vector2(local.x, half.y + gap), Vector2(local.x, -half.y - gap)]
+	exits.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(local) < b.distance_squared_to(local))
+	return exits.map(func(exit: Vector2) -> Vector3:
+		var flat: Vector2 = (box[0] as Vector2) + exit.rotated(-float(box[2]))
+		return Vector3(flat.x, at.y, flat.y))
 
 
 # Why the first thing in the box refuses the piece, "" when none does.

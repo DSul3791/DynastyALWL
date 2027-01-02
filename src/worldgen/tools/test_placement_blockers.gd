@@ -284,6 +284,26 @@ func _init() -> void:
 	check(got.has("id") and cuts.size() == cut_before, "a crew places over a boulder and breaks nothing (%s)" % str(got))
 	plants.clear()
 
+	# A mine mouth and a bridge ramp take the blockers too (server_mines place, server_bridges place).
+	lot = Vector3(560.0, 10.0, 0.0)
+	var mine_bp: Dictionary = items._blueprints[int(items._blueprint_of_kit["mine_shaft"])]
+	var mouth_rock: int = boulder(lot, 1.0)
+	items.report_position(1, lot + Vector3(0.0, 0.0, 3.0))
+	check(items._mines.place(1, lot, 0, items._mines.PITCH_OFFSET, mine_bp) == "A boulder is in the way: break it first.", "a boulder at a mine mouth refuses (%s)" % str(said))
+	items._items.erase(mouth_rock)
+	add({"number": items.table.number_of("tilled_bed"), "count": 1, "pos": lot, "left": 1.0e9, "struct": {"kind": "tilled_bed", "yaw": 0.0}})
+	check(items._mines.place(1, lot, 0, items._mines.PITCH_OFFSET, mine_bp).begins_with("Something is in the way: "), "a garden bed at a mine mouth refuses (%s)" % str(said))
+	lot = Vector3(600.0, 10.0, 0.0)
+	var bridge_bp: Dictionary = {}
+
+	for number in items._blueprints:
+		if str(items._blueprints[number].get("structure", "")) == "crude_log_bridge":
+			bridge_bp = items._blueprints[number]
+
+	boulder(lot, 1.0)
+	items.report_position(1, lot + Vector3(0.0, 0.0, 3.0))
+	check(items._bridges.place(1, lot, 0, 0, "crude_log_bridge", bridge_bp) == "A boulder is in the way: break it first.", "a boulder at a bridge ramp refuses (%s)" % str(said))
+
 	# The real flora store (server_flora): the cut is saved, survives a reload, and comes off again.
 	lot = Vector3(460.0, 10.0, 0.0)
 	var placer: FakePlacer = FakePlacer.new()

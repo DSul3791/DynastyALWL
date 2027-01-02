@@ -122,7 +122,9 @@ func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionar
 		host._say(peer, refused)
 		return refused
 
-	if peer != host.CREW_PEER:   # the mouth takes the blockers of any piece (R-BUILD-BLUEPRINT-BLOCKERS)
+	var mouth: bool = not host.ground_height.is_valid() or origin.y >= float(host.ground_height.call(origin.x, origin.z)) - PlacementRules.BLOCK_UNDER_M
+
+	if mouth and peer != host.CREW_PEER:   # a section that starts at the surface takes the blockers of any piece (R-BUILD-BLUEPRINT-BLOCKERS), not a deeper one
 		var blocked: String = host._footprint_refusal(KIND, origin, int(round(yaw)), true, PlacementRules.clear_box(host._structures_cfg, KIND, origin, yaw, true))
 
 		if blocked != "":
