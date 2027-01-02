@@ -639,7 +639,7 @@ func _init() -> void:
 			gatherable[id] = true
 			obtainable[id] = true
 
-	# Felling (server_items.gd _log_number): a felled tree gives its own log_<species>, or the plain Log when that item is missing or retired.
+	# Felling (server_items.gd _log_number): a felled tree gives its own log_<species> (the plain Log only if that item were missing or retired; the check below fails that).
 	for entry in _read("../tables/flora.json").get("entries", []):
 		if String(entry.get("kind", "")) == "tree":
 			var felled_log: String = "log_" + String(entry["name"])
