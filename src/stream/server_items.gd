@@ -4341,17 +4341,15 @@ func save_whole() -> void:
 	_async_writes = was_async
 
 
-# True when a player's placed piece stands within `radius` + 1 m of `centre` (a town reset keeps the ground under it: TOWN_RESET_PLAN.md 4.3).
-# player_pieces_keep() gives the same test as a Callable over a snapshot, for many edits at once.
-func player_piece_near(centre: Vector3, radius: float) -> bool:
-	return bool(player_pieces_keep().call(centre, radius))
-
-
-const RESET_KEEP_CELL_M := 8.0   # the snapshot's cell; an edit reaches MAX_RADIUS_M + 1 m, so the 3 x 3 cells round it hold every piece near enough
+# The keep rule of a town reset (TOWN_RESET_PLAN.md 4.3): keep(centre, radius) is true when a player's placed piece is within 1 m of the
+# edit across the ground (from the piece's footprint, at any depth), so the ground under and round a player's piece stays. Over a snapshot
+# of the player pieces, for many edits at once.
+const RESET_KEEP_CELL_M := 8.0
 
 
 func player_pieces_keep() -> Callable:
-	var cells: Dictionary = {}   # Vector2i -> Array of positions
+	var cells: Dictionary = {}   # Vector2i -> Array of [Vector2 middle, footprint half-diagonal]
+	var widest: Array = [0.0]
 
 	for id in _items:
 		var it: Dictionary = _items[id]
@@ -4364,31 +4362,52 @@ func player_pieces_keep() -> Callable:
 		if owner == "" or town_key(owner):
 			continue
 
+		var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
+		var half: float = 0.5 * Vector2(float(def.get("footprint_x", 1.0)), float(def.get("footprint_z", 1.0))).length()
+		widest[0] = maxf(float(widest[0]), half)
 		var cell: Vector2i = Vector2i(int(floor(it["pos"].x / RESET_KEEP_CELL_M)), int(floor(it["pos"].z / RESET_KEEP_CELL_M)))
 
 		if not cells.has(cell):
 			cells[cell] = []
 
-		(cells[cell] as Array).append(it["pos"])
+		(cells[cell] as Array).append([Vector2(it["pos"].x, it["pos"].z), half])
 
 	return func(centre: Vector3, radius: float) -> bool:
+		var flat: Vector2 = Vector2(centre.x, centre.z)
 		var home: Vector2i = Vector2i(int(floor(centre.x / RESET_KEEP_CELL_M)), int(floor(centre.z / RESET_KEEP_CELL_M)))
-		var span: int = int(ceil((radius + 1.0) / RESET_KEEP_CELL_M))
+		var span: int = int(ceil((radius + 1.0 + float(widest[0])) / RESET_KEEP_CELL_M))
 
 		for dx in range(-span, span + 1):
 			for dz in range(-span, span + 1):
-				for pos in cells.get(home + Vector2i(dx, dz), []):
-					if (pos as Vector3).distance_to(centre) <= radius + 1.0:
+				for piece in cells.get(home + Vector2i(dx, dz), []):
+					if (piece[0] as Vector2).distance_to(flat) <= radius + 1.0 + float(piece[1]):
 						return true
 
 		return false
+
+
+# After a town reset took edits out of the log (TOWN_RESET_PLAN.md 4.5 step 6): the loose goods round each removed edit settle on the
+# ground as it is now ([kind, centre, radius] each; a removed dig raises the ground, a removed fill lowers it). Edits closer than a cell
+# to one already done are covered by it. Call before town_reset_rows (it still finds the records through the last sync grid).
+func settle_after_reset(removed: Array) -> void:
+	var done: Dictionary = {}
+
+	for edit in removed:
+		var key: Vector3i = Vector3i(((edit[1] as Vector3) / 2.0).floor())
+		var raised: bool = int(edit[0]) == 0   # GroundOps.KIND_DIG taken out: the ground comes back
+
+		if done.has([key, raised]):
+			continue
+
+		done[[key, raised]] = true
+		settle_loose_near(edit[1], float(edit[2]) + 1.0, raised)
 
 
 # The world rows a town reset takes (TOWN_RESET_PLAN.md 4.3 part 3): pieces whose owner is the town ("town_<n>", snares "town:town_<n>"),
 # its road patches and drop-off mark (owner the town since S1), and loose piles it laid (by the town). Player pieces, player piles, trees,
 # plants and rocks stay; a player piece left on no support stays where it is (Q3). With `apply` false only counts. Returns
 # {"structures", "patches", "marks", "piles", "player_pieces"}. One bulk pass, as reset_world: the grid, supports and caches once.
-func town_reset_rows(town_id: String, apply: bool = true) -> Dictionary:
+func town_reset_rows(town_id: String, apply: bool = true, near: Vector3 = Vector3.INF, reach: float = INF) -> Dictionary:   # near, reach: the land whose player pieces are counted
 	var counts: Dictionary = {"structures": 0, "patches": 0, "marks": 0, "piles": 0, "player_pieces": 0}
 	var owners: Array = [town_id, "town:" + town_id]
 	var gone: Array = []
@@ -4402,7 +4421,7 @@ func town_reset_rows(town_id: String, apply: bool = true) -> Dictionary:
 			var owner: String = str(it["struct"].get("owner", ""))
 
 			if not owner in owners:
-				if owner != "" and not town_key(owner):
+				if owner != "" and not town_key(owner) and (near == Vector3.INF or Vector2(it["pos"].x - near.x, it["pos"].z - near.z).length() <= reach):
 					counts["player_pieces"] += 1
 				continue
 
@@ -4415,6 +4434,13 @@ func town_reset_rows(town_id: String, apply: bool = true) -> Dictionary:
 
 	if not apply or gone.is_empty():
 		return counts
+
+	var tanks: Dictionary = {}
+	var wells: Dictionary = {}
+
+	if gone.any(func(id): return _water_kind.has(id)):
+		tanks = _water_tanks_save()   # read before the rows go: the player tanks keep their litres
+		wells = _wells_save()
 
 	for id in gone:
 		var it: Dictionary = _items[id]
@@ -4454,7 +4480,7 @@ func town_reset_rows(town_id: String, apply: bool = true) -> Dictionary:
 			_zone_add(id)
 
 	if water:
-		_water_rebuild(_water_tanks_save(), _wells_save())   # the player tanks keep their litres
+		_water_rebuild(tanks, wells)
 
 	_rebuild_supports(true)
 

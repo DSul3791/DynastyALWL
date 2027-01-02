@@ -501,6 +501,19 @@ func plan_removal(maker: int, keep: Callable) -> PackedInt32Array:
 	return out
 
 
+# The edits numbered in `indices` as [kind, centre, radius] each (what a town reset takes out, for settling the goods round them).
+func describe(indices: PackedInt32Array) -> Array:
+	var out: Array = []
+	_mutex.lock()
+
+	for n in indices:
+		if n >= 0 and n < count:
+			out.append([int(_kinds[n]), _centres[n], _radii[n]])
+
+	_mutex.unlock()
+	return out
+
+
 # Takes the edits numbered in `indices` out of the log (a town reset, plan 4.5 steps 2 and 4). The kept records keep their order and
 # makers; each record's seq is its new position. The whole old log is first kept as <log>.before_reset_<tag>, the kept one written to a
 # .tmp, its size checked and moved over the log (as _cut_to). Any failure leaves the log and the arrays as they were. Returns "" or an error.
@@ -577,6 +590,9 @@ func remove(indices: PackedInt32Array, tag: String) -> String:
 		_file = null
 
 	if DirAccess.rename_absolute(_path + ".tmp", _path) != OK:
+		if not FileAccess.file_exists(_path):
+			DirAccess.copy_absolute(aside_path, _path)   # Windows: the rename removed the log before the move failed; the whole copy goes back
+
 		DirAccess.remove_absolute(_path + ".tmp")
 		_file = FileAccess.open(_path, FileAccess.READ_WRITE)
 

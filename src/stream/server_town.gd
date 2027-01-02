@@ -10816,12 +10816,15 @@ func reset_one(id: String) -> String:
 		"founded_by": t.get("founded_by", ""), "founded_s": _now(), "founded_unix": int(Time.get_unix_time_from_system()), "funds_copper": start_funds(), "paydays": 0,
 		"hall": null, "staff": [], "paid_day": _day(_now()), "log": []}
 
-	if t.has("hire_credit"):
-		fresh["hire_credit"] = t["hire_credit"]   # what the town still owes players off line
+	for keep in ["hire_credit", "hire_piles", "named"]:
+		if t.has(keep):
+			fresh[keep] = t[keep]   # what the town owes players off line, the hirers' kept piles (they stay, plan 4.4), the founder's one rename
 
 	towns[towns.find(t)] = fresh
 	for per_town in [evening_seats, _shelves_set, _graphs, _home_maps, board_index, _holders, _inn_rows_hour, _front_plan_s]:
 		(per_town as Dictionary).erase(id)   # this town's caches (not saved): worked out again for the fresh record
+
+	growth._cands.erase(id)   # its side-street mouths were on the old roads
 	_segs.clear()   # rebuilt from the jobs
 
 	for key in _spots.keys():

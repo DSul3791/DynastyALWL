@@ -13,10 +13,15 @@ extends SceneTree
 #   count above the log) keeps every record at the next open.
 # - town_reset_rows counts without change, then takes the town's pieces, road patches, mark and piles; town_3's piece, the player's piece and
 #   pile, a tree and the unowned road stay; player_pieces_keep holds the ground by a player's piece.
-# - ACT_TOWN_RESET: a player is refused; the admin's first press only asks, a second press for another town asks again, the same press within
+# - remove() stops with nothing changed when the old log cannot be kept or the .tmp cannot be written.
+# - remove_town_edits bumps the touched tiles past CATCH_UP_MAX (written before the swap), leaves others, files the log again, writes
+#   "_ops" = the new count and drops the generated cache before and after the swap.
+# - ACT_TOWN_RESET: outside every town's land it refuses; a player is refused; the admin's first press only asks, a second press for another town asks again, the same press within
 #   the time resets, a late press asks again.
 # - reset_one: the town keeps its id, name, flag, land and founder and what it owes players off line; hall, funds, staff and log are fresh;
-#   its staff go, the other town's stay; the manager is hired again; the old record is kept beside town.json.
+#   its staff go, the other town's stay; the manager is hired again; the old record is kept beside town.json; a player-hired worker's
+#   contract ends first and the part not done is owed back to the hirer; the hirers' kept piles stay.
+# Not here: terrain_server _reset_town (the server scene needs the world); its order is the steps above, checked on Lane A's play check.
 #   godot --headless --path . --script res://src/worldgen/tools/test_town_reset.gd
 
 const ItemsScript := preload("res://src/stream/server_items.gd")
@@ -24,6 +29,7 @@ const ItemTableScript := preload("res://src/shared/item_table.gd")
 const GroundOps := preload("res://src/stream/ground_ops.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const TownScript := preload("res://src/stream/server_town.gd")
+const BlockStore := preload("res://src/stream/server_block_store.gd")
 const DIR := "user://test_town_reset"
 
 var failures: int = 0
@@ -111,6 +117,8 @@ func _init() -> void:
 		check(false, "setup: structures.json has town_dropoff")
 
 	_ground_ops_removal()
+	_remove_aborts()
+	_store_removal()
 	_world_rows()
 	_press()
 	_town_record()
@@ -174,6 +182,7 @@ func _world_rows() -> void:
 	var town_pile: int = _add({"number": stone, "count": 4, "pos": Vector3(80.0, 10.0, 84.0), "left": 1.0e9, "by": "town_2"})
 	var player_pile: int = _add({"number": stone, "count": 4, "pos": Vector3(84.0, 10.0, 84.0), "left": 1.0e9, "by": "player0001"})
 	var tree: int = _add({"number": stone, "count": 1, "pos": Vector3(88.0, 10.0, 84.0), "left": 1.0e9, "by": "town_2", "tree": {}})   # a tree or stump is never the town's to take
+	items._chests[9901] = null   # the town piece's store (the value is not read: the row goes with it)
 	var patches: int = _road_patches(0.0).size()
 	var free_patches: int = _road_patches(40.0).size()
 	var size: int = items._items.size()
@@ -182,6 +191,7 @@ func _world_rows() -> void:
 	check(int(counts["structures"]) == 2 and int(counts["patches"]) == patches and int(counts["marks"]) == 1 and int(counts["piles"]) >= 1 and int(counts["player_pieces"]) == 1, "the count: 2 pieces, %d road patches, the mark, the piles, 1 player piece kept (%s)" % [patches, str(counts)])
 	var keep: Callable = items.player_pieces_keep()
 	check(keep.call(Vector3(92.0, 9.0, 80.0), 0.5) and not keep.call(Vector3(80.0, 9.0, 80.0), 0.5), "player_pieces_keep holds the ground by a player's piece, not by a town's")
+	check(keep.call(Vector3(93.8, 10.0, 80.0), 0.5) and keep.call(Vector3(92.0, 4.0, 80.0), 0.5) and not keep.call(Vector3(94.5, 10.0, 80.0), 0.5), "it reaches 1 m past the piece's footprint across the ground, at any depth, and no further")
 	items.town_reset_rows("town_2")
 	check(not items._items.has(town_piece) and not items._items.has(snare) and not items._items.has(town_pile), "the town's piece, snare and pile are gone")
 	check(items._items.values().filter(func(it): return str(it.get("by", "")) == "town_2" and not it.has("tree")).is_empty(), "no pile the town laid is left")
@@ -208,6 +218,10 @@ func _press() -> void:
 	items.peer_connected_hello(2, "townresetplayer")
 	items.report_position(1, Vector3(0.0, 10.0, 0.0))
 	items.report_position(2, Vector3(0.0, 10.0, 0.0))
+	items.town_reset_find = func(_pos: Vector3) -> Dictionary: return {}
+	items.action(1, Net.ACT_TOWN_RESET, 0, 0, 0, Vector3.ZERO)
+	check(resets.is_empty() and said.any(func(r): return int(r[0]) == 1 and str(r[1]).contains("Stand inside a town's land")), "outside every town's land the press is refused")
+	items.town_reset_find = func(_pos: Vector3) -> Dictionary: return {"id": town[0], "name": "Riverford"}
 	items.action(2, Net.ACT_TOWN_RESET, 0, 0, 0, Vector3.ZERO)
 	items.action(2, Net.ACT_TOWN_RESET, 0, 0, 0, Vector3.ZERO)
 	check(resets.is_empty() and said.any(func(r): return int(r[0]) == 2 and str(r[1]).contains("for admins")), "a player cannot reset a town")
@@ -236,17 +250,77 @@ func _town_record() -> void:
 	town.game_seconds = func(): return 5000.0
 	town.setup(dir)
 	var a: Dictionary = {"id": "town_1", "name": "Riverford", "x": 10.0, "z": 20.0, "reserve_m": 1500.0, "radius_m": 200.0, "founded_by": "char_1", "founded_s": 0.0,
-		"funds_copper": 7, "hall": {"x": 12.0, "z": 22.0}, "staff": ["npc_a"], "paid_day": 0, "log": [], "hire_credit": {"char_4": 9}, "board": {"jobs": [{"takers": ["char_5", "char_6"]}]}}
+		"funds_copper": 7, "hall": {"x": 12.0, "z": 22.0}, "staff": ["npc_a", "npc_h"], "paid_day": 0, "log": [], "hire_credit": {"char_4": 9}, "hire_piles": [[1, "hire:char_4"]], "board": {"jobs": [{"takers": ["char_5", "char_6"]}]}}
 	var b: Dictionary = {"id": "town_2", "name": "Lakeside", "x": 5000.0, "z": 0.0, "reserve_m": 1500.0, "radius_m": 200.0, "founded_by": "char_9", "staff": ["npc_b"], "log": []}
 	town.towns = [a, b]
-	town.staff = {"npc_a": {"id": "npc_a", "town": "town_1", "role": "worker"}, "npc_b": {"id": "npc_b", "town": "town_2", "role": "worker"}}
+	town.staff = {"npc_a": {"id": "npc_a", "town": "town_1", "role": "worker"}, "npc_b": {"id": "npc_b", "town": "town_2", "role": "worker"},
+		"npc_h": {"id": "npc_h", "town": "town_1", "role": "worker", "hired": {"kind": "cut", "key": "char_4", "paid": 30, "cut": 0, "ordered": 10, "since": 5000.0}}}
+	var hired_rec: Dictionary = town.staff["npc_h"]
 	check(town.town_on_land(Vector3(900.0, 0.0, 20.0)).get("id", "") == "town_1" and town.town_on_land(Vector3(9000.0, 0.0, 0.0)).is_empty(), "town_on_land finds the town whose reserve holds the point")
-	check(town.reset_said("town_1").contains("1 staff") and town.reset_said("town_1").contains("2 players"), "the first press counts the staff and the players with open board orders")
+	check(town.reset_said("town_1").contains("2 staff") and town.reset_said("town_1").contains("2 players"), "the first press counts the staff and the players with open board orders")
 	check(town.reset_one("town_1") == "", "reset_one resets the town")
 	var fresh: Dictionary = town.town_of("town_1")
 	check(str(fresh["name"]) == "Riverford" and float(fresh["x"]) == 10.0 and float(fresh["z"]) == 20.0 and float(fresh["reserve_m"]) == 1500.0 and str(fresh["founded_by"]) == "char_1", "it keeps its id, name, flag, land and founder")
 	check(fresh["hall"] == null and int(fresh["funds_copper"]) == town.start_funds() and not fresh.has("board"), "its hall, funds and board orders are fresh")
-	check(int((fresh.get("hire_credit", {}) as Dictionary).get("char_4", 0)) == 9, "it still owes players off line")
+	check(not hired_rec.has("hired") and int((fresh.get("hire_credit", {}) as Dictionary).get("char_4", 0)) == 16, "the hired worker's contract ended first: the 7 copper the town had of the 30 owed join the 9 it still owes (%s)" % str(fresh.get("hire_credit", {})))
+	check(fresh.get("hire_piles", []) == [[1, "hire:char_4"]], "the hirers' kept piles stay")
 	check(not town.staff.has("npc_a") and town.staff.has("npc_b") and town.town_of("town_2")["staff"] == ["npc_b"], "its staff go; the other town's stay")
 	check((fresh["staff"] as Array).all(func(id): return str(town.staff.get(str(id), {}).get("role", "")) == "manager") and (fresh["staff"] as Array).size() == 1, "the manager is hired again")
 	check(DirAccess.get_files_at(dir).any(func(f): return str(f).begins_with("town.json.before_reset_town_1_")), "the old record is kept beside town.json")
+
+
+# remove()'s stops: nothing changed when the old log cannot be kept or the .tmp cannot be written (a folder in the way stands for a full disk).
+func _remove_aborts() -> void:
+	var path: String = DIR + "/abort_digs.dat"
+	var ops = GroundOps.new()
+	ops.open(path)
+
+	for n in 3:
+		ops.add(GroundOps.KIND_FILL, 3, Vector3(float(n) * 20.0, 10.0, 0.0), 1.0, 1)
+
+	var whole: PackedByteArray = FileAccess.get_file_as_bytes(path)
+	DirAccess.make_dir_recursive_absolute(path + ".before_reset_bad")
+	check(ops.remove(PackedInt32Array([1]), "bad") != "" and ops.count == 3 and FileAccess.get_file_as_bytes(path) == whole, "the old log cannot be kept: nothing changes")
+	DirAccess.remove_absolute(path + ".before_reset_bad")
+	DirAccess.make_dir_recursive_absolute(path + ".tmp")
+	check(ops.remove(PackedInt32Array([1]), "tmp") != "" and ops.count == 3 and FileAccess.get_file_as_bytes(path) == whole, "the .tmp cannot be written: nothing changes")
+	DirAccess.remove_absolute(path + ".tmp")
+	ops.add(GroundOps.KIND_FILL, 3, Vector3(80.0, 10.0, 0.0), 1.0, 0)
+	check(GroundOps.new().open(path) == "" and ops.count == 4, "and the log still appends")
+
+
+# The store's side: tiles bumped, the log filed again, revisions written (a 100 m tile world, as test_edits_since_index).
+class TileWorld:
+	extends RefCounted
+
+	func tile_of(x: float, z: float) -> Vector2i:
+		return Vector2i(int(floor(x / 100.0)), int(floor(z / 100.0)))
+
+
+func _store_removal() -> void:
+	var dir: String = DIR + "/store"
+	DirAccess.make_dir_recursive_absolute(dir)
+
+	for file in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir + "/" + file)
+
+	var store = BlockStore.new()
+	store.generator = TileWorld.new()
+	store.settle_enabled = false
+	store.cache_drop_off = true
+	store._store_dir = dir
+	store.ops.open(ProjectSettings.globalize_path(dir) + "/digs.dat")
+	store._load_revisions(dir + "/revisions.json")
+	store.fill_sphere(Vector3(50.0, 10.0, 50.0), 1.0, 3, 0)    # a player's, tile 0,0
+	store.fill_sphere(Vector3(250.0, 10.0, 50.0), 1.0, 3, 1)   # town 1's, tile 2,0
+	store.fill_sphere(Vector3(255.0, 10.0, 50.0), 1.0, 3, 1)
+	store.edits_since(Vector2i(2, 0), 1)   # files the log
+	var player_rev: int = store.revision_of(Vector2i(0, 0))
+	var town_rev: int = store.revision_of(Vector2i(2, 0))
+	var plan: PackedInt32Array = store.town_edit_plan(1, Callable())
+	check(store.remove_town_edits(plan, "town_1_1") == "" and store.ops.count == 1, "remove_town_edits takes the town's two edits")
+	check(store.revision_of(Vector2i(2, 0)) > town_rev + BlockStore.CATCH_UP_MAX and store.revision_of(Vector2i(0, 0)) == player_rev, "the town's tile jumps past CATCH_UP_MAX; the player's tile does not move")
+	check(store._tile_edits_upto == 0 and store.cache_drops == 2, "the log is filed again and the generated cache dropped before and after the swap")
+	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(dir + "/revisions.json"))
+	check(typeof(saved) == TYPE_DICTIONARY and int(saved.get(BlockStore.OPS_KEY, -1)) == 1 and int(saved.get("2,0", 0)) == store.revision_of(Vector2i(2, 0)), "revisions.json holds the bump and \"_ops\" = the new count")
+	check(bool(store.edits_since(Vector2i(2, 0), town_rev)["whole"]), "a client's old copy of the town's tile is dropped whole")

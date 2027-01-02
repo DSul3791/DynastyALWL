@@ -4022,6 +4022,7 @@ func _reset_town(id: String) -> String:
 	var t0: int = Time.get_ticks_msec()
 	items.save_whole()   # step 1: header "digs" = the log as it is
 	var plan: PackedInt32Array = store.town_edit_plan(n, items.player_pieces_keep()) if n > 0 else PackedInt32Array()
+	var removed: Array = store.ops.describe(plan)
 	var before: int = store.ops.count
 	var error: String = store.remove_town_edits(plan, "%s_%d" % [id, int(Time.get_unix_time_from_system())])
 
@@ -4031,14 +4032,14 @@ func _reset_town(id: String) -> String:
 		if store.ops.count == before:
 			return error   # the log was left whole: nothing changed (steps 2-4)
 
+	if not plan.is_empty():
+		_reload_ground()   # the server ground as the log is now, and ground_reset to every client
+		_edits_held.clear()   # old town digs must not replay to anyone (the clients fetch the ground again)
+		items.settle_after_reset(removed)   # step 6: goods on removed town ground come down (before the rows go: the sync grid still finds them)
+
 	var rows: Dictionary = items.town_reset_rows(id)
 	var town_error: String = town_work.reset_one(id)
 	items.save_whole()   # header "digs" = the new log count
-
-	if not plan.is_empty():
-		_reload_ground()
-
-	_edits_held.clear()   # old town digs must not replay to anyone
 	print("server: town %s reset in %d ms: %d ground edits, %d pieces, %d road patches, %d marks, %d piles" % [id, Time.get_ticks_msec() - t0, plan.size(), int(rows["structures"]), int(rows["patches"]), int(rows["marks"]), int(rows["piles"])])
 	net.notice.rpc("An admin reset %s: the town starts again. Player buildings stay." % str(town_work.town_of(id).get("name", id)))
 	return error if error != "" else town_error
@@ -4046,7 +4047,8 @@ func _reset_town(id: String) -> String:
 
 # The first press of "Reset this town": what it takes and keeps (TOWN_RESET_PLAN.md 4.6).
 func _town_reset_preview(id: String) -> String:
-	var rows: Dictionary = items.town_reset_rows(id, false)
+	var t: Dictionary = town_work.town_of(id)
+	var rows: Dictionary = items.town_reset_rows(id, false, Vector3(float(t.get("x", 0.0)), 0.0, float(t.get("z", 0.0))), float(t.get("reserve_m", 0.0)))
 	var edits: int = store.town_edit_plan(items.town_number(id), items.player_pieces_keep()).size()
 	return "It takes %d ground edits, %d pieces, %d road patches, %d marks and %d piles; %s. %d player pieces stay." % [edits, int(rows["structures"]), int(rows["patches"]), int(rows["marks"]), int(rows["piles"]), town_work.reset_said(id), int(rows["player_pieces"])]
 

@@ -410,22 +410,38 @@ func town_edit_plan(maker: int, keep: Callable) -> PackedInt32Array:
 	return ops.plan_removal(maker, keep)
 
 
-# Takes the planned edits out of the log (plan 4.5 steps 3-5). The generated cache and settled copies are dropped before and after the
-# swap (their edit numbers go wrong; a settle worker may copy over the old numbering between); each tile a removed edit touched jumps past
-# CATCH_UP_MAX, so a client's saved copy is dropped whole at its next join. Returns "" or an error (the log is left whole on an error).
+# Takes the planned edits out of the log (plan 4.5 steps 3-5). Each tile a removed edit touches jumps past CATCH_UP_MAX first, written
+# before the swap (a stop after the swap still has them bumped, so a client's saved copy is dropped whole at its next join). The generated
+# cache and settled copies are dropped before and after the swap (their edit numbers go wrong; a settle worker may copy over the old
+# numbering between). Returns "" or an error (the log is left whole when ops.count has not changed).
+var cache_drops: int = 0            # how many times remove_town_edits dropped the generated cache (test_town_reset.gd)
+var cache_drop_off: bool = false    # tests with no generated cache set this: remove_town_edits only counts the drops
+
+
+func _drop_cache() -> void:
+	cache_drops += 1
+
+	if not cache_drop_off:
+		clear_generated()
+
+
 func remove_town_edits(indices: PackedInt32Array, tag: String) -> String:
 	if indices.is_empty():
 		return ""
 
 	var spheres: Array = ops.spheres()
-	var bumped: Dictionary = {}
+	_edit_mutex.lock()
 
 	for n in indices:
 		for block in GroundOps.blocks_of(spheres[0][n], spheres[1][n]):
 			var tile: Vector2i = generator.tile_of(float(block.x * BLOCK_SIZE), float(block.z * BLOCK_SIZE))
-			bumped["%d,%d" % [tile.x, tile.y]] = true
+			var key: String = "%d,%d" % [tile.x, tile.y]
+			tile_revisions[key] = int(tile_revisions.get(key, 1)) + CATCH_UP_MAX + 1
 
-	clear_generated()
+	_revisions_dirty = true
+	_edit_mutex.unlock()
+	save_revisions()
+	_drop_cache()
 	_edit_mutex.lock()
 	var before: int = ops.count
 	var error: String = ops.remove(indices, tag)
@@ -437,15 +453,9 @@ func remove_town_edits(indices: PackedInt32Array, tag: String) -> String:
 
 	_tile_edits = {}   # the log numbering changed: edits_since files it again
 	_tile_edits_upto = 0
-	clear_generated()
-	_edit_mutex.lock()
-
-	for key in bumped:
-		tile_revisions[key] = int(tile_revisions.get(key, 1)) + CATCH_UP_MAX + 1
-
+	_drop_cache()
 	_revisions_dirty = true
-	_edit_mutex.unlock()
-	save_revisions()
+	save_revisions()   # "_ops" = the new count
 	return error
 
 
