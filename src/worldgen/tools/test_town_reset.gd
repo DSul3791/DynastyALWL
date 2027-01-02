@@ -334,8 +334,10 @@ func _settle() -> void:
 	var stone: int = items.table.number_of("stone")
 	var on_fill: int = _add({"number": stone, "count": 3, "pos": Vector3(120.0, 12.0, 120.0), "left": 1.0e9})
 	var in_dig: int = _add({"number": stone, "count": 3, "pos": Vector3(140.0, 8.0, 120.0), "left": 1.0e9})
+	items.floor_below = func(_p: Vector3) -> float: return 10.0   # as terrain_server _floor_below on flat ground at 10 m
 	items.settle_after_reset([[GroundOps.KIND_FILL, Vector3(120.0, 10.5, 120.0), 1.5], [GroundOps.KIND_DIG, Vector3(140.0, 9.0, 120.0), 1.5]])
 	var down: float = (items._items[on_fill]["pos"] as Vector3).y
 	var up: float = (items._items[in_dig]["pos"] as Vector3).y
+	items.floor_below = Callable()
 	check(absf(down - 10.0) < 0.3, "a pile on a removed town fill comes down onto the ground (y %.2f)" % down)
 	check(absf(up - 10.0) < 0.3, "a pile in a removed town dig comes up onto the ground (y %.2f)" % up)
