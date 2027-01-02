@@ -134,11 +134,22 @@ func _size_to_text() -> void:
 func close() -> void:
 	visible = false
 	showing = false
+	covered = false
+
+
+# QA #252 ("the modals, like the tutorial window, crowd each other ... having to esc everything"): while a screen, the menu or the build screen
+# is up, the card steps aside (hidden, and Enter and Esc go to that screen); it comes back when they close. terrain_client calls this each frame.
+var covered: bool = false
+
+
+func set_covered(on: bool) -> void:
+	covered = on and showing
+	visible = showing and not covered
 
 
 # Enter or Esc closes it (terrain_client asks first, before Esc opens the menu). True when the key was the card's.
 func take_key(event: InputEventKey) -> bool:
-	if not showing or not event.pressed or event.echo:
+	if not showing or covered or not event.pressed or event.echo:
 		return false
 
 	if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER or event.keycode == KEY_ESCAPE:
