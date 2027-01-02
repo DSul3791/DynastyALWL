@@ -204,6 +204,8 @@ var fill_ground: Callable        # (centre, radius, material) -> bool: add groun
 var dig_refusal: Callable        # () -> String: why the last dig changed nothing, shown to the player; set by the server scene
 var dug_at: Callable             # (peer, Vector3) after a dig changed the ground: a ruin's ghost's buried thing found there (server_ruins.gd dug); unset: nothing
 var dig_ground: Callable         # (centre, radius) -> bool: cut a hole in the ground and tell everyone (false: nothing changed); set by the server scene
+var ground_maker: int = 0        # the town number ("town_<n>") whose work the next dig or fill is, 0 for a player's: saved with the edit (ground_ops.gd maker byte,
+                                 # design/TOWN_RESET_PLAN.md 4.1). Set round one town step at a time (with_town_maker) and back to 0 after it.
 var trees_along: Callable       # (a, b, reach, near, done) -> Array of [chunk Vector2i, id int, along 0..1]: standing placer trees that near the straight line from a to b, from the flora chunks round `near` not yet in `done` (a surveyed road, as it goes); set by the server scene
 var trees_near: Callable        # (point, radius) -> Array of [chunk Vector2i, id int]: standing placer trees whose root is that close; set by the server scene
 var tree_roots_near: Callable  # (point, radius) -> Array of Vector3: where every placer tree grows (felled ones too, so the answer never changes); set by the server scene. A new rock keeps off them (ROCKS_PLAN.md 3.3; laptop 26 Dec 2026: trunks grew through boulders)
@@ -7254,6 +7256,10 @@ func _hoe_path(peer: int, inv, at: Vector3, held_slot: int) -> void:
 			if not is_nan(old_ground) and absf(old_ground + 0.02 - old["pos"].y) > 0.03:
 				_items.erase(id)
 				_items[_next_id] = {"number": old["number"], "count": 1, "pos": Vector3(old["pos"].x, old_ground + 0.02, old["pos"].z), "left": 1.0e9, "struct": {"kind": "path_patch", "yaw": 0.0}}
+
+				for keep in ["owner", "road"]:
+					if old["struct"].has(keep):
+						_items[_next_id]["struct"][keep] = old["struct"][keep]   # a town's road patch laid again stays the town's road
 				_zone_add(_next_id)
 				_next_id += 1
 
@@ -8108,6 +8114,9 @@ func _road_station(peer: int, inv, a: Vector3, b: Vector3, i: int, n: int, max_e
 
 		if not blocked:   # no cap on path patches (Dave 17 Nov 2026)
 			_items[_next_id] = {"number": table.number_of("path_patch"), "count": 1, "pos": pos, "left": 1.0e9, "struct": {"kind": "path_patch", "yaw": 0.0, "road": true}}   # road: the grass is kept off 2 m either side
+
+			if peer < 0 and ground_maker > 0:
+				_items[_next_id]["struct"]["owner"] = "town_%d" % ground_maker   # a town crew's road is the town's (a town reset takes it out: TOWN_RESET_PLAN.md 4.2)
 			_zone_add(_next_id)
 			_trample_saplings(pos)   # no young tree grows up on the road
 			_next_id += 1
@@ -9304,7 +9313,7 @@ func crew_place_free(bp_id: String, at: Vector3, yaw_deg: int, town_id: String) 
 
 # A town's ground mark (the drop-off's chalk square, structures.json "town_dropoff"; Dave 30 Dec 2026): a finished row on the ground, walked
 # over, never picked up. Returns its world id, or -1 when the kind is unknown or the ground is not ready.
-func crew_place_mark(kind: String, at: Vector3, yaw_deg: float) -> int:
+func crew_place_mark(kind: String, at: Vector3, yaw_deg: float, town_id: String = "") -> int:
 	var def: Dictionary = _structures.get(kind, {})
 	var ground: float = _ground_top(at.x, at.z)
 
@@ -9313,6 +9322,9 @@ func crew_place_mark(kind: String, at: Vector3, yaw_deg: float) -> int:
 
 	var id: int = _next_id
 	_items[id] = {"number": table.number_of(str(def.get("item", kind))), "count": 1, "pos": Vector3(at.x, ground + 0.01, at.z), "left": 1.0e9, "struct": {"kind": kind, "yaw": fposmod(yaw_deg, 360.0)}}   # no kit: never picked up (as a path patch)
+
+	if town_id != "":
+		_items[id]["struct"]["owner"] = town_id   # the town's mark (a town reset takes it out)
 	_zone_add(id)
 	_next_id += 1
 	_dirty = true
@@ -9609,9 +9621,29 @@ func crew_snare_set(at: Vector3, town_id: String) -> Dictionary:
 	return crew_trap_set(str(_traps.cfg.get("item", "snare")), at, town_id)
 
 
+# The town number of a town key ("town_<n>", or the "town:town_<n>" owner form of its snares), 0 for any other key.
+static func town_number(key: String) -> int:
+	var id: String = key.trim_prefix("town:")
+	return maxi(id.trim_prefix("town_").to_int(), 0) if id.begins_with("town_") and id.trim_prefix("town_").is_valid_int() else 0
+
+
+# Runs `step` with ground_maker set to town `town_id`'s number, so its digs and fills are saved as that town's; ground_maker goes back to what it
+# was, whatever the step returns.
+func with_town_maker(town_id: String, step: Callable) -> Variant:
+	var was: int = ground_maker
+	ground_maker = town_number(town_id)
+	var got: Variant = step.call()
+	ground_maker = was
+	return got
+
+
 # Sets one town trap of item `item_id` (a snare, or a spiked pit trap that digs its own hole: _dig_pit, the spoil in piles beside it) at
 # `at`, by the same _place path as a player's. {"id": world id} or {"why": what refused it}.
 func crew_trap_set(item_id: String, at: Vector3, town_id: String) -> Dictionary:
+	return with_town_maker(town_id, func() -> Dictionary: return _crew_trap_set_now(item_id, at, town_id))
+
+
+func _crew_trap_set_now(item_id: String, at: Vector3, town_id: String) -> Dictionary:
 	var number: int = table.number_of(item_id)
 	var ground: float = _ground_top(at.x, at.z)
 
@@ -10279,8 +10311,8 @@ func crew_built_near(at: Vector3, r: float, town_id: String) -> bool:
 	for id in _ids_near(at, r):
 		var it: Dictionary = _items.get(id, {})
 
-		if it.has("struct") and str(it["struct"].get("owner", "")) != town_id and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= r:
-			return true
+		if it.has("struct") and (str(it["struct"].get("owner", "")) != town_id or str(it["struct"]["kind"]) in ["path_patch", "town_dropoff"]) and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= r:
+			return true   # its own road and drop-off still keep its fields off (they had no owner before TOWN_RESET_PLAN.md 4.2)
 
 	return false
 
@@ -36991,7 +37023,9 @@ func _foundation_levels_tick() -> void:
 			continue
 
 		level_bury_for = job.get("bury_for", [])   # a player's levelling: what it cuts drops behind them; a town crew's is as before
+		ground_maker = town_number(str(_items[id].get("struct", {}).get("owner", "")))   # a town's foundation levels as the town's work (TOWN_RESET_PLAN.md 4.1)
 		var worked: int = _level_ground(job["centre"], job["spots"], float(job["centre"].y), job["edits"], job["targets"], job["radii"], Callable(), FOUNDATION_EDITS_A_STEP)
+		ground_maker = 0
 		level_bury_for = []
 
 		if worked > 0:

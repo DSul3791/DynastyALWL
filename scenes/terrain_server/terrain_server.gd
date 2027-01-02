@@ -4160,7 +4160,7 @@ func _edit_near(at: Vector3, center: Vector3) -> bool:
 
 func _dig_ground(center: Vector3, radius: float) -> bool:
 	var t0: int = Time.get_ticks_usec()
-	var tiles: Array = store.dig_sphere(center, radius)
+	var tiles: Array = store.dig_sphere(center, radius, items.ground_maker)   # a town's dig carries its number (design/TOWN_RESET_PLAN.md 4.1)
 	var t1: int = Time.get_ticks_usec()
 
 	# Nothing changed (the ground there is already dug out, or the block's log is full): no message to the clients, no
@@ -4331,7 +4331,7 @@ func _fill_ground(center: Vector3, radius: float, material: int) -> bool:
 	if _fill_last == [center, radius, material]:
 		return false
 
-	var tiles: Array = store.fill_sphere(center, radius, material)
+	var tiles: Array = store.fill_sphere(center, radius, material, items.ground_maker)
 
 	if not tiles.is_empty():
 		_fill_last = [center, radius, material]
