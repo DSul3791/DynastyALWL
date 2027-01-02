@@ -73,7 +73,9 @@ static func _ground_xz(x: float, z: float, town) -> float:
 # (radius r). plan (level_patches, whether Pax may take the spot): every piece counts, in the lot's own box too (#3277 review: a player's
 # wall under a new lot refuses it as "kept"), and trunks do not (a tree at the box edge or in the buffer does not refuse a spot; the crew
 # keeps off its foot). Not plan (the crew's spots, spot_plan and ring_want): trunks count, and a piece centred in the lot's own box does
-# not (the building itself, or repair 6 would flatten its own buffer).
+# not (the building itself, or repair 6 would flatten its own buffer). The town camp (its fire and bench ring, camp.bench_m + 1.5 m round the
+# founding stone) keeps its ground for the crew always (coordinator 2 Jan 2027: not changed after it stands); the pavilion goes over it
+# (Dave 21 Dec 2026), so the camp's pieces do not refuse the pavilion's spot.
 static func keep_fn(town, t: Dictionary, job: Dictionary, at: Vector2, r: float, plan: bool = false) -> Callable:
 	var rows: Array = road_rows(town, t).filter(func(row): return Geometry2D.get_closest_point_to_segment(at, row[0], row[1]).distance_to(at) < float(row[2]) + r)
 	var lots: Array = (t.get("jobs", []) as Array).filter(_other_lot.bind(str(job.get("of", job.get("id", ""))).get_slice("_lot", 0) + "_lot")).map(func(j): return j["rect"])
@@ -83,12 +85,23 @@ static func keep_fn(town, t: Dictionary, job: Dictionary, at: Vector2, r: float,
 
 	var items = town.get("items")
 	var boxes: Array = []
+	var camp: Array = []   # [centre, radius] of the town camp
+
+	if t.has("camp") and (t.get("centre", {}) as Dictionary).has("stone"):
+		camp = [Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1])), float(town.cfg.get("camp", {}).get("bench_m", 4.6)) + 1.5]
+
+	var pavilion: bool = str(job.get("of", job.get("id", ""))).contains("_pavilion_lot")
 
 	if items != null and items.has_method("crew_piece_boxes"):
 		for b in items.crew_piece_boxes(Vector3(at.x, 0.0, at.y), r):
 			var br: Dictionary = LevelPlan.box_rect(b)
 
-			if plan or not job.has("rect") or LevelPlan.gap(job["rect"], Vector2(float(br["x"]), float(br["z"]))) > 0.0:
+			var bc: Vector2 = Vector2(float(br["x"]), float(br["z"]))
+
+			if plan and pavilion and not camp.is_empty() and bc.distance_to(camp[0]) <= float(camp[1]):
+				continue   # the camp's fire and benches under the pavilion
+
+			if plan or not job.has("rect") or LevelPlan.gap(job["rect"], bc) > 0.0:
 				if not boxes.has(br) and LevelPlan.gap(br, at) < r:   # near ones only, a stacked piece once (#3277 review: cost)
 					boxes.append(br)
 
@@ -101,11 +114,14 @@ static func keep_fn(town, t: Dictionary, job: Dictionary, at: Vector2, r: float,
 			if not job.has("rect") or LevelPlan.gap(job["rect"], foot) > 0.0:
 				trunks.append(foot)   # a tree in the lot's own box is felled first (its tree rows): not kept (r49)
 
-	return _keep_at.bind(town, t, rows, lots + boxes, trunks)
+	return _keep_at.bind(town, t, rows, lots + boxes, trunks, [] if plan else camp)
 
 
-static func _keep_at(p: Vector2, town, t: Dictionary, rows: Array, rects: Array, trunks: Array) -> float:
+static func _keep_at(p: Vector2, town, t: Dictionary, rows: Array, rects: Array, trunks: Array, camp: Array) -> float:
 	var k: float = road_gap(town, t, p, rows)
+
+	if not camp.is_empty():
+		k = minf(k, p.distance_to(camp[0]) - float(camp[1]))
 
 	for rect in rects:   # other lots, the yard, placed pieces
 		k = minf(k, LevelPlan.gap(rect, p))
@@ -421,9 +437,32 @@ static func level_lot(town, t: Dictionary, w: String, k: int, rect: Dictionary, 
 	var steep: Dictionary = t.get("lot_steep", {})   # w -> the spots refused as too steep (kept through Pax's retry rounds)
 	var seen: bool = str(made[3]) == "steep" and (steep.get(w, []) as Array).has(float(k))   # floats: a saved town's JSON reads them back so
 
+	var fixed: bool = str(made[3]) == "kept" and w in FIXED_LOTS and when == "first" and t.get(w) is Dictionary
+
+	if fixed:   # the hall, pavilion or job board has a fixed place: the nearest free place that passes, else best effort (coordinator 2 Jan 2027)
+		var d: Variant = _find_shift(town, t, w, rect)
+
+		if d is Vector2:
+			var sh: Dictionary = t.get("lot_shift", {})
+			var mine: Dictionary = sh.get(w, {})
+			mine[str(k)] = [snappedf(spot_shift(t, w, k).x + (d as Vector2).x, 0.01), snappedf(spot_shift(t, w, k).y + (d as Vector2).y, 0.01)]
+			sh[w] = mine
+			t["lot_shift"] = sh
+			var cache: Variant = town.get("_spots")
+
+			if cache is Dictionary:
+				for key in (cache as Dictionary).keys().filter(func(key): return str(key).begins_with("%s_%s_" % [t["id"], w])):
+					(cache as Dictionary).erase(key)   # ServerTown._plan_spot looks again, with the shift
+
+			town._dirty = true
+			town._log(t, "Pax: a road or building is under %s's spot; he moves it %d m" % [what, roundi((d as Vector2).length())])
+			return
+
+		town._log(t, "Pax: no free place near %s's spot; its ground is levelled as far as it goes" % what)   # never refused without an end
+
 	if seen:
 		town._log(t, "Pax: no flatter spot for %s; its ground is blended in as far as it goes" % what)   # never stuck: the last spot is levelled, best effort
-	elif not bool(made[2]) and when == "first" and t.get(w) is Dictionary:   # the one levelling rule refuses the spot: Pax tries the next one
+	elif not fixed and not bool(made[2]) and when == "first" and t.get(w) is Dictionary:   # the one levelling rule refuses the spot: Pax tries the next one
 		t[w]["try"] = k + 1
 
 		if str(made[3]) == "steep":
@@ -446,6 +485,66 @@ static func level_lot(town, t: Dictionary, w: String, k: int, rect: Dictionary, 
 	town._order_ready(t["jobs"].back())
 	town._dirty = true
 	town._log(t, "Pax: %s's lot to be cleared and levelled %s" % [what, when])
+
+
+const FIXED_LOTS := ["town_hall", "pavilion", "job_board"]   # their places are fixed (ServerTown._plan_spot): one to three spots, no road-clear test
+
+
+# The shift of building w's spot k (ServerTown._plan_spot adds it to the spot's middle): Vector2.ZERO when none.
+static func spot_shift(t: Dictionary, w: String, k: int) -> Vector2:
+	var s: Variant = (t.get("lot_shift", {}) as Dictionary).get(w, {}).get(str(k), [])
+	return Vector2(float(s[0]), float(s[1])) if s is Array and (s as Array).size() == 2 else Vector2.ZERO
+
+
+# The nearest shift of rect (rings lots.shift_step_m apart, out to lots.shift_max_m) whose box is free (no road, water, other lot or piece
+# within lot_gap_m of it) and that the one levelling rule takes; null when none. At most lots.shift_full full plans are worked out.
+static func _find_shift(town, t: Dictionary, w: String, rect: Dictionary) -> Variant:
+	var lc: Dictionary = _lc(town)
+	var step: float = float(lc.get("shift_step_m", 3.0))
+	var far: float = float(lc.get("shift_max_m", 24.0))
+	var gap_m: float = float(town.cfg.get("lot_gap_m", 1.0))
+	var centre: Vector2 = Vector2(float(rect["x"]), float(rect["z"]))
+	var keep: Callable = keep_fn(town, t, {"id": "%s_%s_lot" % [t["id"], w], "rect": rect}, centre, far + float(rect["half_l"]) + float(rect["half_w"]) + 10.0, true)
+	var fulls: int = 0
+	var r: float = step
+
+	while r <= far + 0.001:
+		var n: int = maxi(8, ceili(TAU * r / step))
+
+		for i in n:
+			var d: Vector2 = Vector2.from_angle(TAU * float(i) / float(n)) * r
+			var moved: Dictionary = rect.merged({"x": centre.x + d.x, "z": centre.y + d.y}, true)
+
+			if _box_near(moved, keep, gap_m):
+				continue
+
+			if bool(level_patches(town, t, w, moved)[2]):
+				return d
+
+			fulls += 1
+
+			if fulls >= int(lc.get("shift_full", 8)):
+				return null
+
+		r += step
+
+	return null
+
+
+# Whether any point of the box (a 2 m grid and its edges) is within gap_m of a kept thing.
+static func _box_near(rect: Dictionary, keep: Callable, gap_m: float) -> bool:
+	var hl: float = float(rect["half_l"])
+	var hw: float = float(rect["half_w"])
+	var dir: Vector2 = Vector2.from_angle(float(rect["dir"]))
+	var us: Array = range(0, ceili(2.0 * hl / 2.0) + 1).map(func(i): return minf(-hl + 2.0 * float(i), hl))
+	var vs: Array = range(0, ceili(2.0 * hw / 2.0) + 1).map(func(j): return minf(-hw + 2.0 * float(j), hw))
+
+	for u in us:
+		for v in vs:
+			if float(keep.call(Vector2(float(rect["x"]), float(rect["z"])) + dir * float(u) + dir.orthogonal() * float(v))) <= gap_m:
+				return true
+
+	return false
 
 
 # True when p is within r of the centreline of any road or path order of the town, open or done (moved from ServerTown._near_road, which

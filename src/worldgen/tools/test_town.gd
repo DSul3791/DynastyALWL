@@ -7592,7 +7592,27 @@ func _test_lot_pad() -> void:
 	pc.boxes = [[Vector2(0.0, 0.0), Vector2(1.0, 1.0), 0.0]]   # a player's piece under the new lot's box
 	var under: Array = TL.level_patches(town, {"id": "lp", "jobs": [], "log": []}, "inn", rect)
 	check(not bool(under[2]) and str(under[3]) == "kept", "a placed piece under the lot's box refuses the spot as kept (%s)" % str(under[3]))
+	var camp_t: Dictionary = {"id": "lp", "jobs": [], "log": [], "camp": {"state": "done"}, "centre": {"stone": [0.0, 0.0]}}
+	pc.boxes = [[Vector2(0.0, 0.0), Vector2(0.5, 0.5), 0.0], [Vector2(4.6, 0.0), Vector2(1.0, 0.25), 0.0]]   # the camp fire and a bench of its ring
+	check(bool(TL.level_patches(town, camp_t, "pavilion", rect)[2]), "the camp's fire and benches do not refuse the pavilion's spot (it goes over the fire)")
+	var camp_per: Array = TL.spot_plan(town, camp_t, {"id": "lp_pavilion_lot0", "kind": "lot", "rect": rect, "y": 0.0, "patch_y": 0.0}, [2.0, 0.0], grid_spots)
+	check((camp_per[0] as Array).is_empty(), "the crew never changes the ground under the camp's fire and bench ring (%d spots)" % (camp_per[0] as Array).size())
+	check(str(TL.level_patches(town, camp_t, "town_hall", rect)[3]) == "kept", "the camp's pieces still refuse another building over them")
 	town.items = was_items
+	# A fixed place (the hall, pavilion, job board) refused as kept moves to the nearest free place; never refused without an end (coordinator 2 Jan 2027).
+	var hall_t: Dictionary = {"id": "lp", "log": [], "town_hall": {"state": "site", "try": 0}, "jobs": [{"id": "lp_hall_rd", "kind": "road", "a": [-40.0, 0.0], "b": [40.0, 0.0], "lanes": [0.0]}]}
+	TL.level_lot(town, hall_t, "town_hall", 0, rect, "the town hall", "first")
+	var shift: Vector2 = TL.spot_shift(hall_t, "town_hall", 0)
+	var moved: Dictionary = rect.merged({"x": shift.x, "z": shift.y}, true)
+	check((hall_t["jobs"] as Array).size() == 1 and shift.length() > 0.0 and absf(shift.y) >= 6.9 and bool(TL.level_patches(town, hall_t, "town_hall", moved)[2]) and int(hall_t["town_hall"]["try"]) == 0,
+		"a road through the hall's box: Pax moves the hall to the nearest free place that passes (%s; %s)" % [str(shift), str(hall_t["log"].back())])
+	TL.level_lot(town, hall_t, "town_hall", 0, moved, "the town hall", "first")
+	check((hall_t["jobs"] as Array).size() == 2 and str(hall_t["jobs"].back()["id"]) == "lp_town_hall_lot0", "at the moved place the hall's lot is laid")
+	town.water_depth = func(_p): return 1.0   # no free place anywhere near
+	var wet_t: Dictionary = {"id": "lp", "log": [], "town_hall": {"state": "site", "try": 0}, "jobs": []}
+	TL.level_lot(town, wet_t, "town_hall", 0, rect, "the town hall", "first")
+	check((wet_t["jobs"] as Array).size() == 1 and str(wet_t["log"][0][2] if wet_t["log"][0] is Array else wet_t["log"][0]).contains("no free place"), "no free place near: the hall's lot is laid best effort, never refused without an end (%s)" % str(wet_t["log"]))
+	town.water_depth = Callable()
 
 
 # Live repair 5 (Dave 27 Dec 2026, live 15950: plans laid over the roads; "Really Pax should choose the town hall location").

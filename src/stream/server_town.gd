@@ -6189,7 +6189,7 @@ func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
 	if k >= mids.size():
 		return {}
 
-	var mid: Vector2 = mids[k]
+	var mid: Vector2 = mids[k] + TownLots.spot_shift(t, w, k)   # a fixed place moved off a road or building (TownLots.level_lot)
 	var face: Vector2 = (stone - mid).normalized() if mid.distance_to(stone) > 1.0 else -mdir   # the pavilion: its front away from the hall
 	var yaw: int = int(yaws[k]) if k < yaws.size() else posmod(int(round(rad_to_deg(atan2(face.x, face.y)) / 90.0)) * 90, 360)   # on the square's lines (a quarter turn)
 	var pieces: Array = _plan_pieces(str(wc.get("plan", "")))
