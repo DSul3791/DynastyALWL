@@ -7,10 +7,23 @@ extends SceneTree
 #   town's (owner); the same road with no town (a player's rule, ground_maker 0) makes unowned patches and maker 0 edits.
 # - The town's own road patch still keeps its fields off (crew_built_near), as before it had an owner.
 # - The drop-off mark is the town's.
+# Slice 2 (plan 4.3-4.6):
+# - ground_ops plan_removal takes only the town's edits, never maker 0, and holds back those `keep` keeps; remove() keeps the others in
+#   order with their makers, seq = new position, the old log kept beside it; the log reopens and appends; a stop after the swap (header
+#   count above the log) keeps every record at the next open.
+# - town_reset_rows counts without change, then takes the town's pieces, road patches, mark and piles; town_3's piece, the player's piece and
+#   pile, a tree and the unowned road stay; player_pieces_keep holds the ground by a player's piece.
+# - ACT_TOWN_RESET: a player is refused; the admin's first press only asks, a second press for another town asks again, the same press within
+#   the time resets, a late press asks again.
+# - reset_one: the town keeps its id, name, flag, land and founder and what it owes players off line; hall, funds, staff and log are fresh;
+#   its staff go, the other town's stay; the manager is hired again; the old record is kept beside town.json.
 #   godot --headless --path . --script res://src/worldgen/tools/test_town_reset.gd
 
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
+const GroundOps := preload("res://src/stream/ground_ops.gd")
+const Net := preload("res://src/stream/terrain_net.gd")
+const TownScript := preload("res://src/stream/server_town.gd")
 const DIR := "user://test_town_reset"
 
 var failures: int = 0
@@ -97,5 +110,143 @@ func _init() -> void:
 	else:
 		check(false, "setup: structures.json has town_dropoff")
 
+	_ground_ops_removal()
+	_world_rows()
+	_press()
+	_town_record()
 	print("town reset: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+# Slice 2: the log without town 1's edits (plan 4.5 steps 2 and 4).
+func _ground_ops_removal() -> void:
+	var path: String = DIR + "/ops_digs.dat"
+	var ops = GroundOps.new()
+	check(ops.open(path) == "", "setup: a fresh log opens")
+	var makers: Array = [0, 1, 2, 1, 0, 1]
+
+	for n in makers.size():
+		ops.add(GroundOps.KIND_FILL, 3, Vector3(float(n) * 20.0, 10.0, 0.0), 1.0, int(makers[n]))   # fills: never coalesced
+
+	var near_player: Vector3 = Vector3(100.0, 10.0, 0.0)   # edit 5 (town 1) lies under a player's piece
+	var keep: Callable = func(centre: Vector3, radius: float) -> bool: return centre.distance_to(near_player) <= radius + 1.0
+	check(ops.plan_removal(GroundOps.MAKER_NONE, Callable()).is_empty(), "plan_removal never takes maker 0 (players and old edits)")
+	var plan: PackedInt32Array = ops.plan_removal(1, keep)
+	check(plan == PackedInt32Array([1, 3]), "plan_removal takes town 1's edits and keeps the one under the player's piece (%s)" % str(plan))
+	var whole: int = FileAccess.get_file_as_bytes(path).size()
+	check(ops.remove(plan, "town_1_7") == "", "remove() takes them out")
+	check(ops.count == 4 and [ops.maker_of(0), ops.maker_of(1), ops.maker_of(2), ops.maker_of(3)] == [0, 2, 0, 1], "the kept edits keep their order and makers")
+	var bytes: PackedByteArray = FileAccess.get_file_as_bytes(path)
+	var head: int = GroundOps.MAGIC.length()
+	check(bytes.size() == head + 4 * GroundOps.RECORD_BYTES and range(4).all(func(at): return bytes.decode_u32(head + at * GroundOps.RECORD_BYTES) == at), "each kept record's seq is its new position")
+	check(is_equal_approx(bytes.decode_float(head + 1 * GroundOps.RECORD_BYTES + 8), 40.0), "the second kept record is the town 2 edit")
+	check(FileAccess.get_file_as_bytes(path + ".before_reset_town_1_7").size() == whole, "the whole old log is kept beside it")
+	check(not FileAccess.file_exists(path + ".tmp"), "no .tmp is left")
+	check(ops.ops_in(Vector3i(1, 0, 0)) == 0 and ops.ops_in(Vector3i(2, 0, 0)) == 1, "the block lists follow (edit 1 at x 20 gone, edit 2 at x 40 kept)")
+	ops.add(GroundOps.KIND_DIG, 0, Vector3(300.0, 10.0, 0.0), 1.0, 0)
+	var again = GroundOps.new()
+	check(again.open(path) == "" and again.count == 5 and again.maker_of(3) == 1, "the log reopens with the kept edits and the next one appended")
+	var crash = GroundOps.new()
+	check(crash.open(path, 7) == "" and crash.count == 5 and crash.dropped.is_empty(), "a stop after the swap (header 7 over a log of 5) keeps every record")
+
+
+# Slice 2: the world rows of a town (plan 4.3 part 3).
+func _add(entry: Dictionary) -> int:
+	var id: int = items._next_id
+	items._items[id] = entry
+	items._next_id += 1
+
+	if entry.has("struct"):
+		items._grid_add(id, entry)
+	else:
+		items._zone_add(id)
+
+	return id
+
+
+func _world_rows() -> void:
+	var chest: int = items.table.number_of("chest")
+	var stone: int = items.table.number_of("stone")
+	var town_piece: int = _add({"number": chest, "count": 1, "pos": Vector3(80.0, 10.0, 80.0), "left": 1.0e9, "struct": {"kind": "chest", "yaw": 0.0, "owner": "town_2", "uid": 9901}})
+	var snare: int = _add({"number": chest, "count": 1, "pos": Vector3(84.0, 10.0, 80.0), "left": 1.0e9, "struct": {"kind": "chest", "yaw": 0.0, "owner": "town:town_2"}})
+	var other_town: int = _add({"number": chest, "count": 1, "pos": Vector3(88.0, 10.0, 80.0), "left": 1.0e9, "struct": {"kind": "chest", "yaw": 0.0, "owner": "town_3"}})
+	var player_piece: int = _add({"number": chest, "count": 1, "pos": Vector3(92.0, 10.0, 80.0), "left": 1.0e9, "struct": {"kind": "chest", "yaw": 0.0, "owner": "player0001"}})
+	var town_pile: int = _add({"number": stone, "count": 4, "pos": Vector3(80.0, 10.0, 84.0), "left": 1.0e9, "by": "town_2"})
+	var player_pile: int = _add({"number": stone, "count": 4, "pos": Vector3(84.0, 10.0, 84.0), "left": 1.0e9, "by": "player0001"})
+	var tree: int = _add({"number": stone, "count": 1, "pos": Vector3(88.0, 10.0, 84.0), "left": 1.0e9, "by": "town_2", "tree": {}})   # a tree or stump is never the town's to take
+	var patches: int = _road_patches(0.0).size()
+	var free_patches: int = _road_patches(40.0).size()
+	var size: int = items._items.size()
+	var counts: Dictionary = items.town_reset_rows("town_2", false)
+	check(items._items.size() == size, "a count changes nothing")
+	check(int(counts["structures"]) == 2 and int(counts["patches"]) == patches and int(counts["marks"]) == 1 and int(counts["piles"]) >= 1 and int(counts["player_pieces"]) == 1, "the count: 2 pieces, %d road patches, the mark, the piles, 1 player piece kept (%s)" % [patches, str(counts)])
+	var keep: Callable = items.player_pieces_keep()
+	check(keep.call(Vector3(92.0, 9.0, 80.0), 0.5) and not keep.call(Vector3(80.0, 9.0, 80.0), 0.5), "player_pieces_keep holds the ground by a player's piece, not by a town's")
+	items.town_reset_rows("town_2")
+	check(not items._items.has(town_piece) and not items._items.has(snare) and not items._items.has(town_pile), "the town's piece, snare and pile are gone")
+	check(items._items.values().filter(func(it): return str(it.get("by", "")) == "town_2" and not it.has("tree")).is_empty(), "no pile the town laid is left")
+	check(_road_patches(0.0).is_empty(), "the town's road patches are gone")
+	check(items._items.values().filter(func(it): return it.has("struct") and str(it["struct"]["kind"]) == "town_dropoff").is_empty(), "the town's mark is gone")
+	check(items._items.has(other_town) and items._items.has(player_piece) and items._items.has(player_pile) and items._items.has(tree), "town_3's piece, the player's piece and pile and the tree stay")
+	check(_road_patches(40.0).size() == free_patches, "the road with no owner stays")
+	check(not items._chests.has(9901), "the town piece's store goes with it")
+
+
+# Slice 2: who may press, and the second press (plan 4.6).
+func _press() -> void:
+	var said: Array = []
+	var resets: Array = []
+	var town: Array = ["town_2"]
+	items.send_notice = func(p, t): said.append([p, t])
+	items.admin_ok = func(peer: int) -> bool: return peer == 1
+	items.town_reset_find = func(_pos: Vector3) -> Dictionary: return {"id": town[0], "name": "Riverford"}
+	items.town_reset_preview = func(_id: String) -> String: return "It takes 3 ground edits."
+	items.reset_town = func(id: String) -> String:
+		resets.append(id)
+		return ""
+	items.peer_connected_hello(1, "townresetadmin")
+	items.peer_connected_hello(2, "townresetplayer")
+	items.report_position(1, Vector3(0.0, 10.0, 0.0))
+	items.report_position(2, Vector3(0.0, 10.0, 0.0))
+	items.action(2, Net.ACT_TOWN_RESET, 0, 0, 0, Vector3.ZERO)
+	items.action(2, Net.ACT_TOWN_RESET, 0, 0, 0, Vector3.ZERO)
+	check(resets.is_empty() and said.any(func(r): return int(r[0]) == 2 and str(r[1]).contains("for admins")), "a player cannot reset a town")
+	items.action(1, Net.ACT_TOWN_RESET, 0, 0, 0, Vector3.ZERO)
+	check(resets.is_empty() and said.any(func(r): return int(r[0]) == 1 and str(r[1]).contains("Riverford") and str(r[1]).contains("Older ground and roads of this town stay")), "the first press only asks, and says the older ground and roads stay")
+	town[0] = "town_3"
+	items.action(1, Net.ACT_TOWN_RESET, 0, 0, 0, Vector3.ZERO)
+	check(resets.is_empty(), "a second press for another town only asks again")
+	items.action(1, Net.ACT_TOWN_RESET, 0, 0, 0, Vector3.ZERO)
+	check(resets == ["town_3"], "the same press again resets that town")
+	items.action(1, Net.ACT_TOWN_RESET, 0, 0, 0, Vector3.ZERO)
+	items._town_reset_asked[1][1] = 0   # the 60 s are over
+	items.action(1, Net.ACT_TOWN_RESET, 0, 0, 0, Vector3.ZERO)
+	check(resets.size() == 1, "a press after the time only asks again")
+
+
+# Slice 2: the town record (plan 4.4).
+func _town_record() -> void:
+	var dir: String = DIR + "/town"
+	DirAccess.make_dir_recursive_absolute(dir)
+
+	for file in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir + "/" + file)
+
+	var town = TownScript.new()
+	town.game_seconds = func(): return 5000.0
+	town.setup(dir)
+	var a: Dictionary = {"id": "town_1", "name": "Riverford", "x": 10.0, "z": 20.0, "reserve_m": 1500.0, "radius_m": 200.0, "founded_by": "char_1", "founded_s": 0.0,
+		"funds_copper": 7, "hall": {"x": 12.0, "z": 22.0}, "staff": ["npc_a"], "paid_day": 0, "log": [], "hire_credit": {"char_4": 9}, "board": {"jobs": [{"takers": ["char_5", "char_6"]}]}}
+	var b: Dictionary = {"id": "town_2", "name": "Lakeside", "x": 5000.0, "z": 0.0, "reserve_m": 1500.0, "radius_m": 200.0, "founded_by": "char_9", "staff": ["npc_b"], "log": []}
+	town.towns = [a, b]
+	town.staff = {"npc_a": {"id": "npc_a", "town": "town_1", "role": "worker"}, "npc_b": {"id": "npc_b", "town": "town_2", "role": "worker"}}
+	check(town.town_on_land(Vector3(900.0, 0.0, 20.0)).get("id", "") == "town_1" and town.town_on_land(Vector3(9000.0, 0.0, 0.0)).is_empty(), "town_on_land finds the town whose reserve holds the point")
+	check(town.reset_said("town_1").contains("1 staff") and town.reset_said("town_1").contains("2 players"), "the first press counts the staff and the players with open board orders")
+	check(town.reset_one("town_1") == "", "reset_one resets the town")
+	var fresh: Dictionary = town.town_of("town_1")
+	check(str(fresh["name"]) == "Riverford" and float(fresh["x"]) == 10.0 and float(fresh["z"]) == 20.0 and float(fresh["reserve_m"]) == 1500.0 and str(fresh["founded_by"]) == "char_1", "it keeps its id, name, flag, land and founder")
+	check(fresh["hall"] == null and int(fresh["funds_copper"]) == town.start_funds() and not fresh.has("board"), "its hall, funds and board orders are fresh")
+	check(int((fresh.get("hire_credit", {}) as Dictionary).get("char_4", 0)) == 9, "it still owes players off line")
+	check(not town.staff.has("npc_a") and town.staff.has("npc_b") and town.town_of("town_2")["staff"] == ["npc_b"], "its staff go; the other town's stay")
+	check((fresh["staff"] as Array).all(func(id): return str(town.staff.get(str(id), {}).get("role", "")) == "manager") and (fresh["staff"] as Array).size() == 1, "the manager is hired again")
+	check(DirAccess.get_files_at(dir).any(func(f): return str(f).begins_with("town.json.before_reset_town_1_")), "the old record is kept beside town.json")

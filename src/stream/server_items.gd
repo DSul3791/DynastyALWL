@@ -2234,6 +2234,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 				_say(int(other), "An admin reset the world: %d dropped items and placed things are gone and the ground is rebuilding." % gone)
 		else:
 			_say(peer, "Resetting the world is for admins.")
+	elif kind == Net.ACT_TOWN_RESET:
+		_town_reset_press(peer)
 
 	_end_bag_edit(peer)
 	_action_on = false
@@ -2255,6 +2257,11 @@ var _floor_ops: Variant = null          # while settle_loose_near rests its loos
 var land_types: Callable                # set by the server: (x, z) -> String, classifies the land near a point from the live water and writes a text file
 var dump_water: Callable                # set by the server: (x, z) -> String, writes the live water cells near a point to a text file
 var reset_terrain_edits: Callable       # set by the server: () -> void, wipes every saved dig and fill
+var town_reset_find: Callable           # set by the server: (position) -> {"id", "name"} of the town whose reserve holds it, or {} (server_town.gd town_on_land)
+var town_reset_preview: Callable        # set by the server: (town id) -> String, what a reset of that town takes and keeps (the first press)
+var reset_town: Callable                # set by the server: (town id) -> String, resets that town (terrain_server.gd _reset_town); "" or an error
+var _town_reset_asked: Dictionary = {}  # peer -> [town id, msec until the second press counts] (ACT_TOWN_RESET)
+const TOWN_RESET_CONFIRM_MS := 60000    # the second press within this (TOWN_RESET_PLAN.md 4.6)
 var forgot_key: Callable                # set by the server: (key) -> void, a deleted character's other records go too (server_map.forget_key)
 var restore_flora: Callable             # set by the server: () -> void, forgets every felled tree and removed plant (server_flora.restore_all), for reset_world
 var admin_ok: Callable                  # set by the server: true when the peer may use admin gives
@@ -4287,14 +4294,184 @@ func reset_world() -> int:
 	for peer in _peer_key:
 		_sync_remains(int(peer), true)
 
+	save_whole()   # this save writes every file: nothing older may land after it
+	return gone
+
+
+# Admin "Reset this town" (ACT_TOWN_RESET; design/TOWN_RESET_PLAN.md 4.6): the first press names the town whose reserve holds the admin and
+# what a reset takes; the same press again within TOWN_RESET_CONFIRM_MS, by the same admin for the same town, does it.
+func _town_reset_press(peer: int) -> void:
+	if not admin_ok.is_valid() or not admin_ok.call(peer):
+		_say(peer, "Resetting a town is for admins.")
+		return
+
+	var town: Dictionary = town_reset_find.call(_peer_pos[peer]) if town_reset_find.is_valid() and _peer_pos.has(peer) else {}
+
+	if town.is_empty() or not reset_town.is_valid():
+		_town_reset_asked.erase(peer)
+		_say(peer, "Stand inside a town's land to reset it.")
+		return
+
+	var id: String = str(town["id"])
+	var asked: Array = _town_reset_asked.get(peer, [])
+	var now: int = SimTime.msec()
+
+	if asked.size() == 2 and str(asked[0]) == id and now <= int(asked[1]):
+		_town_reset_asked.erase(peer)
+		print("server: peer %d reset town %s (%s)" % [peer, id, str(town.get("name", ""))])
+		var error: String = str(reset_town.call(id))
+
+		if error != "":
+			_say(peer, "The town reset stopped: %s" % error)
+		return
+
+	_town_reset_asked[peer] = [id, now + TOWN_RESET_CONFIRM_MS]
+	var preview: String = str(town_reset_preview.call(id)) if town_reset_preview.is_valid() else ""
+	_say(peer, "Reset %s (%s)? %s Older ground and roads of this town stay. Press Reset again within 60 s to confirm." % [str(town.get("name", id)), id, preview])
+
+
+# The world save of reset_world's end: every file, now, with no older background write left to land after it.
+func save_whole() -> void:
 	_dirty = true
 	_finish_writer()
-	_pending_writes = []   # this save writes every file: nothing older may land after it
+	_pending_writes = []
 	var was_async: bool = _async_writes
 	_async_writes = false
 	save()
 	_async_writes = was_async
-	return gone
+
+
+# True when a player's placed piece stands within `radius` + 1 m of `centre` (a town reset keeps the ground under it: TOWN_RESET_PLAN.md 4.3).
+# player_pieces_keep() gives the same test as a Callable over a snapshot, for many edits at once.
+func player_piece_near(centre: Vector3, radius: float) -> bool:
+	return bool(player_pieces_keep().call(centre, radius))
+
+
+const RESET_KEEP_CELL_M := 8.0   # the snapshot's cell; an edit reaches MAX_RADIUS_M + 1 m, so the 3 x 3 cells round it hold every piece near enough
+
+
+func player_pieces_keep() -> Callable:
+	var cells: Dictionary = {}   # Vector2i -> Array of positions
+
+	for id in _items:
+		var it: Dictionary = _items[id]
+
+		if not it.has("struct"):
+			continue
+
+		var owner: String = str(it["struct"].get("owner", ""))
+
+		if owner == "" or town_key(owner):
+			continue
+
+		var cell: Vector2i = Vector2i(int(floor(it["pos"].x / RESET_KEEP_CELL_M)), int(floor(it["pos"].z / RESET_KEEP_CELL_M)))
+
+		if not cells.has(cell):
+			cells[cell] = []
+
+		(cells[cell] as Array).append(it["pos"])
+
+	return func(centre: Vector3, radius: float) -> bool:
+		var home: Vector2i = Vector2i(int(floor(centre.x / RESET_KEEP_CELL_M)), int(floor(centre.z / RESET_KEEP_CELL_M)))
+		var span: int = int(ceil((radius + 1.0) / RESET_KEEP_CELL_M))
+
+		for dx in range(-span, span + 1):
+			for dz in range(-span, span + 1):
+				for pos in cells.get(home + Vector2i(dx, dz), []):
+					if (pos as Vector3).distance_to(centre) <= radius + 1.0:
+						return true
+
+		return false
+
+
+# The world rows a town reset takes (TOWN_RESET_PLAN.md 4.3 part 3): pieces whose owner is the town ("town_<n>", snares "town:town_<n>"),
+# its road patches and drop-off mark (owner the town since S1), and loose piles it laid (by the town). Player pieces, player piles, trees,
+# plants and rocks stay; a player piece left on no support stays where it is (Q3). With `apply` false only counts. Returns
+# {"structures", "patches", "marks", "piles", "player_pieces"}. One bulk pass, as reset_world: the grid, supports and caches once.
+func town_reset_rows(town_id: String, apply: bool = true) -> Dictionary:
+	var counts: Dictionary = {"structures": 0, "patches": 0, "marks": 0, "piles": 0, "player_pieces": 0}
+	var owners: Array = [town_id, "town:" + town_id]
+	var gone: Array = []
+	var floors: Array = []
+	var water: bool = false
+
+	for id in _items:
+		var it: Dictionary = _items[id]
+
+		if it.has("struct"):
+			var owner: String = str(it["struct"].get("owner", ""))
+
+			if not owner in owners:
+				if owner != "" and not town_key(owner):
+					counts["player_pieces"] += 1
+				continue
+
+			var kind: String = str(it["struct"]["kind"])
+			counts["patches" if kind == "path_patch" else ("marks" if kind == "town_dropoff" else "structures")] += 1
+			gone.append(id)
+		elif str(it.get("by", "")) in owners and not (it.has("scatter") or it.has("tree") or it.has("fire") or it.has("boulder") or it.has("world")):
+			counts["piles"] += 1
+			gone.append(id)
+
+	if not apply or gone.is_empty():
+		return counts
+
+	for id in gone:
+		var it: Dictionary = _items[id]
+
+		if it.has("struct"):
+			var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
+			_kiln_lit_by.erase(id)
+
+			if it["struct"].has("roof") and roof_remove.is_valid():
+				roof_remove.call(int(it["struct"]["roof"]))
+
+			_chests.erase(int(it["struct"].get("uid", 0)))
+			water = water or _water_kind.has(id)
+
+			if _is_plot_kind(str(it["struct"]["kind"])):
+				for cell in _bed_cells(it):
+					_crops.erase(_bed_key(cell))   # a town bed goes with its crops (Q2)
+
+			if bool(def.get("foundation", false)) or str(def.get("piece_kind", "")) == "floor":
+				floors.append(it["pos"])
+
+		for viewer in _chest_viewer.keys():
+			if int(_chest_viewer[viewer]) == id:
+				_chest_viewer.erase(viewer)
+
+		_items.erase(id)
+		_save_forget(id)
+
+	_grid = StructureGridScript.new()
+	_wear_ids.clear()
+	_spawn_zones.clear()
+
+	for id in _items:
+		if _items[id].has("struct"):
+			_grid_add(id, _items[id])
+		else:
+			_zone_add(id)
+
+	if water:
+		_water_rebuild(_water_tanks_save(), _wells_save())   # the player tanks keep their litres
+
+	_rebuild_supports(true)
+
+	for at in floors:
+		_resettle_on(at, FLOOR_ROWS_REACH_M)   # loose goods on a town floor come down (the old sync grid still finds them)
+
+	_refresh_pots()
+	_lit_valid = false
+	_bed_cache.clear()
+	_sync_grid = {}
+	_still_valid = false   # every record filed again at the next full sync
+	_sync_fine = {}
+	_long_log_piles = []
+	_wide_piles.clear()
+	_wide_piles_built = false
+	_dirty = true
+	return counts
 
 
 # Removes the loose dropped things (not trunks, stumps, fires, structures, boulders or the natural scatter) within `radius` of `centre`;

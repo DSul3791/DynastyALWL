@@ -405,6 +405,50 @@ func reset_edits() -> String:
 	return ""
 
 
+# A town reset (design/TOWN_RESET_PLAN.md 4.3): the log numbers of this town's edits that would go (GroundOps.plan_removal).
+func town_edit_plan(maker: int, keep: Callable) -> PackedInt32Array:
+	return ops.plan_removal(maker, keep)
+
+
+# Takes the planned edits out of the log (plan 4.5 steps 3-5). The generated cache and settled copies are dropped before and after the
+# swap (their edit numbers go wrong; a settle worker may copy over the old numbering between); each tile a removed edit touched jumps past
+# CATCH_UP_MAX, so a client's saved copy is dropped whole at its next join. Returns "" or an error (the log is left whole on an error).
+func remove_town_edits(indices: PackedInt32Array, tag: String) -> String:
+	if indices.is_empty():
+		return ""
+
+	var spheres: Array = ops.spheres()
+	var bumped: Dictionary = {}
+
+	for n in indices:
+		for block in GroundOps.blocks_of(spheres[0][n], spheres[1][n]):
+			var tile: Vector2i = generator.tile_of(float(block.x * BLOCK_SIZE), float(block.z * BLOCK_SIZE))
+			bumped["%d,%d" % [tile.x, tile.y]] = true
+
+	clear_generated()
+	_edit_mutex.lock()
+	var before: int = ops.count
+	var error: String = ops.remove(indices, tag)
+	var swapped: bool = ops.count != before
+	_edit_mutex.unlock()
+
+	if not swapped:
+		return error
+
+	_tile_edits = {}   # the log numbering changed: edits_since files it again
+	_tile_edits_upto = 0
+	clear_generated()
+	_edit_mutex.lock()
+
+	for key in bumped:
+		tile_revisions[key] = int(tile_revisions.get(key, 1)) + CATCH_UP_MAX + 1
+
+	_revisions_dirty = true
+	_edit_mutex.unlock()
+	save_revisions()
+	return error
+
+
 func edits_since(tile: Vector2i, since: int) -> Dictionary:
 	var now: int = revision_of(tile)
 	var out: Dictionary = {"revision": now, "spheres": PackedFloat32Array(), "whole": false}

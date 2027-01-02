@@ -131,6 +131,16 @@ func build(client) -> void:
 		_c.net.inventory_action.rpc_id(1, Net.ACT_RESET_WORLD, 0, 0, 0, Vector3.ZERO)
 		show_page("admin"))
 	_button(world, "No, keep it", func(): show_page("admin"))
+	var town: VBoxContainer = _page("reset_town")   # design/TOWN_RESET_PLAN.md 4.6: the server names the town and what goes, then asks again
+	var town_warn: Label = Label.new()
+	town_warn.text = "Reset the town whose land you stand on? Its ground edits, buildings, roads and piles are removed and it starts again from its flag. Player buildings, trees, plants and rocks stay. Press once: the server names the town and what it takes. Press again within 60 s to reset it."
+	town_warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	town_warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	town_warn.custom_minimum_size = Vector2(620.0, 0.0)
+	town_warn.add_theme_font_size_override("font_size", 20)
+	town.add_child(town_warn)
+	_button(town, "Reset this town", func(): _c.net.inventory_action.rpc_id(1, Net.ACT_TOWN_RESET, 0, 0, 0, Vector3.ZERO))
+	_button(town, "Back", func(): show_page("admin"))
 	var fresh: VBoxContainer = _page("new_player")
 	var fresh_warn: Label = Label.new()
 	fresh_warn.text = "Start over as a brand new player?\nYour pack and worn gear are emptied, your vitals reset\nand Admin mode goes off. You stay where you are."
@@ -591,6 +601,7 @@ func _build_admin() -> void:
 	_button(admin, "Play as a new player", func(): show_page("new_player"))
 	_button(admin, "Reset all terrain edits", func(): show_page("reset_edits"))
 	_button(admin, "Reset world (terrain, dropped items, buildings)", func(): show_page("reset_world"))
+	_button(admin, "Reset this town", func(): show_page("reset_town"))
 	_button(admin, "Dump water here (to a file on the server)", func():
 		var here: Vector3 = _c.body.global_position
 		_c.net.inventory_action.rpc_id(1, Net.ACT_DUMP_WATER, 0, 0, 0, here)
