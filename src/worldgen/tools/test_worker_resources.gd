@@ -54,7 +54,7 @@ func _read(path: String) -> void:
 	var current: String = ""
 	var head: RegEx = RegEx.create_from_string("^\\t?(static\\s+)?func\\s+(\\w+)")
 
-	for line in FileAccess.get_file_as_string(path).split("\n"):
+	for line in FileAccess.get_file_as_string(path).replace("\r\n", "\n").split("\n"):
 		var code: String = _code(line)
 		text += code + "\n"
 		var found: RegExMatch = head.search(code)

@@ -190,7 +190,7 @@ func _guard() -> void:
 	var looked: int = 0
 
 	for path in files:
-		var lines: PackedStringArray = FileAccess.get_file_as_string(path).split("\n")
+		var lines: PackedStringArray = FileAccess.get_file_as_string(path).replace("\r\n", "\n").split("\n")
 		var code_lines: PackedStringArray = PackedStringArray()
 
 		for line in lines:
