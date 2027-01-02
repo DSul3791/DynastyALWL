@@ -278,7 +278,7 @@ func _town_record() -> void:
 	check(fresh.get("hire_piles", []) == [[1, "hire:char_4"]], "the hirers' kept piles stay")
 	check(not town.staff.has("npc_a") and town.staff.has("npc_b") and town.town_of("town_2")["staff"] == ["npc_b"], "its staff go; the other town's stay")
 	check((fresh["staff"] as Array).all(func(id): return str(town.staff.get(str(id), {}).get("role", "")) == "manager") and (fresh["staff"] as Array).size() == 1, "the manager is hired again")
-	check(DirAccess.get_files_at(dir).any(func(f): return str(f).begins_with("town.json.before_reset_town_1_")), "the old record is kept beside town.json")
+	check(Array(DirAccess.get_files_at(dir)).any(func(f): return str(f).begins_with("town.json.before_reset_town_1_")), "the old record is kept beside town.json")
 
 
 # remove()'s stops: nothing changed when the old log cannot be kept or the .tmp cannot be written (a folder in the way stands for a full disk).
