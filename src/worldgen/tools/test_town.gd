@@ -7443,6 +7443,62 @@ func _test_lot_pad() -> void:
 	var kept: Array = TownScript.TownLots.level_patches(town, t, "inn", rect)[0].filter(func(p): return p.size() > 2)
 	check(kept.size() < pad.size() and kept.all(func(p): return absf(float(p[1]) - 12.0) >= 3.0) and not kept.any(func(p): return absf(float(p[0]) + 14.0) <= 3.0 and absf(float(p[1])) <= 3.0),
 		"no pad patch on the road or in another building's lot (%d of %d)" % [kept.size(), pad.size()])
+	# L1 (Dave 1 Jan 2027, live 16815: lumps on a smooth path, a lot's lump out onto the road): when the crew edits a patch, no spot's sphere
+	# reaches a road surface, and each pad or feather spot has its own smooth height (TownLots.spot_plan, ring_want).
+	var TL = TownScript.TownLots
+	var lot_job: Dictionary = {"id": "lp_inn_lot0", "kind": "lot", "rect": rect, "y": 0.0}
+	t["jobs"] = [{"id": "lp_fresh_1", "kind": "road", "a": [-60.0, 9.0], "b": [60.0, 9.0], "lanes": [-1.5, 1.5]}, lot_job]
+	var ring_all: Array = TL.level_patches(town, t, "inn", rect)[0]
+	var grid_spots: Array = []
+
+	for i in range(-2, 3):
+		for j in range(-2, 3):
+			grid_spots.append(Vector2(float(i), float(j)))
+
+	var near_road: int = 0
+	var old_spots: int = 0
+	var new_spots: int = 0
+	var box_near: int = 0
+
+	for p in ring_all:
+		var per: Array = TL.spot_plan(town, t, lot_job, p, grid_spots)
+		old_spots += grid_spots.size()
+		new_spots += (per[0] as Array).size()
+
+		for off in per[0]:
+			var at: Vector2 = Vector2(float(p[0]), float(p[1])) + (off as Vector2)
+
+			if (p as Array).size() > 2 and absf(at.y - 9.0) - 1.5 - 1.9 < 1.2 + 0.5 - 0.001:
+				near_road += 1
+
+			if (p as Array).size() <= 2 and absf(at.y - 9.0) - 1.5 - 1.9 < 2.5 + 0.5 - 0.001:
+				box_near += 1
+
+		check((per[1] as Array).size() == ((per[0] as Array).size() if (p as Array).size() > 2 else 0), "a ring patch gives one height a spot; a box patch none")
+
+	check(near_road == 0 and box_near == 0, "L1: no lot spot whose cut or fill sphere reaches the road surface (%d ring, %d box)" % [near_road, box_near])
+	print("L1 lot spots edited on this test lot: %d before (25 a patch), %d now" % [old_spots, new_spots])
+	var worst_step: float = 0.0
+
+	for xi in range(-24, 25):
+		for zi in range(-22, 23):
+			var a0: Vector2 = Vector2(float(xi), float(zi))
+			var w0: float = TL.ring_want(town, t, lot_job, a0, a0.x * 0.1)
+
+			for nb in [Vector2(1, 0), Vector2(0, 1)]:
+				var a1: Vector2 = a0 + nb
+				var w1: float = TL.ring_want(town, t, lot_job, a1, a1.x * 0.1)
+
+				if not is_nan(w0) and not is_nan(w1):
+					worst_step = maxf(worst_step, absf(w1 - w0))
+
+	check(worst_step < 0.5, "L1: the pad and feather change less than 0.5 m between 1 m neighbours (no flat patches with steps; worst %.2f; the pad shape itself changes in L2)" % worst_step)
+	var g_near: float = 18.0 * 0.1
+	var eased: float = TL.ring_want(town, t, lot_job, Vector2(18.0, 5.2), g_near)
+	t["jobs"] = [lot_job]
+	var free: float = TL.ring_want(town, t, lot_job, Vector2(18.0, 5.2), g_near)
+	check(not is_nan(free) and (is_nan(eased) or absf(eased - g_near) < absf(free - g_near)), "L1: toward a road the ring eases back to the ground (%.2f there, %.2f with no road, ground %.2f)" % [eased, free, g_near])
+	check(TL.spot_plan(town, t, {"id": "lp_yard1", "kind": "yard"}, [0.0, 0.0], grid_spots)[1].is_empty(), "the yard keeps its flat patches")
 
 
 # Live repair 5 (Dave 27 Dec 2026, live 15950: plans laid over the roads; "Really Pax should choose the town hall location").

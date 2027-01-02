@@ -345,3 +345,102 @@ static func near_road(t: Dictionary, p: Vector2, r: float) -> bool:
 				return true
 
 	return false
+
+
+# --- Levelling never touches a road (L1; Dave 1 Jan 2027, live 16815: "npcs seem to be doing weird stuff to the terrain even on the roads.
+# this was a smooth path earlier and now its got lumps and bumps", and a lot's pad that "made some strange lump level out into the road").
+# Cause: a pad or feather patch was left out only when its centre was within lots.road_clear_m (3 m) of a road's line, but its 5 x 5 spots
+# cut and fill with 2.5 m spheres, 4.5 m round that centre: across the road. Each patch was also flattened to one height, so the feather
+# was a row of flat pads with steps between them. Now, when the crew comes to a patch (spot_plan):
+# - no spot of a lot is edited whose sphere would reach a road or path surface (any order, open or done; road_gap);
+# - a pad or feather spot gets its own height (ring_want) and a 1.2 m sphere (as a player foundation's blend), so the ring is smooth;
+# - the ring eases back to the ground toward a road over lots.feather_m, so it never ends in a step at the road's edge;
+# - a spot in another building's lot is left.
+# The yard and the drop-off loop keep their flat patches (their own ground plan, laid before or with their roads).
+const RING_SPHERE_M := 1.2   # ServerItems.GARDEN_FEATHER_SPHERE_M: the blend's cut and fill spheres
+const BOX_SPHERE_M := 2.5    # ServerItems.LEVEL_SPHERE_M: a flat patch's spheres
+const SLACK_M := 0.1         # a ring spot within this of its target is left (ServerItems.GARDEN_FEATHER_SLACK_M)
+
+
+# How far p lies outside the nearest road or path surface (its line, plus its widest lane, plus lots.road_surface_m for the road's own
+# 1 m half width and 0.9 m smoothing sphere). INF with no road.
+static func road_gap(town, t: Dictionary, p: Vector2) -> float:
+	var surface: float = float(town.cfg.get("lots", {}).get("road_surface_m", 1.9))
+	var best: float = INF
+
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) in ["road", "path"] and job.has("a") and job.has("b"):
+			var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
+			var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
+			var lane: float = 0.0
+
+			for l in job.get("lanes", [0.0]):
+				lane = maxf(lane, absf(float(l)))
+
+			best = minf(best, Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p) - lane - surface)
+
+	return best
+
+
+# A pad or feather spot's height: the lot's level on the pad, a smoothstep back to the ground over the feather, eased to the ground toward
+# a road. NAN: leave it (on or near a road surface, in another lot, past the feather, or already within SLACK_M).
+static func ring_want(town, t: Dictionary, job: Dictionary, at: Vector2, g: float) -> float:
+	var r: Dictionary = job["rect"]
+	var d: Vector2 = (at - Vector2(float(r["x"]), float(r["z"]))).rotated(-float(r["dir"]))
+	var gap: float = Vector2(maxf(absf(d.x) - float(r["half_l"]), 0.0), maxf(absf(d.y) - float(r["half_w"]), 0.0)).length()
+	var lc: Dictionary = town.cfg.get("lots", {})
+	var pad: float = float(lc.get("pad_m", 10.0))
+	var feather: float = maxf(float(lc.get("feather_m", 8.0)), 0.5)
+
+	if gap >= pad + feather:
+		return NAN
+
+	var level_y: float = float(job.get("y", g))
+	var want: float = level_y if gap <= pad else lerpf(level_y, g, smoothstep(0.0, 1.0, (gap - pad) / feather))
+	var rg: float = road_gap(town, t, at) - RING_SPHERE_M - float(lc.get("road_keep_m", 0.5))
+
+	if rg < 0.0:
+		return NAN
+
+	want = lerpf(g, want, smoothstep(0.0, 1.0, rg / feather))   # toward a road the ring goes back to the ground
+	var mine: String = str(job.get("id", "")).get_slice("_lot", 0) + "_lot"
+
+	if absf(want - g) < SLACK_M or (t.get("jobs", []) as Array).any(func(j): return _other_lot(j, mine) and _holds(j, at)):
+		return NAN
+
+	return want
+
+
+# The spots of patch p the crew edits now, with their heights and sphere sizes: [spots, targets, radii] for ServerItems.crew_level
+# (empty targets and radii: every spot at the patch's one height with the usual sphere). Only a lot order changes (see above).
+static func spot_plan(town, t: Dictionary, job: Dictionary, p: Array, spots: Array) -> Array:
+	if str(job.get("kind", "")) != "lot" or not job.has("rect"):
+		return [spots, [], []]
+
+	var keep: float = float(town.cfg.get("lots", {}).get("road_keep_m", 0.5))
+	var at0: Vector2 = Vector2(float(p[0]), float(p[1]))
+	var kept: Array = []
+	var targets: Array = []
+	var radii: Array = []
+	var cut: float = float(town.cfg.get("yard", {}).get("max_cut_m", 1.5))
+
+	for off in spots:
+		var at: Vector2 = at0 + (off as Vector2)
+
+		if p.size() <= 2:   # the lot box: one flat height, the usual sphere, but never reaching a road
+			if road_gap(town, t, at) >= BOX_SPHERE_M + keep:
+				kept.append(off)
+
+			continue
+
+		var g: float = _ground(town, at)
+		var want: float = ring_want(town, t, job, at, g)
+
+		if is_nan(want):
+			continue
+
+		kept.append(off)
+		targets.append(clampf(want, g - cut, g + cut))   # never more than max_cut_m from the ground (Dave 21 Dec 2026: "a giant hole")
+		radii.append(RING_SPHERE_M)
+
+	return [kept, targets, radii]

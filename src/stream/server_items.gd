@@ -10338,7 +10338,7 @@ func _crew_lap(part: int) -> void:
 # `soil` (NPC same rules, Dave 23 Dec 2026), when it has "have": the crew's soil, as a player's Level stroke: a fill takes its soil from it (a fill
 # it cannot pay for is left, and soil["short"] is set true); the stroke's cuts give what a player's give (_level_cut_item): Soil goes into "have",
 # another material (sand, gravel, clay) comes back as soil["got"] = [item number, count]. Without it (an older caller) the fills cost nothing.
-func crew_level(at: Vector3, spots: Array, target: float, max_ops: int, soil: Dictionary = {}) -> int:
+func crew_level(at: Vector3, spots: Array, target: float, max_ops: int, soil: Dictionary = {}, targets: Array = [], radii: Array = []) -> int:   # targets, radii: one a spot (TownLots.spot_plan), else target and LEVEL_SPHERE_M
 	if not dig_ground.is_valid() or not fill_ground.is_valid():
 		return 0
 
@@ -10368,7 +10368,7 @@ func crew_level(at: Vector3, spots: Array, target: float, max_ops: int, soil: Di
 	_crew_lap(0)
 	_crew_quiet = true
 	_level_until = start + CREW_LEVEL_BUDGET_MS * 1000
-	var done: int = maxi(_level_ground(at, spots, target, near.duplicate(), [], [], pay, max_ops, can_pay, gain), 0)
+	var done: int = maxi(_level_ground(at, spots, target, near.duplicate(), targets, radii, pay, max_ops, can_pay, gain), 0)
 	_level_until = 0
 
 	if soil.has("have"):

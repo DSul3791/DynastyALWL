@@ -10304,7 +10304,8 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 		return false
 
 	var soil: Dictionary = {"have": int(job.get("soil", 0))}   # the soil his shovel cut, carried to the low spots (NPC same rules, Dave 23 Dec 2026)
-	var made: int = items.crew_level(Vector3(float(p[0]), float(job["patch_y"]), float(p[1])), spots, float(job["patch_y"]), int(cfg.get("level_ops", 4)), soil)
+	var per: Array = TownLots.spot_plan(self, t, job, p, spots)   # L1: a lot never edits a road or path; its pad and feather spots each at their own smooth height (town_lots.gd)
+	var made: int = items.crew_level(Vector3(float(p[0]), float(job["patch_y"]), float(p[1])), per[0], float(job["patch_y"]), int(cfg.get("level_ops", 4)), soil, per[1], per[2]) if not (per[0] as Array).is_empty() else 0
 	job["soil"] = int(soil["have"])
 
 	if soil.has("got"):   # cut sand, gravel or clay: not soil, kept to lay on the yard at the end
