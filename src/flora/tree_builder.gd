@@ -2646,9 +2646,9 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 			# whole leaf cards, a later pass.)
 			var petal: Color = BLOSSOM_TINT_PEAR if pear or cherry else BLOSSOM_TINT
 			for f in range(BLOSSOM_SPRAY):
-				var off: Vector3 = Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.5, 0.3), rng.randf_range(-1.0, 1.0)) * 0.09
+				var off: Vector3 = Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.5, 0.3), rng.randf_range(-1.0, 1.0)) * 0.13
 				var shade: float = rng.randf_range(0.9, 1.1)
-				_flat_blossom(crop, rng, at + off, rng.randf_range(0.045, 0.06), Color(petal.r * shade, petal.g * shade, petal.b * shade, petal.a), f == 0)
+				_flat_blossom(crop, rng, at + off, rng.randf_range(0.045, 0.06) * 1.5, Color(petal.r * shade, petal.g * shade, petal.b * shade, petal.a), f == 0)   # x1.5: at real size the spring crown showed only white specks (lane pictures 779db8d4)
 		elif cherry:
 			# Cherries (and the plums, figs, citrus... on the cherry model) hang on stalks from the bud, about 1.4 times life size (fruit pass, 1 Jan 2027: they were
 			# 20 cm diamonds). One rank for the bud, so a picked share hides the whole bunch with its stalks.
@@ -2684,10 +2684,10 @@ const BERRY_PROFILE := [[0.0, 1.0], [0.85, 0.5], [0.95, -0.35], [0.0, -0.9]]    
 const AGGREGATE_PROFILE := [[0.0, 0.95], [0.7, 0.7], [1.0, 0.0], [0.75, -0.65], [0.0, -0.9]]   # raspberry, blackberry, cloudberry: 5 sides, 30 triangles, drupelets by vertex
 const CONE_PROFILE := [[0.0, 0.55], [0.75, 0.45], [1.0, 0.0], [0.6, -0.6], [0.0, -1.15]]       # wild strawberry: 6 sides, 36 triangles, seed dots by vertex
 const PEAR_PROFILE := [[0.0, 1.5], [0.3, 1.42], [0.45, 1.0], [0.7, 0.4], [1.0, -0.2], [0.85, -0.8], [0.0, -0.95]]   # pear: 6 sides, 60 triangles
-# Fruit on the cherry model by species: [radius m, height share, most on one bud]. Cherries about 1.8 times life (1.4 did not show from 3 m under the crown,
-# lane pictures 9f2da790, 2 Jan 2027); big fruit at life size.
+# Fruit on the cherry model by species: [radius m, height share, most on one bud]. Cherries about 1.4 times life; big fruit at life size. Small fruit is drawn
+# bigger again by read_radius.
 const STONE_FRUIT := {
-	"cherry": [0.019, 1.0, 3], "plum": [0.026, 1.15, 1], "damson": [0.017, 1.2, 2], "night_plum": [0.024, 1.1, 1], "fig": [0.026, 1.2, 1], "olive": [0.012, 1.3, 2],
+	"cherry": [0.015, 1.0, 3], "plum": [0.026, 1.15, 1], "damson": [0.017, 1.2, 2], "night_plum": [0.024, 1.1, 1], "fig": [0.026, 1.2, 1], "olive": [0.012, 1.3, 2],
 	"pomegranate": [0.045, 0.95, 1], "mango": [0.05, 1.35, 1], "orange": [0.04, 0.95, 1], "lemon": [0.035, 1.3, 1],
 }
 # Their colours (the old diamonds were all cherry red). The Night plum keeps CHERRY_TINT: its flora.json fruit_color recolours it in _fruit_finish.
@@ -2699,7 +2699,7 @@ const STONE_FRUIT_TINT := {
 # Bush and ground berries by species: [radius m, shape, fewest, most on one bunch, height share]. About 1.4 times life size.
 const BERRY_SHAPES := {
 	"raspberry": [0.013, "aggregate", 1, 2, 1.0], "bramble": [0.014, "aggregate", 1, 3, 1.25], "wild_rose": [0.011, "round", 1, 2, 1.5], "blueberry": [0.0075, "round", 3, 5, 0.9],
-	"juniper": [0.0055, "round", 3, 5, 1.0], "elder": [0.0045, "round", 4, 5, 1.0], "hawthorn": [0.0075, "round", 3, 5, 1.1], "sea_buckthorn": [0.0065, "round", 3, 5, 1.15],
+	"juniper": [0.0055, "round", 3, 5, 1.0], "elder": [0.0045, "round", 4, 5, 1.0], "hawthorn": [0.0075, "round", 3, 5, 1.1], "sea_buckthorn": [0.0055, "round", 3, 5, 1.15],
 	"drakethorn": [0.008, "round", 3, 4, 1.0], "sunberry": [0.008, "round", 3, 5, 1.0], "honeyspindle": [0.009, "round", 2, 4, 1.4], "sleetberry": [0.006, "round", 3, 5, 1.0],
 	"sunsilver_vine": [0.008, "round", 2, 4, 1.0], "blackthorn": [0.0085, "round", 2, 3, 1.05],
 	"wild_strawberry": [0.0105, "cone", 1, 2, 1.0], "lingonberry": [0.006, "round", 3, 5, 1.0], "cranberry": [0.0075, "round", 2, 3, 1.0],
@@ -2782,7 +2782,19 @@ static func _stalk(acc: Acc, a: Vector3, b: Vector3, r: float, c: Color) -> void
 
 
 # One to three stone fruits on long stalks from one bud at `bud` (a cherry: 36 + 6 triangles). `rank` in alpha for every vertex of the bud.
+# Small fruit drawn big enough to read at play distance (lane pictures 779db8d4 and 9f2da790, 2 Jan 2027: at 1.4 times life no cherry, plum, raspberry or
+# elder berry showed from 3 m, and the ripe and picked pictures looked the same). Fruit under READ_MAX_M is drawn READ_SCALE times bigger, at most READ_MAX_M
+# (a cherry about 5 cm, a raspberry 4.4 cm, an elder berry 1.5 cm). Plums, figs and citrus (READ_MAX_M or more) keep life size. No triangle count changes.
+const READ_SCALE := 1.7
+const READ_MAX_M := 0.025
+
+
+static func read_radius(r: float) -> float:
+	return r if r >= READ_MAX_M else minf(r * READ_SCALE, READ_MAX_M)
+
+
 static func _hang_bud(acc: Acc, rng: RandomNumberGenerator, bud: Vector3, r: float, tall: float, n: int, tint: Color, rank: float) -> void:
+	r = read_radius(r)
 	var long: float = clampf(r * 3.2, 0.03, 0.06)
 	var stalk_c: Color = Color(0.34, 0.38, 0.14, rank)
 
@@ -2799,7 +2811,8 @@ static func _hang_bud(acc: Acc, rng: RandomNumberGenerator, bud: Vector3, r: flo
 # A bunch of berries on one stalk from `from` (a cane, twig or plant stalk) to `head`: `shape` is a BERRY_SHAPES row. The middle model (30-60 m) draws one
 # 8-triangle bead the size of the bunch, a little brighter, so a ripe bush still reads by its colour there.
 static func _berry_bunch(acc: Acc, rng: RandomNumberGenerator, from: Vector3, head: Vector3, shape: Array, c: Color, mid: bool) -> void:
-	var r: float = float(shape[0])
+	var life_r: float = float(shape[0])
+	var r: float = read_radius(life_r)
 	var kind: String = str(shape[1])
 	var n: int = rng.randi_range(int(shape[2]), int(shape[3]))
 	var tall: float = float(shape[4])
@@ -2826,7 +2839,7 @@ static func _berry_bunch(acc: Acc, rng: RandomNumberGenerator, from: Vector3, he
 				_fruit_lathe(acc, rng, at, r, CONE_PROFILE, 6, col, tall, "dots")
 				_calyx(acc, at + Vector3(0.0, 0.5 * r * tall, 0.0), r)
 			_:
-				_fruit_lathe(acc, rng, at, r, BERRY_PROFILE, 4 if r < 0.006 else 5, col, tall)
+				_fruit_lathe(acc, rng, at, r, BERRY_PROFILE, 4 if life_r < 0.006 else 5, col, tall)   # sides by the life size: the triangle budget stays
 
 
 # A green five-point star on top of a strawberry (5 triangles, both faces).
