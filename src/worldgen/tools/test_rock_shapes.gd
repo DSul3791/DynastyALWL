@@ -341,7 +341,7 @@ func _init() -> void:
 
 	# Low draws a shaped rock's far version on the near blocks and its low version (about half the faces) past them (Lane A 2 Jan 2027: +1.0 ms).
 	var low_mesh: ArrayMesh = RockShape.low_mesh(int(extra["sh"]))
-	check(low_mesh.get_faces().size() * 10 <= RockShape.far_mesh(int(extra["sh"])).get_faces().size() * 6, "a shape's low version has at most 60% of the far version's faces")
+	check(low_mesh.get_faces().size() > 0 and low_mesh.get_faces().size() * 10 <= RockShape.far_mesh(int(extra["sh"])).get_faces().size() * 6, "a shape's low version has at most 60% of the far version's faces")
 	view._rock_low = true
 	view._rock_refill(rock_block)
 	var low_far: bool = false
@@ -353,6 +353,24 @@ func _init() -> void:
 		low_low = low_low or (drawn_node.multimesh.mesh == low_mesh and drawn_node.visibility_range_begin > 0.0 and drawn_node.multimesh.use_custom_data)
 
 	check(low_far and low_low, "on Low a shaped rock draws its far version near and its low version, with its stone colour, past it")
+	var small_extra: Dictionary = extra.duplicate(true)
+	small_extra["radius"] = 0.5   # under ROCK_LOW_SMALL_R: its low version reaches less far than the big rock's
+	view._show_boulder(4244, [4244, 0, int(small_extra["total"]), Vector3(41.0, 11.5, 44.0), view.BOULDER_STATE, small_extra])
+	view._rock_refill(rock_block)
+	var far_counts: Array = []
+	var low_counts: Array = []
+
+	for node in view._rock_draws.get(rock_block, []):
+		var pair_node: MultiMeshInstance3D = node as MultiMeshInstance3D
+
+		if pair_node.multimesh.mesh == entry["far"]:
+			far_counts.append(pair_node.multimesh.instance_count)
+		elif pair_node.multimesh.mesh == low_mesh:
+			low_counts.append(pair_node.multimesh.instance_count)
+
+	far_counts.sort()
+	low_counts.sort()
+	check(far_counts.size() == 2 and far_counts == low_counts, "on Low a small and a big rock each keep their near and far groups in step (far %s, low %s)" % [str(far_counts), str(low_counts)])
 
 	holder.free()
 	view.free()

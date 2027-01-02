@@ -5618,9 +5618,10 @@ const ROCK_SKIRT_DRAW_M := 70.0    # talus chunks are small: drawn nearer than t
 const ROCK_SKIRT_LOW_M := 30.0     # Low: talus only round the blocks nearest the player
 const ROCK_LOW_SMALL_R := 0.8      # Low: rocks smaller than this radius drawn only to ROCK_FULL_M
 # Low: a shaped rock draws its far version (120 faces, what the player touches) this near, past it its low version (60 faces, up to 0.24 radii off
-# on a slab's ledge, so never near; Lane A 2 Jan 2027: Low +1.0 ms with the far version everywhere). Measured like every rock reach from the block's
-# middle plus half a block (48 m): 20 keeps the far version on the player's whole block and the nearest neighbours.
-const ROCK_LOW_NEAR_M := 20.0
+# on a slab's ledge, so not on the player's block; Lane A 2 Jan 2027: Low +1.0 ms with the far version everywhere). Measured like every rock reach from the block's
+# middle plus half a block (48 m) with a 10 m margin: 30 keeps the far version on the player's whole block (its corners are 68 m from its middle)
+# and the nearest neighbours.
+const ROCK_LOW_NEAR_M := 30.0
 const ROCK_FULL_M := 70.0          # nearer than this (block middle) whole rocks are drawn full (320 faces) with shadows; farther, 80 faces and none
 # (rocks10: +1.5 ms at Low against dev, with every rocky-ground rock at 320 faces and casting shadows to 160 m)
 const FIELD_TALL := 1.4      # a rocky-ground rock stands taller than the flat ore-rock mesh (coordinator on rocks8: "tall not flat")
@@ -6053,7 +6054,7 @@ func _rock_refill(block: Vector2i) -> void:
 					var colour: Color = entry["colour"]   # a shaped rock's stone colour (MultiMesh custom data); none for the others
 					if _rock_low and entry.has("low"):   # a shaped rock on Low: its far version (what the player touches) near, its low version past that
 						var reach: float = ROCK_DRAW_M if float(entry["radius"]) >= ROCK_LOW_SMALL_R else ROCK_FULL_M
-						_rock_put(groups, far, entry["material"], false, ROCK_LOW_NEAR_M, 0.0, place, colour)
+						_rock_put(groups, far, entry["material"], false, ROCK_LOW_NEAR_M, 0.0, place, colour, ":%.0f" % reach)   # the same rocks as its low group
 						_rock_put(groups, entry["low"], entry["material"], false, reach, ROCK_LOW_NEAR_M, place, colour)
 					elif _rock_low:   # every rock light (Low has no sun shadows anyway); the small ones only near, the big ones as far as ever
 						_rock_put(groups, far, entry["material"], false, ROCK_DRAW_M if float(entry["radius"]) >= ROCK_LOW_SMALL_R else ROCK_FULL_M, 0.0, place, colour)
@@ -6103,21 +6104,23 @@ func _rock_refill(block: Vector2i) -> void:
 
 # Adds a whole rock's place to its group, with its stone colour when it has one (a shaped rock: alpha 1), kept by place number for the
 # MultiMesh's custom data (the group's 7th value).
-func _rock_put(groups: Dictionary, mesh: Mesh, material: Material, shadows: bool, reach: float, from: float, place: Transform3D, colour: Color) -> void:
-	var places: Array = _rock_group(groups, mesh, material, shadows, reach, from)
+func _rock_put(groups: Dictionary, mesh: Mesh, material: Material, shadows: bool, reach: float, from: float, place: Transform3D, colour: Color, tag: String = "") -> void:
+	var places: Array = _rock_group(groups, mesh, material, shadows, reach, from, tag)
 
 	if colour.a > 0.5:
-		groups[_rock_group_key(mesh, material, shadows, reach, from)][6][places.size()] = colour
+		groups[_rock_group_key(mesh, material, shadows, reach, from, tag)][6][places.size()] = colour
 
 	places.append(place)
 
 
-func _rock_group_key(mesh: Mesh, material: Material, shadows: bool, reach: float, from: float) -> String:
-	return "%d:%d:%s:%.0f:%.0f" % [mesh.get_instance_id(), material.get_instance_id(), str(shadows), from, reach]   # reach too: at Low small and big rocks share a mesh but not a reach
+# `tag` keeps two groups apart that would share a key: a near group and the far group that takes over from it must hold the same rocks, or their
+# middles (where Godot measures a visibility range from) differ and a rock can fall between them (review 2 Jan 2027).
+func _rock_group_key(mesh: Mesh, material: Material, shadows: bool, reach: float, from: float, tag: String = "") -> String:
+	return "%d:%d:%s:%.0f:%.0f%s" % [mesh.get_instance_id(), material.get_instance_id(), str(shadows), from, reach, tag]   # reach too: at Low small and big rocks share a mesh but not a reach
 
 
-func _rock_group(groups: Dictionary, mesh: Mesh, material: Material, shadows: bool, reach: float, from: float = 0.0) -> Array:
-	var key: String = _rock_group_key(mesh, material, shadows, reach, from)
+func _rock_group(groups: Dictionary, mesh: Mesh, material: Material, shadows: bool, reach: float, from: float = 0.0, tag: String = "") -> Array:
+	var key: String = _rock_group_key(mesh, material, shadows, reach, from, tag)
 
 	if not groups.has(key):
 		groups[key] = [mesh, material, shadows, reach, [], from, {}]
