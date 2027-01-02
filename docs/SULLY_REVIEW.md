@@ -9,14 +9,18 @@ Order of authority: Dave's rulings, then the fun rules, then neat code.
 ## The plan (keep it short)
 State line; player story (one casual evening = 1 real hour = 1 game day); how it works, with numbers; value table (reward, cost, evenings to get it); repeat table (Fun, Planned grind with its payoff at skill 24/49/74 and hand-off, or Bad chore); files and owners; build slices and tests; open questions, each with a pick; review table.
 
-## Hand-over block (Dave, 2 Jan 2027)
-Every plan starts with this block. Update it in the same step as each PR, merge or stop, so the plan is the hand-over and no separate note is needed.
-- Done: what is finished, with PR numbers.
-- To do: what is left, in order.
-- Next step: one action, with the branch, its head SHA and the file to open first.
-- Watch out: traps and decisions that the code does not show.
-A new agent reads the block, then only the plan parts that the next step needs. Work without a plan (small bug fixes) puts the block in its PR description.
-*(Dave asked for done, to do and next step; Watch out and the update timing are the coordinator's reading.)*
+## Two documents for each topic (Dave, 2 Jan 2027)
+1. The master plan, for example FOOD_PLAN.md: what we build and why. It changes only after a big Sully Review of that topic, or when Dave gives a new ruling for it.
+2. The implementation document, for example FOOD_PLAN_IMPLEMENTATION.md: where the work stands. Keep it to about one page:
+   - Done: one line for each finished part, with its PR.
+   - To do: what is left, in order.
+   - Next step: one action, with the branch, its head SHA and the file to open first.
+   - Watch out: traps and small decisions that the code does not show.
+The agent updates the implementation document with each PR, merge or stop. It is the hand-over. A new agent reads it first, then only the parts of the master plan that the next step needs.
+If the work shows that the master plan is wrong, write it under Watch out and tell the coordinator. Do not change the master plan.
+A small bug fix has no plan. Put the four parts in its PR description.
+Older plans get an implementation document when work on them starts again.
+*(Dave asked for the master plan, changed only after a big review, and the implementation document with done, to do and next step. Watch out, the new-ruling case and the update timing are the coordinator's reading.)*
 
 ## Review 1: True (is it correct?)
 Read the real code first. Check every claim; write no assumption as a fact. Answer each: old saves and old worlds; buildings, roads, water, plants; NPCs and towns; other players' things; server and client agree; lag on Low; rulings; does it already exist?
