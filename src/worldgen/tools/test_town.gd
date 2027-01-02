@@ -77,7 +77,7 @@ class FakeItems:
 	var level_short: bool = false   # each call reports a fill it had no soil for
 	var level_got: Array = []   # [item number, count]: what each call's cuts gave that is not soil
 
-	func crew_level(_at: Vector3, _spots: Array, _target: float, _max_ops: int, soil: Dictionary = {}) -> int:
+	func crew_level(_at: Vector3, _spots: Array, _target: float, _max_ops: int, soil: Dictionary = {}, _targets: Array = [], _radii: Array = []) -> int:
 		levels += 1
 
 		if soil.has("have"):
