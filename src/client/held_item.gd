@@ -379,6 +379,11 @@ func _key_number(key: int) -> int:
 
 # A hotbar key (0 to 9): hold what is in its slot, or put it away when it is the one already held.
 func press_slot(slot: int) -> void:
+	# The hoe's list takes the number keys while it is open (QA #251: "you can't press the numbers"): key n chooses row n, as a left click on it would.
+	if _hoe_menu_open:
+		hoe_menu_number(slot)
+		return
+
 	# A live animal on the hotbar is killed by its key, not held (R-HUNT-STICK-LIVE): the whole catch takes its place.
 	if _inv.killable_slot(int(_inv.key_slot(clampi(slot, 0, HOTBAR_SLOTS - 1)))):
 		_inv.eat_slot(int(_inv.key_slot(clampi(slot, 0, HOTBAR_SLOTS - 1))))
@@ -3596,7 +3601,7 @@ func _hoe_menu_text(face: String, colour: Color) -> Label:
 
 func _hoe_menu_refresh() -> void:
 	var title: String = "What should the hoe do?"
-	var keys: String = "Wheel: move    Left click: choose    Right click: close"
+	var keys: String = "1-9: choose    Wheel: move    Left click: choose    Right click: close"
 	var rows: Array = []
 	var help: String = ""
 
@@ -3604,7 +3609,7 @@ func _hoe_menu_refresh() -> void:
 		_garden_rows = _plantable_rows()
 		_hoe_menu_index = clampi(_hoe_menu_index, 0, maxi(_garden_rows.size() - 1, 0))
 		title = "What to plant?"
-		keys = "Wheel: move    Left click: choose    Right click: back"
+		keys = "1-0: choose    Wheel: move    Left click: choose    Right click: back"
 
 		if _garden_rows.is_empty():
 			help = "Nothing to plant: carry seeds, a dug-up bush or a tree's seed, or put them in a container or on the ground near you."
@@ -3719,7 +3724,7 @@ func _hoe_menu_line(n: int) -> String:
 		return "%d. %s" % [n + 1, str(HOE_MODES[n]["name"])]
 
 	var number: int = _inv.table.number_of(str(_garden_rows[n]["id"]))
-	return "%s (%d)%s" % [_inv.table.name_of(number), _inv.stock_fill(number), "" if _garden_row_open(n) else "   Wrong season"]
+	return "%s%s (%d)%s" % ["%d. " % ((n + 1) % 10) if n < 10 else "", _inv.table.name_of(number), _inv.stock_fill(number), "" if _garden_row_open(n) else "   Wrong season"]
 
 
 func _season_now() -> String:
@@ -3765,6 +3770,18 @@ func _hoe_menu_note(n: int) -> String:
 
 
 # Left click in the hoe's list: on the first page it sets the action (Plant goes on to the list of what to plant); on the plant list it picks the plant.
+# Number key n (0-based; key 0 is 9) in the open hoe list: highlight row n and choose it. A number past the list does nothing.
+func hoe_menu_number(n: int) -> void:
+	if not _hoe_menu_open or n < 0 or n >= _hoe_menu_size():
+		return
+
+	_hoe_menu_index = n
+	_hoe_menu_choose()
+
+	if _hoe_menu_open:
+		_hoe_menu_refresh()   # a greyed plant stays listed: show the highlight on it
+
+
 func _hoe_menu_choose() -> void:
 	if _hoe_menu_page == "garden":
 		if _hoe_menu_index < _garden_rows.size() and not _garden_row_open(_hoe_menu_index):
