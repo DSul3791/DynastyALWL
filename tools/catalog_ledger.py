@@ -195,7 +195,8 @@ def check(ledger: dict) -> list:
     entries = ledger["entries"]
     count = {}
     for e in entries:
-        count[e["catalog"]] = count.get(e["catalog"], 0) + 1
+        cat = "RETIRED" if e["catalog"] == "REVIVED" else e["catalog"]   # REVIVED (2 Jan 2027): retired in Draft 18, live again; still counts in Draft 18's total
+        count[cat] = count.get(cat, 0) + 1
         if e["state"] not in STATES:
             errors.append("%s: unknown state %r" % (e["key"], e["state"]))
         if e["state"] == "TESTED - ACCEPTED" and not e["accepted_commit"]:

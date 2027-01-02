@@ -632,7 +632,7 @@ func _ledger_buildings(t: Dictionary) -> Array:
 			continue
 
 		var pre: String = "%s_%s_" % [t["id"], str(road.get("to", ""))]
-		var pieces: Array = (t.get("jobs", []) as Array).filter(func(j): return str(j.get("kind", "")) == "road" and str(j.get("id", "")).begins_with(pre))
+		var pieces: Array = (t.get("jobs", []) as Array).filter(func(j): return str(j.get("kind", "")) == "road" and str(j.get("id", "")).begins_with(pre) and not bool(j.get("mend", false)))
 		var done: int = pieces.filter(func(j): return str(j.get("state", "")) == "done").size()
 		rows.append([str(road.get("name", road.get("to", "road"))), "planned" if done == 0 else ("built" if done == pieces.size() else "under construction"), done, pieces.size()])
 
@@ -2590,6 +2590,7 @@ func tick(_delta: float) -> void:
 		temple.day(t)   # a temple site with no spot left looks again (town_temple.gd)
 		board.day(t)   # the job board: old word jobs end, a new one every word_days
 		_dig_pit_day(t)   # Pax: a clay pit or a beach sand dig when the yard runs low (Dave 22 Dec 2026)
+		preload("res://src/stream/town_road_mend.gd").day(self, t)   # L1b: a rough finished road piece gets a mend order (town_road_mend.gd)
 		_dirty = true
 		var reserve: int = _buy_reserve(t)   # tools come after all the wages, and only from the funds above the reserve (coordinator 20 Dec 2026: 3 copper axes took the funds from 408 to 89)
 
@@ -6560,15 +6561,7 @@ func _level_lot(t: Dictionary, w: String, k: int, rect: Dictionary, what: String
 
 
 func _near_road(t: Dictionary, p: Vector2, r: float) -> bool:
-	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) in ["road", "path"] and job.has("a"):
-			var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
-			var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
-
-			if Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p) < r:
-				return true
-
-	return false
+	return TownLots.near_road(t, p, r)   # moved to town_lots.gd for the line cap
 
 
 func _plan_pieces(path: String) -> Array:
@@ -10312,7 +10305,8 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 		return false
 
 	var soil: Dictionary = {"have": int(job.get("soil", 0))}   # the soil his shovel cut, carried to the low spots (NPC same rules, Dave 23 Dec 2026)
-	var made: int = items.crew_level(Vector3(float(p[0]), float(job["patch_y"]), float(p[1])), spots, float(job["patch_y"]), int(cfg.get("level_ops", 4)), soil)
+	var per: Array = TownLots.spot_plan(self, t, job, p, spots)   # L1: a lot never edits a road or path; its pad and feather spots each at their own smooth height (town_lots.gd)
+	var made: int = items.crew_level(Vector3(float(p[0]), float(job["patch_y"]), float(p[1])), per[0], float(job["patch_y"]), int(cfg.get("level_ops", 4)), soil, per[1], per[2]) if not (per[0] as Array).is_empty() else 0
 	job["soil"] = int(soil["have"])
 
 	if soil.has("got"):   # cut sand, gravel or clay: not soil, kept to lay on the yard at the end

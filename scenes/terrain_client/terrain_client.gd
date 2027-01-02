@@ -3364,6 +3364,9 @@ func _setup_hint_card() -> void:
 
 
 func _tick_hint_card() -> void:
+	if welcome_card != null and welcome_card.showing and items != null:   # QA #252: the welcome card steps aside while a screen is up
+		welcome_card.set_covered(menu_open or items.screen_open() or (held != null and held.blueprints.is_open))
+
 	if hint_card != null:
 		hint_card.tick(_hint_safe(), Time.get_ticks_msec())
 
@@ -6570,19 +6573,19 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 		if KeyBindings.matches(event, "goals"):
-			items.journal.show_page("goals")
+			_journal_page_key("goals")
 			return
 
 		if KeyBindings.matches(event, "skills"):
-			items.journal.show_page("skills")
+			_journal_page_key("skills")
 			return
 
 		if KeyBindings.matches(event, "map"):
-			items.journal.show_page("map")
+			_journal_page_key("map")
 			return
 
 		if KeyBindings.matches(event, "clan"):
-			items.journal.show_page("clan")
+			_journal_page_key("clan")
 			return
 
 	if items != null and items.journal != null and items.journal.open:
@@ -10229,3 +10232,11 @@ func _flame_wet(delta: float) -> void:
 
 	_flame_asked_msec = Time.get_ticks_msec()
 	net.inventory_action.rpc_id(1, NetScript.ACT_DOUSE, slot, 1 if reason == "rain" else 0, 0, Vector3.ZERO)
+
+
+# G, O, M and L (QA #248: "Should be a toggle key, not just open"): the key of the page on show closes the Journal; any other page key turns to its page.
+func _journal_page_key(which: String) -> void:
+	if items.journal.open and items.journal.page == which:
+		items.journal.close()
+	else:
+		items.journal.show_page(which)
