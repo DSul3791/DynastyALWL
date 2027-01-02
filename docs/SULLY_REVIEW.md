@@ -28,7 +28,7 @@ Answer all of these together, because they affect each other:
 A reviewer who did not write the plan tries to break it, and cuts what adds work but no fun. Never cut the fun, social or visible part.
 
 ## Stop rule
-Record each review in the table: what was checked, what changed. If review 3 finds a serious problem, fix it and check that part once more. Then stop. The coordinator answers open questions for Dave, and the build starts.
+Record each review in the table: what was checked, what changed. If review 3 finds a serious problem, fix it and check that part once more. Then stop. The coordinator answers open questions for Dave, and the build starts. Class C and D questions still need Dave's authorization (`ai-team/CONSTITUTION.md`).
 
 ## Fun rules
 - Every loss has a way back. A reward is seen by others.
