@@ -65,13 +65,15 @@ func _init() -> void:
 
 	# A whole catch laid on the ground: E picks it up; a hunted or cut one is for the knife.
 	view._world[3] = {"node": null, "number": table.number_of("carcass"), "count": 1, "pos": Vector3(1.5, 0.0, 2.0), "state": 19, "light": null, "sp": "rabbit", "whole": true}
-	found = view._probe_structure_for(3)
-	check(str(found.get("prompt", "")) == "Press E to pick up the dead rabbit", "a whole rabbit on the ground is picked up with E (%s)" % str(found.get("prompt", "")))
+	found = view._probe_structure_for(3)   # the reticle is off it (on the snare spot): the prompt says to look at it (silent-actions row 9), E picks up nothing (R-CTRL-PICKUP-RETICLE)
+	check(str(found.get("prompt", "")) == "Look at the dead rabbit to pick it up", "a whole rabbit beside the reticle says to look at it (%s)" % str(found.get("prompt", "")))
 	net.inventory_action.calls.clear()
-	found["tap"].call()   # the reticle is off it (on the snare spot): nothing (R-CTRL-PICKUP-RETICLE)
+	found["tap"].call()
 	check(net.inventory_action.calls.is_empty(), "E with the reticle off the rabbit picks up nothing (%s)" % str(net.inventory_action.calls))
 	var was_facing: Vector3 = facing[0]
 	facing[0] = (view.aim_point(3, Vector3.ZERO) - Vector3(0.0, 1.6, 0.0)).normalized()
+	found = view._probe_structure_for(3)   # the prompt is asked again each frame, as in play
+	check(str(found.get("prompt", "")) == "Press E to pick up the dead rabbit", "a whole rabbit on the ground is picked up with E (%s)" % str(found.get("prompt", "")))
 	found["tap"].call()
 	check(net.inventory_action.calls == [[Net.ACT_PICKUP, 3]], "E with the reticle on it sends the pick-up (%s)" % str(net.inventory_action.calls))
 	facing[0] = was_facing
