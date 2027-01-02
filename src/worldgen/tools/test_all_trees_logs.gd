@@ -65,10 +65,8 @@ func one(species: String) -> void:
 		w._last_hit.clear()
 		w.action(1, Net.ACT_HIT, 7, 0, 0, HeldTool.at_axe(w))
 
-	var log_n: int = w.table.number_of("log_" + species)
-
-	if log_n <= 0 or bool(w.table.entry("log_" + species).get("retired", false)):
-		log_n = w.table.number_of("log")   # no own log item: the plain Log
+	var log_n: int = w.table.number_of("log_" + species)   # every tree has its own named log (Dave 2 Jan 2027); validate_items checks it
+	check(log_n > 0 and not bool(w.table.entry("log_" + species).get("retired", false)), "%s: it has its own live log item" % species)
 
 	check(w._items.values().all(func(it): return not it.has("tree") or int(it["tree"]["state"]) == 4), "%s: no trunk is left lying, only the stump" % species)
 	check(loose_logs(w, log_n).size() >= 1, "%s: the tree comes down in its logs (%d)" % [species, loose_logs(w, log_n).size()])

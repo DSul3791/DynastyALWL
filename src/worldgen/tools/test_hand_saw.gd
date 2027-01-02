@@ -107,18 +107,18 @@ func _init() -> void:
 	var job: Dictionary = HandSaw.saw_job(town, t)
 	check(bool(job.get("by_hand", false)) and (job["at"] as Array).size() == 2, "the saw order stands at the yard bench (%s)" % str(job["at"]))
 	job["workers"] = [str(rec["id"])]
-	check(HandSaw.steps_a_log(town, "copper_saw") == 10 and HandSaw.steps_a_log(town, "hand_saw") == 5, "a copper saw takes twice the Iron saw's steps a log")
+	check(HandSaw.steps_a_log(town, "copper_saw") == 24 and HandSaw.steps_a_log(town, "hand_saw") == 12, "a copper saw takes twice the Iron saw's steps a log (12: a player's 24 s Planks by hand at 75 steps a game hour)")
 	HandSaw.saw_step(town, t, job)
 	check(str(job.get("go", {}).get("kind", "")) == "112", "he walks to the spruce pile, not the oak (%s)" % str(job.get("go", {})))
 	HandSaw.saw_step(town, t, job)   # at the pile: one log
 	check(int(job.get("log", 0)) == 1 and int(fake.piles[11]) == 1, "one log off the spruce pile")
 	var steps: int = 0
 
-	while int(job.get("log", 0)) > 0 and steps < 20:
+	while int(job.get("log", 0)) > 0 and steps < 40:
 		HandSaw.saw_step(town, t, job)
 		steps += 1
 
-	check(steps == 10 and int(job.get("lumber", 0)) == 6 and float(rec["tools"][0]["uses"]) == 1199.0, "10 cuts with the copper saw: 6 lumber, one saw use (%d steps)" % steps)
+	check(steps == 24 and int(job.get("lumber", 0)) == 6 and float(rec["tools"][0]["uses"]) == 1199.0, "24 cuts with the copper saw: 6 lumber, one saw use (%d steps)" % steps)
 	check(str(job.get("go", {}).get("to", "")) == "goods", "with lumber in hand he walks to the goods end")
 	HandSaw.saw_step(town, t, job)
 	check(int(fake.goods.get(900, 0)) == 6 and int(job.get("lumber", 0)) == 0 and int(t.get("lumber_sawn", 0)) == 6, "the lumber goes on the yard's goods pile")
