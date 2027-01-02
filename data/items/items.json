@@ -14410,7 +14410,7 @@
 		"sawbuck": {
 			"number": 1476,
 			"name": "Sawbuck",
-			"description": "Two crossed-leg frames that hold a log for sawing. Any saw works twice as fast beside it, and each log sawn into Planks or Hardwood boards beside it gives one more.",
+			"description": "Crossed-leg frames that hold a log. Saws work twice as fast beside it, and each log gives one more board.",
 			"kind": "structure",
 			"stack": 1,
 			"unstackable": true,
