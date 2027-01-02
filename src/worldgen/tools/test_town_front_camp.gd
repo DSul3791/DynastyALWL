@@ -205,11 +205,27 @@ func _init() -> void:
 	check((t2.get("road_camps", {}).get("1", {}).get("pairs", []) as Array).is_empty() and (t2["jobs"] as Array).size() == 1, "the fire cannot be laid: no pair, no order")
 	check(fake.calls.slice(fake.calls.size() - 5).all(func(c): return str(c[0]) == "campfire"), "no lean-to sites laid without their fire")
 	check(Camp.camp_spot(town, t2, town.staff["fd_a"]).is_empty(), "no pair for him: the old ring")
+	var tries_n: int = fake.calls.size()
+	var clock_was: float = clock
+	Camp.plan(town, t2)
+	check(fake.calls.size() == tries_n, "a refused fire spot is not tried again the same day (live 16460: 29,107 tries in 3 days)")
+	clock += DAY
+	Camp.plan(town, t2)
+	var next_fire: Vector3 = fake.calls[tries_n][1]
+	check(fake.calls.size() == tries_n + 5 and absf(absf(next_fire.z) - 16.0) < 0.11, "the next day Pax tries the next spot along the row (%s)" % str(next_fire))
+	fake.refuse = ""
+	clock += DAY
+	Camp.plan(town, t2)
+	var fd_pairs: Array = t2.get("road_camps", {}).get("1", {}).get("pairs", [])
+	check(fd_pairs.size() == 1 and str(fd_pairs[0]["works"]) == "rcamp1_3", "once a spot takes it, the pair is laid there, with its own works id (%s)" % str(fd_pairs))
+	clock = clock_was
 	fake.refuse = ""
 	town.cfg.erase("road_camp")
 	t2.erase("road_camps")
+	calls_n = fake.calls.size()
+	var jobs_fd: int = (t2["jobs"] as Array).size()
 	Camp.plan(town, t2)
-	check(not t2.has("road_camps") and (t2["jobs"] as Array).size() == 1 and fake.calls.size() == calls_n + 5, "no road_camp block in town.json: nothing laid")
+	check(not t2.has("road_camps") and (t2["jobs"] as Array).size() == jobs_fd and fake.calls.size() == calls_n, "no road_camp block in town.json: nothing laid")
 
 	# 6. L1c: camp food (fetched by a camp worker on his own time, eaten with one meal charge).
 	town.cfg["road_camp"] = {"drop_m": 300.0, "back_m": 9.0, "pair_gap_m": 16.0, "lean_to_m": 5.0, "bed_back_m": 0.8, "ground_m": 2.5, "most_pairs": 6, "prio": 300,

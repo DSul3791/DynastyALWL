@@ -47,13 +47,13 @@ func _init() -> void:
 	var log_n: int = table.number_of("log")
 	var oak: int = table.number_of("log_oak")
 	var spruce: int = table.number_of("log_spruce")
-	# Mission 001 phase 2a: the retired species logs left the group; the plain log and the 8 live species logs remain.
-	check(table.group_members(log_n).size() == 9 and table.group_members(log_n).has(oak) and table.group_members(log_n).has(spruce), "the log group lists the plain log and every live log_<species> (%d)" % table.group_members(log_n).size())
+	# Every tree has its own live log (Dave 2 Jan 2027): the plain log and the 46 species logs (wood_species.json "log").
+	check(table.group_members(log_n).size() == 47 and table.group_members(log_n).has(oak) and table.group_members(log_n).has(spruce), "the log group lists the plain log and every live log_<species> (%d)" % table.group_members(log_n).size())
 	# The softwood and hardwood log groups (master s2.3, [D4]): keyed by Spruce log and Oak log, labelled for cost lists, disjoint.
 	var soft_logs: PackedInt32Array = table.group_members(spruce)
 	var hard_logs: PackedInt32Array = table.group_members(oak)
 	check(soft_logs.has(log_n) and soft_logs.has(table.number_of("log_scots_pine")) and not soft_logs.has(oak), "Softwood log: spruce, Scots pine and the plain Log (%s)" % str(soft_logs))
-	check(hard_logs.size() == 6 and hard_logs.has(table.number_of("log_maple")) and not hard_logs.has(log_n) and not hard_logs.has(spruce), "Hardwood log: the six hardwood species (%s)" % str(hard_logs))
+	check(hard_logs.size() == 40 and hard_logs.has(table.number_of("log_maple")) and not hard_logs.has(log_n) and not hard_logs.has(spruce), "Hardwood log: Oak log and the 39 hardwood species logs (%s)" % str(hard_logs))
 	check(table.cost_name(spruce) == "Softwood log" and table.cost_name(oak) == "Hardwood log" and table.name_of(oak) == "Oak log", "the groups read under their labels in costs, the logs keep their names")
 	inv.add(oak, 3)
 	inv.add(spruce, 2)

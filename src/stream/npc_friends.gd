@@ -12,6 +12,12 @@ const FLOOR := 10.0
 const SEAT_H := 3.0
 const MEAL := 2.0
 
+# NPC scale A3: the staff seated at each place, by town, made once a frame (seated() walked every staff member of every town for each
+# seated look). Values are id sets (staff order, then who sat down later in the frame); a look that seats someone new adds him. An entry is only a candidate: seated() still
+# checks the rec's own "sat" place and time, so a stale entry (he moved, or left the town) changes nothing.
+static var _seat_frame: int = -1
+static var _seat_ix: Dictionary = {}   # "<town instance id>|<town id>" -> {place: {staff id: true}}
+
 
 # Where he sits now: the free-time brain's pick (inn or fire) for a block of today; else (a meal such as breakfast, a stale pick from last
 # night) the inn once it stands, else the fire.
@@ -30,9 +36,16 @@ static func seated(town, rec: Dictionary, dt_h: float, meal: bool) -> void:
 	var now_s: float = town._now()
 	rec["sat"] = [now_s, place_of(town, rec)]
 	var day: int = town._day(now_s)
+	var here: Dictionary = _seated_at(town, str(rec.get("town", "")))
+	var place: String = str(rec["sat"][1])
 
-	for id in town.staff:
-		var o: Dictionary = town.staff[id]
+	if not here.has(place):
+		here[place] = {}
+
+	here[place][str(rec.get("id", ""))] = true   # seated now: the next looks in this frame find him
+
+	for id in here[place]:
+		var o: Dictionary = town.staff.get(id, {})
 
 		if str(id) == str(rec.get("id", "")) or str(o.get("town", "")) != str(rec.get("town", "")) or not o.get("sat") is Array:
 			continue
@@ -43,6 +56,33 @@ static func seated(town, rec: Dictionary, dt_h: float, meal: bool) -> void:
 			continue
 
 		add(rec, o, dt_h * SEAT_H + (MEAL if meal else 0.0), day)
+
+
+# The seated index of one town for this frame: {place: {staff id: true}} (NPC scale A3).
+static func _seated_at(town, tid: String) -> Dictionary:
+	var frame: int = Engine.get_process_frames()
+
+	if frame != _seat_frame:
+		_seat_frame = frame
+		_seat_ix = {}
+
+	var key: String = "%d|%s" % [town.get_instance_id(), tid]
+
+	if not _seat_ix.has(key):
+		var by_place: Dictionary = {}
+
+		for id in town.staff:
+			var o: Dictionary = town.staff[id]
+
+			if str(o.get("town", "")) == tid and o.get("sat") is Array:
+				if not by_place.has(str(o["sat"][1])):
+					by_place[str(o["sat"][1])] = {}
+
+				by_place[str(o["sat"][1])][id] = true
+
+		_seat_ix[key] = by_place
+
+	return _seat_ix[key]
 
 
 # Liking for o rises by pts (met today); a new acquaintance starts from trait likeness; past MOST known, the least liked is forgotten.

@@ -733,6 +733,7 @@ func current_interaction() -> Dictionary:
 		return {"kind": "structure", "prompt": "Press E to let go of the %s" % str(_structure_by_state(int(_world.get(pulling_id, {}).get("state", -1))).get("vehicle", {}).get("noun", "cart")), "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_CART, 0, CART_RELEASE, 0, Vector3.ZERO)}
 
 	var first: Dictionary = {}
+	var first_held: Dictionary = {}   # the first action with what is in hand ("held": drink from the waterskin, drink or fill at water with no point)
 	var best: Dictionary = {}
 	var best_cos: float = -2.0
 	var in_cone: Array = []   # every found result in the aim cone, for a door the reticle meets behind something else
@@ -743,8 +744,11 @@ func current_interaction() -> Dictionary:
 		if found.is_empty():
 			continue
 
-		if first.is_empty():
+		if first.is_empty() and str(found.get("kind", "")) != "fire":
 			first = found
+
+		if first_held.is_empty() and bool(found.get("held", false)):
+			first_held = found
 
 		if bool(found.get("site_aimed", false)):   # the crosshair is on a blueprint: it is the only target (R-BUILD-BLUEPRINT-AIM)
 			found["aimed"] = true
@@ -783,7 +787,12 @@ func current_interaction() -> Dictionary:
 		best["aimed"] = true
 		return best
 
-	return first
+	# Nothing aimed (silent-actions rows 4 and 5, coordinator 1 Jan 2027). The order of choice for E:
+	#   1. a blueprint under the crosshair; 2. the thing the reticle is on (best centred in the aim cone; the door and wall rules above);
+	#   3. with nothing aimed, the first probe's thing (an item, the tide line, a nest, water with no point), except that an unaimed piece
+	#      (a wall, a door, a chopping block) gives way to an action with what is in hand (drink from the waterskin or jug, fill it, the tide line);
+	#   4. never a fire: lighting or putting out a fire, or taking a campfire up, needs the fire aimed (E at camp put the fire out by accident).
+	return first_held if not first_held.is_empty() and str(first.get("kind", "")) in ["structure", "block"] else first
 
 
 # Whether a point lies inside the aim cone round the reticle (interact.json aim_cos, about 25 degrees). Only the angle counts: each probe has already kept
@@ -1068,7 +1077,7 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 		_logs_near_msec = now
 		_logs_near = []
 
-		for id in _world:
+		for id in _rows_near(feet, PUSH_NEAR_M + 2.0):   # the near rows (a Felled trunk filed by its length, _close_pad), not every row (CLIENT_LOOPS_1JAN.md item 3)
 			var entry: Dictionary = _world[id]
 
 			if not entry.get("log", false) or _falling.has(id):   # a log pile is a solid body of its own (_dress_log_pile): the walker stands on it and walks on it
@@ -1078,6 +1087,8 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 
 			if Vector2(spot.x - feet.x, spot.z - feet.z).length() <= PUSH_NEAR_M + 2.0:
 				_logs_near.append(id)
+
+		_logs_near.sort()   # id order, so the pushes do not depend on the cell order
 
 	var out: Vector3 = Vector3.ZERO
 	var level: Vector3 = Vector3(move.x, 0.0, move.z)
@@ -1557,13 +1568,19 @@ func bed_id_at(point: Vector3) -> int:
 
 # Every bed and plot standing (not a blueprint site) as [id, position, half footprint + 5 cm, yaw degrees], read once for a whole hoe grid (held_item._grid_request).
 func bed_rows(near: Vector3 = Vector3.INF, radius: float = 0.0) -> Array:   # `near`/`radius`: only the beds within that flat distance (the hoe grid's area)
+	var every: Array = _cached_rows("beds", _beds_walk)   # every bed, kept until the rows change (the hoe grid asks ten times a second)
+
+	if not near.is_finite():
+		return every
+
+	return every.filter(func(row: Array) -> bool: return Vector2((row[1] as Vector3).x - near.x, (row[1] as Vector3).z - near.z).length() <= radius)
+
+
+func _beds_walk() -> Array:
 	var rows: Array = []
 
 	for id in _world:
 		if not _world[id].has("yaw") or int(_world[id]["state"]) < 5 or _world[id].get("site") != null:   # a plot's blueprint site is not a bed yet (the server refuses it)
-			continue
-
-		if near.is_finite() and Vector2(_world[id]["pos"].x - near.x, _world[id]["pos"].z - near.z).length() > radius:
 			continue
 
 		var def: Dictionary = _structure_by_state(int(_world[id]["state"]))
@@ -3584,8 +3601,8 @@ func _on_strain(strain_pm: int, state: int, fade_pm: int, stance: int) -> void:
 
 
 # Ask the server for a stance (0 stand, 1 crouch, 2 sit, 3 lie). It answers through stance_confirmed / stance_event.
-func request_stance(wanted: int) -> void:
-	net.inventory_action.rpc_id(1, Net.ACT_STANCE, wanted, 0, 0, Vector3.ZERO)
+func request_stance(wanted: int, seat: Vector3 = Vector3.ZERO) -> void:   # seat: the seat spot sat on (the server keeps two off one spot)
+	net.inventory_action.rpc_id(1, Net.ACT_STANCE, wanted, 0, 0, seat)
 
 
 # Ask to fall asleep (1) or wake (0); the server answers through the stance it sends (bit 4 = asleep).
@@ -4878,8 +4895,8 @@ func structure_id_near(point: Vector3, reach: float = 3.5, skip_sites: bool = fa
 func site_on_ray(from: Vector3, dir: Vector3, reach: float, solid_m: float = INF) -> int:
 	var rows: Array = []
 
-	for id in _rows_near(from, reach + 6.0):
-		if _world[id].get("site") != null and _world[id].has("yaw") and (_world[id]["pos"] as Vector3).distance_to(from) <= reach + 6.0:
+	for id in (_rows_near(from, reach + 6.0).keys() if close_off else _site_rows()):
+		if _world.has(id) and _world[id].get("site") != null and _world[id].has("yaw") and (_world[id]["pos"] as Vector3).distance_to(from) <= reach + 6.0:
 			rows.append([int(id), site_shapes(int(id))])
 
 	var met: Array = pick_site_meet(rows, from, dir, reach, solid_m)
@@ -4888,6 +4905,26 @@ func site_on_ray(from: Vector3, dir: Vector3, reach: float, solid_m: float = INF
 
 
 var site_meet_m: float = INF   # how far along the ray the last site_on_ray met its blueprint (INF for none)
+var _site_ids: Array = []         # the rows with a blueprint site, as of _site_serial (site_on_ray)
+var _site_serial: int = -1
+var _site_size: int = -1
+
+
+# The ids of the rows with a site, walked again only after the rows changed (world_serial: a row made, drawn again or forgotten; a site
+# begun or finished draws its row again). site_on_ray's 46 m reach is wider than the near rows' cap, so it walked every row ten times a second
+# while a hammer or a kit was held (CLIENT_LOOPS_1JAN.md item 2).
+func _site_rows() -> Array:
+	if _site_serial != world_serial or _site_size != _world.size():
+		_site_ids = []
+
+		for id in _world:
+			if _world[id].get("site") != null:
+				_site_ids.append(id)
+
+		_site_serial = world_serial
+		_site_size = _world.size()
+
+	return _site_ids
 
 
 # How far along the ray from `from` the first solid thing stands (a finished wall, the ground), within `reach`; INF with nothing hit or no world.
@@ -5141,6 +5178,10 @@ func structure_rows() -> Array:
 
 # Every foundation and building piece standing as {"pos", "state", "yaw"}: what new pieces snap to and stand on.
 func foundation_rows() -> Array:
+	return _cached_rows("foundation", _foundation_walk)
+
+
+func _foundation_walk() -> Array:
 	var rows: Array = []
 
 	for id in _world:
@@ -5157,6 +5198,47 @@ func foundation_rows() -> Array:
 			rows.append({"pos": _world[id]["pos"], "state": state, "yaw": _world[id]["yaw"]})
 
 	return rows
+
+
+# Changes when a world thing or a rock comes or goes (held_item keeps its blocker looks by it).
+func block_rev() -> Vector2i:
+	return Vector2i(_world.size(), _boulders.size())
+
+
+# The rocks and stumps round a point that block a blueprint, as PlacementRules.blocker reads them: the server's _footprint_refusal from the rows
+# the client has (R-BUILD-BLUEPRINT-BLOCKERS, QA #243, coordinator 1 Jan 2027).
+func block_things(at: Vector3, reach: float) -> Array:
+	var things: Array = []
+	var span: float = reach + ROCK_SKIRT_REACH_M
+	var lo: Vector2i = _rock_cell_of({"pos": at - Vector3(span, 0.0, span)})
+	var hi: Vector2i = _rock_cell_of({"pos": at + Vector3(span, 0.0, span)})
+
+	for x in range(lo.x, hi.x + 1):
+		for z in range(lo.y, hi.y + 1):
+			for id in _rock_cells.get(Vector2i(x, z), {}):
+				var rock: Dictionary = _boulders.get(id, {})
+
+				if rock.is_empty() or Vector2(rock["pos"].x - at.x, rock["pos"].z - at.z).length() > span:
+					continue
+
+				var r: float = BoulderWear.size_left(float(rock["radius"]), int(rock["left"]), int(rock["total"]))
+
+				if r > 0.0:
+					things.append(PlacementRules.boulder_thing(rock["pos"].x, rock["pos"].z, r, rock["pos"].y + BLOCK_ROCK_TOP * BoulderWear.tall_of(r) * r))
+
+				things.append_array(PlacementRules.chunk_things(rock["pos"], {"radius": rock["radius"], "skirt": rock["skirt"], "sv": int(rock["variant"]) % RockSkirt.VARIANTS,
+					"chunks": rock["chunks"], "drops": rock["drops"]}))
+
+	var rows: Dictionary = _rows_near(at, reach + 6.0)
+
+	for id in rows:
+		var row: Dictionary = rows[id]
+
+		if is_felled_state(int(row["state"])):
+			var stump: Vector3 = row["pos"]
+			things.append([stump.x, stump.z, float((row.get("extra", {}) as Dictionary).get("radius", 0.3)), stump.y - 0.5, stump.y + 0.8, "stump"])
+
+	return things
 
 
 # A placed Serving Platter's row (catalog phase 8): the board on it and the portions left, 0 when empty.
@@ -5237,6 +5319,10 @@ func _bin_material(number: int) -> StandardMaterial3D:
 
 # The table tops a Serving Platter's ghost may snap to: the placed structures of `states` (its attach_kinds) with their turn, as the server's _surface_rows.
 func surface_rows(states: Dictionary) -> Array:
+	return _cached_rows("surface " + str(states.keys()), _surface_walk.bind(states))
+
+
+func _surface_walk(states: Dictionary) -> Array:
 	var rows: Array = []
 
 	for id in _world:
@@ -5266,7 +5352,10 @@ func mine_left_at(feet: Vector3) -> int:
 	var rows: Array = []
 	var left: Array = []
 
-	for id in _world:
+	var near: Array = _rows_near(feet, 8.0).keys()   # the near rows, not every row four times a second (CLIENT_LOOPS_1JAN.md item 4)
+	near.sort()   # id order, so stand_pick (the first guide that holds the feet) does not depend on the cell order
+
+	for id in near:
 		var w: Dictionary = _world[id]
 
 		if w.has("mine_left") and not bool(w.get("mine_done", false)) and (w["pos"] as Vector3).distance_to(feet) < 8.0:
@@ -5279,6 +5368,27 @@ func mine_left_at(feet: Vector3) -> int:
 
 
 func placement_rows() -> Array:
+	return _cached_rows("placement", _placement_walk)
+
+
+# The walks behind the building ghost's rows (placement, foundation, surface, beds), kept until the rows change (world_serial: a row made, drawn
+# again, moved or forgotten; or the row count). The ghost asked for them ten times a second while a hammer, a kit or a hoe was held, each a walk
+# of every row making a dictionary a piece (CLIENT_LOOPS_1JAN.md item 2). Each ask gets its own copy of the list (the blueprint plan preview
+# appends the plan's foundations to it); the row dictionaries are shared: read them, never change them.
+var _rows_cache: Dictionary = {}   # name -> [world_serial, row count, rows]
+
+
+func _cached_rows(key: String, walk: Callable) -> Array:
+	var kept: Array = _rows_cache.get(key, [])
+
+	if kept.is_empty() or int(kept[0]) != world_serial or int(kept[1]) != _world.size():
+		kept = [world_serial, _world.size(), walk.call()]
+		_rows_cache[key] = kept
+
+	return (kept[2] as Array).duplicate()   # a shallow copy: an append by the caller never reaches the kept rows
+
+
+func _placement_walk() -> Array:
 	var rows: Array = []
 
 	for id in _world:
@@ -5484,6 +5594,8 @@ const ROCK_NEAR_M := 40.0
 const ROCK_FAR_M := 50.0
 const ROCK_DRAW_M := 160.0
 const ROCK_CELL_M := 32.0
+const ROCK_SKIRT_REACH_M := 16.5   # a foot field's chunks lie at most this far from their rock (block_things)
+const BLOCK_ROCK_TOP := 0.7       # a rock's top over its spot, in radii (the server's _rock_top_share)
 const ROCK_BLOCK := 3        # cells a side of a drawing block (96 m)
 const ROCK_SKIRT_DRAW_M := 70.0    # talus chunks are small: drawn nearer than the rocks
 const ROCK_SKIRT_LOW_M := 30.0     # Low: talus only round the blocks nearest the player
@@ -5976,8 +6088,9 @@ const SKIRT_CHUNKS := RockSkirt.SKIRT_CHUNKS
 # the ground plane (y 0). Seeded by `variant`, so every skirt of a variant is the same mesh. [mesh, each chunk's points at unit radius (its convex
 # hull, scaled per rock by _skirt_hulls)]. Two chunks either touch or leave a gap of half a radius or more: a gap a foot could stick in is not made
 # (the physics engines' advice on walking over rubble, boulders/PLAN_big_boulders.md).
-# A foot field reaches up to 4.5 radii from its rock, past the server's keep_clear_m round it: a building put up inside one takes that rock's talus
-# off (server_items _bare_skirts_near), and the client draws and builds it again without.
+# A foot field reaches up to 4.5 radii from its rock, past the server's keep_clear_m round it: its chunks block a player's blueprint
+# (R-BUILD-BLUEPRINT-BLOCKERS). A town crew's building still takes that rock's talus off (server_items _bare_skirts_near), and the client draws and
+# builds it again without.
 func _skirt_mesh(variant: int) -> Array:
 	while _skirt_meshes.size() < SKIRT_VARIANTS * 2:
 		var plan: Dictionary = RockSkirt.layout(_skirt_meshes.size())   # the server reads the same layout: every chunk is a rock to break (R-RES-ALL-ROCKS-BREAK)

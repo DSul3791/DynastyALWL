@@ -32,10 +32,16 @@ func _init() -> void:
 	check(InspectReticle.ARM_PX <= 10.0 and InspectReticle.WIDTH_PX <= 3.0, "the + is small (arms %d px, %d px wide)" % [int(InspectReticle.ARM_PX), int(InspectReticle.WIDTH_PX)])
 	plus.free()
 	var client: String = FileAccess.get_file_as_string("res://scenes/terrain_client/terrain_client.gd")
-	# The / key's reticle (Dave 13 Dec 2026, R-HUD-RETICLE-KEY): / turns the + on outside inspection, ? (Shift+/) is inspection; default off, saved.
+	# The / key's reticle (Dave 13 Dec 2026, R-HUD-RETICLE-KEY): / turns the + on outside inspection, ? (Shift+/) is inspection; default on (1 Jan 2027), saved.
 	var cfg: String = "user://test_reticle_settings.cfg"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(cfg))
-	check(not InspectReticle.saved_on(cfg), "the reticle starts off (no saved choice)")
+	check(InspectReticle.saved_on(cfg), "the reticle starts on (no settings file; QA #240/#242, 1 Jan 2027)")
+	var other_only: ConfigFile = ConfigFile.new()
+	other_only.set_value("feel", "intensity", 1.0)
+	other_only.save(cfg)
+	check(InspectReticle.saved_on(cfg), "the reticle starts on (a settings file with no reticle choice)")
+	InspectReticle.save_on(false, cfg)
+	check(not InspectReticle.saved_on(cfg) and _cfg_value(cfg, "feel", "intensity") == 1.0, "a saved off stays off, and the other settings stay")
 	InspectReticle.save_on(true, cfg)
 	check(InspectReticle.saved_on(cfg), "the reticle choice is kept")
 	InspectReticle.save_on(false, cfg)
@@ -66,3 +72,9 @@ func _init() -> void:
 	check(client.contains("func() -> bool: return inspecting, func() -> bool: return flying)"), "the client gives the ruler Inspect mode and flight")
 	print("Test done: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+func _cfg_value(path: String, section: String, key: String) -> Variant:
+	var file: ConfigFile = ConfigFile.new()
+	file.load(path)
+	return file.get_value(section, key, null)
