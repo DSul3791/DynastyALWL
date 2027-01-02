@@ -82,7 +82,7 @@ static func _plan_camp(town, t: Dictionary) -> void:
 
 
 # The ring of benches round the fire: [blueprint, spot, yaw, nudges], each bench side-on to the fire. A tree in the way (Lane A #2738): a
-# step out or in along its own spoke, never sideways into the next bench (placement lets two benches overlap: gap_exempt).
+# step in (nearer the heat) or out along its own spoke, never sideways into the next bench (placement lets two benches overlap: gap_exempt).
 static func _ring_want(cc: Dictionary, mid: Vector2) -> Array:
 	var want: Array = []
 	var n_b: int = int(cc.get("benches", 20))
@@ -90,7 +90,7 @@ static func _ring_want(cc: Dictionary, mid: Vector2) -> Array:
 	for k in n_b:
 		var a: float = TAU * float(k) / float(maxi(n_b, 1)) + 0.4
 		var out: Vector2 = Vector2.from_angle(a)
-		want.append(["log_bench", ring_spot(mid, k, n_b, float(cc.get("bench_m", 4.6))), int(round(rad_to_deg(-a - PI * 0.5))), [Vector2.ZERO, out * 0.6, -out * 0.6]])
+		want.append(["log_bench", ring_spot(mid, k, n_b, float(cc.get("bench_m", 4.6))), int(round(rad_to_deg(-a - PI * 0.5))), [Vector2.ZERO, -out * 0.6, out * 0.6]])
 
 	return want
 
@@ -108,7 +108,7 @@ static func _lay(town, t: Dictionary, want: Array) -> Array:
 			at = (w[1] as Vector2) + nudge
 			got = town.items.crew_place_site(str(w[0]), town._v3(at), int(w[2]), str(t["id"]))
 
-			if got.has("id") or str(w[0]) == "campfire":
+			if got.has("id"):
 				break
 
 		if got.has("id"):
