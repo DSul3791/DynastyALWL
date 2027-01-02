@@ -2590,6 +2590,7 @@ func tick(_delta: float) -> void:
 		temple.day(t)   # a temple site with no spot left looks again (town_temple.gd)
 		board.day(t)   # the job board: old word jobs end, a new one every word_days
 		_dig_pit_day(t)   # Pax: a clay pit or a beach sand dig when the yard runs low (Dave 22 Dec 2026)
+		preload("res://src/stream/town_road_mend.gd").day(self, t)   # L1b: a rough finished road piece gets a mend order (town_road_mend.gd)
 		_dirty = true
 		var reserve: int = _buy_reserve(t)   # tools come after all the wages, and only from the funds above the reserve (coordinator 20 Dec 2026: 3 copper axes took the funds from 408 to 89)
 
