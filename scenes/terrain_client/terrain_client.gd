@@ -182,6 +182,7 @@ const LinkBarsScript := preload("res://src/client/link_bars.gd")
 const ConnectWindowScript := preload("res://src/client/connect_window.gd")
 const PlacerScript := preload("res://src/worldgen/runtime/flora_placer.gd")
 const TreeTrunks := preload("res://src/flora/tree_trunks.gd")
+const PlacementRulesScript := preload("res://src/shared/placement_rules.gd")   # the stumps under a blueprint (_stumps_round)
 const RECENT_CUT_MSEC := 60000   # how long a cut tree is kept out of flora chunks arriving late (BUG-024)
 const WaterGridScript := preload("res://src/worldgen/runtime/water_grid.gd")
 const WaterVolume := preload("res://src/shared/water_volume.gd")
@@ -2317,6 +2318,7 @@ func _welcome_body(info: Dictionary) -> void:
 	var tq_held_item: int = Probe.start()
 	held.setup(items, net, camera, root, layer, _ground_below, sound, _tree_trunk_near, _cover_here)
 	held.trunks_round = _trunks_round
+	held.stumps_round = _stumps_round
 	held.trunks_version = func() -> int: return flora.canopy_version
 	held.report_now = send_position_now   # a fresh position report just before each blow (server_items strike_origin)
 	held.seen_ms = animal_view.seen_server_ms if animal_view != null else Callable()   # a blow is judged where the animals were drawn (protocol 155)
@@ -3363,6 +3365,9 @@ func _setup_hint_card() -> void:
 
 
 func _tick_hint_card() -> void:
+	if welcome_card != null and welcome_card.showing and items != null:   # QA #252: the welcome card steps aside while a screen is up
+		welcome_card.set_covered(menu_open or items.screen_open() or (held != null and held.blueprints.is_open))
+
 	if hint_card != null:
 		hint_card.tick(_hint_safe(), Time.get_ticks_msec())
 
@@ -4896,6 +4901,44 @@ func _trunks_round(point: Vector3, radius: float) -> Array:
 
 				if Vector2(at.x - point.x, at.z - point.z).length() <= radius + float(trunk[1]):
 					found.append(trunk)
+
+	return found
+
+
+var _stump_index: Dictionary = {}     # chunk -> [[x, z, radius, bottom, top, "stump"]]
+var _stump_index_version: int = -1
+
+
+# The wild stumps round a point that block a blueprint, as PlacementRules.blocker reads them (R-BUILD-BLUEPRINT-BLOCKERS, QA #243).
+func _stumps_round(point: Vector3, radius: float) -> Array:
+	if flora.canopy_version != _stump_index_version:
+		_stump_index.clear()
+		_stump_index_version = flora.canopy_version
+
+	var found: Array = []
+	var chunk_m: float = float(flora.chunk_m)
+	var lo: Vector2i = Vector2i(int(floor((point.x - radius) / chunk_m)), int(floor((point.z - radius) / chunk_m)))
+	var hi: Vector2i = Vector2i(int(floor((point.x + radius) / chunk_m)), int(floor((point.z + radius) / chunk_m)))
+
+	for cz in range(lo.y, hi.y + 1):
+		for cx in range(lo.x, hi.x + 1):
+			var chunk: Vector2i = Vector2i(cx, cz)
+
+			if not flora._chunks.has(chunk):
+				continue
+
+			if not _stump_index.has(chunk):
+				var list: Array = []
+				var held_items: Dictionary = flora._chunks[chunk]["items"]
+
+				for n in range(held_items["ids"].size()):
+					if str(flora._species.get(held_items["ids"][n] >> 16, {}).get("name", "")) == PlacementRulesScript.STUMP_PLANT:
+						var at: Vector3 = held_items["positions"][n]
+						list.append([at.x, at.z, PlacementRulesScript.STUMP_PLANT_R, at.y, at.y + float(held_items["heights"][n]), "stump"])
+
+				_stump_index[chunk] = list
+
+			found.append_array(_stump_index[chunk])
 
 	return found
 
@@ -6569,19 +6612,19 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 		if KeyBindings.matches(event, "goals"):
-			items.journal.show_page("goals")
+			_journal_page_key("goals")
 			return
 
 		if KeyBindings.matches(event, "skills"):
-			items.journal.show_page("skills")
+			_journal_page_key("skills")
 			return
 
 		if KeyBindings.matches(event, "map"):
-			items.journal.show_page("map")
+			_journal_page_key("map")
 			return
 
 		if KeyBindings.matches(event, "clan"):
-			items.journal.show_page("clan")
+			_journal_page_key("clan")
 			return
 
 	if items != null and items.journal != null and items.journal.open:
@@ -7460,6 +7503,13 @@ func _show_tunnel_buttons() -> void:
 	game_menu.refresh()
 
 
+# Whether nothing solid lies between two points (ladder_climb.gd: a ladder against a wall is taken only from its open side). The ladder has no collider.
+func _ladder_clear(from: Vector3, to: Vector3) -> bool:
+	var ask: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, to)
+	ask.exclude = [body.get_rid()]
+	return body.get_world_3d().direct_space_state.intersect_ray(ask).is_empty()
+
+
 # On a placed ladder (ladder_climb.gd): W climbs, S descends, Space lets go. True while holding on (that frame does no walking).
 func _climb_ladder(delta: float, strain_cap: float) -> bool:
 	if items == null or items.riding_id != 0 or strain_cap < 0.0 or (items.ladders.is_empty() and not ladder.climbing()) or (stance.stance == StanceScript.LIE and not ladder.climbing()):   # a crawler does not start up a ladder
@@ -7467,7 +7517,7 @@ func _climb_ladder(delta: float, strain_cap: float) -> bool:
 		return false
 
 	var look: Vector3 = -body.global_transform.basis.z
-	var result: Dictionary = ladder.step(items.ladders.values(), body.global_position - Vector3(0.0, 0.9, 0.0), look, _move_held("move_forward"), _move_held("move_back"), _move_held("jump"), delta * items.worn_speed())   # a pack frame climbs slower
+	var result: Dictionary = ladder.step(items.ladders.values(), body.global_position - Vector3(0.0, 0.9, 0.0), look, _move_held("move_forward"), _move_held("move_back"), _move_held("jump"), delta * items.worn_speed(), _ladder_clear)   # a pack frame climbs slower
 	var at: Vector3 = result["position"]
 
 	if at != Vector3.INF:
@@ -10202,3 +10252,11 @@ func _flame_wet(delta: float) -> void:
 
 	_flame_asked_msec = Time.get_ticks_msec()
 	net.inventory_action.rpc_id(1, NetScript.ACT_DOUSE, slot, 1 if reason == "rain" else 0, 0, Vector3.ZERO)
+
+
+# G, O, M and L (QA #248: "Should be a toggle key, not just open"): the key of the page on show closes the Journal; any other page key turns to its page.
+func _journal_page_key(which: String) -> void:
+	if items.journal.open and items.journal.page == which:
+		items.journal.close()
+	else:
+		items.journal.show_page(which)

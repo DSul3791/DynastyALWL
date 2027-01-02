@@ -56,6 +56,9 @@ class FakeTown:
 	var _dirty: bool = false
 	var said: Array = []
 
+	func dirty() -> bool:
+		return _dirty
+
 	func _seg(job: Dictionary, side_m: float = 0.0) -> Dictionary:
 		var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
 		var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
@@ -90,6 +93,7 @@ func _init() -> void:
 	check(m.size() == 1 and str(m[0]["kind"]) == "road" and bool(m[0]["spur"]) and int(m[0]["prio"]) == 480 and int(m[0]["i"]) == int(d[1]) - 1 and int(road["mends"]) == 1,
 		"one mend order: a spur road copy from the first rough station, at prio 480 (%s)" % str(m))
 	check(str(town.said.back()).contains("River Rd") and str(town.said.back()).contains("mend"), "Pax says it: %s" % str(town.said.back()))
+	check(town.dirty(), "laying a mend order marks the town to be saved")
 
 	Mend.day(town, t)
 	check(_mends(t).size() == 1, "one mend at a time")
