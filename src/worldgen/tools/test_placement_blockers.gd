@@ -106,14 +106,10 @@ func plant(species: int, slot: int, at: Vector3, height: float = 0.5) -> int:
 	return id
 
 
-func add(record: Dictionary, filed: bool = false) -> int:   # filed: also in the server's near-lookup grid, as a loaded or dropped record is (_ids_near finds it)
+func add(record: Dictionary) -> int:
 	var id: int = items._next_id
 	items._items[id] = record
 	items._next_id += 1
-
-	if filed:
-		items._grid_add(id, record)
-
 	return id
 
 
@@ -278,7 +274,7 @@ func _init() -> void:
 	check((kept.get("spots", []) as Array).size() == 3 and (kept.get("yield", {}) as Dictionary).has(str(thatch_n)) and items._regrow.size() >= 3, "the spots and the yield come back from the save (%s)" % str(kept))
 	items.report_position(1, lot + Vector3(0.0, 0.0, 3.0))
 	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("stone"), 0, 2, Vector3.ZERO)
-	add({"number": stick_n, "count": 3, "pos": lot + Vector3(1.5, 0.0, -1.5), "left": 1.0e9, "scatter": "blockers_stick"}, true)   # in the grid: the sweep finds loose things by _ids_near
+	add({"number": stick_n, "count": 3, "pos": lot + Vector3(1.5, 0.0, -1.5), "left": 1.0e9, "scatter": "blockers_stick"})
 	items._gather_site(1, items.inventory_of(1), site, Array(items.inventory_of(1).numbers).find(items.table.number_of("stone_hammer")))   # the hammer's pack slot, as _repair_struct passes
 	var axes: Array = stacks(axe, lot)
 	check(axes.size() == 1 and (axes[0]["pos"] as Vector3).distance_to(lot + Vector3(-2.3, 0.0, 0.5)) < 0.1 and str(axes[0].get("by", "")) == "someoneelse99", "the first material sets the other player's axe just outside the nearest edge (%s)" % str(axes))
@@ -367,15 +363,15 @@ func _init() -> void:
 
 	# The shared test and the ghost's.
 	var at: Vector3 = Vector3(0.0, 10.0, 0.0)
-	var box: Array = Rules.clear_box(items._structures_cfg, "log_foundation", at, 0.0, true)
+	var box: Array = Rules.clear_box(items._structures_cfg, "log_foundation_kit", at, 0.0, true)
 	check(Rules.blocker(box, [Rules.boulder_thing(1.0, 0.0, 1.0, 10.7)]) == "boulder" and Rules.blocker(box, [Rules.boulder_thing(4.0, 0.0, 1.0, 10.7)]) == "", "clear_box takes in a rock in the footprint only")
 	check(Rules.blocker(box, [Rules.boulder_thing(0.0, 0.0, 1.0, 8.0)]) == "", "a rock buried well under the base does not block")
 	var held = HeldScript.new()
 	held._placement = items._structures_cfg
-	check(held._blocked_why("log_foundation", at, 0.0, true, [[1.0, 0.0, 0.4, 10.0, 10.6, "stump"]], []) == "stump", "the ghost goes red over a stump")
+	check(held._blocked_why("log_foundation_kit", at, 0.0, true, [[1.0, 0.0, 0.4, 10.0, 10.6, "stump"]], []) == "stump", "the ghost goes red over a stump")
 	var bed_rows: Array = [{"pos": at, "state": int(items._structures["tilled_bed"]["state"]), "yaw": 0.0}]
-	check(held._bed_rows(bed_rows).size() == 1 and held._blocked_why("log_foundation", at, 0.0, true, [], bed_rows) == "garden", "and over a garden bed")
-	check(held._blocked_why("log_foundation", at, 0.0, true, [], []) == "", "and green on clear ground")
+	check(held._bed_rows(bed_rows).size() == 1 and held._blocked_why("log_foundation_kit", at, 0.0, true, [], bed_rows) == "garden", "and over a garden bed")
+	check(held._blocked_why("log_foundation_kit", at, 0.0, true, [], []) == "", "and green on clear ground")
 	check(Rules.reason_text("boulder") == "a boulder is in the way: break it first" and Rules.reason_text("steep") == "the ground is too steep here: dig or fill it level first", "the captions' words")
 	held.free()
 
